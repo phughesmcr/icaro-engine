@@ -4,9 +4,16 @@
 
 import { assertEquals, assertNotEquals } from "@std/assert";
 
-const { rAliasMeshNew, rMesh, rMeshCount, rMeshDispose } = await import(
+const {
+  rAliasMeshNew,
+  rCreateAliasMesh,
+  rMesh,
+  rMeshCount,
+  rMeshDispose,
+} = await import(
   "../../src/render/mesh_handles.ts"
 );
+const { withMdlMesh } = await import("../support/alias_mesh.ts");
 
 function floatBits(f: number): number {
   const v = new DataView(new ArrayBuffer(4));
@@ -31,8 +38,7 @@ function header(): any {
     scaleOrigin: [0, 0, 0],
     mesh: -1,
   };
-  // deno-lint-ignore no-explicit-any
-  rAliasMeshNew(hdr as any); // as glMakeAliasModelDisplayLists does
+  withMdlMesh(hdr); // as the front-end's aliasMakeDisplayLists does
   return hdr;
 }
 
@@ -112,6 +118,12 @@ Deno.test("a header without a mesh is not drawn", () => {
   const hdr = header();
   hdr.mesh = -1; // as with no renderer at load
   assertEquals(gl_mesh.glDrawAliasFrame(hdr, 0), null, "no pose template");
+  const skel = { mesh: -1 };
+  // deno-lint-ignore no-explicit-any
+  rAliasMeshNew(skel as any); // a skeletal model's mesh, with no .mdl streams
+  hdr.mesh = skel.mesh;
+  assertEquals(gl_mesh.glDrawAliasFrame(hdr, 0), null, "no .mdl streams");
+  hdr.mesh = -1;
   assertEquals(
     drawAlias(
       // deno-lint-ignore no-explicit-any
@@ -123,4 +135,62 @@ Deno.test("a header without a mesh is not drawn", () => {
     null,
     "no mesh drawn",
   );
+});
+
+Deno.test("createAliasMesh shares one index and uv across poses and decodes each pose once", () => {
+  const hdr = header();
+  // a second pose: every vertex one unit up in x, normal index 2
+  hdr.posedata.push(
+    Uint8Array.from([0, 1, 2, 3].flatMap((i) => [i + 1, i, i, 2])),
+  );
+  hdr.scale = [2, 2, 2];
+  hdr.scaleOrigin = [10, 0, 0];
+  withMdlMesh(hdr);
+  const mesh = rMesh(hdr.mesh)!;
+  assertEquals(mesh.mdl!.numPoses, 2);
+  assertEquals(mesh.poses.size, 0, "no pose decoded before it is drawn");
+  assertEquals(mesh.indexAttr!.array instanceof Uint16Array, true);
+  assertEquals(Array.from(mesh.indexAttr!.array), [0, 2, 1, 2, 3, 1]);
+  assertEquals(Array.from(mesh.uvAttr!.array), [
+    0,
+    0,
+    0.25,
+    0,
+    0.5,
+    0,
+    0.75,
+    0,
+  ]);
+
+  const t1 = gl_mesh.glDrawAliasFrame(hdr, 1)!;
+  assertEquals(mesh.poses.size, 1, "only the pose drawn");
+  assertEquals(Array.from(t1.posAttr.array.slice(0, 6)), [12, 0, 0, 14, 2, 2]);
+  assertEquals(t1.lightnormalindices, [2, 2, 2, 2]);
+  assertEquals(gl_mesh.glDrawAliasFrame(hdr, 1), t1, "decoded once");
+  const t0 = gl_mesh.glDrawAliasFrame(hdr, 0)!;
+  assertEquals(t0.indexAttr, t1.indexAttr, "one index");
+  assertEquals(t0.uvAttr, t1.uvAttr, "one uv");
+  assertEquals(gl_mesh.glDrawAliasFrame(hdr, 2), null, "no such pose");
+});
+
+Deno.test("createAliasMesh indexes past 65535 vertexes with 32 bits", () => {
+  const numVerts = 65537;
+  const handle = rCreateAliasMesh({
+    kind: "mdl",
+    numVerts,
+    numPoses: 1,
+    indices: Uint32Array.from([0, 65536, 1]),
+    uv: new Float32Array(numVerts * 2),
+    poses: [new Uint8Array(numVerts * 4)],
+    scale: [1, 1, 1],
+    scaleOrigin: [0, 0, 0],
+    cullCenter: new Float64Array([1, 2, 3]),
+    cullRadius: 4,
+  });
+  const mesh = rMesh(handle)!;
+  assertEquals(mesh.indexAttr!.array instanceof Uint32Array, true);
+  assertEquals(mesh.indexAttr!.array[1], 65536);
+  assertEquals(Array.from(mesh.cullCenter), [1, 2, 3]);
+  assertEquals(mesh.cullRadius, 4);
+  rMeshDispose(handle);
 });

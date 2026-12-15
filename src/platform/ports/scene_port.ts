@@ -141,10 +141,32 @@ export interface PalettedDesc {
 }
 
 /**
+ * An .mdl's streams, made by the front-end (frontend/alias_mesh.ts). Its
+ * poses are the header's packed vertexes, decoded by the backend the first
+ * time each is drawn: every pose as floats up front costs about 26 MB on
+ * lq_e1m1 (deliberate deviation from the contract's float position and
+ * normal per pose). A skeletal model's streams come in a later PR.
+ */
+export interface AliasMeshDesc {
+  readonly kind: "mdl";
+  readonly numVerts: number;
+  readonly numPoses: number;
+  readonly indices: Uint32Array; // triangle list
+  readonly uv: Float32Array; // 2 per vertex
+  /** Per pose, 4 bytes per vertex: x, y, z, normal index (POSEVERT_MISSING). */
+  readonly poses: readonly Uint8Array[];
+  readonly scale: ArrayLike<number>; // 3
+  readonly scaleOrigin: ArrayLike<number>; // 3
+  /** Model space, holding every vertex of every pose */
+  readonly cullCenter: Float64Array; // 3
+  readonly cullRadius: number;
+}
+
+/**
  * Textures and alias meshes by handle (stage 6 PR 2). Creating and disposing
- * may allocate; drawing doesn't. The uploader's alias hooks still give a
- * model its mesh (AliasHdr.mesh); createAliasMesh, the world and the sky come
- * in later PRs.
+ * may allocate; drawing doesn't. An .mdl's mesh is made from the front-end's
+ * streams (createAliasMesh); a skeletal model's, the world and the sky still
+ * come from the uploader's hooks until later PRs.
  */
 export interface SceneResources {
   createTexture(desc: TextureDesc): number;
@@ -168,6 +190,8 @@ export interface SceneResources {
   /** Replaces an alias skin from an external image. */
   loadExternalSkin(handle: number, name: string): void;
   disposeTexture(handle: number): void;
+  /** An .mdl's mesh from its streams; the handle is the header's `mesh`. */
+  createAliasMesh(desc: AliasMeshDesc): number;
   /** Frees an alias mesh; its handle then names nothing. */
   disposeMesh(handle: number): void;
 }

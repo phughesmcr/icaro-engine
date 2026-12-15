@@ -92,7 +92,6 @@ export function asQuakeTexture(texture: THREE.Texture): QuakeTexture {
  */
 export type RenderAliasHeader = AliasHdr & {
   md5?: MD5Model | null;
-  posevertsCount?: number;
   _materialCache?:
     | Map<QuakeTexture | null, (AliasMaterial | null)[]>
     | null;

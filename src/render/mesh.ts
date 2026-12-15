@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_mesh.c; QuakeSpasm Quake/r_alias.c; Ironwail Quake/r_alias.c; Ironwail Quake/gl_shaders.h
+// Origin: WinQuake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; Ironwail Quake/r_alias.c; Ironwail Quake/gl_shaders.h
 // Triangle model functions (alias models).
 // gl_overbright_models: Ironwail Quake/gl_shaders.h (the alias shaders)
 
@@ -10,9 +10,7 @@ import type {
   RenderAliasHeader,
   RenderEntity,
 } from "./definitions.ts";
-import { AliasHdr, MF_HOLEY, POSEVERT_MISSING } from "../sim/model/types.ts";
-import type { Model, MTriangle, STVert } from "../sim/model/types.ts";
-import { conDPrintf, conPrintf } from "../console/print.ts";
+import { MF_HOLEY, POSEVERT_MISSING } from "../sim/model/types.ts";
 import { entScaleDecode } from "../sim/limits.ts";
 import { rCustomSkinImage } from "./csqc_skin.ts";
 import { glDrawMD5Frame } from "./model/md5_mesh.ts";
@@ -40,406 +38,12 @@ import {
 } from "./frontend/refdef.ts";
 import { rBound } from "./bound.ts";
 import { rTexture } from "./texture_handles.ts";
-import { type AliasMeshData, rAliasMeshNew, rMesh } from "./mesh_handles.ts";
+import { rMesh } from "./mesh_handles.ts";
 import { DrawCache, drawCache } from "./draw_cache.ts";
 import {
   INSTANCE_GUN,
   type InstanceTable,
 } from "../platform/ports/scene_port.ts";
-// ALIAS MODEL DISPLAY LIST GENERATION
-
-let paliashdr: RenderAliasHeader = new AliasHdr(); // AliasHdr *
-
-// Deliberate deviation (Ironwail: no triangle limit): the buffers below grow
-// to the largest model meshed. GLQuake's fixed 8192 commands and 128-long
-// strips overflow for big models (one strip per triangle takes 7 commands
-// each), and a typed array drops the writes past its end.
-let capacity = 0;
-let used = new Uint8Array(0);
-
-// the command list holds counts and s/t values that are valid for
-// every frame
-let commands = new Int32Array(0);
-let numcommands = 0;
-
-// all frames will have their vertexes rearranged and expanded
-// so they are in the order expected by the command list
-let vertexorder = new Int32Array(0);
-let numorder = 0;
-
-let allverts = 0;
-let alltris = 0;
-
-let stripverts = new Int32Array(0);
-let striptris = new Int32Array(0);
-let stripcount = 0;
-let bestverts = new Int32Array(0);
-let besttris = new Int32Array(0);
-
-function growBuffers(numtris: number): void {
-  if (numtris <= capacity) return;
-  capacity = numtris;
-  used = new Uint8Array(numtris);
-  commands = new Int32Array(numtris * 7 + 1);
-  vertexorder = new Int32Array(numtris * 3);
-  stripverts = new Int32Array(numtris + 2);
-  striptris = new Int32Array(numtris);
-  bestverts = new Int32Array(numtris + 2);
-  besttris = new Int32Array(numtris);
-}
-
-// Not in the C, which scans every later triangle for each strip step: the
-// triangles with each directed edge, as triangle * 3 + corner, ascending. A
-// big model (no triangle limit) would take seconds to mesh without it.
-const edges = new Map<number, number[]>();
-
-function indexEdges(numtris: number): void {
-  edges.clear();
-  for (let j = 0; j < numtris; j++) {
-    const v = triangles[j].vertindex;
-    for (let k = 0; k < 3; k++) {
-      const key = v[k] * 65536 + v[(k + 1) % 3];
-      const list = edges.get(key);
-      if (list === undefined) edges.set(key, [j * 3 + k]);
-      else list.push(j * 3 + k);
-    }
-  }
-}
-
-/**
- * The first triangle after `starttri` facing the same way with the edge
- * `m1` to `m2`, as triangle * 3 + corner, or -1.
- */
-function nextOnEdge(
-  starttri: number,
-  m1: number,
-  m2: number,
-  facesfront: number,
-): number {
-  const list = edges.get(m1 * 65536 + m2);
-  if (list === undefined) return -1;
-  const min = (starttri + 1) * 3;
-  let lo = 0;
-  let hi = list.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (list[mid] < min) lo = mid + 1;
-    else hi = mid;
-  }
-  for (; lo < list.length; lo++) {
-    const e = list[lo];
-    if (triangles[(e / 3) | 0].facesfront === facesfront) return e;
-  }
-  return -1;
-}
-
-// References to model data set during buildTris
-let triangles: MTriangle[] = []; // MTriangle[]
-let stverts: STVert[] = []; // STVert[]
-let pheader: AliasHdr = paliashdr; // AliasHdr (same as paliashdr)
-let poseverts: Uint8Array[] = []; // per pose: TriVertx bytes
-
-// rAvertexNormals is imported from anorm_dots.js to avoid circular dependency
-
-/** @see WinQuake/gl_mesh.c StripLength */
-function stripLength(starttri: number, startv: number): number {
-  used[starttri] = 2;
-
-  const last = triangles[starttri];
-
-  stripverts[0] = last.vertindex[startv % 3];
-  stripverts[1] = last.vertindex[(startv + 1) % 3];
-  stripverts[2] = last.vertindex[(startv + 2) % 3];
-
-  striptris[0] = starttri;
-  stripcount = 1;
-
-  let m1 = last.vertindex[(startv + 2) % 3];
-  let m2 = last.vertindex[(startv + 1) % 3];
-
-  // look for a matching triangle
-  for (;;) {
-    const e = nextOnEdge(starttri, m1, m2, last.facesfront);
-    if (e < 0) break;
-    const j = (e / 3) | 0;
-
-    // if we can't use this triangle, this tristrip is done
-    if (used[j]) break;
-
-    // the new edge
-    const third = triangles[j].vertindex[(e % 3 + 2) % 3];
-    if (stripcount & 1) m2 = third;
-    else m1 = third;
-
-    stripverts[stripcount + 2] = third;
-    striptris[stripcount] = j;
-    stripcount++;
-
-    used[j] = 2;
-  }
-
-  // clear the temp used flags
-  for (let s = 1; s < stripcount; s++) {
-    used[striptris[s]] = 0;
-  }
-
-  return stripcount;
-}
-
-/** @see WinQuake/gl_mesh.c FanLength */
-function fanLength(starttri: number, startv: number): number {
-  used[starttri] = 2;
-
-  const last = triangles[starttri];
-
-  stripverts[0] = last.vertindex[startv % 3];
-  stripverts[1] = last.vertindex[(startv + 1) % 3];
-  stripverts[2] = last.vertindex[(startv + 2) % 3];
-
-  striptris[0] = starttri;
-  stripcount = 1;
-
-  const m1 = last.vertindex[(startv + 0) % 3];
-  let m2 = last.vertindex[(startv + 2) % 3];
-
-  // look for a matching triangle
-  for (;;) {
-    const e = nextOnEdge(starttri, m1, m2, last.facesfront);
-    if (e < 0) break;
-    const j = (e / 3) | 0;
-
-    // if we can't use this triangle, this tristrip is done
-    if (used[j]) break;
-
-    // the new edge
-    m2 = triangles[j].vertindex[(e % 3 + 2) % 3];
-
-    stripverts[stripcount + 2] = m2;
-    striptris[stripcount] = j;
-    stripcount++;
-
-    used[j] = 2;
-  }
-
-  // clear the temp used flags
-  for (let s = 1; s < stripcount; s++) {
-    used[striptris[s]] = 0;
-  }
-
-  return stripcount;
-}
-
-/**
- * Generate a list of trifans or strips
- * for the model, which holds for all frames
- * @see WinQuake/gl_mesh.c BuildTris
- */
-function buildTris(): void {
-  // build tristrips
-  numorder = 0;
-  numcommands = 0;
-  growBuffers(pheader.numtris);
-  used.fill(0);
-  indexEdges(pheader.numtris);
-
-  for (let i = 0; i < pheader.numtris; i++) {
-    // pick an unused triangle and start the trifan
-    if (used[i]) {
-      continue;
-    }
-
-    let bestlen = 0;
-    let besttype = 0;
-
-    for (let type = 0; type < 2; type++) {
-      for (let startv = 0; startv < 3; startv++) {
-        let len: number;
-        if (type === 1) {
-          len = stripLength(i, startv);
-        } else {
-          len = fanLength(i, startv);
-        }
-        if (len > bestlen) {
-          besttype = type;
-          bestlen = len;
-          for (let j = 0; j < bestlen + 2; j++) {
-            bestverts[j] = stripverts[j];
-          }
-          for (let j = 0; j < bestlen; j++) {
-            besttris[j] = striptris[j];
-          }
-        }
-      }
-    }
-
-    // mark the tris on the best strip as used
-    for (let j = 0; j < bestlen; j++) {
-      used[besttris[j]] = 1;
-    }
-
-    if (besttype === 1) {
-      commands[numcommands++] = bestlen + 2;
-    } else {
-      commands[numcommands++] = -(bestlen + 2);
-    }
-
-    for (let j = 0; j < bestlen + 2; j++) {
-      // emit a vertex into the reorder buffer
-      const k = bestverts[j];
-      vertexorder[numorder++] = k;
-
-      // emit s/t coords into the commands stream
-      let s = stverts[k].s;
-      let t = stverts[k].t;
-      if (!triangles[besttris[0]].facesfront && stverts[k].onseam) {
-        s += (pheader.skinwidth / 2) | 0; // on back side (C int division)
-      }
-      s = (s + 0.5) / pheader.skinwidth;
-      t = (t + 0.5) / pheader.skinheight;
-
-      // Store float as int bits (mimicking *(float *)&commands)
-      const floatBuf = new Float32Array(1);
-      floatBuf[0] = s;
-      const intView = new Int32Array(floatBuf.buffer);
-      commands[numcommands++] = intView[0];
-      floatBuf[0] = t;
-      commands[numcommands++] = intView[0];
-    }
-  }
-
-  commands[numcommands++] = 0; // end of list marker
-  edges.clear();
-
-  conDPrintf(
-    "%d tri %d vert %d cmd\n",
-    pheader.numtris,
-    numorder,
-    numcommands,
-  );
-
-  allverts += numorder;
-  alltris += pheader.numtris;
-}
-
-/**
- * In Three.js, we build a BufferGeometry from the alias model vertex/triangle data.
- * The original code generates GL command lists (triangle strips/fans);
- * we instead build indexed triangle geometry.
- * @see WinQuake/gl_mesh.c GL_MakeAliasModelDisplayLists
- */
-export function glMakeAliasModelDisplayLists(
-  m: Model,
-  hdr: RenderAliasHeader,
-): void {
-  paliashdr = hdr;
-  pheader = hdr;
-  // modLoadAliasModel sets these three when it builds display lists
-  triangles = hdr.triangles!;
-  stverts = hdr.stverts!;
-  poseverts = hdr.poseverts as Uint8Array[];
-
-  // Build command lists from scratch
-  conPrintf("meshing %s...\n", m.name);
-  buildTris();
-
-  // save the data out
-  paliashdr.posevertsCount = numorder;
-
-  // Copy commands
-  paliashdr.commands = new Int32Array(numcommands);
-  paliashdr.commands.set(commands.subarray(0, numcommands));
-
-  // Copy reordered pose vertices: four bytes each (x, y, z, normal index)
-  const posedata: Uint8Array[] = [];
-  for (let i = 0; i < paliashdr.numposes; i++) {
-    const src = poseverts[i];
-    const frameVerts = new Uint8Array(numorder * 4);
-    for (let j = 0; j < numorder; j++) {
-      const k = vertexorder[j] * 4;
-      const o = j * 4;
-      if (k >= 0 && k + 3 < src.length) {
-        frameVerts[o] = src[k];
-        frameVerts[o + 1] = src[k + 1];
-        frameVerts[o + 2] = src[k + 2];
-        // a file's own 255 (no normal table has it) would read as missing
-        frameVerts[o + 3] = src[k + 3] === POSEVERT_MISSING ? 0 : src[k + 3];
-      } else {
-        frameVerts[o + 3] = POSEVERT_MISSING;
-      }
-    }
-
-    posedata.push(frameVerts);
-  }
-  paliashdr.posedata = posedata;
-  poseverts = []; // the module keeps no model's vertexes alive
-  triangles = [];
-  stverts = [];
-
-  glAliasCullSphere(paliashdr, rAliasMeshNew(paliashdr));
-}
-
-/**
- * Not in the C: GL draws every alias model it is given and lets the hardware
- * clip it. Three.js frustum-culls a mesh by its geometry's bounding sphere,
- * which it computes once from the first pose it sees, so a later pose that
- * reaches outside it (an arm swing, a death fall) could be culled at the
- * screen edge. Work out one sphere, in model space, that holds every vertex
- * of every pose; rDrawAliasModel gives it to the entity's geometry.
- */
-function glAliasCullSphere(hdr: RenderAliasHeader, mesh: AliasMeshData): void {
-  const scale = hdr.scale;
-  const origin = hdr.scaleOrigin;
-  const posedata = hdr.posedata!; // glMakeAliasModelDisplayLists set it
-  let minx = Infinity, miny = Infinity, minz = Infinity;
-  let maxx = -Infinity, maxy = -Infinity, maxz = -Infinity;
-
-  for (let i = 0; i < posedata.length; i++) {
-    const verts = posedata[i];
-    for (let j = 0; j < verts.length; j += 4) {
-      // glDrawAliasFrame places a missing vertex at the model origin
-      const here = verts[j + 3] !== POSEVERT_MISSING;
-      const x = here ? verts[j] * scale[0] + origin[0] : 0;
-      const y = here ? verts[j + 1] * scale[1] + origin[1] : 0;
-      const z = here ? verts[j + 2] * scale[2] + origin[2] : 0;
-      if (x < minx) minx = x;
-      if (x > maxx) maxx = x;
-      if (y < miny) miny = y;
-      if (y > maxy) maxy = y;
-      if (z < minz) minz = z;
-      if (z > maxz) maxz = z;
-    }
-  }
-
-  if (minx > maxx) {
-    // no vertices: an empty sphere at the model origin
-    mesh.cullCenter.fill(0);
-    mesh.cullRadius = 0;
-    return;
-  }
-
-  const cx = (minx + maxx) * 0.5;
-  const cy = (miny + maxy) * 0.5;
-  const cz = (minz + maxz) * 0.5;
-  let radiusSq = 0;
-
-  for (let i = 0; i < posedata.length; i++) {
-    const verts = posedata[i];
-    for (let j = 0; j < verts.length; j += 4) {
-      const here = verts[j + 3] !== POSEVERT_MISSING;
-      const dx = (here ? verts[j] * scale[0] + origin[0] : 0) - cx;
-      const dy = (here ? verts[j + 1] * scale[1] + origin[1] : 0) - cy;
-      const dz = (here ? verts[j + 2] * scale[2] + origin[2] : 0) - cz;
-      const d = dx * dx + dy * dy + dz * dz;
-      if (d > radiusSq) radiusSq = d;
-    }
-  }
-
-  mesh.cullCenter[0] = cx;
-  mesh.cullCenter[1] = cy;
-  mesh.cullCenter[2] = cz;
-  mesh.cullRadius = Math.sqrt(radiusSq);
-}
-
 // glDrawAliasFrame
 //
 // Build a Three.js BufferGeometry from a single pose of an alias model.
@@ -463,120 +67,55 @@ export function glDrawAliasFrame(
     return glDrawMD5Frame(paliashdr, posenum);
   }
 
-  // rDrawAliasModel and glDrawAliasShadow checked posedata or md5
-  const verts = paliashdr.posedata![posenum];
-  if (!verts) return null;
-
-  // Check geometry template cache: the mesh the uploader's
-  // glMakeAliasModelDisplayLists gave the header
+  // Check geometry template cache: the mesh createAliasMesh gave the header
   const mesh = rMesh(paliashdr.mesh);
-  if (mesh === null) return null;
+  if (mesh === null || mesh.mdl === null) return null;
+  const mdl = mesh.mdl;
+  // rDrawAliasModel and glDrawAliasShadow checked posedata or md5
+  const verts = mdl.poses[posenum];
+  if (verts === undefined) return null;
 
   let cached = mesh.poses.get(posenum);
 
-  if (cached == null) {
-    // Build geometry template for this pose (done once, cached)
-    const cmds = paliashdr.commands!; // glMakeAliasModelDisplayLists set it
-    const positions: number[] = [];
-    const normals: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-    const lightnormalindices: number[] = [];
+  if (cached === undefined) {
+    // Build geometry template for this pose (done once, cached), in the
+    // command list's vertex order (frontend/alias_mesh.ts)
+    const vertexCount = mdl.numVerts;
+    const positions = new Float32Array(vertexCount * 3);
+    const normals = new Float32Array(vertexCount * 3);
+    const lightnormalindices: number[] = new Array(vertexCount);
+    const scale = mdl.scale;
+    const origin = mdl.scaleOrigin;
 
-    let cmdIndex = 0;
-    let vertexCount = 0;
+    for (let j = 0; j < vertexCount; j++) {
+      const vo = j * 4;
+      const o = j * 3;
+      if (vo + 3 < verts.length && verts[vo + 3] !== POSEVERT_MISSING) {
+        positions[o] = verts[vo] * scale[0] + origin[0];
+        positions[o + 1] = verts[vo + 1] * scale[1] + origin[1];
+        positions[o + 2] = verts[vo + 2] * scale[2] + origin[2];
+        lightnormalindices[j] = verts[vo + 3];
 
-    while (true) {
-      let count = cmds[cmdIndex++];
-      if (count === 0) {
-        break;
-      }
-
-      const isStrip = count > 0;
-      if (count < 0) {
-        count = -count;
-      }
-
-      const firstVertex = vertexCount;
-
-      // Read all vertices for this strip/fan
-      for (let i = 0; i < count; i++) {
-        // Read s/t from command stream (stored as int bits of float)
-        _castIntBuf[0] = cmds[cmdIndex++];
-        const s = _castFloatView[0];
-        _castIntBuf[0] = cmds[cmdIndex++];
-        const t = _castFloatView[0];
-
-        const vo = vertexCount * 4;
-        if (vo + 3 < verts.length && verts[vo + 3] !== POSEVERT_MISSING) {
-          const x = verts[vo] * paliashdr.scale[0] + paliashdr.scaleOrigin[0];
-          const y = verts[vo + 1] * paliashdr.scale[1] +
-            paliashdr.scaleOrigin[1];
-          const z = verts[vo + 2] * paliashdr.scale[2] +
-            paliashdr.scaleOrigin[2];
-
-          positions.push(x, y, z);
-          uvs.push(s, t);
-          lightnormalindices.push(verts[vo + 3]);
-
-          // Look up pre-baked normal from MDL file's normal table
-          const normalIndex = verts[vo + 3];
-          const n = rAvertexNormals[normalIndex] || rAvertexNormals[0];
-          normals.push(n[0], n[1], n[2]);
-        } else {
-          positions.push(0, 0, 0);
-          uvs.push(s, t);
-          lightnormalindices.push(0);
-          normals.push(0, 0, 1); // Default normal
-        }
-
-        vertexCount++;
-      }
-
-      // Generate triangle indices from strip or fan (inverted winding for correct backface culling)
-      if (isStrip) {
-        for (let i = 2; i < count; i++) {
-          if (i & 1) {
-            indices.push(
-              firstVertex + i - 1,
-              firstVertex + i,
-              firstVertex + i - 2,
-            );
-          } else {
-            indices.push(
-              firstVertex + i - 2,
-              firstVertex + i,
-              firstVertex + i - 1,
-            );
-          }
-        }
+        // Look up pre-baked normal from MDL file's normal table
+        const n = rAvertexNormals[verts[vo + 3]] ?? rAvertexNormals[0];
+        normals[o] = n[0];
+        normals[o + 1] = n[1];
+        normals[o + 2] = n[2];
       } else {
-        for (let i = 2; i < count; i++) {
-          indices.push(firstVertex, firstVertex + i, firstVertex + i - 1);
-        }
+        // positions stay 0, 0, 0
+        lightnormalindices[j] = 0;
+        normals[o + 2] = 1; // Default normal
       }
     }
 
-    // Build shared BufferAttributes for the template (no color — color is per-entity)
-    const posAttr = new THREE.BufferAttribute(new Float32Array(positions), 3);
-    const normalAttr = new THREE.BufferAttribute(new Float32Array(normals), 3);
-    const uvAttr = new THREE.BufferAttribute(new Float32Array(uvs), 2);
-
-    // The triangle list comes from paliashdr.commands alone, so every
-    // pose has the same one. Build one index attribute per model and
-    // share it: setIndex( array ) would make a new attribute, and the
-    // renderer a new GL buffer, on every pose change.
-    if (mesh.indexAttr === null) {
-      mesh.indexAttr = vertexCount > 65535 ?
-        new THREE.Uint32BufferAttribute(indices, 1) :
-        new THREE.Uint16BufferAttribute(indices, 1);
-    }
-
+    // Per pose: positions and normals (no color — color is per-entity). The
+    // triangle list and uvs are the model's, shared by every pose: a new
+    // attribute would be a new GL buffer on every pose change.
     cached = {
-      posAttr,
-      normalAttr,
-      uvAttr,
-      indexAttr: mesh.indexAttr,
+      posAttr: new THREE.BufferAttribute(positions, 3),
+      normalAttr: new THREE.BufferAttribute(normals, 3),
+      uvAttr: mesh.uvAttr!,
+      indexAttr: mesh.indexAttr!,
       lightnormalindices,
       vertexCount,
     };
@@ -893,7 +432,7 @@ export function rDrawAliasModel(
     cache.aliasPosenum !== posenum || cache.aliasPose1 !== pose1 ||
     cache.aliasPaliashdr !== paliashdr
   ) {
-    // Cull by a sphere that holds every pose (glAliasCullSphere), not
+    // Cull by a sphere that holds every pose (aliasCullSphere), not
     // the one Three would compute from whichever pose came first. A
     // blend of two poses stays inside it too.
     const mesh = rMesh(t.mesh[row]);
