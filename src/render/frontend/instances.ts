@@ -58,6 +58,7 @@ import {
 import { skelExplicitPose } from "../../sim/model/skeleton.ts";
 import { aliasSkinHandle } from "./player_skin.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
+import { worldDescFirstRow } from "./world_desc.ts";
 import {
   angleVectors,
   clamp,
@@ -620,7 +621,8 @@ function writeBrush(t: InstanceTable, e: Entity): void {
   const model = e.model!;
   writeVec3(t.origin, row, e.origin);
   writeVec3(t.angles, row, e.angles);
-  t.firstSurface[row] = model.firstmodelsurface;
+  // its row in the WorldDesc (-1: a file loaded after the map's descriptor)
+  t.firstSurface[row] = worldDescFirstRow(model);
   t.surfaceCount[row] = model.nummodelsurfaces;
 }
 

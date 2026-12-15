@@ -1581,7 +1581,7 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
     lightmaps[1] = new THREE.DataTexture(new Uint8Array(4), 1, 1);
     used[0] = 0;
     used[1] = 0;
-    brushMeshes.rBuildBrushModelMeshes(worldmodel, worldDescBuild(worldmodel));
+    brushMeshes.rBuildBrushModelMeshes(worldDescBuild(worldmodel));
     const shared = brushMeshes.rBrushModelGroups(model).map((g) => g.geometry);
     assertEqual(shared.length, 2, "a geometry a page");
     const disposed = shared.map(() => 0);

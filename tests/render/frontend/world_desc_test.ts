@@ -6,7 +6,10 @@ import {
   rFillPolyArrays,
   rFillWarpArrays,
   worldDescBuild,
+  worldDescExternals,
+  worldDescFirstRow,
   worldDescReleasePolys,
+  worldDescRowSurface,
 } from "../../../src/render/frontend/world_desc.ts";
 import {
   WORLD_SURF_SKY,
@@ -219,7 +222,7 @@ Deno.test("worldDescReleasePolys frees only the polygons loadWorld holds", () =>
   assertEquals(desc.numModels, 2);
   assertEquals(Array.from(desc.modelFirstSurface), [0, 4]);
   assertEquals(Array.from(desc.modelSurfaceCount), [4, 2]);
-  worldDescReleasePolys(m, desc);
+  worldDescReleasePolys(desc);
   assertEquals(solid.polys, null, "in the world batches");
   assertEquals(brush.polys, null, "in *1's geometry");
   assertEquals(water.polys !== null, true, "the water pass reads its own");
@@ -236,4 +239,57 @@ Deno.test("worldDescBuild gives a map without submodels one model, the world", (
   assertEquals(desc.numModels, 1);
   assertEquals(Array.from(desc.modelFirstSurface), [0]);
   assertEquals(Array.from(desc.modelSurfaceCount), [2]);
+});
+
+Deno.test("worldDescBuild appends the external models' rows after the world's", () => {
+  const solid = surface();
+  const m = model([solid], [null, {
+    contents: -1,
+    firstmarksurface: [solid],
+    nummarksurfaces: 1,
+  }]);
+  (m as { firstmodelsurface: number }).firstmodelsurface = 0;
+  (m as { nummodelsurfaces: number }).nummodelsurfaces = 1;
+  const boxSolid = surface({ lightmaptexturenum: 3 });
+  const boxWater = surface({ flags: SURF_DRAWTURB });
+  const ext = {
+    ...model([surface(), boxSolid, boxWater]),
+    name: "maps/b_bh25.bsp",
+    firstmodelsurface: 1,
+    nummodelsurfaces: 2,
+  } as unknown as Model;
+  const desc = worldDescBuild(m, [ext]);
+  assertEquals(desc.numSurfaces, 4, "the world's row, then the box file's 3");
+  assertEquals(worldDescRowSurface(0), solid as unknown as MSurface);
+  assertEquals(worldDescRowSurface(2), boxSolid as unknown as MSurface);
+  assertEquals(Array.from(desc.order), [16777216, -1, -1, -1], "in no leaf");
+  assertEquals(desc.numModels, 2);
+  assertEquals(Array.from(desc.modelFirstSurface), [0, 2]);
+  assertEquals(Array.from(desc.modelSurfaceCount), [1, 2]);
+  assertEquals(desc.lmPage[2], 3);
+  assertEquals(Array.from(desc.vertexCount), [6, 6, 6, 0], "no brush liquid");
+
+  assertEquals(worldDescFirstRow(m), 0);
+  assertEquals(worldDescFirstRow(ext), 2, "its file's row 1");
+  const other = { ...ext, surfaces: [] } as unknown as Model;
+  assertEquals(worldDescFirstRow(other), -1, "a file the descriptor lacks");
+
+  worldDescReleasePolys(desc);
+  assertEquals(solid.polys, null, "in the world batches");
+  assertEquals(boxSolid.polys, null, "in the box's geometry");
+  assertEquals(boxWater.polys !== null, true, "the brush liquids' own");
+});
+
+Deno.test("worldDescExternals takes the precache list's brush models of their own file", () => {
+  const world = { name: "maps/e1m1.bsp", surfaces: [] } as unknown as Model;
+  const inline = { name: "*1", surfaces: world.surfaces } as unknown as Model;
+  const box = { name: "maps/b_bh25.bsp", surfaces: [] } as unknown as Model;
+  const named = { name: "*9", surfaces: [] } as unknown as Model;
+  const alias = {
+    name: "progs/player.mdl",
+    surfaces: null,
+  } as unknown as Model;
+  const late = { name: "maps/b_nail0.bsp", surfaces: [] } as unknown as Model;
+  const precache = [null, world, inline, alias, box, named, null, late];
+  assertEquals(worldDescExternals(precache, world), [box]);
 });
