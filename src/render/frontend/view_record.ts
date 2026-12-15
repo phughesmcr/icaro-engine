@@ -10,7 +10,9 @@ import type {
   RefDef,
   RenderFog,
   RenderFrame,
+  RenderWorld,
 } from "../../platform/ports/render_port.ts";
+import { r_drawworld } from "./refdef.ts";
 
 /** The fog fields from the client's resolved fog (fog.ts fogFillFrame). */
 export function viewRecordFog(view: ViewRecord, fog: RenderFog): void {
@@ -35,11 +37,30 @@ export function viewRecordClock(view: ViewRecord, frame: RenderFrame): void {
 }
 
 /**
- * The signon field alone: at the end of each frame, which runs on frames
- * with no view too (software emulation's lookup table reads it).
+ * The signon fields alone: at the end of each frame, which runs on frames
+ * with no view too (software emulation's lookup table reads them).
  */
-export function viewRecordSignon(view: ViewRecord, frame: RenderFrame): void {
+export function viewRecordSignon(
+  view: ViewRecord,
+  frame: RenderFrame,
+  world: RenderWorld | null,
+): void {
   view.signon = frame.signon;
+  const worldmodel = world !== null ? world.worldmodel : null;
+  view.unlitMap = worldmodel !== null && worldmodel.litfile !== true;
+}
+
+/**
+ * Whether the world's surfaces, water and sky are drawn: r_drawworld 0 hides
+ * them, in single player only. Leaves are still marked and static entities
+ * stored, so entities draw as before.
+ * @see QuakeSpasm Quake/gl_rmain.c r_drawworld_cheatsafe
+ */
+export function viewShowsWorld(
+  drawworld: number,
+  maxclients: number,
+): boolean {
+  return maxclients !== 1 || drawworld !== 0;
 }
 
 /**
@@ -68,13 +89,18 @@ export function viewRecordRefdef(view: ViewRecord, refdef: RefDef): void {
  * Fills the record for the view the client is about to draw (renderView),
  * before the view before it is presented, which reads it too.
  */
-export function viewRecordFill(view: ViewRecord, frame: RenderFrame): void {
+export function viewRecordFill(
+  view: ViewRecord,
+  frame: RenderFrame,
+  world: RenderWorld | null,
+): void {
   viewRecordRefdef(view, frame.refdef);
   view.drawworld = frame.drawworld;
+  view.showWorld = viewShowsWorld(r_drawworld.value, frame.maxclients);
   view.viewsdrawn = frame.viewsdrawn;
   const target = frame.viewtarget;
   view.viewtarget = target !== null ? target.id : -1;
-  view.signon = frame.signon;
+  viewRecordSignon(view, frame, world);
   const angles = frame.vrbaseangles;
   const origin = frame.vrbaseorigin;
   for (let i = 0; i < 3; i++) {

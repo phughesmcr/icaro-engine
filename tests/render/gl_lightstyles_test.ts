@@ -30,7 +30,9 @@ const { rState } = await import("../../src/render/render_state.ts");
 const { cl, clDlights, clLightstyle } = await import(
   "../../src/client/session.ts"
 );
-const { TR_BindClient, clFrame } = await import("../support/render_bind.ts");
+const { TR_BindClient, TR_BlendLightmaps, clFrame } = await import(
+  "../support/render_bind.ts"
+);
 const { TL_Light, TL_PlaneData } = await import(
   "../support/lightmap_sample.ts"
 );
@@ -229,7 +231,7 @@ function drawFrame(world, time) {
   for (const surf of world.surfaces) {
     rUpdateSurfaceLightmap(surf, clFrame, rState.rFrameCount);
   }
-  gl_lightmap.rBlendLightmaps();
+  TR_BlendLightmaps();
 }
 
 const TIMES = [0.05, 0.33, 1.27, 2.5, 4.99];

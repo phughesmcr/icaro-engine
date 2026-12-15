@@ -4,8 +4,12 @@
 // scene's polygons are also written outside a view, so their arrays are here.
 
 import {
+  BLOCK_HEIGHT,
+  BLOCK_WIDTH,
   type CoronaList,
   type InstanceTable,
+  type LightmapChanges,
+  LM_DLIGHT,
   SCENE_POLY_MAX_RUNS,
   SCENE_POLY_RUN_INTS,
   type ScenePolyList,
@@ -85,11 +89,16 @@ export function newViewRecord(): ViewRecord {
     up: new Float32Array(3),
     inLiquid: false,
     litWater: false,
+    showWorld: true,
+    refused: false,
+    fullLight: 0,
+    dynamicLightmaps: false,
     drawworld: true,
     viewsdrawn: 0,
     viewtarget: -1,
     skyMask: false,
     mirrorPlane: new Float32Array(4),
+    unlitMap: false,
     signon: false,
     vrbaseangles: new Float32Array(3),
     vrbaseorigin: new Float32Array(3),
@@ -123,3 +132,28 @@ export const scenePolyList: ScenePolyList = {
 
 /** A face this near the viewer's plane is on neither side (glquake.h). */
 export const BACKFACE_EPSILON = 0.01;
+
+/** Empties page i's change: no planes, and an empty rectangle. */
+export function lightmapChangeClear(changes: LightmapChanges, i: number): void {
+  const o = i * 4;
+  changes.dirty[i] = 0;
+  changes.rects[o] = BLOCK_WIDTH;
+  changes.rects[o + 1] = BLOCK_HEIGHT;
+  changes.rects[o + 2] = 0;
+  changes.rects[o + 3] = 0;
+}
+
+/** Marks the first `pages` pages' dynamic light plane changed, whole. */
+export function lightmapChangesMarkAll(
+  changes: LightmapChanges,
+  pages: number,
+): void {
+  for (let i = 0; i < pages; i++) {
+    const o = i * 4;
+    changes.dirty[i] |= 1 << LM_DLIGHT;
+    changes.rects[o] = 0;
+    changes.rects[o + 1] = 0;
+    changes.rects[o + 2] = BLOCK_WIDTH;
+    changes.rects[o + 3] = BLOCK_HEIGHT;
+  }
+}

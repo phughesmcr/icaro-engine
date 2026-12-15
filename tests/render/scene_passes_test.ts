@@ -526,15 +526,6 @@ Deno.test("rPolyBlendWarmupMesh shares the material and geometry rPolyBlend draw
   }
 });
 
-Deno.test("r_pos prints the origin and angles truncated, as Ironwail", () => {
-  assertEqual(glquake.r_pos.string, "0", "off by default");
-  assertEqual(
-    gl_rmain.rPosLine([480.9, -1.5, 24.2], [10.7, -90.9, 0]),
-    "x 480 y -1 z 24 (pitch 10 yaw -90 roll 0)\n",
-    "(int) casts truncate toward zero",
-  );
-});
-
 Deno.test("a pass presents the view before it only under a later view or a target's", async () => {
   const { vidState } = await import("../../src/platform/vid_state.ts");
   const { threeTables } = await import("../../src/render/scene_tables.ts");
@@ -564,12 +555,12 @@ Deno.test("a pass presents the view before it only under a later view or a targe
     TR_BindClient();
     vidState.renderer = fake;
     assertEqual(d2dList.quads, 0, "no 2D is waiting");
-    glquake.r_norefresh.value = 1; // the pass's start alone
+    view.refused = true; // the pass's start alone
     assertEqual(waits(0, -1), true, "the frame's first view on the screen");
     assertEqual(waits(1, -1), false, "a later one");
     assertEqual(waits(0, 4), false, "a target's");
   } finally {
-    glquake.r_norefresh.value = 0;
+    view.refused = false;
     view.viewsdrawn = 0;
     view.viewtarget = -1;
     vidState.renderer = oldRenderer;
@@ -590,11 +581,11 @@ Deno.test("a pass draws the 2D since the last view under the screen's, not a tar
   try {
     TR_BindClient();
     vidState.renderer = null; // what the list holds says enough
-    glquake.r_norefresh.value = 1; // the pass's start alone
+    view.refused = true; // the pass's start alone
     assertEqual(left(4), 1, "it waits for the next view on the screen");
     assertEqual(left(-1), 0, "drawn");
   } finally {
-    glquake.r_norefresh.value = 0;
+    view.refused = false;
     view.viewtarget = -1;
     d2dFlushList();
     vidState.renderer = oldRenderer;

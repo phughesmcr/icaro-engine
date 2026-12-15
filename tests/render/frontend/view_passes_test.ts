@@ -12,6 +12,7 @@ import {
   mod_alias,
   mod_brush,
   type Model,
+  type MSurface,
   SURF_DRAWSKY,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
@@ -41,10 +42,15 @@ import {
   newInstanceTable,
   newViewRecord,
 } from "../../../src/render/shared/tables.ts";
+import { r_fullbright, r_pos } from "../../../src/render/shared/cvars.ts";
 import {
   type PassesState,
+  posLine,
   viewPassesDraw,
 } from "../../../src/render/frontend/view_passes.ts";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
+import { rLightmapChangesLoad } from "../../../src/render/frontend/lightmap.ts";
+import { stainChangedSurfaces } from "../../../src/fx/stain.ts";
 import { instancesNewMap } from "../../../src/render/frontend/instances.ts";
 import { MAX_DLIGHTS } from "../../../src/sim/limits.ts";
 import { DLight, Entity } from "../../../src/sim/entity_types.ts";
@@ -211,6 +217,8 @@ const OLD_ENHANCED = r_enhancedmodels.value;
 let state: PassesState;
 let frame: RenderFrame;
 let drawn: Drawn[];
+/** As each pass was drawn: the view's full light and the stains not yet filled. */
+let lightsDrawn: [number, number][] = [];
 let scene: Scene;
 
 function view(): Scene["tables"]["view"] {
@@ -306,6 +314,7 @@ function setUp(): void {
     },
     readHeadPose: () => -1, // outside WebXR
     draw(pass: ScenePass) {
+      lightsDrawn.push([record.fullLight, stainChangedSurfaces.length]);
       drawn.push({
         pass,
         skyMask: record.skyMask,
@@ -627,9 +636,13 @@ it("doesn't take what a view into a target saw for the screen's", () => {
 it("passes a refused view on, with no skyroom", () => {
   r_norefresh.value = 1;
   assertEquals(draw().map((d) => d.pass), ["view"]);
+  assertEquals(view().refused, true);
   r_norefresh.value = 0;
+  draw();
+  assertEquals(view().refused, false, "the next view is drawn");
   (state as { rWorldEntity: unknown }).rWorldEntity = { model: null };
   assertEquals(draw().map((d) => d.pass), ["view"]);
+  assertEquals(view().refused, true);
   assertEquals(skyroomPass.visible, true, "nothing was seen");
 });
 
@@ -822,4 +835,72 @@ it("lights the view's rows by a light the particles' step starts, in the same fr
     assertEquals(room.shade, [0], "the skyroom was drawn before it");
     assertEquals(main.shade, [96], "full light");
   }, lit);
+});
+
+Deno.test("r_pos prints the origin and angles truncated, as Ironwail", () => {
+  assertEquals(r_pos.string, "0", "off by default");
+  assertEquals(
+    posLine([480.9, -1.5, 24.2], [10.7, -90.9, 0]),
+    "x 480 y -1 z 24 (pitch 10 yaw -90 roll 0)\n",
+    "(int) casts truncate toward zero",
+  );
+});
+
+it("prints r_pos' line after a view on the screen only", () => {
+  const printed: string[] = [];
+  const entities = [new Entity()];
+  entities[0].origin.set([1, 2, 3]);
+  (frame as { viewentity: number }).viewentity = 0;
+  const withEntities = { worldmodel, entities } as unknown as RenderWorld;
+  const drawView = () => {
+    printed.length = 0;
+    viewPassesDraw(scene, state, frame, withEntities, null);
+    return printed.length;
+  };
+  conSetPrintFunctions((s: string) => printed.push(s), null);
+  skyroom.enabled = false;
+  const old = r_pos.value;
+  try {
+    assertEquals(drawView(), 0, "r_pos 0");
+    r_pos.value = 1;
+    assertEquals(drawView(), 1);
+    assertEquals(printed[0].startsWith("x 1 y 2 z 3 (pitch "), true);
+    view().viewtarget = 3;
+    assertEquals(drawView(), 0, "a view into a target");
+    view().viewtarget = -1;
+    r_norefresh.value = 1;
+    assertEquals(drawView(), 0, "a refused view");
+  } finally {
+    r_pos.value = old;
+    conSetPrintFunctions(null, null);
+  }
+});
+
+it("fills the light and the stains before each pass is drawn", () => {
+  const old = r_fullbright.value;
+  const stained = {
+    ...surfaces[0],
+    samples: null,
+    extents: [0, 0],
+    lmshift: 4,
+    lightS: 0,
+    lightT: 0,
+    stainChanged: true,
+    lightmaptexturenum: 0,
+  } as unknown as MSurface;
+  rLightmapChangesLoad({ rects: new Int32Array(4), dirty: new Uint8Array(1) });
+  try {
+    for (const value of [1, 0]) {
+      r_fullbright.value = value;
+      worldmodel.lightdata = new Uint8Array(1);
+      lightsDrawn = [];
+      stainChangedSurfaces.push(stained);
+      draw();
+      assertEquals(lightsDrawn, [[value, 0], [value, 0]]);
+    }
+  } finally {
+    stainChangedSurfaces.length = 0;
+    r_fullbright.value = old;
+    worldmodel.lightdata = null;
+  }
 });

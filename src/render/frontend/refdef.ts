@@ -177,6 +177,11 @@ export class RefDef {
 export const rRefdef = new RefDef();
 
 /** gl_rmain.c: 1 draws no views (view_setup.ts viewRefused). */
+export const r_drawworld: CvarDesc = {
+  name: "r_drawworld",
+  string: "1",
+  value: 1,
+};
 export const r_norefresh: CvarDesc = {
   name: "r_norefresh",
   string: "0",

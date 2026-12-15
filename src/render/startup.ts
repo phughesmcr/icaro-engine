@@ -142,7 +142,7 @@ export function rTimeRefreshF(): void {
 
   // the view record as the client's frame has it now: a CSQC program's last
   // view may have been into a target, which renderscene has since put back
-  viewRecordFill(threeTables.view, frame);
+  viewRecordFill(threeTables.view, frame, cl);
   // only the 3D view is timed: the last frame's 2D is not drawn under it (the
   // next frame starts its own), and no view goes over another
   d2dFlushList();

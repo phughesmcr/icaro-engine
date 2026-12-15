@@ -32,9 +32,11 @@ import {
   type LightmapChanges,
   LM_DLIGHT,
   MAX_SANITY_LIGHTMAPS,
+  type ViewRecord,
 } from "../../platform/ports/scene_port.ts";
 import { r_dynamic, r_litwater } from "./refdef.ts";
-import { gl_overbright } from "../shared/cvars.ts";
+import { gl_overbright, r_fullbright } from "../shared/cvars.ts";
+import { lightmapChangeClear } from "../shared/tables.ts";
 
 // Constants
 
@@ -62,7 +64,7 @@ export const lightmapState: { count: number; format: number } = {
 export let lightmapBytes = 1;
 
 // rFrameCount of the last frame that wrote a dynamic light into the dlight
-// planes: the shader samples them only in that frame
+// planes: the shader samples them only in that frame (view.dynamicLightmaps)
 export let dlightWriteFrame = -1;
 
 /**
@@ -104,7 +106,7 @@ const _dlightLocal = new Float32Array(2);
 // a plane. They replace gl_rsurf.c's lightmap_modified and
 // lightmap_rectchange, and the stains' own rectangles. The backend sizes them
 // at map load (rFillLightmapPlanes takes them), uploads what they mark, and
-// empties each page with rClearLightmapChange.
+// empties each page with lightmapChangeClear.
 let _changes: LightmapChanges = {
   rects: new Int32Array(0),
   dirty: new Uint8Array(0),
@@ -153,31 +155,6 @@ function rGrowRect(rects: Int32Array, o: number, fa: MSurface): void {
   }
   if ((rects[o + 3] + rects[o + 1]) < (fa.lightT + tmax)) {
     rects[o + 3] = (fa.lightT - rects[o + 1]) + tmax;
-  }
-}
-
-/** Empties page i's change: no planes, and an empty rectangle. */
-export function rClearLightmapChange(i: number): void {
-  const o = i * 4;
-  _changes.dirty[i] = 0;
-  _changes.rects[o] = BLOCK_WIDTH;
-  _changes.rects[o + 1] = BLOCK_HEIGHT;
-  _changes.rects[o + 2] = 0;
-  _changes.rects[o + 3] = 0;
-}
-
-/**
- * Marks every page's dynamic light plane changed, whole (a WebGL context
- * restore, render/lightmap.ts rLightmapsContextRestored).
- */
-export function rMarkAllLightmapsChanged(): void {
-  for (let i = 0; i < lightmapState.count; i++) {
-    const o = i * 4;
-    _changes.dirty[i] |= 1 << LM_DLIGHT;
-    _changes.rects[o] = 0;
-    _changes.rects[o + 1] = 0;
-    _changes.rects[o + 2] = BLOCK_WIDTH;
-    _changes.rects[o + 3] = BLOCK_HEIGHT;
   }
 }
 
@@ -600,7 +577,7 @@ export function rFillLightmapPlanes(
  */
 export function rLightmapChangesLoad(changes: LightmapChanges): void {
   _changes = changes;
-  for (let i = 0; i < lightmapState.count; i++) rClearLightmapChange(i);
+  for (let i = 0; i < lightmapState.count; i++) lightmapChangeClear(changes, i);
 }
 
 /**
@@ -614,4 +591,26 @@ export function rResetLightmapBlocks(): void {
   // clear allocation (QuakeSpasm: blocks are added again by AllocBlock)
   lastLightmapAllocated = 0;
   lightmapState.count = 0;
+}
+
+/**
+ * What the world's shader reads of the lightmaps this view: the light that
+ * stands in for them, and whether a dynamic light is in them. At a map's load
+ * too, for the batches' first materials.
+ */
+export function lightmapViewFill(
+  view: ViewRecord,
+  worldmodel: Model | null,
+  frameCount: number,
+): void {
+  // C code: r_fullbright.value || !cl.worldmodel->lightdata. This checks the
+  // world's lightdata, not a surface's samples: a surface without samples in a
+  // lit world is dark, not fullbright.
+  const full = r_fullbright.value !== 0 ||
+    (worldmodel !== null && worldmodel.lightdata == null);
+  const overbright = gl_overbright.value !== 0;
+  view.fullLight = full ?
+    rLightmapByte(rFullLight(overbright), overbright) / 255 :
+    0;
+  view.dynamicLightmaps = dlightWriteFrame === frameCount;
 }
