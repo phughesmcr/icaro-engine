@@ -42,7 +42,11 @@ import {
   newInstanceTable,
   newViewRecord,
 } from "../../../src/render/shared/tables.ts";
-import { r_fullbright, r_pos } from "../../../src/render/shared/cvars.ts";
+import {
+  gl_overbright,
+  r_fullbright,
+  r_pos,
+} from "../../../src/render/shared/cvars.ts";
 import {
   type PassesState,
   posLine,
@@ -877,7 +881,8 @@ it("prints r_pos' line after a view on the screen only", () => {
 });
 
 it("fills the light and the stains before each pass is drawn", () => {
-  const old = r_fullbright.value;
+  const old = [r_fullbright.value, gl_overbright.value];
+  gl_overbright.value = 0; // full light is 1, not the half that 1 doubles
   const stained = {
     ...surfaces[0],
     samples: null,
@@ -900,7 +905,7 @@ it("fills the light and the stains before each pass is drawn", () => {
     }
   } finally {
     stainChangedSurfaces.length = 0;
-    r_fullbright.value = old;
+    [r_fullbright.value, gl_overbright.value] = old;
     worldmodel.lightdata = null;
   }
 });
