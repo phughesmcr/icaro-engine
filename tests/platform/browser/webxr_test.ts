@@ -17,7 +17,7 @@ const bspfile = await import("../../../src/sim/model/bspfile.ts");
 const gl_frustum = await import(
   "../../../src/render/frontend/view_frustum.ts"
 );
-const { threeScene } = await import("../../../src/render/scene_tables.ts");
+const { threeScene } = await import("../../../src/render/three_scene.ts");
 const render = await import("../../../src/render/frontend/refdef.ts");
 const { angleVectors } = await import("../../../src/sim/mathlib.ts");
 const glquake = await import("../../../src/render/definitions.ts");
