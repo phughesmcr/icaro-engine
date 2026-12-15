@@ -159,6 +159,10 @@ export function clParseSvcVersionIcaro(_cmd: number) {
 }
 
 export function clParseSvcDisconnect(_cmd: number) {
+  // Web-only: the server ended this on purpose (a kick, the end of the game).
+  // A send that failed because it has closed the connection since marked the
+  // socket lost, which clDisconnect would answer by reconnecting.
+  if (cls.netcon !== null) cls.netcon.lost = false;
   clientHostCalls.hostEndGame("Server disconnected\n");
 }
 

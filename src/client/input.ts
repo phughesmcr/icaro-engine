@@ -42,6 +42,7 @@ import {
   clTakeAckedSequences,
 } from "./predict/prediction.ts";
 import { clLerpFromSequence, clLerpTime } from "./lerp.ts";
+import { clrCanReconnect } from "./net/reconnect.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 
 // Cached buffers for clSendMove (Golden Rule #4)
@@ -798,6 +799,12 @@ export function clSendMove(cmd: Usercmd): void {
 
   const sent = netSendUnreliableMessage(cls.netcon, buf);
   if (sent === -1) {
+    // Deviation (web-only, see reconnect.ts): a connection that closed may
+    // have left messages unread, the server's svc_disconnect among them.
+    // clReadFromServer, later this frame, reads them and then finds the
+    // connection lost; ending it here would retry a server that kicked us.
+    if (cls.netcon?.lost === true && clrCanReconnect() === true) return;
+
     conPrintf("CL_SendMove: lost server connection\n");
     clState.clDisconnect();
   }
