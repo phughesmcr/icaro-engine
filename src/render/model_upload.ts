@@ -1,31 +1,17 @@
-// Origin: WinQuake/gl_model.c; WinQuake/gl_draw.c; QuakeSpasm Quake/gl_model.c; QuakeSpasm Quake/gl_texmgr.c; QuakeSpasm Quake/gl_sky.c; Ironwail Quake/gl_model.c; Ironwail Quake/gl_texmgr.c; Ironwail Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_model.c
-// GL_LoadTexture, R_InitTextures, TexMgr_AlphaEdgeFix,
-// gl_texture_anisotropy and Sky_LoadTexture (via R_InitSky).
-// The renderer side of model loading, split out of the model code
-// (load.ts) so the loaders (brush.ts, alias.ts, sprite.ts) don't import three:
-// Three.js textures, the sky layers, warp polygons (warp.ts), alias
-// display lists (mesh.ts) and MD5 meshes (md5_mesh.ts).
+// Origin: WinQuake/gl_model.c; WinQuake/gl_draw.c; QuakeSpasm Quake/gl_model.c; QuakeSpasm Quake/gl_texmgr.c; Ironwail Quake/gl_model.c; Ironwail Quake/gl_texmgr.c; Quakespasm-Spiked Quake/gl_model.c
+// GL_LoadTexture, TexMgr_AlphaEdgeFix and gl_texture_anisotropy.
+// The three.js backend's SceneResources: the textures, and the calls that make
+// meshes and the world. The model loader's uploader, which makes the pixels
+// and calls these, is in frontend/model_upload.ts.
 
-import { BSPVERSION_QUAKE64 } from "../sim/model/bspfile.ts";
 import * as THREE from "three";
 import {
+  d8to24table,
   gl_texture_anisotropy,
-  modRegisterUploader,
-} from "../sim/model/load.ts";
-import { d8to24table, vid, vidState } from "../platform/vid_state.ts";
-import { cvarRegisterVariable, cvarSetValue } from "../console/cvar.ts";
-import {
-  glPolyForUnlitSurface as glPolyForUnlitSurfaceWarp,
-  glSubdivideSurface as glSubdivideSurfaceWarp,
-  glWarpSetLoadmodel,
-  rInitSky as rInitSkyWarp,
-} from "./warp.ts";
-import { aliasMakeDisplayLists } from "./frontend/alias_mesh.ts";
-import {
-  glLoadSkelModel as glLoadSkelModelMd5,
-  modLoadMD5MeshModel as modLoadMD5MeshModelMd5,
-} from "./frontend/md5_mesh.ts";
-import { r_nolerp_list, r_noshadow_list } from "./frontend/refdef.ts";
+  vid,
+  vidState,
+} from "../platform/vid_state.ts";
+import { cvarSetValue } from "../console/cvar.ts";
 import { conPrintf } from "../console/print.ts";
 import {
   imageFindExternal,
@@ -35,16 +21,11 @@ import {
 import {
   _allGameTextures,
   asQuakeTexture,
-  gl_subdivide_size,
   glRegisterTexture,
   glResampleTexture8,
   glScaledTextureSize,
   glSetTextureFilter,
-  r_novis,
 } from "./definitions.ts";
-import { modelState } from "../sim/model/model_state.ts";
-import type { AliasHdr, Model, MSurface, Texture } from "../sim/model/types.ts";
-import type { ModelUploader } from "../platform/ports/render_port.ts";
 import type {
   PalettedDesc,
   SceneResources,
@@ -60,11 +41,7 @@ import {
 import { rCreateAliasMesh, rMeshDispose } from "./mesh_handles.ts";
 import { glSkelCreateMesh } from "./skeleton_draw.ts";
 import { rClearWorld, rLoadBrushModel, rLoadWorld } from "./world_load.ts";
-import {
-  uploadOwn,
-  uploadSpriteRGBA,
-  uploadTexture,
-} from "./frontend/model_upload.ts";
+import { rCreateCubeTexture, rSetSkyBox, rSetSkyLayers } from "./sky_chain.ts";
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
 // doesn't dedupe by name: the uploader gives each a handle the loading model
@@ -222,68 +199,6 @@ export function glLoadTexture(
   glRegisterTexture(texture);
 
   return texture;
-}
-
-export function glPolyForUnlitSurface(s: MSurface): void {
-  glWarpSetLoadmodel(modelState.loadmodel);
-  glPolyForUnlitSurfaceWarp(s);
-}
-
-export function glSubdivideSurface(s: MSurface): void {
-  glWarpSetLoadmodel(modelState.loadmodel);
-  glSubdivideSurfaceWarp(s);
-}
-
-// The front-end meshes an .mdl and gives this backend its streams
-export function glMakeAliasModelDisplayLists(
-  mod: Model,
-  hdr: AliasHdr,
-): void {
-  aliasMakeDisplayLists(threeResources, mod, hdr);
-}
-
-// md5_mesh.ts parses the rerelease's MD5 replacement and builds its GPU data
-export function modLoadMD5MeshModel(
-  mod: Model,
-  meshText: string,
-  animText: string | null,
-): AliasHdr | null {
-  return modLoadMD5MeshModelMd5(threeResources, mod, meshText, animText);
-}
-
-// The renderer's part of an IQM: its mesh and skin (md5_mesh.ts)
-export function glLoadSkelModel(mod: Model, hdr: AliasHdr): void {
-  glLoadSkelModelMd5(threeResources, mod, hdr);
-}
-
-export function rInitSky(tx: Texture): void {
-  const loadmodel = modelState.loadmodel;
-  // QuakeSpasm Sky_LoadTexture: the solid layer is the right half and the
-  // alpha layer the left half, at whatever size the texture is (id assumed
-  // 256x128). warp.ts rInitSky warns for other sizes and returns null
-  // when the texture is too small to split (width < 2 or height < 1).
-  // tx.pixels starts at the mip level 0 data, so the offset is 0.
-  const mt = {
-    // loadTextures sets pixels for every texture it loads
-    data: tx.pixels!,
-    offsets: [0],
-    width: tx.width,
-    height: tx.height,
-    name: tx.name,
-    // QuakeSpasm Mod_LoadTextures: Sky_LoadTextureQ64 for a Quake 64 map
-    quake64: loadmodel !== null && loadmodel.bspversion === BSPVERSION_QUAKE64,
-  };
-  const result = rInitSkyWarp(mt, d8to24table);
-  if (result === null) {
-    return; // as QuakeSpasm: no sky (Mod_ClearAll already cleared the last map's)
-  }
-
-  modelState.solidskytexture = uploadOwn(
-    rTextureAdd(asQuakeTexture(result.solidTexture)),
-  );
-  modelState.alphaskytexture = uploadOwn(
-    rTextureAdd(asQuakeTexture(result.alphaTexture)),
-  );
 }
 
 // gl_texture_anisotropy
@@ -523,30 +438,6 @@ export function glGlowMask(data: Uint8Array | Uint8ClampedArray): Uint8Array {
   return mask;
 }
 
-// Give load.ts's fallback rNotextureMip descriptor its texture handle
-
-function glCreateFallbackTexture(fallback: Texture): void {
-  const rgba = new Uint8Array(16 * 16 * 4);
-  for (let y = 0; y < 16; y++) {
-    for (let x = 0; x < 16; x++) {
-      const index = (y * 16 + x) * 4;
-      const alternate = (y < 8) !== (x < 8);
-      rgba[index] = alternate === true ? 255 : 0;
-      rgba[index + 1] = 0;
-      rgba[index + 2] = alternate === true ? 255 : 0;
-      rgba[index + 3] = 255;
-    }
-  }
-
-  const texture = new THREE.DataTexture(rgba, 16, 16, THREE.RGBAFormat);
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.needsUpdate = true;
-  fallback.glTexture = rTextureAdd(asQuakeTexture(texture));
-}
-
 // RGBA pixels -> THREE.DataTexture, filtered by gl_texturemode
 function glCreateRGBA(
   name: string,
@@ -578,7 +469,38 @@ function glCreateRGBA(
   return texture;
 }
 
+/**
+ * TextureDesc's `filter`: one level, filtered the same both ways, and not
+ * registered, so gl_texturemode and gl_texture_anisotropy never change it. The
+ * checkerboard (`raw` too) and the sky's layers.
+ */
+function glCreateFixed(
+  desc: TextureDesc,
+  filter: "nearest" | "linear",
+): QuakeTexture {
+  const texture = asQuakeTexture(
+    new THREE.DataTexture(
+      desc.pixels,
+      desc.width,
+      desc.height,
+      THREE.RGBAFormat,
+    ),
+  );
+  texture.name = desc.name;
+  const threeFilter = filter === "nearest" ?
+    THREE.NearestFilter :
+    THREE.LinearFilter;
+  texture.magFilter = threeFilter;
+  texture.minFilter = threeFilter;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  if (desc.raw !== true) texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function textureFrom(desc: TextureDesc): QuakeTexture {
+  if (desc.filter !== undefined) return glCreateFixed(desc, desc.filter);
   return glCreateRGBA(
     desc.name,
     desc.width,
@@ -604,10 +526,10 @@ function palettedFrom(desc: PalettedDesc): QuakeTexture {
 
 /**
  * The three.js backend's SceneResources (three_scene.ts threeScene.resources).
- * The uploader below loads its paletted and sprite textures through it
- * (frontend/model_upload.ts, which gives the handles to the model being
- * loaded); its alias hooks give a header its mesh (mesh_handles.ts). The world
- * loads and clears through world_load.ts.
+ * The model loader's uploader calls it (frontend/model_upload.ts, which gives
+ * the handles to the model being loaded); an alias model's header gets its
+ * mesh from mesh_handles.ts. The world loads and clears through world_load.ts,
+ * and the sky is sky_chain.ts's.
  */
 export const threeResources: SceneResources = {
   createTexture: (desc) => rTextureAdd(textureFrom(desc)),
@@ -620,6 +542,7 @@ export const threeResources: SceneResources = {
     ),
   loadExternalTexture: glLoadExternalTexture,
   loadExternalSkin: glLoadExternalSkin,
+  createCubeTexture: rCreateCubeTexture,
   disposeTexture: rTextureDispose,
   createAliasMesh: (desc) =>
     desc.kind === "mdl" ? rCreateAliasMesh(desc) : glSkelCreateMesh(desc),
@@ -627,53 +550,6 @@ export const threeResources: SceneResources = {
   loadWorld: rLoadWorld,
   loadBrushModel: rLoadBrushModel,
   clearWorld: rClearWorld,
+  setSkyLayers: rSetSkyLayers,
+  setSkyBox: rSetSkyBox,
 };
-
-/**
- * The three.js renderer's ModelUploader (docs/design/engine-interfaces.md 2.2): the
- * GPU texture and mesh calls model loading makes. Renderer.models.
- */
-export const glModelUploader: ModelUploader = {
-  initCvars: () => {
-    cvarRegisterVariable(gl_subdivide_size);
-  },
-  disposeTexture: rTextureDispose,
-  createFallbackTexture: glCreateFallbackTexture,
-  loadTexture: (name, width, height, data, mipmap, alpha, split, keep, fence) =>
-    uploadTexture(
-      threeResources,
-      name,
-      width,
-      height,
-      data,
-      mipmap,
-      alpha,
-      split,
-      keep,
-      fence,
-    ),
-  loadSpriteRGBA: (name, width, height, data) =>
-    uploadSpriteRGBA(threeResources, name, width, height, data),
-  loadExternalTexture: glLoadExternalTexture,
-  loadExternalSkin: glLoadExternalSkin,
-  subdivideSurface: glSubdivideSurface,
-  polyForUnlitSurface: glPolyForUnlitSurface,
-  makeAliasModelDisplayLists: glMakeAliasModelDisplayLists,
-  loadSkelModel: glLoadSkelModel,
-  loadMD5MeshModel: modLoadMD5MeshModel,
-  initSky: rInitSky,
-  checkAnisotropy: glCheckAnisotropy,
-  novis: () => r_novis.value,
-  fullbright: () => vid.fullbright,
-  nolerpList: () => r_nolerp_list.string,
-  noshadowList: () => r_noshadow_list.string,
-};
-
-/**
- * Registers glModelUploader with load.ts (rInit, through Renderer.init).
- * Not at import: only a host with a renderer has an uploader, so the
- * dedicated and headless hosts load models CPU-only.
- */
-export function glModelUploadInit(): void {
-  modRegisterUploader(glModelUploader);
-}

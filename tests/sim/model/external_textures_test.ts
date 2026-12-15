@@ -14,6 +14,9 @@ const types_mod = await import("../../../src/sim/model/types.ts");
 
 const model_mod = await import("../../../src/sim/model/load.ts");
 const upload = await import("../../../src/render/model_upload.ts");
+const { glModelUploader } = await import(
+  "../../../src/render/frontend/model_upload.ts"
+);
 const {
   imageFindExternal,
   imageLoadExternal,
@@ -306,7 +309,7 @@ Deno.test("an image arriving after its model was freed is dropped", async () => 
   const handle = textureNamed(mod, "__freed").glTexture;
   const texture = rTexture(handle);
   const image = texture.image;
-  upload.glModelUploader.disposeTexture(handle); // as modClearAll does
+  glModelUploader.disposeTexture(handle); // as modClearAll does
   await upload.glWaitExternalTextures();
   assertEqual(texture.image, image, "not installed");
   assertEqual(rTexture(handle), null, "the handle stays freed");

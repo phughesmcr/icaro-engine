@@ -21,8 +21,11 @@ const { TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
 const { cvarFindVar, cvarRegisterVariable, cvarSet, cvarWriteVariables } =
   await import("../../src/console/cvar.ts");
-const { vidSetPalette } = await import("../../src/platform/vid_state.ts");
-const gl_warp = await import("../../src/render/warp.ts");
+const { gl_texture_anisotropy, vidSetPalette } = await import(
+  "../../src/platform/vid_state.ts"
+);
+const sky_chain = await import("../../src/render/sky_chain.ts");
+const gl_warp = await import("../../src/render/frontend/warp.ts");
 const { cmdExecuteString } = await import("../../src/console/cmd.ts");
 const { srcCommand } = await import("../../src/console/cmd_state.ts");
 const { createModelState, modelState } = await import(
@@ -33,7 +36,9 @@ const { MAX_MOD_KNOWN, ModelCache, readString } = await import(
 );
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
-const { glLoadTexture } = await import("../../src/render/model_upload.ts");
+const { glCheckAnisotropy, glLoadTexture } = await import(
+  "../../src/render/model_upload.ts"
+);
 const { rTexture, rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -225,7 +230,7 @@ Deno.test("missing textures use the persistent checkerboard", () => {
 });
 
 Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures only", () => {
-  const cvar = model_mod.gl_texture_anisotropy;
+  const cvar = gl_texture_anisotropy;
   if (cvarFindVar(cvar.name) === null) cvarRegisterVariable(cvar);
 
   const oldString = cvar.string;
@@ -247,7 +252,7 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
     // No renderer (Deno), so the driver maximum is 1: TexMgr_Anisotropy_f
     // clamps the cvar back and re-filters the mipmapped textures.
     cvarSet(cvar.name, "8");
-    shared_mod.glCheckAnisotropy();
+    glCheckAnisotropy();
     assertEqual(cvar.value, 1, "clamped to the driver maximum");
     assertEqual(mipmapped.anisotropy, 1, "mipmapped texture re-filtered");
     assertEqual(mipmapped.needsUpdate, true, "mipmapped texture re-uploaded");
@@ -259,31 +264,31 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
     );
 
     cvarSet(cvar.name, "0");
-    shared_mod.glCheckAnisotropy();
+    glCheckAnisotropy();
     assertEqual(cvar.value, 1, "clamped to at least 1");
 
     // A driver maximum of 16: values within it reach the textures as set.
     cvarSet(cvar.name, "8");
-    shared_mod.glCheckAnisotropy(16);
+    glCheckAnisotropy(16);
     assertEqual(cvar.value, 8, "value within the maximum kept");
     assertEqual(mipmapped.anisotropy, 8, "mipmapped texture gets 8");
     assertEqual(flat.anisotropy, 4, "texture without mipmaps still untouched");
 
     cvarSet(cvar.name, "32");
-    shared_mod.glCheckAnisotropy(16);
+    glCheckAnisotropy(16);
     assertEqual(cvar.value, 16, "clamped to a maximum of 16");
     assertEqual(mipmapped.anisotropy, 16, "mipmapped texture gets 16");
 
     // Unchanged value: no sweep.
     mipmapped.anisotropy = 2;
     mipmapped.needsUpdate = false;
-    shared_mod.glCheckAnisotropy();
+    glCheckAnisotropy();
     assertEqual(mipmapped.needsUpdate, false, "no sweep without a change");
   } finally {
     glquake.glUnregisterTexture(mipmapped);
     glquake.glUnregisterTexture(flat);
     cvarSet(cvar.name, oldString);
-    shared_mod.glCheckAnisotropy();
+    glCheckAnisotropy();
     cvar.archive = oldArchive;
   }
 });
@@ -484,10 +489,19 @@ function loadSkyBsp(name, width, height) {
   return model_mod.modForName(name, true);
 }
 
+/** The textures of the sky's materials, made anew as after a map load. */
+function skyMaps() {
+  sky_chain.rDisposeSkyMaterials();
+  sky_chain.rEnsureSkyMaterials();
+  const solid = sky_chain.solidSkyMaterial.map;
+  const alpha = sky_chain.alphaSkyMaterial?.map ?? null;
+  sky_chain.rDisposeSkyMaterials();
+  return { solid, alpha };
+}
+
 Deno.test("a sky texture of another size is split at its own size", () => {
   loadSkyBsp("maps/__sky_wide.bsp", 512, 64);
-  const solid = rTexture(modelState.solidskytexture);
-  const alpha = rTexture(modelState.alphaskytexture);
+  const { solid, alpha } = skyMaps();
   if (solid === null || alpha === null) {
     throw new Error("no sky textures");
   }
@@ -510,16 +524,20 @@ Deno.test("a sky texture of another size is split at its own size", () => {
 
 Deno.test("a sky texture too small to split loads no sky", () => {
   loadSkyBsp("maps/__sky_ok.bsp", 256, 128);
-  const okSolid = modelState.solidskytexture;
-  if (rTexture(okSolid) === null) {
+  const { solid: okSolid, alpha: okAlpha } = skyMaps();
+  if (okSolid === null || okAlpha === null) {
     throw new Error("the 256 x 128 sky did not load");
   }
+  let freed = 0;
+  okSolid.addEventListener("dispose", () => freed++);
+  okAlpha.addEventListener("dispose", () => freed++);
 
   model_mod.modClearAll(); // as hostClearMemory does before each map
-  assertEqual(rTexture(okSolid), null, "the last map's sky is freed");
+  assertEqual(freed, 2, "the last map's sky is freed");
   loadSkyBsp("maps/__sky_tiny.bsp", 1, 16);
-  assertEqual(modelState.solidskytexture, -1, "no solid sky");
-  assertEqual(modelState.alphaskytexture, -1, "no alpha sky");
+  const none = skyMaps();
+  assertEqual(none.solid, null, "no solid sky");
+  assertEqual(none.alpha, null, "no alpha sky");
 });
 
 // TEX-2: GL_Upload8 copies d8to24table[ p ] for every texel, so an
@@ -934,8 +952,6 @@ Deno.test("createModelState returns isolated model_state_t instances", () => {
   assertEqual(a !== modelState, true, "distinct from default singleton");
   assertEqual(a.loadmodel, null, "initial loadmodel");
   assertEqual(a.rNotextureMip, null, "initial r_notexture_mip");
-  assertEqual(a.solidskytexture, -1, "initial solidskytexture");
-  assertEqual(a.alphaskytexture, -1, "initial alphaskytexture");
   assertEqual(a.modNumKnown, 0, "initial mod_numknown");
   assertEqual(a.uploader, null, "initial uploader");
 

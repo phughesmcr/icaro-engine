@@ -48,10 +48,10 @@ import {
   r_flatlightstyles,
   r_lerplightstyles,
 } from "./frontend/dynamic_light.ts";
-import { glModelUploadInit } from "./model_upload.ts";
+import { glModelUploadInit } from "./frontend/model_upload.ts";
 import { rReadPointFileF } from "../fx/particles.ts";
 import { d2dFlushList } from "../ui/draw2d.ts";
-import { skyInit, skyNewMap } from "./sky.ts";
+import { skyInit, skyNewMap } from "./frontend/sky.ts";
 import { newMap } from "./frontend/new_map.ts";
 import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";

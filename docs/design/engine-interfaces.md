@@ -295,7 +295,6 @@ export interface ModelUploader {
     animText: string | null,
   ): AliasHdr | null;
   initSky(tx: Texture): void;
-  checkAnisotropy(maxAnisotropy: number): void;
   // renderer cvars the loader reads
   novis(): number; // r_novis
   fullbright(): number; // vid.fullbright, the first fullbright index

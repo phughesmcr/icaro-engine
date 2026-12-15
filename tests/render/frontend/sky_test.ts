@@ -1,62 +1,71 @@
 // sky.ts: sky textures, skyboxes and drawing the sky.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
-import { imageLoadExternal, imageLoadTGA } from "../../src/fs/image.ts";
+import { assert, assertEqual } from "../../support/assert.ts";
+import { imageLoadExternal, imageLoadTGA } from "../../../src/fs/image.ts";
 import {
   cubemapOrder,
+  skyBind,
   skyClearAll,
   skyGetSkyBox,
   skyLoadSkyBox,
   skyLoadSkyBoxFaces,
   skyNewMap,
   skySkyCommandF,
-} from "../../src/render/sky.ts";
+} from "../../../src/render/frontend/sky.ts";
 import {
   skyroom,
   skySkyRoomCommandF,
   skySkyRoomView,
   skyTurnView,
-} from "../../src/render/frontend/sky_room.ts";
+} from "../../../src/render/frontend/sky_room.ts";
 import {
   comAddPack,
   comGetLooseFileBasePaths,
   comSetLooseFileBasePaths,
-} from "../../src/fs/game_files.ts";
-import { conSetPrintFunctions } from "../../src/console/print.ts";
-import { cmdTokenizeString } from "../../src/console/cmd.ts";
-import { rState } from "../../src/render/render_state.ts";
+} from "../../../src/fs/game_files.ts";
+import { conSetPrintFunctions } from "../../../src/console/print.ts";
+import { cmdTokenizeString } from "../../../src/console/cmd.ts";
+import { rState } from "../../../src/render/render_state.ts";
 
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 const { rSkyGeometry, worldSky } = await import(
-  "../../src/render/sky_chain.ts"
+  "../../../src/render/sky_chain.ts"
 );
-const { _skySurfaces } = await import("../../src/render/surface_state.ts");
-await import("../../src/render/brush_draw.ts");
-const { drawCache } = await import("../../src/render/draw_cache.ts");
+const { _skySurfaces } = await import("../../../src/render/surface_state.ts");
+await import("../../../src/render/brush_draw.ts");
+const { drawCache } = await import("../../../src/render/draw_cache.ts");
 const { drawBrush, loadBrushModels } = await import(
-  "../support/brush_draw.ts"
+  "../../support/brush_draw.ts"
 );
-const { instanceKey } = await import("../../src/render/frontend/instances.ts");
+const { instanceKey } = await import(
+  "../../../src/render/frontend/instances.ts"
+);
 /** The render key record scene_passes.ts draws a brush entity with. */
 const brushCache = (e) => drawCache(instanceKey(e));
-await import("../../src/render/scene_passes.ts");
-const { gl_texsort } = await import("../../src/render/definitions.ts");
-const { cl } = await import("../../src/client/session.ts");
+await import("../../../src/render/scene_passes.ts");
+const { gl_texsort } = await import("../../../src/render/definitions.ts");
+const { cl } = await import("../../../src/client/session.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
-  "../../src/sim/model/types.ts"
+  "../../../src/sim/model/types.ts"
 );
 const { ENTSCALE_DEFAULT, entScaleEncode } = await import(
-  "../../src/sim/limits.ts"
+  "../../../src/sim/limits.ts"
 );
 const { TR_BindClient, TR_BuildLightmaps } = await import(
-  "../support/render_bind.ts"
+  "../../support/render_bind.ts"
 );
-const { threeTables } = await import("../../src/render/scene_tables.ts");
+const { threeTables } = await import("../../../src/render/scene_tables.ts");
+const { threeResources } = await import(
+  "../../../src/render/model_upload.ts"
+);
+const { rTexture } = await import(
+  "../../../src/render/texture_handles.ts"
+);
 TR_BindClient();
 
 // Tests for src/fs/image.ts (QuakeSpasm Image_LoadTGA) and
-// src/render/sky.ts
+// src/render/frontend/sky.ts
 // (Ironwail skyboxes): targa decoding, the worldspawn "sky" key and loading
 // the six faces. Every image here is synthetic: commercial data must never be
 // committed.
@@ -444,7 +453,7 @@ Deno.test("Sky_NewMap loads the worldspawn _sky box and resets without one", asy
     const sky = skyGetSkyBox();
     if (sky === null) throw new Error("_sky: expected a skybox");
     assertEqual(sky.name, "__test_a/a_", "name");
-    const images = sky.cubemap.image;
+    const images = rTexture(sky.cube).image;
     assertEqual(images.length, 6, "cubemap faces");
     assertEqual(images[0].image.data[0], 4, "+X is ft");
     assertEqual(images[4].image.data[0], 1, "+Z is rt");
@@ -494,7 +503,7 @@ Deno.test("Sky_NewMap frees the cached box when the next map uses another one", 
     await skyNewMap(worldspawn('"sky" "__test_a/a_"'));
     const first = skyGetSkyBox();
     let disposed = 0;
-    first.cubemap.dispose = () => disposed++;
+    rTexture(first.cube).dispose = () => disposed++;
 
     // turning the box off keeps it cached, and asking again reuses it
     await skyLoadSkyBox("");
@@ -505,10 +514,90 @@ Deno.test("Sky_NewMap frees the cached box when the next map uses another one", 
     await skyNewMap(worldspawn('"sky" "__test_b/b_"'));
     assertEqual(disposed, 1, "old box disposed for another box");
     const second = skyGetSkyBox();
-    second.cubemap.dispose = () => disposed++;
+    rTexture(second.cube).dispose = () => disposed++;
     await skyNewMap(worldspawn(""));
     assertEqual(disposed, 2, "old box disposed for no box");
   } finally {
+    skyClearAll();
+  }
+});
+
+/** Runs fn with the sky bound to resources that record the calls it gets. */
+async function withRecorder(fn) {
+  const calls = [];
+  let next = 50;
+  skyBind({
+    createCubeTexture: (size, faces) => {
+      calls.push("create " + size + " " + faces.length + " " + next);
+      return next++;
+    },
+    setSkyBox: (cube) => calls.push("show " + cube),
+    disposeTexture: (handle) => calls.push("free " + handle),
+  });
+  const take = () => calls.splice(0).join(", ");
+  try {
+    await fn(take);
+  } finally {
+    await skyNewMap(null); // forget the recorder's handles
+    skyBind(threeResources);
+  }
+}
+
+Deno.test("the box's calls: made once, hidden before it is freed, a late one never made", async () => {
+  await skyNewMap(null); // no box cached
+  await withRecorder(async (take) => {
+    const loadA = skyNewMap(worldspawn('"sky" "__test_a/a_"'));
+    assertEqual(take(), "show -1, show -1", "the scrolling sky meanwhile");
+    await loadA;
+    assertEqual(take(), "create 2 6 50, show 50", "loaded");
+
+    // asking for the one shown changes nothing; off and on again reuses it
+    await skyLoadSkyBox("__test_a/a_");
+    assertEqual(take(), "", "no change");
+    await skyLoadSkyBox("");
+    await skyLoadSkyBox("__test_a/a_");
+    assertEqual(take(), "show -1, show 50", "reused");
+    await skyNewMap(worldspawn('"sky" "__test_a/a_"'));
+    assertEqual(take(), "show -1, show 50", "reused by the next map");
+
+    // another box during the map frees the last one when it is in
+    await skyLoadSkyBox("__test_b/b_");
+    assertEqual(take(), "show -1, free 50, create 2 6 51, show 51", "changed");
+
+    // a box that can't load leaves the scrolling sky and the cached box
+    await skyLoadSkyBox("__test_c/c_");
+    assertEqual(take(), "show -1, show -1", "faces of mixed sizes");
+    await skyLoadSkyBox("__test_b/b_");
+    assertEqual(take(), "show 51", "the last box is still cached");
+
+    // faces that arrive after a change are dropped before a cube is made
+    const late = skyLoadSkyBox("__test_a/a_");
+    await skyLoadSkyBox("");
+    await late;
+    assertEqual(take(), "show -1, show -1", "late");
+
+    // a map without it frees it, after hiding it
+    await skyNewMap(worldspawn(""));
+    assertEqual(take(), "show -1, free 51", "the next map");
+  });
+});
+
+Deno.test("with no renderer bound no box loads, and asking again retries", async () => {
+  await skyNewMap(null);
+  skyBind(null);
+  try {
+    await skyLoadSkyBox("__test_a/a_");
+    assertEqual(skyGetSkyBox(), null, "unbound");
+    skyBind(threeResources);
+    await skyLoadSkyBox("__test_a/a_");
+    assertEqual(skyGetSkyBox().name, "__test_a/a_", "bound");
+
+    // unbinding with a box cached: the next map drops it without a call
+    skyBind(null);
+    await skyNewMap(null);
+    assertEqual(skyGetSkyBox(), null, "unbound again");
+  } finally {
+    skyBind(threeResources);
     skyClearAll();
   }
 });

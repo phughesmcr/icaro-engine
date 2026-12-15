@@ -26,12 +26,7 @@ const { pmHullPointContents } = await import(
   "../../../src/sim/pmove/pmove.ts"
 );
 const { Edict } = await import("../../../src/vm/progs.ts");
-const { modelState } = await import(
-  "../../../src/sim/model/model_state.ts"
-);
-const { rTexture } = await import(
-  "../../../src/render/texture_handles.ts"
-);
+const sky = await import("../../../src/render/sky_chain.ts");
 await import("../../support/model_bind.ts");
 
 let pakSerial = 0;
@@ -737,12 +732,15 @@ Deno.test("a Quake 64 sky is its top half over its bottom half", () => {
   const pixels = new Uint8Array(32 * 64);
   pixels.fill(1, 0, 32 * 32); // front
   pixels.fill(2, 32 * 32); // back
+  sky.rDisposeSkyMaterials();
   loadBsp(quake64Map(
     [{ name: "sky1", width: 32, height: 64, shift: 0, pixels }],
     new Uint8Array(0),
   ));
-  const solid = rTexture(modelState.solidskytexture).image;
-  const alpha = rTexture(modelState.alphaskytexture).image;
+  sky.rEnsureSkyMaterials();
+  const solid = sky.solidSkyMaterial.map.image;
+  const alpha = sky.alphaSkyMaterial.map.image;
+  sky.rDisposeSkyMaterials();
   assertEqual([solid.width, solid.height].join(), "32,32", "back layer");
   assertEqual([alpha.width, alpha.height].join(), "32,32", "front layer");
   assertEqual(alpha.data[3], 128, "front is half transparent");

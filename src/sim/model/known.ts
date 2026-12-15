@@ -75,11 +75,6 @@ export function glLoadTexture(
   );
 }
 
-/** Delegates to the registered renderer's `glCheckAnisotropy`. */
-export function glCheckAnisotropy(maxAnisotropy: number): void {
-  defaultModelCache.checkAnisotropy(maxAnisotropy);
-}
-
 /** Delegates to the registered renderer's `loadExternalTexture` hook. */
 export function modLoadExternalTextureHook(
   texture: number,

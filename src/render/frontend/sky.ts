@@ -1,6 +1,6 @@
 // Origin: Ironwail Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_sky.c
 // Skyboxes: skyLoadSkyBox, skyNewMap, skySkyCommandF and skyClearAll.
-// Skyrooms (Quakespasm-Spiked) are in frontend/sky_room.ts; the map's
+// Skyrooms (Quakespasm-Spiked) are in sky_room.ts; the map's
 // worldspawn key and the command are read and registered here.
 //
 // Not in WinQuake: id's GLQuake draws only the scrolling sky (gl_warp.c).
@@ -19,22 +19,18 @@
 //   only the current one, and drops it on a map that doesn't use it.
 // - r_fastsky, r_skyalpha and the skywind commands are not ported.
 
-import { SERVER_OK } from "../platform/trust.ts";
-import * as THREE from "three";
-import { conPrintf } from "../console/print.ts";
-import { parseWorldspawn } from "../sim/worldspawn.ts";
-import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
-import { urlCfgAssetPathIsSafe } from "../platform/sys.ts";
+import { SERVER_OK } from "../../platform/trust.ts";
+import { conPrintf } from "../../console/print.ts";
+import { parseWorldspawn } from "../../sim/worldspawn.ts";
+import { cmdAddCommand, cmdArgc, cmdArgv } from "../../console/cmd.ts";
+import { urlCfgAssetPathIsSafe } from "../../platform/sys.ts";
 import {
   type DecodedImage,
   imageFindExternal,
   imageLoadExternal,
-} from "../fs/image.ts";
-import {
-  skyroom,
-  skyRoomSet,
-  skySkyRoomCommandF,
-} from "./frontend/sky_room.ts";
+} from "../../fs/image.ts";
+import type { SceneResources } from "../../platform/ports/scene_port.ts";
+import { skyroom, skyRoomSet, skySkyRoomCommandF } from "./sky_room.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 
@@ -44,10 +40,10 @@ const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 /** @see Ironwail Quake/gl_sky.c cubemap_order */
 export const cubemapOrder: number[] = [3, 1, 4, 5, 0, 2];
 
-/** A loaded box: its name and the cubemap built from its faces. */
+/** A loaded box: its name and its cube texture's handle. */
 interface SkyBox {
   name: string;
-  cubemap: THREE.CubeTexture;
+  cube: number;
 }
 
 /** skyLoadSkyBoxFaces' result: the six RGBA faces in cubemapOrder. */
@@ -56,7 +52,17 @@ interface SkyBoxFaces {
   faces: (Uint8Array | null)[];
 }
 
-// The loaded box, or null for the scrolling sky
+let _resources: SceneResources | null = null;
+
+/**
+ * The resources the box is made with and shown by: the backend binds its own
+ * when its scene is made (three_scene.ts). Unbound, no box loads.
+ */
+export function skyBind(resources: SceneResources | null): void {
+  _resources = resources;
+}
+
+// The loaded box, or null for the scrolling sky (skySetBox sets it)
 let skybox: SkyBox | null = null;
 // The box asked for, loaded or still being fetched ('' for none)
 /** @see Quakespasm-Spiked Quake/gl_sky.c skybox_name */
@@ -120,33 +126,18 @@ export function skyLoadSkyBoxFaces(
   return { size: samesize, faces };
 }
 
-function skyCreateCubemap(
-  size: number,
-  faces: (Uint8Array | null)[],
-): THREE.CubeTexture {
-  const images: THREE.DataTexture[] = new Array(6);
-  for (let i = 0; i < 6; i++) {
-    const pixels = faces[i] !== null ?
-      faces[i] :
-      new Uint8Array(size * size * 4);
-    images[i] = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
+/** Makes `sky` the box the backend draws, or null for the scrolling sky. */
+function skySetBox(sky: SkyBox | null): void {
+  skybox = sky;
+  if (_resources !== null) {
+    _resources.setSkyBox(sky !== null ? sky.cube : -1);
   }
-
-  // flipY stays false: the rows go up top first, as Ironwail's TexMgr does
-  const cubemap = new THREE.CubeTexture(images);
-  cubemap.format = THREE.RGBAFormat;
-  cubemap.colorSpace = THREE.SRGBColorSpace;
-  cubemap.magFilter = THREE.LinearFilter;
-  cubemap.minFilter = THREE.LinearMipmapLinearFilter; // TEXPREF_MIPMAP
-  cubemap.generateMipmaps = true;
-  cubemap.needsUpdate = true;
-  return cubemap;
 }
 
 /** @see Ironwail Quake/gl_sky.c Sky_FreeSkyBox */
 function skyFreeSkyBox(sky: SkyBox | null): void {
-  if (sky !== null) {
-    sky.cubemap.dispose();
+  if (sky !== null && _resources !== null) {
+    _resources.disposeTexture(sky.cube);
   }
 }
 
@@ -156,8 +147,8 @@ function skyInstallSkyBox(
   images: readonly (DecodedImage | null)[],
 ): void {
   const loaded = skyLoadSkyBoxFaces(name, images);
-  if (loaded === null) {
-    skybox = null;
+  if (loaded === null || _resources === null) {
+    skySetBox(null);
     skyboxName = ""; // so asking again retries, as Ironwail does
     return;
   }
@@ -165,8 +156,9 @@ function skyInstallSkyBox(
   // skybox is null while a fetch is pending, so the cache is not in use
   skyFreeSkyBox(skyboxCache);
 
-  skybox = { name, cubemap: skyCreateCubemap(loaded.size, loaded.faces) };
-  skyboxCache = skybox;
+  const cube = _resources.createCubeTexture(loaded.size, loaded.faces);
+  skyboxCache = { name, cube };
+  skySetBox(skyboxCache);
 }
 
 /**
@@ -192,18 +184,18 @@ export function skyLoadSkyBox(name: string): Promise<void> {
 
   // turn off skybox if sky is set to ""
   if (name === "") {
-    skybox = null;
+    skySetBox(null);
     return Promise.resolve();
   }
 
   // check if already loaded
   if (skyboxCache !== null && skyboxCache.name === name) {
-    skybox = skyboxCache;
+    skySetBox(skyboxCache);
     return Promise.resolve();
   }
 
   // the scrolling sky until the faces arrive
-  skybox = null;
+  skySetBox(null);
 
   const serial = skyboxSerial;
   const reads: Promise<DecodedImage | null>[] = new Array(6);
@@ -229,7 +221,7 @@ export function skyLoadSkyBox(name: string): Promise<void> {
 export function skyClearAll(): void {
   skyroom.enabled = false;
   skyboxSerial++;
-  skybox = null;
+  skySetBox(null);
   skyboxName = "";
 }
 
@@ -286,10 +278,7 @@ export function skyInit(): void {
   cmdAddCommand("skyroom", skySkyRoomCommandF, SERVER_OK);
 }
 
-/**
- * The box rDrawSkySurfaces draws, { name, cubemap }, or null for the scrolling
- * sky
- */
+/** The box being drawn, or null for the scrolling sky. */
 export function skyGetSkyBox(): SkyBox | null {
   return skybox;
 }

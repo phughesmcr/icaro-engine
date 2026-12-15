@@ -1,13 +1,12 @@
 // Origin: WinQuake/gl_warp.c; WinQuake/gl_warp_sin.h; QuakeSpasm Quake/gl_warp.c; QuakeSpasm Quake/gl_sky.c; QuakeSpasm Quake/gl_model.c
 // sky and water polygons
 
-import * as THREE from "three";
-import { sysError } from "../platform/sys.ts";
-import { gl_subdivide_size } from "./definitions.ts";
-import { GLPoly, VERTEXSIZE } from "../sim/model/types.ts";
-import { conDPrintf, conPrintf } from "../console/print.ts";
-import { FLT_MAX } from "../sim/mathlib.ts";
-import type { Model, MSurface } from "../sim/model/types.ts";
+import { sysError } from "../../platform/sys.ts";
+import { gl_subdivide_size } from "./refdef.ts";
+import { GLPoly, VERTEXSIZE } from "../../sim/model/types.ts";
+import { conDPrintf, conPrintf } from "../../console/print.ts";
+import { FLT_MAX } from "../../sim/mathlib.ts";
+import type { Model, MSurface } from "../../sim/model/types.ts";
 
 export const skytexturenum = 0;
 
@@ -267,15 +266,18 @@ interface SkyMiptex {
   quake64?: boolean;
 }
 
-interface SkyTextures {
-  solidTexture: THREE.DataTexture;
-  alphaTexture: THREE.DataTexture;
+/** The sky's two layers, RGBA, both `width` by `height`. */
+interface SkyLayers {
+  width: number;
+  height: number;
+  solid: Uint8Array;
+  alpha: Uint8Array;
 }
 
 /**
  * A sky texture is 256*128, with the right side being a masked overlay.
- * For Three.js, creates two textures (solid sky and alpha sky) from the
- * sky texture data.
+ * Returns two layers (solid sky and alpha sky) of the sky texture's pixels,
+ * which model_upload.ts uploads.
  *
  * Deliberate deviation, from QuakeSpasm's Sky_LoadTexture (gl_sky.c): id
  * hard-codes 128*128 layers with a 256 stride, so a sky of any other size is
@@ -291,7 +293,7 @@ interface SkyTextures {
 export function rInitSky(
   mt: SkyMiptex,
   d8to24table: Uint32Array,
-): SkyTextures | null {
+): SkyLayers | null {
   const src = mt.data;
   const srcOffset = mt.offsets[0];
   const width = mt.width !== undefined ? mt.width : 256;
@@ -356,19 +358,6 @@ export function rInitSky(
     solidData[i * 4 + 3] = 255;
   }
 
-  const solidTexture = new THREE.DataTexture(
-    solidData,
-    halfwidth,
-    rows,
-    THREE.RGBAFormat,
-  );
-  solidTexture.magFilter = THREE.LinearFilter;
-  solidTexture.minFilter = THREE.LinearFilter;
-  solidTexture.wrapS = THREE.RepeatWrapping;
-  solidTexture.wrapT = THREE.RepeatWrapping;
-  solidTexture.colorSpace = THREE.SRGBColorSpace;
-  solidTexture.needsUpdate = true;
-
   // Build alpha sky layer
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < halfwidth; j++) {
@@ -393,18 +382,10 @@ export function rInitSky(
     alphaData[i * 4 + 3] = (rgba >> 24) & 0xff;
   }
 
-  const alphaTexture = new THREE.DataTexture(
-    alphaData,
-    halfwidth,
-    rows,
-    THREE.RGBAFormat,
-  );
-  alphaTexture.magFilter = THREE.LinearFilter;
-  alphaTexture.minFilter = THREE.LinearFilter;
-  alphaTexture.wrapS = THREE.RepeatWrapping;
-  alphaTexture.wrapT = THREE.RepeatWrapping;
-  alphaTexture.colorSpace = THREE.SRGBColorSpace;
-  alphaTexture.needsUpdate = true;
-
-  return { solidTexture, alphaTexture };
+  return {
+    width: halfwidth,
+    height: rows,
+    solid: solidData,
+    alpha: alphaData,
+  };
 }
