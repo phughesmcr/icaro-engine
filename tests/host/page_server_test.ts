@@ -103,6 +103,7 @@ Deno.test("with no local server, every command with a server half still runs", (
     for (const name of ["spawn", "begin", "prespawn"]) {
       assert(run(name).includes("not valid from the console"), name);
     }
+    assert(run("viewnext").includes("No viewthing on map"), "viewnext");
     assert(run("save x").includes("Not playing a local game."), "save");
     assert(
       run("changelevel start").includes("Only the server may changelevel"),

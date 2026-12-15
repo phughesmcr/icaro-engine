@@ -87,7 +87,10 @@ export const pageServerCmds: HostServerCmds = {
     conPrintf(NO_LOCAL_SERVER, "load");
     return false;
   },
-  viewthing: () => null,
+  viewthing() {
+    conPrintf("No viewthing on map\n");
+    return null;
+  },
 };
 
 /**

@@ -122,7 +122,7 @@ hostServerCmds.autoloading: inline d9ebcae4
 hostServerCmds.invalidateSave: inline 0f2d4a50
 hostServerCmds.savegame: inline 240b7d9b
 hostServerCmds.load: inline dd8f7746
-hostServerCmds.viewthing: inline d4466450
+hostServerCmds.viewthing: inline 548e4e43
 hostServerState.server: host/page_server#pageServer
 serverCmdDeps.localClient: default
 serverCmdDeps.setNoclipAnglehack: default
@@ -971,7 +971,7 @@ hostServerCmds.autoloading: inline d9ebcae4
 hostServerCmds.invalidateSave: inline 0f2d4a50
 hostServerCmds.savegame: inline 240b7d9b
 hostServerCmds.load: inline dd8f7746
-hostServerCmds.viewthing: inline d4466450
+hostServerCmds.viewthing: inline 548e4e43
 hostServerState.server: host/page_server#pageServer
 serverCmdDeps.localClient: default
 serverCmdDeps.setNoclipAnglehack: default
@@ -1241,7 +1241,7 @@ hostServerCmds.autoloading: inline d9ebcae4
 hostServerCmds.invalidateSave: inline 0f2d4a50
 hostServerCmds.savegame: inline 240b7d9b
 hostServerCmds.load: inline dd8f7746
-hostServerCmds.viewthing: inline d4466450
+hostServerCmds.viewthing: inline 548e4e43
 hostServerState.server: host/page_server#pageServer
 serverCmdDeps.localClient: default
 serverCmdDeps.setNoclipAnglehack: default

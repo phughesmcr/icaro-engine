@@ -192,7 +192,8 @@ its commands, which go to the Worker. The command and cvar lists are unchanged
 in both realms. Unlike row 12b, the headless host takes the page's wiring too,
 as a page's stand-in. What the page still reaches in `server/` is
 `server/state`, through the agent's `state_hash.ts`, so row 12b's page graph
-test waits for that.
+test waits for that. The agent's `server_truth.ts` imports it too, but only the
+agent's server Worker entry loads that.
 The `view*` commands' server half is
 `server/commands/viewthing.ts` (`svViewthingFrame`).
 
@@ -208,7 +209,6 @@ in the room), and runs its command buffer and polls the net first:
 
 | Caller | Clock |
 | --- | --- |
-| Page or headless host, server in thread (`hostServerFrame`) | the host frame; 72 Hz under isolation |
 | Server Worker, single player (`hostWorkerFrame`) | the page's `tick` |
 | Server Worker, room (the same) | `roomTicksDue` (`src/server/room_clock.ts`) |
 | Dedicated room (`apps/room-server/game_server.ts`) | `sys_ticrate`, `roomTicksDue` |
@@ -428,7 +428,7 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 11 | Delete the in-thread server: the URL parameter, the fallback (an error instead), the default `localServer` view, `serverInThread` and the `sv.active` reads; [`host_serverworker`](#host_serverworker) stays, inert | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
 | 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld`. `sim/` may not import `vm/`, so it goes in two PRs: 12-1 routes `world.ts`'s VM calls through `worldDeps`, which `src/wire/world.ts` fills; 12-2 is the move | mechanical: counts, bench, CSQC Worker test |
 | 12a | **Split:** the server halves of `host/`'s startup and shutdown move to `server/`, so `host/` imports nothing from it | mechanical: counts, bench, command dump per realm, smoke |
-| 12b | **Split:** each game into the manifest and the server module ([above](#game-modules-on-the-page)), with a graph test that the page entry can't reach `server/`, like `dedicated_server_graph_test.js`. It takes `wireServerCalls` out of the page's compose: only the Worker, the room server and the headless host call it. The page's `compose.ts` also imports `svDebugServerView` from `sv_main`, for `r_showbboxes` with the server on the page, so 12b needs another route for that view or drops it there. `wireServerCalls` also gives `progsDeps`, `localServerDeps` and `bspExternalDeps` their `sv` and `svs` | mechanical: counts, bench, command dump per realm, the page graph test, smoke, and the content sweep, with `-game` and mission-pack runs, since both read the manifest |
+| 12b | **Split:** each game into the manifest and the server module ([above](#game-modules-on-the-page)), with a graph test that the page entry can't reach `server/`, like `dedicated_server_graph_test.js`. It takes `wireServerCalls` out of the page's compose: only the Worker and the room server call it: the headless host takes the page's wiring too. The page's `compose.ts` also imports `svDebugServerView` from `sv_main`, for `r_showbboxes` with the server on the page, so 12b needs another route for that view or drops it there. `wireServerCalls` also gives `progsDeps`, `localServerDeps` and `bspExternalDeps` their `sv` and `svs` | mechanical: counts, bench, command dump per realm, the page graph test, smoke, and the content sweep, with `-game` and mission-pack runs, since both read the manifest |
 | 13 | A folder row in the layer check rejects `client/`, `ui/`, `fx/`, `render/` and `host/` importing `server/` | mechanical: CI, smoke |
 
 **What stage 3 leaves to this stage:** `server/server_frame.ts` (the server
