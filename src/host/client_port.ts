@@ -157,6 +157,8 @@ export interface ClientHost {
   clEstablishConnection(host: string): Promise<boolean>;
   /** Web-only: joins the last remote server again (the typed reconnect) */
   clReconnect(): void;
+  /** Web-only: ends the automatic reconnect, as a local game is starting */
+  clCancelReconnect(): void;
   clNextDemo(): void;
   clStopPlayback(): void;
   /** Starts the signon again (the server's reconnect) */

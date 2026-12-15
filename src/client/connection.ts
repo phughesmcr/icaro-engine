@@ -621,7 +621,23 @@ export function clReconnect(): void {
   cls.demonum = -1; // stop demo loop in case this fails
   clrCancel(); // first, so that a connection found dead here isn't retried too
   clDisconnect();
+  // The server's own reconnect may have put it up for a level that never came:
+  // it would hide the retries, the menu and the error when they give up
+  clientScreen.scrEndLoadingPlaque();
   clrReconnect();
+}
+
+/**
+ * Web-only: a local game is starting, so a lost connection is no longer
+ * retried, neither a retry that waits nor one in flight. The local server isn't
+ * active until its Worker has loaded the map, and a retry in that time would
+ * take the client from it. A connection that is up is left alone: it goes only
+ * once the map is here (clDisconnect).
+ */
+export function clCancelReconnect(): void {
+  if (clrPhase() === "idle") return;
+  if (clrPhase() === "connecting") clDisconnect();
+  clrCancel();
 }
 
 /**

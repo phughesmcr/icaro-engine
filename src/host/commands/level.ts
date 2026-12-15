@@ -76,6 +76,9 @@ export function hostMapF(ctx: CmdExecutionContext) {
 
   const filename = "maps/" + name + ".bsp";
 
+  // web-only: before the fetch, so that no retry joins a server during it
+  if (clhost !== null) clhost.clCancelReconnect();
+
   // If the map file isn't loaded yet, fetch it on demand
   if (comFindFile(filename) === null) {
     conPrintf("Fetching %s...\n", filename);

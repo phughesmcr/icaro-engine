@@ -31,8 +31,20 @@ const { cls } = await import("../../../src/client/session.ts");
 const { ca_connected, ca_disconnected } = await import(
   "../../../src/host/client_port.ts"
 );
-const { clDisconnect, clDisconnectF, clEstablishConnection, clReconnect } =
-  await import("../../../src/client/connection.ts");
+const {
+  clCancelReconnect,
+  clDisconnect,
+  clDisconnectF,
+  clEstablishConnection,
+  clReconnect,
+} = await import("../../../src/client/connection.ts");
+const { setLocalServerLink } = await import(
+  "../../../src/host/local_server.ts"
+);
+const { comAddVirtualFile } = await import("../../../src/fs/game_files.ts");
+const { SAVE_STORAGE_PREFIX, SAVEGAME_VERSION } = await import(
+  "../../../src/platform/save_names.ts"
+);
 const { TC_BindClientHost } = await import("../../support/client_host_bind.ts");
 const { noClientPorts, wireServerPorts } = await import(
   "../../../src/wire/server.ts"
@@ -43,7 +55,12 @@ const { clrGiveUp } = await import(
 wireServerPorts({ ...noClientPorts, giveUpReconnect: clrGiveUp });
 // hostConnectF and hostReconnectF reach the client through the ClientHost
 // hostInit installs
-TC_BindClientHost({ clDisconnect, clEstablishConnection, clReconnect });
+TC_BindClientHost({
+  clCancelReconnect,
+  clDisconnect,
+  clEstablishConnection,
+  clReconnect,
+});
 // clDisconnect takes the plaque down when a connection was lost
 const { clientScreen } = await import("../../../src/client/screen_calls.ts");
 clientScreen.scrEndLoadingPlaque = () => {};
@@ -857,4 +874,92 @@ Deno.test("reconnect: typed with no server to join, it says so", async () => {
     none();
     assertEqual(env.connects.length, 1, "no connect");
   });
+});
+
+Deno.test("reconnect: typed after a disconnect while connecting, it connects", async () => {
+  await withPendingDriver(async (env) => {
+    cmd.cmdExecuteString('connect "' + ROOM + '"', cmd_state.srcCommand);
+    clDisconnectF();
+    typeReconnect(); // not "already connecting"
+    await assertRejoins(env);
+  });
+});
+
+// The server's own reconnect puts the plaque up for a level; if that never
+// comes, the plaque would hide the retries, the menu and the last error
+Deno.test("reconnect: typed, it takes the loading plaque down", async () => {
+  const { scrEndLoadingPlaque } = clientScreen;
+  try {
+    await withPendingDriver(async (env) => {
+      await joinRoom(env);
+      let plaque = true;
+      clientScreen.scrEndLoadingPlaque = () => {
+        plaque = false;
+      };
+      typeReconnect();
+      assertEqual(plaque, false, "down");
+      await assertRejoins(env);
+    });
+  } finally {
+    clientScreen.scrEndLoadingPlaque = scrEndLoadingPlaque;
+  }
+});
+
+// A local server in a Worker isn't active until it has loaded the map. A retry
+// in that time joined the old server, and the game that was starting was lost.
+Deno.test("starting a local game ends the automatic reconnect", async () => {
+  comAddVirtualFile("maps/rc_here.bsp", new Uint8Array(4));
+  for (const map of ["rc_here", "rc_fetched"]) {
+    localStorage.setItem(
+      SAVE_STORAGE_PREFIX + map,
+      [SAVEGAME_VERSION, "", ...Array(16).fill(0), 1, map, 1, ""].join("\n"),
+    );
+    for (const start of ["map ", "load "]) {
+      for (const inFlight of [false, true]) {
+        const label = start + map + (inFlight ? ", connecting" : ", waiting");
+        const spawned = [];
+        setLocalServerLink(null, {
+          spawning: false,
+          spawn: (text) => spawned.push(text),
+        });
+        try {
+          await withPendingDriver(async (env) => {
+            if (inFlight) {
+              await startRetry(env);
+            } else {
+              r.clrConnected(HOST);
+              r.clrConnectionLost();
+              assertEqual(env.timers.size, 1, label + ": a retry waits");
+            }
+
+            cmd.cmdExecuteString(start + map, cmd_state.srcCommand);
+            assertEqual(r.clrPhase(), "idle", label + ": ended");
+            assertEqual(env.timers.size, 0, label + ": no retry");
+            assertEqual(
+              spawned.length,
+              map === "rc_here" ? 1 : 0,
+              label + ": the local game loads",
+            );
+            if (inFlight) await assertCancelled(env, env.socket());
+          });
+        } finally {
+          setLocalServerLink(null, null);
+        }
+      }
+    }
+  }
+});
+
+Deno.test("a map still to be fetched leaves a connection that is up", async () => {
+  setLocalServerLink(null, { spawning: false, spawn: () => {} });
+  try {
+    await withPendingDriver(async (env) => {
+      const sock = await joinRoom(env);
+      cmd.cmdExecuteString("map rc_missing", cmd_state.srcCommand);
+      assertEqual(cls.netcon, sock, "still playing");
+      assertEqual(r.clrHasSession(), true, "and reconnected if it is lost");
+    });
+  } finally {
+    setLocalServerLink(null, null);
+  }
 });

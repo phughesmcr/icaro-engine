@@ -72,6 +72,9 @@ as Quakespasm-Spiked does; id's hangs. The player gets a fresh slot.
 - It works after a kick, a `disconnect` or a failed connect. The address is kept
   until the page goes or a local game starts; without one it only says so. Demo
   playback ignores it.
+- Starting a local game (`map`, `load`, and the menus and saves that run them)
+  ends the retries, also while the map is still being fetched or loaded
+  (`clCancelReconnect`).
 - The `reconnect` a remote server sends at a level change only waits for the
   level, on the same connection: a server can't make the client connect.
 
