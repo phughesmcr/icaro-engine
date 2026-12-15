@@ -25,6 +25,7 @@ import {
   ICAP_OPT_ENTEFFECTS,
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
+  ICAP_OPT_PUSHSTOP,
   ICARO_HELLO_MARKER,
   ICARO_REVISION,
   PROTOCOL_ICARO,
@@ -109,12 +110,12 @@ export function svSendServerinfo(client: Client): void {
   const game = svGame.module;
   msgWriteString(client.message, game !== null ? game.manifest.protocolId : "");
   msgWriteByte(client.message, 0); // required capability words: none in use
-  // optional capability words: ICAP_OPT_LERPFINISH always, and
-  // ICAP_OPT_ENTSCALE when the progs has "scale"
+  // optional capability words: ICAP_OPT_LERPFINISH, ICAP_OPT_ENTEFFECTS and
+  // ICAP_OPT_PUSHSTOP always, and ICAP_OPT_ENTSCALE when the progs has "scale"
   msgWriteByte(client.message, 1);
   msgWriteLong(
     client.message,
-    ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS |
+    ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS | ICAP_OPT_PUSHSTOP |
       (svEntScaleInUse() ? ICAP_OPT_ENTSCALE : 0),
   );
   // the csprogs.dat this level was spawned with: hash, then size

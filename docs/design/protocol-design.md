@@ -277,6 +277,7 @@ Allocations (the required bits are proposed, not built):
 | optional | 0   | `ICAP_OPT_ENTSCALE`   | Entity scale in escapes `0x0001` and `0x0002`    |
 | optional | 1   | `ICAP_OPT_LERPFINISH` | Think intervals in escape `0x0003`               |
 | optional | 2   | `ICAP_OPT_ENTEFFECTS` | Particle effects in escapes `0x0004`, `0x0005`   |
+| optional | 3   | `ICAP_OPT_PUSHSTOP`   | Pushers' time to their stop in escape `0x0008`   |
 
 ### The escape message
 
@@ -311,6 +312,7 @@ Allocated engine escape ids:
 | `0x0006` | `ICARO_EXT_CSDOWNLOAD`  | (revision 12)         | client to server: `[long hash][long size]`, the hello's csprogs identity |
 | `0x0006` | `ICARO_EXT_CSPROGS`     | (revision 12)         | server to client: `[long offset]` and the file's bytes from there, 4096 at most; offset `0xffffffff` and no bytes refuses |
 | `0x0007` | `ICARO_EXT_PACKET`      | (revision 13)         | client to server: the bytes of a `sendpacket`, 1023 at most |
+| `0x0008` | `ICARO_EXT_PUSHSTOP`    | `ICAP_OPT_PUSHSTOP`   | `[short entnum][short msec]` pairs, 4 bytes each, before the packet entities |
 
 `ICAP_OPT_ENTSCALE` carries QuakeSpasm's `U_SCALE` and `B_SCALE` (`ENTSCALE_*`
 bytes, 16 is 1.0) in revision 1. The server sets it only when the progs declares
@@ -333,6 +335,18 @@ as 1.
 it. `0x0004` lists every entity and player in the datagram that has either; a
 datagram without it means none has. A static entity never moves, so `0x0005`
 gives only its emit effect.
+
+`ICAP_OPT_PUSHSTOP` tells prediction where a lift or a door stops, and the
+server always sets it. `msec` is the time, from 1 to 32767 ms, that a
+`MOVETYPE_PUSH` entity with a velocity has left before its think: as far as
+`SV_Physics_Pusher` moves it before the progs can stop or turn it. `0x0008`
+lists every such entity in the datagram; with the bit set, a brush entity it
+doesn't list, or a datagram without it, doesn't move. The client extrapolates a
+mover no further than that time, inside its 500 ms and 48-unit bounds, so the
+player no longer rides past a lift's top until the next snapshot. A client
+without the bit, or a demo on another protocol, extrapolates as before. Each
+datagram sends the whole state, so a lost one costs nothing; an entry that
+doesn't fit is left out and reads as still, which lags rather than overshoots.
 
 ### Entity, player and baseline extension room
 

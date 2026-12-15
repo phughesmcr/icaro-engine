@@ -31,6 +31,7 @@ import {
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_HEADER_BYTES,
   ICARO_EXT_LERPFINISH,
+  ICARO_EXT_PUSHSTOP,
   ICARO_EXT_STATICEFFECTS,
   ICARO_EXT_STATICSCALE,
   MAX_PACKET_ENTITIES,
@@ -60,6 +61,7 @@ import {
   FL_JUMPRELEASED,
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
+  MOVETYPE_PUSH,
 } from "../sim/edict_constants.ts";
 import { prExtfields } from "../vm/edict.ts";
 import { type Edict, MAX_ENT_LEAFS, prEdictToProg } from "../vm/progs.ts";
@@ -242,6 +244,7 @@ export function svWriteEntitiesToClient(
 
     svAddLerpFinish(ent, e);
     svAddEntEffects(ent, e);
+    svAddPushStop(ent, e);
   }
 
   // Entity scale (ICARO_EXT_ENTSCALE), before the packet entities so that
@@ -255,6 +258,9 @@ export function svWriteEntitiesToClient(
   }
   if (svEffectCount > 0) {
     svWriteEntEffects(msg);
+  }
+  if (svPushCount > 0) {
+    svWritePushStop(msg);
   }
 
   // encode the packet entities as a delta from the
@@ -292,6 +298,64 @@ function svAddEntEffects(ent: Edict, num: number): void {
   svEffects[i] = num;
   svEffects[i + 1] = trail;
   svEffects[i + 2] = emit;
+}
+
+// The pushers this datagram sends that are moving, each its number and the
+// msec it moves before its think (svWritePushStop)
+const svPushNums = new Uint16Array(MAX_EDICTS);
+
+const svPushMsec = new Uint16Array(MAX_EDICTS);
+
+let svPushCount = 0;
+
+/**
+ * Not in C: a moving pusher's time left before its think, which is as far as
+ * SV_Physics_Pusher moves it (movetime stops at nextthink - ltime), so that
+ * prediction doesn't carry a lift past where it stops (ICARO_EXT_PUSHSTOP).
+ * A still brush, or one with no think ahead, which doesn't move, isn't sent.
+ * @see WinQuake/sv_phys.c SV_Physics_Pusher
+ */
+function svAddPushStop(ent: Edict, num: number): void {
+  if (ent.v.movetype !== MOVETYPE_PUSH) {
+    return;
+  }
+  const v = ent.v.velocity;
+  if (v[0] === 0 && v[1] === 0 && v[2] === 0) {
+    return;
+  }
+  const left = ent.v.nextthink - ent.v.ltime;
+  if (!(left > 0)) {
+    return;
+  }
+  const msec = Math.round(left * 1000);
+  svPushNums[svPushCount] = num;
+  svPushMsec[svPushCount] = msec < 1 ? 1 : msec > 0x7fff ? 0x7fff : msec;
+  svPushCount++;
+}
+
+/**
+ * Writes ICARO_EXT_PUSHSTOP (protocol.ts), as svWriteLerpFinish does. Entries
+ * that don't fit are left out, and the client takes those pushers as still:
+ * it predicts them late, not past their stop.
+ */
+function svWritePushStop(msg: SizeBufLike): void {
+  const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
+    MIN_PACKETENTITIES_BYTES;
+  let count = svPushCount;
+  if (count * 4 > room) {
+    count = room > 0 ? (room / 4) | 0 : 0;
+  }
+  svPushCount = 0;
+  if (count === 0) {
+    return;
+  }
+  msgWriteByte(msg, svc_icaro_ext);
+  msgWriteShort(msg, ICARO_EXT_PUSHSTOP);
+  msgWriteShort(msg, count * 4);
+  for (let i = 0; i < count; i++) {
+    msgWriteShort(msg, svPushNums[i]);
+    msgWriteShort(msg, svPushMsec[i]);
+  }
 }
 
 /** Writes ICARO_EXT_ENTEFFECTS (protocol.ts), as svWriteLerpFinish does */
@@ -577,6 +641,7 @@ export function svWritePlayersToClient(
   svScaleCount = 0; // the scale list starts here (svWriteEntScale)
   svLerpCount = 0; // and the think interval list (svWriteLerpFinish)
   svEffectCount = 0;
+  svPushCount = 0;
 
   for (let j = 0; j < svs.maxclients; j++) {
     const cl = svs.clients[j] as ClientLastCmd;

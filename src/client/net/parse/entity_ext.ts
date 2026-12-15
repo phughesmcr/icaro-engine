@@ -1,11 +1,17 @@
 // Origin: Icaro; QuakeSpasm Quake/cl_parse.c
-// PROTOCOL_ICARO's entity extensions: scale, think intervals and effects.
+// PROTOCOL_ICARO's entity extensions: scale, think intervals, effects and
+// pusher stops.
 
 import { clAddEntityEffects, clResetEntEffects } from "../../slots.ts";
 import { ENTSCALE_DEFAULT, MAX_EDICTS } from "../../../sim/limits.ts";
 import { Entity } from "../../../sim/entity_types.ts";
 import { msgReadByte, msgReadShort } from "../../../net/msg_read.ts";
-import { PE_ENT_MASK } from "../../../net/protocol/protocol_defs.ts";
+import {
+  ICAP_OPT_PUSHSTOP,
+  PE_ENT_MASK,
+  PROTOCOL_ICARO,
+} from "../../../net/protocol/protocol_defs.ts";
+import { clIcaro } from "./state.ts";
 import { cl } from "../../session.ts";
 import { rAddEfrags, rRemoveEfrags } from "../../../render/frontend/efrags.ts";
 
@@ -152,4 +158,64 @@ export function clParseStaticScale() {
   ent.scale = ent.baseline.scale;
   rRemoveEfrags(ent);
   rAddEfrags(ent);
+}
+
+// Pusher stops under PROTOCOL_ICARO (ICARO_EXT_PUSHSTOP): for the latest
+// datagram, the server time each moving pusher it lists stops moving at (its
+// time plus the msec sent), 0 for none, and the datagram's time, at which a
+// pusher it doesn't list is still. clFindMovers caps lift prediction with them
+// (prediction.ts).
+const clPushstop = new Float64Array(MAX_EDICTS);
+const clPushstopNums = new Uint16Array(MAX_EDICTS);
+let clPushstopCount = 0;
+let clPushstopMsgtime = -1; // -1: no datagram since the hello
+export let clPushstopFresh = false; // set by the message until the packet entities
+
+export function clSetPushstopFresh(fresh: boolean): void {
+  clPushstopFresh = fresh;
+}
+
+/** Forgets the stops, for a datagram at msgtime that listed none (-1: none) */
+export function clResetPushStop(msgtime: number) {
+  for (let i = 0; i < clPushstopCount; i++) {
+    clPushstop[clPushstopNums[i]] = 0;
+  }
+  clPushstopCount = 0;
+  clPushstopMsgtime = msgtime;
+}
+
+/** ICARO_EXT_PUSHSTOP: [short entnum] [short msec] pairs, the whole state */
+export function clParsePushStop(length: number) {
+  const time = cl.mtime[0]; // svc_time comes first
+  clResetPushStop(time);
+  const count = (length / 4) | 0;
+  for (let i = 0; i < count; i++) {
+    const num = msgReadShort() & PE_ENT_MASK;
+    const msec = msgReadShort() & 0x7fff;
+    if (num >= MAX_EDICTS || msec === 0) {
+      continue;
+    }
+    if (clPushstop[num] === 0) {
+      clPushstopNums[clPushstopCount++] = num;
+    }
+    clPushstop[num] = time + msec / 1000;
+  }
+  clPushstopFresh = true;
+}
+
+/**
+ * The server time a brush entity stops moving at, from the latest datagram:
+ * that datagram's time for one it didn't list. -1 when the server doesn't
+ * send ICARO_EXT_PUSHSTOP (another protocol, or an older Icaro server or
+ * demo), or no datagram has come since the hello.
+ */
+export function clPusherStopTime(num: number): number {
+  if (
+    cl.protocol !== PROTOCOL_ICARO || clIcaro.optional.length === 0 ||
+    (clIcaro.optional[0] & ICAP_OPT_PUSHSTOP) === 0 || clPushstopMsgtime < 0
+  ) {
+    return -1;
+  }
+  const stop = num < MAX_EDICTS ? clPushstop[num] : 0;
+  return stop > 0 ? stop : clPushstopMsgtime;
 }

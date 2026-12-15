@@ -98,8 +98,13 @@ export const ICAP_OPT_LERPFINISH = 1 << 1;
 // UF_TRAILEFFECT) in ICARO_EXT_ENTEFFECTS and ICARO_EXT_STATICEFFECTS
 // messages. The server always sets it.
 export const ICAP_OPT_ENTEFFECTS = 1 << 2;
+// Optional word 0, bit 3: how long each moving pusher (lift, door, train)
+// moves before its think, in ICARO_EXT_PUSHSTOP messages. The server always
+// sets it; without it the client can't tell a pusher that has stopped.
+export const ICAP_OPT_PUSHSTOP = 1 << 3;
 export const ICAP_OPTIONAL_KNOWN = Object.freeze([
-  ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS,
+  ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS |
+  ICAP_OPT_PUSHSTOP,
 ]);
 
 // Ironwail protocol.h: FitzQuake's and RMQ's protocols. The client reads
@@ -531,6 +536,14 @@ export const CSPROGS_REFUSED = 0xffffffff;
 // UDP packet to the server it is connected to; here it rides the game
 // connection, and the server hands it to SV_ParseConnectionlessPacket.
 export const ICARO_EXT_PACKET = 0x0007;
+// ICARO_EXT_PUSHSTOP, with ICAP_OPT_PUSHSTOP: [short entnum] [short msec]
+// pairs, one for every MOVETYPE_PUSH entity sent that has a velocity and
+// nextthink > ltime: msec is nextthink - ltime, the time SV_Physics_Pusher
+// moves it before its think, at least 1 and at most 32767. The whole state,
+// like ICARO_EXT_ENTSCALE: written before svc_packetentities, and a brush
+// entity it doesn't list, or a datagram without it, doesn't move. Client
+// prediction carries a lift or door no further than this.
+export const ICARO_EXT_PUSHSTOP = 0x0008;
 /** The longest packet: a QC temp string, with its NUL, is 1024 (PR 25) */
 export const ICARO_PACKET_MAX = 1023;
 /** The packets a client may send a second, and how many at once (PR 25) */

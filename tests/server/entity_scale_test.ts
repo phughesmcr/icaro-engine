@@ -65,8 +65,11 @@ const {
   svWriteStaticScale,
 } = await import("../../src/server/entity_send.ts");
 const { svSendServerinfo } = await import("../../src/server/signon.ts");
-const { ICAP_OPT_ENTEFFECTS } = await import(
+const { ICAP_OPT_ENTEFFECTS, ICAP_OPT_PUSHSTOP } = await import(
   "../../src/net/protocol/protocol_defs.ts"
+);
+const { clPusherStopTime } = await import(
+  "../../src/client/net/parse/entity_ext.ts"
 );
 const { clEntityEmitEffect, clEntityTrailEffect } = await import(
   "../../src/client/slots.ts"
@@ -270,7 +273,7 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
       assertEqual(n, 1, "one optional word");
       assertEqual(
         word,
-        ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS,
+        ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS | ICAP_OPT_PUSHSTOP,
         "no ICAP_OPT_ENTSCALE",
       );
     });
@@ -279,7 +282,8 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
       assertEqual(n, 1, "one optional word");
       assertEqual(
         word,
-        ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS,
+        ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS |
+          ICAP_OPT_PUSHSTOP,
         "ICAP_OPT_ENTSCALE",
       );
     });
@@ -509,6 +513,59 @@ Deno.test("particle effect fields reach the client with the entities", () => {
     // without the capability it is skipped over
     clientParse([], datagram(7), () => {
       assertEqual(effects(), "0/0 0/0 0/0 0/0", "skipped");
+    });
+  });
+});
+
+Deno.test("ICARO_EXT_PUSHSTOP sends each moving pusher's time to its think, and the client stops it there", () => {
+  withServer(() => {
+    const MOVETYPE_PUSH = 7;
+    const msg = writeEntities([0, 0, 0, 0], 0, (edicts) => {
+      // a lift 250 ms from the top
+      edicts[2].v.movetype = MOVETYPE_PUSH;
+      edicts[2].v.velocity.set([0, 0, 100]);
+      edicts[2].v.ltime = 5;
+      edicts[2].v.nextthink = 5.25;
+      // one that has stopped, with its think ahead
+      edicts[3].v.movetype = MOVETYPE_PUSH;
+      edicts[3].v.ltime = 5;
+      edicts[3].v.nextthink = 8;
+      // one with velocity and no think ahead, which SV_Physics_Pusher
+      // doesn't move
+      edicts[4].v.movetype = MOVETYPE_PUSH;
+      edicts[4].v.velocity.set([100, 0, 0]);
+      edicts[4].v.ltime = 5;
+      edicts[4].v.nextthink = 4;
+      // a moving entity that isn't a pusher
+      edicts[5].v.velocity.set([100, 0, 0]);
+      edicts[5].v.ltime = 5;
+      edicts[5].v.nextthink = 6;
+    });
+    const datagram = (seq) => (m) => {
+      cls.signon = SIGNONS;
+      cl.maxclients = 1;
+      msgIo.msgWriteByte(m, svc_serversequence);
+      msgIo.msgWriteLong(m, seq);
+      copyInto(m, msg);
+    };
+    const left = () =>
+      [2, 3, 4, 5].map((e) => {
+        const stop = clPusherStopTime(e);
+        return stop < 0 ? "-" : Math.round((stop - cl.mtime[0]) * 1000);
+      }).join(" ");
+
+    clientParse([ICAP_OPT_PUSHSTOP], datagram(5), () => {
+      assertEqual(left(), "250 0 0 0", "msec to the stop, by entity");
+    });
+    // a datagram without the message: nothing moves
+    clientParse([ICAP_OPT_PUSHSTOP], datagram(5), () => {});
+    clientParse([ICAP_OPT_PUSHSTOP], (m) => {
+      cls.signon = SIGNONS;
+      writeEmptyPacket(m, 6);
+    }, () => assertEqual(left(), "0 0 0 0", "reset"));
+    // without the capability it is skipped over, and nothing is known
+    clientParse([], datagram(7), () => {
+      assertEqual(left(), "- - - -", "skipped");
     });
   });
 });

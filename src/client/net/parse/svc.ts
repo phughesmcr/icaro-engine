@@ -30,10 +30,12 @@ import {
   ICAP_OPT_ENTEFFECTS,
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
+  ICAP_OPT_PUSHSTOP,
   ICARO_EXT_CSPROGS,
   ICARO_EXT_ENTEFFECTS,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_LERPFINISH,
+  ICARO_EXT_PUSHSTOP,
   ICARO_EXT_STATICEFFECTS,
   ICARO_EXT_STATICSCALE,
   PROTOCOL_ICARO,
@@ -69,6 +71,7 @@ import {
   clParseEntEffects,
   clParseEntScale,
   clParseLerpFinish,
+  clParsePushStop,
   clParseStaticScale,
   clStaticEmitter,
   clStaticScalable,
@@ -547,6 +550,11 @@ export function clParseSvcIcaroExt(_cmd: number) {
     (clIcaro.optional[0] & ICAP_OPT_LERPFINISH) !== 0
   ) {
     clParseLerpFinish(length);
+  } else if (
+    id === ICARO_EXT_PUSHSTOP && clIcaro.optional.length > 0 &&
+    (clIcaro.optional[0] & ICAP_OPT_PUSHSTOP) !== 0
+  ) {
+    clParsePushStop(length);
   } else if (id === ICARO_EXT_CSPROGS) {
     csdlChunk(length); // revision 12: part of the server's csprogs.dat
   } else if (id >= GAME_MESSAGE_FIRST) {
