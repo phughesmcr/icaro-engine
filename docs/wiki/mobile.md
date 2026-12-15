@@ -30,7 +30,7 @@ comments cite. Items 8 and 9 (manifest, offline play) are on [web](web.md).
 | 10 | Finger-sized menus | done | #208 |
 | 11, 12 | Weapon wheel; save, load, console, chat and swim buttons | done | #213 |
 | 13 | Reconnect after a lost connection | partial | #210, #239; see Open issues |
-| 14 | Autosave on hide, with a Continue offer | done | #211 |
+| 14 | Autosave on hide, with a Continue offer | done | #211. A tab closed outright offers the game's newest stored save ([server-worker](../design/server-worker.md#save-and-load)) |
 | 15 | WebGL context-loss recovery | done | #214 |
 | 16 | Shader warm-up behind the loading plaque | done | #215, #1066 |
 | 17 | `vid_quality` presets | done | #212 |
