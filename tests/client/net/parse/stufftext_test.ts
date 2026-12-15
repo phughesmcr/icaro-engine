@@ -99,8 +99,25 @@ Deno.test("custom stats: stat items mirrors the clientdata, ping keeps its field
   assertEqual(cl.stats[STAT_ITEMS], 4097, "stats[STAT_ITEMS]");
 
   assertEqual(STAT_PING, STAT_ITEMS, "the numbers collide");
-  await sendRead([[svc_updatestat, STAT_PING, 250]]);
-  assertEqual(cl.serverPing, 250, "server_ping");
+  // every value server_ping takes: the server in its Worker sends its own
+  // ping whenever it changes, which may come after this one
+  const pings = [];
+  let ping = cl.serverPing;
+  Object.defineProperty(cl, "serverPing", {
+    configurable: true,
+    get: () => ping,
+    set: (value) => {
+      ping = value;
+      pings.push(value);
+    },
+  });
+  try {
+    await sendRead([[svc_updatestat, STAT_PING, 250]]);
+  } finally {
+    delete cl.serverPing;
+    cl.serverPing = ping;
+  }
+  assert(pings.includes(250), "server_ping took " + pings.join());
   assertEqual(cl.stats[STAT_ITEMS], 4097, "items kept");
 });
 
