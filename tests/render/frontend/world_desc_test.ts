@@ -112,9 +112,15 @@ Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () =
     surface({ flags: SURF_UNDERWATER, plane: null }),
     surface({ flags: SURF_DRAWTURB | SURF_DRAWTILED }),
     surface({ flags: SURF_DRAWTURB, texinfo: { texture: null } }),
+    surface({ flags: SURF_DRAWTURB }), // in no leaf: a brush model's liquid
   ];
-  const desc = worldDescBuild(model(surfaces));
-  assertEquals(Array.from(desc.vertexCount), [0, 9, 0, 0, 0, 6, 6, 0]);
+  const leaf = {
+    contents: -1,
+    firstmarksurface: surfaces.slice(0, 8),
+    nummarksurfaces: 8,
+  };
+  const desc = worldDescBuild(model(surfaces, [null, leaf]));
+  assertEquals(Array.from(desc.vertexCount), [0, 9, 0, 0, 0, 6, 6, 0, 0]);
   assertEquals(Array.from(desc.flags), [
     WORLD_SURF_SKY,
     WORLD_SURF_WATER,
@@ -123,6 +129,7 @@ Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () =
     0,
     WORLD_SURF_UNDERWATER,
     WORLD_SURF_WATER | WORLD_SURF_TILED,
+    WORLD_SURF_WATER,
     WORLD_SURF_WATER,
   ]);
   assertEquals(desc.numVerts, 21);

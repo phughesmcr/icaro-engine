@@ -270,8 +270,9 @@ export function rFillLightStyles(
  * The WorldDesc of a loaded map's world model, after buildSurfaceDisplayList
  * and glCreateSurfaceLightmap have run on its surfaces. Every surface has a
  * row; one nothing draws from it (sky, no texture, no polygon or fewer than 3
- * vertices) has no vertices. A liquid's are its warp polygons'
- * (rFillWarpArrays), with normals of 0. Allocates, once a map.
+ * vertices, a brush model's liquid) has no vertices. A world liquid's are
+ * its warp polygons' (rFillWarpArrays), with normals of 0. Allocates, once a
+ * map.
  */
 export function worldDescBuild(model: Model): WorldDesc {
   const surfaces = model.surfaces!; // a loaded map has surfaces
@@ -323,7 +324,9 @@ export function worldDescBuild(model: Model): WorldDesc {
     const info = surf.texinfo;
     if (info === null || info === undefined || info.texture === null) continue;
     if ((f & WORLD_SURF_WATER) !== 0) {
-      vertexCount[k] = rWarpVertexCount(surf);
+      // a brush model's liquid (in no leaf) is drawn from its polygons
+      // (rBuildBrushLiquids), so only the world's get vertices
+      if (order[k] >= 0) vertexCount[k] = rWarpVertexCount(surf);
     } else if (p.numverts >= 3) { // else drawGLPoly draws nothing
       vertexCount[k] = (p.numverts - 2) * 3;
     }
