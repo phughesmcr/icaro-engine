@@ -101,3 +101,39 @@ Deno.test("hostFrame runs no second half after a Host_Error in the first", () =>
   assertEqual(out.includes("frame aborted\n"), true, "reported");
   assertEqual(hostTiming.hostFramecount, count, "no second half");
 });
+
+Deno.test("hostFrameStep marks its frame stepped, and only its frame", async () => {
+  const { hostFrameStep } = await import("../../src/host/frame.ts");
+  const seen = [];
+  // run once, in the frame's first half
+  const begin = () =>
+    hostSetConfigDoneCallback(() => {
+      seen.push(["begin", hostTiming.hostStepped]);
+    });
+  try {
+    begin();
+    hostFrame(0.1);
+    begin();
+    await hostFrameStep(0.1, (_frametime) => {
+      seen.push(["step", hostTiming.hostStepped]);
+      return Promise.resolve();
+    });
+    assertEqual(hostTiming.hostStepped, false, "after the step");
+    assertEqual(
+      JSON.stringify(seen),
+      '[["begin",false],["begin",true],["step",true]]',
+      "inside each frame",
+    );
+
+    let threw = false;
+    try {
+      await hostFrameStep(0.1, () => Promise.reject(new Error("tick failed")));
+    } catch {
+      threw = true;
+    }
+    assertEqual(threw, true, "the step's error");
+    assertEqual(hostTiming.hostStepped, false, "after a failed step");
+  } finally {
+    hostSetConfigDoneCallback(null);
+  }
+});

@@ -169,6 +169,7 @@ function withClientState(fn) {
     fn();
   } finally {
     setLocalServer(null);
+    hostTiming.hostStepped = false;
     hostTiming.hostNetinterval = old.interval;
     cl.time = old.time;
     cl.mtime[0] = old.m0;
@@ -223,7 +224,7 @@ Deno.test("the camera lerps between a local server's ticks", () => {
   withClientState(() => {
     try {
       clResetPrediction();
-      setLocalServer(SINGLE_PLAYER); // no prediction: the camera is ent.origin
+      hostTiming.hostStepped = true; // no prediction: the camera is ent.origin
       cl.maxclients = 1;
       cl.viewentity = 1;
       cl.playerentity = 1;
@@ -527,9 +528,9 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
 
     // predicted origin (50) differs from the server's (100)
     clSetServerState([50, 0, 0], zero, true);
-    setLocalServer(SINGLE_PLAYER); // clPredictMove copies, no pmove
+    hostTiming.hostStepped = true; // clPredictMove copies, no pmove
     clPredictMove();
-    setLocalServer(null);
+    hostTiming.hostStepped = false;
     if (clSimorg[0] !== 50) {
       throw new Error(`cl_simorg: expected 50, got ${clSimorg[0]}`);
     }

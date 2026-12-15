@@ -147,9 +147,11 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   auto-Escape and `touch.ts`'s bar (`input_port.server`), and
   `rtc_lobby.ts`'s room polling (`net_port.getServer()`).
 - **"Server in step with the client" reads** read `clServerInStep()`
-  (`prediction.ts`): a server in this thread, or single player's. Then there is
-  no prediction (`clPredictMove`, `view.ts`'s `vUsePrediction`) and no
-  render-time lerp buffer. A room's host in Worker mode has both.
+  (`prediction.ts`): only a lockstep step (`hostFrameStep`), which runs the
+  server's tick and reads its reply in one frame. Then there is no prediction
+  (`clPredictMove`, `view.ts`'s `vUsePrediction`) and no render-time lerp
+  buffer. Single player and a room's host have both, since the Worker's reply
+  is read a frame after the move.
 - **Trust**: `clParseSvcStufftext` (`parse/svc.ts`) trusts the local server's `stufftext`
   (`sv.active` and `loopIsClientSocket`). The Worker's connection is driver 0,
   so a mod's `stuffcmd` in single player stays trusted, as now.
