@@ -15,10 +15,19 @@ import type { AliasMeshDesc } from "../platform/ports/scene_port.ts";
 import type { AliasPoseTemplate } from "./model/md5_mesh.ts";
 import type { SkelTemplate } from "./skeleton_draw.ts";
 
+/**
+ * What glDrawAliasFrame decodes an .mdl's pose from. The triangle list and
+ * uvs live in the mesh's attributes, so the desc's copies aren't kept.
+ */
+export type MdlPoses = Pick<
+  AliasMeshDesc,
+  "numVerts" | "numPoses" | "poses" | "scale" | "scaleOrigin"
+>;
+
 /** One alias model's GPU data. */
 export interface AliasMeshData {
-  /** An .mdl's streams (createAliasMesh), its poses decoded when first drawn */
-  readonly mdl: AliasMeshDesc | null;
+  /** An .mdl's packed poses (createAliasMesh), each decoded when first drawn */
+  readonly mdl: MdlPoses | null;
   /** By pose number, made the first time the pose is drawn */
   readonly poses: Map<number, AliasPoseTemplate>;
   /** Shared by every pose, made with the first */
@@ -82,7 +91,13 @@ export function rMeshCount(): number {
  */
 export function rCreateAliasMesh(desc: AliasMeshDesc): number {
   const mesh: AliasMeshData = {
-    mdl: desc,
+    mdl: {
+      numVerts: desc.numVerts,
+      numPoses: desc.numPoses,
+      poses: desc.poses,
+      scale: desc.scale,
+      scaleOrigin: desc.scaleOrigin,
+    },
     poses: new Map(),
     indexAttr: desc.numVerts > 65535 ?
       new THREE.Uint32BufferAttribute(desc.indices, 1) :

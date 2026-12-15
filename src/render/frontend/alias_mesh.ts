@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_mesh.c
+// Origin: WinQuake/gl_mesh.c; QuakeSpasm Quake/r_alias.c
 // GL_MakeAliasModelDisplayLists and BuildTris in the core front-end
 // (docs/design/stage-6-contracts.md, AliasMeshDesc): an .mdl's strips and
 // fans, its poses' vertexes in their order, and the streams the backend makes
@@ -368,6 +368,7 @@ const _castFloatView = new Float32Array(_castIntBuf.buffer);
 /**
  * The triangle list of a command list of `numVerts` vertexes: its strips and
  * fans as triangles, wound the other way for three.js's front faces.
+ * @see QuakeSpasm Quake/r_alias.c GL_DrawAliasFrame
  */
 export function commandTriangles(
   cmds: ArrayLike<number>,
@@ -416,7 +417,10 @@ export function commandTriangles(
   return indices;
 }
 
-/** The s and t of each vertex of a command list of `numVerts` vertexes. */
+/**
+ * The s and t of each vertex of a command list of `numVerts` vertexes.
+ * @see QuakeSpasm Quake/r_alias.c GL_DrawAliasFrame
+ */
 export function commandUVs(
   cmds: ArrayLike<number>,
   numVerts: number,
