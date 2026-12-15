@@ -174,6 +174,13 @@ when it loaded (its lightmaps are then RGB), else grey.
 - `r_softemu 2` draws like 3.
 - External images come from paks and listed loose files; the client never
   asks a web server for an unlisted name.
+- A world texture with an external image is in no texture array, and neither
+  is the rest of its animation: an image arrives after the map has loaded, at
+  any size, so those surfaces sample the texture itself and are batched by
+  texture and lightmap block. An arriving image uploads one texture and
+  rebuilds nothing. The cost is more draws: with every wall texture of
+  `lq_e1m1` replaced, about 1.5 to 2 times as many.
+- `gl_picmip` and `gl_max_size` don't shrink external images.
 - `^` colour markup is drawn as written, as in Ironwail.
 - Skyrooms aren't drawn in WebXR.
 - A map's own sky layers aren't replaced by external images.
