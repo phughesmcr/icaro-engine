@@ -58,6 +58,8 @@ function model(surfaces: any[], leafs: any[] = [null]): Model {
     surfaces,
     numleafs: leafs.length - 1,
     leafs,
+    numsubmodels: 0,
+    submodels: null,
   } as unknown as Model;
 }
 
@@ -196,19 +198,42 @@ Deno.test("worldDescBuild orders each surface by the first leaf that lists it", 
   ]);
 });
 
-Deno.test("worldDescReleasePolys frees only the polygons the world batches hold", () => {
+Deno.test("worldDescReleasePolys frees only the polygons loadWorld holds", () => {
   const solid = surface();
   const water = surface({ flags: SURF_DRAWTURB });
   const sky = surface({ flags: SURF_DRAWSKY });
-  const brush = surface(); // in no leaf: a brush model's
+  const hidden = surface(); // the world's, in no leaf
+  const brush = surface(); // *1's
+  const brushWater = surface({ flags: SURF_DRAWTURB });
   const leafs = [
     null,
     { contents: -1, firstmarksurface: [solid, water, sky], nummarksurfaces: 3 },
   ];
-  const m = model([solid, water, sky, brush], leafs);
-  worldDescReleasePolys(m, worldDescBuild(m));
-  assertEquals(solid.polys, null, "in the batches");
+  const m = model([solid, water, sky, hidden, brush, brushWater], leafs);
+  m.numsubmodels = 2;
+  m.submodels = [
+    { firstface: 0, numfaces: 4 },
+    { firstface: 4, numfaces: 2 },
+  ] as unknown as Model["submodels"];
+  const desc = worldDescBuild(m);
+  assertEquals(desc.numModels, 2);
+  assertEquals(Array.from(desc.modelFirstSurface), [0, 4]);
+  assertEquals(Array.from(desc.modelSurfaceCount), [4, 2]);
+  worldDescReleasePolys(m, desc);
+  assertEquals(solid.polys, null, "in the world batches");
+  assertEquals(brush.polys, null, "in *1's geometry");
   assertEquals(water.polys !== null, true, "the water pass reads its own");
   assertEquals(sky.polys !== null, true, "a brush entity copies the sky's");
-  assertEquals(brush.polys !== null, true, "the brush pass reads its own");
+  assertEquals(hidden.polys !== null, true, "nothing holds a copy");
+  assertEquals(brushWater.polys !== null, true, "the brush liquids' own");
+});
+
+Deno.test("worldDescBuild gives a map without submodels one model, the world", () => {
+  const m = model([surface(), surface()]);
+  (m as { firstmodelsurface: number }).firstmodelsurface = 0;
+  (m as { nummodelsurfaces: number }).nummodelsurfaces = 2;
+  const desc = worldDescBuild(m);
+  assertEquals(desc.numModels, 1);
+  assertEquals(Array.from(desc.modelFirstSurface), [0]);
+  assertEquals(Array.from(desc.modelSurfaceCount), [2]);
 });

@@ -9,12 +9,13 @@ import { rBuildWorldMeshes, rDisposeWorldBatches } from "./world_meshes.ts";
 import { rDisposeTurbSkyMeshes } from "./surface_state.ts";
 import { rDisposeWaterMaterials } from "./water.ts";
 import { rDisposeBrushEntities } from "./brush_draw.ts";
+import { rDisposeBrushModelMeshes } from "./brush_meshes.ts";
 import { rDisposeSkyMaterials } from "./sky_chain.ts";
 
 /**
  * SceneResources.clearWorld: frees the world's batches, the turb and sky
- * meshes, the liquid materials, the brush entities' meshes and the sky
- * materials, in GL_BuildLightmaps' order. The lightmap pages stay with
+ * meshes, the liquid materials, the brush entities' meshes, the brush
+ * models' shared geometry and the sky materials, in GL_BuildLightmaps' order. The lightmap pages stay with
  * glBuildLightmaps, which builds them again (stage 6 PR 3c moves the pages).
  * @see WinQuake/gl_rsurf.c GL_BuildLightmaps
  */
@@ -23,6 +24,7 @@ export function rClearWorld(): void {
   rDisposeTurbSkyMeshes();
   rDisposeWaterMaterials();
   rDisposeBrushEntities();
+  rDisposeBrushModelMeshes();
   rDisposeSkyMaterials();
 }
 

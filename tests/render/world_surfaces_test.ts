@@ -1508,6 +1508,116 @@ Deno.test("a brush entity is posed and culled with its scale", () => {
   }
 });
 
+Deno.test("an inline model's entities share its loadWorld geometry, freed only at clearWorld", async () => {
+  const brushMeshes = await import("../../src/render/brush_meshes.ts");
+  const texture = {
+    name: "door",
+    animTotal: 0,
+    glTexture: rTextureAdd({ id: 880101 }),
+  };
+  const poly = (base) => {
+    const verts = new Float32Array(4 * mod_types.VERTEXSIZE);
+    for (let i = 0; i < verts.length; i++) verts[i] = base + i;
+    return { numverts: 4, verts, next: null, flags: 0, chain: null };
+  };
+  const surf = (page, base) => ({
+    flags: 0,
+    polys: poly(base),
+    plane: { normal: new Float32Array([0, 0, 1]) },
+    texinfo: { texture, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+    texturemins: [0, 0],
+    extents: [0, 0],
+    lightS: 0,
+    lightT: 0,
+    lightmaptexturenum: page,
+    styles: new Uint8Array([0, 255, 255, 255]),
+    cached_light: new Float32Array(4),
+    dlightframe: 0,
+    dlightbits: new Uint32Array(4),
+  });
+  const surfaces = [surf(0, 0), surf(0, 10), surf(1, 20)];
+  const worldmodel = {
+    numsurfaces: 3,
+    surfaces,
+    numleafs: 0,
+    leafs: [null],
+    numsubmodels: 2,
+    submodels: [{ firstface: 0, numfaces: 1 }, { firstface: 1, numfaces: 2 }],
+  };
+  const model = {
+    mins: new Float32Array([0, 0, 0]),
+    maxs: new Float32Array([64, 64, 64]),
+    radius: 64,
+    firstmodelsurface: 1,
+    nummodelsurfaces: 2,
+    surfaces,
+    nodes: [{}],
+    hulls: [{ firstclipnode: 0 }],
+  };
+  const makeEntity = () => ({
+    origin: new Float32Array(3),
+    angles: new Float32Array(3),
+    frame: 0,
+    alpha: ENTALPHA_DEFAULT,
+    scale: ENTSCALE_DEFAULT,
+    model,
+  });
+  const oldFrustum = frustum.map((p) => ({
+    dist: p.dist,
+    normal: Array.from(p.normal),
+  }));
+  const oldScene = rState.scene;
+  const lightmaps = gl_lightmap.lightmapTextures;
+  const oldLightmaps = lightmaps.slice();
+  const used = gl_lightmap.lightmapGpuUsed;
+  const oldUsed = used.slice();
+  try {
+    rState.scene = new THREE.Scene();
+    for (const plane of frustum) {
+      plane.normal.set([1, 0, 0]);
+      plane.dist = -1e9;
+    }
+    lightmaps[0] = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    lightmaps[1] = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    used[0] = 0;
+    used[1] = 0;
+    brushMeshes.rBuildBrushModelMeshes(worldmodel, worldDescBuild(worldmodel));
+    const shared = brushMeshes.rBrushModelGroups(model).map((g) => g.geometry);
+    assertEqual(shared.length, 2, "a geometry a page");
+    const disposed = shared.map(() => 0);
+    shared.forEach((g, i) => (g.dispose = () => disposed[i]++));
+
+    const a = makeEntity();
+    const b = makeEntity();
+    gl_brush.rDrawBrushModel(a, brushCache(a));
+    gl_brush.rDrawBrushModel(b, brushCache(b));
+    const meshesOf = (e) =>
+      brushCache(e).brushGroup.children.map((c) => c.geometry);
+    assertEqual(meshesOf(a)[0], shared[0], "a draws the table's geometry");
+    assertEqual(meshesOf(b)[1], shared[1], "so does b");
+    assertEqual(used.slice(0, 2).join(), "1,1", "the draw marks its pages");
+
+    gl_brush.rReleaseBrushCache(brushCache(a));
+    b.frame = 1; // rebuilds b's group
+    gl_brush.rDrawBrushModel(b, brushCache(b));
+    assertEqual(meshesOf(b)[0], shared[0], "b's new group shares it too");
+    assertEqual(disposed.join(), "0,0", "an entity's release keeps it");
+
+    brushMeshes.rDisposeBrushModelMeshes();
+    assertEqual(disposed.join(), "1,1", "clearWorld frees each once");
+  } finally {
+    brushMeshes.rDisposeBrushModelMeshes();
+    gl_rsurf.glBuildLightmaps(); // drops the brush groups
+    rState.scene = oldScene;
+    lightmaps.splice(0, lightmaps.length, ...oldLightmaps);
+    used.splice(0, used.length, ...oldUsed);
+    oldFrustum.forEach((old, i) => {
+      frustum[i].normal.set(old.normal);
+      frustum[i].dist = old.dist;
+    });
+  }
+});
+
 Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid surface", async () => {
   const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
   const { MLeaf, MNode, MPlane } = mod_types;
