@@ -30,7 +30,16 @@ const { vid } = await import("../../../src/platform/vid_state.ts");
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
-const { TR_BindClient } = await import("../../support/render_bind.ts");
+const { TR_BindClient, TR_BuildLightmaps } = await import(
+  "../../support/render_bind.ts"
+);
+const { cl } = await import("../../../src/client/session.ts");
+const world_meshes = await import("../../../src/render/world_meshes.ts");
+const { worldBatchedMeshes } = await import(
+  "../../../src/render/surface_state.ts"
+);
+const { threeTables } = await import("../../../src/render/scene_tables.ts");
+const { _allGameTextures } = await import("../../../src/render/definitions.ts");
 const { rTexture } = await import(
   "../../../src/render/texture_handles.ts"
 );
@@ -361,6 +370,145 @@ function loadMdl(name, skin) {
     vid.fullbright = oldFullbright;
   }
 }
+
+// What the world's walls draw: the batches' materials, not the source textures.
+
+// mapWithTextures, lit, its second face on the second texture if it has two
+function wallMap(names) {
+  const m = mapWithTextures(names);
+  m.map.lighting = new Uint8Array(256).fill(100);
+  for (const face of m.map.faces) face.lightofs = 0;
+  if (names.length > 1) m.map.faces[1].texinfo = 1;
+  return m;
+}
+
+// Builds mod's world batches as a map load does
+function buildWorld(mod) {
+  cl.worldmodel = mod;
+  cl.modelPrecache.fill(null);
+  cl.modelPrecache[1] = mod;
+  TR_BuildLightmaps();
+}
+
+async function withWorlds(fn) {
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.modelPrecache.slice();
+  try {
+    await fn();
+  } finally {
+    cl.worldmodel = oldWorldmodel;
+    for (let i = 0; i < oldModels.length; i++) {
+      cl.modelPrecache[i] = oldModels[i];
+    }
+    TR_BuildLightmaps();
+  }
+}
+
+// The batch of texture name's own, and the merged ones (world_arrays.ts)
+function wallBatch(name) {
+  return worldBatchedMeshes.find((b) => b.name.startsWith(`world_${name}_lm`));
+}
+
+function mergedBatches() {
+  return worldBatchedMeshes.filter((b) => /^world_\d+x\d+_c/.test(b.name));
+}
+
+Deno.test("a wall draws its replacement image, whether it arrives before or after the world is built", async () => {
+  await withWorlds(async () => {
+    for (const early of [true, false]) {
+      const { base, map } = wallMap(["__brick", "__rest"]);
+      addFiles([
+        ["textures/" + base + "/__brick.tga", tga(4, 2, RED)],
+        ["textures/" + base + "/__brick_glow.tga", tga(2, 2, GLOW)],
+      ]);
+      const mod = loadMap(base, map);
+      if (early) await upload.glWaitExternalTextures();
+      buildWorld(mod);
+      const material = wallBatch("__brick")?.material;
+      if (material === undefined) throw new Error("no batch of its own");
+      const version = material.version;
+      await upload.glWaitExternalTextures();
+
+      const shown = material.userData.quakeWorld.diffuseTexNode.value;
+      assertEqual(shown.image.width, 4, "the image's size, early " + early);
+      assertEqual(shown.image.data[0], 255, "the image's red");
+      const glow = material.userData.quakeWorld.fullbrightTexNode.value;
+      assertEqual(glow.image.width, 2, "its glow, in a size of its own");
+      assertEqual(glow.image.data[0], GLOW[0], "the glow's red");
+      assertEqual(material.version, version, "no recompile");
+      assertEqual(_allGameTextures.includes(shown), true, "gl_texturemode");
+      assertEqual(_allGameTextures.includes(glow), true, "and its glow");
+
+      assertEqual(mergedBatches().length > 0, true, "the rest stay merged");
+      assertEqual(wallBatch("__rest"), undefined, "with no batch of its own");
+    }
+  });
+});
+
+Deno.test("a fence's replacement image keeps the alpha test", async () => {
+  await withWorlds(async () => {
+    const { base, map } = wallMap(["{__bars"]);
+    const pixels = new Uint8Array(16 * 16).fill(15);
+    pixels[0] = 255; // transparent
+    Object.assign(map.textures[0], { width: 16, height: 16, pixels });
+    addFiles([["textures/" + base + "/{__bars.tga", tga(4, 4, [9, 8, 7, 0])]]);
+    buildWorld(loadMap(base, map));
+    await upload.glWaitExternalTextures();
+    const material = wallBatch("{__bars").material;
+    assertEqual(material.alphaTest, world_meshes.FENCE_ALPHATEST, "alphaTest");
+    assertEqual(material.map.image.data[3], 0, "the image's alpha");
+  });
+});
+
+Deno.test("an animated wall draws the frames that have an image and the ones that don't", async () => {
+  await withWorlds(async () => {
+    const { base, map } = wallMap(["+0__slip", "+1__slip"]);
+    addFiles([
+      ["textures/" + base + "/+1__slip.tga", tga(4, 4, GREEN)],
+      ["textures/" + base + "/+1__slip_luma.tga", tga(2, 2, GLOW)],
+    ]);
+    const mod = loadMap(base, map);
+    buildWorld(mod);
+    await upload.glWaitExternalTextures();
+    const { material } = wallBatch("+0__slip");
+    const state = material.userData.quakeWorld;
+    const frames = threeTables.materials.texture;
+    const m = frames.indexOf(textureNamed(mod, "+0__slip").glTexture);
+    frames[m] = textureNamed(mod, "+1__slip").glTexture;
+    world_meshes.rUpdateWorldTextureAnimations();
+    assertEqual(state.diffuseTexNode.value.image.width, 4, "the image");
+    assertEqual(state.fullbrightTexNode.value.image.width, 2, "its _luma");
+    assertEqual(state.uHasFullbright.value, 1, "lit by it");
+    frames[m] = textureNamed(mod, "+0__slip").glTexture;
+    world_meshes.rUpdateWorldTextureAnimations();
+    assertEqual(state.diffuseTexNode.value.image.width, 16, "the 8-bit frame");
+    assertEqual(state.uHasFullbright.value, 0, "with no glow");
+  });
+});
+
+Deno.test("an image that arrives after a map change touches nothing on the new map", async () => {
+  await withWorlds(async () => {
+    const first = wallMap(["__late"]);
+    addLazyFiles([
+      ["textures/" + first.base + "/__late.tga", tga(4, 4, RED)],
+    ]);
+    const second = wallMap(["__late"]); // the same name, no image
+    buildWorld(loadMap(first.base, first.map));
+    const old = wallBatch("__late").material.map;
+    model_mod.modClearAll();
+    buildWorld(loadMap(second.base, second.map));
+    const registered = _allGameTextures.length;
+    assertEqual(wallBatch("__late"), undefined, "in the new map's array");
+    const array = mergedBatches()[0].material;
+    const version = array.version;
+    const before = old.image;
+    await upload.glWaitExternalTextures();
+    assertEqual(old.image, before, "the freed texture is left alone");
+    assertEqual(array.version, version, "the new map's material too");
+    assertEqual(_allGameTextures.length, registered, "nothing registered");
+    assertEqual(_allGameTextures.includes(old), false, "the old one let go");
+  });
+});
 
 Deno.test("an alias skin is replaced by <model>_<skin> (QSS), its glow as a mask", async () => {
   const name = "progs/__ext_" + (serial++) + ".mdl";

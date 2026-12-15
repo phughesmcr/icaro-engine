@@ -281,6 +281,8 @@ const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
  *   files, and the browser decodes png and jpg only asynchronously), so the
  *   8-bit texture shows until they arrive. They are then written into the same
  *   texture objects, so the materials already made with them need no change.
+ *   The world's texture arrays copy their textures' pixels at map load, so
+ *   they leave these out (_external, world_arrays.ts worldarraysAdd).
  * - A glow image on a texture with no fullbright pixels gets a blank
  *   fullbright layer now, for the same reason.
  * - gl_picmip and gl_max_size don't shrink the images.
@@ -293,6 +295,7 @@ export function glLoadExternalTexture(
 ): void {
   const texture = rTexture(handle);
   if (texture === null) return;
+  texture._external = true;
   if (glow !== null && texture._fullbright === undefined) {
     const fullbright = asQuakeTexture(
       new THREE.DataTexture(

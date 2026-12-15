@@ -13,6 +13,12 @@
 // material reads layer = layerMap[slot], which worldarraysAnimate
 // rewrites when the animation advances (no material swap, no recompile).
 //
+// A texture an external image replaces (QuakeTexture._external) is in no array:
+// its image arrives after the arrays are filled, in a size of its own. Its
+// surfaces keep a batch a (texture, lightmap block), which samples the texture
+// itself, so the image needs no batch rebuilt, and no array is padded to its
+// size.
+//
 // The pixels are held once: the array's buffer is the only copy, and each
 // source texture's image.data becomes a view of its layer (brush entities,
 // mirrors and a texture-mode change still read the source textures).
@@ -81,10 +87,11 @@ function worldarraysPixels(
 
 /**
  * Puts world material `material`, every texture of its `cycle` (handles, its
- * own first: WorldDesc materialCycle), into an array of its size and returns where it is, or null when it can't be: a frame has
- * another size or mipmap setting, or no RGBA8 pixels (it keeps a batch of its
- * own). `animated` is WORLD_MATERIAL_CYCLE. Call worldarraysBuild once every
- * texture is in.
+ * own first: WorldDesc materialCycle), into an array of its size and returns
+ * where it is, or null when it can't be: a frame has another size or mipmap
+ * setting, no RGBA8 pixels, or an external image, in place or on its way (it
+ * keeps a batch of its own). `animated` is WORLD_MATERIAL_CYCLE. Call
+ * worldarraysBuild once every texture is in.
  */
 export function worldarraysAdd(
   material: number,
@@ -100,7 +107,7 @@ export function worldarraysAdd(
   for (let i = 0; ok && i < cycle.length; i++) {
     const g = rTexture(cycle[i]);
     const px = worldarraysPixels(g);
-    ok = px !== null && px.width === first!.width &&
+    ok = px !== null && g!._external !== true && px.width === first!.width &&
       px.height === first!.height &&
       g!.generateMipmaps === g0!.generateMipmaps;
   }

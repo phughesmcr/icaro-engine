@@ -52,6 +52,36 @@ function makeTex() {
   return t;
 }
 
+Deno.test("gl_materials: a world material without its maps is compiled to sample like a world texture", () => {
+  const material = glCreateWorldMaterial({
+    diffuseMap: null,
+    lightmap: { mono: true, styles: [makeTex()], dlight: null },
+  });
+  const { diffuseTexNode, fullbrightTexNode } = material.userData.quakeWorld;
+  // an animation can put a map there later: WebGPU keeps the wrap, and no
+  // sampler for nearest both ways, of the texture the shader was compiled with
+  for (const node of [diffuseTexNode, fullbrightTexNode]) {
+    const tex = node.value;
+    assertEqual(tex.wrapS, THREE.RepeatWrapping, "wrapS");
+    assertEqual(tex.wrapT, THREE.RepeatWrapping, "wrapT");
+    assertEqual(
+      tex.minFilter === THREE.NearestFilter &&
+        tex.magFilter === THREE.NearestFilter,
+      false,
+      "read with a sampler",
+    );
+  }
+  assertEqual(diffuseTexNode.value.image.data.join(), "255,255,255,255");
+  assertEqual(fullbrightTexNode.value.image.data.join(), "0,0,0,0");
+
+  const glow = makeTex();
+  glUpdateWorldMaterialTextures(material, makeTex(), glow);
+  assertEqual(fullbrightTexNode.value, glow, "the frame's glow");
+  glUpdateWorldMaterialTextures(material, null, null);
+  assertEqual(diffuseTexNode.value.wrapS, THREE.RepeatWrapping, "put back");
+  assertEqual(fullbrightTexNode.value.wrapS, THREE.RepeatWrapping, "put back");
+});
+
 Deno.test("gl_materials: world BSP material variants (lit, unlit, fullbright, cutout, underwater)", () => {
   const diffuse = makeTex();
   const lm = makeTex();

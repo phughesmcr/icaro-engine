@@ -137,6 +137,44 @@ function _getBlackTexture(): THREE.DataTexture {
   return _blackTex;
 }
 
+// What a world material samples while it has no diffuse or fullbright map
+let _noDiffuseTex: THREE.DataTexture | null = null;
+let _noFullbrightTex: THREE.DataTexture | null = null;
+
+/**
+ * One texel for a map a world material doesn't have yet, wrapped and filtered
+ * like a world texture. An animation can put a real map there later, and
+ * three's WebGPU shader keeps the wrap and filtering of the texture it was
+ * compiled with: one that is nearest both ways is read without a sampler
+ * (WGSLNodeBuilder.isUnfilterable) with the wrap written into the shader, so
+ * after a clamped one the real map would show on its first repeat only. With
+ * one level the mipmap filter changes nothing else.
+ */
+function _worldPlaceholder(value: number): THREE.DataTexture {
+  const tex = new THREE.DataTexture(
+    new Uint8Array(4).fill(value),
+    1,
+    1,
+    THREE.RGBAFormat,
+  );
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.NearestMipmapNearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function _getNoDiffuseTexture(): THREE.DataTexture {
+  if (_noDiffuseTex === null) _noDiffuseTex = _worldPlaceholder(255);
+  return _noDiffuseTex;
+}
+
+function _getNoFullbrightTexture(): THREE.DataTexture {
+  if (_noFullbrightTex === null) _noFullbrightTex = _worldPlaceholder(0);
+  return _noFullbrightTex;
+}
+
 // Shared engine-wide TSL uniforms (allocated once, Golden Rule #4)
 const _uLightmapOnly: FloatUniform = uniform(0);
 const _uLightmapScale: FloatUniform = uniform(1);
@@ -492,7 +530,7 @@ export function glCreateWorldMaterial(
   material.lights = false;
 
   const diffuseTexNode: TexNode = texture(
-    diffuseMap ?? _getWhiteTexture(),
+    diffuseMap ?? _getNoDiffuseTexture(),
     uv(),
   );
   const uHasDiffuse: FloatUniform = uniform(diffuseMap !== null ? 1 : 0);
@@ -504,7 +542,10 @@ export function glCreateWorldMaterial(
   if (lightmap !== null) {
     const { light: quakeLight, base } = _quakeLightNode(lightmap, null);
     lightmapTexNode = base;
-    fullbrightTexNode = texture(fullbrightMap ?? _getBlackTexture(), uv());
+    fullbrightTexNode = texture(
+      fullbrightMap ?? _getNoFullbrightTexture(),
+      uv(),
+    );
     uHasFullbright = uniform(fullbrightMap !== null ? 1 : 0);
 
     const diffuseRgb = mix(vec3(1.0), diffuseTexNode.rgb, uHasDiffuse);
@@ -663,12 +704,12 @@ export function glUpdateWorldMaterialTextures(
   }
 
   mat.map = diffuse;
-  state.diffuseTexNode.value = diffuse ?? _getWhiteTexture();
+  state.diffuseTexNode.value = diffuse ?? _getNoDiffuseTexture();
   state.uHasDiffuse.value = diffuse !== null ? 1 : 0;
 
   if (state.fullbrightTexNode !== null && state.uHasFullbright !== null) {
     state.fullbrightMap = nextFb;
-    state.fullbrightTexNode.value = nextFb ?? _getBlackTexture();
+    state.fullbrightTexNode.value = nextFb ?? _getNoFullbrightTexture();
     state.uHasFullbright.value = nextFb !== null ? 1 : 0;
   }
 
