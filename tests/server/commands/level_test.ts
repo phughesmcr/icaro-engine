@@ -6,7 +6,12 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
-import { frame, serverRealm, spawnMap } from "../../support/server_realm.ts";
+import {
+  changeLevel,
+  frame,
+  serverRealm,
+  spawnMap,
+} from "../../support/server_realm.ts";
 import { cbufAddText, cmdAddCommand } from "../../../src/console/cmd.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { sprintf } from "../../../src/console/sprintf.ts";
@@ -111,6 +116,29 @@ Deno.test("a client that connects again after a reconnect isn't rejoining", () =
     assert(client.edict.v.health > 0, "not put in the level");
   } finally {
     setLocalClient(null);
+  }
+});
+
+Deno.test("a level change before a reconnect's spawn puts the player in the new level", () => {
+  const client = local.client;
+  svReconnect();
+  changeLevel(GD_BASE_MAPS.next);
+  assertEqual(client.edict.v.health, 0, "in the level before its spawn");
+  local.signon();
+  assert(client.edict.v.health > 0, "not put in the level");
+  assert(client.edict.v.solid !== 0, "not solid");
+});
+
+Deno.test("reconnect in a loaded game keeps its pause", () => {
+  sv.loadgame = true;
+  sv.paused = 1;
+  try {
+    svReconnect();
+    local.signon();
+    assertEqual(sv.paused, 1, "the pause");
+  } finally {
+    sv.loadgame = false;
+    sv.paused = false;
   }
 });
 
