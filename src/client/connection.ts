@@ -206,9 +206,7 @@ export function clClearState(): void {
   // CSQC_Shutdown and unloading (cl_main.c); Host_ClearMemory does it too
   clShutdownCSProgs();
 
-  if (clientHostCalls.serverInThread() === false) {
-    clientHostCalls.hostClearMemory();
-  }
+  clientHostCalls.hostClearMemory();
 
   // Reset client-side prediction state
   clResetPrediction();
@@ -762,14 +760,10 @@ export function clDecayLights(): void {
 export function clLerpPoint(): number {
   let f = cl.mtime[0] - cl.mtime[1];
 
-  // QuakeSpasm/Ironwail: a local server's entities lerp too while
-  // renderer/network isolation draws frames between its ticks. sv, not
-  // localServer(): a server in a Worker doesn't tick inside this frame, so
-  // its entities lerp as a remote one's do (docs/design/server-worker.md).
-  if (
-    f === 0 || cl_nolerp.value !== 0 || cls.timedemo ||
-    (clientHostCalls.serverInThread() && hostTiming.hostNetinterval === 0)
-  ) {
+  // Deliberate deviation from QuakeSpasm/Ironwail: the local server is in a
+  // Worker and doesn't tick inside this frame, so its entities lerp as a
+  // remote one's do (docs/design/server-worker.md).
+  if (f === 0 || cl_nolerp.value !== 0 || cls.timedemo) {
     cl.time = cl.mtime[0];
     return 1;
   }

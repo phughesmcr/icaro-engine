@@ -48,8 +48,9 @@ control messages (`server_worker_protocol.ts`).
 
 The page keeps `localServer()`. In Worker mode it is already a status record
 that only `status` messages fill, not a read of server state. Its default view,
-which reads this thread's `sv`/`svs` (`src/host/local_server.ts:38-70`), is
-deleted.
+which reads this thread's `sv`/`svs` (`src/host/local_server.ts`), stays after
+PR 11 for the server realms (the Worker's and a room's `Host_Error` and map
+name read it) and is deleted when the page drops `wireServerCalls`.
 
 ## Inventory: the client reading server state
 
@@ -95,7 +96,7 @@ PRs 14–15 and stage 3 handle.
 **Stage 3 overlap.** Once `sv` is in `server/`, the `sv.active` reads in
 `connection` and `prediction` would break stage 2's `client` row, so stage 3 adds
 `serverInThread` (exactly `sv.active`) to stage 2's `ClientHostCalls` record.
-PR 11 deletes it with the in-thread server.
+PR 11 deleted it with the in-thread server.
 
 The reverse direction needs no new messages: the server asks `localClient()`,
 which the Worker fills from each `tick`. `ClientHost` calls in the server's
@@ -131,17 +132,17 @@ the manifest's `progs`. CSQC's loader sorts a `csprogs.dat` by the header CRC
 (`prLoadClientProgs` reads `prProfile.headerCrc`), and `clLoadCSProgs` reads
 `pr_checkextension`. The server module's `progs` spreads the manifest's and adds
 the builtins. `prInit` still sets both from the server module, on the page too,
-so PR 11 has the page take them from the manifest when it drops `prInit`. The
+so the page takes them from the manifest when it drops `prInit` (after PR 11, with `wireServerCalls`). The
 manifest's half of the commands is their names (`GameManifest.commands`,
 Quake's `give`). Both registrars add each one where `give` was, with
 `svAddGameCommands`: the console's is forwarded, and a client's runs the server
 module's handler (`GameModule.commands`), as before. Registration order is
 unchanged in every realm. The page and the headless host still take the server
-module until PR 11, so `client_registry.ts` keeps pairing each client half with
-it. With `registerGame` (stage 6 item 7), `registry.ts` holds no table and
-imports no game: `client_registry.ts` registers each game's halves itself, the
-server's included until PR 11 drops it, and `server_games.ts` registers the
-server halves for the dedicated server and the Worker.
+module until they drop `wireServerCalls`. With `registerGame` (stage 6 item 7),
+`registry.ts` holds no table and imports no game: `client_registry.ts` registers
+each game's halves itself, the server's included until that drop, and
+`server_games.ts` registers the server halves for the dedicated server and the
+Worker.
 
 **Stage 6 builds on this.** Its [contract](stage-6-contracts.md#games) has
 `RegisteredGame.module: GameModule` beside `client: ClientGame | null`. After PR
@@ -243,10 +244,9 @@ entry ships, so it joins `server_worker` in `CLIENT_WORKER_ASSETS`
 | an agent entry in `apps/headless/agent/` | agent probes | `?agent`, headless agent sessions, MCP |
 | a dev entry in `apps/headless/dev/` (PR 8, with the first dev probes) | dev probes and writes | dev sessions, the content sweep, tests; never built into the client |
 
-The harness reads each edict as a plain record (`agent/server_truth.ts`),
-on the page or through the `edicts` probe after each tic, so both modes read the
-same. A realtime `observe` with a Worker reads the last refresh's records.
-`agent_mcp.ts -serverworker` picks the Worker.
+The harness reads each edict as a plain record (`agent/server_truth.ts`)
+through the `edicts` probe after each tic. A realtime `observe` reads the last
+refresh's records.
 
 A level change takes one more tic with a Worker: the client connects in the
 frame after the server's reply.
@@ -422,10 +422,9 @@ halves inside one function, and `server/` may not import `host/`:
   tagged server and still held page halves) are divided where they are. While the
   in-thread server exists, the page runs both realms, so its handler calls the
   page half and reaches the server half through a record compose fills; each
-  name is still registered once. Left for PR 11: the page half of `load`
+  name is still registered once. Still open after PR 11: the page half of `load`
   (`hostLoadgameF`) calls `autoloading` and `invalidateSave`, which act on the
-  page's own `sv`, idle when the server is in the Worker. `dev` did the same,
-  but they need a route to the running server. The server half of the `view*`
+  page's own `sv`, idle when the server is in the Worker. They need a route to the running server; until then a save the page rejects stays the Worker's `lastsave`. The server half of the `view*`
   commands, `hostViewthingFrame`, keeps its `host` prefix.
 - **4c, mechanical.** The registrar splits and the server's files move. The
   dump of commands is compared before and after, per realm: the same names and

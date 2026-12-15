@@ -60,18 +60,11 @@ import {
 } from "./server_worker_protocol.ts";
 
 /**
- * host_serverworker 1, the default, runs the local server (single player and
- * rooms) in a Worker from the next page load; 0 keeps it on the page.
+ * Read by nothing: the server always runs in a Worker. Registered and saved
+ * for one release, so a saved `host_serverworker "0"` loads without a
+ * message.
  */
 export const host_serverworker = new Cvar("host_serverworker", "1", true);
-
-/**
- * Whether this load runs the server in a Worker: ?serverworker=, else
- * host_serverworker.
- */
-export function serverWorkerWanted(url: boolean | null): boolean {
-  return url !== null ? url : host_serverworker.value !== 0;
-}
 
 /** What the page mounted, for the Worker to mount the same. */
 interface ServerWorkerMounts {

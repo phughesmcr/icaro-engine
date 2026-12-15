@@ -1,6 +1,4 @@
-// perf.js's server comparison (PERF_SERVERS): the single-player server on the
-// page's thread (?serverworker=0) against the server in a Worker
-// (?serverworker=1), for stage 4 of the structure migration
+// perf.js's server Worker passes (PERF_SERVERS), for stage 4 of the structure migration
 // (docs/design/stage-4-separate-realms.md, "Latency and frame budget"). Three
 // probes, none of which needs a hook in src/:
 //
@@ -11,7 +9,8 @@
 // - autosaveProbeInit, hideAutosave and closeAutosave: whether the autosave
 //   on hiding and on closing the page lands, and how long it takes.
 //
-// See README.md, "Server in thread against the Worker".
+// See README.md, "The server Worker". The "in thread" cases below are how a
+// checkout from before the in-thread server was removed measures.
 
 /**
  * An init script: records when the page posts the server Worker its `tick`

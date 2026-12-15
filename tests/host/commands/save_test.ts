@@ -29,6 +29,10 @@ const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
 const { svc_setangle } = await import("../../../src/games/shared/protocol.ts");
 
+// map and load run here as in a server realm: a client's own server is its
+// Worker (tests/host/commands/level_test.ts has that refusal)
+client.cls.state = client_host.ca_dedicated;
+
 if (cvar.cvarFindVar("nomonsters") === null) {
   cvar.cvarRegisterVariable(pr_edict.nomonsters);
 }

@@ -64,7 +64,6 @@ import {
   clPredictUsercmd,
   clResetPrediction,
   clRotateMoves,
-  clServerInStep,
   clSetPlayerInfo,
   clSetServerSequence,
   clSetServerState,
@@ -102,7 +101,6 @@ import {
 } from "../../../src/client/lerp.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.ts";
 import { setLocalServer } from "../../../src/host/local_server.ts";
-import { sv } from "../../../src/server/state.ts";
 
 await import("../../support/client_calls.ts");
 
@@ -1745,14 +1743,6 @@ Deno.test("a Worker room's host predicts its own move; single player doesn't", (
           `maxclients ${maxClients}: x ${clSimorg[0]}`,
         );
       });
-    }
-    // a server in this thread runs inside the client's frame
-    const was = sv.active;
-    sv.active = true;
-    try {
-      assertEqual(clServerInStep(), true);
-    } finally {
-      sv.active = was;
     }
   } finally {
     setLocalServer(null);

@@ -34,7 +34,6 @@ import { agentLockstep, agentStep } from "../agent/api.ts";
 import { agentServerWorker } from "../agent/server_link.ts";
 import { sysSetRandomSeed } from "../../../src/platform/sys.ts";
 import { devCheckWrite } from "./guard.ts";
-import { devContents, devPlace } from "./view_server.ts";
 
 interface DevView {
   /** The player's origin, as setpos takes it; the eye is viewheight above */
@@ -142,8 +141,8 @@ export async function set(view: DevView): Promise<DevViewResult> {
   }
 
   const worker = agentServerWorker();
-  if (worker === null) devPlace(origin, angles);
-  else await worker.probe("dev", ["view_server", "devPlace", [origin, angles]]);
+  if (worker === null) throw new Error("view set: no player (load a map)");
+  await worker.probe("dev", ["view_server", "devPlace", [origin, angles]]);
   if (fov !== null) cvarSetValue("fov", fov);
 
   // buttons "": a held step's buttons would walk the player off the spot
@@ -175,11 +174,11 @@ export async function set(view: DevView): Promise<DevViewResult> {
     angles: facing,
     fov: cvarFindVar("fov")?.value ?? 0,
     eye,
-    contents: worker === null ?
-      devContents(eye) :
-      await worker.probe("dev", ["view_server", "devContents", [
-        eye,
-      ]]) as number,
+    contents: await worker.probe("dev", [
+      "view_server",
+      "devContents",
+      [eye],
+    ]) as number,
   };
 }
 

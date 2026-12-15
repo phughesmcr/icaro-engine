@@ -136,9 +136,6 @@ Spectators are on [client](client.md), the 16-player limit on
   webhook or the Worker's logs: Cloudflare has no TURN usage notification, and
   its budget alerts need a pay-as-you-go account. A host's credential refresh
   has no cap other than its room's life and the per-IP minting budget.
-- With the server on the page (`host_serverworker 0`), the hidden-tab ticks
-  don't run while the host is in WebXR, and a shown host stalled by real window
-  occlusion hasn't been tried. (unchecked)
 - How often connections need TURN is unknown, the bandwidth figures are
   estimates, and the escape message's 4 extra bytes are unmeasured. (unchecked)
 - Snapshots to joiners at the host's rate, up to 72 Hz, haven't been

@@ -236,11 +236,11 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       "no autosave slot",
     );
 
-    // The dev functions write the server's state in this page: they point
-    // at ?serverworker=0
+    // The dev functions need a harness linked to the Worker: they point at
+    // ?agent
     const refusal = devWriteRefusal();
     assert(
-      refusal !== null && refusal.includes("?serverworker=0"),
+      refusal !== null && refusal.includes("?agent"),
       "dev write in Worker mode: " + refusal,
     );
 

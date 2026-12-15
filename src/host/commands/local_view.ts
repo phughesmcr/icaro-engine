@@ -70,7 +70,7 @@ export function scrBeginLoadingPlaque() {
 }
 
 /** gl_screen.c SCR_EndLoadingPlaque, through the game client if there is one */
-function scrEndLoadingPlaque() {
+export function scrEndLoadingPlaque() {
   const client = gameClientState.client;
   if (client !== null) client.endLoadingPlaque();
 }

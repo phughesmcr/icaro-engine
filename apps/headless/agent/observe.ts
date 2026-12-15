@@ -251,8 +251,8 @@ export function agentObserve(
   return s;
 }
 /**
- * The state hash of the server on this thread (state_hash.ts) with this
- * client's stats. Two runs from the same seed and actions give the same hash.
+ * The state hash of this realm's server (state_hash.ts) with this client's
+ * stats. A client's server is in its Worker: agentStateHashNow. Two runs from the same seed and actions give the same hash.
  * '' without a local server.
  */
 export function agentStateHash(): string {
