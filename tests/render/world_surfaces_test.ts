@@ -941,6 +941,38 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   }
 });
 
+// The world's walk sorts front to back from modelorg, the view's eye
+Deno.test("R_DrawWorld walks from the view record's origin", async () => {
+  const { modelorg } = await import(
+    "../../src/render/frontend/view_frustum.ts"
+  );
+  const view = gl_scene_tables.threeTables.view;
+  const oldWorldmodel = cl.worldmodel;
+  const oldWorldentity = rState.rWorldEntity;
+  const oldOrigin = Float32Array.from(view.origin);
+  try {
+    rState.rWorldEntity = { model: null, frame: 0 }; // rInit's Entity
+    cl.worldmodel = {
+      nodes: [{ contents: -2 }], // CONTENTS_SOLID: nothing to recurse into
+      numleafs: 0,
+      leafs: [],
+      firstmodelsurface: 0,
+      nummodelsurfaces: 0,
+      numsurfaces: 0,
+      surfaces: [],
+      numtextures: 0,
+      textures: [],
+    };
+    view.origin.set([96, -48, 24]);
+    gl_rsurf.rDrawWorld();
+    assertEqual(Array.from(modelorg).join(), "96,-48,24", "modelorg");
+  } finally {
+    view.origin.set(oldOrigin);
+    cl.worldmodel = oldWorldmodel;
+    rState.rWorldEntity = oldWorldentity;
+  }
+});
+
 // A mirror surface keeps a geometry of its own (mirror_chain.ts), built from
 // the WorldDesc: drawGLPoly's, with its plane's normal flipped for PLANEBACK.
 Deno.test("a world mirror's geometry matches drawGLPoly", () => {
