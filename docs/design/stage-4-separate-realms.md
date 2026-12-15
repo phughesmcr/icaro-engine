@@ -187,6 +187,9 @@ both realms' commands read, are `console/player_args.ts`. A page without
 The `view*` commands' server half is
 `server/commands/viewthing.ts` (`svViewthingFrame`).
 
+As built (13): the folder row is in `tools/layer_graph.js`'s `ABOVE`. It holds
+static imports only, so `host/` still names the server's types.
+
 ## Tick paths
 
 One function steps a server, `serverFrame` (`src/server/server_frame.ts`), for

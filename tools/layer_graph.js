@@ -212,7 +212,9 @@ function gameFolder(path) {
  * The sub-layers inside the engine: the folders of src/ that each folder may
  * not import (the structure review's sim < vm < server|client < ui|fx). server/
  * and client/ may not import each other, nor ui/ and fx/; ui/ and fx/ may
- * import client/. A folder with no row here (net/, console/, fs/ and the rest) is not ordered.
+ * import client/. client/, ui/, fx/, render/ and host/ run on the page, which
+ * has no server: only wire/ and the roots connect server/ (stage 4). A folder
+ * with no row here (net/, console/, fs/ and the rest) is not ordered.
  */
 const ABOVE = {
   sim: ["vm", "game-api", "server", "client", "ui", "fx", "host"],
@@ -220,9 +222,10 @@ const ABOVE = {
   "game-api": ["server", "client", "ui", "fx", "host"],
   server: ["client", "ui", "fx", "host"],
   client: ["server", "ui", "fx"],
-  ui: ["fx"],
-  fx: ["ui"],
-  host: ["client", "ui", "fx"],
+  ui: ["server", "fx"],
+  fx: ["server", "ui"],
+  render: ["server"],
+  host: ["server", "client", "ui", "fx"],
 };
 
 /** A file's folder directly under src/, or null outside it. */
