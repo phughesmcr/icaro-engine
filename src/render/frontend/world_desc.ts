@@ -16,7 +16,7 @@ import {
   SURF_UNDERWATER,
   VERTEXSIZE,
 } from "../../sim/model/types.ts";
-import { MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
+import { CONTENTS_SOLID, MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
 import { dotProduct, vectorNormalize } from "../../sim/mathlib.ts";
 import {
   WORLD_SURF_SKY,
@@ -263,9 +263,6 @@ export function rFillLightStyles(
   }
 }
 
-// CONTENTS_SOLID: rBuildWorldMeshes listed no surface of a solid leaf
-const CONTENTS_SOLID = -2;
-
 /**
  * The WorldDesc of a loaded map's world model, after buildSurfaceDisplayList
  * and glCreateSurfaceLightmap have run on its surfaces. Every surface has a
@@ -288,6 +285,7 @@ export function worldDescBuild(model: Model): WorldDesc {
   for (let l = 1; leafs !== null && l <= model.numleafs; l++) {
     const leaf: MLeaf | undefined = leafs[l];
     if (leaf === undefined || leaf === null) continue;
+    // rBuildWorldMeshes listed no surface of a solid leaf
     if (leaf.contents === CONTENTS_SOLID) continue;
     const marks = leaf.firstmarksurface;
     if (marks === 0) continue; // none (loadLeafs)
