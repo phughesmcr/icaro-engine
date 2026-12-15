@@ -46,7 +46,8 @@ import {
   rTextureAnimationFrame,
   rWaterWarpTime,
 } from "./surface_anim.ts";
-import { rFillLightStyles, rLightStylesAttribute } from "./surface_polys.ts";
+import { rLightStylesAttribute } from "./surface_polys.ts";
+import { rFillLightStyles } from "./frontend/world_desc.ts";
 import {
   _leafNumbers,
   _turbSkySurfaces,

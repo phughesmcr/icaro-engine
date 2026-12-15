@@ -258,6 +258,13 @@ backend batches: it builds its batches once, at `loadWorld`, from `material`,
 as `batched_mesh.ts` and `rSetWorldBatchVisibility` do today. The water,
 sky and mirror passes read their own lists.
 
+As built (PR 3c, second part): `order` is a `Float64Array`, since first leaf
+× 2^24 + index passes 2^31 on large maps, and -1 marks a surface in no leaf.
+A skipped surface (sky, liquid, no polygon, no texture) keeps its row with a
+`vertexCount` of 0. The world batches read the descriptor; `loadWorld`,
+`material`, the brush models, the pages, the planes and the sky and warp
+vertices come in the rest of 3c.
+
 ### Tables written each view
 
 The backend allocates `Scene.tables`: once when it is created (compose passes it
