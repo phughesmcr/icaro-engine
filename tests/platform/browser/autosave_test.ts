@@ -302,15 +302,28 @@ Deno.test("autosave: a full localStorage writes nothing and leaves no meta", asy
   );
 });
 
+/** Frames until probe(), which asks the server's Worker, answers true */
+async function serverUntil(probe, max, what) {
+  for (let i = 0; i < max; i++) {
+    if (await probe()) return;
+    await frames(1);
+  }
+  throw new Error(what + " after " + max + " frames");
+}
+
 Deno.test("autosave: refusals match save, without printing", async () => {
-  const check = async (what, setup) => {
+  // reached: null when setup changed the server's state itself, else a probe
+  // of the Worker for what the page's next ticks tell it
+  const check = async (what, setup, reached = null) => {
     await startMap();
     hostAutosaveVisible();
     localStorage.removeItem(SLOT_KEY);
     localStorage.removeItem(AUTOSAVE_META_KEY);
     const restore = await setup();
     try {
-      await frames(2); // what the page tells the server has reached it
+      if (reached !== null) {
+        await serverUntil(reached, 500, what + " never reached the server");
+      }
       const out = await printing(hostAutoSave);
       assert(
         localStorage.getItem(SLOT_KEY) === null,
@@ -325,12 +338,21 @@ Deno.test("autosave: refusals match save, without printing", async () => {
     }
   };
 
-  await check("intermission", () => {
-    cl.intermission = 1;
-    return () => {
-      cl.intermission = 0;
-    };
-  });
+  await check(
+    "intermission",
+    () => {
+      cl.intermission = 1;
+      return () => {
+        cl.intermission = 0;
+      };
+    },
+    // the page's tick carries cl.intermission to the Worker's localClient
+    () =>
+      onServer(async (load) =>
+        (await load("src/server/commands/deps.ts")).serverCmdDeps
+          .localClient().intermission !== 0
+      ),
+  );
   await check("multiplayer", async () => {
     await onServer(async (load) => {
       (await load("src/server/state.ts")).svs.maxclients = 2;
