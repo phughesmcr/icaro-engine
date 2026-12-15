@@ -40,7 +40,7 @@ import {
 } from "./builtins/server_builtins.ts";
 import { svGameMessages } from "./messages.ts";
 import { sv, svs } from "./state.ts";
-import { svLinkEdict } from "./world.ts";
+import { svLinkEdict } from "../sim/world.ts";
 
 /** getEntity's handle for a slot never claimed or outside the table */
 const NO_ENTITY = 0xFFFFFFFF as Entity;

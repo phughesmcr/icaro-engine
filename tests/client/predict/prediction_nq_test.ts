@@ -20,25 +20,25 @@ import {
   vec3Origin,
 } from "../../../src/sim/mathlib.ts";
 import { Edict } from "../../../src/vm/progs.ts";
-import { svRecursiveHullCheck } from "../../../src/server/world.ts";
+import { svRecursiveHullCheck } from "../../../src/sim/world.ts";
 import { Trace } from "../../../src/sim/trace.ts";
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
+  sv_gameplayfix_maxvelocitylength,
 } from "../../../src/sim/phys_cvars.ts";
 import {
   pm_bunnyspeedcap,
   sv_edgefriction,
   sv_gameplayfix_creasevelocity,
   sv_gameplayfix_entityground,
-  sv_gameplayfix_maxvelocitylength,
   svAddGravity,
   svCheckStuck,
-  svCheckVelocity,
   svCheckWater,
   svWalkMove,
 } from "../../../src/server/physics.ts";
+import { svCheckVelocity } from "../../../src/sim/check_velocity.ts";
 import { svClientThink } from "../../../src/server/player.ts";
 import { SOLID_BSP, SOLID_SLIDEBOX } from "../../../src/sim/limits.ts";
 import { sv, svUser } from "../../../src/server/state.ts";
@@ -60,6 +60,9 @@ import {
 } from "../../../src/client/predict/prediction.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
+
+// svCheckVelocity names a NaN entity through worldDeps (src/wire/world.ts)
+await import("../../support/server_calls.ts");
 
 // Synthetic map, in world units:
 //   - floor top at z = 0 for x < 64, lower floor at z = -200 beyond (a ledge)

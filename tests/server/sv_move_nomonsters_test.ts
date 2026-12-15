@@ -18,7 +18,7 @@ import {
   MOVETYPE_STEP,
   MOVETYPE_WALK,
 } from "../../src/sim/edict_constants.ts";
-import { svClearWorld, svLinkEdict } from "../../src/server/world.ts";
+import { svClearWorld, svLinkEdict } from "../../src/sim/world.ts";
 import { svCheckBottom, svNewChaseDir } from "../../src/server/monster_move.ts";
 import { svClientThink } from "../../src/server/player.ts";
 import { serverState } from "../support/server_state.ts";

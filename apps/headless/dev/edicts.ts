@@ -53,7 +53,7 @@ import { edFieldAtOfs } from "../../../src/vm/value_print.ts";
 import { type Edict, prGetString } from "../../../src/vm/progs.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { sv } from "../../../src/server/state.ts";
-import { svLinkEdict } from "../../../src/server/world.ts";
+import { svLinkEdict } from "../../../src/sim/world.ts";
 import { devMatches } from "./cvars.ts";
 import { devCheckWrite } from "./guard.ts";
 

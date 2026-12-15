@@ -37,7 +37,7 @@ import {
   svLinkEdict,
   svPointContents,
   svTestEntityPosition,
-} from "../../../src/server/world.ts";
+} from "../../../src/sim/world.ts";
 import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../../../src/sim/limits.ts";
 import { Client, sv, svs, svUser } from "../../../src/server/state.ts";
 import {

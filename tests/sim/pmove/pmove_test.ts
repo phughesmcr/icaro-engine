@@ -27,7 +27,7 @@ import {
 // The move state these tests trace through, as one side would own it
 const pmove = createPlayerMove();
 
-const { svRecursiveHullCheck } = await import("../../../src/server/world.ts");
+const { svRecursiveHullCheck } = await import("../../../src/sim/world.ts");
 const { Trace } = await import("../../../src/sim/trace.ts");
 
 Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {

@@ -28,7 +28,7 @@ import {
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { svSpawnServer } from "../spawn.ts";
 import { NUM_SPAWN_PARMS, sv, svs } from "../state.ts";
-import { svLinkEdict } from "../world.ts";
+import { svLinkEdict } from "../../sim/world.ts";
 import { serverSkill } from "../../vm/progs_state.ts";
 import {
   AUTOSAVE_SLOT,

@@ -537,7 +537,7 @@ export const DUPLICATE_GLOBALS = [
   {
     why: PER_C_FILE,
     names: ["DIST_EPSILON"],
-    files: ["src/sim/pmove/pmove.ts", "src/server/world.ts"],
+    files: ["src/sim/pmove/pmove.ts", "src/sim/world.ts"],
   },
   {
     why: PER_C_FILE,

@@ -40,6 +40,30 @@ export function rTextureDispose(handle: number): void {
   const texture = rTexture(handle);
   if (texture === null) return;
   table[handle] = null;
+  release(texture);
+}
+
+/**
+ * Puts `texture` behind `handle` in place of its texture, which is freed as
+ * rTextureDispose frees it: the handle stays, a material holding the old
+ * texture finds a new one at the next draw. For a freed or unknown handle the
+ * new texture is freed instead. Returns whether it was put there.
+ */
+export function rTextureReplace(
+  handle: number,
+  texture: QuakeTexture,
+): boolean {
+  const old = rTexture(handle);
+  if (old === null) {
+    release(texture);
+    return false;
+  }
+  table[handle] = texture;
+  if (old !== texture) release(old);
+  return true;
+}
+
+function release(texture: QuakeTexture): void {
   const fullbright = texture._fullbright;
   if (fullbright !== undefined && fullbright !== null) {
     glUnregisterTexture(fullbright);
