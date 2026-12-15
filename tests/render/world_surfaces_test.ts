@@ -1491,6 +1491,15 @@ Deno.test("rDrawBrushModel poses the group by the row", () => {
     group.updateMatrix();
     const x = new THREE.Vector3(1, 0, 0).transformDirection(group.matrix);
     assertNear(x.y, 1, 1e-6, "a yaw of 90 turns x to y");
+
+    entity.angles.set([30, 0, 20]);
+    drawBrush(entity, cache);
+    group.updateMatrix();
+    x.set(1, 0, 0).transformDirection(group.matrix);
+    assertNear(x.z, -0.5, 1e-6, "a brush's pitch turns x down");
+    const y = new THREE.Vector3(0, 1, 0).transformDirection(group.matrix);
+    const deg = Math.PI / 180;
+    assertNear(y.z, Math.cos(30 * deg) * Math.sin(20 * deg), 1e-6, "roll");
   } finally {
     gl_rsurf.glBuildLightmaps(); // drops the brush groups
     rState.scene = oldScene;

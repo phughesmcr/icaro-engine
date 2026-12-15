@@ -216,8 +216,8 @@ export function rBuildBrushLiquids(
 /**
  * Each draw of a brush entity: the turbulence clock and each liquid's material
  * for its opacity and r_litwater (the front-end has brought its lightmap
- * texels up to date). `frame` and `alpha` are the row's: the entity's own alpha replaces the liquid's
- * (QuakeSpasm GL_WaterAlphaForEntitySurface).
+ * texels up to date). `frame` and `alpha` are the row's: the entity's own
+ * alpha replaces the liquid's (QuakeSpasm GL_WaterAlphaForEntitySurface).
  */
 export function rUpdateBrushLiquids(
   frame: number,
