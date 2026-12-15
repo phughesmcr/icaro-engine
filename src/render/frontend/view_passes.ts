@@ -64,18 +64,21 @@ function drawSkyRoom(
   state.rViewLeaf = modPointInLeaf(rOrigin, world.worldmodel!);
   state.rOldViewLeaf = null; // mark its leaves
 
-  viewSetup(scene, state, frame);
-  scene.draw("skyroom");
-  skyroomPass.frame = state.rFrameCount;
-  vectorCopy(rOrigin, skyroomPass.eye);
-
-  vectorCopy(_savedOrg, view.origin);
-  vectorCopy(_savedAngles, view.angles);
-  vectorCopy(_savedEye, rOrigin);
-  state.rViewLeaf = viewleaf;
-  state.rOldViewLeaf = null; // and the view's again
-  // static entities are added by each world walk
-  frame.numvisedicts = numvisedicts;
+  try {
+    viewSetup(scene, state, frame);
+    scene.draw("skyroom");
+    skyroomPass.frame = state.rFrameCount;
+    vectorCopy(rOrigin, skyroomPass.eye);
+  } finally {
+    // a failed pass too: the client goes on from the view's camera
+    vectorCopy(_savedOrg, view.origin);
+    vectorCopy(_savedAngles, view.angles);
+    vectorCopy(_savedEye, rOrigin);
+    state.rViewLeaf = viewleaf;
+    state.rOldViewLeaf = null; // and the view's again
+    // static entities are added by each world walk
+    frame.numvisedicts = numvisedicts;
+  }
   // each view is a frame to the dynamic lights' marks
   rPushDlights(frame, world, state.rFrameCount);
 }

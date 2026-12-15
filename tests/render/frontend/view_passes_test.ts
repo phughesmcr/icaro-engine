@@ -1,7 +1,11 @@
 // render/frontend/view_passes.ts: which passes a view has, and the camera and
 // state each is drawn with, against a Scene that only records them.
 
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertThrows } from "@std/assert";
+import {
+  vidXRDefaults,
+  vidXRInstall,
+} from "../../../src/platform/vid_state.ts";
 import type { MLeaf, Model } from "../../../src/sim/model/types.ts";
 import type {
   Scene,
@@ -205,6 +209,31 @@ it("draws the skyroom from its camera, then the view from its own", () => {
     roomFrame: 11,
   }]);
   assertEquals([...skyroomPass.eye], [100, 200, 300], "for its rain");
+});
+
+it("puts the view's camera back when the skyroom's pass throws", () => {
+  const was = scene.draw;
+  scene.draw = (pass) => {
+    was(pass);
+    throw new Error("lost device");
+  };
+  assertThrows(draw, Error, "lost device");
+  assertEquals(drawn.map((d) => d.pass), ["skyroom"]);
+  assertEquals([...view().origin], [-32, 8, 24]);
+  assertEquals(Math.round(view().angles[1]), 30);
+  assertEquals([...rOrigin], [-31, 8, 24]);
+  assertEquals(state.rViewLeaf === main, true);
+  assertEquals(state.rOldViewLeaf, null, "its leaves are marked again");
+  assertEquals(frame.numvisedicts, 3);
+});
+
+it("draws no skyroom in WebXR", () => {
+  vidXRInstall({ ...vidXRDefaults, isXRActive: () => true });
+  try {
+    assertEquals(draw().map((d) => [d.pass, d.skyMask]), [["view", false]]);
+  } finally {
+    vidXRInstall(vidXRDefaults);
+  }
 });
 
 it("turns a program's sky camera and draws it without a map's skyroom", () => {

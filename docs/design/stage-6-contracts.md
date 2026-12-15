@@ -576,7 +576,8 @@ calls `draw("skyroom")`, puts the view's back with `skyMask` set, and calls
 camera. The backend's `draw` (`scene_passes.ts` `rDrawPass`) starts a view in
 its first pass: it presents the view before it, draws the 2D since under it,
 binds the target or the off-screen buffer and clears. `present` is the end of
-the frame, so it also lets unused targets go and stops the GPU timer.
+the frame, so it also moves the counter that has a target's first view of the
+next frame clear it, and stops the GPU timer.
 `beginFrame` is the pixel ratio, the dynamic resolution and the GPU timer; the
 quality presets and the particle limit stay with the caller, which is the
 front-end's side. `view.mirrorPlane` replaces `rState.mirrorPlane`. `draw` still

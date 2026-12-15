@@ -56,6 +56,7 @@ import {
 } from "./frontend/dynamic_light.ts";
 import { glModelUploadInit } from "./model_upload.ts";
 import { rReadPointFileF } from "../fx/particles.ts";
+import { d2dFlushList } from "../ui/draw2d.ts";
 import { skyInit, skyNewMap } from "./sky.ts";
 import { rClearLeafEfrags } from "./frontend/efrags.ts";
 import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
@@ -144,6 +145,10 @@ export function rTimeRefreshF(): void {
   // the view record as the client's frame has it now: a CSQC program's last
   // view may have been into a target, which renderscene has since put back
   viewRecordFill(threeTables.view, frame);
+  // only the 3D view is timed: the last frame's 2D is not drawn under it (the
+  // next frame starts its own), and no view goes over another
+  d2dFlushList();
+  threeTables.view.viewsdrawn = 0;
 
   finish();
 
