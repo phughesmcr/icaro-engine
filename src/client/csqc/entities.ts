@@ -61,6 +61,7 @@ import {
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
 import { edAlloc, edFindField, edFree, edParseEpair } from "../../vm/edict.ts";
+import { edFindFlags, edFindFloat, edFindString } from "../../vm/edict_find.ts";
 import { prExecuteProgram, prRunError } from "../../vm/exec.ts";
 import { prUglyValueString } from "../../vm/value_print.ts";
 import * as pf from "../../vm/builtins/core.ts";
@@ -81,7 +82,6 @@ import {
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
-  prStrcmpOfs,
 } from "../../vm/progs.ts";
 import {
   type Builtin,
@@ -476,22 +476,23 @@ function pfNextent(): void {
   }
 }
 
+// the edict a search found, or the world for -1
+function csqcReturnFound(e: number): void {
+  prReturnEdict(prEdicts()[e >= 0 ? e : 0]);
+}
+
 /**
  * find #18 (start, .string field, string match)
  * @see WinQuake/pr_cmds.c PF_Find
  */
 function pfFind(): void {
-  const field = prGlobalInt(OFS_PARM1);
-  const match = prGlobalInt(OFS_PARM2);
-  const n = prEdictTable().numEdicts;
-  for (let e = prGlobalInt(OFS_PARM0) + 1; e < n; e++) {
-    const ed = prEdictNum(e);
-    if (!ed.free && prStrcmpOfs(ed._intView[field], match) === 0) {
-      prReturnEdict(ed);
-      return;
-    }
-  }
-  prReturnEdict(csqcWorldEdict());
+  csqcReturnFound(
+    edFindString(
+      prGlobalInt(OFS_PARM0) + 1,
+      prGlobalInt(OFS_PARM1),
+      prGlobalInt(OFS_PARM2),
+    ),
+  );
 }
 
 /**
@@ -499,17 +500,13 @@ function pfFind(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindFloat
  */
 function pfFindfloat(): void {
-  const field = prGlobalInt(OFS_PARM1);
-  const match = prGlobalFloat(OFS_PARM2);
-  const n = prEdictTable().numEdicts;
-  for (let e = prGlobalInt(OFS_PARM0) + 1; e < n; e++) {
-    const ed = prEdictNum(e);
-    if (!ed.free && ed._floatView[field] === match) {
-      prReturnEdict(ed);
-      return;
-    }
-  }
-  prReturnEdict(csqcWorldEdict());
+  csqcReturnFound(
+    edFindFloat(
+      prGlobalInt(OFS_PARM0) + 1,
+      prGlobalInt(OFS_PARM1),
+      prGlobalFloat(OFS_PARM2),
+    ),
+  );
 }
 
 /**
@@ -517,35 +514,30 @@ function pfFindfloat(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindFlags
  */
 function pfFindflags(): void {
-  const field = prGlobalInt(OFS_PARM1);
-  const match = prGlobalFloat(OFS_PARM2) | 0;
-  const n = prEdictTable().numEdicts;
-  for (let e = prGlobalInt(OFS_PARM0) + 1; e < n; e++) {
-    const ed = prEdictNum(e);
-    if (!ed.free && ((ed._floatView[field] | 0) & match) !== 0) {
-      prReturnEdict(ed);
-      return;
-    }
-  }
-  prReturnEdict(csqcWorldEdict());
+  csqcReturnFound(
+    edFindFlags(
+      prGlobalInt(OFS_PARM0) + 1,
+      prGlobalInt(OFS_PARM1),
+      prGlobalFloat(OFS_PARM2) | 0,
+    ),
+  );
 }
 
 /**
- * The chain of the edicts a test accepts, linked through `chainField`, which
- * is a third argument or `.chain`. The last found is the head, as in id.
+ * The chain of the edicts a search (edict_find.ts) finds, linked through
+ * `chainField`, which is a third argument or `.chain`. The last found is the
+ * head, as in id.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindChain
  */
 function csqcFindChain(
-  test: (ed: Edict, field: number) => boolean,
-  fieldParm: number,
+  next: (from: number, field: number, match: number) => number,
+  match: number,
 ): void {
-  const field = prGlobalInt(fieldParm);
+  const field = prGlobalInt(OFS_PARM0);
   const chainField = qcvm.prArgc > 2 ? prGlobalInt(OFS_PARM2) : -1;
   let chain = csqcWorldEdict();
-  const n = prEdictTable().numEdicts;
-  for (let e = 1; e < n; e++) {
+  for (let e = next(1, field, match); e >= 0; e = next(e + 1, field, match)) {
     const ed = prEdictNum(e);
-    if (ed.free || !test(ed, field)) continue;
     if (chainField >= 0) ed._intView[chainField] = prEdictToProg(chain);
     else ed.v.chain = prEdictToProg(chain);
     chain = ed;
@@ -558,11 +550,7 @@ function csqcFindChain(
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindChain
  */
 function pfFindchain(): void {
-  const match = prGlobalInt(OFS_PARM1);
-  csqcFindChain(
-    (ed, field) => prStrcmpOfs(ed._intView[field], match) === 0,
-    OFS_PARM0,
-  );
+  csqcFindChain(edFindString, prGlobalInt(OFS_PARM1));
 }
 
 /**
@@ -570,8 +558,7 @@ function pfFindchain(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindChainFloat
  */
 function pfFindchainfloat(): void {
-  const match = prGlobalFloat(OFS_PARM1);
-  csqcFindChain((ed, field) => ed._floatView[field] === match, OFS_PARM0);
+  csqcFindChain(edFindFloat, prGlobalFloat(OFS_PARM1));
 }
 
 /**
@@ -579,11 +566,7 @@ function pfFindchainfloat(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_FindChainFlags
  */
 function pfFindchainflags(): void {
-  const match = prGlobalFloat(OFS_PARM1) | 0;
-  csqcFindChain(
-    (ed, field) => ((ed._floatView[field] | 0) & match) !== 0,
-    OFS_PARM0,
-  );
+  csqcFindChain(edFindFlags, prGlobalFloat(OFS_PARM1) | 0);
 }
 
 /**
