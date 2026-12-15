@@ -60,9 +60,9 @@ import {
 } from "../lerp.ts";
 
 /** The client's player move state, which every prediction call passes */
-export const pmove = createPlayerMove();
+export const clientMove = createPlayerMove();
 /** The movevars the server sent (clMovevarsF) */
-export const movevars = createMovevars();
+export const clientMovevars = createMovevars();
 
 // Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's
 // CL_SendMove. Prediction must use the same
@@ -967,8 +967,8 @@ function clFindMovers() {
   _moverCount = 0;
   const num = _brushNum[_brushFlip];
   const count = _brushCount[_brushFlip];
-  for (let i = 1; i < pmove.numphysent; i++) {
-    const pent = pmove.physents[i];
+  for (let i = 1; i < clientMove.numphysent; i++) {
+    const pent = clientMove.physents[i];
     if (pent.model === null) {
       continue;
     }
@@ -1009,7 +1009,7 @@ function clFindMovers() {
 
 /** Puts moving brush i where it is msec past the snapshot */
 function clPlaceMover(i: number, msec: number) {
-  const origin = pmove.physents[_moverPhysent[i]].origin;
+  const origin = clientMove.physents[_moverPhysent[i]].origin;
   const brush = 3 * _moverBrush[i];
   const seconds = Math.min(msec, _moverLimit[i]) / 1000;
   for (let j = 0; j < 3; j++) {
@@ -1030,7 +1030,7 @@ function clPlaceMovers(msec: number) {
  */
 function clDrawMovers(count: number, msec: number) {
   for (let i = 0; i < count; i++) {
-    const pent = pmove.physents[_moverPhysent[i]];
+    const pent = clientMove.physents[_moverPhysent[i]];
     const ent = clEntities[pent.info];
     if (ent.model !== pent.model) {
       continue; // not drawn this frame
@@ -1059,18 +1059,18 @@ function clRunMovers(from: number, to: number) {
     // The ground a unit down, not pmove's onground: a step too short for
     // gravity to reach the floor again leaves that unset
     let carried = false;
-    if (pmove.velocity[2] <= 180) {
-      vectorCopy(pmove.origin, _moverPoint);
+    if (clientMove.velocity[2] <= 180) {
+      vectorCopy(clientMove.origin, _moverPoint);
       _moverPoint[2] -= 1;
-      const trace = pmPlayerMove(pmove, pmove.origin, _moverPoint);
+      const trace = pmPlayerMove(clientMove, clientMove.origin, _moverPoint);
       carried = trace.ent === index && trace.plane.normal[2] >= 0.7;
     }
 
     clPlaceMover(i, to);
-    const pent = pmove.physents[index];
+    const pent = clientMove.physents[index];
     if (!carried) {
       const hull = pent.model!.hulls[1];
-      vectorSubtract(pmove.origin, pent.origin, _moverPoint);
+      vectorSubtract(clientMove.origin, pent.origin, _moverPoint);
       if (
         pmHullPointContents(hull, hull.firstclipnode, _moverPoint) !==
           CONTENTS_SOLID
@@ -1083,17 +1083,18 @@ function clRunMovers(from: number, to: number) {
     // its very surface still goes with it
     const brush = 3 * _moverBrush[i];
     for (let j = 0; j < 3; j++) {
-      _moverPoint[j] = pmove.origin[j] + _brushVelocity[brush + j] * travel;
+      _moverPoint[j] = clientMove.origin[j] +
+        _brushVelocity[brush + j] * travel;
     }
-    const end = --pmove.numphysent;
-    pmove.physents[index] = pmove.physents[end];
-    pmove.physents[end] = pent;
-    const trace = pmPlayerMove(pmove, pmove.origin, _moverPoint);
-    pmove.physents[end] = pmove.physents[index];
-    pmove.physents[index] = pent;
-    pmove.numphysent++;
+    const end = --clientMove.numphysent;
+    clientMove.physents[index] = clientMove.physents[end];
+    clientMove.physents[end] = pent;
+    const trace = pmPlayerMove(clientMove, clientMove.origin, _moverPoint);
+    clientMove.physents[end] = clientMove.physents[index];
+    clientMove.physents[index] = pent;
+    clientMove.numphysent++;
     if (!trace.allsolid) {
-      vectorCopy(trace.endpos, pmove.origin);
+      vectorCopy(trace.endpos, clientMove.origin);
     }
   }
 }
@@ -1104,14 +1105,14 @@ function clRunMovers(from: number, to: number) {
  * for each user so stale player boxes are never left behind.
  */
 function clSetPhysentsWorld() {
-  pmove.numphysent = 0;
+  clientMove.numphysent = 0;
 
   if (cl.worldmodel != null) {
-    pmove.physents[0].model = cl.worldmodel;
-    pmove.physents[0].origin.fill(0);
-    pmove.physents[0].info = 0;
-    pmove.physents[0].contents = 0;
-    pmove.numphysent = 1;
+    clientMove.physents[0].model = cl.worldmodel;
+    clientMove.physents[0].origin.fill(0);
+    clientMove.physents[0].info = 0;
+    clientMove.physents[0].contents = 0;
+    clientMove.numphysent = 1;
   }
 
   // Add brush entities (doors, platforms) as collision objects
@@ -1178,16 +1179,16 @@ function clSetSolidEntities() {
       continue;
     }
 
-    if (pmove.numphysent >= pmove.physents.length) {
+    if (clientMove.numphysent >= clientMove.physents.length) {
       return;
     }
 
-    const pent = pmove.physents[pmove.numphysent];
+    const pent = clientMove.physents[clientMove.numphysent];
     pent.model = model;
     vectorCopy(state.origin, pent.origin);
     pent.info = state.number;
     pent.contents = skinContents(state.skin);
-    pmove.numphysent++;
+    clientMove.numphysent++;
   }
 
   for (let i = 0; i < pak.numEntities; i++) {
@@ -1196,18 +1197,18 @@ function clSetSolidEntities() {
       continue;
     }
 
-    if (pmove.numphysent >= pmove.physents.length) {
+    if (clientMove.numphysent >= clientMove.physents.length) {
       return;
     }
 
-    const pent = pmove.physents[pmove.numphysent];
+    const pent = clientMove.physents[clientMove.numphysent];
     pent.model = null; // SOLID_BBOX / SOLID_SLIDEBOX: box collision
     vectorCopy(state.origin, pent.origin);
     vectorCopy(state.mins, pent.mins);
     vectorCopy(state.maxs, pent.maxs);
     pent.info = state.number;
     pent.contents = skinContents(state.skin);
-    pmove.numphysent++;
+    clientMove.numphysent++;
   }
 }
 
@@ -1232,7 +1233,7 @@ function clSetSolidPlayers(playernum: number) {
 
   for (let j = 0; j < MAX_CLIENTS; j++) {
     // Don't overflow the physents array
-    if (pmove.numphysent >= pmove.physents.length) {
+    if (clientMove.numphysent >= clientMove.physents.length) {
       break;
     }
 
@@ -1254,7 +1255,7 @@ function clSetSolidPlayers(playernum: number) {
     }
 
     // Add as a solid physics entity using the server position
-    const pent = pmove.physents[pmove.numphysent];
+    const pent = clientMove.physents[clientMove.numphysent];
     pent.model = null; // Use box collision, not BSP
     vectorCopy(pplayer.stateOrigin, pent.origin);
     vectorCopy(playerMins, pent.mins);
@@ -1262,7 +1263,7 @@ function clSetSolidPlayers(playernum: number) {
     pent.info = j; // Store player number
     pent.contents = 0;
 
-    pmove.numphysent++;
+    clientMove.numphysent++;
   }
 }
 
@@ -1648,11 +1649,11 @@ export function clRunPlayerPhysics(
   dead: boolean,
   addPhysents: ((state: PlayerMove) => void) | null,
 ): void {
-  const oldphysent = pmove.numphysent;
+  const oldphysent = clientMove.numphysent;
   const oldmovetype = _clPredmovetype;
   clSetPhysentsWorld();
   // after the packet's, so the movers' physents keep their places
-  if (addPhysents !== null) addPhysents(pmove);
+  if (addPhysents !== null) addPhysents(clientMove);
   _clPredmovetype = movetype;
   _clProgramMove = true;
   try {
@@ -1660,7 +1661,7 @@ export function clRunPlayerPhysics(
   } finally {
     _clPredmovetype = oldmovetype;
     _clProgramMove = false;
-    pmove.numphysent = oldphysent;
+    clientMove.numphysent = oldphysent;
   }
 }
 
@@ -1673,33 +1674,33 @@ function clPredictUsercmdStep(
   dead: boolean,
   nq: boolean,
 ) {
-  vectorCopy(from.origin, pmove.origin);
-  vectorCopy(cmd.angles, pmove.angles);
-  vectorCopy(from.velocity, pmove.velocity);
+  vectorCopy(from.origin, clientMove.origin);
+  vectorCopy(cmd.angles, clientMove.angles);
+  vectorCopy(from.velocity, clientMove.velocity);
 
-  pmove.oldbuttons = from.oldbuttons;
-  pmove.waterjumptime = from.waterjumptime;
-  pmove.dead = dead;
-  pmove.spectator = spectator;
+  clientMove.oldbuttons = from.oldbuttons;
+  clientMove.waterjumptime = from.waterjumptime;
+  clientMove.dead = dead;
+  clientMove.spectator = spectator;
 
-  pmove.nqphysics = nq;
-  pmove.movetype = _clPredmovetype;
-  pmove.onground = from.onground;
-  pmove.waterlevel = from.waterlevel;
-  pmove.watertype = from.watertype;
-  pmove.onladder = from.onladder;
-  vectorCopy(from.entangles, pmove.entangles);
-  pmove.nqvalid = from.nqvalid;
-  vectorCopy(from.movedir, pmove.movedir);
-  pmove.teleporttime = from.teleporttime;
-  vectorCopy(from.punchangle, pmove.punchangle);
+  clientMove.nqphysics = nq;
+  clientMove.movetype = _clPredmovetype;
+  clientMove.onground = from.onground;
+  clientMove.waterlevel = from.waterlevel;
+  clientMove.watertype = from.watertype;
+  clientMove.onladder = from.onladder;
+  vectorCopy(from.entangles, clientMove.entangles);
+  clientMove.nqvalid = from.nqvalid;
+  vectorCopy(from.movedir, clientMove.movedir);
+  clientMove.teleporttime = from.teleporttime;
+  vectorCopy(from.punchangle, clientMove.punchangle);
 
-  pmove.cmd.msec = msec;
-  vectorCopy(cmd.angles, pmove.cmd.angles);
-  pmove.cmd.forwardmove = cmd.forwardmove;
-  pmove.cmd.sidemove = cmd.sidemove;
-  pmove.cmd.upmove = cmd.upmove;
-  pmove.cmd.buttons = cmd.buttons;
+  clientMove.cmd.msec = msec;
+  vectorCopy(cmd.angles, clientMove.cmd.angles);
+  clientMove.cmd.forwardmove = cmd.forwardmove;
+  clientMove.cmd.sidemove = cmd.sidemove;
+  clientMove.cmd.upmove = cmd.upmove;
+  clientMove.cmd.buttons = cmd.buttons;
 
   const start = from.movertime;
   to.movertime = start + msec;
@@ -1708,37 +1709,37 @@ function clPredictUsercmdStep(
     clPlaceMovers(start);
   }
 
-  playerMove(pmove, movevars);
+  playerMove(clientMove, clientMovevars);
 
   if (movers) {
     clRunMovers(start, start + msec);
   }
 
-  to.waterjumptime = pmove.waterjumptime;
-  vectorCopy(pmove.origin, to.origin);
-  vectorCopy(pmove.angles, to.viewangles);
-  vectorCopy(pmove.velocity, to.velocity);
+  to.waterjumptime = clientMove.waterjumptime;
+  vectorCopy(clientMove.origin, to.origin);
+  vectorCopy(clientMove.angles, to.viewangles);
+  vectorCopy(clientMove.velocity, to.velocity);
   to.weaponframe = from.weaponframe;
 
   // Deviation: QW stores the command's buttons here, so a jump held through
   // a fall never jumps on landing. Keep pmove's flag on both arms, as the
   // server keeps FL_JUMPRELEASED (re-set only when the button is up).
   // @see QW/client/cl_pred.c CL_PredictUsercmd
-  to.oldbuttons = pmove.oldbuttons;
-  to.teleporttime = pmove.teleporttime;
+  to.oldbuttons = clientMove.oldbuttons;
+  to.teleporttime = clientMove.teleporttime;
   if (nq) {
-    to.onground = pmove.onground;
-    to.waterlevel = pmove.waterlevel;
-    to.watertype = pmove.watertype;
-    to.onladder = pmove.onladder;
-    vectorCopy(pmove.entangles, to.entangles);
-    to.nqvalid = pmove.nqvalid;
-    vectorCopy(pmove.movedir, to.movedir);
-    vectorCopy(pmove.punchangle, to.punchangle);
+    to.onground = clientMove.onground;
+    to.waterlevel = clientMove.waterlevel;
+    to.watertype = clientMove.watertype;
+    to.onladder = clientMove.onladder;
+    vectorCopy(clientMove.entangles, to.entangles);
+    to.nqvalid = clientMove.nqvalid;
+    vectorCopy(clientMove.movedir, to.movedir);
+    vectorCopy(clientMove.punchangle, to.punchangle);
   } else {
-    to.onground = pmGetOnGround(pmove) !== -1; // Use proper onground from pmove
+    to.onground = pmGetOnGround(clientMove) !== -1; // Use proper onground from pmove
     to.waterlevel = -1; // QW levels mean something else; recompute if switched
-    to.watertype = pmGetWaterType(pmove);
+    to.watertype = pmGetWaterType(clientMove);
     to.onladder = false;
     to.nqvalid = false;
     vectorCopy(from.movedir, to.movedir);
@@ -1789,29 +1790,29 @@ function clMovevarsF() {
     v[i] = x;
   }
 
-  movevars.gravity = v[0];
-  movevars.stopspeed = v[1];
-  movevars.maxspeed = v[2];
-  movevars.spectatormaxspeed = v[3];
-  movevars.accelerate = v[4];
-  movevars.airaccelerate = v[5];
-  movevars.wateraccelerate = v[6];
-  movevars.friction = v[7];
-  movevars.waterfriction = v[8];
-  movevars.entgravity = v[9];
+  clientMovevars.gravity = v[0];
+  clientMovevars.stopspeed = v[1];
+  clientMovevars.maxspeed = v[2];
+  clientMovevars.spectatormaxspeed = v[3];
+  clientMovevars.accelerate = v[4];
+  clientMovevars.airaccelerate = v[5];
+  clientMovevars.wateraccelerate = v[6];
+  clientMovevars.friction = v[7];
+  clientMovevars.waterfriction = v[8];
+  clientMovevars.entgravity = v[9];
   if (count >= 11) {
-    movevars.edgefriction = v[10];
+    clientMovevars.edgefriction = v[10];
   }
   if (count >= 12) {
-    movevars.maxvelocity = v[11];
+    clientMovevars.maxvelocity = v[11];
   }
   if (count >= 13) {
-    movevars.altnoclip = v[12];
+    clientMovevars.altnoclip = v[12];
   }
-  movevars.gameplayfix = count >= 14 ? v[13] | 0 : 0;
-  movevars.bunnyspeedcap = count >= 15 ? v[14] : 0;
+  clientMovevars.gameplayfix = count >= 14 ? v[13] | 0 : 0;
+  clientMovevars.bunnyspeedcap = count >= 15 ? v[14] : 0;
   // the QuakeC water drag the server predicts (sv_predict_waterdrag)
-  movevars.waterdrag = count >= 16 ? v[15] : 0;
+  clientMovevars.waterdrag = count >= 16 ? v[15] : 0;
 }
 
 // Renderer/network isolation: the partial command clPredictMove runs
@@ -2092,11 +2093,11 @@ export function clPredictMove(): void {
   // before the other players, whose positions here are stale
   if (_roundedSequence === incomingSequence) {
     if (_clServermovetype !== PM_MOVETYPE_NOCLIP) {
-      pmUnroundOrigin(pmove, from.playerstate.origin);
+      pmUnroundOrigin(clientMove, from.playerstate.origin);
     }
     _roundedSequence = -1;
   }
-  const oldphysent = pmove.numphysent;
+  const oldphysent = clientMove.numphysent;
   clSetSolidPlayers(cl.playerentity - 1);
 
   // The server sends the view player's movetype with its playerinfo
@@ -2149,7 +2150,7 @@ export function clPredictMove(): void {
   const movers = _moverCount;
   clPlaceMovers(0);
   _moverCount = 0;
-  pmove.numphysent = oldphysent;
+  clientMove.numphysent = oldphysent;
   _clPredmovetype = PM_MOVETYPE_WALK;
 
   if (partial) {
