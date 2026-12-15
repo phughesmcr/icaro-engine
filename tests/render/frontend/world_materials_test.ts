@@ -111,6 +111,13 @@ Deno.test("the material frames: every material at load, the animated ones each v
   assertEquals(Array.from(frames.alternate), [5, 30, 50, 7]);
 });
 
+Deno.test("a cycle that never comes back to its first frame ends", () => {
+  const [first, second] = cycle("broken", 2, 60);
+  (second as { animNext: Texture }).animNext = second;
+  const desc = worldDescBuild(mapOf([first]));
+  assertEquals(Array.from(desc.materialCycle[0].slice(0, 3)), [60, 61, 61]);
+});
+
 Deno.test("a view gives each liquid material its opacity, and says if liquids are lit", () => {
   const old = [r_wateralpha.value, r_lavaalpha.value, r_litwater.value];
   const turb = SURF_DRAWTURB;
@@ -130,6 +137,11 @@ Deno.test("a view gives each liquid material its opacity, and says if liquids ar
     r_lavaalpha.value = 0.25;
     worldMaterialsFill(frames, view, 0);
     assertEquals(Array.from(frames.alpha), [1, 0.25, 0.5]);
+    // a model loaded in the middle of a view has them from the start
+    assertEquals(
+      Array.from(worldDescBuild(map).materialFrames.alpha),
+      [1, 0.25, 0.5],
+    );
 
     r_litwater.value = 1;
     worldMaterialsFill(frames, view, 0);

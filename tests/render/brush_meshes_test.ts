@@ -12,7 +12,12 @@ import {
   SURF_PLANEBACK,
   VERTEXSIZE,
 } from "../../src/sim/model/types.ts";
-import type { WorldDesc } from "../../src/platform/ports/scene_port.ts";
+import {
+  WORLD_MATERIAL_ALTERNATE,
+  WORLD_MATERIAL_CYCLE,
+  WORLD_MATERIAL_MIRROR,
+  type WorldDesc,
+} from "../../src/platform/ports/scene_port.ts";
 import { worldDescBuild } from "../../src/render/frontend/world_desc.ts";
 import {
   _mergeGLPolys,
@@ -222,6 +227,53 @@ Deno.test("a model without surfaces leaves its row to the next one", () => {
   load(worldDescBuild(world(s, [[0, 1], [1, 1], [1, 0]])));
   try {
     assertEquals(rBrushModelMeshes(1)!.solid.length, 1, "*1's, not *2's none");
+  } finally {
+    rDisposeBrushModelMeshes();
+  }
+});
+
+Deno.test("a row with no polygon makes no mesh", () => {
+  const bare = surface({ polys: null, lightmaptexturenum: 3 });
+  const pool = surface({ polys: null, flags: SURF_DRAWTURB });
+  const s = [surface(), bare, pool, surface()];
+  load(worldDescBuild(world(s, [[0, 1], [1, 3]])));
+  try {
+    const { solid, liquids } = rBrushModelMeshes(1)!;
+    assertEquals(solid.map((g) => g.lmPage), [0]);
+    assertEquals(liquids.length, 0);
+  } finally {
+    rDisposeBrushModelMeshes();
+  }
+});
+
+Deno.test("a group is animated by its material's cycle or its other state", () => {
+  const still = new Uint8Array([0, 0]);
+  rAddBrushMaterials(
+    0,
+    { numMaterials: 2, materialFlags: still } as unknown as WorldDesc,
+  );
+  // a later model's, after the map's two
+  rAddBrushMaterials(
+    2,
+    {
+      numMaterials: 3,
+      materialFlags: new Uint8Array([
+        WORLD_MATERIAL_CYCLE,
+        WORLD_MATERIAL_ALTERNATE,
+        WORLD_MATERIAL_MIRROR,
+      ]),
+    } as unknown as WorldDesc,
+  );
+  const names = ["a", "b", "c", "d", "e"].map((name) => ({ name }));
+  const s = names.map((texture) =>
+    surface({ texinfo: { ...surface().texinfo, texture } })
+  );
+  rBuildBrushModelMeshes(worldDescBuild(world(s, [[0, 0], [0, 5]])));
+  try {
+    assertEquals(
+      rBrushModelMeshes(0)!.solid.map((g) => g.animated),
+      [false, false, true, true, false],
+    );
   } finally {
     rDisposeBrushModelMeshes();
   }

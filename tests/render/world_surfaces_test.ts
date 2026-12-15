@@ -1477,6 +1477,11 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
     name: "door",
     animTotal: 0,
     glTexture: rTextureAdd({ id: 880101 }),
+    alternateAnims: {
+      name: "+adoor",
+      animTotal: 0,
+      glTexture: rTextureAdd({ id: 880102 }),
+    },
   };
   const poly = (base) => {
     const verts = new Float32Array(4 * mod_types.VERTEXSIZE);
@@ -1565,8 +1570,11 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
     assertEqual(used.slice(0, 2).join(), "1,1", "the draw marks its pages");
 
     gl_brush.rReleaseBrushCache(brushCache(a));
+    const material = () => brushCache(b).brushGroup.children[0].material;
+    const first = material();
     b.frame = 1; // rebuilds b's group
     drawBrush(b, brushCache(b));
+    assertEqual(material() !== first, true, "frame 1 shows the alternate");
     assertEqual(meshesOf(b)[0], shared[0], "b's new group shares it too");
     assertEqual(disposed.join(), "0,0", "an entity's release keeps it");
 
@@ -1595,6 +1603,9 @@ Deno.test("glBuildLightmaps loads an external brush model's rows after the world
   const brushMeshes = await import("../../src/render/brush_meshes.ts");
   const { worldDescFirstRow } = await import(
     "../../src/render/frontend/world_desc.ts"
+  );
+  const { brushModelFirstRow } = await import(
+    "../../src/render/frontend/brush_models.ts"
   );
   const load = (name) => {
     const map = smallMap();
@@ -1628,6 +1639,32 @@ Deno.test("glBuildLightmaps loads an external brush model's rows after the world
       true,
       "its polygons freed",
     );
+
+    // one first drawn during the map: its materials go after the map's
+    const late = load("maps/__ext_b_late.bsp");
+    const texture = late.textures.find((t) => t?.name === "wall");
+    texture.name = "lateButton";
+    texture.glTexture = rTextureAdd({ id: 880103 });
+    texture.alternateAnims = {
+      ...texture,
+      name: "+alate",
+      glTexture: rTextureAdd({ id: 880104 }),
+      alternateAnims: null,
+    };
+    const row = brushModelFirstRow(late);
+    assertEqual(row, world.numsurfaces + box.numsurfaces, "after the box's");
+    const [group] = brushMeshes.rBrushModelMeshes(row).solid;
+    assertEqual(group.animated, true, "its other state");
+    assertEqual(
+      gl_scene_tables.threeTables.materials.texture[group.material],
+      texture.glTexture,
+      "its first frame",
+    );
+
+    // no map: no rows
+    cl.worldmodel = null;
+    gl_rsurf.glBuildLightmaps();
+    assertEqual(brushModelFirstRow(late), -1);
   } finally {
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {

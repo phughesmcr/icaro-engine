@@ -772,6 +772,8 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       drawBrush(entity, brushCache(entity));
       assert(mesh.geometry === geometry, "moving rebuilt the geometry");
       assert(vertex(mesh, 2) === "200 64 0", `moved: ${vertex(mesh, 2)}`);
+      const second = brushCache(entity).brushSky.faces[0]._skyGeoCache2;
+      assert(vertex(second, 2) === "200 64 0", "the cloud layer's own moved");
       const center = geometry.boundingSphere.center;
       assert(center.x > 150, "bounding sphere was not updated");
 
@@ -790,6 +792,17 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       drawBrush(raised, brushCache(raised));
       assert(meshOf(raised, 0) == null, "face behind its scaled plane drawn");
       front.plane.dist = 0;
+
+      // the same entity with another model has that one's faces
+      const before = brushCache(other).brushSky;
+      other.model = { ...model, nummodelsurfaces: 1 };
+      threeTables.view.origin.set([300, 10, 10]);
+      drawBrush(other, brushCache(other));
+      assert(
+        brushCache(other).brushSky !== before,
+        "the old model's sky stayed",
+      );
+      assertEqual(brushCache(other).brushSky.faces.length, 1);
 
       // a frame without the entity takes its sky out of the scene
       gl_rsurf.rDrawWorld();

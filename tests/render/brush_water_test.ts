@@ -19,6 +19,7 @@ const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 /** The render key record scene_passes.ts draws a brush entity with. */
 const brushCache = (e) => drawCache(instanceKey(e));
 const { r_litwater } = await import("../../src/render/frontend/refdef.ts");
+const { threeTables } = await import("../../src/render/scene_tables.ts");
 await import("../../src/render/water.ts");
 await import("../../src/render/scene_passes.ts");
 const { rEntAlphaApply } = await import("../../src/render/entity_alpha.ts");
@@ -221,6 +222,13 @@ Deno.test("a brush entity's liquid follows r_litwater", () => {
     r_litwater.value = 0;
     draw(entity);
     assertEqual(kinds().includes("turb-lit"), false, "r_litwater 0");
+
+    // a map load picks the batches' materials by it, before any view
+    for (const lit of [1, 0]) {
+      r_litwater.value = lit;
+      gl_rsurf.glBuildLightmaps();
+      assertEqual(threeTables.view.litWater, lit === 1, "at load: " + lit);
+    }
   });
 });
 
