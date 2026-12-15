@@ -14,7 +14,6 @@ import type { D2DImage } from "../../platform/ports/render_port.ts";
 import {
   SCENE_POLY_MAX_RUNS,
   SCENE_POLY_RUN_INTS,
-  type ScenePolyList,
   SPR_BLEND,
   SPR_COUNT,
   SPR_PAGE,
@@ -22,19 +21,7 @@ import {
   SPR_TWOSIDED,
 } from "../../platform/ports/scene_port.ts";
 
-/** The most vertices a frame holds (a triangle takes three) */
-export const SCENE_POLY_MAX_VERTS = 16384;
-
-/** The frame's list. Read by the renderer; written only by this module. */
-export const scenePolyList: ScenePolyList = {
-  pos: new Float32Array(SCENE_POLY_MAX_VERTS * 3),
-  uv: new Float32Array(SCENE_POLY_MAX_VERTS * 2),
-  color: new Uint8Array(SCENE_POLY_MAX_VERTS * 4),
-  runs: new Int32Array(SCENE_POLY_MAX_RUNS * SCENE_POLY_RUN_INTS),
-  verts: 0,
-  runCount: 0,
-  serial: 0,
-};
+import { SCENE_POLY_MAX_VERTS, scenePolyList } from "../shared/tables.ts";
 
 let _warned = false;
 

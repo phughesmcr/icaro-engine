@@ -167,10 +167,18 @@ export interface ViewRecord {
   fovScaleX: number;
   fovScaleY: number;
   /**
-   * What the view's eye is in (CONTENTS_*): the screen warp's choice. The
+   * Where the pass is drawn from, and its axes: the view's `origin` and
+   * `angles`, except that in WebXR `eye` is the head's.
+   */
+  readonly eye: Float32Array;
+  readonly forward: Float32Array;
+  readonly right: Float32Array;
+  readonly up: Float32Array;
+  /**
+   * The view's eye is in water, slime or lava: the screen warp's choice. The
    * view's own in its skyroom pass too, whose camera is elsewhere.
    */
-  contents: number;
+  inLiquid: boolean;
   /** VF_DRAWWORLD: false for a CSQC view that draws only its entities. */
   drawworld: boolean;
   /** Screen views already drawn this frame. 0 clears colour. */
@@ -315,6 +323,14 @@ export interface PalettedDesc {
 }
 
 /**
+ * Sentinel `lightnormalindex` byte marking a vertex referenced by a display
+ * list that is missing from a malformed pose: `glDrawAliasFrame` places it
+ * at the origin, matching C's null-vertex behavior. Real normal indices are
+ * under 162.
+ */
+export const POSEVERT_MISSING = 255;
+
+/**
  * An .mdl's streams, made by the front-end (frontend/alias_mesh.ts). Its
  * poses are the header's packed vertexes, decoded by the backend the first
  * time each is drawn: every pose as floats up front costs about 26 MB on
@@ -363,6 +379,18 @@ export interface SkelMeshDesc {
 
 /** One model's streams, decoded by the front-end. */
 export type AliasMeshDesc = MdlMeshDesc | SkelMeshDesc;
+
+/** A lightmap page's size in luxels, and in bytes of one plane (RGBA). */
+export const BLOCK_WIDTH = 256;
+export const BLOCK_HEIGHT = 256;
+export const BLOCK_BYTES = BLOCK_WIDTH * BLOCK_HEIGHT * 4;
+/** The most lightmap pages a map may have. */
+export const MAX_SANITY_LIGHTMAPS = 1 << 20;
+/**
+ * The dynamic lights' plane of a page (materials.ts), after the style planes
+ * 0 to 2, of which a map has lightmapPlanes.
+ */
+export const LM_DLIGHT = 3;
 
 /** WorldDesc.flags: a sky surface (no vertices yet: the sky pass reads the model). */
 export const WORLD_SURF_SKY = 1;
@@ -485,6 +513,9 @@ export interface SceneResources {
  * (frontend/view_passes.ts).
  */
 export type ScenePass = "skyroom" | "view";
+
+/** Eyes Scene.readHeadPose may give: stereo and quad-view headsets. */
+export const XR_MAX_VIEWS = 4;
 
 export interface Scene {
   readonly resources: SceneResources;

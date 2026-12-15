@@ -8,7 +8,6 @@ import { sysFloatTime } from "../platform/sys.ts";
 import { rRefdef } from "./frontend/refdef.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import {
-  dLightStyleValue,
   gl_affinemodels,
   gl_clear,
   gl_cull,
@@ -17,9 +16,7 @@ import {
   gl_flashblend,
   gl_fullbrights,
   gl_keeptjunctions,
-  gl_max_size,
   gl_nocolors,
-  gl_overbright,
   gl_overbright_models,
   gl_picmip,
   gl_playermip,
@@ -34,7 +31,6 @@ import {
   r_drawviewmodel,
   r_drawworld,
   r_dynamic,
-  r_fullbright,
   r_lightmap,
   r_litwater,
   r_mirroralpha,
@@ -45,6 +41,8 @@ import {
   r_speeds,
   r_wateralpha,
 } from "./definitions.ts";
+import { dLightStyleValue } from "./shared/tables.ts";
+import { gl_max_size, gl_overbright, r_fullbright } from "./shared/cvars.ts";
 import {
   rInit as rInitRmain,
   rNewMap as rNewMapRmain,

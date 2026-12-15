@@ -27,9 +27,10 @@ import { glGetSkyFog } from "../../../src/render/materials.ts";
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
 const { rSetupFog } = await import("../../../src/render/scene_passes.ts");
-const { newViewRecord, viewRecordFog } = await import(
+const { viewRecordFog } = await import(
   "../../../src/render/frontend/view_record.ts"
 );
+const { newViewRecord } = await import("../../../src/render/shared/tables.ts");
 const view = newViewRecord();
 
 // fogInit binds the client's clock; the fades here run against cl.time.

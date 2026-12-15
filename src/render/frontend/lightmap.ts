@@ -25,20 +25,25 @@ import {
 } from "../../sim/model/types.ts";
 import { dotProduct } from "../../sim/mathlib.ts";
 import { stainChangedSurfaces } from "../../fx/stain.ts";
-import type { LightmapChanges } from "../../platform/ports/scene_port.ts";
-import { gl_overbright, r_dynamic, r_litwater } from "./refdef.ts";
+import {
+  BLOCK_BYTES,
+  BLOCK_HEIGHT,
+  BLOCK_WIDTH,
+  type LightmapChanges,
+  LM_DLIGHT,
+  MAX_SANITY_LIGHTMAPS,
+} from "../../platform/ports/scene_port.ts";
+import { r_dynamic, r_litwater } from "./refdef.ts";
+import { gl_overbright } from "../shared/cvars.ts";
 
 // Constants
 
-export const BLOCK_WIDTH = 256;
-export const BLOCK_HEIGHT = 256;
 // Deliberate deviation, from QuakeSpasm r_brush.c: GLQuake had a fixed 64
 // blocks and Sys_Error'd "AllocBlock: full" past them, which maps with many
 // large surfaces hit now that extents go to 2000 (types.ts). allocBlock
 // adds blocks on demand up to MAX_SANITY_LIGHTMAPS. MAX_LIGHTMAPS is id's
 // count, which limits nothing here.
 export const MAX_LIGHTMAPS = 64;
-export const MAX_SANITY_LIGHTMAPS = 1 << 20;
 
 const GL_LUMINANCE = 0x1909;
 const GL_RGBA = 0x1908;
@@ -521,10 +526,6 @@ export function glCreateSurfaceLightmap(surf: MSurface): void {
   surf.cachedDlight = false;
 }
 
-// A block's planes (materials.ts): the style planes 0 to 2, of which a map
-// has lightmapPlanes, and the dynamic lights'.
-export const LM_DLIGHT = 3;
-export const BLOCK_BYTES = BLOCK_WIDTH * BLOCK_HEIGHT * 4;
 export let lightmapPlanes = 1;
 // by plane: the data every block texture and array views, one RGBA block a
 // layer; null for a plane the map doesn't have

@@ -9,6 +9,7 @@ import { assertEqual } from "../support/assert.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
+const { BLOCK_WIDTH } = await import("../../src/platform/ports/scene_port.ts");
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
 await import("../../src/render/scene_passes.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
@@ -54,8 +55,8 @@ function bigWorld(count) {
       // one in the block (real extents stop at 2000, 126 luxels)
       lmshift: 4,
       extents: new Int16Array([
-        (gl_lightmap_fe.BLOCK_WIDTH - 6) * 16,
-        (gl_lightmap_fe.BLOCK_WIDTH - 6) * 16,
+        (BLOCK_WIDTH - 6) * 16,
+        (BLOCK_WIDTH - 6) * 16,
       ]),
       styles: new Uint8Array([255, 255, 255, 255]),
       cachedDlight: false,

@@ -19,6 +19,7 @@ import {
   INSTANCE_VIEWMODEL,
   type InstanceTable,
 } from "../../platform/ports/scene_port.ts";
+import { INSTANCE_CAPACITY } from "../shared/tables.ts";
 import type { RenderFrame } from "../../platform/ports/render_port.ts";
 import type { Entity } from "../../sim/entity_types.ts";
 import {
@@ -32,7 +33,6 @@ import {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-  MAX_VISEDICTS,
 } from "../../sim/limits.ts";
 import {
   type AliasHdr,
@@ -88,33 +88,6 @@ import {
   vright,
   vup,
 } from "./refdef.ts";
-
-/** MAX_VISEDICTS + 2 rows: the weapon and the mirror's body. */
-export const INSTANCE_CAPACITY = MAX_VISEDICTS + 2;
-
-/** An instance table of `rows` rows: the backend's, or a test's. */
-export function newInstanceTable(rows: number): InstanceTable {
-  return {
-    count: 0,
-    kind: new Uint8Array(rows),
-    flags: new Uint8Array(rows),
-    key: new Int32Array(rows),
-    label: new Int32Array(rows),
-    mesh: new Int32Array(rows),
-    skin: new Int32Array(rows),
-    firstSurface: new Int32Array(rows),
-    surfaceCount: new Int32Array(rows),
-    origin: new Float32Array(rows * 3),
-    angles: new Float32Array(rows * 3),
-    scale: new Float32Array(rows),
-    pose1: new Int32Array(rows),
-    pose2: new Int32Array(rows),
-    blend: new Float64Array(rows),
-    right: new Float32Array(rows * 3),
-    up: new Float32Array(rows * 3),
-    extents: new Float32Array(rows * 4),
-  };
-}
 
 // ---------------------------------------------------------------------------
 // Alias lerp

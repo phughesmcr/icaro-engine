@@ -4,20 +4,24 @@
 
 import { assertEquals } from "@std/assert";
 import * as lm from "../../../src/render/frontend/lightmap.ts";
-import {
-  gl_overbright,
-  r_dynamic,
-} from "../../../src/render/frontend/refdef.ts";
+import { r_dynamic } from "../../../src/render/frontend/refdef.ts";
+import { gl_overbright } from "../../../src/render/shared/cvars.ts";
 import { stainChangedSurfaces } from "../../../src/fx/stain.ts";
-import type { LightmapChanges } from "../../../src/platform/ports/scene_port.ts";
+import {
+  BLOCK_BYTES,
+  BLOCK_HEIGHT,
+  BLOCK_WIDTH,
+  type LightmapChanges,
+  LM_DLIGHT,
+} from "../../../src/platform/ports/scene_port.ts";
 import type {
   RenderFrame,
   RenderWorld,
 } from "../../../src/platform/ports/render_port.ts";
 import type { MSurface } from "../../../src/sim/model/types.ts";
 
-const W = lm.BLOCK_WIDTH;
-const DLIGHT = 1 << lm.LM_DLIGHT;
+const W = BLOCK_WIDTH;
+const DLIGHT = 1 << LM_DLIGHT;
 
 /** A 2x2-luxel face on z = 0 with one style and the given mono samples. */
 function face(samples: number[]): MSurface {
@@ -73,7 +77,7 @@ function build(faces: MSurface[], changes: LightmapChanges): void {
 function texel(f: MSurface, s: number, t: number, p = 0, c = 0): number {
   const data = lm.lightmapShared[p]!;
   return data[
-    f.lightmaptexturenum * lm.BLOCK_BYTES +
+    f.lightmaptexturenum * BLOCK_BYTES +
     ((f.lightT + t) * W + f.lightS + s) * 4 + c
   ];
 }
@@ -126,7 +130,7 @@ Deno.test("glCreateSurfaceLightmap packs faces, rFillLightmapPlanes writes their
     );
     assertEquals(texel(b, 1, 1), 80, "b's last sample");
     assertEquals(changes.dirty[0], 0, "the build empties the pages' changes");
-    assertEquals(rect(changes, 0), [W, lm.BLOCK_HEIGHT, 0, 0]);
+    assertEquals(rect(changes, 0), [W, BLOCK_HEIGHT, 0, 0]);
   });
 });
 
@@ -155,9 +159,9 @@ Deno.test("a dynamic light writes the dlight plane and marks the page's rectangl
     assertEquals(lm.dlightWriteFrame, 5);
     assertEquals(a.cachedDlight, true);
     // luxel (0, 0) is at the light: 100 units, 200 after >> 7
-    assertEquals(texel(a, 0, 0, lm.LM_DLIGHT), 200, "full radius at the light");
+    assertEquals(texel(a, 0, 0, LM_DLIGHT), 200, "full radius at the light");
     // luxel (1, 0) is 16 units away: (100 - 16) * 256 >> 7
-    assertEquals(texel(a, 1, 0, lm.LM_DLIGHT), 168, "less a luxel away");
+    assertEquals(texel(a, 1, 0, LM_DLIGHT), 168, "less a luxel away");
 
     b.dlightframe = 5;
     b.dlightbits[0] = 1;
@@ -172,12 +176,12 @@ Deno.test("a dynamic light writes the dlight plane and marks the page's rectangl
 
     lm.rClearLightmapChange(0);
     assertEquals(changes.dirty[0], 0);
-    assertEquals(rect(changes, 0), [W, lm.BLOCK_HEIGHT, 0, 0]);
+    assertEquals(rect(changes, 0), [W, BLOCK_HEIGHT, 0, 0]);
 
     // the next frame the light has gone: the surface is cleared once
     lm.rUpdateSurfaceLightmap(a, frame, 6);
     assertEquals(changes.dirty[0], DLIGHT, "marked to clear");
-    assertEquals(texel(a, 0, 0, lm.LM_DLIGHT), 0, "cleared");
+    assertEquals(texel(a, 0, 0, LM_DLIGHT), 0, "cleared");
     assertEquals(a.cachedDlight, false);
     lm.rClearLightmapChange(0);
     lm.rUpdateSurfaceLightmap(a, frame, 7);
@@ -195,8 +199,8 @@ Deno.test("a dynamic light reaches only its radius, and r_dynamic 0 marks nothin
 
     // radius 20: luxel (1, 0), 16 units away, has 4 left; (1, 1) is out
     lm.rUpdateSurfaceLightmap(a, lightAt(20), 2);
-    assertEquals(texel(a, 1, 0, lm.LM_DLIGHT), 8, "inside the radius");
-    assertEquals(texel(a, 1, 1, lm.LM_DLIGHT), 0, "past the radius");
+    assertEquals(texel(a, 1, 0, LM_DLIGHT), 8, "inside the radius");
+    assertEquals(texel(a, 1, 1, LM_DLIGHT), 0, "past the radius");
 
     lm.rClearLightmapChange(0);
     r_dynamic.value = 0;
@@ -213,11 +217,11 @@ Deno.test("gl_overbright keeps dynamic light above 128 and clamps at 255", () =>
     a.dlightframe = 1;
     a.dlightbits[0] = 1;
     lm.rUpdateSurfaceLightmap(a, lightAt(300), 1);
-    assertEquals(texel(a, 0, 0, lm.LM_DLIGHT), 255, ">> 7 clamps 300");
+    assertEquals(texel(a, 0, 0, LM_DLIGHT), 255, ">> 7 clamps 300");
     gl_overbright.value = 1;
     a.dlightframe = 2;
     lm.rUpdateSurfaceLightmap(a, lightAt(200), 2);
-    assertEquals(texel(a, 0, 0, lm.LM_DLIGHT), 200, ">> 8 keeps 200");
+    assertEquals(texel(a, 0, 0, LM_DLIGHT), 200, ">> 8 keeps 200");
   });
 });
 
@@ -258,7 +262,7 @@ Deno.test("rMarkAllLightmapsChanged marks each page's dlight plane whole", () =>
     build([face([0, 0, 0, 0])], changes);
     lm.rMarkAllLightmapsChanged();
     assertEquals(changes.dirty[0], DLIGHT);
-    assertEquals(rect(changes, 0), [0, 0, W, lm.BLOCK_HEIGHT]);
+    assertEquals(rect(changes, 0), [0, 0, W, BLOCK_HEIGHT]);
     assertEquals(changes.dirty[1], 0, "past the map's pages");
   });
 });

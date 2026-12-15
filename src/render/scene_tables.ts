@@ -1,8 +1,6 @@
 // Origin: Icaro
 // The tables the three.js backend's Scene allocates (three_scene.ts;
-// docs/design/stage-6-contracts.md, Tables written each view): the particle
-// pools, the view record, the world's visibility, the lightmaps' changes, the materials'
-// frames, the light styles and the instances so far; each later stage 6 PR adds its own. Apart from the
+// docs/design/stage-6-contracts.md, Tables written each view). Apart from the
 // Scene so that the tables' readers (lightmap.ts, the particles) don't import
 // the resources, which load the world (world_load.ts).
 
@@ -14,11 +12,14 @@ import type {
   SceneTables,
   WorldVisibility,
 } from "../platform/ports/scene_port.ts";
-import { INSTANCE_CAPACITY, newInstanceTable } from "./frontend/instances.ts";
-import { newCoronaList } from "./frontend/coronas.ts";
-import { scenePolyList } from "./frontend/scene_poly.ts";
-import { dLightStyleValue } from "./frontend/refdef.ts";
-import { newViewRecord } from "./frontend/view_record.ts";
+import {
+  dLightStyleValue,
+  INSTANCE_CAPACITY,
+  newCoronaList,
+  newInstanceTable,
+  newViewRecord,
+  scenePolyList,
+} from "./shared/tables.ts";
 
 interface Tables extends SceneTables {
   particles: ParticlePools;

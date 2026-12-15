@@ -24,24 +24,14 @@ const glquake = await import("../../src/render/definitions.ts");
 const { glAliasLight, rGunFovScale } = await import(
   "../../src/render/mesh.ts"
 );
-const { cl_gun_fovscale } = await import(
-  "../../src/render/frontend/refdef.ts"
-);
+const { cl_gun_fovscale, cl_gun_x, cl_gun_y, cl_gun_z, r_waterwarp } =
+  await import("../../src/render/shared/cvars.ts");
 const { cl } = await import("../../src/client/session.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
 const { threeTables } = await import("../../src/render/scene_tables.ts");
 TR_BindClient();
-const {
-  cl_gun_x,
-  cl_gun_y,
-  cl_gun_z,
-  vpn,
-  vright,
-  vup,
-} = await import("../../src/render/frontend/refdef.ts");
 const { scrInit } = await import("../../src/ui/screen/screen.ts");
-const { r_waterwarp } = await import("../../src/render/frontend/refdef.ts");
 const { cvarFindVar } = await import("../../src/console/cvar.ts");
 const types_mod = await import("../../src/sim/model/types.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
@@ -677,6 +667,7 @@ Deno.test("alias model and surface limits match Ironwail", () => {
 });
 
 Deno.test("cl_gun_x/y/z move the view model right, up and forward (Ironwail r_alias.c)", () => {
+  const { forward: vpn, right: vright, up: vup } = threeTables.view;
   const saved = [vpn, vright, vup].map((v) => Array.from(v));
   try {
     vpn.set([1, 0, 0]);

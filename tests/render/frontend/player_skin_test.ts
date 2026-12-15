@@ -17,10 +17,10 @@ import {
   skinDesc,
 } from "../../../src/render/frontend/player_skin.ts";
 import {
-  gl_max_size,
   gl_nocolors,
   gl_playermip,
 } from "../../../src/render/frontend/refdef.ts";
+import { gl_max_size } from "../../../src/render/shared/cvars.ts";
 import { d8to24table } from "../../../src/platform/vid_state.ts";
 import {
   AliasHdr,

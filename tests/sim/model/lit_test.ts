@@ -8,6 +8,9 @@ import * as THREE from "three";
 
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
+const { BLOCK_HEIGHT, BLOCK_WIDTH } = await import(
+  "../../../src/platform/ports/scene_port.ts"
+);
 const gl_lightmap_fe = await import("../../../src/render/frontend/lightmap.ts");
 const { rBound } = await import("../../../src/render/bound.ts");
 const { r_litwater } = await import(
@@ -329,7 +332,7 @@ const texel = TL_Texel;
 // The dlight plane's four bytes at luxel (s, t) of the surface
 function dlightTexel(surf, s, t) {
   const data = TL_PlaneData(surf.lightmaptexturenum, 3);
-  const p = ((surf.lightT + t) * gl_lightmap_fe.BLOCK_WIDTH + surf.lightS + s) *
+  const p = ((surf.lightT + t) * BLOCK_WIDTH + surf.lightS + s) *
     4;
   return Array.from(data.subarray(p, p + 4)).join(",");
 }
@@ -890,9 +893,9 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     const pos = waterBatch.geometry.attributes.position;
     for (let i = 0; i < uv1.array.length / 2; i++) {
       const s = (pos.array[i * 3] + 24 - water.texturemins[0] +
-        water.lightS * 16 + 8) / (gl_lightmap_fe.BLOCK_WIDTH * 16);
+        water.lightS * 16 + 8) / (BLOCK_WIDTH * 16);
       const t = (pos.array[i * 3 + 1] - 40 - water.texturemins[1] +
-        water.lightT * 16 + 8) / (gl_lightmap_fe.BLOCK_HEIGHT * 16);
+        water.lightT * 16 + 8) / (BLOCK_HEIGHT * 16);
       if (
         Math.abs(uv1.array[i * 2] - s) > 1e-6 ||
         Math.abs(uv1.array[i * 2 + 1] - t) > 1e-6

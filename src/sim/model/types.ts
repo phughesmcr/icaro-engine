@@ -938,14 +938,6 @@ export class MAliasFrameDesc {
 }
 
 /**
- * Sentinel `lightnormalindex` byte marking a vertex referenced by a display
- * list that is missing from a malformed pose: `glDrawAliasFrame` places it
- * at the origin, matching C's null-vertex behavior. Real normal indices are
- * under 162.
- */
-export const POSEVERT_MISSING: number = 255;
-
-/**
  * In-memory decoded alias (`.mdl`) or MD5 replacement model header (`gl_model.h`).
  * @see WinQuake/gl_model.h aliashdr_t
  */

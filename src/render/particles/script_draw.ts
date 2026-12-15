@@ -23,10 +23,17 @@ import {
   QSS_IMAGE_EXTENSIONS,
 } from "../../fs/image.ts";
 import { conDPrintf } from "../../console/print.ts";
-import { rOrigin, vpn, vright, vup } from "../frontend/refdef.ts";
 import { threeTables } from "../scene_tables.ts";
 import { vidState } from "../../platform/vid_state.ts";
 import { rAddLast, srgbToLinear } from "./points.ts";
+
+// the pass's camera: its place and axes
+const {
+  eye: viewEye,
+  forward: viewForward,
+  right: viewRight,
+  up: viewUp,
+} = threeTables.view;
 
 /** The pictures QSS makes up, besides the ball and the beam */
 type MadeUp = "fuzzy" | "classic" | "white" | "fan";
@@ -491,7 +498,7 @@ function spark(n: number, v: number): void {
     const y = p.org[o + 1] + vy * inv * s;
     const z = p.org[o + 2] + vz * inv * s;
     // across: perpendicular to the line of sight and the velocity
-    const ex = rOrigin[0] - x, ey = rOrigin[1] - y, ez = rOrigin[2] - z;
+    const ex = viewEye[0] - x, ey = viewEye[1] - y, ez = viewEye[2] - z;
     let cx = ey * vz - ez * vy;
     let cy = ez * vx - ex * vz;
     let cz = ex * vy - ey * vx;
@@ -516,8 +523,9 @@ function billboard(n: number, v: number): void {
   let scale = p.scale[n] * 0.25;
   if (t.scaleFactor !== 1) {
     // grows with distance, by 1 - scalefactor of the way
-    const depth = (ox - rOrigin[0]) * vpn[0] + (oy - rOrigin[1]) * vpn[1] +
-      (oz - rOrigin[2]) * vpn[2];
+    const depth = (ox - viewEye[0]) * viewForward[0] +
+      (oy - viewEye[1]) * viewForward[1] +
+      (oz - viewEye[2]) * viewForward[2];
     const s = depth * p.scale[n] * (1 - t.scaleFactor) +
       p.scale[n] * t.scaleFactor * 250;
     scale = s < 20 ? 0.25 : 0.25 + s * 0.001;
@@ -526,8 +534,8 @@ function billboard(n: number, v: number): void {
   // QSS draws these along 1.5 times the view's axes
   const x = Math.sin(p.angle[n]) * scale * 1.5;
   const y = Math.cos(p.angle[n]) * scale * 1.5;
-  const rx = vright[0], ry = vright[1], rz = vright[2];
-  const ux = vup[0], uy = vup[1], uz = vup[2];
+  const rx = viewRight[0], ry = viewRight[1], rz = viewRight[2];
+  const ux = viewUp[0], uy = viewUp[1], uz = viewUp[2];
   corner(v, ox - x * rx - y * ux, oy - x * ry - y * uy, oz - x * rz - y * uz);
   corner(
     v + 1,
@@ -561,7 +569,7 @@ function lineSpark(n: number, v: number): void {
   const dx = p.vel[o] * -0.1,
     dy = p.vel[o + 1] * -0.1,
     dz = p.vel[o + 2] * -0.1;
-  const ex = rOrigin[0] - x, ey = rOrigin[1] - y, ez = rOrigin[2] - z;
+  const ex = viewEye[0] - x, ey = viewEye[1] - y, ez = viewEye[2] - z;
   let cx = ey * dz - ez * dy;
   let cy = ez * dx - ex * dz;
   let cz = ex * dy - ey * dx;
@@ -570,8 +578,14 @@ function lineSpark(n: number, v: number): void {
   cx *= k;
   cy *= k;
   cz *= k;
-  const head = Math.max(0, -(ex * vpn[0] + ey * vpn[1] + ez * vpn[2]));
-  const tail = Math.max(0, head + dx * vpn[0] + dy * vpn[1] + dz * vpn[2]);
+  const head = Math.max(
+    0,
+    -(ex * viewForward[0] + ey * viewForward[1] + ez * viewForward[2]),
+  );
+  const tail = Math.max(
+    0,
+    head + dx * viewForward[0] + dy * viewForward[1] + dz * viewForward[2],
+  );
   corner(v, x - cx * head, y - cy * head, z - cz * head);
   corner(v + 1, x + cx * head, y + cy * head, z + cz * head);
   corner(v + 2, x + dx + cx * tail, y + dy + cy * tail, z + dz + cz * tail);
@@ -589,14 +603,15 @@ function fan(n: number, v: number): void {
   const x = p.org[o], y = p.org[o + 1], z = p.org[o + 2];
   const size = p.scale[n];
 
-  const depth = (x - rOrigin[0]) * vpn[0] + (y - rOrigin[1]) * vpn[1] +
-    (z - rOrigin[2]) * vpn[2];
+  const depth = (x - viewEye[0]) * viewForward[0] +
+    (y - viewEye[1]) * viewForward[1] +
+    (z - viewEye[2]) * viewForward[2];
   const s = depth * size * (1 - t.scaleFactor) + size * t.scaleFactor * 250;
   const back = s < 20 ? 0.05 : 0.05 + s * 0.0001;
 
   const vx = p.vel[o], vy = p.vel[o + 1], vz = p.vel[o + 2];
   const bx = x - back * vx, by = y - back * vy, bz = z - back * vz;
-  const ex = rOrigin[0] - bx, ey = rOrigin[1] - by, ez = rOrigin[2] - bz;
+  const ex = viewEye[0] - bx, ey = viewEye[1] - by, ez = viewEye[2] - bz;
   let cx = ey * vz - ez * vy;
   let cy = ez * vx - ex * vz;
   let cz = ex * vy - ey * vx;
@@ -779,7 +794,7 @@ function beamEnd(v: number, n: number, from: number, side: number): void {
     p.beamDir[o + 2] = dz * k;
   }
   const dx = p.beamDir[o], dy = p.beamDir[o + 1], dz = p.beamDir[o + 2];
-  const ex = rOrigin[0] - x, ey = rOrigin[1] - y, ez = rOrigin[2] - z;
+  const ex = viewEye[0] - x, ey = viewEye[1] - y, ez = viewEye[2] - z;
   const cx = dy * ez - dz * ey;
   const cy = dz * ex - dx * ez;
   const cz = dx * ey - dy * ex;

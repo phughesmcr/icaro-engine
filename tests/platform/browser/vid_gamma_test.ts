@@ -29,11 +29,8 @@ const {
   rPostprocessSource,
 } = await import("../../../src/render/post_process.ts");
 const { v_contrast } = await import("../../../src/client/view/view.ts");
-const { r_waterwarp } = await import("../../../src/render/frontend/refdef.ts");
+const { r_waterwarp } = await import("../../../src/render/shared/cvars.ts");
 const { threeTables } = await import("../../../src/render/scene_tables.ts");
-const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
-  "../../../src/sim/model/bspfile.ts"
-);
 const { gl_polyblend } = await import("../../../src/render/definitions.ts");
 const { r_softemu } = await import("../../../src/render/software_emulation.ts");
 // The renderer reads gamma and contrast from the view record, which
@@ -229,7 +226,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
   const oldGamma = clFrame.v_gamma;
   const oldContrast = clFrame.v_contrast;
   const oldWarp = r_waterwarp.value;
-  const oldContents = threeTables.view.contents;
+  const oldLiquid = threeTables.view.inLiquid;
   const r = gammaRenderer();
   try {
     vidSetTestRenderer(r, 1);
@@ -239,9 +236,9 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     r_waterwarp.value = 1;
     // the warp needs the view off-screen only while the eye is in a liquid
     // (Ironwail's water_warp), so r_waterwarp 1 by default costs nothing in air
-    threeTables.view.contents = CONTENTS_EMPTY;
+    threeTables.view.inLiquid = false;
     assertEqual(rPostprocessWanted(), false, "not wanted in air");
-    threeTables.view.contents = CONTENTS_WATER;
+    threeTables.view.inLiquid = true;
     assertEqual(rPostprocessWanted(), true, "wanted for the warp");
     renderView(r, 64, 48);
     rGammaCorrect();
@@ -259,7 +256,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     clFrame.v_contrast = oldContrast;
     TR_FillView();
     r_waterwarp.value = oldWarp;
-    threeTables.view.contents = oldContents;
+    threeTables.view.inLiquid = oldLiquid;
   }
 });
 

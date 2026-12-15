@@ -1101,3 +1101,38 @@ Deno.test("a frame checks the pixel ratio, times the GPU and lets targets clear 
     vidState.renderer = oldRenderer;
   }
 });
+
+Deno.test("each pass gives the GPU the changed lightmaps and light styles", async () => {
+  const { glGetLightstyle } = await import("../../src/render/materials.ts");
+  const { clFrame } = await import("../../src/client/frame.ts");
+  const view = threeTables.view;
+  const oldEntities = glquake.r_drawentities.value;
+  const oldVisedicts = clFrame.numvisedicts;
+  const oldWorld = cl.worldmodel;
+  const oldEntity = rState.rWorldEntity;
+  const oldStyle = threeTables.styles[5];
+  try {
+    TR_BindClient();
+    view.drawworld = false; // rBlendLightmaps runs for the entities all the same
+    glquake.r_drawentities.value = 0;
+    clFrame.numvisedicts = 0;
+    cl.worldmodel = {};
+    rState.rWorldEntity = { model: cl.worldmodel };
+    for (const pass of ["view", "skyroom"]) {
+      threeTables.styles[5] = 64;
+      gl_rmain.rDrawPass(pass);
+      const before = glGetLightstyle(5);
+      threeTables.styles[5] = 128;
+      gl_rmain.rDrawPass(pass);
+      assertEqual(glGetLightstyle(5), before * 2, pass);
+      assertEqual(before > 0, true, "a style that lights");
+    }
+  } finally {
+    threeTables.styles[5] = oldStyle;
+    view.drawworld = true;
+    glquake.r_drawentities.value = oldEntities;
+    clFrame.numvisedicts = oldVisedicts;
+    cl.worldmodel = oldWorld;
+    rState.rWorldEntity = oldEntity;
+  }
+});

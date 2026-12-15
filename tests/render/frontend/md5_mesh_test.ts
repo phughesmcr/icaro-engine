@@ -19,8 +19,11 @@ const gl_mesh = await import("../../../src/render/mesh.ts");
 const { aliasTable, cacheOf, drawAlias, setupFrame } = await import(
   "../../support/alias_row.ts"
 );
-const { instanceKey, LerpData, newInstanceTable } = await import(
+const { instanceKey, LerpData } = await import(
   "../../../src/render/frontend/instances.ts"
+);
+const { newInstanceTable } = await import(
+  "../../../src/render/shared/tables.ts"
 );
 const gl_md5 = await import("../../../src/render/frontend/md5_mesh.ts");
 const gl_skel = await import("../../../src/render/skeleton_draw.ts");

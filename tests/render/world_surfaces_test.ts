@@ -12,6 +12,9 @@ const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 /** The render key record scene_passes.ts draws a brush entity with. */
 const brushCache = (e) => drawCache(instanceKey(e));
 const gl_lightmap = await import("../../src/render/lightmap.ts");
+const { BLOCK_BYTES, BLOCK_HEIGHT, BLOCK_WIDTH, LM_DLIGHT } = await import(
+  "../../src/platform/ports/scene_port.ts"
+);
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
 const gl_scene_tables = await import("../../src/render/scene_tables.ts");
 const { worldFill } = await import("../../src/render/frontend/world_fill.ts");
@@ -206,8 +209,8 @@ Deno.test("rebuilding lightmaps disposes old Three textures", () => {
 });
 
 function makeLightmapTexture() {
-  const w = gl_lightmap_fe.BLOCK_WIDTH;
-  const h = gl_lightmap_fe.BLOCK_HEIGHT;
+  const w = BLOCK_WIDTH;
+  const h = BLOCK_HEIGHT;
   return {
     image: { data: new Uint8Array(w * h * 4).fill(7), width: w, height: h },
     needsUpdate: false,
@@ -267,7 +270,7 @@ Deno.test("lightmap upload sends only the changed rows", () => {
     assertEqual(inits[0], tex, "only the destination is initialised");
     assertEqual(c.inits, 1, "destination initialised before the copy");
     assertEqual(c.minX, 0, "region min x");
-    assertEqual(c.maxX, gl_lightmap_fe.BLOCK_WIDTH, "region max x");
+    assertEqual(c.maxX, BLOCK_WIDTH, "region max x");
     assertEqual(c.minY, 10, "region min y");
     assertEqual(c.maxY, 13, "region max y");
     assertEqual(c.x, 0, "destination x");
@@ -275,8 +278,8 @@ Deno.test("lightmap upload sends only the changed rows", () => {
     assertEqual(tex.needsUpdate, false, "no full re-upload");
 
     gl_lightmap.rUploadLightmapRect(0, {
-      l: gl_lightmap_fe.BLOCK_WIDTH,
-      t: gl_lightmap_fe.BLOCK_HEIGHT,
+      l: BLOCK_WIDTH,
+      t: BLOCK_HEIGHT,
       w: 0,
       h: 0,
     }, fakeRenderer);
@@ -335,7 +338,7 @@ Deno.test("lightmap upload on WebGPUBackend uses needsUpdate instead of copyText
 // A surface whose lightmap nearly fills a whole block, so each one needs a
 // block of its own. Real extents stop at 2000 (126 luxels); this one is
 // fabricated at the block's size less 5 luxels.
-const FULL_LUXELS = gl_lightmap_fe.BLOCK_WIDTH - 5;
+const FULL_LUXELS = BLOCK_WIDTH - 5;
 function makeBlockSizedSurface() {
   return {
     flags: 0,
@@ -504,10 +507,10 @@ Deno.test("loadWorld's page textures share the front-end's planes, which it mark
     assertEqual(block.styles.length, 2, "a texture a style plane");
     assertEqual(gl_lightmap.rLightmapPages(), 1, "the descriptor's pages");
     // written after the load: the textures see it (no copy was taken)
-    const at = i * gl_lightmap_fe.BLOCK_BYTES + 4 * 17;
+    const at = i * BLOCK_BYTES + 4 * 17;
     const planes = gl_lightmap_fe.lightmapShared;
     planes[1][at] = 77;
-    planes[gl_lightmap_fe.LM_DLIGHT][at] = 99;
+    planes[LM_DLIGHT][at] = 99;
     assertEqual(block.styles[1].image.data[4 * 17], 77, "the second plane");
     assertEqual(block.dlight.image.data[4 * 17], 99, "the dlight plane");
     assertEqual(block.styles[0].image.data[4 * 17] !== 77, true, "not plane 0");
@@ -566,7 +569,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     // The surface's samples are in its own rect of the first style
     // plane; texels outside it stay cleared.
     const data = gl_lightmap.lightmapTextures[count - 1].image.data;
-    const BW = gl_lightmap_fe.BLOCK_WIDTH;
+    const BW = BLOCK_WIDTH;
     assertEqual(data[0], 200, "surface texel in the grown block");
     assertEqual(
       data[((FULL_LUXELS - 1) * BW + FULL_LUXELS - 1) * 4],
@@ -600,7 +603,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
 });
 
 Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", async () => {
-  const { r_fullbright } = await import("../../src/render/definitions.ts");
+  const { r_fullbright } = await import("../../src/render/shared/cvars.ts");
   const oldFrame = rState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
@@ -608,7 +611,7 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
   const oldFullbright = r_fullbright.value;
   const count = gl_lightmap_fe.MAX_LIGHTMAPS + 2;
   const last = count - 1;
-  const BW = gl_lightmap_fe.BLOCK_WIDTH;
+  const BW = BLOCK_WIDTH;
   const calls = [];
   const fakeRenderer = {
     backend: {

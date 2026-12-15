@@ -12,12 +12,7 @@
 // (rGammaPassOnlyCopies), and into a target of its own for it to read otherwise.
 
 import * as THREE from "three";
-import { r_waterwarp } from "./frontend/refdef.ts";
-import {
-  CONTENTS_LAVA,
-  CONTENTS_SLIME,
-  CONTENTS_WATER,
-} from "../sim/model/bspfile.ts";
+import { r_waterwarp } from "./shared/cvars.ts";
 import { glCreateScreenWarpMaterial } from "./materials.ts";
 import { rGammaPassOnlyCopies } from "./gamma.ts";
 import {
@@ -51,21 +46,20 @@ let warmupMesh: THREE.Mesh | null = null;
  */
 export function rWaterWarpActive(
   value: number,
-  contents: number,
+  inLiquid: boolean,
   forceunderwater: boolean,
 ): boolean {
   if (rWaterWarpEnabled(value) === false) {
     return false;
   }
 
-  return contents === CONTENTS_WATER || contents === CONTENTS_SLIME ||
-    contents === CONTENTS_LAVA || forceunderwater;
+  return inLiquid || forceunderwater;
 }
 
 /**
  * r_waterwarp asks for the screen warp (value in (0, 1]). While the eye is in
  * a liquid, the view pass draws the view off-screen (post_process.ts); the
- * liquid is read from view.contents, set before the view is drawn.
+ * liquid is read from view.inLiquid, set before the view is drawn.
  */
 function rWaterWarpEnabled(value: number): boolean {
   return value !== 0 && value <= 1;
@@ -122,7 +116,7 @@ export function rWarpScreen(time: number, forceunderwater: boolean): void {
   if (
     rWaterWarpActive(
       r_waterwarp.value,
-      threeTables.view.contents,
+      threeTables.view.inLiquid,
       forceunderwater,
     ) === false
   ) {

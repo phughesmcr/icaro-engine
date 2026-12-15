@@ -4,7 +4,11 @@
 // gives (docs/design/stage-6-contracts.md, Visibility runs in the front-end).
 // The world walk (world_vis.ts) and the backend's brush and debug culling
 // read them.
-import type { Scene, ViewRecord } from "../../platform/ports/scene_port.ts";
+import {
+  type Scene,
+  type ViewRecord,
+  XR_MAX_VIEWS,
+} from "../../platform/ports/scene_port.ts";
 import {
   boxOnPlaneSide,
   dotProduct,
@@ -28,9 +32,6 @@ export const frustum: MPlane[] = [
   new MPlane(),
   new MPlane(),
 ];
-
-/** Eyes Scene.readHeadPose may give: stereo and quad-view headsets. */
-export const XR_MAX_VIEWS = 4;
 
 // WebXR: one frustum per eye, unpacked from readHeadPose's planes.
 const rXRFrustum: MPlane[][] = [];

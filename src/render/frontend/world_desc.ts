@@ -21,20 +21,16 @@ import {
 import { CONTENTS_SOLID, MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
 import { dotProduct, vectorNormalize } from "../../sim/mathlib.ts";
 import {
+  BLOCK_HEIGHT,
+  BLOCK_WIDTH,
+  LM_DLIGHT,
   WORLD_SURF_SKY,
   WORLD_SURF_TILED,
   WORLD_SURF_UNDERWATER,
   WORLD_SURF_WATER,
   type WorldDesc,
 } from "../../platform/ports/scene_port.ts";
-import {
-  BLOCK_HEIGHT,
-  BLOCK_WIDTH,
-  lightmapPlanes,
-  lightmapShared,
-  lightmapState,
-  LM_DLIGHT,
-} from "./lightmap.ts";
+import { lightmapPlanes, lightmapShared, lightmapState } from "./lightmap.ts";
 import { gl_keeptjunctions } from "./refdef.ts";
 
 /** A writable array of numbers: a typed array, or a three.js attribute's. */

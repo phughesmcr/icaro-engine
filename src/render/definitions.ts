@@ -11,7 +11,7 @@ import {
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
   glTexFilter,
-} from "./frontend/texture_filter.ts";
+} from "./shared/texture_filter.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import type {
@@ -23,16 +23,17 @@ import type {
 import type { AliasMaterial } from "./materials.ts";
 import type { MD5Model } from "./frontend/md5_mesh.ts";
 import type { Node } from "three/webgpu";
-import { gl_max_size } from "./frontend/refdef.ts";
+import { gl_max_size } from "./shared/cvars.ts";
 export {
   BACKFACE_EPSILON,
-  dLightStyleValue,
   gl_flashblend,
-  gl_overbright,
   mod_lightgrid,
   r_dynamic,
   r_novis,
 } from "./frontend/refdef.ts";
+// Both halves of the renderer read these
+export { dLightStyleValue } from "./shared/tables.ts";
+export { gl_max_size, gl_overbright, r_fullbright } from "./shared/cvars.ts";
 
 // The front-end reads these (render/frontend/instances.ts); they live in
 // refdef.ts, which is core
@@ -42,11 +43,11 @@ export {
   r_shadows,
 } from "./frontend/refdef.ts";
 // and these the player skins (render/frontend/player_skin.ts)
-export { gl_max_size, gl_nocolors, gl_playermip } from "./frontend/refdef.ts";
+export { gl_nocolors, gl_playermip } from "./frontend/refdef.ts";
 // and this the world's polygons (render/frontend/world_desc.ts)
 export { gl_keeptjunctions } from "./frontend/refdef.ts";
 // and these a view's head (render/frontend/view_setup.ts)
-export { r_fullbright, r_norefresh } from "./frontend/refdef.ts";
+export { r_norefresh } from "./frontend/refdef.ts";
 // and these the world's lists (render/frontend/world_fill.ts)
 export { gl_texsort, r_litwater, r_mirroralpha } from "./frontend/refdef.ts";
 
@@ -177,7 +178,7 @@ export const r_lightmap: CvarDesc = {
   string: "0",
   value: 0,
 };
-/** FitzQuake's gl_overbright_models (frontend/refdef.ts has gl_overbright and the doc for both). */
+/** FitzQuake's gl_overbright_models (shared/cvars.ts has gl_overbright and the doc for both). */
 export const gl_overbright_models: CvarDesc = {
   name: "gl_overbright_models",
   string: "1",

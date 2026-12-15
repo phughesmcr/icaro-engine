@@ -410,7 +410,8 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
     run();
     assertEqual(ed.v.groundentity, spawned, "the air keeps the ground");
     const left = ed.v.teleport_time - time();
-    assert(left > 0 && left <= 0.5, "the water jump goes on: " + left);
+    // the time is a float32: 0.5 later can round to a little more
+    assert(left > 0 && left < 0.5001, "the water jump goes on: " + left);
 
     // landed: the ground is world (no server entity has a CSQC edict), and
     // the ground ends the water jump

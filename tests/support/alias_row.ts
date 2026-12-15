@@ -10,8 +10,8 @@ import {
   aliasSetupFrame,
   instancesWriteAlias,
   type LerpData,
-  newInstanceTable,
 } from "../../src/render/frontend/instances.ts";
+import { newInstanceTable } from "../../src/render/shared/tables.ts";
 import { aliasSkinHandle } from "../../src/render/frontend/player_skin.ts";
 import { rBound } from "../../src/render/bound.ts";
 import type { RenderEntity } from "../../src/render/definitions.ts";

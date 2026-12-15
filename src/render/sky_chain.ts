@@ -17,7 +17,7 @@ import {
   glSetSolidSkySpeed,
   type SkyBoxNodeMaterial,
 } from "./materials.ts";
-import { rOrigin } from "./frontend/refdef.ts";
+import { threeTables } from "./scene_tables.ts";
 import { type SkySurface } from "./definitions.ts";
 import { VERTEXSIZE } from "../sim/model/types.ts";
 import {
@@ -62,7 +62,7 @@ export function emitSkyPolysQuake(
   layer: number,
 ): THREE.BufferGeometry | null {
   // The UVs are computed per fragment in glCreateSkyMaterial from the view
-  // direction (rOrigin) and speedscale, so the geometry is static and built
+  // direction (view.eye) and speedscale, so the geometry is static and built
   // once.
 
   // We use two caches per surface: _skyGeoCache (solid layer) and _skyGeoCache2 (alpha layer)
@@ -275,7 +275,8 @@ export function rDrawSkySurfaces(
   let solidSpeed = time * 8;
   solidSpeed -= (solidSpeed | 0) & ~127;
   glSetSolidSkySpeed(solidSpeed);
-  glSetSkyOrigin(rOrigin[0], rOrigin[1], rOrigin[2]);
+  const { eye } = threeTables.view;
+  glSetSkyOrigin(eye[0], eye[1], eye[2]);
 
   for (let i = 0; i < count; i++) {
     const fa = surfaces[i];

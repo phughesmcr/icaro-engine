@@ -3,7 +3,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../support/assert.ts";
-import { glTexFilter } from "../../src/render/frontend/texture_filter.ts";
+import { glTexFilter } from "../../src/render/shared/texture_filter.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -12,7 +12,7 @@ const shared_mod = await import("../../src/sim/model/known.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const gl_texfilter_ns = await import(
-  "../../src/render/frontend/texture_filter.ts"
+  "../../src/render/shared/texture_filter.ts"
 );
 await import("../../src/render/world_surfaces.ts");
 const gl_surf_anim = await import("../../src/render/surface_anim.ts");

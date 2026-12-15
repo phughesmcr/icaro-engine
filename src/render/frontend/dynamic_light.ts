@@ -16,13 +16,8 @@ import { SURF_DRAWTILED, SURF_DRAWTURB } from "../../sim/model/types.ts";
 import { dotProduct, type Vec3Read, vectorCopy } from "../../sim/mathlib.ts";
 import { MAX_DLIGHTS } from "../../sim/limits.ts";
 import { DLight } from "../../sim/entity_types.ts";
-import {
-  dLightStyleValue,
-  gl_flashblend,
-  mod_lightgrid,
-  r_dynamic,
-  r_novis,
-} from "./refdef.ts";
+import { gl_flashblend, mod_lightgrid, r_dynamic, r_novis } from "./refdef.ts";
+import { dLightStyleValue } from "../shared/tables.ts";
 import {
   MAXLIGHTMAPS,
   PLANE_X,
