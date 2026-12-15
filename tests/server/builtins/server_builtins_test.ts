@@ -1075,6 +1075,49 @@ Deno.test("find() with an empty string matches an empty field", () => {
   }
 });
 
+Deno.test("find() starts after a valid edict, and skips free ones", () => {
+  const restore = setupGlobals({});
+  const oldSV = serverState.sv;
+  const oldHostError = progsDeps.hostError;
+  const field = 100;
+  const edicts = prAllocEdicts(6, 105);
+  progsDeps.hostError = (message) => {
+    throw new Error("Host_Error: " + message);
+  };
+
+  try {
+    serverState.sv = { time: 0, numEdicts: 5, maxEdicts: 6, edicts };
+    prSetStringsData(new TextEncoder().encode("\0targ\0targ\0"));
+    const find = (start, fld, match) => {
+      qcvm.prGlobalsInt[OFS_PARM0] = start;
+      qcvm.prGlobalsInt[OFS_PARM1] = fld;
+      qcvm.prGlobalsInt[OFS_PARM2] = match;
+      qcvm.prBuiltins[18]();
+      return qcvm.prGlobalsInt[OFS_RETURN];
+    };
+    edicts[0]._intView[field] = 1;
+    edicts[2]._intView[field] = 1;
+    edicts[3]._intView[field] = 6; // "targ" again, at another offset
+    edicts[4]._intView[field] = 1;
+    edicts[5]._intView[field] = 1; // past sv.numEdicts
+    edicts[2].free = true;
+    assertEqual(find(0, field, 1), 3, "a free edict is skipped");
+    assertEqual(find(3, field, 1), 4, "after the start");
+    assertEqual(find(4, field, 1), 0, "the world for none");
+    // a field past the edicts' own reads as "", not as the next edict's
+    edicts[2]._intView[0] = 1;
+    edicts[2].free = false;
+    assertEqual(find(0, 105, 1), 0, "no field, no string");
+    assertEqual(find(0, 105, 0), 1, 'no field, ""');
+    assertThrows(() => find(5, field, 1), /prNumForEdict: bad pointer/);
+    assertThrows(() => find(-1, field, 1), /bad edict number -1/);
+  } finally {
+    progsDeps.hostError = oldHostError;
+    serverState.sv = oldSV;
+    restore();
+  }
+});
+
 // setmodel( e, m ) on each kind of model; returns e's mins, maxs and size
 function setmodel(name, models) {
   const restore = setupGlobals({});

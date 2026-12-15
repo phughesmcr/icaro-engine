@@ -91,7 +91,6 @@ import {
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
-  prStrcmpOfs,
 } from "../../vm/progs.ts";
 import { qFloatToInt } from "../../vm/qc_sprintf.ts";
 import {
@@ -108,6 +107,7 @@ import {
 } from "./particles.ts";
 import { sv_gravity, sv_maxvelocity } from "../../sim/phys_cvars.ts";
 import { svCheckVelocity } from "../../sim/check_velocity.ts";
+import { edFindString } from "../../vm/edict_find.ts";
 import { edPrint } from "../../vm/value_print.ts";
 import { prRunError } from "../../vm/exec.ts";
 import {
@@ -1038,7 +1038,7 @@ function pfRemove(): void {
 // entity (entity start, .string field, string match) find = #5;
 /** @see WinQuake/pr_cmds.c PF_Find */
 function pfFind(): void {
-  let e = prGlobalEdictNum(OFS_PARM0);
+  const start = prGlobalEdictNum(OFS_PARM0);
   const f = prGlobalInt(OFS_PARM1);
 
   // The search string and each entity's field are compared in the string
@@ -1047,18 +1047,8 @@ function pfFind(): void {
   // empty or unset ( C tests char pointers here, which are never NULL ).
   const s = prGlobalInt(OFS_PARM2);
 
-  for (e++; e < svServer().numEdicts; e++) {
-    const ed = prEdictNum(e);
-    if (ed.free) {
-      continue;
-    }
-    if (prStrcmpOfs(ed._intView[f], s) === 0) {
-      prReturnEdict(ed);
-      return;
-    }
-  }
-
-  prReturnEdict(prEdicts()[0]);
+  const e = edFindString(start + 1, f, s);
+  prReturnEdict(prEdicts()[e >= 0 ? e : 0]);
 }
 
 /** @see WinQuake/pr_cmds.c PR_CheckEmptyString */
