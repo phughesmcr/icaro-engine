@@ -58,6 +58,7 @@ import {
   agentRLSpec,
   agentStep,
 } from "../../../apps/headless/agent/api.ts";
+import { agentServerLink } from "../../../apps/headless/agent/server_link.ts";
 import { defaultCfg } from "../../../src/games/icaro/default_cfg.ts";
 import { mAgentState, mMenuRows } from "../../../src/ui/menu/dispatch.ts";
 import { menuGame } from "../../../src/ui/menu/game.ts";
@@ -91,6 +92,8 @@ await TD_WithBasePak((pak) =>
 conSetAgentHook(null);
 const serverWorker = headlessServerWorker();
 assert(serverWorker !== null, "the server runs in its Worker");
+// the agent's lockstep steps wait for it, as the dev tools' sessions link it
+agentServerLink(serverWorker);
 globalThis.addEventListener("unload", () => serverWorker.stop());
 // vidGetPixelRatio reads it; after hostInit, which adds listeners to a window
 globalThis.window ??= { devicePixelRatio: 1 };
