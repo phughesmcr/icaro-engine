@@ -247,7 +247,7 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
       sv.edicts[e].v.movetype = MOVETYPE_NONE;
     }
     sv.edicts[2].v.movetype = otherMovetype;
-    setup(sv.edicts[2]);
+    setup(sv.edicts[2], sv.edicts[1]);
     const frames = [];
 
     for (const freeze of [0, 1]) {
@@ -414,17 +414,27 @@ Deno.test("SV_Physics calls the progs' EndFrame after the entities, as world", (
 Deno.test("an entity's .customphysics runs instead of its movetype", () => {
   const oldStrings = qcvm.prStringsData;
   const oldFields = qcvm.prFielddefs;
+  const oldOffset = prExtfields.customphysics;
   try {
     prSetStringsData(new TextEncoder().encode("\0customphysics\0"));
     qcvm.prFielddefs = [{ type: 6, ofs: 104, sName: 1 }];
+    // the progs loader's offset (edict.ts), which svPhysics reads
+    prExtfields.customphysics = 104;
     // a movetype that is otherwise skipped
     const [normal] = runFrames(13, (ent) => {
       ent._fieldAccessor.setInt32(104, 1);
     });
     assertEqual(normal.ran, "0 0 1 1 2", "entity 2 ran it");
+    // a client's runs between its PlayerPreThink and PlayerPostThink
+    // (svPhysicsClientStep)
+    const [client] = runFrames(MOVETYPE_NONE, (_ent, player) => {
+      player._fieldAccessor.setInt32(104, 1);
+    });
+    assertEqual(client.ran, "0 0 1 1 1 2", "the client ran it");
   } finally {
     prSetStringsData(oldStrings);
     qcvm.prFielddefs = oldFields;
+    prExtfields.customphysics = oldOffset;
   }
 });
 
