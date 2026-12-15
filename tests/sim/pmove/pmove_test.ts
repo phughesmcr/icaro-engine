@@ -8,6 +8,8 @@
 
 import { assert, assertEqual, assertNear } from "../../support/assert.ts";
 import { FZ_BoundVec } from "../../support/fuzz.ts";
+import { SizeBuf } from "../../../src/net/sizebuf.ts";
+import { msgWriteCoord } from "../../../src/net/msg_write.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_LADDER,
@@ -18,6 +20,7 @@ import {
   createMovevars,
   createPlayerMove,
   playerMove,
+  PM_MOVETYPE_FLY,
   pmGetOnGround,
   pmGetOnLadder,
   pmGetWaterType,
@@ -28,6 +31,7 @@ import {
   pmRecursiveHullCheck,
   PmTrace,
   pmUnroundOrigin,
+  pmWireCoord,
 } from "../../../src/sim/pmove/pmove.ts";
 
 // The move state these tests trace through, as one side would own it
@@ -595,6 +599,92 @@ function ladderWorld(state) {
   ladder.maxs.set([0, 64, 200]);
   ladder.contents = CONTENTS_LADDER;
 }
+
+/**
+ * A floor under z -8 and a wall's corner: solid where y < 1200 and x < 1600,
+ * in the player's hull (lq_e1m2's corner by door 12)
+ */
+function cornerWorld() {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const hull = {
+    firstclipnode: 0,
+    lastclipnode: 2,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+      { planenum: 1, children: new Int16Array([CONTENTS_EMPTY, 2]) },
+      {
+        planenum: 2,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [plane(2, -8), plane(1, 1200), plane(0, 1600)],
+  };
+  return { hulls: [hull, hull] };
+}
+
+Deno.test("a walk 0.001 into a wall's corner starts from the wire's origin, clear of it, and goes on", () => {
+  // lq_e1m2: moves left the player 0.001 inside the corner's x, 1/32 in
+  // front of its face; walking into the face (-y) stopped it for good
+  const state = worldMove(cornerWorld(), [1599.999, 1200.031, -7.969], 320, 0);
+  state.angles.set([0, 270, 0]); // forward is read before the command's
+  state.cmd.angles.set([0, 270, 0]);
+  const vars = createMovevars();
+  for (let i = 0; i < 10; i++) playerMove(state, vars);
+  assert(state.origin[1] < 1190, "walked on: y " + state.origin[1]);
+});
+
+Deno.test("a walk step that starts moving moves from the origin as it was; one that starts still, from the wire's", () => {
+  // in the air, in open space
+  const step = (vx) => {
+    const state = worldMove(cornerWorld(), [2000.3, 1500.3, 500.3], 0, 0);
+    state.velocity.set([vx, 0, 0]);
+    playerMove(state, createMovevars());
+    return state.origin;
+  };
+  assertNear(step(10)[0], 2000.5, 0.001, "moving: x unsnapped");
+  assertNear(step(10)[1], 1500.3, 0.001, "moving: y unsnapped");
+  assertNear(step(0)[0], 2000.25, 0.001, "still: x on the grid");
+  assertNear(step(0)[1], 1500.25, 0.001, "still: y on the grid");
+});
+
+Deno.test("NetQuake's fly arm moves from the origin as it was, as its server does", () => {
+  // open space, above the floor and in front of the wall
+  const state = worldMove(cornerWorld(), [2000.3, 1500.3, 500.3], 0, 0);
+  state.nqphysics = true;
+  state.movetype = PM_MOVETYPE_FLY;
+  state.velocity.set([10, 0, 0]);
+  playerMove(state, createMovevars());
+  assertNear(state.origin[0], 2000.5, 0.001, "x, unsnapped");
+  assertNear(state.origin[1], 1500.3, 0.001, "y, unsnapped");
+});
+
+Deno.test("pmWireCoord rounds as msgWriteCoord does", () => {
+  const sb = new SizeBuf({ size: 4 });
+  for (
+    const f of [
+      0,
+      1599.999,
+      1200.031,
+      -7.969,
+      0.0625,
+      -0.0625,
+      0.1875,
+      -0.1875,
+      3.0624,
+      -3.0626,
+      1e6 + 0.0625,
+    ]
+  ) {
+    sb.cursize = 0;
+    msgWriteCoord(sb, f);
+    const wire = new DataView(sb.data.buffer).getInt32(0, true) / 8;
+    assertEqual(pmWireCoord(f), wire, String(f));
+  }
+});
 
 /** A brush whose volume is everything below z 300 */
 function ladderWater() {

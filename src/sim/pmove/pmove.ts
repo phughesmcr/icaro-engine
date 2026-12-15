@@ -97,6 +97,7 @@ const _pmCatposPoint = new Float32Array(3);
 const _pmWaterjumpFlatforward = new Float32Array(3);
 const _pmWaterjumpSpot = new Float32Array(3);
 const _pmNudgeBase = new Float32Array(3);
+const _pmNudged = new Float32Array(3);
 const _pmNudgeSign = [0, -1, 1];
 
 // pmUnroundOrigin's steps along each axis, within half a wire step (1/16)
@@ -1853,17 +1854,38 @@ function checkWaterJump() {
 }
 
 /**
- * If pmove.origin is in a solid position,
- * try nudging slightly on all axis to
- * allow for the cut precision of the net coordinates
+ * Without snap, as QW: the origin if it is clear, else the first of its
+ * neighbours 1/8 away along each axis that is; the origin as it was if none
+ * is. With snap, the same around the origin the wire would send, rounded to
+ * the nearest 1/8 unit (msgWriteCoord's rounding), as Quakespasm-Spiked's
+ * PM_NudgePosition does for 1/8-unit coordinates (Icaro's wire).
+ * Deviation: QW's snap is overwritten before it is tested, so QW moves from
+ * the origin as it was, and a player that moves drifted a fraction into a
+ * wall's corner, then walks into the wall, stays stopped there. pmove's own
+ * arm snaps a step that starts still, which frees it; Quakespasm-Spiked
+ * snaps every step, which loses a step's motion under 1/16 unit on an axis
+ * (a slight heading, a slow walk). Its further axial and step-up tries are
+ * not ported.
  * @see QW/client/pmove.c NudgePosition
+ * @see Quakespasm-Spiked Quake/pmove.c PM_NudgePosition
  */
-function nudgePosition() {
+/**
+ * f as the wire sends it: rounded to the nearest 1/8 unit, halves away from
+ * zero, as msgWriteCoord's Q_rint
+ * @see Quakespasm-Spiked Quake/pmove.c PM_NudgePosition
+ */
+export function pmWireCoord(f: number): number {
+  const x = f * 8;
+  return Math.trunc(x > 0 ? x + 0.5 : x - 0.5) / 8;
+}
+
+function nudgePosition(snap: boolean) {
   const base = _pmNudgeBase;
   vectorCopy(pmove.origin, base);
 
+  const nudged = _pmNudged;
   for (let i = 0; i < 3; i++) {
-    pmove.origin[i] = Math.floor(pmove.origin[i] * 8) * 0.125;
+    nudged[i] = snap ? pmWireCoord(base[i]) : base[i];
   }
 
   const sign = _pmNudgeSign;
@@ -1871,9 +1893,9 @@ function nudgePosition() {
   for (let z = 0; z <= 2; z++) {
     for (let x = 0; x <= 2; x++) {
       for (let y = 0; y <= 2; y++) {
-        pmove.origin[0] = base[0] + (sign[x] * 1.0 / 8);
-        pmove.origin[1] = base[1] + (sign[y] * 1.0 / 8);
-        pmove.origin[2] = base[2] + (sign[z] * 1.0 / 8);
+        pmove.origin[0] = nudged[0] + (sign[x] * 1.0 / 8);
+        pmove.origin[1] = nudged[1] + (sign[y] * 1.0 / 8);
+        pmove.origin[2] = nudged[2] + (sign[z] * 1.0 / 8);
         if (testPlayerPosition(pmove.origin)) {
           return;
         }
@@ -1915,8 +1937,9 @@ function clearOfSolid(pos: Float32Array): boolean {
  * an angled wall, or too near it to slide along, and stick where the server's
  * didn't. Takes the nearest point within the rounding (1/16 along each axis)
  * that is clear, over the physents; leaves the origin if none is.
- * Deviation: QW's server moves players from the rounded origin too
- * (QW/client/pmove.c NudgePosition), NetQuake's does not.
+ * The client unrounds only for NetQuake's fly arm: pmove's own walk starts
+ * from the rounded origin on both sides (nudgePosition), and this would
+ * move it off.
  */
 function unroundOrigin(origin: Float32Array): void {
   for (let i = 0; i < _unroundCandidates.length; i++) {
@@ -2514,7 +2537,7 @@ function pmNQPlayerMove() {
     return;
   }
 
-  nudgePosition();
+  nudgePosition(false); // NetQuake's server doesn't snap
 
   // v_angle is the command's angles
   vectorCopy(pmove.cmd.angles, pmove.angles);
@@ -2641,7 +2664,9 @@ function runPlayerMove(): void {
     return;
   }
 
-  nudgePosition();
+  // a step that starts still moves from the wire's origin
+  const v = pmove.velocity;
+  nudgePosition(v[0] === 0 && v[1] === 0 && v[2] === 0);
 
   // take angles directly from command
   vectorCopy(pmove.cmd.angles, pmove.angles);
