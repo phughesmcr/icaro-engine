@@ -21,7 +21,7 @@ import {
   prSetStringsData,
 } from "../../src/vm/progs.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
-import { mulberry32 } from "../../tools/bench/args.js";
+import { FZ_Rng } from "../support/fuzz.ts";
 
 // "mon" at 1 and 5, "monster" at 9, "ster" at 12 (its tail), "" at 0 and 4
 const STRINGS = "\0mon\0mon\0monster\0door\0";
@@ -111,10 +111,9 @@ function compare(name: string): number {
 
 /** Fills every word of every edict from a list, and frees one in five */
 function fill(seed: number, floats: boolean): void {
-  const random = mulberry32(seed);
-  const pick = (list: number[]) => list[Math.floor(random() * list.length)];
+  const { int, pick } = FZ_Rng(seed);
   for (const ed of prEdicts()) {
-    ed.free = random() < 0.2;
+    ed.free = int(5) === 0;
     for (let i = 0; i < WORDS; i++) {
       if (floats) ed._floatView[i] = pick(FLOATS);
       else ed._intView[i] = pick(OFFSETS);

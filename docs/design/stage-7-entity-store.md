@@ -192,8 +192,9 @@ and the diffs and snapshots.
 QuakeC's whole-table searches now use it for speed too: `find`, and the client
 program's `findfloat`, `findflags` and `findchain` forms, read one word a row
 straight from the block (`src/vm/edict_find.ts`), and an edict's record only
-where the word may match. On Arcane Dimensions' largest maps that takes 40-50%
-off server physics ([measurements](../wiki/perf.md#measurements)).
+where the word may match. With every monster thinking, server physics takes 38%
+less time on Arcane Dimensions' `ad_sepulcher` and 24% less on `ad_tears`
+([measurements](../wiki/perf.md#measurements)).
 
 FTE's `OP_LOAD_I` and `OP_LOAD_P` gave an uncaught `TypeError` on a bad edict.
 That is fixed on the views path, apart from PR 3 (#1212).
