@@ -39,6 +39,7 @@ import {
   MOVETYPE_WALK,
 } from "../sim/edict_constants.ts";
 import { svCheckVelocity } from "../sim/check_velocity.ts";
+import { sv_gameplayfix_spawnbeforethinks } from "../sim/server_cvars.ts";
 import { svLinkEdict } from "../sim/world.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import type { Client } from "./state.ts";
@@ -53,12 +54,7 @@ import {
   svPmoveSnapshot,
   svPmoveWriteBack,
 } from "./pmove_driver.ts";
-import {
-  sv_gameplayfix_spawnbeforethinks,
-  svFillMovevars,
-  svPmoveTouch,
-  svRunThink,
-} from "./physics.ts";
+import { svFillMovevars, svPmoveTouch, svRunThink } from "./physics.ts";
 
 /** The longest #347 move, as a move's (player.ts SV_MOVE_MAX_MSEC) */
 const MAX_MSEC = 1000;

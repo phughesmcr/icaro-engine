@@ -13,7 +13,6 @@ import {
 } from "./antilag.ts";
 import { svCsqcAck } from "./csqc.ts";
 import { svTeleportTurn } from "./teleport.ts";
-import { Cvar } from "../console/cvar_registry.ts";
 import {
   cbufInsertText,
   cmdClientNames,
@@ -69,18 +68,7 @@ import {
   vectorMA,
 } from "../sim/mathlib.ts";
 import { ON_EPSILON, PITCH, ROLL, YAW } from "../sim/limits.ts";
-import {
-  pm_bunnyspeedcap,
-  sv_accelerate,
-  sv_edgefriction,
-  sv_friction,
-  sv_idealpitchscale,
-  sv_maxspeed,
-  sv_stopspeed,
-  svMove,
-  svPhysicsClientStep,
-  svPlayerPostThink,
-} from "./physics.ts";
+import { svMove, svPhysicsClientStep, svPlayerPostThink } from "./physics.ts";
 import { moveSteps } from "../sim/pmove/move_steps.ts";
 import { svPmoveEligible } from "./pmove_driver.ts";
 import {
@@ -137,6 +125,16 @@ import {
   MOVETYPE_WALK,
 } from "../sim/edict_constants.ts";
 import { netState } from "../net/globals.ts";
+import {
+  pm_bunnyspeedcap,
+  sv_accelerate,
+  sv_altnoclip,
+  sv_edgefriction,
+  sv_friction,
+  sv_idealpitchscale,
+  sv_maxspeed,
+  sv_stopspeed,
+} from "../sim/server_cvars.ts";
 
 /** What a client's message handling calls out to; src/wire/server.ts installs it. */
 export interface PlayerDeps {
@@ -164,11 +162,6 @@ export function playerInstall(deps: PlayerDeps): void {
 // context's client (svExecuteUserCommand), not a global.
 
 const MAX_FORWARD = 6;
-
-// johnfitz (FitzQuake, kept by QuakeSpasm and Ironwail): noclip flies where
-// you look at sv_maxspeed. Deliberate deviation: Ironwail defaults it to 1;
-// the port defaults to 0, id's noclip
-export const sv_altnoclip = new Cvar("sv_altnoclip", "0", true);
 
 // module-level state (matching C static/global variables)
 const wishdir = new Float32Array(3);

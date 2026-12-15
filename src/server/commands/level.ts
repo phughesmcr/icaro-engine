@@ -3,7 +3,6 @@
 
 import { conPrintf } from "../../console/print.ts";
 import { progsDeps } from "../../vm/progs.ts";
-import { Cvar } from "../../console/cvar_registry.ts";
 import {
   cbufAddText,
   cbufExecute,
@@ -19,11 +18,7 @@ import {
   srcCommand,
 } from "../../console/cmd_state.ts";
 import { type AskLoadLastSave, serverCmdDeps } from "./deps.ts";
-
-// Ironwail host_cmd.c (registered in sv_main.c there): whether restarting a
-// level loads the last save. 0 never, 1 asks, 2 when the player is dead,
-// 3 or more always.
-export const sv_autoload = new Cvar("sv_autoload", "2", true);
+import { sv_autoload } from "../../sim/server_cvars.ts";
 
 /** `map` with no name on a dedicated server. */
 export function svMapName(): void {
