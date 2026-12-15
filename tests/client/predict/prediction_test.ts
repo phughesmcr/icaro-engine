@@ -1944,11 +1944,18 @@ Deno.test("a single-player console or menu stands the prediction still, as it do
         keyState.keyDest = to;
         clStoreCommand(cmd, 0);
         clStoreCommand(cmd, 0.5);
+        // a snapshot of a server that stood still, 4 off the prediction: a
+        // correction the view would take on if the prediction ran
+        clSetServerState(
+          new Float32Array([0, 4, 24]),
+          new Float32Array(3),
+          true,
+        );
         clPredictMove();
         const label = `maxclients ${maxClients}, active ${active}, dest ${to}`;
         if (stands) {
-          assertJson(Array.from(clSimorg), Array.from(before), label);
           assertJson(Array.from(clSimsmooth), Array.from(smooth), label);
+          assertJson(Array.from(clSimorg), Array.from(before), label);
         } else {
           assert(clSimorg[0] > before[0], label + ": x " + clSimorg[0]);
         }
