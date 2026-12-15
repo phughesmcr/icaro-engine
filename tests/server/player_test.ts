@@ -1734,9 +1734,13 @@ Deno.test("#347 runs the input_* globals as the mod left them, for a time it bou
 });
 
 Deno.test("#347 writes back the ground entity and the water type", async () => {
-  const { svRunStandardPlayerPhysics, svInputStep } = await import(
-    "../../src/server/qc_overrides.ts"
-  );
+  const {
+    pfRunstandardplayerphysics,
+    svRunStandardPlayerPhysics,
+    svInputStep,
+  } = await import("../../src/server/qc_overrides.ts");
+  const { qcvm } = await import("../../src/vm/progs_state.ts");
+  const { OFS_PARM0 } = await import("../../src/vm/opcodes.ts");
   const { edFindFieldOffset, prExtfields } = await import(
     "../../src/vm/edict.ts"
   );
@@ -1745,10 +1749,15 @@ Deno.test("#347 writes back the ground entity and the water type", async () => {
     const state = await overrideState(client);
     const flagsField = prExtfields.pmove_flags;
     try {
+      assert(
+        qcvm.prBuiltins[347] === pfRunstandardplayerphysics,
+        "the server's #347",
+      );
       svInputStep(50, 0, 0, 0);
       ent.v.groundentity = prEdictToProg(prEdictNum(1));
       ent.v.watertype = -3; // CONTENTS_WATER
-      svRunStandardPlayerPhysics(ent);
+      qcvm.prGlobalsInt[OFS_PARM0] = prEdictToProg(ent);
+      qcvm.prBuiltins[347]();
       assertEqual(ent.v.groundentity, 0, "standing on the world");
       assertEqual(ent.v.watertype, -1, "CONTENTS_EMPTY");
       assert((ent.v.flags & m.FL_ONGROUND) !== 0, "on the ground");
@@ -1823,6 +1832,14 @@ Deno.test("#347 moves a bot by Quakespasm-Spiked's mapping: its water jump in te
       bot.v.velocity.fill(0);
       svRunStandardPlayerPhysics(bot);
       assert(bot.v.velocity[2] <= 0, "held: no jump " + bot.v.velocity[2]);
+
+      // a bot's health is not read: with none, it still jumps
+      bot.v.health = 0;
+      bot.v.ltime = 0;
+      bot.v.origin.set(ent.v.origin);
+      bot.v.velocity.fill(0);
+      svRunStandardPlayerPhysics(bot);
+      assert(bot.v.velocity[2] > 200, "no health: " + bot.v.velocity[2]);
     } finally {
       prExtfields.pmove_flags = flagsField;
       ent.v.solid = solid;

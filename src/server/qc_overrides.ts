@@ -234,8 +234,8 @@ function clientOf(ent: Edict): Client | null {
  * void(entity e) runstandardplayerphysics = #347: one pmove of e by the
  * input_* globals (svInput's step for any the progs lacks), against the
  * physents around it, written back, then linked and touched if e is solid.
- * WALK walks, TOSS and BOUNCE move as dead, NOCLIP as QW's spectator;
- * nothing else moves.
+ * WALK walks (as dead for a player with no health), TOSS and BOUNCE move as
+ * dead, NOCLIP as QW's spectator; nothing else moves.
  *
  * A client's player keeps its pmove state as a pmove step does: the water
  * jump is the client's, teleport_time only the back-move lock. Any other
@@ -255,7 +255,10 @@ export function pfRunstandardplayerphysics(): void {
 /** #347's move of ent */
 export function svRunStandardPlayerPhysics(ent: Edict): void {
   const v = ent.v;
-  let dead = v.health <= 0;
+  const client = clientOf(ent);
+  // a player with no health is dead, as on a pmove step; QSS reads no
+  // health, and a bot's may be unset
+  let dead = client !== null && v.health <= 0;
   let spectator = false;
   switch (v.movetype) {
     case MOVETYPE_WALK:
@@ -297,7 +300,6 @@ export function svRunStandardPlayerPhysics(ent: Edict): void {
   s.origin.set(v.origin);
   s.velocity.set(v.velocity);
 
-  const client = clientOf(ent);
   const flagsField = prExtfields.pmove_flags;
   const pmoveFlags = flagsField >= 0 ?
     ent._fieldAccessor.getFloat(flagsField) | 0 :
