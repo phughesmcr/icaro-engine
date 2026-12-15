@@ -6,7 +6,7 @@ import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
 import { cvarFindVar, cvarRegisterVariable } from "../../console/cvar.ts";
 import { cmdAddCommand } from "../../console/cmd.ts";
 import { modPrint } from "../../sim/model/load.ts";
-import type { GameModule } from "../../game-api/game_module.ts";
+import type { HostGame } from "../../game-api/game_module.ts";
 import { hostServerState } from "../server_port.ts";
 import { hostSayF, hostSayTeamF, hostTellF } from "./chat.ts";
 import {
@@ -54,7 +54,7 @@ import {
  * (svAddGameCommands) where host_cmd.c registered give.
  * @see WinQuake/host_cmd.c Host_InitCommands
  */
-export function hostInitCommands(game: GameModule): void {
+export function hostInitCommands(game: HostGame): void {
   if (cvarFindVar(web_autosave.name) === null) {
     cvarRegisterVariable(web_autosave);
   }

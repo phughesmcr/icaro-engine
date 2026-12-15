@@ -6,7 +6,7 @@ import { sysError } from "../platform/sys.ts";
 import { conPrintf } from "../console/print.ts";
 import { pmoveInit } from "../sim/pmove/pmove.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
-import { cvarRegisterVariable } from "../console/cvar.ts";
+
 import { MAX_MODELS } from "../sim/limits.ts";
 import {
   PROTOCOL_FITZQUAKE,
@@ -18,43 +18,14 @@ import { sv, svUser } from "./state.ts";
 import { deathmatch } from "../sim/rules_cvars.ts";
 import { svEntityGame } from "./entity_game.ts";
 import { prSetDeathmatch } from "../vm/edict.ts";
-import { setPhysicsSoundDefaults } from "./physics.ts";
-import {
-  sv_gameplayfix_maxvelocitylength,
-  sv_gravity,
-  sv_maxvelocity,
-} from "../sim/phys_cvars.ts";
 
-import { svAntilagInit } from "./antilag.ts";
 import type {
   DebugEdict,
   DebugServerView,
 } from "../platform/ports/render_port.ts";
 import type { GameModule } from "../game-api/game_module.ts";
 import { svFatPVS } from "./pvs.ts";
-import {
-  pm_bunnyspeedcap,
-  sv_accelerate,
-  sv_aim,
-  sv_altnoclip,
-  sv_edgefriction,
-  sv_freezenonclients,
-  sv_friction,
-  sv_gameplayfix_bouncedownslopes,
-  sv_gameplayfix_creasevelocity,
-  sv_gameplayfix_elevators,
-  sv_gameplayfix_entityground,
-  sv_gameplayfix_spawnbeforethinks,
-  sv_gameplayfix_tosssplash,
-  sv_idealpitchscale,
-  sv_maxspeed,
-  sv_nostep,
-  sv_predict_waterdrag,
-  sv_sound_land,
-  sv_sound_watersplash,
-  sv_stopspeed,
-  sv_waterfriction,
-} from "../sim/server_cvars.ts";
+import { registerServerCvars } from "../sim/server_cvars.ts";
 
 /**
  * The game module the server runs, or null: svInit's argument. Tests that
@@ -131,35 +102,10 @@ export function svProtocolF(): void {
 /** @see WinQuake/sv_main.c SV_Init */
 export function svInit(game: GameModule | null) {
   svGame.module = game;
-  cvarRegisterVariable(sv_maxvelocity);
-  cvarRegisterVariable(sv_gravity);
-  cvarRegisterVariable(sv_friction);
-  cvarRegisterVariable(sv_edgefriction);
-  cvarRegisterVariable(sv_stopspeed);
-  cvarRegisterVariable(sv_maxspeed);
-  cvarRegisterVariable(sv_accelerate);
-  cvarRegisterVariable(sv_waterfriction);
-  cvarRegisterVariable(sv_predict_waterdrag);
-  cvarRegisterVariable(sv_idealpitchscale);
-  cvarRegisterVariable(sv_aim);
-  svAntilagInit();
-  cvarRegisterVariable(sv_nostep);
-  cvarRegisterVariable(sv_altnoclip); // johnfitz
-  cvarRegisterVariable(sv_freezenonclients);
-  cvarRegisterVariable(sv_gameplayfix_spawnbeforethinks);
-  cvarRegisterVariable(sv_gameplayfix_bouncedownslopes);
-  cvarRegisterVariable(sv_gameplayfix_maxvelocitylength);
-  cvarRegisterVariable(sv_gameplayfix_elevators);
-  cvarRegisterVariable(sv_gameplayfix_entityground);
-  cvarRegisterVariable(sv_gameplayfix_creasevelocity);
-  cvarRegisterVariable(pm_bunnyspeedcap);
-  cvarRegisterVariable(sv_gameplayfix_tosssplash);
-  setPhysicsSoundDefaults(svGame.module);
+  registerServerCvars(game !== null ? game.manifest.physicsSounds : null);
   // pmove's box hull, which the driver's box physents trace against. The
   // client builds its own in prediction's init, but a server Worker has none.
   pmoveInit();
-  cvarRegisterVariable(sv_sound_watersplash);
-  cvarRegisterVariable(sv_sound_land);
   cmdAddCommand("sv_protocol", svProtocolF); //johnfitz (QuakeSpasm SV_Init)
   prSetDeathmatch(deathmatch);
 

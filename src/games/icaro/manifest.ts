@@ -18,4 +18,8 @@ export const icaroManifest: GameManifest = {
   defaultCfg,
   progs: { headerCrc: PROGHEADER_CRC, checkextensionCvar: pr_checkextension },
   commands: ["give"],
+  physicsSounds: {
+    landSound: null,
+    splashSound: null,
+  },
 };

@@ -16,4 +16,8 @@ export const quakeManifest: GameManifest = {
   progs: { headerCrc: PROGHEADER_CRC, checkextensionCvar: pr_checkextension },
   // give writes Quake's item bits, which stay in the game (game.ts svGiveF)
   commands: ["give"],
+  physicsSounds: {
+    landSound: "demon/dland2.wav",
+    splashSound: "misc/h2ohit1.wav",
+  },
 };

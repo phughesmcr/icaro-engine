@@ -17,11 +17,8 @@ import {
 import { wireClient, wireInput } from "../../src/wire/client.ts";
 import type { InWebMenuPort } from "../../src/platform/ports/in_web_port.ts";
 import { audioOutputPorts } from "../../src/audio/output.ts";
-import {
-  type ClientPorts,
-  noClientPorts,
-  wireServerPorts,
-} from "../../src/wire/server.ts";
+import { type ClientPorts, noClientPorts } from "../../src/wire/host.ts";
+import { wirePagePorts } from "../../src/wire/page.ts";
 import { clrGiveUp } from "../../src/client/net/reconnect.ts";
 import { netSetBrowserTransports } from "../../src/net/transports.ts";
 import { wsTransport } from "../../src/platform/browser/net/websocket.ts";
@@ -52,7 +49,7 @@ export function composeHeadless(
   menuPorts: MenuPorts | null,
 ): ClientHost {
   // The menu is the caller's, as the game is: without it, the defaults
-  wireServerPorts({
+  wirePagePorts({
     ...noClientPorts,
     ...menuPorts,
     giveUpReconnect: clrGiveUp,

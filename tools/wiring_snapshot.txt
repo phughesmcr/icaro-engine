@@ -66,8 +66,8 @@ inputDriver.setAgentDriven: platform/browser/web_input#inSetAgentDriven
 inputDriver.touchExitFullscreen: platform/browser/touch/touch#touchExitFullscreen
 inputDriver.touchMenuShown: platform/browser/touch/touch#touchMenuShown
 inputDriver.turnstileCancel: platform/browser/turnstile#turnstileCancel
-netPort.sv: server/state#sv
-netPort.svs: server/state#svs
+netPort.sv: default
+netPort.svs: default
 netPort.conPrintf: console/print#conPrintf
 netPort.conDPrintf: console/print#conDPrintf
 netPort.szClear: net/sizebuf#szClear
@@ -86,57 +86,52 @@ netPort.clearReturnOnError: ui/menu/join#mClearReturnOnError
 netPort.connectionError: ui/menu/join#mConnectionError
 netPort.openMainMenu: ui/menu/join#mOpenMainMenu
 netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
-progsDeps.sv: server/state#sv
-progsDeps.svs: server/state#svs
+progsDeps.sv: default
+progsDeps.svs: default
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
-edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
-edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
-edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
-edictDeps.localServerCommand: host/local_server#localServerCommand
-svMainDeps.hostClearMemory: host/startup#hostClearMemory
-svMainDeps.dedicated: inline 99fce07d
+edictDeps.svReserveSignonSpace: default
+edictDeps.pfSpawnFallback: default
+edictDeps.svParseEffectKey: default
+edictDeps.localServerCommand: inline 4129a958
+svMainDeps.hostClearMemory: default
+svMainDeps.dedicated: default
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-hostServerCmds.active: server/commands/client#svActive
-hostServerCmds.status: server/commands/client#svStatusF
-hostServerCmds.name: server/commands/client#svNameF
-hostServerCmds.pause: server/commands/client#svPauseF
-hostServerCmds.rate: server/commands/client#svRateF
-hostServerCmds.color: server/commands/client#svColorF
-hostServerCmds.ping: server/commands/client#svPingF
-hostServerCmds.kick: server/commands/client#svKickF
-hostServerCmds.kill: server/commands/cheats#svKillF
-hostServerCmds.god: server/commands/cheats#svGodF
-hostServerCmds.notarget: server/commands/cheats#svNotargetF
-hostServerCmds.fly: server/commands/cheats#svFlyF
-hostServerCmds.noclip: server/commands/cheats#svNoclipF
-hostServerCmds.setpos: server/commands/cheats#svSetPosF
-hostServerCmds.say: server/commands/chat#svSay
-hostServerCmds.tell: server/commands/chat#svTellF
-hostServerCmds.mapName: server/commands/level#svMapName
-hostServerCmds.map: server/commands/level#svMapSpawn
-hostServerCmds.changelevel: server/commands/level#svChangelevelF
-hostServerCmds.restart: server/commands/level#svRestartF
-hostServerCmds.autoloading: server/commands/save#svAutoloading
-hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
-hostServerCmds.savegame: server/commands/save#svSavegameF
-hostServerCmds.load: server/commands/save#svLoadSave
-hostServerCmds.viewthing: server/commands/viewthing#svViewthingFrame
-hostServerState.server.init: server/host#svHostInit
-hostServerState.server.allocClients: server/host#svAllocClients
-hostServerState.server.initCommands: server/commands/register#svInitCommands
-hostServerState.server.addGameCommands: server/commands/register#svAddGameCommands
-hostServerState.server.active: server/commands/client#svActive
-hostServerState.server.shutdown: server/host#svShutdownServer
-serverCmdDeps.localClient: host/local_player#localClient
-serverCmdDeps.setNoclipAnglehack: inline 78beb695
-playerDeps.svDropClient: server/client_drop#svDropClient
-playerDeps.localClient: host/local_player#localClient
-serverFrameDeps.localClient: host/local_player#localClient
-serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
-autosaveDeps.localClient: host/local_player#localClient
-monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
+hostServerCmds.active: inline d9ebcae4
+hostServerCmds.status: default
+hostServerCmds.name: default
+hostServerCmds.pause: default
+hostServerCmds.rate: default
+hostServerCmds.color: default
+hostServerCmds.ping: default
+hostServerCmds.kick: default
+hostServerCmds.kill: default
+hostServerCmds.god: default
+hostServerCmds.notarget: default
+hostServerCmds.fly: default
+hostServerCmds.noclip: default
+hostServerCmds.setpos: default
+hostServerCmds.say: default
+hostServerCmds.tell: default
+hostServerCmds.mapName: default
+hostServerCmds.map: default
+hostServerCmds.changelevel: inline ca53ee39
+hostServerCmds.restart: inline e6742b95
+hostServerCmds.autoloading: inline d9ebcae4
+hostServerCmds.invalidateSave: inline 0f2d4a50
+hostServerCmds.savegame: inline 240b7d9b
+hostServerCmds.load: inline dd8f7746
+hostServerCmds.viewthing: inline d4466450
+hostServerState.server: host/page_server#pageServer
+serverCmdDeps.localClient: default
+serverCmdDeps.setNoclipAnglehack: default
+playerDeps.svDropClient: default
+playerDeps.localClient: default
+serverFrameDeps.localClient: default
+serverFrameDeps.checkAutosave: default
+autosaveDeps.localClient: default
+monsterMoveDeps.pfChangeyaw: default
 worldDeps.edHasTouch: vm/handlers#edHasTouch
 worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
@@ -144,8 +139,8 @@ worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
 worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
-localServerDeps.sv: server/state#sv
-localServerDeps.svs: server/state#svs
+localServerDeps.sv: default
+localServerDeps.svs: default
 bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
@@ -198,7 +193,7 @@ hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_write#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_write#msgWriteString
 hostHiddenPort.svcPrint: default
-hostHiddenPort.svs: server/state#svs
+hostHiddenPort.svs: default
 hostHiddenPort.tellJoiners: default
 hostHiddenPort.dynresResetTiming: util/dynres#dynresResetTiming
 hostHiddenPort.dynresState: render/dynamic_resolution#dynresState
@@ -271,7 +266,7 @@ vidXR.xrSetupFrusta: platform/browser/webxr#xrSetupFrusta
 vidXRHudGetter: render/draw2d_pass#rDraw2DXRHud
 rBound.rFrame: client/frame#clFrame
 rBound.rWorld: client/frame#clWorld
-rBound.rDebugserver: server/server_init#svDebugServerView
+rBound.rDebugserver: default
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -427,10 +422,10 @@ hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
 hostServerCmds.viewthing: server/commands/viewthing#svViewthingFrame
-hostServerState.server.init: server/host#svHostInit
+hostServerState.server.init: inline 270543b3
 hostServerState.server.allocClients: server/host#svAllocClients
 hostServerState.server.initCommands: server/commands/register#svInitCommands
-hostServerState.server.addGameCommands: server/commands/register#svAddGameCommands
+hostServerState.server.addGameCommands: inline 404c76dc
 hostServerState.server.active: server/commands/client#svActive
 hostServerState.server.shutdown: server/host#svShutdownServer
 serverCmdDeps.localClient: host/local_player#localClient
@@ -702,10 +697,10 @@ hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
 hostServerCmds.viewthing: server/commands/viewthing#svViewthingFrame
-hostServerState.server.init: server/host#svHostInit
+hostServerState.server.init: inline 270543b3
 hostServerState.server.allocClients: server/host#svAllocClients
 hostServerState.server.initCommands: server/commands/register#svInitCommands
-hostServerState.server.addGameCommands: server/commands/register#svAddGameCommands
+hostServerState.server.addGameCommands: inline 404c76dc
 hostServerState.server.active: server/commands/client#svActive
 hostServerState.server.shutdown: server/host#svShutdownServer
 serverCmdDeps.localClient: host/local_player#localClient
@@ -920,8 +915,8 @@ inputDriver.setAgentDriven: platform/browser/web_input#inSetAgentDriven
 inputDriver.touchExitFullscreen: platform/browser/touch/touch#touchExitFullscreen
 inputDriver.touchMenuShown: platform/browser/touch/touch#touchMenuShown
 inputDriver.turnstileCancel: default
-netPort.sv: server/state#sv
-netPort.svs: server/state#svs
+netPort.sv: default
+netPort.svs: default
 netPort.conPrintf: console/print#conPrintf
 netPort.conDPrintf: console/print#conDPrintf
 netPort.szClear: net/sizebuf#szClear
@@ -940,57 +935,52 @@ netPort.clearReturnOnError: default
 netPort.connectionError: default
 netPort.openMainMenu: default
 netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
-progsDeps.sv: server/state#sv
-progsDeps.svs: server/state#svs
+progsDeps.sv: default
+progsDeps.svs: default
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
-edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
-edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
-edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
-edictDeps.localServerCommand: host/local_server#localServerCommand
-svMainDeps.hostClearMemory: host/startup#hostClearMemory
-svMainDeps.dedicated: inline 99fce07d
+edictDeps.svReserveSignonSpace: default
+edictDeps.pfSpawnFallback: default
+edictDeps.svParseEffectKey: default
+edictDeps.localServerCommand: inline 4129a958
+svMainDeps.hostClearMemory: default
+svMainDeps.dedicated: default
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-hostServerCmds.active: server/commands/client#svActive
-hostServerCmds.status: server/commands/client#svStatusF
-hostServerCmds.name: server/commands/client#svNameF
-hostServerCmds.pause: server/commands/client#svPauseF
-hostServerCmds.rate: server/commands/client#svRateF
-hostServerCmds.color: server/commands/client#svColorF
-hostServerCmds.ping: server/commands/client#svPingF
-hostServerCmds.kick: server/commands/client#svKickF
-hostServerCmds.kill: server/commands/cheats#svKillF
-hostServerCmds.god: server/commands/cheats#svGodF
-hostServerCmds.notarget: server/commands/cheats#svNotargetF
-hostServerCmds.fly: server/commands/cheats#svFlyF
-hostServerCmds.noclip: server/commands/cheats#svNoclipF
-hostServerCmds.setpos: server/commands/cheats#svSetPosF
-hostServerCmds.say: server/commands/chat#svSay
-hostServerCmds.tell: server/commands/chat#svTellF
-hostServerCmds.mapName: server/commands/level#svMapName
-hostServerCmds.map: server/commands/level#svMapSpawn
-hostServerCmds.changelevel: server/commands/level#svChangelevelF
-hostServerCmds.restart: server/commands/level#svRestartF
-hostServerCmds.autoloading: server/commands/save#svAutoloading
-hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
-hostServerCmds.savegame: server/commands/save#svSavegameF
-hostServerCmds.load: server/commands/save#svLoadSave
-hostServerCmds.viewthing: server/commands/viewthing#svViewthingFrame
-hostServerState.server.init: server/host#svHostInit
-hostServerState.server.allocClients: server/host#svAllocClients
-hostServerState.server.initCommands: server/commands/register#svInitCommands
-hostServerState.server.addGameCommands: server/commands/register#svAddGameCommands
-hostServerState.server.active: server/commands/client#svActive
-hostServerState.server.shutdown: server/host#svShutdownServer
-serverCmdDeps.localClient: host/local_player#localClient
-serverCmdDeps.setNoclipAnglehack: inline 78beb695
-playerDeps.svDropClient: server/client_drop#svDropClient
-playerDeps.localClient: host/local_player#localClient
-serverFrameDeps.localClient: host/local_player#localClient
-serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
-autosaveDeps.localClient: host/local_player#localClient
-monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
+hostServerCmds.active: inline d9ebcae4
+hostServerCmds.status: default
+hostServerCmds.name: default
+hostServerCmds.pause: default
+hostServerCmds.rate: default
+hostServerCmds.color: default
+hostServerCmds.ping: default
+hostServerCmds.kick: default
+hostServerCmds.kill: default
+hostServerCmds.god: default
+hostServerCmds.notarget: default
+hostServerCmds.fly: default
+hostServerCmds.noclip: default
+hostServerCmds.setpos: default
+hostServerCmds.say: default
+hostServerCmds.tell: default
+hostServerCmds.mapName: default
+hostServerCmds.map: default
+hostServerCmds.changelevel: inline ca53ee39
+hostServerCmds.restart: inline e6742b95
+hostServerCmds.autoloading: inline d9ebcae4
+hostServerCmds.invalidateSave: inline 0f2d4a50
+hostServerCmds.savegame: inline 240b7d9b
+hostServerCmds.load: inline dd8f7746
+hostServerCmds.viewthing: inline d4466450
+hostServerState.server: host/page_server#pageServer
+serverCmdDeps.localClient: default
+serverCmdDeps.setNoclipAnglehack: default
+playerDeps.svDropClient: default
+playerDeps.localClient: default
+serverFrameDeps.localClient: default
+serverFrameDeps.checkAutosave: default
+autosaveDeps.localClient: default
+monsterMoveDeps.pfChangeyaw: default
 worldDeps.edHasTouch: vm/handlers#edHasTouch
 worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
@@ -998,8 +988,8 @@ worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
 worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
-localServerDeps.sv: server/state#sv
-localServerDeps.svs: server/state#svs
+localServerDeps.sv: default
+localServerDeps.svs: default
 bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
@@ -1052,7 +1042,7 @@ hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_write#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_write#msgWriteString
 hostHiddenPort.svcPrint: default
-hostHiddenPort.svs: server/state#svs
+hostHiddenPort.svs: default
 hostHiddenPort.tellJoiners: default
 hostHiddenPort.dynresResetTiming: default
 hostHiddenPort.dynresState: default
@@ -1195,8 +1185,8 @@ inputDriver.setAgentDriven: platform/browser/web_input#inSetAgentDriven
 inputDriver.touchExitFullscreen: platform/browser/touch/touch#touchExitFullscreen
 inputDriver.touchMenuShown: platform/browser/touch/touch#touchMenuShown
 inputDriver.turnstileCancel: default
-netPort.sv: server/state#sv
-netPort.svs: server/state#svs
+netPort.sv: default
+netPort.svs: default
 netPort.conPrintf: console/print#conPrintf
 netPort.conDPrintf: console/print#conDPrintf
 netPort.szClear: net/sizebuf#szClear
@@ -1215,57 +1205,52 @@ netPort.clearReturnOnError: ui/menu/join#mClearReturnOnError
 netPort.connectionError: ui/menu/join#mConnectionError
 netPort.openMainMenu: ui/menu/join#mOpenMainMenu
 netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
-progsDeps.sv: server/state#sv
-progsDeps.svs: server/state#svs
+progsDeps.sv: default
+progsDeps.svs: default
 progsDeps.hostError: host/abort#hostError
 edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
-edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
-edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
-edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
-edictDeps.localServerCommand: host/local_server#localServerCommand
-svMainDeps.hostClearMemory: host/startup#hostClearMemory
-svMainDeps.dedicated: inline 99fce07d
+edictDeps.svReserveSignonSpace: default
+edictDeps.pfSpawnFallback: default
+edictDeps.svParseEffectKey: default
+edictDeps.localServerCommand: inline 4129a958
+svMainDeps.hostClearMemory: default
+svMainDeps.dedicated: default
 hostCmdDeps.hostShutdown: host/startup#hostShutdown
 hostCmdDeps.hostShutdownServer: host/abort#hostShutdownServer
-hostServerCmds.active: server/commands/client#svActive
-hostServerCmds.status: server/commands/client#svStatusF
-hostServerCmds.name: server/commands/client#svNameF
-hostServerCmds.pause: server/commands/client#svPauseF
-hostServerCmds.rate: server/commands/client#svRateF
-hostServerCmds.color: server/commands/client#svColorF
-hostServerCmds.ping: server/commands/client#svPingF
-hostServerCmds.kick: server/commands/client#svKickF
-hostServerCmds.kill: server/commands/cheats#svKillF
-hostServerCmds.god: server/commands/cheats#svGodF
-hostServerCmds.notarget: server/commands/cheats#svNotargetF
-hostServerCmds.fly: server/commands/cheats#svFlyF
-hostServerCmds.noclip: server/commands/cheats#svNoclipF
-hostServerCmds.setpos: server/commands/cheats#svSetPosF
-hostServerCmds.say: server/commands/chat#svSay
-hostServerCmds.tell: server/commands/chat#svTellF
-hostServerCmds.mapName: server/commands/level#svMapName
-hostServerCmds.map: server/commands/level#svMapSpawn
-hostServerCmds.changelevel: server/commands/level#svChangelevelF
-hostServerCmds.restart: server/commands/level#svRestartF
-hostServerCmds.autoloading: server/commands/save#svAutoloading
-hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
-hostServerCmds.savegame: server/commands/save#svSavegameF
-hostServerCmds.load: server/commands/save#svLoadSave
-hostServerCmds.viewthing: server/commands/viewthing#svViewthingFrame
-hostServerState.server.init: server/host#svHostInit
-hostServerState.server.allocClients: server/host#svAllocClients
-hostServerState.server.initCommands: server/commands/register#svInitCommands
-hostServerState.server.addGameCommands: server/commands/register#svAddGameCommands
-hostServerState.server.active: server/commands/client#svActive
-hostServerState.server.shutdown: server/host#svShutdownServer
-serverCmdDeps.localClient: host/local_player#localClient
-serverCmdDeps.setNoclipAnglehack: inline 78beb695
-playerDeps.svDropClient: server/client_drop#svDropClient
-playerDeps.localClient: host/local_player#localClient
-serverFrameDeps.localClient: host/local_player#localClient
-serverFrameDeps.checkAutosave: server/autosave#hostCheckAutosave
-autosaveDeps.localClient: host/local_player#localClient
-monsterMoveDeps.pfChangeyaw: server/builtins/server_builtins#pfChangeyaw
+hostServerCmds.active: inline d9ebcae4
+hostServerCmds.status: default
+hostServerCmds.name: default
+hostServerCmds.pause: default
+hostServerCmds.rate: default
+hostServerCmds.color: default
+hostServerCmds.ping: default
+hostServerCmds.kick: default
+hostServerCmds.kill: default
+hostServerCmds.god: default
+hostServerCmds.notarget: default
+hostServerCmds.fly: default
+hostServerCmds.noclip: default
+hostServerCmds.setpos: default
+hostServerCmds.say: default
+hostServerCmds.tell: default
+hostServerCmds.mapName: default
+hostServerCmds.map: default
+hostServerCmds.changelevel: inline ca53ee39
+hostServerCmds.restart: inline e6742b95
+hostServerCmds.autoloading: inline d9ebcae4
+hostServerCmds.invalidateSave: inline 0f2d4a50
+hostServerCmds.savegame: inline 240b7d9b
+hostServerCmds.load: inline dd8f7746
+hostServerCmds.viewthing: inline d4466450
+hostServerState.server: host/page_server#pageServer
+serverCmdDeps.localClient: default
+serverCmdDeps.setNoclipAnglehack: default
+playerDeps.svDropClient: default
+playerDeps.localClient: default
+serverFrameDeps.localClient: default
+serverFrameDeps.checkAutosave: default
+autosaveDeps.localClient: default
+monsterMoveDeps.pfChangeyaw: default
 worldDeps.edHasTouch: vm/handlers#edHasTouch
 worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
@@ -1273,8 +1258,8 @@ worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
 worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
-localServerDeps.sv: server/state#sv
-localServerDeps.svs: server/state#svs
+localServerDeps.sv: default
+localServerDeps.svs: default
 bspExternalDeps.server.name: ""
 aliasDeps.modelAssets: inline 8ab02840
 svGame.module: default
@@ -1327,7 +1312,7 @@ hostHiddenPort.conPrintf: console/console#conPrintf
 hostHiddenPort.msgWriteByte: net/msg_write#msgWriteByte
 hostHiddenPort.msgWriteString: net/msg_write#msgWriteString
 hostHiddenPort.svcPrint: default
-hostHiddenPort.svs: server/state#svs
+hostHiddenPort.svs: default
 hostHiddenPort.tellJoiners: default
 hostHiddenPort.dynresResetTiming: default
 hostHiddenPort.dynresState: default

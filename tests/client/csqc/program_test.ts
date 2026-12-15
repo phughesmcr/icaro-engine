@@ -154,7 +154,9 @@ import {
   prExtfields,
   prLoadProgs,
 } from "../../../src/vm/edict.ts";
+import { hostEnableCsqcF } from "../../../src/server/commands/cheats.ts";
 import { prInitBuiltins } from "../../../src/server/builtins/server_builtins.ts";
+import { progsDeps, progsInstall } from "../../../src/vm/progs.ts";
 import { edBlock, prProfile, prSetStringsData } from "../../../src/vm/progs.ts";
 import { comAddVirtualFile, comLoadFile } from "../../../src/fs/game_files.ts";
 import {
@@ -3586,6 +3588,13 @@ Deno.test("csqc consoles: con_printf makes one, con_getset reads it, and a click
 
 Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a sendevent round trip over the real writers and readers", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
+  // This realm's server is the test's: the server's handler and the VM's
+  // server, where the page wired its own
+  const registered = cmdFindCommand("enablecsqc")!;
+  const pageHandler = registered.fn;
+  registered.fn = hostEnableCsqcF;
+  const pageProgs = { ...progsDeps };
+  progsInstall({ ...pageProgs, sv, svs });
   const saved = [cls.state, cls.signon, cls.demoplayback];
   cls.state = ca_connected;
   cls.demoplayback = false;
@@ -3671,6 +3680,8 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
       );
     });
   } finally {
+    registered.fn = pageHandler;
+    progsInstall(pageProgs);
     [cls.state, cls.signon, cls.demoplayback] = saved;
   }
 });
