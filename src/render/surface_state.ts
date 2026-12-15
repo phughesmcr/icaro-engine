@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import { rState } from "./render_state.ts";
-import type { MLeaf, Model, MSurface, Texture } from "../sim/model/types.ts";
+import type { MSurface, Texture } from "../sim/model/types.ts";
 import type { SkySurface } from "./definitions.ts";
 
 /** A cached water or sky geometry (emitWaterPolysQuake, emitSkyPolysQuake). */
@@ -128,24 +128,4 @@ let _batchBuildId = 0;
 /** The batch key of t (rCollectWorldBatchGroups, rCollectWaterBatchGroups). */
 export function rBatchTextureId(t: BatchTexture): number {
   return t._buildId || (t._buildId = ++_batchBuildId);
-}
-
-// leaf -> its index in the model, for rCollectWorldBatchGroups
-export const _leafNumbers = new Map<MLeaf, number>();
-
-/** Fills _leafNumbers for worldmodel (and rSurfaceOrder). */
-export function rNumberLeaves(worldmodel: Model): void {
-  _leafNumbers.clear();
-  for (let i = 1; i <= worldmodel.numleafs; i++) {
-    _leafNumbers.set(worldmodel.leafs![i], i);
-  }
-}
-
-/**
- * WorldSurfaceData.order of the surface numbered k that lies in leaves: the
- * number of the first leaf (rBuildWorldMeshes lists them in leaf order) times
- * 2^24, plus k.
- */
-export function rSurfaceOrder(leaves: MLeaf[], k: number): number {
-  return (_leafNumbers.get(leaves[0]) ?? 0) * 16777216 + k;
 }

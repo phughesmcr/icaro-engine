@@ -1,16 +1,18 @@
-// Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c
+// Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c; QuakeSpasm Quake/gl_warp.c
 // The world's Quake side at map load (stage 6 PR 3c,
 // docs/design/stage-6-contracts.md, "The world, written at map load"):
 // buildSurfaceDisplayList turns each face into a GLPoly, and worldDescBuild
-// writes the world model's solid surfaces as the WorldDesc the backend builds
-// its batches from (world_meshes.ts rBuildWorldMeshes): drawGLPoly's triangle list
-// (rFillPolyArrays), the light styles, the lightmap page and the leaf order.
+// writes the world model's solid surfaces and liquids as the WorldDesc the
+// backend builds its world and water batches from (SceneResources.loadWorld):
+// drawGLPoly's triangle list (rFillPolyArrays) or the warp polygons'
+// (rFillWarpArrays), the light styles, the lightmap page and the leaf order.
 // No three.js.
 
 import type { MLeaf, Model, MSurface } from "../../sim/model/types.ts";
 import {
   GLPoly,
   SURF_DRAWSKY,
+  SURF_DRAWTILED,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
@@ -20,6 +22,7 @@ import { CONTENTS_SOLID, MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
 import { dotProduct, vectorNormalize } from "../../sim/mathlib.ts";
 import {
   WORLD_SURF_SKY,
+  WORLD_SURF_TILED,
   WORLD_SURF_UNDERWATER,
   WORLD_SURF_WATER,
   type WorldDesc,
@@ -266,8 +269,9 @@ export function rFillLightStyles(
 /**
  * The WorldDesc of a loaded map's world model, after buildSurfaceDisplayList
  * and glCreateSurfaceLightmap have run on its surfaces. Every surface has a
- * row; one the world batches don't draw (sky, liquid, no texture, no polygon
- * or fewer than 3 vertices) has no vertices. Allocates, once a map.
+ * row; one nothing draws from it (sky, no texture, no polygon or fewer than 3
+ * vertices) has no vertices. A liquid's are its warp polygons'
+ * (rFillWarpArrays), with normals of 0. Allocates, once a map.
  */
 export function worldDescBuild(model: Model): WorldDesc {
   const surfaces = model.surfaces!; // a loaded map has surfaces
@@ -311,13 +315,18 @@ export function worldDescBuild(model: Model): WorldDesc {
     if ((surf.flags & SURF_DRAWSKY) !== 0) f |= WORLD_SURF_SKY;
     if ((surf.flags & SURF_DRAWTURB) !== 0) f |= WORLD_SURF_WATER;
     if ((surf.flags & SURF_UNDERWATER) !== 0) f |= WORLD_SURF_UNDERWATER;
+    if ((surf.flags & SURF_DRAWTILED) !== 0) f |= WORLD_SURF_TILED;
     flags[k] = f;
-    if ((f & (WORLD_SURF_SKY | WORLD_SURF_WATER)) !== 0) continue;
+    if ((f & WORLD_SURF_SKY) !== 0) continue;
     const p = surf.polys;
-    if (p === null || p.numverts < 3) continue; // drawGLPoly draws nothing
+    if (p === null) continue;
     const info = surf.texinfo;
     if (info === null || info === undefined || info.texture === null) continue;
-    vertexCount[k] = (p.numverts - 2) * 3;
+    if ((f & WORLD_SURF_WATER) !== 0) {
+      vertexCount[k] = rWarpVertexCount(surf);
+    } else if (p.numverts >= 3) { // else drawGLPoly draws nothing
+      vertexCount[k] = (p.numverts - 2) * 3;
+    }
     numVerts += vertexCount[k];
   }
 
@@ -331,6 +340,16 @@ export function worldDescBuild(model: Model): WorldDesc {
     if (count === 0) continue;
     const surf = surfaces[k];
     const v = firstVertex[k];
+    rFillLightStyles(surf, lmStyles, v, count);
+    if ((flags[k] & WORLD_SURF_WATER) !== 0) {
+      rFillWarpArrays(
+        surf,
+        position.subarray(v * 3),
+        uv.subarray(v * 2),
+        lmUv.subarray(v * 2),
+      );
+      continue;
+    }
     const n = surfacePlaneNormal(surf);
     rFillPolyArrays(
       surf.polys!, // counted above
@@ -342,7 +361,6 @@ export function worldDescBuild(model: Model): WorldDesc {
       uv.subarray(v * 2),
       lmUv.subarray(v * 2),
     );
-    rFillLightStyles(surf, lmStyles, v, count);
   }
 
   return {
@@ -392,6 +410,93 @@ export function worldDescReleasePolys(model: Model, desc: WorldDesc): void {
   if (surfaces === null) return;
   for (let k = 0; k < desc.numSurfaces; k++) {
     if (desc.vertexCount[k] === 0 || desc.order[k] < 0) continue;
+    // the turb pass still draws a liquid from its polygons (world_surfaces.ts)
+    if ((desc.flags[k] & WORLD_SURF_WATER) !== 0) continue;
     surfaces[k].polys = null;
+  }
+}
+
+/** The vertices of a liquid's warp polygons as a triangle list. */
+export function rWarpVertexCount(surf: MSurface): number {
+  let tris = 0;
+  for (let p: GLPoly | null = surf.polys; p !== null; p = p.next) {
+    if (p.numverts >= 3) tris += p.numverts - 2;
+  }
+  return tris * 3;
+}
+
+/**
+ * Writes a liquid surface's warp polygons (warp.ts subdividePolygon) as
+ * drawGLPoly's non-indexed triangle list, from the start of the arrays:
+ * position, the unwarped s/t that the material's vertex shader turbulates, and
+ * its lightmap coordinates as emitWaterPolysQuake computes them (read only for
+ * a lit liquid). The surface needs a texinfo (worldDescBuild, the brush
+ * liquids check it).
+ * @see QuakeSpasm Quake/gl_warp.c DrawWaterPoly
+ */
+export function rFillWarpArrays(
+  surf: MSurface,
+  positions: Numbers,
+  uvs: Numbers,
+  lmUvs: Numbers | null,
+): void {
+  const info = surf.texinfo;
+  if (info === null) {
+    throw new Error("rFillWarpArrays: surface without a texinfo");
+  }
+  const step = 1 << surf.lmshift;
+  const lm = surf.lmvecs; // a DECOUPLED_LM face's own, from the position
+  const sOffset = info.vecs[0][3] - surf.texturemins[0] +
+    surf.lightS * step + step / 2;
+  const tOffset = info.vecs[1][3] - surf.texturemins[1] +
+    surf.lightT * step + step / 2;
+
+  let v = 0; // output vertex
+  for (let p: GLPoly | null = surf.polys; p !== null; p = p.next) {
+    const numverts = p.numverts;
+    const flat = p.verts instanceof Float32Array;
+    for (let i = 0; i < numverts - 2; i++) {
+      // triangle fan: vertex 0, i+2, i+1 (rFillPolyArrays' winding)
+      for (let c = 0; c < 3; c++) {
+        const vi = c === 0 ? 0 : (c === 1 ? i + 2 : i + 1);
+        let vx, vy, vz, os, ot;
+        if (flat) {
+          const f = p.verts as Float32Array;
+          const o = vi * VERTEXSIZE;
+          vx = f[o];
+          vy = f[o + 1];
+          vz = f[o + 2];
+          os = f[o + 3];
+          ot = f[o + 4];
+        } else {
+          const a = (p.verts as Float32Array[])[vi];
+          vx = a[0];
+          vy = a[1];
+          vz = a[2];
+          os = a[3];
+          ot = a[4];
+        }
+        positions[v * 3] = vx;
+        positions[v * 3 + 1] = vy;
+        positions[v * 3 + 2] = vz;
+        uvs[v * 2] = os;
+        uvs[v * 2 + 1] = ot;
+        if (lmUvs !== null) {
+          // os/ot are the texture's s/t without the vecs[3] offset (warp.ts
+          // subdividePolygon, as in C)
+          const ls = lm == null ?
+            os + sOffset :
+            vx * lm[0][0] + vy * lm[0][1] + vz * lm[0][2] + lm[0][3] +
+            surf.lightS * step + step / 2;
+          const lt = lm == null ?
+            ot + tOffset :
+            vx * lm[1][0] + vy * lm[1][1] + vz * lm[1][2] + lm[1][3] +
+            surf.lightT * step + step / 2;
+          lmUvs[v * 2] = ls / (BLOCK_WIDTH * step);
+          lmUvs[v * 2 + 1] = lt / (BLOCK_HEIGHT * step);
+        }
+        v++;
+      }
+    }
   }
 }

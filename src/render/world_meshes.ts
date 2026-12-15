@@ -26,12 +26,7 @@ import {
   type LightmapTextures,
   type WorldNodeMaterial,
 } from "./materials.ts";
-import {
-  type MLeaf,
-  type Model,
-  type MSurface,
-  type Texture,
-} from "../sim/model/types.ts";
+import { type Model, type MSurface, type Texture } from "../sim/model/types.ts";
 import { rBound } from "./bound.ts";
 import {
   rReadFrameClock,
@@ -40,7 +35,6 @@ import {
 } from "./surface_anim.ts";
 import { rLightStylesAttribute } from "./surface_polys.ts";
 import {
-  _leafNumbers,
   type BatchTexture,
   instanceVisInfo,
   rBatchTextureId,
@@ -68,7 +62,9 @@ import {
 } from "./water.ts";
 import { rTexture } from "./texture_handles.ts";
 import {
+  WORLD_SURF_SKY,
   WORLD_SURF_UNDERWATER,
+  WORLD_SURF_WATER,
   type WorldDesc,
 } from "../platform/ports/scene_port.ts";
 
@@ -174,29 +170,6 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
   worldBatchedMeshes.length = 0;
   worldAnimatedMeshes.length = 0;
 
-  // Build a mapping from surface to ALL leaves that contain it.
-  // A surface is visible if ANY of its containing leaves is visible (PVS).
-  const surfaceToLeaves = new Map<MSurface, MLeaf[]>();
-
-  for (let leafIdx = 1; leafIdx <= worldmodel.numleafs; leafIdx++) {
-    const leaf = worldmodel.leafs![leafIdx]; // a loaded map has leafs
-    if (!leaf) continue;
-    if (leaf.contents === -2) continue; // CONTENTS_SOLID
-
-    if (leaf.firstmarksurface && leaf.nummarksurfaces > 0) {
-      for (let j = 0; j < leaf.nummarksurfaces; j++) {
-        const surf = leaf.firstmarksurface[j];
-        if (!surf) continue;
-
-        if (!surfaceToLeaves.has(surf)) {
-          surfaceToLeaves.set(surf, []);
-        }
-
-        surfaceToLeaves.get(surf)!.push(leaf); // set above
-      }
-    }
-  }
-
   // First pass: collect geometry data per (texture, lightmap)
   const batchGroups = rCollectWorldBatchGroups(worldmodel, desc);
 
@@ -290,7 +263,7 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
   }
 
   // The liquids (a group of their own: see waterGroup)
-  rBuildWaterBatches(worldmodel, surfaceToLeaves);
+  rBuildWaterBatches(worldmodel, desc);
 
   // Batches stay visible until rUpdateWorldVisibility first runs for this map
   _worldBatchVisibleCount = new Uint32Array(worldBatchedMeshes.length);
@@ -541,8 +514,10 @@ export function rCollectWorldBatchGroups(
     (worldmodel.nummodelsurfaces || worldmodel.numsurfaces);
 
   for (let k = surfStart; k < surfEnd; k++) {
-    // the front-end gives no vertices to a sky or liquid surface, nor to
-    // one without a texture or a polygon of 3 vertices (worldDescBuild)
+    // the sky's and the liquids' passes draw them
+    if ((desc.flags[k] & (WORLD_SURF_SKY | WORLD_SURF_WATER)) !== 0) continue;
+    // the front-end gives no vertices to one without a texture or a polygon
+    // of 3 vertices (worldDescBuild)
     const vertCount = desc.vertexCount[k];
     if (vertCount === 0) continue;
     // in no leaf: the PVS never shows it

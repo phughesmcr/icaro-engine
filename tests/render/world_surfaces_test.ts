@@ -1171,25 +1171,32 @@ function waterBatchWorld(count, flagsOf) {
       lightS: 0,
       lightT: 0,
       lightmaptexturenum: 0,
+      styles: new Uint8Array([0, 255, 255, 255]),
     });
   }
+  leaf.firstmarksurface = surfaces;
+  leaf.nummarksurfaces = count;
   const worldmodel = {
     firstmodelsurface: 0,
     nummodelsurfaces: count,
     numsurfaces: count,
     surfaces: surfaces,
+    numleafs: 1,
+    leafs: [null, leaf],
   };
-  const surfaceToLeaves = new Map(surfaces.map((s) => [s, [leaf]]));
-  return { worldmodel, surfaceToLeaves, surfaces, leaf };
+  return { worldmodel, surfaces, leaf };
 }
 
 Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the rest", () => {
-  const { worldmodel, surfaceToLeaves, surfaces } = waterBatchWorld(
+  const { worldmodel, surfaces } = waterBatchWorld(
     6,
     (i) => i === 5 ? 0 : mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
   );
   const groups = [
-    ...gl_water.rCollectWaterBatchGroups(worldmodel, surfaceToLeaves).values(),
+    ...gl_water.rCollectWaterBatchGroups(
+      worldmodel,
+      worldDescBuild(worldmodel),
+    ).values(),
   ];
   assertEqual(groups.length, 2, "one group a liquid texture");
   const water = groups.find((g) => g.texture.name === "*water1");
@@ -1210,7 +1217,7 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
   lit.surfaces[3].lightmaptexturenum = 1;
   const litGroups = gl_water.rCollectWaterBatchGroups(
     lit.worldmodel,
-    lit.surfaceToLeaves,
+    worldDescBuild(lit.worldmodel),
   );
   assertEqual(litGroups.size, 4, "two textures by two lightmap blocks");
   for (const g of litGroups.values()) {
@@ -1242,6 +1249,36 @@ Deno.test("R_WaterSurfaceGeometry uses DrawGLPoly's winding and the unwarped s/t
   const cross = (pos[3] - pos[0]) * (pos[7] - pos[1]) -
     (pos[4] - pos[1]) * (pos[6] - pos[0]);
   assertEqual(cross < 0, true, "this fan's face looks down, as the poly's");
+});
+
+Deno.test("a world liquid's geometry from the WorldDesc is the brush path's", () => {
+  for (
+    const flags of [
+      mod_types.SURF_DRAWTURB,
+      mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
+    ]
+  ) {
+    const { worldmodel, surfaces } = waterBatchWorld(2, () => flags);
+    surfaces[1].lightS = 3;
+    surfaces[1].lightT = 5;
+    surfaces[1].styles = new Uint8Array([2, 7, 255, 255]);
+    const lit = (flags & mod_types.SURF_DRAWTILED) === 0;
+    const desc = worldDescBuild(worldmodel);
+    const names = lit ?
+      ["position", "uv", "uv1", "lmStyles"] :
+      ["position", "uv"];
+    const fromDesc = gl_water.rWorldWaterGeometry(desc, 1, lit);
+    const got = names.map((n) =>
+      Array.from(fromDesc.attributes[n].array).join()
+    );
+    const fromPolys = gl_water.rWaterSurfaceGeometry(surfaces[1], lit);
+    const want = names.map((n) =>
+      Array.from(fromPolys.attributes[n].array).join()
+    );
+    for (let i = 0; i < names.length; i++) {
+      assertEqual(got[i], want[i], names[i] + (lit ? " lit" : " tiled"));
+    }
+  }
 });
 
 Deno.test("world liquids draw as batches whose material follows the alpha cvars", () => {

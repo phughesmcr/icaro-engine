@@ -4,16 +4,19 @@
 import { assertEquals } from "@std/assert";
 import {
   rFillPolyArrays,
+  rFillWarpArrays,
   worldDescBuild,
   worldDescReleasePolys,
 } from "../../../src/render/frontend/world_desc.ts";
 import {
   WORLD_SURF_SKY,
+  WORLD_SURF_TILED,
   WORLD_SURF_UNDERWATER,
   WORLD_SURF_WATER,
 } from "../../../src/platform/ports/scene_port.ts";
 import {
   SURF_DRAWSKY,
+  SURF_DRAWTILED,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
@@ -34,7 +37,14 @@ function surface(over: Record<string, any> = {}) {
     flags: 0,
     polys: poly(4, 0),
     plane: { normal: new Float32Array([0, 0.6, 0.8]) },
-    texinfo: { texture: { name: "wall" } },
+    texinfo: {
+      texture: { name: "wall" },
+      vecs: [[1, 0, 0, 0], [0, 1, 0, 0]],
+    },
+    texturemins: [0, 0],
+    lightS: 0,
+    lightT: 0,
+    lmshift: 4,
     lightmaptexturenum: 2,
     styles: new Uint8Array([0, 5, 255, 9]),
     ...over,
@@ -91,17 +101,20 @@ Deno.test("worldDescBuild gives the solid surfaces drawGLPoly's triangle list", 
   assertEquals(Array.from(desc.lmPage), [2, 2]);
 });
 
-Deno.test("worldDescBuild gives no vertices to what the world batches don't draw", () => {
+Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () => {
+  const turb = { ...poly(4, 0), next: poly(3, 50) }; // two warp polygons
   const surfaces = [
     surface({ flags: SURF_DRAWSKY }),
-    surface({ flags: SURF_DRAWTURB }),
+    surface({ flags: SURF_DRAWTURB, polys: turb }),
     surface({ texinfo: { texture: null } }),
     surface({ polys: null }),
     surface({ polys: poly(1, 0) }), // fewer than 3: no triangle
     surface({ flags: SURF_UNDERWATER, plane: null }),
+    surface({ flags: SURF_DRAWTURB | SURF_DRAWTILED }),
+    surface({ flags: SURF_DRAWTURB, texinfo: { texture: null } }),
   ];
   const desc = worldDescBuild(model(surfaces));
-  assertEquals(Array.from(desc.vertexCount), [0, 0, 0, 0, 0, 6]);
+  assertEquals(Array.from(desc.vertexCount), [0, 9, 0, 0, 0, 6, 6, 0]);
   assertEquals(Array.from(desc.flags), [
     WORLD_SURF_SKY,
     WORLD_SURF_WATER,
@@ -109,10 +122,24 @@ Deno.test("worldDescBuild gives no vertices to what the world batches don't draw
     0,
     0,
     WORLD_SURF_UNDERWATER,
+    WORLD_SURF_WATER | WORLD_SURF_TILED,
+    WORLD_SURF_WATER,
   ]);
-  assertEquals(desc.numVerts, 6);
-  // no plane: the normal drawGLPoly defaults to
-  assertEquals(Array.from(desc.normal.subarray(0, 3)), [0, 0, 1]);
+  assertEquals(desc.numVerts, 21);
+  // a liquid's normals are 0; no plane: the normal drawGLPoly defaults to
+  assertEquals(
+    Array.from(desc.normal.subarray(0, 27)).every((n) => n === 0),
+    true,
+  );
+  assertEquals(Array.from(desc.normal.subarray(27, 30)), [0, 0, 1]);
+  // the liquid's warp vertices, both polygons, as rFillWarpArrays writes them
+  const pos = new Float32Array(27);
+  const uv = new Float32Array(18);
+  const lm = new Float32Array(18);
+  rFillWarpArrays(surfaces[1], pos, uv, lm);
+  assertEquals(Array.from(desc.position.subarray(0, 27)), Array.from(pos));
+  assertEquals(Array.from(desc.uv.subarray(0, 18)), Array.from(uv));
+  assertEquals(Array.from(desc.lmUv.subarray(0, 18)), Array.from(lm));
 });
 
 Deno.test("worldDescBuild orders each surface by the first leaf that lists it", () => {
