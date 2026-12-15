@@ -25,7 +25,6 @@ import {
   rPostprocessWarpDone,
   rPostprocessWarped,
 } from "./post_process.ts";
-import { threeTables } from "./scene_tables.ts";
 import { vidState } from "../platform/vid_state.ts";
 import type { ScreenWarpMaterial } from "./materials.ts";
 
@@ -65,6 +64,20 @@ function rWaterWarpEnabled(value: number): boolean {
   return value !== 0 && value <= 1;
 }
 
+// Whether the waiting view is under a liquid: its record is filled for the
+// next view before this one is presented
+let _underLiquid = false;
+
+/** A screen view begins (rGammaBeginView): keeps whether it is under a liquid. */
+export function rWarpBeginView(underLiquid: boolean): void {
+  _underLiquid = underLiquid;
+}
+
+/** Whether the view rWarpBeginView was last given is to be warped. */
+export function rWarpWanted(): boolean {
+  return rWaterWarpActive(r_waterwarp.value, _underLiquid, false);
+}
+
 function rWarpCreate(): ScreenWarpMaterial {
   const scene = new THREE.Scene();
   const material = glCreateScreenWarpMaterial(WARP_AMP);
@@ -98,13 +111,12 @@ export function rWarpWarmupMesh(): THREE.Mesh {
 
 /**
  * Called by the renderer's endFrame, after the view is drawn. Warps the 3D
- * view rendered this frame when rWaterWarpActive says so. time is cl.time, as
- * in Ironwail R_WarpScaleView, and forceunderwater is cl.forceunderwater. The
- * view is in post_process.ts's target (none in WebXR, whose stereo view has
+ * view rendered this frame when rWarpWanted says so. time is cl.time, as
+ * in Ironwail R_WarpScaleView. The view is in post_process.ts's target (none in WebXR, whose stereo view has
  * no single viewport to warp). The warp is drawn to the canvas when it is the
  * last pass (rGammaPassOnlyCopies), else into a second target for rGammaCorrect.
  */
-export function rWarpScreen(time: number, forceunderwater: boolean): void {
+export function rWarpScreen(time: number): void {
   if (vidState.renderer === null) {
     return;
   }
@@ -113,13 +125,7 @@ export function rWarpScreen(time: number, forceunderwater: boolean): void {
     return;
   }
 
-  if (
-    rWaterWarpActive(
-      r_waterwarp.value,
-      threeTables.view.inLiquid,
-      forceunderwater,
-    ) === false
-  ) {
+  if (rWarpWanted() === false) {
     return;
   }
 
