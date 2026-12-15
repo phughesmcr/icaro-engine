@@ -999,7 +999,7 @@ export class AliasHdr {
   poseverts: number | Uint8Array[] = 0;
   // One Uint8Array per pose, four bytes per vertex in display-list order
   // (v[3], lightnormalindex; POSEVERT_MISSING in the last for a vertex the
-  // pose lacks), which glMakeAliasModelDisplayLists fills from poseverts.
+  // pose lacks), which the front-end's aliasMakeDisplayLists fills from poseverts.
   // Not objects: a model's vertexes as {v: [x, y, z], lightnormalindex}
   // were 70 bytes each, about 20 MB on lq_e1m1.
   /** Per-pose packed 4-byte vertex streams in display-list order. */

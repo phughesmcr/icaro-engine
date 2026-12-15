@@ -48,9 +48,8 @@ const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
-const { rAliasMeshNew, rMesh } = await import(
-  "../../src/render/mesh_handles.ts"
-);
+const { rMesh } = await import("../../src/render/mesh_handles.ts");
+const { withMdlMesh } = await import("../support/alias_mesh.ts");
 await import("../support/model_bind.ts");
 await import("../support/server_calls.ts");
 
@@ -76,7 +75,7 @@ function buildHeader() {
     scaleOrigin: [0, 0, 0],
     mesh: -1,
   };
-  rAliasMeshNew(hdr); // as glMakeAliasModelDisplayLists does
+  withMdlMesh(hdr); // as the front-end's aliasMakeDisplayLists does
   return hdr;
 }
 
@@ -171,7 +170,7 @@ function buildHeaderGlAliasIndex() {
     scaleOrigin: [0, 0, 0],
     mesh: -1,
   };
-  rAliasMeshNew(hdr);
+  withMdlMesh(hdr);
   return hdr;
 }
 
