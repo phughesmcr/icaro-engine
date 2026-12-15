@@ -36,7 +36,6 @@ import {
 } from "./post_process.ts";
 import { rBound } from "./bound.ts";
 import { threeTables } from "./scene_tables.ts";
-import { rState } from "./render_state.ts";
 import { rWaterWarpActive } from "./screen_warp.ts";
 
 interface GammaPass {
@@ -128,8 +127,7 @@ export function rGammaPassOnlyCopies(): boolean {
  * Whether the view pass should draw the view off-screen (post_process.ts)
  * for this frame: Ironwail GL_NeedsPostprocess (gamma, contrast or
  * r_softemu), gl_polyblend 0 with a blend to apply, r_waterwarp 1 with the eye
- * in a liquid (the view leaf is the eye's, set by rBeginView before the view is
- * drawn; Ironwail's water_warp), or a render scale below 1 (Ironwail's r_scale draws
+ * in a liquid (view.contents; Ironwail's water_warp), or a render scale below 1 (Ironwail's r_scale draws
  * the view into a smaller framebuffer that R_WarpScaleView stretches back).
  * Never in WebXR.
  */
@@ -140,11 +138,11 @@ export function rPostprocessWanted(): boolean {
     rGammaBlends() ||
     rGammaActive(threeTables.view.gamma, threeTables.view.contrast) ||
     rSoftEmuActive() !== 0 ||
-    (rState.rViewLeaf !== null && rWaterWarpActive(
+    rWaterWarpActive(
       r_waterwarp.value,
-      rState.rViewLeaf.contents,
+      threeTables.view.contents,
       threeTables.view.forceunderwater,
-    ));
+    );
 }
 
 /**

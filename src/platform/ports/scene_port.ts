@@ -141,6 +141,11 @@ export interface ViewRecord {
    */
   fovX: number;
   fovY: number;
+  /**
+   * What the view's eye is in (CONTENTS_*): the screen warp's choice. The
+   * view's own in its skyroom pass too, whose camera is elsewhere.
+   */
+  contents: number;
   /** VF_DRAWWORLD: false for a CSQC view that draws only its entities. */
   drawworld: boolean;
   /** Screen views already drawn this frame. 0 clears colour. */

@@ -14,6 +14,7 @@ import type {
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
+  CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
 import {
   viewPassesDraw,
@@ -32,6 +33,8 @@ import { skyroom, skyroomPass } from "../../../src/render/frontend/sky_room.ts";
 interface Drawn {
   pass: ScenePass;
   skyMask: boolean;
+  /** view.contents */
+  contents: number;
   origin: number[];
   yaw: number;
   eye: number[];
@@ -46,7 +49,7 @@ interface Drawn {
 
 // the plane x = 0: the skyroom in front, the view behind
 const room = { contents: CONTENTS_EMPTY, name: "room" } as unknown as MLeaf;
-const main = { contents: CONTENTS_EMPTY, name: "main" } as unknown as MLeaf;
+const main = { contents: CONTENTS_WATER, name: "main" } as unknown as MLeaf;
 const worldmodel = {
   nodes: [{
     contents: 0,
@@ -103,6 +106,7 @@ function setUp(): void {
       drawn.push({
         pass,
         skyMask: record.skyMask,
+        contents: record.contents,
         origin: [...record.origin],
         yaw: Math.round(record.angles[1]),
         eye: [...rOrigin],
@@ -155,6 +159,7 @@ it("draws the view alone without a skyroom", () => {
   assertEquals(draw(), [{
     pass: "view",
     skyMask: false,
+    contents: CONTENTS_WATER,
     origin: [-32, 8, 24],
     yaw: 30,
     eye: [-31, 8, 24],
@@ -171,6 +176,7 @@ it("draws the skyroom from its camera, then the view from its own", () => {
   assertEquals(draw(), [{
     pass: "skyroom",
     skyMask: false,
+    contents: CONTENTS_WATER,
     origin: [100, 200, 300],
     yaw: 30,
     eye: [100, 200, 300],
@@ -182,6 +188,7 @@ it("draws the skyroom from its camera, then the view from its own", () => {
   }, {
     pass: "view",
     skyMask: true,
+    contents: CONTENTS_WATER,
     origin: [-32, 8, 24],
     yaw: 30,
     eye: [-31, 8, 24],

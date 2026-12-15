@@ -12,7 +12,7 @@ import type {
   RenderWorld,
 } from "../../platform/ports/render_port.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
-import { CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { rPushDlights } from "./dynamic_light.ts";
@@ -115,6 +115,9 @@ export function viewPassesDraw(
 ): void {
   const view = scene.tables.view;
   view.skyMask = false;
+  // before the skyroom's leaf goes in: the backend warps the view before this
+  // one, and picks this one's target, in the first pass
+  view.contents = state.rViewLeaf?.contents ?? CONTENTS_EMPTY;
   if (viewRefused(state, world)) {
     scene.draw("view");
     return;
