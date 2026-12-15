@@ -10,16 +10,16 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  headlessFrame,
+  HEADLESS_FRAMETIME,
   headlessInit,
-  headlessMap,
-  headlessWaitSignon,
+  headlessServerWorker,
 } from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { cbufAddText } from "../../../src/console/cmd.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
-import { prGetString } from "../../../src/vm/progs.ts";
-import { sv, svs } from "../../../src/server/state.ts";
+import { cls } from "../../../src/client/session.ts";
+import { SIGNONS } from "../../../src/host/client_port.ts";
+import { hostFrameStep } from "../../../src/host/frame.ts";
 import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
 import { Base_Build, Base_Progs } from "../gen/build.js";
 import { Base_ReadSources } from "../gen/sources.js";
@@ -50,7 +50,15 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = (...args) => lines.push(args.join(" "));
 conSetAgentHook((txt) => lines.push(txt));
 try {
-  await headlessInit(contentGame, { pak: pakPath, menuPorts: null });
+  await headlessInit(contentGame, {
+    pak: pakPath,
+    menuPorts: null,
+    serverWorker: true,
+    serverWorkerEntry: new URL(
+      "../../../apps/headless/dev/server_worker_entry.ts",
+      import.meta.url,
+    ),
+  });
 } finally {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;
@@ -58,13 +66,48 @@ try {
 // hostInit's own lines (no audio device) are not the game's
 lines.length = 0;
 
-function player() {
-  return sv.edicts[1];
+const worker = headlessServerWorker();
+globalThis.addEventListener("unload", () => worker.stop());
+
+/** One frame with one server tick inside it, as a lockstep agent's */
+async function frame() {
+  await hostFrameStep(HEADLESS_FRAMETIME + 1e-6, worker.step);
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-function step(n) {
-  for (let i = 0; i < n; i++) headlessFrame();
+async function step(n) {
+  for (let i = 0; i < n; i++) await frame();
 }
+
+/** Frames until the client has all its signon messages */
+async function signedOn() {
+  for (let i = 0; cls.signon !== SIGNONS; i++) {
+    assert(i < 1000, "no signon");
+    await frame();
+  }
+}
+
+/** The server's state, read in its Worker (the dev entry's eval) */
+async function readServer(load) {
+  const { sv, svs } = await load("src/server/state.ts");
+  const { prGetString } = await load("src/vm/progs.ts");
+  if (sv.active !== true) return { active: false };
+  const { v } = sv.edicts[1];
+  return {
+    active: true,
+    name: sv.name,
+    spawned: svs.clients[0].spawned,
+    classname: prGetString(v.classname),
+    model: prGetString(v.model),
+    health: v.health,
+    movetype: v.movetype,
+    flags: v.flags,
+    frame: v.frame,
+    origin: [...v.origin],
+  };
+}
+
+const server = () => worker.probe("eval", [readServer.toString()]);
 
 function problems() {
   // quake.rc execs config.cfg and autoexec.cfg, which are the player's own
@@ -76,86 +119,89 @@ function problems() {
 }
 
 Deno.test("base play: map start spawns the player at info_player_start, standing", async () => {
-  await headlessMap("start");
-  assertEqual(sv.active, true, "the server is running");
-  assertEqual(sv.name, "start", "map name");
-  assertEqual(svs.clients[0].spawned, true, "the client has spawned");
+  cbufAddText("map start\n");
+  await signedOn();
+  let p = await server();
+  assertEqual(p.active, true, "the server is running");
+  assertEqual(p.name, "start", "map name");
+  assertEqual(p.spawned, true, "the client has spawned");
+  assertEqual(p.classname, "player", "classname");
+  assertEqual(p.health, 100, "health from SetNewParms");
+  assertEqual(p.movetype, 3, "MOVETYPE_WALK");
+  assertEqual(p.model, "progs/player.mdl", "model");
 
-  const p = player();
-  assertEqual(prGetString(p.v.classname), "player", "classname");
-  assertEqual(p.v.health, 100, "health from SetNewParms");
-  assertEqual(p.v.movetype, 3, "MOVETYPE_WALK");
-  assertEqual(prGetString(p.v.model), "progs/player.mdl", "model");
-
-  step(30);
-  assert((p.v.flags & FL_ONGROUND) !== 0, "the player is on the ground");
-  assertEqual(p.v.frame, FRAME_STAND, "standing frame");
-  assertEqual(p.v.origin[0], start.start.origin[0], "x");
-  assertEqual(p.v.origin[1], start.start.origin[1], "y");
+  await step(30);
+  p = await server();
+  assert((p.flags & FL_ONGROUND) !== 0, "the player is on the ground");
+  assertEqual(p.frame, FRAME_STAND, "standing frame");
+  assertEqual(p.origin[0], start.start.origin[0], "x");
+  assertEqual(p.origin[1], start.start.origin[1], "y");
   // the player's hull is 56 high with its origin 24 above its feet: standing
   // on the floor, the origin is 24 units up
   assert(
-    Math.abs(p.v.origin[2] - start.start.origin[2]) < 1,
-    "z " + p.v.origin[2],
+    Math.abs(p.origin[2] - start.start.origin[2]) < 1,
+    "z " + p.origin[2],
   );
   assertEqual(problems().join("\n"), "", "no problem lines while spawning");
 });
 
-Deno.test("base play: the player walks forward and jumps", () => {
-  const p = player();
-  const x0 = p.v.origin[0];
+Deno.test("base play: the player walks forward and jumps", async () => {
+  const x0 = (await server()).origin[0];
   cbufAddText("+forward\n");
-  step(20);
+  await step(20);
+  let p = await server();
   assert(
-    p.v.origin[0] > x0 + 20,
-    "walked east from " + x0 + " to " + p.v.origin[0],
+    p.origin[0] > x0 + 20,
+    "walked east from " + x0 + " to " + p.origin[0],
   );
-  assert((p.v.flags & FL_ONGROUND) !== 0, "still on the ground walking");
+  assert((p.flags & FL_ONGROUND) !== 0, "still on the ground walking");
   cbufAddText("-forward\n");
-  step(30);
+  await step(30);
 
   // a jump leaves the floor with the QuakeC's JUMP_SPEED and wings out, and
   // lands again
-  const z0 = p.v.origin[2];
+  const z0 = (await server()).origin[2];
   cbufAddText("+jump\n");
   let maxZ = z0;
   let sawAir = false;
   for (let i = 0; i < 15; i++) {
-    step(1);
-    maxZ = Math.max(maxZ, p.v.origin[2]);
-    if (p.v.frame === FRAME_AIR) sawAir = true;
+    await step(1);
+    p = await server();
+    maxZ = Math.max(maxZ, p.origin[2]);
+    if (p.frame === FRAME_AIR) sawAir = true;
   }
   cbufAddText("-jump\n");
   assert(maxZ > z0 + 20, "jumped from " + z0 + " to " + maxZ);
   assert(sawAir, "the air frame showed in the jump");
-  step(60);
-  assert((p.v.flags & FL_ONGROUND) !== 0, "landed");
-  assertEqual(p.v.frame, FRAME_STAND, "standing again");
-  assert(Math.abs(p.v.origin[2] - z0) < 1, "back on the floor at " + z0);
+  await step(60);
+  p = await server();
+  assert((p.flags & FL_ONGROUND) !== 0, "landed");
+  assertEqual(p.frame, FRAME_STAND, "standing again");
+  assert(Math.abs(p.origin[2] - z0) < 1, "back on the floor at " + z0);
   assertEqual(problems().join("\n"), "", "no problem lines walking");
 });
 
 Deno.test("base play: walking into the exit changes the map to next", async () => {
   // face the exit and walk: the trigger is east of the start
-  const p = player();
-  assert(start.exit.mins[0] > p.v.origin[0], "the exit is east of the player");
+  const x = (await server()).origin[0];
+  assert(start.exit.mins[0] > x, "the exit is east of the player");
   cbufAddText("+forward\n");
   let frames = 0;
-  while (sv.name === "start" && frames < 400) {
-    step(1);
+  while (cls.signon === SIGNONS && frames < 400) {
+    await frame();
     frames++;
   }
   cbufAddText("-forward\n");
   assert(frames < 400, "walking east never changed the map");
-  await headlessWaitSignon();
-  assertEqual(sv.name, "next", "map name after the exit");
-  assertEqual(sv.active, true, "the server is running");
+  await signedOn();
 
   // the player came along: spawned in the new map with its parms
-  step(30);
-  const q = player();
-  assertEqual(prGetString(q.v.classname), "player", "classname in next");
-  assertEqual(q.v.health, 100, "health through SetChangeParms");
-  assert((q.v.flags & FL_ONGROUND) !== 0, "standing in next");
+  await step(30);
+  const q = await server();
+  assertEqual(q.name, "next", "map name after the exit");
+  assertEqual(q.active, true, "the server is running");
+  assertEqual(q.classname, "player", "classname in next");
+  assertEqual(q.health, 100, "health through SetChangeParms");
+  assert((q.flags & FL_ONGROUND) !== 0, "standing in next");
   assertEqual(problems().join("\n"), "", "no problem lines changing map");
 });
