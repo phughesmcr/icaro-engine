@@ -32,8 +32,8 @@ works once the agent API is detached. Five problems were found.
 
 ## Problems found
 
-A fix for each is in the PR named. None of the fixes has been run on the
-iPhone.
+A fix for each is in the PR named. All five have since been run on the iPhone
+(see "The fixes, retested").
 
 | Problem | PR |
 | --- | --- |
@@ -43,11 +43,43 @@ iPhone.
 | The screen wake lock is refused outside a tap, so the screen can lock in play | #1310 |
 | JUMP covers the modern HUD's ammo | #1311 |
 
+## The fixes, retested
+
+The same day, on the same phone, with `dev` at `a1f8631f` and #1308 merged in
+locally. The steps marked "by hand" used a person's finger in an ordinary Safari
+tab, on `dev` at `4bcb3184` with #1308 and #1318 merged in, one run each.
+
+| PR | Result |
+| --- | --- |
+| #1307 | 134 WebGPU loads finished. 10 lost the GPU while loading, and all 10 were playing after one automatic reload, about 2 to 3.5 s after the page opened. No page reloaded twice. |
+| #1308 | One run: a tab switch paused the game and wrote the autosave. Opening the page again offered Continue, and Yes went back to the map. |
+| #1309 | The window went 350, 304, 350 px as a second tab opened and closed, and the canvas followed each time (3 runs). Pinching and the on-screen keyboard (by hand) caused no resize. The page didn't zoom. |
+| #1310 | By hand: the wake lock was granted on the first tap in the game, and again after the menu and after an app switch. |
+| #1311 | At 350 and 304 px the ammo shows and no button covers it or another button. |
+
+Also by hand: audio started on the first tap, stopped in the background and ran
+again on return. Switching to the Home Screen paused the game and wrote the
+autosave.
+
+Found in the retest:
+
+- **Back** on the pause menu did nothing, and the keyboard button closed the
+  menu: the browser's simulated mouse press counted as a tap outside the menu.
+  Fixed in #1318 and retested, the keyboard by hand.
+- The GPU was also lost twice after the first 10 s, about 17 s and 80 s into
+  play. #1307 doesn't reload that late, so the game stopped on "Reload the page
+  to carry on". The second was in an open tab while a script loaded the game in
+  another. How often this happens in normal play isn't known.
+- 6 of 55 loads that the test driver opened froze 1 to 3 s in, until the driver's
+  session ended. In the one that was traced, the page's main thread and a worker
+  stopped together. None of 85 loads that the page opened itself froze, 40 of
+  them with the driver polling the page. Unexplained; not seen without the
+  driver.
+
 ## Not tested
 
-- Sound by ear: the script's taps don't count as a person's, so audio never
-  started.
+- Sound by ear: the audio ran, but whether it was heard isn't recorded.
 - The Home Screen app and fullscreen.
-- Switching apps, a phone call and locking the phone.
+- A phone call and locking the phone.
 - Memory, battery and heat.
 - Multiplayer, WebTransport included.

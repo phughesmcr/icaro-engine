@@ -80,10 +80,11 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
   which holds 60 Hz on both renderers
   ([browser-check-2026-12-15-iphone](../archive/browser-check-2026-12-15-iphone.md)).
   Low-end Android phones aren't a target.
-- The fixes for the problems the iPhone showed (GPU loss while loading, canvas
-  height, wake lock, JUMP over the ammo) haven't been run on it. (unchecked)
-- Not tried on an iPhone: sound, the Home Screen app, fullscreen, switching
-  apps, memory and multiplayer. (unchecked)
+- On the iPhone, WebGPU lost for good after the first 10 s still stops the game
+  until the player reloads the page: seen twice, 17 s and 80 s into play.
+  Earlier losses reload once by themselves (10 of 134 loads, all recovered).
+- Not tried on an iPhone: sound by ear, the Home Screen app, fullscreen, a phone
+  call, memory and multiplayer. (unchecked)
 - Not tried on any phone: installing and a second launch, how vibration feels,
   reconnect, shader warm-up, quality presets, battery, or heat over more than
   five minutes. Sound and the touch menus work on the S25 Ultra
