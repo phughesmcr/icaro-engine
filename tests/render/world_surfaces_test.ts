@@ -975,19 +975,27 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
   const dry = makeSurf(0);
   const wet = makeSurf(mod_types.SURF_UNDERWATER);
   const wet2 = makeSurf(mod_types.SURF_UNDERWATER);
-  // in no leaf (a brush model's), and a sky: neither is batched
+  // in no leaf (a brush model's), a sky and a liquid: none is world-batched
   const loose = makeSurf(0);
   const sky = makeSurf(mod_types.SURF_DRAWSKY);
+  const lava = {
+    ...makeSurf(mod_types.SURF_DRAWTURB),
+    polys: { ...p, next: null },
+    texinfo: { texture: texture, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+    texturemins: [0, 0],
+    lightS: 0,
+    lightT: 0,
+  };
   const leaf = {
     contents: -3,
-    firstmarksurface: [dry, wet, wet2, sky],
-    nummarksurfaces: 4,
+    firstmarksurface: [dry, wet, wet2, sky, lava],
+    nummarksurfaces: 5,
   };
   const worldmodel = {
     firstmodelsurface: 0,
-    nummodelsurfaces: 5,
-    numsurfaces: 5,
-    surfaces: [dry, wet, wet2, loose, sky],
+    nummodelsurfaces: 6,
+    numsurfaces: 6,
+    surfaces: [dry, wet, wet2, loose, sky, lava],
     numleafs: 1,
     leafs: [null, leaf],
   };
@@ -1192,6 +1200,10 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
     6,
     (i) => i === 5 ? 0 : mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
   );
+  // surface 4 is in no leaf (a brush model's): the PVS never shows it
+  const leaf = worldmodel.leafs[1];
+  leaf.firstmarksurface = surfaces.filter((_, i) => i !== 4);
+  leaf.nummarksurfaces = 5;
   const groups = [
     ...gl_water.rCollectWaterBatchGroups(
       worldmodel,
@@ -1201,13 +1213,17 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
   assertEqual(groups.length, 2, "one group a liquid texture");
   const water = groups.find((g) => g.texture.name === "*water1");
   const lava = groups.find((g) => g.texture.name === "*lava1");
-  assertEqual(water.surfaceData.length, 3, "water surfaces (0, 2, 4)");
+  assertEqual(
+    water.surfaceData.length,
+    2,
+    "water surfaces (0, 2; 4 in no leaf)",
+  );
   assertEqual(
     lava.surfaceData.length,
     2,
     "lava surfaces (1, 3); 5 is not turb",
   );
-  assertEqual(water.totalVerts, 3 * 2 * 3, "two triangles a quad");
+  assertEqual(water.totalVerts, 2 * 2 * 3, "two triangles a quad");
   assertEqual(water.lmNum, -1, "TEX_SPECIAL liquid is an unlit group");
   assertEqual(surfaces[5].polys !== null, true, "sanity");
 
