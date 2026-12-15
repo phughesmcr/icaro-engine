@@ -361,12 +361,15 @@ Deno.test("csqc edicts: the searches take any start, and chain through .chain or
     const viaChain = (e) => e.v.chain;
     const viaField = (e) => e._intView[F.tag_entity];
     const field = { i: F.tag_entity };
-    edict(0)._intView[F.tag] = red; // the world is never in a chain
+    // the world is never in a chain, so its own link stays
+    edict(0)._intView[F.tag] = red;
+    edict(0).v.chain = 4;
     assertEqual(chain(bi(N.findchain, tag, { s: "red" }).i, viaChain), "6,5,1");
     assertEqual(
       chain(bi(N.findchain, tag, { s: "red" }, field).i, viaField),
       "6,5,1",
     );
+    assertEqual(edict(0).v.chain, 4);
     assertEqual(bi(N.findchain, tag, { s: "blue" }).i, 0, "the world for none");
     assertEqual(chain(bi(N.findchainflags, num, 2).i, viaChain), "6,2");
     assertEqual(
