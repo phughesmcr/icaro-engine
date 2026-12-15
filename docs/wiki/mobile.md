@@ -83,8 +83,8 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
 - On the iPhone, WebGPU lost for good after the first 10 s still stops the game
   until the player reloads the page: seen twice, 17 s and 80 s into play.
   Earlier losses reload once by themselves (10 of 134 loads, all recovered).
-- Not tried on an iPhone: sound by ear, the Home Screen app, fullscreen, a phone
-  call, memory and multiplayer. (unchecked)
+- Sound works on the iPhone. Not tried there: the silent switch, the Home Screen
+  app, fullscreen, a phone call, memory and multiplayer. (unchecked)
 - Not tried on any phone: installing and a second launch, how vibration feels,
   reconnect, shader warm-up, quality presets, battery, or heat over more than
   five minutes. Sound and the touch menus work on the S25 Ultra

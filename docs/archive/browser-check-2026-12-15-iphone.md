@@ -54,12 +54,22 @@ tab, on `dev` at `4bcb3184` with #1308 and #1318 merged in, one run each.
 | #1307 | 134 WebGPU loads finished. 10 lost the GPU while loading, and all 10 were playing after one automatic reload, about 2 to 3.5 s after the page opened. No page reloaded twice. |
 | #1308 | One run: a tab switch paused the game and wrote the autosave. Opening the page again offered Continue, and Yes went back to the map. |
 | #1309 | The window went 350, 304, 350 px as a second tab opened and closed, and the canvas followed each time (3 runs). Pinching and the on-screen keyboard (by hand) caused no resize. The page didn't zoom. |
-| #1310 | By hand: the wake lock was granted on the first tap in the game, and again after the menu and after an app switch. |
+| #1310 | By hand: the wake lock was granted on the tap that closed the menu, all three times: at the start, after a pause, and after an app switch. |
 | #1311 | At 350 and 304 px the ammo shows and no button covers it or another button. |
 
-Also by hand: audio started on the first tap, stopped in the background and ran
-again on return. Switching to the Home Screen paused the game and wrote the
-autosave.
+What the page recorded for the steps done by hand, and what the person reported:
+
+- Sound: Safari had the audio context as "interrupted" before the first taps.
+  They set it running, it stopped in the background and ran again on return. The
+  person heard sound. Where the silent switch was isn't known.
+- Keyboard: it opened from the pause menu (the visible height went from 350 to
+  106 px) and closed again, and Back returned to the game. The person said it
+  worked properly.
+- Pinch: four touches with two fingers, with the page at scale 1 in every
+  once-a-second sample.
+- Home Screen: hidden for 15 s. The game paused and wrote the autosave, and was
+  still paused on return.
+- How the game looked rests on the person's word: "Nothing looked wrong."
 
 Found in the retest:
 
@@ -78,7 +88,7 @@ Found in the retest:
 
 ## Not tested
 
-- Sound by ear: the audio ran, but whether it was heard isn't recorded.
+- The silent switch's effect on sound.
 - The Home Screen app and fullscreen.
 - A phone call and locking the phone.
 - Memory, battery and heat.
