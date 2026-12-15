@@ -7,7 +7,7 @@ import {
   FL_ONGROUND,
   MOVETYPE_NOCLIP,
 } from "../../../src/sim/edict_constants.ts";
-import { svLinkEdict, svPointContents } from "../../../src/server/world.ts";
+import { svLinkEdict, svPointContents } from "../../../src/sim/world.ts";
 import { devCheckWrite } from "./guard.ts";
 
 /** Puts the player in noclip at origin, facing angles; null leaves either */

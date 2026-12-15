@@ -20,7 +20,7 @@ const { writeMap, smallMap, buildBsp } = await import(
 );
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
 const { svHullPointContents, svFindTouchedLeafs } = await import(
-  "../../../src/server/world.ts"
+  "../../../src/sim/world.ts"
 );
 const { pmHullPointContents } = await import(
   "../../../src/sim/pmove/pmove.ts"

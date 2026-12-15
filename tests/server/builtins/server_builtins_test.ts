@@ -58,7 +58,7 @@ import {
   svFindTouchedLeafsFlat,
   svLeafTree,
   svLinkEdict,
-} from "../../../src/server/world.ts";
+} from "../../../src/sim/world.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { serverState } from "../../support/server_state.ts";
 import { modForName, modPointInLeaf } from "../../../src/sim/model/load.ts";
