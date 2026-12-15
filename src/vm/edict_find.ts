@@ -32,7 +32,12 @@ import type { EdictTable } from "./progs_state.ts";
 function blockRows(table: EdictTable, edicts: Edict[], field: number): number {
   const block = edBlock(edicts);
   if (block === null || field < 0 || field >= edicts[0]._entityfields) return 0;
-  return Math.min(table.numEdicts, edicts.length, block.capacity);
+  return Math.min(
+    table.numEdicts,
+    table.maxEdicts, // past it is prEdictNum's Host_Error
+    edicts.length,
+    block.capacity,
+  );
 }
 
 /**

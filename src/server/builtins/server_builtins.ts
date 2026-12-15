@@ -1042,7 +1042,7 @@ function pfFind(): void {
   const f = prGlobalInt(OFS_PARM1);
 
   // The search string and each entity's field are compared in the string
-  // table, not as JS strings: this loop visits every entity on each call. An
+  // table, not as JS strings: the search visits every entity on each call. An
   // empty string is a valid search that matches entities whose field is
   // empty or unset ( C tests char pointers here, which are never NULL ).
   const s = prGlobalInt(OFS_PARM2);

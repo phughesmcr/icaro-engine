@@ -192,11 +192,21 @@ Deno.test("edict searches: a miss is remembered from a live edict, and a free on
   });
 });
 
-Deno.test("edict searches: an edict below the first is prEdictNum's Host_Error", () => {
+Deno.test("edict searches: an edict below the first or past the most is prEdictNum's Host_Error", () => {
   withEdicts(prAllocEdicts(10, WORDS), () => {
     for (const find of [edFindString, edFindFloat, edFindFlags]) {
       assertThrows(() => find(-3, 50, 0), Error, "prEdictNum: bad number -3");
       assertEquals(find(0x80000000, 50, 0), -1, "past the last");
     }
+  });
+  const edicts = prAllocEdicts(10, WORDS);
+  withEdicts(edicts, () => {
+    progsDeps.sv!.maxEdicts = 8;
+    edicts[9]._intView[50] = MON;
+    assertThrows(
+      () => edFindString(0, 50, MON),
+      Error,
+      "prEdictNum: bad number 8",
+    );
   });
 });
