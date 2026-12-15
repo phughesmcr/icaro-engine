@@ -62,8 +62,6 @@ export function skyBind(resources: SceneResources | null): void {
   _resources = resources;
 }
 
-// The loaded box, or null for the scrolling sky (skySetBox sets it)
-let skybox: SkyBox | null = null;
 // The box asked for, loaded or still being fetched ('' for none)
 /** @see Quakespasm-Spiked Quake/gl_sky.c skybox_name */
 let skyboxName = "";
@@ -128,7 +126,6 @@ export function skyLoadSkyBoxFaces(
 
 /** Makes `sky` the box the backend draws, or null for the scrolling sky. */
 function skySetBox(sky: SkyBox | null): void {
-  skybox = sky;
   if (_resources !== null) {
     _resources.setSkyBox(sky !== null ? sky.cube : -1);
   }
@@ -153,7 +150,7 @@ function skyInstallSkyBox(
     return;
   }
 
-  // skybox is null while a fetch is pending, so the cache is not in use
+  // no box is drawn while a fetch is pending, so the cache is not in use
   skyFreeSkyBox(skyboxCache);
 
   const cube = _resources.createCubeTexture(loaded.size, loaded.faces);
@@ -276,9 +273,4 @@ export function skyInit(): void {
   // SERVER_OK: AD targets.qc, Alkaline misc.qc: skybox changes
   cmdAddCommand("sky", skySkyCommandF, SERVER_OK);
   cmdAddCommand("skyroom", skySkyRoomCommandF, SERVER_OK);
-}
-
-/** The box being drawn, or null for the scrolling sky. */
-export function skyGetSkyBox(): SkyBox | null {
-  return skybox;
 }

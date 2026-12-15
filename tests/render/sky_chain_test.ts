@@ -110,6 +110,7 @@ Deno.test("a box's cube has its faces in order, a null one black, mipmapped and 
     mag: cube.magFilter,
     min: cube.minFilter,
     mipmaps: cube.generateMipmaps,
+    anisotropy: cube.anisotropy,
     flipY: cube.flipY,
     version: cube.version,
   }, {
@@ -118,6 +119,7 @@ Deno.test("a box's cube has its faces in order, a null one black, mipmapped and 
     mag: THREE.LinearFilter,
     min: THREE.LinearMipmapLinearFilter,
     mipmaps: true,
+    anisotropy: 1,
     flipY: false,
     version: 1,
   });

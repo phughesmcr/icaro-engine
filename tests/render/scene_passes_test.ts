@@ -469,6 +469,13 @@ Deno.test("R_Init prints whole lines", () => {
     conSetPrintFunctions(null, null);
   }
 
+  // the ones only the backend reads, some of them its other modules'
+  for (
+    const name of ["r_speeds", "gl_clear", "gl_farclip", "gl_cull", "r_gputime"]
+  ) {
+    assertEqual(cvar.cvarFindVar(name) !== null, true, name);
+  }
+
   const lines = printed.filter((text) => text.startsWith("R_Init"));
   if (lines.length === 0) throw new Error("R_Init printed nothing");
   const broken = lines.filter((text) => !text.endsWith("\n"));

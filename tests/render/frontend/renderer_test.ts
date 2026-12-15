@@ -138,6 +138,24 @@ const { newViewRecord } = await import("../../../src/render/shared/tables.ts");
 const { skyClearAll, skyLoadSkyBox } = await import(
   "../../../src/render/frontend/sky.ts"
 );
+const { dLightStyleValue } = await import(
+  "../../../src/render/shared/tables.ts"
+);
+const { modelState } = await import(
+  "../../../src/sim/model/model_state.ts"
+);
+const { r_norefresh, rRefdef } = await import(
+  "../../../src/render/frontend/refdef.ts"
+);
+const { timeRefresh } = await import(
+  "../../../src/render/frontend/startup.ts"
+);
+const { dlightState } = await import(
+  "../../../src/render/frontend/dynamic_light.ts"
+);
+const { r_part_adaptive } = await import(
+  "../../../src/fx/particle_cap.ts"
+);
 const { skyroom } = await import(
   "../../../src/render/frontend/sky_room.ts"
 );
@@ -286,11 +304,15 @@ Deno.test("init starts the scene, then registers the cvars and the commands", ()
   const { calls, scene, port } = recorder();
   port.bind(clFrame, clWorld);
   frontState.rWorldEntity = null;
+  dLightStyleValue.fill(0);
+  modelState.uploader = null;
   scene.init = () =>
     void calls.push("init " + (frontState.rWorldEntity === null));
   port.init();
   assertEquals(calls, ["init true"], "the backend's first, once");
   assertEquals(frontState.rWorldEntity !== null, true, "for the first view");
+  assertEquals(dLightStyleValue.every((v) => v === 264), true, "normal light");
+  assertEquals(modelState.uploader === port.models, true, "the uploader");
   for (
     const name of [
       "r_norefresh",
@@ -441,4 +463,91 @@ Deno.test("a colour change rebuilds the player's own skin at once, through the s
   } finally {
     playerSkinsBind(null);
   }
+});
+
+/** Runs `fn` in a map with one leaf, whose world is not drawn. */
+function inTinyWorld(fn: (world: ReturnType<typeof tinyWorld>) => void): void {
+  const oldWorld = cl.worldmodel;
+  const oldEntity = frontState.rWorldEntity;
+  const oldLeaf = frontState.rViewLeaf;
+  const { drawworld } = clFrame;
+  const { log } = console;
+  try {
+    const world = cl.worldmodel = tinyWorld();
+    // deno-lint-ignore no-explicit-any
+    frontState.rWorldEntity = { model: world } as any;
+    clFrame.drawworld = false;
+    console.log = () => {};
+    fn(world);
+  } finally {
+    console.log = log;
+    clFrame.drawworld = drawworld;
+    cl.worldmodel = oldWorld;
+    frontState.rWorldEntity = oldEntity;
+    frontState.rViewLeaf = oldLeaf;
+  }
+}
+
+Deno.test("beginView finds the view's leaf in the bound world", () => {
+  const { port } = recorder();
+  port.bind(clFrame, clWorld);
+  inTinyWorld((world) => {
+    world.nodes[0].contents = -3;
+    frontState.rViewLeaf = null;
+    assertEquals(port.beginView(new Float32Array([1, 2, 3])), -3);
+    assertEquals(frontState.rViewLeaf === world.nodes[0], true);
+    assertEquals([...port.feedback.rOrigin], [1, 2, 3]);
+  });
+});
+
+Deno.test("timerefresh sets each of its views up, and r_norefresh stops it", () => {
+  const { calls, scene, port } = recorder();
+  port.bind(clFrame, clWorld);
+  const vieworg = Float32Array.from(rRefdef.vieworg);
+  const yaw = rRefdef.viewangles[1];
+  const { value } = r_norefresh;
+  try {
+    inTinyWorld(() => {
+      rRefdef.vieworg.set([7, 8, 9]);
+      port.beginView(new Float32Array(3));
+      calls.length = 0;
+      r_norefresh.value = 1;
+      timeRefresh(scene, clFrame, clWorld, null);
+      assertEquals(calls, []);
+      r_norefresh.value = 0;
+      timeRefresh(scene, clFrame, clWorld, null);
+      assertEquals(calls.length, 130);
+      assertEquals([...port.feedback.rOrigin], [7, 8, 9]);
+    });
+  } finally {
+    r_norefresh.value = value;
+    rRefdef.vieworg.set(vieworg);
+    rRefdef.viewangles[1] = yaw;
+  }
+});
+
+Deno.test("renderView marks the dynamic lights for the frame it is about to count", () => {
+  const { port } = recorder();
+  port.bind(clFrame, clWorld);
+  withoutWorld(() => {
+    dlightState.dlightFrameCount = -1;
+    port.renderView(clFrame);
+    assertEquals(dlightState.dlightFrameCount, port.feedback.rFrameCount + 1);
+  });
+});
+
+Deno.test("beginFrame paces the particle cap", () => {
+  const { port } = recorder();
+  const value = Object.getOwnPropertyDescriptor(r_part_adaptive, "value")!;
+  let frames = 0;
+  Object.defineProperty(r_part_adaptive, "value", {
+    configurable: true,
+    get: () => (frames++, 0), // off
+  });
+  try {
+    port.beginFrame(72, false, 1);
+  } finally {
+    Object.defineProperty(r_part_adaptive, "value", value);
+  }
+  assertEquals(frames, 1);
 });
