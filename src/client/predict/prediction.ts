@@ -28,6 +28,7 @@ import {
   pmUnroundOrigin,
 } from "../../sim/pmove/pmove.ts";
 import type { PmUsercmd } from "../../sim/pmove/pmove.ts";
+import { moveSteps } from "../../sim/pmove/move_steps.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { cl, clEntities, cls } from "../session.ts";
 import { ca_connected } from "../../host/client_port.ts";
@@ -1576,12 +1577,10 @@ function clRecordPlayerMove(
  * Predict the result of a single user command
  *
  * QW splits moves over 50 ms by recursing on halves (integer msec, so 255 ms
- * runs as 8 x 31 ms). The port's recursion shared one split command and
- * one temp state across levels, so deeper levels overwrote the outer
- * level's msec. This runs the same steps iteratively with two scratch
- * states. NetQuake mode splits only above 100 ms, the server's longest
- * frame (_hostFilterTime clamps hostFrametime to 0.1), and keeps
- * fractional msec. A move longer than MAX_PRED_MSEC runs as that long.
+ * runs as 8 x 31 ms). Deviation: this runs the steps the server runs the
+ * move in (moveSteps: fractional halves above 100 ms, so 255 ms is 4 x
+ * 63.75 ms), in either mode, iteratively with two scratch states. A move
+ * longer than MAX_PRED_MSEC runs as that long.
  *
  * dead defaults to the local player's health, as in QW.
  * @see QW/client/cl_pred.c CL_PredictUsercmd
@@ -1598,17 +1597,13 @@ export function clPredictUsercmd(
   }
 
   const nq = cl_nqpmove.value !== 0 && spectator !== true;
-  const limit = nq ? 100 : 50;
 
   // Deviation: QW's msec is a byte. This one isn't (input.ts), so bound
   // it as FTEQW (cl_pred.c) does, which predicts no more than a second;
   // Infinity would halve forever
-  let msec = cmd.msec > MAX_PRED_MSEC ? MAX_PRED_MSEC : cmd.msec;
-  let steps = 1;
-  while (msec > limit) {
-    msec = nq ? msec / 2 : Math.floor(msec / 2);
-    steps *= 2;
-  }
+  const whole = cmd.msec > MAX_PRED_MSEC ? MAX_PRED_MSEC : cmd.msec;
+  const steps = moveSteps(whole);
+  const msec = whole / steps;
 
   let src = from;
   for (let i = 0; i < steps; i++) {

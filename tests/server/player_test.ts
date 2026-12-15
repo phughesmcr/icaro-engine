@@ -797,6 +797,34 @@ Deno.test("a move over 100 ms runs as its halves, as CL_PredictUsercmd splits it
   });
 });
 
+Deno.test("a 60 ms move runs as one step and a 120 ms move as two of 60 ms, as prediction cuts them", async () => {
+  await onStartMap("split-rule", (client, _queue, m) => {
+    const ent = client.edict;
+    const origin = Float32Array.from(ent.v.origin);
+    const velocity = Float32Array.from(ent.v.velocity);
+    const flags = ent.v.flags;
+    const groundentity = ent.v.groundentity;
+    const run = (...lengths) => {
+      ent.v.origin.set(origin);
+      ent.v.velocity.set(velocity);
+      ent.v.flags = flags;
+      ent.v.groundentity = groundentity;
+      m.svLinkEdict(m.sv.world, ent, false);
+      client.cmdTime = m.svMoveClock();
+      for (const msec of lengths) m.svRunCmd(client, runMove(msec));
+      return Array.from(ent.v.origin);
+    };
+
+    const sixty = run(60);
+    assert(sixty[0] !== run(30, 30)[0], "60 ms ran as halves");
+    const whole = run(120);
+    const halves = run(60, 60);
+    for (let i = 0; i < 3; i++) {
+      assert(whole[i] === halves[i], `120 ms: ${whole} against ${halves}`);
+    }
+  });
+});
+
 Deno.test("a move is cut to the time the move clock allows", async () => {
   await onStartMap("budget", (client, _queue, m) => {
     client.cmdTime = m.svMoveClock();
