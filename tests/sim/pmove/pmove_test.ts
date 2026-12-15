@@ -651,6 +651,28 @@ Deno.test("a walk step that starts moving moves from the origin as it was; one t
   assertNear(step(0)[1], 1500.25, 0.001, "still: y on the grid");
 });
 
+Deno.test("a still player rounded into the floor (a plat's push) is nudged 1/8 up, not sideways", () => {
+  // standing still, so the step starts from the wire's origin; open floor,
+  // away from the wall. Floor top: z -8
+  const stand = (z) => {
+    const state = worldMove(cornerWorld(), [2000.25, 1500.25, z], 0, 0);
+    playerMove(state, createMovevars());
+    return Array.from(state.origin);
+  };
+  // 1/16 in rounds to -8.125, 1/8 in: the nudge lifts it onto the floor
+  assertEqual(JSON.stringify(stand(-8 - 1 / 16)), "[2000.25,1500.25,-8]");
+  // 1/32 in rounds onto the floor itself
+  assertEqual(JSON.stringify(stand(-8 - 1 / 32)), "[2000.25,1500.25,-8]");
+  // off the grid, the snap moves x and y at most 1/16, the nudge no further
+  const off = worldMove(cornerWorld(), [2000.3, 1500.2, -8.0625], 0, 0);
+  playerMove(off, createMovevars());
+  assertEqual(
+    JSON.stringify(Array.from(off.origin)),
+    "[2000.25,1500.25,-8]",
+    "off the grid",
+  );
+});
+
 Deno.test("NetQuake's fly arm moves from the origin as it was, as its server does", () => {
   // open space, above the floor and in front of the wall
   const state = worldMove(cornerWorld(), [2000.3, 1500.3, 500.3], 0, 0);
