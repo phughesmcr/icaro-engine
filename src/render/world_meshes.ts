@@ -62,6 +62,7 @@ import {
 } from "./water.ts";
 import { rTexture } from "./texture_handles.ts";
 import { rBuildWorldSky } from "./sky_chain.ts";
+import { rBuildBrushModelMeshes } from "./brush_meshes.ts";
 import {
   WORLD_SURF_SKY,
   WORLD_SURF_UNDERWATER,
@@ -268,6 +269,9 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
 
   // The sky's geometries (drawn by rDrawSkyChain, not batched)
   rBuildWorldSky(worldmodel, desc);
+
+  // The inline brush models' solid geometry, shared by their entities
+  rBuildBrushModelMeshes(worldmodel, desc);
 
   // Batches stay visible until rUpdateWorldVisibility first runs for this map
   _worldBatchVisibleCount = new Uint32Array(worldBatchedMeshes.length);

@@ -370,6 +370,23 @@ export function worldDescBuild(model: Model): WorldDesc {
     );
   }
 
+  // the models: the world, then its inline submodels (Mod_LoadSubmodels)
+  const submodels = model.submodels;
+  const numModels = submodels !== null && model.numsubmodels > 0 ?
+    model.numsubmodels :
+    1;
+  const modelFirstSurface = new Int32Array(numModels);
+  const modelSurfaceCount = new Int32Array(numModels);
+  if (submodels !== null && model.numsubmodels > 0) {
+    for (let i = 0; i < numModels; i++) {
+      modelFirstSurface[i] = submodels[i].firstface;
+      modelSurfaceCount[i] = submodels[i].numfaces;
+    }
+  } else {
+    modelFirstSurface[0] = model.firstmodelsurface;
+    modelSurfaceCount[0] = model.nummodelsurfaces;
+  }
+
   return {
     numVerts,
     numSurfaces,
@@ -383,6 +400,9 @@ export function worldDescBuild(model: Model): WorldDesc {
     lmPage,
     flags,
     order,
+    numModels,
+    modelFirstSurface,
+    modelSurfaceCount,
   };
 }
 
@@ -406,21 +426,28 @@ function surfacePlaneNormal(surf: MSurface): ArrayLike<number> | null {
 }
 
 /**
- * Frees the polygons of the surfaces `desc` gave vertices to and placed in a
- * leaf, once SceneResources.loadWorld has built the world batches from it: the
- * batches hold the only copy the renderer needs. A brush entity's surfaces (in
- * no leaf), the liquids and the sky keep theirs, which the brush, water and
- * sky passes still read (stage 6 PR 3c moves them into the descriptor).
+ * Frees the polygons of the solid surfaces `desc` gave vertices to, once
+ * SceneResources.loadWorld has built from it the world batches (the surfaces
+ * in a leaf) and the inline submodels' geometry (models 1 on): those hold the
+ * only copy the renderer needs. The liquids and the sky keep theirs, which the
+ * water, sky and brush passes still read, and so does a world surface in no
+ * leaf. A brush entity drawing the world model builds them again.
  */
 export function worldDescReleasePolys(model: Model, desc: WorldDesc): void {
   const surfaces = model.surfaces;
   if (surfaces === null) return;
-  for (let k = 0; k < desc.numSurfaces; k++) {
-    if (desc.vertexCount[k] === 0 || desc.order[k] < 0) continue;
-    // the turb pass still draws a liquid from its polygons (world_surfaces.ts),
-    // and a brush entity drawing the world copies its sky's (rBuildBrushSky)
-    if ((desc.flags[k] & (WORLD_SURF_SKY | WORLD_SURF_WATER)) !== 0) continue;
-    surfaces[k].polys = null;
+  for (let m = 0; m < desc.numModels; m++) {
+    const first = desc.modelFirstSurface[m];
+    const end = first + desc.modelSurfaceCount[m];
+    for (let k = first; k < end; k++) {
+      if (desc.vertexCount[k] === 0) continue;
+      // the world's batches hold only the surfaces in a leaf
+      if (m === 0 && desc.order[k] < 0) continue;
+      // the turb pass still draws a liquid from its polygons (world_surfaces.ts),
+      // and a brush entity drawing the world copies its sky's (rBuildBrushSky)
+      if ((desc.flags[k] & (WORLD_SURF_SKY | WORLD_SURF_WATER)) !== 0) continue;
+      surfaces[k].polys = null;
+    }
   }
 }
 

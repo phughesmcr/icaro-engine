@@ -227,6 +227,14 @@ export interface WorldDesc {
    * in no leaf (a brush model's surface). Float64: it passes 2^31.
    */
   readonly order: Float64Array;
+  /**
+   * The brush models whose surfaces these rows are: 0 the world, then its
+   * inline submodels (`*1`, `*2`, ...) in submodel order. A brush entity's
+   * model is the one whose first row is its firstmodelsurface.
+   */
+  readonly numModels: number;
+  readonly modelFirstSurface: Int32Array; // per model, a row
+  readonly modelSurfaceCount: Int32Array;
 }
 
 /**
@@ -264,7 +272,8 @@ export interface SceneResources {
   /**
    * The map's world surfaces, once a map, after its lightmaps are built
    * (frontend/world_desc.ts worldDescBuild). The backend builds its world
-   * batches from them and keeps no reference to `world`.
+   * batches, the liquids' and sky's geometry and the inline brush models'
+   * from them, and keeps no reference to `world`.
    */
   loadWorld(world: WorldDesc): void;
   /**

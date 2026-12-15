@@ -271,8 +271,14 @@ water batches read them. Fifth part: a world sky's row holds its polygons as
 a triangle list in the sky pass's winding (positions only), from which the
 backend builds both sky layers' geometry at `loadWorld`. Liquids and sky keep
 their polygons: the turb pass and a brush entity drawing the world still read
-them. A brush model's sky and liquid rows have no vertices. `material`, the
-brush models, the pages and the planes come in the rest of 3c.
+them. A brush model's sky and liquid rows have no vertices. Sixth part: the
+models are the world (0) and its inline submodels, by `submodels[i].firstface`
+and `numfaces`. At `loadWorld` the backend builds each submodel's merged
+geometry, one a (texture, lightmap page) in first-seen order, which every
+entity drawing it shares and only `clearWorld` frees; their solid polygons go
+too. The world drawn as an entity, and a model of another file, still merge
+their polygons per entity. The external models' rows, `material`, the pages
+and the planes come in the rest of 3c.
 
 ### Tables written each view
 
