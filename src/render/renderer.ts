@@ -102,7 +102,13 @@ const renderer: Renderer = {
     if (later && isXRActive()) return;
     viewRecordFill(threeTables.view, frame);
     rPushDlights(frame, rBound.rWorld, rState.rFrameCount);
-    viewPassesDraw(backendScene, rState, frame, rBound.rWorld);
+    viewPassesDraw(
+      backendScene,
+      rState,
+      frame,
+      rBound.rWorld,
+      rBound.rDebugserver,
+    );
   },
   endFrame(frame) {
     // endFrame runs on frames with no view too: software emulation's lookup

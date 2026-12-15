@@ -32,7 +32,7 @@ import {
   autosaveParseMeta,
 } from "../../../src/platform/browser/autosave.ts";
 import { sv } from "../../../src/server/state.ts";
-import { r_showbboxes } from "../../../src/render/debug_view.ts";
+import { r_showbboxes } from "../../../src/render/frontend/debug_view.ts";
 import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";

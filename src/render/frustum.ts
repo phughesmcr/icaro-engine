@@ -14,9 +14,6 @@ import { angleVectors } from "../sim/mathlib.ts";
 import { threeTables } from "./scene_tables.ts";
 import { XR_MAX_VIEWS } from "./frontend/view_frustum.ts";
 
-// debug_view.ts, in stage 4's inventory, still culls through this module
-export { rCullBox } from "./frontend/view_frustum.ts";
-
 interface Plane {
   normal: Float32Array;
   dist: number;

@@ -22,13 +22,12 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { rBound } from "./bound.ts";
 import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rWarmupPending } from "./warmup.ts";
-import type { Entity } from "../sim/entity_types.ts";
 import type { ViewBuffers } from "../platform/ports/render_port.ts";
-import type { QuakeObject3D } from "./definitions.ts";
+import { QUAKE_LABEL_GUN, type QuakeObject3D } from "./definitions.ts";
+import { threeTables } from "./scene_tables.ts";
 
 // The material fields the stand-in reads; node materials have the nodes
 interface SourceMaterial extends THREE.Material {
@@ -140,16 +139,14 @@ function rStandInMaterial(source: SourceMaterial): MeshBasicNodeMaterial {
 }
 
 // Gives each drawable under `object` its stand-in and entity number, or hides
-// it. `owner` is the entity an ancestor draws for (_quakeOwner).
+// it. `owner` is the label of the instance an ancestor draws (_quakeLabel).
 function rSwapMaterials(
   object: THREE.Object3D,
-  owner: Entity | null,
-  numbers: Map<Entity, number>,
-  viewent: Entity | null,
+  owner: number | null,
   swaps: Swap[],
 ): void {
   if (object.visible === false) return;
-  const own = (object as QuakeObject3D<THREE.Object3D>)._quakeOwner ?? owner;
+  const own = (object as QuakeObject3D<THREE.Object3D>)._quakeLabel ?? owner;
   const mesh = object as THREE.Mesh & { isSprite?: boolean };
   const drawable = mesh.isMesh === true || mesh.isSprite === true ||
     (object as THREE.Points).isPoints === true ||
@@ -162,18 +159,18 @@ function rSwapMaterials(
     // water, a sky's cloud layer)
     if (
       mesh.isMesh !== true || Array.isArray(source) === true ||
-      (own !== null && own === viewent) ||
+      own === QUAKE_LABEL_GUN ||
       source.userData.quakeKind === "shadow" ||
       (own === null && source.depthWrite === false)
     ) {
       mesh.visible = false;
     } else {
-      mesh.userData.quakeLabel = own === null ? 0 : numbers.get(own) ?? 0;
+      mesh.userData.quakeLabel = own ?? 0;
       mesh.material = rStandInMaterial(source as SourceMaterial);
     }
   }
   for (const child of object.children) {
-    rSwapMaterials(child, own, numbers, viewent, swaps);
+    rSwapMaterials(child, own, swaps);
   }
 }
 
@@ -207,10 +204,9 @@ export function rReadViewBuffers(
   // three's own renderer, which RendererLike only partly describes
   const renderer = vidState.renderer as WebGPURenderer | null;
   const { scene, camera } = rState;
-  const world = rBound.rWorld;
   if (
-    renderer === null || scene === null || camera === null || world === null ||
-    world.worldmodel === null || rWarmupPending() === true ||
+    renderer === null || scene === null || camera === null ||
+    threeTables.view.signon === false || rWarmupPending() === true ||
     isXRActive() === true
   ) {
     return null;
@@ -231,11 +227,6 @@ export function rReadViewBuffers(
     });
   }
 
-  const numbers = new Map<Entity, number>();
-  for (let i = 1; i < world.entities.length; i++) {
-    numbers.set(world.entities[i], i);
-  }
-
   const swaps: Swap[] = [];
   const oldTarget = renderer.getRenderTarget();
   const oldAlpha = renderer.getClearAlpha();
@@ -244,13 +235,7 @@ export function rReadViewBuffers(
     clearColor,
   );
   try {
-    rSwapMaterials(
-      scene,
-      null,
-      numbers,
-      rBound.rFrame?.viewent ?? null,
-      swaps,
-    );
+    rSwapMaterials(scene, null, swaps);
     scene.background = null;
     renderer.setRenderTarget(target);
     renderer.setClearColor(0x000000, 0);

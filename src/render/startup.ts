@@ -160,7 +160,7 @@ export function rTimeRefreshF(): void {
     // does (docs/design/engine-interfaces.md 2.3). The vSetContentsColor and
     // vCalcBlend calls stay out: their inputs don't change in the loop (4.5).
     viewBegin(rState, rRefdef.vieworg, cl);
-    viewPassesDraw(backendScene, rState, frame, cl);
+    viewPassesDraw(backendScene, rState, frame, cl, rBound.rDebugserver);
   }
 
   finish();

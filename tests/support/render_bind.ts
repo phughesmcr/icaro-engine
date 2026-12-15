@@ -31,6 +31,25 @@ const { threeTables } = await import("../../src/render/scene_tables.ts");
  */
 export function TR_FillView() {
   viewRecordFill(threeTables.view, clFrame);
+  TR_FillCoronas();
+  rGammaBeginView(threeTables.view);
+}
+
+/** Fills the coronas and the view's blend from clFrame, as a view does. */
+export function TR_FillCoronas() {
+  coronasFill(
+    threeTables.coronas,
+    threeTables.view,
+    clFrame,
+    rState.rFrameCount,
+    rOrigin,
+  );
+}
+
+/** Fills the coronas and puts them in `scene`. */
+export function TR_RenderDlights(scene: Parameters<typeof rRenderDlights>[1]) {
+  TR_FillCoronas();
+  rRenderDlights(threeTables.coronas, scene);
 }
 
 /** Binds clFrame and clWorld and registers glModelUploader. */
@@ -57,6 +76,9 @@ export function TR_AsDedicated(fn) {
 
 export { clFrame, clWorld };
 
+const { coronasFill } = await import("../../src/render/frontend/coronas.ts");
+const { rRenderDlights } = await import("../../src/render/dynamic_light.ts");
+const { rGammaBeginView } = await import("../../src/render/gamma.ts");
 const { rBound } = await import("../../src/render/bound.ts");
 const { rState } = await import("../../src/render/render_state.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");

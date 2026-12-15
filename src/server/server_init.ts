@@ -125,7 +125,7 @@ export function svInit(game: GameModule | null) {
 const installed = new WeakSet<GameModule>();
 
 /**
- * The local server for r_showbboxes (debug_view.ts) as a DebugServerView
+ * The local server for r_showbboxes (render/frontend/debug_view.ts) as a DebugServerView
  * (docs/design/engine-interfaces.md 2.2): the renderer sees the server only
  * through it. The page's compose.ts passes it in. Edicts are the server's own
  * objects, not wrappers, so the view allocates nothing.

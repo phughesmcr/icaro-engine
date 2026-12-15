@@ -14,7 +14,10 @@ const { cl, clDlights } = await import("../../src/client/session.ts");
 const { MAX_DLIGHTS } = await import("../../src/sim/limits.ts");
 const view = await import("../../src/client/view/view.ts");
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
-const { TR_BindClient, clFrame } = await import("../support/render_bind.ts");
+const { rRenderDlights } = await import("../../src/render/dynamic_light.ts");
+const { TR_BindClient, TR_RenderDlights, clFrame } = await import(
+  "../support/render_bind.ts"
+);
 const { threeTables } = await import("../../src/render/scene_tables.ts");
 const { gameClientState } = await import(
   "../../src/host/game_client.ts"
@@ -25,7 +28,9 @@ const { rAvertexNormalDots } = await import("../../src/render/normal_dots.ts");
 const { vectorSubtract, vectorLength } = await import(
   "../../src/sim/mathlib.ts"
 );
-const gl_rlight = await import("../../src/render/dynamic_light.ts");
+const { gl_dlightcap, rDlightCap } = await import(
+  "../../src/render/frontend/coronas.ts"
+);
 const THREE = await import("three");
 const { rState } = await import("../../src/render/render_state.ts");
 const { threeScene } = await import("../../src/render/three_scene.ts");
@@ -573,7 +578,7 @@ Deno.test("R_SetupAliasLighting: gl_overbright_models floors the gun and players
 // corona Sprites capped by gl_dlightcap, with zero PointLights and zero
 // shader-bucket padding.
 Deno.test("R_DlightCap clamps gl_dlightcap between 1 and MAX_DLIGHTS", () => {
-  const oldCap = gl_rmain.gl_dlightcap.value;
+  const oldCap = gl_dlightcap.value;
   try {
     for (
       const [val, expected] of [
@@ -586,11 +591,11 @@ Deno.test("R_DlightCap clamps gl_dlightcap between 1 and MAX_DLIGHTS", () => {
         [500, 64],
       ]
     ) {
-      gl_rmain.gl_dlightcap.value = val;
-      assertEqual(gl_rmain.rDlightCap(), expected, "cap for " + val);
+      gl_dlightcap.value = val;
+      assertEqual(rDlightCap(), expected, "cap for " + val);
     }
   } finally {
-    gl_rmain.gl_dlightcap.value = oldCap;
+    gl_dlightcap.value = oldCap;
   }
 });
 
@@ -614,7 +619,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
       light.origin.set([1000, 1000, 1000]);
     }
 
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
 
     let sprites = 0;
     let pointLights = 0;
@@ -640,23 +645,34 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
     // A light that has died is not counted
     render(2);
     clDlights[1].die = 9;
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     assertEqual(scene.children.length, 1, "dead corona detached");
-    assertEqual(gl_rmain.rCountRenderedDlights(), 1, "dead light not counted");
+    assertEqual(threeScene.tables.coronas.count, 1, "dead light not counted");
 
     // gl_flashblend 0 draws no coronas
     glquake.gl_flashblend.value = 0;
-    assertEqual(
-      gl_rmain.rCountRenderedDlights(),
-      0,
-      "no count without flashblend",
-    );
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
+    assertEqual(threeScene.tables.coronas.count, 0, "none without flashblend");
     assertEqual(scene.children.length, 0, "coronas removed without flashblend");
 
     glquake.gl_flashblend.value = 1;
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     assertEqual(scene.children.length, 1, "corona back with flashblend 1");
+
+    // the table's place, size and display colour
+    const { coronas } = threeScene.tables;
+    coronas.origin.set([1, 2, 3]);
+    coronas.radius[0] = 35;
+    coronas.color.set([1, 0.5, 0.2]);
+    rRenderDlights(coronas, scene);
+    const [corona] = scene.children;
+    assertEqual(corona.position.toArray().join(), "1,2,3", "place");
+    assertEqual(corona.scale.x, 70, "its diameter");
+    assertEqual(
+      corona.material.userData.uTint.value.getHexString(),
+      "ff8033",
+      "colour",
+    );
   } finally {
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
@@ -665,7 +681,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
       light.radius = 0;
     }
 
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
 
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
@@ -890,11 +906,11 @@ Deno.test("rPolyBlendWarmupMesh shares the material and geometry rPolyBlend draw
   const fake = { render: (scene) => scenes.push(scene) };
   const oldRenderer = vidState.renderer;
   const oldBlend = glquake.gl_polyblend.value;
-  const oldVBlend = Float32Array.from(clFrame.vBlend);
+  const oldVBlend = Float32Array.from(threeScene.tables.view.vBlend);
   try {
     vidState.renderer = fake;
     glquake.gl_polyblend.value = 1;
-    clFrame.vBlend.set([0.5, 0.25, 0, 0.5]);
+    threeScene.tables.view.vBlend.set([0.5, 0.25, 0, 0.5]);
 
     const warm = gl_rmain.rPolyBlendWarmupMesh();
     assertEqual(warm, gl_rmain.rPolyBlendWarmupMesh(), "one warm-up mesh");
@@ -909,7 +925,7 @@ Deno.test("rPolyBlendWarmupMesh shares the material and geometry rPolyBlend draw
   } finally {
     vidState.renderer = oldRenderer;
     glquake.gl_polyblend.value = oldBlend;
-    clFrame.vBlend.set(oldVBlend);
+    threeScene.tables.view.vBlend.set(oldVBlend);
   }
 });
 

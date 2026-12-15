@@ -9,7 +9,6 @@ await import("../support/client_calls.ts");
 await import("../../src/render/world_surfaces.ts");
 
 const glquake = await import("../../src/render/definitions.ts");
-const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const view = await import("../../src/client/view/view.ts");
 const THREE = await import("three");
 const { cl, cls, clDlights } = await import("../../src/client/session.ts");
@@ -18,7 +17,9 @@ const { hostTiming } = await import("../../src/sim/frame_clock.ts");
 const { clState } = await import("../../src/client/client_state.ts");
 const { cl_nopred } = await import("../../src/client/predict/prediction.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
-const { TR_BindClient, clFrame } = await import("../support/render_bind.ts");
+const { TR_BindClient, TR_RenderDlights } = await import(
+  "../support/render_bind.ts"
+);
 TR_BindClient();
 
 Deno.test("dynamic light corona scale comes from radius, not time left, with zero PointLights", () => {
@@ -48,7 +49,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     light.minlight = 32;
 
     light.die = 10.1;
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     assertEqual(scene.children.length, 1, "corona attached");
     const corona = scene.children[0];
     assertEqual(corona instanceof THREE.Sprite, true, "additive corona sprite");
@@ -61,7 +62,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     );
 
     light.die = 10.5;
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     assertNear(
       corona.scale.x,
       shortLivedScale,
@@ -70,7 +71,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     );
 
     light.radius = 100;
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     assertNear(
       corona.scale.x,
       shortLivedScale / 2,
@@ -79,7 +80,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     );
 
     light.radius = 30;
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
     assertEqual(
       scene.children.length,
       0,
@@ -95,7 +96,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
       light.minlight = oldLights[i].minlight;
       light.origin.set(oldLights[i].origin);
     });
-    gl_rlight.rRenderDlights(clFrame, scene);
+    TR_RenderDlights(scene);
   }
 });
 

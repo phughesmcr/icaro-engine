@@ -15,13 +15,13 @@ import type { NodeMaterial } from "three/webgpu";
 import {
   SCENE_POLY_MAX_RUNS,
   SCENE_POLY_RUN_INTS,
-  scenePolyList,
+  type ScenePolyList,
   SPR_BLEND,
   SPR_COUNT,
   SPR_PAGE,
   SPR_START,
   SPR_TWOSIDED,
-} from "./frontend/scene_poly.ts";
+} from "../platform/ports/scene_port.ts";
 import { rDraw2DPageTexture } from "./draw2d_pass.ts";
 import { glCreateScenePolyMaterial } from "./materials.ts";
 
@@ -45,10 +45,10 @@ const materials = new Map<number, NodeMaterial>();
 // The texture a material was made with, to make it again if the page's changed
 const materialTextures = new Map<number, THREE.Texture | null>();
 
-function createPass(): PolyPass {
-  const pos = new THREE.BufferAttribute(scenePolyList.pos, 3);
-  const uv = new THREE.BufferAttribute(scenePolyList.uv, 2);
-  const color = new THREE.BufferAttribute(scenePolyList.color, 4, true);
+function createPass(list: ScenePolyList): PolyPass {
+  const pos = new THREE.BufferAttribute(list.pos, 3);
+  const uv = new THREE.BufferAttribute(list.uv, 2);
+  const color = new THREE.BufferAttribute(list.color, 4, true);
   pos.setUsage(THREE.DynamicDrawUsage);
   uv.setUsage(THREE.DynamicDrawUsage);
   color.setUsage(THREE.DynamicDrawUsage);
@@ -90,8 +90,7 @@ function runMaterial(
  * Puts the frame's polygons in scene, hidden when the frame has none. Call it
  * once the view's other meshes are in.
  */
-export function rDrawScenePolys(scene: THREE.Scene): void {
-  const list = scenePolyList;
+export function rDrawScenePolys(list: ScenePolyList, scene: THREE.Scene): void {
   if (list.verts === 0 || list.runCount === 0) {
     if (pass !== null) {
       for (let k = 0; k < pass.meshes.length; k++) {
@@ -101,7 +100,7 @@ export function rDrawScenePolys(scene: THREE.Scene): void {
     return;
   }
 
-  const p = pass === null ? createPass() : pass;
+  const p = pass === null ? createPass(list) : pass;
   if (p.serial !== list.serial) {
     p.serial = list.serial;
     upload(p.pos, p.posRange, list.verts * 3);

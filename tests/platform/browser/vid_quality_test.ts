@@ -12,6 +12,10 @@ const { vid_dprcap } = await import("../../../src/platform/vid_state.ts");
 const gl_rmain = await import("../../../src/render/scene_passes.ts");
 const THREE = await import("three");
 const glquake = await import("../../../src/render/definitions.ts");
+const { gl_dlightcap } = await import(
+  "../../../src/render/frontend/coronas.ts"
+);
+const { threeTables } = await import("../../../src/render/scene_tables.ts");
 const gl_rlight = await import("../../../src/render/dynamic_light.ts");
 const r_part = {
   ...(await import("../../../src/render/particles/points.ts")),
@@ -28,7 +32,7 @@ const { rSetParticleLimit, rGetParticleLimit, partState } = await import(
 const { advancedPages } = await import(
   "../../../src/ui/menu/cvars.ts"
 );
-const { TR_BindClient, TR_DrawParticles, clFrame } = await import(
+const { TR_BindClient, TR_RenderDlights, TR_DrawParticles } = await import(
   "../../support/render_bind.ts"
 );
 // The drivers this file loads, as a root's compose installs them
@@ -54,7 +58,7 @@ for (
       vid_dprcap,
       vid_quality: gl_rmain.vid_quality,
       r_particlecap: gl_rmain.r_particlecap,
-      gl_dlightcap: gl_rmain.gl_dlightcap,
+      gl_dlightcap: gl_dlightcap,
     }[name];
     const cvar = real !== undefined ?
       real :
@@ -340,23 +344,23 @@ Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => 
     const count = () =>
       scene.children.filter((c) => c instanceof THREE.Sprite).length;
 
-    gl_rlight.rSetDlightLimit(64);
-    gl_rlight.rRenderDlights(clFrame, scene);
+    gl_dlightcap.value = 64;
+    TR_RenderDlights(scene);
     assertEqual(count(), 6, "cap above the count: all drawn");
 
-    gl_rlight.rSetDlightLimit(4);
-    gl_rlight.rRenderDlights(clFrame, scene);
+    gl_dlightcap.value = 4;
+    TR_RenderDlights(scene);
     assertEqual(count(), 4, "cap below the count: min( N, cap )");
 
-    gl_rlight.rSetDlightLimit(2);
-    gl_rlight.rRenderDlights(clFrame, scene);
+    gl_dlightcap.value = 2;
+    TR_RenderDlights(scene);
     assertEqual(count(), 2, "shrinking the cap removes the extras");
 
-    gl_rlight.rSetDlightLimit(64);
-    gl_rlight.rRenderDlights(clFrame, scene);
+    gl_dlightcap.value = 64;
+    TR_RenderDlights(scene);
     assertEqual(count(), 6, "growing it brings them back");
   } finally {
-    gl_rlight.rSetDlightLimit(64);
+    gl_dlightcap.value = 64;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     rOrigin.set(oldOrigin);
@@ -366,6 +370,7 @@ Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => 
       light.minlight = oldLights[i].minlight;
       light.origin.set(oldLights[i].origin);
     });
-    gl_rlight.rRemoveDlights();
+    threeTables.coronas.count = 0;
+    gl_rlight.rRenderDlights(threeTables.coronas, scene);
   }
 });

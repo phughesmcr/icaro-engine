@@ -29,6 +29,7 @@ import {
   glSetSkyFog,
 } from "./materials.ts";
 import {
+  rGammaBeginView,
   rGammaCorrect,
   rPostprocessOwnsBlend,
   rPostprocessWanted,
@@ -39,12 +40,9 @@ import {
   rPostprocessPending,
 } from "./post_process.ts";
 import { r_softemu, r_softemu_metric } from "./software_emulation.ts";
-import {
-  r_showbboxes,
-  r_showtris,
-  rShowBoundingBoxes,
-  rShowTris,
-} from "./debug_view.ts";
+import { rDrawDebugLines, rShowTris } from "./debug_view.ts";
+import { r_showbboxes, r_showtris } from "./frontend/debug_view.ts";
+import { gl_dlightcap } from "./frontend/coronas.ts";
 import { rWarpScreen } from "./screen_warp.ts";
 import { vidDynResFrame, vidDynResInit } from "./dynamic_resolution.ts";
 import { partCapInit } from "../fx/particle_cap.ts";
@@ -87,11 +85,7 @@ import type {
   RenderEntity,
 } from "./definitions.ts";
 import { modEnhancedAliasHeader } from "../sim/model/alias.ts";
-import {
-  rDlightDistance,
-  rRenderDlights as rRenderDlightsImpl,
-  rSetDlightLimit,
-} from "./dynamic_light.ts";
+import { rRenderDlights } from "./dynamic_light.ts";
 import {
   lightcolor,
   lightspot,
@@ -163,12 +157,12 @@ import {
   dLightStyleValue,
   gl_clear,
   gl_finish,
-  gl_flashblend,
   gl_fullbrights,
   gl_overbright_models,
   gl_polyblend,
   glRegisterCullMaterial,
   glUpdateCull,
+  QUAKE_LABEL_GUN,
   r_clearcolor,
   r_mirroralpha,
   r_pos,
@@ -455,7 +449,11 @@ export function rDrawEntitiesOnList(): void {
         rDrawAliasModel(t, row);
         break;
       case INSTANCE_BRUSH:
-        rDrawBrushModel(instanceEntity(row), drawCache(t.key[row]));
+        rDrawBrushModel(
+          instanceEntity(row),
+          drawCache(t.key[row]),
+          t.label[row],
+        );
         break;
       case INSTANCE_SPRITE:
         rDrawSpriteModel(t, row);
@@ -620,7 +618,7 @@ function _detachEntityMesh(
 ): void {
   if (mesh == null) return;
   if (mesh.parent != null) mesh.parent.remove(mesh);
-  mesh._quakeOwner = null;
+  mesh._quakeLabel = null;
 }
 
 function _clearDrawCache(
@@ -969,7 +967,9 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
   );
   if (mesh != null) {
     rEntAlphaApplyMesh(e, mesh, drawCache(t.key[row])); //johnfitz -- entity alpha (gl_entalpha.ts)
-    mesh._quakeOwner = e;
+    mesh._quakeLabel = (t.flags[row] & INSTANCE_VIEWMODEL) !== 0 ?
+      QUAKE_LABEL_GUN :
+      t.label[row];
   }
   if (mesh && rState.scene) {
     if (!_entityMeshesInScene.has(mesh)) {
@@ -995,8 +995,6 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
       _shadevector,
     );
     if (shadowMesh != null) {
-      shadowMesh._quakeOwner = e;
-
       if (!_entityMeshesInScene.has(shadowMesh)) {
         rState.scene.add(shadowMesh);
         _entityMeshesInScene.add(shadowMesh);
@@ -1011,8 +1009,13 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
 
 // rDrawBrushModel (stub -- full implementation in brush_draw.ts)
 
-function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
+function rDrawBrushModel(
+  e: RenderEntity,
+  cache: DrawCache,
+  label: number,
+): void {
   rDrawBrushModelRsurf(e, cache);
+  if (cache.brushGroup !== null) cache.brushGroup._quakeLabel = label;
   rEntAlphaApply(e, cache); //johnfitz -- entity alpha (gl_entalpha.ts)
 }
 
@@ -1049,7 +1052,6 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
   // glTextureNum is -1 until modLoadSpriteFrame loads it
   const texture = rTexture(t.skin[row]);
   if (texture === null) return;
-  const e = instanceEntity(row);
 
   const material = rSpriteMaterial(
     texture,
@@ -1082,7 +1084,7 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
     mesh.material = material;
   }
 
-  mesh._quakeOwner = e;
+  mesh._quakeLabel = t.label[row];
 
   // Update billboard vertex positions every frame
   const posAttr = mesh.geometry.attributes.position;
@@ -1202,10 +1204,7 @@ export function rPolyBlend(): void {
     return;
   }
 
-  if (rBound.rFrame === null) {
-    return;
-  }
-  const vBlend = rBound.rFrame.vBlend;
+  const vBlend = threeScene.tables.view.vBlend;
   if (vBlend[3] === 0) {
     return;
   }
@@ -1299,9 +1298,6 @@ function rRenderScene(inSkyRoom = false): void {
   // Begin new frame: clear the "this frame" set
   _entityMeshesThisFrame.clear();
 
-  // Dynamic lights are managed by rRenderDlights - it updates intensity
-  // each frame and removes expired lights from scene
-
   rSetupGL();
 
   rSetupFog(rState.scene, threeScene.tables.view); // johnfitz (Ironwail R_SetupView)
@@ -1333,7 +1329,9 @@ function rRenderScene(inSkyRoom = false): void {
     return;
   }
 
-  rRenderDlights();
+  if (rState.scene !== null) {
+    rRenderDlights(threeScene.tables.coronas, rState.scene);
+  }
 
   // Deviation: Quakespasm-Spiked skips these with drawworld 0; the scene keeps
   // the last frame's particle meshes, so they are drawn and move on. A CSQC
@@ -1345,7 +1343,9 @@ function rRenderScene(inSkyRoom = false): void {
   else rDrawParticlesImpl(threeScene.tables.particles);
   if (rState.scene !== null) rShowScriptParticles(rState.scene);
 
-  if (rState.scene !== null) rDrawScenePolys(rState.scene);
+  if (rState.scene !== null) {
+    rDrawScenePolys(threeScene.tables.polys, rState.scene);
+  }
 }
 
 /**
@@ -1444,6 +1444,8 @@ function rBeginViewPasses(): boolean {
 
   if (viewRefused(rState, rBound.rWorld)) return false;
 
+  rGammaBeginView(view);
+
   if (r_speeds.value) _viewTime = sysFloatTime();
 
   // glFinish blocks until the GPU is done when on a WebGL backend.
@@ -1527,8 +1529,8 @@ function rDrawViewPass(): void {
 
     // johnfitz debug views (Ironwail R_RenderScene); not drawn in WebXR
     if (isXRActive() === false) {
-      rShowTris(rState.scene, rState.camera);
-      rShowBoundingBoxes(rState.camera);
+      rShowTris(view.showTris, rState.scene, rState.camera);
+      rDrawDebugLines(threeScene.tables.lines, rState.camera);
     }
   }
 
@@ -1781,50 +1783,6 @@ export function rNewMap(): void {
 
 function rDrawWorld() {
   rDrawWorldImpl();
-}
-
-function rRenderDlights() {
-  if (rBound.rFrame !== null) {
-    rSetDlightLimit(rDlightCap());
-    rRenderDlightsImpl(rBound.rFrame, rState.scene);
-  }
-}
-
-export function rCountRenderedDlights(): number {
-  const cl = rBound.rFrame;
-  if (gl_flashblend.value === 0 || cl === null) {
-    return 0;
-  }
-  const clDlights = cl.dlights;
-
-  const time = cl.time; // a getter: one read, not one per light
-  let count = 0;
-  for (let i = 0; i < MAX_DLIGHTS; i++) {
-    const l = clDlights[i];
-    if (
-      l != null && l.die >= time && l.radius > 0 && rDlightDistance(l) > 0
-    ) {
-      count++;
-    }
-  }
-
-  return Math.min(count, rDlightCap());
-}
-
-// Web-only: gl_dlightcap (kept registered for config compatibility and
-// vid_quality presets) caps how many additive dlight coronas gl_flashblend 1
-// draws. No PointLights or shader bucket recompilations are created.
-export const gl_dlightcap: CvarDesc = {
-  name: "gl_dlightcap",
-  string: "64",
-  value: 64,
-  archive: true,
-};
-
-export function rDlightCap(): number {
-  const cap = Math.trunc(gl_dlightcap.value);
-  if (cap < 1) return 1;
-  return cap > MAX_DLIGHTS ? MAX_DLIGHTS : cap;
 }
 
 // Web-only, no C equivalent. vid_quality sets the cvars below as a group,

@@ -8,12 +8,15 @@
 
 import type {
   LightmapChanges,
+  LineList,
   MaterialFrames,
   ParticlePools,
   SceneTables,
   WorldVisibility,
 } from "../platform/ports/scene_port.ts";
 import { INSTANCE_CAPACITY, newInstanceTable } from "./frontend/instances.ts";
+import { newCoronaList } from "./frontend/coronas.ts";
+import { scenePolyList } from "./frontend/scene_poly.ts";
 import { dLightStyleValue } from "./frontend/refdef.ts";
 import { newViewRecord } from "./frontend/view_record.ts";
 
@@ -41,7 +44,28 @@ export const threeTables: Tables = {
   lightmaps: { rects: new Int32Array(0), dirty: new Uint8Array(0) },
   materials: { texture: new Int32Array(0), alternate: new Int32Array(0) },
   styles: dLightStyleValue,
+  coronas: newCoronaList(),
+  polys: scenePolyList,
+  lines: newLineList(),
 };
+
+/** An empty line list, whose arrays are made when a debug view first asks. */
+function newLineList(): LineList {
+  const list = {
+    position: new Float32Array(0),
+    color: new Uint32Array(0),
+    count: 0,
+    reserve(n: number): void {
+      if (n <= list.color.length) return;
+      const { position, color } = list;
+      list.position = new Float32Array(n * 6);
+      list.color = new Uint32Array(n);
+      list.position.set(position);
+      list.color.set(color);
+    },
+  };
+  return list;
+}
 
 /** The world's visibility for `numsurfaces` surfaces; its first draw shows it. */
 function newWorldVisibility(numsurfaces: number): WorldVisibility {

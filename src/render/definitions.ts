@@ -89,9 +89,16 @@ export type RenderAliasHeader = AliasHdr & {
  */
 export type FogScene = THREE.Scene & { fogNode?: Node | null };
 
-/** A three.js object the renderer draws for an entity; _quakeOwner is it. */
+/** QuakeObject3D._quakeLabel of a weapon: view buffers leave it out. */
+export const QUAKE_LABEL_GUN = -1;
+
+/**
+ * A three.js object the renderer draws for an instance. _quakeLabel is the
+ * instance's label (InstanceTable.label), QUAKE_LABEL_GUN for a weapon, and
+ * null or unset for what no instance owns; view_buffers.ts reads it.
+ */
 export type QuakeObject3D<T extends THREE.Object3D = THREE.Object3D> = T & {
-  _quakeOwner?: RenderEntity | null;
+  _quakeLabel?: number | null;
 };
 
 /** brush_draw.ts rDrawBrushModel: a child mesh of a brush group whose texture animates. */

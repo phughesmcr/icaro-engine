@@ -327,7 +327,7 @@ export const BACKFACE_EPSILON = 0.01;
 /**
  * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
  * lights to the lightmaps. 1 draws GLQuake's additive coronas instead
- * (dynamic_light.ts rRenderDlights) and leaves the world unlit, as GLQuake, whose
+ * (coronas.ts) and leaves the world unlit, as GLQuake, whose
  * default is 1, does. Archived as in QuakeSpasm.
  */
 export const gl_flashblend: CvarDesc = {

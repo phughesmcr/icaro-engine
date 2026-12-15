@@ -25,6 +25,7 @@ import {
   type ScenePass,
 } from "../../../src/platform/ports/scene_port.ts";
 import type {
+  DebugServerView,
   RenderFrame,
   RenderWorld,
 } from "../../../src/platform/ports/render_port.ts";
@@ -33,6 +34,8 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
+import { r_showbboxes } from "../../../src/render/frontend/debug_view.ts";
+import { newCoronaList } from "../../../src/render/frontend/coronas.ts";
 import {
   type PassesState,
   viewPassesDraw,
@@ -43,7 +46,7 @@ import {
   instancesNewMap,
   newInstanceTable,
 } from "../../../src/render/frontend/instances.ts";
-import { Entity } from "../../../src/sim/entity_types.ts";
+import { DLight, Entity } from "../../../src/sim/entity_types.ts";
 import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";
 import { cl, clEntities } from "../../../src/client/session.ts";
 import {
@@ -250,6 +253,7 @@ function setUp(): void {
     skycamera: Float32Array.of(64, 5, 6),
     skyspin: Float32Array.of(0, 0, 1, 90),
     dlights: [],
+    vBlend: new Float32Array(4),
     lightstyles: [],
     maxclients: 1,
     time: 2,
@@ -284,7 +288,20 @@ function setUp(): void {
     count: UNSTEPPED,
   };
   scene = {
-    tables: { view: record, materials: {}, world: table, instances, particles },
+    tables: {
+      view: record,
+      materials: {},
+      world: table,
+      instances,
+      particles,
+      coronas: newCoronaList(),
+      lines: {
+        count: 0,
+        color: new Uint32Array(64),
+        position: new Float32Array(64 * 6),
+        reserve: () => {},
+      },
+    },
     readHeadPose: () => -1, // outside WebXR
     draw(pass: ScenePass) {
       drawn.push({
@@ -471,6 +488,78 @@ it("lists and marks nothing for a view without the world", () => {
   assertEquals(state.rVisFrameCount, marks, "the marks are left as they are");
   assertEquals(scene.tables.world.visibleChanged, false);
   assertEquals(state.cAliasPolys, 0);
+});
+
+it("keeps the surfaces' change until the renderer has shown it", () => {
+  surfaces[2].flags &= ~SURF_DRAWSKY; // no skyroom: each view is from one leaf
+  draw();
+  const { world: table } = scene.tables;
+  for (const changed of [false, true]) {
+    table.visibleChanged = changed;
+    draw();
+    assertEquals(table.visibleChanged, changed, "nothing new was marked");
+  }
+});
+
+it("fills the view's coronas and blend before the skyroom, by the view's eye", () => {
+  gl_flashblend.value = 1;
+  try {
+    const light = new DLight();
+    light.origin.set([-31, 8, 24]); // around the view's eye
+    light.radius = 100;
+    light.die = 11;
+    (frame as unknown as { dlights: DLight[] }).dlights = [light];
+    frame.vBlend.set([0, 0, 1, 0.5]);
+    const blends: string[] = [];
+    const record = scene.draw;
+    scene.draw = (pass) => {
+      blends.push(view().vBlend[3].toFixed(3));
+      record(pass);
+    };
+    draw();
+    assertEquals(blends, ["0.515", "0.515"]);
+    assertEquals(frame.vBlend[3], 0.5, "the client's is left");
+  } finally {
+    gl_flashblend.value = 0;
+  }
+});
+
+it("lists the debug boxes by the view's frustum", () => {
+  const box = (x: number, y: number) => ({
+    free: false,
+    numLeafs: 0,
+    leafnums: new Int32Array(0),
+    v: {
+      origin: Float32Array.of(x, y, 24),
+      mins: new Float32Array(3),
+      maxs: new Float32Array(3),
+      view_ofs: new Float32Array(3),
+      health: 0,
+      modelindex: 0,
+    },
+  });
+  // the view faces 30 degrees, the skyroom's camera 120
+  const edicts = [box(0, 0), box(64, 62), box(-131, 180)];
+  const server = {
+    active: () => true,
+    player: () => null,
+    numEdicts: () => edicts.length,
+    edict: (i: number) => edicts[i],
+    model: () => null,
+    fatPVS: () => new Uint8Array(0),
+  } as unknown as DebugServerView;
+  r_showbboxes.value = 1;
+  try {
+    viewPassesDraw(scene, state, frame, world, server);
+    assertEquals(drawn.map((d) => d.pass), ["skyroom", "view"]);
+    const { lines } = scene.tables;
+    assertEquals(lines.count, 3, "one cross");
+    assertEquals([...lines.position.subarray(0, 2)], [56, 62]);
+    viewPassesDraw(scene, state, frame, world);
+    assertEquals(lines.count, 0, "none without the server");
+  } finally {
+    r_showbboxes.value = 0;
+  }
 });
 
 it("clears the last view's sky mask", () => {
