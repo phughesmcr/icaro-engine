@@ -41,6 +41,7 @@ does. The transports, rooms and lobby have no reference.
 | Prediction corrections decay instead of snapping | Icaro | done | #623 |
 | Other players drawn between snapshots | id, IW | done | #620; `cl_predict_players 1` extrapolates, as QuakeWorld does |
 | Lifts and doors predicted where they will be | Icaro | done | #625 |
+| A lift or door stops in prediction where the server stops it (`ICARO_EXT_PUSHSTOP`), not 1 to 2 units past its top | Icaro | done | pusher-stop PR; QW predicts against the pusher where the snapshot has it, Icaro extrapolates to the time the server says it stops |
 | The server moves walking players by pmove and prediction follows what it sends (`PF_NOPREDICT`); `cl_nqpmove` is retired, still registered and inert | QW, QSS | done | #1258 |
 | A progs with `SV_RunClientCommand` is predicted (its walk in the standard hull), as FTEQW and Quakespasm-Spiked; one with only `SV_PlayerPhysics` is lerped | FTE, QSS | done | stage 5 PR 7 |
 | Lag compensation for hitscan (`sv_antilag`) | FTE | done | #797 |
