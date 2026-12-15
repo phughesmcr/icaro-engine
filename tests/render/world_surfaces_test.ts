@@ -1618,6 +1618,56 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
   }
 });
 
+Deno.test("glBuildLightmaps loads an external brush model's rows after the world's", async () => {
+  await import("../support/model_bind.ts"); // the model cache's file loader
+  const model_mod = await import("../../src/sim/model/load.ts");
+  const { comAddPack } = await import("../../src/fs/game_files.ts");
+  const { writeMap, smallMap } = await import(
+    "../../tools/formats/synthetic_bsp.js"
+  );
+  const brushMeshes = await import("../../src/render/brush_meshes.ts");
+  const { worldDescFirstRow } = await import(
+    "../../src/render/frontend/world_desc.ts"
+  );
+  const load = (name) => {
+    const map = smallMap();
+    map.texinfo = 1;
+    map.textures = [{ name: "wall", flags: 0 }];
+    for (const face of map.faces) face.texinfo = 0;
+    const bytes = writeMap(false, map);
+    comAddPack({
+      files: [{ name, filepos: 0, filelen: bytes.length }],
+      data: new Uint8Array(bytes).buffer,
+    });
+    return model_mod.modForName(name, true);
+  };
+  const world = load("maps/__ext_world.bsp");
+  const box = load("maps/__ext_b_box.bsp");
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.modelPrecache.slice();
+  try {
+    cl.worldmodel = world;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = world;
+    cl.modelPrecache[2] = box;
+    gl_rsurf.glBuildLightmaps();
+    assertEqual(worldDescFirstRow(box), world.numsurfaces, "after the world's");
+    const groups = brushMeshes.rBrushModelGroups(box);
+    assertEqual(groups !== null && groups.length > 0, true, "its geometry");
+    assertEqual(
+      box.surfaces.slice(0, box.numsurfaces).every((s) => s.polys === null),
+      true,
+      "its polygons freed",
+    );
+  } finally {
+    cl.worldmodel = oldWorldmodel;
+    for (let i = 0; i < oldModels.length; i++) {
+      cl.modelPrecache[i] = oldModels[i];
+    }
+    gl_rsurf.glBuildLightmaps();
+  }
+});
+
 Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid surface", async () => {
   const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
   const { MLeaf, MNode, MPlane } = mod_types;

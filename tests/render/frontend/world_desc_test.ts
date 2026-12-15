@@ -284,12 +284,11 @@ Deno.test("worldDescExternals takes the precache list's brush models of their ow
   const world = { name: "maps/e1m1.bsp", surfaces: [] } as unknown as Model;
   const inline = { name: "*1", surfaces: world.surfaces } as unknown as Model;
   const box = { name: "maps/b_bh25.bsp", surfaces: [] } as unknown as Model;
-  const named = { name: "*9", surfaces: [] } as unknown as Model;
   const alias = {
     name: "progs/player.mdl",
     surfaces: null,
   } as unknown as Model;
   const late = { name: "maps/b_nail0.bsp", surfaces: [] } as unknown as Model;
-  const precache = [null, world, inline, alias, box, named, null, late];
+  const precache = [null, world, inline, alias, box, null, late];
   assertEquals(worldDescExternals(precache, world), [box]);
 });

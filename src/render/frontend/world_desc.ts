@@ -498,11 +498,9 @@ export function worldDescExternals(
   for (let j = 1; j < precache.length; j++) {
     const m = precache[j];
     if (m === null || m === undefined) break; // as GL_BuildLightmaps
-    if (m === world || m.surfaces === null || m.surfaces === undefined) {
-      continue;
-    }
-    if (m.surfaces === world.surfaces) continue; // an inline submodel
-    if (m.name.charAt(0) === "*") continue;
+    if (m.surfaces === null || m.surfaces === undefined) continue; // not brush
+    // the world and its inline submodels (`*n`) share the world's surfaces
+    if (m.surfaces === world.surfaces) continue;
     out.push(m);
   }
   return out;
