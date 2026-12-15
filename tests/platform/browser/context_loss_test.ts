@@ -348,6 +348,23 @@ function webgpuRig() {
     all,
     fail: false,
     errors: [],
+    reloads: 0,
+    marks: new Map(), // sessionStorage, which outlives the page
+    page: {
+      storage: {
+        getItem: (k) => rig.marks.get(k) ?? null,
+        setItem: (k, v) => rig.marks.set(k, v),
+        removeItem: (k) => rig.marks.delete(k),
+      },
+      reload: () => rig.reloads++,
+    },
+    // the next page of the tab, with a device that will be lost for good
+    nextPage() {
+      loss.glContextLossReset();
+      vidState.renderer = make();
+      loss.glContextLossInit(vidState.renderer, rig.rebuild, rig.page);
+      return vidState.renderer;
+    },
     rebuild: {
       release: (r) => {
         calls.push(`release ${r.name}`);
@@ -380,7 +397,7 @@ async function withWebGPU(run) {
     loss.glContextLossReset();
     const rig = webgpuRig();
     sysSetErrorDisplay((message) => rig.errors.push(message));
-    loss.glContextLossInit(rig.all[0], rig.rebuild);
+    loss.glContextLossInit(rig.all[0], rig.rebuild, rig.page);
     await run(rig);
   } finally {
     console.warn = warn;
@@ -489,11 +506,55 @@ Deno.test("a WebGPU device that keeps being lost asks for a reload", async () =>
   });
 });
 
-Deno.test("no new WebGPU device asks for a reload", async () => {
+Deno.test("a WebGPU device lost for good while loading reloads the page, once", async () => {
   await withWebGPU(async (rig) => {
     rig.fail = true;
     await rig.lose(rig.all[0]);
-    assertEqual(loss.glContextLost(), true, "drawing stays paused");
-    assertEqual(rig.errors.length, 1);
+    assertEqual(rig.reloads, 1, "reloaded");
+    assertEqual(rig.errors.length, 0, "and the player isn't asked to");
+
+    // the page that gave is lost too: it asks
+    await rig.lose(rig.nextPage());
+    assertEqual(rig.reloads, 1, "no loop");
+    assertEqual(rig.errors.length, 1, "the player is asked");
+
+    // the player's own reload starts over
+    await rig.lose(rig.nextPage());
+    assertEqual(rig.reloads, 2, "reloaded again");
+  });
+});
+
+Deno.test("no new WebGPU device mid-game asks for a reload", async () => {
+  let now = 0;
+  const realNow = performance.now;
+  performance.now = () => now;
+  try {
+    await withWebGPU(async (rig) => {
+      rig.fail = true;
+      now = 10_000;
+      await rig.lose(rig.all[0]);
+      assertEqual(loss.glContextLost(), true, "drawing stays paused");
+      assertEqual(rig.reloads, 0, "the game carries on");
+      assertEqual(rig.errors.length, 1, "the player is asked");
+    });
+  } finally {
+    performance.now = realNow;
+  }
+});
+
+Deno.test("no reload where its mark can't be kept, or a new device was had", async () => {
+  await withWebGPU(async (rig) => {
+    await rig.lose(rig.all[0]);
+    assertEqual(rig.reloads, 0, "replaced");
+
+    Object.defineProperty(rig.page, "storage", {
+      get() {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+    rig.fail = true;
+    await rig.lose(rig.nextPage());
+    assertEqual(rig.reloads, 0, "it could go round for ever");
+    assertEqual(rig.errors.length, 1, "the player is asked");
   });
 });
