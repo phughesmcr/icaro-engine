@@ -606,15 +606,21 @@ Deno.test("layer graph refuses a value import to a sub-layer above", () => {
   }
 });
 
-Deno.test("only server/, wire/ and the roots import server/", () => {
+Deno.test("only server/, wire/ and the roots import server/, and host/ no types", () => {
   const server = 'import "../server/s.ts";\n';
+  const type = 'import type { S } from "../server/t.ts";\n';
   const root = makeTree({
     "server/entry.js": 'import "../src/wire/w.ts";\n',
     "src/server/s.ts": "export const s = 1;\n",
     "src/wire/w.ts": server,
-    "src/client/c.ts": server,
+    "src/client/c.ts": server + type,
     "src/fx/f.ts": server,
-    "src/host/h.ts": server + 'import type { S } from "../server/t.ts";\n',
+    "src/host/h.ts": server + type,
+    "src/host/both.ts": server + 'import type { s } from "../server/s.ts";\n',
+    "src/host/export.ts": 'export type { S } from "../server/t.ts";\n',
+    "src/host/query.ts": 'export type Q = import("../server/t.ts").S;\n',
+    "src/host/vm.ts": 'import type { V } from "../vm/v.ts";\n',
+    "src/vm/v.ts": "export type V = number;\n",
     "src/render/r.ts": server,
     "src/server/t.ts": "export type S = number;\n",
     "src/ui/u.ts": server,
@@ -626,7 +632,11 @@ Deno.test("only server/, wire/ and the roots import server/", () => {
       [
         "upward src/client/c.ts -> src/server/s.ts",
         "upward src/fx/f.ts -> src/server/s.ts",
+        "upward src/host/both.ts -> src/server/s.ts",
+        "upward src/host/export.ts -> src/server/t.ts",
         "upward src/host/h.ts -> src/server/s.ts",
+        "upward src/host/h.ts -> src/server/t.ts",
+        "upward src/host/query.ts -> src/server/t.ts",
         "upward src/render/r.ts -> src/server/s.ts",
         "upward src/ui/u.ts -> src/server/s.ts",
       ].join("\n"),

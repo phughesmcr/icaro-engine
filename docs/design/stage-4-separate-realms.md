@@ -199,7 +199,8 @@ The `view*` commands' server half is
 `server/commands/viewthing.ts` (`svViewthingFrame`).
 
 As built (13): the folder row is in `tools/layer_graph.js`'s `ABOVE`. It holds
-static imports only, so `host/` still names the server's types.
+static imports; `host/`'s row holds type imports too (`ABOVE_TYPES`). What
+`host/` and the server pass each other is typed in `src/sim/saved_game.ts`.
 
 ## Tick paths
 
