@@ -21,8 +21,6 @@ import { rMergeBatchDraws } from "./world_batch.ts";
 import { glCreateTurbMaterial, glSetTurbTime } from "./materials.ts";
 import { ENTALPHA_DEFAULT, entAlphaDecode } from "../sim/limits.ts";
 import {
-  GLPoly,
-  type MLeaf,
   type Model,
   type MSurface,
   r_lavaalpha,
@@ -47,9 +45,17 @@ import {
   rWaterWarpTime,
 } from "./surface_anim.ts";
 import { rLightStylesAttribute } from "./surface_polys.ts";
-import { rFillLightStyles } from "./frontend/world_desc.ts";
 import {
-  _leafNumbers,
+  rFillLightStyles,
+  rFillWarpArrays,
+  rWarpVertexCount,
+} from "./frontend/world_desc.ts";
+import {
+  WORLD_SURF_TILED,
+  WORLD_SURF_WATER,
+  type WorldDesc,
+} from "../platform/ports/scene_port.ts";
+import {
   _turbSkySurfaces,
   _waterMeshesInScene,
   _waterMeshesThisFrame,
@@ -57,9 +63,7 @@ import {
   instanceVisInfo,
   rBatchTextureId,
   type RenderSurface,
-  rNumberLeaves,
   rSetStatic,
-  rSurfaceOrder,
   worldBatchedMeshes,
 } from "./surface_state.ts";
 import { lightmapGpuUsed, rBlockLightmap } from "./lightmap.ts";
@@ -97,7 +101,6 @@ export function rLitWaterActive(): boolean {
 
 /** One surface of a world water batch group (rCollectWaterBatchGroups). */
 interface WaterSurfaceData {
-  leaves: MLeaf[];
   surf: MSurface;
   /** The surface's index in the world model. */
   surface: number;
@@ -701,33 +704,27 @@ export function rUpdateBrushLiquids(
  */
 export function rCollectWaterBatchGroups(
   worldmodel: Model,
-  surfaceToLeaves: Map<MSurface, MLeaf[]>,
+  desc: WorldDesc,
 ): Map<number, WaterBatchGroup> {
   const groups = new Map<number, WaterBatchGroup>();
-  rNumberLeaves(worldmodel);
 
   const surfStart = worldmodel.firstmodelsurface || 0;
   const surfEnd = surfStart +
     (worldmodel.nummodelsurfaces || worldmodel.numsurfaces);
 
   for (let k = surfStart; k < surfEnd; k++) {
+    if ((desc.flags[k] & WORLD_SURF_WATER) === 0) continue;
+    // the front-end gives no vertices to one without a texture or a polygon
+    // of 3 vertices (worldDescBuild)
+    const vertCount = desc.vertexCount[k];
+    if (vertCount === 0) continue;
+    // in no leaf: the PVS never shows it
+    if (desc.order[k] < 0) continue;
     const surf = worldmodel.surfaces![k]; // a loaded map has surfaces
-    if (!surf) continue;
-    if ((surf.flags & SURF_DRAWTURB) === 0) continue;
-    if (!surf.polys) continue;
-    if (!surf.texinfo || !surf.texinfo.texture) continue;
-
-    const leaves = surfaceToLeaves.get(surf);
-    if (!leaves || leaves.length === 0) continue;
-
-    let tris = 0;
-    for (let p: GLPoly | null = surf.polys; p; p = p.next) {
-      if (p.numverts >= 3) tris += p.numverts - 2;
-    }
-    if (tris === 0) continue;
-
-    const t: BatchTexture = surf.texinfo.texture;
-    const lmNum = rIsLitTurb(surf) ? surf.lightmaptexturenum : -1;
+    const t: BatchTexture = surf.texinfo!.texture!; // it has vertices
+    const lmNum = (desc.flags[k] & WORLD_SURF_TILED) === 0 ?
+      desc.lmPage[k] :
+      -1;
     const key = rBatchTextureId(t) * 2097152 +
       lmNum + 1;
 
@@ -743,17 +740,15 @@ export function rCollectWaterBatchGroups(
       groups.set(key, group);
     }
 
-    group.totalVerts += tris * 3;
+    group.totalVerts += vertCount;
     group.totalGeoms++;
     group.surfaceData.push({
-      leaves: leaves,
       surf: surf,
       surface: k,
-      order: rSurfaceOrder(leaves, k),
+      order: desc.order[k],
     });
   }
 
-  _leafNumbers.clear();
   // neighbours in a batch, so rMergeBatchDraws can draw the shown ones at once
   for (const group of groups.values()) {
     group.surfaceData.sort((a, b) => a.order - b.order);
@@ -764,22 +759,11 @@ export function rCollectWaterBatchGroups(
 // Scratch BufferGeometry per (triangle count, lit) for rWaterSurfaceGeometry
 const _waterScratchGeoms = new Map<number, THREE.BufferGeometry>();
 
-/**
- * Fills and returns a scratch geometry holding a liquid surface's warp
- * polygons as drawGLPoly's non-indexed triangle list (the winding the world
- * batches use): position, the unwarped s/t that the material's vertex shader
- * turbulates, and for a lit surface its lightmap coordinates (uv1, as
- * emitWaterPolysQuake computes them). BatchedMesh.addGeometry copies it.
- */
-export function rWaterSurfaceGeometry(
-  surf: MSurface,
+/** The scratch geometry for `tris` triangles of a liquid, lit or not. */
+function rWaterScratchGeometry(
+  tris: number,
   lit: boolean,
 ): THREE.BufferGeometry {
-  let tris = 0;
-  for (let p: GLPoly | null = surf.polys; p; p = p.next) {
-    if (p.numverts >= 3) tris += p.numverts - 2;
-  }
-
   const cacheKey = tris * 2 + (lit ? 1 : 0);
   let geometry = _waterScratchGeoms.get(cacheKey);
   if (geometry === undefined) {
@@ -811,72 +795,61 @@ export function rWaterSurfaceGeometry(
     }
     _waterScratchGeoms.set(cacheKey, geometry);
   }
+  return geometry;
+}
 
-  const positions = geometry.attributes.position.array;
-  const uvs = geometry.attributes.uv.array;
+/**
+ * Fills and returns a scratch geometry holding the world liquid `surface`'s
+ * warp polygons from `desc` (the front-end's rFillWarpArrays): position, the
+ * unwarped s/t, and for a lit surface its lightmap coordinates and styles.
+ * The normals stay 0. BatchedMesh.addGeometry copies it.
+ */
+export function rWorldWaterGeometry(
+  desc: WorldDesc,
+  surface: number,
+  lit: boolean,
+): THREE.BufferGeometry {
+  const first = desc.firstVertex[surface];
+  const count = desc.vertexCount[surface]; // > 0: rCollectWaterBatchGroups
+  const geometry = rWaterScratchGeometry(count / 3, lit);
+  const end = first + count;
+  geometry.attributes.position.array.set(
+    desc.position.subarray(first * 3, end * 3),
+  );
+  geometry.attributes.uv.array.set(desc.uv.subarray(first * 2, end * 2));
+  if (lit) {
+    geometry.attributes.uv1.array.set(desc.lmUv.subarray(first * 2, end * 2));
+    geometry.attributes.lmStyles.array.set(
+      desc.lmStyles.subarray(first * 4, end * 4),
+    );
+  }
+  return geometry;
+}
+
+/**
+ * Fills and returns a scratch geometry holding a liquid surface's warp
+ * polygons as drawGLPoly's non-indexed triangle list (the winding the world
+ * batches use): position, the unwarped s/t that the material's vertex shader
+ * turbulates, and for a lit surface its lightmap coordinates (uv1, as
+ * emitWaterPolysQuake computes them). BatchedMesh.addGeometry copies it.
+ */
+export function rWaterSurfaceGeometry(
+  surf: MSurface,
+  lit: boolean,
+): THREE.BufferGeometry {
+  const tris = rWarpVertexCount(surf) / 3;
+  const geometry = rWaterScratchGeometry(tris, lit);
+
   const lmUvs = lit ? geometry.attributes.uv1.array : null;
   if (lit) {
     rFillLightStyles(surf, geometry.attributes.lmStyles.array, 0, tris * 3);
   }
-  const info = surf.texinfo; // rCollectWaterBatchGroups checked it
-  if (info === null) {
-    throw new Error("R_WaterSurfaceGeometry: surface without a texinfo");
-  }
-  const step = 1 << surf.lmshift;
-  const lm = surf.lmvecs; // a DECOUPLED_LM face's own, from the position
-  const sOffset = info.vecs[0][3] - surf.texturemins[0] +
-    surf.lightS * step + step / 2;
-  const tOffset = info.vecs[1][3] - surf.texturemins[1] +
-    surf.lightT * step + step / 2;
-
-  let v = 0; // output vertex
-  for (let p: GLPoly | null = surf.polys; p; p = p.next) {
-    const numverts = p.numverts;
-    const flat = p.verts instanceof Float32Array;
-    for (let i = 0; i < numverts - 2; i++) {
-      // triangle fan: vertex 0, i+2, i+1 (rFillPolyArrays' winding)
-      for (let c = 0; c < 3; c++) {
-        const vi = c === 0 ? 0 : (c === 1 ? i + 2 : i + 1);
-        let vx, vy, vz, os, ot;
-        if (flat) {
-          const f = p.verts as Float32Array;
-          const o = vi * VERTEXSIZE;
-          vx = f[o];
-          vy = f[o + 1];
-          vz = f[o + 2];
-          os = f[o + 3];
-          ot = f[o + 4];
-        } else {
-          const a = (p.verts as Float32Array[])[vi];
-          vx = a[0];
-          vy = a[1];
-          vz = a[2];
-          os = a[3];
-          ot = a[4];
-        }
-        positions[v * 3] = vx;
-        positions[v * 3 + 1] = vy;
-        positions[v * 3 + 2] = vz;
-        uvs[v * 2] = os;
-        uvs[v * 2 + 1] = ot;
-        if (lmUvs !== null) {
-          // os/ot are the texture's s/t without the vecs[3] offset (warp.ts
-          // subdividePolygon, as in C)
-          const ls = lm == null ?
-            os + sOffset :
-            vx * lm[0][0] + vy * lm[0][1] + vz * lm[0][2] + lm[0][3] +
-            surf.lightS * step + step / 2;
-          const lt = lm == null ?
-            ot + tOffset :
-            vx * lm[1][0] + vy * lm[1][1] + vz * lm[1][2] + lm[1][3] +
-            surf.lightT * step + step / 2;
-          lmUvs[v * 2] = ls / (BLOCK_WIDTH * step);
-          lmUvs[v * 2 + 1] = lt / (BLOCK_HEIGHT * step);
-        }
-        v++;
-      }
-    }
-  }
+  rFillWarpArrays(
+    surf,
+    geometry.attributes.position.array,
+    geometry.attributes.uv.array,
+    lmUvs,
+  );
 
   return geometry;
 }
@@ -888,10 +861,7 @@ export function rWaterSurfaceGeometry(
  * world's batches. A brush entity's liquid is in its brush group
  * (rBuildBrushLiquids).
  */
-export function rBuildWaterBatches(
-  worldmodel: Model,
-  surfaceToLeaves: Map<MSurface, MLeaf[]>,
-): void {
+export function rBuildWaterBatches(worldmodel: Model, desc: WorldDesc): void {
   if (waterGroup === null) {
     waterGroup = rSetStatic(new THREE.Group());
     waterGroup.name = "quake_water";
@@ -901,7 +871,7 @@ export function rBuildWaterBatches(
   }
 
   const identityMatrix = new THREE.Matrix4();
-  const groups = rCollectWaterBatchGroups(worldmodel, surfaceToLeaves);
+  const groups = rCollectWaterBatchGroups(worldmodel, desc);
   for (const group of groups.values()) {
     const lit = group.lmNum >= 0;
     const material = rWaterBatchMaterial(group.texture, group.lmNum, 1);
@@ -923,7 +893,9 @@ export function rBuildWaterBatches(
     rMergeBatchDraws(mesh);
 
     for (const data of group.surfaceData) {
-      const geoId = mesh.addGeometry(rWaterSurfaceGeometry(data.surf, lit));
+      const geoId = mesh.addGeometry(
+        rWorldWaterGeometry(desc, data.surface, lit),
+      );
       const instanceId = mesh.addInstance(geoId);
       mesh.setMatrixAt(instanceId, identityMatrix);
       instanceVisInfo.push({

@@ -192,10 +192,12 @@ export type AliasMeshDesc = MdlMeshDesc | SkelMeshDesc;
 
 /** WorldDesc.flags: a sky surface (no vertices yet: the sky pass reads the model). */
 export const WORLD_SURF_SKY = 1;
-/** WorldDesc.flags: a liquid (no vertices yet: the water pass reads the model). */
+/** WorldDesc.flags: a liquid, whose vertices are its warp polygons'. */
 export const WORLD_SURF_WATER = 2;
 /** WorldDesc.flags: under a liquid, so its batch warps (SURF_UNDERWATER). */
 export const WORLD_SURF_UNDERWATER = 4;
+/** WorldDesc.flags: a liquid drawn without a lightmap (SURF_DRAWTILED). */
+export const WORLD_SURF_TILED = 8;
 
 /**
  * The world model's surfaces, written by the front-end at map load
