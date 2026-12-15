@@ -36,7 +36,7 @@ import {
   SOLID_TRIGGER,
 } from "../sim/limits.ts";
 import type { edCallTouch, edHasTouch } from "../vm/handlers.ts";
-import type { prEdictToProg, prProgToEdict } from "../vm/progs.ts";
+import type { prEdictToProg, prGetString, prProgToEdict } from "../vm/progs.ts";
 import type { prGlobalStruct } from "../vm/progs_state.ts";
 import type { Edict } from "../vm/progs.ts";
 import type { MLeaf, MNode, Model } from "../sim/model/types.ts";
@@ -46,8 +46,9 @@ import { MOVE_MISSILE, MOVE_NOMONSTERS, Trace } from "../sim/trace.ts";
 
 /**
  * What the world queries call in the VM that owns the world, the server's or
- * CSQC's: touch functions, edict numbers and the extension cvar. src/sim/ may
- * not import src/vm/, so src/wire/world.ts fills this record (stage 4 PR 12).
+ * CSQC's: touch functions, edict numbers and the extension cvar, and the
+ * strings svCheckVelocity names an entity by. src/sim/ may not import
+ * src/vm/, so src/wire/world.ts fills this record (stage 4 PR 12).
  */
 export interface WorldDeps {
   edHasTouch: typeof edHasTouch;
@@ -55,6 +56,7 @@ export interface WorldDeps {
   prEdictToProg: typeof prEdictToProg;
   prProgToEdict: typeof prProgToEdict;
   prGlobalStruct: typeof prGlobalStruct;
+  prGetString: typeof prGetString;
   /** vm/builtins/core.ts: 0 turns off the corpse pass-through */
   pr_checkextension: { readonly value: number };
 }
@@ -69,6 +71,7 @@ export const worldDeps: WorldDeps = {
   prEdictToProg: () => unwired("prEdictToProg"),
   prProgToEdict: () => unwired("prProgToEdict"),
   prGlobalStruct: () => unwired("prGlobalStruct"),
+  prGetString: () => unwired("prGetString"),
   pr_checkextension: {
     get value(): number {
       return unwired("pr_checkextension");

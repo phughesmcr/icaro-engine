@@ -79,6 +79,7 @@ import {
   svMove as _svMove,
   svPointContents as _svPointContents,
   svTestEntityPosition as _svTestEntityPosition,
+  worldDeps,
 } from "./world.ts";
 import {
   MOVE_MISSILE,
@@ -414,12 +415,18 @@ export function svCheckVelocity(ent: Edict): void {
   // bound velocity
   for (let i = 0; i < 3; i++) {
     if (Number.isNaN(ent.v.velocity[i])) {
-      conPrintf("Got a NaN velocity on %s\n", prGetString(ent.v.classname));
+      conPrintf(
+        "Got a NaN velocity on %s\n",
+        worldDeps.prGetString(ent.v.classname),
+      );
       ent.v.velocity[i] = 0;
     }
 
     if (Number.isNaN(ent.v.origin[i])) {
-      conPrintf("Got a NaN origin on %s\n", prGetString(ent.v.classname));
+      conPrintf(
+        "Got a NaN origin on %s\n",
+        worldDeps.prGetString(ent.v.classname),
+      );
       ent.v.origin[i] = 0;
     }
 

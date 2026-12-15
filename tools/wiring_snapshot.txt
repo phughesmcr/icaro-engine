@@ -136,6 +136,7 @@ worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
 worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
+worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -441,6 +442,7 @@ worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
 worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
+worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -717,6 +719,7 @@ worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
 worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
+worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -993,6 +996,7 @@ worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
 worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
+worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -1269,6 +1273,7 @@ worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
 worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
+worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -1545,6 +1550,7 @@ worldDeps.edCallTouch: default
 worldDeps.prEdictToProg: default
 worldDeps.prProgToEdict: default
 worldDeps.prGlobalStruct: default
+worldDeps.prGetString: default
 worldDeps.pr_checkextension: default
 localServerDeps.sv: default
 localServerDeps.svs: default
@@ -1817,6 +1823,7 @@ worldDeps.edCallTouch: default
 worldDeps.prEdictToProg: default
 worldDeps.prProgToEdict: default
 worldDeps.prGlobalStruct: default
+worldDeps.prGetString: default
 worldDeps.pr_checkextension: default
 localServerDeps.sv: default
 localServerDeps.svs: default

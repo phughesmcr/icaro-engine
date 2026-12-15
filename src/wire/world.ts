@@ -5,7 +5,7 @@
 
 import { pr_checkextension } from "../vm/builtins/core.ts";
 import { edCallTouch, edHasTouch } from "../vm/handlers.ts";
-import { prEdictToProg, prProgToEdict } from "../vm/progs.ts";
+import { prEdictToProg, prGetString, prProgToEdict } from "../vm/progs.ts";
 import { prGlobalStruct } from "../vm/progs_state.ts";
 import { worldInstall } from "../server/world.ts";
 
@@ -17,6 +17,7 @@ export function wireWorldCalls(): void {
     prEdictToProg,
     prProgToEdict,
     prGlobalStruct,
+    prGetString,
     pr_checkextension,
   });
 }
