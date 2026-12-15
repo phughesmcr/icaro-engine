@@ -46,7 +46,7 @@
 import {
   svHullPointContents,
   svRecursiveHullCheck,
-} from "../../../src/server/world.ts";
+} from "../../../src/sim/world.ts";
 import { Trace } from "../../../src/sim/trace.ts";
 import { STEPSIZE } from "../../../src/sim/limits.ts";
 import type { Hull, Model, MSurface } from "../../../src/sim/model/types.ts";

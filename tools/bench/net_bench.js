@@ -38,7 +38,7 @@ import { svSpawnServer } from "../../src/server/spawn.ts";
 import { svFatPVS } from "../../src/server/pvs.ts";
 import { svPhysics } from "../../src/server/physics.ts";
 import { svRunClients } from "../../src/server/player.ts";
-import { svLinkEdict, svTestEntityPosition } from "../../src/server/world.ts";
+import { svLinkEdict, svTestEntityPosition } from "../../src/sim/world.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../src/net/socket.ts";
 import {

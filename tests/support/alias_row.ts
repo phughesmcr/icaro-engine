@@ -12,6 +12,7 @@ import {
   type LerpData,
   newInstanceTable,
 } from "../../src/render/frontend/instances.ts";
+import { aliasSkinHandle } from "../../src/render/frontend/player_skin.ts";
 import { rBound } from "../../src/render/bound.ts";
 import type { RenderEntity } from "../../src/render/definitions.ts";
 import { rDrawAliasModel } from "../../src/render/mesh.ts";
@@ -32,7 +33,7 @@ export function aliasRow(
 ): number {
   const frame = rBound.rFrame;
   aliasTable.count = 0;
-  return instancesWriteAlias(
+  const row = instancesWriteAlias(
     aliasTable,
     e,
     hdr,
@@ -40,6 +41,15 @@ export function aliasRow(
     gun ?? (frame !== null && e === frame.viewent),
     flags,
   );
+  // as instances.ts writeAlias does
+  if (row >= 0) {
+    aliasTable.skin[row] = aliasSkinHandle(
+      e,
+      hdr,
+      frame !== null ? frame.maxclients : 0,
+    );
+  }
+  return row;
 }
 
 /** rDrawAliasModel with the row aliasRow writes; the old call's arguments. */

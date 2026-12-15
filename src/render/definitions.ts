@@ -23,6 +23,7 @@ import type {
 import type { AliasMaterial } from "./materials.ts";
 import type { MD5Model } from "./model/md5_mesh.ts";
 import type { Node } from "three/webgpu";
+import { gl_max_size } from "./frontend/refdef.ts";
 export {
   dLightStyleValue,
   gl_flashblend,
@@ -39,6 +40,8 @@ export {
   r_drawviewmodel,
   r_shadows,
 } from "./frontend/refdef.ts";
+// and these the player skins (render/frontend/player_skin.ts)
+export { gl_max_size, gl_nocolors, gl_playermip } from "./frontend/refdef.ts";
 
 // RENDERER-SIDE SHAPES
 //
@@ -285,38 +288,14 @@ export const gl_reporttjunctions: CvarDesc = {
   value: 0,
 };
 
-export const gl_nocolors: CvarDesc = {
-  name: "gl_nocolors",
-  string: "0",
-  value: 0,
-  flags: URL_SAFE,
-};
 export const gl_doubleeyes: CvarDesc = {
   name: "gl_doubleeys",
   string: "1",
   value: 1,
   flags: URL_SAFE,
 };
-/**
- * gl_max_size defaults to 0 (no cap) as in QuakeSpasm and Ironwail, not id's
- * 1024, which downsizes larger textures. Deliberate deviation from
- * WinQuake/gl_draw.c.
- * @see QuakeSpasm Quake/gl_texmgr.c gl_max_size
- */
-export const gl_max_size: CvarDesc = {
-  name: "gl_max_size",
-  string: "0",
-  value: 0,
-  flags: URL_SAFE,
-};
 export const gl_picmip: CvarDesc = {
   name: "gl_picmip",
-  string: "0",
-  value: 0,
-  flags: URL_SAFE,
-};
-export const gl_playermip: CvarDesc = {
-  name: "gl_playermip",
   string: "0",
   value: 0,
   flags: URL_SAFE,

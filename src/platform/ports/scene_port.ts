@@ -68,7 +68,10 @@ export interface InstanceTable {
   readonly label: Int32Array; // cl.entities index, 0 none
   /** Alias: the drawn header's mesh handle; -1 none. */
   readonly mesh: Int32Array;
-  /** Sprite: the frame's texture handle. */
+  /**
+   * Sprite: the frame's texture handle. Alias: the player's or the CSQC
+   * program's coloured skin, in place of the model's; -1 for the model's.
+   */
   readonly skin: Int32Array;
   readonly firstSurface: Int32Array; // brush: the model's first surface
   readonly surfaceCount: Int32Array; // brush
@@ -172,6 +175,11 @@ export interface SceneResources {
    * one, so disposing it frees both.
    */
   createPalettedTexture(desc: PalettedDesc): number;
+  /**
+   * Replaces the contents of `handle`, and maybe its size; the handle stays
+   * valid. A freed or unknown handle drops the pixels.
+   */
+  replaceTexture(handle: number, desc: TextureDesc | PalettedDesc): void;
   /** Replaces a world texture (and its glow layer) from external images. */
   loadExternalTexture(
     handle: number,

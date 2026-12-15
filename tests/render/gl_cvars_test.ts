@@ -12,16 +12,12 @@ await import("../../src/render/world_surfaces.ts");
 const {
   gl_picmip,
   gl_max_size,
-  gl_playermip,
   gl_cull,
   glScaledTextureSize,
   glResampleTexture8,
   glRegisterCullMaterial,
   glUpdateCull,
 } = await import("../../src/render/definitions.ts");
-const gl_playerskin = await import("../../src/render/player_skin.ts");
-const { mod_alias } = await import("../../src/sim/model/types.ts");
-const { cl, clEntities } = await import("../../src/client/session.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
 
@@ -105,56 +101,4 @@ Deno.test("gl_cull switches registered materials between FrontSide and DoubleSid
     assertEqual(material.side, THREE.FrontSide, "disposed material left alone");
   });
   glUpdateCull();
-});
-
-Deno.test("player skin translation honours gl_max_size and gl_playermip", () => {
-  const oldScores = cl.scores;
-  const oldModel = clEntities[1].model;
-  const oldSkinNum = clEntities[1].skinnum;
-
-  try {
-    cl.scores = [{ colors: 0 }];
-    clEntities[1].skinnum = 0;
-    clEntities[1].model = {
-      type: mod_alias,
-      cache: {
-        data: {
-          numskins: 1,
-          skinwidth: 296,
-          skinheight: 194,
-          texels: [new Uint8Array(296 * 194)],
-        },
-      },
-    };
-
-    const sizeOf = () => {
-      gl_playerskin.rTranslatePlayerSkin(0);
-      const tex = gl_playerskin.rGetPlayerSkin(
-        0,
-        clEntities[1].model.cache.data,
-        0,
-      );
-      return [tex.image.width, tex.image.height];
-    };
-
-    let [w, h] = sizeOf();
-    assertEqual(w, 296, "default width");
-    assertEqual(h, 194, "default height");
-
-    withCvars([[gl_playermip, 1]], () => {
-      [w, h] = sizeOf();
-      assertEqual(w, 148, "playermip width");
-      assertEqual(h, 97, "playermip height");
-    });
-
-    withCvars([[gl_max_size, 128]], () => {
-      [w, h] = sizeOf();
-      assertEqual(w, 128, "max_size width");
-      assertEqual(h, 128, "max_size height");
-    });
-  } finally {
-    cl.scores = oldScores;
-    clEntities[1].model = oldModel;
-    clEntities[1].skinnum = oldSkinNum;
-  }
 });

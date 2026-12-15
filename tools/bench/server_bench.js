@@ -31,7 +31,7 @@ import { svClearDatagram } from "../../src/server/datagram.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
 import { svPhysics } from "../../src/server/physics.ts";
-import { svMove } from "../../src/server/world.ts";
+import { svMove } from "../../src/sim/world.ts";
 import { sv } from "../../src/server/state.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";

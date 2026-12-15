@@ -16,6 +16,7 @@ import { INSTANCE_CAPACITY, newInstanceTable } from "./frontend/instances.ts";
 import { rReadHeadPose } from "./frustum.ts";
 import { threeResources } from "./model_upload.ts";
 import { dLightStyleValue } from "./frontend/refdef.ts";
+import { playerSkinsBind } from "./frontend/player_skin.ts";
 
 interface Tables extends SceneTables {
   particles: ParticlePools;
@@ -44,6 +45,9 @@ export const threeScene: Scene = {
   tables,
   readHeadPose: rReadHeadPose,
 };
+
+// the instance fill makes the player skins with these
+playerSkinsBind(threeResources);
 
 /**
  * Sizes the world's visibility for a map of `numsurfaces` surfaces

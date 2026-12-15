@@ -52,12 +52,11 @@ import {
   sv_edgefriction,
   sv_friction,
   sv_maxspeed,
-  sv_maxvelocity,
   sv_stopspeed,
   sv_waterfriction,
   svMovefixMask,
 } from "./physics.ts";
-import { sv_gravity } from "../sim/phys_cvars.ts";
+import { sv_gravity, sv_maxvelocity } from "../sim/phys_cvars.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prParmKey } from "../vm/progdefs.ts";
 import { sv_altnoclip } from "./player.ts";

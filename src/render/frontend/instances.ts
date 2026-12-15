@@ -56,6 +56,7 @@ import {
   modSetExtraFlags,
 } from "../../sim/model/alias.ts";
 import { skelExplicitPose } from "../../sim/model/skeleton.ts";
+import { aliasSkinHandle } from "./player_skin.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import {
   angleVectors,
@@ -559,7 +560,16 @@ function writeAlias(
   // the .mdl, or its MD5 replacement (r_enhancedmodels)
   const hdr = model.cache != null ? modEnhancedAliasHeader(model) : null;
   if (hdr === null) return -1;
-  return instancesWriteAlias(t, e, hdr, frame.time, e === frame.viewent, flags);
+  const row = instancesWriteAlias(
+    t,
+    e,
+    hdr,
+    frame.time,
+    e === frame.viewent,
+    flags,
+  );
+  if (row >= 0) t.skin[row] = aliasSkinHandle(e, hdr, frame.maxclients);
+  return row;
 }
 
 /**

@@ -12,13 +12,11 @@ import type {
 } from "./definitions.ts";
 import { MF_HOLEY, POSEVERT_MISSING } from "../sim/model/types.ts";
 import { entScaleDecode } from "../sim/limits.ts";
-import { rCustomSkinTexture } from "./csqc_skin.ts";
-import { rGetPlayerSkin } from "./player_skin.ts";
+import { rCustomSkinImage } from "./csqc_skin.ts";
 import { glDrawMD5Frame } from "./model/md5_mesh.ts";
 import { glSkelDynamicTexture, glSkelTemplate } from "./skeleton_draw.ts";
 import {
   gl_doubleeyes,
-  gl_nocolors,
   gl_overbright_models,
   glRegisterCullMaterial,
 } from "./definitions.ts";
@@ -199,7 +197,7 @@ export function rGetAliasMaterial(
           skinned: paliashdr.md5 != null,
         }),
       );
-      // MF_HOLEY isn't applied here: rTranslatePlayerSkin (player_skin.ts)
+      // MF_HOLEY isn't applied here: skinDesc (frontend/player_skin.ts)
       // builds the translated skin fully opaque
       cache.playerSkinTexture = playerSkinTexture;
     }
@@ -498,33 +496,13 @@ export function rDrawAliasModel(
     sv = _aliasShadeVec;
   }
 
-  // An alias entity whose colormap names a player wears that player's
-  // colours: the player's own entity and the corpses the progs copy it to.
-  // Quakespasm-Spiked's R_DrawAliasModel colours by the entity's colormap
-  // (id, QuakeSpasm and Ironwail only the player slots, so corpses lost
-  // their colours: Quake Info Pool bug #126).
-  const cl = rBound.rFrame;
-  let playerSkinTexture = null;
-  if (
-    entity != null && entity.colormap >= 1 && cl != null &&
-    entity.colormap <= cl.maxclients && gl_nocolors.value === 0
-  ) {
-    playerSkinTexture = rGetPlayerSkin(
-      entity.colormap - 1,
-      paliashdr,
-      entity.skinnum,
-    );
-  }
-
-  // A CSQC program's custom skin: its image, or the model's skin in its
-  // colours, in place of either of the above (csqc_skin.ts)
+  // The player's or the CSQC program's colours, as the front-end chose them
+  // (frontend/player_skin.ts), then a program's image over either once it
+  // has loaded (csqc_skin.ts)
+  let playerSkinTexture = rTexture(t.skin[row]);
   if (entity != null && entity.customSkin != null) {
-    const custom = rCustomSkinTexture(
-      entity.customSkin,
-      paliashdr,
-      entity.skinnum,
-    );
-    if (custom !== null) playerSkinTexture = custom;
+    const image = rCustomSkinImage(entity.customSkin);
+    if (image !== null) playerSkinTexture = image;
   }
 
   // Get cached base skin material, then sync this entity's GPU-uniform material

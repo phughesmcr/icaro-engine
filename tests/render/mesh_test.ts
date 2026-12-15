@@ -83,6 +83,7 @@ function buildEntity() {
   return {
     frame: 0,
     lerpflags: 0,
+    customSkin: null,
     colormap: null,
     model: { name: "progs/test.mdl", type: 2, flags: 0 },
     origin: new Float32Array(3),

@@ -7,15 +7,15 @@
 
 import { sysError } from "../platform/sys.ts";
 import { conDPrintf } from "../console/print.ts";
-import { clearLink, insertLinkBefore, Link, removeLink } from "../sim/link.ts";
+import { clearLink, insertLinkBefore, Link, removeLink } from "./link.ts";
 import {
   boxOnPlaneSide,
   vectorAdd,
   vectorCopy,
   vectorSubtract,
-} from "../sim/mathlib.ts";
-import { FL_ITEM, FL_MONSTER } from "../sim/edict_constants.ts";
-import { AREA_NODES, AreaNode, type World } from "../sim/world_state.ts";
+} from "./mathlib.ts";
+import { FL_ITEM, FL_MONSTER } from "./edict_constants.ts";
+import { AREA_NODES, AreaNode, type World } from "./world_state.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -24,7 +24,7 @@ import {
   CONTENTS_SKY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../sim/model/bspfile.ts";
+} from "./model/bspfile.ts";
 import {
   brushBlocks,
   MAX_EDICTS,
@@ -34,20 +34,21 @@ import {
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
-} from "../sim/limits.ts";
+} from "./limits.ts";
 import type { edCallTouch, edHasTouch } from "../vm/handlers.ts";
-import type { prEdictToProg, prProgToEdict } from "../vm/progs.ts";
+import type { prEdictToProg, prGetString, prProgToEdict } from "../vm/progs.ts";
 import type { prGlobalStruct } from "../vm/progs_state.ts";
 import type { Edict } from "../vm/progs.ts";
-import type { MLeaf, MNode, Model } from "../sim/model/types.ts";
-import { vec3Origin } from "../sim/mathlib.ts";
-import type { Vec3Read, Vec3Write } from "../sim/mathlib.ts";
-import { MOVE_MISSILE, MOVE_NOMONSTERS, Trace } from "../sim/trace.ts";
+import type { MLeaf, MNode, Model } from "./model/types.ts";
+import { vec3Origin } from "./mathlib.ts";
+import type { Vec3Read, Vec3Write } from "./mathlib.ts";
+import { MOVE_MISSILE, MOVE_NOMONSTERS, Trace } from "./trace.ts";
 
 /**
  * What the world queries call in the VM that owns the world, the server's or
- * CSQC's: touch functions, edict numbers and the extension cvar. src/sim/ may
- * not import src/vm/, so src/wire/world.ts fills this record (stage 4 PR 12).
+ * CSQC's: touch functions, edict numbers and the extension cvar, and the
+ * strings svCheckVelocity names an entity by. src/sim/ may not import
+ * src/vm/, so src/wire/world.ts fills this record (stage 4 PR 12).
  */
 export interface WorldDeps {
   edHasTouch: typeof edHasTouch;
@@ -55,6 +56,7 @@ export interface WorldDeps {
   prEdictToProg: typeof prEdictToProg;
   prProgToEdict: typeof prProgToEdict;
   prGlobalStruct: typeof prGlobalStruct;
+  prGetString: typeof prGetString;
   /** vm/builtins/core.ts: 0 turns off the corpse pass-through */
   pr_checkextension: { readonly value: number };
 }
@@ -69,6 +71,7 @@ export const worldDeps: WorldDeps = {
   prEdictToProg: () => unwired("prEdictToProg"),
   prProgToEdict: () => unwired("prProgToEdict"),
   prGlobalStruct: () => unwired("prGlobalStruct"),
+  prGetString: () => unwired("prGetString"),
   pr_checkextension: {
     get value(): number {
       return unwired("pr_checkextension");

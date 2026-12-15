@@ -36,12 +36,12 @@ import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
+  sv_gameplayfix_maxvelocitylength,
 } from "../../../src/sim/phys_cvars.ts";
 import {
   pm_bunnyspeedcap,
   sv_gameplayfix_creasevelocity,
   sv_gameplayfix_entityground,
-  sv_gameplayfix_maxvelocitylength,
 } from "../../../src/server/physics.ts";
 import {
   cl_nopred,
