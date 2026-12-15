@@ -516,7 +516,8 @@ function tlLeastLift(
  * off every rectangle (the first m of edges, from tlHudEdges). Where none
  * does (a rectangle part way up the screen, like the modern HUD's weapon
  * column, in the way at every height), the least lift that clears those
- * along the bottom edge; failing that, 0.
+ * along the bottom edge, and on a screen too short for that, the least up to
+ * mostLift, where the buttons only just stay on it; failing that, 0.
  */
 export function tlHudLift(
   buttons: TLHudButton[],
@@ -524,9 +525,11 @@ export function tlHudLift(
   edges: TLHudEdge[],
   m: number,
   maxLift: number,
+  mostLift: number = maxLift,
 ): number {
   let lift = tlLeastLift(buttons, n, edges, m, maxLift, false);
   if (lift < 0) lift = tlLeastLift(buttons, n, edges, m, maxLift, true);
+  if (lift < 0) lift = tlLeastLift(buttons, n, edges, m, mostLift, true);
   return lift < 0 ? 0 : lift;
 }
 
