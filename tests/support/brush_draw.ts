@@ -42,7 +42,14 @@ export function fillMaterials(): void {
   worldMaterialsFill(materials, view, textureAnimationTenths(view.time));
 }
 
-const _table = newInstanceTable(1);
+// Row 1 is the entity's; row 0 is another's, which the draw must not read
+const _table = newInstanceTable(2);
+_table.firstSurface[0] = -1;
+_table.origin.fill(-999, 0, 3);
+_table.angles.fill(33, 0, 3);
+_table.scale[0] = 7;
+_table.frame[0] = 1;
+_table.alpha[0] = 77;
 
 /**
  * Draws `e` with the record `cache`, from a row with what the fill
@@ -50,12 +57,12 @@ const _table = newInstanceTable(1);
  */
 export function drawBrush(e: Entity, cache: DrawCache): void {
   const t = _table;
-  t.firstSurface[0] = e.model !== null ? brushModelFirstRow(e.model) : -1;
-  t.origin.set(e.origin);
-  t.angles.set(e.angles);
-  t.scale[0] = entScaleDecode(e.scale);
-  t.frame[0] = e.frame;
-  t.alpha[0] = e.alpha;
+  t.firstSurface[1] = e.model !== null ? brushModelFirstRow(e.model) : -1;
+  t.origin.set(e.origin, 3);
+  t.angles.set(e.angles, 3);
+  t.scale[1] = entScaleDecode(e.scale);
+  t.frame[1] = e.frame;
+  t.alpha[1] = e.alpha;
   fillMaterials();
-  rDrawBrushModel(t, 0, cache);
+  rDrawBrushModel(t, 1, cache);
 }

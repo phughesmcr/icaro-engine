@@ -432,6 +432,33 @@ Deno.test("rDrawAliasModel doubles a row with the double size flag, with gl_doub
   }
 });
 
+Deno.test("rDrawAliasModel moves the gun in units of its mesh's scale", () => {
+  const hdr = withMdlMesh({ ...buildHeader(), scale: [1, 1, 4], mesh: -1 });
+  const row = aliasRow(buildEntity(), hdr, 0, true);
+  const { forward } = threeTables.view;
+  const saved = Array.from(forward);
+  try {
+    forward.set([1, 0, 0]);
+    cl_gun_z.value = 5;
+    const mesh = gl_mesh.rDrawAliasModel(aliasTable, row);
+    assertNear(mesh.position.x, 20, 1e-6, "5 units of 4");
+  } finally {
+    cl_gun_z.value = 0;
+    forward.set(saved);
+  }
+});
+
+Deno.test("rDrawAliasModel draws the row's new mesh at the same pose", () => {
+  const entity = buildEntity();
+  const a = buildHeader();
+  const b = withMdlMesh({ ...buildHeader(), scale: [2, 2, 2], mesh: -1 });
+  const draw = (hdr) =>
+    gl_mesh.rDrawAliasModel(aliasTable, aliasRow(entity, hdr, 0, false))
+      .geometry.attributes.position;
+  assertEqual(draw(a), gl_mesh.glDrawAliasFrame(a.mesh, 0).posAttr, "a");
+  assertEqual(draw(b), gl_mesh.glDrawAliasFrame(b.mesh, 0).posAttr, "b");
+});
+
 Deno.test("glDrawAliasShadow takes its height and scale from the row", () => {
   const hdr = buildHeaderGlAliasIndex();
   const t = aliasTable;
