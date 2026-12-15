@@ -349,12 +349,13 @@ every such entity in the datagram; with the bit set, a brush entity that some
 datagram since the hello has listed (a pusher) doesn't move when it isn't
 listed, or in a datagram without it. One never listed isn't told about and is
 extrapolated as before: a pusher moved by `setorigin` with no velocity
-(hipnotic's `func_movewall`), or a `SOLID_BSP` entity that flies or noclips. The
-client extrapolates a mover no further than its stop, inside its 500 ms and
-48-unit bounds, so the player no longer rides past a lift's top until the next
+(hipnotic's `func_movewall`), or a `SOLID_BSP` entity that flies or noclips.
+The client keeps what it knows until the next hello, so an edict number freed
+by a pusher and reused by such a mover reads as still until then. The client
+extrapolates a mover no further than its stop, inside its 500 ms and 48-unit
+bounds, so the player no longer rides past a lift's top until the next
 snapshot. A client without the bit, or a demo on another protocol,
-extrapolates as before. Each
-datagram sends the whole state, so a lost one costs nothing; an entry that
+extrapolates as before. Each datagram sends the whole state, so a lost one costs nothing; an entry that
 doesn't fit is left out and reads as still, which lags rather than overshoots.
 
 ### Entity, player and baseline extension room
