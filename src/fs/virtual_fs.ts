@@ -1203,6 +1203,32 @@ export class PakFileSystem {
   }
 
   /**
+   * Drops the bytes `ensureFile` fetched for `filename`, which the next
+   * `ensureFile` fetches again. Only for a file that is fetched on demand
+   * (`isLooseDeferred`): nothing else looks for it without asking first. A
+   * file of a pak read whole, or in no game directory, stays.
+   */
+  releaseFile(filename: string): void {
+    const search = filename.toLowerCase();
+    const found = this.#locate(search, filename);
+    if (found === null) return;
+    if ("gamedir" in found) {
+      const entry = found.entry;
+      if (entry !== null && isLooseDeferred(search, entry.size)) {
+        entry.data = null;
+      }
+      return;
+    }
+    const { pack, file } = found;
+    if (
+      pack.reader !== null && pack.reader !== undefined &&
+      isPakEntryDeferred(file.name, file.filelen)
+    ) {
+      file.data = null;
+    }
+  }
+
+  /**
    * Ensures `filename` is synchronously readable via `findFile`, fetching
    * deferred lazy-pak entries or loose files on demand. For `maps/<name>.bsp`,
    * also fetches companion `.lit`, `.ent`, and `.vis` sidecars, and the 2021

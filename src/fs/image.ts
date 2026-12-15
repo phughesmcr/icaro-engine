@@ -12,7 +12,7 @@
 
 import { conPrintf } from "../console/print.ts";
 import { comEnsureFile, comFileExists, comFindFile } from "./game_files.ts";
-import { comErrorMessage } from "./pak_format.ts";
+import { comErrorMessage, type ComFile } from "./pak_format.ts";
 
 /**
  * The part of a browser's `OffscreenCanvasRenderingContext2D` used here.
@@ -124,11 +124,15 @@ export async function imageLoadExternal(
   filename: string,
   decoder: ImageDecoderFn = imageDecodeBrowser,
 ): Promise<DecodedImage | null> {
-  if (await comEnsureFile(filename) === false) {
-    return null;
+  let file: ComFile | null = null;
+  // twice: another texture of the same image may have let its bytes go
+  // (comReleaseFile) between this one's fetch and its turn to read them
+  for (let i = 0; i < 2 && file === null; i++) {
+    if (await comEnsureFile(filename) === false) {
+      return null;
+    }
+    file = comFindFile(filename);
   }
-
-  const file = comFindFile(filename);
   if (file === null) {
     return null;
   }

@@ -13,6 +13,7 @@ import {
   msgWriteShort,
   msgWriteString,
 } from "../net/msg_write.ts";
+import { szClear } from "../net/sizebuf.ts";
 import {
   MAX_DATAGRAM,
   MAX_MODELS,
@@ -40,6 +41,7 @@ import {
   Client,
   CSDOWNLOAD_NONE,
   NUM_SPAWN_PARMS,
+  PRESPAWN_DONE,
   PRESPAWN_FLUSH,
   sv,
   svs,
@@ -167,6 +169,8 @@ export function svSendServerinfo(client: Client): void {
 
   client.onladder = false;
   client.sendsignon = PRESPAWN_FLUSH;
+  client.signonOwed = true;
+  client.serverinfoHeld = false;
   client.spawned = false; // need prespawn, spawn, etc
   client.knowntoqc = false;
   // its program starts again with the level, and says so (enablecsqc)
@@ -279,6 +283,50 @@ export function svCheckEntGravity(client: Client, resent: boolean): void {
   if (gravity === client.entgravitySent) return;
   client.entgravitySent = gravity;
   svWriteMovevars(client.message, gravity);
+}
+
+/**
+ * Signs a connected client on to a new level, as SV_SpawnServer's
+ * SV_SendServerinfo does.
+ *
+ * Deviation: prespawn, spawn and begin don't say which level they are for, so
+ * in C (and QuakeSpasm and Ironwail) the answer of a client still signing on
+ * to the last level counts for this one. A late begin marks it spawned, and
+ * its next prespawn is refused; a late spawn clears the serverinfo out of its
+ * message; a late prespawn sends it the signon twice. QW puts svs.spawncount
+ * in the three commands, and starts the client over when it is an old one.
+ * Here the serverinfo waits for the answer, which the client always sends:
+ * one svc_signonnum at a time is unanswered, so each answer's level is known
+ * and the protocol stays as it is.
+ * @see QW/server/sv_user.c SV_Spawn_f
+ */
+export function svStartSignon(client: Client): void {
+  if (client.signonOwed === true && client.sendsignon === PRESPAWN_DONE) {
+    client.serverinfoHeld = true;
+    client.spawned = false;
+    client.knowntoqc = false;
+    return;
+  }
+  // one still in its message isn't sent: it would follow the "reconnect", and
+  // the client refuses a 1 after it
+  if (client.signonOwed === true) szClear(client.message);
+  svSendServerinfo(client);
+}
+
+/**
+ * Takes a client's answer (prespawn, spawn or begin) to its last
+ * svc_signonnum. False when it was for a level before this one: the command
+ * does nothing, and the client gets the serverinfo that waited for it.
+ * @see QW/server/sv_user.c SV_Spawn_f
+ */
+export function svTakeSignonAnswer(client: Client): boolean {
+  client.signonOwed = false;
+  if (client.serverinfoHeld === false) return true;
+
+  // what has gathered since the level changed, as hostSpawnF clears it
+  szClear(client.message);
+  svSendServerinfo(client);
+  return false;
 }
 
 /**
