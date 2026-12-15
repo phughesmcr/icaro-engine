@@ -20,7 +20,6 @@
  * @module
  */
 
-import { cvarRegisterVariable } from "../console/cvar.ts";
 import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import {
   CL_INTERP_RATIO_MAX,
@@ -72,10 +71,6 @@ let _players = 0;
 /** Each player's origin at _time, by player number less one */
 const _lagged: Float32Array[] = [];
 for (let i = 0; i < MAX_SERVER_CLIENTS; i++) _lagged.push(new Float32Array(3));
-
-export function svAntilagInit(): void {
-  cvarRegisterVariable(sv_antilag);
-}
 
 /** Forgets the history (a new level: sv.time starts again) */
 export function svAntilagClear(): void {

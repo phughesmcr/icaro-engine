@@ -212,3 +212,28 @@ Deno.test("the console kicks under the host player's name, the client on the loc
     restoreSockets();
   }
 });
+
+Deno.test("a page's stand-in registers the commands the server's registrar does", async () => {
+  await import("../../support/server_calls.ts");
+  const { hostInitCommands } = await import(
+    "../../../src/host/commands/register.ts"
+  );
+  const { pageServer } = await import("../../../src/host/page_server.ts");
+  const { hostServerState } = await import(
+    "../../../src/host/server_port.ts"
+  );
+  const all = () =>
+    [...defaultConsole.cmds.state.cmdFunctions.values()].map((f) =>
+      f.name + " " + f.flags
+    );
+  const saved = hostServerState.server;
+  try {
+    realm(() => hostInitCommands(quakeGame));
+    const server = all();
+    hostServerState.server = pageServer;
+    realm(() => hostInitCommands(quakeGame));
+    assertEqual(all().join(), server.join(), "names, flags and order");
+  } finally {
+    hostServerState.server = saved;
+  }
+});

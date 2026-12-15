@@ -10,6 +10,10 @@ const net_framing = await import("../../src/net/framing.ts");
 const { netGetMessage, netSendUnreliableMessage, netSendMessage, netShutdown } =
   await import("../../src/net/driver.ts");
 const { setNetTime } = await import("../../src/net/commands.ts");
+const { netInit } = await import("../../src/net/driver.ts");
+const { netPort } = await import("../../src/net/framing.ts");
+const { netState } = await import("../../src/net/globals.ts");
+const { MAX_SERVER_CLIENTS } = await import("../../src/sim/limits.ts");
 
 Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", () => {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
@@ -116,5 +120,20 @@ Deno.test("NET_Shutdown closes the open sockets, newest first", () => {
     });
   } finally {
     restoreSockets();
+  }
+});
+
+Deno.test("NET_Init takes a socket more than the server's client limit, or than any server's", () => {
+  const saved = netPort.svs;
+  try {
+    netPort.svs = { maxclientslimit: 4, maxclients: 1, clients: [] };
+    netInit();
+    assertEqual(netState.netNumSockets, 5, "with client slots");
+    netPort.svs = null;
+    netInit();
+    assertEqual(netState.netNumSockets, MAX_SERVER_CLIENTS + 1, "a page");
+  } finally {
+    netPort.svs = saved;
+    netShutdown();
   }
 });

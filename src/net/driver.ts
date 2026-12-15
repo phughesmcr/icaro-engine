@@ -423,9 +423,11 @@ export function netInit(): void {
     netState.listening = true;
   }
 
+  // Web-only: a page has no client slots of its own, but takes a socket for
+  // each joiner it relays to its Worker, which refuses those over its limit
   netState.netNumSockets = netPort.svs !== null ?
     netPort.svs.maxclientslimit :
-    1;
+    MAX_SERVER_CLIENTS;
   // non-dedicated, add one more for client
   netState.netNumSockets++;
 

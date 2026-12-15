@@ -1,8 +1,9 @@
 // Origin: Icaro
-// The games a host with a client registers: both halves of each, and the
-// agent's data. Only entry points with a client import it: the browser's
-// (engine_start.ts) and host.ts's callers. The page still runs a server until
-// stage 4 PR 11, so its registrations carry the server half too.
+// The games a host with a client registers: the manifest and the client half
+// of each, and the agent's data. Only entry points with a client import it:
+// the browser's (engine_start.ts) and host.ts's callers. They run no server:
+// the Worker and the room server register the server halves
+// (server_games.ts).
 
 import type {
   GameChoice,
@@ -12,11 +13,9 @@ import type {
 import { comGameModuleName } from "../fs/game_files.ts";
 import { icaroAgent } from "./icaro/agent_game.ts";
 import { icaroClientGame } from "./icaro/client.ts";
-import { icaroGame } from "./icaro/game.ts";
 import { icaroManifest } from "./icaro/manifest.ts";
 import { quakeAgent } from "./quake/agent_game.ts";
 import { quakeClientGame } from "./quake/client.ts";
-import { quakeGame } from "./quake/game.ts";
 import { quakeManifest } from "./quake/manifest.ts";
 import { createGameRegistry, gameContent } from "./registry.ts";
 
@@ -24,13 +23,13 @@ import { createGameRegistry, gameContent } from "./registry.ts";
 export function registerPlayableGames(registry: GameRegistry): void {
   registry.registerGame({
     manifest: quakeManifest,
-    server: quakeGame,
+    server: null,
     client: quakeClientGame,
     agent: quakeAgent,
   });
   registry.registerGame({
     manifest: icaroManifest,
-    server: icaroGame,
+    server: null,
     client: icaroClientGame,
     agent: icaroAgent,
   });

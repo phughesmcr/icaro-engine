@@ -50,7 +50,8 @@ The page keeps `localServer()`. In Worker mode it is already a status record
 that only `status` messages fill, not a read of server state. Its default view,
 which reads this thread's `sv`/`svs` (`src/host/local_server.ts`), stays after
 PR 11 for the server realms (the Worker's and a room's `Host_Error` and map
-name read it) and is deleted when the page drops `wireServerCalls`.
+name read it). A page has no server behind it, so with no Worker it reads as an
+idle single-player host.
 
 ## Inventory: the client reading server state
 
@@ -131,18 +132,17 @@ As built (PR 12b's split): the page reads two things of `progs`, both now in
 the manifest's `progs`. CSQC's loader sorts a `csprogs.dat` by the header CRC
 (`prLoadClientProgs` reads `prProfile.headerCrc`), and `clLoadCSProgs` reads
 `pr_checkextension`. The server module's `progs` spreads the manifest's and adds
-the builtins. `prInit` still sets both from the server module, on the page too,
-so the page takes them from the manifest when it drops `prInit` (after PR 11, with `wireServerCalls`). The
+the builtins. The page's `prInit` takes both from the manifest
+(`pageGame`, `src/host/page_server.ts`), which adds no builtins. The
 manifest's half of the commands is their names (`GameManifest.commands`,
 Quake's `give`). Both registrars add each one where `give` was, with
 `svAddGameCommands`: the console's is forwarded, and a client's runs the server
 module's handler (`GameModule.commands`), as before. Registration order is
-unchanged in every realm. The page and the headless host still take the server
-module until they drop `wireServerCalls`. With `registerGame` (stage 6 item 7),
+unchanged in every realm. With `registerGame` (stage 6 item 7),
 `registry.ts` holds no table and imports no game: `client_registry.ts` registers
-each game's halves itself, the server's included until that drop, and
-`server_games.ts` registers the server halves for the dedicated server and the
-Worker.
+each game's client half, so the page and the headless host load no server
+module, and `server_games.ts` registers the server halves for the dedicated
+server and the Worker.
 
 **Stage 6 builds on this.** Its [contract](stage-6-contracts.md#games) has
 `RegisteredGame.module: GameModule` beside `client: ClientGame | null`. After PR
@@ -179,11 +179,21 @@ the room server call them.
 As built (12a): the halves are in `server/host.ts` (`svHostInit`,
 `svAllocClients`, `svShutdownServer`), and `host/` reaches them through
 `host/server_port.ts`'s `hostServerState.server`, which `wireServerCalls`
-fills and which is null in a realm that runs no server code. It carries the
+fills (on a page, with `pageServer`, below). It carries the
 server's command registrar too. `nameArg`, `rateArg` and `colorArg`, which
-both realms' commands read, are `console/player_args.ts`. A page without
-`wireServerCalls` would not register the server's cvars and commands (`svInit`,
-`initCommands`): the PR that drops it there has to.
+both realms' commands read, are `console/player_args.ts`.
+
+As built (the page's drop): the page and the headless host call `wirePagePorts`
+(`src/wire/page.ts`), which imports nothing from `server/`; what both kinds of
+realm need is `src/wire/host.ts`. In the server half's place is
+`host/page_server.ts`: it registers the server's cvars (declared in
+`sim/server_cvars.ts`, with the sounds from the manifest's `physicsSounds`) and
+its commands, which go to the Worker. The command and cvar lists are unchanged
+in both realms. Unlike row 12b, the headless host takes the page's wiring too,
+as a page's stand-in. What the page still reaches in `server/` is
+`server/state`, through the agent's `state_hash.ts`, so row 12b's page graph
+test waits for that. The agent's `server_truth.ts` imports it too, but only the
+agent's server Worker entry loads that.
 The `view*` commands' server half is
 `server/commands/viewthing.ts` (`svViewthingFrame`).
 
@@ -199,7 +209,6 @@ in the room), and runs its command buffer and polls the net first:
 
 | Caller | Clock |
 | --- | --- |
-| Page or headless host, server in thread (`hostServerFrame`) | the host frame; 72 Hz under isolation |
 | Server Worker, single player (`hostWorkerFrame`) | the page's `tick` |
 | Server Worker, room (the same) | `roomTicksDue` (`src/server/room_clock.ts`) |
 | Dedicated room (`apps/room-server/game_server.ts`) | `sys_ticrate`, `roomTicksDue` |
@@ -419,7 +428,7 @@ Every PR runs CI and updates the wiki pages and design notes it makes stale.
 | 11 | Delete the in-thread server: the URL parameter, the fallback (an error instead), the default `localServer` view, `serverInThread` and the `sv.active` reads; [`host_serverworker`](#host_serverworker) stays, inert | behaviour: netplay, netplay-browser, smoke, sweep with mission packs, CSQC Worker test, the latency bar |
 | 12 | **Move:** what the page still needs from `server/` to `sim/`: the per-VM world queries and `svCheckVelocity` behind `CsqcWorld`. `sim/` may not import `vm/`, so it goes in two PRs: 12-1 routes `world.ts`'s VM calls through `worldDeps`, which `src/wire/world.ts` fills; 12-2 is the move | mechanical: counts, bench, CSQC Worker test |
 | 12a | **Split:** the server halves of `host/`'s startup and shutdown move to `server/`, so `host/` imports nothing from it | mechanical: counts, bench, command dump per realm, smoke |
-| 12b | **Split:** each game into the manifest and the server module ([above](#game-modules-on-the-page)), with a graph test that the page entry can't reach `server/`, like `dedicated_server_graph_test.js`. It takes `wireServerCalls` out of the page's compose: only the Worker, the room server and the headless host call it. The page's `compose.ts` also imports `svDebugServerView` from `sv_main`, for `r_showbboxes` with the server on the page, so 12b needs another route for that view or drops it there. `wireServerCalls` also gives `progsDeps`, `localServerDeps` and `bspExternalDeps` their `sv` and `svs` | mechanical: counts, bench, command dump per realm, the page graph test, smoke, and the content sweep, with `-game` and mission-pack runs, since both read the manifest |
+| 12b | **Split:** each game into the manifest and the server module ([above](#game-modules-on-the-page)), with a graph test that the page entry can't reach `server/`, like `dedicated_server_graph_test.js`. It takes `wireServerCalls` out of the page's compose: only the Worker and the room server call it: the headless host takes the page's wiring too. The page's `compose.ts` also imports `svDebugServerView` from `sv_main`, for `r_showbboxes` with the server on the page, so 12b needs another route for that view or drops it there. `wireServerCalls` also gives `progsDeps`, `localServerDeps` and `bspExternalDeps` their `sv` and `svs` | mechanical: counts, bench, command dump per realm, the page graph test, smoke, and the content sweep, with `-game` and mission-pack runs, since both read the manifest |
 | 13 | A folder row in the layer check rejects `client/`, `ui/`, `fx/`, `render/` and `host/` importing `server/` | mechanical: CI, smoke |
 
 **What stage 3 leaves to this stage:** `server/server_frame.ts` (the server

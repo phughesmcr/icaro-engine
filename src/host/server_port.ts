@@ -4,17 +4,17 @@
 // wiring fills it (src/wire/server.ts wireServerCalls); null means this realm
 // runs no server code. This module imports only types.
 
-import type { GameModule } from "../game-api/game_module.ts";
+import type { HostGame } from "../game-api/game_module.ts";
 
 export interface HostServer {
   /** Host_Init's server part: SV_Init, and cvar changes told to its clients */
-  init(game: GameModule): void;
+  init(game: HostGame): void;
   /** Host_FindMaxClients' client slots */
   allocClients(maxClients: number, maxClientsLimit: number): void;
   /** Host_InitCommands' server registrar */
   initCommands(): void;
   /** the game's commands, where host_cmd.c registered give */
-  addGameCommands(game: GameModule): void;
+  addGameCommands(game: HostGame): void;
   /** sv.active */
   active(): boolean;
   /**

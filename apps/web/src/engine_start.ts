@@ -128,6 +128,7 @@ import { vidState } from "../../../src/platform/vid_state.ts";
 import type { RendererLike } from "../../../src/platform/vid_state.ts";
 import type { URLCfgConfig } from "../../../src/platform/browser/url_config.ts";
 import { composePage, composePagePorts } from "./compose.ts";
+import { pageGame } from "../../../src/host/page_server.ts";
 
 // As the chunk loads, ahead of engineStart: see composePagePorts
 composePagePorts();
@@ -409,9 +410,7 @@ export async function engineStart(
   pakDropPrefetched();
   perfMeasure("paks", "paks-start");
   const chosen = contentGame.choose();
-  // The page still runs the server until stage 4 PR 11
-  const game = chosen.server;
-  if (game === null) throw new Error(chosen.manifest.name + " has no server");
+  const game = pageGame(chosen);
 
   // Where a loose file in no pak is asked for: the game directories, then
   // id1's (each mounted with its loose files above its paks, as listed by

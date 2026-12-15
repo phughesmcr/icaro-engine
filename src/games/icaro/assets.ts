@@ -12,9 +12,6 @@ export const PLAYER_PIC = "gfx/menuplyr.lmp";
 /** The names the server uses: icaroGame.assets. */
 export const icaroAssets: GameAssets = {
   playerModel: PLAYER_MODEL,
-  // the base has no monsters to land, and no splash
-  landSound: null,
-  splashSound: null,
 };
 
 /** The names the client and the renderer use: icaroClientGame.assets. */

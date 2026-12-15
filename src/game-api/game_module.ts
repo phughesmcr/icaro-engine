@@ -15,6 +15,7 @@
 // temp entities), so the dedicated server, which imports the GameModule, loads
 // no client module.
 
+import type { PhysicsSounds } from "../sim/server_cvars.ts";
 import type { AgentGame } from "./agent_game.ts";
 import type { EntityGame } from "./entity_game.ts";
 import type { Cvar } from "../console/cvar_registry.ts";
@@ -81,10 +82,6 @@ export interface GameAssets {
    * worldspawn must precache. Players with it are sent without a model number.
    */
   readonly playerModel: string | null;
-  /** svPhysicsStep: a monster lands after a fall */
-  readonly landSound: string | null;
-  /** svCheckWaterTransition: an entity enters or leaves a liquid */
-  readonly splashSound: string | null;
 }
 
 /** A game directory with an argument of its own: -<dir>. */
@@ -152,7 +149,15 @@ export interface GameManifest {
    * server half's handler (GameModule.commands). Not in the 2.7 sketch.
    */
   readonly commands: readonly string[];
+  /**
+   * sv_sound_watersplash's and sv_sound_land's defaults. A page registers the
+   * cvars with them, having no server module.
+   */
+  readonly physicsSounds: PhysicsSounds;
 }
+
+/** What a host reads of a game it starts; a page has no more of it. */
+export type HostGame = Pick<GameModule, "manifest" | "progs">;
 
 /**
  * A game's server half (games/<game>/game.ts): what the engine's server and

@@ -3,8 +3,9 @@
 // a realm without the page registrar (host/commands/register.ts), the server's
 // own handlers of the names that have a page half.
 
+import { registerServerCommandCvars } from "../../sim/server_cvars.ts";
 import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
-import { cvarFindVar, cvarRegisterVariable } from "../../console/cvar.ts";
+
 import {
   cmdAddCommand,
   cmdArgc,
@@ -40,14 +41,10 @@ import {
 } from "./client.ts";
 
 import { hostBeginF, hostPreSpawnF, hostSpawnF } from "./signon.ts";
-import { sv_autoload, sv_guestcheats } from "../../sim/server_cvars.ts";
 
 /** @see WinQuake/host_cmd.c Host_InitCommands */
 export function svInitCommands(): void {
-  if (cvarFindVar(sv_guestcheats.name) === null) {
-    cvarRegisterVariable(sv_guestcheats);
-    cvarRegisterVariable(sv_autoload);
-  }
+  registerServerCommandCvars();
   cmdAddCommand("floodprot", hostFloodprotF);
   cmdAddCommand("floodprotmsg", hostFloodprotmsgF);
   // CLIENT_OK: Quakespasm-Spiked's, sent by a client whose program takes

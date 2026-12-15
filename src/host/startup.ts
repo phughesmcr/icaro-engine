@@ -84,7 +84,7 @@ import {
   type ClientHost,
   clientHostState,
 } from "./client_port.ts";
-import type { GameModule } from "../game-api/game_module.ts";
+import type { HostGame } from "../game-api/game_module.ts";
 import { gameClientState } from "./game_client.ts";
 import { hostInitCommands } from "./commands/register.ts";
 import { hostState, type QuakeParms } from "./host_state.ts";
@@ -123,7 +123,7 @@ export function hostClearMemory() {
 }
 
 /** @see WinQuake/host.c Host_InitLocal */
-function hostInitLocal(game: GameModule): void {
+function hostInitLocal(game: HostGame): void {
   hostInitCommands(game);
 
   cvarRegisterVariable(host_framerate);
@@ -435,7 +435,7 @@ export function hostAddPageListeners(
  */
 export async function hostInit(
   parms: QuakeParms,
-  game: GameModule,
+  game: HostGame,
   clhost: ClientHost | null = null,
   options: { readonly startupConfigs?: boolean } = {},
 ): Promise<void> {

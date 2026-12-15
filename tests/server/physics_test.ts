@@ -8,7 +8,6 @@ import {
   prSetStringsData,
 } from "../../src/vm/progs.ts";
 import {
-  setPhysicsSoundDefaults,
   svAddGravity,
   svCheckWater,
   svCheckWaterTransition,
@@ -32,6 +31,7 @@ import {
 import * as cvar from "../../src/console/cvar.ts";
 import * as phys_cvars from "../../src/sim/phys_cvars.ts";
 import * as server_cvars from "../../src/sim/server_cvars.ts";
+import { setPhysicsSoundDefaults } from "../../src/sim/server_cvars.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { cmdExecuteString } from "../../src/console/cmd.ts";
 import { srcCommand } from "../../src/console/cmd_state.ts";
@@ -1058,7 +1058,7 @@ function soundsOf(game, fn) {
   };
   try {
     serverState.game = game;
-    setPhysicsSoundDefaults(game);
+    setPhysicsSoundDefaults(game.manifest.physicsSounds);
     sv.soundPrecache = ["", "demon/dland2.wav", "misc/h2ohit1.wav", null];
     sv.datagram.data = new Uint8Array(1024);
     sv.datagram.maxsize = 1024;
@@ -1082,7 +1082,10 @@ function soundsOf(game, fn) {
 Deno.test("physics plays the game's landing and splash sounds, or none", () => {
   const silent = {
     ...quakeGame,
-    assets: { playerModel: null, landSound: null, splashSound: null },
+    manifest: {
+      ...quakeGame.manifest,
+      physicsSounds: { landSound: null, splashSound: null },
+    },
   };
   withSavedServer(() => {
     const ent = setupWorld(2)[1];

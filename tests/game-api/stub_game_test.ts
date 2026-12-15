@@ -81,6 +81,7 @@ const stubGame = {
     defaultCfg: null,
     progs: { headerCrc: STUB_CRC, checkextensionCvar: null },
     commands: ["stub_game"],
+    physicsSounds: { landSound: null, splashSound: null },
   },
   progs: {
     headerCrc: STUB_CRC,
@@ -90,7 +91,7 @@ const stubGame = {
     initProgsBuiltins: prInitProgsBuiltins,
     checkextensionCvar: null,
   },
-  assets: { playerModel: null, landSound: null, splashSound: null },
+  assets: { playerModel: null },
   roomRules: null,
   commands: { stub_game: () => {} },
 };

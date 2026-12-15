@@ -72,8 +72,16 @@ Deno.test("quakeGame carries Quake's default.cfg, progs CRC and room rules", () 
 
 Deno.test("quakeGame and quakeClientGame name the files id's C names", () => {
   assertEqual(quakeGame.assets.playerModel, "progs/player.mdl", "player");
-  assertEqual(quakeGame.assets.landSound, "demon/dland2.wav", "land");
-  assertEqual(quakeGame.assets.splashSound, "misc/h2ohit1.wav", "splash");
+  assertEqual(
+    quakeGame.manifest.physicsSounds.landSound,
+    "demon/dland2.wav",
+    "land",
+  );
+  assertEqual(
+    quakeGame.manifest.physicsSounds.splashSound,
+    "misc/h2ohit1.wav",
+    "splash",
+  );
   const assets = quakeClientGame.assets;
   assertEqual(assets.playerModel, quakeGame.assets.playerModel, "both halves");
   assertEqual(assets.translatedPic, "gfx/menuplyr.lmp", "recoloured picture");

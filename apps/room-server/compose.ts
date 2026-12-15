@@ -2,7 +2,8 @@
 // The room server's wiring (docs/design/stage-2-wiring.md, "Composition
 // roots"): a server with no client.
 
-import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
+import { noClientPorts } from "../../src/wire/host.ts";
+import { wireServerPorts } from "../../src/wire/server.ts";
 import { conDebugInstall } from "../../src/platform/ports/condebug_port.ts";
 import { consoleLogOpen } from "../../src/platform/deno/console_log.ts";
 
