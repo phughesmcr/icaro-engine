@@ -33,6 +33,8 @@ function fakeResources(): {
     disposeTexture: () => {},
     createAliasMesh: () => -1,
     disposeMesh: () => {},
+    loadWorld: () => {},
+    clearWorld: () => {},
   };
   return { resources, rgba, paletted };
 }
