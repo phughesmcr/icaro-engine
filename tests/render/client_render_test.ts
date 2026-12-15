@@ -13,7 +13,7 @@ const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const view = await import("../../src/client/view/view.ts");
 const THREE = await import("three");
 const { cl, cls, clDlights } = await import("../../src/client/session.ts");
-const { sv } = await import("../../src/server/state.ts");
+const { setLocalServer } = await import("../../src/host/local_server.ts");
 const { clState } = await import("../../src/client/client_state.ts");
 const { cl_nopred } = await import("../../src/client/predict/prediction.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
@@ -115,22 +115,28 @@ Deno.test("cshift percent truncates like a C int", () => {
 });
 
 Deno.test("view effects use prediction only on a remote connection that predicts", () => {
-  const oldActive = sv.active;
   const oldDemo = cls.demoplayback;
   const oldNopred = cl_nopred.value;
   const oldPredicting = clState.clPredictionActive;
 
   try {
-    sv.active = false;
+    setLocalServer(null);
     cls.demoplayback = false;
     cl_nopred.value = 0;
     clState.clPredictionActive = true;
     assertEqual(view.vUsePrediction(), true, "remote client");
 
-    sv.active = true;
-    assertEqual(view.vUsePrediction(), false, "local server");
+    setLocalServer({
+      active: true,
+      name: "test",
+      maxClients: 1,
+      maxClientsLimit: 16,
+      spawnCount: 1,
+      activeClients: 1,
+    });
+    assertEqual(view.vUsePrediction(), false, "single player's server");
 
-    sv.active = false;
+    setLocalServer(null);
     cls.demoplayback = true;
     assertEqual(view.vUsePrediction(), false, "demo playback");
 
@@ -142,7 +148,7 @@ Deno.test("view effects use prediction only on a remote connection that predicts
     clState.clPredictionActive = false;
     assertEqual(view.vUsePrediction(), false, "prediction not running");
   } finally {
-    sv.active = oldActive;
+    setLocalServer(null);
     cls.demoplayback = oldDemo;
     cl_nopred.value = oldNopred;
     clState.clPredictionActive = oldPredicting;

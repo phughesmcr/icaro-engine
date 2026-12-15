@@ -11,7 +11,7 @@
  *           {"id": 2, "ok": false, "error": "message"}
  *
  * open comes first, once. Then the ops are the session's methods (map, cmd,
- * step, dev, eval, mark, log, and in a browser shot and stats), and close,
+ * step, dev, eval, serverEval, mark, log, and in a browser shot and stats), and close,
  * after whose reply the child exits.
  * The child also exits when its stdin ends. Only replies go to its stdout.
  *
@@ -374,6 +374,20 @@ export class DevSession {
     // left out, not null, so that a default parameter of fn's applies
     const rest = arg === undefined ? [] : [arg];
     return this.request("eval", String(fn), ...rest);
+  }
+
+  /**
+   * eval where the server runs. With the server in a Worker, eval's page holds
+   * no server state (src/server/), and this runs fn in the Worker.
+   */
+  serverEval(
+    // deno-lint-ignore no-explicit-any -- the engine's own modules and values
+    fn: (load: (path: string) => Promise<any>, arg: any) => unknown,
+    arg?: unknown,
+    // deno-lint-ignore no-explicit-any
+  ): Promise<any> {
+    const rest = arg === undefined ? [] : [arg];
+    return this.request("serverEval", String(fn), ...rest);
   }
 
   /**

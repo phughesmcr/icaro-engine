@@ -15,7 +15,7 @@ async function setup() {
       await serverRealm({ argv: ["-listen", "4"], map: "start" });
       return {
         ...await import("../../src/server/antilag.ts"),
-        ...await import("../../src/server/world.ts"),
+        ...await import("../../src/sim/world.ts"),
         ...await import("../../src/sim/trace.ts"),
         ...await import("../../src/server/state.ts"),
         ...await import("../../src/sim/rules_cvars.ts"),

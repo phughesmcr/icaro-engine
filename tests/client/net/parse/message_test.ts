@@ -482,9 +482,9 @@ let fuzzSession = null;
 function fuzzClient() {
   fuzzSession ??= (async () => {
     const { TD_WithBasePak } = await import("../../../support/test_data.ts");
-    const { headlessFrame, headlessInit, headlessMap } = await import(
-      "../../../../apps/headless/host.ts"
-    );
+    const { headlessFrame, headlessInit, headlessMap, headlessServerWorker } =
+      await import("../../../../apps/headless/host.ts");
+    const { frames } = await import("../../../support/worker_frames.ts");
     const { contentGame } = await import(
       "../../../../src/games/client_registry.ts"
     );
@@ -492,8 +492,11 @@ function fuzzClient() {
     const quiet = (await import("../../../support/fuzz.ts")).FZ_Quiet();
     const captured = [];
     await TD_WithBasePak((pak) =>
-      headlessInit(contentGame, { pak, menuPorts: null })
+      headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
     );
+    const serverWorker = headlessServerWorker();
+    assert(serverWorker !== null, "the server runs in its Worker");
+    globalThis.addEventListener("unload", () => serverWorker.stop());
     const loop = net.netDrivers[0]; // netInit fills it
     const get = loop.qGetMessage;
     try {
@@ -506,7 +509,7 @@ function fuzzClient() {
         return ret;
       };
       await headlessMap("start");
-      for (let i = 0; i < 30; i++) headlessFrame();
+      await frames(30);
       const level = {
         modelPrecache: cl.modelPrecache.slice(),
         soundPrecache: cl.soundPrecache.slice(),

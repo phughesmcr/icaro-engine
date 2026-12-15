@@ -1,21 +1,27 @@
 // startup.ts: rInit's cvars, player skins and the far clip.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
+import { assertEqual } from "../support/assert.ts";
 import { clState } from "../../src/client/client_state.ts";
 import { rState } from "../../src/render/render_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_rmain = await import("../../src/render/scene_passes.ts");
-const { mod_alias, mod_sprite } = await import(
+const { drawCache, drawCachePeek } = await import(
+  "../../src/render/draw_cache.ts"
+);
+const { instanceKey } = await import("../../src/render/frontend/instances.ts");
+const { rTextureAdd, rTextureDispose } = await import(
+  "../../src/render/texture_handles.ts"
+);
+const { mod_sprite } = await import(
   "../../src/sim/model/types.ts"
 );
 const gl_rmisc = await import("../../src/render/startup.ts");
-const gl_playerskin = await import("../../src/render/player_skin.ts");
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
-const { cl, clStaticEntities, clVisedicts, clEntities } = await import(
+const { cl, clStaticEntities, clVisedicts } = await import(
   "../../src/client/session.ts"
 );
 const { SPR_SINGLE } = await import(
@@ -24,7 +30,6 @@ const { SPR_SINGLE } = await import(
 const { TR_BindClient, clWorld } = await import("../support/render_bind.ts");
 TR_BindClient();
 const glquake = await import("../../src/render/definitions.ts");
-const { d8to24table } = await import("../../src/platform/vid_state.ts");
 const { cmdExecuteString } = await import("../../src/console/cmd.ts");
 const { srcCommand } = await import("../../src/console/cmd_state.ts");
 const { cvarFindVar, cvarSet } = await import(
@@ -107,7 +112,8 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     );
 
     worldEntity.frame = 7;
-    worldEntity._brushGroup = {};
+    const worldKey = instanceKey(worldEntity);
+    drawCache(worldKey);
     const nextWorldmodel = {
       ...worldmodel,
       leafs: [{ efrags: {} }],
@@ -134,8 +140,8 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     );
     assertEqual(worldEntity.frame, 0, "reset world entity frame");
     assertEqual(
-      Object.hasOwn(worldEntity, "_brushGroup"),
-      false,
+      drawCachePeek(worldKey),
+      null,
       "reset world entity renderer cache",
     );
     assertEqual(
@@ -155,7 +161,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
   }
 });
 
-Deno.test("map teardown clears persistent entity mesh caches", () => {
+Deno.test("map teardown disposes every render key's draw cache", () => {
   const rendererState = captureRendererState();
   const entity = clStaticEntities[0];
   const oldDescriptors = Object.getOwnPropertyDescriptors(entity);
@@ -194,6 +200,9 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
   const spriteMesh = mesh("sprite mesh", spriteGeometry);
   const aliasMesh = mesh("alias mesh", aliasGeometry);
   const shadowMesh = mesh("shadow mesh", shadowGeometry);
+  const brushGroup = mesh("brush group", null);
+  brushGroup.children = [{ geometry: disposable("brush geometry") }];
+  const brushSkyGeometry = disposable("brush sky geometry");
   const worldmodel = {
     numleafs: 1,
     leafs: [{ efrags: null }],
@@ -206,19 +215,31 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
   };
 
   try {
-    entity._spriteMesh = spriteMesh;
-    entity._aliasMesh = aliasMesh;
-    entity._aliasGeo = aliasGeometry;
-    entity._aliasColorArray = new Float32Array(3);
-    entity._aliasPaliashdr = {};
-    entity._aliasPosenum = 7;
-    entity._aliasShadowMesh = shadowMesh;
-    entity._aliasShadowGeo = shadowGeometry;
-    entity._aliasShadowPosArray = new Float32Array(3);
-    entity._aliasShadowVertCount = 1;
-    entity._viewmodelMaterials = new Map([[{}, viewmodelMaterial]]);
-    entity._playerMaterial = playerMaterial;
-    entity._playerSkinTexture = {};
+    // a static entity keeps its identity across maps (clClearState)
+    const key = instanceKey(entity);
+    const cache = drawCache(key);
+    cache.spriteMesh = spriteMesh;
+    cache.aliasMesh = aliasMesh;
+    cache.aliasGeo = aliasGeometry;
+    cache.aliasPaliashdr = {};
+    cache.aliasPosenum = 7;
+    cache.aliasShadowMesh = shadowMesh;
+    cache.aliasShadowGeo = shadowGeometry;
+    cache.aliasShadowPosArray = new Float32Array(3);
+    cache.aliasShadowVertCount = 1;
+    cache.viewmodelMaterials = new Map([[{}, viewmodelMaterial]]);
+    cache.playerMaterial = playerMaterial;
+    cache.playerSkinTexture = {};
+    cache.brushGroup = brushGroup;
+    cache.brushSky = {
+      surfaces: [],
+      first: 0,
+      faces: [{
+        source: {},
+        world: { _skyGeoCache: { geometry: brushSkyGeometry } },
+      }],
+      pose: new Float64Array(8),
+    };
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
 
@@ -229,19 +250,13 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
     for (const [name, count] of detachCounts) {
       assertEqual(count, 1, `${name} detach`);
     }
-    assertEqual(entity._spriteMesh, null, "sprite mesh cache");
-    assertEqual(entity._aliasMesh, null, "alias mesh cache");
-    assertEqual(entity._aliasGeo, null, "alias geometry cache");
-    assertEqual(entity._aliasColorArray, null, "alias color cache");
-    assertEqual(entity._aliasPaliashdr, null, "alias header cache");
-    assertEqual(entity._aliasPosenum, undefined, "alias pose cache");
-    assertEqual(entity._aliasShadowMesh, null, "shadow mesh cache");
-    assertEqual(entity._aliasShadowGeo, null, "shadow geometry cache");
-    assertEqual(entity._aliasShadowPosArray, null, "shadow position cache");
-    assertEqual(entity._aliasShadowVertCount, undefined, "shadow count cache");
-    assertEqual(entity._viewmodelMaterials, null, "viewmodel material cache");
-    assertEqual(entity._playerMaterial, null, "player material cache");
-    assertEqual(entity._playerSkinTexture, null, "player skin cache");
+    assertEqual(drawCachePeek(key), null, "the record goes");
+    assertEqual(entity.renderKey, 0, "and the key");
+    assertEqual(
+      drawCache(instanceKey(entity)) !== cache,
+      true,
+      "the key's next record is a new one",
+    );
 
     gl_rmain.rNewMap();
     for (const [name, count] of disposalCounts) {
@@ -267,14 +282,15 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
   const oldNumVisedicts = clState.clNumvisedicts;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const texture = {};
+  const texture = { dispose() {} };
+  const handle = rTextureAdd(texture);
   const sprite = {
     type: 0,
     numframes: 1,
     frames: [{
       type: SPR_SINGLE,
       frameptr: {
-        glTextureNum: texture,
+        glTextureNum: handle,
         left: -1,
         right: 1,
         up: 1,
@@ -306,8 +322,9 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     clVisedicts[0] = entity;
     clState.clNumvisedicts = 1;
     gl_rmain.rDrawEntitiesOnList();
-    const mesh = entity._spriteMesh;
-    if (mesh == null) throw new Error("sprite owner fixture was not rendered");
+    const key = entity.renderKey;
+    const mesh = drawCache(key).spriteMesh;
+    if (mesh === null) throw new Error("sprite owner fixture was not rendered");
     mesh.geometry.dispose = () => {
       geometryDisposals++;
     };
@@ -315,15 +332,16 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     // Simulate clClearState replacing the entity after it left the PVS.
     clVisedicts[0] = null;
     clState.clNumvisedicts = 0;
-    entity._spriteMesh._quakeOwner = null;
+    mesh._quakeOwner = null;
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
 
     gl_rmain.rNewMap();
     assertEqual(geometryDisposals, 1, "unreachable sprite geometry disposal");
-    assertEqual(entity._spriteMesh, null, "unreachable sprite owner cache");
+    assertEqual(drawCachePeek(key), null, "unreachable sprite owner cache");
   } finally {
     gl_rmain.rNewMap();
+    rTextureDispose(handle);
     restoreRendererState(rendererState);
     for (let i = 0; i < oldVisedicts.length; i++) {
       clVisedicts[i] = oldVisedicts[i];
@@ -400,8 +418,9 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
 
   try {
     cl.modelPrecache.fill(null);
-    gl_brush.rDrawBrushModel(entity);
-    oldGroup = entity._brushGroup;
+    const cache = drawCache(instanceKey(entity));
+    gl_brush.rDrawBrushModel(entity, cache);
+    oldGroup = cache.brushGroup;
     if (oldGroup == null || oldGroup.children.length !== 1) {
       throw new Error("brush cache fixture was not built");
     }
@@ -411,20 +430,16 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
 
     gl_rsurf.glBuildLightmaps();
     assertEqual(disposals, 1, "old brush geometry disposal");
-    assertEqual(entity._brushGroup, null, "brush group owner invalidation");
+    assertEqual(cache.brushGroup, null, "brush group owner invalidation");
+    assertEqual(cache.brushGroupFrame, -1, "brush frame owner invalidation");
     assertEqual(
-      entity._brushGroupFrame,
-      undefined,
-      "brush frame owner invalidation",
-    );
-    assertEqual(
-      entity._brushAnimSurfaces,
+      cache.brushAnimSurfaces,
       null,
       "brush animation owner invalidation",
     );
 
-    gl_brush.rDrawBrushModel(entity);
-    if (entity._brushGroup === oldGroup) {
+    gl_brush.rDrawBrushModel(entity, cache);
+    if (cache.brushGroup === oldGroup) {
       throw new Error("disposed brush group was reused");
     }
   } finally {
@@ -457,66 +472,6 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
     "prints the reason",
   );
   assertEqual(lines.join("|").includes("fps"), false, "no timing printed");
-});
-
-Deno.test("player skin translation recolours alias skins and leaves other models alone", () => {
-  const oldScores = cl.scores;
-  const oldModel = clEntities[1].model;
-  const oldSkinNum = clEntities[1].skinnum;
-  const oldPalette = [d8to24table[64], d8to24table[48]];
-
-  try {
-    d8to24table[64] = 0x00030201;
-    d8to24table[48] = 0x00060504;
-    // colors 0x43: shirt range (16..31) to 64.., pants range (96..111) to 48..
-    cl.scores = [{ colors: 0x43 }];
-    clEntities[1].skinnum = 0;
-    clEntities[1].model = {
-      type: mod_alias,
-      cache: {
-        data: {
-          numskins: 1,
-          skinwidth: 2,
-          skinheight: 1,
-          texels: [new Uint8Array([16, 96])],
-        },
-      },
-    };
-
-    gl_playerskin.rTranslatePlayerSkin(0, cl.scores[0].colors);
-    const aliasHdr = clEntities[1].model.cache.data;
-    const skin = gl_playerskin.rGetPlayerSkin(0, aliasHdr, 0);
-    assert(skin !== null, "alias skin translated");
-    assertEqual(
-      Array.from(skin.image.data).join(),
-      "1,2,3,255,4,5,6,255",
-      "translated texels",
-    );
-
-    clEntities[1].model = {
-      type: mod_sprite,
-      cache: {
-        data: {
-          numskins: 1,
-          skinwidth: 2,
-          skinheight: 1,
-          texels: [new Uint8Array([16, 96])],
-        },
-      },
-    };
-    gl_playerskin.rTranslatePlayerSkin(0, cl.scores[0].colors);
-    assertEqual(
-      gl_playerskin.rGetPlayerSkin(0, aliasHdr, 0) !== skin,
-      true,
-      "retranslating drops the slot's old skins",
-    );
-  } finally {
-    d8to24table[64] = oldPalette[0];
-    d8to24table[48] = oldPalette[1];
-    cl.scores = oldScores;
-    clEntities[1].model = oldModel;
-    clEntities[1].skinnum = oldSkinNum;
-  }
 });
 
 Deno.test("gl_doubleeyes keeps the original console spelling", () => {

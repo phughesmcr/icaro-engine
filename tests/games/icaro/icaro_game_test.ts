@@ -1,6 +1,8 @@
-// Icaro's own game (src/games/icaro/) on Icaro's base, with the headless host:
-// its menus, its HUD, and what it leaves to a client program (csprogs.dat).
-// The process holds one host, so the tests share it and run in order.
+// Icaro's own game (src/games/icaro/) on Icaro's base, with the headless host
+// and its server in the Worker: its menus, its HUD, and what it leaves to a
+// client program (csprogs.dat). Its TypeScript entities are the server's
+// (tests/server/entity_game_test.ts). The process holds one host, so the tests
+// share it and run in order.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
@@ -8,10 +10,12 @@ import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import {
-  headlessFrame,
   headlessInit,
   headlessMap,
+  headlessServerWorker,
 } from "../../../apps/headless/host.ts";
+import { localServer, setLocalServer } from "../../../src/host/local_server.ts";
+import { frames, framesUntil } from "../../support/worker_frames.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import {
   clLoadCSProgsFrom,
@@ -35,7 +39,6 @@ import { keyState } from "../../../src/console/keys/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../../../src/vm/opcodes.ts";
 import { clQcvm } from "../../../src/vm/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
-import { sv, svs } from "../../../src/server/state.ts";
 import { touchPort } from "../../../src/platform/ports/touch_port.ts";
 import {
   K_DOWNARROW,
@@ -75,9 +78,20 @@ import { qcServices } from "../../../src/games/shared/qc_services.ts";
 const printed = [];
 conSetAgentHook((txt) => printed.push(txt));
 await TD_WithBasePak((pak) =>
-  headlessInit(contentGame, { pak, menuPorts: null })
+  headlessInit(contentGame, {
+    pak,
+    serverWorker: true,
+    serverWorkerEntry: new URL(
+      "../../../apps/headless/agent/server_worker_entry.ts",
+      import.meta.url,
+    ),
+    menuPorts: null,
+  })
 );
 conSetAgentHook(null);
+const serverWorker = headlessServerWorker();
+assert(serverWorker !== null, "the server runs in its Worker");
+globalThis.addEventListener("unload", () => serverWorker.stop());
 // vidGetPixelRatio reads it; after hostInit, which adds listeners to a window
 globalThis.window ??= { devicePixelRatio: 1 };
 
@@ -159,15 +173,16 @@ Deno.test("icaro: it plays the base's maps", async () => {
   await headlessMap(GD_BASE_MAPS.hub);
   assertEqual(cls.state, ca_connected, "cls.state");
   assertEqual(cls.signon, SIGNONS, "cls.signon");
-  assertEqual(sv.name, GD_BASE_MAPS.hub, "map");
+  assertEqual(localServer().name, GD_BASE_MAPS.hub, "map");
   assertEqual(cl.stats[STAT_HEALTH], 100, "health");
 
   const time = cl.time;
-  for (let i = 0; i < 72; i++) headlessFrame();
+  await frames(72);
   assert(cl.time - time > 0.9, "a second of frames ran " + (cl.time - time));
 
+  // forwarded to the Worker; its stat comes back in a later frame
   cmdExecuteString("give h 42", srcCommand);
-  for (let i = 0; i < 10; i++) headlessFrame();
+  await framesUntil(() => cl.stats[STAT_HEALTH] === 42, 500, "no give h");
   assertEqual(cl.stats[STAT_HEALTH], 42, "give h");
 });
 
@@ -284,13 +299,13 @@ Deno.test("icaro: the main menu draws the rows that show, from the base's art", 
   assertEqual(out.subpics.join(), "0,20,40,60,80,100,120", "rows");
 
   // Save goes with a single player game
-  const saved = svs.maxclients;
-  svs.maxclients = 4;
+  const server = localServer();
+  setLocalServer({ ...server, maxClients: 4 });
   try {
     out = drawn(() => client.drawMenu());
     assertEqual(out.subpics.join(), "0,20,40,80,100,120", "rows in a room");
   } finally {
-    svs.maxclients = saved;
+    setLocalServer(server);
   }
   press(K_ESCAPE);
 });
@@ -394,10 +409,10 @@ Deno.test("icaro: a csprogs.dat HUD replaces it", () => {
 
 Deno.test("icaro: New Game asks before it ends a game", () => {
   choose("New Game");
-  assert(sv.active, "the game still runs");
+  assert(localServer().active, "the game still runs");
   press(K_ESCAPE);
   cbufExecute();
-  assert(sv.active, "and does after escape");
+  assert(localServer().active, "and does after escape");
   assertEqual(keyState.keyDest, key_menu, "back at the menu");
   press(K_ESCAPE);
 });

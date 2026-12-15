@@ -6,7 +6,12 @@ and the host commands that load, save and change maps.
 ## In the code
 
 - `src/server/`: `physics.ts`, `monster_move.ts`, `player.ts`, `messages.ts`,
-  `world.ts`, `server_frame.ts` (the tick), `autosave.ts`.
+  `server_frame.ts` (the tick, one for a listen server, a Worker and the
+  dedicated room), `autosave.ts`.
+- In `src/sim/`, because CSQC's entities run them too: the world queries
+  (`world.ts`), `svCheckVelocity` (`check_velocity.ts`), and `sv_maxvelocity`
+  and `sv_gameplayfix_maxvelocitylength` (`phys_cvars.ts`). What they call in
+  the VM goes through `worldDeps`, which `src/wire/world.ts` fills.
 - The server's life, also in `src/server/`: `server_init.ts` (cvars and
   commands), `spawn.ts` (a new level), `signon.ts` (a connecting client) and
   `client_drop.ts` (a leaving one, and the level change).

@@ -24,19 +24,17 @@ Two hosts in one tab, the C's client/server split with a thread between them:
   `apps/room-server/tests/dedicated_server_graph_test.js` walks the entry's import
   graph as it does the dedicated server's.
 
-The in-thread server stays, selected at start: `host.ts`, the tests,
-the agent API's lockstep mode and the dev functions need synchronous access to
-`sv` and the edicts, and a page whose Worker fails to start (CSP, an old
-browser) falls back to it (`ready` within 10 s, or the page runs the server
-itself). One flag, read once at start: the cvar `host_serverworker`
-(archived, default 1 since PR 5; it takes effect from the next page load;
-a config saved while the default was 0 lists `host_serverworker "0"`, as a
-config lists every archived cvar, and keeps that browser on the page from its
-second load on, until `host_serverworker 1`),
-and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
-the load and survives a `game` switch. `?agent=` keeps the server on the
-page, saying so on the console. `tools/dev`'s browser backend opens its pages with
-`?serverworker=0`, and a dev write in Worker mode is refused with that hint. `headless_init`'s `server_worker` option starts the same Worker
+A page always runs its local server in the Worker: the in-thread server, its
+`?serverworker=` parameter and the fallback were removed in stage 4 PR 11
+([stage 4](stage-4-separate-realms.md)). A page whose Worker fails to start
+(`ready` within 10 s) says so and has no single player or hosting; `map` and
+`load` answer "no local server". It can still join a server. The cvar
+`host_serverworker` is registered and archived for one release so a saved one
+loads silently, and nothing reads it. `?agent=` starts the agent's own Worker
+entry (`apps/headless/agent/server_worker_entry.ts`), which the harness steps
+and probes. `tools/dev` sessions run the server in a Worker with the dev entry
+(`apps/headless/dev/server_worker_entry.ts`), and a dev write on a page whose
+Worker no harness is linked to is refused. `headless_init`'s `server_worker` option starts the same Worker
 from Deno, for `apps/web/tests/server_worker_test.js`.
 
 A Worker that stops after it started (an uncaught error) prints that the
@@ -82,11 +80,12 @@ one bundle.
 
 | Page to Worker                         | Worker to page                                   |
 | -------------------------------------- | ------------------------------------------------ |
-| `init`: argv, the mounted paks as `Blob`s in mount order, loose-file bases, the game module name | `ready`, or a start error (falls back to in-thread) |
+| `init`: argv, the mounted paks as `Blob`s in mount order, loose-file bases, the game module name | `ready`, or a start error (the page has no local server) |
 | `cmd`: server command text (`map`, `changelevel`, `restart`, `load`, `save`, `kick`, `maxplayers`, `edicts`...) | `print`: console text, `conPrintf` and `conDPrintf`, shown by the page's console |
 | `cvar`: every cvar the page sets       | `cvar`: every cvar the server or QuakeC sets      |
 | `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `svs.maxclients` and its limit, `svs.spawncount`, active players, `noclip_anglehack`, and the id of the request it answers |
 | `spawn`: `map` or `load` text, the map file, a `load`'s save text | `spawned`: whether the map started, after the Worker's next frame |
+| `probe`: a harness's named read or write, run where the server is | `probed`: its result, or why it failed |
 | `shutdown`, `autosave`                 | `tock` (a tick ran), `loading` (a map is about to load), `autosaved` (the map, or none) |
 | `tell`: a notice for the room's joiners | |
 | `rtc`: a joiner's channel and its events (the relay) | `rtc`: the Worker's sends and closes (the relay) |
@@ -164,7 +163,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   `connect` it queued and leaves the loading plaque, as a failed `connect`
   does. (A closed connection only reads nothing, as loopback's does.) A Worker
   that can't start (an error, or no answer to `init` within 10 s) leaves the
-  server on the page's thread for that load. One that fails after starting
+  page without a local server for that load. One that fails after starting
   (`error`, or `failed`) disconnects the page's client and closes the room,
   with a console message; the server then needs a page reload. So does one
   that leaves a `tick` unanswered for 5 s of the page's frames, which the page
@@ -189,17 +188,18 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   is posted as `cmd` to the page.
 - **CSQC**: `csqcCanCall` compares `qcvm` with the server's VM; on the page
   in Worker mode there is only the CSQC VM, which is simpler.
-- **Server-only debugging on the page** (deviations in Worker mode):
-  the dev functions (`apps/headless/dev/`) need `host_serverworker 0`.
+- **Server-only debugging on the page** (deviations):
   `r_showbboxes` draws the server's boxes: the Worker sends them after each
   frame (`src/host/debug_boxes.ts`).
 - **Agent API**: it already falls back to the client's view when
   `sv.active` is false (its `truth` paths), so `observe`, `cmd`, `goto`,
   `new_game` and `screen_rgba`, which `deno task smoke` and the browser
   check use, work in Worker mode. `icaro.cmd` waits for the Worker's `print`
-  of a forwarded command before it returns. `truth` observations, the state
-  hash and lockstep need the in-thread server: `?agent` picks it, and
-  `?serverworker=0` for the dev functions.
+  of a forwarded command before it returns. With `?agent`, `truth`
+  observations, the state hash and lockstep work there too
+  ([stage 4](stage-4-separate-realms.md#lockstep-probes-and-the-agent-harness));
+  the dev functions that read or write the server go there through the dev
+  entry's probes.
 - **Room messages**: `hostHiddenTellJoiners` writes `svc_print` into the
   clients' buffers; in Worker mode the page posts a `tell`, which the Worker
   writes.
@@ -214,6 +214,11 @@ export don't change), printing an error if the browser's quota refuses it.
 `load` reads the save on the page and sends its text with the `spawn`, so a
 save imported or deleted after the Worker started loads as the page sees it;
 the Worker's own map serves only `restart`'s `sv_autoload`.
+
+Known gap: the Worker has no screen to ask on, so `sv_autoload 1` loads the
+last save without the "Load last save? (y/n)" prompt. Restoring it takes a
+message pair between the Worker and the page. Until stage 4 PR 11 the in-thread
+server (`?serverworker=0`) still asked.
 
 The autosave on `pagehide` (`hostAutoSave`) can't finish inside the event any
 more: the page posts `autosave` and the Worker answers `autosaved` within a
@@ -237,6 +242,11 @@ Ticks wait for the Worker: the page posts the next one only once the last
 `tock` is back, adding up the frame time in between (clamped to 0.1 s, as
 `_Host_FilterTime` does), so a slow Worker runs fewer, longer ticks rather
 than a queue of them.
+
+A lockstep harness posts the tick itself instead: `ServerWorker.step` resolves on
+its `tock`, and `hostFrameStep` (`host/frame.ts`) runs it between the frame's
+halves, so that frame reads the tick's reply
+([Stepping](stage-4-separate-realms.md)).
 
 The move and the server's reply now cross a thread, so the reply the client
 reads is one tick old (one frame at up to 72 Hz). Options:
@@ -262,8 +272,7 @@ one leaves it at 1; meanwhile the page's `tick`s run no server frame. The
 host's own client predicts and interpolates as a joiner does (QW pmove,
 `prediction.ts`; decided 2026-12-10): lerping between two snapshots left its view
 uneven, since the Worker's clock beats against the display's frames. The
-server's NetQuake physics stays authoritative. With `?serverworker=0` the host
-is as before.
+server's NetQuake physics stays authoritative.
 
 `host_hidden.ts` keeps its ticker while a room is hosted: it now runs only
 the page's frames, which the host's own client still needs, since a reliable

@@ -95,7 +95,6 @@ type Engine = {
   cmd: typeof import("../../src/console/cmd.ts");
   cmdState: typeof import("../../src/console/cmd_state.ts");
   pak: typeof import("../../src/fs/game_files.ts");
-  server: typeof import("../../src/server/state.ts");
 };
 
 export const SERVER_INFO = { name: "icaro-engine", version: "0.2.0" };
@@ -446,6 +445,11 @@ export function agent_mcp_engine(): Promise<Engine> {
     await headless.headlessInit(contentGame, {
       ...agent_mcp_headless_options(chosen),
       menuPorts: joinMenuPorts,
+      serverWorker: true,
+      serverWorkerEntry: new URL(
+        "./agent/server_worker_entry.ts",
+        import.meta.url,
+      ),
     });
     const e: Engine = {
       agent: await import("./agent/api.ts"),
@@ -453,8 +457,8 @@ export function agent_mcp_engine(): Promise<Engine> {
       sys: await import("../../src/platform/sys.ts"),
       cmd: await import("../../src/console/cmd.ts"),
       cmdState: await import("../../src/console/cmd_state.ts"),
-      server: await import("../../src/server/state.ts"),
     };
+    e.agent.agentServerLink(headless.headlessServerWorker());
     e.agent.agentAttach("lockstep");
     return e;
   })();
@@ -467,8 +471,8 @@ function mcp_text(text: string): string {
     .replaceAll("icaro.cmd", "the cmd tool");
 }
 
-function footer(e: Engine): string {
-  const hash = e.agent.agentStateHash();
+async function footer(e: Engine): Promise<string> {
+  const hash = await e.agent.agentStateHashNow();
   return "tic=" + (e.agent.agentTics() - game_origin) +
     (hash !== "" ? " hash=" + hash : "");
 }
@@ -501,6 +505,9 @@ async function agent_mcp_start(
     e.sys.sysSetClockOverride(null);
   }
 
+  // a Worker's server draws from its own generator
+  await e.agent.agentServerWorker()?.probe("seed", args.seed ?? null);
+
   return await e.agent.agentNewGame(map, args.skill ?? 1);
 }
 
@@ -511,7 +518,7 @@ let call_queue: Promise<unknown> = Promise.resolve();
 
 // The fair-play gate (see the header). start's map is a name, not a size
 function require_server(e: Engine, args: unknown): void {
-  if (e.server.sv.active === true) return;
+  if (e.agent.agentServerActive()) return;
   const { map, truth } = (args ?? {}) as { map?: unknown; truth?: unknown };
   const tier = truth === true ?
     "truth" :
@@ -538,7 +545,7 @@ function tool<A>(
         return {
           content: [{
             type: "text" as const,
-            text: mcp_text(text) + "\n" + footer(e),
+            text: mcp_text(text) + "\n" + await footer(e),
           }],
         };
       } catch (err) {

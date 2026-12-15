@@ -14,8 +14,11 @@ import {
   headlessFrame,
   headlessInit,
   headlessMap,
+  headlessServerWorker,
 } from "../../apps/headless/host.ts";
-import { cmdAddCommand, cmdExists } from "../../src/console/cmd.ts";
+import { frames } from "../support/worker_frames.ts";
+import { localServer } from "../../src/host/local_server.ts";
+import { cmdExists } from "../../src/console/cmd.ts";
 import { cl, cls } from "../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
 import { scrModalMessage } from "../../src/ui/screen/modal.ts";
@@ -38,7 +41,6 @@ import {
   prInitProgsBuiltins,
 } from "../../src/server/builtins/server_builtins.ts";
 import { PROGHEADER_CRC } from "../../src/vm/progdefs.ts";
-import { sv } from "../../src/server/state.ts";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const SELF = "tests/game-api/stub_client_game_test.ts";
@@ -87,10 +89,22 @@ const stubClient = {
   modalMessage: scrModalMessage,
 };
 
+/** What every realm loads of the stub */
+const stubManifest = {
+  name: "stub",
+  protocolId: "stub",
+  defaultCfg: null,
+  progs: {
+    headerCrc: PROGHEADER_CRC,
+    checkextensionCvar: pr_checkextension,
+  },
+  commands: ["stub_game"],
+};
+
 const stub = {
-  game: {
-    name: "stub",
-    protocolId: "stub",
+  manifest: stubManifest,
+  server: {
+    manifest: stubManifest,
     progs: {
       headerCrc: PROGHEADER_CRC,
       initBuiltins: prInitBuiltins,
@@ -98,16 +112,12 @@ const stub = {
       checkextensionCvar: pr_checkextension,
     },
     assets: { playerModel: null, landSound: null, splashSound: null },
-    defaultCfg: null,
     roomRules: null,
-    initCommands() {
-      cmdAddCommand("stub_game", () => {});
-    },
+    commands: { stub_game: () => {} },
   },
-  clientGame: {
+  client: {
     createClient: () => stubClient,
     assets: NO_CLIENT_ASSETS,
-    agent: NO_AGENT_GAME,
     protocol: {
       id: "stub",
       tempEntities: {
@@ -117,6 +127,7 @@ const stub = {
       },
     },
   },
+  agent: NO_AGENT_GAME,
 };
 
 Deno.test("a stub game boots a headless client and runs a map", async () => {
@@ -124,8 +135,10 @@ Deno.test("a stub game boots a headless client and runs a map", async () => {
     headlessInit({ content: null, choose: () => stub }, {
       pak,
       menuPorts: null,
+      serverWorker: true,
     })
   );
+  globalThis.addEventListener("unload", () => headlessServerWorker()!.stop());
 
   assert(gameClientState.client === stubClient, "the stub's GameClient");
   assert(gameClientState.protocolId === "stub", "the stub's protocol id");
@@ -139,15 +152,23 @@ Deno.test("a stub game boots a headless client and runs a map", async () => {
     assert(calls[name] === 1, name + " ran " + calls[name] + " times");
   }
 
+  // the server's Worker has no stub game: it runs the paks' Quake, which the
+  // client says it plays from here
+  gameClientState.protocolId = "quake";
+
   await headlessMap(GD_BASE_MAPS.hub);
   assert(cls.state === ca_connected, "cls.state " + cls.state);
   assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
-  assert(sv.active === true && sv.name === GD_BASE_MAPS.hub, "map " + sv.name);
+  const server = localServer();
+  assert(
+    server.active && server.name === GD_BASE_MAPS.hub,
+    "map " + server.name,
+  );
 
   const time = cl.time;
   const hud = calls.drawHud ?? 0;
   const te = calls["tempEntities.update"] ?? 0;
-  for (let i = 0; i < 72; i++) headlessFrame();
+  await frames(72);
   assert(cl.time - time > 0.9, "a second of frames ran " + (cl.time - time));
   assert((calls.drawHud ?? 0) > hud, "the stub's HUD is drawn");
   assert(calls["tempEntities.update"] > te, "the stub's temp entities update");

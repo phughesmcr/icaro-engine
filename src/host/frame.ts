@@ -7,13 +7,12 @@ import { conPrintf } from "../console/print.ts";
 import { cbufExecute, cbufIsEmpty } from "../console/cmd.ts";
 import { HostEndGame, HostError } from "../util/host_error.ts";
 import { netPoll } from "../net/driver.ts";
-import { sv, svs } from "../server/state.ts";
+import { localServer } from "./local_server.ts";
 import { host_maxfps, serverprofile } from "../sim/rules_cvars.ts";
 import { ca_connected, clientHostState } from "./client_port.ts";
 import { hostMaybeOfferContinue } from "./commands/save_page.ts";
 import { HOST_NETINTERVAL, hostTiming } from "../sim/frame_clock.ts";
 import { host_framerate, host_speeds, host_timescale } from "./frame_cvars.ts";
-import { hostServerFrame } from "../server/server_frame.ts";
 
 let oldrealtime = 0;
 
@@ -54,13 +53,7 @@ export function hostFrame(time: number): void {
   );
   serverprofileTimecount = 0;
   serverprofileTimetotal = 0;
-  let c = 0;
-  const clients = svs.clients;
-  for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
-    if (clients[i].active) {
-      c++;
-    }
-  }
+  const c = localServer().activeClients;
 
   conPrintf("serverprofile: %2i clients %2i msec\n", c, m);
 }
@@ -71,8 +64,7 @@ function _hostFrame(time: number): void {
 }
 
 /**
- * The frame up to the server: input, the command buffer, the move and the
- * frame of a server on this thread. False ends the frame here (too soon, or
+ * The frame up to the server: input, the command buffer and the move. False ends the frame here (too soon, or
  * aborted): hostFrameEnd is not to run.
  *
  * Web-only split of _Host_Frame, so a lockstep step can wait between the
@@ -127,8 +119,8 @@ let hostWorkerTicker: ((frametime: number) => void) | null = null;
 
 /**
  * Web-only: on a page whose server runs in a Worker, ticker is called at the
- * end of every frame that would have run hostServerFrame here, with that
- * tick's frame time, so the Worker runs the ticks this host would have
+ * end of every frame where C runs Host_ServerFrame, with that tick's frame
+ * time, so the Worker runs the ticks this host would have
  * (docs/design/server-worker.md, Timing). null stops it.
  */
 export function hostSetWorkerTicker(
@@ -150,6 +142,24 @@ export function hostSetConfigDoneCallback(
   callback: (() => void) | null,
 ): void {
   hostConfigDone = callback;
+}
+
+/**
+ * Web-only: a lockstep frame on a page whose server runs in a Worker. `step`
+ * runs the server's tick between the two halves, so this frame reads its
+ * reply (docs/design/stage-4-separate-realms.md, Stepping).
+ */
+export async function hostFrameStep(
+  time: number,
+  step: (frametime: number) => Promise<void>,
+): Promise<void> {
+  if (!hostFrameBegin(time)) return;
+  if (hostWorkerTick >= 0) {
+    const tick = hostWorkerTick;
+    hostWorkerTick = -1;
+    await step(tick);
+  }
+  hostFrameEnd();
 }
 
 function _hostFrameBeforeServer(time: number): boolean {
@@ -186,25 +196,12 @@ function _hostFrameBeforeServer(time: number): boolean {
   if (hostTiming.hostNetinterval === 0) {
     hostTiming.hostNetframetime = hostTiming.hostFrametime;
 
-    // if running the server locally, make intentions now
-    if (sv.active && clhost !== null) {
+    // client operations: the server runs elsewhere (a Worker, or a remote
+    // one), so intentions go after the incoming messages have been read
+    if (clhost !== null) {
       clhost.sendCmd();
     }
-
-    // server operations
-
-    if (sv.active) {
-      hostServerFrame();
-    }
-
-    // client operations
-
-    // if running the server remotely, send intentions now after
-    // the incoming messages have been read
-    if (!sv.active && clhost !== null) {
-      clhost.sendCmd();
-    }
-    if (!sv.active) hostWorkerTick = hostTiming.hostNetframetime;
+    hostWorkerTick = hostTiming.hostNetframetime;
   } else {
     _hostNetFrame();
   }
@@ -402,8 +399,7 @@ export function _hostFilterTime(time: number): boolean {
  * turned: this frame's, or every frame's since the last tick when
  * clAccumulateCmd couldn't turn it. So keyboard, stick and XR turning in
  * clBaseMove / inMove cover each frame once. clSendMove sends the tick's
- * length (hostNetframetime). The local server runs with hostFrametime set
- * to the tick's length.
+ * length (hostNetframetime), which the ticker passes to the server.
  * (exported for tests)
  */
 export function _hostNetFrame() {
@@ -446,27 +442,10 @@ export function _hostNetFrame() {
   }
   hostLookframetime = 0;
 
-  // if running the server locally, make intentions now
-  if (sv.active) {
-    _hostSendCmd(lookframetime);
-  }
-
-  if (sv.active) {
-    const renderframetime = hostTiming.hostFrametime;
-    hostTiming.hostFrametime = hostTiming.hostNetframetime;
-    try {
-      hostServerFrame();
-    } finally {
-      hostTiming.hostFrametime = renderframetime;
-    }
-  }
-
-  // if running the server remotely, send intentions now after
-  // the incoming messages have been read
-  if (!sv.active) {
-    _hostSendCmd(lookframetime);
-    hostWorkerTick = hostTiming.hostNetframetime;
-  }
+  // the server runs elsewhere (a Worker, or a remote one): intentions go
+  // after the incoming messages have been read
+  _hostSendCmd(lookframetime);
+  hostWorkerTick = hostTiming.hostNetframetime;
 }
 
 // clSendCmd with hostFrametime set to lookframetime

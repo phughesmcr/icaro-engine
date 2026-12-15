@@ -37,7 +37,7 @@ import {
   svLinkEdict,
   svPointContents,
   svTestEntityPosition,
-} from "../../../src/server/world.ts";
+} from "../../../src/sim/world.ts";
 import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../../../src/sim/limits.ts";
 import { Client, sv, svs, svUser } from "../../../src/server/state.ts";
 import {
@@ -92,8 +92,13 @@ const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const CRC = 0x5eb0;
 
 const stubGame = {
-  name: "stub",
-  protocolId: "stub",
+  manifest: {
+    name: "stub",
+    protocolId: "stub",
+    defaultCfg: null,
+    progs: { headerCrc: CRC, checkextensionCvar: null },
+    commands: [],
+  },
   progs: {
     headerCrc: CRC,
     initBuiltins: prInitBuiltins,
@@ -101,9 +106,8 @@ const stubGame = {
     checkextensionCvar: null,
   },
   assets: { playerModel: null, landSound: null, splashSound: null },
-  defaultCfg: null,
   roomRules: null,
-  initCommands() {},
+  commands: {},
 };
 
 // The progs' globals, after GlobalVars's last
@@ -362,7 +366,7 @@ try {
   serverState.game = stubGame;
   memoryInit();
   cbufInit();
-  cmdInit(stubGame.defaultCfg);
+  cmdInit(stubGame.manifest.defaultCfg);
   hostInitCommands(stubGame);
   modSetLoadClientAssets(false);
   svs.maxclients = 1;

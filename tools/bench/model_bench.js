@@ -27,7 +27,7 @@ const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
-const { md5SkinPose } = await import("../../src/render/model/md5_mesh.ts");
+const { md5SkinPose } = await import("../../src/render/frontend/md5_mesh.ts");
 const { rMesh } = await import("../../src/render/mesh_handles.ts");
 // Renderer.init registers the model uploader (docs/design/engine-interfaces.md 2.2)
 const { glModelUploader } = await import(
@@ -85,7 +85,8 @@ function hashHdr(h, hdr) {
   if (culled) { for (const c of mesh.cullCenter) h = hashNum(h, c); }
   h = hashNum(h, culled ? mesh.cullRadius : -1);
   h = hashNum(h, hdr.numposes ?? -1);
-  h = hashNum(h, hdr.posevertsCount ?? -1);
+  // an .mdl's vertexes in command-list order (frontend/alias_mesh.ts)
+  h = hashNum(h, mesh?.mdl?.numVerts ?? -1);
   if (hdr.md5 !== undefined && hdr.md5 !== null) {
     // every pose skinned with normals and light normal indices
     const n = hdr.md5.numverts;

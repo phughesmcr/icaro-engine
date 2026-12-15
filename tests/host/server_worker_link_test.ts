@@ -1,13 +1,18 @@
-// src/host/server_worker_link.ts: whether a page load runs its server in a
-// Worker, and when that Worker counts as hung (against a fake one).
+// src/host/server_worker_link.ts: the cvar it keeps, and when its Worker counts
+// as hung (against a fake one).
 // apps/web/tests/server_worker_test.js runs a real one.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
 import {
-  host_serverworker,
-  serverWorkerWanted,
-} from "../../src/host/server_worker_link.ts";
+  cvarRegisterVariable,
+  cvarSet,
+  cvarWriteVariables,
+} from "../../src/console/cvar.ts";
+import { cmdExecuteString } from "../../src/console/cmd.ts";
+import { srcCommand } from "../../src/console/cmd_state.ts";
+import { conSetPrintFunctions } from "../../src/console/print.ts";
+import { host_serverworker } from "../../src/host/server_worker_link.ts";
 import {
   headlessFrame,
   headlessInit,
@@ -18,41 +23,23 @@ import { debugBoxesPack } from "../../src/host/debug_boxes.ts";
 import { localServer, localServerLink } from "../../src/host/local_server.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 
-function withFlag(value, fn) {
-  const saved = [host_serverworker.string, host_serverworker.value];
-  host_serverworker.string = value;
-  host_serverworker.value = Number(value);
+Deno.test('a saved host_serverworker "0" is kept, and read by nothing', () => {
+  cvarRegisterVariable(host_serverworker);
+  const saved = host_serverworker.string;
+  const printed: string[] = [];
+  conSetPrintFunctions((...args) => printed.push(args.join(" ")), null);
   try {
-    fn();
+    // the line config.cfg holds
+    cmdExecuteString('host_serverworker "0"', srcCommand);
+    assertEqual(printed.join(""), "", "loads without a message");
+    assert(
+      cvarWriteVariables().includes('host_serverworker "0"'),
+      "archived",
+    );
   } finally {
-    host_serverworker.string = saved[0];
-    host_serverworker.value = saved[1];
+    cvarSet("host_serverworker", saved);
+    conSetPrintFunctions(null, null);
   }
-}
-
-Deno.test("host_serverworker decides, and ?serverworker= overrides it", () => {
-  const none = { url: null, agent: false };
-  withFlag("0", () => {
-    assertEqual(serverWorkerWanted(none).use, false, "off");
-    assertEqual(serverWorkerWanted({ ...none, url: true }).use, true, "?=1");
-  });
-  withFlag("1", () => {
-    assertEqual(serverWorkerWanted(none).use, true, "on");
-    assertEqual(serverWorkerWanted({ ...none, url: false }).use, false, "?=0");
-    assertEqual(serverWorkerWanted(none).why, null, "nothing to say");
-  });
-});
-
-Deno.test("the agent API keeps the server on the page, saying why", () => {
-  withFlag("1", () => {
-    const agent = serverWorkerWanted({ url: null, agent: true });
-    assertEqual(agent.use, false, "agent");
-    assertEqual(agent.why !== null, true, "agent says why");
-  });
-  withFlag("0", () => {
-    const off = serverWorkerWanted({ url: null, agent: true });
-    assertEqual(off.why, null, "not asked for, nothing to say");
-  });
 });
 
 /** A Worker that is ready at once and answers only what the test says. */
@@ -99,6 +86,26 @@ Deno.test("a Worker that stops answering is ended as one that crashed", async ()
     const worker = FakeWorker.last;
     try {
       assertEqual(await runFrames(worker, 8), 8, "answering");
+
+      // a step waits for the tick the frames posted
+      worker.answer = false;
+      await runFrames(worker, 1);
+      await nextTask();
+      const answering = worker.port.onmessage;
+      const sent: boolean[] = [];
+      worker.port.onmessage = ({ data }) => {
+        if (data.t === "tick") sent.push(data.step);
+      };
+      const stepped = headlessServerWorker().step(0.1);
+      await nextTask();
+      assertEqual(sent.length, 0, "a tick is still out");
+      worker.port.postMessage({ t: "tock" });
+      await nextTask();
+      await nextTask();
+      assertEqual(sent.join(), "true", "then the step's own");
+      worker.port.postMessage({ t: "tock" });
+      await stepped;
+      worker.port.onmessage = answering;
 
       // a map load there may take far longer
       worker.answer = false;

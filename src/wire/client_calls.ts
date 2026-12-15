@@ -1,5 +1,6 @@
 // Origin: Icaro
-// The calls client/ makes up into the host, the server's world, ui/ and fx/,
+// The calls client/ makes up into the host, ui/ and fx/, and the world
+// queries' calls into the VM (wire/world.ts),
 // filled with the real functions (docs/design/stage-2-wiring.md, "Back-edges"),
 // and the client assets sim/'s alias loader reads.
 // wireClient runs it; a test that calls into client/ imports
@@ -7,22 +8,13 @@
 
 import { clientHostCallsInstall } from "../client/host_calls.ts";
 import { gameClientState } from "../host/game_client.ts";
-import { sv } from "../server/state.ts";
 import { aliasInstall } from "../sim/model/alias.ts";
 import { clientEffectsInstall } from "../client/effect_calls.ts";
 import { clientScreenInstall } from "../client/screen_calls.ts";
 import { csqcDrawInstall } from "../client/csqc/draw_calls.ts";
-import { csqcWorldInstall } from "../client/csqc/world_calls.ts";
+import { wireWorldCalls } from "./world.ts";
 import { hostClearMemory } from "../host/startup.ts";
 import { hostEndGame, hostError, hostShutdownServer } from "../host/abort.ts";
-import { sv_maxvelocity, svCheckVelocity } from "../server/physics.ts";
-import {
-  svClearWorld,
-  svLinkEdict,
-  svMoveInto,
-  svPointContents,
-  svTouchLinks,
-} from "../server/world.ts";
 import {
   drawGetCanvasScale,
   drawGetVirtualHeight,
@@ -83,23 +75,14 @@ import {
 
 /** Fills client/'s call records: the host, CSQC, effects and the screen */
 export function wireClientCalls(): void {
+  wireWorldCalls();
   clientHostCallsInstall({
     hostError,
     hostEndGame,
     hostClearMemory,
     hostShutdownServer,
-    serverInThread: () => sv.active,
   });
   aliasInstall({ modelAssets: () => gameClientState.assets });
-  csqcWorldInstall({
-    svClearWorld,
-    svLinkEdict,
-    svMoveInto,
-    svPointContents,
-    svTouchLinks,
-    svCheckVelocity,
-    sv_maxvelocity,
-  });
   csqcDrawInstall({
     d2dCreateImage,
     d2dCreateTargetImage,

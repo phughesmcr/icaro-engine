@@ -27,6 +27,10 @@ import { rState } from "../../src/render/render_state.ts";
 
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
+const { drawCache } = await import("../../src/render/draw_cache.ts");
+const { instanceKey } = await import("../../src/render/frontend/instances.ts");
+/** The render key record scene_passes.ts draws a brush entity with. */
+const brushCache = (e) => drawCache(instanceKey(e));
 await import("../../src/render/scene_passes.ts");
 const { gl_texsort } = await import("../../src/render/definitions.ts");
 const { cl } = await import("../../src/client/session.ts");
@@ -693,7 +697,8 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
     scale: ENTSCALE_DEFAULT,
     model,
   });
-  const meshOf = (entity, i) => entity._brushSky.faces[i].world._skyMesh;
+  const meshOf = (entity, i) =>
+    brushCache(entity).brushSky.faces[i].world._skyMesh;
   const vertex = (mesh, i) =>
     Array.from(mesh.geometry.attributes.position.array.slice(i * 3, i * 3 + 3))
       .map((v) => Math.round(v)).join(" ");
@@ -707,7 +712,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       gl_rsurf.rDrawWorld(); // creates the world group
 
       const entity = makeEntity(100);
-      gl_brush.rDrawBrushModel(entity);
+      gl_brush.rDrawBrushModel(entity, brushCache(entity));
       const mesh = meshOf(entity, 0);
       assert(mesh != null && mesh.parent !== null, "sky face is not drawn");
       assert(meshOf(entity, 1) == null, "back-facing sky face was drawn");
@@ -717,7 +722,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       // a second entity of the same model has geometry of its own
       const other = makeEntity(300);
       rRefdef.vieworg.set([300, 10, 10]);
-      gl_brush.rDrawBrushModel(other);
+      gl_brush.rDrawBrushModel(other, brushCache(other));
       assert(meshOf(other, 0) !== mesh, "entities share a sky mesh");
       assert(vertex(mesh, 2) === "164 0 0", "first entity's sky moved");
 
@@ -725,7 +730,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       entity.origin[0] = 200;
       entity.angles[1] = 90; // yaw
       rRefdef.vieworg.set([200, 10, 10]);
-      gl_brush.rDrawBrushModel(entity);
+      gl_brush.rDrawBrushModel(entity, brushCache(entity));
       assert(mesh.geometry === geometry, "moving rebuilt the geometry");
       assert(vertex(mesh, 2) === "200 64 0", `moved: ${vertex(mesh, 2)}`);
       const center = geometry.boundingSphere.center;
@@ -734,7 +739,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       // the entity's scale, as on its other faces (Ironwail
       // R_InitBModelInstance); a change of scale alone moves them
       entity.scale = entScaleEncode(2);
-      gl_brush.rDrawBrushModel(entity);
+      gl_brush.rDrawBrushModel(entity, brushCache(entity));
       assert(vertex(mesh, 2) === "200 128 0", `scaled: ${vertex(mesh, 2)}`);
 
       // seen from between the face's plane and the scaled face's: behind it
@@ -742,7 +747,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       raised.scale = entScaleEncode(2);
       front.plane.dist = 8;
       rRefdef.vieworg.set([0, 0, 12]);
-      gl_brush.rDrawBrushModel(raised);
+      gl_brush.rDrawBrushModel(raised, brushCache(raised));
       assert(meshOf(raised, 0) == null, "face behind its scaled plane drawn");
       front.plane.dist = 0;
 

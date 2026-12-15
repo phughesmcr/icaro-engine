@@ -61,14 +61,13 @@ import {
   rSurfaceOrder,
   worldBatchedMeshes,
 } from "./surface_state.ts";
+import { lightmapGpuUsed, rBlockLightmap } from "./lightmap.ts";
 import {
   BLOCK_HEIGHT,
   BLOCK_WIDTH,
-  lightmapGpuUsed,
   MAX_SANITY_LIGHTMAPS,
-  rBlockLightmap,
   rUpdateSurfaceLightmap,
-} from "./lightmap.ts";
+} from "./frontend/lightmap.ts";
 import { rTexture } from "./texture_handles.ts";
 
 /**
@@ -413,7 +412,7 @@ export function rDrawTurbSurface(
     // The world's liquid is drawn by its water batch (rUpdateWaterBatches);
     // all that is left of the surface's turn is its lightmap.
     if (rIsLitTurb(s) && rLitWaterActive()) {
-      rUpdateSurfaceLightmap(s);
+      rUpdateSurfaceLightmap(s, rBound.rFrame, rState.rFrameCount);
     }
     return;
   }
@@ -426,7 +425,7 @@ export function rDrawTurbSurface(
   const alpha = glWaterAlphaForSurface(s);
   let material;
   if (rIsLitTurb(s) && rLitWaterActive()) {
-    rUpdateSurfaceLightmap(s);
+    rUpdateSurfaceLightmap(s, rBound.rFrame, rState.rFrameCount);
     material = _getLitWaterMaterial(t, s.lightmaptexturenum, alpha);
   } else {
     material = _getWaterMaterial(t, alpha);
@@ -650,9 +649,11 @@ export function rBuildBrushLiquids(
  * and each liquid's material for its alpha and r_litwater. The entity's own
  * alpha replaces the liquid's (QuakeSpasm GL_WaterAlphaForEntitySurface).
  */
-export function rUpdateBrushLiquids(e: RenderEntity): void {
-  const liquids = e._brushLiquids;
-  if (liquids === null || liquids === undefined) return;
+export function rUpdateBrushLiquids(
+  e: RenderEntity,
+  liquids: readonly BrushLiquid[] | null,
+): void {
+  if (liquids === null) return;
 
   glSetTurbTime(rWaterWarpTime(rClock[0]));
   const litActive = rLitWaterActive();
@@ -663,7 +664,11 @@ export function rUpdateBrushLiquids(e: RenderEntity): void {
     const lmNum = litActive ? liquid.lmNum : -1;
     if (lmNum >= 0) {
       for (let j = 0; j < surfaces.length; j++) {
-        rUpdateSurfaceLightmap(surfaces[j]);
+        rUpdateSurfaceLightmap(
+          surfaces[j],
+          rBound.rFrame,
+          rState.rFrameCount,
+        );
       }
     }
 

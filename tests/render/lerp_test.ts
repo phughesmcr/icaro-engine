@@ -1,6 +1,6 @@
 // r_lerpmodels and r_lerpmove: FitzQuake/QuakeSpasm interpolation of
-// alias-model animation (rSetupAliasFrame) and MOVETYPE_STEP movement
-// (rSetupEntityTransform), and the lerpflags the client sets for them.
+// alias-model animation (aliasSetupFrame, render/frontend/instances.ts) and
+// MOVETYPE_STEP movement (aliasSetupTransform), and the lerpflags the client sets for them.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../support/assert.ts";
@@ -8,11 +8,16 @@ import { assertEqual, assertNear } from "../support/assert.ts";
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");
 
-const { rSetupAliasFrame, rSetupEntityTransform, LerpData } = await import(
-  "../../src/render/mesh.ts"
+const { aliasSetupFrame, aliasSetupTransform, LerpData } = await import(
+  "../../src/render/frontend/instances.ts"
 );
 const { clRelinkEntities } = await import("../../src/client/connection.ts");
 const { cl, cls, clEntities } = await import("../../src/client/session.ts");
+// The front-end's lerp takes cl.time and whether e is the gun
+const rSetupAliasFrame = (e, hdr, f, ld) =>
+  aliasSetupFrame(e, hdr, f, cl.time, ld);
+const rSetupEntityTransform = (e, ld) =>
+  aliasSetupTransform(e, cl.time, e === cl.viewent, ld);
 const { Entity } = await import("../../src/sim/entity_types.ts");
 const { sv } = await import("../../src/server/state.ts");
 const { PS_NOLERP, PS_BOX } = await import(

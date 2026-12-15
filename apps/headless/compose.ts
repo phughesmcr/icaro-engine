@@ -35,7 +35,7 @@ import {
   inUpdateTouch,
 } from "../../src/platform/browser/web_input.ts";
 import { clientAutosave } from "../../src/platform/browser/autosave.ts";
-import type { ClientGame } from "../../src/game-api/game_module.ts";
+import type { RegisteredGame } from "../../src/game-api/game_module.ts";
 import type { ClientHost } from "../../src/host/client_port.ts";
 
 /** The menu's members of netPort and inWebPort (ui/menu/join.ts joinMenuPorts). */
@@ -47,7 +47,7 @@ export type MenuPorts =
   & InWebMenuPort;
 
 export function composeHeadless(
-  clientGame: ClientGame | null,
+  game: RegisteredGame | null,
   websocket: boolean,
   menuPorts: MenuPorts | null,
 ): ClientHost {
@@ -71,7 +71,9 @@ export function composeHeadless(
     vid,
     renderer: null,
     // The game's client half: its menus, HUD and temp entities
-    game: clientGame,
+    game: game !== null ? game.client : null,
+    // What the agent harness knows of the game
+    agent: game !== null ? game.agent : null,
     getPaletteTable: () => d8to24table,
     vidInit: (palette, gammaparm) =>
       vidInit(palette, gammaparm, { headless: true }),

@@ -1,8 +1,9 @@
 /**
  * The map tour: `deno task dev-tour [flags] [maps]` loads each map of any base
  * or game in a developer-tool session (session.ts), runs it for a moment and
- * reports its errors, warnings and load time. It exits with 1 if any map had an
- * error. Web-only: no C counterpart.
+ * reports its errors, warnings and load time, then changes level from the first
+ * map to the second. It exits with 1 if any had an error. Web-only: no C
+ * counterpart.
  *
  * Without maps it tours every map the content lists: with --game, the ones
  * that aren't only in id1's paks (the `maps` command's), else all of them. A
@@ -174,17 +175,37 @@ export async function dev_tour(
     }
   };
 
+  // the server's own level change, which keeps the client connected
+  const change = async (
+    s: DevSession,
+    from: string,
+    to: string,
+    into: DevTourResult,
+  ) => {
+    await s.map(from);
+    await s.cmd("changelevel " + to);
+    await s.step(tics);
+    const on = await s.serverEval(async (load) =>
+      (await load("src/server/state.ts")).sv.name
+    );
+    if (on !== to) into.errors.push("changelevel left the server on " + on);
+  };
+
   try {
     const named = options.maps ?? [];
     const maps = named.length > 0 ? named : await dev_tour_maps(base, game);
     let s: DevSession = await start();
 
-    for (const map of maps) {
-      const current = result(map);
+    // one map's result, or the level change's, in the session in hand
+    const one = async (
+      name: string,
+      take: (s: DevSession, into: DevTourResult) => Promise<void>,
+    ): Promise<boolean> => {
+      const current = result(name);
       let broken = false;
       try {
         if (session === null) s = await start();
-        await run(s, map, current);
+        await take(s, current);
       } catch (err) {
         current.errors.push(err instanceof Error ? err.message : String(err));
         broken = true;
@@ -199,6 +220,17 @@ export async function dev_tour(
         await (session as DevSession).close();
         session = null;
       }
+      return current.errors.length === 0;
+    };
+
+    const clean: string[] = [];
+    for (const map of maps) {
+      if (await one(map, (s, into) => run(s, map, into))) clean.push(map);
+    }
+    // between two maps that load by themselves
+    if (clean.length > 1) {
+      const [from, to] = clean;
+      await one(from + " -> " + to, (s, into) => change(s, from, to, into));
     }
   } finally {
     await (session as DevSession | null)?.close();

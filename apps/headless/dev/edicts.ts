@@ -53,7 +53,7 @@ import { edFieldAtOfs } from "../../../src/vm/value_print.ts";
 import { type Edict, prGetString } from "../../../src/vm/progs.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { sv } from "../../../src/server/state.ts";
-import { svLinkEdict } from "../../../src/server/world.ts";
+import { svLinkEdict } from "../../../src/sim/world.ts";
 import { devMatches } from "./cvars.ts";
 import { devCheckWrite } from "./guard.ts";
 
@@ -149,7 +149,7 @@ interface DevClientEntity {
   baseline: DevState;
 }
 
-interface DevEdict {
+export interface DevEdict {
   num: number;
   free: boolean;
   /** none for a free edict */
@@ -291,7 +291,7 @@ function devDrawn(ent: Entity): boolean {
   return false;
 }
 
-function devClientEntity(num: number): DevClientEntity | null {
+export function devClientEntity(num: number): DevClientEntity | null {
   if (cls.state !== ca_connected || cls.signon !== SIGNONS) return null;
   if (num >= clEntities.length) return null;
 

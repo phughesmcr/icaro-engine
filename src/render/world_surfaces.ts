@@ -63,18 +63,21 @@ import {
   worldGroup,
 } from "./surface_state.ts";
 import {
-  BLOCK_HEIGHT,
-  BLOCK_WIDTH,
-  glCreateSurfaceLightmap,
   lightmapPolys,
   rBlendLightmaps,
   rBuildLightmapPlanes,
   rDisposeLightmapAtlas,
   rRenderDynamicLightmaps,
-  rSetLightmapFormat,
   rUpdateLightmapUniforms,
-  rUpdateSurfaceLightmap,
 } from "./lightmap.ts";
+import {
+  BLOCK_HEIGHT,
+  BLOCK_WIDTH,
+  glCreateSurfaceLightmap,
+  lightmapState,
+  rSetLightmapFormat,
+  rUpdateSurfaceLightmap,
+} from "./frontend/lightmap.ts";
 import { r_stains, wipeStains } from "../fx/stain.ts";
 import { rMirrorChain } from "./mirror_chain.ts";
 import {
@@ -204,7 +207,7 @@ export function rRenderBrushPoly(fa: MSurface): void {
     lightmapPolys[fa.lightmaptexturenum] = fa.polys;
   }
 
-  rUpdateSurfaceLightmap(fa);
+  rUpdateSurfaceLightmap(fa, rBound.rFrame, rState.rFrameCount);
 }
 
 // rRecursiveWorldNode
@@ -269,7 +272,7 @@ export function rDrawWorld(): void {
   rState.currenttexture = -1;
 
   // clear lightmap polys
-  for (let i = 0; i < rState.lightmapCount; i++) {
+  for (let i = 0; i < lightmapState.count; i++) {
     lightmapPolys[i] = null;
   }
 

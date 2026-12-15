@@ -23,7 +23,11 @@ import {
   SAVEGAME_VERSION,
   SAVEGAME_VERSION_KEX,
 } from "../../platform/save_names.ts";
-import { hostDedicated, hostSpawnInWorker } from "./local_view.ts";
+import {
+  hostDedicated,
+  hostSpawnInWorker,
+  scrEndLoadingPlaque,
+} from "./local_view.ts";
 import { hostReconnectF } from "./connect_commands.ts";
 import { hostServerCmds } from "./deps.ts";
 
@@ -56,6 +60,14 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
 
   if (cmdArgc() < 2) {
     conPrintf("load <savename> : load a game\n");
+    return;
+  }
+
+  // web-only: a client's local server is its Worker (a dedicated server, as the
+  // Worker is, loads here)
+  if (hostDedicated() === false && localServerLink() === null) {
+    conPrintf("load: no local server (its Worker isn't running)\n");
+    scrEndLoadingPlaque(); // a menu or the continue prompt began it
     return;
   }
 

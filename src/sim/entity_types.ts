@@ -1,10 +1,9 @@
 // Origin: WinQuake/quakedef.h; WinQuake/render.h; WinQuake/client.h; Quakespasm-Spiked Quake/quakedef.h; Quakespasm-Spiked Quake/render.h; FTEQW engine/client/pr_csqc.c
-// The canonical entity structures (EntityState, DLight, Efrag, Entity) and the
-// renderer's fields on them. Imports no renderer or game module, so core and
-// dedicated servers can import it.
+// The canonical entity structures (EntityState, DLight, Efrag, Entity).
+// Imports no renderer or game module, so core and dedicated servers can
+// import it.
 
 import type { AliasHdr, MLeaf, MNode, Model } from "./model/types.ts";
-import type { EntitySlots } from "../platform/ports/render_port.ts";
 import { ENTSCALE_DEFAULT, LERP_RESETANIM, LERP_RESETMOVE } from "./limits.ts";
 
 // The vectors of EntityState and Entity are views of one ArrayBuffer per
@@ -118,13 +117,9 @@ export class Efrag {
 }
 
 /**
- * The renderer's fields on an entity (render_port.ts EntitySlots); a type-only
- * merge, so the class and its JS are unchanged.
+ * Client-side renderable entity (`render.h`).
  * @see WinQuake/render.h entity_t
  */
-export interface Entity extends EntitySlots {}
-
-/** Client-side renderable entity (`render.h`). */
 export class Entity {
   /** Model changed; force efrag relinking. */
   forcelink = false;
@@ -266,6 +261,12 @@ export class Entity {
   _lerphdr: AliasHdr | null = null;
   /** `cl_entities` index, set by `CL_EnsureEntities` (C: `ent - cl_entities`). */
   declare _entityIndex?: number;
+  /**
+   * The renderer's cache id, from 1, given the first time the entity is
+   * drawn in a map; 0 until then. render/frontend/instances.ts assigns and
+   * zeroes it (port-only).
+   */
+  renderKey = 0;
 
   /** Allocates the ten vec3 fields over one shared `ArrayBuffer`. */
   constructor() {

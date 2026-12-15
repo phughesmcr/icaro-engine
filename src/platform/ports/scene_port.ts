@@ -2,7 +2,7 @@
 // The scene port (docs/design/stage-6-contracts.md, Rendering): what the
 // three.js backend draws, as numbers, typed arrays and records, with no Quake
 // structs. The backend implements Scene and allocates its tables; the
-// front-end and fx/ write them. Types only. Each stage 6 renderer PR adds its
+// front-end and fx/ write them. Types, and the instance kinds and flags. Each stage 6 renderer PR adds its
 // tables; until the last, the backend still reads old state for the rest.
 
 /** Legacy particles. Allocated once, at the particle limit. */
@@ -26,10 +26,93 @@ export interface WorldVisibility {
   readonly surfaceVisible: Uint8Array;
 }
 
+/** InstanceTable.kind */
+export const INSTANCE_ALIAS = 0;
+export const INSTANCE_SKELETAL = 1; // an alias entity drawn from its MD5 or IQM
+export const INSTANCE_SPRITE = 2;
+export const INSTANCE_BRUSH = 3;
+
+/** InstanceTable.flags bits */
+/** EFLAGS_VIEWMODEL, or cl.viewent when the client draws the weapon. */
+export const INSTANCE_VIEWMODEL = 1;
+/** Casts an r_shadows shadow. */
+export const INSTANCE_SHADOW = 2;
+/** Only in the mirror's view: the player's own body (rMirror). */
+export const INSTANCE_MIRROR_ONLY = 4;
+/**
+ * cl.viewent, the weapon: Ironwail's fov scale and cl_gun offsets, and the
+ * gun's light floors. Deviation from the contract, which has one viewmodel
+ * flag: a CSQC program's RF_VIEWMODEL entities are drawn in front of the
+ * world but aren't scaled or moved as the gun is.
+ */
+export const INSTANCE_GUN = 8;
+/**
+ * Sprite: SPR_ORIENTED, drawn with a polygon offset (a decal). Not in the
+ * contract's flags: the backend picks the sprite's material by it.
+ */
+export const INSTANCE_DECAL = 16;
+
+/**
+ * The entities a view draws, as parallel columns of MAX_VISEDICTS + 2 rows
+ * (the weapon and the mirror's body). The front-end fills it each pass, in
+ * draw order: alias and brush entities in visedict order, then sprites, then
+ * the viewmodels, then the mirror's body. Stage 6 PR 4a: the columns the
+ * backend reads so far. Skins, lighting, alpha and bones come later.
+ */
+export interface InstanceTable {
+  count: number;
+  readonly kind: Uint8Array; // INSTANCE_ALIAS ... INSTANCE_BRUSH
+  readonly flags: Uint8Array; // INSTANCE_VIEWMODEL ... INSTANCE_DECAL
+  /** Stable cache id, from 1, dense and not reused within a map. */
+  readonly key: Int32Array;
+  readonly label: Int32Array; // cl.entities index, 0 none
+  /** Alias: the drawn header's mesh handle; -1 none. */
+  readonly mesh: Int32Array;
+  /**
+   * Sprite: the frame's texture handle. Alias: the player's or the CSQC
+   * program's coloured skin, in place of the model's; -1 for the model's.
+   */
+  readonly skin: Int32Array;
+  readonly firstSurface: Int32Array; // brush: the model's first surface
+  readonly surfaceCount: Int32Array; // brush
+  /** 3 per row; alias: after r_lerpmove. */
+  readonly origin: Float32Array;
+  readonly angles: Float32Array; // 3 per row
+  readonly scale: Float32Array; // ENTSCALE_DECODE
+  readonly pose1: Int32Array; // alias
+  readonly pose2: Int32Array; // alias
+  /**
+   * Alias, from pose1 to pose2. Deviation from the contract's Float32Array:
+   * the shadow lerps its vertices on the CPU in doubles, as it did before.
+   */
+  readonly blend: Float64Array;
+  readonly right: Float32Array; // sprite, 3 per row
+  readonly up: Float32Array; // sprite, 3 per row
+  /** Sprite: the frame's left, right, up and down edges, unscaled. */
+  readonly extents: Float32Array;
+}
+
+/**
+ * The lightmap pages' changes: the front-end's lighting marks them as dynamic
+ * lights and stains rewrite texels, and empties a page once the backend has
+ * uploaded it. Sized at map load by the backend, one entry a page.
+ */
+export interface LightmapChanges {
+  /** l, t, w and h a page: the rectangle that changed (w and h 0 for none). */
+  readonly rects: Int32Array;
+  /** The planes to upload a page, a bit a plane (1 << 3 is the dlights'). */
+  readonly dirty: Uint8Array;
+}
+
 export interface SceneTables {
   /** Filled by fx.step at the frame's first screen view. */
   readonly particles: ParticlePools;
   readonly world: WorldVisibility;
+  /** Filled by the front-end (render/frontend/instances.ts) each pass. */
+  readonly instances: InstanceTable;
+  readonly lightmaps: LightmapChanges;
+  /** The light styles' values, 256 (256 is normal); set once a view. */
+  readonly styles: Int32Array;
 }
 
 // A texture handle is a non-negative integer; -1 is none. The backend never
@@ -58,10 +141,60 @@ export interface PalettedDesc {
 }
 
 /**
+ * An .mdl's streams, made by the front-end (frontend/alias_mesh.ts). Its
+ * poses are the header's packed vertexes, decoded by the backend the first
+ * time each is drawn: every pose as floats up front costs about 26 MB on
+ * lq_e1m1 (deliberate deviation from the contract's float position and
+ * normal per pose).
+ */
+export interface MdlMeshDesc {
+  readonly kind: "mdl";
+  readonly numVerts: number;
+  readonly numPoses: number;
+  readonly indices: Uint32Array; // triangle list
+  readonly uv: Float32Array; // 2 per vertex
+  /** Per pose, 4 bytes per vertex: x, y, z, normal index (POSEVERT_MISSING). */
+  readonly poses: readonly Uint8Array[];
+  readonly scale: ArrayLike<number>; // 3
+  readonly scaleOrigin: ArrayLike<number>; // 3
+  /** Model space, holding every vertex of every pose */
+  readonly cullCenter: Float64Array; // 3
+  readonly cullRadius: number;
+}
+
+/**
+ * A skeletal model's streams (an MD5 replacement or an IQM), made by the
+ * front-end (render/frontend/md5_mesh.ts skelMakeMesh): the bind pose, each
+ * vertex's four joints and weights, and every pose's skin matrices, which the
+ * backend draws from as they are (a bone texture) and skins on the CPU for a
+ * pose's template (the shadow) the first time it is drawn.
+ */
+export interface SkelMeshDesc {
+  readonly kind: "skeletal";
+  readonly numVerts: number;
+  readonly numPoses: number;
+  readonly numJoints: number;
+  readonly indices: Uint32Array; // triangle list, wound as an .mdl's
+  readonly uv: Float32Array; // 2 per vertex
+  readonly position: Float32Array; // bind pose, 3 per vertex
+  readonly normal: Float32Array; // as position
+  readonly joints: Uint16Array; // 4 per vertex
+  readonly weights: Float32Array; // 4 per vertex, summing to 1
+  /** Skin matrices, numPoses * numJoints * 12 floats. */
+  readonly poses: Float32Array;
+  /** Model space, holding every vertex of every pose */
+  readonly cullCenter: Float64Array; // 3
+  readonly cullRadius: number;
+}
+
+/** One model's streams, decoded by the front-end. */
+export type AliasMeshDesc = MdlMeshDesc | SkelMeshDesc;
+
+/**
  * Textures and alias meshes by handle (stage 6 PR 2). Creating and disposing
- * may allocate; drawing doesn't. The uploader's alias hooks still give a
- * model its mesh (AliasHdr.mesh); createAliasMesh, the world and the sky come
- * in later PRs.
+ * may allocate; drawing doesn't. An alias model's mesh is made from the
+ * front-end's streams (createAliasMesh); the world and the sky come in later
+ * PRs.
  */
 export interface SceneResources {
   createTexture(desc: TextureDesc): number;
@@ -70,6 +203,11 @@ export interface SceneResources {
    * one, so disposing it frees both.
    */
   createPalettedTexture(desc: PalettedDesc): number;
+  /**
+   * Replaces the contents of `handle`, and maybe its size; the handle stays
+   * valid. A freed or unknown handle drops the pixels.
+   */
+  replaceTexture(handle: number, desc: TextureDesc | PalettedDesc): void;
   /** Replaces a world texture (and its glow layer) from external images. */
   loadExternalTexture(
     handle: number,
@@ -80,6 +218,8 @@ export interface SceneResources {
   /** Replaces an alias skin from an external image. */
   loadExternalSkin(handle: number, name: string): void;
   disposeTexture(handle: number): void;
+  /** A model's mesh from its streams; the handle is the header's `mesh`. */
+  createAliasMesh(desc: AliasMeshDesc): number;
   /** Frees an alias mesh; its handle then names nothing. */
   disposeMesh(handle: number): void;
 }

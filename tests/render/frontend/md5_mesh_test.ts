@@ -16,13 +16,30 @@ const model_mod = await import("../../../src/sim/model/load.ts");
 
 const alias_mod = await import("../../../src/sim/model/alias.ts");
 const gl_mesh = await import("../../../src/render/mesh.ts");
-const gl_md5 = await import("../../../src/render/model/md5_mesh.ts");
+const { aliasTable, cacheOf, drawAlias, setupFrame } = await import(
+  "../../support/alias_row.ts"
+);
+const { instanceKey, LerpData, newInstanceTable } = await import(
+  "../../../src/render/frontend/instances.ts"
+);
+const gl_md5 = await import("../../../src/render/frontend/md5_mesh.ts");
 const gl_skel = await import("../../../src/render/skeleton_draw.ts");
 const { LERP_EXPLICIT } = await import("../../../src/sim/limits.ts");
 const { cl, clEntities } = await import(
   "../../../src/client/session.ts"
 );
-const gl_playerskin = await import("../../../src/render/player_skin.ts");
+const { playerSkinHandle, playerSkinsBind, playerSkinsTranslate } =
+  await import("../../../src/render/frontend/player_skin.ts");
+const { rTexture } = await import("../../../src/render/texture_handles.ts");
+const { rMesh } = await import("../../../src/render/mesh_handles.ts");
+const { threeResources } = await import("../../../src/render/model_upload.ts");
+playerSkinsBind(threeResources);
+
+/** The texture of player `playernum`'s skin 0 of `hdr`, made or rebuilt now */
+// deno-lint-ignore no-explicit-any
+function skinOf(playernum: number, hdr: any) {
+  return rTexture(playerSkinHandle(playernum, hdr, 0));
+}
 const { rAvertexNormals } = await import("../../../src/render/normal_dots.ts");
 const { conSetPrintFunctions } = await import("../../../src/console/print.ts");
 const {
@@ -579,6 +596,7 @@ function buildEntity(mod) {
   return {
     frame: 0,
     lerpflags: 0,
+    customSkin: null,
     colormap: 0,
     skinnum: 0,
     model: mod,
@@ -601,38 +619,42 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
     const mdl = model_mod.modExtradata(mod);
     const md5 = alias_mod.modEnhancedAliasHeader(mod);
     const e = buildEntity(mod);
-    const lerpdata = new gl_mesh.LerpData();
+    const lerpdata = new LerpData();
     const lightspot = new Float32Array(3);
     const shadevector = new Float32Array([0.5, 0.5, 1]);
 
     // both have 3 vertices, so only the index tells them apart
-    gl_mesh.rDrawAliasModel(e, mdl, DOTS, SHADE);
-    gl_mesh.rSetupAliasFrame(e, mdl, 0, lerpdata);
-    gl_mesh.glDrawAliasShadow(e, mdl, lerpdata, lightspot, shadevector);
+    drawAlias(e, mdl, DOTS, SHADE);
+    setupFrame(e, mdl, 0, lerpdata);
+    gl_mesh.glDrawAliasShadow(e, mdl, aliasTable, 0, lightspot, shadevector);
     const mdlIndex = gl_mesh.glDrawAliasFrame(mdl, 0).indexAttr;
-    assertEqual(e._aliasShadowGeo.index, mdlIndex, ".mdl shadow index");
+    assertEqual(
+      cacheOf(e).aliasShadowGeo!.index,
+      mdlIndex,
+      ".mdl shadow index",
+    );
 
     e.frame = 1;
-    gl_mesh.rDrawAliasModel(e, md5, DOTS, SHADE);
-    const t1 = gl_md5.glDrawMD5Frame(md5, 1);
+    drawAlias(e, md5, DOTS, SHADE);
+    const t1 = gl_skel.glDrawSkelFrame(md5, 1);
     assertEqual(
-      e._aliasGeo.index,
+      cacheOf(e).aliasGeo!.index,
       gl_skel.glSkelTemplate(md5).indexAttr,
       "MD5 index (the skinned template's)",
     );
-    gl_mesh.rSetupAliasFrame(e, md5, 1, lerpdata);
+    setupFrame(e, md5, 1, lerpdata);
     assertEqual(lerpdata.pose2, 1, "frame 1 is pose 1");
-    gl_mesh.glDrawAliasShadow(e, md5, lerpdata, lightspot, shadevector);
+    gl_mesh.glDrawAliasShadow(e, md5, aliasTable, 0, lightspot, shadevector);
     assertEqual(
-      e._aliasShadowGeo.index,
+      cacheOf(e).aliasShadowGeo!.index,
       t1.indexAttr,
       "shadow rebuilt for the MD5",
     );
 
     // a frame the .mdl has but the MD5 lacks, or the reverse, draws frame 0
     e.frame = 7;
-    gl_mesh.rDrawAliasModel(e, md5, DOTS, SHADE);
-    gl_mesh.rSetupAliasFrame(e, md5, 7, lerpdata);
+    drawAlias(e, md5, DOTS, SHADE);
+    setupFrame(e, md5, 7, lerpdata);
     assertEqual(lerpdata.pose2, 0, "past numposes: pose 0");
   }));
 
@@ -645,17 +667,17 @@ Deno.test("an alias entity whose colormap names a player wears that player's ski
     try {
       cl.scores = [{ colors: 0x4c }, { colors: 0x21 }];
       cl.maxclients = 2;
-      gl_playerskin.rTranslatePlayerSkin(0, 0x4c);
-      gl_playerskin.rTranslatePlayerSkin(1, 0x21);
+      playerSkinsTranslate(0, 0x4c, clEntities);
+      playerSkinsTranslate(1, 0x21, clEntities);
 
       // a corpse the bodyque copied player 2's colormap to
       const corpse = buildEntity(mod);
       corpse.colormap = 2;
-      gl_mesh.rDrawAliasModel(corpse, mdl, DOTS, SHADE);
-      const skin = gl_playerskin.rGetPlayerSkin(1, mdl, 0);
-      assertEqual(corpse._playerSkinTexture, skin, "player 2's skin");
+      drawAlias(corpse, mdl, DOTS, SHADE);
+      const skin = skinOf(1, mdl);
+      assertEqual(cacheOf(corpse).playerSkinTexture, skin, "player 2's skin");
       assertEqual(
-        skin !== gl_playerskin.rGetPlayerSkin(0, mdl, 0),
+        skin !== skinOf(0, mdl),
         true,
         "not player 1's",
       );
@@ -663,25 +685,25 @@ Deno.test("an alias entity whose colormap names a player wears that player's ski
       // a second corpse of the same player shares the texture
       const other = buildEntity(mod);
       other.colormap = 2;
-      gl_mesh.rDrawAliasModel(other, mdl, DOTS, SHADE);
-      assertEqual(other._playerSkinTexture, skin, "shared per player");
+      drawAlias(other, mdl, DOTS, SHADE);
+      assertEqual(cacheOf(other).playerSkinTexture, skin, "shared per player");
 
       // no player, or one past maxclients: the skin as it is
       for (const colormap of [0, 3]) {
         const plain = buildEntity(mod);
         plain.colormap = colormap;
-        gl_mesh.rDrawAliasModel(plain, mdl, DOTS, SHADE);
+        drawAlias(plain, mdl, DOTS, SHADE);
         assertEqual(
-          plain._playerSkinTexture === undefined,
+          cacheOf(plain).playerSkinTexture === null,
           true,
           "colormap " + colormap + " is not coloured",
         );
       }
 
-      // new colours drop the shared skin
-      gl_playerskin.rTranslatePlayerSkin(1, 0x55);
+      // new colours rebuild the shared skin, at its handle
+      playerSkinsTranslate(1, 0x55, clEntities);
       assertEqual(
-        gl_playerskin.rGetPlayerSkin(1, mdl, 0) !== skin,
+        skinOf(1, mdl) !== skin,
         true,
         "translated again for the new colours",
       );
@@ -719,16 +741,16 @@ Deno.test("a player skin is translated for the MD5 header too, once, beside the 
         mod = model_mod.modForName(base + ".mdl", true);
         mdl = model_mod.modExtradata(mod);
         ent.model = mod;
-        gl_playerskin.rTranslatePlayerSkin(0);
+        playerSkinsTranslate(0, 0, clEntities);
       });
-      const mdlTexture = gl_playerskin.rGetPlayerSkin(0, mdl, 0);
+      const mdlTexture = skinOf(0, mdl);
       assertEqual(mdlTexture !== null, true, base + ": .mdl translation");
 
       await withEnhanced(1, () => {
         md5 = alias_mod.modEnhancedAliasHeader(mod);
         assertEqual(md5 !== mdl, true, base + ": MD5 loaded");
-        gl_mesh.rDrawAliasModel(ent, md5, DOTS, SHADE);
-        const texture = gl_playerskin.rGetPlayerSkin(0, md5, 0);
+        drawAlias(ent, md5, DOTS, SHADE);
+        const texture = skinOf(0, md5);
         if (translates) {
           assertEqual(
             texture !== null && texture !== mdlTexture,
@@ -741,18 +763,18 @@ Deno.test("a player skin is translated for the MD5 header too, once, beside the 
             base + ": at the MD5 skin width",
           );
           assertEqual(
-            ent._playerSkinTexture,
+            cacheOf(ent).playerSkinTexture,
             texture,
             base + ": drawn with it",
           );
-          gl_mesh.rDrawAliasModel(ent, md5, DOTS, SHADE);
+          drawAlias(ent, md5, DOTS, SHADE);
           assertEqual(
-            gl_playerskin.rGetPlayerSkin(0, md5, 0),
+            skinOf(0, md5),
             texture,
             base + ": not again",
           );
           assertEqual(
-            gl_playerskin.rGetPlayerSkin(0, mdl, 0),
+            skinOf(0, mdl),
             mdlTexture,
             base + ": the .mdl's skin is kept",
           );
@@ -920,6 +942,34 @@ Deno.test("a skeletal model's template holds every pose in one bone texture and 
       "0,2,1",
       "winding turned like the .mdl's",
     );
+    assertEqual(
+      Array.from(hdr.md5.indexes).join(),
+      "0,1,2",
+      "turned into a copy: the model's own triangles keep the .mdl's winding",
+    );
+    // one index and one uv: the template's, a CPU pose's and the shadow's
+    const p1 = gl_skel.glDrawSkelFrame(hdr, 1);
+    assertEqual(p1.indexAttr, t.indexAttr, "one index");
+    assertEqual(p1.uvAttr, t.uvAttr, "one uv");
+    assertEqual(gl_skel.glDrawSkelFrame(hdr, 1), p1, "a pose skinned once");
+    assertEqual(gl_skel.glDrawSkelFrame(hdr, 2), null, "no pose 2");
+    assertEqual(gl_skel.glDrawSkelFrame(hdr, -1), null, "no pose -1");
+    // the bone texture is the model's, freed with it as its skins are
+    const handles = [...mod._textures].map((h) => rTexture(h));
+    assertEqual(handles.includes(tex), true, "the model owns the bone texture");
+    // the sphere holds both poses: the child's vertex at z 0 and, posed, 10 up
+    const mesh = rMesh(hdr.mesh);
+    const pos = new Float32Array(9);
+    let lo = Infinity, hi = -Infinity;
+    for (let p = 0; p < 2; p++) {
+      gl_md5.md5SkinPose(hdr.md5, p, pos, null, null);
+      for (let i = 2; i < 9; i += 3) {
+        lo = Math.min(lo, pos[i]);
+        hi = Math.max(hi, pos[i]);
+      }
+    }
+    assertNear(mesh.cullCenter[2], (lo + hi) / 2, 1e-4, "centre z");
+    assertEqual(mesh.cullRadius >= (hi - lo) / 2, true, "radius");
   }));
 
 Deno.test("an IQM model is drawn as a skinned alias model of its own skeleton", async () => {
@@ -936,10 +986,14 @@ Deno.test("an IQM model is drawn as a skinned alias model of its own skeleton", 
   assertEqual(t.numposes, 2, "template poses");
 
   const e = buildEntity(mod);
-  const lerpdata = new gl_mesh.LerpData();
-  gl_mesh.rDrawAliasModel(e, hdr, DOTS, SHADE);
-  assertEqual(e._aliasGeo.index, t.indexAttr, "the template's index");
-  assertEqual(e._aliasMesh.frustumCulled, true, "culled by its sphere");
+  const lerpdata = new LerpData();
+  drawAlias(e, hdr, DOTS, SHADE);
+  assertEqual(cacheOf(e).aliasGeo!.index, t.indexAttr, "the template's index");
+  assertEqual(
+    cacheOf(e).aliasMesh!.frustumCulled,
+    true,
+    "culled by its sphere",
+  );
 
   // a program sets the times of an explicit frame: 0.2 s a pose
   e.lerpflags = LERP_EXPLICIT;
@@ -947,9 +1001,9 @@ Deno.test("an IQM model is drawn as a skinned alias model of its own skeleton", 
   e.frame1time = 0.25;
   e.frame2time = 0;
   e.lerpfrac = 0;
-  gl_mesh.rSetupAliasFrame(e, hdr, 0, lerpdata);
+  setupFrame(e, hdr, 0, lerpdata);
   assertEqual(lerpdata.pose1, 1, "0.25 s into the animation is pose 1");
-  gl_mesh.rSetupAliasFrame(e, hdr, 9, lerpdata);
+  setupFrame(e, hdr, 9, lerpdata);
   assertEqual(lerpdata.pose1, 1, "a frame it lacks plays frame 0");
 });
 
@@ -973,35 +1027,47 @@ Deno.test("an entity with a pose from its program is skinned from a texture of i
   a.skelBones = bones;
   b.skelBones = new Float32Array(bones);
   b.skelBones[3] = -7;
-  gl_mesh.rDrawAliasModel(a, hdr, DOTS, SHADE);
-  gl_mesh.rDrawAliasModel(b, hdr, DOTS, SHADE);
-  gl_mesh.rDrawAliasModel(c, hdr, DOTS, SHADE);
+  drawAlias(a, hdr, DOTS, SHADE);
+  drawAlias(b, hdr, DOTS, SHADE);
+  drawAlias(c, hdr, DOTS, SHADE);
 
-  const ta = a._aliasLerpMaterial.boneTexture;
-  const tb = b._aliasLerpMaterial.boneTexture;
-  const tc = c._aliasLerpMaterial.boneTexture;
+  const ta = cacheOf(a).aliasLerpMaterial!.boneTexture;
+  const tb = cacheOf(b).aliasLerpMaterial!.boneTexture;
+  const tc = cacheOf(c).aliasLerpMaterial!.boneTexture;
   if (ta === t.boneTexture || ta === tb) {
     throw new Error("each such entity has a texture of its own");
   }
   assertEqual(tc, t.boneTexture, "the model's poses for one without");
   assertEqual(ta.image.data[3], 7, "its joint 0, as the program set it");
   assertEqual(tb.image.data[3], -7, "the other's");
-  assertEqual(a._aliasMesh.frustumCulled, false, "the sphere is the poses'");
-  assertEqual(c._aliasMesh.frustumCulled, true, "an ordinary one is culled");
   assertEqual(
-    a._aliasLerpMaterial._uBasePose1.value,
+    cacheOf(a).aliasMesh!.frustumCulled,
+    false,
+    "the sphere is the poses'",
+  );
+  assertEqual(
+    cacheOf(c).aliasMesh!.frustumCulled,
+    true,
+    "an ordinary one is culled",
+  );
+  assertEqual(
+    cacheOf(a).aliasLerpMaterial!._uBasePose1.value,
     0,
     "from the texture's one pose",
   );
 
   // a skeleton of another size is not used: the model's animation is
   a.skelBones = new Float32Array(12);
-  gl_mesh.rDrawAliasModel(a, hdr, DOTS, SHADE);
-  assertEqual(a._aliasLerpMaterial.boneTexture, t.boneTexture, "mismatch");
+  drawAlias(a, hdr, DOTS, SHADE);
+  assertEqual(
+    cacheOf(a).aliasLerpMaterial!.boneTexture,
+    t.boneTexture,
+    "mismatch",
+  );
 });
 
-// Mesh handles on the skeletal paths (md5_mesh.ts glDrawMD5Frame,
-// skeleton_draw.ts glSkelTemplate). Module code runs before any test, so this
+// Mesh handles on the skeletal paths (skeleton_draw.ts glDrawSkelFrame and
+// glSkelTemplate). Module code runs before any test, so this
 // IQM, loaded through the uploader here, takes handle 0, the first one this
 // isolate mints: the guards must take it as a mesh.
 const { writeIqm: writeIqm0 } = await import("../../support/iqm_writer.ts");
@@ -1017,12 +1083,15 @@ Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow
   const { mod, hdr } = skel0;
   assertEqual(hdr.mesh, 0, "the first handle");
   assertEqual(gl_skel.glSkelTemplate(hdr) !== null, true, "GPU skinning");
-  assertEqual(gl_md5.glDrawMD5Frame(hdr, 0) !== null, true, "CPU pose");
-  const lerpdata = new gl_mesh.LerpData();
+  assertEqual(gl_skel.glDrawSkelFrame(hdr, 0) !== null, true, "CPU pose");
+  const e = buildEntity(mod);
+  const t = newInstanceTable(1); // pose 0, blend 0, at the origin
+  t.key[0] = instanceKey(e);
   const shadow = gl_mesh.glDrawAliasShadow(
-    buildEntity(mod),
+    e,
     hdr,
-    lerpdata,
+    t,
+    0,
     [0, 0, -24],
     [0.5, 0.5, 0.5],
   );
@@ -1033,9 +1102,17 @@ Deno.test("a skeletal header without a mesh is not drawn and doesn't throw", () 
   const { mod, hdr } = loadIqmHeader();
   hdr.mesh = -1; // as with no uploader at load
   assertEqual(gl_skel.glSkelTemplate(hdr), null, "no template");
-  assertEqual(gl_md5.glDrawMD5Frame(hdr, 0), null, "no pose");
+  assertEqual(gl_skel.glDrawSkelFrame(hdr, 0), null, "no pose");
+  // a handle naming an .mdl's mesh: no skeletal streams to skin
+  const mdl = model_mod.modExtradata(
+    model_mod.modForName(addModel() + ".mdl", true),
+  );
+  hdr.mesh = mdl.mesh;
+  assertEqual(gl_skel.glSkelTemplate(hdr), null, "an .mdl's mesh: no template");
+  assertEqual(gl_skel.glDrawSkelFrame(hdr, 0), null, "an .mdl's mesh: no pose");
+  hdr.mesh = -1;
   assertEqual(
-    gl_mesh.rDrawAliasModel(buildEntity(mod), hdr, DOTS, SHADE),
+    drawAlias(buildEntity(mod), hdr, DOTS, SHADE),
     null,
     "no model drawn",
   );
@@ -1043,7 +1120,8 @@ Deno.test("a skeletal header without a mesh is not drawn and doesn't throw", () 
     gl_mesh.glDrawAliasShadow(
       buildEntity(mod),
       hdr,
-      new gl_mesh.LerpData(),
+      newInstanceTable(1),
+      0,
       [0, 0, -24],
       [0.5, 0.5, 0.5],
     ),

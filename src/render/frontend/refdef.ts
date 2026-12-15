@@ -51,6 +51,55 @@ export const r_noshadow_list: CvarDesc = {
   value: 0,
 };
 
+// id's cvars the instance fill reads (render/frontend/instances.ts);
+// definitions.ts re-exports them. startup.ts rInit registers them.
+export const r_drawentities: CvarDesc = {
+  name: "r_drawentities",
+  string: "1",
+  value: 1,
+};
+export const r_drawviewmodel: CvarDesc = {
+  name: "r_drawviewmodel",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
+export const r_shadows: CvarDesc = {
+  name: "r_shadows",
+  string: "0",
+  value: 0,
+  archive: true,
+  flags: URL_SAFE,
+};
+
+// The player skins' cvars (render/frontend/player_skin.ts); definitions.ts
+// re-exports them. startup.ts rInit registers them. gl_max_size also caps
+// every upload (definitions.ts glScaledTextureSize).
+export const gl_nocolors: CvarDesc = {
+  name: "gl_nocolors",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+/**
+ * gl_max_size defaults to 0 (no cap) as in QuakeSpasm and Ironwail, not id's
+ * 1024, which downsizes larger textures. Deliberate deviation from
+ * WinQuake/gl_draw.c.
+ * @see QuakeSpasm Quake/gl_texmgr.c gl_max_size
+ */
+export const gl_max_size: CvarDesc = {
+  name: "gl_max_size",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+export const gl_playermip: CvarDesc = {
+  name: "gl_playermip",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+
 // RefDef -- refresh definition
 //
 // !!! if this is changed, it must be changed in asm_draw.h too !!!
@@ -183,3 +232,63 @@ export const rOrigin = new Float32Array(3);
 export const vpn = new Float32Array(3); // view plane normal (forward)
 export const vright = new Float32Array(3); // view right vector
 export const vup = new Float32Array(3); // view up vector
+
+// The light cvars and style values the front-end's lighting reads
+// (dynamic_light.ts, lightmap.ts), moved from definitions.ts, which re-exports them.
+
+/** @see WinQuake/gl_rmain.c d_lightstylevalue */
+export const dLightStyleValue = new Int32Array(256);
+
+export const r_dynamic: CvarDesc = {
+  name: "r_dynamic",
+  string: "1",
+  value: 1,
+  archive: true, // QuakeSpasm gl_rmain.c (CVAR_ARCHIVE)
+  flags: URL_SAFE,
+};
+
+export const r_novis: CvarDesc = {
+  name: "r_novis",
+  string: "0",
+  value: 0,
+  archive: true,
+};
+
+/**
+ * Light entities from the map's BSPX light grid, when it has one.
+ * @see Quakespasm-Spiked Quake/gl_model.c mod_lightgrid
+ */
+export const mod_lightgrid: CvarDesc = {
+  name: "mod_lightgrid",
+  string: "1",
+  value: 1,
+};
+
+/**
+ * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
+ * lights to the lightmaps. 1 draws GLQuake's additive coronas instead
+ * (dynamic_light.ts rRenderDlights) and leaves the world unlit, as GLQuake, whose
+ * default is 1, does. Archived as in QuakeSpasm.
+ */
+export const gl_flashblend: CvarDesc = {
+  name: "gl_flashblend",
+  string: "0",
+  value: 0,
+  archive: true,
+  flags: URL_SAFE,
+};
+/**
+ * FitzQuake's overbright lighting (QuakeSpasm gl_rmain.c, registered in
+ * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
+ * above GLQuake's 128-sample clamp survives, and doubles them in the world
+ * shader (frontend/lightmap.ts, lightmap.ts). gl_overbright_models doubles alias model light
+ * (scene_passes.ts rSetupAliasLighting, mesh.ts). Both default to 1 and are
+ * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
+ * gl_overbright_models and always overbrights the world.
+ */
+export const gl_overbright: CvarDesc = {
+  name: "gl_overbright",
+  string: "1",
+  value: 1,
+  archive: true,
+};

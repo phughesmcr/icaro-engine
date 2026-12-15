@@ -11,14 +11,23 @@ import {
   svc_particle,
   svc_sound,
 } from "../../src/games/shared/protocol.ts";
-import { sv } from "../../src/server/state.ts";
+import { sv, svs } from "../../src/server/state.ts";
 import { svClearDatagram } from "../../src/server/datagram.ts";
 import {
   svCopyClientDatagram,
   svCopyServerDatagram,
+  svGameMessages,
   svStartParticle,
   svStartSound,
 } from "../../src/server/messages.ts";
+import {
+  MULTICAST_ALL_R,
+  MULTICAST_ALL_U,
+  MULTICAST_ONE_R,
+  MULTICAST_ONE_U,
+  MULTICAST_PVS_R,
+  MULTICAST_PVS_U,
+} from "../../src/game-api/entity_game.ts";
 import { serverState } from "../support/server_state.ts";
 import { MAX_DATAGRAM } from "../../src/games/quake/constants.ts";
 await import("../support/server_calls.ts");
@@ -348,5 +357,239 @@ Deno.test("stale marks fall back to id's all-or-nothing copy", () => {
     const fresh = clientMsg(0, SOUND_SIZE + 5);
     svCopyServerDatagram(fresh);
     assertPrefix(fresh, 0, SOUND_SIZE, "fresh marks");
+  });
+});
+
+// GameMessages: a game's own svc_icaro_ext messages, over multicast's buffers
+
+/** Runs body with a fake server of three clients, the second inactive. */
+function withGameClients(body) {
+  const savedSV = serverState.sv;
+  const savedClients = svs.clients;
+  const savedMax = svs.maxclients;
+  const buf = (size = 64) => new SizeBuf({ size, allowoverflow: true });
+  const clients = [0, 1, 2].map((i) => ({
+    active: i !== 1,
+    edict: { v: { origin: new Float32Array(3) } },
+    message: buf(),
+    datagram: buf(),
+  }));
+  const fake = { worldmodel: null, datagram: buf(), reliableDatagram: buf() };
+  serverState.sv = fake;
+  svs.clients = clients;
+  svs.maxclients = 3;
+  try {
+    body(fake, clients);
+  } finally {
+    serverState.sv = savedSV;
+    svs.clients = savedClients;
+    svs.maxclients = savedMax;
+  }
+}
+
+const bytesOf = (b) => Array.from(b.data.subarray(0, b.cursize)).join();
+const at = [0, 0, 0];
+
+/** A message 0x8001 with a byte, a short and a string, as bytes */
+function writeOne() {
+  svGameMessages.begin(0x8001);
+  svGameMessages.writeByte(7);
+  svGameMessages.writeShort(-2);
+  svGameMessages.writeString("ab");
+}
+// 127, id 0x8001, length 6, then 7, -2 as a short, "ab\0"
+const ONE = "127,1,128,6,0,7,254,255,97,98,0";
+
+Deno.test("GameMessages writes an svc_icaro_ext with its id, length and payload to each target", () => {
+  withGameClients((fake, clients) => {
+    writeOne();
+    assertEqual(svGameMessages.send(MULTICAST_ALL_U, at, null), true, "sent");
+    assertEqual(bytesOf(fake.datagram), ONE, "ALL_U: the datagram");
+    writeOne();
+    svGameMessages.send(MULTICAST_ALL_R, at, null);
+    assertEqual(bytesOf(fake.reliableDatagram), ONE, "ALL_R: reliable");
+
+    const player = (i) => i + 1; // slot i + 1's handle, generation 0
+    writeOne();
+    svGameMessages.send(MULTICAST_ONE_R, at, player(2));
+    assertEqual(bytesOf(clients[2].message), ONE, "ONE_R: its message");
+    assertEqual(clients[0].message.cursize, 0, "no one else's");
+    writeOne();
+    svGameMessages.send(MULTICAST_ONE_U, at, player(0));
+    assertEqual(bytesOf(clients[0].datagram), ONE, "ONE_U: its datagram");
+    writeOne();
+    assertEqual(
+      svGameMessages.send(MULTICAST_ONE_R, at, player(1)),
+      false,
+      "an inactive client gets nothing",
+    );
+
+    for (const c of clients) c.message.cursize = 0;
+    writeOne();
+    svGameMessages.send(MULTICAST_PVS_R, at, null); // no map: everyone
+    assertEqual(bytesOf(clients[0].message), ONE, "PVS_R: client 0");
+    assertEqual(clients[1].message.cursize, 0, "not the inactive one");
+    assertEqual(bytesOf(clients[2].message), ONE, "PVS_R: client 2");
+  });
+});
+
+Deno.test("GameMessages takes only a game's ids, and skips an unreliable buffer without room for the whole message", () => {
+  for (const id of [0x7fff, 0, 0x10000, 0x8000 + 0.5]) {
+    let threw = false;
+    try {
+      svGameMessages.begin(id);
+    } catch {
+      threw = true;
+    }
+    assertEqual(threw, true, "begin(" + id + ")");
+  }
+  svGameMessages.begin(0xffff);
+  svGameMessages.send(99, at, null); // a target no buffer has
+  let threw = false;
+  try {
+    svGameMessages.writeByte(1); // sent, so not begun
+  } catch {
+    threw = true;
+  }
+  assertEqual(threw, true, "a write after send");
+
+  withGameClients((fake) => {
+    fake.datagram.cursize = fake.datagram.maxsize - 5;
+    writeOne();
+    assertEqual(svGameMessages.send(MULTICAST_ALL_U, at, null), false, "full");
+    assertEqual(fake.datagram.cursize, fake.datagram.maxsize - 5, "untouched");
+    assertEqual(fake.datagram.overflowed, false, "not overflowed");
+  });
+});
+
+Deno.test("GameMessages writes each type, a length past 255, and an entity by its index", () => {
+  withGameClients((fake) => {
+    fake.datagram = new SizeBuf({ size: 1024, allowoverflow: true });
+    svGameMessages.begin(0x8000);
+    svGameMessages.writeChar(-1);
+    svGameMessages.writeLong(0x01020304);
+    svGameMessages.writeFloat(1.5);
+    svGameMessages.writeCoord(-0.5);
+    svGameMessages.writeAngle(90);
+    svGameMessages.writeEntity((1 << 20) | 5); // generation 1, slot 5
+    svGameMessages.send(MULTICAST_ALL_U, at, null);
+    assertEqual(
+      bytesOf(fake.datagram),
+      [
+        [127, 0, 128, 16, 0], // id 0x8000, length 16
+        [255], // the char
+        [4, 3, 2, 1],
+        [0, 0, 192, 63], // 1.5
+        [252, 255, 255, 255], // -0.5 as -4 eighths
+        [64], // a quarter turn
+        [5, 0], // the slot, not the handle
+      ].flat().join(),
+      "every writer",
+    );
+
+    fake.datagram.cursize = 0;
+    svGameMessages.begin(0x8003);
+    for (let i = 0; i < 300; i++) svGameMessages.writeByte(i);
+    svGameMessages.send(MULTICAST_ALL_U, at, null);
+    assertEqual(
+      Array.from(fake.datagram.data.subarray(3, 5)).join(),
+      "44,1",
+      "300 as a short",
+    );
+    assertEqual(fake.datagram.cursize, 305, "its bytes");
+
+    svGameMessages.begin(0x8003);
+    for (let i = 0; i < MAX_DATAGRAM; i++) svGameMessages.writeByte(0);
+    let threw = false;
+    try {
+      svGameMessages.send(MULTICAST_ALL_U, at, null);
+    } catch {
+      threw = true;
+    }
+    assertEqual(threw, true, "a message past MAX_DATAGRAM");
+    fake.datagram.cursize = 0;
+    writeOne();
+    svGameMessages.send(MULTICAST_ALL_U, at, null);
+    assertEqual(bytesOf(fake.datagram), ONE, "and the next one is sent");
+  });
+});
+
+Deno.test("GameMessages passes over a full unreliable buffer, but not a reliable one, and fits one exactly", () => {
+  withGameClients((fake, clients) => {
+    const fill = (b, room) => {
+      b.cursize = b.maxsize - room;
+      b.overflowed = false;
+    };
+    const handle = (slot) => (1 << 20) | slot;
+    const size = 11; // ONE's bytes
+
+    fill(clients[0].datagram, size - 1);
+    writeOne();
+    assertEqual(
+      svGameMessages.send(MULTICAST_ONE_U, at, handle(1)),
+      false,
+      "ONE_U, a byte short",
+    );
+    assertEqual(clients[0].datagram.overflowed, false, "ONE_U untouched");
+
+    fill(clients[0].datagram, size);
+    writeOne();
+    assertEqual(
+      svGameMessages.send(MULTICAST_ONE_U, at, handle(1)),
+      true,
+      "ONE_U, an exact fit",
+    );
+    assertEqual(
+      clients[0].datagram.cursize,
+      clients[0].datagram.maxsize,
+      "it filled the datagram",
+    );
+
+    fill(clients[0].datagram, 1);
+    fill(clients[2].datagram, size);
+    writeOne();
+    svGameMessages.send(MULTICAST_PVS_U, at, null);
+    assertEqual(clients[0].datagram.overflowed, false, "PVS_U skips client 0");
+    assertEqual(
+      clients[2].datagram.cursize,
+      clients[2].datagram.maxsize,
+      "and reaches client 2",
+    );
+
+    fill(clients[2].message, 1);
+    writeOne();
+    svGameMessages.send(MULTICAST_ONE_R, at, handle(3));
+    assertEqual(
+      clients[2].message.overflowed,
+      true,
+      "a reliable one is written",
+    );
+    fill(fake.reliableDatagram, 1);
+    writeOne();
+    svGameMessages.send(MULTICAST_ALL_R, at, null);
+    assertEqual(fake.reliableDatagram.overflowed, true, "and the server's");
+
+    fill(clients[0].datagram, 1);
+    fill(clients[2].datagram, 1);
+    writeOne();
+    assertEqual(
+      svGameMessages.send(MULTICAST_PVS_U, at, null),
+      false,
+      "PVS_U with every datagram full",
+    );
+  });
+});
+
+Deno.test("a game message to the datagram is a whole message svCopyServerDatagram can copy", () => {
+  withServer(() => {
+    svClearDatagram();
+    writeOne();
+    svGameMessages.send(MULTICAST_ALL_U, at, null);
+    writeOne();
+    svGameMessages.send(MULTICAST_ALL_U, at, null);
+    const msg = new SizeBuf({ size: 256 });
+    msg.maxsize = 16; // room for one, not two
+    svCopyServerDatagram(msg);
+    assertEqual(bytesOf(msg), ONE, "the first, whole");
   });
 });

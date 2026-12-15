@@ -73,6 +73,7 @@ type Ops = {
   step(action: unknown, tics: unknown, opts: unknown): Promise<unknown>;
   dev(module: unknown, fn: unknown, rest: unknown[]): Promise<string>;
   eval(source: unknown, rest: unknown[]): Promise<string>;
+  serverEval(source: unknown, rest: unknown[]): Promise<string>;
 };
 const ops = () => (globalThis as unknown as { __icaroDev: Ops }).__icaroDev;
 
@@ -98,7 +99,13 @@ async function build_base(dir: string): Promise<string> {
 
 // session.ts DevOpenOptions to headlessInit's options
 async function headless_options(options: Record<string, unknown>, dir: string) {
-  const { backend: _backend, base, game, args = [], ...unknown } = options;
+  const {
+    backend: _backend,
+    base,
+    game,
+    args = [],
+    ...unknown
+  } = options;
   if (Object.keys(unknown).length > 0) {
     throw new Error(
       "open: the headless backend has no option " +
@@ -177,7 +184,14 @@ async function open(options: Record<string, unknown>, dir: string) {
   await headless.headlessInit(contentGame, {
     ...opts,
     menuPorts: joinMenuPorts,
+    serverWorker: true,
+    serverWorkerEntry: new URL(
+      "apps/headless/dev/server_worker_entry.ts",
+      ROOT,
+    ),
   });
+  const agent = await import("../../apps/headless/agent/api.ts");
+  agent.agentServerLink(headless.headlessServerWorker());
   // quake.rc runs on the first frames
   for (let i = 0; i < 10; i++) {
     headless.headlessFrame();
@@ -224,6 +238,8 @@ async function run(
       return JSON.parse(await ops().dev(args[0], args[1], args.slice(2)));
     case "eval":
       return JSON.parse(await ops().eval(args[0], args.slice(1, 2)));
+    case "serverEval":
+      return JSON.parse(await ops().serverEval(args[0], args.slice(1, 2)));
     case "mark":
       return log.length;
     case "log":

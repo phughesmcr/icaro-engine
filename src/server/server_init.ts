@@ -16,6 +16,7 @@ import {
 } from "../net/protocol/protocol_defs.ts";
 import { sv, svUser } from "./state.ts";
 import { deathmatch } from "../sim/rules_cvars.ts";
+import { svEntityGame } from "./entity_game.ts";
 import { prSetDeathmatch } from "../vm/edict.ts";
 import {
   pm_bunnyspeedcap,
@@ -28,12 +29,10 @@ import {
   sv_gameplayfix_creasevelocity,
   sv_gameplayfix_elevators,
   sv_gameplayfix_entityground,
-  sv_gameplayfix_maxvelocitylength,
   sv_gameplayfix_spawnbeforethinks,
   sv_gameplayfix_tosssplash,
   sv_idealpitchscale,
   sv_maxspeed,
-  sv_maxvelocity,
   sv_nostep,
   sv_predict_waterdrag,
   sv_sound_land,
@@ -41,7 +40,11 @@ import {
   sv_stopspeed,
   sv_waterfriction,
 } from "./physics.ts";
-import { sv_gravity } from "../sim/phys_cvars.ts";
+import {
+  sv_gameplayfix_maxvelocitylength,
+  sv_gravity,
+  sv_maxvelocity,
+} from "../sim/phys_cvars.ts";
 import { sv_altnoclip } from "./player.ts";
 import { svAntilagInit } from "./antilag.ts";
 import type {
@@ -166,7 +169,17 @@ export function svInit(game: GameModule | null) {
   for (let i = 0; i < MAX_MODELS; i++) {
     localmodels[i] = "*" + i;
   }
+
+  // not in C: a game's TypeScript entities, registered once per realm
+  // (tests run svInit again)
+  if (game !== null && game.install !== undefined && !installed.has(game)) {
+    installed.add(game);
+    game.install(svEntityGame);
+  }
 }
+
+/** The games whose install has run in this realm */
+const installed = new WeakSet<GameModule>();
 
 /**
  * The local server for r_showbboxes (debug_view.ts) as a DebugServerView

@@ -79,12 +79,8 @@ import {
   type SettingsStore,
   storageRegisterSettings,
 } from "../../../src/platform/ports/storage_port.ts";
-import {
-  chooseGame,
-  gameContent,
-  games,
-  isGameName,
-} from "../../../src/games/registry.ts";
+import { gameContent } from "../../../src/games/registry.ts";
+import { serverGame } from "../../../src/games/server_games.ts";
 import {
   type SWClientState,
   type SWInit,
@@ -94,6 +90,7 @@ import {
   type SWStatus,
   type SWWorkerMessage,
 } from "../../../src/host/server_worker_protocol.ts";
+import { serverProbeRun } from "../../../src/host/server_probes.ts";
 import { composeWorker } from "./compose_worker.ts";
 
 /** What the Worker's global scope offers here. */
@@ -218,7 +215,10 @@ async function start(init: SWInit): Promise<void> {
   comSetUserFiles(new Map(init.userFiles));
   for (const step of init.mounts) await mount(step);
   comSetLooseFileBasePaths([...init.looseDirs]);
-  const game = games[isGameName(init.game) ? init.game : chooseGame()];
+  // The page's game when it is registered, else the paks' (server_games.ts)
+  const chosen = serverGame(init.game);
+  const game = chosen.server;
+  if (game === null) throw new Error(chosen.manifest.name + " has no server");
 
   const { map, store } = createStore(init.saves);
   saveMap = map;
@@ -471,20 +471,40 @@ async function spawn(
   spawnPending = { id: message.id, spawnCount: svs.spawncount };
 }
 
+/** The spawn in progress, resolved once its command is queued */
+let spawning: Promise<void> = Promise.resolve();
+
+function tick(message: Extract<SWPageMessage, { t: "tick" }>): void {
+  setClient(message.client);
+  // a room's frames run on its own clock (roomWake)
+  if (isRoom() === false) {
+    hostWorkerFrame(message.frametime);
+    afterFrame();
+  }
+  updateRoomClock();
+  post(TOCK);
+}
+
+/** tick, outside onControl's catch */
+function stepTick(message: Extract<SWPageMessage, { t: "tick" }>): void {
+  try {
+    tick(message);
+  } catch (e) {
+    printf("Server Worker: %s\n", e instanceof Error ? e.message : String(e));
+    post(TOCK);
+  }
+}
+
 function onControl(data: unknown): void {
   if (ready === false) return;
   const message = data as SWPageMessage;
   try {
     switch (message.t) {
       case "tick":
-        setClient(message.client);
-        // a room's frames run on its own clock (roomWake)
-        if (isRoom() === false) {
-          hostWorkerFrame(message.frametime);
-          afterFrame();
-        }
-        updateRoomClock();
-        post(TOCK);
+        if (message.step === false) tick(message);
+        // a spawn still fetching its map runs in this tick, not one that the
+        // fetch's timing picks
+        else spawning.then(() => stepTick(message));
         return;
       case "rtc":
         if (relay !== null) relay.handle(message);
@@ -507,7 +527,7 @@ function onControl(data: unknown): void {
       case "spawn":
         requestId = message.id;
         spawnPending = null;
-        spawn(message).catch(spawnFailed(message.id));
+        spawning = spawn(message).catch(spawnFailed(message.id));
         return;
       case "shutdown":
         requestId = message.id;
@@ -530,6 +550,17 @@ function onControl(data: unknown): void {
           id: message.id,
           map: saved !== null ? sv.name : null,
         });
+        return;
+      }
+      case "probe": {
+        const { id, name, args } = message;
+        new Promise((resolve) => resolve(serverProbeRun(name, args)))
+          .then((result) => post({ t: "probed", id, result }))
+          // the probe's own error, or a result that can't be cloned
+          .catch((e) => {
+            const error = e instanceof Error ? e.message : String(e);
+            post({ t: "probed", id, error });
+          });
         return;
       }
       case "viewthing": {

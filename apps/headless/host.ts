@@ -1,24 +1,25 @@
 // Origin: Icaro
-// Headless single-player host for Deno: the whole engine (hostInit, a local
-// server, and a client signed on over the loopback driver, loopback.ts) with
-// no browser, no WebGL and no audio, stepped as fast as the caller likes.
+// Headless single-player host for Deno: the whole engine (hostInit, a client
+// and, with serverWorker, its local server in a Worker) with no browser, no
+// WebGL and no audio, stepped as fast as the caller likes.
 // Web-only. A dedicated server (game_server.ts) has no
 // client; this keeps the client and turns only its output off.
 //
 //   import { headlessInit, headlessMap, headlessFrame } from './apps/headless/host.ts';
 //   import { contentGame } from './src/games/client_registry.ts';
 //   const menuPorts = joinMenuPorts;
-//   await headlessInit(contentGame, { menuPorts }); // mounts the repository's data, runs hostInit
+//   // mounts the repository's data, runs hostInit
+//   await headlessInit(contentGame, { menuPorts, serverWorker: true });
 //   await headlessMap(GD_MAPS.level);    // resolves once the client has signed on
-//   for (let i = 0; i < 720; i++) headlessFrame(); // 10 s of game time
+//   await headlessRun(10);               // the Worker answers between frames
 //
 // The repository's data is set in src/platform/deno/game_data.ts (GD_PAK, GD_MAPS). Other
 // game data mounts before Host_Init, as common.c does, so a mission
 // pack's gfx.wad is the one loaded:
 //
-//   await headlessInit(contentGame, { argv: ['-hipnotic'], pakSequence: true, menuPorts });
-//   await headlessInit(contentGame, { base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'], menuPorts });
-//   await headlessInit(contentGame, { gameDirs: ['/path/to/quoth'], menuPorts });
+//   await headlessInit(contentGame, { argv: ['-hipnotic'], pakSequence: true, menuPorts, serverWorker: true });
+//   await headlessInit(contentGame, { base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'], menuPorts, serverWorker: true });
+//   await headlessInit(contentGame, { gameDirs: ['/path/to/quoth'], menuPorts, serverWorker: true });
 //
 // The caller passes the game, so this file imports none and a test can pass a
 // stub (tests/game-api/stub_client_game_test.ts). The join menu is the
@@ -29,6 +30,8 @@
 // clEntities) and
 // server state in src/server/state.ts (sv, svs). Commands go in with
 // cbufAddText (src/console/cmd.ts) and run on the next frame.
+// With serverWorker, sv and svs here stay idle: the server's are in the
+// Worker (apps/headless/agent/server_link.ts probes them).
 //
 // What is turned off, and how:
 // - Video: vidInit runs in headless mode (no WebGLRenderer), and the client
@@ -134,6 +137,11 @@ interface HeadlessOptions {
   gameDirs?: string[];
   websocket?: boolean;
   serverWorker?: boolean;
+  /**
+   * With serverWorker: the Worker's entry, one that imports server_worker.ts
+   * and adds probes (agent/server_worker_entry.ts)
+   */
+  serverWorkerEntry?: URL;
 }
 
 /** headlessInit's options (see headlessInit). */
@@ -371,7 +379,7 @@ export function headlessSearchPaths(
  * opts.websocket: also register the client's WebSocket driver, for
  *   headlessConnect. Off by default (loopback only).
  * opts.serverWorker: run the server in a module Worker
- *   (server_worker_link.ts), as a page with host_serverworker 1 does; the
+ *   (server_worker_link.ts), as a page does; the
  *   frames then need the event loop between them for its replies.
  *
  * Every game directory must exist, with or without paks (pak0.pak, pak1.pak...
@@ -421,12 +429,19 @@ export async function headlessInit(
   }
 
   comSetLooseFileBasePaths(looseDirs);
-  const { game, clientGame } = choice.choose();
+  const chosen = choice.choose();
+  // The page's host still runs the server until stage 4 PR 11
+  const game = chosen.server;
+  if (game === null) {
+    throw new Error(
+      "headless_init: " + chosen.manifest.name + " has no server",
+    );
+  }
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
   modSetLoadClientAssets(false);
   const clhost = composeHeadless(
-    clientGame,
+    chosen,
     opts.websocket === true,
     opts.menuPorts,
   );
@@ -437,15 +452,16 @@ export async function headlessInit(
       url: pak,
     }];
     for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
+    const entry = opts.serverWorkerEntry;
     const serverWorker = await serverWorkerStart({
       baseURL: "",
       argv,
-      game: game.name,
+      game: game.manifest.name,
       mounts,
       userPaks: comUserPaks(),
       userFiles: comUserFiles(),
       looseDirs,
-    });
+    }, entry && (() => new Worker(entry, { type: "module" })));
     if (typeof serverWorker === "string") {
       throw new Error(
         "headless_init: the server Worker didn't start: " + serverWorker,

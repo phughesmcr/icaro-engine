@@ -8,9 +8,9 @@ import { sv } from "../../src/server/state.ts";
 import {
   sv_edgefriction,
   sv_gameplayfix_entityground,
-  sv_maxvelocity,
   sv_waterfriction,
 } from "../../src/server/physics.ts";
+import { sv_maxvelocity } from "../../src/sim/phys_cvars.ts";
 import { sv_altnoclip } from "../../src/server/player.ts";
 import { svCheckMovevars, svWriteMovevars } from "../../src/server/signon.ts";
 await import("../support/server_calls.ts");

@@ -23,9 +23,11 @@ import {
 import { cbufAddText, cbufExecute } from "../../src/console/cmd.ts";
 import { cvarFindVar, cvarSetValue } from "../../src/console/cvar.ts";
 import { hostCheckAutosave } from "../../src/server/autosave.ts";
+import { hostAutoSaveServer } from "../../src/server/commands/save.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { setLocalClient } from "../../src/host/local_player.ts";
+import { gameClientState } from "../../src/host/game_client.ts";
 import { AUTOSAVE_META_KEY } from "../../src/platform/browser/autosave.ts";
 import { storageListSettingKeys } from "../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
@@ -425,5 +427,116 @@ Deno.test("sv_autoload: changelevel to the same map loads, another map forgets",
     assert(sv.name === GD_BASE_MAPS.next, "no changelevel: " + sv.name);
     assert(sv.lastsave === "", "lastsave kept over changelevel");
     removeSaves();
+  });
+});
+
+Deno.test("sv_autosave: a full storage gives up the autosave for another save", () => {
+  newGame();
+  const setItem = localStorage.setItem;
+  // full for as long as an autosave/ save is there
+  const fill = () => {
+    localStorage.setItem = (key, value) => {
+      if (
+        storageListSettingKeys().some((k) => k.startsWith(AUTOSAVE_PREFIX))
+      ) {
+        if (key !== LEVEL_KEY) {
+          throw new DOMException("full", "QuotaExceededError");
+        }
+      }
+      setItem.call(localStorage, key, value);
+    };
+  };
+  try {
+    for (const key of ["quake_save_s0", SLOT_KEY]) {
+      localStorage.removeItem(key);
+      calm(30);
+      assert(checkSaves() === true, "no autosave");
+      fill();
+      if (key === SLOT_KEY) {
+        assert(hostAutoSaveServer() === "written", "hidden-tab save failed");
+        assert(sv.lastsave === "autosave", "lastsave " + sv.lastsave);
+      } else {
+        cbufRun("save s0");
+        assert(sv.lastsave === "s0", "lastsave " + sv.lastsave);
+      }
+      localStorage.setItem = setItem;
+      assert(localStorage.getItem(key) !== null, key + " not written");
+      assert(localStorage.getItem(LEVEL_KEY) === null, "autosave kept");
+    }
+
+    // and an autosave takes the room of another map's
+    localStorage.setItem(AUTOSAVE_PREFIX + "other", "old");
+    fill();
+    calm(60);
+    assert(checkSaves() === true, "no autosave in a full storage");
+  } finally {
+    localStorage.setItem = setItem;
+  }
+});
+
+// --- sv_autoload 1's ask callback (svAutoLoad), with a fake screen ---
+// No realm has both a server and a screen: the server's Worker has no screen
+// and loads without asking (docs/design/server-worker.md, Storage)
+
+/** Runs fn with a screen to ask on; answer is the pending prompt's */
+function withScreen(fn) {
+  const saved = gameClientState.client;
+  let pending = null;
+  gameClientState.client = {
+    ...saved,
+    modalMessage: (_text, done) => pending = done,
+    beginLoadingPlaque() {},
+    endLoadingPlaque() {},
+  };
+  const prompted = () => pending !== null;
+  const answer = (yes) => {
+    assert(pending !== null, "no prompt");
+    pending(yes);
+    pending = null;
+    cbufExecute();
+    waitSignon();
+  };
+  try {
+    fn(prompted, answer);
+  } finally {
+    gameClientState.client = saved;
+  }
+}
+
+Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
+  await withAutoload(1, () => {
+    for (const [yes, shells] of [[true, 61], [false, NEW_LEVEL_SHELLS]]) {
+      newGame();
+      mark(61);
+      cbufRun("save s0");
+      mark(3);
+      player().health = 0;
+      withScreen((prompted, answer) => {
+        cbufRun("restart");
+        assert(prompted(), "no prompt");
+        expectShells(3, "did not wait for the answer");
+        cbufRun("restart"); // the progs ask again while the prompt is up
+        expectShells(3, "a second restart did not wait");
+        answer(yes);
+      });
+      expectShells(shells, "answer " + yes);
+      if (yes === false) assert(sv.lastsave === "", "lastsave kept");
+    }
+  });
+});
+
+Deno.test("sv_autoload: 1, an answer after the game moved on does nothing", async () => {
+  await withAutoload(1, () => {
+    newGame();
+    cbufRun("save s0");
+    player().health = 0;
+    withScreen((_prompted, answer) => {
+      cbufRun("restart");
+      cbufRun("map " + MAP);
+      waitSignon();
+      mark(7);
+      answer(false);
+    });
+    expectShells(7, "the old prompt restarted the new game");
   });
 });

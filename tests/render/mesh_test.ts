@@ -7,6 +7,17 @@ import { assertEqual, assertNear, assertThrows } from "../support/assert.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_mesh = await import("../../src/render/mesh.ts");
+const { DrawCache, drawCaches } = await import(
+  "../../src/render/draw_cache.ts"
+);
+// no player skin: the record isn't read
+const _noCache = new DrawCache();
+const { aliasRow, aliasTable, cacheOf, drawAlias } = await import(
+  "../support/alias_row.ts"
+);
+const { INSTANCE_GUN } = await import(
+  "../../src/platform/ports/scene_port.ts"
+);
 const gl_materials = await import("../../src/render/materials.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const { glAliasLight, rGunFovScale } = await import(
@@ -37,9 +48,8 @@ const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
-const { rAliasMeshNew, rMesh } = await import(
-  "../../src/render/mesh_handles.ts"
-);
+const { rMesh } = await import("../../src/render/mesh_handles.ts");
+const { withMdlMesh } = await import("../support/alias_mesh.ts");
 await import("../support/model_bind.ts");
 await import("../support/server_calls.ts");
 
@@ -65,7 +75,7 @@ function buildHeader() {
     scaleOrigin: [0, 0, 0],
     mesh: -1,
   };
-  rAliasMeshNew(hdr); // as glMakeAliasModelDisplayLists does
+  withMdlMesh(hdr); // as the front-end's aliasMakeDisplayLists does
   return hdr;
 }
 
@@ -73,6 +83,7 @@ function buildEntity() {
   return {
     frame: 0,
     lerpflags: 0,
+    customSkin: null,
     colormap: null,
     model: { name: "progs/test.mdl", type: 2, flags: 0 },
     origin: new Float32Array(3),
@@ -94,13 +105,17 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     const shade = new Float64Array(3);
 
     shade.fill(0.5);
-    const mesh = gl_mesh.rDrawAliasModel(entity, paliashdr, dots, shade);
-    const geo = entity._aliasGeo;
+    const mesh = drawAlias(entity, paliashdr, dots, shade);
+    const geo = cacheOf(entity).aliasGeo!;
     const mat = mesh.material;
 
     // No per-entity CPU vertex color attribute is allocated or uploaded
     assertEqual(geo.attributes.color, undefined, "no CPU color attribute");
-    assertEqual(entity._aliasColorArray, undefined, "no CPU color array");
+    assertEqual(
+      "aliasColorArray" in cacheOf(entity),
+      false,
+      "no CPU color array",
+    );
     assertEqual(geo.attributes.pose1 !== undefined, true, "pose1 bound");
     assertEqual(geo.attributes.normal !== undefined, true, "normal bound");
     assertEqual(geo.attributes.normal1 !== undefined, true, "normal1 bound");
@@ -119,7 +134,7 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     // .lit tinted shade updates RGB uniforms in O(1)
     shade.set([0.8, 0.4, 0.2]);
     const sv = new Float32Array([0, 1, 0]);
-    gl_mesh.rDrawAliasModel(entity, paliashdr, dots, shade, sv);
+    drawAlias(entity, paliashdr, dots, shade, sv);
     assertNear(mat.shadeColor.x, 0.8, 1e-6, "tint r");
     assertNear(mat.shadeColor.y, 0.4, 1e-6, "tint g");
     assertNear(mat.shadeColor.z, 0.2, 1e-6, "tint b");
@@ -129,11 +144,11 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
 
     // gl_overbright_models toggles uOverbrightModels between 1 and 2
     glquake.gl_overbright_models.value = 1;
-    gl_mesh.rDrawAliasModel(entity, paliashdr, dots, shade, sv);
+    drawAlias(entity, paliashdr, dots, shade, sv);
     assertEqual(mat.overbrightModels, 2, "overbright on");
 
     // Unlit draw disables GPU lighting via uLitEnabled
-    gl_mesh.rDrawAliasModel(entity, paliashdr, null, undefined);
+    drawAlias(entity, paliashdr, null, undefined);
     assertEqual(mat.hasLighting, false, "unlit disables lighting");
   } finally {
     glquake.gl_overbright_models.value = oldOverbright;
@@ -155,7 +170,7 @@ function buildHeaderGlAliasIndex() {
     scaleOrigin: [0, 0, 0],
     mesh: -1,
   };
-  rAliasMeshNew(hdr);
+  withMdlMesh(hdr);
   return hdr;
 }
 
@@ -210,7 +225,7 @@ function materialsOverTime(skinGroup, hasLighting) {
   for (let i = 0; i < 4; i++) {
     cl.time = 1 + i * 0.1 + 0.01;
     result.push(
-      gl_mesh.rGetAliasMaterial(paliashdr, entity, hasLighting, null),
+      gl_mesh.rGetAliasMaterial(paliashdr, entity, hasLighting, null, _noCache),
     );
   }
 
@@ -242,14 +257,26 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
     const seen = new Set();
     for (let i = 0; i < 4; i++) {
       cl.time = 1 + i * 0.1 + 0.01;
-      const m = gl_mesh.rGetAliasMaterial(paliashdr, entity, true, null);
+      const m = gl_mesh.rGetAliasMaterial(
+        paliashdr,
+        entity,
+        true,
+        null,
+        _noCache,
+      );
       assertEqual(m.map, texs[Math.floor(cl.time * 10) & 3], `frame ${i} skin`);
       seen.add(m);
     }
 
     assertEqual(seen.size, 4, "one material per skin frame");
 
-    const unlit = gl_mesh.rGetAliasMaterial(paliashdr, entity, false, null);
+    const unlit = gl_mesh.rGetAliasMaterial(
+      paliashdr,
+      entity,
+      false,
+      null,
+      _noCache,
+    );
     assertEqual(seen.has(unlit), false, "unlit material is separate");
   } finally {
     cl.time = oldTime;
@@ -304,6 +331,135 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
     cl_gun_fovscale.value = oldValue;
     rRefdef.fovY = oldFovY;
   }
+});
+
+// The draw takes scale, blend and the gun from the instance row, not the
+// entity: the front-end has already applied r_lerpmodels and cl.viewent.
+Deno.test("rDrawAliasModel draws the row's scale, blend and gun flag", () => {
+  const oldFovY = rRefdef.fovY;
+  const oldValue = cl_gun_fovscale.value;
+  try {
+    const paliashdr = buildHeader();
+    const entity = buildEntity();
+    const row = aliasRow(entity, paliashdr, 0, false);
+    assertEqual(row, 0, "row written");
+    aliasTable.scale[row] = 2;
+    aliasTable.blend[row] = 0.25;
+    let mesh = gl_mesh.rDrawAliasModel(
+      entity,
+      paliashdr,
+      aliasTable,
+      row,
+      null,
+      undefined,
+    );
+    assertNear(mesh.scale.x, 2, 1e-6, "row scale x");
+    assertNear(mesh.scale.z, 2, 1e-6, "row scale z");
+    assertNear(mesh.material.lerpBlend, 0.25, 1e-6, "row blend");
+
+    rRefdef.fovY = fovYFor(120);
+    cl_gun_fovscale.value = 1;
+    aliasTable.flags[row] |= INSTANCE_GUN;
+    aliasTable.scale[row] = 1;
+    mesh = gl_mesh.rDrawAliasModel(
+      entity,
+      paliashdr,
+      aliasTable,
+      row,
+      null,
+      undefined,
+    );
+    assertNear(mesh.scale.x, 1, 1e-6, "gun x unscaled");
+    assertNear(mesh.scale.z, rGunFovScale(), 1e-6, "gun z by fovscale");
+  } finally {
+    rRefdef.fovY = oldFovY;
+    cl_gun_fovscale.value = oldValue;
+  }
+});
+
+// The shadow blends the row's two poses by the row's blend, as the model does.
+Deno.test("glDrawAliasShadow blends the row's poses by its blend", () => {
+  const hdr = buildHeaderGlAliasIndex();
+  hdr.posedata[1] = Uint8Array.from(
+    [0, 1, 2, 3].flatMap((i) => [i + 8, i, i, 0]),
+  ); // before the first draw builds the pose templates
+  const entity = buildEntity();
+  const t = aliasTable;
+  const shadowX = (pose1, pose2, blend) => {
+    t.pose1[0] = pose1;
+    t.pose2[0] = pose2;
+    t.blend[0] = blend;
+    const shadow = gl_mesh.glDrawAliasShadow(
+      entity,
+      hdr,
+      t,
+      0,
+      [0, 0, -24],
+      [0, 0, 0],
+    );
+    return Array.from(shadow.geometry.attributes.position.array)
+      .filter((_, i) => i % 3 === 0);
+  };
+  t.count = 1;
+  t.origin.fill(0, 0, 3);
+  t.angles.fill(0, 0, 3);
+  const a = shadowX(0, 0, 1);
+  const b = shadowX(1, 1, 1);
+  assertEqual(a.some((x, i) => x !== b[i]), true, "the poses differ");
+  const from = shadowX(0, 1, 0);
+  const half = shadowX(0, 1, 0.5);
+  for (let i = 0; i < a.length; i++) {
+    assertNear(from[i], a[i], 1e-6, "blend 0 is pose1, vertex " + i);
+    assertNear(half[i], (a[i] + b[i]) / 2, 1e-6, "blend 0.5, vertex " + i);
+  }
+});
+
+// Each entity's meshes are in its render key's record (draw_cache.ts): the
+// draw and the shadow find it by the row's key, and a new pose rebinds it.
+Deno.test("the draw and its shadow keep each entity's meshes by its row's key", () => {
+  const hdr = buildHeaderGlAliasIndex();
+  hdr.posedata[1] = Uint8Array.from(
+    [0, 1, 2, 3].flatMap((i) => [i + 8, i, i, 0]),
+  );
+  const t = aliasTable;
+  const draw = (e, pose) => {
+    aliasRow(e, hdr);
+    t.pose1[0] = pose;
+    t.pose2[0] = pose;
+    t.blend[0] = 1;
+    return {
+      mesh: gl_mesh.rDrawAliasModel(e, hdr, t, 0, null, undefined),
+      shadow: gl_mesh.glDrawAliasShadow(e, hdr, t, 0, [0, 0, -24], [0, 0, 0]),
+    };
+  };
+  const a = buildEntity();
+  const b = buildEntity();
+  const da = draw(a, 0);
+  const db = draw(b, 0);
+  assertEqual(da.mesh !== db.mesh, true, "a mesh each");
+  assertEqual(da.shadow !== db.shadow, true, "a shadow each");
+  assertEqual(cacheOf(b).aliasMesh, db.mesh, "b's mesh in b's record");
+  assertEqual(cacheOf(b).aliasShadowMesh, db.shadow, "and its shadow");
+
+  draw(a, 1);
+  assertEqual(
+    cacheOf(a).aliasGeo!.attributes.position,
+    gl_mesh.glDrawAliasFrame(hdr, 1).posAttr,
+    "pose 1's positions",
+  );
+  assertEqual(cacheOf(a).aliasPosenum, 1, "the record's pose");
+
+  // a pooled temp entity is cleared field by field each time it's reused
+  // (cl_tent.c CL_NewTempEntity): it keeps its key and its record
+  const key = a.renderKey;
+  const records = drawCaches().length;
+  a.model = null;
+  a.frame = 0;
+  a.origin.fill(0);
+  a.model = buildEntity().model;
+  assertEqual(draw(a, 0).mesh, da.mesh, "the same mesh");
+  assertEqual(a.renderKey, key, "the same key");
+  assertEqual(drawCaches().length, records, "no new record");
 });
 
 // Ironwail registers cl_gun_fovscale in SCR_Init. r_waterwarp is there too,

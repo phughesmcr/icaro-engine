@@ -2,14 +2,17 @@
 // Icaro Engine: agent interface, map tier
 // Web-only: the ASCII map over the walk grid.
 
+import {
+  agentEdict,
+  agentEdictCount,
+  agentServerActive,
+} from "./server_link.ts";
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./limits.ts";
 import { cl, clEntities } from "../../../src/client/session.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { SOLID_BSP, STEPSIZE, YAW } from "../../../src/sim/limits.ts";
-import { sv } from "../../../src/server/state.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
-import { prGetString } from "../../../src/vm/progs.ts";
-import { svHullPointContents } from "../../../src/server/world.ts";
+import { svHullPointContents } from "../../../src/sim/world.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SKY,
@@ -22,7 +25,7 @@ import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import { agentBrushKind, type AgentMapView, TRIGGER_KINDS } from "./types.ts";
 import { agentNav } from "./level_graph.ts";
 import { agentAngleMod, agentReady } from "./clock.ts";
-import { agentEdict, agentLineOfSight, agentModelKind } from "./text.ts";
+import { agentLineOfSight, agentModelKind } from "./text.ts";
 
 // MAP TIER
 
@@ -182,7 +185,7 @@ export function agentMapFill(size: number, truth: boolean): number {
   n = Math.max(5, Math.min(MAP_MAX_SIZE, n));
   if ((n & 1) === 0) n++;
   const R = (n - 1) / 2;
-  const useTruth = truth === true && sv.active === true;
+  const useTruth = truth === true && agentServerActive();
   const graph = agentNav();
   const hull0 = world.hulls[0];
 
@@ -328,10 +331,10 @@ export function agentMapFill(size: number, truth: boolean): number {
 
   // Exits and teleporters (server truth): their whole box
   if (useTruth) {
-    for (let e = 1; e < sv.numEdicts; e++) {
+    for (let e = 1; e < agentEdictCount(); e++) {
       const ed = agentEdict(e);
       if (ed === null) continue;
-      const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];
+      const kind = TRIGGER_KINDS[ed.v.classname];
       if (kind === undefined) continue;
       agentMapBox(n, ed.v.absmin, ed.v.absmax, agentMapGlyph(kind), false);
     }

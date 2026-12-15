@@ -91,7 +91,7 @@ import { clFrame, clListener, clWorld } from "../client/frame.ts";
 import { clState } from "../client/client_state.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { gameClientState, NO_CLIENT_ASSETS } from "../host/game_client.ts";
-import { NO_AGENT_GAME } from "../game-api/agent_game.ts";
+import { type AgentGame, NO_AGENT_GAME } from "../game-api/agent_game.ts";
 import { r_nolerp_list, r_noshadow_list } from "../render/frontend/refdef.ts";
 import type { DrawVid } from "../ui/canvas.ts";
 import type { ClientAutosave, ClientHost } from "../host/client_port.ts";
@@ -117,6 +117,11 @@ export interface ClientPlatform {
   audio?: AudioOutput | null;
   /** The game's client half */
   game?: ClientGame | null;
+  /**
+   * What the agent harness knows of the game (RegisteredGame.agent), or null
+   * for NO_AGENT_GAME
+   */
+  agent?: AgentGame | null;
   /** vid_state.ts d8to24table, once vidInit has filled it */
   getPaletteTable?: () => Uint32Array | null;
   vidInit?: (
@@ -185,7 +190,8 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     null;
   gameClientState.protocolId = game !== null ? game.protocol.id : "";
   gameClientState.assets = game !== null ? game.assets : NO_CLIENT_ASSETS;
-  gameClientState.agent = game !== null ? game.agent : NO_AGENT_GAME;
+  const agent = platform.agent ?? null;
+  gameClientState.agent = agent !== null ? agent : NO_AGENT_GAME;
   // Before renderer.init registers the cvar, so this is also its default
   r_nolerp_list.string = gameClientState.assets.noLerpModels.join(",");
   r_noshadow_list.string = gameClientState.assets.noShadowModels.join(",");

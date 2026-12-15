@@ -20,13 +20,11 @@ import {
   glWarpSetLoadmodel,
   rInitSky as rInitSkyWarp,
 } from "./warp.ts";
+import { aliasMakeDisplayLists } from "./frontend/alias_mesh.ts";
 import {
-  glMakeAliasModelDisplayLists as glMakeAliasModelDisplayListsMesh,
-} from "./mesh.ts";
-import {
-  glLoadSkelModel,
+  glLoadSkelModel as glLoadSkelModelMd5,
   modLoadMD5MeshModel as modLoadMD5MeshModelMd5,
-} from "./model/md5_mesh.ts";
+} from "./frontend/md5_mesh.ts";
 import { r_nolerp_list, r_noshadow_list } from "./frontend/refdef.ts";
 import { conPrintf } from "../console/print.ts";
 import {
@@ -47,10 +45,20 @@ import {
 import { modelState } from "../sim/model/model_state.ts";
 import type { AliasHdr, Model, MSurface, Texture } from "../sim/model/types.ts";
 import type { ModelUploader } from "../platform/ports/render_port.ts";
-import type { SceneResources } from "../platform/ports/scene_port.ts";
+import type {
+  PalettedDesc,
+  SceneResources,
+  TextureDesc,
+} from "../platform/ports/scene_port.ts";
 import type { QuakeTexture } from "./definitions.ts";
-import { rTexture, rTextureAdd, rTextureDispose } from "./texture_handles.ts";
-import { rMeshDispose } from "./mesh_handles.ts";
+import {
+  rTexture,
+  rTextureAdd,
+  rTextureDispose,
+  rTextureReplace,
+} from "./texture_handles.ts";
+import { rCreateAliasMesh, rMeshDispose } from "./mesh_handles.ts";
+import { glSkelCreateMesh } from "./skeleton_draw.ts";
 import {
   uploadOwn,
   uploadSpriteRGBA,
@@ -225,11 +233,12 @@ export function glSubdivideSurface(s: MSurface): void {
   glSubdivideSurfaceWarp(s);
 }
 
+// The front-end meshes an .mdl and gives this backend its streams
 export function glMakeAliasModelDisplayLists(
   mod: Model,
   hdr: AliasHdr,
 ): void {
-  glMakeAliasModelDisplayListsMesh(mod, hdr);
+  aliasMakeDisplayLists(threeResources, mod, hdr);
 }
 
 // md5_mesh.ts parses the rerelease's MD5 replacement and builds its GPU data
@@ -238,7 +247,12 @@ export function modLoadMD5MeshModel(
   meshText: string,
   animText: string | null,
 ): AliasHdr | null {
-  return modLoadMD5MeshModelMd5(mod, meshText, animText);
+  return modLoadMD5MeshModelMd5(threeResources, mod, meshText, animText);
+}
+
+// The renderer's part of an IQM: its mesh and skin (md5_mesh.ts)
+export function glLoadSkelModel(mod: Model, hdr: AliasHdr): void {
+  glLoadSkelModelMd5(threeResources, mod, hdr);
 }
 
 export function rInitSky(tx: Texture): void {
@@ -394,8 +408,8 @@ export function glLoadExternalTexture(
  * <model>_<skinnum> (progs/player.mdl_0), with name_glow, else name_luma, as
  * the fullbright layer. As in QSS, only single skins are looked for, not skin
  * groups. Not ported: QSS's gl_load24bit cvar (default 1), and the _pants and
- * _shirt layers. rTranslatePlayerSkin builds a coloured player's skin from
- * the 8-bit texels, so that keeps the original skin.
+ * _shirt layers. The front-end builds a coloured player's skin from the
+ * 8-bit texels (frontend/player_skin.ts), so that keeps the original skin.
  */
 export function glLoadExternalSkin(handle: number, name: string): void {
   const base = imageFindExternal(name);
@@ -555,6 +569,30 @@ function glCreateRGBA(
   return texture;
 }
 
+function textureFrom(desc: TextureDesc): QuakeTexture {
+  return glCreateRGBA(
+    desc.name,
+    desc.width,
+    desc.height,
+    desc.pixels,
+    desc.mipmap,
+  );
+}
+
+function palettedFrom(desc: PalettedDesc): QuakeTexture {
+  return glLoadTexture(
+    desc.name,
+    desc.width,
+    desc.height,
+    desc.pixels,
+    desc.mipmap,
+    desc.alpha,
+    desc.splitFullbright,
+    desc.keepBase,
+    desc.fence,
+  );
+}
+
 /**
  * The three.js backend's SceneResources (scene_tables.ts threeScene.resources).
  * The uploader below loads its paletted and sprite textures through it
@@ -562,31 +600,19 @@ function glCreateRGBA(
  * loaded); its alias hooks give a header its mesh (mesh_handles.ts).
  */
 export const threeResources: SceneResources = {
-  createTexture: (desc) =>
-    rTextureAdd(
-      glCreateRGBA(
-        desc.name,
-        desc.width,
-        desc.height,
-        desc.pixels,
-        desc.mipmap,
-      ),
+  createTexture: (desc) => rTextureAdd(textureFrom(desc)),
+  createPalettedTexture: (desc) => rTextureAdd(palettedFrom(desc)),
+  // a freed handle frees the texture again: its pixels have nowhere to go
+  replaceTexture: (handle, desc) =>
+    void rTextureReplace(
+      handle,
+      "splitFullbright" in desc ? palettedFrom(desc) : textureFrom(desc),
     ),
-  createPalettedTexture: (desc) =>
-    rTextureAdd(glLoadTexture(
-      desc.name,
-      desc.width,
-      desc.height,
-      desc.pixels,
-      desc.mipmap,
-      desc.alpha,
-      desc.splitFullbright,
-      desc.keepBase,
-      desc.fence,
-    )),
   loadExternalTexture: glLoadExternalTexture,
   loadExternalSkin: glLoadExternalSkin,
   disposeTexture: rTextureDispose,
+  createAliasMesh: (desc) =>
+    desc.kind === "mdl" ? rCreateAliasMesh(desc) : glSkelCreateMesh(desc),
   disposeMesh: rMeshDispose,
 };
 

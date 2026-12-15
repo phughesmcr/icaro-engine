@@ -55,7 +55,7 @@ import { autosaveInstall, hostCheckAutosave } from "../server/autosave.ts";
 import { svDropClient } from "../server/client_drop.ts";
 import { svMainInstall } from "../server/server_init.ts";
 import { svReserveSignonSpace } from "../server/signon_buffer.ts";
-import { svUnlinkEdict } from "../server/world.ts";
+import { svUnlinkEdict } from "../sim/world.ts";
 import { edictInstall } from "../vm/edict.ts";
 import { progsInstall } from "../vm/progs.ts";
 import { defaultModelCache } from "../sim/model/known.ts";
@@ -119,6 +119,7 @@ import {
 } from "../host/startup.ts";
 import { hostError, hostShutdownServer } from "../host/abort.ts";
 import { bspExternalInstall } from "../sim/model/bsp_external.ts";
+import { wireWorldCalls } from "./world.ts";
 
 /** The port members and drivers only a realm with a client provides. */
 export type ClientPorts =
@@ -164,6 +165,7 @@ const localServerName = {
  */
 export function wireServerCalls(): void {
   comSetHostError(hostError);
+  wireWorldCalls();
   progsInstall({ sv, svs, hostError });
   localServerInstall({ sv, svs });
   bspExternalInstall({ server: localServerName });

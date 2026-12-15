@@ -968,6 +968,9 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
     datagram: buf(),
     reliableDatagram: buf(),
     signon: buf(),
+    edicts: [0, 1, 2, 3].map((index) => ({ index })),
+    numEdicts: 4,
+    maxEdicts: 4,
   };
   serverState.sv = sv;
   server.svs.clients = clients;
@@ -1003,6 +1006,33 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
     write(7);
     call(82, [0, 0, 0], 1); // MULTICAST_PHS_U
     assertEqual(bytes(sv.datagram), "1,2,7", "unreliable, to all");
+
+    // QuakeC's multicast writes to a full unreliable buffer, as QSS does
+    // (GameMessages passes it over)
+    sv.datagram.cursize = sv.datagram.maxsize - 1;
+    clients[2].datagram.cursize = clients[2].datagram.maxsize - 1;
+    write(8, 9);
+    call(82, [0, 0, 0], 0); // MULTICAST_ALL_U
+    assertEqual(sv.datagram.overflowed, true, "the full datagram, written");
+    write(8, 9);
+    call(82, [0, 0, 0], 2); // MULTICAST_PVS_U
+    assertEqual(clients[2].datagram.overflowed, true, "a full client's");
+    // ONE_R: the client msg_entity names, entity 3 for slot 2
+    const savedGlobals = qcvm.prGlobalStruct;
+    try {
+      for (const c of clients) c.message = buf();
+      qcvm.prGlobalStruct = { msg_entity: 3 };
+      write(10);
+      call(82, [0, 0, 0], 7); // MULTICAST_ONE_R
+      assertEqual(bytes(clients[2].message), "10", "msg_entity's client");
+      assertEqual(clients[0].message.cursize, 0, "no other");
+      qcvm.prGlobalStruct = { msg_entity: 2 }; // slot 1, inactive
+      write(11);
+      call(82, [0, 0, 0], 6); // MULTICAST_ONE_U
+      assertEqual(clients[1].datagram.cursize, 0, "an inactive one");
+    } finally {
+      qcvm.prGlobalStruct = savedGlobals;
+    }
     sv.state = 0; // ss_loading: the signon
     write(4);
     call(82, [0, 0, 0], 8); // MULTICAST_INIT

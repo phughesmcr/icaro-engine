@@ -21,54 +21,32 @@ import type {
   Texture,
 } from "../sim/model/types.ts";
 import type { AliasMaterial } from "./materials.ts";
-import type { MD5Model } from "./model/md5_mesh.ts";
+import type { MD5Model } from "./frontend/md5_mesh.ts";
 import type { Node } from "three/webgpu";
+import { gl_max_size } from "./frontend/refdef.ts";
+export {
+  dLightStyleValue,
+  gl_flashblend,
+  gl_overbright,
+  mod_lightgrid,
+  r_dynamic,
+  r_novis,
+} from "./frontend/refdef.ts";
+
+// The front-end reads these (render/frontend/instances.ts); they live in
+// refdef.ts, which is core
+export {
+  r_drawentities,
+  r_drawviewmodel,
+  r_shadows,
+} from "./frontend/refdef.ts";
+// and these the player skins (render/frontend/player_skin.ts)
+export { gl_max_size, gl_nocolors, gl_playermip } from "./frontend/refdef.ts";
 
 // RENDERER-SIDE SHAPES
 //
-// Fields the renderer hangs on core objects. Core declares an empty slot for
-// them (render_port.ts EntitySlots: the port can't name three.js) and this
-// module fills it, so Entity reads as the renderer's type wherever this
-// module is in the program, and nothing in core imports three or
-// src/render/. Every field is optional: a plain Entity assigns to them.
-declare module "../platform/ports/render_port.ts" {
-  /**
-   * The per-entity meshes, geometry and materials the renderer caches on an
-   * Entity (mesh.ts, scene_passes.ts, brush_draw.ts, entity_alpha.ts).
-   * _clearEntityMeshCache (scene_passes.ts) resets them.
-   */
-  interface EntitySlots {
-    // mesh.ts rDrawAliasModel
-    _aliasMesh?:
-      | QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>
-      | null;
-    _aliasGeo?: THREE.BufferGeometry | null;
-    _aliasColorArray?: Float32Array | null;
-    _aliasPaliashdr?: AliasHdr | null;
-    _aliasPosenum?: number;
-    _aliasPose1?: number;
-    _aliasLerpMaterial?: AliasMaterial | null;
-    _playerMaterial?: AliasMaterial | null;
-    _playerSkinTexture?: QuakeTexture | null;
-    // mesh.ts glDrawAliasShadow
-    _aliasShadowMesh?: QuakeObject3D<THREE.Mesh> | null;
-    _aliasShadowGeo?: THREE.BufferGeometry | null;
-    _aliasShadowPosArray?: Float32Array | null;
-    _aliasShadowVertCount?: number;
-    // scene_passes.ts rDrawViewModel: base material to its depth-hacked clone
-    _viewmodelMaterials?: Map<AliasMaterial, AliasMaterial> | null;
-    // scene_passes.ts rDrawSpriteModel
-    _spriteMesh?: QuakeObject3D<THREE.Mesh> | null;
-    // brush_draw.ts rDrawBrushModel
-    _brushGroup?: QuakeObject3D<THREE.Group> | null;
-    _brushGroupFrame?: number;
-    _brushAnimSurfaces?: BrushAnimSurface[] | null;
-    _brushLiquids?: BrushLiquid[] | null;
-    _brushSky?: BrushSky | null;
-    // entity_alpha.ts
-    _entalphaApplied?: boolean;
-  }
-}
+// What the renderer keeps for an entity is in its render key's record
+// (draw_cache.ts), not on the Entity, so nothing in core names three.js.
 
 /**
  * A texture the renderer built, behind a handle of core's (texture_handles.ts
@@ -93,7 +71,6 @@ export function asQuakeTexture(texture: THREE.Texture): QuakeTexture {
  */
 export type RenderAliasHeader = AliasHdr & {
   md5?: MD5Model | null;
-  posevertsCount?: number;
   _materialCache?:
     | Map<QuakeTexture | null, (AliasMaterial | null)[]>
     | null;
@@ -154,7 +131,7 @@ export interface BrushSky {
   pose: Float64Array;
 }
 
-/** Entity, with the renderer's cached fields (EntitySlots above). */
+/** The Entity the renderer draws. */
 export type RenderEntity = Entity;
 
 // GL DEFINITIONS AND STATE
@@ -168,9 +145,6 @@ export const BACKFACE_EPSILON = 0.01;
 // with the code that writes it, mostly scene_passes.ts and refdef.ts (rRefdef,
 // rOrigin, vpn, vright, vup).
 
-/** @see WinQuake/gl_rmain.c d_lightstylevalue */
-export const dLightStyleValue = new Int32Array(256);
-
 // CVARS (placeholder objects matching Cvar structure)
 
 export const r_norefresh: CvarDesc = {
@@ -178,21 +152,10 @@ export const r_norefresh: CvarDesc = {
   string: "0",
   value: 0,
 };
-export const r_drawentities: CvarDesc = {
-  name: "r_drawentities",
-  string: "1",
-  value: 1,
-};
 export const r_drawworld: CvarDesc = {
   name: "r_drawworld",
   string: "1",
   value: 1,
-};
-export const r_drawviewmodel: CvarDesc = {
-  name: "r_drawviewmodel",
-  string: "1",
-  value: 1,
-  flags: URL_SAFE,
 };
 export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
 /**
@@ -211,21 +174,7 @@ export const r_lightmap: CvarDesc = {
   string: "0",
   value: 0,
 };
-/**
- * FitzQuake's overbright lighting (QuakeSpasm gl_rmain.c, registered in
- * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
- * above GLQuake's 128-sample clamp survives, and doubles them in the world
- * shader (lightmap.ts). gl_overbright_models doubles alias model light
- * (scene_passes.ts rSetupAliasLighting, mesh.ts). Both default to 1 and are
- * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
- * gl_overbright_models and always overbrights the world.
- */
-export const gl_overbright: CvarDesc = {
-  name: "gl_overbright",
-  string: "1",
-  value: 1,
-  archive: true,
-};
+/** FitzQuake's gl_overbright_models (frontend/refdef.ts has gl_overbright and the doc for both). */
 export const gl_overbright_models: CvarDesc = {
   name: "gl_overbright_models",
   string: "1",
@@ -245,13 +194,6 @@ export const gl_fullbrights: CvarDesc = {
   value: 1,
   archive: true,
 };
-export const r_shadows: CvarDesc = {
-  name: "r_shadows",
-  string: "0",
-  value: 0,
-  archive: true,
-  flags: URL_SAFE,
-};
 export const r_mirroralpha: CvarDesc = {
   name: "r_mirroralpha",
   string: "1",
@@ -264,19 +206,6 @@ export const r_wateralpha: CvarDesc = {
   value: 1,
   archive: true,
   flags: URL_SAFE,
-};
-export const r_dynamic: CvarDesc = {
-  name: "r_dynamic",
-  string: "1",
-  value: 1,
-  archive: true, // QuakeSpasm gl_rmain.c (CVAR_ARCHIVE)
-  flags: URL_SAFE,
-};
-export const r_novis: CvarDesc = {
-  name: "r_novis",
-  string: "0",
-  value: 0,
-  archive: true,
 };
 
 /**
@@ -337,61 +266,15 @@ export const gl_reporttjunctions: CvarDesc = {
   string: "0",
   value: 0,
 };
-/**
- * Light entities from the map's BSPX light grid, when it has one.
- * @see Quakespasm-Spiked Quake/gl_model.c mod_lightgrid
- */
-export const mod_lightgrid: CvarDesc = {
-  name: "mod_lightgrid",
-  string: "1",
-  value: 1,
-};
 
-/**
- * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
- * lights to the lightmaps. 1 draws GLQuake's additive coronas instead
- * (dynamic_light.ts rRenderDlights) and leaves the world unlit, as GLQuake, whose
- * default is 1, does. Archived as in QuakeSpasm.
- */
-export const gl_flashblend: CvarDesc = {
-  name: "gl_flashblend",
-  string: "0",
-  value: 0,
-  archive: true,
-  flags: URL_SAFE,
-};
-export const gl_nocolors: CvarDesc = {
-  name: "gl_nocolors",
-  string: "0",
-  value: 0,
-  flags: URL_SAFE,
-};
 export const gl_doubleeyes: CvarDesc = {
   name: "gl_doubleeys",
   string: "1",
   value: 1,
   flags: URL_SAFE,
 };
-/**
- * gl_max_size defaults to 0 (no cap) as in QuakeSpasm and Ironwail, not id's
- * 1024, which downsizes larger textures. Deliberate deviation from
- * WinQuake/gl_draw.c.
- * @see QuakeSpasm Quake/gl_texmgr.c gl_max_size
- */
-export const gl_max_size: CvarDesc = {
-  name: "gl_max_size",
-  string: "0",
-  value: 0,
-  flags: URL_SAFE,
-};
 export const gl_picmip: CvarDesc = {
   name: "gl_picmip",
-  string: "0",
-  value: 0,
-  flags: URL_SAFE,
-};
-export const gl_playermip: CvarDesc = {
-  name: "gl_playermip",
   string: "0",
   value: 0,
   flags: URL_SAFE,

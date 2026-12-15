@@ -1,0 +1,784 @@
+// Origin: WinQuake/gl_rmain.c; WinQuake/r_sprite.c; QuakeSpasm Quake/r_alias.c; Quakespasm-Spiked Quake/r_alias.c
+// The instance table's producer (docs/design/stage-6-contracts.md, Tables
+// written each view; stage 6 PR 4a). Each pass the backend calls the fills
+// where it drew from cl.visedicts before; they decide which entities are
+// drawn, work out the alias lerp and the sprite frame and axes, give each
+// entity its render key, and write one row per entity. The backend draws the
+// rows. Until the skins, lighting and alpha move, it also reads the row's
+// entity (instanceEntity) for those.
+
+import {
+  INSTANCE_ALIAS,
+  INSTANCE_BRUSH,
+  INSTANCE_DECAL,
+  INSTANCE_GUN,
+  INSTANCE_MIRROR_ONLY,
+  INSTANCE_SHADOW,
+  INSTANCE_SKELETAL,
+  INSTANCE_SPRITE,
+  INSTANCE_VIEWMODEL,
+  type InstanceTable,
+} from "../../platform/ports/scene_port.ts";
+import type { RenderFrame } from "../../platform/ports/render_port.ts";
+import type { Entity } from "../../sim/entity_types.ts";
+import {
+  EFLAGS_EXTERIORMODEL,
+  EFLAGS_VIEWMODEL,
+  ENTALPHA_ZERO,
+  entScaleDecode,
+  LERP_EXPLICIT,
+  LERP_FINISH,
+  LERP_MOVESTEP,
+  LERP_RESETANIM,
+  LERP_RESETANIM2,
+  LERP_RESETMOVE,
+  MAX_VISEDICTS,
+} from "../../sim/limits.ts";
+import {
+  type AliasHdr,
+  mod_alias,
+  mod_brush,
+  MOD_NOLERP,
+  MOD_NOSHADOW,
+  mod_sprite,
+  type MSprite,
+  type MSpriteFrame,
+  type MSpriteGroup,
+  SPR_FACING_UPRIGHT,
+  SPR_ORIENTED,
+  SPR_SINGLE,
+  SPR_VP_PARALLEL,
+  SPR_VP_PARALLEL_ORIENTED,
+  SPR_VP_PARALLEL_UPRIGHT,
+} from "../../sim/model/types.ts";
+import {
+  modEnhancedAliasHeader,
+  modSetExtraFlags,
+} from "../../sim/model/alias.ts";
+import { skelExplicitPose } from "../../sim/model/skeleton.ts";
+import { aliasSkinHandle } from "./player_skin.ts";
+import { conDPrintf, conPrintf } from "../../console/print.ts";
+import {
+  angleVectors,
+  clamp,
+  M_PI,
+  vectorCompare,
+  vectorCopy,
+  vectorNormalize,
+  vectorSubtract,
+} from "../../sim/mathlib.ts";
+import {
+  r_drawentities,
+  r_drawviewmodel,
+  r_lerpmodels,
+  r_lerpmove,
+  r_nolerp_list,
+  r_noshadow_list,
+  r_shadows,
+  rOrigin,
+  vpn,
+  vright,
+  vup,
+} from "./refdef.ts";
+
+/** MAX_VISEDICTS + 2 rows: the weapon and the mirror's body. */
+export const INSTANCE_CAPACITY = MAX_VISEDICTS + 2;
+
+/** An instance table of `rows` rows: the backend's, or a test's. */
+export function newInstanceTable(rows: number): InstanceTable {
+  return {
+    count: 0,
+    kind: new Uint8Array(rows),
+    flags: new Uint8Array(rows),
+    key: new Int32Array(rows),
+    label: new Int32Array(rows),
+    mesh: new Int32Array(rows),
+    skin: new Int32Array(rows),
+    firstSurface: new Int32Array(rows),
+    surfaceCount: new Int32Array(rows),
+    origin: new Float32Array(rows * 3),
+    angles: new Float32Array(rows * 3),
+    scale: new Float32Array(rows),
+    pose1: new Int32Array(rows),
+    pose2: new Int32Array(rows),
+    blend: new Float64Array(rows),
+    right: new Float32Array(rows * 3),
+    up: new Float32Array(rows * 3),
+    extents: new Float32Array(rows * 4),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Alias lerp
+
+/**
+ * FitzQuake/QuakeSpasm (r_alias.c): what R_SetupAliasFrame and
+ * R_SetupEntityTransform work out for one draw of one entity.
+ * @see QuakeSpasm Quake/r_alias.c lerpdata_t
+ */
+export class LerpData {
+  declare pose1: number;
+  declare pose2: number;
+  declare blend: number;
+  declare origin: Float32Array;
+  declare angles: Float32Array;
+
+  constructor() {
+    this.pose1 = 0;
+    this.pose2 = 0;
+    this.blend = 0;
+    this.origin = new Float32Array(3);
+    this.angles = new Float32Array(3);
+  }
+}
+
+// aliasSetupFrame -- johnfitz -- rewritten to support lerping
+//
+// Ported from: QuakeSpasm r_alias.c. Deliberate deviation for r_lerpmodels
+// (id's R_SetupAliasFrame picks one pose and draws it): blend from the
+// previous pose to the new one over the frame's interval, 0.1 s for a
+// single-pose frame. With r_lerpmodels 0, pose1 = pose2 = id's pose, and
+// blend is 1. QS takes currententity and cl.time; this takes both.
+/** @see QuakeSpasm Quake/r_alias.c R_SetupAliasFrame */
+export function aliasSetupFrame(
+  e: Entity,
+  paliashdr: AliasHdr,
+  frame: number,
+  time: number,
+  lerpdata: LerpData,
+): void {
+  if (frame >= paliashdr.numframes || frame < 0) {
+    conDPrintf(
+      "R_AliasSetupFrame: no such frame " + frame + " for '" +
+        (e.model != null ? e.model.name : "") + "'\n",
+    );
+    frame = 0;
+  }
+
+  // A pose of a frame at an animation time in seconds, for an entity a CSQC
+  // program drew with explicit frames. Deviation: the second frame's group
+  // length is its own (QSS takes the first frame's).
+  if ((e.lerpflags & LERP_EXPLICIT) !== 0) {
+    lerpdata.pose1 = skelExplicitPose(paliashdr, frame, e.frame1time);
+    lerpdata.pose2 = skelExplicitPose(paliashdr, e.frame2, e.frame2time);
+    lerpdata.blend = e.lerpfrac;
+    return;
+  }
+
+  let posenum: number;
+  let numposes: number;
+  const frameInfo = paliashdr.frames != null ?
+    paliashdr.frames[frame] :
+    undefined;
+  if (frameInfo != null) {
+    posenum = frameInfo.firstpose;
+    numposes = frameInfo.numposes;
+  } else {
+    posenum = frame;
+    numposes = 1;
+  }
+
+  if (numposes > 1) {
+    e.lerptime = frameInfo!.interval; // numposes > 1 came from frameInfo
+    posenum += ((time / e.lerptime) | 0) % numposes;
+  } else {
+    e.lerptime = 0.1;
+  }
+
+  if (posenum >= paliashdr.numposes) {
+    posenum = 0;
+  }
+
+  // Not in QS: something that sets e.model directly (view.ts, temp_entities.ts)
+  // doesn't set LERP_RESETANIM, and the stored poses would index the old
+  // model. Don't lerp across a model change, as QS's model-change sites do.
+  if (e._lerphdr !== paliashdr) {
+    e._lerphdr = paliashdr;
+    e.lerpflags |= LERP_RESETANIM;
+  }
+
+  if ((e.lerpflags & LERP_RESETANIM) !== 0) {
+    //kill any lerp in progress
+    e.lerpstart = 0;
+    e.previouspose = posenum;
+    e.currentpose = posenum;
+    e.lerpflags &= ~LERP_RESETANIM;
+  } else if (e.currentpose !== posenum) {
+    // pose changed, start new lerp
+    if ((e.lerpflags & LERP_RESETANIM2) !== 0) {
+      //defer lerping one more time
+      e.lerpstart = 0;
+      e.previouspose = posenum;
+      e.currentpose = posenum;
+      e.lerpflags &= ~LERP_RESETANIM2;
+    } else {
+      e.lerpstart = time;
+      e.previouspose = e.currentpose;
+      e.currentpose = posenum;
+    }
+  }
+
+  // QS sets MOD_NOLERP from a cvar callback when r_nolerp_list changes
+  const model = e.model!; // C: currententity->model, never NULL when drawn
+  if (
+    model.extraFlagsList !== r_nolerp_list.string ||
+    model.extraNoShadowList !== r_noshadow_list.string
+  ) {
+    modSetExtraFlags(model);
+  }
+
+  //set up values
+  if (
+    r_lerpmodels.value !== 0 &&
+    !((model.flags & MOD_NOLERP) !== 0 && r_lerpmodels.value !== 2)
+  ) {
+    if ((e.lerpflags & LERP_FINISH) !== 0 && numposes === 1) {
+      lerpdata.blend = clamp(
+        (time - e.lerpstart) / (e.lerpfinish - e.lerpstart),
+        0.0,
+        1.0,
+      );
+    } else {
+      lerpdata.blend = clamp((time - e.lerpstart) / e.lerptime, 0.0, 1.0);
+    }
+    if (lerpdata.blend === 1.0) {
+      e.previouspose = e.currentpose;
+    }
+    lerpdata.pose1 = e.previouspose;
+    lerpdata.pose2 = e.currentpose;
+  } else {
+    //don't lerp
+    lerpdata.blend = 1;
+    lerpdata.pose1 = posenum;
+    lerpdata.pose2 = posenum;
+  }
+}
+
+// aliasSetupTransform -- johnfitz -- set up transform part of lerpdata
+//
+// Ported from: QuakeSpasm r_alias.c. Deliberate deviation for r_lerpmove:
+// a MOVETYPE_STEP entity (LERP_MOVESTEP) slides from its last position to
+// the new one over 0.1 s instead of jumping at each think. As in QS, the
+// slide ends at lerpfinish instead when the server sends one (LERP_FINISH:
+// a think interval other than 0.1 s; ICARO_EXT_LERPFINISH, or U_LERPFINISH
+// in 666 and 999 demos). `gun` is e === cl.viewent, which never slides.
+/** @see QuakeSpasm Quake/r_alias.c R_SetupEntityTransform */
+export function aliasSetupTransform(
+  e: Entity,
+  time: number,
+  gun: boolean,
+  lerpdata: LerpData,
+): void {
+  // if LERP_RESETMOVE, kill any lerps in progress
+  if ((e.lerpflags & LERP_RESETMOVE) !== 0) {
+    e.movelerpstart = 0;
+    vectorCopy(e.origin, e.previousorigin);
+    vectorCopy(e.origin, e.currentorigin);
+    vectorCopy(e.angles, e.previousangles);
+    vectorCopy(e.angles, e.currentangles);
+    e.lerpflags &= ~LERP_RESETMOVE;
+  } else if (
+    !vectorCompare(e.origin, e.currentorigin) ||
+    !vectorCompare(e.angles, e.currentangles)
+  ) {
+    // origin/angles changed, start new lerp
+    e.movelerpstart = time;
+    vectorCopy(e.currentorigin, e.previousorigin);
+    vectorCopy(e.origin, e.currentorigin);
+    vectorCopy(e.currentangles, e.previousangles);
+    vectorCopy(e.angles, e.currentangles);
+  }
+
+  //set up values
+  if (
+    r_lerpmove.value !== 0 && gun === false &&
+    (e.lerpflags & LERP_MOVESTEP) !== 0
+  ) {
+    let blend: number;
+    if ((e.lerpflags & LERP_FINISH) !== 0) {
+      blend = clamp(
+        (time - e.movelerpstart) / (e.lerpfinish - e.movelerpstart),
+        0.0,
+        1.0,
+      );
+    } else {
+      blend = clamp((time - e.movelerpstart) / 0.1, 0.0, 1.0);
+    }
+
+    //translation
+    for (let i = 0; i < 3; i++) {
+      lerpdata.origin[i] = e.previousorigin[i] +
+        (e.currentorigin[i] - e.previousorigin[i]) * blend;
+    }
+
+    //rotation
+    for (let i = 0; i < 3; i++) {
+      let d = e.currentangles[i] - e.previousangles[i];
+      if (d > 180) d -= 360;
+      if (d < -180) d += 360;
+      lerpdata.angles[i] = e.previousangles[i] + d * blend;
+    }
+  } else {
+    //don't lerp
+    vectorCopy(e.origin, lerpdata.origin);
+    vectorCopy(e.angles, lerpdata.angles);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sprites
+
+/**
+ * The frame a sprite entity shows at `time` (cl.time).
+ * @see WinQuake/gl_rmain.c R_GetSpriteFrame
+ */
+export function spriteFrame(e: Entity, time: number): MSpriteFrame {
+  // model is not null: the fill checks it; C reads cache.data as msprite_t *
+  const psprite = e.model!.cache.data as MSprite;
+  let frame = e.frame;
+
+  if (frame >= psprite.numframes || frame < 0) {
+    conPrintf("R_DrawSprite: no such frame " + frame + "\n");
+    frame = 0;
+  }
+
+  if (psprite.frames[frame].type === SPR_SINGLE) {
+    // C: frameptr is an mspriteframe_t * for a single frame
+    return psprite.frames[frame].frameptr as MSpriteFrame;
+  }
+  // C casts frameptr to mspritegroup_t *
+  const pspritegroup = psprite.frames[frame].frameptr as MSpriteGroup;
+  // intervals is not null: modLoadSpriteGroup fills it
+  const pintervals = pspritegroup.intervals!;
+  const numframes = pspritegroup.numframes;
+  const fullinterval = pintervals[numframes - 1];
+
+  const t = time + e.syncbase;
+
+  // when loading in modLoadSpriteGroup, we guaranteed all interval values
+  // are positive, so we don't have to worry about division by 0
+  const targettime = t - ((t / fullinterval) | 0) * fullinterval;
+
+  let i;
+  for (i = 0; i < (numframes - 1); i++) {
+    if (pintervals[i] > targettime) {
+      break;
+    }
+  }
+
+  return pspritegroup.frames[i];
+}
+
+// Scratch axis for spriteAxes
+const _spriteVForward = new Float32Array(3);
+
+/**
+ * Sets up and right for a sprite of the given type and returns true, or
+ * returns false if the sprite isn't drawn this frame.
+ *
+ * id's GLQuake R_DrawSpriteModel handles only SPR_ORIENTED and draws every
+ * other type parallel to the view plane. The five types below are id's own,
+ * from WinQuake/r_sprite.c R_DrawSprite (the software renderer), which
+ * QuakeSpasm and Ironwail also port. Like the software renderer, the two
+ * upright types aren't drawn when the view is within 1 degree of straight up
+ * or down. Deliberate deviation: an unknown type is skipped, as in QuakeSpasm,
+ * rather than a sysError.
+ * @see WinQuake/r_sprite.c R_DrawSprite
+ */
+export function spriteAxes(
+  type: number,
+  e: Entity,
+  up: Float32Array,
+  right: Float32Array,
+): boolean {
+  switch (type) {
+    case SPR_FACING_UPRIGHT: {
+      // vup straight up in worldspace, vright perpendicular to the
+      // line from the viewer to the sprite
+      const tvec = _spriteVForward;
+      vectorSubtract(e.origin, rOrigin, tvec);
+      vectorNormalize(tvec);
+      const dot = tvec[2];
+      if ((dot > 0.999848) || (dot < -0.999848)) { // cos(1 degree) = 0.999848
+        return false;
+      }
+      up[0] = 0;
+      up[1] = 0;
+      up[2] = 1;
+      right[0] = tvec[1];
+      right[1] = -tvec[0];
+      right[2] = 0;
+      vectorNormalize(right);
+      return true;
+    }
+
+    case SPR_VP_PARALLEL:
+      vectorCopy(vup, up);
+      vectorCopy(vright, right);
+      return true;
+
+    case SPR_VP_PARALLEL_UPRIGHT: {
+      // vup straight up in worldspace, vright parallel to the viewplane
+      const dot = vpn[2];
+      if ((dot > 0.999848) || (dot < -0.999848)) { // cos(1 degree) = 0.999848
+        return false;
+      }
+      up[0] = 0;
+      up[1] = 0;
+      up[2] = 1;
+      right[0] = vpn[1];
+      right[1] = -vpn[0];
+      right[2] = 0;
+      vectorNormalize(right);
+      return true;
+    }
+
+    case SPR_ORIENTED:
+      // the sprite's world orientation (bullet marks on walls)
+      angleVectors(e.angles, _spriteVForward, right, up);
+      return true;
+
+    case SPR_VP_PARALLEL_ORIENTED: {
+      // parallel to the viewplane, rotated by the entity's roll
+      const angle = e.angles[2] * (M_PI * 2 / 360); // ROLL
+      const sr = Math.sin(angle);
+      const cr = Math.cos(angle);
+      for (let i = 0; i < 3; i++) {
+        right[i] = vright[i] * cr + vup[i] * sr;
+        up[i] = vright[i] * -sr + vup[i] * cr;
+      }
+
+      return true;
+    }
+
+    default:
+      return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Render keys
+
+let _nextKey = 1;
+const _owners: Entity[] = [];
+
+/**
+ * The entity's render key, given the first time it is drawn in a map: dense
+ * from 1 and not reused until instancesNewMap.
+ */
+export function instanceKey(e: Entity): number {
+  // > 0, not !== 0: an entity-shaped object without the field gets one too
+  if (!(e.renderKey > 0)) {
+    e.renderKey = _nextKey++;
+    _owners.push(e);
+  }
+  return e.renderKey;
+}
+
+/**
+ * The entities given a key this map, in key order (owners[key - 1]). The
+ * backend drops their caches at a new map, before instancesNewMap.
+ */
+export function instanceOwners(): readonly Entity[] {
+  return _owners;
+}
+
+// The entity of each row of the table last filled, for what the backend
+// still reads from it (skins, lighting, alpha, brush surfaces)
+const _rowEntity: (Entity | null)[] = new Array(INSTANCE_CAPACITY).fill(null);
+
+/**
+ * A new map: every key is zeroed and numbering starts again at 1. Static
+ * entities keep their identity across maps, so their keys must go too. The
+ * rows' entities are let go, so the last map's entities aren't kept alive.
+ */
+export function instancesNewMap(): void {
+  for (let i = 0; i < _owners.length; i++) {
+    _owners[i].renderKey = 0;
+  }
+  _owners.length = 0;
+  _nextKey = 1;
+  _rowEntity.fill(null);
+}
+
+// ---------------------------------------------------------------------------
+// The fill
+
+/** The entity row `row` was written for. */
+export function instanceEntity(row: number): Entity {
+  return _rowEntity[row]!;
+}
+
+const _lerp = new LerpData();
+const _up = new Float32Array(3);
+const _right = new Float32Array(3);
+
+// Starts a row for e, or returns -1 when the table is full
+function beginRow(
+  t: InstanceTable,
+  e: Entity,
+  kind: number,
+  flags: number,
+): number {
+  const row = t.count;
+  if (row >= t.kind.length) return -1;
+  t.count = row + 1;
+  _rowEntity[row] = e;
+  t.kind[row] = kind;
+  t.flags[row] = flags;
+  t.key[row] = instanceKey(e);
+  t.label[row] = e._entityIndex !== undefined ? e._entityIndex : 0;
+  t.mesh[row] = -1;
+  t.skin[row] = -1;
+  t.firstSurface[row] = 0;
+  t.surfaceCount[row] = 0;
+  t.scale[row] = entScaleDecode(e.scale);
+  t.pose1[row] = 0;
+  t.pose2[row] = 0;
+  t.blend[row] = 1;
+  return row;
+}
+
+function writeVec3(out: Float32Array, row: number, v: ArrayLike<number>) {
+  out[row * 3] = v[0];
+  out[row * 3 + 1] = v[1];
+  out[row * 3 + 2] = v[2];
+}
+
+/**
+ * An alias entity's row: its lerp worked out now (the entity's lerp state
+ * moves on), or -1 when its header has nothing to draw or the table is full.
+ * @see WinQuake/gl_rmain.c R_DrawAliasModel
+ */
+function writeAlias(
+  t: InstanceTable,
+  e: Entity,
+  frame: RenderFrame,
+  flags: number,
+): number {
+  const model = e.model!;
+  // the .mdl, or its MD5 replacement (r_enhancedmodels)
+  const hdr = model.cache != null ? modEnhancedAliasHeader(model) : null;
+  if (hdr === null) return -1;
+  const row = instancesWriteAlias(
+    t,
+    e,
+    hdr,
+    frame.time,
+    e === frame.viewent,
+    flags,
+  );
+  if (row >= 0) t.skin[row] = aliasSkinHandle(e, hdr, frame.maxclients);
+  return row;
+}
+
+/**
+ * Appends the row of alias entity e drawn with header hdr at `time`; `gun`
+ * is e === cl.viewent. Returns the row, or -1 when the header has nothing to
+ * draw or the table is full (and then the lerp state doesn't move).
+ */
+export function instancesWriteAlias(
+  t: InstanceTable,
+  e: Entity,
+  hdr: AliasHdr,
+  time: number,
+  gun: boolean,
+  flags: number,
+): number {
+  if (hdr.posedata == null && hdr.md5 == null) return -1;
+  if (t.count >= t.kind.length) return -1;
+
+  aliasSetupFrame(e, hdr, e.frame, time, _lerp);
+  aliasSetupTransform(e, time, gun, _lerp);
+
+  if (gun) flags |= INSTANCE_GUN;
+  // r_shadows; aliasSetupFrame has refreshed MOD_NOSHADOW
+  if (
+    r_shadows.value !== 0 && (e.model!.flags & MOD_NOSHADOW) === 0 && !gun
+  ) {
+    flags |= INSTANCE_SHADOW;
+  }
+  const row = beginRow(
+    t,
+    e,
+    hdr.md5 != null ? INSTANCE_SKELETAL : INSTANCE_ALIAS,
+    flags,
+  );
+  t.mesh[row] = hdr.mesh;
+  writeVec3(t.origin, row, _lerp.origin);
+  writeVec3(t.angles, row, _lerp.angles);
+  t.pose1[row] = _lerp.pose1;
+  t.pose2[row] = _lerp.pose2;
+  // r_lerpmodels 0 draws pose2 whole
+  t.blend[row] = r_lerpmodels.value !== 0 ? _lerp.blend : 1.0;
+  return row;
+}
+
+function writeBrush(t: InstanceTable, e: Entity): void {
+  const row = beginRow(t, e, INSTANCE_BRUSH, 0);
+  if (row < 0) return;
+  const model = e.model!;
+  writeVec3(t.origin, row, e.origin);
+  writeVec3(t.angles, row, e.angles);
+  t.firstSurface[row] = model.firstmodelsurface;
+  t.surfaceCount[row] = model.nummodelsurfaces;
+}
+
+/** @see WinQuake/gl_rmain.c R_DrawSpriteModel */
+function writeSprite(t: InstanceTable, e: Entity, time: number): void {
+  // C reads cache.data as msprite_t *
+  const model = e.model!;
+  const psprite = model.cache != null ?
+    model.cache.data as MSprite | null :
+    null;
+  if (
+    psprite == null || psprite.frames == null || psprite.frames.length === 0
+  ) return;
+
+  const f = spriteFrame(e, time);
+  if (f == null) return;
+
+  if (spriteAxes(psprite.type, e, _up, _right) === false) return;
+
+  const row = beginRow(
+    t,
+    e,
+    INSTANCE_SPRITE,
+    psprite.type === SPR_ORIENTED ? INSTANCE_DECAL : 0,
+  );
+  if (row < 0) return;
+  // -1 until modLoadSpriteFrame loads it; the backend skips a row without one
+  t.skin[row] = f.glTextureNum;
+  writeVec3(t.origin, row, e.origin);
+  writeVec3(t.angles, row, e.angles);
+  writeVec3(t.right, row, _right);
+  writeVec3(t.up, row, _up);
+  t.extents[row * 4] = f.left;
+  t.extents[row * 4 + 1] = f.right;
+  t.extents[row * 4 + 2] = f.up;
+  t.extents[row * 4 + 3] = f.down;
+}
+
+/**
+ * The view's entities, from the start of the table: alias and brush entities
+ * in visedict order, then sprites (drawn separately because of alpha
+ * blending). Call after the world walk, which adds the static entities, and
+ * after the view's vectors are set.
+ * @see WinQuake/gl_rmain.c R_DrawEntitiesOnList
+ */
+export function instancesFillEntities(
+  t: InstanceTable,
+  frame: RenderFrame | null,
+): void {
+  t.count = 0;
+  if (r_drawentities.value === 0) return;
+  if (frame === null) return;
+  const visedicts = frame.visedicts;
+  const numvisedicts = frame.numvisedicts;
+
+  // first pass: alias and brush models
+  for (let i = 0; i < numvisedicts; i++) {
+    const ent = visedicts[i];
+    if (ent == null || ent.model == null) continue;
+
+    // drawn with the weapon model (instancesAddViewModels), or only in the
+    // player's own view from outside (never drawn: QSS draws them in the
+    // chase camera's only)
+    if ((ent.eflags & (EFLAGS_VIEWMODEL | EFLAGS_EXTERIORMODEL)) !== 0) {
+      continue;
+    }
+
+    // Ironwail R_SortEntities: entities at ENTALPHA_ZERO are not drawn
+    if (ent.alpha === ENTALPHA_ZERO) continue;
+
+    switch (ent.model.type) {
+      case mod_alias:
+        writeAlias(t, ent, frame, 0);
+        break;
+      case mod_brush:
+        writeBrush(t, ent);
+        break;
+      default:
+        break;
+    }
+  }
+
+  // second pass: sprites
+  for (let i = 0; i < numvisedicts; i++) {
+    const ent = visedicts[i];
+    if (ent == null || ent.model == null) continue;
+    if (ent.alpha === ENTALPHA_ZERO) continue;
+    if (ent.model.type === mod_sprite) writeSprite(t, ent, frame.time);
+  }
+}
+
+// A weapon model's row. Only alias models are drawn as one (rDrawAliasModel
+// drew nothing for another kind).
+function addViewModel(t: InstanceTable, e: Entity, frame: RenderFrame): void {
+  // Ironwail r_alias.c R_DrawAliasModel: "if (entalpha == 0) return;"
+  if (e.alpha === ENTALPHA_ZERO) return;
+  if (e.model!.type !== mod_alias) return;
+  writeAlias(t, e, frame, INSTANCE_VIEWMODEL);
+}
+
+/**
+ * Appends the weapon models, drawn in front of the world: a CSQC program's
+ * RF_VIEWMODEL entities, then cl.viewent when the client draws it. Returns
+ * the first row added (the table's count when none is).
+ * @see WinQuake/gl_rmain.c R_DrawViewModel
+ */
+export function instancesAddViewModels(
+  t: InstanceTable,
+  frame: RenderFrame | null,
+): number {
+  const first = t.count;
+  if (r_drawviewmodel.value === 0) return first;
+  if (r_drawentities.value === 0) return first;
+  if (frame === null) return first;
+
+  // The program decides what it adds, so drawviewmodel does not hide them
+  for (let i = 0; i < frame.numvisedicts; i++) {
+    const ent = frame.visedicts[i];
+    if (
+      ent !== null && ent.model !== null &&
+      (ent.eflags & EFLAGS_VIEWMODEL) !== 0
+    ) {
+      addViewModel(t, ent, frame);
+    }
+  }
+
+  // Decision 7: the client decides (vRenderView: !chase_active, no
+  // IT_INVISIBILITY, STAT_HEALTH > 0), as C reads cl.items and cl.stats here.
+  if (frame.drawviewmodel === false) return first;
+
+  const e = frame.viewent; // Ironwail R_DrawViewModel: &cl.viewent
+  if (e == null || e.model == null) return first;
+  addViewModel(t, e, frame);
+  return first;
+}
+
+/**
+ * The player's own body, for the mirror's reflected view, unless this view
+ * already drew it (the chase camera). gl_rmain.c R_Mirror adds
+ * cl_entities[cl.viewentity] to the entity list. Returns its row, or -1.
+ * @see WinQuake/gl_rmain.c R_Mirror
+ */
+export function instancesAddMirrorBody(
+  t: InstanceTable,
+  frame: RenderFrame | null,
+  entities: readonly Entity[] | null,
+): number {
+  if (r_drawentities.value === 0 || frame === null || entities === null) {
+    return -1;
+  }
+  const ent = entities[frame.viewentity];
+  if (ent == null || ent.model == null || ent.model.type !== mod_alias) {
+    return -1;
+  }
+  if (ent.renderKey !== 0) {
+    for (let row = 0; row < t.count; row++) {
+      if (t.key[row] === ent.renderKey) return -1;
+    }
+  }
+  return writeAlias(t, ent, frame, INSTANCE_MIRROR_ONLY);
+}

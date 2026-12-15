@@ -1,6 +1,9 @@
 // Origin: Ironwail Quake/gl_model.c; Ironwail Quake/r_alias.c
 // MD5 models, for compat with the rerelease and not doom3: MD5_*, MD5Anim_*,
-// modLoadMD5Skins, modLoadMD5MeshModel, and drawing them.
+// modLoadMD5Skins, modLoadMD5MeshModel, and the streams a skeletal model (an
+// MD5 or an IQM) is drawn from, given to the backend with
+// SceneResources.createAliasMesh (skelMakeMesh). No three.js: the backend's
+// half is skeleton_draw.ts.
 //
 // Not in WinQuake. The 2021 rerelease ships an .md5mesh and .md5anim beside
 // most .mdl files; Ironwail draws those instead when r_enhancedmodels is on.
@@ -21,9 +24,8 @@
 // - Skins are looked up as progs/<shader>_<skin>_<frame> like Ironwail, but
 //   only as .lmp (what the rerelease ships), not .png, .tga, .jpg or .pcx.
 
-import * as THREE from "three";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
-import { rAvertexNormals } from "../normal_dots.ts";
+import { rAvertexNormals } from "../../sim/model/normals.ts";
 import { comFindFile } from "../../fs/game_files.ts";
 import { vid } from "../../platform/vid_state.ts";
 import {
@@ -38,9 +40,7 @@ import {
 } from "../../sim/model/known.ts";
 import type { Model } from "../../sim/model/types.ts";
 import type { SkelModel } from "../../sim/model/skeleton.ts";
-import { glSkelPrepare } from "../skeleton_draw.ts";
-import type { RenderAliasHeader } from "../definitions.ts";
-import { type AliasMeshData, rAliasMeshNew, rMesh } from "../mesh_handles.ts";
+import type { SceneResources } from "../../platform/ports/scene_port.ts";
 
 // Ironwail iqmvert_t: weight[4], idx[4]
 const MD5_MAXINFLUENCES = 4;
@@ -52,18 +52,11 @@ const MD5_MAXINFLUENCES = 4;
  */
 export type MD5Model = SkelModel;
 
-/**
- * One pose's geometry template, shared by every entity drawing that pose
- * (glDrawAliasFrame for an .mdl, glDrawMD5Frame for an MD5).
- */
-export interface AliasPoseTemplate {
-  posAttr: THREE.BufferAttribute;
-  normalAttr: THREE.BufferAttribute;
-  uvAttr: THREE.BufferAttribute;
-  indexAttr: THREE.BufferAttribute;
-  lightnormalindices: ArrayLike<number>;
-  vertexCount: number;
-}
+/** What md5SkinPose skins: a skeletal model's bind pose, weights and poses. */
+export type SkelSkinStreams = Pick<
+  SkelModel,
+  "numverts" | "numjoints" | "xyz" | "normals" | "idx" | "weight" | "posedata"
+>;
 
 /** md5NewParser: the text and the tokenizer's position in it. */
 interface MD5Parser {
@@ -938,7 +931,7 @@ function comStripMD5Extension(name: string): string {
 // Math.fround after every add: the same values a Float32Array(12) accumulator
 // gives, without its loads and stores.
 export function md5SkinPose(
-  md5: MD5Model,
+  md5: SkelSkinStreams,
   posenum: number,
   out: Float32Array,
   outnormals: Float32Array | null,
@@ -1029,10 +1022,10 @@ export function md5NearestNormal(x: number, y: number, z: number): number {
 }
 
 /**
- * glAliasCullSphere (mesh.ts) for an MD5: one model-space sphere around
+ * aliasCullSphere (frontend/alias_mesh.ts) for an MD5: one model-space sphere around
  * every vertex of every pose.
  */
-export function md5CullSphere(mesh: AliasMeshData, md5: MD5Model): void {
+function skelCullSphere(md5: MD5Model, center: Float64Array): number {
   const stride = md5.numverts * 3;
   // every pose's skinned positions, so the radius pass does not skin again
   const all = new Float32Array(md5.numposes * stride);
@@ -1053,9 +1046,8 @@ export function md5CullSphere(mesh: AliasMeshData, md5: MD5Model): void {
   }
 
   if (minx > maxx) {
-    mesh.cullCenter.fill(0);
-    mesh.cullRadius = 0;
-    return;
+    center.fill(0);
+    return 0;
   }
 
   const cx = (minx + maxx) * 0.5,
@@ -1068,10 +1060,46 @@ export function md5CullSphere(mesh: AliasMeshData, md5: MD5Model): void {
     if (d > radiusSq) radiusSq = d;
   }
 
-  mesh.cullCenter[0] = cx;
-  mesh.cullCenter[1] = cy;
-  mesh.cullCenter[2] = cz;
-  mesh.cullRadius = Math.sqrt(radiusSq);
+  center[0] = cx;
+  center[1] = cy;
+  center[2] = cz;
+  return Math.sqrt(radiusSq);
+}
+
+/**
+ * Gives a skeletal header (an MD5 replacement's, an IQM's) its mesh: the
+ * front-end's streams, which the backend draws from (createAliasMesh). The
+ * triangles are turned round for three.js's counter-clockwise front faces, as
+ * an .mdl's are (frontend/alias_mesh.ts commandTriangles), into a copy.
+ * Returns the handle, which it also sets on the header.
+ */
+export function skelMakeMesh(resources: SceneResources, hdr: AliasHdr): number {
+  const skel = hdr.md5!; // the caller set it
+  const indexes = skel.indexes;
+  const turned = new Uint32Array(indexes.length);
+  for (let t = 0; t < indexes.length; t += 3) {
+    turned[t] = indexes[t];
+    turned[t + 1] = indexes[t + 2];
+    turned[t + 2] = indexes[t + 1];
+  }
+  const cullCenter = new Float64Array(3);
+  const cullRadius = skelCullSphere(skel, cullCenter);
+  hdr.mesh = resources.createAliasMesh({
+    kind: "skeletal",
+    numVerts: skel.numverts,
+    numPoses: skel.numposes,
+    numJoints: skel.numjoints,
+    indices: turned,
+    uv: skel.st,
+    position: skel.xyz,
+    normal: skel.normals,
+    joints: skel.idx,
+    weights: skel.weight,
+    poses: skel.posedata,
+    cullCenter,
+    cullRadius,
+  });
+  return hdr.mesh;
 }
 
 /**
@@ -1192,6 +1220,7 @@ function md5LoadLMP(
  * @see Ironwail Quake/gl_model.c Mod_LoadMD5MeshModel
  */
 export function modLoadMD5MeshModel(
+  resources: SceneResources,
   mod: Model,
   meshText: string,
   animText: string | null,
@@ -1208,7 +1237,7 @@ export function modLoadMD5MeshModel(
     return null;
   }
 
-  const hdr: RenderAliasHeader = new AliasHdr();
+  const hdr = new AliasHdr();
   hdr.md5 = md5;
   hdr.scale[0] = hdr.scale[1] = hdr.scale[2] = 1;
   hdr.numverts = md5.numverts;
@@ -1224,9 +1253,8 @@ export function modLoadMD5MeshModel(
     hdr.frames[j] = frame;
   }
 
-  md5CullSphere(rAliasMeshNew(hdr), md5);
+  skelMakeMesh(resources, hdr);
   modLoadMD5Skins(mod, hdr, md5.shader);
-  glSkelPrepare(hdr);
   if (md5.maxinfluences > MD5_MAXINFLUENCES) {
     // Ironwail's Con_DWarning (MD5_BakeInfluences); the port has no
     // Con_DWarning, so conDPrintf with its prefix
@@ -1248,10 +1276,13 @@ export function modLoadMD5MeshModel(
  * grey until it arrives.
  * @see FTEQW engine/common/com_mesh.c Mod_LoadInterQuakeModel
  */
-export function glLoadSkelModel(mod: Model, hdr: AliasHdr): void {
-  const rhdr = hdr as RenderAliasHeader;
-  const skel = rhdr.md5!; // iqm.ts sets it
-  md5CullSphere(rAliasMeshNew(rhdr), skel);
+export function glLoadSkelModel(
+  resources: SceneResources,
+  mod: Model,
+  hdr: AliasHdr,
+): void {
+  const skel = hdr.md5!; // iqm.ts sets it
+  skelMakeMesh(resources, hdr);
 
   const dot = skel.shader.lastIndexOf(".");
   const stem = dot > skel.shader.lastIndexOf("/") && dot > 0 ?
@@ -1269,68 +1300,15 @@ export function glLoadSkelModel(mod: Model, hdr: AliasHdr): void {
       false,
       true,
     );
-    const slots = rhdr.glTextureNum[0];
+    const slots = hdr.glTextureNum[0];
     slots[0] =
       slots[1] =
       slots[2] =
       slots[3] =
         grey;
-    rhdr.numskins = 1;
-    rhdr.skinwidth = 1;
-    rhdr.skinheight = 1;
+    hdr.numskins = 1;
+    hdr.skinwidth = 1;
+    hdr.skinheight = 1;
     modLoadExternalSkinHook(grey, stem);
   }
-
-  glSkelPrepare(rhdr);
-}
-
-/**
- * glDrawAliasFrame (mesh.ts) for an MD5: the template of one pose, made
- * the first time the pose is drawn and cached, so drawing allocates nothing.
- * Every pose shares the uvs and the index.
- */
-export function glDrawMD5Frame(
-  hdr: RenderAliasHeader,
-  posenum: number,
-): AliasPoseTemplate | null {
-  const md5 = hdr.md5!; // glDrawAliasFrame calls this for an MD5 header
-  if (posenum < 0 || posenum >= md5.numposes) return null;
-
-  const mesh = rMesh(hdr.mesh); // modLoadMD5MeshModel or glLoadSkelModel gave it
-  if (mesh === null) return null;
-  let cached = mesh.poses.get(posenum);
-  if (cached !== undefined) return cached;
-
-  if (mesh.indexAttr === null || mesh.uvAttr === null) {
-    // mesh.ts turns the .mdl's triangles round for Three's
-    // counter-clockwise front faces; the MD5's wind as the .mdl's
-    const indexes = md5.indexes;
-    const turned = md5.numverts > 65535 ?
-      new Uint32Array(indexes.length) :
-      new Uint16Array(indexes.length);
-    for (let t = 0; t < indexes.length; t += 3) {
-      turned[t] = indexes[t];
-      turned[t + 1] = indexes[t + 2];
-      turned[t + 2] = indexes[t + 1];
-    }
-
-    mesh.indexAttr = new THREE.BufferAttribute(turned, 1);
-    mesh.uvAttr = new THREE.BufferAttribute(md5.st, 2);
-  }
-
-  const positions = new Float32Array(md5.numverts * 3);
-  const normals = new Float32Array(md5.numverts * 3);
-  const lightnormalindices = new Uint8Array(md5.numverts);
-  md5SkinPose(md5, posenum, positions, normals, lightnormalindices);
-
-  cached = {
-    posAttr: new THREE.BufferAttribute(positions, 3),
-    normalAttr: new THREE.BufferAttribute(normals, 3),
-    uvAttr: mesh.uvAttr,
-    indexAttr: mesh.indexAttr,
-    lightnormalindices: lightnormalindices,
-    vertexCount: md5.numverts,
-  };
-  mesh.poses.set(posenum, cached);
-  return cached;
 }

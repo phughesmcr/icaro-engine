@@ -14,7 +14,7 @@ export default async function ({ open }) {
   const s = await open({ base: "icaro" });
   await s.map("start");
   await s.step(72, { buttons: "forward" });
-  return await s.eval(async (load) => {
+  return await s.serverEval(async (load) => {
     const { sv } = await load("src/server/state.ts");
     return { map: sv.name, edicts: sv.numEdicts };
   });
@@ -31,9 +31,11 @@ to where the task was typed; a URL or a network share is refused. The script
 runs with the runner's permissions: read, write, the data folder's variables and
 `--allow-run=deno`, no network.
 
-The same script runs in a browser, on either renderer. Its pages open with
-`?serverworker=0`, so the server runs on the page, where the dev functions and
-`eval` reach it:
+The server runs in a Worker, in the agent's entry with the dev functions added
+(`apps/headless/dev/server_worker_entry.ts`): `eval` runs beside the client and
+`serverEval` beside the server, and `dev` calls go where their state is.
+The same script runs in a browser, on either renderer (a `ref` from before the
+dev entry runs its server on the page):
 
 ```bash
 deno task dev-run --backend browser --renderer webgl "$TMPDIR/hub.js"
@@ -53,8 +55,10 @@ deno task dev-tour --base id1 --game ad --renderer webgpu ad_tears
 ```
 
 `tour.ts` loads each map named, or else every map of the content, turns once
-around over 72 tics, and prints each map's load time, errors and warnings. It
-exits with 1 if a map had an error, and with 2 for a bad command line.
+around over 72 tics, and prints each map's load time, errors and warnings. Then
+it changes level (`changelevel`) from the first map that loaded cleanly to the
+second. It exits with 1 if anything had an error, and with 2 for a bad command
+line.
 
 | Flag         | Meaning                                                  |
 | ------------ | -------------------------------------------------------- |
@@ -201,6 +205,7 @@ already running, which must be on this machine (`127.0.0.1`, `localhost` or
 | `step(tics, action?, o?)` | Tics of 1/72 s (0 to 4320) with `agentStep`'s action       |
 | `dev(module, fn, ...a)` | Calls an export of `apps/headless/dev/<module>.ts` in the engine    |
 | `eval(fn, arg?)`        | Runs `fn(load, arg)` in the engine                            |
+| `serverEval(fn, arg?)`  | `eval` where the server runs: in its Worker                   |
 | `shot(file)`            | Browser only: writes a PNG of the page; returns its path      |
 | `stats(file)`           | Browser only: its `{ width, height, luminance }`              |
 | `mark()`, `log(since?)` | The log's position; the `{ seq, kind, text }` entries from it |
@@ -221,7 +226,8 @@ the fields it wrote, read back, with the edict's `linked` and `alpha`;
 source, so it takes no closures: write
 it as an arrow or a `function`, and pass values as `arg`. `load(path)` imports
 an engine module by its path from the repository root, giving the running
-instances. Log kinds are `console`, `warn` and `error` (`console.error`,
+instances of its side: `eval` refuses `src/server/`, which only the Worker
+runs. Log kinds are `console`, `warn` and `error` (`console.error`,
 `trace`, a failed `assert` and uncaught errors). The browser adds `gpu` (WebGPU
 validation errors and warnings) and `http` (failed requests, which include
 probes that find nothing, such as the pak after the last one). It logs the
@@ -393,8 +399,8 @@ deno task dev-compare --ref origin/dev "$TMPDIR/capture.js"
 `compare.ts` runs one capture script on a commit and on the working tree, in
 browsers, on both renderers (`--renderer webgl` for one), and reports each shot.
 The commit is exported to a temporary folder (`checkout.js`) and served from
-there; no worktree is added and no baseline image is kept. The script's default
-export gets `{ open, side, renderer }`:
+there; no worktree is added and no baseline image is kept. The script's default export gets
+`{ open, side, renderer }`:
 
 ```js
 // $TMPDIR/capture.js

@@ -5,7 +5,7 @@ import { conPrintf } from "../../console/print.ts";
 import { comStripExtension } from "../../fs/path.ts";
 import { VERSION } from "../../sim/limits.ts";
 import { cbufAddText, cmdArgc, cmdArgv } from "../../console/cmd.ts";
-import { sv } from "../../server/state.ts";
+import { localServer } from "../local_server.ts";
 import {
   ca_connected,
   clientHostState,
@@ -106,8 +106,9 @@ export function hostModsF(): void {
  * @see QuakeSpasm Quake/host_cmd.c Host_Mapname_f
  */
 export function hostMapnameF(): void {
-  if (sv.active) {
-    conPrintf('"mapname" is "%s"\n', sv.name);
+  const server = localServer();
+  if (server.active) {
+    conPrintf('"mapname" is "%s"\n', server.name);
     return;
   }
 

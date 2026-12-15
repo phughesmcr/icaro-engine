@@ -17,7 +17,7 @@ import {
   svLinkEdict,
   svMove,
   svRecursiveHullCheck,
-} from "../../src/server/world.ts";
+} from "../../src/sim/world.ts";
 import { Trace } from "../../src/sim/trace.ts";
 import { World } from "../../src/sim/world_state.ts";
 import { OP_CALL0, OP_DONE } from "../../src/vm/opcodes.ts";

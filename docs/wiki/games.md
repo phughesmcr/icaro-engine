@@ -9,9 +9,21 @@ around it. Search paths are on [platform](platform.md), downloads on
 
 - `src/games/shared/` (what any Quake-format game uses), `src/games/quake/`,
   `src/games/icaro/`.
-- `src/game-api/game_module.ts` (the server half) and
-  `src/host/game_client.ts`.
-- `src/games/registry.ts`, `client_registry.ts`: the table of games.
+- `src/game-api/game_module.ts` (`GameManifest`, `GameModule`, the server half,
+  and `ClientGame`) and `src/host/game_client.ts`.
+- Each game is a `manifest.ts`, which every realm loads and which imports
+  nothing from `src/server/` (its name, protocol id, `default.cfg` and its
+  commands' names: Quake's `give`), and a `game.ts`, the server half (builtins,
+  the commands' server halves, room rules, the assets the server reads, and
+  `install`). A test in `tests/game-api/game_module_test.ts` holds the
+  manifests to that (stage 4 PR 12b).
+- `src/games/registry.ts`: `createGameRegistry`, which holds the games a
+  realm registers (`RegisteredGame`: manifest, server half, client half,
+  agent's data) and chooses one by the paks' `icaro-module.txt`; it imports no
+  game. `server_games.ts` registers the server halves, for the dedicated server
+  and the Worker (`serverGame`: the page's game when registered, else the
+  paks'); `client_registry.ts` registers both halves and the agent's data, for
+  the page and the headless host (`contentGame`, `fixedGame`). Stage 6 item 7.
 - Tests: `tests/games/`.
 
 ## Features
@@ -155,8 +167,9 @@ its own. The download itself wasn't rerun in a browser. (unchecked)
 
 ## Decisions
 
-- A game is still Quake-format: QuakeC, BSP maps, Quake's fields. TypeScript
-  game logic and other formats aren't planned.
+- A game is still Quake-format: QuakeC, BSP maps, Quake's fields. A game
+  module can add entities written in TypeScript alongside its QuakeC
+  ([stage 7](../design/stage-7-entity-store.md)); other formats aren't planned.
 - A game module is part of the engine's build, not loaded from a pak.
 - LibreQuake has no `lq1` directory; the browser selects it with
   `?base=librequake`.
@@ -165,6 +178,7 @@ its own. The download itself wasn't rerun in a browser. (unchecked)
 
 - `icaro-module.txt`: the first line of a pak's `icaro-module.txt` names the game module its content plays with (`chooseGame`, `src/games/registry.ts`). The first one in the search path wins; Icaro's base says `icaro`; content without one gets `quake`. Every entry point mounts its paks before it chooses. In the base's own `pak0.pak` the file also lifts the registered check for that base and the game directories on it (`comBaseIsOwnData`, `src/fs/game_files.ts`), a deliberate deviation from id's `common.c`. Never put it in `icaro/engine.pak`. `icaro` is a reserved game directory.
 - Server flags: `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`. Client flags are in [web](web.md).
+- TypeScript entities: `GameModule.install(api)` runs once per realm, from `svInit`, with the server's `EntityGame` (`src/server/entity_game.ts`). It registers spawn functions by classname and think and touch handlers by name (`src/vm/handlers.ts`); per-map state goes in `onMapStart`, which runs after the program loads and before the map's entities spawn. A QuakeC spawn function wins a shared classname, and a non-zero QuakeC `think` or `touch` wins over a TypeScript one, so content that sets the word takes over; `setThink` and `setTouch` zero it. A physics handler (`registerPhysics`, `setPhysics`) replaces the entity's movetype physics, a client's too, as QuakeC's `.customphysics` does; a non-zero `.customphysics` wins. A save writes a TypeScript entity's handlers as `"ts_think"`, `"ts_touch"` and `"ts_physics"` by name; a load of a name no handler has warns and leaves none. `api.messages` sends a game's own `svc_icaro_ext` messages, ids `0x8000` to `0xffff`, to the targets QuakeC's `multicast` takes; the client game reads them in `GameClient.message(id, length)`, and any other client skips them. Icaro's `trigger_ts_print` (`src/games/icaro/ts_entities.ts`) is the first: it centerprints its `message` to a client that touches it, then rearms 2 seconds later.
 
 
 [GAMEDEV](../../GAMEDEV.md) (making a game in a fork);

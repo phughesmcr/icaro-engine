@@ -54,14 +54,13 @@ import {
   sv_edgefriction,
   sv_friction,
   sv_maxspeed,
-  sv_maxvelocity,
   sv_stopspeed,
   sv_waterfriction,
   svFillMovevars,
   svMovefixMask,
   svPredictedWaterdrag,
 } from "./physics.ts";
-import { sv_gravity } from "../sim/phys_cvars.ts";
+import { sv_gravity, sv_maxvelocity } from "../sim/phys_cvars.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prParmKey } from "../vm/progdefs.ts";
 import { sv_altnoclip } from "./player.ts";
@@ -105,7 +104,7 @@ export function svSendServerinfo(client: Client): void {
   // hostInit and game_server.ts install one) the id is deliberately "": the
   // engine names no game, and a client expects "" only when it has none too.
   const game = svGame.module;
-  msgWriteString(client.message, game !== null ? game.protocolId : "");
+  msgWriteString(client.message, game !== null ? game.manifest.protocolId : "");
   msgWriteByte(client.message, 0); // required capability words: none in use
   // optional capability words: ICAP_OPT_LERPFINISH always, and
   // ICAP_OPT_ENTSCALE when the progs has "scale"

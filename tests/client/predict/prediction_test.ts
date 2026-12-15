@@ -37,12 +37,12 @@ import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
+  sv_gameplayfix_maxvelocitylength,
 } from "../../../src/sim/phys_cvars.ts";
 import {
   pm_bunnyspeedcap,
   sv_gameplayfix_creasevelocity,
   sv_gameplayfix_entityground,
-  sv_gameplayfix_maxvelocitylength,
 } from "../../../src/server/physics.ts";
 import {
   cl_nopred,
@@ -67,7 +67,6 @@ import {
   clResetPrediction,
   clRotateMoves,
   clRunPlayerPhysics,
-  clServerInStep,
   clSetPlayerInfo,
   clSetServerSequence,
   clSetServerState,
@@ -105,7 +104,6 @@ import {
 } from "../../../src/client/lerp.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.ts";
 import { setLocalServer } from "../../../src/host/local_server.ts";
-import { sv } from "../../../src/server/state.ts";
 import { msgBeginReading, msgReadAngle16 } from "../../../src/net/msg_read.ts";
 import { msgWriteAngle16 } from "../../../src/net/msg_write.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
@@ -1878,14 +1876,6 @@ Deno.test("a Worker room's host predicts its own move; single player doesn't", (
           `maxclients ${maxClients}: x ${clSimorg[0]}`,
         );
       });
-    }
-    // a server in this thread runs inside the client's frame
-    const was = sv.active;
-    sv.active = true;
-    try {
-      assertEqual(clServerInStep(), true);
-    } finally {
-      sv.active = was;
     }
   } finally {
     setLocalServer(null);

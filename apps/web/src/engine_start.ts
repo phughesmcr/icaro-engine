@@ -47,7 +47,6 @@ import {
   host_serverworker,
   type ServerWorker,
   serverWorkerStart,
-  serverWorkerWanted,
 } from "../../../src/host/server_worker_link.ts";
 import type { SWMount } from "../../../src/host/server_worker_protocol.ts";
 import { scrSetA11yHook } from "../../../src/ui/screen/center_print.ts";
@@ -119,6 +118,7 @@ import {
   agentRLStep,
   agentScreenRGBA,
   agentScreenshot,
+  agentServerLink,
   agentStep,
   agentTurnTo,
   agentUse,
@@ -159,6 +159,17 @@ interface EngineStartArgs {
   id1dir: string;
   /** the engine's command line */
   argv: string[];
+}
+
+/**
+ * ?agent's server Worker: server_worker.ts with the agent's probes. The
+ * literal URL is what the builds find.
+ */
+function agentServerWorkerCreate(): Worker {
+  return new Worker(
+    new URL("../../headless/agent/server_worker_entry.ts", import.meta.url),
+    { type: "module" },
+  );
 }
 
 /** The renderer, which vidInit has made by the time anything asks. */
@@ -397,7 +408,10 @@ export async function engineStart(
   // what the launcher fetched and this launch didn't use (another base)
   pakDropPrefetched();
   perfMeasure("paks", "paks-start");
-  const { game, clientGame } = contentGame.choose();
+  const chosen = contentGame.choose();
+  // The page still runs the server until stage 4 PR 11
+  const game = chosen.server;
+  if (game === null) throw new Error(chosen.manifest.name + " has no server");
 
   // Where a loose file in no pak is asked for: the game directories, then
   // id1's (each mounted with its loose files above its paks, as listed by
@@ -413,43 +427,38 @@ export async function engineStart(
   const musicDirs = [...gameDirs, id1dir];
   cdAudioSetTrackURLProvider((track) => cdAudioTrackURLs(track, musicDirs));
 
-  // docs/design/server-worker.md: host_serverworker 1 (or ?serverworker=1)
-  // runs the local server in a Worker that mounts what this page did.
-  // Registered here, the cvar has its saved value already.
+  // The local server runs in a Worker that mounts what this page did
+  // (docs/design/server-worker.md).
   cvarRegisterVariable(host_serverworker);
-  // The console prints only from hostInit on, so why the server stays on
-  // the page waits for it
+  const mounts: SWMount[] = [
+    { kind: "engine", url: COM_ENGINE_PAK_URL },
+    { kind: "sequence", url: id1dir + "/pak0.pak" },
+  ];
+  for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
+  const started = await serverWorkerStart({
+    baseURL: location.href,
+    argv: parms.argv,
+    game: game.manifest.name,
+    mounts,
+    userPaks: comUserPaks(),
+    userFiles: comUserFiles(),
+    looseDirs,
+  }, urlCfg.agent === null ? undefined : agentServerWorkerCreate);
+  // The console prints only from hostInit on, so why there is no local server
+  // waits for it
   let serverWorker: ServerWorker | null = null;
-  const wanted = serverWorkerWanted({
-    url: urlCfg.serverWorker,
-    agent: urlCfg.agent !== null,
-  });
-  let serverWorkerNote = wanted.why;
-  if (wanted.use === true) {
-    const mounts: SWMount[] = [
-      { kind: "engine", url: COM_ENGINE_PAK_URL },
-      { kind: "sequence", url: id1dir + "/pak0.pak" },
-    ];
-    for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
-    const started = await serverWorkerStart({
-      baseURL: location.href,
-      argv: parms.argv,
-      game: game.name,
-      mounts,
-      userPaks: comUserPaks(),
-      userFiles: comUserFiles(),
-      looseDirs,
-    });
-    if (typeof started === "string") {
-      serverWorkerNote = "its Worker didn't start (" + started + ")";
-      sysPrintf("Server Worker didn't start: %s\n", started);
-    } else {
-      serverWorker = started;
-      serverWorker.install();
-    }
+  let serverWorkerNote: string | null = null;
+  if (typeof started === "string") {
+    serverWorkerNote = "the server's Worker didn't start (" + started + ")";
+    sysPrintf("Server Worker didn't start: %s\n", started);
+  } else {
+    serverWorker = started;
+    serverWorker.install();
+    // the harness steps and probes it (?agent)
+    if (urlCfg.agent !== null) agentServerLink(serverWorker);
   }
 
-  const { browserRenderer, clhost } = composePage(clientGame);
+  const { browserRenderer, clhost } = composePage(chosen);
   // composePage passed in the page's server, which a Worker leaves empty
   if (serverWorker !== null) {
     browserRenderer.renderer.session.setDebugServer(serverWorker.debugView);
@@ -468,7 +477,10 @@ export async function engineStart(
   await hostInit(parms, game, clhost);
   if (serverWorker !== null) serverWorker.afterHostInit();
   if (serverWorkerNote !== null) {
-    conPrintf("The server runs on the page: %s\n", serverWorkerNote);
+    conPrintf(
+      "Single player and hosting are unavailable: %s\n",
+      serverWorkerNote,
+    );
   }
   perfMeasure("host-init", "host-init-start");
   udInit();

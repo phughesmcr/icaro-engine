@@ -79,7 +79,7 @@ comInitArgv(["game_server"]);
 wireServerPorts(noClientPorts);
 memoryInit();
 cbufInit();
-cmdInit(quakeGame.defaultCfg);
+cmdInit(quakeGame.manifest.defaultCfg);
 hostInitCommands(quakeGame);
 // as game_server.ts: no client assets (no ClientHost is installed, so the
 // host already runs as a dedicated server)

@@ -1,18 +1,24 @@
 // Origin: Icaro
 // What a game supplies to the engine: docs/design/engine-interfaces.md 2.7,
 // as amended by docs/archive/architecture-phases-2026-12.md "Phase 4, decided
-// 2026-12-01". The entry points (apps/web/src/engine_start.ts, apps/room-server/game_server.ts,
-// apps/headless/host.ts's callers) take the game from a table (src/games/registry.ts,
-// client_registry.ts) and pass its module to the host, which hands each part to the
-// engine code that uses it. Core never imports a game; src/games/quake/game.ts is
+// 2026-12-01". The entry points (apps/web/src/engine_start.ts,
+// apps/room-server/game_server.ts, apps/headless/host.ts's callers) register
+// their games in a GameRegistry (src/games/registry.ts; server_games.ts,
+// client_registry.ts) and pass the chosen game's halves to the host, which
+// hands each part to the engine code that uses it. Core never imports a game; src/games/quake/game.ts is
 // Quake's module.
 //
-// GameModule is the server half and the host's. The client half (ClientGame:
-// createClient and the temp entities) is a separate object, so the dedicated
-// server, which imports the GameModule, loads no client module.
+// A game is three objects (stage 4 PR 12b, docs/design/stage-4-separate-realms.md
+// "Game modules on the page"): its GameManifest, which every realm loads and
+// which imports nothing from src/server/; its GameModule, the server half, which
+// only a realm with a server needs; and its ClientGame (createClient and the
+// temp entities), so the dedicated server, which imports the GameModule, loads
+// no client module.
 
 import type { AgentGame } from "./agent_game.ts";
+import type { EntityGame } from "./entity_game.ts";
 import type { Cvar } from "../console/cvar_registry.ts";
+import type { XCommand } from "../console/cmd_state.ts";
 import type { GLPic } from "../platform/ports/render_port.ts";
 import type {
   netCanHostInBrowser,
@@ -115,8 +121,13 @@ export interface GameContent {
   readonly setGameDirs: (dirs: readonly string[]) => void;
 }
 
-/** Everything a game supplies to the engine's server and host. */
-export interface GameModule {
+/**
+ * What every realm loads of a game (games/<game>/manifest.ts): its name, its
+ * protocol id, its default.cfg, the client's part of its QuakeC profile and its
+ * commands' names. It imports nothing from src/server/, so a page can choose a
+ * game without its server half.
+ */
+export interface GameManifest {
   /** "quake" */
   readonly name: string;
   /**
@@ -125,19 +136,48 @@ export interface GameModule {
    * not its directory, so Quake's mods share Quake's.
    */
   readonly protocolId: string;
-  /** The game's QuakeC profile, given to prInit */
+  /** default.cfg text for a pak that has none (cmd_system.ts #exec) */
+  readonly defaultCfg: string | null;
+  /**
+   * The part of the QuakeC profile a realm with a client reads too: CSQC's
+   * loader sorts a csprogs.dat by the header CRC (prLoadClientProgs), and
+   * clLoadCSProgs reads pr_checkextension. The server module's progs holds
+   * the same two.
+   */
+  readonly progs: Pick<ProgsProfile, "headerCrc" | "checkextensionCvar">;
+  /**
+   * The game's console commands (Quake's give), which run on the server. Each
+   * realm's registrar adds them, CLIENT_OK, where Host_InitCommands registered
+   * give: from the console they are forwarded, and from a client they run the
+   * server half's handler (GameModule.commands). Not in the 2.7 sketch.
+   */
+  readonly commands: readonly string[];
+}
+
+/**
+ * A game's server half (games/<game>/game.ts): what the engine's server and
+ * host take from it. Only a realm with a server needs it.
+ */
+export interface GameModule {
+  /** The game's manifest, which the server reads too (the hello, default.cfg) */
+  readonly manifest: GameManifest;
+  /** The game's QuakeC profile, given to prInit: the manifest's, and builtins */
   readonly progs: ProgsProfile;
   /** The content files the server uses by name */
   readonly assets: GameAssets;
-  /** default.cfg text for a pak that has none (cmd_system.ts #exec) */
-  readonly defaultCfg: string | null;
   /** Lobby room rules, or null for a game without rooms */
   readonly roomRules: RoomRules | null;
   /**
-   * Registers the game's console commands (Quake's give), called by
-   * Host_InitCommands where the C registered them. Not in the 2.7 sketch.
+   * The server half of each of manifest.commands, by name: what a client's
+   * command runs (Quake's Host_Give_f)
    */
-  initCommands(): void;
+  readonly commands: Readonly<Record<string, XCommand>>;
+  /**
+   * Registers the game's TypeScript entities, called once by svInit with the
+   * server's entity API. A game with none leaves it out. Stage 6's
+   * RegisteredGame.install, on the module that holds the server half.
+   */
+  install?(api: EntityGame): void;
 }
 
 /** A 2D picture the draw functions take: render_port.ts GLPic */
@@ -268,6 +308,12 @@ export interface ClientMenuState {
 }
 
 export interface GameClient {
+  /**
+   * A game message (svc_icaro_ext, id from GAME_MESSAGE_FIRST): read its
+   * payload, `length` bytes, with msgReadByte and kin (src/net/msg_read.ts).
+   * What it leaves unread is skipped; reading past it is a Host_Error.
+   */
+  message?(id: number, length: number): void;
   /** mInit (hostInit's initMenus step) */
   initMenus(): void;
   /** The HUD's cvars, registered from SCR_Init where gl_screen.c had them */
@@ -420,22 +466,47 @@ export interface ClientAssets {
 export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;
   readonly assets: ClientAssets;
-  /** What the agent knows of this game (weapons, items, the RL status) */
-  readonly agent: AgentGame;
   readonly protocol: {
     /**
      * The game profile id the client accepts in PROTOCOL_ICARO's hello, the
-     * server's GameModule.protocolId
+     * server's GameManifest.protocolId
      */
     readonly id: string;
     readonly tempEntities: TempEntities;
   };
 }
 
-/** Both halves of a game, for a host with a client. */
-interface PlayableGame {
-  readonly game: GameModule;
-  readonly clientGame: ClientGame;
+/**
+ * One game as a realm registers it (docs/design/stage-6-contracts.md "Games"):
+ * the halves that realm loads, from compose, never from a module body.
+ */
+export interface RegisteredGame {
+  readonly manifest: GameManifest;
+  /** The server half; null on a page with no server (after stage 4 PR 11). */
+  readonly server: GameModule | null;
+  /** Null on a dedicated server or in the Worker, which load no client module */
+  readonly client: ClientGame | null;
+  /**
+   * What the agent harness knows of this game (weapons, items, the RL
+   * status); null for none, and in a realm with no harness.
+   */
+  readonly agent: AgentGame | null;
+}
+
+/** The games a realm registered (src/games/registry.ts createGameRegistry). */
+export interface GameRegistry {
+  /** Throws on a second game with the same manifest.name. */
+  registerGame(game: RegisteredGame): void;
+  /**
+   * The game called name, or DEFAULT_GAME when name is null; warns and gives
+   * the default for a name nobody registered.
+   */
+  chooseGame(name: string | null): RegisteredGame;
+  /**
+   * The game called name, or null, with no warning: the Worker's lookup of
+   * the page's game, which falls back to the paks' (server_games.ts).
+   */
+  findGame(name: string): RegisteredGame | null;
 }
 
 /** How a host with a client gets its game. */
@@ -443,5 +514,5 @@ export interface GameChoice {
   /** Null for content with no mission packs and no registered version */
   readonly content: GameContent | null;
   /** Called once, when the paks are mounted: they may name the game */
-  choose(): PlayableGame;
+  choose(): RegisteredGame;
 }

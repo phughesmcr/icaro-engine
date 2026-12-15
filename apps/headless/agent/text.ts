@@ -21,13 +21,16 @@ import {
   key_menu,
   key_message,
 } from "../../../src/platform/key_codes.ts";
-import { sv } from "../../../src/server/state.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
-import { type Edict, prGetString } from "../../../src/vm/progs.ts";
-import { svRecursiveHullCheck } from "../../../src/server/world.ts";
+import { svRecursiveHullCheck } from "../../../src/sim/world.ts";
 import { Trace } from "../../../src/sim/trace.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
+import {
+  agentEdict,
+  agentEdictCount,
+  agentServerActive,
+} from "./server_link.ts";
 import {
   agentBrushKind,
   type AgentEntities,
@@ -148,7 +151,7 @@ export function agentPlayer(truth = true): AgentPlayer | null {
   const me = clEntities[cl.playerentity];
   if (me === undefined || me === null) return null;
   const st = cl.stats;
-  const ed = truth === true && sv.active === true ?
+  const ed = truth === true && agentServerActive() ?
     agentEdict(cl.playerentity) :
     null;
   // impulse and held are filled after the combat fields, so a kept JSON
@@ -235,13 +238,6 @@ export function agentModelKind(ent: Entity): string | null {
   return gameClientState.agent.modelKind(base, ent.skinnum);
 }
 
-// The server's edict for a client entity, when this game runs a local server
-export function agentEdict(num: number): Edict | null {
-  if (sv.active !== true || num >= sv.numEdicts) return null;
-  const ed = sv.edicts![num]; // an active server has its edicts
-  return ed === undefined || ed === null || ed.free === true ? null : ed;
-}
-
 /**
  * The nearest entities the client knows about, with the yaw and pitch change
  * that would face each one (so `yaw` can be passed straight to agentStep).
@@ -252,7 +248,7 @@ export function agentEntities(max = 10, truth = true): AgentEntities {
   if (agentReady() === false) return [];
   const me = clEntities[cl.playerentity];
   if (me === undefined || me === null) return [];
-  const useTruth = truth === true && sv.active === true;
+  const useTruth = truth === true && agentServerActive();
 
   losStart[0] = me.origin[0];
   losStart[1] = me.origin[1];
@@ -295,10 +291,10 @@ export function agentEntities(max = 10, truth = true): AgentEntities {
   }
 
   if (useTruth) {
-    for (let i = 1; i < sv.numEdicts; i++) {
+    for (let i = 1; i < agentEdictCount(); i++) {
       const ed = agentEdict(i);
       if (ed === null) continue;
-      const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];
+      const kind = TRIGGER_KINDS[ed.v.classname];
       if (kind === undefined) continue;
       losEnd[0] = (ed.v.absmin[0] + ed.v.absmax[0]) / 2;
       losEnd[1] = (ed.v.absmin[1] + ed.v.absmax[1]) / 2;

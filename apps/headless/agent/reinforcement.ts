@@ -3,6 +3,11 @@
 // Web-only: the numeric observation and action spec.
 
 import {
+  agentEdict,
+  agentEdictCount,
+  agentServerActive,
+} from "./server_link.ts";
+import {
   MAP_MAX_SIZE,
   RL_DEFAULT_ENTS,
   RL_DEFAULT_RAYS,
@@ -25,9 +30,7 @@ import {
 import { type Entity } from "../../../src/sim/entity_types.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
-import { sv } from "../../../src/server/state.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
-import { prGetString } from "../../../src/vm/progs.ts";
 import { clClampPitch } from "../../../src/client/input.ts";
 import {
   agentBrushKind,
@@ -48,7 +51,7 @@ import {
   agentSettle,
   agentTic,
 } from "./clock.ts";
-import { agentEdict, agentModelKind, agentWorldTrace } from "./text.ts";
+import { agentModelKind, agentWorldTrace } from "./text.ts";
 import { agentMapFill, MAP_REACHED, mapGlyph, mapState } from "./ascii_map.ts";
 
 // RL TIER
@@ -408,10 +411,10 @@ function agentRLGather(k: number, useTruth: boolean) {
     );
   }
   if (useTruth) {
-    for (let i = 1; i < sv.numEdicts; i++) {
+    for (let i = 1; i < agentEdictCount(); i++) {
       const ed = agentEdict(i);
       if (ed === null) continue;
-      const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];
+      const kind = TRIGGER_KINDS[ed.v.classname];
       if (kind === undefined) continue;
       agentRLOffer(
         k,
@@ -436,7 +439,7 @@ function agentRLFill(l: RLLayout): Float32Array {
   const me = clEntities[cl.playerentity];
   if (me === undefined || me === null) return o;
   const st = cl.stats;
-  const useTruth = l.truth && sv.active === true;
+  const useTruth = l.truth && agentServerActive();
   const game = gameClientState.agent;
 
   let p = 0;
@@ -617,7 +620,7 @@ async function agentRLStepNow(
   let why = "";
   let n = 0;
   while (n < tics) {
-    agentTic();
+    await agentTic();
     n++;
     if (agentLoading() || agentMapName() !== map) {
       // The level went away (its stats with it: rewards count to the last

@@ -7,15 +7,15 @@
 
 import { sysError } from "../platform/sys.ts";
 import { conDPrintf } from "../console/print.ts";
-import { clearLink, insertLinkBefore, Link, removeLink } from "../sim/link.ts";
+import { clearLink, insertLinkBefore, Link, removeLink } from "./link.ts";
 import {
   boxOnPlaneSide,
   vectorAdd,
   vectorCopy,
   vectorSubtract,
-} from "../sim/mathlib.ts";
-import { FL_ITEM, FL_MONSTER } from "../sim/edict_constants.ts";
-import { AREA_NODES, AreaNode, type World } from "../sim/world_state.ts";
+} from "./mathlib.ts";
+import { FL_ITEM, FL_MONSTER } from "./edict_constants.ts";
+import { AREA_NODES, AreaNode, type World } from "./world_state.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -24,7 +24,7 @@ import {
   CONTENTS_SKY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../sim/model/bspfile.ts";
+} from "./model/bspfile.ts";
 import {
   brushBlocks,
   MAX_EDICTS,
@@ -34,16 +34,55 @@ import {
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
-} from "../sim/limits.ts";
-import { pr_checkextension } from "../vm/builtins/core.ts";
-import { prExecuteProgram } from "../vm/exec.ts";
-import { prEdictToProg, prProgToEdict } from "../vm/progs.ts";
-import { prGlobalStruct } from "../vm/progs_state.ts";
+} from "./limits.ts";
+import type { edCallTouch, edHasTouch } from "../vm/handlers.ts";
+import type { prEdictToProg, prGetString, prProgToEdict } from "../vm/progs.ts";
+import type { prGlobalStruct } from "../vm/progs_state.ts";
 import type { Edict } from "../vm/progs.ts";
-import type { MLeaf, MNode, Model } from "../sim/model/types.ts";
-import { vec3Origin } from "../sim/mathlib.ts";
-import type { Vec3Read, Vec3Write } from "../sim/mathlib.ts";
-import { MOVE_MISSILE, MOVE_NOMONSTERS, Trace } from "../sim/trace.ts";
+import type { MLeaf, MNode, Model } from "./model/types.ts";
+import { vec3Origin } from "./mathlib.ts";
+import type { Vec3Read, Vec3Write } from "./mathlib.ts";
+import { MOVE_MISSILE, MOVE_NOMONSTERS, Trace } from "./trace.ts";
+
+/**
+ * What the world queries call in the VM that owns the world, the server's or
+ * CSQC's: touch functions, edict numbers and the extension cvar, and the
+ * strings svCheckVelocity names an entity by. src/sim/ may not import
+ * src/vm/, so src/wire/world.ts fills this record (stage 4 PR 12).
+ */
+export interface WorldDeps {
+  edHasTouch: typeof edHasTouch;
+  edCallTouch: typeof edCallTouch;
+  prEdictToProg: typeof prEdictToProg;
+  prProgToEdict: typeof prProgToEdict;
+  prGlobalStruct: typeof prGlobalStruct;
+  prGetString: typeof prGetString;
+  /** vm/builtins/core.ts: 0 turns off the corpse pass-through */
+  pr_checkextension: { readonly value: number };
+}
+
+function unwired(name: string): never {
+  return sysError("%s: the world's VM calls are not wired", name);
+}
+
+export const worldDeps: WorldDeps = {
+  edHasTouch: () => unwired("edHasTouch"),
+  edCallTouch: () => unwired("edCallTouch"),
+  prEdictToProg: () => unwired("prEdictToProg"),
+  prProgToEdict: () => unwired("prProgToEdict"),
+  prGlobalStruct: () => unwired("prGlobalStruct"),
+  prGetString: () => unwired("prGetString"),
+  pr_checkextension: {
+    get value(): number {
+      return unwired("pr_checkextension");
+    },
+  },
+};
+
+/** Fills worldDeps; the wiring calls it (src/wire/world.ts). */
+export function worldInstall(deps: WorldDeps): void {
+  Object.assign(worldDeps, deps);
+}
 
 // Pre-allocated scratch vectors for svRecursiveHullCheck (indexed by recursion depth).
 // Grow this pool on demand because valid BSP hulls can be deeper than the common case.
@@ -414,7 +453,8 @@ function svAreaTriggerEdicts(
     }
     const tf = touch._floatView;
     if (
-      !touch._intView[EV_TOUCH] ||
+      // a QuakeC touch word, or a TS touch (edHasTouch, inline)
+      (touch._intView[EV_TOUCH] === 0 && touch.tsTouch === 0) ||
       (tf[EV_SOLID] !== SOLID_TRIGGER && tf[EV_SOLID] !== SOLID_BSPTRIGGER)
     ) {
       continue;
@@ -485,7 +525,7 @@ export function svTouchLinks(world: World, ent: Edict): void {
       }
       const solid = touch.v.solid;
       if (
-        !touch.v.touch ||
+        !worldDeps.edHasTouch(touch) ||
         (solid !== SOLID_TRIGGER && solid !== SOLID_BSPTRIGGER)
       ) {
         continue;
@@ -516,13 +556,13 @@ export function svTouchLinks(world: World, ent: Edict): void {
         continue;
       }
 
-      const globals = prGlobalStruct();
+      const globals = worldDeps.prGlobalStruct();
       const oldSelf = globals.self;
       const oldOther = globals.other;
-      globals.self = prEdictToProg(touch);
-      globals.other = prEdictToProg(ent);
+      globals.self = worldDeps.prEdictToProg(touch);
+      globals.other = worldDeps.prEdictToProg(ent);
       globals.time = world.source.time;
-      prExecuteProgram(touch.v.touch);
+      worldDeps.edCallTouch(touch, ent);
       globals.self = oldSelf;
       globals.other = oldOther;
     }
@@ -1481,7 +1521,7 @@ function svCorpsePasses(passedict: Edict, touchSolid: number): boolean {
   return ((touchSolid === SOLID_CORPSE &&
     (solid === SOLID_SLIDEBOX || solid === SOLID_CORPSE)) ||
     (touchSolid === SOLID_SLIDEBOX && solid === SOLID_CORPSE)) &&
-    pr_checkextension.value !== 0;
+    worldDeps.pr_checkextension.value !== 0;
 }
 
 /**
@@ -1575,14 +1615,14 @@ function svClipToLinks(node: AreaNode, clip: MoveClip): void {
       // don't clip against own missiles. As id, no zero test: an owner of 0
       // is the world, so a trace that ignores the world passes every entity
       // with no owner. FTEQW (World_Move) hits them instead.
-      if (prProgToEdict(touch._intView[EV_OWNER]) === passedict) {
+      if (worldDeps.prProgToEdict(touch._intView[EV_OWNER]) === passedict) {
         l = next;
         continue;
       }
 
       // don't clip against owner
       const passOwner = passedict._intView[EV_OWNER];
-      if (passOwner !== 0 && prProgToEdict(passOwner) === touch) {
+      if (passOwner !== 0 && worldDeps.prProgToEdict(passOwner) === touch) {
         l = next;
         continue;
       }
@@ -1792,11 +1832,11 @@ function svClipToLagged(
 
     if (passedict) {
       // as svClipToLinks
-      if (prProgToEdict(touch._intView[EV_OWNER]) === passedict) {
+      if (worldDeps.prProgToEdict(touch._intView[EV_OWNER]) === passedict) {
         continue;
       }
       const passOwner = passedict._intView[EV_OWNER];
-      if (passOwner !== 0 && prProgToEdict(passOwner) === touch) {
+      if (passOwner !== 0 && worldDeps.prProgToEdict(passOwner) === touch) {
         continue;
       }
     }

@@ -55,7 +55,7 @@ import {
   r_dlightpvs,
   r_flatlightstyles,
   r_lerplightstyles,
-} from "./dynamic_light.ts";
+} from "./frontend/dynamic_light.ts";
 import { glModelUploadInit } from "./model_upload.ts";
 import { rReadPointFileF } from "../fx/particles.ts";
 import { skyInit, skyNewMap } from "./sky.ts";
@@ -65,8 +65,6 @@ import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
-// rTranslatePlayerSkin lives in player_skin.ts, which mesh.ts imports
-// without importing this module
 
 // rInitParticleTexture
 //

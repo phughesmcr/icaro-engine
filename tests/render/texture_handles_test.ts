@@ -32,6 +32,7 @@ const handle0 = rTextureAdd(skin);
 await import("../../src/render/world_surfaces.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const { rGetAliasMaterial } = await import("../../src/render/mesh.ts");
+const { DrawCache } = await import("../../src/render/draw_cache.ts");
 const { rUpdateAnimatedMaterial } = await import(
   "../../src/render/surface_anim.ts"
 );
@@ -41,6 +42,11 @@ const { Entity } = await import("../../src/sim/entity_types.ts");
 const { Texture } = await import("../../src/sim/model/types.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
 const { rDrawBrushModel } = await import("../../src/render/brush_draw.ts");
+const { drawCache } = await import("../../src/render/draw_cache.ts");
+const { instanceKey } = await import("../../src/render/frontend/instances.ts");
+/** The render key record scene_passes.ts draws a brush entity with. */
+// deno-lint-ignore no-explicit-any
+const brushCache = (e: any) => drawCache(instanceKey(e));
 const { glBuildLightmaps, rWarmupMeshes } = await import(
   "../../src/render/world_surfaces.ts"
 );
@@ -61,8 +67,14 @@ Deno.test("handle 0 is a texture to the alias, brush and sky readers", () => {
   // mesh.ts rGetAliasSkinTexture: a skin whose four frame slots are handle 0
   const hdr = { glTextureNum: [[0, 0, 0, 0]] };
   const entity = new Entity();
-  // deno-lint-ignore no-explicit-any
-  const material = rGetAliasMaterial(hdr as any, entity, true, null);
+  const material = rGetAliasMaterial(
+    // deno-lint-ignore no-explicit-any
+    hdr as any,
+    entity,
+    true,
+    null,
+    new DrawCache(),
+  );
   assertEquals(material.map, skin, "alias skin");
 
   // surface_anim.ts: a world or brush texture
@@ -123,6 +135,69 @@ Deno.test("disposing a handle frees its base and fullbright layer once", () => {
   assertEquals(base._fullbright, null);
 });
 
+Deno.test("replacing a handle's texture keeps the handle and frees the old one", () => {
+  const old = texture("old");
+  const oldGlow = texture("old:fullbright");
+  old._fullbright = oldGlow;
+  glquake.glRegisterTexture(old);
+  glquake.glRegisterTexture(oldGlow);
+  const oldFreed = disposals(old);
+  const glowFreed = disposals(oldGlow);
+  const h = rTextureAdd(old);
+  const count = handles.rTextureCount();
+
+  const next = texture("next");
+  assertEquals(handles.rTextureReplace(h, next), true);
+  assertEquals(rTexture(h), next, "the handle names the new texture");
+  assertEquals(handles.rTextureCount(), count, "no handle minted");
+  assertEquals([oldFreed.count, glowFreed.count], [1, 1], "the old one freed");
+  assertEquals(glquake._allGameTextures.includes(old), false);
+  assertEquals(glquake._allGameTextures.includes(oldGlow), false);
+  const nextFreed = disposals(next);
+  assertEquals(handles.rTextureReplace(h, next), true);
+  assertEquals(nextFreed.count, 0, "itself: kept");
+
+  // a freed handle, or -1: the new texture has nowhere to go
+  rTextureDispose(h);
+  for (const gone of [h, -1]) {
+    const late = texture("late");
+    const lateFreed = disposals(late);
+    assertEquals(handles.rTextureReplace(gone, late), false);
+    assertEquals(lateFreed.count, 1, "freed instead");
+    assertEquals(rTexture(gone), null, "the handle stays freed");
+  }
+});
+
+Deno.test("the resources' replaceTexture rebuilds a skin at its handle, size and all", async () => {
+  const { threeResources } = await import("../../src/render/model_upload.ts");
+  const desc = (width: number, height: number) => ({
+    name: "playerskin",
+    width,
+    height,
+    pixels: new Uint8Array(width * height * 4),
+    mipmap: false,
+  });
+  const h = threeResources.createTexture(desc(4, 2));
+  const first = rTexture(h)!;
+  threeResources.replaceTexture(h, desc(2, 1));
+  const second = rTexture(h)!;
+  assertNotEquals(second, first, "a new texture");
+  const image = second.image as { width: number; height: number };
+  assertEquals([image.width, image.height], [2, 1]);
+  assertEquals(glquake._allGameTextures.includes(first), false, "old let go");
+  assertEquals(glquake._allGameTextures.includes(second), true);
+
+  threeResources.disposeTexture(h);
+  const registered = glquake._allGameTextures.length;
+  threeResources.replaceTexture(h, desc(2, 1));
+  assertEquals(rTexture(h), null, "a freed handle stays freed");
+  assertEquals(
+    glquake._allGameTextures.length,
+    registered,
+    "and nothing it was given is kept",
+  );
+});
+
 let brushSerial = 0;
 
 /**
@@ -172,7 +247,7 @@ function withBrushMap(
 /** The world materials' maps of a brush entity's meshes. */
 // deno-lint-ignore no-explicit-any
 function brushMaps(e: any): unknown[] {
-  const children = e._brushGroup.children as THREE.Mesh[];
+  const children = brushCache(e).brushGroup!.children as THREE.Mesh[];
   // deno-lint-ignore no-explicit-any
   return children.map((child) => (child.material as any).map);
 }
@@ -183,7 +258,7 @@ Deno.test("a brush entity draws a texture at handle 0", () => {
     for (const t of mod.textures!) if (t !== null) t.glTexture = 0;
     const e = new Entity();
     e.model = mod;
-    rDrawBrushModel(e);
+    rDrawBrushModel(e, brushCache(e));
     const maps = brushMaps(e);
     assertNotEquals(maps.length, 0, "surfaces drawn");
     for (const map of maps) assertEquals(map, skin, "handle 0's texture");
@@ -200,13 +275,13 @@ Deno.test("a brush entity's animation reaches a frame at handle 0", () => {
     const e = new Entity();
     e.model = mod;
     cl.time = 0; // frame +0 (rReadFrameClock reads the client's time)
-    rDrawBrushModel(e);
+    rDrawBrushModel(e, brushCache(e));
     const maps = brushMaps(e);
     assertNotEquals(maps.length, 0, "surfaces drawn");
     for (const map of maps) assertEquals(map, first, "frame +0");
 
     cl.time = 0.2; // frame +1 (two tenths a frame), swapped in place
-    rDrawBrushModel(e);
+    rDrawBrushModel(e, brushCache(e));
     for (const map of brushMaps(e)) {
       assertEquals(map, skin, "frame +1, handle 0");
     }

@@ -6,9 +6,10 @@
 // Quake/r_brush.c R_InitBModelInstance
 //
 // Split out of world_surfaces.ts: brush entities' cached groups, materials, animated
-// surfaces and sky faces. rDrawBrushModel builds and updates them,
-// rRemoveBrushEntityGroups takes them out of the scene each frame and
-// rDisposeBrushEntities disposes them. Their liquids are in water.ts.
+// surfaces and sky faces. rDrawBrushModel builds and updates them in the
+// entity's render key record (draw_cache.ts), rRemoveBrushEntityGroups takes
+// them out of the scene each frame, and rReleaseBrushCache and
+// rDisposeBrushEntities dispose them. Their liquids are in water.ts.
 
 import * as THREE from "three";
 import {
@@ -28,7 +29,7 @@ import {
   rDlightBoxLeafBit,
   rDlightSeesLeaf,
   rMarkLights,
-} from "./dynamic_light.ts";
+} from "./frontend/dynamic_light.ts";
 import { rRefdef } from "./frontend/refdef.ts";
 import { rCullBox } from "./frontend/view_frustum.ts";
 import {
@@ -64,6 +65,7 @@ import {
 import { rBuildBrushLiquids, rUpdateBrushLiquids } from "./water.ts";
 import { rDrawSkyChain } from "./sky_chain.ts";
 import { rTexture } from "./texture_handles.ts";
+import { type DrawCache, drawCaches } from "./draw_cache.ts";
 
 /** Surfaces of a brush model that rDrawBrushModel merges into one mesh. */
 interface BrushSurfaceGroup {
@@ -80,7 +82,7 @@ const brushEntityGroups: THREE.Group[] = []; // per-frame brush entity groups to
 // Materials are reused across frames to avoid shader recompilation
 const _brushMaterialCache = new Map<string, WorldNodeMaterial>();
 
-// Track all brush entity groups for disposal on map change
+// Every brush group built, for disposal at glBuildLightmaps
 const _allBrushEntityGroups = new Set<QuakeObject3D<THREE.Group>>();
 
 // Pre-allocated scratch arrays for rDrawBrushModel (avoid per-call allocations)
@@ -97,8 +99,12 @@ const _brushPlaneNormal = new Float32Array(3);
 // Euler object reused for brush entity rotation (avoid per-frame allocation)
 const _brushEuler = new THREE.Euler(0, 0, 0, "ZYX");
 
-/** @see WinQuake/gl_rsurf.c R_DrawBrushModel */
-export function rDrawBrushModel(e: RenderEntity): void {
+/**
+ * Draws brush entity `e`, keeping its meshes in `cache`, its render key's
+ * record.
+ * @see WinQuake/gl_rsurf.c R_DrawBrushModel
+ */
+export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
   // Use pre-allocated scratch arrays to avoid per-call allocations
   const mins = _brushMins;
   const maxs = _brushMaxs;
@@ -170,23 +176,16 @@ export function rDrawBrushModel(e: RenderEntity): void {
 
   // Check if we have a cached brush group for this entity
   // Invalidate cache if entity.frame changed (for texture animation, e.g. buttons)
-  let brushGroup = e._brushGroup;
-  if (brushGroup && e._brushGroupFrame !== e.frame) {
+  let brushGroup = cache.brushGroup;
+  if (brushGroup !== null && cache.brushGroupFrame !== e.frame) {
     // Frame changed - dispose old group and rebuild
-    _allBrushEntityGroups.delete(brushGroup);
-    brushGroup._quakeOwner = null;
-    if (brushGroup.parent) brushGroup.parent.remove(brushGroup);
-    // a brush group holds only the meshes built below
-    for (const child of brushGroup.children as THREE.Mesh[]) {
-      if (child.geometry) child.geometry.dispose();
-      // Don't dispose materials - they're cached in _brushMaterialCache
-    }
+    rDisposeBrushGroup(brushGroup);
     brushGroup = null;
-    e._brushGroup = null;
-    e._brushAnimSurfaces = null;
+    cache.brushGroup = null;
+    cache.brushAnimSurfaces = null;
   }
 
-  if (brushGroup == null) {
+  if (brushGroup === null) {
     // First time drawing this entity - build and cache the group.
     // Surfaces sharing the same base texture + lightmap are merged into
     // a single BufferGeometry so a 6-face box becomes 1 draw call.
@@ -296,21 +295,22 @@ export function rDrawBrushModel(e: RenderEntity): void {
       liquids = rBuildBrushLiquids(clmodel, brushGroup);
     }
 
-    // Cache on entity and track for disposal on map change
-    e._brushGroup = brushGroup;
-    e._brushGroupFrame = e.frame;
-    e._brushAnimSurfaces = animSurfaces;
-    e._brushLiquids = liquids;
+    // Cache in the key's record and track for disposal on map change
+    cache.brushGroup = brushGroup;
+    cache.brushGroupFrame = e.frame;
+    cache.brushAnimSurfaces = animSurfaces;
+    cache.brushLiquids = liquids;
     brushGroup._quakeOwner = e;
     _allBrushEntityGroups.add(brushGroup);
   }
 
   // Update materials for surfaces with time-based texture animation
   // Geometry stays cached — only materials are swapped each frame
-  if (e._brushAnimSurfaces != null) {
+  const animSurfaces = cache.brushAnimSurfaces;
+  if (animSurfaces !== null) {
     const children = brushGroup.children;
-    for (let a = 0; a < e._brushAnimSurfaces.length; a++) {
-      const anim = e._brushAnimSurfaces[a];
+    for (let a = 0; a < animSurfaces.length; a++) {
+      const anim = animSurfaces[a];
       const t = rTextureAnimationFrame(anim.baseTex, e.frame);
       const diffuse = t != null ? rTexture(t.glTexture) : null;
       // the child mesh rDrawBrushModel built with a world material
@@ -369,8 +369,8 @@ export function rDrawBrushModel(e: RenderEntity): void {
   if (rState.scene && !brushGroup.parent) rState.scene.add(brushGroup);
   brushEntityGroups.push(brushGroup);
 
-  rUpdateBrushLiquids(e);
-  rDrawBrushSky(e, clmodel, brushGroup.quaternion, scale);
+  rUpdateBrushLiquids(e, cache.brushLiquids);
+  rDrawBrushSky(e, cache, clmodel, brushGroup.quaternion, scale);
 
   // Upload any modified lightmaps (matches original C: R_BlendLightmaps called
   // at end of rDrawBrushModel to ensure brush entity lightmap changes are applied)
@@ -480,6 +480,7 @@ function rMoveBrushSky(
 
 function rDrawBrushSky(
   e: RenderEntity,
+  cache: DrawCache,
   clmodel: Model,
   rotation: THREE.Quaternion,
   scale: number,
@@ -487,18 +488,18 @@ function rDrawBrushSky(
   const surfaces = clmodel.surfaces;
   if (!surfaces) return;
 
-  let sky = e._brushSky;
+  let sky = cache.brushSky;
   if (
-    sky == null || sky.surfaces !== surfaces ||
+    sky === null || sky.surfaces !== surfaces ||
     sky.first !== clmodel.firstmodelsurface
   ) {
-    if (sky != null) rDisposeBrushSky(sky);
+    if (sky !== null) rDisposeBrushSky(sky);
     sky = rBuildBrushSky(
       surfaces,
       clmodel.firstmodelsurface,
       clmodel.nummodelsurfaces,
     );
-    e._brushSky = sky;
+    cache.brushSky = sky;
   }
 
   if (sky.faces.length === 0) return;
@@ -552,13 +553,41 @@ function rDrawBrushSky(
 
 /** rDrawWorld: takes last frame's brush entity groups out of the scene. */
 export function rRemoveBrushEntityGroups(): void {
-  // Remove brush entity groups from scene (don't dispose - they're cached on entities)
+  // Remove brush entity groups from scene (don't dispose - they're cached by key)
   for (let i = 0; i < brushEntityGroups.length; i++) {
     const group = brushEntityGroups[i];
     if (group.parent) group.parent.remove(group);
   }
 
   brushEntityGroups.length = 0;
+}
+
+// Takes a brush group out of the scene and frees its geometry; its materials
+// are shared (_brushMaterialCache)
+function rDisposeBrushGroup(group: QuakeObject3D<THREE.Group>): void {
+  _allBrushEntityGroups.delete(group);
+  group._quakeOwner = null;
+  if (group.parent) group.parent.remove(group);
+  for (const child of group.children as THREE.Mesh[]) { // brush meshes
+    if (child.geometry) child.geometry.dispose();
+  }
+}
+
+/**
+ * Disposes the brush group and sky faces a render key's record holds and
+ * clears them, so the next draw builds them again. rNewMap calls it for
+ * each record before the records go.
+ */
+export function rReleaseBrushCache(cache: DrawCache): void {
+  const group = cache.brushGroup;
+  if (group !== null) rDisposeBrushGroup(group);
+  cache.brushGroup = null;
+  cache.brushGroupFrame = -1;
+  cache.brushAnimSurfaces = null;
+  cache.brushLiquids = null;
+  const sky = cache.brushSky;
+  if (sky !== null) rDisposeBrushSky(sky);
+  cache.brushSky = null;
 }
 
 /**
@@ -570,21 +599,14 @@ export function rDisposeBrushEntities(): void {
   for (const mat of _brushMaterialCache.values()) mat.dispose();
   _brushMaterialCache.clear();
 
-  // Dispose all cached brush entity groups (geometry disposal)
-  for (const group of _allBrushEntityGroups) {
-    const owner = group._quakeOwner;
-    if (owner != null && owner._brushGroup === group) {
-      owner._brushGroup = null;
-      owner._brushGroupFrame = undefined;
-      owner._brushAnimSurfaces = null;
-    }
-    group._quakeOwner = null;
-    if (group.parent) group.parent.remove(group);
-    for (const child of group.children as THREE.Mesh[]) { // brush meshes
-      if (child.geometry) child.geometry.dispose();
-    }
+  // the records still held, then any group whose record has gone
+  const caches = drawCaches();
+  for (let i = 0; i < caches.length; i++) {
+    const cache = caches[i];
+    if (cache !== null) rReleaseBrushCache(cache);
   }
 
+  for (const group of _allBrushEntityGroups) rDisposeBrushGroup(group);
   _allBrushEntityGroups.clear();
   brushEntityGroups.length = 0;
 }

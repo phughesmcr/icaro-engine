@@ -315,7 +315,7 @@ export interface RenderSession {
   warmup(frame: RenderFrame): void;
   whenWarm(callback: () => void): void; // rWarmupWhenReady
   cancelWarmup(): void; // rWarmupCancel
-  /** svc_updatecolors and friends (rTranslatePlayerSkin). */
+  /** svc_updatecolors and friends (playerSkinsTranslate). */
   translatePlayerSkin(playernum: number, colors: number): void;
   loadSkyBox(name: string): void; // skyLoadSkyBox ("sky" command, worldspawn)
   /** The local server for r_showbboxes, or null. */
@@ -383,7 +383,7 @@ Notes:
   colours as an argument instead, so the renderer needs no scoreboard. The
   renderer keeps the last colours per player slot (a preallocated
   `Uint8Array(MAX_SCOREBOARD)`), which the frame-time retranslate in
-  `player_skin.ts` uses when a model's header changes.
+  `frontend/player_skin.ts` uses when a model's header changes.
 - **`setDebugServer`** takes a `DebugServerView`: the page's compose passes
   `server_init.ts`'s `svDebugServerView`, and `fatPVS` fixes the two-argument type.
 - **Console commands** (`fog`, `pointfile`, `timerefresh`, `sky`) keep

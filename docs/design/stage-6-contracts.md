@@ -81,9 +81,10 @@ reads the head origin from the driver until PR 5 moves it.
 A handle is a non-negative integer; `-1` is none. The backend never reuses a
 handle, so a late load for a freed one (an external image fetched after
 `modClearAll`) finds nothing and is dropped; tables that store handles are
-`Int32Array`s. Alias meshes follow the same rule (`AliasHdr.mesh`); until
-`createAliasMesh` takes the front-end's streams (PR 4), a pose's template is
-built the first time it is drawn, as before handles. Creating and disposing
+`Int32Array`s. Alias meshes follow the same rule (`AliasHdr.mesh`). Every
+alias model's mesh comes from the front-end's streams (`createAliasMesh`:
+an .mdl's in PR 4b's third part, a skeletal model's in its fourth). Creating
+and disposing
 may allocate. Drawing does not, except on first use: a new entity `key`, or a
 new or resized render target.
 
@@ -108,24 +109,52 @@ export interface PalettedDesc {
   readonly fence: boolean;
 }
 
-/** One model's streams, decoded by the front-end. */
-export interface AliasMeshDesc {
-  readonly kind: "mdl" | "skeletal";
+/**
+ * One model's streams, decoded by the front-end (scene_port.ts). An .mdl's
+ * (PR 4b, third part) has one deviation: its poses are the header's packed
+ * bytes (4 per vertex: x, y, z, normal index) with the model's `scale` and
+ * `scaleOrigin`, not float `position` and `normal`, and the backend decodes a
+ * pose the first time it is drawn, as it did before. Measured on lq_e1m1 (51
+ * models, 2552 poses): the packed poses are 4.4 MB, every pose as floats
+ * 26.5 MB, and building every template up front added 42 MB of heap and 56 ms
+ * to the load, while a second of play drew 47 poses. A skeletal model's (PR
+ * 4b, fourth part) is as planned: the bind pose, four joints and weights a
+ * vertex, and every pose's skin matrices, which the backend already uploaded
+ * whole at load (the bone texture); a pose's CPU-skinned template (the
+ * shadow's) is still made the first time it is drawn.
+ */
+export interface MdlMeshDesc {
+  readonly kind: "mdl";
   readonly numVerts: number;
   readonly numPoses: number;
-  readonly numJoints: number; // 0 for an .mdl
   readonly indices: Uint32Array; // triangle list
   readonly uv: Float32Array; // 2 per vertex
-  /** 3 per vertex: every pose of an .mdl, or a skeletal bind pose. */
-  readonly position: Float32Array;
-  readonly normal: Float32Array; // as position
-  readonly joints: Uint16Array | null; // 4 per vertex
-  readonly weights: Float32Array | null; // 4 per vertex
-  /** Skin matrices, numPoses * numJoints * 12 floats. */
-  readonly poses: Float32Array | null;
-  readonly cullCenter: Float32Array; // 3
+  /** Per pose, 4 bytes per vertex: x, y, z, normal index. */
+  readonly poses: readonly Uint8Array[];
+  readonly scale: ArrayLike<number>; // 3
+  readonly scaleOrigin: ArrayLike<number>; // 3
+  readonly cullCenter: Float64Array; // 3
   readonly cullRadius: number;
 }
+
+export interface SkelMeshDesc {
+  readonly kind: "skeletal";
+  readonly numVerts: number;
+  readonly numPoses: number;
+  readonly numJoints: number;
+  readonly indices: Uint32Array; // triangle list
+  readonly uv: Float32Array; // 2 per vertex
+  readonly position: Float32Array; // bind pose, 3 per vertex
+  readonly normal: Float32Array; // as position
+  readonly joints: Uint16Array; // 4 per vertex
+  readonly weights: Float32Array; // 4 per vertex
+  /** Skin matrices, numPoses * numJoints * 12 floats. */
+  readonly poses: Float32Array;
+  readonly cullCenter: Float64Array; // 3
+  readonly cullRadius: number;
+}
+
+export type AliasMeshDesc = MdlMeshDesc | SkelMeshDesc;
 
 export interface SceneResources {
   /** RGBA pixels. */
@@ -271,8 +300,8 @@ export interface SceneTables {
   readonly mirror: SurfaceList; // world surfaces on view.mirrorPlane
   materialTexture: Int32Array; // current handle per material
   materialAlternate: Int32Array;
-  lightmapRects: Int32Array; // 4 per page
-  lightmapDirty: Uint8Array; // plane bits per page
+  lightmapRects: Int32Array; // 4 per page (built: lightmaps.rects)
+  lightmapDirty: Uint8Array; // plane bits per page (built: lightmaps.dirty)
   readonly styles: Int32Array; // 256
   readonly instances: InstanceTable;
   readonly bones: Float32Array;
@@ -306,7 +335,7 @@ export interface LineList {
 export interface InstanceTable {
   count: number;
   readonly kind: Uint8Array; // alias, skeletal, sprite, brush
-  /** viewmodel, shadow, fullbright, mirror only, alternate animation */
+  /** viewmodel, shadow, fullbright, mirror only, alternate animation, gun, decal */
   readonly flags: Uint8Array;
   readonly key: Int32Array; // stable cache id, from 1
   readonly label: Int32Array; // cl.entities index for readViewBuffers, 0 none
@@ -320,7 +349,7 @@ export interface InstanceTable {
   readonly alpha: Float32Array;
   readonly pose1: Int32Array;
   readonly pose2: Int32Array;
-  readonly blend: Float32Array;
+  readonly blend: Float64Array; // the shadow lerps on the CPU in doubles
   readonly boneOffset: Int32Array; // into bones, -1 to use the mesh's poses
   readonly light: Float32Array; // rgb per row
   readonly shadeVector: Float32Array; // 3 per row
@@ -346,7 +375,14 @@ Scripted particles and decals are not in the port (see Layers).
 (`mesh.ts:649`) and `rSetupEntityTransform` (`mesh.ts:771`) move to the
 front-end and write the columns; `r_lerpmodels 0` still writes `blend` 1
 (`mesh.ts:1235`). **Player and custom skins** are built in the front-end from
-paletted pixels and written with `replaceTexture` to a handle per player.
+paletted pixels (`frontend/player_skin.ts`) and written with `createTexture`
+to a handle per player, model header and skin (a player's `.mdl`, its MD5 and
+a corpse's head each need their own; at most eight a player), which new
+colours rebuild with `replaceTexture` when next drawn. A CSQC program's
+coloured skins are a handle per header, skin and colours. The alias row's
+`skin` column holds the handle, -1 for the model's own skin; a program's
+replacement image stays in the backend (`csqc_skin.ts`) and covers the row's
+skin once loaded. Done in PR 4b, second part.
 
 **The entity cache.** The backend keeps its meshes and materials in an array
 indexed by `key`, instead of on `Entity`. The front-end assigns
@@ -355,12 +391,23 @@ owners. Keys are dense from 1 and not reused within a map, so the cache grows
 only when an entity is first drawn. At a new map the front-end zeroes the keys
 and the backend drops the cache, which is what `_entityMeshCacheOwners` does now
 (`scene_passes.ts:924`, `2265`). The label is looked up once, when the key is
-assigned. `EntitySlots` goes.
+assigned. `EntitySlots` goes. In PR 4b the alias and sprite caches move to a
+record per key (`draw_cache.ts`), and in 3c's first part the brush groups, sky
+faces and the alpha state; the rest of 3c gives brush entities their meshes by
+handle.
 
 **The viewmodel.** An entity with `EFLAGS_VIEWMODEL` gets the flag whether or
 not `drawviewmodel` is set; `cl.viewent` gets it only when it is
 (`scene_passes.ts:795-833`). `r_drawviewmodel` and `r_drawentities` gate both in
 the front-end. In WebXR the backend pins flagged instances to the controller.
+`cl.viewent` also gets the gun flag (PR 4a): Ironwail's fov scale, the
+`cl_gun_*` offsets, its light floors and no shadow are the gun's, not a CSQC
+program's `RF_VIEWMODEL` entities'. A sprite with `SPR_ORIENTED` gets the decal
+flag, which picks its material. `blend` is a `Float64Array`, not a
+`Float32Array`, so the shadow's CPU lerp is the same as before. PR 4a writes
+the columns the backend reads so far: `skin` is the sprite frame's texture,
+and `light`, `shadeVector`, `shadowSpot`, `boneOffset` and `alpha` come with
+the skins, lighting and bones.
 
 ### Passes and multiple views
 
@@ -584,31 +631,37 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 
 ## Games
 
-`GameModule` (`src/game-api/game_module.ts:119`) is the server half.
-`ClientGame` (`game_module.ts:384`) is the client half. A game registers both,
-from compose, never from a module body.
-[Stage 4](stage-4-separate-realms.md)'s PR 12b splits each game into `manifest`
-plus `server` (null on the page), so `module` below becomes those two, and 12b
-decides which side `agent: AgentGame` goes on.
+`GameManifest` (`src/game-api/game_module.ts`, `games/<game>/manifest.ts`) is
+what every realm loads; it imports nothing from `src/server/`. `GameModule`
+(`games/<game>/game.ts`) is the server half and holds its `manifest`.
+`ClientGame` is the client half. A game registers all three, from compose,
+never from a module body. [Stage 4](stage-4-separate-realms.md)'s PR 12b made
+the split; `server` is null on the page once stage 4 PR 11 removes the page's
+server. `agent` is a field of the registration, from `ClientGame.agent`, as
+below, since the harness is in `apps/headless/`. Stage 7's `install` is on the
+server module (`GameModule.install`).
 
 ```ts
 export interface RegisteredGame {
-  readonly module: GameModule;
+  readonly manifest: GameManifest;
+  /** The server half; null on a page with no server (after stage 4 PR 11). */
+  readonly server: GameModule | null;
   /** Null on a dedicated server, which imports no client module. */
   readonly client: ClientGame | null;
-    /** What the agent harness knows about this game, or null. */
+  /** What the agent harness knows about this game, or null. */
   readonly agent: AgentGame | null;
-  // Stage 7 adds: install?(api: EntityGame): void
 }
 
 export interface GameRegistry {
-  /** Throws on a second game with the same module.name. */
+  /** Throws on a second game with the same manifest.name. */
   registerGame(game: RegisteredGame): void;
   /**
    * The game called name, or DEFAULT_GAME when name is null; warns and gives
    * the default for a name nobody registered.
    */
   chooseGame(name: string | null): RegisteredGame;
+  /** The game called name, or null, with no warning (the Worker's lookup). */
+  findGame(name: string): RegisteredGame | null;
 }
 ```
 
@@ -632,6 +685,20 @@ The dedicated server does the same with `client: null` (`apps/room-server/game_s
 today). The server worker takes the page's game name if it is registered and
 otherwise chooses from the paks, as now (`server_worker.ts:225`).
 
+**As built (item 7).** `createGameRegistry` (`src/games/registry.ts`) makes a
+registry per realm, so a process that boots twice registers twice without
+tripping the duplicate check. It imports no game. Two lists fill it:
+`registerServerGames` (`src/games/server_games.ts`, `client: null`, `agent:
+null`) for the dedicated server and the Worker, and `registerPlayableGames`
+(`src/games/client_registry.ts`, both halves and the agent's data) for the page
+and the headless host. `contentGame` and `fixedGame` keep their names and make
+their registry when `choose()` runs, not on import; `choose()` returns the
+`RegisteredGame`, and the page and the headless host throw if its `server` is
+null until PR 11. `findGame` is an addition: the Worker's lookup of the page's
+game must not warn when the page's game is one only the page has (a test's
+stub), as `isGameName` didn't. The agent's data reaches the client as
+`ClientPlatform.agent` (`src/wire/client_setup.ts`), null for `NO_AGENT_GAME`.
+
 **Content is not part of a game's registration.** The plan has games own their
 content rules and products: each game's folder defines its `GameContent` and
 `products.ts`, and compose reads the build's default game's before anything is
@@ -654,8 +721,7 @@ registry, so `headlessInit` and `fixedGame` do not change.
 **The agent harness.** The target layout puts it in `apps/headless/`
 ([structure review](structure-review-2026-12.md)), and `src/` may not import
 `apps/`. `ClientGame.agent` (`game_module.ts:388`) therefore moves to
-`RegisteredGame.agent`. The `AgentGame` type stays in `src/host/agent_game.ts`
-(`agent_game.ts`) as a contract, the game's data stays in `src/games/`, and
+`RegisteredGame.agent`. The `AgentGame` type stays in `src/game-api/agent_game.ts` as a contract, the game's data stays in `src/games/`, and
 whatever composes a harness passes it in, using `NO_AGENT_GAME` for a game
 with none. The harness folder moves at the freeze, with the `window.icaro` agent
 verbs in the web app that need it.
@@ -788,9 +854,10 @@ read old state for what has not moved.
 | 1  | The port's first piece, with `ParticlePools`; particles split, `part_*` to `fx/`, `ParticleSink` off the renderer                      | `deno task ci`; `icaro-browser-check`: rocket trail, rain, a two-view frame                                    |
 | 2  | Texture and mesh handles: `model_upload.ts` split, `GpuTexture` gone                                                                | tests for handle disposal; browser check: external textures, a level change                                    |
 | 3a | World visibility to the front-end: leaf marking, fat PVS, the walk and its chains, `surfaceVisible`; frustum culling; XR culling from `readHeadPose` | tests that visibility matches today's on E1M1, lq_e1m1 and a synthetic map; browser: water, skybox, mirrors |
-| 3b | World lightmap building and dynamic light marking to the front-end (`lightmap.ts`, `dynamic_light.ts` split)                           | tests of the built texels; browser: stains, dynamic lights, `.lit` colour                                      |
+| 3b | World lightmap building and dynamic light marking to the front-end (`lightmap.ts`, `dynamic_light.ts` split), in two PRs: `dynamic_light.ts`, then `lightmap.ts`                           | tests of the built texels; browser: stains, dynamic lights, `.lit` colour                                      |
 | 3c | `WorldDesc` and `loadWorld` (`world_surfaces.ts` `glBuildLightmaps`, `world_meshes.ts`); sky seen                                    | tests of the descriptor; browser: a level change, water, skybox                                                |
-| 4  | Instances: alias, sprite and brush (`mesh.ts`), skins, lerp, viewmodel, render keys                                                 | tests of the instance columns; browser: player, monster, weapon, team colours                                  |
+| 4a | Instances: the table and its fill, alias and sprite rows (`mesh.ts`), lerp, viewmodel, render keys; brush rows written, drawn from the entity until 3c | tests of the instance columns; browser: player, monster, weapon, team colours                                  |
+| 4b | Skins by handle (`player_skin`, `csqc_skin`), the backend's cache by key (`EntitySlots` go), `createAliasMesh`, in PRs of their own: the cache first | as 4a                                                                                                          |
 | 5  | Passes: `scene_passes.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers                                           | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1`                                 |
 | 6  | Move the client-facing types to `view_port.ts` and `SoundListener` to `audio/`, delete `render_port.ts`; add the two folder rules      | `deno task layers`; browser check                                                                              |
 
