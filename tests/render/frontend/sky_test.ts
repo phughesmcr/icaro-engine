@@ -589,6 +589,11 @@ Deno.test("with no renderer bound no box loads, and asking again retries", async
     skyBind(threeResources);
     await skyLoadSkyBox("__test_a/a_");
     assertEqual(skyGetSkyBox().name, "__test_a/a_", "bound");
+
+    // unbinding with a box cached: the next map drops it without a call
+    skyBind(null);
+    await skyNewMap(null);
+    assertEqual(skyGetSkyBox(), null, "unbound again");
   } finally {
     skyBind(threeResources);
     skyClearAll();
