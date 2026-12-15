@@ -48,7 +48,6 @@ from a script over the source, FTEQW's column is best effort):
 | --- | --- | --- |
 | `scr_conspeed` | 300, not archived | QS 500 and IW 2000, archived |
 | `cl_gun_fovscale` | 0 | QS and IW 1 |
-| `gl_max_size` | 1024 | QS and IW 0 (no cap below the GPU's) |
 | `m_filter` | 0, not archived | id 1; FTEQW archived |
 | `vid_vsync` | 1 | QS and IW 0 |
 | `scr_showfps`, `scr_clock` | not archived | IW archived |

@@ -13,7 +13,10 @@ import {
 } from "../platform/vid_state.ts";
 import { cvarSetValue } from "../console/cvar.ts";
 import { conPrintf } from "../console/print.ts";
+import { comReleaseFile } from "../fs/game_files.ts";
+import { gl_max_size } from "./shared/cvars.ts";
 import {
+  type DecodedImage,
   imageFindExternal,
   imageLoadExternal,
   texmgrAlphaEdgeFix,
@@ -21,10 +24,12 @@ import {
 import {
   _allGameTextures,
   asQuakeTexture,
+  gl_picmip,
   glRegisterTexture,
   glResampleTexture8,
   glScaledTextureSize,
   glSetTextureFilter,
+  glShrinkImage,
   glUpdateTextureFiltering,
 } from "./definitions.ts";
 import type {
@@ -285,7 +290,9 @@ const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
  *   they leave these out (_external, world_arrays.ts worldarraysAdd).
  * - A glow image on a texture with no fullbright pixels gets a blank
  *   fullbright layer now, for the same reason.
- * - gl_picmip and gl_max_size don't shrink the images.
+ *
+ * gl_picmip and gl_max_size shrink the images (glShrinkImage) as they are when
+ * the model loads, like its 8-bit textures, whenever the images arrive.
  */
 export function glLoadExternalTexture(
   handle: number,
@@ -358,6 +365,8 @@ async function glInstallExternalTexture(
   glow: string | null,
   mask: boolean,
 ): Promise<void> {
+  const mip = gl_picmip.value;
+  const maxSize = gl_max_size.value;
   try {
     const images = await Promise.all([
       imageLoadExternal(base),
@@ -377,7 +386,9 @@ async function glInstallExternalTexture(
       return;
     }
 
-    glSetTextureImage(texture, image.data, image.width, image.height);
+    // QuakeSpasm's TEXPREF_ALPHA: fences, and every external skin (QSS)
+    const cutout = mask === true || texture._cutout === true;
+    glSetTextureImage(texture, _shrink(base, image, cutout, mip, maxSize));
 
     // QuakeSpasm: an external image's fullbright layer is its glow image or
     // none; the 8-bit pixels' fullbrights don't apply to it
@@ -385,24 +396,33 @@ async function glInstallExternalTexture(
     if (fullbright === undefined || fullbright === null) {
       return;
     }
-    if (glowImage !== null) {
-      glSetTextureImage(
-        fullbright,
-        mask === true ? glGlowMask(glowImage.data) : _worldGlow(glowImage.data),
-        glowImage.width,
-        glowImage.height,
-      );
+    if (glow !== null && glowImage !== null) {
+      const small = _shrink(glow, glowImage, false, mip, maxSize);
+      glSetTextureImage(fullbright, {
+        data: mask === true ? glGlowMask(small.data) : _worldGlow(small.data),
+        width: small.width,
+        height: small.height,
+      });
     } else {
-      glSetTextureImage(
-        fullbright,
-        NO_GLOW,
-        1,
-        1,
-      );
+      glSetTextureImage(fullbright, { data: NO_GLOW, width: 1, height: 1 });
     }
   } catch (e) {
     conPrintf("Couldn't load " + base + ": " + (e as Error).message + "\n");
   }
+}
+
+// glShrinkImage, dropping the file's bytes if it shrank: an uncompressed .tga
+// kept in memory is as big as the pixels just saved. A later load reads it again.
+function _shrink(
+  filename: string,
+  image: DecodedImage,
+  cutout: boolean,
+  mip: number,
+  maxSize: number,
+): DecodedImage {
+  const small = glShrinkImage(image, cutout, mip, maxSize);
+  if (small !== image) comReleaseFile(filename);
+  return small;
 }
 
 // An external glow image is added over the base, which has all its colours:
@@ -415,14 +435,9 @@ function _worldGlow(rgba: Uint8Array): Uint8Array {
 // New RGBA pixels, top row first, for a texture already in use. Disposing
 // it first frees the GL texture, so the next draw allocates one of the new
 // size; the materials keep the texture object.
-function glSetTextureImage(
-  texture: THREE.Texture,
-  data: Uint8Array | Uint8ClampedArray,
-  width: number,
-  height: number,
-): void {
+function glSetTextureImage(texture: THREE.Texture, image: DecodedImage): void {
   texture.dispose();
-  texture.image = { data: data, width: width, height: height };
+  texture.image = image;
   texture.needsUpdate = true;
 }
 

@@ -14,6 +14,7 @@ const {
   gl_cull,
   glScaledTextureSize,
   glResampleTexture8,
+  glShrinkImage,
   glRegisterCullMaterial,
   glUpdateCull,
 } = await import("../../src/render/definitions.ts");
@@ -77,6 +78,79 @@ Deno.test("GL_ResampleTexture8 point-samples like GL_ResampleTexture", () => {
   assertEqual(out.length, 2, "length");
   assertEqual(out[0], 11, "texel 0");
   assertEqual(out[1], 13, "texel 1");
+});
+
+// A width x height image whose texel (x, y) is texel(x, y)
+function image(width, height, texel) {
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) data.set(texel(x, y), (y * width + x) * 4);
+  }
+  return { data, width, height };
+}
+
+const reds = (img) => Array.from(img.data.filter((_, i) => i % 4 === 0));
+
+Deno.test("glShrinkImage averages pairs down to gl_picmip and gl_max_size, in a buffer its own size", () => {
+  const grid = () => image(4, 2, (x, y) => [x * 10 + y * 4, 0, 0, 255]);
+  const whole = grid();
+  assertEqual(glShrinkImage(whole, false, 0, 0), whole, "nothing asked for");
+  assertEqual(glShrinkImage(whole, false, 0, 4), whole, "at the cap");
+
+  const half = glShrinkImage(grid(), false, 1, 0);
+  assertEqual([half.width, half.height].join(), "2,1", "picmip 1");
+  assertEqual(reds(half).join(), "7,27", "each 2x2 block's average");
+  assertEqual(half.data.buffer.byteLength, 8, "no full-size buffer behind it");
+
+  const capped = glShrinkImage(grid(), false, 0, 2);
+  assertEqual(
+    [capped.width, capped.height].join(),
+    "2,2",
+    "only the long side",
+  );
+  assertEqual(reds(capped).join(), "5,25,9,29", "pairs across");
+});
+
+Deno.test("glShrinkImage keeps an odd-sized image in line, either way", () => {
+  // C pairs the texels off (25 and 125, from 200): the image moves half a texel
+  const wide = glShrinkImage(
+    image(5, 2, (x) => [x * 50, 0, 0, 255]),
+    false,
+    0,
+    2,
+  );
+  assertEqual(wide.width, 2, "width");
+  assertEqual(reds(wide).join(), "40,160,40,160", "centred, and no slant");
+  const tall = glShrinkImage(
+    image(2, 5, (_, y) => [y * 50, 0, 0, 255]),
+    false,
+    0,
+    2,
+  );
+  assertEqual(reds(tall).join(), "40,40,160,160", "the same down");
+});
+
+Deno.test("glShrinkImage keeps see-through texels' colour out of a cutout's edges", () => {
+  // opaque green, then transparent pink from x = 1
+  const bars = () =>
+    image(8, 2, (x) => x < 1 ? [0, 200, 0, 255] : [255, 0, 255, 0]);
+  const cutout = glShrinkImage(bars(), true, 1, 0);
+  assertEqual(
+    Array.from(cutout.data.subarray(0, 4)).join(),
+    "0,200,0,127",
+    "half covered, all green",
+  );
+  assertEqual(
+    Array.from(cutout.data.subarray(4, 8)).join(),
+    "0,200,0,0",
+    "the texel beside it takes its colour",
+  );
+  const plain = glShrinkImage(bars(), false, 1, 0);
+  assertEqual(
+    Array.from(plain.data.subarray(0, 4)).join(),
+    "127,100,127,127",
+    "any other image: a plain average, as C",
+  );
 });
 
 Deno.test("gl_cull switches registered materials between FrontSide and DoubleSide", () => {

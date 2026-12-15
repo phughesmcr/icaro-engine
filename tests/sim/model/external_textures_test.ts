@@ -25,7 +25,9 @@ const {
   QSS_IMAGE_EXTENSIONS,
   texmgrAlphaEdgeFix,
 } = await import("../../../src/fs/image.ts");
-const { comAddPack } = await import("../../../src/fs/game_files.ts");
+const { comAddPack, comEnsureFile, comFindFile, comReleaseFile } = await import(
+  "../../../src/fs/game_files.ts"
+);
 const { vid } = await import("../../../src/platform/vid_state.ts");
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
@@ -39,7 +41,10 @@ const { worldBatchedMeshes } = await import(
   "../../../src/render/surface_state.ts"
 );
 const { threeTables } = await import("../../../src/render/scene_tables.ts");
-const { _allGameTextures } = await import("../../../src/render/definitions.ts");
+const { _allGameTextures, gl_picmip } = await import(
+  "../../../src/render/definitions.ts"
+);
+const { gl_max_size } = await import("../../../src/render/shared/cvars.ts");
 const { rTexture } = await import(
   "../../../src/render/texture_handles.ts"
 );
@@ -311,6 +316,103 @@ Deno.test("a replacement in a lazily opened pak is read from the pak", async () 
   assertEqual(requests.length, 0, "no loose-file request");
 });
 
+// Runs fn under these gl_picmip and gl_max_size values
+async function withSizes(picmip, maxSize, fn) {
+  const saved = [gl_picmip.value, gl_max_size.value];
+  gl_picmip.value = picmip;
+  gl_max_size.value = maxSize;
+  try {
+    await fn();
+  } finally {
+    [gl_picmip.value, gl_max_size.value] = saved;
+  }
+}
+
+const sizeOf = (texture) => texture.image.width + "x" + texture.image.height;
+
+Deno.test("gl_picmip and gl_max_size shrink a replacement image and its glow, each from its own size", async () => {
+  for (
+    const [picmip, maxSize, size, glowSize] of [
+      [0, 0, "16x8", "4x4"],
+      [1, 0, "8x4", "2x2"],
+      [0, 4, "4x4", "4x4"],
+      [1, 4, "4x4", "2x2"],
+    ]
+  ) {
+    await withSizes(picmip, maxSize, async () => {
+      const { base, map } = mapWithTextures(["__big"]);
+      addFiles([
+        ["textures/" + base + "/__big.tga", tga(16, 8, RED)],
+        ["textures/" + base + "/__big_glow.tga", tga(4, 4, GLOW)],
+      ]);
+      const mod = loadMap(base, map);
+      const texture = rTexture(textureNamed(mod, "__big").glTexture);
+      await upload.glWaitExternalTextures();
+      const label = "picmip " + picmip + ", max " + maxSize;
+      assertEqual(sizeOf(texture), size, label);
+      assertEqual(sizeOf(texture._fullbright), glowSize, label + ", glow");
+      const { data, width, height } = texture.image;
+      assertEqual(data.buffer.byteLength, width * height * 4, "no more kept");
+      assertEqual(data[0], 255, "its colour");
+      assertEqual(texture._fullbright.image.data[0], GLOW[0], "the glow's");
+    });
+  }
+});
+
+Deno.test("an image takes the sizes its model loaded with, as the 8-bit texture did", async () => {
+  await withSizes(1, 0, async () => {
+    const { base, map } = mapWithTextures(["__set"]);
+    Object.assign(map.textures[0], {
+      width: 16,
+      height: 16,
+      pixels: new Uint8Array(16 * 16).fill(15),
+    });
+    addFiles([["textures/" + base + "/__set.tga", tga(32, 32, RED)]]);
+    const mod = loadMap(base, map);
+    const texture = rTexture(textureNamed(mod, "__set").glTexture);
+    assertEqual(sizeOf(texture), "8x8", "8-bit, under gl_picmip 1");
+    gl_picmip.value = 0; // set during play, before the image arrives
+    await upload.glWaitExternalTextures();
+    assertEqual(sizeOf(texture), "16x16", "still gl_picmip 1");
+  });
+});
+
+Deno.test("a shrunk image's file is not kept either, and is read again when asked for", async () => {
+  for (const picmip of [1, 0]) {
+    await withSizes(picmip, 0, async () => {
+      const name = "__let" + picmip;
+      const file = "textures/" + name + ".tga";
+      const reads = addLazyFiles([[file, tga(4, 4, BLUE)]]);
+      const load = async () => {
+        const { base, map } = mapWithTextures([name, name]);
+        const mod = loadMap(base, map);
+        await upload.glWaitExternalTextures();
+        for (const t of mod.textures) {
+          if (t?.name === name) {
+            assertEqual(rTexture(t.glTexture).image.data[2], 255, "installed");
+          }
+        }
+      };
+      await load();
+      assertEqual(reads.length, 1, "one read for both textures");
+      assertEqual(comFindFile(file) === null, picmip === 1, "let go");
+      await load();
+      assertEqual(reads.length, picmip === 1 ? 2 : 1, "reads after a reload");
+    });
+  }
+});
+
+Deno.test("an image let go while another texture waits for it is fetched again", async () => {
+  const name = "textures/__race.tga";
+  const reads = addLazyFiles([[name, tga(2, 2, BLUE)]]);
+  await comEnsureFile(name);
+  const loading = imageLoadExternal(name); // its bytes are there already
+  comReleaseFile(name);
+  const image = await loading;
+  assertEqual(image?.data[2], 255, "loaded");
+  assertEqual(reads.length, 2, "fetched twice");
+});
+
 Deno.test("an image arriving after its model was freed is dropped", async () => {
   const { base, map } = mapWithTextures(["__freed"]);
   addFiles([["textures/__freed.tga", tga(2, 2, RED)]]);
@@ -460,6 +562,27 @@ Deno.test("a fence's replacement image keeps the alpha test", async () => {
   });
 });
 
+Deno.test("gl_picmip keeps a fence image's see-through colour off its bars", async () => {
+  const { base, map } = wallMap(["{__rail"]);
+  const pixels = new Uint8Array(16 * 16).fill(15);
+  pixels[0] = 255; // transparent
+  Object.assign(map.textures[0], { width: 16, height: 16, pixels });
+  const image = tga(4, 4, GREEN);
+  // every second column see-through pink
+  for (let i = 0; i < 16; i += 2) image.set([255, 0, 255, 0], 18 + i * 4);
+  addFiles([["textures/" + base + "/{__rail.tga", image]]);
+  await withSizes(1, 0, async () => {
+    const mod = loadMap(base, map);
+    await upload.glWaitExternalTextures();
+    const texture = rTexture(textureNamed(mod, "{__rail").glTexture);
+    assertEqual(
+      Array.from(texture.image.data.subarray(0, 4)).join(),
+      "0,255,0,127",
+      "green only",
+    );
+  });
+});
+
 Deno.test("an animated wall draws the frames that have an image and the ones that don't", async () => {
   await withWorlds(async () => {
     const { base, map } = wallMap(["+0__slip", "+1__slip"]);
@@ -530,6 +653,23 @@ Deno.test("an alias skin is replaced by <model>_<skin> (QSS), its glow as a mask
   assertEqual(mask.image.width, 4, "the _luma image");
   assertEqual(mask.image.data[3], 200, "alpha: the brightest channel");
   assertEqual(mask.image.data[0], 0, "the mask's colour is unused");
+});
+
+Deno.test("gl_picmip shrinks an alias skin's image and its mask", async () => {
+  const name = "progs/__ext_" + (serial++) + ".mdl";
+  const skin = new Uint8Array(64).fill(15);
+  skin[9] = 250;
+  addFiles([
+    [name + "_0.tga", tga(8, 8, RED)],
+    [name + "_0_luma.tga", tga(4, 4, [100, 40, 200, 255])],
+  ]);
+  await withSizes(1, 0, async () => {
+    const texture = rTexture(loadMdl(name, skin).glTextureNum[0][0]);
+    await upload.glWaitExternalTextures();
+    assertEqual(sizeOf(texture), "4x4", "skin");
+    assertEqual(sizeOf(texture._fullbright), "2x2", "mask");
+    assertEqual(texture._fullbright.image.data[3], 200, "brightest channel");
+  });
 });
 
 Deno.test("an alias skin without a glow image loses its 8-bit fullbrights", async () => {

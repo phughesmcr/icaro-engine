@@ -15,11 +15,14 @@
 import * as THREE from "three";
 import { conPrintf } from "../console/print.ts";
 import { imageFindExternal, imageLoadExternal } from "../fs/image.ts";
-import { comFileExists } from "../fs/game_files.ts";
+import { comFileExists, comReleaseFile } from "../fs/game_files.ts";
+import { gl_max_size } from "./shared/cvars.ts";
 import {
   asQuakeTexture,
+  gl_picmip,
   glRegisterTexture,
   glSetTextureFilter,
+  glShrinkImage,
   type QuakeTexture,
 } from "./definitions.ts";
 
@@ -61,12 +64,16 @@ function startLoad(name: string): Loaded {
     conPrintf("customskin: no image %s\n", name);
     return entry;
   }
-  imageLoadExternal(file).then((image) => {
-    if (image === null) {
+  const mip = gl_picmip.value;
+  const maxSize = gl_max_size.value;
+  imageLoadExternal(file).then((decoded) => {
+    if (decoded === null) {
       entry.failed = true;
       conPrintf("customskin: can't load %s\n", file);
       return;
     }
+    const image = glShrinkImage(decoded, true, mip, maxSize);
+    if (image !== decoded) comReleaseFile(file);
     const texture = asQuakeTexture(
       new THREE.DataTexture(
         image.data,

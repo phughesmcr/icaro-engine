@@ -180,7 +180,13 @@ when it loaded (its lightmaps are then RGB), else grey.
   texture and lightmap block. An arriving image uploads one texture and
   rebuilds nothing. The cost is more draws: with every wall texture of
   `lq_e1m1` replaced, 1.4 to 2.2 times as many.
-- `gl_picmip` and `gl_max_size` don't shrink external images.
+- `gl_picmip` and `gl_max_size` shrink the external images of walls, liquids
+  and alias models (`glow` and `luma` too, each from its own size) by
+  QuakeSpasm's halvings, and the file's bytes are dropped, so nothing full-size
+  stays in memory; the next map that uses the image reads it again. Like the
+  8-bit textures, an image keeps the sizes its model loaded with until the next
+  map load. Skyboxes (Ironwail's cubemap is `TEXPREF_NOPICMIP`), particle
+  pictures (so are Quakespasm-Spiked's) and 2D pictures stay full-size.
 - `^` colour markup is drawn as written, as in Ironwail.
 - Skyrooms aren't drawn in WebXR.
 - A map's own sky layers aren't replaced by external images.

@@ -1,4 +1,4 @@
-// Origin: WinQuake/glquake.h; WinQuake/gl_rmain.c; QuakeSpasm Quake/gl_rmain.c
+// Origin: WinQuake/glquake.h; WinQuake/gl_rmain.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/gl_texmgr.c
 // GL definitions and state variables
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -16,6 +16,7 @@ import type { CvarDesc } from "../platform/vid_state.ts";
 import type { BrushSkyFace } from "./brush_meshes.ts";
 import type { Node } from "three/webgpu";
 import { gl_max_size } from "./shared/cvars.ts";
+import { type DecodedImage, texmgrAlphaEdgeFix } from "../fs/image.ts";
 
 // RENDERER-SIDE SHAPES
 //
@@ -255,6 +256,7 @@ export function glScaledTextureSize(
   width: number,
   height: number,
   mip: number = gl_picmip.value,
+  maxSize: number = gl_max_size.value,
 ): { width: number; height: number } {
   // JS shifts wrap at 32; past 30 every size floors to 1 anyway.
   const shift = Math.min(30, Math.max(0, mip | 0));
@@ -262,9 +264,9 @@ export function glScaledTextureSize(
   let scaledHeight = height >> shift;
 
   // 0 sets no cap (QuakeSpasm and Ironwail gl_texmgr.c)
-  if (gl_max_size.value > 0) {
-    if (scaledWidth > gl_max_size.value) scaledWidth = gl_max_size.value | 0;
-    if (scaledHeight > gl_max_size.value) scaledHeight = gl_max_size.value | 0;
+  if (maxSize > 0) {
+    if (scaledWidth > maxSize) scaledWidth = maxSize | 0;
+    if (scaledHeight > maxSize) scaledHeight = maxSize | 0;
   }
 
   _scaledSize.width = Math.max(1, scaledWidth);
@@ -298,6 +300,97 @@ export function glResampleTexture8(
   }
 
   return out;
+}
+
+/**
+ * Halves one axis of RGBA pixels in place: `lines` lines of `count` texels,
+ * `step` bytes apart, written `outLine` bytes apart where they were `line`.
+ * Each new texel averages the two it covers, rounding down as C does.
+ *
+ * Deliberate deviations from QuakeSpasm:
+ * - An odd count's new texels cover 2 + 1/n old ones, and average all they
+ *   touch by how much they cover. C pairs the texels off, which shifts the
+ *   image (and, for a width, slants it, its pairs running on over the rows).
+ * - byAlpha weights the colours by alpha, so a fence's see-through texels,
+ *   often black or pink in a replacement image, don't tint its edges.
+ * @see QuakeSpasm Quake/gl_texmgr.c TexMgr_MipMapW
+ * @see QuakeSpasm Quake/gl_texmgr.c TexMgr_MipMapH
+ */
+function glHalveAxis(
+  data: Uint8Array,
+  count: number,
+  step: number,
+  lines: number,
+  line: number,
+  outLine: number,
+  byAlpha: boolean,
+): void {
+  const half = count >> 1;
+  const odd = (count & 1) === 1;
+  const total = odd ? count : 2;
+
+  for (let l = 0; l < lines; l++) {
+    for (let i = 0; i < half; i++) {
+      const a = l * line + i * 2 * step;
+      const b = a + step;
+      const c = odd ? b + step : b;
+      let wa = odd ? half - i : 1;
+      let wb = odd ? half : 1;
+      let wc = odd ? i + 1 : 0;
+      const alpha = wa * data[a + 3] + wb * data[b + 3] + wc * data[c + 3];
+      let sum = total;
+      if (byAlpha && alpha !== 0) {
+        wa *= data[a + 3];
+        wb *= data[b + 3];
+        wc *= data[c + 3];
+        sum = alpha;
+      }
+
+      const out = l * outLine + i * step;
+      for (let k = 0; k < 3; k++) {
+        data[out + k] =
+          (wa * data[a + k] + wb * data[b + k] + wc * data[c + k]) / sum | 0;
+      }
+      data[out + 3] = alpha / total | 0;
+    }
+  }
+}
+
+/**
+ * An external image shrunk to gl_picmip and gl_max_size, or the image itself
+ * when they ask for nothing. Each axis is halved until it is no longer than
+ * glScaledTextureSize's, so the result tiles and lines up as the image did.
+ * It reuses the image's pixels, then copies the result out, so that the
+ * full-size buffer can be freed. cutout marks an alpha-tested image.
+ *
+ * Deliberate deviation: an 8-bit texture is point-sampled instead (id's
+ * GL_ResampleTexture), as its palette indices can't be averaged.
+ * @see QuakeSpasm Quake/gl_texmgr.c TexMgr_LoadImage32
+ */
+export function glShrinkImage(
+  image: DecodedImage,
+  cutout: boolean,
+  mip: number,
+  maxSize: number,
+): DecodedImage {
+  const target = glScaledTextureSize(image.width, image.height, mip, maxSize);
+  let { width, height } = image;
+  if (width <= target.width && height <= target.height) return image;
+
+  const { data } = image;
+  while (width > target.width) {
+    const half = width >> 1;
+    glHalveAxis(data, width, 4, height, width * 4, half * 4, cutout);
+    width = half;
+  }
+  while (height > target.height) {
+    glHalveAxis(data, height, width * 4, width, 4, 4, cutout);
+    height >>= 1;
+  }
+
+  const small = data.slice(0, width * height * 4);
+  if (cutout) texmgrAlphaEdgeFix(small, width, height);
+  return { data: small, width, height };
 }
 
 // gl_cull
