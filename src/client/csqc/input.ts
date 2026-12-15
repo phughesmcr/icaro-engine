@@ -401,11 +401,8 @@ function pfRunstandardplayerphysics(): void {
   if (flagsField >= 0) {
     let pmFlags = pmoveFlags & ~(PMF_JUMP_HELD | PMF_LADDER);
     if ((_to.oldbuttons & BUTTON_JUMP) !== 0) pmFlags |= PMF_JUMP_HELD;
-    // the QW arm's ladder, as the server's #347 reads it; NOCLIP's NetQuake
-    // arm has none
-    if (movetype !== PM_MOVETYPE_NOCLIP && pmGetOnLadder(pmove)) {
-      pmFlags |= PMF_LADDER;
-    }
+    // the step's ladder, as the server's #347 reads it (NOCLIP's arm clears it)
+    if (pmGetOnLadder(pmove)) pmFlags |= PMF_LADDER;
     ed._floatView[flagsField] = pmFlags;
   }
 }

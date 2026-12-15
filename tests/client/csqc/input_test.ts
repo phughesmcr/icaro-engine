@@ -40,6 +40,7 @@ import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import {
   FL_ONGROUND,
+  MOVETYPE_NOCLIP,
   MOVETYPE_NONE,
   MOVETYPE_WALK,
 } from "../../../src/sim/edict_constants.ts";
@@ -449,6 +450,11 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
       program.setInput([200, 0, 0], 0, [0, 0, 0], 0.05);
       run();
       assertEqual(flags() & 2, 2, "on the ladder");
+      // NOCLIP's NetQuake arm has no ladder, whatever the last step left
+      inVM(() => ed.v.movetype = MOVETYPE_NOCLIP);
+      run();
+      assertEqual(flags() & 2, 0, "no ladder in NOCLIP");
+      inVM(() => ed.v.movetype = MOVETYPE_WALK);
     } finally {
       pak.numEntities = count;
       frame.invalid = invalid;
