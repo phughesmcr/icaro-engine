@@ -11,6 +11,12 @@ import { rDisposeWaterMaterials } from "./water.ts";
 import { rDisposeBrushEntities } from "./brush_draw.ts";
 import { rDisposeBrushModelMeshes } from "./brush_meshes.ts";
 import { rDisposeSkyMaterials } from "./sky_chain.ts";
+import { rSceneSizeMaterials, threeTables } from "./scene_tables.ts";
+import { rClock, rReadFrameClock } from "./surface_anim.ts";
+import {
+  materialFramesLoad,
+  textureAnimationTenths,
+} from "./frontend/texture_anim.ts";
 
 /**
  * SceneResources.clearWorld: frees the world's batches, the turb and sky
@@ -34,5 +40,11 @@ export function rClearWorld(): void {
  * backend keeps no reference to `world`: those hold their own copies.
  */
 export function rLoadWorld(world: WorldDesc): void {
+  // every material's frames at the load's clock: the batches pick their first
+  // textures (and a fence batch its key) from them, and the ones that don't
+  // animate keep them until the next load
+  rSceneSizeMaterials(world.numMaterials);
+  rReadFrameClock();
+  materialFramesLoad(threeTables.materials, textureAnimationTenths(rClock[0]));
   rBuildWorldMeshes(world);
 }

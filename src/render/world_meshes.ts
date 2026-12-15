@@ -26,12 +26,11 @@ import {
   type LightmapTextures,
   type WorldNodeMaterial,
 } from "./materials.ts";
-import { type Model, type MSurface, type Texture } from "../sim/model/types.ts";
+import { type Model, type MSurface } from "../sim/model/types.ts";
 import { rBound } from "./bound.ts";
 import {
   rReadFrameClock,
-  rTextureAnimationFrame,
-  rUpdateAnimatedMaterialFrame,
+  rSetAnimatedMaterialDiffuse,
 } from "./surface_anim.ts";
 import { rLightStylesAttribute } from "./surface_polys.ts";
 import {
@@ -62,6 +61,7 @@ import {
 import { rTexture } from "./texture_handles.ts";
 import { rBuildWorldSky } from "./sky_chain.ts";
 import { rBuildBrushModelMeshes } from "./brush_meshes.ts";
+import { threeTables } from "./scene_tables.ts";
 import { worldDescMaterial } from "./frontend/world_desc.ts";
 import {
   WORLD_SURF_SKY,
@@ -130,6 +130,8 @@ export interface WorldSurfaceData {
 /** The world surfaces sharing a texture, lightmap block and underwater flag. */
 interface WorldBatchGroup {
   texture: BatchTexture;
+  /** the texture's WorldDesc material: its row in the view's material table */
+  material: number;
   lmNum: number;
   underwater: boolean;
   totalVerts: number;
@@ -144,7 +146,9 @@ let _worldBatchVisibleCount = new Uint32Array(0);
 // Animated materials within the cached world batches.
 const worldAnimatedMeshes: {
   mesh: THREE.BatchedMesh;
-  baseTexture: Texture;
+  /** the WorldDesc material, and its base handle for a frame with no texture */
+  material: number;
+  baseHandle: number;
 }[] = [];
 
 // rBuildWorldMeshes
@@ -226,8 +230,8 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
 
   for (const group of merge.rest) {
     const t = group.texture;
-    const animTex = rTextureAnimationFrame(t, 0);
-    const diffuse = (animTex != null ? rTexture(animTex.glTexture) : null) ??
+    // the frame loadWorld wrote at the load's clock (rLoadWorld)
+    const diffuse = rTexture(threeTables.materials.texture[group.material]) ??
       rTexture(t.glTexture);
     const lmTex = lightmapTextures[group.lmNum];
     if (lmTex != null) lightmapGpuUsed[group.lmNum] = 1;
@@ -260,7 +264,11 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
     root.add(batchedMesh);
     worldBatchedMeshes.push(batchedMesh);
     if (t.animTotal > 0) {
-      worldAnimatedMeshes.push({ mesh: batchedMesh, baseTexture: t });
+      worldAnimatedMeshes.push({
+        mesh: batchedMesh,
+        material: group.material,
+        baseHandle: t.glTexture,
+      });
     }
   }
 
@@ -303,9 +311,9 @@ function rAddWorldInstance(
   }
 }
 
-/** The texture of base's animation on the clock rReadFrameClock last read. */
-function rWorldArrayFrame(base: Texture): QuakeTexture | null {
-  return rTexture(rTextureAnimationFrame(base, 0).glTexture);
+/** The current frame of world material m (the view's material table). */
+function rWorldArrayFrame(m: number): QuakeTexture | null {
+  return rTexture(threeTables.materials.texture[m]);
 }
 
 /** A merged world batch: surfaces of many textures, and so of many groups. */
@@ -358,7 +366,7 @@ export function rMergeWorldBatchGroups(
   let max2 = -Infinity;
 
   for (const group of batchGroups.values()) {
-    const ref = worldarraysAdd(group.texture);
+    const ref = worldarraysAdd(group.texture, group.material);
     if (ref === null) {
       rest.push(group);
       continue;
@@ -386,7 +394,7 @@ export function rMergeWorldBatchGroups(
   const byKey = new Map<number, Map<number, WorldMergedBatch>>();
   for (const { group, ref } of kept) {
     const t = group.texture;
-    const diffuse = rTexture(rTextureAnimationFrame(t, 0).glTexture) ??
+    const diffuse = rTexture(threeTables.materials.texture[group.material]) ??
       rTexture(t.glTexture);
     const cutout = rSurfaceAlphaTest(diffuse) !== 0;
     const lit = lightmapTextures[group.lmNum] != null;
@@ -556,6 +564,7 @@ export function rCollectWorldBatchGroups(
     if (group === undefined) {
       group = {
         texture: t,
+        material: m,
         lmNum: lmNum,
         underwater: underwater,
         totalVerts: 0,
@@ -731,12 +740,12 @@ export function rCreateWorldMaterial(
 export function rUpdateWorldTextureAnimations(): void {
   rReadFrameClock();
   worldarraysAnimate(rWorldArrayFrame);
+  const frames = threeTables.materials.texture;
   for (let i = 0; i < worldAnimatedMeshes.length; i++) {
     const animated = worldAnimatedMeshes[i];
-    rUpdateAnimatedMaterialFrame(
+    rSetAnimatedMaterialDiffuse(
       animated.mesh.material,
-      animated.baseTexture,
-      0,
+      rTexture(frames[animated.material]) ?? rTexture(animated.baseHandle),
     );
   }
 }

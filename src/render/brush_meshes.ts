@@ -15,6 +15,8 @@ import { rLightStylesAttribute } from "./surface_polys.ts";
 /** One merged geometry of a brush model: its surfaces of one texture and page. */
 export interface BrushModelGroup {
   readonly baseTex: Texture;
+  /** baseTex's WorldDesc material (the view's material table); -1 for none */
+  readonly material: number;
   readonly lmPage: number; // -1 none
   readonly geometry: THREE.BufferGeometry;
 }
@@ -95,8 +97,9 @@ export function rBuildBrushModelMeshes(desc: WorldDesc): void {
     for (let g = 0; g < materials.length; g++) {
       const geometry = rBrushGroupGeometry(desc, rows[g]);
       _brushGeometries.add(geometry);
-      const baseTex = worldDescMaterial(materials[g]);
-      groups.push({ baseTex, lmPage: pages[g], geometry });
+      const material = materials[g];
+      const baseTex = worldDescMaterial(material);
+      groups.push({ baseTex, material, lmPage: pages[g], geometry });
     }
     _brushModels.set(first, groups);
     _brushModelCounts.set(first, count);

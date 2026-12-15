@@ -93,6 +93,8 @@ export type QuakeObject3D<T extends THREE.Object3D = THREE.Object3D> = T & {
 export interface BrushAnimSurface {
   childIdx: number;
   baseTex: Texture;
+  /** baseTex's WorldDesc material; -1 for none (brush_meshes.ts BrushModelGroup) */
+  material: number;
   lmTex: THREE.Texture | null;
 }
 
