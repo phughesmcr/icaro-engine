@@ -688,9 +688,14 @@ function touchLayout() {
     b.size = _tlButton.size * scale;
     highest = Math.max(highest, b.y + b.size / 2);
   }
-  // No higher than the top bar's row (12 + 32 px down)
-  const maxLift = Math.max(vh - 56 - highest, 0);
-  defaultLift = m > 0 ? tlHudLift(liftButtons, n, hudEdges, m, maxLift) : 0;
+  // No higher than the top bar's row (12 + 32 px down), unless nothing else
+  // clears the HUD: an iPhone's Safari leaves about 350 px of height, and 304
+  // with two tabs. The bar's buttons are on the other side.
+  const room = Math.max(vh - highest, 0);
+  const maxLift = Math.max(room - 56, 0);
+  defaultLift = m > 0 ?
+    tlHudLift(liftButtons, n, hudEdges, m, maxLift, room) :
+    0;
 
   // Circle centred (cx, cy) px from the near and bottom edges, raised lift
   // px. Hidden ones show faintly while the layout editor is open, so they can
