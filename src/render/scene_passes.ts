@@ -9,7 +9,6 @@ import { conPrintf } from "../console/print.ts";
 import { rCheckBatchInternals } from "./batched_mesh.ts";
 import {
   d8to24table,
-  getXRRig,
   isXRActive,
   vid,
   vid_vsync,
@@ -17,7 +16,6 @@ import {
   vidState,
   XR_SCALE,
   xrGetControllerWorldPose,
-  xrGetHeadOrigin,
   xrPolyBlend,
   xrRenderHUD,
   xrResetHeadOrigin,
@@ -47,32 +45,15 @@ import {
   rShowBoundingBoxes,
   rShowTris,
 } from "./debug_view.ts";
-import {
-  rWarpScreen,
-  rWaterWarpFovActive,
-  rWaterWarpFovScaleX,
-  rWaterWarpFovScaleY,
-} from "./screen_warp.ts";
+import { rWarpScreen } from "./screen_warp.ts";
 import { vidDynResFrame, vidDynResInit } from "./dynamic_resolution.ts";
 import { partCapInit } from "../fx/particle_cap.ts";
-import {
-  r_nolerp_list,
-  r_noshadow_list,
-  r_waterwarp,
-  rOrigin,
-  vpn,
-  vright,
-  vup,
-} from "./frontend/refdef.ts";
+import { r_nolerp_list, r_noshadow_list, rOrigin } from "./frontend/refdef.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../console/cvar.ts";
 import {
   angleVectors,
-  dotProduct,
   M_PI,
-  rotatePointAroundVector,
-  type Vec3Read,
-  vectorAdd,
-  vectorCopy,
+  scaleFov,
   vectorLength,
   vectorSubtract,
 } from "../sim/mathlib.ts";
@@ -95,7 +76,6 @@ import {
   rEntAlphaApplyMesh,
   rEntAlphaIsClone,
 } from "./entity_alpha.ts";
-import { CONTENTS_EMPTY, PLANE_ANYZ } from "../sim/model/bspfile.ts";
 import { MAX_DLIGHTS, PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { Entity } from "../sim/entity_types.ts";
 import { d2dGetTexture } from "../ui/draw2d.ts";
@@ -108,12 +88,6 @@ import type {
   RenderAliasHeader,
   RenderEntity,
 } from "./definitions.ts";
-import {
-  frustum,
-  signbitsForPlane,
-  viewSetupXRFrusta,
-} from "./frontend/view_frustum.ts";
-import { modPointInLeaf } from "../sim/model/load.ts";
 import { modEnhancedAliasHeader } from "../sim/model/alias.ts";
 import {
   rDlightDistance,
@@ -123,7 +97,6 @@ import {
 import {
   lightcolor,
   lightspot,
-  rAnimateLight as rAnimateLightImpl,
   rDlightLeafBit,
   rDlightSeesLeaf,
   rLightPoint,
@@ -138,7 +111,7 @@ import {
 import { rGPUTimeBeginFrame, rGPUTimeEndFrame } from "./gpu_time.ts";
 import { dynresHeld } from "../util/dynres.ts";
 import { skyroomPass } from "./frontend/sky_room.ts";
-import { viewRefused } from "./frontend/view_passes.ts";
+import { viewRefused } from "./frontend/view_setup.ts";
 import { rSetSkyMask } from "./sky_chain.ts";
 import { rDrawScenePolys } from "./scene_poly_draw.ts";
 import { _waterMeshesThisFrame } from "./surface_state.ts";
@@ -175,11 +148,7 @@ import {
   instancesFillEntities,
   instancesNewMap,
 } from "./frontend/instances.ts";
-import {
-  materialFramesFill,
-  textureAnimationTenths,
-} from "./frontend/texture_anim.ts";
-import { rClock, rReadFrameClock } from "./surface_anim.ts";
+import { rReadFrameClock } from "./surface_anim.ts";
 import {
   DrawCache,
   drawCache,
@@ -207,7 +176,6 @@ import {
   glRegisterCullMaterial,
   glUpdateCull,
   r_clearcolor,
-  r_fullbright,
   r_mirroralpha,
   r_pos,
   r_shadows,
@@ -243,158 +211,6 @@ export const gl_farclip: CvarDesc = {
 
 // Most cvars are defined in definitions.ts. They are registered in startup.ts rInit().
 
-// rSetFrustum
-
-/**
- * A field of view with tan( fov / 2 ) scaled, as r_waterwarp 2 does
- * @see Ironwail Quake/gl_rmain.c R_SetupView
- */
-function rScaleFov(fov: number, scale: number): number {
-  return scale === 1 ?
-    fov :
-    Math.atan(Math.tan(fov * (Math.PI / 360)) * scale) *
-    (360 / Math.PI);
-}
-
-/** @see WinQuake/gl_rmain.c R_SetFrustum */
-export function rSetFrustum(): void {
-  // Ironwail's r_fovx and r_fovy: the refdef's, or the FOV warp's
-  const view = threeScene.tables.view;
-  const fovX = rScaleFov(view.fovX, rState.fovScaleX);
-  const fovY = rScaleFov(view.fovY, rState.fovScaleY);
-  if (fovX === 90) {
-    // front side is visible
-    vectorAdd(vpn, vright, frustum[0].normal);
-    vectorSubtract(vpn, vright, frustum[1].normal);
-
-    vectorAdd(vpn, vup, frustum[2].normal);
-    vectorSubtract(vpn, vup, frustum[3].normal);
-  } else {
-    // rotate VPN right by FOV_X/2 degrees
-    rotatePointAroundVector(
-      frustum[0].normal,
-      vup,
-      vpn,
-      -(90 - fovX / 2),
-    );
-    // rotate VPN left by FOV_X/2 degrees
-    rotatePointAroundVector(
-      frustum[1].normal,
-      vup,
-      vpn,
-      90 - fovX / 2,
-    );
-    // rotate VPN up by FOV_Y/2 degrees
-    rotatePointAroundVector(
-      frustum[2].normal,
-      vright,
-      vpn,
-      90 - fovY / 2,
-    );
-    // rotate VPN down by FOV_Y/2 degrees
-    rotatePointAroundVector(
-      frustum[3].normal,
-      vright,
-      vpn,
-      -(90 - fovY / 2),
-    );
-  }
-
-  for (let i = 0; i < 4; i++) {
-    frustum[i].type = PLANE_ANYZ;
-    frustum[i].dist = dotProduct(rOrigin, frustum[i].normal);
-    frustum[i].signbits = signbitsForPlane(frustum[i]);
-  }
-}
-
-// rSetupFrame
-
-/**
- * Renderer.beginView (docs/design/engine-interfaces.md 2.3): the head of C's
- * R_SetupFrame that the client needs back before it draws. Returns 0 when
- * the view would draw nothing (r_norefresh, or no world yet: viewRefused), so
- * vRenderView skips vSetContentsColor and vCalcBlend as rSetupFrame did.
- * Otherwise sets rOrigin and the view leaf and returns the leaf's contents,
- * which vRenderView hands to vSetContentsColor before vCalcBlend.
- *
- * Behaviour change (§4.5): the view leaf and rOrigin are set before
- * rPushDlights, rAnimateLight and the rFrameCount increment rather than
- * after; none of those reads them.
- */
-export function rBeginView(vieworg: Vec3Read): number {
-  if (viewRefused(rState, rBound.rWorld)) return 0;
-
-  // Deviation (web-only): C's camera is r_refdef.vieworg. In an XR session
-  // the camera is the head, which leans away from the body, so rOrigin,
-  // the view leaf (PVS) and the contents colour use the previous frame's
-  // head position (the pose is only known inside render()).
-  if (isXRActive()) {
-    // A teleport or other jump of the view origin makes last frame's head
-    // stale: fall back to the body for this frame.
-    const dx = vieworg[0] - _xrLastViewOrg[0];
-    const dy = vieworg[1] - _xrLastViewOrg[1];
-    const dz = vieworg[2] - _xrLastViewOrg[2];
-    vectorCopy(vieworg, _xrLastViewOrg);
-    if (dx * dx + dy * dy + dz * dz > XR_ORIGIN_JUMP * XR_ORIGIN_JUMP) {
-      xrResetHeadOrigin();
-    }
-  }
-
-  if (isXRActive() === false || xrGetHeadOrigin(rOrigin) === false) {
-    vectorCopy(vieworg, rOrigin);
-  }
-
-  // current viewleaf
-  rState.rOldViewLeaf = rState.rViewLeaf;
-  if (rBound.rWorld !== null && rBound.rWorld.worldmodel) {
-    rState.rViewLeaf = modPointInLeaf(rOrigin, rBound.rWorld.worldmodel);
-  }
-
-  // rSetupFrame passed 0 with no leaf, which vSetContentsColor treats as
-  // empty; CONTENTS_EMPTY keeps 0 free to mean "won't draw".
-  return rState.rViewLeaf ? rState.rViewLeaf.contents : CONTENTS_EMPTY;
-}
-
-/** @see WinQuake/gl_rmain.c R_SetupFrame */
-export function rSetupFrame(): void {
-  const cl = rBound.rFrame;
-  // don't allow cheats in multiplayer
-  if (cl !== null && cl.maxclients > 1) {
-    r_fullbright.value = 0;
-    r_fullbright.string = "0";
-  }
-
-  rAnimateLight();
-
-  // r_waterwarp above 1: Ironwail R_SetupView wobbles the FOV while the eye
-  // is in a liquid (or the server forces underwater). The view leaf is the
-  // eye's, set by rBeginView.
-  rState.fovScaleX = 1;
-  rState.fovScaleY = 1;
-  if (
-    cl !== null && rState.rViewLeaf !== null &&
-    rWaterWarpFovActive(
-      r_waterwarp.value,
-      rState.rViewLeaf.contents,
-      cl.forceunderwater,
-    )
-  ) {
-    rState.fovScaleX = rWaterWarpFovScaleX(cl.time);
-    rState.fovScaleY = rWaterWarpFovScaleY(cl.time);
-  }
-
-  ++rState.rFrameCount;
-
-  // build the transformation matrix for the given view angles; rOrigin
-  // and the view leaf were set by rBeginView
-  angleVectors(threeScene.tables.view.angles, vpn, vright, vup);
-
-  rState.rCacheThrash = false;
-
-  rState.cBrushPolys = 0;
-  rState.cAliasPolys = 0;
-}
-
 // rSetupGL
 //
 // Instead of raw GL matrix setup, we configure the Three.js camera
@@ -403,11 +219,11 @@ export function rSetupFrame(): void {
 /** @see WinQuake/gl_rmain.c R_SetupGL */
 export function rSetupGL(): void {
   // r_waterwarp 2 scales tan( fov_y / 2 ) and, so the view's width follows,
-  // the aspect by the ratio of the two scales (rSetupFrame)
+  // the aspect by the ratio of the two scales (view_setup.ts)
   const view = threeScene.tables.view;
-  const fovY = rScaleFov(view.fovY, rState.fovScaleY);
+  const fovY = scaleFov(view.fovY, view.fovScaleY);
   const screenaspect = view.vrect[2] / view.vrect[3] *
-    (rState.fovScaleX / rState.fovScaleY);
+    (view.fovScaleX / view.fovScaleY);
 
   // set drawing parms: glEnable/glDisable(GL_CULL_FACE) from gl_cull
   glUpdateCull();
@@ -480,38 +296,7 @@ export function rSetupGL(): void {
   );
 
   // Build orientation using angleVectors to get forward/right/up
-  // Deviation (web-only): in XR the headset supplies pitch, so the rig takes
-  // only yaw (and roll) from the body. cl.viewangles pitch can be non-zero
-  // (svc_setangle, vDriftPitch toward idealpitch, the chase camera) and
-  // would tilt the world around the player.
-  // VF_VRBASEORIENTATION: a CSQC program places the headset's room in the
-  // world itself, with all three angles, as FTEQW's eye matrix times its base
-  const base = isXRActive() && view.vrbaseknown;
-  if (base) {
-    angleVectors(
-      view.vrbaseangles,
-      _setupGLForward,
-      _setupGLRight,
-      _setupGLUp,
-    );
-  } else if (isXRActive()) {
-    _setupGLAngles[0] = 0;
-    _setupGLAngles[1] = view.angles[1];
-    _setupGLAngles[2] = view.angles[2];
-    angleVectors(
-      _setupGLAngles,
-      _setupGLForward,
-      _setupGLRight,
-      _setupGLUp,
-    );
-  } else {
-    angleVectors(
-      view.angles,
-      _setupGLForward,
-      _setupGLRight,
-      _setupGLUp,
-    );
-  }
+  angleVectors(view.angles, _setupGLForward, _setupGLRight, _setupGLUp);
 
   // Build a rotation matrix from the Quake basis vectors.
   // In Quake: forward = where camera looks, right = camera right, up = camera up.
@@ -524,45 +309,7 @@ export function rSetupGL(): void {
   const m = _setupGLMatrix;
 
   if (isXRActive()) {
-    // In XR mode: scene.scale = 1/XR_SCALE puts everything in meters.
-    // The rig is NOT in the scene, so it operates in meter space directly.
-    // Three.js XR composes: rig.matrixWorld × camera.matrix (headset pose).
-    //
-    // Position the rig at vieworg (player eye level).
-    // With 'local' reference space, the XR origin is at the headset's
-    // starting position (no floor offset), so the rig position directly
-    // corresponds to where the user sees from in the Quake world.
-    const rig = getXRRig();
-    if (rig != null) {
-      const s = 1 / XR_SCALE;
-      const at = base ? view.vrbaseorigin : view.origin;
-      rig.position.set(at[0] * s, at[1] * s, at[2] * s);
-
-      // Build rotation-only matrix (coord conversion + viewangles)
-      m.set(
-        right[0],
-        up[0],
-        -forward[0],
-        0,
-        right[1],
-        up[1],
-        -forward[1],
-        0,
-        right[2],
-        up[2],
-        -forward[2],
-        0,
-        0,
-        0,
-        0,
-        1,
-      );
-      rig.quaternion.setFromRotationMatrix(m);
-
-      // Rig is not in the scene graph, so manually update its matrixWorld
-      rig.updateMatrixWorld(true);
-    }
-
+    // The rig is posed already (frustum.ts rPoseRig, in readHeadPose).
     // Let Three.js compose matrixWorld from rig × headset pose
     rState.camera.matrixWorldAutoUpdate = true;
   } else {
@@ -915,9 +662,6 @@ const _dlightDist = [0, 0, 0];
 const _shadevector = new Float32Array(3);
 
 // Cached buffers for rSetupGL (Golden Rule #4)
-const _xrLastViewOrg = new Float32Array(3); // vieworg of the last XR frame
-const XR_ORIGIN_JUMP = 128; // units moved in one frame that count as a teleport
-const _setupGLAngles = new Float32Array(3); // XR: viewangles without pitch
 const _setupGLForward = new Float32Array(3);
 const _setupGLRight = new Float32Array(3);
 const _setupGLUp = new Float32Array(3);
@@ -1562,23 +1306,15 @@ function rRenderScene(inSkyRoom = false): void {
   // Dynamic lights are managed by rRenderDlights - it updates intensity
   // each frame and removes expired lights from scene
 
-  rSetupFrame();
-
-  rSetFrustum();
+  rState.cBrushPolys = 0;
+  rState.cAliasPolys = 0;
 
   rSetupGL();
 
-  viewSetupXRFrusta(threeScene); // WebXR: cull with the headset's eyes
-
   rSetupFog(rState.scene, threeScene.tables.view); // johnfitz (Ironwail R_SetupView)
 
-  // the world materials' frames for this view's time: the world's batches
-  // and the brush entities read them, so before the world is drawn or hidden
+  // rDrawBrushModel and the world's legacy chains read it
   rReadFrameClock();
-  materialFramesFill(
-    threeScene.tables.materials,
-    textureAnimationTenths(rClock[0]),
-  );
 
   if (rDrawsWorld()) {
     rMarkLeaves(); // done here so we know if we're in water
@@ -2063,14 +1799,6 @@ export function rNewMap(): void {
 
 // Stub functions for external dependencies
 // These will be connected to real implementations later
-
-function rAnimateLight() {
-  if (rBound.rFrame !== null) {
-    rAnimateLightImpl(rBound.rFrame, rBound.rFrame.lightstyles);
-  }
-}
-
-// modPointInLeaf: imported from load.ts
 
 function rMarkLeaves() {
   rMarkLeavesImpl();

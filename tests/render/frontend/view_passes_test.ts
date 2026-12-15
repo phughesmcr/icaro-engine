@@ -16,17 +16,15 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
-import {
-  viewPassesDraw,
-  type ViewPassState,
-  viewRefused,
-} from "../../../src/render/frontend/view_passes.ts";
+import { viewPassesDraw } from "../../../src/render/frontend/view_passes.ts";
+import type { ViewState } from "../../../src/render/frontend/view_setup.ts";
 import { newViewRecord } from "../../../src/render/frontend/view_record.ts";
 import { dlightState } from "../../../src/render/frontend/dynamic_light.ts";
 import {
   gl_flashblend,
   r_norefresh,
   rOrigin,
+  vpn,
 } from "../../../src/render/frontend/refdef.ts";
 import { skyroom, skyroomPass } from "../../../src/render/frontend/sky_room.ts";
 
@@ -37,6 +35,8 @@ interface Drawn {
   contents: number;
   origin: number[];
   yaw: number;
+  /** The yaw of the view's vectors: viewSetup ran for this camera. */
+  faces: number;
   eye: number[];
   leaf: string;
   /** The old view leaf is the new one: its leaves are not marked again. */
@@ -61,7 +61,7 @@ const world = { worldmodel } as unknown as RenderWorld;
 
 const OLD_FLASHBLEND = gl_flashblend.value;
 
-let state: ViewPassState & { rFrameCount: number };
+let state: ViewState;
 let frame: RenderFrame;
 let drawn: Drawn[];
 /** Whether the view pass meets a sky surface; the skyroom always does. */
@@ -83,7 +83,7 @@ function setUp(): void {
   sky = true;
   drawn = [];
   state = {
-    rWorldEntity: { model: worldmodel } as ViewPassState["rWorldEntity"],
+    rWorldEntity: { model: worldmodel } as ViewState["rWorldEntity"],
     rFrameCount: 10,
     rViewLeaf: main,
     rOldViewLeaf: main,
@@ -94,6 +94,8 @@ function setUp(): void {
     skycamera: Float32Array.of(64, 5, 6),
     skyspin: Float32Array.of(0, 0, 1, 90),
     dlights: [],
+    lightstyles: [],
+    maxclients: 1,
     time: 2,
   } as unknown as RenderFrame;
   const record = newViewRecord();
@@ -101,7 +103,8 @@ function setUp(): void {
   record.angles.set([0, 30, 0]);
   rOrigin.set([-31, 8, 24]); // WebXR's head, or the body
   scene = {
-    tables: { view: record },
+    tables: { view: record, materials: {} },
+    readHeadPose: () => -1, // outside WebXR
     draw(pass: ScenePass) {
       drawn.push({
         pass,
@@ -109,6 +112,7 @@ function setUp(): void {
         contents: record.contents,
         origin: [...record.origin],
         yaw: Math.round(record.angles[1]),
+        faces: Math.round(Math.atan2(vpn[1], vpn[0]) * 180 / Math.PI),
         eye: [...rOrigin],
         leaf: (state.rViewLeaf as unknown as { name: string }).name,
         marked: state.rOldViewLeaf === state.rViewLeaf,
@@ -116,7 +120,6 @@ function setUp(): void {
         lights: dlightState.dlightFrameCount,
         roomFrame: skyroomPass.frame,
       });
-      state.rFrameCount++;
       frame.numvisedicts += 5; // the walk's static entities
       if (pass === "skyroom" || sky) skyroomPass.seen = true;
     },
@@ -162,6 +165,7 @@ it("draws the view alone without a skyroom", () => {
     contents: CONTENTS_WATER,
     origin: [-32, 8, 24],
     yaw: 30,
+    faces: 30,
     eye: [-31, 8, 24],
     leaf: "main",
     marked: true,
@@ -179,6 +183,7 @@ it("draws the skyroom from its camera, then the view from its own", () => {
     contents: CONTENTS_WATER,
     origin: [100, 200, 300],
     yaw: 30,
+    faces: 30,
     eye: [100, 200, 300],
     leaf: "room",
     marked: false,
@@ -191,6 +196,7 @@ it("draws the skyroom from its camera, then the view from its own", () => {
     contents: CONTENTS_WATER,
     origin: [-32, 8, 24],
     yaw: 30,
+    faces: 30,
     eye: [-31, 8, 24],
     leaf: "main",
     marked: false,
@@ -207,8 +213,8 @@ it("turns a program's sky camera and draws it without a map's skyroom", () => {
   const [first, second] = draw();
   assertEquals(first.pass, "skyroom");
   assertEquals(first.origin, [64, 5, 6]);
-  assertEquals(first.yaw, 120);
-  assertEquals(second.yaw, 30, "the view's own angles again");
+  assertEquals([first.yaw, first.faces], [120, 120]);
+  assertEquals([second.yaw, second.faces], [30, 30], "the view's own");
 });
 
 it("draws no skyroom until a view has seen sky, nor without the world", () => {
@@ -251,23 +257,4 @@ it("passes a refused view on, with no skyroom", () => {
   (state as { rWorldEntity: unknown }).rWorldEntity = { model: null };
   assertEquals(draw().map((d) => d.pass), ["view"]);
   assertEquals(skyroomPass.visible, true, "nothing was seen");
-});
-
-Deno.test("viewRefused: r_norefresh, or no world model", () => {
-  const ready = { rWorldEntity: { model: worldmodel } } as Pick<
-    ViewPassState,
-    "rWorldEntity"
-  >;
-  assertEquals(viewRefused(ready, world), false);
-  assertEquals(viewRefused(ready, null), false);
-  assertEquals(
-    viewRefused(ready, { worldmodel: null } as unknown as RenderWorld),
-    true,
-  );
-  r_norefresh.value = 1;
-  try {
-    assertEquals(viewRefused(ready, world), true);
-  } finally {
-    r_norefresh.value = 0;
-  }
 });

@@ -8,8 +8,8 @@ import { assert, assertEquals } from "@std/assert";
 
 const { rState } = await import("../../../src/render/render_state.ts");
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
-const gl_rmain = await import("../../../src/render/scene_passes.ts");
-const { frustum, modelorg } = await import(
+await import("../../../src/render/scene_passes.ts");
+const { frustum, modelorg, rSetFrustum } = await import(
   "../../../src/render/frontend/view_frustum.ts"
 );
 const { threeScene } = await import("../../../src/render/three_scene.ts");
@@ -308,8 +308,8 @@ function compareOnMap(world: Model): number {
   const index = new Map<MSurface, number>();
   world.surfaces!.forEach((s, i) => index.set(s, i));
   const angles = new Float32Array(3);
-  rRefdef.fovX = 90;
-  rRefdef.fovY = 90;
+  threeScene.tables.view.fovX = 90;
+  threeScene.tables.view.fovY = 90;
   rState.mirror = false;
   const oldTexsort = gl_texsort.value;
   let compared = 0;
@@ -322,7 +322,7 @@ function compareOnMap(world: Model): number {
       for (let yaw = 0; yaw < 360; yaw += 90) {
         angles[1] = yaw;
         angleVectors(angles, vpn, vright, vup);
-        gl_rmain.rSetFrustum();
+        rSetFrustum(threeScene.tables.view);
         const texsort = yaw % 180 === 0;
         gl_texsort.value = texsort ? 1 : 0;
 
@@ -397,9 +397,9 @@ function compareSpecialCases(world: Model): void {
       2;
   }
   angleVectors(angles, vpn, vright, vup);
-  rRefdef.fovX = 90;
-  rRefdef.fovY = 90;
-  gl_rmain.rSetFrustum();
+  threeScene.tables.view.fovX = 90;
+  threeScene.tables.view.fovY = 90;
+  rSetFrustum(threeScene.tables.view);
   modelorg.set(rOrigin);
   const oldTexsort = gl_texsort.value;
   const oldMirrorTexture = rState.mirrortexturenum;

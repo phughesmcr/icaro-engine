@@ -45,7 +45,6 @@ import {
   r_wateralpha,
 } from "./definitions.ts";
 import {
-  rBeginView,
   rInit as rInitRmain,
   rNewMap as rNewMapRmain,
 } from "./scene_passes.ts";
@@ -65,6 +64,7 @@ import { rBound } from "./bound.ts";
 import { threeTables } from "./scene_tables.ts";
 import { viewRecordFill, viewRecordRefdef } from "./frontend/view_record.ts";
 import { viewPassesDraw } from "./frontend/view_passes.ts";
+import { viewBegin } from "./frontend/view_setup.ts";
 import { backendScene } from "./scene.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
@@ -151,10 +151,10 @@ export function rTimeRefreshF(): void {
   for (let i = 0; i < 128; i++) {
     rRefdef.viewangles[1] = i / 128.0 * 360.0;
     viewRecordRefdef(threeTables.view, rRefdef);
-    // rSetupFrame no longer sets rOrigin and the view leaf; rBeginView
+    // the passes don't set rOrigin and the view leaf; viewBegin
     // does (docs/design/engine-interfaces.md 2.3). The vSetContentsColor and
     // vCalcBlend calls stay out: their inputs don't change in the loop (4.5).
-    rBeginView(rRefdef.vieworg);
+    viewBegin(rState, rRefdef.vieworg, cl);
     viewPassesDraw(backendScene, rState, frame, cl);
   }
 

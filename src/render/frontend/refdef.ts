@@ -192,7 +192,7 @@ export const rRefdef = new RefDef();
 // gl_rmisc.c R_Init). QuakeSpasm and Ironwail default to 1; only Ironwail
 // archives it. 0 keeps GLQuake's unwarped view. 1 is Ironwail's screen warp
 // (screen_warp.ts), above 1 its FOV wobble, QuakeSpasm's only mode
-// (scene_passes.ts rSetupFrame). Quake Info Pool's bug list #143 asks for the
+// (view_setup.ts viewSetup). Quake Info Pool's bug list #143 asks for the
 // warp by default. Deviation: QuakeSpasm's 1 is the FOV wobble, which is 2
 // here. Registered by the client, not the renderer, so a host with no
 // renderer still accepts cfgs that set it
@@ -205,7 +205,14 @@ export const r_waterwarp: CvarDesc = {
   flags: URL_SAFE,
 };
 
-/** gl_rmain.c: 1 draws no views (frontend/view_passes.ts viewRefused). */
+/** gl_rmain.c: every luxel full bright. view_setup.ts holds it at 0 in multiplayer. */
+export const r_fullbright: CvarDesc = {
+  name: "r_fullbright",
+  string: "0",
+  value: 0,
+};
+
+/** gl_rmain.c: 1 draws no views (view_setup.ts viewRefused). */
 export const r_norefresh: CvarDesc = {
   name: "r_norefresh",
   string: "0",

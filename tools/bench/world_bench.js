@@ -42,7 +42,7 @@ console.log = () => {};
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_water = await import("../../src/render/water.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
-const gl_rmain = await import("../../src/render/scene_passes.ts");
+await import("../../src/render/scene_passes.ts");
 const gl_frustum = await import("../../src/render/frontend/view_frustum.ts");
 const { rSceneSizeWorld } = await import(
   "../../src/render/scene_tables.ts"
@@ -134,8 +134,8 @@ for (const map of MAPS) {
   const angles = new Float32Array(3);
   let views = 0, waterNow = 0, waterGroups = 0, skyNow = 0, skyGroups = 0;
   let waterBatched = 0;
-  rRefdef.fovX = 90;
-  rRefdef.fovY = 90;
+  threeScene.tables.view.fovX = 90;
+  threeScene.tables.view.fovY = 90;
   for (const leaf of spots) {
     const mm = leaf.minmaxs;
     for (let k = 0; k < 3; k++) {
@@ -144,7 +144,7 @@ for (const map of MAPS) {
     for (let yaw = 0; yaw < 360; yaw += 90) {
       angles[1] = yaw;
       angleVectors(angles, vpn, vright, vup);
-      gl_rmain.rSetFrustum();
+      gl_frustum.rSetFrustum(threeScene.tables.view);
       rState.rViewLeaf = leaf;
       rState.rOldViewLeaf = null;
       gl_rsurf.rMarkLeaves();

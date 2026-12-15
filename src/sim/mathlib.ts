@@ -2,7 +2,7 @@
  * Vector, matrix, plane, and integer math primitives (`dotProduct`,
  * `angleVectors`, `boxOnPlaneSide`, `rotatePointAroundVector`, etc.).
  *
- * Origin: WinQuake/mathlib.c
+ * Origin: WinQuake/mathlib.c; Ironwail Quake/gl_rmain.c
  *
  * @module
  */
@@ -545,4 +545,15 @@ export function rotatePointAroundVector(
   for (let i = 0; i < 3; i++) {
     dst[i] = rot[i][0] * point[0] + rot[i][1] * point[1] + rot[i][2] * point[2];
   }
+}
+
+/**
+ * A field of view with tan( fov / 2 ) scaled, as r_waterwarp 2 does
+ * @see Ironwail Quake/gl_rmain.c R_SetupView
+ */
+export function scaleFov(fov: number, scale: number): number {
+  return scale === 1 ?
+    fov :
+    Math.atan(Math.tan(fov * (Math.PI / 360)) * scale) *
+    (360 / Math.PI);
 }

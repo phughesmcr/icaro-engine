@@ -1,13 +1,22 @@
-// Origin: WinQuake/gl_rmain.c
+// Origin: WinQuake/gl_rmain.c; Ironwail Quake/gl_rmain.c
 // The view's culling: frustum[] (rSetFrustum builds it), modelorg, R_CullBox
 // and SignbitsForPlane, plus the WebXR per-eye frusta that Scene.readHeadPose
 // gives (docs/design/stage-6-contracts.md, Visibility runs in the front-end).
 // The world walk (world_vis.ts) and the backend's brush and debug culling
 // read them.
-import type { Scene } from "../../platform/ports/scene_port.ts";
-import { boxOnPlaneSide, type Vec3Read } from "../../sim/mathlib.ts";
+import type { Scene, ViewRecord } from "../../platform/ports/scene_port.ts";
+import {
+  boxOnPlaneSide,
+  dotProduct,
+  rotatePointAroundVector,
+  scaleFov,
+  type Vec3Read,
+  vectorAdd,
+  vectorSubtract,
+} from "../../sim/mathlib.ts";
 import { PLANE_ANYZ } from "../../sim/model/bspfile.ts";
 import { MPlane } from "../../sim/model/types.ts";
+import { rOrigin, vpn, vright, vup } from "./refdef.ts";
 
 /** gl_rmain.c modelorg: the view origin in the current model's space. */
 export const modelorg = new Float32Array(3);
@@ -38,7 +47,6 @@ let rXRViews = -1; // -1: not in XR, rCullBox uses frustum[]
 
 // readHeadPose's output: per eye 4 planes of normal x, y, z and dist
 const _headFrusta = new Float32Array(XR_MAX_VIEWS * 16);
-const _headOrigin = new Float32Array(3);
 
 // rCullBox
 //
@@ -85,20 +93,77 @@ export function rCullBoxViews(
   return numviews > 0;
 }
 
+// rSetFrustum
+
+/**
+ * Builds frustum[] around vpn, vright and vup from rOrigin.
+ * @see WinQuake/gl_rmain.c R_SetFrustum
+ */
+export function rSetFrustum(
+  view: Pick<ViewRecord, "fovX" | "fovY" | "fovScaleX" | "fovScaleY">,
+): void {
+  // Ironwail's r_fovx and r_fovy: the refdef's, or the FOV warp's
+  const fovX = scaleFov(view.fovX, view.fovScaleX);
+  const fovY = scaleFov(view.fovY, view.fovScaleY);
+  if (fovX === 90) {
+    // front side is visible
+    vectorAdd(vpn, vright, frustum[0].normal);
+    vectorSubtract(vpn, vright, frustum[1].normal);
+
+    vectorAdd(vpn, vup, frustum[2].normal);
+    vectorSubtract(vpn, vup, frustum[3].normal);
+  } else {
+    // rotate VPN right by FOV_X/2 degrees
+    rotatePointAroundVector(
+      frustum[0].normal,
+      vup,
+      vpn,
+      -(90 - fovX / 2),
+    );
+    // rotate VPN left by FOV_X/2 degrees
+    rotatePointAroundVector(
+      frustum[1].normal,
+      vup,
+      vpn,
+      90 - fovX / 2,
+    );
+    // rotate VPN up by FOV_Y/2 degrees
+    rotatePointAroundVector(
+      frustum[2].normal,
+      vright,
+      vpn,
+      90 - fovY / 2,
+    );
+    // rotate VPN down by FOV_Y/2 degrees
+    rotatePointAroundVector(
+      frustum[3].normal,
+      vright,
+      vpn,
+      -(90 - fovY / 2),
+    );
+  }
+
+  for (let i = 0; i < 4; i++) {
+    frustum[i].type = PLANE_ANYZ;
+    frustum[i].dist = dotProduct(rOrigin, frustum[i].normal);
+    frustum[i].signbits = signbitsForPlane(frustum[i]);
+  }
+}
+
 // viewSetupXRFrusta
 //
 // Web addition for WebXR (XR-1). rSetFrustum builds frustum[] from
 // r_refdef.viewangles, the body's view, as GLQuake does for its one camera.
 // In XR the headset looks around on its own, and culling BSP nodes and brush
 // models with the body's frustum dropped sky, water, doors and torches the
-// head could see. Runs after the backend has posed the XR rig, and points
+// head could see. readHeadPose poses the XR rig, then this points
 // rCullBox at one frustum per eye. Outside XR (readHeadPose returns -1) it
 // leaves rCullBox on frustum[], unchanged; in XR before the first pose (0)
 // nothing is culled.
 
 /** Reads this frame's eye frusta from the scene. */
 export function viewSetupXRFrusta(scene: Pick<Scene, "readHeadPose">): void {
-  const n = scene.readHeadPose(_headOrigin, _headFrusta);
+  const n = scene.readHeadPose(_headFrusta);
   rXRViews = n < 0 ? -1 : Math.min(n, XR_MAX_VIEWS);
 
   for (let v = 0; v < rXRViews; v++) {

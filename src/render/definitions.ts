@@ -44,8 +44,8 @@ export {
 export { gl_max_size, gl_nocolors, gl_playermip } from "./frontend/refdef.ts";
 // and this the world's polygons (render/frontend/world_desc.ts)
 export { gl_keeptjunctions } from "./frontend/refdef.ts";
-// and this the passes (render/frontend/view_passes.ts)
-export { r_norefresh } from "./frontend/refdef.ts";
+// and these a view's head (render/frontend/view_setup.ts)
+export { r_fullbright, r_norefresh } from "./frontend/refdef.ts";
 
 // RENDERER-SIDE SHAPES
 //
@@ -165,11 +165,6 @@ export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
  * @see Ironwail Quake/gl_rmain.c r_pos
  */
 export const r_pos: CvarDesc = { name: "r_pos", string: "0", value: 0 };
-export const r_fullbright: CvarDesc = {
-  name: "r_fullbright",
-  string: "0",
-  value: 0,
-};
 export const r_lightmap: CvarDesc = {
   name: "r_lightmap",
   string: "0",

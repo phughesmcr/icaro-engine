@@ -382,7 +382,7 @@ export function xrFrustumFromView(
 
 // Fills views[ i ] (each an array of four planes, see xrFrustumFromView)
 // for each XR view of this frame, and returns how many it filled: 0 outside
-// a session or before the first pose. Call after rSetupGL has posed the rig.
+// a session or before the first pose. Call once the rig is posed (frustum.ts).
 export function xrSetupFrusta(views: XRFrustumPlane[][]): number {
   if (xrSessionActive === false || xrOffset == null) return 0;
 
@@ -406,7 +406,7 @@ export function xrSetupFrusta(views: XRFrustumPlane[][]): number {
   }
 
   // Remember the head (the eyes' mean, meters to Quake units) for the next
-  // frame's rSetupFrame: the pose is only known here, after rSetupGL.
+  // frame's viewBegin: the pose is only known here, once the rig is posed.
   if (n > 0) {
     xrHeadOrigin[0] = hx / n * XR_SCALE;
     xrHeadOrigin[1] = hy / n * XR_SCALE;
@@ -417,7 +417,7 @@ export function xrSetupFrusta(views: XRFrustumPlane[][]): number {
   return n;
 }
 
-// Forget the recorded head so rSetupFrame falls back to the body until the
+// Forget the recorded head so viewBegin falls back to the body until the
 // next posed frame: called on a new map and when the view origin jumps.
 export function xrResetHeadOrigin(): void {
   xrHeadValid = false;

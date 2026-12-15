@@ -2,7 +2,7 @@
 // pass the warp draws in.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../support/assert.ts";
+import { assertEqual } from "../support/assert.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -34,19 +34,6 @@ Deno.test("r_waterwarp 1 warps in water, slime, lava or when forced", () => {
     false,
     "forced, but 2 is the FOV warp",
   );
-  const fov = screenwarp.rWaterWarpFovActive;
-  assertEqual(fov(2, bspfile.CONTENTS_WATER, false), true, "FOV warp: water");
-  assertEqual(fov(2, bspfile.CONTENTS_LAVA, false), true, "FOV warp: lava");
-  assertEqual(fov(2, bspfile.CONTENTS_EMPTY, false), false, "FOV warp: air");
-  assertEqual(fov(2, bspfile.CONTENTS_EMPTY, true), true, "FOV warp: forced");
-  assertEqual(fov(1, bspfile.CONTENTS_WATER, false), false, "1 is the screen");
-  assertEqual(fov(0, bspfile.CONTENTS_WATER, false), false, "FOV warp: off");
-  // Ironwail's 0.97 + sin( t * 1.5 ) * 0.03 across, the reverse up
-  assertEqual(screenwarp.rWaterWarpFovScaleX(0), 0.97, "x at t = 0");
-  assertEqual(screenwarp.rWaterWarpFovScaleY(0), 1.03, "y at t = 0");
-  const t = Math.PI / 3; // sin( 1.5 t ) = 1
-  assertNear(screenwarp.rWaterWarpFovScaleX(t), 1, 1e-12, "x at the peak");
-  assertNear(screenwarp.rWaterWarpFovScaleY(t), 1, 1e-12, "y at the peak");
 });
 
 // A frame that rWarpScreen warps, with gamma and contrast 1 and no blend, and

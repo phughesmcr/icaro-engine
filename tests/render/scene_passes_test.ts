@@ -27,15 +27,8 @@ const { vectorSubtract, vectorLength } = await import(
 );
 const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const THREE = await import("three");
-const { r_waterwarp } = await import(
-  "../../src/render/frontend/refdef.ts"
-);
-const { rBound } = await import("../../src/render/bound.ts");
 const { rState } = await import("../../src/render/render_state.ts");
 const gl_rmisc = await import("../../src/render/startup.ts");
-const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
-  "../../src/sim/model/bspfile.ts"
-);
 const { conSetPrintFunctions } = await import("../../src/console/print.ts");
 
 Deno.test("viewmodel uses the registered chase camera cvar", () => {
@@ -829,18 +822,18 @@ Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
   const oldFovY = view.fovY;
   view.vrect.set([0, 0, 320, 200]);
   view.fovY = 70;
-  const oldX = rState.fovScaleX;
-  const oldY = rState.fovScaleY;
+  const oldX = view.fovScaleX;
+  const oldY = view.fovScaleY;
 
   try {
-    rState.fovScaleX = 1;
-    rState.fovScaleY = 1;
+    view.fovScaleX = 1;
+    view.fovScaleY = 1;
     gl_rmain.rSetupGL();
     assertEqual(rState.camera.fov, 70, "fov unscaled");
     assertEqual(rState.camera.aspect, 1.6, "aspect unscaled");
 
-    rState.fovScaleX = 0.97;
-    rState.fovScaleY = 1.03;
+    view.fovScaleX = 0.97;
+    view.fovScaleY = 1.03;
     gl_rmain.rSetupGL();
     const tanY = Math.tan(70 * Math.PI / 360) * 1.03;
     assertNear(
@@ -859,66 +852,11 @@ Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
       "tan( fov_x / 2 ) by 0.97",
     );
   } finally {
-    rState.fovScaleX = oldX;
-    rState.fovScaleY = oldY;
+    view.fovScaleX = oldX;
+    view.fovScaleY = oldY;
     gl_rmain.rSetupGL();
     view.vrect.set(oldRect);
     view.fovY = oldFovY;
-  }
-});
-
-Deno.test("R_SetupFrame wobbles the FOV with r_waterwarp 2 in a liquid and resets it after", () => {
-  const oldFrame = rBound.rFrame;
-  const oldLeaf = rState.rViewLeaf;
-  const oldWarp = r_waterwarp.value;
-  const oldX = rState.fovScaleX;
-  const oldY = rState.fovScaleY;
-  const time = 0.5;
-  const frame = {
-    maxclients: 1,
-    forceunderwater: false,
-    time,
-    lightstyles: [],
-  };
-
-  try {
-    rBound.rFrame = frame;
-    r_waterwarp.value = 2;
-    rState.rViewLeaf = { contents: CONTENTS_WATER };
-    gl_rmain.rSetupFrame();
-    assertNear(
-      rState.fovScaleX,
-      0.97 + Math.sin(time * 1.5) * 0.03,
-      1e-12,
-      "x",
-    );
-    assertNear(
-      rState.fovScaleY,
-      1.03 - Math.sin(time * 1.5) * 0.03,
-      1e-12,
-      "y",
-    );
-
-    rState.rViewLeaf = { contents: CONTENTS_EMPTY };
-    gl_rmain.rSetupFrame();
-    assertEqual(rState.fovScaleX, 1, "x reset leaving the liquid");
-    assertEqual(rState.fovScaleY, 1, "y reset leaving the liquid");
-
-    frame.forceunderwater = true;
-    gl_rmain.rSetupFrame();
-    assertEqual(rState.fovScaleX !== 1, true, "forced underwater in air");
-
-    frame.forceunderwater = false;
-    rState.rViewLeaf = { contents: CONTENTS_WATER };
-    r_waterwarp.value = 1;
-    gl_rmain.rSetupFrame();
-    assertEqual(rState.fovScaleX, 1, "r_waterwarp 1 is the screen warp");
-  } finally {
-    rBound.rFrame = oldFrame;
-    rState.rViewLeaf = oldLeaf;
-    r_waterwarp.value = oldWarp;
-    rState.fovScaleX = oldX;
-    rState.fovScaleY = oldY;
   }
 });
 

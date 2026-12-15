@@ -4,8 +4,6 @@
 // view. The front-end puts each pass's camera in the view record and the
 // backend draws it at once (Scene.draw). Core: nothing here imports three.
 
-import type { Entity } from "../../sim/entity_types.ts";
-import type { MLeaf } from "../../sim/model/types.ts";
 import type { Scene } from "../../platform/ports/scene_port.ts";
 import type {
   RenderFrame,
@@ -16,38 +14,18 @@ import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { rPushDlights } from "./dynamic_light.ts";
-import { r_norefresh, rOrigin } from "./refdef.ts";
+import { rOrigin } from "./refdef.ts";
 import {
   skyroom,
   skyroomPass,
   skySkyRoomView,
   skyTurnView,
 } from "./sky_room.ts";
-
-/** What the passes read and write of the renderer's state (rState). */
-export interface ViewPassState {
-  readonly rWorldEntity: Entity | null;
-  readonly rFrameCount: number;
-  rViewLeaf: MLeaf | null;
-  rOldViewLeaf: MLeaf | null;
-}
+import { viewRefused, viewSetup, type ViewState } from "./view_setup.ts";
 
 const _savedOrg = new Float32Array(3);
 const _savedAngles = new Float32Array(3);
 const _savedEye = new Float32Array(3);
-
-/**
- * Whether a view draws nothing: r_norefresh, or no world model yet.
- * @see WinQuake/gl_rmain.c R_RenderView
- */
-export function viewRefused(
-  state: Pick<ViewPassState, "rWorldEntity">,
-  world: RenderWorld | null,
-): boolean {
-  if (r_norefresh.value) return true;
-  // rWorldEntity is not null: rInit creates it before any view
-  return !state.rWorldEntity!.model || (world !== null && !world.worldmodel);
-}
 
 /** Whether this view draws a skyroom behind its sky. */
 function drawsSkyRoom(scene: Scene, frame: RenderFrame): boolean {
@@ -62,7 +40,7 @@ function drawsSkyRoom(scene: Scene, frame: RenderFrame): boolean {
  */
 function drawSkyRoom(
   scene: Scene,
-  state: ViewPassState,
+  state: ViewState,
   frame: RenderFrame,
   world: RenderWorld,
 ): void {
@@ -86,6 +64,7 @@ function drawSkyRoom(
   state.rViewLeaf = modPointInLeaf(rOrigin, world.worldmodel!);
   state.rOldViewLeaf = null; // mark its leaves
 
+  viewSetup(scene, state, frame);
   scene.draw("skyroom");
   skyroomPass.frame = state.rFrameCount;
   vectorCopy(rOrigin, skyroomPass.eye);
@@ -104,12 +83,12 @@ function drawSkyRoom(
 /**
  * Draws the view in the view record: its skyroom first, if it has one.
  * tables.view must be filled (viewRecordFill) and the view leaf found
- * (rBeginView) first. A refused view is still passed on: the backend then
+ * (viewBegin) first. A refused view is still passed on: the backend then
  * only presents the view before it and draws the 2D under this one.
  */
 export function viewPassesDraw(
   scene: Scene,
-  state: ViewPassState,
+  state: ViewState,
   frame: RenderFrame,
   world: RenderWorld | null,
 ): void {
@@ -130,6 +109,7 @@ export function viewPassesDraw(
   }
 
   skyroomPass.seen = false; // the room's own sky doesn't count
+  viewSetup(scene, state, frame);
   scene.draw("view");
   // a view into a target doesn't say what the screen's view saw
   if (view.viewtarget === -1) {

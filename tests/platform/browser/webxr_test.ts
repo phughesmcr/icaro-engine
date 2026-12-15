@@ -20,6 +20,13 @@ const gl_frustum = await import(
 const { threeScene } = await import("../../../src/render/three_scene.ts");
 const { threeTables } = await import("../../../src/render/scene_tables.ts");
 const render = await import("../../../src/render/frontend/refdef.ts");
+const { viewBegin } = await import(
+  "../../../src/render/frontend/view_setup.ts"
+);
+const { viewRecordRefdef } = await import(
+  "../../../src/render/frontend/view_record.ts"
+);
+const THREE = await import("three");
 const { angleVectors } = await import("../../../src/sim/mathlib.ts");
 const glquake = await import("../../../src/render/definitions.ts");
 const { TR_BindClient, clFrame } = await import(
@@ -405,6 +412,8 @@ function withBodyView(angles, origin, fovX, fovY, fn) {
   const saved = {
     fovX: threeTables.view.fovX,
     fovY: threeTables.view.fovY,
+    vieworg: Float32Array.from(threeTables.view.origin),
+    angles: Float32Array.from(threeTables.view.angles),
     origin: Float32Array.from(render.rOrigin),
     vpn: Float32Array.from(render.vpn),
     vright: Float32Array.from(render.vright),
@@ -414,13 +423,17 @@ function withBodyView(angles, origin, fovX, fovY, fn) {
   try {
     threeTables.view.fovX = fovX;
     threeTables.view.fovY = fovY;
+    threeTables.view.origin.set(origin); // where readHeadPose poses the rig
+    threeTables.view.angles.set(angles);
     render.rOrigin.set(origin);
     angleVectors(angles, render.vpn, render.vright, render.vup);
-    gl_rmain.rSetFrustum();
+    gl_frustum.rSetFrustum(threeTables.view);
     fn();
   } finally {
     threeTables.view.fovX = saved.fovX;
     threeTables.view.fovY = saved.fovY;
+    threeTables.view.origin.set(saved.vieworg);
+    threeTables.view.angles.set(saved.angles);
     render.rOrigin.set(saved.origin);
     render.vpn.set(saved.vpn);
     render.vright.set(saved.vright);
@@ -608,13 +621,12 @@ class FakeGroupRender {
 }
 
 Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] outside it", () => {
-  // Body at (64, 32, 0) faces +x. The rig's xrOffset carries the body's
-  // rotation; the headset turns 90° left in the rig's space.
+  // Body at (64, 32, 0) faces +x. readHeadPose poses the rig
+  // there; the headset turns 90° left in the rig's space.
   const origin = [64, 32, 0];
   // Head pose in the reference space (Three's axes: -z forward, y up):
   // 90° about +y, so -z (forward) turns to -x (left)
   const headLocal = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1];
-  const rig = eyeWorld([0, 0, 0], origin); // rig rotation and position, as rSetupGL sets them
   const cameras = [
     {
       matrix: { elements: headLocal },
@@ -623,24 +635,13 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
   ];
   const fake = makeFakeRenderer(cameras);
 
-  // Find the fake xrOffset: xrInit creates the rig, then the offset
-  const groups = [];
-  class Group extends FakeGroupRender {
-    constructor() {
-      super();
-      groups.push(this);
-    }
-  }
-
-  webxr.xrSetTestOverrides({ renderer: fake, THREE: { Group } });
+  webxr.xrSetTestOverrides({ renderer: fake, THREE });
 
   const [seenMins, seenMaxs] = box(origin, [0, 1, 0], 300); // +y: where the head looks
   const [aheadMins, aheadMaxs] = box(origin, [1, 0, 0], 300); // +x: where the body faces
 
   try {
     webxr.xrInit(null);
-    const xrOffset = groups[1];
-    xrOffset.matrixWorld.elements = rig;
 
     withBodyView([0, 0, 0], origin, 90, 90, () => {
       // Not in a session: frustum[] (the body) decides
@@ -843,19 +844,6 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
   }
 });
 
-class FakeGroupXrHeadOrigin {
-  constructor() {
-    this.parent = null;
-    this.position = { set() {} };
-    this.matrixWorld = {
-      elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
-    };
-  }
-  add(o) {
-    o.parent = this;
-  }
-}
-
 Deno.test("R_BeginView uses the head for r_origin and the view leaf only while presenting", () => {
   const listeners = {};
   const cameras = [];
@@ -878,14 +866,6 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     for (const l of listeners[type] || []) l({ type });
   };
 
-  const groups = [];
-  class Group extends FakeGroupXrHeadOrigin {
-    constructor() {
-      super();
-      groups.push(this);
-    }
-  }
-
   // One plane at x = 64 + S / 2: the body (x = 64) is behind it in an
   // empty leaf, the head (x = 64 + S) is in front of it in water.
   const emptyLeaf = { contents: -1 };
@@ -903,16 +883,23 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
   const savedOrg = Float32Array.from(render.rRefdef.vieworg);
   const savedAngles = Float32Array.from(render.rRefdef.viewangles);
 
-  webxr.xrSetTestOverrides({ renderer: fake, THREE: { Group } });
+  webxr.xrSetTestOverrides({ renderer: fake, THREE });
+
+  // renderer.beginView, then what renderView puts in the view record: the rig
+  // is posed at the body, which faces +x
+  const begin = () => {
+    viewBegin(rState, render.rRefdef.vieworg, cl);
+    viewRecordRefdef(threeTables.view, render.rRefdef);
+  };
 
   try {
     cl.worldmodel = worldmodel;
-    gl_rmain.rNewMap(); // the world entity rBeginView checks
+    gl_rmain.rNewMap(); // the world entity viewBegin checks
     render.rRefdef.vieworg.set([64, 32, 0]);
     render.rRefdef.viewangles.set([0, 0, 0]);
 
     // Desktop: the body
-    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    begin();
     assert(
       render.rOrigin[0] === 64 && render.rOrigin[1] === 32 &&
         render.rOrigin[2] === 0,
@@ -924,26 +911,6 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     );
 
     webxr.xrInit(null);
-    const xrOffset = groups[1];
-    // Rig at the body facing +x, as rSetupGL poses it: columns right, up, -forward
-    xrOffset.matrixWorld.elements = [
-      0,
-      -1,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0,
-      -1,
-      0,
-      0,
-      0,
-      64 / S,
-      32 / S,
-      0,
-      1,
-    ];
     // Head one meter ahead of the reference-space origin (-z is forward)
     cameras.push({
       matrix: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -1, 1] },
@@ -955,15 +922,15 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     fire("sessionstart");
 
     // Presenting but no pose yet: still the body
-    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    begin();
     assert(render.rOrigin[0] === 64, "no pose yet: r_origin is vieworg");
     assert(rState.rViewLeaf === emptyLeaf, "no pose yet: body leaf");
 
-    // rSetupGL has posed the rig and the eyes are known
+    // the rig is posed and the eyes are known
     gl_frustum.viewSetupXRFrusta(threeScene);
 
     // The next frame uses that head
-    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    begin();
     assert(
       Math.abs(render.rOrigin[0] - (64 + S)) < 1e-3,
       `head x: ${render.rOrigin[0]}`,
@@ -977,34 +944,34 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
 
     // A teleport (view origin jump) drops the stale head for that frame
     render.rRefdef.vieworg.set([64 + 1000, 32, 0]);
-    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    begin();
     assert(
       render.rOrigin[0] === 64 + 1000,
       "after a jump r_origin is vieworg",
     );
     gl_frustum.viewSetupXRFrusta(threeScene);
-    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    begin();
     assert(
-      Math.abs(render.rOrigin[0] - (64 + S)) < 1e-3,
+      Math.abs(render.rOrigin[0] - (1064 + S)) < 1e-3,
       "re-recorded head is used again",
     );
 
     // A new map does the same
     gl_rmain.rNewMap();
-    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    begin();
     assert(render.rOrigin[0] === 1064, "after R_NewMap r_origin is vieworg");
     render.rRefdef.vieworg.set([64, 32, 0]);
 
     // Session over: the body again, and no stale head next session
     fire("sessionend");
-    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    begin();
     assert(render.rOrigin[0] === 64, "after the session r_origin is vieworg");
     assert(
       rState.rViewLeaf === emptyLeaf,
       "after the session the body leaf",
     );
     fire("sessionstart");
-    gl_rmain.rBeginView(render.rRefdef.vieworg);
+    begin();
     assert(
       render.rOrigin[0] === 64,
       "a new session starts without the old head",

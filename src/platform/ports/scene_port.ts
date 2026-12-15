@@ -135,12 +135,18 @@ export interface ViewRecord {
   /** r_refdef.viewangles */
   readonly angles: Float32Array;
   /**
-   * r_refdef.fov_x and fov_y, without r_waterwarp 2's wobble: the backend
-   * still scales them by the view leaf's (scene_passes.ts rSetupFrame) until
-   * the view leaf moves to the front-end.
+   * r_refdef.fov_x and fov_y, without r_waterwarp 2's wobble: the gun's fov
+   * scale and the particles' pixel size read them so.
    */
   fovX: number;
   fovY: number;
+  /**
+   * How much r_waterwarp 2 scales tan(fov / 2), across and up, in this pass
+   * (mathlib.ts scaleFov): 1 and 1 when the view isn't warped.
+   * @see Ironwail Quake/gl_rmain.c r_fovx, r_fovy
+   */
+  fovScaleX: number;
+  fovScaleY: number;
   /**
    * What the view's eye is in (CONTENTS_*): the screen warp's choice. The
    * view's own in its skyroom pass too, whose camera is elsewhere.
@@ -415,11 +421,12 @@ export interface Scene {
    */
   present(): void;
   /**
-   * WebXR: writes this frame's eye frusta and the head origin they give,
-   * once the backend has posed the rig. frusta: per eye, 4 planes of normal
-   * x, y, z and dist, in world units (32 floats for 2 eyes). origin: 3
-   * floats, kept when there is no head yet. Returns the eye count: -1
-   * outside XR, 0 in XR before the first pose.
+   * WebXR: poses the rig at the view record's camera and writes this frame's
+   * eye frusta, before the pass is culled and drawn. frusta: per eye, 4
+   * planes of normal x, y, z and dist, in world units (32 floats for 2
+   * eyes). Returns the eye count: -1 outside XR, 0 in XR before the first
+   * pose. The head origin the next frame's view leaf uses is the WebXR
+   * driver's (vid_state.ts xrGetHeadOrigin).
    */
-  readHeadPose(origin: Float32Array, frusta: Float32Array): number;
+  readHeadPose(frusta: Float32Array): number;
 }
