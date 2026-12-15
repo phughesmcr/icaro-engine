@@ -34,6 +34,7 @@ import {
   worldGroup,
 } from "./surface_state.ts";
 import { rTexture } from "./texture_handles.ts";
+import { skyroomPass } from "./frontend/sky_room.ts";
 
 let skyBoxMaterial: SkyBoxNodeMaterial | null = null;
 
@@ -214,14 +215,6 @@ export function rEnsureSkyMaterials(): void {
 let _skyMaskScene: THREE.Scene | null = null;
 let _skyMaskMaterial: MeshBasicNodeMaterial | null = null;
 let _skyMasking = false;
-let _skySeen = false;
-
-/** Whether a sky surface was drawn since the last call. */
-export function rTakeSkySeen(): boolean {
-  const seen = _skySeen;
-  _skySeen = false;
-  return seen;
-}
 
 /** Starts or stops masking the sky; returns the scene holding the mask. */
 export function rSetSkyMask(on: boolean): THREE.Scene {
@@ -243,7 +236,7 @@ export function rSetSkyMask(on: boolean): THREE.Scene {
 /** @see WinQuake/gl_warp.c R_DrawSkyChain */
 export function rDrawSkyChain(s: SkySurface): void {
   if (!worldGroup) return;
-  _skySeen = true;
+  skyroomPass.seen = true;
   const parent = _skyMasking ? _skyMaskScene! : worldGroup;
 
   rEnsureSkyMaterials();

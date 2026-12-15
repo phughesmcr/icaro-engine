@@ -12,6 +12,7 @@ import {
   getXRRig,
   isXRActive,
   vid,
+  vid_vsync,
   vidCheckPixelRatio,
   vidState,
   XR_SCALE,
@@ -29,7 +30,11 @@ import {
   glSetSceneFog,
   glSetSkyFog,
 } from "./materials.ts";
-import { rPostprocessOwnsBlend, rPostprocessWanted } from "./gamma.ts";
+import {
+  rGammaCorrect,
+  rPostprocessOwnsBlend,
+  rPostprocessWanted,
+} from "./gamma.ts";
 import {
   rPostprocessBeginView,
   rPostprocessEndView,
@@ -43,11 +48,12 @@ import {
   rShowTris,
 } from "./debug_view.ts";
 import {
+  rWarpScreen,
   rWaterWarpFovActive,
   rWaterWarpFovScaleX,
   rWaterWarpFovScaleY,
 } from "./screen_warp.ts";
-import { vidDynResInit } from "./dynamic_resolution.ts";
+import { vidDynResFrame, vidDynResInit } from "./dynamic_resolution.ts";
 import { partCapInit } from "../fx/particle_cap.ts";
 import {
   r_nolerp_list,
@@ -89,11 +95,7 @@ import {
   rEntAlphaApplyMesh,
   rEntAlphaIsClone,
 } from "./entity_alpha.ts";
-import {
-  CONTENTS_EMPTY,
-  CONTENTS_SOLID,
-  PLANE_ANYZ,
-} from "../sim/model/bspfile.ts";
+import { CONTENTS_EMPTY, PLANE_ANYZ } from "../sim/model/bspfile.ts";
 import { MAX_DLIGHTS, PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { Entity } from "../sim/entity_types.ts";
 import { d2dGetTexture } from "../ui/draw2d.ts";
@@ -125,11 +127,19 @@ import {
   rDlightLeafBit,
   rDlightSeesLeaf,
   rLightPoint,
-  rPushDlights,
 } from "./frontend/dynamic_light.ts";
-import { rTargetBind, rTargetFirstView, rTargetFor } from "./draw2d_pass.ts";
-import { skyroom, skySkyRoomView, skyTurnView } from "./sky.ts";
-import { rSetSkyMask, rTakeSkySeen } from "./sky_chain.ts";
+import {
+  rDraw2DFlush,
+  rTargetBind,
+  rTargetFirstView,
+  rTargetFor,
+  rTargetNextFrame,
+} from "./draw2d_pass.ts";
+import { rGPUTimeBeginFrame, rGPUTimeEndFrame } from "./gpu_time.ts";
+import { dynresHeld } from "../util/dynres.ts";
+import { skyroomPass } from "./frontend/sky_room.ts";
+import { viewRefused } from "./frontend/view_passes.ts";
+import { rSetSkyMask } from "./sky_chain.ts";
 import { rDrawScenePolys } from "./scene_poly_draw.ts";
 import { _waterMeshesThisFrame } from "./surface_state.ts";
 import {
@@ -155,6 +165,7 @@ import {
   INSTANCE_SKELETAL,
   INSTANCE_SPRITE,
   type InstanceTable,
+  type ScenePass,
   type ViewRecord,
 } from "../platform/ports/scene_port.ts";
 import {
@@ -198,7 +209,6 @@ import {
   r_clearcolor,
   r_fullbright,
   r_mirroralpha,
-  r_norefresh,
   r_pos,
   r_shadows,
   r_speeds,
@@ -302,7 +312,7 @@ export function rSetFrustum(): void {
 /**
  * Renderer.beginView (docs/design/engine-interfaces.md 2.3): the head of C's
  * R_SetupFrame that the client needs back before it draws. Returns 0 when
- * rRenderView would draw nothing (r_norefresh, or no world yet), so
+ * the view would draw nothing (r_norefresh, or no world yet: viewRefused), so
  * vRenderView skips vSetContentsColor and vCalcBlend as rSetupFrame did.
  * Otherwise sets rOrigin and the view leaf and returns the leaf's contents,
  * which vRenderView hands to vSetContentsColor before vCalcBlend.
@@ -312,16 +322,7 @@ export function rSetFrustum(): void {
  * after; none of those reads them.
  */
 export function rBeginView(vieworg: Vec3Read): number {
-  if (r_norefresh.value) {
-    return 0;
-  }
-  // rWorldEntity is not null: rInit creates it before any view
-  if (
-    !rState.rWorldEntity!.model ||
-    (rBound.rWorld !== null && !rBound.rWorld.worldmodel)
-  ) {
-    return 0; // worldmodel not loaded yet
-  }
+  if (viewRefused(rState, rBound.rWorld)) return 0;
 
   // Deviation (web-only): C's camera is r_refdef.vieworg. In an XR session
   // the camera is the head, which leans away from the body, so rOrigin,
@@ -629,7 +630,7 @@ export function rSetupGL(): void {
 
 // rClear
 
-// Scene background while XR is presenting (see rRenderView)
+// Scene background while XR is presenting (see rDrawViewPass)
 const _xrBackground = new THREE.Color(0x000000);
 
 /**
@@ -646,7 +647,7 @@ function rDrawsWorld(): boolean {
  * `renderscene`, or one after 2D it drew first): the canvas keeps its colour
  * and only depth is cleared, as Quakespasm-Spiked's, which clears colour once
  * a frame
- * @param toTarget the view is into a CSQC render target (rRenderView)
+ * @param toTarget the view is into a CSQC render target (rBeginViewPasses)
  * @see WinQuake/gl_rmain.c R_Clear
  */
 export function rClear(over = false, toTarget = false): void {
@@ -931,7 +932,7 @@ const _postViewSize = new Int32Array(2);
  * floors the viewport's width and height times the pixel ratio.
  */
 function rViewBufferSize(): void {
-  // renderer is not null: rRenderView checks it before calling this
+  // renderer is not null: rBeginViewPasses checks it before calling this
   vidState.renderer!.getDrawingBufferSize(_setupGLDrawingBufferSize);
   const pixelRatio = vidState.renderer!.getPixelRatio();
   rVrectToViewport(
@@ -1395,7 +1396,7 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
 //
 // In WebXR a 2D overlay can't cover both eyes, so the blend goes to
 // xrPolyBlend, which draws it head-locked with GLQuake's quad (see there)
-// when rRenderView calls xrRenderHUD.
+// when rDrawViewPass calls xrRenderHUD.
 
 let polyBlendMesh:
   | THREE.Mesh<THREE.PlaneGeometry, MeshBasicNodeMaterial>
@@ -1621,90 +1622,32 @@ function rRenderScene(inSkyRoom = false): void {
   if (rState.scene !== null) rDrawScenePolys(rState.scene);
 }
 
-// The last view saw sky from outside a solid leaf, so this one draws the
-// skyroom behind it (a frame late, as Quakespasm-Spiked)
-let _skyroomVisible = false;
-const _skyroomSavedVieworg = new Float32Array(3);
-const _skyroomSavedViewangles = new Float32Array(3);
-const _skyroomSavedOrigin = new Float32Array(3);
-// The skyroom drawn this frame, for its rain: its frame count, -1 for none,
-// and its camera
-let _skyroomFrame = -1;
-const _skyroomEye = new Float32Array(3);
-
 /**
- * Draws the world from the skyroom's camera, then restores the view. Returns
- * the scene the view's sky surfaces mask it with, or null for no skyroom (and
- * none in WebXR).
- *
+ * The skyroom pass: the world from the skyroom's camera, which the front-end
+ * has put in the view record (view_passes.ts), with no weapon, coronas or
+ * mirror. Only its colour stays: the view goes over it.
  * @see Quakespasm-Spiked Quake/gl_rmain.c R_RenderView
  */
-function rRenderSkyRoom(): THREE.Scene | null {
+function rDrawSkyRoomPass(): void {
   const renderer = vidState.renderer;
-  const cl = rBound.rFrame;
-  const worldmodel = rBound.rWorld?.worldmodel ?? null;
-  _skyroomFrame = -1;
-  // a CSQC program's VF_SKYROOM_CAMERA stands in for the map's skyroom
-  const csqcCamera = cl !== null && cl.skycameraon;
-  if (
-    !(skyroom.enabled || csqcCamera) || !_skyroomVisible || isXRActive() ||
-    rDrawsWorld() === false ||
-    renderer === null || cl === null || worldmodel === null
-  ) {
-    return null;
-  }
-
-  const view = threeScene.tables.view;
-  vectorCopy(view.origin, _skyroomSavedVieworg);
-  vectorCopy(view.angles, _skyroomSavedViewangles);
-  vectorCopy(rOrigin, _skyroomSavedOrigin);
-  const viewleaf = rState.rViewLeaf;
-  const numvisedicts = cl.numvisedicts;
-
-  if (csqcCamera) {
-    // FTEQW: the camera's own place, with the view's angles turned by the
-    // program's axis and angle
-    vectorCopy(cl.skycamera, view.origin);
-    const spin = cl.skyspin;
-    skyTurnView(view.angles, spin[0], spin[1], spin[2], spin[3]);
-  } else {
-    skySkyRoomView(view.origin, view.angles, cl.time);
-  }
-  vectorCopy(view.origin, rOrigin);
-  rState.rViewLeaf = modPointInLeaf(rOrigin, worldmodel);
-  rState.rOldViewLeaf = null; // mark its leaves
-
   rRenderScene(true);
-  _skyroomFrame = rState.rFrameCount;
-  vectorCopy(rOrigin, _skyroomEye);
   rDrawWaterSurfaces();
-  // rRenderScene made both
-  rState.scene!.background = null;
-  renderer.render(rState.scene!, rState.camera!);
-  renderer.clear(false, true, false); // depth only: the view goes over it
-
-  vectorCopy(_skyroomSavedVieworg, view.origin);
-  vectorCopy(_skyroomSavedViewangles, view.angles);
-  vectorCopy(_skyroomSavedOrigin, rOrigin);
-  rState.rViewLeaf = viewleaf;
-  rState.rOldViewLeaf = null; // and the view's again
+  if (renderer !== null) {
+    // rRenderScene made both
+    rState.scene!.background = null;
+    renderer.render(rState.scene!, rState.camera!);
+    renderer.clear(false, true, false); // depth only: the view goes over it
+  }
   rState.mirror = false;
   // the room's water and sky meshes stay out of the view
   _waterMeshesThisFrame.clear();
   rCleanupWaterMeshesRsurf();
-  // static entities are added by each world walk
-  cl.numvisedicts = numvisedicts;
-  // each view is a frame to the dynamic lights' marks
-  rPushDlights(cl, rBound.rWorld, rState.rFrameCount);
-
-  return rSetSkyMask(true);
 }
 
-// rRenderView
+// rDrawPass
 //
 // tables.view must be filled before the first call
 
-/**
 /**
  * The line r_pos prints: position and angles truncated to integers.
  * @see Ironwail Quake/gl_rmain.c R_RenderView
@@ -1719,26 +1662,66 @@ export function rPosLine(
 }
 
 /**
- * @param over see rClear
- * @see WinQuake/gl_rmain.c R_RenderView
+ * Ironwail r_waterwarp 1 (R_WarpScaleView): warp the 3D view while underwater
+ * (or while the server forces it), then QuakeSpasm GLSLGamma_GammaCorrect:
+ * gamma and contrast on the finished view. Nothing when the view has been
+ * presented. Reads the view record, which is filled for the next view before
+ * the view before it is presented: the view's clock, as the client's frame
+ * had it.
  */
-export function rRenderView(over = false): void {
-  let time1, time2;
+function rPresentView(): void {
+  const view = threeScene.tables.view;
+  rWarpScreen(view.time, view.forceunderwater);
+  rGammaCorrect();
+}
 
-  if (r_norefresh.value) {
-    return;
-  }
+/** Scene.present: the last view, then the end of the frame's work. */
+export function rEndFrame(): void {
+  rTargetNextFrame();
+  rPresentView();
+  rGPUTimeEndFrame();
+}
 
-  // rWorldEntity is not null: rInit creates it before any view
-  if (
-    !rState.rWorldEntity!.model ||
-    (rBound.rWorld !== null && !rBound.rWorld.worldmodel)
-  ) {
-    return; // worldmodel not loaded yet
-  }
+/** Scene.beginFrame */
+export function rBeginFrame(
+  maxfps: number,
+  timedemo: boolean,
+  now: number,
+): void {
+  rGPUTimeBeginFrame();
+  vidCheckPixelRatio();
+  vidDynResFrame(
+    maxfps,
+    dynresHeld(timedemo, isXRActive(), vid_vsync.value),
+    now,
+  );
+}
+
+// r_speeds: when the view's first pass began
+let _viewTime = 0;
+
+/**
+ * The start of a view's first pass: presents the view before it, draws the 2D
+ * since, binds what the view draws into and clears it. Returns false when the
+ * view draws nothing (r_norefresh, no world yet).
+ */
+function rBeginViewPasses(): boolean {
+  const view = threeScene.tables.view;
+  const target = view.viewtarget !== -1;
+  // A CSQC program's later views (`renderscene` again): the one before is
+  // finished first, so each is warped and corrected in its own rectangle, and
+  // the 2D drawn since goes under this one. A CSQC view into a render target
+  // leaves the screen alone: the view before it is presented (it can't wait in
+  // the view target the target's view reuses), and the 2D waits for the next
+  // view on the screen.
+  const later = view.viewsdrawn > 0;
+  if (target || later) rPresentView();
+  const over = target === false && (rDraw2DFlush() || later);
+
+  if (viewRefused(rState, rBound.rWorld)) return false;
 
   if (r_speeds.value) {
-    time1 = sysFloatTime();
+    _viewTime = sysFloatTime();
     rState.cBrushPolys = 0;
     rState.cAliasPolys = 0;
   }
@@ -1757,8 +1740,7 @@ export function rRenderView(over = false): void {
 
   // A CSQC view into a render target (VF_RT_DESTCOLOUR0): drawn as it is, with
   // no gamma or water warp, which the screen's view has when it is shown.
-  // renderView has presented the view before it.
-  const targetPage = d2dGetTexture(threeScene.tables.view.viewtarget);
+  const targetPage = d2dGetTexture(view.viewtarget);
   const toTarget = targetPage !== null && vidState.renderer !== null;
   if (toTarget) {
     rPostprocessBeginView(vidState.renderer, false, 0, 0);
@@ -1778,17 +1760,36 @@ export function rRenderView(over = false): void {
   }
 
   rClear(over, toTarget);
+  return true;
+}
 
-  const skyMask = rRenderSkyRoom();
+/**
+ * Scene.draw: one pass of the view in the view record. A refused view
+ * (viewRefused) draws nothing in either pass, and the view pass goes on from
+ * the skyroom's when there was one (view.skyMask).
+ * @see WinQuake/gl_rmain.c R_RenderView
+ */
+export function rDrawPass(pass: ScenePass): void {
+  const view = threeScene.tables.view;
+  if (view.skyMask === false && rBeginViewPasses() === false) return;
+  if (pass === "skyroom") rDrawSkyRoomPass();
+  else rDrawViewPass();
+}
+
+/**
+ * The view pass: the world, its entities, the weapon, the water and the
+ * mirror, then the blend and WebXR's HUD.
+ */
+function rDrawViewPass(): void {
+  const view = threeScene.tables.view;
+  const toTarget = d2dGetTexture(view.viewtarget) !== null &&
+    vidState.renderer !== null;
+  // the scene the view's sky surfaces mask the skyroom with
+  const skyMask = view.skyMask ? rSetSkyMask(true) : null;
 
   // render normal view
-  rTakeSkySeen();
   rRenderScene();
   rSetSkyMask(false);
-  // a view into a target doesn't say what the screen's view saw
-  const skySeen = rTakeSkySeen() &&
-    rState.rViewLeaf?.contents !== CONTENTS_SOLID;
-  if (toTarget === false) _skyroomVisible = skySeen;
   rDrawViewModel();
   if (rDrawsWorld()) rDrawWaterSurfaces();
 
@@ -1850,9 +1851,9 @@ export function rRenderView(over = false): void {
       ),
     );
   } else if (r_speeds.value) {
-    time2 = sysFloatTime();
+    const time2 = sysFloatTime();
     conPrintf(
-      (((time2 - time1!) * 1000) | 0) + " ms  " + rState.cBrushPolys +
+      (((time2 - _viewTime) * 1000) | 0) + " ms  " + rState.cBrushPolys +
         " wpoly " +
         rState.cAliasPolys + " epoly",
     );
@@ -1917,7 +1918,7 @@ function rMirror() {
     vidState.renderer,
     rState.scene,
     rState.camera,
-    rState.mirrorPlane,
+    threeScene.tables.view.mirrorPlane,
     rGetMirrorItems(),
     alpha,
     _mirrorHide,
@@ -2168,8 +2169,8 @@ export function rApplyQualityPreset(preset: number): void {
   cvarSetValue("gl_texture_anisotropy", row[4]);
 }
 
-// Once a frame (hostFrame calls it, so it also runs on the title screen): applies a changed vid_quality, and the live cvars it drives
-// (the DPR cap, the particle limit). The anisotropy change is picked up by
+// Once a frame (hostFrame calls it, so it also runs on the title screen): applies a changed vid_quality, and the particle limit it drives
+// (Scene.beginFrame, next, applies the DPR cap). The anisotropy change is picked up by
 // glCheckAnisotropy, and host_maxfps by the frame filter.
 export function rCheckQuality(): void {
   if (_appliedQuality === -1) {
@@ -2179,7 +2180,6 @@ export function rCheckQuality(): void {
     rApplyQualityPreset(_appliedQuality);
   }
 
-  vidCheckPixelRatio();
   rSetParticleLimit(r_particlecap.value);
 }
 
@@ -2205,8 +2205,8 @@ export function rDrawFirstViewParticles(): void {
     rBound.rWorld?.worldmodel ?? null,
     rState.rFrameCount,
     rOrigin,
-    _skyroomFrame,
-    _skyroomFrame === -1 ? null : _skyroomEye,
+    skyroomPass.frame,
+    skyroomPass.frame === -1 ? null : skyroomPass.eye,
   );
   rDrawParticlesImpl(pools);
   rShowScriptParticles(rState.scene);

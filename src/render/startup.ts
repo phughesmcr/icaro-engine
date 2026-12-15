@@ -48,7 +48,6 @@ import {
   rBeginView,
   rInit as rInitRmain,
   rNewMap as rNewMapRmain,
-  rRenderView,
 } from "./scene_passes.ts";
 import { r_litwater } from "./water.ts";
 import {
@@ -65,6 +64,8 @@ import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
 import { threeTables } from "./scene_tables.ts";
 import { viewRecordFill, viewRecordRefdef } from "./frontend/view_record.ts";
+import { viewPassesDraw } from "./frontend/view_passes.ts";
+import { backendScene } from "./scene.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
 
@@ -114,9 +115,12 @@ export function rInitParticleTexture(): THREE.DataTexture {
  */
 export function rTimeRefreshF(): void {
   const cl = rBound.rWorld;
-  // rRenderView draws nothing without a world or with r_norefresh set, so
+  // the passes draw nothing without a world or with r_norefresh set, so
   // the timing would be meaningless (gl_rmisc.c prints it anyway).
-  if (cl === null || !cl.worldmodel || r_norefresh.value) {
+  const frame = rBound.rFrame;
+  if (
+    cl === null || !cl.worldmodel || frame === null || r_norefresh.value
+  ) {
     conPrintf("timerefresh: no map loaded or r_norefresh is set\n");
     return;
   }
@@ -139,7 +143,7 @@ export function rTimeRefreshF(): void {
 
   // the view record as the client's frame has it now: a CSQC program's last
   // view may have been into a target, which renderscene has since put back
-  if (rBound.rFrame !== null) viewRecordFill(threeTables.view, rBound.rFrame);
+  viewRecordFill(threeTables.view, frame);
 
   finish();
 
@@ -151,7 +155,7 @@ export function rTimeRefreshF(): void {
     // does (docs/design/engine-interfaces.md 2.3). The vSetContentsColor and
     // vCalcBlend calls stay out: their inputs don't change in the loop (4.5).
     rBeginView(rRefdef.vieworg);
-    rRenderView();
+    viewPassesDraw(backendScene, rState, frame, cl);
   }
 
   finish();

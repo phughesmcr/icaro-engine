@@ -30,7 +30,7 @@ import {
   rPostprocessWarpDone,
   rPostprocessWarped,
 } from "./post_process.ts";
-import { rState } from "./render_state.ts";
+import { threeTables } from "./scene_tables.ts";
 import { vidState } from "../platform/vid_state.ts";
 import type { ScreenWarpMaterial } from "./materials.ts";
 
@@ -64,7 +64,7 @@ export function rWaterWarpActive(
 
 /**
  * r_waterwarp asks for the screen warp (value in (0, 1]). While the eye is in
- * a liquid, rRenderView draws the view off-screen (post_process.ts); the
+ * a liquid, the view pass draws the view off-screen (post_process.ts); the
  * liquid is read from the view leaf rBeginView sets before the view is drawn.
  */
 function rWaterWarpEnabled(value: number): boolean {
@@ -144,7 +144,7 @@ export function rWarpWarmupMesh(): THREE.Mesh {
  * last pass (rGammaPassOnlyCopies), else into a second target for rGammaCorrect.
  */
 export function rWarpScreen(time: number, forceunderwater: boolean): void {
-  if (vidState.renderer === null || rState.rViewLeaf === null) {
+  if (vidState.renderer === null) {
     return;
   }
 
@@ -155,7 +155,7 @@ export function rWarpScreen(time: number, forceunderwater: boolean): void {
   if (
     rWaterWarpActive(
       r_waterwarp.value,
-      rState.rViewLeaf.contents,
+      threeTables.view.contents,
       forceunderwater,
     ) === false
   ) {

@@ -205,6 +205,13 @@ export const r_waterwarp: CvarDesc = {
   flags: URL_SAFE,
 };
 
+/** gl_rmain.c: 1 draws no views (frontend/view_passes.ts viewRefused). */
+export const r_norefresh: CvarDesc = {
+  name: "r_norefresh",
+  string: "0",
+  value: 0,
+};
+
 // Ironwail registers it in SCR_Init, as SCR_Init does here.
 export const cl_gun_fovscale: CvarDesc = {
   name: "cl_gun_fovscale",

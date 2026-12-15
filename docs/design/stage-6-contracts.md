@@ -538,7 +538,7 @@ WebXR has one view: the front-end returns before filling a later view or a
 target view, as `renderer.ts:131` and `142` do today.
 
 So one frame is: fill, `draw`, fill, `draw`, …, `present`. A skyroom view is its
-own fill and pass before the main one (`rRenderSkyRoom`, `scene_passes.ts:1876`),
+own fill and pass before the main one (`frontend/view_passes.ts` `viewPassesDraw`),
 because it needs its own visibility. The mirror reuses the main pass's scene
 (`rMirror`, `scene_passes.ts:2105`), so it needs only `tables.mirror` and `view.mirrorPlane`.
 
@@ -552,7 +552,7 @@ fields, `gamma`, `contrast`, `forceunderwater`), the clock (`time`,
 `frontend/view_record.ts`. `renderView` fills it before it presents the view
 before, which reads it; `endFrame` writes `signon`; map load writes the clock,
 since the material frames are picked at the load's time; `warmup` writes the
-fog. The skyroom and mirror fields come with the passes. `vBlend`
+fog. `vBlend`
 stays on the client's frame until the coronas move: their screen blend
 (`AddLightBlend`) adds into the client's array, which keeps it from frame to
 frame until a colour shift changes (`vUpdatePalette`), and a copy would lose
@@ -568,6 +568,21 @@ client's refdef. `fovX` and `fovY` are the refdef's, without the
 sets in the backend beside the WebXR head origin, so `rSetupFrame` keeps its
 scales until the view leaf moves. The gun fov scale and the particles' pixel
 size read the unwobbled `fovY`, as they did.
+
+PR 5, third part: the passes. `frontend/view_passes.ts` `viewPassesDraw`
+decides a view's passes: it puts the skyroom's camera, view leaf and eye in,
+calls `draw("skyroom")`, puts the view's back with `skyMask` set, and calls
+`draw("view")`. `frontend/sky_room.ts` holds the skyroom's settings, command and
+camera. The backend's `draw` (`scene_passes.ts` `rDrawPass`) starts a view in
+its first pass: it presents the view before it, draws the 2D since under it,
+binds the target or the off-screen buffer and clears. `present` is the end of
+the frame, so it also lets unused targets go and stops the GPU timer.
+`beginFrame` is the pixel ratio, the dynamic resolution and the GPU timer; the
+quality presets and the particle limit stay with the caller, which is the
+front-end's side. `view.mirrorPlane` replaces `rState.mirrorPlane`. `draw` still
+walks the world and fills the instances itself, and says whether it met a sky
+surface (`skyroomPass.seen`): the fill moves out of it with the view leaf and
+the water, sky and mirror lists.
 
 ### Where each effect lives
 

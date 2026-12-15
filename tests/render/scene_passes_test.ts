@@ -1028,3 +1028,44 @@ Deno.test("a frame's first view steps the legacy particles into the scene's pool
     );
   }
 });
+
+Deno.test("a pass presents the view before it only under a later view or a target's", async () => {
+  const { vidState } = await import("../../src/platform/vid_state.ts");
+  const { threeTables } = await import("../../src/render/scene_tables.ts");
+  const post = await import("../../src/render/post_process.ts");
+  const { d2dList } = await import("../../src/ui/draw2d.ts");
+  const view = threeTables.view;
+  const oldRenderer = vidState.renderer;
+  const fake = {
+    autoClear: true,
+    setClearColor: () => {},
+    setRenderTarget: () => {},
+    clear: () => {},
+    render: () => {},
+  };
+  // whether the last view is still to be presented after this one's pass
+  const waits = (viewsdrawn, viewtarget) => {
+    view.viewsdrawn = viewsdrawn;
+    view.viewtarget = viewtarget;
+    post.rPostprocessBeginView(fake, true, 8, 8);
+    post.rPostprocessEndView(fake);
+    gl_rmain.rDrawPass("view");
+    const pending = post.rPostprocessPending();
+    post.rPostprocessPresented();
+    return pending;
+  };
+  try {
+    TR_BindClient();
+    vidState.renderer = fake;
+    assertEqual(d2dList.quads, 0, "no 2D is waiting");
+    glquake.r_norefresh.value = 1; // the pass's start alone
+    assertEqual(waits(0, -1), true, "the frame's first view on the screen");
+    assertEqual(waits(1, -1), false, "a later one");
+    assertEqual(waits(0, 4), false, "a target's");
+  } finally {
+    glquake.r_norefresh.value = 0;
+    view.viewsdrawn = 0;
+    view.viewtarget = -1;
+    vidState.renderer = oldRenderer;
+  }
+});

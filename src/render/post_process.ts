@@ -6,7 +6,7 @@
 // R_Postprocess) copy the finished view out of the back buffer with
 // glCopyTexSubImage2D. Three.js r187's copyFramebufferToTexture has no back
 // buffer to copy from between render() calls (WebGPU reads the swap chain
-// texture, WebGL2 throws), so while a pass is wanted rRenderView draws the
+// texture, WebGL2 throws), so while a pass is wanted the view pass draws the
 // view into viewTarget instead, rWarpScreen warps it into warpTarget, and
 // rGammaCorrect draws the result to the canvas. When the warp is the only
 // pass (gamma and contrast 1, no r_softemu, no blend to apply) rWarpScreen
@@ -73,7 +73,7 @@ export function rPostprocessWarmupTarget(): RenderTarget {
 }
 
 /**
- * Called by rRenderView before rClear. When wanted, binds a target of the
+ * Called by the view pass before rClear. When wanted, binds a target of the
  * view's size in pixels (the canvas's rectangle for the view, times the
  * render scale), so the view (and rPolyBlend) draws into it with a full-target
  * viewport; rPostprocessEndView unbinds it. scaled: the target is smaller than
@@ -98,7 +98,7 @@ export function rPostprocessBeginView(
   source = viewTarget;
 }
 
-/** Called at the end of rRenderView: later drawing goes to the canvas. */
+/** Called at the end of the view pass: later drawing goes to the canvas. */
 export function rPostprocessEndView(r: RendererLike | null): void {
   if (pending === true && r !== null) {
     r.setRenderTarget(null);

@@ -6,6 +6,7 @@
 // each once.
 
 import type { ViewRecord } from "../../platform/ports/scene_port.ts";
+import { CONTENTS_EMPTY } from "../../sim/model/bspfile.ts";
 import type {
   RefDef,
   RenderFog,
@@ -27,9 +28,12 @@ export function newViewRecord(): ViewRecord {
     angles: new Float32Array(3),
     fovX: 0,
     fovY: 0,
+    contents: CONTENTS_EMPTY,
     drawworld: true,
     viewsdrawn: 0,
     viewtarget: -1,
+    skyMask: false,
+    mirrorPlane: new Float32Array(4),
     signon: false,
     vrbaseangles: new Float32Array(3),
     vrbaseorigin: new Float32Array(3),

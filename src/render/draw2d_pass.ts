@@ -256,7 +256,7 @@ export function rTargetFirstView(): boolean {
 }
 
 /**
- * Notes the target a scene is drawn into (rRenderView), or null for the
+ * Notes the target a scene is drawn into (the view pass), or null for the
  * canvas again, so the scene's own polygons don't sample it.
  */
 export function rTargetBind(page: D2DTexture | null): void {

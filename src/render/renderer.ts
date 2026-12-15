@@ -5,7 +5,8 @@
 // apps/web/src/render_browser.ts imports this module.
 
 import { rBindScene, rBound, rSetDebugServer } from "./bound.ts";
-import { rBeginView, rCheckQuality, rRenderView } from "./scene_passes.ts";
+import { backendScene } from "./scene.ts";
+import { rBeginView, rCheckQuality } from "./scene_passes.ts";
 import { dFlushCaches, rInit, rNewMap } from "./startup.ts";
 import { playerSkinsTranslate } from "./frontend/player_skin.ts";
 import { rPushDlights } from "./frontend/dynamic_light.ts";
@@ -14,10 +15,7 @@ import { skyLoadSkyBox } from "./sky.ts";
 import { rOrigin, vpn, vright, vup } from "./frontend/refdef.ts";
 import { glUpdateTextureFiltering } from "./definitions.ts";
 import { glModelUploader } from "./model_upload.ts";
-import { rWarpScreen } from "./screen_warp.ts";
-import { rGammaCorrect } from "./gamma.ts";
-import { rDraw2D, rDraw2DFlush, rTargetNextFrame } from "./draw2d_pass.ts";
-import { vidDynResFrame } from "./dynamic_resolution.ts";
+import { rDraw2D } from "./draw2d_pass.ts";
 import { dynresHeld } from "../util/dynres.ts";
 import { partCapFrame } from "../fx/particle_cap.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
@@ -29,12 +27,8 @@ import {
   viewRecordFog,
   viewRecordSignon,
 } from "./frontend/view_record.ts";
-import {
-  gputime,
-  rGPUTimeBeginFrame,
-  rGPUTimeEndFrame,
-  rGPUTimeInit,
-} from "./gpu_time.ts";
+import { viewPassesDraw } from "./frontend/view_passes.ts";
+import { gputime, rGPUTimeInit } from "./gpu_time.ts";
 import type {
   Renderer,
   RenderFeedback,
@@ -80,19 +74,6 @@ const feedback: RenderFeedback = {
   },
 };
 
-/**
- * Ironwail r_waterwarp 1 (R_WarpScaleView): warp the 3D view while underwater
- * (or while the server forces it), then QuakeSpasm GLSLGamma_GammaCorrect:
- * gamma and contrast on the finished view. Nothing when the view has been
- * presented. Reads the view record, which renderView fills before it presents
- * the view before: the view's clock, as the client's frame had it.
- */
-function finishView(): void {
-  const view = threeTables.view;
-  rWarpScreen(view.time, view.forceunderwater);
-  rGammaCorrect();
-}
-
 const renderer: Renderer = {
   bind: rBindScene,
   init() {
@@ -106,43 +87,27 @@ const renderer: Renderer = {
   feedback,
   beginView: rBeginView,
   beginFrame(maxfps, timedemo, now) {
-    rGPUTimeBeginFrame();
     rCheckQuality();
-    const hold = dynresHeld(timedemo, isXRActive(), vid_vsync.value);
-    vidDynResFrame(maxfps, hold, now);
-    partCapFrame(maxfps, hold, now);
+    backendScene.beginFrame(maxfps, timedemo, now);
+    partCapFrame(
+      maxfps,
+      dynresHeld(timedemo, isXRActive(), vid_vsync.value),
+      now,
+    );
   },
   renderView(frame) {
-    // A CSQC view into a render target leaves the screen alone: the view
-    // before it is presented (it can't wait in the view target the target's
-    // view reuses), and the 2D waits for the next view on the screen. WebXR
-    // draws no targets.
-    if (frame.viewtarget !== null) {
-      if (isXRActive()) return;
-      viewRecordFill(threeTables.view, frame);
-      finishView();
-      rPushDlights(frame, rBound.rWorld, rState.rFrameCount);
-      rRenderView(false);
-      return;
-    }
-    // A CSQC program's later views (`renderscene` again): the one before is
-    // finished first, so each is warped and corrected in its own rectangle,
-    // and the 2D drawn since goes under this one. WebXR has one view.
-    const later = frame.viewsdrawn > 0;
+    // WebXR has one view, and draws no targets
+    const later = frame.viewsdrawn > 0 || frame.viewtarget !== null;
     if (later && isXRActive()) return;
     viewRecordFill(threeTables.view, frame);
-    if (later) finishView();
-    const under = rDraw2DFlush();
     rPushDlights(frame, rBound.rWorld, rState.rFrameCount);
-    rRenderView(later || under);
+    viewPassesDraw(backendScene, rState, frame, rBound.rWorld);
   },
   endFrame(frame) {
     // endFrame runs on frames with no view too: software emulation's lookup
     // table reads signon
     viewRecordSignon(threeTables.view, frame);
-    rTargetNextFrame();
-    finishView();
-    rGPUTimeEndFrame();
+    backendScene.present();
   },
   draw2D: rDraw2D,
   readViewBuffers: rReadViewBuffers,

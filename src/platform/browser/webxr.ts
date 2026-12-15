@@ -576,7 +576,7 @@ function _setHUDMap(material: XRQuadMaterial, map: THREE.Texture): void {
 
 // xrRenderHUD
 //
-// Called by rRenderView after the world render, while XR is presenting.
+// Called by the view pass after the world render, while XR is presenting.
 // The renderer has sortObjects = false (the BSP order is kept), so a
 // renderOrder on a quad in the world scene is ignored, and particles or
 // entity meshes added after it draw over it. A second render of a scene

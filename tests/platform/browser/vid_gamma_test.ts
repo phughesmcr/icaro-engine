@@ -30,7 +30,7 @@ const {
 } = await import("../../../src/render/post_process.ts");
 const { v_contrast } = await import("../../../src/client/view/view.ts");
 const { r_waterwarp } = await import("../../../src/render/frontend/refdef.ts");
-const { rState } = await import("../../../src/render/render_state.ts");
+const { threeTables } = await import("../../../src/render/scene_tables.ts");
 const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
   "../../../src/sim/model/bspfile.ts"
 );
@@ -141,7 +141,7 @@ function gammaRenderer() {
   };
 }
 
-/** What rRenderView does around the view: bind the target, then unbind. */
+/** What the view pass does around the view: bind the target, then unbind. */
 function renderView(r, width, height) {
   rPostprocessBeginView(r, rPostprocessWanted(), width, height);
   rPostprocessEndView(r);
@@ -229,7 +229,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
   const oldGamma = clFrame.v_gamma;
   const oldContrast = clFrame.v_contrast;
   const oldWarp = r_waterwarp.value;
-  const oldLeaf = rState.rViewLeaf;
+  const oldContents = threeTables.view.contents;
   const r = gammaRenderer();
   try {
     vidSetTestRenderer(r, 1);
@@ -239,9 +239,9 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     r_waterwarp.value = 1;
     // the warp needs the view off-screen only while the eye is in a liquid
     // (Ironwail's water_warp), so r_waterwarp 1 by default costs nothing in air
-    rState.rViewLeaf = { contents: CONTENTS_EMPTY };
+    threeTables.view.contents = CONTENTS_EMPTY;
     assertEqual(rPostprocessWanted(), false, "not wanted in air");
-    rState.rViewLeaf = { contents: CONTENTS_WATER };
+    threeTables.view.contents = CONTENTS_WATER;
     assertEqual(rPostprocessWanted(), true, "wanted for the warp");
     renderView(r, 64, 48);
     rGammaCorrect();
@@ -259,7 +259,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     clFrame.v_contrast = oldContrast;
     TR_FillView();
     r_waterwarp.value = oldWarp;
-    rState.rViewLeaf = oldLeaf;
+    threeTables.view.contents = oldContents;
   }
 });
 

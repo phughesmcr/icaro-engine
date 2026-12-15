@@ -311,7 +311,7 @@ export function rHideWorld(): void {
 
 /**
  * Remove water/sky meshes that were in the scene last frame but not rendered
- * this frame. Called from rRenderView after all water rendering is done.
+ * this frame. Called from the view pass after all water rendering is done.
  */
 export function rCleanupWaterMeshes(): void {
   for (const mesh of _waterMeshesInScene) {

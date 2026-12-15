@@ -122,9 +122,8 @@ export interface MaterialFrames {
  * (render/frontend/view_record.ts) fills from the client's frame before each
  * view and the backend only reads. Stage 6 PR 5, first part: the client's
  * per-view scalars, the clock and the fog; second part: the refdef and the
- * fov. The skyroom and mirror fields and `vBlend` come with later parts
- * (`vBlend` with the coronas: their screen blend still writes the client's
- * array).
+ * fov; third part: the skyroom and the mirror. `vBlend` comes with the
+ * coronas: their screen blend still writes the client's array.
  */
 export interface ViewRecord {
   /** The view's rectangle in virtual 2D coordinates: x, y, width, height. */
@@ -142,12 +141,28 @@ export interface ViewRecord {
    */
   fovX: number;
   fovY: number;
+  /**
+   * What the view's eye is in (CONTENTS_*): the screen warp's choice. The
+   * view's own in its skyroom pass too, whose camera is elsewhere.
+   */
+  contents: number;
   /** VF_DRAWWORLD: false for a CSQC view that draws only its entities. */
   drawworld: boolean;
   /** Screen views already drawn this frame. 0 clears colour. */
   viewsdrawn: number;
   /** A 2D target page id (VF_RT_DESTCOLOUR0), or -1 for the screen. */
   viewtarget: number;
+  /**
+   * A skyroom pass is under this one: the sky surfaces only mask it, and the
+   * pass goes on from it without clearing. Set by the passes
+   * (frontend/view_passes.ts), as the skyroom's camera in origin and angles.
+   */
+  skyMask: boolean;
+  /**
+   * The plane of the mirror this view saw (window02_1, r_mirroralpha below
+   * 1): its normal and dist. Left from the last one when it saw none.
+   */
+  readonly mirrorPlane: Float32Array; // 4
   /** Signed on to a map; written at the end of each frame too. */
   signon: boolean;
   /** VF_VRBASEORIENTATION: where a CSQC program puts the headset's room. */
@@ -372,10 +387,33 @@ export interface SceneResources {
   clearWorld(): void;
 }
 
+/**
+ * One pass of a view: the skyroom behind its sky, or the view itself
+ * (frontend/view_passes.ts).
+ */
+export type ScenePass = "skyroom" | "view";
+
 export interface Scene {
   readonly resources: SceneResources;
   /** Allocated by the backend. */
   readonly tables: SceneTables;
+  /**
+   * Once a frame, before any view: the canvas's resolution (the pixel ratio,
+   * and the dynamic resolution, which maxfps and timedemo hold) and the GPU
+   * timer.
+   */
+  beginFrame(maxfps: number, timedemo: boolean, now: number): void;
+  /**
+   * Draws the tables now, as one pass. A view's first pass presents the view
+   * before it, when there is one this frame, and draws the 2D since under
+   * itself; a "view" pass over a skyroom (view.skyMask) goes on from it.
+   */
+  draw(pass: ScenePass): void;
+  /**
+   * The end of the frame: warp, then gamma, on the last view if it has not
+   * been presented. Runs on frames with no view too.
+   */
+  present(): void;
   /**
    * WebXR: writes this frame's eye frusta and the head origin they give,
    * once the backend has posed the rig. frusta: per eye, 4 planes of normal
