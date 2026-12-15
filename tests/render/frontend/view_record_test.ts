@@ -170,7 +170,7 @@ Deno.test("a CSQC target's page id finds its page again", async () => {
     assertEquals(
       d2dGetTexture(view.viewtarget) === image.tex,
       true,
-      "the backend's lookup (scene_passes.ts rRenderView) gives the page",
+      "the backend's lookup (scene_passes.ts the view pass) gives the page",
     );
     assertEquals(d2dGetTexture(-1), null, "the screen: no page");
   } finally {

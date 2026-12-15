@@ -23,7 +23,7 @@ Deno.test("renderView fills the view record for a target's view and a later one"
   const oldDrawn = clFrame.viewsdrawn;
   const oldGamma = clFrame.v_gamma;
   try {
-    cl.worldmodel = null; // rRenderView draws nothing
+    cl.worldmodel = null; // the view is refused
     // deno-lint-ignore no-explicit-any
     rState.rWorldEntity = { model: null } as any; // rInit's, before a map
     // deno-lint-ignore no-explicit-any

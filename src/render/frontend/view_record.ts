@@ -30,6 +30,8 @@ export function newViewRecord(): ViewRecord {
     drawworld: true,
     viewsdrawn: 0,
     viewtarget: -1,
+    skyMask: false,
+    mirrorPlane: new Float32Array(4),
     signon: false,
     vrbaseangles: new Float32Array(3),
     vrbaseorigin: new Float32Array(3),

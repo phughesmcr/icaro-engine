@@ -25,7 +25,6 @@ import {
   type MirrorNodeMaterial,
 } from "./materials.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
-import type { MPlane } from "../sim/model/types.ts";
 import type { MirrorItem } from "./mirror_chain.ts";
 
 /** A column-major matrix, vector or plane: plain, Float32 or Float64 array. */
@@ -255,14 +254,14 @@ function _ensureTarget(w: number, h: number): RenderTarget {
 
 // Render the reflected scene and put the mirror overlay into the scene.
 // items: [ { geom, texture, batch, instanceId } ] for the visible mirror
-// surfaces on `plane` ({ normal, dist }). hide: objects to hide in the
+// surfaces on `plane` (normal, dist). hide: objects to hide in the
 // reflection (the view weapon). Call rMirrorCleanup after the main render.
 // Returns false when nothing was drawn.
 export function rMirrorPass(
   renderer: MirrorRenderer,
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
-  plane: MPlane | null,
+  plane: Float32Array,
   items: MirrorItem[],
   alpha: number,
   hide: (THREE.Object3D | null | undefined)[],
@@ -271,24 +270,21 @@ export function rMirrorPass(
     return false;
   }
 
-  // the caller sets mirror_plane with mirror (mirror_chain.ts), as C reads it
-  const mplane = plane!;
-
   camera.updateMatrixWorld();
   const cam = camera.matrixWorld.elements;
 
   // keep the side of the plane the viewer is on
-  const side = mplane.normal[0] * cam[12] + mplane.normal[1] * cam[13] +
-    mplane.normal[2] * cam[14] - mplane.dist;
+  const side = plane[0] * cam[12] + plane[1] * cam[13] +
+    plane[2] * cam[14] - plane[3];
   if (Math.abs(side) < 0.5) {
     return false; // eye on the plane, nothing sensible to reflect
   }
 
   const sgn = side > 0 ? 1 : -1;
-  _keepNormal[0] = mplane.normal[0] * sgn;
-  _keepNormal[1] = mplane.normal[1] * sgn;
-  _keepNormal[2] = mplane.normal[2] * sgn;
-  const keepDist = mplane.dist * sgn;
+  _keepNormal[0] = plane[0] * sgn;
+  _keepNormal[1] = plane[1] * sgn;
+  _keepNormal[2] = plane[2] * sgn;
+  const keepDist = plane[3] * sgn;
 
   // virtual camera
   if (_virtualCamera === null) {

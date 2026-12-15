@@ -11,6 +11,7 @@ const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_mirrorchain = await import("../../src/render/mirror_chain.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const gl_rmirror = await import("../../src/render/mirror.ts");
+const { threeTables } = await import("../../src/render/scene_tables.ts");
 const { cl } = await import("../../src/client/session.ts");
 const { TR_BindClient } = await import("../support/render_bind.ts");
 TR_BindClient();
@@ -269,7 +270,7 @@ function withWorld(alpha, fn) {
   cl.worldmodel = { numtextures: 1, textures: [w.tex] };
   rState.mirrortexturenum = 0;
   rState.mirror = false;
-  rState.mirrorPlane = null;
+  threeTables.view.mirrorPlane.fill(0);
   glquake.r_mirroralpha.value = alpha;
   glquake.gl_texsort.value = 1;
 
@@ -279,7 +280,7 @@ function withWorld(alpha, fn) {
     cl.worldmodel = oldWorld;
     rState.mirrortexturenum = oldNum;
     rState.mirror = false;
-    rState.mirrorPlane = null;
+    threeTables.view.mirrorPlane.fill(0);
     glquake.r_mirroralpha.value = oldAlpha;
     glquake.gl_texsort.value = oldTexsort;
   }
@@ -290,7 +291,11 @@ Deno.test("default r_mirroralpha 1 never starts a mirror pass", () => {
     gl_rsurf.drawTextureChains();
 
     assertEqual(rState.mirror, false, "mirror flag stays clear");
-    assertEqual(rState.mirrorPlane, null, "no mirror plane");
+    assertEqual(
+      threeTables.view.mirrorPlane.join(),
+      "0,0,0,0",
+      "no mirror plane",
+    );
     assertEqual(gl_mirrorchain.rGetMirrorItems().length, 0, "no mirror items");
     assertEqual(
       w.tex.texturechain,
@@ -306,8 +311,8 @@ Deno.test("r_mirroralpha below 1 flags the mirror and clears the chain", () => {
 
     assertEqual(rState.mirror, true, "mirror flag set");
     assertEqual(
-      rState.mirrorPlane,
-      w.plane,
+      threeTables.view.mirrorPlane.join(),
+      "0,1,0,10",
       "plane of the first chain surface",
     );
     assertEqual(
@@ -412,7 +417,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
     { geom: geoms[0], texture, batch, instanceId: 0 },
     { geom: geoms[1], texture, batch, instanceId: 1 },
   ];
-  const plane = { normal: [1, 0, 0], dist: 0 };
+  const plane = Float32Array.of(1, 0, 0, 0);
   const weapon = new THREE.Object3D();
   const hide = [weapon, null];
 

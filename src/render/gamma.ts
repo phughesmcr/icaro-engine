@@ -125,7 +125,7 @@ export function rGammaPassOnlyCopies(): boolean {
 }
 
 /**
- * Whether rRenderView should draw the view off-screen (post_process.ts)
+ * Whether the view pass should draw the view off-screen (post_process.ts)
  * for this frame: Ironwail GL_NeedsPostprocess (gamma, contrast or
  * r_softemu), gl_polyblend 0 with a blend to apply, r_waterwarp 1 with the eye
  * in a liquid (the view leaf is the eye's, set by rBeginView before the view is

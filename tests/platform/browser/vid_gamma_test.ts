@@ -141,7 +141,7 @@ function gammaRenderer() {
   };
 }
 
-/** What rRenderView does around the view: bind the target, then unbind. */
+/** What the view pass does around the view: bind the target, then unbind. */
 function renderView(r, width, height) {
   rPostprocessBeginView(r, rPostprocessWanted(), width, height);
   rPostprocessEndView(r);

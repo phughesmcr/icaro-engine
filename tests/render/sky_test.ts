@@ -10,12 +10,14 @@ import {
   skyLoadSkyBox,
   skyLoadSkyBoxFaces,
   skyNewMap,
-  skyroom,
   skySkyCommandF,
+} from "../../src/render/sky.ts";
+import {
+  skyroom,
   skySkyRoomCommandF,
   skySkyRoomView,
   skyTurnView,
-} from "../../src/render/sky.ts";
+} from "../../src/render/frontend/sky_room.ts";
 import {
   comAddPack,
   comGetLooseFileBasePaths,

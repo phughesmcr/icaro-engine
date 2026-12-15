@@ -1105,7 +1105,7 @@ export function vRenderScene(drawviewmodel: boolean, target = false): void {
 
   // gl_rmain.c R_SetupFrame finds the view leaf and calls V_SetContentsColor
   // and vCalcBlend; through the port the renderer returns the leaf's
-  // contents and the client runs them. 0 means rRenderView will return
+  // contents and the client runs them. 0 means the view will return
   // early (r_norefresh, no world), which left the blend alone before too.
   // Deviation (engine-interfaces 4.5): the two calls now run before
   // rAnimateLight and the rFrameCount increment, not after.
@@ -1116,7 +1116,7 @@ export function vRenderScene(drawviewmodel: boolean, target = false): void {
     vCalcBlend();
   }
 
-  // rPushDlights then rRenderView, which returns early on refused frames
+  // rPushDlights then the passes, which return early on refused frames
   clState.clRenderer.renderView(clFrame);
 }
 

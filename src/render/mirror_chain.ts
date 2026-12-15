@@ -8,6 +8,7 @@
 
 import * as THREE from "three";
 import { rState } from "./render_state.ts";
+import { threeTables } from "./scene_tables.ts";
 import type { MSurface, Texture } from "../sim/model/types.ts";
 import type { QuakeTexture } from "./definitions.ts";
 
@@ -40,9 +41,13 @@ export function rMirrorChain(s: MSurface | null): void {
     return;
   }
 
-  const plane = s!.plane; // drawTextureChains passes a non-empty chain
+  const plane = s!.plane!; // drawTextureChains passes a non-empty chain of loaded surfaces
   rState.mirror = true;
-  rState.mirrorPlane = plane;
+  const out = threeTables.view.mirrorPlane;
+  out[0] = plane.normal[0];
+  out[1] = plane.normal[1];
+  out[2] = plane.normal[2];
+  out[3] = plane.dist; // a float32 in the file
 
   // GLQuake draws every surface in the chain with the first one's plane.
   // Only the coplanar ones are mirrored here; any others stay as ordinary
@@ -60,7 +65,7 @@ export function rMirrorChain(s: MSurface | null): void {
   }
 }
 
-// The mirror surfaces on mirrorPlane that rMirrorChain found this frame.
+// The mirror surfaces on view.mirrorPlane that rMirrorChain found this frame.
 export function rGetMirrorItems(): MirrorItem[] {
   return mirrorItems;
 }

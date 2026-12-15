@@ -64,7 +64,7 @@ export function rWaterWarpActive(
 
 /**
  * r_waterwarp asks for the screen warp (value in (0, 1]). While the eye is in
- * a liquid, rRenderView draws the view off-screen (post_process.ts); the
+ * a liquid, the view pass draws the view off-screen (post_process.ts); the
  * liquid is read from the view leaf rBeginView sets before the view is drawn.
  */
 function rWaterWarpEnabled(value: number): boolean {

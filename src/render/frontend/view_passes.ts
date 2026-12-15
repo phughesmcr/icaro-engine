@@ -1,0 +1,136 @@
+// Origin: WinQuake/gl_rmain.c; Quakespasm-Spiked Quake/gl_rmain.c
+// The passes of one view (docs/design/stage-6-contracts.md, Passes and
+// multiple views): the map's skyroom, when the last view saw sky, then the
+// view. The front-end puts each pass's camera in the view record and the
+// backend draws it at once (Scene.draw). Core: nothing here imports three.
+
+import type { Entity } from "../../sim/entity_types.ts";
+import type { MLeaf } from "../../sim/model/types.ts";
+import type { Scene } from "../../platform/ports/scene_port.ts";
+import type {
+  RenderFrame,
+  RenderWorld,
+} from "../../platform/ports/render_port.ts";
+import { isXRActive } from "../../platform/vid_state.ts";
+import { CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
+import { modPointInLeaf } from "../../sim/model/load.ts";
+import { vectorCopy } from "../../sim/mathlib.ts";
+import { rPushDlights } from "./dynamic_light.ts";
+import { r_norefresh, rOrigin } from "./refdef.ts";
+import {
+  skyroom,
+  skyroomPass,
+  skySkyRoomView,
+  skyTurnView,
+} from "./sky_room.ts";
+
+/** What the passes read and write of the renderer's state (rState). */
+export interface ViewPassState {
+  readonly rWorldEntity: Entity | null;
+  readonly rFrameCount: number;
+  rViewLeaf: MLeaf | null;
+  rOldViewLeaf: MLeaf | null;
+}
+
+const _savedOrg = new Float32Array(3);
+const _savedAngles = new Float32Array(3);
+const _savedEye = new Float32Array(3);
+
+/**
+ * Whether a view draws nothing: r_norefresh, or no world model yet.
+ * @see WinQuake/gl_rmain.c R_RenderView
+ */
+export function viewRefused(
+  state: Pick<ViewPassState, "rWorldEntity">,
+  world: RenderWorld | null,
+): boolean {
+  if (r_norefresh.value) return true;
+  // rWorldEntity is not null: rInit creates it before any view
+  return !state.rWorldEntity!.model || (world !== null && !world.worldmodel);
+}
+
+/** Whether this view draws a skyroom behind its sky. */
+function drawsSkyRoom(scene: Scene, frame: RenderFrame): boolean {
+  // a CSQC program's VF_SKYROOM_CAMERA stands in for the map's skyroom
+  return (skyroom.enabled || frame.skycameraon) && skyroomPass.visible &&
+    isXRActive() === false && scene.tables.view.drawworld;
+}
+
+/**
+ * Draws the world from the skyroom's camera, then puts the view's back.
+ * @see Quakespasm-Spiked Quake/gl_rmain.c R_RenderView
+ */
+function drawSkyRoom(
+  scene: Scene,
+  state: ViewPassState,
+  frame: RenderFrame,
+  world: RenderWorld,
+): void {
+  const view = scene.tables.view;
+  vectorCopy(view.origin, _savedOrg);
+  vectorCopy(view.angles, _savedAngles);
+  vectorCopy(rOrigin, _savedEye);
+  const viewleaf = state.rViewLeaf;
+  const numvisedicts = frame.numvisedicts;
+
+  if (frame.skycameraon) {
+    // FTEQW: the camera's own place, with the view's angles turned by the
+    // program's axis and angle
+    vectorCopy(frame.skycamera, view.origin);
+    const spin = frame.skyspin;
+    skyTurnView(view.angles, spin[0], spin[1], spin[2], spin[3]);
+  } else {
+    skySkyRoomView(view.origin, view.angles, frame.time);
+  }
+  vectorCopy(view.origin, rOrigin);
+  state.rViewLeaf = modPointInLeaf(rOrigin, world.worldmodel!);
+  state.rOldViewLeaf = null; // mark its leaves
+
+  scene.draw("skyroom");
+  skyroomPass.frame = state.rFrameCount;
+  vectorCopy(rOrigin, skyroomPass.eye);
+
+  vectorCopy(_savedOrg, view.origin);
+  vectorCopy(_savedAngles, view.angles);
+  vectorCopy(_savedEye, rOrigin);
+  state.rViewLeaf = viewleaf;
+  state.rOldViewLeaf = null; // and the view's again
+  // static entities are added by each world walk
+  frame.numvisedicts = numvisedicts;
+  // each view is a frame to the dynamic lights' marks
+  rPushDlights(frame, world, state.rFrameCount);
+}
+
+/**
+ * Draws the view in the view record: its skyroom first, if it has one.
+ * tables.view must be filled (viewRecordFill) and the view leaf found
+ * (rBeginView) first. A refused view is still passed on: the backend then
+ * only presents the view before it and draws the 2D under this one.
+ */
+export function viewPassesDraw(
+  scene: Scene,
+  state: ViewPassState,
+  frame: RenderFrame,
+  world: RenderWorld | null,
+): void {
+  const view = scene.tables.view;
+  view.skyMask = false;
+  if (viewRefused(state, world)) {
+    scene.draw("view");
+    return;
+  }
+
+  skyroomPass.frame = -1;
+  if (world !== null && drawsSkyRoom(scene, frame)) {
+    drawSkyRoom(scene, state, frame, world);
+    view.skyMask = true;
+  }
+
+  skyroomPass.seen = false; // the room's own sky doesn't count
+  scene.draw("view");
+  // a view into a target doesn't say what the screen's view saw
+  if (view.viewtarget === -1) {
+    skyroomPass.visible = skyroomPass.seen &&
+      state.rViewLeaf?.contents !== CONTENTS_SOLID;
+  }
+}

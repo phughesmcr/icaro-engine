@@ -489,7 +489,7 @@ Deno.test("timerefresh draws to the screen after a CSQC view into a target", asy
     view.viewtarget = 3;
     clFrame.viewtarget = null;
     cl.worldmodel = {} as typeof cl.worldmodel;
-    // rInit's, before a map: each rRenderView returns at once
+    // rInit's, before a map: each view is refused at once
     rState.rWorldEntity = { model: null } as typeof rState.rWorldEntity;
     console.log = () => {};
     gl_rmisc.rTimeRefreshF();

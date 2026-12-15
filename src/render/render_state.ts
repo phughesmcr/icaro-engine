@@ -14,7 +14,7 @@
 
 import type { PerspectiveCamera, Scene } from "three";
 import type { Entity } from "../sim/entity_types.ts";
-import type { MLeaf, MPlane } from "../sim/model/types.ts";
+import type { MLeaf } from "../sim/model/types.ts";
 
 interface RState {
   // gl_rmain.c
@@ -46,9 +46,8 @@ interface RState {
   cAliasPolys: number;
   /** to avoid unnecessary texture sets */
   currenttexture: number;
+  /** The mirror's plane is the view record's (view.mirrorPlane). */
   mirror: boolean;
-  /** @see WinQuake/gl_rmain.c mirror_plane */
-  mirrorPlane: MPlane | null;
   /** @see WinQuake/gl_rmain.c r_viewleaf */
   rViewLeaf: MLeaf | null;
   /** @see WinQuake/gl_rmain.c r_oldviewleaf */
@@ -92,7 +91,6 @@ export const rState: RState = {
   cAliasPolys: 0,
   currenttexture: -1,
   mirror: false,
-  mirrorPlane: null,
   rViewLeaf: null,
   rOldViewLeaf: null,
   fovScaleX: 1,

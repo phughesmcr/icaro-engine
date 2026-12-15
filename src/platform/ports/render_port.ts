@@ -337,7 +337,7 @@ export interface Renderer {
   readonly feedback: RenderFeedback;
   /**
    * Once per frame, after vCalcRefdef. Returns 0 if this frame won't draw
-   * (r_norefresh, or no world yet: rRenderView's early returns). Otherwise
+   * (r_norefresh, or no world yet: viewRefused). Otherwise
    * sets rOrigin (rRefdef.vieworg, or last frame's XR head) and the view
    * leaf, and returns the leaf's contents (CONTENTS_*, always negative).
    */
@@ -347,7 +347,7 @@ export interface Renderer {
    * cls.timedemo, which dynresHeld needs.
    */
   beginFrame(maxfps: number, timedemo: boolean, now: number): void;
-  /** vRenderView: rPushDlights then rRenderView. */
+  /** vRenderView: rPushDlights, then the view's passes. */
   renderView(frame: RenderFrame): void;
   /** scrUpdateScreen tail: rWarpScreen then rGammaCorrect. */
   endFrame(frame: RenderFrame): void;
