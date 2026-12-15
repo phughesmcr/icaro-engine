@@ -1,5 +1,5 @@
-// render/frontend/view_passes.ts: which passes a view has, and the camera and
-// state each is drawn with, against a Scene that only records them.
+// render/frontend/view_passes.ts: which passes a view has, and the camera,
+// tables and state each is drawn with, against a Scene that only records them.
 
 import { assertEquals, assertThrows } from "@std/assert";
 import {
@@ -7,14 +7,22 @@ import {
   vidXRInstall,
 } from "../../../src/platform/vid_state.ts";
 import {
+  AliasHdr,
   type MLeaf,
+  mod_alias,
+  mod_brush,
   type Model,
   SURF_DRAWSKY,
+  SURF_PLANEBACK,
   SURF_UNDERWATER,
 } from "../../../src/sim/model/types.ts";
-import type {
-  Scene,
-  ScenePass,
+import {
+  INSTANCE_ALIAS,
+  INSTANCE_BRUSH,
+  INSTANCE_MIRROR_ONLY,
+  INSTANCE_VIEWMODEL,
+  type Scene,
+  type ScenePass,
 } from "../../../src/platform/ports/scene_port.ts";
 import type {
   RenderFrame,
@@ -30,9 +38,31 @@ import {
   viewPassesDraw,
 } from "../../../src/render/frontend/view_passes.ts";
 import { newViewRecord } from "../../../src/render/frontend/view_record.ts";
+import {
+  INSTANCE_CAPACITY,
+  instancesNewMap,
+  newInstanceTable,
+} from "../../../src/render/frontend/instances.ts";
+import { Entity } from "../../../src/sim/entity_types.ts";
+import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";
+import { cl, clEntities } from "../../../src/client/session.ts";
+import {
+  particles as scripted,
+  pscriptClearParticles,
+  pscriptParseParticleEffectFile,
+  pscriptRunEffect,
+} from "../../../src/fx/particle_script.ts";
+import { r_part_rain, r_part_rain_quantity } from "../../../src/fx/surface.ts";
+import {
+  rClearParticles,
+  rParticleExplosion,
+} from "../../../src/fx/particles.ts";
 import { dlightState } from "../../../src/render/frontend/dynamic_light.ts";
 import {
   gl_flashblend,
+  r_drawentities,
+  r_drawviewmodel,
+  r_mirroralpha,
   r_norefresh,
   rOrigin,
   vpn,
@@ -61,7 +91,13 @@ interface Drawn {
   /** The frame the dynamic lights are marked for. */
   lights: number;
   roomFrame: number;
+  /** The instance rows' entities, by name. */
+  rows: string[];
+  /** The particles in the pools: UNSTEPPED until fx's step writes them. */
+  particles: number;
 }
+
+const UNSTEPPED = 999;
 
 // The plane x = 0, the skyroom in front and the view behind; neither leaf's PVS
 // sees the other. On the plane, a sky and a wall in each leaf; under water, so
@@ -74,6 +110,7 @@ const surface = (flags: number, name: string) => ({
   lightmaptexturenum: -1,
   dlightframe: -1,
   texinfo: { texture: { name, animTotal: 0 } },
+  plane: { normal: new Float32Array([1, 0, 0]), dist: 0, type: 0, signbits: 0 },
 });
 const surfaces = [
   surface(SURF_DRAWSKY, "room sky"),
@@ -109,6 +146,9 @@ const node = {
 room.parent = node;
 main.parent = node;
 const worldmodel = {
+  name: "maps/passes.bsp",
+  type: mod_brush,
+  entities: "",
   nodes: [node],
   numleafs: 2,
   leafs: [solid, room, main],
@@ -120,15 +160,52 @@ const worldmodel = {
 } as unknown as Model;
 const world = { worldmodel } as unknown as RenderWorld;
 
+// a brush entity's model: one face, turned to -x
+const brushFace = {
+  flags: SURF_PLANEBACK,
+  styles: [255],
+  lightmaptexturenum: -1,
+  dlightframe: -1,
+  plane: { normal: [1, 0, 0], dist: 0 },
+};
+const brushModel = {
+  type: mod_brush,
+  mins: [-8, -8, -8],
+  maxs: [8, 8, 8],
+  radius: 14,
+  firstmodelsurface: 0,
+  nummodelsurfaces: 1,
+  surfaces: [brushFace],
+} as unknown as Model;
+const aliasModel = {
+  type: mod_alias,
+  name: "progs/a.mdl",
+  flags: 0,
+  cache: {
+    data: Object.assign(new AliasHdr(), {
+      numframes: 1,
+      numposes: 1,
+      posedata: [],
+      frames: [{ firstpose: 0, numposes: 1 }],
+    }),
+  },
+} as unknown as Model;
+
+function entity(model: Model, origin: number[]): Entity {
+  const e = new Entity();
+  e.model = model;
+  e.origin.set(origin);
+  return e;
+}
+
 const asLeaf = (leaf: unknown) => leaf as MLeaf;
 
 const OLD_FLASHBLEND = gl_flashblend.value;
+const OLD_ENHANCED = r_enhancedmodels.value;
 
 let state: PassesState;
 let frame: RenderFrame;
 let drawn: Drawn[];
-/** Whether a brush entity of the pass shows a sky. */
-let brushSky: (pass: ScenePass) => boolean;
 let scene: Scene;
 
 function view(): Scene["tables"]["view"] {
@@ -143,7 +220,13 @@ function draw(): Drawn[] {
 
 function setUp(): void {
   gl_flashblend.value = 0;
-  brushSky = () => false;
+  brushFace.flags = SURF_PLANEBACK;
+  worldmodel.textures = [];
+  worldmodel.entities = "";
+  r_mirroralpha.value = 1;
+  r_drawentities.value = 1;
+  r_drawviewmodel.value = 1;
+  r_enhancedmodels.value = 0;
   surfaces[2].flags |= SURF_DRAWSKY;
   drawn = [];
   for (const s of surfaces) s.visframe = -1;
@@ -159,7 +242,10 @@ function setUp(): void {
   };
   frame = {
     numvisedicts: 3,
-    visedicts: [],
+    visedicts: [null, null, null],
+    viewent: entity(aliasModel, [0, 0, 0]),
+    viewentity: 1,
+    drawviewmodel: false,
     skycameraon: false,
     skycamera: Float32Array.of(64, 5, 6),
     skyspin: Float32Array.of(0, 0, 1, 90),
@@ -167,12 +253,14 @@ function setUp(): void {
     lightstyles: [],
     maxclients: 1,
     time: 2,
+    oldtime: 1.9,
+    sv_gravity: 800,
   } as unknown as RenderFrame;
   // a static entity in each leaf
   for (const leaf of [room, main]) {
     leaf.visframe = 0;
     leaf.efrags = {
-      entity: { visframe: -1, model: { type: 0 } },
+      entity: { visframe: -1, model: { type: -1 } },
       leafnext: null,
     };
   }
@@ -184,11 +272,19 @@ function setUp(): void {
     sky: list(),
     mirror: list(),
   };
+  record.fovX = 90;
+  record.fovY = 74;
   record.origin.set([-32, 8, 24]);
   record.angles.set([0, 30, 0]);
   rOrigin.set([-31, 8, 24]); // WebXR's head, or the body
+  const instances = newInstanceTable(INSTANCE_CAPACITY);
+  const particles = {
+    position: new Float32Array(3 * 4096),
+    color: new Uint8Array(4 * 4096),
+    count: UNSTEPPED,
+  };
   scene = {
-    tables: { view: record, materials: {}, world: table },
+    tables: { view: record, materials: {}, world: table, instances, particles },
     readHeadPose: () => -1, // outside WebXR
     draw(pass: ScenePass) {
       drawn.push({
@@ -207,8 +303,9 @@ function setUp(): void {
         polys: state.cBrushPolys,
         lights: dlightState.dlightFrameCount,
         roomFrame: skyroomPass.frame,
+        rows: rowNames(),
+        particles: particles.count,
       });
-      if (brushSky(pass)) skyroomPass.seen = true;
     },
   } as unknown as Scene;
   dlightState.dlightFrameCount = 11; // renderView's rPushDlights
@@ -226,10 +323,23 @@ function tearDown(): void {
   skyroom.origin.fill(0);
   skyroom.orientation.fill(0);
   skyroomPass.visible = false;
-  skyroomPass.seen = false;
   skyroomPass.frame = -1;
   rOrigin.fill(0);
   dlightState.dlightFrameCount = 0;
+  r_enhancedmodels.value = OLD_ENHANCED;
+  rClearParticles();
+  instancesNewMap();
+}
+
+/** The kind of each row of the instance table. */
+function rowNames(): string[] {
+  const t = scene.tables.instances;
+  return Array.from({ length: t.count }, (_, i) => {
+    if ((t.flags[i] & INSTANCE_VIEWMODEL) !== 0) return "weapon";
+    if ((t.flags[i] & INSTANCE_MIRROR_ONLY) !== 0) return "mirror body";
+    if (t.kind[i] === INSTANCE_BRUSH) return "brush";
+    return t.kind[i] === INSTANCE_ALIAS ? "alias" : "other";
+  });
 }
 
 /** A test of viewPassesDraw, its state set up before and put back after. */
@@ -261,6 +371,8 @@ it("draws the view alone without a skyroom", () => {
     polys: 1,
     lights: 11,
     roomFrame: -1,
+    rows: [],
+    particles: 0,
   }]);
   assertEquals(skyroomPass.visible, true, "it saw sky");
 });
@@ -281,6 +393,8 @@ it("draws the skyroom from its camera, then the view from its own", () => {
     polys: 1,
     lights: 11,
     roomFrame: -1,
+    rows: [],
+    particles: UNSTEPPED,
   }, {
     pass: "view",
     skyMask: true,
@@ -296,6 +410,8 @@ it("draws the skyroom from its camera, then the view from its own", () => {
     polys: 2,
     lights: 12,
     roomFrame: 11,
+    rows: [],
+    particles: 0,
   }]);
   assertEquals([...skyroomPass.eye], [100, 200, 300], "for its rain");
 });
@@ -372,7 +488,8 @@ it("notes the sky of the view alone, from outside a solid leaf", () => {
   surfaces[2].flags |= SURF_DRAWSKY;
   // an eye in the wall, whose leaf's PVS has the view's leaf
   state.rViewLeaf = asLeaf({ ...main, contents: CONTENTS_SOLID });
-  brushSky = () => true;
+  brushFace.flags |= SURF_DRAWSKY;
+  frame.visedicts[0] = entity(brushModel, [64, 62, 24]);
   const [, view] = [...draw(), ...draw()];
   assertEquals(view.sky, [2], "the sky is drawn");
   assertEquals(skyroomPass.visible, false, "from a solid leaf");
@@ -380,10 +497,15 @@ it("notes the sky of the view alone, from outside a solid leaf", () => {
 
 it("notes a brush entity's sky, the view's alone", () => {
   surfaces[2].flags &= ~SURF_DRAWSKY;
-  brushSky = (pass) => pass === "view";
+  brushFace.flags |= SURF_DRAWSKY;
+  // ahead of the view's eye, then of the skyroom's and above the view
+  frame.visedicts[0] = entity(brushModel, [64, 62, 24]);
   draw();
   assertEquals(skyroomPass.visible, true, "the view's");
-  brushSky = (pass) => pass === "skyroom";
+  frame.visedicts[1] = entity(brushModel, [-9000, 0, 0]);
+  draw();
+  assertEquals(skyroomPass.visible, true, "not the last one's to say");
+  frame.visedicts[0].origin.set([130, 217, 300]);
   draw();
   assertEquals(skyroomPass.visible, false, "the skyroom's");
 });
@@ -405,7 +527,8 @@ it("doesn't take what a view into a target saw for the screen's", () => {
 
   surfaces[2].flags |= SURF_DRAWSKY;
   skyroomPass.visible = false;
-  brushSky = () => true;
+  brushFace.flags |= SURF_DRAWSKY;
+  frame.visedicts[0] = entity(brushModel, [64, 62, 24]);
   draw();
   assertEquals(skyroomPass.visible, false, "sky there");
 });
@@ -417,4 +540,112 @@ it("passes a refused view on, with no skyroom", () => {
   (state as { rWorldEntity: unknown }).rWorldEntity = { model: null };
   assertEquals(draw().map((d) => d.pass), ["view"]);
   assertEquals(skyroomPass.visible, true, "nothing was seen");
+});
+
+it("lists each pass's entities, the weapon and the mirror's body in the view's", () => {
+  frame.visedicts[0] = entity(aliasModel, [10, 0, 0]);
+  frame.visedicts[1] = entity(brushModel, [3000, 1800, 0]);
+  (frame as { drawviewmodel: boolean }).drawviewmodel = true;
+  const player = entity(aliasModel, [0, 0, 0]);
+  const entities = [new Entity(), player];
+  const withBody = { worldmodel, entities } as unknown as RenderWorld;
+
+  const rows = () => {
+    drawn = [];
+    viewPassesDraw(scene, state, frame, withBody);
+    return drawn.map((d) => d.rows);
+  };
+  assertEquals(rows(), [["alias", "brush"], ["alias", "brush", "weapon"]]);
+
+  // a mirror in the view's leaf
+  worldmodel.textures = [surfaces[3].texinfo.texture] as Model["textures"];
+  (state as { mirrortexturenum: number }).mirrortexturenum = 0;
+  r_mirroralpha.value = 0.5;
+  assertEquals(rows(), [
+    ["alias", "brush"],
+    ["alias", "brush", "weapon", "mirror body"],
+  ]);
+});
+
+it("culls the brush entities by each pass's camera", () => {
+  skyroom.origin.set([1000, 8, 24, 0]);
+  view().angles.set([0, 0, 0]); // along +x
+  frame.visedicts[0] = entity(brushModel, [500, 8, 24]);
+  frame.visedicts[1] = entity(brushModel, [-500, 8, 24]);
+  const [room, main] = draw();
+  assertEquals([room.rows, main.rows], [[], ["brush"]]);
+  assertEquals([room.polys, main.polys], [1, 3], "a wall each, and its face");
+});
+
+it("steps the particles once a frame, at its first view on the screen", () => {
+  rParticleExplosion(new Float32Array(3));
+  const { particles } = scene.tables;
+  const steps = () => {
+    particles.count = UNSTEPPED;
+    return draw().map((d) => d.particles !== UNSTEPPED);
+  };
+  assertEquals(steps(), [false, true], "after the skyroom's pass");
+  assertEquals(particles.count > 0, true, "the live ones are written");
+
+  view().viewsdrawn = 1;
+  assertEquals(steps(), [false, false], "a later view");
+  view().viewsdrawn = 0;
+  view().viewtarget = 3;
+  assertEquals(steps(), [false, false], "a view into a target");
+  view().viewtarget = -1;
+  view().drawworld = false;
+  assertEquals(steps(), [true], "a view without the world");
+  r_norefresh.value = 1;
+  assertEquals(steps(), [false], "a refused view");
+});
+
+it("rains from a surface only the skyroom saw, by its camera", () => {
+  // the room's wall, far from the view, as a ceiling over the room's camera
+  const corners = [[-64, -64], [64, -64], [64, 64], [-64, 64]];
+  Object.assign(worldmodel, {
+    entities: '{\n"_texpart_room wall" "drip"\n}\n',
+    textures: [surfaces[1].texinfo.texture],
+    surfedges: new Int32Array([0, 1, 2, 3]),
+    edges: corners.map((_, i) => ({ v: [i, (i + 1) % 4] })),
+    vertexes: corners.map(([x, y]) => ({
+      position: Float32Array.of(3000 + x, y, 128),
+    })),
+  });
+  Object.assign(surfaces[1], { firstedge: 0, numedges: 4 });
+  const oldEntity = clEntities[0];
+  const oldCount = cl.numEntities;
+  const oldRain = [r_part_rain.value, r_part_rain_quantity.value];
+  const random = Math.random;
+  try {
+    r_part_rain.value = 1; // their defaults, which registration would set
+    r_part_rain_quantity.value = 1;
+    // the configs load for this world first, dropping the types
+    pscriptRunEffect(worldmodel, "none", new Float32Array(3), null, 1, 1);
+    pscriptParseParticleEffectFile(
+      "test",
+      "r_part drip\n{\ncount 1\ndie 5\nrainfrequency 100\n}\n",
+    );
+    clEntities[0] = entity(worldmodel, [0, 0, 0]);
+    cl.numEntities = 1;
+    Math.random = () => 0.5; // a drop within 768 units of the eye is kept
+    const drops = () => {
+      scripted.count = 0;
+      draw();
+      (frame as { time: number }).time += 0.5;
+      draw();
+      return scripted.count > 0;
+    };
+    skyroom.origin.set([3000, 0, 0, 0]);
+    assertEquals(drops(), true, "under it");
+    skyroom.origin.set([1500, 0, 0, 0]);
+    assertEquals(drops(), false, "too far");
+    skyroom.enabled = false;
+    assertEquals(drops(), false, "no skyroom: not seen");
+  } finally {
+    Math.random = random;
+    clEntities[0] = oldEntity;
+    cl.numEntities = oldCount;
+    [r_part_rain.value, r_part_rain_quantity.value] = oldRain;
+    pscriptClearParticles();
+  }
 });

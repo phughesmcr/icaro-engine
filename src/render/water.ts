@@ -266,15 +266,6 @@ export function glWaterAlphaForSurface(fa: MSurface): number {
   }
 }
 
-// Whether any liquid is translucent (rDrawWaterSurfaces' early out)
-export function rAnyLiquidTranslucent(): boolean {
-  rUpdateLiquidAlpha();
-  return mapWaterAlpha !== 1 ||
-    (mapLavaAlpha > 0 ? mapLavaAlpha : mapFallbackAlpha) !== 1 ||
-    (mapTeleAlpha > 0 ? mapTeleAlpha : mapFallbackAlpha) !== 1 ||
-    (mapSlimeAlpha > 0 ? mapSlimeAlpha : mapFallbackAlpha) !== 1;
-}
-
 /**
  * Returns a cached material for the world's water/turb surfaces. Keyed by
  * texture object, opacity bucket and side: batched water (batched) is

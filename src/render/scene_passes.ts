@@ -48,7 +48,7 @@ import {
 import { rWarpScreen } from "./screen_warp.ts";
 import { vidDynResFrame, vidDynResInit } from "./dynamic_resolution.ts";
 import { partCapInit } from "../fx/particle_cap.ts";
-import { r_nolerp_list, r_noshadow_list, rOrigin } from "./frontend/refdef.ts";
+import { r_nolerp_list, r_noshadow_list } from "./frontend/refdef.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../console/cvar.ts";
 import {
   angleVectors,
@@ -60,7 +60,6 @@ import {
 import {
   glBuildLightmaps as glBuildLightmapsRsurf,
   rCleanupSkyMeshes as rCleanupSkyMeshesRsurf,
-  rDrawWaterSurfaces as rDrawWaterSurfacesRsurf,
   rDrawWorld as rDrawWorldImpl,
   rHideWorld,
 } from "./world_surfaces.ts";
@@ -109,7 +108,6 @@ import {
 } from "./draw2d_pass.ts";
 import { rGPUTimeBeginFrame, rGPUTimeEndFrame } from "./gpu_time.ts";
 import { dynresHeld } from "../util/dynres.ts";
-import { skyroomPass } from "./frontend/sky_room.ts";
 import { viewRefused } from "./frontend/view_setup.ts";
 import { rSetSkyMask } from "./sky_chain.ts";
 import { rDrawScenePolys } from "./scene_poly_draw.ts";
@@ -127,26 +125,23 @@ import {
   rSetParticleScene,
   rShowParticles,
 } from "./particles/points.ts";
-import { fxStep, rClearParticles, rSetParticleLimit } from "../fx/particles.ts";
+import { rClearParticles, rSetParticleLimit } from "../fx/particles.ts";
 import { threeScene } from "./three_scene.ts";
+import { rBlendLightmaps } from "./lightmap.ts";
 import {
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
+  INSTANCE_MIRROR_ONLY,
   INSTANCE_SHADOW,
   INSTANCE_SKELETAL,
   INSTANCE_SPRITE,
+  INSTANCE_VIEWMODEL,
   type InstanceTable,
   type ScenePass,
   type ViewRecord,
 } from "../platform/ports/scene_port.ts";
-import {
-  instanceEntity,
-  instancesAddMirrorBody,
-  instancesAddViewModels,
-  instancesFillEntities,
-  instancesNewMap,
-} from "./frontend/instances.ts";
+import { instanceEntity, instancesNewMap } from "./frontend/instances.ts";
 import { rReadFrameClock } from "./surface_anim.ts";
 import {
   DrawCache,
@@ -443,14 +438,17 @@ export function rClear(over = false, toTarget = false): void {
 // rDrawEntitiesOnList
 
 /**
- * The front-end fills the instance table (instancesFillEntities: alias and
- * brush entities in visedict order, then sprites) and this draws its rows.
+ * Draws the instance table's entities (frontend/instances.ts: alias and brush
+ * entities in visedict order, then sprites). The weapon models and the
+ * mirror's body after them are rDrawViewModel's and rMirror's.
  * @see WinQuake/gl_rmain.c R_DrawEntitiesOnList
  */
 export function rDrawEntitiesOnList(): void {
   const t = threeScene.tables.instances;
-  instancesFillEntities(t, rBound.rFrame);
   for (let row = 0; row < t.count; row++) {
+    if ((t.flags[row] & (INSTANCE_VIEWMODEL | INSTANCE_MIRROR_ONLY)) !== 0) {
+      continue;
+    }
     switch (t.kind[row]) {
       case INSTANCE_ALIAS:
       case INSTANCE_SKELETAL:
@@ -500,16 +498,15 @@ const _xrWeaponAlignQuat = new THREE.Quaternion().setFromRotationMatrix(
 );
 
 /**
- * The front-end appends the weapon models' rows (instancesAddViewModels: a
- * CSQC program's RF_VIEWMODEL entities, then cl.viewent when the client
- * draws it); this draws them in front of the world.
+ * Draws the weapon models' rows in front of the world (frontend/instances.ts:
+ * a CSQC program's RF_VIEWMODEL entities, then cl.viewent when the client
+ * draws it).
  * @see WinQuake/gl_rmain.c R_DrawViewModel
  */
 export function rDrawViewModel(): void {
   const t = threeScene.tables.instances;
-  const first = instancesAddViewModels(t, rBound.rFrame);
-  for (let row = first; row < t.count; row++) {
-    rDrawViewModelEntity(t, row);
+  for (let row = 0; row < t.count; row++) {
+    if ((t.flags[row] & INSTANCE_VIEWMODEL) !== 0) rDrawViewModelEntity(t, row);
   }
 }
 
@@ -1313,12 +1310,14 @@ function rRenderScene(inSkyRoom = false): void {
   rReadFrameClock();
 
   if (rDrawsWorld()) {
-    rDrawWorld(); // adds static entities to the list
+    rDrawWorld();
   } else {
     rHideWorld();
   }
 
   rDrawEntitiesOnList();
+  // after the entities: a brush one drawn for the first time samples its page
+  rBlendLightmaps();
 
   // Remove entity meshes that were in the scene last frame but not this frame
   for (const mesh of _entityMeshesInScene) {
@@ -1342,12 +1341,9 @@ function rRenderScene(inSkyRoom = false): void {
   // none: the frame's first view did, once (QSS moves them in each view). So
   // does a view into a render target, which may come before the screen's.
   const view = threeScene.tables.view;
-  if (view.viewsdrawn > 0 || view.viewtarget !== -1) {
-    rShowParticles();
-    if (rState.scene !== null) rShowScriptParticles(rState.scene);
-  } else {
-    rDrawFirstViewParticles();
-  }
+  if (view.viewsdrawn > 0 || view.viewtarget !== -1) rShowParticles();
+  else rDrawParticlesImpl(threeScene.tables.particles);
+  if (rState.scene !== null) rShowScriptParticles(rState.scene);
 
   if (rState.scene !== null) rDrawScenePolys(rState.scene);
 }
@@ -1361,7 +1357,6 @@ function rRenderScene(inSkyRoom = false): void {
 function rDrawSkyRoomPass(): void {
   const renderer = vidState.renderer;
   rRenderScene(true);
-  rDrawWaterSurfaces();
   if (renderer !== null) {
     // rRenderScene made both
     rState.scene!.background = null;
@@ -1514,7 +1509,6 @@ function rDrawViewPass(): void {
   rRenderScene();
   rSetSkyMask(false);
   rDrawViewModel();
-  if (rDrawsWorld()) rDrawWaterSurfaces();
 
   // render mirror view
   rMirror();
@@ -1609,7 +1603,6 @@ function rMirror() {
   }
 
   const cl = rBound.rFrame;
-  const clEntities = rBound.rWorld !== null ? rBound.rWorld.entities : null;
   const alpha = Math.max(0, r_mirroralpha.value);
   const gun = cl !== null ? drawCachePeek(cl.viewent.renderKey) : null;
   _mirrorHide[0] = gun !== null ? gun.aliasMesh : null;
@@ -1620,10 +1613,13 @@ function rMirror() {
   // chase camera has already drawn it this frame. It is drawn at the view
   // entity's origin, the server's (clLinkPlayers): with client prediction
   // the reflection trails the predicted camera by about one round trip.
-  // The front-end appends its row (instancesAddMirrorBody), unless the view
+  // The front-end adds its row last (instancesAddMirrorBody), unless the view
   // already has one.
   const t = threeScene.tables.instances;
-  const row = instancesAddMirrorBody(t, cl, clEntities);
+  const last = t.count - 1;
+  const row = last >= 0 && (t.flags[last] & INSTANCE_MIRROR_ONLY) !== 0 ?
+    last :
+    -1;
   let playerMesh = null;
   let shadowMesh = null;
   if (row >= 0) {
@@ -1787,10 +1783,6 @@ function rDrawWorld() {
   rDrawWorldImpl();
 }
 
-function rDrawWaterSurfaces() {
-  rDrawWaterSurfacesRsurf();
-}
-
 function rRenderDlights() {
   if (rBound.rFrame !== null) {
     rSetDlightLimit(rDlightCap());
@@ -1893,28 +1885,4 @@ export function rCheckQuality(): void {
 // For tests
 export function rResetQuality(): void {
   _appliedQuality = -1;
-}
-
-/**
- * The frame's first screen view: fx's step (the front-end's call, until the
- * passes move there), then the legacy and the scripted particles drawn.
- * Exported for tests (scene_passes_test.ts).
- */
-export function rDrawFirstViewParticles(): void {
-  const cl = rBound.rFrame;
-  if (cl === null || rState.scene === null) return;
-  const pools = threeScene.tables.particles;
-  fxStep(
-    cl.time,
-    cl.oldtime,
-    cl.sv_gravity,
-    pools,
-    rBound.rWorld?.worldmodel ?? null,
-    rState.rFrameCount,
-    rOrigin,
-    skyroomPass.frame,
-    skyroomPass.frame === -1 ? null : skyroomPass.eye,
-  );
-  rDrawParticlesImpl(pools);
-  rShowScriptParticles(rState.scene);
 }

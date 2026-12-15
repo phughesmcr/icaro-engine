@@ -23,12 +23,13 @@ import {
   instanceOwners,
   instancesAddMirrorBody,
   instancesAddViewModels,
-  instancesFillEntities,
+  instancesFillEntities as fillEntities,
   instancesNewMap,
   newInstanceTable,
   spriteAxes,
 } from "../../../src/render/frontend/instances.ts";
 import {
+  gl_flashblend,
   r_drawentities,
   r_drawviewmodel,
   r_lerpmodels,
@@ -64,6 +65,7 @@ import {
   SPR_VP_PARALLEL,
   SPR_VP_PARALLEL_ORIENTED,
   SPR_VP_PARALLEL_UPRIGHT,
+  SURF_DRAWTURB,
 } from "../../../src/sim/model/types.ts";
 import type { MSurface } from "../../../src/sim/model/types.ts";
 import { worldDescBuild } from "../../../src/render/frontend/world_desc.ts";
@@ -145,17 +147,27 @@ function frame(visedicts: (Entity | null)[], extra: any = {}): any {
   };
 }
 
+const state = { rFrameCount: 1, cBrushPolys: 0 };
+
+/** The fill, without a world. */
+function instancesFillEntities(t: InstanceTable, f: any): boolean {
+  return fillEntities(t, f, null, state);
+}
+
 /** Runs fn with the cvars set, then restores them. */
 function withCvars(values: [any, number][], fn: () => void): void {
   const old = values.map(([c]) => c.value);
   const oldEnhanced = r_enhancedmodels.value;
+  const oldFlashblend = gl_flashblend.value;
   r_enhancedmodels.value = 0;
+  gl_flashblend.value = 1; // the brush models have no nodes to light
   for (const [c, v] of values) c.value = v;
   try {
     fn();
   } finally {
     values.forEach(([c], i) => c.value = old[i]);
     r_enhancedmodels.value = oldEnhanced;
+    gl_flashblend.value = oldFlashblend;
     instancesNewMap();
   }
 }
@@ -381,10 +393,12 @@ Deno.test("a brush row holds the model's surfaces and the entity's transform", (
     world.surfaces = [null, null, null] as unknown as MSurface[];
     world.numsurfaces = 3;
     worldDescBuild(world, [box]);
+    // put in after, where the descriptor would have read more of them
+    const water = { flags: SURF_DRAWTURB } as MSurface;
+    for (let i = 0; i < 106; i++) box.surfaces.push(water);
     const b = ent(box, [4, 5, 6]);
     b.angles.set([0, 90, 0]);
     const late = brushModel(0, 1);
-    late.surfaces = [];
     instancesFillEntities(t, frame([b, ent(late, [0, 0, 0])]));
     assertEqual(t.kind[0], INSTANCE_BRUSH, "kind");
     assertEqual(t.firstSurface[0], 103, "the box's row 100");

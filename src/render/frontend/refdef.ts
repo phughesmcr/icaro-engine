@@ -321,6 +321,9 @@ export const mod_lightgrid: CvarDesc = {
   value: 1,
 };
 
+/** A face this near the viewer's plane is on neither side (glquake.h). */
+export const BACKFACE_EPSILON = 0.01;
+
 /**
  * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
  * lights to the lightmaps. 1 draws GLQuake's additive coronas instead

@@ -11,7 +11,11 @@ const gl_rmain = await import("../../src/render/scene_passes.ts");
 const { drawCache, drawCachePeek } = await import(
   "../../src/render/draw_cache.ts"
 );
-const { instanceKey } = await import("../../src/render/frontend/instances.ts");
+const { instanceKey, instancesFillEntities } = await import(
+  "../../src/render/frontend/instances.ts"
+);
+const { threeScene } = await import("../../src/render/three_scene.ts");
+const { rState } = await import("../../src/render/render_state.ts");
 const { rTextureAdd, rTextureDispose } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -27,7 +31,9 @@ const { cl, clStaticEntities, clVisedicts } = await import(
 const { SPR_SINGLE } = await import(
   "../../src/sim/model/types.ts"
 );
-const { TR_BindClient, clWorld } = await import("../support/render_bind.ts");
+const { TR_BindClient, clFrame, clWorld } = await import(
+  "../support/render_bind.ts"
+);
 TR_BindClient();
 const glquake = await import("../../src/render/definitions.ts");
 const { cmdExecuteString } = await import("../../src/console/cmd.ts");
@@ -316,6 +322,8 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     clVisedicts.fill(null);
     clVisedicts[0] = entity;
     clState.clNumvisedicts = 1;
+    const { instances } = threeScene.tables;
+    instancesFillEntities(instances, clFrame, worldmodel, rState);
     gl_rmain.rDrawEntitiesOnList();
     const key = entity.renderKey;
     const mesh = drawCache(key).spriteMesh;
@@ -471,7 +479,6 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
 
 Deno.test("timerefresh draws to the screen after a CSQC view into a target", async () => {
   const { threeTables } = await import("../../src/render/scene_tables.ts");
-  const { clFrame } = await import("../../src/client/frame.ts");
   const { rRefdef } = await import("../../src/render/frontend/refdef.ts");
   const { vidState } = await import("../../src/platform/vid_state.ts");
   const { d2dFlushList, d2dList } = await import("../../src/ui/draw2d.ts");
