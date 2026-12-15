@@ -1,8 +1,9 @@
 // Origin: WinQuake/gl_rmain.c; Quakespasm-Spiked Quake/gl_rmain.c
 // The passes of one view (docs/design/stage-6-contracts.md, Passes and
 // multiple views): the map's skyroom, when the last view saw sky, then the
-// view. The front-end puts each pass's camera in the view record and the
-// backend draws it at once (Scene.draw). Core: nothing here imports three.
+// view. The front-end puts each pass's camera in the view record and what it
+// shows in the tables, and the backend draws it at once (Scene.draw). Core:
+// nothing here imports three.
 
 import type { Scene } from "../../platform/ports/scene_port.ts";
 import type {
@@ -13,7 +14,14 @@ import { isXRActive } from "../../platform/vid_state.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
+import { fxStep } from "../../fx/particles.ts";
+import type { BrushFillState } from "./brush_entity.ts";
 import { rPushDlights } from "./dynamic_light.ts";
+import {
+  instancesAddMirrorBody,
+  instancesAddViewModels,
+  instancesFillEntities,
+} from "./instances.ts";
 import { rOrigin } from "./refdef.ts";
 import {
   skyroom,
@@ -25,7 +33,7 @@ import { viewRefused, viewSetup, type ViewState } from "./view_setup.ts";
 import { worldFill, type WorldFillState } from "./world_fill.ts";
 
 /** What the passes read and write of the renderer's state (rState). */
-export interface PassesState extends ViewState, WorldFillState {
+export interface PassesState extends ViewState, WorldFillState, BrushFillState {
   /** r_speeds' count of alias polygons. */
   cAliasPolys: number;
 }
@@ -74,6 +82,12 @@ function drawSkyRoom(
   try {
     viewSetup(scene, state, frame);
     worldFill(scene, state, frame, world);
+    instancesFillEntities(
+      scene.tables.instances,
+      frame,
+      world.worldmodel,
+      state,
+    );
     scene.draw("skyroom");
     skyroomPass.frame = state.rFrameCount;
     vectorCopy(rOrigin, skyroomPass.eye);
@@ -125,12 +139,37 @@ export function viewPassesDraw(
 
   viewSetup(scene, state, frame);
   worldFill(scene, state, frame, world);
-  // a view into a target doesn't say what the screen's view saw
-  const says = view.viewtarget === -1;
-  const inside = state.rViewLeaf?.contents !== CONTENTS_SOLID;
-  if (says) skyroomPass.visible = scene.tables.world.sky.count > 0 && inside;
-  skyroomPass.seen = false; // the room's own sky doesn't count
+
+  const { instances, particles } = scene.tables;
+  const worldmodel = world?.worldmodel ?? null;
+  const brushSky = instancesFillEntities(instances, frame, worldmodel, state);
+  instancesAddViewModels(instances, frame);
+  if (scene.tables.world.mirror.count > 0) {
+    instancesAddMirrorBody(instances, frame, world?.entities ?? null);
+  }
+
+  // a view into a target doesn't say what the screen's view saw, and from
+  // inside a wall any sky seen is not the view's
+  if (view.viewtarget === -1) {
+    skyroomPass.visible = (scene.tables.world.sky.count > 0 || brushSky) &&
+      state.rViewLeaf?.contents !== CONTENTS_SOLID;
+  }
+
+  // Once a frame, at its first view on the screen. Deviation:
+  // Quakespasm-Spiked moves the particles in each view, and not at all with
+  // drawworld 0.
+  if (view.viewsdrawn === 0 && view.viewtarget === -1) {
+    fxStep(
+      frame.time,
+      frame.oldtime,
+      frame.sv_gravity,
+      particles,
+      worldmodel,
+      state.rFrameCount,
+      rOrigin,
+      skyroomPass.frame,
+      skyroomPass.frame === -1 ? null : skyroomPass.eye,
+    );
+  }
   scene.draw("view");
-  // a brush entity's sky, which is only met in the draw
-  if (says && skyroomPass.seen && inside) skyroomPass.visible = true;
 }

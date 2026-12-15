@@ -30,11 +30,10 @@ export function rWarpTime(): number {
 /**
  * The frame clock the per-surface readers share: [0] cl.time, [1] realtime,
  * from the view record (Scene.tables.view, which the front-end fills before
- * each view and at map load). rDrawWorld, rDrawBrushModel and
- * rDrawWaterSurfaces read it once each through rReadFrameClock (the client's
- * clock getters, which the record replaced, allocated on every read), and
- * the sky and the water read this scratch. A typed
- * array element read does not allocate; a module `let` double would.
+ * each view and at map load). rRenderScene, rDrawWorld and rDrawBrushModel
+ * read it once each through rReadFrameClock (the client's clock getters,
+ * which the record replaced, allocated on every read), and the sky and the
+ * water read this scratch. A typed array element read does not allocate; a module `let` double would.
  */
 export const rClock = new Float64Array(2);
 

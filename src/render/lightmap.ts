@@ -1,6 +1,5 @@
 // Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c; Ironwail Quake/r_brush.c; QuakeSpasm Quake/r_world.c; Ironwail Quake/gl_shaders.h; FTEQW engine/client/r_surf.c
-// The lightmap blocks' textures: the three.js side of
-// rRenderDynamicLightmaps and rBlendLightmaps. frontend/lightmap.ts places the
+// The lightmap blocks' textures: the three.js side of rBlendLightmaps. frontend/lightmap.ts places the
 // surfaces (allocBlock, glCreateSurfaceLightmap) and writes the planes' bytes
 // (rAddDynamicLights, R_BuildLightMap, the stains); this file makes the
 // DataTextures over them and uploads the changed rectangles.
@@ -31,11 +30,7 @@ import {
   r_fullbright,
   r_lightmap,
 } from "./definitions.ts";
-import {
-  type MSurface,
-  SURF_DRAWSKY,
-  SURF_DRAWTURB,
-} from "../sim/model/types.ts";
+import {} from "../sim/model/types.ts";
 import {
   type RendererBackendLike,
   type RendererLike,
@@ -57,7 +52,6 @@ import {
   rFullLight,
   rLightmapByte,
   rMarkAllLightmapsChanged,
-  rUpdateSurfaceLightmap,
 } from "./frontend/lightmap.ts";
 
 /** three's WebGLBackend, whose copyTextureToTexture rUploadLightmapRect calls. */
@@ -95,19 +89,6 @@ export class GLRect {
     this.w = 0;
     this.h = 0;
   }
-}
-
-// rRenderDynamicLightmaps (multitexture path)
-
-/** @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps */
-export function rRenderDynamicLightmaps(fa: MSurface): void {
-  ++rState.cBrushPolys;
-
-  if (fa.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) {
-    return;
-  }
-
-  rUpdateSurfaceLightmap(fa, rBound.rFrame, rState.rFrameCount);
 }
 
 // R_CheckLightmapCvars

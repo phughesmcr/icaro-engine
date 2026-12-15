@@ -9,6 +9,9 @@ import { assertEqual } from "../support/assert.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
+const { rUpdateSurfaceLightmap } = await import(
+  "../../src/render/frontend/lightmap.ts"
+);
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 const { worldDescBuild } = await import(
   "../../src/render/frontend/world_desc.ts"
@@ -27,7 +30,7 @@ const { rState } = await import("../../src/render/render_state.ts");
 const { cl, clDlights, clLightstyle } = await import(
   "../../src/client/session.ts"
 );
-const { TR_BindClient } = await import("../support/render_bind.ts");
+const { TR_BindClient, clFrame } = await import("../support/render_bind.ts");
 const { TL_Light, TL_PlaneData } = await import(
   "../support/lightmap_sample.ts"
 );
@@ -223,7 +226,9 @@ function setStyle(i, map) {
 function drawFrame(world, time) {
   rState.rFrameCount++;
   gl_rlight_fe.rAnimateLight({ time }, clLightstyle);
-  for (const surf of world.surfaces) gl_lightmap.rRenderDynamicLightmaps(surf);
+  for (const surf of world.surfaces) {
+    rUpdateSurfaceLightmap(surf, clFrame, rState.rFrameCount);
+  }
   gl_lightmap.rBlendLightmaps();
 }
 

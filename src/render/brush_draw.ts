@@ -17,7 +17,6 @@ import {
   type BrushAnimSurface,
   type BrushLiquid,
   type BrushSky,
-  gl_flashblend,
   glRegisterCullMaterial,
   type QuakeObject3D,
   type QuakeTexture,
@@ -25,13 +24,8 @@ import {
   type SkySurface,
 } from "./definitions.ts";
 import { glCreateWorldMaterial, type WorldNodeMaterial } from "./materials.ts";
-import { entScaleDecode, MAX_DLIGHTS } from "../sim/limits.ts";
-import {
-  rDlightBoxLeafBit,
-  rDlightSeesLeaf,
-  rMarkLights,
-} from "./frontend/dynamic_light.ts";
-import { rCullBox } from "./frontend/view_frustum.ts";
+import { entScaleDecode } from "../sim/limits.ts";
+import {} from "./frontend/dynamic_light.ts";
 import {
   GLPoly,
   type Model,
@@ -42,14 +36,9 @@ import {
   type Texture,
   VERTEXSIZE,
 } from "../sim/model/types.ts";
-import { type Vec3Read, vectorMA } from "../sim/mathlib.ts";
+import { type Vec3Read } from "../sim/mathlib.ts";
 import { rState } from "./render_state.ts";
-import { rBound } from "./bound.ts";
-import {
-  rClock,
-  rReadFrameClock,
-  rTextureAnimationFrame,
-} from "./surface_anim.ts";
+import { rReadFrameClock, rTextureAnimationFrame } from "./surface_anim.ts";
 import {
   type BrushModelGroup,
   rBrushModelGroups,
@@ -58,19 +47,13 @@ import {
 import { _mergeGLPolys } from "./surface_polys.ts";
 import { buildSurfaceDisplayList } from "./frontend/world_desc.ts";
 import { _skySurfaces, rSetStatic } from "./surface_state.ts";
-import {
-  lightmapGpuUsed,
-  lightmapTextures,
-  rBlendLightmaps,
-  rRenderDynamicLightmaps,
-} from "./lightmap.ts";
+import { lightmapGpuUsed, lightmapTextures } from "./lightmap.ts";
 import {
   createQuakeLightmapMaterial,
   rSurfaceAlphaTest,
 } from "./world_meshes.ts";
 import { rBuildBrushLiquids, rUpdateBrushLiquids } from "./water.ts";
 import { rDrawSkySurfaces } from "./sky_chain.ts";
-import { skyroomPass } from "./frontend/sky_room.ts";
 import { rTexture } from "./texture_handles.ts";
 import { threeTables } from "./scene_tables.ts";
 import { type DrawCache, drawCaches } from "./draw_cache.ts";
@@ -112,15 +95,6 @@ const _brushMaterialCache = new Map<string, WorldNodeMaterial>();
 
 // Every brush group built, for disposal at glBuildLightmaps
 const _allBrushEntityGroups = new Set<QuakeObject3D<THREE.Group>>();
-
-// Pre-allocated scratch arrays for rDrawBrushModel (avoid per-call allocations)
-const _brushMins = new Float32Array(3);
-const _brushMaxs = new Float32Array(3);
-const _brushTemp = new Float32Array(3);
-const _brushForward = new Float32Array(3);
-const _brushRight = new Float32Array(3);
-const _brushUp = new Float32Array(3);
-const _brushPlaneNormal = new Float32Array(3);
 
 // rDrawBrushModel
 
@@ -212,78 +186,17 @@ function rMergeBrushPolys(clmodel: Model): BrushModelGroup[] {
 
 /**
  * Draws brush entity `e`, keeping its meshes in `cache`, its render key's
- * record.
+ * record. The front-end has culled it and brought its lightmap texels up to
+ * date (frontend/brush_entity.ts).
  * @see WinQuake/gl_rsurf.c R_DrawBrushModel
  */
 export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
-  // Use pre-allocated scratch arrays to avoid per-call allocations
-  const mins = _brushMins;
-  const maxs = _brushMaxs;
-  let rotated;
-
   const clmodel = e.model;
   if (!clmodel) return;
 
-  // QuakeSpasm gl_rmain.c R_CullModelForEntity: the box scales with the entity
   const scale = entScaleDecode(e.scale);
-  if (e.angles[0] || e.angles[1] || e.angles[2]) {
-    rotated = true;
-    for (let i = 0; i < 3; i++) {
-      mins[i] = e.origin[i] - clmodel.radius * scale;
-      maxs[i] = e.origin[i] + clmodel.radius * scale;
-    }
-  } else {
-    rotated = false;
-    vectorMA(e.origin, scale, clmodel.mins, mins);
-    vectorMA(e.origin, scale, clmodel.maxs, maxs);
-  }
-
-  if (rCullBox(mins, maxs)) {
-    return;
-  }
-
-  // The clock for this entity's texture animation and dlight expiry
-  rReadFrameClock();
-  const time = rClock[0];
-
-  // Calculate dynamic lighting for non-instanced brush models.
-  const cl = rBound.rFrame;
-  const clDlights = cl !== null ? cl.dlights : null;
-  if (
-    clmodel.firstmodelsurface !== 0 && gl_flashblend.value === 0 &&
-    cl !== null && clDlights !== null
-  ) {
-    // a brush model has nodes and surfaces (modLoadBrushModel)
-    const root = clmodel.nodes![clmodel.hulls[0].firstclipnode];
-    // r_dlightpvs (dynamic_light.ts): the world leaf the model's box lies in (-1
-    // when it spans several), found at the first light (-2 until then)
-    const world = rBound.rWorld !== null ? rBound.rWorld.worldmodel : null;
-    let leafBit = -2;
-    for (let k = 0; k < MAX_DLIGHTS; k++) {
-      const light = clDlights[k];
-      if (light.die < time || light.radius === 0) {
-        continue;
-      }
-
-      if (leafBit === -2) {
-        leafBit = rDlightBoxLeafBit(mins, maxs, world);
-      }
-      if (!rDlightSeesLeaf(k, light, world, leafBit)) continue;
-
-      rMarkLights(light, k, root, clmodel.surfaces!);
-    }
-  }
-
-  // Update dynamic lightmaps for brush entity surfaces (flickering lights, etc.)
-  // This must happen every frame, even when using cached geometry, because
-  // the lightmap textures are shared with world surfaces and need updating.
-  if (clmodel.surfaces && clmodel.nummodelsurfaces) {
-    const startSurf = clmodel.firstmodelsurface;
-    for (let i = 0; i < clmodel.nummodelsurfaces; i++) {
-      const psurf = clmodel.surfaces[startSurf + i];
-      if (psurf) rRenderDynamicLightmaps(psurf);
-    }
-  }
+  const rotated = e.angles[0] !== 0 || e.angles[1] !== 0 || e.angles[2] !== 0;
+  rReadFrameClock(); // for this entity's texture animation
 
   // Check if we have a cached brush group for this entity
   // Invalidate cache if entity.frame changed (for texture animation, e.g. buttons)
@@ -444,10 +357,6 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
 
   rUpdateBrushLiquids(e, cache.brushLiquids);
   rDrawBrushSky(e, cache, clmodel, brushGroup.quaternion, scale);
-
-  // Upload any modified lightmaps (matches original C: R_BlendLightmaps called
-  // at end of rDrawBrushModel to ensure brush entity lightmap changes are applied)
-  rBlendLightmaps();
 }
 
 // A brush entity's sky faces
@@ -623,7 +532,6 @@ function rDrawBrushSky(
   }
 
   if (count === 0) return;
-  skyroomPass.seen = true;
   rDrawSkySurfaces(_brushSkyShown, count);
 }
 

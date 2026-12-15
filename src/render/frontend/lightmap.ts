@@ -191,11 +191,11 @@ export function rLitWaterActive(worldmodel: Model | null | undefined): boolean {
 }
 
 /**
- * The second half of rRenderDynamicLightmaps: rewrites the surface's part of
+ * The second half of R_RenderDynamicLightmaps: rewrites the surface's part of
  * the dlight plane when a dynamic light is on it or has just left. A changed
  * lightstyle needs nothing: the shader reads the styles' values (id compares
- * them with its cached_light and rebuilds the surface). Lit water
- * uses this alone.
+ * them with its cached_light and rebuilds the surface).
+ * @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps
  */
 export function rUpdateSurfaceLightmap(
   fa: MSurface,

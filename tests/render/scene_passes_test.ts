@@ -28,6 +28,10 @@ const { vectorSubtract, vectorLength } = await import(
 const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const THREE = await import("three");
 const { rState } = await import("../../src/render/render_state.ts");
+const { threeScene } = await import("../../src/render/three_scene.ts");
+const { instancesAddViewModels } = await import(
+  "../../src/render/frontend/instances.ts"
+);
 const gl_rmisc = await import("../../src/render/startup.ts");
 const { conSetPrintFunctions } = await import("../../src/console/print.ts");
 
@@ -47,6 +51,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
   const oldHealth = cl.stats[0];
   const oldViewent = cl.viewent;
   const oldClient = gameClientState.client;
+  const { instances } = threeScene.tables;
   let modelReads = 0;
 
   try {
@@ -66,13 +71,13 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     cvar.cvarSet("chase_active", "1");
     assertEqual(view.vDrawViewModel(), false, "chase view");
     clFrame.drawviewmodel = view.vDrawViewModel();
-    gl_rmain.rDrawViewModel();
+    instancesAddViewModels(instances, clFrame);
     assertEqual(modelReads, 0, "chase viewmodel suppression");
 
     cvar.cvarSet("chase_active", "0");
     assertEqual(view.vDrawViewModel(), true, "first person");
     clFrame.drawviewmodel = view.vDrawViewModel();
-    gl_rmain.rDrawViewModel();
+    instancesAddViewModels(instances, clFrame);
     assertEqual(modelReads, 1, "first-person viewmodel lookup");
 
     cl.items = 524288; // IT_INVISIBILITY
@@ -93,6 +98,25 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     cl.stats[0] = oldHealth;
     cl.viewent = oldViewent;
     gameClientState.client = oldClient;
+  }
+});
+
+Deno.test("R_DrawEntitiesOnList leaves the weapon's and the mirror body's rows to their own passes", async () => {
+  const port = await import("../../src/platform/ports/scene_port.ts");
+  const { drawCachePeek } = await import("../../src/render/draw_cache.ts");
+  const t = threeScene.tables.instances;
+  const oldCount = t.count;
+  try {
+    t.count = 2;
+    t.kind.fill(port.INSTANCE_ALIAS, 0, 2);
+    t.flags.set([port.INSTANCE_VIEWMODEL, port.INSTANCE_MIRROR_ONLY]);
+    t.key.set([9001, 9002]);
+    gl_rmain.rDrawEntitiesOnList();
+    assertEqual(drawCachePeek(9001), null, "the weapon");
+    assertEqual(drawCachePeek(9002), null, "the mirror's body");
+  } finally {
+    t.flags.fill(0, 0, 2);
+    t.count = oldCount;
   }
 });
 
@@ -916,54 +940,6 @@ Deno.test("R_SetupAliasLighting: a CSQC program's light replaces the light of th
       assertNear(c[2], (1 + 0.1) * k, 1e-6, "b");
       assertEqual(dots.length > 0, true, "a shadedots row is returned");
     });
-  }
-});
-
-Deno.test("a frame's first view steps the legacy particles into the scene's pools", async () => {
-  const { rInitParticles, rSetParticleScene } = await import(
-    "../../src/render/particles/points.ts"
-  );
-  const { rClearParticles, rParticleExplosion } = await import(
-    "../../src/fx/particles.ts"
-  );
-  const { threeScene } = await import("../../src/render/three_scene.ts");
-  const oldTime = cl.time;
-  const oldOldtime = cl.oldtime;
-  const oldScene = rState.scene;
-  const oldTextures = glquake._allGameTextures.slice();
-  const scene = new THREE.Scene();
-  const pools = threeScene.tables.particles;
-
-  try {
-    rInitParticles();
-    rSetParticleScene(scene);
-    rState.scene = scene;
-    cl.time = 10;
-    cl.oldtime = 9.9;
-    rParticleExplosion(new Float32Array([0, 0, 0]));
-    pools.count = 0;
-
-    gl_rmain.rDrawFirstViewParticles();
-    assertEqual(pools.count > 0, true, "the step wrote the live particles");
-    const before = pools.position.slice(0, pools.count * 3);
-
-    gl_rmain.rDrawFirstViewParticles();
-    let moved = false;
-    for (let i = 0; i < before.length; i++) {
-      if (pools.position[i] !== before[i]) moved = true;
-    }
-    assertEqual(moved, true, "the next frame's step moved them");
-  } finally {
-    rClearParticles();
-    gl_rmain.rDrawFirstViewParticles();
-    rState.scene = oldScene;
-    cl.time = oldTime;
-    cl.oldtime = oldOldtime;
-    glquake._allGameTextures.splice(
-      0,
-      glquake._allGameTextures.length,
-      ...oldTextures,
-    );
   }
 });
 

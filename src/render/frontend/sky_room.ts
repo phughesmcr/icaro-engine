@@ -30,12 +30,6 @@ export const skyroom = {
 /** What the passes keep of the sky and the skyroom between views. */
 export const skyroomPass = {
   /**
-   * A brush entity's sky was drawn in this pass: the passes clear it, and the
-   * backend sets it (brush_draw.ts rDrawBrushSky). The world's sky is in the
-   * walk's list (tables.world.sky).
-   */
-  seen: false,
-  /**
    * The last view on the screen saw sky from outside a solid leaf, so the next
    * one draws the skyroom behind it (a frame late, as Quakespasm-Spiked).
    */

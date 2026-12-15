@@ -7,11 +7,6 @@ import { rState } from "../../src/render/render_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
-const gl_brush = await import("../../src/render/brush_draw.ts");
-const { drawCache } = await import("../../src/render/draw_cache.ts");
-const { instanceKey } = await import("../../src/render/frontend/instances.ts");
-/** The render key record scene_passes.ts draws a brush entity with. */
-const brushCache = (e) => drawCache(instanceKey(e));
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
 const { rBound } = await import("../../src/render/bound.ts");
 const glquake = await import("../../src/render/definitions.ts");
@@ -26,6 +21,9 @@ const cl_frame = await import("../../src/client/frame.ts");
 const THREE = await import("three");
 const { cl, clDlights } = await import("../../src/client/session.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
+const { brushEntityFill } = await import(
+  "../../src/render/frontend/brush_entity.ts"
+);
 const { TR_BindClient, clFrame, clWorld } = await import(
   "../support/render_bind.ts"
 );
@@ -259,13 +257,6 @@ Deno.test("inline brush models receive dynamic light marks", () => {
       numsurfaces: 1,
       children: [leaf0, leaf1],
     };
-    const brushGroup = {
-      children: [],
-      parent: { remove() {} },
-      position: { set() {} },
-      scale: { setScalar() {} },
-      quaternion: { identity() {}, setFromEuler() {} },
-    };
     const model = {
       mins: new Float32Array([-1, -1, -1]),
       maxs: new Float32Array([1, 1, 1]),
@@ -283,9 +274,6 @@ Deno.test("inline brush models receive dynamic light marks", () => {
       scale: 16, // ENTSCALE_DEFAULT
       model: model,
     };
-    const cache = brushCache(entity);
-    cache.brushGroup = brushGroup;
-    cache.brushGroupFrame = 0;
 
     cl.time = 10;
     cl.worldmodel = { nodes: [worldRoot], surfaces: [worldSurface] };
@@ -302,7 +290,7 @@ Deno.test("inline brush models receive dynamic light marks", () => {
     rState.rFrameCount = 41;
     gl_rlight_fe.rPushDlights(clFrame, clWorld, rState.rFrameCount);
     ++rState.rFrameCount;
-    gl_brush.rDrawBrushModel(entity, cache);
+    brushEntityFill(entity, clFrame, clWorld.worldmodel, rState, rOrigin);
 
     assertEqual(brushSurface.dlightframe, 42, "brush surface frame");
     assertEqual(brushSurface.dlightbits[0], 1, "brush surface bits");
@@ -1210,15 +1198,6 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
       scale: 16, // ENTSCALE_DEFAULT
       model,
     };
-    const cache = brushCache(entity);
-    cache.brushGroup = {
-      children: [],
-      parent: { remove() {} },
-      position: { set() {} },
-      scale: { setScalar() {} },
-      quaternion: { identity() {}, setFromEuler() {} },
-    };
-    cache.brushGroupFrame = 0;
 
     cl.time = 10;
     cl.worldmodel = world;
@@ -1236,7 +1215,7 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
       brushSurface.dlightframe = -7;
       rState.rFrameCount = 41;
       gl_rlight_fe.dlightState.dlightFrameCount = 42;
-      gl_brush.rDrawBrushModel(entity, cache);
+      brushEntityFill(entity, clFrame, clWorld.worldmodel, rState, rOrigin);
       assertEqual(brushSurface.dlightframe, frame, `pvs ${pvsOn}`);
     }
   } finally {

@@ -1,7 +1,7 @@
 // Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/gl_sky.c
-// surface-related refresh code: the world's draw (rDrawWorld, rHideWorld,
-// rDrawWaterSurfaces) from the lists the front-end's walk wrote
-// (frontend/world_fill.ts), and glBuildLightmaps.
+// surface-related refresh code: the world's draw (rDrawWorld, rHideWorld)
+// from the lists the front-end's walk wrote (frontend/world_fill.ts), and
+// glBuildLightmaps.
 //
 // Its caches are in lightmap.ts, world_meshes.ts, water.ts,
 // sky_chain.ts, brush_draw.ts and mirror_chain.ts. rWarmupMeshes is
@@ -14,7 +14,7 @@ import { MAX_MODELS } from "../sim/limits.ts";
 // gl_rmain.c globals from their owners, not scene_passes.ts, which imports this
 // module: the cvars and glquake.h constants from definitions.ts, frustum culling
 // and modelorg from frustum.ts
-import { gl_texsort, r_drawworld } from "./definitions.ts";
+import { r_drawworld } from "./definitions.ts";
 import { worldVisLoad } from "./frontend/world_vis.ts";
 import { rSceneSizeWorld } from "./scene_tables.ts";
 import { threeScene } from "./three_scene.ts";
@@ -28,19 +28,18 @@ import {
 import { glCheckAnisotropy } from "./model_upload.ts";
 import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
-import { rClock, rReadFrameClock, rWaterWarpTime } from "./surface_anim.ts";
+import { rClock, rWaterWarpTime } from "./surface_anim.ts";
 import {
   _skyMeshesInScene,
   _skyMeshesThisFrame,
   rEnsureWorldGroup,
   worldGroup,
 } from "./surface_state.ts";
-import { rBlendLightmaps, rUpdateLightmapUniforms } from "./lightmap.ts";
+import { rUpdateLightmapUniforms } from "./lightmap.ts";
 import {
   glCreateSurfaceLightmap,
   rFillLightmapPlanes,
   rLightmapChangesLoad,
-  rLitWaterActive,
   rResetLightmapBlocks,
   rSetLightmapFormat,
 } from "./frontend/lightmap.ts";
@@ -57,7 +56,6 @@ import {
 } from "./world_meshes.ts";
 import {
   _getWaterMaterial,
-  rAnyLiquidTranslucent,
   rResetLiquidAlpha,
   rUpdateWaterBatches,
 } from "./water.ts";
@@ -127,8 +125,6 @@ export function rDrawWorld(): void {
   }
   rUpdateWaterBatches();
   rDrawWorldSky(world.sky);
-
-  rBlendLightmaps();
 }
 
 /**
@@ -153,22 +149,6 @@ export function rCleanupSkyMeshes(): void {
       _skyMeshesInScene.delete(mesh);
     }
   }
-}
-
-// rDrawWaterSurfaces
-
-/**
- * The world's liquids are in batches (rUpdateWaterBatches), which draw the
- * translucent ones after the rest. What is left of this pass is its lightmap
- * upload: on a map with lit water it is the brush entities' dynamic light.
- * @see WinQuake/gl_rsurf.c R_DrawWaterSurfaces
- */
-export function rDrawWaterSurfaces(): void {
-  rReadFrameClock();
-  if (!rAnyLiquidTranslucent() && gl_texsort.value) return;
-
-  const world = rBound.rWorld;
-  if (world !== null && rLitWaterActive(world.worldmodel)) rBlendLightmaps();
 }
 
 // rWarmupMeshes

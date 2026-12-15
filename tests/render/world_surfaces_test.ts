@@ -1468,114 +1468,42 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
   }
 });
 
-// QuakeSpasm gl_rmain.c R_CullModelForEntity and R_RotateForEntity, as
-// r_brush.c R_DrawBrushModel calls them: the entity's scale poses the model
-// and grows or shrinks the box it is culled by.
-Deno.test("a brush entity is posed and culled with its scale", () => {
+// QuakeSpasm gl_rmain.c R_RotateForEntity, as r_brush.c R_DrawBrushModel calls
+// it. What the scale does to culling is in frontend/brush_entity_test.ts.
+Deno.test("a brush entity is posed with its scale", () => {
   const model = {
-    mins: new Float32Array([0, 0, 0]),
-    maxs: new Float32Array([64, 64, 64]),
-    radius: 64,
     firstmodelsurface: 0,
     nummodelsurfaces: 0,
     surfaces: [],
   };
-  const oldFrustum = frustum.map((p) => ({
-    normal: Array.from(p.normal),
-    dist: p.dist,
-    type: p.type,
-    signbits: p.signbits,
-  }));
-  const oldScene = rState.scene;
-
-  // only what reaches past x = minX is in view
-  const viewFrom = (minX) => {
-    for (const plane of frustum) {
-      plane.normal.set([1, 0, 0]);
-      plane.dist = -1e9;
-      plane.type = 0; // PLANE_X
-      plane.signbits = 0;
-    }
-    frustum[0].dist = minX;
-  };
-  const makeEntity = (scale, yaw = 0) => ({
+  const entity = {
     origin: new Float32Array(3),
-    angles: new Float32Array([0, yaw, 0]),
+    angles: new Float32Array(3),
     frame: 0,
     alpha: ENTALPHA_DEFAULT,
-    scale,
+    scale: ENTSCALE_DEFAULT,
     model,
-  });
-  const drawn = (entity) => {
-    gl_brush.rDrawBrushModel(entity, brushCache(entity));
-    return brushCache(entity).brushGroup !== null;
   };
+  const oldScene = rState.scene;
 
   try {
     rState.scene = new THREE.Scene();
-
-    // a yawed model is culled by its radius: 64, as its maxs here
-    for (const yaw of [0, 90]) {
-      viewFrom(100);
-      assertEqual(
-        drawn(makeEntity(ENTSCALE_DEFAULT, yaw)),
-        false,
-        `yaw ${yaw}: unscaled box is out of view`,
-      );
-      assertEqual(
-        drawn(makeEntity(entScaleEncode(2), yaw)),
-        true,
-        `yaw ${yaw}: doubled box is in view`,
-      );
-      viewFrom(40);
-      assertEqual(
-        drawn(makeEntity(entScaleEncode(0.5), yaw)),
-        false,
-        `yaw ${yaw}: halved box is out of view`,
-      );
-    }
-
-    // the other end of the box: only what reaches below x = maxX is in view
-    const viewBelow = (maxX) => {
-      viewFrom(-1e9);
-      frustum[0].normal.set([-1, 0, 0]);
-      frustum[0].dist = -maxX;
-      frustum[0].type = 3; // PLANE_ANYX
-      frustum[0].signbits = 1;
-    };
-    model.mins[0] = 32;
-    viewBelow(24);
-    assertEqual(drawn(makeEntity(ENTSCALE_DEFAULT)), false, "mins 32");
-    assertEqual(drawn(makeEntity(entScaleEncode(0.5))), true, "mins 16");
-    viewBelow(40);
-    assertEqual(drawn(makeEntity(entScaleEncode(2))), false, "mins 64");
-    viewBelow(-100);
-    assertEqual(drawn(makeEntity(ENTSCALE_DEFAULT, 90)), false, "radius 64");
-    assertEqual(drawn(makeEntity(entScaleEncode(2), 90)), true, "radius 128");
-
-    viewFrom(-1e8);
-    const entity = makeEntity(ENTSCALE_DEFAULT);
-    drawn(entity);
-    const group = brushCache(entity).brushGroup;
+    const cache = brushCache(entity);
+    gl_brush.rDrawBrushModel(entity, cache);
+    const group = cache.brushGroup;
     assertEqual(group.scale.toArray().join(), "1,1,1", "default scale");
 
     entity.scale = entScaleEncode(2);
-    drawn(entity);
-    assertEqual(brushCache(entity).brushGroup, group, "the group is kept");
+    gl_brush.rDrawBrushModel(entity, cache);
+    assertEqual(cache.brushGroup, group, "the group is kept");
     assertEqual(group.scale.toArray().join(), "2,2,2", "scaled");
 
     entity.scale = ENTSCALE_DEFAULT;
-    drawn(entity);
+    gl_brush.rDrawBrushModel(entity, cache);
     assertEqual(group.scale.toArray().join(), "1,1,1", "back to 1");
   } finally {
     gl_rsurf.glBuildLightmaps(); // drops the brush groups
     rState.scene = oldScene;
-    oldFrustum.forEach((old, i) => {
-      frustum[i].normal.set(old.normal);
-      frustum[i].dist = old.dist;
-      frustum[i].type = old.type;
-      frustum[i].signbits = old.signbits;
-    });
   }
 });
 

@@ -1,11 +1,11 @@
 // Origin: WinQuake/gl_rmain.c; WinQuake/r_sprite.c; QuakeSpasm Quake/r_alias.c; Quakespasm-Spiked Quake/r_alias.c
 // The instance table's producer (docs/design/stage-6-contracts.md, Tables
-// written each view; stage 6 PR 4a). Each pass the backend calls the fills
-// where it drew from cl.visedicts before; they decide which entities are
-// drawn, work out the alias lerp and the sprite frame and axes, give each
-// entity its render key, and write one row per entity. The backend draws the
-// rows. Until the skins, lighting and alpha move, it also reads the row's
-// entity (instanceEntity) for those.
+// written each view). view_passes.ts calls the fills before each pass is
+// drawn; they decide which entities are drawn, cull and light the brush
+// entities (brush_entity.ts), work out the alias lerp and the sprite frame
+// and axes, give each entity its render key, and write one row per entity.
+// The backend draws the rows. Until the skins, lighting and alpha move, it
+// also reads the row's entity (instanceEntity) for those.
 
 import {
   INSTANCE_ALIAS,
@@ -41,6 +41,7 @@ import {
   MOD_NOLERP,
   MOD_NOSHADOW,
   mod_sprite,
+  type Model,
   type MSprite,
   type MSpriteFrame,
   type MSpriteGroup,
@@ -59,6 +60,12 @@ import { skelExplicitPose } from "../../sim/model/skeleton.ts";
 import { aliasSkinHandle } from "./player_skin.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { worldDescFirstRow } from "./world_desc.ts";
+import {
+  BRUSH_CULLED,
+  BRUSH_SHOWS_SKY,
+  brushEntityFill,
+  type BrushFillState,
+} from "./brush_entity.ts";
 import {
   angleVectors,
   clamp,
@@ -615,15 +622,25 @@ export function instancesWriteAlias(
   return row;
 }
 
-function writeBrush(t: InstanceTable, e: Entity): void {
+// Nothing when the entity is out of the view. Returns whether it shows sky.
+function writeBrush(
+  t: InstanceTable,
+  e: Entity,
+  frame: RenderFrame,
+  world: Model | null,
+  state: BrushFillState,
+): boolean {
+  const shown = brushEntityFill(e, frame, world, state, rOrigin);
+  if (shown === BRUSH_CULLED) return false;
   const row = beginRow(t, e, INSTANCE_BRUSH, 0);
-  if (row < 0) return;
+  if (row < 0) return false;
   const model = e.model!;
   writeVec3(t.origin, row, e.origin);
   writeVec3(t.angles, row, e.angles);
   // its row in the WorldDesc (-1: a file loaded after the map's descriptor)
   t.firstSurface[row] = worldDescFirstRow(model);
   t.surfaceCount[row] = model.nummodelsurfaces;
+  return shown === BRUSH_SHOWS_SKY;
 }
 
 /** @see WinQuake/gl_rmain.c R_DrawSpriteModel */
@@ -665,16 +682,20 @@ function writeSprite(t: InstanceTable, e: Entity, time: number): void {
  * The view's entities, from the start of the table: alias and brush entities
  * in visedict order, then sprites (drawn separately because of alpha
  * blending). Call after the world walk, which adds the static entities, and
- * after the view's vectors are set.
+ * after the view's vectors and frustum are set. `world` is the map's model.
+ * Returns whether a brush entity turns a sky face to the viewer.
  * @see WinQuake/gl_rmain.c R_DrawEntitiesOnList
  */
 export function instancesFillEntities(
   t: InstanceTable,
   frame: RenderFrame | null,
-): void {
+  world: Model | null,
+  state: BrushFillState,
+): boolean {
   t.count = 0;
-  if (r_drawentities.value === 0) return;
-  if (frame === null) return;
+  if (r_drawentities.value === 0) return false;
+  if (frame === null) return false;
+  let sky = false;
   const visedicts = frame.visedicts;
   const numvisedicts = frame.numvisedicts;
 
@@ -698,7 +719,7 @@ export function instancesFillEntities(
         writeAlias(t, ent, frame, 0);
         break;
       case mod_brush:
-        writeBrush(t, ent);
+        if (writeBrush(t, ent, frame, world, state)) sky = true;
         break;
       default:
         break;
@@ -712,6 +733,7 @@ export function instancesFillEntities(
     if (ent.alpha === ENTALPHA_ZERO) continue;
     if (ent.model.type === mod_sprite) writeSprite(t, ent, frame.time);
   }
+  return sky;
 }
 
 // A weapon model's row. Only alias models are drawn as one (rDrawAliasModel

@@ -25,6 +25,7 @@ import type { MD5Model } from "./frontend/md5_mesh.ts";
 import type { Node } from "three/webgpu";
 import { gl_max_size } from "./frontend/refdef.ts";
 export {
+  BACKFACE_EPSILON,
   dLightStyleValue,
   gl_flashblend,
   gl_overbright,
@@ -143,9 +144,6 @@ export interface BrushSky {
 export type RenderEntity = Entity;
 
 // GL DEFINITIONS AND STATE
-
-/** glquake.h */
-export const BACKFACE_EPSILON = 0.01;
 
 // RENDER STATE VARIABLES
 
