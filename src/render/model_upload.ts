@@ -78,8 +78,14 @@ export function glLoadTexture(
   keepBase = false,
   fence = false,
 ): QuakeTexture {
+  let hasTransparent = false;
   const scaled = glScaledTextureSize(width, height);
   if (scaled.width !== width || scaled.height !== height) {
+    // Asked of the whole texture, as TexMgr_LoadImage8 does: the texels kept
+    // may all be opaque, and an external image still needs the alpha test
+    if (fence && alpha) {
+      hasTransparent = data.subarray(0, width * height).includes(255);
+    }
     data = glResampleTexture8(
       data,
       width,
@@ -95,7 +101,6 @@ export function glLoadTexture(
   const rgba = new Uint8Array(width * height * 4);
   const fullbrightStart = vid.fullbright; // palette index 224+
   let hasFullbright = false;
-  let hasTransparent = false;
   let fullbrightTexture: QuakeTexture | null = null;
 
   for (let i = 0; i < width * height; i++) {
@@ -379,6 +384,10 @@ async function glInstallExternalTexture(
     // aren't reused, so a freed one stays null)
     const texture = rTexture(handle);
     if (texture === null) {
+      if (mip > 0 || maxSize > 0) {
+        comReleaseFile(base);
+        if (glow !== null) comReleaseFile(glow);
+      }
       return;
     }
     if (image === null) {

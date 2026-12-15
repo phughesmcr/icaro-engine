@@ -398,6 +398,13 @@ Deno.test("a shrunk image's file is not kept either, and is read again when aske
       assertEqual(comFindFile(file) === null, picmip === 1, "let go");
       await load();
       assertEqual(reads.length, picmip === 1 ? 2 : 1, "reads after a reload");
+
+      // a map change before the image arrives
+      const { base, map } = mapWithTextures([name]);
+      const mod = loadMap(base, map);
+      glModelUploader.disposeTexture(textureNamed(mod, name).glTexture);
+      await upload.glWaitExternalTextures();
+      assertEqual(comFindFile(file) === null, picmip === 1, "dropped, let go");
     });
   }
 });
@@ -563,23 +570,31 @@ Deno.test("a fence's replacement image keeps the alpha test", async () => {
 });
 
 Deno.test("gl_picmip keeps a fence image's see-through colour off its bars", async () => {
-  const { base, map } = wallMap(["{__rail"]);
-  const pixels = new Uint8Array(16 * 16).fill(15);
-  pixels[0] = 255; // transparent
-  Object.assign(map.textures[0], { width: 16, height: 16, pixels });
-  const image = tga(4, 4, GREEN);
-  // every second column see-through pink
-  for (let i = 0; i < 16; i += 2) image.set([255, 0, 255, 0], 18 + i * 4);
-  addFiles([["textures/" + base + "/{__rail.tga", image]]);
-  await withSizes(1, 0, async () => {
-    const mod = loadMap(base, map);
-    await upload.glWaitExternalTextures();
-    const texture = rTexture(textureNamed(mod, "{__rail").glTexture);
-    assertEqual(
-      Array.from(texture.image.data.subarray(0, 4)).join(),
-      "0,255,0,127",
-      "green only",
-    );
+  await withWorlds(async () => {
+    const { base, map } = wallMap(["{__rail"]);
+    const pixels = new Uint8Array(16 * 16).fill(15);
+    pixels[0] = 255; // transparent, and not a texel gl_picmip 1 keeps
+    Object.assign(map.textures[0], { width: 16, height: 16, pixels });
+    const image = tga(4, 4, GREEN);
+    // every second column see-through pink
+    for (let i = 0; i < 16; i += 2) image.set([255, 0, 255, 0], 18 + i * 4);
+    addFiles([["textures/" + base + "/{__rail.tga", image]]);
+    await withSizes(1, 0, async () => {
+      const mod = loadMap(base, map);
+      await upload.glWaitExternalTextures();
+      const texture = rTexture(textureNamed(mod, "{__rail").glTexture);
+      assertEqual(
+        Array.from(texture.image.data.subarray(0, 4)).join(),
+        "0,255,0,127",
+        "green only",
+      );
+      buildWorld(mod);
+      assertEqual(
+        wallBatch("{__rail").material.alphaTest,
+        world_meshes.FENCE_ALPHATEST,
+        "still alpha-tested",
+      );
+    });
   });
 });
 

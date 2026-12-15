@@ -308,8 +308,8 @@ export function glResampleTexture8(
  * Each new texel averages the two it covers, rounding down as C does.
  *
  * Deliberate deviations from QuakeSpasm:
- * - An odd count's new texels cover 2 + 1/n old ones, and average all they
- *   touch by how much they cover. C pairs the texels off, which shifts the
+ * - An odd count's new texels each cover a little over two old ones, and
+ *   average the three they touch by how much they cover. C pairs the texels off, which shifts the
  *   image (and, for a width, slants it, its pairs running on over the rows).
  * - byAlpha weights the colours by alpha, so a fence's see-through texels,
  *   often black or pink in a replacement image, don't tint its edges.
