@@ -4,14 +4,15 @@
 // drawn; they decide which entities are drawn, cull and light the brush
 // entities (brush_entity.ts), work out the alias lerp and the sprite frame
 // and axes, give each entity its render key, and write one row per entity.
-// The backend draws the rows. Until the skins, lighting and alpha move, it
-// also reads the row's entity (instanceEntity) for those.
+// alias_light.ts then lights the alias rows. The backend draws the rows. Until
+// the skins and alpha move, it also reads the row's entity (instanceEntity) for those.
 
 import {
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
   INSTANCE_GUN,
+  INSTANCE_HOLEY,
   INSTANCE_MIRROR_ONLY,
   INSTANCE_SHADOW,
   INSTANCE_SKELETAL,
@@ -36,6 +37,7 @@ import {
 } from "../../sim/limits.ts";
 import {
   type AliasHdr,
+  MF_HOLEY,
   mod_alias,
   mod_brush,
   MOD_NOLERP,
@@ -514,9 +516,12 @@ function beginRow(
   t.firstSurface[row] = 0;
   t.surfaceCount[row] = 0;
   t.scale[row] = entScaleDecode(e.scale);
+  t.alpha[row] = e.alpha;
+  t.frame[row] = e.frame;
   t.pose1[row] = 0;
   t.pose2[row] = 0;
   t.blend[row] = 1;
+  t.shadedots[row] = -1; // aliasLightFill lights it
   return row;
 }
 
@@ -573,6 +578,7 @@ export function instancesWriteAlias(
   aliasSetupTransform(e, time, gun, _lerp);
 
   if (gun) flags |= INSTANCE_GUN;
+  if ((e.model!.flags & MF_HOLEY) !== 0) flags |= INSTANCE_HOLEY;
   // r_shadows; aliasSetupFrame has refreshed MOD_NOSHADOW
   if (
     r_shadows.value !== 0 && (e.model!.flags & MOD_NOSHADOW) === 0 && !gun

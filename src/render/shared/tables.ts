@@ -13,6 +13,9 @@ import {
 } from "../../platform/ports/scene_port.ts";
 import { MAX_DLIGHTS, MAX_VISEDICTS } from "../../sim/limits.ts";
 
+/** An .mdl's normals: the backend decodes its poses with them. */
+export { rAvertexNormals } from "../../sim/model/normals.ts";
+
 /** @see WinQuake/gl_rmain.c d_lightstylevalue */
 export const dLightStyleValue = new Int32Array(256);
 
@@ -34,9 +37,15 @@ export function newInstanceTable(rows: number): InstanceTable {
     origin: new Float32Array(rows * 3),
     angles: new Float32Array(rows * 3),
     scale: new Float32Array(rows),
+    alpha: new Uint8Array(rows),
+    frame: new Int32Array(rows),
     pose1: new Int32Array(rows),
     pose2: new Int32Array(rows),
     blend: new Float64Array(rows),
+    shadedots: new Int32Array(rows).fill(-1),
+    shade: new Float64Array(rows * 3),
+    shadeVector: new Float32Array(rows * 3),
+    shadowSpot: new Float32Array(rows * 3),
     right: new Float32Array(rows * 3),
     up: new Float32Array(rows * 3),
     extents: new Float32Array(rows * 4),

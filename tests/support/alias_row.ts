@@ -15,7 +15,7 @@ import { newInstanceTable } from "../../src/render/shared/tables.ts";
 import { aliasSkinHandle } from "../../src/render/frontend/player_skin.ts";
 import { rBound } from "../../src/render/bound.ts";
 import type { RenderEntity } from "../../src/render/definitions.ts";
-import { rDrawAliasModel } from "../../src/render/mesh.ts";
+import { glDrawAliasShadow, rDrawAliasModel } from "../../src/render/mesh.ts";
 import { type DrawCache, drawCache } from "../../src/render/draw_cache.ts";
 
 /** One row, refilled by each aliasRow. */
@@ -52,24 +52,38 @@ export function aliasRow(
   return row;
 }
 
-/** rDrawAliasModel with the row aliasRow writes; the old call's arguments. */
+// the shade vector of an entity facing yaw 0
+const SHADE_VECTOR = [Math.SQRT1_2, 0, Math.SQRT1_2];
+
+/**
+ * rDrawAliasModel with the row aliasRow writes and this light in it, in place of
+ * alias_light.ts's: null shadedots draws it unlit.
+ */
 export function drawAlias(
   e: RenderEntity,
   hdr: AliasHdr | null,
   shadedots: readonly number[] | Float32Array | null,
   shadecolor: ArrayLike<number> | undefined,
-  shadevector: Float32Array | null = null,
+  shadevector: ArrayLike<number> = SHADE_VECTOR,
 ): ReturnType<typeof rDrawAliasModel> {
   if (hdr !== null) aliasRow(e, hdr);
-  return rDrawAliasModel(
-    e,
-    hdr,
-    aliasTable,
-    0,
-    shadedots as readonly number[] | null,
-    shadecolor,
-    shadevector,
-  );
+  aliasTable.shadedots[0] = shadedots !== null ? 0 : -1;
+  if (shadecolor !== undefined) aliasTable.shade.set(shadecolor);
+  aliasTable.shadeVector.set(shadevector);
+  return rDrawAliasModel(e, hdr, aliasTable, 0);
+}
+
+/** glDrawAliasShadow of row 0 of t, with this light spot and shade vector. */
+export function drawShadow(
+  e: RenderEntity,
+  hdr: AliasHdr | null,
+  t: InstanceTable,
+  lightspot: ArrayLike<number>,
+  shadevector: ArrayLike<number>,
+): ReturnType<typeof glDrawAliasShadow> {
+  t.shadowSpot.set(lightspot);
+  t.shadeVector.set(shadevector);
+  return glDrawAliasShadow(e, hdr, t, 0);
 }
 
 /**

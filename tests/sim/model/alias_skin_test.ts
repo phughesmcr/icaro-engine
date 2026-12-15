@@ -389,7 +389,7 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
   assertEqual(texture.image.data[9 * 4 + 3], 0, "index 255 is transparent");
   assertEqual(texture.image.data[8 * 4 + 3], 255, "other pixels are opaque");
   assertEqual(
-    gl_mesh.rGetAliasMaterial(holey.hdr, holey.e, true, null, _noCache)
+    gl_mesh.rGetAliasMaterial(holey.hdr, holey.e, true, null, _noCache, true)
       .alphaTest,
     0.666,
     "alpha test",
@@ -419,6 +419,7 @@ Deno.test("r_lerpmodels materials follow their base alpha test", () => {
     true,
     null,
     _noCache,
+    true,
   );
   const plainBase = gl_mesh.rGetAliasMaterial(
     plain.hdr,

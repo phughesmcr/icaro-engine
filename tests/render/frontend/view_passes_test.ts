@@ -46,9 +46,10 @@ import {
   viewPassesDraw,
 } from "../../../src/render/frontend/view_passes.ts";
 import { instancesNewMap } from "../../../src/render/frontend/instances.ts";
+import { MAX_DLIGHTS } from "../../../src/sim/limits.ts";
 import { DLight, Entity } from "../../../src/sim/entity_types.ts";
 import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";
-import { cl, clEntities } from "../../../src/client/session.ts";
+import { cl, clDlights, clEntities } from "../../../src/client/session.ts";
 import {
   particles as scripted,
   pscriptClearParticles,
@@ -184,6 +185,7 @@ const aliasModel = {
   type: mod_alias,
   name: "progs/a.mdl",
   flags: 0,
+  maxs: [16, 16, 16],
   cache: {
     data: Object.assign(new AliasHdr(), {
       numframes: 1,
@@ -252,7 +254,7 @@ function setUp(): void {
     skycameraon: false,
     skycamera: Float32Array.of(64, 5, 6),
     skyspin: Float32Array.of(0, 0, 1, 90),
-    dlights: [],
+    dlights: Array.from({ length: MAX_DLIGHTS }, () => new DLight()),
     vBlend: new Float32Array(4),
     lightstyles: [],
     maxclients: 1,
@@ -693,19 +695,70 @@ it("steps the particles once a frame, at its first view on the screen", () => {
   assertEquals(steps(), [false], "a refused view");
 });
 
-it("rains from a surface only the skyroom saw, by its camera", () => {
-  // the room's wall, far from the view, as a ceiling over the room's camera
+// What each pass is drawn with: its rows' red light (over 200, as id's shade)
+// and shadedots rows.
+function lights(world: RenderWorld): { shade: number[]; dots: number[] }[] {
+  const t = scene.tables.instances;
+  const seen: { shade: number[]; dots: number[] }[] = [];
+  const record = scene.draw;
+  scene.draw = (pass) => {
+    seen.push({
+      shade: Array.from(
+        { length: t.count },
+        (_, i) => Math.round(t.shade[i * 3] * 200),
+      ),
+      dots: [...t.shadedots.subarray(0, t.count)],
+    });
+    record(pass);
+  };
+  try {
+    viewPassesDraw(scene, state, frame, world, null);
+  } finally {
+    scene.draw = record;
+  }
+  return seen;
+}
+
+it("lights each pass's alias rows, the weapon's and the mirror body's too", () => {
+  // a map with light, and none under these entities
+  const lit = { ...worldmodel, lightdata: new Uint8Array(1), visdata: null };
+  const player = entity(aliasModel, [0, 0, 0]);
+  player._entityIndex = 1;
+  const entities = [new Entity(), player];
+  const withBody = { worldmodel: lit, entities } as unknown as RenderWorld;
+  frame.visedicts[0] = entity(aliasModel, [10, 0, 0]);
+  frame.visedicts[0].angles[1] = 90;
+  frame.visedicts[1] = entity(brushModel, [3000, 1800, 0]);
+  (frame as { drawviewmodel: boolean }).drawviewmodel = true;
+  worldmodel.textures = [surfaces[3].texinfo.texture] as Model["textures"];
+  lit.textures = worldmodel.textures;
+  (state as { mirrortexturenum: number }).mirrortexturenum = 0;
+  r_mirroralpha.value = 0.5;
+  assertEquals(lights(withBody), [
+    { shade: [0, 0], dots: [4, -1] },
+    // the gun's floor is 24 a channel, a player's 8
+    { shade: [0, 0, 24, 8], dots: [4, -1, 0, 0] },
+  ]);
+});
+
+// Makes one of the world's walls a ceiling around (x, 0, 128) that drips
+function ceiling(wall: typeof surfaces[0], at: number): void {
   const corners = [[-64, -64], [64, -64], [64, 64], [-64, 64]];
+  const { texture } = wall.texinfo;
   Object.assign(worldmodel, {
-    entities: '{\n"_texpart_room wall" "drip"\n}\n',
-    textures: [surfaces[1].texinfo.texture],
+    entities: `{\n"_texpart_${texture.name}" "drip"\n}\n`,
+    textures: [texture],
     surfedges: new Int32Array([0, 1, 2, 3]),
     edges: corners.map((_, i) => ({ v: [i, (i + 1) % 4] })),
     vertexes: corners.map(([x, y]) => ({
-      position: Float32Array.of(3000 + x, y, 128),
+      position: Float32Array.of(at + x, y, 128),
     })),
   });
-  Object.assign(surfaces[1], { firstedge: 0, numedges: 4 });
+  Object.assign(wall, { firstedge: 0, numedges: 4 });
+}
+
+// Runs fn with the ceiling's drops of this kind falling in `map`
+function withRain(drop: string, fn: () => void, map = worldmodel): void {
   const oldEntity = clEntities[0];
   const oldCount = cl.numEntities;
   const oldRain = [r_part_rain.value, r_part_rain_quantity.value];
@@ -714,14 +767,29 @@ it("rains from a surface only the skyroom saw, by its camera", () => {
     r_part_rain.value = 1; // their defaults, which registration would set
     r_part_rain_quantity.value = 1;
     // the configs load for this world first, dropping the types
-    pscriptRunEffect(worldmodel, "none", new Float32Array(3), null, 1, 1);
+    pscriptRunEffect(map, "none", new Float32Array(3), null, 1, 1);
     pscriptParseParticleEffectFile(
       "test",
-      "r_part drip\n{\ncount 1\ndie 5\nrainfrequency 100\n}\n",
+      `r_part drip\n{\ncount 1\nrainfrequency 100\n${drop}\n}\n`,
     );
-    clEntities[0] = entity(worldmodel, [0, 0, 0]);
+    clEntities[0] = entity(map, [0, 0, 0]);
     cl.numEntities = 1;
     Math.random = () => 0.5; // a drop within 768 units of the eye is kept
+    fn();
+  } finally {
+    Math.random = random;
+    clEntities[0] = oldEntity;
+    cl.numEntities = oldCount;
+    [r_part_rain.value, r_part_rain_quantity.value] = oldRain;
+    for (const light of clDlights) light.die = 0;
+    pscriptClearParticles();
+  }
+}
+
+it("rains from a surface only the skyroom saw, by its camera", () => {
+  // the room's wall, far from the view, over the room's camera
+  ceiling(surfaces[1], 3000);
+  withRain("die 5", () => {
     const drops = () => {
       scripted.count = 0;
       draw();
@@ -735,11 +803,23 @@ it("rains from a surface only the skyroom saw, by its camera", () => {
     assertEquals(drops(), false, "too far");
     skyroom.enabled = false;
     assertEquals(drops(), false, "no skyroom: not seen");
-  } finally {
-    Math.random = random;
-    clEntities[0] = oldEntity;
-    cl.numEntities = oldCount;
-    [r_part_rain.value, r_part_rain_quantity.value] = oldRain;
-    pscriptClearParticles();
-  }
+  });
+});
+
+it("lights the view's rows by a light the particles' step starts, in the same frame", () => {
+  ceiling(surfaces[3], 0);
+  const lit = { ...worldmodel, lightdata: new Uint8Array(1), visdata: null };
+  const litWorld = { worldmodel: lit } as unknown as RenderWorld;
+  frame.visedicts[0] = entity(aliasModel, [0, 0, 100]);
+  (frame as { dlights: readonly DLight[] }).dlights = clDlights;
+  withRain("lightradius 300\nlighttime 9\nlightrgb 1 1 1", () => {
+    lights(litWorld); // the first step only takes the time
+    (frame as { time: number }).time += 0.5;
+    const burning = () => clDlights.some((l) => l.die >= frame.time);
+    assertEquals(burning(), false, "no light before the frame");
+    const [room, main] = lights(litWorld);
+    assertEquals(burning(), true, "the step started one");
+    assertEquals(room.shade, [0], "the skyroom was drawn before it");
+    assertEquals(main.shade, [96], "full light");
+  }, lit);
 });

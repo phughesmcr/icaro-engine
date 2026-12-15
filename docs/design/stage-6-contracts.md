@@ -657,6 +657,12 @@ lightmap page's constants, `XR_MAX_VIEWS` and `POSEVERT_MISSING` to
 read the front-end's `rOrigin` and vectors, and `inLiquid` replaces `contents`,
 so the screen warp needs no `CONTENTS_*`.
 
+Second, the alias models' light: `frontend/alias_light.ts` `aliasLightFill` lights
+the alias rows last before each `draw`, after `fxStep`, whose effects may start a
+light. The rows hold it as `shade` (in doubles, for the contract's `light`),
+`shadedots` (-1 for unlit), `shadeVector` and `shadowSpot`, and every row holds its
+entity's `alpha` byte and `frame`. `INSTANCE_HOLEY` stands for the model's `MF_HOLEY`.
+
 ### Where each effect lives
 
 | Effect                 | Front-end writes                                   | Backend does                                         |
@@ -691,7 +697,7 @@ Today the legacy pool, its spawners and its physics are in
 | ------------------------------------------------------------------------ | -------------------------------------------- |
 | the legacy pool, `allocParticle`, the limit, `MAX_PARTICLES`             | the instanced sprite, textures and material  |
 | spawners (`points.ts:409-792`), pointfile (`points.ts:328-407`), `clear` | upload of the live range                     |
-| the physics loop, and `normal_dots.ts`                                    | scripted particle and decal quads (`layOut`) |
+| the physics loop (`normal_dots.ts` had no reader left and is deleted) | scripted particle and decal quads (`layOut`) |
 | `particle_script.ts`, `surface.ts`, `decal.ts`, weather            | pictures and blend modes                     |
 
 The client may not import `fx/` (`server|client < ui|fx < render`), so the

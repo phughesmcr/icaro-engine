@@ -28,7 +28,13 @@ export {
 } from "./frontend/refdef.ts";
 // Both halves of the renderer read these
 export { dLightStyleValue } from "./shared/tables.ts";
-export { gl_max_size, gl_overbright, r_fullbright } from "./shared/cvars.ts";
+export {
+  gl_fullbrights,
+  gl_max_size,
+  gl_overbright,
+  gl_overbright_models,
+  r_fullbright,
+} from "./shared/cvars.ts";
 
 // The front-end reads these (render/frontend/instances.ts); they live in
 // refdef.ts, which is core
@@ -173,26 +179,6 @@ export const r_lightmap: CvarDesc = {
   name: "r_lightmap",
   string: "0",
   value: 0,
-};
-/** FitzQuake's gl_overbright_models (shared/cvars.ts has gl_overbright and the doc for both). */
-export const gl_overbright_models: CvarDesc = {
-  name: "gl_overbright_models",
-  string: "1",
-  value: 1,
-  archive: true,
-};
-/**
- * 0 lights the palette's fullbright colours (224 up) like any other, drops
- * external glow images and turns off the flames' full light. 1 by default and
- * archived, as in QuakeSpasm and Ironwail.
- *
- * @see QuakeSpasm Quake/gl_rmain.c gl_fullbrights
- */
-export const gl_fullbrights: CvarDesc = {
-  name: "gl_fullbrights",
-  string: "1",
-  value: 1,
-  archive: true,
 };
 /**
  * gl_clear defaults to 1 as in QuakeSpasm and Ironwail (gl_rmain.c), not
