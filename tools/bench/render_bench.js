@@ -27,7 +27,7 @@ const {
   rParticleExplosion,
   rStepParticles,
 } = await import("../../src/fx/particles.ts");
-const { threeScene } = await import("../../src/render/scene_tables.ts");
+const { threeScene } = await import("../../src/render/three_scene.ts");
 const { drawBeginFrame, drawSetExternals } = await import(
   "../../src/ui/canvas.ts"
 );
