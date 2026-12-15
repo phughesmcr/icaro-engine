@@ -80,7 +80,7 @@ import {
   svPointContents as _svPointContents,
   svTestEntityPosition as _svTestEntityPosition,
   worldDeps,
-} from "./world.ts";
+} from "../sim/world.ts";
 import {
   MOVE_MISSILE,
   MOVE_NOMONSTERS,

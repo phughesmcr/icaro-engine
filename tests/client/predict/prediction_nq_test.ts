@@ -20,7 +20,7 @@ import {
   vec3Origin,
 } from "../../../src/sim/mathlib.ts";
 import { Edict } from "../../../src/vm/progs.ts";
-import { svRecursiveHullCheck } from "../../../src/server/world.ts";
+import { svRecursiveHullCheck } from "../../../src/sim/world.ts";
 import { Trace } from "../../../src/sim/trace.ts";
 import {
   NQFIX_CREASE_VELOCITY,

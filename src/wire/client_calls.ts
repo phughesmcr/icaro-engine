@@ -23,7 +23,7 @@ import {
   svMoveInto,
   svPointContents,
   svTouchLinks,
-} from "../server/world.ts";
+} from "../sim/world.ts";
 import {
   drawGetCanvasScale,
   drawGetVirtualHeight,

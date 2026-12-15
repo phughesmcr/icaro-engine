@@ -89,7 +89,7 @@ import {
   CONTENTS_WATER,
 } from "../../src/sim/model/bspfile.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
-import { svClearWorld, svLinkEdict } from "../../src/server/world.ts";
+import { svClearWorld, svLinkEdict } from "../../src/sim/world.ts";
 
 await import("../support/server_calls.ts");
 
