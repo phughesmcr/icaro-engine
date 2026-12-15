@@ -85,7 +85,9 @@ is disposed and a new one is made (`src/platform/browser/context_loss.ts`):
 WebGL2 on `webglcontextrestored`, WebGPU at once. If no new device can be had
 (the adapter is asked for again after a second), or three new ones in a row are
 each lost within 5 s of being restored, the page shows an error that asks for a
-reload. Three.js is given the new device, so it has no WebGL2 fallback to try on
+reload. A device lost for good in the engine's first 10 s reloads the page by
+itself, once: Safari on an iPhone can lose its GPU process as a page loads, and
+only another page gets an adapter then. Three.js is given the new device, so it has no WebGL2 fallback to try on
 the used canvas. A live WebXR session ends with the old renderer. CSQC render
 targets come back blank until the program draws them again, as
 `CSQC_RendererRestarted` asks it to.
