@@ -393,6 +393,23 @@ Deno.test("a new map turns the last one's sky off, and takes its own", async () 
   }
 });
 
+Deno.test("a new map loads at the bound frame's clock", () => {
+  const { view, port } = recorder();
+  port.bind(clFrame, clWorld);
+  const { worldmodel, time } = cl;
+  try {
+    cl.worldmodel = tinyWorld();
+    cl.time = 4.5;
+    view.time = -1;
+    port.session.newMap(clWorld);
+    assertEquals(view.time, 4.5);
+  } finally {
+    cl.worldmodel = worldmodel;
+    cl.time = time;
+    skyClearAll();
+  }
+});
+
 Deno.test("the debug server's boxes are drawn once it is set, until it is not", () => {
   const { port } = recorder();
   port.bind(clFrame, clWorld);

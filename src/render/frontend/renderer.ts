@@ -105,12 +105,12 @@ export function createRenderer(scene: Scene): Renderer {
     },
     init() {
       scene.init();
-      frontInit();
       cmdAddCommand(
         "timerefresh",
         () => timeRefresh(scene, bound, world, debugServer),
       );
       cmdAddCommand("pointfile", rReadPointFileF);
+      frontInit();
     },
     models: glModelUploader,
     session,
