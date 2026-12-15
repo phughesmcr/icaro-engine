@@ -265,7 +265,7 @@ As built (PR 3c, second part): `order` is a `Float64Array`, since first leaf
 A skipped surface (sky, liquid, no polygon, no texture) keeps its row with a
 `vertexCount` of 0. The world batches read the descriptor. Third part:
 `loadWorld` and `clearWorld`, without the lightmap pages, which
-`glBuildLightmaps` still frees and builds. The front-end then frees the
+`glBuildLightmaps` (`buildLightmaps` now) still frees and builds. The front-end then frees the
 polygons of the surfaces the batches hold; a brush entity that draws the world
 model builds them again. Fourth part: a liquid's row holds its warp
 polygons' vertices (normals 0) and `WORLD_SURF_TILED` marks an unlit one; the
@@ -686,6 +686,13 @@ are its mesh record's. The CPU skinning, which the front-end's culling sphere an
 the backend's shadow share, is in `src/render/shared/skel_pose.ts`. Only
 `alias_light.ts`, in the front-end, still asks for a row's entity
 (`instanceEntity`).
+
+Fifth, the map load: `frontend/new_map.ts` holds `R_NewMap` and
+`GL_BuildLightmaps` over `Scene` (`newMap`, `buildLightmaps`). `clearWorld` also
+frees what the backend keeps by render key, whose keys start again, and the
+sprites' materials (`entity_meshes.ts`); `loadWorld` sizes `tables.world` and
+`tables.lightmaps`. `WorldDesc` gains `waterTexture` and `hasSky`, which the
+warm-up compiles the liquids' and the sky's programs for.
 
 ### Where each effect lives
 
