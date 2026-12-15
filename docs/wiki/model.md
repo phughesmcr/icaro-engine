@@ -8,7 +8,7 @@ cache that holds them. Drawing them is the renderer's.
 - `src/sim/model/`: `cache.ts` (the cache and format dispatch), `alias.ts`,
   `sprite.ts`, `brush.ts`, the `bsp_*.ts` files, and `iqm.ts` and `skeleton.ts`
   (which read an IQM).
-- `src/render/model_upload.ts`, `model/md5_mesh.ts` and `skeleton_draw.ts`:
+- `src/render/model_upload.ts`, `frontend/md5_mesh.ts` and `skeleton_draw.ts`:
   textures, skins, MD5 and the bone texture of a skeletal model.
 - Tests: `tests/sim/model/`.
 

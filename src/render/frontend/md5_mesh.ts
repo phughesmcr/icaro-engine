@@ -25,7 +25,7 @@
 //   only as .lmp (what the rerelease ships), not .png, .tga, .jpg or .pcx.
 
 import { conDPrintf, conPrintf } from "../../console/print.ts";
-import { rAvertexNormals } from "../normal_dots.ts";
+import { rAvertexNormals } from "../../sim/model/normals.ts";
 import { comFindFile } from "../../fs/game_files.ts";
 import { vid } from "../../platform/vid_state.ts";
 import {

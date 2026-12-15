@@ -164,7 +164,7 @@ export interface MdlMeshDesc {
 
 /**
  * A skeletal model's streams (an MD5 replacement or an IQM), made by the
- * front-end (render/model/md5_mesh.ts skelMakeMesh): the bind pose, each
+ * front-end (render/frontend/md5_mesh.ts skelMakeMesh): the bind pose, each
  * vertex's four joints and weights, and every pose's skin matrices, which the
  * backend draws from as they are (a bone texture) and skins on the CPU for a
  * pose's template (the shadow) the first time it is drawn.

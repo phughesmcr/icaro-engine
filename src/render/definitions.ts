@@ -21,7 +21,7 @@ import type {
   Texture,
 } from "../sim/model/types.ts";
 import type { AliasMaterial } from "./materials.ts";
-import type { MD5Model } from "./model/md5_mesh.ts";
+import type { MD5Model } from "./frontend/md5_mesh.ts";
 import type { Node } from "three/webgpu";
 import { gl_max_size } from "./frontend/refdef.ts";
 export {
