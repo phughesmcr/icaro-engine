@@ -1544,8 +1544,17 @@ function pmStepOrFlyMove() {
 }
 
 /**
- * Player is on ground, with no upwards velocity
+ * Player is on ground, with no upwards velocity.
+ * Deviation from NetQuake, as QW: a walk blocked dead (the slide and the
+ * step up both go nowhere) stays stopped. NetQuake's SV_WalkMove then tries
+ * SV_TryUnstick's eight 2-unit nudges; QW's "retry the move with nudges" is a
+ * comment with no code. So a player who overlaps a wall's corner by 1/16 to 2
+ * units and walks straight into the wall's face stops there (lq_e1m2 by door
+ * 12, x 1598 to 1599.9 walking -y), where NetQuake's walked on.
+ * nudgePosition's snap frees only an overlap under 1/16. An approach two
+ * degrees or more off the face's normal slides along it or past the corner.
  * @see QW/client/pmove.c PM_GroundMove
+ * @see WinQuake/sv_phys.c SV_TryUnstick
  */
 function pmGroundMove() {
   pmove.velocity[2] = 0;
