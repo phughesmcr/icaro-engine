@@ -1225,6 +1225,30 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
   );
   assertEqual(water.totalVerts, 2 * 2 * 3, "two triangles a quad");
   assertEqual(water.lmNum, -1, "TEX_SPECIAL liquid is an unlit group");
+
+  // a group's surfaces in the order of the first leaf that lists them,
+  // then by number (WorldSurfaceData.order)
+  const ordered = waterBatchWorld(
+    6,
+    () => mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
+  );
+  const [s0, , s2, , s4] = ordered.surfaces;
+  const leaf2 = { contents: -1, firstmarksurface: [s0], nummarksurfaces: 1 };
+  ordered.worldmodel.leafs[1].firstmarksurface = [s4, s2];
+  ordered.worldmodel.leafs[1].nummarksurfaces = 2;
+  ordered.worldmodel.leafs.push(leaf2);
+  ordered.worldmodel.numleafs = 2;
+  const orderedWater = [
+    ...gl_water.rCollectWaterBatchGroups(
+      ordered.worldmodel,
+      worldDescBuild(ordered.worldmodel),
+    ).values(),
+  ].find((g) => g.texture.name === "*water1");
+  assertEqual(
+    orderedWater.surfaceData.map((d) => d.surface).join(),
+    "2,4,0",
+    "leaf 1's (2, 4) before leaf 2's (0)",
+  );
   assertEqual(surfaces[5].polys !== null, true, "sanity");
 
   // lit liquids split by lightmap block
