@@ -87,18 +87,22 @@ const stubClient = {
   modalMessage: scrModalMessage,
 };
 
+/** What every realm loads of the stub */
+const stubManifest = {
+  name: "stub",
+  protocolId: "stub",
+  defaultCfg: null,
+  progs: {
+    headerCrc: PROGHEADER_CRC,
+    checkextensionCvar: pr_checkextension,
+  },
+  commands: ["stub_game"],
+};
+
 const stub = {
-  game: {
-    manifest: {
-      name: "stub",
-      protocolId: "stub",
-      defaultCfg: null,
-      progs: {
-        headerCrc: PROGHEADER_CRC,
-        checkextensionCvar: pr_checkextension,
-      },
-      commands: ["stub_game"],
-    },
+  manifest: stubManifest,
+  server: {
+    manifest: stubManifest,
     progs: {
       headerCrc: PROGHEADER_CRC,
       initBuiltins: prInitBuiltins,
@@ -109,10 +113,9 @@ const stub = {
     roomRules: null,
     commands: { stub_game: () => {} },
   },
-  clientGame: {
+  client: {
     createClient: () => stubClient,
     assets: NO_CLIENT_ASSETS,
-    agent: NO_AGENT_GAME,
     protocol: {
       id: "stub",
       tempEntities: {
@@ -122,6 +125,7 @@ const stub = {
       },
     },
   },
+  agent: NO_AGENT_GAME,
 };
 
 Deno.test("a stub game boots a headless client and runs a map", async () => {

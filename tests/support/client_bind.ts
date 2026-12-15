@@ -12,6 +12,7 @@ import {
   createQuakeClient,
   quakeClientGame,
 } from "../../src/games/quake/client.ts";
+import { quakeAgent } from "../../src/games/quake/agent_game.ts";
 import { quakeTempEntities } from "../../src/games/shared/temp_entities.ts";
 import { qcServices } from "../../src/games/shared/qc_services.ts";
 import { cl, cls } from "../../src/client/session.ts";
@@ -32,7 +33,7 @@ export function TC_BindClient(services = {}) {
   gameClientState.tempEntities = quakeTempEntities;
   gameClientState.protocolId = quakeClientGame.protocol.id;
   gameClientState.assets = quakeClientGame.assets;
-  gameClientState.agent = quakeClientGame.agent;
+  gameClientState.agent = quakeAgent;
   return gameClientState.client;
 }
 

@@ -75,6 +75,11 @@ the module's idle ones bound. The client's are `pmove` and `movevars` in
 - Prediction follows the local player (`cl.playerentity`, from the first
   `svc_setview`), not `cl.viewentity`: a camera a mod sets with a later
   `svc_setview` shows its own entity's origin, as in WinQuake.
+- Prediction cuts a move into the steps the server runs it in
+  (`src/sim/pmove/move_steps.ts` `moveSteps`: fractional halves above
+  100 ms), in both modes. QW's `CL_PredictUsercmd` halves above 50 ms in
+  whole msec, so 255 ms ran as 8 x 31 ms; here it is 4 x 63.75 ms (stage 5
+  PR 4).
 - The quit prompt is YES / NO, for gamepads and touch, without id's messages.
 - The Setup menu has no Hostname row: a room takes `cl_name` as its host
   name.

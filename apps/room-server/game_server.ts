@@ -50,7 +50,8 @@ import {
   cvarRegisterVariable,
   cvarSetValue,
 } from "../../src/console/cvar.ts";
-import { chooseGame, gameContent, games } from "../../src/games/registry.ts";
+import { gameContent } from "../../src/games/registry.ts";
+import { serverGame } from "../../src/games/server_games.ts";
 import { memoryInit } from "../../src/console/flush_command.ts";
 import { prInit } from "../../src/vm/edict.ts";
 import { svInit } from "../../src/server/server_init.ts";
@@ -479,9 +480,11 @@ async function Host_Init_Server() {
     }
   }
 
-  const gameName = chooseGame();
-  sysPrintf("Game module: %s\n", gameName);
-  const game = games[gameName];
+  // The game the paks name, with no client (server_games.ts)
+  const chosen = serverGame(null);
+  sysPrintf("Game module: %s\n", chosen.manifest.name);
+  const game = chosen.server;
+  if (game === null) throw new Error(chosen.manifest.name + " has no server");
   composeRoomServer();
 
   // Initialize subsystems in order (from host.ts)

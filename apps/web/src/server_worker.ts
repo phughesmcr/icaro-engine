@@ -79,12 +79,8 @@ import {
   type SettingsStore,
   storageRegisterSettings,
 } from "../../../src/platform/ports/storage_port.ts";
-import {
-  chooseGame,
-  gameContent,
-  games,
-  isGameName,
-} from "../../../src/games/registry.ts";
+import { gameContent } from "../../../src/games/registry.ts";
+import { serverGame } from "../../../src/games/server_games.ts";
 import {
   type SWClientState,
   type SWInit,
@@ -219,7 +215,10 @@ async function start(init: SWInit): Promise<void> {
   comSetUserFiles(new Map(init.userFiles));
   for (const step of init.mounts) await mount(step);
   comSetLooseFileBasePaths([...init.looseDirs]);
-  const game = games[isGameName(init.game) ? init.game : chooseGame()];
+  // The page's game when it is registered, else the paks' (server_games.ts)
+  const chosen = serverGame(init.game);
+  const game = chosen.server;
+  if (game === null) throw new Error(chosen.manifest.name + " has no server");
 
   const { map, store } = createStore(init.saves);
   saveMap = map;
@@ -553,15 +552,17 @@ function onControl(data: unknown): void {
         });
         return;
       }
-      case "probe":
-        try {
-          const result = serverProbeRun(message.name, message.args);
-          post({ t: "probed", id: message.id, result });
-        } catch (e) {
-          const error = e instanceof Error ? e.message : String(e);
-          post({ t: "probed", id: message.id, error });
-        }
+      case "probe": {
+        const { id, name, args } = message;
+        new Promise((resolve) => resolve(serverProbeRun(name, args)))
+          .then((result) => post({ t: "probed", id, result }))
+          // the probe's own error, or a result that can't be cloned
+          .catch((e) => {
+            const error = e instanceof Error ? e.message : String(e);
+            post({ t: "probed", id, error });
+          });
         return;
+      }
       case "viewthing": {
         const thing = hostViewthingFrame(
           message.step,

@@ -409,7 +409,10 @@ export async function engineStart(
   // what the launcher fetched and this launch didn't use (another base)
   pakDropPrefetched();
   perfMeasure("paks", "paks-start");
-  const { game, clientGame } = contentGame.choose();
+  const chosen = contentGame.choose();
+  // The page still runs the server until stage 4 PR 11
+  const game = chosen.server;
+  if (game === null) throw new Error(chosen.manifest.name + " has no server");
 
   // Where a loose file in no pak is asked for: the game directories, then
   // id1's (each mounted with its loose files above its paks, as listed by
@@ -459,7 +462,7 @@ export async function engineStart(
     }
   }
 
-  const { browserRenderer, clhost } = composePage(clientGame);
+  const { browserRenderer, clhost } = composePage(chosen);
   // composePage passed in the page's server, which a Worker leaves empty
   if (serverWorker !== null) {
     browserRenderer.renderer.session.setDebugServer(serverWorker.debugView);
