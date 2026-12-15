@@ -28,7 +28,7 @@ const { threeScene } = await import("../../src/render/three_scene.ts");
 const { instancesAddViewModels, instancesNewMap, instancesWriteAlias } =
   await import("../../src/render/frontend/instances.ts");
 const { threeResources } = await import("../../src/render/model_upload.ts");
-const { INSTANCE_HOLEY } = await import(
+const { INSTANCE_BRUSH, INSTANCE_HOLEY } = await import(
   "../../src/platform/ports/scene_port.ts"
 );
 const { rTextureAdd } = await import("../../src/render/texture_handles.ts");
@@ -139,7 +139,7 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
     frames: [{ firstpose: 0, numposes: 1 }],
     glTextureNum: [],
   });
-  hdr.mesh = threeResources.createAliasMesh({
+  const desc = {
     kind: "mdl",
     numVerts: 3,
     numPoses: 1,
@@ -150,7 +150,9 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
     scaleOrigin: hdr.scaleOrigin,
     cullCenter: new Float64Array(3),
     cullRadius: 100,
-  });
+  };
+  const otherMesh = threeResources.createAliasMesh(desc);
+  hdr.mesh = threeResources.createAliasMesh(desc);
   const e = new Entity();
   e.model = { name: "progs/row.mdl", type: 2, flags: 0, cache: { data: hdr } };
   e.origin.set([0, 0, 50]);
@@ -158,13 +160,28 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
     rState.scene = new THREE.Scene();
     glquake.r_shadows.value = 1;
     t.count = 0;
+    // another's row first: each is drawn from its own
+    const other = new Entity();
+    other.model = e.model;
+    other.alpha = 128;
+    t.mesh[instancesWriteAlias(t, other, hdr, 1, false, 0)] = otherMesh;
     const row = instancesWriteAlias(t, e, hdr, 1, false, 0);
+    const at = row * 3;
     t.shadedots[row] = 3;
-    t.shade.set([0.75, 0.5, 0.25]);
-    t.shadeVector.set([0.5, 0.25, 0.125]);
-    t.shadowSpot.set([0, 0, 30]);
+    t.shade.set([0.75, 0.5, 0.25], at);
+    t.shadeVector.set([0.5, 0.25, 0.125], at);
+    t.shadowSpot.set([0, 0, 30], at);
     gl_rmain.rDrawEntitiesOnList();
     const { aliasMesh, aliasShadowPosArray } = drawCache(t.key[row]);
+    const faded = drawCache(t.key[row - 1]).aliasMesh;
+    assertEqual(faded.material.transparent, true, "the other's alpha byte");
+    assertEqual(aliasMesh.material.transparent, false, "opaque");
+    assertEqual(
+      faded.geometry.attributes.position !==
+        aliasMesh.geometry.attributes.position,
+      true,
+      "each its own mesh",
+    );
     const { hasLighting, shadeColor, shadeVector } = aliasMesh.material;
     assertEqual(hasLighting, true, "lit");
     assertEqual(shadeColor.toArray().join(), "0.75,0.5,0.25", "shade");
@@ -187,6 +204,33 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
     assertEqual(aliasMesh.material.alphaTest, 0.666, "the row's holey flag");
   } finally {
     glquake.r_shadows.value = oldShadows;
+    rState.scene = oldScene;
+    t.count = oldCount;
+    instancesNewMap(t);
+  }
+});
+
+Deno.test("the entity pass draws each brush row with its own pose and alpha", () => {
+  const t = threeScene.tables.instances;
+  const oldScene = rState.scene;
+  const oldCount = t.count;
+  try {
+    rState.scene = new THREE.Scene();
+    t.count = 2;
+    t.kind.fill(INSTANCE_BRUSH, 0, 2);
+    t.flags.fill(0, 0, 2);
+    t.key.set([901, 902]);
+    t.firstSurface.fill(-1, 0, 2);
+    t.scale.fill(1, 0, 2);
+    t.alpha.set([0, 128]);
+    t.origin.set([1, 2, 3, 4, 5, 6]);
+    gl_rmain.rDrawEntitiesOnList();
+    const [a, b] = [drawCache(901), drawCache(902)];
+    assertEqual(a.brushGroup.position.x, 1, "row 0");
+    assertEqual(b.brushGroup.position.x, 4, "row 1");
+    assertEqual(a.entalphaApplied, false, "opaque");
+    assertEqual(b.entalphaApplied, true, "blended");
+  } finally {
     rState.scene = oldScene;
     t.count = oldCount;
     instancesNewMap(t);
