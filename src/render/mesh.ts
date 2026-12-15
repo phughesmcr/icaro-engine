@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_mesh.c; QuakeSpasm Quake/r_alias.c; Ironwail Quake/r_alias.c; Ironwail Quake/gl_shaders.h
+// Origin: WinQuake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; Ironwail Quake/r_alias.c; Ironwail Quake/gl_shaders.h
 // Triangle model functions (alias models).
 // gl_overbright_models: Ironwail Quake/gl_shaders.h (the alias shaders)
 
@@ -75,11 +75,11 @@ export function glDrawAliasFrame(
   const mdl = mesh.mdl;
   // rDrawAliasModel and glDrawAliasShadow checked posedata or md5
   const verts = mdl.poses[posenum];
-  if (!verts) return null;
+  if (verts === undefined) return null;
 
   let cached = mesh.poses.get(posenum);
 
-  if (cached == null) {
+  if (cached === undefined) {
     // Build geometry template for this pose (done once, cached), in the
     // command list's vertex order (frontend/alias_mesh.ts)
     const vertexCount = mdl.numVerts;
@@ -99,7 +99,7 @@ export function glDrawAliasFrame(
         lightnormalindices[j] = verts[vo + 3];
 
         // Look up pre-baked normal from MDL file's normal table
-        const n = rAvertexNormals[verts[vo + 3]] || rAvertexNormals[0];
+        const n = rAvertexNormals[verts[vo + 3]] ?? rAvertexNormals[0];
         normals[o] = n[0];
         normals[o + 1] = n[1];
         normals[o + 2] = n[2];
