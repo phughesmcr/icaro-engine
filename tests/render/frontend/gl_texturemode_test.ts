@@ -166,6 +166,61 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
   });
 });
 
+// three's WebGPU shaders read a texture that is nearest both ways without a
+// sampler, and are rebuilt when the renderer's context node changes version.
+Deno.test("gl_texturemode rebuilds WebGPU's shaders into and out of GL_NEAREST only", async () => {
+  const { context } = await import("three/tsl");
+  const { vidState } = await import("../../../src/platform/vid_state.ts");
+  const oldRenderer = vidState.renderer;
+  const modes = [
+    ["GL_LINEAR_MIPMAP_LINEAR", 0],
+    ["GL_NEAREST_MIPMAP_LINEAR", 0],
+    ["GL_NEAREST", 1],
+    ["GL_NEAREST", 0],
+    ["GL_NEAREST_MIPMAP_NEAREST", 1],
+    ["GL_LINEAR", 0],
+    ["GL_NEAREST", 1],
+    ["GL_LINEAR_MIPMAP_LINEAR", 1],
+  ];
+  try {
+    for (const webgpu of [true, false]) {
+      withRegistry(() => {
+        const contextNode = context({});
+        vidState.renderer = {
+          backend: { isWebGPUBackend: webgpu },
+          contextNode,
+        };
+        run("gl_texturemode GL_LINEAR_MIPMAP_LINEAR");
+        const skin = makeTexture(true);
+        glquake.glSetTextureFilter(skin, true);
+        glquake.glRegisterTexture(skin);
+        glquake.glRegisterTexture(makeTexture(true)); // one rebuild for both
+        glquake.glSetTextureFilter(glquake._allGameTextures[1], true);
+        for (const [mode, rebuilds] of modes) {
+          const before = contextNode.version;
+          run(`gl_texturemode ${mode}`);
+          assertEqual(
+            contextNode.version - before,
+            webgpu ? rebuilds : 0,
+            `to ${mode}, WebGPU ${webgpu}`,
+          );
+        }
+      });
+    }
+
+    // with no renderer yet (a config's gl_texturemode), it only re-filters
+    vidState.renderer = null;
+    withRegistry(() => {
+      const texture = makeTexture(true);
+      glquake.glRegisterTexture(texture);
+      run("gl_texturemode GL_NEAREST");
+      assertEqual(texture.minFilter, THREE.NearestFilter, "no renderer");
+    });
+  } finally {
+    vidState.renderer = oldRenderer;
+  }
+});
+
 // gl_draw.c Draw_TextureMode_f walks every mipmapped texture, alias skins
 // included (modLoadAllSkins uploads them with mipmap true).
 Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
