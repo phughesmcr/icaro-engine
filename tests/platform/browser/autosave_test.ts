@@ -25,6 +25,7 @@ import {
 } from "../../support/worker_frames.ts";
 import {
   localServer,
+  localServerLink,
   setLocalServerLink,
 } from "../../../src/host/local_server.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
@@ -463,6 +464,31 @@ Deno.test("autosave: a page closed outright has recorded the game's newest save"
   assert(recorded() === null, "offers a deleted save: " + recorded());
   await served();
   hostAutosaveVisible();
+});
+
+Deno.test("autosave: only this page's own single-player game records a save", async () => {
+  await startMap();
+  hostAutosaveVisible();
+  localStorage.removeItem(AUTOSAVE_META_KEY);
+  localStorage.setItem("quake_save_s0", "player save");
+  const link = { ...localServerLink(), lastSave: "s0", autosave() {} };
+  const view = { active: true, name: MAP, maxClients: 1 };
+  const recordedWith = (over) => {
+    setLocalServerLink({ ...view, ...over }, link);
+    hostAutoSave();
+    const slot = recorded();
+    localStorage.removeItem(AUTOSAVE_META_KEY);
+    return slot;
+  };
+  try {
+    assert(recordedWith({}) === "s0", "a running game");
+    assert(recordedWith({ maxClients: 4 }) === null, "a multiplayer game");
+    assert(recordedWith({ active: false }) === null, "another host's game");
+  } finally {
+    serverWorker.install();
+    hostAutosaveVisible();
+    localStorage.removeItem("quake_save_s0");
+  }
 });
 
 Deno.test("autosave: refusals match save, without printing", async () => {
