@@ -65,7 +65,7 @@ function changesFor(pages: number): LightmapChanges {
   return { rects: new Int32Array(pages * 4), dirty: new Uint8Array(pages) };
 }
 
-/** Places the faces as glBuildLightmaps does and fills the planes. */
+/** Places the faces as buildLightmaps does and fills the planes. */
 function build(faces: MSurface[], changes: LightmapChanges): void {
   lm.rResetLightmapBlocks();
   lm.rSetLightmapFormat(false);

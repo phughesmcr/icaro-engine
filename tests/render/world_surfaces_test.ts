@@ -58,10 +58,16 @@ const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, entScaleEncode } = await import(
 const { lightmapChangesMarkAll } = await import(
   "../../src/render/shared/tables.ts"
 );
-const { clFrame, clWorld, TR_BindClient, TR_BlendLightmaps, TR_FillView } =
-  await import(
-    "../support/render_bind.ts"
-  );
+const {
+  clFrame,
+  clWorld,
+  TR_BindClient,
+  TR_BlendLightmaps,
+  TR_BuildLightmaps,
+  TR_FillView,
+} = await import(
+  "../support/render_bind.ts"
+);
 const { rTexture, rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -205,7 +211,7 @@ Deno.test("rebuilding lightmaps disposes old Three textures", () => {
       },
     );
 
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     assertEqual(
       gl_lightmap.lightmapTextures,
       textures,
@@ -215,7 +221,7 @@ Deno.test("rebuilding lightmaps disposes old Three textures", () => {
     assertEqual(firstDisposals, 1, "first texture disposal count");
     assertEqual(secondDisposals, 1, "second texture disposal count");
 
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     assertEqual(firstDisposals, 1, "idempotent first texture disposal");
     assertEqual(secondDisposals, 1, "idempotent second texture disposal");
   } finally {
@@ -397,7 +403,7 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
       surfedges: [],
     };
     cl.modelPrecache[2] = null;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     gl_texsort.value = 0;
     gl_texsort.string = "0";
 
@@ -425,7 +431,7 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     rState.rFrameCount = oldFrame;
   }
 });
@@ -454,7 +460,7 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
       surfedges: [],
     };
     cl.modelPrecache[2] = null;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
 
     const i = surf.lightmaptexturenum;
     const style = gl_lightmap.lightmapTextures[i];
@@ -488,7 +494,7 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     rState.rFrameCount = oldFrame;
   }
 });
@@ -515,7 +521,7 @@ Deno.test("loadWorld's page textures share the front-end's planes, which it mark
       surfedges: [],
     };
     cl.modelPrecache[2] = null;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
 
     const i = surf.lightmaptexturenum;
     const block = gl_lightmap.rBlockLightmap(i);
@@ -540,7 +546,7 @@ Deno.test("loadWorld's page textures share the front-end's planes, which it mark
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     rState.rFrameCount = oldFrame;
   }
 });
@@ -569,7 +575,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     };
     cl.modelPrecache[2] = null;
 
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
 
     assertEqual(gl_lightmap_fe.lightmapState.count, count, "blocks in use");
     assertEqual(
@@ -598,7 +604,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     // The next map starts again from block 0 and reuses the grown blocks.
     cl.modelPrecache[1].numsurfaces = 1;
     cl.modelPrecache[1].surfaces = [makeBlockSizedSurface()];
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     assertEqual(
       gl_lightmap_fe.lightmapState.count,
       1,
@@ -613,7 +619,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     rState.rFrameCount = oldFrame;
   }
 });
@@ -659,7 +665,7 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
     };
     cl.modelPrecache[2] = null;
 
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     assertEqual(gl_lightmap_fe.lightmapState.count, count, "blocks in use");
     const tex = gl_lightmap.lightmapDlightTextures[last];
 
@@ -694,7 +700,7 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     rState.rFrameCount = oldFrame;
   }
 });
@@ -858,7 +864,7 @@ Deno.test("R_DrawWorld shows the batches once for each change of the marks", () 
     cl.worldmodel = waterBatchWorld(2, () =>
       SURF_DRAWTURB | mod_types.SURF_DRAWTILED).worldmodel;
     cl.modelPrecache.fill(null);
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     const { surfaceVisible } = gl_scene_tables.threeTables.world;
     const [water] = gl_water.rWaterBatchMeshes();
 
@@ -877,7 +883,7 @@ Deno.test("R_DrawWorld shows the batches once for each change of the marks", () 
     gl_rsurf.rDrawWorld();
     assertEqual(water.visible, true, "the batches are left alone");
   } finally {
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
   }
@@ -1164,7 +1170,7 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
       surfaces: [],
     };
     cl.modelPrecache.fill(null);
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
 
     _skySurfaces.add(surface);
     gl_sky_chain.rDrawSkySurfaces([surface], 1);
@@ -1178,12 +1184,12 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
     let materialDisposed = 0;
     mesh.material.dispose = () => materialDisposed++;
 
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     assertEqual(disposed, 1, "geometry disposed once");
     assertEqual(materialDisposed, 1, "cached sky material disposed");
     assertEqual(surface._skyGeoCache, null, "geometry cache dropped");
   } finally {
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     rState.rFrameCount = oldFrame;
@@ -1381,7 +1387,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
   try {
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     const batches = gl_water.rWaterBatchMeshes();
     assertEqual(batches.length, 2, "a batch a liquid texture");
     const water = batches.find((b) => b.name === "water_*water1");
@@ -1426,7 +1432,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     );
     assertEqual(water.visible, false, "no instance in the PVS");
   } finally {
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     glquake.r_wateralpha.value = oldWaterAlpha;
@@ -1470,7 +1476,7 @@ Deno.test("a brush entity is posed with its scale", () => {
     drawBrush(entity, cache);
     assertEqual(group.scale.toArray().join(), "1,1,1", "back to 1");
   } finally {
-    gl_rsurf.glBuildLightmaps(); // drops the brush groups
+    TR_BuildLightmaps(); // drops the brush groups
     rState.scene = oldScene;
   }
 });
@@ -1505,7 +1511,7 @@ Deno.test("rDrawBrushModel poses the group by the row", () => {
     const deg = Math.PI / 180;
     assertNear(y.z, Math.cos(30 * deg) * Math.sin(20 * deg), 1e-6, "roll");
   } finally {
-    gl_rsurf.glBuildLightmaps(); // drops the brush groups
+    TR_BuildLightmaps(); // drops the brush groups
     rState.scene = oldScene;
   }
 });
@@ -1623,7 +1629,7 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
     assertEqual(disposed.join(), "1,1", "clearWorld frees each once");
   } finally {
     brushMeshes.rDisposeBrushModelMeshes();
-    gl_rsurf.glBuildLightmaps(); // drops the brush groups
+    TR_BuildLightmaps(); // drops the brush groups
     rState.scene = oldScene;
     lightmaps.splice(0, lightmaps.length, ...oldLightmaps);
     used.splice(0, used.length, ...oldUsed);
@@ -1634,7 +1640,7 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
   }
 });
 
-Deno.test("glBuildLightmaps loads an external brush model's rows after the world's", async () => {
+Deno.test("buildLightmaps loads an external brush model's rows after the world's", async () => {
   await import("../support/model_bind.ts"); // the model cache's file loader
   const model_mod = await import("../../src/sim/model/load.ts");
   const { comAddPack } = await import("../../src/fs/game_files.ts");
@@ -1669,7 +1675,7 @@ Deno.test("glBuildLightmaps loads an external brush model's rows after the world
     cl.modelPrecache.fill(null);
     cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = box;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     assertEqual(worldDescFirstRow(box), world.numsurfaces, "after the world's");
     const groups = brushMeshes.rBrushModelMeshes(
       worldDescFirstRow(box),
@@ -1704,14 +1710,14 @@ Deno.test("glBuildLightmaps loads an external brush model's rows after the world
 
     // no map: no rows
     cl.worldmodel = null;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     assertEqual(brushModelFirstRow(late), -1);
   } finally {
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
     }
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
   }
 });
 
@@ -1806,7 +1812,7 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
   }
 });
 
-/** glBuildLightmaps on a one-texinfo map of `textures` (texinfo 0: the first). */
+/** buildLightmaps on a one-texinfo map of `textures` (texinfo 0: the first). */
 async function withAnimatedWorld(name, textures, body) {
   await import("../support/model_bind.ts"); // the model cache's file loader
   const model_mod = await import("../../src/sim/model/load.ts");
@@ -1830,7 +1836,7 @@ async function withAnimatedWorld(name, textures, body) {
     cl.worldmodel = world;
     cl.modelPrecache.fill(null);
     cl.modelPrecache[1] = world;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     const base = world.textures.find((t) => t !== null && t.name[1] === "0");
     await body(base, gl_scene_tables.threeTables.materials.texture);
   } finally {
@@ -1838,7 +1844,7 @@ async function withAnimatedWorld(name, textures, body) {
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
     }
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
   }
 }
 
@@ -1925,7 +1931,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", () => {
     cl.worldmodel = waterBatchWorld(2, () =>
       SURF_DRAWTURB | mod_types.SURF_DRAWTILED).worldmodel;
     cl.modelPrecache.fill(null);
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
 
     cl.time = Math.PI / 2 + 0.001;
     draw();
@@ -1950,7 +1956,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", () => {
       "clock wraps at 2 PI",
     );
   } finally {
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     cl.time = oldTime;

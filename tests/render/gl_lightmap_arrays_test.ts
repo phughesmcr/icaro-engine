@@ -7,7 +7,6 @@
 import { assertEqual } from "../support/assert.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const { BLOCK_WIDTH } = await import("../../src/platform/ports/scene_port.ts");
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
@@ -18,7 +17,9 @@ const { WORLD_ARRAY_MAX_LAYERS } = await import(
 const { cl } = await import("../../src/client/session.ts");
 const { rState } = await import("../../src/render/render_state.ts");
 const THREE = await import("three");
-const { TR_BindClient } = await import("../support/render_bind.ts");
+const { TR_BindClient, TR_BuildLightmaps } = await import(
+  "../support/render_bind.ts"
+);
 const { rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -104,7 +105,7 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     cl.worldmodel = mod;
     cl.modelPrecache.fill(null);
     cl.modelPrecache[1] = mod;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     assertEqual(gl_lightmap_fe.lightmapState.count, count, "blocks in use");
 
     const first = gl_lightmap.rLightmapArray(0);

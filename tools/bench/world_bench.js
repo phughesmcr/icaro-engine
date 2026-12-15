@@ -84,7 +84,7 @@ for (const map of MAPS) {
   if (await comEnsureFile("maps/" + map + ".bsp") !== true) continue;
   const world = modForName("maps/" + map + ".bsp", true);
   cl.worldmodel = world;
-  rSceneSizeWorld(world.numsurfaces); // as glBuildLightmaps
+  rSceneSizeWorld(world.numsurfaces); // as loadWorld
 
   // Instances like rBuildWorldMeshes: one per drawn surface with all its leaves
   const surfaceToLeaves = new Map();

@@ -540,7 +540,7 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
     fogFillFrame();
     clState.clRenderer.session.warmup(clFrame);
   } else {
-    // rNewMap's efrag clear, which a client with no renderer still needs
+    // newMap's efrag clear, which a client with no renderer still needs
     rClearLeafEfrags(cl.worldmodel);
   }
 

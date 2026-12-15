@@ -5,9 +5,8 @@
 // brush entity, and its alpha state, in an array indexed by the entity's
 // render key (the instance table's `key` column, frontend/instances.ts).
 // They were fields on the Entity (EntitySlots, gone in stage 6 3c). Keys
-// start again at a new map, so rNewMap
-// (scene_passes.ts) disposes every record and drawCachesClear empties the
-// array.
+// start again at a new map, so clearWorld (entity_meshes.ts) disposes every
+// record and drawCachesClear empties the array.
 
 import type * as THREE from "three";
 import type { AliasMaterial } from "./materials.ts";
@@ -83,12 +82,12 @@ export function drawCachePeek(key: number): DrawCache | null {
   return _caches[key];
 }
 
-/** Every record, by key (null where a key has none), for rNewMap. */
+/** Every record, by key (null where a key has none), for clearWorld. */
 export function drawCaches(): readonly (DrawCache | null)[] {
   return _caches;
 }
 
-/** A new map: the records go, after rNewMap has disposed of what they hold. */
+/** A new map: the records go, after clearWorld has disposed of what they hold. */
 export function drawCachesClear(): void {
   _caches.length = 1;
 }

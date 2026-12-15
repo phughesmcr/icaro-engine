@@ -284,7 +284,7 @@ export function rBlendLightmaps(): void {
 // rBlendLightmaps' copy of a page's rectangle (Golden Rule #4)
 const _uploadRect = new GLRect();
 
-// glBuildLightmaps
+// The lightmap pages (buildLightmaps, frontend/new_map.ts)
 //
 // Builds the lightmap texture with all the surfaces from all brush models.
 // In Three.js, we create THREE.DataTexture objects for each lightmap atlas.

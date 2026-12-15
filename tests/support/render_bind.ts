@@ -90,6 +90,9 @@ const { lightmapViewFill, rFillStains } = await import(
   "../../src/render/frontend/lightmap.ts"
 );
 const { rBlendLightmaps } = await import("../../src/render/lightmap.ts");
+const { buildLightmaps, newMap } = await import(
+  "../../src/render/frontend/new_map.ts"
+);
 const { coronasFill } = await import("../../src/render/frontend/coronas.ts");
 const { rRenderDlights } = await import("../../src/render/dynamic_light.ts");
 const { rGammaBeginView } = await import("../../src/render/gamma.ts");
@@ -139,4 +142,14 @@ export function TR_DrawScriptParticles(scene, skyFrame = -1, skyOrigin = null) {
   view.right.set(vright);
   view.up.set(vup);
   rShowScriptParticles(scene);
+}
+
+/** The renderer's new map for the bound client (RenderSession.newMap). */
+export function TR_NewMap() {
+  newMap(threeScene, rState, rBound.rWorld, rBound.rFrame);
+}
+
+/** A new map's lightmaps and world alone, for the bound client. */
+export function TR_BuildLightmaps() {
+  buildLightmaps(threeScene, rState, rBound.rWorld, rBound.rFrame);
 }

@@ -6,7 +6,6 @@ import { rState } from "../../src/render/render_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const { BLOCK_WIDTH } = await import("../../src/platform/ports/scene_port.ts");
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
 const { rBound } = await import("../../src/render/bound.ts");
@@ -25,9 +24,10 @@ const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
 const { brushEntityFill } = await import(
   "../../src/render/frontend/brush_entity.ts"
 );
-const { TR_BindClient, TR_RenderDlights, clFrame, clWorld } = await import(
-  "../support/render_bind.ts"
-);
+const { clFrame, clWorld, TR_BindClient, TR_BuildLightmaps, TR_RenderDlights } =
+  await import(
+    "../support/render_bind.ts"
+  );
 const { TL_PlaneData } = await import("../support/lightmap_sample.ts");
 TR_BindClient();
 const { r_dynamic } = await import("../../src/render/definitions.ts");
@@ -448,7 +448,7 @@ function buildDynamicBlock() {
       edges: [],
       surfedges: [],
     };
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
   } finally {
     cl.modelPrecache[1] = oldModel;
     cl.worldmodel = oldWorld;

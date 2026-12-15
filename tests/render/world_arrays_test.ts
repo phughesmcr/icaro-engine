@@ -5,7 +5,6 @@
 import { assert, assertEqual } from "../support/assert.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 await import("../../src/render/scene_passes.ts");
@@ -14,7 +13,9 @@ const THREE = await import("three");
 const { rTexture, rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
-const { TR_BindClient } = await import("../support/render_bind.ts");
+const { TR_BindClient, TR_BuildLightmaps } = await import(
+  "../support/render_bind.ts"
+);
 TR_BindClient();
 
 function makeGlTexture(w, h, fill) {
@@ -419,7 +420,7 @@ function withWorld(fn) {
     cl.worldmodel = mod;
     cl.modelPrecache.fill(null);
     cl.modelPrecache[1] = mod;
-    gl_rsurf.glBuildLightmaps();
+    TR_BuildLightmaps();
     fn(mod);
   } finally {
     cl.worldmodel = oldWorldmodel;

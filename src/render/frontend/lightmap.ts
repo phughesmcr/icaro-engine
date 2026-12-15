@@ -93,7 +93,7 @@ export function rLightmapByte(t: number, overbright: boolean): number {
 // limit), not GLQuake's own 512, and writes past it were dropped. Size it for
 // one whole lightmap block as QuakeSpasm does: 2000-unit extents (types.ts
 // MAX_SURFACE_EXTENTS) give at most 126x126 (the block now holds more of them) luxels. Only the dynamic lights
-// are summed here. glBuildLightmaps makes
+// are summed here. buildLightmaps makes
 // it three times bigger (r, g, b a luxel) the first time a map has a .lit.
 let blocklights = new Uint32Array(BLOCK_WIDTH * BLOCK_HEIGHT);
 
@@ -438,7 +438,7 @@ function allocBlock(
       lightmapState.count++;
       // QuakeSpasm callocs each new block; rFillLightmapPlanes empties the
       // pages' changes once every surface is placed, and its texels are
-      // glBuildLightmaps' new buffers.
+      // buildLightmaps' new buffers.
       // as we're only tracking one texture, we don't need multiple
       // copies of allocated any more.
       allocated.fill(0);
@@ -509,7 +509,7 @@ export let lightmapPlanes = 1;
 export const lightmapShared: (Uint8Array | null)[] = [null, null, null, null];
 
 /**
- * glBuildLightmaps: luminance, or RGBA for a map with .lit coloured lighting.
+ * buildLightmaps: luminance, or RGBA for a map with .lit coloured lighting.
  */
 export function rSetLightmapFormat(litfile: boolean): void {
   if (litfile) {
@@ -525,7 +525,7 @@ export function rSetLightmapFormat(litfile: boolean): void {
 }
 
 /**
- * glBuildLightmaps, once glCreateSurfaceLightmap has placed every surface:
+ * buildLightmaps, once glCreateSurfaceLightmap has placed every surface:
  * the planes the map needs, their data and the surfaces' samples. The
  * backend makes the block textures over them at SceneResources.loadWorld
  * (WorldDesc `stylePlanes`, `dlightPlane`).
@@ -571,7 +571,7 @@ export function rFillLightmapPlanes(
 }
 
 /**
- * glBuildLightmaps, once SceneResources.loadWorld has sized the scene's
+ * buildLightmaps, once SceneResources.loadWorld has sized the scene's
  * lightmap changes for the pages: the table the front-end marks from now on,
  * with every page clean (the backend made its textures from the planes).
  */
@@ -581,7 +581,7 @@ export function rLightmapChangesLoad(changes: LightmapChanges): void {
 }
 
 /**
- * glBuildLightmaps: forgets the last map's blocks and their bytes
+ * buildLightmaps: forgets the last map's blocks and their bytes
  * (SceneResources.clearWorld has disposed their textures).
  */
 export function rResetLightmapBlocks(): void {

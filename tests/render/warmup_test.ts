@@ -31,7 +31,7 @@ function check(cond, msg) {
 }
 
 Deno.test("without a renderer nothing is pending and the plaque callback runs at once", () => {
-  rWarmupStart({ worldmodel: {} });
+  rWarmupStart({ waterTexture: -1, hasSky: false });
   check(rWarmupPending() === false, "pending without a renderer");
 
   let called = 0;
@@ -84,7 +84,7 @@ function fakeRenderer() {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
 
-const level = { worldmodel: {} };
+const level = { waterTexture: -1, hasSky: false };
 
 async function withFake(fn) {
   const r = fakeRenderer();
@@ -182,5 +182,17 @@ Deno.test("a lost context skips starting compileAsync", async () => {
     rWarmupStart(level);
     check(rWarmupPending() === false, "not started when context lost");
     check(r.calls.length === 0, "no compileAsync calls when context lost");
+  });
+});
+
+Deno.test("no loaded map starts no warm-up, and drops the last one's plaque", async () => {
+  await withFake((r) => {
+    rWarmupStart(level);
+    let called = 0;
+    rWarmupWhenReady(() => called++);
+    rWarmupStart(null);
+    check(rWarmupPending() === false, "not started");
+    check(r.calls.length === 1, "no second compileAsync");
+    check(called === 0, "the last map's callback must not run");
   });
 });

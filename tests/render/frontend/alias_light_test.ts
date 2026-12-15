@@ -29,8 +29,13 @@ import {
   dLightStyleValue,
   newInstanceTable,
 } from "../../../src/render/shared/tables.ts";
+import { r_shadows } from "../../../src/render/frontend/refdef.ts";
 import { Entity } from "../../../src/sim/entity_types.ts";
 import { MAX_DLIGHTS } from "../../../src/sim/limits.ts";
+import {
+  type LightGrid,
+  parseLightGrid,
+} from "../../../src/sim/model/bsp_lightgrid.ts";
 import { vectorLength, vectorSubtract } from "../../../src/sim/mathlib.ts";
 import { AliasHdr, mod_alias } from "../../../src/sim/model/types.ts";
 
@@ -506,6 +511,22 @@ Deno.test("R_SetupAliasLighting: a CSQC program's light replaces the light of th
   }
 });
 
+// A light grid of one cell, 128 units wide from the origin, `value` throughout
+function gridOf(value: number): LightGrid {
+  const bytes: number[] = [];
+  const int = (v: number) =>
+    bytes.push(...new Uint8Array(new Int32Array([v]).buffer));
+  const ints = (...v: number[]) => v.forEach(int);
+  bytes.push(...new Uint8Array(new Float32Array([128, 128, 128]).buffer));
+  ints(2, 2, 2); // size
+  ints(0, 0, 0); // mins, 0 as a float too
+  bytes.push(1); // numstyles
+  ints(0x80000000 | 0, 0); // the root is leaf 0; no nodes
+  ints(1, 0, 0, 0, 2, 2, 2); // one leaf: its mins and size
+  for (let i = 0; i < 8; i++) bytes.push(1, 0, value, value, value);
+  return parseLightGrid(new Uint8Array(bytes))!;
+}
+
 // The rows of `entities`, each an alias model, filled for the client's frame
 function lit(entities: any[], kinds: number[] = []) {
   const t = newInstanceTable(entities.length);
@@ -583,9 +604,31 @@ Deno.test("a row a CSQC program lit has its light, and the spot of the row befor
   const given = entityAt(50, 40);
   given.lightKnown = true;
   given.lightGiven.set([0, 0, 0, 0.5, 0.25, 4, 0.5, 0, 0]);
-  withClient({ world: floor([30]), overbright: 1 }, () => {
+  withClient({ world: floorAt(4, 30), overbright: 1 }, () => {
     const rows = lit([entityAt(7, 10), given]);
     assertEquals(rows[1].shade, [0.375, 0.125, 1], "half, capped at 2");
-    assertEquals(rows[1].spot, [7, 0, 0]);
+    assertEquals(rows[1].spot, [7, 0, 4]);
+  });
+});
+
+// QSS leaves lightspot stale there; Icaro's shadow is drawn at it
+Deno.test("a light-grid map lights a row from the grid, and r_shadows still finds its floor", () => {
+  const value = r_shadows.value;
+  const world = { ...floorAt(4, 30), lightgrid: gridOf(90) };
+  withClient({ world }, () => {
+    try {
+      r_shadows.value = 1;
+      assertEquals(lit([entityAt(50, 40)])[0].spot, [50, 0, 4]);
+      r_shadows.value = 0;
+      const [unshadowed] = lit([entityAt(7, 10)]);
+      assertEquals(unshadowed.shade, [90 / 200, 90 / 200, 90 / 200]);
+      assertEquals(unshadowed.spot, [50, 0, 4], "no trace: the last one's");
+      r_shadows.value = 1;
+      const [shadowed] = lit([entityAt(7, 10)]);
+      assertEquals(shadowed.shade, unshadowed.shade, "not the floor's 30");
+      assertEquals(shadowed.spot, [7, 0, 4]);
+    } finally {
+      r_shadows.value = value;
+    }
   });
 });
