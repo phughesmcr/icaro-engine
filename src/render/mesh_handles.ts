@@ -10,7 +10,7 @@
 
 import * as THREE from "three";
 import type { MdlMeshDesc } from "../platform/ports/scene_port.ts";
-import type { SkelSkinStreams } from "./model/md5_mesh.ts";
+import type { SkelSkinStreams } from "./frontend/md5_mesh.ts";
 import type { SkelTemplate } from "./skeleton_draw.ts";
 
 /**

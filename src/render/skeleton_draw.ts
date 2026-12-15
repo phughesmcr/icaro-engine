@@ -23,7 +23,7 @@ import {
   rIndexAttr,
   rMesh,
 } from "./mesh_handles.ts";
-import { md5SkinPose } from "./model/md5_mesh.ts";
+import { md5SkinPose } from "./frontend/md5_mesh.ts";
 import { rTextureAdd } from "./texture_handles.ts";
 import { asQuakeTexture } from "./definitions.ts";
 
