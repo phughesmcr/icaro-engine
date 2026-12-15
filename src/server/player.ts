@@ -81,6 +81,7 @@ import {
   svPhysicsClientStep,
   svPlayerPostThink,
 } from "./physics.ts";
+import { moveSteps } from "../sim/pmove/move_steps.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { msgState } from "../net/msg_state.ts";
 import {
@@ -700,9 +701,6 @@ export const SV_MOVE_LEAD = 0.25;
  * packets), so a stalled or hidden tab still falls and thinks
  */
 export const SV_MOVE_LAG = 0.25;
-// The longest step a move runs as: longer ones split in halves, as
-// clPredictUsercmd splits them (_hostFilterTime's 0.1 s clamp)
-const SV_MOVE_STEP_MSEC = 100;
 // The longest move read, in ms. No 255 cap: host_timescale can make a tick
 // longer (input.ts clSendMove).
 const SV_MOVE_MAX_MSEC = 1000;
@@ -789,7 +787,7 @@ function svApplyMove(client: Client, m: SvMove, impulse: number): void {
 /**
  * Runs one move for the client: QW sv_user.c SV_RunCmd with NetQuake's
  * physics. The move's time is cut to what the move clock allows
- * (SV_MOVE_LEAD), and a move over SV_MOVE_STEP_MSEC runs as equal halves,
+ * (SV_MOVE_LEAD), and it runs as the steps moveSteps cuts it into,
  * the impulse with the first (QW), then PlayerPostThink. Returns the
  * milliseconds it ran.
  * @see QW/server/sv_user.c SV_RunCmd
@@ -820,12 +818,8 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
   client.cmdTime += msec / 1000;
 
   const num = svs.clients.indexOf(client) + 1;
-  let step = msec;
-  let steps = 1;
-  while (step > SV_MOVE_STEP_MSEC) {
-    step = step / 2;
-    steps *= 2;
-  }
+  const steps = moveSteps(msec);
+  const step = msec / steps;
 
   const frametime = hostTiming.hostFrametime;
   const globals = qcvm.prGlobalStruct;

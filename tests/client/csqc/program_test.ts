@@ -1176,6 +1176,9 @@ Deno.test("csqc download: a server refuses an identity that isn't the program it
     ...csprogsCachePort,
     get: () => Promise.resolve(null),
   });
+  // why the client gave up: the server's refusal, not a program it sent
+  const printed = [];
+  conSetAgentHook((txt) => printed.push(txt));
   try {
     clShutdownCSProgs();
     csdlForget();
@@ -1190,7 +1193,10 @@ Deno.test("csqc download: a server refuses an identity that isn't the program it
     assert(phases.includes("receiving"), "it asked: " + phases.join());
     assertEqual(phases.at(-1), "idle", "and was refused, not left waiting");
     assert(!csqcIsDownloaded(), "nothing loaded");
+    const why = printed.join("");
+    assert(why.includes("csprogs.dat download: the server won't send it"), why);
   } finally {
+    conSetAgentHook(null);
     clIcaro.csprogsHash = saved[0];
     csprogsCacheInstall({ ...csprogsCachePort, get: saved[1] });
     csdlForget();

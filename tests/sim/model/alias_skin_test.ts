@@ -11,6 +11,9 @@ const shared_mod = await import("../../../src/sim/model/known.ts");
 const alias_mod = await import("../../../src/sim/model/alias.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const gl_mesh = await import("../../../src/render/mesh.ts");
+const { DrawCache } = await import("../../../src/render/draw_cache.ts");
+// no player skin: the record isn't read
+const _noCache = new DrawCache();
 const gl_materials = await import("../../../src/render/materials.ts");
 const { Entity } = await import("../../../src/sim/entity_types.ts");
 const { comAddPack } = await import("../../../src/fs/game_files.ts");
@@ -140,7 +143,7 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
   const { mod, hdr } = loadMdl(buildMdl(skinWithFullbright()));
   const e = new Entity();
   e.model = mod;
-  const material = gl_mesh.rGetAliasMaterial(hdr, e, true, null);
+  const material = gl_mesh.rGetAliasMaterial(hdr, e, true, null, _noCache);
   assertEqual(
     material instanceof gl_materials.AliasMaterial,
     true,
@@ -180,7 +183,13 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
   );
   const p = new Entity();
   p.model = plainMod;
-  const plainMaterial = gl_mesh.rGetAliasMaterial(plainHdr, p, true, null);
+  const plainMaterial = gl_mesh.rGetAliasMaterial(
+    plainHdr,
+    p,
+    true,
+    null,
+    _noCache,
+  );
   assertEqual(plainMaterial.fullbrightMap, null, "no fullbright map");
   assertEqual(
     plainMaterial.userData.aliasUniforms.uHasFullbright.value,
@@ -266,21 +275,38 @@ Deno.test("player skins and per-entity lerp materials carry the model skin mask"
     1,
     THREE.RGBAFormat,
   );
-  const player = gl_mesh.rGetAliasMaterial(hdr, e, true, translated);
+  const record = new DrawCache();
+  const player = gl_mesh.rGetAliasMaterial(hdr, e, true, translated, record);
   assertEqual(player.map, translated, "player map");
   assertEqual(player.fullbrightMap, mask, "player mask");
+  assertEqual(
+    gl_mesh.rGetAliasMaterial(hdr, e, true, translated, record),
+    player,
+    "kept in the entity's record",
+  );
+  // new colours: a new texture, so a new material
+  const recoloured = translated.clone();
+  const repainted = gl_mesh.rGetAliasMaterial(
+    hdr,
+    e,
+    true,
+    recoloured,
+    record,
+  );
+  assertEqual(repainted.map, recoloured, "the new colours");
+  assertEqual(record.playerMaterial, repainted, "in the record");
 
   const copied = player.clone();
   assertEqual(copied.fullbrightMap, mask, "copied mask");
   assertEqual(copied.lerpBlend, 1, "copied default blend");
 
   // r_lerpmodels: the per-entity material follows its base without recompiling
-  const base = gl_mesh.rGetAliasMaterial(hdr, e, true, null);
+  const base = gl_mesh.rGetAliasMaterial(hdr, e, true, null, _noCache);
   const plainBase = new gl_materials.AliasMaterial({
     map: translated,
     hasLighting: true,
   });
-  const l = new Entity();
+  const l = new DrawCache();
   const lerp = gl_mesh.rGetAliasLerpMaterial(l, base, 0.25);
   assertEqual(lerp.fullbrightMap, mask, "lerp mask");
   assertEqual(lerp.lerpBlend, 0.25, "lerp blend");
@@ -363,7 +389,8 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
   assertEqual(texture.image.data[9 * 4 + 3], 0, "index 255 is transparent");
   assertEqual(texture.image.data[8 * 4 + 3], 255, "other pixels are opaque");
   assertEqual(
-    gl_mesh.rGetAliasMaterial(holey.hdr, holey.e, true, null).alphaTest,
+    gl_mesh.rGetAliasMaterial(holey.hdr, holey.e, true, null, _noCache)
+      .alphaTest,
     0.666,
     "alpha test",
   );
@@ -376,7 +403,8 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
     "opaque without the flag",
   );
   assertEqual(
-    gl_mesh.rGetAliasMaterial(plain.hdr, plain.e, true, null).alphaTest,
+    gl_mesh.rGetAliasMaterial(plain.hdr, plain.e, true, null, _noCache)
+      .alphaTest,
     0,
     "no alpha test",
   );
@@ -385,8 +413,20 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
 Deno.test("r_lerpmodels materials follow their base alpha test", () => {
   const holey = load(types_mod.MF_HOLEY);
   const plain = load(0);
-  const holeyBase = gl_mesh.rGetAliasMaterial(holey.hdr, holey.e, true, null);
-  const plainBase = gl_mesh.rGetAliasMaterial(plain.hdr, plain.e, true, null);
+  const holeyBase = gl_mesh.rGetAliasMaterial(
+    holey.hdr,
+    holey.e,
+    true,
+    null,
+    _noCache,
+  );
+  const plainBase = gl_mesh.rGetAliasMaterial(
+    plain.hdr,
+    plain.e,
+    true,
+    null,
+    _noCache,
+  );
 
   // the Deno three shim has no Color.copy: stub it
   const colorProto = Object.getPrototypeOf(holeyBase.color);
@@ -396,7 +436,7 @@ Deno.test("r_lerpmodels materials follow their base alpha test", () => {
     return this;
   };
   try {
-    const e = new Entity();
+    const e = new DrawCache();
     assertEqual(
       gl_mesh.rGetAliasLerpMaterial(e, holeyBase, 0.5).alphaTest,
       0.666,
