@@ -108,6 +108,7 @@ import {
 } from "../../src/platform/deno/game_data.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { composeHeadless, type MenuPorts } from "./compose.ts";
+import { pageGame } from "../../src/host/page_server.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
 // realtime came out a rounding error short of 1/72 from being skipped (with
@@ -430,13 +431,7 @@ export async function headlessInit(
 
   comSetLooseFileBasePaths(looseDirs);
   const chosen = choice.choose();
-  // The page's host still runs the server until stage 4 PR 11
-  const game = chosen.server;
-  if (game === null) {
-    throw new Error(
-      "headless_init: " + chosen.manifest.name + " has no server",
-    );
-  }
+  const game = pageGame(chosen);
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
   modSetLoadClientAssets(false);

@@ -13,8 +13,6 @@ export const MENUPLYR_PIC = "gfx/menuplyr.lmp";
 /** The names the server uses: quakeGame.assets. */
 export const quakeAssets: GameAssets = {
   playerModel: PLAYER_MODEL,
-  landSound: "demon/dland2.wav",
-  splashSound: "misc/h2ohit1.wav",
 };
 
 /** The names the client and the renderer use: quakeClientGame.assets. */

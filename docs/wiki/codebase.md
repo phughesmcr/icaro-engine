@@ -24,11 +24,14 @@ replaced wiring by import with explicit calls, as
 app that runs the engine has a `compose.ts` (the page also `compose_worker.ts`) that calls the
 shared wiring in `src/wire/`. The net, storage, audio
 and host-hidden ports and the userdata and music drivers are installed there
-(`wireServerPorts` in `src/wire/server.ts`, then each port's `*Install`), the
+(`wireHostPorts` in `src/wire/host.ts`, then each port's `*Install`), the
 ports of `web_input` and `touch` by `wireInput` (`src/wire/client.ts`, on the page
 and the headless host), and the room server's `-condebug` log by
-`composeRoomConsoleLog`. `wireServerPorts` also gives the model cache its
-loaders and fills the records
+`composeRoomConsoleLog`. A realm with a server calls `wireServerPorts`
+(`src/wire/server.ts`); the page and the headless host call `wirePagePorts`
+(`src/wire/page.ts`), which puts `host/page_server.ts` where the server half
+goes and leaves the records' `sv` and `svs` null. `wireHostCalls`, in both,
+gives the model cache its loaders. `wireServerPorts` also fills the records
 (`progsDeps`, `edictDeps` and the like, each owned by the module that reads it)
 for the calls the VM and server modules make up into the host and the
 builtins. The same records hold the server's `sv` and `svs` for the code that
@@ -43,10 +46,10 @@ the client program's context-restored hook, and `wireClientCalls`
 `src/sim/model/alias.ts`), `ui/`'s drawing and
 screen (`csqcDraw`, `clientScreen`) and `fx/`'s scripted particles
 (`clientEffects`); tests that run client code import
-`tests/support/client_calls.ts`. Both `wireServerCalls` and `wireClientCalls`
+`tests/support/client_calls.ts`. Both `wireHostCalls` and `wireClientCalls`
 call `wireWorldCalls` (`src/wire/world.ts`), which fills `worldDeps`: what
-the world queries (`src/sim/world.ts`) and `svCheckVelocity` call in the VM that owns the world. CSQC's entities take the queries from
-`sim/` directly (`csqcWorldCalls`, `src/client/csqc/world_calls.ts`). The browser's other drivers (input,
+the world queries (`src/sim/world.ts`) and `svCheckVelocity` call in the VM that owns the world. CSQC's entities call the queries in
+`sim/` directly. The browser's other drivers (input,
 video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless
 host those of `web_input`, `touch`, `video` and `webxr`. The page's `compose.ts`
@@ -58,7 +61,7 @@ pages behind `?cfg.` and `r_showbboxes`' view of the local server (which
 The page installs the ports and drivers as the engine chunk loads
 (`composePagePorts`, called at the top of `engine_start.ts`), before
 `udMountPaks` reads them. A test or tool that needs a port or driver installs
-it, or calls `wireServerPorts` or `wireInput`. A game's HUD gives `touch` its
+it, or calls `wirePagePorts`, `wireServerPorts` or `wireInput`. A game's HUD gives `touch` its
 footprint as it starts (`touchSetFootprint`). `headlessInit` requires
 `menuPorts`: `joinMenuPorts` (`src/ui/menu/join.ts`) for a game that has the
 join menu, else `null`.
@@ -72,6 +75,16 @@ deno run --allow-read --allow-env --allow-run=deno tools/wiring_snapshot.ts | di
 It loads each root's imports, calls its compose and prints what the port and
 hook records then hold. It doesn't see state outside them, such as the net
 transports or the renderer.
+
+## Separate realms
+
+Stage 4 of the [migration plan](../design/structure-migration-plan.md) is done:
+single player's server runs in a Worker, as a hosted room's does, and there is
+no in-thread server. The page and the headless host load no `server/` file
+(`apps/web/tests/page_graph_test.js`), and `client/`, `ui/`, `fx/`, `render/` and
+`host/` may not import it (`tools/layer_graph.js`). The games' server modules
+import it; only the Worker and the room server load them. See
+[stage 4](../design/stage-4-separate-realms.md), whose PRs this follows.
 
 ## Split modules
 

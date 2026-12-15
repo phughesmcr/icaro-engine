@@ -37,7 +37,15 @@ import {
   vectorScale,
   vectorSubtract,
 } from "../../sim/mathlib.ts";
-import { sv_gravity } from "../../sim/phys_cvars.ts";
+import { sv_gravity, sv_maxvelocity } from "../../sim/phys_cvars.ts";
+import { svCheckVelocity } from "../../sim/check_velocity.ts";
+import {
+  svClearWorld,
+  svLinkEdict,
+  svMoveInto,
+  svPointContents,
+  svTouchLinks,
+} from "../../sim/world.ts";
 import { modForName, modPointInLeaf } from "../../sim/model/load.ts";
 import { modLeafPVS } from "../../sim/model/known.ts";
 import { SkelFrameState } from "../../sim/model/skeleton.ts";
@@ -92,7 +100,6 @@ import { cl } from "../session.ts";
 import { csqcSkelClear, csqcSkelEntityPose } from "./skeleton_object.ts";
 import { csqcSkinClear, csqcSkinOf } from "./skin.ts";
 import { csqcViewAdd } from "./view.ts";
-import { csqcWorldCalls } from "./world_calls.ts";
 
 /**
  * `renderflags` of `addentity`.
@@ -225,7 +232,7 @@ export function csqcEntsClear(): void {
 /** The world's areanodes, once the program's world edict is set */
 export function csqcEntsInit(): void {
   csqcEntsClear();
-  csqcWorldCalls.svClearWorld(csqcWorld);
+  svClearWorld(csqcWorld);
 }
 
 // scratch for the builtins (Golden Rule #4)
@@ -263,7 +270,7 @@ function pfMakevectors(): void {
 function pfSetorigin(): void {
   const e = csqcEdictParm(OFS_PARM0);
   vectorCopy(prGlobalVector(OFS_PARM1), e.v.origin);
-  csqcWorldCalls.svLinkEdict(csqcWorld, e, false);
+  svLinkEdict(csqcWorld, e, false);
 }
 
 // the entity's box, linked
@@ -274,7 +281,7 @@ function csqcSetBounds(e: Edict, mins: Float32Array, maxs: Float32Array): void {
   vectorCopy(mins, e.v.mins);
   vectorCopy(maxs, e.v.maxs);
   vectorSubtract(maxs, mins, e.v.size);
-  csqcWorldCalls.svLinkEdict(csqcWorld, e, false);
+  svLinkEdict(csqcWorld, e, false);
 }
 
 /**
@@ -307,7 +314,7 @@ function csqcSetModelIndex(e: Edict, index: number, nameOfs: number): void {
     vectorCopy(vec3Origin, e.v.maxs);
     vectorCopy(vec3Origin, e.v.size);
   }
-  csqcWorldCalls.svLinkEdict(csqcWorld, e, false);
+  svLinkEdict(csqcWorld, e, false);
 }
 
 /**
@@ -410,7 +417,7 @@ function pfCopyentity(): void {
   dst._intView.set(src._intView.subarray(0, dst._intView.length));
   dst.alpha = src.alpha;
   dst.sendinterval = src.sendinterval;
-  csqcWorldCalls.svLinkEdict(csqcWorld, dst, false);
+  svLinkEdict(csqcWorld, dst, false);
   prReturnEdict(dst);
 }
 
@@ -640,7 +647,7 @@ function pfFindbox(): void {
 function pfPointcontents(): void {
   prSetGlobalFloat(
     OFS_RETURN,
-    csqcWorldCalls.svPointContents(csqcWorld, prGlobalVector(OFS_PARM0)),
+    svPointContents(csqcWorld, prGlobalVector(OFS_PARM0)),
   );
 }
 
@@ -680,7 +687,7 @@ function pfTraceline(): void {
   csqcZeroNaN(v1);
   csqcZeroNaN(v2);
   csqcSetTraceGlobals(
-    csqcWorldCalls.svMoveInto(
+    svMoveInto(
       csqcWorld,
       v1,
       vec3Origin,
@@ -703,7 +710,7 @@ function pfTracebox(): void {
   csqcZeroNaN(v1);
   csqcZeroNaN(v2);
   csqcSetTraceGlobals(
-    csqcWorldCalls.svMoveInto(
+    svMoveInto(
       csqcWorld,
       v1,
       prGlobalVector(OFS_PARM1),
@@ -732,13 +739,13 @@ function pfTracetoss(): void {
   const gravity = (own !== 0 ? own : 1) * sv_gravity.value * 0.05;
   vectorCopy(ent.v.origin, scratchOrigin);
   vectorCopy(ent.v.velocity, scratchVelocity);
-  csqcWorldCalls.svCheckVelocity(ent);
+  svCheckVelocity(ent);
 
   for (let i = 0; i < 200; i++) {
     scratchVelocity[2] -= gravity;
     vectorScale(scratchVelocity, 0.05, scratchMove);
     vectorAdd(scratchOrigin, scratchMove, scratchEnd);
-    csqcWorldCalls.svMoveInto(
+    svMoveInto(
       csqcWorld,
       scratchOrigin,
       ent.v.mins,
@@ -755,10 +762,10 @@ function pfTracetoss(): void {
     ) break;
 
     const speed = vectorLength(scratchVelocity);
-    if (speed > csqcWorldCalls.sv_maxvelocity.value) {
+    if (speed > sv_maxvelocity.value) {
       vectorScale(
         scratchVelocity,
-        csqcWorldCalls.sv_maxvelocity.value / speed,
+        sv_maxvelocity.value / speed,
         scratchVelocity,
       );
     }
@@ -777,8 +784,8 @@ function pfTouchtriggers(): void {
     csqcEdictParm(OFS_PARM0) :
     prProgToEdict(prGlobalStruct().self)!;
   if (qcvm.prArgc > 1) vectorCopy(prGlobalVector(OFS_PARM1), e.v.origin);
-  csqcWorldCalls.svLinkEdict(csqcWorld, e, false);
-  csqcWorldCalls.svTouchLinks(csqcWorld, e);
+  svLinkEdict(csqcWorld, e, false);
+  svTouchLinks(csqcWorld, e);
 }
 
 /**

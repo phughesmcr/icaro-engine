@@ -99,6 +99,7 @@ const stubManifest = {
     checkextensionCvar: pr_checkextension,
   },
   commands: ["stub_game"],
+  physicsSounds: { landSound: null, splashSound: null },
 };
 
 const stub = {
@@ -111,7 +112,7 @@ const stub = {
       initProgsBuiltins: prInitProgsBuiltins,
       checkextensionCvar: pr_checkextension,
     },
-    assets: { playerModel: null, landSound: null, splashSound: null },
+    assets: { playerModel: null },
     roomRules: null,
     commands: { stub_game: () => {} },
   },

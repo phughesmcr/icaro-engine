@@ -39,8 +39,7 @@ import {
   vidXRInstall,
 } from "../../../src/platform/vid_state.ts";
 import { wireClient, wireInput } from "../../../src/wire/client.ts";
-import { svDebugServerView } from "../../../src/server/server_init.ts";
-import { wireServerPorts } from "../../../src/wire/server.ts";
+import { wirePagePorts } from "../../../src/wire/page.ts";
 import { clrGiveUp } from "../../../src/client/net/reconnect.ts";
 import { joinMenuPorts } from "../../../src/ui/menu/join.ts";
 import { userdataDriver } from "../../../src/platform/browser/userdata.ts";
@@ -76,7 +75,7 @@ import type { RegisteredGame } from "../../../src/game-api/game_module.ts";
  * game is chosen.
  */
 export function composePagePorts(): void {
-  wireServerPorts({
+  wirePagePorts({
     ...joinMenuPorts,
     giveUpReconnect: clrGiveUp,
     userdata: userdataDriver,
@@ -129,8 +128,6 @@ export function composePage(game: RegisteredGame | null) {
     rtcLobbyServerShutdown,
     autosave: clientAutosave,
   });
-  // The local server for r_showbboxes
-  browserRenderer.renderer.session.setDebugServer(svDebugServerView);
   // After wireClient's, in the order they run when a lost context comes back
   vidRegisterContextRestoredHook(rPostprocessContextRestored);
   vidRegisterContextRestoredHook(rGammaContextRestored);

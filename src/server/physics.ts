@@ -39,7 +39,7 @@ import {
   prNextEdict,
   prProgToEdict,
 } from "../vm/progs.ts";
-import type { GameModule } from "../game-api/game_module.ts";
+
 import { pr_checkextension } from "../vm/builtins/core.ts";
 import { edFindFieldOffset, prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
@@ -270,15 +270,6 @@ export function svFillMovevars(vars: Movevars): Movevars {
   vars.bunnyspeedcap = pm_bunnyspeedcap.value;
   vars.waterdrag = 0; // the server's QuakeC drags; only the client predicts it
   return vars;
-}
-
-/**
- * Gives sv_sound_watersplash and sv_sound_land the game's own samples, before
- * svInit registers them.
- */
-export function setPhysicsSoundDefaults(game: GameModule | null): void {
-  sv_sound_watersplash.string = game?.assets.splashSound ?? "";
-  sv_sound_land.string = game?.assets.landSound ?? "";
 }
 
 // Call targets tests stub to run the physics over hand-built edicts and hulls

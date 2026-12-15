@@ -4,7 +4,13 @@
 // them and its config saves them). phys_cvars.ts and rules_cvars.ts hold the
 // ones client code reads too.
 
+import { cvarFindVar, cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
+import {
+  sv_gameplayfix_maxvelocitylength,
+  sv_gravity,
+  sv_maxvelocity,
+} from "./phys_cvars.ts";
 
 export const sv_nostep = new Cvar("sv_nostep", "0");
 export const sv_friction = new Cvar("sv_friction", "4", false, true);
@@ -124,3 +130,59 @@ export const sv_autoload = new Cvar("sv_autoload", "2", true);
 // player at this machine (single-player, a room's host, the agent's headless
 // host) keeps id's powers. Not saved: every server starts with guests barred.
 export const sv_guestcheats = new Cvar("sv_guestcheats", "0");
+
+/**
+ * The defaults of sv_sound_watersplash and sv_sound_land are the game's
+ * (none in a game without them).
+ */
+export interface PhysicsSounds {
+  readonly landSound: string | null;
+  readonly splashSound: string | null;
+}
+
+/** sv_sound_watersplash's and sv_sound_land's values, before a config's */
+export function setPhysicsSoundDefaults(sounds: PhysicsSounds | null): void {
+  sv_sound_watersplash.string = sounds?.splashSound ?? "";
+  sv_sound_land.string = sounds?.landSound ?? "";
+}
+
+/**
+ * SV_Init's cvars, in its order, the sounds with the game's defaults: svInit
+ * registers them, and so does a page.
+ * @see WinQuake/sv_main.c SV_Init
+ */
+export function registerServerCvars(sounds: PhysicsSounds | null): void {
+  cvarRegisterVariable(sv_maxvelocity);
+  cvarRegisterVariable(sv_gravity);
+  cvarRegisterVariable(sv_friction);
+  cvarRegisterVariable(sv_edgefriction);
+  cvarRegisterVariable(sv_stopspeed);
+  cvarRegisterVariable(sv_maxspeed);
+  cvarRegisterVariable(sv_accelerate);
+  cvarRegisterVariable(sv_waterfriction);
+  cvarRegisterVariable(sv_predict_waterdrag);
+  cvarRegisterVariable(sv_idealpitchscale);
+  cvarRegisterVariable(sv_aim);
+  cvarRegisterVariable(sv_antilag);
+  cvarRegisterVariable(sv_nostep);
+  cvarRegisterVariable(sv_altnoclip); // johnfitz
+  cvarRegisterVariable(sv_freezenonclients);
+  cvarRegisterVariable(sv_gameplayfix_spawnbeforethinks);
+  cvarRegisterVariable(sv_gameplayfix_bouncedownslopes);
+  cvarRegisterVariable(sv_gameplayfix_maxvelocitylength);
+  cvarRegisterVariable(sv_gameplayfix_elevators);
+  cvarRegisterVariable(sv_gameplayfix_entityground);
+  cvarRegisterVariable(sv_gameplayfix_creasevelocity);
+  cvarRegisterVariable(pm_bunnyspeedcap);
+  cvarRegisterVariable(sv_gameplayfix_tosssplash);
+  setPhysicsSoundDefaults(sounds);
+  cvarRegisterVariable(sv_sound_watersplash);
+  cvarRegisterVariable(sv_sound_land);
+}
+
+/** The cvars the server's command registrar adds (svInitCommands). */
+export function registerServerCommandCvars(): void {
+  if (cvarFindVar(sv_guestcheats.name) !== null) return;
+  cvarRegisterVariable(sv_guestcheats);
+  cvarRegisterVariable(sv_autoload);
+}

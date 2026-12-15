@@ -1,6 +1,6 @@
 // Origin: Icaro
-// The agent's state hash, in two parts: the server's state, hashed where the
-// server runs (a probe, with a Worker), and the client's stats.
+// The agent's state hash, taken in the server's Worker (the stateHash probe):
+// the server's state and the client's stats.
 
 import { sv } from "../../../src/server/state.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";

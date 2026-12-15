@@ -45,7 +45,7 @@ a fork, is a folder in `src/games/`, registered in both lists:
 `registerPlayableGames` (`src/games/client_registry.ts`), which also passes its
 `agent_game.ts`. Its `manifest.ts`
 names it and holds what the page needs (protocol id, `default.cfg`, the names of
-its console commands); its `game.ts` is the server half, with each command's
+its console commands, the landing and splash sounds); its `game.ts` is the server half, with each command's
 handler; `client.ts` is the client half.
 
 With either, a game uses Quake's formats: maps (`.bsp`), game logic in QuakeC

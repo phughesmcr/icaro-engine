@@ -46,7 +46,10 @@ export function localServerInstall(deps: LocalServerDeps): void {
   Object.assign(localServerDeps, deps);
 }
 
-/** The server on this thread, read from localServerDeps. */
+/**
+ * The server on this thread, read from localServerDeps. A page has none: with
+ * no Worker either, it reads as an idle single-player host.
+ */
 const inThreadServer: LocalServer = {
   get active() {
     const sv = localServerDeps.sv;
@@ -58,11 +61,11 @@ const inThreadServer: LocalServer = {
   },
   get maxClients() {
     const svs = localServerDeps.svs;
-    return svs !== null ? svs.maxclients : 0;
+    return svs !== null ? svs.maxclients : 1;
   },
   get maxClientsLimit() {
     const svs = localServerDeps.svs;
-    return svs !== null ? svs.maxclientslimit : 0;
+    return svs !== null ? svs.maxclientslimit : 4;
   },
   get spawnCount() {
     const svs = localServerDeps.svs;
