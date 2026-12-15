@@ -339,12 +339,21 @@ gives only its emit effect.
 `ICAP_OPT_PUSHSTOP` tells prediction where a lift or a door stops, and the
 server always sets it. `msec` is the time, from 1 to 32767 ms, that a
 `MOVETYPE_PUSH` entity with a velocity has left before its think: as far as
-`SV_Physics_Pusher` moves it before the progs can stop or turn it. `0x0008`
-lists every such entity in the datagram; with the bit set, a brush entity it
-doesn't list, or a datagram without it, doesn't move. The client extrapolates a
-mover no further than that time, inside its 500 ms and 48-unit bounds, so the
-player no longer rides past a lift's top until the next snapshot. A client
-without the bit, or a demo on another protocol, extrapolates as before. Each
+`SV_Physics_Pusher` moves it before the progs can stop or turn it. 32767
+(`PUSHSTOP_UNCAPPED`) is a pusher whose last think left it moving, as it was
+moving before: a rerelease `func_bob` thinks every 50 ms, and a train that turns
+at a corner without a wait goes straight on. Its think needn't stop it, so it
+has no cap. A lift, a door, or id1's train stops at its think, and id1's
+`train_next` starts from still at one, so they keep theirs. `0x0008` lists
+every such entity in the datagram; with the bit set, a brush entity that some
+datagram since the hello has listed (a pusher) doesn't move when it isn't
+listed, or in a datagram without it. One never listed isn't told about and is
+extrapolated as before: a pusher moved by `setorigin` with no velocity
+(hipnotic's `func_movewall`), or a `SOLID_BSP` entity that flies or noclips. The
+client extrapolates a mover no further than its stop, inside its 500 ms and
+48-unit bounds, so the player no longer rides past a lift's top until the next
+snapshot. A client without the bit, or a demo on another protocol,
+extrapolates as before. Each
 datagram sends the whole state, so a lost one costs nothing; an entry that
 doesn't fit is left out and reads as still, which lags rather than overshoots.
 

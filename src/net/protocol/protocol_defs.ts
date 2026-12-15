@@ -539,11 +539,17 @@ export const ICARO_EXT_PACKET = 0x0007;
 // ICARO_EXT_PUSHSTOP, with ICAP_OPT_PUSHSTOP: [short entnum] [short msec]
 // pairs, one for every MOVETYPE_PUSH entity sent that has a velocity and
 // nextthink > ltime: msec is nextthink - ltime, the time SV_Physics_Pusher
-// moves it before its think, at least 1 and at most 32767. The whole state,
-// like ICARO_EXT_ENTSCALE: written before svc_packetentities, and a brush
-// entity it doesn't list, or a datagram without it, doesn't move. Client
-// prediction carries a lift or door no further than this.
+// moves it before its think, at least 1 and at most 32767. PUSHSTOP_UNCAPPED
+// (32767) is a pusher that kept moving through its last think (a func_bob):
+// its think needn't stop it. The whole state, like ICARO_EXT_ENTSCALE:
+// written before svc_packetentities. A brush entity a datagram has listed
+// since the hello and doesn't list now, or lists in none since, doesn't
+// move; one never listed (a brush moved by setorigin, or a NOCLIP or FLY
+// one) isn't told about. Client prediction carries a lift or door no
+// further than this.
 export const ICARO_EXT_PUSHSTOP = 0x0008;
+/** ICARO_EXT_PUSHSTOP's msec for a pusher its think doesn't stop */
+export const PUSHSTOP_UNCAPPED = 0x7fff;
 /** The longest packet: a QC temp string, with its NUL, is 1024 (PR 25) */
 export const ICARO_PACKET_MAX = 1023;
 /** The packets a client may send a second, and how many at once (PR 25) */

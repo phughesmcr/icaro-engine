@@ -1767,6 +1767,22 @@ Deno.test("without ICAP_OPT_PUSHSTOP a lift is moved on as before", () => {
   });
 });
 
+Deno.test("a brush never listed, and a pusher whose think doesn't stop it, are moved on as before", () => {
+  // a brush moved by setorigin (hipnotic's func_movewall), which the server
+  // never lists, and a func_bob that thinks every 50 ms (PUSHSTOP_UNCAPPED)
+  for (const [first, second] of [[[], []], [[[2, 70]], [[2, 0x7fff]]]]) {
+    withBrush(brushModel(2, 24), pit, () => {
+      withPushStop(true, (stops) => {
+        stops(1, first);
+        brushMessage(1, 1, onLift(0), [0, 0, 0]);
+        stops(1.05, second);
+        brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
+        assertNear(idleThree()[2], onLift(9.2)[2], 0.1, String(second));
+      });
+    });
+  }
+});
+
 Deno.test("a train capped at its corner is predicted on from the next snapshot", () => {
   // it stops for the rest of the server frame its think runs in, then goes on
   // up at 100 u/s: the capped prediction is 2.2 units behind, once

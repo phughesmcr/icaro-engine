@@ -50,6 +50,7 @@ import {
   PF_TELEPORT,
   PF_VELOCITY1,
   PF_WEAPONFRAME,
+  PUSHSTOP_UNCAPPED,
   svc_icaro_ext,
   svc_playerinfo,
 } from "../net/protocol/protocol_defs.ts";
@@ -308,11 +309,44 @@ const svPushMsec = new Uint16Array(MAX_EDICTS);
 
 let svPushCount = 0;
 
+// Per edict: its last think left it moving as it was moving before, and the
+// freetime of the edict that did, so a reused slot starts unmarked
+const svPushThroughThink = new Uint8Array(MAX_EDICTS);
+const svPushThroughFreetime = new Float64Array(MAX_EDICTS);
+
+/**
+ * Notes a pusher's think, which SV_Physics_Pusher runs where it stops moving
+ * it (svPhysicsPusher). One that moved before it and moves after it (a
+ * rerelease func_bob, a train that turns at a corner with no wait) keeps
+ * moving through its thinks, so svAddPushStop sends it uncapped. One that
+ * stops at its think (a lift, a door, id1's train at a corner), or starts
+ * from still at one (id1's train_next), keeps the stop.
+ */
+export function svNotePusherThink(ent: Edict, movedBefore: boolean): void {
+  const v = ent.v.velocity;
+  const moves = v[0] !== 0 || v[1] !== 0 || v[2] !== 0;
+  const num = ent.index;
+  if (num < 0 || num >= MAX_EDICTS) {
+    return;
+  }
+  svPushThroughThink[num] = movedBefore && moves ? 1 : 0;
+  svPushThroughFreetime[num] = ent.freetime;
+}
+
+/** Whether ent's last think left it moving on (svNotePusherThink) */
+export function svPusherMovesOn(ent: Edict): boolean {
+  const num = ent.index;
+  return num >= 0 && num < MAX_EDICTS && svPushThroughThink[num] !== 0 &&
+    svPushThroughFreetime[num] === ent.freetime;
+}
+
 /**
  * Not in C: a moving pusher's time left before its think, which is as far as
  * SV_Physics_Pusher moves it (movetime stops at nextthink - ltime), so that
  * prediction doesn't carry a lift past where it stops (ICARO_EXT_PUSHSTOP).
  * A still brush, or one with no think ahead, which doesn't move, isn't sent.
+ * One that has kept moving through its last think is sent as
+ * PUSHSTOP_UNCAPPED (svNotePusherThink).
  * @see WinQuake/sv_phys.c SV_Physics_Pusher
  */
 function svAddPushStop(ent: Edict, num: number): void {
@@ -327,9 +361,16 @@ function svAddPushStop(ent: Edict, num: number): void {
   if (!(left > 0)) {
     return;
   }
-  const msec = Math.round(left * 1000);
+  let msec = Math.round(left * 1000);
+  if (svPusherMovesOn(ent)) {
+    msec = PUSHSTOP_UNCAPPED;
+  }
   svPushNums[svPushCount] = num;
-  svPushMsec[svPushCount] = msec < 1 ? 1 : msec > 0x7fff ? 0x7fff : msec;
+  svPushMsec[svPushCount] = msec < 1 ?
+    1 :
+    msec > PUSHSTOP_UNCAPPED ?
+    PUSHSTOP_UNCAPPED :
+    msec;
   svPushCount++;
 }
 

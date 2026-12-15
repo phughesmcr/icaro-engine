@@ -10,6 +10,7 @@ import {
   ICAP_OPT_PUSHSTOP,
   PE_ENT_MASK,
   PROTOCOL_ICARO,
+  PUSHSTOP_UNCAPPED,
 } from "../../../net/protocol/protocol_defs.ts";
 import { clIcaro } from "./state.ts";
 import { cl } from "../../session.ts";
@@ -162,10 +163,13 @@ export function clParseStaticScale() {
 
 // Pusher stops under PROTOCOL_ICARO (ICARO_EXT_PUSHSTOP): for the latest
 // datagram, the server time each moving pusher it lists stops moving at (its
-// time plus the msec sent), 0 for none, and the datagram's time, at which a
-// pusher it doesn't list is still. clFindMovers caps lift prediction with them
+// time plus the msec sent; Infinity for PUSHSTOP_UNCAPPED), 0 for none, and
+// the datagram's time, at which a pusher it doesn't list is still. A pusher is
+// one some datagram has listed since the hello (clPushKnown); another brush
+// entity isn't told about. clFindMovers caps lift prediction with them
 // (prediction.ts).
 const clPushstop = new Float64Array(MAX_EDICTS);
+const clPushKnown = new Uint8Array(MAX_EDICTS);
 const clPushstopNums = new Uint16Array(MAX_EDICTS);
 let clPushstopCount = 0;
 let clPushstopMsgtime = -1; // -1: no datagram since the hello
@@ -175,13 +179,19 @@ export function clSetPushstopFresh(fresh: boolean): void {
   clPushstopFresh = fresh;
 }
 
-/** Forgets the stops, for a datagram at msgtime that listed none (-1: none) */
+/**
+ * Forgets the stops, for a datagram at msgtime that listed none (-1: none,
+ * at the hello, which forgets which entities are pushers too)
+ */
 export function clResetPushStop(msgtime: number) {
   for (let i = 0; i < clPushstopCount; i++) {
     clPushstop[clPushstopNums[i]] = 0;
   }
   clPushstopCount = 0;
   clPushstopMsgtime = msgtime;
+  if (msgtime < 0) {
+    clPushKnown.fill(0);
+  }
 }
 
 /** ICARO_EXT_PUSHSTOP: [short entnum] [short msec] pairs, the whole state */
@@ -198,16 +208,20 @@ export function clParsePushStop(length: number) {
     if (clPushstop[num] === 0) {
       clPushstopNums[clPushstopCount++] = num;
     }
-    clPushstop[num] = time + msec / 1000;
+    clPushstop[num] = msec === PUSHSTOP_UNCAPPED ?
+      Infinity :
+      time + msec / 1000;
+    clPushKnown[num] = 1;
   }
   clPushstopFresh = true;
 }
 
 /**
  * The server time a brush entity stops moving at, from the latest datagram:
- * that datagram's time for one it didn't list. -1 when the server doesn't
- * send ICARO_EXT_PUSHSTOP (another protocol, or an older Icaro server or
- * demo), or no datagram has come since the hello.
+ * that datagram's time for a pusher it didn't list, Infinity for one whose
+ * think doesn't stop it. -1 when the server doesn't send ICARO_EXT_PUSHSTOP
+ * (another protocol, or an older Icaro server or demo), no datagram has come
+ * since the hello, or no datagram since has listed it (it isn't a pusher).
  */
 export function clPusherStopTime(num: number): number {
   if (
@@ -216,6 +230,9 @@ export function clPusherStopTime(num: number): number {
   ) {
     return -1;
   }
-  const stop = num < MAX_EDICTS ? clPushstop[num] : 0;
+  if (num >= MAX_EDICTS || clPushKnown[num] === 0) {
+    return -1;
+  }
+  const stop = clPushstop[num];
   return stop > 0 ? stop : clPushstopMsgtime;
 }

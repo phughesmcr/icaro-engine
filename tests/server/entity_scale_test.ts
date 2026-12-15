@@ -59,6 +59,7 @@ const { prSetStringsData } = await import("../../src/vm/progs.ts");
 const { Client, sv, svs } = await import("../../src/server/state.ts");
 const {
   svEntScale,
+  svNotePusherThink,
   svWriteEntitiesToClient,
   svWritePlayersToClient,
   svWriteStaticEffects,
@@ -520,7 +521,8 @@ Deno.test("particle effect fields reach the client with the entities", () => {
 Deno.test("ICARO_EXT_PUSHSTOP sends each moving pusher's time to its think, and the client stops it there", () => {
   withServer(() => {
     const MOVETYPE_PUSH = 7;
-    const msg = writeEntities([0, 0, 0, 0], 0, (edicts) => {
+    let bobber = null;
+    const msg = writeEntities([0, 0, 0, 0, 0, 0], 0, (edicts) => {
       // a lift 250 ms from the top
       edicts[2].v.movetype = MOVETYPE_PUSH;
       edicts[2].v.velocity.set([0, 0, 100]);
@@ -540,6 +542,19 @@ Deno.test("ICARO_EXT_PUSHSTOP sends each moving pusher's time to its think, and 
       edicts[5].v.velocity.set([100, 0, 0]);
       edicts[5].v.ltime = 5;
       edicts[5].v.nextthink = 6;
+      // a bobber whose last think kept it moving: uncapped
+      edicts[6].v.movetype = MOVETYPE_PUSH;
+      edicts[6].v.velocity.set([0, 0, 40]);
+      edicts[6].v.ltime = 5;
+      edicts[6].v.nextthink = 5.05;
+      svNotePusherThink(edicts[6], true);
+      bobber = edicts[6];
+      // a train that started from still at its think: its stop is kept
+      edicts[7].v.movetype = MOVETYPE_PUSH;
+      edicts[7].v.velocity.set([100, 0, 0]);
+      edicts[7].v.ltime = 5;
+      edicts[7].v.nextthink = 5.5;
+      svNotePusherThink(edicts[7], false);
     });
     const datagram = (seq) => (m) => {
       cls.signon = SIGNONS;
@@ -549,24 +564,27 @@ Deno.test("ICARO_EXT_PUSHSTOP sends each moving pusher's time to its think, and 
       copyInto(m, msg);
     };
     const left = () =>
-      [2, 3, 4, 5].map((e) => {
+      [2, 3, 4, 5, 6, 7].map((e) => {
         const stop = clPusherStopTime(e);
+        if (stop === Infinity) return "on";
         return stop < 0 ? "-" : Math.round((stop - cl.mtime[0]) * 1000);
       }).join(" ");
 
+    // only the pushers listed are known; the rest aren't told about
     clientParse([ICAP_OPT_PUSHSTOP], datagram(5), () => {
-      assertEqual(left(), "250 0 0 0", "msec to the stop, by entity");
+      assertEqual(left(), "250 - - - on 500", "msec to the stop, by entity");
     });
-    // a datagram without the message: nothing moves
+    // a datagram without the message: the known pushers don't move
     clientParse([ICAP_OPT_PUSHSTOP], datagram(5), () => {});
     clientParse([ICAP_OPT_PUSHSTOP], (m) => {
       cls.signon = SIGNONS;
       writeEmptyPacket(m, 6);
-    }, () => assertEqual(left(), "0 0 0 0", "reset"));
+    }, () => assertEqual(left(), "0 - - - 0 0", "reset"));
     // without the capability it is skipped over, and nothing is known
     clientParse([], datagram(7), () => {
-      assertEqual(left(), "- - - -", "skipped");
+      assertEqual(left(), "- - - - - -", "skipped");
     });
+    svNotePusherThink(bobber, false); // unmark it for the other tests
   });
 });
 

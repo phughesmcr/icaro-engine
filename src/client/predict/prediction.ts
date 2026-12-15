@@ -994,6 +994,8 @@ function clFindMovers() {
     const stop = clPusherStopTime(pent.info);
     if (stop >= 0) {
       const left = (stop - _validTime) * 1000;
+      // a stop is never before its datagram, which _validTime is; the guard
+      // keeps a negative limit from moving it backwards
       limit = Math.min(limit, left > 0 ? left : 0);
     }
     _moverLimit[_moverCount] = limit;
