@@ -42,7 +42,8 @@ const SEED = 1000;
 function spawnAtDoors(bsp, speed, angle) {
   const set = (entity, name, value) =>
     entity.replace(new RegExp('\\s*"' + name + '"\\s+"[^"]*"'), "")
-      .replace("{", '{\n"' + name + '" "' + value + '"');
+      // the entity's opening brace (mapEntities starts each with it)
+      .replace(/^\{/, '{\n"' + name + '" "' + value + '"');
   const kept = mapEntities(bsp).filter((e) => {
     const name = key(e, "classname") ?? "";
     return !name.startsWith("info_player") && !name.startsWith("monster_");
@@ -69,7 +70,8 @@ function spawnAtDoors(bsp, speed, angle) {
 function spawnOnTrain(bsp, speed, wait) {
   const set = (entity, name, value) =>
     entity.replace(new RegExp('\\s*"' + name + '"\\s+"[^"]*"'), "")
-      .replace("{", '{\n"' + name + '" "' + value + '"');
+      // the entity's opening brace (mapEntities starts each with it)
+      .replace(/^\{/, '{\n"' + name + '" "' + value + '"');
   const entities = mapEntities(bsp);
   const train = entities.find((e) => key(e, "model") === "*16");
   const start = entities.find((e) => key(e, "targetname") === "p3_1");
