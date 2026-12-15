@@ -302,8 +302,8 @@ Deno.test("worldDescBuild numbers each texture the rows name, first named first"
     surface({ texinfo: tex(door), polys: null }), // no vertices, a texture
   ]);
   const box = {
-    name: "maps/b_box.bsp",
     ...model([surface({ texinfo: tex(wall) })]),
+    name: "maps/b_box.bsp",
   };
   const desc = worldDescBuild(m, [box as unknown as Model]);
   assertEquals(desc.numMaterials, 2);
