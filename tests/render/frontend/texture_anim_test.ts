@@ -20,8 +20,8 @@ function cycle(name: string, n: number, first: number): Texture[] {
     animTotal: n,
     animMin: i,
     animMax: i + 1,
-    animNext: null as Texture | null,
-    alternateAnims: null as Texture | null,
+    animNext: null as unknown,
+    alternateAnims: null as unknown,
   }));
   for (let i = 0; i < n; i++) frames[i].animNext = frames[(i + 1) % n];
   return frames as unknown as Texture[];
