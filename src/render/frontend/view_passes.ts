@@ -16,6 +16,7 @@ import { CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { fxStep } from "../../fx/particles.ts";
+import { aliasLightFill } from "./alias_light.ts";
 import type { BrushFillState } from "./brush_entity.ts";
 import { coronasFill } from "./coronas.ts";
 import { debugViewFill } from "./debug_view.ts";
@@ -90,12 +91,9 @@ function drawSkyRoom(
   try {
     viewSetup(scene, state, frame);
     worldFill(scene, state, frame, world);
-    instancesFillEntities(
-      scene.tables.instances,
-      frame,
-      world.worldmodel,
-      state,
-    );
+    const { instances } = scene.tables;
+    instancesFillEntities(instances, frame, world.worldmodel, state);
+    aliasLightFill(instances, frame, world);
     scene.draw("skyroom");
     skyroomPass.frame = state.rFrameCount;
     vectorCopy(rOrigin, skyroomPass.eye);
@@ -192,5 +190,7 @@ export function viewPassesDraw(
       skyroomPass.frame === -1 ? null : skyroomPass.eye,
     );
   }
+  // after the step: an effect it runs may start a light
+  aliasLightFill(instances, frame, world);
   scene.draw("view");
 }

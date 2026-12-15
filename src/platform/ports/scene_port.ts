@@ -76,7 +76,8 @@ export const INSTANCE_DECAL = 16;
  * (the weapon and the mirror's body). The front-end fills it each pass, in
  * draw order: alias and brush entities in visedict order, then sprites, then
  * the viewmodels, then the mirror's body. Stage 6 PR 4a: the columns the
- * backend reads so far. Skins, lighting, alpha and bones come later.
+ * backend reads so far, and alpha and frame, which it reads from the entity
+ * until the rest of its draw moves to the rows. Bones come later.
  */
 export interface InstanceTable {
   count: number;
@@ -99,6 +100,10 @@ export interface InstanceTable {
   readonly origin: Float32Array;
   readonly angles: Float32Array; // 3 per row
   readonly scale: Float32Array; // ENTSCALE_DECODE
+  /** Every kind: the entity's alpha byte, encoded (ENTALPHA_*). */
+  readonly alpha: Uint8Array;
+  /** Every kind: the entity's frame. A brush's alternate textures go by it. */
+  readonly frame: Int32Array;
   readonly pose1: Int32Array; // alias
   readonly pose2: Int32Array; // alias
   /**
@@ -106,6 +111,22 @@ export interface InstanceTable {
    * the shadow lerps its vertices on the CPU in doubles, as it did before.
    */
   readonly blend: Float64Array;
+  /**
+   * Alias: the shadedots row (anorm_dots.h: the entity's yaw in sixteenths of a
+   * turn), or -1 for a model drawn with no light (no world). The backend only
+   * asks whether there is one: its shader works the dots out.
+   */
+  readonly shadedots: Int32Array;
+  /**
+   * Alias, 3 per row: QuakeSpasm's lightcolor, what the shadedots are
+   * multiplied by. Deviation from the contract's Float32Array `light`: it is
+   * worked out in doubles.
+   */
+  readonly shade: Float64Array;
+  /** Alias, 3 per row: the direction the light is taken to come from. */
+  readonly shadeVector: Float32Array;
+  /** Alias, 3 per row: lightspot, the floor the shadow is drawn on. */
+  readonly shadowSpot: Float32Array;
   readonly right: Float32Array; // sprite, 3 per row
   readonly up: Float32Array; // sprite, 3 per row
   /** Sprite: the frame's left, right, up and down edges, unscaled. */

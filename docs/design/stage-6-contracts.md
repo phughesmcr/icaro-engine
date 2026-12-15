@@ -633,6 +633,12 @@ lightmap page's constants, `XR_MAX_VIEWS` and `POSEVERT_MISSING` to
 read the front-end's `rOrigin` and vectors, and `inLiquid` replaces `contents`,
 so the screen warp needs no `CONTENTS_*`.
 
+Second, the alias models' light: `frontend/alias_light.ts` `aliasLightFill` lights
+the alias rows last before each `draw`, after `fxStep`, whose effects may start a
+light. The rows hold it as `shade` (in doubles, for the contract's `light`),
+`shadedots` (-1 for unlit), `shadeVector` and `shadowSpot`, and every row holds its
+entity's `alpha` byte and `frame`.
+
 ### Where each effect lives
 
 | Effect                 | Front-end writes                                   | Backend does                                         |

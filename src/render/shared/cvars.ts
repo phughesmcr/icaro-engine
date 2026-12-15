@@ -42,12 +42,34 @@ export const cl_gun_z: CvarDesc = {
  * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
  * above GLQuake's 128-sample clamp survives, and doubles them in the world
  * shader (frontend/lightmap.ts, lightmap.ts). gl_overbright_models doubles alias model light
- * (scene_passes.ts rSetupAliasLighting, mesh.ts). Both default to 1 and are
+ * (frontend/alias_light.ts rSetupAliasLighting, mesh.ts). Both default to 1 and are
  * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
  * gl_overbright_models and always overbrights the world.
  */
 export const gl_overbright: CvarDesc = {
   name: "gl_overbright",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
+/** FitzQuake's gl_overbright_models (gl_overbright has the doc for both). */
+export const gl_overbright_models: CvarDesc = {
+  name: "gl_overbright_models",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
+/**
+ * 0 lights the palette's fullbright colours (224 up) like any other, drops
+ * external glow images and turns off the flames' full light. 1 by default and
+ * archived, as in QuakeSpasm and Ironwail.
+ *
+ * @see QuakeSpasm Quake/gl_rmain.c gl_fullbrights
+ */
+export const gl_fullbrights: CvarDesc = {
+  name: "gl_fullbrights",
   string: "1",
   value: 1,
   archive: true,

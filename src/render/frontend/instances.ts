@@ -4,8 +4,8 @@
 // drawn; they decide which entities are drawn, cull and light the brush
 // entities (brush_entity.ts), work out the alias lerp and the sprite frame
 // and axes, give each entity its render key, and write one row per entity.
-// The backend draws the rows. Until the skins, lighting and alpha move, it
-// also reads the row's entity (instanceEntity) for those.
+// alias_light.ts then lights the alias rows. The backend draws the rows. Until
+// the skins and alpha move, it also reads the row's entity (instanceEntity) for those.
 
 import {
   INSTANCE_ALIAS,
@@ -514,9 +514,12 @@ function beginRow(
   t.firstSurface[row] = 0;
   t.surfaceCount[row] = 0;
   t.scale[row] = entScaleDecode(e.scale);
+  t.alpha[row] = e.alpha;
+  t.frame[row] = e.frame;
   t.pose1[row] = 0;
   t.pose2[row] = 0;
   t.blend[row] = 1;
+  t.shadedots[row] = -1; // aliasLightFill lights it
   return row;
 }
 

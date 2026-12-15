@@ -295,7 +295,6 @@ const _aliasRZ = new THREE.Matrix4();
 const _aliasRY = new THREE.Matrix4();
 const _aliasRX = new THREE.Matrix4();
 const _eyesOffset = new THREE.Vector3();
-const _aliasShadeVec = new Float32Array(3);
 
 /**
  * Deliberate deviation, from Ironwail (gl_screen.c, after Qrack): above a 90
@@ -369,8 +368,8 @@ export function glAliasLight(l: number, overbright = false): number {
 /**
  * Row `row` of the instance table, which the front-end wrote for `entity`
  * (render/frontend/instances.ts: the lerp, the transform, the scale, the
- * mesh and the gun flag). The skin and the lighting still come from the
- * entity and the caller.
+ * mesh and the gun flag; alias_light.ts: the light). The skin still comes
+ * from the entity.
  * @see QuakeSpasm Quake/r_alias.c R_DrawAliasModel
  */
 export function rDrawAliasModel(
@@ -378,9 +377,6 @@ export function rDrawAliasModel(
   paliashdr: RenderAliasHeader | null,
   t: InstanceTable,
   row: number,
-  shadedots: readonly number[] | null,
-  shadecolor: ArrayLike<number> | undefined,
-  shadevector: Float32Array | null = null,
 ): AliasMesh | null {
   if (!paliashdr || (!paliashdr.posedata && !paliashdr.md5)) {
     return null;
@@ -390,7 +386,7 @@ export function rDrawAliasModel(
   const pose1 = t.pose1[row];
   const o3 = row * 3;
   const cache = drawCache(t.key[row]);
-  const hasLighting = shadedots != null && shadecolor !== undefined;
+  const hasLighting = t.shadedots[row] >= 0;
 
   // A skeletal model (an MD5 replacement, an IQM) is skinned on the GPU from
   // one shared bind-pose mesh; an .mdl has a template per pose
@@ -475,23 +471,10 @@ export function rDrawAliasModel(
   }
 
   // Compute GPU lighting uniforms in O(1) — no CPU vertex loop or VBO upload
-  const shadeR = hasLighting ? shadecolor[0] : 1;
-  const shadeG = hasLighting ? shadecolor[1] : 1;
-  const shadeB = hasLighting ? shadecolor[2] : 1;
+  const shadeR = hasLighting ? t.shade[o3] : 1;
+  const shadeG = hasLighting ? t.shade[o3 + 1] : 1;
+  const shadeB = hasLighting ? t.shade[o3 + 2] : 1;
   const overbright = gl_overbright_models.value !== 0;
-
-  let sv = shadevector;
-  if (sv === null || sv === undefined) {
-    const an = (entity && entity.angles ? entity.angles[1] : 0) * _DEG2RAD;
-    const x = Math.cos(-an);
-    const y = Math.sin(-an);
-    const z = 1;
-    const len = Math.sqrt(x * x + y * y + z * z);
-    _aliasShadeVec[0] = x / len;
-    _aliasShadeVec[1] = y / len;
-    _aliasShadeVec[2] = z / len;
-    sv = _aliasShadeVec;
-  }
 
   // The player's or the CSQC program's colours, as the front-end chose them
   // (frontend/player_skin.ts), then a program's image over either once it
@@ -541,9 +524,9 @@ export function rDrawAliasModel(
     shadeR,
     shadeG,
     shadeB,
-    sv[0],
-    sv[1],
-    sv[2],
+    t.shadeVector[o3],
+    t.shadeVector[o3 + 1],
+    t.shadeVector[o3 + 2],
     overbright,
     hasLighting,
   );
@@ -642,15 +625,13 @@ const _shadowRX = new THREE.Matrix4();
 
 // Row `row` of the instance table is what the front-end worked out for this
 // entity this pass (QS's lerpdata): GL_DrawAliasShadow lerps the pose and the
-// transform as the model does.
+// transform as the model does, and its light spot and shade vector place it.
 /** @see QuakeSpasm Quake/r_alias.c GL_DrawAliasShadow */
 export function glDrawAliasShadow(
   entity: RenderEntity,
   paliashdr: RenderAliasHeader | null,
   t: InstanceTable,
   row: number,
-  lightspot: ArrayLike<number>,
-  shadevector: ArrayLike<number>,
 ): QuakeObject3D<THREE.Mesh> | null {
   if (
     paliashdr == null || (paliashdr.posedata == null && paliashdr.md5 == null)
@@ -667,7 +648,7 @@ export function glDrawAliasShadow(
   if (template1 == null) return null;
   const cache = drawCache(t.key[row]);
 
-  const lheight = entity.origin[2] - lightspot[2];
+  const lheight = entity.origin[2] - t.shadowSpot[o3 + 2];
   const height = -lheight + 1.0;
 
   // Get or create shadow geometry for this entity
@@ -699,6 +680,8 @@ export function glDrawAliasShadow(
   const srcPos = template.posAttr.array;
   const srcPos1 = template1.posAttr.array;
   const blend = t.blend[row];
+  const shadeX = t.shadeVector[o3];
+  const shadeY = t.shadeVector[o3 + 1];
   for (let i = 0; i < template.vertexCount; i++) {
     // pose1 + ( pose2 - pose1 ) * blend; pose2 itself when not lerping
     const px = srcPos1[i * 3] + (srcPos[i * 3] - srcPos1[i * 3]) * blend;
@@ -707,8 +690,8 @@ export function glDrawAliasShadow(
     const pz = srcPos1[i * 3 + 2] +
       (srcPos[i * 3 + 2] - srcPos1[i * 3 + 2]) * blend;
 
-    shadowPosArray[i * 3] = px - shadevector[0] * (pz + lheight);
-    shadowPosArray[i * 3 + 1] = py - shadevector[1] * (pz + lheight);
+    shadowPosArray[i * 3] = px - shadeX * (pz + lheight);
+    shadowPosArray[i * 3 + 1] = py - shadeY * (pz + lheight);
     shadowPosArray[i * 3 + 2] = height;
   }
 

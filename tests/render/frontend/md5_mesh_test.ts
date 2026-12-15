@@ -16,7 +16,7 @@ const model_mod = await import("../../../src/sim/model/load.ts");
 
 const alias_mod = await import("../../../src/sim/model/alias.ts");
 const gl_mesh = await import("../../../src/render/mesh.ts");
-const { aliasTable, cacheOf, drawAlias, setupFrame } = await import(
+const { aliasTable, cacheOf, drawAlias, drawShadow, setupFrame } = await import(
   "../../support/alias_row.ts"
 );
 const { instanceKey, LerpData } = await import(
@@ -629,7 +629,7 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
     // both have 3 vertices, so only the index tells them apart
     drawAlias(e, mdl, DOTS, SHADE);
     setupFrame(e, mdl, 0, lerpdata);
-    gl_mesh.glDrawAliasShadow(e, mdl, aliasTable, 0, lightspot, shadevector);
+    drawShadow(e, mdl, aliasTable, lightspot, shadevector);
     const mdlIndex = gl_mesh.glDrawAliasFrame(mdl, 0).indexAttr;
     assertEqual(
       cacheOf(e).aliasShadowGeo!.index,
@@ -647,7 +647,7 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
     );
     setupFrame(e, md5, 1, lerpdata);
     assertEqual(lerpdata.pose2, 1, "frame 1 is pose 1");
-    gl_mesh.glDrawAliasShadow(e, md5, aliasTable, 0, lightspot, shadevector);
+    drawShadow(e, md5, aliasTable, lightspot, shadevector);
     assertEqual(
       cacheOf(e).aliasShadowGeo!.index,
       t1.indexAttr,
@@ -1090,11 +1090,10 @@ Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow
   const e = buildEntity(mod);
   const t = newInstanceTable(1); // pose 0, blend 0, at the origin
   t.key[0] = instanceKey(e);
-  const shadow = gl_mesh.glDrawAliasShadow(
+  const shadow = drawShadow(
     e,
     hdr,
     t,
-    0,
     [0, 0, -24],
     [0.5, 0.5, 0.5],
   );
@@ -1120,11 +1119,10 @@ Deno.test("a skeletal header without a mesh is not drawn and doesn't throw", () 
     "no model drawn",
   );
   assertEqual(
-    gl_mesh.glDrawAliasShadow(
+    drawShadow(
       buildEntity(mod),
       hdr,
       newInstanceTable(1),
-      0,
       [0, 0, -24],
       [0.5, 0.5, 0.5],
     ),

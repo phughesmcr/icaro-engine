@@ -1,6 +1,5 @@
-// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/r_alias.c; Quakespasm-Spiked Quake/gl_rmain.c; WinQuake/gl_rmisc.c
+// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Quakespasm-Spiked Quake/gl_rmain.c; WinQuake/gl_rmisc.c
 // Main GL renderer, and the GL definitions.
-// gl_overbright_models: Ironwail Quake/r_alias.c (R_SetupAliasLighting)
 
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
@@ -48,13 +47,7 @@ import { vidDynResFrame, vidDynResInit } from "./dynamic_resolution.ts";
 import { partCapInit } from "../fx/particle_cap.ts";
 import { r_nolerp_list, r_noshadow_list } from "./frontend/refdef.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../console/cvar.ts";
-import {
-  angleVectors,
-  M_PI,
-  scaleFov,
-  vectorLength,
-  vectorSubtract,
-} from "../sim/mathlib.ts";
+import { angleVectors, scaleFov } from "../sim/mathlib.ts";
 import {
   glBuildLightmaps as glBuildLightmapsRsurf,
   rCleanupSkyMeshes as rCleanupSkyMeshesRsurf,
@@ -72,7 +65,7 @@ import {
   rEntAlphaApplyMesh,
   rEntAlphaIsClone,
 } from "./entity_alpha.ts";
-import { MAX_DLIGHTS, PITCH, ROLL, YAW } from "../sim/limits.ts";
+import { PITCH, ROLL, YAW } from "../sim/limits.ts";
 import { Entity } from "../sim/entity_types.ts";
 import { d2dGetTexture } from "../ui/draw2d.ts";
 import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
@@ -86,13 +79,6 @@ import type {
 } from "./definitions.ts";
 import { modEnhancedAliasHeader } from "../sim/model/alias.ts";
 import { rRenderDlights } from "./dynamic_light.ts";
-import {
-  lightcolor,
-  lightspot,
-  rDlightLeafBit,
-  rDlightSeesLeaf,
-  rLightPoint,
-} from "./frontend/dynamic_light.ts";
 import {
   rDraw2DFlush,
   rTargetBind,
@@ -110,7 +96,6 @@ import {
   glDrawAliasShadow,
   rDrawAliasModel as rDrawAliasModelMesh,
 } from "./mesh.ts";
-import { rAvertexNormalDots } from "./normal_dots.ts";
 import {
   r_particles,
   rAddLast,
@@ -156,8 +141,6 @@ import { r_part_rain, r_part_rain_quantity } from "../fx/surface.ts";
 import {
   gl_clear,
   gl_finish,
-  gl_fullbrights,
-  gl_overbright_models,
   gl_polyblend,
   glRegisterCullMaterial,
   glUpdateCull,
@@ -165,7 +148,6 @@ import {
   r_clearcolor,
   r_mirroralpha,
   r_pos,
-  r_shadows,
   r_speeds,
 } from "./definitions.ts";
 import { dLightStyleValue } from "./shared/tables.ts";
@@ -464,8 +446,6 @@ export function rDrawEntitiesOnList(): void {
 
 // rDrawViewModel
 
-const SHADEDOT_QUANT = 16;
-
 // Cached objects for XR weapon positioning (Golden Rule #4: no allocations in render loop)
 const _xrControllerWorldPos = new THREE.Vector3();
 const _xrControllerQuat = new THREE.Quaternion();
@@ -651,10 +631,6 @@ function _clearDrawCache(
   rReleaseBrushCache(cache);
 }
 
-// Pre-allocated vector for dynamic light distance calculation (avoid per-frame allocation)
-const _dlightDist = [0, 0, 0];
-const _shadevector = new Float32Array(3);
-
 // Cached buffers for rSetupGL (Golden Rule #4)
 const _setupGLForward = new Float32Array(3);
 const _setupGLRight = new Float32Array(3);
@@ -729,207 +705,6 @@ export function rVrectToViewport(
   return out;
 }
 
-/**
- * Deliberate deviation (Ironwail R_SetupAliasLighting): if the trace from the
- * model's origin finds no light at all, try again from half the model's height
- * above it. This helps models whose origin is slightly below the floor (e.g. the
- * candles on some mod start maps), which id's C draws pitch black. The
- * model's maxs are its vertices' bounds, as Ironwail (Mod_LoadAliasModel).
- */
-export function rAliasLightPoint(e: Entity): number {
-  // rWorld is not null: rSetupAliasLighting checks it before calling this
-  const cl = rBound.rWorld!;
-  const shadow = r_shadows.value !== 0;
-  const light = rLightPoint(e.origin, cl, 0, shadow);
-  if (light !== 0) return light;
-  // model is not null: only entities with a model are drawn
-  return rLightPoint(e.origin, cl, e.model!.maxs[2] * 0.5, shadow);
-}
-
-// QuakeSpasm r_alias.c lightcolor ("replaces float shadelight for lit
-// support"): the shade rSetupAliasLighting leaves for mesh.ts, r, g and b
-// on shadelight's final scale. A double, as id's float shadelight is here.
-export const shadecolor = new Float64Array(3);
-
-// Lift every channel of shadecolor by what lifts the scalar from shadelight
-// to `floor`: QuakeSpasm's `add / 3` on each channel, measured against id's
-// scalar so a mono shade lands on `floor` exactly.
-function rShadeColorFloor(shadelight: number, floor: number): void {
-  shadecolor[0] = floor + (shadecolor[0] - shadelight);
-  shadecolor[1] = floor + (shadecolor[1] - shadelight);
-  shadecolor[2] = floor + (shadecolor[2] - shadelight);
-}
-
-// QuakeSpasm's minimum light: lifts the channels alike until they sum to floor
-function rShadeSumFloor(floor: number): void {
-  const add = floor - (shadecolor[0] + shadecolor[1] + shadecolor[2]);
-  if (add > 0) {
-    shadecolor[0] += add / 3;
-    shadecolor[1] += add / 3;
-    shadecolor[2] += add / 3;
-  }
-}
-
-/**
- * The lighting block of id's R_DrawAliasModel (gl_rmain.c), carrying
- * QuakeSpasm's lightcolor beside the scalar shadelight so .lit maps tint alias
- * models (QuakeSpasm r_alias.c R_SetupAliasLighting). Leaves the shade in
- * shadecolor and returns the shadedots row, or null with no client.
- *
- * With gl_overbright_models 0 this is id's order and clamps (the gun's 24
- * before the dlights, ambient 128 and ambient + shade 192, players' 8 after
- * the clamp, the flame names rather than MOD_FBRIGHTHACK), a deliberate
- * deviation from QuakeSpasm's order. Each channel follows the scalar: dlights
- * (white in id) add to all three, a floor lifts all three alike, and the clamp
- * scales them. Without a .lit every channel equals shadelight at each step, so
- * the shade is exactly id's.
- *
- * gl_overbright_models (on by default, as in QuakeSpasm) is QuakeSpasm's order
- * and clamp: the gun's and players' minimums after the dlights (the channels
- * summing to at least 72 and 24), then the channels may sum to 288 (96 each),
- * the flame hack is skipped, and mesh.ts doubles the shade after clamping
- * it to 1 (QuakeSpasm and Ironwail r_alias.c R_SetupAliasLighting and the
- * alias shader).
- * @see QuakeSpasm Quake/r_alias.c R_SetupAliasLighting
- */
-export function rSetupAliasLighting(
-  e: Entity,
-): readonly number[] | null {
-  const cl = rBound.rFrame;
-  if (cl === null || rBound.rWorld === null || !e.origin) return null;
-  const clDlights = cl.dlights;
-  const clEntities = rBound.rWorld.entities;
-
-  // A CSQC program gave the entity its light (addentity_lighting): the
-  // average plus half the range, as FTEQW's software path lights a sprite
-  // (gl_alias.c); full light (1) is what an overbright shade of a half.
-  // Deviation: the direction is not used, and nothing is added to it.
-  if (e.lightKnown) {
-    const g = e.lightGiven;
-    const scale = gl_overbright_models.value !== 0 ? 0.5 : 1;
-    for (let i = 0; i < 3; i++) {
-      const c = g[3 + i] + 0.5 * g[6 + i];
-      shadecolor[i] = (c < 0 ? 0 : c > 2 ? 2 : c) * scale;
-    }
-    const yaw = e.angles ? e.angles[1] : 0;
-    return rAvertexNormalDots[
-      ((yaw * (SHADEDOT_QUANT / 360.0)) | 0) & (SHADEDOT_QUANT - 1)
-    ];
-  }
-
-  let ambientlight, shadelight;
-  ambientlight = shadelight = rAliasLightPoint(e);
-  shadecolor[0] = lightcolor[0];
-  shadecolor[1] = lightcolor[1];
-  shadecolor[2] = lightcolor[2];
-
-  const overbright = gl_overbright_models.value !== 0;
-  const gun = e === cl.viewent;
-  const index = e._entityIndex;
-  const player = clEntities != null && index !== undefined && index >= 1 &&
-    index <= cl.maxclients;
-
-  // always give the gun some light (id's order: before the dlights)
-  if (overbright === false && gun && ambientlight < 24) {
-    rShadeColorFloor(shadelight, 24);
-    ambientlight = shadelight = 24;
-  }
-
-  // add dynamic lights to ambient/shade (gl_rmain.c:482-497)
-  if (clDlights !== null) {
-    const time = cl.time; // a getter: one read, not one per light
-    // r_dlightpvs (dynamic_light.ts): the entity's leaf, found at the first light
-    // in reach (-2 until then)
-    let leafBit = -2;
-    for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
-      if (clDlights[lnum].die >= time) {
-        vectorSubtract(e.origin, clDlights[lnum].origin, _dlightDist);
-        const add = clDlights[lnum].radius - vectorLength(_dlightDist);
-
-        if (add > 0) {
-          const world = rBound.rWorld.worldmodel;
-          if (leafBit === -2) {
-            leafBit = rDlightLeafBit(
-              e.origin,
-              world,
-              e.model!.maxs[2] * 0.5,
-            );
-          }
-          if (!rDlightSeesLeaf(lnum, clDlights[lnum], world, leafBit)) {
-            continue;
-          }
-          ambientlight += add;
-          shadelight += add;
-          // QuakeSpasm R_SetupAliasLighting: lightcolor += add * color
-          const color = clDlights[lnum].color;
-          shadecolor[0] += add * color[0];
-          shadecolor[1] += add * color[1];
-          shadecolor[2] += add * color[2];
-        }
-      }
-    }
-  }
-
-  if (overbright) {
-    // QuakeSpasm R_SetupAliasLighting: the gun's and players' minimums come
-    // after the dlights, each on the sum of the channels
-    if (gun) rShadeSumFloor(72);
-    if (player) rShadeSumFloor(24);
-    // QuakeSpasm/Ironwail r_alias.c: clamp lighting so it doesn't overbright
-    // as much (96). It takes the place of id's two clamps; mesh.ts then
-    // doubles the shade.
-    const sum = shadecolor[0] + shadecolor[1] + shadecolor[2];
-    if (sum > 288) {
-      const scale = 288 / sum;
-      shadecolor[0] *= scale;
-      shadecolor[1] *= scale;
-      shadecolor[2] *= scale;
-    }
-  } else {
-    // clamp lighting so it doesn't overbright as much
-    if (ambientlight > 128) {
-      ambientlight = 128;
-    }
-    if (ambientlight + shadelight > 192) {
-      // shadelight > 64 here. Dividing first keeps a mono channel exact.
-      const clamped = 192 - ambientlight;
-      shadecolor[0] = clamped * (shadecolor[0] / shadelight);
-      shadecolor[1] = clamped * (shadecolor[1] / shadelight);
-      shadecolor[2] = clamped * (shadecolor[2] / shadelight);
-      shadelight = clamped;
-    }
-  }
-
-  // ZOID: never allow players to go totally black
-  if (overbright === false && player && ambientlight < 8) {
-    rShadeColorFloor(shadelight, 8);
-    ambientlight = shadelight = 8;
-  }
-
-  // HACK HACK HACK -- no fullbright colors, so make torches full light.
-  // QuakeSpasm and Ironwail skip it with gl_overbright_models, as the
-  // fullbright pixels light the flames, and with gl_fullbrights 0.
-  // model is not null: only entities with a model are drawn
-  const clmodel = e.model!;
-  if (
-    overbright === false && gl_fullbrights.value !== 0 &&
-    clmodel.fulllight === true
-  ) {
-    ambientlight = shadelight = 256;
-    shadecolor[0] = shadecolor[1] = shadecolor[2] = 256;
-  }
-
-  shadecolor[0] /= 200.0;
-  shadecolor[1] /= 200.0;
-  shadecolor[2] /= 200.0;
-
-  // select shadedots row based on yaw angle
-  const yaw = e.angles ? e.angles[1] : 0;
-  return rAvertexNormalDots[
-    ((yaw * (SHADEDOT_QUANT / 360.0)) | 0) & (SHADEDOT_QUANT - 1)
-  ];
-}
-
 /** @see WinQuake/gl_rmain.c R_DrawAliasModel */
 function rDrawAliasModel(t: InstanceTable, row: number): void {
   const e = instanceEntity(row);
@@ -937,34 +712,7 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
   // a row only for a header with something to draw
   const paliashdr = modEnhancedAliasHeader(e.model!) as RenderAliasHeader;
 
-  // get lighting information
-  const shadedots = rSetupAliasLighting(e);
-
-  // Compute shadevector from entity yaw (for shadows, computed before mesh call)
-  // Ported from WinQuake/gl_rmain.c:519-523
-  const an = (e.angles ? e.angles[1] : 0) / 180 * M_PI;
-  _shadevector[0] = Math.cos(-an);
-  _shadevector[1] = Math.sin(-an);
-  _shadevector[2] = 1;
-  const svLen = Math.sqrt(
-    _shadevector[0] * _shadevector[0] + _shadevector[1] * _shadevector[1] +
-      _shadevector[2] * _shadevector[2],
-  );
-  if (svLen > 0) {
-    _shadevector[0] /= svLen;
-    _shadevector[1] /= svLen;
-    _shadevector[2] /= svLen;
-  }
-
-  const mesh = rDrawAliasModelMesh(
-    e,
-    paliashdr,
-    t,
-    row,
-    shadedots,
-    shadecolor,
-    _shadevector,
-  );
+  const mesh = rDrawAliasModelMesh(e, paliashdr, t, row);
   if (mesh != null) {
     rEntAlphaApplyMesh(e, mesh, drawCache(t.key[row])); //johnfitz -- entity alpha (gl_entalpha.ts)
     mesh._quakeLabel = (t.flags[row] & INSTANCE_VIEWMODEL) !== 0 ?
@@ -986,14 +734,7 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
     (t.flags[row] & INSTANCE_SHADOW) !== 0 &&
     mesh != null && rState.scene != null
   ) {
-    const shadowMesh = glDrawAliasShadow(
-      e,
-      paliashdr,
-      t,
-      row,
-      lightspot,
-      _shadevector,
-    );
+    const shadowMesh = glDrawAliasShadow(e, paliashdr, t, row);
     if (shadowMesh != null) {
       if (!_entityMeshesInScene.has(shadowMesh)) {
         rState.scene.add(shadowMesh);

@@ -199,6 +199,23 @@ Deno.test("the fill writes alias and brush rows in visedict order, then sprites"
     assertEqual(instanceEntity(3), s, "the sprite last");
   }));
 
+Deno.test("a row of every kind holds the entity's alpha byte and frame", () =>
+  withCvars([[r_drawentities, 1]], () => {
+    const t = newInstanceTable(3);
+    const list = [
+      ent(aliasModel()),
+      ent(brushModel(3, 4)),
+      ent(spriteModel(SPR_VP_PARALLEL)),
+    ];
+    list.forEach((e, i) => {
+      e.alpha = 253 + i;
+      e.frame = i;
+    });
+    instancesFillEntities(t, frame(list));
+    assertEquals([...t.alpha], [253, 254, 255]);
+    assertEquals([...t.frame], [0, 1, 2]);
+  }));
+
 Deno.test("the fill skips viewmodel, exterior and invisible entities, and draws nothing without r_drawentities", () =>
   withCvars([[r_drawentities, 1]], () => {
     const t = newInstanceTable(16);
