@@ -374,8 +374,9 @@ only when an entity is first drawn. At a new map the front-end zeroes the keys
 and the backend drops the cache, which is what `_entityMeshCacheOwners` does now
 (`scene_passes.ts:924`, `2265`). The label is looked up once, when the key is
 assigned. `EntitySlots` goes. In PR 4b the alias and sprite caches move to a
-record per key (`draw_cache.ts`); the brush groups and the alpha state stay on
-the entity until 3c gives brush entities their meshes by handle.
+record per key (`draw_cache.ts`), and in 3c's first part the brush groups, sky
+faces and the alpha state; the rest of 3c gives brush entities their meshes by
+handle.
 
 **The viewmodel.** An entity with `EFLAGS_VIEWMODEL` gets the flag whether or
 not `drawviewmodel` is set; `cl.viewent` gets it only when it is
