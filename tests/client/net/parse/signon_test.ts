@@ -26,6 +26,7 @@ const {
   PROTOCOL_ICARO,
   ICAP_OPT_ENTEFFECTS,
   ICAP_OPT_LERPFINISH,
+  ICAP_OPT_PUSHSTOP,
   ICARO_REVISION,
 } = await import("../../../../src/games/shared/protocol.ts");
 await import("../../../support/model_bind.ts");
@@ -67,8 +68,8 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
       assertEqual(clIcaro.optional.length, 1, "optional words");
       assertEqual(
         clIcaro.optional[0],
-        ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS,
-        "lerpfinish and effects",
+        ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS | ICAP_OPT_PUSHSTOP,
+        "lerpfinish, effects and pushstop",
       );
       assertEqual(cl.maxclients, 3, "maxclients after the hello");
       assertEqual(cl.gametype, 0, "gametype (coop)");

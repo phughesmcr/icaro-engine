@@ -120,9 +120,11 @@ import { clIcaro } from "./state.ts";
 import {
   clResetEntScale,
   clResetLerpFinish,
+  clResetPushStop,
   clSetEffectsFresh,
   clSetEntscaleFresh,
   clSetLerpfinishFresh,
+  clSetPushstopFresh,
   clSetStaticEmitter,
   clSetStaticScalable,
 } from "./entity_ext.ts";
@@ -356,6 +358,8 @@ export function clParseServerInfo(): void {
   clSetStaticScalable(null);
   clResetLerpFinish();
   clSetLerpfinishFresh(false);
+  clResetPushStop(-1);
+  clSetPushstopFresh(false);
   clResetEntEffects();
   clSetEffectsFresh(false);
   clSetStaticEmitter(null);

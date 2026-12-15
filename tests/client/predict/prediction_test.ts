@@ -23,9 +23,11 @@ import {
   pmTestPlayerPosition,
 } from "../../../src/sim/pmove/pmove.ts";
 import {
+  ICAP_OPT_PUSHSTOP,
   PF_FLY,
   PF_NOCLIP,
   PF_NOPREDICT,
+  PROTOCOL_ICARO,
   PS_BOX,
   PS_BSP,
   PS_NOLERP,
@@ -106,7 +108,12 @@ import {
 import { TC_BindClientHost } from "../../support/client_host_bind.ts";
 import { setLocalServer } from "../../../src/host/local_server.ts";
 import { msgBeginReading, msgReadAngle16 } from "../../../src/net/msg_read.ts";
-import { msgWriteAngle16 } from "../../../src/net/msg_write.ts";
+import { msgWriteAngle16, msgWriteShort } from "../../../src/net/msg_write.ts";
+import {
+  clParsePushStop,
+  clResetPushStop,
+} from "../../../src/client/net/parse/entity_ext.ts";
+import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
 import {
   pm_bunnyspeedcap,
@@ -1673,6 +1680,130 @@ Deno.test("a correction beside a moving brush is smoothed up to 128 units", () =
       assertNear(clSimsmooth[1], offset, 1e-3, `${y} units`);
     });
   }
+});
+
+/**
+ * Runs fn with the server sending ICARO_EXT_PUSHSTOP (cap set or not), and
+ * stops(entries) parsing one for the message brushMessage reads next:
+ * [entnum, msec] pairs, or null for a datagram without it
+ */
+function withPushStop(cap, fn) {
+  const protocol = cl.protocol;
+  const optional = clIcaro.optional.slice();
+  cl.protocol = PROTOCOL_ICARO;
+  clIcaro.optional.length = 0;
+  clIcaro.optional.push(cap ? ICAP_OPT_PUSHSTOP : 0);
+  try {
+    fn((time, entries) => {
+      cl.mtime[1] = cl.mtime[0];
+      cl.mtime[0] = time;
+      if (entries === null) {
+        // parse/entities.ts, for a datagram without it
+        clResetPushStop(time);
+        return;
+      }
+      const buf = {
+        maxsize: 64,
+        cursize: 0,
+        data: new Uint8Array(64),
+        allowoverflow: false,
+        overflowed: false,
+      };
+      const old = msgState.netMessage;
+      msgState.netMessage = buf;
+      try {
+        for (const [num, msec] of entries) {
+          msgWriteShort(buf, num);
+          msgWriteShort(buf, msec);
+        }
+        msgBeginReading();
+        clParsePushStop(entries.length * 4);
+      } finally {
+        msgState.netMessage = old;
+      }
+      cl.mtime[0] = cl.mtime[1]; // brushMessage sets them again
+    });
+  } finally {
+    cl.protocol = protocol;
+    clIcaro.optional.length = 0;
+    clIcaro.optional.push(...optional);
+    clResetPushStop(-1);
+  }
+}
+
+Deno.test("a rider isn't predicted past where the server stops the lift", () => {
+  // rising at 100 u/s, 20 ms from its top: 2 units on, not 4.2
+  withBrush(brushModel(2, 24), pit, () => {
+    withPushStop(true, (stops) => {
+      stops(1, [[2, 70]]);
+      brushMessage(1, 1, onLift(0), [0, 0, 0]);
+      stops(1.05, [[2, 20]]);
+      brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
+      assertNear(idleThree()[2], onLift(7)[2], 0.1);
+    });
+  });
+});
+
+Deno.test("a lift the server lists as still isn't moved on", () => {
+  // the snapshot in which it has just stopped, which still shows it moving
+  for (const entries of [[], null]) {
+    withBrush(brushModel(2, 24), pit, () => {
+      withPushStop(true, (stops) => {
+        stops(1, [[2, 70]]);
+        brushMessage(1, 1, onLift(0), [0, 0, 0]);
+        stops(1.05, entries);
+        brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
+        assertNear(idleThree()[2], onLift(5)[2], 0.1, String(entries));
+      });
+    });
+  }
+});
+
+Deno.test("without ICAP_OPT_PUSHSTOP a lift is moved on as before", () => {
+  // an older Icaro server, or its demo
+  withBrush(brushModel(2, 24), pit, () => {
+    withPushStop(false, (stops) => {
+      stops(1.05, []);
+      brushMessage(1, 1, onLift(0), [0, 0, 0]);
+      brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
+      assertNear(idleThree()[2], onLift(9.2)[2], 0.1);
+    });
+  });
+});
+
+Deno.test("a brush never listed, and a pusher whose think doesn't stop it, are moved on as before", () => {
+  // a brush moved by setorigin (hipnotic's func_movewall), which the server
+  // never lists, and a func_bob that thinks every 50 ms (PUSHSTOP_UNCAPPED)
+  for (const [first, second] of [[[], []], [[[2, 70]], [[2, 0x7fff]]]]) {
+    withBrush(brushModel(2, 24), pit, () => {
+      withPushStop(true, (stops) => {
+        stops(1, first);
+        brushMessage(1, 1, onLift(0), [0, 0, 0]);
+        stops(1.05, second);
+        brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
+        assertNear(idleThree()[2], onLift(9.2)[2], 0.1, String(second));
+      });
+    });
+  }
+});
+
+Deno.test("a train capped at its corner is predicted on from the next snapshot", () => {
+  // it stops for the rest of the server frame its think runs in, then goes on
+  // up at 100 u/s: the capped prediction is 2.2 units behind, once
+  withBrush(brushModel(2, 24), pit, () => {
+    withPushStop(true, (stops) => {
+      stops(1, [[2, 70]]);
+      brushMessage(1, 1, onLift(0), [0, 0, 0]);
+      stops(1.05, [[2, 20]]);
+      brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
+      const capped = idleThree()[2];
+      stops(1.1, [[2, 500]]);
+      brushMessage(3, 1.1, onLift(10), [0, 0, 10]);
+      const resumed = idleThree()[2];
+      assertNear(capped, onLift(7)[2], 0.1, "capped");
+      assertNear(resumed, onLift(14.2)[2], 0.1, "resumed");
+    });
+  });
 });
 
 Deno.test("a closing door is predicted to push the player", () => {

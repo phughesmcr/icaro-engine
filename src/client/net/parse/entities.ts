@@ -92,11 +92,14 @@ import {
   clEffectsFresh,
   clEntscaleFresh,
   clLerpfinishFresh,
+  clPushstopFresh,
   clResetEntScale,
   clResetLerpFinish,
+  clResetPushStop,
   clSetEffectsFresh,
   clSetEntscaleFresh,
   clSetLerpfinishFresh,
+  clSetPushstopFresh,
 } from "./entity_ext.ts";
 
 /**
@@ -266,6 +269,11 @@ export function clParsePacketEntities(delta: boolean) {
     clResetEntEffects();
   }
   clSetEffectsFresh(false);
+  // and ICARO_EXT_PUSHSTOP: without it, no pusher is moving
+  if (clPushstopFresh === false) {
+    clResetPushStop(cl.mtime[0]);
+  }
+  clSetPushstopFresh(false);
 
   const seq = clGetServerSequence();
   const eframe = clGetEntityFrame(seq);
