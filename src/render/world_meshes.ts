@@ -30,18 +30,15 @@ import {
   type MLeaf,
   type Model,
   type MSurface,
-  SURF_PLANEBACK,
   type Texture,
-  VERTEXSIZE,
 } from "../sim/model/types.ts";
 import { rBound } from "./bound.ts";
-import type { Vec3Read } from "../sim/mathlib.ts";
 import {
   rReadFrameClock,
   rTextureAnimationFrame,
   rUpdateAnimatedMaterialFrame,
 } from "./surface_anim.ts";
-import { drawGLPoly, rLightStylesAttribute } from "./surface_polys.ts";
+import { rLightStylesAttribute } from "./surface_polys.ts";
 import {
   _leafNumbers,
   type BatchTexture,
@@ -210,7 +207,7 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
   // batches (a few dozen for a map), the rest to a batch a (texture, lightmap
   // block) as before
   rReadFrameClock();
-  const merge = rMergeWorldBatchGroups(batchGroups);
+  const merge = rMergeWorldBatchGroups(batchGroups, desc);
   worldarraysBuild();
   worldarraysAnimate(rWorldArrayFrame);
   for (const m of merge.merged) {
@@ -368,6 +365,7 @@ const WORLD_REGIONS_PER_SIDE = 6;
  */
 export function rMergeWorldBatchGroups(
   batchGroups: Map<number, WorldBatchGroup>,
+  desc: WorldDesc,
 ): { merged: WorldMergedBatch[]; rest: WorldBatchGroup[] } {
   const rest: WorldBatchGroup[] = [];
   const kept: { group: WorldBatchGroup; ref: WorldTextureRef }[] = [];
@@ -386,7 +384,7 @@ export function rMergeWorldBatchGroups(
     }
     kept.push({ group, ref });
     for (const sd of group.surfaceData) {
-      rSurfaceCenter(sd.surf, _regionCenter);
+      rSurfaceCenter(desc, sd.surface, _regionCenter);
       if (_regionCenter[0] < min0) min0 = _regionCenter[0];
       if (_regionCenter[1] < min1) min1 = _regionCenter[1];
       if (_regionCenter[2] < min2) min2 = _regionCenter[2];
@@ -425,7 +423,7 @@ export function rMergeWorldBatchGroups(
     for (const sd of group.surfaceData) {
       let cell = 0;
       if (!group.underwater) {
-        rSurfaceCenter(sd.surf, _regionCenter);
+        rSurfaceCenter(desc, sd.surface, _regionCenter);
         // up to 255 cells a side
         const ix = Math.min(255, ((_regionCenter[0] - min0) / edge) | 0);
         const iy = Math.min(255, ((_regionCenter[1] - min1) / edge) | 0);
@@ -448,7 +446,7 @@ export function rMergeWorldBatchGroups(
         regions.set(cell, m);
         merged.push(m);
       }
-      m.totalVerts += (sd.surf.polys!.numverts - 2) * 3;
+      m.totalVerts += desc.vertexCount[sd.surface];
       m.totalGeoms++;
       m.items.push({ sd, ref, t });
     }
@@ -464,21 +462,64 @@ export function rMergeWorldBatchGroups(
 
 const _regionCenter = new Float32Array(3);
 
-/** The mean of a surface's polygon vertices, into out. */
-function rSurfaceCenter(surf: MSurface, out: Float32Array): void {
-  const p = surf.polys!; // rCollectWorldBatchGroups kept surfaces with polys
-  const verts = p.verts as Float32Array;
-  let x = 0;
-  let y = 0;
-  let z = 0;
-  for (let i = 0; i < p.numverts; i++) {
-    x += verts[i * VERTEXSIZE];
-    y += verts[i * VERTEXSIZE + 1];
-    z += verts[i * VERTEXSIZE + 2];
+/**
+ * The mean of surface `surface`'s polygon vertices, into out, from `desc`'s
+ * triangle fan (rFillPolyArrays: triangle i is vertices 0, i + 2, i + 1). The
+ * polygon's vertices are summed in their own order, as from the polygon, so
+ * the regions come out the same.
+ */
+function rSurfaceCenter(
+  desc: WorldDesc,
+  surface: number,
+  out: Float32Array,
+): void {
+  const pos = desc.position;
+  const first = desc.firstVertex[surface];
+  const numTriangles = desc.vertexCount[surface] / 3; // > 0: collected
+  const numverts = numTriangles + 2;
+  // vertex 0, then vertex 1 (the first triangle's third)
+  let a = first * 3;
+  const b = (first + 2) * 3;
+  let x = pos[a] + pos[b];
+  let y = pos[a + 1] + pos[b + 1];
+  let z = pos[a + 2] + pos[b + 2];
+  // vertex i + 2: triangle i's second
+  for (let i = 0; i < numTriangles; i++) {
+    a = (first + i * 3 + 1) * 3;
+    x += pos[a];
+    y += pos[a + 1];
+    z += pos[a + 2];
   }
-  out[0] = x / p.numverts;
-  out[1] = y / p.numverts;
-  out[2] = z / p.numverts;
+  out[0] = x / numverts;
+  out[1] = y / numverts;
+  out[2] = z / numverts;
+}
+
+/**
+ * A mirror surface's own geometry (mirror_chain.ts), from `desc`: drawGLPoly's
+ * layout, one buffer for its four attributes.
+ */
+function rWorldMirrorGeometry(
+  desc: WorldDesc,
+  surface: number,
+): THREE.BufferGeometry {
+  const first = desc.firstVertex[surface];
+  const n = desc.vertexCount[surface]; // > 0: collected
+  const slab = new ArrayBuffer(n * 10 * 4);
+  const positions = new Float32Array(slab, 0, n * 3);
+  const normals = new Float32Array(slab, n * 12, n * 3);
+  const uvs = new Float32Array(slab, n * 24, n * 2);
+  const lmUvs = new Float32Array(slab, n * 32, n * 2);
+  positions.set(desc.position.subarray(first * 3, (first + n) * 3));
+  normals.set(desc.normal.subarray(first * 3, (first + n) * 3));
+  uvs.set(desc.uv.subarray(first * 2, (first + n) * 2));
+  lmUvs.set(desc.lmUv.subarray(first * 2, (first + n) * 2));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute("uv1", new THREE.BufferAttribute(lmUvs, 2));
+  return geometry;
 }
 
 /**
@@ -546,34 +587,11 @@ export function rCollectWorldBatchGroups(
       surf: surf,
       surface: k,
       order: desc.order[k],
-      mirrorGeom: isMirrorTexture ?
-        drawGLPoly(surf.polys!, rSurfacePlaneNormal(surf, _surfNormal)) :
-        null,
+      mirrorGeom: isMirrorTexture ? rWorldMirrorGeometry(desc, k) : null,
     });
   }
 
   return batchGroups;
-}
-
-// rSurfacePlaneNormal scratch (read before the next call)
-const _surfNormal = new Float32Array(3);
-
-/**
- * The flat-shading normal drawGLPoly takes for surf: its plane's normal,
- * flipped into out for SURF_PLANEBACK (the surface faces away from the
- * plane), or null without a plane.
- */
-function rSurfacePlaneNormal(
-  surf: MSurface,
-  out: Float32Array,
-): Vec3Read | null {
-  if (!surf.plane) return null;
-  const pn = surf.plane.normal;
-  if ((surf.flags & SURF_PLANEBACK) === 0) return pn;
-  out[0] = -pn[0];
-  out[1] = -pn[1];
-  out[2] = -pn[2];
-  return out;
 }
 
 // Scratch BufferGeometry per triangle count for rWorldSurfaceGeometry; kept

@@ -379,3 +379,19 @@ function surfacePlaneNormal(surf: MSurface): ArrayLike<number> | null {
   _planeNormal[2] = -pn[2];
   return _planeNormal;
 }
+
+/**
+ * Frees the polygons of the surfaces `desc` gave vertices to and placed in a
+ * leaf, once SceneResources.loadWorld has built the world batches from it: the
+ * batches hold the only copy the renderer needs. A brush entity's surfaces (in
+ * no leaf), the liquids and the sky keep theirs, which the brush, water and
+ * sky passes still read (stage 6 PR 3c moves them into the descriptor).
+ */
+export function worldDescReleasePolys(model: Model, desc: WorldDesc): void {
+  const surfaces = model.surfaces;
+  if (surfaces === null) return;
+  for (let k = 0; k < desc.numSurfaces; k++) {
+    if (desc.vertexCount[k] === 0 || desc.order[k] < 0) continue;
+    surfaces[k].polys = null;
+  }
+}

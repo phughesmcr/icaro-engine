@@ -515,7 +515,7 @@ Deno.test("rRenderBrushPoly uploads a dynamic light; a stain uploads the style p
     gl_lightmap.rBlendLightmaps();
     assertEqual(style.version > styleVersion, true, "style plane uploaded");
     assertEqual(dlight.version, dlightVersion, "dlight plane left alone");
-    const changes = gl_scene_tables.threeScene.tables.lightmaps;
+    const changes = gl_scene_tables.threeTables.lightmaps;
     assertEqual(changes.dirty[i], 0, "the upload empties the page's change");
   } finally {
     cl.modelPrecache[1] = oldModel;
@@ -881,6 +881,51 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
     hostTiming.realtime = realtime;
     cl.worldmodel = oldWorldmodel;
     rState.rWorldEntity = oldWorldentity;
+  }
+});
+
+// A mirror surface keeps a geometry of its own (mirror_chain.ts), built from
+// the WorldDesc: drawGLPoly's, with its plane's normal flipped for PLANEBACK.
+Deno.test("a world mirror's geometry matches drawGLPoly", () => {
+  const verts = new Float32Array(4 * 7);
+  for (let i = 0; i < verts.length; i++) verts[i] = (i * 7) % 13 + i * 0.25;
+  const p = { numverts: 4, verts, next: null, chain: null };
+  const plane = { normal: new Float32Array([0, 0.6, 0.8]) };
+  const surf = {
+    flags: mod_types.SURF_PLANEBACK,
+    polys: p,
+    plane,
+    texinfo: {
+      texture: {
+        name: "window02_1",
+        animTotal: 0,
+        glTexture: rTextureAdd({ id: 1 }),
+      },
+    },
+    lightmaptexturenum: 0,
+    styles: new Uint8Array([0, 255, 255, 255]),
+  };
+  const leaf = { contents: -1, firstmarksurface: [surf], nummarksurfaces: 1 };
+  const worldmodel = {
+    firstmodelsurface: 0,
+    nummodelsurfaces: 1,
+    numsurfaces: 1,
+    surfaces: [surf],
+    numleafs: 1,
+    leafs: [null, leaf],
+  };
+  const [group] = gl_world_meshes.rCollectWorldBatchGroups(
+    worldmodel,
+    worldDescBuild(worldmodel),
+  ).values();
+  const got = group.surfaceData[0].mirrorGeom;
+  const want = gl_surf_polys.drawGLPoly(p, new Float32Array([-0, -0.6, -0.8]));
+  for (const name of ["position", "normal", "uv", "uv1"]) {
+    assertEqual(
+      Array.from(got.attributes[name].array).join(),
+      Array.from(want.attributes[name].array).join(),
+      name,
+    );
   }
 });
 

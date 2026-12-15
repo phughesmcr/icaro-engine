@@ -30,7 +30,8 @@ import {
   worldVisLoad,
   worldWalk,
 } from "./frontend/world_vis.ts";
-import { rSceneSizeWorld, threeScene } from "./scene_tables.ts";
+import { rSceneSizeWorld } from "./scene_tables.ts";
+import { threeScene } from "./three_scene.ts";
 import {
   type MLeaf,
   type MNode,
@@ -56,7 +57,6 @@ import {
 import {
   _waterMeshesInScene,
   _waterMeshesThisFrame,
-  rDisposeTurbSkyMeshes,
   rEnsureWorldGroup,
   worldGroup,
 } from "./surface_state.ts";
@@ -79,10 +79,9 @@ import { rMirrorChain } from "./mirror_chain.ts";
 import {
   buildSurfaceDisplayList,
   worldDescBuild,
+  worldDescReleasePolys,
 } from "./frontend/world_desc.ts";
 import {
-  rBuildWorldMeshes,
-  rDisposeWorldBatches,
   rUpdateWorldBatchVisibility,
   rUpdateWorldTextureAnimations,
 } from "./world_meshes.ts";
@@ -90,7 +89,6 @@ import {
   _getWaterMaterial,
   glWaterAlphaForSurface,
   rAnyLiquidTranslucent,
-  rDisposeWaterMaterials,
   rDrawTurbSurface,
   rLitWaterActive,
   rResetLiquidAlpha,
@@ -98,16 +96,12 @@ import {
 } from "./water.ts";
 import {
   alphaSkyMaterial,
-  rDisposeSkyMaterials,
   rDrawSkyChain,
   rEnsureSkyMaterials,
   rSkyBoxMaterial,
   solidSkyMaterial,
 } from "./sky_chain.ts";
-import {
-  rDisposeBrushEntities,
-  rRemoveBrushEntityGroups,
-} from "./brush_draw.ts";
+import { rRemoveBrushEntityGroups } from "./brush_draw.ts";
 
 // Flag to track if PVS changed and visibility needs update
 let _visibilityNeedsUpdate = true;
@@ -602,15 +596,11 @@ export function glBuildLightmaps(): void {
   const clRef = rBound.rWorld;
   if (clRef === null) return;
 
-  rDisposeWorldBatches();
+  threeScene.resources.clearWorld();
 
   // Force visibility update on first frame after map load
   _visibilityNeedsUpdate = true;
 
-  rDisposeTurbSkyMeshes();
-  rDisposeWaterMaterials();
-  rDisposeBrushEntities();
-  rDisposeSkyMaterials();
   rDisposeLightmapAtlas();
 
   rState.rFrameCount = 1; // no dlightcache
@@ -676,6 +666,9 @@ export function glBuildLightmaps(): void {
   // Build cached meshes for all world surfaces (after lightmap textures are
   // ready), from the front-end's descriptor of them
   if (worldmodel !== null && worldmodel !== undefined) {
-    rBuildWorldMeshes(worldDescBuild(worldmodel));
+    const desc = worldDescBuild(worldmodel);
+    threeScene.resources.loadWorld(desc);
+    // the batches hold these surfaces' vertices now
+    worldDescReleasePolys(worldmodel, desc);
   }
 }

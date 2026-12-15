@@ -52,6 +52,8 @@ function fakeResources(): Fake {
     disposeTexture: (handle) => disposed.push(handle),
     createAliasMesh: () => -1,
     disposeMesh: () => {},
+    loadWorld: () => {},
+    clearWorld: () => {},
   };
   return { resources, made, replaced, disposed };
 }

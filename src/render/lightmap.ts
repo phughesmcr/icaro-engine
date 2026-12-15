@@ -45,7 +45,7 @@ import {
 import type { RenderWorld } from "../platform/ports/render_port.ts";
 import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
-import { rSceneSizeLightmaps, threeScene } from "./scene_tables.ts";
+import { rSceneSizeLightmaps, threeTables } from "./scene_tables.ts";
 import {
   BLOCK_BYTES,
   BLOCK_HEIGHT,
@@ -135,7 +135,7 @@ export function rUpdateLightmapUniforms(): void {
   const overbright = gl_overbright.value !== 0;
   glSetLightmapScale(overbright ? 2 : 1);
   // dLightStyleValue is 8.8 (256 is normal); rLightmapByte's shift
-  glSetLightstyles(threeScene.tables.styles, overbright ? 256 : 128);
+  glSetLightstyles(threeTables.styles, overbright ? 256 : 128);
 
   // C code: r_fullbright.value || !cl.worldmodel->lightdata. This checks the
   // world's lightdata, not a surface's samples: a surface without samples in a
@@ -309,7 +309,7 @@ export function rBlendLightmaps(): void {
   // lightmap uniforms and uploads the planes the front-end marked: the
   // dynamic lights', and the style planes of a stain.
 
-  const changes = threeScene.tables.lightmaps;
+  const changes = threeTables.lightmaps;
   for (let i = 0; i < lightmapState.count; i++) {
     // Check if this lightmap was modified (by world or brush entity surfaces)
     // Don't require lightmapPolys[i] to be set - brush entities may use
@@ -468,7 +468,7 @@ export function rBuildLightmapPlanes(
   litfile: boolean,
 ): void {
   rSceneSizeLightmaps(lightmapState.count);
-  rFillLightmapPlanes(clRef, litfile, threeScene.tables.lightmaps);
+  rFillLightmapPlanes(clRef, litfile, threeTables.lightmaps);
   const count = lightmapState.count;
   rGrowLightmapPolys(count);
   for (let i = 0; i < count; i++) {

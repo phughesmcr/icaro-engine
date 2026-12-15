@@ -980,7 +980,7 @@ Deno.test("a frame's first view steps the legacy particles into the scene's pool
   const { rClearParticles, rParticleExplosion } = await import(
     "../../src/fx/particles.ts"
   );
-  const { threeScene } = await import("../../src/render/scene_tables.ts");
+  const { threeScene } = await import("../../src/render/three_scene.ts");
   const oldTime = cl.time;
   const oldOldtime = cl.oldtime;
   const oldScene = rState.scene;

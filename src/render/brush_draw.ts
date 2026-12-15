@@ -51,6 +51,7 @@ import {
   rTextureAnimationFrame,
 } from "./surface_anim.ts";
 import { _mergeGLPolys } from "./surface_polys.ts";
+import { buildSurfaceDisplayList } from "./frontend/world_desc.ts";
 import { _turbSkySurfaces, rSetStatic } from "./surface_state.ts";
 import {
   lightmapGpuUsed,
@@ -202,6 +203,9 @@ export function rDrawBrushModel(e: RenderEntity, cache: DrawCache): void {
         const psurf = clmodel.surfaces[startSurf + i];
         if (psurf == null) continue;
         if (psurf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) continue;
+        // the world model drawn as an entity: loadWorld freed its polygons
+        // (frontend/world_desc.ts worldDescReleasePolys), so build them again
+        if (psurf.polys === null) buildSurfaceDisplayList(psurf, clmodel);
         if (psurf.polys == null) continue;
 
         // Get plane normal, flip if SURF_PLANEBACK

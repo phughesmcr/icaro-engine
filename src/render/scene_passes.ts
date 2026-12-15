@@ -151,7 +151,7 @@ import {
   rShowParticles,
 } from "./particles/points.ts";
 import { fxStep, rClearParticles, rSetParticleLimit } from "../fx/particles.ts";
-import { threeScene } from "./scene_tables.ts";
+import { threeScene } from "./three_scene.ts";
 import {
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,

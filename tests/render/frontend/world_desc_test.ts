@@ -5,6 +5,7 @@ import { assertEquals } from "@std/assert";
 import {
   rFillPolyArrays,
   worldDescBuild,
+  worldDescReleasePolys,
 } from "../../../src/render/frontend/world_desc.ts";
 import {
   WORLD_SURF_SKY,
@@ -131,4 +132,19 @@ Deno.test("worldDescBuild orders each surface by the first leaf that lists it", 
     2 * leaf + 2,
     -1, // in no leaf: a brush model's
   ]);
+});
+
+Deno.test("worldDescReleasePolys frees only the polygons the world batches hold", () => {
+  const solid = surface();
+  const water = surface({ flags: SURF_DRAWTURB });
+  const brush = surface(); // in no leaf: a brush model's
+  const leafs = [
+    null,
+    { contents: -1, firstmarksurface: [solid, water], nummarksurfaces: 2 },
+  ];
+  const m = model([solid, water, brush], leafs);
+  worldDescReleasePolys(m, worldDescBuild(m));
+  assertEquals(solid.polys, null, "in the batches");
+  assertEquals(water.polys !== null, true, "the water pass reads its own");
+  assertEquals(brush.polys !== null, true, "the brush pass reads its own");
 });

@@ -1,22 +1,19 @@
 // Origin: Icaro
-// The three.js backend's Scene (src/platform/ports/scene_port.ts) and the
-// tables it allocates (docs/design/stage-6-contracts.md, Tables written each
-// view). The texture and mesh resources (model_upload.ts), the particle
-// pools, the world's visibility, the lightmaps' changes, the light styles, the
-// instances and readHeadPose so far; each later stage 6 PR adds its own.
+// The tables the three.js backend's Scene allocates (three_scene.ts;
+// docs/design/stage-6-contracts.md, Tables written each view): the particle
+// pools, the world's visibility, the lightmaps' changes, the light styles and
+// the instances so far; each later stage 6 PR adds its own. Apart from the
+// Scene so that the tables' readers (lightmap.ts, the particles) don't import
+// the resources, which load the world (world_load.ts).
 
 import type {
   LightmapChanges,
   ParticlePools,
-  Scene,
   SceneTables,
   WorldVisibility,
 } from "../platform/ports/scene_port.ts";
 import { INSTANCE_CAPACITY, newInstanceTable } from "./frontend/instances.ts";
-import { rReadHeadPose } from "./frustum.ts";
-import { threeResources } from "./model_upload.ts";
 import { dLightStyleValue } from "./frontend/refdef.ts";
-import { playerSkinsBind } from "./frontend/player_skin.ts";
 
 interface Tables extends SceneTables {
   particles: ParticlePools;
@@ -32,7 +29,8 @@ function newParticlePools(limit: number): ParticlePools {
   };
 }
 
-const tables: Tables = {
+/** The Scene's tables (three_scene.ts threeScene.tables). */
+export const threeTables: Tables = {
   particles: newParticlePools(0),
   world: { surfaceVisible: new Uint8Array(0) },
   instances: newInstanceTable(INSTANCE_CAPACITY),
@@ -40,23 +38,14 @@ const tables: Tables = {
   styles: dLightStyleValue,
 };
 
-export const threeScene: Scene = {
-  resources: threeResources,
-  tables,
-  readHeadPose: rReadHeadPose,
-};
-
-// the instance fill makes the player skins with these
-playerSkinsBind(threeResources);
-
 /**
  * Sizes the world's visibility for a map of `numsurfaces` surfaces
  * (glBuildLightmaps). Allocates only when the map has more surfaces than any
  * before it.
  */
 export function rSceneSizeWorld(numsurfaces: number): void {
-  if (tables.world.surfaceVisible.length >= numsurfaces) return;
-  tables.world = { surfaceVisible: new Uint8Array(numsurfaces) };
+  if (threeTables.world.surfaceVisible.length >= numsurfaces) return;
+  threeTables.world = { surfaceVisible: new Uint8Array(numsurfaces) };
 }
 
 /**
@@ -65,8 +54,8 @@ export function rSceneSizeWorld(numsurfaces: number): void {
  * map has more pages than any before it.
  */
 export function rSceneSizeLightmaps(pages: number): void {
-  if (tables.lightmaps.dirty.length >= pages) return;
-  tables.lightmaps = {
+  if (threeTables.lightmaps.dirty.length >= pages) return;
+  threeTables.lightmaps = {
     rects: new Int32Array(pages * 4),
     dirty: new Uint8Array(pages),
   };
@@ -78,7 +67,7 @@ export function rSceneSizeLightmaps(pages: number): void {
  * draw drops buffers that wrapped the old arrays.
  */
 export function rSceneSizeParticles(limit: number): boolean {
-  if (tables.particles.color.length === limit * 4) return false;
-  tables.particles = newParticlePools(limit);
+  if (threeTables.particles.color.length === limit * 4) return false;
+  threeTables.particles = newParticlePools(limit);
   return true;
 }

@@ -44,7 +44,7 @@ let _resources: SceneResources | null = null;
 
 /**
  * The resources the skins are made with: the backend binds its own when its
- * scene is made (scene_tables.ts). Unbound, every entity wears its model's
+ * scene is made (three_scene.ts). Unbound, every entity wears its model's
  * skin.
  */
 export function playerSkinsBind(resources: SceneResources | null): void {
