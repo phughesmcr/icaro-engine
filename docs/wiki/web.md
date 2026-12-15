@@ -37,8 +37,10 @@ the installed app (PWA), and static hosting. Phones and headsets are on
 
 ## Open issues
 
-- Real Safari and Firefox haven't been run. Playwright's WebKit plays on both
-  renderers without errors; its Firefox wouldn't start
+- Firefox and Safari on a Mac haven't been run. Safari on an iPhone 11 plays on
+  both renderers
+  ([browser-check-2026-12-15-iphone](../archive/browser-check-2026-12-15-iphone.md)).
+  Playwright's WebKit does too, without errors; its Firefox wouldn't start
   ([browser-check-2026-12-11-webkit](../archive/browser-check-2026-12-11-webkit.md)).
   (unchecked)
 - WebKit logs "Game data: The operation failed for an unknown transient
