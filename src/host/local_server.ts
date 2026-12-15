@@ -15,7 +15,6 @@
  */
 
 import { cmdArgc, cmdArgv } from "../console/cmd.ts";
-import type { Server, ServerStatic } from "../server/state.ts";
 
 /** What the client and the page read of the local server. */
 export interface LocalServer {
@@ -33,10 +32,18 @@ export interface LocalServer {
   readonly activeClients: number;
 }
 
-/** The server on this thread, or null members without one */
+/**
+ * The server on this thread, or null members without one: what the view reads
+ * of server/state.ts's Server and ServerStatic
+ */
 export interface LocalServerDeps {
-  sv: Server | null;
-  svs: ServerStatic | null;
+  sv: { readonly active: boolean; readonly name: string } | null;
+  svs: {
+    readonly maxclients: number;
+    readonly maxclientslimit: number;
+    readonly spawncount: number;
+    readonly clients: readonly { readonly active: boolean }[];
+  } | null;
 }
 
 export const localServerDeps: LocalServerDeps = { sv: null, svs: null };

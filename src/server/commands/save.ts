@@ -34,7 +34,8 @@ import {
   SAVEGAME_VERSION,
 } from "../../platform/save_names.ts";
 import { savePruneAutosaves, saveStore } from "../../platform/save_store.ts";
-import { type SaveToLoad, serverCmdDeps } from "./deps.ts";
+import type { SaveToLoad } from "../../sim/saved_game.ts";
+import { serverCmdDeps } from "./deps.ts";
 
 // Web-only (the C writes files): saves live in localStorage, which Safari may
 // evict for sites that aren't installed. Ask for persistent storage once, after
