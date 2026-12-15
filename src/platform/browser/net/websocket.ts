@@ -402,11 +402,18 @@ function _wsWaitOpen(socket: WebSocket): Promise<void> {
 }
 
 // Resolves to the next message as a Uint8Array, or null if the socket closes
-// first. A text message is a protocol error.
-function _wsNextMessage(socket: WebSocket): Promise<Uint8Array | null> {
+// first. A text message is a protocol error. Messages that arrive before the
+// caller sets its own handler go to later: Deno can deliver two in a row,
+// without running the awaits in between as a browser does.
+function _wsNextMessage(
+  socket: WebSocket,
+  later: unknown[] | null = null,
+): Promise<Uint8Array | null> {
   return new Promise<Uint8Array | null>((resolve, reject) => {
     socket.onmessage = (event) => {
-      socket.onmessage = null;
+      socket.onmessage = later === null ?
+        null :
+        (next) => later.push(next.data);
       if (!(event.data instanceof ArrayBuffer)) {
         reject(new Error("unexpected text message from server"));
         return;
@@ -726,7 +733,8 @@ async function _wsConnectDirect(
     conPrintf("WebSocket connection established\n");
 
     // Connect handshake: the server assigns a client slot or says why not
-    const replyPromise = _wsNextMessage(socket);
+    const early: unknown[] = [];
+    const replyPromise = _wsNextMessage(socket, early);
     socket.send(netChannelBuildHello(false));
     const payload = await attempt.wait(
       netWithTimeout(replyPromise, WS_HANDSHAKE_TIMEOUT_MS, undefined),
@@ -784,6 +792,8 @@ async function _wsConnectDirect(
     wsConnections.set(sock, conn);
 
     socket.onopen = null;
+    // the server's first message, if it came in with the handshake reply
+    for (const data of early) _wsOnMessage(conn, data);
     socket.onmessage = (event) => _wsOnMessage(conn, event.data);
     socket.onerror = () => {
       if (conn.closing !== true && conn.connected === true) {
