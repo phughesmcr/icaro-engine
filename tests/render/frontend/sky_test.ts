@@ -58,9 +58,6 @@ const { threeTables } = await import("../../../src/render/scene_tables.ts");
 const { threeResources } = await import(
   "../../../src/render/model_upload.ts"
 );
-const { rTexture } = await import(
-  "../../../src/render/texture_handles.ts"
-);
 TR_BindClient();
 
 // Tests for src/fs/image.ts (QuakeSpasm Image_LoadTGA) and
