@@ -80,11 +80,23 @@ export function vidComputePixelRatio(
   return touchPrimary === true ? Math.min(dpr, VID_TOUCH_DPR_CAP) : dpr;
 }
 
-// Applies a changed vid_dprcap: a 'resize' event reaches vidResize and
-// gl_draw's screen size, which both re-read vidGetPixelRatio. Called
-// once a frame; it only compares numbers.
+// Is the canvas another size than the window? Safari on an iPhone fires
+// 'resize' with the old height when its tab bar goes, and no other once the
+// window has grown, so the event alone leaves the canvas short.
+function vidWindowDiffers(): boolean {
+  // Where vidResize would do nothing, there is nothing to ask of it
+  const r = vidState.renderer;
+  if (canvas === null || r === null) return false;
+  if (r.xr != null && r.xr.isPresenting === true) return false;
+  return window.innerWidth !== vid.width || window.innerHeight !== vid.height;
+}
+
+// Applies a changed vid_dprcap or window size: a 'resize' event reaches
+// vidResize, gl_draw's screen size and the touch controls, which re-read
+// vidGetPixelRatio and the window. Called once a frame; it only compares
+// numbers.
 export function vidCheckPixelRatio(): void {
-  if (vid_dprcap.value === _appliedDprCap) return;
+  if (vid_dprcap.value === _appliedDprCap && !vidWindowDiffers()) return;
   _appliedDprCap = vid_dprcap.value;
   if (
     typeof window !== "undefined" &&
