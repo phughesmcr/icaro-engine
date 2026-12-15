@@ -147,7 +147,7 @@ Deno.test("the dedicated server's import graph has no client or agent module", (
       "src/host/startup.ts",
       "src/host/commands/register.ts",
       "src/server/spawn.ts",
-      "src/server/world.ts",
+      "src/sim/world.ts",
       "src/games/icaro/game.ts",
       "src/games/icaro/manifest.ts",
       "src/games/quake/game.ts",

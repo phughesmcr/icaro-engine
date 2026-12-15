@@ -4,7 +4,7 @@
 // probes), so both modes read the same records. No client imports.
 
 import { sv } from "../../../src/server/state.ts";
-import { svMoveInto } from "../../../src/server/world.ts";
+import { svMoveInto } from "../../../src/sim/world.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { MOVE_NORMAL, Trace } from "../../../src/sim/trace.ts";

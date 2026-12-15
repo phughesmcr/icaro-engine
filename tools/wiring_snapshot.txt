@@ -89,7 +89,7 @@ netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
-edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
+edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
@@ -136,6 +136,7 @@ worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
 worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
+worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -147,13 +148,6 @@ clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
-csqcWorldCalls.svClearWorld: server/world#svClearWorld
-csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
-csqcWorldCalls.svMoveInto: server/world#svMoveInto
-csqcWorldCalls.svPointContents: server/world#svPointContents
-csqcWorldCalls.svTouchLinks: server/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: server/physics#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: server/physics#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -394,7 +388,7 @@ netPort.giveUpReconnect: default
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
-edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
+edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
@@ -441,6 +435,7 @@ worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
 worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
+worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -452,13 +447,6 @@ clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
 clientHostCalls.serverInThread: default
-csqcWorldCalls.svClearWorld: default
-csqcWorldCalls.svLinkEdict: default
-csqcWorldCalls.svMoveInto: default
-csqcWorldCalls.svPointContents: default
-csqcWorldCalls.svTouchLinks: default
-csqcWorldCalls.svCheckVelocity: default
-csqcWorldCalls.sv_maxvelocity: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default
@@ -670,7 +658,7 @@ netPort.giveUpReconnect: default
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
-edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
+edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
@@ -717,6 +705,7 @@ worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
 worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
+worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -728,13 +717,6 @@ clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
 clientHostCalls.serverInThread: default
-csqcWorldCalls.svClearWorld: default
-csqcWorldCalls.svLinkEdict: default
-csqcWorldCalls.svMoveInto: default
-csqcWorldCalls.svPointContents: default
-csqcWorldCalls.svTouchLinks: default
-csqcWorldCalls.svCheckVelocity: default
-csqcWorldCalls.sv_maxvelocity: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default
@@ -946,7 +928,7 @@ netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
-edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
+edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
@@ -993,6 +975,7 @@ worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
 worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
+worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -1004,13 +987,6 @@ clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
-csqcWorldCalls.svClearWorld: server/world#svClearWorld
-csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
-csqcWorldCalls.svMoveInto: server/world#svMoveInto
-csqcWorldCalls.svPointContents: server/world#svPointContents
-csqcWorldCalls.svTouchLinks: server/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: server/physics#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: server/physics#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -1222,7 +1198,7 @@ netPort.giveUpReconnect: client/net/reconnect#clrGiveUp
 progsDeps.sv: server/state#sv
 progsDeps.svs: server/state#svs
 progsDeps.hostError: host/abort#hostError
-edictDeps.svUnlinkEdict: server/world#svUnlinkEdict
+edictDeps.svUnlinkEdict: sim/world#svUnlinkEdict
 edictDeps.svReserveSignonSpace: server/signon_buffer#svReserveSignonSpace
 edictDeps.pfSpawnFallback: server/builtins/server_builtins#pfSpawnFallback
 edictDeps.svParseEffectKey: server/builtins/particles#svParseEffectKey
@@ -1269,6 +1245,7 @@ worldDeps.edCallTouch: vm/handlers#edCallTouch
 worldDeps.prEdictToProg: vm/progs#prEdictToProg
 worldDeps.prProgToEdict: vm/progs#prProgToEdict
 worldDeps.prGlobalStruct: vm/progs_state#prGlobalStruct
+worldDeps.prGetString: vm/progs#prGetString
 worldDeps.pr_checkextension: vm/builtins/core#pr_checkextension
 localServerDeps.sv: server/state#sv
 localServerDeps.svs: server/state#svs
@@ -1280,13 +1257,6 @@ clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
-csqcWorldCalls.svClearWorld: server/world#svClearWorld
-csqcWorldCalls.svLinkEdict: server/world#svLinkEdict
-csqcWorldCalls.svMoveInto: server/world#svMoveInto
-csqcWorldCalls.svPointContents: server/world#svPointContents
-csqcWorldCalls.svTouchLinks: server/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: server/physics#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: server/physics#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -1545,6 +1515,7 @@ worldDeps.edCallTouch: default
 worldDeps.prEdictToProg: default
 worldDeps.prProgToEdict: default
 worldDeps.prGlobalStruct: default
+worldDeps.prGetString: default
 worldDeps.pr_checkextension: default
 localServerDeps.sv: default
 localServerDeps.svs: default
@@ -1556,13 +1527,6 @@ clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
 clientHostCalls.serverInThread: default
-csqcWorldCalls.svClearWorld: default
-csqcWorldCalls.svLinkEdict: default
-csqcWorldCalls.svMoveInto: default
-csqcWorldCalls.svPointContents: default
-csqcWorldCalls.svTouchLinks: default
-csqcWorldCalls.svCheckVelocity: default
-csqcWorldCalls.sv_maxvelocity: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default
@@ -1817,6 +1781,7 @@ worldDeps.edCallTouch: default
 worldDeps.prEdictToProg: default
 worldDeps.prProgToEdict: default
 worldDeps.prGlobalStruct: default
+worldDeps.prGetString: default
 worldDeps.pr_checkextension: default
 localServerDeps.sv: default
 localServerDeps.svs: default
@@ -1828,13 +1793,6 @@ clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
 clientHostCalls.serverInThread: default
-csqcWorldCalls.svClearWorld: default
-csqcWorldCalls.svLinkEdict: default
-csqcWorldCalls.svMoveInto: default
-csqcWorldCalls.svPointContents: default
-csqcWorldCalls.svTouchLinks: default
-csqcWorldCalls.svCheckVelocity: default
-csqcWorldCalls.sv_maxvelocity: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default

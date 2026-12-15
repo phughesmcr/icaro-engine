@@ -44,7 +44,7 @@ import {
   prLoadProgs,
 } from "../vm/edict.ts";
 import { prEdictNum, prGetString, progsDeps } from "../vm/progs.ts";
-import { svClearWorld } from "./world.ts";
+import { svClearWorld } from "../sim/world.ts";
 import { svClearPhysicsScratch, svPhysics } from "./physics.ts";
 import { svClearEntityCandidates } from "./candidates.ts";
 import { svClearPlayerScratch } from "./player.ts";

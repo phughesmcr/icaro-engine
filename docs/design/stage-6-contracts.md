@@ -355,7 +355,9 @@ owners. Keys are dense from 1 and not reused within a map, so the cache grows
 only when an entity is first drawn. At a new map the front-end zeroes the keys
 and the backend drops the cache, which is what `_entityMeshCacheOwners` does now
 (`scene_passes.ts:924`, `2265`). The label is looked up once, when the key is
-assigned. `EntitySlots` goes.
+assigned. `EntitySlots` goes. In PR 4b the alias and sprite caches move to a
+record per key (`draw_cache.ts`); the brush groups and the alpha state stay on
+the entity until 3c gives brush entities their meshes by handle.
 
 **The viewmodel.** An entity with `EFLAGS_VIEWMODEL` gets the flag whether or
 not `drawviewmodel` is set; `cl.viewent` gets it only when it is
@@ -818,7 +820,7 @@ read old state for what has not moved.
 | 3b | World lightmap building and dynamic light marking to the front-end (`lightmap.ts`, `dynamic_light.ts` split), in two PRs: `dynamic_light.ts`, then `lightmap.ts`                           | tests of the built texels; browser: stains, dynamic lights, `.lit` colour                                      |
 | 3c | `WorldDesc` and `loadWorld` (`world_surfaces.ts` `glBuildLightmaps`, `world_meshes.ts`); sky seen                                    | tests of the descriptor; browser: a level change, water, skybox                                                |
 | 4a | Instances: the table and its fill, alias and sprite rows (`mesh.ts`), lerp, viewmodel, render keys; brush rows written, drawn from the entity until 3c | tests of the instance columns; browser: player, monster, weapon, team colours                                  |
-| 4b | Skins by handle (`player_skin`, `csqc_skin`), the backend's cache by key (`EntitySlots` go), `createAliasMesh`                      | as 4a                                                                                                          |
+| 4b | Skins by handle (`player_skin`, `csqc_skin`), the backend's cache by key (`EntitySlots` go), `createAliasMesh`, in PRs of their own: the cache first | as 4a                                                                                                          |
 | 5  | Passes: `scene_passes.ts` split, `ViewRecord`, skyroom, mirror, polys, debug lines, view buffers                                           | browser: a CSQC program with two `renderscene`s and a target; `r_showbboxes 1`                                 |
 | 6  | Move the client-facing types to `view_port.ts` and `SoundListener` to `audio/`, delete `render_port.ts`; add the two folder rules      | `deno task layers`; browser check                                                                              |
 

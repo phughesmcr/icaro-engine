@@ -27,7 +27,7 @@ import {
 import { cbufAddText } from "../../../../src/console/cmd.ts";
 import { prEdictNum, prGetString } from "../../../../src/vm/progs.ts";
 import { sv } from "../../../../src/server/state.ts";
-import { svLinkEdict } from "../../../../src/server/world.ts";
+import { svLinkEdict } from "../../../../src/sim/world.ts";
 import { clState } from "../../../../src/client/client_state.ts";
 import { scrState } from "../../../../src/ui/screen_state.ts";
 import { rRefdef } from "../../../../src/render/frontend/refdef.ts";

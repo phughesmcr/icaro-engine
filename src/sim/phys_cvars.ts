@@ -7,6 +7,12 @@
 import { Cvar } from "../console/cvar_registry.ts";
 
 export const sv_gravity = new Cvar("sv_gravity", "800", false, true);
+export const sv_maxvelocity = new Cvar("sv_maxvelocity", "2000");
+/** Bug #31: sv_maxvelocity bounds the velocity vector's length, not each component */
+export const sv_gameplayfix_maxvelocitylength = new Cvar(
+  "sv_gameplayfix_maxvelocitylength",
+  "0",
+);
 
 /**
  * Opt-in player-movement fixes. Each is a server cvar (physics.ts) that

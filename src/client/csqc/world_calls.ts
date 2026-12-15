@@ -1,16 +1,17 @@
 // Origin: Icaro
-// The world queries CSQC's entities run, the server's own (server/world.ts and
-// physics.ts) on the client's WorldState. client/ may not import server/, so
-// src/wire/client_calls.ts fills this record.
+// The world queries CSQC's entities run, the server's own (sim/world.ts and
+// sim/check_velocity.ts) on the client's WorldState. They live in sim/, which
+// client/ may import, so this record names them directly.
 
-import type { svCheckVelocity } from "../../server/physics.ts";
-import type {
+import { svCheckVelocity } from "../../sim/check_velocity.ts";
+import { sv_maxvelocity } from "../../sim/phys_cvars.ts";
+import {
   svClearWorld,
   svLinkEdict,
   svMoveInto,
   svPointContents,
   svTouchLinks,
-} from "../../server/world.ts";
+} from "../../sim/world.ts";
 
 export interface CsqcWorld {
   svClearWorld: typeof svClearWorld;
@@ -23,25 +24,12 @@ export interface CsqcWorld {
   sv_maxvelocity: { value: number };
 }
 
-function unwired(name: string): never {
-  throw new Error(`${name}: CSQC's world calls are not wired`);
-}
-
 export const csqcWorldCalls: CsqcWorld = {
-  svClearWorld: () => unwired("svClearWorld"),
-  svLinkEdict: () => unwired("svLinkEdict"),
-  svMoveInto: () => unwired("svMoveInto"),
-  svPointContents: () => unwired("svPointContents"),
-  svTouchLinks: () => unwired("svTouchLinks"),
-  svCheckVelocity: () => unwired("svCheckVelocity"),
-  sv_maxvelocity: {
-    get value(): number {
-      return unwired("sv_maxvelocity");
-    },
-  },
+  svClearWorld,
+  svLinkEdict,
+  svMoveInto,
+  svPointContents,
+  svTouchLinks,
+  svCheckVelocity,
+  sv_maxvelocity,
 };
-
-/** Fills csqcWorldCalls; the wiring calls it (src/wire/client_calls.ts). */
-export function csqcWorldInstall(calls: CsqcWorld): void {
-  Object.assign(csqcWorldCalls, calls);
-}

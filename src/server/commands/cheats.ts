@@ -14,7 +14,7 @@ import {
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } from "../../sim/edict_constants.ts";
-import { svLinkEdict } from "../world.ts";
+import { svLinkEdict } from "../../sim/world.ts";
 import { svCsqcEnable } from "../csqc.ts";
 import { svClientPrintf } from "../messages.ts";
 import { serverCmdDeps } from "./deps.ts";

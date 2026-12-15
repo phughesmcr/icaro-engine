@@ -106,13 +106,18 @@ import {
   pfPointparticles,
   pfTrailparticles,
 } from "./particles.ts";
-import { sv_gravity } from "../../sim/phys_cvars.ts";
-import { sv_maxvelocity, svCheckVelocity } from "../physics.ts";
+import { sv_gravity, sv_maxvelocity } from "../../sim/phys_cvars.ts";
+import { svCheckVelocity } from "../../sim/check_velocity.ts";
 import { edPrint } from "../../vm/value_print.ts";
 import { prRunError } from "../../vm/exec.ts";
-import { svLeafTree, svLinkEdict, svMove, svPointContents } from "../world.ts";
+import {
+  svLeafTree,
+  svLinkEdict,
+  svMove,
+  svPointContents,
+} from "../../sim/world.ts";
 import { MOVE_NORMAL, Trace } from "../../sim/trace.ts";
-import type { LeafTree } from "../world.ts";
+import type { LeafTree } from "../../sim/world.ts";
 import { svAntilagMoveInto, svAntilagOrigin } from "../antilag.ts";
 import { mod_brush, type Model } from "../../sim/model/types.ts";
 import { sysRandom } from "../../platform/sys.ts";
