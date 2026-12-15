@@ -412,6 +412,15 @@ export function worldDescBuild(
     materialTexture[m] = materials[m].glTexture;
   }
   _descMaterials = materials;
+  // the ones a view's fill rewrites (texture_anim.ts materialFramesFill)
+  let animated = 0;
+  for (let m = 0; m < materials.length; m++) {
+    if (materialAnimates(materials[m])) animated++;
+  }
+  _descAnimated = new Int32Array(animated);
+  for (let m = 0, a = 0; m < materials.length; m++) {
+    if (materialAnimates(materials[m])) _descAnimated[a++] = m;
+  }
 
   // the models: the world, then its inline submodels (Mod_LoadSubmodels),
   // then the external models, each its file's own model
@@ -511,6 +520,12 @@ let _descBases: readonly number[] = [];
 let _descSurfaces: readonly (MSurface | null)[] = [];
 // and its materials' textures
 let _descMaterials: readonly Texture[] = [];
+let _descAnimated = new Int32Array(0);
+
+/** A texture whose frame changes with the time or the entity's frame. */
+function materialAnimates(t: Texture): boolean {
+  return t.animTotal > 0 || (t.alternateAnims ?? null) !== null;
+}
 
 /**
  * The external brush models of a map's precache list, in its order: the
@@ -551,12 +566,25 @@ export function worldDescFirstRow(model: Model): number {
 }
 
 /**
- * The texture of material `m` of the last worldDescBuild: what the backend
- * still reads besides the handle (its animation frames) until the view's
- * material table carries them.
+ * The texture of material `m` of the last worldDescBuild: its animation
+ * frames, which the view's material table (texture_anim.ts) and the texture
+ * arrays' load (world_arrays.ts) walk.
  */
 export function worldDescMaterial(m: number): Texture {
   return _descMaterials[m];
+}
+
+/** The number of materials of the descriptor worldDescBuild last built. */
+export function worldDescNumMaterials(): number {
+  return _descMaterials.length;
+}
+
+/**
+ * The materials of the last descriptor whose frame changes (a `+` texture's
+ * cycle or its alternate), in material order.
+ */
+export function worldDescAnimated(): Int32Array {
+  return _descAnimated;
 }
 
 /**

@@ -169,6 +169,11 @@ import {
   instancesNewMap,
 } from "./frontend/instances.ts";
 import {
+  materialFramesFill,
+  textureAnimationTenths,
+} from "./frontend/texture_anim.ts";
+import { rClock, rReadFrameClock } from "./surface_anim.ts";
+import {
   DrawCache,
   drawCache,
   drawCachePeek,
@@ -1570,6 +1575,14 @@ function rRenderScene(inSkyRoom = false): void {
   if (rBound.rFrame !== null) {
     rSetupFog(rState.scene, rBound.rFrame.fog); // johnfitz (Ironwail R_SetupView)
   }
+
+  // the world materials' frames for this view's time: the world's batches
+  // and the brush entities read them, so before the world is drawn or hidden
+  rReadFrameClock();
+  materialFramesFill(
+    threeScene.tables.materials,
+    textureAnimationTenths(rClock[0]),
+  );
 
   if (rDrawsWorld()) {
     rMarkLeaves(); // done here so we know if we're in water

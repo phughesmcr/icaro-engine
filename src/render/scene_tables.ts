@@ -1,13 +1,14 @@
 // Origin: Icaro
 // The tables the three.js backend's Scene allocates (three_scene.ts;
 // docs/design/stage-6-contracts.md, Tables written each view): the particle
-// pools, the world's visibility, the lightmaps' changes, the light styles and
-// the instances so far; each later stage 6 PR adds its own. Apart from the
+// pools, the world's visibility, the lightmaps' changes, the materials'
+// frames, the light styles and the instances so far; each later stage 6 PR adds its own. Apart from the
 // Scene so that the tables' readers (lightmap.ts, the particles) don't import
 // the resources, which load the world (world_load.ts).
 
 import type {
   LightmapChanges,
+  MaterialFrames,
   ParticlePools,
   SceneTables,
   WorldVisibility,
@@ -19,6 +20,7 @@ interface Tables extends SceneTables {
   particles: ParticlePools;
   world: WorldVisibility;
   lightmaps: LightmapChanges;
+  materials: MaterialFrames;
 }
 
 function newParticlePools(limit: number): ParticlePools {
@@ -35,6 +37,7 @@ export const threeTables: Tables = {
   world: { surfaceVisible: new Uint8Array(0) },
   instances: newInstanceTable(INSTANCE_CAPACITY),
   lightmaps: { rects: new Int32Array(0), dirty: new Uint8Array(0) },
+  materials: { texture: new Int32Array(0), alternate: new Int32Array(0) },
   styles: dLightStyleValue,
 };
 
@@ -58,6 +61,19 @@ export function rSceneSizeLightmaps(pages: number): void {
   threeTables.lightmaps = {
     rects: new Int32Array(pages * 4),
     dirty: new Uint8Array(pages),
+  };
+}
+
+/**
+ * Sizes the world materials' frames for a map of `count` materials
+ * (SceneResources.loadWorld). Allocates only when the map has more materials
+ * than any before it.
+ */
+export function rSceneSizeMaterials(count: number): void {
+  if (threeTables.materials.texture.length >= count) return;
+  threeTables.materials = {
+    texture: new Int32Array(count),
+    alternate: new Int32Array(count),
   };
 }
 

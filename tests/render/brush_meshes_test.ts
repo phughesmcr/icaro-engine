@@ -11,7 +11,10 @@ import {
   SURF_PLANEBACK,
   VERTEXSIZE,
 } from "../../src/sim/model/types.ts";
-import { worldDescBuild } from "../../src/render/frontend/world_desc.ts";
+import {
+  worldDescBuild,
+  worldDescMaterial,
+} from "../../src/render/frontend/world_desc.ts";
 import { _mergeGLPolys } from "../../src/render/surface_polys.ts";
 import {
   rBrushModelGroups,
@@ -90,6 +93,11 @@ Deno.test("an inline model's groups from the WorldDesc are _mergeGLPolys's", () 
       groups.map((g) => `${g.baseTex.name}/${g.lmPage}`),
       ["wall/0", "door/0", "wall/1"],
       "a group a (texture, page), first seen first",
+    );
+    assertEquals(
+      groups.every((g) => worldDescMaterial(g.material) === g.baseTex),
+      true,
+      "each group's material is its texture's",
     );
     const flipped = new Float32Array([-0, -0.6, -0.8]);
     const want = [

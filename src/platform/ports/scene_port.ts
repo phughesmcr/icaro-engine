@@ -105,6 +105,18 @@ export interface LightmapChanges {
   readonly dirty: Uint8Array;
 }
 
+/**
+ * The world materials' frames (WorldDesc `material`), as texture handles: a
+ * material's current frame, and its alternate's (`+a`) for an entity whose
+ * frame isn't 0. Sized and written at map load by the backend
+ * (SceneResources.loadWorld); the front-end rewrites the animated ones once a
+ * view (render/frontend/texture_anim.ts).
+ */
+export interface MaterialFrames {
+  readonly texture: Int32Array;
+  readonly alternate: Int32Array;
+}
+
 export interface SceneTables {
   /** Filled by fx.step at the frame's first screen view. */
   readonly particles: ParticlePools;
@@ -112,6 +124,7 @@ export interface SceneTables {
   /** Filled by the front-end (render/frontend/instances.ts) each pass. */
   readonly instances: InstanceTable;
   readonly lightmaps: LightmapChanges;
+  readonly materials: MaterialFrames;
   /** The light styles' values, 256 (256 is normal); set once a view. */
   readonly styles: Int32Array;
 }

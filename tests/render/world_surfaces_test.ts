@@ -1770,3 +1770,84 @@ Deno.test("r_drawworld 0 hides the world in single player only", () => {
   assertEqual(gl_rsurf.rDrawWorldCheatSafe(0, 4), true);
   assertEqual(gl_rsurf.rDrawWorldCheatSafe(0, 16), true);
 });
+
+/** glBuildLightmaps on a one-texinfo map of `textures` (texinfo 0: the first). */
+async function withAnimatedWorld(name, textures, body) {
+  await import("../support/model_bind.ts"); // the model cache's file loader
+  const model_mod = await import("../../src/sim/model/load.ts");
+  const { comAddPack } = await import("../../src/fs/game_files.ts");
+  const { writeMap, smallMap } = await import(
+    "../../tools/formats/synthetic_bsp.js"
+  );
+  const map = smallMap();
+  map.texinfo = 1;
+  map.textures = textures;
+  for (const face of map.faces) face.texinfo = 0;
+  const bytes = writeMap(false, map);
+  comAddPack({
+    files: [{ name, filepos: 0, filelen: bytes.length }],
+    data: new Uint8Array(bytes).buffer,
+  });
+  const world = model_mod.modForName(name, true);
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.modelPrecache.slice();
+  try {
+    cl.worldmodel = world;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = world;
+    gl_rsurf.glBuildLightmaps();
+    const base = world.textures.find((t) => t !== null && t.name[1] === "0");
+    await body(base, gl_scene_tables.threeTables.materials.texture);
+  } finally {
+    cl.worldmodel = oldWorldmodel;
+    for (let i = 0; i < oldModels.length; i++) {
+      cl.modelPrecache[i] = oldModels[i];
+    }
+    gl_rsurf.glBuildLightmaps();
+  }
+}
+
+Deno.test("an animated world batch in a texture array takes the view's material frame", async () => {
+  const arrays = await import("../../src/render/world_arrays.ts");
+  const { rTexture } = await import("../../src/render/texture_handles.ts");
+  await withAnimatedWorld("maps/__anim_arrays.bsp", [
+    { name: "+0slip", flags: 0 },
+    { name: "+1slip", flags: 0 },
+  ], (base, frames) => {
+    const ref = arrays.worldarraysAdd(base, 0); // the load's, cached
+    assertEqual(ref !== null && ref.code < 0, true, "an animated slot");
+    const layers = ref.cls.layerMap.array;
+    const slot = -1 - ref.code;
+    for (const frame of [base.animNext, base]) {
+      frames[0] = frame.glTexture; // material 0: the map's one texture
+      gl_world_meshes.rUpdateWorldTextureAnimations();
+      assertEqual(
+        layers[slot],
+        ref.cls.layerOf.get(rTexture(frame.glTexture)),
+        "the slot shows the table's frame, " + frame.name,
+      );
+    }
+  });
+});
+
+Deno.test("an animated world batch of its own takes the view's material frame", async () => {
+  const { worldBatchedMeshes } = await import(
+    "../../src/render/surface_state.ts"
+  );
+  const big = { width: 32, height: 32, pixels: new Uint8Array(32 * 32) };
+  // frames of two sizes: no texture array, so a batch of its own
+  await withAnimatedWorld("maps/__anim_own.bsp", [
+    { name: "+0slip", flags: 0 },
+    { name: "+1slip", flags: 0, ...big },
+  ], (_base, frames) => {
+    assertEqual(worldBatchedMeshes.length > 0, true, "the world's batches");
+    const shown = new THREE.Texture();
+    frames[0] = rTextureAdd(shown);
+    gl_world_meshes.rUpdateWorldTextureAnimations();
+    assertEqual(
+      worldBatchedMeshes.every((b) => b.material.map === shown),
+      true,
+      "each batch shows the table's frame",
+    );
+  });
+});
