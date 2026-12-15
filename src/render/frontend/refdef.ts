@@ -206,6 +206,14 @@ export const r_dynamic: CvarDesc = {
   flags: URL_SAFE,
 };
 
+/** The side of a water polygon's grid (warp.ts subdividePolygon). */
+export const gl_subdivide_size: CvarDesc = {
+  name: "gl_subdivide_size",
+  string: "128",
+  value: 128,
+  archive: true,
+};
+
 export const r_novis: CvarDesc = {
   name: "r_novis",
   string: "0",

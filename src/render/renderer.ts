@@ -15,10 +15,10 @@ import {
 } from "./frontend/player_skin.ts";
 import { rPushDlights } from "./frontend/dynamic_light.ts";
 import { rWarmupCancel, rWarmupStart, rWarmupWhenReady } from "./warmup.ts";
-import { skyLoadSkyBox } from "./sky.ts";
+import { skyLoadSkyBox } from "./frontend/sky.ts";
 import { rOrigin, vpn, vright, vup } from "./frontend/refdef.ts";
 import { glUpdateTextureFiltering } from "./definitions.ts";
-import { glModelUploader } from "./model_upload.ts";
+import { glModelUploader } from "./frontend/model_upload.ts";
 import { rDraw2D } from "./draw2d_pass.ts";
 import { dynresHeld } from "../util/dynres.ts";
 import { partCapFrame } from "../fx/particle_cap.ts";

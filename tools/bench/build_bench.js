@@ -44,7 +44,7 @@ const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
 );
 const { glModelUploader } = await import(
-  "../../src/render/model_upload.ts"
+  "../../src/render/frontend/model_upload.ts"
 );
 const { modRegisterUploader } = await import("../../src/sim/model/load.ts");
 rBindScene(clFrame, clWorld);

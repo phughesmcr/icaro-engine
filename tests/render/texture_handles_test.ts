@@ -38,7 +38,6 @@ const { rSetAnimatedMaterialDiffuse } = await import(
 );
 const { drawBrush } = await import("../support/brush_draw.ts");
 const sky = await import("../../src/render/sky_chain.ts");
-const { modelState } = await import("../../src/sim/model/model_state.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
 const { Texture } = await import("../../src/sim/model/types.ts");
 const {
@@ -93,18 +92,15 @@ Deno.test("handle 0 is a texture to the alias, brush and sky readers", () => {
   assertEquals(world.map, skin, "brush texture");
 
   // sky_chain.ts: both sky layers
-  const oldSolid = modelState.solidskytexture;
-  const oldAlpha = modelState.alphaskytexture;
   try {
-    modelState.solidskytexture = 0;
-    modelState.alphaskytexture = 0;
+    sky.rSetSkyLayers(0, 0);
     sky.rEnsureSkyMaterials();
     // not the fallback colour, which has no map
     assertEquals(sky.solidSkyMaterial?.map, skin, "solid sky layer");
     assertEquals(sky.alphaSkyMaterial?.map, skin, "alpha sky layer");
   } finally {
-    modelState.solidskytexture = oldSolid;
-    modelState.alphaskytexture = oldAlpha;
+    sky.rSetSkyLayers(-1, -1);
+    sky.rDisposeSkyMaterials();
   }
 });
 
@@ -239,6 +235,96 @@ Deno.test("a texture without mipmaps is never nearest both ways, which WebGPU co
   } finally {
     glTexFilter.glFilterMin = glFilterMin;
     glTexFilter.glFilterMax = glFilterMax;
+  }
+});
+
+Deno.test("a texture with a filter of its own keeps it, and no sweep reaches it", async () => {
+  const { glCheckAnisotropy, threeResources } = await import(
+    "../../src/render/model_upload.ts"
+  );
+  const { gl_texture_anisotropy } = await import(
+    "../../src/platform/vid_state.ts"
+  );
+  const { glFilterMin, glFilterMax } = glTexFilter;
+  const anisotropy = gl_texture_anisotropy.value;
+  const registered = glquake._allGameTextures.length;
+  const desc = (name: string) => ({
+    name,
+    width: 2,
+    height: 1,
+    pixels: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]),
+    mipmap: false,
+  });
+  const board = threeResources.createTexture({
+    ...desc("board"),
+    filter: "nearest",
+    raw: true,
+  });
+  const layer = threeResources.createTexture({
+    ...desc("layer"),
+    filter: "linear",
+  });
+  const cube = threeResources.createCubeTexture(1, new Array(6).fill(null));
+  const state = (handle: number) => {
+    const t = rTexture(handle)!;
+    return {
+      name: t.name,
+      min: t.minFilter,
+      mag: t.magFilter,
+      wrap: [t.wrapS, t.wrapT],
+      colorSpace: t.colorSpace,
+      mipmaps: t.generateMipmaps,
+      anisotropy: t.anisotropy,
+      version: t.version,
+    };
+  };
+  const want = {
+    name: "board",
+    min: THREE.NearestFilter,
+    mag: THREE.NearestFilter,
+    wrap: [THREE.RepeatWrapping, THREE.RepeatWrapping],
+    colorSpace: THREE.NoColorSpace,
+    mipmaps: false,
+    anisotropy: 1,
+    version: 1,
+  };
+  const wantLayer = {
+    ...want,
+    name: "layer",
+    min: THREE.LinearFilter,
+    mag: THREE.LinearFilter,
+    colorSpace: THREE.SRGBColorSpace,
+  };
+  const wantCube = state(cube);
+  try {
+    assertEquals(state(board), want);
+    assertEquals(state(layer), wantLayer);
+    assertEquals(glquake._allGameTextures.length, registered, "registered");
+    for (
+      const [min, mag] of [
+        [GL_NEAREST, GL_NEAREST],
+        [GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR],
+      ]
+    ) {
+      glTexFilter.glFilterMin = min;
+      glTexFilter.glFilterMax = mag;
+      glquake.glUpdateTextureFiltering();
+      gl_texture_anisotropy.value = 8;
+      glCheckAnisotropy(16);
+      assertEquals(state(board), want, "the checkerboard after a sweep");
+      assertEquals(state(layer), wantLayer, "a sky layer after a sweep");
+      assertEquals(state(cube), wantCube, "a box after a sweep");
+      gl_texture_anisotropy.value = 1;
+      glCheckAnisotropy(16);
+    }
+    const image = rTexture(layer)!.image as { data: Uint8Array };
+    assertEquals([...image.data], [1, 2, 3, 4, 5, 6, 7, 8]);
+  } finally {
+    gl_texture_anisotropy.value = anisotropy;
+    glCheckAnisotropy(16);
+    glTexFilter.glFilterMin = glFilterMin;
+    glTexFilter.glFilterMax = glFilterMax;
+    for (const h of [board, layer, cube]) threeResources.disposeTexture(h);
   }
 });
 

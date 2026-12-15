@@ -8,7 +8,6 @@
 // web-only (warmup.ts).
 
 import * as THREE from "three";
-import { skyGetSkyBox } from "./sky.ts";
 import { glSetWaterWarpTime } from "./materials.ts";
 import { MAX_MODELS } from "../sim/limits.ts";
 // gl_rmain.c globals from their owners, not scene_passes.ts, which imports this
@@ -58,6 +57,7 @@ import {
   alphaSkyMaterial,
   rDrawWorldSky,
   rEnsureSkyMaterials,
+  rSkyBox,
   rSkyBoxMaterial,
   solidSkyMaterial,
 } from "./sky_chain.ts";
@@ -238,12 +238,12 @@ export function rWarmupMeshes(
   if (hasSky === true) {
     if (_warmSkyGeometry === null) _warmSkyGeometry = rWarmupGeometry(false);
     rEnsureSkyMaterials();
-    const sky = skyGetSkyBox();
+    const sky = rSkyBox();
     _warmMeshes.push(
       rWarmupMesh(
         _warmSkyGeometry,
         // rEnsureSkyMaterials made solidSkyMaterial
-        sky !== null ? rSkyBoxMaterial(sky.cubemap) : solidSkyMaterial!,
+        sky !== null ? rSkyBoxMaterial(sky) : solidSkyMaterial!,
       ),
     );
     if (sky === null && alphaSkyMaterial !== null) {

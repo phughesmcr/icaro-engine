@@ -55,6 +55,9 @@ function fakeResources(): Fake {
     disposeMesh: () => {},
     loadWorld: () => {},
     loadBrushModel: () => {},
+    createCubeTexture: () => -1,
+    setSkyLayers: () => {},
+    setSkyBox: () => {},
     clearWorld: () => {},
   };
   return { resources, made, replaced, disposed };

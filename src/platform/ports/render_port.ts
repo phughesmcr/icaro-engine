@@ -265,8 +265,6 @@ export interface ModelUploader {
   ): AliasHdr | null;
   /** Splits and uploads the dual-layer scrolling sky texture from `tx`. */
   initSky(tx: Texture): void;
-  /** Re-clamps and applies `gl_texture_anisotropy` against the driver maximum. */
-  checkAnisotropy(maxAnisotropy: number): void;
   /** Returns the current value of `r_novis`. */
   novis(): number;
   /** Returns `vid.fullbright`, the first fullbright palette index. */

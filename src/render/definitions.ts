@@ -56,6 +56,8 @@ export { gl_texsort, r_litwater, r_mirroralpha } from "./frontend/refdef.ts";
 export { r_drawworld } from "./frontend/refdef.ts";
 // and this the liquids' opacity (render/frontend/liquid_alpha.ts)
 export { r_wateralpha } from "./frontend/refdef.ts";
+// and this the water polygons (render/frontend/warp.ts)
+export { gl_subdivide_size } from "./frontend/refdef.ts";
 
 // RENDERER-SIDE SHAPES
 //
@@ -239,12 +241,6 @@ export const gl_finish: CvarDesc = { name: "gl_finish", string: "0", value: 0 };
 // under WebGL/Three.js: the renderer clears depth itself. Kept registered for
 // config compatibility.
 export const gl_ztrick: CvarDesc = { name: "gl_ztrick", string: "1", value: 1 };
-export const gl_subdivide_size: CvarDesc = {
-  name: "gl_subdivide_size",
-  string: "128",
-  value: 128,
-  archive: true,
-};
 
 // gl_draw.c gl_filter_min / gl_filter_max live in the three-free
 // texture_filter.ts (docs/design/engine-interfaces.md 3.1, 2D).

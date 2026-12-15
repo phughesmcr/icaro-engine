@@ -145,7 +145,7 @@ const { fogGetState, fogUpdate } = await import(
   "../../../src/render/frontend/fog.ts"
 );
 const { skyGetSkyBox, skyLoadSkyBox } = await import(
-  "../../../src/render/sky.ts"
+  "../../../src/render/frontend/sky.ts"
 );
 const { vInit } = await import("../../../src/client/view/view.ts");
 const { CSHIFT_BONUS } = await import("../../../src/client/session.ts");

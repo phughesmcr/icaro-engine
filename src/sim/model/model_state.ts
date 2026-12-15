@@ -1,5 +1,5 @@
 /**
- * Shared model-loading globals (`loadmodel`, `rNotextureMip`, sky layers,
+ * Shared model-loading globals (`loadmodel`, `rNotextureMip`,
  * `modNumKnown`, and web `uploader`) owned on one plain state object under
  * their C names.
  *
@@ -25,10 +25,6 @@ export interface ModelState {
    * @see WinQuake/gl_rmain.c r_notexture_mip
    */
   rNotextureMip: Texture | null;
-  /** Back opaque sky layer's texture handle (`rInitSky`), or -1; cleared by `modClearAll`. */
-  solidskytexture: number;
-  /** Front alpha-blended sky layer's texture handle (`rInitSky`), or -1. */
-  alphaskytexture: number;
   /**
    * Number of slots in `modKnown` (`known.ts`) in use (`modFindName` increments it).
    * @see WinQuake/gl_model.c mod_numknown
@@ -48,8 +44,6 @@ export function createModelState(): ModelState {
   return {
     loadmodel: null,
     rNotextureMip: null,
-    solidskytexture: -1,
-    alphaskytexture: -1,
     modNumKnown: 0,
     uploader: null,
   };
