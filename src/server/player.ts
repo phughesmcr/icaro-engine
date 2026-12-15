@@ -1,6 +1,7 @@
 // Origin: WinQuake/sv_user.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c; Quakespasm-Spiked Quake/sv_user.c; QW/server/sv_user.c
 // server code for moving users
 
+import { joinLog } from "../platform/join_log.ts";
 import { sysError, sysPrintf } from "../platform/sys.ts";
 import { svMoveInto } from "../sim/world.ts";
 import { MOVE_NOMONSTERS, Trace } from "../sim/trace.ts";
@@ -139,7 +140,7 @@ import {
 /** What a client's message handling calls out to; src/wire/server.ts installs it. */
 export interface PlayerDeps {
   /** host.c in C, client_drop.ts here: drops host_client */
-  svDropClient(client: Client, crash: boolean): void;
+  svDropClient(client: Client, crash: boolean, reason?: string): void;
   /** the local player's client, wherever it runs */
   localClient(): { readonly inGame: boolean };
 }
@@ -1107,6 +1108,27 @@ export function svRequestCsprogs(
       (hash >>> 0) === (sv.csprogsHash >>> 0) ?
     0 :
     CSDOWNLOAD_REFUSE;
+  if (client.csdownloadPos === CSDOWNLOAD_REFUSE) {
+    joinLog(
+      "Download refused",
+      client.netconnection !== null ? client.netconnection.address : "",
+      "the client program asked for isn't this server's",
+    );
+  }
+}
+
+/** Why svReadClientMessage last returned false: svDropClient's reason */
+let svReadFailure = "";
+
+/**
+ * svReadClientMessage's false, with svDropClient's reason ("" for a lost
+ * connection, whose socket has it). A client that isn't in the game yet gets
+ * its one log line from svDropClient, so log is only for one that is.
+ */
+function svReadFailed(client: Client, reason: string, log: string): false {
+  svReadFailure = reason;
+  if (client.spawned) sysPrintf("SV_ReadClientMessage: %s\n", log);
+  return false;
 }
 
 /** @see WinQuake/sv_user.c SV_ReadClientMessage */
@@ -1124,13 +1146,13 @@ export function svReadClientMessage(client: Client): boolean {
   for (;;) {
     _msgLoopCount++;
     if (_msgLoopCount > MAX_MSG_LOOP_WARN) {
-      sysPrintf(
-        "SV_ReadClientMessage: RUNAWAY loop count %d (msgProcessed=%d, ret=%d)\n",
-        _msgLoopCount,
-        reliableProcessed + unreliableProcessed,
-        ret,
+      // Force abort
+      return svReadFailed(
+        client,
+        "too many messages at once",
+        "RUNAWAY loop count " + _msgLoopCount + " (msgProcessed=" +
+          (reliableProcessed + unreliableProcessed) + ", ret=" + ret + ")",
       );
-      return false; // Force abort
     }
 
     // Hard limit to prevent infinite loops and spam attacks
@@ -1144,8 +1166,7 @@ export function svReadClientMessage(client: Client): boolean {
     ret = netGetMessage(client.netconnection);
 
     if (ret === -1) {
-      sysPrintf("SV_ReadClientMessage: NET_GetMessage failed\n");
-      return false;
+      return svReadFailed(client, "", "NET_GetMessage failed");
     }
 
     if (ret === 0) {
@@ -1170,8 +1191,7 @@ export function svReadClientMessage(client: Client): boolean {
       }
 
       if (msgState.msgBadRead) {
-        sysPrintf("SV_ReadClientMessage: badread\n");
-        return false;
+        return svReadFailed(client, "bad message", "badread");
       }
 
       const cmdByte = msgReadChar();
@@ -1182,11 +1202,11 @@ export function svReadClientMessage(client: Client): boolean {
           break; // end of message (goto nextmsg)
 
         default:
-          sysPrintf(
-            "SV_ReadClientMessage: unknown command char %d\n",
-            cmdByte,
+          return svReadFailed(
+            client,
+            "unknown command in a message",
+            "unknown command char " + cmdByte,
           );
-          return false;
 
         case clc_nop:
           break;
@@ -1207,8 +1227,7 @@ export function svReadClientMessage(client: Client): boolean {
             msgState.msgBadRead ||
             msgState.msgReadCount + length > msgState.netMessage.cursize
           ) {
-            sysPrintf("SV_ReadClientMessage: bad clc_icaro_ext\n");
-            return false;
+            return svReadFailed(client, "bad message", "bad clc_icaro_ext");
           }
           let left = length;
           if (id === ICARO_EXT_CSDOWNLOAD && length >= 8) {
@@ -1238,12 +1257,16 @@ export function svReadClientMessage(client: Client): boolean {
 
         case clcfte_qcrequest:
           if (svReadQcRequest(client) === false) {
-            sysPrintf("SV_ReadClientMessage: bad clcfte_qcrequest\n");
-            return false;
+            return svReadFailed(
+              client,
+              "bad message",
+              "bad clcfte_qcrequest",
+            );
           }
           break;
 
         case clc_disconnect:
+          svReadFailure = "the client disconnected";
           return false;
 
         case clc_move:
@@ -1294,7 +1317,7 @@ export function svRunClients(): void {
     svUser.svPlayer = client.edict;
 
     if (!svReadClientMessage(client)) {
-      playerDeps.svDropClient(client, false); // client misbehaved...
+      playerDeps.svDropClient(client, false, svReadFailure); // client misbehaved...
       continue;
     }
 

@@ -57,6 +57,11 @@ export class NetSocket implements QSocket {
   disconnected = false;
   /** web-only: netGetMessage/netSend* saw the connection die */
   lost = false;
+  /**
+   * web-only: why the connection was lost, for svDropClient's log line, or "".
+   * Fixed text only, as joinLog's reason is
+   */
+  lostReason = "";
   canSend = true;
   /** its driver's index in netDrivers */
   driver = 0;

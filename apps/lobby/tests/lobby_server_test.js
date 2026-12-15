@@ -816,3 +816,63 @@ Deno.test("LOBBY_JOIN with Turnstile does not re-create an expired room", async 
     assertEqual(calls.length, 0, "calls.length");
   });
 });
+
+Deno.test("the lobby logs why a join was refused, in one clean line", async () => {
+  const join = async (text) =>
+    (await captureConsoleLog(() =>
+      handleLobbyRequest(
+        { type: 0x02, data: encoder.encode(text) },
+        "10.0.0.9",
+        "10.0.0.9:1",
+      )
+    )).join("|");
+  assertEqual(
+    await join("x\nRoom \x1b[2J" + "y".repeat(200)),
+    "Join refused: 10.0.0.9:1: no room to join (X?ROOM ?[2JYYYYY: Room not found. The game may have ended.)",
+    "unknown room",
+  );
+  let lines = 0;
+  for (let i = 0; i < 100; i++) if (await join("x") !== "") lines++;
+  assert(lines < 20, lines + " lines for 100 more bad joins");
+
+  // A browser room's refusal, over the socket that would have signalled
+  const pair = createFakeWebSocketPair();
+  pair.client.readyState = WS_OPEN;
+  const refused = await captureConsoleLog(async () => {
+    serveLobbySocket(pair.server, "10.0.0.8", "10.0.0.8:1", () => {});
+    pair.client.send(encodeFrame(0x02, encoder.encode("ZZZZZZZZ")));
+    await waitUntil(() => pair.client.readyState === WS_CLOSED, "close");
+  });
+  assertEqual(
+    refused.join("|"),
+    "Join refused: browser-hosted room (Room not found. The game may have ended.)",
+    "unknown browser room",
+  );
+});
+
+Deno.test("proxyGameSocket logs a join that ends before the room answers, and leaves later ones to the room", async () => {
+  const log = async (end, opened) =>
+    (await captureConsoleLog(async () => {
+      const { browser, room, state } = startProxy();
+      if (opened) {
+        room.client.open();
+        await waitUntil(() => room.client.readyState === WS_OPEN, "open");
+      }
+      end(browser, room);
+      await waitUntil(() => state.released === 1, "released");
+    })).join("|");
+  const refuse = (_browser, room) => room.client.close();
+  const leave = (browser) => browser.client.close();
+  const PREFIX = "Join dropped: 10.0.0.1:1: ";
+  assertEqual(
+    await log(refuse, false),
+    PREFIX + "the room refused the connection",
+    "room",
+  );
+  assertEqual(
+    await log(leave, false),
+    PREFIX + "closed before the room answered",
+    "browser",
+  );
+  assertEqual(await log(leave, true), "", "after the room answered");
+});

@@ -54,6 +54,7 @@ const {
 } = await import("../../../support/fake_websocket.ts");
 
 const {
+  captureJoinLog,
   captureOutput,
   delay,
   message,
@@ -1666,5 +1667,135 @@ Deno.test("WS: a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways;
     client.wsClose(sock);
   } finally {
     await teardown();
+  }
+});
+
+Deno.test("WS: the room server's log says why each join was refused or dropped", async () => {
+  const teardown = setupServer({
+    maxclients: 1,
+    sockets: 10,
+    config: {
+      maxSessionsPerIp: 1,
+      maxHandshakingSessions: 2,
+      handshakeTimeoutMs: 10000,
+    },
+  });
+  const hello = net_framing.wtBuildHelloFrame().slice(2);
+  // Opens a session from ip, sends it data (if any) and waits for it to close
+  const refused = async (ip, data = null) => {
+    const pair = createFakeWebSocketPair();
+    pair.client.readyState = OPEN;
+    server.WS_AcceptSocketForTest(pair.server, ip + ":1", ip);
+    if (data !== null) pair.client.send(data);
+    await waitFor(() => pair.client.readyState === CLOSED, 2000, "close");
+  };
+  const open = (ip) => {
+    const pair = createFakeWebSocketPair();
+    pair.client.readyState = OPEN;
+    server.WS_AcceptSocketForTest(pair.server, ip + ":1", ip);
+    return pair;
+  };
+  const lines = async (fn, expected) =>
+    assertEqual(
+      (await captureJoinLog(fn)).join("|"),
+      expected.join("|"),
+      "log",
+    );
+  const request = (headers) =>
+    server.WS_HandleRequest(new Request("http://10.2.0.1:4500/", { headers }), {
+      remoteAddr: { hostname: "10.2.0.1", port: 5000, transport: "tcp" },
+    });
+
+  try {
+    await lines(() => refused("10.2.0.2", new Uint8Array([1, 2, 3])), [
+      "Join refused: 10.2.0.2:1: the first message isn't a handshake",
+    ]);
+    const old = hello.slice();
+    old[old.length - 1] = 1;
+    await lines(() => refused("10.2.0.3", old), [
+      "Join refused: 10.2.0.3:1: wrong protocol version (client 1, server " +
+      net_framing.WT_PROTOCOL_VERSION + ")",
+    ]);
+    // The timeouts are short only for the steps that wait for them
+    server.WS_SetConfig({ handshakeTimeoutMs: 30 });
+    await lines(() => refused("10.2.0.4"), [
+      "Join refused: 10.2.0.4:1: no handshake before the timeout",
+    ]);
+    server.WS_SetConfig({ handshakeTimeoutMs: 10000 });
+    await lines(async () => {
+      open("10.2.0.5").client.close();
+      await waitFor(
+        () => server.WS_GetSessionStatsForTest().live === 0,
+        2000,
+        "session gone",
+      );
+    }, ["Join dropped: 10.2.0.5:1: closed before the handshake"]);
+
+    // The limits: no address, which nothing else in the log would show
+    await lines(async () => {
+      const first = open("10.2.0.6");
+      open("10.2.0.6");
+      const second = open("10.2.0.7");
+      open("10.2.0.8");
+      first.client.close();
+      second.client.close();
+      await waitFor(
+        () => server.WS_GetSessionStatsForTest().live === 0,
+        2000,
+        "sessions gone",
+      );
+    }, [
+      "Join refused: too many connections from one address (1 open)",
+      "Join refused: too many connections still handshaking (2 open)",
+      "Join dropped: 10.2.0.6:1: closed before the handshake",
+      "Join dropped: 10.2.0.7:1: closed before the handshake",
+    ]);
+
+    // A handshake the server loop never takes, and one that leaves first
+    server.WS_SetConfig({ pendingAcceptTimeoutMs: 30 });
+    await lines(() => refused("10.2.0.9", hello), [
+      "Join dropped: 10.2.0.9:1: the server never took the connection",
+    ]);
+    server.WS_SetConfig({ pendingAcceptTimeoutMs: 30000 });
+    await lines(async () => {
+      const pair = open("10.2.0.10");
+      pair.client.send(hello);
+      await waitFor(() => pair.server.sent.length === 1, 1000, "accepted");
+      pair.client.close();
+      await waitFor(
+        () => server.WS_GetSessionStatsForTest().live === 0,
+        2000,
+        "session gone",
+      );
+    }, [
+      "Join dropped: 10.2.0.10:1: closed before the server took the connection",
+    ]);
+
+    await lines(async () => {
+      const pair = open("10.2.0.11");
+      pair.client.send(hello);
+      await waitFor(() => pair.server.sent.length === 1, 1000, "accepted");
+      const [sock] = svCheckForNewClients();
+      await refused("10.2.0.12", hello);
+
+      // The engine's line for a player lost while signing on takes this
+      pair.client.send("text");
+      await waitFor(() => server.WS_QGetMessage(sock) === -1, 1000, "dead");
+      assertEqual(sock.lostReason, "malformed message", "lost reason");
+      server.WS_Close(sock);
+    }, ["Join refused: 10.2.0.12:1: server is full"]);
+
+    const http = await captureJoinLog(() => {
+      assertEqual(request({}).status, 426, "not a WebSocket");
+      assertEqual(request({ upgrade: "websocket" }).status, 400, "no upgrade");
+    });
+    assertEqual(http.length, 2, "a line each");
+    assertEqual(http[0], "Join refused: not a WebSocket request", "plain");
+    assert(
+      http[1].startsWith("Join refused: WebSocket upgrade failed ("),
+      "upgrade: " + http[1],
+    );
+  } finally {
+    await captureOutput(() => teardown());
   }
 });

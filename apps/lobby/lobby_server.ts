@@ -6,6 +6,7 @@
 // permission flags, or `deno task lobby` from the repository root.
 
 import { comGameDirIsValid, sysPrintf } from "../../src/platform/sys.ts";
+import { joinLog } from "../../src/platform/join_log.ts";
 import {
   QUIC_CloseEndpoints,
   QUIC_OpenEndpoints,
@@ -280,7 +281,7 @@ async function handleSession(
 
     const stream = result.value;
     if (result.done || stream == null) {
-      sysPrintf("No stream received from %s\n", address);
+      joinLog("Lobby request failed", address, "no stream");
       wt.close();
       return;
     }
@@ -297,9 +298,10 @@ async function handleSession(
         "Message read timeout",
       );
     } catch (e) {
-      sysPrintf(
-        "Message read error from %s: %s\n",
+      joinLog(
+        "Lobby request failed",
         address,
+        "reading the message failed",
         (e as Error).message,
       );
       wt.close();
@@ -307,7 +309,7 @@ async function handleSession(
     }
 
     if (msg === null) {
-      sysPrintf("Empty message from %s\n", address);
+      joinLog("Lobby request failed", address, "empty message");
       wt.close();
       return;
     }
@@ -322,9 +324,10 @@ async function handleSession(
     await new Promise((resolve) => setTimeout(resolve, 100));
     wt.close();
   } catch (error) {
-    sysPrintf(
-      "Session error from %s: %s\n",
+    joinLog(
+      "Lobby request failed",
       address,
+      "session error",
       (error as Error).message,
     );
     try {
@@ -361,9 +364,10 @@ async function acceptConnections(
           const wt = await Deno.upgradeWebTransport(conn) as LobbyWebTransport;
           await handleSession(wt, address, ip);
         } catch (error) {
-          sysPrintf(
-            "Connection error from %s: %s\n",
+          joinLog(
+            "Lobby request failed",
             address,
+            "connection error",
             (error as Error).message,
           );
           try {
@@ -375,7 +379,13 @@ async function acceptConnections(
       })();
     } catch (error) {
       if (quicEndpoints !== null) {
-        sysPrintf("Accept error: %s\n", (error as Error).message);
+        // Among them a client that turned down the server's certificate
+        joinLog(
+          "Lobby request failed",
+          "",
+          "QUIC connection failed",
+          (error as Error).message,
+        );
         // Delay before retrying to prevent 100% CPU spin if accept() fails repeatedly
         await new Promise((resolve) => setTimeout(resolve, 100));
       }

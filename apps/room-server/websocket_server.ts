@@ -29,6 +29,7 @@
 //   below waits for bufferedAmount to reach 0 itself, bounded by a deadline.
 
 import { sysPrintf } from "../../src/platform/sys.ts";
+import { joinLog, joinLogConnection } from "../../src/platform/join_log.ts";
 import { WS_ClientAddress } from "../../src/platform/deno/client_address.ts";
 import {
   NET_MAXMESSAGE,
@@ -54,6 +55,8 @@ import {
   type PendingPacket,
 } from "../../src/net/channel.ts";
 import {
+  connectionLost,
+  joinLogBadHello,
   ServerAccept,
   type SessionReservation,
   type SocketAllocator,
@@ -232,7 +235,12 @@ export async function WS_Listen(state: boolean): Promise<boolean> {
         );
       },
       onError: (error) => {
-        sysPrintf("WebSocket request error: %s\n", (error as Error).message);
+        joinLog(
+          "Join refused",
+          "",
+          "WebSocket request error",
+          (error as Error).message,
+        );
         return new Response("Internal Server Error", { status: 500 });
       },
     };
@@ -260,6 +268,8 @@ export function WS_HandleRequest(
   info: Deno.ServeHandlerInfo<Deno.NetAddr>,
 ): Response {
   if ((req.headers.get("upgrade") ?? "").toLowerCase() !== "websocket") {
+    // A browser or a health check, or a proxy that drops the Upgrade header
+    joinLog("Join refused", "", "not a WebSocket request");
     return new Response("Icaro Engine game server: WebSocket only\n", {
       status: 426,
       headers: { upgrade: "websocket" },
@@ -276,7 +286,7 @@ export function WS_HandleRequest(
   );
   const address = ip + ":" + remote.port;
 
-  const slot = accept.reserve(ip, address);
+  const slot = accept.reserve(ip);
   if (slot === null) {
     return new Response("Too many connections\n", { status: 503 });
   }
@@ -286,15 +296,16 @@ export function WS_HandleRequest(
     upgraded = Deno.upgradeWebSocket(req);
   } catch (error) {
     slot.release();
-    sysPrintf(
-      "WebSocket upgrade failed for %s: %s\n",
-      address,
+    joinLog(
+      "Join refused",
+      "",
+      "WebSocket upgrade failed",
       (error as Error).message,
     );
     return new Response("Bad Request\n", { status: 400 });
   }
 
-  sysPrintf("Connection from " + address + "\n");
+  joinLogConnection("Connection from", address);
   _acceptSocket(
     upgraded.socket as unknown as WebSocketLike,
     address,
@@ -343,7 +354,7 @@ function _acceptSocket(
   conn.handshakeTimer = setTimeout(() => {
     conn.handshakeTimer = null;
     if (conn.accepted || conn.closing) return;
-    sysPrintf("Session error for %s: handshake timed out\n", address);
+    joinLog("Join refused", address, "no handshake before the timeout");
     _closeConnection(conn);
   }, WS_HANDSHAKE_TIMEOUT_MS);
 
@@ -391,7 +402,7 @@ function _onHello(
 
   const hello = netChannelValidateClientHello(raw);
   if (!hello.ok) {
-    sysPrintf("Rejecting %s: %s\n", conn.address, hello.logReason);
+    joinLogBadHello(conn.address, hello.version);
     _rejectConnection(conn, hello.rejectReason);
     return;
   }
@@ -400,7 +411,7 @@ function _onHello(
   // hands out more sockets than there are free client slots (NET-1).
   const sock = accept.newSocket();
   if (sock === null) {
-    sysPrintf("No free client slots for %s\n", conn.address);
+    joinLog("Join refused", conn.address, "server is full");
     _rejectConnection(conn, "Server is full");
     return;
   }
@@ -425,9 +436,18 @@ function _onHello(
   accept.handOut(sock, conn, WS_PENDING_ACCEPT_TIMEOUT_MS);
 }
 
-function _protocolError(conn: ClientConnection, reason: string): void {
-  sysPrintf("WebSocket %s: %s, disconnecting\n", conn.address, reason);
-  conn.connected = false;
+function _protocolError(
+  conn: ClientConnection,
+  reason: string,
+  detail = "",
+): void {
+  sysPrintf(
+    "WebSocket %s: %s%s, disconnecting\n",
+    conn.address,
+    reason,
+    detail,
+  );
+  connectionLost(conn, reason);
   conn.pendingMessages.length = 0;
 }
 
@@ -445,7 +465,7 @@ function _onMessage(conn: ClientConnection, raw: unknown): void {
   const bytes = new Uint8Array(raw);
   const channel = bytes[0];
   if (channel !== WS_CHANNEL_RELIABLE && channel !== WS_CHANNEL_UNRELIABLE) {
-    _protocolError(conn, "unknown channel " + channel);
+    _protocolError(conn, "unknown channel", " " + channel);
     return;
   }
 
@@ -463,7 +483,8 @@ function _onMessage(conn: ClientConnection, raw: unknown): void {
     }
     _protocolError(
       conn,
-      "oversized reliable message (" + bytes.length + " bytes)",
+      "oversized message",
+      " (" + bytes.length + " bytes)",
     );
     return;
   }
@@ -481,15 +502,23 @@ function _onMessage(conn: ClientConnection, raw: unknown): void {
  */
 function _onTransportClosed(conn: ClientConnection): void {
   conn.dead = true;
-  conn.connected = false;
+  connectionLost(conn, "the connection closed");
   const sock = conn.sock;
   if (sock === null || sock.driverdata !== conn) {
+    if (conn.accepted === false && conn.closing === false) {
+      joinLog("Join dropped", conn.address, "closed before the handshake");
+    }
     _finishClose(conn);
     return;
   }
 
   const pendingIdx = accept.pending.indexOf(sock);
   if (pendingIdx !== -1) {
+    joinLog(
+      "Join dropped",
+      conn.address,
+      "closed before the server took the connection",
+    );
     accept.pending.splice(pendingIdx, 1);
     sock.driverdata = null;
     conn.sock = null;
@@ -580,7 +609,7 @@ function _finishClose(conn: ClientConnection): void {
   const release = conn.releaseSession;
   conn.releaseSession = null;
   if (release !== null) release();
-  sysPrintf("Connection closed: " + conn.address + "\n");
+  joinLogConnection("Connection closed:", conn.address);
 }
 
 export function WS_SearchForHosts(_xmit: boolean): void {
@@ -610,7 +639,7 @@ export function WS_QGetMessage(sock: QSocket): NetReceived {
 function _checkSendable(conn: ClientConnection): boolean {
   if (!conn.connected) return false;
   if (conn.socket.readyState !== WS_OPEN) {
-    conn.connected = false;
+    connectionLost(conn, "the connection closed");
     return false;
   }
   if (_bufferedAmount(conn) >= WS_HARD_BUFFERED) {
@@ -618,7 +647,7 @@ function _checkSendable(conn: ClientConnection): boolean {
       "WebSocket %s: send buffer stalled, disconnecting\n",
       conn.address,
     );
-    conn.connected = false;
+    connectionLost(conn, "it stopped reading");
     return false;
   }
   return true;
@@ -674,7 +703,7 @@ export function WS_QSendMessage(
       conn.address,
       (error as Error).message,
     );
-    conn.connected = false;
+    connectionLost(conn, "sending to it failed");
     return -1;
   }
   return 1;
@@ -810,7 +839,7 @@ export function WS_AcceptSocketForTest(
   address: string,
   ip: string,
 ): boolean {
-  const slot = accept.reserve(ip, address);
+  const slot = accept.reserve(ip);
   if (slot === null) return false;
   _acceptSocket(socket, address, ip, slot);
   return true;
