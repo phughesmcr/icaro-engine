@@ -10,52 +10,160 @@ import { frame, serverRealm, spawnMap } from "../../support/server_realm.ts";
 import { cbufAddText, cmdAddCommand } from "../../../src/console/cmd.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { sprintf } from "../../../src/console/sprintf.ts";
+import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
+import { msgWriteAngle, msgWriteByte } from "../../../src/net/msg_write.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import { loopbackPeer, serverPeer } from "../../support/net_driver.ts";
-import { svc_print } from "../../../src/games/shared/protocol.ts";
+import {
+  svc_cutscene,
+  svc_finale,
+  svc_intermission,
+  svc_print,
+  svc_setangle,
+  svc_setpause,
+  svc_signonnum,
+} from "../../../src/games/shared/protocol.ts";
+import { localClient, setLocalClient } from "../../../src/host/local_player.ts";
+import { svExecuteUserCommand } from "../../../src/server/player.ts";
 import {
   svChangelevelF,
   svReconnect,
 } from "../../../src/server/commands/level.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 
-await serverRealm({ map: GD_BASE_MAPS.hub });
+// two players, for what a reconnect leaves alone
+await serverRealm({ map: GD_BASE_MAPS.hub, argv: ["-listen", "2"] });
 // the server's registrar leaves changelevel to the page's: here it is the
 // server's half alone, as the page's calls it
 cmdAddCommand("changelevel", () => svChangelevelF(false, () => false));
 
-Deno.test("reconnect sends the level again to the local client alone, once", async () => {
-  const local = await loopbackPeer(0);
-  const remote = await serverPeer("remote", 1);
+// What a client's message holds once svReconnect has sent it the level, and
+// after its spawn
+const unsent = (client) => client.message.data.slice(0, client.message.cursize);
+// svc_signonnum 3 ends hostSpawnF's message: the bytes before it
+const beforeSignon3 = (client) => Array.from(unsent(client)).slice(0, -2);
+
+// the pool has one loopback connection, so the reconnect tests share it
+const local = await loopbackPeer(0);
+const remote = await serverPeer("remote", 1);
+local.signon();
+remote.connect();
+frame();
+
+Deno.test("reconnect signs the local client on again, its player as it was", () => {
+  const client = local.client;
+  const v = client.edict.v;
+  v.health = 55;
+  v.ammo_shells = 61;
+  v.frags = 3;
+  const before = [v.solid, v.movetype, v.deadflag, ...v.origin];
+
+  svReconnect();
+  assertEqual(unsent(client)[0], svc_print, "the serverinfo comes first");
+  assert(client.spawned === false, "still in the game");
+  assert(remote.client.spawned === true, "the other player too");
+  assert(remote.client.knowntoqc === true, "the other player too");
+
+  // one that has a level on its way gets no other
+  const length = client.message.cursize;
+  svReconnect();
+  assertEqual(client.message.cursize, length, "sent twice");
+  assert(client.serverinfoHeld === false, "held for a second signon");
+
+  local.signon();
+  assertEqual(v.health, 55, "the health");
+  assertEqual(v.ammo_shells, 61, "the ammo");
+  assertEqual(v.frags, 3, "the frags");
+  assertEqual(
+    [v.solid, v.movetype, v.deadflag, ...v.origin].join(),
+    before.join(),
+    "the player",
+  );
+});
+
+Deno.test("reconnect waits for a begin that is still to come", () => {
+  const client = local.client;
+  const say = (text) => svExecuteUserCommand(client, text, false);
+  // the svc_signonnum that ends a message the page reads
+  const signonnum = () => {
+    for (let i = 0; i < 20; i++) {
+      frame();
+      for (const [, bytes] of local.read()) {
+        if (bytes.at(-2) === svc_signonnum) return bytes.at(-1);
+      }
+    }
+    return 0;
+  };
+  frame(); // the frags of the test above, to everyone
+  local.read();
+  svReconnect();
+  assertEqual(signonnum(), 1);
+  say("prespawn");
+  assertEqual(signonnum(), 2);
+  say("spawn");
+  assertEqual(signonnum(), 3);
+
+  // typed again on the page's first frame at signon 3
+  svReconnect();
+  assertEqual(client.message.cursize, 0, "sent before the begin");
+  say("begin");
+  assert(client.spawned === false, "the old begin put it in the game");
+  assertEqual(signonnum(), 1, "no serverinfo after the begin");
+  local.signon();
+  assert(client.spawned === true, "not back in the game");
+});
+
+Deno.test("reconnect brings back a pause and an intermission", () => {
+  const page = { ...localClient(), intermission: 0 };
+  setLocalClient(page);
   try {
-    local.signon();
-    remote.connect();
     const client = local.client;
-    client.spawnParms[0] = 7; // what it entered the level with
-    client.edict.v.health = 1;
-    client.message.cursize = 0;
+    const rejoin = () => {
+      frame();
+      svReconnect();
+      page.intermission = 0; // its svc_serverinfo does that
+      local.signon();
+      return beforeSignon3(client);
+    };
+    const neither = rejoin();
+    // the view is the player's, not its model's
+    const view = new SizeBuf();
+    szAlloc(view, 16);
+    msgWriteByte(view, svc_setangle);
+    msgWriteAngle(view, 45);
+    client.edict.v.v_angle[0] = 45;
+    const bytes = Array.from(view.data.slice(0, view.cursize)).join();
+    assert(rejoin().join().includes(bytes), "the view");
+    client.edict.v.v_angle[0] = 0;
+    const extra = (message) => message.slice(neither.length).join();
 
-    svReconnect();
-    const serverinfo = client.message.data.slice(0, client.message.cursize);
-    assertEqual(serverinfo[0], svc_print, "the serverinfo comes first");
-    assert(client.spawned === false, "still in the game");
-    assert(remote.client.spawned === true, "the other player too");
+    sv.paused = 1;
+    assertEqual(extra(rejoin()), [svc_setpause, 1].join(), "the pause");
+    sv.paused = false;
 
-    // as the "reconnect" of a level change, with the level on its way
-    svReconnect();
-    assertEqual(client.message.cursize, serverinfo.length, "sent twice");
+    page.intermission = 1;
+    assertEqual(extra(rejoin()), [svc_intermission].join(), "intermission");
+    // before the page's next tick says it has it
+    assertEqual(extra(rejoin()), [svc_intermission].join(), "another one");
+    page.intermission = 2;
+    assertEqual(extra(rejoin()), [svc_finale, 0].join(), "a finale");
+    page.intermission = 3;
+    assertEqual(extra(rejoin()), [svc_cutscene, 0].join(), "a cutscene");
 
-    local.signon();
-    assertEqual(client.spawnParms[0], 7, "the parms");
-    assert(client.edict.v.health > 1, "a new life");
+    // the next level has none
+    spawnMap(GD_BASE_MAPS.hub);
+    assertEqual(client.rejoinIntermission, 0, "on the next level");
   } finally {
-    local.close();
-    svs.clients[0].active = false;
-    remote.restore();
+    setLocalClient(null);
+    sv.paused = false;
   }
 });
 
 Deno.test("changelevel: a missing map ends the game with Host_Error", async () => {
+  local.close();
+  svs.clients[0].active = false;
+  remote.restore();
+
   let output = "";
   conSetPrintFunctions(
     (fmt, ...args) => output += sprintf(fmt, ...args),

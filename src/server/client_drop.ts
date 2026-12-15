@@ -59,7 +59,15 @@ export function svDropClient(client: Client, crash: boolean): void {
 
   // Always call ClientDisconnect to clean up the entity
   // (original Quake skipped this on crash, but that leaves bodies solid/killable)
-  if (client.spawned) svClientDisconnect(client);
+  if (client.edict != null && client.spawned) {
+    // call the prog function for removing a client
+    // this will set the body to a dead frame, among other things
+    const saveSelf = prGlobalStruct().self;
+    prGlobalStruct().self = prEdictToProg(client.edict);
+    prExecuteProgram(prGlobalStruct().ClientDisconnect);
+    prGlobalStruct().self = saveSelf;
+    svSetEcValid(false); // QuakeC may have changed any entity; rebuilt per client until the frame ends
+  }
 
   // WinQuake host.c SV_DropClient: Sys_Printf, not the game console. C has it
   // in the !crash block with ClientDisconnect, which the port also runs for a
@@ -103,18 +111,6 @@ export function svDropClient(client: Client, crash: boolean): void {
     // player in the slot brings their own colours, and the corpses follow:
     // a colormap names a slot, not a player.
   }
-}
-
-/** Tells the progs that a player leaves. */
-export function svClientDisconnect(client: Client): void {
-  if (client.edict === null) return;
-  // call the prog function for removing a client
-  // this will set the body to a dead frame, among other things
-  const saveSelf = prGlobalStruct().self;
-  prGlobalStruct().self = prEdictToProg(client.edict);
-  prExecuteProgram(prGlobalStruct().ClientDisconnect);
-  prGlobalStruct().self = saveSelf;
-  svSetEcValid(false); // QuakeC may have changed any entity; rebuilt per client until the frame ends
 }
 
 /**

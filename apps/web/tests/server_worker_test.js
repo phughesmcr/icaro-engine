@@ -312,6 +312,8 @@ Deno.test("reconnect joins the local game again, and a level change signs on onc
   const rejoin = async (map) => {
     const spawns = localServer().spawnCount;
     const time = cl.mtime[0];
+    const health = cl.stats[STAT_HEALTH];
+    assert(health > 0, "the player is dead");
     cbufAddText("reconnect\n");
     headlessFrame();
     assert(cls.signon !== SIGNONS, "still signed on");
@@ -319,7 +321,7 @@ Deno.test("reconnect joins the local game again, and a level change signs on onc
     await framesUntil(() => cl.mtime[0] > time, 100, "the time went back");
     assertEqual(cl.worldmodel.name, "maps/" + map + ".bsp", "the level");
     assertEqual(localServer().spawnCount, spawns, "the level started again");
-    assert(cl.stats[STAT_HEALTH] > 0, "the player is dead");
+    assertEqual(cl.stats[STAT_HEALTH], health, "the player's health");
     // and only once
     for (let i = 0; i < 50; i++) {
       await frames(1);
@@ -365,6 +367,64 @@ Deno.test("reconnect joins the local game again, and a level change signs on onc
 });
 
 // runs after the test above, on the host and Worker it started
+Deno.test("reconnect keeps a pause, and works before the first update", async () => {
+  const signOnTo = (signon) =>
+    framesUntil(() => cls.signon === signon, 1000, "not at signon " + signon);
+  const rejoin = async () => {
+    cbufAddText("reconnect\n");
+    headlessFrame();
+    assertEqual(cls.signon, 0, "the signon didn't start again");
+    await headlessWaitSignon(1000);
+  };
+  await headlessMap(GD_BASE_MAPS.hub, 3000);
+  await frames(50);
+
+  // the rest of the signon is on its way, and still counts
+  for (const signon of [1, 2]) {
+    for (const extra of [0, 1]) {
+      cbufAddText("reconnect\n");
+      headlessFrame();
+      await signOnTo(signon);
+      await frames(extra);
+      cbufAddText("reconnect\n");
+      headlessFrame();
+      await headlessWaitSignon(1000);
+      await frames(20);
+      assertEqual(cls.signon, SIGNONS, "signed on again, from " + signon);
+    }
+  }
+  // its begin is on the way, or has just arrived
+  for (const extra of [0, 1, 2]) {
+    cbufAddText("reconnect\n");
+    headlessFrame();
+    await signOnTo(SIGNONS - 1);
+    await frames(extra);
+    await rejoin();
+    await frames(20);
+    assertEqual(cls.signon, SIGNONS, "signed on again, " + extra);
+  }
+  // and at a new level
+  cbufAddText("map " + GD_BASE_MAPS.next + "\n");
+  headlessFrame();
+  await signOnTo(SIGNONS - 1);
+  await rejoin();
+
+  cbufAddText("pause\n");
+  await framesUntil(() => cl.paused === 1, 200, "not paused");
+  await rejoin();
+  assertEqual(cl.paused, 1, "the page lost the pause");
+  const time = cl.mtime[0];
+  cbufAddText("pause\n");
+  await framesUntil(
+    () => cl.paused === 0 && cl.mtime[0] > time,
+    500,
+    "not resumed",
+  );
+
+  cbufAddText("disconnect\n");
+  headlessFrame();
+});
+
 Deno.test("pause, autosave, noclip, boxes and startdemos with the server in a Worker", async () => {
   const worker = headlessServerWorker();
   try {

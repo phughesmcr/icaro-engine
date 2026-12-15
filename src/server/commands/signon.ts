@@ -13,8 +13,12 @@ import {
 } from "../../net/msg_write.ts";
 import { szClear } from "../../net/sizebuf.ts";
 import {
+  svc_cutscene,
+  svc_finale,
+  svc_intermission,
   svc_lightstyle,
   svc_setangle,
+  svc_setpause,
   svc_signonnum,
   svc_time,
   svc_updatecolors,
@@ -35,6 +39,7 @@ import { prParmKey } from "../../vm/progdefs.ts";
 import { edNewString } from "../../vm/edict.ts";
 import { svWriteClientdataToMessage } from "../../server/client_data.ts";
 import {
+  type Client,
   NUM_SPAWN_PARMS,
   PRESPAWN_FLUSH,
   PRESPAWN_SIGNONBUFS,
@@ -72,6 +77,27 @@ export function hostPreSpawnF(ctx: CmdExecutionContext) {
   hostClient.particleidx = 1;
 }
 
+/**
+ * What was sent once to everyone, and the svc_serverinfo of a rejoin cleared
+ * at the client: a pause, and an intermission. The text of a finale or a
+ * cutscene isn't kept here, so it comes back empty.
+ */
+function svSendRejoinState(client: Client): void {
+  if (sv.paused) {
+    msgWriteByte(client.message, svc_setpause);
+    msgWriteByte(client.message, 1);
+  }
+  if (client.rejoinIntermission === 1) {
+    msgWriteByte(client.message, svc_intermission);
+  } else if (client.rejoinIntermission !== 0) {
+    msgWriteByte(
+      client.message,
+      client.rejoinIntermission === 2 ? svc_finale : svc_cutscene,
+    );
+    msgWriteString(client.message, "");
+  }
+}
+
 /** @see WinQuake/host_cmd.c Host_Spawn_f */
 export function hostSpawnF(ctx: CmdExecutionContext) {
   if (ctx.source === srcCommand) {
@@ -89,7 +115,11 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
 
   // run the entrance script
   hostClient.knowntoqc = true; // QSS Host_Spawn_f
-  if (sv.loadgame) {
+  const rejoining = hostClient.rejoining;
+  hostClient.rejoining = false;
+  if (rejoining) {
+    // the player is in the level as it was (svReconnect)
+  } else if (sv.loadgame) {
     // loaded games are fully inited allready
     // if this is the last client to be connected, unpause
     sv.paused = false;
@@ -202,7 +232,7 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
   for (let i = 0; i < 2; i++) {
     msgWriteAngle(
       hostClient.message,
-      sv.loadgame ? ent.v.v_angle[i] : ent.v.angles[i],
+      sv.loadgame || rejoining ? ent.v.v_angle[i] : ent.v.angles[i],
     );
   }
   msgWriteAngle(hostClient.message, 0);
@@ -211,6 +241,8 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
     svUser.svPlayer!,
     hostClient.message,
   );
+
+  if (rejoining) svSendRejoinState(hostClient);
 
   msgWriteByte(hostClient.message, svc_signonnum);
   msgWriteByte(hostClient.message, 3);
