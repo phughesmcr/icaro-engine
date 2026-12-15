@@ -685,6 +685,8 @@ export function clStoreCommand(
 // Movetype for the local prediction run: the view player's movetype from its
 // last playerinfo (PF_NOCLIP / PF_FLY)
 let _clPredmovetype = PM_MOVETYPE_WALK;
+/** clRunPlayerPhysics is running a program's #347 move (CSQC) */
+let _clProgramMove = false;
 // The view player's movetype from its last playerinfo (PF_NOCLIP / PF_FLY)
 let _clServermovetype = PM_MOVETYPE_WALK;
 // Seconds of the view player's teleport_time left, from its last playerinfo
@@ -1600,10 +1602,11 @@ export function clPredictUsercmd(
   }
 
   // the server's arms: pmove's own for a WALK player, NetQuake's for NOCLIP
-  // and FLY, which svPhysicsClientStep still runs (stage 5 PR 6)
+  // and FLY, which svPhysicsClientStep still runs (stage 5 PR 6). A
+  // program's #347 flies by pmove's own arm, PM_FLY, as the server's does
   const nq = spectator !== true &&
     (_clPredmovetype === PM_MOVETYPE_NOCLIP ||
-      _clPredmovetype === PM_MOVETYPE_FLY);
+      (_clPredmovetype === PM_MOVETYPE_FLY && !_clProgramMove));
 
   // Deviation: QW's msec is a byte. This one isn't (input.ts), so bound
   // it as FTEQW (cl_pred.c) does, which predicts no more than a second;
@@ -1642,10 +1645,12 @@ export function clRunPlayerPhysics(
   const oldmovetype = _clPredmovetype;
   clSetPhysentsWorld();
   _clPredmovetype = movetype;
+  _clProgramMove = true;
   try {
     clPredictUsercmd(from, to, cmd, false, dead);
   } finally {
     _clPredmovetype = oldmovetype;
+    _clProgramMove = false;
     pmove.numphysent = oldphysent;
   }
 }

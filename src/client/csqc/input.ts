@@ -301,9 +301,9 @@ const _cmd: PmUsercmd = {
  * player physics, the `input_*` move, on the entity's origin and velocity,
  * and puts the result back, `.pmove_flags` and the ground flag with it.
  *
- * It is the physics the client predicts with (pmove's own for `WALK`,
- * NetQuake's for `NOCLIP` and `FLY`), so a program's prediction matches the
- * server's. Deviations from
+ * It is the server's #347 (pmove's own for `WALK`, Quakespasm-Spiked's
+ * `PM_FLY` for `FLY`) or the physics the client predicts with (NetQuake's for
+ * `NOCLIP`), so a program's prediction matches the server's. Deviations from
  * Quakespasm-Spiked's `PF_both_pmove`: the hull is the standard player's
  * whatever the entity's box, the program's own entities aren't in the way,
  * and nothing is touched, nor is the entity linked again (the program

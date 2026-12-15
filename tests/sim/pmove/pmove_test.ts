@@ -17,6 +17,7 @@ import {
   CONTENTS_WATER,
 } from "../../../src/sim/model/bspfile.ts";
 import {
+  BUTTON_JUMP,
   createMovevars,
   createPlayerMove,
   playerMove,
@@ -651,6 +652,63 @@ function northWallWorld() {
   };
   return { hulls: [hull, hull] };
 }
+
+/**
+ * A floor under z -8 and, from x 100 on, a 16-unit step whose top is z 8,
+ * in the player's hull
+ */
+function stepWorld() {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const hull = {
+    firstclipnode: 0,
+    lastclipnode: 2,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+      { planenum: 1, children: new Int16Array([2, CONTENTS_EMPTY]) },
+      {
+        planenum: 2,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [plane(2, -8), plane(0, 100), plane(2, 8)],
+  };
+  return { hulls: [hull, hull] };
+}
+
+/** A PM_FLY move state in world: FLY on pmove's own arm, as #347 runs it */
+function flyMove(world, origin, forwardmove, upmove) {
+  const state = worldMove(world, origin, forwardmove, upmove);
+  state.movetype = PM_MOVETYPE_FLY;
+  state.nqphysics = false;
+  return state;
+}
+
+Deno.test("PM_FLY steps up onto a step it flies into", () => {
+  const state = flyMove(stepWorld(), [40, 0, -7.969], 320, 0);
+  const vars = createMovevars();
+  for (let i = 0; i < 30; i++) playerMove(state, vars);
+  assert(state.origin[0] > 110, "flew on: x " + state.origin[0]);
+  assert(state.origin[2] >= 8, "up the step: z " + state.origin[2]);
+});
+
+Deno.test("PM_FLY hovers over the ground, isn't pulled onto it, and doesn't jump", () => {
+  const state = flyMove(stepWorld(), [40, 0, -7.5], 0, 0);
+  state.cmd.buttons = BUTTON_JUMP;
+  const vars = createMovevars();
+  for (let i = 0; i < 5; i++) playerMove(state, vars);
+  assertEqual(state.origin[2], -7.5, "hovers");
+  assertEqual(state.velocity[2], 0, "no jump");
+
+  // a walk is pulled onto the floor, and jumps
+  const walk = worldMove(stepWorld(), [40, 0, -7.5], 0, 0);
+  walk.cmd.buttons = BUTTON_JUMP;
+  playerMove(walk, vars);
+  assert(walk.velocity[2] > 0, "a walk jumps: " + walk.velocity[2]);
+});
 
 Deno.test("a player held into a wall isn't moved along it by the snap", () => {
   // the wire rounds y onto the wall's plane, in the wall, so the snap's nudge

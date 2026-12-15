@@ -2008,8 +2008,8 @@ Deno.test("#347 moves a bot by Quakespasm-Spiked's mapping: its water jump in te
   });
 });
 
-Deno.test("#347 flies a MOVETYPE_FLY edict with no gravity, and walks the next one", async () => {
-  const { svRunStandardPlayerPhysics, svInputStep } = await import(
+Deno.test("#347 flies a MOVETYPE_FLY edict by PM_FLY, with no gravity, and walks the next one", async () => {
+  const { svRunStandardPlayerPhysics, svInputStep, svInput } = await import(
     "../../src/server/qc_overrides.ts"
   );
   const { svPmove, svPmoveFill } = await import(
@@ -2027,16 +2027,33 @@ Deno.test("#347 flies a MOVETYPE_FLY edict with no gravity, and walks the next o
       ent.v.movetype = m.MOVETYPE_FLY;
       ent.v.velocity.set([100, 0, 0]);
       svRunStandardPlayerPhysics(ent);
+      // PM_FLY's friction, 4: 100 less 100 * 4 * 0.05, where NetQuake's fly
+      // keeps 100 in the air
       assertJson(
         [ent.v.origin[0] - start[0], ent.v.origin[2] - start[2]],
-        [5, 0],
-        "flies 0.05 s at 100, level",
+        [4, 0],
+        "flies 0.05 s at 80, level",
       );
-      assertJson([...ent.v.velocity], [100, 0, 0], "no gravity");
+      assertJson([...ent.v.velocity], [80, 0, 0], "no gravity");
+
+      // its up move rises, and a held jump doesn't jump
+      svInputStep(50, 2, 0, 0); // BUTTON_JUMP
+      svInput.movevalues.set([0, 0, 200]);
+      ent.v.origin.set(start);
+      ent.v.velocity.fill(0);
+      svRunStandardPlayerPhysics(ent);
+      assert(
+        ent.v.velocity[2] > 0 && ent.v.velocity[2] < 200,
+        "rises, no jump: " + ent.v.velocity[2],
+      );
+      assert(ent.v.origin[2] > start[2], "rises: " + ent.v.origin[2]);
+      svInputStep(50, 0, 0, 0);
+      svInput.movevalues.fill(0);
 
       // the same move walks: it falls
       ent.v.movetype = m.MOVETYPE_WALK;
       ent.v.origin.set(start);
+      ent.v.velocity.set([100, 0, 0]);
       svRunStandardPlayerPhysics(ent);
       assert(ent.v.velocity[2] < 0, "walks: falls " + ent.v.velocity[2]);
 

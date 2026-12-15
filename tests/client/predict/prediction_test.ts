@@ -543,6 +543,7 @@ Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", 
     if (fly[2] <= 500) {
       throw new Error(`flying player should rise, z ${fly[2]}`);
     }
+    assertEqual(pmove.nqphysics, true, "a FLY player flies by NetQuake's arm");
 
     const walk = predictFrom([0, 0, 500], 0, [0, 0, 200]);
     if (walk[2] >= 500) {
@@ -624,7 +625,7 @@ Deno.test("PF_NOPREDICT, read as a signed short, gives the view player the serve
   });
 });
 
-Deno.test("prediction runs pmove's own arm for a walking player and NetQuake's for noclip and fly", () => {
+Deno.test("a program's #347 runs pmove's own arm for walk and fly, NetQuake's for noclip", () => {
   init();
   withClient(() => {
     const from = new PlayerState();
@@ -632,7 +633,7 @@ Deno.test("prediction runs pmove's own arm for a walking player and NetQuake's f
     const to = new PlayerState();
     const cmd = idleCmd();
     cmd.msec = 20;
-    for (const [movetype, nq] of [[3, false], [5, true], [8, true]]) {
+    for (const [movetype, nq] of [[3, false], [5, false], [8, true]]) {
       clRunPlayerPhysics(from, to, cmd, movetype, false);
       assertEqual(pmove.nqphysics, nq, "movetype " + movetype);
     }
