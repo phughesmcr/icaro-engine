@@ -15,6 +15,7 @@ import { contentGame } from "../../../src/games/client_registry.ts";
 import { devWriteRefusal } from "../../headless/dev/guard.ts";
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { SIGNONS } from "../../../src/host/client_port.ts";
+import { clrPhase, clrRemember } from "../../../src/client/net/reconnect.ts";
 import { cbufAddText } from "../../../src/console/cmd.ts";
 import {
   cvarFindVar,
@@ -408,6 +409,17 @@ Deno.test("reconnect keeps a pause, and works before the first update", async ()
   headlessFrame();
   await signOnTo(SIGNONS - 1);
   await rejoin();
+
+  // while the Worker loads a level, the last remote server isn't joined
+  cbufAddText("map " + GD_BASE_MAPS.hub + "\n");
+  headlessFrame();
+  assertEqual(localServer().active, false, "already loaded");
+  clrRemember("ws://127.0.0.1:1/");
+  cbufAddText("reconnect\n");
+  headlessFrame();
+  assertEqual(clrPhase(), "idle", "the game was left");
+  await signOnTo(SIGNONS);
+  assertEqual(cl.worldmodel.name, "maps/" + GD_BASE_MAPS.hub + ".bsp", "level");
 
   cbufAddText("pause\n");
   await framesUntil(() => cl.paused === 1, 200, "not paused");

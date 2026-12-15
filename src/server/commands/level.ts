@@ -169,7 +169,7 @@ export function svChangelevelF(
   svSaveSpawnparms();
   svSpawnServer(level);
   // Note: svSpawnServer handles client reconnection internally via svSendReconnect
-  // which runs hostReconnectF at once. We do NOT call clEstablishConnection
+  // which runs hostExpectSignon at once. We do NOT call clEstablishConnection
   // here because the client is already connected - it just needs new signon messages.
 }
 

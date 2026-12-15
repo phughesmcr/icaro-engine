@@ -36,6 +36,7 @@ export function TC_ClientHost(overrides = {}) {
     shutdownClient: noop,
     clDisconnect: noop,
     clEstablishConnection: () => Promise.resolve(false),
+    clReconnect: noop,
     clNextDemo: noop,
     clStopPlayback: noop,
     clClearSignons: noop,

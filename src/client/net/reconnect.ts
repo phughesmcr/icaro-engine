@@ -14,7 +14,9 @@
 // new peer connection (webrtc.ts). When the lobby says the room is gone
 // (its host left), the driver calls clrGiveUp, which ends the retries at once
 // with that reason instead of running through the remaining attempts.
-
+//
+// It also remembers the last server the player asked for (clrRemember), which
+// the `reconnect` command joins again (clrReconnect), connected or not.
 //
 // While connected, it also tells the player when the server goes quiet
 // (clrStallCheck): a browser-hosted room stops when its host's tab is hidden
@@ -96,6 +98,8 @@ function clrDeps(): ClrDeps {
 
 // set while a remote connection is worth restoring
 let session: { host: string } | null = null;
+// the last server the player asked for, in memory only; outlives the session
+let lastHost: string | null = null;
 const CLR_LOST_FAILURE =
   "Lost connection to the server and could not reconnect";
 /** idle; waiting: a retry is scheduled; connecting: a retry is in flight */
@@ -126,6 +130,7 @@ export function clrHasSession(): boolean {
  */
 export function clrInit(d: ClrDeps): void {
   clrCancel();
+  lastHost = null;
   deps = d;
 
   if (
@@ -212,6 +217,31 @@ function clrStallCheck(): void {
     );
   }
   deps.notify("Waiting for the " + who + "... (" + Math.floor(age) + " s)");
+}
+
+/**
+ * The player asked for host, whether or not it answers: Quakespasm-Spiked's
+ * lasthost. A local game forgets the server before it, where lasthost would
+ * hold "local".
+ */
+export function clrRemember(host: string): void {
+  lastHost = clrIsReconnectable(host) ? host : null;
+}
+
+/** What clrReconnect would join, or null */
+export function clrLastHost(): string | null {
+  return lastHost;
+}
+
+/**
+ * The player asked to join the last server again (clReconnect, which has
+ * disconnected): the retries of a lost connection, all of them, the first now.
+ */
+export function clrReconnect(): void {
+  clrCancel();
+  if (deps === null || lastHost === null) return;
+  session = { host: lastHost };
+  _attempt();
 }
 
 /** A connect to host succeeded. */

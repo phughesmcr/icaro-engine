@@ -17,7 +17,7 @@ import { contentGame } from "../../src/games/client_registry.ts";
 import { joinMenuPorts } from "../../src/ui/menu/join.ts";
 import { cbufAddText } from "../../src/console/cmd.ts";
 import { cl, cls } from "../../src/client/session.ts";
-import { ca_connected } from "../../src/host/client_port.ts";
+import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
 import {
   clGetFrame,
   clGetIncomingSequence,
@@ -151,6 +151,15 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
       const moved = distance(ackedOrigin(), start);
       assertEqual(moved > 32, true, "the server moved us: " + moved);
       assertEqual(lead > 1, true, "predicted ahead of the server: " + lead);
+
+      // the typed reconnect leaves and joins the room again
+      const socket = cls.netcon;
+      cbufAddText("-forward\nreconnect\n");
+      await headlessRun(0.05);
+      assertEqual(cls.netcon !== socket, true, "left the room");
+      await headlessRun(10, () => cls.signon === SIGNONS);
+      assertEqual(cls.signon, SIGNONS, "signed on again");
+      assertEqual(cls.state, ca_connected, "connected again");
     } finally {
       // Close the client's socket before the room goes, pass or fail
       if (cls.state === ca_connected) {
