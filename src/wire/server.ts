@@ -45,7 +45,7 @@ import {
   svLoadSave,
   svSavegameF,
 } from "../server/commands/save.ts";
-import { hostViewthingFrame } from "../host/commands/model_viewer.ts";
+import { svViewthingFrame } from "../server/commands/viewthing.ts";
 import { hostState } from "../host/host_state.ts";
 import { serverCmdInstall } from "../server/commands/deps.ts";
 import { monsterMoveInstall } from "../server/monster_move.ts";
@@ -227,7 +227,7 @@ export function wireServerCalls(): void {
     invalidateSave: svInvalidateSave,
     savegame: svSavegameF,
     load: svLoadSave,
-    viewthing: hostViewthingFrame,
+    viewthing: svViewthingFrame,
   });
   playerInstall({ svDropClient, localClient });
   serverFrameInstall({ localClient, checkAutosave: hostCheckAutosave });

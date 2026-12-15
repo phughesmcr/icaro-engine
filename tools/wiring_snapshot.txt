@@ -122,7 +122,7 @@ hostServerCmds.autoloading: server/commands/save#svAutoloading
 hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
-hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
+hostServerCmds.viewthing: server/commands/viewthing#svViewthingFrame
 hostServerState.server.init: server/host#svHostInit
 hostServerState.server.allocClients: server/host#svAllocClients
 hostServerState.server.initCommands: server/commands/register#svInitCommands
@@ -426,7 +426,7 @@ hostServerCmds.autoloading: server/commands/save#svAutoloading
 hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
-hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
+hostServerCmds.viewthing: server/commands/viewthing#svViewthingFrame
 hostServerState.server.init: server/host#svHostInit
 hostServerState.server.allocClients: server/host#svAllocClients
 hostServerState.server.initCommands: server/commands/register#svInitCommands
@@ -701,7 +701,7 @@ hostServerCmds.autoloading: server/commands/save#svAutoloading
 hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
-hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
+hostServerCmds.viewthing: server/commands/viewthing#svViewthingFrame
 hostServerState.server.init: server/host#svHostInit
 hostServerState.server.allocClients: server/host#svAllocClients
 hostServerState.server.initCommands: server/commands/register#svInitCommands
@@ -976,7 +976,7 @@ hostServerCmds.autoloading: server/commands/save#svAutoloading
 hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
-hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
+hostServerCmds.viewthing: server/commands/viewthing#svViewthingFrame
 hostServerState.server.init: server/host#svHostInit
 hostServerState.server.allocClients: server/host#svAllocClients
 hostServerState.server.initCommands: server/commands/register#svInitCommands
@@ -1251,7 +1251,7 @@ hostServerCmds.autoloading: server/commands/save#svAutoloading
 hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
-hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
+hostServerCmds.viewthing: server/commands/viewthing#svViewthingFrame
 hostServerState.server.init: server/host#svHostInit
 hostServerState.server.allocClients: server/host#svAllocClients
 hostServerState.server.initCommands: server/commands/register#svInitCommands

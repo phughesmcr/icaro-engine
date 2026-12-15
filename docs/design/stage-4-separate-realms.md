@@ -184,8 +184,8 @@ server's command registrar too. `nameArg`, `rateArg` and `colorArg`, which
 both realms' commands read, are `console/player_args.ts`. A page without
 `wireServerCalls` would not register the server's cvars and commands (`svInit`,
 `initCommands`): the PR that drops it there has to.
-`host/commands/model_viewer.ts` still imports `sv`: its server half moves
-before PR 13's folder row.
+The `view*` commands' server half is
+`server/commands/viewthing.ts` (`svViewthingFrame`).
 
 ## Tick paths
 
@@ -436,7 +436,8 @@ halves inside one function, and `server/` may not import `host/`:
   name is still registered once. Still open after PR 11: the page half of `load`
   (`hostLoadgameF`) calls `autoloading` and `invalidateSave`, which act on the
   page's own `sv`, idle when the server is in the Worker. They need a route to the running server; until then a save the page rejects stays the Worker's `lastsave`. The server half of the `view*`
-  commands, `hostViewthingFrame`, keeps its `host` prefix.
+  commands, `hostViewthingFrame`, keeps its `host` prefix (12a moved it to
+  `server/commands/viewthing.ts` as `svViewthingFrame`).
 - **4c, mechanical.** The registrar splits and the server's files move. The
   dump of commands is compared before and after, per realm: the same names and
   flags, and today's relative order within each registrar. The two registrars
