@@ -61,3 +61,27 @@ Deno.test("endFrame writes signon, on a frame with no view", () => {
     view.signon = oldSignon;
   }
 });
+
+Deno.test("beginFrame and endFrame reach the scene, once a frame", async () => {
+  const { backendScene } = await import("../../src/render/scene.ts");
+  const { beginFrame, present } = backendScene;
+  const calls: string[] = [];
+  try {
+    backendScene.beginFrame = (maxfps, timedemo, now) => {
+      calls.push(`begin ${maxfps} ${timedemo} ${now}`);
+    };
+    backendScene.present = () => {
+      calls.push(`present, signon ${threeTables.view.signon}`);
+    };
+    threeTables.view.signon = !clFrame.signon;
+    renderer.beginFrame(250, true, 12);
+    renderer.endFrame(clFrame);
+    assertEquals(calls, [
+      "begin 250 true 12",
+      `present, signon ${clFrame.signon}`,
+    ]);
+  } finally {
+    backendScene.beginFrame = beginFrame;
+    backendScene.present = present;
+  }
+});
