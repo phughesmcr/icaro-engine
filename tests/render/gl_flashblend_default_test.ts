@@ -5,7 +5,7 @@
 // world_surfaces.ts first, as in scene_passes_test.ts
 import { assertEqual } from "../support/assert.ts";
 await import("../../src/render/world_surfaces.ts");
-const { gl_flashblend } = await import("../../src/render/definitions.ts");
+const { gl_flashblend } = await import("../../src/render/frontend/refdef.ts");
 const { cvarRegisterVariable, cvarReset, cvarWriteVariables } = await import(
   "../../src/console/cvar.ts"
 );

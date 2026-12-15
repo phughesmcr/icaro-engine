@@ -13,7 +13,6 @@ import { glSetWaterWarpTime } from "./materials.ts";
 // and modelorg from frustum.ts
 import { threeScene } from "./three_scene.ts";
 import { glCheckAnisotropy } from "./model_upload.ts";
-import { rState } from "./render_state.ts";
 import { rClock, rWaterWarpTime } from "./surface_anim.ts";
 import {
   _skyMeshesInScene,
@@ -54,8 +53,6 @@ export function rDrawWorld(): void {
   glCheckAnisotropy();
   rUpdateWorldTextureAnimations(); // reads the frame clock into rClock
   glSetWaterWarpTime(rWaterWarpTime(rClock[1]));
-
-  rState.currenttexture = -1;
 
   // create world group if needed
   const root = rEnsureWorldGroup();

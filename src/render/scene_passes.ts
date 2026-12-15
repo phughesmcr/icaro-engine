@@ -9,7 +9,6 @@ import { rCheckBatchInternals } from "./batched_mesh.ts";
 import {
   d8to24table,
   isXRActive,
-  vid,
   vid_vsync,
   vidCheckPixelRatio,
   vidState,
@@ -39,13 +38,9 @@ import {
 } from "./post_process.ts";
 import { r_softemu, r_softemu_metric } from "./software_emulation.ts";
 import { rDrawDebugLines, rShowTris } from "./debug_view.ts";
-import { r_showbboxes, r_showtris } from "./frontend/debug_view.ts";
-import { gl_dlightcap } from "./frontend/coronas.ts";
 import { rWarpScreen } from "./screen_warp.ts";
 import { vidDynResFrame, vidDynResInit } from "./dynamic_resolution.ts";
-import { partCapInit } from "../fx/particle_cap.ts";
-import { r_nolerp_list, r_noshadow_list } from "./frontend/refdef.ts";
-import { cvarRegisterVariable, cvarSetValue } from "../console/cvar.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
 import { angleVectors, scaleFov } from "../sim/mathlib.ts";
 import {
   rCleanupSkyMeshes as rCleanupSkyMeshesRsurf,
@@ -60,7 +55,6 @@ import {
   rEntAlphaApplyMesh,
   rEntAlphaIsClone,
 } from "./entity_alpha.ts";
-import { Entity } from "../sim/entity_types.ts";
 import { d2dGetTexture } from "../ui/draw2d.ts";
 import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
@@ -73,7 +67,11 @@ import {
   rTargetFor,
   rTargetNextFrame,
 } from "./draw2d_pass.ts";
-import { rGPUTimeBeginFrame, rGPUTimeEndFrame } from "./gpu_time.ts";
+import {
+  rGPUTimeBeginFrame,
+  rGPUTimeEndFrame,
+  rGPUTimeInit,
+} from "./gpu_time.ts";
 import { dynresHeld } from "../util/dynres.ts";
 import { rSetSkyMask } from "./sky_chain.ts";
 import { rDrawScenePolys } from "./scene_poly_draw.ts";
@@ -96,7 +94,6 @@ import {
   spriteDecalMaterials,
   spriteMaterials,
 } from "./entity_meshes.ts";
-import { rSetParticleLimit } from "../fx/particles.ts";
 import { threeScene } from "./three_scene.ts";
 import { rBlendLightmaps } from "./lightmap.ts";
 import {
@@ -117,26 +114,24 @@ import { rReadFrameClock } from "./surface_anim.ts";
 import { drawCache } from "./draw_cache.ts";
 import { rShowScriptParticles } from "./particles/script_draw.ts";
 import {
-  r_part_beams,
-  r_part_contentswitch,
-  r_part_maxparticles,
-  r_particledesc,
-} from "../fx/particle_script.ts";
-import { r_decal_noperpendicular } from "../fx/decal.ts";
-import { r_part_rain, r_part_rain_quantity } from "../fx/surface.ts";
-import {
+  gl_affinemodels,
   gl_clear,
+  gl_cull,
+  gl_doubleeyes,
   gl_finish,
+  gl_picmip,
   gl_polyblend,
+  gl_reporttjunctions,
+  gl_smoothmodels,
+  gl_ztrick,
   glRegisterCullMaterial,
   glUpdateCull,
   QUAKE_LABEL_GUN,
   r_clearcolor,
-  r_mirroralpha,
-  r_pos,
+  r_lightmap,
   r_speeds,
 } from "./definitions.ts";
-import { dLightStyleValue } from "./shared/tables.ts";
+import { r_mirroralpha, r_pos } from "./shared/cvars.ts";
 import { rState } from "./render_state.ts";
 import { rTexture } from "./texture_handles.ts";
 
@@ -302,12 +297,6 @@ export function rSetupGL(): void {
   }
 
   rSetViewport();
-
-  // Update viewport dimensions
-  rState.glx = 0;
-  rState.gly = 0;
-  rState.glwidth = vid.width;
-  rState.glheight = vid.height;
 }
 
 /**
@@ -369,8 +358,6 @@ export function rClear(over = false, toTarget = false): void {
     vidState.renderer.setClearColor(0x000000, 0);
     vidState.renderer.clear(rTargetFirstView(), true, false);
     vidState.renderer.setClearColor(0x000000, 1);
-    rState.gldepthmin = 0;
-    rState.gldepthmax = 1;
     return;
   }
 
@@ -406,9 +393,6 @@ export function rClear(over = false, toTarget = false): void {
     if (over) rSetViewport();
     vidState.renderer.clear(false, true, false); // depth only
   }
-
-  rState.gldepthmin = 0;
-  rState.gldepthmax = 1;
 }
 
 // rDrawEntitiesOnList
@@ -1096,6 +1080,9 @@ function rBeginViewPasses(): boolean {
 
   if (view.refused) return false;
 
+  // r_speeds counts the skyroom's models with the view's
+  rState.cAliasPolys = 0;
+
   rGammaBeginView(view);
 
   if (r_speeds.value) _viewTime = sysFloatTime();
@@ -1144,6 +1131,7 @@ function rBeginViewPasses(): boolean {
 export function rDrawPass(pass: ScenePass): void {
   const view = threeScene.tables.view;
   if (view.skyMask === false && rBeginViewPasses() === false) return;
+  rState.viewPasses++;
   if (pass === "skyroom") rDrawSkyRoomPass();
   else rDrawViewPass();
 }
@@ -1210,7 +1198,7 @@ function rDrawViewPass(): void {
   if (toTarget === false && r_speeds.value && r_pos.value === 0) {
     const time2 = sysFloatTime();
     conPrintf(
-      (((time2 - _viewTime) * 1000) | 0) + " ms  " + rState.cBrushPolys +
+      (((time2 - _viewTime) * 1000) | 0) + " ms  " + view.brushPolys +
         " wpoly " +
         rState.cAliasPolys + " epoly",
     );
@@ -1311,46 +1299,46 @@ function _rMirrorRemovePlayerMesh(mesh: THREE.Mesh | null | undefined): void {
 //
 // Called at startup to initialize the renderer
 
-/** @see WinQuake/gl_rmisc.c R_Init */
+/**
+ * Scene.init: the backend's own cvars, and the three.js scene. The front-end
+ * registers the rest (frontend/startup.ts), the ones both halves read too.
+ * @see WinQuake/gl_rmisc.c R_Init
+ */
 export function rInit(): void {
   conPrintf("R_Init\n");
 
-  // Initialize rWorldEntity here (deferred from module scope to avoid circular dep crash)
-  rState.rWorldEntity = new Entity();
-
-  // johnfitz -- lerping; QS registers r_lerpmodels and r_lerpmove here too,
-  // but clInit registers them: the client's relink reads them, and a host
-  // with no renderer (headless) still runs it (docs/design/engine-interfaces.md 2.5)
-  cvarRegisterVariable(r_nolerp_list);
-  cvarRegisterVariable(r_noshadow_list);
+  cvarRegisterVariable(r_lightmap);
+  cvarRegisterVariable(r_speeds);
+  cvarRegisterVariable(gl_clear);
+  cvarRegisterVariable(r_clearcolor);
+  cvarRegisterVariable(gl_finish);
+  cvarRegisterVariable(gl_cull);
+  // gl_smoothmodels picked glShadeModel(GL_SMOOTH) and gl_affinemodels
+  // set GL_PERSPECTIVE_CORRECTION_HINT for alias models. Both are
+  // obsolete under WebGL/Three.js (shaders always interpolate smoothly
+  // and perspective-correct); kept registered for config compatibility.
+  cvarRegisterVariable(gl_smoothmodels);
+  cvarRegisterVariable(gl_affinemodels);
+  cvarRegisterVariable(gl_polyblend);
+  // Never read in id's C either; kept registered for config compatibility.
+  cvarRegisterVariable(gl_reporttjunctions);
+  cvarRegisterVariable(gl_doubleeyes);
+  // C registers gl_picmip in Draw_Init (gl_draw.c) and gl_ztrick in
+  // VID_Init (gl_vidnt.c); the port's 2D drawing and video setup don't
+  // own GL cvars, so they are registered with the rest here.
+  cvarRegisterVariable(gl_picmip);
+  cvarRegisterVariable(gl_ztrick);
   // QuakeSpasm and Ironwail register this in gl_rmisc.c R_Init
   cvarRegisterVariable(gl_farclip);
-  cvarRegisterVariable(vid_quality);
-  cvarRegisterVariable(r_particlecap);
   cvarRegisterVariable(r_particles); // QuakeSpasm registers it in R_InitParticles
-  cvarRegisterVariable(r_particledesc);
-  cvarRegisterVariable(r_part_beams);
-  cvarRegisterVariable(r_part_contentswitch);
-  cvarRegisterVariable(r_part_maxparticles);
-  cvarRegisterVariable(r_decal_noperpendicular);
-  cvarRegisterVariable(r_part_rain);
-  cvarRegisterVariable(r_part_rain_quantity);
-  cvarRegisterVariable(gl_dlightcap);
-  cvarRegisterVariable(r_showtris); // Ironwail registers these in R_Init
-  cvarRegisterVariable(r_showbboxes);
   cvarRegisterVariable(r_softemu); // Ironwail registers these in TexMgr_Init
   cvarRegisterVariable(r_softemu_metric);
   vidDynResInit(); // web-only: vid_dynres; Ironwail's r_scale
+  rGPUTimeInit(); // web-only: r_gputime
   rCheckBatchInternals(); // web-only: three.js BatchedMesh's private members
-  partCapInit(); // web-only: r_part_adaptive
 
   // create the Three.js scene
   rState.scene = new THREE.Scene();
-
-  // initialize light style values to default
-  for (let i = 0; i < 256; i++) {
-    dLightStyleValue[i] = 264; // 'm' is normal light (char 109, 109-'a' = 12, 12*22 = 264)
-  }
 
   rInitParticles();
   rSetParticleScene(rState.scene);
@@ -1363,64 +1351,4 @@ export function rInit(): void {
 
 function rDrawWorld() {
   rDrawWorldImpl();
-}
-
-// Web-only, no C equivalent. vid_quality sets the cvars below as a group,
-// for battery and heat on phones. 3 (custom, the default) sets nothing, so
-// desktop behaviour and the touch DPR cap stay as before. A preset writes
-// the cvars once, when vid_quality changes; changing one of them by hand
-// later is left alone, until vid_quality changes again. Choosing the same
-// preset again does nothing; switch to another and back to re-apply it. The value read
-// when the first frame is drawn (after config.cfg) counts as already applied,
-// so a saved preset does not overwrite hand-tuned values on the next start.
-// Columns: vid_dprcap (0 = default rule), host_maxfps, gl_dlightcap,
-// r_particlecap (0 = the whole pool), gl_texture_anisotropy.
-export const vid_quality: CvarDesc = {
-  name: "vid_quality",
-  string: "3",
-  value: 3,
-  archive: true,
-};
-export const r_particlecap: CvarDesc = {
-  name: "r_particlecap",
-  string: "0",
-  value: 0,
-  archive: true,
-};
-
-const VID_QUALITY_PRESETS = [
-  [1, 30, 4, 2048, 1], // 0: saver
-  [1.5, 60, 8, 8192, 2], // 1: medium
-  [0, 250, 64, 0, 4], // 2: high (the engine's defaults, plus anisotropy)
-];
-
-let _appliedQuality = -1;
-
-export function rApplyQualityPreset(preset: number): void {
-  const row = VID_QUALITY_PRESETS[preset];
-  if (row === undefined) return;
-  cvarSetValue("vid_dprcap", row[0]);
-  cvarSetValue("host_maxfps", row[1]);
-  cvarSetValue("gl_dlightcap", row[2]);
-  cvarSetValue("r_particlecap", row[3]);
-  cvarSetValue("gl_texture_anisotropy", row[4]);
-}
-
-// Once a frame (hostFrame calls it, so it also runs on the title screen): applies a changed vid_quality, and the particle limit it drives
-// (Scene.beginFrame, next, applies the DPR cap). The anisotropy change is picked up by
-// glCheckAnisotropy, and host_maxfps by the frame filter.
-export function rCheckQuality(): void {
-  if (_appliedQuality === -1) {
-    _appliedQuality = vid_quality.value;
-  } else if (vid_quality.value !== _appliedQuality) {
-    _appliedQuality = vid_quality.value;
-    rApplyQualityPreset(_appliedQuality);
-  }
-
-  rSetParticleLimit(r_particlecap.value);
-}
-
-// For tests
-export function rResetQuality(): void {
-  _appliedQuality = -1;
 }

@@ -25,6 +25,7 @@ import {
   glResampleTexture8,
   glScaledTextureSize,
   glSetTextureFilter,
+  glUpdateTextureFiltering,
 } from "./definitions.ts";
 import type {
   PalettedDesc,
@@ -544,6 +545,7 @@ export const threeResources: SceneResources = {
   loadExternalSkin: glLoadExternalSkin,
   createCubeTexture: rCreateCubeTexture,
   disposeTexture: rTextureDispose,
+  textureModeChanged: glUpdateTextureFiltering,
   createAliasMesh: (desc) =>
     desc.kind === "mdl" ? rCreateAliasMesh(desc) : glSkelCreateMesh(desc),
   disposeMesh: rMeshDispose,

@@ -24,7 +24,8 @@ import {
   glSetLightstyles,
   type LightmapTextures,
 } from "./materials.ts";
-import { gl_fullbrights, r_lightmap } from "./definitions.ts";
+import { r_lightmap } from "./definitions.ts";
+import { gl_fullbrights } from "./shared/cvars.ts";
 import { gl_overbright } from "./shared/cvars.ts";
 import {
   type RendererBackendLike,

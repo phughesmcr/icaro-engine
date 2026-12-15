@@ -25,7 +25,7 @@ import {
 } from "../../src/render/frontend/refdef.ts";
 import { angleVectors, dotProduct } from "../../src/sim/mathlib.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
-import { rState } from "../../src/render/render_state.ts";
+import { frontState } from "../../src/render/frontend/state.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";
 
@@ -56,15 +56,14 @@ const { worldDescBuild } = await import(
 );
 // What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
-const { rBindScene } = await import("../../src/render/bound.ts");
 const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
 );
-const { glModelUploader } = await import(
+const { glModelUploader, modelUploadBind } = await import(
   "../../src/render/frontend/model_upload.ts"
 );
 const { modRegisterUploader } = await import("../../src/sim/model/load.ts");
-rBindScene(clFrame, clWorld);
+modelUploadBind(threeScene.resources); // as createRenderer does
 modRegisterUploader(glModelUploader);
 
 await bench_mount([], () => {
@@ -133,10 +132,10 @@ for (const map of MAPS) {
 
   const table = threeScene.tables.world;
   const markLeaves = () =>
-    worldMarkLeaves(world, rState, rOrigin, false, table.surfaceVisible);
+    worldMarkLeaves(world, frontState, rOrigin, false, table.surfaceVisible);
   const walkWorld = () => {
     table.sky.count = 0;
-    worldWalk(world.nodes[0], world, rState, clFrame, table, null, false);
+    worldWalk(world.nodes[0], world, frontState, clFrame, table, null, false);
   };
 
   // open frustum so the walk is not cut by the (unset) view planes
@@ -159,11 +158,11 @@ for (const map of MAPS) {
       angles[1] = yaw;
       angleVectors(angles, vpn, vright, vup);
       gl_frustum.rSetFrustum(threeScene.tables.view);
-      rState.rViewLeaf = leaf;
-      rState.rOldViewLeaf = null;
+      frontState.rViewLeaf = leaf;
+      frontState.rOldViewLeaf = null;
       markLeaves();
       gl_frustum.modelorg.set(rOrigin);
-      ++rState.rFrameCount;
+      ++frontState.rFrameCount;
       walkWorld();
       views++;
       for (const group of waterBatches) {
@@ -177,7 +176,7 @@ for (const map of MAPS) {
       const waterTextures = new Set(), skyTextures = new Set();
       for (let i = 0; i < world.nummodelsurfaces; i++) {
         const f = world.surfaces[i];
-        if (f.visframe !== rState.rFrameCount) continue;
+        if (f.visframe !== frontState.rFrameCount) continue;
         const behind = dotProduct(rOrigin, f.plane.normal) < f.plane.dist;
         if (behind !== ((f.flags & 2) !== 0)) continue;
         if ((f.flags & 4) !== 0) {
@@ -196,12 +195,12 @@ for (const map of MAPS) {
   const mark = [], walk = [], vis = [];
   for (let run = 0; run < RUNS; run++) {
     mark.push(time((i) => {
-      rState.rViewLeaf = spots[i % spots.length];
-      rState.rOldViewLeaf = null;
+      frontState.rViewLeaf = spots[i % spots.length];
+      frontState.rOldViewLeaf = null;
       markLeaves();
     }));
-    rState.rViewLeaf = spots[0];
-    rState.rOldViewLeaf = null;
+    frontState.rViewLeaf = spots[0];
+    frontState.rOldViewLeaf = null;
     markLeaves();
     vis.push(
       time(() =>
@@ -215,7 +214,7 @@ for (const map of MAPS) {
     );
 
     walk.push(time(() => {
-      ++rState.rFrameCount;
+      ++frontState.rFrameCount;
       walkWorld();
     }));
   }

@@ -8,7 +8,7 @@ await import("../support/client_calls.ts");
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
 
-const glquake = await import("../../src/render/definitions.ts");
+const { gl_flashblend } = await import("../../src/render/frontend/refdef.ts");
 const view = await import("../../src/client/view/view.ts");
 const THREE = await import("three");
 const { cl, cls, clDlights } = await import("../../src/client/session.ts");
@@ -23,7 +23,7 @@ const { TR_BindClient, TR_RenderDlights } = await import(
 TR_BindClient();
 
 Deno.test("dynamic light corona scale comes from radius, not time left, with zero PointLights", () => {
-  const oldFlashblend = glquake.gl_flashblend.value;
+  const oldFlashblend = gl_flashblend.value;
   const oldTime = cl.time;
   const oldOrigin = new Float32Array(rOrigin);
   const oldLights = clDlights.map((light) => ({
@@ -35,7 +35,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
   const scene = new THREE.Scene();
 
   try {
-    glquake.gl_flashblend.value = 1;
+    gl_flashblend.value = 1;
     cl.time = 10;
     rOrigin.set([1000, 1000, 1000]);
     for (const light of clDlights) {
@@ -87,7 +87,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
       "radius inside minlight adds no corona",
     );
   } finally {
-    glquake.gl_flashblend.value = oldFlashblend;
+    gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     rOrigin.set(oldOrigin);
     clDlights.forEach((light, i) => {

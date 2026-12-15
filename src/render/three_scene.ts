@@ -7,19 +7,11 @@ import type { Scene } from "../platform/ports/scene_port.ts";
 import { rReadHeadPose } from "./frustum.ts";
 import { threeResources } from "./model_upload.ts";
 import { threeTables } from "./scene_tables.ts";
-import { modelUploadBind } from "./frontend/model_upload.ts";
-import { playerSkinsBind } from "./frontend/player_skin.ts";
-import { skyBind } from "./frontend/sky.ts";
 
-export const threeScene: Omit<Scene, "beginFrame" | "draw" | "present"> = {
-  resources: threeResources,
-  tables: threeTables,
-  readHeadPose: rReadHeadPose,
-};
-
-// the instance fill makes the player skins with these
-playerSkinsBind(threeResources);
-// the model loader uploads with these
-modelUploadBind(threeResources);
-// and the skybox is made with these
-skyBind(threeResources);
+/** The backend's resources and tables, without what draws or starts it. */
+export const threeScene: Pick<Scene, "resources" | "tables" | "readHeadPose"> =
+  {
+    resources: threeResources,
+    tables: threeTables,
+    readHeadPose: rReadHeadPose,
+  };

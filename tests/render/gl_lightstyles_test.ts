@@ -23,9 +23,13 @@ const gl_rlight_fe = await import(
 const { r_stains, stainChangedSurfaces } = await import(
   "../../src/fx/stain.ts"
 );
-const glquake = await import("../../src/render/definitions.ts");
+const { dLightStyleValue } = await import("../../src/render/shared/tables.ts");
+const { gl_overbright, r_fullbright } = await import(
+  "../../src/render/shared/cvars.ts"
+);
+const { gl_texsort } = await import("../../src/render/frontend/refdef.ts");
 const mats = await import("../../src/render/materials.ts");
-const { rState } = await import("../../src/render/render_state.ts");
+const { frontState } = await import("../../src/render/frontend/state.ts");
 const { cl, clDlights, clLightstyle } = await import(
   "../../src/client/session.ts"
 );
@@ -90,7 +94,7 @@ function referenceLightmap(surf, lit, dlight) {
   const blocklights = new Array(SIZE * channels).fill(0);
   let offset = 0;
   for (let maps = 0; maps < 4 && surf.styles[maps] !== 255; maps++) {
-    const scale = glquake.dLightStyleValue[surf.styles[maps]];
+    const scale = dLightStyleValue[surf.styles[maps]];
     for (let i = 0; i < SIZE; i++) {
       for (let c = 0; c < channels; c++) {
         blocklights[i * channels + c] += scale *
@@ -122,7 +126,7 @@ function referenceLightmap(surf, lit, dlight) {
     }
   }
 
-  const shift = glquake.gl_overbright.value !== 0 ? 8 : 7;
+  const shift = gl_overbright.value !== 0 ? 8 : 7;
   return blocklights.map((t) => Math.min(t >> shift, 255));
 }
 
@@ -161,16 +165,16 @@ const STYLE_STRINGS = [
 // styles animating, then restores the client and the renderer.
 function withWorld(litfile, surfaces, fn) {
   const saved = {
-    frame: rState.rFrameCount,
+    frame: frontState.rFrameCount,
     model: cl.modelPrecache[1],
     next: cl.modelPrecache[2],
     worldmodel: cl.worldmodel,
-    styles: Array.from(glquake.dLightStyleValue),
+    styles: Array.from(dLightStyleValue),
     maps: STYLE_STRINGS.map((_, i) => clLightstyle[i].map),
-    overbright: glquake.gl_overbright.value,
-    fullbright: glquake.r_fullbright.value,
+    overbright: gl_overbright.value,
+    fullbright: r_fullbright.value,
     lerp: gl_rlight_fe.r_lerplightstyles.value,
-    texsort: glquake.gl_texsort.value,
+    texsort: gl_texsort.value,
     dlights: clDlights.map((l) => ({
       radius: l.radius,
       minlight: l.minlight,
@@ -180,8 +184,8 @@ function withWorld(litfile, surfaces, fn) {
   };
   try {
     STYLE_STRINGS.forEach((map, i) => setStyle(i, map));
-    glquake.gl_texsort.value = 1;
-    glquake.r_fullbright.value = 0;
+    gl_texsort.value = 1;
+    r_fullbright.value = 0;
     const world = {
       name: "maps/__styles_world.bsp",
       litfile: litfile,
@@ -200,14 +204,14 @@ function withWorld(litfile, surfaces, fn) {
     fn(world);
   } finally {
     saved.maps.forEach((map, i) => setStyle(i, map));
-    glquake.dLightStyleValue.set(saved.styles);
+    dLightStyleValue.set(saved.styles);
     cl.modelPrecache[1] = saved.model;
     cl.modelPrecache[2] = saved.next;
     cl.worldmodel = saved.worldmodel;
-    glquake.gl_overbright.value = saved.overbright;
-    glquake.r_fullbright.value = saved.fullbright;
+    gl_overbright.value = saved.overbright;
+    r_fullbright.value = saved.fullbright;
     gl_rlight_fe.r_lerplightstyles.value = saved.lerp;
-    glquake.gl_texsort.value = saved.texsort;
+    gl_texsort.value = saved.texsort;
     saved.dlights.forEach((l, i) => {
       clDlights[i].radius = l.radius;
       clDlights[i].minlight = l.minlight;
@@ -215,7 +219,7 @@ function withWorld(litfile, surfaces, fn) {
       clDlights[i].color.set(l.color);
     });
     TR_BuildLightmaps();
-    rState.rFrameCount = saved.frame;
+    frontState.rFrameCount = saved.frame;
   }
 }
 
@@ -226,10 +230,10 @@ function setStyle(i, map) {
 
 // A frame at time: the styles' values, each surface's turn, the uploads
 function drawFrame(world, time) {
-  rState.rFrameCount++;
+  frontState.rFrameCount++;
   gl_rlight_fe.rAnimateLight({ time }, clLightstyle);
   for (const surf of world.surfaces) {
-    rUpdateSurfaceLightmap(surf, clFrame, rState.rFrameCount);
+    rUpdateSurfaceLightmap(surf, clFrame, frontState.rFrameCount);
   }
   TR_BlendLightmaps();
 }
@@ -245,7 +249,7 @@ function checkParity(litfile, surfaces, planes) {
     for (const lerp of [1, 0]) {
       gl_rlight_fe.r_lerplightstyles.value = lerp;
       for (const overbright of [1, 0]) {
-        glquake.gl_overbright.value = overbright;
+        gl_overbright.value = overbright;
         for (const time of TIMES) {
           drawFrame(world, time);
           surfaces.forEach((surf, i) => {
@@ -291,7 +295,7 @@ Deno.test("shader light matches R_BuildLightMap: .lit maps of one and two planes
 Deno.test("the styles' values interpolate and an animated style rebuilds nothing", () => {
   const surf = makeSurface([2, 1], true, 31);
   withWorld(true, [surf], (world) => {
-    glquake.gl_overbright.value = 1;
+    gl_overbright.value = 1;
     gl_rlight_fe.r_lerplightstyles.value = 1;
     drawFrame(world, 0.33);
     const first = mats.glGetLightstyle(2);
@@ -305,7 +309,7 @@ Deno.test("the styles' values interpolate and an animated style rebuilds nothing
     assertEqual(first !== second, true, "interpolated within one letter");
     assertEqual(
       second,
-      glquake.dLightStyleValue[2] / 256,
+      dLightStyleValue[2] / 256,
       "uniform follows d_lightstylevalue",
     );
     assertEqual(`${block.version},${dlight.version}`, versions, "no upload");
@@ -329,8 +333,8 @@ Deno.test("dynamic lights go into the dlight plane and leave it", () => {
       light.origin.set([20, 10, 6]);
       light.color.set([1, 0.5, 0.25]);
       for (const overbright of [1, 0]) {
-        glquake.gl_overbright.value = overbright;
-        surf.dlightframe = rState.rFrameCount + 1;
+        gl_overbright.value = overbright;
+        surf.dlightframe = frontState.rFrameCount + 1;
         surf.dlightbits[0] = 1;
         drawFrame(world, 0.33);
         assertEqual(mats.glGetDynamicLightmaps(), true, "plane sampled");

@@ -8,6 +8,8 @@ import { assertEqual, assertNear } from "../support/assert.ts";
 await import("../../src/render/world_surfaces.ts");
 const gl_rmain = await import("../../src/render/scene_passes.ts");
 const glquake = await import("../../src/render/definitions.ts");
+const { gl_flashblend, r_drawentities, r_drawviewmodel, r_shadows } =
+  await import("../../src/render/frontend/refdef.ts");
 const chase = await import("../../src/client/view/chase.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const { cl, clDlights } = await import("../../src/client/session.ts");
@@ -24,6 +26,7 @@ const { createQuakeClient } = await import("../../src/games/quake/client.ts");
 TR_BindClient();
 const THREE = await import("three");
 const { rState } = await import("../../src/render/render_state.ts");
+const { frontState } = await import("../../src/render/frontend/state.ts");
 const { threeScene } = await import("../../src/render/three_scene.ts");
 const { instancesAddViewModels, instancesNewMap, instancesWriteAlias } =
   await import("../../src/render/frontend/instances.ts");
@@ -35,7 +38,6 @@ const { rTextureAdd } = await import("../../src/render/texture_handles.ts");
 const { drawCache } = await import("../../src/render/draw_cache.ts");
 const { AliasHdr } = await import("../../src/sim/model/types.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
-const gl_rmisc = await import("../../src/render/startup.ts");
 const { conSetPrintFunctions } = await import("../../src/console/print.ts");
 
 Deno.test("viewmodel uses the registered chase camera cvar", () => {
@@ -47,8 +49,8 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
   assertEqual(registered, chase.chase_active, "registered chase cvar binding");
 
   const oldChaseString = chase.chase_active.string;
-  const oldDrawViewmodel = glquake.r_drawviewmodel.value;
-  const oldDrawEntities = glquake.r_drawentities.value;
+  const oldDrawViewmodel = r_drawviewmodel.value;
+  const oldDrawEntities = r_drawentities.value;
   const oldFrameViewmodel = clFrame.drawviewmodel;
   const oldItems = cl.items;
   const oldHealth = cl.stats[0];
@@ -58,8 +60,8 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
   let modelReads = 0;
 
   try {
-    glquake.r_drawviewmodel.value = 1;
-    glquake.r_drawentities.value = 1;
+    r_drawviewmodel.value = 1;
+    r_drawentities.value = 1;
     cl.items = 0;
     cl.stats[0] = 100;
     cl.viewent = {};
@@ -94,8 +96,8 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     assertEqual(view.vDrawViewModel(), false, "dead");
   } finally {
     cvar.cvarSet("chase_active", oldChaseString);
-    glquake.r_drawviewmodel.value = oldDrawViewmodel;
-    glquake.r_drawentities.value = oldDrawEntities;
+    r_drawviewmodel.value = oldDrawViewmodel;
+    r_drawentities.value = oldDrawEntities;
     clFrame.drawviewmodel = oldFrameViewmodel;
     cl.items = oldItems;
     cl.stats[0] = oldHealth;
@@ -129,7 +131,7 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
   const t = threeScene.tables.instances;
   const oldScene = rState.scene;
   const oldCount = t.count;
-  const oldShadows = glquake.r_shadows.value;
+  const oldShadows = r_shadows.value;
   const hdr = Object.assign(new AliasHdr(), {
     numframes: 1,
     numposes: 1,
@@ -158,7 +160,7 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
   e.origin.set([0, 0, 50]);
   try {
     rState.scene = new THREE.Scene();
-    glquake.r_shadows.value = 1;
+    r_shadows.value = 1;
     t.count = 0;
     // another's row first: each is drawn from its own
     const other = new Entity();
@@ -203,7 +205,7 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
     gl_rmain.rDrawEntitiesOnList();
     assertEqual(aliasMesh.material.alphaTest, 0.666, "the row's holey flag");
   } finally {
-    glquake.r_shadows.value = oldShadows;
+    r_shadows.value = oldShadows;
     rState.scene = oldScene;
     t.count = oldCount;
     instancesNewMap(t);
@@ -293,11 +295,56 @@ Deno.test("the view pass shows the world by the record, and leaves r_speeds out 
   }
 });
 
+Deno.test("r_speeds counts the skyroom's polygons with the view's, and a refused view is no pass", async () => {
+  const { conSetPrintFunctions } = await import("../../src/console/print.ts");
+  const view = threeScene.tables.view;
+  const t = threeScene.tables.instances;
+  const oldCount = t.count;
+  const oldSpeeds = glquake.r_speeds.value;
+  const printed = [];
+  const passes = rState.viewPasses;
+  const drawn = () => rState.viewPasses - passes;
+  try {
+    TR_BindClient();
+    t.count = 0;
+    conSetPrintFunctions((line) => printed.push(line), null);
+    glquake.r_speeds.value = 1;
+
+    rState.cAliasPolys = 5;
+    view.refused = true;
+    gl_rmain.rDrawPass("view");
+    assertEqual([drawn(), printed.length].join(), "0,0", "refused");
+    view.refused = false;
+
+    gl_rmain.rDrawPass("skyroom");
+    assertEqual(drawn(), 1, "the skyroom's pass");
+    assertEqual(rState.cAliasPolys, 0, "from none at the view's first pass");
+    rState.cAliasPolys = 3; // what the skyroom drew
+    view.brushPolys = 41;
+    view.skyMask = true;
+    gl_rmain.rDrawPass("view");
+    assertEqual(drawn(), 2, "and the view's");
+    assertEqual(
+      printed.join("").replace(/^\d+/, "n"),
+      "n ms  41 wpoly 3 epoly",
+      "the line",
+    );
+  } finally {
+    conSetPrintFunctions(null, null);
+    glquake.r_speeds.value = oldSpeeds;
+    view.refused = false;
+    view.skyMask = false;
+    view.brushPolys = 0;
+    rState.cAliasPolys = 0;
+    t.count = oldCount;
+  }
+});
+
 // Dynamic light rendering under gl_flashblend 1 uses lightweight additive
 // corona Sprites capped by gl_dlightcap, with zero PointLights and zero
 // shader-bucket padding.
 Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no filler buckets", () => {
-  const oldFlashblend = glquake.gl_flashblend.value;
+  const oldFlashblend = gl_flashblend.value;
   const oldTime = cl.time;
   const oldLights = clDlights.map((light) => ({
     die: light.die,
@@ -329,7 +376,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
   }
 
   try {
-    glquake.gl_flashblend.value = 1;
+    gl_flashblend.value = 1;
     cl.time = 10;
 
     for (const active of [0, 1, 3, 5, 20, 64, 2, 0]) {
@@ -347,12 +394,12 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
     assertEqual(threeScene.tables.coronas.count, 1, "dead light not counted");
 
     // gl_flashblend 0 draws no coronas
-    glquake.gl_flashblend.value = 0;
+    gl_flashblend.value = 0;
     TR_RenderDlights(scene);
     assertEqual(threeScene.tables.coronas.count, 0, "none without flashblend");
     assertEqual(scene.children.length, 0, "coronas removed without flashblend");
 
-    glquake.gl_flashblend.value = 1;
+    gl_flashblend.value = 1;
     TR_RenderDlights(scene);
     assertEqual(scene.children.length, 1, "corona back with flashblend 1");
 
@@ -371,7 +418,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
       "colour",
     );
   } finally {
-    glquake.gl_flashblend.value = 1;
+    gl_flashblend.value = 1;
     cl.time = 10;
     for (const light of clDlights) {
       light.die = 0;
@@ -380,7 +427,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
 
     TR_RenderDlights(scene);
 
-    glquake.gl_flashblend.value = oldFlashblend;
+    gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     clDlights.forEach((light, i) => {
       light.die = oldLights[i].die;
@@ -559,7 +606,7 @@ Deno.test("rClear fills with the palette colour r_clearcolor names", async () =>
 
 // QuakeSpasm and Ironwail gl_rmain.c. id's 4096 clips the sky of large maps.
 Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
-  gl_rmisc.rInit();
+  gl_rmain.rInit();
   const oldString = gl_rmain.gl_farclip.string;
   const defaultString = gl_rmain.gl_farclip.defaultString;
   // the view record, which rSetupGL reads
@@ -586,7 +633,7 @@ Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
 });
 
 Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
-  gl_rmisc.rInit();
+  gl_rmain.rInit();
   // the view record, which rSetupGL reads
   const view = threeTables.view;
   const oldRect = Int32Array.from(view.vrect);
@@ -731,10 +778,10 @@ Deno.test("a view over a skyroom goes on from it: nothing is presented or cleare
   const { clFrame } = await import("../../src/client/frame.ts");
   const view = threeTables.view;
   const fake = { autoClear: true, setRenderTarget: () => {}, clear: () => {} };
-  const oldEntities = glquake.r_drawentities.value;
+  const oldEntities = r_drawentities.value;
   const oldVisedicts = clFrame.numvisedicts;
   const oldWorld = cl.worldmodel;
-  const oldEntity = rState.rWorldEntity;
+  const oldEntity = frontState.rWorldEntity;
   // whether the pass began the view: a later view presents the one before
   const begins = (skyMask) => {
     view.skyMask = skyMask;
@@ -749,20 +796,20 @@ Deno.test("a view over a skyroom goes on from it: nothing is presented or cleare
   try {
     TR_BindClient();
     view.drawworld = false;
-    glquake.r_drawentities.value = 0;
+    r_drawentities.value = 0;
     clFrame.numvisedicts = 0;
     cl.worldmodel = {};
-    rState.rWorldEntity = { model: cl.worldmodel };
+    frontState.rWorldEntity = { model: cl.worldmodel };
     assertEqual(begins(false), true, "a view alone");
     assertEqual(begins(true), false, "over a skyroom");
   } finally {
     view.skyMask = false;
     view.viewsdrawn = 0;
     view.drawworld = true;
-    glquake.r_drawentities.value = oldEntities;
+    r_drawentities.value = oldEntities;
     clFrame.numvisedicts = oldVisedicts;
     cl.worldmodel = oldWorld;
-    rState.rWorldEntity = oldEntity;
+    frontState.rWorldEntity = oldEntity;
   }
 });
 
@@ -792,10 +839,10 @@ Deno.test("the view before is presented with its own blend, and the later view k
   };
   const oldRenderer = vidState.renderer;
   const oldPolyblend = gl_polyblend.value;
-  const oldEntities = glquake.r_drawentities.value;
+  const oldEntities = r_drawentities.value;
   const oldVisedicts = clFrame.numvisedicts;
   const oldWorld = cl.worldmodel;
-  const oldEntity = rState.rWorldEntity;
+  const oldEntity = frontState.rWorldEntity;
   const pass = (viewsdrawn, alpha) => {
     view.viewsdrawn = viewsdrawn;
     view.vBlend.set([1, 0, 0, alpha]);
@@ -813,10 +860,10 @@ Deno.test("the view before is presented with its own blend, and the later view k
     view.gamma = view.contrast = 1;
     view.inLiquid = false;
     gl_polyblend.value = 0;
-    glquake.r_drawentities.value = 0;
+    r_drawentities.value = 0;
     clFrame.numvisedicts = 0;
     cl.worldmodel = {};
-    rState.rWorldEntity = { model: cl.worldmodel };
+    frontState.rWorldEntity = { model: cl.worldmodel };
     pass(0, 0.5);
     assertEqual(pass(1, 0).join(), "true,false", "a blend, then none");
     assertEqual(pass(1, 0.5).join(), "false,true", "none, then a blend");
@@ -827,10 +874,10 @@ Deno.test("the view before is presented with its own blend, and the later view k
     view.drawworld = true;
     view.vBlend.fill(0);
     gl_polyblend.value = oldPolyblend;
-    glquake.r_drawentities.value = oldEntities;
+    r_drawentities.value = oldEntities;
     clFrame.numvisedicts = oldVisedicts;
     cl.worldmodel = oldWorld;
-    rState.rWorldEntity = oldEntity;
+    frontState.rWorldEntity = oldEntity;
     vidState.renderer = oldRenderer;
   }
 });
@@ -876,18 +923,18 @@ Deno.test("each pass gives the GPU the changed lightmaps and light styles", asyn
   const { glGetLightstyle } = await import("../../src/render/materials.ts");
   const { clFrame } = await import("../../src/client/frame.ts");
   const view = threeTables.view;
-  const oldEntities = glquake.r_drawentities.value;
+  const oldEntities = r_drawentities.value;
   const oldVisedicts = clFrame.numvisedicts;
   const oldWorld = cl.worldmodel;
-  const oldEntity = rState.rWorldEntity;
+  const oldEntity = frontState.rWorldEntity;
   const oldStyle = threeTables.styles[5];
   try {
     TR_BindClient();
     view.drawworld = false; // rBlendLightmaps runs for the entities all the same
-    glquake.r_drawentities.value = 0;
+    r_drawentities.value = 0;
     clFrame.numvisedicts = 0;
     cl.worldmodel = {};
-    rState.rWorldEntity = { model: cl.worldmodel };
+    frontState.rWorldEntity = { model: cl.worldmodel };
     for (const pass of ["view", "skyroom"]) {
       threeTables.styles[5] = 64;
       gl_rmain.rDrawPass(pass);
@@ -900,9 +947,9 @@ Deno.test("each pass gives the GPU the changed lightmaps and light styles", asyn
   } finally {
     threeTables.styles[5] = oldStyle;
     view.drawworld = true;
-    glquake.r_drawentities.value = oldEntities;
+    r_drawentities.value = oldEntities;
     clFrame.numvisedicts = oldVisedicts;
     cl.worldmodel = oldWorld;
-    rState.rWorldEntity = oldEntity;
+    frontState.rWorldEntity = oldEntity;
   }
 });

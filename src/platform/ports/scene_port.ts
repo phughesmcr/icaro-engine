@@ -297,6 +297,11 @@ export interface ViewRecord {
   showTris: 0 | 1 | 2;
   gamma: number; // the gamma cvar
   contrast: number; // the contrast cvar
+  /**
+   * r_speeds' count of brush polygons, the skyroom's with the view's; written
+   * before the "view" pass.
+   */
+  brushPolys: number;
   /** The server forces the underwater look (the screen warp). */
   forceunderwater: boolean;
   /** cl.time: the screen and sky warp, texture animation. */
@@ -638,6 +643,11 @@ export interface SceneResources {
     faces: readonly (Uint8Array | null)[],
   ): number;
   disposeTexture(handle: number): void;
+  /**
+   * gl_texturemode changed the filters: gives them to the textures made with
+   * the mode, and the anisotropy.
+   */
+  textureModeChanged(): void;
   /** A model's mesh from its streams; the handle is the header's `mesh`. */
   createAliasMesh(desc: AliasMeshDesc): number;
   /** Frees an alias mesh; its handle then names nothing. */
@@ -681,6 +691,19 @@ export interface SceneResources {
 }
 
 /**
+ * Web-only (Icaro, no C counterpart): the 3D view's depth and entity labels,
+ * row by row from the top left. Each array has width * height items.
+ */
+export interface ViewBuffers {
+  width: number;
+  height: number;
+  /** Distance along the view axis, Quake units; 0 where nothing was drawn */
+  depth: Float32Array;
+  /** The entity's index in clEntities; 0 for the world and for nothing */
+  labels: Uint16Array;
+}
+
+/**
  * One pass of a view: the skyroom behind its sky, or the view itself
  * (frontend/view_passes.ts).
  */
@@ -693,6 +716,8 @@ export interface Scene {
   readonly resources: SceneResources;
   /** Allocated by the backend. */
   readonly tables: SceneTables;
+  /** Once, before any other call but the resources': cvars, scene, camera. */
+  init(): void;
   /**
    * Once a frame, before any view: the canvas's resolution (the pixel ratio,
    * and the dynamic resolution, which maxfps and timedemo hold) and the GPU
@@ -710,6 +735,35 @@ export interface Scene {
    * been presented. Runs on frames with no view too.
    */
   present(): void;
+  /**
+   * The 2D drawn since the last view (ui/draw2d.ts), over it: the HUD, the
+   * menus and the console.
+   */
+  draw2D(): void;
+  /**
+   * Starts compiling what the loaded map's first frames will draw with, in
+   * the view record's fog. After loadWorld; a warm-up still running is
+   * dropped.
+   */
+  warmup(): void;
+  /** Calls back once the warm-up has ended or timed out, or at once. */
+  whenWarm(callback: () => void): void;
+  cancelWarmup(): void;
+  /**
+   * The last view's colour, depth and entity labels, drawn again at this size
+   * (Renderer.readViewBuffers). Null when nothing can be drawn.
+   */
+  readViewBuffers(width: number, height: number): Promise<ViewBuffers> | null;
+  /**
+   * Waits until the GPU has drawn all it was sent (glFinish), for
+   * timerefresh. Nothing on WebGPU, which can't wait.
+   */
+  finish(): void;
+  /** The GPU timer (r_gputime): 0 off, 1 timing, 2 it can't. */
+  readonly gpuStatus: number;
+  /** Frames with a GPU time, and their sum: they only grow. */
+  readonly gpuSamples: number;
+  readonly gpuTotalMs: number;
   /**
    * WebXR: poses the rig at the view record's camera and writes this frame's
    * eye frusta, before the pass is culled and drawn. frusta: per eye, 4

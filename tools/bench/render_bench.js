@@ -36,11 +36,9 @@ const { drawFill, drawTileClear } = await import("../../src/ui/primitives.ts");
 const { drawInit } = await import("../../src/ui/draw_init.ts");
 // What clHostRegister does through Renderer.bind: particles read the clock
 // from the client's frame
-const { rBindScene } = await import("../../src/render/bound.ts");
 const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
 );
-rBindScene(clFrame, clWorld);
 import { median } from "./args.js";
 
 const args = Deno.args;

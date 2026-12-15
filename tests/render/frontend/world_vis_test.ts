@@ -6,7 +6,7 @@
 // No map data is copied into the test: the reference runs on the loaded map.
 import { assert, assertEquals } from "@std/assert";
 
-const { rState } = await import("../../../src/render/render_state.ts");
+const { frontState } = await import("../../../src/render/frontend/state.ts");
 await import("../../../src/render/scene_passes.ts");
 const { frustum, rSetFrustum } = await import(
   "../../../src/render/frontend/view_frustum.ts"
@@ -31,8 +31,11 @@ const worldVisTable = {
 const { rOrigin, rRefdef, vpn, vright, vup } = await import(
   "../../../src/render/frontend/refdef.ts"
 );
-const { r_litwater, r_mirroralpha, r_novis } = await import(
+const { r_litwater, r_novis } = await import(
   "../../../src/render/frontend/refdef.ts"
+);
+const { r_mirroralpha } = await import(
+  "../../../src/render/shared/cvars.ts"
 );
 const { angleVectors, boxOnPlaneSide, dotProduct } = await import(
   "../../../src/sim/mathlib.ts"
@@ -61,7 +64,7 @@ const { TR_BindClient, TR_BuildLightmaps } = await import(
 );
 await import("../../support/model_bind.ts");
 TR_BindClient();
-rState.rWorldEntity ??= new Entity(); // rInit makes it
+frontState.rWorldEntity ??= new Entity(); // rInit makes it
 
 type Model = import("../../../src/sim/model/types.ts").Model;
 type MLeaf = import("../../../src/sim/model/types.ts").MLeaf;
@@ -241,7 +244,7 @@ function refWalk(
 
 function observedMarked(world: Model): Set<Node> {
   const out = new Set<Node>();
-  const vf = rState.rVisFrameCount;
+  const vf = frontState.rVisFrameCount;
   for (const n of world.nodes!) if (n.visframe === vf) out.add(n);
   for (let i = 1; i <= world.numleafs; i++) {
     if (world.leafs![i].visframe === vf) out.add(world.leafs![i]);
@@ -257,11 +260,11 @@ function fill(world: Model): Walk {
     s.dlightframe = -1;
   }
   threeScene.tables.view.origin.set(rOrigin);
-  rState.cBrushPolys = 0;
-  ++rState.rFrameCount;
+  frontState.cBrushPolys = 0;
+  ++frontState.rFrameCount;
   worldFill(
     threeScene,
-    rState,
+    frontState,
     clFrame,
     { worldmodel: world } as unknown as RenderWorld,
   );
@@ -270,7 +273,7 @@ function fill(world: Model): Walk {
     [...l.index.subarray(0, l.count)].map((k) => world.surfaces![k]);
   return {
     reached: new Set(
-      world.surfaces!.filter((s) => s.visframe === rState.rFrameCount),
+      world.surfaces!.filter((s) => s.visframe === frontState.rFrameCount),
     ),
     sky: list(sky),
     mirror: list(mirror),
@@ -337,8 +340,8 @@ function compareOnMap(world: Model): number {
         rSetFrustum(threeScene.tables.view);
         r_litwater.value = yaw % 180 === 0 ? 1 : 0;
 
-        rState.rViewLeaf = leaf;
-        rState.rOldViewLeaf = null;
+        frontState.rViewLeaf = leaf;
+        frontState.rOldViewLeaf = null;
         worldVisTable.changed = false;
         const got = fill(world);
         const vis = refVis(world, leaf, rOrigin, false);
@@ -363,7 +366,11 @@ function compareOnMap(world: Model): number {
           ),
           "surfaces lit",
         );
-        assertEquals(rState.cBrushPolys, want.rest.length, "r_speeds' count");
+        assertEquals(
+          frontState.cBrushPolys,
+          want.rest.length,
+          "r_speeds' count",
+        );
         compared++;
       }
     }
@@ -385,16 +392,16 @@ function compareSpecialCases(world: Model): void {
   const oldNovis = r_novis.value;
   try {
     r_novis.value = 1;
-    rState.rViewLeaf = leaf;
-    rState.rOldViewLeaf = leaf; // r_novis marks even for the same leaf
+    frontState.rViewLeaf = leaf;
+    frontState.rOldViewLeaf = leaf; // r_novis marks even for the same leaf
     fill(world);
     sameSet(observedMarked(world), everything, "r_novis 1");
   } finally {
     r_novis.value = oldNovis;
   }
 
-  rState.rViewLeaf = null;
-  rState.rOldViewLeaf = leaf;
+  frontState.rViewLeaf = null;
+  frontState.rOldViewLeaf = leaf;
   fill(world);
   sameSet(observedMarked(world), everything, "outside the map");
   assertEquals(
@@ -415,13 +422,13 @@ function compareSpecialCases(world: Model): void {
   rSetFrustum(threeScene.tables.view);
   // a mirror's surfaces go to its list while it reflects, those on the plane
   // of the last one walked
-  const oldMirrorTexture = rState.mirrortexturenum;
+  const oldMirrorTexture = frontState.mirrortexturenum;
   const oldAlpha = r_mirroralpha.value;
   try {
     r_mirroralpha.value = 0.5;
     const full = refWalk(world, everything, rOrigin);
     const mirror = full.rest[0].texinfo!.texture!;
-    rState.mirrortexturenum = world.textures!.indexOf(mirror);
+    frontState.mirrortexturenum = world.textures!.indexOf(mirror);
     const got = fill(world);
     const want = refWalk(world, everything, rOrigin, mirror);
     const plane = want.mirror[want.mirror.length - 1].plane!;
@@ -439,28 +446,28 @@ function compareSpecialCases(world: Model): void {
       lightmapped(want.rest, world.haslitwater === true),
       "the mirror's surfaces are not lit",
     );
-    assertEquals(rState.cBrushPolys, want.rest.length);
+    assertEquals(frontState.cBrushPolys, want.rest.length);
 
     r_mirroralpha.value = 1;
     assertEquals(fill(world).mirror, [], "no mirror at the default alpha");
-    assertEquals(rState.cBrushPolys, full.rest.length);
+    assertEquals(frontState.cBrushPolys, full.rest.length);
   } finally {
-    rState.mirrortexturenum = oldMirrorTexture;
+    frontState.mirrortexturenum = oldMirrorTexture;
     r_mirroralpha.value = oldAlpha;
   }
 
   // the same leaf again (no liquid): nothing is marked, the counter stays
   const plain = views(world).find((l) => !isPortalLeaf(l))!;
-  rState.rViewLeaf = plain;
-  rState.rOldViewLeaf = null;
+  frontState.rViewLeaf = plain;
+  frontState.rOldViewLeaf = null;
   fill(world);
-  const vf = rState.rVisFrameCount;
+  const vf = frontState.rVisFrameCount;
   const bytes = worldVisTable.surfaceVisible.slice(0, world.numsurfaces);
-  rState.rOldViewLeaf = plain;
+  frontState.rOldViewLeaf = plain;
   worldVisTable.changed = false;
   fill(world);
   assertEquals(worldVisTable.changed, false, "same leaf: nothing to show");
-  assertEquals(rState.rVisFrameCount, vf, "same leaf: not marked again");
+  assertEquals(frontState.rVisFrameCount, vf, "same leaf: not marked again");
   assertEquals(
     worldVisTable.surfaceVisible.subarray(0, world.numsurfaces),
     bytes,

@@ -12,6 +12,7 @@ import type {
   MSurface,
   Texture,
 } from "../../sim/model/types.ts";
+import type { ViewBuffers } from "./scene_port.ts";
 
 /** How the renderer makes the render target of a page */
 export interface D2DTarget {
@@ -307,19 +308,6 @@ export interface RenderFeedback {
   /** Frames with a GPU time, and the sum of those times in ms (only grow). */
   readonly gpuSamples: number;
   readonly gpuTotalMs: number;
-}
-
-/**
- * Web-only (Icaro, no C counterpart): the 3D view's depth and entity labels,
- * row by row from the top left. Each array has width * height items.
- */
-export interface ViewBuffers {
-  width: number;
-  height: number;
-  /** Distance along the view axis, Quake units; 0 where nothing was drawn */
-  depth: Float32Array;
-  /** The entity's index in clEntities; 0 for the world and for nothing */
-  labels: Uint16Array;
 }
 
 /** The port the host and client call. the core layer defines it; render/ implements it. */

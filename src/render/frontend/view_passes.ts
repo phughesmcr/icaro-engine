@@ -45,11 +45,9 @@ import {
 import { worldFill, type WorldFillState } from "./world_fill.ts";
 import { r_pos } from "../shared/cvars.ts";
 
-/** What the passes read and write of the renderer's state (rState). */
-export interface PassesState extends ViewState, WorldFillState, BrushFillState {
-  /** r_speeds' count of alias polygons. */
-  cAliasPolys: number;
-}
+/** What the passes read and write of the renderer's state (frontState). */
+export interface PassesState
+  extends ViewState, WorldFillState, BrushFillState {}
 
 const _savedOrg = new Float32Array(3);
 const _savedAngles = new Float32Array(3);
@@ -145,7 +143,6 @@ export function viewPassesDraw(
 
   // r_speeds counts the skyroom's polygons with the view's
   state.cBrushPolys = 0;
-  state.cAliasPolys = 0;
 
   // before the skyroom: the first pass reads the view's blend
   coronasFill(
@@ -201,6 +198,7 @@ export function viewPassesDraw(
   aliasLightFill(instances, frame, world);
   rFillStains();
   lightmapViewFill(view, worldmodel, state.rFrameCount);
+  view.brushPolys = state.cBrushPolys;
   scene.draw("view");
 
   if (r_pos.value !== 0 && view.viewtarget === -1 && world !== null) {

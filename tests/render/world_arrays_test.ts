@@ -392,7 +392,7 @@ const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { writeMap, smallMap } = await import(
   "../../tools/formats/synthetic_bsp.js"
 );
-const { rState } = await import("../../src/render/render_state.ts");
+const { frontState } = await import("../../src/render/frontend/state.ts");
 await import("../support/model_bind.ts");
 
 let mapSerial = 0;
@@ -414,7 +414,7 @@ function litWorld() {
 function withWorld(fn) {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const mod = litWorld();
   try {
     cl.worldmodel = mod;
@@ -427,7 +427,7 @@ function withWorld(fn) {
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
     }
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 }
 

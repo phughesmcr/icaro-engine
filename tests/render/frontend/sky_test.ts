@@ -26,7 +26,7 @@ import {
 } from "../../../src/fs/game_files.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { cmdTokenizeString } from "../../../src/console/cmd.ts";
-import { rState } from "../../../src/render/render_state.ts";
+import { frontState } from "../../../src/render/frontend/state.ts";
 
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 const { rSkyGeometry, worldSky } = await import(
@@ -44,7 +44,7 @@ const { instanceKey } = await import(
 /** The render key record scene_passes.ts draws a brush entity with. */
 const brushCache = (e) => drawCache(instanceKey(e));
 await import("../../../src/render/scene_passes.ts");
-const { gl_texsort } = await import("../../../src/render/definitions.ts");
+const { gl_texsort } = await import("../../../src/render/frontend/refdef.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
   "../../../src/sim/model/types.ts"
@@ -732,13 +732,13 @@ function makeWorldSky() {
 /** Runs fn with a world of nothing but the given textures. */
 function withWorld(textures, fn) {
   const oldWorldmodel = cl.worldmodel;
-  const oldWorldentity = rState.rWorldEntity;
-  const oldSkyTextureNum = rState.skytexturenum;
+  const oldWorldentity = frontState.rWorldEntity;
+  const oldSkyTextureNum = frontState.skytexturenum;
   const oldTexsort = gl_texsort.value;
 
   try {
     gl_texsort.value = 1;
-    rState.rWorldEntity = { model: null, frame: 0 };
+    frontState.rWorldEntity = { model: null, frame: 0 };
     cl.worldmodel = {
       nodes: [{ contents: -2 }], // CONTENTS_SOLID: nothing to recurse into
       numleafs: 0,
@@ -754,8 +754,8 @@ function withWorld(textures, fn) {
   } finally {
     TR_BuildLightmaps(); // drops the sky meshes and their geometry
     gl_texsort.value = oldTexsort;
-    rState.skytexturenum = oldSkyTextureNum;
-    rState.rWorldEntity = oldWorldentity;
+    frontState.skytexturenum = oldSkyTextureNum;
+    frontState.rWorldEntity = oldWorldentity;
     cl.worldmodel = oldWorldmodel;
   }
 }

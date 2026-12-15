@@ -231,16 +231,6 @@ export const r_wateralpha: CvarDesc = {
 };
 
 /**
- * Below 1, the mirror texture's surfaces reflect (world_fill.ts mirrorGate).
- */
-export const r_mirroralpha: CvarDesc = {
-  name: "r_mirroralpha",
-  string: "1",
-  value: 1,
-  flags: URL_SAFE,
-};
-
-/**
  * 0 is GLQuake's unsorted path. The surfaces are batched either way; what is
  * left of it is that its view has no mirror.
  */

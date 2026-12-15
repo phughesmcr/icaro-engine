@@ -14,7 +14,8 @@ import type {
 import { isXRActive } from "../../platform/vid_state.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { rLitWaterActive } from "./lightmap.ts";
-import { gl_texsort, r_mirroralpha, r_novis, rOrigin } from "./refdef.ts";
+import { gl_texsort, r_novis, rOrigin } from "./refdef.ts";
+import { r_mirroralpha } from "../shared/cvars.ts";
 import { modelorg } from "./view_frustum.ts";
 import { worldMarkLeaves, type WorldVisState, worldWalk } from "./world_vis.ts";
 
