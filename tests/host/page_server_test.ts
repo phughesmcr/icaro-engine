@@ -6,7 +6,10 @@ import { cbufAddText, cbufExecute } from "../../src/console/cmd.ts";
 import { conDebugPort } from "../../src/platform/ports/condebug_port.ts";
 import { cvarFindVar } from "../../src/console/cvar.ts";
 import { SAVE_STORAGE_PREFIX } from "../../src/platform/save_names.ts";
-import { storageSetSetting } from "../../src/platform/ports/storage_port.ts";
+import {
+  storageRemoveSetting,
+  storageSetSetting,
+} from "../../src/platform/ports/storage_port.ts";
 import {
   localServer,
   setLocalServerLink,
@@ -92,18 +95,23 @@ Deno.test("with no local server, every command with a server half still runs", (
     "profile",
     "maxplayers 2",
   ];
-  for (const line of lines) run(line);
-  for (const line of ["sv_protocol", "floodprot", "floodprotmsg x"]) {
-    assert(run(line).includes("no local server"), line);
+  try {
+    for (const line of lines) run(line);
+    for (const line of ["sv_protocol", "floodprot", "floodprotmsg x"]) {
+      assert(run(line).includes("no local server"), line);
+    }
+    for (const name of ["spawn", "begin", "prespawn"]) {
+      assert(run(name).includes("not valid from the console"), name);
+    }
+    assert(run("save x").includes("Not playing a local game."), "save");
+    assert(
+      run("changelevel start").includes("Only the server may changelevel"),
+      "changelevel",
+    );
+  } finally {
+    storageRemoveSetting(SAVE_STORAGE_PREFIX + "bad");
+    storageRemoveSetting(SAVE_STORAGE_PREFIX + "good");
   }
-  for (const name of ["spawn", "begin", "prespawn"]) {
-    assert(run(name).includes("not valid from the console"), name);
-  }
-  assert(run("save x").includes("Not playing a local game."), "save");
-  assert(
-    run("changelevel start").includes("Only the server may changelevel"),
-    "changelevel",
-  );
 });
 
 Deno.test("a page forwards the server's console commands to its Worker", () => {
