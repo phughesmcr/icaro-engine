@@ -1371,6 +1371,12 @@ Deno.test("a move longer than a second is predicted as one second, not halved fo
  * forward from START
  */
 function predictChain(lengths, spectator) {
+  // the world to walk on, as clPredictMove sets it: clPredictUsercmd doesn't,
+  // so run alone the player fell, and 60 ms matched two of 30 in the air
+  pmove.physents[0].model = cl.worldmodel;
+  pmove.physents[0].origin.fill(0);
+  pmove.physents[0].contents = 0;
+  pmove.numphysent = 1;
   let from = new PlayerState();
   from.origin.set(START);
   from.onground = true;
