@@ -16,6 +16,11 @@
 // coming, an error asks for a reload (a canvas that held a WebGPU context
 // gives no WebGL2 one, so there is nothing to fall back to).
 //
+// Safari can lose its GPU process while a page loads, and then that page gets
+// no adapter again, though the next page does (iPhone 11, iOS 27). So a device
+// lost in the first seconds reloads the page instead of asking, once: the page
+// it loads asks, should its own device go too.
+//
 // Then glContextRestored resets raw GL state on the new renderer and notifies
 // the registered renderer modules to rebuild their render targets and upload
 // state.
@@ -44,6 +49,22 @@ export interface RendererRebuild {
   recreate(webgl: boolean): Promise<RendererLike>;
 }
 
+/** The page, for the reload after a loss while it loads; tests pass their own. */
+export interface LossPage {
+  /** sessionStorage; reading it may throw. */
+  readonly storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  reload(): void;
+}
+
+const browserPage: LossPage = {
+  get storage() {
+    return sessionStorage;
+  },
+  reload() {
+    location.reload();
+  },
+};
+
 function glDispose(r: RendererLike): Promise<void> {
   vidHoldFrameLoop(); // disposing stops the renderer's own loop
   return r.dispose().catch((err: unknown) => console.warn(err));
@@ -69,6 +90,12 @@ const browserRebuild: RendererRebuild = {
 const DEVICE_LOOP_MS = 5_000;
 const MAX_QUICK_LOSSES = 3;
 
+// A device lost this soon after the engine started was lost to the page's
+// load: no game has run for long, and a single-player one is autosaved as the
+// page goes
+const LOAD_MS = 10_000;
+const RELOAD_KEY = "icaro_gpu_reload"; // set over the reload only
+
 let contextLost = false;
 let hookedCanvas: NonNullable<RendererLike["domElement"]> | null = null;
 let hookedRenderer: RendererLike | null = null;
@@ -84,6 +111,9 @@ function glShutDown(): boolean {
 let losses = 0; // to spot a loss while a renderer is being made
 let quickLosses = 0; // WebGPU devices in a row lost soon after restore
 let restoredAt = -Infinity; // performance.now() of the last restore
+let startedAt = -Infinity; // performance.now() of glContextLossInit
+let page = browserPage;
+let reloaded = false; // a loss reloaded the page into this one
 
 // True while the WebGL context or WebGPU device is lost.
 export function glContextLost(): boolean {
@@ -157,7 +187,9 @@ async function glReplaceDevice(
   }
   contextLost = true;
   released = true;
-  const quick = performance.now() - restoredAt < DEVICE_LOOP_MS;
+  const now = performance.now();
+  const loading = now - startedAt < LOAD_MS;
+  const quick = now - restoredAt < DEVICE_LOOP_MS;
   quickLosses = quick ? quickLosses + 1 : 0;
   await rebuild.release(r);
   if (glShutDown()) return;
@@ -165,7 +197,33 @@ async function glReplaceDevice(
     glGiveUp("The GPU keeps being lost.");
     return;
   }
-  glRebuildRenderer(rebuild);
+  glRebuildRenderer(rebuild, loading);
+}
+
+// Was this page loaded by glReloadOnce? Takes its mark, so a later reload by
+// the player counts as a fresh start
+function glTakeReloadMark(): boolean {
+  try {
+    const marked = page.storage.getItem(RELOAD_KEY) !== null;
+    if (marked) page.storage.removeItem(RELOAD_KEY);
+    return marked;
+  } catch {
+    return false; // then glReloadOnce can't write it either
+  }
+}
+
+// Reloads the page unless that is how it was loaded; false if it didn't.
+// Without storage for the mark it never does: that could go round for ever.
+function glReloadOnce(): boolean {
+  if (reloaded) return false;
+  try {
+    page.storage.setItem(RELOAD_KEY, "1");
+  } catch {
+    return false;
+  }
+  reloaded = true;
+  page.reload();
+  return true;
 }
 
 function glGiveUp(why: string): void {
@@ -173,8 +231,9 @@ function glGiveUp(why: string): void {
   sysErrorDisplayHook()?.(`${why} Reload the page to carry on.`);
 }
 
-// Replaces the released renderer, then redoes the rest
-function glRebuildRenderer(rebuild: RendererRebuild): void {
+// Replaces the released renderer, then redoes the rest. loading: the loss came
+// while the page loaded, so if that fails the page may reload
+function glRebuildRenderer(rebuild: RendererRebuild, loading = false): void {
   const lossesBefore = losses;
   const webgl = current?.backend?.isWebGPUBackend !== true;
   const what = webgl ? "WebGL context" : "WebGPU device";
@@ -202,6 +261,10 @@ function glRebuildRenderer(rebuild: RendererRebuild): void {
   ).catch((err: unknown) => {
     if (glShutDown()) return;
     console.error(err);
+    if (loading && glReloadOnce()) {
+      console.warn(`The ${what} was lost while loading; reloading the page`);
+      return;
+    }
     glGiveUp(`The ${what} was lost and drawing couldn't be restored.`);
   });
 }
@@ -209,6 +272,7 @@ function glRebuildRenderer(rebuild: RendererRebuild): void {
 export function glContextLossInit(
   r: RendererLike | null | undefined,
   rebuild: RendererRebuild = browserRebuild,
+  lossPage: LossPage = browserPage,
 ): void {
   if (r === null || r === undefined) {
     return; // dedicated server or headless: nothing to lose
@@ -216,6 +280,9 @@ export function glContextLossInit(
 
   current = r;
   generation = vidGeneration();
+  page = lossPage;
+  reloaded = glTakeReloadMark();
+  startedAt = performance.now();
   glHookDeviceLost(r, rebuild);
 
   const canvas = r.domElement;
@@ -268,6 +335,9 @@ export function glContextLossReset(): void {
   losses = 0;
   quickLosses = 0;
   restoredAt = -Infinity;
+  startedAt = -Infinity;
+  page = browserPage;
+  reloaded = false;
 }
 
 export const contextLossDriver: ContextLossDriver = {

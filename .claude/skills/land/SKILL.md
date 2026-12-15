@@ -9,13 +9,15 @@ argument-hint: "[PR numbers | all | status]"
 Arguments: $ARGUMENTS (PR numbers, `all`, or `status` to report without
 merging). With no argument, report what is waiting and ask.
 
-Merge only what the user named in chat, or everything open if they said "all".
+Merge only what the user named in chat, everything open if they said "all", or
+what a standing approval from the user in chat covers. Under a standing
+approval, a PR needs a passing review of its current head commit first.
 Never squash, rebase or force-push, and never merge into or from `main`.
 
 ## 1. What is waiting
 
 ```bash
-gh pr list --base dev --state open --json number,title,headRefName,isDraft,mergeable,body
+gh pr list --base dev --state open --json number,title,headRefName,headRefOid,isDraft,mergeable,body
 ```
 
 Skip drafts unless named. Note any order a body states ("merge after #n"). For
@@ -24,8 +26,12 @@ Skip drafts unless named. Note any order a body states ("merge after #n"). For
 ## 2. Queue them
 
 ```bash
-gh pr merge <n> --merge --auto
+gh pr merge <n> --merge --auto --match-head-commit <sha>
 ```
+
+`<sha>` is the commit that was reviewed, or the `headRefOid` listed in step 1 if
+the user named the PR. If the head has moved since the review, have the new
+commits reviewed first.
 
 GitHub merges each PR once `dev`'s required checks pass, or at once if they
 already have; a failing PR stays open. Don't read or poll CI yourself. Queue in

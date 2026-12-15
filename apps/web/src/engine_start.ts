@@ -20,6 +20,7 @@ import { hostSetGameSwitcher } from "../../../src/host/commands/game_switch.ts";
 import {
   urlCfgGameSwitchSearch,
   urlCfgLobbyPrompt,
+  urlCfgMapCommands,
   urlCfgParse,
 } from "../../../src/platform/browser/url_config.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
@@ -475,6 +476,12 @@ export async function engineStart(
   perfMark("host-init-start");
   await hostInit(parms, game, clhost);
   if (serverWorker !== null) serverWorker.afterHostInit();
+  // quake.rc ends in startdemos. As with C's +map, a player's ?map= link starts
+  // no demo, whose level a slow device would load first
+  const playerMap = urlCfg.agent === null && urlParams.get("room") === null ?
+    urlCfg.map :
+    null;
+  if (playerMap !== null) cls.demonum = -1;
   if (serverWorkerNote !== null) {
     conPrintf(
       "Single player and hosting are unavailable: %s\n",
@@ -536,8 +543,17 @@ export async function engineStart(
   a11yStart();
   if (urlCfg.agent !== null) agentAttach(urlCfg.agent);
   if (urlCfg.map !== null && roomId === null) {
-    agentNewGame(urlCfg.map, urlCfg.skill, urlCfg.listen !== null)
-      .catch((e) => console.error(e));
+    // agentNewGame attaches the agent API, and a game an agent drives neither
+    // autosaves nor pauses when the page is hidden: a player's link starts
+    // its map from the console instead
+    if (playerMap !== null) {
+      cbufAddText(
+        urlCfgMapCommands(playerMap, urlCfg.skill, urlCfg.listen !== null),
+      );
+    } else {
+      agentNewGame(urlCfg.map, urlCfg.skill, urlCfg.listen !== null)
+        .catch((e) => console.error(e));
+    }
   }
 
   // Expose for debugging

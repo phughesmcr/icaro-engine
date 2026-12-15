@@ -76,7 +76,9 @@ function warpFrame(overrides, run) {
     postprocess.rPostprocessBeginView(fake, true, 64, 32);
     postprocess.rPostprocessEndView(fake);
     targets.length = 0;
-    screenwarp.rWarpScreen(1, false);
+    // the next view's record is filled before this one is presented
+    view.inLiquid = false;
+    screenwarp.rWarpScreen(1);
     run(targets, drawn);
   } finally {
     postprocess.rPostprocessBeginView(fake, false, 0, 0);

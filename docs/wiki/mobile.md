@@ -21,7 +21,7 @@ comments cite. Items 8 and 9 (manifest, offline play) are on [web](web.md).
 | # | Feature | Status | Notes / PR |
 | --- | --- | --- | --- |
 | 1 | iOS audio resume after an interruption | done | #180, #231 |
-| 2 | Open the menu when a single-player game is hidden | done | #186 |
+| 2 | Open the menu when a single-player game is hidden | done | #186. Not while an agent drives the game, which a `?map=` link does only with `?agent=` beside it |
 | 3 | Pixel ratio cap on touch devices (`vid_dprcap`) | done | #181 |
 | 4 | Touch controls hidden under a gamepad; rumble | done | #185, #224 |
 | 5 | Continuous move stick | done | #187 |
