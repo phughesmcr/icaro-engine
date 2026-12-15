@@ -8,8 +8,8 @@
  * @module
  */
 import { conPrintf } from "../../console/print.ts";
-import type { D2DImage } from "../../platform/ports/render_port.ts";
-import type { GLPic } from "../../platform/ports/render_port.ts";
+import type { D2DImage } from "../../platform/ports/draw2d_port.ts";
+import type { GLPic } from "../../platform/ports/draw2d_port.ts";
 import { csqcDraw } from "./draw_calls.ts";
 
 /** Targets a program may have at once */

@@ -30,11 +30,8 @@ import { clFog } from "../render/frontend/fog.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { clState } from "./client_state.ts";
 import type { ParticleSink } from "./particle_sink.ts";
-import type {
-  RenderFrame,
-  RenderWorld,
-  SoundListener,
-} from "../platform/ports/render_port.ts";
+import type { SoundListener } from "../audio/sound_listener.ts";
+import type { RenderFrame, RenderWorld } from "../platform/ports/view_port.ts";
 
 /**
  * RGBA screen blend (view.c v_blend): V_CalcBlend writes it.

@@ -164,9 +164,9 @@ const { r_showbboxes } = await import(
 );
 type Scene = import("../../../src/platform/ports/scene_port.ts").Scene;
 type RenderFrame =
-  import("../../../src/platform/ports/render_port.ts").RenderFrame;
+  import("../../../src/platform/ports/view_port.ts").RenderFrame;
 type DebugServerView =
-  import("../../../src/platform/ports/render_port.ts").DebugServerView;
+  import("../../../src/platform/ports/view_port.ts").DebugServerView;
 
 function recorder() {
   const calls: string[] = [];
@@ -389,6 +389,23 @@ Deno.test("a new map turns the last one's sky off, and takes its own", async () 
     assertEquals(skyroom.enabled, true, "worldspawn's skyroom");
     assertEquals(calls[0], "skybox -1", "the last map's box is off");
   } finally {
+    skyClearAll();
+  }
+});
+
+Deno.test("a new map loads at the bound frame's clock", () => {
+  const { view, port } = recorder();
+  port.bind(clFrame, clWorld);
+  const { worldmodel, time } = cl;
+  try {
+    cl.worldmodel = tinyWorld();
+    cl.time = 4.5;
+    view.time = -1;
+    port.session.newMap(clWorld);
+    assertEquals(view.time, 4.5);
+  } finally {
+    cl.worldmodel = worldmodel;
+    cl.time = time;
     skyClearAll();
   }
 });

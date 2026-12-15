@@ -4,7 +4,7 @@
 // (the HUD's and menus', and the CSQC program's)
 // The CSQC functions follow Ironwail (3fa96fe) Quake/gl_draw.c and pr_cmds.c
 
-import type { D2DImage, GLPic } from "../platform/ports/render_port.ts";
+import type { D2DImage, GLPic } from "../platform/ports/draw2d_port.ts";
 import { conPrintf } from "../console/console.ts";
 import { TYP_QPIC, wFindLumpinfo, wGetLumpName } from "../fs/wad.ts";
 import { d8to24table as vidD8to24table } from "../platform/vid_state.ts";

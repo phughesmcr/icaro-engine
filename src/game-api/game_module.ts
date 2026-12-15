@@ -20,7 +20,7 @@ import type { AgentGame } from "./agent_game.ts";
 import type { EntityGame } from "./entity_game.ts";
 import type { Cvar } from "../console/cvar_registry.ts";
 import type { XCommand } from "../console/cmd_state.ts";
-import type { GLPic } from "../platform/ports/render_port.ts";
+import type { GLPic } from "../platform/ports/draw2d_port.ts";
 import type {
   netCanHostInBrowser,
   netCreateRoom,
@@ -32,7 +32,7 @@ import type {
   netQueryRooms,
   netRoomURL,
 } from "../net/rooms.ts";
-import type { Renderer } from "../platform/ports/render_port.ts";
+import type { Renderer } from "../platform/ports/view_port.ts";
 
 /**
  * The game's part of the QuakeC VM profile (prProfile in progs.ts, G3): the
@@ -185,7 +185,7 @@ export interface GameModule {
   install?(api: EntityGame): void;
 }
 
-/** A 2D picture the draw functions take: render_port.ts GLPic */
+/** A 2D picture the draw functions take: draw2d_port.ts GLPic */
 export type ClientPic = GLPic | null;
 
 /**

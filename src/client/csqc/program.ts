@@ -42,7 +42,7 @@ import {
   PICFLAG_BLOCK,
   PICFLAG_NOLOAD,
 } from "../../platform/ports/draw_flags.ts";
-import type { GLPic } from "../../platform/ports/render_port.ts";
+import type { GLPic } from "../../platform/ports/draw2d_port.ts";
 import { ca_connected, SIGNONS } from "../../host/client_port.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { localServer } from "../../host/local_server.ts";

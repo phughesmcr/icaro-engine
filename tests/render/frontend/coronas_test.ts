@@ -3,7 +3,7 @@
 
 import { assertAlmostEquals, assertEquals } from "@std/assert";
 import type { ViewRecord } from "../../../src/platform/ports/scene_port.ts";
-import type { RenderFrame } from "../../../src/platform/ports/render_port.ts";
+import type { RenderFrame } from "../../../src/platform/ports/view_port.ts";
 import { DLight } from "../../../src/sim/entity_types.ts";
 import { MAX_DLIGHTS } from "../../../src/sim/limits.ts";
 import {

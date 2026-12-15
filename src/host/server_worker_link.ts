@@ -33,7 +33,7 @@ import {
 } from "./local_server.ts";
 import { hostState } from "./host_state.ts";
 import { DebugBoxes } from "./debug_boxes.ts";
-import type { DebugServerView } from "../platform/ports/render_port.ts";
+import type { DebugServerView } from "../platform/ports/view_port.ts";
 import { netSetLocalDriver } from "../net/transports.ts";
 import { comEnsureFile } from "../fs/game_files.ts";
 import { urlCfgMapPathIsSafe } from "../platform/sys.ts";

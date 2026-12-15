@@ -6,7 +6,7 @@ import { DebugBoxes, debugBoxesPack } from "../../src/host/debug_boxes.ts";
 import type {
   DebugEdict,
   DebugServerView,
-} from "../../src/platform/ports/render_port.ts";
+} from "../../src/platform/ports/view_port.ts";
 import { MAX_ENT_LEAFS } from "../../src/vm/progs.ts";
 
 function edict(n: number): DebugEdict {

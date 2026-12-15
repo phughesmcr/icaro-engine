@@ -3,7 +3,7 @@
 // In the port: the HUD, menu and console record into the 2D command list
 // (draw2d.ts), which the renderer draws in one pass (draw2d_pass.ts)
 
-import type { GLPic } from "../platform/ports/render_port.ts";
+import type { GLPic } from "../platform/ports/draw2d_port.ts";
 import { conPrintf } from "../console/console.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import {

@@ -31,7 +31,7 @@ import {
   scr_conalpha,
 } from "../pics.ts";
 import { drawFadeScreen, drawTileClear } from "../primitives.ts";
-import type { GLPic } from "../../platform/ports/render_port.ts";
+import type { GLPic } from "../../platform/ports/draw2d_port.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { cmdAddCommand } from "../../console/cmd.ts";
 import { keySetExternals } from "../../console/keys/keys.ts";

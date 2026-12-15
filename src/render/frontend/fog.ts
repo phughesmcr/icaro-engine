@@ -24,7 +24,7 @@ import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { Cvar } from "../../console/cvar_registry.ts";
 import { qFormatFloat } from "../../vm/qc_sprintf.ts";
 import type { Model } from "../../sim/model/types.ts";
-import type { RenderFog } from "../../platform/ports/render_port.ts";
+import type { RenderFog } from "../../platform/ports/view_port.ts";
 
 //  GLOBAL FOG
 

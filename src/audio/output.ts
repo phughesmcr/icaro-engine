@@ -57,7 +57,7 @@ import {
   CONTENTS_WATER,
   NUM_AMBIENTS,
 } from "../sim/model/bspfile.ts";
-import type { SoundListener } from "../platform/ports/render_port.ts";
+import type { SoundListener } from "./sound_listener.ts";
 
 interface SoundState {
   /**

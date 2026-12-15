@@ -40,7 +40,7 @@ import {
   d2dPassSkipped,
   d2dReleased,
 } from "../ui/draw2d.ts";
-import type { D2DTexture } from "../platform/ports/render_port.ts";
+import type { D2DTexture } from "../platform/ports/draw2d_port.ts";
 import {
   isXRActive,
   type RendererLike,

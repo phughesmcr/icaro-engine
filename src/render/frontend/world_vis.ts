@@ -6,7 +6,7 @@
 // frustum culling, lists the sky and mirror surfaces it reaches, lights the
 // others and stores the static entities of the leaves it reaches. world_fill.ts
 // calls both for each pass.
-import type { RenderFrame } from "../../platform/ports/render_port.ts";
+import type { RenderFrame } from "../../platform/ports/view_port.ts";
 import { MAX_VISEDICTS } from "../../sim/limits.ts";
 import { dotProduct } from "../../sim/mathlib.ts";
 import {

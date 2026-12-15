@@ -13,7 +13,9 @@
 // import only target-neutral platform modules; the browser-only and Deno-only
 // ones are imported by entry points, which register them. DIR_LAYERS below
 // gives each folder its layer, LAYERS the files that differ from their folder,
-// and ABOVE the order of the engine's folders inside core.
+// and ABOVE the order of the engine's folders inside core. renderBreak() keeps
+// the renderer's halves apart: no three.js or backend in the front-end, and no
+// map, client or front-end in the backend.
 //
 // Three kinds of violation are counted, as unique (importer, imported) file
 // pairs; static imports, re-exports and string-literal import() count,
@@ -231,7 +233,61 @@ const ABOVE = {
 };
 
 /** The folders whose ABOVE row holds for type imports too. */
-const ABOVE_TYPES = new Set(["host"]);
+const ABOVE_TYPES = new Set(["host", "render"]);
+
+/**
+ * The fx/ modules that src/render/particles/ and materials.ts may import, the
+ * backend's one edge into the effects: a scripted particle's or a decal's look
+ * is per-effect state, which a table would copy per particle per frame, and
+ * the legacy pool sizes the draw's buffers (docs/design/stage-6-contracts.md).
+ */
+const BACKEND_FX = new Set([
+  "src/fx/decal.ts",
+  "src/fx/particle_script.ts",
+  "src/fx/particle_type.ts",
+  "src/fx/particles.ts",
+]);
+
+/** True for three.js itself or one of its add-ons. */
+function isThree(spec) {
+  return spec === "three" || spec.startsWith("three/");
+}
+
+/**
+ * The rule between the renderer's halves an import breaks, as text, or null.
+ * The front-end (with what both halves read) turns the map and the client's
+ * frame into tables and has no three.js; the backend draws the tables and
+ * knows nothing of either (docs/design/stage-6-contracts.md).
+ */
+function renderBreak(from, to) {
+  if (!from.startsWith("src/render/")) return null;
+  const isFront = (path) => /^src\/render\/(frontend|shared)\//.test(path);
+  if (isFront(from)) {
+    if (isThree(to)) return "the render front-end may not import three.js";
+    return to.startsWith("src/render/") && !isFront(to) ?
+      "the render front-end may not import the backend" :
+      null;
+  }
+  for (
+    const refused of [
+      "src/sim/model/",
+      "src/client/",
+      "src/render/frontend/",
+      "src/platform/ports/view_port.ts",
+    ]
+  ) {
+    if (to.startsWith(refused)) {
+      return `the render backend may not import ${refused}`;
+    }
+  }
+  if (!to.startsWith("src/fx/")) return null;
+  const draws = from.startsWith("src/render/particles/") ||
+    from === "src/render/materials.ts";
+  if (!draws || !BACKEND_FX.has(to)) {
+    return "the render backend may import src/fx/ only as BACKEND_FX allows";
+  }
+  return null;
+}
 
 /** A file's folder directly under src/, or null outside it. */
 function srcFolder(path) {
@@ -244,7 +300,7 @@ function subLayerBreak(from, to) {
   const a = srcFolder(from);
   const b = srcFolder(to);
   if (a === null || !Object.hasOwn(ABOVE, a) || !ABOVE[a].includes(b)) {
-    return null;
+    return renderBreak(from, to);
   }
   return `src/${a}/ may not import src/${b}/`;
 }
@@ -697,7 +753,8 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
   const files = listFiles(root);
   const known = new Set(files);
   const pairs = new Map();
-  // the type imports an ABOVE_TYPES folder may not make, by the same keys
+  // the type imports an ABOVE_TYPES folder may not make, and the front-end's
+  // imports of three.js, by the same keys
   const typePairs = new Map();
   const three = [];
   const quakeNames = [];
@@ -721,8 +778,15 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
       }
     }
     for (const imp of readImports(ast)) {
-      if (imp.spec === "three" || imp.spec.startsWith("three/")) {
+      if (isThree(imp.spec)) {
         if (!three.includes(f)) three.push(f);
+        if (renderBreak(f, imp.spec) !== null) {
+          typePairs.set(`${f}>${imp.spec}`, {
+            from: f,
+            to: imp.spec,
+            names: imp.names,
+          });
+        }
         continue;
       }
       const to = resolveSpec(f, imp.spec);
@@ -738,10 +802,9 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
     }
     if (!ABOVE_TYPES.has(srcFolder(f))) continue;
     for (const imp of readTypeImports(ast)) {
-      const to = resolveSpec(f, imp.spec);
-      if (to === null || !known.has(to) || subLayerBreak(f, to) === null) {
-        continue;
-      }
+      const to = isThree(imp.spec) ? imp.spec : resolveSpec(f, imp.spec);
+      if (to === null || !(known.has(to) || isThree(to))) continue;
+      if (subLayerBreak(f, to) === null) continue;
       typePairs.set(`${f}>${to}`, { from: f, to, names: imp.names });
     }
   }
@@ -778,7 +841,7 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
       kind: "upward",
       ...e,
       fromLayer: layerOf(e.from),
-      toLayer: layerOf(e.to),
+      toLayer: isThree(e.to) ? "npm" : layerOf(e.to),
       dynamic: false,
     });
   }

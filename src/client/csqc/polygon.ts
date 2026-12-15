@@ -28,7 +28,7 @@ import {
   D2D_BLEND_MODULATE,
 } from "../../platform/ports/draw_flags.ts";
 import { PICFLAG_AUTO } from "../../platform/ports/draw_flags.ts";
-import type { GLPic } from "../../platform/ports/render_port.ts";
+import type { GLPic } from "../../platform/ports/draw2d_port.ts";
 import { scenePolyAddFan } from "../../render/frontend/scene_poly.ts";
 import {
   OFS_PARM0,

@@ -12,7 +12,7 @@
  */
 
 import { MIPLEVELS } from "./bspfile.ts";
-import type { ModelUploader } from "../../platform/ports/render_port.ts";
+import type { ModelUploader } from "../../platform/ports/view_port.ts";
 import {
   type AliasHdr,
   IDPOLYHEADER,

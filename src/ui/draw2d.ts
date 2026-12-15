@@ -24,7 +24,7 @@ import type {
   D2DImage,
   D2DTarget,
   D2DTexture,
-} from "../platform/ports/render_port.ts";
+} from "../platform/ports/draw2d_port.ts";
 import {
   D2D_BLEND_ADD,
   D2D_BLEND_ALPHA,

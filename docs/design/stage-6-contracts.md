@@ -10,6 +10,9 @@ compose calls.
 
 ## The problem
 
+This section describes the code before stage 6; its paths and line numbers are
+from then.
+
 `src/platform/ports/render_port.ts` is the renderer's view of a frame, and it is
 shaped like Quake. It imports `MSurface`, `AliasHdr` and `Model`
 (`render_port.ts:10`) and hands the renderer the client's entity list
@@ -42,7 +45,8 @@ The client keeps calling a port in core with today's methods (`beginView`,
 then the freeze has replaced the per-file layer table with folder rules; this
 stage adds two: the front-end may not import `three` or the backend, and the
 backend may not import `sim/model/`, `client/` or the front-end. One edge
-into `fx/` is allowed: `render/particles/` imports `particle_script.ts`,
+into `fx/` is allowed: `render/particles/` and `materials.ts` import only
+`particles.ts` (the legacy pool's size), `particle_script.ts`,
 `decal.ts` and `particle_type.ts` to draw scripted particles and decals. Their
 look is per-effect state (pictures, blend, beams, runs), which a table would
 copy per particle per frame. It may not import `surface.ts`, which runs
@@ -780,7 +784,9 @@ The server's particle builtins are not part of this: the path-map PR puts them i
 Stage 2 moved `r_bind`'s state to `src/render/bound.ts`. By stage 6 it ends up on
 the front-end.
 
-The last renderer PR deletes `render_port.ts`. What the client still calls or
+The last renderer PR deletes `render_port.ts`. Its 2D pictures (`D2DTexture`,
+`D2DImage`, `D2DTarget`, `GLPic`), which `ui/`, CSQC and the backend's 2D pass
+all read, move to `src/platform/ports/draw2d_port.ts`. What the client still calls or
 fills moves to `src/platform/ports/view_port.ts`, which the front-end implements and
 the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 `RenderFrame`, `RenderWorld`, `RefDef`, `LightStyle`, `RenderFog`,
@@ -844,7 +850,7 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 | `endFrame`                                                                                                                                                                                     | `Scene.present`                                                                                                           |
 | `draw2D`                                                                                                                                                                                       | `Scene.draw2D`, reading the `draw2d.ts` list (16383 quads, 512 batches, `draw2d.ts:25-28`)                                |
 | `textureModeChanged`, `shutdown`                                                                                                                                                               | `resources.textureModeChanged`, nothing                                                                                   |
-| `SoundListener`                                                                                                                                                                                | `audio/sound_listener.ts` (PR 6); not a renderer type                                                                     |
+| `SoundListener`                                                                                                                                                                                | `audio/sound_listener.ts`; not a renderer type                                                                     |
 | `rBound.rFrame`, `rBound.rWorld`, `rBindScene`                                                                                                                                                 | front-end fields, set by `bind`                                                                                           |
 | `rBound.rDebugserver`, `rSetDebugServer`                                                                                                                                                       | front-end field and `setDebugServer`                                                                                      |
 | `createThreeRenderer().camera`, `scene`                                                                                                                                                        | unchanged: compose hands them to WebXR                                                                                    |

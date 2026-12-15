@@ -11,7 +11,7 @@ import type {
   DebugServerView,
   RenderFrame,
   RenderWorld,
-} from "../../platform/ports/render_port.ts";
+} from "../../platform/ports/view_port.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";

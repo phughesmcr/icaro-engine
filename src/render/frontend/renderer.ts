@@ -15,7 +15,7 @@ import type {
   RenderFrame,
   RenderSession,
   RenderWorld,
-} from "../../platform/ports/render_port.ts";
+} from "../../platform/ports/view_port.ts";
 import type { Scene } from "../../platform/ports/scene_port.ts";
 import { dynresHeld } from "../../util/dynres.ts";
 import { rPushDlights } from "./dynamic_light.ts";
@@ -105,12 +105,12 @@ export function createRenderer(scene: Scene): Renderer {
     },
     init() {
       scene.init();
-      frontInit();
       cmdAddCommand(
         "timerefresh",
         () => timeRefresh(scene, bound, world, debugServer),
       );
       cmdAddCommand("pointfile", rReadPointFileF);
+      frontInit();
     },
     models: glModelUploader,
     session,

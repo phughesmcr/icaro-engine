@@ -14,7 +14,7 @@
 // entity they add.
 
 import type { Entity } from "../sim/entity_types.ts";
-import type { Renderer } from "../platform/ports/render_port.ts";
+import type { Renderer } from "../platform/ports/view_port.ts";
 import type { ParticleSink } from "./particle_sink.ts";
 import type { InputCmd } from "./csqc/input.ts";
 

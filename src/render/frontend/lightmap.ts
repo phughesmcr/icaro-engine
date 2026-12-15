@@ -13,7 +13,7 @@ import { sysError } from "../../platform/sys.ts";
 import type {
   RenderFrame,
   RenderWorld,
-} from "../../platform/ports/render_port.ts";
+} from "../../platform/ports/view_port.ts";
 import { MAX_DLIGHTS, MAX_MODELS } from "../../sim/limits.ts";
 import { MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
 import {

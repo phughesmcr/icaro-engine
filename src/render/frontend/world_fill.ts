@@ -10,7 +10,7 @@ import type { Scene, SurfaceList } from "../../platform/ports/scene_port.ts";
 import type {
   RenderFrame,
   RenderWorld,
-} from "../../platform/ports/render_port.ts";
+} from "../../platform/ports/view_port.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { rLitWaterActive } from "./lightmap.ts";

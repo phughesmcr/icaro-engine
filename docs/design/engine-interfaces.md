@@ -43,7 +43,8 @@ Where this design departs from the brief it answers:
 ## 2. Interfaces
 
 These are written as TypeScript in `src/core/`
-(`src/platform/ports/render_port.ts`, plus `src/game-api/game_module.ts`). Every block below
+(`src/platform/ports/view_port.ts`, with `SoundListener` in
+`src/audio/sound_listener.ts`, plus `src/game-api/game_module.ts`). Every block below
 type-checked with `deno check` against the current `types.ts`,
 `engine_defs.ts` and `progs.ts` while this doc was written. The types are
 structural: core `.ts` files can't import `client.ts` or `refresh.ts` without

@@ -2,7 +2,7 @@
 // Fills, the tile clear, the loading disc and the CSQC program's shapes
 // The CSQC functions follow Ironwail (3fa96fe) Quake/gl_draw.c and pr_cmds.c
 
-import type { GLPic } from "../platform/ports/render_port.ts";
+import type { GLPic } from "../platform/ports/draw2d_port.ts";
 import {
   D2D_WHITE,
   d2dDrawFan,

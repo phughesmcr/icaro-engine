@@ -7,7 +7,7 @@
 import type {
   DebugEdict,
   DebugServerView,
-} from "../platform/ports/render_port.ts";
+} from "../platform/ports/view_port.ts";
 import type { Model } from "../sim/model/types.ts";
 import { MAX_ENT_LEAFS } from "../vm/progs.ts";
 

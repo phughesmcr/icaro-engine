@@ -96,7 +96,7 @@ import { r_nolerp_list, r_noshadow_list } from "../render/frontend/refdef.ts";
 import type { DrawVid } from "../ui/canvas.ts";
 import type { ClientAutosave, ClientHost } from "../host/client_port.ts";
 import type { ClientGame } from "../game-api/game_module.ts";
-import type { Renderer } from "../platform/ports/render_port.ts";
+import type { Renderer } from "../platform/ports/view_port.ts";
 import type { ParticleSink } from "../client/particle_sink.ts";
 import type { AudioOutput } from "../platform/ports/audio_device.ts";
 
