@@ -6,6 +6,7 @@ import { changeLevel, serverRealm, step } from "../../support/server_realm.ts";
 import { serverPeer } from "../../support/net_driver.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { svExecuteUserCommand } from "../../../src/server/player.ts";
+import { sv } from "../../../src/server/state.ts";
 import {
   clc_stringcmd,
   svc_print,
@@ -91,7 +92,14 @@ Deno.test("a client the server owes svc_signonnum 2 gets the new serverinfo at o
 Deno.test("an svc_signonnum that wasn't sent before the level changed never is", () => {
   connectUpTo(1);
   peer.connect(false); // its serverinfo is written, and goes out next frame
-  changeLevel(GD_BASE_MAPS.next);
+  const before = sv.name;
+  changeLevel(
+    before === GD_BASE_MAPS.next ? GD_BASE_MAPS.hub : GD_BASE_MAPS.next,
+  );
+  const { data, cursize } = peer.client.message;
+  const text = new TextDecoder().decode(data.subarray(0, cursize));
+  assert(text.includes(`maps/${sv.name}.bsp`));
+  assert(!text.includes(`maps/${before}.bsp`));
   assertEquals(signOn(), [1, 2, 3]);
   assert(peer.client.spawned);
 });
