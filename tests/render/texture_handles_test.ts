@@ -342,3 +342,22 @@ Deno.test("the world's warm-up takes a water texture at handle 0", () => {
     assertEquals((mesh.material as any).map, skin, "handle 0's water");
   }
 });
+
+Deno.test("the world's warm-up takes both sky layers of a map with a sky", () => {
+  const saved = [modelState.solidskytexture, modelState.alphaskytexture];
+  sky.rDisposeSkyMaterials();
+  modelState.solidskytexture = 0;
+  modelState.alphaskytexture = 0;
+  try {
+    const without = rWarmupMeshes({ waterTexture: -1, hasSky: false });
+    assertEquals(without.length, 0);
+    const materials = rWarmupMeshes({ waterTexture: -1, hasSky: true })
+      .map((mesh) => mesh.material);
+    assertEquals(materials.length, 2);
+    assertEquals(materials[0] === sky.solidSkyMaterial, true);
+    assertEquals(materials[1] === sky.alphaSkyMaterial, true);
+  } finally {
+    [modelState.solidskytexture, modelState.alphaskytexture] = saved;
+    sky.rDisposeSkyMaterials();
+  }
+});
