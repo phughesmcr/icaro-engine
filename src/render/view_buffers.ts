@@ -25,7 +25,7 @@ import {
 import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rWarmupPending } from "./warmup.ts";
-import type { ViewBuffers } from "../platform/ports/render_port.ts";
+import type { ViewBuffers } from "../platform/ports/scene_port.ts";
 import { QUAKE_LABEL_GUN, type QuakeObject3D } from "./definitions.ts";
 import { threeTables } from "./scene_tables.ts";
 

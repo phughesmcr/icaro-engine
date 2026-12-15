@@ -291,7 +291,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       // Fog_Init was in R_Init (Ironwail gl_rmisc.c); fog is client state
       // since the Renderer port, kept by hosts with no renderer too.
       fogInit(clFrame);
-      // rInit, which also registers the model uploader (ModelUploader)
+      // Scene.init and frontInit, which registers the model uploader
       if (renderer !== null) await renderer.init();
       sInit();
       cdAudioInit();
@@ -346,7 +346,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     renderFrame: (maxfpsValue, now) => {
       // web-only: an agent step that draws nothing
       if (scrState.scrSkipdraw === true) return;
-      // rCheckQuality and vidDynResFrame
+      // qualityCheck and vidDynResFrame
       if (renderer !== null) {
         renderer.beginFrame(maxfpsValue, cls.timedemo === true, now);
       }

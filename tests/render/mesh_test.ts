@@ -26,6 +26,9 @@ const { INSTANCE_DOUBLESIZE, INSTANCE_GUN, INSTANCE_VIEWMODEL } = await import(
 );
 const gl_materials = await import("../../src/render/materials.ts");
 const glquake = await import("../../src/render/definitions.ts");
+const { gl_overbright_models } = await import(
+  "../../src/render/shared/cvars.ts"
+);
 const { glAliasLight, rGunFovScale } = await import(
   "../../src/render/mesh.ts"
 );
@@ -94,8 +97,8 @@ function buildEntity() {
 }
 
 Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU color VBO", () => {
-  const oldOverbright = glquake.gl_overbright_models.value;
-  glquake.gl_overbright_models.value = 0;
+  const oldOverbright = gl_overbright_models.value;
+  gl_overbright_models.value = 0;
   try {
     const paliashdr = buildHeader();
     const entity = buildEntity();
@@ -141,7 +144,7 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     assertNear(mat.shadeVector.z, 0, 1e-6, "shadeVector z");
 
     // gl_overbright_models toggles uOverbrightModels between 1 and 2
-    glquake.gl_overbright_models.value = 1;
+    gl_overbright_models.value = 1;
     drawAlias(entity, paliashdr, dots, shade, sv);
     assertEqual(mat.overbrightModels, 2, "overbright on");
 
@@ -149,7 +152,7 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     drawAlias(entity, paliashdr, null, undefined);
     assertEqual(mat.hasLighting, false, "unlit disables lighting");
   } finally {
-    glquake.gl_overbright_models.value = oldOverbright;
+    gl_overbright_models.value = oldOverbright;
   }
 });
 
@@ -811,6 +814,7 @@ Deno.test("each mesh of a row carries its label, a weapon's the weapon's", async
   );
   const { drawCache } = await import("../../src/render/draw_cache.ts");
   const { rState } = await import("../../src/render/render_state.ts");
+  const { frontState } = await import("../../src/render/frontend/state.ts");
   const texture = rTextureAdd({ dispose() {} });
   const entity = (index, model) =>
     Object.assign(new Entity(), { _entityIndex: index, model });
@@ -871,7 +875,7 @@ Deno.test("each mesh of a row carries its label, a weapon's the weapon's", async
   const oldCount = t.count;
   rState.scene = new THREE.Scene();
   try {
-    instancesFillEntities(t, frame, null, rState);
+    instancesFillEntities(t, frame, null, frontState);
     assertEqual(t.count, 4, "rows");
     t.flags[1] |= INSTANCE_VIEWMODEL;
     rDrawEntitiesOnList();

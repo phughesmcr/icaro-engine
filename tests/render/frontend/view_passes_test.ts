@@ -76,11 +76,11 @@ import {
   gl_flashblend,
   r_drawentities,
   r_drawviewmodel,
-  r_mirroralpha,
   r_norefresh,
   rOrigin,
   vpn,
 } from "../../../src/render/frontend/refdef.ts";
+import { r_mirroralpha } from "../../../src/render/shared/cvars.ts";
 import { skyroom, skyroomPass } from "../../../src/render/frontend/sky_room.ts";
 
 interface Drawn {
@@ -255,7 +255,6 @@ function setUp(): void {
     rOldViewLeaf: null,
     mirrortexturenum: -1,
     cBrushPolys: 99,
-    cAliasPolys: 99,
   };
   frame = {
     numvisedicts: 3,
@@ -332,7 +331,7 @@ function setUp(): void {
           .map((s) => s.texinfo.texture.name),
         sky: [...table.sky.index.subarray(0, table.sky.count)],
         visedicts: frame.numvisedicts,
-        polys: state.cBrushPolys,
+        polys: pass === "view" ? view().brushPolys : state.cBrushPolys,
         lights: dlightState.dlightFrameCount,
         roomFrame: skyroomPass.frame,
         rows: rowNames(),
@@ -502,7 +501,6 @@ it("lists and marks nothing for a view without the world", () => {
   assertEquals(scene.tables.world.mirror.count, 0, "no mirror either");
   assertEquals(state.rVisFrameCount, marks, "the marks are left as they are");
   assertEquals(scene.tables.world.visibleChanged, false);
-  assertEquals(state.cAliasPolys, 0);
 });
 
 it("keeps the surfaces' change until the renderer has shown it", () => {

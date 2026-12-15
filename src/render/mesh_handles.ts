@@ -49,7 +49,7 @@ export interface AliasMeshData {
   /**
    * The model's materials by skin texture (null: no skin), each an unlit and a
    * lit one, made when first drawn (mesh.ts rGetAliasMaterial). Every entity
-   * drawing the model shares them, so nothing disposes them.
+   * drawing the model shares them, so they go with the mesh (rMeshDispose).
    */
   readonly materials: Map<QuakeTexture | null, (AliasMaterial | null)[]>;
   /** A skeletal model's (an MD5 replacement's, an IQM's), made with the mesh */
@@ -76,7 +76,7 @@ export function rMesh(handle: number): AliasMeshData | null {
 }
 
 /**
- * Frees `handle`'s mesh, and a skeletal model's bone texture with it. Its
+ * Frees `handle`'s mesh, its materials and a skeletal model's bone texture. Its
  * attributes are shared by the entities' geometries that drew it, which free
  * their GPU buffers. A second call, or -1, does nothing.
  */
@@ -84,6 +84,9 @@ export function rMeshDispose(handle: number): void {
   const mesh = rMesh(handle);
   if (mesh === null) return;
   if (mesh.skel !== null) mesh.skel.boneTexture.dispose();
+  for (const pair of mesh.materials.values()) {
+    for (const material of pair) material?.dispose();
+  }
   table[handle] = null;
 }
 

@@ -119,3 +119,14 @@ export const gl_max_size: CvarDesc = {
  * @see Ironwail Quake/gl_rmain.c r_pos
  */
 export const r_pos: CvarDesc = { name: "r_pos", string: "0", value: 0 };
+
+/**
+ * Below 1, the mirror texture's surfaces reflect (frontend/world_fill.ts mirrorGate), and the
+ * backend draws them over the reflection at it.
+ */
+export const r_mirroralpha: CvarDesc = {
+  name: "r_mirroralpha",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};

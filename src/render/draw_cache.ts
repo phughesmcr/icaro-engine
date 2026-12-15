@@ -76,12 +76,6 @@ export function drawCache(key: number): DrawCache {
   return cache;
 }
 
-/** The record of render key `key`, or null if the key hasn't been drawn. */
-export function drawCachePeek(key: number): DrawCache | null {
-  if (!(key >= 1) || key >= _caches.length) return null;
-  return _caches[key];
-}
-
 /** Every record, by key (null where a key has none), for clearWorld. */
 export function drawCaches(): readonly (DrawCache | null)[] {
   return _caches;

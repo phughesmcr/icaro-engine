@@ -16,6 +16,7 @@ const { WORLD_ARRAY_MAX_LAYERS } = await import(
 );
 const { cl } = await import("../../src/client/session.ts");
 const { rState } = await import("../../src/render/render_state.ts");
+const { frontState } = await import("../../src/render/frontend/state.ts");
 const THREE = await import("three");
 const { TR_BindClient, TR_BuildLightmaps } = await import(
   "../support/render_bind.ts"
@@ -95,7 +96,7 @@ function bigWorld(count) {
 Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
   const max = WORLD_ARRAY_MAX_LAYERS;
   const count = max + 6;
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const oldScene = rState.scene;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
@@ -187,6 +188,6 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
       cl.modelPrecache[i] = oldModels[i];
     }
     rState.scene = oldScene;
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });

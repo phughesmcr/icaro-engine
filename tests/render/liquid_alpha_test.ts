@@ -16,7 +16,7 @@ const { modLiquidFlagFromName } = await import(
 );
 const { cl } = await import("../../src/client/session.ts");
 const { r_wateralpha, r_novis } = await import(
-  "../../src/render/definitions.ts"
+  "../../src/render/frontend/refdef.ts"
 );
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
@@ -406,7 +406,7 @@ Deno.test("Mod_CheckWaterVis with r_novis set counts every liquid as see-through
 });
 
 Deno.test("water opacity, shadows and r_novis are saved, as in QuakeSpasm", async () => {
-  const { r_shadows } = await import("../../src/render/definitions.ts");
+  const { r_shadows } = await import("../../src/render/frontend/refdef.ts");
   for (const cvar of [r_wateralpha, r_shadows, r_novis]) {
     assertEqual(cvar.archive, true, cvar.name);
   }

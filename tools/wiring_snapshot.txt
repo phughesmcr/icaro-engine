@@ -264,9 +264,6 @@ vidXR.xrResetHeadOrigin: platform/browser/webxr#xrResetHeadOrigin
 vidXR.xrSetCamera: platform/browser/webxr#xrSetCamera
 vidXR.xrSetupFrusta: platform/browser/webxr#xrSetupFrusta
 vidXRHudGetter: render/draw2d_pass#rDraw2DXRHud
-rBound.rFrame: client/frame#clFrame
-rBound.rWorld: client/frame#clWorld
-rBound.rDebugserver: default
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -560,9 +557,6 @@ vidXR.xrResetHeadOrigin: default
 vidXR.xrSetCamera: default
 vidXR.xrSetupFrusta: default
 vidXRHudGetter: default
-rBound.rFrame: default
-rBound.rWorld: default
-rBound.rDebugserver: default
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -835,9 +829,6 @@ vidXR.xrResetHeadOrigin: default
 vidXR.xrSetCamera: default
 vidXR.xrSetupFrusta: default
 vidXRHudGetter: default
-rBound.rFrame: default
-rBound.rWorld: default
-rBound.rDebugserver: default
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -1105,9 +1096,6 @@ vidXR.xrResetHeadOrigin: platform/browser/webxr#xrResetHeadOrigin
 vidXR.xrSetCamera: platform/browser/webxr#xrSetCamera
 vidXR.xrSetupFrusta: platform/browser/webxr#xrSetupFrusta
 vidXRHudGetter: default
-rBound.rFrame: default
-rBound.rWorld: default
-rBound.rDebugserver: default
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -1375,9 +1363,6 @@ vidXR.xrResetHeadOrigin: platform/browser/webxr#xrResetHeadOrigin
 vidXR.xrSetCamera: platform/browser/webxr#xrSetCamera
 vidXR.xrSetupFrusta: platform/browser/webxr#xrSetupFrusta
 vidXRHudGetter: default
-rBound.rFrame: default
-rBound.rWorld: default
-rBound.rDebugserver: default
 modelLoaders.loadFile: fs/game_files#comLoadFile
 modelLoaders.loadAlias: sim/model/alias#modLoadAliasModel
 modelLoaders.loadIQM: sim/model/iqm#modLoadIQMModel
@@ -1645,9 +1630,6 @@ vidXR.xrResetHeadOrigin: default
 vidXR.xrSetCamera: default
 vidXR.xrSetupFrusta: default
 vidXRHudGetter: default
-rBound.rFrame: default
-rBound.rWorld: default
-rBound.rDebugserver: default
 modelLoaders: empty
 sysErrorDisplay: platform/browser/error_display#sysBrowserErrorDisplay
 comHostError: default
@@ -1911,9 +1893,6 @@ vidXR.xrResetHeadOrigin: default
 vidXR.xrSetCamera: default
 vidXR.xrSetupFrusta: default
 vidXRHudGetter: default
-rBound.rFrame: default
-rBound.rWorld: default
-rBound.rDebugserver: default
 modelLoaders: empty
 sysErrorDisplay: default
 comHostError: default

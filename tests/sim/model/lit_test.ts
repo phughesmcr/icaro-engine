@@ -2,7 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
-import { rState } from "../../../src/render/render_state.ts";
+import { frontState } from "../../../src/render/frontend/state.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import * as THREE from "three";
 
@@ -11,7 +11,6 @@ const { BLOCK_HEIGHT, BLOCK_WIDTH } = await import(
   "../../../src/platform/ports/scene_port.ts"
 );
 const gl_lightmap_fe = await import("../../../src/render/frontend/lightmap.ts");
-const { rBound } = await import("../../../src/render/bound.ts");
 const { r_litwater } = await import(
   "../../../src/render/frontend/refdef.ts"
 );
@@ -23,7 +22,13 @@ const model_mod = await import("../../../src/sim/model/load.ts");
 const gl_rlight_fe = await import(
   "../../../src/render/frontend/dynamic_light.ts"
 );
-const glquake = await import("../../../src/render/definitions.ts");
+const { dLightStyleValue } = await import(
+  "../../../src/render/shared/tables.ts"
+);
+const { gl_overbright, r_fullbright } = await import(
+  "../../../src/render/shared/cvars.ts"
+);
+const { gl_texsort } = await import("../../../src/render/frontend/refdef.ts");
 const { cl, clDlights } = await import("../../../src/client/session.ts");
 const {
   comAddPack,
@@ -39,10 +44,15 @@ const { COM_LAZY_PAK_SIZE } = await import(
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
-const { TR_AsDedicated, TR_BindClient, TR_BlendLightmaps, TR_BuildLightmaps } =
-  await import(
-    "../../support/render_bind.ts"
-  );
+const {
+  TR_AsDedicated,
+  TR_BindClient,
+  TR_BlendLightmaps,
+  TR_BuildLightmaps,
+  clFrame,
+} = await import(
+  "../../support/render_bind.ts"
+);
 const { TL_PlaneData, TL_Texel } = await import(
   "../../support/lightmap_sample.ts"
 );
@@ -341,17 +351,17 @@ function dlightTexel(surf, s, t) {
 // Runs fn after buildLightmaps on a world of the given surfaces, then
 // restores the client's models and the renderer.
 function withLightmaps(litfile, surfaces, fn) {
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
-  const oldStyle = glquake.dLightStyleValue[0];
-  const oldOverbright = glquake.gl_overbright.value;
+  const oldStyle = dLightStyleValue[0];
+  const oldOverbright = gl_overbright.value;
 
   try {
-    glquake.dLightStyleValue[0] = 256;
+    dLightStyleValue[0] = 256;
     // GLQuake's >> 7; the gl_overbright tests below set it to 1
-    glquake.gl_overbright.value = 0;
+    gl_overbright.value = 0;
     const world = {
       name: "maps/__lit_world.bsp",
       litfile: litfile,
@@ -368,13 +378,13 @@ function withLightmaps(litfile, surfaces, fn) {
     TR_BuildLightmaps();
     fn();
   } finally {
-    glquake.dLightStyleValue[0] = oldStyle;
+    dLightStyleValue[0] = oldStyle;
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     TR_BuildLightmaps();
-    glquake.gl_overbright.value = oldOverbright;
-    rState.rFrameCount = oldFrame;
+    gl_overbright.value = oldOverbright;
+    frontState.rFrameCount = oldFrame;
   }
 }
 
@@ -415,7 +425,7 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
         light.minlight = 0;
       }
 
-      rState.rFrameCount = 9;
+      frontState.rFrameCount = 9;
       rgb.dlightframe = 9;
       rgb.dlightbits[0] = 1;
       clDlights[0].radius = 100;
@@ -423,8 +433,8 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
 
       gl_lightmap_fe.rBuildDynamicLightmap(
         rgb,
-        rBound.rFrame,
-        rState.rFrameCount,
+        clFrame,
+        frontState.rFrameCount,
       );
       // luxel (0, 0) is at the light: 100 units, 200 after >> 7
       assertEqual(
@@ -439,8 +449,8 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       clDlights[0].color.set([0.25, 0.25, 1]);
       gl_lightmap_fe.rBuildDynamicLightmap(
         rgb,
-        rBound.rFrame,
-        rState.rFrameCount,
+        clFrame,
+        frontState.rFrameCount,
       );
       assertEqual(dlightTexel(rgb, 0, 0), "50,50,200,0", "blue dlight");
 
@@ -497,15 +507,15 @@ function lightPointWorld(samples, rgb) {
 
 function lightPoint(world) {
   const oldWorld = cl.worldmodel;
-  const oldStyle = glquake.dLightStyleValue[0];
+  const oldStyle = dLightStyleValue[0];
   try {
     cl.worldmodel = world;
-    glquake.dLightStyleValue[0] = 256;
+    dLightStyleValue[0] = 256;
     const r = gl_rlight_fe.rLightPoint(new Float32Array([0, 0, 16]), cl);
     return r + " " + Array.from(gl_rlight_fe.lightcolor).join(",");
   } finally {
     cl.worldmodel = oldWorld;
-    glquake.dLightStyleValue[0] = oldStyle;
+    dLightStyleValue[0] = oldStyle;
   }
 }
 
@@ -604,25 +614,25 @@ Deno.test("r_fullbright lights RGB and mono surfaces fully", () => {
     true,
   );
   const mono = makeSurface(new Uint8Array([30, 0, 0, 0]), false);
-  const oldFullbright = glquake.r_fullbright.value;
-  const oldTexsort = glquake.gl_texsort.value;
+  const oldFullbright = r_fullbright.value;
+  const oldTexsort = gl_texsort.value;
   withLightmaps(true, [rgb, mono], () => {
     try {
-      glquake.gl_texsort.value = 1;
-      glquake.r_fullbright.value = 1;
+      gl_texsort.value = 1;
+      r_fullbright.value = 1;
       TR_BlendLightmaps();
       assertEqual(texel(rgb, 1, 1), "255,255,255", "fullbright rgb surface");
       assertEqual(texel(mono, 0, 0), "255,255,255", "fullbright mono surface");
 
-      glquake.r_fullbright.value = 0;
+      r_fullbright.value = 0;
       TR_BlendLightmaps();
       assertEqual(texel(rgb, 0, 0), "20,100,200", "rgb surface back");
       assertEqual(texel(rgb, 1, 1), "6,8,10", "last rgb luxel back");
       assertEqual(texel(mono, 0, 0), "60,60,60", "mono surface back");
     } finally {
-      glquake.r_fullbright.value = oldFullbright;
+      r_fullbright.value = oldFullbright;
       TR_BlendLightmaps();
-      glquake.gl_texsort.value = oldTexsort;
+      gl_texsort.value = oldTexsort;
     }
   });
 });
@@ -672,27 +682,27 @@ Deno.test("gl_overbright keeps light above 128, toggled without a rebuild", () =
     true,
   );
   const mono = makeSurface(new Uint8Array([30, 0, 0, 200]), false);
-  const oldTexsort = glquake.gl_texsort.value;
+  const oldTexsort = gl_texsort.value;
   withLightmaps(true, [rgb, mono], () => {
     try {
-      glquake.gl_texsort.value = 1;
+      gl_texsort.value = 1;
       assertEqual(texel(rgb, 0, 0), "20,100,255", "glquake clamps blue");
 
-      glquake.gl_overbright.value = 1;
+      gl_overbright.value = 1;
       TR_BlendLightmaps();
       assertEqual(texel(rgb, 0, 0), "10,50,200", "half scale, blue kept");
       assertEqual(texel(rgb, 0, 1), "200,1,2", "bright red kept");
       assertEqual(texel(mono, 0, 0), "30,30,30", "mono half scale");
       assertEqual(texel(mono, 1, 1), "200,200,200", "mono bright kept");
 
-      glquake.gl_overbright.value = 0;
+      gl_overbright.value = 0;
       TR_BlendLightmaps();
       assertEqual(texel(rgb, 0, 0), "20,100,255", "back to glquake");
       assertEqual(texel(mono, 1, 1), "255,255,255", "mono clamped again");
     } finally {
-      glquake.gl_overbright.value = 0;
+      gl_overbright.value = 0;
       TR_BlendLightmaps();
-      glquake.gl_texsort.value = oldTexsort;
+      gl_texsort.value = oldTexsort;
     }
   });
 });
@@ -705,22 +715,22 @@ Deno.test("r_fullbright with gl_overbright lights at half so the shader shows x1
     true,
   );
   const mono = makeSurface(new Uint8Array([30, 0, 0, 0]), false);
-  const oldFullbright = glquake.r_fullbright.value;
-  const oldTexsort = glquake.gl_texsort.value;
+  const oldFullbright = r_fullbright.value;
+  const oldTexsort = gl_texsort.value;
   withLightmaps(true, [rgb, mono], () => {
     try {
-      glquake.gl_texsort.value = 1;
-      glquake.gl_overbright.value = 1;
-      glquake.r_fullbright.value = 1;
+      gl_texsort.value = 1;
+      gl_overbright.value = 1;
+      r_fullbright.value = 1;
       TR_BlendLightmaps();
       // 128 doubled by the shader is 256/255: texture x1 after its clamp
       assertEqual(texel(rgb, 1, 1), "128,128,128", "fullbright rgb at half");
       assertEqual(texel(mono, 0, 0), "128,128,128", "fullbright mono at half");
     } finally {
-      glquake.r_fullbright.value = oldFullbright;
-      glquake.gl_overbright.value = 0;
+      r_fullbright.value = oldFullbright;
+      gl_overbright.value = 0;
       TR_BlendLightmaps();
-      glquake.gl_texsort.value = oldTexsort;
+      gl_texsort.value = oldTexsort;
     }
   });
 });
@@ -743,17 +753,17 @@ Deno.test("R_LightPoint samples a scaled face and a DECOUPLED_LM face", () => {
 
 Deno.test("GL_BuildLightmaps starts at the current gl_overbright", () => {
   const mono = makeSurface(new Uint8Array([30, 0, 0, 200]), false);
-  const old = glquake.gl_overbright.value;
+  const old = gl_overbright.value;
   try {
     // withLightmaps pins 0, so set it inside and rebuild as a new map would
     withLightmaps(false, [mono], () => {
-      glquake.gl_overbright.value = 1;
+      gl_overbright.value = 1;
       TR_BuildLightmaps();
       assertEqual(texel(mono, 0, 0), "30,30,30", "built at half scale");
       assertEqual(texel(mono, 1, 1), "200,200,200", "bright kept");
     });
   } finally {
-    glquake.gl_overbright.value = old;
+    gl_overbright.value = old;
   }
 });
 
@@ -845,7 +855,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const oldLitWater = r_litwater.value;
-  const oldFrame = rState.rFrameCount;
+  const oldFrame = frontState.rFrameCount;
   const mod = loadMapWater(liquidMap());
   const water = mod.surfaces[0];
   const slime = mod.surfaces[1];
@@ -939,6 +949,6 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     TR_BuildLightmaps();
-    rState.rFrameCount = oldFrame;
+    frontState.rFrameCount = oldFrame;
   }
 });

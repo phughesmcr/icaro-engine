@@ -3,6 +3,9 @@
 // first handle minted here is 0: the readers must take it as a mesh.
 
 import { assertEquals, assertNotEquals } from "@std/assert";
+import * as THREE from "three";
+import type { QuakeTexture } from "../../src/render/definitions.ts";
+import type { AliasMaterial } from "../../src/render/materials.ts";
 
 const {
   rAliasMeshAdd,
@@ -145,6 +148,21 @@ Deno.test("disposeMesh frees a skeletal model's bone texture with its mesh", () 
   threeResources.disposeMesh(handle);
   assertEquals(freed, 1, "freed");
   assertEquals(rMesh(handle), null, "no mesh");
+});
+
+Deno.test("disposeMesh frees the materials the model has made", () => {
+  const { mesh: handle } = header();
+  const freed: string[] = [];
+  const material = (name: string) => {
+    const made = new THREE.Material();
+    made.addEventListener("dispose", () => freed.push(name));
+    return made as unknown as AliasMaterial;
+  };
+  const { materials } = rMesh(handle)!;
+  materials.set(null, [material("unlit"), material("lit")]);
+  materials.set({} as QuakeTexture, [material("skin"), null]);
+  threeResources.disposeMesh(handle);
+  assertEquals(freed, ["unlit", "lit", "skin"]);
 });
 
 Deno.test("a header without a mesh is not drawn", () => {

@@ -9,7 +9,10 @@ import { vidState } from "../../src/platform/vid_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
 
-const gl_rmisc = await import("../../src/render/startup.ts");
+const { rCreateBrowserRenderer } = await import(
+  "../../apps/web/src/render_browser.ts"
+);
+const { renderer } = rCreateBrowserRenderer();
 const common = await import("../../src/console/print.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const sprintf_ns = await import("../../src/console/sprintf.ts");
@@ -55,7 +58,7 @@ function near(a, b) {
 }
 
 Deno.test("R_Init registers Ironwail's names, defaults and archive flags", () => {
-  gl_rmisc.rInit();
+  renderer.init();
   for (
     const [name, value, archive] of [
       ["r_scale", "1", true],
@@ -73,7 +76,7 @@ Deno.test("R_Init registers Ironwail's names, defaults and archive flags", () =>
 });
 
 Deno.test("LibreQuake's style and dev cvars are known commands", () => {
-  gl_rmisc.rInit();
+  renderer.init();
   cmd.cbufInit();
   cmd.cmdInit();
   const printed = [];

@@ -58,6 +58,7 @@ function fakeResources(): Fake {
     createCubeTexture: () => -1,
     setSkyLayers: () => {},
     setSkyBox: () => {},
+    textureModeChanged: () => {},
     clearWorld: () => {},
   };
   return { resources, made, replaced, disposed };

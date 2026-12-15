@@ -11,6 +11,9 @@ const types_mod = await import("../../src/sim/model/types.ts");
 const shared_mod = await import("../../src/sim/model/known.ts");
 const model_mod = await import("../../src/sim/model/load.ts");
 const glquake = await import("../../src/render/definitions.ts");
+const { gl_subdivide_size } = await import(
+  "../../src/render/frontend/refdef.ts"
+);
 const gl_texfilter_ns = await import(
   "../../src/render/shared/texture_filter.ts"
 );
@@ -339,21 +342,21 @@ function countPolys(surface) {
 }
 
 Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
-  const oldString = glquake.gl_subdivide_size.string;
-  const registered = cvarFindVar(glquake.gl_subdivide_size.name);
+  const oldString = gl_subdivide_size.string;
+  const registered = cvarFindVar(gl_subdivide_size.name);
   if (registered == null) model_mod.modInit();
-  else if (registered !== glquake.gl_subdivide_size) {
+  else if (registered !== gl_subdivide_size) {
     throw new Error("gl_subdivide_size name is owned by another cvar");
   }
 
   try {
     assertEqual(
       cvarFindVar("gl_subdivide_size"),
-      glquake.gl_subdivide_size,
+      gl_subdivide_size,
       "subdivision cvar identity",
     );
     assertEqual(
-      glquake.gl_subdivide_size.archive,
+      gl_subdivide_size.archive,
       true,
       "subdivision archive flag",
     );
@@ -369,7 +372,7 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
     gl_warp.glSubdivideSurface(fine);
     assertEqual(countPolys(fine), 16, "64-unit subdivision count");
     assertEqual(
-      glquake.gl_subdivide_size.value,
+      gl_subdivide_size.value,
       64,
       "console subdivision value",
     );
@@ -383,7 +386,7 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
 });
 
 Deno.test("a sky face gets one polygon however small gl_subdivide_size is", () => {
-  const oldString = glquake.gl_subdivide_size.string;
+  const oldString = gl_subdivide_size.string;
   try {
     gl_warp.glWarpSetLoadmodel(makeModel());
     cmdExecuteString('gl_subdivide_size "64"', srcCommand);

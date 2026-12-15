@@ -29,7 +29,7 @@
 import { conPrintf } from "../console/print.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { vidState } from "../platform/vid_state.ts";
-import type { CvarDesc } from "../platform/vid_state.ts";
+import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 
 /** 1 times the GPU frame (and the overlay shows it); 0 is off. */
@@ -76,7 +76,7 @@ function gputimeAttach(r: unknown): void {
     if (r === vidState.renderer) gputimeFailed();
   };
 }
-let frameStart = 0; // rFrameCount when the frame began
+let frameStart = 0; // viewPasses when the frame began
 
 export function rGPUTimeInit(): void {
   cvarRegisterVariable(r_gputime);
@@ -123,7 +123,7 @@ export function rGPUTimeBeginFrame(): void {
 
   r.backend.trackTimestamp = true;
   sampling = true;
-  frameStart = rState.rFrameCount;
+  frameStart = rState.viewPasses;
 }
 
 function gputimeResolved(ms: unknown): void {
@@ -149,7 +149,7 @@ export function rGPUTimeEndFrame(): void {
   sampling = false;
   const r = vidState.renderer;
   if (r === null) return;
-  if (rState.rFrameCount === frameStart) {
+  if (rState.viewPasses === frameStart) {
     // no 3D view drew (loading, no world yet): nothing to resolve
     r.backend.trackTimestamp = false;
     return;
@@ -159,4 +159,23 @@ export function rGPUTimeEndFrame(): void {
   // its first await, so tracking can go off right after the call
   r.resolveTimestampsAsync("render").then(onResolved, onFailed);
   r.backend.trackTimestamp = false;
+}
+
+const _pixel = new Uint8Array(4);
+
+/**
+ * Scene.finish. WebGL is asynchronous: finish() and a readback of one pixel
+ * stand in for glFinish().
+ */
+export function rGPUFinish(): void {
+  const r = vidState.renderer;
+  const gl = r !== null && typeof r.getContext === "function" ?
+    r.getContext() as RendererContextLike | null :
+    null;
+  if (gl === null) return;
+  if (typeof gl.finish === "function") gl.finish();
+  if (typeof gl.readPixels === "function") {
+    // a context with readPixels is WebGL's, which has both enums
+    gl.readPixels(0, 0, 1, 1, gl.RGBA!, gl.UNSIGNED_BYTE!, _pixel);
+  }
 }

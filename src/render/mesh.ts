@@ -13,11 +13,7 @@ import {
 } from "../platform/ports/scene_port.ts";
 import { rCustomSkinImage } from "./csqc_skin.ts";
 import { glDrawSkelFrame, glSkelDynamicTexture } from "./skeleton_draw.ts";
-import {
-  gl_doubleeyes,
-  gl_overbright_models,
-  glRegisterCullMaterial,
-} from "./definitions.ts";
+import { gl_doubleeyes, glRegisterCullMaterial } from "./definitions.ts";
 import {
   AliasMaterial,
   glCreateAliasMaterial,
@@ -29,6 +25,7 @@ import {
   cl_gun_x,
   cl_gun_y,
   cl_gun_z,
+  gl_overbright_models,
 } from "./shared/cvars.ts";
 import { threeTables } from "./scene_tables.ts";
 import { rTexture } from "./texture_handles.ts";

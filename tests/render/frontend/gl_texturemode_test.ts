@@ -23,10 +23,13 @@ const { rTexture } = await import(
   "../../../src/render/texture_handles.ts"
 );
 await import("../../support/model_bind.ts");
+const { threeResources } = await import(
+  "../../../src/render/model_upload.ts"
+);
 TR_BindClient();
 // clHostRegister hands gl_texturemode the renderer's textureModeChanged
 drawSetExternals({
-  textureModeChanged: glquake.glUpdateTextureFiltering,
+  textureModeChanged: threeResources.textureModeChanged,
 });
 
 function makeTexture(mipmap) {

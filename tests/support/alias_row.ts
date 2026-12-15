@@ -17,7 +17,7 @@ import {
 } from "../../src/render/frontend/instances.ts";
 import { newInstanceTable } from "../../src/render/shared/tables.ts";
 import { aliasSkinHandle } from "../../src/render/frontend/player_skin.ts";
-import { rBound } from "../../src/render/bound.ts";
+import { clFrame } from "../../src/client/frame.ts";
 import type { QuakeTexture } from "../../src/render/definitions.ts";
 import {
   glDrawAliasShadow,
@@ -40,14 +40,14 @@ export function aliasRow(
   flags = 0,
   gun?: boolean,
 ): number {
-  const frame = rBound.rFrame;
+  const frame = clFrame;
   aliasTable.count = 0;
   const row = instancesWriteAlias(
     aliasTable,
     e,
     hdr,
-    frame !== null ? frame.time : 0,
-    gun ?? (frame !== null && e === frame.viewent),
+    frame.time,
+    gun ?? e === frame.viewent,
     flags,
   );
   // as instances.ts writeAlias does
@@ -116,7 +116,7 @@ export function aliasMaterial(
     > as AliasMeshData;
     _meshes.set(hdr, mesh);
   }
-  const frame = rBound.rFrame;
+  const frame = clFrame;
   const time = frame !== null ? frame.time : 0;
   aliasTable.modelSkin[0] = aliasTable.modelSkinFirst[0] = -1;
   instanceModelSkin(aliasTable, 0, hdr, skinnum, time);
@@ -139,6 +139,6 @@ export function setupFrame(
   frame: number,
   lerpdata: LerpData,
 ): void {
-  const f = rBound.rFrame;
+  const f = clFrame;
   aliasSetupFrame(e, hdr, frame, f !== null ? f.time : 0, lerpdata);
 }

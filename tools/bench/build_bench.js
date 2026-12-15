@@ -19,6 +19,7 @@ import {
 } from "../../src/sim/model/load.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { rState } from "../../src/render/render_state.ts";
+import { frontState } from "../../src/render/frontend/state.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";
 
@@ -40,15 +41,14 @@ const { cl } = await import("../../src/client/session.ts");
 const gl_rmain = await import("../../src/render/scene_passes.ts");
 // What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
-const { rBindScene } = await import("../../src/render/bound.ts");
 const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
 );
-const { glModelUploader } = await import(
+const { glModelUploader, modelUploadBind } = await import(
   "../../src/render/frontend/model_upload.ts"
 );
 const { modRegisterUploader } = await import("../../src/sim/model/load.ts");
-rBindScene(clFrame, clWorld);
+modelUploadBind(threeScene.resources); // as createRenderer does
 modRegisterUploader(glModelUploader);
 
 await bench_mount(args, () => {
@@ -131,7 +131,7 @@ for (const map of MAPS) {
   let res = null, cold = 0;
   for (let r = 0; r < RUNS + 1; r++) {
     const t0 = performance.now();
-    buildLightmaps(threeScene, rState, clWorld, clFrame);
+    buildLightmaps(threeScene, frontState, clWorld, clFrame);
     const dt = performance.now() - t0;
     if (r === 0) cold = dt;
     else times.push(dt); // the first run is cold (JIT, first allocations)

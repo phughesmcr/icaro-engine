@@ -7,7 +7,6 @@ import {
   cubemapOrder,
   skyBind,
   skyClearAll,
-  skyGetSkyBox,
   skyLoadSkyBox,
   skyLoadSkyBoxFaces,
   skyNewMap,
@@ -26,10 +25,10 @@ import {
 } from "../../../src/fs/game_files.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { cmdTokenizeString } from "../../../src/console/cmd.ts";
-import { rState } from "../../../src/render/render_state.ts";
+import { frontState } from "../../../src/render/frontend/state.ts";
 
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
-const { rSkyGeometry, worldSky } = await import(
+const { rSkyBox, rSkyGeometry, worldSky } = await import(
   "../../../src/render/sky_chain.ts"
 );
 const { _skySurfaces } = await import("../../../src/render/surface_state.ts");
@@ -44,7 +43,7 @@ const { instanceKey } = await import(
 /** The render key record scene_passes.ts draws a brush entity with. */
 const brushCache = (e) => drawCache(instanceKey(e));
 await import("../../../src/render/scene_passes.ts");
-const { gl_texsort } = await import("../../../src/render/definitions.ts");
+const { gl_texsort } = await import("../../../src/render/frontend/refdef.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
   "../../../src/sim/model/types.ts"
@@ -58,9 +57,6 @@ const { TR_BindClient, TR_BuildLightmaps } = await import(
 const { threeTables } = await import("../../../src/render/scene_tables.ts");
 const { threeResources } = await import(
   "../../../src/render/model_upload.ts"
-);
-const { rTexture } = await import(
-  "../../../src/render/texture_handles.ts"
 );
 TR_BindClient();
 
@@ -450,10 +446,9 @@ Deno.test("Sky_LoadSkyBoxFaces orders the faces ft bk up dn rt lf", async () => 
 Deno.test("Sky_NewMap loads the worldspawn _sky box and resets without one", async () => {
   try {
     await skyNewMap(worldspawn('"_sky" "__test_a/a_"'));
-    const sky = skyGetSkyBox();
+    const sky = rSkyBox();
     if (sky === null) throw new Error("_sky: expected a skybox");
-    assertEqual(sky.name, "__test_a/a_", "name");
-    const images = rTexture(sky.cube).image;
+    const images = sky.image;
     assertEqual(images.length, 6, "cubemap faces");
     assertEqual(images[0].image.data[0], 4, "+X is ft");
     assertEqual(images[4].image.data[0], 1, "+Z is rt");
@@ -461,21 +456,21 @@ Deno.test("Sky_NewMap loads the worldspawn _sky box and resets without one", asy
     // the same box on the next map is reused
     await skyNewMap(worldspawn('"sky " "__test_a/a_"'));
     assertEqual(
-      skyGetSkyBox(),
+      rSkyBox(),
       sky,
       'reused for "sky " with a trailing space',
     );
 
     // no key: the scrolling sky. The info_null's "sky" is not worldspawn's.
     await skyNewMap(worldspawn('"wad" "gfx.wad"'));
-    assertEqual(skyGetSkyBox(), null, "no sky key");
+    assertEqual(rSkyBox(), null, "no sky key");
 
     await skyNewMap(worldspawn('"skyname" "__test_a/a_"'));
-    assertEqual(skyGetSkyBox() !== null, true, "skyname");
+    assertEqual(rSkyBox() !== null, true, "skyname");
     await skyNewMap(worldspawn('"qlsky" "__test_none/n_"'));
-    assertEqual(skyGetSkyBox(), null, "qlsky with no faces");
+    assertEqual(rSkyBox(), null, "qlsky with no faces");
     await skyNewMap(null);
-    assertEqual(skyGetSkyBox(), null, "no entities");
+    assertEqual(rSkyBox(), null, "no entities");
   } finally {
     skyClearAll();
   }
@@ -486,13 +481,13 @@ Deno.test("Sky_NewMap drops a box whose faces arrive after the next map loaded",
     const pending = skyNewMap(worldspawn('"sky" "__test_b/b_"'));
     await skyNewMap(worldspawn(""));
     await pending;
-    assertEqual(skyGetSkyBox(), null, "stale box installed");
+    assertEqual(rSkyBox(), null, "stale box installed");
 
     // the sky command, and "" turning the box off
     await skyLoadSkyBox("__test_b/b_");
-    assertEqual(skyGetSkyBox().name, "__test_b/b_", "loaded");
+    assertEqual(rSkyBox() !== null, true, "loaded");
     await skyLoadSkyBox("");
-    assertEqual(skyGetSkyBox(), null, "off");
+    assertEqual(rSkyBox(), null, "off");
   } finally {
     skyClearAll();
   }
@@ -501,20 +496,20 @@ Deno.test("Sky_NewMap drops a box whose faces arrive after the next map loaded",
 Deno.test("Sky_NewMap frees the cached box when the next map uses another one", async () => {
   try {
     await skyNewMap(worldspawn('"sky" "__test_a/a_"'));
-    const first = skyGetSkyBox();
+    const first = rSkyBox();
     let disposed = 0;
-    rTexture(first.cube).dispose = () => disposed++;
+    first.dispose = () => disposed++;
 
     // turning the box off keeps it cached, and asking again reuses it
     await skyLoadSkyBox("");
     await skyLoadSkyBox("__test_a/a_");
-    assertEqual(skyGetSkyBox(), first, 'reused after sky ""');
+    assertEqual(rSkyBox(), first, 'reused after sky ""');
     assertEqual(disposed, 0, "disposed while cached");
 
     await skyNewMap(worldspawn('"sky" "__test_b/b_"'));
     assertEqual(disposed, 1, "old box disposed for another box");
-    const second = skyGetSkyBox();
-    rTexture(second.cube).dispose = () => disposed++;
+    const second = rSkyBox();
+    second.dispose = () => disposed++;
     await skyNewMap(worldspawn(""));
     assertEqual(disposed, 2, "old box disposed for no box");
   } finally {
@@ -587,17 +582,18 @@ Deno.test("with no renderer bound no box loads, and asking again retries", async
   skyBind(null);
   try {
     await skyLoadSkyBox("__test_a/a_");
-    assertEqual(skyGetSkyBox(), null, "unbound");
+    assertEqual(rSkyBox(), null, "unbound");
     skyBind(threeResources);
     await skyLoadSkyBox("__test_a/a_");
-    assertEqual(skyGetSkyBox().name, "__test_a/a_", "bound");
+    assertEqual(rSkyBox() !== null, true, "bound");
 
     // unbinding with a box cached: the next map drops it without a call
     skyBind(null);
     await skyNewMap(null);
-    assertEqual(skyGetSkyBox(), null, "unbound again");
+    assertEqual(rSkyBox() !== null, true, "the backend is not told");
   } finally {
     skyBind(threeResources);
+    threeResources.setSkyBox(-1);
     skyClearAll();
   }
 });
@@ -617,7 +613,7 @@ Deno.test("The sky command reports, loads, and retries a box that failed", async
     cmdTokenizeString("sky __test_none/n_");
     skySkyCommandF();
     await settle(); // the command's fetch
-    assertEqual(skyGetSkyBox(), null, "no faces");
+    assertEqual(rSkyBox(), null, "no faces");
 
     // a failed load clears the name, so the query shows "" and asking again retries
     printed.length = 0;
@@ -628,7 +624,7 @@ Deno.test("The sky command reports, loads, and retries a box that failed", async
     cmdTokenizeString("sky __test_a/a_");
     skySkyCommandF();
     await settle();
-    assertEqual(skyGetSkyBox().name, "__test_a/a_", "loaded by the command");
+    assertEqual(rSkyBox() !== null, true, "loaded by the command");
 
     printed.length = 0;
     cmdTokenizeString("sky");
@@ -671,7 +667,7 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
     ) {
       await skyLoadSkyBox(name); // the sky command and a server's stuffcmd
       await skyNewMap(worldspawn('"sky" "' + name + '"')); // a map's key
-      assertEqual(skyGetSkyBox(), null, name);
+      assertEqual(rSkyBox(), null, name);
     }
     assertEqual(read.join(), "", "nothing read");
 
@@ -732,13 +728,13 @@ function makeWorldSky() {
 /** Runs fn with a world of nothing but the given textures. */
 function withWorld(textures, fn) {
   const oldWorldmodel = cl.worldmodel;
-  const oldWorldentity = rState.rWorldEntity;
-  const oldSkyTextureNum = rState.skytexturenum;
+  const oldWorldentity = frontState.rWorldEntity;
+  const oldSkyTextureNum = frontState.skytexturenum;
   const oldTexsort = gl_texsort.value;
 
   try {
     gl_texsort.value = 1;
-    rState.rWorldEntity = { model: null, frame: 0 };
+    frontState.rWorldEntity = { model: null, frame: 0 };
     cl.worldmodel = {
       nodes: [{ contents: -2 }], // CONTENTS_SOLID: nothing to recurse into
       numleafs: 0,
@@ -754,8 +750,8 @@ function withWorld(textures, fn) {
   } finally {
     TR_BuildLightmaps(); // drops the sky meshes and their geometry
     gl_texsort.value = oldTexsort;
-    rState.skytexturenum = oldSkyTextureNum;
-    rState.rWorldEntity = oldWorldentity;
+    frontState.skytexturenum = oldSkyTextureNum;
+    frontState.rWorldEntity = oldWorldentity;
     cl.worldmodel = oldWorldmodel;
   }
 }

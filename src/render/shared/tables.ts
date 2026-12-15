@@ -112,6 +112,7 @@ export function newViewRecord(): ViewRecord {
     showTris: 0,
     gamma: 1,
     contrast: 1,
+    brushPolys: 0,
     forceunderwater: false,
     time: 0,
     waterTime: 0,
