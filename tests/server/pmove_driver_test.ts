@@ -13,7 +13,7 @@ const { serverRealm } = await import("../support/server_realm.ts");
 await serverRealm({ map: "start" });
 
 const { sv, svs } = await import("../../src/server/state.ts");
-const { svLinkEdict } = await import("../../src/server/world.ts");
+const { svLinkEdict } = await import("../../src/sim/world.ts");
 const { edAlloc, edFree } = await import("../../src/vm/edict.ts");
 const { prEdictNum, prEdictToProg, prGetString } = await import(
   "../../src/vm/progs.ts"
@@ -24,7 +24,7 @@ const { svBuildPhysents, svPmove } = await import(
 const { SOLID_BBOX, SOLID_BSP, SOLID_SLIDEBOX, SOLID_TRIGGER } = await import(
   "../../src/sim/limits.ts"
 );
-const { sv_maxvelocity } = await import("../../src/server/physics.ts");
+const { sv_maxvelocity } = await import("../../src/sim/phys_cvars.ts");
 
 /** An edict with a box of half-size 16 at origin, linked */
 function box(origin, solid = SOLID_BBOX) {
