@@ -1013,6 +1013,7 @@ function touchCreatePortraitPrompt(container: HTMLElement): void {
   proceed.style.cssText = SYS_BUTTON_CSS + "margin-top: 16px;";
   portraitPrompt.appendChild(proceed);
 
+  keepPressFromGame(portraitPrompt);
   portraitPrompt.addEventListener("click", () => {
     portraitDismissed = true;
     touchUpdatePortraitPrompt();
@@ -1114,6 +1115,13 @@ function touchCreateSysBar(container: HTMLElement): void {
   document.head?.appendChild(style);
 }
 
+// Browsers send a mousedown before a tap's click, and web_input.ts listens for
+// it on the body. Without this a tap on a page button is also a MOUSE1 press:
+// in a menu it counts as a tap outside the rows, which is Escape.
+function keepPressFromGame(el: HTMLElement): void {
+  el.addEventListener("mousedown", (e) => e.stopPropagation());
+}
+
 // A button that leaves the focus where it is: one that took it on a tap would
 // close the soft keyboard before its click could see the field focused
 function makeSysButton(id: string, text: string): HTMLElement {
@@ -1123,6 +1131,7 @@ function makeSysButton(id: string, text: string): HTMLElement {
   el.style.cssText = SYS_BUTTON_CSS + "margin: 0;";
   el.textContent = text;
   el.addEventListener("mousedown", (e) => e.preventDefault());
+  keepPressFromGame(el);
   return el;
 }
 
