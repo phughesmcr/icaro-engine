@@ -435,6 +435,9 @@ function createServerWorker(
         null;
       post({ t: "spawn", id, text, mapfile, save });
     },
+    get spawning() {
+      return spawnDone !== null;
+    },
     shutdown(crash) {
       if (stopped === true) return;
       const id = ++requestId;

@@ -2,9 +2,13 @@
 // Page. connect and reconnect.
 
 import { conPrintf } from "../../console/print.ts";
-import { cmdArgv } from "../../console/cmd.ts";
+import { cmdArgv, cmdFromServer } from "../../console/cmd.ts";
 import { clientHostState } from "../client_port.ts";
-import { localServer, localServerForward } from "../local_server.ts";
+import {
+  localServer,
+  localServerForward,
+  localServerLink,
+} from "../local_server.ts";
 import { hostServerCmds } from "./deps.ts";
 import { hostDemoPlayback, scrBeginLoadingPlaque } from "./local_view.ts";
 
@@ -24,21 +28,41 @@ export function hostExpectSignon(): void {
 }
 
 /**
- * Deviation: id's, QuakeSpasm's and Ironwail's only wait, so one that was
- * typed, with no level on its way, hangs at the loading plaque. In a local
- * game this one also asks the server for the level (svReconnect), which does
- * nothing for the server's own "reconnect" at a level change. Quakespasm-Spiked
- * connects again instead, which would end a local game.
+ * The player's `reconnect`, and a server's at a level change. Deviation: id's,
+ * QuakeSpasm's and Ironwail's only wait in both, so a typed one, with no level
+ * on its way, hangs at the loading plaque. Quakespasm-Spiked splits them, and
+ * so does this, by who the text came from:
+ *
+ * - A remote server's only waits, as in id's. It must never connect: a server
+ *   could otherwise loop the client through connects.
+ * - A typed one leaves the server and joins the last one again (clReconnect),
+ *   as Quakespasm-Spiked's does. Demo playback ignores it, where
+ *   Quakespasm-Spiked's stops the demo and connects.
+ * - In a local game that would end the game, so there it asks the server for
+ *   the level (svReconnect), which does nothing for the server's own.
  * @see WinQuake/host_cmd.c Host_Reconnect_f
  * @see Quakespasm-Spiked Quake/host_cmd.c Host_Reconnect_Con_f
+ * @see Quakespasm-Spiked Quake/host_cmd.c Host_Reconnect_Sv_f
  */
 export function hostReconnectF(): void {
   if (hostDemoPlayback()) return;
 
-  hostExpectSignon();
-  if (localServer().active === false) return;
-  if (localServerForward()) return; // web-only: a server in a Worker
-  hostServerCmds.reconnect();
+  if (localServer().active === true) {
+    hostExpectSignon();
+    if (localServerForward()) return; // web-only: a server in a Worker
+    hostServerCmds.reconnect();
+    return;
+  }
+
+  // web-only: a local game that a Worker is still loading is on its way too
+  const link = localServerLink();
+  if (cmdFromServer() || (link !== null && link.spawning === true)) {
+    hostExpectSignon();
+    return;
+  }
+
+  const clhost = clientHostState.host;
+  if (clhost !== null) clhost.clReconnect();
 }
 
 /** @see WinQuake/host_cmd.c Host_Connect_f */

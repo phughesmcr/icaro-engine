@@ -36,12 +36,14 @@ import {
   cl_color,
   cl_name,
   cl_rate,
+  clCancelReconnect,
   clDecayLights,
   clDisconnect,
   clEstablishConnection,
   clInit,
   clNextDemo,
   clReadFromServer,
+  clReconnect,
   clSendCmd,
 } from "../client/connection.ts";
 import { clShutdownCSProgs } from "../client/csqc/program.ts";
@@ -408,6 +410,8 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
 
     clDisconnect,
     clEstablishConnection,
+    clReconnect,
+    clCancelReconnect,
     clNextDemo,
     clStopPlayback,
     clClearSignons,
