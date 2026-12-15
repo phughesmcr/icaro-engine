@@ -476,6 +476,12 @@ export async function engineStart(
   perfMark("host-init-start");
   await hostInit(parms, game, clhost);
   if (serverWorker !== null) serverWorker.afterHostInit();
+  // quake.rc ends in startdemos. As with C's +map, a player's ?map= link starts
+  // no demo, whose level a slow device would load first
+  const playerMap = urlCfg.agent === null && urlParams.get("room") === null ?
+    urlCfg.map :
+    null;
+  if (playerMap !== null) cls.demonum = -1;
   if (serverWorkerNote !== null) {
     conPrintf(
       "Single player and hosting are unavailable: %s\n",
@@ -540,9 +546,9 @@ export async function engineStart(
     // agentNewGame attaches the agent API, and a game an agent drives neither
     // autosaves nor pauses when the page is hidden: a player's link starts
     // its map from the console instead
-    if (urlCfg.agent === null) {
+    if (playerMap !== null) {
       cbufAddText(
-        urlCfgMapCommands(urlCfg.map, urlCfg.skill, urlCfg.listen !== null),
+        urlCfgMapCommands(playerMap, urlCfg.skill, urlCfg.listen !== null),
       );
     } else {
       agentNewGame(urlCfg.map, urlCfg.skill, urlCfg.listen !== null)
