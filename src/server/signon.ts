@@ -41,6 +41,7 @@ import {
   Client,
   CSDOWNLOAD_NONE,
   NUM_SPAWN_PARMS,
+  PRESPAWN_DONE,
   PRESPAWN_FLUSH,
   sv,
   svs,
@@ -300,13 +301,16 @@ export function svCheckEntGravity(client: Client, resent: boolean): void {
  * @see QW/server/sv_user.c SV_Spawn_f
  */
 export function svStartSignon(client: Client): void {
-  if (client.signonOwed === false) {
-    svSendServerinfo(client);
+  if (client.signonOwed === true && client.sendsignon === PRESPAWN_DONE) {
+    client.serverinfoHeld = true;
+    client.spawned = false;
+    client.knowntoqc = false;
     return;
   }
-  client.serverinfoHeld = true;
-  client.spawned = false;
-  client.knowntoqc = false;
+  // one still in its message isn't sent: it would follow the "reconnect", and
+  // the client refuses a 1 after it
+  if (client.signonOwed === true) szClear(client.message);
+  svSendServerinfo(client);
 }
 
 /**

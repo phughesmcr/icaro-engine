@@ -88,6 +88,14 @@ Deno.test("a client the server owes svc_signonnum 2 gets the new serverinfo at o
   assert(peer.client.spawned);
 });
 
+Deno.test("an svc_signonnum that wasn't sent before the level changed never is", () => {
+  connectUpTo(1);
+  peer.connect(false); // its serverinfo is written, and goes out next frame
+  changeLevel(GD_BASE_MAPS.next);
+  assertEquals(signOn(), [1, 2, 3]);
+  assert(peer.client.spawned);
+});
+
 Deno.test("a client in the game gets the new level's serverinfo at once", () => {
   assert(peer.client.spawned);
   signonnums();
