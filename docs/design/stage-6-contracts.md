@@ -81,9 +81,10 @@ reads the head origin from the driver until PR 5 moves it.
 A handle is a non-negative integer; `-1` is none. The backend never reuses a
 handle, so a late load for a freed one (an external image fetched after
 `modClearAll`) finds nothing and is dropped; tables that store handles are
-`Int32Array`s. Alias meshes follow the same rule (`AliasHdr.mesh`); until
-`createAliasMesh` takes the front-end's streams (PR 4), a pose's template is
-built the first time it is drawn, as before handles. Creating and disposing
+`Int32Array`s. Alias meshes follow the same rule (`AliasHdr.mesh`). An
+.mdl's mesh comes from the front-end's streams (`createAliasMesh`, PR 4b,
+third part); a skeletal model's still comes from the uploader's hook until
+the MD5 and IQM parsers move to the front-end. Creating and disposing
 may allocate. Drawing does not, except on first use: a new entity `key`, or a
 new or resized render target.
 
@@ -108,7 +109,17 @@ export interface PalettedDesc {
   readonly fence: boolean;
 }
 
-/** One model's streams, decoded by the front-end. */
+/**
+ * One model's streams, decoded by the front-end. The .mdl half landed in PR
+ * 4b as `AliasMeshDesc` in scene_port.ts with one deviation: its poses are
+ * the header's packed bytes (4 per vertex: x, y, z, normal index) with the
+ * model's `scale` and `scaleOrigin`, not float `position` and `normal`, and
+ * the backend decodes a pose the first time it is drawn, as it did before.
+ * Measured on lq_e1m1 (51 models, 2552 poses): the packed poses are 4.4 MB,
+ * every pose as floats 26.5 MB, and building every template up front added
+ * 42 MB of heap and 56 ms to the load, while a second of play drew 47 poses.
+ * The skeletal half below is still the plan.
+ */
 export interface AliasMeshDesc {
   readonly kind: "mdl" | "skeletal";
   readonly numVerts: number;
@@ -123,7 +134,7 @@ export interface AliasMeshDesc {
   readonly weights: Float32Array | null; // 4 per vertex
   /** Skin matrices, numPoses * numJoints * 12 floats. */
   readonly poses: Float32Array | null;
-  readonly cullCenter: Float32Array; // 3
+  readonly cullCenter: Float64Array; // 3
   readonly cullRadius: number;
 }
 

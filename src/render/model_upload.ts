@@ -20,9 +20,7 @@ import {
   glWarpSetLoadmodel,
   rInitSky as rInitSkyWarp,
 } from "./warp.ts";
-import {
-  glMakeAliasModelDisplayLists as glMakeAliasModelDisplayListsMesh,
-} from "./mesh.ts";
+import { aliasMakeDisplayLists } from "./frontend/alias_mesh.ts";
 import {
   glLoadSkelModel,
   modLoadMD5MeshModel as modLoadMD5MeshModelMd5,
@@ -50,7 +48,7 @@ import type { ModelUploader } from "../platform/ports/render_port.ts";
 import type { SceneResources } from "../platform/ports/scene_port.ts";
 import type { QuakeTexture } from "./definitions.ts";
 import { rTexture, rTextureAdd, rTextureDispose } from "./texture_handles.ts";
-import { rMeshDispose } from "./mesh_handles.ts";
+import { rCreateAliasMesh, rMeshDispose } from "./mesh_handles.ts";
 import {
   uploadOwn,
   uploadSpriteRGBA,
@@ -225,11 +223,12 @@ export function glSubdivideSurface(s: MSurface): void {
   glSubdivideSurfaceWarp(s);
 }
 
+// The front-end meshes an .mdl and gives this backend its streams
 export function glMakeAliasModelDisplayLists(
   mod: Model,
   hdr: AliasHdr,
 ): void {
-  glMakeAliasModelDisplayListsMesh(mod, hdr);
+  aliasMakeDisplayLists(threeResources, mod, hdr);
 }
 
 // md5_mesh.ts parses the rerelease's MD5 replacement and builds its GPU data
@@ -587,6 +586,7 @@ export const threeResources: SceneResources = {
   loadExternalTexture: glLoadExternalTexture,
   loadExternalSkin: glLoadExternalSkin,
   disposeTexture: rTextureDispose,
+  createAliasMesh: rCreateAliasMesh,
   disposeMesh: rMeshDispose,
 };
 

@@ -1029,7 +1029,7 @@ export function md5NearestNormal(x: number, y: number, z: number): number {
 }
 
 /**
- * glAliasCullSphere (mesh.ts) for an MD5: one model-space sphere around
+ * aliasCullSphere (frontend/alias_mesh.ts) for an MD5: one model-space sphere around
  * every vertex of every pose.
  */
 export function md5CullSphere(mesh: AliasMeshData, md5: MD5Model): void {

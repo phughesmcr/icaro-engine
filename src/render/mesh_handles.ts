@@ -4,17 +4,21 @@
 // this table maps it to what the backend draws the model from: the pose
 // templates (built the first time each pose is drawn), the index and uvs every
 // pose shares, a skeletal model's bind-pose template, and the sphere that holds
-// every pose. The uploader's alias hooks (mesh.ts, md5_mesh.ts) give a header
-// its handle as the model loads. Handles count up and are never reused, as
+// every pose. An .mdl's comes from the front-end's streams (createAliasMesh);
+// the uploader's skeletal hooks (md5_mesh.ts) give a header its handle as the
+// model loads. Handles count up and are never reused, as
 // texture handles are.
 
-import type * as THREE from "three";
+import * as THREE from "three";
 import type { AliasHdr } from "../sim/model/types.ts";
+import type { AliasMeshDesc } from "../platform/ports/scene_port.ts";
 import type { AliasPoseTemplate } from "./model/md5_mesh.ts";
 import type { SkelTemplate } from "./skeleton_draw.ts";
 
 /** One alias model's GPU data. */
 export interface AliasMeshData {
+  /** An .mdl's streams (createAliasMesh), its poses decoded when first drawn */
+  readonly mdl: AliasMeshDesc | null;
   /** By pose number, made the first time the pose is drawn */
   readonly poses: Map<number, AliasPoseTemplate>;
   /** Shared by every pose, made with the first */
@@ -29,9 +33,10 @@ export interface AliasMeshData {
 
 const table: (AliasMeshData | null)[] = [];
 
-/** Gives `hdr` a new, empty mesh and returns it. */
+/** Gives skeletal `hdr` a new, empty mesh and returns it. */
 export function rAliasMeshNew(hdr: AliasHdr): AliasMeshData {
   const mesh: AliasMeshData = {
+    mdl: null,
     poses: new Map(),
     indexAttr: null,
     uvAttr: null,
@@ -39,9 +44,14 @@ export function rAliasMeshNew(hdr: AliasHdr): AliasMeshData {
     cullCenter: new Float64Array(3),
     cullRadius: -1,
   };
-  table.push(mesh);
-  hdr.mesh = table.length - 1;
+  hdr.mesh = rAliasMeshAdd(mesh);
   return mesh;
+}
+
+/** Gives `mesh` a new handle and returns it. */
+export function rAliasMeshAdd(mesh: AliasMeshData): number {
+  table.push(mesh);
+  return table.length - 1;
 }
 
 /** The mesh behind `handle`, or null for -1, a freed or an unknown handle. */
@@ -63,4 +73,24 @@ export function rMeshDispose(handle: number): void {
 /** How many handles have been given out (tests). */
 export function rMeshCount(): number {
   return table.length;
+}
+
+/**
+ * SceneResources.createAliasMesh: an .mdl's mesh from the front-end's
+ * streams. The triangle list and uvs become the attributes every pose shares;
+ * the poses stay packed until glDrawAliasFrame decodes one.
+ */
+export function rCreateAliasMesh(desc: AliasMeshDesc): number {
+  const mesh: AliasMeshData = {
+    mdl: desc,
+    poses: new Map(),
+    indexAttr: desc.numVerts > 65535 ?
+      new THREE.Uint32BufferAttribute(desc.indices, 1) :
+      new THREE.Uint16BufferAttribute(desc.indices, 1),
+    uvAttr: new THREE.BufferAttribute(desc.uv, 2),
+    skel: null,
+    cullCenter: Float64Array.from(desc.cullCenter),
+    cullRadius: desc.cullRadius,
+  };
+  return rAliasMeshAdd(mesh);
 }

@@ -30,6 +30,7 @@ function fakeResources(): {
     loadExternalTexture: () => {},
     loadExternalSkin: () => {},
     disposeTexture: () => {},
+    createAliasMesh: () => -1,
     disposeMesh: () => {},
   };
   return { resources, rgba, paletted };
