@@ -5,9 +5,9 @@
 // Split out of world_surfaces.ts: BufferGeometry from GLPoly vertices.
 
 import * as THREE from "three";
-import { MAXLIGHTMAPS } from "../sim/model/bspfile.ts";
 import { GLPoly, type MSurface, VERTEXSIZE } from "../sim/model/types.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
+import { rFillLightStyles, rFillPolyArrays } from "./frontend/world_desc.ts";
 
 // drawGLPoly
 //
@@ -50,80 +50,6 @@ export function drawGLPoly(
   geometry.setAttribute("uv1", new THREE.BufferAttribute(lmUvs, 2));
 
   return geometry;
-}
-
-/**
- * Writes drawGLPoly's non-indexed triangle list for p (numverts >= 3) into
- * the four attribute arrays, which hold at least (numverts - 2) * 3 vertices.
- * (nx, ny, nz) is the flat-shading normal.
- */
-export function rFillPolyArrays(
-  p: GLPoly,
-  nx: number,
-  ny: number,
-  nz: number,
-  positions: THREE.TypedArray,
-  normals: THREE.TypedArray,
-  uvs: THREE.TypedArray,
-  lmUvs: THREE.TypedArray,
-): void {
-  // GLPoly stores verts as flat array: [x,y,z,s,t,ls,lt] per vertex
-  // (buildSurfaceDisplayList's; only warp.ts builds per-vertex ones)
-  const verts = p.verts as Float32Array;
-  const numTriangles = p.numverts - 2;
-
-  for (let i = 0; i < numTriangles; i++) {
-    // triangle fan: vertex 0, i+2, i+1 (reversed winding for Three.js CCW front faces)
-    const i0 = 0;
-    const i1 = i + 2;
-    const i2 = i + 1;
-
-    // position (x, y, z)
-    positions[i * 9 + 0] = verts[i0 * VERTEXSIZE + 0];
-    positions[i * 9 + 1] = verts[i0 * VERTEXSIZE + 1];
-    positions[i * 9 + 2] = verts[i0 * VERTEXSIZE + 2];
-
-    positions[i * 9 + 3] = verts[i1 * VERTEXSIZE + 0];
-    positions[i * 9 + 4] = verts[i1 * VERTEXSIZE + 1];
-    positions[i * 9 + 5] = verts[i1 * VERTEXSIZE + 2];
-
-    positions[i * 9 + 6] = verts[i2 * VERTEXSIZE + 0];
-    positions[i * 9 + 7] = verts[i2 * VERTEXSIZE + 1];
-    positions[i * 9 + 8] = verts[i2 * VERTEXSIZE + 2];
-
-    // normals (same for all vertices - flat shading)
-    normals[i * 9 + 0] = nx;
-    normals[i * 9 + 1] = ny;
-    normals[i * 9 + 2] = nz;
-
-    normals[i * 9 + 3] = nx;
-    normals[i * 9 + 4] = ny;
-    normals[i * 9 + 5] = nz;
-
-    normals[i * 9 + 6] = nx;
-    normals[i * 9 + 7] = ny;
-    normals[i * 9 + 8] = nz;
-
-    // texture UVs (s, t) at offsets 3, 4
-    uvs[i * 6 + 0] = verts[i0 * VERTEXSIZE + 3];
-    uvs[i * 6 + 1] = verts[i0 * VERTEXSIZE + 4];
-
-    uvs[i * 6 + 2] = verts[i1 * VERTEXSIZE + 3];
-    uvs[i * 6 + 3] = verts[i1 * VERTEXSIZE + 4];
-
-    uvs[i * 6 + 4] = verts[i2 * VERTEXSIZE + 3];
-    uvs[i * 6 + 5] = verts[i2 * VERTEXSIZE + 4];
-
-    // lightmap UVs (ls, lt) at offsets 5, 6
-    lmUvs[i * 6 + 0] = verts[i0 * VERTEXSIZE + 5];
-    lmUvs[i * 6 + 1] = verts[i0 * VERTEXSIZE + 6];
-
-    lmUvs[i * 6 + 2] = verts[i1 * VERTEXSIZE + 5];
-    lmUvs[i * 6 + 3] = verts[i1 * VERTEXSIZE + 6];
-
-    lmUvs[i * 6 + 4] = verts[i2 * VERTEXSIZE + 5];
-    lmUvs[i * 6 + 5] = verts[i2 * VERTEXSIZE + 6];
-  }
 }
 
 // _mergeGLPolys
@@ -248,24 +174,6 @@ export function drawGLWaterPoly(
   planeNormal: Vec3Read | null,
 ): THREE.BufferGeometry | undefined {
   return drawGLPoly(p, planeNormal);
-}
-
-/**
- * The surface's four style bytes, for count vertices from first of a lmStyles
- * attribute: 255 from the first 255 on.
- */
-export function rFillLightStyles(
-  surf: MSurface,
-  out: THREE.TypedArray,
-  first: number,
-  count: number,
-): void {
-  let end = false;
-  for (let k = 0; k < MAXLIGHTMAPS; k++) {
-    const style: number = end ? 255 : surf.styles[k];
-    end = style === 255;
-    for (let v = first; v < first + count; v++) out[v * 4 + k] = style;
-  }
 }
 
 /** An lmStyles attribute: the bytes arrive in the shader over 255. */

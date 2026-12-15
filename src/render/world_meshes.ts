@@ -30,10 +30,7 @@ import {
   type MLeaf,
   type Model,
   type MSurface,
-  SURF_DRAWSKY,
-  SURF_DRAWTURB,
   SURF_PLANEBACK,
-  SURF_UNDERWATER,
   type Texture,
   VERTEXSIZE,
 } from "../sim/model/types.ts";
@@ -44,21 +41,14 @@ import {
   rTextureAnimationFrame,
   rUpdateAnimatedMaterialFrame,
 } from "./surface_anim.ts";
-import {
-  drawGLPoly,
-  rFillLightStyles,
-  rFillPolyArrays,
-  rLightStylesAttribute,
-} from "./surface_polys.ts";
+import { drawGLPoly, rLightStylesAttribute } from "./surface_polys.ts";
 import {
   _leafNumbers,
   type BatchTexture,
   instanceVisInfo,
   rBatchTextureId,
   rEnsureWorldGroup,
-  rNumberLeaves,
   rSetStatic,
-  rSurfaceOrder,
   worldBatchedMeshes,
   worldGroup,
   type WorldInstanceVis,
@@ -80,6 +70,10 @@ import {
   rIsWaterBatch,
 } from "./water.ts";
 import { rTexture } from "./texture_handles.ts";
+import {
+  WORLD_SURF_UNDERWATER,
+  type WorldDesc,
+} from "../platform/ports/scene_port.ts";
 
 /**
  * Fence ('{') textures: Ironwail's world shader (WORLDSHADER_ALPHATEST)
@@ -126,13 +120,13 @@ export function createQuakeLightmapMaterial(
 
 /** One surface of a world batch group (rCollectWorldBatchGroups). */
 export interface WorldSurfaceData {
-  leaves: MLeaf[];
   surf: MSurface;
   /** The surface's index in the world model. */
   surface: number;
   /**
    * Where the surface sorts in a batch: its first leaf, then its index in the
-   * model. Surfaces of one leaf, which the PVS shows together, sit together.
+   * model (WorldDesc.order). Surfaces of one leaf, which the PVS shows
+   * together, sit together.
    */
   order: number;
   mirrorGeom: THREE.BufferGeometry | null | undefined;
@@ -168,7 +162,8 @@ const worldAnimatedMeshes: {
 // order (WorldSurfaceData.order), so the ones the PVS shows sit side by side
 // and rMergeBatchDraws (world_batch.ts) draws each run as one call.
 
-export function rBuildWorldMeshes(): void {
+/** The world batches of `desc`'s surfaces (glBuildLightmaps). */
+export function rBuildWorldMeshes(desc: WorldDesc): void {
   const clRef = rBound.rWorld;
   if (!clRef || !clRef.worldmodel) return;
 
@@ -206,7 +201,7 @@ export function rBuildWorldMeshes(): void {
   }
 
   // First pass: collect geometry data per (texture, lightmap)
-  const batchGroups = rCollectWorldBatchGroups(worldmodel, surfaceToLeaves);
+  const batchGroups = rCollectWorldBatchGroups(worldmodel, desc);
 
   // Identity matrix for all geometries (already in world space)
   const identityMatrix = new THREE.Matrix4();
@@ -243,7 +238,8 @@ export function rBuildWorldMeshes(): void {
     for (const item of m.items) {
       const geoId = batchedMesh.addGeometry(
         rWorldSurfaceGeometry(
-          item.sd,
+          desc,
+          item.sd.surface,
           item.ref.code,
           item.sd.surf.lightmaptexturenum % WORLD_ARRAY_MAX_LAYERS,
         ),
@@ -281,7 +277,9 @@ export function rBuildWorldMeshes(): void {
     for (const surfData of group.surfaceData) {
       // Add geometry, then create an instance of it. addGeometry copies the
       // vertices, so a scratch geometry carries them.
-      const geoId = batchedMesh.addGeometry(rWorldSurfaceGeometry(surfData));
+      const geoId = batchedMesh.addGeometry(
+        rWorldSurfaceGeometry(desc, surfData.surface),
+      );
       const instanceId = batchedMesh.addInstance(geoId);
       batchedMesh.setMatrixAt(instanceId, identityMatrix);
       rAddWorldInstance(batchedMesh, instanceId, surfData, t);
@@ -491,46 +489,38 @@ function rSurfaceCenter(surf: MSurface, out: Float32Array): void {
  */
 export function rCollectWorldBatchGroups(
   worldmodel: Model,
-  surfaceToLeaves: Map<MSurface, MLeaf[]>,
+  desc: WorldDesc,
 ): Map<number, WorldBatchGroup> {
   // Each surface stores its geometry and ALL leaves that contain it
   // Structure: batchGroups: Map<texKey, { texture, lmNum, totalVerts, totalGeoms, surfaceData: Array<{geom, leaves}> }>
   const batchGroups = new Map<number, WorldBatchGroup>();
-
-  rNumberLeaves(worldmodel);
 
   const surfStart = worldmodel.firstmodelsurface || 0;
   const surfEnd = surfStart +
     (worldmodel.nummodelsurfaces || worldmodel.numsurfaces);
 
   for (let k = surfStart; k < surfEnd; k++) {
+    // the front-end gives no vertices to a sky or liquid surface, nor to
+    // one without a texture or a polygon of 3 vertices (worldDescBuild)
+    const vertCount = desc.vertexCount[k];
+    if (vertCount === 0) continue;
+    // in no leaf: the PVS never shows it
+    if (desc.order[k] < 0) continue;
     const surf = worldmodel.surfaces![k]; // a loaded map has surfaces
-    if (!surf) continue;
-    if (surf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) continue;
-    if (!surf.polys) continue;
-    if (!surf.texinfo || !surf.texinfo.texture) continue;
-
-    const t: BatchTexture = surf.texinfo.texture;
+    const t: BatchTexture = surf.texinfo!.texture!; // it has vertices
     if (rTexture(t.glTexture) === null) continue;
-
-    // Get all leaves that contain this surface
-    const leaves = surfaceToLeaves.get(surf);
-    if (!leaves || leaves.length === 0) continue;
-
-    // drawGLPoly draws nothing for fewer than 3 vertices
-    if (surf.polys.numverts < 3) continue;
 
     // gl_rsurf.c R_RenderBrushPoly: SURF_UNDERWATER surfaces take
     // drawGLWaterPoly (the same static geometry as drawGLPoly), and their
     // batch gets the warping material. rBuildWorldMeshes writes the
     // vertices into the batch (rWorldSurfaceGeometry), so no per-surface
     // BufferGeometry is built here.
-    const underwater = (surf.flags & SURF_UNDERWATER) !== 0;
+    const underwater = (desc.flags[k] & WORLD_SURF_UNDERWATER) !== 0;
 
     // by name: mirrortexturenum is only set after the world meshes are built
     const isMirrorTexture = rIsMirrorTexture(t);
 
-    const lmNum = surf.lightmaptexturenum;
+    const lmNum = desc.lmPage[k];
     // numeric key (texture id, lightmap block < 2^20, underwater bit): no
     // string built per surface
     const texKey = rBatchTextureId(t) * 2097152 +
@@ -550,22 +540,18 @@ export function rCollectWorldBatchGroups(
       batchGroups.set(texKey, group);
     }
 
-    const vertCount = (surf.polys.numverts - 2) * 3;
-
     group.totalVerts += vertCount;
     group.totalGeoms++;
     group.surfaceData.push({
-      leaves: leaves,
       surf: surf,
       surface: k,
-      order: rSurfaceOrder(leaves, k),
+      order: desc.order[k],
       mirrorGeom: isMirrorTexture ?
-        drawGLPoly(surf.polys, rSurfacePlaneNormal(surf, _surfNormal)) :
+        drawGLPoly(surf.polys!, rSurfacePlaneNormal(surf, _surfNormal)) :
         null,
     });
   }
 
-  _leafNumbers.clear();
   return batchGroups;
 }
 
@@ -597,20 +583,21 @@ const _worldScratchGeoms = new Map<number, THREE.BufferGeometry>();
 const _worldLayerScratchGeoms = new Map<number, THREE.BufferGeometry>();
 
 /**
- * Fills and returns a scratch geometry holding drawGLPoly's vertices for a
- * collected world surface. Building a BufferGeometry and four BufferAttributes
+ * Fills and returns a scratch geometry holding the vertices of `desc`'s
+ * surface `surface` (drawGLPoly's, written by the front-end). Building a BufferGeometry and four BufferAttributes
  * per surface (each with an id property and a UUID) cost more than the rest of
  * the world mesh build; BatchedMesh.addGeometry copies the arrays, so one
  * geometry per triangle count serves every surface.
  */
 export function rWorldSurfaceGeometry(
-  surfData: { surf: MSurface },
+  desc: WorldDesc,
+  surface: number,
   texLayer: number | null = null,
   lmPage = 0,
 ): THREE.BufferGeometry {
-  const surf = surfData.surf;
-  const p = surf.polys!; // rCollectWorldBatchGroups kept surfaces with polys
-  const numTriangles = p.numverts - 2;
+  const first = desc.firstVertex[surface];
+  const count = desc.vertexCount[surface]; // > 0: rCollectWorldBatchGroups
+  const numTriangles = count / 3;
   // a merged batch's vertices also carry the texture layer and lightmap block
   const scratch = texLayer !== null ?
     _worldLayerScratchGeoms :
@@ -656,18 +643,20 @@ export function rWorldSurfaceGeometry(
     geometry.attributes.lmPage.array.fill(lmPage < 0 ? 0 : lmPage);
   }
 
-  const n = rSurfacePlaneNormal(surf, _surfNormal);
   const attrs = geometry.attributes;
-  rFillLightStyles(surf, attrs.lmStyles.array, 0, numTriangles * 3);
-  rFillPolyArrays(
-    p,
-    n !== null ? n[0] : 0,
-    n !== null ? n[1] : 0,
-    n !== null ? n[2] : 1,
-    attrs.position.array,
-    attrs.normal.array,
-    attrs.uv.array,
-    attrs.uv1.array,
+  const end = first + count;
+  (attrs.position.array as Float32Array).set(
+    desc.position.subarray(first * 3, end * 3),
+  );
+  (attrs.normal.array as Float32Array).set(
+    desc.normal.subarray(first * 3, end * 3),
+  );
+  (attrs.uv.array as Float32Array).set(desc.uv.subarray(first * 2, end * 2));
+  (attrs.uv1.array as Float32Array).set(
+    desc.lmUv.subarray(first * 2, end * 2),
+  );
+  (attrs.lmStyles.array as Uint8Array).set(
+    desc.lmStyles.subarray(first * 4, end * 4),
   );
   return geometry;
 }

@@ -1,0 +1,383 @@
+// Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c
+// The world's Quake side at map load (stage 6 PR 3c,
+// docs/design/stage-6-contracts.md, "The world, written at map load"):
+// buildSurfaceDisplayList turns each face into a GLPoly, and worldDescBuild
+// writes the world model's solid surfaces as the WorldDesc the backend builds
+// its batches from (world_meshes.ts rBuildWorldMeshes): drawGLPoly's triangle list
+// (rFillPolyArrays), the light styles, the lightmap page and the leaf order.
+// No three.js.
+
+import type { MLeaf, Model, MSurface } from "../../sim/model/types.ts";
+import {
+  GLPoly,
+  SURF_DRAWSKY,
+  SURF_DRAWTURB,
+  SURF_PLANEBACK,
+  SURF_UNDERWATER,
+  VERTEXSIZE,
+} from "../../sim/model/types.ts";
+import { MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
+import { dotProduct, vectorNormalize } from "../../sim/mathlib.ts";
+import {
+  WORLD_SURF_SKY,
+  WORLD_SURF_UNDERWATER,
+  WORLD_SURF_WATER,
+  type WorldDesc,
+} from "../../platform/ports/scene_port.ts";
+import { BLOCK_HEIGHT, BLOCK_WIDTH } from "./lightmap.ts";
+import { gl_keeptjunctions } from "./refdef.ts";
+
+/** A writable array of numbers: a typed array, or a three.js attribute's. */
+type Numbers = { [index: number]: number };
+
+// Cached buffers for buildSurfaceDisplayList colinear elimination (Golden Rule #4)
+const _colinearV1 = new Float32Array(3);
+const _colinearV2 = new Float32Array(3);
+
+// external references
+let nColinElim = 0;
+
+// buildSurfaceDisplayList
+//
+// Reconstructs polygon from BSP edges and computes texture coordinates.
+// In Three.js, we build BufferGeometry instead of GLPoly display lists.
+
+/** @see WinQuake/gl_rsurf.c BuildSurfaceDisplayList */
+export function buildSurfaceDisplayList(fa: MSurface, model: Model): void {
+  // the model, which C reads from currentmodel and r_pcurrentvertbase, is a
+  // loaded brush model; loadFaces gives every face a texinfo with a texture
+  const pedges = model.edges!;
+  const vertexes = model.vertexes!;
+  const lnumverts = fa.numedges;
+  // create GLPoly equivalent
+  const poly = {
+    next: fa.polys,
+    flags: fa.flags,
+    numverts: lnumverts,
+    verts: new Float32Array(lnumverts * VERTEXSIZE),
+    chain: null,
+  };
+
+  fa.polys = poly;
+
+  if (lnumverts > 0) {
+    const info = fa.texinfo;
+    const texture = info === null || info === undefined ? null : info.texture;
+    if (info === null || info === undefined || texture === null) {
+      throw new Error(
+        "BuildSurfaceDisplayList: face without a texinfo texture",
+      );
+    }
+    const vecS = info.vecs[0];
+    const vecT = info.vecs[1];
+
+    for (let i = 0; i < lnumverts; i++) {
+      const lindex = model.surfedges![fa.firstedge + i];
+      let vec;
+
+      if (lindex > 0) {
+        const rPedge = pedges[lindex];
+        vec = vertexes[rPedge.v[0]].position;
+      } else {
+        const rPedge = pedges[-lindex];
+        vec = vertexes[rPedge.v[1]].position;
+      }
+
+      // texture coordinates
+      let s = dotProduct(vec, vecS) + vecS[3];
+      s /= texture.width;
+
+      let t = dotProduct(vec, vecT) + vecT[3];
+      t /= texture.height;
+
+      // QuakeSpasm r_brush.c BuildSurfaceDisplayList: Quake 64 texture shift
+      if (texture.shift > 0) {
+        s /= 2 * texture.shift;
+        t /= 2 * texture.shift;
+      }
+
+      const vi = i * VERTEXSIZE;
+      poly.verts[vi + 0] = vec[0];
+      poly.verts[vi + 1] = vec[1];
+      poly.verts[vi + 2] = vec[2];
+      poly.verts[vi + 3] = s;
+      poly.verts[vi + 4] = t;
+
+      // lightmap texture coordinates
+      s = dotProduct(vec, vecS) + vecS[3];
+      const lm = fa.lmvecs;
+      const step = 1 << fa.lmshift;
+      if (lm != null) s = dotProduct(vec, lm[0]) + lm[0][3];
+      s -= fa.texturemins[0];
+      s += fa.lightS * step;
+      s += step / 2;
+      s /= BLOCK_WIDTH * step;
+
+      t = dotProduct(vec, vecT) + vecT[3];
+      if (lm != null) t = dotProduct(vec, lm[1]) + lm[1][3];
+      t -= fa.texturemins[1];
+      t += fa.lightT * step;
+      t += step / 2;
+      t /= BLOCK_HEIGHT * step;
+
+      poly.verts[vi + 5] = s;
+      poly.verts[vi + 6] = t;
+    }
+  }
+
+  // remove co-linear points
+  if (!gl_keeptjunctions.value && !(fa.flags & SURF_UNDERWATER)) {
+    let numverts = poly.numverts;
+    for (let i = 0; i < numverts; i++) {
+      const prevIdx = ((i + numverts - 1) % numverts) * VERTEXSIZE;
+      const thisIdx = i * VERTEXSIZE;
+      const nextIdx = ((i + 1) % numverts) * VERTEXSIZE;
+
+      // Use cached buffers to avoid per-iteration allocations (Golden Rule #4)
+      const v1 = _colinearV1;
+      const v2 = _colinearV2;
+
+      v1[0] = poly.verts[thisIdx + 0] - poly.verts[prevIdx + 0];
+      v1[1] = poly.verts[thisIdx + 1] - poly.verts[prevIdx + 1];
+      v1[2] = poly.verts[thisIdx + 2] - poly.verts[prevIdx + 2];
+      vectorNormalize(v1);
+
+      v2[0] = poly.verts[nextIdx + 0] - poly.verts[prevIdx + 0];
+      v2[1] = poly.verts[nextIdx + 1] - poly.verts[prevIdx + 1];
+      v2[2] = poly.verts[nextIdx + 2] - poly.verts[prevIdx + 2];
+      vectorNormalize(v2);
+
+      const COLINEAR_EPSILON = 0.001;
+      if (
+        (Math.abs(v1[0] - v2[0]) <= COLINEAR_EPSILON) &&
+        (Math.abs(v1[1] - v2[1]) <= COLINEAR_EPSILON) &&
+        (Math.abs(v1[2] - v2[2]) <= COLINEAR_EPSILON)
+      ) {
+        // remove this vertex by shifting subsequent vertices
+        for (let j = i + 1; j < numverts; j++) {
+          for (let k = 0; k < VERTEXSIZE; k++) {
+            poly.verts[(j - 1) * VERTEXSIZE + k] =
+              poly.verts[j * VERTEXSIZE + k];
+          }
+        }
+
+        numverts--;
+        nColinElim++;
+        i--;
+      }
+    }
+
+    poly.numverts = numverts;
+  }
+}
+
+/**
+ * Writes drawGLPoly's non-indexed triangle list for p (numverts >= 3) into
+ * the four attribute arrays, which hold at least (numverts - 2) * 3 vertices.
+ * (nx, ny, nz) is the flat-shading normal.
+ */
+export function rFillPolyArrays(
+  p: GLPoly,
+  nx: number,
+  ny: number,
+  nz: number,
+  positions: Numbers,
+  normals: Numbers,
+  uvs: Numbers,
+  lmUvs: Numbers,
+): void {
+  // GLPoly stores verts as flat array: [x,y,z,s,t,ls,lt] per vertex
+  // (buildSurfaceDisplayList's; only warp.ts builds per-vertex ones)
+  const verts = p.verts as Float32Array;
+  const numTriangles = p.numverts - 2;
+
+  for (let i = 0; i < numTriangles; i++) {
+    // triangle fan: vertex 0, i+2, i+1 (reversed winding for Three.js CCW front faces)
+    const i0 = 0;
+    const i1 = i + 2;
+    const i2 = i + 1;
+
+    // position (x, y, z)
+    positions[i * 9 + 0] = verts[i0 * VERTEXSIZE + 0];
+    positions[i * 9 + 1] = verts[i0 * VERTEXSIZE + 1];
+    positions[i * 9 + 2] = verts[i0 * VERTEXSIZE + 2];
+
+    positions[i * 9 + 3] = verts[i1 * VERTEXSIZE + 0];
+    positions[i * 9 + 4] = verts[i1 * VERTEXSIZE + 1];
+    positions[i * 9 + 5] = verts[i1 * VERTEXSIZE + 2];
+
+    positions[i * 9 + 6] = verts[i2 * VERTEXSIZE + 0];
+    positions[i * 9 + 7] = verts[i2 * VERTEXSIZE + 1];
+    positions[i * 9 + 8] = verts[i2 * VERTEXSIZE + 2];
+
+    // normals (same for all vertices - flat shading)
+    normals[i * 9 + 0] = nx;
+    normals[i * 9 + 1] = ny;
+    normals[i * 9 + 2] = nz;
+
+    normals[i * 9 + 3] = nx;
+    normals[i * 9 + 4] = ny;
+    normals[i * 9 + 5] = nz;
+
+    normals[i * 9 + 6] = nx;
+    normals[i * 9 + 7] = ny;
+    normals[i * 9 + 8] = nz;
+
+    // texture UVs (s, t) at offsets 3, 4
+    uvs[i * 6 + 0] = verts[i0 * VERTEXSIZE + 3];
+    uvs[i * 6 + 1] = verts[i0 * VERTEXSIZE + 4];
+
+    uvs[i * 6 + 2] = verts[i1 * VERTEXSIZE + 3];
+    uvs[i * 6 + 3] = verts[i1 * VERTEXSIZE + 4];
+
+    uvs[i * 6 + 4] = verts[i2 * VERTEXSIZE + 3];
+    uvs[i * 6 + 5] = verts[i2 * VERTEXSIZE + 4];
+
+    // lightmap UVs (ls, lt) at offsets 5, 6
+    lmUvs[i * 6 + 0] = verts[i0 * VERTEXSIZE + 5];
+    lmUvs[i * 6 + 1] = verts[i0 * VERTEXSIZE + 6];
+
+    lmUvs[i * 6 + 2] = verts[i1 * VERTEXSIZE + 5];
+    lmUvs[i * 6 + 3] = verts[i1 * VERTEXSIZE + 6];
+
+    lmUvs[i * 6 + 4] = verts[i2 * VERTEXSIZE + 5];
+    lmUvs[i * 6 + 5] = verts[i2 * VERTEXSIZE + 6];
+  }
+}
+
+/**
+ * The surface's four style bytes, for count vertices from first of a lmStyles
+ * attribute: 255 from the first 255 on.
+ */
+export function rFillLightStyles(
+  surf: MSurface,
+  out: Numbers,
+  first: number,
+  count: number,
+): void {
+  let end = false;
+  for (let k = 0; k < MAXLIGHTMAPS; k++) {
+    const style: number = end ? 255 : surf.styles[k];
+    end = style === 255;
+    for (let v = first; v < first + count; v++) out[v * 4 + k] = style;
+  }
+}
+
+// CONTENTS_SOLID: rBuildWorldMeshes listed no surface of a solid leaf
+const CONTENTS_SOLID = -2;
+
+/**
+ * The WorldDesc of a loaded map's world model, after buildSurfaceDisplayList
+ * and glCreateSurfaceLightmap have run on its surfaces. Every surface has a
+ * row; one the world batches don't draw (sky, liquid, no texture, no polygon
+ * or fewer than 3 vertices) has no vertices. Allocates, once a map.
+ */
+export function worldDescBuild(model: Model): WorldDesc {
+  const surfaces = model.surfaces!; // a loaded map has surfaces
+  const numSurfaces = model.numsurfaces;
+  const firstVertex = new Int32Array(numSurfaces);
+  const vertexCount = new Int32Array(numSurfaces);
+  const lmPage = new Int32Array(numSurfaces);
+  const flags = new Uint8Array(numSurfaces);
+  const order = new Float64Array(numSurfaces).fill(-1);
+
+  // the order: the first leaf, in leaf order, that lists the surface
+  const indexOf = new Map<MSurface, number>();
+  for (let k = 0; k < numSurfaces; k++) indexOf.set(surfaces[k], k);
+  const leafs = model.leafs;
+  for (let l = 1; leafs !== null && l <= model.numleafs; l++) {
+    const leaf: MLeaf | undefined = leafs[l];
+    if (leaf === undefined || leaf === null) continue;
+    if (leaf.contents === CONTENTS_SOLID) continue;
+    const marks = leaf.firstmarksurface;
+    if (marks === 0) continue; // none (loadLeafs)
+    for (let j = 0; j < leaf.nummarksurfaces; j++) {
+      const surf = marks[j];
+      if (surf === null || surf === undefined) continue;
+      const k = indexOf.get(surf);
+      if (k !== undefined && order[k] < 0) order[k] = l * 16777216 + k;
+    }
+  }
+
+  // the vertices: drawGLPoly's triangle list of each solid surface
+  let numVerts = 0;
+  for (let k = 0; k < numSurfaces; k++) {
+    const surf = surfaces[k];
+    firstVertex[k] = numVerts;
+    if (surf === null || surf === undefined) {
+      lmPage[k] = -1;
+      continue;
+    }
+    lmPage[k] = surf.lightmaptexturenum;
+    let f = 0;
+    if ((surf.flags & SURF_DRAWSKY) !== 0) f |= WORLD_SURF_SKY;
+    if ((surf.flags & SURF_DRAWTURB) !== 0) f |= WORLD_SURF_WATER;
+    if ((surf.flags & SURF_UNDERWATER) !== 0) f |= WORLD_SURF_UNDERWATER;
+    flags[k] = f;
+    if ((f & (WORLD_SURF_SKY | WORLD_SURF_WATER)) !== 0) continue;
+    const p = surf.polys;
+    if (p === null || p.numverts < 3) continue; // drawGLPoly draws nothing
+    const info = surf.texinfo;
+    if (info === null || info === undefined || info.texture === null) continue;
+    vertexCount[k] = (p.numverts - 2) * 3;
+    numVerts += vertexCount[k];
+  }
+
+  const position = new Float32Array(numVerts * 3);
+  const normal = new Float32Array(numVerts * 3);
+  const uv = new Float32Array(numVerts * 2);
+  const lmUv = new Float32Array(numVerts * 2);
+  const lmStyles = new Uint8Array(numVerts * 4);
+  for (let k = 0; k < numSurfaces; k++) {
+    const count = vertexCount[k];
+    if (count === 0) continue;
+    const surf = surfaces[k];
+    const v = firstVertex[k];
+    const n = surfacePlaneNormal(surf);
+    rFillPolyArrays(
+      surf.polys!, // counted above
+      n !== null ? n[0] : 0,
+      n !== null ? n[1] : 0,
+      n !== null ? n[2] : 1,
+      position.subarray(v * 3),
+      normal.subarray(v * 3),
+      uv.subarray(v * 2),
+      lmUv.subarray(v * 2),
+    );
+    rFillLightStyles(surf, lmStyles, v, count);
+  }
+
+  return {
+    numVerts,
+    numSurfaces,
+    position,
+    normal,
+    uv,
+    lmUv,
+    lmStyles,
+    firstVertex,
+    vertexCount,
+    lmPage,
+    flags,
+    order,
+  };
+}
+
+// surfacePlaneNormal scratch (read before the next call)
+const _planeNormal = new Float32Array(3);
+
+/**
+ * The flat-shading normal drawGLPoly takes for surf: its plane's normal,
+ * flipped for SURF_PLANEBACK (the surface faces away from the plane), or
+ * null without a plane.
+ */
+function surfacePlaneNormal(surf: MSurface): ArrayLike<number> | null {
+  const plane = surf.plane;
+  if (plane === null || plane === undefined) return null;
+  const pn = plane.normal;
+  if ((surf.flags & SURF_PLANEBACK) === 0) return pn;
+  _planeNormal[0] = -pn[0];
+  _planeNormal[1] = -pn[1];
+  _planeNormal[2] = -pn[2];
+  return _planeNormal;
+}

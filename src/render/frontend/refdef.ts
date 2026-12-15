@@ -11,6 +11,16 @@ export const MAXCLIPPLANES = 11;
 export const TOP_RANGE = 16; // soldier uniform colors
 export const BOTTOM_RANGE = 96;
 
+/**
+ * buildSurfaceDisplayList keeps colinear points (frontend/world_desc.ts);
+ * startup.ts registers it.
+ */
+export const gl_keeptjunctions: CvarDesc = {
+  name: "gl_keeptjunctions",
+  string: "0",
+  value: 0,
+};
+
 // Deliberate deviation, from QuakeSpasm/Ironwail (gl_rmain.c): not in id's
 // Quake. Plain objects, as definitions.ts's cvars are, so importers in an import
 // cycle never meet a class in its TDZ; scene_passes.ts rInit registers them.

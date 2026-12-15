@@ -42,6 +42,8 @@ export {
 } from "./frontend/refdef.ts";
 // and these the player skins (render/frontend/player_skin.ts)
 export { gl_max_size, gl_nocolors, gl_playermip } from "./frontend/refdef.ts";
+// and this the world's polygons (render/frontend/world_desc.ts)
+export { gl_keeptjunctions } from "./frontend/refdef.ts";
 
 // RENDERER-SIDE SHAPES
 //
@@ -255,11 +257,6 @@ export const gl_polyblend: CvarDesc = {
   string: "1",
   value: 1,
   flags: URL_SAFE,
-};
-export const gl_keeptjunctions: CvarDesc = {
-  name: "gl_keeptjunctions",
-  string: "0",
-  value: 0,
 };
 export const gl_reporttjunctions: CvarDesc = {
   name: "gl_reporttjunctions",

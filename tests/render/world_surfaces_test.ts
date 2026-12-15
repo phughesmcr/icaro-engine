@@ -19,6 +19,15 @@ const gl_surf_anim = await import("../../src/render/surface_anim.ts");
 const gl_surf_polys = await import("../../src/render/surface_polys.ts");
 const gl_water = await import("../../src/render/water.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
+const { worldDescBuild } = await import(
+  "../../src/render/frontend/world_desc.ts"
+);
+/** rWorldSurfaceGeometry of a lone surface, through the front-end's WorldDesc. */
+function surfaceGeometry(surf) {
+  surf.texinfo ??= { texture: {} };
+  const model = { numsurfaces: 1, surfaces: [surf], numleafs: 0, leafs: null };
+  return gl_world_meshes.rWorldSurfaceGeometry(worldDescBuild(model), 0);
+}
 
 const glquake = await import("../../src/render/definitions.ts");
 const { cl } = await import("../../src/client/session.ts");
@@ -806,7 +815,7 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
     const surf = { flags, polys: p, plane, styles };
     const flipped = flags !== 0 ? [-pn[0], -pn[1], -pn[2]] : pn;
     const want = gl_surf_polys.drawGLPoly(p, flipped);
-    const got = gl_world_meshes.rWorldSurfaceGeometry({ surf: surf });
+    const got = surfaceGeometry(surf);
     for (const name of ["position", "normal", "uv", "uv1"]) {
       const a = got.getAttribute(name).array;
       const b = want.getAttribute(name).array;
@@ -823,13 +832,9 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
     }
   }
 
-  const noPlane = gl_world_meshes.rWorldSurfaceGeometry({
-    surf: { flags: 0, polys: p, plane: null, styles },
-  });
+  const noPlane = surfaceGeometry({ flags: 0, polys: p, plane: null, styles });
   assertEqual(noPlane.getAttribute("normal").array[2], 1, "default normal z");
-  const again = gl_world_meshes.rWorldSurfaceGeometry({
-    surf: { flags: 0, polys: p, plane, styles },
-  });
+  const again = surfaceGeometry({ flags: 0, polys: p, plane, styles });
   assertEqual(again, noPlane, "one scratch geometry per triangle count");
 });
 
@@ -920,24 +925,30 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
     plane: plane,
     texinfo: { texture: texture },
     lightmaptexturenum: 3,
+    styles: new Uint8Array([0, 255, 255, 255]),
   });
   const dry = makeSurf(0);
   const wet = makeSurf(mod_types.SURF_UNDERWATER);
   const wet2 = makeSurf(mod_types.SURF_UNDERWATER);
-  const leaf = { contents: -3 };
+  const leaf = {
+    contents: -3,
+    firstmarksurface: [dry, wet, wet2],
+    nummarksurfaces: 3,
+  };
   const worldmodel = {
     firstmodelsurface: 0,
     nummodelsurfaces: 3,
     numsurfaces: 3,
     surfaces: [dry, wet, wet2],
+    numleafs: 1,
+    leafs: [null, leaf],
   };
-  const surfaceToLeaves = new Map([[dry, [leaf]], [wet, [leaf]], [wet2, [
-    leaf,
-  ]]]);
 
   const groups = [
-    ...gl_world_meshes.rCollectWorldBatchGroups(worldmodel, surfaceToLeaves)
-      .values(),
+    ...gl_world_meshes.rCollectWorldBatchGroups(
+      worldmodel,
+      worldDescBuild(worldmodel),
+    ).values(),
   ];
   assertEqual(
     groups.length,
