@@ -758,9 +758,10 @@ is [below](#depends-on-stage-4).
    `input_timelength` as written while the progs leaves it, so a function of
    only #347 lands where the pmove step does (`player_test.ts`). The solid
    touches of a step are kept before its link, as a trigger's touch may run
-   #347 on another edict. Left for later: the client builtin's write-back of
-   `teleport_time`, `groundentity` and the ladder, and one physent build for
-   both (stage 4 PR 12).
+   #347 on another edict. The client builtin's write-back of `teleport_time`,
+   `groundentity` and the ladder followed in a PR of its own. Left for later:
+   one physent build for both (QSS's `World_AddEntsToPmove`), which puts the
+   program's own solids in the client's way.
 8. **Move the demo readers to `client/demo/`** (mechanical: a move only, while
    no other PR touches `src/`). Same test outcomes, count and bench checksums.
    The three readers are built in `demo/readers.ts`'s `clDemoReaders`, which
