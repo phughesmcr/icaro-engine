@@ -1570,11 +1570,13 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
     assertEqual(used.slice(0, 2).join(), "1,1", "the draw marks its pages");
 
     gl_brush.rReleaseBrushCache(brushCache(a));
-    const material = () => brushCache(b).brushGroup.children[0].material;
-    const first = material();
+    const shown = () =>
+      brushCache(b).brushGroup.children[0].material.userData.quakeWorld
+        .diffuseTexNode.value.id;
+    assertEqual(shown(), 880101, "frame 0 shows the texture itself");
     b.frame = 1; // rebuilds b's group
     drawBrush(b, brushCache(b));
-    assertEqual(material() !== first, true, "frame 1 shows the alternate");
+    assertEqual(shown(), 880102, "frame 1 its alternate");
     assertEqual(meshesOf(b)[0], shared[0], "b's new group shares it too");
     assertEqual(disposed.join(), "0,0", "an entity's release keeps it");
 
