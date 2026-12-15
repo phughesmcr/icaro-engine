@@ -502,6 +502,9 @@ it("notes a brush entity's sky, the view's alone", () => {
   frame.visedicts[0] = entity(brushModel, [64, 62, 24]);
   draw();
   assertEquals(skyroomPass.visible, true, "the view's");
+  frame.visedicts[1] = entity(brushModel, [-9000, 0, 0]);
+  draw();
+  assertEquals(skyroomPass.visible, true, "not the last one's to say");
   frame.visedicts[0].origin.set([130, 217, 300]);
   draw();
   assertEquals(skyroomPass.visible, false, "the skyroom's");
