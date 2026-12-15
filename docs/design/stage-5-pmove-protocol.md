@@ -356,7 +356,8 @@ commands of a message (`1641-1657`).
 - **Jump held on the client.** The QW path stores `cmd.buttons`
   (`prediction.ts:1717`, `clPredictUsercmdStep`); it must store `pmove.oldbuttons`, as the server does.
 - **`maxvelocity`.** The same clamp and NaN check as `svCheckVelocity`,
-  including after jump and water jump.
+  including after jump and water jump. Both run `clampVelocity`
+  (`sim/check_velocity.ts`), pmove's on the movevars.
 - **Teleporter lock.** NetQuake ignores backward movement while
   `sv.time < teleport_time` (`WinQuake/sv_user.c` `SV_AirMove`,
   `player.ts:509`, `svAirMove`). `playerMove` does the same outside water and ladders while

@@ -1409,6 +1409,39 @@ Deno.test("sv_gameplayfix_maxvelocitylength clamps the velocity vector, not each
   }
 });
 
+Deno.test("svCheckVelocity clears each NaN and names it, velocity before origin per axis", () => {
+  const ent = new Edict(1, 106);
+  const printed = [];
+  conSetPrintFunctions(
+    (fmt) => printed.push(String(fmt).split(" on ")[0]),
+    null,
+  );
+  try {
+    ent.v.velocity.set([10, 0, NaN]);
+    ent.v.origin.set([NaN, 5, 0]);
+    svCheckVelocity(ent);
+    assertEqual(
+      printed.join(","),
+      "Got a NaN origin,Got a NaN velocity",
+      "the prints",
+    );
+    assertEqual(ent.v.velocity[2], 0, "velocity cleared");
+    assertEqual(ent.v.origin[0], 0, "origin cleared");
+    assertEqual(ent.v.velocity[0], 10, "the rest kept");
+    printed.length = 0;
+    ent.v.velocity.set([NaN, NaN, 0]);
+    ent.v.origin.set([NaN, 0, 0]);
+    svCheckVelocity(ent);
+    assertEqual(
+      printed.join(","),
+      "Got a NaN velocity,Got a NaN origin,Got a NaN velocity",
+      "x's velocity, x's origin, then y's velocity",
+    );
+  } finally {
+    conSetPrintFunctions(null, null);
+  }
+});
+
 Deno.test("sv_gameplayfix_entityground grounds a player on a monster or box, not only on a SOLID_BSP", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);
