@@ -13,19 +13,15 @@
 
 import * as THREE from "three";
 import type { SkelMeshDesc } from "../platform/ports/scene_port.ts";
-import { modelState } from "../sim/model/model_state.ts";
 import { BONE_TEXTURE_WIDTH } from "./materials.ts";
 import { rState } from "./render_state.ts";
-import type { RenderAliasHeader } from "./definitions.ts";
 import {
   type AliasPoseTemplate,
   rAliasMeshAdd,
   rIndexAttr,
   rMesh,
 } from "./mesh_handles.ts";
-import { md5SkinPose } from "./frontend/md5_mesh.ts";
-import { rTextureAdd } from "./texture_handles.ts";
-import { asQuakeTexture } from "./definitions.ts";
+import { md5SkinPose } from "./shared/skel_pose.ts";
 
 /**
  * What a skeletal model is drawn from: shared by every entity drawing it.
@@ -75,8 +71,8 @@ export function glSkelBoneTexture(posedata: Float32Array): THREE.DataTexture {
  * SceneResources.createAliasMesh for a skeletal model: its template (the bind
  * pose's attributes and the bone texture of every pose), made as the model
  * loads and shared by every entity drawing it, and the streams a pose's
- * template is skinned from. The bone texture is a texture handle of the
- * loading model, so it is freed with the model, as its skins are.
+ * template is skinned from. The bone texture is the mesh's, freed with it
+ * (rMeshDispose).
  */
 export function glSkelCreateMesh(desc: SkelMeshDesc): number {
   const indexAttr = rIndexAttr(desc.numVerts, desc.indices);
@@ -95,16 +91,12 @@ export function glSkelCreateMesh(desc: SkelMeshDesc): number {
     numjoints: desc.numJoints,
     numposes: desc.numPoses,
   };
-  const loadmodel = modelState.loadmodel;
-  if (loadmodel !== null) {
-    loadmodel._textures.add(rTextureAdd(asQuakeTexture(template.boneTexture)));
-  }
-
   return rAliasMeshAdd({
     mdl: null,
     poses: new Map(),
     indexAttr,
     uvAttr,
+    materials: new Map(),
     skel: template,
     skin: {
       numverts: desc.numVerts,
@@ -121,25 +113,16 @@ export function glSkelCreateMesh(desc: SkelMeshDesc): number {
 }
 
 /**
- * The template of an alias header with a skeletal model, made with its mesh;
- * null for a header with no mesh, or an .mdl's.
- */
-export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate | null {
-  const mesh = rMesh(hdr.mesh);
-  return mesh === null ? null : mesh.skel;
-}
-
-/**
  * glDrawAliasFrame (mesh.ts) for a skeletal model: the template of one pose,
  * skinned on the CPU from the mesh's streams the first time the pose is drawn
  * and cached, so drawing allocates nothing. Every pose shares the uvs and the
  * index. The shadow (glDrawAliasShadow) draws from it.
  */
 export function glDrawSkelFrame(
-  hdr: RenderAliasHeader,
+  handle: number,
   posenum: number,
 ): AliasPoseTemplate | null {
-  const mesh = rMesh(hdr.mesh); // createAliasMesh gave it
+  const mesh = rMesh(handle);
   if (mesh === null || mesh.skin === null) return null;
   const skin = mesh.skin;
   if (posenum < 0 || posenum >= mesh.skel!.numposes) return null;

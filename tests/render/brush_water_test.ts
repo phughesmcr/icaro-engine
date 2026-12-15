@@ -112,7 +112,7 @@ function makeEntity(model, x = 0) {
 function draw(entity) {
   const cache = brushCache(entity);
   drawBrush(entity, cache);
-  rEntAlphaApply(entity, cache);
+  rEntAlphaApply(entity.alpha, cache);
 }
 
 function liquidMeshes(entity) {

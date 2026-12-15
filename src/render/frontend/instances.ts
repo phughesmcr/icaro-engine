@@ -4,13 +4,14 @@
 // drawn; they decide which entities are drawn, cull and light the brush
 // entities (brush_entity.ts), work out the alias lerp and the sprite frame
 // and axes, give each entity its render key, and write one row per entity.
-// alias_light.ts then lights the alias rows. The backend draws the rows. Until
-// the skins and alpha move, it also reads the row's entity (instanceEntity) for those.
+// alias_light.ts then lights the alias rows. The backend draws the rows, and
+// reads nothing of their entities.
 
 import {
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
+  INSTANCE_DOUBLESIZE,
   INSTANCE_GUN,
   INSTANCE_HOLEY,
   INSTANCE_MIRROR_ONLY,
@@ -466,22 +467,23 @@ export function instanceOwners(): readonly Entity[] {
   return _owners;
 }
 
-// The entity of each row of the table last filled, for what the backend
-// still reads from it (skins, lighting, alpha, brush surfaces)
+// The entity of each row of the table last filled, for alias_light.ts
 const _rowEntity: (Entity | null)[] = new Array(INSTANCE_CAPACITY).fill(null);
 
 /**
  * A new map: every key is zeroed and numbering starts again at 1. Static
  * entities keep their identity across maps, so their keys must go too. The
- * rows' entities are let go, so the last map's entities aren't kept alive.
+ * rows' entities and the poses in `t` are let go, so the last map's entities
+ * aren't kept alive.
  */
-export function instancesNewMap(): void {
+export function instancesNewMap(t: InstanceTable): void {
   for (let i = 0; i < _owners.length; i++) {
     _owners[i].renderKey = 0;
   }
   _owners.length = 0;
   _nextKey = 1;
   _rowEntity.fill(null);
+  t.bones.fill(null);
 }
 
 // ---------------------------------------------------------------------------
@@ -513,6 +515,9 @@ function beginRow(
   t.label[row] = e._entityIndex !== undefined ? e._entityIndex : 0;
   t.mesh[row] = -1;
   t.skin[row] = -1;
+  t.modelSkin[row] = -1;
+  t.modelSkinFirst[row] = -1;
+  t.skinImage[row] = "";
   t.firstSurface[row] = 0;
   t.surfaceCount[row] = 0;
   t.scale[row] = entScaleDecode(e.scale);
@@ -521,6 +526,8 @@ function beginRow(
   t.pose1[row] = 0;
   t.pose2[row] = 0;
   t.blend[row] = 1;
+  t.bones[row] = null;
+  t.originZ[row] = 0;
   t.shadedots[row] = -1; // aliasLightFill lights it
   return row;
 }
@@ -529,6 +536,30 @@ function writeVec3(out: Float32Array, row: number, v: ArrayLike<number>) {
   out[row * 3] = v[0];
   out[row * 3 + 1] = v[1];
   out[row * 3 + 2] = v[2];
+}
+
+/**
+ * Writes the model's own skin for skin `skinnum` of `hdr` at `time` (cl.time):
+ * a skin group cycles through its frames 0 to 3 every 0.1 seconds. A skinnum
+ * the header has no slot for shows its first skin. A frame with no texture is
+ * -1, and the backend shows the skin's first frame for it.
+ * @see WinQuake/gl_rmain.c R_DrawAliasModel
+ */
+export function instanceModelSkin(
+  t: InstanceTable,
+  row: number,
+  hdr: AliasHdr,
+  skinnum: number,
+  time: number,
+): void {
+  // C: anim = (int)(cl.time*10) & 3
+  const anim = Math.floor(time * 10) & 3;
+  const skins = hdr.glTextureNum;
+  let frames: number[] | undefined = skins[skinnum];
+  if (frames === undefined) frames = skins[0];
+  if (frames === undefined) return; // no skins: beginRow wrote -1
+  t.modelSkin[row] = frames[anim];
+  t.modelSkinFirst[row] = frames[0];
 }
 
 /**
@@ -579,6 +610,7 @@ export function instancesWriteAlias(
 
   if (gun) flags |= INSTANCE_GUN;
   if ((e.model!.flags & MF_HOLEY) !== 0) flags |= INSTANCE_HOLEY;
+  if (e.model!.doublesize) flags |= INSTANCE_DOUBLESIZE;
   // r_shadows; aliasSetupFrame has refreshed MOD_NOSHADOW
   if (
     r_shadows.value !== 0 && (e.model!.flags & MOD_NOSHADOW) === 0 && !gun
@@ -592,6 +624,10 @@ export function instancesWriteAlias(
     flags,
   );
   t.mesh[row] = hdr.mesh;
+  instanceModelSkin(t, row, hdr, e.skinnum, time);
+  if (e.customSkin !== null) t.skinImage[row] = e.customSkin.image;
+  t.bones[row] = e.skelBones;
+  t.originZ[row] = e.origin[2];
   writeVec3(t.origin, row, _lerp.origin);
   writeVec3(t.angles, row, _lerp.angles);
   t.pose1[row] = _lerp.pose1;

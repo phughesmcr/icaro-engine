@@ -33,7 +33,6 @@ import {
   entAlphaDecode,
 } from "../sim/limits.ts";
 import { glRegisterCullMaterial } from "./definitions.ts";
-import type { RenderEntity } from "./definitions.ts";
 import type { DrawCache } from "./draw_cache.ts";
 
 /**
@@ -103,13 +102,12 @@ function _alphaClone(
 
 /**
  * Called once per drawn brush entity, after brush_draw.ts rDrawBrushModel,
- * with its render key's record.
+ * with its row's alpha byte and its render key's record.
  */
-export function rEntAlphaApply(e: RenderEntity, cache: DrawCache): void {
+export function rEntAlphaApply(alpha: number, cache: DrawCache): void {
   const group = cache.brushGroup;
   if (group === null) return;
 
-  const alpha = e.alpha;
   const blended = alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE;
 
   // opaque and never blended: nothing to do (the common case)
@@ -172,14 +170,13 @@ function _syncClone(clone: AlphaMaterial, base: AlphaMaterial): void {
 /**
  * Called once per drawn alias entity (the view model included), after
  * mesh.ts rDrawAliasModel has set the mesh's material for this frame, with
- * its render key's record.
+ * its row's alpha byte and its render key's record.
  */
 export function rEntAlphaApplyMesh(
-  e: RenderEntity,
+  alpha: number,
   mesh: AlphaMesh,
   cache: DrawCache,
 ): void {
-  const alpha = e.alpha;
   const blended = alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE;
 
   // opaque and never blended: nothing to do (the common case)

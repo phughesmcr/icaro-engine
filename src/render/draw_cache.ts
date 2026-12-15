@@ -10,7 +10,6 @@
 // array.
 
 import type * as THREE from "three";
-import type { AliasHdr } from "../sim/model/types.ts";
 import type { AliasMaterial } from "./materials.ts";
 import type {
   BrushAnimSurface,
@@ -27,8 +26,8 @@ export class DrawCache {
     | QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>
     | null = null;
   aliasGeo: THREE.BufferGeometry | null = null;
-  /** The header and poses aliasGeo holds; -1 before the first draw */
-  aliasPaliashdr: AliasHdr | null = null;
+  /** The mesh handle and poses aliasGeo holds; -1 before the first draw */
+  aliasMeshHandle = -1;
   aliasPosenum = -1;
   aliasPose1 = -1;
   aliasLerpMaterial: AliasMaterial | null = null;

@@ -40,8 +40,8 @@ Deno.test("drawCache makes one record per key, from key 1", () => {
 Deno.test("a DrawCache starts empty", () => {
   const c = new DrawCache();
   assertEquals(
-    [c.aliasMesh, c.aliasGeo, c.aliasPaliashdr, c.aliasLerpMaterial],
-    [null, null, null, null],
+    [c.aliasMesh, c.aliasGeo, c.aliasMeshHandle, c.aliasLerpMaterial],
+    [null, null, -1, null],
   );
   assertEquals(
     [c.playerMaterial, c.playerSkinTexture, c.viewmodelMaterials, c.spriteMesh],

@@ -14,7 +14,6 @@
  */
 import * as THREE from "three";
 import { conPrintf } from "../console/print.ts";
-import type { EntityCustomSkin } from "../sim/entity_types.ts";
 import { imageFindExternal, imageLoadExternal } from "../fs/image.ts";
 import { comFileExists } from "../fs/game_files.ts";
 import {
@@ -94,11 +93,11 @@ function startLoad(name: string): Loaded {
 }
 
 /**
- * The image `skin` makes an entity wear in place of its row's skin, or null
- * for the row's own: no image, or not loaded (yet).
+ * The image `name` (the row's `skinImage`) an entity wears in place of its
+ * row's skin, or null for the row's own: no image, or not loaded (yet).
  */
-export function rCustomSkinImage(skin: EntityCustomSkin): QuakeTexture | null {
-  if (skin.image === "") return null;
-  const entry = images.get(skin.image) ?? startLoad(skin.image);
+export function rCustomSkinImage(name: string): QuakeTexture | null {
+  if (name === "") return null;
+  const entry = images.get(name) ?? startLoad(name);
   return entry.texture;
 }

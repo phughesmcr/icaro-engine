@@ -13,11 +13,7 @@ import {
   glTexFilter,
 } from "./shared/texture_filter.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
-import type { Entity } from "../sim/entity_types.ts";
-import type { AliasHdr } from "../sim/model/types.ts";
 import type { BrushSkyFace } from "./brush_meshes.ts";
-import type { AliasMaterial } from "./materials.ts";
-import type { MD5Model } from "./frontend/md5_mesh.ts";
 import type { Node } from "three/webgpu";
 import { gl_max_size } from "./shared/cvars.ts";
 export {
@@ -76,19 +72,6 @@ export type QuakeTexture = THREE.Texture & {
 export function asQuakeTexture(texture: THREE.Texture): QuakeTexture {
   return texture as QuakeTexture;
 }
-
-/**
- * An alias header as the renderer sees it: md5 is the MD5 replacement mesh
- * md5_mesh.ts hangs on an .md5mesh header, and _materialCache the materials
- * per skin mesh.ts makes. The GPU data is behind the header's mesh handle
- * (mesh_handles.ts).
- */
-export type RenderAliasHeader = AliasHdr & {
-  md5?: MD5Model | null;
-  _materialCache?:
-    | Map<QuakeTexture | null, (AliasMaterial | null)[]>
-    | null;
-};
 
 /**
  * A scene with three's WebGPU fog node (Renderer reads scene.fogNode; the
@@ -152,9 +135,6 @@ export interface BrushSky {
   /** The origin, quaternion and scale the faces were last moved by. */
   pose: Float64Array;
 }
-
-/** The Entity the renderer draws. */
-export type RenderEntity = Entity;
 
 // GL DEFINITIONS AND STATE
 

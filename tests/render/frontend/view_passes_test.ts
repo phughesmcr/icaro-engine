@@ -360,7 +360,7 @@ function tearDown(): void {
   dlightState.dlightFrameCount = 0;
   r_enhancedmodels.value = OLD_ENHANCED;
   rClearParticles();
-  instancesNewMap();
+  instancesNewMap(newInstanceTable(1));
 }
 
 /** The kind of each row of the instance table. */

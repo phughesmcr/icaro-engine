@@ -211,7 +211,8 @@ export interface SceneResources {
   today.
 - **Disposal**: `disposeTexture` at model clear. `disposeMesh` has no caller
   yet: model clear keeps alias models (their meshes live as long as the
-  page), so it is there for a later unload of a model. `clearWorld`
+  page), so it is there for a later unload of a model; it frees a skeletal
+  model's bone texture with the mesh. `clearWorld`
   on leaving a map, which also empties the backend's per-instance cache;
   `Scene.dispose` frees everything left. `Renderer.shutdown` is a no-op today
   (`renderer.ts:157-160`), so this adds a call and no pixels.
@@ -351,18 +352,15 @@ valid until the next fill, which `readViewBuffers` relies on.
 | `lightmaps`  | dirty rectangle (4 ints) and dirty plane bits per page                                      | page count, sized at `loadWorld`           | when a dlight or a stain changes |
 | `styles`     | light style values, `Int32Array`                                                            | 256 (`dLightStyleValue`, `definitions.ts:191`) | once a view                      |
 | `instances`  | see below; `count`                                                                          | `MAX_VISEDICTS` + 2 (weapon, mirror body)  | every pass                       |
-| `bones`      | 12 floats per joint, for poses a client program built                                       | 8192 joints                                | every pass                       |
 | `coronas`    | origin, radius, colour; `count`                                                             | `MAX_DLIGHTS`                              | every pass                       |
 | `polys`      | today's `ScenePolyList`: `pos`, `uv`, `color`, runs of page, blend, two-sided, start, count | 16384 verts, 64 runs                       | by the client program's builtins |
 | `particles`  | `ParticlePools`: legacy position and colour                                                 | the particle limit                         | by `fx.step` (see Particles)     |
 | `lines`      | debug box segments and colours; `count`                                                     | grows only when a debug view needs it      | while `r_showbboxes` is on       |
 
-The `bones` pool is new: today each entity owns its matrices
-(`Entity.skelBones`). It holds 8192 joints (98304 floats, 384 KiB): 8 poses of
-`SKEL_MAX_JOINTS` (1024), or 64 of 128 joints. Each fill hands out
-`boneOffset`, a float offset, from the start of the pool; a pose that does not
-fit warns once and draws from the mesh's poses (`boneOffset` -1). That is a new
-limit players can see: past it, a program-posed model draws unposed.
+A pose a client program built is in its row's `bones` column, as the entity's own
+array of matrices (12 floats per joint, `Entity.skelBones`). The pool planned here,
+8192 joints with an offset in each row, was not built: it would copy every pose
+once more and, past its limit, draw a program-posed model unposed.
 
 ```ts
 /** Arrays without readonly are reallocated at loadWorld (lines: on growth). */
@@ -378,7 +376,6 @@ export interface SceneTables {
   lightmapDirty: Uint8Array; // plane bits per page (built: lightmaps.dirty)
   readonly styles: Int32Array; // 256
   readonly instances: InstanceTable;
-  readonly bones: Float32Array;
   readonly coronas: CoronaList;
   readonly polys: ScenePolyList; // src/render/frontend/scene_poly.ts
   readonly particles: ParticlePools;
@@ -414,7 +411,10 @@ export interface InstanceTable {
   readonly key: Int32Array; // stable cache id, from 1
   readonly label: Int32Array; // cl.entities index for readViewBuffers, 0 none
   readonly mesh: Int32Array;
-  readonly skin: Int32Array;
+  readonly skin: Int32Array; // a sprite's texture, or a coloured skin, or -1
+  readonly modelSkin: Int32Array; // alias: the model's skin, its frame now
+  readonly modelSkinFirst: Int32Array; // and its first frame, or -1
+  readonly skinImage: string[]; // a program's image, "" none
   readonly firstSurface: Int32Array; // brush
   readonly surfaceCount: Int32Array; // brush
   readonly origin: Float32Array; // 3 per row
@@ -424,7 +424,8 @@ export interface InstanceTable {
   readonly pose1: Int32Array;
   readonly pose2: Int32Array;
   readonly blend: Float64Array; // the shadow lerps on the CPU in doubles
-  readonly boneOffset: Int32Array; // into bones, -1 to use the mesh's poses
+  readonly bones: (Float32Array | null)[]; // a program's pose, null to use the mesh's
+  readonly originZ: Float32Array; // the entity's own, for the shadow's height
   readonly light: Float32Array; // rgb per row
   readonly shadeVector: Float32Array; // 3 per row
   readonly shadowSpot: Float32Array; // 3 per row
@@ -454,9 +455,11 @@ to a handle per player, model header and skin (a player's `.mdl`, its MD5 and
 a corpse's head each need their own; at most eight a player), which new
 colours rebuild with `replaceTexture` when next drawn. A CSQC program's
 coloured skins are a handle per header, skin and colours. The alias row's
-`skin` column holds the handle, -1 for the model's own skin; a program's
-replacement image stays in the backend (`csqc_skin.ts`) and covers the row's
-skin once loaded. Done in PR 4b, second part.
+`skin` column holds the handle, -1 for the model's own skin, which `modelSkin`
+and `modelSkinFirst` name. A program's replacement image is loaded by the backend
+(`csqc_skin.ts`) from the path in `skinImage`, and covers the row's skin once
+loaded. Done in PR 4b, second part; the last three columns came with the rows
+(see Third, below).
 
 **The entity cache.** The backend keeps its meshes and materials in an array
 indexed by `key`, instead of on `Entity`. The front-end assigns
@@ -480,8 +483,8 @@ program's `RF_VIEWMODEL` entities'. A sprite with `SPR_ORIENTED` gets the decal
 flag, which picks its material. `blend` is a `Float64Array`, not a
 `Float32Array`, so the shadow's CPU lerp is the same as before. PR 4a writes
 the columns the backend reads so far: `skin` is the sprite frame's texture,
-and `light`, `shadeVector`, `shadowSpot`, `boneOffset` and `alpha` come with
-the skins, lighting and bones.
+and `light`, `shadeVector`, `shadowSpot`, `bones` and `alpha` came later, with
+the lighting and the rows.
 
 ### Passes and multiple views
 
@@ -671,6 +674,18 @@ world's shader takes of the lightmaps, filled with the stains just before each
 `draw`) and `unlitMap` (software emulation's table, written with `signon`). The
 front-end prints `r_pos`, after the view. The mirror finds the gun by
 `INSTANCE_GUN`.
+
+Fourth, the rows: the backend draws an entity from its row and its mesh handle, and
+no longer reads the client's `Entity` or a model's `AliasHdr`. The front-end picks
+the model's skin for the time (`modelSkin`, with `modelSkinFirst` for a frame with
+no texture and for the fullbright mask a coloured skin shows), and writes
+`skinImage`, `bones`, `originZ` (the shadow's height is from the entity's own
+origin, not the row's slid one) and `INSTANCE_DOUBLESIZE` (the model is one of the
+eyes; `gl_doubleeyes` stays the backend's). A model's materials and bone texture
+are its mesh record's. The CPU skinning, which the front-end's culling sphere and
+the backend's shadow share, is in `src/render/shared/skel_pose.ts`. Only
+`alias_light.ts`, in the front-end, still asks for a row's entity
+(`instanceEntity`).
 
 ### Where each effect lives
 
