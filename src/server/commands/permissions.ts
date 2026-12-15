@@ -1,21 +1,12 @@
 // Origin: WinQuake/host_cmd.c; WinQuake/host.c
 // Server. Who may run a cheat, and who is a guest.
 
-import { Cvar } from "../../console/cvar_registry.ts";
 import type { Client } from "../../server/state.ts";
 import { netIsLocalServerSocket } from "../../net/transports.ts";
 import { svClientPrintf } from "../../server/messages.ts";
 import { prGlobalStruct } from "../../vm/progs_state.ts";
 import type { CmdExecutionContext } from "../../console/cmd_state.ts";
-
-// Deliberate deviation from host_cmd.c, which trusts every client: it gates
-// god, notarget, fly, noclip, give and kick on deathmatch alone, and pause not
-// at all, because NetQuake assumed a LAN of friends. Anyone with an Icaro
-// room's link can join it, so a guest (hostClientIsGuest) can't kick or
-// pause, and gets the cheats only when the server sets sv_guestcheats 1. The
-// player at this machine (single-player, a room's host, the agent's headless
-// host) keeps id's powers. Not saved: every server starts with guests barred.
-export const sv_guestcheats = new Cvar("sv_guestcheats", "0");
+import { sv_guestcheats } from "../../sim/server_cvars.ts";
 
 /**
  * The client whose command is running. A command that came from a client

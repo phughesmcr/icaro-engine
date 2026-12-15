@@ -21,7 +21,6 @@
  */
 
 import { cvarRegisterVariable } from "../console/cvar.ts";
-import { Cvar } from "../console/cvar_registry.ts";
 import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import {
   CL_INTERP_RATIO_MAX,
@@ -33,9 +32,7 @@ import type { Edict } from "../vm/progs.ts";
 import { type Client, sv, svs } from "./state.ts";
 import { svMoveInto, svMoveLaggedInto } from "../sim/world.ts";
 import { MOVE_NOMONSTERS, type Trace } from "../sim/trace.ts";
-
-/** 0 turns lag compensation off */
-export const sv_antilag = new Cvar("sv_antilag", "1");
+import { sv_antilag } from "../sim/server_cvars.ts";
 
 /** A move's view time when it has none: nothing is rewound */
 export const ANTILAG_NONE = -1;
