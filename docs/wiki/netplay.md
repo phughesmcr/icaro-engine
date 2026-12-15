@@ -53,6 +53,7 @@ does. The transports, rooms and lobby have no reference.
 | Per-client `rate`, choke and a move flood limit | id | done | #624 |
 | `showpackets`, `showdrop`, netgraph and packet loss | id | done | #616, #1000; inbound only |
 | Guests can't act as the host; name, chat and color floods are limited | Icaro | done | #294, #322 |
+| A player the server kicked, or whose game it ended, isn't reconnected; only a lost connection is | Icaro | done | the client reads what came before the close first (`clSendMove`); a host that closes its tab sends no goodbye, so its guests still retry until the lobby says the room has gone. A kicked player can choose to join again |
 | Joiners that stall their handshake can't lock others out of a browser-hosted room | Icaro | done | #1002; past 8 the oldest is dropped, and a joiner with its channel open has 5 s to say hello |
 | Fake lag and loss, and a headless multi-client harness | Icaro | done | #597, #603 |
 

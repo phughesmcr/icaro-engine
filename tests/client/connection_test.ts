@@ -15,7 +15,9 @@ const {
   clClearState,
   clInit,
   clLerpPoint,
+  clReadFromServer,
   clRelinkEntities,
+  clSendCmd,
   clDisconnect,
 } = await import("../../src/client/connection.ts");
 await import("../support/client_calls.ts");
@@ -50,6 +52,13 @@ const { cvarFindVar, cvarRegisterVariable } = await import(
 const { PS_NOLERP, PS_BOX } = await import(
   "../../src/games/shared/protocol.ts"
 );
+const { clrCancel, clrConnected, clrInit, clrPhase } = await import(
+  "../../src/client/net/reconnect.ts"
+);
+const { clSetPrintHook } = await import(
+  "../../src/client/net/parse/svc.ts"
+);
+const { HostEndGame } = await import("../../src/util/host_error.ts");
 const view = await import("../../src/client/view/view.ts");
 const cl_frame = await import("../../src/client/frame.ts");
 const { clKeepaliveMessage } = await import(
@@ -599,7 +608,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
   }
 });
 
-const { ca_connected, ca_disconnected } = await import(
+const { ca_connected, ca_disconnected, SIGNONS } = await import(
   "../../src/host/client_port.ts"
 );
 
@@ -610,7 +619,7 @@ const { szAlloc, szClear, szWrite } = await import(
   "../../src/net/sizebuf.ts"
 );
 
-const { svc_nop, svc_time, svc_print, clc_nop } = await import(
+const { svc_disconnect, svc_nop, svc_time, svc_print, clc_nop } = await import(
   "../../src/games/shared/protocol.ts"
 );
 
@@ -651,8 +660,11 @@ Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {
 });
 
 // Runs fn connected to a fake net driver whose queue holds the given server
-// messages ({ reliable, bytes }). Returns what the client sent reliably.
-function withFakeServer(queue, fn) {
+// messages ({ reliable, bytes }). Returns what the client sent reliably. With
+// `closed`, the server has closed the connection after sending them: reads
+// return what is queued and then fail, and sends fail at once, as in the
+// browser transports.
+function withFakeServer(queue, fn, closed = false) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.netDrivers[FAKE_DRIVER];
   const restoreSockets = useSockets(1);
@@ -680,7 +692,7 @@ function withFakeServer(queue, fn) {
     initialized: true,
     qGetMessage(_sock) {
       if (queue.length === 0) {
-        return 0;
+        return closed ? -1 : 0;
       }
       const msg = queue.shift();
       szClear(net_framing.netMessage);
@@ -692,7 +704,7 @@ function withFakeServer(queue, fn) {
       return 1;
     },
     sendUnreliableMessage() {
-      return 1;
+      return closed ? -1 : 1;
     },
     close() {},
   };
@@ -702,6 +714,7 @@ function withFakeServer(queue, fn) {
     performance.now = () => 1e9;
 
     const sock = openSocket({ driver: FAKE_DRIVER, lastMessageTime: 1e9 });
+    if (closed) sock.driverdata = { connected: false, error: null };
 
     cls.state = ca_connected;
     cls.netcon = sock;
@@ -811,4 +824,61 @@ Deno.test("CL_Disconnect stops the music (QuakeSpasm CL_Disconnect)", () => {
   } finally {
     cls.state = state;
   }
+});
+
+// One client frame, sends before reads as in hostFrame, on a connection the
+// server has closed with `queue` still unread. Returns what the player is told
+// and what the automatic reconnect (reconnect.ts) is doing.
+function frameAfterClose(queue) {
+  const printed = [];
+  const saved = { signon: cls.signon, movemessages: cl.movemessages };
+  const unbind = TC_BindClientHost({ clDisconnect });
+  clrInit({
+    connect: () => Promise.resolve(false),
+    canReconnect: () => true,
+    isHidden: () => false,
+    print: () => {},
+    notify: () => {},
+    giveUp: () => {},
+    now: () => 0,
+    setTimer: () => 1,
+    clearTimer: () => {},
+  });
+  clSetPrintHook((str) => printed.push(str));
+  try {
+    withFakeServer(queue, () => {
+      clrConnected("rtc:ABCD2345");
+      cls.signon = SIGNONS;
+      cl.movemessages = 2; // clSendMove drops the first two
+      try {
+        clSendCmd();
+        if (cls.state === ca_connected) clReadFromServer();
+      } catch (e) {
+        if (!(e instanceof HostEndGame)) throw e;
+      }
+      assertEqual(cls.state, ca_disconnected, "disconnected");
+    }, true);
+    return { printed: printed.join(""), phase: clrPhase() };
+  } finally {
+    clrCancel();
+    clSetPrintHook(null);
+    unbind();
+    cls.signon = saved.signon;
+    cl.movemessages = saved.movemessages;
+  }
+}
+
+Deno.test("a kick still unread when the connection closes is read, and not retried", () => {
+  const text = new TextEncoder().encode("Kicked by host\n");
+  const kick = new Uint8Array([svc_print, ...text, 0, svc_disconnect]);
+  const { printed, phase } = frameAfterClose([{ reliable: true, bytes: kick }]);
+  assertEqual(printed, "Kicked by host\n", "the player sees the kick");
+  assertEqual(phase, "idle", "no reconnect");
+});
+
+Deno.test("a connection that closes without svc_disconnect is retried", () => {
+  assertEqual(frameAfterClose([]).phase, "waiting", "nothing unread");
+  const nop = new Uint8Array([svc_nop]);
+  const { phase } = frameAfterClose([{ reliable: false, bytes: nop }]);
+  assertEqual(phase, "waiting", "other messages unread");
 });
