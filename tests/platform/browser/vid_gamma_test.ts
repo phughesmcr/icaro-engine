@@ -17,6 +17,7 @@ const { vidSetTestRenderer } = await import(
 const {
   rContrastValue,
   rGammaActive,
+  rGammaBeginView,
   rGammaCorrect,
   rGammaValue,
   rPostprocessWanted,
@@ -112,6 +113,7 @@ Deno.test("Check_Gamma defaults to 0.7, honours -gamma, and corrects each palett
 function gammaRenderer() {
   return {
     autoClear: true,
+    outputColorSpace: "srgb",
     target: null,
     renders: [],
     getRenderTarget() {
@@ -132,6 +134,8 @@ function gammaRenderer() {
         gamma: u.uGammaValue.value,
         contrast: u.uContrastValue.value,
         blend: u.uBlendColor.value.toArray(),
+        over: mesh.material.userData.over,
+        colorSpace: this.outputColorSpace,
         camera,
       });
     },
@@ -237,8 +241,10 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     // the warp needs the view off-screen only while the eye is in a liquid
     // (Ironwail's water_warp), so r_waterwarp 1 by default costs nothing in air
     threeTables.view.inLiquid = false;
+    rGammaBeginView(threeTables.view);
     assertEqual(rPostprocessWanted(), false, "not wanted in air");
     threeTables.view.inLiquid = true;
+    rGammaBeginView(threeTables.view);
     assertEqual(rPostprocessWanted(), true, "wanted for the warp");
     renderView(r, 64, 48);
     rGammaCorrect();
@@ -275,6 +281,57 @@ Deno.test("gamma pass: an empty view draws nothing", () => {
     vidSetTestRenderer(null, 1);
     clFrame.v_gamma = oldGamma;
     TR_FillView();
+  }
+});
+
+Deno.test("a view without the world is blended over the canvas, with no blend or warp of its own", async () => {
+  const { rWarpWanted } = await import("../../../src/render/screen_warp.ts");
+  const view = threeTables.view;
+  const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
+  const oldPolyblend = gl_polyblend.value;
+  const oldLiquid = view.inLiquid;
+  const r = gammaRenderer();
+  try {
+    vidSetTestRenderer(r, 1);
+    clFrame.v_gamma = 1;
+    clFrame.v_contrast = 1;
+    TR_FillView();
+    r_waterwarp.value = 1;
+    gl_polyblend.value = 0;
+    // its eye is in a light and under a liquid
+    view.drawworld = false;
+    view.inLiquid = true;
+    view.vBlend.set([1, 0.5, 0, 0.2]);
+    rGammaBeginView(view);
+    assertEqual(rPostprocessWanted(), true, "off-screen at gamma 1 too");
+    assertEqual(rWarpWanted(), false, "no water warp");
+    renderView(r, 64, 48);
+    view.drawworld = true; // the next view's record
+    rGammaCorrect();
+    assertEqual(r.renders.length, 1, "drawn to the canvas");
+    assertEqual(r.renders[0].over, true, "over what it holds");
+    assertEqual(r.renders[0].colorSpace, "srgb-linear", "not by three's copy");
+    assertEqual(r.renders[0].blend[3], 0, "no view blend");
+    assertEqual(r.outputColorSpace, "srgb", "put back");
+
+    view.inLiquid = false;
+    view.vBlend.fill(0);
+    clFrame.v_gamma = 0.8;
+    TR_FillView();
+    renderView(r, 64, 48);
+    rGammaCorrect();
+    assertEqual(r.renders[1].over, false, "a view with the world covers it");
+    assertEqual(r.renders[1].colorSpace, "srgb", "through three's output");
+  } finally {
+    vidSetTestRenderer(null, 1);
+    rPostprocessContextRestored();
+    clFrame.v_gamma = old[0];
+    clFrame.v_contrast = old[1];
+    view.drawworld = true;
+    view.inLiquid = oldLiquid;
+    TR_FillView();
+    r_waterwarp.value = old[2];
+    gl_polyblend.value = oldPolyblend;
   }
 });
 
