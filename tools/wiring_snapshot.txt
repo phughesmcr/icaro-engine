@@ -123,6 +123,12 @@ hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
 hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
+hostServerState.server.init: server/host#svHostInit
+hostServerState.server.allocClients: server/host#svAllocClients
+hostServerState.server.initCommands: server/commands/register#svInitCommands
+hostServerState.server.addGameCommands: server/commands/register#svAddGameCommands
+hostServerState.server.active: server/commands/client#svActive
+hostServerState.server.shutdown: server/host#svShutdownServer
 serverCmdDeps.localClient: host/local_player#localClient
 serverCmdDeps.setNoclipAnglehack: inline 78beb695
 playerDeps.svDropClient: server/client_drop#svDropClient
@@ -421,6 +427,12 @@ hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
 hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
+hostServerState.server.init: server/host#svHostInit
+hostServerState.server.allocClients: server/host#svAllocClients
+hostServerState.server.initCommands: server/commands/register#svInitCommands
+hostServerState.server.addGameCommands: server/commands/register#svAddGameCommands
+hostServerState.server.active: server/commands/client#svActive
+hostServerState.server.shutdown: server/host#svShutdownServer
 serverCmdDeps.localClient: host/local_player#localClient
 serverCmdDeps.setNoclipAnglehack: inline 78beb695
 playerDeps.svDropClient: server/client_drop#svDropClient
@@ -690,6 +702,12 @@ hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
 hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
+hostServerState.server.init: server/host#svHostInit
+hostServerState.server.allocClients: server/host#svAllocClients
+hostServerState.server.initCommands: server/commands/register#svInitCommands
+hostServerState.server.addGameCommands: server/commands/register#svAddGameCommands
+hostServerState.server.active: server/commands/client#svActive
+hostServerState.server.shutdown: server/host#svShutdownServer
 serverCmdDeps.localClient: host/local_player#localClient
 serverCmdDeps.setNoclipAnglehack: inline 78beb695
 playerDeps.svDropClient: server/client_drop#svDropClient
@@ -959,6 +977,12 @@ hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
 hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
+hostServerState.server.init: server/host#svHostInit
+hostServerState.server.allocClients: server/host#svAllocClients
+hostServerState.server.initCommands: server/commands/register#svInitCommands
+hostServerState.server.addGameCommands: server/commands/register#svAddGameCommands
+hostServerState.server.active: server/commands/client#svActive
+hostServerState.server.shutdown: server/host#svShutdownServer
 serverCmdDeps.localClient: host/local_player#localClient
 serverCmdDeps.setNoclipAnglehack: inline 78beb695
 playerDeps.svDropClient: server/client_drop#svDropClient
@@ -1228,6 +1252,12 @@ hostServerCmds.invalidateSave: server/commands/save#svInvalidateSave
 hostServerCmds.savegame: server/commands/save#svSavegameF
 hostServerCmds.load: server/commands/save#svLoadSave
 hostServerCmds.viewthing: host/commands/model_viewer#hostViewthingFrame
+hostServerState.server.init: server/host#svHostInit
+hostServerState.server.allocClients: server/host#svAllocClients
+hostServerState.server.initCommands: server/commands/register#svInitCommands
+hostServerState.server.addGameCommands: server/commands/register#svAddGameCommands
+hostServerState.server.active: server/commands/client#svActive
+hostServerState.server.shutdown: server/host#svShutdownServer
 serverCmdDeps.localClient: host/local_player#localClient
 serverCmdDeps.setNoclipAnglehack: inline 78beb695
 playerDeps.svDropClient: server/client_drop#svDropClient
@@ -1497,6 +1527,7 @@ hostServerCmds.invalidateSave: default
 hostServerCmds.savegame: default
 hostServerCmds.load: default
 hostServerCmds.viewthing: default
+hostServerState.server: default
 serverCmdDeps.localClient: default
 serverCmdDeps.setNoclipAnglehack: default
 playerDeps.svDropClient: default
@@ -1762,6 +1793,7 @@ hostServerCmds.invalidateSave: default
 hostServerCmds.savegame: default
 hostServerCmds.load: default
 hostServerCmds.viewthing: default
+hostServerState.server: default
 serverCmdDeps.localClient: default
 serverCmdDeps.setNoclipAnglehack: default
 playerDeps.svDropClient: default

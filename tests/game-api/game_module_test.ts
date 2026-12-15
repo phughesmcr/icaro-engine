@@ -14,6 +14,8 @@ const { Cvar } = await import("../../src/console/cvar_registry.ts");
 const zone = await import("../../src/console/flush_command.ts");
 const { prProfile } = await import("../../src/vm/progs.ts");
 const pr_edict = await import("../../src/vm/edict.ts");
+// hostInitCommands reaches the server's registrar through the wiring
+await import("../support/server_calls.ts");
 const { hostInitCommands } = await import(
   "../../src/host/commands/register.ts"
 );
@@ -180,14 +182,14 @@ Deno.test("each game's manifest loads nothing of the server (stage 4 PR 12b)", (
     "server files a manifest reaches:\n" + bad.join("\n"),
   );
 
-  // the control: host/abort.ts drops the server's clients, so a manifest that
+  // the control: wire/server.ts connects the server, so a manifest that
   // imported it would load src/server/
   const found = serverChains(
     graph,
-    entry + 'import "../../src/host/abort.ts";\n',
+    entry + 'import "../../src/wire/server.ts";\n',
   );
   assert(
-    found.some((c) => c.includes("src/host/abort.ts -> src/server/")),
+    found.some((c) => c.includes("src/wire/server.ts -> src/server/")),
     "an injected server import went unnoticed: " + JSON.stringify(found),
   );
 });
