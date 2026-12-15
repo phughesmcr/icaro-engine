@@ -36,6 +36,7 @@ function header(): any {
     numskins: 0,
     scale: [1, 1, 1],
     scaleOrigin: [0, 0, 0],
+    glTextureNum: [],
     mesh: -1,
   };
   withMdlMesh(hdr); // as the front-end's aliasMakeDisplayLists does
@@ -57,6 +58,7 @@ function entity() {
     frame: 0,
     lerpflags: 0,
     customSkin: null,
+    skelBones: null,
     colormap: null,
     model: { name: "progs/test.mdl", type: 2, flags: 0 },
     origin: new Float32Array(3),
@@ -74,7 +76,7 @@ Deno.test("mesh handle 0 is drawn, with its pose templates and cull sphere", () 
   mesh.cullCenter.set([1, 2, 3]);
   mesh.cullRadius = 50;
 
-  const template = gl_mesh.glDrawAliasFrame(hdr0, 0);
+  const template = gl_mesh.glDrawAliasFrame(hdr0.mesh, 0);
   assertNotEquals(template, null, "pose 0 built");
   assertEquals(mesh.poses.get(0), template, "cached on handle 0's mesh");
   assertEquals(mesh.indexAttr, template!.indexAttr, "the shared index");
@@ -101,11 +103,19 @@ Deno.test("rMesh is null for -1, past the end and freed handles, which aren't re
 
   const hdr = header();
   const handle = hdr.mesh;
-  assertNotEquals(gl_mesh.glDrawAliasFrame(hdr, 0), null, "drawn while live");
+  assertNotEquals(
+    gl_mesh.glDrawAliasFrame(hdr.mesh, 0),
+    null,
+    "drawn while live",
+  );
 
   threeResources.disposeMesh(handle);
   assertEquals(rMesh(handle), null, "freed");
-  assertEquals(gl_mesh.glDrawAliasFrame(hdr, 0), null, "not drawn once freed");
+  assertEquals(
+    gl_mesh.glDrawAliasFrame(hdr.mesh, 0),
+    null,
+    "not drawn once freed",
+  );
   rMeshDispose(handle); // a second call does nothing
   rMeshDispose(-1);
 
@@ -117,13 +127,13 @@ Deno.test("rMesh is null for -1, past the end and freed handles, which aren't re
 Deno.test("a header without a mesh is not drawn", () => {
   const hdr = header();
   hdr.mesh = -1; // as with no renderer at load
-  assertEquals(gl_mesh.glDrawAliasFrame(hdr, 0), null, "no pose template");
+  assertEquals(gl_mesh.glDrawAliasFrame(hdr.mesh, 0), null, "no pose template");
   // a skeletal model's mesh, with no .mdl streams
   hdr.mesh = rAliasMeshAdd({
     ...rMesh(withMdlMesh(header()).mesh)!,
     mdl: null,
   });
-  assertEquals(gl_mesh.glDrawAliasFrame(hdr, 0), null, "no .mdl streams");
+  assertEquals(gl_mesh.glDrawAliasFrame(hdr.mesh, 0), null, "no .mdl streams");
   hdr.mesh = -1;
   assertEquals(
     drawAlias(
@@ -163,15 +173,15 @@ Deno.test("createAliasMesh shares one index and uv across poses and decodes each
     0,
   ]);
 
-  const t1 = gl_mesh.glDrawAliasFrame(hdr, 1)!;
+  const t1 = gl_mesh.glDrawAliasFrame(hdr.mesh, 1)!;
   assertEquals(mesh.poses.size, 1, "only the pose drawn");
   assertEquals(Array.from(t1.posAttr.array.slice(0, 6)), [12, 0, 0, 14, 2, 2]);
   assertEquals(t1.lightnormalindices, [2, 2, 2, 2]);
-  assertEquals(gl_mesh.glDrawAliasFrame(hdr, 1), t1, "decoded once");
-  const t0 = gl_mesh.glDrawAliasFrame(hdr, 0)!;
+  assertEquals(gl_mesh.glDrawAliasFrame(hdr.mesh, 1), t1, "decoded once");
+  const t0 = gl_mesh.glDrawAliasFrame(hdr.mesh, 0)!;
   assertEquals(t0.indexAttr, t1.indexAttr, "one index");
   assertEquals(t0.uvAttr, t1.uvAttr, "one uv");
-  assertEquals(gl_mesh.glDrawAliasFrame(hdr, 2), null, "no such pose");
+  assertEquals(gl_mesh.glDrawAliasFrame(hdr.mesh, 2), null, "no such pose");
 });
 
 Deno.test("createAliasMesh indexes past 65535 vertexes with 32 bits", () => {

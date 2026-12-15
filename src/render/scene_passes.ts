@@ -70,14 +70,7 @@ import { Entity } from "../sim/entity_types.ts";
 import { d2dGetTexture } from "../ui/draw2d.ts";
 import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
-import type {
-  FogScene,
-  QuakeObject3D,
-  QuakeTexture,
-  RenderAliasHeader,
-  RenderEntity,
-} from "./definitions.ts";
-import { modEnhancedAliasHeader } from "../sim/model/alias.ts";
+import type { FogScene, QuakeObject3D, QuakeTexture } from "./definitions.ts";
 import { rRenderDlights } from "./dynamic_light.ts";
 import {
   rDraw2DFlush,
@@ -120,7 +113,7 @@ import {
   type ScenePass,
   type ViewRecord,
 } from "../platform/ports/scene_port.ts";
-import { instanceEntity, instancesNewMap } from "./frontend/instances.ts";
+import { instancesNewMap } from "./frontend/instances.ts";
 import { rReadFrameClock } from "./surface_anim.ts";
 import {
   DrawCache,
@@ -432,10 +425,8 @@ export function rDrawEntitiesOnList(): void {
         break;
       case INSTANCE_BRUSH:
         rDrawBrushModel(
-          instanceEntity(row),
-          t.firstSurface[row],
-          drawCache(t.key[row]),
-          t.label[row],
+          t,
+          row,
         );
         break;
       case INSTANCE_SPRITE:
@@ -708,14 +699,9 @@ export function rVrectToViewport(
 
 /** @see WinQuake/gl_rmain.c R_DrawAliasModel */
 function rDrawAliasModel(t: InstanceTable, row: number): void {
-  const e = instanceEntity(row);
-  // the .mdl, or its MD5 replacement (r_enhancedmodels); the front-end wrote
-  // a row only for a header with something to draw
-  const paliashdr = modEnhancedAliasHeader(e.model!) as RenderAliasHeader;
-
-  const mesh = rDrawAliasModelMesh(e, paliashdr, t, row);
+  const mesh = rDrawAliasModelMesh(t, row);
   if (mesh != null) {
-    rEntAlphaApplyMesh(e, mesh, drawCache(t.key[row])); //johnfitz -- entity alpha (gl_entalpha.ts)
+    rEntAlphaApplyMesh(t.alpha[row], mesh, drawCache(t.key[row])); //johnfitz -- entity alpha (gl_entalpha.ts)
     mesh._quakeLabel = (t.flags[row] & INSTANCE_VIEWMODEL) !== 0 ?
       QUAKE_LABEL_GUN :
       t.label[row];
@@ -735,7 +721,7 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
     (t.flags[row] & INSTANCE_SHADOW) !== 0 &&
     mesh != null && rState.scene != null
   ) {
-    const shadowMesh = glDrawAliasShadow(e, paliashdr, t, row);
+    const shadowMesh = glDrawAliasShadow(t, row);
     if (shadowMesh != null) {
       if (!_entityMeshesInScene.has(shadowMesh)) {
         rState.scene.add(shadowMesh);
@@ -751,15 +737,11 @@ function rDrawAliasModel(t: InstanceTable, row: number): void {
 
 // rDrawBrushModel (stub -- full implementation in brush_draw.ts)
 
-function rDrawBrushModel(
-  e: RenderEntity,
-  firstSurface: number,
-  cache: DrawCache,
-  label: number,
-): void {
-  rDrawBrushModelRsurf(e, firstSurface, cache);
-  if (cache.brushGroup !== null) cache.brushGroup._quakeLabel = label;
-  rEntAlphaApply(e, cache); //johnfitz -- entity alpha (gl_entalpha.ts)
+function rDrawBrushModel(t: InstanceTable, row: number): void {
+  const cache = drawCache(t.key[row]);
+  rDrawBrushModelRsurf(t, row, cache);
+  if (cache.brushGroup !== null) cache.brushGroup._quakeLabel = t.label[row];
+  rEntAlphaApply(t.alpha[row], cache); //johnfitz -- entity alpha (gl_entalpha.ts)
 }
 
 // rDrawSpriteModel
@@ -1494,7 +1476,7 @@ export function rNewMap(): void {
     if (cache !== null) _clearDrawCache(cache, geometries, materials);
   }
   drawCachesClear();
-  instancesNewMap();
+  instancesNewMap(threeScene.tables.instances);
 
   for (const mesh of _entityMeshesInScene) {
     if (mesh.parent != null) mesh.parent.remove(mesh);

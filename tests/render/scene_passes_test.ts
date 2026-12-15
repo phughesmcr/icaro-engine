@@ -182,14 +182,14 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
     assertEqual(aliasMesh.material.alphaTest, 0, "an opaque skin");
 
     t.flags[row] |= INSTANCE_HOLEY;
-    hdr.glTextureNum = [[rTextureAdd(new THREE.Texture())]];
+    t.modelSkin[row] = rTextureAdd(new THREE.Texture());
     gl_rmain.rDrawEntitiesOnList();
     assertEqual(aliasMesh.material.alphaTest, 0.666, "the row's holey flag");
   } finally {
     glquake.r_shadows.value = oldShadows;
     rState.scene = oldScene;
     t.count = oldCount;
-    instancesNewMap();
+    instancesNewMap(t);
   }
 });
 

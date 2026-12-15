@@ -31,7 +31,7 @@ const handle0 = rTextureAdd(skin);
 // The renderer's module cycle, in its safe order (gl_model_test.ts)
 await import("../../src/render/world_surfaces.ts");
 const glquake = await import("../../src/render/definitions.ts");
-const { rGetAliasMaterial } = await import("../../src/render/mesh.ts");
+const { aliasMaterial } = await import("../support/alias_row.ts");
 const { DrawCache } = await import("../../src/render/draw_cache.ts");
 const { rSetAnimatedMaterialDiffuse } = await import(
   "../../src/render/surface_anim.ts"
@@ -68,11 +68,10 @@ Deno.test("handle 0 is a texture to the alias, brush and sky readers", () => {
 
   // mesh.ts rGetAliasSkinTexture: a skin whose four frame slots are handle 0
   const hdr = { glTextureNum: [[0, 0, 0, 0]] };
-  const entity = new Entity();
-  const material = rGetAliasMaterial(
+  const material = aliasMaterial(
     // deno-lint-ignore no-explicit-any
     hdr as any,
-    entity,
+    0,
     true,
     null,
     new DrawCache(),

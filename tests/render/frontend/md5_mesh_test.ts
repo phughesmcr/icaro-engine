@@ -580,10 +580,10 @@ Deno.test("GL_DrawAliasFrame skins an MD5 pose once and shares the uvs and index
     const mod = model_mod.modForName(name + ".mdl", true);
     const hdr = alias_mod.modEnhancedAliasHeader(mod);
 
-    const t0 = gl_mesh.glDrawAliasFrame(hdr, 0);
-    const t1 = gl_mesh.glDrawAliasFrame(hdr, 1);
-    assertEqual(gl_mesh.glDrawAliasFrame(hdr, 1), t1, "cached");
-    assertEqual(gl_mesh.glDrawAliasFrame(hdr, 2), null, "no pose 2");
+    const t0 = gl_mesh.glDrawAliasFrame(hdr.mesh, 0);
+    const t1 = gl_mesh.glDrawAliasFrame(hdr.mesh, 1);
+    assertEqual(gl_mesh.glDrawAliasFrame(hdr.mesh, 1), t1, "cached");
+    assertEqual(gl_mesh.glDrawAliasFrame(hdr.mesh, 2), null, "no pose 2");
     assertEqual(t0.vertexCount, 3, "vertexCount");
     assertEqual(t0.uvAttr, t1.uvAttr, "shared uvs");
     assertEqual(t0.indexAttr, t1.indexAttr, "shared index");
@@ -600,6 +600,7 @@ function buildEntity(mod) {
     frame: 0,
     lerpflags: 0,
     customSkin: null,
+    skelBones: null,
     colormap: 0,
     skinnum: 0,
     model: mod,
@@ -629,8 +630,8 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
     // both have 3 vertices, so only the index tells them apart
     drawAlias(e, mdl, DOTS, SHADE);
     setupFrame(e, mdl, 0, lerpdata);
-    drawShadow(e, mdl, aliasTable, lightspot, shadevector);
-    const mdlIndex = gl_mesh.glDrawAliasFrame(mdl, 0).indexAttr;
+    drawShadow(aliasTable, lightspot, shadevector);
+    const mdlIndex = gl_mesh.glDrawAliasFrame(mdl.mesh, 0).indexAttr;
     assertEqual(
       cacheOf(e).aliasShadowGeo!.index,
       mdlIndex,
@@ -639,15 +640,15 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
 
     e.frame = 1;
     drawAlias(e, md5, DOTS, SHADE);
-    const t1 = gl_skel.glDrawSkelFrame(md5, 1);
+    const t1 = gl_skel.glDrawSkelFrame(md5.mesh, 1);
     assertEqual(
       cacheOf(e).aliasGeo!.index,
-      gl_skel.glSkelTemplate(md5).indexAttr,
+      gl_skel.glSkelTemplate(md5.mesh).indexAttr,
       "MD5 index (the skinned template's)",
     );
     setupFrame(e, md5, 1, lerpdata);
     assertEqual(lerpdata.pose2, 1, "frame 1 is pose 1");
-    drawShadow(e, md5, aliasTable, lightspot, shadevector);
+    drawShadow(aliasTable, lightspot, shadevector);
     assertEqual(
       cacheOf(e).aliasShadowGeo!.index,
       t1.indexAttr,
@@ -923,8 +924,8 @@ Deno.test("a skeletal model's template holds every pose in one bone texture and 
     const name = addModel();
     const mod = model_mod.modForName(name + ".mdl", true);
     const hdr = alias_mod.modEnhancedAliasHeader(mod);
-    const t = gl_skel.glSkelTemplate(hdr);
-    assertEqual(gl_skel.glSkelTemplate(hdr), t, "made once");
+    const t = gl_skel.glSkelTemplate(hdr.mesh);
+    assertEqual(gl_skel.glSkelTemplate(hdr.mesh), t, "made once");
     assertEqual(t.numjoints, 2, "bones");
     assertEqual(t.numposes, 2, "poses");
     assertEqual(t.posAttr.count, 3, "vertices");
@@ -951,12 +952,16 @@ Deno.test("a skeletal model's template holds every pose in one bone texture and 
       "turned into a copy: the model's own triangles keep the .mdl's winding",
     );
     // one index and one uv: the template's, a CPU pose's and the shadow's
-    const p1 = gl_skel.glDrawSkelFrame(hdr, 1);
+    const p1 = gl_skel.glDrawSkelFrame(hdr.mesh, 1);
     assertEqual(p1.indexAttr, t.indexAttr, "one index");
     assertEqual(p1.uvAttr, t.uvAttr, "one uv");
-    assertEqual(gl_skel.glDrawSkelFrame(hdr, 1), p1, "a pose skinned once");
-    assertEqual(gl_skel.glDrawSkelFrame(hdr, 2), null, "no pose 2");
-    assertEqual(gl_skel.glDrawSkelFrame(hdr, -1), null, "no pose -1");
+    assertEqual(
+      gl_skel.glDrawSkelFrame(hdr.mesh, 1),
+      p1,
+      "a pose skinned once",
+    );
+    assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, 2), null, "no pose 2");
+    assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, -1), null, "no pose -1");
     // the bone texture is the model's, freed with it as its skins are
     const handles = [...mod._textures].map((h) => rTexture(h));
     assertEqual(handles.includes(tex), true, "the model owns the bone texture");
@@ -985,7 +990,7 @@ Deno.test("an IQM model is drawn as a skinned alias model of its own skeleton", 
   const hdr = model_mod.modExtradata(mod);
   assertEqual(hdr.md5.numjoints, 2, "its skeleton");
   assertEqual(hdr.numskins, 1, "one skin, the placeholder");
-  const t = gl_skel.glSkelTemplate(hdr);
+  const t = gl_skel.glSkelTemplate(hdr.mesh);
   assertEqual(t.numposes, 2, "template poses");
 
   const e = buildEntity(mod);
@@ -1016,7 +1021,7 @@ Deno.test("an entity with a pose from its program is skinned from a texture of i
   addPack([[name + ".iqm", writeIqm()]]);
   const mod = model_mod.modForName(name + ".iqm", true);
   const hdr = model_mod.modExtradata(mod);
-  const t = gl_skel.glSkelTemplate(hdr);
+  const t = gl_skel.glSkelTemplate(hdr.mesh);
 
   const a = buildEntity(mod);
   const b = buildEntity(mod);
@@ -1085,14 +1090,13 @@ const skel0 = loadIqmHeader();
 Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow", () => {
   const { mod, hdr } = skel0;
   assertEqual(hdr.mesh, 0, "the first handle");
-  assertEqual(gl_skel.glSkelTemplate(hdr) !== null, true, "GPU skinning");
-  assertEqual(gl_skel.glDrawSkelFrame(hdr, 0) !== null, true, "CPU pose");
+  assertEqual(gl_skel.glSkelTemplate(hdr.mesh) !== null, true, "GPU skinning");
+  assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, 0) !== null, true, "CPU pose");
   const e = buildEntity(mod);
   const t = newInstanceTable(1); // pose 0, blend 0, at the origin
   t.key[0] = instanceKey(e);
+  t.mesh[0] = hdr.mesh;
   const shadow = drawShadow(
-    e,
-    hdr,
     t,
     [0, 0, -24],
     [0.5, 0.5, 0.5],
@@ -1103,26 +1107,35 @@ Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow
 Deno.test("a skeletal header without a mesh is not drawn and doesn't throw", () => {
   const { mod, hdr } = loadIqmHeader();
   hdr.mesh = -1; // as with no uploader at load
-  assertEqual(gl_skel.glSkelTemplate(hdr), null, "no template");
-  assertEqual(gl_skel.glDrawSkelFrame(hdr, 0), null, "no pose");
+  assertEqual(gl_skel.glSkelTemplate(hdr.mesh), null, "no template");
+  assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, 0), null, "no pose");
   // a handle naming an .mdl's mesh: no skeletal streams to skin
   const mdl = model_mod.modExtradata(
     model_mod.modForName(addModel() + ".mdl", true),
   );
   hdr.mesh = mdl.mesh;
-  assertEqual(gl_skel.glSkelTemplate(hdr), null, "an .mdl's mesh: no template");
-  assertEqual(gl_skel.glDrawSkelFrame(hdr, 0), null, "an .mdl's mesh: no pose");
+  assertEqual(
+    gl_skel.glSkelTemplate(hdr.mesh),
+    null,
+    "an .mdl's mesh: no template",
+  );
+  assertEqual(
+    gl_skel.glDrawSkelFrame(hdr.mesh, 0),
+    null,
+    "an .mdl's mesh: no pose",
+  );
   hdr.mesh = -1;
   assertEqual(
     drawAlias(buildEntity(mod), hdr, DOTS, SHADE),
     null,
     "no model drawn",
   );
+  const t = newInstanceTable(1);
+  t.key[0] = instanceKey(buildEntity(mod));
+  t.mesh[0] = hdr.mesh;
   assertEqual(
     drawShadow(
-      buildEntity(mod),
-      hdr,
-      newInstanceTable(1),
+      t,
       [0, 0, -24],
       [0.5, 0.5, 0.5],
     ),

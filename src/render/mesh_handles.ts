@@ -12,6 +12,8 @@ import * as THREE from "three";
 import type { MdlMeshDesc } from "../platform/ports/scene_port.ts";
 import type { SkelSkinStreams } from "./frontend/md5_mesh.ts";
 import type { SkelTemplate } from "./skeleton_draw.ts";
+import type { QuakeTexture } from "./definitions.ts";
+import type { AliasMaterial } from "./materials.ts";
 
 /**
  * What glDrawAliasFrame decodes an .mdl's pose from. The triangle list and
@@ -44,6 +46,12 @@ export interface AliasMeshData {
   /** Shared by every pose and a skeletal model's template */
   readonly indexAttr: THREE.BufferAttribute;
   readonly uvAttr: THREE.BufferAttribute;
+  /**
+   * The model's materials by skin texture (null: no skin), each an unlit and a
+   * lit one, made when first drawn (mesh.ts rGetAliasMaterial). Every entity
+   * drawing the model shares them, so nothing disposes them.
+   */
+  readonly materials: Map<QuakeTexture | null, (AliasMaterial | null)[]>;
   /** A skeletal model's (an MD5 replacement's, an IQM's), made with the mesh */
   readonly skel: SkelTemplate | null;
   /** A skeletal model's streams, skinned on the CPU for a pose's template */
@@ -99,6 +107,7 @@ export function rCreateAliasMesh(desc: MdlMeshDesc): number {
     poses: new Map(),
     indexAttr: rIndexAttr(desc.numVerts, desc.indices),
     uvAttr: new THREE.BufferAttribute(desc.uv, 2),
+    materials: new Map(),
     skel: null,
     skin: null,
     cullCenter: Float64Array.from(desc.cullCenter),

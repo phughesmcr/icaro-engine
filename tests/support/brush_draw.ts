@@ -6,7 +6,9 @@ import type {
   BrushModelDesc,
   SceneResources,
 } from "../../src/platform/ports/scene_port.ts";
-import type { RenderEntity } from "../../src/render/definitions.ts";
+import type { Entity } from "../../src/sim/entity_types.ts";
+import { entScaleDecode } from "../../src/sim/limits.ts";
+import { newInstanceTable } from "../../src/render/shared/tables.ts";
 import type { DrawCache } from "../../src/render/draw_cache.ts";
 import {
   brushModelFirstRow,
@@ -40,9 +42,20 @@ export function fillMaterials(): void {
   worldMaterialsFill(materials, view, textureAnimationTenths(view.time));
 }
 
-/** Draws `e` with the record `cache`. */
-export function drawBrush(e: RenderEntity, cache: DrawCache): void {
-  const row = e.model !== null ? brushModelFirstRow(e.model) : -1;
+const _table = newInstanceTable(1);
+
+/**
+ * Draws `e` with the record `cache`, from a row with what the fill
+ * (frontend/instances.ts writeBrush) writes for it.
+ */
+export function drawBrush(e: Entity, cache: DrawCache): void {
+  const t = _table;
+  t.firstSurface[0] = e.model !== null ? brushModelFirstRow(e.model) : -1;
+  t.origin.set(e.origin);
+  t.angles.set(e.angles);
+  t.scale[0] = entScaleDecode(e.scale);
+  t.frame[0] = e.frame;
+  t.alpha[0] = e.alpha;
   fillMaterials();
-  rDrawBrushModel(e, row, cache);
+  rDrawBrushModel(t, 0, cache);
 }

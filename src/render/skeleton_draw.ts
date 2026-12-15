@@ -16,7 +16,6 @@ import type { SkelMeshDesc } from "../platform/ports/scene_port.ts";
 import { modelState } from "../sim/model/model_state.ts";
 import { BONE_TEXTURE_WIDTH } from "./materials.ts";
 import { rState } from "./render_state.ts";
-import type { RenderAliasHeader } from "./definitions.ts";
 import {
   type AliasPoseTemplate,
   rAliasMeshAdd,
@@ -105,6 +104,7 @@ export function glSkelCreateMesh(desc: SkelMeshDesc): number {
     poses: new Map(),
     indexAttr,
     uvAttr,
+    materials: new Map(),
     skel: template,
     skin: {
       numverts: desc.numVerts,
@@ -121,11 +121,11 @@ export function glSkelCreateMesh(desc: SkelMeshDesc): number {
 }
 
 /**
- * The template of an alias header with a skeletal model, made with its mesh;
- * null for a header with no mesh, or an .mdl's.
+ * The template of a skeletal model's mesh handle, made with its mesh; null
+ * for a handle with no mesh, or an .mdl's.
  */
-export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate | null {
-  const mesh = rMesh(hdr.mesh);
+export function glSkelTemplate(handle: number): SkelTemplate | null {
+  const mesh = rMesh(handle);
   return mesh === null ? null : mesh.skel;
 }
 
@@ -136,10 +136,10 @@ export function glSkelTemplate(hdr: RenderAliasHeader): SkelTemplate | null {
  * index. The shadow (glDrawAliasShadow) draws from it.
  */
 export function glDrawSkelFrame(
-  hdr: RenderAliasHeader,
+  handle: number,
   posenum: number,
 ): AliasPoseTemplate | null {
-  const mesh = rMesh(hdr.mesh); // createAliasMesh gave it
+  const mesh = rMesh(handle);
   if (mesh === null || mesh.skin === null) return null;
   const skin = mesh.skin;
   if (posenum < 0 || posenum >= mesh.skel!.numposes) return null;
