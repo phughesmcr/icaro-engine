@@ -183,8 +183,8 @@ export function svPmoveNoPredict(client: Client, ent: Edict): boolean {
   // FTEQW and Quakespasm-Spiked do, in the hull it traces. Deviation: they
   // predict fly and noclip too. The server's #347 flies by NetQuake's arm
   // from a fresh state each call, where the client's replay carries its
-  // .oldorigin and angles from step to step, and its noclip is QW's
-  // spectator move where the client's is NetQuake's.
+  // entangles, oldorigin and punchangle from step to step; its noclip is
+  // QW's spectator move where the client's is NetQuake's.
   if (prExtfuncs.SV_RunClientCommand !== 0) {
     return movetype !== MOVETYPE_WALK || !svStandardHull(ent);
   }
