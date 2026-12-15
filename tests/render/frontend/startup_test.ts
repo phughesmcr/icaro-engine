@@ -7,7 +7,7 @@ import { clState } from "../../../src/client/client_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
 const gl_rmain = await import("../../../src/render/scene_passes.ts");
-const { drawCache, drawCachePeek } = await import(
+const { drawCache, drawCaches } = await import(
   "../../../src/render/draw_cache.ts"
 );
 const { drawBrush, loadBrushModels } = await import(
@@ -150,7 +150,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     );
     assertEqual(worldEntity.frame, 0, "reset world entity frame");
     assertEqual(
-      drawCachePeek(worldKey),
+      drawCaches()[worldKey] ?? null,
       null,
       "reset world entity renderer cache",
     );
@@ -255,7 +255,7 @@ Deno.test("map teardown disposes every render key's draw cache", () => {
     for (const [name, count] of detachCounts) {
       assertEqual(count, 1, `${name} detach`);
     }
-    assertEqual(drawCachePeek(key), null, "the record goes");
+    assertEqual(drawCaches()[key] ?? null, null, "the record goes");
     assertEqual(entity.renderKey, 0, "and the key");
     assertEqual(
       drawCache(instanceKey(entity)) !== cache,
@@ -344,7 +344,11 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
 
     TR_NewMap();
     assertEqual(geometryDisposals, 1, "unreachable sprite geometry disposal");
-    assertEqual(drawCachePeek(key), null, "unreachable sprite owner cache");
+    assertEqual(
+      drawCaches()[key] ?? null,
+      null,
+      "unreachable sprite owner cache",
+    );
   } finally {
     TR_NewMap();
     rTextureDispose(handle);

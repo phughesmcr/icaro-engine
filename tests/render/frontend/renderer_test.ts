@@ -403,3 +403,42 @@ Deno.test("the debug server's boxes are drawn once it is set, until it is not", 
     frontState.rWorldEntity = oldEntity;
   }
 });
+
+Deno.test("a colour change rebuilds the player's own skin at once, through the scene", async () => {
+  const { playerSkinsBind } = await import(
+    "../../../src/render/frontend/player_skin.ts"
+  );
+  const { AliasHdr, mod_alias } = await import(
+    "../../../src/sim/model/types.ts"
+  );
+  const { scene } = recorder();
+  const made: number[][] = [];
+  const port = createRenderer({
+    ...scene,
+    resources: {
+      ...scene.resources,
+      createTexture: (desc) => made.push([desc.width, desc.height]),
+    },
+  });
+  const hdr = new AliasHdr();
+  hdr.numskins = 1;
+  hdr.skinwidth = 1;
+  hdr.skinheight = 1;
+  hdr.texels = [new Uint8Array(1)];
+  const player = {
+    model: { name: "", type: mod_alias, cache: { data: hdr }, md5state: 1 },
+    skinnum: 0,
+  };
+  const entities = [null, null, player];
+  try {
+    port.session.translatePlayerSkin(1, 0x4c);
+    assertEquals(made, [], "no world bound");
+    port.bind(clFrame, { ...clWorld, entities } as unknown as typeof clWorld);
+    port.session.translatePlayerSkin(0, 0x4c);
+    assertEquals(made, [], "no such player");
+    port.session.translatePlayerSkin(1, 0x4c);
+    assertEquals(made.length, 1);
+  } finally {
+    playerSkinsBind(null);
+  }
+});

@@ -521,9 +521,8 @@ function worldDescWarmup(
     if (
       t === null || t === undefined || t.name === null || t.name === undefined
     ) continue;
-    if (waterTexture < 0 && t.name.startsWith("*") && t.glTexture >= 0) {
-      waterTexture = t.glTexture;
-    }
+    // one with no upload is -1 too, and the next liquid is taken
+    if (waterTexture < 0 && t.name.startsWith("*")) waterTexture = t.glTexture;
     if (t.name.startsWith("sky")) hasSky = true;
   }
   return { waterTexture, hasSky };

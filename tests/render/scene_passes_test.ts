@@ -108,7 +108,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
 
 Deno.test("R_DrawEntitiesOnList leaves the weapon's and the mirror body's rows to their own passes", async () => {
   const port = await import("../../src/platform/ports/scene_port.ts");
-  const { drawCachePeek } = await import("../../src/render/draw_cache.ts");
+  const { drawCaches } = await import("../../src/render/draw_cache.ts");
   const t = threeScene.tables.instances;
   const oldCount = t.count;
   try {
@@ -117,8 +117,8 @@ Deno.test("R_DrawEntitiesOnList leaves the weapon's and the mirror body's rows t
     t.flags.set([port.INSTANCE_VIEWMODEL, port.INSTANCE_MIRROR_ONLY]);
     t.key.set([9001, 9002]);
     gl_rmain.rDrawEntitiesOnList();
-    assertEqual(drawCachePeek(9001), null, "the weapon");
-    assertEqual(drawCachePeek(9002), null, "the mirror's body");
+    assertEqual(drawCaches()[9001] ?? null, null, "the weapon");
+    assertEqual(drawCaches()[9002] ?? null, null, "the mirror's body");
   } finally {
     t.flags.fill(0, 0, 2);
     t.count = oldCount;
