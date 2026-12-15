@@ -36,7 +36,8 @@ export function hostExpectSignon(): void {
  * - A remote server's only waits, as in id's. It must never connect: a server
  *   could otherwise loop the client through connects.
  * - A typed one leaves the server and joins the last one again (clReconnect),
- *   as Quakespasm-Spiked's does.
+ *   as Quakespasm-Spiked's does. Demo playback ignores it, where
+ *   Quakespasm-Spiked's stops the demo and connects.
  * - In a local game that would end the game, so there it asks the server for
  *   the level (svReconnect), which does nothing for the server's own.
  * @see WinQuake/host_cmd.c Host_Reconnect_f
