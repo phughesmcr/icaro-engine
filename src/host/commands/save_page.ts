@@ -50,7 +50,9 @@ export function hostAutoSave(): void {
     cls.state !== ca_connected || cls.signon !== SIGNONS || cls.demoplayback
   ) return;
 
-  localServerLink()?.autosave((map) => {
+  const link = localServerLink();
+  if (link === null) return;
+  link.autosave((map) => {
     if (map !== null) hostAutoSaveWritten(map);
   });
 }
@@ -88,6 +90,8 @@ export function hostMaybeOfferContinue() {
   offerFrames++;
 
   if (web_autosave.value === 0) return true; // autosave is off: offer nothing
+  // no Worker, so `load` would refuse: the record waits for a page that has one
+  if (localServerLink() === null) return true;
   const autosave = hostPageAutosave();
   if (autosave === null) {
     return true;

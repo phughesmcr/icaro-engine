@@ -12,6 +12,8 @@ import {
   MODERN_META,
   MODERN_VERSION,
 } from "../../../tests/support/agent_mcp_client.ts";
+import { agent_mcp_engine } from "../agent_mcp.ts";
+import { agentEdictCount } from "../agent/server_link.ts";
 import { GD_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 const TOOL_NAMES = [
@@ -384,5 +386,40 @@ Deno.test({
     } finally {
       Math.random = realRandom;
     }
+  },
+});
+
+Deno.test({
+  name: "agent_mcp: a realtime observe asks the Worker for its edicts",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const { agent } = await agent_mcp_engine();
+    agent.agentServerLink(agent.agentServerWorker()); // drops the records
+    agent.agentAttach("realtime");
+    try {
+      assert(agentEdictCount() === 0, "records left over");
+      agent.agentObserve();
+      for (let i = 0; i < 100 && agentEdictCount() === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert(agentEdictCount() > 0, "no edicts after an observe");
+    } finally {
+      agent.agentAttach("lockstep");
+    }
+  },
+});
+
+// The Worker runs a forwarded `map` only when ticked: waiting for the load
+// without a tic sat out the 2 s timeout
+Deno.test({
+  name: "agent_mcp: a load after a disconnect doesn't wait out its timeout",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const { agent } = await agent_mcp_engine();
+    await agent.agentNewGame("lq_e1m1", 1);
+    const start = performance.now();
+    await agent.agentNewGame("lq_e1m1", 1);
+    const ms = performance.now() - start;
+    assert(ms < 1900, "a warm reload took " + Math.round(ms) + " ms");
   },
 });

@@ -23,7 +23,10 @@ import {
   framesUntil,
   framesUntilSpawn,
 } from "../../support/worker_frames.ts";
-import { localServer } from "../../../src/host/local_server.ts";
+import {
+  localServer,
+  setLocalServerLink,
+} from "../../../src/host/local_server.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import { ca_connected } from "../../../src/host/client_port.ts";
@@ -434,4 +437,25 @@ Deno.test("autosave: no on declines and map consumes", async () => {
   );
   await framesUntilSpawn(spawnCount);
   await headlessWaitSignon();
+});
+
+Deno.test("autosave: without the server's Worker there is no offer", async () => {
+  await cbufRun("disconnect");
+  await framesUntil(() => !localServer().active, 500, "server still active");
+  localStorage.setItem(SLOT_KEY, "a save");
+  localStorage.setItem(
+    AUTOSAVE_META_KEY,
+    autosaveEncodeMeta(Date.now(), MAP),
+  );
+  setLocalServerLink(null, null);
+  try {
+    assert(hostMaybeOfferContinue() === true, "asks again next frame");
+    assert(keyModalActive() === false, "offered a load that would refuse");
+    assert(
+      localStorage.getItem(AUTOSAVE_META_KEY) !== null,
+      "record consumed",
+    );
+  } finally {
+    serverWorker.install();
+  }
 });

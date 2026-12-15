@@ -17,9 +17,9 @@
 // game data mounts before Host_Init, as common.c does, so a mission
 // pack's gfx.wad is the one loaded:
 //
-//   await headlessInit(contentGame, { argv: ['-hipnotic'], pakSequence: true, menuPorts });
-//   await headlessInit(contentGame, { base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'], menuPorts });
-//   await headlessInit(contentGame, { gameDirs: ['/path/to/quoth'], menuPorts });
+//   await headlessInit(contentGame, { argv: ['-hipnotic'], pakSequence: true, menuPorts, serverWorker: true });
+//   await headlessInit(contentGame, { base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'], menuPorts, serverWorker: true });
+//   await headlessInit(contentGame, { gameDirs: ['/path/to/quoth'], menuPorts, serverWorker: true });
 //
 // The caller passes the game, so this file imports none and a test can pass a
 // stub (tests/game-api/stub_client_game_test.ts). The join menu is the
