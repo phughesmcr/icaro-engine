@@ -65,6 +65,8 @@ import {
   SPR_VP_PARALLEL_ORIENTED,
   SPR_VP_PARALLEL_UPRIGHT,
 } from "../../../src/sim/model/types.ts";
+import type { MSurface } from "../../../src/sim/model/types.ts";
+import { worldDescBuild } from "../../../src/render/frontend/world_desc.ts";
 import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";
 import { playerSkinsBind } from "../../../src/render/frontend/player_skin.ts";
 
@@ -372,11 +374,21 @@ Deno.test("the shadow flag follows r_shadows and MOD_NOSHADOW, and the gun casts
 Deno.test("a brush row holds the model's surfaces and the entity's transform", () =>
   withCvars([[r_drawentities, 1]], () => {
     const t = newInstanceTable(4);
-    const b = ent(brushModel(100, 6), [4, 5, 6]);
+    const box = brushModel(100, 6);
+    box.surfaces = [];
+    // the world's 3 rows, then the box file's
+    const world = brushModel(0, 3);
+    world.surfaces = [null, null, null] as unknown as MSurface[];
+    world.numsurfaces = 3;
+    worldDescBuild(world, [box]);
+    const b = ent(box, [4, 5, 6]);
     b.angles.set([0, 90, 0]);
-    instancesFillEntities(t, frame([b]));
+    const late = brushModel(0, 1);
+    late.surfaces = [];
+    instancesFillEntities(t, frame([b, ent(late, [0, 0, 0])]));
     assertEqual(t.kind[0], INSTANCE_BRUSH, "kind");
-    assertEqual(t.firstSurface[0], 100, "first surface");
+    assertEqual(t.firstSurface[0], 103, "the box's row 100");
+    assertEqual(t.firstSurface[1], -1, "a file the descriptor lacks");
     assertEqual(t.surfaceCount[0], 6, "surface count");
     assertEquals(Array.from(t.origin.subarray(0, 3)), [4, 5, 6]);
     assertEquals(Array.from(t.angles.subarray(0, 3)), [0, 90, 0]);

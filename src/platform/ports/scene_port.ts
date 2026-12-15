@@ -73,7 +73,8 @@ export interface InstanceTable {
    * program's coloured skin, in place of the model's; -1 for the model's.
    */
   readonly skin: Int32Array;
-  readonly firstSurface: Int32Array; // brush: the model's first surface
+  /** Brush: the model's first row in the WorldDesc; -1 for none */
+  readonly firstSurface: Int32Array;
   readonly surfaceCount: Int32Array; // brush
   /** 3 per row; alias: after r_lerpmove. */
   readonly origin: Float32Array;
@@ -200,12 +201,13 @@ export const WORLD_SURF_UNDERWATER = 4;
 export const WORLD_SURF_TILED = 8;
 
 /**
- * The world model's surfaces, written by the front-end at map load
+ * The map's brush surfaces, written by the front-end at map load
  * (frontend/world_desc.ts) and given to SceneResources.loadWorld, from which
- * the backend builds its world batches. Surface k is the world model's
- * surface k, so the indices match surfaceVisible. Stage 6 PR 3c: the solid
- * surfaces' vertices. The liquids, the sky, the materials and the external
- * brush models come in later parts.
+ * the backend builds its world batches and brush models. Row k is the world
+ * model's surface k, so the indices match surfaceVisible; the external brush
+ * models' surfaces (an ammo box's `.bsp`) follow, a file after another.
+ * Stage 6 PR 3c; the materials, the lightmap pages and the planes come in
+ * later parts.
  */
 export interface WorldDesc {
   readonly numVerts: number; // triangle list
@@ -229,8 +231,9 @@ export interface WorldDesc {
   readonly order: Float64Array;
   /**
    * The brush models whose surfaces these rows are: 0 the world, then its
-   * inline submodels (`*1`, `*2`, ...) in submodel order. A brush entity's
-   * model is the one whose first row is its firstmodelsurface.
+   * inline submodels (`*1`, `*2`, ...) in submodel order, then the external
+   * models. A brush entity's model is the one whose first row is its
+   * instance's `firstSurface` (frontend/world_desc.ts worldDescFirstRow).
    */
   readonly numModels: number;
   readonly modelFirstSurface: Int32Array; // per model, a row

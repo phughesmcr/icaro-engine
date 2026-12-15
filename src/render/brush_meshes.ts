@@ -1,13 +1,18 @@
 // Origin: WinQuake/gl_rsurf.c
-// The inline brush models' solid geometry (doors, lifts, buttons), built at
+// The brush models' solid geometry (doors, lifts, buttons, an ammo box's
+// external .bsp), built at
 // SceneResources.loadWorld from the front-end's WorldDesc: per model, one
 // merged geometry per (texture, lightmap page), as rDrawBrushModel merged
 // them per entity from the polygons. Every entity drawing a model shares its
 // geometries; this table owns them and frees them at clearWorld.
 
 import * as THREE from "three";
-import type { Model, MSurface, Texture } from "../sim/model/types.ts";
+import type { Model, Texture } from "../sim/model/types.ts";
 import type { WorldDesc } from "../platform/ports/scene_port.ts";
+import {
+  worldDescFirstRow,
+  worldDescRowSurface,
+} from "./frontend/world_desc.ts";
 import { rLightStylesAttribute } from "./surface_polys.ts";
 
 /** One merged geometry of a brush model: its surfaces of one texture and page. */
@@ -17,8 +22,6 @@ export interface BrushModelGroup {
   readonly geometry: THREE.BufferGeometry;
 }
 
-// the world's surfaces the table's models index (null: none built)
-let _brushSurfaces: MSurface[] | null = null;
 // a model's first row -> its groups, and their surface count
 const _brushModels = new Map<number, BrushModelGroup[]>();
 const _brushModelCounts = new Map<number, number>();
@@ -61,18 +64,12 @@ function rBrushGroupGeometry(
 
 /**
  * SceneResources.loadWorld's brush models: the groups of each inline
- * submodel of `worldmodel` (desc's models 1 on; the world is batched), in
+ * submodel and external model (desc's models 1 on; the world is batched), in
  * the order rDrawBrushModel built them: a group a (texture, page), in the
  * order its first surface comes, each holding its surfaces in order. Sky
  * and liquid surfaces are the brush sky's and liquids' (from the polygons).
  */
-export function rBuildBrushModelMeshes(
-  worldmodel: Model,
-  desc: WorldDesc,
-): void {
-  const surfaces = worldmodel.surfaces;
-  if (surfaces === null) return;
-  _brushSurfaces = surfaces;
+export function rBuildBrushModelMeshes(desc: WorldDesc): void {
   for (let m = 1; m < desc.numModels; m++) {
     const first = desc.modelFirstSurface[m];
     const count = desc.modelSurfaceCount[m];
@@ -83,7 +80,7 @@ export function rBuildBrushModelMeshes(
       // none without a texture or a triangle, nor a brush model's sky or
       // liquid, which the brush sky and liquids draw (worldDescBuild)
       if (desc.vertexCount[k] === 0) continue;
-      const baseTex = surfaces[k].texinfo!.texture!;
+      const baseTex = worldDescRowSurface(k)!.texinfo!.texture!;
       const page = desc.lmPage[k];
       let g = 0;
       while (
@@ -108,14 +105,13 @@ export function rBuildBrushModelMeshes(
 }
 
 /**
- * The groups loadWorld built for `model`, an inline submodel of the loaded
- * world, or null: the world itself, or a model of another file.
+ * The groups loadWorld built for `model`, a brush model of the loaded
+ * world's descriptor, or null: the world itself, or a model of a file the
+ * descriptor doesn't have (one precached after the map's load).
  */
 export function rBrushModelGroups(model: Model): BrushModelGroup[] | null {
-  if (_brushSurfaces === null || model.surfaces !== _brushSurfaces) {
-    return null;
-  }
-  const first = model.firstmodelsurface;
+  const first = worldDescFirstRow(model);
+  if (first < 0) return null;
   if (_brushModelCounts.get(first) !== model.nummodelsurfaces) return null;
   return _brushModels.get(first) ?? null;
 }
@@ -131,5 +127,4 @@ export function rDisposeBrushModelMeshes(): void {
   _brushGeometries.clear();
   _brushModels.clear();
   _brushModelCounts.clear();
-  _brushSurfaces = null;
 }

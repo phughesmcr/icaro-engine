@@ -271,7 +271,7 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
   rBuildWorldSky(worldmodel, desc);
 
   // The inline brush models' solid geometry, shared by their entities
-  rBuildBrushModelMeshes(worldmodel, desc);
+  rBuildBrushModelMeshes(desc);
 
   // Batches stay visible until rUpdateWorldVisibility first runs for this map
   _worldBatchVisibleCount = new Uint32Array(worldBatchedMeshes.length);

@@ -83,7 +83,7 @@ Deno.test("an inline model's groups from the WorldDesc are _mergeGLPolys's", () 
   ];
   const m = world(s, [[0, 1], [1, 6], [7, 1]]);
   const brush1 = { surfaces: s, firstmodelsurface: 1, nummodelsurfaces: 6 };
-  rBuildBrushModelMeshes(m, worldDescBuild(m));
+  rBuildBrushModelMeshes(worldDescBuild(m));
   try {
     const groups = rBrushModelGroups(brush1 as unknown as Model)!;
     assertEquals(
@@ -122,4 +122,38 @@ Deno.test("an inline model's groups from the WorldDesc are _mergeGLPolys's", () 
     null,
     "cleared",
   );
+});
+
+Deno.test("an external model's groups come from its rows after the world's", () => {
+  const ws = [surface(), surface()];
+  const m = world(ws, [[0, 1], [1, 1]]);
+  const box = surface({
+    texinfo: { ...surface().texinfo, texture: { name: "box" } },
+  });
+  const es = [box, surface({ lightmaptexturenum: 1 })];
+  const ext = {
+    name: "maps/b_bh25.bsp",
+    numsurfaces: 2,
+    surfaces: es,
+    firstmodelsurface: 0,
+    nummodelsurfaces: 2,
+  };
+  rBuildBrushModelMeshes(worldDescBuild(m, [ext as unknown as Model]));
+  try {
+    const groups = rBrushModelGroups(ext as unknown as Model)!;
+    assertEquals(
+      groups.map((g) => `${g.baseTex.name}/${g.lmPage}`),
+      ["box/0", "wall/1"],
+    );
+    const merged = _mergeGLPolys(
+      [box] as unknown as MSurface[],
+      [box.polys] as unknown as MSurface["polys"][],
+      [box.plane!.normal] as unknown as Float32Array[],
+    );
+    assertEquals(arrays(groups[0].geometry), arrays(merged), "the box's rows");
+    const inline = { surfaces: ws, firstmodelsurface: 1, nummodelsurfaces: 1 };
+    assertEquals(rBrushModelGroups(inline as unknown as Model)!.length, 1);
+  } finally {
+    rDisposeBrushModelMeshes();
+  }
 });
