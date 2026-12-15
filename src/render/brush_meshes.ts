@@ -9,10 +9,7 @@
 import * as THREE from "three";
 import type { Model, Texture } from "../sim/model/types.ts";
 import type { WorldDesc } from "../platform/ports/scene_port.ts";
-import {
-  worldDescFirstRow,
-  worldDescRowSurface,
-} from "./frontend/world_desc.ts";
+import { worldDescFirstRow, worldDescMaterial } from "./frontend/world_desc.ts";
 import { rLightStylesAttribute } from "./surface_polys.ts";
 
 /** One merged geometry of a brush model: its surfaces of one texture and page. */
@@ -73,31 +70,33 @@ export function rBuildBrushModelMeshes(desc: WorldDesc): void {
   for (let m = 1; m < desc.numModels; m++) {
     const first = desc.modelFirstSurface[m];
     const count = desc.modelSurfaceCount[m];
-    const textures: Texture[] = [];
+    const materials: number[] = [];
     const pages: number[] = [];
     const rows: number[][] = [];
     for (let k = first; k < first + count; k++) {
       // none without a texture or a triangle, nor a brush model's sky or
       // liquid, which the brush sky and liquids draw (worldDescBuild)
       if (desc.vertexCount[k] === 0) continue;
-      const baseTex = worldDescRowSurface(k)!.texinfo!.texture!;
+      const material = desc.material[k]; // it has vertices, so a texture
       const page = desc.lmPage[k];
       let g = 0;
       while (
-        g < textures.length && (textures[g] !== baseTex || pages[g] !== page)
+        g < materials.length &&
+        (materials[g] !== material || pages[g] !== page)
       ) g++;
-      if (g === textures.length) {
-        textures.push(baseTex);
+      if (g === materials.length) {
+        materials.push(material);
         pages.push(page);
         rows.push([]);
       }
       rows[g].push(k);
     }
     const groups: BrushModelGroup[] = [];
-    for (let g = 0; g < textures.length; g++) {
+    for (let g = 0; g < materials.length; g++) {
       const geometry = rBrushGroupGeometry(desc, rows[g]);
       _brushGeometries.add(geometry);
-      groups.push({ baseTex: textures[g], lmPage: pages[g], geometry });
+      const baseTex = worldDescMaterial(materials[g]);
+      groups.push({ baseTex, lmPage: pages[g], geometry });
     }
     _brushModels.set(first, groups);
     _brushModelCounts.set(first, count);

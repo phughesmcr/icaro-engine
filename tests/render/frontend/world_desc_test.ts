@@ -8,8 +8,8 @@ import {
   worldDescBuild,
   worldDescExternals,
   worldDescFirstRow,
+  worldDescMaterial,
   worldDescReleasePolys,
-  worldDescRowSurface,
 } from "../../../src/render/frontend/world_desc.ts";
 import {
   WORLD_SURF_SKY,
@@ -25,7 +25,7 @@ import {
   SURF_UNDERWATER,
   VERTEXSIZE,
 } from "../../../src/sim/model/types.ts";
-import type { Model, MSurface } from "../../../src/sim/model/types.ts";
+import type { Model, MSurface, Texture } from "../../../src/sim/model/types.ts";
 
 // A polygon of n vertices whose fields count up from base
 function poly(n: number, base: number) {
@@ -260,8 +260,6 @@ Deno.test("worldDescBuild appends the external models' rows after the world's", 
   } as unknown as Model;
   const desc = worldDescBuild(m, [ext]);
   assertEquals(desc.numSurfaces, 4, "the world's row, then the box file's 3");
-  assertEquals(worldDescRowSurface(0), solid as unknown as MSurface);
-  assertEquals(worldDescRowSurface(2), boxSolid as unknown as MSurface);
   assertEquals(Array.from(desc.order), [16777216, -1, -1, -1], "in no leaf");
   assertEquals(desc.numModels, 2);
   assertEquals(Array.from(desc.modelFirstSurface), [0, 2]);
@@ -291,4 +289,25 @@ Deno.test("worldDescExternals takes the precache list's brush models of their ow
   const late = { name: "maps/b_nail0.bsp", surfaces: [] } as unknown as Model;
   const precache = [null, world, inline, alias, box, null, late];
   assertEquals(worldDescExternals(precache, world), [box]);
+});
+
+Deno.test("worldDescBuild numbers each texture the rows name, first named first", () => {
+  const wall = { name: "wall", glTexture: 7 };
+  const door = { name: "door", glTexture: 9 };
+  const tex = (texture: unknown) => ({ ...surface().texinfo, texture });
+  const m = model([
+    surface({ texinfo: tex(door) }),
+    surface({ texinfo: tex(wall) }),
+    surface({ texinfo: tex(null) }),
+    surface({ texinfo: tex(door), polys: null }), // no vertices, a texture
+  ]);
+  const box = {
+    ...model([surface({ texinfo: tex(wall) })]),
+    name: "maps/b_box.bsp",
+  };
+  const desc = worldDescBuild(m, [box as unknown as Model]);
+  assertEquals(desc.numMaterials, 2);
+  assertEquals(Array.from(desc.material), [0, 1, -1, 0, 1], "across files too");
+  assertEquals(Array.from(desc.materialTexture), [9, 7], "the base handles");
+  assertEquals(worldDescMaterial(0), door as unknown as Texture);
 });

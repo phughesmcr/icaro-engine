@@ -8,7 +8,7 @@
 // (rFillWarpArrays), the light styles, the lightmap page and the leaf order.
 // No three.js.
 
-import type { MLeaf, Model, MSurface } from "../../sim/model/types.ts";
+import type { MLeaf, Model, MSurface, Texture } from "../../sim/model/types.ts";
 import {
   GLPoly,
   SURF_DRAWSKY,
@@ -274,8 +274,9 @@ export function rFillLightStyles(
  * are its warp polygons' (rFillWarpArrays), with normals of 0; a world sky's
  * are only positions (rFillSkyArrays). `externals`, the external brush
  * models (worldDescExternals), follow the world's rows, a file after another,
- * so world surface k is row k. Remembers the files for worldDescFirstRow and
- * worldDescRowSurface. Allocates, once a map.
+ * so world surface k is row k. A row's material is its texture, numbered in
+ * the order rows first name it. Remembers the files for worldDescFirstRow and
+ * the materials for worldDescMaterial. Allocates, once a map.
  */
 export function worldDescBuild(
   model: Model,
@@ -390,6 +391,28 @@ export function worldDescBuild(
     );
   }
 
+  // the materials: each texture the rows name, first named first, and its
+  // handle (glLoadTexture's, fixed until the next map)
+  const material = new Int32Array(numSurfaces).fill(-1);
+  const materials: Texture[] = [];
+  const materialOf = new Map<Texture, number>();
+  for (let k = 0; k < numSurfaces; k++) {
+    const texture = surfaces[k]?.texinfo?.texture ?? null;
+    if (texture === null) continue;
+    let m = materialOf.get(texture);
+    if (m === undefined) {
+      m = materials.length;
+      materials.push(texture);
+      materialOf.set(texture, m);
+    }
+    material[k] = m;
+  }
+  const materialTexture = new Int32Array(materials.length);
+  for (let m = 0; m < materials.length; m++) {
+    materialTexture[m] = materials[m].glTexture;
+  }
+  _descMaterials = materials;
+
   // the models: the world, then its inline submodels (Mod_LoadSubmodels),
   // then the external models, each its file's own model
   const submodels = model.submodels;
@@ -430,6 +453,9 @@ export function worldDescBuild(
     numModels,
     modelFirstSurface,
     modelSurfaceCount,
+    numMaterials: materials.length,
+    material,
+    materialTexture,
   };
 }
 
@@ -483,6 +509,8 @@ export function worldDescReleasePolys(desc: WorldDesc): void {
 let _descFiles: readonly Model[] = [];
 let _descBases: readonly number[] = [];
 let _descSurfaces: readonly (MSurface | null)[] = [];
+// and its materials' textures
+let _descMaterials: readonly Texture[] = [];
 
 /**
  * The external brush models of a map's precache list, in its order: the
@@ -522,9 +550,13 @@ export function worldDescFirstRow(model: Model): number {
   return -1;
 }
 
-/** The surface of row `k` of the last worldDescBuild, or null. */
-export function worldDescRowSurface(k: number): MSurface | null {
-  return _descSurfaces[k] ?? null;
+/**
+ * The texture of material `m` of the last worldDescBuild: what the backend
+ * still reads besides the handle (its animation frames) until the view's
+ * material table carries them.
+ */
+export function worldDescMaterial(m: number): Texture {
+  return _descMaterials[m];
 }
 
 /**

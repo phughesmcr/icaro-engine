@@ -238,6 +238,13 @@ export interface WorldDesc {
   readonly numModels: number;
   readonly modelFirstSurface: Int32Array; // per model, a row
   readonly modelSurfaceCount: Int32Array;
+  /**
+   * The rows' textures: `material` is a row's (-1 for none), numbered in the
+   * order rows first name them; `materialTexture` is each one's base handle.
+   */
+  readonly numMaterials: number;
+  readonly material: Int32Array;
+  readonly materialTexture: Int32Array;
 }
 
 /**
