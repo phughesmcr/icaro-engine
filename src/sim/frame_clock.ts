@@ -32,6 +32,12 @@ interface HostTiming {
    * this length so the view moves between ticks.
    */
   hostNetaccum: number;
+  /**
+   * Web-only: this frame is a lockstep step (hostFrameStep), which runs its
+   * server's tick and reads the reply inside it, so the client is in step
+   * with the server and doesn't predict.
+   */
+  hostStepped: boolean;
 }
 
 /** host.c's timing globals; Host_Frame writes them. */
@@ -43,6 +49,7 @@ export const hostTiming: HostTiming = {
   hostNetinterval: 0,
   hostNetframetime: 0,
   hostNetaccum: 0,
+  hostStepped: false,
 };
 
 /**

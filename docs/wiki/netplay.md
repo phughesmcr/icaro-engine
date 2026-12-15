@@ -31,6 +31,7 @@ does. The transports, rooms and lobby have no reference.
 | Browser-hosted rooms over WebRTC, listed by a lobby | Icaro | done | [design](../design/browser-hosted-rooms.md) |
 | A hosted room keeps running in a hidden tab | Icaro | partial | #304, #321, #896, #898; the server runs in a Worker by default, so a hidden desktop tab is done; a locked or frozen phone page still stops the room |
 | The room host predicts its own movement as a joiner does | Icaro | done | #941 |
+| Single player predicts its own movement as a room host does; only a lockstep step (`hostFrameStep`, agents) is in step and unpredicted | Icaro | done | stage 5 decision 2 |
 | TURN relay, credential refresh, ICE restart and a usage cap | Icaro | done | #618, #643, #1005 |
 | Relay-only connections, so peers don't see each other's IP | Icaro | missing | |
 | Lobby sharding, and reporting or banning a host | Icaro | missing | one Durable Object; a name filter and a blocked-hosts list (#609) |
@@ -142,8 +143,6 @@ Spectators are on [client](client.md), the 16-player limit on
   estimates, and the escape message's 4 extra bytes are unmeasured. (unchecked)
 - Snapshots to joiners at the host's rate, up to 72 Hz, haven't been
   play-tested. (unchecked)
-- Whether every single-player start path runs `maxplayers 1` hasn't been
-  checked. (unchecked)
 - The lobby's Workers rate-limit bindings are approximate (each Cloudflare
   location counts on its own); they are only a first filter in front of the
   Durable Object's stored limits. Its per-socket message limit resets when it
