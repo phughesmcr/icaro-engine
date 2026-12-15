@@ -1484,6 +1484,20 @@ export function glSetParticleMaterialSize(
 }
 
 /**
+ * three's additive blending, but for alpha: the light hides nothing, so a
+ * target drawn over something else (a view without the world, a CSQC render
+ * target) keeps its own alpha.
+ */
+function _additive(material: NodeMaterial): void {
+  material.blending = THREE.CustomBlending;
+  material.blendEquation = THREE.AddEquation;
+  material.blendSrc = THREE.SrcAlphaFactor;
+  material.blendDst = THREE.OneFactor;
+  material.blendSrcAlpha = THREE.ZeroFactor;
+  material.blendDstAlpha = THREE.OneFactor;
+}
+
+/**
  * Lightweight additive dlight corona material for gl_flashblend 1.
  * Draws a soft radial additive glow (like original GLQuake's flashblend
  * corona) with zero PointLights and zero shader bucket recompilations.
@@ -1495,9 +1509,9 @@ export function glCreateDlightCoronaMaterial(
   const material = new SpriteNodeMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
     fog: true,
   });
+  _additive(material);
 
   const centered = uv().sub(0.5).mul(2.0);
   const distSq = dot(centered, centered);
@@ -1580,8 +1594,16 @@ function _tslTriNoise(xIn: FloatNode): FloatNode {
 export function glCreateGammaMaterial(
   palettize: 0 | 1 | 2,
   uniforms: GammaUniforms,
+  over = false,
 ): NodeMaterial {
   const material = new NodeMaterial();
+  if (over) {
+    material.transparent = true;
+    material.blending = THREE.CustomBlending;
+    material.blendEquation = THREE.AddEquation;
+    material.blendSrc = THREE.OneFactor;
+    material.blendDst = THREE.OneMinusSrcAlphaFactor;
+  }
   material.depthTest = false;
   material.depthWrite = false;
   material.toneMapped = false;
@@ -1593,7 +1615,20 @@ export function glCreateGammaMaterial(
   // output encodes to sRGB. QuakeSpasm and Ironwail work on the back buffer's
   // display values, so encode first and decode the result.
   const fragFn = Fn(() => {
-    const rgb = _toSRGB(clamp(uniforms.gammaTexNode.rgb, 0.0, 1.0)).toVar();
+    const texel = uniforms.gammaTexNode;
+    // over: the target began transparent, so its colour is times its cover.
+    // Additive light adds colour and no cover: the light beyond the cover
+    // counts as cover here, encoded, which over a dark view comes close to the
+    // linear sum the same light makes in a view with the world.
+    const light = max(texel.r, max(texel.g, texel.b)).sub(texel.a);
+    const cover = over ?
+      clamp(
+        texel.a.add(_toSRGB(vec3(clamp(light, 0.0, 1.0))).x),
+        1e-4,
+        1.0,
+      ).toVar() :
+      float(1.0);
+    const rgb = _toSRGB(clamp(texel.rgb.div(cover), 0.0, 1.0)).toVar();
 
     if (palettize === 1) {
       const noiseCoord = ivec2(floor(viewportCoordinate.xy));
@@ -1620,13 +1655,17 @@ export function glCreateGammaMaterial(
 
     const contrasted = max(rgb.mul(uniforms.uContrastValue), vec3(0.0));
     const corrected = pow(contrasted, vec3(uniforms.uGammaValue));
-    return vec4(_fromSRGB(corrected), 1.0);
+    // over is drawn onto the canvas's bytes (gamma.ts rGammaCorrect)
+    return over ?
+      vec4(corrected.mul(cover), clamp(texel.a, 0.0, 1.0)) :
+      vec4(_fromSRGB(corrected), 1.0);
   });
 
   material.fragmentNode = fragFn();
   material.userData = {
     quakeKind: "gamma",
     palettize,
+    over,
     uniforms,
   };
   return material;
@@ -2064,7 +2103,7 @@ export function glCreateScenePolyMaterial(
   // draws (GLQuake culls GL_FRONT)
   material.side = twoSided ? THREE.DoubleSide : THREE.BackSide;
   if (blend === 1) {
-    material.blending = THREE.AdditiveBlending;
+    _additive(material);
   } else if (blend === 2) {
     material.blending = THREE.CustomBlending;
     material.blendEquation = THREE.AddEquation;

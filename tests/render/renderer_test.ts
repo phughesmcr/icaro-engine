@@ -85,3 +85,29 @@ Deno.test("beginFrame and endFrame reach the scene, once a frame", async () => {
     backendScene.present = present;
   }
 });
+
+Deno.test("textureModeChanged has the coloured skins rebuilt", async () => {
+  const { customSkinHandle, playerSkinsBind } = await import(
+    "../../src/render/frontend/player_skin.ts"
+  );
+  const { threeResources } = await import("../../src/render/model_upload.ts");
+  const { rTexture } = await import("../../src/render/texture_handles.ts");
+  const { AliasHdr } = await import("../../src/sim/model/types.ts");
+  const hdr = new AliasHdr();
+  hdr.numskins = 1;
+  hdr.skinwidth = 1;
+  hdr.skinheight = 1;
+  hdr.texels = [new Uint8Array(1)];
+  const skin = { image: "", upper: 4, lower: 12 };
+  playerSkinsBind(threeResources);
+  try {
+    const handle = customSkinHandle(skin, hdr, 0);
+    const first = rTexture(handle);
+    renderer.textureModeChanged();
+    assertEquals(customSkinHandle(skin, hdr, 0), handle);
+    assertEquals(rTexture(handle) === first, false, "a new texture");
+    threeResources.disposeTexture(handle);
+  } finally {
+    playerSkinsBind(null);
+  }
+});

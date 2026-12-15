@@ -501,6 +501,15 @@ PR 13 as built (`view.ts`, `renderer.ts`, `scene_passes.ts`,
   2D drawn before a scene is under it and 2D drawn after is over it. In WebXR
   the HUD is one layer over the view, so nothing is flushed and only the
   first view is drawn.
+- three.js draws a view into its own frame buffer and copies that to the
+  canvas, opaque, at the end of each render and each clear. The 2D is on the
+  canvas alone, so a later view's clear is kept to its own rectangle
+  (`rClear`). A view with `VF_DRAWWORLD` 0 is drawn into the post-process
+  target from clear at every gamma, and `rGammaCorrect` blends it onto the
+  canvas, over the views and the 2D there. As in QSS it has no view blend and no
+  water warp. Deviation: an additive glow in such a view is added to the
+  canvas's encoded colours, so it is close to the same glow in a view with
+  the world, not equal.
 - `VF_SKYROOM_CAMERA` (a vector, and optionally a spin axis and degrees) takes
   the place of the map's skyroom for the views until the next `clearscene`:
   the skyroom view is drawn from that place with the view's angles, turned by

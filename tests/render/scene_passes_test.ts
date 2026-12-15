@@ -237,6 +237,62 @@ Deno.test("the entity pass draws each brush row with its own pose and alpha", ()
   }
 });
 
+Deno.test("the gun the mirror hides is the row with the gun flag", async () => {
+  const port = await import("../../src/platform/ports/scene_port.ts");
+  const t = threeScene.tables.instances;
+  const oldCount = t.count;
+  const [weapon, gun] = [new THREE.Mesh(), new THREE.Mesh()];
+  try {
+    t.flags.set([0, port.INSTANCE_VIEWMODEL, port.INSTANCE_VIEWMODEL]);
+    t.flags[2] |= port.INSTANCE_GUN;
+    t.key.set([9011, 9012, 9013]);
+    drawCache(9012).aliasMesh = weapon;
+    drawCache(9013).aliasMesh = gun;
+    t.count = 3;
+    assertEqual(gl_rmain.rGunMesh(t) === gun, true, "not a CSQC weapon");
+    t.count = 2;
+    assertEqual(gl_rmain.rGunMesh(t), null, "a view without it");
+  } finally {
+    drawCache(9012).aliasMesh = drawCache(9013).aliasMesh = null;
+    t.flags.fill(0, 0, 3);
+    t.count = oldCount;
+  }
+});
+
+Deno.test("the view pass shows the world by the record, and leaves r_speeds out under r_pos", async () => {
+  const { r_pos } = await import("../../src/render/shared/cvars.ts");
+  const { rEnsureWorldGroup } = await import(
+    "../../src/render/surface_state.ts"
+  );
+  const { conSetPrintFunctions } = await import("../../src/console/print.ts");
+  const view = threeScene.tables.view;
+  const t = threeScene.tables.instances;
+  const oldCount = t.count;
+  const old = [glquake.r_speeds.value, r_pos.value];
+  const printed = [];
+  try {
+    TR_BindClient();
+    t.count = 0;
+    for (const show of [false, true]) {
+      view.showWorld = show;
+      gl_rmain.rDrawPass("view");
+      assertEqual(rEnsureWorldGroup().visible, show, "showWorld " + show);
+    }
+    conSetPrintFunctions((line) => printed.push(line), null);
+    glquake.r_speeds.value = 1;
+    gl_rmain.rDrawPass("view");
+    assertEqual(printed.length, 1, "r_speeds' line");
+    r_pos.value = 1;
+    gl_rmain.rDrawPass("view");
+    assertEqual(printed.length, 1, "none with r_pos");
+  } finally {
+    conSetPrintFunctions(null, null);
+    [glquake.r_speeds.value, r_pos.value] = old;
+    view.showWorld = true;
+    t.count = oldCount;
+  }
+});
+
 // Dynamic light rendering under gl_flashblend 1 uses lightweight additive
 // corona Sprites capped by gl_dlightcap, with zero PointLights and zero
 // shader-bucket padding.
@@ -382,16 +438,30 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
     "../../src/render/post_process.ts"
   );
   const calls = [];
+  let alpha = 1;
+  const alphas = []; // the clear colour's alpha at each clear
+  let viewport = null;
+  const viewports = []; // the viewport set before each clear, if one was
   const fake = {
     autoClear: true,
-    setClearColor: () => {},
+    setClearColor: (_color, a) => alpha = a,
     setRenderTarget: () => {},
-    clear: (color, depth) => calls.push([color, depth]),
+    getDrawingBufferSize: (out) => out.set(640, 400),
+    getPixelRatio: () => 1,
+    setViewport: (...args) => viewport = args,
+    clear: (color, depth) => {
+      calls.push([color, depth]);
+      alphas.push(alpha);
+      viewports.push(viewport);
+      viewport = null;
+    },
   };
   const { threeTables } = await import("../../src/render/scene_tables.ts");
   const view = threeTables.view;
   const oldRenderer = vidState.renderer;
   const oldClear = glquake.gl_clear.value;
+  const oldVrect = Array.from(view.vrect);
+  const oldScale = view.vrectScale;
   try {
     vidState.renderer = fake;
     glquake.gl_clear.value = 0;
@@ -399,6 +469,7 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
     rPostprocessBeginView(fake, false, 0, 0);
     gl_rmain.rClear();
     assertEqual(calls.pop().join(), "false,true", "canvas view: depth only");
+    assertEqual(viewports.at(-1), null, "for the whole canvas");
 
     rPostprocessBeginView(fake, true, 8, 8);
     gl_rmain.rClear();
@@ -409,6 +480,13 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
       "true,true",
       "a later view into a target of its own clears it too",
     );
+    // the world or 2D under a view with VF_DRAWWORLD 0 shows through it
+    view.drawworld = false;
+    gl_rmain.rClear(true);
+    assertEqual(calls.pop().join(), "true,true", "no world: colour too");
+    assertEqual(alphas.at(-1), 0, "to transparent");
+    assertEqual(alpha, 1, "the clear colour is put back");
+    view.drawworld = true;
     rPostprocessEndView(fake);
 
     // a CSQC program's later view keeps what the canvas holds, even with
@@ -417,7 +495,17 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
     rPostprocessBeginView(fake, false, 0, 0);
     gl_rmain.rClear();
     assertEqual(calls.pop().join(), "true,true", "the first view clears");
+    assertEqual(viewports.at(-1), null, "the whole canvas");
+    view.vrect.set([320, 100, 160, 200]);
+    view.vrectScale = 1;
     gl_rmain.rClear(true);
+    // three.js's clear copies its frame buffer to the canvas in the viewport,
+    // over the 2D there
+    assertEqual(
+      viewports.at(-1).join(),
+      "319,99,162,201",
+      "in the view's rectangle alone",
+    );
     assertEqual(
       calls.pop().join(),
       "false,true",
@@ -425,12 +513,14 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
     );
 
     // a CSQC view with VF_DRAWWORLD 0 (the view record's drawworld) keeps
-    // the colour behind it
+    // the colour behind it (in WebXR, where it has no target)
     view.drawworld = false;
     gl_rmain.rClear();
     assertEqual(calls.pop().join(), "false,true", "no world: depth only");
   } finally {
     view.drawworld = true;
+    view.vrect.set(oldVrect);
+    view.vrectScale = oldScale;
     rPostprocessBeginView(fake, false, 0, 0);
     vidState.renderer = oldRenderer;
     glquake.gl_clear.value = oldClear;
@@ -570,15 +660,6 @@ Deno.test("rPolyBlendWarmupMesh shares the material and geometry rPolyBlend draw
   }
 });
 
-Deno.test("r_pos prints the origin and angles truncated, as Ironwail", () => {
-  assertEqual(glquake.r_pos.string, "0", "off by default");
-  assertEqual(
-    gl_rmain.rPosLine([480.9, -1.5, 24.2], [10.7, -90.9, 0]),
-    "x 480 y -1 z 24 (pitch 10 yaw -90 roll 0)\n",
-    "(int) casts truncate toward zero",
-  );
-});
-
 Deno.test("a pass presents the view before it only under a later view or a target's", async () => {
   const { vidState } = await import("../../src/platform/vid_state.ts");
   const { threeTables } = await import("../../src/render/scene_tables.ts");
@@ -608,12 +689,12 @@ Deno.test("a pass presents the view before it only under a later view or a targe
     TR_BindClient();
     vidState.renderer = fake;
     assertEqual(d2dList.quads, 0, "no 2D is waiting");
-    glquake.r_norefresh.value = 1; // the pass's start alone
+    view.refused = true; // the pass's start alone
     assertEqual(waits(0, -1), true, "the frame's first view on the screen");
     assertEqual(waits(1, -1), false, "a later one");
     assertEqual(waits(0, 4), false, "a target's");
   } finally {
-    glquake.r_norefresh.value = 0;
+    view.refused = false;
     view.viewsdrawn = 0;
     view.viewtarget = -1;
     vidState.renderer = oldRenderer;
@@ -634,11 +715,11 @@ Deno.test("a pass draws the 2D since the last view under the screen's, not a tar
   try {
     TR_BindClient();
     vidState.renderer = null; // what the list holds says enough
-    glquake.r_norefresh.value = 1; // the pass's start alone
+    view.refused = true; // the pass's start alone
     assertEqual(left(4), 1, "it waits for the next view on the screen");
     assertEqual(left(-1), 0, "drawn");
   } finally {
-    glquake.r_norefresh.value = 0;
+    view.refused = false;
     view.viewtarget = -1;
     d2dFlushList();
     vidState.renderer = oldRenderer;
@@ -731,7 +812,6 @@ Deno.test("the view before is presented with its own blend, and the later view k
     TR_BindClient();
     view.gamma = view.contrast = 1;
     view.inLiquid = false;
-    view.drawworld = false;
     gl_polyblend.value = 0;
     glquake.r_drawentities.value = 0;
     clFrame.numvisedicts = 0;

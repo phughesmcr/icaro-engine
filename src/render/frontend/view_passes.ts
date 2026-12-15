@@ -5,6 +5,7 @@
 // shows in the tables, and the backend draws it at once (Scene.draw). Core:
 // nothing here imports three.
 
+import { conPrintf } from "../../console/print.ts";
 import type { Scene } from "../../platform/ports/scene_port.ts";
 import type {
   DebugServerView,
@@ -14,6 +15,7 @@ import type {
 import { isXRActive } from "../../platform/vid_state.ts";
 import { CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";
+import { PITCH, ROLL, YAW } from "../../sim/limits.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { fxStep } from "../../fx/particles.ts";
 import { aliasLightFill } from "./alias_light.ts";
@@ -26,6 +28,7 @@ import {
   instancesAddViewModels,
   instancesFillEntities,
 } from "./instances.ts";
+import { lightmapViewFill, rFillStains } from "./lightmap.ts";
 import { rOrigin } from "./refdef.ts";
 import {
   skyroom,
@@ -40,6 +43,7 @@ import {
   type ViewState,
 } from "./view_setup.ts";
 import { worldFill, type WorldFillState } from "./world_fill.ts";
+import { r_pos } from "../shared/cvars.ts";
 
 /** What the passes read and write of the renderer's state (rState). */
 export interface PassesState extends ViewState, WorldFillState, BrushFillState {
@@ -94,6 +98,8 @@ function drawSkyRoom(
     const { instances } = scene.tables;
     instancesFillEntities(instances, frame, world.worldmodel, state);
     aliasLightFill(instances, frame, world);
+    rFillStains();
+    lightmapViewFill(view, world.worldmodel, state.rFrameCount);
     scene.draw("skyroom");
     skyroomPass.frame = state.rFrameCount;
     vectorCopy(rOrigin, skyroomPass.eye);
@@ -131,7 +137,8 @@ export function viewPassesDraw(
   // one, and picks this one's target, in the first pass
   view.inLiquid = state.rViewLeaf !== null &&
     contentsLiquid(state.rViewLeaf.contents);
-  if (viewRefused(state, world)) {
+  view.refused = viewRefused(state, world);
+  if (view.refused) {
     scene.draw("view");
     return;
   }
@@ -192,5 +199,27 @@ export function viewPassesDraw(
   }
   // after the step: an effect it runs may start a light
   aliasLightFill(instances, frame, world);
+  rFillStains();
+  lightmapViewFill(view, worldmodel, state.rFrameCount);
   scene.draw("view");
+
+  if (r_pos.value !== 0 && view.viewtarget === -1 && world !== null) {
+    // Ironwail R_RenderView: the view entity's origin, truncated, and view
+    // angles. Deviation: the refdef's (with the view's kick and roll), not
+    // cl.viewangles, which the renderer doesn't see.
+    conPrintf(posLine(world.entities[frame.viewentity].origin, view.angles));
+  }
+}
+
+/**
+ * The line r_pos prints: position and angles truncated to integers.
+ * @see Ironwail Quake/gl_rmain.c R_RenderView
+ */
+export function posLine(
+  origin: ArrayLike<number>,
+  angles: ArrayLike<number>,
+): string {
+  return "x " + (origin[0] | 0) + " y " + (origin[1] | 0) + " z " +
+    (origin[2] | 0) + " (pitch " + (angles[PITCH] | 0) + " yaw " +
+    (angles[YAW] | 0) + " roll " + (angles[ROLL] | 0) + ")\n";
 }

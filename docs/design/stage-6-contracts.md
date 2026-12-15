@@ -229,6 +229,7 @@ export interface WorldDesc {
   readonly numModels: number; // brush models
   readonly numMaterials: number;
   readonly numPages: number; // lightmap pages
+  readonly monoLight: boolean; // one light a texel (no .lit, no stains)
   readonly position: Float32Array; // 3 per vertex
   readonly normal: Float32Array; // 3 per vertex
   readonly uv: Float32Array; // 2 per vertex
@@ -666,7 +667,15 @@ light. The rows hold it as `shade` (in doubles, for the contract's `light`),
 `shadedots` (-1 for unlit), `shadeVector` and `shadowSpot`, and every row holds its
 entity's `alpha` byte and `frame`. `INSTANCE_HOLEY` stands for the model's `MF_HOLEY`.
 
-Third, the rows: the backend draws an entity from its row and its mesh handle, and
+Third, the draw's last reads of `render/bound.ts`. The view record gains
+`showWorld` (`r_drawworld`, in single player), `refused` (`viewRefused`, so the
+pass only presents the view before), `fullLight` and `dynamicLightmaps` (what the
+world's shader takes of the lightmaps, filled with the stains just before each
+`draw`) and `unlitMap` (software emulation's table, written with `signon`). The
+front-end prints `r_pos`, after the view. The mirror finds the gun by
+`INSTANCE_GUN`.
+
+Fourth, the rows: the backend draws an entity from its row and its mesh handle, and
 no longer reads the client's `Entity` or a model's `AliasHdr`. The front-end picks
 the model's skin for the time (`modelSkin`, with `modelSkinFirst` for a frame with
 no texture and for the fullbright mask a coloured skin shows), and writes
@@ -762,7 +771,7 @@ the backend never imports: `Renderer`, `RenderSession`, `RenderFeedback`,
 | `viewentity`, `maxclients`                                                                                                                                                                     | front-end only (skins, cheat locks, mirror body)                                                                          |
 | `forceunderwater`                                                                                                                                                                              | `view.forceunderwater`                                                                                                    |
 | `viewent`, `drawviewmodel`                                                                                                                                                                     | the viewmodel instance                                                                                                    |
-| `signon`                                                                                                                                                                                       | `view.signon`, which the front-end writes in `endFrame` too (it runs on frames with no view); software emulation reads it |
+| `signon`                                                                                                                                                                                       | `view.signon`, which the front-end writes in `endFrame` too (it runs on frames with no view), with `view.unlitMap`; software emulation reads them |
 | `sv_gravity`                                                                                                                                                                                   | argument of `fx.step`                                                                                                     |
 | `skycamera`, `skyspin`, `skycameraon`                                                                                                                                                          | the skyroom pass the front-end builds                                                                                     |
 | `vrbaseangles`, `vrbaseorigin`, `vrbaseknown`, `vBlend`                                                                                                                                        | `ViewRecord`                                                                                                              |

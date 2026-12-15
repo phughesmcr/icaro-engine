@@ -9,7 +9,10 @@ import { backendScene } from "./scene.ts";
 import { rCheckQuality } from "./scene_passes.ts";
 import { viewBegin } from "./frontend/view_setup.ts";
 import { dFlushCaches, rInit, rNewMap } from "./startup.ts";
-import { playerSkinsTranslate } from "./frontend/player_skin.ts";
+import {
+  playerSkinsRefilter,
+  playerSkinsTranslate,
+} from "./frontend/player_skin.ts";
 import { rPushDlights } from "./frontend/dynamic_light.ts";
 import { rWarmupCancel, rWarmupStart, rWarmupWhenReady } from "./warmup.ts";
 import { skyLoadSkyBox } from "./sky.ts";
@@ -100,7 +103,7 @@ const renderer: Renderer = {
     // WebXR has one view, and draws no targets
     const later = frame.viewsdrawn > 0 || frame.viewtarget !== null;
     if (later && isXRActive()) return;
-    viewRecordFill(threeTables.view, frame);
+    viewRecordFill(threeTables.view, frame, rBound.rWorld);
     rPushDlights(frame, rBound.rWorld, rState.rFrameCount);
     viewPassesDraw(
       backendScene,
@@ -113,12 +116,15 @@ const renderer: Renderer = {
   endFrame(frame) {
     // endFrame runs on frames with no view too: software emulation's lookup
     // table reads signon
-    viewRecordSignon(threeTables.view, frame);
+    viewRecordSignon(threeTables.view, frame, rBound.rWorld);
     backendScene.present();
   },
   draw2D: rDraw2D,
   readViewBuffers: rReadViewBuffers,
-  textureModeChanged: glUpdateTextureFiltering,
+  textureModeChanged() {
+    glUpdateTextureFiltering();
+    playerSkinsRefilter();
+  },
   shutdown() {
     // vidShutdown (platform) releases the WebGPU/WebGL device; the scene
     // graph has nothing of its own to free.

@@ -55,9 +55,13 @@ const { frustum } = await import("../../src/render/frontend/view_frustum.ts");
 const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, entScaleEncode } = await import(
   "../../src/sim/limits.ts"
 );
-const { clFrame, clWorld, TR_BindClient, TR_FillView } = await import(
-  "../support/render_bind.ts"
+const { lightmapChangesMarkAll } = await import(
+  "../../src/render/shared/tables.ts"
 );
+const { clFrame, clWorld, TR_BindClient, TR_BlendLightmaps, TR_FillView } =
+  await import(
+    "../support/render_bind.ts"
+  );
 const { rTexture, rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -398,22 +402,22 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
     gl_texsort.string = "0";
 
     const tex = gl_lightmap.lightmapDlightTextures[surf.lightmaptexturenum];
-    gl_lightmap.rBlendLightmaps(); // flush anything the build left marked
+    TR_BlendLightmaps(); // flush anything the build left marked
     tex.image.data.fill(7);
     let version = tex.version;
-    gl_lightmap.rBlendLightmaps();
+    TR_BlendLightmaps();
     assertEqual(tex.version, version, "nothing to upload yet");
 
     // a dynamic light is on the surface this frame
     surf.dlightframe = rState.rFrameCount;
     gl_lightmap_fe.rUpdateSurfaceLightmap(surf, clFrame, rState.rFrameCount);
-    gl_lightmap.rBlendLightmaps();
+    TR_BlendLightmaps();
     assertEqual(tex.version > version, true, "changed block uploaded");
     assertEqual(tex.image.data[0], 0, "changed rows written");
 
     // the upload clears the block's change rect, as C does
     version = tex.version;
-    gl_lightmap.rBlendLightmaps();
+    TR_BlendLightmaps();
     assertEqual(tex.version, version, "uploaded once");
   } finally {
     gl_texsort.value = oldTexsort;
@@ -455,19 +459,19 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
     const i = surf.lightmaptexturenum;
     const style = gl_lightmap.lightmapTextures[i];
     const dlight = gl_lightmap.lightmapDlightTextures[i];
-    gl_lightmap.rBlendLightmaps(); // flush anything the build left marked
+    TR_BlendLightmaps(); // flush anything the build left marked
     let styleVersion = style.version;
     let dlightVersion = dlight.version;
 
     surf.dlightframe = rState.rFrameCount;
     gl_lightmap_fe.rUpdateSurfaceLightmap(surf, clFrame, rState.rFrameCount);
-    gl_lightmap.rBlendLightmaps();
+    TR_BlendLightmaps();
     assertEqual(dlight.version > dlightVersion, true, "dlight plane uploaded");
     assertEqual(style.version, styleVersion, "style plane left alone");
 
     rState.rFrameCount++; // the light has gone
     gl_lightmap_fe.rUpdateSurfaceLightmap(surf, clFrame, rState.rFrameCount);
-    gl_lightmap.rBlendLightmaps();
+    TR_BlendLightmaps();
     dlightVersion = dlight.version;
     styleVersion = style.version;
 
@@ -475,7 +479,7 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
     surf.stained = true;
     surf.stainChanged = true;
     stainChangedSurfaces.push(surf);
-    gl_lightmap.rBlendLightmaps();
+    TR_BlendLightmaps();
     assertEqual(style.version > styleVersion, true, "style plane uploaded");
     assertEqual(dlight.version, dlightVersion, "dlight plane left alone");
     const changes = gl_scene_tables.threeTables.lightmaps;
@@ -529,9 +533,9 @@ Deno.test("loadWorld's page textures share the front-end's planes, which it mark
 
     const changes = gl_scene_tables.threeTables.lightmaps;
     assertEqual(changes.dirty[i], 0, "the load leaves the page clean");
-    gl_lightmap_fe.rMarkAllLightmapsChanged();
+    lightmapChangesMarkAll(changes, gl_lightmap.rLightmapPages());
     assertEqual(changes.dirty[i] !== 0, true, "the scene's table is marked");
-    gl_lightmap.rBlendLightmaps();
+    TR_BlendLightmaps();
   } finally {
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
@@ -678,15 +682,15 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
     assertEqual(calls[0].y, BW - 8, "destination y");
 
     // r_fullbright is a shader uniform: no block is written or sent again
-    gl_lightmap.rBlendLightmaps(); // flush anything the build left marked
+    TR_BlendLightmaps(); // flush anything the build left marked
     const version = tex.version;
     r_fullbright.value = 1;
-    gl_lightmap.rBlendLightmaps();
+    TR_BlendLightmaps();
     assertEqual(tex.version, version, "nothing uploaded");
     assertEqual(gl_materials.glGetFullLight() > 0, true, "full light uniform");
   } finally {
     r_fullbright.value = oldFullbright;
-    gl_lightmap.rBlendLightmaps(); // restore the module's r_fullbright state
+    TR_BlendLightmaps(); // restore the module's r_fullbright state
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
@@ -1800,14 +1804,6 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
     rState.rOldViewLeaf = oldOld;
     rOrigin.set(oldOrigin);
   }
-});
-
-Deno.test("r_drawworld 0 hides the world in single player only", () => {
-  assertEqual(gl_rsurf.rDrawWorldCheatSafe(1, 1), true);
-  assertEqual(gl_rsurf.rDrawWorldCheatSafe(0, 1), false);
-  // a multiplayer game ignores it, as QuakeSpasm's R_SetupView does
-  assertEqual(gl_rsurf.rDrawWorldCheatSafe(0, 4), true);
-  assertEqual(gl_rsurf.rDrawWorldCheatSafe(0, 16), true);
 });
 
 /** glBuildLightmaps on a one-texinfo map of `textures` (texinfo 0: the first). */

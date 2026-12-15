@@ -664,3 +664,18 @@ Deno.test("connect: a connect that connects resets signon", async () => {
     assertEqual(cls.signon, 0, "Host_Reconnect_f ran");
   });
 });
+
+// A map started in the frame after the attract demo's signon: C clears the
+// demo's replies only in the next CL_SendCmd, and the new server took them
+Deno.test("a new connection sends nothing a demo's signon left", async () => {
+  await withPendingDriver(async (env) => {
+    sizebuf.szClear(cls.message);
+    sizebuf.szPrint(cls.message, "prespawn");
+    assertEqual(cls.message.cursize > 0, true, "left by the demo");
+
+    const connected = clEstablishConnection(HOST);
+    env.connects[0].resolve(env.socket());
+    assertEqual(await connected, true, "connected");
+    assertEqual(cls.message.cursize, 0, "nothing to send");
+  });
+});

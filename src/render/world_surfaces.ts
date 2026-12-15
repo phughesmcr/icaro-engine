@@ -14,7 +14,6 @@ import { MAX_MODELS } from "../sim/limits.ts";
 // gl_rmain.c globals from their owners, not scene_passes.ts, which imports this
 // module: the cvars and glquake.h constants from definitions.ts, frustum culling
 // and modelorg from frustum.ts
-import { r_drawworld } from "./definitions.ts";
 import { worldVisLoad } from "./frontend/world_vis.ts";
 import { rSceneSizeWorld } from "./scene_tables.ts";
 import { threeScene } from "./three_scene.ts";
@@ -33,6 +32,7 @@ import {
 import { rUpdateLightmapUniforms } from "./lightmap.ts";
 import {
   glCreateSurfaceLightmap,
+  lightmapViewFill,
   rFillLightmapPlanes,
   rLightmapChangesLoad,
   rLitWaterActive,
@@ -65,24 +65,11 @@ import { rRemoveBrushEntityGroups } from "./brush_draw.ts";
 
 // The turbsin table (gl_warp.c) is computed in R_PatchTurbVertexShader.
 
-/**
- * Whether the world's surfaces, water and sky are drawn: r_drawworld 0 hides
- * them, in single player only. Leaves are still marked and static entities
- * stored, so entities draw as before.
- * @see QuakeSpasm Quake/gl_rmain.c r_drawworld_cheatsafe
- */
-export function rDrawWorldCheatSafe(
-  drawworld: number,
-  maxclients: number,
-): boolean {
-  return maxclients !== 1 || drawworld !== 0;
-}
-
 // rDrawWorld
 
 /**
  * The world's surfaces, its water and its sky are all in the world group, so
- * r_drawworld 0 (rDrawWorldCheatSafe) hides that group once the walk has
+ * r_drawworld 0 (view.showWorld) hides that group once the walk has
  * stored the static entities, where QuakeSpasm returns early from
  * R_DrawWorld, R_DrawWorld_Water, Sky_ProcessTextureChains and
  * R_DrawWorld_ShowTris.
@@ -90,8 +77,6 @@ export function rDrawWorldCheatSafe(
  * @see QuakeSpasm Quake/r_world.c R_DrawWorld
  */
 export function rDrawWorld(): void {
-  const clRef = rBound.rWorld;
-  if (clRef === null || clRef.worldmodel === null) return;
   glCheckAnisotropy();
   rUpdateWorldTextureAnimations(); // reads the frame clock into rClock
   glSetWaterWarpTime(rWaterWarpTime(rClock[1]));
@@ -101,11 +86,7 @@ export function rDrawWorld(): void {
   // create world group if needed
   const root = rEnsureWorldGroup();
   // rHideWorld may have hidden it
-  const cl = rBound.rFrame;
-  root.visible = rDrawWorldCheatSafe(
-    r_drawworld.value,
-    cl !== null ? cl.maxclients : 1,
-  );
+  root.visible = threeScene.tables.view.showWorld;
 
   // Begin new water/sky frame: clear "this frame" set
   _skyMeshesThisFrame.clear();
@@ -340,6 +321,11 @@ export function glBuildLightmaps(): void {
 
   rFillLightmapPlanes(clRef, coloured);
 
+  lightmapViewFill(
+    threeScene.tables.view,
+    clRef.worldmodel ?? null,
+    rState.rFrameCount,
+  );
   rUpdateLightmapUniforms();
 
   // The front-end's per-leaf surface lists and the scene's surface bytes
