@@ -16,7 +16,6 @@ import * as THREE from "three";
 import type { NodeMaterial } from "three/webgpu";
 import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { gl_polyblend } from "./definitions.ts";
-import { r_waterwarp } from "./shared/cvars.ts";
 import {
   type GammaUniforms,
   glCreateGammaMaterial,
@@ -36,7 +35,7 @@ import {
 } from "./post_process.ts";
 import { threeTables } from "./scene_tables.ts";
 import type { ViewRecord } from "../platform/ports/scene_port.ts";
-import { rWaterWarpActive } from "./screen_warp.ts";
+import { rWarpBeginView, rWarpWanted } from "./screen_warp.ts";
 
 interface GammaPass {
   scene: THREE.Scene;
@@ -45,6 +44,8 @@ interface GammaPass {
   mesh: THREE.Mesh;
   // Ironwail glprogs.postprocess[PALETTIZE]: 0 none, 1 dithered, 2 plain
   materials: [NodeMaterial, NodeMaterial, NodeMaterial];
+  // The same for a view without the world, blended over the canvas
+  overMaterials: [NodeMaterial, NodeMaterial, NodeMaterial];
 }
 
 // Created on first use
@@ -76,6 +77,11 @@ function rGammaCreate(): GammaPass {
     glCreateGammaMaterial(1, uniforms),
     glCreateGammaMaterial(2, uniforms),
   ];
+  const overMaterials: GammaPass["overMaterials"] = [
+    glCreateGammaMaterial(0, uniforms, true),
+    glCreateGammaMaterial(1, uniforms, true),
+    glCreateGammaMaterial(2, uniforms, true),
+  ];
 
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), materials[0]);
   mesh.frustumCulled = false;
@@ -88,6 +94,7 @@ function rGammaCreate(): GammaPass {
     uniforms,
     mesh,
     materials,
+    overMaterials,
   };
   return gammaPass;
 }
@@ -103,13 +110,25 @@ export function rGammaContextRestored(): void {
 // The waiting view's blend: its record is filled for the next view before
 // this one is presented
 const _blend = new Float32Array(4);
+// Whether it has no world, so it goes over what the canvas holds
+let _over = false;
 
 /**
- * A screen view begins: keeps its blend for rPostprocessWanted and for the
- * passes that present it.
+ * A screen view begins: keeps what rPostprocessWanted and the passes that
+ * present it need. A view without the world (a CSQC view with VF_DRAWWORLD 0)
+ * has no blend and no water warp.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_renderscene
+ * @see Quakespasm-Spiked Quake/gl_rmain.c R_SetupView
  */
-export function rGammaBeginView(view: Pick<ViewRecord, "vBlend">): void {
-  for (let i = 0; i < 4; i++) _blend[i] = view.vBlend[i];
+export function rGammaBeginView(
+  view: Pick<
+    ViewRecord,
+    "vBlend" | "drawworld" | "inLiquid" | "forceunderwater"
+  >,
+): void {
+  _over = view.drawworld === false;
+  for (let i = 0; i < 4; i++) _blend[i] = _over ? 0 : view.vBlend[i];
+  rWarpBeginView(_over === false && (view.inLiquid || view.forceunderwater));
 }
 
 /**
@@ -141,19 +160,18 @@ export function rGammaPassOnlyCopies(): boolean {
  * r_softemu), gl_polyblend 0 with a blend to apply, r_waterwarp 1 with the eye
  * in a liquid (view.inLiquid; Ironwail's water_warp), or a render scale below 1 (Ironwail's r_scale draws
  * the view into a smaller framebuffer that R_WarpScaleView stretches back).
- * Never in WebXR.
+ * A view without the world always is: the 2D under it is on the canvas alone,
+ * which three.js can't draw a view straight over (it draws into its own frame
+ * buffer and copies that, opaque). Never in WebXR.
  */
 export function rPostprocessWanted(): boolean {
   if (isXRActive()) return false;
-  return vidState.vidRenderScale < 1 ||
+  return _over ||
+    vidState.vidRenderScale < 1 ||
     rGammaBlends() ||
     rGammaActive(threeTables.view.gamma, threeTables.view.contrast) ||
     rSoftEmuActive() !== 0 ||
-    rWaterWarpActive(
-      r_waterwarp.value,
-      threeTables.view.inLiquid,
-      threeTables.view.forceunderwater,
-    );
+    rWarpWanted();
 }
 
 /**
@@ -186,7 +204,8 @@ export function rGammaCorrect(): void {
 
   // Ironwail R_Postprocess: variant q_min (softemu, 2)
   const softemu = rSoftEmuActive();
-  pass.mesh.material = pass.materials[softemu < 2 ? softemu : 2];
+  const materials = _over ? pass.overMaterials : pass.materials;
+  pass.mesh.material = materials[softemu < 2 ? softemu : 2];
   if (softemu !== 0) {
     gammaUniforms.paletteLutTexNode.value = rSoftEmuLookupTable(
       vidState.renderer,
@@ -210,9 +229,20 @@ export function rGammaCorrect(): void {
     gammaUniforms.uBlendColor.value.set(0, 0, 0, 0);
   }
 
-  const autoClear = vidState.renderer.autoClear;
-  vidState.renderer.autoClear = false;
-  vidState.renderer.render(pass.scene, pass.camera);
-  vidState.renderer.autoClear = autoClear;
+  const r = vidState.renderer;
+  const autoClear = r.autoClear;
+  const colorSpace = r.outputColorSpace;
+  const toneMapping = r.toneMapping;
+  r.autoClear = false;
+  if (_over) {
+    // straight onto the canvas, as the 2D pass draws (draw2d_pass.ts): three's
+    // frame buffer lacks the 2D, and its copy to the canvas would cover it
+    r.outputColorSpace = THREE.LinearSRGBColorSpace;
+    r.toneMapping = THREE.NoToneMapping;
+  }
+  r.render(pass.scene, pass.camera);
+  r.autoClear = autoClear;
+  r.outputColorSpace = colorSpace;
+  r.toneMapping = toneMapping;
   rPostprocessPresented();
 }

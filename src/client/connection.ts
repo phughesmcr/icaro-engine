@@ -576,6 +576,10 @@ export async function clEstablishConnection(
   cls.demonum = -1; // not in the demo loop now
   cls.state = ca_connected;
   clClearSignons(); // need all the signon messages before playing
+  // Deviation: a demo's signon leaves its replies here, and C clears them only
+  // in the next CL_SendCmd. A map started before that sent them to its server,
+  // which took the client for spawned and never sent it the level.
+  szClear(cls.message);
   // Not in C: a server writes only PROTOCOL_ICARO, so its stream starts on
   // Icaro's reader whatever a demo left (parse/message.ts clStreamReader)
   clSetProtocol(PROTOCOL_ICARO, 0);

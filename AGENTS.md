@@ -23,6 +23,7 @@ The layout freeze has landed. The tree is `apps/` (`web`, `room-server`, `lobby`
 - **Deno only**: npm packages come in through `npm:`. Prefer standard Web APIs, then established libraries (`jsr:@std/*` first), over our own code. One import map, in the root `deno.json`; `apps/room-server/deno.json` only sets compiler options and inherits that map.
 - **Tests**: `Deno.test` with `@std/assert` and `@std/testing`. A test goes in the test file of the module it covers, not in a new file per fix; a new file, for a module that has none, is `tests/<folder>/<module>_test.ts` for `src/<folder>/<module>.ts`. One file: `deno test --no-check --preload=tests/support/preload.ts --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<folder>/<name>_test.ts`. Exceptions and support rules: [tests/README.md](tests/README.md). Tests cover logic only; rendering, audio and touch need `icaro-browser-check`. Say if you didn't run one.
 - **Dev tools**: `apps/headless/dev/` is engine-side only; nothing the game or the servers run imports it. Benchmark checksums in `tools/bench/` change only when behaviour does.
+- **Pre-release**: write no compatibility code for saves, settings or demos from older Icaro builds.
 - **Untrusted input**: URL parameters use an explicit allowlist; remote `stuffcmd` is filtered and never saved.
 - Mission packs, state objects, module globals and import cycles: see [codebase](docs/wiki/codebase.md).
 
@@ -38,9 +39,11 @@ The layout freeze has landed. The tree is `apps/` (`web`, `room-server`, `lobby`
 - Branch from up-to-date `dev` and target `dev`; never `main`. Branch names: `agent/`, `fix/`, `refactor/`, `feat/`.
 - Commits are signed; never disable signing. Subjects are short and imperative, with no prefix or trailing period.
 - Never rebase or force-push a pushed branch. To catch up with `dev`, merge `origin/dev` in.
-- One PR per concern. Merge only the PRs the user names in chat, with the `land` skill, using merge commits; never squash or rebase, and never enable auto-merge on a PR the user didn't name.
+- One PR per concern. Merge only the PRs the user names in chat, or that a standing approval from the user in chat covers ("merge what passes review") once they are reviewed and green. Use the `land` skill and merge commits; never squash or rebase, and never enable auto-merge on any other PR.
+- Once the user has approved a task, push, open its PR and fix review findings without asking again. Ask about design choices, deleting unmerged work, publishing, deploys and spending.
+- A PR that changes movement, prediction, the wire protocol or saves gets a separate reviewer (a session or subagent that didn't write it), and so does any fix to one. Scale other checks to the change. A brief adds no gate that isn't in this file, the migration plan or the user's words.
 - Docs ship with the change. Status lives in the `docs/wiki/` page of the area changed; don't add **Done (#n)** notes elsewhere.
 - Before opening a PR: `git fetch origin dev` and merge `origin/dev` in if it isn't an ancestor of `HEAD`; check `git diff --stat origin/dev...HEAD` and `git status` for paks, `*.pem` and `.claude/` scratch; `NO_COLOR=1 deno task ci` passes, and note the test count.
-- Open it with `gh pr create --base dev --body-file <unique file in $TMPDIR>`. The body has **Why** (the problem, and the source port the change traces to, if any), **Changes**, **Verification**, **Not verified** and **Left out**. A migration PR also names its gate. Report the URL and stop.
+- Open it with `gh pr create --base dev --body-file <unique file in $TMPDIR>`. The body has **Why** (the problem, and the source port the change traces to, if any), **Changes**, **Verification**, **Not verified** and **Left out**. A migration PR also names its gate. Report the URL; merging follows the rule above.
 - Renames and directory moves go in their own mechanical PR, opened only while no other PR touches `src/`.
 - No unsolicited hooks, CI gates, allowlists/denylists, security headers, wrapper scripts, or new agent or skill files.
