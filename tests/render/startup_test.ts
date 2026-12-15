@@ -78,8 +78,8 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     leafs: [{ efrags: efrag }, { contents: -2 }],
     numtextures: 2,
     textures: [
-      { name: "stone", texturechain: {} },
-      { name: "window02_1", texturechain: {} },
+      { name: "stone" },
+      { name: "window02_1" },
     ],
     firstmodelsurface: 0,
     nummodelsurfaces: 0,
@@ -105,11 +105,6 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     assertEqual(result.worldEntity, worldEntity, "published world entity");
     assertEqual(result.mirrortexturenum, 1, "published mirror texture index");
     assertEqual(rState.mirrortexturenum, 1, "renderer mirror texture index");
-    assertEqual(
-      worldmodel.textures[1].texturechain,
-      null,
-      "mirror texture chain reset",
-    );
 
     worldEntity.frame = 7;
     const worldKey = instanceKey(worldEntity);
@@ -118,7 +113,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       ...worldmodel,
       leafs: [{ efrags: {} }],
       numtextures: 1,
-      textures: [{ name: "stone", texturechain: {} }],
+      textures: [{ name: "stone" }],
     };
     cl.worldmodel = nextWorldmodel;
     const nextResult = gl_rmisc.rNewMap(clWorld);

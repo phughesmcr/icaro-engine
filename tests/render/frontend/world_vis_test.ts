@@ -1,7 +1,7 @@
-// The world's visibility (src/render/frontend/world_vis.ts) against a
-// reference copy of the rule it had in the renderer before stage 6 PR 3
-// (world_surfaces.ts rMarkLeaves, rRecursiveWorldNode and world_meshes.ts
-// rSetWorldBatchVisibility), on E1M1 when id1 is in the data folder, on
+// The world's visibility (src/render/frontend/world_vis.ts, as world_fill.ts
+// runs it for a pass) against a reference copy of the rule it had in the
+// renderer before stage 6 PR 3 (GLQuake's R_MarkLeaves and
+// R_RecursiveWorldNode, and world_meshes.ts rSetWorldBatchVisibility), on E1M1 when id1 is in the data folder, on
 // LibreQuake's lq_e1m1 when it is fetched, and always on a synthetic map.
 // No map data is copied into the test: the reference runs on the loaded map.
 import { assert, assertEquals } from "@std/assert";
@@ -9,31 +9,44 @@ import { assert, assertEquals } from "@std/assert";
 const { rState } = await import("../../../src/render/render_state.ts");
 const gl_rsurf = await import("../../../src/render/world_surfaces.ts");
 await import("../../../src/render/scene_passes.ts");
-const { frustum, modelorg, rSetFrustum } = await import(
+const { frustum, rSetFrustum } = await import(
   "../../../src/render/frontend/view_frustum.ts"
 );
 const { threeScene } = await import("../../../src/render/three_scene.ts");
-const { worldChains } = await import(
-  "../../../src/render/frontend/world_vis.ts"
+const { worldFill } = await import(
+  "../../../src/render/frontend/world_fill.ts"
 );
+const { Entity } = await import("../../../src/sim/entity_types.ts");
+const { clFrame } = await import("../../../src/client/frame.ts");
 const worldVisTable = {
   get surfaceVisible(): Uint8Array {
     return threeScene.tables.world.surfaceVisible;
+  },
+  get changed(): boolean {
+    return threeScene.tables.world.visibleChanged;
+  },
+  set changed(value: boolean) {
+    threeScene.tables.world.visibleChanged = value;
   },
 };
 const { rOrigin, rRefdef, vpn, vright, vup } = await import(
   "../../../src/render/frontend/refdef.ts"
 );
-const { gl_texsort, r_novis } = await import(
-  "../../../src/render/definitions.ts"
+const { r_litwater, r_mirroralpha, r_novis } = await import(
+  "../../../src/render/frontend/refdef.ts"
 );
 const { angleVectors, boxOnPlaneSide, dotProduct } = await import(
   "../../../src/sim/mathlib.ts"
 );
 const { modForName } = await import("../../../src/sim/model/load.ts");
 const { modLeafPVS } = await import("../../../src/sim/model/known.ts");
-const { SURF_DRAWSKY, SURF_DRAWTURB, SURF_PLANEBACK, SURF_UNDERWATER } =
-  await import("../../../src/sim/model/types.ts");
+const {
+  SURF_DRAWSKY,
+  SURF_DRAWTILED,
+  SURF_DRAWTURB,
+  SURF_PLANEBACK,
+  SURF_UNDERWATER,
+} = await import("../../../src/sim/model/types.ts");
 const { comAddPack, comLoadPackFile } = await import(
   "../../../src/fs/game_files.ts"
 );
@@ -47,12 +60,15 @@ const { writeMap, smallMap } = await import(
 const { TR_BindClient } = await import("../../support/render_bind.ts");
 await import("../../support/model_bind.ts");
 TR_BindClient();
+rState.rWorldEntity ??= new Entity(); // rInit makes it
 
 type Model = import("../../../src/sim/model/types.ts").Model;
 type MLeaf = import("../../../src/sim/model/types.ts").MLeaf;
 type MNode = import("../../../src/sim/model/types.ts").MNode;
 type MSurface = import("../../../src/sim/model/types.ts").MSurface;
 type Texture = import("../../../src/sim/model/types.ts").Texture;
+type RenderWorld =
+  import("../../../src/platform/ports/render_port.ts").RenderWorld;
 type Node = MNode | MLeaf;
 
 const CONTENTS_SOLID = -2;
@@ -153,12 +169,12 @@ function refSurfaceVisible(
   return out;
 }
 
+/** A walk's surfaces, in walk order. */
 interface Walk {
   reached: Set<MSurface>;
-  chains: Map<Texture, MSurface[]>; // gl_texsort 1, in chain order
-  sky: MSurface[]; // gl_texsort 0, in chain order
-  water: MSurface[];
-  sequential: MSurface[]; // gl_texsort 0, in walk order
+  sky: MSurface[];
+  mirror: MSurface[]; // of the mirror texture, when there is one
+  rest: MSurface[];
 }
 
 /** The BSP walk: front to back, culled by the frustum and the backface. */
@@ -166,14 +182,13 @@ function refWalk(
   world: Model,
   marked: Set<Node>,
   origin: Float32Array,
-  texsort: boolean,
+  mirror: Texture | null = null,
 ): Walk {
   const w: Walk = {
     reached: new Set(),
-    chains: new Map(),
     sky: [],
-    water: [],
-    sequential: [],
+    mirror: [],
+    rest: [],
   };
   const maxs = new Float32Array(3);
   const end = world.firstmodelsurface + world.nummodelsurfaces;
@@ -209,15 +224,10 @@ function refWalk(
         !(surf.flags & SURF_UNDERWATER) &&
         ((dot < 0) !== !!(surf.flags & SURF_PLANEBACK))
       ) continue;
-      if (texsort) {
-        const t = surf.texinfo?.texture ?? null;
-        if (t === null) continue;
-        let chain = w.chains.get(t);
-        if (chain === undefined) w.chains.set(t, chain = []);
-        chain.unshift(surf); // the chain is pushed at its head
-      } else if (surf.flags & SURF_DRAWSKY) w.sky.unshift(surf);
-      else if (surf.flags & SURF_DRAWTURB) w.water.unshift(surf);
-      else w.sequential.push(surf);
+      if (surf.flags & SURF_DRAWSKY) w.sky.push(surf);
+      else if (mirror !== null && surf.texinfo!.texture === mirror) {
+        w.mirror.push(surf);
+      } else w.rest.push(surf);
     }
     visit(n.children[side ? 0 : 1]);
   };
@@ -238,40 +248,43 @@ function observedMarked(world: Model): Set<Node> {
   return out;
 }
 
-function observedWalk(world: Model, texsort: boolean): Walk {
-  const w: Walk = {
-    reached: new Set(),
-    chains: new Map(),
-    sky: [],
-    water: [],
-    sequential: [],
-  };
-  const fc = rState.rFrameCount;
-  for (const s of world.surfaces!) if (s.visframe === fc) w.reached.add(s);
-  if (texsort) {
-    for (let i = 0; i < world.numtextures; i++) {
-      const t = world.textures![i];
-      if (t === null || t.texturechain === null) continue;
-      const chain: MSurface[] = [];
-      for (let s: MSurface | null = t.texturechain; s; s = s.texturechain) {
-        chain.push(s);
-      }
-      w.chains.set(t, chain);
-      t.texturechain = null;
-    }
-  } else {
-    // take gl_texsort 0's lists and clear them, as the draw does
-    // (drawTextureChains, rDrawWaterSurfaces)
-    const lists = worldChains;
-    for (let s = lists.sky; s !== null; s = s.texturechain) w.sky.push(s);
-    for (let s = lists.water; s !== null; s = s.texturechain) w.water.push(s);
-    for (let i = 0; i < lists.sequentialCount; i++) {
-      w.sequential.push(lists.sequential[i]);
-    }
-    lists.sky = null;
-    lists.water = null;
+/** Runs the fill for the view set up, as viewPassesDraw does. */
+function fill(world: Model): Walk {
+  // a surface the walk lights loses its mark: no light is on any
+  for (const s of world.surfaces!) {
+    s.cachedDlight = true;
+    s.dlightframe = -1;
   }
-  return w;
+  threeScene.tables.view.origin.set(rOrigin);
+  rState.cBrushPolys = 0;
+  ++rState.rFrameCount;
+  worldFill(
+    threeScene,
+    rState,
+    clFrame,
+    { worldmodel: world } as unknown as RenderWorld,
+  );
+  const { sky, mirror } = threeScene.tables.world;
+  const list = (l: { index: Int32Array; count: number }) =>
+    [...l.index.subarray(0, l.count)].map((k) => world.surfaces![k]);
+  return {
+    reached: new Set(
+      world.surfaces!.filter((s) => s.visframe === rState.rFrameCount),
+    ),
+    sky: list(sky),
+    mirror: list(mirror),
+    rest: world.surfaces!.filter((s) => s.cachedDlight === false),
+  };
+}
+
+/** The rest's surfaces that have a lightmap the walk updates. */
+function lightmapped(rest: MSurface[], litWater: boolean): Set<MSurface> {
+  return new Set(
+    rest.filter((s) =>
+      (s.flags & SURF_DRAWTURB) === 0 ||
+      (litWater && (s.flags & SURF_DRAWTILED) === 0)
+    ),
+  );
 }
 
 function sameSet<T>(a: Set<T>, b: Set<T>, what: string): void {
@@ -299,8 +312,7 @@ function views(world: Model): MLeaf[] {
 }
 
 /**
- * Marks and walks from each view, at four yaws and with gl_texsort 1 and 0,
- * and compares with the reference. Returns the views compared.
+ * Fills from each view, at four yaws and with r_litwater 1 and 0, and compares with the reference. Returns the views compared.
  */
 function compareOnMap(world: Model): number {
   cl.worldmodel = world;
@@ -310,8 +322,7 @@ function compareOnMap(world: Model): number {
   const angles = new Float32Array(3);
   threeScene.tables.view.fovX = 90;
   threeScene.tables.view.fovY = 90;
-  rState.mirror = false;
-  const oldTexsort = gl_texsort.value;
+  const oldLitWater = r_litwater.value;
   let compared = 0;
   try {
     for (const leaf of views(world)) {
@@ -323,12 +334,12 @@ function compareOnMap(world: Model): number {
         angles[1] = yaw;
         angleVectors(angles, vpn, vright, vup);
         rSetFrustum(threeScene.tables.view);
-        const texsort = yaw % 180 === 0;
-        gl_texsort.value = texsort ? 1 : 0;
+        r_litwater.value = yaw % 180 === 0 ? 1 : 0;
 
         rState.rViewLeaf = leaf;
         rState.rOldViewLeaf = null;
-        gl_rsurf.rMarkLeaves();
+        worldVisTable.changed = false;
+        const got = fill(world);
         const vis = refVis(world, leaf, rOrigin, false);
         const marked = refMarked(world, vis);
         sameSet(observedMarked(world), marked, "marked leaves and nodes");
@@ -337,25 +348,26 @@ function compareOnMap(world: Model): number {
           refSurfaceVisible(world, marked, index),
           "surfaceVisible",
         );
+        assertEquals(worldVisTable.changed, true, "the backend is told");
 
-        modelorg.set(rOrigin);
-        ++rState.rFrameCount;
-        gl_rsurf.rRecursiveWorldNode(world.nodes![0]);
-        const got = observedWalk(world, texsort);
-        const want = refWalk(world, marked, rOrigin, texsort);
+        const want = refWalk(world, marked, rOrigin);
         sameSet(got.reached, want.reached, "surfaces reached");
-        assertEquals(got.chains.size, want.chains.size, "textures chained");
-        for (const [t, chain] of want.chains) {
-          sameList(got.chains.get(t) ?? [], chain, "texture chain");
-        }
-        sameList(got.sky, want.sky, "sky chain");
-        sameList(got.water, want.water, "water chain");
-        sameList(got.sequential, want.sequential, "sequential surfaces");
+        sameList(got.sky, want.sky, "sky");
+        assertEquals(got.mirror, [], "no mirror");
+        sameSet(
+          new Set(got.rest),
+          lightmapped(
+            want.rest,
+            world.haslitwater === true && r_litwater.value !== 0,
+          ),
+          "surfaces lit",
+        );
+        assertEquals(rState.cBrushPolys, want.rest.length, "r_speeds' count");
         compared++;
       }
     }
   } finally {
-    gl_texsort.value = oldTexsort;
+    r_litwater.value = oldLitWater;
   }
   return compared;
 }
@@ -374,7 +386,7 @@ function compareSpecialCases(world: Model): void {
     r_novis.value = 1;
     rState.rViewLeaf = leaf;
     rState.rOldViewLeaf = leaf; // r_novis marks even for the same leaf
-    gl_rsurf.rMarkLeaves();
+    fill(world);
     sameSet(observedMarked(world), everything, "r_novis 1");
   } finally {
     r_novis.value = oldNovis;
@@ -382,7 +394,7 @@ function compareSpecialCases(world: Model): void {
 
   rState.rViewLeaf = null;
   rState.rOldViewLeaf = leaf;
-  gl_rsurf.rMarkLeaves();
+  fill(world);
   sameSet(observedMarked(world), everything, "outside the map");
   assertEquals(
     worldVisTable.surfaceVisible.subarray(0, world.numsurfaces),
@@ -400,56 +412,53 @@ function compareSpecialCases(world: Model): void {
   threeScene.tables.view.fovX = 90;
   threeScene.tables.view.fovY = 90;
   rSetFrustum(threeScene.tables.view);
-  modelorg.set(rOrigin);
-  const oldTexsort = gl_texsort.value;
+  // a mirror's surfaces go to its list while it reflects, those on the plane
+  // of the last one walked
   const oldMirrorTexture = rState.mirrortexturenum;
-  // past every frame compareOnMap stamped on this map's surfaces, which
-  // glBuildLightmaps above set back to 1
-  rState.rFrameCount += 1 << 20;
+  const oldAlpha = r_mirroralpha.value;
   try {
-    // gl_texsort 0: each walk starts its sequential list afresh
-    gl_texsort.value = 0;
-    const want = refWalk(world, everything, rOrigin, false);
-    ++rState.rFrameCount;
-    gl_rsurf.rRecursiveWorldNode(world.nodes![0]);
-    worldChains.sky = null; // as the draw leaves them
-    worldChains.water = null;
-    ++rState.rFrameCount;
-    gl_rsurf.rRecursiveWorldNode(world.nodes![0]);
+    r_mirroralpha.value = 0.5;
+    const full = refWalk(world, everything, rOrigin);
+    const mirror = full.rest[0].texinfo!.texture!;
+    rState.mirrortexturenum = world.textures!.indexOf(mirror);
+    const got = fill(world);
+    const want = refWalk(world, everything, rOrigin, mirror);
+    const plane = want.mirror[want.mirror.length - 1].plane!;
     sameList(
-      observedWalk(world, false).sequential,
-      want.sequential,
-      "second walk's sequential surfaces",
+      got.mirror,
+      want.mirror.filter((s) => s.plane === plane),
+      "the mirror's surfaces",
     );
+    assertEquals(
+      [...threeScene.tables.view.mirrorPlane],
+      [...plane.normal, plane.dist].map(Math.fround),
+    );
+    sameSet(
+      new Set(got.rest),
+      lightmapped(want.rest, world.haslitwater === true),
+      "the mirror's surfaces are not lit",
+    );
+    assertEquals(rState.cBrushPolys, want.rest.length);
 
-    // a mirror's view leaves the mirror's texture unchained
-    gl_texsort.value = 1;
-    const full = refWalk(world, everything, rOrigin, true);
-    const [mirrored] = full.chains.keys();
-    if (mirrored !== undefined && world.textures) {
-      rState.mirror = true;
-      rState.mirrortexturenum = world.textures.indexOf(mirrored);
-      ++rState.rFrameCount;
-      gl_rsurf.rRecursiveWorldNode(world.nodes![0]);
-      const got = observedWalk(world, true);
-      assert(!got.chains.has(mirrored), "mirror texture not chained");
-      assertEquals(got.chains.size, full.chains.size - 1, "other textures");
-    }
+    r_mirroralpha.value = 1;
+    assertEquals(fill(world).mirror, [], "no mirror at the default alpha");
+    assertEquals(rState.cBrushPolys, full.rest.length);
   } finally {
-    rState.mirror = false;
     rState.mirrortexturenum = oldMirrorTexture;
-    gl_texsort.value = oldTexsort;
+    r_mirroralpha.value = oldAlpha;
   }
 
   // the same leaf again (no liquid): nothing is marked, the counter stays
   const plain = views(world).find((l) => !isPortalLeaf(l))!;
   rState.rViewLeaf = plain;
   rState.rOldViewLeaf = null;
-  gl_rsurf.rMarkLeaves();
+  fill(world);
   const vf = rState.rVisFrameCount;
   const bytes = worldVisTable.surfaceVisible.slice(0, world.numsurfaces);
   rState.rOldViewLeaf = plain;
-  gl_rsurf.rMarkLeaves();
+  worldVisTable.changed = false;
+  fill(world);
+  assertEquals(worldVisTable.changed, false, "same leaf: nothing to show");
   assertEquals(rState.rVisFrameCount, vf, "same leaf: not marked again");
   assertEquals(
     worldVisTable.surfaceVisible.subarray(0, world.numsurfaces),
@@ -492,6 +501,10 @@ Deno.test("visibility matches the old rule on a synthetic map", () => {
     // deno-lint-ignore no-explicit-any
   } as any);
   const world = modForName(name, true)!;
+  // the map has no textures; a face in a real one always has one
+  const wall = { name: "wall", animTotal: 0 } as unknown as Texture;
+  for (const surf of world.surfaces!) surf.texinfo!.texture ??= wall;
+  world.textures ??= [wall];
   assert(compareOnMap(world) > 0, "views compared");
   compareSpecialCases(world);
 });

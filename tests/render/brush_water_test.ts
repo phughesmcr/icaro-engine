@@ -15,6 +15,7 @@ const { drawCache } = await import("../../src/render/draw_cache.ts");
 const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 /** The render key record scene_passes.ts draws a brush entity with. */
 const brushCache = (e) => drawCache(instanceKey(e));
+const { r_litwater } = await import("../../src/render/frontend/refdef.ts");
 const gl_water = await import("../../src/render/water.ts");
 await import("../../src/render/scene_passes.ts");
 const { rEntAlphaApply } = await import("../../src/render/entity_alpha.ts");
@@ -70,7 +71,7 @@ function withLiquidModel(fn) {
   const oldModels = cl.modelPrecache.slice();
   const oldScene = rState.scene;
   const oldWaterAlpha = r_wateralpha.value;
-  const oldLitWater = gl_water.r_litwater.value;
+  const oldLitWater = r_litwater.value;
   const mod = loadLiquidMap();
 
   try {
@@ -82,7 +83,7 @@ function withLiquidModel(fn) {
     fn(mod);
   } finally {
     r_wateralpha.value = oldWaterAlpha;
-    gl_water.r_litwater.value = oldLitWater;
+    r_litwater.value = oldLitWater;
     gl_rsurf.glBuildLightmaps(); // drops the brush groups and materials
     rState.scene = oldScene;
     cl.worldmodel = oldWorldmodel;
@@ -207,13 +208,13 @@ Deno.test("a brush entity's liquid follows r_litwater", () => {
       liquidMeshes(entity).map((m) => m.material.userData.quakeKind).sort()
         .join();
 
-    gl_water.r_litwater.value = 1;
+    r_litwater.value = 1;
     draw(entity);
     // face 0 is lit water; TEX_SPECIAL slime stays fullbright
     assertEqual(kinds().includes("turb-lit"), true, "lit water");
     assertEqual(kinds().split(",").includes("turb"), true, "unlit slime");
 
-    gl_water.r_litwater.value = 0;
+    r_litwater.value = 0;
     draw(entity);
     assertEqual(kinds().includes("turb-lit"), false, "r_litwater 0");
   });

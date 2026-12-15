@@ -1,5 +1,5 @@
-// Headless benchmark of the CPU side of world rendering: rMarkLeaves, the
-// BSP walk (rRecursiveWorldNode) and the PVS-to-batch visibility pass, on
+// Headless benchmark of the CPU side of world rendering: worldMarkLeaves, the
+// BSP walk (worldWalk) and the PVS-to-batch visibility pass, on
 // the repository's data (src/platform/deno/game_data.ts). No GPU: BatchedMesh is replaced by a stub that counts
 // setVisibleAt calls.
 //
@@ -23,7 +23,7 @@ import {
   vright,
   vup,
 } from "../../src/render/frontend/refdef.ts";
-import { angleVectors } from "../../src/sim/mathlib.ts";
+import { angleVectors, dotProduct } from "../../src/sim/mathlib.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { rState } from "../../src/render/render_state.ts";
 import { arg, median } from "./args.js";
@@ -39,10 +39,13 @@ const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
-const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+await import("../../src/render/world_surfaces.ts");
 const gl_water = await import("../../src/render/water.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 await import("../../src/render/scene_passes.ts");
+const { worldMarkLeaves, worldWalk } = await import(
+  "../../src/render/frontend/world_vis.ts"
+);
 const gl_frustum = await import("../../src/render/frontend/view_frustum.ts");
 const { rSceneSizeWorld } = await import(
   "../../src/render/scene_tables.ts"
@@ -128,10 +131,18 @@ for (const map of MAPS) {
     ...gl_water.rCollectWaterBatchGroups(world, worldDescBuild(world)).values(),
   ];
 
+  const table = threeScene.tables.world;
+  const markLeaves = () =>
+    worldMarkLeaves(world, rState, rOrigin, false, table.surfaceVisible);
+  const walkWorld = () => {
+    table.sky.count = 0;
+    worldWalk(world.nodes[0], world, rState, clFrame, table, null, false);
+  };
+
   // open frustum so the walk is not cut by the (unset) view planes
   // Draw-call estimate: one view per leaf spot and yaw, a 90 degree frustum.
   // water_now: one Mesh per visible water surface (before 6.5); water_groups:
-  // one per water texture with a visible surface (the walk's chains);
+  // one per water texture with a visible surface;
   // water_batched: the water batches with a surface in the PVS (a draw call
   // each, as rUpdateWaterBatches leaves them). sky_now: two per visible sky surface; sky_groups: 2.
   const angles = new Float32Array(3);
@@ -150,10 +161,10 @@ for (const map of MAPS) {
       gl_frustum.rSetFrustum(threeScene.tables.view);
       rState.rViewLeaf = leaf;
       rState.rOldViewLeaf = null;
-      gl_rsurf.rMarkLeaves();
+      markLeaves();
       gl_frustum.modelorg.set(rOrigin);
       ++rState.rFrameCount;
-      gl_rsurf.rRecursiveWorldNode(world.nodes[0]);
+      walkWorld();
       views++;
       for (const group of waterBatches) {
         const hit = group.surfaceData.some((d) =>
@@ -161,23 +172,24 @@ for (const map of MAPS) {
         );
         if (hit) waterBatched++;
       }
-      for (let i = 0; i < world.numtextures; i++) {
-        const t = world.textures[i];
-        if (
-          t === null || t === undefined || t.texturechain === null ||
-          t.texturechain === undefined
-        ) continue;
-        let n = 0;
-        for (let f = t.texturechain; f; f = f.texturechain) n++;
-        if ((t.texturechain.flags & 0x10) !== 0) {
-          waterNow += n;
-          waterGroups++;
-        } else if ((t.texturechain.flags & 4) !== 0) {
-          skyNow += 2 * n;
-          skyGroups += 2;
+      // what GLQuake's texture chains would hold: the surfaces of the reached
+      // leaves that face the view
+      const waterTextures = new Set(), skyTextures = new Set();
+      for (let i = 0; i < world.nummodelsurfaces; i++) {
+        const f = world.surfaces[i];
+        if (f.visframe !== rState.rFrameCount) continue;
+        const behind = dotProduct(rOrigin, f.plane.normal) < f.plane.dist;
+        if (behind !== ((f.flags & 2) !== 0)) continue;
+        if ((f.flags & 4) !== 0) {
+          skyNow += 2;
+          skyTextures.add(f.texinfo.texture);
+        } else if ((f.flags & 0x10) !== 0) {
+          waterNow++;
+          waterTextures.add(f.texinfo.texture);
         }
-        t.texturechain = null;
       }
+      waterGroups += waterTextures.size;
+      skyGroups += 2 * skyTextures.size;
     }
   }
 
@@ -186,11 +198,11 @@ for (const map of MAPS) {
     mark.push(time((i) => {
       rState.rViewLeaf = spots[i % spots.length];
       rState.rOldViewLeaf = null;
-      gl_rsurf.rMarkLeaves();
+      markLeaves();
     }));
     rState.rViewLeaf = spots[0];
     rState.rOldViewLeaf = null;
-    gl_rsurf.rMarkLeaves();
+    markLeaves();
     vis.push(
       time(() =>
         gl_world_meshes.rSetWorldBatchVisibility(
@@ -204,7 +216,7 @@ for (const map of MAPS) {
 
     walk.push(time(() => {
       ++rState.rFrameCount;
-      gl_rsurf.rRecursiveWorldNode(world.nodes[0]);
+      walkWorld();
     }));
   }
 

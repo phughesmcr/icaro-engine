@@ -60,12 +60,12 @@ Deno.test("a world sky's geometry from the WorldDesc has the triangles of its fi
     numleafs: 1,
     leafs: [null, leaf],
   } as unknown as Model;
-  sky.rBuildWorldSky(worldmodel, worldDescBuild(worldmodel));
+  sky.rBuildWorldSky(worldDescBuild(worldmodel));
 
   const fresh = made() as unknown as MSurface[];
   for (let k = 0; k < 2; k++) {
     // deno-lint-ignore no-explicit-any
-    const built = surfaces[k] as any;
+    const built = sky.worldSky[k] as any;
     for (const layer of [0, 1]) {
       const cache = layer === 0 ? built._skyGeoCache : built._skyGeoCache2;
       const want = triangles(sky.emitSkyPolysQuake(fresh[k], layer));
@@ -82,12 +82,6 @@ Deno.test("a world sky's geometry from the WorldDesc has the triangles of its fi
       "a geometry each layer, as emitSkyPolysQuake makes",
     );
   }
-  assertEquals(
-    // deno-lint-ignore no-explicit-any
-    (surfaces[2] as any)._skyGeoCache,
-    undefined,
-    "built when drawn",
-  );
-  // deno-lint-ignore no-explicit-any
-  assertEquals((surfaces[3] as any)._skyGeoCache, undefined, "not a sky");
+  assertEquals(sky.worldSky[2], undefined, "in no leaf: built when drawn");
+  assertEquals(sky.worldSky[3], undefined, "not a sky");
 });

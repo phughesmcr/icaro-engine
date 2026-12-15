@@ -28,6 +28,7 @@ import { cmdTokenizeString } from "../../src/console/cmd.ts";
 import { rState } from "../../src/render/render_state.ts";
 
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
+const { worldSky } = await import("../../src/render/sky_chain.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
 const { drawCache } = await import("../../src/render/draw_cache.ts");
 const { instanceKey } = await import("../../src/render/frontend/instances.ts");
@@ -603,7 +604,6 @@ function makeSkySurface(texture) {
   return {
     flags: SURF_DRAWSKY | SURF_DRAWTILED,
     texinfo: { texture },
-    texturechain: null,
     plane: { type: 2, normal: new Float32Array([0, 0, 1]), dist: 0 },
     polys: {
       next: null,
@@ -648,39 +648,55 @@ function withWorld(textures, fn) {
   }
 }
 
-Deno.test("every sky texture's chain is drawn, not only the last one's", () => {
-  const textures = ["sky1", "sky4"].map((name) => ({
-    name,
-    animTotal: 0,
-    texturechain: null,
-  }));
+Deno.test("the sky surfaces in the walk's list are drawn, and no others", () => {
+  const { sky } = threeTables.world;
+  const oldSky = sky.count;
+  withWorld([], () => {
+    const oldSurfaces = worldSky.slice();
+    const surfaces = [0, 1, 2].map(makeSkySurface);
+    try {
+      worldSky.length = 0;
+      worldSky[1] = surfaces[0];
+      worldSky[4] = surfaces[1];
+      worldSky[5] = surfaces[2];
+      threeTables.world = {
+        ...threeTables.world,
+        sky: { index: Int32Array.of(4, 2, 1, 5), count: 3 },
+      };
 
-  withWorld(textures, () => {
-    const surfaces = textures.map(makeSkySurface);
-    textures.forEach((t, i) => t.texturechain = surfaces[i]);
-    rState.skytexturenum = 1; // rNewMap keeps the last sky texture
+      gl_rsurf.rDrawWorld();
 
-    gl_rsurf.rDrawWorld();
-
-    surfaces.forEach((s, i) => {
+      for (const s of surfaces.slice(0, 2)) {
+        assert(
+          s._skyMesh != null && s._skyMesh.parent !== null,
+          "a listed surface is not drawn",
+        );
+      }
+      assert(surfaces[2]._skyMesh === undefined, "past the list's count");
+      // one cloud layer pair per map (QuakeSpasm Sky_LoadTexture)
       assert(
-        s._skyMesh != null && s._skyMesh.parent !== null,
-        `${textures[i].name} surface is not drawn`,
+        surfaces[0]._skyMesh.material === surfaces[1]._skyMesh.material,
+        "sky surfaces do not share the map's sky material",
       );
-      assert(textures[i].texturechain === null, "chain was not cleared");
-    });
-    // one cloud layer pair per map (QuakeSpasm Sky_LoadTexture)
-    assert(
-      surfaces[0]._skyMesh.material === surfaces[1]._skyMesh.material,
-      "sky surfaces do not share the map's sky material",
-    );
+
+      // a view that reaches no sky takes it out of the scene
+      threeTables.world.sky.count = 0;
+      gl_rsurf.rDrawWorld();
+      gl_rsurf.rCleanupSkyMeshes();
+      assert(surfaces[0]._skyMesh.parent === null, "unlisted sky stayed");
+    } finally {
+      worldSky.length = 0;
+      worldSky.push(...oldSurfaces);
+      threeTables.world = { ...threeTables.world, sky };
+      sky.count = oldSky;
+    }
   });
 });
 
 // QuakeSpasm Sky_ProcessEntities: a brush entity's front-facing sky faces,
 // moved into world space.
 Deno.test("a brush entity's sky faces are drawn in world space", () => {
-  const texture = { name: "sky4", animTotal: 0, texturechain: null };
+  const texture = { name: "sky4", animTotal: 0 };
   const front = makeSkySurface(texture);
   const back = makeSkySurface(texture);
   back.flags |= SURF_PLANEBACK;
@@ -755,7 +771,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
 
       // a frame without the entity takes its sky out of the scene
       gl_rsurf.rDrawWorld();
-      gl_rsurf.rCleanupWaterMeshes();
+      gl_rsurf.rCleanupSkyMeshes();
       assert(mesh.parent === null, "sky of an undrawn entity stayed");
     } finally {
       threeTables.view.origin.set(oldVieworg);

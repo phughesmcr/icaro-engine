@@ -1305,9 +1305,6 @@ function rRenderScene(inSkyRoom = false): void {
   // Dynamic lights are managed by rRenderDlights - it updates intensity
   // each frame and removes expired lights from scene
 
-  rState.cBrushPolys = 0;
-  rState.cAliasPolys = 0;
-
   rSetupGL();
 
   rSetupFog(rState.scene, threeScene.tables.view); // johnfitz (Ironwail R_SetupView)

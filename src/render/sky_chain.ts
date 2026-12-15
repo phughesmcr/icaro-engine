@@ -147,7 +147,7 @@ function rSkyGeometryFromDesc(
 
 // The world's sky surfaces with a geometry, by their index in the world model,
 // and those of the pass being drawn
-const _worldSky: (SkySurface | undefined)[] = [];
+export const worldSky: (SkySurface | undefined)[] = [];
 const _worldSkyShown: SkySurface[] = [];
 
 /**
@@ -158,7 +158,7 @@ const _worldSkyShown: SkySurface[] = [];
  * its polygons when drawn.
  */
 export function rBuildWorldSky(desc: WorldDesc): void {
-  _worldSky.length = 0;
+  worldSky.length = 0;
   for (let k = 0; k < desc.numSurfaces; k++) {
     if ((desc.flags[k] & WORLD_SURF_SKY) === 0) continue;
     const count = desc.vertexCount[k];
@@ -175,7 +175,7 @@ export function rBuildWorldSky(desc: WorldDesc): void {
         vertexCount: count,
       },
     };
-    _worldSky[k] = fa;
+    worldSky[k] = fa;
     _skySurfaces.add(fa);
   }
 }
@@ -245,7 +245,7 @@ export function rSetSkyMask(on: boolean): THREE.Scene {
 export function rDrawWorldSky(list: SurfaceList): void {
   let count = 0;
   for (let i = 0; i < list.count; i++) {
-    const fa = _worldSky[list.index[i]];
+    const fa = worldSky[list.index[i]];
     if (fa !== undefined) _worldSkyShown[count++] = fa;
   }
   if (count > 0) rDrawSkySurfaces(_worldSkyShown, count);
@@ -335,7 +335,7 @@ export function rDrawSkySurfaces(
 
 /** glBuildLightmaps: reset so the next map's sky and its textures are used. */
 export function rDisposeSkyMaterials(): void {
-  _worldSky.length = 0;
+  worldSky.length = 0;
   _worldSkyShown.length = 0;
   if (solidSkyMaterial) {
     solidSkyMaterial.dispose();

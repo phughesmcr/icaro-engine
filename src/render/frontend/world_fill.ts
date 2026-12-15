@@ -69,7 +69,7 @@ function mirrorPlaneFill(
  * @see WinQuake/gl_rsurf.c R_DrawWorld
  */
 export function worldFill(
-  scene: Scene,
+  scene: Pick<Scene, "tables">,
   state: WorldFillState,
   frame: RenderFrame,
   world: RenderWorld | null,
