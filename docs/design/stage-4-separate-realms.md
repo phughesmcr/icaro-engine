@@ -190,10 +190,11 @@ realm need is `src/wire/host.ts`. In the server half's place is
 `sim/server_cvars.ts`, with the sounds from the manifest's `physicsSounds`) and
 its commands, which go to the Worker. The command and cvar lists are unchanged
 in both realms. Unlike row 12b, the headless host takes the page's wiring too,
-as a page's stand-in. What the page still reaches in `server/` is
-`server/state`, through the agent's `state_hash.ts`, so row 12b's page graph
-test waits for that. The agent's `server_truth.ts` imports it too, but only the
-agent's server Worker entry loads that.
+as a page's stand-in. The page's import graph reaches no `server/` file and no
+game's server module (`apps/web/tests/page_graph_test.js`); the agent's
+`state_hash.ts` and `server_truth.ts`, which read `server/state`, are loaded
+only by the agent's server Worker entry, so `agentStateHashNow` is the one state
+hash a page or headless host asks for.
 The `view*` commands' server half is
 `server/commands/viewthing.ts` (`svViewthingFrame`).
 
@@ -365,6 +366,9 @@ Worker (the report's uncapped section); the probe now spreads them over the
 tick interval and reports the round trip from the tick as well.
 
 ## Proving the gate
+
+The table and gaps below are from before the PRs; since PR 8 the sweep runs the
+server in a Worker.
 
 | Gate | Server path it reaches today |
 | --- | --- |
