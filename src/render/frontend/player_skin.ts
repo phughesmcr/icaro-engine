@@ -21,7 +21,9 @@
 // uploads with a fixed GL_LINEAR; it follows QuakeSpasm, which loads the skin
 // through TexMgr (TEXPREF_PAD | TEXPREF_OVERWRITE) so gl_texturemode applies,
 // and a coloured player no longer blurs beside an uncoloured one under the
-// default GL_NEAREST_MIPMAP_LINEAR.
+// default GL_NEAREST_MIPMAP_LINEAR. The backend re-filters only mipmapped
+// textures, as id does, so a gl_texturemode change rebuilds these
+// (playerSkinsRefilter).
 
 import type {
   SceneResources,
@@ -49,6 +51,15 @@ let _resources: SceneResources | null = null;
  */
 export function playerSkinsBind(resources: SceneResources | null): void {
   _resources = resources;
+}
+
+// Counts the gl_texturemode changes: a skin made before the last one is
+// rebuilt, with the new filter, when next drawn
+let _filterGeneration = 0;
+
+/** gl_texturemode changed: every coloured skin is rebuilt when next drawn. */
+export function playerSkinsRefilter(): void {
+  _filterGeneration++;
 }
 
 // ---------------------------------------------------------------------------
@@ -151,6 +162,8 @@ interface PlayerSkin {
   handle: number;
   /** The player's generation it was built for */
   generation: number;
+  /** _filterGeneration when it was built */
+  filter: number;
 }
 
 /** Most translated skins one player keeps: a player model has one or two. */
@@ -190,11 +203,12 @@ export function playerSkinHandle(
   for (let i = 0; i < skins.length; i++) {
     const skin = skins[i];
     if (skin.hdr !== hdr || skin.skinnum !== skinnum) continue;
-    if (skin.generation !== generation) {
+    if (skin.generation !== generation || skin.filter !== _filterGeneration) {
       const desc = skinDesc(hdr, skinnum, _playerSkinColors[playernum]);
       if (desc === null) return -1;
       resources.replaceTexture(skin.handle, desc);
       skin.generation = generation;
+      skin.filter = _filterGeneration;
     }
     return skin.handle;
   }
@@ -204,7 +218,7 @@ export function playerSkinHandle(
     resources.disposeTexture(skins.shift()!.handle);
   }
   const handle = resources.createTexture(desc);
-  skins.push({ hdr, skinnum, handle, generation });
+  skins.push({ hdr, skinnum, handle, generation, filter: _filterGeneration });
   return handle;
 }
 
@@ -273,14 +287,20 @@ function colorIndex(c: number, unchanged: number): number {
 /** Most coloured copies of one model's skin kept */
 const MAX_COLORED = 16;
 
+interface ColoredSkin {
+  handle: number;
+  /** _filterGeneration when it was built */
+  filter: number;
+}
+
 // By header, then by skin * 256 + colours
-const _colored = new WeakMap<AliasHdr, Map<number, number>>();
+const _colored = new WeakMap<AliasHdr, Map<number, ColoredSkin>>();
 
 /**
  * The handle of the skin a CSQC custom skin's `q1upper` and `q1lower`
  * colours make an entity of `hdr` wear, or -1 for the model's own (no
  * colours, no skin, a replacement image, or no resources bound). The colours
- * are in the key, so a coloured skin is made once and never rebuilt.
+ * are in the key, so only gl_texturemode has a coloured skin rebuilt.
  */
 export function customSkinHandle(
   skin: EntityCustomSkin,
@@ -302,16 +322,23 @@ export function customSkinHandle(
     _colored.set(hdr, map);
   }
   const known = map.get(key);
-  if (known !== undefined) return known;
+  if (known !== undefined && known.filter === _filterGeneration) {
+    return known.handle;
+  }
   const desc = skinDesc(hdr, skinnum, colors);
   if (desc === null) return -1;
+  if (known !== undefined) {
+    resources.replaceTexture(known.handle, desc);
+    known.filter = _filterGeneration;
+    return known.handle;
+  }
   if (map.size >= MAX_COLORED) {
     const oldest = map.keys().next().value as number;
-    resources.disposeTexture(map.get(oldest)!);
+    resources.disposeTexture(map.get(oldest)!.handle);
     map.delete(oldest);
   }
   const handle = resources.createTexture(desc);
-  map.set(key, handle);
+  map.set(key, { handle, filter: _filterGeneration });
   return handle;
 }
 

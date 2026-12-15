@@ -9,7 +9,10 @@ import { backendScene } from "./scene.ts";
 import { rCheckQuality } from "./scene_passes.ts";
 import { viewBegin } from "./frontend/view_setup.ts";
 import { dFlushCaches, rInit, rNewMap } from "./startup.ts";
-import { playerSkinsTranslate } from "./frontend/player_skin.ts";
+import {
+  playerSkinsRefilter,
+  playerSkinsTranslate,
+} from "./frontend/player_skin.ts";
 import { rPushDlights } from "./frontend/dynamic_light.ts";
 import { rWarmupCancel, rWarmupStart, rWarmupWhenReady } from "./warmup.ts";
 import { skyLoadSkyBox } from "./sky.ts";
@@ -118,7 +121,10 @@ const renderer: Renderer = {
   },
   draw2D: rDraw2D,
   readViewBuffers: rReadViewBuffers,
-  textureModeChanged: glUpdateTextureFiltering,
+  textureModeChanged() {
+    glUpdateTextureFiltering();
+    playerSkinsRefilter();
+  },
   shutdown() {
     // vidShutdown (platform) releases the WebGPU/WebGL device; the scene
     // graph has nothing of its own to free.

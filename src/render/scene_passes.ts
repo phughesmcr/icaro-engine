@@ -334,33 +334,39 @@ export function rSetupGL(): void {
     );
   }
 
-  // The view rectangle uses virtual 2D coordinates with a top-left origin.
-  // Recreate Quake's physical-pixel viewport, then convert back to the logical,
-  // top-left coordinates Three.js expects before it reapplies the renderer
-  // pixel ratio.
-  if (isXRActive() === false && vidState.renderer !== null) {
-    vidState.renderer.getDrawingBufferSize(_setupGLDrawingBufferSize);
-    rVrectToViewport(
-      _setupGLViewport,
-      view.vrect,
-      view.vrectScale,
-      _setupGLDrawingBufferSize.x,
-      _setupGLDrawingBufferSize.y,
-      vidState.renderer.getPixelRatio(),
-    );
-    vidState.renderer.setViewport(
-      _setupGLViewport[0],
-      _setupGLViewport[1],
-      _setupGLViewport[2],
-      _setupGLViewport[3],
-    );
-  }
+  rSetViewport();
 
   // Update viewport dimensions
   rState.glx = 0;
   rState.gly = 0;
   rState.glwidth = vid.width;
   rState.glheight = vid.height;
+}
+
+/**
+ * Sets the view's rectangle on the canvas. It uses virtual 2D coordinates with
+ * a top-left origin. Recreate Quake's physical-pixel viewport, then convert
+ * back to the logical, top-left coordinates Three.js expects before it
+ * reapplies the renderer pixel ratio.
+ */
+function rSetViewport(): void {
+  if (isXRActive() || vidState.renderer === null) return;
+  const view = threeScene.tables.view;
+  vidState.renderer.getDrawingBufferSize(_setupGLDrawingBufferSize);
+  rVrectToViewport(
+    _setupGLViewport,
+    view.vrect,
+    view.vrectScale,
+    _setupGLDrawingBufferSize.x,
+    _setupGLDrawingBufferSize.y,
+    vidState.renderer.getPixelRatio(),
+  );
+  vidState.renderer.setViewport(
+    _setupGLViewport[0],
+    _setupGLViewport[1],
+    _setupGLViewport[2],
+    _setupGLViewport[3],
+  );
 }
 
 // rClear
@@ -409,8 +415,13 @@ export function rClear(over = false, toTarget = false): void {
   // and holds the last frame's pixels, so a view that draws the world into it
   // clears colour, whatever gl_clear says: a pixel the world doesn't cover (out
   // of the map, past gl_farclip) would otherwise show an earlier frame. A view
-  // without the world (a CSQC view with VF_DRAWWORLD 0) keeps its colour.
-  if (
+  // without the world (a CSQC view with VF_DRAWWORLD 0) starts clear there,
+  // and rGammaCorrect blends it over the canvas.
+  if (rPostprocessPending() && rDrawsWorld() === false) {
+    vidState.renderer.setClearColor(0x000000, 0);
+    vidState.renderer.clear(true, true, false);
+    vidState.renderer.setClearColor(0x000000, 1);
+  } else if (
     ((gl_clear.value && over === false) || rPostprocessPending()) &&
     rDrawsWorld()
   ) {
@@ -422,6 +433,10 @@ export function rClear(over = false, toTarget = false): void {
     );
     vidState.renderer.clear(true, true, false);
   } else {
+    // three.js ends a clear by copying its whole frame buffer to the canvas,
+    // in the viewport. The 2D drawn since the last view isn't in it, so the
+    // copy must stay in this view's rectangle, which the view draws over.
+    if (over) rSetViewport();
     vidState.renderer.clear(false, true, false); // depth only
   }
 
@@ -1397,7 +1412,7 @@ export function rPosLine(
  */
 function rPresentView(): void {
   const view = threeScene.tables.view;
-  rWarpScreen(view.time, view.forceunderwater);
+  rWarpScreen(view.time);
   rGammaCorrect();
 }
 

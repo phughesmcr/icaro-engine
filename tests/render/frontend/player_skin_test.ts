@@ -13,6 +13,7 @@ import {
   customSkinHandle,
   playerSkinHandle,
   playerSkinsBind,
+  playerSkinsRefilter,
   playerSkinsTranslate,
   skinDesc,
 } from "../../../src/render/frontend/player_skin.ts";
@@ -208,6 +209,31 @@ Deno.test("new colours rebuild a player's skin into its handle when next drawn",
       assertEquals(fake.disposed.length, 0, "nothing freed");
     })
   ));
+
+Deno.test("gl_texturemode has each coloured skin rebuilt in its handle when next drawn", () =>
+  withFake((fake) => {
+    const p = slot();
+    const hdr = header([new Uint8Array([16, 96])], 2, 1);
+    const custom = { image: "", upper: 4, lower: -1 };
+    const player = playerSkinHandle(p, hdr, 0);
+    const csqc = customSkinHandle(custom, hdr, 0);
+    const pixels = fake.made.map((desc) => desc.pixels.join());
+
+    playerSkinsRefilter();
+    assertEquals(fake.replaced.length, 0, "not before they are drawn");
+    for (let i = 0; i < 2; i++) { // the second draw rebuilds neither again
+      assertEquals(playerSkinHandle(p, hdr, 0), player, "the player's handle");
+      assertEquals(customSkinHandle(custom, hdr, 0), csqc, "the program's");
+    }
+    assertEquals(fake.replaced.map(([handle]) => handle), [player, csqc]);
+    assertEquals(
+      fake.replaced.map(([, desc]) => desc.pixels.join()),
+      pixels,
+      "the same pixels",
+    );
+    assertEquals(fake.made.length, 2, "no new handle");
+    assertEquals(fake.disposed, []);
+  }));
 
 Deno.test("a player keeps a skin per header and skin, and frees the oldest past eight", () =>
   withFake((fake) => {

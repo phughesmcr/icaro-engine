@@ -17,6 +17,7 @@ import {
   glCreateMirrorMaterial,
   glCreateParticleMaterial,
   glCreatePolyBlendMaterial,
+  glCreateScenePolyMaterial,
   glCreateScreenWarpMaterial,
   glCreateShadowMaterial,
   glCreateShowTrisMaterial,
@@ -270,7 +271,23 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
 
   const corona = glCreateDlightCoronaMaterial(0xffaa44);
   assertEqual(corona.isSpriteNodeMaterial, true, "SpriteNodeMaterial corona");
-  assertEqual(corona.blending, THREE.AdditiveBlending, "additive blending");
+  // a target drawn over something else keeps its alpha where the light falls
+  const light = (m) =>
+    [m.blending, m.blendSrc, m.blendDst, m.blendSrcAlpha, m.blendDstAlpha]
+      .join();
+  const additive = [
+    THREE.CustomBlending,
+    THREE.SrcAlphaFactor,
+    THREE.OneFactor,
+    THREE.ZeroFactor,
+    THREE.OneFactor,
+  ].join();
+  assertEqual(light(corona), additive, "additive, but not its alpha");
+  assertEqual(
+    light(glCreateScenePolyMaterial(null, 1, false)),
+    additive,
+    "a program's additive polygons too",
+  );
 
   const gammaUniforms = glCreateGammaUniforms();
   for (const mode of [0, 1, 2]) {
@@ -278,6 +295,11 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
     assertEqual(g.isNodeMaterial, true, `gamma mode ${mode} NodeMaterial`);
     assert(g.vertexNode?.isNode === true, `gamma mode ${mode} vertexNode`);
     assert(g.fragmentNode?.isNode === true, `gamma mode ${mode} fragmentNode`);
+    assertEqual(g.transparent, false, `gamma mode ${mode} covers the canvas`);
+    const over = glCreateGammaMaterial(mode, gammaUniforms, true);
+    assertEqual(over.transparent, true, `gamma mode ${mode} over the canvas`);
+    assertEqual(over.blendSrc, THREE.OneFactor, "its colour is premultiplied");
+    assertEqual(over.blendDst, THREE.OneMinusSrcAlphaFactor, "the rest shows");
   }
 
   const palTex = new THREE.DataTexture(
