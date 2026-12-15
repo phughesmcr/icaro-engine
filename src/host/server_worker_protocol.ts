@@ -114,6 +114,8 @@ export type SWPageMessage =
   | { readonly t: "autosave"; readonly id: number }
   /** The answer to the Worker's `fetch`: whether the page has the file */
   | { readonly t: "fetched"; readonly id: number; readonly ok: boolean }
+  /** The answer to the Worker's `askload`: the player's, or yes with no screen */
+  | { readonly t: "askloaded"; readonly id: number; readonly yes: boolean }
   /**
    * svc_print to the room's joiners, not the host's own player
    * (host_hidden.ts hostHiddenTellJoiners)
@@ -205,5 +207,10 @@ export type SWWorkerMessage =
    * client needs as well: answered by `fetched`
    */
   | { readonly t: "fetch"; readonly id: number; readonly file: string }
+  /**
+   * sv_autoload 1's prompt (host/ask_load.ts), on the page's screen: answered
+   * by `askloaded`
+   */
+  | { readonly t: "askload"; readonly id: number }
   /** What the server sends a joiner, and its closes (rtc_relay.ts) */
   | RTCRelayMessage;
