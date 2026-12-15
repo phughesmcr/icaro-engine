@@ -8,8 +8,11 @@ cache that holds them. Drawing them is the renderer's.
 - `src/sim/model/`: `cache.ts` (the cache and format dispatch), `alias.ts`,
   `sprite.ts`, `brush.ts`, the `bsp_*.ts` files, and `iqm.ts` and `skeleton.ts`
   (which read an IQM).
-- `src/render/model_upload.ts`, `frontend/md5_mesh.ts` and `skeleton_draw.ts`:
-  textures, skins, MD5 and the bone texture of a skeletal model.
+- `src/render/frontend/model_upload.ts`: the uploader the loaders call. It makes
+  the pixels, the water and sky polygons (`frontend/warp.ts`) and the mesh
+  streams (`frontend/alias_mesh.ts`, `frontend/md5_mesh.ts`).
+- `src/render/model_upload.ts` and `skeleton_draw.ts`: the three.js textures,
+  and the bone texture of a skeletal model.
 - Tests: `tests/sim/model/`.
 
 ## References

@@ -1,6 +1,5 @@
-// Origin: WinQuake/gl_model.c; WinQuake/gl_draw.c; QuakeSpasm Quake/gl_model.c; QuakeSpasm Quake/gl_texmgr.c; QuakeSpasm Quake/gl_sky.c; Ironwail Quake/gl_model.c; Ironwail Quake/gl_texmgr.c; Ironwail Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_model.c
-// GL_LoadTexture, R_InitTextures, TexMgr_AlphaEdgeFix,
-// and gl_texture_anisotropy.
+// Origin: WinQuake/gl_model.c; WinQuake/gl_draw.c; QuakeSpasm Quake/gl_model.c; QuakeSpasm Quake/gl_texmgr.c; Ironwail Quake/gl_model.c; Ironwail Quake/gl_texmgr.c; Quakespasm-Spiked Quake/gl_model.c
+// GL_LoadTexture, TexMgr_AlphaEdgeFix and gl_texture_anisotropy.
 // The three.js backend's SceneResources: the textures, and the calls that make
 // meshes and the world. The model loader's uploader, which makes the pixels
 // and calls these, is in frontend/model_upload.ts.
