@@ -40,12 +40,13 @@ the current skill is `serverSkill` (`src/vm/progs_state.ts`). `wireClient` regis
 the client program's context-restored hook, and `wireClientCalls`
 (`src/wire/client_calls.ts`) fills the calls `client/` makes up into the host
 (`clientHostCalls`), the alias loader's model assets (`aliasDeps`,
-`src/sim/model/alias.ts`), the server's world (`csqcWorldCalls`), `ui/`'s drawing and
+`src/sim/model/alias.ts`), `ui/`'s drawing and
 screen (`csqcDraw`, `clientScreen`) and `fx/`'s scripted particles
 (`clientEffects`); tests that run client code import
 `tests/support/client_calls.ts`. Both `wireServerCalls` and `wireClientCalls`
 call `wireWorldCalls` (`src/wire/world.ts`), which fills `worldDeps`: what
-the world queries (`src/sim/world.ts`) and `svCheckVelocity` call in the VM that owns the world. The browser's other drivers (input,
+the world queries (`src/sim/world.ts`) and `svCheckVelocity` call in the VM that owns the world. CSQC's entities take the queries from
+`sim/` directly (`csqcWorldCalls`, `src/client/csqc/world_calls.ts`). The browser's other drivers (input,
 video, context loss, WebXR, the client programs' cache, fetch and shell) each
 export a bundle that a `compose.ts` installs: the page all of them, the headless
 host those of `web_input`, `touch`, `video` and `webxr`. The page's `compose.ts`

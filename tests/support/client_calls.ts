@@ -1,5 +1,5 @@
 // What the wiring does for tests that run client code (src/wire/client_calls.ts):
-// the calls client/ makes up into the host, the server's world and ui/.
+// the calls client/ makes up into the host, the world queries' VM and ui/.
 // A test imports this with `await import` after its bootstrap imports, so that
 // module order is kept.
 

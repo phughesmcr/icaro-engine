@@ -100,7 +100,6 @@ const RECORDS: readonly [string, string, (m: any) => unknown][] = [
   ["aliasDeps", "sim/model/alias", (m) => m.aliasDeps],
   ["svGame", "server/server_init", (m) => m.svGame],
   ["clientHostCalls", "client/host_calls", (m) => m.clientHostCalls],
-  ["csqcWorldCalls", "client/csqc/world_calls", (m) => m.csqcWorldCalls],
   ["csqcDraw", "client/csqc/draw_calls", (m) => m.csqcDraw],
   ["clientEffects", "client/effect_calls", (m) => m.clientEffects],
   ["clientScreen", "client/screen_calls", (m) => m.clientScreen],

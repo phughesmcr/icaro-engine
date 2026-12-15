@@ -148,13 +148,6 @@ clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
-csqcWorldCalls.svClearWorld: sim/world#svClearWorld
-csqcWorldCalls.svLinkEdict: sim/world#svLinkEdict
-csqcWorldCalls.svMoveInto: sim/world#svMoveInto
-csqcWorldCalls.svPointContents: sim/world#svPointContents
-csqcWorldCalls.svTouchLinks: sim/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: sim/check_velocity#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: sim/phys_cvars#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -454,13 +447,6 @@ clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
 clientHostCalls.serverInThread: default
-csqcWorldCalls.svClearWorld: default
-csqcWorldCalls.svLinkEdict: default
-csqcWorldCalls.svMoveInto: default
-csqcWorldCalls.svPointContents: default
-csqcWorldCalls.svTouchLinks: default
-csqcWorldCalls.svCheckVelocity: default
-csqcWorldCalls.sv_maxvelocity: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default
@@ -731,13 +717,6 @@ clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
 clientHostCalls.serverInThread: default
-csqcWorldCalls.svClearWorld: default
-csqcWorldCalls.svLinkEdict: default
-csqcWorldCalls.svMoveInto: default
-csqcWorldCalls.svPointContents: default
-csqcWorldCalls.svTouchLinks: default
-csqcWorldCalls.svCheckVelocity: default
-csqcWorldCalls.sv_maxvelocity: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default
@@ -1008,13 +987,6 @@ clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
-csqcWorldCalls.svClearWorld: sim/world#svClearWorld
-csqcWorldCalls.svLinkEdict: sim/world#svLinkEdict
-csqcWorldCalls.svMoveInto: sim/world#svMoveInto
-csqcWorldCalls.svPointContents: sim/world#svPointContents
-csqcWorldCalls.svTouchLinks: sim/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: sim/check_velocity#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: sim/phys_cvars#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -1285,13 +1257,6 @@ clientHostCalls.hostEndGame: host/abort#hostEndGame
 clientHostCalls.hostClearMemory: host/startup#hostClearMemory
 clientHostCalls.hostShutdownServer: host/abort#hostShutdownServer
 clientHostCalls.serverInThread: inline cd1e943c
-csqcWorldCalls.svClearWorld: sim/world#svClearWorld
-csqcWorldCalls.svLinkEdict: sim/world#svLinkEdict
-csqcWorldCalls.svMoveInto: sim/world#svMoveInto
-csqcWorldCalls.svPointContents: sim/world#svPointContents
-csqcWorldCalls.svTouchLinks: sim/world#svTouchLinks
-csqcWorldCalls.svCheckVelocity: sim/check_velocity#svCheckVelocity
-csqcWorldCalls.sv_maxvelocity: sim/phys_cvars#sv_maxvelocity
 csqcDraw.d2dCreateImage: ui/draw2d#d2dCreateImage
 csqcDraw.d2dCreateTargetImage: ui/draw2d#d2dCreateTargetImage
 csqcDraw.d2dDrawImage: ui/draw2d#d2dDrawImage
@@ -1562,13 +1527,6 @@ clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
 clientHostCalls.serverInThread: default
-csqcWorldCalls.svClearWorld: default
-csqcWorldCalls.svLinkEdict: default
-csqcWorldCalls.svMoveInto: default
-csqcWorldCalls.svPointContents: default
-csqcWorldCalls.svTouchLinks: default
-csqcWorldCalls.svCheckVelocity: default
-csqcWorldCalls.sv_maxvelocity: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default
@@ -1835,13 +1793,6 @@ clientHostCalls.hostEndGame: default
 clientHostCalls.hostClearMemory: default
 clientHostCalls.hostShutdownServer: default
 clientHostCalls.serverInThread: default
-csqcWorldCalls.svClearWorld: default
-csqcWorldCalls.svLinkEdict: default
-csqcWorldCalls.svMoveInto: default
-csqcWorldCalls.svPointContents: default
-csqcWorldCalls.svTouchLinks: default
-csqcWorldCalls.svCheckVelocity: default
-csqcWorldCalls.sv_maxvelocity: default
 csqcDraw.d2dCreateImage: default
 csqcDraw.d2dCreateTargetImage: default
 csqcDraw.d2dDrawImage: default
