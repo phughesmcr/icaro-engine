@@ -134,6 +134,12 @@ export interface RendererLike {
 
   xr: RendererSlots extends { xr: infer X } ? X : RendererXRLike;
   backend: RendererBackendLike;
+  /**
+   * three's Renderer.contextNode. Its version is in the cache key of every
+   * render object, so `needsUpdate = true` rebuilds all their shaders
+   * (definitions.ts glUpdateTextureFiltering).
+   */
+  readonly contextNode?: { needsUpdate: boolean };
   onDeviceLost: (info: RendererDeviceLostInfo) => void;
   autoClear: boolean;
   sortObjects: boolean;
