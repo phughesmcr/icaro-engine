@@ -930,16 +930,19 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
   const dry = makeSurf(0);
   const wet = makeSurf(mod_types.SURF_UNDERWATER);
   const wet2 = makeSurf(mod_types.SURF_UNDERWATER);
+  // in no leaf (a brush model's), and a sky: neither is batched
+  const loose = makeSurf(0);
+  const sky = makeSurf(mod_types.SURF_DRAWSKY);
   const leaf = {
     contents: -3,
-    firstmarksurface: [dry, wet, wet2],
-    nummarksurfaces: 3,
+    firstmarksurface: [dry, wet, wet2, sky],
+    nummarksurfaces: 4,
   };
   const worldmodel = {
     firstmodelsurface: 0,
-    nummodelsurfaces: 3,
-    numsurfaces: 3,
-    surfaces: [dry, wet, wet2],
+    nummodelsurfaces: 5,
+    numsurfaces: 5,
+    surfaces: [dry, wet, wet2, loose, sky],
     numleafs: 1,
     leafs: [null, leaf],
   };

@@ -96,7 +96,7 @@ Deno.test("worldDescBuild gives no vertices to what the world batches don't draw
     surface({ flags: SURF_DRAWTURB }),
     surface({ texinfo: { texture: null } }),
     surface({ polys: null }),
-    surface({ polys: poly(2, 0) }),
+    surface({ polys: poly(1, 0) }), // fewer than 3: no triangle
     surface({ flags: SURF_UNDERWATER, plane: null }),
   ];
   const desc = worldDescBuild(model(surfaces));
