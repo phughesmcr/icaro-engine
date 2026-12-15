@@ -11,6 +11,10 @@ import { rState } from "../../src/render/render_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
+const { drawCache } = await import("../../src/render/draw_cache.ts");
+const { instanceKey } = await import("../../src/render/frontend/instances.ts");
+/** The render key record scene_passes.ts draws a brush entity with. */
+const brushCache = (e) => drawCache(instanceKey(e));
 const gl_water = await import("../../src/render/water.ts");
 await import("../../src/render/scene_passes.ts");
 const { rEntAlphaApply } = await import("../../src/render/entity_alpha.ts");
@@ -101,12 +105,13 @@ function makeEntity(model, x = 0) {
 
 /** What scene_passes.ts rDrawBrushModel does for one entity. */
 function draw(entity) {
-  gl_brush.rDrawBrushModel(entity);
-  rEntAlphaApply(entity);
+  const cache = brushCache(entity);
+  gl_brush.rDrawBrushModel(entity, cache);
+  rEntAlphaApply(entity, cache);
 }
 
 function liquidMeshes(entity) {
-  return entity._brushGroup.children.filter((mesh) =>
+  return brushCache(entity).brushGroup.children.filter((mesh) =>
     mesh.material.userData.quakeKind.startsWith("turb")
   );
 }
@@ -135,9 +140,17 @@ Deno.test("a brush entity's liquid faces are drawn", () => {
 
     const entity = makeEntity(mod, 8);
     draw(entity);
-    assertEqual(entity._brushGroup.parent, rState.scene, "in the scene");
+    assertEqual(
+      brushCache(entity).brushGroup.parent,
+      rState.scene,
+      "in the scene",
+    );
     assertEqual(drawnTriangles(entity), tris, "every liquid triangle");
-    assertEqual(entity._brushGroup.position.x, 8, "posed with the entity");
+    assertEqual(
+      brushCache(entity).brushGroup.position.x,
+      8,
+      "posed with the entity",
+    );
     for (const mesh of liquidMeshes(entity)) {
       // rDrawBrushModel draws only the faces turned to the viewer
       assertEqual(mesh.material.side, THREE.FrontSide, "front faces only");

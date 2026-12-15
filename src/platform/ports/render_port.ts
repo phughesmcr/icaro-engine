@@ -205,17 +205,6 @@ export interface DebugServerView {
 }
 
 /**
- * What the renderer adds to an Entity (the per-entity meshes, geometry and
- * materials it caches on it), in its own types. src/render/definitions.ts
- * augments this; core never reads those fields. Entity extends it, so a
- * plain Entity carries them (all optional).
- */
-export interface EntitySlots {
-  /** never set: it keeps the interface non-empty for the linter */
-  readonly _port?: never;
-}
-
-/**
  * Model GPU upload (replaces `Mod_SetRendererHooks`'s 14 hooks). Model loading
  * is core; with no uploader, models load CPU-only.
  */

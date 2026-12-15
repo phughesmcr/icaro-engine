@@ -7,6 +7,10 @@ import { rState } from "../../src/render/render_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
+const { drawCache } = await import("../../src/render/draw_cache.ts");
+const { instanceKey } = await import("../../src/render/frontend/instances.ts");
+/** The render key record scene_passes.ts draws a brush entity with. */
+const brushCache = (e) => drawCache(instanceKey(e));
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
 const gl_scene_tables = await import("../../src/render/scene_tables.ts");
@@ -1293,8 +1297,8 @@ Deno.test("a brush entity is posed and culled with its scale", () => {
     model,
   });
   const drawn = (entity) => {
-    gl_brush.rDrawBrushModel(entity);
-    return entity._brushGroup != null;
+    gl_brush.rDrawBrushModel(entity, brushCache(entity));
+    return brushCache(entity).brushGroup !== null;
   };
 
   try {
@@ -1342,12 +1346,12 @@ Deno.test("a brush entity is posed and culled with its scale", () => {
     viewFrom(-1e8);
     const entity = makeEntity(ENTSCALE_DEFAULT);
     drawn(entity);
-    const group = entity._brushGroup;
+    const group = brushCache(entity).brushGroup;
     assertEqual(group.scale.toArray().join(), "1,1,1", "default scale");
 
     entity.scale = entScaleEncode(2);
     drawn(entity);
-    assertEqual(entity._brushGroup, group, "the group is kept");
+    assertEqual(brushCache(entity).brushGroup, group, "the group is kept");
     assertEqual(group.scale.toArray().join(), "2,2,2", "scaled");
 
     entity.scale = ENTSCALE_DEFAULT;

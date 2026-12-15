@@ -34,6 +34,7 @@ import {
 } from "../sim/limits.ts";
 import { glRegisterCullMaterial } from "./definitions.ts";
 import type { RenderEntity } from "./definitions.ts";
+import type { DrawCache } from "./draw_cache.ts";
 
 /**
  * What this file reads of a world or alias material (WorldNodeMaterial and
@@ -100,16 +101,19 @@ function _alphaClone(
   return clone;
 }
 
-/** Called once per drawn brush entity, after brush_draw.ts rDrawBrushModel. */
-export function rEntAlphaApply(e: RenderEntity): void {
-  const group = e._brushGroup;
-  if (group == null) return;
+/**
+ * Called once per drawn brush entity, after brush_draw.ts rDrawBrushModel,
+ * with its render key's record.
+ */
+export function rEntAlphaApply(e: RenderEntity, cache: DrawCache): void {
+  const group = cache.brushGroup;
+  if (group === null) return;
 
   const alpha = e.alpha;
   const blended = alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE;
 
   // opaque and never blended: nothing to do (the common case)
-  if (blended === false && e._entalphaApplied !== true) return;
+  if (blended === false && cache.entalphaApplied === false) return;
 
   const children = group.children as AlphaMesh[];
   for (let i = 0; i < children.length; i++) {
@@ -130,7 +134,7 @@ export function rEntAlphaApply(e: RenderEntity): void {
     }
   }
 
-  e._entalphaApplied = blended;
+  cache.entalphaApplied = blended;
 }
 
 // Ironwail's alpha-tested shaders (MF_HOLEY skins, fence textures) discard on
@@ -167,14 +171,19 @@ function _syncClone(clone: AlphaMaterial, base: AlphaMaterial): void {
 
 /**
  * Called once per drawn alias entity (the view model included), after
- * mesh.ts rDrawAliasModel has set the mesh's material for this frame.
+ * mesh.ts rDrawAliasModel has set the mesh's material for this frame, with
+ * its render key's record.
  */
-export function rEntAlphaApplyMesh(e: RenderEntity, mesh: AlphaMesh): void {
+export function rEntAlphaApplyMesh(
+  e: RenderEntity,
+  mesh: AlphaMesh,
+  cache: DrawCache,
+): void {
   const alpha = e.alpha;
   const blended = alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE;
 
   // opaque and never blended: nothing to do (the common case)
-  if (blended === false && e._entalphaApplied !== true) return;
+  if (blended === false && cache.entalphaApplied === false) return;
 
   const current = mesh.material;
   if (current == null) return;
@@ -189,7 +198,7 @@ export function rEntAlphaApplyMesh(e: RenderEntity, mesh: AlphaMesh): void {
     mesh.material = base;
   }
 
-  e._entalphaApplied = blended;
+  cache.entalphaApplied = blended;
 }
 
 // True for a transparent clone made here (scene_passes.ts rDrawViewModel uses
