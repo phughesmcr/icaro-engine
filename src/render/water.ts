@@ -29,11 +29,9 @@ import {
   SURF_DRAWLAVA,
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
-  SURF_DRAWTILED,
   SURF_DRAWTURB,
   SURF_DRAWWATER,
   type Texture,
-  VERTEXSIZE,
 } from "../sim/model/types.ts";
 import { ComParser } from "../util/tokenize.ts";
 import { rState } from "./render_state.ts";
@@ -57,47 +55,22 @@ import {
   type WorldDesc,
 } from "../platform/ports/scene_port.ts";
 import {
-  _turbSkySurfaces,
-  _waterMeshesInScene,
-  _waterMeshesThisFrame,
+  _skyMeshesInScene,
+  _skyMeshesThisFrame,
+  _skySurfaces,
   type BatchTexture,
   instanceVisInfo,
-  type RenderSurface,
   rSetStatic,
   worldBatchedMeshes,
 } from "./surface_state.ts";
 import { lightmapGpuUsed, rBlockLightmap } from "./lightmap.ts";
 import {
-  BLOCK_HEIGHT,
-  BLOCK_WIDTH,
   MAX_SANITY_LIGHTMAPS,
+  rIsLitTurb,
+  rLitWaterActive,
   rUpdateSurfaceLightmap,
 } from "./frontend/lightmap.ts";
 import { rTexture } from "./texture_handles.ts";
-
-/**
- * r_litwater (QuakeSpasm/Ironwail gl_rmain.c, registered in startup.ts): when
- * the map has lit water (Model haslitwater), its lightmapped liquid faces
- * are drawn with their lightmaps, as Ironwail's WORLDSHADER_WATER does: the
- * texture coordinates warp, the lightmap's don't. With 0, or on a map whose
- * liquids are all TEX_SPECIAL, they are drawn fullbright as before.
- */
-export const r_litwater = { name: "r_litwater", string: "1", value: 1 };
-
-/**
- * A liquid face with a lightmap: SURF_DRAWTURB without SURF_DRAWTILED
- * (bsp_geometry.ts loadFaces, from QuakeSpasm/Ironwail)
- */
-export function rIsLitTurb(s: MSurface): boolean {
-  return (s.flags & (SURF_DRAWTURB | SURF_DRAWTILED)) === SURF_DRAWTURB;
-}
-
-/** QuakeSpasm/Ironwail R_DrawBrushModels_Water's choice of program */
-export function rLitWaterActive(): boolean {
-  const cl = rBound.rWorld;
-  return cl !== null && cl.worldmodel != null &&
-    cl.worldmodel.haslitwater === true && r_litwater.value !== 0;
-}
 
 /** One surface of a world water batch group (rCollectWaterBatchGroups). */
 interface WaterSurfaceData {
@@ -305,7 +278,7 @@ export function rAnyLiquidTranslucent(): boolean {
 /**
  * Returns a cached material for the world's water/turb surfaces. Keyed by
  * texture object, opacity bucket and side: batched water (batched) is
- * FrontSide, a surface drawn on its own (rDrawTurbSurface) DoubleSide.
+ * FrontSide, the warm-up's mesh (rWarmupMeshes) DoubleSide.
  */
 export function _getWaterMaterial(
   t: Texture | null,
@@ -402,181 +375,6 @@ function _getBrushWaterMaterial(
   return material;
 }
 
-/**
- * Draws a turb surface into renderGroup: lit, with its lightmap kept up to
- * date as rRenderDynamicLightmaps does for the world, while rIsLitTurb and
- * rLitWaterActive; else fullbright.
- */
-export function rDrawTurbSurface(
-  s: RenderSurface,
-  t: Texture | null,
-  renderGroup: THREE.Group,
-): void {
-  if (s._waterBatched === true) {
-    // The world's liquid is drawn by its water batch (rUpdateWaterBatches);
-    // all that is left of the surface's turn is its lightmap.
-    if (rIsLitTurb(s) && rLitWaterActive()) {
-      rUpdateSurfaceLightmap(s, rBound.rFrame, rState.rFrameCount);
-    }
-    return;
-  }
-
-  const geometry = emitWaterPolysQuake(s, rClock[0]);
-  if (geometry === null) {
-    return;
-  }
-
-  const alpha = glWaterAlphaForSurface(s);
-  let material;
-  if (rIsLitTurb(s) && rLitWaterActive()) {
-    rUpdateSurfaceLightmap(s, rBound.rFrame, rState.rFrameCount);
-    material = _getLitWaterMaterial(t, s.lightmaptexturenum, alpha);
-  } else {
-    material = _getWaterMaterial(t, alpha);
-  }
-  _getWaterMesh(s, geometry, material, renderGroup);
-}
-
-/**
- * Returns a cached Mesh for a water/turb surface. Cached on the surface object.
- */
-function _getWaterMesh(
-  s: RenderSurface,
-  geometry: THREE.BufferGeometry,
-  material: THREE.Material,
-  renderGroup: THREE.Group,
-): THREE.Mesh {
-  let mesh = s._waterMesh;
-  if (!mesh) {
-    mesh = rSetStatic(new THREE.Mesh(geometry, material));
-    s._waterMesh = mesh;
-  } else {
-    if (mesh.geometry !== geometry) mesh.geometry = geometry;
-    if (mesh.material !== material) mesh.material = material;
-  }
-
-  // Ensure mesh is in the correct parent group
-  if (mesh.parent !== renderGroup) {
-    if (mesh.parent) mesh.parent.remove(mesh);
-    renderGroup.add(mesh);
-  }
-
-  _waterMeshesThisFrame.add(mesh);
-  _waterMeshesInScene.add(mesh);
-
-  return mesh;
-}
-
-// emitWaterPolysQuake
-//
-// Builds water geometry with warped UVs in Quake coordinate space.
-// Unlike warp.ts version, keeps coordinates in Quake space to match
-// the world geometry and camera setup.
-
-function emitWaterPolysQuake(
-  fa: RenderSurface,
-  time: number,
-): THREE.BufferGeometry | null {
-  // The turbulence runs in the vertex shader (glCreateTurbMaterial), so
-  // the geometry is built once per surface and only the clock changes.
-  glSetTurbTime(rWaterWarpTime(time));
-
-  let cached = fa._waterGeoCache;
-
-  if (!cached) {
-    // every BSP face has a texinfo (Mod_LoadFaces), as C's gl_warp.c assumes
-    const info = fa.texinfo;
-    if (info === null) return null;
-    // First time: build positions, UVs, indices and cache them
-    const posArr: number[] = [];
-    const uvArr: number[] = [];
-    const lmArr: number[] | null = rIsLitTurb(fa) ? [] : null;
-    const idxArr: number[] = [];
-    let vertexCount = 0;
-
-    for (let p = fa.polys; p; p = p.next) {
-      const startVert = vertexCount;
-      const numverts = p.numverts;
-
-      for (let i = 0; i < numverts; i++) {
-        let vx, vy, vz, os, ot;
-
-        if (p.verts instanceof Float32Array) {
-          const vi = i * VERTEXSIZE;
-          vx = p.verts[vi + 0];
-          vy = p.verts[vi + 1];
-          vz = p.verts[vi + 2];
-          os = p.verts[vi + 3];
-          ot = p.verts[vi + 4];
-        } else {
-          const v = p.verts[i];
-          vx = v[0];
-          vy = v[1];
-          vz = v[2];
-          os = v[3];
-          ot = v[4];
-        }
-
-        posArr.push(vx, vy, vz);
-        uvArr.push(os, ot); // unwarped s/t; the shader adds the turbulence
-        if (lmArr !== null) {
-          // buildSurfaceDisplayList's lightmap coordinates: os/ot are the
-          // texture's s/t without the vecs[3] offset (warp.ts
-          // subdividePolygon, as in C)
-          // a DECOUPLED_LM face's coordinates come from the position
-          const lm = fa.lmvecs;
-          const step = 1 << fa.lmshift;
-          const ls = lm == null ?
-            os + info.vecs[0][3] :
-            vx * lm[0][0] + vy * lm[0][1] + vz * lm[0][2] + lm[0][3];
-          const lt = lm == null ?
-            ot + info.vecs[1][3] :
-            vx * lm[1][0] + vy * lm[1][1] + vz * lm[1][2] + lm[1][3];
-          lmArr.push(
-            (ls - fa.texturemins[0] + fa.lightS * step + step / 2) /
-              (BLOCK_WIDTH * step),
-            (lt - fa.texturemins[1] + fa.lightT * step + step / 2) /
-              (BLOCK_HEIGHT * step),
-          );
-        }
-        vertexCount++;
-      }
-
-      for (let i = 2; i < numverts; i++) {
-        idxArr.push(startVert, startVert + i - 1, startVert + i);
-      }
-    }
-
-    if (posArr.length === 0) {
-      return null;
-    }
-
-    const positions = new Float32Array(posArr);
-    const uvs = new Float32Array(uvArr);
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-    if (lmArr !== null) {
-      geometry.setAttribute(
-        "uv1",
-        new THREE.BufferAttribute(new Float32Array(lmArr), 2),
-      );
-      const lmStyles = new Uint8Array(vertexCount * 4);
-      rFillLightStyles(fa, lmStyles, 0, vertexCount);
-      geometry.setAttribute("lmStyles", rLightStylesAttribute(lmStyles));
-    }
-    geometry.setIndex(idxArr);
-    geometry.computeVertexNormals();
-
-    cached = { geometry, vertexCount };
-    fa._waterGeoCache = cached;
-    _turbSkySurfaces.add(fa);
-  }
-
-  return cached.geometry;
-}
-
 // A brush entity's liquid faces
 //
 // id gl_rsurf.c R_DrawBrushModel draws them with the model's other faces
@@ -660,7 +458,7 @@ export function rUpdateBrushLiquids(
   if (liquids === null) return;
 
   glSetTurbTime(rWaterWarpTime(rClock[0]));
-  const litActive = rLitWaterActive();
+  const litActive = rLitWaterActive(rBound.rWorld?.worldmodel);
 
   for (let i = 0; i < liquids.length; i++) {
     const liquid = liquids[i];
@@ -831,7 +629,7 @@ export function rWorldWaterGeometry(
  * polygons as drawGLPoly's non-indexed triangle list (the winding the world
  * batches use): position, the unwarped s/t that the material's vertex shader
  * turbulates, and for a lit surface its lightmap coordinates (uv1, as
- * emitWaterPolysQuake computes them). BatchedMesh.addGeometry copies it.
+ * EmitWaterPolys computes them). BatchedMesh.addGeometry copies it.
  */
 export function rWaterSurfaceGeometry(
   surf: MSurface,
@@ -904,7 +702,6 @@ export function rBuildWaterBatches(worldmodel: Model, desc: WorldDesc): void {
         instanceId: instanceId,
         surface: data.surface,
       });
-      (data.surf as RenderSurface)._waterBatched = true;
     }
 
     waterGroup.add(mesh);
@@ -929,7 +726,7 @@ function rWaterBatchMaterial(
   lmNum: number,
   alpha: number,
 ): MeshBasicNodeMaterial {
-  if (lmNum >= 0 && rLitWaterActive()) {
+  if (lmNum >= 0 && rLitWaterActive(rBound.rWorld?.worldmodel)) {
     return _getLitWaterMaterial(t, lmNum, alpha, true);
   }
   return _getWaterMaterial(t, alpha, true);

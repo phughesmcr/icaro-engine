@@ -3,12 +3,9 @@
 // Visibility runs in the front-end): R_MarkLeaves with QuakeSpasm's fat PVS
 // by a water portal, the PVS's surfaces as one byte each for the backend's
 // batches, and R_RecursiveWorldNode, which walks the BSP front to back with
-// frustum culling, chains the surfaces it reaches and stores the static
-// entities of the leaves it reaches.
-//
-// Until the passes move (stage 6 PR 5) the backend calls these from
-// world_surfaces.ts with its own state (rState), and the texture chains and
-// the sky and water chains stay on the Quake structs for its draw.
+// frustum culling, lists the sky and mirror surfaces it reaches, lights the
+// others and stores the static entities of the leaves it reaches. world_fill.ts
+// calls both for each pass.
 import type { RenderFrame } from "../../platform/ports/render_port.ts";
 import { MAX_VISEDICTS } from "../../sim/limits.ts";
 import { dotProduct } from "../../sim/mathlib.ts";
@@ -30,7 +27,12 @@ import {
   SURF_UNDERWATER,
   type Texture,
 } from "../../sim/model/types.ts";
+import type {
+  SurfaceList,
+  WorldVisibility,
+} from "../../platform/ports/scene_port.ts";
 import { rStoreEfrags } from "./efrags.ts";
+import { rIsLitTurb, rUpdateSurfaceLightmap } from "./lightmap.ts";
 import { modelorg, rCullBox } from "./view_frustum.ts";
 
 /** The view state the marking reads and advances (the backend's rState). */
@@ -39,25 +41,7 @@ export interface WorldVisState {
   rOldViewLeaf: MLeaf | null;
   rVisFrameCount: number;
   rFrameCount: number;
-  /** A mirror's view keeps the main view's leaves. */
-  mirror: boolean;
 }
-
-/** gl_texsort 0's chains and the surfaces it draws in walk order. */
-export interface WorldChains {
-  sky: MSurface | null;
-  water: MSurface | null;
-  /** The lit surfaces gl_texsort 0 draws one by one, in walk order. */
-  readonly sequential: MSurface[];
-  sequentialCount: number;
-}
-
-export const worldChains: WorldChains = {
-  sky: null,
-  water: null,
-  sequential: [],
-  sequentialCount: 0,
-};
 
 // ---------------------------------------------------------------------------
 // Per map: each open leaf's surfaces, as indexes into the world's surfaces
@@ -226,8 +210,7 @@ function rFatPVS(org: Float32Array, worldmodel: Model): void {
 /**
  * Marks the leaves the view leaf's PVS shows, and their parents, with a new
  * vis frame, and writes surfaceVisible. Returns false when the PVS is the
- * one already marked (the same leaf, or a mirror's view), and leaves both
- * as they were.
+ * one already marked (the same leaf), and leaves both as they were.
  * @see WinQuake/gl_rsurf.c R_MarkLeaves
  */
 export function worldMarkLeaves(
@@ -245,11 +228,6 @@ export function worldMarkLeaves(
   const portal = novis === false && st.rViewLeaf !== null &&
     rLeafNearWaterPortal(st.rViewLeaf);
   if (st.rOldViewLeaf === st.rViewLeaf && novis === false && !portal) {
-    return false;
-  }
-
-  if (st.mirror) {
-    // Mirror rendering - keep visibility from main view, don't update
     return false;
   }
 
@@ -316,7 +294,10 @@ let _walkFrame: RenderFrame | null = null;
 let _walkFramecount = 0;
 let _walkVisframe = 0;
 let _walkMirrorTexture: Texture | null = null;
-let _walkTexsort = true;
+let _walkLitWater = false;
+let _walkSky: SurfaceList = { index: new Int32Array(0), count: 0 };
+let _walkMirror: SurfaceList = _walkSky;
+let _walkPolys = 0;
 
 // Pre-allocated scratch for the cull box's maxs
 const _cullBoxMaxs = new Float32Array(3);
@@ -324,30 +305,43 @@ const _cullBoxMaxs = new Float32Array(3);
 /**
  * Walks the world from node, front to back from modelorg, with the view's
  * frustum (view_frustum.ts). It marks each reached leaf's surfaces with the
- * frame count, adds its static entities to frame's visedicts, and chains the
- * world's surfaces that face the view: by texture (gl_texsort 1, skipping
- * mirrorTexture, which the mirror's own view draws), or into worldChains.
+ * frame count and adds its static entities to frame's visedicts. Of the
+ * world's surfaces that face the view, in walk order, the sky goes to lists'
+ * sky list and mirrorTexture's to its mirror list, both added to as they
+ * stand; the rest, which the batches draw, have their dynamic light brought up
+ * to date (the liquids' only with litWater) and are counted: returns how many.
  */
 export function worldWalk(
   node: MNode | MLeaf | null,
   worldmodel: Model,
   st: WorldVisState,
   frame: RenderFrame | null,
+  lists: Pick<WorldVisibility, "sky" | "mirror">,
   mirrorTexture: Texture | null,
-  texsort: boolean,
-): void {
+  litWater: boolean,
+): number {
   _walkWorld = worldmodel;
   _walkFrame = frame;
   _walkFramecount = st.rFrameCount;
   _walkVisframe = st.rVisFrameCount;
+  _walkSky = lists.sky;
+  _walkMirror = lists.mirror;
   _walkMirrorTexture = mirrorTexture;
-  _walkTexsort = texsort;
-  worldChains.sequentialCount = 0;
+  _walkLitWater = litWater;
+  _walkPolys = 0;
   walkNode(node);
   _walkFrame = null;
+  return _walkPolys;
 }
 
-/** @see WinQuake/gl_rsurf.c R_RecursiveWorldNode */
+/**
+ * What GLQuake did with a surface later, from its chains, is what is left of
+ * it here: the surfaces are in batches.
+ * @see WinQuake/gl_rsurf.c R_RecursiveWorldNode
+ * @see WinQuake/gl_rsurf.c DrawTextureChains
+ * @see WinQuake/gl_rsurf.c R_RenderBrushPoly
+ * @see WinQuake/gl_rsurf.c R_DrawSequentialPoly
+ */
 function walkNode(node: MNode | MLeaf | null): void {
   if (node === null) return;
 
@@ -452,29 +446,25 @@ function walkNode(node: MNode | MLeaf | null): void {
         continue; // wrong side
       }
 
-      // if sorting by texture, just store it out
-      if (_walkTexsort) {
-        // a world face has a texture (loadTexinfo)
-        const surfTexture = surf.texinfo?.texture ?? null;
-        if (surfTexture === null) continue;
-        if (surfTexture !== _walkMirrorTexture) {
-          surf.texturechain = surfTexture.texturechain;
-          surfTexture.texturechain = surf;
-        }
-      } else if (surf.flags & SURF_DRAWSKY) {
-        surf.texturechain = worldChains.sky;
-        worldChains.sky = surf;
-      } else if (surf.flags & SURF_DRAWTURB) {
-        surf.texturechain = worldChains.water;
-        worldChains.water = surf;
-      } else {
-        const list = worldChains.sequential;
-        if (worldChains.sequentialCount < list.length) {
-          list[worldChains.sequentialCount] = surf;
-        } else {
-          list.push(surf);
-        }
-        worldChains.sequentialCount++;
+      // a world face has a texture (loadTexinfo)
+      const surfTexture = surf.texinfo?.texture ?? null;
+      if (surfTexture === null) continue;
+
+      if (surf.flags & SURF_DRAWSKY) {
+        _walkSky.index[_walkSky.count++] = surfIdx;
+        continue;
+      }
+      if (surfTexture === _walkMirrorTexture) {
+        _walkMirror.index[_walkMirror.count++] = surfIdx;
+        continue;
+      }
+
+      _walkPolys++;
+      if (
+        (surf.flags & SURF_DRAWTURB) === 0 ||
+        (_walkLitWater && rIsLitTurb(surf))
+      ) {
+        rUpdateSurfaceLightmap(surf, _walkFrame, framecount);
       }
     }
   }

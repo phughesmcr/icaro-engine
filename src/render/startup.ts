@@ -36,6 +36,7 @@ import {
   r_dynamic,
   r_fullbright,
   r_lightmap,
+  r_litwater,
   r_mirroralpha,
   r_norefresh,
   r_novis,
@@ -48,7 +49,6 @@ import {
   rInit as rInitRmain,
   rNewMap as rNewMapRmain,
 } from "./scene_passes.ts";
-import { r_litwater } from "./water.ts";
 import {
   r_dlightpvs,
   r_flatlightstyles,
@@ -283,11 +283,9 @@ export function rNewMap(cl: RenderWorld): {
       if (cl.worldmodel.textures[i]!.name.substring(0, 10) === "window02_1") {
         mirrorTexNum = i;
       }
-      cl.worldmodel.textures[i]!.texturechain = null;
     }
   }
 
-  // Set sky texture number in world_surfaces.ts for drawTextureChains
   rState.skytexturenum = skyTexNum;
   rState.mirrortexturenum = mirrorTexNum;
 

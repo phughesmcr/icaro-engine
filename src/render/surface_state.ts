@@ -6,30 +6,8 @@
 
 import * as THREE from "three";
 import { rState } from "./render_state.ts";
-import type { MSurface, Texture } from "../sim/model/types.ts";
+import type { Texture } from "../sim/model/types.ts";
 import type { SkySurface } from "./definitions.ts";
-
-/** A cached water or sky geometry (emitWaterPolysQuake, emitSkyPolysQuake). */
-interface TurbGeometryCache {
-  geometry: THREE.BufferGeometry;
-  vertexCount: number;
-}
-
-/**
- * A surface with what the surface code caches on it: the water and sky geometry
- * built once, and the meshes that draw it. Every field is optional, so an
- * MSurface assigns to it.
- */
-export type RenderSurface = MSurface & {
-  _waterGeoCache?: TurbGeometryCache | null;
-  _skyGeoCache?: TurbGeometryCache | null;
-  _skyGeoCache2?: TurbGeometryCache | null;
-  _waterMesh?: THREE.Mesh | null;
-  /** Drawn by a world water batch (rBuildWaterBatches), not by a Mesh of its own. */
-  _waterBatched?: boolean;
-  _skyMesh?: THREE.Mesh | null;
-  _skyMesh2?: THREE.Mesh | null;
-};
 
 /** A world batch's texture (the WorldDesc's material, worldDescMaterial). */
 export type BatchTexture = Texture;
@@ -79,45 +57,39 @@ export const worldBatchedMeshes: THREE.BatchedMesh[] = [];
 
 // Water/sky mesh tracking: Set-based approach to add/remove from scene
 // without creating/disposing meshes every frame
-export let _waterMeshesInScene = new Set<THREE.Mesh>();
-export const _waterMeshesThisFrame = new Set<THREE.Mesh>();
+export let _skyMeshesInScene = new Set<THREE.Mesh>();
+export const _skyMeshesThisFrame = new Set<THREE.Mesh>();
 
-// Surfaces holding a cached water or sky geometry (emitWaterPolysQuake,
-// emitSkyPolysQuake). The renderer keeps a geometry's GL buffers until
+// Surfaces holding a cached sky geometry (emitSkyPolysQuake, rBuildWorldSky). The renderer keeps a geometry's GL buffers until
 // dispose(), so glBuildLightmaps disposes them all, not just the meshes
 // still in the scene at the map change.
-export const _turbSkySurfaces = new Set<
-  SkySurface & { _waterGeoCache?: TurbGeometryCache | null }
->();
+export const _skySurfaces = new Set<SkySurface>();
 
 /**
- * glBuildLightmaps: takes the water and sky meshes out of the scene and
- * disposes every cached water and sky geometry.
+ * glBuildLightmaps: takes the sky meshes out of the scene and disposes every
+ * cached sky geometry.
  */
-export function rDisposeTurbSkyMeshes(): void {
-  // Clear water/sky mesh caches
-  for (const mesh of _waterMeshesInScene) {
+export function rDisposeSkyMeshes(): void {
+  for (const mesh of _skyMeshesInScene) {
     if (mesh.parent) mesh.parent.remove(mesh);
   }
 
-  _waterMeshesInScene = new Set();
-  _waterMeshesThisFrame.clear();
-  rDisposeTurbSkyGeometry();
+  _skyMeshesInScene = new Set();
+  _skyMeshesThisFrame.clear();
+  rDisposeSkyGeometry();
 }
 
 /**
- * Disposes every cached water and sky geometry and drops the caches, so a
+ * Disposes every cached sky geometry and drops the caches, so a
  * surface that is drawn again rebuilds its geometry.
  */
-function rDisposeTurbSkyGeometry(): void {
-  for (const fa of _turbSkySurfaces) {
-    if (fa._waterGeoCache) fa._waterGeoCache.geometry.dispose();
+function rDisposeSkyGeometry(): void {
+  for (const fa of _skySurfaces) {
     if (fa._skyGeoCache) fa._skyGeoCache.geometry.dispose();
     if (fa._skyGeoCache2) fa._skyGeoCache2.geometry.dispose();
-    fa._waterGeoCache = null;
     fa._skyGeoCache = null;
     fa._skyGeoCache2 = null;
   }
 
-  _turbSkySurfaces.clear();
+  _skySurfaces.clear();
 }

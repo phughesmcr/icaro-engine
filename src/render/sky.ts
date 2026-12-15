@@ -5,7 +5,7 @@
 //
 // Not in WinQuake: id's GLQuake draws only the scrolling sky (gl_warp.c).
 // The skyfog part of skyNewMap is skyParseSkyfog in fog.ts, and the
-// scrolling sky is drawn by rDrawSkyChain in sky_chain.ts, which also draws
+// scrolling sky is drawn by rDrawSkySurfaces in sky_chain.ts, which also draws
 // the box: Ironwail's cubemap path (R_DrawBrushModels_SkyCubemap) samples the
 // box on the sky surfaces themselves.
 //
@@ -39,7 +39,7 @@ import {
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 
 // The GL cubemap faces (+X, -X, +Y, -Y, +Z, -Z) as indices into suf:
-// ft/bk/up/dn/rt/lf. rDrawSkyChain's shader looks the box up with
+// ft/bk/up/dn/rt/lf. rDrawSkySurfaces's shader looks the box up with
 // ( -dir.y, dir.z, dir.x ) for the Quake-space direction dir, as Ironwail's.
 /** @see Ironwail Quake/gl_sky.c cubemap_order */
 export const cubemapOrder: number[] = [3, 1, 4, 5, 0, 2];
@@ -287,7 +287,7 @@ export function skyInit(): void {
 }
 
 /**
- * The box rDrawSkyChain draws, { name, cubemap }, or null for the scrolling
+ * The box rDrawSkySurfaces draws, { name, cubemap }, or null for the scrolling
  * sky
  */
 export function skyGetSkyBox(): SkyBox | null {

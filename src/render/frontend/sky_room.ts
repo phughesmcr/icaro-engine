@@ -30,9 +30,9 @@ export const skyroom = {
 /** What the passes keep of the sky and the skyroom between views. */
 export const skyroomPass = {
   /**
-   * A sky surface was drawn in this pass: the passes clear it, and the
-   * backend's sky sets it (sky_chain.ts rDrawSkyChain) until the world walk's
-   * sky list says so.
+   * A brush entity's sky was drawn in this pass: the passes clear it, and the
+   * backend sets it (brush_draw.ts rDrawBrushSky). The world's sky is in the
+   * walk's list (tables.world.sky).
    */
   seen: false,
   /**

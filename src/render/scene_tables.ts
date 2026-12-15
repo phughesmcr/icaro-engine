@@ -36,12 +36,22 @@ function newParticlePools(limit: number): ParticlePools {
 export const threeTables: Tables = {
   view: newViewRecord(),
   particles: newParticlePools(0),
-  world: { surfaceVisible: new Uint8Array(0) },
+  world: newWorldVisibility(0),
   instances: newInstanceTable(INSTANCE_CAPACITY),
   lightmaps: { rects: new Int32Array(0), dirty: new Uint8Array(0) },
   materials: { texture: new Int32Array(0), alternate: new Int32Array(0) },
   styles: dLightStyleValue,
 };
+
+/** The world's visibility for `numsurfaces` surfaces; its first draw shows it. */
+function newWorldVisibility(numsurfaces: number): WorldVisibility {
+  return {
+    surfaceVisible: new Uint8Array(numsurfaces),
+    visibleChanged: true,
+    sky: { index: new Int32Array(numsurfaces), count: 0 },
+    mirror: { index: new Int32Array(numsurfaces), count: 0 },
+  };
+}
 
 /**
  * Sizes the world's visibility for a map of `numsurfaces` surfaces
@@ -50,7 +60,7 @@ export const threeTables: Tables = {
  */
 export function rSceneSizeWorld(numsurfaces: number): void {
   if (threeTables.world.surfaceVisible.length >= numsurfaces) return;
-  threeTables.world = { surfaceVisible: new Uint8Array(numsurfaces) };
+  threeTables.world = newWorldVisibility(numsurfaces);
 }
 
 /**

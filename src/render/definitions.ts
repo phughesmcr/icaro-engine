@@ -46,6 +46,8 @@ export { gl_max_size, gl_nocolors, gl_playermip } from "./frontend/refdef.ts";
 export { gl_keeptjunctions } from "./frontend/refdef.ts";
 // and these a view's head (render/frontend/view_setup.ts)
 export { r_fullbright, r_norefresh } from "./frontend/refdef.ts";
+// and these the world's lists (render/frontend/world_fill.ts)
+export { gl_texsort, r_litwater, r_mirroralpha } from "./frontend/refdef.ts";
 
 // RENDERER-SIDE SHAPES
 //
@@ -115,12 +117,12 @@ interface SkyGeometryCache {
 }
 
 /**
- * What sky_chain.ts rDrawSkyChain reads of a sky surface, and what it caches
- * on it: a world MSurface, or a brush entity's face moved into world space.
+ * What sky_chain.ts rDrawSkySurfaces reads of a sky surface, and what it caches
+ * on it: a world surface (rBuildWorldSky, with its geometry made), or a brush
+ * entity's face moved into world space.
  */
 export interface SkySurface {
   polys: GLPoly | null;
-  texturechain: SkySurface | null;
   _skyGeoCache?: SkyGeometryCache | null;
   _skyGeoCache2?: SkyGeometryCache | null;
   _skyMesh?: THREE.Mesh | null;
@@ -190,12 +192,6 @@ export const gl_fullbrights: CvarDesc = {
   value: 1,
   archive: true,
 };
-export const r_mirroralpha: CvarDesc = {
-  name: "r_mirroralpha",
-  string: "1",
-  value: 1,
-  flags: URL_SAFE,
-};
 export const r_wateralpha: CvarDesc = {
   name: "r_wateralpha",
   string: "1",
@@ -224,11 +220,6 @@ export const r_clearcolor: CvarDesc = {
   archive: true,
 };
 export const gl_cull: CvarDesc = { name: "gl_cull", string: "1", value: 1 };
-export const gl_texsort: CvarDesc = {
-  name: "gl_texsort",
-  string: "1",
-  value: 1,
-};
 export const gl_smoothmodels: CvarDesc = {
   name: "gl_smoothmodels",
   string: "1",

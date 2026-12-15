@@ -32,7 +32,6 @@ import {
   r_lightmap,
 } from "./definitions.ts";
 import {
-  GLPoly,
   type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
@@ -53,7 +52,6 @@ import {
   dlightWriteFrame,
   lightmapBytes,
   LM_DLIGHT,
-  MAX_LIGHTMAPS,
   rClearLightmapChange,
   rFillStains,
   rFullLight,
@@ -72,11 +70,6 @@ interface WebGLLightmapBackend extends RendererBackendLike {
   ): void;
 }
 
-// By block: the GLPoly chains rRenderDynamicLightmaps builds (GLQuake's
-// multitexture path; nothing draws from them here).
-/** @see WinQuake/gl_rsurf.c lightmap_polys */
-export const lightmapPolys: (GLPoly | null)[] = [];
-
 // The loaded world's pages (WorldDesc numPages), its style planes' count and,
 // by plane (0 to 2 the styles, LM_DLIGHT the dynamic lights), the planes'
 // bytes, which the front-end keeps writing; null for a plane the map lacks
@@ -88,13 +81,6 @@ const _planeData: (Uint8Array | null)[] = [null, null, null, null];
 export function rLightmapPages(): number {
   return _pages;
 }
-
-/** Makes sure lightmapPolys holds at least count blocks. */
-function rGrowLightmapPolys(count: number): void {
-  while (lightmapPolys.length < count) lightmapPolys.push(null);
-}
-
-rGrowLightmapPolys(MAX_LIGHTMAPS);
 
 // An upload's rectangle (the pages' own are in Scene.tables.lightmaps)
 /** @see WinQuake/gl_rsurf.c glRect_t */
@@ -119,11 +105,6 @@ export function rRenderDynamicLightmaps(fa: MSurface): void {
 
   if (fa.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) {
     return;
-  }
-
-  if (fa.polys) {
-    fa.polys.chain = lightmapPolys[fa.lightmaptexturenum];
-    lightmapPolys[fa.lightmaptexturenum] = fa.polys;
   }
 
   rUpdateSurfaceLightmap(fa, rBound.rFrame, rState.rFrameCount);
@@ -302,14 +283,12 @@ export function rBlendLightmaps(): void {
   rFillStains();
 
   // GLQuake returns here when gl_texsort is 0 (gl_rsurf.c R_BlendLightmaps:
-  // "if (!gl_texsort.value) return;"), because rDrawSequentialPoly then
-  // uploads each changed block itself as it binds it (the
-  // glTexSubImage2D in its lightmapped and underwater branches). The port's
-  // rDrawSequentialPoly binds no lightmap, and rDrawBrushModel marks blocks
-  // through rRenderDynamicLightmaps whatever gl_texsort is, so the upload
-  // loop below runs in both modes. Without it light styles and dynamic
-  // lights froze with gl_texsort 0. There is no separate blend pass to
-  // skip: the lightmaps are textures on the world materials.
+  // "if (!gl_texsort.value) return;"), because R_DrawSequentialPoly then
+  // uploads each changed block itself as it binds it. Nothing here binds a
+  // lightmap a surface at a time, so the upload loop below runs in both modes:
+  // without it light styles and dynamic lights froze with gl_texsort 0. There
+  // is no separate blend pass to skip: the lightmaps are textures on the world
+  // materials.
 
   // In Three.js, lightmaps are applied as texture maps on materials
   // rather than blended separately. This function updates the shader's
@@ -319,8 +298,6 @@ export function rBlendLightmaps(): void {
   const changes = threeTables.lightmaps;
   for (let i = 0; i < _pages; i++) {
     // Check if this lightmap was modified (by world or brush entity surfaces)
-    // Don't require lightmapPolys[i] to be set - brush entities may use
-    // lightmap atlases that have no visible world surfaces this frame.
     const planes = changes.dirty[i];
     if (planes === 0) continue;
     const o = i * 4;
@@ -478,9 +455,7 @@ export function rBuildLightmapPlanes(world: WorldDesc): void {
     _planeData[p] = p < _stylePlanes ? world.stylePlanes[p] : null;
   }
   _planeData[LM_DLIGHT] = count > 0 ? world.dlightPlane : null;
-  rGrowLightmapPolys(count);
   for (let i = 0; i < count; i++) {
-    lightmapPolys[i] = null;
     for (let p = 0; p < _planeTextures.length; p++) {
       const shared = _planeData[p];
       if (shared === null) continue;

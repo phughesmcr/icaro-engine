@@ -33,7 +33,7 @@ export function rWarpTime(): number {
  * each view and at map load). rDrawWorld, rDrawBrushModel and
  * rDrawWaterSurfaces read it once each through rReadFrameClock (the client's
  * clock getters, which the record replaced, allocated on every read), and
- * rTextureAnimationFrame and rDrawTurbSurface read this scratch. A typed
+ * the sky and the water read this scratch. A typed
  * array element read does not allocate; a module `let` double would.
  */
 export const rClock = new Float64Array(2);
