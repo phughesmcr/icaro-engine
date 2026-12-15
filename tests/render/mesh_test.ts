@@ -7,7 +7,12 @@ import { assertEqual, assertNear, assertThrows } from "../support/assert.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
 const gl_mesh = await import("../../src/render/mesh.ts");
-const { aliasRow, aliasTable, drawAlias } = await import(
+const { DrawCache, drawCaches } = await import(
+  "../../src/render/draw_cache.ts"
+);
+// no player skin: the record isn't read
+const _noCache = new DrawCache();
+const { aliasRow, aliasTable, cacheOf, drawAlias } = await import(
   "../support/alias_row.ts"
 );
 const { INSTANCE_GUN } = await import(
@@ -101,12 +106,16 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
 
     shade.fill(0.5);
     const mesh = drawAlias(entity, paliashdr, dots, shade);
-    const geo = entity._aliasGeo;
+    const geo = cacheOf(entity).aliasGeo!;
     const mat = mesh.material;
 
     // No per-entity CPU vertex color attribute is allocated or uploaded
     assertEqual(geo.attributes.color, undefined, "no CPU color attribute");
-    assertEqual(entity._aliasColorArray, undefined, "no CPU color array");
+    assertEqual(
+      "aliasColorArray" in cacheOf(entity),
+      false,
+      "no CPU color array",
+    );
     assertEqual(geo.attributes.pose1 !== undefined, true, "pose1 bound");
     assertEqual(geo.attributes.normal !== undefined, true, "normal bound");
     assertEqual(geo.attributes.normal1 !== undefined, true, "normal1 bound");
@@ -216,7 +225,7 @@ function materialsOverTime(skinGroup, hasLighting) {
   for (let i = 0; i < 4; i++) {
     cl.time = 1 + i * 0.1 + 0.01;
     result.push(
-      gl_mesh.rGetAliasMaterial(paliashdr, entity, hasLighting, null),
+      gl_mesh.rGetAliasMaterial(paliashdr, entity, hasLighting, null, _noCache),
     );
   }
 
@@ -248,14 +257,26 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
     const seen = new Set();
     for (let i = 0; i < 4; i++) {
       cl.time = 1 + i * 0.1 + 0.01;
-      const m = gl_mesh.rGetAliasMaterial(paliashdr, entity, true, null);
+      const m = gl_mesh.rGetAliasMaterial(
+        paliashdr,
+        entity,
+        true,
+        null,
+        _noCache,
+      );
       assertEqual(m.map, texs[Math.floor(cl.time * 10) & 3], `frame ${i} skin`);
       seen.add(m);
     }
 
     assertEqual(seen.size, 4, "one material per skin frame");
 
-    const unlit = gl_mesh.rGetAliasMaterial(paliashdr, entity, false, null);
+    const unlit = gl_mesh.rGetAliasMaterial(
+      paliashdr,
+      entity,
+      false,
+      null,
+      _noCache,
+    );
     assertEqual(seen.has(unlit), false, "unlit material is separate");
   } finally {
     cl.time = oldTime;
@@ -391,6 +412,54 @@ Deno.test("glDrawAliasShadow blends the row's poses by its blend", () => {
     assertNear(from[i], a[i], 1e-6, "blend 0 is pose1, vertex " + i);
     assertNear(half[i], (a[i] + b[i]) / 2, 1e-6, "blend 0.5, vertex " + i);
   }
+});
+
+// Each entity's meshes are in its render key's record (draw_cache.ts): the
+// draw and the shadow find it by the row's key, and a new pose rebinds it.
+Deno.test("the draw and its shadow keep each entity's meshes by its row's key", () => {
+  const hdr = buildHeaderGlAliasIndex();
+  hdr.posedata[1] = Uint8Array.from(
+    [0, 1, 2, 3].flatMap((i) => [i + 8, i, i, 0]),
+  );
+  const t = aliasTable;
+  const draw = (e, pose) => {
+    aliasRow(e, hdr);
+    t.pose1[0] = pose;
+    t.pose2[0] = pose;
+    t.blend[0] = 1;
+    return {
+      mesh: gl_mesh.rDrawAliasModel(e, hdr, t, 0, null, undefined),
+      shadow: gl_mesh.glDrawAliasShadow(e, hdr, t, 0, [0, 0, -24], [0, 0, 0]),
+    };
+  };
+  const a = buildEntity();
+  const b = buildEntity();
+  const da = draw(a, 0);
+  const db = draw(b, 0);
+  assertEqual(da.mesh !== db.mesh, true, "a mesh each");
+  assertEqual(da.shadow !== db.shadow, true, "a shadow each");
+  assertEqual(cacheOf(b).aliasMesh, db.mesh, "b's mesh in b's record");
+  assertEqual(cacheOf(b).aliasShadowMesh, db.shadow, "and its shadow");
+
+  draw(a, 1);
+  assertEqual(
+    cacheOf(a).aliasGeo!.attributes.position,
+    gl_mesh.glDrawAliasFrame(hdr, 1).posAttr,
+    "pose 1's positions",
+  );
+  assertEqual(cacheOf(a).aliasPosenum, 1, "the record's pose");
+
+  // a pooled temp entity is cleared field by field each time it's reused
+  // (cl_tent.c CL_NewTempEntity): it keeps its key and its record
+  const key = a.renderKey;
+  const records = drawCaches().length;
+  a.model = null;
+  a.frame = 0;
+  a.origin.fill(0);
+  a.model = buildEntity().model;
+  assertEqual(draw(a, 0).mesh, da.mesh, "the same mesh");
+  assertEqual(a.renderKey, key, "the same key");
+  assertEqual(drawCaches().length, records, "no new record");
 });
 
 // Ironwail registers cl_gun_fovscale in SCR_Init. r_waterwarp is there too,

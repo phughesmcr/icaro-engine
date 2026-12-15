@@ -15,6 +15,7 @@ import {
 import { rBound } from "../../src/render/bound.ts";
 import type { RenderEntity } from "../../src/render/definitions.ts";
 import { rDrawAliasModel } from "../../src/render/mesh.ts";
+import { type DrawCache, drawCache } from "../../src/render/draw_cache.ts";
 
 /** One row, refilled by each aliasRow. */
 export const aliasTable: InstanceTable = newInstanceTable(1);
@@ -59,6 +60,14 @@ export function drawAlias(
     shadecolor,
     shadevector,
   );
+}
+
+/**
+ * The backend's record for e's render key (render/draw_cache.ts): what was
+ * cached on the entity before. Throws if e has no key, i.e. was never drawn.
+ */
+export function cacheOf(e: Entity): DrawCache {
+  return drawCache(e.renderKey);
 }
 
 /** aliasSetupFrame at the bound frame's time (the old rSetupAliasFrame). */

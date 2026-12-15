@@ -53,6 +53,7 @@ import {
   MAliasFrameDesc,
   mod_alias,
   mod_brush,
+  mod_ext_invalid,
   MOD_NOSHADOW,
   mod_sprite,
   Model,
@@ -465,6 +466,33 @@ Deno.test("the mirror's body is added unless the view already drew it", () =>
     assertEqual(instancesAddMirrorBody(t, f, entities), -1, "r_drawentities 0");
   }));
 
+// A slot reloaded as an unsupported format keeps its old alias header:
+// modClearAll clears cache.data only for sprites (sim/model/cache.ts). The
+// type, not the header, says what is drawn.
+Deno.test("a mod_ext_invalid model with a stale alias header draws no viewmodel or mirror row", () =>
+  withCvars([[r_drawentities, 1], [r_drawviewmodel, 1]], () => {
+    const t = newInstanceTable(8);
+    const stale = aliasModel();
+    stale.type = mod_ext_invalid;
+    const vm = ent(stale);
+    vm.eflags = EFLAGS_VIEWMODEL;
+    const gun = ent(stale);
+    const f = frame([vm], { viewent: gun });
+    instancesFillEntities(t, f);
+    instancesAddViewModels(t, f);
+    assertEqual(t.count, 0, "no viewmodel rows");
+    const body = ent(stale);
+    assertEqual(
+      instancesAddMirrorBody(t, frame([], { viewentity: 1 }), [
+        new Entity(),
+        body,
+      ]),
+      -1,
+      "no mirror body",
+    );
+    assertEqual(t.count, 0, "no rows");
+  }));
+
 // ---------------------------------------------------------------------------
 // Render keys
 
@@ -487,6 +515,8 @@ Deno.test("render keys are dense from 1, stable, and start again at a new map", 
     instancesNewMap();
     assertEqual(a.renderKey, 0, "zeroed");
     assertEqual(instanceOwners().length, 0, "no owners");
+    assertEqual(instanceEntity(0), null, "the rows' entities let go");
+    assertEqual(instanceEntity(1), null, "every row's");
     assertEqual(instanceKey(s), 1, "numbering starts again");
     const shaped = { renderKey: undefined } as any;
     assertEqual(instanceKey(shaped), 2, "an entity-shaped object gets one");

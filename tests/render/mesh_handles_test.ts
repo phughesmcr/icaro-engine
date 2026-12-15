@@ -42,7 +42,7 @@ const hdr0 = header();
 // The renderer's module cycle, in its safe order (mesh_test.ts)
 await import("../../src/render/world_surfaces.ts");
 const gl_mesh = await import("../../src/render/mesh.ts");
-const { drawAlias } = await import("../support/alias_row.ts");
+const { cacheOf, drawAlias } = await import("../support/alias_row.ts");
 const { threeResources } = await import("../../src/render/model_upload.ts");
 await import("../support/model_bind.ts");
 
@@ -83,7 +83,7 @@ Deno.test("mesh handle 0 is drawn, with its pose templates and cull sphere", () 
   );
   assertNotEquals(drawn, null, "drawn");
   // deno-lint-ignore no-explicit-any
-  const sphere = (e as any)._aliasGeo.boundingSphere;
+  const sphere = cacheOf(e as any).aliasGeo!.boundingSphere!;
   assertEquals(sphere.radius, 50, "handle 0's cull radius");
   assertEquals(sphere.center.toArray(), [1, 2, 3], "handle 0's cull center");
 });
