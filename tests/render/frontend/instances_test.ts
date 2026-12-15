@@ -10,6 +10,7 @@ import {
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
   INSTANCE_GUN,
+  INSTANCE_HOLEY,
   INSTANCE_MIRROR_ONLY,
   INSTANCE_SHADOW,
   INSTANCE_SKELETAL,
@@ -52,6 +53,7 @@ import {
 import {
   AliasHdr,
   MAliasFrameDesc,
+  MF_HOLEY,
   mod_alias,
   mod_brush,
   mod_ext_invalid,
@@ -379,6 +381,15 @@ Deno.test("r_lerpmove slides a monster's origin, but never the gun's", () =>
       assertEqual(t.origin[0], 10, "the gun doesn't slide");
     },
   ));
+
+Deno.test("an MF_HOLEY model's rows have the holey flag", () =>
+  withCvars([[r_drawentities, 1]], () => {
+    const t = newInstanceTable(2);
+    const holey = ent(aliasModel());
+    holey.model!.flags |= MF_HOLEY;
+    instancesFillEntities(t, frame([holey, ent(aliasModel())]));
+    assertEquals([...t.flags], [INSTANCE_HOLEY, 0]);
+  }));
 
 Deno.test("the shadow flag follows r_shadows and MOD_NOSHADOW, and the gun casts none", () =>
   withCvars([[r_drawentities, 1], [r_shadows, 1], [r_drawviewmodel, 1]], () => {

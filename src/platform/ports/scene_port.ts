@@ -70,6 +70,8 @@ export const INSTANCE_GUN = 8;
  * contract's flags: the backend picks the sprite's material by it.
  */
 export const INSTANCE_DECAL = 16;
+/** Alias: an MF_HOLEY model, whose skin is alpha-tested. */
+export const INSTANCE_HOLEY = 32;
 
 /**
  * The entities a view draws, as parallel columns of MAX_VISEDICTS + 2 rows
@@ -82,7 +84,7 @@ export const INSTANCE_DECAL = 16;
 export interface InstanceTable {
   count: number;
   readonly kind: Uint8Array; // INSTANCE_ALIAS ... INSTANCE_BRUSH
-  readonly flags: Uint8Array; // INSTANCE_VIEWMODEL ... INSTANCE_DECAL
+  readonly flags: Uint8Array; // INSTANCE_VIEWMODEL ... INSTANCE_HOLEY
   /** Stable cache id, from 1, dense and not reused within a map. */
   readonly key: Int32Array;
   readonly label: Int32Array; // cl.entities index, 0 none

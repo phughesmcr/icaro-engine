@@ -12,6 +12,7 @@ import {
   INSTANCE_BRUSH,
   INSTANCE_DECAL,
   INSTANCE_GUN,
+  INSTANCE_HOLEY,
   INSTANCE_MIRROR_ONLY,
   INSTANCE_SHADOW,
   INSTANCE_SKELETAL,
@@ -36,6 +37,7 @@ import {
 } from "../../sim/limits.ts";
 import {
   type AliasHdr,
+  MF_HOLEY,
   mod_alias,
   mod_brush,
   MOD_NOLERP,
@@ -576,6 +578,7 @@ export function instancesWriteAlias(
   aliasSetupTransform(e, time, gun, _lerp);
 
   if (gun) flags |= INSTANCE_GUN;
+  if ((e.model!.flags & MF_HOLEY) !== 0) flags |= INSTANCE_HOLEY;
   // r_shadows; aliasSetupFrame has refreshed MOD_NOSHADOW
   if (
     r_shadows.value !== 0 && (e.model!.flags & MOD_NOSHADOW) === 0 && !gun

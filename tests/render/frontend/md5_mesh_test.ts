@@ -43,7 +43,7 @@ playerSkinsBind(threeResources);
 function skinOf(playernum: number, hdr: any) {
   return rTexture(playerSkinHandle(playernum, hdr, 0));
 }
-const { rAvertexNormals } = await import("../../../src/render/normal_dots.ts");
+const { rAvertexNormals } = await import("../../../src/sim/model/normals.ts");
 const { conSetPrintFunctions } = await import("../../../src/console/print.ts");
 const {
   comAddPack,

@@ -637,7 +637,7 @@ Second, the alias models' light: `frontend/alias_light.ts` `aliasLightFill` ligh
 the alias rows last before each `draw`, after `fxStep`, whose effects may start a
 light. The rows hold it as `shade` (in doubles, for the contract's `light`),
 `shadedots` (-1 for unlit), `shadeVector` and `shadowSpot`, and every row holds its
-entity's `alpha` byte and `frame`.
+entity's `alpha` byte and `frame`. `INSTANCE_HOLEY` stands for the model's `MF_HOLEY`.
 
 ### Where each effect lives
 

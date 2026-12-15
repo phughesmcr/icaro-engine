@@ -28,6 +28,10 @@ const { threeScene } = await import("../../src/render/three_scene.ts");
 const { instancesAddViewModels, instancesNewMap, instancesWriteAlias } =
   await import("../../src/render/frontend/instances.ts");
 const { threeResources } = await import("../../src/render/model_upload.ts");
+const { INSTANCE_HOLEY } = await import(
+  "../../src/platform/ports/scene_port.ts"
+);
+const { rTextureAdd } = await import("../../src/render/texture_handles.ts");
 const { drawCache } = await import("../../src/render/draw_cache.ts");
 const { AliasHdr } = await import("../../src/sim/model/types.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
@@ -175,6 +179,12 @@ Deno.test("R_DrawAliasModel takes the light, and the shadow's floor and slant, f
     t.shadedots[row] = -1;
     gl_rmain.rDrawEntitiesOnList();
     assertEqual(aliasMesh.material.hasLighting, false, "unlit");
+    assertEqual(aliasMesh.material.alphaTest, 0, "an opaque skin");
+
+    t.flags[row] |= INSTANCE_HOLEY;
+    hdr.glTextureNum = [[rTextureAdd(new THREE.Texture())]];
+    gl_rmain.rDrawEntitiesOnList();
+    assertEqual(aliasMesh.material.alphaTest, 0.666, "the row's holey flag");
   } finally {
     glquake.r_shadows.value = oldShadows;
     rState.scene = oldScene;

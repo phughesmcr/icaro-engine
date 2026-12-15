@@ -9,9 +9,9 @@ import type {
   RenderAliasHeader,
   RenderEntity,
 } from "./definitions.ts";
-import { MF_HOLEY } from "../sim/model/types.ts";
 import {
   INSTANCE_GUN,
+  INSTANCE_HOLEY,
   type InstanceTable,
   POSEVERT_MISSING,
 } from "../platform/ports/scene_port.ts";
@@ -32,7 +32,7 @@ import {
   glCreateAliasMaterial,
   glCreateShadowMaterial,
 } from "./materials.ts";
-import { rAvertexNormals } from "./normal_dots.ts";
+import { rAvertexNormals } from "./shared/tables.ts";
 import {
   cl_gun_fovscale,
   cl_gun_x,
@@ -125,13 +125,6 @@ export function glDrawAliasFrame(
 // below 0.666 (QuakeSpasm: glAlphaFunc GL_GREATER 0.666)
 const HOLEY_ALPHATEST = 0.666;
 
-function _skinAlphaTest(entity: RenderEntity | null): number {
-  return entity !== null && entity.model !== null &&
-      (entity.model.flags & MF_HOLEY) !== 0 ?
-    HOLEY_ALPHATEST :
-    0;
-}
-
 // A skin's fullbright mask, or null.
 function _skinFullbright(texture: QuakeTexture | null): QuakeTexture | null {
   if (texture === null || texture._fullbright === undefined) {
@@ -159,7 +152,8 @@ function rGetAliasSkinTexture(
 /**
  * Get or create a cached material for the given alias model skin.
  * Materials are cached per (paliashdr, skin texture, hasLighting) to avoid
- * per-frame material creation and shader compilation.
+ * per-frame material creation and shader compilation. `holey` is the row's
+ * INSTANCE_HOLEY.
  */
 export function rGetAliasMaterial(
   paliashdr: RenderAliasHeader,
@@ -167,6 +161,7 @@ export function rGetAliasMaterial(
   hasLighting: boolean,
   playerSkinTexture: QuakeTexture | null,
   cache: DrawCache,
+  holey = false,
 ): AliasMaterial {
   // Player skin textures are per-entity, not cached on the model
   if (playerSkinTexture != null) {
@@ -227,7 +222,7 @@ export function rGetAliasMaterial(
     material = glCreateAliasMaterial({
       map: texture,
       fullbrightMap: _skinFullbright(texture),
-      alphaTest: _skinAlphaTest(entity),
+      alphaTest: holey ? HOLEY_ALPHATEST : 0,
       hasLighting,
       skinned: paliashdr.md5 != null,
     });
@@ -492,6 +487,7 @@ export function rDrawAliasModel(
     hasLighting,
     playerSkinTexture,
     cache,
+    (t.flags[row] & INSTANCE_HOLEY) !== 0,
   );
   // the front-end writes 1 with r_lerpmodels 0
   const blend = t.blend[row];

@@ -13,6 +13,9 @@ import {
 } from "../../platform/ports/scene_port.ts";
 import { MAX_DLIGHTS, MAX_VISEDICTS } from "../../sim/limits.ts";
 
+/** An .mdl's normals: the backend decodes its poses with them. */
+export { rAvertexNormals } from "../../sim/model/normals.ts";
+
 /** @see WinQuake/gl_rmain.c d_lightstylevalue */
 export const dLightStyleValue = new Int32Array(256);
 
