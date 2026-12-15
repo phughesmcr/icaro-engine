@@ -32,6 +32,7 @@ const { audioDriverInstall } = await import(
 const { cls, cl, clEntities } = await import(
   "../../src/client/session.ts"
 );
+const { setLocalServer } = await import("../../src/host/local_server.ts");
 const { TC_BindClientHost } = await import("../support/client_host_bind.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
@@ -58,7 +59,6 @@ const { clKeepaliveMessage } = await import(
 Deno.test("remote client state changes invalidate map-owned models", () => {
   const brush = modFindName("__test_remote_clear_brush.bsp");
   const alias = modFindName("__test_remote_clear_alias.mdl");
-  const oldActive = sv.active;
   const oldSignon = cls.signon;
   const oldBrushType = brush.type;
   const oldBrushNeedload = brush.needload;
@@ -72,24 +72,14 @@ Deno.test("remote client state changes invalidate map-owned models", () => {
     brush.needload = false;
     alias.type = mod_alias;
     alias.needload = false;
-    sv.active = false;
     cls.signon = 4;
 
     clClearState();
     assertEqual(brush.needload, true, "remote brush invalidation");
     assertEqual(alias.needload, false, "remote alias cache retention");
     assertEqual(cls.signon, 0, "remote host memory clear");
-
-    brush.needload = false;
-    sv.active = true;
-    cls.signon = 3;
-
-    clClearState();
-    assertEqual(brush.needload, false, "local brush cache retention");
-    assertEqual(cls.signon, 3, "local host memory retention");
   } finally {
     unbind();
-    sv.active = oldActive;
     cls.signon = oldSignon;
     brush.type = oldBrushType;
     brush.needload = oldBrushNeedload;
@@ -155,9 +145,17 @@ Deno.test("entities lists an entity with an unknown model index", () => {
 // Ironwail cl_main.c CL_LerpPoint / CL_RelinkEntities. In WinQuake's single
 // loop they still snap to the newest message.
 
+const SINGLE_PLAYER = {
+  active: true,
+  name: "test",
+  maxClients: 1,
+  maxClientsLimit: 16,
+  spawnCount: 1,
+  activeClients: 1,
+};
+
 function withClientState(fn) {
   const old = {
-    active: sv.active,
     interval: hostTiming.hostNetinterval,
     time: cl.time,
     m0: cl.mtime[0],
@@ -170,7 +168,7 @@ function withClientState(fn) {
     cls.timedemo = false;
     fn();
   } finally {
-    sv.active = old.active;
+    setLocalServer(null);
     hostTiming.hostNetinterval = old.interval;
     cl.time = old.time;
     cl.mtime[0] = old.m0;
@@ -180,25 +178,22 @@ function withClientState(fn) {
   }
 }
 
-Deno.test("CL_LerpPoint lerps a local server only under isolation", () => {
+Deno.test("CL_LerpPoint lerps a local server's entities as a remote one's", () => {
   withClientState(() => {
-    sv.active = true;
+    setLocalServer(SINGLE_PLAYER);
     cl.mtime[1] = 1.0;
     cl.mtime[0] = 1.0 + HOST_NETINTERVAL;
 
-    hostTiming.hostNetinterval = 0;
-    cl.time = 1.0 + HOST_NETINTERVAL / 2;
-    assertNear(clLerpPoint(), 1, 1e-4, "single loop frac");
-    assertNear(cl.time, cl.mtime[0], 1e-4, "single loop snaps cl.time");
-
-    hostTiming.hostNetinterval = HOST_NETINTERVAL;
-    cl.time = 1.0 + HOST_NETINTERVAL / 4;
-    assertNear(clLerpPoint(), 0.25, 1e-4, "isolated frac");
-    assertNear(cl.time, 1.0 + HOST_NETINTERVAL / 4, 1e-4, "cl.time kept");
+    for (const interval of [0, HOST_NETINTERVAL]) {
+      hostTiming.hostNetinterval = interval;
+      cl.time = 1.0 + HOST_NETINTERVAL / 4;
+      assertNear(clLerpPoint(), 0.25, 1e-4, "frac");
+      assertNear(cl.time, 1.0 + HOST_NETINTERVAL / 4, 1e-4, "cl.time kept");
+    }
   });
 });
 
-Deno.test("the camera lerps between a local server's ticks under isolation", () => {
+Deno.test("the camera lerps between a local server's ticks", () => {
   if (cvarFindVar("chase_active") === null) {
     cvarRegisterVariable({ name: "chase_active", string: "0", value: 0 });
   }
@@ -228,7 +223,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
   withClientState(() => {
     try {
       clResetPrediction();
-      sv.active = true; // no client prediction: the camera is ent.origin
+      setLocalServer(SINGLE_PLAYER); // no prediction: the camera is ent.origin
       cl.maxclients = 1;
       cl.viewentity = 1;
       cl.playerentity = 1;
@@ -252,13 +247,6 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
       clRelinkEntities();
       assertNear(ent.origin[0], 400, 1e-4, "teleport");
-
-      // WinQuake's single loop: the newest server origin, as before
-      hostTiming.hostNetinterval = 0;
-      message(410);
-      cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
-      clRelinkEntities();
-      assertNear(ent.origin[0], 410, 1e-4, "single loop");
     } finally {
       clResetPrediction();
       cl.maxclients = old.maxclients;
@@ -539,9 +527,9 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
 
     // predicted origin (50) differs from the server's (100)
     clSetServerState([50, 0, 0], zero, true);
-    sv.active = true; // clPredictMove copies the server state, no pmove
+    setLocalServer(SINGLE_PLAYER); // clPredictMove copies, no pmove
     clPredictMove();
-    sv.active = false;
+    setLocalServer(null);
     if (clSimorg[0] !== 50) {
       throw new Error(`cl_simorg: expected 50, got ${clSimorg[0]}`);
     }
