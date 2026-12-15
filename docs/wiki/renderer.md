@@ -186,8 +186,11 @@ when it loaded (its lightmaps are then RGB), else grey.
   stays in memory; the next map that uses the image reads it again. Like the
   8-bit textures, an image keeps the sizes its model loaded with: a map's until
   the next map load, and an alias model's until the page is reloaded, as alias
-  models stay loaded. Skyboxes (Ironwail's cubemap is `TEXPREF_NOPICMIP`),
-  particle pictures (so are Quakespasm-Spiked's) and 2D pictures stay full-size.
+  models stay loaded. Skyboxes, particle pictures and 2D pictures load by other
+  paths and stay full-size. That deviates from the references: `gl_max_size`
+  applies to all three there, and `gl_picmip` to QuakeSpasm's skybox faces
+  (Ironwail's cubemap, Quakespasm-Spiked's particles and 2D pictures are
+  `TEXPREF_NOPICMIP`).
 - `^` colour markup is drawn as written, as in Ironwail.
 - Skyrooms aren't drawn in WebXR.
 - A map's own sky layers aren't replaced by external images.
