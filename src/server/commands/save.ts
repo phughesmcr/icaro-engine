@@ -199,8 +199,9 @@ function hostWriteSave(name: string): boolean {
   return saveStore(name, saveData).stored;
 }
 
-// the server's record of the moment it saved, for the server half
-let autosaveSavedName = "";
+// the moment the autosave slot holds: which game (svs.spawncount, as a loaded
+// save or a restart can reach the same sv.time) and its time
+let autosaveSavedSpawn = 0;
 
 let autosaveSavedTime = -1;
 
@@ -225,7 +226,7 @@ export function hostAutoSaveServer(): "written" | "same" | null {
   if (hostSaveDeadRefusal() !== null) return null;
 
   // visibilitychange and pagehide both fire: don't write the same moment twice
-  if (sv.name === autosaveSavedName && sv.time === autosaveSavedTime) {
+  if (svs.spawncount === autosaveSavedSpawn && sv.time === autosaveSavedTime) {
     return "same";
   }
 
@@ -237,7 +238,7 @@ export function hostAutoSaveServer(): "written" | "same" | null {
     storageGetSetting(SAVE_STORAGE_PREFIX + sv.lastsave) === null
   ) sv.lastsave = AUTOSAVE_SLOT;
 
-  autosaveSavedName = sv.name;
+  autosaveSavedSpawn = svs.spawncount;
   autosaveSavedTime = sv.time;
   return "written";
 }
