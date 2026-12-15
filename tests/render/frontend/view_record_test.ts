@@ -115,3 +115,23 @@ Deno.test("the clock, fog and signon parts write only their fields", () => {
   assertEquals(view.viewsdrawn, 1, "the view's fields stay");
   assertEquals(view.gamma, 2);
 });
+
+Deno.test("a CSQC target's page id finds its page again", async () => {
+  const { d2dCreateTargetImage, d2dGetTexture, d2dReleaseImage } = await import(
+    "../../../src/ui/draw2d.ts"
+  );
+  const image = d2dCreateTargetImage(64, 32, 1, false); // as csqc/target.ts
+  try {
+    const view = newViewRecord();
+    viewRecordFill(view, frame({ viewtarget: image.tex }));
+    assertEquals(view.viewtarget, image.tex.id);
+    assertEquals(
+      d2dGetTexture(view.viewtarget) === image.tex,
+      true,
+      "the backend's lookup (scene_passes.ts rRenderView) gives the page",
+    );
+    assertEquals(d2dGetTexture(-1), null, "the screen: no page");
+  } finally {
+    d2dReleaseImage(image);
+  }
+});
