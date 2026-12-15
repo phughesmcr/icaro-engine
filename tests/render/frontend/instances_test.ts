@@ -66,6 +66,7 @@ import {
   SPR_VP_PARALLEL_UPRIGHT,
 } from "../../../src/sim/model/types.ts";
 import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";
+import { playerSkinsBind } from "../../../src/render/frontend/player_skin.ts";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -270,6 +271,33 @@ Deno.test("an alias row holds the kind, mesh, transform, scale and poses", () =>
     md5.md5 = {} as any;
     instancesFillEntities(t, frame([ent(aliasModel(md5))]));
     assertEqual(t.kind[0], INSTANCE_SKELETAL, "a skeletal header");
+  }));
+
+Deno.test("an alias row's skin is its colormap's player skin handle, -1 for the model's", () =>
+  withCvars([[r_drawentities, 1], [r_shadows, 0]], () => {
+    let next = 500;
+    const made: number[] = [];
+    playerSkinsBind({
+      createTexture: () => (made.push(next), next++),
+      replaceTexture: () => {},
+    } as any);
+    try {
+      const hdr = aliasHeader();
+      hdr.numskins = 1;
+      hdr.skinwidth = 1;
+      hdr.skinheight = 1;
+      hdr.texels = [new Uint8Array(1)];
+      const plain = ent(aliasModel(hdr));
+      const player = ent(aliasModel(hdr));
+      player.colormap = 2;
+      const t = newInstanceTable(4);
+      instancesFillEntities(t, frame([plain, player], { maxclients: 2 }));
+      assertEqual(t.skin[0], -1, "no colormap: the model's skin");
+      assertEquals(made.length, 1);
+      assertEqual(t.skin[1], made[0], "player 2's skin");
+    } finally {
+      playerSkinsBind(null);
+    }
   }));
 
 Deno.test("r_lerpmodels blends from the last pose; 0 writes blend 1", () =>

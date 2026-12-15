@@ -301,7 +301,7 @@ export interface RenderSession {
   warmup(frame: RenderFrame): void;
   whenWarm(callback: () => void): void; // rWarmupWhenReady
   cancelWarmup(): void; // rWarmupCancel
-  /** svc_updatecolors and friends (rTranslatePlayerSkin). */
+  /** svc_updatecolors and friends (playerSkinsTranslate). */
   translatePlayerSkin(playernum: number, colors: number): void;
   loadSkyBox(name: string): void; // skyLoadSkyBox ("sky" command, worldspawn)
   /** The local server for r_showbboxes, or null. */

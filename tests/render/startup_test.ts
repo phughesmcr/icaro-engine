@@ -1,7 +1,7 @@
 // startup.ts: rInit's cvars, player skins and the far clip.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../support/assert.ts";
+import { assertEqual } from "../support/assert.ts";
 import { clState } from "../../src/client/client_state.ts";
 import { rState } from "../../src/render/render_state.ts";
 
@@ -15,14 +15,13 @@ const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 const { rTextureAdd, rTextureDispose } = await import(
   "../../src/render/texture_handles.ts"
 );
-const { mod_alias, mod_sprite } = await import(
+const { mod_sprite } = await import(
   "../../src/sim/model/types.ts"
 );
 const gl_rmisc = await import("../../src/render/startup.ts");
-const gl_playerskin = await import("../../src/render/player_skin.ts");
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_brush = await import("../../src/render/brush_draw.ts");
-const { cl, clStaticEntities, clVisedicts, clEntities } = await import(
+const { cl, clStaticEntities, clVisedicts } = await import(
   "../../src/client/session.ts"
 );
 const { SPR_SINGLE } = await import(
@@ -31,7 +30,6 @@ const { SPR_SINGLE } = await import(
 const { TR_BindClient, clWorld } = await import("../support/render_bind.ts");
 TR_BindClient();
 const glquake = await import("../../src/render/definitions.ts");
-const { d8to24table } = await import("../../src/platform/vid_state.ts");
 const { cmdExecuteString } = await import("../../src/console/cmd.ts");
 const { srcCommand } = await import("../../src/console/cmd_state.ts");
 const { cvarFindVar, cvarSet } = await import(
@@ -463,66 +461,6 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
     "prints the reason",
   );
   assertEqual(lines.join("|").includes("fps"), false, "no timing printed");
-});
-
-Deno.test("player skin translation recolours alias skins and leaves other models alone", () => {
-  const oldScores = cl.scores;
-  const oldModel = clEntities[1].model;
-  const oldSkinNum = clEntities[1].skinnum;
-  const oldPalette = [d8to24table[64], d8to24table[48]];
-
-  try {
-    d8to24table[64] = 0x00030201;
-    d8to24table[48] = 0x00060504;
-    // colors 0x43: shirt range (16..31) to 64.., pants range (96..111) to 48..
-    cl.scores = [{ colors: 0x43 }];
-    clEntities[1].skinnum = 0;
-    clEntities[1].model = {
-      type: mod_alias,
-      cache: {
-        data: {
-          numskins: 1,
-          skinwidth: 2,
-          skinheight: 1,
-          texels: [new Uint8Array([16, 96])],
-        },
-      },
-    };
-
-    gl_playerskin.rTranslatePlayerSkin(0, cl.scores[0].colors);
-    const aliasHdr = clEntities[1].model.cache.data;
-    const skin = gl_playerskin.rGetPlayerSkin(0, aliasHdr, 0);
-    assert(skin !== null, "alias skin translated");
-    assertEqual(
-      Array.from(skin.image.data).join(),
-      "1,2,3,255,4,5,6,255",
-      "translated texels",
-    );
-
-    clEntities[1].model = {
-      type: mod_sprite,
-      cache: {
-        data: {
-          numskins: 1,
-          skinwidth: 2,
-          skinheight: 1,
-          texels: [new Uint8Array([16, 96])],
-        },
-      },
-    };
-    gl_playerskin.rTranslatePlayerSkin(0, cl.scores[0].colors);
-    assertEqual(
-      gl_playerskin.rGetPlayerSkin(0, aliasHdr, 0) !== skin,
-      true,
-      "retranslating drops the slot's old skins",
-    );
-  } finally {
-    d8to24table[64] = oldPalette[0];
-    d8to24table[48] = oldPalette[1];
-    cl.scores = oldScores;
-    clEntities[1].model = oldModel;
-    clEntities[1].skinnum = oldSkinNum;
-  }
 });
 
 Deno.test("gl_doubleeyes keeps the original console spelling", () => {

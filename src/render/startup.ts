@@ -65,8 +65,6 @@ import { rState } from "./render_state.ts";
 import { rBound } from "./bound.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
-// rTranslatePlayerSkin lives in player_skin.ts, which mesh.ts imports
-// without importing this module
 
 // rInitParticleTexture
 //
