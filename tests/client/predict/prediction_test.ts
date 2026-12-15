@@ -87,7 +87,11 @@ import { host_maxfps } from "../../../src/sim/rules_cvars.ts";
 import { host_timescale } from "../../../src/host/frame_cvars.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
-import { key_console, key_game } from "../../../src/platform/key_codes.ts";
+import {
+  key_console,
+  key_game,
+  key_menu,
+} from "../../../src/platform/key_codes.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
@@ -2025,6 +2029,71 @@ Deno.test("single player and a Worker room's host predict their own move; a lock
     }
   } finally {
     hostTiming.hostStepped = false;
+    setLocalServer(null);
+  }
+});
+
+Deno.test("a single-player console or menu stands the prediction still, as it does its server", () => {
+  init();
+  const server = (maxClients, active) => ({
+    active,
+    name: "test",
+    maxClients,
+    maxClientsLimit: 16,
+    spawnCount: 1,
+    activeClients: 1,
+  });
+  const dest = keyState.keyDest;
+  try {
+    for (
+      const [maxClients, active, to, stands] of [
+        [1, true, key_menu, true],
+        [1, true, key_console, true],
+        [1, true, key_game, false],
+        [4, true, key_menu, false], // a room's host: its server runs on
+        [1, false, key_menu, false], // a remote server runs on
+      ]
+    ) {
+      withClient(() => {
+        setLocalServer(server(maxClients, active));
+        keyState.keyDest = key_game;
+        cl.stats[0] = 100; // STAT_HEALTH
+        clSetValidSequence(1);
+        clSetServerState(
+          new Float32Array([0, 0, 24]),
+          new Float32Array(3),
+          true,
+        );
+        const cmd = idleCmd();
+        cmd.msec = 13;
+        cmd.forwardmove = 200;
+        clStoreCommand(cmd, -1);
+        clStoreCommand(cmd, -0.5);
+        clPredictMove();
+        const before = clSimorg.slice();
+        const smooth = clSimsmooth.slice();
+        keyState.keyDest = to;
+        clStoreCommand(cmd, 0);
+        clStoreCommand(cmd, 0.5);
+        // a snapshot of a server that stood still, 4 off the prediction: a
+        // correction the view would take on if the prediction ran
+        clSetServerState(
+          new Float32Array([0, 4, 24]),
+          new Float32Array(3),
+          true,
+        );
+        clPredictMove();
+        const label = `maxclients ${maxClients}, active ${active}, dest ${to}`;
+        if (stands) {
+          assertJson(Array.from(clSimsmooth), Array.from(smooth), label);
+          assertJson(Array.from(clSimorg), Array.from(before), label);
+        } else {
+          assert(clSimorg[0] > before[0], label + ": x " + clSimorg[0]);
+        }
+      });
+    }
+  } finally {
+    keyState.keyDest = dest;
     setLocalServer(null);
   }
 });
