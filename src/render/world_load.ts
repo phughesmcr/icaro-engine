@@ -29,8 +29,9 @@ export function rClearWorld(): void {
 }
 
 /**
- * SceneResources.loadWorld: the world batches of `world`'s surfaces. The
- * backend keeps no reference to `world`: the batches hold their own copies.
+ * SceneResources.loadWorld: the world batches of `world`'s surfaces, with the
+ * liquids, the sky and the inline brush models (rBuildWorldMeshes). The
+ * backend keeps no reference to `world`: those hold their own copies.
  */
 export function rLoadWorld(world: WorldDesc): void {
   rBuildWorldMeshes(world);

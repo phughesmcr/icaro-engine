@@ -272,7 +272,8 @@ export interface SceneResources {
   /**
    * The map's world surfaces, once a map, after its lightmaps are built
    * (frontend/world_desc.ts worldDescBuild). The backend builds its world
-   * batches from them and keeps no reference to `world`.
+   * batches, the liquids' and sky's geometry and the inline brush models'
+   * from them, and keeps no reference to `world`.
    */
   loadWorld(world: WorldDesc): void;
   /**
