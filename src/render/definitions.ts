@@ -63,11 +63,14 @@ export { gl_subdivide_size } from "./frontend/refdef.ts";
 /**
  * A texture the renderer built, behind a handle of core's (texture_handles.ts
  * rTexture). _fullbright is its fullbright layer, which the handle names
- * too; _cutout marks a fence texture world_meshes.ts alpha-tests.
+ * too; _cutout marks a fence texture world_meshes.ts alpha-tests; _external
+ * marks one an external image replaces, from when it is asked for
+ * (model_upload.ts glLoadExternalTexture), which world_arrays.ts leaves out.
  */
 export type QuakeTexture = THREE.Texture & {
   _fullbright?: QuakeTexture | null;
   _cutout?: boolean;
+  _external?: boolean;
 };
 
 /** A texture built here, as the renderer's QuakeTexture. */

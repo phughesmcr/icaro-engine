@@ -66,6 +66,27 @@ function add(t, material) {
   );
 }
 
+Deno.test("WorldArrays: a texture with an external image, and its animation, is in no array", () => {
+  arrays.worldarraysReset();
+  const plain = makeTexture("plain", 16, 16, 1);
+  const replaced = makeTexture("replaced", 16, 16, 2);
+  rTexture(replaced.glTexture)._external = true; // not here yet
+  const frames = makeAnim("x", 16, 16, [3, 4, 5]);
+  rTexture(frames[1].glTexture)._external = true;
+  // the last map's, kept: the image is in place, in an array's size
+  const arrived = makeTexture("arrived", 16, 16, 6);
+  rTexture(arrived.glTexture)._external = true;
+
+  const ref = add(plain, 0);
+  assertEqual(add(replaced, 1), null, "a batch of its own");
+  assertEqual(add(frames[0], 2), null, "one replaced frame takes the cycle");
+  assertEqual(add(arrived, 3), null, "before and after the image alike");
+  arrays.worldarraysBuild();
+  assertEqual(ref.cls.layers.length, 1, "the others keep the array");
+  assertEqual(ref.cls.diffuseArray.image.depth, 1, "with no layer spare");
+  arrays.worldarraysReset();
+});
+
 Deno.test("WorldArrays: textures of one size share an array, one layer each", () => {
   arrays.worldarraysReset();
   const a = makeTexture("a", 8, 8, 10);
