@@ -439,6 +439,53 @@ Deno.test("autosave: no on declines and map consumes", async () => {
   await headlessWaitSignon();
 });
 
+Deno.test("sv_autoload 1: the Worker asks on the page; yes loads, no restarts", async () => {
+  /** The server's time, its last save and whether it asked (svAutoLoad) */
+  const server = () =>
+    onServer(async (load) => {
+      const { sv } = await load("src/server/state.ts");
+      return { time: sv.time, lastsave: sv.lastsave };
+    });
+  const autoload = (value) =>
+    onServer(async (load, v) => {
+      (await load("src/console/cvar.ts")).cvarSetValue("sv_autoload", v);
+    }, value);
+  await autoload(1);
+  try {
+    for (const yes of [true, false]) {
+      await startMap();
+      await cbufRun("save s11_autoload");
+      await served();
+      const saved = (await server()).time;
+      await frames(60);
+      await onServer(async (load) => {
+        (await load("src/server/state.ts")).svs.clients[0].edict.v.health = 0;
+      });
+      const spawnCount = localServer().spawnCount;
+      await cbufRun("restart");
+      await framesUntil(() => keyModalActive(), 500, "no prompt");
+      await frames(10);
+      assert(localServer().spawnCount === spawnCount, "did not wait");
+      const key = (yes ? "y" : "n").charCodeAt(0);
+      keyEvent(key, true);
+      keyEvent(key, false);
+      await framesUntilSpawn(spawnCount);
+      await headlessWaitSignon();
+      const after = await server();
+      if (yes) {
+        assert(Math.abs(after.time - saved) < 0.5, "yes: not the save's time");
+        assert(after.lastsave !== "", "yes: lastsave lost");
+      } else {
+        assert(after.time < saved, "no: not a fresh level: " + after.time);
+        assert(after.lastsave === "", "no: lastsave kept");
+      }
+    }
+  } finally {
+    await autoload(2);
+    localStorage.removeItem("quake_save_s11_autoload");
+  }
+});
+
 Deno.test("autosave: without the server's Worker there is no offer", async () => {
   await cbufRun("disconnect");
   await framesUntil(() => !localServer().active, 500, "server still active");

@@ -11,7 +11,6 @@ import {
   cmdExecuteString,
 } from "../../console/cmd.ts";
 import { ca_connected, clientHostState } from "../client_port.ts";
-import { keyModalActive } from "../../console/keys/keys.ts";
 import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
 import { localServerForward, localServerLink } from "../local_server.ts";
 import {
@@ -19,8 +18,8 @@ import {
   srcCommand,
 } from "../../console/cmd_state.ts";
 import { keyState } from "../../console/keys/key_state.ts";
-import { gameClientState } from "../game_client.ts";
 import { hostCmdDeps, hostServerCmds } from "./deps.ts";
+import { hostAskLoadLastSave } from "../ask_load.ts";
 import {
   hostDedicated,
   hostDemoPlayback,
@@ -135,15 +134,6 @@ export function hostMapF(ctx: CmdExecutionContext) {
 
     cmdExecuteString("connect local", srcCommand);
   }
-}
-
-/** svAutoLoad's prompt, on the game client's screen. */
-function hostAskLoadLastSave(answer: (yes: boolean) => void): boolean {
-  const client = gameClientState.client;
-  if (client === null) return false;
-  // the dead player's progs can queue restart again while we ask
-  if (!keyModalActive()) client.modalMessage("Load last save? (y/n)", answer);
-  return true;
 }
 
 /** @see WinQuake/host_cmd.c Host_Changelevel_f */
