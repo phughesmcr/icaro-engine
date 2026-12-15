@@ -76,11 +76,18 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
 
 ## Open issues
 
-- Only a flagship Android phone has been tried (Galaxy S25 Ultra): no low or
-  mid-range phone, and no iOS device. (unchecked)
-- Not tried on a phone: installing and a second launch, how vibration feels,
-  reconnect, context loss, shader warm-up, quality presets, battery, or heat
-  over more than five minutes. Sound and the touch menus work on the S25 Ultra
+- Two phones have been tried: a Galaxy S25 Ultra, and an iPhone 11 in Safari,
+  which holds 60 Hz on both renderers
+  ([browser-check-2026-12-15-iphone](../archive/browser-check-2026-12-15-iphone.md)).
+  Low-end Android phones aren't a target.
+- On the iPhone, WebGPU lost for good after the first 10 s still stops the game
+  until the player reloads the page: seen twice, 17 s and 80 s into play.
+  Earlier losses reload once by themselves (10 of 134 loads, all recovered).
+- Sound works on the iPhone. Not tried there: the silent switch, the Home Screen
+  app, fullscreen, a phone call, memory and multiplayer. (unchecked)
+- Not tried on any phone: installing and a second launch, how vibration feels,
+  reconnect, shader warm-up, quality presets, battery, or heat over more than
+  five minutes. Sound and the touch menus work on the S25 Ultra
   ([browser-check-2026-12-11](../archive/browser-check-2026-12-11.md)). (unchecked)
 - Tier 3 items 18 to 21 and 24 were checked only in emulation. (unchecked)
 - Reconnect to a lobby room, a real change of network and an iOS freeze haven't
@@ -88,8 +95,8 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
 - On some tablets a button still clips the weapon column of the modern HUD.
   (unchecked)
 - Platform facts to confirm on devices: WebTransport on iOS, fullscreen and
-  orientation lock on iPhone, context loss on iOS, and QUIC migration from
-  Wi-Fi to cellular. (unchecked)
+  orientation lock on iPhone, and QUIC migration from Wi-Fi to cellular.
+  (unchecked)
 - WebXR has never run on a headset. (unchecked)
 - WebXR sets no foveation or framebuffer scale.
 
