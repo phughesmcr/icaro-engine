@@ -1,5 +1,6 @@
 import {
   assert,
+  assertEqual,
   assertRejects,
   assertThrows,
 } from "../../../../tests/support/assert.ts";
@@ -28,6 +29,9 @@ const client = await import("../../../../src/client/session.ts");
 const engine_defs = await import("../../../../src/sim/entity_types.ts");
 const client_host = await import("../../../../src/host/client_port.ts");
 const agent = await import("../../agent/api.ts");
+const agent_clock = await import("../../agent/clock.ts");
+const { agentStore } = await import("../../agent/types.ts");
+const local_server = await import("../../../../src/host/local_server.ts");
 import { gameClientState } from "../../../../src/host/game_client.ts";
 import { quakeAgent } from "../../../../src/games/quake/agent_game.ts";
 // The entity kinds are the game's. This file binds no host, so install
@@ -189,6 +193,29 @@ Deno.test("agent: lockstep pins the frame cvars without saving them, detach rest
 
     globalThis.localStorage = saved_storage;
   }
+});
+
+Deno.test("agent: a lockstep tic with the server's Worker unlinked says to open the page with ?agent", async () => {
+  // a page without ?agent: the Worker link is the page's, not the agent's
+  const view = { active: true };
+  local_server.setLocalServerLink(view, { command() {} });
+  const tics = agentStore.tics;
+  try {
+    let message = "";
+    await agent_clock.agentTic().catch((e) => message = e.message);
+    assertEqual(message, agent_clock.AGENT_UNLINKED_WORKER, "the error");
+    assert(message.includes("?agent=lockstep"), "names the fix");
+    assertEqual(agentStore.tics, tics, "no tic ran");
+    // no game on the Worker yet: nothing stands still
+    view.active = false;
+    await agent_clock.agentTic();
+    assertEqual(agentStore.tics, tics + 1, "a tic ran");
+  } finally {
+    local_server.setLocalServerLink(null, null);
+  }
+  // a remote server, or one in this thread: no Worker to wait for
+  await agent_clock.agentTic();
+  assertEqual(agentStore.tics, tics + 2, "the remote path ran");
 });
 
 Deno.test("agent: commands that load a map are recognised", () => {

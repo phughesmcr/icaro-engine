@@ -19,6 +19,10 @@ import { cvarFindVar } from "../../../src/console/cvar.ts";
 import { type Cvar } from "../../../src/console/cvar_registry.ts";
 import { inSetAgentDriven } from "../../../src/platform/ports/input_port.ts";
 import { hostFrame, hostFrameStep } from "../../../src/host/frame.ts";
+import {
+  localServer,
+  localServerLink,
+} from "../../../src/host/local_server.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
 import { scrState } from "../../../src/ui/screen_state.ts";
@@ -189,13 +193,30 @@ export function agentReady(): boolean {
     cl.worldmodel !== null;
 }
 
+// A page links its server's Worker to the agent only under ?agent
+// (apps/web/src/engine_start.ts). Without the link a tic can't wait for the
+// Worker's reply: the game stands still, and after SW_HUNG_S of tics the page
+// stops the Worker as hung. A remote server, or one in this thread, has no
+// Worker to wait for.
+export const AGENT_UNLINKED_WORKER =
+  "lockstep needs the page opened with ?agent=lockstep or ?agent=realtime: " +
+  "without it a step can't wait for the server's Worker. " +
+  'attach("realtime") runs the game again.';
+function agentCheckUnlinkedWorker(): void {
+  if (localServerLink() !== null && localServer().active) {
+    throw new Error(AGENT_UNLINKED_WORKER);
+  }
+}
+
 // One lockstep tic. The extra microsecond keeps the frame above
 // _Host_FilterTime's host_maxfps gate; host_framerate makes the game time
 // exactly one tic regardless.
 export async function agentTic(): Promise<void> {
   const server = agentServerWorker();
-  if (server === null) hostFrame(AGENT_TIC + 1e-6);
-  else {
+  if (server === null) {
+    agentCheckUnlinkedWorker();
+    hostFrame(AGENT_TIC + 1e-6);
+  } else {
     await hostFrameStep(AGENT_TIC + 1e-6, server.step);
     await agentTruthRefresh();
   }

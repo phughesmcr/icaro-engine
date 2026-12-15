@@ -8,6 +8,12 @@ server with LibreQuake. Both scripts run under Deno. Playwright and Vite are
 The developer tools' browser sessions (`tools/dev/browser_backend.js`,
 `tools/dev/README.md`) are built on this folder's `lib.js` too.
 
+A script of your own on `lib.js` that steps the game in lockstep
+(`icaro.attach("lockstep")`, `icaro.step`, `icaro.goto`) opens the page with
+`?agent=realtime`. A page opened with `?agent=lockstep` starts frozen, so
+`loadMap`'s wait for frames never ends. Without `?agent` the agent has no link to the server's
+Worker, and a lockstep step throws rather than stand the game still.
+
 Setup, once:
 
 ```bash
