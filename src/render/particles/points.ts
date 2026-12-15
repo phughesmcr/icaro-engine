@@ -16,7 +16,7 @@ import {
 import type { ParticleNodeMaterial } from "../materials.ts";
 import { srgbToLinearValue } from "../../sim/mathlib.ts";
 import { partInitParticles, partState } from "../../fx/particles.ts";
-import { rSceneSizeParticles, threeScene } from "../scene_tables.ts";
+import { rSceneSizeParticles, threeTables } from "../scene_tables.ts";
 import type { ParticlePools } from "../../platform/ports/scene_port.ts";
 
 /**
@@ -210,7 +210,7 @@ export function rMarkParticleUpload(
 function rEnsureParticleMesh(): void {
   if (pointsMesh === null) {
     positionAttribute = new THREE.InstancedBufferAttribute(
-      threeScene.tables.particles.position,
+      threeTables.particles.position,
       3,
     );
     colorAttribute = new THREE.InstancedBufferAttribute(colorArray, 3);

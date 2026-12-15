@@ -515,7 +515,7 @@ Deno.test("rRenderBrushPoly uploads a dynamic light; a stain uploads the style p
     gl_lightmap.rBlendLightmaps();
     assertEqual(style.version > styleVersion, true, "style plane uploaded");
     assertEqual(dlight.version, dlightVersion, "dlight plane left alone");
-    const changes = gl_scene_tables.threeScene.tables.lightmaps;
+    const changes = gl_scene_tables.threeTables.lightmaps;
     assertEqual(changes.dirty[i], 0, "the upload empties the page's change");
   } finally {
     cl.modelPrecache[1] = oldModel;

@@ -46,7 +46,7 @@ export { clFrame, clWorld };
 const { rBound } = await import("../../src/render/bound.ts");
 const { rState } = await import("../../src/render/render_state.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
-const { threeScene } = await import("../../src/render/scene_tables.ts");
+const { threeScene } = await import("../../src/render/three_scene.ts");
 const { rStepParticles, pscriptStepParticles } = await import(
   "../../src/fx/particles.ts"
 );

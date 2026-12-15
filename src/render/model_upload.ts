@@ -59,6 +59,7 @@ import {
 } from "./texture_handles.ts";
 import { rCreateAliasMesh, rMeshDispose } from "./mesh_handles.ts";
 import { glSkelCreateMesh } from "./skeleton_draw.ts";
+import { rClearWorld, rLoadWorld } from "./world_load.ts";
 import {
   uploadOwn,
   uploadSpriteRGBA,
@@ -594,10 +595,11 @@ function palettedFrom(desc: PalettedDesc): QuakeTexture {
 }
 
 /**
- * The three.js backend's SceneResources (scene_tables.ts threeScene.resources).
+ * The three.js backend's SceneResources (three_scene.ts threeScene.resources).
  * The uploader below loads its paletted and sprite textures through it
  * (frontend/model_upload.ts, which gives the handles to the model being
- * loaded); its alias hooks give a header its mesh (mesh_handles.ts).
+ * loaded); its alias hooks give a header its mesh (mesh_handles.ts). The world
+ * loads and clears through world_load.ts.
  */
 export const threeResources: SceneResources = {
   createTexture: (desc) => rTextureAdd(textureFrom(desc)),
@@ -614,6 +616,8 @@ export const threeResources: SceneResources = {
   createAliasMesh: (desc) =>
     desc.kind === "mdl" ? rCreateAliasMesh(desc) : glSkelCreateMesh(desc),
   disposeMesh: rMeshDispose,
+  loadWorld: rLoadWorld,
+  clearWorld: rClearWorld,
 };
 
 /**

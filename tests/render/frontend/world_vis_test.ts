@@ -12,7 +12,7 @@ const gl_rmain = await import("../../../src/render/scene_passes.ts");
 const { frustum, modelorg } = await import(
   "../../../src/render/frontend/view_frustum.ts"
 );
-const { threeScene } = await import("../../../src/render/scene_tables.ts");
+const { threeScene } = await import("../../../src/render/three_scene.ts");
 const { worldChains } = await import(
   "../../../src/render/frontend/world_vis.ts"
 );

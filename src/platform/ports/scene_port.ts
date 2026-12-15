@@ -199,11 +199,11 @@ export const WORLD_SURF_UNDERWATER = 4;
 
 /**
  * The world model's surfaces, written by the front-end at map load
- * (frontend/world_desc.ts); the backend builds its world batches from them
- * (world_meshes.ts rBuildWorldMeshes). Surface k is the world model's surface
- * k, so the indices match surfaceVisible. Stage 6 PR 3c, second part: the
- * solid surfaces' vertices. The liquids, the sky, the materials, the external
- * brush models and SceneResources.loadWorld come in the next part.
+ * (frontend/world_desc.ts) and given to SceneResources.loadWorld, from which
+ * the backend builds its world batches. Surface k is the world model's
+ * surface k, so the indices match surfaceVisible. Stage 6 PR 3c: the solid
+ * surfaces' vertices. The liquids, the sky, the materials and the external
+ * brush models come in later parts.
  */
 export interface WorldDesc {
   readonly numVerts: number; // triangle list
@@ -230,8 +230,8 @@ export interface WorldDesc {
 /**
  * Textures and alias meshes by handle (stage 6 PR 2). Creating and disposing
  * may allocate; drawing doesn't. An alias model's mesh is made from the
- * front-end's streams (createAliasMesh); the world and the sky come in later
- * PRs.
+ * front-end's streams (createAliasMesh), the world's batches from a WorldDesc
+ * (loadWorld).
  */
 export interface SceneResources {
   createTexture(desc: TextureDesc): number;
@@ -259,6 +259,18 @@ export interface SceneResources {
   createAliasMesh(desc: AliasMeshDesc): number;
   /** Frees an alias mesh; its handle then names nothing. */
   disposeMesh(handle: number): void;
+  /**
+   * The map's world surfaces, once a map, after its lightmaps are built
+   * (frontend/world_desc.ts worldDescBuild). The backend builds its world
+   * batches from them and keeps no reference to `world`.
+   */
+  loadWorld(world: WorldDesc): void;
+  /**
+   * Frees what the last map built for its world: the world batches, the
+   * liquids and sky, and the brush entities' meshes. Before the next map's
+   * lightmaps.
+   */
+  clearWorld(): void;
 }
 
 export interface Scene {
