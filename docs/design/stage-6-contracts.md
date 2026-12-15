@@ -283,7 +283,13 @@ world's rows, a file after another, so row k is still world surface k, and
 are in no leaf. They get the same shared geometry, and their polygons go too.
 An instance's `firstSurface` is its model's row (`worldDescFirstRow`), -1 for
 a model precached after the load, which still merges its polygons per entity.
-`material`, the pages and the planes come in the rest of 3c.
+Eighth part: `material` numbers the textures the rows name, first named first
+(one a `Texture`, so the groups and their order are today's), and
+`materialTexture` holds each one's base handle. The world, water and brush
+builds group by it and read the handle from it; they still read a material's
+animation frames from its texture (`worldDescMaterial`) until the view's
+`materialTexture` and `materialAlternate` carry them. Those, the pages and the
+planes come in the rest of 3c.
 
 ### Tables written each view
 
