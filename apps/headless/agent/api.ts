@@ -72,7 +72,6 @@ export {
 export {
   agentEventsSince,
   agentObserve,
-  agentStateHash,
   agentStateHashNow,
   agentStep,
 } from "./observe.ts";

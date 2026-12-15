@@ -46,7 +46,6 @@ import {
   agentUIText,
 } from "./text.ts";
 import { agentMap, agentMapText } from "./ascii_map.ts";
-import { agentHashState } from "./state_hash.ts";
 import { MAP_DEFAULT_SIZE } from "./limits.ts";
 
 // OBSERVATIONS
@@ -251,17 +250,12 @@ export function agentObserve(
   return s;
 }
 /**
- * The state hash of this realm's server (state_hash.ts) with this client's
- * stats. A client's server is in its Worker: agentStateHashNow. Two runs from the same seed and actions give the same hash.
- * '' without a local server.
+ * The state hash of the server's Worker (its probe runs state_hash.ts there)
+ * with this client's stats. Two runs from the same seed and actions give the
+ * same hash. '' without a local server.
  */
-export function agentStateHash(): string {
-  return agentHashState(cl.stats);
-}
-
-/** agentStateHash, wherever the server runs */
 export async function agentStateHashNow(): Promise<string> {
   const worker = agentServerWorker();
-  if (worker === null) return agentStateHash();
+  if (worker === null) return "";
   return await worker.probe("stateHash", cl.stats.slice()) as string;
 }

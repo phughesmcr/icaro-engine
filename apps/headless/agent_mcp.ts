@@ -38,7 +38,7 @@
 // (sysSetRandomSeed) and replaces the clock with a virtual one that
 // advances one tic per frame (sysSetClockOverride). The same seed, map,
 // skill and calls then give the same state: every result ends with the tic
-// count and a hash of the server's state (agentStateHash) to compare.
+// count and a hash of the server's state (agentStateHashNow) to compare.
 //
 // The engine prints to console.log, and stdout belongs to the protocol, so
 // the stdio entry point sends console output to stderr before it loads the

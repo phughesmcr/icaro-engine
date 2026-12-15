@@ -76,6 +76,16 @@ It loads each root's imports, calls its compose and prints what the port and
 hook records then hold. It doesn't see state outside them, such as the net
 transports or the renderer.
 
+## Separate realms
+
+Stage 4 of the [migration plan](../design/structure-migration-plan.md) is done:
+single player's server runs in a Worker, as a hosted room's does, and there is
+no in-thread server. The page and the headless host load no `server/` file
+(`apps/web/tests/page_graph_test.js`), and `client/`, `ui/`, `fx/`, `render/` and
+`host/` may not import it (`tools/layer_graph.js`). The games' server modules
+import it; only the Worker and the room server load them. See
+[stage 4](../design/stage-4-separate-realms.md), whose PRs this follows.
+
 ## Split modules
 
 Stage 3 of the [migration plan](../design/structure-migration-plan.md) split the
