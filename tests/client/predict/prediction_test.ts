@@ -645,7 +645,7 @@ Deno.test("a program's #347 runs pmove's own arm for walk and fly, NetQuake's fo
     const cmd = idleCmd();
     cmd.msec = 20;
     for (const [movetype, nq] of [[3, false], [5, false], [8, true]]) {
-      clRunPlayerPhysics(from, to, cmd, movetype, false);
+      clRunPlayerPhysics(from, to, cmd, movetype, false, null);
       assertEqual(pmove.nqphysics, nq, "movetype " + movetype);
     }
   });
@@ -1428,7 +1428,7 @@ Deno.test("QW prediction keeps jump held as pmove leaves it, so a jump held whil
       cmd.buttons = 2;
       const to = new PlayerState();
       // on the test world's floor, as prediction runs it (walk is 3)
-      clRunPlayerPhysics(from, to, cmd, 3, false);
+      clRunPlayerPhysics(from, to, cmd, 3, false, null);
       if (landed && to.velocity[2] > 0) rose = true;
       if (to.onground) landed = true;
       from = to;
@@ -1452,7 +1452,7 @@ Deno.test("QW prediction carries the teleporter lock it counted down", () => {
     cmd.msec = 20;
     cmd.forwardmove = -400;
     const to = new PlayerState();
-    clRunPlayerPhysics(from, to, cmd, 3, false);
+    clRunPlayerPhysics(from, to, cmd, 3, false, null);
     assertEqual(to.velocity[0], 0, "locked");
     assert(
       Math.abs(to.teleporttime - 0.03) < 1e-6,

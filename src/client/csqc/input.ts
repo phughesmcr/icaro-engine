@@ -29,6 +29,7 @@ import {
 } from "../../vm/opcodes.ts";
 import { edFindGlobal } from "../../vm/edict.ts";
 import {
+  type Edict,
   prGlobalFloat,
   prGlobalInt,
   prGlobalVector,
@@ -51,19 +52,24 @@ import {
   clGetIncomingSequence,
   clGetOutgoingSequence,
   clRunPlayerPhysics,
+  movevars,
   PlayerState,
   pmove,
 } from "../predict/prediction.ts";
 import {
   BUTTON_JUMP,
+  type PlayerMove,
   PM_MOVETYPE_FLY,
   PM_MOVETYPE_NOCLIP,
   PM_MOVETYPE_WALK,
   PMF_JUMP_HELD,
   PMF_LADDER,
+  pmGetOnGround,
   pmGetOnLadder,
   type PmUsercmd,
 } from "../../sim/pmove/pmove.ts";
+import { pmAddWorldPhysents } from "../../sim/pmove/physents.ts";
+import { csqcWorld } from "./entities.ts";
 
 /** The slots a frame is kept in (prediction.ts UPDATE_BACKUP) */
 const FRAMES = 64;
@@ -299,21 +305,56 @@ const _cmd: PmUsercmd = {
   buttons: 0,
 };
 
+// #347's entity and step, for addProgramPhysents
+let _self: Edict | null = null;
+let _frametime = 0;
+const _absmin = new Float32Array(3);
+const _absmax = new Float32Array(3);
+
+/**
+ * Adds the program's solid entities near #347's to its step, numbered
+ * negative (the server's are positive, prediction.ts clSetSolidEntities).
+ * @see Quakespasm-Spiked Quake/world.c World_AddEntsToPmove
+ */
+function addProgramPhysents(state: PlayerMove): void {
+  const e = _self!;
+  const o = e.v.origin;
+  for (let i = 0; i < 3; i++) {
+    _absmin[i] = o[i] + e.v.mins[i];
+    _absmax[i] = o[i] + e.v.maxs[i];
+  }
+  pmAddWorldPhysents(
+    state,
+    csqcWorld,
+    e,
+    _absmin,
+    _absmax,
+    _frametime,
+    movevars.maxvelocity,
+    0, // the program has no players' edicts
+    -1,
+  );
+}
+
 /**
  * runstandardplayerphysics #347: (entity) runs one move of the client's
  * player physics, the `input_*` move, on the entity's origin and velocity,
  * and puts the result back as Quakespasm-Spiked does: the ground flag and
  * `groundentity`, the water jump in `teleport_time` (0 without one), and the
- * jump held and the ladder in `.pmove_flags`.
+ * jump held and the ladder in `.pmove_flags`. The program's own solid
+ * entities are in the way, as are the server's (physents.ts
+ * pmAddWorldPhysents); one it stands on is its `groundentity`, a server's is
+ * world.
  *
  * It is the server's #347 (pmove's own for `WALK`, Quakespasm-Spiked's
  * `PM_FLY` for `FLY`) or the physics the client predicts with (NetQuake's for
  * `NOCLIP`), so a program's prediction matches the server's. Deviations from
  * Quakespasm-Spiked's `PF_both_pmove`: the hull is the standard player's
- * whatever the entity's box, the program's own entities aren't in the way
- * (so `groundentity` is always world, as for QSS's server entities), and
- * nothing is touched, nor is the entity linked again (the program
- * moves it with `setorigin`).
+ * whatever the entity's box; the program's entities go in after the
+ * server's, not before, so a full list drops the program's first; the box
+ * searched is around the entity's origin, not its last link; and nothing is
+ * touched, nor is the entity linked again (the program moves it with
+ * `setorigin`).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cs_pmove
  */
 function pfRunstandardplayerphysics(): void {
@@ -385,14 +426,24 @@ function pfRunstandardplayerphysics(): void {
   // nothing to run, or no length to run it for
   if (!(c.msec > 0)) return;
 
-  clRunPlayerPhysics(from, _to, c, movetype, dead);
+  _self = ed;
+  _frametime = c.msec * 0.001;
+  try {
+    clRunPlayerPhysics(from, _to, c, movetype, dead, addProgramPhysents);
+  } finally {
+    _self = null;
+  }
 
   vectorCopy(_to.origin, v.origin);
   vectorCopy(_to.velocity, v.velocity);
   v.flags = _to.onground ? flags | FL_ONGROUND : flags & ~FL_ONGROUND;
-  // QSS's server entities have no CSQC edict: the ground is world. Left as
-  // it was in the air
-  if (_to.onground) v.groundentity = 0;
+  // a program's entity by its number; the server's have no CSQC edict, so
+  // they are world, as QSS's (info < 0 there). Left as it was in the air
+  const ground = pmGetOnGround(pmove);
+  if (ground !== -1) {
+    const info = pmove.physents[ground].info;
+    v.groundentity = info < 0 ? -info : 0;
+  }
   v.teleport_time = _to.waterjumptime > 0 ?
     prGlobalStruct().time + _to.waterjumptime :
     0;

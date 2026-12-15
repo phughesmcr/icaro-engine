@@ -416,13 +416,19 @@ its own builder, after QW's `AddLinksToPmove`:
   100 ms, so `sv_maxvelocity` 2000 covers 200. A higher `sv_maxvelocity` must
   grow the box by `speed * step`.
 - **Which:** the client must see the same set, so both use one predicate,
-  that of `svSetStateSolid` (`entity_delta.ts:217`): `SOLID_BSP`, `SOLID_BBOX` or
-  `SOLID_SLIDEBOX`, `size[0] !== 0`, not owned by the player, not the player's
-  owner, never the player. Brush models with no player hull are skipped as
+  `physentSolid` (`sim/pmove/physents.ts`), which `svSetStateSolid` sends:
+  `SOLID_BSP`, `SOLID_BBOX` or `SOLID_SLIDEBOX`, `size[0] !== 0`, not owned by
+  the player, not the player's owner, never the player. Brush models with no player hull are skipped as
   `clSetSolidEntities` skips them. A negative `skin` is the physent's
   contents. Dead players are skipped, as the client skips `PF_DEAD`.
 - **Order and cap:** brush entities before boxes; `MAX_PHYSENTS` 128. `info`
   is the edict number.
+- **One build:** the walk is `pmAddWorldPhysents` (`sim/pmove/physents.ts`),
+  on a `World`. The server runs it on `sv.world`; CSQC's #347 runs it on the
+  program's own world after the packet's solids, with `info` as minus the
+  edict number, so a program's entity is never taken for a server mover and
+  one it stands on is its `groundentity` (QSS `World_AddEntsToPmove`, which
+  negates the server's instead).
 - **Cost:** one area-node walk and a box test per nearby edict, into
   preallocated physents, with no allocation. Today's walk step already walks
   the area nodes once per trace. The PR measures it (`tools/bench` server
@@ -759,9 +765,9 @@ is [below](#depends-on-stage-4).
    only #347 lands where the pmove step does (`player_test.ts`). The solid
    touches of a step are kept before its link, as a trigger's touch may run
    #347 on another edict. The client builtin's write-back of `teleport_time`,
-   `groundentity` and the ladder followed in a PR of its own. Left for later:
-   one physent build for both (QSS's `World_AddEntsToPmove`), which puts the
-   program's own solids in the client's way.
+   `groundentity` and the ladder followed in a PR of its own, then one
+   physent build for both (QSS's `World_AddEntsToPmove`), which puts the
+   program's own solids in the client builtin's way.
 8. **Move the demo readers to `client/demo/`** (mechanical: a move only, while
    no other PR touches `src/`). Same test outcomes, count and bench checksums.
    The three readers are built in `demo/readers.ts`'s `clDemoReaders`, which
