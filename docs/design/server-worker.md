@@ -215,6 +215,11 @@ export don't change), printing an error if the browser's quota refuses it.
 save imported or deleted after the Worker started loads as the page sees it;
 the Worker's own map serves only `restart`'s `sv_autoload`.
 
+Known gap: the Worker has no screen to ask on, so `sv_autoload 1` loads the
+last save without the "Load last save? (y/n)" prompt. Restoring it takes a
+message pair between the Worker and the page. Until stage 4 PR 11 the in-thread
+server (`?serverworker=0`) still asked.
+
 The autosave on `pagehide` (`hostAutoSave`) can't finish inside the event any
 more: the page posts `autosave` and the Worker answers `autosaved` within a
 few milliseconds, which `visibilitychange` (hidden) allows but `pagehide` may

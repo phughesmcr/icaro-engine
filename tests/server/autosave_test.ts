@@ -474,7 +474,9 @@ Deno.test("sv_autosave: a full storage gives up the autosave for another save", 
   }
 });
 
-// --- sv_autoload 1's prompt, on a screen of the server's realm ---
+// --- sv_autoload 1's ask callback (svAutoLoad), with a fake screen ---
+// No realm has both a server and a screen: the server's Worker has no screen
+// and loads without asking (docs/design/server-worker.md, Storage)
 
 /** Runs fn with a screen to ask on; answer is the pending prompt's */
 function withScreen(fn) {
