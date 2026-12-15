@@ -71,7 +71,9 @@ Deno.test({
     Deno.env.set("FAKE_ROOM_PLAYERS_FILE", playersFile);
     RoomManager_SetConfig({ denoPath: fake });
     const silence = console.log;
-    console.log = () => {};
+    // kept, not shown: a room's exit handler prints its line
+    const printed = [];
+    console.log = (line) => printed.push(String(line));
     try {
       await Deno.writeTextFile(playersFile, "2");
       const pending = RoomManager_CreateRoom({
@@ -127,7 +129,13 @@ Deno.test({
       });
       assert(b !== null, "b !== null");
       assert(b.port !== a.port, "b.port");
-      await new Promise((r) => setTimeout(r, 600));
+      // the old process's status promise resolves, and its handler frees the
+      // port, in the step that prints this
+      await waitFor(
+        () => printed.some((l) => l.startsWith("Room TEST01 process exited")),
+        5000,
+        "the old room's exit",
+      );
       assert(
         RoomManager_GetRoom("TEST01") !== null,
         "new room survives old exit handler",
