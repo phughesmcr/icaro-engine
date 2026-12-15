@@ -16,6 +16,7 @@ const {
   packetSequence,
 } = await import("../../../tests/support/webtransport_test_env.ts");
 const {
+  captureJoinLog,
   netQsocket,
   netFraming,
   netState,
@@ -405,6 +406,7 @@ Deno.test("oversized reliable frames drop the client explicitly", async () => {
       2000,
       "disconnect on oversized frame",
     );
+    assertEqual(sock.lostReason, "oversized message", "reason for the log");
   } finally {
     await teardown();
   }
@@ -715,6 +717,111 @@ Deno.test("the server ack covers datagrams as well as the reliable stream", asyn
       packetAck(await client.frames.read()),
       2,
       "ack after a stale datagram",
+    );
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("the room server's log says why each join was refused or dropped", async () => {
+  const teardown = setupServer({
+    maxclients: 1,
+    config: {
+      maxSessionsPerIp: 1,
+      handshakeTimeoutMs: 100,
+      pendingAcceptTimeoutMs: 100,
+    },
+  });
+  const ended = () =>
+    waitFor(
+      () => server.WT_GetSessionStatsForTest().live === 0,
+      2000,
+      "session end",
+    );
+  // Each step has an address of its own, and every session is over by its end
+  let n = 0;
+  const lines = async (expected, fn) => {
+    const ip = "10.3.0." + ++n;
+    const log = await captureJoinLog(async () => {
+      await fn(ip);
+      await ended();
+    });
+    assertEqual(
+      log.join("|").replaceAll(/10\.3\.0\.\d+:\d+/g, "ADDR"),
+      expected,
+      "log",
+    );
+  };
+  const opened = async (ip, options) => {
+    const { pair, accepted } = openSession(ip, options);
+    const client = await rawClient(pair, { hello: false });
+    return { pair, accepted, writer: client.writer };
+  };
+
+  try {
+    await lines(
+      "Join refused: ADDR: the first message isn't a handshake",
+      async (ip) => {
+        const { accepted, writer } = await opened(ip);
+        await writer.write(frame(new Uint8Array([1, 2, 3])));
+        await accepted;
+      },
+    );
+    await lines(
+      "Join refused: ADDR: wrong protocol version (client 1, server " +
+        netFraming.WT_PROTOCOL_VERSION + ")",
+      async (ip) => {
+        const { accepted, writer } = await opened(ip);
+        const hello = netFraming.wtBuildHelloFrame();
+        hello[hello.length - 1] = 1;
+        await writer.write(hello);
+        await accepted;
+      },
+    );
+    await lines(
+      "Join refused: ADDR: no handshake before the timeout",
+      async (ip) => await openSession(ip).accepted,
+    );
+    await lines(
+      "Join dropped: ADDR: closed before the handshake",
+      async (ip) => {
+        const { accepted, writer } = await opened(ip);
+        await writer.close();
+        await accepted;
+      },
+    );
+    await lines(
+      "Join dropped: ADDR: the server never took the connection",
+      async (ip) => {
+        assertEqual(
+          (await connectRaw(ip)).reply.status,
+          netFraming.WT_HANDSHAKE_ACCEPT,
+          "accepted",
+        );
+      },
+    );
+    await lines(
+      "Join dropped: ADDR: closed before the server took the connection",
+      async (ip) => {
+        const { pair } = await connectRaw(ip);
+        pair.client.close();
+      },
+    );
+    await lines(
+      "Join refused: too many connections from one address (1 open)|" +
+        "Join refused: ADDR: server is full",
+      async (ip) => {
+        const first = await connectRaw(ip);
+        const [sock] = svCheckForNewClients();
+        await openSession(ip).accepted;
+        await connectRaw("10.3.0.200");
+
+        // The engine's line for a player lost while signing on takes this
+        first.pair.client.close();
+        await waitFor(() => server.WT_QGetMessage(sock) === -1, 1000, "dead");
+        assertEqual(sock.lostReason, "the connection closed", "lost reason");
+        server.WT_Close(sock);
+      },
     );
   } finally {
     await teardown();

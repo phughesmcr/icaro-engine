@@ -589,6 +589,43 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   quiet allowlist (`__ICARO_QUIET_LOGS`), and the lobby relays what they print,
   except status lines.
 
+### Refused joins in the log
+
+The room server and the lobby write one line for each join that fails before
+the player is in the game (`src/platform/join_log.ts`, which the quiet
+allowlist doesn't filter). A room's lines reach the lobby's log as
+`[Room <id>] ...`.
+
+```text
+Join refused: 198.51.100.3:52026: wrong protocol version (client 1, server 3)
+Join refused: 198.51.100.4:52031: server is full
+Join refused: too many connections from one address (8 open)
+Join dropped: 198.51.100.6:52029: the connection closed
+Join dropped: 198.51.100.9:52033: the client disconnected (player "Ranger")
+Join refused (280 more not logged): 198.51.100.2:52025: the first message isn't a handshake
+```
+
+- `Join refused`: the server turned the client down: a full server, another
+  protocol version, a first message that isn't a handshake, no handshake within
+  10 seconds, too many connections (from one address, or still handshaking), no
+  WebTransport datagrams, a failed QUIC connection (among them a browser that
+  doesn't accept the certificate), or an HTTP request that isn't a WebSocket
+  upgrade. In the lobby: no such room, a full room, or too many connections.
+- `Join dropped`: the client left or was lost first, up to the moment it enters
+  the level. A player whose browser fails to load the level or its files shows
+  up here as `the client disconnected` or `the connection closed`: the client
+  doesn't tell the server why. A player lost while changing levels does too.
+- `Download refused`: the client asked for a client program (`csprogs.dat`)
+  other than the server's. `Lobby request failed`: a lobby connection that sent
+  no usable request.
+- Each reason is logged at most 10 times a minute, and `Connection from` and
+  `Connection closed:` 60 times each. The next line of the same kind says how
+  many were left out.
+- Names and error messages are cut to 120 characters, with anything but
+  printable ASCII shown as `?`. A refusal has the client's address only when
+  the log already shows it (`Connection from`, or the lobby's own lines).
+- There is no password, so no line for a wrong one.
+
 ### Files
 
 **Live server:**
@@ -605,6 +642,8 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `../lobby/lobby_rtc.ts` — The lobby side of rooms hosted in browsers: room table,
   joins, WebRTC signal relay and their limits. Pure, so `../lobby/worker/`
   runs it too
+- `../../src/platform/join_log.ts` — The log's lines about connections and refused
+  joins, with their limits
 - `session_slots.ts` — Per-IP and total connection caps for the lobby and the
   game drivers
 - `room_config.ts` — Room-config checks (max players, map and host names, game

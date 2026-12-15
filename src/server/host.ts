@@ -111,7 +111,7 @@ export function svShutdownServer(
   // drop all active clients
   for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
     if (clients[i] != null && clients[i].active) {
-      svDropClient(clients[i], crash);
+      svDropClient(clients[i], crash, "the server shut down");
     }
   }
 

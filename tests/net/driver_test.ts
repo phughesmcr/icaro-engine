@@ -34,6 +34,11 @@ Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", ()
     const dead = socket(70);
     assertEqual(netGetMessage(dead), -1, "70 s");
     assertEqual(dead.lost, true, "lost");
+    assertEqual(
+      dead.lostReason,
+      "timed out, nothing came for net_messagetimeout",
+      "reason for the server's log",
+    );
   } finally {
     restoreSockets();
     net.netDrivers[FAKE_DRIVER] = savedDriver;

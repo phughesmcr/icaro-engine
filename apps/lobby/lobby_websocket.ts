@@ -4,6 +4,7 @@
 // listener on 127.0.0.1. lobby_server.ts starts it with -wsport.
 
 import { sysPrintf } from "../../src/platform/sys.ts";
+import { joinLog, joinLogConnection } from "../../src/platform/join_log.ts";
 import { WS_ClientAddress } from "../../src/platform/deno/client_address.ts";
 import {
   WS_CHANNEL_UNRELIABLE,
@@ -164,7 +165,7 @@ export function serveLobbySocket(
     sid = null;
   };
   const timer = setTimeout(() => {
-    sysPrintf("Message read error from %s: Message read timeout\n", address);
+    joinLog("Lobby request failed", address, "no message before the timeout");
     finish();
     try {
       socket.close(1000);
@@ -182,10 +183,7 @@ export function serveLobbySocket(
   const onRtcMessage = async (event: MessageEvent) => {
     const msg = decodeLobbyFrame(event.data);
     if (msg === null) {
-      sysPrintf(
-        "Message read error from %s: malformed lobby frame\n",
-        address,
-      );
+      joinLog("Lobby request failed", address, "malformed lobby frame");
       endRtc();
       try {
         socket.close(1002);
@@ -203,10 +201,7 @@ export function serveLobbySocket(
     clearTimeout(timer);
     const msg = decodeLobbyFrame(event.data);
     if (msg === null) {
-      sysPrintf(
-        "Message read error from %s: malformed lobby frame\n",
-        address,
-      );
+      joinLog("Lobby request failed", address, "malformed lobby frame");
       finish();
       try {
         socket.close(1002);
@@ -216,7 +211,7 @@ export function serveLobbySocket(
 
     if (isRtcRequest(msg.type, msg.data)) {
       if (rtcLobby.canOpen(ip) === false) {
-        sysPrintf("Rejecting lobby session from %s: too many open\n", address);
+        joinLog("Join refused", address, "too many browser-room sessions");
         socket.send(
           encodeFrame(
             LOBBY_ERROR,
@@ -241,11 +236,25 @@ export function serveLobbySocket(
           msg.data,
           Date.now(),
         );
+        for (const frame of frames ?? []) {
+          if (
+            msg.type === LOBBY_JOIN && frame.to === sid &&
+            frame.type === LOBBY_ERROR
+          ) {
+            joinLog(
+              "Join refused",
+              "",
+              "browser-hosted room",
+              new TextDecoder().decode(frame.data),
+            );
+          }
+        }
         sendRtcFrames(frames ?? []);
       } catch (error) {
-        sysPrintf(
-          "Session error from %s: %s\n",
+        joinLog(
+          "Lobby request failed",
           address,
+          "session error",
           (error as Error).message,
         );
       }
@@ -270,9 +279,10 @@ export function serveLobbySocket(
         socket.send(encodeFrame(reply.type, reply.data));
       }
     } catch (error) {
-      sysPrintf(
-        "Session error from %s: %s\n",
+      joinLog(
+        "Lobby request failed",
         address,
+        "session error",
         (error as Error).message,
       );
     }
@@ -317,11 +327,12 @@ function rejectGameSocket(
 function reserveProxy(ip: string, address: string): (() => void) | null {
   const release = proxySlots.reserve(ip);
   if (release === null) {
-    sysPrintf(
-      "Rejecting room connection from %s: too many connections (%d total, %d from this IP)\n",
+    joinLog(
+      "Join refused",
       address,
-      proxySlots.total(),
-      proxySlots.countFor(ip),
+      "too many room connections",
+      proxySlots.total() + " total, " + proxySlots.countFor(ip) +
+        " from this IP",
     );
   }
   return release;
@@ -343,6 +354,7 @@ export function proxyGameSocket(
   client.binaryType = "arraybuffer";
   const queued: ArrayBuffer[] = [];
   let closed = false;
+  let opened = false;
   let upstream: WebSocket | null = null;
 
   const closeBoth = () => {
@@ -366,16 +378,17 @@ export function proxyGameSocket(
   };
 
   const connectTimer = setTimeout(() => {
-    sysPrintf("Room connection for %s timed out\n", address);
+    joinLog("Join dropped", address, "connecting to the room timed out");
     closeBoth();
   }, WS_PROXY_CONNECT_TIMEOUT_MS);
 
   try {
     upstream = openUpstream(upstreamUrl);
   } catch (error) {
-    sysPrintf(
-      "Room connection for %s failed: %s\n",
+    joinLog(
+      "Join dropped",
       address,
+      "connecting to the room failed",
       (error as Error).message,
     );
     closeBoth();
@@ -386,6 +399,9 @@ export function proxyGameSocket(
 
   client.onmessage = (event) => {
     if (!(event.data instanceof ArrayBuffer)) {
+      if (opened === false) {
+        joinLog("Join dropped", address, "the first message isn't a handshake");
+      }
       closeBoth();
       return;
     }
@@ -397,11 +413,19 @@ export function proxyGameSocket(
     ) {
       queued.push(event.data);
     } else {
+      if (opened === false) {
+        joinLog(
+          "Join dropped",
+          address,
+          "too many messages before the room answered",
+        );
+      }
       closeBoth();
     }
   };
 
   room.onopen = () => {
+    opened = true;
     clearTimeout(connectTimer);
     for (const data of queued) room.send(data);
     queued.length = 0;
@@ -433,10 +457,20 @@ export function proxyGameSocket(
     client.send(data);
   };
 
-  client.onclose = closeBoth;
-  client.onerror = closeBoth;
-  room.onclose = closeBoth;
-  room.onerror = closeBoth;
+  // Once the room is connected, it logs why a join failed
+  const endBeforeOpen = (reason: string) => () => {
+    if (opened === false && closed === false) {
+      joinLog("Join dropped", address, reason);
+    }
+    closeBoth();
+  };
+  const clientEnd = endBeforeOpen("closed before the room answered");
+  client.onclose = clientEnd;
+  client.onerror = clientEnd;
+  // A room turns a connection down by refusing the upgrade
+  const roomEnd = endBeforeOpen("the room refused the connection");
+  room.onclose = roomEnd;
+  room.onerror = roomEnd;
 }
 
 /**
@@ -476,8 +510,14 @@ export function handleLobbyHttpRequest(
     let upgraded;
     try {
       upgraded = Deno.upgradeWebSocket(req);
-    } catch {
+    } catch (error) {
       release();
+      joinLog(
+        "Join refused",
+        "",
+        "WebSocket upgrade failed",
+        (error as Error).message,
+      );
       return new Response("Bad Request\n", { status: 400 });
     }
     serveLobbySocket(upgraded.socket, ip, address, release);
@@ -491,8 +531,14 @@ export function handleLobbyHttpRequest(
   let upgraded;
   try {
     upgraded = Deno.upgradeWebSocket(req);
-  } catch {
+  } catch (error) {
     release();
+    joinLog(
+      "Join refused",
+      "",
+      "WebSocket upgrade failed",
+      (error as Error).message,
+    );
     return new Response("Bad Request\n", { status: 400 });
   }
 
@@ -500,22 +546,17 @@ export function handleLobbyHttpRequest(
     RoomManager_GetRoom(route.roomId) :
     null;
   if (room === null) {
-    sysPrintf(
-      "Room connection %s from %s: room not found\n",
-      JSON.stringify(route.roomId),
-      address,
-    );
+    joinLog("Join refused", address, "room not found", route.roomId);
     rejectGameSocket(
       upgraded.socket,
       "Room not found. The game may have ended.",
       release,
     );
   } else {
-    sysPrintf(
-      "Room connection %s from %s: port %d\n",
-      room.id,
+    joinLogConnection(
+      "Room connection from",
       address,
-      room.port,
+      ": room " + room.id + ", port " + room.port,
     );
     // The room trusts ?ip= because only the lobby reaches its listener
     proxyGameSocket(

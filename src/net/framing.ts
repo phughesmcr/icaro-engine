@@ -32,6 +32,8 @@ export interface QSocket {
   disconnected: boolean;
   /** web-only: netGetMessage/netSend* saw the connection die */
   lost: boolean;
+  /** web-only: why it died, as fixed text for the server's log, or "" */
+  lostReason: string;
   canSend: boolean;
   driver: number;
   /** the driver's own connection state (C: void *driverdata) */

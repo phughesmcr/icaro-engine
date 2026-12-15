@@ -2,6 +2,7 @@
 // Dropping a client, and what is kept for a level change.
 
 import { sysPrintf } from "../platform/sys.ts";
+import { joinLog } from "../platform/join_log.ts";
 import {
   msgWriteByte,
   msgWriteChar,
@@ -40,12 +41,27 @@ const _sendReconnectMsg = {
   cursize: 0,
 };
 
+/** joinLog's detail for client: the name it has sent, or "" before that. */
+export function svPlayerDetail(client: Client): string {
+  return client.name === "" || client.name === "unconnected" ?
+    "" :
+    'player "' + client.name + '"';
+}
+
 /**
  * Called when the player is getting totally kicked off the host
  * if (crash = true), don't bother sending signoffs
+ *
+ * reason (not in C) is fixed text for the log, which says why a client that
+ * isn't in the game yet was dropped. Left out, it is why its connection was
+ * lost.
  * @see WinQuake/host.c SV_DropClient
  */
-export function svDropClient(client: Client, crash: boolean): void {
+export function svDropClient(
+  client: Client,
+  crash: boolean,
+  reason = "",
+): void {
   // Get the client index for notifications
   const clientnum = svs.clients.indexOf(client);
 
@@ -72,7 +88,21 @@ export function svDropClient(client: Client, crash: boolean): void {
   // WinQuake host.c SV_DropClient: Sys_Printf, not the game console. C has it
   // in the !crash block with ClientDisconnect, which the port also runs for a
   // crash, so a server's log names every dropped client
-  sysPrintf("Client %s removed\n", client.name);
+  const sock = client.netconnection;
+  if (client.spawned || sock === null) {
+    sysPrintf("Client %s removed\n", client.name);
+  } else {
+    joinLog(
+      "Join dropped",
+      sock.address,
+      reason !== "" ?
+        reason :
+        sock.lostReason !== "" ?
+        sock.lostReason :
+        "connection lost",
+      svPlayerDetail(client),
+    );
+  }
 
   // break the net connection
   if (client.netconnection != null) {
