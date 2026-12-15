@@ -44,6 +44,7 @@ import {
   MOVETYPE_NONE,
   MOVETYPE_WALK,
 } from "../../../src/sim/edict_constants.ts";
+import { SOLID_BBOX, SOLID_NOT } from "../../../src/sim/limits.ts";
 import {
   ev_float,
   ev_vector,
@@ -74,6 +75,8 @@ await headlessMap(GD_BASE_MAPS.hub);
 
 // builtin numbers, as the program binds them
 const N = {
+  setorigin: 2,
+  setsize: 4,
   spawn: 14,
   setcursormode: 343,
   getinputstate: 345,
@@ -463,4 +466,67 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
     program.setInput([0, 0, 0], 0, [0, 0, 0], 0.05);
     run();
     assertEqual(flags() & 2, 0, "off it");
+  }));
+
+Deno.test("runstandardplayerphysics moves against the program's own solids and stands on them", () =>
+  withProgram((program) => {
+    const start = Float32Array.from(clEntities[cl.viewentity].origin);
+    const spawned = bi(N.spawn).i;
+    const ed = inVM(() => {
+      const e = clQcvm.edictTable.edicts[spawned];
+      e.v.movetype = MOVETYPE_WALK;
+      e.v.origin.set(start);
+      e.v.velocity.fill(0);
+      e.v.flags = 0;
+      return e;
+    });
+    const run = () => bi(N.runstandardplayerphysics, { i: ed.index });
+    // a box of the program's, linked into its world
+    const box = (origin, mins, maxs) => {
+      const i = bi(N.spawn).i;
+      inVM(() => clQcvm.edictTable.edicts[i].v.solid = SOLID_BBOX);
+      bi(N.setsize, { i }, { v: mins }, { v: maxs });
+      bi(N.setorigin, { i }, { v: origin });
+      return inVM(() => clQcvm.edictTable.edicts[i]);
+    };
+    const unlink = (e) => {
+      inVM(() => e.v.solid = SOLID_NOT);
+      bi(N.setorigin, { i: e.index }, { v: e.v.origin });
+    };
+    program.setInput([0, 0, 0], 0, [0, 0, 0], 0.05);
+    for (let i = 0; i < 200; i++) run();
+    assert(((ed.v.flags | 0) & FL_ONGROUND) !== 0, "on the world");
+    assertEqual(ed.v.groundentity, 0, "world");
+    const feet = ed.v.origin[2] - 24;
+    const [x, y] = [ed.v.origin[0], ed.v.origin[1]];
+
+    // a step of 16 under the entity, which falls onto it
+    const step = box([x, y, feet], [-32, -32, 0], [32, 32, 16]);
+    assert(step.v.size[0] !== 0, "the box is sized");
+    ed.v.origin[2] = feet + 24 + 40;
+    for (let i = 0; i < 100; i++) run();
+    assert(((ed.v.flags | 0) & FL_ONGROUND) !== 0, "on the step");
+    assertEqual(ed.v.groundentity, step.index, "the program's own");
+    assert(
+      Math.abs(ed.v.origin[2] - (feet + 16 + 24)) < 0.1,
+      "stood on its top: " + (ed.v.origin[2] - feet),
+    );
+    unlink(step);
+    for (let i = 0; i < 100; i++) run();
+    assertEqual(ed.v.groundentity, 0, "world again");
+
+    // a wall 40 ahead stops a walk into it, searched for around the origin,
+    // not the last link (the program moves it with setorigin, or not at all)
+    bi(N.setorigin, { i: ed.index }, { v: [x + 2048, y, feet + 24] });
+    ed.v.origin.set([x, y, feet + 24]);
+    ed.v.velocity.fill(0);
+    const wall = box([x + 40, y, feet], [-8, -64, 0], [8, 64, 128]);
+    program.setInput([320, 0, 0], 0, [0, 0, 0], 0.05);
+    for (let i = 0; i < 20; i++) run();
+    const stop = ed.v.origin[0] - x;
+    assert(stop > 0 && stop <= 40 - 8 - 16 + 0.1, "stopped at it: " + stop);
+    // and without it the same walk goes further
+    unlink(wall);
+    for (let i = 0; i < 20; i++) run();
+    assert(ed.v.origin[0] - x > stop + 1, "the wall stopped it");
   }));

@@ -26,7 +26,7 @@ import {
   pmPlayerMove,
   pmUnroundOrigin,
 } from "../../sim/pmove/pmove.ts";
-import type { PmUsercmd } from "../../sim/pmove/pmove.ts";
+import type { PlayerMove, PmUsercmd } from "../../sim/pmove/pmove.ts";
 import { nqDropPunchAngle } from "../../sim/nq_move.ts";
 import { moveSteps } from "../../sim/pmove/move_steps.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
@@ -1634,8 +1634,9 @@ export function clPredictUsercmd(
 
 /**
  * Runs one move of player physics for a program's entity, the way prediction
- * runs the view player's: on the world and the solid brush entities of the
- * last packet, whatever state the entity has. The movetype is pmove's
+ * runs the view player's: on the world and the solid entities of the last
+ * packet, whatever state the entity has, then the physents `addPhysents`
+ * adds (the program's own solids, csqc/input.ts). The movetype is pmove's
  * (PM_MOVETYPE_*); dead entities don't jump or swim up.
  *
  * Deviation: the hull is the standard player's, as in prediction. Quakespasm-
@@ -1649,10 +1650,13 @@ export function clRunPlayerPhysics(
   cmd: PmUsercmd,
   movetype: number,
   dead: boolean,
+  addPhysents: ((state: PlayerMove) => void) | null,
 ): void {
   const oldphysent = pmove.numphysent;
   const oldmovetype = _clPredmovetype;
   clSetPhysentsWorld();
+  // after the packet's, so the movers' physents keep their places
+  if (addPhysents !== null) addPhysents(pmove);
   _clPredmovetype = movetype;
   _clProgramMove = true;
   try {

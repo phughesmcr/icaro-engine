@@ -10,12 +10,7 @@ import {
   msgWriteCoord,
   msgWriteShort,
 } from "../net/msg_write.ts";
-import {
-  MAX_EDICTS,
-  SOLID_BBOX,
-  SOLID_BSP,
-  SOLID_SLIDEBOX,
-} from "../sim/limits.ts";
+import { MAX_EDICTS } from "../sim/limits.ts";
 import { type EntityState } from "../sim/entity_types.ts";
 import {
   MAX_PACKET_ENTITIES,
@@ -40,14 +35,14 @@ import {
   PE_UPDATE_BACKUP,
   PE_UPDATE_MASK,
   PS_BOX,
-  PS_BSP,
   PS_NOLERP,
   svc_deltapacketentities,
   svc_packetentities,
 } from "../net/protocol/protocol_defs.ts";
 import { Client } from "./state.ts";
 import { MOVETYPE_STEP } from "../sim/edict_constants.ts";
-import { type Edict, prEdictNum, prEdictToProg } from "../vm/progs.ts";
+import { type Edict, prEdictNum } from "../vm/progs.ts";
+import { physentSolid } from "../sim/pmove/physents.ts";
 
 /**
  * Writes part of a packetentities message.
@@ -202,26 +197,6 @@ function svSameBox(a: EntityState, b: EntityState): boolean {
 }
 
 /**
- * How clent's pmove collides with ent: PS_BSP, PS_BOX, or 0 for not at all.
- * The one test for the solid sent to clent's prediction (svSetStateSolid)
- * and the server's own physents (physents.ts svBuildPhysents), so both
- * sides move against the same set.
- * @see QW/server/sv_user.c AddLinksToPmove
- */
-export function svPhysentSolid(ent: Edict, clent: Edict): number {
-  const s = ent.v.solid;
-  if (
-    (s === SOLID_BSP || s === SOLID_BBOX || s === SOLID_SLIDEBOX) &&
-    ent.v.size[0] !== 0 && // points never interact
-    ent.v.owner !== prEdictToProg(clent) && // don't clip against own missiles
-    !(clent.v.owner !== 0 && clent.v.owner === prEdictToProg(ent)) // or owner
-  ) {
-    return s === SOLID_BSP ? PS_BSP : PS_BOX;
-  }
-  return 0;
-}
-
-/**
  * Fills in the PS_* byte and box that client-side prediction collides with.
  * Not in QuakeWorld, whose CL_SetSolidEntities guesses from the model (QW
  * never sets U_SOLID). Uses v.solid, never the model: corpses keep their
@@ -239,7 +214,7 @@ export function svSetStateSolid(
   ent: Edict,
   clent: Edict,
 ): void {
-  let solid = svPhysentSolid(ent, clent);
+  let solid = physentSolid(ent, clent);
 
   if (solid === PS_BOX) {
     for (let i = 0; i < 3; i++) {
