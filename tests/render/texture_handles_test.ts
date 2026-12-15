@@ -33,9 +33,10 @@ await import("../../src/render/world_surfaces.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const { rGetAliasMaterial } = await import("../../src/render/mesh.ts");
 const { DrawCache } = await import("../../src/render/draw_cache.ts");
-const { rUpdateAnimatedMaterial } = await import(
+const { rSetAnimatedMaterialDiffuse } = await import(
   "../../src/render/surface_anim.ts"
 );
+const { drawBrush } = await import("../support/brush_draw.ts");
 const sky = await import("../../src/render/sky_chain.ts");
 const { modelState } = await import("../../src/sim/model/model_state.ts");
 const { Entity } = await import("../../src/sim/entity_types.ts");
@@ -43,7 +44,6 @@ const { Texture } = await import("../../src/sim/model/types.ts");
 const { TR_BindClient, TR_FillView } = await import(
   "../support/render_bind.ts"
 );
-const { rDrawBrushModel } = await import("../../src/render/brush_draw.ts");
 const { drawCache } = await import("../../src/render/draw_cache.ts");
 const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 /** The render key record scene_passes.ts draws a brush entity with. */
@@ -80,11 +80,9 @@ Deno.test("handle 0 is a texture to the alias, brush and sky readers", () => {
   assertEquals(material.map, skin, "alias skin");
 
   // surface_anim.ts: a world or brush texture
-  const wall = new Texture();
-  wall.glTexture = 0;
   const world = { map: null, needsUpdate: false };
   // deno-lint-ignore no-explicit-any
-  assertEquals(rUpdateAnimatedMaterial(world as any, wall, 0), true);
+  assertEquals(rSetAnimatedMaterialDiffuse(world as any, rTexture(0)), true);
   assertEquals(world.map, skin, "brush texture");
 
   // sky_chain.ts: both sky layers
@@ -258,9 +256,10 @@ Deno.test("a brush entity draws a texture at handle 0", () => {
   // a missing texture draws the checkerboard, whose handle may be 0
   withBrushMap(["wall"], (mod) => {
     for (const t of mod.textures!) if (t !== null) t.glTexture = 0;
+    glBuildLightmaps(); // reads the textures' handles
     const e = new Entity();
     e.model = mod;
-    rDrawBrushModel(e, brushCache(e));
+    drawBrush(e, brushCache(e));
     const maps = brushMaps(e);
     assertNotEquals(maps.length, 0, "surfaces drawn");
     for (const map of maps) assertEquals(map, skin, "handle 0's texture");
@@ -274,18 +273,19 @@ Deno.test("a brush entity's animation reaches a frame at handle 0", () => {
       if (t === null) continue;
       t.glTexture = t.name === "+0wall" ? rTextureAdd(first) : 0;
     }
+    glBuildLightmaps(); // reads the textures' handles
     const e = new Entity();
     e.model = mod;
     cl.time = 0; // frame +0 (rReadFrameClock reads the view record's time)
     TR_FillView();
-    rDrawBrushModel(e, brushCache(e));
+    drawBrush(e, brushCache(e));
     const maps = brushMaps(e);
     assertNotEquals(maps.length, 0, "surfaces drawn");
     for (const map of maps) assertEquals(map, first, "frame +0");
 
     cl.time = 0.2; // frame +1 (two tenths a frame), swapped in place
     TR_FillView();
-    rDrawBrushModel(e, brushCache(e));
+    drawBrush(e, brushCache(e));
     for (const map of brushMaps(e)) {
       assertEquals(map, skin, "frame +1, handle 0");
     }

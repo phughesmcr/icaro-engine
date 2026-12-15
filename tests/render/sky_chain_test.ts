@@ -1,12 +1,13 @@
 // The sky pass's geometry (src/render/sky_chain.ts): what rBuildWorldSky
-// builds at load from the world descriptor is what emitSkyPolysQuake builds
-// from the polygons on a surface's first draw.
+// builds at load from the world descriptor is EmitSkyPolys's
+// triangles of the polygons.
 
 import { assertEquals } from "@std/assert";
 import { VERTEXSIZE } from "../../src/sim/model/types.ts";
-import type { Model, MSurface } from "../../src/sim/model/types.ts";
+import type { Model } from "../../src/sim/model/types.ts";
 import { SURF_DRAWSKY } from "../../src/sim/model/types.ts";
 import { worldDescBuild } from "../../src/render/frontend/world_desc.ts";
+import { skyPolyTriangles } from "../support/gl_polys.ts";
 
 await import("../../src/render/world_surfaces.ts");
 const sky = await import("../../src/render/sky_chain.ts");
@@ -28,24 +29,11 @@ function skySurface(polys: any) {
   };
 }
 
-/** geometry's triangles as a flat list of positions, indexed or not. */
-// deno-lint-ignore no-explicit-any
-function triangles(geometry: any): number[] {
-  const pos = geometry.attributes.position.array;
-  const index = geometry.index;
-  if (index === null) return Array.from(pos);
-  const out: number[] = [];
-  for (const i of index.array) {
-    out.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-  }
-  return out;
-}
-
-Deno.test("a world sky's geometry from the WorldDesc has the triangles of its first draw", () => {
+Deno.test("a world sky's geometry from the WorldDesc has its polygons' triangles", () => {
   const made = () => [
     skySurface({ ...poly(5, 0), next: poly(3, 40) }),
     skySurface(poly(4, 90)),
-    skySurface(poly(4, 120)), // in no leaf: a brush model's, drawn as before
+    skySurface(poly(4, 120)), // in no leaf: a brush model's, its entities' to draw
     { ...skySurface(poly(4, 150)), flags: 0 }, // a wall, in the world batches
   ];
   const surfaces = made();
@@ -62,15 +50,15 @@ Deno.test("a world sky's geometry from the WorldDesc has the triangles of its fi
   } as unknown as Model;
   sky.rBuildWorldSky(worldDescBuild(worldmodel));
 
-  const fresh = made() as unknown as MSurface[];
+  const fresh = made();
   for (let k = 0; k < 2; k++) {
     // deno-lint-ignore no-explicit-any
     const built = sky.worldSky[k] as any;
     for (const layer of [0, 1]) {
       const cache = layer === 0 ? built._skyGeoCache : built._skyGeoCache2;
-      const want = triangles(sky.emitSkyPolysQuake(fresh[k], layer));
+      const want = skyPolyTriangles(fresh[k]);
       assertEquals(
-        triangles(cache.geometry),
+        Array.from(cache.geometry.attributes.position.array),
         want,
         `surface ${k} layer ${layer}`,
       );
@@ -79,9 +67,9 @@ Deno.test("a world sky's geometry from the WorldDesc has the triangles of its fi
     assertEquals(
       built._skyGeoCache.geometry !== built._skyGeoCache2.geometry,
       true,
-      "a geometry each layer, as emitSkyPolysQuake makes",
+      "a geometry each layer",
     );
   }
-  assertEquals(sky.worldSky[2], undefined, "in no leaf: built when drawn");
+  assertEquals(sky.worldSky[2], undefined, "in no leaf: its entities' to draw");
   assertEquals(sky.worldSky[3], undefined, "not a sky");
 });

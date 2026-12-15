@@ -11,6 +11,12 @@ const { drawCache } = await import("../../src/render/draw_cache.ts");
 const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 /** The render key record scene_passes.ts draws a brush entity with. */
 const brushCache = (e) => drawCache(instanceKey(e));
+const { drawBrush, fillMaterials, loadBrushModels } = await import(
+  "../support/brush_draw.ts"
+);
+const { textureAnimation, textureAnimationTenths } = await import(
+  "../../src/render/frontend/texture_anim.ts"
+);
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const { BLOCK_BYTES, BLOCK_HEIGHT, BLOCK_WIDTH, LM_DLIGHT } = await import(
   "../../src/platform/ports/scene_port.ts"
@@ -23,7 +29,7 @@ const { worldMarkLeaves } = await import(
 );
 const mod_stain = await import("../../src/fx/stain.ts");
 const gl_surf_anim = await import("../../src/render/surface_anim.ts");
-const gl_surf_polys = await import("../../src/render/surface_polys.ts");
+const gl_polys = await import("../support/gl_polys.ts");
 const gl_water = await import("../../src/render/water.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 const { worldDescBuild } = await import(
@@ -52,10 +58,18 @@ const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, entScaleEncode } = await import(
 const { clFrame, clWorld, TR_BindClient, TR_FillView } = await import(
   "../support/render_bind.ts"
 );
-const { rTextureAdd } = await import(
+const { rTexture, rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
 TR_BindClient();
+
+/** The texture a world surface of `base` shows at the record's time. */
+const textureAt = (base, frame) =>
+  textureAnimation(
+    base,
+    frame,
+    textureAnimationTenths(gl_scene_tables.threeTables.view.time),
+  );
 
 function makeFrame(name, animMin, animMax, diffuse) {
   return {
@@ -108,29 +122,21 @@ Deno.test("cached world materials advance animated textures", () => {
     cl.time = 0.11;
     TR_FillView();
     assertEqual(
-      gl_surf_anim.rTextureAnimation(primary0, 0),
+      textureAt(primary0, 0),
       primary1,
       "primary animation frame",
     );
     assertEqual(
-      gl_surf_anim.rTextureAnimation(primary0, 1),
+      textureAt(primary0, 1),
       alternate1,
       "alternate animation frame",
     );
 
     assertEqual(
-      gl_surf_anim.rTextureAnimationFrame(primary0, 1),
-      alternate1,
-      "alternate frame on the clock already read",
-    );
-    assertEqual(
-      gl_surf_anim.rTextureAnimation(primary0, 0),
-      primary1,
-      "explicit world frame override",
-    );
-
-    assertEqual(
-      gl_surf_anim.rUpdateAnimatedMaterial(material, primary0, 0),
+      gl_surf_anim.rSetAnimatedMaterialDiffuse(
+        material,
+        rTexture(textureAt(primary0, 0).glTexture),
+      ),
       true,
       "primary material update",
     );
@@ -143,7 +149,10 @@ Deno.test("cached world materials advance animated textures", () => {
 
     material.needsUpdate = false;
     assertEqual(
-      gl_surf_anim.rUpdateAnimatedMaterial(material, primary0, 0),
+      gl_surf_anim.rSetAnimatedMaterialDiffuse(
+        material,
+        rTexture(textureAt(primary0, 0).glTexture),
+      ),
       false,
       "unchanged material update",
     );
@@ -152,7 +161,10 @@ Deno.test("cached world materials advance animated textures", () => {
     cl.time = 0.01;
     TR_FillView();
     assertEqual(
-      gl_surf_anim.rUpdateAnimatedMaterial(material, primary0, 0),
+      gl_surf_anim.rSetAnimatedMaterialDiffuse(
+        material,
+        rTexture(textureAt(primary0, 0).glTexture),
+      ),
       true,
       "wrapped material update",
     );
@@ -751,59 +763,6 @@ Deno.test("R_WaterWarpTime wraps realtime without changing the sines", () => {
   }
 });
 
-Deno.test("DrawGLWaterPoly keeps DrawGLPoly's geometry for the shader warp", () => {
-  const p = {
-    numverts: 4,
-    verts: new Float32Array([
-      0,
-      0,
-      0,
-      0,
-      0,
-      0.1,
-      0.1,
-      64,
-      0,
-      0,
-      1,
-      0,
-      0.9,
-      0.1,
-      64,
-      64,
-      0,
-      1,
-      1,
-      0.9,
-      0.9,
-      0,
-      64,
-      0,
-      0,
-      1,
-      0.1,
-      0.9,
-    ]),
-  };
-  const normal = [0, 0, 1];
-  const water = gl_surf_polys.drawGLWaterPoly(p, normal);
-  const plain = gl_surf_polys.drawGLPoly(p, normal);
-  for (const name of ["position", "normal", "uv", "uv1"]) {
-    const a = water.getAttribute(name).array;
-    const b = plain.getAttribute(name).array;
-    assertEqual(a.length, b.length, `${name} length`);
-    for (let i = 0; i < a.length; i++) {
-      assertEqual(a[i], b[i], `${name}[${i}]`);
-    }
-  }
-
-  assertEqual(
-    gl_surf_polys.drawGLWaterPoly(null, normal),
-    undefined,
-    "no poly",
-  );
-});
-
 // rBuildWorldMeshes feeds BatchedMesh a reused scratch geometry per
 // triangle count instead of a drawGLPoly geometry per surface; the vertices
 // must stay the same, with SURF_PLANEBACK flipping the normal.
@@ -817,7 +776,7 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
   for (const flags of [0, mod_types.SURF_PLANEBACK]) {
     const surf = { flags, polys: p, plane, styles };
     const flipped = flags !== 0 ? [-pn[0], -pn[1], -pn[2]] : pn;
-    const want = gl_surf_polys.drawGLPoly(p, flipped);
+    const want = gl_polys.drawGLPoly(p, flipped);
     const got = surfaceGeometry(surf);
     for (const name of ["position", "normal", "uv", "uv1"]) {
       const a = got.getAttribute(name).array;
@@ -988,11 +947,10 @@ Deno.test("a world mirror's geometry matches drawGLPoly", () => {
     leafs: [null, leaf],
   };
   const [group] = gl_world_meshes.rCollectWorldBatchGroups(
-    worldmodel,
     worldDescBuild(worldmodel),
   ).values();
   const got = group.surfaceData[0].mirrorGeom;
-  const want = gl_surf_polys.drawGLPoly(p, new Float32Array([-0, -0.6, -0.8]));
+  const want = gl_polys.drawGLPoly(p, new Float32Array([-0, -0.6, -0.8]));
   for (const name of ["position", "normal", "uv", "uv1"]) {
     assertEqual(
       Array.from(got.attributes[name].array).join(),
@@ -1082,10 +1040,8 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
   };
 
   const groups = [
-    ...gl_world_meshes.rCollectWorldBatchGroups(
-      worldmodel,
-      worldDescBuild(worldmodel),
-    ).values(),
+    ...gl_world_meshes.rCollectWorldBatchGroups(worldDescBuild(worldmodel))
+      .values(),
   ];
   assertEqual(
     groups.length,
@@ -1096,8 +1052,8 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
   const wetGroup = groups.find((g) => g.underwater === true);
   assertEqual(dryGroup.surfaceData.length, 1, "dry group surfaces");
   assertEqual(
-    dryGroup.surfaceData[0].surf,
-    dry,
+    dryGroup.surfaceData[0].surface,
+    0,
     "dry group holds the dry surface",
   );
   assertEqual(wetGroup.surfaceData.length, 2, "underwater group surfaces");
@@ -1112,8 +1068,8 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
   });
   const dryBatch = makeBatch();
   const wetBatch = makeBatch();
-  gl_world_meshes.rInitWorldBatch(dryBatch, dryGroup);
-  gl_world_meshes.rInitWorldBatch(wetBatch, wetGroup);
+  gl_world_meshes.rInitWorldBatch(dryBatch, "wbrick1_5", dryGroup);
+  gl_world_meshes.rInitWorldBatch(wetBatch, "wbrick1_5", wetGroup);
   assertEqual(dryBatch.frustumCulled, true, "dry batch frustum culled");
   assertEqual(
     dryBatch.perObjectFrustumCulled,
@@ -1185,13 +1141,14 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const oldFrame = rState.rFrameCount;
-  const surface = {
-    polys: {
-      next: null,
-      numverts: 3,
-      verts: [[0, 0, 0, 0, 0], [64, 0, 0, 1, 0], [0, 64, 0, 0, 1]],
-    },
-  };
+  const { _skySurfaces } = await import("../../src/render/surface_state.ts");
+  const layer = () => ({
+    geometry: gl_sky_chain.rSkyGeometry(
+      new Float32Array([0, 0, 0, 64, 0, 0, 0, 64, 0]),
+    ),
+    vertexCount: 3,
+  });
+  const surface = { _skyGeoCache: layer(), _skyGeoCache2: layer() };
 
   try {
     cl.worldmodel = {
@@ -1205,6 +1162,7 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
     cl.modelPrecache.fill(null);
     gl_rsurf.glBuildLightmaps();
 
+    _skySurfaces.add(surface);
     gl_sky_chain.rDrawSkySurfaces([surface], 1);
     const geometry = surface._skyGeoCache.geometry;
     let disposed = 0;
@@ -1282,15 +1240,12 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
   const leaf = worldmodel.leafs[1];
   leaf.firstmarksurface = surfaces.filter((_, i) => i !== 4);
   leaf.nummarksurfaces = 5;
-  const groups = [
-    ...gl_water.rCollectWaterBatchGroups(
-      worldmodel,
-      worldDescBuild(worldmodel),
-    ).values(),
-  ];
+  let desc = worldDescBuild(worldmodel);
+  const materialName = (g) => desc.materialName[g.material];
+  const groups = [...gl_water.rCollectWaterBatchGroups(desc).values()];
   assertEqual(groups.length, 2, "one group a liquid texture");
-  const water = groups.find((g) => g.texture.name === "*water1");
-  const lava = groups.find((g) => g.texture.name === "*lava1");
+  const water = groups.find((g) => materialName(g) === "*water1");
+  const lava = groups.find((g) => materialName(g) === "*lava1");
   assertEqual(
     water.surfaceData.length,
     2,
@@ -1316,12 +1271,10 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
   ordered.worldmodel.leafs[1].nummarksurfaces = 2;
   ordered.worldmodel.leafs.push(leaf2);
   ordered.worldmodel.numleafs = 2;
+  desc = worldDescBuild(ordered.worldmodel);
   const orderedWater = [
-    ...gl_water.rCollectWaterBatchGroups(
-      ordered.worldmodel,
-      worldDescBuild(ordered.worldmodel),
-    ).values(),
-  ].find((g) => g.texture.name === "*water1");
+    ...gl_water.rCollectWaterBatchGroups(desc).values(),
+  ].find((g) => materialName(g) === "*water1");
   assertEqual(
     orderedWater.surfaceData.map((d) => d.surface).join(),
     "2,4,0",
@@ -1334,7 +1287,6 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
   lit.surfaces[2].lightmaptexturenum = 1;
   lit.surfaces[3].lightmaptexturenum = 1;
   const litGroups = gl_water.rCollectWaterBatchGroups(
-    lit.worldmodel,
     worldDescBuild(lit.worldmodel),
   );
   assertEqual(litGroups.size, 4, "two textures by two lightmap blocks");
@@ -1343,12 +1295,16 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
   }
 });
 
-Deno.test("R_WaterSurfaceGeometry uses DrawGLPoly's winding and the unwarped s/t", () => {
-  const { surfaces } = waterBatchWorld(
+Deno.test("a world liquid's geometry uses DrawGLPoly's winding and the unwarped s/t", () => {
+  const { worldmodel } = waterBatchWorld(
     1,
     () => mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
   );
-  const g = gl_water.rWaterSurfaceGeometry(surfaces[0], false);
+  const g = gl_water.rWorldWaterGeometry(
+    worldDescBuild(worldmodel),
+    0,
+    false,
+  );
   const pos = g.attributes.position.array;
   const uv = g.attributes.uv.array;
   assertEqual(pos.length, 2 * 3 * 3, "two triangles");
@@ -1369,7 +1325,7 @@ Deno.test("R_WaterSurfaceGeometry uses DrawGLPoly's winding and the unwarped s/t
   assertEqual(cross < 0, true, "this fan's face looks down, as the poly's");
 });
 
-Deno.test("a world liquid's geometry from the WorldDesc is the brush path's", () => {
+Deno.test("a world liquid's geometry from the WorldDesc is its warp polygons'", () => {
   for (
     const flags of [
       mod_types.SURF_DRAWTURB,
@@ -1389,7 +1345,7 @@ Deno.test("a world liquid's geometry from the WorldDesc is the brush path's", ()
     const got = names.map((n) =>
       Array.from(fromDesc.attributes[n].array).join()
     );
-    const fromPolys = gl_water.rWaterSurfaceGeometry(surfaces[1], lit);
+    const fromPolys = gl_polys.waterSurfaceGeometry(surfaces[1], lit);
     const want = names.map((n) =>
       Array.from(fromPolys.attributes[n].array).join()
     );
@@ -1433,6 +1389,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
 
     glquake.r_wateralpha.value = 0.5;
     mod_types.r_lavaalpha.value = 0.25;
+    fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(water.material.transparent, true, "r_wateralpha 0.5");
     assertEqual(water.material.opacity, 0.5, "water opacity");
@@ -1441,13 +1398,16 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     const translucent = water.material;
 
     glquake.r_wateralpha.value = 1;
+    fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(water.material.transparent, false, "r_wateralpha 1");
     assertEqual(water.sortObjects, false, "opaque batch skips the sort");
     glquake.r_wateralpha.value = 0.5;
+    fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(water.material, translucent, "the cached material is reused");
     glquake.r_wateralpha.value = 0.625;
+    fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(water.material, translucent, "for another alpha too");
     assertEqual(water.material.opacity, 0.625, "which it takes");
@@ -1492,17 +1452,18 @@ Deno.test("a brush entity is posed with its scale", () => {
   try {
     rState.scene = new THREE.Scene();
     const cache = brushCache(entity);
-    gl_brush.rDrawBrushModel(entity, cache);
+    loadBrushModels();
+    drawBrush(entity, cache);
     const group = cache.brushGroup;
     assertEqual(group.scale.toArray().join(), "1,1,1", "default scale");
 
     entity.scale = entScaleEncode(2);
-    gl_brush.rDrawBrushModel(entity, cache);
+    drawBrush(entity, cache);
     assertEqual(cache.brushGroup, group, "the group is kept");
     assertEqual(group.scale.toArray().join(), "2,2,2", "scaled");
 
     entity.scale = ENTSCALE_DEFAULT;
-    gl_brush.rDrawBrushModel(entity, cache);
+    drawBrush(entity, cache);
     assertEqual(group.scale.toArray().join(), "1,1,1", "back to 1");
   } finally {
     gl_rsurf.glBuildLightmaps(); // drops the brush groups
@@ -1583,16 +1544,20 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
     lightmaps[1] = new THREE.DataTexture(new Uint8Array(4), 1, 1);
     used[0] = 0;
     used[1] = 0;
-    brushMeshes.rBuildBrushModelMeshes(worldDescBuild(worldmodel));
-    const shared = brushMeshes.rBrushModelGroups(model).map((g) => g.geometry);
+    const desc = worldDescBuild(worldmodel);
+    gl_scene_tables.rSceneAddMaterials(0, desc.materialFrames);
+    brushMeshes.rBuildBrushModelMeshes(desc);
+    loadBrushModels();
+    const shared = brushMeshes.rBrushModelMeshes(1).solid
+      .map((g) => g.geometry);
     assertEqual(shared.length, 2, "a geometry a page");
     const disposed = shared.map(() => 0);
     shared.forEach((g, i) => (g.dispose = () => disposed[i]++));
 
     const a = makeEntity();
     const b = makeEntity();
-    gl_brush.rDrawBrushModel(a, brushCache(a));
-    gl_brush.rDrawBrushModel(b, brushCache(b));
+    drawBrush(a, brushCache(a));
+    drawBrush(b, brushCache(b));
     const meshesOf = (e) =>
       brushCache(e).brushGroup.children.map((c) => c.geometry);
     assertEqual(meshesOf(a)[0], shared[0], "a draws the table's geometry");
@@ -1601,7 +1566,7 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
 
     gl_brush.rReleaseBrushCache(brushCache(a));
     b.frame = 1; // rebuilds b's group
-    gl_brush.rDrawBrushModel(b, brushCache(b));
+    drawBrush(b, brushCache(b));
     assertEqual(meshesOf(b)[0], shared[0], "b's new group shares it too");
     assertEqual(disposed.join(), "0,0", "an entity's release keeps it");
 
@@ -1654,8 +1619,10 @@ Deno.test("glBuildLightmaps loads an external brush model's rows after the world
     cl.modelPrecache[2] = box;
     gl_rsurf.glBuildLightmaps();
     assertEqual(worldDescFirstRow(box), world.numsurfaces, "after the world's");
-    const groups = brushMeshes.rBrushModelGroups(box);
-    assertEqual(groups !== null && groups.length > 0, true, "its geometry");
+    const groups = brushMeshes.rBrushModelMeshes(
+      worldDescFirstRow(box),
+    )?.solid ?? [];
+    assertEqual(groups.length > 0, true, "its geometry");
     assertEqual(
       box.surfaces.slice(0, box.numsurfaces).every((s) => s.polys === null),
       true,
@@ -1812,7 +1779,7 @@ Deno.test("an animated world batch in a texture array takes the view's material 
     { name: "+0slip", flags: 0 },
     { name: "+1slip", flags: 0 },
   ], (base, frames) => {
-    const ref = arrays.worldarraysAdd(base, 0); // the load's, cached
+    const ref = arrays.worldarraysAdd(0, new Int32Array(0), true); // the load's, cached
     assertEqual(ref !== null && ref.code < 0, true, "an animated slot");
     const layers = ref.cls.layerMap.array;
     const slot = -1 - ref.code;

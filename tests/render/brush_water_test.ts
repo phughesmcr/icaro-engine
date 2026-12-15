@@ -10,13 +10,16 @@ import { rState } from "../../src/render/render_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
-const gl_brush = await import("../../src/render/brush_draw.ts");
+await import("../../src/render/brush_draw.ts");
 const { drawCache } = await import("../../src/render/draw_cache.ts");
+const { drawBrush, fillMaterials } = await import(
+  "../support/brush_draw.ts"
+);
 const { instanceKey } = await import("../../src/render/frontend/instances.ts");
 /** The render key record scene_passes.ts draws a brush entity with. */
 const brushCache = (e) => drawCache(instanceKey(e));
 const { r_litwater } = await import("../../src/render/frontend/refdef.ts");
-const gl_water = await import("../../src/render/water.ts");
+await import("../../src/render/water.ts");
 await import("../../src/render/scene_passes.ts");
 const { rEntAlphaApply } = await import("../../src/render/entity_alpha.ts");
 const { r_wateralpha } = await import("../../src/render/definitions.ts");
@@ -107,7 +110,7 @@ function makeEntity(model, x = 0) {
 /** What scene_passes.ts rDrawBrushModel does for one entity. */
 function draw(entity) {
   const cache = brushCache(entity);
-  gl_brush.rDrawBrushModel(entity, cache);
+  drawBrush(entity, cache);
   rEntAlphaApply(entity, cache);
 }
 
@@ -178,6 +181,7 @@ Deno.test("a brush entity's frame picks its liquid's alternate texture", () => {
       alternateAnims: null,
     };
     water.alternateAnims = alternate;
+    gl_rsurf.glBuildLightmaps(); // reads the textures' animations
     const entity = makeEntity(mod);
     const materials = () => liquidMeshes(entity).map((m) => m.material);
 
@@ -225,7 +229,7 @@ Deno.test("a brush entity's liquid follows r_litwater", () => {
 // liquid's.
 Deno.test("a brush entity's liquid takes its alpha, else the water alpha", () => {
   withLiquidModel((mod) => {
-    gl_water.glWaterAlphaForSurface(mod.surfaces[0]); // reads the map's keys
+    fillMaterials(); // reads the map's keys
     r_wateralpha.value = 0.4;
     const plain = makeEntity(mod);
     const faded = makeEntity(mod, 64);

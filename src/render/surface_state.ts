@@ -6,11 +6,7 @@
 
 import * as THREE from "three";
 import { rState } from "./render_state.ts";
-import type { Texture } from "../sim/model/types.ts";
 import type { SkySurface } from "./definitions.ts";
-
-/** A world batch's texture (the WorldDesc's material, worldDescMaterial). */
-export type BatchTexture = Texture;
 
 /** A world batch instance and the surface whose visibility shows it. */
 export interface WorldInstanceVis {
@@ -60,7 +56,7 @@ export const worldBatchedMeshes: THREE.BatchedMesh[] = [];
 export let _skyMeshesInScene = new Set<THREE.Mesh>();
 export const _skyMeshesThisFrame = new Set<THREE.Mesh>();
 
-// Surfaces holding a cached sky geometry (emitSkyPolysQuake, rBuildWorldSky). The renderer keeps a geometry's GL buffers until
+// Surfaces holding a cached sky geometry (rBuildWorldSky, rBuildBrushSky). The renderer keeps a geometry's GL buffers until
 // dispose(), so glBuildLightmaps disposes them all, not just the meshes
 // still in the scene at the map change.
 export const _skySurfaces = new Set<SkySurface>();

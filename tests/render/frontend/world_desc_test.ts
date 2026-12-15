@@ -8,7 +8,7 @@ import {
   worldDescBuild,
   worldDescExternals,
   worldDescFirstRow,
-  worldDescMaterial,
+  worldDescNumRows,
   worldDescReleasePolys,
 } from "../../../src/render/frontend/world_desc.ts";
 import {
@@ -25,7 +25,7 @@ import {
   SURF_UNDERWATER,
   VERTEXSIZE,
 } from "../../../src/sim/model/types.ts";
-import type { Model, MSurface, Texture } from "../../../src/sim/model/types.ts";
+import type { Model, MSurface } from "../../../src/sim/model/types.ts";
 
 // A polygon of n vertices whose fields count up from base
 function poly(n: number, base: number) {
@@ -109,7 +109,7 @@ Deno.test("worldDescBuild gives the solid surfaces drawGLPoly's triangle list", 
 Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () => {
   const turb = { ...poly(4, 0), next: poly(3, 50) }; // two warp polygons
   const surfaces = [
-    surface({ flags: SURF_DRAWSKY }), // in no leaf: a brush model's sky
+    surface({ flags: SURF_DRAWSKY }), // in no leaf: a brush model's
     surface({ flags: SURF_DRAWTURB, polys: turb }),
     surface({ texinfo: { texture: null } }),
     surface({ polys: null }),
@@ -117,7 +117,7 @@ Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () =
     surface({ flags: SURF_UNDERWATER, plane: null }),
     surface({ flags: SURF_DRAWTURB | SURF_DRAWTILED }),
     surface({ flags: SURF_DRAWTURB, texinfo: { texture: null } }),
-    surface({ flags: SURF_DRAWTURB }), // in no leaf: a brush model's liquid
+    surface({ flags: SURF_DRAWTURB }), // in no leaf: a brush model's
   ];
   const leaf = {
     contents: -1,
@@ -125,7 +125,7 @@ Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () =
     nummarksurfaces: 7,
   };
   const desc = worldDescBuild(model(surfaces, [null, leaf]));
-  assertEquals(Array.from(desc.vertexCount), [0, 9, 0, 0, 0, 6, 6, 0, 0]);
+  assertEquals(Array.from(desc.vertexCount), [6, 9, 0, 0, 0, 6, 6, 0, 6]);
   assertEquals(Array.from(desc.flags), [
     WORLD_SURF_SKY,
     WORLD_SURF_WATER,
@@ -137,21 +137,22 @@ Deno.test("worldDescBuild gives no vertices to what nothing draws from it", () =
     WORLD_SURF_WATER,
     WORLD_SURF_WATER,
   ]);
-  assertEquals(desc.numVerts, 21);
-  // a liquid's normals are 0; no plane: the normal drawGLPoly defaults to
+  assertEquals(desc.numVerts, 33);
+  // a sky's and a liquid's normals are 0; no plane: the normal drawGLPoly
+  // defaults to
   assertEquals(
-    Array.from(desc.normal.subarray(0, 27)).every((n) => n === 0),
+    Array.from(desc.normal.subarray(0, 45)).every((n) => n === 0),
     true,
   );
-  assertEquals(Array.from(desc.normal.subarray(27, 30)), [0, 0, 1]);
+  assertEquals(Array.from(desc.normal.subarray(45, 48)), [0, 0, 1]);
   // the liquid's warp vertices, both polygons, as rFillWarpArrays writes them
   const pos = new Float32Array(27);
   const uv = new Float32Array(18);
   const lm = new Float32Array(18);
   rFillWarpArrays(surfaces[1] as unknown as MSurface, pos, uv, lm);
-  assertEquals(Array.from(desc.position.subarray(0, 27)), Array.from(pos));
-  assertEquals(Array.from(desc.uv.subarray(0, 18)), Array.from(uv));
-  assertEquals(Array.from(desc.lmUv.subarray(0, 18)), Array.from(lm));
+  assertEquals(Array.from(desc.position.subarray(18, 45)), Array.from(pos));
+  assertEquals(Array.from(desc.uv.subarray(12, 30)), Array.from(uv));
+  assertEquals(Array.from(desc.lmUv.subarray(12, 30)), Array.from(lm));
 });
 
 Deno.test("worldDescBuild writes a world sky's triangles in the sky pass's winding", () => {
@@ -225,10 +226,14 @@ Deno.test("worldDescReleasePolys frees only the polygons loadWorld holds", () =>
   worldDescReleasePolys(desc);
   assertEquals(solid.polys, null, "in the world batches");
   assertEquals(brush.polys, null, "in *1's geometry");
-  assertEquals(water.polys !== null, true, "the water pass reads its own");
-  assertEquals(sky.polys !== null, true, "a brush entity copies the sky's");
+  assertEquals(
+    water.polys !== null,
+    true,
+    "the world drawn as an entity copies it",
+  );
+  assertEquals(sky.polys !== null, true, "and the sky's");
   assertEquals(hidden.polys !== null, true, "nothing holds a copy");
-  assertEquals(brushWater.polys !== null, true, "the brush liquids' own");
+  assertEquals(brushWater.polys !== null, true, "and *1's liquid");
 });
 
 Deno.test("worldDescBuild gives a map without submodels one model, the world", () => {
@@ -265,9 +270,10 @@ Deno.test("worldDescBuild appends the external models' rows after the world's", 
   assertEquals(Array.from(desc.modelFirstSurface), [0, 2]);
   assertEquals(Array.from(desc.modelSurfaceCount), [1, 2]);
   assertEquals(desc.lmPage[2], 3);
-  assertEquals(Array.from(desc.vertexCount), [6, 6, 6, 0], "no brush liquid");
+  assertEquals(Array.from(desc.vertexCount), [6, 6, 6, 6]);
 
-  assertEquals(worldDescFirstRow(m), 0);
+  assertEquals(worldDescFirstRow(m), -1, "the world is batched");
+  assertEquals(worldDescNumRows(), 4);
   assertEquals(worldDescFirstRow(ext), 2, "its file's row 1");
   const other = { ...ext, surfaces: [] } as unknown as Model;
   assertEquals(worldDescFirstRow(other), -1, "a file the descriptor lacks");
@@ -309,5 +315,18 @@ Deno.test("worldDescBuild numbers each texture the rows name, first named first"
   assertEquals(desc.numMaterials, 2);
   assertEquals(Array.from(desc.material), [0, 1, -1, 0, 1], "across files too");
   assertEquals(Array.from(desc.materialTexture), [9, 7], "the base handles");
-  assertEquals(worldDescMaterial(0), door as unknown as Texture);
+  assertEquals(desc.materialName, ["door", "wall"]);
+});
+
+Deno.test("worldDescBuild gives each surface the plane it shows to the front of", () => {
+  const normal = new Float32Array([0, 0.6, 0.8]);
+  const desc = worldDescBuild(model([
+    surface({ plane: { normal, dist: 24 } }),
+    surface({ plane: { normal, dist: 24 }, flags: SURF_PLANEBACK }),
+    surface({ plane: null }),
+  ]));
+  const [x, y, z] = normal;
+  assertEquals(Array.from(desc.plane.subarray(0, 4)), [x, y, z, 24]);
+  assertEquals(Array.from(desc.plane.subarray(4, 8)), [-x, -y, -z, -24]);
+  assertEquals(Array.from(desc.plane.subarray(8)), [0, 0, 0, 0]);
 });

@@ -11,6 +11,9 @@ const gl_rmain = await import("../../src/render/scene_passes.ts");
 const { drawCache, drawCachePeek } = await import(
   "../../src/render/draw_cache.ts"
 );
+const { drawBrush, loadBrushModels } = await import(
+  "../support/brush_draw.ts"
+);
 const { instanceKey, instancesFillEntities } = await import(
   "../../src/render/frontend/instances.ts"
 );
@@ -24,7 +27,7 @@ const { mod_sprite } = await import(
 );
 const gl_rmisc = await import("../../src/render/startup.ts");
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
-const gl_brush = await import("../../src/render/brush_draw.ts");
+await import("../../src/render/brush_draw.ts");
 const { cl, clStaticEntities, clVisedicts } = await import(
   "../../src/client/session.ts"
 );
@@ -202,7 +205,7 @@ Deno.test("map teardown disposes every render key's draw cache", () => {
   const aliasMesh = mesh("alias mesh", aliasGeometry);
   const shadowMesh = mesh("shadow mesh", shadowGeometry);
   const brushGroup = mesh("brush group", null);
-  brushGroup.children = [{ geometry: disposable("brush geometry") }];
+  brushGroup.children = []; // its geometry is its model's (brush_meshes.ts)
   const brushSkyGeometry = disposable("brush sky geometry");
   const worldmodel = {
     numleafs: 1,
@@ -233,12 +236,8 @@ Deno.test("map teardown disposes every render key's draw cache", () => {
     cache.playerSkinTexture = {};
     cache.brushGroup = brushGroup;
     cache.brushSky = {
-      surfaces: [],
-      first: 0,
-      faces: [{
-        source: {},
-        world: { _skyGeoCache: { geometry: brushSkyGeometry } },
-      }],
+      source: [],
+      faces: [{ _skyGeoCache: { geometry: brushSkyGeometry } }],
       pose: new Float64Array(8),
     };
     cl.worldmodel = worldmodel;
@@ -422,7 +421,8 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
   try {
     cl.modelPrecache.fill(null);
     const cache = drawCache(instanceKey(entity));
-    gl_brush.rDrawBrushModel(entity, cache);
+    loadBrushModels();
+    drawBrush(entity, cache);
     oldGroup = cache.brushGroup;
     if (oldGroup == null || oldGroup.children.length !== 1) {
       throw new Error("brush cache fixture was not built");
@@ -441,7 +441,8 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
       "brush animation owner invalidation",
     );
 
-    gl_brush.rDrawBrushModel(entity, cache);
+    loadBrushModels();
+    drawBrush(entity, cache);
     if (cache.brushGroup === oldGroup) {
       throw new Error("disposed brush group was reused");
     }

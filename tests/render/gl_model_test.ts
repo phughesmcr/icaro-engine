@@ -202,7 +202,10 @@ Deno.test("missing textures use the persistent checkerboard", () => {
 
   const material = { map: null, needsUpdate: false };
   assertEqual(
-    gl_surf_anim.rUpdateAnimatedMaterial(material, fallback, 0),
+    gl_surf_anim.rSetAnimatedMaterialDiffuse(
+      material,
+      rTexture(fallback.glTexture),
+    ),
     true,
     "fallback material update",
   );

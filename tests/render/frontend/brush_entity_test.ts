@@ -11,13 +11,14 @@ import {
   BRUSH_SHOWS_SKY,
   brushEntityFill,
 } from "../../../src/render/frontend/brush_entity.ts";
-import { r_dynamic } from "../../../src/render/frontend/refdef.ts";
+import { r_dynamic, r_litwater } from "../../../src/render/frontend/refdef.ts";
 import { frustum } from "../../../src/render/frontend/view_frustum.ts";
 import { Entity } from "../../../src/sim/entity_types.ts";
 import { entScaleEncode } from "../../../src/sim/limits.ts";
 import {
   type Model,
   SURF_DRAWSKY,
+  SURF_DRAWTILED,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
 } from "../../../src/sim/model/types.ts";
@@ -188,10 +189,12 @@ Deno.test("a turned brush entity's sky turns with it", () =>
     assertEquals(shows([0, 1, 0], [0, 0, 90], [0, 0, -20]), false);
   }));
 
-Deno.test("a brush entity counts every surface and relights its walls alone", () =>
+Deno.test("a brush entity counts every surface and relights its walls and lit liquids", () =>
   withFrustum(() => {
+    const oldLitWater = r_litwater.value;
     const oldDynamic = r_dynamic.value;
     const lit: string[] = [];
+    const litWorld = { haslitwater: true } as unknown as Model;
     // rUpdateSurfaceLightmap reads the light's frame of the surfaces it's given
     const watched = (name: string, flags: number) => {
       const surf = face(flags, [1, 0, 0], 0);
@@ -208,11 +211,12 @@ Deno.test("a brush entity counts every surface and relights its walls alone", ()
       watched("wall", 0),
       watched("sky", SURF_DRAWSKY),
       watched("water", SURF_DRAWTURB),
+      watched("tiled", SURF_DRAWTURB | SURF_DRAWTILED),
       watched("last", 0),
       watched("outside", 0),
     ]);
     model.firstmodelsurface = 1;
-    model.nummodelsurfaces = 4;
+    model.nummodelsurfaces = 5;
     (model as any).nodes = [{ contents: -1 }];
     (model as any).hulls = [{ firstclipnode: 0 }];
     const state = newState();
@@ -220,16 +224,25 @@ Deno.test("a brush entity counts every surface and relights its walls alone", ()
     try {
       r_dynamic.value = 1;
       const lights = Array.from({ length: 64 }, () => ({ die: 0, radius: 0 }));
-      brushEntityFill(
-        ent(model),
-        { ...frame, dlights: lights },
-        null,
-        state,
-        new Float32Array(3),
-      );
+      const relit = (world: Model | null) => {
+        lit.length = 0;
+        brushEntityFill(
+          ent(model),
+          { ...frame, dlights: lights },
+          world,
+          state,
+          new Float32Array(3),
+        );
+        return [...new Set(lit)];
+      };
+      r_litwater.value = 1;
+      assertEquals(relit(null), ["wall", "last"]);
+      assertEquals(state.cBrushPolys, 15);
+      assertEquals(relit(litWorld), ["wall", "water", "last"]);
+      r_litwater.value = 0;
+      assertEquals(relit(litWorld), ["wall", "last"], "r_litwater 0");
     } finally {
       r_dynamic.value = oldDynamic;
+      r_litwater.value = oldLitWater;
     }
-    assertEquals([...new Set(lit)], ["wall", "last"]);
-    assertEquals(state.cBrushPolys, 14);
   }));

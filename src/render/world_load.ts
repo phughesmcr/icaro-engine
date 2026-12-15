@@ -4,20 +4,22 @@
 // and what the last map built for its world, brush entities, liquids and sky
 // freed before the next.
 
-import type { WorldDesc } from "../platform/ports/scene_port.ts";
+import type {
+  BrushModelDesc,
+  WorldDesc,
+} from "../platform/ports/scene_port.ts";
 import { rBuildWorldMeshes, rDisposeWorldBatches } from "./world_meshes.ts";
 import { rDisposeSkyMeshes } from "./surface_state.ts";
 import { rDisposeWaterMaterials } from "./water.ts";
 import { rDisposeBrushEntities } from "./brush_draw.ts";
-import { rDisposeBrushModelMeshes } from "./brush_meshes.ts";
-import { rDisposeSkyMaterials } from "./sky_chain.ts";
-import { rSceneSizeMaterials, threeTables } from "./scene_tables.ts";
-import { rBuildLightmapPlanes, rDisposeLightmapAtlas } from "./lightmap.ts";
-import { rClock, rReadFrameClock } from "./surface_anim.ts";
 import {
-  materialFramesLoad,
-  textureAnimationTenths,
-} from "./frontend/texture_anim.ts";
+  rAddBrushMaterials,
+  rBuildBrushMeshes,
+  rDisposeBrushModelMeshes,
+} from "./brush_meshes.ts";
+import { rDisposeSkyMaterials } from "./sky_chain.ts";
+import { rSceneAddMaterials } from "./scene_tables.ts";
+import { rBuildLightmapPlanes, rDisposeLightmapAtlas } from "./lightmap.ts";
 
 /**
  * SceneResources.clearWorld: frees the world's batches, the turb and sky
@@ -44,11 +46,19 @@ export function rClearWorld(): void {
  */
 export function rLoadWorld(world: WorldDesc): void {
   rBuildLightmapPlanes(world); // the batches take their pages' textures
-  // every material's frames at the load's clock: the batches pick their first
-  // textures (and a fence batch its key) from them, and the ones that don't
-  // animate keep them until the next load
-  rSceneSizeMaterials(world.numMaterials);
-  rReadFrameClock();
-  materialFramesLoad(threeTables.materials, textureAnimationTenths(rClock[0]));
+  // at the load's clock: the batches pick their first textures (and a fence
+  // batch its key) from them
+  rSceneAddMaterials(0, world.materialFrames);
+  rAddBrushMaterials(0, world);
   rBuildWorldMeshes(world);
+}
+
+/**
+ * SceneResources.loadBrushModel: the shared geometry of a brush model the
+ * loaded world's descriptor doesn't have.
+ */
+export function rLoadBrushModel(model: BrushModelDesc): void {
+  rSceneAddMaterials(model.firstMaterial, model.materialFrames);
+  rAddBrushMaterials(model.firstMaterial, model);
+  rBuildBrushMeshes(model, 0, model.numSurfaces, model.firstSurface);
 }

@@ -16,6 +16,8 @@ import {
   INSTANCE_SPRITE,
   INSTANCE_VIEWMODEL,
   type InstanceTable,
+  type SceneResources,
+  type SceneTables,
 } from "../../../src/platform/ports/scene_port.ts";
 import {
   instanceEntity,
@@ -27,7 +29,10 @@ import {
   instancesNewMap,
   spriteAxes,
 } from "../../../src/render/frontend/instances.ts";
-import { newInstanceTable } from "../../../src/render/shared/tables.ts";
+import {
+  newInstanceTable,
+  newViewRecord,
+} from "../../../src/render/shared/tables.ts";
 import {
   gl_flashblend,
   r_drawentities,
@@ -69,6 +74,7 @@ import {
 } from "../../../src/sim/model/types.ts";
 import type { MSurface } from "../../../src/sim/model/types.ts";
 import { worldDescBuild } from "../../../src/render/frontend/world_desc.ts";
+import { brushModelsLoad } from "../../../src/render/frontend/brush_models.ts";
 import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";
 import { playerSkinsBind } from "../../../src/render/frontend/player_skin.ts";
 
@@ -393,6 +399,10 @@ Deno.test("a brush row holds the model's surfaces and the entity's transform", (
     world.surfaces = [null, null, null] as unknown as MSurface[];
     world.numsurfaces = 3;
     worldDescBuild(world, [box]);
+    brushModelsLoad({
+      resources: {} as SceneResources, // loads nothing more
+      tables: { view: newViewRecord() } as unknown as SceneTables,
+    });
     // put in after, where the descriptor would have read more of them
     const water = { flags: SURF_DRAWTURB } as MSurface;
     for (let i = 0; i < 106; i++) box.surfaces.push(water);

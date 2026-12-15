@@ -17,6 +17,7 @@ const { r_litwater } = await import(
   "../../../src/render/frontend/refdef.ts"
 );
 const gl_water = await import("../../../src/render/water.ts");
+const { fillMaterials } = await import("../../support/brush_draw.ts");
 await import("../../../src/render/scene_passes.ts");
 const types_mod = await import("../../../src/sim/model/types.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
@@ -873,6 +874,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     );
 
     r_litwater.value = 1;
+    fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(
       waterBatch.material.userData.quakeKind,
@@ -914,6 +916,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     );
 
     r_litwater.value = 0;
+    fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(
       waterBatch.material.userData.quakeKind,
@@ -923,6 +926,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
 
     r_litwater.value = 1;
     mod.haslitwater = false;
+    fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(
       waterBatch.material.userData.quakeKind,
