@@ -571,7 +571,7 @@ export const DUPLICATE_GLOBALS = [
     why: "importing it would put the worklet's module in the engine's bundle",
     names: ["WATERFX_PROCESSOR_NAME"],
     files: [
-      "src/audio/waterfx_worklet.ts",
+      "src/platform/browser/audio/waterfx_worklet.ts",
       "src/platform/browser/audio/web_audio_device.ts",
     ],
   },
@@ -579,7 +579,7 @@ export const DUPLICATE_GLOBALS = [
     why: "importing it would put the worklet's module in the engine's bundle",
     names: ["STREAM_PROCESSOR_NAME"],
     files: [
-      "src/audio/stream_worklet.ts",
+      "src/platform/browser/audio/stream_worklet.ts",
       "src/platform/browser/audio/web_audio_stream.ts",
     ],
   },

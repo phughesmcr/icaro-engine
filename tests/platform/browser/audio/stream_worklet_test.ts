@@ -2,8 +2,11 @@
 // between chunks and gaps.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual, assertJson } from "../support/assert.ts";
-import { sMixStream, sNewStreamState } from "../../src/audio/stream_worklet.ts";
+import { assert, assertEqual, assertJson } from "../../../support/assert.ts";
+import {
+  sMixStream,
+  sNewStreamState,
+} from "../../../../src/platform/browser/audio/stream_worklet.ts";
 
 /** A chunk of stereo frames, the left side the given values, the right negated */
 function chunk(values, hz) {

@@ -415,11 +415,11 @@ const AUDIO_WORKLETS = [
     loader: "src/platform/browser/audio/bgm_tracker.ts",
   },
   {
-    worklet: "src/audio/waterfx_worklet.ts",
+    worklet: "src/platform/browser/audio/waterfx_worklet.ts",
     loader: "src/platform/browser/audio/web_audio_device.ts",
   },
   {
-    worklet: "src/audio/stream_worklet.ts",
+    worklet: "src/platform/browser/audio/stream_worklet.ts",
     loader: "src/platform/browser/audio/web_audio_stream.ts",
   },
 ];

@@ -3,24 +3,26 @@
 // sUnderwaterFilter (run here in an AudioWorklet, waterfx_worklet.ts).
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../support/assert.ts";
-import { webAudioOutput } from "../../src/platform/browser/audio/web_audio_device.ts";
-const cmd = await import("../../src/console/cmd.ts");
-const cvar = await import("../../src/console/cvar.ts");
-const bsp = await import("../../src/sim/model/bspfile.ts");
-const snd_dma = await import("../../src/audio/output.ts");
-const worklet = await import("../../src/audio/waterfx_worklet.ts");
-const { cl } = await import("../../src/client/session.ts");
-const { cls } = await import("../../src/client/session.ts");
+import { assertEqual, assertNear } from "../../../support/assert.ts";
+import { webAudioOutput } from "../../../../src/platform/browser/audio/web_audio_device.ts";
+const cmd = await import("../../../../src/console/cmd.ts");
+const cvar = await import("../../../../src/console/cvar.ts");
+const bsp = await import("../../../../src/sim/model/bspfile.ts");
+const snd_dma = await import("../../../../src/audio/output.ts");
+const worklet = await import(
+  "../../../../src/platform/browser/audio/waterfx_worklet.ts"
+);
+const { cl } = await import("../../../../src/client/session.ts");
+const { cls } = await import("../../../../src/client/session.ts");
 const { ca_connected, ca_disconnected } = await import(
-  "../../src/host/client_port.ts"
+  "../../../../src/host/client_port.ts"
 );
-const { clListener } = await import("../../src/client/frame.ts");
-const cl_main = await import("../../src/client/connection.ts");
+const { clListener } = await import("../../../../src/client/frame.ts");
+const cl_main = await import("../../../../src/client/connection.ts");
 const { clParseStuffText } = await import(
-  "../../src/client/net/parse/stufftext.ts"
+  "../../../../src/client/net/parse/stufftext.ts"
 );
-await import("../support/client_calls.ts");
+await import("../../../support/client_calls.ts");
 
 cmd.cbufInit();
 cmd.cmdInit();
@@ -320,7 +322,7 @@ Deno.test("the filter sits between the sound effects and the output", async () =
   await withSound((ctx) => {
     assertEqual(ctx.modules.length, 1, "module loaded");
     assertEqual(
-      ctx.modules[0].endsWith("/src/audio/waterfx_worklet.ts"),
+      ctx.modules[0].endsWith("/src/platform/browser/audio/waterfx_worklet.ts"),
       true,
       "module URL",
     );
