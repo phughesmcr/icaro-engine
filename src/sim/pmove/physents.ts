@@ -17,7 +17,6 @@ import {
 } from "../limits.ts";
 import { PS_BOX, PS_BSP } from "../../net/protocol/protocol_defs.ts";
 import type { Link } from "../link.ts";
-import { worldDeps } from "../world.ts";
 import type { Vec3Read } from "../mathlib.ts";
 
 /** An area link with its edict, as world.ts svLinkEdict sets it */
@@ -41,12 +40,14 @@ const _maxs = new Float32Array(3);
  */
 export function physentSolid(ent: Edict, clent: Edict): number {
   const s = ent.v.solid;
-  const self = worldDeps.prEdictToProg(clent);
+  // an edict's prog value is its number (progs.ts prEdictToProg), which needs
+  // no VM: the server's state tests send it with none wired
+  const self = clent.index;
   if (
     (s === SOLID_BSP || s === SOLID_BBOX || s === SOLID_SLIDEBOX) &&
     ent.v.size[0] !== 0 && // points never interact
     ent.v.owner !== self && // don't clip against own missiles
-    !(clent.v.owner !== 0 && clent.v.owner === worldDeps.prEdictToProg(ent)) // or owner
+    !(clent.v.owner !== 0 && clent.v.owner === ent.index) // or owner
   ) {
     return s === SOLID_BSP ? PS_BSP : PS_BOX;
   }
