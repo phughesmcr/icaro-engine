@@ -10,6 +10,9 @@ import { assertEqual } from "../support/assert.ts";
 const gl_rsurf = await import("../../src/render/world_surfaces.ts");
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
+const { worldDescBuild } = await import(
+  "../../src/render/frontend/world_desc.ts"
+);
 
 await import("../../src/render/scene_passes.ts");
 const gl_rlight_fe = await import(
@@ -351,7 +354,12 @@ Deno.test("lmStyles carries a surface's styles up to the first 255", () => {
     next: null,
     chain: null,
   };
-  const geometry = gl_world_meshes.rWorldSurfaceGeometry({ surf });
+  surf.texinfo ??= { texture: {} };
+  const model = { numsurfaces: 1, surfaces: [surf], numleafs: 0, leafs: null };
+  const geometry = gl_world_meshes.rWorldSurfaceGeometry(
+    worldDescBuild(model),
+    0,
+  );
   const attribute = geometry.attributes.lmStyles;
   assertEqual(attribute.normalized, true, "bytes arrive over 255");
   assertEqual(

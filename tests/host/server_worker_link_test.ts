@@ -22,6 +22,7 @@ import { contentGame } from "../../src/games/client_registry.ts";
 import { debugBoxesPack } from "../../src/host/debug_boxes.ts";
 import { localServer, localServerLink } from "../../src/host/local_server.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
+import { gameClientState } from "../../src/host/game_client.ts";
 
 Deno.test('a saved host_serverworker "0" is kept, and read by nothing', () => {
   cvarRegisterVariable(host_serverworker);
@@ -76,7 +77,7 @@ async function runFrames(worker, seconds) {
   return frames / 10;
 }
 
-Deno.test("a Worker that stops answering is ended as one that crashed", async () => {
+Deno.test("a Worker that stops answering is ended as one that crashed, and its askload is answered", async () => {
   const saved = globalThis.Worker;
   globalThis.Worker = FakeWorker;
   try {
@@ -160,6 +161,35 @@ Deno.test("a Worker that stops answering is ended as one that crashed", async ()
       worker.port.postMessage({ t: "tock" });
       await nextTask();
       worker.port.onmessage = reply;
+
+      // sv_autoload 1's askload (host/ask_load.ts): the player's answer, or
+      // yes on a page with no screen to ask on
+      const answers = [];
+      worker.port.onmessage = ({ data }) => {
+        if (data.t === "askloaded") answers.push(data.id + ":" + data.yes);
+      };
+      const client = gameClientState.client;
+      try {
+        let prompt = null;
+        gameClientState.client = {
+          ...client,
+          modalMessage: (_text, done) => prompt = done,
+        };
+        worker.port.postMessage({ t: "askload", id: 1 });
+        await nextTask();
+        assert(prompt !== null, "no prompt");
+        prompt(false);
+        worker.port.postMessage({ t: "askload", id: 2 });
+        await nextTask();
+        prompt(true);
+        gameClientState.client = null;
+        worker.port.postMessage({ t: "askload", id: 3 });
+        await nextTask();
+      } finally {
+        gameClientState.client = client;
+      }
+      await nextTask();
+      assertEqual(answers.join(), "1:false,2:true,3:true", "askloaded");
 
       // a viewthing answer reaches the command that asked
       let thing = null;

@@ -49,6 +49,7 @@ import {
 import { hostWorkerFrame } from "../../../src/server/server_frame.ts";
 import { hostAutoSaveServer } from "../../../src/server/commands/save.ts";
 import { hostSetChangelevelFetch } from "../../../src/server/commands/level.ts";
+import { hostSetAskPage } from "../../../src/host/ask_load.ts";
 import {
   type LocalClient,
   setLocalClient,
@@ -325,6 +326,17 @@ function roomWake(): void {
 const fetches = new Map<number, (ok: boolean) => void>();
 let nextFetchId = 1;
 
+// sv_autoload 1's prompts, asked on the page (host/ask_load.ts). One the page
+// drops, a restart's again while its first is up, is never answered; its
+// callback, svAutoLoad's, does nothing once the game moves on.
+const asks = new Map<number, (yes: boolean) => void>();
+let nextAskId = 1;
+hostSetAskPage((answer) => {
+  const id = nextAskId++;
+  asks.set(id, answer);
+  post({ t: "askload", id });
+});
+
 /**
  * A changelevel's missing map, fetched here and on the page: the page's
  * client, reconnecting, loads it from its own files, and without it would
@@ -535,6 +547,14 @@ function onControl(data: unknown): void {
         hostShutdownServer(message.crash);
         sendStatus(true);
         return;
+      case "askloaded": {
+        const done = asks.get(message.id);
+        if (done !== undefined) {
+          asks.delete(message.id);
+          done(message.yes);
+        }
+        return;
+      }
       case "fetched": {
         const done = fetches.get(message.id);
         if (done !== undefined) {

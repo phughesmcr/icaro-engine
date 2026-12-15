@@ -18,7 +18,6 @@ import { rOrigin, rRefdef } from "./frontend/refdef.ts";
 // module: the cvars and glquake.h constants from definitions.ts, frustum culling
 // and modelorg from frustum.ts
 import {
-  gl_keeptjunctions,
   gl_texsort,
   r_drawworld,
   r_mirroralpha,
@@ -41,9 +40,8 @@ import {
   SURF_DRAWTURB,
   SURF_UNDERWATER,
   type Texture,
-  VERTEXSIZE,
 } from "../sim/model/types.ts";
-import { dotProduct, vectorCopy, vectorNormalize } from "../sim/mathlib.ts";
+import { vectorCopy } from "../sim/mathlib.ts";
 import { glCheckAnisotropy } from "./model_upload.ts";
 import { rMirrorGate } from "./mirror.ts";
 import { isXRActive } from "../platform/vid_state.ts";
@@ -71,8 +69,6 @@ import {
   rUpdateLightmapUniforms,
 } from "./lightmap.ts";
 import {
-  BLOCK_HEIGHT,
-  BLOCK_WIDTH,
   glCreateSurfaceLightmap,
   lightmapState,
   rSetLightmapFormat,
@@ -80,6 +76,10 @@ import {
 } from "./frontend/lightmap.ts";
 import { r_stains, wipeStains } from "../fx/stain.ts";
 import { rMirrorChain } from "./mirror_chain.ts";
+import {
+  buildSurfaceDisplayList,
+  worldDescBuild,
+} from "./frontend/world_desc.ts";
 import {
   rBuildWorldMeshes,
   rDisposeWorldBatches,
@@ -109,17 +109,10 @@ import {
   rRemoveBrushEntityGroups,
 } from "./brush_draw.ts";
 
-// Cached buffers for buildSurfaceDisplayList colinear elimination (Golden Rule #4)
-const _colinearV1 = new Float32Array(3);
-const _colinearV2 = new Float32Array(3);
-
 // Flag to track if PVS changed and visibility needs update
 let _visibilityNeedsUpdate = true;
 
 // The turbsin table (gl_warp.c) is computed in R_PatchTurbVertexShader.
-
-// external references
-let nColinElim = 0;
 
 // Brush entity rendering support
 // currentRenderGroup is the THREE.Group that surface renderers add meshes to.
@@ -587,140 +580,6 @@ export function rWarmupMeshes(
   return _warmMeshes;
 }
 
-// buildSurfaceDisplayList
-//
-// Reconstructs polygon from BSP edges and computes texture coordinates.
-// In Three.js, we build BufferGeometry instead of GLPoly display lists.
-
-/** @see WinQuake/gl_rsurf.c BuildSurfaceDisplayList */
-export function buildSurfaceDisplayList(fa: MSurface, model: Model): void {
-  // the model, which C reads from currentmodel and r_pcurrentvertbase, is a
-  // loaded brush model; loadFaces gives every face a texinfo with a texture
-  const pedges = model.edges!;
-  const vertexes = model.vertexes!;
-  const lnumverts = fa.numedges;
-  // create GLPoly equivalent
-  const poly = {
-    next: fa.polys,
-    flags: fa.flags,
-    numverts: lnumverts,
-    verts: new Float32Array(lnumverts * VERTEXSIZE),
-    chain: null,
-  };
-
-  fa.polys = poly;
-
-  if (lnumverts > 0) {
-    const info = fa.texinfo;
-    const texture = info === null || info === undefined ? null : info.texture;
-    if (info === null || info === undefined || texture === null) {
-      throw new Error(
-        "BuildSurfaceDisplayList: face without a texinfo texture",
-      );
-    }
-    const vecS = info.vecs[0];
-    const vecT = info.vecs[1];
-
-    for (let i = 0; i < lnumverts; i++) {
-      const lindex = model.surfedges![fa.firstedge + i];
-      let vec;
-
-      if (lindex > 0) {
-        const rPedge = pedges[lindex];
-        vec = vertexes[rPedge.v[0]].position;
-      } else {
-        const rPedge = pedges[-lindex];
-        vec = vertexes[rPedge.v[1]].position;
-      }
-
-      // texture coordinates
-      let s = dotProduct(vec, vecS) + vecS[3];
-      s /= texture.width;
-
-      let t = dotProduct(vec, vecT) + vecT[3];
-      t /= texture.height;
-
-      // QuakeSpasm r_brush.c BuildSurfaceDisplayList: Quake 64 texture shift
-      if (texture.shift > 0) {
-        s /= 2 * texture.shift;
-        t /= 2 * texture.shift;
-      }
-
-      const vi = i * VERTEXSIZE;
-      poly.verts[vi + 0] = vec[0];
-      poly.verts[vi + 1] = vec[1];
-      poly.verts[vi + 2] = vec[2];
-      poly.verts[vi + 3] = s;
-      poly.verts[vi + 4] = t;
-
-      // lightmap texture coordinates
-      s = dotProduct(vec, vecS) + vecS[3];
-      const lm = fa.lmvecs;
-      const step = 1 << fa.lmshift;
-      if (lm != null) s = dotProduct(vec, lm[0]) + lm[0][3];
-      s -= fa.texturemins[0];
-      s += fa.lightS * step;
-      s += step / 2;
-      s /= BLOCK_WIDTH * step;
-
-      t = dotProduct(vec, vecT) + vecT[3];
-      if (lm != null) t = dotProduct(vec, lm[1]) + lm[1][3];
-      t -= fa.texturemins[1];
-      t += fa.lightT * step;
-      t += step / 2;
-      t /= BLOCK_HEIGHT * step;
-
-      poly.verts[vi + 5] = s;
-      poly.verts[vi + 6] = t;
-    }
-  }
-
-  // remove co-linear points
-  if (!gl_keeptjunctions.value && !(fa.flags & SURF_UNDERWATER)) {
-    let numverts = poly.numverts;
-    for (let i = 0; i < numverts; i++) {
-      const prevIdx = ((i + numverts - 1) % numverts) * VERTEXSIZE;
-      const thisIdx = i * VERTEXSIZE;
-      const nextIdx = ((i + 1) % numverts) * VERTEXSIZE;
-
-      // Use cached buffers to avoid per-iteration allocations (Golden Rule #4)
-      const v1 = _colinearV1;
-      const v2 = _colinearV2;
-
-      v1[0] = poly.verts[thisIdx + 0] - poly.verts[prevIdx + 0];
-      v1[1] = poly.verts[thisIdx + 1] - poly.verts[prevIdx + 1];
-      v1[2] = poly.verts[thisIdx + 2] - poly.verts[prevIdx + 2];
-      vectorNormalize(v1);
-
-      v2[0] = poly.verts[nextIdx + 0] - poly.verts[prevIdx + 0];
-      v2[1] = poly.verts[nextIdx + 1] - poly.verts[prevIdx + 1];
-      v2[2] = poly.verts[nextIdx + 2] - poly.verts[prevIdx + 2];
-      vectorNormalize(v2);
-
-      const COLINEAR_EPSILON = 0.001;
-      if (
-        (Math.abs(v1[0] - v2[0]) <= COLINEAR_EPSILON) &&
-        (Math.abs(v1[1] - v2[1]) <= COLINEAR_EPSILON) &&
-        (Math.abs(v1[2] - v2[2]) <= COLINEAR_EPSILON)
-      ) {
-        // remove this vertex by shifting subsequent vertices
-        for (let j = i + 1; j < numverts; j++) {
-          for (let k = 0; k < VERTEXSIZE; k++) {
-            poly.verts[(j - 1) * VERTEXSIZE + k] =
-              poly.verts[j * VERTEXSIZE + k];
-          }
-        }
-
-        numverts--;
-        nColinElim++;
-        i--;
-      }
-    }
-
-    poly.numverts = numverts;
-  }
-}
-
 // rUpdateWorldVisibility
 //
 // Called each frame after rMarkLeaves. Uses BatchedMesh.setVisibleAt() to
@@ -814,6 +673,9 @@ export function glBuildLightmaps(): void {
     worldVisLoad(worldmodel);
   }
 
-  // Build cached meshes for all world surfaces (after lightmap textures are ready)
-  rBuildWorldMeshes();
+  // Build cached meshes for all world surfaces (after lightmap textures are
+  // ready), from the front-end's descriptor of them
+  if (worldmodel !== null && worldmodel !== undefined) {
+    rBuildWorldMeshes(worldDescBuild(worldmodel));
+  }
 }

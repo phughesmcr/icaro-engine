@@ -135,12 +135,17 @@ Deno.test("WorldArrays: a full array starts another", () => {
   arrays.worldarraysReset();
 });
 
+const { worldDescBuild } = await import(
+  "../../src/render/frontend/world_desc.ts"
+);
+
 function makeSurf(texture, x, flags) {
   return {
     flags: flags ?? 0,
     plane: { normal: new Float32Array([0, 0, 1]) },
     texinfo: { texture },
     lightmaptexturenum: -1,
+    styles: new Uint8Array([0, 255, 255, 255]),
     polys: {
       numverts: 3,
       verts: new Float32Array([
@@ -177,7 +182,14 @@ function makeSurf(texture, x, flags) {
 function groupsOf(surfs, leafOf = surfs.map(() => 1)) {
   const numleafs = Math.max(...leafOf);
   const leafs = [null];
-  for (let i = 1; i <= numleafs; i++) leafs.push({ contents: -1 });
+  for (let i = 1; i <= numleafs; i++) {
+    const marks = surfs.filter((_, k) => leafOf[k] === i);
+    leafs.push({
+      contents: -1,
+      firstmarksurface: marks,
+      nummarksurfaces: marks.length,
+    });
+  }
   const model = {
     firstmodelsurface: 0,
     nummodelsurfaces: surfs.length,
@@ -186,10 +198,7 @@ function groupsOf(surfs, leafOf = surfs.map(() => 1)) {
     leafs,
     surfaces: surfs,
   };
-  return gl_world_meshes.rCollectWorldBatchGroups(
-    model,
-    new Map(surfs.map((s, i) => [s, [leafs[leafOf[i]]]])),
-  );
+  return gl_world_meshes.rCollectWorldBatchGroups(model, worldDescBuild(model));
 }
 
 Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, and is deterministic", () => {

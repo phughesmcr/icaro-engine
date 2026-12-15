@@ -1,0 +1,134 @@
+// worldDescBuild (src/render/frontend/world_desc.ts): the world model's
+// surfaces as the WorldDesc the backend builds its batches from.
+
+import { assertEquals } from "@std/assert";
+import {
+  rFillPolyArrays,
+  worldDescBuild,
+} from "../../../src/render/frontend/world_desc.ts";
+import {
+  WORLD_SURF_SKY,
+  WORLD_SURF_UNDERWATER,
+  WORLD_SURF_WATER,
+} from "../../../src/platform/ports/scene_port.ts";
+import {
+  SURF_DRAWSKY,
+  SURF_DRAWTURB,
+  SURF_PLANEBACK,
+  SURF_UNDERWATER,
+  VERTEXSIZE,
+} from "../../../src/sim/model/types.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
+
+// A polygon of n vertices whose fields count up from base
+function poly(n: number, base: number) {
+  const verts = new Float32Array(n * VERTEXSIZE);
+  for (let i = 0; i < verts.length; i++) verts[i] = base + i * 0.5;
+  return { numverts: n, verts, next: null, flags: 0, chain: null };
+}
+
+// deno-lint-ignore no-explicit-any
+function surface(over: Record<string, any> = {}) {
+  return {
+    flags: 0,
+    polys: poly(4, 0),
+    plane: { normal: new Float32Array([0, 0.6, 0.8]) },
+    texinfo: { texture: { name: "wall" } },
+    lightmaptexturenum: 2,
+    styles: new Uint8Array([0, 5, 255, 9]),
+    ...over,
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+function model(surfaces: any[], leafs: any[] = [null]): Model {
+  return {
+    numsurfaces: surfaces.length,
+    surfaces,
+    numleafs: leafs.length - 1,
+    leafs,
+  } as unknown as Model;
+}
+
+Deno.test("worldDescBuild gives the solid surfaces drawGLPoly's triangle list", () => {
+  const a = surface();
+  const b = surface({ polys: poly(3, 100), flags: SURF_PLANEBACK });
+  const desc = worldDescBuild(model([a, b]));
+  assertEquals(desc.numSurfaces, 2);
+  assertEquals(Array.from(desc.vertexCount), [6, 3], "(numverts - 2) * 3");
+  assertEquals(Array.from(desc.firstVertex), [0, 6], "one after another");
+  assertEquals(desc.numVerts, 9);
+
+  // the same bytes rFillPolyArrays writes for each, b's normal flipped
+  for (
+    const [k, surf, n] of [[0, a, [0, 0.6, 0.8]], [1, b, [
+      -0,
+      -0.6,
+      -0.8,
+    ]]] as const
+  ) {
+    const count = desc.vertexCount[k];
+    const pos = new Float32Array(count * 3);
+    const nor = new Float32Array(count * 3);
+    const uv = new Float32Array(count * 2);
+    const lm = new Float32Array(count * 2);
+    rFillPolyArrays(surf.polys, n[0], n[1], n[2], pos, nor, uv, lm);
+    const v = desc.firstVertex[k];
+    const at = (a: Float32Array, size: number) =>
+      Array.from(a.subarray(v * size, (v + count) * size));
+    assertEquals(at(desc.position, 3), Array.from(pos), `position ${k}`);
+    assertEquals(at(desc.normal, 3), Array.from(nor), `normal ${k}`);
+    assertEquals(at(desc.uv, 2), Array.from(uv), `uv ${k}`);
+    assertEquals(at(desc.lmUv, 2), Array.from(lm), `lmUv ${k}`);
+  }
+
+  // the styles on every vertex, 255 from the first 255 on
+  assertEquals(
+    Array.from(desc.lmStyles.subarray(0, 8)),
+    [0, 5, 255, 255, 0, 5, 255, 255],
+  );
+  assertEquals(Array.from(desc.lmPage), [2, 2]);
+});
+
+Deno.test("worldDescBuild gives no vertices to what the world batches don't draw", () => {
+  const surfaces = [
+    surface({ flags: SURF_DRAWSKY }),
+    surface({ flags: SURF_DRAWTURB }),
+    surface({ texinfo: { texture: null } }),
+    surface({ polys: null }),
+    surface({ polys: poly(1, 0) }), // fewer than 3: no triangle
+    surface({ flags: SURF_UNDERWATER, plane: null }),
+  ];
+  const desc = worldDescBuild(model(surfaces));
+  assertEquals(Array.from(desc.vertexCount), [0, 0, 0, 0, 0, 6]);
+  assertEquals(Array.from(desc.flags), [
+    WORLD_SURF_SKY,
+    WORLD_SURF_WATER,
+    0,
+    0,
+    0,
+    WORLD_SURF_UNDERWATER,
+  ]);
+  assertEquals(desc.numVerts, 6);
+  // no plane: the normal drawGLPoly defaults to
+  assertEquals(Array.from(desc.normal.subarray(0, 3)), [0, 0, 1]);
+});
+
+Deno.test("worldDescBuild orders each surface by the first leaf that lists it", () => {
+  const s = [surface(), surface(), surface(), surface()];
+  const leafs = [
+    null,
+    { contents: -2, firstmarksurface: [s[0]], nummarksurfaces: 1 }, // solid
+    { contents: -1, firstmarksurface: [s[2], s[0]], nummarksurfaces: 2 },
+    { contents: -1, firstmarksurface: [s[0], s[1]], nummarksurfaces: 2 },
+    { contents: -1, firstmarksurface: 0, nummarksurfaces: 0 },
+  ];
+  const desc = worldDescBuild(model(s, leafs));
+  const leaf = 16777216;
+  assertEquals(Array.from(desc.order), [
+    2 * leaf + 0, // leaf 2 before leaf 3; the solid leaf 1 lists nothing
+    3 * leaf + 1,
+    2 * leaf + 2,
+    -1, // in no leaf: a brush model's
+  ]);
+});

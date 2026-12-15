@@ -190,6 +190,43 @@ export interface SkelMeshDesc {
 /** One model's streams, decoded by the front-end. */
 export type AliasMeshDesc = MdlMeshDesc | SkelMeshDesc;
 
+/** WorldDesc.flags: a sky surface (no vertices yet: the sky pass reads the model). */
+export const WORLD_SURF_SKY = 1;
+/** WorldDesc.flags: a liquid (no vertices yet: the water pass reads the model). */
+export const WORLD_SURF_WATER = 2;
+/** WorldDesc.flags: under a liquid, so its batch warps (SURF_UNDERWATER). */
+export const WORLD_SURF_UNDERWATER = 4;
+
+/**
+ * The world model's surfaces, written by the front-end at map load
+ * (frontend/world_desc.ts); the backend builds its world batches from them
+ * (world_meshes.ts rBuildWorldMeshes). Surface k is the world model's surface
+ * k, so the indices match surfaceVisible. Stage 6 PR 3c, second part: the
+ * solid surfaces' vertices. The liquids, the sky, the materials, the external
+ * brush models and SceneResources.loadWorld come in the next part.
+ */
+export interface WorldDesc {
+  readonly numVerts: number; // triangle list
+  readonly numSurfaces: number;
+  readonly position: Float32Array; // 3 per vertex
+  /** The surface's plane normal, flipped for SURF_PLANEBACK; 3 per vertex */
+  readonly normal: Float32Array;
+  readonly uv: Float32Array; // 2 per vertex
+  readonly lmUv: Float32Array; // 2 per vertex
+  /** The surface's 4 light styles, 255 from the first 255 on; 4 per vertex */
+  readonly lmStyles: Uint8Array;
+  /** Per surface, as are the next four. 0 vertices: nothing to draw. */
+  readonly firstVertex: Int32Array;
+  readonly vertexCount: Int32Array;
+  readonly lmPage: Int32Array; // -1 none
+  readonly flags: Uint8Array; // WORLD_SURF_*
+  /**
+   * The batch sort: the surface's first leaf times 2^24, plus its index; -1
+   * in no leaf (a brush model's surface). Float64: it passes 2^31.
+   */
+  readonly order: Float64Array;
+}
+
 /**
  * Textures and alias meshes by handle (stage 6 PR 2). Creating and disposing
  * may allocate; drawing doesn't. An alias model's mesh is made from the
