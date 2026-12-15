@@ -71,10 +71,10 @@ a surface is visible when a marked leaf holds it, the rule
 `rSetWorldBatchVisibility` (`world_meshes.ts`) applied to each surface's leaves
 before PR 3. It also receives the water and sky surface index lists. In WebXR
 the walk needs the headset: the front-end fills the view record, then
-`Scene.readHeadPose` gives this frame's eye frusta for culling and the head
-origin for the next frame's leaf. Since PR 3 `frontend/view_frustum.ts`
-`viewSetupXRFrusta` culls with them; `rBeginView` (`scene_passes.ts`) still
-reads the head origin from the driver until PR 5 moves it.
+`Scene.readHeadPose` poses the rig there and gives this frame's eye frusta for
+culling (`frontend/view_frustum.ts` `viewSetupXRFrusta`). The head origin for
+the next frame's leaf is the WebXR driver's, which resets it with the session:
+`frontend/view_setup.ts` `viewBegin` reads it from `platform/vid_state.ts`.
 
 ### Handles and lifetimes
 
@@ -507,14 +507,14 @@ export interface Scene {
   cancelWarmup(): void;
   readViewBuffers(width: number, height: number): Promise<ViewBuffers> | null;
     /**
-   * WebXR: poses the rig from tables.view, then writes this frame's eye frusta
-   * and the head origin they give, which the next frame's view leaf uses.
-   * frusta: per eye, 4 planes of normal x, y, z and dist, in world units (32
-   * floats for 2 eyes). origin: 3 floats. Returns the eye count: -1 outside
-   * XR, 0 in XR before the first pose (cull nothing). PR 3 changed this from
-   * "0 outside XR": outside XR the view's own frustum culls.
+   * WebXR: poses the rig from tables.view, then writes this frame's eye
+   * frusta. frusta: per eye, 4 planes of normal x, y, z and dist, in world
+   * units (32 floats for 2 eyes). Returns the eye count: -1 outside XR, 0 in
+   * XR before the first pose (cull nothing). PR 3 changed this from "0
+   * outside XR": outside XR the view's own frustum culls. PR 5 dropped the
+   * head origin: the driver keeps it (vid_state.ts xrGetHeadOrigin).
    */
-  readHeadPose(origin: Float32Array, frusta: Float32Array): number;
+  readHeadPose(frusta: Float32Array): number;
   dispose(): void;
 }
 ```
@@ -576,13 +576,25 @@ calls `draw("skyroom")`, puts the view's back with `skyMask` set, and calls
 camera. The backend's `draw` (`scene_passes.ts` `rDrawPass`) starts a view in
 its first pass: it presents the view before it, draws the 2D since under it,
 binds the target or the off-screen buffer and clears. `present` is the end of
-the frame, so it also lets unused targets go and stops the GPU timer.
+the frame, so it also moves the counter that has a target's first view of the
+next frame clear it, and stops the GPU timer.
 `beginFrame` is the pixel ratio, the dynamic resolution and the GPU timer; the
 quality presets and the particle limit stay with the caller, which is the
 front-end's side. `view.mirrorPlane` replaces `rState.mirrorPlane`. `draw` still
 walks the world and fills the instances itself, and says whether it met a sky
 surface (`skyroomPass.seen`): the fill moves out of it with the view leaf and
 the water, sky and mirror lists.
+
+PR 5, fourth part: a view's head. `frontend/view_setup.ts` has `R_SetupFrame`'s
+two halves: `viewBegin` (the renderer's `beginView`) finds the eye and the view
+leaf, and `viewSetup`, which `viewPassesDraw` calls before each `draw`, steps
+the light styles and the frame count and builds the vectors, the culling
+frustum, the WebXR eye frusta and the material frames. The `r_waterwarp 2`
+scales are `view.fovScaleX` and `view.fovScaleY`, per pass: a skyroom wobbles by
+its own camera's leaf. `fovX` and `fovY` stay unscaled, since the gun's fov
+scale and the particles' pixel size read them so. The backend keeps the camera
+(`rSetupGL`) and poses the WebXR rig in `readHeadPose`. The world walk, the
+lists, the instances and `fxStep` move next.
 
 ### Where each effect lives
 

@@ -6,7 +6,8 @@
 
 import { rBindScene, rBound, rSetDebugServer } from "./bound.ts";
 import { backendScene } from "./scene.ts";
-import { rBeginView, rCheckQuality } from "./scene_passes.ts";
+import { rCheckQuality } from "./scene_passes.ts";
+import { viewBegin } from "./frontend/view_setup.ts";
 import { dFlushCaches, rInit, rNewMap } from "./startup.ts";
 import { playerSkinsTranslate } from "./frontend/player_skin.ts";
 import { rPushDlights } from "./frontend/dynamic_light.ts";
@@ -85,7 +86,7 @@ const renderer: Renderer = {
   models: glModelUploader,
   session,
   feedback,
-  beginView: rBeginView,
+  beginView: (vieworg) => viewBegin(rState, vieworg, rBound.rWorld),
   beginFrame(maxfps, timedemo, now) {
     rCheckQuality();
     backendScene.beginFrame(maxfps, timedemo, now);

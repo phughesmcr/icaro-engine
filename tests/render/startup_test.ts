@@ -478,12 +478,25 @@ Deno.test("timerefresh draws to the screen after a CSQC view into a target", asy
   const { threeTables } = await import("../../src/render/scene_tables.ts");
   const { clFrame } = await import("../../src/client/frame.ts");
   const { rRefdef } = await import("../../src/render/frontend/refdef.ts");
+  const { vidState } = await import("../../src/platform/vid_state.ts");
+  const { d2dFlushList, d2dList } = await import("../../src/ui/draw2d.ts");
   const view = threeTables.view;
   const savedWorld = cl.worldmodel;
   const savedEntity = rState.rWorldEntity;
   const savedLog = console.log;
   const savedYaw = rRefdef.viewangles[1];
+  const savedRenderer = vidState.renderer;
+  const savedDrawn = clFrame.viewsdrawn;
   try {
+    // the last frame's 2D, which the timed views leave alone
+    d2dList.quads = 2;
+    d2dList.batchCount = 1;
+    vidState.renderer = {
+      getRenderTarget() {
+        throw new Error("drew the 2D");
+      },
+    } as unknown as typeof vidState.renderer;
+    clFrame.viewsdrawn = 1; // and its views
     // the last view went into a target page; renderscene has since put the
     // frame's target back to the screen
     view.viewtarget = 3;
@@ -494,6 +507,7 @@ Deno.test("timerefresh draws to the screen after a CSQC view into a target", asy
     console.log = () => {};
     gl_rmisc.rTimeRefreshF();
     assertEqual(view.viewtarget, -1, "the record says the screen");
+    assertEqual(view.viewsdrawn, 0, "each is the first of its frame");
     // each of the 128 draws turns the view: the record has the last turn
     assertEqual(view.angles[1], 127 / 128 * 360, "the last frame's yaw");
   } finally {
@@ -501,6 +515,10 @@ Deno.test("timerefresh draws to the screen after a CSQC view into a target", asy
     cl.worldmodel = savedWorld;
     rState.rWorldEntity = savedEntity;
     view.viewtarget = -1;
+    view.viewsdrawn = 0;
+    clFrame.viewsdrawn = savedDrawn;
+    vidState.renderer = savedRenderer;
+    d2dFlushList();
     rRefdef.viewangles[1] = savedYaw;
   }
 });

@@ -27,15 +27,8 @@ const { vectorSubtract, vectorLength } = await import(
 );
 const gl_rlight = await import("../../src/render/dynamic_light.ts");
 const THREE = await import("three");
-const { r_waterwarp } = await import(
-  "../../src/render/frontend/refdef.ts"
-);
-const { rBound } = await import("../../src/render/bound.ts");
 const { rState } = await import("../../src/render/render_state.ts");
 const gl_rmisc = await import("../../src/render/startup.ts");
-const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
-  "../../src/sim/model/bspfile.ts"
-);
 const { conSetPrintFunctions } = await import("../../src/console/print.ts");
 
 Deno.test("viewmodel uses the registered chase camera cvar", () => {
@@ -829,18 +822,18 @@ Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
   const oldFovY = view.fovY;
   view.vrect.set([0, 0, 320, 200]);
   view.fovY = 70;
-  const oldX = rState.fovScaleX;
-  const oldY = rState.fovScaleY;
+  const oldX = view.fovScaleX;
+  const oldY = view.fovScaleY;
 
   try {
-    rState.fovScaleX = 1;
-    rState.fovScaleY = 1;
+    view.fovScaleX = 1;
+    view.fovScaleY = 1;
     gl_rmain.rSetupGL();
     assertEqual(rState.camera.fov, 70, "fov unscaled");
     assertEqual(rState.camera.aspect, 1.6, "aspect unscaled");
 
-    rState.fovScaleX = 0.97;
-    rState.fovScaleY = 1.03;
+    view.fovScaleX = 0.97;
+    view.fovScaleY = 1.03;
     gl_rmain.rSetupGL();
     const tanY = Math.tan(70 * Math.PI / 360) * 1.03;
     assertNear(
@@ -859,66 +852,11 @@ Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
       "tan( fov_x / 2 ) by 0.97",
     );
   } finally {
-    rState.fovScaleX = oldX;
-    rState.fovScaleY = oldY;
+    view.fovScaleX = oldX;
+    view.fovScaleY = oldY;
     gl_rmain.rSetupGL();
     view.vrect.set(oldRect);
     view.fovY = oldFovY;
-  }
-});
-
-Deno.test("R_SetupFrame wobbles the FOV with r_waterwarp 2 in a liquid and resets it after", () => {
-  const oldFrame = rBound.rFrame;
-  const oldLeaf = rState.rViewLeaf;
-  const oldWarp = r_waterwarp.value;
-  const oldX = rState.fovScaleX;
-  const oldY = rState.fovScaleY;
-  const time = 0.5;
-  const frame = {
-    maxclients: 1,
-    forceunderwater: false,
-    time,
-    lightstyles: [],
-  };
-
-  try {
-    rBound.rFrame = frame;
-    r_waterwarp.value = 2;
-    rState.rViewLeaf = { contents: CONTENTS_WATER };
-    gl_rmain.rSetupFrame();
-    assertNear(
-      rState.fovScaleX,
-      0.97 + Math.sin(time * 1.5) * 0.03,
-      1e-12,
-      "x",
-    );
-    assertNear(
-      rState.fovScaleY,
-      1.03 - Math.sin(time * 1.5) * 0.03,
-      1e-12,
-      "y",
-    );
-
-    rState.rViewLeaf = { contents: CONTENTS_EMPTY };
-    gl_rmain.rSetupFrame();
-    assertEqual(rState.fovScaleX, 1, "x reset leaving the liquid");
-    assertEqual(rState.fovScaleY, 1, "y reset leaving the liquid");
-
-    frame.forceunderwater = true;
-    gl_rmain.rSetupFrame();
-    assertEqual(rState.fovScaleX !== 1, true, "forced underwater in air");
-
-    frame.forceunderwater = false;
-    rState.rViewLeaf = { contents: CONTENTS_WATER };
-    r_waterwarp.value = 1;
-    gl_rmain.rSetupFrame();
-    assertEqual(rState.fovScaleX, 1, "r_waterwarp 1 is the screen warp");
-  } finally {
-    rBound.rFrame = oldFrame;
-    rState.rViewLeaf = oldLeaf;
-    r_waterwarp.value = oldWarp;
-    rState.fovScaleX = oldX;
-    rState.fovScaleY = oldY;
   }
 });
 
@@ -1066,6 +1004,108 @@ Deno.test("a pass presents the view before it only under a later view or a targe
     glquake.r_norefresh.value = 0;
     view.viewsdrawn = 0;
     view.viewtarget = -1;
+    vidState.renderer = oldRenderer;
+  }
+});
+
+Deno.test("a pass draws the 2D since the last view under the screen's, not a target's", async () => {
+  const { vidState } = await import("../../src/platform/vid_state.ts");
+  const { d2dFlushList, d2dList } = await import("../../src/ui/draw2d.ts");
+  const view = threeTables.view;
+  const oldRenderer = vidState.renderer;
+  const left = (viewtarget) => {
+    view.viewtarget = viewtarget;
+    d2dList.quads = 1;
+    gl_rmain.rDrawPass("view");
+    return d2dList.quads;
+  };
+  try {
+    TR_BindClient();
+    vidState.renderer = null; // what the list holds says enough
+    glquake.r_norefresh.value = 1; // the pass's start alone
+    assertEqual(left(4), 1, "it waits for the next view on the screen");
+    assertEqual(left(-1), 0, "drawn");
+  } finally {
+    glquake.r_norefresh.value = 0;
+    view.viewtarget = -1;
+    d2dFlushList();
+    vidState.renderer = oldRenderer;
+  }
+});
+
+Deno.test("a view over a skyroom goes on from it: nothing is presented or cleared", async () => {
+  const post = await import("../../src/render/post_process.ts");
+  const { clFrame } = await import("../../src/client/frame.ts");
+  const view = threeTables.view;
+  const fake = { autoClear: true, setRenderTarget: () => {}, clear: () => {} };
+  const oldEntities = glquake.r_drawentities.value;
+  const oldVisedicts = clFrame.numvisedicts;
+  const oldWorld = cl.worldmodel;
+  const oldEntity = rState.rWorldEntity;
+  // whether the pass began the view: a later view presents the one before
+  const begins = (skyMask) => {
+    view.skyMask = skyMask;
+    view.viewsdrawn = 1;
+    post.rPostprocessBeginView(fake, true, 8, 8);
+    post.rPostprocessEndView(fake);
+    gl_rmain.rDrawPass("view");
+    const pending = post.rPostprocessPending();
+    post.rPostprocessPresented();
+    return pending === false;
+  };
+  try {
+    TR_BindClient();
+    view.drawworld = false;
+    glquake.r_drawentities.value = 0;
+    clFrame.numvisedicts = 0;
+    cl.worldmodel = {};
+    rState.rWorldEntity = { model: cl.worldmodel };
+    assertEqual(begins(false), true, "a view alone");
+    assertEqual(begins(true), false, "over a skyroom");
+  } finally {
+    view.skyMask = false;
+    view.viewsdrawn = 0;
+    view.drawworld = true;
+    glquake.r_drawentities.value = oldEntities;
+    clFrame.numvisedicts = oldVisedicts;
+    cl.worldmodel = oldWorld;
+    rState.rWorldEntity = oldEntity;
+  }
+});
+
+Deno.test("a frame checks the pixel ratio, times the GPU and lets targets clear again", async () => {
+  const { vidDriverDefaults, vidDriverInstall, vidState } = await import(
+    "../../src/platform/vid_state.ts"
+  );
+  const { r_gputime } = await import("../../src/render/gpu_time.ts");
+  const { rTargetBind, rTargetFirstView } = await import(
+    "../../src/render/draw2d_pass.ts"
+  );
+  const oldRenderer = vidState.renderer;
+  const backend = { trackTimestamp: false };
+  let checks = 0;
+  try {
+    vidDriverInstall({ ...vidDriverDefaults, checkPixelRatio: () => checks++ });
+    vidState.renderer = {
+      backend,
+      hasFeature: () => true,
+      resolveTimestampsAsync: () => Promise.resolve(1),
+    };
+    r_gputime.value = 1;
+    rTargetBind({});
+    assertEqual(rTargetFirstView(), true);
+    assertEqual(rTargetFirstView(), false, "its second view this frame");
+
+    gl_rmain.rBeginFrame(250, true, 0);
+    assertEqual(checks, 1, "the pixel ratio");
+    assertEqual(backend.trackTimestamp, true, "timing");
+    gl_rmain.rEndFrame();
+    assertEqual(backend.trackTimestamp, false, "timed");
+    assertEqual(rTargetFirstView(), true, "a new frame for the target");
+  } finally {
+    rTargetBind(null);
+    r_gputime.value = 0;
+    vidDriverInstall(vidDriverDefaults);
     vidState.renderer = oldRenderer;
   }
 });

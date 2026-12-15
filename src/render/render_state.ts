@@ -26,11 +26,6 @@ interface RState {
    */
   rWorldEntity: Entity | null;
   /**
-   * compatability
-   * @see WinQuake/gl_rmain.c r_cache_thrash
-   */
-  rCacheThrash: boolean;
-  /**
    * bumped when going to a new PVS
    * @see WinQuake/gl_rmain.c r_visframecount
    */
@@ -52,14 +47,6 @@ interface RState {
   rViewLeaf: MLeaf | null;
   /** @see WinQuake/gl_rmain.c r_oldviewleaf */
   rOldViewLeaf: MLeaf | null;
-  /**
-   * How much r_waterwarp 2 scales tan( fov / 2 ) this frame, across and
-   * up: 1 and 1 when the view isn't warped (rSetupFrame).
-   * @see Ironwail Quake/gl_rmain.c r_fovx
-   */
-  fovScaleX: number;
-  /** @see Ironwail Quake/gl_rmain.c r_fovy */
-  fovScaleY: number;
   gldepthmin: number;
   gldepthmax: number;
   glx: number;
@@ -84,7 +71,6 @@ interface RState {
 /** glquake.h's render state; the renderer modules write it directly. */
 export const rState: RState = {
   rWorldEntity: null,
-  rCacheThrash: false,
   rVisFrameCount: 0,
   rFrameCount: 0,
   cBrushPolys: 0,
@@ -93,8 +79,6 @@ export const rState: RState = {
   mirror: false,
   rViewLeaf: null,
   rOldViewLeaf: null,
-  fovScaleX: 1,
-  fovScaleY: 1,
   gldepthmin: 0,
   gldepthmax: 1,
   glx: 0,

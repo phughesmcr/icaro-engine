@@ -45,7 +45,6 @@ import {
   r_wateralpha,
 } from "./definitions.ts";
 import {
-  rBeginView,
   rInit as rInitRmain,
   rNewMap as rNewMapRmain,
 } from "./scene_passes.ts";
@@ -57,6 +56,7 @@ import {
 } from "./frontend/dynamic_light.ts";
 import { glModelUploadInit } from "./model_upload.ts";
 import { rReadPointFileF } from "../fx/particles.ts";
+import { d2dFlushList } from "../ui/draw2d.ts";
 import { skyInit, skyNewMap } from "./sky.ts";
 import { rClearLeafEfrags } from "./frontend/efrags.ts";
 import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
@@ -65,6 +65,7 @@ import { rBound } from "./bound.ts";
 import { threeTables } from "./scene_tables.ts";
 import { viewRecordFill, viewRecordRefdef } from "./frontend/view_record.ts";
 import { viewPassesDraw } from "./frontend/view_passes.ts";
+import { viewBegin } from "./frontend/view_setup.ts";
 import { backendScene } from "./scene.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import type { RenderWorld } from "../platform/ports/render_port.ts";
@@ -144,6 +145,10 @@ export function rTimeRefreshF(): void {
   // the view record as the client's frame has it now: a CSQC program's last
   // view may have been into a target, which renderscene has since put back
   viewRecordFill(threeTables.view, frame);
+  // only the 3D view is timed: the last frame's 2D is not drawn under it (the
+  // next frame starts its own), and no view goes over another
+  d2dFlushList();
+  threeTables.view.viewsdrawn = 0;
 
   finish();
 
@@ -151,10 +156,10 @@ export function rTimeRefreshF(): void {
   for (let i = 0; i < 128; i++) {
     rRefdef.viewangles[1] = i / 128.0 * 360.0;
     viewRecordRefdef(threeTables.view, rRefdef);
-    // rSetupFrame no longer sets rOrigin and the view leaf; rBeginView
+    // the passes don't set rOrigin and the view leaf; viewBegin
     // does (docs/design/engine-interfaces.md 2.3). The vSetContentsColor and
     // vCalcBlend calls stay out: their inputs don't change in the loop (4.5).
-    rBeginView(rRefdef.vieworg);
+    viewBegin(rState, rRefdef.vieworg, cl);
     viewPassesDraw(backendScene, rState, frame, cl);
   }
 

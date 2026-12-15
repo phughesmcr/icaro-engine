@@ -28,6 +28,8 @@ export function newViewRecord(): ViewRecord {
     angles: new Float32Array(3),
     fovX: 0,
     fovY: 0,
+    fovScaleX: 1,
+    fovScaleY: 1,
     contents: CONTENTS_EMPTY,
     drawworld: true,
     viewsdrawn: 0,
