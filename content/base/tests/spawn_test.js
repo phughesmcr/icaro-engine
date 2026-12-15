@@ -136,7 +136,7 @@ function assert_all_walk(who) {
   });
 }
 
-Deno.test("base spawn: in coop a second player joins beside the first, and both walk", async () => {
+Deno.test("base spawn: in coop a second player joins beside the first, and both walk", () => {
   load("start", 1);
   assert(at(0, start.start.origin), "the first player is at the start");
   join_guest(1);
@@ -147,7 +147,7 @@ Deno.test("base spawn: in coop a second player joins beside the first, and both 
 });
 
 for (const map of ["start", "next"]) {
-  Deno.test(`base spawn: a full deathmatch of ${map} has every player apart and able to walk`, async () => {
+  Deno.test(`base spawn: a full deathmatch of ${map} has every player apart and able to walk`, () => {
     load(map, 0);
     for (let i = 1; i < MAX_PLAYERS; i++) {
       join_guest(i);
@@ -162,7 +162,7 @@ for (const map of ["start", "next"]) {
   });
 }
 
-Deno.test("base spawn: kill respawns a player clear of the others", async () => {
+Deno.test("base spawn: kill respawns a player clear of the others", () => {
   load("start", 0);
   join_guest(1);
   join_guest(2);
@@ -174,7 +174,7 @@ Deno.test("base spawn: kill respawns a player clear of the others", async () => 
   }
 });
 
-Deno.test("base spawn: with every spawn point taken, the player on the one used is moved to a clear one", async () => {
+Deno.test("base spawn: with every spawn point taken, the player on the one used is moved to a clear one", () => {
   load("start", 1);
   const spots = start.spawns;
   assertEqual(spots.length, MAX_PLAYERS - 1, "coop spots besides the start");
@@ -200,7 +200,7 @@ Deno.test("base spawn: with every spawn point taken, the player on the one used 
   assertEqual(overlaps(), "", "overlapping players");
 });
 
-Deno.test("base spawn: a player who left doesn't hold a spawn point", async () => {
+Deno.test("base spawn: a player who left doesn't hold a spawn point", () => {
   load("start", 1);
   join_guest(1);
   run_qc(1, qcvm.prGlobalStruct.ClientDisconnect);
