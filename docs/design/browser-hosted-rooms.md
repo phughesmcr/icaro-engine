@@ -219,8 +219,8 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   storage, so hibernation doesn't reset them; the Workers rate-limit bindings
   in front are a cheap, approximate first filter. The lobby caps each IP's
   sockets, rooms and joins (an IPv6 /64 counting as one IP, and 2 pending joins
-  per room), refuse a public room whose name holds a link or a
-  blocked word, and refuse to host for an IP in `BLOCKED_HOSTS` (same README,
+  per room), refuses a public room whose name holds a link or a
+  blocked word, and refuses to host for an IP in `BLOCKED_HOSTS` (same README,
   "Room names and blocked hosts").
 
   Lobby sockets become long-lived for hosts and for joiners until they connect.

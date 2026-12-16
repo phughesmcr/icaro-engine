@@ -622,7 +622,7 @@ Deno.test("WS: WS_HandleRequest counts a -trustproxy room's players by the forwa
         "peer address by default",
       );
 
-      server.WS_SetConfig({ trustQueryIp: true, trustAnyPeer: true });
+      server.WS_SetConfig({ trustAnyPeer: true });
       assertEqual(
         server.WS_HandleRequest(request(), info).status,
         503,
