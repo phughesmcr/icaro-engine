@@ -40,9 +40,10 @@ much less than those engines do.
 - **Entities.** All of a map's entities are in one flat block of memory
   ([perf](perf.md)).
 - **Full and HUD-only programs.** A client program that is the very file the server
-  named runs in full: it can draw the whole view and gets every hook. Any other one
-  draws only the HUD, as in Ironwail, so a player can't bring a program that steers a
-  game the server didn't agree to. A HUD may also be in `progs.dat` itself.
+  named runs in full: it can draw the whole view and gets every hook. During an old demo,
+  which names no file, any program does. Otherwise it draws only the HUD, as in Ironwail,
+  so a player can't bring a program that steers a game the server didn't agree to. A
+  HUD may also be in `progs.dat` itself.
 - **Where a client program comes from.** The player's own files, or the server. The
   server names the program it has by checksum and size, and a client that lacks it
   downloads it (8 MB at most) and checks both. The last 8 are kept.
@@ -57,20 +58,23 @@ honest. So a downloaded program:
   `csqc_uri_allow <origin>`; the player's own may use the page's origin;
 - can't change the `cl_download_csprogs` setting that let it in.
 
-No program may change the player's saved key bindings. Its own lie on top and go when
-it does, and it can't take the keys for Escape, the console or the menu.
+The bindings that any program makes with `setkeybind` lie on top of the player's, aren't
+saved and go when the program does, and it can't take the keys for Escape, the console or
+the menu.
 
 ## Extensions and builtins
 
-"Server" and "client" are the two machines; a mod's `progs.dat` is the server's.
+"Server" and "client" are the two machines; a mod's `progs.dat` is the server's. An
+empty cell means that it doesn't apply there.
 
 | Builtins | From | Server | Client |
 | --- | --- | --- | --- |
 | id's, and Ironwail's extensions | id, IW | done | done |
 | Strings, cvars, maths, files (`FRIK_FILE`), memory | QSS | done | done |
 | `spawnfunc_<classname>`, `.button3` to `.button8`, `.movement`, `EndFrame` | QSS, FTE | done | |
-| `sleep`, `fork`, `abort` | FTE | done | |
-| `infokey`, `multicast`, `clientstat`, `globalstat` | QSS, FTE | done | missing |
+| `sleep`, `fork`, `abort` | FTE | done | done |
+| `clientstat`, `globalstat` | IW, QSS, FTE | done | |
+| `infokey`, `multicast` | QSS, FTE | done | missing |
 | Reading a map's surfaces (`getsurface*`) | QSS, FTE | done | missing |
 | Scripted particles, rain and snow | QSS, FTE | done | done |
 | `tracebox`, `findfloat`, `findchain`, `findflags`, `copyentity` | QSS, FTE | missing | done |
@@ -78,6 +82,9 @@ it does, and it can't take the keys for Escape, the console or the menu.
 | `te_*` effects, besides rain and snow | QSS, FTE | missing | partial |
 | `registercvar`, `checkbuiltin`, `builtin_find`, `digest_hex`, `calltimeofday` | QSS, FTE | missing | done |
 | `uri_get` and `uri_post` | FTE | missing | done |
+| Hash tables (`hash_*`), `json_*`, `instr`, `strtrim`, `crc16`, `uri_escape` | QSS, FTE | missing | done |
+| `checkpvs`, `getmodelindex`, `stopsound`; renaming, copying and removing files | QSS, FTE | missing | done |
+| The `GameCommand` entry point | QSS | missing | done |
 | Skeletons (`skel_*`) | FTE | missing | partial |
 | `forceinfokey`, `findradius_list`, `isbackbuffered` | QSS, FTE | missing | missing |
 | `addprogs` and `extern*`, which join several programs | FTE | missing | missing |
@@ -97,6 +104,7 @@ client QuakeC.
 `checkextension` says yes only to a name whose every promise Icaro keeps, so it says no
 to many that mostly work, such as `DP_QC_TOKENIZE_CONSOLE`. More of the client's names
 (`FTE_CSQC_*`, `DP_CSQC_*`) wait for someone to check each one's whole promise.
+`FTE_INFOBLOBS` would need an addition to the protocol.
 
 ## Client QuakeC
 
@@ -108,17 +116,24 @@ full and draws its own view.
 | --- | --- | --- |
 | HUD, console, print, damage and key hooks | done | `setpause`, `keynumtostring_omgwtf`, the `_menu` forms, the `vid_conwidth` and `vid_conheight` variables |
 | Drawing the view (`CSQC_UpdateView`), up to four views a frame | partial | a skyroom outside what the server sends shows nothing; only the first view in VR |
-| Its own entities and models | partial | `colormod`, `RF_DEPTHHACK`, `RF_ADDITIVE`, `RF_USEAXIS`, `RF_NOSHADOW`; finding a tag (`gettagindex`, `gettaginfo`); `pushmove`, `getlight`, `frameforname`, `loadfromdata`; colliding with the server's entities |
+| Its own entities and models | partial | `colormod`, `RF_DEPTHHACK`, `RF_ADDITIVE`, `RF_USEAXIS`, `RF_NOSHADOW`; tags (`gettagindex`, `gettaginfo`, `rotatevectorsbytag`); `pushmove`, `getlight`, `frameforname`, `loadfromdata`; colliding with the server's entities |
 | Entities the server sends it (`SendEntity`, `CSQC_Ent_Update`), and messages both ways | done | `CSQC_Event`, and `F`, `I` and `U` in `sendevent` |
 | Watching the engine's entities (`deltalisten`, `getentity`) | partial | solidity, speed, glow and tags; turning off the engine's lights and trails |
-| Sound, lights and particles | partial | DarkPlaces' particle spawner, `adddecal`, `boxparticles`, `getsoundtime`, `getchannellevel`, `soundupdate`, and `te_*` such as `te_blood` and `te_explosionrgb` |
+| Sound, lights and particles | partial | DarkPlaces' particle spawner, `adddecal`, `boxparticles`, `getsoundtime`, `getchannellevel`, `soundupdate`, `getsoundindex`, `soundnameforindex`, `particleeffectquery`, `effect`, and `te_*` such as `te_blood`, `te_explosionrgb`, `te_bloodshower` and `te_particlecube` |
 | Input and player movement | partial | `getmousepos`, `setmousepos`, `input_cursor_*`, `input_clienttime`, gyro and VR input, the `pmove_*` and `movevar_*` variables, rumble |
 | Polygons, lines and turned pictures | partial | repeating textures, `addtrisoup_simple`, DarkPlaces' guess between 2D and 3D |
-| Drawing into textures | partial | 2D, depth, a second colour, cube maps, `r_uploadimage`, `r_readimage`, VR |
-| Fonts (`loadfont`) | partial | `scale=`, `outline=`, `blur=`, `voffset=`, `drawfontscale`, a font in a loose file |
+| Drawing into textures | partial | 2D, depth (`VF_RT_DEPTH`), more colours, `VF_RT_SOURCECOLOUR`, `VF_RT_RIPPLE`, cube maps, `r_uploadimage`, `r_readimage`, VR |
+| Fonts (`loadfont`) | partial | `scale=`, `outline=`, `blur=`, `voffset=`, `drawfontscale`, font maps, the system's fonts, a font in a loose file |
 | Custom skins, and light for an entity | partial | `compose`, `geomset`, `qwskin`, `h2class`, models of several surfaces, the light's direction |
 | Skeletons | partial | ragdolls, `skel_mmap`, the `_ptr` forms, so `FTE_CSQC_SKELETONOBJECTS` isn't offered |
 | `sendpacket` to the server | done | it goes over the game's connection, to that server only |
+
+Limits: 16,384 vertices of a program's own shapes in a scene, 32 of its lights drawn at
+once, textures to draw into of up to 2048 pixels a side, 32 font slots, web replies of 1 MB
+with 32 requests waiting (`pr_enable_uriget 0` blocks all), and `sendpacket` of 1,023
+bytes, 10 a second.
+
+`CSIE_PASTE` isn't built, because FTEQW's client programs never get it either.
 
 ## In flight and planned
 
@@ -148,14 +163,16 @@ full and draws its own view.
 - `remove` refuses the world and players, as FTEQW's does.
 - `traceline` takes a position that isn't a number as 0, and `lightstyle` ignores a
   style that is out of range, as in QuakeSpasm.
-- `clientstat` refuses strings, as QuakeSpasm does, though Arcane Dimensions asks for
+- `clientstat` refuses strings, as Ironwail and Quakespasm-Spiked do, though Arcane Dimensions asks for
   them.
 - A `cmd` that a client program sends while joining waits until the player is in the
   game. Quakespasm-Spiked sends it at once, and Arcane Dimensions' is lost.
+- Temporary strings share a ring of buffers, as in QuakeSpasm, so a mod that keeps one
+  too long finds another's text in it.
 - A client program's key hook also gets the character that a key types, as in FTEQW.
 - A mod may move its players itself. `SV_RunClientCommand` runs for each step, after
-  `PlayerPreThink`, and the client predicts it. `SV_PlayerPhysics` replaces the
-  engine's movement and isn't predicted; `pr_no_playerphysics 1` skips it. The server
+  `PlayerPreThink`; the client predicts an ordinary walk, not what the mod's function
+  does. `SV_PlayerPhysics` replaces the engine's movement and isn't predicted; `pr_no_playerphysics 1` skips it. The server
   doesn't fill in `input_weapon`, `input_cursor_*`, `input_clienttime` or
   `input_lightlevel`. The rest is on [server](server.md).
 
