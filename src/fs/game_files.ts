@@ -120,6 +120,11 @@ export function comGameModuleName(): string | null {
   return defaultPakFs.gameModuleName();
 }
 
+/** Returns the running game's `csprogs.dat`, never another game module's, or `null`. */
+export function comLoadCsprogs(): ArrayBuffer | null {
+  return defaultPakFs.loadCsprogs();
+}
+
 /** Returns true when the base `pak0.pak` (`BASE_PATH_ID`) declares its own game data. */
 export function comBaseIsOwnData(): boolean {
   return defaultPakFs.baseIsOwnData();

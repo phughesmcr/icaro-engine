@@ -11,6 +11,7 @@ import { hostTiming } from "../../sim/frame_clock.ts";
 import { conState } from "../../console/console_state.ts";
 import { keyState } from "../../console/keys/key_state.ts";
 import { key_game } from "../../platform/key_codes.ts";
+import { vid } from "../../platform/vid_state.ts";
 import {
   con_logcenterprint,
   scr_centertime,
@@ -195,6 +196,11 @@ function scrDrawCenterString() {
     y = Math.floor(_vid.height * 0.35);
   } else {
     y = 48;
+  }
+  // Deviation from the C: below a client program's HUD along the top
+  if (conState.conHudTop > 0) {
+    const top = Math.ceil(conState.conHudTop * _vid.height / vid.height);
+    if (top > y) y = top;
   }
 
   while (start < scrCenterstring.length) {

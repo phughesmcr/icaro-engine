@@ -239,7 +239,7 @@
       "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE content/base/gen/main.js"
     },
     "base-qc": {
-      "description": "Recompile content/base/qc/ ($FTEQCC or <data>/fteqcc). After a QuakeC change, commit progs.dat and progs.sha256 together.",
+      "description": "Recompile content/base/qc/ and csqc/ where their sources changed ($FTEQCC or <data>/fteqcc). After a QuakeC change, commit the .dat and .sha256 together.",
       "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=FTEQCC,ICARO_DATA,HOME,USERPROFILE --allow-run content/base/gen/qc_main.js"
     },
     "base-render": {
