@@ -19,6 +19,7 @@ import {
   worldarraysReset,
   type WorldTextureRef,
 } from "./world_arrays.ts";
+import { rClearBatchUpdateRanges, rDropBatchBounds } from "./batched_mesh.ts";
 import { rMergeBatchDraws } from "./world_batch.ts";
 import {
   glCreateWorldArrayMaterial,
@@ -211,6 +212,8 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
       batchedMesh.setMatrixAt(instanceId, identityMatrix);
       rAddWorldInstance(batchedMesh, instanceId, item.sd, item.texture);
     }
+    rClearBatchUpdateRanges(batchedMesh);
+    rDropBatchBounds(batchedMesh);
     root.add(batchedMesh);
     worldBatchedMeshes.push(batchedMesh);
   }
@@ -251,6 +254,8 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
       batchedMesh.setMatrixAt(instanceId, identityMatrix);
       rAddWorldInstance(batchedMesh, instanceId, surfData, texture);
     }
+    rClearBatchUpdateRanges(batchedMesh);
+    rDropBatchBounds(batchedMesh);
 
     root.add(batchedMesh);
     worldBatchedMeshes.push(batchedMesh);
