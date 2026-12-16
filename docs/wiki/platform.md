@@ -12,8 +12,8 @@ folder of changes over `id1`. Memory was one block (the hunk, zone and cache in
 paks have any name.
 
 In Icaro the browser or Deno is the system. A host passes the engine what it has
-through ports (`src/platform/ports/`), so the engine's core never calls a browser
-directly. JavaScript's own heap replaces Quake's memory code, so `flush` does
+through ports (`src/platform/ports/`), so the engine's core hardly ever calls a
+browser directly. JavaScript's own heap replaces Quake's memory code, so `flush` does
 nothing.
 
 ## In the code
@@ -70,8 +70,10 @@ of its loose files that Icaro's servers and `deno task client-build` write.
 ## Open issues
 
 - The game server takes only one `-game`.
-- `src/client/` still uses the browser's `window` and `document` directly in
-  three files: `connection.ts`, `net/reconnect.ts` and `net/demo.ts`.
+- A few files outside `src/platform/` still use the browser's `window` and
+  `document` directly: `connection.ts`, `net/reconnect.ts` and `net/demo.ts` in
+  `src/client/`, `pics.ts` and `screen/screen.ts` in `src/ui/`, and the `menu.ts` of
+  both game modules.
 - No file in `src/` has an SPDX licence header.
 - Fullscreen and a real gamepad haven't been checked. (unchecked)
 
