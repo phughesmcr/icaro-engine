@@ -549,6 +549,45 @@ Deno.test("ED_NewString grows the string table geometrically and keeps earlier o
   }
 });
 
+Deno.test("a string read again is what its bytes are now", () => {
+  const old = { strings: qcvm.prStringsData, tempOfs: qcvm.prStringTempOfs };
+
+  try {
+    const temps = pr.STRINGTEMP_BUFFERS * pr.STRINGTEMP_LENGTH;
+    prSetStringsData(new Uint8Array(temps));
+    qcvm.prStringTempOfs = 0;
+
+    // more strings than are remembered, in buffers used over and over
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < 5000; i++) {
+        const ofs = pr.prSetTempString("str" + i);
+        assertEqual(prGetString(ofs), "str" + i, "a temp string");
+        assertEqual(prGetString(ofs), "str" + i, "and again");
+      }
+    }
+
+    const zoned = pr.prZoneString("first");
+    assertEqual(prGetString(zoned), "first", "zoned");
+    pr.prUnzoneString(zoned);
+    assertEqual(prGetString(zoned), "", "freed");
+    assertEqual(pr.prZoneString("other"), zoned, "the block is used again");
+    assertEqual(prGetString(zoned), "other", "its new string");
+    qcvm.prStringsData[zoned] = 0xef;
+    assertEqual(prGetString(zoned), "\xefther", "a byte written in place");
+    assertEqual(prGetString(zoned + 1), "ther", "from inside a string");
+
+    const long = "x".repeat(500);
+    const ofs = pr.prSetTempString(long + "a");
+    assertEqual(prGetString(ofs), long + "a", "a long string");
+    qcvm.prStringsData[ofs + 500] = 0x62;
+    assertEqual(prGetString(ofs), long + "b", "a long string changed");
+  } finally {
+    pr.prClearZoneStrings();
+    prSetStringsData(old.strings);
+    qcvm.prStringTempOfs = old.tempOfs;
+  }
+});
+
 // id's prUglyValueString writes "%f", and edParseEpair reads it with atof
 Deno.test("saved floats are written as %f and read back", () => {
   const accessor = prAllocEdicts(1, 105)[0]._fieldAccessor;

@@ -24,7 +24,7 @@
 //   ?scale=<n>           the 3D view's render scale (video.ts)
 //   ?cfg.<cvar>=<value>  a URL_SAFE client setting (platform/trust.ts) with a
 //                        check in URLCFG_CVARS, for this page load only:
-//                        apps/web/src/main.ts sets it with cvarSetTransient, so it is
+//                        engine_start.ts sets it with cvarSetTransient, so it is
 //                        never written to the saved config
 //
 // Not read here: ?room= and ?server= (connection plumbing in

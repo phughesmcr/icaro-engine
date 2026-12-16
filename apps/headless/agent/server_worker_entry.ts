@@ -10,6 +10,14 @@ import { svQcvm } from "../../../src/vm/progs_state.ts";
 import { agentHashState } from "./state_hash.ts";
 import { agentServerEdicts, agentServerUseTrace } from "./server_truth.ts";
 
+// Under Deno a Worker's console.log is the process's stdout, which carries the
+// MCP server's replies (agent_mcp.ts). A page keeps its console.
+if ("Deno" in globalThis) {
+  console.log = console.error;
+  console.info = console.error;
+  console.debug = console.error;
+}
+
 // QuakeC's random(); null puts Math.random back
 serverProbeRegister("seed", (seed) => sysSetRandomSeed(seed as number | null));
 serverProbeRegister("time", () => sv.time);

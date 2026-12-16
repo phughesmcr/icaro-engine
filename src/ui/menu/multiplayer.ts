@@ -9,9 +9,17 @@ import {
   K_UPARROW,
   key_menu,
 } from "../../platform/key_codes.ts";
-import { mDrawPic, mDrawTransPic, mPrintWhite, mRowAt } from "./draw.ts";
+import { mInGame } from "./dispatch.ts";
+import {
+  mDrawPic,
+  mDrawTransPic,
+  mPrint,
+  mPrintWhite,
+  mRowAt,
+} from "./draw.ts";
 import { menuGame } from "./game.ts";
 import { mMenuGameOptionsF } from "./gameoptions.ts";
+import { mInviteCode, mMenuInviteF } from "./invite.ts";
 import { mMenuLanConfigF } from "./join.ts";
 import { mMenuSetupF } from "./setup.ts";
 import {
@@ -28,7 +36,12 @@ import { qcServices } from "../../games/shared/qc_services.ts";
 
 /** @see WinQuake/menu.c m_multiplayer_cursor */
 let mMultiplayerCursor = 0;
-const MULTIPLAYER_ITEMS = 3;
+// Web addition: a fourth row, Invite friends, while the page is in a room
+let mInRoom = false;
+
+function mMultiplayerItems() {
+  return mInRoom && mInGame() ? 4 : 3;
+}
 
 /** @see WinQuake/menu.c M_Menu_MultiPlayer_f */
 export function mMenuMultiPlayerF(): void {
@@ -36,6 +49,8 @@ export function mMenuMultiPlayerF(): void {
   menuState.mState = m_multiplayer;
   menuState.mEntersound = true;
   menuState.mReturnReason = "";
+  mInRoom = mInviteCode() !== null;
+  if (mMultiplayerCursor >= mMultiplayerItems()) mMultiplayerCursor = 0;
 }
 
 /** @see WinQuake/menu.c M_MultiPlayer_Draw */
@@ -48,6 +63,9 @@ function mMultiPlayerDraw() {
     32,
     qcServices.drawCachePic(menuGame.pics.multiplayerRows),
   );
+
+  // text, as the rows' picture has no such row
+  if (mMultiplayerItems() === 4) mPrint(74, 98, "Invite friends");
 
   const f = Math.floor(hostTiming.hostTime * 10) % 6;
   mDrawTransPic(
@@ -70,14 +88,14 @@ function mMultiPlayerKey(key: number) {
       break;
     case K_DOWNARROW:
       qcServices.sLocalSound("misc/menu1.wav");
-      if (++mMultiplayerCursor >= MULTIPLAYER_ITEMS) {
+      if (++mMultiplayerCursor >= mMultiplayerItems()) {
         mMultiplayerCursor = 0;
       }
       break;
     case K_UPARROW:
       qcServices.sLocalSound("misc/menu1.wav");
       if (--mMultiplayerCursor < 0) {
-        mMultiplayerCursor = MULTIPLAYER_ITEMS - 1;
+        mMultiplayerCursor = mMultiplayerItems() - 1;
       }
       break;
     case K_ENTER:
@@ -94,6 +112,9 @@ function mMultiPlayerKey(key: number) {
         case 2:
           mMenuSetupF();
           break;
+        case 3:
+          mMenuInviteF(mMenuMultiPlayerF);
+          break;
       }
 
       break;
@@ -103,7 +124,7 @@ function mMultiPlayerKey(key: number) {
 export const multiplayerScreen: MenuScreen = mScreen({
   draw: mMultiPlayerDraw,
   key: mMultiPlayerKey,
-  rowAt: (vy, slack) => mRowAt(vy, 32, 20, MULTIPLAYER_ITEMS, slack),
+  rowAt: (vy, slack) => mRowAt(vy, 32, 20, mMultiplayerItems(), slack),
   hover: (row) => {
     mMultiplayerCursor = row;
   },
@@ -112,9 +133,11 @@ export const multiplayerScreen: MenuScreen = mScreen({
     mMultiPlayerKey(K_ENTER);
   },
   cursor: () => mMultiplayerCursor,
-  rows: () => [
-    mRow("multiplayer.join", "Join a Game"),
-    mRow("multiplayer.new_game", "New Game"),
-    mRow("multiplayer.setup", "Setup"),
-  ],
+  rows: () =>
+    [
+      mRow("multiplayer.join", "Join a Game"),
+      mRow("multiplayer.new_game", "New Game"),
+      mRow("multiplayer.setup", "Setup"),
+      mRow("multiplayer.invite", "Invite friends"),
+    ].slice(0, mMultiplayerItems()),
 });

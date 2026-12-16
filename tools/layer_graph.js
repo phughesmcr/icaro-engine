@@ -110,7 +110,6 @@ export const LAYERS = {
   // rules.
   "apps/web/src/intro.ts": "browser",
   "apps/web/src/pwa_launch.ts": "browser",
-  "apps/web/src/webmcp.ts": "browser",
   // Composes the single player Worker, so it wires browser transports in.
   "src/host/server_worker_link.ts": "app",
   // A Worker entry: it imports apps/web/src/server_worker.ts.
@@ -609,11 +608,6 @@ export const DUPLICATE_GLOBALS = [
     why: PER_C_FILE,
     names: ["MAX_CLIP_PLANES", "STOP_EPSILON"],
     files: ["src/sim/pmove/pmove.ts", "src/sim/nq_phys.ts"],
-  },
-  {
-    why: PER_GAME,
-    names: ["LIST_ROW"],
-    files: ["src/games/icaro/hud.ts", "src/ui/menu/maps.ts"],
   },
   {
     why: PER_GAME,

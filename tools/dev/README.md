@@ -125,7 +125,8 @@ deno task ref zoom_fov
 `ref.ts` takes a function, cvar, command or builtin name (case-sensitive; a
 cvar's C identifier works too) and shows where id's Quake `bf4ac42`, QuakeSpasm
 `13f16f2`, Ironwail `3fa96fe` and this checkout's `src/` and `apps/room-server/` define
-it, as `file:line`, with a cvar's default and a builtin's number. "Not there"
+it, as `file:line`, with a cvar's default and a builtin's number. A C function
+renamed here is found by the `@see` line that cites it, shown as `port`. "Not there"
 means no line has the name. Where lines have it but none is a definition it
 knows, it lists the first ones: it reads text, so a name built at run time or by
 a macro is only a mention.
@@ -517,7 +518,7 @@ call `devCheckWrite` first.
 Dev tools are never console commands, cvars, QuakeC builtins or protocol
 messages; nothing `apps/web/src/main.ts`, `apps/room-server/game_server.ts` or `apps/headless/agent_mcp.ts`
 reaches may import `apps/headless/dev/` (`tools/tests/dev_run_test.js`); they are not on
-`window.icaro` or WebMCP, and no URL parameter loads them.
+`window.icaro`, and no URL parameter loads them.
 
 ## The protocol
 

@@ -30,7 +30,6 @@ import { qcServices } from "../shared/qc_services.ts";
 import { icaroClientAssets } from "./assets.ts";
 import {
   hudDraw,
-  hudDrawFinale,
   hudDrawIntermission,
   hudInit,
   hudInitScreen,
@@ -59,7 +58,7 @@ const icaroClient: GameClient = {
   hudChanged() {},
   drawHud: hudDraw,
   drawIntermission: hudDrawIntermission,
-  drawFinale: hudDrawFinale,
+  drawFinale: hudDrawIntermission,
   drawMenu: mDraw,
   // no powerups
   powerupCshift(_items: number, cshift: ClientCshift) {

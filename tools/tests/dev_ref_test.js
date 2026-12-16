@@ -110,6 +110,20 @@ Deno.test("Icaro's cvar, command and function forms are found", () => {
   assertJson(find("SCR_SizeUp_f"), [["function", 16]]);
 });
 
+Deno.test("a C function renamed here is found by the @see that cites it", () => {
+  const source = [
+    "/**",
+    " * @see WinQuake/sv_phys.c SV_Physics_Toss",
+    " */",
+    "function svPhysicsToss(ent: Edict): void {} // not SV_Physics_Toss",
+    "// @see WinQuake/sv_phys.c SV_Physics_TossAll",
+  ].join("\n");
+  assertJson(
+    brief(findInTs("src/server/physics.ts", source, "SV_Physics_Toss")),
+    [["port", 2]],
+  );
+});
+
 Deno.test("Icaro's builtin tables are read", () => {
   const table = [
     "  PF_setorigin, // void(entity e, vector o) setorigin = #2;",

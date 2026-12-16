@@ -61,9 +61,7 @@ commands in `macros.ts` and screenshots in
 - Headless play: `apps/headless/host.ts` runs the
   host, a local server and a loopback client under Deno with no rendering.
   Its header gives the usage.
-- MCP server: `apps/headless/agent_mcp.ts` serves stdio (`deno task agent-mcp`) and
-  Streamable HTTP on `127.0.0.1` (`--http`, `apps/headless/agent_mcp_http.ts`, the 2025
-  revisions only). It runs the
+- MCP server: `apps/headless/agent_mcp.ts` serves stdio (`deno task agent-mcp`). It runs the
   headless host in lockstep and exposes `start`, `step`, `goto`, `turn_to`,
   `attack`, `observe`, `cmd`, `key`, `menu` and
   `screenshot` (`step`, `goto`, `turn_to`, `attack` and `observe` take `map`;
@@ -74,9 +72,7 @@ commands in `macros.ts` and screenshots in
   without one they are off. It is built on the official MCP TypeScript SDK
   (`@modelcontextprotocol/server` 2.5.0, pinned in `deno.lock`), whose
   `serveStdio` serves both the initialize-based versions (2024-11-05 to
-  2025-11-25) and 2026-07-28. It has no `act` yet; HTTP uses
-  the SDK's `WebStandardStreamableHTTPServerTransport`, tested in
-  `apps/headless/tests/agent_mcp_http_test.js`. `apps/headless/tests/agent_mcp_test.js`
+  2025-11-25) and 2026-07-28. It has no `act` yet. `apps/headless/tests/agent_mcp_test.js`
   replays a seeded action log (moving, firing, a console command) against the
   process's first game and gets the same hash.
 - MCP content: with no arguments the server mounts the repository's LibreQuake
@@ -184,7 +180,6 @@ it.
      use today, including this app's browser pane and Claude in Chrome;
    - an MCP server on Deno, headless and uncapped, for Claude Code and other MCP
      clients;
-   - WebMCP tool registration, feature-detected and opt-in (`webmcp 1`);
    - an `aria-live` text mirror and DOM menu for accessibility-tree agents and
      screen-reader players.
 
@@ -384,47 +379,12 @@ document it. A useful `goto` needs a graph. Options, in order:
     `index.html` links it with a `<link rel="alternate">` tag, and the deployed
     client ships it.
 - **MCP server on Deno** (`apps/headless/agent_mcp.ts`):
-  - Runs the same core headless, with stdio and Streamable HTTP transports.
+  - Runs the same core headless, over stdio.
   - Tools stay few and coarse, as in doom-mcp: `start`, `step`, `act`, `observe`
     and `screenshot`. Each returns the default text observation. As built, the
     headless `screenshot` returns an error instead (see Status).
   - Without rendering, the pixel tiers are unavailable, but
     the text tiers work, and this is where uncapped speed matters.
-  - HTTP (`apps/headless/agent_mcp_http.ts`, `deno task agent-mcp --http [--port n]`)
-    serves the same tools over the Streamable HTTP transport at
-    `http://127.0.0.1:8790/mcp`:
-    - It binds `127.0.0.1` only; there is no option to bind elsewhere.
-    - Every request needs `Authorization: Bearer <token>`. The token is made on
-      first use in `<data folder>/agent-mcp-token` (owner-readable only);
-      delete the file to change it.
-    - A request whose `Origin` is not the server's own is refused. Without an
-      `Origin`, as from a command-line client, it is accepted.
-    - Requests with the token are rate limited: 60 at once, then 30 a second.
-    - One session (`Mcp-Session-Id`). A second `initialize` is refused until the
-      client sends `DELETE`, or has been idle for 10 minutes.
-    - Only the 2025 revisions: 2026-07-28 has no sessions, so its requests get
-      400, from which the specification has a client that speaks both fall back
-      to `initialize`. Replies are JSON; there is no SSE stream, and `GET` is
-      405.
-    - The game outlives the session: a new client finds it where it was.
-    - To add it to Claude Code, with the server running:
-
-      ```sh
-      claude mcp add --transport http icaro http://127.0.0.1:8790/mcp --header "Authorization: Bearer $(cat ~/.quake/agent-mcp-token)"
-      ```
-
-- **WebMCP**: register the same tools on `document.modelContext` or
-  `navigator.modelContext` when present. Use `readOnlyHint` for `observe`.
-  - As built (`apps/web/src/webmcp.ts`): eight tools (`icaro_new_game`,
-    `icaro_step`, `icaro_goto`, `icaro_turn_to`, `icaro_attack`,
-    `icaro_observe`, `icaro_cmd`, `icaro_screenshot`) on `document.modelContext`
-    only, without annotations.
-  - Opt-in: nothing is registered until the player sets the archived cvar
-    `webmcp 1` (console or saved config; default 0). Setting it back to 0
-    removes the tools by aborting the signal they were registered with (and
-    calling `unregisterTool` where the host has it). A link can't set it
-    (`?cfg.webmcp` is refused) and nor can a remote server's `stuffcmd`, since
-    `icaro_cmd` runs any console command.
 - **Accessibility mirror** (`src/platform/browser/a11y_mirror.ts`): a visually
   hidden copy of what the canvas shows, for accessibility-tree agents and for
   blind players. Always on in the browser client.
@@ -448,12 +408,11 @@ document it. A useful `goto` needs a graph. Options, in order:
 - On a public lobby, server-only tiers (edict health, entities outside the PVS,
   ASCII map through walls) are a wallhack. Gate them on `sv.active`, or on a
   server cvar the room host sets (for example an agent-friendly room flag).
-  - As built in `apps/headless/agent_mcp.ts` (stdio and HTTP): without a local server
+  - As built in `apps/headless/agent_mcp.ts` (stdio): without a local server
     (`sv.active`), a call that asks for the map tier or `truth: true` is
     refused, and a `truth` left out is off.  There is no room flag.
 - Bots don't join public lobby rooms (decided 2026-12-04,
   `architecture-plan.md`, Phase 9). The MCP server's headless host registers no
-  remote transports, and `deno task agent-mcp` allows the network on
-  `127.0.0.1` only, so its `connect` reaches no public room.
+  remote transports, and `deno task agent-mcp` allows no network, so its `connect` reaches no public room.
 - The server stays NQ-faithful. Nothing here changes `sv_phys.js` or
   `sv_user.js`.

@@ -34,6 +34,7 @@ import {
   mGameOptionsResetLevel,
   mMenuGameOptionsF,
 } from "../../ui/menu/gameoptions.ts";
+import { inviteScreen } from "../../ui/menu/invite.ts";
 import {
   lanConfigScreen,
   mMenuLanConfigF,
@@ -84,6 +85,7 @@ import {
   m_credits,
   m_gameoptions,
   m_help,
+  m_invite,
   m_keys,
   m_lanconfig,
   m_load,
@@ -623,6 +625,7 @@ const menuScreens: Record<MState, MenuScreen> = {
   [m_modemconfig]: mScreen(),
   [m_lanconfig]: lanConfigScreen,
   [m_gameoptions]: gameOptionsScreen,
+  [m_invite]: inviteScreen,
   [m_search]: mScreen(),
   [m_slist]: slistScreen,
   [m_credits]: mScreen({
