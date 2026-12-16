@@ -2020,6 +2020,8 @@ export class PakFileSystem {
       }
       if (pak === null || pak.files.length === 0) break;
       mount(pak, name);
+      // the base is one pak: no request to find that out
+      if (this.#isBasePakUrl(dir + name)) break;
     }
 
     if (this.#wildPaks()) {

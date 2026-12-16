@@ -15,9 +15,6 @@ import { USER_FILE_PREFIX } from "../console/console_host.ts";
 import { SAVE_STORAGE_PREFIX } from "../platform/save_names.ts";
 import type { RTCRelayMessage } from "../platform/browser/net/rtc_relay.ts";
 
-/** How long the page waits for `ready` before it runs the server itself. */
-export const SW_READY_TIMEOUT_MS = 10000;
-
 /**
  * The settings the server writes that the page keeps: save slots, and the
  * files QuakeC writes under data/ (files.ts). Sent with `init`, and each
@@ -51,6 +48,8 @@ export interface SWInit {
   /** The game module the page chose (registry.ts) */
   readonly game: string;
   readonly mounts: readonly SWMount[];
+  /** The page's paks by URL (comFetchedPaks), not to be fetched again */
+  readonly paks: ReadonlyMap<string, ArrayBuffer>;
   /** comSetUserPaks's map, before the mounts */
   readonly userPaks: ReadonlyMap<string, Blob>;
   /** comSetUserFiles's map */
@@ -171,7 +170,7 @@ export type SWWorkerMessage =
   /** r_showbboxes' server view (debugBoxesPack), after a frame */
   | { readonly t: "boxes"; readonly buffer: ArrayBuffer }
   | { readonly t: "ready" }
-  /** The Worker couldn't start: the page runs the server itself */
+  /** The Worker couldn't start */
   | { readonly t: "failed"; readonly message: string }
   /** Console text, formatted */
   | { readonly t: "print"; readonly text: string }

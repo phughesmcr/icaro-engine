@@ -28,6 +28,7 @@ import {
   comSetUserFiles,
   comSetUserPaks,
 } from "../../../src/fs/game_files.ts";
+import { pakHold } from "../../../src/platform/pak_prefetch.ts";
 import { comInitArgv, comSetContent } from "../../../src/console/args.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { sprintf } from "../../../src/console/sprintf.ts";
@@ -112,6 +113,8 @@ let driver: MsgPortDriver | null = null;
 /** The room's joiners, whose channels the page holds */
 let relay: ReturnType<typeof rtcRelayWorker> | null = null;
 let ready = false;
+/** What the page sent before ready, to handle in order once it is */
+const early: unknown[] = [];
 // the page's last spawn or shutdown request: a status says which it follows
 let requestId = 0;
 // a spawn whose command is in the buffer, answered after the next frame
@@ -221,6 +224,7 @@ async function start(init: SWInit): Promise<void> {
   comSetUserPaks(new Map(init.userPaks));
   comSetUserFiles(new Map(init.userFiles));
   comSetDeferSounds(true); // the page plays them
+  for (const [url, bytes] of init.paks) pakHold(url, bytes);
   for (const step of init.mounts) await mount(step);
   comSetLooseFileBasePaths([...init.looseDirs]);
   // The page's game when it is registered, else the paks' (server_games.ts)
@@ -252,6 +256,7 @@ async function start(init: SWInit): Promise<void> {
   cvarSetChangeListener(cvarChanged);
   ready = true;
   post({ t: "ready" });
+  for (const data of early.splice(0)) onControl(data);
 }
 
 /**
@@ -513,7 +518,10 @@ function stepTick(message: Extract<SWPageMessage, { t: "tick" }>): void {
 }
 
 function onControl(data: unknown): void {
-  if (ready === false) return;
+  if (ready === false) {
+    early.push(data);
+    return;
+  }
   const message = data as SWPageMessage;
   try {
     switch (message.t) {

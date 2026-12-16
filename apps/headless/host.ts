@@ -446,21 +446,24 @@ export async function headlessInit(
     }];
     for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
     const entry = opts.serverWorkerEntry;
-    const serverWorker = await serverWorkerStart({
-      baseURL: "",
-      argv,
-      game: game.manifest.name,
-      mounts,
-      userPaks: comUserPaks(),
-      userFiles: comUserFiles(),
-      looseDirs,
-    }, entry && (() => new Worker(entry, { type: "module" })));
+    const serverWorker = serverWorkerStart(
+      entry && (() => new Worker(entry, { type: "module" })),
+    );
     if (typeof serverWorker === "string") {
       throw new Error(
         "headless_init: the server Worker didn't start: " + serverWorker,
       );
     }
-    serverWorker.install();
+    serverWorker.install({
+      baseURL: "",
+      argv,
+      game: game.manifest.name,
+      mounts,
+      paks: new Map(), // read from disk there
+      userPaks: comUserPaks(),
+      userFiles: comUserFiles(),
+      looseDirs,
+    });
     headlessWorker = serverWorker;
   }
 
@@ -469,7 +472,14 @@ export async function headlessInit(
     game,
     clhost,
   );
-  if (headlessWorker !== null) headlessWorker.afterHostInit();
+  if (headlessWorker !== null) {
+    headlessWorker.afterHostInit();
+    // a page doesn't wait, but the callers here count frames
+    const why = await headlessWorker.started;
+    if (why !== null) {
+      throw new Error("headless_init: the server Worker didn't start: " + why);
+    }
+  }
 
   // quake.rc ends in startdemos; as with +map, the demo loop never starts
   cls.demonum = -1;

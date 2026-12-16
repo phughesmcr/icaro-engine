@@ -11,15 +11,20 @@ import { comArgsState } from "../../src/console/args_state.ts";
 import {
   COM_ENGINE_PAK_URL,
   comAddEnginePak,
+  comAddPakSequence,
+  comFetchedPaks,
   comFetchPak,
   comFindFile,
   comIsBasePakURL,
+  comSetUserPaks,
 } from "../../src/fs/game_files.ts";
+import { LOOSE_LISTING_FILE } from "../../src/fs/pak_format.ts";
 import { urlCfgBaseDirs } from "../../src/platform/browser/url_config.ts";
 import {
   PAK_BASE_URL,
   PAK_ENGINE_URL,
   pakForgetPrefetched,
+  pakHold,
   pakOnPrefetched,
   pakPrefetch,
   pakTakePrefetched,
@@ -208,6 +213,35 @@ Deno.test("COM_FetchPak asks again when the prefetch failed", async () => {
       },
     );
   }
+});
+
+Deno.test("the base's mount asks for no pak1, and a server Worker's, given its bytes, for no pak", async () => {
+  // at an address of its own: the mounts above are this file system's too
+  const url = "https://icaro.test/own/" + PAK_BASE_URL;
+  const answer = (asked) =>
+    asked === url ? chunked(PAK, {}) : new Response("", { status: 404 });
+  const listing = {
+    url: url.replace("pak0.pak", LOOSE_LISTING_FILE),
+    range: null,
+  };
+  await withFetch(answer, async (log) => {
+    assertJson(await comAddPakSequence(url), 1, "the page's");
+    assertJson(log, [listing, { url, range: null }], "the page's requests");
+  });
+  const paks = comFetchedPaks();
+  assertJson(paks.get(url).byteLength, PAK.length, "held by the page");
+  comSetUserPaks(new Map([[url.toLowerCase(), new Blob([PAK])]]));
+  assertJson(comFetchedPaks().has(url), false, "the player's own go as Blobs");
+  comSetUserPaks(new Map());
+  await withFetch(answer, async (log) => {
+    pakHold(url, paks.get(url));
+    assertJson(await comAddPakSequence(url), 1, "the Worker's");
+    assertJson(
+      log.filter((asked) => asked.url.endsWith(".pak")),
+      [],
+      "the Worker's requests",
+    );
+  });
 });
 
 Deno.test("COM_AddEnginePak takes the launcher's download", async () => {
