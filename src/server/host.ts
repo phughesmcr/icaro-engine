@@ -8,6 +8,7 @@ import { conPrintf } from "../console/print.ts";
 import { cvarSetServerBroadcast } from "../console/cvar.ts";
 import { msgWriteByte } from "../net/msg_write.ts";
 import { svc_disconnect } from "../net/protocol/protocol_defs.ts";
+import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import {
   netCanSendMessage,
   netGetMessage,
@@ -34,13 +35,14 @@ export function svHostInit(game: GameModule): void {
   });
 }
 
-/** @see WinQuake/host.c Host_FindMaxClients */
-export function svAllocClients(
-  maxClients: number,
-  maxClientsLimit: number,
-): void {
+/**
+ * Not as in the C, whose slots are the -listen count or 4: a page is opened
+ * before its player decides to host, so it always has a full room's slots.
+ * @see WinQuake/host.c Host_FindMaxClients
+ */
+export function svAllocClients(maxClients: number): void {
   svs.maxclients = maxClients;
-  svs.maxclientslimit = maxClientsLimit;
+  svs.maxclientslimit = MAX_SERVER_CLIENTS;
   svs.clients = [];
   for (let i = 0; i < svs.maxclientslimit; i++) {
     svs.clients[i] = new Client();

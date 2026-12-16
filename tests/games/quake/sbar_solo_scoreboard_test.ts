@@ -4,7 +4,7 @@
 // than the bar.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual } from "../../support/assert.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 await import("../../../src/render/world_surfaces.ts");
 globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
@@ -12,14 +12,24 @@ globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual scre
 const sbar = await import("../../../src/games/quake/status_bar.ts");
 const common = await import("../../../src/games/quake/status_bar_common.ts");
 const { sbarSortFrags, fragsort } = common;
+const { sbarState } = await import(
+  "../../../src/games/quake/status_bar_state.ts"
+);
+const { scrDrawSbar } = await import(
+  "../../../src/games/quake/status_hud.ts"
+);
+const { scr_sbarscale } = await import(
+  "../../../src/games/shared/hud_cvars.ts"
+);
 const { cl } = await import("../../../src/client/session.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
 await import("../../../src/host/startup.ts");
 const { _hostFilterTime } = await import("../../../src/host/frame.ts");
 const server = await import("../../../src/sim/rules_cvars.ts");
-const { drawGetVirtualWidth, drawGetVirtualHeight } = await import(
-  "../../../src/ui/canvas.ts"
-);
+const { drawGetVirtualWidth, drawGetVirtualHeight, drawSetExternals } =
+  await import(
+    "../../../src/ui/canvas.ts"
+  );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
   await import("../../../src/games/quake/constants.ts");
 
@@ -251,6 +261,42 @@ stateTest("the deathmatch ranking title sits above its rows", () => {
     });
   }
 });
+
+stateTest(
+  "a full room's rows fit a phone held sideways at any scr_sbarscale",
+  () => {
+    const rows = new Set();
+    let height = 0;
+    TC_BindClient({
+      drawCharacter: (_x, y, c) => {
+        if (c !== 35) return; // '#', each player's name
+        rows.add(y);
+        height = drawGetVirtualHeight();
+      },
+    });
+    try {
+      drawSetExternals({ vid: { width: 844, height: 390 } });
+      scr_sbarscale.value = 3;
+      sbarState.sbShowscores = true;
+      cl.gametype = 1;
+      cl.maxclients = 16;
+      cl.scores = Array.from(
+        { length: 16 },
+        () => ({ name: "#", frags: 0, colors: 0 }),
+      );
+      scrDrawSbar(); // on scr_sbarscale's canvas
+      assertEqual(rows.size, 16, "rows");
+      assert(Math.max(...rows) + 8 <= height, "the last row is on screen");
+    } finally {
+      TC_BindClient({
+        drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
+      });
+      sbarState.sbShowscores = false;
+      scr_sbarscale.value = 0;
+      drawSetExternals({ vid: { width: 640, height: 480 } });
+    }
+  },
+);
 
 stateTest("a negative intermission count keeps its minus sign", async () => {
   const { sbNums } = await import(

@@ -198,6 +198,11 @@ async function beginGame({ search = "?server=wss://lobby.example/mp", link }) {
     try {
       setLocalServerLink(localServer(), link);
       cmd.cmdExecuteString("menu_gameoptions");
+      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW); // Max players
+      for (let i = 0; i < 20; i++) {
+        menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
+      }
+      menu_dispatch.mKeydown(keyCodes.K_UPARROW);
       menu_dispatch.mKeydown(keyCodes.K_UPARROW); // Listed
       menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
       menu_dispatch.mKeydown(keyCodes.K_DOWNARROW); // begin game
@@ -221,6 +226,7 @@ Deno.test("Start Game starts a listen server and registers the room with the lob
     "maxplayers listen noexit samelevel map",
     "the server's rules, then its map",
   );
+  assertEqual(commands[0].trim(), "maxplayers 16", "the most a room holds");
   assertEqual(hosted.length, 1, "one room");
   assertEqual(hosted[0].public, true, "listed, as the menu's row says");
   assertEqual(

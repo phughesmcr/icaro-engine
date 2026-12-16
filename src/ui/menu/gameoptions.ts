@@ -10,6 +10,7 @@ import { cbufAddText } from "../../console/cmd.ts";
 import { conPrintf } from "../../console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
+import { MAX_SERVER_CLIENTS } from "../../sim/limits.ts";
 import { coop, skill, teamplay } from "../../sim/rules_cvars.ts";
 import { localServer, localServerLink } from "../../host/local_server.ts";
 import {
@@ -108,7 +109,7 @@ export function mMenuGameOptionsF(): void {
     maxplayers = localServer().maxClients;
   }
   if (maxplayers < 2) {
-    maxplayers = localServer().maxClientsLimit;
+    maxplayers = MAX_SERVER_CLIENTS;
   }
 }
 
@@ -226,8 +227,8 @@ function mNetStartChange(dir: number) {
       // It points at command-line parms the browser has no way to pass,
       // so it is left out.
       maxplayers += dir;
-      if (maxplayers > localServer().maxClientsLimit) {
-        maxplayers = localServer().maxClientsLimit;
+      if (maxplayers > MAX_SERVER_CLIENTS) {
+        maxplayers = MAX_SERVER_CLIENTS;
       }
       if (maxplayers < 2) {
         maxplayers = 2;

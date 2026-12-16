@@ -15,6 +15,7 @@ import {
   drawSetClipRect,
   drawSetExternals,
 } from "../../ui/canvas.ts";
+import { mMenuCanvasScale } from "../../ui/menu/draw.ts";
 import { comSkipPath, comStripExtension } from "../../fs/path.ts";
 import { scr_viewsize } from "../../client/cvars.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
@@ -774,7 +775,21 @@ export function sbarSoloScoreboard(): void {
 function sbarDrawScoreboard() {
   sbarSoloScoreboard();
   if (cl.gametype === GAME_DEATHMATCH) {
+    sbarDeathmatchOverlayOverBar();
+  }
+}
+
+/**
+ * Sbar_DeathmatchOverlay while the bar's canvas is current. It goes on the
+ * menu's, as QuakeSpasm's does: 320x200 always fits there, and 16 players need
+ * all 200 lines, which a large scr_sbarscale doesn't leave a phone.
+ */
+function sbarDeathmatchOverlayOverBar(): void {
+  drawSetCanvasScale(mMenuCanvasScale());
+  try {
     sbarDeathmatchOverlay();
+  } finally {
+    drawSetCanvasScale(scr_sbarscale.value);
   }
 }
 
@@ -971,7 +986,7 @@ export function sbarDraw(): void {
       hasScores === false && cl.gametype === GAME_DEATHMATCH &&
       (sbarState.sbShowscores || cl.stats[STAT_HEALTH] <= 0)
     ) {
-      sbarDeathmatchOverlay();
+      sbarDeathmatchOverlayOverBar();
     }
     return;
   }

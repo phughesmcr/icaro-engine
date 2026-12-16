@@ -120,7 +120,6 @@ const workerServer: { -readonly [K in keyof LocalServer]: LocalServer[K] } = {
   active: false,
   name: "",
   maxClients: 1,
-  maxClientsLimit: 4,
   spawnCount: 0,
   activeClients: 0,
 };
@@ -542,7 +541,6 @@ function createServerWorker(
         workerServer.active = status.active;
         workerServer.name = status.name;
         workerServer.maxClients = status.maxClients;
-        workerServer.maxClientsLimit = status.maxClientsLimit;
         workerServer.spawnCount = status.spawnCount;
         workerServer.activeClients = status.activeClients;
         hostState.noclipAnglehack = status.noclipAnglehack;
