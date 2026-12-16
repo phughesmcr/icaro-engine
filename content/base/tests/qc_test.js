@@ -5,6 +5,7 @@
 // QuakeC change, `deno task base-qc` recompiles it.
 
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { comInitArgv } from "../../../src/console/args.ts";
 import { cbufInit, cmdInit } from "../../../src/console/cmd.ts";
@@ -30,7 +31,8 @@ const sources = Base_ReadSources(BASE_DIR);
 const progs = Base_Progs(sources);
 
 // What the engine calls without being asked: GlobalVars's entry points, and
-// the spawn functions the base's maps use
+// the spawn functions of every entity TrenchBroom offers for the base
+// (content/trenchbroom/Icaro/Icaro.fgd), but for qbsp's own func_ ones
 const REQUIRED_FUNCTIONS = [
   "main",
   "StartFrame",
@@ -42,9 +44,10 @@ const REQUIRED_FUNCTIONS = [
   "ClientDisconnect",
   "SetNewParms",
   "SetChangeParms",
-  "worldspawn",
-  "info_player_start",
-  "trigger_changelevel",
+  ...readFileSync(
+    new URL("../../trenchbroom/Icaro/Icaro.fgd", import.meta.url),
+    "utf8",
+  ).matchAll(/^@(?:Solid|Point)Class.*= (?!func_)(\w+) :/gm).map((m) => m[1]),
 ];
 
 function progsBuffer() {
