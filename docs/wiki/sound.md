@@ -6,7 +6,7 @@ Quake mixed sound itself. `snd_dma.c` gave each playing sound a channel (8 for
 moving sounds, 4 for a map's ambient water and wind, the rest for fixed ones),
 worked out a left and a right volume from its distance and direction, and
 `snd_mix.c` added the samples into a buffer at 11,025 Hz. Music was a CD track.
-QuakeSpasm replaced the CD with music files and raised the moving sounds to 128;
+QuakeSpasm added music files and raised the moving sounds to 128;
 Ironwail added the filter heard underwater.
 
 Icaro keeps Quake's channels and its sums for distance and direction, but
