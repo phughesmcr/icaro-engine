@@ -507,11 +507,30 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
   for (i = 1; i < modelPrecache.length; i++) {
     cl.modelPrecache[i] = modForName(modelPrecache[i], false);
     if (cl.modelPrecache[i] === null) {
-      clientHostCalls.hostError("Model " + modelPrecache[i] + " not found"); // QS: was Con_Printf + return
+      // QS: was Con_Printf + return. Not in C: what to make of it, as a room's
+      // host may run a mod the joiner lacks
+      clientHostCalls.hostError(
+        "Model " + modelPrecache[i] +
+          " not found. The server may run a mod you don't have.",
+      );
     }
 
     // the world is model 1: its BSP load apart from the other models'
-    if (i === 1) perfMeasure("map-bsp", "map-models-start");
+    if (i === 1) {
+      perfMeasure("map-bsp", "map-models-start");
+      // Not in C: the server lists each submodel of its map after it
+      // (svSpawnServer), so one it leaves out means another map of this name
+      const last = cl.modelPrecache[1]!.numsubmodels - 1;
+      if (
+        cls.demoplayback !== true && last > 0 &&
+        modelPrecache[1 + last] !== "*" + last
+      ) {
+        clientHostCalls.hostError(
+          "The server has another " + modelPrecache[1] +
+            ". It may run a mod you don't have.",
+        );
+      }
+    }
     clKeepaliveMessage();
   }
   perfMeasure("map-models", "map-models-start");

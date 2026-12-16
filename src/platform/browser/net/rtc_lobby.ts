@@ -31,6 +31,7 @@ import {
   rtcSetSignaller,
   type RTCSignaller,
 } from "./webrtc.ts";
+import { sysPageBase, sysPageURL } from "../../sys.ts";
 import { turnstileCancel, turnstileGetToken } from "../turnstile.ts";
 import { hostHiddenSetHosting } from "../host_hidden.ts";
 import {
@@ -56,6 +57,8 @@ const cvarSet = (name: string, val: string) => netPort.cvarSet(name, val);
 interface RTCLobbyRoom {
   readonly [key: string]: unknown;
   id: string;
+  /** the ?base= name of the content the room runs */
+  base?: unknown;
   /** to a joiner: how long its ICE servers last, in seconds */
   iceTtl?: number;
   /** to a joiner: the ticket that renews them (apps/lobby/lobby_rtc.ts) */
@@ -82,6 +85,8 @@ interface RTCLobbyHostRequest {
   maxPlayers: number;
   hostName: unknown;
   public: boolean;
+  /** the host page's sysPageBase */
+  base: string | null;
   options?: unknown;
   turnstile?: string;
 }
@@ -467,6 +472,31 @@ const rtcLobbySignaller: RTCSignaller = {
     return session;
   },
 
+  // Throws if the joined room runs other content than this page: a map of the
+  // same name would load in the host's place. The page first starts again on
+  // the room's content if any player can have it. The lobby's word reaches
+  // the address only as one of those names; an older lobby says nothing.
+  checkContent(code: string) {
+    const base = joinSession?.room?.base;
+    const own = sysPageBase();
+    if (typeof base !== "string" || own === null || base === own) return;
+    if (base !== "librequake" && base !== "icaro") {
+      throw _rtcLobbyError(
+        base === "id1" ?
+          "This room plays the original Quake" :
+          base === "rerelease" ?
+          "This room plays the 2021 rerelease" :
+          "This room plays other game data",
+      );
+    }
+    const url = new URL(sysPageURL(code));
+    url.searchParams.set("base", base);
+    url.searchParams.delete("game"); // it ran over the content being left
+    // not assign: Back would join the room from the old content again
+    globalThis.location.replace(url.href);
+    throw _rtcLobbyError("Loading the room's game...");
+  },
+
   // After the host accepted the joiner, or the connect failed
   leave(session: RTCLobbySession | null | undefined) {
     if (session === null || session === undefined) return;
@@ -587,6 +617,7 @@ export async function rtcLobbyHostRoom(
     maxPlayers: server !== null ? server.maxClients : 0,
     hostName: config.hostName,
     public: config.public === true,
+    base: sysPageBase(),
   };
   if (config.options !== undefined) request.options = config.options;
 

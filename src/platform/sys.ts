@@ -231,6 +231,13 @@ export function sysParseLobbyURL(raw: unknown): string | null {
   return u.protocol + "//" + u.host + u.pathname.replace(/\/+$/, "");
 }
 
+let pageBase: string | null = null;
+
+/** The ?base= name of the content the page runs, which its rooms need */
+export function sysSetPageBase(base: string | null): void {
+  pageBase = base;
+}
+
 /**
  * The page URL to put in the address bar: room= when roomId is given, and
  * game= and server= kept from the current URL, since whoever opens a shared
@@ -251,6 +258,11 @@ export function sysPageURL(roomId?: string | null): string {
   const query = params.toString();
   return globalThis.location.origin + globalThis.location.pathname +
     (query.length > 0 ? "?" + query : "");
+}
+
+/** The name sysSetPageBase was given, or null outside a browser's page */
+export function sysPageBase(): string | null {
+  return pageBase;
 }
 
 // Connections and refused joins don't come this way: join_log.ts
