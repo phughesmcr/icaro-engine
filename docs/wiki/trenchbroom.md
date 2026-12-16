@@ -93,7 +93,7 @@ open a copy of `content/base/maps/start.map` to see how it's made.
 | `trigger_timer` | the start area. Each player's clock starts when they leave it, and one who comes back to it begins again, with their own coins (spawnflag 1) back in place. Make it cover every spawn point |
 | `trigger_finish` | stops the player's clock and fires its `target` |
 | `item_pickup` | a coin. Spawnflag 1 gives every player one of their own |
-| `trigger_invite` | opens the invite screen, with the room's link and QR code, for the player who walks in, once each time. Without a room it says so. Keep it off the route, as the screen covers the game |
+| `trigger_invite` | opens the invite screen, with the room's link and QR code, for the player who walks in, once each time, but not for a guest who closed it less than 5 seconds ago. Without a room it says so. Keep it off the route, as the screen covers the game |
 | `info_intermission` | where the results are seen from |
 
 - Give the map an `info_player_start`, and an `info_player_coop` and an

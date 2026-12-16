@@ -356,7 +356,7 @@ Deno.test("a map's invite spot opens the invite, and a server can't force it on 
   const { realtime } = hostTiming;
   const said = [];
   scrSetAgentHook((text) => said.push(text));
-  const { demoplayback } = cls;
+  const { demoplayback, signon } = cls;
   const server = (line) => {
     cmd.cbufAddServerText(line + "\n");
     cmd.cbufExecute();
@@ -373,11 +373,15 @@ Deno.test("a map's invite spot opens the invite, and a server can't force it on 
       link: {},
       then: () => {
         close();
+        cls.signon = 4; // SIGNONS
         assertEqual(server("menu_invite"), false, "it has just been open");
         hostTiming.realtime += 6;
         assertEqual(server("menu_invite https://evil.test"), true, "opened");
         assertEqual(rowValue("invite.link"), ROOM_URL, "this page's link");
+        hostTiming.realtime += 60;
+        menu_dispatch.mDraw();
         close();
+        assertEqual(server("menu_invite"), false, "open until just now");
 
         hostTiming.realtime += 6;
         for (const dest of [keyCodes.key_console, keyCodes.key_message]) {
@@ -392,15 +396,22 @@ Deno.test("a map's invite spot opens the invite, and a server can't force it on 
         cls.demoplayback = true;
         assertEqual(server("menu_invite"), false, "in a demo");
         cls.demoplayback = demoplayback;
+        cls.signon = 1;
+        assertEqual(server("menu_invite"), false, "while connecting");
+        cls.signon = 4; // SIGNONS
 
         // the player's own server, and the player at the console
         cmd.cmdExecuteString("menu_invite");
-        assertEqual(menuState.mState, menu_state_ns.m_invite, "a local map");
+        assertEqual(
+          menuState.mState,
+          menu_state_ns.m_invite,
+          "a host's own map",
+        );
         close();
         keyState.keyDest = keyCodes.key_console;
         cmd.cmdExecuteString("menu_invite");
-        assertEqual(menuState.mState, menu_state_ns.m_invite, "typed");
-        close();
+        assertEqual(menuState.mState, menu_state_ns.m_none, "but not there");
+        keyState.keyDest = keyCodes.key_game;
         assertEqual(said.length, 0, "nothing to say");
 
         globalThis.location.search = "";
@@ -413,6 +424,7 @@ Deno.test("a map's invite spot opens the invite, and a server can't force it on 
     scrSetAgentHook(null);
     hostTiming.realtime = realtime;
     cls.demoplayback = demoplayback;
+    cls.signon = signon;
   }
 });
 

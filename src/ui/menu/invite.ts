@@ -6,7 +6,6 @@ import { generate } from "lean-qr";
 import {
   K_ENTER,
   K_ESCAPE,
-  key_console,
   key_game,
   key_menu,
 } from "../../platform/key_codes.ts";
@@ -16,6 +15,8 @@ import {
 } from "../../platform/ports/shell_port.ts";
 import { sysPageURL } from "../../platform/sys.ts";
 import { cmdFromServer } from "../../console/cmd.ts";
+import { conPrintf } from "../../console/console.ts";
+import { SIGNONS } from "../../host/client_port.ts";
 import { cls } from "../../client/session.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
@@ -82,13 +83,18 @@ export function mMenuInviteF(back: () => void): void {
 /**
  * The `menu_invite` command, for a map's trigger_invite. A remote server may run
  * it, so it can only show this page's own link, and only to somebody who is
- * playing: not over the console, the chat or a menu, not in a demo, and not again
- * as soon as they close it.
+ * playing: not over the console, the chat or a menu, not while they connect or in
+ * a demo, and not again as soon as they close it. A host's own server is held to
+ * all but the last: its text can't be told from what the host types.
  */
 export function mMenuInviteCommandF(): void {
   if (cls.demoplayback === true) return;
-  const typed = getKeyDest() === key_console && cmdFromServer() === false;
-  if (getKeyDest() !== key_game && typed === false) return;
+  if (getKeyDest() !== key_game || cls.signon !== SIGNONS) {
+    if (cmdFromServer() === false) {
+      conPrintf("menu_invite works only while you play\n");
+    }
+    return;
+  }
 
   if (mInviteCode() === null) {
     scrCenterPrint("There is no room to invite to yet\nHost one from the menu");
