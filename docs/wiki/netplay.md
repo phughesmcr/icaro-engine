@@ -108,7 +108,8 @@ In a local game it is on [server](server.md).
   machine, through its network address. Not tried: two devices, a phone, Safari
   or Firefox.
 - A player who started Icaro's own base can't join a LibreQuake room from Join
-  Game: the client stops with "Model *2 not found".
+  Game: the client stops with "Model *2 not found". The address
+  `deno task lan` prints starts LibreQuake, so its players avoid it.
 - Prediction still has a few single-move outliers: 22 and 24 errors over 8
   units, the largest 27, in two runs of about 24,000 acknowledged moves at 20 Hz
   (`scenarios/baseline.js`: lqdm7, 8 clients, lag 0 and 100, clean and bad;
