@@ -481,12 +481,13 @@ const rtcLobbySignaller: RTCSignaller = {
     const own = sysPageBase();
     if (typeof base !== "string" || own === null || base === own) return;
     if (base !== "librequake" && base !== "icaro") {
+      // At most 26 letters, the room the menu has
       throw _rtcLobbyError(
         base === "id1" ?
-          "This room plays the original Quake" :
+          "Room needs original Quake" :
           base === "rerelease" ?
-          "This room plays the 2021 rerelease" :
-          "This room plays other game data",
+          "Room needs 2021 rerelease" :
+          "Room needs other game data",
       );
     }
     const url = new URL(sysPageURL(code));

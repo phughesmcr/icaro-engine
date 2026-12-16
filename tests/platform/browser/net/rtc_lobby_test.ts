@@ -520,9 +520,9 @@ Deno.test("RTC lobby: joining a room that runs other content restarts the page o
     // Not everyone has id's data, and a host can send any name
     for (
       const [base, why] of [
-        ["id1", "This room plays the original Quake"],
-        ["rerelease", "This room plays the 2021 rerelease"],
-        ["elsewhere", "This room plays other game data"],
+        ["id1", "Room needs original Quake"],
+        ["rerelease", "Room needs 2021 rerelease"],
+        ["elsewhere", "Room needs other game data"],
       ]
     ) {
       const { result, output } = await join(base);
