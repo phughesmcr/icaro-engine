@@ -1,6 +1,5 @@
 // deno task wad [out.wad]: writes icaro.wad, a WAD2 of Icaro's own map
-// textures (maptex.js: icaro_floor, icaro_wall, trigger, skip), for a map
-// compiler such as ericw-tools' qbsp.
+// textures (maptex.js), for a map compiler such as ericw-tools' qbsp.
 // It goes to <data folder>/icaro/icaro.wad (the data folder is
 // src/platform/deno/data_dir.ts's: $ICARO_DATA, else ~/.quake) unless an output path is
 // given; like a pak it is never committed, so it refuses a path in the
@@ -10,12 +9,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DataDir_Get } from "../../../src/platform/deno/data_dir.ts";
-import {
-  Maptex_Floor,
-  Maptex_Skip,
-  Maptex_Trigger,
-  Maptex_Wall,
-} from "./maptex.js";
+import { Maptex_All } from "./maptex.js";
 import { PakFolder_IsInside } from "../../../tools/formats/pak_folder.js";
 import {
   MIPTEX_BODY_BYTES,
@@ -39,15 +33,10 @@ export function TextureWad_Miptex(tex) {
   return out;
 }
 
-/** The textures icaro.wad holds, in maptex.js's shape */
-export function TextureWad_Textures() {
-  return [Maptex_Floor(), Maptex_Wall(), Maptex_Trigger(), Maptex_Skip()];
-}
-
 /** icaro.wad's bytes */
 export function TextureWad_Build() {
   return Wad_Write(
-    TextureWad_Textures().map((tex) => ({
+    Maptex_All().map((tex) => ({
       name: tex.name,
       type: WAD_TYP_MIPTEX,
       data: TextureWad_Miptex(tex),
