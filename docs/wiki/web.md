@@ -76,9 +76,8 @@ after changing its sources.
 
 ## Open issues
 
-- The built site's Content Security Policy refuses a lobby at a `ws://` address,
-  so a built client can't use a local lobby. The dev server sends no policy and
-  can.
+- The deployed site's Content Security Policy refuses a lobby at a `ws://` address.
+  `deno task lan` and the dev server send no policy, so a local lobby works there.
 - WebKit logs "Game data: The operation failed for an unknown transient reason"
   when OPFS won't open, though the IndexedDB fallback works.
 - Firefox and Safari on a Mac haven't been tried, and Playwright's Firefox

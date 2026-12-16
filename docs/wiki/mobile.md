@@ -31,7 +31,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | |
 | Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | |
 | Finger-sized menus, and a prompt to turn the phone sideways | done | |
-| Icaro's HUD along the top, clear of the touch buttons and the notch | done | a game's own HUD is told where they are ([quakec](quakec.md#making-a-hud)) |
+| Icaro's HUD along the top, clear of the touch buttons and the notch | done | a game's own HUD is told where they are ([quakec](quakec.md#making-a-hud)); tried only on emulated phones (unchecked) |
 | Sharing a room with the phone's share sheet or a QR code | done | see [netplay](netplay.md); tried only on emulated phones (unchecked) |
 | Moving, resizing and hiding the buttons | partial | the stick's area and the menu button can't move, and the bar's buttons only hide |
 | Up to 8 buttons of your own, and 8 named layouts | done | a button runs any command; `touch_layout <name>` switches |

@@ -47,8 +47,8 @@ play, so without the lobby a relayed player drops when theirs run out.
   the host's game data (`?base=`).
 - A player whose page runs other game data than the host's, whether they come from the list,
   a typed code or a link, is moved to it: the host tells the lobby its `?base=` name, and
-  the page starts again on that. It moves only to LibreQuake or Icaro's base, and refuses
-  any other with the reason.
+  the page starts again on that, without any `?game=` it had. It moves only to LibreQuake
+  or Icaro's base, and refuses any other with the reason.
 - A guest can't pause the game or act as the host, cheats only with
   `sv_guestcheats 1`, and never sees another player's address in `status`.
 - The lobby limits how fast one address can open rooms, join or guess codes, and
@@ -64,14 +64,15 @@ place can play without the internet ([how to](../../README.md#play-on-a-local-ne
 Use it only on a network you trust.
 
 - From the data folder it serves only the files of the LibreQuake release, and only to
-  private addresses. Its lobby takes connections only from its own page, and has no
-  Turnstile check or relay.
+  private addresses. It can't serve a fork's own game yet. Its lobby takes connections
+  only from its own page, and has no Turnstile check or relay.
 - It tells each browser its own address (STUN). Otherwise a browser without the internet
   offers only a `.local` name, which some networks and browsers can't resolve.
 - A browser doesn't count a plain `http://` page as secure, so it has no WebGPU (WebGL2
   draws), offline play, wake lock, motion sensors or copying to the clipboard, and no
-  filter on sound underwater. It can't check a download either, so the launcher takes the
-  LibreQuake that the server has.
+  filter on sound underwater. Tracker music is mixed on the main thread, sound that a
+  client program queues is dropped, and files are kept in IndexedDB. The browser can't
+  check a download either, so the launcher takes the LibreQuake that the server has.
 
 ## The protocol
 
@@ -118,7 +119,7 @@ server can't make the client connect anywhere.
 | Invite friends with a link, a QR code or a code | Icaro | done | on a plain `http://` page, the QR code and the code only |
 | Rooms on a local network, without the internet (`deno task lan`) | Icaro | done | tried only between two Chromiums on one machine (unchecked) |
 | Up to 16 players in a room in a browser | Icaro | done | with 15 busy guests the host sent 5.4 Mbit/s; tried on one machine only (unchecked) |
-| Joining a room on the game data its host runs | Icaro | done | not tried on the deployed lobby, which needs redeploying with the page first, nor on a phone, Safari or Firefox (unchecked) |
+| Joining a room on the game data its host runs | Icaro | done | works on the public site once the lobby and the page are redeployed. Not tried: that lobby with Turnstile, a move that has to download LibreQuake, a code typed in Join Game, a phone, Safari or Firefox (unchecked) |
 | Relay-only connections, so players don't see each other's address | Icaro | missing | |
 | Reporting a host | Icaro | missing | the maintainer can block one, and there is a name filter |
 | More than one lobby server | Icaro | missing | one Cloudflare Durable Object holds every room |
@@ -140,13 +141,16 @@ server can't make the client connect anywhere.
 Connecting:
 
 - A host's mod isn't named to the joiner. The join stops if a model is missing or the map
-  has more submodels than the host's, and says that the server may run a mod. A mod that
-  replaces a map with one of the same number of submodels still loads the wrong map.
+  has another number of submodels, and says that the server may run a mod. A mod that
+  replaces a map with one of the same number still loads the wrong map.
 - A room link with both `base=librequake` and a mission pack's `game=` stops with a "not
   found" error, and a `?base=rerelease` link doesn't say that the data is missing.
 - Players behind one address can't fill a 16-player room at once: the lobby takes 10 joins
-  a minute from an address, and 16 connections. The rest go back to the menu. This would
-  hit a tournament on one network.
+  a minute from an address, 2 at a time to one room, and 16 connections. The rest go back
+  to the menu. This would hit a tournament that uses the public lobby from one network.
+- On LibreQuake's `start`, which has few spawn points, players who join together telefrag
+  each other, and the host prints `packet overflow` while some entities wait for a later
+  frame. No deathmatch map has been tried with 16 players.
 - In December 2026 one first join from the room list hadn't connected after 8
   seconds. Nobody knows why.
 - WebKit and Chromium on one machine can't join each other, because neither

@@ -184,8 +184,8 @@ bytes, 10 a second.
 
 ## In flight and planned
 
-Nothing is in flight. Not planned until a mod needs them: FTE's editor, physics, shader scripts and
-debugger. `js_run_script` is refused.
+Nothing is in flight. Not planned until a mod needs them: FTE's editor, physics, shader
+scripts and debugger. `js_run_script` is refused.
 
 ## Open issues
 

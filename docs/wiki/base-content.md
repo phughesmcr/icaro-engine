@@ -11,7 +11,7 @@ starts at once. The base is a floor, not a game: no weapons and no monsters.
 It comes as two paks, both built from sources in this repository:
 
 - the **base pak** (`icaro/id1/pak0.pak`) is what a first visit plays. It may be at most
-  2 MiB, and was 848 KB on 16 December 2026;
+  2 MiB, and was 859 KB on 16 December 2026;
 - the **engine pak** (`icaro/engine.pak`) has what Icaro's own menus need and Quake's data lacks,
   today one picture, and is there under every game.
 
@@ -43,7 +43,7 @@ nobody needs a compiler to build or test. After changing the QuakeC, run
 | Feature | Status | Notes |
 | --- | --- | --- |
 | Console, menus, sounds and QuakeC | done | standard Quake's pictures, not the mission packs' |
-| A HUD drawn by client QuakeC, along the top of the screen | done | health, the list of players, and the end of a level; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
+| A HUD drawn by client QuakeC, along the top of the screen | done | health, the list of players, and titles for the end of a level; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
 | Two rooms, `start` and `next` | done | flat boxes, joined by a level change |
 | What a first visit plays, also offline | done | |
 | The engine pak, under every game | done | |
@@ -58,8 +58,8 @@ nobody needs a compiler to build or test. After changing the QuakeC, run
 
 ## Open issues
 
-- The base has no sounds for hitting water or landing hard, and no screen for the end of a
-  level.
+- The base has no sounds for hitting water or landing hard. Its levels change at once, so
+  nobody sees the end-of-level titles that its HUD can draw.
 
 ## Decisions
 
