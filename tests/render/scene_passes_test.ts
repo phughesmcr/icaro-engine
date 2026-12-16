@@ -484,100 +484,116 @@ Deno.test("R_Init prints whole lines", () => {
   }
 });
 
-Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever it says", async () => {
+// What a later view and gl_clear keep of what the headset's target holds
+Deno.test("gl_clear defaults to 1, and WebXR's views clear colour once a frame", async () => {
   assertEqual(glquake.gl_clear.value, 1, "QuakeSpasm and Ironwail default");
 
   const { vidState } = await import("../../src/platform/vid_state.ts");
-  const { rPostprocessBeginView, rPostprocessEndView } = await import(
+  const { rPostprocessBeginView } = await import(
     "../../src/render/post_process.ts"
   );
   const calls = [];
-  let alpha = 1;
-  const alphas = []; // the clear colour's alpha at each clear
-  let viewport = null;
-  const viewports = []; // the viewport set before each clear, if one was
   const fake = {
-    autoClear: true,
-    setClearColor: (_color, a) => alpha = a,
-    setRenderTarget: () => {},
-    getDrawingBufferSize: (out) => out.set(640, 400),
-    getPixelRatio: () => 1,
-    setViewport: (...args) => viewport = args,
-    clear: (color, depth) => {
-      calls.push([color, depth]);
-      alphas.push(alpha);
-      viewports.push(viewport);
-      viewport = null;
-    },
+    setClearColor: () => {},
+    clear: (color, depth) => calls.push([color, depth]),
   };
-  const { threeTables } = await import("../../src/render/scene_tables.ts");
   const view = threeTables.view;
   const oldRenderer = vidState.renderer;
   const oldClear = glquake.gl_clear.value;
-  const oldVrect = Array.from(view.vrect);
-  const oldScale = view.vrectScale;
   try {
     vidState.renderer = fake;
+    rPostprocessBeginView(fake, false, 0, 0);
     glquake.gl_clear.value = 0;
-
-    rPostprocessBeginView(fake, false, 0, 0);
     gl_rmain.rClear();
-    assertEqual(calls.pop().join(), "false,true", "canvas view: depth only");
-    assertEqual(viewports.at(-1), null, "for the whole canvas");
-
-    rPostprocessBeginView(fake, true, 8, 8);
-    gl_rmain.rClear();
-    assertEqual(calls.pop().join(), "true,true", "target view: colour too");
-    gl_rmain.rClear(true);
-    assertEqual(
-      calls.pop().join(),
-      "true,true",
-      "a later view into a target of its own clears it too",
-    );
-    // the world or 2D under a view with VF_DRAWWORLD 0 shows through it
-    view.drawworld = false;
-    gl_rmain.rClear(true);
-    assertEqual(calls.pop().join(), "true,true", "no world: colour too");
-    assertEqual(alphas.at(-1), 0, "to transparent");
-    assertEqual(alpha, 1, "the clear colour is put back");
-    view.drawworld = true;
-    rPostprocessEndView(fake);
-
-    // a CSQC program's later view keeps what the canvas holds, even with
-    // gl_clear on
+    assertEqual(calls.pop().join(), "false,true", "gl_clear 0: depth only");
     glquake.gl_clear.value = 1;
-    rPostprocessBeginView(fake, false, 0, 0);
     gl_rmain.rClear();
     assertEqual(calls.pop().join(), "true,true", "the first view clears");
-    assertEqual(viewports.at(-1), null, "the whole canvas");
-    view.vrect.set([320, 100, 160, 200]);
-    view.vrectScale = 1;
     gl_rmain.rClear(true);
-    // three.js's clear copies its frame buffer to the canvas in the viewport,
-    // over the 2D there
-    assertEqual(
-      viewports.at(-1).join(),
-      "319,99,162,201",
-      "in the view's rectangle alone",
-    );
-    assertEqual(
-      calls.pop().join(),
-      "false,true",
-      "a view over one: depth only",
-    );
-
-    // a CSQC view with VF_DRAWWORLD 0 (the view record's drawworld) keeps
-    // the colour behind it (in WebXR, where it has no target)
+    assertEqual(calls.pop().join(), "false,true", "one over it: depth only");
     view.drawworld = false;
     gl_rmain.rClear();
     assertEqual(calls.pop().join(), "false,true", "no world: depth only");
   } finally {
     view.drawworld = true;
-    view.vrect.set(oldVrect);
-    view.vrectScale = oldScale;
-    rPostprocessBeginView(fake, false, 0, 0);
     vidState.renderer = oldRenderer;
     glquake.gl_clear.value = oldClear;
+  }
+});
+
+Deno.test("a view's first render clears its target, whatever gl_clear says", async () => {
+  const { vidState, d8to24table } = await import(
+    "../../src/platform/vid_state.ts"
+  );
+  const post = await import("../../src/render/post_process.ts");
+  const { clFrame } = await import("../../src/client/frame.ts");
+  const view = threeTables.view;
+  let target = null;
+  let clears = 0;
+  let colour = "";
+  const renders = []; // what each render into a target clears it to
+  const fake = {
+    autoClear: false,
+    setClearColor: (c, alpha) => {
+      colour = `${
+        typeof c === "number" ? c : c.getHex("srgb-linear")
+      },${alpha}`;
+    },
+    setRenderTarget: (t) => target = t,
+    setViewport: () => {},
+    setScissor: () => {},
+    setScissorTest: () => {},
+    getDrawingBufferSize: (size) => size.set(8, 8),
+    getPixelRatio: () => 1,
+    clear: () => clears++,
+    render() {
+      if (target !== null) renders.push(this.autoClear ? colour : "kept");
+    },
+  };
+  const oldRenderer = vidState.renderer;
+  const old = [glquake.gl_clear.value, glquake.r_clearcolor.value];
+  const oldEntry = d8to24table[6];
+  const oldEntities = r_drawentities.value;
+  const oldVisedicts = clFrame.numvisedicts;
+  const oldWorld = cl.worldmodel;
+  const oldEntity = frontState.rWorldEntity;
+  const draw = (clear, drawworld, alpha) => {
+    glquake.gl_clear.value = clear;
+    view.drawworld = drawworld;
+    view.vBlend.set([1, 0, 0, alpha]);
+    renders.length = 0;
+    gl_rmain.rDrawPass("view");
+    post.rPostprocessPresented();
+    return renders.join(" ");
+  };
+  try {
+    TR_BindClient();
+    vidState.renderer = fake;
+    d8to24table[6] = (255 << 24) | (0x33 << 16) | (0x22 << 8) | 0x11; // r g b
+    glquake.r_clearcolor.value = 6;
+    r_drawentities.value = 0;
+    clFrame.numvisedicts = 0;
+    cl.worldmodel = {};
+    frontState.rWorldEntity = { model: cl.worldmodel };
+    assertEqual(draw(1, true, 0.5), `${0x112233},1 kept`, "then the blend");
+    assertEqual(colour, `${0x112233},1`, "the canvas's clear has it too");
+    assertEqual(draw(0, true, 0), "0,1", "gl_clear 0: the canvas's black");
+    // the world or 2D under a view with VF_DRAWWORLD 0 shows through it
+    assertEqual(draw(1, false, 0), "0,0", "no world: to transparent");
+    assertEqual(colour, "0,1", "the canvas's clear is left");
+    assertEqual(clears, 0, "no clears of their own");
+    assertEqual(fake.autoClear, false, "put back");
+  } finally {
+    post.rPostprocessContextRestored();
+    view.drawworld = true;
+    view.vBlend.fill(0);
+    d8to24table[6] = oldEntry;
+    [glquake.gl_clear.value, glquake.r_clearcolor.value] = old;
+    r_drawentities.value = oldEntities;
+    clFrame.numvisedicts = oldVisedicts;
+    cl.worldmodel = oldWorld;
+    frontState.rWorldEntity = oldEntity;
+    vidState.renderer = oldRenderer;
   }
 });
 
@@ -823,12 +839,12 @@ Deno.test("a view over a skyroom goes on from it: nothing is presented or cleare
 Deno.test("the view before is presented with its own blend, and the later view keeps its own", async () => {
   const { vidState } = await import("../../src/platform/vid_state.ts");
   const post = await import("../../src/render/post_process.ts");
-  const { rPostprocessWanted } = await import("../../src/render/gamma.ts");
+  const { rGammaCorrect } = await import("../../src/render/gamma.ts");
   const { gl_polyblend } = await import("../../src/render/definitions.ts");
   const { clFrame } = await import("../../src/client/frame.ts");
   const view = threeTables.view;
   const oldView = [view.gamma, view.contrast, view.inLiquid];
-  // with gl_polyblend 0 alone, a view has a blend if it needs the gamma pass
+  // the strength of the blend each gamma pass draws
   const presented = [];
   const fake = {
     autoClear: true,
@@ -840,8 +856,10 @@ Deno.test("the view before is presented with its own blend, and the later view k
     getDrawingBufferSize: (size) => size.set(8, 8),
     getPixelRatio: () => 1,
     clear: () => {},
-    render: () => {
-      if (post.rPostprocessPending()) presented.push(rPostprocessWanted());
+    render: (scene) => {
+      const blend = scene.children[0]?.material?.userData?.uniforms
+        ?.uBlendColor;
+      if (blend !== undefined) presented.push(blend.value.w);
     },
   };
   const oldRenderer = vidState.renderer;
@@ -858,9 +876,9 @@ Deno.test("the view before is presented with its own blend, and the later view k
     post.rPostprocessEndView(fake);
     vidState.renderer = fake;
     gl_rmain.rDrawPass("view");
+    rGammaCorrect(0);
     vidState.renderer = null;
-    post.rPostprocessPresented();
-    return [presented[0], rPostprocessWanted()];
+    return presented.join();
   };
   try {
     TR_BindClient();
@@ -871,9 +889,10 @@ Deno.test("the view before is presented with its own blend, and the later view k
     clFrame.numvisedicts = 0;
     cl.worldmodel = {};
     frontState.rWorldEntity = { model: cl.worldmodel };
+    // pass() has a view waiting, with the blend of the pass before
     pass(0, 0.5);
-    assertEqual(pass(1, 0).join(), "true,false", "a blend, then none");
-    assertEqual(pass(1, 0.5).join(), "false,true", "none, then a blend");
+    assertEqual(pass(1, 0), "0.5,0", "a blend, then none");
+    assertEqual(pass(1, 0.5), "0,0.5", "none, then a blend");
   } finally {
     post.rPostprocessPresented();
     [view.gamma, view.contrast, view.inLiquid] = oldView;

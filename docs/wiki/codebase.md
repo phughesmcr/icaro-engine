@@ -143,9 +143,9 @@ first frame must be given that frame's fog for the same reason.
   holds one world.
 - The browser, the headless host and the game server each build their own list of
   paks.
-- Two groups of files still import each other in a circle: five in `src/server/`
+- Five files in `src/server/` still import each other in a circle
   (`client_data.ts`, `entity_send.ts`, `physics.ts`, `player.ts` and
-  `qc_overrides.ts`), and `gamma.ts` with `screen_warp.ts` in `src/render/`.
+  `qc_overrides.ts`).
 - Finding the nearest node of a navigation graph is written twice, in
   `src/server/nav_graph.ts` and `apps/headless/agent/walk_grid.ts`. They answer
   differently, so sharing one would change behaviour.
