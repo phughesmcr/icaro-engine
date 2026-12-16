@@ -22,6 +22,7 @@ import { hostInit } from "../../../src/host/startup.ts";
 import { hostSetConfigDoneCallback } from "../../../src/host/frame.ts";
 import { hostSetGameSwitcher } from "../../../src/host/commands/game_switch.ts";
 import {
+  urlCfgGameServer,
   urlCfgGameSwitchSearch,
   urlCfgLobbyPrompt,
   urlCfgMapCommands,
@@ -31,10 +32,7 @@ import { gameClientState } from "../../../src/host/game_client.ts";
 import type { ClientPic } from "../../../src/game-api/game_module.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { hostGuardCreate } from "./host_guard.ts";
-import {
-  cvarRegisterVariable,
-  cvarSetTransient,
-} from "../../../src/console/cvar.ts";
+import { cvarSetTransient } from "../../../src/console/cvar.ts";
 import { conPrintf } from "../../../src/console/console.ts";
 import {
   COM_ENGINE_PAK_URL,
@@ -49,7 +47,6 @@ import {
 } from "../../../src/fs/game_files.ts";
 import { pakDropPrefetched } from "../../../src/platform/pak_prefetch.ts";
 import {
-  host_serverworker,
   type ServerWorker,
   serverWorkerStart,
 } from "../../../src/host/server_worker_link.ts";
@@ -82,6 +79,7 @@ import {
   netLobbyServer,
   netUnconfirmedLobby,
 } from "../../../src/net/rooms.ts";
+import { netFailConnect } from "../../../src/net/connect.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import {
   localServer,
@@ -403,9 +401,7 @@ export async function engineStart(
   const musicDirs = [...gameDirs, id1dir];
   cdAudioSetTrackURLProvider((track) => cdAudioTrackURLs(track, musicDirs));
 
-  // The local server runs in a Worker that mounts what this page did
-  // (docs/design/server-worker.md).
-  cvarRegisterVariable(host_serverworker);
+  // The local server runs in a Worker that mounts what this page did.
   const mounts: SWMount[] = [
     { kind: "engine", url: COM_ENGINE_PAK_URL },
     { kind: "sequence", url: id1dir + "/pak0.pak" },
@@ -450,7 +446,10 @@ export async function engineStart(
   if (serverWorker !== null) serverWorker.afterHostInit();
   // quake.rc ends in startdemos. As with C's +map, a player's ?map= link starts
   // no demo, whose level a slow device would load first
-  const playerMap = urlCfg.agent === null && urlParams.get("room") === null ?
+  const roomId = urlParams.get("room");
+  const gameServer = urlParams.get("connect");
+  const linkJoins = roomId !== null || gameServer !== null;
+  const playerMap = urlCfg.agent === null && linkJoins === false ?
     urlCfg.map :
     null;
   if (playerMap !== null) cls.demonum = -1;
@@ -473,9 +472,11 @@ export async function engineStart(
   if (gameClient !== null) await gameClient.loadPics(engineLoadPNGPic);
 
   // Check URL parameters for auto-join
-  const roomId = urlParams.get("room");
   const autoJoin = (): void => {
-    if (!roomId) return;
+    if (!roomId) {
+      if (gameServer !== null) joinGameServer(gameServer);
+      return;
+    }
     // Through ?server= or the default lobby. netLobbyServer checks the lobby
     // and netLobbyJoinURL the room code, so a crafted link can't end the
     // quoted argument and run commands.
@@ -487,6 +488,16 @@ export async function engineStart(
       sysPrintf(
         "Not auto-joining: not a room code, or ?server= is not a ws:// or wss:// lobby address\n",
       );
+    }
+  };
+
+  // ?connect=: urlCfgGameServer's address can't end the quoted argument either
+  const joinGameServer = (raw: string): void => {
+    const server = urlCfgGameServer(raw, location.hostname);
+    if (server !== null) {
+      cbufAddText('connect "' + server + '"\n');
+    } else {
+      netFailConnect("Unknown server in this link", false, true);
     }
   };
 
@@ -512,7 +523,7 @@ export async function engineStart(
   window.icaro = agentAPI();
   a11yStart();
   if (urlCfg.agent !== null) agentAttach(urlCfg.agent);
-  if (urlCfg.map !== null && roomId === null) {
+  if (urlCfg.map !== null && linkJoins === false) {
     // agentNewGame attaches the agent API, and a game an agent drives neither
     // autosaves nor pauses when the page is hidden: a player's link starts
     // its map from the console instead

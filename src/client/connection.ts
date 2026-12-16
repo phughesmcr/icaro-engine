@@ -419,6 +419,12 @@ export function clDisconnect(retry = false): void {
   vResetEffects();
 }
 
+// Whether a reload of the page would join a game: its URL has ?room= or ?connect=
+function _clURLJoinsGame(): boolean {
+  return typeof window !== "undefined" &&
+    /[?&](?:room|connect)=/.test(window.location.search);
+}
+
 /** @see WinQuake/cl_main.c CL_Disconnect_f */
 export function clDisconnectF(): void {
   clDisconnect();
@@ -427,10 +433,8 @@ export function clDisconnectF(): void {
     clientHostCalls.hostShutdownServer(false);
   }
 
-  // Clear room from browser URL on explicit disconnect
-  if (
-    typeof window !== "undefined" && window.location.search.includes("room=")
-  ) {
+  // Clear the room or game server from the browser URL on explicit disconnect
+  if (_clURLJoinsGame()) {
     history.replaceState(null, "", sysPageURL(null));
   }
 }
@@ -465,11 +469,9 @@ export async function clEstablishConnection(
   clConnecting = true;
   netSetQuietConnect(quiet);
 
-  // Clear room from browser URL when connecting to single player (local)
-  if (
-    host === "local" && typeof window !== "undefined" &&
-    window.location.search.includes("room=")
-  ) {
+  // Clear the room or game server from the browser URL when connecting to
+  // single player (local)
+  if (host === "local" && _clURLJoinsGame()) {
     history.replaceState(null, "", sysPageURL(null));
   }
 
@@ -815,7 +817,7 @@ export function clLerpPoint(): number {
 
   // Deliberate deviation from QuakeSpasm/Ironwail: the local server is in a
   // Worker and doesn't tick inside this frame, so its entities lerp as a
-  // remote one's do (docs/design/server-worker.md).
+  // remote one's do.
   if (f === 0 || cl_nolerp.value !== 0 || cls.timedemo) {
     cl.time = cl.mtime[0];
     return 1;

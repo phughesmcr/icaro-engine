@@ -109,13 +109,6 @@ export const cl_solid_players = new Cvar("cl_solid_players", "1");
  * host_maxfps.
  */
 export const cl_predict_players = new Cvar("cl_predict_players", "0");
-/**
- * Retired in stage 5 PR 6: the server moves players by pmove, and prediction
- * follows what it sends (PF_NOPREDICT, PF_NOCLIP, PF_FLY), so a client choice
- * could only be wrong. Kept registered, doing nothing, so a config that sets
- * it doesn't print "Unknown command"; never archived.
- */
-export const cl_nqpmove = new Cvar("cl_nqpmove", "1");
 
 /** QW usercmd_t as svc_playerinfo carries it: pmove's fields and the impulse */
 interface PlayerUsercmd extends PmUsercmd {
@@ -2005,10 +1998,8 @@ function clDropView() {
  * predicted: only on a lockstep step (hostFrameStep), which runs the server's
  * tick and reads its reply in the same frame. Any other server, single
  * player's included, ticks in a Worker on its own clock, a frame behind the
- * input, so its client predicts and interpolates as a joiner does
- * (docs/design/server-worker.md, Timing; stage-5-pmove-protocol.md,
- * decision 2). A player the server doesn't move as prediction can is
- * PF_NOPREDICT's.
+ * input, so its client predicts and interpolates as a joiner does.
+ * A player the server doesn't move as prediction can is PF_NOPREDICT's.
  */
 export function clServerInStep(): boolean {
   return hostTiming.hostStepped;
@@ -2259,7 +2250,6 @@ export function clInitPrediction(): void {
   cvarRegisterVariable(cl_nopred);
   cvarRegisterVariable(cl_solid_players);
   cvarRegisterVariable(cl_predict_players);
-  cvarRegisterVariable(cl_nqpmove);
   // SERVER_OK: signon.ts svWriteMovevars, every signon (prediction)
   cmdAddCommand("_movevars", clMovevarsF, SERVER_OK);
   cmdAddCommand("netstats", clNetStatsF);

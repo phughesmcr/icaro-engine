@@ -1,6 +1,6 @@
 // Origin: WinQuake/gl_rmain.c; WinQuake/r_sprite.c; QuakeSpasm Quake/r_alias.c; Quakespasm-Spiked Quake/r_alias.c
-// The instance table's producer (docs/design/stage-6-contracts.md, Tables
-// written each view). view_passes.ts calls the fills before each pass is
+// The instance table's producer.
+// view_passes.ts calls the fills before each pass is
 // drawn; they decide which entities are drawn, cull and light the brush
 // entities (brush_entity.ts), work out the alias lerp and the sprite frame
 // and axes, give each entity its render key, and write one row per entity.

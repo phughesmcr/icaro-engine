@@ -220,7 +220,7 @@ const ABOVE_TYPES = new Set(["host", "render"]);
  * The fx/ modules that src/render/particles/ and materials.ts may import, the
  * backend's one edge into the effects: a scripted particle's or a decal's look
  * is per-effect state, which a table would copy per particle per frame, and
- * the legacy pool sizes the draw's buffers (docs/design/stage-6-contracts.md).
+ * the legacy pool sizes the draw's buffers.
  */
 const BACKEND_FX = new Set([
   "src/fx/decal.ts",
@@ -238,7 +238,7 @@ function isThree(spec) {
  * The rule between the renderer's halves an import breaks, as text, or null.
  * The front-end (with what both halves read) turns the map and the client's
  * frame into tables and has no three.js; the backend draws the tables and
- * knows nothing of either (docs/design/stage-6-contracts.md).
+ * knows nothing of either.
  */
 function renderBreak(from, to) {
   if (!from.startsWith("src/render/")) return null;

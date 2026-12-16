@@ -429,7 +429,7 @@ export function hostAddPageListeners(
  * clhost is the engine client (ClientHost, client_port.ts, which
  * clHostRegister makes), or null for a host with no client.
  * options.startupConfigs false skips quake.rc and the saved config: a server
- * Worker takes the page's cvars instead (docs/design/server-worker.md).
+ * Worker takes the page's cvars instead.
  * @see WinQuake/host.c Host_Init
  */
 export async function hostInit(

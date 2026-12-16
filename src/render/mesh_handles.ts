@@ -1,6 +1,6 @@
 // Origin: Icaro
-// The three.js backend's mesh handles (docs/design/stage-6-contracts.md,
-// SceneResources). Core holds an alias model's mesh as a number (AliasHdr.mesh);
+// The three.js backend's mesh handles.
+// Core holds an alias model's mesh as a number (AliasHdr.mesh);
 // this table maps it to what the backend draws the model from: the pose
 // templates (built the first time each pose is drawn), the index and uvs every
 // pose shares, a skeletal model's bind-pose template, and the sphere that holds

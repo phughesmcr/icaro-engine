@@ -22,8 +22,8 @@ export const sv_accelerate = new Cvar("sv_accelerate", "10");
  * QuakeWorld's water friction, sent to the client in `_movevars` (argument 9)
  * for `PM_Friction`'s QuakeWorld arm in `pmove.ts`. Deviation: QW's default
  * is 4, which with its level factor is three times NetQuake's friction fully
- * under water; 1.333 matches NetQuake there (docs/design/stage-5-pmove-protocol.md,
- * Water friction). The server's `SV_WaterMove` still uses `sv_friction` until
+ * under water; 1.333 matches NetQuake there.
+ * The server's `SV_WaterMove` still uses `sv_friction` until
  * the server runs pmove. Kept apart from `sv_friction`, as in QW: from stage 5
  * PR 6, `sv_friction` and the Local game menu's Friction slider set ground
  * and ladder friction and this sets water friction, where NetQuake's `SV_WaterMove`
@@ -37,7 +37,6 @@ export const sv_waterfriction = new Cvar("sv_waterfriction", "1.333");
  * PlayerPreThink, which the client can't run): -1 detects it from the
  * progs (svPmoveDetectDrag), 0 never predicts it and 1 always does. It
  * changes prediction only, never the server's movement.
- * @see docs/design/stage-5-pmove-protocol.md Predicting QuakeC water drag
  */
 export const sv_predict_waterdrag = new Cvar("sv_predict_waterdrag", "-1");
 export const sv_idealpitchscale = new Cvar("sv_idealpitchscale", "0.8");

@@ -51,7 +51,7 @@ export interface NetBrowserTransports {
 
 /**
  * Web-only: a driver that takes loopback's place as netDrivers[0] when the
- * tab's server runs in a Worker (docs/design/server-worker.md): one end of
+ * tab's server runs in a Worker: one end of
  * the MessagePort connection (src/net/message_port.ts).
  */
 interface NetLocalDriver extends NetDriver {

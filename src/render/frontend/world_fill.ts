@@ -1,6 +1,5 @@
 // Origin: WinQuake/gl_rsurf.c
-// The world's part of a pass's fill (docs/design/stage-6-contracts.md, Tables
-// written each view): what R_DrawWorld does before it draws, and
+// The world's part of a pass's fill: what R_DrawWorld does before it draws, and
 // R_MirrorChain. viewPassesDraw calls it before each Scene.draw. Core: nothing
 // here imports three.
 

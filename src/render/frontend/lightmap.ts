@@ -1,5 +1,5 @@
 // Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c; Ironwail Quake/r_brush.c; FTEQW engine/client/r_surf.c
-// The lightmap blocks' Quake side (stage 6, docs/design/stage-6-contracts.md):
+// The lightmap blocks' Quake side:
 // allocBlock and glCreateSurfaceLightmap place each surface,
 // rFillLightmapPlanes writes the samples into the planes' bytes (Ironwail
 // GL_FillSurfaceLightmap), rUpdateSurfaceLightmap writes the dynamic lights

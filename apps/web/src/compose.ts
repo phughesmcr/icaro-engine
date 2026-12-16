@@ -99,7 +99,7 @@ export function composePagePorts(): void {
 /** Call before hostInit, which takes the ClientHost. */
 export function composePage(game: RegisteredGame | null) {
   netRegisterBrowserTransports();
-  // The Renderer port (docs/design/engine-interfaces.md 2.5), plus the three.js
+  // The Renderer port, plus the three.js
   // camera and scene for WebXR. Not `renderer`: that is video.ts's device.
   const browserRenderer = rCreateBrowserRenderer();
   const clhost = wireClient({

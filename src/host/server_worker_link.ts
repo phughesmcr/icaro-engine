@@ -1,6 +1,6 @@
 // Origin: Icaro
 /**
- * The page's side of a server in a Worker (docs/design/server-worker.md):
+ * The page's side of a server in a Worker:
  * starts server_worker.ts over the page's mounts and, once it is ready,
  * puts a MessagePort driver in loopback's place, installs the localServer()
  * view and link the client and the host commands use, ticks the Worker's
@@ -23,7 +23,7 @@ import {
   cvarSetChangeListener,
   cvarSortedList,
 } from "../console/cvar.ts";
-import { Cvar } from "../console/cvar_registry.ts";
+import type { Cvar } from "../console/cvar_registry.ts";
 import { hostSetWorkerTicker } from "./frame.ts";
 import { localClient } from "./local_player.ts";
 import {
@@ -61,13 +61,6 @@ import {
   type SWPageMessage,
   type SWWorkerMessage,
 } from "./server_worker_protocol.ts";
-
-/**
- * Read by nothing: the server always runs in a Worker. Registered and saved
- * for one release, so a saved `host_serverworker "0"` loads without a
- * message.
- */
-export const host_serverworker = new Cvar("host_serverworker", "1", true);
 
 /** What the page mounted, for the Worker to mount the same. */
 interface ServerWorkerMounts {

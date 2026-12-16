@@ -1,6 +1,6 @@
 // Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_world.c; WinQuake/sv_main.c
-// The world's visibility, with no three.js (docs/design/stage-6-contracts.md,
-// Visibility runs in the front-end): R_MarkLeaves with QuakeSpasm's fat PVS
+// The world's visibility, with no three.js:
+// R_MarkLeaves with QuakeSpasm's fat PVS
 // by a water portal, the PVS's surfaces as one byte each for the backend's
 // batches, and R_RecursiveWorldNode, which walks the BSP front to back with
 // frustum culling, lists the sky and mirror surfaces it reaches, lights the

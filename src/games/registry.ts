@@ -1,6 +1,6 @@
 // Origin: Icaro
-// The games a realm can start, by name (docs/design/stage-6-contracts.md
-// "Games"). A registry holds what its compose registered (RegisteredGame,
+// The games a realm can start, by name.
+// A registry holds what its compose registered (RegisteredGame,
 // src/game-api/game_module.ts) and imports no game, so a realm loads only the
 // halves it registers: server_games.ts for the dedicated server and the
 // Worker, client_registry.ts for a host with a client.

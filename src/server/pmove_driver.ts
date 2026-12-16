@@ -1,6 +1,6 @@
 // Origin: QW/server/sv_user.c; Quakespasm-Spiked Quake/sv_user.c; FTEQW engine/server/sv_user.c
 /**
- * The server's side of the one pmove (docs/design/stage-5-pmove-protocol.md):
+ * The server's side of the one pmove:
  * its own move state, and the physents a pmove step moves against.
  */
 
@@ -89,7 +89,6 @@ export function svPmoveEligible(ent: Edict): boolean {
  * sides; anything else, or a guard svPmoveEligible tests, is the server's.
  * So is any player whose moves don't run as they arrive (client.runsMoves),
  * which SV_Physics moves by NetQuake's walk with the frame.
- * @see docs/design/stage-5-pmove-protocol.md Client prediction and the wire
  */
 export function svPmoveNoPredict(client: Client, ent: Edict): boolean {
   if (!client.runsMoves) return true;
@@ -183,7 +182,6 @@ function dragScale(level: number, frametime: number): number {
  * in water as id1's WaterMove does, when both horizontal components are
  * exactly what it leaves and were not both zero. Once seen it stays on for
  * the level. velocity_z is not compared: swimming up overwrites it.
- * @see docs/design/stage-5-pmove-protocol.md Predicting QuakeC water drag
  */
 export function svPmoveDetectDrag(ent: Edict, frametime: number): void {
   if (svPmoveLevel.waterdrag) return;

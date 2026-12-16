@@ -152,7 +152,7 @@
       "dependencies": ["client-build"]
     },
     "game": {
-      "description": "Game server on the start map, at ws://127.0.0.1:26000. Join it with the console's connect.",
+      "description": "Game server on the start map, at ws://127.0.0.1:26000. Join it with ?connect= or the console's connect.",
       "command": "deno run --quiet -P=game apps/room-server/game_server.ts -map start"
     },
     "test": {

@@ -91,9 +91,3 @@ Prediction:
 - It cuts a long move into the same steps as the server (`moveSteps`), halving
   above 100 ms and keeping fractions. QuakeWorld halves above 50 ms into whole
   milliseconds, on both sides; here that would differ from the server's steps.
-- `cl_nqpmove` is still registered and does nothing.
-
-## Design notes
-
-[engine-interfaces](../design/engine-interfaces.md) §2.1, §2.2 and §2.6: what the
-client gives the renderer.

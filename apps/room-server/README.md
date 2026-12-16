@@ -18,8 +18,8 @@ with network) puts LibreQuake in `librequake/` of the data folder
 deno task game
 ```
 
-It plays LibreQuake's `start` at `ws://127.0.0.1:26000`. Join it from the game's
-console:
+It plays LibreQuake's `start` at `ws://127.0.0.1:26000`. Join it by a link
+([running an event](../../docs/wiki/netplay.md#running-an-event)) or from the game's console:
 
 ```text
 connect ws://127.0.0.1:26000
@@ -37,6 +37,7 @@ needs `-wstls` with a certificate, or an HTTPS proxy in front of it.
 | `-wstls` | off | Serve `wss://` with `-cert` and `-key` |
 | `-cert <path>`, `-key <path>` | `cert.pem`, `key.pem` | The TLS certificate and key. `.gitignore` excludes `*.pem` |
 | `-maxclients <n>` | `4` | Most players, 1 to 16 |
+| `-maxperip <n>` | `8` | Most connections open from one address, 1 to 999. Raise it for players who share one. Any other value stops the server |
 | `-dedicated [n]` | none | WinQuake's way to say the same: 8 players when `n` is missing |
 | `-map <name>` | `start` | The first map |
 | `-pak <path>` | `<data>/librequake/id1/pak0.pak` | The base game's `pak0.pak`. `pak1.pak`, `pak2.pak`, ... beside it load too |
@@ -64,8 +65,8 @@ through the episode (`src/games/shared/room_rules.ts`).
 - A WebSocket is one ordered stream, so a lost segment delays what follows it.
   Both ends drop unreliable messages rather than queue them while the socket is
   backed up.
-- At most 16 connections may be handshaking and 8 may be open from one address,
-  players behind one router included. A handshake has 10 seconds.
+- At most 16 connections may be handshaking and 8 (`-maxperip`) may be open from one
+  address, players behind one router included. A handshake has 10 seconds.
 
 A Cloudflare Tunnel can carry it: point the tunnel's hostname at
 `http://127.0.0.1:26000`. The player's address comes from `CF-Connecting-IP`,

@@ -189,7 +189,7 @@ export const gl_finish: CvarDesc = { name: "gl_finish", string: "0", value: 0 };
 export const gl_ztrick: CvarDesc = { name: "gl_ztrick", string: "1", value: 1 };
 
 // gl_draw.c gl_filter_min / gl_filter_max live in the three-free
-// texture_filter.ts (docs/design/engine-interfaces.md 3.1, 2D).
+// texture_filter.ts.
 
 // The GL filter enum as the matching Three.js filter constant. Only the
 // modes[] values reach here (drawTextureModeF rejects any other name).

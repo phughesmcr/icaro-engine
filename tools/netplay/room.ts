@@ -73,6 +73,9 @@ export async function netplay_start_room(
     opts.map,
     "-maxclients",
     String(opts.maxclients),
+    // every client connects from HOST; 8 is the room's default
+    "-maxperip",
+    String(Math.max(8, opts.maxclients)),
   ];
   if (opts.pak !== undefined) args.push("-pak", opts.pak);
   if (opts.ticrate !== undefined) args.push("-ticrate", String(opts.ticrate));

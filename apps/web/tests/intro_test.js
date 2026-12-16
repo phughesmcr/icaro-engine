@@ -293,7 +293,13 @@ Deno.test("Intro_Want: the URL's content, else the last pick, else LibreQuake", 
   assert(want("?base=librequake") === is("librequake", true), "?base=LQ");
   assert(want("?base=nope") === is("nope", true), "unknown base passed on");
   // rooms and map links start LibreQuake, even with id's data stored
-  for (const q of ["?room=abc", "?agent=lockstep&map=lq_e1m1&skill=1"]) {
+  for (
+    const q of [
+      "?room=abc",
+      "?connect=a",
+      "?agent=lockstep&map=lq_e1m1&skill=1",
+    ]
+  ) {
     for (const id1 of [false, true]) {
       assert(
         want(q, "id1", id1) === is("librequake", true, false),
@@ -406,7 +412,7 @@ Deno.test("Intro_Decide: the launch table", () => {
     "g",
   );
   // ?room= or ?map= without ?base: LibreQuake, whatever was picked
-  for (const q of ["?room=abc", "?map=lq_e1m1"]) {
+  for (const q of ["?room=abc", "?connect=a", "?map=lq_e1m1"]) {
     for (const choice of [null, "icaro", "id1"]) {
       assert(starts(decide(q, { ...back, choice }), "librequake"), q);
     }

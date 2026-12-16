@@ -58,7 +58,7 @@ function hostSavegameComment() {
   // the same map), and turn CRs and LFs into spaces: a level name with a
   // newline (autumn_sp) would otherwise break the line-based save file.
   // With no client, cl's zeroed fields. serverCmdDeps.localClient(): the client may run
-  // on another thread than this server (docs/design/server-worker.md).
+  // on another thread than this server.
   const local = serverCmdDeps.localClient();
   let text = local.levelName !== "" ? local.levelName : sv.name;
   text = text.substring(0, 22).replace(/[\r\n]/g, " ");

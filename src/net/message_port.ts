@@ -2,7 +2,7 @@
 /**
  * The local connection over a MessagePort: the loopback driver's job
  * (loopback.ts, netDrivers[0]) when the server runs in a Worker and the
- * client on the page (docs/design/server-worker.md). The page makes a
+ * client on the page. The page makes a
  * "client" driver, the Worker a "server" driver, one on each end of the same
  * port, and each takes loopback's slot, so `connect local` and every
  * `driver === 0` check work as with loopback.
