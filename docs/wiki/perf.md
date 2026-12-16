@@ -25,9 +25,9 @@ reports named below are [deleted](../README.md#deleted-documents); netplay's num
 | 2026-12-03 | Memory, 4x throttle | JS heap 66.5 MB (WebGPU), under the 70 MB estimate | memory and load |
 | 2026-12-12 | Read-only audit of `src/` | brush models and small paks stay resident on both threads; water, underwater faces and lightmap uploads dominate the frame | audit |
 | 2026-12-13 | QuakeC field layout spike | a flat row-major buffer beats per-edict buffers on field loads and stores | [below](#quakec-field-layout) |
-| 2026-12-14 | QuakeC interpreter indexing the block (stage 7 PR 3), Deno | slower than the per-edict views (fields +11.8%, math +6.3% in `qcvm_bench`), and no faster even without bounds checks; shelved | [stage 7](../design/stage-7-entity-store.md#the-interpreter-pr-3-shelved) |
+| 2026-12-14 | QuakeC interpreter indexing the block (stage 7 PR 3), Deno | slower than the per-edict views (fields +11.8%, math +6.3% in `qcvm_bench`), and no faster even without bounds checks; shelved | stage 7 ([deleted](../README.md#deleted-documents)) |
 | 2026-12-14 | Single-player server in thread against the Worker (stage 4 PR 1), desktop and Galaxy S25 Ultra | the Worker meets decision 14's bar at 60 Hz: one frame more latency (p95 36-38 against 19-22 ms), same frame time; about 70 MB more memory on `lq_e1m1` (Worker heap 29 MB plus 50 MB buffers); its close autosave never lands | realms |
-| 2026-12-15 | QuakeC's `find` scanning the word block (`src/vm/edict_find.ts`), Deno, no player, every monster thinking each tick, shared machine | server physics, 300 ticks: Arcane Dimensions' `ad_sepulcher` (4075 edicts) 741 to 456 ms, `ad_tears` (3478) 167 to 127 ms; LibreQuake's maps no slower | [stage 7](../design/stage-7-entity-store.md#the-interpreter-pr-3-shelved) |
+| 2026-12-15 | QuakeC's `find` scanning the word block (`src/vm/edict_find.ts`), Deno, no player, every monster thinking each tick, shared machine | server physics, 300 ticks: Arcane Dimensions' `ad_sepulcher` (4075 edicts) 741 to 456 ms, `ad_tears` (3478) 167 to 127 ms; LibreQuake's maps no slower | stage 7 ([deleted](../README.md#deleted-documents)) |
 
 ## QuakeC field layout
 

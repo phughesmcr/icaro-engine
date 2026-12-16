@@ -1,9 +1,8 @@
 # Icaro Engine
 
-A web-native indie game engine based on modern Quake engines. It runs in the
-browser on Three.js (WebGPU, with a WebGL2 fallback), on low-end devices as well
-as high-end ones. Quake, its mods and the 2021
-rerelease are its first game and its test suite. It began as a fork of
+Icaro is an engine for web games you share with a link and play together on most
+devices. Quake and its mods prove that it works. It is based on modern Quake
+engines and draws with Three.js (WebGPU, with a WebGL2 fallback). It began as a fork of
 [three-quake](https://github.com/mrdoob/three-quake)
 
 Play it at [quake.anglezarke.games](https://quake.anglezarke.games). No game

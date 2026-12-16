@@ -13,7 +13,6 @@ import {
   edParseEdict,
   edParseEpair,
   edParseGlobals,
-  edSyncSlots,
   edWrite,
   prAllocEdicts,
   prLoadProgs,
@@ -32,7 +31,6 @@ import {
 } from "../../src/vm/progs.ts";
 import * as pr from "../../src/vm/progs.ts";
 import { serverState } from "../support/server_state.ts";
-import { assertSlotsInStep } from "../support/edict_slots.ts";
 // registers the effect keys' hook
 import "../../src/server/builtins/particles.ts";
 import {
@@ -72,7 +70,6 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   try {
     serverState.sv = server;
     serverState.svs = serverStatic;
-    edSyncSlots(); // the table is filled by hand
 
     const allocated = edAlloc();
     if (allocated.index !== 5) {
@@ -341,7 +338,6 @@ Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
       edicts[2].freetime = 9.8; // too recent
       edicts[3].free = true;
       edicts[3].freetime = 9;
-      edSyncSlots(); // the table is filled by hand
       assertEqual(edAlloc(), edicts[3], "reused");
       assertEqual(edicts[3].free, false, "cleared");
       assertEqual(fake.numEdicts, 4, "no growth");
@@ -433,15 +429,18 @@ Deno.test("prEdictNum grows a table over its block, and raises Host_Error as prN
     const grown = prAllocEdicts(2, 5, 10);
     serverState.sv = { numEdicts: 2, maxEdicts: 12, edicts: grown };
     assertEqual(grown.block.capacity, 10, "capacity rows");
-    assertEqual(grown.ints, grown.block.ints, "the block's words");
     grown[1]._fieldAccessor.setFloat(4, 7);
-    assertEqual(grown.floats[1 * 5 + 4], 7, "row 1");
+    assertEqual(grown.block.floats[1 * 5 + 4], 7, "row 1");
     prEdictNum(11); // grows the records to 12
     grown[9]._fieldAccessor.setInt32(0, 3);
-    assertEqual(grown.ints[9 * 5], 3, "a grown edict's row");
-    assertEqual(grown[10]._fieldBuffer === grown.ints.buffer, false, "own");
+    assertEqual(grown.block.ints[9 * 5], 3, "a grown edict's row");
+    assertEqual(
+      grown[10]._fieldBuffer === grown.block.ints.buffer,
+      false,
+      "own",
+    );
     assertEqual(grown[11]._fieldAccessor._length, 5, "own words");
-    assertEqual(grown.floats[0], 0, "the world's row untouched");
+    assertEqual(grown.block.floats[0], 0, "the world's row untouched");
 
     const edicts = prAllocEdicts(2, 105);
     serverState.sv = { numEdicts: 1, maxEdicts: 2, edicts };
@@ -592,14 +591,14 @@ Deno.test("a savegame keeps effect numbers for progs without the fields", () => 
 
 /**
  * A server table of `capacity` rows, as svSpawnServer makes one: slots 0
- * (world) and 1 (the one client) live, numEdicts 2. fn gets the table and a
+ * (world) and 1 (the one client) taken, numEdicts 2. fn gets the table and a
  * clock to set sv.time with.
  */
 function withSlots(capacity, fn) {
   const oldSV = serverState.sv;
   const oldSVS = serverState.svs;
   const table = {
-    edicts: prAllocEdicts(capacity, 105, capacity, 2),
+    edicts: prAllocEdicts(capacity, 105, capacity),
     numEdicts: 2,
     maxEdicts: capacity,
     time: 0,
@@ -614,14 +613,13 @@ function withSlots(capacity, fn) {
   }
 }
 
-Deno.test("ED_Alloc on Miski: a freed edict is reused at once in the first 2 s, else after 0.5 s", () => {
+Deno.test("ED_Alloc: a freed edict is reused at once in the first 2 s, else after 0.5 s", () => {
   withSlots(16, (table, at) => {
     at(1);
     const e = edAlloc();
     assertEqual(e.index, 2, "appended after the client");
     edFree(e);
     assertEqual(edAlloc(), e, "reused at once while freetime < 2");
-    assertSlotsInStep(table, "early");
 
     at(10);
     edFree(e);
@@ -630,12 +628,11 @@ Deno.test("ED_Alloc on Miski: a freed edict is reused at once in the first 2 s, 
     at(10.51);
     assertEqual(edAlloc(), e, "past 0.5 s, reused");
     assertEqual(table.numEdicts, 4, "no growth for the reuse");
-    assertSlotsInStep(table, "late");
   });
 });
 
-Deno.test("ED_Alloc on Miski: a reused edict keeps what isn't a field, and its fields are zeroed", () => {
-  withSlots(16, (table, at) => {
+Deno.test("ED_Alloc: a reused edict keeps what isn't a field, and its fields are zeroed", () => {
+  withSlots(16, (_table, at) => {
     at(1);
     const e = edAlloc();
     e.v.health = 50;
@@ -646,12 +643,11 @@ Deno.test("ED_Alloc on Miski: a reused edict keeps what isn't a field, and its f
     assertEqual(e.v.health, 0, "fields zeroed (ED_ClearEdict)");
     assertEqual(e.baseline.modelindex, 7, "baseline kept");
     assertEqual(e.numLeafs, 3, "leafs kept");
-    assertSlotsInStep(table);
   });
 });
 
 Deno.test("ED_Free twice: the second only moves freetime, and the slot stays free", () => {
-  withSlots(16, (table, at) => {
+  withSlots(16, (_table, at) => {
     at(1);
     const e = edAlloc();
     at(3);
@@ -660,32 +656,12 @@ Deno.test("ED_Free twice: the second only moves freetime, and the slot stays fre
     edFree(e);
     assertEqual(e.freetime, 5, "freetime from the second");
     assertEqual(e.free, true, "free");
-    assertSlotsInStep(table);
     at(5.4);
     assertEqual(edAlloc().index, 3, "the second free's time vetoes it");
   });
 });
 
-Deno.test("ED_Alloc on Miski: a handle kept past a free and reuse of its slot is stale", () => {
-  withSlots(16, (table, at) => {
-    const rows = table.edicts;
-    at(1);
-    const e = edAlloc();
-    const kept = rows.handles[e.index];
-    assertEqual(rows.world.entities.isActive(kept), true, "live");
-    edFree(e);
-    assertEqual(rows.world.entities.isActive(kept), false, "freed");
-    assertEqual(edAlloc(), e, "the slot reused");
-    assertEqual(rows.world.entities.isActive(kept), false, "still stale");
-    assertEqual(
-      rows.world.entities.isActive(rows.handles[e.index]),
-      true,
-      "the new handle is live",
-    );
-  });
-});
-
-Deno.test("ED_Alloc on Miski: never past numEdicts, and the error at max_edicts", () => {
+Deno.test("ED_Alloc: never past numEdicts, and the error at max_edicts", () => {
   withSlots(32, (table, at) => {
     // churn: free every third edict at times the veto passes or doesn't
     const live = [];
@@ -701,7 +677,6 @@ Deno.test("ED_Alloc on Miski: never past numEdicts, and the error at max_edicts"
       assertEqual(e.index <= before, true, `step ${step}: ${e.index}`);
       assertEqual(e.index >= 2, true, `step ${step}: reserved`);
       live.push(e);
-      assertSlotsInStep(table, "step " + step);
     }
     // fill the rest, then one more is the error
     const errors = [];
@@ -724,7 +699,6 @@ Deno.test("ED_Alloc on Miski: never past numEdicts, and the error at max_edicts"
     }
     assertEqual(errors[0], "ED_Alloc: no free edicts (max_edicts is 32)");
     assertEqual(table.numEdicts, 32, "full");
-    assertSlotsInStep(table, "full");
   });
 });
 
@@ -734,7 +708,7 @@ Deno.test("ED_Alloc in CSQC times the reuse delay by the program's time", () => 
   const oldTable = clQcvm.edictTable;
   const oldGlobals = clQcvm.prGlobalStruct;
   const table = {
-    edicts: prAllocEdicts(1, 105, 8, 1),
+    edicts: prAllocEdicts(1, 105, 8),
     numEdicts: 1,
     maxEdicts: 8,
   };
@@ -752,7 +726,6 @@ Deno.test("ED_Alloc in CSQC times the reuse delay by the program's time", () => 
     assertEqual(edAlloc().index, 2, "0.5 s on, still vetoed: appended");
     globals.time = 10.51;
     assertEqual(edAlloc(), e, "past 0.5 s, reused");
-    assertSlotsInStep(table, "csqc");
   } finally {
     prSwitchQCVM(null);
     clQcvm.edictTable = oldTable;

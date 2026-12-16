@@ -140,7 +140,8 @@ while no other PR touches `src/`.
 7. **Migration: freeze, then big-bang.** Other `src/` work stops while the
    layout and toolchain moves land in one or two large PRs; the rest follows
    in stages.
-8. **Miski grows to be the single entity store**, with the Quake-specific
+8. *Reversed on 2026-12-16: Miski and the TypeScript game API were removed.*
+   **Miski grows to be the single entity store**, with the Quake-specific
    generic gaps closed on its `1.0.0-alpha` line. The Quake-specific part (the
    word-addressed edict block, `edAlloc`-style reuse) ships as a subpath export
    (`@phughesmcr/miski/quake-compat`) in the same release, so Miski's core

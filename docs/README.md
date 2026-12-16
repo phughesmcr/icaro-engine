@@ -39,8 +39,6 @@ Code cites these.
   movement for players, and playback-only readers for old demos.
 - [stage-6-contracts](design/stage-6-contracts.md): the scene, game
   registration, UI and audio ports.
-- [stage-7-entity-store](design/stage-7-entity-store.md): one edict word
-  block for QuakeC and a TypeScript game API.
 
 ## Reviews and measurements
 

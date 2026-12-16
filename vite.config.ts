@@ -54,12 +54,6 @@ export default defineConfig({
           "./vendor/zip.js-2.25.1/zip-core-external.min.js",
         ),
       },
-      // deno.json maps Miski to JSR's npm build, which deno install puts in
-      // node_modules under that name (.npmrc names the registry)
-      {
-        find: "@phughesmcr/miski",
-        replacement: "@jsr/phughesmcr__miski",
-      },
       {
         find: "libopenmpt",
         replacement: fromRoot(
@@ -67,13 +61,6 @@ export default defineConfig({
         ),
       },
     ],
-  },
-  // Miski is served from node_modules as it is, not prebundled: the dep
-  // cache's hash doesn't cover deno.lock, so a Miski bump would leave the old
-  // version prebundled in node_modules/.vite. Its packages are plain ESM.
-  // Both names: the import's, and the alias's that node_modules holds.
-  optimizeDeps: {
-    exclude: ["@phughesmcr/miski", "@jsr/phughesmcr__miski"],
   },
   worker: {
     format: "es",

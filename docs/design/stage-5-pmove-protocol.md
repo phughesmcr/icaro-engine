@@ -816,13 +816,6 @@ So 1, 5 and 9 can start now, and 2 and 8 in the next `src/` window
 (decision 1, overridden); 6 waits for PR 11 (and so for 5 and 8 before it), better after 12; 7 follows
 6.
 
-Outside stage 4: [stage 7](stage-7-entity-store.md#physics-hooks) PR 5 adds
-TS physics ids, and the pmove step must then require none where it requires no
-`.customphysics`. Stage 7's PR 5a lands first, before the driver exists, so
-the driver carries the check from the start: its step table and `PF_NOPREDICT`
-rule test `edHasPhysics(ent, word)` (`src/vm/handlers.ts`), which is true for a
-non-zero `.customphysics` or a TS physics id.
-
 Two things stage 4 has decided for this stage:
 
 - **The pmove driver lives in one place.** Once stage 4 PR 5 lands, Worker and
