@@ -12,7 +12,7 @@ Ironwail added the filter heard underwater.
 Icaro keeps Quake's channels and its sums for distance and direction, but
 doesn't mix. Each channel has a voice on the output, and the browser's Web Audio
 does the mixing, resampling and filtering. The engine only talks to a port
-(`AudioDevice`), so a host that passes none, such as the headless host or the
+(`AudioDevice`), so a host that passes none, such as the
 game server, is silent and loads no audio code.
 
 ## In the code
