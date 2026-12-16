@@ -186,6 +186,12 @@ Deno.test("a brush model keeps its hulls and extents in both modes, and warp pol
     assertEqual(mod.clipmaxs.join(), mod.maxs.join(), "clipmaxs");
     assertEqual(mod.maxs[0] > mod.mins[0], true, "a box, not zero");
   }
+  // a server's QuakeC can ask for a surface's texture name, never its pixels
+  const names = (mod) => mod.textures.map((t) => t?.name).join();
+  const pixels = (mod) => mod.textures.some((t) => t !== null && t.pixels);
+  assertEqual(names(ded.mod), names(cl.mod), "texture names");
+  assertEqual(!pixels(ded.mod), true, "dedicated: no texture pixels");
+  assertEqual(!pixels(cl.mod), false, "client: texture pixels");
   assertEqual(ded.polys, 0, "dedicated: no warp polygons");
   assertEqual(cl.polys > 0, true, "client: warp polygons");
 });

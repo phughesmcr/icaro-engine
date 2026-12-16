@@ -609,7 +609,9 @@ export class ModelCache {
    * Marks non-alias models as needing reload and frees their textures through
    * the uploader's `disposeTexture` (`modClearAll`), which ignores a handle
    * already freed. Alias models are retained across map transitions. With no
-   * uploader there are no handles to free.
+   * uploader there are no handles to free. A brush model's slot gets an empty
+   * `Model` of the same name, so that the last map's data is collected (the C
+   * frees it with the hunk) while whoever still holds the old one sees it whole.
    */
   clearAll(): void {
     const uploader = this.state.uploader;
@@ -637,7 +639,17 @@ export class ModelCache {
         mod.cache.data = null;
       }
 
+      const loaded = mod.needload === false;
       mod.needload = true;
+
+      // mod_brush is also the type of a slot no model was loaded in
+      if (loaded === true && mod.type === mod_brush) {
+        const empty = new Model();
+        empty.name = mod.name;
+        empty.needload = true;
+        this.known[i] = empty;
+        this.#byName.set(empty.name, empty);
+      }
     }
   }
 

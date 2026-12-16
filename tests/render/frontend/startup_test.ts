@@ -33,7 +33,8 @@ const { timeRefresh } = await import(
   "../../../src/render/frontend/startup.ts"
 );
 await import("../../../src/render/brush_draw.ts");
-const { cl, clStaticEntities, clVisedicts } = await import(
+const { Entity } = await import("../../../src/sim/entity_types.ts");
+const { cl, clVisedicts } = await import(
   "../../../src/client/session.ts"
 );
 const { SPR_SINGLE } = await import(
@@ -83,8 +84,7 @@ function restoreRendererState(state) {
 
 Deno.test("map teardown disposes every render key's draw cache", () => {
   const rendererState = captureRendererState();
-  const entity = clStaticEntities[0];
-  const oldDescriptors = Object.getOwnPropertyDescriptors(entity);
+  const entity = new Entity();
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const disposalCounts = new Map();
@@ -135,7 +135,6 @@ Deno.test("map teardown disposes every render key's draw cache", () => {
   };
 
   try {
-    // a static entity keeps its identity across maps (clClearState)
     const key = instanceKey(entity);
     const cache = drawCache(key);
     cache.spriteMesh = spriteMesh;
@@ -183,8 +182,6 @@ Deno.test("map teardown disposes every render key's draw cache", () => {
     }
   } finally {
     restoreRendererState(rendererState);
-    for (const key of Object.keys(entity)) delete entity[key];
-    Object.defineProperties(entity, oldDescriptors);
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];

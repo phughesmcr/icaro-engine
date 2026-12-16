@@ -72,7 +72,12 @@ import {
   OP_STOREP_FNC,
   PROG_VERSION,
 } from "../../../src/vm/opcodes.ts";
-import { modInit, rInitTextures } from "../../../src/sim/model/load.ts";
+import {
+  modClearAll,
+  modForName,
+  modInit,
+  rInitTextures,
+} from "../../../src/sim/model/load.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
@@ -590,10 +595,15 @@ for (const name of ["start", "next"]) {
       assert(dot < 0, "face " + i + " is not wound clockwise from its front");
     }
 
-    // two textures, 64x64, four mip levels each, none a special one
+    // two textures, 64x64, four mip levels each, none a special one. A server
+    // keeps no pixels, so load the map as a client does.
     assertEqual(w.numtextures, 2, "textures");
+    modClearAll();
+    modSetLoadClientAssets(true);
+    const drawn = modForName(w.name, true);
+    modSetLoadClientAssets(false);
     for (const [i, texname] of [MAPTEX_FLOOR, MAPTEX_WALL].entries()) {
-      const tx = w.textures[i];
+      const tx = drawn.textures[i];
       assertEqual(tx.name, texname, "texture " + i);
       assertEqual(tx.width + "x" + tx.height, "64x64", texname);
       assertEqual(tx.pixels.length, 64 * 64 * 85 / 64, texname + " pixels");

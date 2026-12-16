@@ -22,6 +22,7 @@ const pr_edict = await import("../../../src/vm/edict.ts");
 const progs = await import("../../../src/vm/progs.ts");
 const server_init = await import("../../../src/server/server_init.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
+const { modFindName } = await import("../../../src/sim/model/known.ts");
 const server = await import("../../../src/server/state.ts");
 const rules = await import("../../../src/sim/rules_cvars.ts");
 const client = await import("../../../src/client/session.ts");
@@ -409,9 +410,10 @@ async function loadOverStart(count, check, { unspawnable = false } = {}) {
       server_init.svInit(null);
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
       if (unspawnable) {
-        // the model stays cached, and each load of it sets its entities
-        // again (Mod_LoadEntities): append to whatever it sets
-        const wm = server.sv.worldmodel;
+        // the next load fills this empty slot and sets its entities
+        // (Mod_LoadEntities): append to whatever it sets
+        model_mod.modClearAll();
+        const wm = modFindName("maps/start.bsp");
         let loaded = wm.entities;
         Object.defineProperty(wm, "entities", {
           configurable: true,

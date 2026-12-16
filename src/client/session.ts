@@ -17,13 +17,11 @@ import type { Sfx } from "../audio/channels.ts";
 import { ca_disconnected, MAX_DEMOS } from "../host/client_port.ts";
 
 // Deliberate deviation: the limits below are raised to Ironwail's values
-// (id: MAX_BEAMS 24, MAX_TEMP_ENTITIES 64, MAX_STATIC_ENTITIES 128,
-// MAX_VISEDICTS 256) so larger maps don't drop entities.
+// (id: MAX_BEAMS 24, MAX_TEMP_ENTITIES 64, MAX_VISEDICTS 256) so larger maps
+// don't drop entities.
 export const MAX_BEAMS = 32;
 export const MAX_EFRAGS = 640; // more are allocated on demand (efrags.ts rGetEfrag)
 export const MAX_TEMP_ENTITIES = 256; // lightning bolts, etc
-// torches, etc: made at start; clParseStatic adds more as a map needs them
-export const MAX_STATIC_ENTITIES = 4096;
 
 export const MAX_MAPSTRING = 2048;
 export const MAX_DEMONAME = 16;
@@ -416,11 +414,11 @@ export function clEnsureEntities(count: number): void {
 
 clEnsureEntities(CL_INITIAL_ENTITIES);
 
-/** @see WinQuake/cl_main.c cl_static_entities */
+/**
+ * Torches and the like: clParseStatic adds them as a map needs them
+ * @see WinQuake/cl_main.c cl_static_entities
+ */
 export const clStaticEntities: Entity[] = [];
-for (let i = 0; i < MAX_STATIC_ENTITIES; i++) {
-  clStaticEntities.push(new Entity());
-}
 
 /**
  * Every style svc_lightstyle's byte can name, all animated, as in

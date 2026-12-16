@@ -17,6 +17,8 @@ import {
   comLoadPackFile,
   comPakEntryIsDeferred,
   comReleaseFile,
+  comReleaseOtherMaps,
+  comSetDeferSounds,
   comSetLazyPakSize,
   comSetLooseFileBasePath,
   comSetLooseFileBasePaths,
@@ -405,6 +407,63 @@ Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load
     );
     comReleaseFile("maps/lazyhttp.bsp");
     assertEqual(comFindFile("maps/lazyhttp.bsp"), null, "map let go");
+  });
+});
+
+Deno.test("COM_SetDeferSounds leaves a lazy pak's sounds and demos until asked for", async () => {
+  await withLazyPaks(async () => {
+    const wav = new TextEncoder().encode("wav");
+    const files = new Map([[
+      "http://pak.test/s/pak0.pak",
+      makePakLazy([
+        ["defer/progs.dat", new TextEncoder().encode("progs")],
+        ["sound/defer.wav", wav],
+        ["defer.dem", wav],
+      ]),
+    ]]);
+    globalThis.fetch = stubFetch(files, true, []);
+    comSetDeferSounds(true);
+    try {
+      await comAddPakSequence("http://pak.test/s/pak0.pak");
+    } finally {
+      comSetDeferSounds(false);
+    }
+    assertEqual(text("defer/progs.dat"), "progs", "progs fetched at load");
+    assertEqual(text("sound/defer.wav"), null, "sound not fetched");
+    assertEqual(text("defer.dem"), null, "demo not fetched");
+    assertEqual(comFileExists("sound/defer.wav") >= 0, true, "still listed");
+    assertEqual(await comEnsureFile("sound/defer.wav"), true, "asked for");
+    assertEqual(text("sound/defer.wav"), "wav", "fetched then");
+  });
+});
+
+Deno.test("COM_ReleaseOtherMaps lets go of every map's files but the loaded one's", async () => {
+  await withLazyPaks(async () => {
+    const map = new Uint8Array(MAP_SIZE).fill(7);
+    const small = new TextEncoder().encode("small");
+    const files = new Map([[
+      "http://pak.test/r/pak0.pak",
+      makePakLazy([
+        ["maps/rel1.bsp", map],
+        ["maps/rel1.lit", small],
+        ["maps/rel10.bsp", map],
+        ["maps/b_rel.bsp", small],
+      ]),
+    ]]);
+    globalThis.fetch = stubFetch(files, true, []);
+    await comAddPakSequence("http://pak.test/r/pak0.pak");
+    const names = ["maps/rel1.bsp", "maps/rel1.lit", "maps/rel10.bsp"];
+    for (const name of names) await comEnsureFile(name);
+
+    comReleaseOtherMaps("maps/rel1.bsp");
+    assertEqual(text("maps/rel1.lit"), "small", "the loaded map's .lit stays");
+    assertEqual(comFindFile("maps/rel1.bsp").size, MAP_SIZE, "and its .bsp");
+    assertEqual(comFindFile("maps/rel10.bsp"), null, "another map's goes");
+    assertEqual(text("maps/b_rel.bsp"), "small", "an item model stays");
+
+    assertEqual(await comEnsureFile("maps/rel10.bsp"), true, "fetched again");
+    comReleaseOtherMaps("maps/rel10.bsp");
+    assertEqual(text("maps/rel1.lit"), null, "the last map's .lit goes");
   });
 });
 

@@ -36,6 +36,7 @@ unless the row says otherwise.
 | 2026-12-15 | iPhone 11, Safari | holds 60 Hz on both renderers |
 | 2026-12-15 | QuakeC's `find` over one block of memory, Arcane Dimensions' `ad_sepulcher` (4075 entities), 300 server tics | 741 ms before, 456 ms after |
 | 2026-12-16 | The base's HUD in client QuakeC, with a list of 8 players, Chromium on a Mac | 12.5 µs a frame and 5.8 KB allocated, or 88 µs with the CPU slowed 6 times. The list shows only while scores are held; health alone takes 1.7 µs and 292 bytes. In an earlier run the TypeScript HUD took 1.7 µs with the list and 0.3 µs without |
+| 2026-12-16 | Memory of the page and its server Worker after five LibreQuake maps (heap and buffers after a collection, Chromium on a Mac) | 314 MB before and 193 MB after both let go of the last map and the Worker of texture pixels and sounds; 285 and 262 MB on the first map |
 
 ### How entities are stored
 
@@ -72,10 +73,10 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 - GPU memory, a phone's native memory and battery drain are unmeasured.
   (unchecked)
 - Found by reading the code on 12 December 2026:
-  - the Worker keeps texture pixels and a drawable copy of the map that it
-    doesn't use, and any pak of 64 MB or less;
+  - the Worker keeps any pak of 64 MB or less whole, sounds and all. Opening
+    it lazily would leave out a map over 32 KB that a mod precaches as a model;
+  - QuakeC's entity block takes 12 MB in the Worker whatever the map;
   - startup fetches each pak again in the Worker, one after another;
-  - a map change leaves the last map's model in the model cache;
   - WebGPU uploads a whole lightmap block when a light moves over part of it;
   - many traces on the server allocate, and each client's datagram looks up its
     weapon's model by name;

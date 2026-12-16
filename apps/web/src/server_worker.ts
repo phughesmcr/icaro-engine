@@ -23,6 +23,7 @@ import {
   comAddPakSequence,
   comEnsureFile,
   comFetchPak,
+  comSetDeferSounds,
   comSetLooseFileBasePaths,
   comSetUserFiles,
   comSetUserPaks,
@@ -219,6 +220,7 @@ async function start(init: SWInit): Promise<void> {
   comInitArgv(argv);
   comSetUserPaks(new Map(init.userPaks));
   comSetUserFiles(new Map(init.userFiles));
+  comSetDeferSounds(true); // the page plays them
   for (const step of init.mounts) await mount(step);
   comSetLooseFileBasePaths([...init.looseDirs]);
   // The page's game when it is registered, else the paks' (server_games.ts)

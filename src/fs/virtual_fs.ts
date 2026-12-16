@@ -320,6 +320,7 @@ export class PakFileSystem {
   };
   #looseFileBasePaths: string[];
   #lazyPakSize: number;
+  #deferSounds = false;
   #userPaks: Map<string, Blob>;
   #userFiles: Map<string, Blob>;
   #modified = false;
@@ -1197,6 +1198,14 @@ export class PakFileSystem {
     this.#lazyPakSize = size;
   }
 
+  /**
+   * Whether paks opened lazily from now on leave sounds and demos unfetched,
+   * for a host that plays neither.
+   */
+  setDeferSounds(defer: boolean): void {
+    this.#deferSounds = defer;
+  }
+
   /** Sets the player's stored paks map (lower-case URL to `Blob`). */
   setUserPaks(paks: Map<string, Blob>): void {
     this.#userPaks = paks;
@@ -1240,6 +1249,38 @@ export class PakFileSystem {
       isPakEntryDeferred(file.name, file.filelen)
     ) {
       file.data = null;
+    }
+  }
+
+  /**
+   * Lets go of every map's fetched files but those of `filename`
+   * (`maps/<name>.bsp`), which the host has just loaded. They are fetched
+   * again when asked for, as `releaseFile`'s are.
+   */
+  releaseOtherMaps(filename: string): void {
+    const base = filename.toLowerCase().replace(/bsp$/, "");
+    const ents = base.slice(0, -1) + "@";
+    const isOther = (name: string) =>
+      name.startsWith("maps/") && !name.startsWith(base) &&
+      !name.startsWith(ents);
+    for (const { pack } of this.#searchpaths) {
+      if (pack === null || pack.reader === null || pack.reader === undefined) {
+        continue;
+      }
+      for (const file of pack.files) {
+        if (
+          isOther(file.name) && isPakEntryDeferred(file.name, file.filelen)
+        ) {
+          file.data = null;
+        }
+      }
+    }
+    for (const gamedir of this.#gamedirs) {
+      for (const [name, entry] of gamedir.files) {
+        if (isOther(name) && isLooseDeferred(name, entry.size)) {
+          entry.data = null;
+        }
+      }
     }
   }
 
@@ -1707,6 +1748,7 @@ export class PakFileSystem {
     return openBlobPak(blob, filename, {
       ...this.#packOptions,
       lazyPakSize: this.#lazyPakSize,
+      deferSounds: this.#deferSounds,
       onProgress,
       sysPrintf: this.#sysPrintf,
     });
@@ -1837,6 +1879,7 @@ export class PakFileSystem {
             header,
             {
               ...this.#packOptions,
+              deferSounds: this.#deferSounds,
               onProgress,
               sysPrintf: this.#sysPrintf,
               paksize: size,
