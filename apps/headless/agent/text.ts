@@ -352,7 +352,7 @@ export function agentEntityLine(e: AgentEntity): string {
 
 // Fraction of the way from a to b a hull 0 world trace gets (1: clear; 0
 // from inside a wall). Leaves the trace in losTrace.
-export function agentWorldTrace(from: Vec3Read, to: Vec3Read): number {
+function agentWorldTrace(from: Vec3Read, to: Vec3Read): number {
   if (cl.worldmodel === null || cl.worldmodel.hulls === undefined) return 1;
   losTrace.allsolid = false;
   losTrace.startsolid = false;

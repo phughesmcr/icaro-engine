@@ -2021,7 +2021,6 @@ Deno.test("single player and a Worker room's host predict their own move; a lock
     active: true,
     name: "test",
     maxClients,
-    maxClientsLimit: 16,
     spawnCount: 1,
     activeClients: 1,
   });
@@ -2068,7 +2067,6 @@ Deno.test("a single-player console or menu stands the prediction still, as it do
     active,
     name: "test",
     maxClients,
-    maxClientsLimit: 16,
     spawnCount: 1,
     activeClients: 1,
   });

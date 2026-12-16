@@ -61,7 +61,7 @@ pages behind `?cfg.` and `r_showbboxes`' view of the local server (which
 The page installs the ports and drivers as the engine chunk loads
 (`composePagePorts`, called at the top of `engine_start.ts`), before
 `udMountPaks` reads them. A test or tool that needs a port or driver installs
-it, or calls `wirePagePorts`, `wireServerPorts` or `wireInput`. A game's HUD gives `touch` its
+it, or calls `wirePagePorts`, `wireServerPorts` or `wireInput`. Quake's HUD gives `touch` its
 footprint as it starts (`touchSetFootprint`). `headlessInit` requires
 `menuPorts`: `joinMenuPorts` (`src/ui/menu/join.ts`) for a game that has the
 join menu, else `null`.

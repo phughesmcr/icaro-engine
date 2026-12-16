@@ -3,14 +3,13 @@
 Built, except `act`, realtime macros, scenario files, the rerelease `.nav` loader, the MCP App view and the benchmark profile; status and open work: [agent](../wiki/agent.md). Full text with history: `git show fe7b366:docs/design/agent-interface.md`.
 
 The goal is to make Icaro the easiest Quake engine for LLM agents (Claude in a
-browser, Claude Code, other MCP clients) to drive, and a good RL environment in
-the ViZDoom mould. It must stay fast and keep observations cheap in tokens.
+browser, Claude Code, other MCP clients) to drive. It must stay fast and keep observations cheap in tokens.
 
 ## Status
 
 The core is `apps/headless/agent/api.ts`, which re-exports the agent modules
 beside it in `agent/`: `agentStep` is in `observe.ts`, menu and movement
-commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
+commands in `macros.ts` and screenshots in
 `screen.ts`. It is exposed as `window.icaro` by `apps/web/src/engine_start.ts`
 (`icaro.help()` prints the usage). How it differs from the design below:
 
@@ -29,7 +28,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
   advances exactly one tic.
 - With a local server, the entity list adds monster health, door, button and
   lift kinds, and the level's exits and teleporters. Secret triggers are left
-  out as spoilers. The entity list, `map` and RL observations see doors, lifts
+  out as spoilers. The entity list and `map` see doors, lifts
   and trains under the classnames id-style QuakeC gives them as they spawn
   (`door`, `plat`, `train`); a renamed secret door is a `secret_door`.
 - The `map` tier: `observe({ map: 21 })` (also an option of `step`, `goto`,
@@ -62,11 +61,9 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
 - Headless play: `apps/headless/host.ts` runs the
   host, a local server and a loopback client under Deno with no rendering.
   Its header gives the usage.
-- MCP server: `apps/headless/agent_mcp.ts` serves stdio (`deno task agent-mcp`) and
-  Streamable HTTP on `127.0.0.1` (`--http`, `apps/headless/agent_mcp_http.ts`, the 2025
-  revisions only). It runs the
+- MCP server: `apps/headless/agent_mcp.ts` serves stdio (`deno task agent-mcp`). It runs the
   headless host in lockstep and exposes `start`, `step`, `goto`, `turn_to`,
-  `attack`, `observe`, `rl_spec`, `rl_step`, `cmd`, `key`, `menu` and
+  `attack`, `observe`, `cmd`, `key`, `menu` and
   `screenshot` (`step`, `goto`, `turn_to`, `attack` and `observe` take `map`;
   `screenshot` always errors, see above). Each result is the text observation
   plus `tic=N hash=H` (tics since `start`, and `agentStateHash`, a hash of the
@@ -75,9 +72,7 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
   without one they are off. It is built on the official MCP TypeScript SDK
   (`@modelcontextprotocol/server` 2.5.0, pinned in `deno.lock`), whose
   `serveStdio` serves both the initialize-based versions (2024-11-05 to
-  2025-11-25) and 2026-07-28. It has no `act` yet; HTTP uses
-  the SDK's `WebStandardStreamableHTTPServerTransport`, tested in
-  `apps/headless/tests/agent_mcp_http_test.js`. `apps/headless/tests/agent_mcp_test.js`
+  2025-11-25) and 2026-07-28. It has no `act` yet. `apps/headless/tests/agent_mcp_test.js`
   replays a seeded action log (moving, firing, a console command) against the
   process's first game and gets the same hash.
 - MCP content: with no arguments the server mounts the repository's LibreQuake
@@ -156,42 +151,6 @@ commands in `macros.ts`, the `rl` tier in `reinforcement.ts` and screenshots in
   `stop_on_enemy: false` turns it off (on `attack` too).
   `apps/headless/tests/agent/agent_goto_test.js` covers it on LibreQuake's lq_e1m1 and
   lq_e1m2.
-- The `rl` tier, the "RL TIER" section of
-  `apps/headless/agent/reinforcement.ts`:
-  `icaro.rl_spec( opts )`, `rl_observe( opts )` and
-  `rl_step( action, tics = 4, opts )`, and the MCP `rl_spec` and `rl_step`
-  tools. It is numeric, not the design's render targets:
-  - `rl_spec` gives the layout (`version: 1`): each field's name, offset, size,
-    bounds and classes, the map glyph codes, the action components and the
-    default reward weights. Adapters build their spaces from it.
-  - The observation is one reused `Float32Array`. Quake's module has 41
-    status values: health, then the combat fields the game supplies (armour,
-    ammo, weapons, keys, powerups), then the shared pose (flags, position,
-    velocity, facing, kills, secrets, time). A game without that combat
-    loadout, Icaro's own, leaves those fields out, so its status is shorter
-    and `rl_spec` says so. Then the nearest `ents` entities (default 16, up
-    to 64), egocentric, each with present, class, forward, left, up, dist,
-    visible and hp (−1 without `truth`); `rays` horizontal world-trace
-    distances (default 32, up to 128; entities don't block them); and, with
-    `map`, the map tier's grid as glyph codes. `truth: false` hides hp and
-    what only the server knows.
-  - The action is 8 integers: move, strafe, turn, look, attack, jump, speed and
-    weapon. Quake's weapon component is an impulse, 0 through 8. A game with
-    no weapons has a single value, 0, which changes nothing. Buttons stay held
-    between steps and are released when the episode ends. Lockstep only,
-    serialized with the macros.
-  - The reward is per step: kill, secret, hurt (per hp lost), death, exit and
-    tic, each overridable with `opts.reward`. It doesn't consume the event log.
-    `why` is `died`, `level done`, `level changed` or `level restarted` when the
-    episode ends.
-  - `apps/headless/tests/agent/reinforcement_test.js` covers it; the `secret` weight,
-    weapon impulses, the strafe and look signs and held buttons have no test.
-- Gymnasium env: `tools/agent/icaro_env.py` (Python: gymnasium, numpy and
-  Deno; not linted or run in CI). Each env starts its own `apps/headless/agent_mcp.ts`
-  and speaks MCP JSON-RPC over stdio to it, not the framed protocol the design
-  below planned. Its spaces (`Box`, `MultiDiscrete`) come from `rl_spec`;
-  `reset` is `start` plus a 0-tic `rl_step`, and `step` returns Gymnasium's
-  5-tuple. Its header gives the run line.
 
 Confidence labels on outside claims: **[V]** read on a primary source, **[S]**
 secondary source or search summary, **[U]** unverified.
@@ -207,7 +166,7 @@ it.
    playing in real time scored 0% on Doom II in VideoGameBench [S].
 2. **Tiered observations, text first.** A one-line status plus an egocentric
    entity list is the default, at roughly 20 to 60 tokens. An ASCII map, the
-   menu and console, a small screenshot, and RL buffers (depth, labels) are
+   menu and console, a small screenshot, and view buffers (depth, labels) are
    opt-in.
 3. **Events since the last call** (damage, pickups, centerprints, console lines,
    deaths, level changes) instead of resending full state.
@@ -221,8 +180,6 @@ it.
      use today, including this app's browser pane and Claude in Chrome;
    - an MCP server on Deno, headless and uncapped, for Claude Code and other MCP
      clients;
-   - a Gymnasium bridge for RL;
-   - WebMCP tool registration, feature-detected and opt-in (`webmcp 1`);
    - an `aria-live` text mirror and DOM menu for accessibility-tree agents and
      screen-reader players.
 
@@ -260,7 +217,7 @@ This is a web-only addition, like `in_web.js`.
     `update_state =
     false`) with a flag checked around `scrUpdateScreen`
     (`src/host/frame.ts`).
-- **Determinism**, for RL and reproducible bug reports:
+- **Determinism**, for reproducible bug reports:
   - Gameplay determinism only needs the server-side calls seeded. The
     client-side calls are cosmetic.
 - **Multiplayer rooms** run in real time on the server, so lockstep is
@@ -282,7 +239,7 @@ and skip rereading.
 | `map`    | egocentric ASCII grid (for example 21x21 cells of 32 units, player at centre and facing up), with walls from hull traces and entity glyphs                                                                          | ~150 to 250 tokens     | world model hull traces (`svMove`, `src/server/world.ts`, or pmove traces)                       |
 | `ui`     | current menu name, items as text, cursor; console visible or not; last N console lines                                                                                                                              | ~30 tokens             | `menuState.mState` (`src/ui/menu/menu_state.ts`), plus the cursor getter `mAgentState` (`src/ui/menu/dispatch.ts`) |
 | `screen` | PNG or JPEG of the game canvas (3D view and 2D drawing) at a chosen size                                                                                                                                             | ~100 tokens at 320x240 | read back right after render, since there is no `preserveDrawingBuffer` (`src/platform/browser/video.ts`)  |
-| `rl`     | typed arrays: RGB, depth, per-pixel entity-id labels, automap                                                                                                                                                       | binary                 | RGB is `screen_rgba`, depth and labels `view_buffers` (Adapters); no automap                                 |
+| `view_buffers` | typed arrays: RGB, depth, per-pixel entity-id labels, automap                                                                                                                                                       | binary                 | RGB is `screen_rgba`, depth and labels `view_buffers` (Adapters); no automap                                 |
 
 Points about the tiers:
 
@@ -365,8 +322,7 @@ document it. A useful `goto` needs a graph. Options, in order:
     `detach()`, `mode()`, `new_game( map, skill )`,
     `step( action, tics, opts )`, `goto( target, opts )`,
     `turn_to( target, opts )`, `attack( id, opts )`, `observe( opts )`,
-    `use( id, opts )`, `rl_spec( opts )`, `rl_observe( opts )`,
-    `rl_step( action, tics, opts )`, `cmd( text )`, `key( name )`,
+    `use( id, opts )`, `cmd( text )`, `key( name )`,
     `menu( label )`, `menu_rows()`, `screenshot( width )`,
     `screen_rgba( width, height, overlay )` and `view_buffers( width, height )`.
     Events come back inside each observation. Of the macro actions `goto`,
@@ -386,7 +342,7 @@ document it. A useful `goto` needs a graph. Options, in order:
     WebXR. The scene is drawn once more into a float target
     (`src/render/view_buffers.ts`, the Renderer port's `readViewBuffers`), and
     only when asked.
-  - `step` and `rl_step` take `{ render: false }`, in lockstep only: the step's
+  - `step` takes `{ render: false }`, in lockstep only: the step's
     tics draw nothing, 3D or 2D, and the screen keeps its last picture. A level
     change inside the step still loads and warms up. As on the headless host,
     the view isn't computed for a skipped tic (`vCalcRefdef`), so the client's
@@ -423,56 +379,12 @@ document it. A useful `goto` needs a graph. Options, in order:
     `index.html` links it with a `<link rel="alternate">` tag, and the deployed
     client ships it.
 - **MCP server on Deno** (`apps/headless/agent_mcp.ts`):
-  - Runs the same core headless, with stdio and Streamable HTTP transports.
+  - Runs the same core headless, over stdio.
   - Tools stay few and coarse, as in doom-mcp: `start`, `step`, `act`, `observe`
     and `screenshot`. Each returns the default text observation. As built, the
     headless `screenshot` returns an error instead (see Status).
-  - Without rendering, the `screen` and `rl` pixel tiers are unavailable, but
+  - Without rendering, the pixel tiers are unavailable, but
     the text tiers work, and this is where uncapped speed matters.
-  - HTTP (`apps/headless/agent_mcp_http.ts`, `deno task agent-mcp --http [--port n]`)
-    serves the same tools over the Streamable HTTP transport at
-    `http://127.0.0.1:8790/mcp`:
-    - It binds `127.0.0.1` only; there is no option to bind elsewhere.
-    - Every request needs `Authorization: Bearer <token>`. The token is made on
-      first use in `<data folder>/agent-mcp-token` (owner-readable only);
-      delete the file to change it.
-    - A request whose `Origin` is not the server's own is refused. Without an
-      `Origin`, as from a command-line client, it is accepted.
-    - Requests with the token are rate limited: 60 at once, then 30 a second.
-    - One session (`Mcp-Session-Id`). A second `initialize` is refused until the
-      client sends `DELETE`, or has been idle for 10 minutes.
-    - Only the 2025 revisions: 2026-07-28 has no sessions, so its requests get
-      400, from which the specification has a client that speaks both fall back
-      to `initialize`. Replies are JSON; there is no SSE stream, and `GET` is
-      405.
-    - The game outlives the session: a new client finds it where it was.
-    - To add it to Claude Code, with the server running:
-
-      ```sh
-      claude mcp add --transport http icaro http://127.0.0.1:8790/mcp --header "Authorization: Bearer $(cat ~/.quake/agent-mcp-token)"
-      ```
-
-- **Gymnasium bridge** (`tools/agent/`, Python):
-  - Shape: a `gymnasium.Env` speaking framed JSON or binary over stdio to a Deno
-    process per environment. Vectorise with `AsyncVectorEnv`, since this repo
-    already runs one process per room. As built (see Status), it speaks MCP
-    JSON-RPC to one `apps/headless/agent_mcp.ts` per env.
-  - Names: ViZDoom's (`make_action`, buffers, scenario `.cfg` files with map,
-    skill, buttons and reward variables). Scenario files are not built.
-  - Reward: from stat and event deltas (kills `STAT_MONSTERS`, secrets, damage,
-    death, level exit).
-- **WebMCP**: register the same tools on `document.modelContext` or
-  `navigator.modelContext` when present. Use `readOnlyHint` for `observe`.
-  - As built (`apps/web/src/webmcp.ts`): eight tools (`icaro_new_game`,
-    `icaro_step`, `icaro_goto`, `icaro_turn_to`, `icaro_attack`,
-    `icaro_observe`, `icaro_cmd`, `icaro_screenshot`) on `document.modelContext`
-    only, without annotations.
-  - Opt-in: nothing is registered until the player sets the archived cvar
-    `webmcp 1` (console or saved config; default 0). Setting it back to 0
-    removes the tools by aborting the signal they were registered with (and
-    calling `unregisterTool` where the host has it). A link can't set it
-    (`?cfg.webmcp` is refused) and nor can a remote server's `stuffcmd`, since
-    `icaro_cmd` runs any console command.
 - **Accessibility mirror** (`src/platform/browser/a11y_mirror.ts`): a visually
   hidden copy of what the canvas shows, for accessibility-tree agents and for
   blind players. Always on in the browser client.
@@ -496,13 +408,11 @@ document it. A useful `goto` needs a graph. Options, in order:
 - On a public lobby, server-only tiers (edict health, entities outside the PVS,
   ASCII map through walls) are a wallhack. Gate them on `sv.active`, or on a
   server cvar the room host sets (for example an agent-friendly room flag).
-  - As built in `apps/headless/agent_mcp.ts` (stdio and HTTP): without a local server
+  - As built in `apps/headless/agent_mcp.ts` (stdio): without a local server
     (`sv.active`), a call that asks for the map tier or `truth: true` is
-    refused, and a `truth` left out is off. `rl_spec` reads no game state, so it
-    is not refused. There is no room flag.
+    refused, and a `truth` left out is off.  There is no room flag.
 - Bots don't join public lobby rooms (decided 2026-12-04,
   `architecture-plan.md`, Phase 9). The MCP server's headless host registers no
-  remote transports, and `deno task agent-mcp` allows the network on
-  `127.0.0.1` only, so its `connect` reaches no public room.
+  remote transports, and `deno task agent-mcp` allows no network, so its `connect` reaches no public room.
 - The server stays NQ-faithful. Nothing here changes `sv_phys.js` or
   `sv_user.js`.

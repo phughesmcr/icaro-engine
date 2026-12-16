@@ -388,9 +388,7 @@ An interrupted run can leave its tab open and its `adb` rules behind:
 
 For stage 4 ([separate realms](../../docs/design/stage-4-separate-realms.md),
 "Latency and frame budget"): extra passes on the spin and combat paths that
-measure the single-player server's Worker (`tools/browser/realms.js`). The
-comparison against a server on the page's thread needs a checkout from before
-that server was removed.
+measure the single-player server's Worker (`tools/browser/realms.js`).
 
 ```bash
 PERF_SERVERS=worker PERF_ROUNDS=3 PERF_PROFILES=high-end PERF_PACED=1 \
@@ -430,11 +428,8 @@ Markdown. Per configuration and server it gives the medians over rounds and
 the round trip and tick to reply pooled over every sample. Reports whose
 jumps started 10 frames after the landing (`PERF_RTT_SETTLE=frames`, or
 from before it) are labelled `frames-settle` and kept apart. It also gives the spread between
-rounds of one server (the A/A noise), the Worker's split and stage 4's bar
-(decision 14). The bar is met when the Worker's p95 round trip is at most the
-in-thread one plus one page frame (`pageFrameMedianMs`) plus 2 ms, and its p95
-frame time is no higher. A margin no larger than the A/A spread is "within
-noise".
+rounds of from before it) are labelled `frames-settle` and kept apart. It also gives the spread between
+rounds of one server (the A/A noise) and the Worker's split.
 
 ```bash
 deno run -A tools/browser/perf_compare.js out/perf-a.json out/perf-b.json

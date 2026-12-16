@@ -391,7 +391,7 @@ moves.
   progs). Some assert LibreQuake specifics (a file count, a model name), which
   moves with them.
 - **Stay on LibreQuake** (monsters, doors, exits, real levels): the `agent_*`
-  tests (`attack`, `goto`, `map`, `rl`, `cmd`, `mcp`, `mcp_content`, `screen`),
+  tests (`attack`, `goto`, `map`, `cmd`, `mcp`, `mcp_content`, `screen`),
   `nav_test` and `determinism_test`.
 - Tests that skip without LibreQuake (`ignore: !haveLibreQuake` and the like)
   run everywhere once they move.

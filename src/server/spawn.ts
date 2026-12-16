@@ -30,7 +30,7 @@ import {
 } from "../sim/edict_constants.ts";
 import { hostname } from "../net/socket.ts";
 import { svClearDatagramMarks } from "./messages.ts";
-import { comLoadFile } from "../fs/game_files.ts";
+import { comLoadCsprogs, comLoadFile } from "../fs/game_files.ts";
 import { comBlockChecksum } from "../util/mdfour.ts";
 import { vectorCopy } from "../sim/mathlib.ts";
 import { modForName } from "../sim/model/load.ts";
@@ -190,7 +190,7 @@ export function svSpawnServer(server: string): void {
 
   // Not in C: the client program's identity, for the hello. QSS reads the
   // file at the same point and keeps its hash in the serverinfo (*csprogs).
-  const csprogs = comLoadFile("csprogs.dat");
+  const csprogs = comLoadCsprogs();
   if (csprogs !== null) {
     const bytes = new Uint8Array(csprogs);
     sv.csprogsHash = comBlockChecksum(bytes);

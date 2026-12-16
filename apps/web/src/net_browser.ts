@@ -1,7 +1,7 @@
 // Origin: Icaro
 // Browser remote transport registration for net/transports.ts
 // (analogous to WinQuake/net_win.c selecting the platform's driver table).
-// Imported by main.ts and browser-transport tests; dedicated servers and
+// Imported by compose.ts and browser-transport tests; dedicated servers and
 // headless hosts do not import this module.
 
 import { netSetBrowserTransports } from "../../../src/net/transports.ts";

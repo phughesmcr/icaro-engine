@@ -239,8 +239,8 @@ this tick's reply. Order and observation timing match in-thread lockstep, and
 nothing lags by a tick. Real-time play keeps posting at the end of the frame.
 
 `step` is on the page's Worker handle (`server_worker_link.ts`), and
-`host/frame.ts` `hostFrameStep` is the split frame. `agentTic` becomes async. Its callers (`clock.ts`, `observe.ts`, `macros.ts`,
-`reinforcement.ts`) are already in async functions, so the change is an `await`
+`host/frame.ts` `hostFrameStep` is the split frame. `agentTic` becomes async. Its callers (`clock.ts`, `observe.ts`, `macros.ts`)
+are already in async functions, so the change is an `await`
 each, plus any synchronous truth read they expose.
 
 ### Probes

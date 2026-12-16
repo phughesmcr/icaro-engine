@@ -243,6 +243,7 @@ function revalidating(request) {
     REVALIDATE;
 }
 
+// A server error (5xx) counts as a failed network where a copy is stored.
 // Slow (not failed) network: after this long, a cached copy is served and
 // the fetch finishes in the background to refresh the cache. On a link that
 // hangs rather than fails, waiting for the browser's own timeout would hold
@@ -268,7 +269,7 @@ async function SW_Network(request) {
 
   try {
     const first = await Promise.race([network, timeout]);
-    if (first !== null) return first;
+    if (first !== null && first.status < 500) return first;
 
     const cached = await cache.match(key);
     if (cached !== undefined) {
@@ -327,7 +328,7 @@ async function SW_IcaroPak(request, event) {
 
   try {
     const first = await Promise.race([network, timeout]);
-    if (first !== null) return first;
+    if (first !== null && first.status < 500) return first;
 
     const cached = await stored();
     if (cached !== null) {

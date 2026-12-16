@@ -7,13 +7,17 @@ not copied from id's QuakeC; `defs.qc` follows the order of id's `defs.qc` for
 the system globals and fields, because the engine reads them by offset
 (`src/vm/progdefs.ts`, header CRC 5927).
 
+The client's program, the HUD, is in `../csqc/` and is compiled, committed and
+checked in the same way, as `csprogs.dat` and `csprogs.sha256`, by the same compiler;
+`docs/wiki/quakec.md` ("Making a HUD") says how to write one.
+
 | File           | What it holds                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------------- |
 | `progs.src`    | The compile order: `progs.dat`, then the four `.qc` files                                          |
 | `defs.qc`      | System globals and fields, constants, the builtins the base calls, `.string map`                   |
 | `world.qc`    | `main`, `StartFrame`, `worldspawn` (precaches only `progs/player.mdl`), `SUB_Remove`               |
 | `client.qc`   | Connect, disconnect, parms, spawn points and telefrag, `ClientKill`, `PlayerPreThink` (jump)       |
-| `triggers.qc` | The `info_player_*` spawn points, `trigger_changelevel`                                            |
+| `triggers.qc` | The `info_player_*` spawn points, `light`, `trigger_changelevel`                                   |
 | `progs.dat`    | The compiled QuakeC, committed; written by `deno task base-qc`, never by hand                      |
 | `progs.sha256` | The hash of the `.qc` and `.src` files `progs.dat` was compiled from, written by the same task     |
 
@@ -36,7 +40,7 @@ server, the tests and CI need no QuakeC compiler. Whoever changes the QuakeC
 `progs.sha256` with the change:
 
 ```bash
-deno task base-qc                            # compiles content/base/qc/ in place
+deno task base-qc                            # compiles qc/ and csqc/ in place, where they changed
 FTEQCC=/path/to/fteqcc deno task base-qc     # with a compiler elsewhere
 ```
 

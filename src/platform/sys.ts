@@ -231,9 +231,16 @@ export function sysParseLobbyURL(raw: unknown): string | null {
   return u.protocol + "//" + u.host + u.pathname.replace(/\/+$/, "");
 }
 
+let pageBase: string | null = null;
+
+/** The ?base= name of the content the page runs, for sysPageURL's room links */
+export function sysSetPageBase(base: string | null): void {
+  pageBase = base;
+}
+
 /**
- * The page URL to put in the address bar: room= when roomId is given, and
- * game= and server= kept from the current URL, since whoever opens a shared
+ * The page URL to put in the address bar: room= and base= (a launcher choice
+ * isn't in the current URL) when roomId is given, and game= and server= kept from the current URL, since whoever opens a shared
  * link needs the same game and lobby. server= is kept only when it is a valid
  * lobby address. Other parameters are dropped.
  */
@@ -241,6 +248,7 @@ export function sysPageURL(roomId?: string | null): string {
   const params = new URLSearchParams();
   if (roomId !== null && roomId !== undefined && roomId !== "") {
     params.set("room", roomId);
+    if (pageBase !== null) params.set("base", pageBase);
   }
   const current = new URLSearchParams(globalThis.location.search);
   for (const game of current.getAll("game")) params.append("game", game);
@@ -320,7 +328,7 @@ export function sysPrintf(fmt: string, ...args: unknown[]): void {
 
 // DETERMINISM HOOKS
 //
-// Not in id's C. A lockstep driver (an agent, an RL environment, a bug-report
+// Not in id's C. A lockstep driver (an agent, a bug-report
 // replay) needs a run to be reproducible from a seed and an action log, so the
 // clock and the server's gameplay randomness can be put under its control.
 // Both are opt-in: with neither set, behaviour is unchanged.

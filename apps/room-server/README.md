@@ -37,12 +37,14 @@ needs `-wstls` with a certificate, or an HTTPS proxy in front of it.
 | `-wstls` | off | Serve `wss://` with `-cert` and `-key` |
 | `-cert <path>`, `-key <path>` | `cert.pem`, `key.pem` | The TLS certificate and key. `.gitignore` excludes `*.pem` |
 | `-maxclients <n>` | `4` | Most players, 1 to 16 |
+| `-dedicated [n]` | none | WinQuake's way to say the same: 8 players when `n` is missing |
 | `-map <name>` | `start` | The first map |
 | `-pak <path>` | `<data>/librequake/id1/pak0.pak` | The base game's `pak0.pak`. `pak1.pak`, `pak2.pak`, ... beside it load too |
 | `-rogue`, `-hipnotic`, `-quoth` | off | A mission pack, from its folder beside the pak's `id1/` |
 | `-game <dir>` | none | A game directory beside the pak's `id1/`, searched first. The last one wins; `rogue`, `hipnotic` and `quoth` set their flag too |
 | `-coop <0\|1>`, `-teamplay <n>`, `-skill <n>`, `-fraglimit <n>`, `-timelimit <n>` | the cvars' defaults | The Game Options menu's values, clamped to its ranges and set before the map spawns. `-coop 1` turns `deathmatch` off |
 | `-ticrate <seconds>` | `1/60` | `sys_ticrate`, the length of a tick, 0.001 to 0.1. Each tick sends a snapshot, so a shorter one costs CPU and bandwidth; `0.05` is WinQuake's 20 Hz |
+| `-condebug` | off | Log the console to `qconsole.log` in the game directory, if the server may write there: neither `deno task game` nor the container image may |
 
 `deno task game` may listen on `127.0.0.1:26000` only and read any file. For
 another port or address run `apps/room-server/game_server.ts` with its own

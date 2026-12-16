@@ -36,6 +36,7 @@ import {
   gameOptionsScreen,
   mMenuGameOptionsF,
 } from "../../ui/menu/gameoptions.ts";
+import { inviteScreen } from "../../ui/menu/invite.ts";
 import {
   lanConfigScreen,
   mMenuLanConfigF,
@@ -77,6 +78,7 @@ import {
   m_advpage,
   m_credits,
   m_gameoptions,
+  m_invite,
   m_keys,
   m_lanconfig,
   m_load,
@@ -346,6 +348,7 @@ const icaroMenus: MenuGame = {
     [m_quit]: quitScreen,
     [m_lanconfig]: lanConfigScreen,
     [m_gameoptions]: gameOptionsScreen,
+    [m_invite]: inviteScreen,
     [m_slist]: slistScreen,
     [m_credits]: creditsScreen,
     [m_touch]: touchScreen,

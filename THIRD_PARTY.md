@@ -194,6 +194,11 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   (Rolldown). Licence:
   [MIT](https://github.com/mrdoob/three.js/blob/r187/LICENSE). Source:
   [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r187).
+- **lean-qr 2.7.4** (`lean-qr`), by David Evans. Makes the invite screen's QR
+  code (`src/ui/menu/invite.ts`) in the page; it sends nothing. Installed from
+  npm (`deno.json`) and bundled by Vite. Licence:
+  [MIT](https://github.com/davidje13/lean-qr/blob/main/LICENSE). Source:
+  [davidje13/lean-qr](https://github.com/davidje13/lean-qr).
 - **nipplejs 1.0.4.** The touch move stick. Licence:
   [MIT](vendor/nipplejs-1.0.4/LICENSE). Source:
   [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).
@@ -260,7 +265,8 @@ in this repository or the client. `apps/room-server/game_server.ts` imports no n
 package.
 
 - **MCP TypeScript SDK: `@modelcontextprotocol/server` and
-  `@modelcontextprotocol/core` 2.5.0.** Loaded by `apps/headless/agent_mcp.ts` only.
+  `@modelcontextprotocol/core` 2.5.0.** Loaded by `apps/headless/agent_mcp.ts`
+  and `tools/dev/dev_mcp.ts`.
   Licence:
   [Apache-2.0](https://registry.npmjs.org/@modelcontextprotocol/server/2.5.0)
   per the packages' metadata; the repository's
@@ -270,7 +276,7 @@ package.
   [doesn't consider Apache-2.0 compatible with GPL version 2](https://www.apache.org/licenses/GPL-compatibility.html),
   only with version 3. Source:
   [modelcontextprotocol/typescript-sdk](https://github.com/modelcontextprotocol/typescript-sdk).
-- **zod 4.6.7.** Loaded by `apps/headless/agent_mcp.ts`, and a dependency of the MCP
+- **zod 4.6.7.** Loaded by the same two files, and a dependency of the MCP
   SDK. Licence: [MIT](https://github.com/colinhacks/zod/blob/v4.6.7/LICENSE).
   Source: [colinhacks/zod](https://github.com/colinhacks/zod).
 - **`@opentelemetry/api` 1.9.1.** A dependency of the MCP SDK; Icaro leaves the
@@ -286,12 +292,3 @@ package.
   [babel/babel](https://github.com/babel/babel).
 - **Electron** left this tree. The branch `archive/desktop-electron` keeps
   the host. Its MIT and Chromium notices stay on that branch.
-- **Gymnasium and NumPy, versions not pinned.** Python packages that only
-  [tools/agent/icaro_env.py](tools/agent/icaro_env.py) imports. Installing them
-  brings their own dependencies, which aren't listed here. Licences: Gymnasium
-  [MIT](https://github.com/Farama-Foundation/Gymnasium/blob/main/LICENSE), NumPy
-  [BSD-3-Clause](https://github.com/numpy/numpy/blob/main/LICENSE.txt), with
-  bundled parts under other permissive licences
-  ([package metadata](https://pypi.org/pypi/numpy/json)). Sources:
-  [Farama-Foundation/Gymnasium](https://github.com/Farama-Foundation/Gymnasium),
-  [numpy/numpy](https://github.com/numpy/numpy).

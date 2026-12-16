@@ -1,0 +1,61 @@
+// Icaro's base game for TrenchBroom: the entities content/base/qc/ spawns, and
+// the two that qbsp builds into the world (GPL-2.0-or-later, written for Icaro).
+// A game with entities of its own loads its .fgd in the map's entity browser.
+
+@SolidClass = worldspawn : "The world"
+[
+	message(string) : "Title, shown on entering the map"
+	fog(string) : "Fog: density red green blue, as in 0.02 0.3 0.3 0.4"
+	skyfog(string) : "How much fog covers the sky, 0 to 1"
+	sky(string) : "Skybox name, from gfx/env/"
+	wateralpha(string) : "Water opacity, 0 to 1"
+	slimealpha(string) : "Slime opacity, 0 to 1"
+	lavaalpha(string) : "Lava opacity, 0 to 1"
+	telealpha(string) : "Teleporter opacity, 0 to 1"
+	_minlight(string) : "Least light anywhere (light tool)"
+	_sunlight(string) : "Sunlight brightness (light tool)"
+	_sunlight_color(color255) : "Sunlight colour (light tool)"
+	_sun_mangle(string) : "Sun direction: yaw pitch roll (light tool)"
+	_bounce(choices) : "Bounced light (light tool)" : 0 =
+	[
+		0 : "Off"
+		1 : "On"
+	]
+	_dirt(choices) : "Darker corners (light tool)" : 0 =
+	[
+		0 : "Off"
+		1 : "On"
+	]
+]
+
+@BaseClass size(-16 -16 -24, 16 16 32) color(0 255 0)
+	model({ "path": ":progs/player.mdl" }) = PlayerStart
+[
+	angle(integer) : "Direction the player faces"
+]
+
+@PointClass base(PlayerStart) = info_player_start : "Start, alone or for the first player" []
+@PointClass base(PlayerStart) = info_player_coop : "Start for another player in a cooperative game" []
+@PointClass base(PlayerStart) = info_player_deathmatch : "Start in a deathmatch" []
+
+@PointClass size(-8 -8 -8, 8 8 8) color(255 255 64) = light : "Light"
+[
+	light(integer) : "Brightness" : 300
+	_color(color255) : "Colour"
+	wait(string) : "Falloff: above 1 fades sooner, below 1 later" : "1"
+	delay(choices) : "Falloff shape" : 0 =
+	[
+		0 : "Linear"
+		1 : "1/x"
+		2 : "1/x2"
+		3 : "None"
+	]
+]
+
+@SolidClass = trigger_changelevel : "Takes the player who touches it to another map"
+[
+	map(string) : "Map to load, without maps/ or .bsp"
+]
+
+@SolidClass = func_detail : "World brushes that vis ignores, for small shapes" []
+@SolidClass = func_group : "World brushes kept together in the editor" []

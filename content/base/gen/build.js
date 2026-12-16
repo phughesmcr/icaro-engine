@@ -56,6 +56,15 @@ export const BASE_QC_PREFIX = "qc/";
 export const BASE_PROGS_SOURCE = BASE_QC_PREFIX + "progs.dat";
 
 /**
+ * content/base/csqc/ holds the client QuakeC, the HUD, in the same way. Its
+ * csprogs.dat goes in the pak.
+ */
+export const BASE_CSQC_PREFIX = "csqc/";
+
+/** The committed, compiled client QuakeC, under content/base/ */
+export const BASE_CSPROGS_SOURCE = BASE_CSQC_PREFIX + "csprogs.dat";
+
+/**
  * sources: the Map Base_ReadSources returns. Returns the committed progs.dat's
  * bytes; throws when it is missing.
  */
@@ -94,8 +103,8 @@ export const BASE_GENERATOR_SOURCES = [
  * generated from the palette, progs/player.mdl (PlayerMdl_Build), the 2D art
  * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds
  * (Sound_Build): one sound/<name>.wav for each content/base/sound/<name>.json, the
- * maps (Map_Build): one maps/<name>.bsp for each content/base/maps/<name>.json, and
- * BASE_MODULE_FILE. progs: the compiled QuakeC (Base_Progs) as a Uint8Array,
+ * maps (Map_Build): one maps/<name>.bsp for each content/base/maps/<name>.json,
+ * csprogs.dat and BASE_MODULE_FILE. progs: the compiled QuakeC (Base_Progs) as a Uint8Array,
  * packed as progs.dat; null leaves it out, which the art, sound and map tests
  * do. Throws when a source is missing or unexpected, or the pak is
  * over BASE_PAK_BUDGET.
@@ -106,6 +115,7 @@ export function Base_Build(sources, progs = null) {
       BASE_COPIED_FILES.includes(name) === false &&
       BASE_GENERATOR_SOURCES.includes(name) === false &&
       name.startsWith(BASE_QC_PREFIX) === false &&
+      name.startsWith(BASE_CSQC_PREFIX) === false &&
       // the engine pak's sources (engine_pak.js), which refuses its own strays
       name.startsWith(ENGINE_SOURCE_PREFIX) === false &&
       (Sound_IsSource(name) === false ||
@@ -116,7 +126,7 @@ export function Base_Build(sources, progs = null) {
       throw new Error("Base_Build: unexpected source " + name);
     }
   }
-  for (const name of BASE_GENERATOR_SOURCES) {
+  for (const name of [...BASE_GENERATOR_SOURCES, BASE_CSPROGS_SOURCE]) {
     if (sources.has(name) === false) {
       throw new Error("Base_Build: missing " + name);
     }
@@ -144,6 +154,10 @@ export function Base_Build(sources, progs = null) {
 
   entries.push({ name: PLAYER_MDL_NAME, data: PlayerMdl_Build() });
   if (progs !== null) entries.push({ name: "progs.dat", data: progs });
+  entries.push({
+    name: "csprogs.dat",
+    data: sources.get(BASE_CSPROGS_SOURCE),
+  });
   entries.push({
     name: BASE_MODULE_FILE,
     data: new TextEncoder().encode(BASE_MODULE + "\n"),

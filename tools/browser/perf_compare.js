@@ -1,16 +1,10 @@
 // Summarizes perf.js reports from PERF_SERVERS runs (realms.js): per
 // configuration (profile or phone, paced or uncapped, backend, path, map) and
 // server, the median over rounds of each run's figures, the round trip pooled
-// over all samples, the spread between rounds of the same server (the A/A
-// noise), and stage 4's latency bar (docs/design/stage-4-separate-realms.md,
-// decision 14): the Worker's p95 round trip at most the in-thread one plus one
-// page frame (the Worker's median page frame during its round-trip passes)
-// plus 2 ms, and its p95 frame time no higher. Each margin is printed with the
-// A/A spread (the larger of the two servers' spreads between rounds); a margin
-// no larger than that is "within noise". Uncapped desktop runs (no
-// PERF_PACED) are labelled: their page frame is about 1 ms, so there the bar
-// is a different test from a player's paced frames. Prints Markdown. See
-// README.md, "Server in thread against the Worker".
+// over all samples, and the spread between rounds of the same server (the A/A
+// noise). Uncapped desktop runs (no PERF_PACED) are labelled: their page frame
+// is about 1 ms, a different test from a player's paced frames. Prints
+// Markdown. See README.md, "The server Worker".
 //
 // Usage: deno run -A tools/browser/perf_compare.js report.json [more.json ...]
 
@@ -99,7 +93,6 @@ function summary(runs) {
     tickToReplyP95: quantile(fromTick, 0.95),
     rttMisses: runs.reduce((a, r) => a + (r.rtt?.misses ?? 0), 0),
     rttSpurious: runs.reduce((a, r) => a + (r.rtt?.spurious ?? 0), 0),
-    rttFrameMs: median(pick((r) => r.rtt?.pageFrameMedianMs)),
     toTick: median(pick((r) => r.rtt?.split?.toTick.medianMs)),
     turnaround: median(pick((r) => r.rtt?.split?.turnaround.medianMs)),
     turnaroundP95: median(pick((r) => r.rtt?.split?.turnaround.p95Ms)),
@@ -134,20 +127,12 @@ function summary(runs) {
   };
 }
 
-const verdict = (margin, noise) => {
-  const word = margin >= 0 ? "meets" : "misses";
-  return Math.abs(margin) <= noise ? `${word} (within noise)` : word;
-};
-
 const main = [];
 const noise = [];
 const splits = [];
-const bars = [];
 for (const [config, byServer] of configs) {
-  const sums = new Map();
   for (const [label, runs] of byServer) {
     const s = summary(runs);
-    sums.set(label, s);
     const rttNote = (s.rttMisses > 0 ? `, ${s.rttMisses} missed` : "") +
       (s.rttSpurious > 0 ? `, ${s.rttSpurious} spurious` : "");
     main.push(
@@ -193,32 +178,6 @@ for (const [config, byServer] of configs) {
         `${show(s.pageBacking)} / ${show(s.workerBacking)}`,
       ]);
     }
-  }
-  const thread = sums.get("thread");
-  const worker = sums.get("worker");
-  if (thread !== undefined && worker !== undefined) {
-    const frame = worker.rttFrameMs ?? worker.frameMedian;
-    const limit = thread.rttP95 + frame + 2;
-    const rttMargin = limit - worker.rttP95;
-    const rttNoise = Math.max(thread.aa.rttP95 ?? 0, worker.aa.rttP95 ?? 0);
-    const frameMargin = thread.frameP95 - worker.frameP95;
-    const frameNoise = Math.max(
-      thread.aa.frameP95 ?? 0,
-      worker.aa.frameP95 ?? 0,
-    );
-    bars.push([
-      config,
-      show(thread.rttP95),
-      show(frame, 2),
-      show(limit),
-      show(worker.rttP95),
-      `${show(rttMargin)} (${show(rttNoise)})`,
-      verdict(rttMargin, rttNoise),
-      show(thread.frameP95, 2),
-      show(worker.frameP95, 2),
-      `${show(frameMargin, 2)} (${show(frameNoise, 2)})`,
-      verdict(frameMargin, frameNoise),
-    ]);
   }
 }
 
@@ -273,22 +232,4 @@ if (splits.length > 0) {
     "Late ticks",
     "Backing stores",
   ], splits);
-}
-if (bars.length > 0) {
-  console.log(
-    "\nDecision 14's bar (margin, with the A/A spread in brackets; ms):\n",
-  );
-  table([
-    "Configuration",
-    "Thread round-trip p95",
-    "Worker page frame",
-    "Limit",
-    "Worker round-trip p95",
-    "Margin (A/A)",
-    "Round trip",
-    "Thread frame p95",
-    "Worker frame p95",
-    "Margin (A/A)",
-    "Frame",
-  ], bars);
 }

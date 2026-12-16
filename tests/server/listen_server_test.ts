@@ -45,25 +45,25 @@ Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the 
   const savedDeathmatch = cvar.cvarVariableString("deathmatch");
 
   const cases = [
-    // argv, maxclients, maxclientslimit, deathmatch
-    [[], 1, 4, 0],
-    [["-listen"], 8, 8, 1],
-    [["-listen", "6"], 6, 6, 1],
-    [["-listen", "2"], 2, 4, 1],
-    [["-listen", "1"], 1, 4, 0],
-    [["-listen", "0"], 8, 8, 1],
-    [["-listen", "99"], 16, 16, 1],
-    [["-listen", "-particles", "9"], 8, 8, 1],
+    // argv, maxclients, deathmatch
+    [[], 1, 0],
+    [["-listen"], 8, 1],
+    [["-listen", "6"], 6, 1],
+    [["-listen", "2"], 2, 1],
+    [["-listen", "1"], 1, 0],
+    [["-listen", "0"], 8, 1],
+    [["-listen", "99"], 16, 1],
+    [["-listen", "-particles", "9"], 8, 1],
   ];
 
   try {
-    for (const [args, maxclients, limit, dm] of cases) {
+    for (const [args, maxclients, dm] of cases) {
       common.comInitArgv(["quake", ...args]);
       hostFindMaxClients();
       const label = args.join(" ") || "no flag";
       assertEqual(svs.maxclients, maxclients, label + ": maxclients");
-      assertEqual(svs.maxclientslimit, limit, label + ": maxclientslimit");
-      assertEqual(svs.clients.length, limit, label + ": client slots");
+      assertEqual(svs.maxclientslimit, 16, label + ": maxclientslimit");
+      assertEqual(svs.clients.length, 16, label + ": client slots");
       assertEqual(server.deathmatch.value, dm, label + ": deathmatch");
     }
   } finally {
