@@ -4,6 +4,14 @@
 // (MOVETYPE_WALK, SV_WalkMove) and the view angles, and the server does the
 // connection; this file is what the engine asks QuakeC for.
 
+// the player's run: checkpoints, the clock and the results (run.qc)
+void() RunEnter;
+void() RunLeave;
+void() RunFrame;
+void() ResultsFrame;
+void() Respawn;
+float results_at; // the results have been up since this time, or 0
+
 /*
 The parms carry the player's health from one map to the next: SetNewParms for
 a new game, SetChangeParms when the server changes level. parm1 is the only
@@ -37,6 +45,7 @@ void() ClientDisconnect =
 	bprint(self.netname);
 	bprint(" left the game\n");
 
+	RunLeave();
 	self.classname = "";
 	self.solid = SOLID_NOT;
 	self.movetype = MOVETYPE_NONE;
@@ -202,7 +211,11 @@ void() tdeath_touch =
 	if (spot == world)
 		spot = ClearSpot(STR_COOP);
 	if (spot != world)
+	{
 		SpawnPlayer(spot);
+		self.run_moved = TRUE;
+		self.run_ready = time;
+	}
 	self = trigger;
 };
 
@@ -238,10 +251,10 @@ void(vector org, entity arrival) spawn_tdeath =
 };
 
 /*
-SpawnPlayer: self enters the level at the spot, standing one unit above its
+PlacePlayer: self is a new player at the spot, standing one unit above its
 origin, looking along its angles.
 */
-void(entity spot) SpawnPlayer =
+void(entity spot) PlacePlayer =
 {
 	self.classname = STR_PLAYER;
 	self.health = parm1;
@@ -267,28 +280,37 @@ void(entity spot) SpawnPlayer =
 	self.velocity = '0 0 0';
 	self.punchangle = '0 0 0';
 	setorigin(self, self.origin);
+};
 
+/*
+SpawnPlayer: the same, and whoever is in the way there is moved.
+*/
+void(entity spot) SpawnPlayer =
+{
+	PlacePlayer(spot);
 	spawn_tdeath(self.origin, self);
 };
 
 /*
-PutClientInServer: the player enters the level at a spawn point. It is also how
-a player respawns (ClientKill).
+PutClientInServer: the player enters the level at a spawn point.
 */
 void() PutClientInServer =
 {
 	SpawnPlayer(SelectSpawnPoint());
+	RunEnter();
 };
 
 /*
-There is no damage in the base: kill puts the player back at a
-spawn point.
+There is no damage in the base: kill puts the player back at their last
+checkpoint, or at a spawn point.
 */
 void() ClientKill =
 {
+	if (results_at)
+		return;
 	bprint(self.netname);
 	bprint(" suicides\n");
-	PutClientInServer();
+	Respawn();
 };
 
 /*
@@ -297,6 +319,12 @@ one, so holding it doesn't bounce (id's PlayerJump, without water).
 */
 void() PlayerPreThink =
 {
+	if (results_at)
+	{
+		ResultsFrame();
+		return;
+	}
+	RunFrame();
 	if (self.button2)
 	{
 		if (!(self.flags & FL_ONGROUND))

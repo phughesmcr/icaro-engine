@@ -32,6 +32,17 @@ float TRUE = 1;
 // what getstatf reads (src/sim/limits.ts has the rest, ammo and weapons too)
 float STAT_HEALTH = 0;
 
+// and the numbers the base's own server QuakeC sends (content/base/qc/run.qc)
+float STAT_RUN_STATE = 32; // the player's clock, one of:
+float RUN_WAITING = 1;
+float RUN_GOING = 2;
+float RUN_DONE = 3;
+float STAT_RUN_CLOCK = 33; // when it started, or the time it stopped at
+float STAT_RUN_END = 34;   // when the results come, or 0
+float STAT_PICKUPS = 35;
+float STAT_PICKUPS_ALL = 36;
+float STAT_RUN_TIMES = 40; // and 15 more: each player's finishing time, or 0
+
 // precache_pic: the picture is in gfx.wad, not a file of its own
 float PICFLAG_WAD = 1;
 

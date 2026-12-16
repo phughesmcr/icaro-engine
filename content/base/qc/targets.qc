@@ -7,6 +7,7 @@ shows its message to the player, removes every entity whose targetname is its
 killtarget, then calls use on every entity whose targetname is its target.
 */
 void() FireTargets;
+void(entity pickup) UncountPickup; // run.qc
 
 void() fire_later =
 {
@@ -46,6 +47,8 @@ void() FireTargets =
 		e = find(world, targetname, self.killtarget);
 		while (e != world)
 		{
+			if (e.classname == "item_pickup")
+				UncountPickup(e);
 			remove(e);
 			e = find(e, targetname, self.killtarget);
 		}

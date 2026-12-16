@@ -12,7 +12,8 @@ present.
 
 The base is a floor, not a game: it ships one or two rooms, with no monsters and
 no weapons. Its QuakeC has the basic map entities (doors, buttons, lifts,
-triggers, teleporters), so a map made for it can be more than rooms and exits. It
+triggers, teleporters) and those of a course (checkpoints, a clock, a finish,
+pickups), so a map made for it can be more than rooms and exits. It
 plays with Icaro's own game module (`src/games/icaro/`), which its
 `icaro-module.txt` names, and works with Quake's (`src/games/quake/`) too. Both
 have the same QuakeC profile, so it uses Quake's file formats, palette and `progs.dat` header CRC, and Quake content
@@ -169,8 +170,8 @@ did not list its sounds, so which four more it meant is not known. `physics.ts`
 plays two more, which Quake's module names (`misc/h2ohit1` and `demon/dland2`),
 and `svStartSound` plays a sound only if the progs precached it. The base's progs don't,
 so those two are still left out: the base has no water splash or hard landing to
-play them for. Three more, in `movers/`, are the progs' own, for the doors, lifts,
-trains and buttons of a map. `sounds_test.js` reads all 16 names from the sources
+play them for. Four more are the progs' own: three in `movers/`, for the doors, lifts,
+trains and buttons of a map, and `items/pickup`. `sounds_test.js` reads all 17 names from the sources
 of the engine and the progs, so it fails if one of them changes.
 
 ### Measured sizes for comparison
@@ -234,7 +235,8 @@ entities, nothing more.
   precaches `progs/player.mdl` and `misc/talk.wav` and sets the light styles, `main`, `StartFrame`),
   `client.qc` (the connection, the parms, `PutClientInServer`, `ClientKill`, the
   jump), `targets.qc` (firing targets), `triggers.qc` (`info_player_start`, the
-  lights, the triggers, `trigger_teleport`) and `movers.qc` (`func_door`,
+  lights, the triggers, `trigger_teleport`), `run.qc` (checkpoints, the clock, the
+  finish, pickups) and `movers.qc` (`func_door`,
   `func_button`, `func_plat`, `func_train`, `func_wall`, `func_illusionary`). It has no weapons and no monsters.
 - **Compiler**: FTEQCC, `-Tid -O1` (id's format, version 6): `$FTEQCC`, else
   `<data>/fteqcc`. `deno task base-qc` compiles a copy of `content/base/qc/` in a
@@ -252,9 +254,9 @@ entities, nothing more.
   offset with `progdefs.ts`, and checks the pak built with it against the
   budget; `content/base/tests/play_test.js` runs `map start` on the base alone: the
   player spawns, stands, walks, jumps and reaches `next` through the trigger;
-  `content/base/tests/entities_test.js` plays the map entities with one and two
-  players.
-  Both run under `deno task test`, so in CI. The map tests
+  `content/base/tests/entities_test.js` and `run_test.js` play the map entities with
+  one to three players.
+  All run under `deno task test`, so in CI. The map tests
   (`content/base/tests/maps_test.js`) use the stub game's progs.
 
 ### Maps
@@ -373,10 +375,10 @@ leaves room under it for better art and sounds than the minimum. Estimate:
 | `gfx.wad` (id1 lumps only, generated, built)        | 101 KB         |
 | menu, screen and intermission pics (built)          | 119 KB         |
 | six help pages (built, 64 KB each, uncompressed)    | 384 KB         |
-| sounds (16 short clips, two 1.25 s loops, built)    | 88 KB          |
-| `progs.dat` (24 KB), `player.mdl` (18 KB, built)    | 42 KB          |
+| sounds (17 short clips, two 1.25 s loops, built)    | 88 KB          |
+| `progs.dat` (40 KB), the models (21 KB, built)      | 61 KB          |
 | two room maps with generated textures and lightmaps | 39 KB (built)  |
-| **Total**                                           | **810–860 KB** |
+| **Total**                                           | **870–910 KB** |
 
 Generated art compresses well, so the transferred size should be a fraction of
 that; it was not measured.

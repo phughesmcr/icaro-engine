@@ -13,6 +13,7 @@ import {
 } from "./map.js";
 import { ENGINE_SOURCE_PREFIX } from "./engine_pak.js";
 import { Pak_Write } from "../../../tools/formats/pak.js";
+import { PICKUP_MDL_NAME, PickupMdl_Build } from "./pickup_mdl.js";
 import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.js";
 import {
   BASE_SOUND_NAMES,
@@ -100,7 +101,7 @@ export const BASE_GENERATOR_SOURCES = [
 /**
  * sources: a Map from path under content/base/ (forward slashes) to Uint8Array.
  * Returns the pak's bytes: BASE_COPIED_FILES as they are, gfx/colormap.lmp
- * generated from the palette, progs/player.mdl (PlayerMdl_Build), the 2D art
+ * generated from the palette, the models (PlayerMdl_Build, PickupMdl_Build), the 2D art
  * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds
  * (Sound_Build): one sound/<name>.wav for each content/base/sound/<name>.json, the
  * maps (Map_Build): one maps/<name>.bsp for each content/base/maps/<name>.json,
@@ -153,6 +154,7 @@ export function Base_Build(sources, progs = null) {
   for (const lmp of gfx.lmps) entries.push(lmp);
 
   entries.push({ name: PLAYER_MDL_NAME, data: PlayerMdl_Build() });
+  entries.push({ name: PICKUP_MDL_NAME, data: PickupMdl_Build() });
   if (progs !== null) entries.push({ name: "progs.dat", data: progs });
   entries.push({
     name: "csprogs.dat",

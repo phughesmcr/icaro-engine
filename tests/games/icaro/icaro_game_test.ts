@@ -462,6 +462,80 @@ Deno.test("icaro: +showscores lists the players, most frags first", () => {
   }
 });
 
+Deno.test("icaro: a run's clock, pickups and countdown are under the health, on every screen", () => {
+  const saved = { time: cl.time, stats: cl.statsf.slice() };
+  const stats = (values) => {
+    for (const [i, value] of Object.entries(values)) {
+      cl.stats[i] = cl.statsf[i] = value;
+    }
+  };
+  try {
+    for (const screen of Object.keys(SCREENS)) {
+      withProgram(screen, (draw) => {
+        const hud = () => draw("drawHud");
+        stats({ 32: 0, 33: 0, 34: 0, 35: 0, 36: 0 });
+        assertEqual(hud().strings.join(), "", "a map with none");
+
+        stats({ 35: 2, 36: 10 });
+        assertEqual(hud().strings.join(), "2/10", "pickups and no clock");
+        stats({ 35: 0, 36: 0 });
+
+        cl.time = 100;
+        stats({ 32: 1 });
+        assertEqual(hud().strings.join(), "0:00.0", "in the start area");
+        stats({ 32: 2, 33: 25.25, 34: 112.5, 35: 3, 36: 10 });
+        const r = hud();
+        assertEqual(r.strings.join(), "1:14.7,3/10,Ends 12", "on the way");
+        const [width, height] = SCREENS[screen];
+        const a = touchArea;
+        assert(
+          r.left >= a.insetLeft && r.right <= width - a.insetRight &&
+            r.bottom < height / 2 && conState.conHudTop >= r.bottom &&
+            (r.left >= a.barRight || r.right <= a.barLeft ||
+              r.top >= a.barBottom),
+          screen + ": clear of the rest: " + JSON.stringify(r),
+        );
+        stats({ 32: 3, 33: 3605.018 });
+        assertEqual(hud().strings[0], "60:05.02", "finished");
+      });
+    }
+  } finally {
+    cl.time = saved.time;
+    stats(saved.stats);
+  }
+});
+
+Deno.test("icaro: the results list who finished, fastest first, then the rest by frags", () => {
+  const saved = { maxclients: cl.maxclients, scores: cl.scores };
+  const stats = [32, 40, 41, 42, 43].map((i) => [i, cl.statsf[i]]);
+  const set = (i, value) => cl.stats[i] = cl.statsf[i] = value;
+  cl.maxclients = 4;
+  cl.scores = ["ann", "bob", "cat", "dan"].map((name, i) => (
+    { name, frags: i, colors: 0 }
+  ));
+  try {
+    for (const screen of Object.keys(SCREENS)) {
+      withProgram(screen, (draw) => {
+        set(32, 3);
+        set(40, 61.5);
+        set(42, 9.04);
+        cl.intermission = 1;
+        const r = draw("drawIntermission");
+        assertEqual(
+          r.strings.join(),
+          "2,cat,0:09.04,0,ann,1:01.50,3,dan,1,bob",
+          screen,
+        );
+        assert(r.left >= 0 && r.right <= SCREENS[screen][0], screen + " fits");
+      });
+    }
+  } finally {
+    cl.intermission = 0;
+    for (const [i, value] of stats) set(i, value);
+    Object.assign(cl, saved);
+  }
+});
+
 Deno.test("icaro: with no client program the health is a line of text", () => {
   const line = (member) => drawn(client[member]).strings.join();
   assertEqual(withHealth(42, () => line("drawHud")), "HEALTH 42", "health");

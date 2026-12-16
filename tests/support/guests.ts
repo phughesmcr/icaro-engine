@@ -1,8 +1,8 @@
 // Players with no connection, for a server realm (server_realm.ts) whose test
 // needs several who walk: each is spawned as hostSpawnF does, and its moves run
 // as a client's that arrive in time do (svRunCmd, so by pmove). svPhysics runs
-// the rest of the frame, so no message is sent; what the game prints to a
-// player is kept as text in `heard`, and the sounds it plays in `guestDatagrams`.
+// the rest of the frame, so no message is sent; what the game sends a
+// player for certain is kept as text in `heard`, and the sounds it plays in `guestDatagrams`.
 
 import { prEdictToProg } from "../../src/vm/progs.ts";
 import { edNewString } from "../../src/vm/edict.ts";
@@ -18,7 +18,7 @@ import { svc_sound } from "../../src/net/protocol/protocol_defs.ts";
 /** What each player's keyboard and mouse are doing, and what it was told */
 export const guests = Array.from(
   { length: 16 },
-  () => ({ forward: 0, yaw: 0, heard: "" }),
+  () => ({ forward: 0, yaw: 0, buttons: 0, heard: "" }),
 );
 
 /** The bytes of every datagram since a test emptied it */
@@ -74,7 +74,13 @@ export function guestJoin(i: number): void {
   const globals = qcvm.prGlobalStruct!;
   guestRunQc(i, globals.ClientConnect);
   guestRunQc(i, globals.PutClientInServer);
-  Object.assign(guests[i], { forward: 0, yaw: ent.v.angles[1], heard: "" });
+  client.message.cursize = 0; // as hostSpawnF, before it sends the level
+  Object.assign(guests[i], {
+    forward: 0,
+    yaw: ent.v.angles[1],
+    buttons: 0,
+    heard: "",
+  });
   discardMessages();
 }
 
@@ -92,6 +98,12 @@ function discardMessages(): void {
     ...sv.datagram.data.subarray(0, sv.datagram.cursize),
   );
   sv.datagram.cursize = 0;
+  const all = new TextDecoder("latin1").decode(
+    sv.reliableDatagram.data.subarray(0, sv.reliableDatagram.cursize),
+  );
+  for (const [i, client] of svs.clients.entries()) {
+    if (client.active) guests[i].heard += all;
+  }
   sv.reliableDatagram.cursize = 0;
 }
 
@@ -114,7 +126,7 @@ export function guestFrames(n: number): void {
         forwardmove: guests[i].forward,
         sidemove: 0,
         upmove: 0,
-        buttons: 0,
+        buttons: guests[i].buttons,
         impulse: 0,
         viewtime: 0,
         teleports: 0,

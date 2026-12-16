@@ -151,14 +151,21 @@ float FL_CLIENT = 8;
 float FL_ONGROUND = 512;
 float FL_JUMPRELEASED = 4096;
 
-// for WriteByte and WriteCoord: the teleport flash, sent to everyone
+// for WriteByte and WriteCoord: the teleport flash, sent to everyone, and the
+// results screen, sent to msg_entity or to everyone and never lost
 float MSG_BROADCAST = 0;
+float MSG_ONE = 1;
+float MSG_ALL = 2;
 float SVC_TEMPENTITY = 23;
+float SVC_INTERMISSION = 30;
 float TE_TELEPORT = 11;
 
 float CHAN_VOICE = 2;
+float CHAN_ITEM = 3;
 float ATTN_NORM = 1;
 float ATTN_STATIC = 3; // for ambientsound: fades out nearby
+
+float EV_FLOAT = 2; // for clientstat and globalstat: the kind of number
 
 // the player's hull, view height and jump speed
 vector VEC_HULL_MIN = '-16 -16 -24';
@@ -183,6 +190,8 @@ void(string e) objerror = #11;
 float(vector v) vlen = #12;
 entity() spawn = #14;
 void(entity e) remove = #15;
+// sets trace_fraction: 1 when nothing but entities is between the two points
+void(vector from, vector to, float nomonsters, entity ignore) traceline = #16;
 entity(entity start, .string fld, string match) find = #18;
 void(string s) precache_sound = #19;
 void(string s) precache_model = #20;
@@ -190,9 +199,11 @@ entity(vector org, float rad) findradius = #22;
 void(string s) bprint = #23;
 void(string s) dprint = #25;
 string(float f) ftos = #26;
+float(float yaw, float dist) walkmove = #32;
 float() droptofloor = #34;
 float(float v) rint = #36;
 void(float style, string value) lightstyle = #35;
+float(float v) floor = #37;
 float(float v) fabs = #43;
 void(float to, float f) WriteByte = #52;
 void(float to, float f) WriteCoord = #56;
@@ -202,11 +213,15 @@ void(entity client, string s) centerprint = #73;
 void(entity client, string s, string more) centerprint2 = #73;
 void(vector org, string samp, float vol, float atten) ambientsound = #74;
 void(entity e) setspawnparms = #78;
+string(string a, string b, string c) strcat3 = #115;
+// numbers for the HUD: a field of each player's own, or a global for everyone
+void(float stat, float type, .float fld) clientstat = #232;
+void(float stat, float type, string name) globalstat = #233;
 
 //
 // fields and globals of the base game
 //
-.string map; // trigger_changelevel: the map to go to
+.string map; // trigger_changelevel, trigger_finish: the map to go to
 
 // keys of the map entities, named as in Quake (Icaro.fgd says what they do)
 .string killtarget;
@@ -217,6 +232,7 @@ void(entity e) setspawnparms = #78;
 .float height;
 .float count;
 .float style;
+.vector mangle; // info_intermission: the way it looks
 
 // movers (movers.qc)
 .vector pos1, pos2; // where it rests, and where it goes
@@ -229,6 +245,16 @@ void(entity e) setspawnparms = #78;
 
 float tic; // the time this tic began
 .float fired_tic; // a relay with a delay last fired in this tic
+
+// runs (run.qc)
+.entity checkpoint; // where the player comes back, or world
+.float run_state; // the player's clock: one of the RUN_ numbers,
+.float run_clock; // when it started, or the time it stopped at,
+.float run_ready; // and when they were last in the start area
+.float run_moved; // somebody who needed their place sent them to the start area
+.float run_told;  // their HUD has been told to draw the results
+.float taken; // the players who have this pickup, a bit for each slot
+.float() customizeentityforclient; // whether other, a player, is sent self
 
 entity activator; // the player who set off what is being fired
 

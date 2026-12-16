@@ -3,7 +3,8 @@
 The source of the base game's `progs.dat`, and the compiled file itself
 (`docs/base-content.md`, step 6): a player who can walk, jump and change map,
 alone or with others, and the general entities of a map (doors, buttons, lifts,
-trains, triggers, teleporters, lights), with no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
+trains, triggers, teleporters, lights), with checkpoints, a clock and a finish,
+and no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
 not copied from id's QuakeC; `defs.qc` follows the order of id's `defs.qc` for
 the system globals and fields, because the engine reads them by offset
 (`src/vm/progdefs.ts`, header CRC 5927).
@@ -20,6 +21,7 @@ checked in the same way, as `csprogs.dat` and `csprogs.sha256`, by the same comp
 | `targets.qc`   | What the map entities share: `FireTargets`, `SetMoveDir`, `MoveTo`, `MoverSounds` |
 | `client.qc`   | Connect, disconnect, parms, spawn points and telefrag, `ClientKill`, `PlayerPreThink` (jump)       |
 | `triggers.qc`  | The `info_player_*` spawn points, `light`, `ambient_*`, `trigger_*`, `info_teleport_destination` |
+| `run.qc`       | Runs: `trigger_checkpoint`, `trigger_respawn`, `trigger_timer`, `trigger_finish`, `item_pickup`, `info_intermission`, the results |
 | `movers.qc`    | `func_door`, `func_button`, `func_plat`, `func_wall`, `func_illusionary`, `func_train`, `path_corner` |
 | `progs.dat`    | The compiled QuakeC, committed; written by `deno task base-qc`, never by hand                      |
 | `progs.sha256` | The hash of the `.qc` and `.src` files `progs.dat` was compiled from, written by the same task     |
@@ -74,6 +76,22 @@ differs from id's QuakeC:
   fire each other go on at a steady rate. Two things that fire one in the same tic
   therefore count as one. A relay without a `delay` passes on every fire.
 - A player at a teleporter's destination is moved to a spawn point, as above.
+
+## Runs
+
+`run.qc` has the entities of a course: `docs/wiki/trenchbroom.md` ("A course with
+checkpoints and a finish") says how a map uses them.
+
+- A player comes back at a checkpoint, or within 96 units of it when others stand
+  there: `walkmove` with no distance says whether there is room and a floor. With no
+  room, `spawn_tdeath` moves whoever is in the way, as at a teleporter, and
+  `run_moved` keeps a `trigger_timer` there from ending their run.
+- The HUD's program gets its numbers as custom stats (`clientstat`, `globalstat`, 32
+  to 55; the list is at the top of the file). Only a map with a clock or a pickup sends
+  them. A game of your own can use the others.
+- The results are Quake's intermission (`svc_intermission`), and `results_at` is set
+  while they are up. Each player is told from their `PlayerPreThink`, since the engine
+  drops what `PutClientInServer` writes to one who joins.
 
 ## Changing the QuakeC
 

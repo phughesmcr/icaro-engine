@@ -44,7 +44,7 @@ the base game's entities (`Icaro.fgd`) and two compile profiles.
 
 The entity browser's descriptions say what each does. They are Quake's, with
 Quake's keys, so a Quake mapping guide applies, but for weapons, monsters, keys
-and items, which the base has none of (what else differs:
+and id's items, which the base has none of (what else differs:
 [the base's QuakeC](../../content/base/qc/README.md#the-map-entities)).
 
 - `target` fires every entity whose `targetname` is the same, after `delay`
@@ -67,6 +67,43 @@ and items, which the base has none of (what else differs:
 - `trigger_teleport`: its `target` is the `targetname` of an
   `info_teleport_destination`. Keep that clear of walls by a player's size, 32
   units wide and 56 high.
+
+## A course with checkpoints and a finish
+
+These are Icaro's own entities. With them a map is a race or an obstacle course,
+for one player or a room of them, and needs no QuakeC.
+
+| Entity | What it does |
+| --- | --- |
+| `trigger_checkpoint` | a player who touches it comes back there after a fall, until they touch another |
+| `trigger_respawn` | sends whoever touches it back to their checkpoint, or to the start. Put it under pits and in lava. The `kill` command does the same |
+| `trigger_timer` | the start area. Each player's clock starts when they leave it, and one who comes back to it begins again, with their own coins (spawnflag 1) back in place. Make it cover every spawn point |
+| `trigger_finish` | stops the player's clock and fires its `target` |
+| `item_pickup` | a coin. Spawnflag 1 gives every player one of their own |
+| `info_intermission` | where the results are seen from |
+
+- Give the map an `info_player_start`, and an `info_player_coop` and an
+  `info_player_deathmatch` for each player you expect, 96 units apart. Rooms start in
+  Deathmatch unless the host changes it. With too few, players get stuck in each other.
+- The clock and the coins show under the health, only in a map that has them. A fall
+  doesn't stop the clock, but one before the first checkpoint leads to the start area.
+- After the first player finishes, the others have 30 seconds (`wait`, or -1 for no
+  limit). Then, or once everyone has finished, all see the times, fastest first. Jump
+  or fire goes on to `map` after 3 seconds; by itself it goes on after 20.
+- Put a `trigger_checkpoint` where several players have room to stand, about 160
+  units across, or make it a `target`. Those who come back together then stand side by
+  side, clear of any `trigger_respawn`. Where there isn't room, the one standing there
+  is sent to a spawn point, with their clock and their checkpoint.
+- Players come back on the floor under the middle of the checkpoint. If that is a drop,
+  it is where the first player to stand in it stood; until then, jumping through it
+  doesn't count. On a door, lift or train, give it a `target` with a floor that stays:
+  if there is no floor to come back to, players go to the start.
+- Don't put one checkpoint inside another: a player in both keeps the first they
+  touched.
+- Several coins with the same `target` fire it when the last is taken: a door that
+  opens once all are found. Removing the last one with a `killtarget` doesn't. With spawnflag 1 it is fired for each player who has them
+  all.
+- To play it with others: Rooms > New Game, with your map as the level.
 
 ## Textures
 
