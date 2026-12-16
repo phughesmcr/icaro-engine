@@ -11,6 +11,15 @@ void() info_player_coop = {};
 void() info_player_deathmatch = {};
 
 /*
+light: for the map compiler, which has already lit the map with it. The base
+has no switchable lights.
+*/
+void() light =
+{
+	remove(self);
+};
+
+/*
 trigger_changelevel: a brush the player touches to go to the map named by its
 "map" key. The map goes through the engine's changelevel, so the server keeps
 the player's parms (SetChangeParms). The base has no intermission screen.

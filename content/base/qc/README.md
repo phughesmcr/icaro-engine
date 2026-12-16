@@ -13,7 +13,7 @@ the system globals and fields, because the engine reads them by offset
 | `defs.qc`      | System globals and fields, constants, the builtins the base calls, `.string map`                   |
 | `world.qc`    | `main`, `StartFrame`, `worldspawn` (precaches only `progs/player.mdl`), `SUB_Remove`               |
 | `client.qc`   | Connect, disconnect, parms, spawn points and telefrag, `ClientKill`, `PlayerPreThink` (jump)       |
-| `triggers.qc` | The `info_player_*` spawn points, `trigger_changelevel`                                            |
+| `triggers.qc` | The `info_player_*` spawn points, `light`, `trigger_changelevel`                                   |
 | `progs.dat`    | The compiled QuakeC, committed; written by `deno task base-qc`, never by hand                      |
 | `progs.sha256` | The hash of the `.qc` and `.src` files `progs.dat` was compiled from, written by the same task     |
 

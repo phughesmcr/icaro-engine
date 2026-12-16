@@ -38,6 +38,7 @@ being cut.
 | [mobile](mobile.md)             | Touch, phones, gamepads on phones, and WebXR                                  |
 | [games](games.md)               | Quake, mission packs, mods, LibreQuake: what runs, and the game modules       |
 | [base-content](base-content.md) | Icaro's own free content                                                      |
+| [trenchbroom](trenchbroom.md)   | Making maps for Icaro in the TrenchBroom editor                               |
 | [agent](agent.md)               | How programs and AI agents play, and the developer tools                      |
 | [perf](perf.md)                 | What has been measured, and performance work still open                       |
 | [codebase](codebase.md)         | How the source is laid out, wired and changed                                 |

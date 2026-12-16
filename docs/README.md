@@ -12,8 +12,8 @@ other documents say why things are as they are.
   [model](wiki/model.md), [platform](wiki/platform.md).
 - Icaro areas: [netplay](wiki/netplay.md), [web](wiki/web.md),
   [mobile](wiki/mobile.md), [agent](wiki/agent.md), [games](wiki/games.md),
-  [base-content](wiki/base-content.md), [perf](wiki/perf.md),
-  [codebase](wiki/codebase.md).
+  [base-content](wiki/base-content.md), [trenchbroom](wiki/trenchbroom.md),
+  [perf](wiki/perf.md), [codebase](wiki/codebase.md).
 
 ## Content
 
