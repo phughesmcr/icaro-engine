@@ -17,7 +17,11 @@ import {
   MSG_COORD_INT32_8,
   msgState,
 } from "../../../net/msg_state.ts";
-import { comEnsureFile, comFindFile } from "../../../fs/game_files.ts";
+import {
+  comEnsureFile,
+  comFindFile,
+  comReleaseOtherMaps,
+} from "../../../fs/game_files.ts";
 import { urlCfgMapPathIsSafe } from "../../../platform/sys.ts";
 import {
   clc_nop,
@@ -518,6 +522,7 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
     // the world is model 1: its BSP load apart from the other models'
     if (i === 1) {
       perfMeasure("map-bsp", "map-models-start");
+      comReleaseOtherMaps(modelPrecache[1]);
       // Not in C: the server lists each submodel of its map after it
       // (svSpawnServer), so one it leaves out means another map of this name
       const last = cl.modelPrecache[1]!.numsubmodels - 1;

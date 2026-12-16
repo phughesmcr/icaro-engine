@@ -973,6 +973,26 @@ Deno.test("ModelCache.findName returns one slot per name, up to MAX_MOD_KNOWN", 
   );
 });
 
+Deno.test("ModelCache.clearAll drops a map's data and keeps alias models", () => {
+  const cache = new ModelCache();
+  const world = cache.findName("maps/clear.bsp");
+  world.type = types_mod.mod_brush;
+  world.needload = false;
+  world.surfaces = [];
+  const alias = cache.findName("progs/clear.mdl");
+  alias.type = types_mod.mod_alias;
+  alias.needload = false;
+
+  cache.clearAll();
+  const next = cache.findName("maps/clear.bsp");
+  assertEqual(next.surfaces, null, "the slot holds no map");
+  assertEqual(next.needload, true, "and loads again");
+  assertEqual(cache.known.includes(world), false, "the old one is let go");
+  assertEqual(world.surfaces.length, 0, "whole for whoever still holds it");
+  assertEqual(cache.findName("progs/clear.mdl"), alias, "alias kept");
+  assertEqual(alias.needload, false, "alias still loaded");
+});
+
 Deno.test("ModelCache loads a model again after a failed load or when needload is set", () => {
   let loads = 0;
   let damaged = true;

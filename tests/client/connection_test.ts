@@ -31,7 +31,7 @@ const { sv } = await import("../../src/server/state.ts");
 const { audioDriverInstall } = await import(
   "../../src/platform/ports/audio_port.ts"
 );
-const { cls, cl, clEntities } = await import(
+const { cls, cl, clEntities, clStaticEntities } = await import(
   "../../src/client/session.ts"
 );
 const { setLocalServer } = await import("../../src/host/local_server.ts");
@@ -39,8 +39,10 @@ const { TC_BindClientHost } = await import("../support/client_host_bind.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
 const { HOST_NETINTERVAL } = await import("../../src/sim/frame_clock.ts");
+const { Entity } = await import("../../src/sim/entity_types.ts");
 const {
   clGetEntityFrame,
+  clientMove,
   clResetPrediction,
   clSetPlayerInfo,
   clSetServerSequence,
@@ -82,8 +84,12 @@ Deno.test("remote client state changes invalidate map-owned models", () => {
     alias.type = mod_alias;
     alias.needload = false;
     cls.signon = 4;
+    clientMove.physents[3].model = brush;
+    clStaticEntities.push(new Entity());
 
     clClearState();
+    assertEqual(clientMove.physents[3].model, null, "no move holds the map");
+    assertEqual(clStaticEntities.length, 0, "nor does a static entity");
     assertEqual(brush.needload, true, "remote brush invalidation");
     assertEqual(alias.needload, false, "remote alias cache retention");
     assertEqual(cls.signon, 0, "remote host memory clear");

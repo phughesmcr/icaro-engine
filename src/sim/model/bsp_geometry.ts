@@ -295,9 +295,6 @@ export function loadTextures(ctx: BspLoadContext, lump: Lump): void {
       tx.offsets[j] = view.getUint32(mtOfs + headerSize - 16 + j * 4, true);
     }
 
-    // Copy the pixel data (follows the miptex header in the file)
-    tx.pixels = new Uint8Array(totalPixels);
-
     // Deliberate deviation (QuakeSpasm, ericw): pixels running past the
     // end of the lump are copied up to the lump's end; the rest stay 0.
     // QuakeSpasm copies only the first mip of a Quake 64 texture.
@@ -308,6 +305,11 @@ export function loadTextures(ctx: BspLoadContext, lump: Lump): void {
       copy = Math.max(0, filelen - (dataofs + headerSize));
     }
 
+    // Not in C: only the renderer reads the pixels, so a server keeps none
+    if (loadClientAssets === false) continue;
+
+    // Copy the pixel data (follows the miptex header in the file)
+    tx.pixels = new Uint8Array(totalPixels);
     if (copy > 0) {
       const srcStart = mtOfs + headerSize;
       tx.pixels.set(bytes.subarray(srcStart, srcStart + copy));

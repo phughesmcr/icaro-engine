@@ -30,7 +30,11 @@ import {
 } from "../sim/edict_constants.ts";
 import { hostname } from "../net/socket.ts";
 import { svClearDatagramMarks } from "./messages.ts";
-import { comLoadCsprogs, comLoadFile } from "../fs/game_files.ts";
+import {
+  comLoadCsprogs,
+  comLoadFile,
+  comReleaseOtherMaps,
+} from "../fs/game_files.ts";
 import { comBlockChecksum } from "../util/mdfour.ts";
 import { vectorCopy } from "../sim/mathlib.ts";
 import { modForName } from "../sim/model/load.ts";
@@ -263,6 +267,7 @@ export function svSpawnServer(server: string): void {
     return;
   }
 
+  comReleaseOtherMaps(sv.modelname); // not in C, which frees the hunk
   sv.models[1] = sv.worldmodel;
   svAllocFatPVS(sv.worldmodel);
 
@@ -322,7 +327,7 @@ export function svSpawnServer(server: string): void {
   svLoadNav(); // not in C: the 2021 rerelease's graph, against the spawned entities
   perfMeasure("sv-entities", "sv-spawn-start");
 
-  svPmoveNewLevel(); // the new progs has not dragged in water yet
+  svPmoveNewLevel();
   sv.active = true;
   svs.spawncount++; // QW/server/sv_init.c SV_SpawnServer
 

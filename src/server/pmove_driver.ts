@@ -15,6 +15,7 @@ import {
   playerMins,
   type PlayerMove,
   PM_MOVETYPE_WALK,
+  pmClearPhysents,
   pmGetOnGround,
   pmGetOnLadder,
   pmGetWaterLevel,
@@ -149,9 +150,10 @@ let _jumpable = false;
 /** The level's QuakeC water drag, once seen (svPmoveDetectDrag) */
 export const svPmoveLevel = { waterdrag: false };
 
-/** A new level's progs has not dragged yet */
+/** A new level's progs has not dragged yet, nor has a move met its models */
 export function svPmoveNewLevel(): void {
   svPmoveLevel.waterdrag = false;
+  pmClearPhysents(svPmove);
 }
 
 /** Keeps what PlayerPreThink may write and a pmove step undoes */

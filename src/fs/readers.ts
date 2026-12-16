@@ -189,6 +189,13 @@ interface OpenLazyPackOptions extends LoadPackOptions {
   sysPrintf?: (fmt: string, ...args: unknown[]) => void;
   /** The pak's size in bytes; entries reaching past it are dropped. */
   paksize?: number;
+  /** Leave sounds and demos unfetched too: the host plays neither. */
+  deferSounds?: boolean;
+}
+
+/** Whether a host that plays no sounds or demos can leave `name` unfetched. */
+function isSoundOrDemo(name: string): boolean {
+  return /\.(wav|ogg|mp3|flac|dem)$/.test(name);
 }
 
 /**
@@ -223,9 +230,11 @@ export async function openLazyPack(
     return pack;
   }
 
+  const deferSounds = options !== undefined && options.deferSounds === true;
   const files: Packfile[] = [];
   for (const f of pack.files) {
     if (isPakEntryDeferred(f.name, f.filelen)) continue;
+    if (deferSounds && isSoundOrDemo(f.name)) continue;
     if (f.filelen === 0) f.data = new Uint8Array(0);
     else files.push(f);
   }
