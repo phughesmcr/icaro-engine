@@ -148,8 +148,7 @@ server and the Worker.
 `RegisteredGame.module: GameModule` beside `client: ClientGame | null`. After PR
 12b that member is two: `manifest`, and `server`, null on the page as `client`
 is null on a dedicated server. `registerGame` and `chooseGame` go by
-`manifest.name`, `GameChoice` keeps its shape, and stage 7's `install` belongs
-to the server module. PR 12b makes that edit to the stage 6 note, so stage 6
+`manifest.name`, `GameChoice` keeps its shape. PR 12b makes that edit to the stage 6 note, so stage 6
 adds registration and doesn't split the games again.
 
 ### What the page graph still reaches

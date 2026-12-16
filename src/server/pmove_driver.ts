@@ -74,8 +74,9 @@ export function svBuildPhysents(
 
 /**
  * Whether ent's step runs pmove: a WALK player with the standard hull, no
- * .customphysics, not paused by .pausetime, in a progs with neither SV_PlayerPhysics (NetQuake's path, with the function in
- * place of SV_ClientThink) nor SV_RunClientCommand (qc_overrides.ts).
+ * .customphysics, not paused by .pausetime, in a progs with neither
+ * SV_PlayerPhysics (NetQuake's path, with the function in place of
+ * SV_ClientThink) nor SV_RunClientCommand (qc_overrides.ts).
  * Tested before PlayerPreThink and again after it.
  */
 export function svPmoveEligible(ent: Edict): boolean {
