@@ -30,6 +30,7 @@ does. The transports, rooms and lobby have no reference.
 | --- | --- | --- | --- |
 | A room without a browser, over a WebSocket, for the harness and for tournaments | Icaro | done | [server README](../../apps/room-server/README.md) |
 | Browser-hosted rooms over WebRTC, listed by a lobby | Icaro | done | [design](../design/browser-hosted-rooms.md) |
+| Invite friends: the room's link as a QR code, its code as text, and a row that shares or copies the link (`src/ui/menu/invite.ts`) | Icaro | done | opens when a room starts, and from the Multiplayer menu while in one; a plain `http://` page can only show the code; the link names the host's base (`?base=`), which a code typed into the launcher doesn't |
 | A hosted room keeps running in a hidden tab | Icaro | partial | #304, #321, #896, #898; the server runs in a Worker by default, so a hidden desktop tab is done; a locked or frozen phone page still stops the room |
 | The room host predicts its own movement as a joiner does | Icaro | done | #941 |
 | Single player predicts its own movement as a room host does; only a lockstep step (`hostFrameStep`, agents) is in step and unpredicted | Icaro | done | stage 5 decision 2 |

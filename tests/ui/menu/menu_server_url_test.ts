@@ -24,6 +24,12 @@ import {
 import * as cvar from "../../../src/console/cvar.ts";
 import * as rules from "../../../src/sim/rules_cvars.ts";
 import { TC_BindClient } from "../../support/client_bind.ts";
+import {
+  shellDefaults,
+  shellInstall,
+} from "../../../src/platform/ports/shell_port.ts";
+import { shellWebDriver } from "../../../src/platform/browser/shell_web.ts";
+import { cls } from "../../../src/client/session.ts";
 const sys = await import("../../../src/platform/sys.ts");
 
 // Replace a global for the length of fn, then put it back.
@@ -121,6 +127,16 @@ Deno.test("Sys_PageURL keeps game=, a valid server=, adds room= and drops the re
       "https://example.test/play/?room=AB12&game=rogue&server=wss%3A%2F%2Flobby.example%2Fmp",
       "room, game and server",
     );
+    sys.sysSetPageBase("icaro");
+    try {
+      assertEqual(
+        new URLSearchParams(new URL(sys.sysPageURL("AB12")).search).get("base"),
+        "icaro",
+        "a room link names the content the room runs",
+      );
+    } finally {
+      sys.sysSetPageBase(null);
+    }
     assertEqual(
       sys.sysPageURL(null),
       "https://example.test/play/?game=rogue&server=wss%3A%2F%2Flobby.example%2Fmp",
@@ -177,8 +193,14 @@ function initMenu() {
   });
 }
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const ROOM_URL =
+  "https://example.test/play/?room=ABCD2345&server=wss%3A%2F%2Flobby.example%2Fmp";
+
 /** Opens Start Game, sets the options and presses begin game */
-async function beginGame({ search = "?server=wss://lobby.example/mp", link }) {
+async function beginGame(
+  { search = "?server=wss://lobby.example/mp", link, then = () => {} },
+) {
   initCommands();
   // The client registers these in hostInitLocal, which this test doesn't run
   for (const [name, value] of Object.entries(OPTIONS)) {
@@ -191,10 +213,12 @@ async function beginGame({ search = "?server=wss://lobby.example/mp", link }) {
   hosted.length = 0;
   pageUrls.length = 0;
   const commands = [];
-  await withGlobals({
-    location: fakeLocation(search),
-    history: { replaceState: (_state, _title, url) => pageUrls.push(url) },
-  }, async () => {
+  const location = fakeLocation(search);
+  const replaceState = (_state, _title, url) => {
+    pageUrls.push(url);
+    location.search = new URL(url).search;
+  };
+  await withGlobals({ location, history: { replaceState } }, async () => {
     try {
       setLocalServerLink(localServer(), link);
       cmd.cmdExecuteString("menu_gameoptions");
@@ -203,7 +227,8 @@ async function beginGame({ search = "?server=wss://lobby.example/mp", link }) {
       menu_dispatch.mKeydown(keyCodes.K_DOWNARROW); // begin game
       menu_dispatch.mKeydown(keyCodes.K_ENTER);
       cmd.cbufExecute((line) => commands.push(line));
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await settle();
+      await then();
     } finally {
       setLocalServerLink(null, null);
       cmd.cbufInit();
@@ -228,12 +253,93 @@ Deno.test("Start Game starts a listen server and registers the room with the lob
     JSON.stringify(OPTIONS),
     "the menu's options",
   );
-  assertEqual(menuState.mState, menu_state_ns.m_none, "menu closed");
-  assertEqual(
-    pageUrls.join(),
-    "https://example.test/play/?room=ABCD2345&server=wss%3A%2F%2Flobby.example%2Fmp",
-    "the address to share",
-  );
+  assertEqual(menuState.mState, menu_state_ns.m_invite, "the link to share");
+  assertEqual(pageUrls.join(), ROOM_URL, "the address to share");
+});
+
+const rowValue = (id) =>
+  menu_dispatch.mMenuRows().find((row) => row.id === id)?.value;
+
+Deno.test("a host's invite shares the room's link, or copies it, and always shows it", async () => {
+  hostReply = () => Promise.resolve({ id: "ABCD2345", public: false });
+  const calls = [];
+  const refuse = (name) => () => {
+    calls.push(name);
+    return Promise.reject(new DOMException("no", "NotAllowedError"));
+  };
+  const share = (data) => Promise.resolve(void calls.push("share " + data.url));
+  const writeText = (text) => Promise.resolve(void calls.push("copy " + text));
+  const closeSheet = () =>
+    Promise.reject(new DOMException("closed", "AbortError"));
+  shellInstall(shellWebDriver);
+  try {
+    await beginGame({
+      link: {},
+      then: async () => {
+        for (
+          const [navigator, want, says] of [
+            [{ share, clipboard: { writeText } }, "share " + ROOM_URL, null],
+            [{ clipboard: { writeText } }, "copy " + ROOM_URL, "Link copied"],
+            [{ share: closeSheet, clipboard: { writeText } }, "", null],
+            [
+              { share: refuse("share"), clipboard: { writeText } },
+              "share,copy " + ROOM_URL,
+              "Link copied",
+            ],
+            [
+              { clipboard: { writeText: refuse("copy") } },
+              "copy",
+              "Can't share here: use the code above",
+            ],
+            // a plain http:// page
+            [{}, "", "Can't share here: use the code above"],
+          ]
+        ) {
+          calls.length = 0;
+          await withGlobals({ navigator }, async () => {
+            menu_dispatch.mKeydown(keyCodes.K_ENTER);
+            await settle();
+          });
+          assertEqual(calls.join(), want, "where the link went");
+          const status = menu_dispatch.mMenuRows().find((row) =>
+            row.id === "invite.status"
+          );
+          assertEqual(status?.label ?? null, says, "what the screen says");
+          assertEqual(rowValue("invite.code"), "ABCD2345", "the code");
+          assertEqual(rowValue("invite.link"), ROOM_URL, "the link");
+        }
+      },
+    });
+  } finally {
+    shellInstall(shellDefaults);
+  }
+});
+
+Deno.test("the Multiplayer menu opens the invite while the page is in a room", async () => {
+  const state = cls.state;
+  try {
+    await beginGame({
+      link: {},
+      then: () => {
+        menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+        assertEqual(menuState.mState, menu_state_ns.m_none, "back to the game");
+
+        cmd.cmdExecuteString("menu_multiplayer");
+        assertEqual(menu_dispatch.mMenuRows().length, 3, "not in a game");
+
+        cls.state = 2; // ca_connected
+        cmd.cmdExecuteString("menu_multiplayer");
+        menu_dispatch.mKeydown(keyCodes.K_UPARROW); // wraps to the last row
+        menu_dispatch.mKeydown(keyCodes.K_ENTER);
+        assertEqual(menuState.mState, menu_state_ns.m_invite, "the invite");
+        assertEqual(rowValue("invite.link"), ROOM_URL, "the link");
+        menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+        assertEqual(menuState.mState, menu_state_ns.m_multiplayer, "back");
+      },
+    });
+  } finally {
+    cls.state = state;
+  }
 });
 
 Deno.test("Start Game that can't host stays on the menu and says why", async () => {

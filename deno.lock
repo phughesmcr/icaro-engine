@@ -6,6 +6,7 @@
     "npm:@babel/parser@8.1.7": "8.1.7",
     "npm:@modelcontextprotocol/server@2.5.0": "2.5.0",
     "npm:@types/three@0.187.0": "0.187.0",
+    "npm:lean-qr@2.7.4": "2.7.4",
     "npm:playwright@1.66.0": "1.66.0",
     "npm:three@0.187.0": "0.187.0",
     "npm:vite@8.4.2": "8.4.2",
@@ -191,6 +192,10 @@
       "os": ["darwin"],
       "scripts": true
     },
+    "lean-qr@2.7.4": {
+      "integrity": "sha512-tlMPFfqhAAZN7+j/djRSvl/2+AYT2+7RRuyq8bvcbV8gMiENiscquQ9WTfCSyeEdxsVaEB+tU7e9nFZC63BFnQ==",
+      "bin": true
+    },
     "lightningcss-android-arm64@1.33.0": {
       "integrity": "sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==",
       "os": ["android"],
@@ -369,6 +374,7 @@
       "jsr:@std/assert@1",
       "npm:@babel/parser@8.1.7",
       "npm:@modelcontextprotocol/server@2.5.0",
+      "npm:lean-qr@2.7.4",
       "npm:playwright@1.66.0",
       "npm:three@0.187.0",
       "npm:vite@8.4.2",

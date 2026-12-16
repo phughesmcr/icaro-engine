@@ -201,6 +201,11 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   (Rolldown). Licence:
   [MIT](https://github.com/mrdoob/three.js/blob/r187/LICENSE). Source:
   [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r187).
+- **lean-qr 2.7.4** (`lean-qr`), by David Evans. Makes the invite screen's QR
+  code (`src/ui/menu/invite.ts`) in the page; it sends nothing. Installed from
+  npm (`deno.json`) and bundled by Vite. Licence:
+  [MIT](https://github.com/davidje13/lean-qr/blob/main/LICENSE). Source:
+  [davidje13/lean-qr](https://github.com/davidje13/lean-qr).
 - **nipplejs 1.0.4.** The touch move stick. Licence:
   [MIT](vendor/nipplejs-1.0.4/LICENSE). Source:
   [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).

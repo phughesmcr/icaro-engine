@@ -7,6 +7,9 @@
  * @module
  */
 
+/** What became of a link: "refused" when the browser let it go nowhere */
+export type ShareResult = "shared" | "copied" | "cancelled" | "refused";
+
 export interface ShellPort {
   /**
    * Puts text on the system clipboard. It is called only from the frame that
@@ -14,6 +17,11 @@ export interface ShellPort {
    * when the browser refuses, or there is no clipboard.
    */
   setClipboard: (text: string) => boolean;
+  /**
+   * Hands a link to the player: the system's share sheet where the browser has
+   * one, else the clipboard. Call it inside a user gesture.
+   */
+  shareLink: (url: string) => Promise<ShareResult>;
   /**
    * Sets the page's title, remembering the one it had; null puts that back.
    * Safe to call again with null.
@@ -23,6 +31,7 @@ export interface ShellPort {
 
 export const shellDefaults: Readonly<ShellPort> = Object.freeze({
   setClipboard: (_text: string) => false,
+  shareLink: () => Promise.resolve<ShareResult>("refused"),
   setTitle: (_title: string | null) => {},
 });
 
