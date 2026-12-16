@@ -14,7 +14,7 @@ per file and 20,000 files per version.
 
 ## Files
 
-- `../build/build.js`: fills `../dist/` from an allowlist and bundles the engine
+- `tools/client-build/build.js`: fills `apps/web/dist/` from an allowlist and bundles the engine
   (`deno task client-build`, or `deno task client-build-game <game>` for a
   fork's game directory). It runs the steps; the rules are in three modules
   that `apps/web/tests/client_build_test.js` drives:
@@ -23,11 +23,11 @@ per file and 20,000 files per version.
   - `game_ship.js`: whether a fork's game directory may ship, and its paks;
   - `bundle.js`: Vite's inputs and output, source maps, `sw.js`, the page's
     game and `_headers`.
-- `wrangler.jsonc`: the Worker, its assets folder (`../dist/`) and the Custom
+- `wrangler.jsonc`: the Worker, its assets folder (`apps/web/dist/`) and the Custom
   Domain.
 - `src/worker.js` and `src/nonce.js`: the script that adds a nonce to the page's
   policy. It lives outside `dist/`, so it is never served.
-- `../dist/`: build output, gitignored. Never edit it by hand.
+- `apps/web/dist/`: build output, gitignored. Never edit it by hand.
 
 Below, `dist/` is `apps/web/dist/`, and `build.js`, `policy.js`, `game_ship.js` and
 `bundle.js` are in `tools/client-build/`.
@@ -130,9 +130,8 @@ three. `deno task serve` runs Vite's dev server on the unbundled modules.
 - **No import map.** The source `apps/web/index.html` keeps its import map as the list of
   vendored libraries and their integrity hashes; the Vite plugin strips it, and
   the build fails if the built page still has one.
-- **Workers.** The build fails unless Vite emitted `host_tick_worker`,
-  `bgm_tracker_worklet`, `snd_waterfx_worklet` and `snd_stream_worklet` assets
-  (`CLIENT_WORKER_ASSETS`), and if the page links an asset that isn't in
+- **Workers.** The build fails unless Vite emitted every Worker and worklet in
+  `CLIENT_WORKER_ASSETS` (`bundle.js`), and if the page links an asset that isn't in
   `dist/`.
 - **Engine chunk.** `apps/web/src/main.ts` loads the engine (`apps/web/src/engine_start.ts`, with
   three.js) by dynamic `import()` after the intro page. Vite adds no preload for
@@ -167,7 +166,7 @@ its base and its engine pak, and a fork's game directory's when it builds with
 data live in the player's browser storage.
 
 LibreQuake's release zips are too big for static assets (25 MiB a file) and
-aren't deployed here: `../librequake_worker/` serves `/static/librequake/v0.09-beta/`
+aren't deployed here: `../librequake/` serves `/static/librequake/v0.09-beta/`
 from R2 on a route in front of this Worker (see `docs/librequake-content.md`,
 Hosting). Until it is deployed the intro page's download button reports the
 download isn't available, and only a player's own Quake files (Options, Game
@@ -198,22 +197,19 @@ it in both Workers' `wrangler.jsonc`, then:
 `build.js` writes `dist/_headers` (`bundle.js`), which Workers static assets apply to every
 response (`Client_Headers`):
 
-- `Content-Security-Policy`: scripts from this origin and Turnstile only, plus a
-  SHA-256 hash of each inline script in `index.html` (the import map and the
-  service worker's registration). The build computes those hashes, so editing
-  either script needs no other change. No framing (`frame-ancestors 'none'`), no
+- `Content-Security-Policy`: scripts from this origin and Turnstile only. The
+  build adds a SHA-256 hash for any inline script, but the built page has none.
+  No framing (`frame-ancestors 'none'`), no
   plugins, no `<base>`. `connect-src` allows any `https:` or `wss:` host, since
   `?server=` may name any lobby. Inline styles are allowed (the `<style>` block,
-  touch controls, the intro page). LibreQuake's download needed no change:
-  `connect-src` covers it and zip.js comes through the import map
-  (`docs/librequake-content.md`).
+  touch controls, the intro page).
 - A nonce, on the page alone. Cloudflare's JavaScript Detections (on with Bot
   Fight Mode) injects an inline script into HTML that changes with every
   request, so no hash can cover it. When the policy's `script-src` holds a
   nonce, Cloudflare reads it and puts it on the scripts it injects. The Worker's
   script runs only for `/` (`run_worker_first`), takes the asset response with
   its `_headers`, and adds a fresh `'nonce-…'` to `script-src` (`src/nonce.js`).
-  The hashes stay for the page's own scripts. Without the nonce, the console
+  Without the nonce, the console
   shows a policy violation for Cloudflare's script and JavaScript Detections
   doesn't run.
 - `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
