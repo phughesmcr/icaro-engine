@@ -518,7 +518,7 @@ function fuzzClient() {
         }
         return ret;
       };
-      await headlessMap("start");
+      await headlessMap("next");
       await frames(30);
       const level = {
         modelPrecache: cl.modelPrecache.slice(),

@@ -520,7 +520,7 @@ async function startMapClient(address) {
   if (_startMap === null) {
     _startMap = (async () => {
       const { serverRealm } = await import("../support/server_realm.ts");
-      await serverRealm({ map: "start" });
+      await serverRealm({ map: "next" });
     })();
   }
   await _startMap;

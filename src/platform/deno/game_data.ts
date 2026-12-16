@@ -76,8 +76,8 @@ export const GD_BASE_PAK = GD_ICARO_DIR + "id1/pak0.pak";
 
 /**
  * The base's maps by role (see GD_MAPS): it has no level with monsters.
- * - hub: the start map.
- * - next: the map that start's exit leads to.
+ * - hub: the start map, a course whose finish starts it again.
+ * - next: a room for the tests, whose exit leads to hub.
  */
 export const GD_BASE_MAPS = Object.freeze({ hub: "start", next: "next" });
 

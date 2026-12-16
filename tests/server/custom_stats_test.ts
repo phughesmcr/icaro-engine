@@ -25,7 +25,7 @@ import { progsDeps } from "../../src/vm/progs.ts";
 
 const ev_ext_integer = 8;
 
-await serverRealm({ map: "start" });
+await serverRealm({ map: "next" });
 const peer = await serverPeer("custom stats");
 peer.connect();
 

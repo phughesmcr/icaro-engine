@@ -49,10 +49,21 @@ and id's items, which the base has none of (what else differs:
 
 - `target` fires every entity whose `targetname` is the same, after `delay`
   seconds; `killtarget` removes them.
-- `func_door`: build it shut; it slides along `angle` by its size less `lip`.
+- `func_door`: build it shut; it slides along `angle` by its size less `lip`. Give it
+  a `lip` smaller than its frame is thick, so that its end is inside the frame when it
+  is open: two faces in one place flicker.
   Give it a `targetname` to open it with a button or a trigger instead of by
   coming near.
-- `func_plat`: build it at the top, at the height of the floor it leads to.
+- `func_plat`: build it at the top, at the height of the floor it leads to. Its light
+  is worked out there too, so it can look wrong at the bottom. A lamp near it with
+  `delay` 3, which doesn't fade with distance, lights both alike.
+- `func_pad`: Icaro's own. A brush that players stand on, such as a slab 8 high with
+  the `+0icaro_button` texture on top, which then lights up. Pads with the same
+  `target` count together: with 2 (`count`) players on them they fire it, and a
+  `func_door` of that name stays open until they leave, and then for its `wait`. One who
+  plays alone needs only themselves, so allow them the time to reach the door. Stepping
+  or jumping off and on fires the `target` again, and every pad needs one. Don't
+  make a door toggle, or fire it through a relay, if it has to be held open.
 - `func_train`: place a `path_corner` at each stop and chain them with `target`.
   The train's lowest corner (least x, y and z) goes to each, so it can be built
   anywhere. Give the last one the first as its `target` to go round, or a `wait`
@@ -61,8 +72,9 @@ and id's items, which the base has none of (what else differs:
   switch together, and `light` allows 32 names in a map.
 - Doors and trains are silent until you set `sounds` to 1.
 - `trigger_push` moves a player at ten times its `speed`. With an `angle` of -1 and
-  a `speed` of 50 it is a jump pad, about 150 units high. A
-  `speed` under 19 doesn't lift a player off the floor.
+  a `speed` of 50 it is a jump pad, about 150 units high, but it stops a player who was
+  running. To throw them onto a ledge, tilt it with `angles`: `-60 0 0` is up and east.
+  A `speed` under 19 doesn't lift a player off the floor.
 - Give a trigger's brush the `trigger` texture. It isn't drawn in the game.
 - `trigger_teleport`: its `target` is the `targetname` of an
   `info_teleport_destination`. Keep that clear of walls by a player's size, 32
@@ -71,7 +83,8 @@ and id's items, which the base has none of (what else differs:
 ## A course with checkpoints and a finish
 
 These are Icaro's own entities. With them a map is a race or an obstacle course,
-for one player or a room of them, and needs no QuakeC.
+for one player or a room of them, and needs no QuakeC. The base's start map is one:
+open a copy of `content/base/maps/start.map` to see how it's made.
 
 | Entity | What it does |
 | --- | --- |

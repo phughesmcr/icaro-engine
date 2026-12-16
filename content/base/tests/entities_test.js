@@ -1,6 +1,6 @@
 // The base's map entities (content/base/qc/triggers.qc, movers.qc and
-// targets.qc), played by one and two players in a room built here: doors, a
-// button, lifts, trains, walls, triggers, teleporters and lights. The boxes
+// targets.qc) and pads (pads.qc), played by one to three players in a room built here: doors, a
+// button, lifts, trains, walls, triggers, teleporters, lights and pads. The boxes
 // have no faces, so how they look is for the browser (docs/wiki/trenchbroom.md).
 
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
@@ -11,6 +11,7 @@ import {
   guestFrames,
   guestJoin,
   guestPlace,
+  guestRunQc,
   guests,
   guestSoundCount,
 } from "../../../tests/support/guests.ts";
@@ -19,6 +20,7 @@ import { cvarSetValue } from "../../../src/console/cvar.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import {
   ICARO_BASELINE_BITS,
@@ -42,6 +44,75 @@ const pad = (x, y, keys) => ({
 const corner = (targetname, origin, keys) => ({
   keys: { classname: "path_corner", targetname, origin, ...keys },
 });
+
+/** A func_pad, 8 high, in the pads' own map */
+const step = (x, y, keys) => ({
+  keys: { classname: "func_pad", target: "way", ...keys },
+  mins: [x - 24, y - 24, 0],
+  maxs: [x + 24, y + 24, 8],
+});
+
+// two pads, a door they hold open, and a wall that shows each firing
+const PADS = [
+  step(300, 100, { targetname: "left" }),
+  step(300, 300),
+  {
+    keys: {
+      classname: "func_door",
+      targetname: "way",
+      angle: "-1",
+      wait: "1",
+      speed: "400",
+    },
+    mins: [600, 160, 0],
+    maxs: [616, 240, 128],
+  },
+  {
+    keys: { classname: "func_wall", targetname: "way" },
+    mins: [0, 1000, 200],
+    maxs: [16, 1016, 216],
+  },
+  // one for everybody
+  step(300, 600, { target: "all", count: "-1" }),
+  {
+    keys: { classname: "func_wall", targetname: "all" },
+    mins: [32, 1000, 200],
+    maxs: [48, 1016, 216],
+  },
+  {
+    keys: { classname: "trigger_once", killtarget: "left" },
+    mins: [880, 880, 0],
+    maxs: [920, 920, 32],
+  },
+  {
+    keys: { classname: "trigger_finish", wait: "-1" },
+    mins: [880, 80, 0],
+    maxs: [920, 120, 32],
+  },
+  // fires late, at a door with a beam above it and a target of its own
+  step(300, 800, { target: "press", delay: "1", count: "1" }),
+  {
+    keys: {
+      classname: "func_door",
+      targetname: "press",
+      angle: "-1",
+      wait: "1",
+      target: "pressed",
+    },
+    mins: [568, 768, 0],
+    maxs: [632, 832, 64],
+  },
+  {
+    keys: { classname: "func_wall" },
+    mins: [568, 768, 150],
+    maxs: [632, 832, 166],
+  },
+  {
+    keys: { classname: "func_wall", targetname: "pressed" },
+    mins: [64, 1000, 200],
+    maxs: [80, 1016, 216],
+  },
+];
 
 const light = (keys) => ({
   keys: { classname: "light", origin: "512 512 200", ...keys },
@@ -315,19 +386,23 @@ const ENTITIES = [
 await serverRealm({ argv: ["-listen", "4"] });
 comAddPack(
   await comOpenBlobPak(
-    new Blob([Pak_Write([{
-      name: "maps/entities.bsp",
-      data: Room_Build(
-        Room_Parse("entities", {
-          title: "entities",
-          size: [1024, 1024, 256],
-          light: [64, 176],
-          start: { origin: START, angle: 0 },
-          spawns: [[64, 160, FLOOR]],
-        }),
-        ENTITIES,
-      ),
-    }])]),
+    new Blob([Pak_Write(
+      Object.entries({ entities: ENTITIES, pads: PADS }).map((
+        [name, entities],
+      ) => ({
+        name: `maps/${name}.bsp`,
+        data: Room_Build(
+          Room_Parse(name, {
+            title: name,
+            size: [1024, 1024, 256],
+            light: [64, 176],
+            start: { origin: START, angle: 0 },
+            spawns: [[64, 160, FLOOR], [64, 256, FLOOR]],
+          }),
+          entities,
+        ),
+      })),
+    )]),
     "pak1.pak",
   ),
 );
@@ -335,9 +410,9 @@ cvarSetValue("deathmatch", 0);
 cvarSetValue("coop", 1);
 
 /** Starts the map again with this many players, on the floor, at tic seconds */
-function load(players = 1, tic = 0.1) {
+function load(players = 1, tic = 0.1, map = "entities") {
   for (const client of svs.clients) client.active = false;
-  spawnMap("entities");
+  spawnMap(map);
   hostTiming.hostFrametime = tic;
   for (let i = 0; i < players; i++) guestJoin(i);
   guestDatagrams.length = 0;
@@ -888,4 +963,96 @@ Deno.test("base entities: a lift, a button and a door with sounds are heard, and
   const door = entity("func_door", 0);
   assert(door.v.origin[1] < -50, "the silent door is open too");
   assertEqual(played(door, "move"), 0, "without a sound");
+});
+
+const ON_PAD = FLOOR + 8;
+const OPEN = 122;
+/** How often a func_wall is fired in n seconds */
+function firings(shown, n) {
+  let fired = 0;
+  for (let left = Math.round(n / hostTiming.hostFrametime); left > 0; left--) {
+    const before = shown.v.frame;
+    guestFrames(1);
+    if (shown.v.frame !== before) fired++;
+  }
+  return fired;
+}
+const doorUp = () => entity("func_door").v.origin[2];
+const pressed = () =>
+  [0, 1, 2].map((n) => entity("func_pad", n)?.v.frame ?? "-").join("");
+
+Deno.test("base entities: pads hold a door open while two players stand on them, together or apart", () => {
+  for (const apart of [true, false]) {
+    load(2, 0.1, "pads");
+    assertEqual(pressed(), "000", "nobody is on them");
+    guestPlace(0, 284, 100, ON_PAD);
+    seconds(1);
+    assertEqual(pressed(), "100", "one shows that it is pressed");
+    assert(guests[0].heard.includes("1 more player needed"), "and who waits");
+    assertEqual(guests[1].heard.includes("needed"), false, "not the others");
+    assertEqual(doorUp(), 0, "one isn't enough");
+
+    guestPlace(1, 317, apart ? 300 : 100, ON_PAD);
+    assertEqual(firings(entity("func_wall"), 3.5), 1, "they fire it once");
+    assertNear(doorUp(), OPEN, "the door is open for longer than its wait");
+    guestPlace(1, 500, 900, FLOOR);
+    seconds(0.8);
+    assertNear(doorUp(), OPEN, "and for its wait after one leaves");
+    seconds(1.5);
+    assertEqual(doorUp(), 0, "then it shuts");
+  }
+});
+
+Deno.test("base entities: pads never need more players than are still on their way", () => {
+  load(1, 0.1, "pads");
+  guestPlace(0, 300, 100, ON_PAD);
+  seconds(1);
+  assertNear(doorUp(), OPEN, "one alone gets through");
+
+  load(3, 0.1, "pads");
+  guestPlace(0, 300, 600, ON_PAD);
+  guestPlace(1, 900, 100, FLOOR); // finishes
+  seconds(1);
+  assertEqual(wall("all").v.frame, 0, "there is another on their way");
+  guestRunQc(2, qcvm.prGlobalStruct.ClientDisconnect);
+  svs.clients[2].active = false;
+  seconds(0.5);
+  assertEqual(wall("all").v.frame, 1, "until they leave");
+});
+
+Deno.test("base entities: pads go on working when a killtarget has removed one", () => {
+  load(2, 0.1, "pads");
+  guestPlace(1, 900, 900, FLOOR);
+  seconds(0.5);
+  guestPlace(0, 284, 300, ON_PAD);
+  guestPlace(1, 317, 300, ON_PAD);
+  seconds(1);
+  assertNear(doorUp(), OPEN, "the other holds them both");
+
+  // while they stand there
+  load(3, 0.1, "pads");
+  guestPlace(0, 284, 300, ON_PAD);
+  guestPlace(1, 317, 300, ON_PAD);
+  seconds(1);
+  guestPlace(2, 900, 900, FLOOR);
+  assertEqual(firings(entity("func_wall"), 1), 0, "it isn't fired again");
+  assertEqual(entity("func_pad", 3), undefined, "a pad is gone");
+  assertNear(doorUp(), OPEN, "and the door is held");
+});
+
+Deno.test("base entities: pads fire after their delay, and a door they hold against a player fires its own target once", () => {
+  load(2, 0.1, "pads");
+  const press = entity("func_door", 1);
+  guestPlace(1, 600, 800, FLOOR + 64); // on the door, under the beam
+  guestPlace(0, 300, 800, ON_PAD);
+  seconds(0.9);
+  assertEqual(press.v.origin[2], 0, "not before the delay");
+  let highest = 0;
+  let fired = 0;
+  for (let i = 0; i < 40; i++) {
+    fired += firings(wall("pressed"), 0.1);
+    highest = Math.max(highest, press.v.origin[2]);
+  }
+  assert(highest > 10 && highest < 50, "the player is in the way: " + highest);
+  assertEqual(fired, 1, "the door's target");
 });

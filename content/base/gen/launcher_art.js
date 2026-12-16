@@ -1,4 +1,4 @@
-// The launcher's art: the backdrop, a still of the base's start room; the Icaro mark as
+// The launcher's art: the backdrop, a still of the base's room; the Icaro mark as
 // the page and app icons; and the iOS launch images. Plain files beside the
 // page, not in a pak (the intro has no pak reader), built here and never
 // committed: vite.config.ts serves them in development and
@@ -13,8 +13,8 @@ import { Png_EncodeIndexed } from "../../../tools/formats/png.js";
 import { inCircle, inPolygon } from "./raster.js";
 import { Room_Light, Room_Parse, Room_TexCoord } from "./room.js";
 
-/** The room the backdrop shows: the base's first, from content/base/maps/ */
-const ROOM = "maps/start.json";
+/** The room the backdrop shows: from content/base/maps/ */
+const ROOM = "maps/next.json";
 
 /** The eye: the room's player start, raised by Quake's view height */
 const VIEW_HEIGHT = 22;
@@ -120,7 +120,7 @@ export function LauncherArt_Paths() {
 }
 
 /**
- * The backdrop's pixels as palette indices: the start room seen from its
+ * The backdrop's pixels as palette indices: the room seen from its
  * player start, looking along +x, with the maps' textures and light through
  * the colormap, as the game's software renderers would shade it.
  */
