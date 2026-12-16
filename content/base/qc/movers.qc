@@ -375,7 +375,8 @@ void() plat_middle_touch =
 
 	self = self.enemy;
 	// a killtarget removed the lift, and its edict may be something else now
-	if (self.classname != "func_plat")
+	// (the engine clears a removed one's model, not its classname)
+	if (self.classname != "func_plat" || self.model == "")
 		return;
 	if (self.state == AT_REST)
 		plat_raise();

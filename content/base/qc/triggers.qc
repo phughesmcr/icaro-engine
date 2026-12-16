@@ -178,10 +178,23 @@ void() trigger_once =
 /*
 trigger_relay: fires its targets when it is fired. Its own "delay", "message"
 and "killtarget" are why a map has one.
+
+With a delay it fires once a tic at most: of such relays that fire each other,
+each would otherwise fire all of them again, and their number would double every
+time. Without one it passes on every fire, which a trigger_counter may count.
 */
 void() relay_use =
 {
-	// relays that fire each other stop here, as triggers do
+	if (self.delay > 0)
+	{
+		if (self.fired_tic == tic)
+			return;
+		self.fired_tic = tic;
+		FireTargets();
+		return;
+	}
+
+	// relays that fire each other stop here
 	if (self.state)
 		return;
 	self.state = TRUE;
@@ -204,8 +217,9 @@ void() counter_use =
 {
 	local float telling;
 
-	telling = activator.classname == STR_PLAYER
-		&& !(self.spawnflags & COUNTER_NOMESSAGE);
+	// in QuakeC, = binds tighter than &&
+	telling = (activator.classname == STR_PLAYER
+		&& !(self.spawnflags & COUNTER_NOMESSAGE));
 	self.count = self.count - 1;
 	if (self.count > 0)
 	{
