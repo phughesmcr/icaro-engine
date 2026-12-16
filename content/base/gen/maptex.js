@@ -259,7 +259,8 @@ function doorImage(size) {
   box(image, 0, 0, 64, 64, 39, 43, 33);
   box(image, 8, 6, 56, 24, 36, 33, 42);
   box(image, 8, 40, 56, 58, 36, 33, 42);
-  for (let y = size * 28 / 64; y < size * 36 / 64; y++) {
+  const band = Math.floor(size * 28 / 64);
+  for (let y = band; y < band + size / 8; y++) {
     for (let x = 1; x < size - 1; x++) {
       image.set(x, y, (x + y) % (size / 4) < size / 8 ? 93 : 33);
     }
