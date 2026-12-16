@@ -320,6 +320,7 @@ export class PakFileSystem {
   };
   #looseFileBasePaths: string[];
   #lazyPakSize: number;
+  #deferSounds = false;
   #userPaks: Map<string, Blob>;
   #userFiles: Map<string, Blob>;
   #modified = false;
@@ -1197,6 +1198,14 @@ export class PakFileSystem {
     this.#lazyPakSize = size;
   }
 
+  /**
+   * Whether paks opened lazily from now on leave sounds and demos unfetched,
+   * for a host that plays neither.
+   */
+  setDeferSounds(defer: boolean): void {
+    this.#deferSounds = defer;
+  }
+
   /** Sets the player's stored paks map (lower-case URL to `Blob`). */
   setUserPaks(paks: Map<string, Blob>): void {
     this.#userPaks = paks;
@@ -1224,22 +1233,51 @@ export class PakFileSystem {
    * file of a pak read whole, or in no game directory, stays.
    */
   releaseFile(filename: string): void {
+    const entry = this.#fetchedOnDemand(filename);
+    if (entry !== null) entry.data = null;
+  }
+
+  /** The entry of `filename` if `ensureFile` is what fetches it, or null. */
+  #fetchedOnDemand(filename: string): Packfile | LooseEntry | null {
     const search = filename.toLowerCase();
     const found = this.#locate(search, filename);
-    if (found === null) return;
+    if (found === null) return null;
     if ("gamedir" in found) {
       const entry = found.entry;
-      if (entry !== null && isLooseDeferred(search, entry.size)) {
-        entry.data = null;
-      }
-      return;
+      return entry !== null && isLooseDeferred(search, entry.size) ?
+        entry :
+        null;
     }
     const { pack, file } = found;
-    if (
-      pack.reader !== null && pack.reader !== undefined &&
-      isPakEntryDeferred(file.name, file.filelen)
-    ) {
-      file.data = null;
+    return pack.reader !== null && pack.reader !== undefined &&
+        isPakEntryDeferred(file.name, file.filelen) ?
+      file :
+      null;
+  }
+
+  /**
+   * Lets go of every map's fetched files but those of `filename`
+   * (`maps/<name>.bsp`), which the host has just loaded. They are fetched
+   * again when asked for, as `releaseFile`'s are. A map that stays readable
+   * keeps its `.ent` and `.lit` too: `changelevel` fetches nothing for it.
+   */
+  releaseOtherMaps(filename: string): void {
+    const loaded = filename.toLowerCase();
+    const release = (name: string, entry: Packfile | LooseEntry) => {
+      if (entry.data === null || !name.startsWith("maps/")) return;
+      // maps/<name>@<crc>.ent too (comEntFileCRCName)
+      const map = name.replace(/@[0-9a-f]{4}\.ent$|\.[^./]*$/, ".bsp");
+      if (map !== loaded && this.#fetchedOnDemand(map) !== null) {
+        this.releaseFile(name);
+      }
+    };
+    for (const { pack } of this.#searchpaths) {
+      if (pack !== null) {
+        for (const file of pack.files) release(file.name, file);
+      }
+    }
+    for (const gamedir of this.#gamedirs) {
+      for (const [name, entry] of gamedir.files) release(name, entry);
     }
   }
 
@@ -1707,6 +1745,7 @@ export class PakFileSystem {
     return openBlobPak(blob, filename, {
       ...this.#packOptions,
       lazyPakSize: this.#lazyPakSize,
+      deferSounds: this.#deferSounds,
       onProgress,
       sysPrintf: this.#sysPrintf,
     });
@@ -1837,6 +1876,7 @@ export class PakFileSystem {
             header,
             {
               ...this.#packOptions,
+              deferSounds: this.#deferSounds,
               onProgress,
               sysPrintf: this.#sysPrintf,
               paksize: size,

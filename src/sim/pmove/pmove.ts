@@ -394,6 +394,15 @@ export function createPlayerMove(): PlayerMove {
   return pm;
 }
 
+/**
+ * Empties pm's physents at a map change, so that none keeps a model of the
+ * last map, and with it the whole map, in memory.
+ */
+export function pmClearPhysents(pm: PlayerMove): void {
+  pm.numphysent = 0;
+  for (let i = 0; i < pm.physents.length; i++) pm.physents[i].model = null;
+}
+
 // The move in progress. Each exported function that reads or writes the
 // move state binds its caller's PlayerMove and Movevars here with pmBind on
 // entry, and binds back what was there before on return, so client and

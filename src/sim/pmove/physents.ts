@@ -25,7 +25,7 @@ interface AreaLink extends Link {
 }
 
 // The walk's scratch: the nodes still to visit, and the solid edicts found
-const _nodes: AreaNode[] = new Array(AREA_NODES * 2);
+const _nodes: (AreaNode | null)[] = new Array(AREA_NODES * 2).fill(null);
 const _near: (Edict | null)[] = new Array(MAX_EDICTS).fill(null);
 const _mins = new Float32Array(3);
 const _maxs = new Float32Array(3);
@@ -101,7 +101,7 @@ export function pmAddWorldPhysents(
   let top = 0;
   _nodes[top++] = world.areanodes[0];
   while (top > 0) {
-    const node = _nodes[--top];
+    const node = _nodes[--top]!;
     for (
       let l: AreaLink = node.solidEdicts.next;
       l !== node.solidEdicts;
@@ -150,5 +150,7 @@ export function pmAddWorldPhysents(
       state.numphysent++;
     }
   }
+  // a node or edict left here would keep the last map's whole entity block
+  _nodes.fill(null);
   for (let i = 0; i < near; i++) _near[i] = null;
 }

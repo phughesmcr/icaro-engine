@@ -264,6 +264,11 @@ export function comReleaseFile(filename: string): void {
   defaultPakFs.releaseFile(filename);
 }
 
+/** Lets go of every map's fetched files but those of the map just loaded. */
+export function comReleaseOtherMaps(filename: string): void {
+  defaultPakFs.releaseOtherMaps(filename);
+}
+
 /** Registers an in-memory loose file outside any game directory, searched after all paks (`pathId: 0`). */
 export function comAddVirtualFile(filename: string, data: Uint8Array): void {
   defaultPakFs.addVirtualFile(filename, data);
@@ -306,6 +311,11 @@ export function comLoadFileAsString(filename: string): string | null {
 /** Sets the byte size threshold above which paks open lazily. */
 export function comSetLazyPakSize(size: number): void {
   defaultPakFs.setLazyPakSize(size);
+}
+
+/** Leaves sounds and demos unfetched in paks opened lazily from now on. */
+export function comSetDeferSounds(defer: boolean): void {
+  defaultPakFs.setDeferSounds(defer);
 }
 
 /** Returns true when a lazy pak entry is deferred until `comEnsureFile`. */

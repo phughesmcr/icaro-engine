@@ -302,6 +302,8 @@ export function clClearState(): void {
   // and grows again on demand (client.ts clEnsureEntities)
   clEntities.length = 0;
   clEnsureEntities(CL_INITIAL_ENTITIES);
+  // not in C: an old one's topnode would keep the last map in memory
+  clStaticEntities.length = 0;
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
     clDlights[i] = new DLight();

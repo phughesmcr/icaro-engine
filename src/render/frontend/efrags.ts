@@ -87,7 +87,7 @@ export function rRemoveEfrags(ent: Entity): void {
 //
 // Deliberate deviation, from QuakeSpasm (gl_refrag.c R_GetEfrag): id stops
 // with "Too many efrags!" once its MAX_EFRAGS pool is used up. With
-// MAX_STATIC_ENTITIES raised to 4096, grow the free list in batches instead.
+// no limit on static entities, grow the free list in batches instead.
 // clClearState rebuilds the free list from clEfrags only, so the extra
 // efrags last until the next map, as QuakeSpasm's hunk allocations do.
 const EXTRA_EFRAGS = 128;

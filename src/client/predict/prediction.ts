@@ -19,6 +19,7 @@ import {
   PM_MOVETYPE_FLY,
   PM_MOVETYPE_NOCLIP,
   PM_MOVETYPE_WALK,
+  pmClearPhysents,
   pmGetOnGround,
   pmGetWaterType,
   pmHullPointContents,
@@ -2359,6 +2360,7 @@ export function clRotateMoves(rotation: Vec3Read): void {
 /** Called on level change or disconnect */
 export function clResetPrediction(): void {
   clResetMovers();
+  pmClearPhysents(clientMove);
   _teleports = 0;
   _teleportCum.fill(0);
   outgoingSequence = 0;

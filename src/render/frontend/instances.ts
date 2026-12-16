@@ -471,10 +471,9 @@ export function instanceOwners(): readonly Entity[] {
 const _rowEntity: (Entity | null)[] = new Array(INSTANCE_CAPACITY).fill(null);
 
 /**
- * A new map: every key is zeroed and numbering starts again at 1. Static
- * entities keep their identity across maps, so their keys must go too. The
- * rows' entities and the poses in `t` are let go, so the last map's entities
- * aren't kept alive.
+ * A new map: every key is zeroed and numbering starts again at 1. The rows'
+ * entities and the poses in `t` are let go, so the last map's entities aren't
+ * kept alive.
  */
 export function instancesNewMap(t: InstanceTable): void {
   for (let i = 0; i < _owners.length; i++) {
