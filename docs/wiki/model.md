@@ -43,10 +43,10 @@ textures and meshes.
 | Image files in place of textures and skins, with `_glow` and `_luma` | QS, QSS | done | always looked for |
 | `gl_load24bit`, `external_textures`, `_pants` and `_shirt` images | QS, QSS | missing | player colours use the 8-bit skin |
 | The rerelease's MD5 models (`r_enhancedmodels`) | IW | done | moved by the graphics card; their shadows by the CPU |
-| IQM models, with skeletons | QSS, FTE | partial | several meshes are drawn as one, with the first one's skin |
+| IQM models, with skeletons | QSS, FTE | partial | several meshes are drawn as one, with the first one's skin; tangents, vertex colours and FTE's own blocks, except `FTE_EVENT`, are ignored |
 | Replacement models (`r_replacemodels`), MD16 | QSS | missing | a precache warns; only a model the engine must have is an error |
 | Half-Life's BSP30 maps | FTE | missing | |
-| MD3 models | IW | not planned | a precache warns; waits for a mod that needs it |
+| MD3 models | IW | missing | a precache warns; waits for a mod that needs it |
 
 ## Open issues
 
