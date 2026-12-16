@@ -233,7 +233,7 @@ export function sysParseLobbyURL(raw: unknown): string | null {
 
 let pageBase: string | null = null;
 
-/** The ?base= name of the content the page runs, for sysPageURL's room links */
+/** The ?base= name of the content the page runs, which its rooms and their links need */
 export function sysSetPageBase(base: string | null): void {
   pageBase = base;
 }
@@ -259,6 +259,11 @@ export function sysPageURL(roomId?: string | null): string {
   const query = params.toString();
   return globalThis.location.origin + globalThis.location.pathname +
     (query.length > 0 ? "?" + query : "");
+}
+
+/** The name sysSetPageBase was given, or null outside a browser's page */
+export function sysPageBase(): string | null {
+  return pageBase;
 }
 
 // Connections and refused joins don't come this way: join_log.ts

@@ -1,83 +1,107 @@
 # Web
 
-The browser build: the launcher, how game content is downloaded and stored,
-the installed app (PWA), and static hosting. Phones and headsets are on
-[mobile](mobile.md).
+The browser build: the launcher, how game content is downloaded and stored, the
+installed app and hosting. Phones and headsets are on [mobile](mobile.md), and
+rooms on [netplay](netplay.md).
+
+Quake was installed from a disc and started from a command line. Icaro starts
+from a link, so this part has no Quake counterpart, and three rules shape it:
+
+- **The site serves no Quake data**, apart from its palette, which is in the
+  public domain. It ships only Icaro's own two small paks.
+  LibreQuake is downloaded when the player asks for it, and the player's own
+  paks stay on their device.
+- **Nothing large is fetched before a person presses a button**, so link
+  previews and crawlers cost nothing.
+- **A link can say what to play** (`?base=`, `?game=`, `?map=`, `?room=`), but
+  it can set only what is on an allowlist.
 
 ## In the code
 
-- `src/platform/browser/`: `intro.ts` (the launcher), `librequake.ts`
-  (download and install), `userdata.ts` (the player's own data),
-  `url_config.ts`, `pwa_launch.ts`, `a11y_mirror.ts`.
-- `src/platform/librequake_release.ts` and `pak_prefetch.ts`.
-- `apps/web/`: `index.html`, `sw.js`, `manifest.webmanifest`, `src/` (the
-  page's own TypeScript).
-- `tools/client-build/` (the client build), `apps/edge/client/` (the site's
-  Worker), `apps/edge/librequake/` (the zips).
+- `apps/web/`: the page. `src/main.ts` is the entry, `src/intro.ts` the launcher,
+  `src/engine_start.ts` starts the engine, `src/server_worker.ts` runs the
+  server, and `sw.js` is the service worker.
+- `src/platform/browser/`: `librequake.ts` (download and install),
+  `userdata.ts` (the player's own files), `url_config.ts` (URL parameters),
+  `a11y_mirror.ts` (screen readers).
+- `src/platform/`: `librequake_release.ts` (the pinned release) and
+  `pak_prefetch.ts`.
+- `tools/client-build/` (the client build), `apps/edge/client/` (the Worker that
+  serves the site) and `apps/edge/librequake/` (the one that serves LibreQuake).
 - Tests: `tests/platform/browser/`, `apps/web/tests/`.
+
+## How a launch works
+
+The launcher is drawn before the engine loads. It offers Icaro's base in one
+press, LibreQuake (the full download of 116 MB or the lite one of 56 MB), the
+player's own data, and joining a room by its code. Someone who has played on the
+device before skips it when nothing needs downloading; `?launcher=1` shows it
+anyway.
+
+LibreQuake and the player's files go into the browser's private file storage
+(OPFS), or IndexedDB where that can't be written. Downloads resume, and are
+checked against the release's hash. The service worker keeps the app, Icaro's
+two paks and any music that has been played, so a second launch works offline.
+
+URL parameters:
+
+- `?base=` is `icaro`, `librequake`, `id1` or `rerelease`.
+- `?game=<dir>` adds a game directory; repeat it to stack several.
+- `?cfg.<cvar>=` sets a cvar that is flagged `URL_SAFE`.
+- `?room=` joins a room and `?server=` names another lobby. The page asks the
+  player before it contacts a lobby that isn't its own.
+
+The dev servers are in `.claude/launch.json`: `static` (8137), `client-worker`
+(8788, the built site) and `lobby` (4433). The launcher's art is drawn by
+`content/base/gen/launcher_art.js` and never committed; restart the dev server
+after changing its sources.
 
 ## Features
 
-| Feature | Status | Notes / PR |
+| Feature | Status | Notes |
 | --- | --- | --- |
-| Launcher: Icaro's base in one press; LibreQuake, own data, rooms | done | #503, #526, #534, #546 |
-| Icaro's paks prefetched after first paint, not under Save-Data | done | #513 |
-| LibreQuake lite or full, downloaded once from a pinned release | done | resumes and checks the hash; #264 |
-| Your own paks and mods, added on the launcher or in Options | done | OPFS, else IndexedDB; #240, #526 |
-| Export and import saves, configs and demos | done | #240 |
-| Zips and a mod's loose files in the data pickers | missing | they take paks, saves, configs and demos |
-| `?base=`, `?game=` and `?cfg.<cvar>=`, through an allowlist | done | #276, #277 |
-| Confirm before joining the lobby a link names | done | #610 |
-| One-module bundle with vendored libraries, no CDN | done | #332, #334, #338 |
-| Offline play and repeat launches from a service worker | done | #205, #488, #496 |
-| Music cached once played | done | #232, #537 |
-| Install manifest, icons, splash screens, relaunch | done | #227, #555; relaunch is Chromium only; no screenshots (LibreQuake art), link previews use the icon (#1033) |
-| Screen reader mirror of messages and the open menu | done | #559; reads only the menu port (`GameClient.menuState`), where every menu a player can reach has rows; a slider reads as a percent, or as the text its page prints (Advanced), a menu with no cursor row (credits, quit) is read out whole, a help page by its number |
-| Static hosting on Cloudflare, LibreQuake from R2 | done | `deno task client-build` |
+| Launcher, and LibreQuake full or lite | done | |
+| Your own paks, mods, saves, configs and demos: add, import and export | done | on the launcher or in Options, Game data |
+| Zips and a mod's loose files in those pickers | missing | |
+| Offline play and fast repeat launches | done | |
+| Install as an app, with icons and splash screens | done | relaunching the open app from a link is Chromium only; the manifest has no screenshots |
+| Screen reader mirror of messages and menus | done | reads the menu port, so every menu a player can reach is read |
+| One bundle with vendored libraries, no CDN | done | |
+| Hosting on Cloudflare | done | `deno task client-build`, then each Worker's README |
+
+## In flight and planned
+
+- Planned: a live room behind the launcher, in place of the still picture.
+- The loads that could be put off until they are needed are on [perf](perf.md).
 
 ## Open issues
 
-- Firefox and Safari on a Mac haven't been run. Safari on an iPhone 11 plays on
-  both renderers.
-  Playwright's WebKit does too, without errors; its Firefox wouldn't start.
-  (unchecked)
-- WebKit logs "Game data: The operation failed for an unknown transient
-  reason" when OPFS won't open, though the IndexedDB fallback works
-  (`udOpenStore`, `src/platform/browser/userdata.ts`).
-- A deployed build's CSP, compression and CDN caching haven't been checked.
-  (unchecked)
-- Offline play hasn't been rechecked on a device since the libraries were
-  vendored and bundled. A track never played isn't cached. (unchecked)
+- The deployed site's Content Security Policy refuses a lobby at a `ws://` address.
+  `deno task lan` and the dev server send no policy, so a local lobby works there.
+- WebKit logs "Game data: The operation failed for an unknown transient reason"
+  when OPFS won't open, though the IndexedDB fallback works.
+- Firefox and Safari on a Mac haven't been tried, and Playwright's Firefox
+  wouldn't start. Safari on an iPhone 11 plays. (unchecked)
+- The deployed site's policy, compression and CDN caching haven't been checked, nor
+  LibreQuake's download from it since 27 November 2026, nor offline play on a
+  device since the libraries were bundled. (unchecked)
 - Not tried: a real gamepad or VoiceOver on the launcher, and sound after a
-  start made with a gamepad alone, where nothing asks for a tap or key.
+  start made with a gamepad alone, where nothing asks for a tap or a key.
   (unchecked)
-- The dev server sends no Content Security Policy: the web's is in the built
-  `_headers`.
-
-## Projects
-
-None is planned. The bundle's deferred lazy loads are on [perf](perf.md). A
-live room behind the launcher, in place of the still, was left for later.
 
 ## Decisions
 
-- Nothing of LibreQuake's or a player's is fetched before a button is pressed;
-  only Icaro's two paks are.
-- The site serves no id data, apart from Quake's public-domain palette in
-  Icaro's base pak. A player brings their own, which stays on their device.
-- `connect-src` allows any `https:` or `wss:` host, because `?server=` may name
-  any lobby; styles allow inline.
-- `?room=` and `?server=` are connection settings, not cvars,
-  and there is no `?bind.` form.
-- No migration code before release: storage keys and cache names stay as they
-  are, `quake_` prefixes included.
+- `connect-src` allows any `https:` and `wss:` host, because a link may name
+  another lobby and a QuakeC program may fetch an address the player allows.
+  Inline styles are allowed.
+- `?room=` and `?server=` are connection settings, not cvars, and no URL
+  parameter binds a key.
+- Storage keys and cache names keep their `quake_` prefixes. There is no code to
+  migrate them before release.
 
 ## Design notes
 
-- Client flags: `?base=librequake|id1|rerelease|icaro`, and `?game=<dir>` (repeat it to stack directories, in mount order). Desktop: `-base`. URL parameters use an explicit allowlist.
-- Dev servers in `.claude/launch.json`: `static`, `client-worker` (`8788`), and `lobby` (`4433`).
-- Launcher art (backdrops, PNG icons, iOS launch images) is drawn by `content/base/gen/launcher_art.js` and never committed. The dev server builds it in memory, so restart it after changing its sources; `client-build` writes it into `dist/`.
-
-
 [librequake-content](../librequake-content.md) (the launcher's rules, storage,
-hosting, CSP); [`apps/edge/client`](../../apps/edge/client/README.md) (hosting and headers).
+hosting and policy); [`apps/edge/client`](../../apps/edge/client/README.md)
+(hosting and headers); [multiplayer-security](../audit/multiplayer-security.md)
+(which URL parameters are safe, and why).

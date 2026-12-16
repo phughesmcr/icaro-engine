@@ -49,7 +49,7 @@ the base game's entities (`Icaro.fgd`) and two compile profiles.
   it offers one that has no spawn function. A game with its own QuakeC loads its
   own `.fgd` in the map's entity browser.
 
-## Open
+## Open issues
 
 - TrenchBroom's Launch button starts programs, not web pages, so the page is
   opened by hand.

@@ -1,92 +1,83 @@
 # Console
 
-The command buffer, commands, aliases and cvars, config files, and the console
-itself: its scrollback, notify lines and Tab completion.
+The command line inside the game: commands, aliases, console variables (cvars),
+config files, and the console's own window, scrollback and Tab completion. Which
+cvars Icaro has is on [cvars](cvars.md).
+
+Nearly everything in Quake goes through the console. A key press, a menu choice
+and a line of a config file all end up as text in one command buffer (`cmd.c`),
+which is why a config can rebind a key and a mod can change a setting. QuakeSpasm
+and Ironwail kept that and added commands for finding, listing and resetting
+things, and completion for their arguments.
+
+Icaro follows them. The main difference is trust: in Quake a server can put any
+text in a client's command buffer, which is too much for a game opened from a
+link.
 
 ## In the code
 
-- `src/console/`: `cmd*.ts` and `cbuf.ts` (commands), `cvar*.ts`,
-  `console*.ts` (the console and its drawing).
+- `src/console/`: `cbuf.ts` and `cmd*.ts` (commands), `cvar*.ts`, `console*.ts`
+  (the console and its drawing), `tab_complete.ts`.
 - `src/console/keys/`: the input line and key bindings.
-- Tests: `tests/console/`.
-
-## References
-
-`WinQuake/console.c`, `cmd.c` and `cvar.c`, extended as QuakeSpasm and Ironwail
-do; `seta` from Quakespasm-Spiked.
+- `src/platform/trust.ts`: what a server or a link may run and set.
 
 ## Features
 
-| Feature | From | Status | Notes / PR |
+| Feature | From | Status | Notes |
 | --- | --- | --- | --- |
 | `cvarlist`, `cmdlist`, `apropos`, `toggle`, `cycle`, `inc`, `reset*` | QS, IW | done | |
-| `set` and `seta` | QSS, FTE | done | #263 |
-| Alias listing, `unaliasall` | QS, IW | done | #845 |
-| Read-only `registered` and `cmdline` | QS, IW | done | #852 |
-| `maps`, `mods`, `game`, `randmap` | QS, IW | done | #474 |
-| `setpos`, `viewpos`, `condump`, `bindlist` | QS, IW | done | #483 |
-| `writeconfig` | IW | done | #483 |
-| `-condebug` (log the console to `qconsole.log`) | id, QS | done | PR pending; the dedicated server writes `<game directory>/qconsole.log` (needs `--allow-write`); the browser ignores it and says so (`condump` saves the buffer). The Electron app that wrote `qconsole.log` in its data folder is archived |
-| A saved config for each game directory | id | done | #491, #533 |
-| Centred, fading notify lines (`con_notifycenter`, `con_notifyfade`) | IW | done | #856 |
-| Completion lists in columns, `con_maxcols` | IW | done | #900 |
-| Tab completion of command arguments | QS, IW | partial | none for `game`, `load`, `save` or `sky` |
-| `vid_fullscreen`, `vid_windowed` | IW, QS | done | #1070; commands, not cvars: a browser allows fullscreen only from a user gesture, so from a config file they may be refused; the `vid_describe*`, `vid_nummodes`, `vid_testmode`, `vid_forcemode`, `cd`, `envmap` and `joyadvancedupdate` stay absent (no video modes or CD drive in a browser) |
-| `scr_conwidth` | QS, IW | missing | there is `scr_conscale` |
-| `if` | FTE | not planned | the only use in LibreQuake is its engine check (`if "FTE" isin $qt$version$qt then set generic fte`), which is false here either way; a port needs FTE's expression parser, `$qt` macros, `then`, `else` and `{}` blocks; prints a harmless message |
-| `serverinfo` | id, QSS, FTE | missing | prints a harmless message; no known content needs it |
-| `sv_protocol` | IW, QS | stub | #1113; accepts 15, 666 and 999 as QuakeSpasm's `SV_Protocol_f` does and changes nothing: the server speaks only `PROTOCOL_ICARO`, and protocols 15, 666 and 999 are read for demos only |
-| `imagelist`, `imagedump` | QS, IW | not planned | |
+| `set` and `seta` | QSS, FTE | done | |
+| Listing aliases, `unaliasall` | QS, IW | done | |
+| `maps`, `mods`, `game`, `randmap` | QS, IW | done | in a browser, `game` reloads the page |
+| `setpos`, `viewpos`, `condump`, `bindlist`, `writeconfig` | QS, IW | done | `writeconfig` leaves out Ironwail's `vid_restart` and `+mlook` lines |
+| A saved config for each game directory | id | done | |
+| Centred, fading notify lines (`con_notifycenter`, `con_notifyfade`) | IW | done | |
+| Completion lists in columns (`con_maxcols`) | IW | done | |
+| Tab completion of a command's arguments | QS, IW | partial | none for `game`, `load`, `save` or `sky` |
+| `-condebug`, which logs to `qconsole.log` | id, QS | done | on the game server, in its game directory. A browser keeps no log and says so; `condump` saves the console |
+| `vid_fullscreen`, `vid_windowed` | id | done | a browser may refuse them from a config, because it wants a click |
+| `sv_protocol` | QS, IW | partial | accepted, and changes nothing ([net](net.md)) |
+| `scr_conwidth` | QS, IW | missing | use `scr_conscale` |
+| `if` | FTE | not planned | needs FTE's expression parser. LibreQuake uses it once, to ask whether the engine is FTE |
 
-## Commands
+### Commands Icaro doesn't have
 
-Console commands that a reference engine registers and Icaro doesn't. It comes from comparing the
+From comparing names, in December 2026, with the
 [quakewiki list](https://quakewiki.org/wiki/List_of_console_commands) and the
-`Cmd_AddCommand` names of Ironwail, QuakeSpasm and FTEQW with Icaro's
-`cmdAddCommand` names (December 2026; names only, not each command's
-behaviour). Sources: id (WinQuake/GLQuake), QS, IW, FTE. `if`, `serverinfo`,
-`sv_protocol` and `vid_fullscreen`/`vid_windowed` are in Features.
+commands that Ironwail, QuakeSpasm and FTEQW register.
 
-| Command | From | Status | Notes / PR |
+| Command | From | Status | Why |
 | --- | --- | --- | --- |
-| `cd` | id, QS | not planned | #1075; drives a CD drive. `music`, `music_loop`, `music_pause`, `music_resume`, `music_stop` and `music_jump` play the soundtrack, as in Ironwail, which has no `cd` either (`cd_audio.ts`) |
-| `ban` | id | not planned | #1075; id builds `NET_Ban_f` only with `BAN_TEST`. A client's `ban` line passes the server's filter as it did in id (`player.ts`) |
-| `vid_describecurrentmode`, `vid_describemode`, `vid_describemodes`, `vid_forcemode`, `vid_nummodes`, `vid_testmode`, `vid_unlock` | id, IW | not planned | #1075; list or set a video mode. A browser has none |
-| `joyadvancedupdate` | id | not planned | #1075; Windows joystick set-up. `joy_*` cvars and the Gamepad API cover it |
-| `test`, `test2` | id | not planned | #1075; debug stubs |
-| `envmap` | id | missing | #1075; GLQuake's cube-map capture, for skyboxes. Needs a render-to-cube path |
-| `vid_restart` | IW | missing | #1075; low value; not checked how Icaro applies video cvars |
-| `gl_info`, `hunk_print` | QS, IW | missing | #1075; renderer and heap reports. A web version would print the adapter and heap size; low value |
-| `gl_describetexturemodes`, `maps_mod`, `menu_gamepad` | QS, IW | unchecked | #1075; the comparison found no registration; low value |
-| `skies`, `skywind*`, `r_showbboxes_filter*` | IW | missing | #1075; sky and bounding-box tooling; low value |
-| `setinfo`, `fullinfo`, `localinfo` | FTE | missing | #1075; as `serverinfo`: no known content needs them |
-| `cprint` | FTE | missing | #1075; exists only as a CSQC builtin (`program.ts`) |
-| `rcon`, `setpass`, `ignore`, `sayone`, `demolist`, `easyrecord` | FTE | not planned | #1075; remote console, chat and demo management for FTE's QuakeWorld-style servers; low value here |
-| QC debugger (`breakpoint*`, `watchpoint*`, `decompile`), QTV and MVD, SQL, VoIP | FTE | not planned | #1075; tooling or features for FTE's own platform |
+| `envmap` | id | missing | takes the six pictures of a skybox |
+| `vid_restart` | IW | missing | nobody has checked how each video cvar is applied |
+| `gl_info`, `hunk_print`, `gl_describetexturemodes` | QS, IW | missing | reports on the renderer and memory |
+| `skies`, `skywind*`, `r_showbboxes_filter*`, `menu_gamepad` | IW | missing | |
+| `serverinfo`, `setinfo`, `fullinfo`, `localinfo`, `cprint` | QW, FTE | missing | no content is known to need them |
+| `cd` | id | not planned | no CD drive; `music` and its commands play the soundtrack |
+| `vid_describe*`, `vid_nummodes`, `vid_testmode`, `vid_forcemode`, `vid_unlock` | id, IW | not planned | a browser has no video modes |
+| `joyadvancedupdate`, `test`, `test2` | id | not planned | Windows joysticks, and debugging |
+| `imagelist`, `imagedump` | QS, IW | not planned | |
+| `ban` | id | not planned | |
+| `rcon`, `setpass`, `ignore`, `sayone`, `demolist`, `easyrecord` | QW, FTE | not planned | for QuakeWorld-style servers |
+| The QuakeC debugger, QTV, MVD, SQL and voice chat | FTE | not planned | |
 
 ## Open issues
 
-- The Maps and Mods menus' rows are small to tap in portrait, about 16-20 CSS
-  px. (unchecked)
+- The rows of the Maps and Mods menus are small to tap when a phone is upright,
+  about 16 to 20 pixels high. (unchecked)
 
 ## Decisions
 
-- Text a remote server stuffs into the client runs only the commands and cvars
-  flagged for it, and none of it is saved (#258, #348). The player's own local
-  server is trusted.
-- `;` after a `//` comment doesn't split a line, as in Ironwail, but the `//`
-  must be outside quotes and start a token, so that an unquoted
-  `connect wts://host/x; cmd` still splits.
-- In the browser, `game` reloads the page with new `?game=` parameters instead
-  of switching the file system in place.
-- `reset` restores the value the code registers. Ironwail also takes what
-  `default.cfg` sets, but Icaro runs configs after init.
-- `con_logcenterprint` defaults to 0, which is id's behaviour; QuakeSpasm and
-  Ironwail use 1.
-- A runaway alias or `exec` loop stops after 16384 alias expansions or 256
-  execs in one run of the command
-  buffer (#785).
-- `writeconfig` leaves out Ironwail's `vid_restart` and `+mlook` lines.
+- Text that a remote server sends runs only the commands and cvars marked for it,
+  and none of it is saved. The player's own local server is trusted.
+- `//` starts a comment only outside quotes and at the start of a word, so
+  `connect wss://host/x; cmd` is still two commands. A `;` in a comment doesn't
+  end it, as in Ironwail.
+- An alias or `exec` that loops stops after 16,384 aliases or 256 files in one
+  run of the buffer. id's never ends.
+- `reset` goes back to the value in the code. Ironwail also counts what
+  `default.cfg` sets, but Icaro runs configs later.
+- `con_logcenterprint` is 0, id's behaviour; QuakeSpasm and Ironwail use 1.
 
 ## Design notes
 

@@ -122,7 +122,7 @@ Stage 2 deviates from the aim in these ways:
 ## Stage 3: split god modules (mechanical)
 
 Complete; the status and the merged PRs are in
-[codebase](../wiki/codebase.md#split-modules).
+[codebase](../wiki/codebase.md).
 
 Inventory and PR sequence: stage-3-split-modules.md.
 It deviates from the aim below: `host_frame`, `ui/draw` and `ui/gl_screen` are
