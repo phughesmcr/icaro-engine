@@ -70,6 +70,7 @@ const CHECKPOINTS = [
   // would come back first
   brush("trigger_checkpoint", 300, 700),
   brush("trigger_respawn", 380, 700, {}, 24),
+  brush("trigger_once", 362, 700, { message: "Wrong" }, 8),
   // a post narrower than a player, with a ledge of the same height near it
   {
     keys: { classname: "func_wall" },
@@ -89,6 +90,36 @@ const CHECKPOINTS = [
   // two that a player can be in at once
   brush("trigger_checkpoint", 500, 300, { message: "First" }),
   brush("trigger_checkpoint", 540, 300, { message: "Second" }),
+  // two platforms with lava between them, under one checkpoint
+  {
+    keys: { classname: "func_wall" },
+    mins: [200, 780, 0],
+    maxs: [280, 860, 100],
+  },
+  {
+    keys: { classname: "func_wall" },
+    mins: [440, 780, 0],
+    maxs: [520, 860, 100],
+  },
+  {
+    keys: { classname: "trigger_respawn" },
+    mins: [280, 740, 0],
+    maxs: [440, 900, 20],
+  },
+  {
+    keys: { classname: "trigger_checkpoint", message: "Gap" },
+    mins: [220, 800, 100],
+    maxs: [500, 840, 160],
+  },
+  // one whose target is in the lava
+  brush("trigger_checkpoint", 700, 900, { target: "lava" }),
+  {
+    keys: {
+      classname: "info_teleport_destination",
+      targetname: "lava",
+      origin: "360 820 0",
+    },
+  },
   // a brush that reaches into the floor, and one that hangs over it
   {
     keys: { classname: "trigger_checkpoint", message: "Low" },
@@ -268,6 +299,7 @@ Deno.test("base runs: nobody comes back in what they fell into, or off the post 
   assertEqual(guests[1].heard.split("Oops").length, 2, "one fall");
   const [x, y] = origin(1);
   assert(Math.hypot(x - 300, y - 700) < 97 && x < 340, `beside: ${x} ${y}`);
+  assertEqual(guests[1].heard.includes("Wrong"), false, "and nowhere else");
 
   visit(0, 700, 700, 40 + FLOOR);
   visit(0, 500, 100);
@@ -275,6 +307,29 @@ Deno.test("base runs: nobody comes back in what they fell into, or off the post 
   const at = origin(0);
   assertEqual([at[0], at[1]].join(), "700,700", "on the post");
   assert(at[2] > 60, "and not under it");
+});
+
+Deno.test("base runs: a checkpoint over a drop is where the first player in it stood", () => {
+  load("checkpoints");
+  const on = 100 + FLOOR;
+  visit(0, 360, 820, on);
+  assertEqual(guests[0].heard.includes("Gap"), false, "not from the air");
+  seconds(1);
+  assertAt(0, START, "so they fall to the start");
+
+  visit(0, 240, 820, on);
+  seconds(0.1);
+  assert(guests[0].heard.includes("Gap"), "but standing in it");
+  for (let i = 0; i < 2; i++) {
+    visit(0, 360, 820, on);
+    seconds(1);
+    assertAt(0, [240, 820, on], "back on the platform");
+  }
+
+  visit(0, 700, 900);
+  visit(0, 500, 100);
+  seconds(1);
+  assertAt(0, START, "a target in the lava is no use");
 });
 
 Deno.test("base runs: a player in two checkpoints has the first until they leave it", () => {

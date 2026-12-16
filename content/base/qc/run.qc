@@ -69,41 +69,50 @@ reaches it: a killtarget can remove the trigger, or the entity that it targets,
 and the players who were there still have somewhere to come back to.
 */
 
-/*
-StandAt: moves self to org, if a player has room and a floor there. walkmove
-tries a step of no length, which fails in a wall, in another player or over an
-edge.
-*/
-float(vector org) StandAt =
+// does the entity meet the box, as the engine asks before a touch?
+float(entity thing, vector lo, vector hi) InBox =
 {
-	setorigin(self, org);
-	self.flags = self.flags | FL_ONGROUND;
-	if (walkmove(0, 0))
-		return TRUE;
-	self.flags = self.flags - (self.flags & FL_ONGROUND);
-	return FALSE;
+	return lo_x <= thing.absmax_x && hi_x >= thing.absmin_x
+		&& lo_y <= thing.absmax_y && hi_y >= thing.absmin_y
+		&& lo_z <= thing.absmax_z && hi_z >= thing.absmin_z;
 };
 
-// do the two meet, as the engine asks before a touch?
-float(entity a, entity b) Meet =
-{
-	return a.absmin_x <= b.absmax_x && a.absmax_x >= b.absmin_x
-		&& a.absmin_y <= b.absmax_y && a.absmax_y >= b.absmin_y
-		&& a.absmin_z <= b.absmax_z && a.absmax_z >= b.absmin_z;
-};
-
-// does self meet a trigger_respawn, or another player?
-float(string kind) Reaches =
+// does anything of that class, other than self, meet the box?
+float(string kind, vector lo, vector hi) HasInBox =
 {
 	local entity thing;
 
 	thing = find(world, classname, kind);
 	while (thing != world)
 	{
-		if (thing != self && Meet(self, thing))
+		if (thing != self && InBox(thing, lo, hi))
 			return TRUE;
 		thing = find(thing, classname, kind);
 	}
+	return FALSE;
+};
+
+// is self where a trigger_respawn would send them away again?
+float() InHazard =
+{
+	return HasInBox("trigger_respawn", self.absmin, self.absmax);
+};
+
+/*
+StandAt: moves self to org, if a player has room and a floor there and no
+trigger_respawn. walkmove tries a step of no length, which fails in a wall, in
+another player or over an edge. It also touches what is there, so the hazard is
+looked for first, and again since the step can go down.
+*/
+float(vector org) StandAt =
+{
+	setorigin(self, org);
+	if (InHazard())
+		return FALSE;
+	self.flags = self.flags | FL_ONGROUND;
+	if (walkmove(0, 0))
+		return !InHazard();
+	self.flags = self.flags - (self.flags & FL_ONGROUND);
 	return FALSE;
 };
 
@@ -120,9 +129,10 @@ float(vector org) StandNear =
 		return TRUE;
 	// walkmove also fails where a corner has no floor: a post to stand on
 	setorigin(self, org);
-	if (!Reaches(STR_PLAYER))
+	if (!HasInBox(STR_PLAYER, self.absmin, self.absmax))
 		if (droptofloor())
-			return TRUE;
+			if (!InHazard())
+				return TRUE;
 	for (i = 0; i < 16; i++)
 	{
 		// eight ways round, then eight further out
@@ -136,8 +146,7 @@ float(vector org) StandNear =
 		// in QuakeC, && works out both its sides
 		if (trace_fraction == 1)
 			if (StandAt(spot))
-				if (!Reaches("trigger_respawn"))
-					return TRUE;
+				return TRUE;
 	}
 	setorigin(self, org);
 	return FALSE;
@@ -147,60 +156,102 @@ float(vector org) StandNear =
 Respawn: self goes back to their last checkpoint, or to a spawn point. The clock
 goes on, so a fall costs time, unless that spawn point is in a trigger_timer.
 Where a checkpoint is too crowded to stand near, whoever is on it is moved to a
-spawn point, as at a teleporter's destination, and their run goes on.
+spawn point, as at a teleporter's destination, and their run goes on. One that
+is in a trigger_respawn, as a "target" can be, is no use to anybody.
 */
+float respawning; // a trigger_respawn met on the way doesn't start again
+
 void() Respawn =
 {
+	respawning = TRUE;
 	if (self.checkpoint == world)
-	{
 		SpawnPlayer(SelectSpawnPoint());
-		return;
+	else
+	{
+		PlacePlayer(self.checkpoint);
+		if (!StandNear(self.origin))
+		{
+			if (InHazard())
+				SpawnPlayer(SelectSpawnPoint());
+			else
+				spawn_tdeath(self.origin, self);
+		}
 	}
-	PlacePlayer(self.checkpoint);
-	if (!StandNear(self.origin))
-		spawn_tdeath(self.origin, self);
+	respawning = FALSE;
 };
 
 /*
 trigger_checkpoint: a player who touches it comes back here when they next fall
 (trigger_respawn) or use kill: at the entity its "target" names, such as an
 info_teleport_destination, else on the floor under the middle of the brush,
-looking along its "angle".
+looking along its "angle". Where the middle is over a drop, it is where the
+first player to stand in it stood.
 */
+
+// is other standing on something that stays where it is?
+float() StandsFirm =
+{
+	local string ground;
+
+	if (!(other.flags & FL_ONGROUND))
+		return FALSE;
+	ground = other.groundentity.classname;
+	return ground != "func_train" && ground != "func_plat"
+		&& ground != "func_door";
+};
+
+// makes self.enemy, unless other is in the air over nowhere to come back to
 void() MakeMark =
 {
 	local entity mark, spot;
+	local vector org, facing, top;
+	local float drop, firm;
 
-	mark = spawn();
-	mark.classname = "checkpoint";
-	// on the floor under the middle, wherever the brush itself ends: the way
-	// down from other, the player who reached it
-	mark.origin = (self.absmin + self.absmax) * 0.5;
-	mark.origin_z = other.origin_z;
-	traceline(mark.origin, mark.origin - '0 0 512', TRUE, self);
-	if (trace_startsolid)
-		mark.origin = other.origin;
-	else
-		mark.origin_z = trace_endpos_z - VEC_HULL_MIN_z + 1;
-	mark.angles = self.mangle;
+	facing = self.mangle;
+	spot = world;
 	if (self.target != "")
 	{
 		spot = find(world, targetname, self.target);
-		if (spot != world)
-		{
-			mark.origin = spot.origin;
-			mark.angles = spot.angles;
-		}
-		else
+		if (spot == world)
 		{
 			dprint("trigger_checkpoint: nothing called ");
 			dprint(self.target);
 			dprint("\n");
+			self.target = "";
 		}
 	}
+	if (spot != world)
+	{
+		org = spot.origin;
+		facing = spot.angles;
+	}
+	else
+	{
+		// down from other's height, wherever the brush itself ends
+		firm = StandsFirm();
+		drop = 512;
+		if (firm)
+			drop = 64;
+		org = (self.absmin + self.absmax) * 0.5;
+		org_z = other.origin_z;
+		traceline(org, org - '0 0 1' * drop, TRUE, self);
+		top = org + VEC_HULL_MAX;
+		org_z = trace_endpos_z - VEC_HULL_MIN_z + 1;
+		if (trace_startsolid || trace_fraction == 1
+			|| HasInBox("trigger_respawn", org + VEC_HULL_MIN, top))
+		{
+			if (!firm)
+				return;
+			org = other.origin;
+		}
+	}
+
+	mark = spawn();
+	mark.classname = "checkpoint";
+	mark.angles = facing;
 	// the size of the trigger, for checkpoint_touch
-	setsize(mark, self.absmin - mark.origin, self.absmax - mark.origin);
-	setorigin(mark, mark.origin);
+	setsize(mark, self.absmin - org, self.absmax - org);
+	setorigin(mark, org);
 	self.enemy = mark;
 };
 
@@ -210,11 +261,11 @@ void() checkpoint_touch =
 		return;
 	if (self.enemy == world)
 		MakeMark();
-	if (other.checkpoint == self.enemy)
+	if (self.enemy == world || other.checkpoint == self.enemy)
 		return;
 	// in two at once: the first one, until they leave it
 	if (other.checkpoint != world)
-		if (Meet(other, other.checkpoint))
+		if (InBox(other.checkpoint, other.absmin, other.absmax))
 			return;
 
 	other.checkpoint = self.enemy;
@@ -236,8 +287,6 @@ void() trigger_checkpoint =
 trigger_respawn: sends the player who touches it back to their last checkpoint:
 a pit, lava, or the world outside.
 */
-float respawning; // one that holds the checkpoint too doesn't start again
-
 void() respawn_touch =
 {
 	local entity trigger;
@@ -249,9 +298,7 @@ void() respawn_touch =
 		centerprint(other, self.message);
 	trigger = self;
 	self = other;
-	respawning = TRUE;
 	Respawn();
-	respawning = FALSE;
 	TeleportFlash(self.origin);
 	self = trigger;
 };
