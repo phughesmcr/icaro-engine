@@ -51,13 +51,14 @@ import { TD_WithBasePak } from "../../support/test_data.ts";
 
 // --- pure rules ---
 
-Deno.test("autosave: the offer is skipped for ?room=, ?map= and ?agent=", () => {
+Deno.test("autosave: the offer is skipped for ?room=, ?connect=, ?map= and ?agent=", () => {
   assert(autosaveUrlBlocksOffer("") === false, "empty");
   assert(
     autosaveUrlBlocksOffer("?game=rogue&skill=2") === false,
     "other params",
   );
   assert(autosaveUrlBlocksOffer("?room=abc") === true, "room");
+  assert(autosaveUrlBlocksOffer("?connect=a") === true, "connect");
   assert(autosaveUrlBlocksOffer("?map=e1m1&skill=1") === true, "map");
   assert(autosaveUrlBlocksOffer("?agent=lockstep") === true, "agent");
 });

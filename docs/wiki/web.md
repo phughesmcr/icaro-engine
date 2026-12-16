@@ -50,6 +50,8 @@ URL parameters:
 - `?cfg.<cvar>=` sets a cvar that is flagged `URL_SAFE`.
 - `?room=` joins a room and `?server=` names another lobby. The page asks the
   player before it contacts a lobby that isn't its own.
+- `?connect=` joins a game server from a fixed list
+  ([running an event](netplay.md#running-an-event)).
 
 The dev servers are in `.claude/launch.json`: `static` (8137), `client-worker`
 (8788, the built site) and `lobby` (4433). The launcher's art is drawn by
@@ -94,7 +96,7 @@ after changing its sources.
 - `connect-src` allows any `https:` and `wss:` host, because a link may name
   another lobby and a QuakeC program may fetch an address the player allows.
   Inline styles are allowed.
-- `?room=` and `?server=` are connection settings, not cvars, and no URL
+- `?room=`, `?server=` and `?connect=` are connection settings, not cvars, and no URL
   parameter binds a key.
 - Storage keys and cache names keep their `quake_` prefixes. There is no code to
   migrate them before release.

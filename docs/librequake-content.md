@@ -31,7 +31,7 @@ What a launch starts (`introWant`):
    ([base-content.md](base-content.md): a pak built from `content/base/`, which the dev
    server and the built client serve). `icaro` downloads nothing but its pak.
 2. Otherwise `?game=` means id's data: mission packs and add-ons need it.
-   `?room=` and `?map=` mean LibreQuake: lobby rooms run its maps, and agent
+   `?room=`, `?connect=` and `?map=` mean LibreQuake: lobby rooms run its maps, and agent
    links such as `?map=lq_e1m1` name its maps.
 3. A link that asks for id's data when none is stored says so, offers LibreQuake
    and takes the player's `.pak` files: id's, a mission pack's, the rerelease's

@@ -6,7 +6,7 @@
 // here is checked against an explicit allowlist and parsed into a number or a
 // fixed name; nothing a URL holds is ever concatenated into command text.
 // URL parameters never bind keys, define aliases, run commands or scripts,
-// connect somewhere or write files.
+// connect to a server that isn't listed here or write files.
 //
 // The parameters:
 //   ?game=<dir>          a mission pack (-rogue, -hipnotic, -quoth) or any
@@ -26,6 +26,9 @@
 //                        check in URLCFG_CVARS, for this page load only:
 //                        engine_start.ts sets it with cvarSetTransient, so it is
 //                        never written to the saved config
+//
+// ?connect= names a game server to join, from the fixed list in
+// urlCfgGameServer below; engine_start.ts joins it.
 //
 // Not read here: ?room= and ?server= (connection plumbing in
 // sys.js, net/ and its drivers). urlCfgLobbyServer below is the
@@ -701,8 +704,8 @@ export function urlCfgBaseDirs(base: string | null): URLCfgDirs {
  * hostGameF; dirs empty for id1 alone): the running base (introGate's, null
  * for id's data), so the intro page doesn't pick another, then ?game= and the
  * parameters of search that still apply, each only as urlCfgParse accepts it.
- * ?map=, ?skill=, ?room= and ?server= are dropped: they belong to
- * the game being left.
+ * ?map=, ?skill=, ?room=, ?server= and ?connect= are dropped: they belong
+ * to the game being left.
  */
 export function urlCfgGameSwitchSearch(
   search: string,
@@ -746,18 +749,25 @@ const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
 /**
- * Whether hostname (lowercase, as URL parses it) is this machine or a private
- * network: localhost, *.localhost, 127.0.0.0/8, [::1], 10.0.0.0/8,
- * 172.16.0.0/12 or 192.168.0.0/16.
+ * Whether hostname (lowercase, as URL parses it) is this machine: localhost,
+ * *.localhost, 127.0.0.0/8 or [::1].
+ */
+function urlCfgHostIsLoopback(hostname: string): boolean {
+  return hostname === "localhost" || hostname.endsWith(".localhost") ||
+    hostname === "[::1]" || IPV4.exec(hostname)?.[1] === "127";
+}
+
+/**
+ * Whether hostname is this machine (urlCfgHostIsLoopback) or a private
+ * network: 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16.
  */
 function urlCfgHostIsLocal(hostname: string): boolean {
-  if (hostname === "localhost" || hostname.endsWith(".localhost")) return true;
-  if (hostname === "[::1]") return true;
+  if (urlCfgHostIsLoopback(hostname)) return true;
   const ip = IPV4.exec(hostname);
   if (ip === null) return false;
   const a = Number(ip[1]);
   const b = Number(ip[2]);
-  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) ||
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168);
 }
 
@@ -795,6 +805,29 @@ export function urlCfgLobbyServer(raw: unknown): string | null {
   if (urlCfgHostIsLocal(hostname)) return lobby;
   if (urlCfgHostIsDnsName(hostname) === false) return null;
   return u.protocol === "ws:" ? null : lobby;
+}
+
+// The game servers a ?connect= link may join: the ones Anglezarke Games runs
+// for events (docs/wiki/netplay.md "Running an event").
+const GAME_SERVERS: readonly string[] = ["wss://tournament.anglezarke.games"];
+
+/**
+ * The game server a page's ?connect= names, as sysParseLobbyURL returns it, or
+ * null when the link's server is refused: it must be one of GAME_SERVERS. A
+ * page on this machine (pageHostname, as location.hostname) may also join a
+ * server on this machine or a private network, to try an event out.
+ */
+export function urlCfgGameServer(
+  raw: unknown,
+  pageHostname: string,
+): string | null {
+  const server = sysParseLobbyURL(raw);
+  if (server === null) return null;
+  if (GAME_SERVERS.includes(server)) return server;
+  return urlCfgHostIsLoopback(pageHostname) &&
+      urlCfgHostIsLocal(new URL(server).hostname) ?
+    server :
+    null;
 }
 
 // scrModalMessage draws 40 characters of a line and drops the rest
