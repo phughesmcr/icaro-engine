@@ -27,8 +27,8 @@ storage. The only paks it keeps are Icaro's own two, and on a fork's
 
 What a launch starts (`introWant`):
 
-1. `?base=` in the URL: `librequake`, `rerelease`, `id1` for id's data that the
-   player has added (see below), or `icaro` for Icaro's own base
+1. `?base=` in the URL: `librequake`, `id1` or `rerelease` for id's data that
+   the player has added (see below), or `icaro` for Icaro's own base
    ([base-content.md](base-content.md): a pak built from `content/base/`, which the dev
    server and the built client serve). `icaro` downloads nothing but its pak.
 2. Otherwise `?game=` means id's data: mission packs and add-ons need it.
@@ -36,7 +36,9 @@ What a launch starts (`introWant`):
    links such as `?map=lq_e1m1` name its maps.
 3. A link that asks for id's data when none is stored says so, offers LibreQuake
    and takes the player's `.pak` files: id's, a mission pack's, the rerelease's
-   or a mod's (see Your Quake data below).
+   or a mod's (see Your Quake data below). LibreQuake then plays without the
+   link's `?game=` (`urlCfgArgv`), and the links of rooms hosted from it leave
+   it out (`sysPageURL`).
 4. Otherwise the person's last pick on the launcher or in the Game data panel
    (`localStorage` `icaro_content`: `icaro`, `librequake` or `id1`). A pick of
    `id1` with nothing stored falls back to LibreQuake.
@@ -47,7 +49,8 @@ What a launch starts (`introWant`):
 (`localhost`, `127.0.0.1` or `[::1]`, never another), when no id1 pak is stored
 and the URL names no base or `?base=id1`, the gate sends a HEAD for
 `static/pak0.pak` and then `static/pak1.pak` (`introLocalPaks`, 2 s timeout;
-the dev server answers them from `id1/` in the data folder). A pak there counts
+the dev server answers them from `id1/` in the data folder), or with
+`?base=rerelease` for `static/rerelease/id1/pak0.pak`. A pak there counts
 as id's data; an HTML answer or an error doesn't.
 
 "Installed" likewise covers LibreQuake served by the development server: on such

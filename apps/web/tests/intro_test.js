@@ -282,7 +282,14 @@ Deno.test("Intro_Want: the URL's content, else the last pick, else LibreQuake", 
     want("?game=hipnotic", null, true) === is(null, true, false),
     "mission pack, stored",
   );
-  assert(want("?base=rerelease") === is("rerelease", true), "rerelease");
+  assert(
+    want("?base=rerelease") === is("librequake", true, true),
+    "rerelease, not stored",
+  );
+  assert(
+    want("?base=rerelease", null, true) === is("rerelease", true, false),
+    "rerelease, stored",
+  );
   assert(want("?base=librequake") === is("librequake", true), "?base=LQ");
   assert(want("?base=nope") === is("nope", true), "unknown base passed on");
   // rooms and map links start LibreQuake, even with id's data stored
@@ -387,7 +394,10 @@ Deno.test("Intro_Decide: the launch table", () => {
       starts(decide(q, { ...back, choice: "id1" }), base),
       q + " returning",
     );
-    assert(asks(decide(q), base, true, false), q + " first visit");
+    assert(
+      asks(decide(q, { id1: true }), base, true, false),
+      q + " first visit",
+    );
   }
   assert(starts(decide("?base=id1", back), null), "?base=id1");
   // ?game=: id1's data
@@ -403,7 +413,7 @@ Deno.test("Intro_Decide: the launch table", () => {
     assert(asks(decide(q), "librequake", true, false), q + " first visit");
   }
   // Data a link needs is not there
-  for (const q of ["?base=id1", "?game=rogue"]) {
+  for (const q of ["?base=id1", "?game=rogue", "?base=rerelease"]) {
     assert(
       asks(
         decide(q, { played: true, installed: true }),
@@ -1176,6 +1186,56 @@ Deno.test("Intro_Gate: a mod link takes the mod's pak, and needs pak1", async ()
   assert(env.document.focused.textContent === "Play Quake (registered)", "now");
 });
 
+Deno.test("Intro_Gate: a room link says what the room needs, and starts once it is added", async () => {
+  for (
+    const [query, content, adds, label, base] of [
+      [
+        "?room=ABCD2345&base=rerelease&game=mg1",
+        "Quake (2021 rerelease): Dimension of the Machine",
+        ["static/rerelease/id1/pak0.pak", "static/rerelease/mg1/pak0.pak"],
+        "Play Quake (2021 rerelease)",
+        "rerelease",
+      ],
+      [
+        "?room=ABCD2345&base=rerelease",
+        "Quake (2021 rerelease)",
+        ["static/rerelease/id1/pak0.pak"],
+        "Play Quake (2021 rerelease)",
+        "rerelease",
+      ],
+      [
+        "?room=ABCD2345&base=id1&game=hipnotic",
+        "Scourge of Armagon",
+        ["static/pak0.pak", "static/hipnotic/pak0.pak"],
+        "Play Quake",
+        null,
+      ],
+    ]
+  ) {
+    const store = fakeStore(INSTALLED);
+    const env = fakeEnv({ storage: { [INTRO_PLAYED_KEY]: "1" }, store });
+    const left = [...adds];
+    env.importPaks = async () => {
+      await store.put(left.shift(), new Blob(["PACK"]));
+      return { lines: [], paks: 1 };
+    };
+    const gate = introGate(params(query), env);
+    await settle();
+    await settle();
+    const why = env.document.getElementById("intro-why").textContent;
+    assert(why.includes("room runs " + content + " from id"), why);
+    const { file } = fields(env);
+    while (left.length > 0) {
+      assert(!labels(env).includes(label), query + ": not yet");
+      file.files = [{ name: "pak0.pak" }];
+      await file.listeners.get("change")();
+    }
+    assert(env.document.focused.textContent === label, query + ": now");
+    env.document.focused.click();
+    assert(await gate === base, query);
+  }
+});
+
 // A fetch that answers HEAD with each path's { status, type }, recording calls
 function headFetch(answers) {
   const calls = [];
@@ -1250,6 +1310,12 @@ Deno.test("Intro_LocalPaks: HEAD for static/'s id1 paks on a dev host", async ()
   local = await introLocalPaks("localhost", f.fetch);
   assert(local.pak0 === false, "HTML isn't a pak");
 
+  // the rerelease's one pak, for ?base=rerelease
+  f = headFetch({ "static/rerelease/id1/pak0.pak": { status: 200 } });
+  local = await introLocalPaks("localhost", f.fetch, "rerelease/id1");
+  assert(local.pak0 && local.pak1 === false, "rerelease");
+  assert(f.calls.length === 1, "id1's paks not asked for");
+
   // the request fails
   f = headFetch({});
   local = await introLocalPaks("localhost", f.fetch);
@@ -1266,11 +1332,19 @@ Deno.test("Intro_Gate offers Quake from static/ on a dev host with nothing store
   assert(await gate === null, "id's data");
 });
 
-Deno.test("Intro_Gate: ?base=id1 plays static/'s paks on a dev host", async () => {
-  const env = fakeEnv({ storage: { [INTRO_PLAYED_KEY]: "1" } });
-  env.localPaks = () => Promise.resolve({ pak0: true, pak1: false });
-  assert(await introGate(params("?base=id1"), env) === null, "id's data");
-  assert(env.document.getElementById("intro") === null, "no page");
+Deno.test("Intro_Gate: ?base=id1 and ?base=rerelease play static/'s paks on a dev host", async () => {
+  for (
+    const [name, dir, base] of [
+      ["id1", "id1/pak0", null],
+      ["rerelease", "rerelease/id1", "rerelease"],
+    ]
+  ) {
+    const env = fakeEnv({ storage: { [INTRO_PLAYED_KEY]: "1" } });
+    env.localPaks = (asked) =>
+      Promise.resolve({ pak0: asked === dir, pak1: false });
+    assert(await introGate(params("?base=" + name), env) === base, name);
+    assert(env.document.getElementById("intro") === null, "no page");
+  }
 });
 
 Deno.test("Intro_Gate doesn't ask static/ when id1's pak0 is stored", async () => {
@@ -1443,7 +1517,10 @@ Deno.test("Intro_Gate doesn't ask static/ for LibreQuake when it's stored or not
   });
   env.localLibreQuake = probe;
   assert(await introGate(params(""), env) === "librequake", "stored");
-  const env2 = fakeEnv({ storage: { [INTRO_PLAYED_KEY]: "1" } });
+  const env2 = fakeEnv({
+    storage: { [INTRO_PLAYED_KEY]: "1" },
+    store: stored("static/rerelease/id1/pak0.pak"),
+  });
   env2.localLibreQuake = probe;
   assert(
     await introGate(params("?base=rerelease"), env2) === "rerelease",

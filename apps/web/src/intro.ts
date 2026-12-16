@@ -72,7 +72,7 @@ import {
   udRememberChoice,
 } from "../../../src/platform/browser/userdata.ts";
 
-/** Whether static/ serves id1's paks (introLocalPaks) */
+/** Whether static/ serves id's paks (introLocalPaks) */
 interface IntroPaks {
   readonly pak0: boolean;
   readonly pak1: boolean;
@@ -111,7 +111,7 @@ interface IntroEnv {
   set(key: string, value: string): void;
   remember(base: string): void;
   openStore(): Promise<StorageStore | null>;
-  readonly localPaks?: (() => Promise<IntroPaks>) | undefined;
+  readonly localPaks?: ((dir: string) => Promise<IntroPaks>) | undefined;
   readonly localLibreQuake?: (() => Promise<boolean>) | undefined;
   install(release: LQRelease, opts: LQInstallOpts): Promise<unknown>;
   /** Copies the player's own paks into the store (userdata.ts udImport) */
@@ -285,6 +285,16 @@ const INTRO_VIEWPORT =
 // ignores (?game=../x) asks for nothing here either. Lobby rooms (?room) and
 // links to a map (?map, as agents use) start LibreQuake, which the rooms run.
 
+// The pak that id's data needs first, as udPakKey takes it: id1's pak0.pak,
+// or the rerelease's own for ?base=rerelease
+const INTRO_ID1_PAK = "id1/pak0";
+
+function introFirstPak(params: URLSearchParams): string {
+  return params.get("base") === "rerelease" ?
+    productsGet().play.rerelease.dir :
+    INTRO_ID1_PAK;
+}
+
 // The hosts introLocalPaks asks: this machine, as location.hostname writes
 // it. Not *.localhost or LAN addresses.
 /** How long a local pak's HEAD may take before it counts as absent. */
@@ -320,8 +330,9 @@ async function introServed(
 }
 
 /**
- * On a local development host only, whether static/ serves id1's paks where
- * apps/web/src/main.ts fetches them when none is stored (static/pak0.pak, then pak1.pak):
+ * On a local development host only, whether static/ serves dir's paks (a
+ * udPakKey directory: id1/pak0, or the rerelease's id1) where
+ * apps/web/src/main.ts fetches them when none is stored (pak0.pak, then id1's pak1.pak):
  * { pak0, pak1 }. Each is one HEAD request, so nothing is downloaded. A 2xx
  * that is HTML (a server's fallback page) doesn't count. Any other host gets
  * { pak0: false, pak1: false } without a request.
@@ -329,12 +340,14 @@ async function introServed(
 export async function introLocalPaks(
   hostname: string,
   doFetch: typeof fetch = globalThis.fetch,
+  dir = INTRO_ID1_PAK,
 ): Promise<IntroPaks> {
   if (introIsDevHost(hostname) === false || typeof doFetch !== "function") {
     return { pak0: false, pak1: false };
   }
-  const pak0 = await introServed(udPakKey("id1/pak0"), doFetch);
-  const pak1 = pak0 && await introServed(udPakKey("id1"), doFetch);
+  const pak0 = await introServed(udPakKey(dir), doFetch);
+  const pak1 = pak0 && dir === INTRO_ID1_PAK &&
+    await introServed(udPakKey("id1"), doFetch);
   return { pak0, pak1 };
 }
 
@@ -378,13 +391,14 @@ export function introRoomCode(raw: string | null): string | null {
 
 /**
  * The content a launch wants, from its URL, the person's last pick, whether
- * they have played here before (played) and whether id1's pak0.pak is stored
- * here (id1): { base, named, missing } where base is what apps/web/src/main.ts reads as
+ * they have played here before (played) and whether id's data is stored here
+ * (id1: id1's pak0.pak, or the rerelease's for ?base=rerelease):
+ * { base, named, missing } where base is what apps/web/src/main.ts reads as
  * ?base (null for id's data in static/, "librequake", "rerelease", "icaro", or
  * an unknown value apps/web/src/main.ts reports), named is true when the URL chose it, and
  * missing is true when the URL asked for id's data but none is stored: base is
- * then "librequake", since id's data would 404. ?base=id1 asks for id's data
- * by name.
+ * then "librequake", since id's data would 404. ?base=id1 and ?base=rerelease
+ * ask for id's data by name.
  *
  * With nothing in the URL: the last pick; else LibreQuake for someone who has
  * played before (an update doesn't move them), Icaro's base on a first visit.
@@ -398,9 +412,14 @@ export function introWant(
   played = false,
 ): IntroWanted {
   const base = params.get("base");
-  if (base !== null && base !== "id1") return { base, named: true };
-  if (base === "id1" || urlCfgGames(params).length > 0) {
-    if (id1) return { base: null, named: true, missing: false };
+  const rerelease = base === "rerelease";
+  if (base !== null && base !== "id1" && rerelease === false) {
+    return { base, named: true };
+  }
+  if (base !== null || urlCfgGames(params).length > 0) {
+    if (id1) {
+      return { base: rerelease ? base : null, named: true, missing: false };
+    }
     return { base: "librequake", named: true, missing: true };
   }
   if (params.has("room") || params.has("map")) {
@@ -437,6 +456,11 @@ export function introDecide(
 
 /** What a URL that names its content starts, in words. */
 export function introDescribe(params: URLSearchParams): string {
+  return params.has("room") ? "a multiplayer game" : introContent(params);
+}
+
+// The content a URL names, in words: what a room's link needs, too
+function introContent(params: URLSearchParams): string {
   const { intro } = productsGet();
   // the last directory is the one on top
   const game = urlCfgGames(params).at(-1) ?? null;
@@ -444,7 +468,6 @@ export function introDescribe(params: URLSearchParams): string {
     intro.gameLabels[game.dir] :
     null;
   const base = params.get("base");
-  if (params.has("room")) return "a multiplayer game";
   if (base === "rerelease") {
     return intro.titles.rerelease + (label !== null ? ": " + label : "");
   }
@@ -454,7 +477,10 @@ export function introDescribe(params: URLSearchParams): string {
   }
   if (base === "icaro") return "Icaro's own base content";
   if (label !== null) return label;
-  if (base === "librequake" || params.has("map")) {
+  if (
+    base === "librequake" ||
+    (base === null && game === null && params.has("map"))
+  ) {
     return intro.titles.libreQuake;
   }
   return intro.titles.defaultGame;
@@ -543,7 +569,8 @@ function introBrowserEnv(): IntroEnv {
     },
     remember: udRememberChoice,
     openStore: udOpenStore,
-    localPaks: () => introLocalPaks(globalThis.location?.hostname ?? ""),
+    localPaks: (dir) =>
+      introLocalPaks(globalThis.location?.hostname ?? "", undefined, dir),
     localLibreQuake: () =>
       introLocalLibreQuake(globalThis.location?.hostname ?? ""),
     install: lqInstall,
@@ -591,23 +618,24 @@ export async function introGate(
   }
   let installed = (await lqInstalled(store)) !== null;
   // id1's pak0.pak is what a player adds, here or in Options, Game data;
-  // pak1.pak makes it registered Quake
+  // pak1.pak makes it registered Quake. ?base=rerelease has its own pak0.pak
   const stored = await introStoredKeys(store);
-  let id1 = stored.has(udPakKey("id1/pak0"));
+  const firstPak = introFirstPak(params);
+  let id1 = stored.has(udPakKey(firstPak));
   let registered = id1 && stored.has(udPakKey("id1"));
   // id's paks that a development host's static/ serves, not stored
   const served: string[] = [];
   // a developer's own paks in static/, on a local development host only
-  // (only when the URL names no base or id1's: another base never needs it)
+  // (only when the URL names no base or id's: another base never needs it)
   const base = params.get("base");
   if (
     id1 === false && typeof env.localPaks === "function" &&
-    (base === null || base === "id1")
+    (base === null || base === "id1" || base === "rerelease")
   ) {
-    const local = await env.localPaks();
+    const local = await env.localPaks(firstPak);
     id1 = local.pak0 === true;
     registered = id1 && local.pak1 === true;
-    if (id1) served.push(udPakKey("id1/pak0"));
+    if (id1) served.push(udPakKey(firstPak));
     if (registered) served.push(udPakKey("id1"));
   }
   // LibreQuake served by this host's static/ plays from there, as if
@@ -746,8 +774,11 @@ function introShow(
         doc,
         "p",
         want.missing === true ?
-          "This link starts Quake from id Software's own files, which aren't " +
-          "in this browser. Add them below, or play LibreQuake." :
+          (params.has("room") ?
+            "This link's room runs " :
+            "This link starts ") +
+          introContent(params) + " from id Software's own files, which " +
+          "aren't in this browser. Add them below, or play LibreQuake." :
           introWhy(params, want),
         box,
       );
@@ -1150,7 +1181,11 @@ function introShow(
       const section = card("Your Quake data");
       // the link's mission pack or mod needs its own pak0.pak too
       const games = urlCfgGames(params);
-      const mod = games.findLast((g) => g.mission === false)?.dir ?? null;
+      // an add-on of the rerelease isn't a mod: its pak is known by its files
+      const rerelease = params.get("base") === "rerelease";
+      const mod = rerelease ?
+        null :
+        games.findLast((g) => g.mission === false)?.dir ?? null;
       if (mod !== null) {
         small("For this link's mod, the folder name is " + mod + ".", section);
       }
@@ -1158,12 +1193,14 @@ function introShow(
       const missing = statusLine(section);
       adder(section, (keys) => {
         missing.textContent = "";
-        const base = keys.has(udPakKey("id1/pak0"));
+        const base = keys.has(udPakKey(introFirstPak(params)));
         // the page's own game directory, as the store's keys spell it
         const needed = games.some((g) =>
-            keys.has(udPakKey(g.dir.toLowerCase())) === false
+            keys.has(
+              udPakKey((rerelease ? "rerelease/" : "") + g.dir.toLowerCase()),
+            ) === false
           ) ?
-          "the pak for " + introDescribe(params) :
+          "the pak for " + introContent(params) :
           null;
         const full = mod !== null && keys.has(udPakKey("id1")) === false ?
           "id1's pak1.pak (a mod needs the registered Quake)" :
@@ -1178,8 +1215,14 @@ function introShow(
           why.textContent = "Added. This link starts " +
             introDescribe(params) + ".";
         }
-        play ??= button(section, "", () => finish(null));
-        play.textContent = keys.has(udPakKey("id1")) ?
+        play ??= button(
+          section,
+          "",
+          () => finish(rerelease ? "rerelease" : null),
+        );
+        play.textContent = rerelease ?
+          "Play " + productsGet().intro.titles.rerelease :
+          keys.has(udPakKey("id1")) ?
           "Play Quake (registered)" :
           "Play Quake";
         setMain(play);
@@ -1304,8 +1347,10 @@ function introShow(
       introEl(
         doc,
         "p",
-        "Room code: " + room + ". The game joins it as soon as you start it " +
-          "from this page.",
+        "Room code: " + room +
+          (want.missing === true ?
+            ". Joining it needs the files above." :
+            ". The game joins it as soon as you start it from this page."),
         card("Multiplayer"),
       );
     }

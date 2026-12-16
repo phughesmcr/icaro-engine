@@ -17,7 +17,7 @@ const { netRegisterBrowserTransports } = await import(
   "../../../../apps/web/src/net_browser.ts"
 );
 netRegisterBrowserTransports();
-const { sysSetPageBase } = await import("../../../../src/platform/sys.ts");
+const { sysSetPageContent } = await import("../../../../src/platform/sys.ts");
 const net = await import("../../../../src/net/socket.ts");
 const { netState } = await import("../../../../src/net/globals.ts");
 const { sv, svs } = await import("../../../../src/server/state.ts");
@@ -489,11 +489,11 @@ Deno.test("RTC lobby: joining a room that runs other content restarts the page o
   try {
     // What a page on LibreQuake does in a room hosted over base
     const join = async (base, meanwhile = () => {}) => {
-      sysSetPageBase(base);
+      sysSetPageContent(base, ["mymod"]);
       const hosting = rtcLobbyHostRoom({}, svs.spawncount, false);
       spawn();
       const room = await hosting;
-      sysSetPageBase("librequake");
+      sysSetPageContent("librequake", ["mymod"]);
       opened.length = 0;
       const { result, output } = await captureOutput(async () => {
         const connecting = rtc.rtcConnect("rtc:" + room.id);
@@ -545,7 +545,7 @@ Deno.test("RTC lobby: joining a room that runs other content restarts the page o
     assert(same.result !== null, "joined on the same content");
     assertEqual(opened.length, 0, "the page stays");
   } finally {
-    sysSetPageBase(null);
+    sysSetPageContent(null);
     if (savedLocation === undefined) delete globalThis.location;
     else globalThis.location = savedLocation;
     await teardown();
