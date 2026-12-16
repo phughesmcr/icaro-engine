@@ -23,9 +23,9 @@ each job, with rules about which may import which:
 5. one protocol, and one copy of the movement code for both sides;
 6. ports that hide Three.js and Web Audio.
 
-All six are done. The last stage, a new store for entities and a game API in
-TypeScript, was dropped on 16 December 2026: it was work for game makers that
-Icaro doesn't have yet. QuakeC stays the way to make a game.
+All six are done. The last stage, a game API in TypeScript, was partly built and
+then removed on 16 December 2026: it was work for game makers that Icaro doesn't
+have yet. QuakeC stays the way to make a game.
 
 ## In the code
 
@@ -55,7 +55,7 @@ as a mission pack's, in engine code, and a module global declared in two files.
 
 ## Wiring
 
-Each app has a `compose.ts` that builds the engine from parts, with the shared
+Each app that runs the engine has a `compose.ts` that builds the engine from parts, with the shared
 steps in `src/wire/`. The page has a second one for its Worker, which runs the
 server.
 
@@ -122,8 +122,8 @@ For netplay, use a script with `runs: 8` and compare the medians in `stable`
 ## Three.js
 
 `three` 0.187.0 comes from npm through the root `deno.json`. `batched_mesh.ts` is
-the only file that touches its private parts: it replaces a method of
-`BatchedMesh` so that neighbouring surfaces are drawn in one call. If a new version
+the only file that touches the private parts of its `BatchedMesh`: it replaces a
+method so that neighbouring surfaces are drawn in one call. If a new version
 changes them, `tests/render/batched_mesh_test.ts` fails and the game warns and
 draws correctly but slower, so fix the adapter first.
 
@@ -152,6 +152,8 @@ draws correctly but slower, so fix the adapter first.
 - `src/fx/particle_script.ts` is about 2,800 lines.
 - `content/base/qc/defs.qc` names two files that have moved. Fix it with the next
   QuakeC change, which rebuilds `progs.dat`.
+- Splitting `sv_main.c`'s port made sending 3.7% slower on `lq_e1m3`. That is within
+  the map's noise of about 6%, and no cause was found.
 - The README says GPL version 2, and not whether "or later" applies.
 
 ## Decisions
@@ -160,7 +162,6 @@ draws correctly but slower, so fix the adapter first.
   everywhere, and a `!` on each read would catch nothing.
 - `sv_player` and `qcvm` stay globals, as the C code reads them. `host_client` and
   `cmd_source` are passed to each command instead.
-- `cd_audio.ts` keeps Quake's name, though it plays files.
 - Tools for building the engine are not a goal of their own.
 - The engine is GPL-2.0 and takes libraries that are compatible with it. Game data
   may be proprietary ([README](../../README.md#license)).
