@@ -2,8 +2,6 @@
 
 Icaro Engine is a fully featured, web-native, modern Quake engine and a base for custom games, with modern multiplayer and mobile play ([structure review](docs/design/structure-review-2026-12.md)). Quake, its mods and its maps are the first game and the test bed: mods and maps must still load and play. It runs on Deno and must run well on low-end and high-end devices alike.
 
-These rules are for work on the engine. Helping someone make their own game in a fork? Read `GAMEDEV.md` first.
-
 ## Migration in progress
 
 The engine is being restructured as decided in the [structure review](docs/design/structure-review-2026-12.md) and staged in the [migration plan](docs/design/structure-migration-plan.md). Every migration PR names its gate:

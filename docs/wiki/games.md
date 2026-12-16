@@ -45,7 +45,7 @@ around it. Search paths are on [platform](platform.md), downloads on
 | LibreQuake, the free stand-in for id's data | Icaro | done | #264, #266 |
 | A game chosen by its content's `icaro-module.txt` | Icaro | done | #692, #704 |
 | Icaro's own module and the shared menu screens | Icaro | done | #700, #702 |
-| A fork's game directory over Icaro's base, built and deployed | Icaro | done | #594; `client-build-game`, see GAMEDEV |
+| A fork's game directory over Icaro's base, built and deployed | Icaro | done | #594; `client-build-game`, see the [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
 | Adding a game on Icaro's base in Options, Game data | Icaro | missing | the panel handles mods of id's data only |
 | Game directory names with a dot (`-game alk1.2`, `?game=alk1.2`), as QuakeSpasm's `COM_InitFilesystem` takes | QS | done | still refused: a leading or trailing `.`, `..`, `/`, `\`, `:` and names over 32 characters |
 
@@ -182,7 +182,6 @@ its own. The download itself wasn't rerun in a browser. (unchecked)
 - TypeScript entities: `GameModule.install(api)` runs once per realm, from `svInit`, with the server's `EntityGame` (`src/server/entity_game.ts`). It registers spawn functions by classname and think and touch handlers by name (`src/vm/handlers.ts`); per-map state goes in `onMapStart`, which runs after the program loads and before the map's entities spawn. A QuakeC spawn function wins a shared classname, and a non-zero QuakeC `think` or `touch` wins over a TypeScript one, so content that sets the word takes over; `setThink` and `setTouch` zero it. A physics handler (`registerPhysics`, `setPhysics`) replaces the entity's movetype physics, a client's too, as QuakeC's `.customphysics` does; a non-zero `.customphysics` wins. A save writes a TypeScript entity's handlers as `"ts_think"`, `"ts_touch"` and `"ts_physics"` by name; a load of a name no handler has warns and leaves none. `api.messages` sends a game's own `svc_icaro_ext` messages, ids `0x8000` to `0xffff`, to the targets QuakeC's `multicast` takes; the client game reads them in `GameClient.message(id, length)`, and any other client skips them. Icaro's `trigger_ts_print` (`src/games/icaro/ts_entities.ts`) is the first: it centerprints its `message` to a client that touches it, then rearms 2 seconds later.
 
 
-[GAMEDEV](../../GAMEDEV.md) (making a game in a fork);
 [engine-interfaces](../design/engine-interfaces.md) §2.7 (`GameModule`);
 [librequake-content](../librequake-content.md);
 [rerelease-bots-nav](../design/rerelease-bots-nav.md) (bots and `.nav` pathing).

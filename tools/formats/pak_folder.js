@@ -1,5 +1,5 @@
 // deno task pak <folder> <out.pak>: packs a folder into a pak with pak.js's
-// writer (web-only tooling), for a game directory (GAMEDEV.md). Every file
+// writer (web-only tooling), for a game directory. Every file
 // under the folder goes in, named by its path from the folder with forward
 // slashes, except dot files and folders (.git, .DS_Store) and .pak files, so
 // the pak can be written into the folder it packs. The same files always give

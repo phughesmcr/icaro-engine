@@ -340,7 +340,7 @@
       ]
     },
     "client-build-game": {
-      "description": "Build apps/web/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default (GAMEDEV.md). Reads the data folder, so it is never skipped.",
+      "description": "Build apps/web/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default. Reads the data folder, so it is never skipped.",
       "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.js --game"
     }
   }

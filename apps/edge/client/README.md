@@ -58,8 +58,8 @@ directory's below.
 
 ### A fork's game directory
 
-A fork that makes its own game as a game directory over Icaro's base
-([GAMEDEV.md](../../../GAMEDEV.md)) ships it with:
+A fork that makes its own game as a game directory over Icaro's base ships it
+with:
 
 ```bash
 deno task client-build-game <game>
