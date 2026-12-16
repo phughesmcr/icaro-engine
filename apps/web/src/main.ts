@@ -22,6 +22,9 @@ import { quakeProducts } from "../../../src/games/quake/products.ts";
 
 productsSet(quakeProducts);
 
+// what the page was opened with, before defaultGameApply rewrites it
+const loadedURL = location.href;
+
 // Web-only: a page built for a fork's game directory (tools/client-build/build.js
 // client-build-game) names it in a <meta>; a URL that names no
 // content gets ?base=icaro&game=<game> before anything reads it
@@ -52,11 +55,11 @@ enginePromise.then((module) => {
   engine = module;
 }, () => {});
 
-// web-only: set up before the game can rewrite the page's URL. No game runs
-// until the engine has loaded.
+// web-only. No game runs until the engine has loaded.
 pwaInitLaunchQueue(
   window,
   () => engine !== null && engine.engineIsPlaying(),
+  loadedURL,
 );
 
 // Web-only: sw.js caches the game for offline play and instant repeat

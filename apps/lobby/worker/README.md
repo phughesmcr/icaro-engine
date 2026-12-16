@@ -12,7 +12,7 @@ any other page `wss://<its host>/mp/lobby`, unless `?server=` names another.
 
 - `wrangler.jsonc`: the Worker, its Durable Object binding (`LOBBY`) and the
   SQLite migration the Free plan needs, and the `/mp/lobby` route. No assets:
-  the game page is the client Worker's (`../../web/worker/`).
+  the game page is the client Worker's (`../../edge/client/`).
 - `src/worker.js`: routes `<prefix>/lobby` to the Durable Object and upgrades
   the WebSocket. Workers-only code.
 - `src/turn_budget.js`: the TURN spending cutoff and usage alert (see TURN).
@@ -41,7 +41,7 @@ The Worker is then at `https://quake.anglezarke.games/mp/lobby`, the lobby the
 game page there uses by default, through the route in `wrangler.jsonc`. It has
 no `workers.dev` URL, which a zone WAF rule wouldn't cover. For another zone,
 change the route's `pattern` and `zone_name`. The route needs a proxied DNS
-record for the hostname; the client Worker's Custom Domain (`../../web/worker/`) is
+record for the hostname; the client Worker's Custom Domain (`../../edge/client/`) is
 one.
 
 ## TURN

@@ -6,7 +6,7 @@
 // through the console. It fails on any console error, page error, unexpected
 // failed request or WebGPU validation error. See README.md.
 //
-// Usage (Node, from the repository root): deno task smoke
+// Usage (from the repository root): deno task smoke
 //   SMOKE_RENDERERS=webgl   only these backends (comma-separated)
 //   HEADED=1                show the browser window
 //   SWIFTSHADER=1           software Vulkan for WebGPU (Linux CI, lib.js)
@@ -140,22 +140,22 @@ async function waitForUI(page, ui) {
 }
 
 /**
- * The bottom of the view, where only the status bar draws (viewsize 100), as
- * the engine draws it (icaro.screen_rgba): the status bar is on the game canvas,
- * which a page screenshot may not capture on a software WebGPU device.
+ * The top right of the view, where only the HUD draws, as the engine draws it
+ * (icaro.screen_rgba): the HUD is on the game canvas, which a page screenshot
+ * may not capture on a software WebGPU device.
  */
 async function statusBar(page) {
-  const { width, height } = page.viewportSize();
-  const rows = Math.max(1, Math.floor(height / 20 * 160 / width));
-  const bytes = await page.evaluate(
-    (rows) => {
-      const view = globalThis.icaro.screen_rgba(160, 0, true);
-      return Array.from(
-        view.data.subarray(view.data.length - rows * view.width * 4),
-      );
-    },
-    rows,
-  );
+  const bytes = await page.evaluate(() => {
+    const view = globalThis.icaro.screen_rgba(160, 0, true);
+    const rows = Math.floor(view.height / 8);
+    const left = Math.floor(view.width * 2 / 3);
+    const out = [];
+    for (let y = 0; y < rows; y++) {
+      const row = y * view.width * 4;
+      out.push(...view.data.subarray(row + left * 4, row + view.width * 4));
+    }
+    return out;
+  });
   return Buffer.from(bytes);
 }
 

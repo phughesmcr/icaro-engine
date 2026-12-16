@@ -1,18 +1,18 @@
-// deno task base-qc: recompiles content/base/qc/ into content/base/qc/progs.dat and records the
-// sources' hash in content/base/qc/progs.sha256 (web-only tooling). Run it after any
-// change to the QuakeC and commit both files with the change. Needs a QuakeC
-// compiler: $FTEQCC, else <data folder>/fteqcc (content/base/gen/qc.js).
+// deno task base-qc: recompiles the base's QuakeC programs (QC_PROGRAMS in qc.js)
+// and records the hash of each one's sources beside it (web-only tooling). One whose
+// sources haven't changed is left alone, because the compiler writes the date into its
+// output. Run it after any change to the QuakeC and commit the compiled file and the
+// hash with the change. Needs a QuakeC compiler: $FTEQCC, else <data folder>/fteqcc.
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { DataDir_Get } from "../../../src/platform/deno/data_dir.ts";
 import {
+  QC_BASE_DIR,
   Qc_Compile,
   Qc_FindCompiler,
-  QC_HASH_NAME,
   Qc_MissingMessage,
-  QC_SOURCE_DIR,
+  QC_PROGRAMS,
   Qc_SourcesHash,
 } from "./qc.js";
 import { Base_ReadSources } from "./sources.js";
@@ -24,16 +24,25 @@ if (compiler === null) {
 }
 
 // hashed before the compile, so a source saved while it runs leaves a stale
-// hash and not a stale progs.dat that passes
-const hash = Qc_SourcesHash(
-  Base_ReadSources(fileURLToPath(new URL("../", import.meta.url))),
-);
-const { bytes, log } = Qc_Compile(compiler);
-
-writeFileSync(join(QC_SOURCE_DIR, "progs.dat"), bytes);
-writeFileSync(join(QC_SOURCE_DIR, QC_HASH_NAME), hash + "\n");
-console.log(log.trimEnd());
-console.log(
-  "Wrote " + join(QC_SOURCE_DIR, "progs.dat") + " (" + bytes.length +
-    " bytes) and " + QC_HASH_NAME,
-);
+// hash and not a stale program that passes
+const sources = Base_ReadSources(QC_BASE_DIR);
+for (const program of QC_PROGRAMS) {
+  const { prefix, output } = program;
+  const hash = Qc_SourcesHash(sources, prefix);
+  const recorded = sources.get(prefix + program.hash);
+  if (
+    sources.has(prefix + output) && recorded !== undefined &&
+    new TextDecoder().decode(recorded).trim() === hash
+  ) {
+    console.log(prefix + output + ": its sources haven't changed");
+    continue;
+  }
+  const { bytes, log } = Qc_Compile(compiler, program);
+  writeFileSync(join(QC_BASE_DIR, prefix, output), bytes);
+  writeFileSync(join(QC_BASE_DIR, prefix, program.hash), hash + "\n");
+  console.log(log.trimEnd());
+  console.log(
+    "Wrote content/base/" + prefix + output + " (" + bytes.length +
+      " bytes) and " + program.hash,
+  );
+}

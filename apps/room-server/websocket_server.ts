@@ -85,10 +85,8 @@ export interface WebSocketLike {
 const WS_OPEN = 1;
 
 interface ClientConnection {
-  id: number;
   socket: WebSocketLike;
   address: string;
-  ip: string;
   sock: QSocket | null;
   sequencer: NetChannelSequencer;
   pendingMessages: PendingPacket[];
@@ -111,14 +109,8 @@ interface ClientConnection {
   releaseSession: (() => void) | null;
 }
 
-// Sockets handed out for connections that svCheckForNewClients has not accepted
-
 // Every connection from upgrade until its close finishes
 const liveConnections = new Set<ClientConnection>();
-
-let nextConnectionId = 1;
-
-// Session limits
 
 // Timeouts (WS_SetConfig can shorten them; tests do)
 let WS_HANDSHAKE_TIMEOUT_MS = 10000;
@@ -289,7 +281,6 @@ export function WS_HandleRequest(
   _acceptSocket(
     upgraded.socket as unknown as WebSocketLike,
     address,
-    ip,
     slot,
   );
   return upgraded.response;
@@ -298,7 +289,6 @@ export function WS_HandleRequest(
 function _acceptSocket(
   socket: WebSocketLike,
   address: string,
-  ip: string,
   slot: SessionReservation,
 ): void {
   socket.binaryType = "arraybuffer";
@@ -308,10 +298,8 @@ function _acceptSocket(
     maxUnreliableRun: MAX_UNRELIABLE_RUN_SERVER,
   });
   const conn: ClientConnection = {
-    id: nextConnectionId++,
     socket,
     address,
-    ip,
     sock: null,
     sequencer,
     pendingMessages: sequencer.pendingMessages,
@@ -806,7 +794,7 @@ export function WS_AcceptSocketForTest(
 ): boolean {
   const slot = accept.reserve(ip);
   if (slot === null) return false;
-  _acceptSocket(socket, address, ip, slot);
+  _acceptSocket(socket, address, slot);
   return true;
 }
 

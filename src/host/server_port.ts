@@ -10,7 +10,7 @@ export interface HostServer {
   /** Host_Init's server part: SV_Init, and cvar changes told to its clients */
   init(game: HostGame): void;
   /** Host_FindMaxClients' client slots */
-  allocClients(maxClients: number, maxClientsLimit: number): void;
+  allocClients(maxClients: number): void;
   /** Host_InitCommands' server registrar */
   initCommands(): void;
   /** the game's commands, where host_cmd.c registered give */

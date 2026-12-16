@@ -5,6 +5,7 @@
 await import("../../src/render/world_surfaces.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const con = await import("../../src/console/console.ts");
+const { conState } = await import("../../src/console/console_state.ts");
 const { drawGetVirtualHeight } = await import("../../src/ui/canvas.ts");
 globalThis.window = { devicePixelRatio: 1, innerWidth: 412, innerHeight: 891 };
 cmd.cbufInit();
@@ -40,6 +41,12 @@ Deno.test("Con_SetNotifyTop moves the notify lines below the buttons", () => {
     if (expected <= 0 || row !== expected) {
       throw new Error(`expected row ${expected}, got ${row}`);
     }
+
+    // a client program's HUD along the top may reach lower than the buttons
+    conState.conHudTop = 80;
+    const below = Math.ceil(80 * drawGetVirtualHeight() / 891);
+    if (firstNotifyRow() !== below) throw new Error("not below the HUD");
+    conState.conHudTop = 0;
 
     // touchDisable passes 0: back to the top
     con.conSetNotifyTop(0);

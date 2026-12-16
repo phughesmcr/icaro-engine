@@ -14,7 +14,11 @@
 import type { JoystickManager, NippleJS } from "nipplejs";
 import type { CvarDesc } from "../../vid_state.ts";
 import { type InputDriver } from "../../ports/input_port.ts";
-import { type KButtonLike, touchPort } from "../../ports/touch_port.ts";
+import {
+  type KButtonLike,
+  touchArea,
+  touchPort,
+} from "../../ports/touch_port.ts";
 import {
   ca_connected,
   K_BACKSPACE,
@@ -236,9 +240,6 @@ for (let i = 0; i < TL_MOVABLE.length; i++) {
 let defaultLift = 0;
 const _hudRect = { x: 0, y: 0, w: 0, h: 0 }; // a footprint rectangle
 let insetProbe: HTMLElement = NO_EL; // reads the safe-area insets for the lift
-let insetLeft = 0;
-let insetRight = 0;
-let insetBottom = 0;
 
 // UI elements
 let overlay: HTMLElement = NO_EL;
@@ -665,7 +666,7 @@ function touchLayout() {
   // where they put them, and nothing is saved.
   touchMeasureHud();
   touchReadInsets();
-  const insetNear = mirror ? insetLeft : insetRight;
+  const insetNear = mirror ? touchArea.insetLeft : touchArea.insetRight;
   let m = 0;
   for (let i = 0; i < HUD_RECTS; i++) {
     const k = 2 + i * 4;
@@ -684,7 +685,7 @@ function touchLayout() {
     if (!tlAtDefault(d.id, _tlButton.cx, _tlButton.cy)) continue;
     const b = liftButtons[n++];
     b.x = insetNear + _tlButton.cx * scale;
-    b.y = insetBottom + _tlButton.cy * scale;
+    b.y = touchArea.insetBottom + _tlButton.cy * scale;
     b.size = _tlButton.size * scale;
     highest = Math.max(highest, b.y + b.size / 2);
   }
@@ -830,14 +831,18 @@ function touchSeenSet(i: number, v: number): boolean {
 
 // Reads the safe-area insets (px) from insetProbe's padding
 function touchReadInsets() {
-  insetLeft = 0;
-  insetRight = 0;
-  insetBottom = 0;
+  const s = touchArea;
+  s.insetTop =
+    s.insetRight =
+    s.insetBottom =
+    s.insetLeft =
+      0;
   if (insetProbe === null || typeof getComputedStyle !== "function") return;
   const cs = getComputedStyle(insetProbe);
-  insetLeft = parseFloat(cs.paddingLeft) || 0;
-  insetRight = parseFloat(cs.paddingRight) || 0;
-  insetBottom = parseFloat(cs.paddingBottom) || 0;
+  s.insetTop = parseFloat(cs.paddingTop) || 0;
+  s.insetRight = parseFloat(cs.paddingRight) || 0;
+  s.insetBottom = parseFloat(cs.paddingBottom) || 0;
+  s.insetLeft = parseFloat(cs.paddingLeft) || 0;
 }
 
 // touchLayoutBar
@@ -905,10 +910,16 @@ function touchBarShown(b: BarButton): boolean {
   return barVisible[b.bar] !== false && !tlHidden(b.id);
 }
 
-// Tell the console how far down the top buttons reach, so the notify lines
-// (pickup messages) start below them. Nothing covers the top when the game
-// controls are hidden.
+// Measure the top buttons for a client program's HUD (touchArea), and tell the
+// console how far down they reach, so the notify lines (pickup messages) start
+// below them. Nothing covers the top when the game controls are hidden.
 function touchUpdateNotifyTop() {
+  const s = touchArea;
+  s.barLeft =
+    s.barTop =
+    s.barRight =
+    s.barBottom =
+      0;
   if (
     enabled === false || pauseButton === null ||
     typeof pauseButton.getBoundingClientRect !== "function"
@@ -916,12 +927,19 @@ function touchUpdateNotifyTop() {
     touchPort.conSetNotifyTop(0);
     return;
   }
-  let bottom = pauseButton.getBoundingClientRect().bottom;
+  const pause = pauseButton.getBoundingClientRect();
+  s.barLeft = pause.left;
+  s.barTop = pause.top;
+  s.barRight = pause.right;
+  s.barBottom = pause.bottom;
   for (const b of barButtons) {
     if (b.el.style.display === "none") continue;
-    bottom = Math.max(bottom, b.el.getBoundingClientRect().bottom);
+    const r = b.el.getBoundingClientRect();
+    s.barLeft = Math.min(s.barLeft, r.left);
+    s.barRight = Math.max(s.barRight, r.right);
+    s.barBottom = Math.max(s.barBottom, r.bottom);
   }
-  touchPort.conSetNotifyTop(bottom > 0 ? bottom + 4 : 0);
+  touchPort.conSetNotifyTop(s.barBottom > 0 ? s.barBottom + 4 : 0);
 }
 
 function touchSetButtonPressed(b: HoldButton, pressed: boolean): void {
@@ -1041,6 +1059,7 @@ function touchUpdatePortraitPrompt() {
 // The portrait prompt and the button bar depend on the window size
 function touchOnResize() {
   touchUpdatePortraitPrompt();
+  touchReadInsets(); // a phone turned end for end keeps its size, not its notch
   touchLayoutBar();
 }
 
@@ -2363,7 +2382,7 @@ export function touchDisable(): void {
   enabled = false;
   overlay.style.display = editing ? "block" : "none";
   touchSetPlayingClass(false);
-  touchPort.conSetNotifyTop(0);
+  touchUpdateNotifyTop();
   touchUpdatePortraitPrompt();
 
   for (const l of gameListeners) l.el.removeEventListener(l.type, l.fn);

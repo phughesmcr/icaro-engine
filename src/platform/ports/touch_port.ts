@@ -25,6 +25,23 @@ export interface FootprintRect {
   h: number;
 }
 
+/**
+ * What the touch controls know of the screen, in CSS pixels, for a HUD to keep
+ * clear of: touch.ts writes it, csqc/screen_area.ts reads it. The insets are
+ * the safe area's, from each edge. The bar is the row of small buttons along
+ * the top, measured from the top left: all 0 while the controls are away.
+ */
+export const touchArea = {
+  insetTop: 0,
+  insetRight: 0,
+  insetBottom: 0,
+  insetLeft: 0,
+  barLeft: 0,
+  barTop: 0,
+  barRight: 0,
+  barBottom: 0,
+};
+
 export interface TouchPort {
   keyEvent: (key: number, down: boolean) => void;
   cbufAddText: (text: string) => void;
