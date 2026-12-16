@@ -4,7 +4,6 @@
 // WebSocket network drivers (platform layer, target-neutral).
 
 import {
-  HANDSHAKE_ACCEPT,
   HANDSHAKE_REJECT,
   NET_HANDSHAKE_VERSION,
   NET_PACKET_HEADER_BYTES,
@@ -115,18 +114,6 @@ export function netChannelBuildHandshakeReply(
   reason = "",
 ): Uint8Array<ArrayBuffer> {
   return netBuildHandshakeReply(status, reason);
-}
-
-/** Builds an accept reply. */
-export function netChannelBuildAcceptReply(): Uint8Array<ArrayBuffer> {
-  return netChannelBuildHandshakeReply(HANDSHAKE_ACCEPT, "");
-}
-
-/** Builds a reject reply. */
-export function netChannelBuildRejectReply(
-  reason: string,
-): Uint8Array<ArrayBuffer> {
-  return netChannelBuildHandshakeReply(HANDSHAKE_REJECT, reason);
 }
 
 /** Validates an incoming client hello (Uint8Array, ArrayBuffer, or invalid input). */
@@ -391,18 +378,10 @@ export class NetChannelSequencer {
   /**
    * Drains the queue until a non-stale packet is parsed, or null when empty.
    * The result is the same object every call: read it before calling again.
-   * onAfterShift(ctx) runs after each shift (for stream
-   * flow-control resume); pass a module-level function and its context
-   * rather than a new closure each call.
    */
-  nextPacket<T>(
-    sock: SequencedSocket,
-    onAfterShift?: (ctx: T) => void,
-    ctx?: T,
-  ): NextSequencedPacket | null {
+  nextPacket(sock: SequencedSocket): NextSequencedPacket | null {
     while (this.pendingMessages.length > 0) {
       const msg = this.shift()!;
-      if (onAfterShift !== undefined) onAfterShift(ctx as T);
       const payload = this.parseIncoming(
         sock,
         msg.data,
@@ -441,24 +420,6 @@ export class NetChannelSequencer {
 
     sock.sendSequence = (sequence + 1) | 0;
     return sequence;
-  }
-
-  /**
-   * Allocates an owned sequenced packet (used by async stream/datagram writers).
-   */
-  buildPacket(
-    sock: SequencedSocket,
-    payload: Uint8Array,
-    length: number,
-  ): Uint8Array {
-    const packet = new Uint8Array(NET_PACKET_HEADER_BYTES + length);
-    const view = new DataView(
-      packet.buffer,
-      packet.byteOffset,
-      packet.byteLength,
-    );
-    this.writePacketInto(sock, packet, view, 0, payload, length);
-    return packet;
   }
 }
 

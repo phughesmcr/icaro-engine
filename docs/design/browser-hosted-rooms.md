@@ -43,7 +43,7 @@ Tags, as in always-on-hosting.md:
    (`listen
    1`, `maxplayers N`, `map X`), opens a long-lived WebSocket to the
    lobby DO, and registers the room. The lobby replies with an eight-character
-   room code (lobby rooms keep six).
+   room code.
 2. **Joiner:** picks the room from the list, or types the code. Their tab asks
    the lobby for ICE servers, creates an `RTCPeerConnection` with two data
    channels, and sends its offer through the lobby. The lobby relays the offer,
@@ -100,8 +100,8 @@ built. The Electron app that stood in for it is archived
 - Forcing the server to 20 Hz on the main thread would make the host's own view
   step at 20 Hz, since the host doesn't lerp under `sv.active`. So v1 keeps the
   C's per-frame server tick.
-- Remote clients would then get up to 72 snapshots a second, against the 20 the
-  dedicated rooms send. That is about 3.6 times the downstream traffic, and it
+- Remote clients would then get up to 72 snapshots a second, against 20 at
+  that rate. That is about 3.6 times the downstream traffic, and it
   all comes out of the host's upload. At the bench's 1.3 KB/s (4 players) to 7.3
   KB/s (16 players) per client at 20 Hz, 7 joiners would take at most 30–180
   KB/s [estimate]. That is an upper bound: delta packets shrink when sent more
@@ -217,7 +217,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   per-IP budgets, are what hold one back. The Durable Object keeps the limits
   that matter (rooms, joins, failed joins, TURN credentials per IP) in its
   storage, so hibernation doesn't reset them; the Workers rate-limit bindings
-  in front are a cheap, approximate first filter. Both lobbies cap each IP's
+  in front are a cheap, approximate first filter. The lobby caps each IP's
   sockets, rooms and joins (an IPv6 /64 counting as one IP, and 2 pending joins
   per room), refuse a public room whose name holds a link or a
   blocked word, and refuse to host for an IP in `BLOCKED_HOSTS` (same README,
@@ -336,7 +336,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `netMultiplayerAvailable` counts the WebRTC driver too
   (`tests/net/rooms_test.ts`).
 - **Reconnect:** `src/client/net/reconnect.ts` retries `rtc:<code>`
-  addresses as it does lobby rooms. Each retry joins the room by code through
+  addresses. Each retry joins the room by code through
   the lobby again and offers the host a new peer connection, with no menu page
   on a quiet retry's failure. When the lobby answers "Room not found" (the host
   has left), `clrGiveUp` ends the retries at once with "The host has left the

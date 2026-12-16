@@ -454,3 +454,26 @@ stateTest(
     });
   },
 );
+
+stateTest("Join Game says what is wrong with a typed room code", async () => {
+  await withGlobals(joinGlobals(), async () => {
+    try {
+      for (
+        const [typed, reason] of [
+          ["abcd", "A room code has 8 characters"],
+          ["abcd0123", "A room code has no 0, 1, I or O"],
+        ]
+      ) {
+        reset();
+        cmd.cmdExecuteString("menu_lanconfig");
+        queryCalls[0].d.resolve([]);
+        await settle();
+        for (const c of typed) menu_dispatch.mKeydown(c.charCodeAt(0));
+        assertEqual(joinSelected(), null, typed + " joins nothing");
+        assertEqual(menuState.mReturnReason, reason, typed);
+      }
+    } finally {
+      keyState.keyDest = keyCodes.key_game;
+    }
+  });
+});

@@ -776,11 +776,8 @@ export interface ClientServices {
   readonly netMultiplayerAvailable: typeof netMultiplayerAvailable | null;
   readonly netLobbyServer: typeof netLobbyServer | null;
   readonly netQueryRooms: typeof netQueryRooms | null;
-  readonly netCreateRoom: typeof netCreateRoom | null;
   readonly netLobbyJoinURL: typeof netLobbyJoinURL | null;
-  readonly netRoomURL: typeof netRoomURL | null;
   readonly netCanHostInBrowser: typeof netCanHostInBrowser | null;
-  readonly netDefaultHostInBrowser: typeof netDefaultHostInBrowser | null;
   readonly netHostRoom: typeof netHostRoom | null;
 }
 

@@ -149,9 +149,8 @@ const ws_sendbuf = new Uint8Array(
 );
 const ws_sendview = new DataView(ws_sendbuf.buffer);
 
-// Abort controller and server of the current Deno.serve listener
+// Abort controller of the current Deno.serve listener
 let listenAbort: AbortController | null = null;
-let listenServer: Deno.HttpServer | null = null;
 
 // Session limits, the socket allocator and the sockets handed out but not
 // yet accepted (connection_accept.ts)
@@ -186,7 +185,6 @@ function _stopListening(): void {
   if (listenAbort !== null) {
     listenAbort.abort();
     listenAbort = null;
-    listenServer = null;
   }
 }
 
@@ -232,7 +230,7 @@ export async function WS_Listen(state: boolean): Promise<boolean> {
       options.cert = await Deno.readTextFile(certFile);
       options.key = await Deno.readTextFile(keyFile);
     }
-    listenServer = Deno.serve(options, WS_HandleRequest);
+    Deno.serve(options, WS_HandleRequest);
     listenAbort = abort;
     return true;
   } catch (error) {
@@ -598,11 +596,6 @@ export function WS_SearchForHosts(_xmit: boolean): void {
   // Server doesn't search for other servers
 }
 
-export function WS_Connect(_host: string): null {
-  // Server doesn't connect to other servers
-  return null;
-}
-
 /**
  * Check for new incoming connections
  */
@@ -799,14 +792,6 @@ export function WS_SetConfig(config: {
   if (config.closeFlushMs && config.closeFlushMs > 0) {
     WS_CLOSE_FLUSH_MS = config.closeFlushMs;
   }
-}
-
-/**
- * The listener's bound address, or null when not listening (tests use it
- * with port 0).
- */
-export function WS_GetListenAddrForTest(): Deno.NetAddr | null {
-  return listenServer !== null ? listenServer.addr as Deno.NetAddr : null;
 }
 
 /**

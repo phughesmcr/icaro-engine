@@ -67,7 +67,7 @@ const gameoptionsCursorTable = [
 const NUM_GAMEOPTIONS = 10;
 // Web addition: whether the lobby lists the room
 let mHostPublic = false;
-const M_HOST_HERE_REASON = "Hosting here needs a WebSocket lobby";
+const M_HOST_HERE_REASON = "This browser can't host: no WebRTC";
 
 let maxplayers = 4;
 let startepisode = 0;

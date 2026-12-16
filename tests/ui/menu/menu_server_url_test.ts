@@ -258,7 +258,7 @@ Deno.test("Start Game that can't host stays on the menu and says why", async () 
   assertEqual(
     reasons.join("|"),
     "?server= refused|No local server to host with|" +
-      "Hosting here needs a WebSocket lobby",
+      "This browser can't host: no WebRTC",
     "reasons",
   );
 });

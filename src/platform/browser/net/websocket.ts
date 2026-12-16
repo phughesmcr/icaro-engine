@@ -107,8 +107,8 @@ const WS_HARD_BUFFERED = 1024 * 1024;
 
 // Default lobby for the WebSocket transport, used without ?server=. A page on
 // localhost talks to a local `deno task lobby` (plain ws://, see
-// apps/room-server/README.md); any other page expects the lobby behind the same host at
-// /mp, as with a Cloudflare Tunnel ingress rule.
+// apps/lobby/worker/README.md); any other page expects the lobby behind the same host at
+// /mp.
 const WS_DEFAULT_LOCAL_LOBBY = "ws://127.0.0.1:4433";
 const WS_DEFAULT_LOBBY_PATH = "/mp";
 
@@ -121,7 +121,6 @@ interface WSLobbyFrame {
   data: Uint8Array;
 }
 
-/** What a lobby sends for a room (only its id is read) */
 interface WSTimeouts {
   connectMs?: number;
   handshakeMs?: number;
@@ -407,19 +406,14 @@ async function _wsLobbyRequest(
   serverUrl: string,
   type: number,
   data: Uint8Array,
-  attempt: WSAttempt | null,
 ): Promise<WSLobbyFrame> {
-  const socket = _wsOpenSocket(wsLobbyURL(serverUrl), attempt);
-  const guard = <T>(promise: Promise<T>): Promise<T> =>
-    attempt !== null ? attempt.wait(promise) : promise;
+  const socket = _wsOpenSocket(wsLobbyURL(serverUrl), null);
 
   try {
-    const opened = await guard(
-      netWithTimeout(
-        _wsWaitOpen(socket).then(() => true),
-        WS_LOBBY_TIMEOUT_MS,
-        false,
-      ),
+    const opened = await netWithTimeout(
+      _wsWaitOpen(socket).then(() => true),
+      WS_LOBBY_TIMEOUT_MS,
+      false,
     );
     if (opened === false) {
       throw new LobbyTimeoutError("Lobby connection timed out");
@@ -427,9 +421,7 @@ async function _wsLobbyRequest(
 
     const reply = _wsNextMessage(socket);
     socket.send(_wsEncodeLobbyFrame(type, data));
-    const message = await guard(
-      netWithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined),
-    );
+    const message = await netWithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined);
     if (message === undefined) {
       throw new LobbyTimeoutError("Lobby request timed out");
     }
@@ -441,7 +433,7 @@ async function _wsLobbyRequest(
 
     return { type: message[0], data: message.subarray(3) };
   } finally {
-    _wsCloseSocket(socket, attempt);
+    _wsCloseSocket(socket, null);
   }
 }
 
@@ -462,7 +454,7 @@ export async function wsQueryRooms(serverUrl: string): Promise<unknown[]> {
     const request = typeof RTCPeerConnection !== "undefined" ?
       new TextEncoder().encode('{"rtc":true}') :
       new Uint8Array(0);
-    const reply = await _wsLobbyRequest(serverUrl, LOBBY_LIST, request, null);
+    const reply = await _wsLobbyRequest(serverUrl, LOBBY_LIST, request);
     if (reply.type === LOBBY_ERROR) {
       throw new Error(_wsLobbyErrorText(reply.data));
     }

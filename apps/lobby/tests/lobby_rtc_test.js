@@ -794,9 +794,9 @@ Deno.test("a late LOBBY_HOST leaves no room behind its socket, without a Turnsti
   assertEqual(lobby.rooms.size, 0, "no room outlives the session");
 });
 
-Deno.test("handleLongLived refuses what only a new socket may ask; refuseJoin shares the missed-join limit", async () => {
-  const lobby = makeLobby({ limits: { joinMissesPerIpPerWindow: 2 } });
-  const { room } = await host(lobby, "h1", "10.0.0.1");
+Deno.test("handleLongLived refuses what only a new socket may ask", async () => {
+  const lobby = makeLobby();
+  await host(lobby, "h1", "10.0.0.1");
 
   for (const type of [LOBBY_LIST, 0x7f]) {
     const frames = await lobby.handleLongLived("h1", type, json({}), 0);
@@ -808,20 +808,6 @@ Deno.test("handleLongLived refuses what only a new socket may ask; refuseJoin sh
     0,
     "handle()'s replies pass through",
   );
-
-  const hosted = "This room is hosted in a browser. Join it over WebSocket.";
-  const missed = "Room not found. The game may have ended.";
-  const limited = "Too many attempts. Wait a minute and try again.";
-  assertEqual(lobby.refuseJoin(room.id, "10.0.0.2", 0), hosted, "a room");
-  assertEqual(lobby.refuseJoin("ZZZZZZZZ", "10.0.0.2", 0), missed, "miss 1");
-  assertEqual(lobby.refuseJoin("YYYYYYYY", "10.0.0.2", 0), missed, "miss 2");
-  assertEqual(lobby.refuseJoin(room.id, "10.0.0.2", 0), limited, "no probing");
-  assertEqual(
-    body((await join(lobby, "j1", "10.0.0.2", room.id))[0]),
-    limited,
-    "a socket JOIN shares the limit",
-  );
-  assertEqual(lobby.refuseJoin(room.id, "10.0.0.3", 0), hosted, "other IPs");
 });
 
 Deno.test("a host's heartbeat brings fresh ICE servers before its credentials expire", async () => {

@@ -96,14 +96,9 @@ export class ServerAccept<C extends ServerConnection> {
     () => this.maxPerIp,
   );
 
-  /**
-   * closeConnection closes a connection the accept path gives up on;
-   * onAfterShift (optional) runs after each inbound message is taken from a
-   * connection's queue, to resume a paused reader.
-   */
+  /** closeConnection closes a connection the accept path gives up on */
   constructor(
     private readonly closeConnection: (conn: C) => void,
-    private readonly onAfterShift?: (conn: C) => void,
   ) {}
 
   /** The driver's connection behind sock, or null. */
@@ -225,7 +220,7 @@ export class ServerAccept<C extends ServerConnection> {
     if (!conn.connected && seq.pendingCount === 0) return -1;
 
     for (;;) {
-      const next = seq.nextPacket(sock, this.onAfterShift, conn);
+      const next = seq.nextPacket(sock);
       if (next === null) break;
 
       if (next.payload.length > netMessage.maxsize) {

@@ -41,8 +41,8 @@ export function clrBackoffMs(n: number): number {
 }
 
 /**
- * True for an address a plain connect can be repeated for: a remote
- * a ws:, wss: or rtc: address, not the loopback "local".
+ * True for an address a plain connect can be repeated for: a
+ * ws:, wss: or rtc: address, not the loopback "local".
  */
 export function clrIsReconnectable(host: unknown): boolean {
   if (typeof host !== "string" || host.length === 0) return false;

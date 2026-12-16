@@ -259,8 +259,8 @@ export function Client_ServiceWorker(sw, assets, buildId, gamePaks = []) {
 export const CLIENT_HEADERS_FILE = "_headers";
 
 // Sources the page needs beyond its own origin: the Turnstile widget's script
-// and iframe (src/platform/browser/turnstile.ts). connect-src stays open to any
-// host because ?server= may name any lobby. Styles allow inline: index.html has a <style> block, and touch
+// and iframe (src/platform/browser/turnstile.ts). connect-src allows any https:
+// or wss: host because ?server= may name any lobby. Styles allow inline: index.html has a <style> block, and touch
 // controls style their elements. 'wasm-unsafe-eval' lets the page compile
 // WebAssembly (libopenmpt and zip.js); it doesn't allow eval() or new
 // Function() for JavaScript.

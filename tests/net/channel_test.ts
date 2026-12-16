@@ -1,10 +1,8 @@
 import {
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_PENDING_MESSAGES_SERVER,
-  netChannelBuildAcceptReply,
   netChannelBuildHandshakeReply,
   netChannelBuildHello,
-  netChannelBuildRejectReply,
   netChannelEnsureSequencer,
   netChannelInitSocketSequence,
   netChannelIsNewerSequence,
@@ -35,6 +33,18 @@ function makeSocket(): SequencedSocket {
   };
   netChannelInitSocketSequence(sock);
   return sock;
+}
+
+function buildPacket(
+  sequencer: NetChannelSequencer,
+  sock: SequencedSocket,
+  payload: Uint8Array,
+  length: number,
+): Uint8Array {
+  const packet = new Uint8Array(NET_PACKET_HEADER_BYTES + length);
+  const view = new DataView(packet.buffer);
+  sequencer.writePacketInto(sock, packet, view, 0, payload, length);
+  return packet;
 }
 
 Deno.test("NetChannel handshake builders and validators preserve exact wire bytes", () => {
@@ -82,7 +92,7 @@ Deno.test("NetChannel handshake builders and validators preserve exact wire byte
 });
 
 Deno.test("NetChannel handshake reply builders and parser handle accept, reject, and invalid", () => {
-  const accept = netChannelBuildAcceptReply();
+  const accept = netChannelBuildHandshakeReply(HANDSHAKE_ACCEPT);
   assertEqual(accept[6], HANDSHAKE_ACCEPT, "accept status byte");
 
   const parsedAccept = netChannelParseHandshakeReply(accept);
@@ -92,7 +102,10 @@ Deno.test("NetChannel handshake reply builders and parser handle accept, reject,
     assertEqual(parsedAccept.versionMismatch, false, "matching version");
   }
 
-  const reject = netChannelBuildRejectReply("Server is full");
+  const reject = netChannelBuildHandshakeReply(
+    HANDSHAKE_REJECT,
+    "Server is full",
+  );
   assertEqual(reject[6], HANDSHAKE_REJECT, "reject status byte");
   const parsedReject = netChannelParseHandshakeReply(reject);
   assert(parsedReject.ok, "reject parsed");
@@ -160,16 +173,8 @@ Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking
   assertEqual(pkt0[0], NET_PACKET_MAGIC, "magic byte");
   assertEqual(clientSock.sendSequence, 1, "sendSequence advanced");
 
-  const pkt1 = clientSeq.buildPacket(
-    clientSock,
-    new Uint8Array([0x11]),
-    1,
-  );
-  const pkt2 = clientSeq.buildPacket(
-    clientSock,
-    new Uint8Array([0x22]),
-    1,
-  );
+  const pkt1 = buildPacket(clientSeq, clientSock, new Uint8Array([0x11]), 1);
+  const pkt2 = buildPacket(clientSeq, clientSock, new Uint8Array([0x22]), 1);
 
   // Server receives reliable pkt0, then two unreliables (coalesced to pkt2), then reordered pkt1
   assert(serverSeq.push(true, pkt0), "push pkt0");
@@ -201,7 +206,7 @@ Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking
   );
 
   // Server replies; client reads ack = 2
-  const reply = serverSeq.buildPacket(serverSock, new Uint8Array([0x77]), 1);
+  const reply = buildPacket(serverSeq, serverSock, new Uint8Array([0x77]), 1);
   assert(clientSeq.push(true, reply), "client receives reply");
   const got = clientSeq.nextPacket(clientSock);
   assert(got !== null && got.payload[0] === 0x77, "client got reply payload");
@@ -336,8 +341,8 @@ Deno.test("NetChannel_Sequencer.nextPacket reuses its result object", () => {
   const tx = new NetChannelSequencer();
   const rx = new NetChannelSequencer();
   const txSock = { ...sock };
-  rx.push(true, tx.buildPacket(txSock, new Uint8Array([1]), 1));
-  rx.push(true, tx.buildPacket(txSock, new Uint8Array([2]), 1));
+  rx.push(true, buildPacket(tx, txSock, new Uint8Array([1]), 1));
+  rx.push(true, buildPacket(tx, txSock, new Uint8Array([2]), 1));
   const a = rx.nextPacket(sock);
   assert(a !== null && a.payload[0] === 1, "first payload");
   const b = rx.nextPacket(sock);

@@ -39,6 +39,7 @@ import {
   setKeyDest,
 } from "./menu_state.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
+import { ROOM_CODE_ALPHABET } from "../../games/shared/room_config.ts";
 
 // LAN CONFIG MENU (Join Game)
 
@@ -385,6 +386,12 @@ function mLanConfigJoinCode() {
   if (slistCode.length !== SLIST_CODE_MAX) {
     qcServices.sLocalSound("misc/menu2.wav");
     menuState.mReturnReason = "A room code has 8 characters";
+    return;
+  }
+  for (const c of slistCode) {
+    if (ROOM_CODE_ALPHABET.includes(c)) continue;
+    qcServices.sLocalSound("misc/menu2.wav");
+    menuState.mReturnReason = "A room code has no 0, 1, I or O";
     return;
   }
 

@@ -706,18 +706,6 @@ export class RtcLobby {
       [_error(sid, "Not available on this connection")];
   }
 
-  /**
-   * The LOBBY_ERROR text for a LOBBY_JOIN of browser-room code `code` over a
-   * transport that can't keep a socket open to signal. It says whether the
-   * room exists, so it shares the limit on misses.
-   */
-  refuseJoin(code: string, ip: string, now: number): string {
-    const found = this._findRoom(code, ip, now, null);
-    return typeof found === "string" ?
-      found :
-      "This room is hosted in a browser. Join it over WebSocket.";
-  }
-
   // Drop stale sessions and queue their ids for prune(). `keep` is the
   // session whose request this is: its reply is still to come.
   _expire(now: number, keep: string | null): void {

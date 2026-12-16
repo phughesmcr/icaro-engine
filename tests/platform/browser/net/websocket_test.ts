@@ -103,7 +103,6 @@ const DEFAULT_CONFIG = {
   handshakeTimeoutMs: 10000,
   pendingAcceptTimeoutMs: 30000,
   closeFlushMs: 1000,
-  trustQueryIp: false,
   trustAnyPeer: false,
 };
 
@@ -430,6 +429,62 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
     client.wsClose(first.sock);
   } finally {
     await teardown();
+  }
+});
+
+Deno.test("WS: clients that connect at once get no more sockets than there are free slots", async () => {
+  const teardown = setupServer({ maxclients: 2, sockets: 10 });
+  try {
+    await captureOutput(async () => {
+      // All three are in before the server's next frame takes any of them
+      const sessions = [0, 1, 2].map(() => openServerSession());
+      for (const { pair } of sessions) {
+        pair.client.readyState = OPEN;
+        pair.client.send(net_framing.netBuildHello());
+      }
+      await waitFor(
+        () => sessions.every(({ pair }) => pair.server.sent.length === 1),
+        1000,
+        "a reply each",
+      );
+      const replies = sessions.map(({ pair }) =>
+        net_framing.netParseHandshakeReply(pair.server.sent[0])
+      );
+      assertEqual(
+        replies.filter((r) => r.status === net_framing.HANDSHAKE_ACCEPT).length,
+        2,
+        "accepted",
+      );
+      assertEqual(
+        replies.find((r) => r.status === net_framing.HANDSHAKE_REJECT)?.reason,
+        "Server is full",
+        "the third's reason",
+      );
+      assertEqual(svCheckForNewClients().length, 2, "players in the server");
+    });
+  } finally {
+    await captureOutput(() => teardown());
+  }
+});
+
+Deno.test("WS: a closing connection leaves a socket that now belongs to another", async () => {
+  const teardown = setupServer();
+  try {
+    const { serverSock, pair } = await connectClient();
+    const own = serverSock.driverdata;
+    const other = { connected: true, pendingMessages: [] };
+    serverSock.driverdata = other;
+    pair.client.close();
+    await waitFor(
+      () => server.WS_GetSessionStatsForTest().live === 0,
+      1000,
+      "the old connection closed",
+    );
+    assert(serverSock.driverdata === other, "still the other's");
+    assertEqual(serverSock.disconnected, false, "still open");
+    serverSock.driverdata = own; // for the teardown
+  } finally {
+    await captureOutput(() => teardown());
   }
 });
 
