@@ -476,6 +476,10 @@ Deno.test("icaro: a run's clock, pickups and countdown are under the health, on 
         stats({ 32: 0, 33: 0, 34: 0, 35: 0, 36: 0 });
         assertEqual(hud().strings.join(), "", "a map with none");
 
+        stats({ 35: 2, 36: 10 });
+        assertEqual(hud().strings.join(), "2/10", "pickups and no clock");
+        stats({ 35: 0, 36: 0 });
+
         cl.time = 100;
         stats({ 32: 1 });
         assertEqual(hud().strings.join(), "0:00.0", "in the start area");

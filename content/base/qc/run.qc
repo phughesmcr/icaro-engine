@@ -134,8 +134,8 @@ void() Respawn =
 /*
 trigger_checkpoint: a player who touches it comes back here when they next fall
 (trigger_respawn) or use kill: at the entity its "target" names, such as an
-info_teleport_destination, else in the middle of the brush, looking along its
-"angle".
+info_teleport_destination, else on the floor under the middle of the brush,
+looking along its "angle".
 */
 void() MakeMark =
 {
@@ -143,8 +143,15 @@ void() MakeMark =
 
 	mark = spawn();
 	mark.classname = "checkpoint";
+	// on the floor under the middle, wherever the brush itself ends: the way
+	// down from other, the player who reached it
 	mark.origin = (self.absmin + self.absmax) * 0.5;
-	mark.origin_z = self.absmin_z - VEC_HULL_MIN_z + 1;
+	mark.origin_z = other.origin_z;
+	traceline(mark.origin, mark.origin - '0 0 512', TRUE, self);
+	if (trace_startsolid)
+		mark.origin = other.origin;
+	else
+		mark.origin_z = trace_endpos_z - VEC_HULL_MIN_z + 1;
 	mark.angles = self.mangle;
 	if (self.target != "")
 	{

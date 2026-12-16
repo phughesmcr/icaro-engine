@@ -11,7 +11,7 @@ starts at once. The base is a floor, not a game: no weapons and no monsters.
 It comes as two paks, both built from sources in this repository:
 
 - the **base pak** (`icaro/id1/pak0.pak`) is what a first visit plays. It may be at most
-  2 MiB, and was 898 KB on 16 December 2026;
+  2 MiB, and was 899 KB on 16 December 2026;
 - the **engine pak** (`icaro/engine.pak`) has what Icaro's own menus need and Quake's data lacks,
   today one picture, and is there under every game.
 

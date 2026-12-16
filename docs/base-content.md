@@ -378,7 +378,7 @@ leaves room under it for better art and sounds than the minimum. Estimate:
 | sounds (17 short clips, two 1.25 s loops, built)    | 88 KB          |
 | `progs.dat` (40 KB), the models (21 KB, built)      | 61 KB          |
 | two room maps with generated textures and lightmaps | 39 KB (built)  |
-| **Total**                                           | **810–860 KB** |
+| **Total**                                           | **870–910 KB** |
 
 Generated art compresses well, so the transferred size should be a fraction of
 that; it was not measured.

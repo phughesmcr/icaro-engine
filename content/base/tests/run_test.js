@@ -66,6 +66,17 @@ const CHECKPOINTS = [
     mins: [680, 280, 40],
     maxs: [720, 320, 72],
   },
+  // a brush that reaches into the floor, and one that hangs over it
+  {
+    keys: { classname: "trigger_checkpoint", message: "Low" },
+    mins: [280, 480, -60],
+    maxs: [320, 520, 40],
+  },
+  {
+    keys: { classname: "trigger_checkpoint", message: "High" },
+    mins: [480, 480, 70],
+    maxs: [520, 520, 130],
+  },
 ];
 
 const MAPS = {
@@ -186,6 +197,15 @@ Deno.test("base runs: a player who falls goes back to the last checkpoint they t
   seconds(0.5);
   assertAt(0, [400, 300, FLOOR], "at the checkpoint's target");
 
+  for (const x of [300, 500]) {
+    visit(0, x, 500, x === 300 ? FLOOR : 100);
+    visit(0, 500, 100);
+    seconds(0.5);
+    assertAt(0, [x, 500, FLOOR], "on the floor, wherever the brush ends");
+  }
+
+  visit(0, 400, 300);
+  visit(0, 300, 300);
   visit(0, 900, 900);
   guestRunQc(0, qcvm.prGlobalStruct.ClientKill);
   seconds(0.5);
@@ -261,18 +281,23 @@ Deno.test("base runs: the first to finish starts the countdown, and then everyon
 
   seconds(4.5);
   assertEqual(isDuring(), false, "the other has 5 seconds");
+  guests[0].heard = guests[1].heard = "";
   visit(0, 64, 64);
   assertEqual(player(0, "run_clock"), time, "a finished run stays finished");
+  const told = (i) =>
+    guests[i].heard.includes(String.fromCharCode(svc_intermission));
+  assert(!told(0) && !told(1), "nobody is told yet");
   seconds(0.7);
   assertEqual(isDuring(), true, "then the results");
   for (const i of [0, 1]) {
     assertEqual(guestEdict(i).v.movetype, 0, "player " + i + " stops");
-    const { heard } = guests[i];
-    assert(heard.includes(String.fromCharCode(svc_intermission)), "is told");
+    assert(told(i), "player " + i + " is told");
   }
 
   guestJoin(2);
+  seconds(0.1);
   assertEqual(guestEdict(2).v.movetype, 0, "one who joins now stops too");
+  assert(told(2), "and is told");
   assertEqual(global("run_times[1]"), 0, "one who didn't finish has no time");
 
   guests[1].buttons = 2;

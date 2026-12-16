@@ -91,7 +91,8 @@ for one player or a room of them, and needs no QuakeC.
   units across, or make it a `target`. Those who come back together then stand side by
   side. Where there isn't room, the one standing there is sent to a spawn point.
 - Several coins with the same `target` fire it when the last is taken: a door that
-  opens once all are found. With spawnflag 1, that is when one player has them all.
+  opens once all are found. With spawnflag 1 it is fired for each player who has them
+  all.
 - To play it with others: Rooms > New Game, with your map as the level.
 
 ## Textures
