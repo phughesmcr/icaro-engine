@@ -232,17 +232,27 @@ export function sysParseLobbyURL(raw: unknown): string | null {
 }
 
 let pageBase: string | null = null;
+let pageGames: readonly string[] = [];
 
-/** The ?base= name of the content the page runs, which its rooms and their links need */
-export function sysSetPageBase(base: string | null): void {
+/**
+ * The content the page runs, which its rooms and their links need: its ?base=
+ * name and the ?game= directories mounted over it
+ */
+export function sysSetPageContent(
+  base: string | null,
+  games: readonly string[] = [],
+): void {
   pageBase = base;
+  pageGames = games;
 }
 
 /**
  * The page URL to put in the address bar: room= and base= (a launcher choice
- * isn't in the current URL) when roomId is given, and game= and server= kept from the current URL, since whoever opens a shared
- * link needs the same game and lobby. server= is kept only when it is a valid
- * lobby address. Other parameters are dropped.
+ * isn't in the current URL) when roomId is given, game= for what the page
+ * mounted (a launch can leave out the current URL's) and the current URL's
+ * server=, since whoever opens a shared link needs the same game and lobby.
+ * server= is kept only when it is a valid lobby address. Other parameters are
+ * dropped.
  */
 export function sysPageURL(roomId?: string | null): string {
   const params = new URLSearchParams();
@@ -250,9 +260,8 @@ export function sysPageURL(roomId?: string | null): string {
     params.set("room", roomId);
     if (pageBase !== null) params.set("base", pageBase);
   }
-  const current = new URLSearchParams(globalThis.location.search);
-  for (const game of current.getAll("game")) params.append("game", game);
-  const server = current.get("server");
+  for (const game of pageGames) params.append("game", game);
+  const server = new URLSearchParams(globalThis.location.search).get("server");
   if (server !== null && sysParseLobbyURL(server) !== null) {
     params.set("server", server);
   }
@@ -261,7 +270,7 @@ export function sysPageURL(roomId?: string | null): string {
     (query.length > 0 ? "?" + query : "");
 }
 
-/** The name sysSetPageBase was given, or null outside a browser's page */
+/** The base sysSetPageContent was given, or null outside a browser's page */
 export function sysPageBase(): string | null {
   return pageBase;
 }

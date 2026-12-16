@@ -644,22 +644,23 @@ export function urlCfgMapCommands(
 /**
  * The command line urlCfgParse's result stands for, as comInitArgv takes
  * it: [] when there is nothing to pass, otherwise "quake" and the flags.
- * withGame false leaves ?game= out (apps/web/src/main.ts: the link asked for a pack of
- * id's data that this browser doesn't have, so LibreQuake plays without it).
+ * base is what the intro page settled on (introGate's result). When LibreQuake
+ * stands in for id's data that this browser doesn't have, it plays without the
+ * link's ?game=; id's mission packs never play over LibreQuake.
  */
 export function urlCfgArgv(
-  cfg: Pick<URLCfgConfig, "games" | "particles" | "listen">,
-  withGame = true,
+  cfg: Pick<URLCfgConfig, "games" | "base" | "particles" | "listen">,
+  base: string | null = cfg.base,
 ): string[] {
   const args: string[] = [];
-  if (withGame === true) {
-    // a pack's own flag mounts first, so after a mod it takes -game
-    let flags = true;
-    for (const { dir, mission } of cfg.games) {
-      if (mission === false) flags = false;
-      if (flags) args.push("-" + dir);
-      else args.push("-game", dir);
-    }
+  const standIn = base === "librequake" && cfg.base !== "librequake";
+  // a pack's own flag mounts first, so after a mod it takes -game
+  let flags = true;
+  for (const { dir, mission } of cfg.games) {
+    if (standIn || (mission && base === "librequake")) continue;
+    if (mission === false) flags = false;
+    if (flags) args.push("-" + dir);
+    else args.push("-game", dir);
   }
   if (cfg.particles !== null) args.push("-particles", cfg.particles);
   if (cfg.listen === "") args.push("-listen");
