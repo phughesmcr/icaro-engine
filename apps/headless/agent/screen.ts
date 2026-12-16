@@ -17,7 +17,7 @@ import { agentLoading, agentReady, agentSerial, agentSettle } from "./clock.ts";
 const BUFFERS_WAIT_MS = 10000;
 
 /**
- * The rl tier's pixel buffers, in the browser only: draws the current view,
+ * The view's pixel buffers, in the browser only: draws the current view,
  * then reads its depth and entity labels at width x height (height 0 keeps the
  * 3D view's aspect), row by row from the top left. A label is the entity's id
  * as in observe; 0 is the world, or nothing. Each call returns new arrays.
@@ -137,7 +137,7 @@ interface AgentScreenRGBA {
 }
 
 /**
- * The screen tier's pixels for RL programs: the current view (the 3D view, with
+ * The screen tier's pixels for programs: the current view (the 3D view, with
  * the 2D layer unless overlay is false) scaled to width x height
  * (height 0 keeps the view's aspect), as { width, height, data }, where data
  * is RGBA bytes, row by row from the top left (ImageData's layout). Each call

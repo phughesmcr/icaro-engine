@@ -315,8 +315,6 @@ Deno.test({
         "turn_to",
         "attack",
         "observe",
-        "rl_spec",
-        "rl_step",
         "cmd",
         "key",
         "menu",
@@ -328,7 +326,6 @@ Deno.test({
     await refused("observe", { truth: true });
     await refused("step", { map: 5 });
     assertEqual((await call("observe")).error, false);
-    assertEqual((await call("rl_spec", { map: 5 })).error, false);
 
     assertEqual((await call("start", { seed: 1 })).error, false);
     const seen = await call("observe", { map: 5, truth: true });

@@ -1,6 +1,6 @@
 // Origin: Icaro
-// What a game tells the agent (apps/headless/agent/): weapons, items, keys,
-// the game part of the RL view, and the words that name them. Bound once, with
+// What a game tells the agent (apps/headless/agent/): weapons, items, keys
+// and the words that name them. Bound once, with
 // the rest of the client half (game_client.ts). A host with no game gets
 // NO_AGENT_GAME.
 
@@ -21,13 +21,6 @@ export interface AgentCombat {
    * when combat() is null; Quake's starts with " armor=".
    */
   clause: string;
-}
-
-/** One RL status field the game adds, in observation order. */
-export interface AgentRLField {
-  readonly name: string;
-  readonly low: number;
-  readonly high: number;
 }
 
 /**
@@ -73,26 +66,9 @@ export interface AgentGame {
   /** The "key:" event's text, or "" when this gain includes no key. */
   keysGained(gained: number): string;
   weaponLimit(): AgentWeaponLimit;
-  /** Status fields written between health and the shared pose. */
-  readonly rlStatus: readonly AgentRLField[];
-  /** Writes rlStatus.length values at obs[at]. Allocates nothing. */
-  rlFill(obs: Float32Array, at: number): void;
-  /**
-   * The RL class of a content kind, or 0 when it is a shared kind (a player,
-   * a door, an exit) or not one of this game's.
-   */
-  rlClass(kind: string): number;
-  /** Values of the weapon action. Index 0 keeps the current weapon. */
-  readonly rlWeaponValues: readonly number[];
-  /**
-   * The impulse command for each weapon value, or null when none of them
-   * fires one. Index 0 is never sent.
-   */
-  readonly rlImpulses: readonly string[] | null;
 }
 
 export const NO_KINDS: ReadonlySet<string> = new Set();
-export const NO_WEAPON_VALUES: readonly number[] = [0];
 
 const NO_TEXT: AgentText = {
   title: "",
@@ -111,9 +87,4 @@ export const NO_AGENT_GAME: AgentGame = {
   combat: () => null,
   keysGained: () => "",
   weaponLimit: () => "none",
-  rlStatus: [],
-  rlFill() {},
-  rlClass: () => 0,
-  rlWeaponValues: NO_WEAPON_VALUES,
-  rlImpulses: null,
 };

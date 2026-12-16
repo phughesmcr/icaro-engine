@@ -3,8 +3,8 @@
 Developer tools. None of them ships with the game. Each folder's README, where
 it has one, says how to run it; `deno.json` has a task for the common ones.
 
-- `agent/`: the offline navigation-graph builder (`nav_build.js`) and the
-  Gymnasium env (`icaro_env.py`) for agents and RL (`docs/design/agent-interface.md`).
+- `agent/`: the offline navigation-graph builder (`nav_build.js`) for
+  agents (`docs/design/agent-interface.md`).
 - `bench/`: benchmarks with checksums (`deno task bench-ab`).
 - `browser/`: the Playwright smoke test and performance harness
   (`deno task smoke`, `deno task perf`).

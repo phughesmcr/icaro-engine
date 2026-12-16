@@ -302,12 +302,3 @@ package.
   Source: [denoland/deno_docker](https://github.com/denoland/deno_docker).
 - **Electron** left this tree. The branch `archive/desktop-electron` keeps
   the host. Its MIT and Chromium notices stay on that branch.
-- **Gymnasium and NumPy, versions not pinned.** Python packages that only
-  [tools/agent/icaro_env.py](tools/agent/icaro_env.py) imports. Installing them
-  brings their own dependencies, which aren't listed here. Licences: Gymnasium
-  [MIT](https://github.com/Farama-Foundation/Gymnasium/blob/main/LICENSE), NumPy
-  [BSD-3-Clause](https://github.com/numpy/numpy/blob/main/LICENSE.txt), with
-  bundled parts under other permissive licences
-  ([package metadata](https://pypi.org/pypi/numpy/json)). Sources:
-  [Farama-Foundation/Gymnasium](https://github.com/Farama-Foundation/Gymnasium),
-  [numpy/numpy](https://github.com/numpy/numpy).

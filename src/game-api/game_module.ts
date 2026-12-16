@@ -470,8 +470,8 @@ export interface RegisteredGame {
   /** Null on a dedicated server or in the Worker, which load no client module */
   readonly client: ClientGame | null;
   /**
-   * What the agent harness knows of this game (weapons, items, the RL
-   * status); null for none, and in a realm with no harness.
+   * What the agent harness knows of this game (weapons, items,
+   * keys); null for none, and in a realm with no harness.
    */
   readonly agent: AgentGame | null;
 }

@@ -320,7 +320,7 @@ export function sysPrintf(fmt: string, ...args: unknown[]): void {
 
 // DETERMINISM HOOKS
 //
-// Not in id's C. A lockstep driver (an agent, an RL environment, a bug-report
+// Not in id's C. A lockstep driver (an agent, a bug-report
 // replay) needs a run to be reproducible from a seed and an action log, so the
 // clock and the server's gameplay randomness can be put under its control.
 // Both are opt-in: with neither set, behaviour is unchanged.

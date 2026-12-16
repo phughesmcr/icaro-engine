@@ -53,8 +53,6 @@ import {
   agentKey,
   agentMenu,
   agentObserve,
-  agentRLObserve,
-  agentRLSpec,
   agentStep,
 } from "../../../apps/headless/agent/api.ts";
 import { agentServerLink } from "../../../apps/headless/agent/server_link.ts";
@@ -188,7 +186,7 @@ Deno.test("icaro: it plays the base's maps", async () => {
   assertEqual(cl.stats[STAT_HEALTH], 42, "give h");
 });
 
-Deno.test("icaro: the agent reports health and menus, and the rl spec matches", async () => {
+Deno.test("icaro: the agent reports health and menus", async () => {
   agentAttach("lockstep");
   try {
     const text = agentObserve({ events: false });
@@ -212,16 +210,6 @@ Deno.test("icaro: the agent reports health and menus, and the rl spec matches", 
     assert(menu !== null && menu.menu === "main", JSON.stringify(menu));
     assert(menu.rows.some((row) => row.label === "Options"), "options row");
     agentKey("escape");
-    const spec = agentRLSpec({ ents: 2, rays: 4, map: 0 });
-    const obs = agentRLObserve({ ents: 2, rays: 4, map: 0 });
-    assertEqual(obs.length, spec.size, "rl size " + obs.length);
-    const names = spec.fields.map((field) => field.name);
-    assert(names.includes("health") && names.includes("time"), names.join(" "));
-    assert(
-      !names.includes("weapon") && !names.includes("armor"),
-      names.join(" "),
-    );
-    assertEqual(spec.action.nvec.at(-1), 1, "weapon action");
   } finally {
     if (agentMenu() !== null) agentKey("escape");
     agentDetach();

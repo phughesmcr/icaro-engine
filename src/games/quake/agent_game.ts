@@ -1,13 +1,12 @@
 // Origin: Icaro
-// What the agent knows of Quake: weapons, items, keys, model kinds and the
-// combat half of the RL observation. The agent (agent/) reads it through
-// RegisteredGame.agent and imports nothing from this file.
+// What the agent knows of Quake: weapons, items, keys and model kinds. The
+// agent (agent/) reads it through RegisteredGame.agent and imports nothing from
+// this file.
 
 import { cl } from "../../client/session.ts";
 import type {
   AgentCombat,
   AgentGame,
-  AgentRLField,
   AgentText,
   AgentWeaponLimit,
 } from "../../game-api/agent_game.ts";
@@ -161,52 +160,6 @@ const WEAPON_NAMES: readonly (readonly [number, string])[] = [
   [IT_LIGHTNING, "thunderbolt"],
 ];
 
-const AMMO_KIND = /^(shells|nails|rockets|cells)/;
-
-// Status fields between health and the shared pose. The order and bounds are
-// what trained models read (RL_VERSION 1).
-const RL_STATUS: readonly AgentRLField[] = [
-  { name: "armor", low: 0, high: 255 },
-  { name: "ammo", low: 0, high: 255 },
-  { name: "shells", low: 0, high: 255 },
-  { name: "nails", low: 0, high: 255 },
-  { name: "rockets", low: 0, high: 255 },
-  { name: "cells", low: 0, high: 255 },
-  { name: "weapon", low: 0, high: 8 },
-  { name: "has_axe", low: 0, high: 1 },
-  { name: "has_shotgun", low: 0, high: 1 },
-  { name: "has_super_shotgun", low: 0, high: 1 },
-  { name: "has_nailgun", low: 0, high: 1 },
-  { name: "has_super_nailgun", low: 0, high: 1 },
-  { name: "has_grenade_launcher", low: 0, high: 1 },
-  { name: "has_rocket_launcher", low: 0, high: 1 },
-  { name: "has_thunderbolt", low: 0, high: 1 },
-  { name: "armor_type", low: 0, high: 3 },
-  { name: "silver_key", low: 0, high: 1 },
-  { name: "gold_key", low: 0, high: 1 },
-  { name: "quad", low: 0, high: 1 },
-  { name: "pentagram", low: 0, high: 1 },
-  { name: "ring", low: 0, high: 1 },
-  { name: "biosuit", low: 0, high: 1 },
-];
-
-const RL_WEAPON_VALUES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-
-// Index 0 is never sent. "impulse " with an empty suffix is what the old
-// table built for it, and nothing reads that slot.
-const RL_IMPULSES: readonly string[] = [
-  "",
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-]
-  .map((n) => "impulse " + n);
-
 // The server sends the weapon as a byte, so the axe (4096) arrives as 0
 function holdsAxe(): boolean {
   return cl.stats[STAT_ACTIVEWEAPON] === 0 && (cl.items & IT_AXE) !== 0;
@@ -274,58 +227,6 @@ function combat(): AgentCombat {
   };
 }
 
-function rlFill(obs: Float32Array, at: number): void {
-  const st = cl.stats;
-  const items = cl.items;
-  let p = at;
-  obs[p++] = st[STAT_ARMOR];
-  obs[p++] = st[STAT_AMMO];
-  obs[p++] = st[STAT_SHELLS];
-  obs[p++] = st[STAT_NAILS];
-  obs[p++] = st[STAT_ROCKETS];
-  obs[p++] = st[STAT_CELLS];
-  let weapon = 0;
-  if (holdsAxe()) weapon = 1;
-  else {
-    for (let i = 0; i < WEAPON_NAMES.length; i++) {
-      if (st[STAT_ACTIVEWEAPON] === WEAPON_NAMES[i][0]) weapon = i + 1;
-    }
-  }
-  obs[p++] = weapon;
-  for (let i = 0; i < WEAPON_NAMES.length; i++) {
-    obs[p++] = (items & WEAPON_NAMES[i][0]) !== 0 ? 1 : 0;
-  }
-  obs[p++] = (items & IT_ARMOR3) !== 0 ?
-    3 :
-    (items & IT_ARMOR2) !== 0 ?
-    2 :
-    (items & IT_ARMOR1) !== 0 ?
-    1 :
-    0;
-  obs[p++] = (items & IT_KEY1) !== 0 ? 1 : 0;
-  obs[p++] = (items & IT_KEY2) !== 0 ? 1 : 0;
-  obs[p++] = (items & IT_QUAD) !== 0 ? 1 : 0;
-  obs[p++] = (items & IT_INVULNERABILITY) !== 0 ? 1 : 0;
-  obs[p++] = (items & IT_INVISIBILITY) !== 0 ? 1 : 0;
-  obs[p++] = (items & IT_SUIT) !== 0 ? 1 : 0;
-}
-
-function rlClass(kind: string): number {
-  if (MONSTER_KINDS.has(kind)) return 1;
-  if (WEAPON_KINDS.has(kind)) return 3;
-  if (AMMO_KIND.test(kind)) return 4;
-  if (kind.startsWith("health") || kind === "megahealth") return 5;
-  if (kind.endsWith("armor")) return 6;
-  if (kind.endsWith("_key")) return 7;
-  if (
-    kind === "quad" || kind === "pentagram" || kind === "ring" ||
-    kind === "biosuit"
-  ) return 8;
-  if (kind.endsWith("_proj") || kind === "lavaball") return 9;
-  if (kind === "explobox") return 10;
-  return 0;
-}
-
 function mapGlyph(kind: string): number {
   if (MONSTER_KINDS.has(kind)) return 77; // 'M'
   if (KEY_KINDS.has(kind)) return 107; // 'k'
@@ -356,9 +257,4 @@ export const quakeAgent: AgentGame = {
     return keys.length > 0 ? keys.join("+") : "-";
   },
   weaponLimit,
-  rlStatus: RL_STATUS,
-  rlFill,
-  rlClass,
-  rlWeaponValues: RL_WEAPON_VALUES,
-  rlImpulses: RL_IMPULSES,
 };
