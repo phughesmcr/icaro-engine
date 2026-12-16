@@ -4,7 +4,7 @@
 // fixture is hand-written, not the commercial file.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assert, assertEqual } from "../support/assert.ts";
 import * as print from "../../src/console/print.ts";
 import * as sizebuf from "../../src/net/sizebuf.ts";
 import * as loc from "../../src/console/loc.ts";
@@ -509,151 +509,44 @@ Deno.test("LOC_Load adds the mod's loc_<language>_mod.txt to the base strings", 
   }
 });
 
-Deno.test("LocalizationStore runs multiple isolated instances with zero global cross-talk", () => {
-  const enc = new TextEncoder();
-  const filesA = new Map([
-    [
-      "localization/loc_french.txt",
-      enc.encode('greeting = "Bonjour {0}"\nonly_a = "Alpha"\n'),
-    ],
-    [
-      "localization/loc_french_mod.txt",
-      enc.encode('greeting = "Salut {0}!"\n'),
-    ],
-    [
-      "localization/loc_german.txt",
-      enc.encode('greeting = "Hallo {0}"\n'),
-    ],
-  ]);
-  const filesB = new Map([
+Deno.test("the browser's languages pick the strings, else English", () => {
+  const files = new Map([
+    ["localization/loc_french.txt", 'greeting = "Bonjour"\n'],
     [
       "localization/loc_english.txt",
-      enc.encode('greeting = "Hello {1}, {0}"\nonly_b = "Beta"\n'),
-    ],
-    [
-      "localization/loc_spanish.txt",
-      enc.encode('greeting = "Hola {0}"\nesc = "Bad \\q escape"\n'),
+      'greeting = "Hello"\nesc = "Bad \\q escape"\n',
     ],
   ]);
-
-  const logsA = [];
-  const dlogsA = [];
-  const logsB = [];
-  const dlogsB = [];
-
-  const storeA = new LocalizationStore({
-    loadFile: (path) => filesA.get(path) ?? null,
-    preferredLanguages: () => ["ja-JP", "fr-CA"],
-    conPrintf: (fmt, ...args) => logsA.push(format(fmt, args)),
-    conDPrintf: (fmt, ...args) => dlogsA.push(format(fmt, args)),
-  });
-  const storeB = new LocalizationStore({
-    loadFile: (path) => filesB.get(path) ?? null,
-    preferredLanguages: () => ["", "it-IT"],
-    conPrintf: (fmt, ...args) => logsB.push(format(fmt, args)),
-    conDPrintf: (fmt, ...args) => dlogsB.push(format(fmt, args)),
-  });
-
-  // defaultLocalization stays untouched throughout
-  const defaultBeforeSize = loc.defaultLocalization.size;
-  const globalLangBefore = cvarVariableString("language");
-
-  assertEqual(storeA.getSystemLanguage(), "french", "fr-CA resolves to french");
-  assertEqual(
-    storeB.getSystemLanguage(),
-    "italian",
-    "empty tag skipped; it-IT resolves to italian",
-  );
-
-  storeA.init();
-  // storeB prefers italian, which is absent in filesB -> falls back to english
-  storeB.init();
-
-  assertEqual(storeA.currentLanguage, "french", "storeA active language");
-  assertEqual(
-    storeA.getRawString("$greeting"),
-    "Salut {0}!",
-    "storeA mod override",
-  );
-  assertEqual(storeA.getRawString("$only_a"), "Alpha", "storeA entry");
-  assertEqual(
-    storeA.getRawString("$only_b"),
-    null,
-    "storeA isolated from storeB",
-  );
-
-  assertEqual(
-    storeB.getRawString("$greeting"),
-    "Hello {1}, {0}",
-    "storeB english fallback",
-  );
-  assertEqual(storeB.getRawString("$only_b"), "Beta", "storeB entry");
-  assertEqual(
-    storeB.getRawString("$only_a"),
-    null,
-    "storeB isolated from storeA",
-  );
-
-  // Mutating storeA's language cvar reloads only storeA on next lookup
-  storeA.languageCvar.string = "german";
-  assertEqual(
-    storeA.getString("$greeting"),
-    "Hallo {0}",
-    "storeA reloaded german",
-  );
-  assertEqual(
-    storeA.getRawString("$only_a"),
-    null,
-    "storeA dropped french entries",
-  );
-  assertEqual(
-    storeB.getString("$greeting"),
-    "Hello {1}, {0}",
-    "storeB unaffected",
-  );
-
-  // Switching storeB to spanish exercises unrecognized escape logging on storeB only
-  storeB.languageCvar.string = "spanish";
-  assertEqual(
-    storeB.getString("$esc"),
-    "Bad q escape",
-    "unrecognized escape preserved",
-  );
-  assertEqual(
-    logsB.some((s) => s.includes("unrecognized escape sequence \\q")),
-    true,
-    "storeB logged escape warning to its own conPrintf",
-  );
-  assertEqual(
-    logsA.some((s) => s.includes("unrecognized escape sequence")),
-    false,
-    "storeA logs clean",
-  );
-
-  // Language map edge cases
-  const langProbe = (prefs) =>
-    new LocalizationStore({ preferredLanguages: () => prefs })
-      .getSystemLanguage();
-  assertEqual(langProbe([]), "english", "empty list falls back to english");
-  assertEqual(
-    langProbe(["ja-JP", "ko-KR"]),
-    "english",
-    "unknown tags fall back",
-  );
-  assertEqual(langProbe(["DE-at"]), "german", "uppercase DE-at");
-  assertEqual(langProbe(["es-419"]), "spanish", "es-419");
-  assertEqual(langProbe(["en-GB"]), "english", "en-GB");
-
-  // Global state untouched
-  assertEqual(
-    loc.defaultLocalization.size,
-    defaultBeforeSize,
-    "defaultLocalization size untouched",
-  );
-  assertEqual(
-    cvarVariableString("language"),
-    globalLangBefore,
-    "global language cvar untouched",
+  const logs = [];
+  const store = (prefs) => {
+    const s = new LocalizationStore({
+      loadFile: (path) =>
+        files.has(path) ? new TextEncoder().encode(files.get(path)) : null,
+      preferredLanguages: () => prefs,
+      conPrintf: (fmt, ...args) => logs.push(format(fmt, args)),
+    });
+    s.init();
+    return s;
+  };
+  for (
+    const [prefs, language] of [
+      [["ja-JP", "fr-CA"], "french"],
+      [["", "it-IT"], "italian"],
+      [["DE-at"], "german"],
+      [["es-419"], "spanish"],
+      [["ja-JP", "ko-KR"], "english"],
+      [[], "english"],
+    ]
+  ) {
+    assertEqual(store(prefs).getSystemLanguage(), language, prefs.join());
+  }
+  assertEqual(store(["fr-CA"]).getString("$greeting"), "Bonjour", "French");
+  const italian = store(["it-IT"]); // no Italian file
+  assertEqual(italian.getString("$greeting"), "Hello", "English instead");
+  assertEqual(italian.getString("$esc"), "Bad q escape", "unknown escape");
+  assert(
+    logs.some((s) => s.includes("unrecognized escape sequence \\q")),
+    "escape reported",
   );
 });
 

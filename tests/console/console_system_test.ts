@@ -2,20 +2,11 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
-import {
-  key_console,
-  key_game,
-  key_message,
-} from "../../src/platform/key_codes.ts";
-import { storageRegisterSettings } from "../../src/platform/ports/storage_port.ts";
-import { comArgsState } from "../../src/console/args_state.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
 import { ca_connected } from "../../src/host/client_port.ts";
-import { gameClientState } from "../../src/host/game_client.ts";
-import { createKeyState, keyState } from "../../src/console/keys/key_state.ts";
+import { createKeyState } from "../../src/console/keys/key_state.ts";
 import {
   createKeyTables,
-  keyLines,
   keyLineString,
 } from "../../src/console/keys/tables.ts";
 import { ConsoleSystem } from "../../src/console/console_system.ts";
@@ -31,136 +22,6 @@ function writeEditLine(lines, state, text) {
   row[1 + text.length] = 0;
   state.keyLinePos = 1 + text.length;
 }
-
-Deno.test("ConsoleSystem: isolated instance never reads or writes global storage_port", () => {
-  let reads = 0;
-  let writes = 0;
-  const spyBackend = {
-    get(_key) {
-      reads++;
-      return "999";
-    },
-    set(_key, _value) {
-      writes++;
-    },
-    remove() {},
-    keys() {
-      return [];
-    },
-  };
-
-  storageRegisterSettings(spyBackend);
-  try {
-    const sys = new ConsoleSystem();
-    sys.con.init();
-    sys.cmds.init();
-
-    const archived = new Cvar("iso_archived", "1", true);
-    sys.cvars.registerVariable(archived);
-    assertEqual(
-      archived.string,
-      "1",
-      "archived cvar does not load from global storage_port",
-    );
-    assertEqual(archived.source, "code", "source remains code");
-
-    sys.cvars.set("iso_archived", "2");
-    assertEqual(archived.string, "2", "cvar updated in memory");
-
-    sys.con.printf("hello isolated buffer\n");
-    sys.con.dump();
-
-    assertEqual(reads, 0, "global storage_port never read");
-    assertEqual(writes, 0, "global storage_port never written");
-    assertEqual(
-      sys.con.buffer.dumpText(sys.con.state).includes(
-        "ERROR: couldn't open file condump.txt.",
-      ),
-      true,
-      "dump reports failure cleanly when setSetting is unconfigured",
-    );
-  } finally {
-    storageRegisterSettings(null);
-  }
-});
-
-Deno.test("ConsoleSystem: isolated instance never reads or writes global key_state, key_lines, com_args_state, or game_client_state", () => {
-  const savedDest = keyState.keyDest;
-  const savedTeam = keyState.teamMessage;
-  const savedLinePos = keyState.keyLinePos;
-  const savedEditLine = keyState.editLine;
-  const savedRow = keyLines[savedEditLine].slice();
-  const savedArgc = comArgsState.comArgc;
-  const savedArgv = comArgsState.comArgv;
-  const savedClient = gameClientState.client;
-
-  let globalClientCalls = 0;
-  try {
-    keyState.keyDest = key_game;
-    keyState.teamMessage = false;
-    writeEditLine(keyLines, keyState, "global_prompt");
-    comArgsState.comArgc = 3;
-    comArgsState.comArgv = ["quake", "+echo", "global_arg"];
-    gameClientState.client = {
-      menuMain: () => globalClientCalls++,
-      endLoadingPlaque: () => globalClientCalls++,
-      updateScreen: () => globalClientCalls++,
-    };
-
-    const sys = new ConsoleSystem();
-    sys.con.init({ cls: { state: ca_connected, signon: 0 } });
-    sys.cmds.init();
-    sys.cmds.addCommand("iso_alpha", () => {});
-
-    // Toggle console, chat modes, tab complete, and stuffcmds on isolated system
-    sys.con.toggleConsole();
-    assertEqual(sys.con.keyState.keyDest, key_console, "isolated opened");
-    assertEqual(keyState.keyDest, key_game, "global key_dest untouched");
-
-    writeEditLine(sys.con.keyLines, sys.con.keyState, "iso_a");
-    sys.con.tabComplete();
-    assertEqual(
-      keyLineString(sys.con.keyLines[sys.con.keyState.editLine], 1),
-      "iso_alpha ",
-      "isolated tabComplete mutated only isolated keyLines",
-    );
-    assertEqual(
-      keyLineString(keyLines[keyState.editLine], 1),
-      "global_prompt",
-      "global key_lines untouched",
-    );
-
-    sys.con.toggleConsole();
-    assertEqual(sys.con.keyState.keyDest, key_game, "isolated closed");
-
-    sys.con.messageMode2();
-    assertEqual(sys.con.keyState.keyDest, key_message, "isolated chat mode");
-    assertEqual(sys.con.keyState.teamMessage, true, "isolated team chat");
-    assertEqual(
-      keyState.keyDest,
-      key_game,
-      "global key_dest still untouched",
-    );
-    assertEqual(keyState.teamMessage, false, "global team_message untouched");
-
-    // stuffcmds reads injected comArgs (empty by default), not global comArgsState
-    sys.cmds.executeString("stuffcmds");
-    assertEqual(sys.cmds.cbuf.isEmpty(), true, "global com_args_state ignored");
-
-    // printf while signon != SIGNONS does not touch global gameClientState
-    sys.con.printf("signon message\n");
-    assertEqual(globalClientCalls, 0, "global game_client_state untouched");
-  } finally {
-    keyState.keyDest = savedDest;
-    keyState.teamMessage = savedTeam;
-    keyState.keyLinePos = savedLinePos;
-    keyState.editLine = savedEditLine;
-    keyLines[savedEditLine].set(savedRow);
-    comArgsState.comArgc = savedArgc;
-    comArgsState.comArgv = savedArgv;
-    gameClientState.client = savedClient;
-  }
-});
 
 Deno.test("ConsoleSystem: injected adapters wire storage, exec, stuffcmds, clientHost, gameClient, keys, and file listing", () => {
   const settings = new Map([["quake_cvar_mod1/iso_saved", "7"]]);

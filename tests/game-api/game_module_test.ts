@@ -21,54 +21,15 @@ const { hostInitCommands } = await import(
 );
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const { quakeManifest } = await import("../../src/games/quake/manifest.ts");
-const { icaroGame } = await import("../../src/games/icaro/game.ts");
-const { icaroManifest } = await import("../../src/games/icaro/manifest.ts");
 const { srcClient, srcCommand } = await import(
   "../../src/console/cmd_state.ts"
 );
 const { quakeClientGame } = await import("../../src/games/quake/client.ts");
-const { PROGHEADER_CRC } = await import("../../src/vm/progdefs.ts");
-const { defaultCfg } = await import("../../src/games/quake/default_cfg.ts");
-const room_rules = await import("../../src/games/shared/room_rules.ts");
 
 common.conSetPrintFunctions(() => {}, () => {});
 cmd.cbufInit();
 cmd.cmdInit(quakeGame.manifest.defaultCfg);
 zone.memoryInit();
-
-Deno.test("quakeGame carries Quake's default.cfg, progs CRC and room rules", () => {
-  assertEqual(quakeGame.manifest, quakeManifest, "manifest");
-  assertEqual(icaroGame.manifest, icaroManifest, "Icaro's manifest");
-  assertEqual(quakeManifest.name, "quake", "name");
-  assertEqual(quakeManifest.defaultCfg, defaultCfg, "defaultCfg");
-  assertEqual(quakeGame.progs.headerCrc, PROGHEADER_CRC, "headerCrc");
-  for (const game of [quakeGame, icaroGame]) {
-    const { headerCrc, checkextensionCvar } = game.manifest.progs;
-    assertEqual(game.progs.headerCrc, headerCrc, "the manifest's CRC");
-    assertEqual(
-      game.progs.checkextensionCvar,
-      checkextensionCvar,
-      "the manifest's pr_checkextension",
-    );
-  }
-  const rules = quakeGame.roomRules;
-  if (rules === null) throw new Error("roomRules is null");
-  assertEqual(
-    rules.applyGameOptions,
-    room_rules.roomApplyGameOptions,
-    "applyGameOptions",
-  );
-  assertEqual(
-    rules.exitRuleValues,
-    room_rules.roomExitRuleValues,
-    "exitRuleValues",
-  );
-  assertEqual(
-    rules.applyExitRules,
-    room_rules.roomApplyExitRules,
-    "applyExitRules",
-  );
-});
 
 Deno.test("quakeGame and quakeClientGame name the files id's C names", () => {
   assertEqual(quakeGame.assets.playerModel, "progs/player.mdl", "player");

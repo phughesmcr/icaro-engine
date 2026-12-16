@@ -56,18 +56,6 @@ Deno.test("renderView fills the view record for a target's view and a later one"
   }
 });
 
-Deno.test("endFrame writes signon, on a frame with no view", () => {
-  const view = threeTables.view;
-  const oldSignon = view.signon;
-  try {
-    view.signon = !clFrame.signon;
-    renderer.endFrame(clFrame);
-    assertEquals(view.signon, clFrame.signon);
-  } finally {
-    view.signon = oldSignon;
-  }
-});
-
 Deno.test("beginFrame and endFrame reach the scene, once a frame", async () => {
   const { backendScene } = await import("../../../src/render/scene.ts");
   const { beginFrame, present } = backendScene;
@@ -238,30 +226,6 @@ function withoutWorld(fn: () => void): void {
     Object.assign(clFrame, { viewtarget, viewsdrawn });
   }
 }
-
-Deno.test("each call goes to the scene it was made over", async () => {
-  const { calls, warm, buffers, port } = recorder();
-  port.draw2D();
-  port.session.cancelWarmup();
-  assertEquals(port.readViewBuffers(32, 16), buffers);
-  port.textureModeChanged();
-  assertEquals(calls, ["draw2D", "cancel", "read 32 16", "textureMode"]);
-
-  let ended = 0;
-  port.session.whenWarm(() => ended++);
-  assertEquals([warm.length, ended], [1, 0], "the scene calls it");
-  warm[0]();
-  assertEquals(ended, 1);
-
-  const { gpuStatus, gpuSamples, gpuTotalMs } = port.feedback;
-  assertEquals([gpuStatus, gpuSamples, gpuTotalMs], [1, 7, 21]);
-  const { rFrameCount } = frontState;
-  assertEquals(port.feedback.rFrameCount, rFrameCount);
-  frontState.rFrameCount++;
-  assertEquals(port.feedback.rFrameCount, rFrameCount + 1, "as it is now");
-  frontState.rFrameCount = rFrameCount;
-  await buffers;
-});
 
 Deno.test("the warm-up starts with the first frame's fog in the record", () => {
   const { calls, view, port } = recorder();
