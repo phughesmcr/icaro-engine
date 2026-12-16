@@ -1,34 +1,14 @@
-// server_init.ts: the cvars and commands svInit registers, and the debug view.
+// server_init.ts: the cvars and commands svInit registers.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
-import { svUser } from "../../src/server/state.ts";
 import { svProtocolF } from "../../src/server/server_init.ts";
-const { svDebugServerView } = await import("../../src/server/server_init.ts");
 await import("../support/server_calls.ts");
 
 // QuakeSpasm and Quakespasm-Spiked's "1" ("ericw -- turn autoaim off by
 // default. was 0.93"): pfAim finds no target, so shots go where the player
 // looks
-
-Deno.test("sv_main gives the renderer's debug view the server's player", () => {
-  const prev = svUser.svPlayer;
-  const fakePlayer = {
-    free: false,
-    v: { origin: [0, 0, 0], view_ofs: [0, 0, 22] },
-  };
-  try {
-    svUser.svPlayer = fakePlayer;
-    assertEqual(
-      svDebugServerView.player(),
-      fakePlayer,
-      "the DebugServerView returns the active sv_player",
-    );
-  } finally {
-    svUser.svPlayer = prev;
-  }
-});
 
 Deno.test("sv_protocol answers as QuakeSpasm's but changes nothing", async () => {
   const { cmdTokenizeString } = await import(

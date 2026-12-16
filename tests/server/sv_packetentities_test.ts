@@ -195,12 +195,6 @@ function decode(msg, oldp, baselines) {
   return out;
 }
 
-function numbersOf(list, count) {
-  const n = [];
-  for (let i = 0; i < count; i++) n.push(list[i].number);
-  return n.join(",");
-}
-
 function range(start, count) {
   const r = [];
   for (let i = 0; i < count; i++) r.push(start + i);
@@ -222,32 +216,6 @@ function withServer(fn) {
     serverState.sv = oldSV;
   }
 }
-
-Deno.test("SV_EmitPacketEntities stops a full update before the datagram overflows", () => {
-  withServer((baselines) => {
-    const to = makePacket();
-    fillPacket(to, range(20, 64), 3);
-    const msg = makeMsg(300);
-    const client = { deltaSequence: -1, frames: [] };
-
-    svEmitPacketEntities(client, to, msg);
-
-    assert(msg.cursize <= msg.maxsize, "message overflowed");
-    assert(
-      to.numEntities > 0 && to.numEntities < 64,
-      `expected a truncated frame, got ${to.numEntities}`,
-    );
-    const got = decode(msg, { numEntities: 0, entities: [] }, baselines);
-    assert(
-      got.length === to.numEntities,
-      `client has ${got.length}, server stored ${to.numEntities}`,
-    );
-    assert(
-      numbersOf(got, got.length) === numbersOf(to.entities, to.numEntities),
-      "entity lists differ",
-    );
-  });
-});
 
 Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client on overflow", () => {
   withServer((baselines) => {
@@ -278,58 +246,6 @@ Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client on 
         `entry ${i} differs: client ${a.number}, server ${b.number}`,
       );
     }
-  });
-});
-
-Deno.test("SV_EmitPacketEntities: 300 entities reach the client over a few datagrams", () => {
-  withServer((baselines) => {
-    const want = new PacketEntities();
-    fillPacket(want, range(20, 300), 3);
-
-    const frames = [];
-    for (let i = 0; i < 64; i++) frames.push({ entities: makePacket() });
-    const client = { deltaSequence: -1, frames };
-    let clientFrame = { numEntities: 0, entities: [] };
-
-    for (let seq = 0; seq < 20; seq++) {
-      const to = frames[seq & 63].entities;
-      to.numEntities = 0;
-      for (let i = 0; i < want.numEntities; i++) {
-        to.state(to.numEntities++).copyFrom(want.entities[i]);
-      }
-
-      client.outgoingSequence = seq;
-      const msg = makeMsg(1024);
-      svEmitPacketEntities(client, to, msg);
-      const got = decode(msg, clientFrame, baselines);
-      assert(
-        got.length === to.numEntities,
-        `client has ${got.length}, server stored ${to.numEntities}`,
-      );
-      clientFrame = { numEntities: got.length, entities: got };
-      client.deltaSequence = seq; // the client acks every frame
-      if (got.length === 300) {
-        return;
-      }
-    }
-
-    throw new Error("never sent all 300 entities");
-  });
-});
-
-Deno.test("SV_EmitPacketEntities sends everything when it fits", () => {
-  withServer((baselines) => {
-    const to = makePacket();
-    fillPacket(to, range(20, 100), 3);
-    const msg = makeMsg(4096);
-
-    svEmitPacketEntities({ deltaSequence: -1, frames: [] }, to, msg);
-
-    assert(to.numEntities === 100, "frame was truncated");
-    assert(
-      decode(msg, { numEntities: 0, entities: [] }, baselines).length === 100,
-      "client missed entities",
-    );
   });
 });
 

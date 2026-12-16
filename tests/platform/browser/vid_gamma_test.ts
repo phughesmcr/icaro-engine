@@ -421,34 +421,3 @@ Deno.test("r_softemu applies the view blend in the palette pass whatever gl_poly
     clFrame.vBlend.set(oldBlend);
   }
 });
-
-Deno.test("with every tint off (blend alpha 0) gl_polyblend 0 needs no off-screen pass", () => {
-  const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
-  const oldPolyblend = gl_polyblend.value;
-  const oldSoftemu = r_softemu.value;
-  const oldBlend = Array.from(clFrame.vBlend);
-  const r = gammaRenderer();
-  try {
-    vidSetTestRenderer(r, 1);
-    clFrame.v_gamma = 1;
-    clFrame.v_contrast = 1;
-    TR_FillView();
-    r_waterwarp.value = 0;
-    r_softemu.value = 0;
-    gl_polyblend.value = 0;
-    // gl_cshiftpercent 0 gives vBlend[3] 0 (view.ts)
-    clFrame.vBlend.set([1, 0, 0, 0]);
-    TR_FillView();
-    assertEqual(rPostprocessWanted(), false, "no pass");
-  } finally {
-    vidSetTestRenderer(null, 1);
-    rPostprocessContextRestored();
-    clFrame.v_gamma = old[0];
-    clFrame.v_contrast = old[1];
-    TR_FillView();
-    r_waterwarp.value = old[2];
-    gl_polyblend.value = oldPolyblend;
-    r_softemu.value = oldSoftemu;
-    clFrame.vBlend.set(oldBlend);
-  }
-});

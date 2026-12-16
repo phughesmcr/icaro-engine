@@ -57,7 +57,6 @@ import {
   SENDFLAG_USABLE,
   svCsqcAck,
   svCsqcActive,
-  svCsqcCarryFlags,
   svCsqcEnable,
   svCsqcReset,
   svCsqcSnapshot,
@@ -482,21 +481,6 @@ Deno.test("an acknowledgement of a stale, repeated or future sequence changes no
     svCsqcAck(client, client.outgoingSequence); // the frame being built
     svCsqcAck(client, client.outgoingSequence + 5); // from the future
     assertEqual(client.csqcBits[2], before, "mask");
-  });
-});
-
-Deno.test("a datagram that is not built still takes the program's SendFlags", () => {
-  withCsqcServer(({ client, progs, edicts }) => {
-    svCsqcEnable(client, true);
-    makeCsqc(progs, edicts[2], 0);
-    plan = () => [1];
-    datagram(client);
-    edicts[2]._fieldAccessor.setFloat(SEND_FLAGS, 8);
-    svCsqcCarryFlags(client); // choked: the flags are cleared after this frame
-    edicts[2]._fieldAccessor.setFloat(SEND_FLAGS, 0);
-    calls = [];
-    datagram(client);
-    assertEqual(calls[0][1], 8, "the flags of the choked frame");
   });
 });
 

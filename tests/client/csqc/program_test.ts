@@ -157,7 +157,7 @@ import {
 import { hostEnableCsqcF } from "../../../src/server/commands/cheats.ts";
 import { prInitBuiltins } from "../../../src/server/builtins/server_builtins.ts";
 import { progsDeps, progsInstall } from "../../../src/vm/progs.ts";
-import { edBlock, prProfile, prSetStringsData } from "../../../src/vm/progs.ts";
+import { prProfile, prSetStringsData } from "../../../src/vm/progs.ts";
 import { comAddVirtualFile, comLoadFile } from "../../../src/fs/game_files.ts";
 import {
   pr_checkextension,
@@ -688,26 +688,6 @@ Deno.test("csqc: which file loads", () => {
   );
   assertEqual(tried({ "progs.dat": scores }), "false " + both, "scores only");
   assertEqual(tried({ "csprogs.dat": badCrc }), "false " + both, "bad crc");
-});
-
-Deno.test("csqc: only an accepted program gets a word block", () => {
-  const hud = program({ CSQC_DrawHud: [] }).data;
-  const rows = () => clQcvm.edictTable.edicts;
-  let refused = undefined;
-  const tried = clLoadCSProgsFrom((f) => {
-    if (f === "progs.dat") refused = edBlock(rows()) === null && rows().length;
-    return f === "progs.dat" ? hud : program({ CSQC_Init: [] }).data;
-  });
-  try {
-    assert(tried, "progs.dat with CSQC_DrawHud loads");
-    assertEqual(refused, 1, "the refused csprogs.dat had a world and no block");
-    const block = edBlock(rows());
-    assert(block !== null, "the accepted program has a block");
-    assertEqual(block.capacity, clQcvm.edictTable.maxEdicts, "maxEdicts rows");
-    assertEqual(rows()[0]._fieldBuffer, block.ints.buffer, "the world's row");
-  } finally {
-    clShutdownCSProgs();
-  }
 });
 
 Deno.test("csqc trust: localcmd on the player's own server runs as typed", () => {

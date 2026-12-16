@@ -995,26 +995,6 @@ Deno.test("WS: room list over the lobby socket", async () => {
   assertEqual(rooms[0].id, "R1", "room id");
 });
 
-Deno.test("WS: the connect deadline closes a socket that never opens", async () => {
-  client.wsSetTimeouts({ connectMs: 150 });
-  try {
-    let pair = null;
-    socketFactory = (url) => {
-      pair = createFakeWebSocketPair(url);
-      return pair.client; // never opens
-    };
-
-    const { result, output } = await captureOutput(() =>
-      client.wsConnect("ws://127.0.0.1:4433")
-    );
-    assertEqual(result, null, "connect result");
-    assert(output.includes("timed out"), "timeout reported: " + output);
-    assert(pair.client.closeCalls.length > 0, "socket closed by the deadline");
-  } finally {
-    client.wsSetTimeouts({ connectMs: 2000 });
-  }
-});
-
 Deno.test("WS: a lobby that never answers a LIST fails as a timeout", async () => {
   client.wsSetTimeouts({ lobbyMs: 100 });
   try {

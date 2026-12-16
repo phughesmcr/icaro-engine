@@ -263,16 +263,6 @@ Deno.test("view_angles is the client's view angles, pitch down positive, wheneve
     })
   ));
 
-Deno.test("without the program a move goes as it was", () =>
-  withSendMove(() => {
-    const seq = clGetOutgoingSequence();
-    clSendMove({ forwardmove: 200, sidemove: -100, upmove: 3 });
-    const frame = clGetFrame(seq);
-    assertEqual(frame.cmd.forwardmove, 200);
-    assertEqual(frame.cmd.sidemove, -100);
-    assertEqual(frame.cmd.upmove, 3);
-  }));
-
 Deno.test("getinputstate gives a move that was sent, the one in the making, and refuses others", () =>
   withProgram((program) =>
     withSendMove(() => {

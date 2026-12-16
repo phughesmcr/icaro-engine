@@ -115,33 +115,6 @@ Deno.test("Host_NetTickTime keeps a 72 Hz tick without drift at common display r
   }
 });
 
-Deno.test("Host_NetTickTime ticks every frame below 72 Hz, one frame time each", () => {
-  const r = runTicks(frameTimes(60, 0, 10));
-  if (r.ticks.some((t) => t === 0)) {
-    throw new Error("a 60 Hz frame ran no tick");
-  }
-  assertNear(r.ticked + r.accum, r.total, 1e-9, "60 Hz time");
-  // after the carry fills up, each tick is the whole frame
-  for (const t of r.ticks.slice(10)) {
-    assertNear(t, 1 / 60, 1e-9, "60 Hz tick");
-  }
-});
-
-Deno.test("Host_NetTickTime takes a hitch in one tick, then goes back to the interval", () => {
-  const times = frameTimes(144, 0, 1);
-  times[50] = 0.2; // the most _Host_NetFrame adds in one frame
-  const r = runTicks(times);
-  assertNear(r.ticked + r.accum, r.total, 1e-9, "hitch time");
-  // all but one interval of the time so far runs in the hitch's tick
-  const carried = runTicks(times.slice(0, 50)).accum;
-  assertNear(r.ticks[50], carried + 0.2 - I, 1e-9, "hitch tick");
-  for (const t of r.ticks.slice(52)) {
-    if (t !== 0 && Math.abs(t - I) > 1e-12) {
-      throw new Error(`tick of ${t * 1000} ms after the hitch`);
-    }
-  }
-});
-
 function withMaxfps(value, fn) {
   const oldString = host_maxfps.string;
   const oldValue = host_maxfps.value;

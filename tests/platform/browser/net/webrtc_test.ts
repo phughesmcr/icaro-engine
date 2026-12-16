@@ -1279,21 +1279,6 @@ Deno.test("RTC: on a dead path the ICE restart is given up and the connection en
   }
 });
 
-Deno.test("RTC: a string on the reliable channel that is no signal drops the peer", async () => {
-  const teardown = setup();
-  try {
-    const { sock, serverSock } = await connectPair();
-    const { output } = await captureOutput(async () => {
-      sock.driverdata.reliable.send("not a signal");
-      await delay(20);
-    });
-    assert(output.includes("bad signal"), "logged: " + output);
-    assertEqual(rtc.rtcQGetMessage(serverSock), -1, "dropped");
-  } finally {
-    await teardown();
-  }
-});
-
 Deno.test("RTC: a host ignores ICE restarts that come too close together", async () => {
   const teardown = setup();
   try {

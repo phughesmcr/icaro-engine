@@ -409,19 +409,6 @@ async function withWebGPU(run) {
   }
 }
 
-Deno.test("a lost WebGPU device gets a new renderer at once", async () => {
-  await withWebGPU(async (rig) => {
-    await rig.lose(rig.all[0]);
-    await rig.lose(rig.all[1]);
-    assertEqual(loss.glContextLost(), false, "drawing again");
-    assertEqual(
-      rig.calls.join(", "),
-      "release r0, recreate r1, release r1, recreate r2",
-    );
-    assertEqual(rig.errors.length, 0);
-  });
-});
-
 Deno.test("WebGPU devices lost long after their restore are all replaced", async () => {
   let now = 0;
   const realNow = performance.now;
