@@ -1,5 +1,7 @@
 progs.dat
 defs.qc
 world.qc
+targets.qc
 client.qc
 triggers.qc
+movers.qc

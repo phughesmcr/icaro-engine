@@ -57,5 +57,83 @@
 	map(string) : "Map to load, without maps/ or .bsp"
 ]
 
+@BaseClass = Targetname
+[
+	targetname(target_source) : "Name that others fire"
+]
+
+// what an entity does when it is set off
+@BaseClass = Fires
+[
+	target(target_destination) : "Fires every entity with this targetname"
+	killtarget(target_destination) : "Removes every entity with this targetname"
+	delay(string) : "Seconds before it fires" : "0"
+	message(string) : "Text for the player who set it off"
+]
+
+@SolidClass base(Targetname, Fires) = func_door : "Door: opens for a player who comes near, or when fired if it has a targetname. Doors that touch work as one"
+[
+	spawnflags(flags) =
+	[
+		1 : "Start open" : 0
+		4 : "Don't link to doors it touches" : 0
+		32 : "Toggle: stay open until fired again" : 0
+	]
+	message(string) : "Text for a player who touches it shut"
+	angle(integer) : "Direction it opens: -1 up, -2 down" : 0
+	speed(integer) : "Speed" : 100
+	wait(string) : "Seconds open, -1 for good" : "3"
+	lip(integer) : "Units still showing when open" : 8
+]
+
+@SolidClass base(Targetname, Fires) = func_button : "Button: a player's touch presses it"
+[
+	angle(integer) : "Direction it is pressed: -1 up, -2 down" : 0
+	speed(integer) : "Speed" : 40
+	wait(string) : "Seconds pressed, -1 for good" : "1"
+	lip(integer) : "Units still showing when pressed" : 4
+]
+
+@SolidClass base(Targetname) = func_plat : "Lift: build it at the top, it waits at the bottom. With a targetname it stays at the top until fired"
+[
+	spawnflags(flags) =
+	[
+		1 : "Start only from the bottom" : 0
+	]
+	speed(integer) : "Speed" : 150
+	height(integer) : "Units it travels (its own height less 8 if not set)"
+]
+
+@SolidClass base(Targetname) = func_wall : "Wall that can be removed with a killtarget, or fired to swap its texture" []
+
+@SolidClass base(Targetname, Fires) = trigger_once : "Fires when a player touches it, once"
+[
+	spawnflags(flags) =
+	[
+		1 : "Only when fired, not touched" : 0
+	]
+	angle(integer) : "Direction the player has to face (360 for east)"
+]
+
+@SolidClass base(Targetname, Fires) = trigger_multiple : "Fires whenever a player touches it"
+[
+	spawnflags(flags) =
+	[
+		1 : "Only when fired, not touched" : 0
+	]
+	angle(integer) : "Direction the player has to face (360 for east)"
+	wait(string) : "Seconds before it fires again, -1 for once" : "0.2"
+]
+
+@SolidClass base(Targetname, Fires) = trigger_teleport : "Takes the player who touches it to its target. With a targetname, only at the moment it is fired"
+[
+	target(target_destination) : "Targetname of an info_teleport_destination"
+]
+
+@PointClass base(Targetname) size(-8 -8 -8, 8 8 32) color(255 0 255) = info_teleport_destination : "Where a trigger_teleport leads"
+[
+	angle(integer) : "Direction the player faces"
+]
+
 @SolidClass = func_detail : "World brushes that vis ignores, for small shapes" []
 @SolidClass = func_group : "World brushes kept together in the editor" []

@@ -14,6 +14,7 @@ and, for the HUD, `content/base/csqc/`, tests in `content/base/tests/`) and the 
 | Feature | Status | Notes / PR |
 | --- | --- | --- |
 | Base pak: console, menus, HUD, sounds, QuakeC, two rooms | done | steps 1 to 10 |
+| Map entities in the base's QuakeC (doors, buttons, lifts, triggers, teleporters) | done | [README](../../content/base/qc/README.md#the-map-entities) |
 | Engine pak, mounted under every game | done | #496 |
 | The base as the launcher's first Play | done | #503; replaced step 11 |
 | Quake's public-domain palette, without LibreQuake's licence text | done | #1032 |

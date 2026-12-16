@@ -17,7 +17,8 @@
 // and the walls 16 in; in hull 2 the ceiling is 64 down and the walls 32 in.
 // An optional exit is a brush model (*1) the size of its box, for a
 // trigger_changelevel: it has no faces (a trigger isn't drawn) but has all
-// three hulls, grown the other way.
+// three hulls, grown the other way. A test can add other entities, with or
+// without such a box.
 
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
 import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
@@ -321,8 +322,8 @@ function lightmap(desc, face, info) {
   return out;
 }
 
-/** The entities lump's text */
-function entityText(desc) {
+/** The entities lump's text; those with a box are the brush models, in turn */
+function entityText(desc, entities) {
   const kv = (pairs) =>
     "{\n" + pairs.map(([k, v]) => '"' + k + '" "' + v + '"\n').join("") + "}\n";
   let text = kv([["classname", "worldspawn"], ["message", desc.title]]);
@@ -345,20 +346,26 @@ function entityText(desc) {
       text += point("info_player_deathmatch", origin);
     }
   }
-  if (desc.exit !== undefined) {
-    text += kv([
-      ["classname", "trigger_changelevel"],
-      ["map", desc.exit.map],
-      ["model", "*1"],
-    ]);
+  let model = 0;
+  for (const e of entities) {
+    const pairs = Object.entries(e.keys);
+    if (e.mins !== undefined) pairs.push(["model", "*" + ++model]);
+    text += kv(pairs);
   }
   return text;
 }
 
 /**
- * desc: a checked description (Room_Parse). Returns the BSP29 file's bytes.
+ * desc: a checked description (Room_Parse). extra: more entities, for tests,
+ * each { keys, mins, maxs }, with mins and maxs for a brush model of that box.
+ * Returns the BSP29 file's bytes.
  */
-export function Room_Build(desc) {
+export function Room_Build(desc, extra = []) {
+  const entities = desc.exit === undefined ? extra : [{
+    keys: { classname: "trigger_changelevel", map: desc.exit.map },
+    mins: desc.exit.mins,
+    maxs: desc.exit.maxs,
+  }, ...extra];
   const size = desc.size;
   const zero = [0, 0, 0];
   const planes = new Planes();
@@ -445,7 +452,7 @@ export function Room_Build(desc) {
     ofs += m.length;
   }
 
-  // Hull 0: the nodes. The world's chain first, then the exit's.
+  // Hull 0: the nodes. The world's chain first, then the boxes'.
   const room = boxPlanes(zero, size, true, null);
   const nodes = chain(
     planes,
@@ -462,7 +469,7 @@ export function Room_Build(desc) {
     numfaces: nodeFaces[n][1],
   }));
 
-  // Hulls 1 and 2: a chain of six clipnodes each, the world's, then the exit's
+  // Hulls 1 and 2: a chain of six clipnodes each, the world's, then the boxes'
   const clipnodes = [];
   const addHull = (box, room, hull) => {
     const first = clipnodes.length;
@@ -494,8 +501,9 @@ export function Room_Build(desc) {
   }];
   models[0].headnode[2] = addHull(world, true, ROOM_HULLS[2]);
 
-  if (desc.exit !== undefined) {
-    const box = [desc.exit.mins, desc.exit.maxs];
+  for (const { mins, maxs } of entities) {
+    if (mins === undefined) continue;
+    const box = [mins, maxs];
     const firstnode = nodes.length;
     for (
       const [planenum, front, back] of chain(
@@ -509,15 +517,15 @@ export function Room_Build(desc) {
       nodes.push({
         planenum: planenum,
         children: [front, back],
-        mins: desc.exit.mins,
-        maxs: desc.exit.maxs,
+        mins: mins,
+        maxs: maxs,
         firstface: 0,
         numfaces: 0,
       });
     }
     models.push({
-      mins: desc.exit.mins,
-      maxs: desc.exit.maxs,
+      mins: mins,
+      maxs: maxs,
       origin: zero,
       headnode: [
         firstnode,
@@ -567,7 +575,7 @@ export function Room_Build(desc) {
     clipnodes: clipnodes,
     visleafs: 1,
     lighting: lighting,
-    entities: entityText(desc),
+    entities: entityText(desc, entities),
     models: models,
   });
 }
