@@ -8,6 +8,7 @@
 void() RunEnter;
 void() RunLeave;
 void() RunFrame;
+void() ResultsFrame;
 void() Respawn;
 float results_at; // the results have been up since this time, or 0
 
@@ -210,7 +211,11 @@ void() tdeath_touch =
 	if (spot == world)
 		spot = ClearSpot(STR_COOP);
 	if (spot != world)
+	{
 		SpawnPlayer(spot);
+		self.run_moved = TRUE;
+		self.run_ready = time;
+	}
 	self = trigger;
 };
 
@@ -315,7 +320,10 @@ one, so holding it doesn't bounce (id's PlayerJump, without water).
 void() PlayerPreThink =
 {
 	if (results_at)
+	{
+		ResultsFrame();
 		return;
+	}
 	RunFrame();
 	if (self.button2)
 	{

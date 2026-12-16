@@ -214,7 +214,7 @@
 	message(string) : "Text for the player"
 ]
 
-@SolidClass base(Targetname) = trigger_timer : "Start area: a player's clock starts when they leave it. Without one it starts when they enter the map" []
+@SolidClass base(Targetname) = trigger_timer : "Start area, around every spawn point: a player's clock starts when they leave it. Without one it starts when they enter the map" []
 
 @SolidClass base(Targetname, Fires) = trigger_finish : "Finish line: stops the player's clock. When everyone has finished, or the wait is over, all see the results"
 [

@@ -77,19 +77,23 @@ for one player or a room of them, and needs no QuakeC.
 | --- | --- |
 | `trigger_checkpoint` | a player who touches it comes back there after a fall, until they touch another |
 | `trigger_respawn` | sends whoever touches it back to their checkpoint, or to the start. Put it under pits and in lava. The `kill` command does the same |
-| `trigger_timer` | the start area. Each player's clock starts when they leave it, and one who walks back in begins again |
+| `trigger_timer` | the start area. Each player's clock starts when they leave it, and one who comes back to it begins again, with their own coins (spawnflag 1) back in place. Make it cover every spawn point |
 | `trigger_finish` | stops the player's clock and fires its `target` |
 | `item_pickup` | a coin. Spawnflag 1 gives every player one of their own |
 | `info_intermission` | where the results are seen from |
 
+- Give the map an `info_player_start`, and an `info_player_coop` and an
+  `info_player_deathmatch` for each player you expect, 96 units apart. Rooms start in
+  Deathmatch unless the host changes it. With too few, players get stuck in each other.
 - The clock and the coins show under the health, only in a map that has them. A fall
-  doesn't stop the clock.
+  doesn't stop the clock, but one before the first checkpoint leads to the start area.
 - After the first player finishes, the others have 30 seconds (`wait`, or -1 for no
   limit). Then, or once everyone has finished, all see the times, fastest first. Jump
   or fire goes on to `map` after 3 seconds; by itself it goes on after 20.
 - Put a `trigger_checkpoint` where several players have room to stand, about 160
   units across, or make it a `target`. Those who come back together then stand side by
-  side. Where there isn't room, the one standing there is sent to a spawn point.
+  side, clear of any `trigger_respawn`. Where there isn't room, the one standing there
+  is sent to a spawn point, with their clock and their checkpoint.
 - Several coins with the same `target` fire it when the last is taken: a door that
   opens once all are found. With spawnflag 1 it is fired for each player who has them
   all.

@@ -84,12 +84,14 @@ checkpoints and a finish") says how a map uses them.
 
 - A player comes back at a checkpoint, or within 96 units of it when others stand
   there: `walkmove` with no distance says whether there is room and a floor. With no
-  room, `spawn_tdeath` moves whoever is in the way, as at a teleporter.
+  room, `spawn_tdeath` moves whoever is in the way, as at a teleporter, and
+  `run_moved` keeps a `trigger_timer` there from ending their run.
 - The HUD's program gets its numbers as custom stats (`clientstat`, `globalstat`, 32
   to 55; the list is at the top of the file). Only a map with a clock or a pickup sends
   them. A game of your own can use the others.
 - The results are Quake's intermission (`svc_intermission`), and `results_at` is set
-  while they are up. Someone who joins then sees them too.
+  while they are up. Each player is told from their `PlayerPreThink`, since the engine
+  drops what `PutClientInServer` writes to one who joins.
 
 ## Changing the QuakeC
 

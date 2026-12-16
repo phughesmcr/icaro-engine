@@ -84,6 +84,29 @@ float(vector org) StandAt =
 	return FALSE;
 };
 
+// do the two meet, as the engine asks before a touch?
+float(entity a, entity b) Meet =
+{
+	return a.absmin_x <= b.absmax_x && a.absmax_x >= b.absmin_x
+		&& a.absmin_y <= b.absmax_y && a.absmax_y >= b.absmin_y
+		&& a.absmin_z <= b.absmax_z && a.absmax_z >= b.absmin_z;
+};
+
+// does self meet a trigger_respawn, or another player?
+float(string kind) Reaches =
+{
+	local entity thing;
+
+	thing = find(world, classname, kind);
+	while (thing != world)
+	{
+		if (thing != self && Meet(self, thing))
+			return TRUE;
+		thing = find(thing, classname, kind);
+	}
+	return FALSE;
+};
+
 /*
 StandNear: moves self to org, or near it when somebody is standing there: two
 players who fall together come back side by side. FALSE leaves self at org.
@@ -95,6 +118,11 @@ float(vector org) StandNear =
 
 	if (StandAt(org))
 		return TRUE;
+	// walkmove also fails where a corner has no floor: a post to stand on
+	setorigin(self, org);
+	if (!Reaches(STR_PLAYER))
+		if (droptofloor())
+			return TRUE;
 	for (i = 0; i < 16; i++)
 	{
 		// eight ways round, then eight further out
@@ -108,7 +136,8 @@ float(vector org) StandNear =
 		// in QuakeC, && works out both its sides
 		if (trace_fraction == 1)
 			if (StandAt(spot))
-				return TRUE;
+				if (!Reaches("trigger_respawn"))
+					return TRUE;
 	}
 	setorigin(self, org);
 	return FALSE;
@@ -116,8 +145,9 @@ float(vector org) StandNear =
 
 /*
 Respawn: self goes back to their last checkpoint, or to a spawn point. The clock
-goes on: a fall costs time. Where a checkpoint is too crowded to stand near,
-whoever is on it is moved to a spawn point, as at a teleporter's destination.
+goes on, so a fall costs time, unless that spawn point is in a trigger_timer.
+Where a checkpoint is too crowded to stand near, whoever is on it is moved to a
+spawn point, as at a teleporter's destination, and their run goes on.
 */
 void() Respawn =
 {
@@ -168,6 +198,8 @@ void() MakeMark =
 			dprint("\n");
 		}
 	}
+	// the size of the trigger, for checkpoint_touch
+	setsize(mark, self.absmin - mark.origin, self.absmax - mark.origin);
 	setorigin(mark, mark.origin);
 	self.enemy = mark;
 };
@@ -180,6 +212,10 @@ void() checkpoint_touch =
 		MakeMark();
 	if (other.checkpoint == self.enemy)
 		return;
+	// in two at once: the first one, until they leave it
+	if (other.checkpoint != world)
+		if (Meet(other, other.checkpoint))
+			return;
 
 	other.checkpoint = self.enemy;
 	centerprint(other, self.message);
@@ -236,17 +272,26 @@ void() RunClock =
 	run_timed = TRUE;
 };
 
+void(entity player) ReturnPickups;
+
 /*
 trigger_timer: the start area. A player in it has their clock at 0, and one who
-walks back in begins again, from the start.
+comes back to it begins again, from the start. Not one who was moved there to
+make room for somebody (tdeath_touch), until they have left it.
 */
 void() timer_touch =
 {
 	if (other.classname != STR_PLAYER || other.run_state == RUN_DONE)
 		return;
 
+	if (other.run_moved)
+	{
+		other.run_ready = time;
+		return;
+	}
 	if (other.run_state != RUN_WAITING)
 	{
+		ReturnPickups(other);
 		other.run_state = RUN_WAITING;
 		other.run_clock = 0;
 		other.checkpoint = world;
@@ -272,6 +317,8 @@ void() RunFrame =
 		self.run_state = RUN_GOING;
 		self.run_clock = self.run_ready;
 	}
+	if (self.run_moved && time > self.run_ready + 0.1)
+		self.run_moved = FALSE;
 };
 
 /*
@@ -281,8 +328,8 @@ map with none each player sees them from where they are.
 void() info_intermission = {};
 
 /*
-WatchResults: self, a player, stops and is no longer seen. Once they are sent
-SVC_INTERMISSION, their HUD draws the results.
+WatchResults: self, a player, stops and is no longer seen. ResultsFrame then has
+their HUD draw the results.
 */
 void() WatchResults =
 {
@@ -309,6 +356,19 @@ void() WatchResults =
 	setorigin(self, self.origin);
 };
 
+/*
+ResultsFrame: self would be about to move. SVC_INTERMISSION is sent from here,
+since the engine drops what PutClientInServer writes to a player who joins.
+*/
+void() ResultsFrame =
+{
+	if (self.run_told)
+		return;
+	self.run_told = TRUE;
+	msg_entity = self;
+	WriteByte(MSG_ONE, SVC_INTERMISSION);
+};
+
 void() ShowResults =
 {
 	local entity controller;
@@ -322,7 +382,6 @@ void() ShowResults =
 		self = find(self, classname, STR_PLAYER);
 	}
 	self = controller;
-	WriteByte(MSG_ALL, SVC_INTERMISSION);
 };
 
 /*
@@ -524,15 +583,42 @@ void() item_pickup =
 		self.customizeentityforclient = pickup_shown;
 };
 
+// a killtarget is about to remove a pickup: nobody can have it any more
+void(entity pickup) UncountPickup =
+{
+	if (!pickup.taken)
+		pickups_all = pickups_all - pickup.count;
+};
+
+/*
+ReturnPickups: the player begins again, so what only they had taken is there for
+them once more.
+*/
+void(entity player) ReturnPickups =
+{
+	local entity pickup;
+	local float bit;
+
+	bit = PlayerBit(player);
+	pickup = find(world, classname, "item_pickup");
+	while (pickup != world)
+	{
+		if (pickup.taken & bit)
+		{
+			pickup.taken = pickup.taken - bit;
+			player.frags = player.frags - pickup.count;
+		}
+		pickup = find(pickup, classname, "item_pickup");
+	}
+};
+
 /*
 RunEnter: self, a player, has entered the level.
 */
 void() RunEnter =
 {
-	local entity pickup;
-	local float bit;
-
 	self.checkpoint = world;
+	self.run_moved = self.run_told = FALSE;
 	self.run_state = RUN_NONE;
 	self.run_clock = 0;
 	SetRunTime(self, 0);
@@ -542,21 +628,8 @@ void() RunEnter =
 		self.run_clock = time;
 	}
 
-	// what the last player in this slot took
-	bit = PlayerBit(self);
-	pickup = find(world, classname, "item_pickup");
-	while (pickup != world)
-	{
-		pickup.taken = pickup.taken - (pickup.taken & bit);
-		pickup = find(pickup, classname, "item_pickup");
-	}
-
 	if (results_at)
-	{
 		WatchResults();
-		msg_entity = self;
-		WriteByte(MSG_ONE, SVC_INTERMISSION);
-	}
 };
 
 /*
@@ -566,5 +639,6 @@ them, since they stop being a player.
 void() RunLeave =
 {
 	SetRunTime(self, 0);
+	ReturnPickups(self);
 	self.run_state = RUN_NONE;
 };

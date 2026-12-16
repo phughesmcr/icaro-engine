@@ -74,6 +74,7 @@ export function guestJoin(i: number): void {
   const globals = qcvm.prGlobalStruct!;
   guestRunQc(i, globals.ClientConnect);
   guestRunQc(i, globals.PutClientInServer);
+  client.message.cursize = 0; // as hostSpawnF, before it sends the level
   Object.assign(guests[i], {
     forward: 0,
     yaw: ent.v.angles[1],

@@ -66,6 +66,29 @@ const CHECKPOINTS = [
     mins: [680, 280, 40],
     maxs: [720, 320, 72],
   },
+  // lava beside a checkpoint: 48 units to the east, where a second player
+  // would come back first
+  brush("trigger_checkpoint", 300, 700),
+  brush("trigger_respawn", 380, 700, {}, 24),
+  // a post narrower than a player, with a ledge of the same height near it
+  {
+    keys: { classname: "func_wall" },
+    mins: [688, 688, 0],
+    maxs: [712, 712, 40],
+  },
+  {
+    keys: { classname: "func_wall" },
+    mins: [770, 660, 0],
+    maxs: [830, 740, 40],
+  },
+  {
+    keys: { classname: "trigger_checkpoint", message: "Post" },
+    mins: [688, 688, 40],
+    maxs: [712, 712, 72],
+  },
+  // two that a player can be in at once
+  brush("trigger_checkpoint", 500, 300, { message: "First" }),
+  brush("trigger_checkpoint", 540, 300, { message: "Second" }),
   // a brush that reaches into the floor, and one that hangs over it
   {
     keys: { classname: "trigger_checkpoint", message: "Low" },
@@ -105,12 +128,15 @@ const MAPS = {
     },
   ],
   pickups: [
-    pickup(300, 100, { target: "all" }),
+    pickup(300, 100, { target: "all", targetname: "first" }),
     pickup(400, 100, { target: "all", count: "5" }),
     lamp("all"),
     pickup(300, 300, { target: "each", spawnflags: "1" }),
     pickup(400, 300, { target: "each", spawnflags: "1" }),
     lamp("each"),
+    // a start area, and something that takes the first pickup away
+    brush("trigger_timer", 64, 64, {}, 40),
+    brush("trigger_once", 600, 600, { killtarget: "first" }),
   ],
 };
 
@@ -231,6 +257,38 @@ Deno.test("base runs: players who fall together come back side by side", () => {
   }
 });
 
+Deno.test("base runs: nobody comes back in what they fell into, or off the post they stood on", () => {
+  load("checkpoints", 2);
+  visit(0, 300, 700);
+  visit(1, 300, 700);
+  guestPlace(0, 300, 700, FLOOR);
+  guests[1].heard = "";
+  visit(1, 500, 100);
+  seconds(1);
+  assertEqual(guests[1].heard.split("Oops").length, 2, "one fall");
+  const [x, y] = origin(1);
+  assert(Math.hypot(x - 300, y - 700) < 97 && x < 340, `beside: ${x} ${y}`);
+
+  visit(0, 700, 700, 40 + FLOOR);
+  visit(0, 500, 100);
+  seconds(0.5);
+  const at = origin(0);
+  assertEqual([at[0], at[1]].join(), "700,700", "on the post");
+  assert(at[2] > 60, "and not under it");
+});
+
+Deno.test("base runs: a player in two checkpoints has the first until they leave it", () => {
+  load("checkpoints");
+  visit(0, 520, 300);
+  seconds(1);
+  const first = guests[0].heard.includes("First") ? "First" : "Second";
+  const other = first === "First" ? "Second" : "First";
+  assertEqual(guests[0].heard.split(first).length, 2, "told once");
+  assertEqual(guests[0].heard.includes(other), false, "of one");
+  visit(0, other === "First" ? 480 : 560, 300);
+  assert(guests[0].heard.includes(other), "then the other");
+});
+
 Deno.test("base runs: where there is no room beside a checkpoint, who stands on it makes way", () => {
   load("checkpoints", 2);
   visit(1, 700, 300, 40 + FLOOR);
@@ -241,6 +299,25 @@ Deno.test("base runs: where there is no room beside a checkpoint, who stands on 
   seconds(0.5);
   assertAt(1, [700, 300, 40 + FLOOR], "the one who fell");
   assertAt(0, START, "the one who stood there");
+});
+
+Deno.test("base runs: a player who has to make way keeps their run", () => {
+  load("course", 2);
+  for (const i of [1, 0]) {
+    visit(i, 700, 300, 40 + FLOOR);
+    if (i === 1) visit(1, 900, 900);
+  }
+  seconds(2);
+  const clock = player(0, "run_clock");
+  visit(1, 500, 100);
+  seconds(1);
+  assertAt(0, START, "who stood there");
+  assertEqual(player(0, "run_state"), 2, "still going");
+  assertEqual(player(0, "run_clock"), clock, "since the same time");
+  visit(0, 600, 600);
+  seconds(0.5);
+  visit(0, 64, 64);
+  assertEqual(player(0, "run_state"), 1, "walking back in begins again");
 });
 
 Deno.test("base runs: the clock starts on leaving the start area, and again after a return to it", () => {
@@ -344,6 +421,14 @@ Deno.test("base runs: a pickup is for the first who comes, and the last one fire
   );
 });
 
+Deno.test("base runs: a pickup that a killtarget removes is no longer counted", () => {
+  load("pickups");
+  visit(0, 600, 600);
+  assertEqual(global("pickups_all"), 7, "one less to collect");
+  visit(0, 400, 100);
+  assertEqual(named("all").v.frame, 1, "what is left is the last");
+});
+
 Deno.test("base runs: a pickup with spawnflag 1 is there for every player once", () => {
   load("pickups", 2);
   const ofs = edFindField("customizeentityforclient").ofs;
@@ -363,7 +448,12 @@ Deno.test("base runs: a pickup with spawnflag 1 is there for every player once",
   visit(0, 400, 300);
   assertEqual(named("each").v.frame, 1, "one player has");
 
+  visit(0, 64, 64);
+  assertEqual(guestEdict(0).v.frags, 0, "a new run starts with none");
+  assertEqual(seen(0), true, "and they are back");
+  visit(0, 300, 300);
   leave(0);
   guestJoin(0);
+  assertEqual(guestEdict(0).v.frags, 0, "with no score");
   assertEqual(seen(0), true, "there for the next player in the slot");
 });

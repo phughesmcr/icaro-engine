@@ -251,6 +251,8 @@ float tic; // the time this tic began
 .float run_state; // the player's clock: one of the RUN_ numbers,
 .float run_clock; // when it started, or the time it stopped at,
 .float run_ready; // and when they were last in the start area
+.float run_moved; // somebody who needed their place sent them to the start area
+.float run_told;  // their HUD has been told to draw the results
 .float taken; // the players who have this pickup, a bit for each slot
 .float() customizeentityforclient; // whether other, a player, is sent self
 
