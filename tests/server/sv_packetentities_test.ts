@@ -217,7 +217,7 @@ function withServer(fn) {
   }
 }
 
-Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client on overflow", () => {
+function checkDeltaInStep(size, peCursor) {
   withServer((baselines) => {
     const old = makePacket();
     fillPacket(old, range(100, 40), 1);
@@ -226,8 +226,8 @@ Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client on 
     const frames = [];
     for (let i = 0; i < 64; i++) frames.push({ entities: makePacket() });
     frames[5].entities = old;
-    const client = { deltaSequence: 5, outgoingSequence: 6, frames };
-    const msg = makeMsg(400);
+    const client = { deltaSequence: 5, outgoingSequence: 6, frames, peCursor };
+    const msg = makeMsg(size);
 
     svEmitPacketEntities(client, to, msg);
 
@@ -247,6 +247,11 @@ Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client on 
       );
     }
   });
+}
+
+Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client", () => {
+  checkDeltaInStep(400, 0); // overflows
+  checkDeltaInStep(4096, 95); // a sweep's next frame: defers new 90 to 94, sends new 95 to 99
 });
 
 // deltaSequence age check (QW SV_EmitPacketEntities)
