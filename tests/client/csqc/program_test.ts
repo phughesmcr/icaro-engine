@@ -194,6 +194,7 @@ import {
   drawGetVirtualHeight,
   drawGetVirtualWidth,
 } from "../../../src/ui/canvas.ts";
+import { d8to24table } from "../../../src/platform/vid_state.ts";
 import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import { inAttack } from "../../../src/client/input.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
@@ -3363,6 +3364,33 @@ function loadInit(calls) {
     f: (name, k = 0) => clQcvm.prGlobalsFloat[p.ofs[name] + k],
   });
 }
+
+Deno.test("csqc: a player's colour follows a change of the palette", () => {
+  const entry = 0x48; // of shirt colour 4
+  const saved = { scores: cl.scores, entry: d8to24table[entry] };
+  const topcolor = () => {
+    const word = loadInit([
+      ["getplayerkeyvalue", { f: 0 }, "topcolor_rgb"], // r0
+      ["stov", { prev: "s" }], // r1
+    ]);
+    try {
+      return [0, 1, 2].map((k) => word.f("r1", k)).join(" ");
+    } finally {
+      clShutdownCSProgs();
+    }
+  };
+  cl.scores = [{ name: "ann", frags: 0, colors: 0x4d, entertime: 0 }];
+  try {
+    d8to24table[entry] = 0xff0000ff;
+    assertEqual(topcolor(), "1 0 0", "red");
+    assertEqual(topcolor(), "1 0 0", "the same again");
+    d8to24table[entry] = 0xffff0000;
+    assertEqual(topcolor(), "0 0 1", "blue");
+  } finally {
+    cl.scores = saved.scores;
+    d8to24table[entry] = saved.entry;
+  }
+});
 
 Deno.test("csqc blobs: a key's bytes go to a pointer, its size comes without one, and setlocaluserinfoblob takes the same keys as setlocaluserinfo", () => {
   const saved = cvarVariableString("_cl_name");

@@ -874,12 +874,20 @@ function csqcFormatG(v: number): string {
   return String(Number(v.toPrecision(6)));
 }
 
+// csqcPaletteRGB's answers, and the palette entry each was made from
+const paletteText = new Array<string>(256).fill("");
+const paletteEntry = new Uint32Array(256);
+
 /** "r g b" in 0..1 of a palette colour */
 function csqcPaletteRGB(index: number): string {
   const c = d8to24table[index];
-  return csqcFormatG((c & 0xff) / 255) + " " +
-    csqcFormatG(((c >> 8) & 0xff) / 255) +
-    " " + csqcFormatG(((c >> 16) & 0xff) / 255);
+  if (paletteText[index] === "" || paletteEntry[index] !== c) {
+    paletteEntry[index] = c;
+    paletteText[index] = csqcFormatG((c & 0xff) / 255) + " " +
+      csqcFormatG(((c >> 8) & 0xff) / 255) +
+      " " + csqcFormatG(((c >> 16) & 0xff) / 255);
+  }
+  return paletteText[index];
 }
 
 /** pr_cmds.c PF_cl_playerkey_internal */
