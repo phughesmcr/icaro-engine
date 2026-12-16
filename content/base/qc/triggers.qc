@@ -11,12 +11,61 @@ void() info_player_coop = {};
 void() info_player_deathmatch = {};
 
 /*
-light: for the map compiler, which has already lit the map with it. The base
-has no switchable lights.
+light: for the map compiler, which has already lit the map with it. One with a
+targetname goes on or off each time it is fired: the light tool gave it, and
+every other light of that name, a style of their own from 32 up.
 */
+float LIGHT_START_OFF = 1;
+float LIGHT_SWITCHED = 32;
+
+void() light_show =
+{
+	if (self.spawnflags & LIGHT_START_OFF)
+		lightstyle(self.style, "a");
+	else
+		lightstyle(self.style, "m");
+};
+
+void() light_use =
+{
+	if (self.spawnflags & LIGHT_START_OFF)
+		self.spawnflags = self.spawnflags - LIGHT_START_OFF;
+	else
+		self.spawnflags = self.spawnflags + LIGHT_START_OFF;
+	light_show();
+};
+
 void() light =
 {
+	if (self.targetname == "" || self.style < LIGHT_SWITCHED)
+	{
+		remove(self);
+		return;
+	}
+	self.use = light_use;
+	light_show();
+};
+
+/*
+ambient_water1, ambient_wind2: the sound of that name in sound/ambience/, heard
+around the entity for the whole level. They are named as Quake names its
+ambient_ entities, whose own sounds the base doesn't have.
+*/
+void(string loop) SpawnAmbient =
+{
+	precache_sound(loop);
+	ambientsound(self.origin, loop, 0.5, ATTN_STATIC);
 	remove(self);
+};
+
+void() ambient_water1 =
+{
+	SpawnAmbient("ambience/water1.wav");
+};
+
+void() ambient_wind2 =
+{
+	SpawnAmbient("ambience/wind2.wav");
 };
 
 /*
@@ -124,6 +173,89 @@ void() trigger_once =
 {
 	self.wait = -1;
 	trigger_multiple();
+};
+
+/*
+trigger_relay: fires its targets when it is fired. Its own "delay", "message"
+and "killtarget" are why a map has one.
+*/
+void() relay_use =
+{
+	// relays that fire each other stop here, as triggers do
+	if (self.state)
+		return;
+	self.state = TRUE;
+	FireTargets();
+	self.state = FALSE;
+};
+
+void() trigger_relay =
+{
+	self.use = relay_use;
+};
+
+/*
+trigger_counter: fires its targets when it has been fired "count" times, once,
+and tells the player who fired it how many are left.
+*/
+float COUNTER_NOMESSAGE = 1;
+
+void() counter_use =
+{
+	local float telling;
+
+	telling = activator.classname == STR_PLAYER
+		&& !(self.spawnflags & COUNTER_NOMESSAGE);
+	self.count = self.count - 1;
+	if (self.count > 0)
+	{
+		if (telling)
+			centerprint2(activator, ftos(self.count), " to go");
+		return;
+	}
+	if (telling && self.message == "")
+		centerprint(activator, "That was the last one");
+	SetOff(activator);
+};
+
+void() trigger_counter =
+{
+	if (!self.count)
+		self.count = 2;
+	self.wait = -1;
+	self.use = counter_use;
+};
+
+/*
+trigger_push: throws the player who touches it along "angle", at ten times its
+"speed" in units a second, for as long as they are in it: wind, or a jump pad.
+*/
+float PUSH_ONCE = 1;
+
+void() push_touch =
+{
+	if (other.classname != STR_PLAYER)
+		return;
+
+	other.velocity = self.movedir * (self.speed * 10);
+	other.flags = other.flags - (other.flags & FL_ONGROUND);
+	if (self.spawnflags & PUSH_ONCE)
+	{
+		// not removed yet: the engine is in the middle of its touch
+		self.touch = SUB_Null;
+		self.think = SUB_Remove;
+		self.nextthink = time + 0.1;
+	}
+};
+
+void() trigger_push =
+{
+	// first, so that an angle of 0 is east here, not none
+	SetMoveDir();
+	InitTrigger();
+	if (!self.speed)
+		self.speed = 1000;
+	self.touch = push_touch;
 };
 
 /*

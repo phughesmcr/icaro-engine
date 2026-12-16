@@ -2,7 +2,7 @@
 // needs several who walk: each is spawned as hostSpawnF does, and its moves run
 // as a client's that arrive in time do (svRunCmd, so by pmove). svPhysics runs
 // the rest of the frame, so no message is sent; what the game prints to a
-// player is kept as text in `heard`.
+// player is kept as text in `heard`, and the sounds it plays in `guestDatagrams`.
 
 import { prEdictToProg } from "../../src/vm/progs.ts";
 import { edNewString } from "../../src/vm/edict.ts";
@@ -13,12 +13,35 @@ import { svLinkEdict } from "../../src/sim/world.ts";
 import { svPhysics } from "../../src/server/physics.ts";
 import { svRunCmd } from "../../src/server/player.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
+import { svc_sound } from "../../src/net/protocol/protocol_defs.ts";
 
 /** What each player's keyboard and mouse are doing, and what it was told */
 export const guests = Array.from(
   { length: 16 },
   () => ({ forward: 0, yaw: 0, heard: "" }),
 );
+
+/** The bytes of every datagram since a test emptied it */
+export const guestDatagrams: number[] = [];
+
+/** How often an edict has played a sound at full volume, in guestDatagrams */
+export function guestSoundCount(
+  edict: number,
+  channel: number,
+  name: string,
+): number {
+  const entity = (edict << 3) | channel;
+  const sound = [
+    svc_sound,
+    0,
+    entity & 255,
+    entity >> 8,
+    sv.soundPrecache.indexOf(name),
+  ];
+  return guestDatagrams.filter((_, i) =>
+    sound.every((byte, j) => guestDatagrams[i + j] === byte)
+  ).length;
+}
 
 export function guestEdict(i: number) {
   return svs.clients[i].edict!;
@@ -65,6 +88,9 @@ function discardMessages(): void {
     }
     message.cursize = 0;
   }
+  guestDatagrams.push(
+    ...sv.datagram.data.subarray(0, sv.datagram.cursize),
+  );
   sv.datagram.cursize = 0;
   sv.reliableDatagram.cursize = 0;
 }

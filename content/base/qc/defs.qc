@@ -158,6 +158,7 @@ float TE_TELEPORT = 11;
 
 float CHAN_VOICE = 2;
 float ATTN_NORM = 1;
+float ATTN_STATIC = 3; // for ambientsound: fades out nearby
 
 // the player's hull, view height and jump speed
 vector VEC_HULL_MIN = '-16 -16 -24';
@@ -188,14 +189,18 @@ void(string s) precache_model = #20;
 entity(vector org, float rad) findradius = #22;
 void(string s) bprint = #23;
 void(string s) dprint = #25;
+string(float f) ftos = #26;
 float() droptofloor = #34;
 float(float v) rint = #36;
 void(float style, string value) lightstyle = #35;
 float(float v) fabs = #43;
 void(float to, float f) WriteByte = #52;
 void(float to, float f) WriteCoord = #56;
+void(entity e) makestatic = #69;
 void(string s) changelevel = #70;
 void(entity client, string s) centerprint = #73;
+void(entity client, string s, string more) centerprint2 = #73;
+void(vector org, string samp, float vol, float atten) ambientsound = #74;
 void(entity e) setspawnparms = #78;
 
 //
@@ -210,6 +215,8 @@ void(entity e) setspawnparms = #78;
 .float speed;
 .float lip;
 .float height;
+.float count;
+.float style;
 
 // movers (movers.qc)
 .vector pos1, pos2; // where it rests, and where it goes

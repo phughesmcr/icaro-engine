@@ -1,0 +1,31 @@
+{
+  "duration": 1.4,
+  "peak": 0.6,
+  "layers": [
+    {
+      "wave": "noise",
+      "lowpass": 420,
+      "highpass": 50,
+      "seed": 31,
+      "env": [[0, 0], [0.08, 1], [0.55, 0.7], [1, 0]],
+      "tremolo": { "rate": 11, "depth": 0.45 }
+    },
+    {
+      "wave": "triangle",
+      "freq": [52, 74],
+      "sweep": "fast",
+      "gain": 0.6,
+      "env": [[0, 0], [0.1, 1], [0.6, 0.6], [1, 0]],
+      "vibrato": { "rate": 11, "depth": 3 }
+    },
+    {
+      "wave": "noise",
+      "length": 0.05,
+      "gain": 0.5,
+      "lowpass": 1400,
+      "seed": 32,
+      "env": [[0, 1], [1, 0]],
+      "curve": 2
+    }
+  ]
+}

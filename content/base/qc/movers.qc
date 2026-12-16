@@ -2,10 +2,13 @@
 // Icaro).
 //
 // They take the keys and spawnflags of Quake's entities of the same names. The
-// base has no damage, no keys to find and no sounds for them, so "health",
-// "dmg", "sounds" and the gold and silver key flags do nothing: what would be
-// shot is touched, a key door opens to anyone, and a mover that meets a player
-// turns back without hurting them.
+// base has no damage and no keys to find, so "health", "dmg" and the gold and
+// silver key flags do nothing: what would be shot is touched, a key door opens
+// to anyone, and a mover that meets a player turns back, or waits, without
+// hurting them.
+//
+// There is one set of sounds, whatever number "sounds" has. As in Quake, a door
+// or train without that key is silent, and a lift or button never is.
 
 // .state: where a mover is between pos1, its rest, and pos2
 float AT_REST = 0;
@@ -230,6 +233,8 @@ void() func_door =
 	self.touch = door_touch;
 	self.use = door_use;
 	self.blocked = door_blocked;
+	if (self.sounds)
+		MoverSounds();
 
 	if (!self.speed)
 		self.speed = 100;
@@ -288,6 +293,7 @@ void(entity presser) PressButton =
 		return;
 	self.enemy = presser;
 	self.state = GOING;
+	sound(self, CHAN_VOICE, "movers/button.wav", 1, ATTN_NORM);
 	MoveTo(self.pos2, self.speed, button_pressed);
 };
 
@@ -308,6 +314,7 @@ void() func_button =
 	InitMover();
 	self.touch = button_touch;
 	self.use = button_use;
+	precache_sound("movers/button.wav");
 
 	if (!self.speed)
 		self.speed = 40;
@@ -420,6 +427,7 @@ void() func_plat =
 	self.angles = '0 0 0';
 	InitMover();
 	self.blocked = plat_blocked;
+	MoverSounds();
 
 	if (!self.speed)
 		self.speed = 150;
@@ -454,4 +462,110 @@ void() func_wall =
 	self.angles = '0 0 0';
 	InitMover();
 	self.use = wall_use;
+};
+
+/*
+func_illusionary: a brush that is only seen, and is walked through. It becomes
+part of the level, so nothing can fire or remove it.
+*/
+void() func_illusionary =
+{
+	self.angles = '0 0 0';
+	setmodel(self, self.model);
+	makestatic(self);
+};
+
+/*
+path_corner: a stop of a func_train, whose "target" is the next one. The train
+reads its keys; it needs no code of its own.
+*/
+void() path_corner = {};
+
+/*
+func_train: a brush that goes from one path_corner to the next, starting at the
+one its "target" names, with its lowest corner on theirs. It stays for a
+path_corner's "wait", for good if that is -1. With a targetname it waits to be
+fired. It has no blocked function: the engine holds it until the player in its
+way has moved.
+
+It looks a corner up when it needs it, since a killtarget can remove one.
+*/
+void() train_next;
+
+void() train_arrived =
+{
+	if (self.wait < 0)
+		return;
+	if (self.wait == 0)
+	{
+		train_next();
+		return;
+	}
+	self.think = train_next;
+	self.nextthink = self.ltime + self.wait;
+};
+
+void() train_next =
+{
+	local entity corner;
+
+	// the path ends here
+	if (self.target == "")
+		return;
+	corner = find(world, targetname, self.target);
+	if (corner == world)
+		return;
+	self.target = corner.target;
+	self.wait = corner.wait;
+	MoveTo(corner.origin - self.mins, self.speed, train_arrived);
+};
+
+void() train_use =
+{
+	if (self.state != AT_REST)
+		return;
+	self.state = GOING;
+	train_next();
+};
+
+// once every path_corner has spawned
+void() train_place =
+{
+	local entity corner;
+
+	corner = find(world, targetname, self.target);
+	if (corner == world)
+	{
+		dprint("func_train: no path_corner called ");
+		dprint(self.target);
+		dprint("\n");
+		return;
+	}
+	self.target = corner.target;
+	setorigin(self, corner.origin - self.mins);
+	self.state = AT_REST;
+	if (self.targetname == "")
+		train_use();
+};
+
+void() func_train =
+{
+	if (self.target == "")
+	{
+		objerror("func_train has no target");
+		return;
+	}
+
+	self.angles = '0 0 0';
+	InitMover();
+	self.use = train_use;
+	if (self.sounds)
+		MoverSounds();
+	if (!self.speed)
+		self.speed = 100;
+
+	// not to be fired before it is in its place
+	self.state = GOING;
+	self.think = train_place;
+	self.nextthink = self.ltime + 0.1;
 };

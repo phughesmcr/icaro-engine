@@ -6,11 +6,11 @@ import { Synth_Render } from "./synth.js";
 import { Wav_Write } from "../../../tools/formats/wav.js";
 
 /**
- * The sounds the engine and the Quake game module name outside the game's own
- * progs (docs/base-content.md, tiers 1 to 3), as they are in the pak: the
+ * The sounds of the pak. The engine and the Quake game module name these
+ * outside the game's own progs (docs/base-content.md, tiers 1 to 3): the
  * console's chat sound (`console.ts`), the two ambient loops (`sInit`), the
  * menu sounds (`menu.ts`) and the temporary entities' (`clInitTEnts`).
- * Anything the progs precache is the progs' to bring (step 6).
+ * The base's own progs (content/base/qc/) play those in movers/.
  */
 export const BASE_SOUND_NAMES = [
   "sound/ambience/water1.wav",
@@ -20,6 +20,9 @@ export const BASE_SOUND_NAMES = [
   "sound/misc/menu2.wav",
   "sound/misc/menu3.wav",
   "sound/misc/talk.wav",
+  "sound/movers/button.wav",
+  "sound/movers/move.wav",
+  "sound/movers/stop.wav",
   "sound/weapons/r_exp3.wav",
   "sound/weapons/ric1.wav",
   "sound/weapons/ric2.wav",

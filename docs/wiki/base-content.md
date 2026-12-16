@@ -11,7 +11,7 @@ starts at once. The base is a floor, not a game: no weapons and no monsters.
 It comes as two paks, both built from sources in this repository:
 
 - the **base pak** (`icaro/id1/pak0.pak`) is what a first visit plays. It may be at most
-  2 MiB, and was 872 KB on 16 December 2026;
+  2 MiB, and was 898 KB on 16 December 2026;
 - the **engine pak** (`icaro/engine.pak`) has what Icaro's own menus need and Quake's data lacks,
   today one picture, and is there under every game.
 
@@ -45,7 +45,7 @@ nobody needs a compiler to build or test. After changing the QuakeC, run
 | Console, menus, sounds and QuakeC | done | standard Quake's pictures, not the mission packs' |
 | A HUD drawn by client QuakeC, along the top of the screen | done | health, the list of players, and titles for the end of a level; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
 | Two rooms, `start` and `next` | done | flat boxes, joined by a level change |
-| Doors, buttons, lifts, triggers and teleporters for maps made for the base | done | Quake's names and keys, and how they differ: [README](../../content/base/qc/README.md#the-map-entities). Not tried with two players in a browser (unchecked) |
+| Doors, buttons, lifts, trains, triggers, teleporters, switchable and animated lights, and their sounds, for maps made for the base | done | Quake's names and keys, and how they differ: [README](../../content/base/qc/README.md#the-map-entities). Not tried with two players in a browser (unchecked) |
 | What a first visit plays, also offline | done | |
 | The engine pak, under every game | done | |
 | The tests that don't need Quake's gameplay run on it | done | the others need LibreQuake |
@@ -56,12 +56,13 @@ nobody needs a compiler to build or test. After changing the QuakeC, run
 - Planned: steps, ledges and slopes in the rooms.
 - Not decided: running the benchmarks of 2D drawing on the base. It would change their
   numbers.
+- Not decided: checkpoints and goals for a map, which Quake has no entities for.
 
 ## Open issues
 
-- Doors, lifts and triggers make no sound, nothing needs a key or can be shot, and
-  Quake's other map entities, such as `func_train` and `trigger_relay`, are missing. A
-  Quake map that uses those loses them here.
+- Nothing needs a key, hurts or can be shot, and Quake's entities for that are missing,
+  as are its secrets, torches and most `ambient_` sounds. A Quake map that uses those
+  loses them here.
 - The base has no sounds for hitting water or landing hard. Its levels change at once, so
   nobody sees the end-of-level titles that its HUD can draw.
 

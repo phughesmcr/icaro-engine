@@ -1,5 +1,5 @@
-// The base's sounds (docs/base-content.md, step 4): every sound the engine and
-// the Quake game module name outside the game's own progs is in the pak, the
+// The base's sounds (docs/base-content.md, step 4): every sound the engine, the
+// Quake game module and the base's own progs name is in the pak, the
 // engine's own getWavInfo reads each clip (rate, width, loop points), the
 // ambient loops join at their seam, and the synthesiser is deterministic.
 
@@ -30,10 +30,11 @@ function packFile(name) {
 /** The loops: the sounds the engine plays as ambience (sInit) */
 const LOOPS = ["sound/ambience/water1.wav", "sound/ambience/wind2.wav"];
 
-Deno.test("base sounds: every sound the engine names is in the pak", async () => {
+Deno.test("base sounds: every sound the engine or the progs name is in the pak", async () => {
   // The names come from the engine's own sources, so a sound added there
   // without one here fails: buffer.ts (chat), output.ts (ambience),
-  // the menu files (menu sounds) and temp_entities.ts (temporary entities)
+  // the menu files (menu sounds), temp_entities.ts (temporary entities) and
+  // the base's QuakeC (map entities)
   const found = new Set();
   for (
     const file of [
@@ -56,6 +57,10 @@ Deno.test("base sounds: every sound the engine names is in the pak", async () =>
       "src/ui/menu/setup.ts",
       "src/ui/menu/touch.ts",
       "src/games/shared/temp_entities.ts",
+      "content/base/qc/movers.qc",
+      "content/base/qc/targets.qc",
+      "content/base/qc/triggers.qc",
+      "content/base/qc/world.qc",
     ]
   ) {
     const text = await Deno.readTextFile(
@@ -68,16 +73,11 @@ Deno.test("base sounds: every sound the engine names is in the pak", async () =>
   assertEqual(
     [...found].sort().join(),
     [...BASE_SOUND_NAMES].sort().join(),
-    "the sounds the engine names",
+    "the sounds they name",
   );
   for (const name of found) {
     assertEqual(packFile(name).length > 44, true, name + " has samples");
   }
-  assertEqual(
-    BASE_SOUND_NAMES.length,
-    13,
-    "tiers 1 to 3 name 13 sounds outside the progs",
-  );
 });
 
 Deno.test("base sounds: GetWavinfo reads every clip, and the loops loop", () => {
@@ -173,7 +173,7 @@ Deno.test("base sounds: a loop's end joins its start like the rest of the clip",
 Deno.test("base sounds: the sounds are small", () => {
   let total = 0;
   for (const name of BASE_SOUND_NAMES) total += packFile(name).length;
-  assertEqual(total < 80 * 1024, true, "the sounds total " + total + " bytes");
+  assertEqual(total < 96 * 1024, true, "the sounds total " + total + " bytes");
 });
 
 Deno.test("base sounds: building twice gives the same bytes", () => {
@@ -193,7 +193,8 @@ Deno.test("base sounds: building twice gives the same bytes", () => {
   assertEqual(
     Object.keys(files).join(),
     "ambience_water1.wav,ambience_wind2.wav,hknight_hit.wav,misc_menu1.wav," +
-      "misc_menu2.wav,misc_menu3.wav,misc_talk.wav,weapons_r_exp3.wav," +
+      "misc_menu2.wav,misc_menu3.wav,misc_talk.wav,movers_button.wav," +
+      "movers_move.wav,movers_stop.wav,weapons_r_exp3.wav," +
       "weapons_ric1.wav,weapons_ric2.wav,weapons_ric3.wav,weapons_tink1.wav," +
       "wizard_hit.wav",
     "base-render's sound files",

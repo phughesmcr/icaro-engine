@@ -38,8 +38,17 @@
 @PointClass base(PlayerStart) = info_player_coop : "Start for another player in a cooperative game" []
 @PointClass base(PlayerStart) = info_player_deathmatch : "Start in a deathmatch" []
 
-@PointClass size(-8 -8 -8, 8 8 8) color(255 255 64) = light : "Light"
+@BaseClass = Targetname
 [
+	targetname(target_source) : "Name that others fire"
+]
+
+@PointClass base(Targetname) size(-8 -8 -8, 8 8 8) color(255 255 64) = light : "Light. With a targetname it goes on or off when fired"
+[
+	spawnflags(flags) =
+	[
+		1 : "Start off (needs a targetname)" : 0
+	]
 	light(integer) : "Brightness" : 300
 	_color(color255) : "Colour"
 	wait(string) : "Falloff: above 1 fades sooner, below 1 later" : "1"
@@ -50,16 +59,29 @@
 		2 : "1/x2"
 		3 : "None"
 	]
+	style(choices) : "How it flickers (not with a targetname)" : 0 =
+	[
+		0 : "Steady"
+		1 : "Flicker"
+		2 : "Slow, strong pulse"
+		3 : "Candle"
+		4 : "Fast strobe"
+		5 : "Gentle pulse"
+		6 : "Flicker, another"
+		7 : "Candle, another"
+		8 : "Candle, a third"
+		9 : "Slow strobe"
+		10 : "Failing fluorescent tube"
+		11 : "Slow pulse that stays lit"
+	]
 ]
+
+@PointClass size(-8 -8 -8, 8 8 8) color(128 192 255) = ambient_water1 : "Sound of running water, nearby" []
+@PointClass size(-8 -8 -8, 8 8 8) color(128 192 255) = ambient_wind2 : "Sound of wind, nearby" []
 
 @SolidClass = trigger_changelevel : "Takes the player who touches it to another map"
 [
 	map(string) : "Map to load, without maps/ or .bsp"
-]
-
-@BaseClass = Targetname
-[
-	targetname(target_source) : "Name that others fire"
 ]
 
 // what an entity does when it is set off
@@ -84,6 +106,11 @@
 	speed(integer) : "Speed" : 100
 	wait(string) : "Seconds open, -1 for good" : "3"
 	lip(integer) : "Units still showing when open" : 8
+	sounds(choices) : "Sound" : 0 =
+	[
+		0 : "None"
+		1 : "Machinery"
+	]
 ]
 
 @SolidClass base(Targetname, Fires) = func_button : "Button: a player's touch presses it"
@@ -106,6 +133,25 @@
 
 @SolidClass base(Targetname) = func_wall : "Wall that can be removed with a killtarget, or fired to swap its texture" []
 
+@SolidClass = func_illusionary : "Wall that is only seen: players walk through it" []
+
+@SolidClass base(Targetname) = func_train : "Platform that goes from one path_corner to the next. With a targetname it waits to be fired"
+[
+	target(target_destination) : "First path_corner: the brush's lowest corner starts there"
+	speed(integer) : "Speed" : 100
+	sounds(choices) : "Sound" : 0 =
+	[
+		0 : "None"
+		1 : "Machinery"
+	]
+]
+
+@PointClass base(Targetname) size(-8 -8 -8, 8 8 8) color(255 128 0) = path_corner : "Stop of a func_train, whose lowest corner goes here"
+[
+	target(target_destination) : "Next path_corner; the train stops here without one"
+	wait(string) : "Seconds the train stays, -1 for good" : "0"
+]
+
 @SolidClass base(Targetname, Fires) = trigger_once : "Fires when a player touches it, once"
 [
 	spawnflags(flags) =
@@ -123,6 +169,27 @@
 	]
 	angle(integer) : "Direction the player has to face (360 for east)"
 	wait(string) : "Seconds before it fires again, -1 for once" : "0.2"
+]
+
+@PointClass base(Targetname, Fires) size(-8 -8 -8, 8 8 8) color(192 64 192) = trigger_relay : "Fires its targets when it is fired" []
+
+@SolidClass base(Targetname, Fires) = trigger_counter : "Fires its targets, once, when it has been fired a number of times"
+[
+	spawnflags(flags) =
+	[
+		1 : "Don't tell the player how many are left" : 0
+	]
+	count(integer) : "How many times" : 2
+]
+
+@SolidClass = trigger_push : "Throws the player who touches it: wind, or a jump pad"
+[
+	spawnflags(flags) =
+	[
+		1 : "Once" : 0
+	]
+	angle(integer) : "Direction: -1 up, -2 down" : 0
+	speed(integer) : "Speed, in tens of units a second. 50 up throws a player about 150 units high" : 1000
 ]
 
 @SolidClass base(Targetname, Fires) = trigger_teleport : "Takes the player who touches it to its target. With a targetname, only at the moment it is fired"
