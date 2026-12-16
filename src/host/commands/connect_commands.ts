@@ -90,7 +90,7 @@ export function hostConnectF() {
     return;
   }
 
-  // clEstablishConnection is async (WebTransport handshake), so the loading
+  // clEstablishConnection is async (the transport's handshake), so the loading
   // plaque of C's Host_Reconnect_f goes up when it settles, and only if it
   // connected: in C a failed connect is a Host_Error, which never returns here.
   // Its other half, clearing the signons, is not repeated: the connection has

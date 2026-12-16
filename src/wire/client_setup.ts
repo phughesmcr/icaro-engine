@@ -21,14 +21,11 @@ import { keySetExternals } from "../console/keys/keys.ts";
 import { conSetExternals } from "../console/console.ts";
 import {
   netCanHostInBrowser,
-  netCreateRoom,
-  netDefaultHostInBrowser,
   netHostRoom,
   netLobbyJoinURL,
   netLobbyServer,
   netMultiplayerAvailable,
   netQueryRooms,
-  netRoomURL,
 } from "../net/rooms.ts";
 import { cl, cls } from "../client/session.ts";
 import { SIGNONS } from "../host/client_port.ts";
@@ -216,11 +213,8 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       netMultiplayerAvailable,
       netLobbyServer,
       netQueryRooms,
-      netCreateRoom,
       netLobbyJoinURL,
-      netRoomURL,
       netCanHostInBrowser,
-      netDefaultHostInBrowser,
       netHostRoom,
     }) :
     null;

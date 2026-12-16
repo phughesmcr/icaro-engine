@@ -12,7 +12,6 @@ await import("../../../../src/render/world_surfaces.ts");
 const rtc = await import("../../../../src/platform/browser/net/webrtc.ts");
 const { netSetQuietConnect } = await import("../../../../src/net/dial.ts");
 const { netGetMessage } = await import("../../../../src/net/driver.ts");
-const { netLobbyJoinURL } = await import("../../../../src/net/rooms.ts");
 const net_qsocket = await import("../../../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
   "../../../../apps/web/src/net_browser.ts"
@@ -88,7 +87,7 @@ for (const name of ["noexit", "samelevel"]) {
 }
 
 // The lobby, behind a WebSocket stub: each new WebSocket( url ) is the client
-// end of a fake pair whose server end runs RtcLobby, as lobby_server.ts does
+// end of a fake pair whose server end runs RtcLobby, as local_lobby.ts does
 function makeLobbyServer(turnstile = null, iceServers = null) {
   const lobby = new RtcLobby({
     iceServers: iceServers ?? (() => [{ urls: "stun:stun.example.test" }]),
@@ -1105,27 +1104,6 @@ Deno.test("RTC lobby: a join whose lobby answers after a newer one gives way to 
   } finally {
     await teardown();
   }
-});
-
-Deno.test("RTC lobby: an 8-character code joins over WebRTC, a 6-character one through the lobby", () => {
-  assertEqual(
-    netLobbyJoinURL("wss://lobby.test", "ABCDEFGH"),
-    "rtc:ABCDEFGH",
-    "browser room",
-  );
-  const lobbyRoom = netLobbyJoinURL("wss://lobby.test", "ABC234");
-  assert(
-    lobbyRoom !== null && lobbyRoom.startsWith("rtc:") === false,
-    "lobby room: " + lobbyRoom,
-  );
-  // I and O are never in a browser room's code
-  const notRtc = netLobbyJoinURL("wss://lobby.test", "ABCDEFGI");
-  assertEqual(
-    notRtc,
-    lobbyRoom.replace("ABC234", "ABCDEFGI"),
-    "not a browser room: joined through the lobby",
-  );
-  assertEqual(netLobbyJoinURL(null, "ABCDEFGH"), null, "no lobby");
 });
 
 // A Turnstile hook that challenges with the action it is asked for, and

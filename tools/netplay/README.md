@@ -4,8 +4,7 @@ The multiplayer harness: one room
 (`apps/room-server/game_server.ts`) and 1 to 16 headless clients
 (`apps/headless/host.ts`), each in a process of its own with its own latency
 and loss, run a script and report what each measured. They talk over a real
-WebSocket on `127.0.0.1`; nothing listens on another address, and there is no
-WebTransport. The room and the clients exit when the run ends, however it ends.
+WebSocket on `127.0.0.1`; nothing listens on another address. The room and the clients exit when the run ends, however it ends.
 
 ```bash
 deno task netplay path/to/script.js
@@ -88,7 +87,7 @@ acknowledgements to newer moves than the host had, which raises the error
 not rerun since the fix).
 
 **Addresses.** Vite and the lobby listen on `127.0.0.1` only, the lobby is
-`apps/lobby/lobby_server.ts`'s request handler without its WebTransport listener,
+`apps/lobby/local_lobby.ts`,
 and it gives no outside STUN server; neither Chromium can resolve an outside
 name. WebRTC itself is Chromium's: while a run
 lasts, it binds UDP sockets on every interface and announces `.local` names by

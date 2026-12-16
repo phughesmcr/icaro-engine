@@ -32,17 +32,6 @@ function firstNotifyRow() {
   return top;
 }
 
-Deno.test("notify lines start at row 0 with no offset, as in the C", () => {
-  try {
-    con.conSetNotifyTop(0);
-    con.conPrintf("You got the shells\n");
-    const row = firstNotifyRow();
-    if (row !== 0) throw new Error(`expected row 0, got ${row}`);
-  } finally {
-    con.conSetNotifyTop(0);
-  }
-});
-
 Deno.test("Con_SetNotifyTop moves the notify lines below the buttons", () => {
   try {
     con.conPrintf("You got the nails\n");

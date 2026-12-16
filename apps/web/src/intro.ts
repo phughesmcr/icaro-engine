@@ -340,7 +340,7 @@ export async function introLocalPaks(
 /**
  * On a local development host only, whether static/ serves LibreQuake where
  * ?base=librequake fetches it when it isn't stored (its pak0.pak under
- * static/librequake/id1/, which deno task fetch-data and worktree-setup put
+ * static/librequake/id1/, which deno task fetch-data puts
  * there): one HEAD request, as introLocalPaks. Any other host gets false
  * without a request, so the site's visitors still download it.
  */
@@ -354,14 +354,12 @@ export async function introLocalLibreQuake(
   return await introServed(UD_LQ_PREFIX + "pak0.pak", doFetch);
 }
 
-// A room's code as the lobby gives it: 6 characters for its own rooms
-// (apps/lobby/lobby_server.ts ROOM_ID_PATTERN), 8 for a room hosted in a browser
-// (rtc_lobby.ts RTCLOBBY_ROOM_CODE). Written here so that the entry chunk
+// A room's code as the lobby gives it (rtc_lobby.ts RTCLOBBY_ROOM_CODE). Written here so that the entry chunk
 // carries no net code.
-const INTRO_ROOM_CODE = /^(?:[A-Z0-9]{6}|[A-HJ-NP-Z2-9]{8})$/;
+const INTRO_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 
-const INTRO_ROOM_CODE_RULE = "A room code is 6 or 8 letters and digits; " +
-  "an 8-character one has no 0, 1, I or O.";
+const INTRO_ROOM_CODE_RULE =
+  "A room code is 8 letters and digits, with no 0, 1, I or O.";
 
 /**
  * The room code in raw (typed, or a link's ?room=), upper-cased as the lobby
@@ -444,7 +442,7 @@ export function introDescribe(params: URLSearchParams): string {
   if (base === "rerelease") {
     return intro.titles.rerelease + (label !== null ? ": " + label : "");
   }
-  // a game directory over Icaro's base: a fork's game (GAMEDEV.md)
+  // a game directory over Icaro's base: a fork's game
   if (base === "icaro" && game !== null && game.mission === false) {
     return game.dir;
   }

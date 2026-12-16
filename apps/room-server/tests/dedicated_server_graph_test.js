@@ -206,7 +206,7 @@ Deno.test("the lobby server and the fetch-data graph import no three module", ()
   const result = analyse();
   for (
     const entry of [
-      "apps/lobby/lobby_server.ts",
+      "apps/lobby/local_lobby.ts",
       "tools/fetch_data.js",
     ]
   ) {

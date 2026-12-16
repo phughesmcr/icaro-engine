@@ -4,7 +4,7 @@
 // so wireServerCalls and wireClientCalls each call this.
 
 import { pr_checkextension } from "../vm/builtins/core.ts";
-import { edCallTouch, edHasTouch } from "../vm/handlers.ts";
+import { prExecuteProgram } from "../vm/exec.ts";
 import { prEdictToProg, prGetString, prProgToEdict } from "../vm/progs.ts";
 import { prGlobalStruct } from "../vm/progs_state.ts";
 import { worldInstall } from "../sim/world.ts";
@@ -12,8 +12,7 @@ import { worldInstall } from "../sim/world.ts";
 /** Fills the world queries' VM record. */
 export function wireWorldCalls(): void {
   worldInstall({
-    edHasTouch,
-    edCallTouch,
+    prExecuteProgram,
     prEdictToProg,
     prProgToEdict,
     prGlobalStruct,

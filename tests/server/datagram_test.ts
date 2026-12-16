@@ -55,7 +55,7 @@ Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
   );
 });
 
-Deno.test("a WebTransport client gets its datagram limit, capped at DATAGRAM_MTU", () => {
+Deno.test("a client gets its transport's datagram limit, capped at DATAGRAM_MTU", () => {
   const sock = new NetSocket();
   sock.address = "10.0.0.1:40001";
 

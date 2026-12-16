@@ -6,11 +6,7 @@ import { assertEqual } from "../support/assert.ts";
 import * as print from "../../src/console/print.ts";
 import * as sizebuf from "../../src/net/sizebuf.ts";
 import { ev_string, OFS_RETURN, OP_DONE } from "../../src/vm/opcodes.ts";
-import {
-  edLoadFromFile,
-  nomonsters,
-  prAllocEdicts,
-} from "../../src/vm/edict.ts";
+import { edLoadFromFile, prAllocEdicts } from "../../src/vm/edict.ts";
 import { prSetStatements, prSetStringsData } from "../../src/vm/progs.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
@@ -88,7 +84,7 @@ function loadEntities(nomonstersSet) {
     prSetStatements([{ op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 }]);
 
     svs.maxclients = 1;
-    sv.edicts = prAllocEdicts(16, 105, 16, 2);
+    sv.edicts = prAllocEdicts(16, 105, 16);
     sv.numEdicts = 2;
     sv.maxEdicts = 16;
     sv.time = 1;
@@ -132,11 +128,6 @@ function loadEntities(nomonstersSet) {
     svs.maxclients = saved.maxclients;
   }
 }
-
-Deno.test("nomonsters is registered and defaults to 0 (id behaviour)", () => {
-  assertEqual(nomonsters.name, "nomonsters", "cvar name");
-  assertEqual(nomonsters.string, "0", "default");
-});
 
 Deno.test("ED_LoadFromFile spawns monsters when sv.nomonsters is off", () => {
   assertEqual(

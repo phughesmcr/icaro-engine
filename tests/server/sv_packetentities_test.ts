@@ -396,7 +396,7 @@ Deno.test("SV_EmitPacketEntities sends a full update when delta_sequence is too 
 // bounded number of frames: every entity changes every frame, the datagram
 // holds a fraction of them, and the client acks each frame. Run at the network
 // client's limits (svClientDatagramSize): id's MAX_DATAGRAM, a
-// WebTransport-sized one and DATAGRAM_MTU.
+// transport-sized one and DATAGRAM_MTU.
 for (const size of [MAX_DATAGRAM_ID, 1150, DATAGRAM_MTU]) {
   Deno.test(`SV_EmitPacketEntities sweeps all entities across frames when they overflow a ${size}-byte datagram`, () => {
     withServer((baselines) => {

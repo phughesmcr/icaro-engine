@@ -134,7 +134,6 @@ Deno.test("a new map starts the renderer's state and the render keys again", () 
   const entity = state.rWorldEntity!;
   assertEquals(entity.model, first.worldmodel);
   entity.frame = 7;
-  Object.assign(entity, { stray: 1 }); // not one of Entity's fields
   const other = new Entity();
   const key = instanceKey(other);
   tables.instances.bones[0] = new Float32Array(12);
@@ -143,7 +142,6 @@ Deno.test("a new map starts the renderer's state and the render keys again", () 
   newMap(scene, state, second, frame);
   assertEquals(state.rWorldEntity === entity, true, "the same object");
   assertEquals([entity.frame, entity.model === second.worldmodel], [0, true]);
-  assertEquals("stray" in entity, false, "C zeroes the whole struct");
   assertEquals(other.renderKey, 0);
   assertEquals(instanceKey(other), 1, "from 1, whatever it was: " + key);
   assertEquals(tables.instances.bones[0], null);

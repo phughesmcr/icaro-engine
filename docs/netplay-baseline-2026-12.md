@@ -46,9 +46,8 @@ cells and `--only=<regex>` for some of them.
 
 ### Limits
 
-- Socket loss drops unreliable frames, standing for WebTransport and WebRTC
-  datagrams. A real WebSocket would stall instead. Nothing here ran on a real
-  network, WebTransport or WebRTC.
+- Socket loss drops unreliable frames, standing for WebRTC's. A real WebSocket would stall instead. Nothing here ran on a real
+  network or WebRTC.
 - Headless clients at 66 to 70 frames per second; nothing was looked at in a
   browser.
 - "One behind" is the harness's simulation of drawing one snapshot late, not

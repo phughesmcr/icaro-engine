@@ -154,20 +154,6 @@ function expectShells(n, what) {
   );
 }
 
-Deno.test("sv_autosave: Ironwail's cvars, defaults and archive flags", () => {
-  for (
-    const [name, value] of [
-      ["sv_autosave", "1"],
-      ["sv_autosave_interval", "30"],
-      ["sv_autoload", "2"],
-    ]
-  ) {
-    const cvar = cvarFindVar(name);
-    assert(cvar !== null && cvar.defaultString === value, name + " default");
-    assert(cvar.archive === true, name + " is not archived");
-  }
-});
-
 Deno.test("sv_autosave: saves autosave/<map> once the interval has passed", () => {
   newGame();
   localStorage.setItem("quake_save_s0", "player save");

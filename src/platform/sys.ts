@@ -186,22 +186,17 @@ export function sysIsFatalError(error: unknown): error is SysError {
 // would end the quoted argument, and a `;` or newline would start a new
 // command.
 
-export const SYS_DEFAULT_LOBBY = "https://localhost:4433";
-
 // A hostname after URL parsing (lowercase, IDN as punycode), or an IPv6 literal.
 const _lobbyHostPattern = /^(?:[a-z0-9_-]+\.)*[a-z0-9_-]+$|^\[[0-9a-f:.]+\]$/;
 // Anything that could end a quoted argument or a command line.
 const _unsafeCommandChars = /["';\\\s\p{Cc}]/u;
-// A WebSocket lobby's path (e.g. the tunnel's /mp): plain segments only.
+// A lobby's path (e.g. /mp): plain segments only.
 const _lobbyPathPattern = /^(?:\/[A-Za-z0-9._~-]+)*\/?$/;
 
 /**
- * Returns raw as 'https://host[:port]' if it names a lobby: an https://, wts://
- * or wt:// URL (or a bare host[:port]) with no user info, path, query or
- * fragment. A WebSocket lobby (websocket.ts) may also be a ws:// or
- * wss:// URL with a path of plain segments, returned as
- * 'wss://host[:port]/path' (or ws://) without a trailing slash. Returns null
- * for anything else.
+ * Returns raw as 'wss://host[:port]/path' (or ws://), without a trailing slash,
+ * if it names a lobby: a ws:// or wss:// URL with a path of plain segments and
+ * no user info, query or fragment. Returns null for anything else.
  */
 export function sysParseLobbyURL(raw: unknown): string | null {
   if (
@@ -210,40 +205,6 @@ export function sysParseLobbyURL(raw: unknown): string | null {
     return null;
   }
 
-  let url = raw;
-  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url);
-  if (scheme !== null && /^wss?$/i.test(scheme[1])) {
-    return _sysParseWebSocketLobbyURL(raw);
-  }
-  if (scheme === null) {
-    url = "https://" + url;
-  } else if (/^(?:https|wts?)$/i.test(scheme[1])) {
-    url = "https://" + url.substring(scheme[0].length);
-  } else {
-    return null;
-  }
-
-  let u: URL;
-  try {
-    u = new URL(url);
-  } catch {
-    return null;
-  }
-
-  if (u.protocol !== "https:" || u.username !== "" || u.password !== "") {
-    return null;
-  }
-  if (u.pathname !== "/" || u.search !== "" || u.hash !== "") {
-    return null;
-  }
-  if (_lobbyHostPattern.test(u.hostname) === false) {
-    return null;
-  }
-
-  return "https://" + u.host;
-}
-
-function _sysParseWebSocketLobbyURL(raw: string): string | null {
   let u: URL;
   try {
     u = new URL(raw);
@@ -271,72 +232,10 @@ function _sysParseWebSocketLobbyURL(raw: string): string | null {
 }
 
 /**
- * True when s can be quoted into a command line as one argument: no quote,
- * semicolon, backslash, whitespace or control character.
- */
-export function sysCommandArgIsSafe(s: unknown): s is string {
-  return typeof s === "string" && _unsafeCommandChars.test(s) === false;
-}
-
-/**
- * The lobby named by the page's ?server= parameter, as 'https://host[:port]'.
- * SYS_DEFAULT_LOBBY when there is none, and null when it is not a valid lobby
- * address (callers refuse to connect rather than fall back to localhost).
- */
-export function sysLobbyURL(): string | null {
-  const server = new URLSearchParams(globalThis.location.search).get("server");
-  if (server === null || server === "") {
-    return SYS_DEFAULT_LOBBY;
-  }
-  return sysParseLobbyURL(server);
-}
-
-/**
- * The argument for a `connect` command: 'wts://host[:port]' for lobby (a
- * sysLobbyURL result), with the port replaced by port when it is not null and
- * '?room=<id>' added when roomId is not null. The room id is percent-encoded.
- * Returns null if lobby or port is invalid, so the caller never quotes an
- * unchecked string into the command buffer.
- */
-export function sysConnectURL(
-  lobby: unknown,
-  roomId: string | number | null,
-  port: number | null,
-): string | null {
-  const host = sysParseLobbyURL(lobby);
-  if (host === null) {
-    return null;
-  }
-
-  const u = new URL(host);
-  if (port !== null) {
-    if (Number.isInteger(port) === false || port < 1 || port > 65535) {
-      return null;
-    }
-    u.port = String(port);
-  }
-
-  let connectUrl = "wts://" + u.host;
-  if (roomId !== null) {
-    const params = new URLSearchParams();
-    params.set("room", String(roomId));
-    connectUrl += "?" + params.toString();
-  }
-
-  // URLSearchParams percent-encodes every character that matters here; this
-  // is a last check that nothing can end the quoted argument.
-  if (_unsafeCommandChars.test(connectUrl)) {
-    return null;
-  }
-  return connectUrl;
-}
-
-/**
  * The page URL to put in the address bar: room= when roomId is given, and
- * game=, server= and transport= kept from the current URL, since whoever opens
- * a shared link needs the same mission pack, lobby and transport. server= is
- * kept only when it is a valid lobby address, and transport= only when it is
- * ws or wt. Other parameters are dropped.
+ * game= and server= kept from the current URL, since whoever opens a shared
+ * link needs the same game and lobby. server= is kept only when it is a valid
+ * lobby address. Other parameters are dropped.
  */
 export function sysPageURL(roomId?: string | null): string {
   const params = new URLSearchParams();
@@ -348,10 +247,6 @@ export function sysPageURL(roomId?: string | null): string {
   const server = current.get("server");
   if (server !== null && sysParseLobbyURL(server) !== null) {
     params.set("server", server);
-  }
-  const transport = current.get("transport");
-  if (transport === "ws" || transport === "wt") {
-    params.set("transport", transport);
   }
   const query = params.toString();
   return globalThis.location.origin + globalThis.location.pathname +
@@ -366,18 +261,14 @@ const _quietLogAllowPatterns: readonly RegExp[] = [
   /^Spawning server for map:/,
   /^SpawnServer:/,
   /^Server initialized!/,
-  /^Room .* idle for /,
   /^Host_ServerFrame error:/,
   /^SV_ReadClientMessage:/,
   /^Unhandled promise rejection:/,
-  /^WebTransport server listening /,
   /^WebSocket server listening /,
-  /^WebTransport server driver initialized/,
   /^NET_Init complete/,
   /^\[Heartbeat\]/,
   /^Host_Error/,
-  /^Failed to start WebTransport listener/,
-  /^Room .* (shutting down|exiting)/,
+  /^Failed to start WebSocket listener/,
   / is flooding moves; ignoring the excess$/,
 ];
 

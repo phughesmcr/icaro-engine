@@ -2,8 +2,8 @@
 // Origin: Icaro
 // Cloudflare Turnstile widget for lobby room requests.
 //
-// A lobby that checks room creation answers a request without a token with
-// LOBBY_VERIFY { sitekey, action } (apps/lobby/turnstile.ts). netCreateRoom
+// A lobby that checks hosting and joining answers a request without a token with
+// LOBBY_VERIFY { sitekey, action } (apps/lobby/turnstile.ts). rtc_lobby.ts
 // then calls turnstileGetToken, which shows the widget over the game,
 // resolves to a single-use token, and removes the widget again, so every
 // request gets a fresh one. Nothing here touches the DOM until it is called.

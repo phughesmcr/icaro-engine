@@ -135,7 +135,7 @@ string  sounds[]...   then a 0 byte
 - **Old clients.** They read the 0 as `maxclients` and stop with "Bad maxclients
   (0) from server" (`src/client/net/parse/message.ts`). That is a clean
   failure, not a misparse. Over the network they never get that far, because
-  `WT_PROTOCOL_VERSION` is bumped in the same change (see Transports).
+  `NET_HANDSHAKE_VERSION` is bumped in the same change (see Transports).
 - **Legacy demos.** The client refuses a stream with no
   hello, or of another revision. Icaro is pre-release, so older 1015 demos
   don't play.
@@ -491,8 +491,8 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 ### Transports, loopback and demos
 
-- **Network clients.** `WT_PROTOCOL_VERSION` (`src/net/framing.ts`)
-  gates WebTransport, WebSocket and WebRTC before any game data. Bumping it
+- **Network clients.** `NET_HANDSHAKE_VERSION` (`src/net/framing.ts`)
+  gates WebSocket and WebRTC before any game data. Bumping it
   turns a stale client (for example a cached PWA joining a newer
   browser-hosted room) away with "Protocol version N not supported"
   (`src/platform/browser/net/webrtc.ts`) before the hello. After a

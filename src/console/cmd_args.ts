@@ -7,7 +7,6 @@
  * @module
  */
 
-import { conPrintf } from "./print.ts";
 import { type ComTokenScan, scanComToken } from "../util/tokenize.ts";
 
 const MAX_ARGS = 80;
@@ -21,14 +20,6 @@ export class CommandLine {
   readonly #tokens: string[] = [];
   #args: string | null = null;
   readonly #scan: ComTokenScan = { token: "", nextPos: -1 };
-  readonly #printf: (fmt: string, ...args: unknown[]) => void;
-
-  /** Creates a command-line tokenizer using `printf` for diagnostics (defaults to `conPrintf`). */
-  constructor(
-    printf: (fmt: string, ...args: unknown[]) => void = conPrintf,
-  ) {
-    this.#printf = printf;
-  }
 
   /** Number of parsed tokens in the current command line. */
   get argc(): number {
@@ -46,26 +37,6 @@ export class CommandLine {
   /** Raw remainder of the command line starting at token 1, or null if none. */
   get args(): string | null {
     return this.#args;
-  }
-
-  /**
-   * Returns the position (1 to argc-1) in the command's argument list
-   * where the given parameter appears, or 0 if not present.
-   */
-  checkParm(parm: string | null): number {
-    if (parm === null || parm === undefined) {
-      this.#printf("Cmd_CheckParm: NULL\n");
-      return 0;
-    }
-
-    const needle = parm.toLowerCase();
-    for (let i = 1; i < this.#tokens.length; i++) {
-      if (this.#tokens[i].toLowerCase() === needle) {
-        return i;
-      }
-    }
-
-    return 0;
   }
 
   /** Parses the given string into command line tokens. */

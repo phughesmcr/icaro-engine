@@ -1,9 +1,9 @@
 // Icaro Engine Game Server for Deno
-// Uses the existing JavaScript game modules from src/
+// One room on one WebSocket port, with the game modules from src/. The netplay
+// tool and the socket tests run it; players' rooms are hosted in their
+// browsers (src/platform/browser/net/rtc_lobby.ts).
 //
 // Local dev:  deno task game   (from the repository root; see apps/room-server/README.md)
-// Rooms are normally spawned by apps/lobby/lobby_server.ts via room_process_manager.ts,
-// which passes scoped --allow-net/--allow-read flags.
 
 import { isIP } from "node:net";
 import {
@@ -64,33 +64,11 @@ import { netInit, netPoll } from "../../src/net/driver.ts";
 import { netDrivers } from "../../src/net/socket.ts";
 import { netState } from "../../src/net/globals.ts";
 
-// Import WebTransport server driver
-import {
-  WT_CanSendMessage,
-  WT_CanSendUnreliableMessage,
-  WT_CheckNewConnections,
-  WT_Close,
-  WT_GetMaxPendingWrites,
-  WT_GetPendingConnectionCount,
-  WT_Init as WT_Server_Init,
-  WT_Listen,
-  WT_QGetMessage,
-  WT_QSendMessage,
-  WT_SearchForHosts,
-  WT_SendUnreliableMessage,
-  WT_SetConfig,
-  WT_SetSocketAllocator,
-  WT_SetSocketFreer,
-  WT_Shutdown,
-} from "./webtransport_server.ts";
-// WebSocket server driver (-wsport), for browsers without WebTransport and
-// HTTP-only proxies such as a Cloudflare Tunnel
 import {
   WS_CanSendMessage,
   WS_CanSendUnreliableMessage,
   WS_CheckNewConnections,
   WS_Close,
-  WS_GetPendingConnectionCount,
   WS_Init as WS_Server_Init,
   WS_Listen,
   WS_QGetMessage,
@@ -103,10 +81,6 @@ import {
   WS_Shutdown,
 } from "./websocket_server.ts";
 import { netFreeQSocket, netNewQSocket } from "../../src/net/socket_pool.ts";
-import {
-  formatRoomStatusLine,
-  ROOM_STATUS_INTERVAL_S,
-} from "../../src/net/protocol/room_status.ts";
 import { conDebugStart } from "../../src/console/debug.ts";
 import {
   GD_DATA_DIR,
@@ -140,18 +114,11 @@ export interface GameServerConfig {
   keyFile: string;
   maxClients: number;
   defaultMap: string;
-  roomId: string | null;
-  idleTimeout: number;
-  statusNonce: string | null;
-  parentWatch: boolean;
   gameFlags: GameFlag[];
   gameDir: string | null;
   conDebug: boolean;
-  wsPort: number | null;
-  wsHost: string;
   ip: string | null;
   wsTls: boolean;
-  noWebTransport: boolean;
   trustProxy: boolean;
   gameOptions: GameOptions;
   ticrate: number | null;
@@ -161,23 +128,16 @@ export interface GameServerConfig {
 export function createConfig(): GameServerConfig {
   return {
     pakPath: GD_PAK,
-    port: 4433,
+    port: 26000, // -port <port>: the WebSocket port (net_main.c's default)
     certFile: "cert.pem",
     keyFile: "key.pem",
     maxClients: 4,
     defaultMap: GD_MAPS.hub,
-    roomId: null, // Room ID if spawned by lobby server
-    idleTimeout: 300, // Seconds to wait before exiting when empty (room mode)
-    statusNonce: null, // Token for structured status lines to the lobby (room mode)
-    parentWatch: false, // Exit when stdin closes (the lobby holds the other end)
     gameFlags: [], // -rogue, -hipnotic, -quoth: load <basedir>/<name> too
     gameDir: null, // -game <dir>: load <basedir>/<dir> too (mg1, a mod...)
     conDebug: false, // -condebug: log the console to <gamedir>/qconsole.log
-    wsPort: null, // -wsport <port>: also accept WebSocket clients (TCP)
-    wsHost: "127.0.0.1", // -wshost <addr>: WebSocket listen address
-    ip: null, // -ip <addr>: the address the listeners bind (net_wins.c)
+    ip: null, // -ip <addr>: the address to listen on (net_wins.c), else 127.0.0.1
     wsTls: false, // -wstls: wss:// with -cert/-key instead of plain ws://
-    noWebTransport: false, // -nowt: no WebTransport listener (needs -wsport; no cert unless -wstls)
     trustProxy: false, // -trustproxy: trust the forwarded client address from any peer
     gameOptions: {}, // -coop/-teamplay/-skill/-fraglimit/-timelimit N: cvars set before the map spawns
     ticrate: null, // -ticrate <seconds>: sys_ticrate, the server tick's length
@@ -200,11 +160,13 @@ export function parseArgs(
   args: readonly string[] = Deno.args,
   config: GameServerConfig = CONFIG,
 ): GameServerConfig {
-  let wsHostGiven = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "-port" && args[i + 1]) {
-      config.port = parseInt(args[++i], 10);
+      const port = parseInt(args[++i], 10);
+      if (Number.isInteger(port) && port > 0 && port < 65536) {
+        config.port = port;
+      }
     } else if (arg === "-maxclients" && args[i + 1]) {
       config.maxClients = clampMaxClients(args[++i]);
     } else if (arg === "-dedicated") {
@@ -225,15 +187,6 @@ export function parseArgs(
       config.certFile = args[++i];
     } else if (arg === "-key" && args[i + 1]) {
       config.keyFile = args[++i];
-    } else if (arg === "-room" && args[i + 1]) {
-      config.roomId = args[++i];
-    } else if (arg === "-idletimeout" && args[i + 1]) {
-      const t = parseInt(args[++i], 10);
-      if (Number.isFinite(t)) config.idleTimeout = t;
-    } else if (arg === "-statusnonce" && args[i + 1]) {
-      config.statusNonce = args[++i];
-    } else if (arg === "-parentwatch") {
-      config.parentWatch = true;
     } else if (arg === "-rogue" || arg === "-hipnotic" || arg === "-quoth") {
       config.gameFlags.push(arg);
     } else if (arg === "-condebug") {
@@ -241,21 +194,11 @@ export function parseArgs(
     } else if (arg === "-game" && args[i + 1]) {
       const dir = args[++i];
       if (isGameDirName(dir)) config.gameDir = dir;
-    } else if (arg === "-wsport" && args[i + 1]) {
-      const port = parseInt(args[++i], 10);
-      if (Number.isInteger(port) && port > 0 && port < 65536) {
-        config.wsPort = port;
-      }
-    } else if (arg === "-wshost" && args[i + 1]) {
-      config.wsHost = args[++i];
-      wsHostGiven = true;
     } else if (arg === "-ip") {
       // A missing address stays "", which configError refuses
       config.ip = args[++i] ?? "";
     } else if (arg === "-wstls") {
       config.wsTls = true;
-    } else if (arg === "-nowt") {
-      config.noWebTransport = true;
     } else if (arg === "-trustproxy") {
       config.trustProxy = true;
     } else if (arg === "-ticrate" && args[i + 1]) {
@@ -267,8 +210,6 @@ export function parseArgs(
       Object.hasOwn(GAME_OPTION_RANGES, arg.slice(1)) &&
       args[i + 1] !== undefined
     ) {
-      // The lobby has already clamped these; this re-checks them (a
-      // room can also be started by hand) and ignores anything else.
       const name = arg.slice(1) as GameOptionName;
       const text = args[++i];
       if (/^[0-9]{1,6}$/.test(text)) {
@@ -293,16 +234,11 @@ export function parseArgs(
       GAME_OPTION_RANGES.teamplay[1],
     );
   }
-  // -ip also moves the WebSocket listener, unless -wshost names its own
-  if (config.ip !== null && config.ip !== "" && wsHostGiven === false) {
-    config.wsHost = config.ip;
-  }
   return config;
 }
 
 /**
- * Why config can't start, or null. A room needs at least one listener, so
- * -nowt needs -wsport.
+ * Why config can't start, or null.
  *
  * -ip needs an address, as net_wins.c WINS_Init (which calls Sys_Error).
  * Deviation: C's inet_addr takes IPv4 only; IPv6 is accepted too.
@@ -314,24 +250,7 @@ export function configError(config: GameServerConfig): string | null {
   if (config.ip !== null && isIP(config.ip) === 0) {
     return config.ip + " is not a valid IP address";
   }
-  if (config.noWebTransport && config.wsPort === null) {
-    return "-nowt needs -wsport: the room would have no listener";
-  }
   return null;
-}
-
-/**
- * The WebSocket driver's trust settings. A lobby-spawned room is reached only
- * through the lobby's proxy, which passes the client's address as ?ip= from
- * loopback. -trustproxy is for a room that only a proxy can reach but whose
- * peer isn't loopback (a Cloudflare Container behind its Durable Object): the
- * forwarded address is then trusted from any peer.
- */
-export function wsTrustConfig(config: GameServerConfig) {
-  return {
-    trustQueryIp: config.roomId !== null || config.trustProxy,
-    trustAnyPeer: config.trustProxy,
-  };
 }
 
 /**
@@ -375,56 +294,11 @@ export function gameDirectories(
 let hostFrametime = 0;
 let realtime = 0;
 
-// Idle tracking for room servers
-let lastActiveTime = 0;
-
-// Structured status reporting to the lobby (room mode)
-let lastStatusPlayers = -1;
-let lastStatusActive: boolean | null = null;
-let lastStatusTime = 0;
-
-/**
- * Write a status line for the lobby. Bypasses sysPrintf (and so the quiet
- * log filter): the lobby relies on these to know player counts.
- */
-function Room_ReportStatus(force?: boolean) {
-  if (CONFIG.statusNonce === null) return;
-  const players = countActivePlayers();
-  const active = sv.active === true;
-  if (
-    force !== true && players === lastStatusPlayers &&
-    active === lastStatusActive &&
-    realtime - lastStatusTime < ROOM_STATUS_INTERVAL_S
-  ) {
-    return;
-  }
-  lastStatusPlayers = players;
-  lastStatusActive = active;
-  lastStatusTime = realtime;
-  console.log(formatRoomStatusLine(CONFIG.statusNonce, { players, active }));
-}
-
-/**
- * Exit when stdin reaches EOF. The lobby spawns rooms with a piped stdin and
- * never writes to it, so EOF means the lobby process has gone away.
- */
-async function Room_WatchParent() {
-  const buf = new Uint8Array(256);
-  try {
-    while ((await Deno.stdin.read(buf)) !== null) { /* discard */ }
-  } catch { /* treat errors as EOF */ }
-  sysPrintf("Room %s exiting: lobby stdin closed\n", CONFIG.roomId ?? "-");
-  Deno.exit(0);
-}
-
 // Heartbeat tracking
 let frameCount = 0;
 let lastHeartbeat = 0;
 const HEARTBEAT_INTERVAL = 30; // Log every 30 seconds
 
-/**
- * Initialize the game server
- */
 /**
  * Registers the rule cvars hostInitLocal would (this process never calls it)
  * and starts the room in deathmatch, so respawn() doesn't restart the server.
@@ -440,11 +314,7 @@ export function Room_RegisterRuleCvars(): void {
 
 async function Host_Init_Server() {
   sysPrintf("========================================\n");
-  if (CONFIG.roomId !== null) {
-    sysPrintf("Icaro Room Server [%s]\n", CONFIG.roomId);
-  } else {
-    sysPrintf("Icaro Game Server v1.0\n");
-  }
+  sysPrintf("Icaro Game Server v1.0\n");
   sysPrintf("========================================\n\n");
 
   // Only the game arguments go to comInitArgv (see gameArgv)
@@ -509,16 +379,14 @@ async function Host_Init_Server() {
 
   // Initialize network
   sysPrintf("Configuring network...\n");
-  if (CONFIG.noWebTransport) {
-    sysPrintf("WebTransport listener off (-nowt): WebSocket only\n");
-  } else {
-    WT_SetConfig({
-      port: CONFIG.port,
-      hostname: CONFIG.ip,
-      certFile: CONFIG.certFile,
-      keyFile: CONFIG.keyFile,
-    });
-  }
+  WS_SetConfig({
+    port: CONFIG.port,
+    hostname: CONFIG.ip ?? "127.0.0.1",
+    tls: CONFIG.wsTls,
+    certFile: CONFIG.certFile,
+    keyFile: CONFIG.keyFile,
+    trustAnyPeer: CONFIG.trustProxy,
+  });
 
   // Initialize base networking (sets up loopback driver 0)
   netInit();
@@ -526,72 +394,27 @@ async function Host_Init_Server() {
   // Enable listening mode (dedicated server accepts connections)
   netState.listening = true;
 
-  // Register server WebTransport driver (driver 1). With -nowt it is never
-  // initialized, so the net loops skip it; it still replaces the client
-  // driver netInit put in this slot.
   netState.netNumDrivers = 2;
   netDrivers[1] = {
-    name: "WebTransport Server",
+    name: "WebSocket Server",
     initialized: false,
-    init: WT_Server_Init,
-    listen: WT_Listen,
-    searchForHosts: WT_SearchForHosts,
+    init: WS_Server_Init,
+    listen: WS_Listen,
+    searchForHosts: WS_SearchForHosts,
     connect: () => null, // Server doesn't connect out
-    shutdown: WT_Shutdown,
-    checkNewConnections: WT_CheckNewConnections,
-    qGetMessage: WT_QGetMessage,
-    qSendMessage: WT_QSendMessage,
-    sendUnreliableMessage: WT_SendUnreliableMessage,
-    canSendMessage: WT_CanSendMessage,
-    canSendUnreliableMessage: WT_CanSendUnreliableMessage,
-    close: WT_Close,
+    shutdown: WS_Shutdown,
+    checkNewConnections: WS_CheckNewConnections,
+    qGetMessage: WS_QGetMessage,
+    qSendMessage: WS_QSendMessage,
+    sendUnreliableMessage: WS_SendUnreliableMessage,
+    canSendMessage: WS_CanSendMessage,
+    canSendUnreliableMessage: WS_CanSendUnreliableMessage,
+    close: WS_Close,
   };
-
-  // Initialize the server driver
-  netDrivers[1].initialized = CONFIG.noWebTransport === false &&
-    netDrivers[1].init(1);
-
-  // Pass the socket allocator and freer to the WebTransport driver so it uses
-  // the shared pool. Each driver's allocator also counts the other's sockets
-  // still waiting to be accepted (NET-1).
-  WT_SetSocketAllocator((pending) =>
-    netNewQSocket(1, pending + WS_GetPendingConnectionCount())
-  );
-  WT_SetSocketFreer(netFreeQSocket);
-
-  // Register the WebSocket server driver (driver 2) when -wsport is given
-  if (CONFIG.wsPort !== null) {
-    WS_SetConfig({
-      port: CONFIG.wsPort,
-      hostname: CONFIG.wsHost,
-      tls: CONFIG.wsTls,
-      certFile: CONFIG.certFile,
-      keyFile: CONFIG.keyFile,
-      ...wsTrustConfig(CONFIG),
-    });
-    netState.netNumDrivers = 3;
-    netDrivers[2] = {
-      name: "WebSocket Server",
-      initialized: false,
-      init: WS_Server_Init,
-      listen: WS_Listen,
-      searchForHosts: WS_SearchForHosts,
-      connect: () => null, // Server doesn't connect out
-      shutdown: WS_Shutdown,
-      checkNewConnections: WS_CheckNewConnections,
-      qGetMessage: WS_QGetMessage,
-      qSendMessage: WS_QSendMessage,
-      sendUnreliableMessage: WS_SendUnreliableMessage,
-      canSendMessage: WS_CanSendMessage,
-      canSendUnreliableMessage: WS_CanSendUnreliableMessage,
-      close: WS_Close,
-    };
-    netDrivers[2].initialized = netDrivers[2].init(2);
-    WS_SetSocketAllocator((pending) =>
-      netNewQSocket(2, pending + WT_GetPendingConnectionCount())
-    );
-    WS_SetSocketFreer(netFreeQSocket);
-  }
+  netDrivers[1].initialized = netDrivers[1].init(1);
+  // The driver takes its sockets from the shared pool
+  WS_SetSocketAllocator((pending) => netNewQSocket(1, pending));
+  WS_SetSocketFreer(netFreeQSocket);
 
   // Initialize server systems
   prInit(game.progs);
@@ -630,21 +453,10 @@ async function Host_Init_Server() {
     GD_DATA_DIR + "id1/",
   ]);
 
-  // Start listening for connections. Each resolves false when it can't bind
-  // or load its cert. The lobby counts the room ready at its first status
-  // line with active: true, which main() writes only after this function
-  // returns, so with every listener up and the map loaded.
-  if (CONFIG.wsPort !== null && await netDrivers[2].listen(true) === false) {
+  // Resolves false when it can't bind or load its cert
+  if (await netDrivers[1].listen(true) === false) {
     throw new Error(
-      "WebSocket listener failed to start on port " + CONFIG.wsPort,
-    );
-  }
-  if (
-    CONFIG.noWebTransport === false &&
-    await netDrivers[1].listen(true) === false
-  ) {
-    throw new Error(
-      "WebTransport listener failed to start on port " + CONFIG.port,
+      "WebSocket listener failed to start on port " + CONFIG.port,
     );
   }
 
@@ -668,9 +480,7 @@ async function Host_Init_Server() {
   sysPrintf("\nServer initialized!\n");
   sysPrintf(
     "  Port: " +
-      (CONFIG.noWebTransport ?
-        "off (WebSocket " + CONFIG.wsPort + ")" :
-        CONFIG.port) +
+      CONFIG.port +
       "\n",
   );
   sysPrintf("  Max clients: " + CONFIG.maxClients + "\n");
@@ -712,29 +522,13 @@ function roomFrame(step: number) {
   frameCount++;
   if (realtime - lastHeartbeat >= HEARTBEAT_INTERVAL) {
     const playerCount = countActivePlayers();
-    const maxPW = WT_GetMaxPendingWrites();
     sysPrintf(
       "[Heartbeat] time=" + Math.floor(realtime) + " frames=" + frameCount +
         " players=" + playerCount + " sv.active=" + sv.active +
-        " maxPendingWrites=" + maxPW + " droppedTicks=" + room_clock.dropped +
+        " droppedTicks=" + room_clock.dropped +
         "\n",
     );
     lastHeartbeat = realtime;
-  }
-
-  // Track activity for room servers (idle timeout). Rooms nobody joins
-  // exit too: lastActiveTime starts at the first frame.
-  if (CONFIG.roomId !== null && CONFIG.idleTimeout > 0) {
-    if (countActivePlayers() > 0) {
-      lastActiveTime = realtime;
-    } else if (realtime - lastActiveTime > CONFIG.idleTimeout) {
-      sysPrintf(
-        "Room %s idle for %d seconds, shutting down\n",
-        CONFIG.roomId,
-        Math.floor(realtime - lastActiveTime),
-      );
-      Deno.exit(0);
-    }
   }
 
   // host.c _Host_Frame: the command buffer and the net, then the server
@@ -843,19 +637,15 @@ async function runServerLoop() {
     const step = roomTickLength(sys_ticrate.value);
     const before = room_clock.dropped;
     const due = roomTicksDue(room_clock, now, step);
-    // dropped time still passes for the heartbeat, idle timeout and
-    // keepalives
+    // dropped time still passes for the heartbeat and keepalives
     realtime += (room_clock.dropped - before) * step;
     for (let i = 0; i < due; i++) {
-      // The lobby frees the port and id when the process exits.
       if (run()) {
-        Room_ReportStatus(true);
         sysPrintf("Host_Error: server is no longer active, exiting\n");
         Deno.exit(1);
       }
     }
 
-    Room_ReportStatus(false);
     // Timers take whole milliseconds: round up, so the wake isn't early
     const delay = Math.ceil(
       roomNextTickIn(room_clock, sysFloatTime()) * 1000,
@@ -888,13 +678,8 @@ async function main() {
     Deno.exit(1);
   }
 
-  if (CONFIG.parentWatch) {
-    Room_WatchParent();
-  }
-
   try {
     await Host_Init_Server();
-    Room_ReportStatus(true);
     await runServerLoop();
   } catch (error) {
     console.error("Fatal error:", error);

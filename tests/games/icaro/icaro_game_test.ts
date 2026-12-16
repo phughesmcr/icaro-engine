@@ -1,7 +1,6 @@
 // Icaro's own game (src/games/icaro/) on Icaro's base, with the headless host
 // and its server in the Worker: its menus, its HUD, and what it leaves to a
-// client program (csprogs.dat). Its TypeScript entities are the server's
-// (tests/server/entity_game_test.ts). The process holds one host, so the tests
+// client program (csprogs.dat). The process holds one host, so the tests
 // share it and run in order.
 // @ts-nocheck: converted from JavaScript, not typed yet
 

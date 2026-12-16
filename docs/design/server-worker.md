@@ -299,7 +299,7 @@ warning says only a locked phone stops the room, and its notices to the
 joiners are sent by the Worker (`tell`). Phones still freeze a hidden tab,
 Worker and all.
 
-## WebRTC joiners (`-listen`, "Host on this browser")
+## WebRTC joiners (`-listen`, Start Game)
 
 `RTCPeerConnection` isn't exposed to Workers, so signalling and the peer
 connections stay on the page (`rtc_lobby.ts`, `webrtc.ts`). Two steps:

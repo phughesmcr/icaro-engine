@@ -14,7 +14,6 @@ src/platform/deno/serve_files.ts
 apps/room-server/tests/
 
 # TLS files and env files, even inside the allowlisted directories
-# (apps/room-server/README.md generates server/cert.pem and server/key.pem).
 **/*.pem
 **/*.key
 **/*.crt

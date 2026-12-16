@@ -58,8 +58,8 @@ directory's below.
 
 ### A fork's game directory
 
-A fork that makes its own game as a game directory over Icaro's base
-([GAMEDEV.md](../../../GAMEDEV.md)) ships it with:
+A fork that makes its own game as a game directory over Icaro's base ships it
+with:
 
 ```bash
 deno task client-build-game <game>
@@ -193,9 +193,6 @@ it in both Workers' `wrangler.jsonc`, then:
    the route isn't running). Then check that hosting a room works (the Turnstile
    widget's hostnames must include the hostname).
 
-The page's `/mp/lobby` is the lobby Worker, which lists only rooms hosted in
-browsers, not those of a Deno lobby (`deno task lobby`).
-
 ## Headers and caching
 
 `build.js` writes `dist/_headers` (`bundle.js`), which Workers static assets apply to every
@@ -231,9 +228,9 @@ pak: E1M1 loaded and rendered, the service worker registered and cached, and the
 Turnstile widget rendered, with no policy violations. It hasn't been repeated
 with LibreQuake, whose download was checked separately
 (`docs/librequake-content.md`). `connect-src` refuses `ws://` lobbies, so this
-page (deployed or under `wrangler dev`) can't reach a local lobby such as
-`ws://127.0.0.1:4433`, even with `?server=`. Use `deno task serve` for local
-multiplayer work.
+page (deployed or under `wrangler dev`) can't reach a local lobby, neither the
+`ws://127.0.0.1:4433` that a `localhost` page uses nor one `?server=` names. Use
+`deno task serve` for local multiplayer work.
 
 Caching is Cloudflare's default: no long-lived caching (`max-age=0`,
 `must-revalidate`) and an `ETag`, so a repeat load costs a 304 per file. No

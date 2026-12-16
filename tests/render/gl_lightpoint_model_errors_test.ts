@@ -313,5 +313,3 @@ Deno.test("R_LightPoint ofs starts the trace above the point", () => {
     assertEqual(gl_rlight_fe.lightspot[2], 10, "lightspot on the floor");
   });
 });
-
-// Water turbulence clock

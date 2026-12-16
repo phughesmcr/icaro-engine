@@ -642,20 +642,19 @@ Deno.test("Intro_Gate: focus moves to Pause during a download and back after", a
   assert(env.document.button(/^Play$/).disabled === false, "Play again");
 });
 
-Deno.test("Intro_RoomCode takes the lobby's two shapes of code and nothing else", () => {
-  assert(introRoomCode(" abc123 ") === "ABC123", "a lobby room, upper-cased");
-  assert(introRoomCode("k7q2xmab") === "K7Q2XMAB", "a browser-hosted room");
+Deno.test("Intro_RoomCode takes the lobby's codes and nothing else", () => {
+  assert(introRoomCode(" k7q2xmab ") === "K7Q2XMAB", "upper-cased");
   assert(RTCLOBBY_ROOM_CODE.test("K7Q2XMAB"), "as the WebRTC driver reads it");
   for (
     const bad of [
       null,
       "",
-      "ABC12",
+      "ABC123",
       "ABC1234",
-      "ABCDEFG0", // 0 isn't in a browser-hosted room's alphabet
-      "ABC-12",
-      'ABC123";quit',
-      "https://example.com/?room=ABC123",
+      "ABCDEFG0", // 0 isn't in the codes' alphabet
+      "ABCD-345",
+      'ABCD2345";quit',
+      "https://example.com/?room=ABCD2345",
     ]
   ) {
     assert(introRoomCode(bad) === null, "refused: " + bad);
@@ -672,12 +671,12 @@ Deno.test("Intro_Gate: a room code joins through ?room=, by button or Enter", as
     const env = fakeEnv({ store: fakeStore(INSTALLED) });
     const fetched = await withFetchRecorder(async () => {
       await open("", env);
-      codeField(env).value = " abc123";
+      codeField(env).value = " abcd2345";
       if (press === "enter") enter(codeField(env));
       else env.document.button(/^Join room$/).click();
     });
     assert(fetched.length === 0, "fetched " + fetched.join());
-    assert(env.navigated.join() === "?room=ABC123", env.navigated.join());
+    assert(env.navigated.join() === "?room=ABCD2345", env.navigated.join());
     assert(env.local.get(INTRO_PLAYED_KEY) === "1", "played");
     assert(!env.local.has(UD_CHOICE_KEY), "a room isn't remembered");
   }
@@ -686,9 +685,9 @@ Deno.test("Intro_Gate: a room code joins through ?room=, by button or Enter", as
 Deno.test("Intro_Gate: joining without LibreQuake doesn't count as having played", async () => {
   const env = fakeEnv();
   await open("", env);
-  codeField(env).value = "ABC123";
+  codeField(env).value = "ABCD2345";
   env.document.button(/^Join room$/).click();
-  assert(env.navigated.join() === "?room=ABC123", env.navigated.join());
+  assert(env.navigated.join() === "?room=ABCD2345", env.navigated.join());
   assert(!env.local.has(INTRO_PLAYED_KEY), "not played");
   assert(env.installs.length === 0, "no download from this page");
 });
@@ -710,7 +709,7 @@ Deno.test("Intro_Gate: a room can't be joined during a download", async () => {
   });
   await open("", env);
   const done = env.document.button(/^Download LibreQuake/).click();
-  codeField(env).value = "ABC123";
+  codeField(env).value = "ABCD2345";
   assert(codeField(env).disabled, "the field waits");
   assert(env.document.button(/^Join room$/).disabled, "and Join");
   enter(codeField(env));
@@ -1748,9 +1747,9 @@ Deno.test("Intro_Gate: A on the room code joins only when one is entered", async
   codeField(env).focus();
   tap(env, PAD_A);
   assert(env.navigated.length === 0, "not joined");
-  codeField(env).value = "abc123";
+  codeField(env).value = "abcd2345";
   tap(env, PAD_A);
-  assert(env.navigated.join() === "?room=ABC123", env.navigated.join());
+  assert(env.navigated.join() === "?room=ABCD2345", env.navigated.join());
 });
 
 Deno.test("Intro_Gate: A on a bad room code marks it invalid", async () => {
@@ -1850,7 +1849,7 @@ Deno.test("Intro_Gate: the page, its cards and its fields are named for screen r
   assert(attr(code, "aria-invalid") === "true", "invalid code");
   code.listeners.get("input")();
   assert(attr(code, "aria-invalid") === null, "cleared while typing");
-  code.value = "ABC123";
+  code.value = "ABCD2345";
   env.document.button(/^Join room$/).click();
   assert(attr(code, "aria-invalid") === "false", "fixed");
 

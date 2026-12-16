@@ -43,13 +43,6 @@ import {
 import { pr_checkextension } from "../vm/builtins/core.ts";
 import { prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
-import {
-  edCallPhysics,
-  edCallThink,
-  edCallTouch,
-  edHasPhysics,
-  edHasTouch,
-} from "../vm/handlers.ts";
 import { prThreadsRun } from "../vm/thread.ts";
 import { qcvm } from "../vm/progs_state.ts";
 import { type Client, sv, svs } from "./state.ts";
@@ -417,27 +410,28 @@ export function svRunThink(ent: Edict): boolean {
   globals.time = thinktime;
   globals.self = prEdictToProg(ent);
   globals.other = prEdictToProg(sv.edicts![0]);
-  edCallThink(ent);
+  prExecuteProgram(ent.v.think);
   return !ent.free;
 }
 
 /**
  * Not in id's: an entity with a `.customphysics` function runs it in place of
- * its movetype's physics. True if it did. Not in C either: with a zero word
- * (or a program without the field), a TypeScript physics id runs instead
- * (src/vm/handlers.ts).
+ * its movetype's physics. True if it did.
  * @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
  * @see FTEQW engine/server/sv_phys.c WPhys_RunEntity
  */
 function svRunCustomPhysics(ent: Edict, field: number): boolean {
-  const word = field < 0 ? 0 : ent._fieldAccessor.getInt32(field);
-  if (!edHasPhysics(ent, word)) {
+  if (field < 0) {
+    return false;
+  }
+  const func = ent._fieldAccessor.getInt32(field);
+  if (func === 0) {
     return false;
   }
   const globals = prGlobalStruct();
   globals.time = sv.time;
   globals.self = prEdictToProg(ent);
-  edCallPhysics(ent, word);
+  prExecuteProgram(func);
   return true;
 }
 
@@ -451,16 +445,16 @@ export function svImpact(e1: Edict, e2: Edict): void {
   const oldOther = globals.other;
 
   globals.time = sv.time;
-  if (edHasTouch(e1) && e1.v.solid !== SOLID_NOT) {
+  if (e1.v.touch !== 0 && e1.v.solid !== SOLID_NOT) {
     globals.self = prEdictToProg(e1);
     globals.other = prEdictToProg(e2);
-    edCallTouch(e1, e2);
+    prExecuteProgram(e1.v.touch);
   }
 
-  if (edHasTouch(e2) && e2.v.solid !== SOLID_NOT) {
+  if (e2.v.touch !== 0 && e2.v.solid !== SOLID_NOT) {
     globals.self = prEdictToProg(e2);
     globals.other = prEdictToProg(e1);
-    edCallTouch(e2, e1);
+    prExecuteProgram(e2.v.touch);
   }
 
   globals.self = oldSelf;
@@ -1044,7 +1038,7 @@ export function svPhysicsPusher(ent: Edict): void {
     globals.time = sv.time;
     globals.self = prEdictToProg(ent);
     globals.other = prEdictToProg(sv.edicts![0]);
-    edCallThink(ent);
+    prExecuteProgram(ent.v.think);
     if (ent.free) {
       return;
     }

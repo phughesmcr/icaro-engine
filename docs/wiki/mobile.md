@@ -92,8 +92,8 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
   been tried. (unchecked)
 - On some tablets a button still clips the weapon column of the modern HUD.
   (unchecked)
-- Platform facts to confirm on devices: WebTransport on iOS, fullscreen and
-  orientation lock on iPhone, and QUIC migration from Wi-Fi to cellular.
+- Platform facts to confirm on devices: fullscreen and orientation lock
+  on iPhone, and WebRTC surviving a move from Wi-Fi to cellular.
   (unchecked)
 - WebXR has never run on a headset. (unchecked)
 - WebXR sets no foveation or framebuffer scale.

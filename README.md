@@ -1,9 +1,8 @@
 # Icaro Engine
 
-A web-native indie game engine based on modern Quake engines. It runs in the
-browser on Three.js (WebGPU, with a WebGL2 fallback), on low-end devices as well
-as high-end ones. Quake, its mods and the 2021
-rerelease are its first game and its test suite. It began as a fork of
+Icaro is an engine for web games you share with a link and play together on most
+devices. Quake and its mods prove that it works. It is based on modern Quake
+engines and draws with Three.js (WebGPU, with a WebGL2 fallback). It began as a fork of
 [three-quake](https://github.com/mrdoob/three-quake)
 
 Play it at [quake.anglezarke.games](https://quake.anglezarke.games). No game
@@ -11,26 +10,13 @@ data is included: the launcher starts Icaro's own small base content, offers
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) (free), and takes
 your own Quake paks, which stay in your browser.
 
-## Quickstart to making your own games with Icaro
-
-Fork this repository on GitHub, clone your fork, and open it with your coding
-agent (Claude Code, Codex, Cursor or another). Then paste:
-
-```text
-Read GAMEDEV.md in this repository, then help me make and deploy my own game with Icaro.
-```
-
-[GAMEDEV.md](GAMEDEV.md) tells the agent how a game is made, run, checked and
-shipped on the engine, and what isn't possible yet. You can read it too.
-
 ## Quick start for engine work
 
 Needs [Deno](https://deno.com) (the version in `.tool-versions`). Vite and
 Playwright run under Deno.
 
 ```bash
-deno install
-deno task worktree-setup   # once in each new git worktree
+deno install               # in each git worktree too
 deno task fetch-data       # LibreQuake, for the tests and servers
 deno task serve            # http://127.0.0.1:8137/
 deno task ci               # fmt check, tests, lint, type check, in parallel
@@ -64,16 +50,15 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
   LibreQuake's downloads
   ([apps/edge/librequake/README.md](apps/edge/librequake/README.md)) and
   their tests. `src/main.ts` there is the page's entry. It is Vite's root; `vite.config.ts` is at the top of the repository.
-- `apps/room-server/`: the room server and the MCP server for playing agents
-  ([apps/room-server/README.md](apps/room-server/README.md), which covers the lobby too).
-- `apps/lobby/`: the lobby server, and the lobby for browser-hosted rooms as a
-  Cloudflare Worker ([apps/lobby/worker/README.md](apps/lobby/worker/README.md)).
+- `apps/room-server/`: the game server without a browser
+  ([apps/room-server/README.md](apps/room-server/README.md)).
+- `apps/lobby/`: the lobby that lists players' rooms and connects them, as a
+  Cloudflare Worker and for this machine ([apps/lobby/worker/README.md](apps/lobby/worker/README.md)).
 - `apps/headless/`: the headless host, the agent and the developer tools.
 - `content/base/`: Icaro's own base content and QuakeC, the generators that build it
   (`content/base/gen/`) and their tests (`content/base/tests/`).
 - `src/platform/deno/`: where game data is on this machine, and the LibreQuake download
   (`deno task fetch-data`). Code only: the data itself is outside the repository.
-- `templates/game/`: a starter game directory to copy (`GAMEDEV.md`).
 - `tools/`: developer tools (`tools/dev/README.md`, `tools/browser/README.md`).
 - `tests/`: Deno tests for the engine's logic, in folders by area
   (tests of several modules at once at the top), the network tests (`net/`)

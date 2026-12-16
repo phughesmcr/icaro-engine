@@ -1,6 +1,6 @@
-// The policy both lobbies share: the per-IP key and rate limiter, and the
+// The lobby's policy: the per-IP key and rate limiter, and the
 // public room-name filter. The frames and their type bytes are in
-// src/net/protocol/lobby.ts. Used by the Deno lobby (lobby_server.ts), the
+// src/net/protocol/lobby.ts. Used by the
 // browser-room state machine (lobby_rtc.ts) and the Cloudflare lobby Worker
 // (apps/lobby/worker/). New module, with no C counterpart. Nothing here uses
 // Deno, Worker or socket APIs. lobby_rtc.ts lists the JSON payloads.
@@ -136,7 +136,7 @@ export interface LobbyStore {
   list(options: { prefix: string }): Iterable<[string, unknown]>;
 }
 
-/** A LobbyStore in memory: the Deno lobby's, which never loses its memory. */
+/** A LobbyStore in memory: the local lobby's, which never loses its memory. */
 export function createMemoryStore(): LobbyStore {
   const entries = new Map<string, unknown>();
   return {
@@ -328,7 +328,7 @@ export interface CreateAdmissionRequest {
 
 /**
  * Whether a room may be created (or, with `action` and `tooMany` set, a
- * browser-hosted room joined), in the order both lobbies use: a request
+ * browser-hosted room joined), in this order: a request
  * with a token spends its per-IP budget before Siteverify sees it, so bad
  * tokens can't make the lobby call Siteverify without bound; a challenge or
  * a refused token fails closed; then the store's caps; then, for a request
