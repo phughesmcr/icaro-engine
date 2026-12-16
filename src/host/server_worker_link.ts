@@ -23,7 +23,7 @@ import {
   cvarSetChangeListener,
   cvarSortedList,
 } from "../console/cvar.ts";
-import { Cvar } from "../console/cvar_registry.ts";
+import type { Cvar } from "../console/cvar_registry.ts";
 import { hostSetWorkerTicker } from "./frame.ts";
 import { localClient } from "./local_player.ts";
 import {
@@ -61,13 +61,6 @@ import {
   type SWPageMessage,
   type SWWorkerMessage,
 } from "./server_worker_protocol.ts";
-
-/**
- * Read by nothing: the server always runs in a Worker. Registered and saved
- * for one release, so a saved `host_serverworker "0"` loads without a
- * message.
- */
-export const host_serverworker = new Cvar("host_serverworker", "1", true);
 
 /** What the page mounted, for the Worker to mount the same. */
 interface ServerWorkerMounts {

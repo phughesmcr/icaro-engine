@@ -109,13 +109,6 @@ export const cl_solid_players = new Cvar("cl_solid_players", "1");
  * host_maxfps.
  */
 export const cl_predict_players = new Cvar("cl_predict_players", "0");
-/**
- * Retired in stage 5 PR 6: the server moves players by pmove, and prediction
- * follows what it sends (PF_NOPREDICT, PF_NOCLIP, PF_FLY), so a client choice
- * could only be wrong. Kept registered, doing nothing, so a config that sets
- * it doesn't print "Unknown command"; never archived.
- */
-export const cl_nqpmove = new Cvar("cl_nqpmove", "1");
 
 /** QW usercmd_t as svc_playerinfo carries it: pmove's fields and the impulse */
 interface PlayerUsercmd extends PmUsercmd {
@@ -2257,7 +2250,6 @@ export function clInitPrediction(): void {
   cvarRegisterVariable(cl_nopred);
   cvarRegisterVariable(cl_solid_players);
   cvarRegisterVariable(cl_predict_players);
-  cvarRegisterVariable(cl_nqpmove);
   // SERVER_OK: signon.ts svWriteMovevars, every signon (prediction)
   cmdAddCommand("_movevars", clMovevarsF, SERVER_OK);
   cmdAddCommand("netstats", clNetStatsF);

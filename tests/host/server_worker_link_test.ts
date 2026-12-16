@@ -1,18 +1,9 @@
-// src/host/server_worker_link.ts: the cvar it keeps, and when its Worker counts
-// as hung (against a fake one).
+// src/host/server_worker_link.ts: when its Worker counts as hung (against a
+// fake one).
 // apps/web/tests/server_worker_test.js runs a real one.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
-import {
-  cvarRegisterVariable,
-  cvarSet,
-  cvarWriteVariables,
-} from "../../src/console/cvar.ts";
-import { cmdExecuteString } from "../../src/console/cmd.ts";
-import { srcCommand } from "../../src/console/cmd_state.ts";
-import { conSetPrintFunctions } from "../../src/console/print.ts";
-import { host_serverworker } from "../../src/host/server_worker_link.ts";
 import {
   headlessFrame,
   headlessInit,
@@ -23,25 +14,6 @@ import { debugBoxesPack } from "../../src/host/debug_boxes.ts";
 import { localServer, localServerLink } from "../../src/host/local_server.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
-
-Deno.test('a saved host_serverworker "0" is kept, and read by nothing', () => {
-  cvarRegisterVariable(host_serverworker);
-  const saved = host_serverworker.string;
-  const printed: string[] = [];
-  conSetPrintFunctions((...args) => printed.push(args.join(" ")), null);
-  try {
-    // the line config.cfg holds
-    cmdExecuteString('host_serverworker "0"', srcCommand);
-    assertEqual(printed.join(""), "", "loads without a message");
-    assert(
-      cvarWriteVariables().includes('host_serverworker "0"'),
-      "archived",
-    );
-  } finally {
-    cvarSet("host_serverworker", saved);
-    conSetPrintFunctions(null, null);
-  }
-});
 
 /** A Worker that is ready at once and answers only what the test says. */
 class FakeWorker {
@@ -65,6 +37,11 @@ class FakeWorker {
 }
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Waits for a message to land: a port may take more than one task. */
+async function until(done) {
+  for (let i = 0; i < 1000 && done() === false; i++) await nextTask();
+}
 
 /** Runs frames of 1/10 s each, up to seconds, or until the Worker is ended. */
 async function runFrames(worker, seconds) {
@@ -101,8 +78,7 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
       await nextTask();
       assertEqual(sent.length, 0, "a tick is still out");
       worker.port.postMessage({ t: "tock" });
-      await nextTask();
-      await nextTask();
+      await until(() => sent.length > 0);
       assertEqual(sent.join(), "true", "then the step's own");
       worker.port.postMessage({ t: "tock" });
       await stepped;
@@ -150,13 +126,12 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
         null,
       );
       worker.port.postMessage({ t: "boxes", buffer: boxes }, [boxes]);
-      await nextTask();
-      await nextTask();
       const view = headlessServerWorker().debugView;
+      await until(() => returned.length > 0);
       assertEqual(view.numEdicts(), 2, "the boxes");
       assertEqual(returned.length, 1, "the buffer back");
       worker.port.postMessage({ t: "loading", name: "e1m2" });
-      await nextTask();
+      await until(() => view.numEdicts() === 0);
       assertEqual(view.numEdicts(), 0, "boxes of the map that is going");
       worker.port.postMessage({ t: "tock" });
       await nextTask();
@@ -176,19 +151,19 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
           modalMessage: (_text, done) => prompt = done,
         };
         worker.port.postMessage({ t: "askload", id: 1 });
-        await nextTask();
+        await until(() => prompt !== null);
         assert(prompt !== null, "no prompt");
         prompt(false);
+        prompt = null;
         worker.port.postMessage({ t: "askload", id: 2 });
-        await nextTask();
+        await until(() => prompt !== null);
         prompt(true);
         gameClientState.client = null;
         worker.port.postMessage({ t: "askload", id: 3 });
-        await nextTask();
+        await until(() => answers.length === 3);
       } finally {
         gameClientState.client = client;
       }
-      await nextTask();
       assertEqual(answers.join(), "1:false,2:true,3:true", "askloaded");
 
       // a viewthing answer reaches the command that asked
@@ -202,8 +177,7 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
         });
       };
       localServerLink().viewthing(false, 2, [], (answer) => thing = answer);
-      await nextTask();
-      await nextTask();
+      await until(() => thing !== null);
       assertEqual(thing?.frame, 2, "the viewthing's answer");
 
       const ran = await runFrames(worker, 30);
