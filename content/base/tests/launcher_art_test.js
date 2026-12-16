@@ -69,7 +69,7 @@ Deno.test("each backdrop is small and leaves the launcher's text readable", () =
   const text = luminance([0xaa, 0xaa, 0xaa]);
   for (const path of Object.keys(BACKDROPS)) {
     const png = LauncherArt_Build(path, sources);
-    assert(png.length < 32 * 1024, `${path} is ${png.length} bytes`);
+    assert(png.length < 28 * 1024, `${path} is ${png.length} bytes`);
     for (const colour of paletteOf(png)) {
       const ratio = (text + 0.05) / (luminance(colour) + 0.05);
       assert(ratio >= 4.5, `${path}: ${colour} gives ${ratio.toFixed(2)}:1`);
