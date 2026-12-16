@@ -263,8 +263,10 @@ Deno.test("headless: a second map waits for the new level", async () => {
     "client world model",
   );
 
+  // the server's Worker may lag behind frames that don't wait for it
+  await lockstepFrames(1);
   const cltime = cl.time;
-  await stepFrames(72);
+  await lockstepFrames(72);
   assert(cl.time > cltime + 0.9, "cl.time advanced " + (cl.time - cltime));
 });
 
@@ -283,6 +285,6 @@ Deno.test("headless: a missing map rejects instead of hanging", async () => {
   // The old level keeps running
   assert(
     cls.signon === SIGNONS && localServer().name === GD_BASE_MAPS.hub,
-    "next is no longer running",
+    "the old level is no longer running",
   );
 });
