@@ -256,7 +256,10 @@ Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout",
     assert(line.startsWith("{"), "not a message: " + line);
     return JSON.parse(line);
   });
-  assert(replies.map((r) => r.id).join() === "1,2", "replies: " + lines.join("\n"));
+  assert(
+    replies.map((r) => r.id).join() === "1,2",
+    "replies: " + lines.join("\n"),
+  );
   assert(replies[1].result.isError !== true, "start: " + lines[1]);
 });
 
