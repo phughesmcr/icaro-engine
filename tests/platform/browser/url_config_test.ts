@@ -97,7 +97,29 @@ Deno.test("URLCfg_Parse: ?game= mission packs and rerelease add-ons", () => {
   const mg1 = urlCfgParse("?game=mg1");
   assertJson(mg1.games[0], { dir: "mg1", mission: false }, "mg1");
   assertJson(urlCfgArgv(mg1), ["quake", "-game", "mg1"], "mg1 argv");
-  assertJson(urlCfgArgv(mg1, false), [], "game left out");
+});
+
+Deno.test("URLCfg_Argv: LibreQuake standing in for id's data plays without ?game=", () => {
+  for (
+    const q of [
+      "?game=rogue",
+      "?game=mymod",
+      "?base=id1&game=hipnotic",
+      "?base=rerelease&game=mg1",
+      // a link can ask for id's pack over LibreQuake, which nobody has
+      "?base=librequake&game=rogue",
+    ]
+  ) assertJson(urlCfgArgv(urlCfgParse(q), "librequake"), [], q);
+  assertJson(
+    urlCfgArgv(urlCfgParse("?base=librequake&game=mymod"), "librequake"),
+    ["quake", "-game", "mymod"],
+    "a mod a server has over LibreQuake",
+  );
+  assertJson(
+    urlCfgArgv(urlCfgParse("?base=id1&game=hipnotic"), null),
+    ["quake", "-hipnotic"],
+    "id's data is there",
+  );
 });
 
 Deno.test("URLCfg_Parse: an unknown or unsafe ?game= is ignored", () => {

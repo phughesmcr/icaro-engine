@@ -290,7 +290,6 @@ local server, as `truth` does today.
 | Smoke (`tools/browser/smoke.js`) | already the Worker; reads `window.sv.active` | reads the status record |
 | Netplay, room tools | dedicated room | unchanged |
 | `tools/bench` | server only, no client | unchanged |
-| `tools/agent/nav_build.js` | `walk_grid.ts` over `sv.world` | a server-only realm |
 
 ### Tests
 

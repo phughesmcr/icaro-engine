@@ -116,32 +116,34 @@ Deno.test("Sys_ParseLobbyURL accepts a WebSocket lobby with a plain path, and no
   }
 });
 
-Deno.test("Sys_PageURL keeps game=, a valid server=, adds room= and drops the rest", async () => {
+Deno.test("Sys_PageURL names the content the page runs, keeps a valid server=, adds room= and drops the rest", async () => {
   await withGlobals({
     location: fakeLocation(
       "?server=wss%3A%2F%2Flobby.example%2Fmp&game=rogue&room=OLD1&foo=1",
     ),
   }, () => {
-    assertEqual(
-      sys.sysPageURL("AB12"),
-      "https://example.test/play/?room=AB12&game=rogue&server=wss%3A%2F%2Flobby.example%2Fmp",
-      "room, game and server",
-    );
-    sys.sysSetPageBase("icaro");
+    const server = "&server=wss%3A%2F%2Flobby.example%2Fmp";
     try {
+      sys.sysSetPageContent("id1", ["rogue"]);
       assertEqual(
-        new URLSearchParams(new URL(sys.sysPageURL("AB12")).search).get("base"),
-        "icaro",
-        "a room link names the content the room runs",
+        sys.sysPageURL("AB12"),
+        "https://example.test/play/?room=AB12&base=id1&game=rogue" + server,
+        "room, content and server",
+      );
+      assertEqual(
+        sys.sysPageURL(null),
+        "https://example.test/play/?game=rogue" + server,
+        "cleared room keeps game and server",
+      );
+      sys.sysSetPageContent("librequake");
+      assertEqual(
+        sys.sysPageURL("AB12"),
+        "https://example.test/play/?room=AB12&base=librequake" + server,
+        "LibreQuake played without the address's pack: the link has none",
       );
     } finally {
-      sys.sysSetPageBase(null);
+      sys.sysSetPageContent(null);
     }
-    assertEqual(
-      sys.sysPageURL(null),
-      "https://example.test/play/?game=rogue&server=wss%3A%2F%2Flobby.example%2Fmp",
-      "cleared room keeps server",
-    );
   });
   await withGlobals({
     location: fakeLocation("?server=%22;bind%20w%20quit;%22&room=OLD1"),

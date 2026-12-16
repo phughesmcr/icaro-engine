@@ -3,8 +3,7 @@
 // The game data the repository's own code runs on when nobody names other
 // data (web-only, no C counterpart): the tests, the benchmarks in
 // tools/bench/, the headless host (apps/headless/host.ts) and the agent MCP
-// server, the servers' default -pak, the nav graphs (tools/agent/nav_build.js)
-// and the room benchmarks. One place, so a change of data is one edit here
+// server, the servers' default -pak and the room benchmarks. One place, so a change of data is one edit here
 // and in the tests' expectations. A player's own data (id1, the mission
 // packs, the rerelease) is chosen with -pak, -game, ?base= or the Game data
 // panel, as before, and nothing here changes how it loads.
@@ -105,12 +104,6 @@ export const GD_BENCH_MAPS = Object.freeze({
   build: Object.freeze(["start", "lq_e1m1", "lq_e1m3", "lq_e0m1", "lq_e2m3"]),
   world: Object.freeze(["start", "lq_e1m1", "lq_e1m3", "lq_e0m1", "lq_e2m3"]),
   net: Object.freeze(["lq_e1m3", "lq_e0m1", "lqdm1:dm", "lq_e1m2:coop"]),
-  load: Object.freeze([
-    "maps/start.bsp",
-    "maps/lq_e1m1.bsp",
-    "maps/lq_e1m3.bsp",
-    "maps/lq_e0m1.bsp",
-  ]),
 });
 
 /**
