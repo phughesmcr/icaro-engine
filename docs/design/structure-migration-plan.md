@@ -10,8 +10,8 @@ and passes `deno task ci`.
 Quake's reference behaviour no longer decides what is correct, so every PR
 names its gate:
 
-- **Mechanical** (moves, renames, splits, toolchain, wiring): the test count
-  doesn't drop except for deleted features, test outcomes don't change, and the
+- **Mechanical** (moves, renames, splits, toolchain, wiring): no tested
+  behaviour loses its only test, test outcomes don't change, and the
   `tools/bench` checksums don't change. No behaviour change goes in a mechanical
   PR; that is what keeps this gate a proof.
 - **Behaviour** (one `pmove`, the Icaro-only protocol, the entity store, the

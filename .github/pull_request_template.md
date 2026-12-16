@@ -11,8 +11,8 @@ deliberate deviation from the C. -->
 
 ## Verification
 
-<!-- Test count before and after, `deno task ci` result, browser or manual
-checks. -->
+<!-- `deno task ci` result, browser or manual checks, and net lines added
+(`git diff --shortstat origin/dev...HEAD`); over 300, say why. -->
 
 ## Not verified
 
