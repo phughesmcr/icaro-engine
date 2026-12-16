@@ -12,8 +12,8 @@ It comes as two paks, both built from sources in this repository:
 
 - the **base pak** (`icaro/id1/pak0.pak`) is what a first visit plays. It may be at most
   2 MiB, and was 849 KB on 16 December 2026;
-- the **engine pak** (`icaro/engine.pak`) has the few pictures of Icaro's own menus, and
-  is there under every game.
+- the **engine pak** (`icaro/engine.pak`) has what Icaro's own menus need and Quake's data lacks,
+  today one picture, and is there under every game.
 
 ## In the code
 
@@ -67,7 +67,8 @@ to build or test. After changing the QuakeC, run `deno task base-qc` and commit
 - The QuakeC uses Quake's own layout of globals and fields, so the base also runs with
   Quake's game module.
 - Quake checks that `pak0.pak` is the original, and calls a game "modified" if it isn't.
-  Icaro skips the check for a pak with an `icaro-module.txt`.
+  Icaro skips the check when the base folder's `pak0.pak` has an
+  `icaro-module.txt`.
 
 ## Design notes
 
