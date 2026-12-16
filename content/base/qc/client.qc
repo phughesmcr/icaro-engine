@@ -313,6 +313,8 @@ void() ClientKill =
 	Respawn();
 };
 
+void() InviteFrame;
+
 /*
 A jump needs the ground under the player and the key released since the last
 one, so holding it doesn't bounce (id's PlayerJump, without water).
@@ -325,6 +327,7 @@ void() PlayerPreThink =
 		return;
 	}
 	RunFrame();
+	InviteFrame();
 	if (self.button2)
 	{
 		if (!(self.flags & FL_ONGROUND))
