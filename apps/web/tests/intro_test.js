@@ -1223,7 +1223,7 @@ Deno.test("Intro_Gate: a room link says what the room needs, and starts once it 
     await settle();
     await settle();
     const why = env.document.getElementById("intro-why").textContent;
-    assert(why.includes("room runs " + content + " from id"), why);
+    assert(why.includes("room runs " + content + ", which needs id"), why);
     const { file } = fields(env);
     while (left.length > 0) {
       assert(!labels(env).includes(label), query + ": not yet");

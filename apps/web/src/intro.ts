@@ -777,8 +777,8 @@ function introShow(
           (params.has("room") ?
             "This link's room runs " :
             "This link starts ") +
-          introContent(params) + " from id Software's own files, which " +
-          "aren't in this browser. Add them below, or play LibreQuake." :
+          introContent(params) + ", which needs id Software's own files. " +
+          "They aren't in this browser. Add them below, or play LibreQuake." :
           introWhy(params, want),
         box,
       );
