@@ -1,7 +1,7 @@
-// The lobby on this machine, for development and the netplay browser check:
-// the Cloudflare lobby's own logic (worker/src/lobby_core.js) behind a Deno
-// WebSocket listener on 127.0.0.1, with memory for its storage. No TURN, no
-// Turnstile and no Origin check, so never expose it.
+// The Cloudflare lobby's own logic (worker/src/lobby_core.js) behind a Deno
+// WebSocket, with memory for its storage: for development and the netplay
+// browser check on 127.0.0.1, and for a local network through lan.ts. No
+// TURN, no Turnstile and no Origin check, so never open it to the internet.
 //
 //   deno task lobby
 
@@ -39,13 +39,10 @@ class LobbySocket {
 }
 
 /**
- * Serves the lobby at any path that ends in /lobby. iceServers replaces the
- * lobby's default STUN servers.
+ * A lobby: accept answers a WebSocket upgrade from the address ip, and close
+ * stops its timer. iceServers replaces the default STUN servers.
  */
-export function serveLocalLobby(
-  port: number = PORT,
-  iceServers: IceServers | null = null,
-): Deno.HttpServer<Deno.NetAddr> {
+export function createLocalLobby(iceServers: IceServers | null = null) {
   let alarm: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const core = new LobbyCore({
@@ -66,19 +63,7 @@ export function serveLocalLobby(
   }, {});
   if (iceServers !== null) core.lobby.iceServers = iceServers;
 
-  const server = Deno.serve({
-    hostname: HOST,
-    port,
-    onListen: (addr) =>
-      console.log("Lobby at ws://%s:%d/lobby", addr.hostname, addr.port),
-  }, (request, info) => {
-    if (
-      new URL(request.url).pathname.endsWith("/lobby") === false ||
-      request.headers.get("upgrade")?.toLowerCase() !== "websocket"
-    ) {
-      return new Response("Not found\n", { status: 404 });
-    }
-    const ip = info.remoteAddr.hostname;
+  const accept = (request: Request, ip: string): Response => {
     if (core.canAccept(ip) === false) {
       return new Response("Too many sessions\n", { status: 503 });
     }
@@ -95,8 +80,31 @@ export function serveLocalLobby(
     socket.onmessage = (event) => run(() => core.message(ws, event.data));
     socket.onclose = (event) => run(() => core.closed(ws, event.code));
     return response;
+  };
+  return { accept, close: () => clearTimeout(timer) };
+}
+
+/** Serves a lobby on this machine only, at any path that ends in /lobby */
+export function serveLocalLobby(
+  port: number = PORT,
+  iceServers: IceServers | null = null,
+): Deno.HttpServer<Deno.NetAddr> {
+  const lobby = createLocalLobby(iceServers);
+  const server = Deno.serve({
+    hostname: HOST,
+    port,
+    onListen: (addr) =>
+      console.log("Lobby at ws://%s:%d/lobby", addr.hostname, addr.port),
+  }, (request, info) => {
+    if (
+      new URL(request.url).pathname.endsWith("/lobby") === false ||
+      request.headers.get("upgrade")?.toLowerCase() !== "websocket"
+    ) {
+      return new Response("Not found\n", { status: 404 });
+    }
+    return lobby.accept(request, info.remoteAddr.hostname);
   });
-  server.finished.then(() => clearTimeout(timer));
+  server.finished.then(lobby.close);
   return server;
 }
 

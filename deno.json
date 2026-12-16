@@ -11,6 +11,7 @@
   },
   "imports": {
     "@std/assert": "jsr:@std/assert@1",
+    "@std/http": "jsr:@std/http@1",
     "three": "npm:three@0.187.0",
     "three/webgpu": "npm:three@0.187.0/webgpu",
     "three/tsl": "npm:three@0.187.0/tsl",
@@ -144,6 +145,11 @@
     "lobby": {
       "description": "Local lobby on 127.0.0.1:4433 (apps/lobby/local_lobby.ts), for hosting and joining rooms from a page on localhost.",
       "command": "deno run --quiet --no-prompt --allow-net=127.0.0.1:4433 apps/lobby/local_lobby.ts"
+    },
+    "lan": {
+      "description": "Play on a local network, with or without the internet: builds the client, then serves it, LibreQuake and a lobby to the network on port 8137 (or deno task lan <port>). Needs deno task fetch-data once.",
+      "command": "deno run --quiet --no-prompt --allow-net --allow-read --allow-sys=networkInterfaces --allow-env=ICARO_DATA,HOME,USERPROFILE apps/lobby/lan.ts",
+      "dependencies": ["client-build"]
     },
     "game": {
       "description": "Game server on the start map, at ws://127.0.0.1:26000. Join it with the console's connect.",
