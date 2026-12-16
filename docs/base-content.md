@@ -116,7 +116,7 @@ What lifts the check is `icaro-module.txt`, the file that names the game module,
 in the base's own `pak0.pak` (`comBaseIsOwnData`, `game_files.ts`): such a base is not
 id's data. `comCheckRegistered` then passes for the base and for a game
 directory on it, which is no modified copy of id's shareware (decided on
-2026-12-04, for `GAMEDEV.md`'s game directories). For the same reason the `game`
+2026-12-04, for a fork's game directories). For the same reason the `game`
 command and the Mods menu switch game directories on such a base without the
 registered version (`hostGameNeedsRegistered`, `host/commands/game_switch.ts`), as `?game=` and
 `-game` choose one at launch. The file in a game directory chooses the module but

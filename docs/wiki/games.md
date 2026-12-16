@@ -44,7 +44,7 @@ around it. Search paths are on [platform](platform.md), downloads on
 | LibreQuake, the free stand-in for id's data | Icaro | done | #264, #266 |
 | A game chosen by its content's `icaro-module.txt` | Icaro | done | #692, #704 |
 | Icaro's own module and the shared menu screens | Icaro | done | #700, #702 |
-| A fork's game directory over Icaro's base, built and deployed | Icaro | done | #594; `client-build-game`, see GAMEDEV |
+| A fork's game directory over Icaro's base, built and deployed | Icaro | done | #594; `client-build-game`, see the [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
 | Adding a game on Icaro's base in Options, Game data | Icaro | missing | the panel handles mods of id's data only |
 | Game directory names with a dot (`-game alk1.2`, `?game=alk1.2`), as QuakeSpasm's `COM_InitFilesystem` takes | QS | done | still refused: a leading or trailing `.`, `..`, `/`, `\`, `:` and names over 32 characters |
 
@@ -178,7 +178,6 @@ its own. The download itself wasn't rerun in a browser. (unchecked)
 - Server flags: `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`. Client flags are in [web](web.md).
 
 
-[GAMEDEV](../../GAMEDEV.md) (making a game in a fork);
 [engine-interfaces](../design/engine-interfaces.md) §2.7 (`GameModule`);
 [librequake-content](../librequake-content.md);
 [rerelease-bots-nav](../design/rerelease-bots-nav.md) (bots and `.nav` pathing).

@@ -64,6 +64,9 @@ git ls-tree -r --name-only 46d38db docs
 git show 46d38db:docs/mobile-roadmap.md
 ```
 
+The guide for game makers (`GAMEDEV.md`) and its starter game (`templates/game/`)
+are at 6892366; they were deleted until the engine settles.
+
 "step N" is from `docs/archive/architecture-plan-2026-11.md`, "step 2.M" to "8.M"
 from `docs/archive/architecture-phases-2026-12.md`, and "step 9.M" and "10.M"
 from `docs/architecture-plan.md`. The branch `archive/desktop-electron` keeps the
