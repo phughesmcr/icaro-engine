@@ -201,7 +201,6 @@ export type RtcTurnstile = (
 export interface RtcLobbyOptions {
   iceServers?: (ip: string, role: RtcRole) => unknown;
   iceRefreshMs?: number | null;
-  isCodeTaken?: (code: string) => boolean;
   randomBytes?: (n: number) => Uint8Array;
   limits?: RtcLobbyLimits;
   iceTtlSeconds?: number | null;
@@ -392,7 +391,6 @@ export class RtcLobby {
   iceRefreshMs: number | null;
   iceTtlSeconds: number | null;
   turnstile: RtcTurnstile | null;
-  isCodeTaken: (code: string) => boolean;
   randomBytes: (n: number) => Uint8Array;
   limits: RtcLobbyLimits;
   /** client IPs that may not host (BLOCKED_HOSTS) */
@@ -417,8 +415,7 @@ export class RtcLobby {
 
   /**
    * iceServers( ip, role ): RTCIceServer[] (or a Promise of one) for a
-   * client that has just hosted or joined. isCodeTaken( code ): true if the
-   * caller already uses a room code. randomBytes( n ): n random bytes.
+   * client that has just hosted or joined. randomBytes( n ): n random bytes.
    * iceTtlSeconds: how long those servers' credentials last, which a joiner
    * is told so it can renew them (null: they don't expire).
    * turnstile( token, ip, action ): Turnstile_Check's answer for a
@@ -436,7 +433,6 @@ export class RtcLobby {
     iceServers = () => RTC_DEFAULT_ICE_SERVERS,
     iceRefreshMs = null,
     iceTtlSeconds = null,
-    isCodeTaken = () => false,
     randomBytes = (n: number) => crypto.getRandomValues(new Uint8Array(n)),
     limits = RTC_LOBBY_LIMITS,
     turnstile = null,
@@ -448,7 +444,6 @@ export class RtcLobby {
     this.iceRefreshMs = iceRefreshMs;
     this.iceTtlSeconds = iceTtlSeconds;
     this.turnstile = turnstile;
-    this.isCodeTaken = isCodeTaken;
     this.randomBytes = randomBytes;
     this.limits = limits;
     this.sessions = new Map();
@@ -757,9 +752,7 @@ export class RtcLobby {
   _newRoomCode(): string | null {
     for (let attempt = 0; attempt < 10; attempt++) {
       const code = this._randomCode(RTC_ROOM_CODE_LENGTH);
-      if (this.rooms.has(code) === false && this.isCodeTaken(code) !== true) {
-        return code;
-      }
+      if (this.rooms.has(code) === false) return code;
     }
     return null;
   }

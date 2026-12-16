@@ -313,15 +313,10 @@ export function Room_RegisterRuleCvars(): void {
 }
 
 async function Host_Init_Server() {
-  sysPrintf("========================================\n");
-  sysPrintf("Icaro Game Server v1.0\n");
-  sysPrintf("========================================\n\n");
-
   // Only the game arguments go to comInitArgv (see gameArgv)
   comSetContent(gameContent);
   comInitArgv(gameArgv(CONFIG));
   // The paks come first: they may name the game (icaro-module.txt)
-  sysPrintf("Loading game data...\n");
   // pak0.pak plus any pak1.pak, pak2.pak... next to it
   if (await comAddPakSequence(CONFIG.pakPath) === 0) {
     throw new Error("Failed to load " + CONFIG.pakPath);
@@ -378,7 +373,6 @@ async function Host_Init_Server() {
   }
 
   // Initialize network
-  sysPrintf("Configuring network...\n");
   WS_SetConfig({
     port: CONFIG.port,
     hostname: CONFIG.ip ?? "127.0.0.1",
@@ -433,7 +427,6 @@ async function Host_Init_Server() {
     sys_ticrate.value = CONFIG.ticrate;
     sys_ticrate.string = String(CONFIG.ticrate);
   }
-  sysPrintf("Deathmatch mode enabled (deathmatch=%d)\n", deathmatch.value);
 
   // Ironwail host.c Host_Init: LOC_Init, once the game data is mounted. The
   // server resolves the 2021 rerelease's "$key" strings, so this process
@@ -478,13 +471,6 @@ async function Host_Init_Server() {
   }
 
   sysPrintf("\nServer initialized!\n");
-  sysPrintf(
-    "  Port: " +
-      CONFIG.port +
-      "\n",
-  );
-  sysPrintf("  Max clients: " + CONFIG.maxClients + "\n");
-  sysPrintf("  Map: " + CONFIG.defaultMap + "\n\n");
 }
 
 /**
@@ -535,15 +521,7 @@ function roomFrame(step: number) {
   cbufExecute();
   netPoll();
   if (!sv.active) return;
-
-  const start = performance.now();
   serverFrame();
-
-  // Debug: log ticks that take longer than the tick
-  const total = performance.now() - start;
-  if (total > step * 1000 || frameCount <= 5) {
-    sysPrintf("[FrameTiming] total=" + total.toFixed(1) + "ms\n");
-  }
 }
 
 /**
@@ -613,21 +591,7 @@ async function runServerLoop() {
     roomTickLength(sys_ticrate.value),
   );
 
-  sysPrintf(
-    "Starting server loop at " + Math.round(1 / room_clock.step) +
-      " Hz (sys_ticrate " + room_clock.step + ")...\n",
-  );
-
-  let ticks = 0;
-  const tick = () => {
-    ticks++;
-    // Log the first ticks and then every 20 seconds or so, to detect when the
-    // game loop stops
-    if (ticks <= 10 || ticks % 1200 === 0) {
-      sysPrintf("[GameLoop] Tick #%d\n", ticks);
-    }
-    return Room_RunFrame(roomFrame, room_clock.step);
-  };
+  const tick = () => Room_RunFrame(roomFrame, room_clock.step);
   const timer = (globalThis as { __ICARO_ROOM_TICK?: room_tick_timer_t })
     .__ICARO_ROOM_TICK;
   const run = timer === undefined ? tick : timer(tick);

@@ -4,9 +4,9 @@
 // Web-only addition. It lets an LLM agent or an RL
 // harness play: compact text observations, an event log, held buttons and
 // look deltas, and a lockstep clock so the game only advances when the agent
-// steps it. The design is in docs/design/agent-interface.md. apps/web/src/main.ts exposes it as
-// window.icaro. Nothing here touches window or document at import time.
-// The code is in the agent_*.ts modules beside this one, which it re-exports.
+// steps it. The design is in docs/design/agent-interface.md.
+// apps/web/src/engine_start.ts exposes it as window.icaro. Nothing here touches window or document at import time.
+// The code is in the modules beside this one, which it re-exports.
 
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { AGENT_BUTTONS } from "./types.ts";

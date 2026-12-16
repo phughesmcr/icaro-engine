@@ -305,7 +305,6 @@ const UD_LAUNCH_PARAMS = [
   "skill",
   "room",
   "server",
-  "transport",
   "listen",
 ];
 

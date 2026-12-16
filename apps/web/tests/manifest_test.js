@@ -25,23 +25,6 @@ async function pngSize(path) {
   return `${view.getUint32(16)}x${view.getUint32(20)}`;
 }
 
-// width and height from a JPEG's frame header (SOF0-SOF2)
-async function jpegSize(path) {
-  const data = await Deno.readFile(new URL(path, web));
-  const view = new DataView(data.buffer);
-  assert(view.getUint16(0) === 0xffd8, `${path}: not a JPEG`);
-  for (let pos = 2; pos + 9 < data.length;) {
-    const marker = view.getUint16(pos);
-    if (marker >= 0xffc0 && marker <= 0xffc2) {
-      return `${view.getUint16(pos + 7)}x${view.getUint16(pos + 5)}`;
-    }
-    pos += 2 + view.getUint16(pos + 2);
-  }
-  throw new Error(`${path}: no frame header`);
-}
-
-const SIZE_OF = { "image/png": pngSize, "image/jpeg": jpegSize };
-
 const manifest = JSON.parse(
   await Deno.readTextFile(new URL("apps/web/manifest.webmanifest", root)),
 );
@@ -52,7 +35,7 @@ Deno.test("every manifest image has the size it declares", async () => {
     .filter((image) => image.type !== "image/svg+xml");
   assert(images.length > 0, "no images");
   for (const image of images) {
-    const size = await SIZE_OF[image.type](image.src);
+    const size = await pngSize(image.src);
     assert(size === image.sizes, `${image.src} is ${size}, not ${image.sizes}`);
   }
 });
