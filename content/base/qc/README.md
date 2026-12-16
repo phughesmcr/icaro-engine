@@ -53,7 +53,7 @@ differs from id's QuakeC:
   `path_corner` without `wait` (id's rests for 0.1 s).
 - Movers share one set of sounds, in `content/base/sound/movers/`, whatever number
   `sounds` has. As in Quake, a door or train without that key is silent. The
-  sounds don't loop, so a long ride is silent after the first 1.4 s.
+  sounds don't loop, so a long move is silent after its first 1.4 s.
 - Triggers are silent (their `sounds` does nothing); a message plays
   `misc/talk.wav`.
 - The animated light styles 1 to 11 are the kinds Quake has, with strings of
