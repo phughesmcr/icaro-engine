@@ -202,5 +202,41 @@
 	angle(integer) : "Direction the player faces"
 ]
 
+@SolidClass base(Targetname) = trigger_checkpoint : "A player who touches it comes back here after a trigger_respawn"
+[
+	target(target_destination) : "Where they come back, such as an info_teleport_destination. Else the middle of this brush, on its floor"
+	angle(integer) : "Direction they face there, without a target" : 0
+	message(string) : "Text for the player" : "Checkpoint"
+]
+
+@SolidClass base(Targetname) = trigger_respawn : "Sends the player who touches it back to their last checkpoint, or to the start: pits, lava"
+[
+	message(string) : "Text for the player"
+]
+
+@SolidClass base(Targetname) = trigger_timer : "Start area: a player's clock starts when they leave it. Without one it starts when they enter the map" []
+
+@SolidClass base(Targetname, Fires) = trigger_finish : "Finish line: stops the player's clock. When everyone has finished, or the wait is over, all see the results"
+[
+	map(string) : "Map that follows the results. Else this one starts again"
+	wait(string) : "Seconds the others have after the first finishes, -1 for no limit" : "30"
+]
+
+@PointClass base(Targetname, Fires) size(-16 -16 -16, 16 16 16) color(255 200 64)
+	model({ "path": ":progs/pickup.mdl" }) = item_pickup : "Coin to collect. It stays in the air where you put it"
+[
+	spawnflags(flags) =
+	[
+		1 : "One for every player, not only for the first who comes" : 0
+	]
+	target(target_destination) : "Fired when the last pickup with this same target is taken"
+	count(integer) : "What it adds to the player's score" : 1
+]
+
+@PointClass size(-8 -8 -8, 8 8 8) color(192 192 255) = info_intermission : "Where the results are seen from. Without one, each player sees them from where they are"
+[
+	mangle(string) : "Where it looks: pitch yaw roll, as in 20 90 0 for down a little and north" : "0 0 0"
+]
+
 @SolidClass = func_detail : "World brushes that vis ignores, for small shapes" []
 @SolidClass = func_group : "World brushes kept together in the editor" []

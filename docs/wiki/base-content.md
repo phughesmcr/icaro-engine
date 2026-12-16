@@ -43,9 +43,10 @@ nobody needs a compiler to build or test. After changing the QuakeC, run
 | Feature | Status | Notes |
 | --- | --- | --- |
 | Console, menus, sounds and QuakeC | done | standard Quake's pictures, not the mission packs' |
-| A HUD drawn by client QuakeC, along the top of the screen | done | health, the list of players, and titles for the end of a level; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
+| A HUD drawn by client QuakeC, along the top of the screen | done | health, the clock and coins of a map that has them, the list of players, and the results; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
 | Two rooms, `start` and `next` | done | flat boxes, joined by a level change |
 | Doors, buttons, lifts, trains, triggers, teleporters, switchable and animated lights, and their sounds, for maps made for the base | done | Quake's names and keys, and how they differ: [README](../../content/base/qc/README.md#the-map-entities). Not tried with two players in a browser (unchecked) |
+| Checkpoints, a clock, a finish with results, and pickups, for maps made for the base | done | Icaro's own entities ([trenchbroom](trenchbroom.md#a-course-with-checkpoints-and-a-finish)) |
 | Textures for maps made for the base: two looks, door, button, metal, light panel, liquids, a sky and tool textures | done | in `icaro.wad` (`deno task wad`), not in the paks ([trenchbroom](trenchbroom.md#textures)). Slime and lava don't hurt |
 | What a first visit plays, also offline | done | |
 | The engine pak, under every game | done | |
@@ -57,15 +58,16 @@ nobody needs a compiler to build or test. After changing the QuakeC, run
 - Planned: steps, ledges and slopes in the rooms.
 - Not decided: running the benchmarks of 2D drawing on the base. It would change their
   numbers.
-- Not decided: checkpoints and goals for a map, which Quake has no entities for.
 
 ## Open issues
 
 - Nothing needs a key, hurts or can be shot, and Quake's entities for that are missing,
   as are its secrets, torches and most `ambient_` sounds. A Quake map that uses those
   loses them here.
-- The base has no sounds for hitting water or landing hard. Its levels change at once, so
-  nobody sees the end-of-level titles that its HUD can draw.
+- The base has no sounds for hitting water or landing hard. A
+  `trigger_changelevel` changes the level at once, with no results: those are for a
+  `trigger_finish`.
+- No laps, best times or teams.
 
 ## Decisions
 
