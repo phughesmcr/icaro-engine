@@ -338,17 +338,22 @@ export async function introLocalPaks(
 }
 
 /**
- * On a local development host only, whether static/ serves LibreQuake where
- * ?base=librequake fetches it when it isn't stored (its pak0.pak under
- * static/librequake/id1/, which deno task fetch-data puts
- * there): one HEAD request, as introLocalPaks. Any other host gets false
- * without a request, so the site's visitors still download it.
+ * Whether static/ serves LibreQuake where ?base=librequake fetches it when it
+ * isn't stored (its pak0.pak under static/librequake/id1/): one HEAD request,
+ * as introLocalPaks. Asked only of a local development host and of a plain
+ * http page, as deno task lan serves: that page has no crypto.subtle to check
+ * a download with. Any other host gets false without a request, so the site's
+ * visitors still download it.
  */
 export async function introLocalLibreQuake(
   hostname: string,
   doFetch: typeof fetch = globalThis.fetch,
+  secure: boolean = globalThis.isSecureContext !== false,
 ): Promise<boolean> {
-  if (introIsDevHost(hostname) === false || typeof doFetch !== "function") {
+  if (
+    (secure && introIsDevHost(hostname) === false) ||
+    typeof doFetch !== "function"
+  ) {
     return false;
   }
   return await introServed(UD_LQ_PREFIX + "pak0.pak", doFetch);
@@ -604,18 +609,19 @@ export async function introGate(
     if (id1) served.push(udPakKey("id1/pak0"));
     if (registered) served.push(udPakKey("id1"));
   }
-  // LibreQuake served by a local development host's static/ plays from
-  // there, as if installed (introLocalLibreQuake). Icaro deviation, dev
-  // hosts only: a ?map= link (as agents use) then starts without the page on
-  // a first visit too, since each dev-server port is a new origin with no
-  // Play remembered; it writes no "played" state
+  // LibreQuake served by this host's static/ plays from there, as if
+  // installed (introLocalLibreQuake). Icaro deviation, dev hosts only: a
+  // ?map= link (as agents use) then starts without the page on a first visit
+  // too, since each dev-server port is a new origin with no Play remembered;
+  // it writes no "played" state
   let devMap = false;
   if (
     installed === false && typeof env.localLibreQuake === "function" &&
     (base === null || base === "librequake")
   ) {
     installed = await env.localLibreQuake();
-    devMap = installed && params.has("map");
+    devMap = installed && params.has("map") &&
+      globalThis.isSecureContext !== false;
   }
   const decision = introDecide({
     params,
