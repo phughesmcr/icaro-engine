@@ -42,10 +42,18 @@ variables, about 150 of which Icaro has.
 
 ## Decisions
 
-Defaults that differ from QuakeSpasm or Ironwail and aren't on another page:
+Defaults that differ from QuakeSpasm or Ironwail. This isn't every one; each area's
+page has its own:
 
+- `hudstyle` is 0, Quake's status bar; Ironwail's is 2, its modern HUD.
 - `vid_vsync` is 1; both use 0.
-- `m_filter` is 0 and isn't saved, as in WinQuake's Windows driver.
 - `gl_texture_anisotropy` is 1, as in QuakeSpasm; Ironwail has 8.
+- `r_particles` is 1 (round) and `scr_conspeed` 500, as in QuakeSpasm; Ironwail has 2
+  (square) and 2000.
+- `scr_conalpha` is -1, which leaves the console's background as Quake draws it; both
+  use 0.5.
+- `max_edicts` is 16384, as in Ironwail; QuakeSpasm has 8192.
+- `m_filter`, which both dropped, is 0 and isn't saved, as in WinQuake's Windows
+  driver.
 - The gamepad's deadzones, response curve and turning speeds are Icaro's older
   ones; see [platform](platform.md).
