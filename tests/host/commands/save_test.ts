@@ -389,13 +389,13 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
 });
 
 /**
- * Spawns start, then loads KEX_SAVE with `count` edicts: its world and player,
- * then info_nulls. Calls check with the map's edict count and the edicts its
+ * Spawns next, then loads KEX_SAVE, made one of next, with `count` edicts: its
+ * world and player, then info_nulls. Calls check with the map's edict count and the edicts its
  * spawn freed. `unspawnable` adds an entity with no spawn function to the
  * map, which its spawn frees ("No spawn function"), as a real map's spawn
  * frees what the skill or deathmatch inhibits.
  */
-async function loadOverStart(count, check, { unspawnable = false } = {}) {
+async function loadOverNext(count, check, { unspawnable = false } = {}) {
   let dropEnts = () => {};
   const oldState = client.cls.state;
   const oldSkill = rules.skill.value;
@@ -410,7 +410,7 @@ async function loadOverStart(count, check, { unspawnable = false } = {}) {
       pr_edict.prInit(quakeGame.progs);
       model_mod.modInit();
       server_init.svInit(null);
-      cmd.cmdExecuteString("map start", cmd_state.srcCommand);
+      cmd.cmdExecuteString("map next", cmd_state.srcCommand);
       if (unspawnable) {
         // a .ent with one entity more, which each load of the map reads
         const ents = new TextEncoder().encode(
@@ -419,7 +419,7 @@ async function loadOverStart(count, check, { unspawnable = false } = {}) {
         );
         const pack = {
           files: [{
-            name: "maps/start.ent",
+            name: "maps/next.ent",
             filepos: 0,
             filelen: ents.length,
           }],
@@ -428,9 +428,9 @@ async function loadOverStart(count, check, { unspawnable = false } = {}) {
         comAddPack(pack);
         dropEnts = () => {
           pack.files = [];
-          assertEqual(comFindFile("maps/start.ent"), null, "the .ent is gone");
+          assertEqual(comFindFile("maps/next.ent"), null, "the .ent is gone");
         };
-        cmd.cmdExecuteString("map start", cmd_state.srcCommand);
+        cmd.cmdExecuteString("map next", cmd_state.srcCommand);
       }
     });
     const mapEdicts = server.sv.numEdicts;
@@ -441,7 +441,8 @@ async function loadOverStart(count, check, { unspawnable = false } = {}) {
     const extra = '{\n"classname" "info_null"\n"origin" "0 0 0"\n}\n';
     localStorage.setItem(
       "quake_save_kex",
-      KEX_SAVE + extra.repeat(count(mapEdicts) - 2),
+      KEX_SAVE.replace("\nstart\n", "\nnext\n") +
+        extra.repeat(count(mapEdicts) - 2),
     );
     output(() => cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand));
     assertEqual(server.sv.loadgame, true, "loaded");
@@ -458,15 +459,15 @@ async function loadOverStart(count, check, { unspawnable = false } = {}) {
 
 // no loaded edict is left free, so the next edAlloc appends
 Deno.test("load of a save with more edicts than the map leaves none free, and the next ED_Alloc appends", async () => {
-  await loadOverStart((mapEdicts) => mapEdicts + 3, (mapEdicts) => {
+  await loadOverNext((mapEdicts) => mapEdicts + 3, (mapEdicts) => {
     assertEqual(pr_edict.edAlloc().index, mapEdicts + 3, "the next ED_Alloc");
   });
 });
 
 // a loaded entity there isn't handed out again
 Deno.test("load of a save that fills a slot the map's spawn freed takes it", async () => {
-  await loadOverStart((mapEdicts) => mapEdicts, (mapEdicts, freed) => {
-    assert(freed.length > 0, "start's spawn frees an edict");
+  await loadOverNext((mapEdicts) => mapEdicts, (mapEdicts, freed) => {
+    assert(freed.length > 0, "next's spawn frees an edict");
     assert(
       server.sv.worldmodel.entities.includes("no_such_spawn"),
       "and so does the load's",

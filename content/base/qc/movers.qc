@@ -29,6 +29,8 @@ float DOOR_START_OPEN = 1;
 float DOOR_DONT_LINK = 4;
 float DOOR_TOGGLE = 32;
 
+float holding_doors; // the pads are keeping doors open (pads.qc)
+
 void() door_close;
 
 void() door_wait =
@@ -67,7 +69,8 @@ void() door_open =
 	}
 	self.state = GOING;
 	MoveTo(self.pos2, self.speed, door_wait);
-	FireTargets();
+	if (!holding_doors)
+		FireTargets();
 };
 
 void() door_blocked =

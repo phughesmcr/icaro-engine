@@ -20,14 +20,14 @@ import {
   guests,
 } from "../../../tests/support/guests.ts";
 import { Base_ReadSources } from "../gen/sources.js";
-import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";
+import { Map_StartOrigins } from "../gen/map.js";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const MAX_PLAYERS = 16;
 
 // the realm mounts the base pak built from these
 const sources = Base_ReadSources(BASE_DIR);
-const start = Map_Describe(sources, BASE_MAP_NAMES[0]);
+const startOrigin = Map_StartOrigins(sources, "info_player_start")[0];
 
 await serverRealm({ argv: ["-listen", `${MAX_PLAYERS}`] });
 
@@ -51,7 +51,7 @@ function frames(n, walking = [], yaw = 180) {
 
 /** Puts a player at x, y on the floor */
 function place(i, x, y) {
-  guestPlace(i, x, y, start.start.origin[2]);
+  guestPlace(i, x, y, startOrigin[2]);
 }
 
 /** The pairs of active players whose hulls (32 x 32 x 56) overlap */
@@ -90,11 +90,11 @@ function assert_all_walk(who) {
 
 Deno.test("base spawn: in coop a second player joins beside the first, and both walk", () => {
   load("start", 1);
-  assert(at(0, start.start.origin), "the first player is at the start");
+  assert(at(0, startOrigin), "the first player is at the start");
   join_guest(1);
   frames(5);
   assertEqual(overlaps(), "", "overlapping players");
-  assert(at(0, start.start.origin), "the first player stays at the start");
+  assert(at(0, startOrigin), "the first player stays at the start");
   assert_all_walk([0, 1]);
 });
 
@@ -109,7 +109,7 @@ for (const map of ["start", "next"]) {
     for (let i = 0; i < MAX_PLAYERS; i++) {
       assertEqual(prGetString(player(i).v.classname), "player", "classname");
     }
-    // away from start's exit, which is to the east
+    // away from the pool in start and the exit in next, both to the east
     assert_all_walk([...Array(MAX_PLAYERS).keys()]);
   });
 }
@@ -128,7 +128,7 @@ Deno.test("base spawn: kill respawns a player clear of the others", () => {
 
 Deno.test("base spawn: with every spawn point taken, the player on the one used is moved to a clear one", () => {
   load("start", 1);
-  const spots = start.spawns;
+  const spots = Map_StartOrigins(sources, "info_player_coop");
   assertEqual(spots.length, MAX_PLAYERS - 1, "coop spots besides the start");
   // players on all but the first two spots, and one between those two, which
   // is close enough to both that neither is chosen but touches neither
@@ -137,14 +137,18 @@ Deno.test("base spawn: with every spawn point taken, the player on the one used 
     place(i, spots[i + 1][0], spots[i + 1][1]);
   }
   join_guest(14);
-  place(14, (spots[0][0] + spots[1][0]) / 2, spots[0][1]);
+  place(
+    14,
+    (spots[0][0] + spots[1][0]) / 2,
+    (spots[0][1] + spots[1][1]) / 2,
+  );
   frames(30);
   assertEqual(overlaps(), "", "before the last player joins");
-  assert(at(0, start.start.origin), "player 0 is at the start");
+  assert(at(0, startOrigin), "player 0 is at the start");
 
   join_guest(15);
   frames(30);
-  assert(at(15, start.start.origin), "the new player is at the start");
+  assert(at(15, startOrigin), "the new player is at the start");
   assert(
     at(0, spots[0]) || at(0, spots[1]),
     "player 0 was moved to a clear spot: " + [...player(0).v.origin],
@@ -160,5 +164,5 @@ Deno.test("base spawn: a player who left doesn't hold a spawn point", () => {
   assertEqual(player(1).v.solid, 0, "the empty slot is not solid");
   run_qc(0, qcvm.prGlobalStruct.ClientDisconnect);
   join_guest(2);
-  assert(at(2, start.start.origin), "the start is free again");
+  assert(at(2, startOrigin), "the start is free again");
 });

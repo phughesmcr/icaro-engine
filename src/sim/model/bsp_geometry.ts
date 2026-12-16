@@ -602,8 +602,15 @@ export function calcSurfaceExtents(
     const v = vertexes[vnum];
 
     const p = v.position;
-    const val0 = p[0] * vec0[0] + p[1] * vec0[1] + p[2] * vec0[2] + vec0[3];
-    const val1 = p[0] * vec1[0] + p[1] * vec1[1] + p[2] * vec1[2] + vec1[3];
+    // The C's float val: summed in double, then rounded, as light compilers do.
+    // Unrounded, a scaled texture can end just past a sample and the face reads
+    // its lightmap one sample too wide.
+    const val0 = Math.fround(
+      p[0] * vec0[0] + p[1] * vec0[1] + p[2] * vec0[2] + vec0[3],
+    );
+    const val1 = Math.fround(
+      p[0] * vec1[0] + p[1] * vec1[1] + p[2] * vec1[2] + vec1[3],
+    );
     if (val0 < mins0) mins0 = val0;
     if (val0 > maxs0) maxs0 = val0;
     if (val1 < mins1) mins1 = val1;

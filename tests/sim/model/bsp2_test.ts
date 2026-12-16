@@ -335,6 +335,27 @@ Deno.test("BSP2 edge vertex numbers and marksurfaces past 16 bits", () => {
   assertEqual(mod.surfaces[far].extents[0], 64, "extents from the far vertex");
 });
 
+Deno.test("a scaled texture that fits its face adds no lightmap sample", () => {
+  const map = smallMap();
+  // an 80-unit square at (928, 392) with one 64-unit tile fitted to it
+  map.vertexes.splice(
+    0,
+    4,
+    [928, 392, 0],
+    [1008, 392, 0],
+    [1008, 472, 0],
+    [928, 472, 0],
+  );
+  map.texinfos = [{
+    vecs: [[0.8, 0, 0, 25.6], [0, -0.8, 0, 57.6]],
+    miptex: 0,
+    flags: 0,
+  }];
+  const face = loadBsp(writeMap(false, map)).surfaces[0];
+  assertEqual(Array.from(face.texturemins).join(), "768,-320", "texturemins");
+  assertEqual(Array.from(face.extents).join(), "64,64", "extents");
+});
+
 Deno.test("a leaf whose marksurfaces run past the lump is a Host_Error", () => {
   // smallMap has 3 marksurfaces. BSP2's 32-bit count on an empty leaf would
   // spin the render loops; on a liquid leaf it threw a TypeError.

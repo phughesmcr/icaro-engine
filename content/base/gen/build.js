@@ -6,7 +6,9 @@
 import { Colormap_Build } from "./colormap.js";
 import { Gfx_Build } from "./gfx.js";
 import {
-  BASE_MAP_NAMES,
+  BASE_COMPILED_MAP,
+  BASE_MAP_EDITING,
+  BASE_ROOM_NAMES,
   Map_Build,
   Map_IsSource,
   Map_SourceName,
@@ -43,6 +45,7 @@ export const BASE_PAK_BUDGET = 2 * 1024 * 1024;
 export const BASE_COPIED_FILES = [
   "gfx/palette.lmp",
   "quake.rc",
+  ...BASE_COMPILED_MAP,
 ];
 
 /**
@@ -104,7 +107,8 @@ export const BASE_GENERATOR_SOURCES = [
  * generated from the palette, the models (PlayerMdl_Build, PickupMdl_Build), the 2D art
  * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds
  * (Sound_Build): one sound/<name>.wav for each content/base/sound/<name>.json, the
- * maps (Map_Build): one maps/<name>.bsp for each content/base/maps/<name>.json,
+ * maps: start as it was compiled, and (Map_Build) one maps/<name>.bsp for each
+ * content/base/maps/<name>.json,
  * csprogs.dat and BASE_MODULE_FILE. progs: the compiled QuakeC (Base_Progs) as a Uint8Array,
  * packed as progs.dat; null leaves it out, which the art, sound and map tests
  * do. Throws when a source is missing or unexpected, or the pak is
@@ -115,6 +119,7 @@ export function Base_Build(sources, progs = null) {
     if (
       BASE_COPIED_FILES.includes(name) === false &&
       BASE_GENERATOR_SOURCES.includes(name) === false &&
+      BASE_MAP_EDITING.includes(name) === false &&
       name.startsWith(BASE_QC_PREFIX) === false &&
       name.startsWith(BASE_CSQC_PREFIX) === false &&
       // the engine pak's sources (engine_pak.js), which refuses its own strays
@@ -122,7 +127,7 @@ export function Base_Build(sources, progs = null) {
       (Sound_IsSource(name) === false ||
         BASE_SOUND_NAMES.some((w) => Sound_SourceName(w) === name) === false) &&
       (Map_IsSource(name) === false ||
-        BASE_MAP_NAMES.some((m) => Map_SourceName(m) === name) === false)
+        BASE_ROOM_NAMES.some((m) => Map_SourceName(m) === name) === false)
     ) {
       throw new Error("Base_Build: unexpected source " + name);
     }

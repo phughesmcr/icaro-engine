@@ -10,7 +10,7 @@ so that the engine boots, shows its console, menus and HUD, loads a map and runs
 the tests that don't depend on Quake's gameplay, with no LibreQuake or id data
 present.
 
-The base is a floor, not a game: it ships one or two rooms, with no monsters and
+The base is a floor, not a game: it ships a course and a room, with no monsters and
 no weapons. Its QuakeC has the basic map entities (doors, buttons, lifts,
 triggers, teleporters) and those of a course (checkpoints, a clock, a finish,
 pickups), so a map made for it can be more than rooms and exits. It
@@ -236,8 +236,9 @@ entities, nothing more.
   `client.qc` (the connection, the parms, `PutClientInServer`, `ClientKill`, the
   jump), `targets.qc` (firing targets), `triggers.qc` (`info_player_start`, the
   lights, the triggers, `trigger_teleport`), `run.qc` (checkpoints, the clock, the
-  finish, pickups) and `movers.qc` (`func_door`,
-  `func_button`, `func_plat`, `func_train`, `func_wall`, `func_illusionary`). It has no weapons and no monsters.
+  finish, pickups), `movers.qc` (`func_door`,
+  `func_button`, `func_plat`, `func_train`, `func_wall`, `func_illusionary`) and
+  `pads.qc` (`func_pad`). It has no weapons and no monsters.
 - **Compiler**: FTEQCC, `-Tid -O1` (id's format, version 6): `$FTEQCC`, else
   `<data>/fteqcc`. `deno task base-qc` compiles a copy of `content/base/qc/` in a
   temporary folder (`content/base/gen/qc.js`) and writes `content/base/qc/progs.dat`, which is
@@ -253,7 +254,8 @@ entities, nothing more.
   through the engine's loader, compares its header CRC and every system def's
   offset with `progdefs.ts`, and checks the pak built with it against the
   budget; `content/base/tests/play_test.js` runs `map start` on the base alone: the
-  player spawns, stands, walks, jumps and reaches `next` through the trigger;
+  player spawns and stands, then walks and jumps in `next` and reaches `start`
+  through the trigger;
   `content/base/tests/entities_test.js` and `run_test.js` play the map entities with
   one to three players.
   All run under `deno task test`, so in CI. The map tests
@@ -279,14 +281,13 @@ the planes inward by Quake's hull sizes. The exit is a `trigger_changelevel`
 brush model with no faces and its own hull trees, grown outward by the hull. The
 entities lump holds `worldspawn`, `info_player_start`, an `info_player_coop` at
 each of the `spawns`, an `info_player_deathmatch` at each of those and at the
-start and, in `start`, the trigger. Both maps have 15 `spawns`, so each of 16
-players has a place. Two maps: `start` (the servers' default and `GD_MAPS.hub`; 512×512×256)
-and `next` (384×384×192, the second room, so that changelevel tests have
-somewhere to go; it has no exit of its own). `next` was chosen for the name
-because `trigger_changelevel` takes the map's name and `next` reads as what it
-is. A step, a ledge or a slope can come later as extra convex brushes; a real
-compiler (ericw-tools, GPL-3, which a developer can run but CI doesn't have) is
-for hand-made maps, if the base ever has them.
+start and, where there is an exit, the trigger. Both maps have 15 `spawns`, so each
+of 16 players has a place. Two maps: `start` (the servers' default and
+`GD_MAPS.hub`) and `next` (512×512×256), a generated room whose exit leads to
+`start`, so that the tests have a level change. `start` is a course made in TrenchBroom
+and compiled with ericw-tools (GPL-3, which a developer can run but CI doesn't
+have), so its compiled files are committed
+([base content](wiki/base-content.md#how-its-built)).
 
 ## How it's built and where it lives
 
@@ -376,9 +377,10 @@ leaves room under it for better art and sounds than the minimum. Estimate:
 | menu, screen and intermission pics (built)          | 119 KB         |
 | six help pages (built, 64 KB each, uncompressed)    | 384 KB         |
 | sounds (17 short clips, two 1.25 s loops, built)    | 88 KB          |
-| `progs.dat` (40 KB), the models (21 KB, built)      | 61 KB          |
-| two room maps with generated textures and lightmaps | 39 KB (built)  |
-| **Total**                                           | **870–910 KB** |
+| `progs.dat` (45 KB), the models (21 KB, built)      | 66 KB          |
+| the start map (271 KB), its light (180 KB)          | 451 KB         |
+| a room with generated textures and lightmap         | 24 KB (built)  |
+| **Total**                                           | **1,357 KB**   |
 
 Generated art compresses well, so the transferred size should be a fraction of
 that; it was not measured.
@@ -470,8 +472,7 @@ step 7 wires `?base=`.
    (its five test importers follow), the room generator, generated textures and
    lightmap, `start` and the second room; tests load both with the stub module's
    progs. The rooms have 15 `info_player_coop` spawns besides
-   `info_player_start`, and 16 `info_player_deathmatch`; `next`'s start moved to
-   (144, 48) (#605).
+   `info_player_start`, and 16 `info_player_deathmatch`.
 6. **`progs.dat` and `player.mdl`** (about 10 files). `content/base/qc/`, compiled by a
    compiler at hand (at first at build time; since the later 2026-12-03 decision
    the compiled file is committed), packed by `base-build`; the exemption by

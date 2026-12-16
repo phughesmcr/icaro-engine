@@ -47,7 +47,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
       "a search before a map",
     );
 
-    await s.map(GD_BASE_MAPS.hub);
+    await s.map(GD_BASE_MAPS.next);
     await s.step(8);
 
     // finding: by classname, by field, by value
@@ -259,7 +259,7 @@ Deno.test("dev edicts: relinking and functions on LibreQuake", async () => {
 Deno.test("dev edicts: loading them registers no command or cvar", async () => {
   const s = await dev_open({ base: "icaro" });
   try {
-    await s.map(GD_BASE_MAPS.hub);
+    await s.map(GD_BASE_MAPS.next);
     const registered = async () => [
       await s.dev("commands", "find", "*"),
       await s.dev("cvars", "find", "*"),

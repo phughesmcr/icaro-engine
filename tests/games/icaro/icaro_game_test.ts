@@ -170,10 +170,10 @@ Deno.test("icaro: the menu before a game has no Continue or Save", () => {
 });
 
 Deno.test("icaro: it plays the base's maps", async () => {
-  await headlessMap(GD_BASE_MAPS.hub);
+  await headlessMap(GD_BASE_MAPS.next);
   assertEqual(cls.state, ca_connected, "cls.state");
   assertEqual(cls.signon, SIGNONS, "cls.signon");
-  assertEqual(localServer().name, GD_BASE_MAPS.hub, "map");
+  assertEqual(localServer().name, GD_BASE_MAPS.next, "map");
   assertEqual(cl.stats[STAT_HEALTH], 100, "health");
 
   const time = cl.time;

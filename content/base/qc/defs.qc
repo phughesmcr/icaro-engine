@@ -240,7 +240,7 @@ void(float stat, float type, string name) globalstat = #233;
 .vector move_end; // MoveTo: the end of this move,
 .void() move_done; // and what to do there
 .float moving; // has set off and not stopped since
-.float fired_at; // the door group last fired at this time
+.float fired_at; // when the door group last fired, or the pads' target is fired
 .float quiet_until; // a door's message waits until this time
 
 float tic; // the time this tic began

@@ -12,7 +12,7 @@ async function setup() {
   if (_setup === null) {
     _setup = (async () => {
       const { serverRealm } = await import("../support/server_realm.ts");
-      await serverRealm({ argv: ["-listen", "4"], map: "start" });
+      await serverRealm({ argv: ["-listen", "4"], map: "next" });
       return {
         ...await import("../../src/server/antilag.ts"),
         ...await import("../../src/sim/server_cvars.ts"),
