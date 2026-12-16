@@ -10,7 +10,7 @@ import { Wav_Write } from "../../../tools/formats/wav.js";
  * outside the game's own progs (docs/base-content.md, tiers 1 to 3): the
  * console's chat sound (`console.ts`), the two ambient loops (`sInit`), the
  * menu sounds (`menu.ts`) and the temporary entities' (`clInitTEnts`).
- * The base's own progs (content/base/qc/) play those in movers/.
+ * The base's own progs (content/base/qc/) play those in items/ and movers/.
  */
 export const BASE_SOUND_NAMES = [
   "sound/ambience/water1.wav",
@@ -20,6 +20,7 @@ export const BASE_SOUND_NAMES = [
   "sound/misc/menu2.wav",
   "sound/misc/menu3.wav",
   "sound/misc/talk.wav",
+  "sound/items/pickup.wav",
   "sound/movers/button.wav",
   "sound/movers/move.wav",
   "sound/movers/stop.wav",

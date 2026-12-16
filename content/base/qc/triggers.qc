@@ -86,7 +86,7 @@ void() InitTrigger =
 /*
 trigger_changelevel: a brush the player touches to go to the map named by its
 "map" key. The map goes through the engine's changelevel, so the server keeps
-the player's parms (SetChangeParms). The base has no intermission screen.
+the player's parms (SetChangeParms). It changes at once: results are for a trigger_finish.
 */
 void() changelevel_touch =
 {

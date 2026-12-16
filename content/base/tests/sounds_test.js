@@ -58,6 +58,7 @@ Deno.test("base sounds: every sound the engine or the progs name is in the pak",
       "src/ui/menu/touch.ts",
       "src/games/shared/temp_entities.ts",
       "content/base/qc/movers.qc",
+      "content/base/qc/run.qc",
       "content/base/qc/targets.qc",
       "content/base/qc/triggers.qc",
       "content/base/qc/world.qc",
@@ -193,8 +194,9 @@ Deno.test("base sounds: building twice gives the same bytes", () => {
   assertEqual(
     Object.keys(files).join(),
     "ambience_water1.wav,ambience_wind2.wav,hknight_hit.wav,misc_menu1.wav," +
-      "misc_menu2.wav,misc_menu3.wav,misc_talk.wav,movers_button.wav," +
-      "movers_move.wav,movers_stop.wav,weapons_r_exp3.wav," +
+      "misc_menu2.wav,misc_menu3.wav,misc_talk.wav,items_pickup.wav," +
+      "movers_button.wav,movers_move.wav,movers_stop.wav," +
+      "weapons_r_exp3.wav," +
       "weapons_ric1.wav,weapons_ric2.wav,weapons_ric3.wav,weapons_tink1.wav," +
       "wizard_hit.wav",
     "base-render's sound files",

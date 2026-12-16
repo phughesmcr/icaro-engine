@@ -1,0 +1,20 @@
+{
+  "duration": 0.22,
+  "peak": 0.7,
+  "layers": [
+    {
+      "wave": "triangle",
+      "freq": 988,
+      "length": 0.06,
+      "env": [[0, 0], [0.05, 1], [1, 0.3]]
+    },
+    {
+      "wave": "triangle",
+      "freq": 1319,
+      "start": 0.055,
+      "length": 0.16,
+      "env": [[0, 0], [0.03, 1], [1, 0]],
+      "curve": 2
+    }
+  ]
+}

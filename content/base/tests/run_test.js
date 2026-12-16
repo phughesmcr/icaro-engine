@@ -1,0 +1,344 @@
+// The base's runs (content/base/qc/run.qc), played by one to three players in a
+// room built here: checkpoints, the clock, the finish, the results and
+// pickups. What the HUD draws of them is in tests/games/icaro/icaro_game_test.ts.
+
+import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import { serverRealm, spawnMap } from "../../../tests/support/server_realm.ts";
+import {
+  guestEdict,
+  guestFrames,
+  guestJoin,
+  guestPlace,
+  guestRunQc,
+  guests,
+} from "../../../tests/support/guests.ts";
+import { comAddPack, comOpenBlobPak } from "../../../src/fs/game_files.ts";
+import { cvarSetValue } from "../../../src/console/cvar.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
+import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
+import { prGetString } from "../../../src/vm/progs.ts";
+import { edFindField, edFindGlobal } from "../../../src/vm/edict.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
+import { svCustomizeEntity } from "../../../src/server/candidates.ts";
+import { sv, svCustomstats, svs } from "../../../src/server/state.ts";
+import { svc_intermission } from "../../../src/net/protocol/protocol_defs.ts";
+import { Pak_Write } from "../../../tools/formats/pak.js";
+import { Room_Build, Room_Parse } from "../gen/room.js";
+
+const FLOOR = 24; // a standing player's origin
+const START = [64, 64, FLOOR];
+const TIC = 1 / 64; // a fraction that floats hold
+
+const brush = (classname, x, y, keys = {}, half = 16) => ({
+  keys: { classname, ...keys },
+  mins: [x - half, y - half, 0],
+  maxs: [x + half, y + half, 32],
+});
+const lamp = (targetname) => ({
+  keys: { classname: "func_wall", targetname },
+  mins: [1000, 1000, 200],
+  maxs: [1010, 1010, 210],
+});
+const pickup = (x, y, keys = {}) => ({
+  keys: { classname: "item_pickup", origin: `${x} ${y} 24`, ...keys },
+});
+
+const CHECKPOINTS = [
+  brush("trigger_checkpoint", 300, 100, { angle: "90" }),
+  brush("trigger_checkpoint", 300, 300, { target: "mark", message: "Halfway" }),
+  {
+    keys: {
+      classname: "info_teleport_destination",
+      targetname: "mark",
+      origin: "400 300 0",
+      angle: "180",
+    },
+  },
+  brush("trigger_respawn", 500, 100, { message: "Oops" }),
+  // a pillar with room for one, and the checkpoint on it
+  {
+    keys: { classname: "func_wall" },
+    mins: [680, 280, 0],
+    maxs: [720, 320, 40],
+  },
+  {
+    keys: { classname: "trigger_checkpoint", targetname: "pillar" },
+    mins: [680, 280, 40],
+    maxs: [720, 320, 72],
+  },
+];
+
+const MAPS = {
+  checkpoints: CHECKPOINTS,
+  course: [
+    ...CHECKPOINTS,
+    brush("trigger_timer", 64, 64, {}, 40),
+    brush("trigger_finish", 800, 100, {
+      map: "next",
+      wait: "5",
+      target: "flag",
+      killtarget: "line",
+      targetname: "line",
+    }),
+    lamp("flag"),
+  ],
+  // no timer, no map, no limit, and somewhere to see the results from
+  endless: [
+    brush("trigger_finish", 800, 100, { wait: "-1" }),
+    {
+      keys: {
+        classname: "info_intermission",
+        origin: "512 512 200",
+        mangle: "30 45 0",
+      },
+    },
+  ],
+  pickups: [
+    pickup(300, 100, { target: "all" }),
+    pickup(400, 100, { target: "all", count: "5" }),
+    lamp("all"),
+    pickup(300, 300, { target: "each", spawnflags: "1" }),
+    pickup(400, 300, { target: "each", spawnflags: "1" }),
+    lamp("each"),
+  ],
+};
+
+await serverRealm({ argv: ["-listen", "4"] });
+comAddPack(
+  await comOpenBlobPak(
+    new Blob([Pak_Write(
+      Object.entries(MAPS).map(([name, entities]) => ({
+        name: `maps/${name}.bsp`,
+        data: Room_Build(
+          Room_Parse(name, {
+            title: name,
+            size: [1024, 1024, 256],
+            light: [64, 176],
+            start: { origin: START, angle: 0 },
+            spawns: [[64, 160, FLOOR], [64, 256, FLOOR]],
+          }),
+          entities,
+        ),
+      })),
+    )]),
+    "pak1.pak",
+  ),
+);
+cvarSetValue("deathmatch", 0);
+cvarSetValue("coop", 1);
+
+function load(map, players = 1) {
+  for (const client of svs.clients) client.active = false;
+  spawnMap(map);
+  hostTiming.hostFrametime = TIC;
+  for (let i = 0; i < players; i++) guestJoin(i);
+  seconds(0.25);
+}
+
+const seconds = (n) => guestFrames(Math.round(n / TIC));
+
+function visit(i, x, y, z = FLOOR) {
+  guestPlace(i, x, y, z);
+  guestFrames(1);
+}
+
+const field = (ent, name) => ent._floatView[edFindField(name).ofs];
+const player = (i, name) => field(guestEdict(i), name);
+const global = (name) => qcvm.prGlobalsFloat[edFindGlobal(name).ofs];
+const origin = (i) => [...guestEdict(i).v.origin];
+const isDuring = () => global("results_at") > 0;
+const leave = (i) => {
+  guestRunQc(i, qcvm.prGlobalStruct.ClientDisconnect);
+  svs.clients[i].active = false;
+};
+const entities = () =>
+  sv.edicts.slice(0, sv.numEdicts).filter((e) => e.free === false);
+const named = (targetname) =>
+  entities().find((e) => prGetString(e.v.targetname) === targetname);
+
+function assertAt(i, [x, y, z], what, slack = 1) {
+  const at = origin(i);
+  assert(
+    Math.hypot(at[0] - x, at[1] - y) <= slack && Math.abs(at[2] - z) <= 4,
+    `${what}: at ${at}, not ${[x, y, z]}`,
+  );
+  assert((guestEdict(i).v.flags & FL_ONGROUND) !== 0, what + ": standing");
+}
+
+Deno.test("base runs: a player who falls goes back to the last checkpoint they touched", () => {
+  load("checkpoints");
+  visit(0, 500, 100);
+  seconds(0.5);
+  assertAt(0, START, "none yet: the start");
+  assert(guests[0].heard.includes("Oops"), "the pit's message");
+
+  visit(0, 300, 100);
+  seconds(0.5);
+  assertEqual(guests[0].heard.split("Checkpoint").length, 2, "told once");
+  visit(0, 500, 100);
+  seconds(0.5);
+  assertEqual(guests[0].yaw, 90, "facing the checkpoint's angle");
+  assertAt(0, [300, 100, FLOOR], "in the middle of the trigger");
+
+  visit(0, 300, 300);
+  assert(guests[0].heard.includes("Halfway"), "a message of its own");
+  visit(0, 500, 100);
+  seconds(0.5);
+  assertAt(0, [400, 300, FLOOR], "at the checkpoint's target");
+
+  visit(0, 900, 900);
+  guestRunQc(0, qcvm.prGlobalStruct.ClientKill);
+  seconds(0.5);
+  assertAt(0, [400, 300, FLOOR], "kill does the same");
+  assertEqual(svCustomstats.length, 0, "a map with no clock sends none");
+});
+
+Deno.test("base runs: players who fall together come back side by side", () => {
+  load("checkpoints", 3);
+  for (let i = 0; i < 3; i++) visit(i, 300, 100);
+  for (let i = 0; i < 3; i++) guestPlace(i, 500, 100, FLOOR);
+  guestFrames(1);
+  seconds(0.5);
+  for (let i = 0; i < 3; i++) {
+    assertAt(i, [300, 100, FLOOR], "player " + i, 49);
+    for (let j = 0; j < i; j++) {
+      const [a, b] = [origin(i), origin(j)];
+      assert(
+        Math.abs(a[0] - b[0]) >= 32 || Math.abs(a[1] - b[1]) >= 32,
+        `${i} and ${j} overlap: ${a} and ${b}`,
+      );
+    }
+  }
+});
+
+Deno.test("base runs: where there is no room beside a checkpoint, who stands on it makes way", () => {
+  load("checkpoints", 2);
+  visit(1, 700, 300, 40 + FLOOR);
+  visit(1, 900, 900);
+  visit(0, 700, 300, 40 + FLOOR);
+  seconds(0.5);
+  visit(1, 500, 100);
+  seconds(0.5);
+  assertAt(1, [700, 300, 40 + FLOOR], "the one who fell");
+  assertAt(0, START, "the one who stood there");
+});
+
+Deno.test("base runs: the clock starts on leaving the start area, and again after a return to it", () => {
+  load("course");
+  assertEqual(player(0, "run_state"), 1, "waiting");
+  assertEqual(player(0, "run_clock"), 0, "at 0");
+  seconds(2);
+  guestPlace(0, 300, 100, FLOOR);
+  const left = sv.time;
+  seconds(1);
+  assertEqual(player(0, "run_state"), 2, "going");
+  assert(Math.abs(player(0, "run_clock") - left) <= 2 * TIC, "since it left");
+
+  visit(0, 64, 64);
+  assertEqual(player(0, "run_state"), 1, "waiting again");
+  visit(0, 500, 100);
+  seconds(0.5);
+  assertAt(0, START, "with no checkpoint left over from the last run");
+});
+
+Deno.test("base runs: the first to finish starts the countdown, and then everyone sees the results", () => {
+  load("course", 2);
+  guestPlace(0, 600, 600, FLOOR);
+  guestPlace(1, 600, 700, FLOOR);
+  seconds(3);
+  visit(0, 800, 100);
+  const time = player(0, "run_clock");
+  assert(Math.abs(time - 3) <= 4 * TIC, "its time: " + time);
+  assertEqual(global("run_times[0]"), time, "for everyone's list");
+  assertEqual(player(0, "run_state"), 3, "done");
+  assert(
+    guests[1].heard.includes("guest0") &&
+      guests[1].heard.includes(" finished in "),
+    "the others are told: " + guests[1].heard,
+  );
+  assertEqual(named("flag").v.frame, 1, "its target is fired");
+  assertEqual(named("line"), undefined, "and it can remove itself");
+
+  seconds(4.5);
+  assertEqual(isDuring(), false, "the other has 5 seconds");
+  visit(0, 64, 64);
+  assertEqual(player(0, "run_clock"), time, "a finished run stays finished");
+  seconds(0.7);
+  assertEqual(isDuring(), true, "then the results");
+  for (const i of [0, 1]) {
+    assertEqual(guestEdict(i).v.movetype, 0, "player " + i + " stops");
+    const { heard } = guests[i];
+    assert(heard.includes(String.fromCharCode(svc_intermission)), "is told");
+  }
+
+  guestJoin(2);
+  assertEqual(guestEdict(2).v.movetype, 0, "one who joins now stops too");
+  assertEqual(global("run_times[1]"), 0, "one who didn't finish has no time");
+
+  guests[1].buttons = 2;
+  seconds(2);
+  assertEqual(svs.changelevelIssued, false, "time to read them");
+  seconds(1.2);
+  assertEqual(svs.changelevelIssued, true, "then a jump goes on");
+});
+
+Deno.test("base runs: the results come at once when nobody is left to wait for, and end by themselves", () => {
+  load("endless", 3);
+  visit(0, 800, 100);
+  seconds(60);
+  assertEqual(isDuring(), false, "a wait of -1 has no limit");
+  leave(1);
+  visit(2, 800, 100);
+  seconds(0.2);
+  assertEqual(isDuring(), true, "two finished and one left");
+  assertEqual(origin(0).join(), "512,512,200", "seen from info_intermission");
+  assertEqual(guestEdict(0).v.angles[0], 30, "looking along its mangle");
+  seconds(19);
+  assertEqual(svs.changelevelIssued, false, "the results stay");
+  seconds(1.5);
+  assertEqual(svs.changelevelIssued, true, "for 20 seconds");
+});
+
+Deno.test("base runs: a pickup is for the first who comes, and the last one fires their target", () => {
+  load("pickups", 2);
+  assertEqual(global("pickups_all"), 8, "what there is to collect");
+  visit(0, 300, 100);
+  visit(1, 300, 100);
+  assertEqual(guestEdict(0).v.frags, 1, "the first has it");
+  assertEqual(guestEdict(1).v.frags, 0, "the second doesn't");
+  assertEqual(named("all").v.frame, 0, "one is left");
+  visit(1, 400, 100);
+  assertEqual(guestEdict(1).v.frags, 5, "worth its count");
+  assertEqual(named("all").v.frame, 1, "that was the last");
+  seconds(0.2);
+  assertEqual(
+    entities().filter((e) => prGetString(e.v.model) === "progs/pickup.mdl")
+      .length,
+    2,
+    "both are gone",
+  );
+});
+
+Deno.test("base runs: a pickup with spawnflag 1 is there for every player once", () => {
+  load("pickups", 2);
+  const ofs = edFindField("customizeentityforclient").ofs;
+  const coin = entities().find((e) =>
+    prGetString(e.v.classname) === "item_pickup" && e.v.spawnflags === 1
+  );
+  const seen = (i) =>
+    svCustomizeEntity(coin._intView[ofs], coin, guestEdict(i));
+  visit(0, 300, 300);
+  seconds(0.2);
+  assertEqual(guestEdict(0).v.frags, 1, "once, however long they stay");
+  assertEqual(seen(0), false, "gone for who has it");
+  assertEqual(seen(1), true, "there for who hasn't");
+
+  visit(1, 400, 300);
+  assertEqual(named("each").v.frame, 0, "nobody has both");
+  visit(0, 400, 300);
+  assertEqual(named("each").v.frame, 1, "one player has");
+
+  leave(0);
+  guestJoin(0);
+  assertEqual(seen(0), true, "there for the next player in the slot");
+});

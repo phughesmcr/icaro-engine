@@ -4,4 +4,5 @@ world.qc
 targets.qc
 client.qc
 triggers.qc
+run.qc
 movers.qc

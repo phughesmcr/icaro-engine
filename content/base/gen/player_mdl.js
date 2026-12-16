@@ -13,6 +13,7 @@
 // drawn in the ranges the engine translates for the player's colours
 // (rTranslatePlayerSkin, and the menu's player preview).
 
+import { Mdl_NormalIndex, Mdl_Write } from "./mdl.js";
 import { Dither, Image, inCircle } from "./raster.js";
 
 /** Where the model goes in the pak */
@@ -23,10 +24,6 @@ export const PLAYER_MDL_FRAMES = ["stand", "air"];
 
 export const PLAYER_SKIN_WIDTH = 128;
 export const PLAYER_SKIN_HEIGHT = 96;
-
-/** modelgen.h: IDPO, version 6 */
-const MDL_IDENT = 0x4f504449;
-const MDL_VERSION = 6;
 
 /** Model units per vertex byte, and the model-space corner of byte (0, 0, 0) */
 const SCALE = 0.25;
@@ -44,61 +41,6 @@ const GOLD = 192; // 192-199, bright to dark
 const BLUE = 208; // 208-215, bright to dark
 const GRAY = 0; // 0-15, black to white
 const OUTLINE = 1;
-
-/**
- * Lighting normals: for each direction (x, y, z in -1..1) the index of the
- * engine's table of 162 normals (rAvertexNormals, normal_dots.ts) that comes
- * closest to it, found once by comparing the table with each direction.
- */
-const NORMALS = [
-  [-1, -1, -1, 159],
-  [-1, -1, 0, 117],
-  [-1, -1, 1, 125],
-  [-1, 0, -1, 153],
-  [-1, 0, 0, 143],
-  [-1, 0, 1, 15],
-  [-1, 1, -1, 156],
-  [-1, 1, 0, 20],
-  [-1, 1, 1, 17],
-  [0, -1, -1, 91],
-  [0, -1, 0, 104],
-  [0, -1, 1, 130],
-  [0, 0, -1, 84],
-  [0, 0, 1, 5],
-  [0, 1, -1, 71],
-  [0, 1, 0, 32],
-  [0, 1, 1, 7],
-  [1, -1, -1, 99],
-  [1, -1, 0, 100],
-  [1, -1, 1, 138],
-  [1, 0, -1, 65],
-  [1, 0, 0, 52],
-  [1, 0, 1, 49],
-  [1, 1, -1, 73],
-  [1, 1, 0, 42],
-  [1, 1, 1, 45],
-];
-
-/** 1 over the length of a direction of NORMALS, by its number of non-zero axes */
-const INV_LENGTH = [0, 1, 0.7071067811865476, 0.5773502691896258];
-
-/**
- * The index of the table normal closest to the direction (nx, ny, nz), which
- * need not be a unit vector.
- */
-function NormalIndex(nx, ny, nz) {
-  let best = 0;
-  let bestDot = -1e30;
-  for (const [x, y, z, index] of NORMALS) {
-    const axes = Math.abs(x) + Math.abs(y) + Math.abs(z);
-    const dot = (nx * x + ny * y + nz * z) * INV_LENGTH[axes];
-    if (dot > bestDot) {
-      bestDot = dot;
-      best = index;
-    }
-  }
-  return best;
-}
 
 /**
  * The boxes. Each is a hexahedron: corner (a, b, c) of a, b, c in 0 and 1 is
@@ -521,7 +463,7 @@ function BuildMesh() {
         }
       }
 
-      const normal = NormalIndex(n[0], n[1], n[2]);
+      const normal = Mdl_NormalIndex(n[0], n[1], n[2]);
       const first = verts.length;
       for (const [k, i] of face.entries()) {
         const [u, v] = uv[k];
@@ -548,97 +490,20 @@ function FramePositions(mesh, frame) {
   return mesh.verts.map((v) => cache[v.box][v.corner]);
 }
 
-/** One byte of a vertex position on an axis */
-function Quantise(value, axis) {
-  const b = Math.round((value - SCALE_ORIGIN[axis]) / SCALE);
-  if (b < 0 || b > 255) throw new Error("PlayerMdl: a vertex is out of range");
-  return b;
-}
-
-/**
- * Builds progs/player.mdl (modelgen.h's aliashdr: version 6, one skin, the
- * frames of PLAYER_MDL_FRAMES, no frame groups). Returns the file's bytes.
- */
+/** Builds progs/player.mdl, with the frames of PLAYER_MDL_FRAMES */
 export function PlayerMdl_Build() {
   const mesh = BuildMesh();
-  const numverts = mesh.verts.length;
-  const numtris = mesh.tris.length;
-  const numframes = PLAYER_MDL_FRAMES.length;
-  const skinBytes = PLAYER_SKIN_WIDTH * PLAYER_SKIN_HEIGHT;
-  const frameBytes = 4 + 4 + 4 + 16 + numverts * 4;
-  const size = 84 + 4 + skinBytes + numverts * 12 + numtris * 16 +
-    numframes * frameBytes;
-  const out = new Uint8Array(size);
-  const v = new DataView(out.buffer);
-
-  v.setInt32(0, MDL_IDENT, true);
-  v.setInt32(4, MDL_VERSION, true);
-  for (let i = 0; i < 3; i++) {
-    v.setFloat32(8 + i * 4, SCALE, true);
-    v.setFloat32(20 + i * 4, SCALE_ORIGIN[i], true);
-  }
-  v.setFloat32(32, BOUNDING_RADIUS, true);
-  v.setFloat32(36, 0, true); // eyeposition: the QuakeC sets view_ofs
-  v.setFloat32(40, 0, true);
-  v.setFloat32(44, 22, true);
-  v.setInt32(48, 1, true); // numskins
-  v.setInt32(52, PLAYER_SKIN_WIDTH, true);
-  v.setInt32(56, PLAYER_SKIN_HEIGHT, true);
-  v.setInt32(60, numverts, true);
-  v.setInt32(64, numtris, true);
-  v.setInt32(68, numframes, true);
-  v.setInt32(72, 0, true); // synctype: ST_SYNC
-  v.setInt32(76, 0, true); // flags
-  v.setFloat32(80, 0, true); // size
-
-  let o = 84;
-  v.setInt32(o, 0, true); // a single skin, not a group
-  out.set(mesh.skin.data, o + 4);
-  o += 4 + skinBytes;
-
-  for (const vert of mesh.verts) {
-    v.setInt32(o, 0, true); // onseam
-    v.setInt32(o + 4, vert.s, true);
-    v.setInt32(o + 8, vert.t, true);
-    o += 12;
-  }
-  for (const [a, b, c] of mesh.tris) {
-    v.setInt32(o, 1, true); // facesfront
-    v.setInt32(o + 4, a, true);
-    v.setInt32(o + 8, b, true);
-    v.setInt32(o + 12, c, true);
-    o += 16;
-  }
-
-  for (const [frame, name] of PLAYER_MDL_FRAMES.entries()) {
-    v.setInt32(o, 0, true); // a single frame, not a group
-    o += 4;
-    const bytes = FramePositions(mesh, frame).map((p, i) => [
-      Quantise(p[0], 0),
-      Quantise(p[1], 1),
-      Quantise(p[2], 2),
-      mesh.verts[i].normal,
-    ]);
-    const min = [255, 255, 255];
-    const max = [0, 0, 0];
-    for (const b of bytes) {
-      for (let k = 0; k < 3; k++) {
-        min[k] = Math.min(min[k], b[k]);
-        max[k] = Math.max(max[k], b[k]);
-      }
-    }
-    for (let k = 0; k < 3; k++) {
-      out[o + k] = min[k];
-      out[o + 4 + k] = max[k];
-    }
-    o += 8;
-    for (let i = 0; i < name.length; i++) out[o + i] = name.charCodeAt(i);
-    o += 16;
-    for (const b of bytes) {
-      out.set(b, o);
-      o += 4;
-    }
-  }
-  if (o !== size) throw new Error("PlayerMdl: size " + o + " != " + size);
-  return out;
+  return Mdl_Write({
+    skin: mesh.skin,
+    verts: mesh.verts,
+    tris: mesh.tris,
+    frames: PLAYER_MDL_FRAMES.map((name, frame) => ({
+      name,
+      positions: FramePositions(mesh, frame),
+    })),
+    scale: SCALE,
+    origin: SCALE_ORIGIN,
+    radius: BOUNDING_RADIUS,
+    eye: [0, 0, 22], // the QuakeC sets view_ofs
+  });
 }
