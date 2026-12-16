@@ -18,6 +18,7 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
     const path of [
       "secret.txt",
       "dist/index.html",
+      "dist/_headers",
       "dist/static/icaro/id1/pak0.pak",
       "data/id1/pak0.pak",
       "data/id1/maps/e1m1.bsp",
@@ -51,7 +52,7 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
   try {
     for (
       const [path, body] of [
-        ["/", "dist/index.html"],
+        ["/?base=librequake", "dist/index.html"],
         ["/static/icaro/id1/pak0.pak", "dist/static/icaro/id1/pak0.pak"],
         [LQ + "pak0.pak", "data/librequake/id1/pak0.pak"],
         [LQ + "maps/lqdm2.bsp", "data/librequake/id1/maps/lqdm2.bsp"],
@@ -61,6 +62,10 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
       const response = await ask(path);
       assertEquals([response.status, await response.text()], [200, body], path);
     }
+
+    // Where every player gets the content the rooms run
+    const bare = await ask("/");
+    assertEquals(bare.headers.get("location"), ORIGIN + "/?base=librequake");
 
     const part = await ask(LQ + "pak0.pak", {
       headers: { range: "bytes=0-3" },
@@ -75,6 +80,7 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
 
     for (
       const path of [
+        "/_headers",
         "/static/pak0.pak",
         "/static/id1/pak0.pak",
         "/static/maps/e1m1.bsp",
@@ -94,6 +100,9 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
       assertEquals(response.status, 404, path);
     }
 
+    const outside = new Request(ORIGIN + "/?base=librequake");
+    assertEquals((await handler(outside, "203.0.113.5")).status, 403);
+
     // The lobby is for this server's own page, not another site's
     const upgrade = (origin) =>
       ask("/mp/lobby", {
@@ -112,16 +121,16 @@ Deno.test("LAN server: STUN tells a browser its own address", () => {
   const request = new Uint8Array(20);
   request.set([0, 1, 0, 0, 0x21, 0x12, 0xa4, 0x42]);
   request.fill(7, 8);
-  // The address and port of RFC 5769's sample IPv4 response
   assertEquals(
-    [...stunAnswer(request, "192.0.2.1", 32853)],
+    [...stunAnswer(request, "192.168.1.7", 32853)],
     [1, 1, 0, 12, 0x21, 0x12, 0xa4, 0x42]
       .concat(Array(12).fill(7))
-      .concat([0, 0x20, 0, 8, 0, 1, 0xa1, 0x47, 0xe1, 0x12, 0xa6, 0x43]),
+      .concat([0, 0x20, 0, 8, 0, 1, 0xa1, 0x47, 0xe1, 0xba, 0xa5, 0x45]),
   );
   assertEquals(
-    stunAnswer(new TextEncoder().encode("hello"), "192.0.2.1", 1),
+    stunAnswer(new TextEncoder().encode("hello"), "192.168.1.7", 1),
     null,
   );
-  assertEquals(stunAnswer(new Uint8Array(20), "192.0.2.1", 1), null);
+  assertEquals(stunAnswer(request, "203.0.113.5", 1), null);
+  assertEquals(stunAnswer(new Uint8Array(20), "192.168.1.7", 1), null);
 });

@@ -31,6 +31,10 @@ const LQ_URL = "static/" + LQ_DIR;
 const LQ_FILE =
   /^(pak[01]\.pak|maps\/lqdm\d+\.(bsp|lit)|music\/track\d\d\.ogg|docs\/.+)$/;
 
+// A private network's addresses (RFC 1918), and this machine's. Others get no
+// answer: a machine may also be on the internet.
+const PRIVATE_IP = /^(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))\./;
+
 /** LibreQuake's file rest in the data folder, or null when it isn't served */
 async function lqFile(data: string, rest: string): Promise<string | null> {
   if (LQ_FILE.test(rest) === false) return null;
@@ -62,7 +66,15 @@ export function createLanHandler(
   },
 ): (request: Request, ip: string) => Promise<Response> {
   return async (request, ip) => {
-    const path = Serve_SafePath(new URL(request.url).pathname);
+    const url = new URL(request.url);
+    const path = Serve_SafePath(url.pathname);
+    if (PRIVATE_IP.test(ip) === false) {
+      return new Response("Forbidden\n", { status: 403 });
+    }
+    if (url.pathname === "/" && url.search === "") {
+      // Rooms run LibreQuake: a player who starts Icaro's base can't join one
+      return Response.redirect(new URL("/?base=librequake", url), 302);
+    }
     if (path === "mp/lobby" && request.headers.has("upgrade")) {
       // Only this server's own page: not another site open in a browser here
       const own = "http://" + request.headers.get("host");
@@ -75,7 +87,7 @@ export function createLanHandler(
       if (rest === SERVE_LOOSE_LISTING) return await lqListing(data);
       const file = await lqFile(data, rest);
       if (file !== null) return await serveFile(request, file);
-    } else if (path !== null) {
+    } else if (path !== null && path !== "_headers") {
       return await serveDir(request, { fsRoot: dist, quiet: true });
     }
     return new Response("Not found\n", { status: 404 });
@@ -102,7 +114,8 @@ export function stunAnswer(
     request.byteLength,
   );
   if (
-    request.length < 20 || ask.getUint16(0) !== 0x0001 ||
+    PRIVATE_IP.test(address) === false || request.length < 20 ||
+    ask.getUint16(0) !== 0x0001 ||
     ask.getUint32(4) !== STUN_COOKIE
   ) return null;
   const answer = new Uint8Array(32);
@@ -133,9 +146,13 @@ if (import.meta.main) {
 
   const addresses = Deno.networkInterfaces()
     .filter((i) =>
-      i.family === "IPv4" && /^(127|169\.254)\./.test(i.address) === false
+      PRIVATE_IP.test(i.address) && i.address.startsWith("127.") === false
     )
     .map((i) => i.address);
+  if (addresses.length === 0) {
+    console.error("This machine isn't on a private network.");
+    Deno.exit(1);
+  }
   const stun = createSocket("udp4");
   stun.on("message", (request, from) => {
     const answer = stunAnswer(request, from.address, from.port);

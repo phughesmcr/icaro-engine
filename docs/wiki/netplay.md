@@ -87,8 +87,10 @@ In a local game it is on [server](server.md).
 `deno task lan` (`apps/lobby/lan.ts`) is for a network you trust.
 
 - It serves `apps/web/dist/` and, from the data folder, only the files of the
-  LibreQuake release, by name. Its lobby takes connections only from its own
-  page, and has no Turnstile or TURN. `deno task lobby` stays on `127.0.0.1`.
+  LibreQuake release, by name, and only to private network addresses. Its
+  lobby takes connections only from its own page, and has no Turnstile or
+  TURN. `deno task lobby` stays on `127.0.0.1`.
+- It sends a bare address to `?base=librequake`, the content rooms run.
 - It answers STUN on the same port over UDP. Without the internet a browser
   otherwise offers only a `.local` name, and a join fails where those don't
   resolve: a network that blocks multicast, or WebKit with Chromium.
