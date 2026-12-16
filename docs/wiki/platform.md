@@ -1,73 +1,94 @@
 # Platform
 
-What the engine sits on: system calls, the common helpers (parsing, messages,
-math, localization), the pak file system and game directories, the window, and
-mouse and gamepad input.
+What the engine stands on: finding and reading game files, the window, mouse and
+gamepad input, and small shared helpers. Touch and phones are on
+[mobile](mobile.md).
+
+Quake kept each system's code in its own files (`sys_*.c`, `vid_*.c`, `in_*.c`)
+and everything common in `common.c`. Its files come from `pak` archives and loose
+files in a game directory, searched newest first, which is why a mod is only a
+folder of changes over `id1`. Memory was one block (the hunk, zone and cache in
+`zone.c`). QuakeSpasm moved windows and input to SDL, and Quakespasm-Spiked let
+paks have any name.
+
+In Icaro the browser or Deno is the system. A host passes the engine what it has
+through ports (`src/platform/ports/`), so the engine's core hardly ever calls a
+browser directly. JavaScript's own heap replaces Quake's memory code, so `flush` does
+nothing.
 
 ## In the code
 
-- `src/platform/`: `sys.ts`, `vid_state.ts`, `ports/` (what a host provides),
-  `browser/video.ts` and `browser/web_input.ts`.
-- `src/fs/` (the filesystem and paks), `src/util/`.
-- `src/games/quake/default_cfg.ts`.
-- Tests: `tests/util/`, `tests/fs/`, `tests/platform/`.
+- `src/platform/`: `sys.ts`, `ports/`, `browser/` (`video.ts`, `web_input.ts` and
+  touch) and `deno/`.
+- `src/fs/`: the search path, paks and game directories.
+- `src/console/loc.ts` (translated text) and `src/sim/mathlib.ts`.
+- `src/games/quake/default_cfg.ts`: the built-in `default.cfg`.
 
-## References
+## Where game files come from
 
-`WinQuake/common.c` and `mathlib.c`. The search path is Quakespasm-Spiked's;
-gamepad handling follows Ironwail's `in_sdl.c`; localization and the built-in
-`default.cfg` follow Ironwail.
+`src/fs/virtual_fs.ts` searches a game directory's loose files, then its paks, then
+the next directory down, as Quakespasm-Spiked does. In one directory the paks go,
+first to last:
+
+1. those with any other name, in reverse order of name (none with
+   `-nowildpaks`);
+2. `pakN.pak`, highest number first;
+3. the names in `pak.lst`.
+
+Loose files outside a game directory come after every pak.
+
+On a computer the game files are in `$ICARO_DATA`, or else `~/.quake`, laid out as
+Quake installs them: `id1/`, `rogue/`, `rerelease/`, `librequake/id1/`, and
+Icaro's own paks in `icaro/`. Under WSL, point it at the copy on Windows. Code
+gets paths from `src/platform/deno/game_data.ts` and needs
+`--allow-env=ICARO_DATA,HOME,USERPROFILE`. `deno task fetch-data` downloads
+LibreQuake, which the tests use.
+
+In a browser, the same folders are at `/static/<game>/`. The development server
+reads them from the data folder and builds Icaro's paks in memory. A game
+directory must have a `pak0.pak`, a `progs.dat`, or an `icaro-files.json`, the list
+of its loose files that Icaro's servers and `deno task client-build` write.
 
 ## Features
 
-| Feature | From | Status | Notes / PR |
+| Feature | From | Status | Notes |
 | --- | --- | --- | --- |
-| `pak.lst`, and paks not named `pakN.pak` | QSS, FTE | done | #829 |
-| Several game directories at once | IW, QSS | done | #846 |
-| zip, pk3 and kpf mounts | QSS, FTE | missing | zip is only read to unpack the LibreQuake download |
-| Localization strings and their placeholders | QS, IW | done | |
-| Localization read from `QuakeEX.kpf` | QS | missing | only loose and pak files are read |
+| Paks with any name, and `pak.lst` | QSS, FTE | done | |
+| Several game directories at once | IW, QSS | done | the game server takes one `-game` |
+| zip, pk3 and kpf archives | QSS, FTE | missing | zip is read only to unpack LibreQuake's download |
+| Translated text | QS, IW | partial | from loose and pak files, not the rerelease's `QuakeEX.kpf` |
 | A built-in `default.cfg` when no pak has one | QS, IW | done | |
-| HTTP add-on mod list and downloads | IW | missing | |
+| Listing and downloading add-ons | IW | missing | |
 | `vid_vsync` | QS, IW | done | |
-| Raw mouse input, `in_rawmouse` | Icaro | done | where the browser allows it |
-| Mouse Look menu entry | IW | missing | `freelook` is a cvar only |
-| Gamepad sticks, deadzones and response curve | QS, IW | done | look speed: `gp_look_yaw`, `gp_look_pitch` |
-| Bindable pad buttons, captured by the Keys menu | QS, IW | done | #263 |
-| Rumble, `joy_rumble` | IW | done | |
-| `joy_invert`, `joy_sensitivity_*`, `joy_swapmovelook`, `joy_deadzone_trigger` | IW | done | #1076; defaults keep Icaro's look speed (140, 150) and trigger threshold (0.5), not IW's |
-| `joy_flick*`, `joy_device`, gamepad `gyro_*` | IW | missing | touch gyro aiming is separate |
+| Raw mouse input (`in_rawmouse`) | Icaro | done | where the browser allows it |
+| A Mouse Look menu entry | IW | missing | `freelook` is a cvar only |
+| Gamepad sticks, deadzones and response curve | QS, IW | done | `joy_sensitivity_yaw` and `_pitch` set the turning speed, `joy_invert` and `joy_swapmovelook` the sticks |
+| Pad buttons bound in the Keys menu | QS, IW | done | |
+| Rumble (`joy_rumble`) | IW | done | |
+| `joy_flick*`, `joy_device`, aiming by a gamepad's gyro | IW | missing | touch has its own gyro aiming |
 
 ## Open issues
 
-- A dedicated server takes only one `-game`.
-- Parts of `src/client/` still use `window` directly instead of a port
-  (`connection.ts`, `net/reconnect.ts`).
+- The game server takes only one `-game`.
+- A few files outside `src/platform/` still use the browser's `window` and
+  `document` directly: `connection.ts`, `net/reconnect.ts` and `net/demo.ts` in
+  `src/client/`, `pics.ts` and `screen/screen.ts` in `src/ui/`, and the `menu.ts` of
+  both game modules.
 - No file in `src/` has an SPDX licence header.
-- Fullscreen and a real controller haven't been checked. (unchecked)
+- Fullscreen and a real gamepad haven't been checked. (unchecked)
 
 ## Decisions
 
-- The JS heap replaces the C zone, hunk and cache; `flush` does nothing.
-- A game directory's loose files come before its own paks, as in
-  Quakespasm-Spiked (D1).
-- A game directory needs no `pak0.pak` (D6).
-- Pak lookups ignore case; id, QuakeSpasm and Quakespasm-Spiked don't.
-- A pak entry that points outside its pak is skipped with a warning, and the
-  rest still mount (#786).
-- `vid_vsync` defaults to 1; QuakeSpasm and Ironwail use 0.
-- Stick deadzones default to 0.15 (move) and 0.12 (look) with a linear
-  response, not Ironwail's values.
-- No `KP_*` key names: the numpad shares keys with the arrows and navigation
-  keys, as in WinQuake.
-- The built-in `default.cfg` leaves out `scr_autoscale`, `contrast 1.2` and
-  `bind F11 zoom_in` (F11 is the browser's fullscreen key).
-
-## Design notes
-
-- Data folder: `$ICARO_DATA`, else `~/.quake` (`src/platform/deno/data_dir.ts`; under WSL, point it at Windows' copy). It is laid out as a Quake install (`id1/`, `librequake/id1/`, `rogue/`, `rerelease/...`), with Icaro's paks in `icaro/`. Code takes paths from `src/platform/deno/game_data.ts` (`GD_*`) and needs `--allow-env=ICARO_DATA,HOME,USERPROFILE`.
-- Search order (`src/fs/virtual_fs.ts`): each game directory's loose files, then its own paks, then the directory below, as in Quakespasm-Spiked. A directory's paks, highest first: any not named `pakN.pak` in reverse name order (none with `-nowildpaks`), then `pakN.pak` from the highest, then the `pak.lst` names. Loose files outside the game directories (`static/`, a server's `<data>/id1/`) come after every pak.
-- In the browser, a game directory must answer a `pak0.pak`, its `icaro-files.json` (the loose-file listing that the dev server and `client-build` serve) or a `progs.dat`.
-- Browser URLs are `/static/<game>/...`. The Vite servers answer them from the data folder (`icaroGameDataPlugin`); the dev server builds `/static/icaro/id1/pak0.pak` and `/static/icaro/engine.pak` from `content/base/` in memory. Tests and servers use LibreQuake (`deno task fetch-data`).
-
-
+- A game directory needs no `pak0.pak`.
+- File names in paks ignore case; in id's and QuakeSpasm's they don't.
+- A pak entry that points outside its pak is skipped with a warning, and the rest
+  still load.
+- `vid_vsync` is 1; QuakeSpasm and Ironwail use 0.
+- The sticks keep Icaro's older feel, not Ironwail's: deadzones of 0.15 (move) and
+  0.12 (look), a straight response, turning at 140 and 150 degrees a second, and
+  triggers that fire half-way.
+- There are no `KP_*` keys: the number pad shares its keys with the arrows, as in
+  WinQuake.
+- The built-in `default.cfg` leaves out three of Ironwail's lines:
+  `scr_autoscale`, `contrast 1.2`, and `bind F11 zoom_in`, because F11 is the
+  browser's fullscreen key.

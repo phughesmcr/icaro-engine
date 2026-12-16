@@ -1,80 +1,74 @@
 # Model
 
-Loading maps, alias models, sprites and their external replacements, and the
-cache that holds them. Drawing them is the renderer's.
+Reading maps, models and sprites, the replacements that mods and the rerelease
+bring for them, and the cache that holds them. Drawing them is on
+[renderer](renderer.md).
+
+Quake has three formats: BSP for maps (version 29, cut into a tree so the engine
+knows what each room can see), MDL for animated models, and SPR for sprites, all
+with 8-bit pictures in one palette. They are compact and tightly limited; a BSP29
+map can't number more than 32,767 of some of its parts. The community raised those
+limits with RMQ's 2PSB and then BSP2, lit maps in colour with `.lit` files, and
+packed more into a map with BSPX lumps. The 2021 rerelease added smoother models
+in Doom 3's MD5 format.
+
+Icaro reads all of these, starting from GLQuake's `gl_model.c`. Reading is separate
+from drawing: the loaders in `src/sim/model/` run in the server too, which needs a
+map's shape but no pictures, and the page gives them a `ModelUploader` to make
+textures and meshes.
 
 ## In the code
 
-- `src/sim/model/`: `cache.ts` (the cache and format dispatch), `alias.ts`,
-  `sprite.ts`, `brush.ts`, the `bsp_*.ts` files, and `iqm.ts` and `skeleton.ts`
-  (which read an IQM).
-- `src/render/frontend/model_upload.ts`: the uploader the loaders call. It makes
-  the pixels, the water and sky polygons (`frontend/warp.ts`) and the mesh
-  streams (`frontend/alias_mesh.ts`, `frontend/md5_mesh.ts`).
-- `src/render/model_upload.ts` and `skeleton_draw.ts`: the three.js textures,
-  and the bone texture of a skeletal model.
-- Tests: `tests/sim/model/`.
-
-## References
-
-`WinQuake/gl_model.c`, extended as QuakeSpasm and Ironwail do. BSPX lumps and
-external skins follow Quakespasm-Spiked.
+- `src/sim/model/`: `cache.ts` (the cache, and which loader a file gets),
+  `brush.ts` and the `bsp_*.ts` files, `alias.ts`, `sprite.ts`, `iqm.ts` and
+  `skeleton.ts`.
+- `src/render/frontend/model_upload.ts`: the uploader. `alias_mesh.ts` and
+  `md5_mesh.ts` beside it make the meshes.
+- `src/render/model_upload.ts` and `skeleton_draw.ts`: the Three.js side.
 
 ## Features
 
-| Feature | From | Status | Notes / PR |
+| Feature | From | Status | Notes |
 | --- | --- | --- | --- |
-| BSP29, MDL, SPR | id | done | |
-| BSP2 and RMQ 2PSB maps | QS, IW | done | |
-| Quake 64 maps | QS | done | #820 |
-| Half-Life BSP30 maps | FTE | missing | |
-| Alias models past QuakeSpasm's limits | IW | done | #813 |
-| Alias bounds from every pose, so `setmodel` gets the real box | IW | done | D4, #806 |
-| 32-bit sprites | QSS | done | #818 |
-| MD5 replacement models (`r_enhancedmodels`), skinned on the GPU from one bone texture a model | IW | done | PR 18 of the full CSQC; shadows and the cull sphere still skin on the CPU |
-| `.lit`, including HDR; BSPX `RGBLIGHTING`, `LIGHTING_E5BGR9` | QS, QSS | partial | #826; HDR clips to 8-bit lightmaps |
-| BSPX light grid (`LIGHTGRID_OCTREE`) | QSS, FTE | done | #835 |
-| BSPX lightmap scale (`DECOUPLED_LM`, `LMSHIFT`, `LMSTYLE16`) | QSS, FTE | done | #853 |
-| BSPX `LIGHTINGDIR`, `BRUSHLIST`, normals, `ENVMAP` | QSS, FTE | missing | ignored at load |
-| External `.vis` and `.ent` | QS | done | |
-| External textures and skins, `_glow` and `_luma` | QS, QSS | done | |
-| `external_textures`, `gl_load24bit`, `_pants` and `_shirt` skins | QS, QSS | missing | external textures are always looked up (deliberate); player colours keep the 8-bit skin |
-| MD3 models | IW | not planned | a precache warns (#870) |
-| IQM models (version 1 and 2: bones, poses, animations and FTE's `FTE_EVENT` list, one mesh; no tangents or other `iqmext_fte_*`), as skeletal models on the GPU | QSS, FTE | partial | PRs 18 and 19 of the full CSQC; a frame is an animation (a pose when the file has none), as in FTE, and a program's `skel_*` skeletons and base frames are drawn from a per-entity bone texture; several meshes are drawn as one with the first's skin, whose image is the material's external skin or a grey placeholder |
-| MD16, `r_replacemodels` | QSS | missing | N6: a precache warns (#870); fatal only where the model is required |
+| BSP29, MDL and SPR | id | done | |
+| BSP2 and 2PSB maps | QS, IW | done | |
+| Quake 64 maps | QS | done | |
+| `.vis` and `.ent` files beside a map | QS | done | |
+| Coloured light: `.lit`, and BSPX `RGBLIGHTING` and `LIGHTING_E5BGR9` | QS, QSS | partial | bright HDR light is cut to 8 bits |
+| BSPX light grid (`LIGHTGRID_OCTREE`) | QSS, FTE | done | |
+| BSPX lightmap scale (`DECOUPLED_LM`, `LMSHIFT`, `LMSTYLE16`) | QSS, FTE | done | |
+| BSPX `LIGHTINGDIR`, `BRUSHLIST`, normals and `ENVMAP` | QSS, FTE | missing | ignored; waits for a mod that needs them |
+| Bigger MDL models than QuakeSpasm takes | IW | done | |
+| 32-bit sprites | QSS | done | |
+| Image files in place of textures and skins, with `_glow` and `_luma` | QS, QSS | done | always looked for |
+| `gl_load24bit`, `external_textures`, `_pants` and `_shirt` images | QS, QSS | missing | player colours use the 8-bit skin |
+| The rerelease's MD5 models (`r_enhancedmodels`) | IW | done | moved by the graphics card; their shadows by the CPU |
+| IQM models, with skeletons | QSS, FTE | partial | several meshes are drawn as one, with the first one's skin; tangents, vertex colours and FTE's own blocks, except `FTE_EVENT`, are ignored |
+| Replacement models (`r_replacemodels`), MD16 | QSS | missing | a precache warns; only a model the engine must have is an error |
+| Half-Life's BSP30 maps | FTE | missing | |
+| MD3 models | IW | missing | a precache warns; waits for a mod that needs it |
 
 ## Open issues
 
-- Allocations are bounded by header checks, but an MD5 pose buffer can still be
-  large; an IQM's joints, vertices, triangles, frames and pose floats have
-  limits. (unchecked)
-- GPU skinning has been checked only in Playwright's Chromium, not on a phone
-  or a headset, and its frame time against `dev` only on a desktop GPU.
-  (unchecked)
-- BSP2 maps with more than 32767 leafs haven't been checked in a browser;
-  2PSB and `RGBLIGHTING` have only synthetic test data. (unchecked)
-- External alias skins haven't been tried with a real replacement skin.
-  (unchecked)
-- Which shipped maps need `LMSHIFT` rather than `RGBLIGHTING` is not known.
-  (unchecked)
-
-## Projects
-
-No model project is planned. MD3 and further BSPX lumps wait for a mod
-that needs them.
+- MD5 and IQM models have been drawn only in desktop Chromium, not on a phone or a
+  headset. (unchecked)
+- BSP2 maps with more than 32,767 leafs haven't been loaded in a browser, and
+  2PSB and `RGBLIGHTING` have been tried only with made-up files. (unchecked)
+- Replacement skins haven't been tried with a real one. (unchecked)
+- It isn't known which published maps need `LMSHIFT` and not `RGBLIGHTING`.
+- The size of an MD5 model's poses isn't limited, as an IQM's is, so a bad file
+  can ask for a lot of memory.
 
 ## Decisions
 
-- Fullbright models with overbright off (flames and Chthon) are listed by the
-  game module, not the engine (`fullLightModels`; #859).
-- The model cache holds 2048: id has 512, QuakeSpasm and Ironwail 4096,
-  Quakespasm-Spiked 8192.
-- An alias skin taller than 480 warns, as in QuakeSpasm and Ironwail; id stops
-  with `Sys_Error`.
-- Without a `.lit`, mono light data isn't expanded to RGB, unlike Ironwail.
-- The renderer registers a `ModelUploader`; a headless host loads no client
-  assets.
+- The server and the client know a model's real size from every one of its poses,
+  as Ironwail does, so `setmodel` gives an entity the right box.
+- The cache holds 2,048 models: GLQuake has 512, QuakeSpasm and Ironwail 4,096.
+- A skin taller than 480 pixels warns, as in QuakeSpasm and Ironwail; in id's it
+  ends the game.
+- Which models glow (flames, Chthon) is listed by the game module, not the engine.
+- Light without colour stays as one value a point, where Ironwail makes it three.
 
 ## Design notes
 
-[engine-interfaces](../design/engine-interfaces.md) §2.2 (the model uploader).
+[engine-interfaces](../design/engine-interfaces.md) §2.2, the uploader.

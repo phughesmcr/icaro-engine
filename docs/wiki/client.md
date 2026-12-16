@@ -1,92 +1,99 @@
 # Client
 
-Client state, server message parsing, input and key bindings, the view, the
-screen, the HUD, menus and demos. Drawing the world is the renderer's, and
-client QuakeC is on [quakec](quakec.md).
+What runs on a player's side besides drawing the world: reading the server's
+messages, input and key bindings, prediction, the view, the screen, the HUD,
+menus and demos. Drawing is on [renderer](renderer.md), and client QuakeC on
+[quakec](quakec.md).
+
+Quake's client is a thin one. The server runs the game; `cl_main.c` sends it the
+player's keys and view angles, `cl_parse.c` reads what comes back, and
+`CL_RelinkEntities` draws each entity between its last two positions. It predicts
+nothing, so on a slow connection your own movement lags. QuakeWorld (1996) fixed
+that: `CL_PredictMove` runs your unacknowledged commands again through the same
+movement code as the server's. QuakeSpasm and Ironwail kept NetQuake's client and
+added to its screen, HUD and menus.
+
+Icaro has NetQuake's client with QuakeWorld's prediction, and QuakeSpasm's and
+Ironwail's additions, including Ironwail's modern HUD and its menus.
 
 ## In the code
 
-- `src/client/`: `connection.ts`, `input.ts`, `view/` (the view and chase camera)
-  and `predict/prediction.ts`; QuakeWorld's `src/sim/pmove/pmove.ts`.
-- `src/client/net/`: demos, downloads and `parse/` (the server's messages).
-- `src/console/keys/`, `src/host/client_port.ts`, `src/ui/screen/`.
-- `src/games/quake/` (status bars, HUD), `src/games/shared/`
-  (`temp_entities.ts`), `src/ui/menu/`.
-- Tests: `tests/client/`, `tests/host/`, `tests/games/`.
+- `src/client/`: `connection.ts`, `input.ts`, `view/` (the view and the chase
+  camera), `predict/prediction.ts` and `demo/readers.ts` (old demos).
+- `src/client/net/`: recording and playing demos, downloads, and `parse/`, which
+  reads the server's messages.
+- `src/sim/pmove/pmove.ts`: QuakeWorld's movement, which the server runs too.
+- `src/console/keys/` (keys and bindings) and `src/ui/` (the screen and menus).
+- `src/games/quake/`: Quake's status bars and HUD. Icaro's base draws its own in
+  client QuakeC ([quakec](quakec.md#making-a-hud)).
 
-## References
-
-`WinQuake/cl_*.c`, `view.c`, `keys.c`, `menu.c` and `sbar.c`, with
-QuakeSpasm's and Ironwail's additions; the modern HUD and menus are
-Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
-
-`src/sim/pmove/pmove.ts` keeps no move state between calls: each caller owns a
-`PlayerMove` (`createPlayerMove`) and passes it to each call, which binds it
-for its length. `playerMove` also takes the caller's `Movevars`
-(`createMovevars`); the trace and contents entry points read none and keep
-the module's idle ones bound. The client's are `clientMove` and
-`clientMovevars` in `predict/prediction.ts`; the server gets its own with
-[stage 5](../design/stage-5-pmove-protocol.md)'s pmove driver.
+The movement code keeps no state between calls. The client and the server each
+own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 
 ## Features
 
-| Feature | From | Status | Notes / PR |
+| Feature | From | Status | Notes |
 | --- | --- | --- | --- |
-| Draw every frame on fast displays (`host_maxfps` 250) | QS, IW | done | #279 |
-| Zoom and `freelook` | IW | done | #476; `z` is `+zoom` (#505) |
+| Prediction of your own movement | QW | done | see Decisions and [netplay](netplay.md) |
+| Drawing every frame on fast displays (`host_maxfps` 250) | QS, IW | done | id stops at 72 frames a second |
 | Modern HUD (`hudstyle` 1 and 2) | IW | done | |
+| Zoom (`+zoom`, on `z`) and `freelook` | IW | done | |
 | Chase camera that stops at walls | IW | done | |
-| Gun offsets (`cl_gun_x`, `_y`, `_z`) and `tracepos` | IW | done | #866 |
-| 20 save slots in the menus | QS, IW | done | #819 |
-| Demo pause, and `record` while connected | QS, IW | done | #863 |
-| The references' key names | QS, IW | done | #869 |
-| D-pad keys and the Alt modifier row | IW | done | #906, #911 |
-| Demo speed and rewind (`demospeed`, its keys and on-screen controls) | IW | missing | demos play forward at 1x |
-| Menu cvars | IW | partial | `ui_mouse` only; no `ui_live_preview`, `ui_mouse_sound`, `ui_sound_throttle` or `ui_search_timeout` |
-| `fov_adapt` | QS, IW | missing | Hor+ always applies |
-| Spectator cameras (`cl_cam.c`) and spectator movement | id | later | `pmove.ts` has `spectatorMove`; no caller asks for it |
-| In-game reduced motion, captions and colour-blind aids | Icaro | missing | only the intro page honours reduced motion |
+| Gun offsets (`cl_gun_x`, `_y`, `_z`) and `tracepos` | IW | done | |
+| 20 save slots in the menus | QS, IW | done | |
+| Pausing a demo, and `record` while connected | QS, IW | done | |
+| The same key names, D-pad keys and Alt bindings | QS, IW | done | |
+| Menu cvars | IW | partial | only `ui_mouse`; no `ui_live_preview`, `ui_mouse_sound`, `ui_sound_throttle` or `ui_search_timeout` |
+| Demo speed and rewind (`demospeed`) | IW | missing | demos play forward at normal speed |
+| `fov_adapt` | QS, IW | missing | the view always widens with the screen |
+| Reduced motion, captions and colour-blind aids in the game | Icaro | missing | only the intro page follows the reduced-motion setting |
+| Spectators, and their cameras (`cl_cam.c`) | QW | planned | the movement for flying through a level is there, and QuakeC can use it, but the client never asks for it |
 
 ## Open issues
 
 - `ctfscores`, which CTF maps send, is an unknown command. FTEQW has it and
-  Ironwail doesn't; whether to make it a no-op or a scoreboard is undecided.
-- In XR the HUD upload cost is unmeasured, and the view model without a tracked
-  controller was left as it is. (unchecked)
-- Playback of demos recorded in a browser hasn't been tried. (unchecked)
-- The fidelity audit didn't cover the mission-pack HUDs, most of `cl_pred.c`
-  and `menu.c`, gamma, pitch drift or `V_RestoreAngles` at intermission.
+  Ironwail doesn't. Whether to ignore it or show a scoreboard is undecided.
+- In VR, the cost of uploading the HUD is unmeasured, and the gun hasn't been
+  looked at without a tracked controller. (unchecked)
+- Playing a demo recorded in a browser hasn't been tried. (unchecked)
+- No one has compared these with their C source: the mission packs' HUDs, most of
+  `cl_pred.c` and `menu.c`, gamma, pitch drift, and the view angles at
+  intermission.
 
 ## Decisions
 
-- Pitch is held to 80 and -70 by default (`cl_maxpitch`, `cl_minpitch`), as in
-  id; QuakeSpasm and Ironwail default to 90 and -90.
-- `cl_alwaysrun` defaults to 0, as in QuakeSpasm; Ironwail has 1.
-- `r_viewmodel_quake` defaults to 1 (QuakeSpasm and Ironwail: 0) and
-  `v_gunkick` to 1 (Ironwail: 2), which keep id's view.
-- Unlike id: `cl_bobcycle 0` turns bob off, sky brushes don't tint the view,
-  and stair steps aren't smoothed in noclip.
+Different from QuakeSpasm or Ironwail, to keep id's behaviour:
+
+- Looking up and down stops at 70 and 80 degrees (`cl_minpitch`,
+  `cl_maxpitch`); both references allow 90.
+- `r_viewmodel_quake` is 1 (both have 0) and `v_gunkick` 1 (Ironwail has 2), so
+  the gun looks as it did.
+- `cl_alwaysrun` is 0, as in QuakeSpasm; Ironwail has 1.
+
+Different from id:
+
+- `cl_bobcycle 0` turns bobbing off, sky brushes don't tint the view, and stair
+  steps aren't smoothed in noclip.
 - A positive `chase_right` moves the chase camera right, as in QuakeSpasm and
-  Ironwail; id's moves it left (#959).
-- `svc_cdtrack 0` stops the music (D5).
-- `clc_move` always sends 16-bit angles, where id sends 8-bit ones.
-- A bad server message is a `hostError` where C calls `Sys_Error`, and
-  `svc_setview` is bounds-checked.
-- Prediction follows the local player (`cl.playerentity`, from the first
-  `svc_setview`), not `cl.viewentity`: a camera a mod sets with a later
-  `svc_setview` shows its own entity's origin, as in WinQuake.
-- Prediction cuts a move into the steps the server runs it in
-  (`src/sim/pmove/move_steps.ts` `moveSteps`: fractional halves above
-  100 ms), in both modes. QW's `CL_PredictUsercmd` halves above 50 ms in
-  whole msec, so 255 ms ran as 8 x 31 ms; here it is 4 x 63.75 ms (stage 5
-  PR 4).
-- The quit prompt is YES / NO, for gamepads and touch, without id's messages.
-- The Setup menu has no Hostname row: a room takes `cl_name` as its host
-  name.
-- `cl_crossx` and `cl_crossy` are registered and do nothing, as in GLQuake;
-  the software renderer's screen code is not ported.
+  Ironwail; id's moves it left.
+- `svc_cdtrack 0` stops the music.
+- Angles are sent to the server in 16 bits; id sends 8.
+- Every bad server message ends the game with an error the player can recover
+  from; id quits (`Sys_Error`) for a few of them.
+- The quit prompt is a YES / NO for gamepads and touch, without id's messages.
+- The Setup menu has no Hostname row: a room takes its host's player name.
+- `cl_crossx` and `cl_crossy` exist and do nothing, as in GLQuake.
+
+Prediction:
+
+- It follows the local player, not the view entity, so a camera that a mod sets
+  with `svc_setview` shows its own position, as in WinQuake.
+- It cuts a long move into the same steps as the server (`moveSteps`), halving
+  above 100 ms and keeping fractions. QuakeWorld halves above 50 ms into whole
+  milliseconds, on both sides; here that would differ from the server's steps.
+- `cl_nqpmove` is still registered and does nothing.
 
 ## Design notes
 
-[engine-interfaces](../design/engine-interfaces.md) §2.1, §2.2 and §2.6 (what
-the client hands the renderer, and fog state).
+[engine-interfaces](../design/engine-interfaces.md) §2.1, §2.2 and §2.6: what the
+client gives the renderer.

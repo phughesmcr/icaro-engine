@@ -1,52 +1,89 @@
 # Engine wiki
 
-One page for each area of the engine: what it does, what it has against the
-reference engines, what is open and what is planned.
+What Icaro is, area by area: where each part comes from in Quake and the engines
+after it, what Icaro does differently and why, how it works now, and what is
+under way or planned. Status is written here and nowhere else.
+
+## Where Icaro comes from
+
+id Software released the source of Quake and QuakeWorld under the GPL.
+**FitzQuake** built on GLQuake and raised its limits; **QuakeSpasm** is based on
+FitzQuake, and **Ironwail** and **Quakespasm-Spiked** are forks of QuakeSpasm:
+one for speed, one for modding extensions. **FTEQW** and **DarkPlaces** are
+separate engines that Quakespasm-Spiked takes many of its extensions from.
+
+mrdoob's **three-quake** (January 2026) ported Quake to JavaScript and Three.js.
+Icaro forked it in November 2026, moved the engine to TypeScript, and took
+features from all of the engines above. Since December 2026 its aim is web games
+that you share with a link and play together on most devices, with Quake and its
+mods as the proof that the engine works. Features that don't serve that aim are
+being cut.
 
 ## Pages
 
-| Quake areas | Icaro areas |
-| --- | --- |
-| [console](console.md) | [netplay](netplay.md) |
-| [client](client.md) | [web](web.md) |
-| [server](server.md) | [mobile](mobile.md) |
-| [quakec](quakec.md) | |
-| [net](net.md) | [agent](agent.md) |
-| [renderer](renderer.md) | [games](games.md) |
-| [sound](sound.md) | [base-content](base-content.md) |
-| [model](model.md) | [perf](perf.md) |
-| [platform](platform.md) | [codebase](codebase.md) |
-| [cvars](cvars.md) | [trenchbroom](trenchbroom.md) |
+| Page                            | What it covers                                                                |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| [client](client.md)             | Reading the server, input, the view, prediction's place in it, HUD and menus  |
+| [server](server.md)             | The server's frame, physics, player movement, saves, the server in a Worker   |
+| [quakec](quakec.md)             | The QuakeC virtual machines, builtins, extensions and client QuakeC (CSQC)    |
+| [net](net.md)                   | NetQuake's network layer and protocols, and demos                             |
+| [netplay](netplay.md)           | Icaro's protocol, browser-hosted rooms, the lobby, prediction over a network  |
+| [renderer](renderer.md)         | Drawing the world, models, particles and the 2D layer on Three.js             |
+| [model](model.md)               | Map, model and sprite formats, and replacement assets                         |
+| [sound](sound.md)               | Sound effects, music and the audio output                                     |
+| [console](console.md)           | Commands, aliases, config files and the console itself                        |
+| [cvars](cvars.md)               | Which console variables exist against the older engines, and changed defaults |
+| [platform](platform.md)         | Files, paks, game directories, the window, mouse and gamepad                  |
+| [web](web.md)                   | The launcher, downloads, stored data, the installed app and hosting           |
+| [mobile](mobile.md)             | Touch, phones, gamepads on phones, and WebXR                                  |
+| [games](games.md)               | Quake, mission packs, mods, LibreQuake: what runs, and the game modules       |
+| [base-content](base-content.md) | Icaro's own free content                                                      |
+| [trenchbroom](trenchbroom.md)   | Making maps for Icaro in the TrenchBroom editor                               |
+| [agent](agent.md)               | How programs and AI agents play, and the developer tools                      |
+| [perf](perf.md)                 | What has been measured, and performance work still open                       |
+| [codebase](codebase.md)         | How the source is laid out, wired and changed                                 |
 
-The Electron app is on the branch `archive/desktop-electron`.
+## How status is written
 
-## Reading a page
+Every page uses these words, and only these:
 
-- **From** names the engines that have a feature: **id** (WinQuake, GLQuake,
-  QuakeWorld), **QS** (QuakeSpasm), **IW** (Ironwail), **QSS**
-  (Quakespasm-Spiked), **FTE** (FTEQW), or **Icaro**. It isn't a claim that
-  the engines it leaves out lack the feature. `deno task ref <name>` looks a
-  name up in the pinned id, QuakeSpasm and Ironwail sources.
-- **Status** is one of: **done**, **partial**, **missing** (a known gap, not
-  scheduled), **in progress**, **later** (wanted), or **not planned**.
-  Deliberate differences from a reference go under **Decisions**, not in the
-  feature table.
-- A claim marked **(unchecked)** comes from an audit and hasn't been checked
-  against `src/`.
-- Rows are gaps and notable ports, not every vanilla feature. Which file ports
-  which C is in each file's Origin line and `@see` tags
-  (`deno task layers --origins`).
-- Short IDs (N6, D4) are finding and decision numbers from
-  fidelity-2026-12 ([deleted](../README.md#deleted-documents)).
+- **done**: works now.
+- **partial**: works in part; the note says what is missing.
+- **in flight**: being built now, on a branch or in an open pull request. It
+  isn't in the engine yet.
+- **planned**: wanted, and not started.
+- **missing**: a known gap that nobody has planned.
+- **not planned**: decided against, with the reason.
+
+Two marks go with them:
+
+- **(unchecked)**: believed, or built, but nobody has tested it.
+- A date on a measurement or a play test: true then, and not repeated since.
+
+**From** in a table names the engines that have the feature: **id** (WinQuake,
+GLQuake), **QW** (id's QuakeWorld), **QS** (QuakeSpasm), **IW** (Ironwail),
+**QSS** (Quakespasm-Spiked), **FTE** (FTEQW), **DP** (DarkPlaces), **KEX** (the
+2021 rerelease) or **Icaro**. It doesn't claim that the others lack it.
+`deno task ref <name>` finds a name in the pinned sources of id, QuakeSpasm and
+Ironwail, and in Icaro.
+
+## How a page is laid out
+
+1. What the area is, and where it comes from.
+2. **In the code**: where to start reading.
+3. How it works now, under headings of its own.
+4. **Features**: the notable ports and the gaps, not every part of Quake.
+5. **In flight and planned**.
+6. **Open issues**: known faults, and what hasn't been tested.
+7. **Differences from Quake** and **Decisions**: what is deliberate, and why.
+8. **Design notes**: the longer documents.
+
+A page leaves out a section it has nothing for.
 
 ## Keeping it current
 
-A PR that changes what a page says edits that page: the row's status and PR
-number, or an open issue removed once fixed. Say each thing in one place, and
-link to the design note or reference doc that explains how it works.
-
-## Page layout
-
-What the area does; **In the code**; **References**; **Features**; **Open
-issues**; **Projects**; **Decisions**; **Design notes**. Leave out a section
-with nothing in it.
+A pull request that changes what a page says edits that page. Say each thing in
+one place. Write what is true now: git keeps the history, so a finished piece of
+work leaves no progress note, and a pull request's number belongs here only when
+the reader needs what is in it. Which file ports which C source is in each
+file's Origin line and `@see` tags (`deno task layers --origins`).

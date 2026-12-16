@@ -67,7 +67,7 @@ and items, which the base has none of (what else differs:
   it offers one that has no spawn function. A game with its own QuakeC loads its
   own `.fgd` in the map's entity browser.
 
-## Open
+## Open issues
 
 - TrenchBroom's Launch button starts programs, not web pages, so the page is
   opened by hand.
