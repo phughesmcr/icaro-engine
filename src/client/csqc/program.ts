@@ -56,7 +56,7 @@ import {
   keyStringToKeynum,
 } from "../../console/keys/tables.ts";
 import { keyNativeToQC, keyQCToNative } from "../../console/keys/qc.ts";
-import { comLoadFile } from "../../fs/game_files.ts";
+import { comLoadCsprogs, comLoadFile } from "../../fs/game_files.ts";
 import * as pf from "../../vm/builtins/core.ts";
 import {
   DEF_SAVEGLOBAL,
@@ -137,6 +137,12 @@ import {
   csqcEntsClear,
   csqcEntsInit,
 } from "./entities.ts";
+import {
+  csqcAreaClear,
+  csqcAreaLoad,
+  csqcAreaSet,
+  csqcAreaTake,
+} from "./screen_area.ts";
 import { csqcAudioClear, csqcAudioRows } from "./audio.ts";
 import { scenePolyClear } from "../../render/frontend/scene_poly.ts";
 import {
@@ -1746,7 +1752,9 @@ export function clLoadCSProgs(): void {
     return;
   }
 
-  clLoadCSProgsFrom(comLoadFile);
+  clLoadCSProgsFrom((name) =>
+    name === "csprogs.dat" ? comLoadCsprogs() : comLoadFile(name)
+  );
   // a program of the server's own that this client doesn't have is fetched,
   // and replaces a HUD set it did load (as FTEQW's validate-and-download does)
   if (csqc.full === false) csdlStart();
@@ -1857,6 +1865,7 @@ export function clLoadCSProgsFrom(
     csqc.intermission = csqcFloatGlobal("intermission");
     csqc.intermission_time = csqcFloatGlobal("intermission_time");
     csqc.player_localentnum = csqcFloatGlobal("player_localentnum");
+    csqcAreaLoad();
 
     csqcViewResetDarkplaces();
     csqcSetWorld();
@@ -1981,6 +1990,7 @@ function clClearCSProgs(): void {
   csqc.active = false;
 
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
+  csqcAreaClear();
   csqcEntsClear();
   csqcNetClear();
   csqcBindClear();
@@ -2492,12 +2502,14 @@ export function clDrawCSQCHud(
   prSwitchQCVM(clQcvm);
   try {
     csqcSetFrame();
+    csqcAreaSet();
     csqcSetDrawParms(showscores);
     csqcExecute(csqc.drawhud);
     if (drawscores !== 0 && menuOpen === false) {
       csqcSetDrawParms(showscores);
       csqcExecute(drawscores);
     }
+    csqcAreaTake();
   } finally {
     prSwitchQCVM(null);
     csqcDraw.drawResetClipping(); // a clip area ends with the program's drawing
@@ -2531,6 +2543,7 @@ export function clUpdateCSQCView(): void {
   try {
     csqcViewBeginFrame();
     csqcSetFrame();
+    csqcAreaSet();
     csqcSetGlobal(csqc.intermission, cl.intermission);
     csqcSetGlobal(csqc.intermission_time, cl.completedTime);
     try {
@@ -2543,6 +2556,7 @@ export function clUpdateCSQCView(): void {
     prSetGlobalFloat(OFS_PARM1, csqcDraw.drawGetVirtualHeight());
     prSetGlobalFloat(OFS_PARM2, 1); // notmenu
     csqcExecute(loading ? csqc.updateviewloading : csqc.updateview);
+    csqcAreaTake();
   } finally {
     csqcViewEndFrame();
     prSwitchQCVM(null);
@@ -2556,6 +2570,7 @@ export function clDrawCSQCIntermission(showscores: boolean): void {
   prSwitchQCVM(clQcvm);
   try {
     csqcSetFrame();
+    csqcAreaSet();
     csqcSetGlobal(csqc.intermission, cl.intermission);
     csqcSetGlobal(csqc.intermission_time, cl.completedTime);
     csqcSetDrawParms(showscores);

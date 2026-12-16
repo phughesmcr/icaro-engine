@@ -613,11 +613,6 @@ export const DUPLICATE_GLOBALS = [
   },
   {
     why: PER_GAME,
-    names: ["LIST_ROW"],
-    files: ["src/games/icaro/hud.ts", "src/ui/menu/maps.ts"],
-  },
-  {
-    why: PER_GAME,
     names: ["PLAYER_MODEL"],
     files: ["src/games/icaro/assets.ts", "src/games/quake/assets.ts"],
   },
