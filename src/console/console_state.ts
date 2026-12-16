@@ -50,7 +50,8 @@ export interface ConState {
   conNotifyLines: number;
   /**
    * Not in C: CSS pixels from the top of the screen that the client program's
-   * HUD keeps for itself (`csqc/screen_area.ts`); the notify lines start below.
+   * HUD keeps for itself (`csqc/screen_area.ts`); the notify lines and the
+   * centre print start below.
    */
   conHudTop: number;
 }

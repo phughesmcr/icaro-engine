@@ -151,7 +151,7 @@ void(vector virtsize, float showscores) CSQC_DrawHud =
 	HUD_Layout(virtsize, 88);
 	HUD_Health();
 	bottom = HUD_More(hud_top + 24 * hud_k);
-	screen_notify_top = bottom + 4 * hud_k;
+	screen_message_top = bottom + 4 * hud_k;
 };
 
 // Each player's colours, frags and name, most frags first.
@@ -191,6 +191,7 @@ void(vector virtsize, float top) HUD_Players =
 		drawrawstring(pos, getplayerkeyvalue(-1 - i, "name"), size, WHITE, 1);
 		pos_y = pos_y + row;
 	}
+	screen_message_top = pos_y + 4;
 };
 
 void(vector virtsize, float showscores) CSQC_DrawScores =
@@ -201,7 +202,7 @@ void(vector virtsize, float showscores) CSQC_DrawScores =
 
 	HUD_Layout(virtsize, 88);
 	top = hud_top + 36 * hud_k; // below the health and the buttons
-	if (intermission)
+	if (intermission == 1 || intermission == 2)
 	{
 		title = "gfx/complete.lmp";
 		if (intermission == 2)
@@ -209,6 +210,7 @@ void(vector virtsize, float showscores) CSQC_DrawScores =
 		size = drawgetimagesize(title);
 		drawpic([(virtsize_x - size_x) * 0.5, top], title, size, WHITE, 1);
 		top = top + size_y + 8 * hud_k;
+		screen_message_top = top; // the finale's text goes under its title
 	}
 	if (showscores || intermission == 1)
 		HUD_Players(virtsize, top);

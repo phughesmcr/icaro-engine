@@ -10,15 +10,15 @@
 entity self;
 float time; // the level's clock, in seconds
 
-// Set by the engine once the level is over: 1 on the intermission screen, 2 on
-// the finale's. 0 while playing.
+// 0 while playing. Once the level is over: 1 on the intermission screen, 2 on
+// the finale's, 3 in a cutscene.
 float intermission;
 
 // The screen, in the units the program draws in (docs/wiki/quakec.md). Set
 // before each drawing call, because a phone turns and buttons come and go.
 vector screen_safe_min, screen_safe_max;   // inside: clear of notch and corners
 vector screen_touch_min, screen_touch_max; // the touch buttons along the top
-float screen_notify_top; // we set it: the engine's messages start below this
+float screen_message_top; // we set it: the engine's messages start below this
 
 void end_sys_globals;
 void end_sys_fields;

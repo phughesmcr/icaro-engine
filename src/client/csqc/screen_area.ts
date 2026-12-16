@@ -7,8 +7,8 @@
 //
 //   vector screen_safe_min, screen_safe_max;   // nothing hides what is inside
 //   vector screen_touch_min, screen_touch_max; // the top buttons; equal with none
-//   float  screen_notify_top;                  // written by the program: the
-//                                              // notify lines start below it
+//   float  screen_message_top;                 // written by the program: the
+//                                              // engine's messages start below
 //
 // They are in the units of the canvas the program draws on, and are set again
 // before every drawing call: the phone turns, and the buttons come and go.
@@ -27,7 +27,7 @@ const ofs = {
   safeMax: -1,
   touchMin: -1,
   touchMax: -1,
-  notifyTop: -1,
+  messageTop: -1,
 };
 
 function globalOfs(name: string, type: number): number {
@@ -41,12 +41,17 @@ export function csqcAreaLoad(): void {
   ofs.safeMax = globalOfs("screen_safe_max", ev_vector);
   ofs.touchMin = globalOfs("screen_touch_min", ev_vector);
   ofs.touchMax = globalOfs("screen_touch_max", ev_vector);
-  ofs.notifyTop = globalOfs("screen_notify_top", ev_float);
+  ofs.messageTop = globalOfs("screen_message_top", ev_float);
 }
 
 /** The program is gone: its globals, and the room it kept for its HUD. */
 export function csqcAreaClear(): void {
-  ofs.safeMin = ofs.safeMax = ofs.touchMin = ofs.touchMax = ofs.notifyTop = -1;
+  ofs.safeMin =
+    ofs.safeMax =
+    ofs.touchMin =
+    ofs.touchMax =
+    ofs.messageTop =
+      -1;
   conState.conHudTop = 0;
 }
 
@@ -69,14 +74,14 @@ export function csqcAreaSet(): void {
   setXY(ofs.safeMax, w - s.insetRight * x, h - s.insetBottom * y);
   setXY(ofs.touchMin, s.barLeft * x, s.barTop * y);
   setXY(ofs.touchMax, s.barRight * x, s.barBottom * y);
-  if (ofs.notifyTop >= 0) qcvm.prGlobalsFloat[ofs.notifyTop] = 0;
+  if (ofs.messageTop >= 0) qcvm.prGlobalsFloat[ofs.messageTop] = 0;
 }
 
-/** After a drawing call: keeps the notify lines below what the program asked. */
+/** After a drawing call: keeps the messages below what the program asked. */
 export function csqcAreaTake(): void {
-  if (ofs.notifyTop < 0) return;
+  if (ofs.messageTop < 0) return;
   const h = csqcDraw.drawGetVirtualHeight();
   conState.conHudTop = h > 0 ?
-    qcvm.prGlobalsFloat[ofs.notifyTop] * vid.height / h :
+    qcvm.prGlobalsFloat[ofs.messageTop] * vid.height / h :
     0;
 }

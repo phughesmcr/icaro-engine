@@ -2471,6 +2471,8 @@ function csqcSetFrame(): void {
   csqcSetGlobal(csqc.cltime, hostTiming.realtime);
   csqcSetGlobal(csqc.clframetime, hostTiming.hostFrametime);
   csqcSetGlobal(csqc.player_localentnum, cl.viewentity);
+  csqcSetGlobal(csqc.intermission, cl.intermission);
+  csqcSetGlobal(csqc.intermission_time, cl.completedTime);
   csqcSetCommandFrames();
   csqcSetViewAngles(cl.viewangles);
   const g = prGlobalStruct();
@@ -2544,8 +2546,6 @@ export function clUpdateCSQCView(): void {
     csqcViewBeginFrame();
     csqcSetFrame();
     csqcAreaSet();
-    csqcSetGlobal(csqc.intermission, cl.intermission);
-    csqcSetGlobal(csqc.intermission_time, cl.completedTime);
     try {
       prThreadsRun(); // before the parms, which a thread may overwrite
     } catch (e) {
@@ -2571,10 +2571,9 @@ export function clDrawCSQCIntermission(showscores: boolean): void {
   try {
     csqcSetFrame();
     csqcAreaSet();
-    csqcSetGlobal(csqc.intermission, cl.intermission);
-    csqcSetGlobal(csqc.intermission_time, cl.completedTime);
     csqcSetDrawParms(showscores);
     csqcExecute(csqc.drawscores);
+    csqcAreaTake();
   } finally {
     prSwitchQCVM(null);
     csqcDraw.drawResetClipping();
