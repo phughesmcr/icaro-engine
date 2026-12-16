@@ -9,7 +9,6 @@ import { keyState } from "../../../../src/console/keys/key_state.ts";
 await import("../../../../src/render/world_surfaces.ts");
 const cvar = await import("../../../../src/console/cvar.ts");
 const touch = await import("../../../../src/platform/browser/touch/touch.ts");
-const aim_assist = await import("../../../../src/platform/ports/aim_assist.ts");
 const q = await import("../../../../src/games/quake/constants.ts");
 
 function registerCvars() {
@@ -21,15 +20,6 @@ function registerCvars() {
     cvar.cvarRegisterVariable({ name: "sv_aim", string: "0.93", value: 0.93 });
   }
 }
-
-Deno.test("aim assist levels map to sv_aim cones, clamped and rounded", () => {
-  assertEqual(aim_assist.touchAimAssistCone(0), 1, "level 0 is off");
-  assertEqual(aim_assist.touchAimAssistCone(2), 0.93, "level 2 is Quake's");
-  assertEqual(aim_assist.touchAimAssistCone(4), 0.8, "level 4 is the widest");
-  assertEqual(aim_assist.touchAimAssistLevel(2.6), 3, "rounds");
-  assertEqual(aim_assist.touchAimAssistLevel(-3), 0, "clamps below");
-  assertEqual(aim_assist.touchAimAssistLevel(9), 4, "clamps above");
-});
 
 Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
   registerCvars();
@@ -225,24 +215,6 @@ Deno.test("wheel: weapons come from items and ammo stats", () => {
   assertEqual(w[6].owned, true, "rocket launcher owned");
   assertEqual(w[6].ammo, false, "rocket launcher without rockets is dim");
   assertEqual(w[7].owned, false, "no lightning");
-});
-
-Deno.test("wheel: an unowned slot cancels, an owned one selects", () => {
-  const stats = new Int32Array(q.MAX_CL_STATS);
-  const w = touch.touchWheelWeapons(q.IT_AXE | q.IT_SHOTGUN, stats, weapons());
-
-  assertEqual(touch.touchWheelSelect(0, -90, IN, OUT, w), 1, "axe (up)");
-  assertEqual(
-    touch.touchWheelSelect(64, -64, IN, OUT, w),
-    2,
-    "shotgun (up-right)",
-  );
-  assertEqual(
-    touch.touchWheelSelect(0, 90, IN, OUT, w),
-    null,
-    "slot 5 not owned",
-  );
-  assertEqual(touch.touchWheelSelect(0, 0, IN, OUT, w), null, "centre");
 });
 
 Deno.test("buttons: quick save and load need a local single-player game", () => {

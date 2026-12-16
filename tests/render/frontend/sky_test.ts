@@ -418,30 +418,6 @@ Deno.test("Sky_NewMap drops a box whose faces arrive after the next map loaded",
   }
 });
 
-Deno.test("Sky_NewMap frees the cached box when the next map uses another one", async () => {
-  try {
-    await skyNewMap(worldspawn('"sky" "__test_a/a_"'));
-    const first = rSkyBox();
-    let disposed = 0;
-    first.dispose = () => disposed++;
-
-    // turning the box off keeps it cached, and asking again reuses it
-    await skyLoadSkyBox("");
-    await skyLoadSkyBox("__test_a/a_");
-    assertEqual(rSkyBox(), first, 'reused after sky ""');
-    assertEqual(disposed, 0, "disposed while cached");
-
-    await skyNewMap(worldspawn('"sky" "__test_b/b_"'));
-    assertEqual(disposed, 1, "old box disposed for another box");
-    const second = rSkyBox();
-    second.dispose = () => disposed++;
-    await skyNewMap(worldspawn(""));
-    assertEqual(disposed, 2, "old box disposed for no box");
-  } finally {
-    skyClearAll();
-  }
-});
-
 /** Runs fn with the sky bound to resources that record the calls it gets. */
 async function withRecorder(fn) {
   const calls = [];

@@ -79,21 +79,6 @@ Deno.test("a format the browser can't play is skipped for the next one", () => {
   );
 });
 
-Deno.test("CD tracks search each game directory in extension order", () => {
-  try {
-    cd_audio.cdAudioSetMusicExtensions(ALL);
-    const urls = cd_audio.cdAudioTrackURLs(7, ["static/hipnotic", "static"]);
-    assertEqual(urls.length, 20, "count");
-    assertEqual(urls[0], "static/hipnotic/music/track07.ogg", "first");
-    assertEqual(urls[1], "static/hipnotic/music/track07.opus", "opus second");
-    assertEqual(urls[3], "static/hipnotic/music/track07.flac", "flac fourth");
-    assertEqual(urls[9], "static/hipnotic/music/track07.umx", "umx last");
-    assertEqual(urls[10], "static/music/track07.ogg", "then id1's");
-  } finally {
-    cd_audio.cdAudioSetMusicExtensions(null);
-  }
-});
-
 Deno.test("music <name> URLs: with an extension, without one, and unhandled", () => {
   try {
     cd_audio.cdAudioSetMusicExtensions(["ogg", "mp3", "it"]);

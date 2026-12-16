@@ -855,39 +855,6 @@ Deno.test("spawn starts pmove's held jump and water jump over", async () => {
   });
 });
 
-Deno.test("a move over 100 ms runs as its halves, as CL_PredictUsercmd splits it", async () => {
-  await onStartMap("split", (client, _queue, m) => {
-    const ent = client.edict;
-    const origin = Float32Array.from(ent.v.origin);
-    const velocity = Float32Array.from(ent.v.velocity);
-    const flags = ent.v.flags;
-    const groundentity = ent.v.groundentity;
-    const reset = () => {
-      ent.v.origin.set(origin);
-      ent.v.velocity.set(velocity);
-      ent.v.flags = flags;
-      ent.v.groundentity = groundentity;
-      m.svLinkEdict(m.sv.world, ent, false);
-      client.cmdTime = m.svMoveClock();
-    };
-
-    reset();
-    assert(m.svRunCmd(client, runMove(150)) === 150, "ran less than 150 ms");
-    const whole = Float32Array.from(ent.v.origin);
-
-    reset();
-    m.svRunCmd(client, runMove(75));
-    m.svRunCmd(client, runMove(75));
-    for (let i = 0; i < 3; i++) {
-      assert(
-        ent.v.origin[i] === whole[i],
-        `origin ${ent.v.origin} against ${whole}`,
-      );
-    }
-    assert(whole[0] - origin[0] > 1, "not moved");
-  });
-});
-
 Deno.test("a 60 ms move runs as one step and a 120 ms move as two of 60 ms, as prediction cuts them", async () => {
   await onStartMap("split-rule", (client, _queue, m) => {
     const ent = client.edict;

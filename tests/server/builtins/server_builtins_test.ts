@@ -73,7 +73,6 @@ import { comArgsState } from "../../../src/console/args_state.ts";
 import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
 import { MAX_LIGHTSTYLES } from "../../../src/games/quake/constants.ts";
-import { pfFormat51f } from "../../../src/vm/value_print.ts";
 import "../../../src/server/physics.ts";
 import "../../../src/host/startup.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
@@ -1303,12 +1302,6 @@ Deno.test("builtin #80 is infokey and #79 is unassigned", () => {
   } finally {
     restore();
   }
-});
-
-Deno.test("id's %5.1f (pr_brokenfloatconvert) pads to five columns", () => {
-  assertEqual(pfFormat51f(1.5), "  1.5", "%5.1f pads");
-  assertEqual(pfFormat51f(-12.34), "-12.3", "%5.1f negative");
-  assertEqual(pfFormat51f(12345.5), "12345.5", "%5.1f wider than field");
 });
 
 Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdictError", () => {

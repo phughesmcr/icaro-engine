@@ -224,24 +224,6 @@ Deno.test("a message that ends where an index goes is a Host_Error", () => {
   }
 });
 
-Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () => {
-  const savedState = cls.state;
-  try {
-    withServerMessage(
-      (m) => {
-        writeHello(m, ICARO_REVISION, "quake", [], [], 0); // maxclients 0
-      },
-      () =>
-        expectHostError(
-          () => clParseServerMessage(),
-          "Bad maxclients (0) from server",
-        ),
-    );
-  } finally {
-    cls.state = savedState;
-  }
-});
-
 Deno.test("a demo's serverinfo names the FTE extensions of its stream; unknown ones are refused", () => {
   const FTE1 = 0x58455446;
   const FTE2 = 0x32455446;

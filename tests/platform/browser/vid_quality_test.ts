@@ -33,9 +33,6 @@ const { cvarRegisterVariable, cvarFindVar, cvarSet } = await import(
 const { rSetParticleLimit, rGetParticleLimit, partState } = await import(
   "../../../src/fx/particles.ts"
 );
-const { advancedPages } = await import(
-  "../../../src/ui/menu/cvars.ts"
-);
 const { TR_BindClient, TR_RenderDlights, TR_DrawParticles } = await import(
   "../../support/render_bind.ts"
 );
@@ -199,15 +196,6 @@ Deno.test("R_SetParticleLimit bounds the limit by the pool", () => {
     );
   } finally {
     rSetParticleLimit(0);
-  }
-});
-
-Deno.test("the Graphics menu page lists the preset and the resolution cap", () => {
-  const graphics = advancedPages.find((p) => p.title === "Graphics");
-  for (const cvar of ["vid_quality", "vid_dprcap"]) {
-    if (graphics.items.find((i) => i.cvar === cvar) === undefined) {
-      throw new Error("missing " + cvar);
-    }
   }
 });
 

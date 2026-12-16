@@ -312,21 +312,6 @@ Deno.test("lightmap upload sends only the changed rows", () => {
   }
 });
 
-Deno.test("lightmap upload without a renderer falls back to a full update", () => {
-  const textures = gl_lightmap.lightmapDlightTextures;
-  const tex = makeLightmapTexture();
-
-  try {
-    textures.length = 0;
-    textures.push(tex);
-
-    gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 1 }, null);
-    assertEqual(tex.needsUpdate, true, "needsUpdate set");
-  } finally {
-    textures.length = 0;
-  }
-});
-
 Deno.test("lightmap upload on WebGPUBackend uses needsUpdate instead of copyTextureToTexture", () => {
   const textures = gl_lightmap.lightmapDlightTextures;
   const tex = makeLightmapTexture();

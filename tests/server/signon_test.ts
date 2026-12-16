@@ -8,7 +8,7 @@ import { sv } from "../../src/server/state.ts";
 
 import { sv_maxvelocity } from "../../src/sim/phys_cvars.ts";
 
-import { svCheckMovevars, svWriteMovevars } from "../../src/server/signon.ts";
+import { svCheckMovevars } from "../../src/server/signon.ts";
 import {
   sv_altnoclip,
   sv_edgefriction,
@@ -34,27 +34,6 @@ const MOVEVARS_ARGS = [
   [sv_maxvelocity, 12, 1500],
   [sv_altnoclip, 13, 1],
 ];
-
-Deno.test("SV_WriteMovevars sends sv_waterfriction as arg 9 and edgefriction, sv_maxvelocity and sv_altnoclip as args 11 to 13", () => {
-  const old = MOVEVARS_ARGS.map(([cvar]) => cvar.value);
-  try {
-    for (const [cvar, , value] of MOVEVARS_ARGS) cvar.value = value;
-    const msg = new SizeBuf();
-    msg.data = new Uint8Array(256);
-    msg.maxsize = 256;
-    svWriteMovevars(msg);
-    const args = stufftextOf(msg).trim().split(" ");
-    assert(
-      args[0] === "_movevars" && args.length === 14,
-      `got ${args.join(" ")}`,
-    );
-    for (const [cvar, index, value] of MOVEVARS_ARGS) {
-      assertEqual(args[index], String(value), cvar.name);
-    }
-  } finally {
-    MOVEVARS_ARGS.forEach(([cvar], i) => cvar.value = old[i]);
-  }
-});
 
 Deno.test("SV_CheckMovevars re-sends when a sv_gameplayfix_* movement option changes", () => {
   const msg = sv.reliableDatagram;

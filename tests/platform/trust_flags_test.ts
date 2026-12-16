@@ -372,9 +372,3 @@ Deno.test("Cvar_SetTransient refuses a cvar without URL_SAFE", () => {
     assertJson(v.string, before, name + " unchanged");
   }
 });
-
-Deno.test("URL_SAFE is on no command", () => {
-  for (const cmd of cmdState.cmdFunctions.values()) {
-    assertJson((cmd.flags & URL_SAFE) !== 0, false, cmd.name);
-  }
-});

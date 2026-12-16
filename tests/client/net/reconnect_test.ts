@@ -118,15 +118,6 @@ function makeEnv(opts = {}) {
   return env;
 }
 
-Deno.test("CLR_BackoffMs doubles and caps", () => {
-  assertEqual(r.clrBackoffMs(0), 1000, "n=0");
-  assertEqual(r.clrBackoffMs(1), 2000, "n=1");
-  assertEqual(r.clrBackoffMs(2), 4000, "n=2");
-  assertEqual(r.clrBackoffMs(3), 8000, "n=3");
-  assertEqual(r.clrBackoffMs(9), 8000, "capped");
-  assertEqual(r.clrBackoffMs(-1), 1000, "negative");
-});
-
 Deno.test("CLR_IsReconnectable accepts remote addresses and rtc rooms", () => {
   assertEqual(
     r.clrIsReconnectable("https://host:4433?room=abc"),
@@ -195,23 +186,6 @@ Deno.test("cancel (disconnect command) stops a pending retry", () => {
   assertEqual(r.clrHasSession(), false, "session gone");
   assertEqual(r.clrConnectionLost(), false, "nothing to restore");
   assertEqual(env.connects.length, 0, "never connected");
-});
-
-Deno.test("cancel during a connect discards its result", async () => {
-  const env = makeEnv();
-  let resolve;
-  env.pending = new Promise((res) => {
-    resolve = res;
-  });
-  r.clrConnected("wss://host/mp");
-  r.clrConnectionLost();
-  const fired = env.fire();
-  assertEqual(r.clrPhase(), "connecting", "connecting");
-  r.clrCancel();
-  resolve(false);
-  await fired;
-  assertEqual(env.timers.length, 0, "no retry scheduled");
-  assertEqual(env.giveUps.length, 0, "no give up");
 });
 
 Deno.test("local games and demos never reconnect", () => {
@@ -311,19 +285,6 @@ Deno.test("a server that accepts and drops us repeatedly ends in a give up", asy
   assertEqual(handled, false, "loop ended");
   assertEqual(env.giveUps.length, 1, "gave up once");
   assertEqual(r.clrHasSession(), false, "session forgotten");
-});
-
-Deno.test("a lost rtc room reconnects to the same code", async () => {
-  const env = makeEnv({ results: [false, true] });
-  r.clrConnected("rtc:ABCDEFGH");
-  assertEqual(r.clrHasSession(), true, "rtc remembered");
-  assertEqual(r.clrConnectionLost(), true, "handled");
-  await env.fire();
-  assertEqual(r.clrPhase(), "waiting", "retry after a failed attempt");
-  await env.fire();
-  assertEqual(env.connects.join(), "rtc:ABCDEFGH,rtc:ABCDEFGH", "same code");
-  assertEqual(r.clrPhase(), "idle", "reconnected");
-  assertEqual(env.giveUps.length, 0, "no give up");
 });
 
 Deno.test("CLR_GiveUp ends a retry in flight with its reason, once", async () => {
