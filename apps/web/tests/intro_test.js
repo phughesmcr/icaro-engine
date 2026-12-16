@@ -1348,7 +1348,7 @@ Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
   );
 });
 
-Deno.test("Intro_LocalLibreQuake: HEAD for static/'s LibreQuake on a dev host only", async () => {
+Deno.test("Intro_LocalLibreQuake: HEAD for static/'s LibreQuake on a dev host or a plain http page", async () => {
   const path = "static/librequake/id1/pak0.pak";
   let f = headFetch({ [path]: { status: 200 } });
   assert(
@@ -1370,6 +1370,16 @@ Deno.test("Intro_LocalLibreQuake: HEAD for static/'s LibreQuake on a dev host on
   assert(await introLocalLibreQuake("localhost", f.fetch) === false, "HTML");
   f = headFetch({});
   assert(await introLocalLibreQuake("[::1]", f.fetch) === false, "error");
+
+  f = headFetch({ [path]: { status: 200 } });
+  assert(
+    await introLocalLibreQuake("192.168.1.5", f.fetch, true) === false,
+    "a network address over https",
+  );
+  assert(
+    await introLocalLibreQuake("192.168.1.5", f.fetch, false),
+    "deno task lan's page",
+  );
 });
 
 Deno.test("Intro_Decide: a devMap link to LibreQuake skips a first visit's page", () => {

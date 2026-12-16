@@ -172,7 +172,10 @@ deno task game -pak ~/.quake/icaro/id1/pak0.pak -game <game>
 ```
 
 Players host rooms in their own browser. To try that on this machine run
-`deno task lobby`, then host from Start Game. The game server's options are in
+`deno task lobby`, then host from Start Game. `deno task lan` serves the built
+page, LibreQuake and a lobby to a local network without the internet
+([README.md](README.md#play-on-a-local-network)); it rebuilds the page without a
+game directory. The game server's options are in
 [apps/room-server/README.md](apps/room-server/README.md), the deployed lobby in
 [apps/lobby/worker/README.md](apps/lobby/worker/README.md).
 

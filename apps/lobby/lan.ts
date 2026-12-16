@@ -1,6 +1,6 @@
 // Play on a local network, with or without the internet: one port serves the
 // built client, LibreQuake and the lobby to every device that can reach this
-// machine. For a network you trust: it is plain http with no Turnstile.
+// machine, and answers STUN over UDP. For a network you trust: it is plain http with no Turnstile.
 //
 //   deno task lan [port]
 //
@@ -8,18 +8,24 @@
 // what the public site does, and LibreQuake's own files from the data folder,
 // by name. id's and other commercial data beside them is never served.
 
+import { createSocket } from "node:dgram";
 import { join } from "node:path";
 import { serveDir, serveFile } from "@std/http/file-server";
 import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
-import { Serve_SafePath } from "../../src/platform/deno/serve_files.ts";
-import { UD_LQ_PREFIX } from "../../src/platform/librequake_release.ts";
+import {
+  Serve_ListLooseFiles,
+  SERVE_LOOSE_LISTING,
+  Serve_SafePath,
+} from "../../src/platform/deno/serve_files.ts";
 import { createLocalLobby } from "./local_lobby.ts";
 
+const HOST = "0.0.0.0";
 const PORT = 8137;
 const DIST = join(import.meta.dirname!, "../web/dist");
 
-// UD_LQ_PREFIX, where the page asks for LibreQuake, under the data folder
+// LibreQuake, under the data folder and the page's static/
 const LQ_DIR = "librequake/id1/";
+const LQ_URL = "static/" + LQ_DIR;
 
 // What the LibreQuake release holds that the game reads, and its licences
 const LQ_FILE =
@@ -35,6 +41,16 @@ async function lqFile(data: string, rest: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** The listing the engine finds LibreQuake's loose maps and music by */
+async function lqListing(data: string): Promise<Response> {
+  const { files } = JSON.parse(
+    await Serve_ListLooseFiles(join(data, LQ_DIR)) ?? '{"files":[]}',
+  );
+  return Response.json({
+    files: files.filter(([name]: [string, number]) => LQ_FILE.test(name)),
+  });
 }
 
 /** Answers for the client in dist, LibreQuake in data, and a lobby */
@@ -54,14 +70,54 @@ export function createLanHandler(
         lobby(request, ip) :
         new Response("Forbidden\n", { status: 403 });
     }
-    if (path?.startsWith(UD_LQ_PREFIX)) {
-      const file = await lqFile(data, path.slice(UD_LQ_PREFIX.length));
+    if (path?.startsWith(LQ_URL)) {
+      const rest = path.slice(LQ_URL.length);
+      if (rest === SERVE_LOOSE_LISTING) return await lqListing(data);
+      const file = await lqFile(data, rest);
       if (file !== null) return await serveFile(request, file);
     } else if (path !== null) {
       return await serveDir(request, { fsRoot: dist, quiet: true });
     }
     return new Response("Not found\n", { status: 404 });
   };
+}
+
+const STUN_COOKIE = 0x2112a442;
+
+/**
+ * The answer to a STUN binding request from address:port, or null when it
+ * isn't one: the sender's own address (RFC 5389, XOR-MAPPED-ADDRESS). Without
+ * the internet this is how a browser can offer others its real address: the
+ * .local name it offers otherwise doesn't resolve on a network that blocks
+ * multicast, nor between some browsers.
+ */
+export function stunAnswer(
+  request: Uint8Array,
+  address: string,
+  port: number,
+): Uint8Array | null {
+  const ask = new DataView(
+    request.buffer,
+    request.byteOffset,
+    request.byteLength,
+  );
+  if (
+    request.length < 20 || ask.getUint16(0) !== 0x0001 ||
+    ask.getUint32(4) !== STUN_COOKIE
+  ) return null;
+  const answer = new Uint8Array(32);
+  answer.set(request.subarray(0, 20)); // the cookie and transaction id
+  const view = new DataView(answer.buffer);
+  view.setUint16(0, 0x0101); // binding success
+  view.setUint16(2, 12);
+  view.setUint16(20, 0x0020); // XOR-MAPPED-ADDRESS
+  view.setUint16(22, 8);
+  view.setUint16(24, 1); // IPv4
+  view.setUint16(26, port ^ (STUN_COOKIE >>> 16));
+  address.split(".").forEach((byte, i) => {
+    answer[28 + i] = Number(byte) ^ answer[4 + i];
+  });
+  return answer;
 }
 
 if (import.meta.main) {
@@ -75,22 +131,38 @@ if (import.meta.main) {
     Deno.exit(1);
   }
 
+  const addresses = Deno.networkInterfaces()
+    .filter((i) =>
+      i.family === "IPv4" && /^(127|169\.254)\./.test(i.address) === false
+    )
+    .map((i) => i.address);
+  const stun = createSocket("udp4");
+  stun.on("message", (request, from) => {
+    const answer = stunAnswer(request, from.address, from.port);
+    if (answer !== null) stun.send(answer, from.port, from.address);
+  });
+  stun.bind(port, HOST);
+  const iceServers = [
+    { urls: addresses.map((address) => `stun:${address}:${port}`) },
+  ];
+
   const handler = createLanHandler({
     dist: DIST,
     data,
-    lobby: createLocalLobby().accept,
+    lobby: createLocalLobby(() => iceServers).accept,
   });
   Deno.serve({
-    hostname: "0.0.0.0",
+    hostname: HOST,
     port,
     onListen: () => {
       console.log("Everyone on this network, you too, can play at:");
-      for (const { family, address } of Deno.networkInterfaces()) {
-        if (family === "IPv4" && /^(127|169\.254)\./.test(address) === false) {
-          console.log("  http://%s:%d", address, port);
-        }
+      for (const address of addresses) {
+        console.log("  http://%s:%d", address, port);
       }
-      console.log("Ctrl+C stops it.");
+      console.log(
+        "Press Play LibreQuake, then Online. A room hosted with " +
+          "Listed: Public\nshows in everyone's Join Game list. Ctrl+C stops it.",
+      );
     },
   }, (request, info) => handler(request, info.remoteAddr.hostname));
 }

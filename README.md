@@ -23,6 +23,32 @@ Read GAMEDEV.md in this repository, then help me make and deploy my own game wit
 [GAMEDEV.md](GAMEDEV.md) tells the agent how a game is made, run, checked and
 shipped on the engine, and what isn't possible yet. You can read it too.
 
+## Play on a local network
+
+One computer serves the game to everyone on the same network, with no internet.
+Set it up once, with the internet, in a clone of this repository (needs
+[Deno](https://deno.com)):
+
+```bash
+deno install
+deno task fetch-data
+```
+
+Then, whenever you want to play:
+
+```bash
+deno task lan
+```
+
+It prints an address such as `http://192.168.1.5:8137`. Everyone opens that
+address, the person who ran it included (not `localhost`), and presses Play
+LibreQuake. To host, choose Online, Start Game, set Listed to Public and
+begin; the others find the room under Online, Join Game. The room ends when its host
+leaves. Use it only on a network you trust: the page is plain `http://`, so
+browsers draw with WebGL2 and leave out a few extras such as offline play and
+keeping the screen on. Only the game page and LibreQuake are served, never
+other Quake data you have.
+
 ## Quick start for engine work
 
 Needs [Deno](https://deno.com) (the version in `.tool-versions`). Vite and
