@@ -82,7 +82,7 @@ globalThis.addEventListener("unload", () => serverWorker.stop());
 
 Deno.test("headless: a start makes no AudioContext and leaves sound off", async () => {
   // a map's sounds precache and play through the same calls as in a browser
-  await headlessMap(GD_BASE_MAPS.hub);
+  await headlessMap(GD_BASE_MAPS.next);
   await stepFrames(10);
   assert(fakeWindow !== undefined, "the host's window has the counters");
   assert(
@@ -144,7 +144,7 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
 Deno.test("headless: map start signs a loopback client on", async () => {
   // waits for the signon, with frames to spare for the Worker's replies (each
   // takes a task); it throws if the client isn't signed on by then
-  await headlessMap(GD_BASE_MAPS.hub, 500);
+  await headlessMap(GD_BASE_MAPS.next, 500);
 
   assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
   assert(cls.state === ca_connected, "cls.state " + cls.state);
@@ -155,13 +155,13 @@ Deno.test("headless: map start signs a loopback client on", async () => {
   );
   const server = localServer();
   assert(
-    server.active === true && server.name === GD_BASE_MAPS.hub,
+    server.active === true && server.name === GD_BASE_MAPS.next,
     "server map " + server.name,
   );
   assert(server.maxClients === 1, "maxclients " + server.maxClients);
   assert(
     cl.worldmodel !== null &&
-      cl.worldmodel.name === "maps/" + GD_BASE_MAPS.hub + ".bsp",
+      cl.worldmodel.name === "maps/" + GD_BASE_MAPS.next + ".bsp",
     "client world model",
   );
   assert(
@@ -250,16 +250,16 @@ Deno.test("headless: console commands move the player", async () => {
 });
 
 Deno.test("headless: a second map waits for the new level", async () => {
-  await headlessMap(GD_BASE_MAPS.next);
+  await headlessMap(GD_BASE_MAPS.hub);
 
   assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
   assert(
-    localServer().name === GD_BASE_MAPS.next,
+    localServer().name === GD_BASE_MAPS.hub,
     "server map " + localServer().name,
   );
   assert(
     cl.worldmodel !== null &&
-      cl.worldmodel.name === "maps/" + GD_BASE_MAPS.next + ".bsp",
+      cl.worldmodel.name === "maps/" + GD_BASE_MAPS.hub + ".bsp",
     "client world model",
   );
 
@@ -282,7 +282,7 @@ Deno.test("headless: a missing map rejects instead of hanging", async () => {
   );
   // The old level keeps running
   assert(
-    cls.signon === SIGNONS && localServer().name === GD_BASE_MAPS.next,
+    cls.signon === SIGNONS && localServer().name === GD_BASE_MAPS.hub,
     "next is no longer running",
   );
 });
