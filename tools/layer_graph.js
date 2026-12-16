@@ -110,7 +110,6 @@ export const LAYERS = {
   // rules.
   "apps/web/src/intro.ts": "browser",
   "apps/web/src/pwa_launch.ts": "browser",
-  "apps/web/src/webmcp.ts": "browser",
   // Composes the single player Worker, so it wires browser transports in.
   "src/host/server_worker_link.ts": "app",
   // A Worker entry: it imports apps/web/src/server_worker.ts.

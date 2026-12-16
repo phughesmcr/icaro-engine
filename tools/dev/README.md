@@ -518,7 +518,7 @@ call `devCheckWrite` first.
 Dev tools are never console commands, cvars, QuakeC builtins or protocol
 messages; nothing `apps/web/src/main.ts`, `apps/room-server/game_server.ts` or `apps/headless/agent_mcp.ts`
 reaches may import `apps/headless/dev/` (`tools/tests/dev_run_test.js`); they are not on
-`window.icaro` or WebMCP, and no URL parameter loads them.
+`window.icaro`, and no URL parameter loads them.
 
 ## The protocol
 
