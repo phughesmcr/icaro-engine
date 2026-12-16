@@ -109,7 +109,8 @@ void() InitMover =
 /*
 MoverSounds: self is heard when it sets off and when it stops. Neither sound
 loops: a client that misses the packet with the second one, or a killtarget
-that removes the brush on its way, would leave a loop playing for good.
+that removes the brush on its way, would leave a loop playing for good. One
+that turns back, or goes straight on at a corner, has not set off again.
 */
 void() MoverSounds =
 {
@@ -123,9 +124,13 @@ void() move_arrive =
 {
 	setorigin(self, self.move_end);
 	self.velocity = '0 0 0';
+	self.think = SUB_Null;
 	self.move_done();
 	// a train that goes straight on hasn't stopped
-	if (self.velocity == '0 0 0' && self.noise != "")
+	if (self.think == move_arrive)
+		return;
+	self.moving = FALSE;
+	if (self.noise != "")
 		sound(self, CHAN_VOICE, self.noise, 1, ATTN_NORM);
 };
 
@@ -147,6 +152,7 @@ void(vector dest, float units, void() done) MoveTo =
 	self.move_done = done;
 	self.think = move_arrive;
 	self.nextthink = self.ltime + seconds;
-	if (self.noise1 != "")
+	if (!self.moving && self.noise1 != "")
 		sound(self, CHAN_VOICE, self.noise1, 1, ATTN_NORM);
+	self.moving = TRUE;
 };
