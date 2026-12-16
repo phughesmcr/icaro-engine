@@ -209,6 +209,7 @@ void(float to, float f) WriteByte = #52;
 void(float to, float f) WriteCoord = #56;
 void(entity e) makestatic = #69;
 void(string s) changelevel = #70;
+void(entity client, string s) stuffcmd = #21;
 void(entity client, string s) centerprint = #73;
 void(entity client, string s, string more) centerprint2 = #73;
 void(vector org, string samp, float vol, float atten) ambientsound = #74;
@@ -253,6 +254,7 @@ float tic; // the time this tic began
 .float run_ready; // and when they were last in the start area
 .float run_moved; // somebody who needed their place sent them to the start area
 .float run_told;  // their HUD has been told to draw the results
+.entity invited; // the trigger_invite they are in, or world
 .float taken; // the players who have this pickup, a bit for each slot
 .float() customizeentityforclient; // whether other, a player, is sent self
 

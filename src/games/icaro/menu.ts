@@ -13,6 +13,7 @@ import {
   K_UPARROW,
   key_menu,
 } from "../../platform/key_codes.ts";
+import { SERVER_OK } from "../../platform/trust.ts";
 import { comFindFile, comListMaps } from "../../fs/game_files.ts";
 import { localServer } from "../../host/local_server.ts";
 import { advancedScreen, advPageScreen } from "../../ui/menu/advanced.ts";
@@ -36,7 +37,7 @@ import {
   gameOptionsScreen,
   mMenuGameOptionsF,
 } from "../../ui/menu/gameoptions.ts";
-import { inviteScreen } from "../../ui/menu/invite.ts";
+import { inviteScreen, mMenuInviteCommandF } from "../../ui/menu/invite.ts";
 import {
   lanConfigScreen,
   mMenuLanConfigF,
@@ -388,6 +389,8 @@ export function mInit(): void {
   cmdAddCommand("menu_load", mMenuLoadF);
   cmdAddCommand("menu_save", mMenuSaveF);
   cmdAddCommand("menu_multiplayer", mMenuMultiPlayerF);
+  // SERVER_OK: content/base/qc/run.qc trigger_invite
+  cmdAddCommand("menu_invite", mMenuInviteCommandF, SERVER_OK);
   cmdAddCommand("menu_setup", mMenuSetupF);
   cmdAddCommand("menu_options", mMenuOptionsF);
   cmdAddCommand("menu_keys", mMenuKeysF);

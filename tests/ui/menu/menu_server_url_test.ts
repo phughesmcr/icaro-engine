@@ -30,6 +30,8 @@ import {
 } from "../../../src/platform/ports/shell_port.ts";
 import { shellWebDriver } from "../../../src/platform/browser/shell_web.ts";
 import { cls } from "../../../src/client/session.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
+import { scrSetAgentHook } from "../../../src/ui/screen/center_print.ts";
 const sys = await import("../../../src/platform/sys.ts");
 
 // Replace a global for the length of fn, then put it back.
@@ -347,6 +349,70 @@ Deno.test("the Multiplayer menu opens the invite while the page is in a room", a
     });
   } finally {
     cls.state = state;
+  }
+});
+
+Deno.test("a map's invite spot opens the invite, and a server can't force it on anybody", async () => {
+  const { realtime } = hostTiming;
+  const said = [];
+  scrSetAgentHook((text) => said.push(text));
+  const { demoplayback } = cls;
+  const server = (line) => {
+    cmd.cbufAddServerText(line + "\n");
+    cmd.cbufExecute();
+    return menuState.mState === menu_state_ns.m_invite &&
+      keyState.keyDest === keyCodes.key_menu;
+  };
+  const close = () => {
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+    assertEqual(menuState.mState, menu_state_ns.m_none, "back to the game");
+    assertEqual(keyState.keyDest, keyCodes.key_game, "playing");
+  };
+  try {
+    await beginGame({
+      link: {},
+      then: () => {
+        close();
+        assertEqual(server("menu_invite"), false, "it has just been open");
+        hostTiming.realtime += 6;
+        assertEqual(server("menu_invite https://evil.test"), true, "opened");
+        assertEqual(rowValue("invite.link"), ROOM_URL, "this page's link");
+        close();
+
+        hostTiming.realtime += 6;
+        for (const dest of [keyCodes.key_console, keyCodes.key_message]) {
+          keyState.keyDest = dest;
+          assertEqual(server("menu_invite"), false, "over " + dest);
+          assertEqual(keyState.keyDest, dest, "left alone");
+        }
+        cmd.cmdExecuteString("menu_multiplayer");
+        assertEqual(server("menu_invite"), false, "over a menu");
+        menuState.mState = menu_state_ns.m_none;
+        keyState.keyDest = keyCodes.key_game;
+        cls.demoplayback = true;
+        assertEqual(server("menu_invite"), false, "in a demo");
+        cls.demoplayback = demoplayback;
+
+        // the player's own server, and the player at the console
+        cmd.cmdExecuteString("menu_invite");
+        assertEqual(menuState.mState, menu_state_ns.m_invite, "a local map");
+        close();
+        keyState.keyDest = keyCodes.key_console;
+        cmd.cmdExecuteString("menu_invite");
+        assertEqual(menuState.mState, menu_state_ns.m_invite, "typed");
+        close();
+        assertEqual(said.length, 0, "nothing to say");
+
+        globalThis.location.search = "";
+        cmd.cmdExecuteString("menu_invite");
+        assertEqual(menuState.mState, menu_state_ns.m_none, "no room");
+        assertEqual(said.length, 1, "says why");
+      },
+    });
+  } finally {
+    scrSetAgentHook(null);
+    hostTiming.realtime = realtime;
+    cls.demoplayback = demoplayback;
   }
 });
 

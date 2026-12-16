@@ -93,6 +93,7 @@ open a copy of `content/base/maps/start.map` to see how it's made.
 | `trigger_timer` | the start area. Each player's clock starts when they leave it, and one who comes back to it begins again, with their own coins (spawnflag 1) back in place. Make it cover every spawn point |
 | `trigger_finish` | stops the player's clock and fires its `target` |
 | `item_pickup` | a coin. Spawnflag 1 gives every player one of their own |
+| `trigger_invite` | opens the invite screen, with the room's link and QR code, for the player who walks in, once each time. Without a room it says so. Keep it off the route, as the screen covers the game |
 | `info_intermission` | where the results are seen from |
 
 - Give the map an `info_player_start`, and an `info_player_coop` and an
@@ -130,6 +131,7 @@ open a copy of `content/base/maps/start.map` to see how it's made.
 | `icaro_door` | doors; it repeats every 64 units |
 | `+0icaro_button` | buttons, 32 units square. The game shows `+aicaro_button` while one is pressed |
 | `icaro_light` | a panel that glows in the dark. It lights nothing around it, so put a `light` in front |
+| `icaro_invite` | the sign for a `trigger_invite`, 64 units square |
 | `*water`, `*slime`, `*lava` | pools: give the whole brush the texture. The map's `wateralpha`, `slimealpha` and `lavaalpha` make them see-through |
 | `*tele` | the surface of a teleporter, on a thin brush inside the `trigger_teleport`; `telealpha` |
 | `sky_icaro` | night clouds. `_sunlight` shines from its brushes |

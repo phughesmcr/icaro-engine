@@ -59,7 +59,7 @@ Deno.test("texture wad: holds the surfaces, liquids, sky and tool textures", () 
   assertEqual(
     names.join(" "),
     "*lava *slime *tele *water +0icaro_button +aicaro_button clip " +
-      "icaro_door icaro_floor icaro_floor2 icaro_light icaro_metal " +
+      "icaro_door icaro_floor icaro_floor2 icaro_invite icaro_light icaro_metal " +
       "icaro_wall icaro_wall2 skip sky_icaro trigger",
     "lumps",
   );
