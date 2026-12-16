@@ -1,5 +1,5 @@
 // The base's map entities (content/base/qc/triggers.qc, movers.qc and
-// targets.qc) and pads (pads.qc), played by one to three players in a room built here: doors, a
+// targets.qc), pads (pads.qc) and the sky (sky.qc), played by one to three players in a room built here: doors, a
 // button, lifts, trains, walls, triggers, teleporters, lights and pads. The boxes
 // have no faces, so how they look is for the browser (docs/wiki/trenchbroom.md).
 
@@ -27,6 +27,8 @@ import {
   svc_lightstyle,
   svc_spawnstatic2,
   svc_spawnstaticsound2,
+  svc_temp_entity,
+  TEDP_PARTICLERAIN,
 } from "../../../src/net/protocol/protocol_defs.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
 import { Room_Build, Room_Parse } from "../gen/room.js";
@@ -383,13 +385,44 @@ const ENTITIES = [
   { keys: { classname: "ambient_wind2", origin: "300 200 30" } },
 ];
 
+// a day of 48 seconds that starts at noon, so two seconds are an hour
+const DAY = [
+  {
+    keys: {
+      classname: "env_day",
+      origin: "512 512 200",
+      wait: "48",
+      count: "12",
+    },
+  },
+];
+// storms a few seconds apart, over half the room, on a day that stands still
+const WEATHER = [
+  {
+    keys: {
+      classname: "env_day",
+      origin: "512 512 200",
+      wait: "10000000",
+      count: "12",
+    },
+  },
+  {
+    keys: { classname: "env_weather", spawnflags: "1", wait: "4", delay: "30" },
+    mins: [512, 0, 0],
+    maxs: [1024, 1024, 256],
+  },
+];
+
 await serverRealm({ argv: ["-listen", "4"] });
 comAddPack(
   await comOpenBlobPak(
     new Blob([Pak_Write(
-      Object.entries({ entities: ENTITIES, pads: PADS }).map((
-        [name, entities],
-      ) => ({
+      Object.entries({
+        entities: ENTITIES,
+        pads: PADS,
+        day: DAY,
+        weather: WEATHER,
+      }).map(([name, entities]) => ({
         name: `maps/${name}.bsp`,
         data: Room_Build(
           Room_Parse(name, {
@@ -963,6 +996,96 @@ Deno.test("base entities: a lift, a button and a door with sounds are heard, and
   const door = entity("func_door", 0);
   assert(door.v.origin[1] < -50, "the silent door is open too");
   assertEqual(played(door, "move"), 0, "without a sound");
+});
+
+/** The last sky a player was sent: density, red, green, blue and seconds */
+const sky = (i) =>
+  [...guests[i].heard.matchAll(/fog ([\d. ]+)\n/g)].at(-1)[1].split(" ")
+    .map(Number);
+
+const suns = () => [20, 21, 22].map((style) => sv.lightstyles[style]).join("");
+
+Deno.test("base entities: the suns and the sky go round with the day, and who joins sees them as they are", () => {
+  load(1, 0.1, "day");
+  assertEqual(suns(), "yaa", "noon");
+  seconds(2);
+  const noon = sky(0);
+  assert(noon[3] > noon[1], "a blue sky");
+  seconds(10);
+  assertEqual(suns()[2], "y", "a low sun in the evening");
+  assert(suns()[0] < "m", "in place of the high one");
+  const dusk = sky(0);
+  assert(dusk[1] > dusk[3], "a red sky");
+  seconds(12);
+  assertEqual(suns(), "aaa", "midnight");
+  const night = sky(0);
+  assert(Math.max(...night.slice(1, 4)) < 0.15, "a dark sky");
+  guestJoin(1);
+  guests[1].heard = ""; // the engine drops what is written while they join
+  seconds(0.1);
+  const first = guests[1].heard.match(/fog ([\d. ]+)\n/)[1].split(" ");
+  assertEqual(first.at(-1), "0", "who joins has no noon fading out");
+  assert(Math.max(...first.slice(1, 4)) < 0.15, "but the same dark sky");
+  seconds(9.5);
+  assertEqual(suns()[1], "y", "the dawn's sun");
+});
+
+Deno.test("base entities: the weather clouds over, rains in its brush, thunders and clears up", () => {
+  load(1, 0.1, "weather");
+  const weather = entity("env_weather");
+  /** Where each rain message since the last call is, as [mins, maxs] */
+  const rain = () => {
+    const bytes = new Uint8Array(guestDatagrams.splice(0));
+    const view = new DataView(bytes.buffer);
+    const found = [];
+    for (let i = 0; i < bytes.length - 26; i++) {
+      if (bytes[i] !== svc_temp_entity || bytes[i + 1] !== TEDP_PARTICLERAIN) {
+        continue;
+      }
+      found.push(
+        [0, 1, 2, 3, 4, 5].map((k) => view.getInt32(i + 2 + k * 4, true) / 8),
+      );
+    }
+    return found;
+  };
+  const sounded = (name) => {
+    const number = sv.soundPrecache.indexOf("ambience/" + name + ".wav");
+    const entity = sv.edicts.indexOf(weather);
+    return guestDatagrams.some((_, i) =>
+      (guestDatagrams[i] | guestDatagrams[i + 1] << 8) >> 3 === entity &&
+      guestDatagrams[i + 2] === number
+    );
+  };
+  assertEqual(rain().length, 0, "dry at first");
+  assertEqual(suns(), "yaa", "and sunny");
+
+  seconds(6 + 10 + 3); // the longest it stays dry, and clouds over
+  assert(sounded("rain1"), "the rain is heard");
+  assert(sounded("thunder1"), "and the thunder");
+  const drops = rain();
+  assert(drops.length > 0, "it rains");
+  for (const box of drops) {
+    // setmodel makes a brush's bounds a unit bigger
+    assertEqual(
+      box.join(),
+      "511,-1,177,1025,1025,257",
+      "from the brush's top",
+    );
+  }
+  const flashes = new Set();
+  for (let i = 0; i < 260; i++) {
+    seconds(0.1);
+    flashes.add(suns()[0]);
+  }
+  assert(flashes.has("k") && flashes.has("m"), "a dull light, and a flash");
+
+  rain();
+  let dry = false;
+  for (let i = 0; i < 20 && !dry; i++) {
+    seconds(0.5);
+    dry = rain().length === 0;
+  }
+  assert(dry, "it stops");
 });
 
 const ON_PAD = FLOOR + 8;

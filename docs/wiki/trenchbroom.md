@@ -134,7 +134,7 @@ open a copy of `content/base/maps/start.map` to see how it's made.
 | `icaro_invite` | the sign for a `trigger_invite`, 64 units square |
 | `*water`, `*slime`, `*lava` | pools: give the whole brush the texture. The map's `wateralpha`, `slimealpha` and `lavaalpha` make them see-through |
 | `*tele` | the surface of a teleporter, on a thin brush inside the `trigger_teleport`; `telealpha` |
-| `sky_icaro` | night clouds. `_sunlight` shines from its brushes |
+| `sky_icaro` | night clouds, which fog colours. `_sunlight` shines from its brushes |
 | `trigger` | triggers; not drawn |
 | `clip` | a wall that only players and other moving things meet; not drawn |
 | `skip` | sides of a brush that shouldn't be drawn |
@@ -142,6 +142,24 @@ open a copy of `content/base/maps/start.map` to see how it's made.
 - Slime and lava don't hurt: the base has no damage, and nobody drowns. A player
   swims in them as in water.
 - A sky must be 256x128, and a liquid repeats every 64 units whatever its size.
+
+## Day, night and weather
+
+An `env_day` anywhere in the map makes the sun and the sky go round: `wait` is the seconds
+a day takes and `count` the hour it starts at. An `env_weather` is a brush that fills the
+open air, from the sky to the ground, and it clouds over and rains there now and then.
+Either works without the other. The start map has both.
+
+- The sun is the light tool's, so `env_day` needs suns to fade. Give the map, in place of
+  its `_sunlight` keys, `light` entities with `_sun` 1 and a `mangle`, one for each
+  `style`: 20 for noon, 21 for dawn and 22 for dusk. One with `_sunlight2` 1 and `style` 20
+  is the light of the day's sky.
+- Give them half the `light` you want to see: `env_day` plays them up to twice as bright.
+- A moon is a dim `_sun` with no `style`, which the day outshines.
+- A surface takes four styles, so keep flickering and switched lights out of the sun.
+- The sky takes the fog's colour. In the world's keys, set `skyfog` to about 0.75, and
+  `fog` to a thin one in the colour of the first hour. `env_day` sends its own fog after
+  that, thicker at dawn and in rain, everywhere in the map.
 
 ## Your own textures and entities
 

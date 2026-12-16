@@ -44,6 +44,7 @@ export const BASE_PAK_BUDGET = 2 * 1024 * 1024;
  */
 export const BASE_COPIED_FILES = [
   "gfx/palette.lmp",
+  "particles/weather.cfg",
   "quake.rc",
   ...BASE_COMPILED_MAP,
 ];

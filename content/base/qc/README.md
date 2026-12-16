@@ -21,6 +21,7 @@ checked in the same way, as `csprogs.dat` and `csprogs.sha256`, by the same comp
 | `targets.qc`   | What the map entities share: `FireTargets`, `SetMoveDir`, `MoveTo`, `MoverSounds` |
 | `client.qc`   | Connect, disconnect, parms, spawn points and telefrag, `ClientKill`, `PlayerPreThink` (jump)       |
 | `triggers.qc`  | The `info_player_*` spawn points, `light`, `ambient_*`, `trigger_*`, `info_teleport_destination` |
+| `sky.qc`       | The day and the weather: `env_day`, `env_weather` |
 | `run.qc`       | Runs: `trigger_checkpoint`, `trigger_respawn`, `trigger_timer`, `trigger_finish`, `trigger_invite`, `item_pickup`, `info_intermission`, the results |
 | `movers.qc`    | `func_door`, `func_button`, `func_plat`, `func_wall`, `func_illusionary`, `func_train`, `path_corner` |
 | `pads.qc`      | `func_pad`, the pads that players open a way with together |
@@ -93,6 +94,19 @@ checkpoints and a finish") says how a map uses them.
 - The results are Quake's intermission (`svc_intermission`), and `results_at` is set
   while they are up. Each player is told from their `PlayerPreThink`, since the engine
   drops what `PutClientInServer` writes to one who joins.
+
+## The sky
+
+`sky.qc` has `env_day` and `env_weather`: `docs/wiki/trenchbroom.md` ("Day, night and
+weather") says how a map uses them.
+
+- All of it is the server's, so every player sees the same hour and the same rain. The suns
+  are light styles, which the engine sends to who joins. The sky is the `fog` command, sent
+  every two seconds with a fade as long, and to who joins from `PlayerPreThink`.
+- The rain is `te_particlerain`, ten times a second and unreliably. It looks as
+  `../particles/weather.cfg` says.
+- Lightning is one flash, at least 10 seconds after the last, and dimmer than the day,
+  for players who can't bear flicker.
 
 ## Changing the QuakeC
 
