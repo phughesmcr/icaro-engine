@@ -1,22 +1,24 @@
 // Where the base's QuakeC (content/base/qc/client.qc) puts players in a game with more
 // than one: spawn selection and the telefrag. A file of its own because the
-// server needs 16 client slots (play_test.js plays alone). A server realm:
-// the players are guests with no connection, spawned as hostSpawnF does and
-// moved by svClientThink and svPhysics, so no server frame runs. The realm
-// boots once per process, so the tests run in order.
+// server needs 16 client slots (play_test.js plays alone). A server realm with
+// players who have no connection (tests/support/guests.ts). The realm boots
+// once per process, so the tests run in order.
 
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import { serverRealm, spawnMap } from "../../../tests/support/server_realm.ts";
 import { fileURLToPath } from "node:url";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
-import { prEdictToProg, prGetString } from "../../../src/vm/progs.ts";
-import { edNewString } from "../../../src/vm/edict.ts";
-import { prExecuteProgram } from "../../../src/vm/exec.ts";
+import { prGetString } from "../../../src/vm/progs.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
-import { Client, sv, svs, svUser } from "../../../src/server/state.ts";
-import { svLinkEdict } from "../../../src/sim/world.ts";
-import { svPhysics } from "../../../src/server/physics.ts";
-import { svClientThink } from "../../../src/server/player.ts";
+import { svs } from "../../../src/server/state.ts";
+import {
+  guestEdict as player,
+  guestFrames,
+  guestJoin as join_guest,
+  guestPlace,
+  guestRunQc as run_qc,
+  guests,
+} from "../../../tests/support/guests.ts";
 import { Base_ReadSources } from "../gen/sources.js";
 import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";
 
@@ -38,68 +40,18 @@ function load(map, coop) {
   join_guest(0);
 }
 
-function player(i) {
-  return svs.clients[i].edict;
-}
-
-function run_qc(i, func) {
-  qcvm.prGlobalStruct.time = sv.time;
-  qcvm.prGlobalStruct.self = prEdictToProg(player(i));
-  prExecuteProgram(func);
-}
-
-function join_guest(i) {
-  const client = svs.clients[i];
-  Object.assign(client, new Client());
-  client.active = true;
-  client.spawned = true;
-  client.name = "guest" + i;
-  client.message.data = client.msgbuf;
-  client.message.maxsize = client.msgbuf.length;
-  client.message.allowoverflow = true;
-  client.edict = sv.edicts[i + 1];
-  client.edict.clearFields();
-  client.edict.v.colormap = i + 1;
-  client.edict.v.netname = edNewString(client.name);
-  run_qc(i, qcvm.prGlobalStruct.ClientConnect);
-  run_qc(i, qcvm.prGlobalStruct.PutClientInServer);
-  discard_messages();
-}
-
-/** No host frame sends what the game writes here, so drop it */
-function discard_messages() {
-  for (const client of svs.clients) client.message.cursize = 0;
-  sv.datagram.cursize = 0;
-  sv.reliableDatagram.cursize = 0;
-}
-
 /** Server frames with every player in `walking` holding forward, facing yaw */
 function frames(n, walking = [], yaw = 180) {
-  for (let f = 0; f < n; f++) {
-    for (let i = 0; i < svs.maxclients; i++) {
-      const client = svs.clients[i];
-      if (client.active === false) continue;
-      svUser.svPlayer = client.edict;
-      // the host frame that sends the spawn angles would clear fixangle
-      client.edict.v.fixangle = 0;
-      client.edict.v.v_angle[1] = yaw;
-      client.cmd.forwardmove = walking.includes(i) ? 200 : 0;
-      client.cmd.sidemove = 0;
-      client.cmd.upmove = 0;
-      svClientThink(client);
-    }
-    svPhysics();
-    discard_messages();
-  }
+  guests.forEach((guest, i) => {
+    guest.forward = walking.includes(i) ? 200 : 0;
+    if (guest.forward !== 0) guest.yaw = yaw;
+  });
+  guestFrames(n);
 }
 
 /** Puts a player at x, y on the floor */
 function place(i, x, y) {
-  const e = player(i);
-  e.v.origin[0] = x;
-  e.v.origin[1] = y;
-  e.v.origin[2] = start.start.origin[2];
-  svLinkEdict(sv.world, e, false);
+  guestPlace(i, x, y, start.start.origin[2]);
 }
 
 /** The pairs of active players whose hulls (32 x 32 x 56) overlap */

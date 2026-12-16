@@ -150,8 +150,6 @@ draws correctly but slower, so fix the adapter first.
   dependencies. `deno task check` covers only some of the JavaScript in `tools/`
   and `content/base/`.
 - `src/fx/particle_script.ts` is about 2,800 lines.
-- `content/base/qc/defs.qc` names two files that have moved. Fix it with the next
-  QuakeC change, which rebuilds `progs.dat`.
 - Splitting `sv_main.c`'s port made sending 3.7% slower on `lq_e1m3`. That is within
   the map's noise of about 6%, and no cause was found.
 - The README says GPL version 2, and not whether "or later" applies.

@@ -40,6 +40,24 @@ the base game's entities (`Icaro.fgd`) and two compile profiles.
 
 `<game>/maps/*.bsp` hides a map of the same name in the game's paks.
 
+## Entities
+
+The entity browser's descriptions say what each does. They are Quake's, with
+Quake's keys, so a Quake mapping guide applies, but for weapons, monsters, keys
+and items, which the base has none of (what else differs:
+[the base's QuakeC](../../content/base/qc/README.md#the-map-entities)).
+
+- `target` fires every entity whose `targetname` is the same, after `delay`
+  seconds; `killtarget` removes them.
+- `func_door`: build it shut; it slides along `angle` by its size less `lip`.
+  Give it a `targetname` to open it with a button or a trigger instead of by
+  coming near.
+- `func_plat`: build it at the top, at the height of the floor it leads to.
+- Give a trigger's brush the `trigger` texture. It isn't drawn in the game.
+- `trigger_teleport`: its `target` is the `targetname` of an
+  `info_teleport_destination`. Keep that clear of walls by a player's size, 32
+  units wide and 56 high.
+
 ## Your own textures and entities
 
 - Textures: add your WAD to the map after `icaro.wad`. `qbsp` copies what the map
