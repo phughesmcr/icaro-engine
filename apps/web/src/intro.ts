@@ -491,7 +491,7 @@ function introContent(params: URLSearchParams): string {
   return intro.titles.defaultGame;
 }
 
-// The backdrop is a still of the base's start room, one for each orientation
+// The backdrop is a still of the base's start map, one for each orientation
 // (content/base/gen/launcher_art.js, which dims it so text on it stays readable): a
 // plain file, fetched after the style applies, over black. No animation or
 // transition, and none for anyone who asks for less motion.
