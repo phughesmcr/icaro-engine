@@ -114,7 +114,7 @@ export interface GameServerConfig {
   keyFile: string;
   maxClients: number;
   maxPerIp: number;
-  defaultMap: string;
+  maps: string[];
   gameFlags: GameFlag[];
   gameDir: string | null;
   conDebug: boolean;
@@ -133,7 +133,7 @@ export function createConfig(): GameServerConfig {
     keyFile: "key.pem",
     maxClients: 4,
     maxPerIp: 8, // -maxperip <n>: connections open from one address
-    defaultMap: GD_MAPS.hub,
+    maps: [GD_MAPS.hub], // -map <name>[,<name>...]: several are played in turn
     gameFlags: [], // -rogue, -hipnotic, -quoth: load <basedir>/<name> too
     gameDir: null, // -game <dir>: load <basedir>/<dir> too (mg1, a mod...)
     conDebug: false, // -condebug: log the console to <gamedir>/qconsole.log
@@ -180,7 +180,7 @@ export function parseArgs(
         Math.min(MAX_PLAYERS_LIMIT, n) :
         Math.min(MAX_PLAYERS_LIMIT, 8);
     } else if (arg === "-map" && args[i + 1]) {
-      config.defaultMap = args[++i];
+      config.maps = args[++i].split(",").map((name) => name.trim());
     } else if (arg === "-pak" && args[i + 1]) {
       config.pakPath = args[++i];
     } else if (arg === "-cert" && args[i + 1]) {
@@ -254,6 +254,12 @@ export function configError(config: GameServerConfig): string | null {
   }
   if (config.maxPerIp === 0) {
     return "-maxperip needs a number from 1 to 999";
+  }
+  if (config.maps.includes("")) {
+    return "-map needs a map name, or several separated by commas";
+  }
+  if (config.maps.length > 1 && config.gameOptions.coop === 1) {
+    return "-map takes one map with -coop 1: the exits choose the next";
   }
   return null;
 }
@@ -457,21 +463,29 @@ async function Host_Init_Server() {
     );
   }
 
-  // Ensure the default map file is available, then spawn. maxclients comes
+  // Ensure the map files are available, then spawn the first. maxclients comes
   // from -maxclients (set on svs above, before svSpawnServer, so clients
   // receive it in svc_serverinfo).
-  sysPrintf("Spawning server for map: " + CONFIG.defaultMap + "\n");
-  if (await comEnsureFile("maps/" + CONFIG.defaultMap + ".bsp") !== true) {
-    throw new Error("Map not found: maps/" + CONFIG.defaultMap + ".bsp");
+  const firstMap = CONFIG.maps[0];
+  const others = CONFIG.maps.slice(1);
+  sysPrintf(
+    "Spawning server for map: " + firstMap +
+      (others.length > 0 ? ", then " + others.join(", ") : "") + "\n",
+  );
+  for (const map of CONFIG.maps) {
+    if (await comEnsureFile("maps/" + map + ".bsp") !== true) {
+      throw new Error("Map not found: maps/" + map + ".bsp");
+    }
   }
+  if (others.length > 0) svs.mapRotation = CONFIG.maps;
   const roomRules = game.roomRules;
   if (roomRules !== null) {
     roomRules.applyGameOptions(CONFIG.gameOptions);
     roomRules.applyExitRules(CONFIG.gameOptions);
   }
-  svSpawnServer(CONFIG.defaultMap);
+  svSpawnServer(firstMap);
   if (sv.active !== true) {
-    throw new Error("Could not spawn map " + CONFIG.defaultMap);
+    throw new Error("Could not spawn map " + firstMap);
   }
 
   sysPrintf("\nServer initialized!\n");
