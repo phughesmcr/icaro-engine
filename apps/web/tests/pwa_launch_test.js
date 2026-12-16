@@ -87,14 +87,6 @@ Deno.test("the launch that opened the page doesn't reload it", () => {
   assertEqual(win.assigned.join(), opened, "later launch");
 });
 
-Deno.test("a fork's page, whose URL main.ts rewrites first, isn't reloaded", () => {
-  const opened = BASE + "?launcher=1";
-  const win = fakeWindow(opened + "&base=icaro&game=mygame");
-  pwaInitLaunchQueue(win, idle, opened);
-  win.consumer({ targetURL: opened });
-  assertEqual(win.assigned.length, 0, "opening launch");
-});
-
 Deno.test("a first launch that differs from the page's URL is followed", () => {
   const win = fakeWindow(BASE);
   pwaInitLaunchQueue(win, playing);

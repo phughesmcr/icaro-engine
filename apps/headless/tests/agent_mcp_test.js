@@ -223,7 +223,6 @@ Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout",
       "--quiet",
       "--no-prompt",
       "--allow-read",
-      "--allow-write",
       "--allow-env=ICARO_DATA,HOME,USERPROFILE",
       new URL("../agent_mcp.ts", import.meta.url).pathname,
     ],
@@ -253,11 +252,12 @@ Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout",
   await writer.close();
   const { stdout } = await child.output();
   const lines = new TextDecoder().decode(stdout).trimEnd().split("\n");
-  const ids = lines.map((line) => {
+  const replies = lines.map((line) => {
     assert(line.startsWith("{"), "not a message: " + line);
-    return JSON.parse(line).id;
+    return JSON.parse(line);
   });
-  assert(ids.join() === "1,2", "replies: " + ids);
+  assert(replies.map((r) => r.id).join() === "1,2", "replies: " + lines.join("\n"));
+  assert(replies[1].result.isError !== true, "start: " + lines[1]);
 });
 
 Deno.test({
