@@ -130,8 +130,7 @@ Content not covered:
   on the server, not by running there, and no carrier was fragged by an
   enemy, no flag left to return itself after 15 seconds, and no browser or
   browser-hosted room was used. (partly unchecked)
-- Lobby rooms run LibreQuake full's maps, so a lite player on `start` loads a
-  different `start.bsp`. Joining a room from the menu during a LibreQuake game
+- Joining a room from the menu during a LibreQuake game
   is untried. (unchecked)
 
 ## Projects

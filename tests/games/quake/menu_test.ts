@@ -1147,11 +1147,11 @@ Deno.test("Game Options' rows follow its cursor and show what it draws", async (
         " ",
       ),
       "begin maxplayers game_type teamplay skill fraglimit timelimit " +
-        "episode level host_on listed",
+        "episode level listed",
       "ids in cursor order",
     );
     cursorTo("gameoptions.begin");
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 10; i++) {
       assertEqual(menu_dispatch.mAgentState().cursor, i, "cursor " + i);
       menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }

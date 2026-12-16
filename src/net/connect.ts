@@ -1,6 +1,6 @@
 // Origin: Icaro
 // Connection lifecycle shared by the browser net drivers
-// (browser/net_websocket.ts, webtransport.ts and webrtc.ts)
+// (platform/browser/net/websocket.ts and webrtc.ts)
 // New module: C's drivers connect synchronously. Each
 // driver opens, reads, writes and closes its own byte pipe; the connect
 // deadline, the return to the menu on failure and the wait for closing

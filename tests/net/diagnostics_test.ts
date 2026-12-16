@@ -356,9 +356,9 @@ Deno.test("showdrop and showpackets print what the transport discards", () => {
   const sock = socket();
   const seq = new net_channel.NetChannelSequencer();
   const packet = (sequence) => {
-    const data = new Uint8Array(net_framing.WT_PACKET_HEADER_BYTES + 8);
+    const data = new Uint8Array(net_framing.NET_PACKET_HEADER_BYTES + 8);
     const view = new DataView(data.buffer);
-    data[0] = net_framing.WT_PACKET_MAGIC;
+    data[0] = net_framing.NET_PACKET_MAGIC;
     view.setUint32(1, sequence, true);
     return data;
   };
@@ -388,8 +388,8 @@ Deno.test("a client too slow for its queue reads no loss", () => {
   const push = (count, lose = -1) => {
     for (let i = 0; i < count; i++, next++) {
       if (next === lose) continue;
-      const data = new Uint8Array(net_framing.WT_PACKET_HEADER_BYTES + 1);
-      data[0] = net_framing.WT_PACKET_MAGIC;
+      const data = new Uint8Array(net_framing.NET_PACKET_HEADER_BYTES + 1);
+      data[0] = net_framing.NET_PACKET_MAGIC;
       new DataView(data.buffer).setUint32(1, next, true);
       seq.push(false, data);
     }

@@ -20,14 +20,11 @@ import type { XCommand } from "../console/cmd_state.ts";
 import type { GLPic } from "../platform/ports/draw2d_port.ts";
 import type {
   netCanHostInBrowser,
-  netCreateRoom,
-  netDefaultHostInBrowser,
   netHostRoom,
   netLobbyJoinURL,
   netLobbyServer,
   netMultiplayerAvailable,
   netQueryRooms,
-  netRoomURL,
 } from "../net/rooms.ts";
 import type { Renderer } from "../platform/ports/view_port.ts";
 
@@ -225,11 +222,8 @@ export interface ClientServices {
   readonly netMultiplayerAvailable: typeof netMultiplayerAvailable | null;
   readonly netLobbyServer: typeof netLobbyServer | null;
   readonly netQueryRooms: typeof netQueryRooms | null;
-  readonly netCreateRoom: typeof netCreateRoom | null;
   readonly netLobbyJoinURL: typeof netLobbyJoinURL | null;
-  readonly netRoomURL: typeof netRoomURL | null;
   readonly netCanHostInBrowser: typeof netCanHostInBrowser | null;
-  readonly netDefaultHostInBrowser: typeof netDefaultHostInBrowser | null;
   readonly netHostRoom: typeof netHostRoom | null;
 }
 

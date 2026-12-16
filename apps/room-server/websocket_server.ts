@@ -1,10 +1,7 @@
 // WebSocket server driver for Deno (no C counterpart)
 // Accepts game clients over WebSocket (Deno.serve + Deno.upgradeWebSocket)
-// beside the WebTransport driver, for browsers without WebTransport and for
-// HTTP-only proxies such as a Cloudflare Tunnel. The wire format is in
-// src/net/framing.ts (WS_CHANNEL_*): the WebTransport handshake, then
-// one packet per
-// WebSocket message, [channel][magic][sequence][ack][quake payload].
+// for game_server.ts. The wire format is in src/net/framing.ts
+// (WS_CHANNEL_*): the handshake, then one packet per WebSocket message, [channel][magic][sequence][ack][quake payload].
 //
 // Trade-off: everything shares one ordered TCP stream, so a lost segment
 // delays every later message (head-of-line blocking), and "unreliable"
@@ -16,8 +13,7 @@
 // - Ironwail Quake/net_dgrm.c and Quake/net_main.c
 //   (https://github.com/andrei-drexler/ironwail): the driver interface this
 //   fills in (qGetMessage 0/1/2/-1, sendUnreliableMessage, canSendMessage).
-//   Where it differs (sequencing header, send gating) it follows
-//   webtransport_server.ts, which already differs from net_dgrm.c.
+//   The sequencing header and the send gating are Icaro's own.
 // - Deno.serve and Deno.upgradeWebSocket
 //   (https://docs.deno.com/api/deno/http-server/,
 //   https://docs.deno.com/api/deno/websockets/): the returned response must
@@ -32,7 +28,10 @@ import { sysPrintf } from "../../src/platform/sys.ts";
 import { joinLog, joinLogConnection } from "../../src/platform/join_log.ts";
 import { WS_ClientAddress } from "../../src/platform/deno/client_address.ts";
 import {
+  HANDSHAKE_ACCEPT,
+  HANDSHAKE_REJECT,
   NET_MAXMESSAGE,
+  NET_PACKET_HEADER_BYTES,
   type NetReceived,
   type NetSent,
   type QSocket,
@@ -40,9 +39,6 @@ import {
   WS_CHANNEL_RELIABLE,
   WS_CHANNEL_UNRELIABLE,
   WS_MAX_MESSAGE_BYTES,
-  WT_HANDSHAKE_ACCEPT,
-  WT_HANDSHAKE_REJECT,
-  WT_PACKET_HEADER_BYTES,
 } from "../../src/net/framing.ts";
 import {
   MAX_PENDING_MESSAGES_SERVER,
@@ -69,11 +65,7 @@ let serverHostname = "127.0.0.1";
 let useTls = false;
 let certFile = "cert.pem";
 let keyFile = "key.pem";
-// Trust ?ip=: set for lobby-spawned rooms, whose WebSocket clients all
-// arrive through the lobby's proxy (apps/lobby/lobby_server.ts), and with -trustproxy.
-// Only from loopback peers unless trustAnyPeer is set.
-let trustQueryIp = false;
-// Trust the forwarded address from any peer (a room's -trustproxy): for a
+// Trust the forwarded address from any peer (-trustproxy): for a
 // listener only a non-loopback proxy can reach (client_address.ts).
 let trustAnyPeer = false;
 
@@ -126,7 +118,7 @@ const liveConnections = new Set<ClientConnection>();
 
 let nextConnectionId = 1;
 
-// Session limits, as in webtransport_server.ts
+// Session limits
 
 // Timeouts (WS_SetConfig can shorten them; tests do)
 let WS_HANDSHAKE_TIMEOUT_MS = 10000;
@@ -153,16 +145,15 @@ export const WS_MAX_UNACKED_PACKETS = 60;
 // Outgoing message scratch: [channel:1][header:9][payload]. WebSocket.send
 // copies the bytes before it returns, so one buffer serves every send.
 const ws_sendbuf = new Uint8Array(
-  WS_CHANNEL_BYTES + WT_PACKET_HEADER_BYTES + NET_MAXMESSAGE,
+  WS_CHANNEL_BYTES + NET_PACKET_HEADER_BYTES + NET_MAXMESSAGE,
 );
 const ws_sendview = new DataView(ws_sendbuf.buffer);
 
-// Abort controller and server of the current Deno.serve listener
+// Abort controller of the current Deno.serve listener
 let listenAbort: AbortController | null = null;
-let listenServer: Deno.HttpServer | null = null;
 
 // Session limits, the socket allocator and the sockets handed out but not
-// yet accepted (connection_accept.ts, shared with the WebTransport driver)
+// yet accepted (connection_accept.ts)
 const accept = new ServerAccept<ClientConnection>((conn) =>
   _closeConnection(conn)
 );
@@ -173,14 +164,6 @@ export function WS_SetSocketAllocator(allocator: SocketAllocator | null): void {
 
 export function WS_SetSocketFreer(freer: SocketFreer | null): void {
   accept.freer = freer;
-}
-
-/**
- * Sockets handed out but not yet accepted; the WebTransport driver's
- * allocator adds them to its own count.
- */
-export function WS_GetPendingConnectionCount(): number {
-  return accept.pending.length;
 }
 
 export function WS_Init(): boolean {
@@ -202,7 +185,6 @@ function _stopListening(): void {
   if (listenAbort !== null) {
     listenAbort.abort();
     listenAbort = null;
-    listenServer = null;
   }
 }
 
@@ -248,7 +230,7 @@ export async function WS_Listen(state: boolean): Promise<boolean> {
       options.cert = await Deno.readTextFile(certFile);
       options.key = await Deno.readTextFile(keyFile);
     }
-    listenServer = Deno.serve(options, WS_HandleRequest);
+    Deno.serve(options, WS_HandleRequest);
     listenAbort = abort;
     return true;
   } catch (error) {
@@ -278,10 +260,8 @@ export function WS_HandleRequest(
 
   const remote = info.remoteAddr;
   const ip = WS_ClientAddress(
-    new URL(req.url),
     req.headers,
     remote.hostname,
-    trustQueryIp,
     trustAnyPeer,
   );
   const address = ip + ":" + remote.port;
@@ -375,12 +355,12 @@ function _sendHandshakeReply(
   reason: string,
 ): void {
   try {
-    conn.socket.send(netChannelBuildHandshakeReply(status, reason, false));
+    conn.socket.send(netChannelBuildHandshakeReply(status, reason));
   } catch { /* the close event reports a dead socket */ }
 }
 
 function _rejectConnection(conn: ClientConnection, reason: string): void {
-  _sendHandshakeReply(conn, WT_HANDSHAKE_REJECT, reason);
+  _sendHandshakeReply(conn, HANDSHAKE_REJECT, reason);
   _closeConnection(conn);
 }
 
@@ -431,7 +411,7 @@ function _onHello(
   sock.maxdatagram = NET_MAXMESSAGE;
   conn.sock = sock;
 
-  _sendHandshakeReply(conn, WT_HANDSHAKE_ACCEPT, "");
+  _sendHandshakeReply(conn, HANDSHAKE_ACCEPT, "");
 
   accept.handOut(sock, conn, WS_PENDING_ACCEPT_TIMEOUT_MS);
 }
@@ -496,7 +476,7 @@ function _onMessage(conn: ClientConnection, raw: unknown): void {
 }
 
 /**
- * The socket closed or errored. As in webtransport_server.ts: a socket
+ * The socket closed or errored. A socket
  * assigned to a client is left for WS_QGetMessage to report (-1 leads to
  * svDropClient -> netClose); one still pending is freed here.
  */
@@ -616,11 +596,6 @@ export function WS_SearchForHosts(_xmit: boolean): void {
   // Server doesn't search for other servers
 }
 
-export function WS_Connect(_host: string): null {
-  // Server doesn't connect to other servers
-  return null;
-}
-
 /**
  * Check for new incoming connections
  */
@@ -672,7 +647,7 @@ function _sendPacket(
   conn.lastWrittenSequence = sequence;
 
   conn.socket.send(
-    ws_sendbuf.subarray(0, WS_CHANNEL_BYTES + WT_PACKET_HEADER_BYTES + length),
+    ws_sendbuf.subarray(0, WS_CHANNEL_BYTES + NET_PACKET_HEADER_BYTES + length),
   );
 }
 
@@ -752,7 +727,7 @@ export function WS_CanSendMessage(sock: QSocket): boolean {
  * False while unreliable sends would be dropped, so svSendClientDatagram
  * skips building the frame's datagram. Ironwail's
  * Datagram_CanSendUnreliableMessage (net_dgrm.c) always returns true; this
- * port's svSendClientDatagram gates on it QW-style, as for WebTransport.
+ * port's svSendClientDatagram gates on it QW-style.
  */
 export function WS_CanSendUnreliableMessage(sock: QSocket): boolean {
   const conn = accept.conn(sock);
@@ -780,7 +755,7 @@ export function WS_Close(sock: QSocket): void {
 
 /**
  * Configure the server. hostname defaults to 127.0.0.1: the WebSocket
- * listener is meant to sit behind a local proxy (the lobby, cloudflared), or
+ * listener is meant to sit behind a local proxy (cloudflared), or,
  * with trustAnyPeer, behind a proxy that is the only way to reach it.
  */
 export function WS_SetConfig(config: {
@@ -789,7 +764,6 @@ export function WS_SetConfig(config: {
   tls?: boolean;
   certFile?: string;
   keyFile?: string;
-  trustQueryIp?: boolean;
   trustAnyPeer?: boolean;
   maxSessionsPerIp?: number;
   maxHandshakingSessions?: number;
@@ -802,7 +776,6 @@ export function WS_SetConfig(config: {
   if (config.tls !== undefined) useTls = config.tls;
   if (config.certFile) certFile = config.certFile;
   if (config.keyFile) keyFile = config.keyFile;
-  if (config.trustQueryIp !== undefined) trustQueryIp = config.trustQueryIp;
   if (config.trustAnyPeer !== undefined) trustAnyPeer = config.trustAnyPeer;
   if (config.maxSessionsPerIp && config.maxSessionsPerIp > 0) {
     accept.maxPerIp = config.maxSessionsPerIp;
@@ -819,14 +792,6 @@ export function WS_SetConfig(config: {
   if (config.closeFlushMs && config.closeFlushMs > 0) {
     WS_CLOSE_FLUSH_MS = config.closeFlushMs;
   }
-}
-
-/**
- * The listener's bound address, or null when not listening (tests use it
- * with port 0).
- */
-export function WS_GetListenAddrForTest(): Deno.NetAddr | null {
-  return listenServer !== null ? listenServer.addr as Deno.NetAddr : null;
 }
 
 /**

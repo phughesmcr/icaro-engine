@@ -96,8 +96,8 @@ async function countEvents(counts: room_events_t) {
 
 /**
  * Puts in the timer that apps/room-server/game_server.ts runs each tick through
- * (__ICARO_ROOM_TICK). The signal listeners go in when the server loop starts:
- * at the top level they would keep --preload from ending.
+ * (__ICARO_ROOM_TICK). The signal listeners and the stdin watch start with the
+ * server loop: at the top level they would keep --preload from ending.
  */
 function install() {
   const loaded = performance.now();
@@ -157,6 +157,7 @@ function install() {
   const timer = (run: () => boolean) => {
     Deno.addSignalListener("SIGUSR1", begin);
     Deno.addSignalListener("SIGUSR2", end);
+    exitWithHarness();
     setCvars(); // before any client joins
     initMs = Math.round(performance.now() - loaded);
     init = memory();
@@ -193,6 +194,12 @@ async function setCvars() {
   for (let i = 0; i + 2 < args.length; i++) {
     if (args[i] === "-netplaycvar") cvarSet(args[i + 1], args[i + 2]);
   }
+}
+
+/** Exits the room when stdin closes: room.ts holds the other end */
+async function exitWithHarness(): Promise<void> {
+  for await (const _ of Deno.stdin.readable) { /* nothing is sent */ }
+  Deno.exit(0);
 }
 
 // Only as a preload: room.ts imports the types and the prefix

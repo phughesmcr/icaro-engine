@@ -171,8 +171,10 @@ name the game directory, which is found beside the pak's `id1/`:
 deno task game -pak ~/.quake/icaro/id1/pak0.pak -game <game>
 ```
 
-The lobby, certificates, WebSocket and browser-hosted rooms are in
-[apps/room-server/README.md](apps/room-server/README.md).
+Players host rooms in their own browser. To try that on this machine run
+`deno task lobby`, then host from Start Game. The game server's options are in
+[apps/room-server/README.md](apps/room-server/README.md), the deployed lobby in
+[apps/lobby/worker/README.md](apps/lobby/worker/README.md).
 
 ## Ship it
 

@@ -9,35 +9,17 @@ import { loopIsClientSocket, loopIsServerSocket } from "./loopback.ts";
 // (apps/web/src/net_browser.ts). Dedicated servers and headless runs leave this
 // empty
 // and register only their own drivers (or use loopback alone).
-/** A lobby's room record (its id, and the port of a room on a server) */
-export interface NetRoom {
-  id: string | number;
-  port?: number | string | null;
-}
-
-/** Settings for a new room; netCreateRoom adds the Turnstile token */
+/** Settings for a new room */
 export type NetRoomConfig = Record<string, unknown>;
 
-/** WebTransport's remote driver and lobby calls (webtransport.ts) */
-interface NetWtTransport {
+/** WebSocket's remote driver and lobby calls (websocket.ts) */
+interface NetWsTransport {
   available: () => boolean;
   driver: NetDriver;
   queryRooms: (serverUrl: string) => Promise<unknown>;
-  createRoom: (
-    serverUrl: string,
-    config: NetRoomConfig,
-  ) => Promise<unknown>;
-}
-
-/** WebSocket's remote driver and lobby calls (websocket.ts) */
-interface NetWsTransport extends NetWtTransport {
-  isWebSocketURL?: (url: string) => boolean;
   toWebSocketURL: (url: string) => string;
   defaultServer: () => string;
-  pageIsLocal: () => boolean;
-  serverBase: (serverUrl: string) => string;
-  lobbyURL: (serverUrl: string) => string | null;
-  roomURL: (serverUrl: string, roomId: string) => string;
+  lobbyURL: (serverUrl: string) => string;
 }
 
 /** WebRTC's driver and browser-hosted rooms (webrtc.ts, rtc_lobby.ts) */
@@ -61,14 +43,10 @@ interface NetRtcTransport {
 
 /** What the browser entry registers (net_browser.ts) */
 export interface NetBrowserTransports {
-  wt: NetWtTransport | null;
   ws: NetWsTransport | null;
   rtc: NetRtcTransport | null;
   /** urlCfgLobbyServer: the checked lobby address, or null */
   lobbyServerCheck: ((server: string) => string | null) | null;
-  getTurnstileToken:
-    | ((sitekey: string, action: string) => Promise<string>)
-    | null;
 }
 
 /**
@@ -120,40 +98,30 @@ export function netIsLocalServerSocket(sock: NetSocket | null): boolean {
 }
 
 export let _browser: NetBrowserTransports = {
-  wt: null,
   ws: null,
   rtc: null,
   lobbyServerCheck: null,
-  getTurnstileToken: null,
 };
 
 /**
- * Registers browser remote transports (WebTransport, WebSocket, WebRTC) and
- * lobby/Turnstile hooks. Call before netInit() in browser entries.
+ * Registers browser remote transports (WebSocket, WebRTC) and the
+ * lobby address check. Call before netInit() in browser entries.
  */
 export function netSetBrowserTransports(
   config: Partial<NetBrowserTransports> | null | undefined,
 ): void {
   _browser = {
-    wt: config?.wt ?? null,
     ws: config?.ws ?? null,
     rtc: config?.rtc ?? null,
     lobbyServerCheck: config?.lobbyServerCheck ?? null,
-    getTurnstileToken: config?.getTurnstileToken ?? null,
   };
 }
 
 // Driver levels of the browser's remote transports, -1 when not registered
 // (see netInit). The game server replaces these slots with its own drivers.
-export let netWtDriverLevel = -1;
-
 export let netWsDriverLevel = -1;
 
 export let netRtcDriverLevel = -1;
-
-export function netSetWtDriverLevel(level: number): void {
-  netWtDriverLevel = level;
-}
 
 export function netSetWsDriverLevel(level: number): void {
   netWsDriverLevel = level;
@@ -161,13 +129,6 @@ export function netSetWsDriverLevel(level: number): void {
 
 export function netSetRtcDriverLevel(level: number): void {
   netRtcDriverLevel = level;
-}
-
-export function _netIsWebSocketURL(url: string): boolean {
-  if (_browser.ws !== null && _browser.ws.isWebSocketURL !== undefined) {
-    return _browser.ws.isWebSocketURL(url);
-  }
-  return typeof url === "string" && /^wss?:\/\//i.test(url);
 }
 
 export function _netPageParam(name: string): string | null {

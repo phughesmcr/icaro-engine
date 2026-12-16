@@ -196,8 +196,8 @@ async function rawJoiner(id, lobby) {
   return { pc, reliable, unreliable, received };
 }
 
-function helloBytes(version = net_framing.WT_PROTOCOL_VERSION) {
-  const hello = net_framing.wtBuildHelloFrame().subarray(2).slice();
+function helloBytes(version = net_framing.NET_HANDSHAKE_VERSION) {
+  const hello = net_framing.netBuildHello();
   hello[hello.length - 1] = version;
   return hello;
 }
@@ -355,10 +355,10 @@ Deno.test("RTC: the host rejects a bad hello and an old protocol version", async
     const bad = await rawJoiner("bad", lobby);
     bad.reliable.send(new Uint8Array([1, 2, 3]));
     await waitFor(() => bad.received.length === 1, 1000, "reject reply");
-    let reply = net_framing.wtParseHandshakeReply(bad.received[0]);
+    let reply = net_framing.netParseHandshakeReply(bad.received[0]);
     assertEqual(
       reply.status,
-      net_framing.WT_HANDSHAKE_REJECT,
+      net_framing.HANDSHAKE_REJECT,
       "bad hello rejected",
     );
     assert(
@@ -369,10 +369,10 @@ Deno.test("RTC: the host rejects a bad hello and an old protocol version", async
     const old = await rawJoiner("old", lobby);
     old.reliable.send(helloBytes(0));
     await waitFor(() => old.received.length === 1, 1000, "reject reply");
-    reply = net_framing.wtParseHandshakeReply(old.received[0]);
+    reply = net_framing.netParseHandshakeReply(old.received[0]);
     assertEqual(
       reply.status,
-      net_framing.WT_HANDSHAKE_REJECT,
+      net_framing.HANDSHAKE_REJECT,
       "old version rejected",
     );
     assert(
@@ -667,8 +667,8 @@ Deno.test("RTC: the host keeps a slow joiner past the reply timeout", async () =
     await delay(SHORT_HANDSHAKE_MS * 2);
     slow.reliable.send(helloBytes());
     await waitFor(() => slow.received.length === 1, 1000, "reply");
-    const reply = net_framing.wtParseHandshakeReply(slow.received[0]);
-    assertEqual(reply.status, net_framing.WT_HANDSHAKE_ACCEPT, "accepted");
+    const reply = net_framing.netParseHandshakeReply(slow.received[0]);
+    assertEqual(reply.status, net_framing.HANDSHAKE_ACCEPT, "accepted");
     assertEqual(svCheckForNewClients().length, 1, "host took the joiner");
   } finally {
     await teardown();
@@ -860,8 +860,8 @@ Deno.test("RTC: malformed and oversized messages from an accepted joiner", async
     joiner.reliable.send(helloBytes());
     await waitFor(() => joiner.received.length === 1, 1000, "accept");
     assertEqual(
-      net_framing.wtParseHandshakeReply(joiner.received[0]).status,
-      net_framing.WT_HANDSHAKE_ACCEPT,
+      net_framing.netParseHandshakeReply(joiner.received[0]).status,
+      net_framing.HANDSHAKE_ACCEPT,
       "accepted",
     );
     await waitFor(
@@ -873,7 +873,7 @@ Deno.test("RTC: malformed and oversized messages from an accepted joiner", async
 
     // An oversized unreliable message is dropped; the connection lives
     joiner.unreliable.send(
-      new Uint8Array(net_framing.WT_MAX_FRAME_PAYLOAD + 1),
+      new Uint8Array(net_framing.NET_MAX_PACKET_BYTES + 1),
     );
     // A full-size reliable message is fine
     joiner.reliable.send(
@@ -917,8 +917,8 @@ Deno.test("RTC: a new offer from a known lobby id replaces the old connection", 
       again.reliable.send(helloBytes());
       await waitFor(() => again.received.length === 1, 1000, "accept");
       assertEqual(
-        net_framing.wtParseHandshakeReply(again.received[0]).status,
-        net_framing.WT_HANDSHAKE_ACCEPT,
+        net_framing.netParseHandshakeReply(again.received[0]).status,
+        net_framing.HANDSHAKE_ACCEPT,
         "new connection accepted",
       );
     });
@@ -1547,7 +1547,7 @@ Deno.test("RTC: bad addresses, no lobby, and NET_Connect routing", async () => {
     );
 
     // netInit did not register the driver here, so an rtc: address must
-    // fail instead of falling through to WebTransport or WebSocket
+    // fail instead of falling through to WebSocket
     r = await captureOutput(() => netMain.netConnect("rtc:" + ROOM));
     assertEqual(r.result, null, "NET_Connect refused");
     assert(r.output.includes("WebRTC not available"), "logged: " + r.output);

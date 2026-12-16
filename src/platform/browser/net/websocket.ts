@@ -1,10 +1,8 @@
 // Origin: Icaro; Ironwail Quake/net_dgrm.c; Ironwail Quake/net_main.c
 // WebSocket network driver for multiplayer support
-// New module: browser WebSocket client connections, for
-// browsers without WebTransport and for HTTP-only proxies such as a
-// Cloudflare Tunnel. It sits beside
-// src/platform/browser/net/webtransport.ts in netDrivers and speaks the same
-// handshake and sequencing header (see src/net/framing.ts).
+// New module: the client's connection to a game server (apps/room-server/) and
+// its requests to the lobby. Rooms hosted in browsers are played over webrtc.ts,
+// which shares the handshake and sequencing header (src/net/framing.ts).
 //
 // Trade-off: WebSocket runs over one TCP stream, so there are no unreliable
 // datagrams. "Unreliable" messages are sent on the same ordered stream with a
@@ -15,13 +13,12 @@
 // only ever delivers the newest of consecutive queued unreliable messages.
 //
 // Sources: the driver interface follows Ironwail's Quake/net_dgrm.c and
-// Quake/net_main.c (https://github.com/andrei-drexler/ironwail) as
-// webtransport.ts does; the server side is apps/room-server/websocket_server.ts.
+// Quake/net_main.c (https://github.com/andrei-drexler/ironwail) too;
+// the server side is apps/room-server/websocket_server.ts.
 // Cloudflare proxies WebSockets on every plan, closes idle ones and may drop
 // them on restarts (https://developers.cloudflare.com/network/websockets/);
 // a dropped connection ends like any lost connection.
 
-import { sysPageURL } from "../../sys.ts";
 import {
   ConnectTimeoutError,
   LobbyTimeoutError,
@@ -34,15 +31,15 @@ import {
   netWithTimeout,
 } from "../../../net/connect.ts";
 import {
+  NET_HANDSHAKE_VERSION,
   NET_MAXMESSAGE,
+  NET_PACKET_HEADER_BYTES,
   netMessage,
   netPort,
   WS_CHANNEL_BYTES,
   WS_CHANNEL_RELIABLE,
   WS_CHANNEL_UNRELIABLE,
   WS_MAX_MESSAGE_BYTES,
-  WT_PACKET_HEADER_BYTES,
-  WT_PROTOCOL_VERSION,
 } from "../../../net/framing.ts";
 import type {
   NetPort,
@@ -62,12 +59,9 @@ import {
   NetChannelSequencer,
 } from "../../../net/channel.ts";
 import {
-  LOBBY_CREATE,
   LOBBY_ERROR,
-  LOBBY_JOIN,
   LOBBY_LIST,
   LOBBY_ROOMS,
-  LOBBY_VERIFY,
 } from "../../../net/protocol/lobby.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
@@ -77,8 +71,6 @@ const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
 const szClear = (buf: SizeBufLike) => netPort.szClear(buf);
 const szWrite = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
   netPort.szWrite(buf, data, len);
-const netLobbyVerifyError = (data: Uint8Array) =>
-  netPort.lobbyVerifyError(data);
 const netNewQSocket = (driver: number, pending?: number) =>
   netPort.newQSocket(driver, pending);
 const netQuietConnect = () => netPort.quietConnect();
@@ -92,7 +84,7 @@ let wsDriverlevel = -1;
 // WebSocket.readyState values (the constants are not on every stub)
 const WS_OPEN = 1;
 
-// Timeouts, as in webtransport.ts. The connect deadline is shorter than
+// Timeouts. The connect deadline is shorter than
 // clEstablishConnection's 60 s so a connect never completes after its caller gave up.
 let WS_CONNECT_TIMEOUT_MS = 25000;
 let WS_HANDSHAKE_TIMEOUT_MS = 10000;
@@ -115,8 +107,8 @@ const WS_HARD_BUFFERED = 1024 * 1024;
 
 // Default lobby for the WebSocket transport, used without ?server=. A page on
 // localhost talks to a local `deno task lobby` (plain ws://, see
-// apps/room-server/README.md); any other page expects the lobby behind the same host at
-// /mp, as with a Cloudflare Tunnel ingress rule.
+// apps/lobby/worker/README.md); any other page expects the lobby behind the same host at
+// /mp.
 const WS_DEFAULT_LOCAL_LOBBY = "ws://127.0.0.1:4433";
 const WS_DEFAULT_LOBBY_PATH = "/mp";
 
@@ -129,12 +121,6 @@ interface WSLobbyFrame {
   data: Uint8Array;
 }
 
-/** What a lobby sends for a room (only its id is read) */
-interface WSRoom {
-  id?: unknown;
-}
-
-/** wsSetTimeouts' settings */
 interface WSTimeouts {
   connectMs?: number;
   handshakeMs?: number;
@@ -154,7 +140,7 @@ type WSAttempt = NetConnectAttempt<WebSocket>;
 // Outgoing message scratch: [channel:1][header:9][payload]. WebSocket.send
 // copies the bytes before it returns, so one buffer serves every send.
 const wsSendbuf = new Uint8Array(
-  WS_CHANNEL_BYTES + WT_PACKET_HEADER_BYTES + NET_MAXMESSAGE,
+  WS_CHANNEL_BYTES + NET_PACKET_HEADER_BYTES + NET_MAXMESSAGE,
 );
 const wsSendview = new DataView(wsSendbuf.buffer);
 
@@ -205,42 +191,19 @@ function _wsConnection(sock: QSocket): WebSocketConnection | null {
 }
 
 // URL helpers
-//
-// The WebTransport URLs this port has always used (https://, wts://, wt://,
-// or a bare host:port) become WebSocket URLs with the same host, port, path and
-// query: https/wts/wt and no scheme give wss://, http gives ws://.
-export function wsIsWebSocketURL(url: string): boolean {
-  return typeof url === "string" && /^wss?:\/\//i.test(url);
-}
 
+/** url as a WebSocket URL: http and https become ws and wss, and an address
+ * with no scheme is wss:// */
 export function wsToWebSocketURL(url: string): string {
-  if (wsIsWebSocketURL(url)) return url;
   if (/^http:\/\//i.test(url)) return "ws://" + url.substring(7);
   if (/^https:\/\//i.test(url)) return "wss://" + url.substring(8);
-  if (/^wts:\/\//i.test(url)) return "wss://" + url.substring(6);
-  if (/^wt:\/\//i.test(url)) return "wss://" + url.substring(5);
   if (url.includes("://") === false) return "wss://" + url;
   return url;
 }
 
-/**
- * The lobby's base URL: scheme, host, port and path, without query, fragment
- * or trailing slash. The lobby is at <base>/lobby and room <id> at
- * <base>/room/<id>.
- */
-export function wsServerBase(serverUrl: string): string {
-  const url = new URL(wsToWebSocketURL(serverUrl));
-  url.search = "";
-  url.hash = "";
-  return url.toString().replace(/\/+$/, "");
-}
-
+/** The lobby's socket address, for a lobby as sysParseLobbyURL returns it */
 export function wsLobbyURL(serverUrl: string): string {
-  return wsServerBase(serverUrl) + "/lobby";
-}
-
-export function wsRoomURL(serverUrl: string, roomId: string): string {
-  return wsServerBase(serverUrl) + "/room/" + encodeURIComponent(roomId);
+  return serverUrl + "/lobby";
 }
 
 /**
@@ -248,7 +211,7 @@ export function wsRoomURL(serverUrl: string, roomId: string): string {
  * file: page with no host) or there is no page at all (Deno). Such a page
  * expects a local `deno task lobby`; any other page is hosted.
  */
-export function wsPageIsLocal(): boolean {
+function wsPageIsLocal(): boolean {
   const loc = globalThis.location;
   if (
     loc == null || typeof loc.hostname !== "string" || loc.hostname.length === 0
@@ -443,19 +406,14 @@ async function _wsLobbyRequest(
   serverUrl: string,
   type: number,
   data: Uint8Array,
-  attempt: WSAttempt | null,
 ): Promise<WSLobbyFrame> {
-  const socket = _wsOpenSocket(wsLobbyURL(serverUrl), attempt);
-  const guard = <T>(promise: Promise<T>): Promise<T> =>
-    attempt !== null ? attempt.wait(promise) : promise;
+  const socket = _wsOpenSocket(wsLobbyURL(serverUrl), null);
 
   try {
-    const opened = await guard(
-      netWithTimeout(
-        _wsWaitOpen(socket).then(() => true),
-        WS_LOBBY_TIMEOUT_MS,
-        false,
-      ),
+    const opened = await netWithTimeout(
+      _wsWaitOpen(socket).then(() => true),
+      WS_LOBBY_TIMEOUT_MS,
+      false,
     );
     if (opened === false) {
       throw new LobbyTimeoutError("Lobby connection timed out");
@@ -463,9 +421,7 @@ async function _wsLobbyRequest(
 
     const reply = _wsNextMessage(socket);
     socket.send(_wsEncodeLobbyFrame(type, data));
-    const message = await guard(
-      netWithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined),
-    );
+    const message = await netWithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined);
     if (message === undefined) {
       throw new LobbyTimeoutError("Lobby request timed out");
     }
@@ -477,7 +433,7 @@ async function _wsLobbyRequest(
 
     return { type: message[0], data: message.subarray(3) };
   } finally {
-    _wsCloseSocket(socket, attempt);
+    _wsCloseSocket(socket, null);
   }
 }
 
@@ -498,7 +454,7 @@ export async function wsQueryRooms(serverUrl: string): Promise<unknown[]> {
     const request = typeof RTCPeerConnection !== "undefined" ?
       new TextEncoder().encode('{"rtc":true}') :
       new Uint8Array(0);
-    const reply = await _wsLobbyRequest(serverUrl, LOBBY_LIST, request, null);
+    const reply = await _wsLobbyRequest(serverUrl, LOBBY_LIST, request);
     if (reply.type === LOBBY_ERROR) {
       throw new Error(_wsLobbyErrorText(reply.data));
     }
@@ -527,70 +483,9 @@ export async function wsQueryRooms(serverUrl: string): Promise<unknown[]> {
   }
 }
 
-/** Ask the lobby for a new room. Resolves to the room object. */
-export async function wsCreateRoom(
-  serverUrl: string,
-  config: unknown,
-): Promise<WSRoom> {
-  if (wsInitialized === false) throw new Error("WebSocket not initialized");
-
-  conDPrintf("Creating room on " + wsLobbyURL(serverUrl) + "\n");
-
-  try {
-    const configData = new TextEncoder().encode(JSON.stringify(config));
-    const reply = await _wsLobbyRequest(
-      serverUrl,
-      LOBBY_CREATE,
-      configData,
-      null,
-    );
-    if (reply.type === LOBBY_ERROR) {
-      throw new Error(_wsLobbyErrorText(reply.data));
-    }
-    if (reply.type === LOBBY_VERIFY) throw netLobbyVerifyError(reply.data);
-    if (reply.type !== LOBBY_ROOMS) {
-      throw new Error("Unexpected response type: " + reply.type);
-    }
-    if (reply.data.length === 0) {
-      throw new Error("Server returned empty room response");
-    }
-
-    let room: WSRoom | null;
-    try {
-      room = JSON.parse(new TextDecoder().decode(reply.data));
-    } catch (e) {
-      throw new Error(
-        "Failed to parse room create response: " + netErrorMessage(e),
-      );
-    }
-
-    if (
-      room === null || typeof room !== "object" ||
-      typeof room.id !== "string" || room.id.length === 0
-    ) {
-      throw new Error("Invalid room response from server");
-    }
-
-    conPrintf("Created room: " + room.id + "\n");
-    return room;
-  } catch (e) {
-    conPrintf("WS_CreateRoom error: " + netErrorMessage(e) + "\n");
-    throw e;
-  }
-}
-
 /**
- * Not in C: e.message for a caught value, read as plain JavaScript reads it
- * (as comErrorMessage in game_files.ts): null or undefined throws a TypeError, a
- * value without a message gives undefined.
- */
-/**
- * Connect to a game server over WebSocket. host can be:
- *   - "wss://host/mp?room=ROOMID": ask the lobby at wss://host/mp for the room
- *     (it may re-create an expired room), then connect to wss://host/mp/room/ROOMID
- *   - "wss://host/mp/room/ROOMID": connect to the room through the lobby's proxy
- *   - "ws://127.0.0.1:4433": a standalone game server
- * Any WebTransport-style URL is converted first (wsToWebSocketURL).
+ * Connect to a game server (apps/room-server/) over WebSocket: host is its
+ * ws:// or wss:// address, or a host[:port] that wsToWebSocketURL completes.
  */
 export async function wsConnect(host: string | null): Promise<QSocket | null> {
   if (wsInitialized === false) {
@@ -604,26 +499,13 @@ export async function wsConnect(host: string | null): Promise<QSocket | null> {
   // clEstablishConnection has just closed the previous connection.
   await wsClosing.wait();
 
-  let url = wsToWebSocketURL(host);
-  let roomId: string | null = null;
-
-  try {
-    const urlObj = new URL(url);
-    roomId = urlObj.searchParams.get("room");
-    if (roomId !== null && roomId.length === 0) roomId = null;
-    if (roomId !== null) {
-      urlObj.searchParams.delete("room");
-      url = urlObj.toString();
-    }
-  } catch {
+  const url = wsToWebSocketURL(host);
+  if (URL.canParse(url) === false) {
     conPrintf("WebSocket: bad address " + host + "\n");
     return netFailConnectToMainMenu(netQuietConnect());
   }
 
-  conPrintf(
-    "WebSocket connecting to " + url +
-      (roomId !== null ? " (room: " + roomId + ")" : "") + "\n",
-  );
+  conPrintf("WebSocket connecting to " + url + "\n");
 
   const attempt = new NetConnectAttempt<WebSocket>(
     WS_CONNECT_TIMEOUT_MS,
@@ -631,99 +513,18 @@ export async function wsConnect(host: string | null): Promise<QSocket | null> {
   );
 
   try {
-    if (roomId === null) {
-      return await _wsConnectDirect(url, host, null, attempt);
-    }
-
-    return await _wsConnectViaLobby(url, host, roomId, attempt);
+    return await _wsConnectDirect(url, host, attempt);
   } finally {
     attempt.finish();
   }
-}
-
-/** Ask the lobby for roomId, then connect to the room's proxy path. */
-async function _wsConnectViaLobby(
-  url: string,
-  host: string,
-  roomId: string,
-  attempt: WSAttempt,
-): Promise<QSocket | null> {
-  let reply: WSLobbyFrame;
-
-  try {
-    conPrintf("Sending LOBBY_JOIN for room: " + roomId + "\n");
-    reply = await _wsLobbyRequest(
-      url,
-      LOBBY_JOIN,
-      new TextEncoder().encode(roomId),
-      attempt,
-    );
-  } catch (error) {
-    if (
-      attempt.aborted === true ||
-      error instanceof LobbyTimeoutError
-    ) {
-      conPrintf("WebSocket connect timed out\n");
-      return netFailConnect(
-        "Connection timed out - server may be offline",
-        attempt.quiet,
-        true,
-      );
-    }
-
-    conPrintf(
-      "WebSocket lobby join failed: " + netErrorMessage(error) + "\n",
-    );
-    return netFailConnectToMainMenu(attempt.quiet);
-  }
-
-  if (reply.type === LOBBY_ERROR) {
-    const errMsg = _wsLobbyErrorText(reply.data);
-    conPrintf("Join failed: " + errMsg + "\n");
-    return netFailConnect(errMsg, attempt.quiet, true);
-  }
-
-  let room: WSRoom | null = null;
-  if (reply.type === LOBBY_ROOMS && reply.data.length > 0) {
-    try {
-      room = JSON.parse(new TextDecoder().decode(reply.data));
-    } catch (e) {
-      conPrintf("Failed to parse room reply: " + netErrorMessage(e) + "\n");
-    }
-  }
-
-  if (
-    room === null || typeof room !== "object" || typeof room.id !== "string" ||
-    room.id.length === 0
-  ) {
-    conPrintf("Lobby reply had no room\n");
-    return netFailConnect(
-      "Server sent an invalid room reply",
-      attempt.quiet,
-      true,
-    );
-  }
-
-  // The lobby's reply carries the room's port, which only WebTransport uses:
-  // a WebSocket client reaches the room through the lobby's /room/<id> path.
-  conPrintf("Joining room " + room.id + " through the lobby\n");
-  return await _wsConnectDirect(
-    wsRoomURL(url, room.id),
-    host,
-    roomId,
-    attempt,
-  );
 }
 
 /** Open the game socket, send the hello and wait for the server's reply. */
 async function _wsConnectDirect(
   url: string,
   originalHost: string,
-  roomId: string | null,
   attempt: WSAttempt,
 ): Promise<QSocket | null> {
-  conPrintf("WebSocket connecting directly to " + url + "\n");
-
   let socket: WebSocket | null = null;
 
   try {
@@ -735,7 +536,7 @@ async function _wsConnectDirect(
     // Connect handshake: the server assigns a client slot or says why not
     const early: unknown[] = [];
     const replyPromise = _wsNextMessage(socket, early);
-    socket.send(netChannelBuildHello(false));
+    socket.send(netChannelBuildHello());
     const payload = await attempt.wait(
       netWithTimeout(replyPromise, WS_HANDSHAKE_TIMEOUT_MS, undefined),
     );
@@ -758,7 +559,7 @@ async function _wsConnectDirect(
     if (reply.versionMismatch === true) {
       conDPrintf(
         "Server protocol version " + reply.version + ", client " +
-          WT_PROTOCOL_VERSION + "\n",
+          NET_HANDSHAKE_VERSION + "\n",
       );
     }
 
@@ -812,14 +613,8 @@ async function _wsConnectDirect(
       _wsFinishClose(conn);
     };
 
-    // Update URL with room parameter for easy sharing
-    if (roomId !== null && typeof window !== "undefined") {
-      history.replaceState(null, "", sysPageURL(roomId));
-    }
-
     // Connected: a later failure no longer returns to the Join menu
-    // (_Datagram_Connect clears m_return_onerror here), as in
-    // webtransport.ts.
+    // (_Datagram_Connect clears m_return_onerror here).
     mClearReturnOnError();
     return sock;
   } catch (error) {
@@ -959,7 +754,7 @@ function _wsSendPacket(
     length,
   );
   conn.socket.send(
-    wsSendbuf.subarray(0, WS_CHANNEL_BYTES + WT_PACKET_HEADER_BYTES + length),
+    wsSendbuf.subarray(0, WS_CHANNEL_BYTES + NET_PACKET_HEADER_BYTES + length),
   );
 }
 
@@ -1144,13 +939,8 @@ export function wsTransport() {
       shutdown: wsShutdown,
     },
     queryRooms: wsQueryRooms,
-    createRoom: wsCreateRoom,
-    isWebSocketURL: wsIsWebSocketURL,
     toWebSocketURL: wsToWebSocketURL,
     defaultServer: wsDefaultServer,
-    pageIsLocal: wsPageIsLocal,
-    serverBase: wsServerBase,
     lobbyURL: wsLobbyURL,
-    roomURL: wsRoomURL,
   };
 }

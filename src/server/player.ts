@@ -1046,7 +1046,7 @@ function svFillMoves(client: Client): void {
 // Returns false if the client should be killed
 
 // Maximum messages to process per client per frame.
-// Prevents infinite loops from async message queuing (WebTransport) and
+// Prevents infinite loops from async message queuing and
 // protects against malicious clients spamming messages to freeze the server.
 const MAX_RELIABLE_PER_CLIENT = 10;
 // Moves: the transports' MAX_UNRELIABLE_RUN_SERVER (channel.ts)

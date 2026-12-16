@@ -1,4 +1,4 @@
-# TLS certificates and keys (apps/room-server/README.md generates cert.pem/key.pem)
+# TLS certificates and keys
 *.pem
 *.key
 *.crt

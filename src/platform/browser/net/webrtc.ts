@@ -12,14 +12,12 @@
 //     a valid hello gets a qsocket, which rtcCheckNewConnections hands to
 //     svCheckForNewClients like any network client.
 //
-// Each peer connection carries two data channels, as WebTransport has a
-// stream and datagrams:
+// Each peer connection carries two data channels:
 //   'reliable'    ordered, reliable: the hello, its reply, and qSendMessage
 //   'unreliable'  ordered: false, maxRetransmits: 0: sendUnreliableMessage
 // The joiner creates both. One channel message is one packet, with no length
-// prefix since SCTP keeps message boundaries: the hello and reply are the
-// WebTransport handshake payloads without their length prefix (as in
-// websocket.ts), and every later message is
+// prefix since SCTP keeps message boundaries: the hello and reply are
+// websocket.ts's, and every later message is
 // [magic:u8][sequence:u32le][ack:u32le][quake payload] (see
 // src/net/framing.ts).
 //
@@ -75,7 +73,12 @@ import {
   netWithTimeout,
 } from "../../../net/connect.ts";
 import {
+  HANDSHAKE_ACCEPT,
+  HANDSHAKE_REJECT,
+  NET_HANDSHAKE_VERSION,
+  NET_MAX_PACKET_BYTES,
   NET_MAXMESSAGE,
+  NET_PACKET_HEADER_BYTES,
   netMessage,
   type NetPort,
   netPort,
@@ -83,11 +86,6 @@ import {
   type NetSent,
   type QSocket,
   type SizeBufLike,
-  WT_HANDSHAKE_ACCEPT,
-  WT_HANDSHAKE_REJECT,
-  WT_MAX_FRAME_PAYLOAD,
-  WT_PACKET_HEADER_BYTES,
-  WT_PROTOCOL_VERSION,
 } from "../../../net/framing.ts";
 import {
   MAX_PENDING_MESSAGES_CLIENT,
@@ -244,13 +242,13 @@ const RTC_HARD_BUFFERED = 1024 * 1024;
 // Largest unreliable packet, header included. A data-channel message bigger
 // than the path MTU (about 1,200 bytes of payload after DTLS and SCTP) is
 // fragmented, and losing one fragment loses it all, so larger ones go on the
-// reliable channel instead, as WebTransport does past its datagram limit.
+// reliable channel instead.
 const RTC_MAX_UNRELIABLE_BYTES = 1200;
 
 // What the host tells svClientDatagramSize a joiner can take: the largest
 // payload that still fits RTC_MAX_UNRELIABLE_BYTES with its header.
 // svClientDatagramSize clamps it to MAX_DATAGRAM_ID (1024) at least.
-const RTC_HOST_MAXDATAGRAM = RTC_MAX_UNRELIABLE_BYTES - WT_PACKET_HEADER_BYTES;
+const RTC_HOST_MAXDATAGRAM = RTC_MAX_UNRELIABLE_BYTES - NET_PACKET_HEADER_BYTES;
 
 // Room codes the client accepts in rtc:<code>
 const RTC_ROOM_CODE = /^[A-Za-z0-9_-]{1,32}$/;
@@ -328,7 +326,7 @@ export interface RTCAdoptedPeer {
 
 // Outgoing packet scratch: [header:9][payload]. RTCDataChannel.send copies an
 // ArrayBufferView's bytes before it returns, so one buffer serves every send.
-const rtcSendbuf = new Uint8Array(WT_PACKET_HEADER_BYTES + NET_MAXMESSAGE);
+const rtcSendbuf = new Uint8Array(NET_PACKET_HEADER_BYTES + NET_MAXMESSAGE);
 const rtcSendview = new DataView(rtcSendbuf.buffer);
 
 class RTCConnection {
@@ -1387,7 +1385,7 @@ function _rtcSendHandshakeReply(
 ) {
   try {
     // The reliable channel delivered the hello this answers
-    conn.reliable!.send(netChannelBuildHandshakeReply(status, reason, false));
+    conn.reliable!.send(netChannelBuildHandshakeReply(status, reason));
   } catch {
     // The channel's close event reports a dead connection
   }
@@ -1433,7 +1431,7 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
   sock.maxdatagram = RTC_HOST_MAXDATAGRAM;
   conn.sock = sock;
 
-  _rtcSendHandshakeReply(conn, WT_HANDSHAKE_ACCEPT, "");
+  _rtcSendHandshakeReply(conn, HANDSHAKE_ACCEPT, "");
 
   rtcPending.push(sock);
   conn.pendingAcceptTimer = setTimeout(() => {
@@ -1449,7 +1447,7 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
 }
 
 function _rtcReject(conn: RTCConnection, reason: string) {
-  _rtcSendHandshakeReply(conn, WT_HANDSHAKE_REJECT, reason);
+  _rtcSendHandshakeReply(conn, HANDSHAKE_REJECT, reason);
   _rtcCloseConnection(conn);
 }
 
@@ -1535,7 +1533,7 @@ function _rtcWaitOpen(conn: RTCConnection): Promise<void> {
 export async function rtcConnect(
   host: string | null,
 ): Promise<QSocket | null> {
-  // Read before the first await, as the WebTransport and WebSocket drivers do
+  // Read before the first await, as the WebSocket driver does
   const quiet = netQuietConnect();
 
   if (rtcInitialized === false) {
@@ -1670,7 +1668,7 @@ async function _rtcConnectAttempt(
       .withResolvers<Uint8Array | null>();
     conn.replyResolve = replyResolve;
     // Created above, and _rtcWaitOpen saw it open
-    conn.reliable!.send(netChannelBuildHello(false));
+    conn.reliable!.send(netChannelBuildHello());
     const payload = await attempt.wait(
       netWithTimeout(replyPromise, RTC_HANDSHAKE_TIMEOUT_MS, null),
     );
@@ -1687,7 +1685,7 @@ async function _rtcConnectAttempt(
     if (reply.versionMismatch === true) {
       conDPrintf(
         "Host protocol version " + reply.version + ", client " +
-          WT_PROTOCOL_VERSION + "\n",
+          NET_HANDSHAKE_VERSION + "\n",
       );
     }
 
@@ -1808,7 +1806,7 @@ function _rtcOnMessage(conn: RTCConnection, raw: unknown, reliable: boolean) {
     return;
   }
 
-  if (raw.byteLength > WT_MAX_FRAME_PAYLOAD) {
+  if (raw.byteLength > NET_MAX_PACKET_BYTES) {
     if (reliable === false) {
       if (conn.oversizedLogged !== true) {
         conn.oversizedLogged = true;
@@ -1961,7 +1959,7 @@ function _rtcSendPacket(
     data.data,
     length,
   );
-  channel.send(rtcSendbuf.subarray(0, WT_PACKET_HEADER_BYTES + length));
+  channel.send(rtcSendbuf.subarray(0, NET_PACKET_HEADER_BYTES + length));
 }
 
 /** A connection _rtcCheckSendable passed: its reliable channel is open */
@@ -1995,7 +1993,7 @@ export function rtcQSendMessage(sock: QSocket, data: RTCMessage): NetSent {
   if (conn === null || conn.connected !== true) return -1;
   if (_rtcCheckSendable(conn) === false) return -1;
 
-  // One message is one data-channel message of up to WT_MAX_FRAME_PAYLOAD
+  // One message is one data-channel message of up to NET_MAX_PACKET_BYTES
   // (64009) bytes. That is under RFC 8841's 65536-byte default for a peer
   // that states no max-message-size, and under the 262144 that Chromium
   // reports (docs/design/browser-hosted-rooms.md). A smaller limit makes send()
@@ -2049,12 +2047,12 @@ export function rtcSendUnreliableMessage(
 
   if (data.cursize > NET_MAXMESSAGE) return _rtcDropUnreliable(sock, conn);
 
-  if (WT_PACKET_HEADER_BYTES + data.cursize > RTC_MAX_UNRELIABLE_BYTES) {
+  if (NET_PACKET_HEADER_BYTES + data.cursize > RTC_MAX_UNRELIABLE_BYTES) {
     if (conn.oversizedSendLogged !== true) {
       conn.oversizedSendLogged = true;
       conPrintf(
         "RTC_SendUnreliableMessage: %d-byte message to %s exceeds %d; using the reliable channel\n",
-        WT_PACKET_HEADER_BYTES + data.cursize,
+        NET_PACKET_HEADER_BYTES + data.cursize,
         conn.address,
         RTC_MAX_UNRELIABLE_BYTES,
       );

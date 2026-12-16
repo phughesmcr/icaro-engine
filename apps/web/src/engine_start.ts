@@ -504,17 +504,16 @@ export async function engineStart(
   const roomId = urlParams.get("room");
   const autoJoin = (): void => {
     if (!roomId) return;
-    // ?server= or the default lobby, over WebTransport or WebSocket
-    // (see netUseWebSocket). netLobbyServer checks the lobby and
-    // netLobbyJoinURL encodes the room id, so a crafted link can't end
-    // the quoted argument and run commands.
+    // Through ?server= or the default lobby. netLobbyServer checks the lobby
+    // and netLobbyJoinURL the room code, so a crafted link can't end the
+    // quoted argument and run commands.
     const connectUrl = netLobbyJoinURL(netLobbyServer(), roomId);
     if (connectUrl !== null) {
       sysPrintf("Auto-joining room: %s\n", roomId);
       cbufAddText('connect "' + connectUrl + '"\n');
     } else {
       sysPrintf(
-        "Not auto-joining: ?server= is not a valid lobby address (wts://, https://, or ws:// or wss:// with a path)\n",
+        "Not auto-joining: not a room code, or ?server= is not a ws:// or wss:// lobby address\n",
       );
     }
   };

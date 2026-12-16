@@ -27,10 +27,12 @@ import {
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
   LOBBY_VERIFY,
+  MAX_FRAME_PAYLOAD,
 } from "../../../src/net/protocol/lobby.ts";
 import {
   createCachedStore,
   createMemoryStore,
+  createRateLimiter,
   createStoredRateLimiter,
   Lobby_IpKey,
   Lobby_ParseBlockedHosts,
@@ -86,7 +88,6 @@ Deno.test("lobby frames: encode, decode, and reject short ones", () => {
   assertEqual(decoder.decode(decoded.data), "hi", "payload");
   assertEqual(Lobby_DecodeFrame(new Uint8Array([1, 5, 0])), null, "short");
   assertEqual(Lobby_DecodeFrame(new Uint8Array([1])), null, "no header");
-  // lobby_server_test.js checks the 65535-byte cap
 });
 
 Deno.test("LOBBY_HOST registers a private room by default and replies with its record and ICE servers", async () => {
@@ -229,7 +230,7 @@ Deno.test("LOBBY_JOIN: unknown and full rooms, other codes, and guessing", async
   assertEqual(
     await join(lobby, "d1", "10.0.0.5", "ABC123"),
     null,
-    "a Deno room code is the caller's",
+    "a code of no browser room is the caller's",
   );
   const missing = await join(lobby, "m1", "10.0.0.5", "ZZZZZZZZ");
   assertEqual(
@@ -793,9 +794,9 @@ Deno.test("a late LOBBY_HOST leaves no room behind its socket, without a Turnsti
   assertEqual(lobby.rooms.size, 0, "no room outlives the session");
 });
 
-Deno.test("handleLongLived refuses what only a new socket may ask; refuseJoin shares the missed-join limit", async () => {
-  const lobby = makeLobby({ limits: { joinMissesPerIpPerWindow: 2 } });
-  const { room } = await host(lobby, "h1", "10.0.0.1");
+Deno.test("handleLongLived refuses what only a new socket may ask", async () => {
+  const lobby = makeLobby();
+  await host(lobby, "h1", "10.0.0.1");
 
   for (const type of [LOBBY_LIST, 0x7f]) {
     const frames = await lobby.handleLongLived("h1", type, json({}), 0);
@@ -807,20 +808,6 @@ Deno.test("handleLongLived refuses what only a new socket may ask; refuseJoin sh
     0,
     "handle()'s replies pass through",
   );
-
-  const hosted = "This room is hosted in a browser. Join it over WebSocket.";
-  const missed = "Room not found. The game may have ended.";
-  const limited = "Too many attempts. Wait a minute and try again.";
-  assertEqual(lobby.refuseJoin(room.id, "10.0.0.2", 0), hosted, "a room");
-  assertEqual(lobby.refuseJoin("ZZZZZZZZ", "10.0.0.2", 0), missed, "miss 1");
-  assertEqual(lobby.refuseJoin("YYYYYYYY", "10.0.0.2", 0), missed, "miss 2");
-  assertEqual(lobby.refuseJoin(room.id, "10.0.0.2", 0), limited, "no probing");
-  assertEqual(
-    body((await join(lobby, "j1", "10.0.0.2", room.id))[0]),
-    limited,
-    "a socket JOIN shares the limit",
-  );
-  assertEqual(lobby.refuseJoin(room.id, "10.0.0.3", 0), hosted, "other IPs");
 });
 
 Deno.test("a host's heartbeat brings fresh ICE servers before its credentials expire", async () => {
@@ -901,7 +888,7 @@ Deno.test("a host's heartbeat brings fresh ICE servers before its credentials ex
     "restored: due",
   );
 
-  // Without iceRefreshMs (the Deno lobby, STUN only) heartbeats never mint
+  // Without iceRefreshMs (the local lobby, STUN only) heartbeats never mint
   const plain = makeLobby({
     iceServers: () => {
       asked.push("plain");
@@ -1538,4 +1525,31 @@ Deno.test("LOBBY_JOIN: one client can hold only two pending joins to a room", as
   );
   const other = await join(lobby, "j4", "10.0.0.3", room.id);
   assertEqual(other[0].type, LOBBY_ROOMS, "another client");
+});
+
+Deno.test("encodeFrame rejects payloads over 65535 bytes", () => {
+  const ok = Lobby_EncodeFrame(0x81, new Uint8Array(MAX_FRAME_PAYLOAD));
+  assertEqual(ok.length, MAX_FRAME_PAYLOAD + 3, "ok.length");
+  assertEqual(ok[1] | (ok[2] << 8), MAX_FRAME_PAYLOAD, "ok[1] | (ok[2] << 8)");
+  let error = null;
+  try {
+    Lobby_EncodeFrame(0x81, new Uint8Array(MAX_FRAME_PAYLOAD + 1));
+  } catch (e) {
+    error = e;
+  }
+  assert(error instanceof RangeError, "one byte over is a RangeError");
+});
+
+Deno.test("rate limiter enforces a sliding window per key", () => {
+  const limiter = createRateLimiter(2, 1000);
+  assertEqual(limiter.tryTake("a", 0), true, 'limiter.tryTake("a", 0)');
+  assertEqual(limiter.tryTake("a", 10), true, 'limiter.tryTake("a", 10)');
+  assertEqual(limiter.tryTake("a", 20), false, 'limiter.tryTake("a", 20)');
+  assertEqual(limiter.tryTake("b", 20), true, 'limiter.tryTake("b", 20)');
+  assertEqual(limiter.tryTake("a", 1000), true, 'limiter.tryTake("a", 1000)'); // first hit expired
+  assertEqual(limiter.tryTake("a", 1005), false, 'limiter.tryTake("a", 1005)');
+  limiter.tryTake("c", 5000); // prunes expired keys
+  assertEqual(limiter.size(), 1, "limiter.size()");
+  assertEqual(limiter.canTake("c", 5000), true, 'limiter.canTake("c", 5000)');
+  assertEqual(limiter.canTake("c", 5000), true, 'limiter.canTake("c", 5000)'); // canTake records nothing
 });

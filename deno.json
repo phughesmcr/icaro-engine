@@ -59,7 +59,6 @@
       "tools/netplay/",
       "tools/tests/",
       "tools/layer_graph.js",
-      "tools/worktree_setup.js",
       "apps/headless/",
       "apps/web/",
       "tools/fetch_data.js"
@@ -67,7 +66,6 @@
     "exclude": [
       "apps/web/static/",
       "docs/",
-      "apps/lobby/tests/fixtures/",
       "apps/web/dist/",
       "node_modules/",
       "!apps/lobby/worker/src/worker.js",
@@ -99,7 +97,6 @@
     "newLineKind": "lf",
     "exclude": [
       "apps/web/static/",
-      "apps/lobby/tests/fixtures/",
       "apps/web/dist/",
       "node_modules/",
       ".claude/",
@@ -114,45 +111,9 @@
     ]
   },
   "permissions": {
-    "lobby": {
-      "net": [
-        "[::]:4433",
-        "0.0.0.0:4433",
-        "127.0.0.1:4433",
-        "127.0.0.1:4434",
-        "127.0.0.1:4435",
-        "127.0.0.1:4436",
-        "127.0.0.1:4437",
-        "127.0.0.1:4438",
-        "127.0.0.1:4439",
-        "127.0.0.1:4440",
-        "127.0.0.1:4441",
-        "127.0.0.1:4442",
-        "127.0.0.1:4443",
-        "challenges.cloudflare.com:443"
-      ],
-      "read": [
-        "apps/room-server/cert.pem",
-        "apps/room-server/key.pem"
-      ],
-      "run": [
-        "deno"
-      ],
-      "env": [
-        "TURNSTILE_SITEKEY",
-        "TURNSTILE_SECRET",
-        "TURNSTILE_HOSTNAMES",
-        "BLOCKED_HOSTS",
-        "ICARO_DATA",
-        "HOME",
-        "USERPROFILE"
-      ]
-    },
     "game": {
       "net": [
-        "[::]:4433",
-        "0.0.0.0:4433",
-        "127.0.0.1:4433"
+        "127.0.0.1:26000"
       ],
       "read": true,
       "env": [
@@ -165,14 +126,11 @@
       "read": true,
       "write": true,
       "env": [
-        "FAKE_ROOM_PLAYERS_FILE",
-        "FAKE_ROOM_ARGS_FILE",
         "ICARO_DATA",
         "HOME",
         "USERPROFILE"
       ],
       "run": [
-        "./apps/lobby/tests/fixtures/fake_room_server.sh",
         "deno"
       ]
     }
@@ -183,12 +141,12 @@
       "command": "deno lint --quiet"
     },
     "lobby": {
-      "description": "Lobby server on port 4433. Needs apps/room-server/cert.pem and apps/room-server/key.pem.",
-      "command": "deno run --quiet -P=lobby --unstable-net apps/lobby/lobby_server.ts -cert apps/room-server/cert.pem -key apps/room-server/key.pem -wsport 4433"
+      "description": "Local lobby on 127.0.0.1:4433 (apps/lobby/local_lobby.ts), for hosting and joining rooms from a page on localhost.",
+      "command": "deno run --quiet --no-prompt --allow-net=127.0.0.1:4433 apps/lobby/local_lobby.ts"
     },
     "game": {
-      "description": "Game server on the start map, WebSocket port 4433. Needs apps/room-server/cert.pem and apps/room-server/key.pem.",
-      "command": "deno run --quiet -P=game --unstable-net apps/room-server/game_server.ts -cert apps/room-server/cert.pem -key apps/room-server/key.pem -map start -wsport 4433"
+      "description": "Game server on the start map, at ws://127.0.0.1:26000. Join it with the console's connect.",
+      "command": "deno run --quiet -P=game apps/room-server/game_server.ts -map start"
     },
     "test": {
       "description": "Full suite but tests/sockets/ (test-net), files in parallel (about 20s on 12 cores), a dot per test. The preload gives each file an empty in-memory localStorage. Type-checking is deno task check.",
@@ -256,7 +214,7 @@
     },
     "check": {
       "description": "Type-check the engine, servers, tools and typed tests.",
-      "command": "deno check --quiet apps/headless/*.ts apps/headless/agent/*.ts apps/headless/dev/*.ts apps/lobby/*.ts apps/room-server/*.ts apps/room-server/tests/quic_listen_test.ts apps/web/src/intro.ts apps/web/src/main.ts apps/web/src/pwa_launch.ts apps/web/src/server_worker.ts apps/web/src/webmcp.ts content/base/gen/main.js content/base/gen/qc_main.js content/base/gen/render.js content/base/gen/texture_wad.js src/audio/*.ts src/client/*.ts src/client/csqc/*.ts src/client/net/*.ts src/client/predict/prediction.ts src/client/view/*.ts src/console/*.ts src/console/keys/*.ts src/fs/*.ts src/fs/nav/kex_nav.ts src/fx/*.ts src/game-api/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/games/shared/*.ts src/host/abort.ts src/host/client_port.ts src/host/commands/*.ts src/host/content_check.ts src/host/frame.ts src/host/frame_cvars.ts src/host/game_client.ts src/host/host_state.ts src/host/local_player.ts src/host/local_server.ts src/host/startup.ts src/net/*.ts src/net/protocol/*.ts src/platform/*.ts src/platform/browser/*.ts src/platform/browser/audio/*.ts src/platform/browser/net/*.ts src/platform/browser/touch/*.ts src/platform/deno/*.ts src/platform/ports/*.ts src/render/*.ts src/render/frontend/*.ts src/render/particles/*.ts src/server/*.ts src/server/builtins/*.ts src/server/commands/*.ts src/sim/*.ts src/sim/model/*.ts src/sim/pmove/*.ts src/ui/*.ts src/ui/menu/*.ts src/util/*.ts src/vm/*.ts src/vm/builtins/*.ts src/wire/*.ts tests/**/*.ts tools/*.js tools/client-build/build.js tools/dev/*.ts tools/netplay/*.ts tools/vite/plugins.ts vite.config.ts"
+      "command": "deno check --quiet apps/headless/*.ts apps/headless/agent/*.ts apps/headless/dev/*.ts apps/lobby/*.ts apps/room-server/*.ts apps/web/src/intro.ts apps/web/src/main.ts apps/web/src/pwa_launch.ts apps/web/src/server_worker.ts apps/web/src/webmcp.ts content/base/gen/main.js content/base/gen/qc_main.js content/base/gen/render.js content/base/gen/texture_wad.js src/audio/*.ts src/client/*.ts src/client/csqc/*.ts src/client/net/*.ts src/client/predict/prediction.ts src/client/view/*.ts src/console/*.ts src/console/keys/*.ts src/fs/*.ts src/fs/nav/kex_nav.ts src/fx/*.ts src/game-api/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/games/shared/*.ts src/host/abort.ts src/host/client_port.ts src/host/commands/*.ts src/host/content_check.ts src/host/frame.ts src/host/frame_cvars.ts src/host/game_client.ts src/host/host_state.ts src/host/local_player.ts src/host/local_server.ts src/host/startup.ts src/net/*.ts src/net/protocol/*.ts src/platform/*.ts src/platform/browser/*.ts src/platform/browser/audio/*.ts src/platform/browser/net/*.ts src/platform/browser/touch/*.ts src/platform/deno/*.ts src/platform/ports/*.ts src/render/*.ts src/render/frontend/*.ts src/render/particles/*.ts src/server/*.ts src/server/builtins/*.ts src/server/commands/*.ts src/sim/*.ts src/sim/model/*.ts src/sim/pmove/*.ts src/ui/*.ts src/ui/menu/*.ts src/util/*.ts src/vm/*.ts src/vm/builtins/*.ts src/wire/*.ts tests/**/*.ts tools/*.js tools/client-build/build.js tools/dev/*.ts tools/netplay/*.ts tools/vite/plugins.ts vite.config.ts"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",
@@ -274,10 +232,6 @@
     "wrangler": {
       "description": "Cloudflare's wrangler, run in the folder you are in. Only from a Worker's folder.",
       "command": "cd \"$INIT_CWD\" && deno run -A --no-config npm:wrangler@4.173.1"
-    },
-    "worktree-setup": {
-      "description": "Set up a new git worktree: link the main checkout's server certs and give it its own node_modules. Once per worktree.",
-      "command": "deno run --quiet --allow-read --allow-write=. --allow-run=git,cp,ln,deno tools/worktree_setup.js"
     },
     "base-build": {
       "description": "Build Icaro's base and engine paks into <data>/icaro/.",

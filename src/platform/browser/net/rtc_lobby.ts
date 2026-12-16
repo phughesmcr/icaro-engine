@@ -2,7 +2,7 @@
 // Origin: Icaro
 // Web addition: the client side of the lobby for rooms hosted in browsers
 // (docs/design/browser-hosted-rooms.md). The lobby is apps/lobby/lobby_rtc.ts, served by
-// the Deno lobby's WebSocket listener and by apps/lobby/worker/.
+// apps/lobby/worker/, and by apps/lobby/local_lobby.ts for local development.
 //
 // It is the WebRTC driver's signaller (src/platform/browser/net/webrtc.ts):
 //   - joining: `connect rtc:<CODE>` asks join( code ), which opens a lobby
@@ -682,8 +682,7 @@ interface RTCLobbyVerifiedRequest {
 /**
  * Send a LOBBY_HOST or LOBBY_JOIN. A lobby that checks them
  * (apps/lobby/turnstile.ts) answers the first request with LOBBY_VERIFY: show the
- * widget, then ask once more with its token, as netCreateRoom does for lobby
- * rooms.
+ * widget, then ask once more with its token.
  */
 async function _rtcLobbyRequestVerified(
   r: RTCLobbyVerifiedRequest,

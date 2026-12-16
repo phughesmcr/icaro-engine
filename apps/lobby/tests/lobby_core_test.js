@@ -20,7 +20,6 @@ import {
   RTC_LOBBY_LIMITS,
 } from "../lobby_rtc.ts";
 import {
-  LOBBY_CREATE,
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
   LOBBY_ERROR,
@@ -159,17 +158,12 @@ Deno.test("Cloudflare lobby: LIST and CREATE are one request per socket", async 
   assertEqual(lister.sent[0].body.length, 1, "public room listed");
   assertEqual(lister.sent[0].body[0].hostName, "Pub", "its record");
 
-  const creator = await connect(core, "10.0.0.2");
-  await core.message(creator, frame(LOBBY_CREATE, {}));
-  assertEqual(creator.sent[0].type, LOBBY_ERROR, "CREATE refused");
-  assertEqual(creator.closed.code, 1000, "closed");
-
   const joiner = await connect(core, "10.0.0.2");
   await core.message(joiner, frame(LOBBY_JOIN, "ABC123"));
   assertEqual(
     joiner.sent[0].body,
     "Room not found. The game may have ended.",
-    "a Deno room code",
+    "a code with no room",
   );
 
   const garbage = await connect(core, "10.0.0.2");
@@ -510,12 +504,6 @@ Deno.test("Cloudflare lobby: LIST and CREATE on a host's socket are refused", as
     "Not available on this connection",
     "LIST refused",
   );
-  await core.message(hostWs, frame(LOBBY_CREATE, {}));
-  assertEqual(
-    hostWs.sent[3].body,
-    "Not available on this connection",
-    "CREATE refused",
-  );
   // lobby_rtc_test.js checks the rate limit behind handleLongLived
   assertEqual(hostWs.closed, null, "the host stays");
 });
@@ -632,15 +620,13 @@ Deno.test("Cloudflare lobby: a HOST dropped while Siteverify answers gets an err
   assertEqual(core.lobby.rooms.size, 0, "no room");
 });
 
-Deno.test("Cloudflare lobby: LIST and CREATE payloads are capped", async () => {
+Deno.test("Cloudflare lobby: a LIST payload is capped", async () => {
   const core = new LobbyCore(fakeCtx(), {}, { now: () => 0 });
   const big = "x".repeat(RTC_LOBBY_LIMITS.maxRequestBytes + 1);
-  for (const type of [LOBBY_LIST, LOBBY_CREATE]) {
-    const ws = await connect(core, "10.0.0.1");
-    await core.message(ws, frame(type, big));
-    assertEqual(ws.sent[0].body, "Request too large", "refused");
-    assertEqual(ws.closed?.code, 1000, "closed");
-  }
+  const ws = await connect(core, "10.0.0.1");
+  await core.message(ws, frame(LOBBY_LIST, big));
+  assertEqual(ws.sent[0].body, "Request too large", "refused");
+  assertEqual(ws.closed?.code, 1000, "closed");
 });
 
 Deno.test("Cloudflare lobby: a public room with a refused name gets an error", async () => {

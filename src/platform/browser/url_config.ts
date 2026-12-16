@@ -27,7 +27,7 @@
 //                        apps/web/src/main.ts sets it with cvarSetTransient, so it is
 //                        never written to the saved config
 //
-// Not read here: ?room=, ?server= and ?transport= (connection plumbing in
+// Not read here: ?room= and ?server= (connection plumbing in
 // sys.js, net/ and its drivers). urlCfgLobbyServer below is the
 // check net/rooms.ts runs on ?server=, and urlCfgLobbyPrompt the question
 // engine_start.ts asks before one that isn't the page's default is used
@@ -700,7 +700,7 @@ export function urlCfgBaseDirs(base: string | null): URLCfgDirs {
  * hostGameF; dirs empty for id1 alone): the running base (introGate's, null
  * for id's data), so the intro page doesn't pick another, then ?game= and the
  * parameters of search that still apply, each only as urlCfgParse accepts it.
- * ?map=, ?skill=, ?room=, ?server= and ?transport= are dropped: they belong to
+ * ?map=, ?skill=, ?room= and ?server= are dropped: they belong to
  * the game being left.
  */
 export function urlCfgGameSwitchSearch(
@@ -771,13 +771,13 @@ function urlCfgHostIsDnsName(hostname: string): boolean {
 
 /**
  * The lobby a page's ?server= names, as sysParseLobbyURL returns it
- * ('https://host[:port]', or 'wss://host[:port]/path' or ws://), or null
+ * ('wss://host[:port]/path', or ws://), or null
  * when the link's lobby is refused. On top of sysParseLobbyURL's syntax:
  * - the host is a public DNS name (two or more labels, no underscores) or
  *   this machine or a private network (urlCfgHostIsLocal); not a public
  *   IP address or a single-label intranet name
  * - plain ws:// only to this machine or a private network (LAN play and
- *   local development); a public lobby needs wss://, https:// or wts://
+ *   local development); a public lobby needs wss://
  * This narrows what a crafted link can point at; it can't tell a hostile
  * lobby on a real domain from a friendly one.
  */

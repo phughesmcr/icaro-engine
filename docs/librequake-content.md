@@ -79,16 +79,13 @@ restored when it starts.
 
 ## Multiplayer
 
-The card takes a room code (6 letters and digits for a lobby room, 8 for a room
-hosted in a browser, typed in either case) and loads the page again at `?room=`,
-keeping `?server=` and `?transport=`. That is a room link like any other: with
+The card takes a room code (8 letters and digits, typed in either case) and loads the page again at `?room=`,
+keeping `?server=`. That is a room link like any other: with
 LibreQuake here the game starts and joins, else the link's page offers the
 download first (`icaro_played` is written only in the first case). Hosting and
 browsing rooms stay in the game's Multiplayer menu. A `?room=` link that shows
 the launcher, as on a first visit, has a Multiplayer card with its code, when it
-is a code's shape (an 8-character one in upper case), and no field. As with a
-code typed in the Join menu, a lobby without a Turnstile check answers a
-6-character code it doesn't know by starting a new room under it.
+is a code's shape (in upper case), and no field.
 
 ## Your Quake data
 

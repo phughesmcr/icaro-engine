@@ -65,8 +65,7 @@ export async function netplay_start_room(
     "--preload",
     "tools/netplay/room_preload.ts",
     "apps/room-server/game_server.ts",
-    "-nowt",
-    "-wsport",
+    "-port",
     String(port),
     "-ip",
     HOST,
@@ -74,8 +73,6 @@ export async function netplay_start_room(
     opts.map,
     "-maxclients",
     String(opts.maxclients),
-    // exits when stdin closes, so it can't outlive a killed harness
-    "-parentwatch",
   ];
   if (opts.pak !== undefined) args.push("-pak", opts.pak);
   if (opts.ticrate !== undefined) args.push("-ticrate", String(opts.ticrate));
@@ -88,6 +85,8 @@ export async function netplay_start_room(
   const child = new Deno.Command(Deno.execPath(), {
     args,
     cwd: NETPLAY_ROOT,
+    // room_preload.ts exits the room when it closes, so a room can't outlive a
+    // killed harness
     stdin: "piped",
     stdout: "piped",
     stderr: "piped",

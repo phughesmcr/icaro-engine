@@ -26,7 +26,7 @@ const PROFILE = { lag: 100, jitter: 0, loss: 5 };
 const SEED = 3;
 const SETTLE = 1;
 const OPEN_TIMEOUT = 120_000;
-const LOBBY_READY = "@lobby ready";
+const LOBBY_READY = "Lobby at ws://";
 /** The fields of run.ts's client result that this measures */
 type browser_client_result_t = Pick<
   netplay_client_result_t,
@@ -54,22 +54,13 @@ const MIN_SERVER_TIME_SHARE = 0.9;
 // THE LOBBY (Deno)
 
 /**
- * The lobby's WebSocket request handler (apps/lobby/lobby_websocket.ts) on
- * 127.0.0.1 only: lobby_server.ts's main also listens for WebTransport on
- * every address. Exits when stdin closes.
+ * The lobby (apps/lobby/local_lobby.ts), on 127.0.0.1 only. Exits when stdin
+ * closes.
  */
 async function serveLobby(port: number) {
-  const { rtcLobby } = await import("../../apps/lobby/lobby_requests.ts");
-  const { handleLobbyHttpRequest } = await import(
-    "../../apps/lobby/lobby_websocket.ts"
-  );
+  const { serveLocalLobby } = await import("../../apps/lobby/local_lobby.ts");
   // Nothing may leave this machine: not the default public STUN server
-  rtcLobby.iceServers = () => [{ urls: ["stun:127.0.0.1:9"] }];
-  Deno.serve({
-    hostname: HOST,
-    port,
-    onListen: () => console.log(LOBBY_READY),
-  }, handleLobbyHttpRequest);
+  serveLocalLobby(port, () => [{ urls: ["stun:127.0.0.1:9"] }]);
   for await (const _ of Deno.stdin.readable) {
     // nothing is sent: the pipe only tells that the parent is alive
   }

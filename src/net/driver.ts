@@ -51,7 +51,6 @@ import {
   netLocalDriver,
   netSetRtcDriverLevel,
   netSetWsDriverLevel,
-  netSetWtDriverLevel,
 } from "./transports.ts";
 import { netRtcLobbyURL } from "./rooms.ts";
 import {
@@ -459,7 +458,6 @@ export function netInit(): void {
   cmdAddCommand("net_stats", netStatsF);
 
   // Set up the loopback driver (driver 0) for single-player
-  netSetWtDriverLevel(-1);
   netSetWsDriverLevel(-1);
   netSetRtcDriverLevel(-1);
   netState.netNumDrivers = 1;
@@ -481,13 +479,6 @@ export function netInit(): void {
   };
 
   // Browser remote transports (registered by apps/web/src/main.ts via net_browser.ts)
-  if (_browser.wt !== null && _browser.wt.available() === true) {
-    const d = netState.netNumDrivers;
-    netState.netNumDrivers = d + 1;
-    netDrivers[d] = _browser.wt.driver;
-    netSetWtDriverLevel(d);
-  }
-
   if (_browser.ws !== null && _browser.ws.available() === true) {
     const d = netState.netNumDrivers;
     netState.netNumDrivers = d + 1;

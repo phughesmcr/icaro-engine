@@ -150,7 +150,7 @@ export interface ClientHost {
   // cl_main.c and cl_demo.c, for host.c and host_cmd.c
   clDisconnect(): void;
   /**
-   * Async here (WebTransport handshake): true once connected, false if it
+   * Async here (the transport's handshake): true once connected, false if it
    * failed or was given up
    */
   clEstablishConnection(host: string): Promise<boolean>;
