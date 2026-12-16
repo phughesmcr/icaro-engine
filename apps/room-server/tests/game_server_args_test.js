@@ -202,16 +202,14 @@ Deno.test("parseArgs reads the listener flags", () => {
   const defaults = createConfig();
   assertEqual(defaults.port, 26000, "Quake's port by default");
   assertEqual(defaults.wsTls, false, "plain ws by default");
-  assertEqual(defaults.trustProxy, false, "no trusted proxy by default");
   assertEqual(configError(defaults), null, "defaults start");
 
   const config = parseArgs(
-    ["-port", "4500", "-wstls", "-trustproxy"],
+    ["-port", "4500", "-wstls"],
     createConfig(),
   );
   assertEqual(config.port, 4500, "-port");
   assertEqual(config.wsTls, true, "-wstls");
-  assertEqual(config.trustProxy, true, "-trustproxy");
 
   for (const bad of ["0", "70000", "abc"]) {
     assertEqual(

@@ -65,9 +65,6 @@ let serverHostname = "127.0.0.1";
 let useTls = false;
 let certFile = "cert.pem";
 let keyFile = "key.pem";
-// Trust the forwarded address from any peer (-trustproxy): for a
-// listener only a non-loopback proxy can reach (client_address.ts).
-let trustAnyPeer = false;
 
 // Minimal structural type so tests can drive the driver with in-memory fakes.
 export interface WebSocketLike {
@@ -251,11 +248,7 @@ export function WS_HandleRequest(
   }
 
   const remote = info.remoteAddr;
-  const ip = WS_ClientAddress(
-    req.headers,
-    remote.hostname,
-    trustAnyPeer,
-  );
+  const ip = WS_ClientAddress(req.headers, remote.hostname);
   const address = ip + ":" + remote.port;
 
   const slot = accept.reserve(ip);
@@ -743,8 +736,7 @@ export function WS_Close(sock: QSocket): void {
 
 /**
  * Configure the server. hostname defaults to 127.0.0.1: the WebSocket
- * listener is meant to sit behind a local proxy (cloudflared), or,
- * with trustAnyPeer, behind a proxy that is the only way to reach it.
+ * listener is meant to sit behind a local proxy (cloudflared).
  */
 export function WS_SetConfig(config: {
   port?: number;
@@ -752,7 +744,6 @@ export function WS_SetConfig(config: {
   tls?: boolean;
   certFile?: string;
   keyFile?: string;
-  trustAnyPeer?: boolean;
   maxSessionsPerIp?: number;
   maxHandshakingSessions?: number;
   handshakeTimeoutMs?: number;
@@ -764,7 +755,6 @@ export function WS_SetConfig(config: {
   if (config.tls !== undefined) useTls = config.tls;
   if (config.certFile) certFile = config.certFile;
   if (config.keyFile) keyFile = config.keyFile;
-  if (config.trustAnyPeer !== undefined) trustAnyPeer = config.trustAnyPeer;
   if (config.maxSessionsPerIp && config.maxSessionsPerIp > 0) {
     accept.maxPerIp = config.maxSessionsPerIp;
   }

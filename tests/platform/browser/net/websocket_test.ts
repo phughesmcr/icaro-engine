@@ -103,7 +103,6 @@ const DEFAULT_CONFIG = {
   handshakeTimeoutMs: 10000,
   pendingAcceptTimeoutMs: 30000,
   closeFlushMs: 1000,
-  trustAnyPeer: false,
 };
 
 function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
@@ -587,7 +586,7 @@ Deno.test("WS: per-IP session limit", async () => {
   }
 });
 
-Deno.test("WS: WS_HandleRequest counts a -trustproxy room's players by the forwarded address", async () => {
+Deno.test("WS: WS_HandleRequest counts a local proxy's players by the forwarded address", async () => {
   const teardown = setupServer({
     maxclients: 4,
     sockets: 10,
@@ -597,9 +596,9 @@ Deno.test("WS: WS_HandleRequest counts a -trustproxy room's players by the forwa
     new Request("http://10.0.0.5:4500/?ip=203.0.113.9", {
       headers: { upgrade: "websocket", "cf-connecting-ip": "198.51.100.7" },
     });
-  const info = {
-    remoteAddr: { hostname: "10.0.0.2", port: 5000, transport: "tcp" },
-  };
+  const from = (hostname: string) => ({
+    remoteAddr: { hostname, port: 5000, transport: "tcp" },
+  });
   try {
     await captureOutput(() => {
       // 198.51.100.7 already has its one session
@@ -614,17 +613,16 @@ Deno.test("WS: WS_HandleRequest counts a -trustproxy room's players by the forwa
         "first session",
       );
 
-      // Default: the non-loopback peer is the address, so the limit
-      // passes and the (unserved) request fails to upgrade
+      // A non-loopback peer is the address, whatever it forwards, so the
+      // limit passes and the (unserved) request fails to upgrade
       assertEqual(
-        server.WS_HandleRequest(request(), info).status,
+        server.WS_HandleRequest(request(), from("10.0.0.2")).status,
         400,
-        "peer address by default",
+        "a remote peer's own address",
       );
 
-      server.WS_SetConfig({ trustAnyPeer: true });
       assertEqual(
-        server.WS_HandleRequest(request(), info).status,
+        server.WS_HandleRequest(request(), from("127.0.0.1")).status,
         503,
         "forwarded address hits its per-IP limit",
       );

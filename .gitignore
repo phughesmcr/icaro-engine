@@ -25,8 +25,7 @@ coverage/
 .claude/settings.local.json
 
 # Registered Quake data: must never be committed or deployed publicly.
-# Any pak, in any case and folder (as in .dockerignore; CI fails if a pak is
-# tracked).
+# Any pak, in any case and folder (CI fails if a pak is tracked).
 # The data folders have no trailing slash, so a symlink to one matches too.
 *.[pP][aA][kK]
 apps/web/static/hipnotic

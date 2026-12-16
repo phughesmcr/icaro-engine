@@ -268,10 +268,6 @@
       "description": "Report imports that break the layer plan, and Quake names in src/platform/, src/ and src/render/, against tools/layer_baseline.txt; --check also fails on module globals duplicated across src/. --update rewrites the baseline; rerun it after merging dev. --origins lists src/ files by their Origin line and does not fail.",
       "command": "deno run --quiet --allow-read=. --allow-write=tools/layer_baseline.txt tools/layer_graph.js"
     },
-    "image-check": {
-      "description": "Check the game-room Docker image for data that must not ship. Pin the same Deno version in .tool-versions and apps/room-server/Dockerfile.",
-      "command": "sh tools/check_container_image.sh"
-    },
     "client-build": {
       "description": "Build apps/web/dist/. Run wrangler only from inside a Worker's folder. Skipped when its inputs are unchanged.",
       "command": "deno run --quiet --allow-read=. --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.js",

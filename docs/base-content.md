@@ -107,9 +107,8 @@ from running the engine without each file, except where it says so.
 
 `pop.lmp` is the one surprise. id's engine treats any pak it doesn't recognise
 as a modified game that needs the registered version, and this port keeps that.
-LibreQuake carries a `pop.lmp` (GPL-2) in its `pak1.pak` for this reason, and
-`apps/room-server/Dockerfile` keeps that pak for the same one; the browser's LibreQuake
-runs from loose files, which never set `comModified`. The base could have
+LibreQuake carries a `pop.lmp` (GPL-2) in its `pak1.pak` for this reason; the
+browser's LibreQuake runs from loose files, which never set `comModified`. The base could have
 generated the file from the `pop[]` table in `src/games/quake/content.ts`, at the
 cost of setting the `registered` cvar to 1. The maintainer chose the other way
 (Decisions): the base ships no `pop.lmp` and `registered` stays 0.
@@ -193,8 +192,8 @@ code (GPL-2, like the engine; no new licence), Icaro's own hand-made art
 (GPL-2), and LibreQuake (BSD 3-clause art, GPL-2 QuakeC), pinned to the release
 `src/platform/librequake_release.ts` names. Every third-party item gets a
 `THIRD_PARTY.md` entry in the PR that adds it, and a BSD 3-clause item ships its
-licence text beside it, in the repository and in the pak (`docs/` in the pak, as
-the room image does). The one exception is the palette, which is id's and in
+licence text beside it, in the repository and in the pak (`docs/` in the
+pak). The one exception is the palette, which is id's and in
 the public domain (Decisions, 2026-12-11).
 
 | Item                                   | Source                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Licence                |
@@ -410,7 +409,7 @@ unless behaviour does (AGENTS.md), and a box room measures nothing useful. The
 2D rows of `tools/bench/render_bench.js` (`gfx.wad` and the palette) could run
 on the base, but their numbers would change; that is a separate decision.
 
-### CI, smoke and the room image
+### CI and smoke
 
 - **CI** keeps fetching LibreQuake (cached by SHA-256) for the content tests and
   benchmarks. What changes is that a fresh checkout or worktree with no data
@@ -419,9 +418,6 @@ on the base, but their numbers would change; that is a separate decision.
   base-only run (`?base=icaro`: boot, console open and closed, a menu, the HUD,
   the room on both backends) needs no fetch and fails fast; the LibreQuake map
   run stays.
-- **Room image** (`apps/room-server/Dockerfile`): unchanged. Multiplayer players expect
-  LibreQuake's maps. The base could be built into it as a fallback; not
-  proposed.
 
 ### Aim and the intro page
 
