@@ -27,6 +27,10 @@ import {
   netMultiplayerAvailable,
   netQueryRooms,
 } from "../net/rooms.ts";
+import {
+  netJoinOfficialServer,
+  netOfficialServers,
+} from "../net/official_servers.ts";
 import { cl, cls } from "../client/session.ts";
 import { SIGNONS } from "../host/client_port.ts";
 import {
@@ -214,6 +218,8 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       netLobbyServer,
       netQueryRooms,
       netLobbyJoinURL,
+      netOfficialServers,
+      netJoinOfficialServer,
       netCanHostInBrowser,
       netHostRoom,
     }) :

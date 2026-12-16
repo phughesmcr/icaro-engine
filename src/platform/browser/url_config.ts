@@ -807,23 +807,21 @@ export function urlCfgLobbyServer(raw: unknown): string | null {
   return u.protocol === "ws:" ? null : lobby;
 }
 
-// The game servers a ?connect= link may join: the ones Anglezarke Games runs
-// for events (docs/wiki/netplay.md "Running an event").
-const GAME_SERVERS: readonly string[] = ["wss://tournament.anglezarke.games"];
-
 /**
  * The game server a page's ?connect= names, as sysParseLobbyURL returns it, or
- * null when the link's server is refused: it must be one of GAME_SERVERS. A
- * page on this machine (pageHostname, as location.hostname) may also join a
- * server on this machine or a private network, to try an event out.
+ * null when the link's server is refused: it must be one of official, the
+ * addresses in apps/web/src/official_servers.ts. A page on this machine
+ * (pageHostname, as location.hostname) may also join a server on this machine
+ * or a private network, to try one out.
  */
 export function urlCfgGameServer(
   raw: unknown,
   pageHostname: string,
+  official: readonly string[],
 ): string | null {
   const server = sysParseLobbyURL(raw);
   if (server === null) return null;
-  if (GAME_SERVERS.includes(server)) return server;
+  if (official.includes(server)) return server;
   return urlCfgHostIsLoopback(pageHostname) &&
       urlCfgHostIsLocal(new URL(server).hostname) ?
     server :

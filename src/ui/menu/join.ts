@@ -1,6 +1,6 @@
 // Origin: Icaro; WinQuake/menu.c
-// the Join Game menu (menu.c's LAN config): the lobby's room list, a room code, and
-// where a failed connection goes back to
+// the Join Game menu (menu.c's LAN config): the game's official servers, the
+// lobby's room list, a room code, and where a failed connection goes back to
 
 import { cbufAddText } from "../../console/cmd.ts";
 import { conPrintf } from "../../console/console.ts";
@@ -40,6 +40,7 @@ import {
 } from "./menu_state.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import { ROOM_CODE_ALPHABET } from "../../games/shared/room_config.ts";
+import type { OfficialServer } from "../../net/official_servers.ts";
 
 // LAN CONFIG MENU (Join Game)
 
@@ -70,6 +71,25 @@ let slistGeneration = 0;
 // selection when it isn't empty
 let slistCode = "";
 const SLIST_CODE_MAX = 8; // a room code's length
+
+const NO_SERVERS: readonly OfficialServer[] = [];
+
+/** The official servers, which the list shows before the lobby's rooms */
+function mServers(): readonly OfficialServer[] {
+  return qcServices.netOfficialServers !== null ?
+    qcServices.netOfficialServers() :
+    NO_SERVERS;
+}
+
+function mListLength(): number {
+  return mServers().length + slistRooms.length;
+}
+
+// Rows of the list mLanConfigDraw shows: with no rooms, what it says instead
+// needs the last three
+function mListVisible(): number {
+  return slistRooms.length === 0 ? 5 : 8;
+}
 
 /**
  * Fetch room list from the lobby over WebSocket
@@ -127,8 +147,8 @@ async function mFetchRooms() {
   }
 
   // The list may be shorter than the one the cursor was on.
-  if (slistCursor >= slistRooms.length) {
-    slistCursor = Math.max(0, slistRooms.length - 1);
+  if (slistCursor >= mListLength()) {
+    slistCursor = Math.max(0, mListLength() - 1);
   }
   slistFetching = false;
 }
@@ -249,26 +269,34 @@ function mLanConfigDraw() {
 
   mPrint(basex, 32, "Join Game");
 
-  if (slistFetching) {
-    mPrint(basex, 52, "Searching for games...");
-  } else if (slistError.length !== 0) {
-    mPrint(basex, 52, "Error: " + slistError.substring(0, 30));
-    mPrint(basex, 68, "Press SPACE to retry");
-  } else if (slistRooms.length === 0) {
-    mPrint(basex, 52, "No games found");
-    mPrint(basex, 68, "Press SPACE to refresh");
-  } else {
-    // Draw room list
-    const maxVisible = 8;
+  const servers = mServers();
+  const length = mListLength();
+  const maxVisible = mListVisible();
+
+  if (slistRooms.length === 0) {
+    const y = 52 + Math.min(maxVisible, length) * 12;
+    if (slistFetching) {
+      mPrint(basex, y, "Searching for games...");
+    } else if (slistError.length !== 0) {
+      mPrint(basex, y, "Error: " + slistError.substring(0, 30));
+      mPrint(basex, y + 16, "Press SPACE to retry");
+    } else {
+      mPrint(basex, y, "No games found");
+      mPrint(basex, y + 16, "Press SPACE to refresh");
+    }
+  }
+
+  if (length > 0) {
     const startIdx = Math.max(0, slistCursor - maxVisible + 1);
 
-    for (
-      let i = 0;
-      i < maxVisible && (startIdx + i) < slistRooms.length;
-      i++
-    ) {
-      const room = slistRooms[startIdx + i];
+    for (let i = 0; i < maxVisible && (startIdx + i) < length; i++) {
       const y = 52 + i * 12;
+      if (startIdx + i < servers.length) {
+        mPrint(basex, y, servers[startIdx + i].name);
+        mPrintWhite(basex + 180, y, "Official");
+        continue;
+      }
+      const room = slistRooms[startIdx + i - servers.length];
 
       // Room name and map
       const info = room.map + " (" + room.playerCount + "/" + room.maxPlayers +
@@ -313,21 +341,21 @@ function mLanConfigKey(key: number) {
       break;
 
     case K_UPARROW:
-      if (slistRooms.length > 0) {
+      if (mListLength() > 0) {
         qcServices.sLocalSound("misc/menu1.wav");
         slistCursor--;
         if (slistCursor < 0) {
-          slistCursor = slistRooms.length - 1;
+          slistCursor = mListLength() - 1;
         }
       }
 
       break;
 
     case K_DOWNARROW:
-      if (slistRooms.length > 0) {
+      if (mListLength() > 0) {
         qcServices.sLocalSound("misc/menu1.wav");
         slistCursor++;
-        if (slistCursor >= slistRooms.length) {
+        if (slistCursor >= mListLength()) {
           slistCursor = 0;
         }
       }
@@ -366,9 +394,19 @@ function mLanConfigKey(key: number) {
 }
 
 function mLanConfigJoinSelected() {
-  if (slistRooms.length === 0 || slistCursor >= slistRooms.length) return;
+  if (slistCursor >= mListLength()) return;
 
-  const room = slistRooms[slistCursor];
+  const servers = mServers();
+  if (slistCursor < servers.length) {
+    // null: the page starts again on the server's game data
+    const address = qcServices.netJoinOfficialServer !== null ?
+      qcServices.netJoinOfficialServer(servers[slistCursor]) :
+      null;
+    if (address !== null) mLanConfigConnect(address);
+    return;
+  }
+
+  const room = slistRooms[slistCursor - servers.length];
 
   // Don't allow joining full rooms
   if (room.playerCount >= room.maxPlayers) {
@@ -411,11 +449,13 @@ function mLanConfigJoin(roomId: string) {
     return;
   }
 
-  // Join selected room
-  menuState.mEntersound = true;
-
   // Update browser URL so user can share it
   history.replaceState(null, "", sysPageURL(roomId));
+  mLanConfigConnect(connectUrl);
+}
+
+function mLanConfigConnect(address: string) {
+  menuState.mEntersound = true;
 
   // Set up error return
   menuState.mReturnState = menuState.mState;
@@ -424,10 +464,8 @@ function mLanConfigJoin(roomId: string) {
   // Close menu and connect
   setKeyDest(key_game);
   menuState.mState = m_none;
-  cbufAddText('connect "' + connectUrl + '"\n');
+  cbufAddText('connect "' + address + '"\n');
 }
-
-const LAN_MAX_VISIBLE = 8; // rooms mLanConfigDraw shows
 
 /** What the room list says instead of rooms, as mLanConfigDraw draws it */
 function mLanConfigStatus(): string {
@@ -440,23 +478,27 @@ function mLanConfigStatus(): string {
   return "No games found. Press SPACE to refresh";
 }
 
-// The rooms in cursor order, then the list's status when it has none, the
-// room code (which always takes typing) and why the last join failed
+// The servers and rooms in cursor order, then the list's status when it has no
+// room, the room code (which always takes typing) and why the last join failed
 function mLanConfigRows() {
   const rows = [];
-  const listed = slistFetching === false && slistError.length === 0;
-  if (listed) {
-    for (let i = 0; i < slistRooms.length; i++) {
-      const room = slistRooms[i];
-      rows.push(mRow(
-        "lanconfig.room_" + mRowSlug(room.id),
-        room.map + " (" + room.playerCount + "/" + room.maxPlayers + ")",
-        "button",
-        room.id,
-      ));
-    }
+  for (const server of mServers()) {
+    rows.push(mRow(
+      "lanconfig.server_" + mRowSlug(server.name),
+      server.name,
+      "button",
+      "Official",
+    ));
   }
-  if (listed === false || slistRooms.length === 0) {
+  for (const room of slistRooms) {
+    rows.push(mRow(
+      "lanconfig.room_" + mRowSlug(room.id),
+      room.map + " (" + room.playerCount + "/" + room.maxPlayers + ")",
+      "button",
+      room.id,
+    ));
+  }
+  if (slistRooms.length === 0) {
     rows.push(mRow("lanconfig.status", mLanConfigStatus()));
   }
   rows.push(mTextRow(
@@ -471,14 +513,13 @@ function mLanConfigRows() {
   return rows;
 }
 
-// The focused row in mLanConfigRows, the one Enter acts on: the room under the
-// cursor while rooms are listed and no code is typed, else the room code,
-// which takes typing (after the rooms, or after the status line)
+// The focused row in mLanConfigRows, the one Enter acts on: the one under the
+// cursor while the list has any and no code is typed, else the room code, which
+// takes typing (after the list, and the status line when it has no room)
 function mLanConfigCursor() {
-  const listed = slistFetching === false && slistError.length === 0 &&
-    slistRooms.length > 0;
-  if (listed === false) return 1;
-  return slistCode.length === 0 ? slistCursor : slistRooms.length;
+  const length = mListLength();
+  if (length > 0 && slistCode.length === 0) return slistCursor;
+  return slistRooms.length === 0 ? length + 1 : length;
 }
 
 export const lanConfigScreen: MenuScreen = mScreen({
@@ -486,12 +527,13 @@ export const lanConfigScreen: MenuScreen = mScreen({
   key: mLanConfigKey,
   rowAt: (vy, slack) => {
     // Room list at y 52, 12px apart, scrolled as mLanConfigDraw does
-    const start = Math.max(0, slistCursor - LAN_MAX_VISIBLE + 1);
+    const visible = mListVisible();
+    const start = Math.max(0, slistCursor - visible + 1);
     const row = mRowAt(
       vy,
       52,
       12,
-      Math.min(LAN_MAX_VISIBLE, slistRooms.length - start),
+      Math.min(visible, mListLength() - start),
       slack,
     );
     return row < 0 ? -1 : start + row;
@@ -499,7 +541,7 @@ export const lanConfigScreen: MenuScreen = mScreen({
   // The list scrolls with the cursor, so hovering a scrolled list would
   // move it under the mouse; clicks still select
   hover: (row) => {
-    if (slistRooms.length <= LAN_MAX_VISIBLE) slistCursor = row;
+    if (mListLength() <= mListVisible()) slistCursor = row;
   },
   click: (row) => {
     slistCursor = row;

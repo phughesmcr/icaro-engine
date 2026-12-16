@@ -288,6 +288,15 @@ export function sysPageBase(): string | null {
   return pageBase;
 }
 
+/** Whether the page runs this base with these game directories over it */
+export function sysPageHasContent(
+  base: string,
+  games: readonly string[],
+): boolean {
+  return pageBase === base && pageGames.length === games.length &&
+    games.every((game, i) => game === pageGames[i]);
+}
+
 // Connections and refused joins don't come this way: join_log.ts
 const _quietLogAllowPatterns: readonly RegExp[] = [
   /^Game module: /,

@@ -77,6 +77,8 @@ function fakeQueryRooms(serverUrl) {
   return d.promise;
 }
 
+let officialServers = [];
+
 cmd.cbufInit();
 cmd.cmdInit();
 for (const name of Object.keys(executed)) {
@@ -96,6 +98,8 @@ TC_BindClient({
   netMultiplayerAvailable: () => true,
   netLobbyServer: () => "wss://lobby.example/mp",
   netLobbyJoinURL: (_lobby, roomId) => "rtc:" + roomId,
+  netOfficialServers: () => officialServers,
+  netJoinOfficialServer: (server) => server.address,
   drawCachePic: () => ({ width: 0, height: 0 }),
   drawCharacter: (_x, _y, num) => {
     drawn += String.fromCharCode(num & 127);
@@ -275,6 +279,50 @@ stateTest(
         drawMenu();
         assertEqual(joinSelected(), "B1", "Enter joins the one room left");
       } finally {
+        keyState.keyDest = keyCodes.key_game;
+      }
+    });
+  },
+);
+
+stateTest(
+  "official servers come before the rooms, with or without a lobby",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        officialServers = [
+          { name: "Arena", address: "wss://a.example" },
+          { name: "Duel", address: "wss://d.example" },
+        ];
+        const focused = () => {
+          const { rows, rowCursor } = menu_join.lanConfigScreen;
+          return rows()[rowCursor()].label;
+        };
+        const join = () => {
+          menu_dispatch.mKeydown(keyCodes.K_ENTER);
+          cmd.cbufExecute();
+          return executed.connect.pop()?.[0];
+        };
+
+        cmd.cmdExecuteString("menu_lanconfig");
+        assertEqual(focused(), "Arena", "listed while the lobby is asked");
+        queryCalls[0].d.reject(new Error("no lobby"));
+        await settle();
+        const text = drawMenu();
+        assertEqual(text.includes("Duel"), true, "listed without a lobby");
+        assertEqual(text.includes("no lobby"), true, "with the error below");
+        menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+        assertEqual(join(), "wss://d.example", "joined the second server");
+
+        cmd.cmdExecuteString("menu_lanconfig");
+        queryCalls[1].d.resolve(rooms("ROOM1"));
+        await settle();
+        menu_dispatch.mKeydown(keyCodes.K_UPARROW);
+        assertEqual(focused(), "e1m1 (0/4)", "the room is last");
+        assertEqual(join(), "rtc:ROOM1", "joined the room");
+      } finally {
+        officialServers = [];
         keyState.keyDest = keyCodes.key_game;
       }
     });
