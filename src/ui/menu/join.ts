@@ -42,8 +42,8 @@ import { qcServices } from "../../games/shared/qc_services.ts";
 
 // LAN CONFIG MENU (Join Game)
 
-// The lobby comes from qcServices.netLobbyServer (the page's ?server= parameter, or the
-// transport's default), which is null when ?server= is not a valid address.
+// The lobby comes from qcServices.netLobbyServer (the page's ?server= parameter, or
+// its default), which is null when ?server= is not a valid address.
 export const M_BAD_LOBBY_REASON = "?server= refused";
 
 /** A lobby room in the Join Game list (mValidRooms) */
@@ -68,10 +68,10 @@ let slistGeneration = 0;
 // Web addition: a room code typed in Join Game, joined instead of the list's
 // selection when it isn't empty
 let slistCode = "";
-const SLIST_CODE_MAX = 8; // browser-hosted rooms' codes; lobby rooms' have 6
+const SLIST_CODE_MAX = 8; // a room code's length
 
 /**
- * Fetch room list from the lobby (WebTransport or WebSocket)
+ * Fetch room list from the lobby over WebSocket
  */
 async function mFetchRooms() {
   const generation = ++slistGeneration;
@@ -86,7 +86,7 @@ async function mFetchRooms() {
   ) {
     slistFetching = false;
     alert(
-      "Multiplayer requires a browser with WebTransport, WebSocket or WebRTC support.",
+      "Multiplayer requires a browser with WebSocket or WebRTC support.",
     );
     menuGame.mMenuMainF();
     return;
@@ -193,7 +193,7 @@ export function mConnectionError(reason: string): void {
  * A connection was accepted: a later failure, such as a console `connect`,
  * no longer returns to the menu Join came from. The C clears
  * m_return_onerror in _Datagram_Connect (net_dgrm.c) once the server
- * accepts; the port calls this from the WebTransport driver's equivalent.
+ * accepts; the port calls this from the WebSocket and WebRTC drivers.
  */
 export function mClearReturnOnError(): void {
   menuState.mReturnOnerror = false;
@@ -222,7 +222,7 @@ export function mShouldReturnOnError(): boolean {
   return menuState.mReturnOnerror;
 }
 
-// LAN CONFIG MENU (Join Game via WebTransport or WebSocket)
+// LAN CONFIG MENU (Join Game)
 
 /** @see WinQuake/menu.c M_Menu_LanConfig_f */
 export function mMenuLanConfigF(): void {
@@ -380,12 +380,11 @@ function mLanConfigJoinSelected() {
   mLanConfigJoin(room.id);
 }
 
-// Web addition: lobby rooms have 6-character codes and rooms hosted in
-// browsers 8 (apps/lobby/lobby_rtc.ts)
+// Web addition: joins the room whose code was typed
 function mLanConfigJoinCode() {
-  if (slistCode.length !== 6 && slistCode.length !== 8) {
+  if (slistCode.length !== SLIST_CODE_MAX) {
     qcServices.sLocalSound("misc/menu2.wav");
-    menuState.mReturnReason = "A room code has 6 or 8 characters";
+    menuState.mReturnReason = "A room code has 8 characters";
     return;
   }
 
@@ -393,11 +392,8 @@ function mLanConfigJoinCode() {
 }
 
 function mLanConfigJoin(roomId: string) {
-  // Always join through the lobby using room ID.
-  // This avoids connecting to stale room-port data from an old room list.
-  // netLobbyJoinURL checks the lobby and encodes the id, so neither
-  // can end the quoted connect argument. A browser-hosted room's code
-  // becomes an rtc: address for the WebRTC driver.
+  // The code becomes an rtc: address for the WebRTC driver. netLobbyJoinURL
+  // takes nothing else, so it can't end the quoted connect argument.
   const connectUrl = qcServices.netLobbyServer !== null &&
       qcServices.netLobbyJoinURL !== null ?
     qcServices.netLobbyJoinURL(qcServices.netLobbyServer(), roomId) :

@@ -1,18 +1,15 @@
-// The accept path both game-server drivers share (web-only, no C
-// counterpart; it stands where net_dgrm.c's _Datagram_CheckNewConnections
+// The accept path of the game server's driver, websocket_server.ts (web-only, no
+// C counterpart; it stands where net_dgrm.c's _Datagram_CheckNewConnections
 // and Datagram_GetMessage do): session limits while a client handshakes,
 // handing its socket to the engine, checkNewConnections and qGetMessage.
-// The write paths stay in each driver: WebTransport's reliable queue and
-// datagram lane and WebSocket's bufferedAmount and ack-lag gate are different
-// transports.
 
 import { sysPrintf } from "../../src/platform/sys.ts";
 import { joinLog } from "../../src/platform/join_log.ts";
 import {
+  NET_HANDSHAKE_VERSION,
   netMessage,
   type NetReceived,
   type QSocket,
-  WT_PROTOCOL_VERSION,
 } from "../../src/net/framing.ts";
 import {
   netChannelEnsureSequencer,
@@ -35,7 +32,7 @@ export interface ServerConnection {
 
 /**
  * netNewQSocket for a driver (game_server.ts injects it, with the driver's
- * index in netDrivers): given the sockets the drivers have handed out but the
+ * index in netDrivers): given the sockets the driver has handed out but the
  * server hasn't accepted, so it never hands out more than there are free client
  * slots (NET-1).
  */
@@ -64,7 +61,7 @@ export function joinLogBadHello(address: string, version: number): void {
       "Join refused",
       address,
       "wrong protocol version",
-      "client " + version + ", server " + WT_PROTOCOL_VERSION,
+      "client " + version + ", server " + NET_HANDSHAKE_VERSION,
     );
   }
 }

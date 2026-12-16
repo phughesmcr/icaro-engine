@@ -35,7 +35,7 @@ export const clock = { now: 1000 };
 sys.sysSetClockOverride(() => clock.now);
 
 // netInit sees no remote transport; restored afterwards
-const TRANSPORTS = ["WebTransport", "WebSocket", "RTCPeerConnection"];
+const TRANSPORTS = ["WebSocket", "RTCPeerConnection"];
 
 const savedTransports = {};
 

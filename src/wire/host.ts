@@ -26,12 +26,7 @@ import {
 import { localServer } from "../host/local_server.ts";
 
 import { netDefaults, netInstall, type NetPort } from "../net/framing.ts";
-import { netLobbyVerifyError } from "../net/rooms.ts";
-import {
-  netQuietConnect,
-  netSetTransportUnreachable,
-  netWebSocketFallbackAvailable,
-} from "../net/dial.ts";
+import { netQuietConnect } from "../net/dial.ts";
 import { comSetHostError, szClear, szWrite } from "../net/sizebuf.ts";
 import { netFreeQSocket, netNewQSocket } from "../net/socket_pool.ts";
 import {
@@ -126,9 +121,6 @@ export function wireHostPorts(
     newQSocket: netNewQSocket,
     freeQSocket: netFreeQSocket,
     quietConnect: netQuietConnect,
-    lobbyVerifyError: netLobbyVerifyError,
-    setTransportUnreachable: netSetTransportUnreachable,
-    webSocketFallbackAvailable: netWebSocketFallbackAvailable,
     clcDisconnect: netDefaults.clcDisconnect,
     cvarSet,
     getServer: localServer,

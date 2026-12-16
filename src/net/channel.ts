@@ -1,18 +1,18 @@
 // Origin: Icaro
 // Narrow transport channel interface, shared ICARO handshake framing/validation,
-// and shared sequencing + bounded receive queue for WebRTC, WebSocket,
-// and WebTransport network drivers (platform layer, target-neutral).
+// and shared sequencing + bounded receive queue for the WebRTC and
+// WebSocket network drivers (platform layer, target-neutral).
 
 import {
-  WT_HANDSHAKE_ACCEPT,
-  WT_HANDSHAKE_REJECT,
-  WT_PACKET_HEADER_BYTES,
-  WT_PACKET_MAGIC,
-  WT_PROTOCOL_VERSION,
-  wtBuildHandshakeReplyFrame,
-  wtBuildHelloFrame,
-  wtParseHandshakeReply,
-  wtParseHello,
+  HANDSHAKE_ACCEPT,
+  HANDSHAKE_REJECT,
+  NET_HANDSHAKE_VERSION,
+  NET_PACKET_HEADER_BYTES,
+  NET_PACKET_MAGIC,
+  netBuildHandshakeReply,
+  netBuildHello,
+  netParseHandshakeReply,
+  netParseHello,
 } from "./framing.ts";
 
 /** Queued inbound packet awaiting delivery to qGetMessage. */
@@ -73,7 +73,6 @@ type HandshakeReplyCheck =
  */
 export const MAX_PENDING_MESSAGES_CLIENT = 4096;
 export const MAX_PENDING_MESSAGES_SERVER = 1024;
-export const MAX_PENDING_MESSAGES_WT_SERVER = 256;
 /**
  * Consecutive client moves a server queues between two reads, about 0.4 s at
  * 72 a second. svReadClientMessage reads as many in one frame.
@@ -105,35 +104,29 @@ export function netChannelInitSocketSequence(sock: SequencedSocket): void {
   sock.unreliableSkipped = 0;
 }
 
-/** Builds a client hello, length-prefixed for streams or bare for message transports. */
-export function netChannelBuildHello(framed = false): Uint8Array<ArrayBuffer> {
-  const frame = wtBuildHelloFrame();
-  return framed ? frame : frame.subarray(2);
+/** Builds a client hello. */
+export function netChannelBuildHello(): Uint8Array<ArrayBuffer> {
+  return netBuildHello();
 }
 
-/** Builds a server handshake reply, length-prefixed or bare. */
+/** Builds a server handshake reply. */
 export function netChannelBuildHandshakeReply(
   status: number,
   reason = "",
-  framed = false,
 ): Uint8Array<ArrayBuffer> {
-  const frame = wtBuildHandshakeReplyFrame(status, reason);
-  return framed ? frame : frame.subarray(2);
+  return netBuildHandshakeReply(status, reason);
 }
 
-/** Builds an accept reply frame or bare payload. */
-export function netChannelBuildAcceptReply(
-  framed = false,
-): Uint8Array<ArrayBuffer> {
-  return netChannelBuildHandshakeReply(WT_HANDSHAKE_ACCEPT, "", framed);
+/** Builds an accept reply. */
+export function netChannelBuildAcceptReply(): Uint8Array<ArrayBuffer> {
+  return netChannelBuildHandshakeReply(HANDSHAKE_ACCEPT, "");
 }
 
-/** Builds a reject reply frame or bare payload. */
+/** Builds a reject reply. */
 export function netChannelBuildRejectReply(
   reason: string,
-  framed = false,
 ): Uint8Array<ArrayBuffer> {
-  return netChannelBuildHandshakeReply(WT_HANDSHAKE_REJECT, reason, framed);
+  return netChannelBuildHandshakeReply(HANDSHAKE_REJECT, reason);
 }
 
 /** Validates an incoming client hello (Uint8Array, ArrayBuffer, or invalid input). */
@@ -144,8 +137,8 @@ export function netChannelValidateClientHello(raw: unknown): HelloValidation {
   } else if (raw instanceof ArrayBuffer) {
     bytes = new Uint8Array(raw);
   }
-  const version = bytes !== null ? wtParseHello(bytes) : -1;
-  if (version === WT_PROTOCOL_VERSION) {
+  const version = bytes !== null ? netParseHello(bytes) : -1;
+  if (version === NET_HANDSHAKE_VERSION) {
     return { ok: true, version };
   }
   return {
@@ -155,7 +148,7 @@ export function netChannelValidateClientHello(raw: unknown): HelloValidation {
     rejectReason: version < 0 ?
       "Protocol mismatch: update your client" :
       "Protocol version " + version + " not supported (server uses " +
-      WT_PROTOCOL_VERSION + ")",
+      NET_HANDSHAKE_VERSION + ")",
   };
 }
 
@@ -164,28 +157,19 @@ export function netChannelParseHandshakeReply(
   payload: Uint8Array | null | undefined,
   invalidMessage = "invalid handshake reply",
 ): HandshakeReplyCheck {
-  const reply = wtParseHandshakeReply(payload);
+  const reply = netParseHandshakeReply(payload);
   if (reply === null) {
     return { ok: false, error: invalidMessage };
   }
-  const accepted = reply.status !== WT_HANDSHAKE_REJECT;
+  const accepted = reply.status !== HANDSHAKE_REJECT;
   const reason = reply.reason.length > 0 ? reply.reason : "Connection refused";
   return {
     ok: true,
     accepted,
     version: reply.version,
-    versionMismatch: reply.version !== WT_PROTOCOL_VERSION,
+    versionMismatch: reply.version !== NET_HANDSHAKE_VERSION,
     reason,
   };
-}
-
-/** Prefixes a packet with a 16-bit little-endian length for stream transports. */
-export function netChannelFramePacket(packet: Uint8Array): Uint8Array {
-  const frame = new Uint8Array(2 + packet.length);
-  frame[0] = packet.length & 0xff;
-  frame[1] = (packet.length >> 8) & 0xff;
-  frame.set(packet, 2);
-  return frame;
 }
 
 interface SequencerOptions {
@@ -337,7 +321,7 @@ export class NetChannelSequencer {
     reliable: boolean,
   ): Uint8Array | null {
     if (
-      packet.length < WT_PACKET_HEADER_BYTES || packet[0] !== WT_PACKET_MAGIC
+      packet.length < NET_PACKET_HEADER_BYTES || packet[0] !== NET_PACKET_MAGIC
     ) {
       return null;
     }
@@ -391,7 +375,7 @@ export class NetChannelSequencer {
     }
     this.hasReceivedSequence = true;
 
-    return packet.subarray(WT_PACKET_HEADER_BYTES);
+    return packet.subarray(NET_PACKET_HEADER_BYTES);
   }
 
   private stale(
@@ -401,7 +385,7 @@ export class NetChannelSequencer {
     length: number,
   ): void {
     if (staleHandler === null) return;
-    staleHandler(sock, sequence, reliable, length - WT_PACKET_HEADER_BYTES);
+    staleHandler(sock, sequence, reliable, length - NET_PACKET_HEADER_BYTES);
   }
 
   /**
@@ -450,10 +434,10 @@ export class NetChannelSequencer {
     const sequence = sock.sendSequence | 0;
     const acknowledged = this.ackSequence(sock);
 
-    target[offset] = WT_PACKET_MAGIC;
+    target[offset] = NET_PACKET_MAGIC;
     targetView.setUint32(offset + 1, sequence >>> 0, true);
     targetView.setUint32(offset + 5, acknowledged >>> 0, true);
-    target.set(payload.subarray(0, length), offset + WT_PACKET_HEADER_BYTES);
+    target.set(payload.subarray(0, length), offset + NET_PACKET_HEADER_BYTES);
 
     sock.sendSequence = (sequence + 1) | 0;
     return sequence;
@@ -467,7 +451,7 @@ export class NetChannelSequencer {
     payload: Uint8Array,
     length: number,
   ): Uint8Array {
-    const packet = new Uint8Array(WT_PACKET_HEADER_BYTES + length);
+    const packet = new Uint8Array(NET_PACKET_HEADER_BYTES + length);
     const view = new DataView(
       packet.buffer,
       packet.byteOffset,

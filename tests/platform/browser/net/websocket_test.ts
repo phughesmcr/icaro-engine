@@ -15,16 +15,11 @@ const client = await import(
 );
 const netMain = await import("../../../../src/net/driver.ts");
 const {
-  netSetTurnstileTokenSource,
-  netCreateRoom,
   netLobbyJoinURL,
-  netRoomURL,
   netLobbyServer,
   netUnconfirmedLobby,
   netRtcLobbyURL,
   netAcceptLobby,
-  netChooseHostInBrowser,
-  netChooseWebSocket,
 } = await import("../../../../src/net/rooms.ts");
 const net_qsocket = await import("../../../../src/net/socket_pool.ts");
 const { watchConnectFailure } = await import("../../../support/net_failure.ts");
@@ -241,12 +236,12 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     // Wire format: the hello is the WebTransport hello without its length
     assertEqual(
       pair.client.sent[0].length,
-      net_framing.wtBuildHelloFrame().length - 2,
+      net_framing.netBuildHello().length,
       "hello size",
     );
     assertEqual(
-      net_framing.wtParseHello(pair.client.sent[0]),
-      net_framing.WT_PROTOCOL_VERSION,
+      net_framing.netParseHello(pair.client.sent[0]),
+      net_framing.NET_HANDSHAKE_VERSION,
       "hello version",
     );
 
@@ -276,7 +271,7 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
       net_framing.WS_CHANNEL_UNRELIABLE,
       "unreliable channel byte",
     );
-    assertEqual(sent[0][1], net_framing.WT_PACKET_MAGIC, "magic");
+    assertEqual(sent[0][1], net_framing.NET_PACKET_MAGIC, "magic");
     assertEqual(messageSequence(sent[0]), 0, "first sequence");
     assertEqual(messageSequence(sent[1]), 1, "second sequence");
 
@@ -452,8 +447,8 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
         1000,
         "reject reply",
       );
-      let reply = net_framing.wtParseHandshakeReply(bad.pair.server.sent[0]);
-      assertEqual(reply.status, net_framing.WT_HANDSHAKE_REJECT, "rejected");
+      let reply = net_framing.netParseHandshakeReply(bad.pair.server.sent[0]);
+      assertEqual(reply.status, net_framing.HANDSHAKE_REJECT, "rejected");
       assert(
         reply.reason.includes("Protocol mismatch"),
         "reason: " + reply.reason,
@@ -467,16 +462,16 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
       // A hello with another version
       const old = openServerSession();
       old.pair.client.readyState = OPEN;
-      const hello = net_framing.wtBuildHelloFrame().slice(2);
-      hello[hello.length - 1] = net_framing.WT_PROTOCOL_VERSION + 1;
+      const hello = net_framing.netBuildHello();
+      hello[hello.length - 1] = net_framing.NET_HANDSHAKE_VERSION + 1;
       old.pair.client.send(hello);
       await waitFor(
         () => old.pair.server.sent.length === 1,
         1000,
         "version reply",
       );
-      reply = net_framing.wtParseHandshakeReply(old.pair.server.sent[0]);
-      assertEqual(reply.status, net_framing.WT_HANDSHAKE_REJECT, "rejected");
+      reply = net_framing.netParseHandshakeReply(old.pair.server.sent[0]);
+      assertEqual(reply.status, net_framing.HANDSHAKE_REJECT, "rejected");
       assert(reply.reason.includes("not supported"), "reason: " + reply.reason);
 
       // Silence until the handshake timeout
@@ -911,89 +906,6 @@ Deno.test("WS: protocol errors from the server disconnect the client", async () 
   }
 });
 
-Deno.test("WS: a room address joins through the lobby, then connects to /room/<id>", async () => {
-  const teardown = setupServer({ maxclients: 4, sockets: 10 });
-  try {
-    const urls = [];
-    let joinRequest = null;
-    const pairs = [];
-    socketFactory = (url) => {
-      urls.push(url);
-      if (url.endsWith("/lobby")) {
-        // A lobby that answers one JOIN
-        const pair = createFakeWebSocketPair(url);
-        pair.server.onmessage = (event) => {
-          joinRequest = new Uint8Array(event.data);
-          const body = new TextEncoder().encode(
-            JSON.stringify({ id: "ABC123", port: 4500 }),
-          );
-          const reply = new Uint8Array(3 + body.length);
-          reply[0] = 0x81;
-          reply[1] = body.length & 0xff;
-          reply[2] = body.length >> 8;
-          reply.set(body, 3);
-          pair.server.send(reply);
-        };
-        pair.client.open();
-        return pair.client;
-      }
-
-      const { pair } = openServerSession(url);
-      pairs.push(pair);
-      pair.client.open();
-      return pair.client;
-    };
-
-    const sock = await client.wsConnect("wss://quake.example/mp?room=ABC123");
-    assert(sock !== null, "connected");
-    assertEqual(urls[0], "wss://quake.example/mp/lobby", "lobby URL");
-    assertEqual(urls[1], "wss://quake.example/mp/room/ABC123", "room URL");
-    assertEqual(joinRequest[0], 0x02, "LOBBY_JOIN");
-    assertEqual(
-      new TextDecoder().decode(joinRequest.subarray(3)),
-      "ABC123",
-      "room id",
-    );
-    assertEqual(
-      sock.address,
-      "wss://quake.example/mp?room=ABC123",
-      "address kept",
-    );
-    svCheckForNewClients();
-
-    client.wsClose(sock);
-  } finally {
-    await teardown();
-  }
-});
-
-Deno.test("WS: a lobby error is shown to the player", async () => {
-  keyState.keyDest = keyCodes.key_game;
-  socketFactory = (url) => {
-    const pair = createFakeWebSocketPair(url);
-    pair.server.onmessage = () => {
-      const body = new TextEncoder().encode("Room not found");
-      const reply = new Uint8Array(3 + body.length);
-      reply[0] = 0x82;
-      reply[1] = body.length;
-      reply.set(body, 3);
-      pair.server.send(reply);
-    };
-    pair.client.open();
-    return pair.client;
-  };
-
-  const { result, output } = await captureOutput(() =>
-    client.wsConnect("ws://127.0.0.1:4433?room=NOPE")
-  );
-  assertEqual(result, null, "no connection");
-  assert(
-    output.includes("Join failed: Room not found"),
-    "reason shown: " + output,
-  );
-  assertEqual(keyState.keyDest, keyCodes.key_menu, "back in the menu");
-});
-
 Deno.test("WS: room list over the lobby socket", async () => {
   let request = null;
   socketFactory = (url) => {
@@ -1021,123 +933,13 @@ Deno.test("WS: room list over the lobby socket", async () => {
   };
 
   const { result: rooms } = await captureOutput(() =>
-    client.wsQueryRooms("https://quake.example/mp/")
+    client.wsQueryRooms("wss://quake.example/mp")
   );
   assertEqual(request.url, "wss://quake.example/mp/lobby", "lobby URL");
   assertEqual(request.bytes[0], 0x01, "LOBBY_LIST");
   assertEqual(request.bytes.length, 3, "empty body");
   assertEqual(rooms.length, 1, "one room");
   assertEqual(rooms[0].id, "R1", "room id");
-});
-
-// A lobby that answers each request on its own socket with the next of
-// `replies` ([ type, body ]), recording the requests
-function scriptedLobby(replies) {
-  const requests = [];
-  socketFactory = (url) => {
-    const pair = createFakeWebSocketPair(url);
-    pair.server.onmessage = (event) => {
-      const bytes = new Uint8Array(event.data);
-      requests.push({
-        type: bytes[0],
-        body: JSON.parse(new TextDecoder().decode(bytes.subarray(3))),
-      });
-      const [type, value] = replies[requests.length - 1];
-      const data = new TextEncoder().encode(JSON.stringify(value));
-      const reply = new Uint8Array(3 + data.length);
-      reply[0] = type;
-      reply[1] = data.length & 0xff;
-      reply[2] = data.length >> 8;
-      reply.set(data, 3);
-      pair.server.send(reply);
-    };
-    pair.client.open();
-    return pair.client;
-  };
-  return requests;
-}
-
-Deno.test("NET_CreateRoom: LOBBY_VERIFY gets a Turnstile token, then the create is sent again with it", async () => {
-  const challenge = { sitekey: "sitekey", action: "create_room" };
-  const requests = scriptedLobby([[0x86, challenge], [0x81, {
-    id: "ROOM01",
-    map: "e1m1",
-  }]]);
-  const asked = [];
-  netSetTurnstileTokenSource((sitekey, action) => {
-    asked.push(sitekey + "/" + action);
-    return Promise.resolve("token-1");
-  });
-
-  try {
-    const { result: room } = await captureOutput(() =>
-      netCreateRoom("wss://quake.example/mp", {
-        map: "e1m1",
-        maxPlayers: 4,
-      })
-    );
-    assertEqual(room.id, "ROOM01", "room created");
-    assertEqual(
-      asked.join(","),
-      "sitekey/create_room",
-      "widget shown once for the challenge",
-    );
-    assertEqual(requests.length, 2, "two requests");
-    assertEqual(requests[0].type, 0x03, "LOBBY_CREATE");
-    assertEqual(requests[0].body.turnstile, undefined, "first without a token");
-    assertEqual(requests[1].body.turnstile, "token-1", "second with the token");
-    assertEqual(requests[1].body.maxPlayers, 4, "same settings");
-  } finally {
-    netSetTurnstileTokenSource(null);
-  }
-});
-
-Deno.test("NET_CreateRoom: a lobby that asks again, or a cancelled widget, fails the create", async () => {
-  const challenge = { sitekey: "sitekey", action: "create_room" };
-  try {
-    scriptedLobby([[0x86, challenge], [0x86, challenge]]);
-    netSetTurnstileTokenSource(() => Promise.resolve("token-1"));
-    let error = null;
-    await captureOutput(() =>
-      netCreateRoom("wss://quake.example/mp", {}).catch((e) => {
-        error = e;
-      })
-    );
-    assertEqual(
-      error?.message,
-      "Verification failed. Try again.",
-      "second challenge",
-    );
-
-    const requests = scriptedLobby([[0x86, challenge]]);
-    netSetTurnstileTokenSource(() =>
-      Promise.reject(new Error("Verification cancelled"))
-    );
-    error = null;
-    await captureOutput(() =>
-      netCreateRoom("wss://quake.example/mp", {}).catch((e) => {
-        error = e;
-      })
-    );
-    assertEqual(error?.message, "Verification cancelled", "cancelled");
-    assertEqual(requests.length, 1, "no second request");
-
-    // A malformed challenge is an error, not a widget
-    scriptedLobby([[0x86, { sitekey: "" }]]);
-    error = null;
-    await captureOutput(() =>
-      netCreateRoom("wss://quake.example/mp", {}).catch((e) => {
-        error = e;
-      })
-    );
-    assertEqual(
-      error?.message,
-      "Invalid verification request from server",
-      "malformed",
-    );
-  } finally {
-    netSetTurnstileTokenSource(null);
-  }
 });
 
 Deno.test("WS: the connect deadline closes a socket that never opens", async () => {
@@ -1160,7 +962,7 @@ Deno.test("WS: the connect deadline closes a socket that never opens", async () 
   }
 });
 
-Deno.test("WS: a lobby that never answers a JOIN fails the connect as a timeout", async () => {
+Deno.test("WS: a lobby that never answers a LIST fails as a timeout", async () => {
   client.wsSetTimeouts({ lobbyMs: 100 });
   try {
     socketFactory = (url) => {
@@ -1168,21 +970,19 @@ Deno.test("WS: a lobby that never answers a JOIN fails the connect as a timeout"
       pair.client.open(); // opens, then never replies
       return pair.client;
     };
-
-    const { result, output } = await captureOutput(() =>
-      client.wsConnect("wss://quake.example/mp?room=ABC123")
+    let error = null;
+    await captureOutput(() =>
+      client.wsQueryRooms("wss://quake.example/mp").catch((e) => {
+        error = e;
+      })
     );
-    assertEqual(result, null, "connect result");
-    assert(
-      output.includes("WebSocket connect timed out"),
-      "reported as a timeout: " + output,
-    );
+    assertEqual(error?.message, "Lobby request timed out", "the list's error");
   } finally {
     client.wsSetTimeouts({ lobbyMs: 10000 });
   }
 });
 
-Deno.test("WS: a connect past its deadline closes its lobby socket and returns to the Join menu", async () => {
+Deno.test("WS: a connect past its deadline closes its socket and returns to the Join menu", async () => {
   client.wsSetTimeouts({ connectMs: 150 });
   try {
     for (const quiet of [false, true]) {
@@ -1195,14 +995,14 @@ Deno.test("WS: a connect past its deadline closes its lobby socket and returns t
       const watch = watchConnectFailure(quiet);
       try {
         const { result } = await captureOutput(() =>
-          client.wsConnect("ws://127.0.0.1:4433?room=ABC")
+          client.wsConnect("ws://127.0.0.1:4433")
         );
         assertEqual(result, null, "connect result");
       } finally {
         watch.restore();
       }
 
-      assert(pair.client.closeCalls.length > 0, "lobby socket closed");
+      assert(pair.client.closeCalls.length > 0, "socket closed");
       assertEqual(
         watch.calls.join(),
         quiet ?
@@ -1254,16 +1054,6 @@ Deno.test("WS: URL helpers", () => {
     "http",
   );
   assertEqual(
-    client.wsToWebSocketURL("wts://a.example:4433?room=X"),
-    "wss://a.example:4433?room=X",
-    "wts",
-  );
-  assertEqual(
-    client.wsToWebSocketURL("wt://a.example"),
-    "wss://a.example",
-    "wt",
-  );
-  assertEqual(
     client.wsToWebSocketURL("a.example:4433"),
     "wss://a.example:4433",
     "bare host",
@@ -1273,70 +1063,19 @@ Deno.test("WS: URL helpers", () => {
     "ws://127.0.0.1:4433",
     "ws kept",
   );
-  assertEqual(client.wsIsWebSocketURL("WSS://x"), true, "case-insensitive");
-  assertEqual(client.wsIsWebSocketURL("https://x"), false, "https is not ws");
-
-  assertEqual(
-    client.wsServerBase("wss://a.example/mp/?room=X#y"),
-    "wss://a.example/mp",
-    "base strips query and slash",
-  );
-  assertEqual(
-    client.wsLobbyURL("wss://a.example"),
-    "wss://a.example/lobby",
-    "lobby at root",
-  );
   assertEqual(
     client.wsLobbyURL("wss://a.example/mp"),
     "wss://a.example/mp/lobby",
     "lobby under a path",
   );
-  assertEqual(
-    client.wsRoomURL("wss://a.example/mp", "A B"),
-    "wss://a.example/mp/room/A%20B",
-    "room id encoded",
-  );
 
-  // NET_* with no remote driver initialized falls back to WebSocket
-  assertEqual(
-    netLobbyJoinURL("wss://a.example/mp/", "R1"),
-    "wss://a.example/mp?room=R1",
-    "join URL",
-  );
-  assertEqual(
-    netRoomURL("wss://a.example/mp", { id: "R1", port: 4500 }),
-    "wss://a.example/mp/room/R1",
-    "room URL ignores the port",
-  );
-
-  // What reaches `connect "..."` can't end the quoted argument
-  assertEqual(netLobbyJoinURL(null, "R1"), null, "no lobby");
-  assertEqual(netRoomURL(null, { id: "R1" }), null, "no lobby (room)");
-  assertEqual(
-    netLobbyJoinURL('wss://a.example/mp";quit;"', "R1"),
-    null,
-    "crafted lobby",
-  );
-  assertEqual(
-    netLobbyJoinURL("wss://a.example/mp", '";bind w quit;"'),
-    "wss://a.example/mp?room=%22%3Bbind+w+quit%3B%22",
-    "room id encoded",
-  );
-  assertEqual(
-    netLobbyJoinURL("wss://a.example/mp", "it's"),
-    "wss://a.example/mp?room=it%27s",
-    "quote encoded",
-  );
-  assertEqual(
-    netRoomURL("wss://a.example/mp", { id: "it's" }),
-    null,
-    "room path with a quote refused",
-  );
-  assertEqual(
-    netRoomURL("wss://a.example/mp", { id: '";quit' }),
-    "wss://a.example/mp/room/%22%3Bquit",
-    "room path encoded",
-  );
+  // What reaches `connect "..."` is a room code and nothing else
+  const lobby = "wss://a.example/mp";
+  assertEqual(netLobbyJoinURL(lobby, "ABCD2345"), "rtc:ABCD2345", "room code");
+  assertEqual(netLobbyJoinURL(null, "ABCD2345"), null, "no lobby");
+  for (const bad of ["ABC123", '";bind w quit;"', 'ABCD2345";quit;"']) {
+    assertEqual(netLobbyJoinURL(lobby, bad), null, bad);
+  }
 
   const savedLocation = globalThis.location;
   try {
@@ -1416,130 +1155,6 @@ Deno.test("WS: URL helpers", () => {
   }
 });
 
-Deno.test("NET: Start Game hosts in the browser by default on a public page", () => {
-  const choose = netChooseHostInBrowser;
-  const PUBLIC = false, LOCAL = true;
-
-  assertEqual(
-    choose(true, null, PUBLIC),
-    true,
-    "public page with no ?server=: the Cloudflare lobby",
-  );
-  assertEqual(
-    choose(true, "", PUBLIC),
-    true,
-    "empty ?server= is absent",
-  );
-  assertEqual(
-    choose(true, null, LOCAL),
-    false,
-    "local page: the Deno lobby starts rooms",
-  );
-  assertEqual(
-    choose(true, "wss://mp.example/mp", PUBLIC),
-    false,
-    "?server= names a lobby that may start rooms",
-  );
-  assertEqual(
-    choose(false, null, PUBLIC),
-    false,
-    "can't host here",
-  );
-});
-
-Deno.test("NET: transport choice by page", () => {
-  const choose = netChooseWebSocket;
-  const PUBLIC = false, LOCAL = true;
-
-  // Both drivers ready, no parameters: the page's host decides
-  assertEqual(
-    choose(true, true, null, null, LOCAL),
-    false,
-    "local page keeps WebTransport",
-  );
-  assertEqual(
-    choose(true, true, null, null, PUBLIC),
-    true,
-    "public page defaults to WebSocket",
-  );
-  assertEqual(
-    choose(true, true, null, "", PUBLIC),
-    true,
-    "empty ?server= is absent (public)",
-  );
-  assertEqual(
-    choose(true, true, null, "", LOCAL),
-    false,
-    "empty ?server= is absent (local)",
-  );
-
-  // ?transport= wins everywhere
-  assertEqual(
-    choose(true, true, "wt", null, PUBLIC),
-    false,
-    "?transport=wt on a public page",
-  );
-  assertEqual(
-    choose(true, true, "ws", null, LOCAL),
-    true,
-    "?transport=ws on a local page",
-  );
-  assertEqual(
-    choose(true, true, "wt", "wss://a.example/mp", PUBLIC),
-    false,
-    "?transport=wt beats a wss:// ?server=",
-  );
-  assertEqual(
-    choose(true, true, "ws", "https://a.example:4433", LOCAL),
-    true,
-    "?transport=ws beats an https:// ?server=",
-  );
-
-  // Otherwise ?server='s scheme decides, on any host
-  assertEqual(
-    choose(true, true, null, "https://mp.example:4433", PUBLIC),
-    false,
-    "https:// lobby on a public page",
-  );
-  assertEqual(
-    choose(true, true, null, "wts://mp.example:4433", PUBLIC),
-    false,
-    "wts:// lobby on a public page",
-  );
-  assertEqual(
-    choose(true, true, null, "wss://mp.example/mp", PUBLIC),
-    true,
-    "wss:// lobby on a public page",
-  );
-  assertEqual(
-    choose(true, true, null, "ws://127.0.0.1:4433", LOCAL),
-    true,
-    "ws:// lobby on a local page",
-  );
-  assertEqual(
-    choose(true, true, null, "mp.example:4433", PUBLIC),
-    false,
-    "bare host lobby is WebTransport",
-  );
-
-  // A missing driver overrides everything
-  assertEqual(
-    choose(false, true, "wt", "https://a.example:4433", LOCAL),
-    true,
-    "no WebTransport: WebSocket",
-  );
-  assertEqual(
-    choose(true, false, "ws", "wss://a.example/mp", PUBLIC),
-    false,
-    "no WebSocket: WebTransport",
-  );
-  assertEqual(
-    choose(true, false, null, null, PUBLIC),
-    false,
-    "no WebSocket on a public page",
-  );
-});
-
 Deno.test("NET: page locality and default lobbies", () => {
   const savedLocation = globalThis.location;
   try {
@@ -1547,22 +1162,19 @@ Deno.test("NET: page locality and default lobbies", () => {
       globalThis.location = { hostname, host: hostname, protocol, search };
     };
 
-    delete globalThis.location;
-    assertEqual(client.wsPageIsLocal(), true, "no page is local");
     for (
       const host of ["localhost", "LOCALHOST", "127.0.0.1", "::1", "[::1]", ""]
     ) {
       page(host);
-      assertEqual(client.wsPageIsLocal(), true, "local: " + host);
+      assertEqual(client.wsDefaultServer(), "ws://127.0.0.1:4433", host);
     }
 
     for (const host of ["quake.example", "192.168.1.5", "localhost.example"]) {
       page(host);
-      assertEqual(client.wsPageIsLocal(), false, "public: " + host);
+      assertEqual(client.wsDefaultServer(), "wss://" + host + "/mp", host);
     }
 
-    // The public page's default WebSocket lobby is /mp on its own host ("WS:
-    // URL helpers" checks the lobby and room paths under it)
+    // The public page's default lobby is /mp on its own host
     page("quake.example");
     assertEqual(
       netLobbyServer(),
@@ -1582,12 +1194,7 @@ Deno.test("NET: page locality and default lobbies", () => {
       "empty ?server= uses the default",
     );
     page("quake.example", "?server=https://mp.example:4433");
-    netAcceptLobby("https://mp.example:4433");
-    assertEqual(
-      netLobbyServer(),
-      "https://mp.example:4433",
-      "self-hosted lobby kept",
-    );
+    assertEqual(netLobbyServer(), null, "a lobby is ws:// or wss://");
   } finally {
     globalThis.location = savedLocation;
   }
@@ -1680,7 +1287,7 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
       handshakeTimeoutMs: 10000,
     },
   });
-  const hello = net_framing.wtBuildHelloFrame().slice(2);
+  const hello = net_framing.netBuildHello();
   // Opens a session from ip, sends it data (if any) and waits for it to close
   const refused = async (ip, data = null) => {
     const pair = createFakeWebSocketPair();
@@ -1714,7 +1321,7 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
     old[old.length - 1] = 1;
     await lines(() => refused("10.2.0.3", old), [
       "Join refused: 10.2.0.3:1: wrong protocol version (client 1, server " +
-      net_framing.WT_PROTOCOL_VERSION + ")",
+      net_framing.NET_HANDSHAKE_VERSION + ")",
     ]);
     // The timeouts are short only for the steps that wait for them
     server.WS_SetConfig({ handshakeTimeoutMs: 30 });

@@ -36,9 +36,8 @@ async function quietly(fn) {
   }
 }
 
-// Deno has WebSocket, and may have WebTransport; take them away so netInit
-// sees only the transports a test gives it. Restored afterwards.
-const TRANSPORTS = ["WebTransport", "WebSocket", "RTCPeerConnection"];
+// Deno has WebSocket; take it away so netInit sees only the transports a test gives it. Restored afterwards.
+const TRANSPORTS = ["WebSocket", "RTCPeerConnection"];
 
 async function withTransports(given, fn) {
   const saved = {};

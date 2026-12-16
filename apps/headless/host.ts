@@ -98,7 +98,6 @@ import { cbufAddText } from "../../src/console/cmd.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { cls } from "../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
-import { wsIsWebSocketURL } from "../../src/platform/browser/net/websocket.ts";
 import {
   GD_BASE_PAK,
   GD_DATA_DIR,
@@ -575,7 +574,7 @@ export async function headlessConnect(
   url: string,
   timeoutSeconds = 30,
 ): Promise<void> {
-  if (wsIsWebSocketURL(url) === false || /["\s;]/.test(url) === true) {
+  if (/^wss?:\/\//i.test(url) === false || /["\s;]/.test(url) === true) {
     throw new Error("headless_connect: bad address " + JSON.stringify(url));
   }
   cbufAddText('connect "' + url + '"\n');

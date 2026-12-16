@@ -1,6 +1,6 @@
-// Lobby for browser-hosted rooms: the state machine shared by the Deno lobby
-// (apps/lobby/lobby_server.ts) and the Cloudflare lobby Worker
-// (apps/lobby/worker/). The design is docs/design/browser-hosted-rooms.md,
+// Lobby for browser-hosted rooms: the state machine behind the Cloudflare
+// lobby Worker (apps/lobby/worker/) and the local lobby (local_lobby.ts).
+// The design is docs/design/browser-hosted-rooms.md,
 // "Signalling and the lobby". New module, with no C counterpart.
 //
 // A browser tab hosts a room by sending LOBBY_HOST on a lobby socket it keeps
@@ -211,10 +211,7 @@ export interface RtcLobbyOptions {
 }
 
 // Codes of rooms hosted in browsers: 8 characters, without the easily
-// confused 0, O, 1 and I. Lobby rooms run by Deno have 6-character codes,
-// so the two never collide, and a code from a browser room that has ended
-// doesn't make the Deno lobby start a room under it (its JOIN re-creates
-// unknown 6-character codes). A private room's code is all that keeps it
+// confused 0, O, 1 and I. A private room's code is all that keeps it
 // private: 32^8 is about 10^12.
 export const RTC_ROOM_CODE_LENGTH = 8;
 export const RTC_ROOM_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{8}$/;
@@ -304,8 +301,7 @@ export function Lobby_WantsRtcRooms(data: Uint8Array): boolean {
 /**
  * A LOBBY_JOIN's payload: the room code as text, or the JSON object
  * { room, turnstile, renew } a client sends with a Turnstile token or a
- * renewal ticket. The Deno lobby reads it to tell a browser room's join from
- * one of its own rooms'.
+ * renewal ticket.
  */
 export function Lobby_ParseRtcJoin(data: Uint8Array): RtcJoinRequest {
   const raw = _decoder.decode(data).trim();
@@ -661,7 +657,7 @@ export class RtcLobby {
   /**
    * One request on session `sid`. Resolves to the frames to send, each
    * { to: session id, type, data }, or null if the request isn't one this
-   * lobby handles (LOBBY_LIST, LOBBY_CREATE, and LOBBY_JOIN for a code that
+   * lobby handles (LOBBY_LIST, and LOBBY_JOIN for a code that
    * isn't a browser-hosted room's): the caller answers those itself. A
    * host's or joiner's socket that sends too fast gets no reply.
    */

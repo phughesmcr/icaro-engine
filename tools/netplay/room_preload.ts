@@ -195,8 +195,15 @@ async function setCvars() {
   }
 }
 
+/** Exits the room when stdin closes: room.ts holds the other end */
+async function exitWithHarness(): Promise<void> {
+  for await (const _ of Deno.stdin.readable) { /* nothing is sent */ }
+  Deno.exit(0);
+}
+
 // Only as a preload: room.ts imports the types and the prefix
 if (Deno.mainModule.endsWith("/apps/room-server/game_server.ts")) {
   seedRandom();
   install();
+  exitWithHarness();
 }

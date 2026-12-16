@@ -1,7 +1,7 @@
 // Origin: Icaro
 //
-// Room config limits, validation and join codes, shared by the Deno lobby
-// and the Cloudflare lobby Worker (apps/lobby/worker/). Pure functions with no
+// Room config limits, validation and join codes, for the lobby
+// (apps/lobby/) and the game server (apps/room-server/). Pure functions with no
 // Deno or Worker APIs, so both can import this file.
 
 export const MAX_PLAYERS_LIMIT = 16; // MAX_SERVER_CLIENTS

@@ -354,14 +354,12 @@ export async function introLocalLibreQuake(
   return await introServed(UD_LQ_PREFIX + "pak0.pak", doFetch);
 }
 
-// A room's code as the lobby gives it: 6 characters for its own rooms
-// (apps/lobby/lobby_server.ts ROOM_ID_PATTERN), 8 for a room hosted in a browser
-// (rtc_lobby.ts RTCLOBBY_ROOM_CODE). Written here so that the entry chunk
+// A room's code as the lobby gives it (rtc_lobby.ts RTCLOBBY_ROOM_CODE). Written here so that the entry chunk
 // carries no net code.
-const INTRO_ROOM_CODE = /^(?:[A-Z0-9]{6}|[A-HJ-NP-Z2-9]{8})$/;
+const INTRO_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 
-const INTRO_ROOM_CODE_RULE = "A room code is 6 or 8 letters and digits; " +
-  "an 8-character one has no 0, 1, I or O.";
+const INTRO_ROOM_CODE_RULE =
+  "A room code is 8 letters and digits, with no 0, 1, I or O.";
 
 /**
  * The room code in raw (typed, or a link's ?room=), upper-cased as the lobby

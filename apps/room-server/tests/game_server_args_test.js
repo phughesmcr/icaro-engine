@@ -14,7 +14,6 @@ const {
   parseArgs,
   gameDirectories,
   configError,
-  wsTrustConfig,
 } = await import("../game_server.ts");
 const common = await import("../../../src/console/args.ts");
 common.comSetContent(quakeContent);
@@ -199,108 +198,28 @@ Deno.test("-game rogue widens teamplay to Rogue's modes", () => {
   );
 });
 
-Deno.test("parseArgs reads the WebSocket listener flags", () => {
+Deno.test("parseArgs reads the listener flags", () => {
   const defaults = createConfig();
-  assertEqual(defaults.wsPort, null, "no WebSocket listener by default");
-  assertEqual(defaults.wsHost, "127.0.0.1", "loopback by default");
+  assertEqual(defaults.port, 26000, "Quake's port by default");
   assertEqual(defaults.wsTls, false, "plain ws by default");
-
-  const config = parseArgs([
-    "-port",
-    "4500",
-    "-wsport",
-    "4501",
-    "-wshost",
-    "0.0.0.0",
-    "-wstls",
-  ], createConfig());
-  assertEqual(config.wsPort, 4501, "-wsport");
-  assertEqual(config.wsHost, "0.0.0.0", "-wshost");
-  assertEqual(config.wsTls, true, "-wstls");
-  assertEqual(config.port, 4500, "-port still parsed");
-
-  assertEqual(
-    parseArgs(["-wsport", "0"], createConfig()).wsPort,
-    null,
-    "port 0 refused",
-  );
-  assertEqual(
-    parseArgs(["-wsport", "70000"], createConfig()).wsPort,
-    null,
-    "out of range refused",
-  );
-  assertEqual(
-    parseArgs(["-wsport", "abc"], createConfig()).wsPort,
-    null,
-    "not a number refused",
-  );
-});
-
-Deno.test("-nowt starts a WebSocket-only room and needs -wsport", () => {
-  const defaults = createConfig();
-  assertEqual(
-    defaults.noWebTransport,
-    false,
-    "WebTransport listener on by default",
-  );
+  assertEqual(defaults.trustProxy, false, "no trusted proxy by default");
   assertEqual(configError(defaults), null, "defaults start");
-  assertEqual(
-    configError(parseArgs(["-wsport", "4501"], createConfig())),
-    null,
-    "both listeners",
+
+  const config = parseArgs(
+    ["-port", "4500", "-wstls", "-trustproxy"],
+    createConfig(),
   );
+  assertEqual(config.port, 4500, "-port");
+  assertEqual(config.wsTls, true, "-wstls");
+  assertEqual(config.trustProxy, true, "-trustproxy");
 
-  const config = parseArgs([
-    "-nowt",
-    "-wsport",
-    "8080",
-    "-wshost",
-    "0.0.0.0",
-    "-room",
-    "abc",
-    "-pak",
-    "static/pak0.pak",
-  ], createConfig());
-  assertEqual(config.noWebTransport, true, "-nowt");
-  assertEqual(config.wsPort, 8080, "-wsport");
-  assertEqual(config.wsHost, "0.0.0.0", "-wshost");
-  assertEqual(configError(config), null, "-nowt with -wsport starts");
-
-  const error = configError(parseArgs(["-nowt"], createConfig()));
-  if (error === null || error.includes("-wsport") === false) {
-    throw new Error("-nowt alone refused, got " + error);
+  for (const bad of ["0", "70000", "abc"]) {
+    assertEqual(
+      parseArgs(["-port", bad], createConfig()).port,
+      26000,
+      "-port " + bad + " refused",
+    );
   }
-  assertEqual(
-    configError(parseArgs(["-nowt", "-wsport", "0"], createConfig())) !== null,
-    true,
-    "invalid -wsport is no listener",
-  );
-});
-
-Deno.test("-trustproxy trusts the forwarded client address from any peer; -room alone keeps loopback-only trust", () => {
-  assertEqual(createConfig().trustProxy, false, "off by default");
-  assertEqual(
-    JSON.stringify(wsTrustConfig(createConfig())),
-    JSON.stringify({ trustQueryIp: false, trustAnyPeer: false }),
-    "standalone server: header from loopback only",
-  );
-  assertEqual(
-    JSON.stringify(wsTrustConfig(parseArgs(["-room", "abc"], createConfig()))),
-    JSON.stringify({ trustQueryIp: true, trustAnyPeer: false }),
-    "lobby room: ?ip= from loopback only",
-  );
-  assertEqual(
-    JSON.stringify(wsTrustConfig(parseArgs(["-trustproxy"], createConfig()))),
-    JSON.stringify({ trustQueryIp: true, trustAnyPeer: true }),
-    "-trustproxy",
-  );
-  assertEqual(
-    JSON.stringify(
-      wsTrustConfig(parseArgs(["-room", "abc", "-trustproxy"], createConfig())),
-    ),
-    JSON.stringify({ trustQueryIp: true, trustAnyPeer: true }),
-    "-room -trustproxy",
-  );
 });
 
 Deno.test("room options are parsed as clamped integers and applied as cvars before the map spawns", async () => {
@@ -440,26 +359,12 @@ Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel 
   }
 });
 
-Deno.test("-ip binds the listeners to one address, -wshost still wins", () => {
-  assertEqual(createConfig().ip, null, "wildcards by default");
+Deno.test("-ip binds the listener to one address", () => {
+  assertEqual(createConfig().ip, null, "loopback by default");
 
   const config = parseArgs(["-ip", "127.0.0.2"], createConfig());
   assertEqual(config.ip, "127.0.0.2", "-ip");
-  assertEqual(config.wsHost, "127.0.0.2", "the WebSocket listener too");
   assertEqual(configError(config), null, "valid");
-
-  for (
-    const args of [
-      ["-ip", "127.0.0.1", "-wshost", "0.0.0.0"],
-      ["-wshost", "0.0.0.0", "-ip", "127.0.0.1"],
-    ]
-  ) {
-    assertEqual(
-      parseArgs(args, createConfig()).wsHost,
-      "0.0.0.0",
-      "-wshost " + args.join(" "),
-    );
-  }
 
   assertEqual(
     configError(parseArgs(["-ip", "::1"], createConfig())),

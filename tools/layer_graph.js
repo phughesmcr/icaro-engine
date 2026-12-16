@@ -106,7 +106,6 @@ export const LAYERS = {
   // The room server's socket drivers, held to platform/deno/'s rules.
   "apps/room-server/connection_accept.ts": "deno",
   "apps/room-server/websocket_server.ts": "deno",
-  "apps/room-server/webtransport_server.ts": "deno",
   // Page scripts that start without the engine, held to platform/browser/'s
   // rules.
   "apps/web/src/intro.ts": "browser",

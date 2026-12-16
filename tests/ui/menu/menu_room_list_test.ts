@@ -22,7 +22,6 @@ const menu_state_ns = await import(
 );
 const { cl_name } = await import("../../../src/client/connection.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
-const sys = await import("../../../src/platform/sys.ts");
 const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
   "../../../src/ui/canvas.ts"
 );
@@ -91,12 +90,12 @@ for (const name of Object.keys(executed)) {
 common.comInit();
 keys.keyInit();
 menu.mInit();
-// The lobby helpers net/rooms.ts injects, as they behave over WebTransport
+// The lobby helpers net/rooms.ts injects, as they behave
 TC_BindClient({
   netQueryRooms: fakeQueryRooms,
   netMultiplayerAvailable: () => true,
-  netLobbyServer: () => sys.sysLobbyURL(),
-  netLobbyJoinURL: (lobby, roomId) => sys.sysConnectURL(lobby, roomId, null),
+  netLobbyServer: () => "wss://lobby.example/mp",
+  netLobbyJoinURL: (_lobby, roomId) => "rtc:" + roomId,
   drawCachePic: () => ({ width: 0, height: 0 }),
   drawCharacter: (_x, _y, num) => {
     drawn += String.fromCharCode(num & 127);
@@ -134,10 +133,9 @@ const joinGlobals = () => ({
   location: {
     origin: "https://example.test",
     pathname: "/play/",
-    search: "?server=wts%3A%2F%2Flobby.example%3A4433",
+    search: "?server=wss%3A%2F%2Flobby.example%2Fmp",
   },
   history: { replaceState: () => {} },
-  WebTransport: class {},
   window: { devicePixelRatio: 1 }, // read by drawSetCanvasScale in mDraw
 });
 
@@ -147,7 +145,7 @@ function joinSelected() {
   cmd.cbufExecute();
   if (executed.connect.length === 0) return null;
   const url = executed.connect[executed.connect.length - 1][0];
-  return new URL(url).searchParams.get("room");
+  return url.slice("rtc:".length);
 }
 
 // Room list: stale replies

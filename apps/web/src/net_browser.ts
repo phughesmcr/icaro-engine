@@ -6,23 +6,6 @@
 
 import { netSetBrowserTransports } from "../../../src/net/transports.ts";
 import { urlCfgLobbyServer } from "../../../src/platform/browser/url_config.ts";
-import { turnstileGetToken } from "../../../src/platform/browser/turnstile.ts";
-import {
-  wtCanSendMessage,
-  wtCanSendUnreliableMessage,
-  wtCheckNewConnections,
-  wtClose,
-  wtConnect,
-  wtCreateRoom,
-  wtInit,
-  wtListen,
-  wtQGetMessage,
-  wtQSendMessage,
-  wtQueryRooms,
-  wtSearchForHosts,
-  wtSendUnreliableMessage,
-  wtShutdown,
-} from "../../../src/platform/browser/net/webtransport.ts";
 import { wsTransport } from "../../../src/platform/browser/net/websocket.ts";
 import {
   RTCLOBBY_ROOM_CODE,
@@ -48,32 +31,11 @@ import {
 } from "../../../src/platform/browser/net/webrtc.ts";
 
 /**
- * Registers the browser's remote transport drivers (WebTransport, WebSocket,
- * WebRTC) and lobby/Turnstile hooks with net/transports.ts. Call before netInit().
+ * Registers the browser's remote transport drivers (WebSocket, WebRTC) and
+ * the lobby address check with net/transports.ts. Call before netInit().
  */
 export function netRegisterBrowserTransports(): void {
   netSetBrowserTransports({
-    wt: {
-      available: () => typeof WebTransport !== "undefined",
-      driver: {
-        name: "WebTransport",
-        initialized: false,
-        init: wtInit,
-        listen: wtListen,
-        searchForHosts: wtSearchForHosts,
-        connect: wtConnect,
-        checkNewConnections: wtCheckNewConnections,
-        qGetMessage: wtQGetMessage,
-        qSendMessage: wtQSendMessage,
-        sendUnreliableMessage: wtSendUnreliableMessage,
-        canSendMessage: wtCanSendMessage,
-        canSendUnreliableMessage: wtCanSendUnreliableMessage,
-        close: wtClose,
-        shutdown: wtShutdown,
-      },
-      queryRooms: wtQueryRooms,
-      createRoom: wtCreateRoom,
-    },
     ws: wsTransport(),
     rtc: {
       available: () => typeof RTCPeerConnection !== "undefined",
@@ -101,6 +63,5 @@ export function netRegisterBrowserTransports(): void {
       roomCodePattern: RTCLOBBY_ROOM_CODE,
     },
     lobbyServerCheck: urlCfgLobbyServer,
-    getTurnstileToken: turnstileGetToken,
   });
 }
