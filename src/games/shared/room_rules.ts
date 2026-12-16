@@ -94,6 +94,6 @@ export function roomApplyExitRules(options: RoomOptions): void {
     samelevel.value,
     coopRoom ?
       " (co-op: exits change the map)" :
-      " (exits kill the player; the room keeps its map)",
+      " (deathmatch: exits kill the player)",
   );
 }

@@ -1657,7 +1657,13 @@ function pfChangelevel(): void {
   }
   svs.changelevelIssued = true;
 
-  const s = prGlobalString(OFS_PARM0);
+  let s = prGlobalString(OFS_PARM0);
+  // Deviation: a server with a map list plays the next one, whatever map
+  // QuakeC asks for when a match ends (with samelevel, the same one again)
+  if (svs.mapRotation.length > 0) {
+    svs.mapRotationIndex = (svs.mapRotationIndex + 1) % svs.mapRotation.length;
+    s = svs.mapRotation[svs.mapRotationIndex];
+  }
   cbufAddText("changelevel " + s + "\n");
 }
 

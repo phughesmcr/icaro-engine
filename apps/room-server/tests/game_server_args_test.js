@@ -32,6 +32,22 @@ function dirsFor(pakPath, args) {
   ).join();
 }
 
+Deno.test("-map takes several maps to play in turn, but not in co-op", () => {
+  const config = (...args) => parseArgs(args, createConfig());
+  assertEqual(config("-map", "dm1, dm2,dm3").maps.join("|"), "dm1|dm2|dm3");
+  assertEqual(configError(config("-map", "dm1,dm2")), null);
+  assertEqual(configError(config("-map", "e1m1", "-coop", "1")), null);
+  for (
+    const bad of [
+      config("-map", "dm1,,dm2"),
+      config("-map", "dm1,"),
+      config("-map", "e1m1,e1m2", "-coop", "1"),
+    ]
+  ) {
+    assertEqual(configError(bad)?.startsWith("-map "), true, bad.maps.join());
+  }
+});
+
 Deno.test("parseArgs collects -rogue, -hipnotic and -quoth alongside other flags", () => {
   const config = parseArgs([
     "-port",
@@ -51,7 +67,7 @@ Deno.test("parseArgs collects -rogue, -hipnotic and -quoth alongside other flags
   );
   assertEqual(config.port, 4500, "-port still parsed");
   assertEqual(config.pakPath, "data/pak0.pak", "-pak still parsed");
-  assertEqual(config.defaultMap, "start", "-map still parsed");
+  assertEqual(config.maps.join(), "start", "-map still parsed");
 
   assertEqual(
     parseArgs(["-port", "4500"], createConfig()).gameFlags.length,
@@ -250,7 +266,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
     JSON.stringify({ coop: 1, teamplay: 2, skill: 2, fraglimit: 40 }),
     "clamped; non-integer dropped",
   );
-  assertEqual(config.defaultMap, "e1m1", "other args still parsed");
+  assertEqual(config.maps.join(), "e1m1", "other args still parsed");
   assertEqual(
     JSON.stringify(
       parseArgs(
