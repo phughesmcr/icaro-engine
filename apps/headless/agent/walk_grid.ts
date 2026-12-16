@@ -4,9 +4,8 @@
 //
 // Web-only addition: not in id's C. Quake has no navigation mesh (the 2021
 // rerelease's bot .nav files, src/fs/nav/kex_nav.ts, are commercial
-// data and cover only its own maps), so
-// the graph is generated here from the loaded world model. It runs offline
-// (tools/agent/nav_build.js, under Deno) and at map load in agent games
+// data and cover only its own maps), so the graph is generated here from the
+// loaded world model, at map load in agent games
 // (apps/headless/agent/level_graph.ts builds it on the level
 // event, and apps/headless/agent/macros.ts's goto follows it).
 // Nothing here touches window or document.

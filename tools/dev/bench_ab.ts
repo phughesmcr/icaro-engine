@@ -53,9 +53,6 @@ export type BenchAbOptions = {
 
 const CHECKSUM = /(^|_)(checksum|check|hash)$/;
 const TIME = /(^|_)(ms|us)(_|$)/;
-// load_bench.js has no -json output to read
-const UNREADABLE = ["load"];
-
 const SIDES: BenchAbSide[] = ["base", "tree"];
 const LABELS: Record<BenchAbSide, string> = {
   base: "base",
@@ -226,7 +223,7 @@ function benches(): string[] {
   const found: string[] = [];
   for (const entry of Deno.readDirSync(join(ROOT, "tools", "bench"))) {
     const m = /^(\w+)_bench\.js$/.exec(entry.name);
-    if (m !== null && UNREADABLE.includes(m[1]) === false) found.push(m[1]);
+    if (m !== null) found.push(m[1]);
   }
   return found.sort();
 }

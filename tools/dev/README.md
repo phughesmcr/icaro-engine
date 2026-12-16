@@ -105,8 +105,7 @@ warm-up run each it times `--rounds` runs a side (5), then prints each timing's
 median, lowest and highest on both sides and the tree's median against the
 base's. Everything after `--` goes to the bench. Each side runs its own tree's
 bench script, and the table says when the two differ. The benches are `build`,
-`model`, `net`, `render`, `server` and `world`; `load` has no `-json` output to
-read.
+`model`, `nav`, `net`, `qcvm`, `render`, `server` and `world`.
 
 It exits with 1 if a run fails or a checksum (`checksum`, `hash` or `*_check`)
 isn't the same in every run on both sides, and with 2 for a bad command line.
@@ -115,27 +114,6 @@ such as counts, are listed without failing.
 
 A delta inside the two sides' spread says nothing. Close what else is using the
 machine first.
-
-## Look up a name
-
-```bash
-deno task ref zoom_fov
-```
-
-`ref.ts` takes a function, cvar, command or builtin name (case-sensitive; a
-cvar's C identifier works too) and shows where id's Quake `bf4ac42`, QuakeSpasm
-`13f16f2`, Ironwail `3fa96fe` and this checkout's `src/` and `apps/room-server/` define
-it, as `file:line`, with a cvar's default and a builtin's number. A C function
-renamed here is found by the `@see` line that cites it, shown as `port`. "Not there"
-means no line has the name. Where lines have it but none is a definition it
-knows, it lists the first ones: it reads text, so a name built at run time or by
-a macro is only a mention.
-
-The references are the `quake-c-reference` skill's clones (`/tmp/idquake`,
-`/tmp/quakespasm`, `/tmp/ironwail`, else under `$TMPDIR`), cloned if missing. It
-reads only the pinned commits, whatever a clone has checked out, and fetches one
-a clone lacks. A reference it can't get is reported as unavailable, and the exit
-code is 1.
 
 ## `open(options)`
 

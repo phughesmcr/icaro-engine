@@ -64,8 +64,6 @@ Two marks go with them:
 GLQuake), **QW** (id's QuakeWorld), **QS** (QuakeSpasm), **IW** (Ironwail),
 **QSS** (Quakespasm-Spiked), **FTE** (FTEQW), **DP** (DarkPlaces), **KEX** (the
 2021 rerelease) or **Icaro**. It doesn't claim that the others lack it.
-`deno task ref <name>` finds a name in the pinned sources of id, QuakeSpasm and
-Ironwail, and in Icaro.
 
 ## How a page is laid out
 
@@ -86,4 +84,4 @@ A pull request that changes what a page says edits that page. Say each thing in
 one place. Write what is true now: git keeps the history, so a finished piece of
 work leaves no progress note, and a pull request's number belongs here only when
 the reader needs what is in it. Which file ports which C source is in each
-file's Origin line and `@see` tags (`deno task layers --origins`).
+file's Origin line and `@see` tags.

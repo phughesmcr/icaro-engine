@@ -1,6 +1,0 @@
-# Import edges that break the layer rule today, and Quake names in the code
-# of core and render code (tools/layer_graph.js).
-# Written by `deno task layers --update`; don't edit by hand.
-# tools/tests/layer_graph_test.js fails if one is added to or gone from
-# this list.
-# upward 0, target 0, across 0, names 0

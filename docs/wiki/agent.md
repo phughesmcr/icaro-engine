@@ -12,7 +12,6 @@ on 16 December 2026, because nothing used it.
   walk graph.
 - `apps/headless/host.ts`: the whole game under Deno, with no rendering.
 - `apps/headless/agent_mcp.ts`: the MCP server.
-- `tools/agent/`: a walk-graph builder.
 - `apps/headless/dev/` and `tools/dev/`: the developer tools.
 - Tests: `apps/headless/tests/`, `apps/web/tests/`, `tools/tests/`.
 
@@ -60,7 +59,6 @@ without one, a lockstep step throws.
 - Lockstep writes the cvars it pins directly, so QuakeC's `autocvar_` globals
   don't see the pinned values.
 - The observation carries no schema version.
-- `tools/agent/nav_build.js` isn't linted or run in CI.
 - `cmd` guesses how long to wait for a remote server's reply. (unchecked)
 - Content other than LibreQuake has been played over MCP for only a second.
   (unchecked)
