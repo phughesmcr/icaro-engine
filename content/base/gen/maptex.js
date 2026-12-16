@@ -1,16 +1,19 @@
 // Icaro's map textures (web-only tooling): the base maps' floor and wall grid,
-// and two tool textures only icaro.wad carries (texture_wad.js), the trigger
-// and qbsp's skip. All are 64x64 with Quake's four mip levels, drawn in
-// palette indices of Quake's palette in the console's look
-// (docs/base-content.md): the blue-grey ramp 32-47, with the brown-orange ramp
-// 80-95 for the grid and the trigger's stripes. Every mip level is drawn at its
-// own size, not averaged down from the first, so the grid's lines stay one
-// pixel wide at 8x8. Plain JavaScript with no Deno or Node API; only + - * /
-// and integer hashing (raster.js), so the pak's SHA-256 holds everywhere. None
-// of the indices is a fullbright one (224 and up), and the names start with
-// none of the characters the engine treats specially (`sky`, `*`, `{`, `+`).
+// and the rest of the set that only icaro.wad carries (texture_wad.js), for
+// maps made in an editor: more surfaces, liquids, a sky and the tool textures.
+// Each has Quake's four mip levels, drawn in palette indices of Quake's palette
+// in the console's look (docs/base-content.md): the blue-grey ramp 32-47 and
+// the brown-orange ramp 80-95 first, other ramps where a surface has to read
+// differently. Every mip level is drawn at its own size, not averaged down from
+// the first, so the grid's lines stay one pixel wide at 8x8. Plain JavaScript
+// with no Deno or Node API; only + - * / and integer hashing (raster.js), so
+// the pak's SHA-256 holds everywhere.
+//
+// Names that start with `*`, `sky` or `+` are the ones the engine and qbsp
+// treat specially, and indices from 224 up are fullbright: only the lava, the
+// teleporter, the light panel and the pressed button use those.
 
-import { Hash2, Image } from "./raster.js";
+import { Dither, Hash2, Image } from "./raster.js";
 
 export const MAPTEX_SIZE = 64;
 export const MAPTEX_MIPLEVELS = 4;
@@ -20,18 +23,6 @@ export const MAPTEX_FLOOR = "icaro_floor";
 
 /** The wall grid's name in the maps */
 export const MAPTEX_WALL = "icaro_wall";
-
-/**
- * The trigger texture's name: id's, so maps made for Quake's tools find it.
- * The base maps have no trigger brush, so only icaro.wad has it.
- */
-export const MAPTEX_TRIGGER = "trigger";
-
-/**
- * The skip texture's name: qbsp drops faces that have it, and ericw-tools'
- * qbsp warns when no WAD holds it. Only icaro.wad has it.
- */
-export const MAPTEX_SKIP = "skip";
 
 /** A light speckle: 1 for one pixel in six, else 0, from a hash of (x, y) */
 function speckle(x, y, seed) {
@@ -102,21 +93,212 @@ function stripesImage(size, colour) {
   return image;
 }
 
-/** The trigger at one size: orange-brown stripes */
-function triggerImage(size) {
-  return stripesImage(size, 87);
+/** A level from 0 to 1 as an index between from and to (either way), dithered */
+function shade(x, y, level, from, to) {
+  const steps = Math.abs(to - from);
+  const at = Math.min(Math.max(level, 0), 1) * steps;
+  const whole = Math.min(Math.floor(at), steps - 1);
+  const dir = to > from ? 1 : -1;
+  const lo = from + whole * dir;
+  return Dither(x, y, lo, lo + dir, Math.floor((at - whole) * 16));
 }
 
-/** Skip at one size: light blue-grey stripes */
-function skipImage(size) {
-  return stripesImage(size, 42);
+/**
+ * Smooth noise, 0 to 1, at pixel (x, y) of a square of size pixels, from a
+ * grid of cells x cells hashed values that wraps, so the square tiles
+ */
+function noise(x, y, size, cells, seed) {
+  const gx = x * cells / size;
+  const gy = y * cells / size;
+  const ix = Math.floor(gx);
+  const iy = Math.floor(gy);
+  const fx = gx - ix;
+  const fy = gy - iy;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const at = (cx, cy) => Hash2(cx % cells, cy % cells, seed) % 1024 / 1023;
+  const top = at(ix, iy) * (1 - sx) + at(ix + 1, iy) * sx;
+  const low = at(ix, iy + 1) * (1 - sx) + at(ix + 1, iy + 1) * sx;
+  return top * (1 - sy) + low * sy;
+}
+
+/** Two octaves of noise, 0 to 1 */
+function clouds(x, y, size, cells, seed) {
+  return noise(x, y, size, cells, seed) * 0.65 +
+    noise(x, y, size, cells * 2, seed + 1) * 0.35;
+}
+
+/** Bright, thin, wandering lines where clouds crosses its middle, 0 to 1 */
+function veins(x, y, size, cells, seed) {
+  return 1 - Math.min(Math.abs(clouds(x, y, size, cells, seed) - 0.5) * 5, 1);
+}
+
+/** A square image whose pixels pick(x, y) gives */
+function paint(size, pick) {
+  const image = new Image(size, size, 0);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) image.set(x, y, pick(x, y));
+  }
+  return image;
+}
+
+/** Water: dark blue under a net of lighter lines */
+function waterImage(size) {
+  return paint(size, (x, y) => {
+    const v = veins(x, y, size, 4, 31);
+    return v > 0.85 ? 41 : shade(x, y, v, 221, 216);
+  });
+}
+
+/** Slime: olive, in soft blobs with a paler scum on some */
+function slimeImage(size) {
+  return paint(size, (x, y) => {
+    const v = clouds(x, y, size, 5, 41);
+    return v > 0.74 ? 178 : shade(x, y, (v - 0.2) * 1.8, 51, 62);
+  });
+}
+
+/** Lava: dark crust with glowing cracks, all fullbright */
+function lavaImage(size) {
+  return paint(size, (x, y) => {
+    const v = veins(x, y, size, 4, 53);
+    return shade(x, y, v * v * 0.8 + noise(x, y, size, 8, 54) * 0.2, 225, 237);
+  });
+}
+
+/** Teleporter: a purple haze with pale blue sparks */
+function teleImage(size) {
+  return paint(size, (x, y) => {
+    if (Hash2(x, y, 61) % 90 === 0) return 245;
+    return shade(x, y, veins(x, y, size, 3, 62), 157, 147);
+  });
+}
+
+/**
+ * The sky: two squares side by side, as the engine scrolls them. On the left
+ * the near clouds, where index 0 is clear; on the right the far sky, a dark
+ * blue-grey with a few stars.
+ */
+function skyImage(size) {
+  const image = new Image(size * 2, size, 0);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const near = clouds(x, y, size, 4, 71) - 0.5;
+      if (near > 0) image.set(x, y, shade(x, y, near * 3, 35, 41));
+      const star = Hash2(x, y, 72) % 300 === 0;
+      const far = shade(x, y, clouds(x, y, size, 3, 73), 32, 36);
+      image.set(size + x, y, star ? 44 : far);
+    }
+  }
+  return image;
+}
+
+/**
+ * A box with a one pixel bevel, in 64ths of the image: light on its top and
+ * left, dark on its bottom and right. Swap the two for a sunken one.
+ */
+function box(image, left, top, right, bottom, face, light, dark) {
+  const [x0, y0, x1, y1] = [left, top, right, bottom].map((n) =>
+    Math.floor(n * image.width / 64)
+  );
+  if (x1 - x0 < 3) { // no room for a bevel, in the smallest mips
+    image.rect(x0, y0, x1, y1, face);
+    return;
+  }
+  image.rect(x0, y0, x1, y1, dark);
+  image.rect(x0, y0, x1 - 1, y1 - 1, light);
+  image.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, face);
+}
+
+/** The second wall: brown bricks, each course set half a brick along */
+function wall2Image(size) {
+  const course = size / 4;
+  const brick = size / 2;
+  return paint(size, (x, y) => {
+    const row = Math.floor(y / course);
+    const along = (x + (row % 2) * (brick / 2)) % size;
+    const lx = along % brick;
+    const ly = y % course;
+    if (lx === 0 || ly === 0) return 113; // the mortar
+    if (size >= 32 && (lx === 1 || ly === 1)) return 118; // the lit edge
+    const tone = Hash2(Math.floor(along / brick), row, 81) % 2;
+    return 115 + tone + speckle(x, y, 82);
+  });
+}
+
+/** The second floor: small brown tiles in two shades, like a chessboard */
+function floor2Image(size) {
+  const tile = size / 4;
+  return paint(size, (x, y) => {
+    if (x % tile === 0 || y % tile === 0) return 113;
+    const odd = (Math.floor(x / tile) + Math.floor(y / tile)) % 2;
+    return (odd === 1 ? 118 : 115) + speckle(x, y, 83);
+  });
+}
+
+/** Grey metal for lifts and trims: a streaked plate with a rivet per corner */
+function metalImage(size) {
+  const image = new Image(size, size, 5);
+  box(image, 0, 0, 64, 64, 5, 8, 2);
+  for (let y = 1; y < size - 1; y++) {
+    for (let x = 1; x < size - 1; x++) {
+      image.set(x, y, 5 + Hash2(x >> 3, y, 91) % 2);
+    }
+  }
+  if (size >= 32) {
+    for (const x of [6, 54]) {
+      for (const y of [6, 54]) box(image, x, y, x + 4, y + 4, 9, 11, 2);
+    }
+  }
+  return image;
+}
+
+/** A door: a light blue-grey slab, two sunken panels, an orange band between */
+function doorImage(size) {
+  const image = new Image(size, size, 39);
+  box(image, 0, 0, 64, 64, 39, 43, 33);
+  box(image, 8, 6, 56, 24, 36, 33, 42);
+  box(image, 8, 40, 56, 58, 36, 33, 42);
+  for (let y = size * 28 / 64; y < size * 36 / 64; y++) {
+    for (let x = 1; x < size - 1; x++) {
+      image.set(x, y, (x + y) % (size / 4) < size / 8 ? 93 : 33);
+    }
+  }
+  return image;
+}
+
+/** A button: an orange square raised from a metal plate */
+function buttonImage(size) {
+  const image = new Image(size, size, 5);
+  box(image, 0, 0, 64, 64, 5, 8, 2);
+  box(image, 14, 14, 50, 50, 93, 95, 85);
+  return image;
+}
+
+/** The same button pressed: sunken, and lit pale blue */
+function buttonPressedImage(size) {
+  const image = new Image(size, size, 5);
+  box(image, 0, 0, 64, 64, 5, 8, 2);
+  box(image, 14, 14, 50, 50, 244, 2, 8);
+  return image;
+}
+
+/** A light panel: two pale tubes that glow in the dark, in a blue-grey frame */
+function lightImage(size) {
+  const image = new Image(size, size, 37);
+  box(image, 0, 0, 64, 64, 37, 41, 33);
+  for (const top of [8, 36]) {
+    box(image, 8, top, 56, top + 20, 245, 244, 244);
+    if (size >= 32) box(image, 12, top + 6, 52, top + 14, 254, 246, 246);
+  }
+  return image;
 }
 
 /** The pixels of one texture: its four mip levels, one after the other */
-function build(name, draw) {
+function build(name, draw, height = MAPTEX_SIZE) {
   const mips = [];
   for (let level = 0; level < MAPTEX_MIPLEVELS; level++) {
-    mips.push(draw(MAPTEX_SIZE >> level));
+    mips.push(draw(height >> level));
   }
   const pixels = new Uint8Array(
     mips.reduce((n, image) => n + image.data.length, 0),
@@ -128,8 +310,8 @@ function build(name, draw) {
   }
   return {
     name: name,
-    width: MAPTEX_SIZE,
-    height: MAPTEX_SIZE,
+    width: mips[0].width,
+    height: mips[0].height,
     flags: 0,
     pixels: pixels,
     mips: mips,
@@ -146,12 +328,31 @@ export function Maptex_Wall() {
   return build(MAPTEX_WALL, wallImage);
 }
 
-/** The trigger texture, in the same shape */
-export function Maptex_Trigger() {
-  return build(MAPTEX_TRIGGER, triggerImage);
-}
-
-/** The skip texture, in the same shape */
-export function Maptex_Skip() {
-  return build(MAPTEX_SKIP, skipImage);
+/**
+ * Every texture, in the same shape. The liquids are 64x64 because the engine
+ * repeats them every 64 units whatever their size. The tool textures have id's
+ * names, so maps made for Quake's tools find them: qbsp drops the faces that
+ * have skip or clip, and the game hides a trigger.
+ */
+export function Maptex_All() {
+  return [
+    Maptex_Floor(),
+    build("icaro_floor2", floor2Image),
+    Maptex_Wall(),
+    build("icaro_wall2", wall2Image),
+    build("icaro_metal", metalImage),
+    build("icaro_door", doorImage),
+    build("icaro_light", lightImage),
+    // a button's two looks: the engine shows +a while its frame is 1
+    build("+0icaro_button", buttonImage, 32),
+    build("+aicaro_button", buttonPressedImage, 32),
+    build("*water", waterImage),
+    build("*slime", slimeImage),
+    build("*lava", lavaImage),
+    build("*tele", teleImage),
+    build("sky_icaro", skyImage, 128),
+    build("trigger", (size) => stripesImage(size, 87)), // orange-brown
+    build("skip", (size) => stripesImage(size, 42)), // light blue-grey
+    build("clip", (size) => stripesImage(size, 74)), // red
+  ];
 }

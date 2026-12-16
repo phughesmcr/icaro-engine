@@ -347,11 +347,13 @@ Deno.test("wad: Wad_Write round-trips through src/fs/wad.ts", () => {
     { name: "alpha", type: 68, data: new Uint8Array([9, 8, 7, 6, 5]) },
     { name: "a_16char_name_x", type: 66, data: new Uint8Array(0) },
     { name: "mid_1", type: 64, data: new Uint8Array(8).fill(7) },
+    { name: "*water", type: 68, data: new Uint8Array(4).fill(6) },
+    { name: "+0button", type: 68, data: new Uint8Array(4).fill(5) },
   ];
   const wad = Wad_Write(lumps);
   assertEqual(
     entryNames(wad).join(),
-    "a_16char_name_x,alpha,mid_1,zeta",
+    "*water,+0button,a_16char_name_x,alpha,mid_1,zeta",
     "sorted",
   );
 
@@ -412,7 +414,8 @@ Deno.test("wad: the padding is zero, the order of input does not matter", () => 
 
 Deno.test("wad: bad names, types and duplicates are refused", () => {
   const lump = (name, type = 66) => ({ name, type, data: new Uint8Array(1) });
-  for (const bad of ["", "Upper", "has space", "a-b", "x".repeat(16), "café"]) {
+  const bads = ["", "Upper", "has space", "a-b", "a*", "x".repeat(16), "café"];
+  for (const bad of bads) {
     throws(() => Wad_Write([lump(bad)]), /bad lump name/, JSON.stringify(bad));
   }
   assertEqual(

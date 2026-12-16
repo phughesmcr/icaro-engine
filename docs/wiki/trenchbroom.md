@@ -58,6 +58,29 @@ and items, which the base has none of (what else differs:
   `info_teleport_destination`. Keep that clear of walls by a player's size, 32
   units wide and 56 high.
 
+## Textures
+
+`icaro.wad` has Icaro's own, drawn by `content/base/gen/maptex.js`:
+
+| Texture | For |
+| --- | --- |
+| `icaro_floor`, `icaro_wall` | the blue look of the base's own rooms |
+| `icaro_floor2`, `icaro_wall2` | brown tiles and bricks |
+| `icaro_metal` | lifts, trims and frames |
+| `icaro_door` | doors; it repeats every 64 units |
+| `+0icaro_button` | buttons, 32 units square. The game shows `+aicaro_button` while one is pressed |
+| `icaro_light` | a panel that glows in the dark. It lights nothing around it, so put a `light` in front |
+| `*water`, `*slime`, `*lava` | pools: give the whole brush the texture. The map's `wateralpha`, `slimealpha` and `lavaalpha` make them see-through |
+| `*tele` | the surface of a teleporter, on a thin brush inside the `trigger_teleport`; `telealpha` |
+| `sky_icaro` | night clouds. `_sunlight` shines from its brushes |
+| `trigger` | triggers; not drawn |
+| `clip` | a wall that only players and other moving things meet; not drawn |
+| `skip` | sides of a brush that shouldn't be drawn |
+
+- Slime and lava don't hurt: the base has no damage, and nobody drowns. A player
+  swims in them as in water.
+- A sky must be 256x128, and a liquid repeats every 64 units whatever its size.
+
 ## Your own textures and entities
 
 - Textures: add your WAD to the map after `icaro.wad`. `qbsp` copies what the map

@@ -9,18 +9,10 @@ import {
 } from "../../../tests/support/assert.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import {
-  MAPTEX_FLOOR,
-  MAPTEX_MIPLEVELS,
-  MAPTEX_SIZE,
-  MAPTEX_SKIP,
-  MAPTEX_TRIGGER,
-  MAPTEX_WALL,
-} from "../gen/maptex.js";
+import { Maptex_All, MAPTEX_MIPLEVELS } from "../gen/maptex.js";
 import {
   TEXTURE_WAD_PATH,
   TextureWad_Build,
-  TextureWad_Textures,
   TextureWad_Write,
 } from "../gen/texture_wad.js";
 import { WAD_TYP_MIPTEX } from "../../../tools/formats/wad.js";
@@ -62,17 +54,35 @@ Deno.test("texture wad: the same bytes on every build", () => {
   assert(a.every((v, i) => v === b[i]), "bytes");
 });
 
-Deno.test("texture wad: holds the floor, wall, trigger and skip", () => {
-  const names = readWad(TextureWad_Build()).map((l) => l.name).sort();
+Deno.test("texture wad: holds the surfaces, liquids, sky and tool textures", () => {
+  const names = readWad(TextureWad_Build()).map((l) => l.name);
   assertEqual(
-    names.join(),
-    [MAPTEX_FLOOR, MAPTEX_WALL, MAPTEX_TRIGGER, MAPTEX_SKIP].sort().join(),
+    names.join(" "),
+    "*lava *slime *tele *water +0icaro_button +aicaro_button clip " +
+      "icaro_door icaro_floor icaro_floor2 icaro_light icaro_metal " +
+      "icaro_wall icaro_wall2 skip sky_icaro trigger",
     "lumps",
   );
 });
 
+Deno.test("texture wad: the editor's tool tags name textures it holds", () => {
+  const config = JSON.parse(readFileSync(
+    ROOT + "content/trenchbroom/Icaro/GameConfig.cfg",
+    "utf8",
+  ));
+  const names = Maptex_All().map((t) => t.name);
+  const tags = config.tags.brushface.map((t) => t.pattern);
+  assertEqual(tags.sort().join(), "clip,skip", "face tags");
+  const brush = config.tags.brush.filter((t) => t.material !== undefined);
+  for (const name of [...tags, ...brush.map((t) => t.material)]) {
+    assert(names.includes(name), name + " is in icaro.wad");
+  }
+});
+
 Deno.test("texture wad: each lump is a miptex with its four mips", () => {
-  const textures = new Map(TextureWad_Textures().map((t) => [t.name, t]));
+  // the world treats 224 and up as fullbright
+  const glows = ["*lava", "*tele", "+aicaro_button", "icaro_light"];
+  const textures = new Map(Maptex_All().map((t) => [t.name, t]));
   for (const lump of readWad(TextureWad_Build())) {
     const tex = textures.get(lump.name);
     assert(tex !== undefined, lump.name + " is a map texture");
@@ -84,8 +94,12 @@ Deno.test("texture wad: each lump is a miptex with its four mips", () => {
       name += String.fromCharCode(d[j]);
     }
     assertEqual(name, lump.name, "miptex name");
-    assertEqual(view.getInt32(16, true), MAPTEX_SIZE, lump.name + " width");
-    assertEqual(view.getInt32(20, true), MAPTEX_SIZE, lump.name + " height");
+    // the engine reads a sky as two 128x128 layers; qbsp wants multiples of 16
+    const sky = name.startsWith("sky");
+    const height = sky ? 128 : name.startsWith("+") ? 32 : 64;
+    const width = sky ? 256 : height;
+    assertEqual(view.getInt32(16, true), width, lump.name + " width");
+    assertEqual(view.getInt32(20, true), height, lump.name + " height");
     let ofs = 40;
     for (let level = 0; level < MAPTEX_MIPLEVELS; level++) {
       assertEqual(
@@ -93,15 +107,30 @@ Deno.test("texture wad: each lump is a miptex with its four mips", () => {
         ofs,
         lump.name + " mip " + level + " offset",
       );
-      ofs += (MAPTEX_SIZE >> level) * (MAPTEX_SIZE >> level);
+      ofs += (width >> level) * (height >> level);
     }
     assertEqual(d.length, ofs, lump.name + " size");
     for (let i = 40; i < d.length; i++) {
-      // the 2D drawer and the world treat 224 and up as fullbright
-      assert(d[i] < 224, lump.name + " pixel " + i + " is not fullbright");
       assertEqual(d[i], tex.pixels[i - 40], lump.name + " pixel " + i);
     }
+    assertEqual(
+      tex.pixels.some((c) => c >= 224),
+      glows.includes(name),
+      lump.name + " has fullbright pixels",
+    );
   }
+});
+
+Deno.test("texture wad: the sky's near layer has clear and cloudy parts, its far layer no hole", () => {
+  const sky = Maptex_All().find((t) => t.name === "sky_icaro").mips[0];
+  let clear = 0;
+  for (let y = 0; y < 128; y++) {
+    for (let x = 0; x < 128; x++) {
+      if (sky.get(x, y) === 0) clear++;
+      assert(sky.get(128 + x, y) !== 0, "far layer at " + x + "," + y);
+    }
+  }
+  assert(clear > 2000 && clear < 14000, clear + " clear pixels");
 });
 
 Deno.test("texture wad: written to a file, never into the repository", () => {

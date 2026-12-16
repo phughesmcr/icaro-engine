@@ -5,7 +5,7 @@
 // (x4), conback (x3), the console pics (pics.png), the menu, screen and
 // intermission pics (menus.png), the status bars, numbers, icons and faces
 // (hud-*.png, faces.png), the six help pages (help0.png-help5.png, x2), the
-// maps' two textures with their mips (maptex.png, x3) and a top-down sketch of
+// map textures with their mips (maptex.png, x3) and a top-down sketch of
 // each map (map-<name>.png, one pixel to two units, north up), and the player
 // model's skin (player-skin.png, x4) and its two frames seen from the front,
 // the side and the back (player-views.png, x3).
@@ -19,7 +19,7 @@ import { Gfx_Build } from "./gfx.js";
 import { WAD_TYP_QPIC } from "../../../tools/formats/wad.js";
 import { Png_Encode, Png_Expand } from "../../../tools/formats/png.js";
 import { BASE_MAP_NAMES, Map_Describe } from "./map.js";
-import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
+import { Maptex_All } from "./maptex.js";
 import { Mdl_Parse, Mdl_Render } from "./mdlview.js";
 import { PlayerMdl_Build } from "./player_mdl.js";
 import { Room_Sketch } from "./room.js";
@@ -179,14 +179,14 @@ export function Render_Sounds(sources) {
 }
 
 /**
- * The maps' textures (every mip, floor then wall, in maptex.png) and a
- * top-down sketch of each room (map-<name>.png), as { "<file>.png": bytes }.
+ * The map textures (every mip, in maptex.png) and a top-down sketch of each
+ * room (map-<name>.png), as { "<file>.png": bytes }.
  */
 export async function Render_Maps(sources) {
   const palette = sources.get("gfx/palette.lmp");
   const out = {};
   const mips = [];
-  for (const tex of [Maptex_Floor(), Maptex_Wall()]) {
+  for (const tex of Maptex_All()) {
     for (const m of tex.mips) mips.push(m);
   }
   out["maptex.png"] = await sheet(mips, 3, 800, palette);

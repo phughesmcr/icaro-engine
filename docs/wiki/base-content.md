@@ -46,6 +46,7 @@ nobody needs a compiler to build or test. After changing the QuakeC, run
 | A HUD drawn by client QuakeC, along the top of the screen | done | health, the list of players, and titles for the end of a level; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
 | Two rooms, `start` and `next` | done | flat boxes, joined by a level change |
 | Doors, buttons, lifts, triggers and teleporters for maps made for the base | done | Quake's names and keys, and how they differ: [README](../../content/base/qc/README.md#the-map-entities). Not tried with two players in a browser (unchecked) |
+| Textures for maps made for the base: two looks, door, button, metal, light panel, liquids, a sky and tool textures | done | in `icaro.wad` (`deno task wad`), not in the paks ([trenchbroom](trenchbroom.md#textures)). Slime and lava don't hurt |
 | What a first visit plays, also offline | done | |
 | The engine pak, under every game | done | |
 | The tests that don't need Quake's gameplay run on it | done | the others need LibreQuake |
