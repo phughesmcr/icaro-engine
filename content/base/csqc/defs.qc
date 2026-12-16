@@ -20,6 +20,9 @@ vector screen_safe_min, screen_safe_max;   // inside: clear of notch and corners
 vector screen_touch_min, screen_touch_max; // the touch buttons along the top
 float screen_message_top; // we set it: the engine's messages start below this
 
+// The engine keeps a global called autocvar_<name> equal to that setting.
+float autocvar_viewsize;
+
 void end_sys_globals;
 void end_sys_fields;
 
@@ -34,7 +37,6 @@ float PICFLAG_WAD = 1;
 
 // The builtins, by the engine's numbers (src/client/csqc/program.ts).
 float(float f) floor = #37;
-float(string name) cvar = #45;
 float(string s) stof = #81;
 float(float a, float b) min = #94;
 float(float a, float b) max = #95;

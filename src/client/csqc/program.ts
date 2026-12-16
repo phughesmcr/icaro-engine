@@ -2471,6 +2471,8 @@ function csqcSetFrame(): void {
   csqcSetGlobal(csqc.cltime, hostTiming.realtime);
   csqcSetGlobal(csqc.clframetime, hostTiming.hostFrametime);
   csqcSetGlobal(csqc.player_localentnum, cl.viewentity);
+  // Deviation: for every call, not only UpdateView's and the intermission's, so
+  // that CSQC_DrawHud sees a cutscene and no old value
   csqcSetGlobal(csqc.intermission, cl.intermission);
   csqcSetGlobal(csqc.intermission_time, cl.completedTime);
   csqcSetCommandFrames();

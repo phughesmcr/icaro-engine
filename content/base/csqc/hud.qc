@@ -146,7 +146,7 @@ void(vector virtsize, float showscores) CSQC_DrawHud =
 {
 	local float bottom;
 
-	if (intermission || cvar("viewsize") >= 120) // the player hid the HUD
+	if (intermission || autocvar_viewsize >= 120) // the player hid the HUD
 		return;
 	HUD_Layout(virtsize, 88);
 	HUD_Health();

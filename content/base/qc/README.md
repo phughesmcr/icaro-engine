@@ -8,7 +8,7 @@ the system globals and fields, because the engine reads them by offset
 (`src/vm/progdefs.ts`, header CRC 5927).
 
 The client's program, the HUD, is in `../csqc/` and is compiled, committed and
-checked in the same way, as `csprogs.dat` and `csprogs.sha256`;
+checked in the same way, as `csprogs.dat` and `csprogs.sha256`, by the same compiler;
 `docs/wiki/quakec.md` ("Making a HUD") says how to write one.
 
 | File           | What it holds                                                                                      |
