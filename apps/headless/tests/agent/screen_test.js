@@ -6,11 +6,17 @@
 import { assert } from "../../../../tests/support/assert.ts";
 import { mcp_session } from "../../../../tests/support/agent_mcp_client.ts";
 import {
+  agentAttach,
   agentScreenRGBA,
   agentScreenshot,
+  agentStep,
+  agentViewBuffers,
   SCREEN_MAX,
   SCREEN_MIN,
 } from "../../agent/api.ts";
+import { clState } from "../../../../src/client/client_state.ts";
+import { scrState } from "../../../../src/ui/screen_state.ts";
+import { rRefdef } from "../../../../src/render/frontend/refdef.ts";
 import { d2dPassSkipped } from "../../../../src/ui/draw2d.ts";
 import { GD_MAPS } from "../../../../src/platform/deno/game_data.ts";
 
@@ -142,5 +148,96 @@ Deno.test({
     assert(text.includes("screen_rgba"), text);
     const bad = await session.raw("screenshot", { width: 1 });
     assert(bad.isError === true, "width 1 accepted");
+  },
+});
+
+// A renderer that only counts: the headless host has none. A view whose
+// beginView returns 0 draws no further, but its frame still ends
+function counting_renderer(count) {
+  const sink = new Proxy({}, { get: () => () => {} });
+  return {
+    session: sink,
+    feedback: {
+      rOrigin: new Float32Array(3),
+      vpn: new Float32Array(3),
+      vright: new Float32Array(3),
+      vup: new Float32Array(3),
+      rFrameCount: 0,
+      gpuStatus: 0,
+    },
+    beginView: () => 0,
+    renderView: () => {},
+    endFrame: () => count.frames++,
+    draw2D: () => {},
+    readViewBuffers: (width, height) => {
+      count.reads.push([width, height]);
+      // not ready the first time, as during a level's warm-up
+      return count.reads.length === 1 ?
+        null :
+        Promise.resolve({ width, height });
+    },
+  };
+}
+
+Deno.test({
+  name: "agent screen: a step with render false draws nothing",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await (await mcp_session()).raw("start", {
+      map: GD_MAPS.level,
+      skill: 1,
+      seed: 1,
+    });
+    const count = { frames: 0, reads: [] };
+    clState.clRenderer = counting_renderer(count);
+    try {
+      await agentStep({}, 4);
+      assert(count.frames === 4, "drawn tics: " + count.frames);
+      await agentStep({}, 4, { render: false });
+      assert(count.frames === 4, "skipped tics drew: " + count.frames);
+      assert(scrState.scrSkipdraw === false, "left skipping");
+      await agentStep({}, 2);
+      assert(count.frames === 6, "drawing again: " + count.frames);
+
+      agentAttach("realtime");
+      let error = "";
+      await agentStep({}, 1, { render: false }).catch((e) => error = e.message);
+      assert(/needs lockstep/.test(error), "realtime: " + error);
+    } finally {
+      agentAttach("lockstep");
+      clState.clRenderer = null;
+    }
+  },
+});
+
+Deno.test({
+  name: "agent screen: view buffers draw, then read at the size asked",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await (await mcp_session()).raw("start", {
+      map: GD_MAPS.level,
+      skill: 1,
+      seed: 1,
+    });
+    let error = "";
+    await agentViewBuffers().catch((e) => error = e.message);
+    assert(/browser's renderer/.test(error), "headless: " + error);
+
+    const count = { frames: 0, reads: [] };
+    const { width, height } = rRefdef.vrect;
+    clState.clRenderer = counting_renderer(count);
+    try {
+      rRefdef.vrect.width = 640;
+      rRefdef.vrect.height = 480;
+      const b = await agentViewBuffers();
+      assert(b.width === 84 && b.height === 63, "aspect: " + b.height);
+      assert(count.reads.length === 2 && count.frames === 2, "retried");
+      await agentViewBuffers(1, 1e6);
+      assert(count.reads.at(-1).join() === "16,1920", "clamped");
+    } finally {
+      rRefdef.vrect.width = width;
+      rRefdef.vrect.height = height;
+      clState.clRenderer = null;
+    }
   },
 });
