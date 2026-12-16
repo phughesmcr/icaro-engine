@@ -1,131 +1,97 @@
 # Performance
 
-What has been measured, and the performance work still open. The older
-reports named below are [deleted](../README.md#deleted-documents); netplay's numbers are not here.
+What has been measured, and the performance work still open. Netplay's numbers
+are on [netplay](netplay.md), and device trials on [mobile](mobile.md).
+
+Quake measured itself with `timedemo`, which plays a demo as fast as it can and
+prints the frame rate, and Icaro has it too. A browser adds costs that Quake's C
+didn't have: the download before the first frame, a garbage collector that can
+pause a frame, shaders compiled while playing, and a phone that slows down as it
+warms up. So Icaro also measures load time, memory and the slowest frames.
 
 ## In the code
 
-- `tools/bench/`: benchmarks with checksums (`deno task bench-ab`).
+- `tools/bench/`: benchmarks of the engine's parts under Deno. Each prints a
+  checksum, so a change that makes something faster by breaking it shows.
+  `deno task bench-ab` runs one alternately on a commit and the working tree.
 - `tools/browser/perf.js`: frame time, memory and load in a browser or on a
   phone (`deno task perf`).
 - `src/render/dynamic_resolution.ts` (its controller is `src/util/dynres.ts`),
-  `gpu_time.ts`, `warmup.ts`,
-  `world_batch.ts`;
-  `src/platform/perf_marks.ts`.
+  `gpu_time.ts`, `warmup.ts` and `world_batch.ts`; `src/platform/perf_marks.ts`.
+
+In the game, `scr_showfps` shows the frame rate and `r_gputime` the GPU's time.
 
 ## Measurements
 
-| Date | What | Headline | Report |
-| --- | --- | --- | --- |
-| 2026-12-02 | Baseline before Phase 6, 4x CPU throttle | median frame 2.0-6.7 ms WebGPU, 2.2-9.2 ms WebGL2 | baseline |
-| 2026-12-02 | Production bundle | 597 KB gzip before the first frame; 25 KB for the launcher | bundle |
-| 2026-12-03 | World batches, step 6.7 | about 1 ms (WebGPU) and 1.9 ms (WebGL2) saved by merging runs | world batches |
-| 2026-12-03 | Galaxy S25 Ultra | holds 60 and 120 Hz; JS heap 66 MB and load 2.4-2.6 s on `lq_e1m1` | device |
-| 2026-12-03 | Same phone, 5 minutes of combat | thermal status "light" after 3 minutes; engine frame 1.9 to 2.9 ms | device |
-| 2026-12-03 | Memory, 4x throttle | JS heap 66.5 MB (WebGPU), under the 70 MB estimate | memory and load |
-| 2026-12-12 | Read-only audit of `src/` | brush models and small paks stay resident on both threads; water, underwater faces and lightmap uploads dominate the frame | audit |
-| 2026-12-13 | QuakeC field layout spike | a flat row-major buffer beats per-edict buffers on field loads and stores | [below](#quakec-field-layout) |
-| 2026-12-14 | QuakeC interpreter indexing the block (stage 7 PR 3), Deno | slower than the per-edict views (fields +11.8%, math +6.3% in `qcvm_bench`), and no faster even without bounds checks; shelved | stage 7 ([deleted](../README.md#deleted-documents)) |
-| 2026-12-14 | Single-player server in thread against the Worker (stage 4 PR 1), desktop and Galaxy S25 Ultra | the Worker meets decision 14's bar at 60 Hz: one frame more latency (p95 36-38 against 19-22 ms), same frame time; about 70 MB more memory on `lq_e1m1` (Worker heap 29 MB plus 50 MB buffers); its close autosave never lands | realms |
-| 2026-12-15 | QuakeC's `find` scanning the word block (`src/vm/edict_find.ts`), Deno, no player, every monster thinking each tick, shared machine | server physics, 300 ticks: Arcane Dimensions' `ad_sepulcher` (4075 edicts) 741 to 456 ms, `ad_tears` (3478) 167 to 127 ms; LibreQuake's maps no slower | stage 7 ([deleted](../README.md#deleted-documents)) |
+Each was true on its date and hasn't been repeated. LibreQuake's `lq_e1m1`
+unless the row says otherwise.
 
-## QuakeC field layout
+| Date | What | Result |
+| --- | --- | --- |
+| 2026-12-02 | Desktop, CPU slowed 4 times | median frame 2.0-6.7 ms on WebGPU, 2.2-9.2 ms on WebGL2 |
+| 2026-12-02 | Download before the first frame | 597 KB gzip; 25 KB for the launcher |
+| 2026-12-03 | Galaxy S25 Ultra | holds 60 and 120 Hz; 66 MB of JavaScript heap; loads in 2.4-2.6 s |
+| 2026-12-03 | The same phone, 5 minutes of combat | "light" heat after 3 minutes; the engine's part of a frame rose from 1.9 to 2.9 ms |
+| 2026-12-14 | The server in a Worker against on the page, desktop and S25 Ultra | one frame more latency (p95 36-38 ms against 19-22), the same frame time, about 70 MB more memory |
+| 2026-12-15 | iPhone 11, Safari | holds 60 Hz on both renderers |
+| 2026-12-15 | QuakeC's `find` over one block of memory, Arcane Dimensions' `ad_sepulcher` (4075 entities), 300 server tics | 741 ms before, 456 ms after |
+| 2026-12-16 | The base's HUD in client QuakeC, with a list of 8 players, Chromium on a Mac | 12.5 µs a frame and 5.8 KB allocated, or 88 µs with the CPU slowed 6 times. The list shows only while scores are held; health alone takes 1.7 µs and 292 bytes. In an earlier run the TypeScript HUD took 1.7 µs with the list and 0.3 µs without |
 
-Measured with a one-off script, 13 December 2026: Apple M4 Pro, Deno 2.9.9,
-LibreQuake's `progs.dat` (198 field words). Entity storage is to be one flat
-row-major buffer (`edict * entityfields + ofs`); this checks that choice. The
-layouts are today's buffer per edict, row-major, field-major, per-field columns
-found through offset tables, and "direct" columns, one array per word
-(`cols[ofs][edict]`).
+### How entities are stored
 
-Nanoseconds per op, median of 7 sweeps in one of three launches. "Run N" is N
-ops in a row on one edict. The mix is eight field ops in the proportions of the
-statements in `progs.dat`. Clear is nanoseconds per entity.
+QuakeC's entities live in one flat block a map, a row of words for each entity.
+A spike on 13 December 2026 (Apple M4 Pro, Deno) compared that with a buffer an
+entity, which Icaro had, and with a column a field:
 
-| edicts | op | per-edict | row | field | columns | direct |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 675 | scalar load, run 8 | 1.93 | 0.87 | 0.88 | 1.62 | 1.09 |
-| 675 | scalar store, run 8 | 1.95 | 0.99 | 1.03 | 1.56 | 1.23 |
-| 675 | vector load, run 8 | 2.54 | 1.44 | 1.44 | 1.81 | 2.46 |
-| 675 | vector store, run 8 | 2.20 | 1.55 | 1.48 | 1.66 | 2.60 |
-| 675 | mix, random | 2.80 | 1.80 | 1.59 | 2.07 | 1.77 |
-| 675 | mix, run 8 | 4.22 | 1.88 | 1.63 | 2.12 | 1.79 |
-| 675 | mix, run 16 | 4.27 | 0.98 | 1.72 | 2.08 | 1.78 |
-| 675 | clear one entity | 28 | 24 | 125 | 396 | 417 |
-| 8000 | scalar load, run 8 | 2.67 | 0.94 | 1.01 | 1.88 | 1.28 |
-| 8000 | scalar store, run 8 | 2.47 | 0.97 | 1.07 | 1.71 | 1.36 |
-| 8000 | vector load, run 8 | 3.67 | 1.54 | 1.72 | 1.92 | 3.00 |
-| 8000 | vector store, run 8 | 2.87 | 1.53 | 1.86 | 1.85 | 8.65 |
-| 8000 | mix, random | 4.43 | 1.95 | 1.98 | 2.11 | 1.95 |
-| 8000 | mix, run 8 | 5.06 | 1.95 | 2.00 | 2.06 | 2.01 |
-| 8000 | mix, run 16 | 5.13 | 1.57 | 1.95 | 2.02 | 2.66 |
-| 8000 | clear one entity | 36 | 25 | 152 | 660 | 806 |
+- The flat block was at least 0.6 ns faster on every field read and write than a
+  buffer an entity.
+- It tied with columns on mixed access, and was 5 to 30 times faster at clearing
+  an entity (25 ns against 125 to 806).
 
-A gap under 0.3 ns is read as a tie.
+The interpreter itself still reads each entity through its own view. Having it
+index the block was slower (field access by 12%, maths by 6%), so that was
+dropped.
 
-**Verdict on flat row-major:** the data supports it over per-edict buffers;
-supports it over columns and field-major on the clear and on 3-word stores at
-8000 edicts; and on the mix in runs of 8 or fewer it is a tie with both, except
-that field-major is lower at 675.
+## In flight and planned
 
-- Against per-edict buffers it is 0.6 ns or more faster on every field load and
-  store in all three launches.
-- Against columns it is also 0.5 to 1 ns faster on scalar ops. The table lookup
-  is most of that gap on loads and about half on stores: direct columns are 0.15
-  to 0.55 ns behind row-major.
-- Against field-major, scalar ops tie.
-- On the mix at 8000 edicts, random and in runs of 4 or 8, the four flat and
-  column layouts tie. At 675, field-major's median is 0.1 to 0.5 ns under
-  row-major's.
-- In long runs row-major's mix falls to about 1 ns and no other flat or column
-  layout's does: by 16 ops per edict at 675, by 24 at 8000, on three random
-  plans. The cause was not identified.
+Known ways to save, which nobody has scheduled:
 
-Not measured: how long QuakeC's runs on one edict are, the ops it actually
-executes, the interpreter's dispatch between them (the spike's ops are
-independent, so the CPU can overlap their cache misses), and any other machine.
+- load the agent API, the network code and touch controls only when needed. Together they were about 48 KB gzip on 2 December 2026.
+- make the heap smaller. The world model's typed-array views take about 11 MB,
+  and the textures' CPU copies 19 MB more. Those copies are read again after a
+  lost GPU context and by `gl_picmip`.
+- record the launcher's first paint and the game's first frame in
+  `deno task perf`, which records only the engine's load.
+
+Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 
 ## Open issues
 
-- No low-end device has been measured ([mobile](mobile.md)). (unchecked)
-- GPU memory, native memory on a phone and battery drain are unmeasured.
+- No low-end device has been measured, nor what the server Worker's second copy
+  of the engine costs one in memory. (unchecked)
+- GPU memory, a phone's native memory and battery drain are unmeasured.
   (unchecked)
-- The memory cost of the server Worker's second copy of the engine on a low-end
-  phone is unmeasured. (unchecked)
-- From the 12 December audit: a map change
-  leaves the previous brush model in `known[]`; the worker keeps texture
-  pixels, a draw BSP and any pak of 64 MiB or less; WebGPU re-uploads a whole
-  lightmap block when a dynamic light moves; each server trace allocates;
-  each client datagram rebuilds the weapon-model string; underwater faces of
-  one texture draw with frustum culling off; startup fetches each pak again
-  on the worker and loads them one after another.
-- `demo3`'s map failed to load in one `timedemo` attempt (#326), cause unknown.
+- Found by reading the code on 12 December 2026:
+  - the Worker keeps texture pixels and a drawable copy of the map that it
+    doesn't use, and any pak of 64 MB or less;
+  - startup fetches each pak again in the Worker, one after another;
+  - a map change leaves the last map's model in the model cache;
+  - WebGPU uploads a whole lightmap block when a light moves over part of it;
+  - many traces on the server allocate, and each client's datagram looks up its
+    weapon's model by name;
+  - underwater surfaces are drawn even when they are out of view.
+- Water is drawn with one batch a texture, and lit water one a lightmap block
+  too. The world's walls need fewer.
+- `demo3`'s map once failed to load in a `timedemo`, and the cause is unknown.
   (unchecked)
-- Water draws weren't cut as the world's were: there is a batch per texture,
-  and lit water has one per lightmap block too.
-- The world's texture arrays haven't been checked pixel for pixel with a mirror
-  or a separate `.lit` file. (unchecked)
-
-## Projects
-
-| Project | Status | Notes |
-| --- | --- | --- |
-| Rendering performance and more | in progress | second in the old plan order (`docs/vision.md`, deleted 2026-12-12) |
-| Load the agent API, transports and touch controls lazily | missing | about 48 KB gzip (2026-12-02); `chase.ts` is also imported both ways |
-| Smaller heap: the world model's typed-array views | missing | about 11 MB (2026-12-03); `clearAll` leaves them in `known[]` |
-| Drop textures' CPU copies after upload | missing | 19 MB native RGBA atlas, plus the 8-bit mip chain; context loss and `gl_picmip` need the atlas re-read |
-| A GPU time readout (`r_gputime`) | done | #434; drawn above `scr_showfps`, and `deno task perf` records it |
-| Record intro-ready and first-frame times in `deno task perf` | missing | it records only the engine's load marks |
 
 ## Decisions
 
-- Targets are proposed and not yet set: 16.7 ms a frame (8.3 ms with touch) on
-  a flagship phone, `lq_e1m1` under 70 MB of JS heap and 3 s to load. Low-end
-  targets wait for a low-end phone.
-- A timing change is judged by interleaved A/B runs against a 5% gate.
-- No low-end preset until a low-end device shows the need; the lever measured
-  so far is pixels (`vid_dprcap`, `r_scale`, `vid_dynres`).
-
-## Design notes
-
-architecture-phases, Phase 6.
+- The targets are proposed, not agreed: 16.7 ms a frame on a flagship phone (8.3
+  with touch), `lq_e1m1` in under 70 MB of heap and 3 s of loading. Low-end
+  targets wait for a low-end phone to measure.
+- A change made for speed is judged by interleaved runs of both builds, against
+  a 5% gate.
+- There is no low-end preset until a low-end device shows the need. The setting
+  that has helped most so far is the number of pixels (`vid_dprcap`, `r_scale`,
+  `vid_dynres`).

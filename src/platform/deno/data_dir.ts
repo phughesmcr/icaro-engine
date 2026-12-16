@@ -11,7 +11,7 @@
 //
 // The folder is $ICARO_DATA, else ~/.quake (%USERPROFILE%\.quake on Windows).
 // Under WSL, ~ is the Linux home; to share Windows' copy, set ICARO_DATA to
-// its /mnt/c/Users/<you>/.quake. CI and the Docker image set ICARO_DATA.
+// its /mnt/c/Users/<you>/.quake. CI sets ICARO_DATA.
 // There is no fallback to the repository's static/: a copy there would hide
 // data that is missing from the folder the checks are meant to read.
 //

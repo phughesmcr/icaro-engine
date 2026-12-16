@@ -1,6 +1,6 @@
 # Icaro's own base content
 
-Built, except where noted; status and what each step built are on the
+Built, except where noted; status is on the
 [base-content wiki page](wiki/base-content.md).
 
 The browser plays Icaro's base on a first visit, with no other data (#503). The
@@ -10,7 +10,9 @@ so that the engine boots, shows its console, menus and HUD, loads a map and runs
 the tests that don't depend on Quake's gameplay, with no LibreQuake or id data
 present.
 
-The base is a floor, not a game: one or two rooms, no monsters, no weapons. It
+The base is a floor, not a game: it ships one or two rooms, with no monsters and
+no weapons. Its QuakeC has the basic map entities (doors, buttons, lifts,
+triggers, teleporters), so a map made for it can be more than rooms and exits. It
 plays with Icaro's own game module (`src/games/icaro/`), which its
 `icaro-module.txt` names, and works with Quake's (`src/games/quake/`) too. Both
 have the same QuakeC profile, so it uses Quake's file formats, palette and `progs.dat` header CRC, and Quake content
@@ -105,9 +107,8 @@ from running the engine without each file, except where it says so.
 
 `pop.lmp` is the one surprise. id's engine treats any pak it doesn't recognise
 as a modified game that needs the registered version, and this port keeps that.
-LibreQuake carries a `pop.lmp` (GPL-2) in its `pak1.pak` for this reason, and
-`apps/room-server/Dockerfile` keeps that pak for the same one; the browser's LibreQuake
-runs from loose files, which never set `comModified`. The base could have
+LibreQuake carries a `pop.lmp` (GPL-2) in its `pak1.pak` for this reason; the
+browser's LibreQuake runs from loose files, which never set `comModified`. The base could have
 generated the file from the `pop[]` table in `src/games/quake/content.ts`, at the
 cost of setting the `registered` cvar to 1. The maintainer chose the other way
 (Decisions): the base ships no `pop.lmp` and `registered` stays 0.
@@ -191,8 +192,8 @@ code (GPL-2, like the engine; no new licence), Icaro's own hand-made art
 (GPL-2), and LibreQuake (BSD 3-clause art, GPL-2 QuakeC), pinned to the release
 `src/platform/librequake_release.ts` names. Every third-party item gets a
 `THIRD_PARTY.md` entry in the PR that adds it, and a BSD 3-clause item ships its
-licence text beside it, in the repository and in the pak (`docs/` in the pak, as
-the room image does). The one exception is the palette, which is id's and in
+licence text beside it, in the repository and in the pak (`docs/` in the
+pak). The one exception is the palette, which is id's and in
 the public domain (Decisions, 2026-12-11).
 
 | Item                                   | Source                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Licence                |
@@ -222,16 +223,18 @@ generated version can't do well, at the cost of its licence text and size.
 
 Built (step 6; the route was decided on 2026-12-03, and changed later that day:
 Decisions). The base needs a `progs.dat` that the Quake game module accepts and
-that spawns a player who can walk, jump and change map, nothing more.
+that spawns a player who can walk, jump and change map, and the basic map
+entities, nothing more.
 
 - **Source**: `content/base/qc/`, GPL-2.0-or-later and written for Icaro, not copied
   from id's QuakeC. `defs.qc` declares the system globals and fields in the
   order of id's `defs.qc`, because the engine reads them by offset
   (`progdefs.ts`, header CRC 5927); the rest is `world.qc` (`worldspawn`, which
-  precaches only `progs/player.mdl`, `main`, `StartFrame`), `client.qc` (the
-  connection, the parms, `PutClientInServer`, `ClientKill`, the jump) and
-  `triggers.qc` (`info_player_start`, `trigger_changelevel`). It has no weapons
-  and no monsters.
+  precaches `progs/player.mdl` and `misc/talk.wav`, `main`, `StartFrame`),
+  `client.qc` (the connection, the parms, `PutClientInServer`, `ClientKill`, the
+  jump), `targets.qc` (firing targets), `triggers.qc` (`info_player_start`, the
+  triggers, `trigger_teleport`) and `movers.qc` (`func_door`, `func_button`,
+  `func_plat`, `func_wall`). It has no weapons and no monsters.
 - **Compiler**: FTEQCC, `-Tid -O1` (id's format, version 6): `$FTEQCC`, else
   `<data>/fteqcc`. `deno task base-qc` compiles a copy of `content/base/qc/` in a
   temporary folder (`content/base/gen/qc.js`) and writes `content/base/qc/progs.dat`, which is
@@ -247,7 +250,9 @@ that spawns a player who can walk, jump and change map, nothing more.
   through the engine's loader, compares its header CRC and every system def's
   offset with `progdefs.ts`, and checks the pak built with it against the
   budget; `content/base/tests/play_test.js` runs `map start` on the base alone: the
-  player spawns, stands, walks, jumps and reaches `next` through the trigger.
+  player spawns, stands, walks, jumps and reaches `next` through the trigger;
+  `content/base/tests/entities_test.js` plays the map entities with one and two
+  players.
   Both run under `deno task test`, so in CI. The map tests
   (`content/base/tests/maps_test.js`) use the stub game's progs.
 
@@ -367,7 +372,7 @@ leaves room under it for better art and sounds than the minimum. Estimate:
 | menu, screen and intermission pics (built)          | 119 KB         |
 | six help pages (built, 64 KB each, uncompressed)    | 384 KB         |
 | sounds (13 short clips, two 1.25 s loops, built)    | 68 KB          |
-| `progs.dat` (8.5 KB), `player.mdl` (18 KB, built)   | 27 KB          |
+| `progs.dat` (24 KB), `player.mdl` (18 KB, built)    | 42 KB          |
 | two room maps with generated textures and lightmaps | 39 KB (built)  |
 | **Total**                                           | **810–860 KB** |
 
@@ -404,7 +409,7 @@ unless behaviour does (AGENTS.md), and a box room measures nothing useful. The
 2D rows of `tools/bench/render_bench.js` (`gfx.wad` and the palette) could run
 on the base, but their numbers would change; that is a separate decision.
 
-### CI, smoke and the room image
+### CI and smoke
 
 - **CI** keeps fetching LibreQuake (cached by SHA-256) for the content tests and
   benchmarks. What changes is that a fresh checkout or worktree with no data
@@ -413,9 +418,6 @@ on the base, but their numbers would change; that is a separate decision.
   base-only run (`?base=icaro`: boot, console open and closed, a menu, the HUD,
   the room on both backends) needs no fetch and fails fast; the LibreQuake map
   run stays.
-- **Room image** (`apps/room-server/Dockerfile`): unchanged. Multiplayer players expect
-  LibreQuake's maps. The base could be built into it as a fallback; not
-  proposed.
 
 ### Aim and the intro page
 

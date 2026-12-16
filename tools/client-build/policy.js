@@ -1,8 +1,7 @@
 // What the client build may deploy (build.js). Only files git tracks are
 // copied or allowed into the bundle's source maps, so gitignored data (paks,
 // CD rips, certs) can't get in, and every file that lands in dist/ goes
-// through a deny check as a second guard, as tools/check_container_image.sh
-// does for the room image.
+// through a deny check as a second guard.
 
 import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
 import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.js";

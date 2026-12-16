@@ -1,7 +1,6 @@
 # LibreQuake as the standard content
 
-Built; status, the files and what was checked live are on the
-[games wiki page](wiki/games.md#librequake).
+Built; status is on the [games wiki page](wiki/games.md#librequake).
 
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) is a free replacement
 for id1's data: art and maps under the BSD 3-clause licence, QuakeC under the
