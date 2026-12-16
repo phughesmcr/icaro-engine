@@ -134,6 +134,7 @@ Deno.test("base: the pak holds the core files", () => {
   const pak = build();
   const names = directory(pak);
   const want = [
+    "csprogs.dat",
     "gfx.wad",
     "gfx/colormap.lmp",
     "gfx/conback.lmp",

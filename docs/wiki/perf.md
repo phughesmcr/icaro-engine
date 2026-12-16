@@ -111,7 +111,7 @@ independent, so the CPU can overlap their cache misses), and any other machine.
 | Project | Status | Notes |
 | --- | --- | --- |
 | Rendering performance and more | in progress | second in the old plan order (`docs/vision.md`, deleted 2026-12-12) |
-| Load the agent API, transports, touch controls and WebMCP lazily | missing | about 48 KB gzip (2026-12-02); `chase.ts` is also imported both ways |
+| Load the agent API, transports and touch controls lazily | missing | about 48 KB gzip (2026-12-02); `chase.ts` is also imported both ways |
 | Smaller heap: the world model's typed-array views | missing | about 11 MB (2026-12-03); `clearAll` leaves them in `known[]` |
 | Drop textures' CPU copies after upload | missing | 19 MB native RGBA atlas, plus the 8-bit mip chain; context loss and `gl_picmip` need the atlas re-read |
 | A GPU time readout (`r_gputime`) | done | #434; drawn above `scr_showfps`, and `deno task perf` records it |

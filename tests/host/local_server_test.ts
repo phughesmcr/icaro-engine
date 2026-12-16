@@ -34,7 +34,6 @@ function withServer(fn) {
     active: sv.active,
     name: sv.name,
     maxclients: svs.maxclients,
-    maxclientslimit: svs.maxclientslimit,
     spawncount: svs.spawncount,
     clients: svs.clients,
   };
@@ -44,7 +43,6 @@ function withServer(fn) {
     sv.active = saved.active;
     sv.name = saved.name;
     svs.maxclients = saved.maxclients;
-    svs.maxclientslimit = saved.maxclientslimit;
     svs.spawncount = saved.spawncount;
     svs.clients = saved.clients;
     setLocalServer(null);
@@ -56,7 +54,6 @@ Deno.test("the default view reads the server on this thread", () => {
     sv.active = true;
     sv.name = "e1m1";
     svs.maxclients = 2;
-    svs.maxclientslimit = 4;
     svs.spawncount = 7;
     svs.clients = [new Client(), new Client(), new Client()];
     svs.clients[1].active = true;
@@ -67,7 +64,6 @@ Deno.test("the default view reads the server on this thread", () => {
     assertEqual(server.active, true);
     assertEqual(server.name, "e1m1");
     assertEqual(server.maxClients, 2);
-    assertEqual(server.maxClientsLimit, 4);
     assertEqual(server.spawnCount, 7);
     assertEqual(server.activeClients, 1);
 
@@ -84,7 +80,6 @@ Deno.test("an installed view replaces the in-thread server everywhere", () => {
       active: true,
       name: "start",
       maxClients: 4,
-      maxClientsLimit: 16,
       spawnCount: 3,
       activeClients: 2,
     };

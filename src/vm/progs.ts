@@ -421,7 +421,17 @@ export function prGlobalFunction(o: number): number {
 
 // String table helpers
 
-/** @see QW/server/pr_exec.c PR_GetString */
+/** prGetString's recent strings, each in the slot its bytes hash to */
+const STRING_SLOTS = 1024;
+const STRING_SLOT_LENGTH = 64; // the longest kept
+const recentStrings = new Array<string>(STRING_SLOTS).fill("");
+
+/**
+ * A QuakeC string as a JS one. One read before comes from recentStrings and
+ * allocates nothing. That is found by its bytes, never by its offset, so a
+ * temp string or a reused block can't read as what it held before.
+ * @see QW/server/pr_exec.c PR_GetString
+ */
 export function prGetString(ofs: number): string {
   // Bound by the bytes in use, not the buffer: prAppendString leaves zeroed
   // spare capacity past prStringsSize.
@@ -440,12 +450,25 @@ export function prGetString(ofs: number): string {
     return h;
   }
 
-  let s = "";
-  for (let i = ofs; i < size; i++) {
-    if (data[i] === 0) break;
-    s += String.fromCharCode(data[i]);
+  let end = ofs;
+  let hash = 0; // 24 bits, so that it stays a small integer
+  for (; end < size && data[end] !== 0; end++) {
+    hash = (hash * 31 + data[end]) & 0xffffff;
+  }
+  const length = end - ofs;
+  if (length === 0) return "";
+
+  const slot = hash % STRING_SLOTS;
+  const recent = recentStrings[slot];
+  if (recent.length === length) {
+    let i = 0;
+    while (i < length && recent.charCodeAt(i) === data[ofs + i]) i++;
+    if (i === length) return recent;
   }
 
+  let s = "";
+  for (let i = ofs; i < end; i++) s += String.fromCharCode(data[i]);
+  if (length <= STRING_SLOT_LENGTH) recentStrings[slot] = s;
   return s;
 }
 

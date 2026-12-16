@@ -132,8 +132,10 @@ export function conDrawNotify(
   if (drawChar === null) return;
 
   // Deviation from the C: the touch controls' top buttons would hide the
-  // notify lines (pickup messages), so start below them
+  // notify lines (pickup messages), and so would a HUD along the top, so start
+  // below them
   let notifyY = 0;
+  if (state.conHudTop > topCss) topCss = state.conHudTop;
   if (topCss > 0) {
     const viewportHeight = ext.getViewportHeightCss();
     if (viewportHeight > 0) {

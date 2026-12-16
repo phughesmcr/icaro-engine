@@ -11,7 +11,8 @@ rules on [server](server.md).
   `src/net/` (`framing.ts`, `channel.ts`, `driver.ts` (I/O and polling),
   `dial.ts`, `rooms.ts`, `transports.ts`).
 - `apps/lobby/` (room listing and WebRTC signalling; `worker/` runs it on
-  Cloudflare, `local_lobby.ts` on this machine) and `apps/room-server/` (one
+  Cloudflare, `local_lobby.ts` on this machine, `lan.ts` on a local network)
+  and `apps/room-server/` (one
   room without a browser).
 - `src/client/predict/prediction.ts` and `lerp.ts`;
   `src/server/antilag.ts`.
@@ -30,8 +31,11 @@ does. The transports, rooms and lobby have no reference.
 | --- | --- | --- | --- |
 | A room without a browser, over a WebSocket, for the harness and for tournaments | Icaro | done | [server README](../../apps/room-server/README.md) |
 | Browser-hosted rooms over WebRTC, listed by a lobby | Icaro | done | [design](../design/browser-hosted-rooms.md) |
+| Rooms on a local network without the internet: `deno task lan` serves the page, LibreQuake and a lobby on one port | Icaro | done | [README](../../README.md#play-on-a-local-network), below |
+| Invite friends: the room's link as a QR code, its code as text, and a row that shares or copies the link (`src/ui/menu/invite.ts`) | Icaro | done | opens when a room starts, and from the Multiplayer menu while in one; a plain `http://` page can only show the code; the link names the host's base (`?base=`), which a code typed into the launcher doesn't |
 | A hosted room keeps running in a hidden tab | Icaro | partial | #304, #321, #896, #898; the server runs in a Worker by default, so a hidden desktop tab is done; a locked or frozen phone page still stops the room |
 | The room host predicts its own movement as a joiner does | Icaro | done | #941 |
+| A browser-hosted room holds up to 16 players (Max players in Start Game, 4 at first), and takes 15 joiners at once | Icaro | done | the host uploaded 5.4 Mbit/s with 15 busy guests ([design](../design/browser-hosted-rooms.md)); no real network or phone tested |
 | Single player predicts its own movement as a room host does; only a lockstep step (`hostFrameStep`, agents) is in step and unpredicted | Icaro | done | stage 5 decision 2 |
 | A single-player console or menu stands the prediction still, as it does the server (`clLocalServerStill`): the view no longer rises past a paused jump or rides a frozen lift on | Icaro | done | |
 | TURN relay, credential refresh, ICE restart and a usage cap | Icaro | done | #618, #643, #1005 |
@@ -82,8 +86,32 @@ as Quakespasm-Spiked does; id's hangs. The player gets a fresh slot.
 
 In a local game it is on [server](server.md).
 
+`deno task lan` (`apps/lobby/lan.ts`) is for a network you trust.
+
+- It serves `apps/web/dist/` and, from the data folder, only the files of the
+  LibreQuake release, by name, and only to private network addresses. Its
+  lobby takes connections only from its own page, and has no Turnstile or
+  TURN. `deno task lobby` stays on `127.0.0.1`.
+- It sends a bare address to `?base=librequake`, the content rooms run.
+- It answers STUN on the same port over UDP. Without the internet a browser
+  otherwise offers only a `.local` name, and a join fails where those don't
+  resolve: a network that blocks multicast, or WebKit with Chromium.
+- A plain `http://` page on a network address isn't a secure context. The
+  browser then has no WebGPU (WebGL2 draws), AudioWorklet (no underwater
+  filter, tracker music renders on the main thread, and audio queued by a
+  client program is dropped), service worker, wake lock, clipboard write or
+  motion sensors, and stores files in IndexedDB instead of OPFS. It has no
+  `crypto.subtle` to check a download with either, so the launcher plays the
+  LibreQuake the server has (`introLocalLibreQuake`).
+
 ## Open issues
 
+- `deno task lan` has been played only between two Chromium browsers on one
+  machine, through its network address. Not tried: two devices, a phone, Safari
+  or Firefox.
+- A player who started Icaro's own base can't join a LibreQuake room from Join
+  Game: the client stops with "Model *2 not found". The address
+  `deno task lan` prints starts LibreQuake, so its players avoid it.
 - Prediction still has a few single-move outliers: 22 and 24 errors over 8
   units, the largest 27, in two runs of about 24,000 acknowledged moves at 20 Hz
   (`scenarios/baseline.js`: lqdm7, 8 clients, lag 0 and 100, clean and bad;
@@ -184,6 +212,9 @@ In a local game it is on [server](server.md).
   in memory. A WAF rule is an optional dashboard step.
 - Of the file names a server sends that the client fetches, only map, sky and
   alias model names are known to be checked.
+- Players behind one address can't fill a 16-player room at once: the lobby
+  takes 10 joins a minute from an address (`joinsPerIpPerWindow`), and the rest
+  go back to the menu. This hits a tournament on one network.
 - The connect screen doesn't show which lobby host a join link uses.
   (unchecked)
 - The lobby's and WebRTC's framing limits aren't fuzzed.

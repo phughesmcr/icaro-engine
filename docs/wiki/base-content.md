@@ -6,8 +6,8 @@ decisions behind it are in [base-content](../base-content.md).
 
 ## In the code
 
-`content/base/` (generators in `content/base/gen/`, QuakeC in `content/base/qc/`, tests in
-`content/base/tests/`) and the pak writers in `tools/formats/`.
+`content/base/` (generators in `content/base/gen/`, QuakeC in `content/base/qc/`
+and, for the HUD, `content/base/csqc/`, tests in `content/base/tests/`) and the pak writers in `tools/formats/`.
 
 ## Features
 

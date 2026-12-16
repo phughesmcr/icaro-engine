@@ -422,20 +422,20 @@ Deno.test("RTC: the host ignores offers while not listening and malformed ones, 
     rtc.rtcHandleSignal(42, "offer", offer);
     assertEqual(rtc.rtcGetStatsForTest().peers, 0, "malformed offers ignored");
 
-    for (let i = 0; i < 8; i++) rtc.rtcHandleSignal("p" + i, "offer", offer);
+    for (let i = 0; i < 16; i++) rtc.rtcHandleSignal("p" + i, "offer", offer);
     rtc.rtcHandleSignal("p0", "offer", offer);
-    rtc.rtcHandleSignal("p8", "offer", offer);
+    rtc.rtcHandleSignal("p16", "offer", offer);
     assertEqual(
       rtc.rtcGetStatsForTest().peers,
-      8,
-      "eight handshaking peers at most, one per id",
+      16,
+      "a room of handshaking peers at most, one per id",
     );
 
-    // p0's repeat moved it to the back, so p8 pushed out p1, the oldest
+    // p0's repeat moved it to the back, so p16 pushed out p1, the oldest
     const answered = (id) =>
       lobby.log.some((m) => m.to === id && m.kind === "answer");
-    await waitFor(() => answered("p8"), 1000, "answer to p8");
-    await waitFor(() => answered("p7"), 1000, "answer to p7");
+    await waitFor(() => answered("p16"), 1000, "answer to p16");
+    await waitFor(() => answered("p15"), 1000, "answer to p15");
     for (const id of ["p0", "p2", "p3", "p4", "p5", "p6"]) {
       assert(answered(id), "answer to " + id);
     }
@@ -539,7 +539,7 @@ Deno.test("RTC: a joiner that never says hello is dropped at the handshake timeo
 });
 
 /** Bare offers from ids that will never take the answer, as a flood sends. */
-function floodOffers(tag, count = 8) {
+function floodOffers(tag, count = 16) {
   for (let i = 0; i < count; i++) {
     rtc.rtcHandleSignal(tag + i, "offer", {
       type: "offer",
@@ -557,21 +557,21 @@ Deno.test("RTC: offers that never finish ICE can't lock a real joiner out, nor p
     floodOffers("stall");
     assertEqual(
       rtc.rtcGetStatsForTest().handshaking,
-      8,
+      16,
       "the flood holds every handshaking slot",
     );
 
     const { sock, serverSock } = await connect(lobby);
     assertEqual(
       rtc.rtcGetStatsForTest().handshaking,
-      7,
+      15,
       "the oldest stalled offer made room for the real joiner",
     );
 
     floodOffers("more");
     await delay(50);
     const stats = rtc.rtcGetStatsForTest();
-    assertEqual(stats.handshaking, 8, "the new flood holds every slot");
+    assertEqual(stats.handshaking, 16, "the new flood holds every slot");
     assertEqual(
       stats.connections,
       2,
@@ -605,12 +605,12 @@ Deno.test("RTC: joiners whose channels open but never say hello can't lock a rea
     rtc.rtcSetSignaller(lobby);
 
     const silent = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 16; i++) {
       silent.push(await rawJoiner("silent" + i, lobby));
     }
     assertEqual(
       rtc.rtcGetStatsForTest().handshaking,
-      8,
+      16,
       "the silent joiners hold every handshaking slot",
     );
 
@@ -627,10 +627,10 @@ Deno.test("RTC: joiners whose channels open but never say hello can't lock a rea
       assertEqual(lobby.afterOffer, null, "the late offer came");
       const open = () =>
         silent.filter((j) => j.reliable.readyState === "open").length;
-      await waitFor(() => open() <= 6, 500, "silent joiners pushed out");
+      await waitFor(() => open() <= 14, 500, "silent joiners pushed out");
       assertEqual(
         open(),
-        6,
+        14,
         "two silent joiners pushed out, one each for the real and late offers",
       );
       assert(

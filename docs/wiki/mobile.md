@@ -104,12 +104,16 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
 | --- | --- | --- |
 | Mobile performance, multiplayer and UI, with a new HUD | later | |
 | Mobile binaries | later | |
-| A room link shared through `navigator.share` | later | an idea, unscheduled |
 | Opt-in movement aids (bunny hop, rocket jump) | later | an idea, unscheduled |
 
 ## Decisions
 
-- Notify lines start below the top touch buttons, unlike the C.
+- Notify lines start below the top touch buttons, unlike the C, and the centre
+  print and they start below a client program's HUD along the top.
+- The base game's HUD (`content/base/csqc/hud.qc`) is along the top, at the end
+  away from the touch buttons, because thumbs cover the lower corners. A client
+  program is told the safe area and where those buttons are
+  ([quakec](quakec.md#making-a-hud)).
 - Aim assist is `sv_aim`, off by default ([server](server.md)); the slider
   turns it on.
 - `vid_dynres` never expects faster than 60 Hz on a touch-primary device.

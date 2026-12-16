@@ -213,7 +213,7 @@ Deno.test("agent: a lockstep tic with the server's Worker unlinked says to open 
   } finally {
     local_server.setLocalServerLink(null, null);
   }
-  // a remote server, or one in this thread: no Worker to wait for
+  // a remote server: no Worker to wait for
   await agent_clock.agentTic();
   assertEqual(agentStore.tics, tics + 2, "the remote path ran");
 });
@@ -227,6 +227,7 @@ Deno.test("agent: commands that load a map are recognised", () => {
       "god; changelevel lq_e1m2",
       "skill 1\nmap start",
       "load s0",
+      "MAP lq_e1m1", // command names match in any case
     ]
   ) {
     assert(

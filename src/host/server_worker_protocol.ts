@@ -155,7 +155,6 @@ export interface SWStatus {
   readonly active: boolean;
   readonly name: string;
   readonly maxClients: number;
-  readonly maxClientsLimit: number;
   readonly spawnCount: number;
   readonly activeClients: number;
   /** C's noclip_anglehack, which the page's view and input read */

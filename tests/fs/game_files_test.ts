@@ -1320,6 +1320,38 @@ Deno.test("PakFileSystem over HTTP: a listed loose file beats its pak, fetched a
   );
 });
 
+Deno.test("csprogs.dat: another game module's is passed over, a game directory's own isn't", async () => {
+  const module = (name) => ({ [GAME_MODULE_FILE]: name + "\n" });
+  const base = { "csprogs.dat": "base hud", ...module("icaro") };
+  const hud = async (...paks) => {
+    const files = new Map(
+      paks.map((pak, i) => [`http://h.test/g${i}/pak0.pak`, makePak(pak)]),
+    );
+    const fs = new PakFileSystem({ fetchFn: listedServer(files, []) });
+    for (const url of files.keys()) await fs.addPakSequence(url);
+    const data = fs.loadCsprogs();
+    return data === null ? null : new TextDecoder().decode(data);
+  };
+  assertEqual(await hud(base), "base hud", "the base");
+  assertEqual(await hud(base, { "a.txt": "" }), "base hud", "a game on it");
+  assertEqual(
+    await hud(base, { "csprogs.dat": "own hud" }),
+    "own hud",
+    "a game with its own",
+  );
+  assertEqual(await hud(base, module("quake")), null, "another module");
+  assertEqual(
+    await hud(base, { "csprogs.dat": "own hud", ...module("quake") }),
+    "own hud",
+    "another module's own",
+  );
+  assertEqual(
+    await hud({ "csprogs.dat": "mod hud" }),
+    "mod hud",
+    "content that names no module",
+  );
+});
+
 Deno.test("PakFileSystem over HTTP: a game directory needs a pak0.pak, a listing or a progs.dat", async () => {
   const log = [];
   const files = new Map([

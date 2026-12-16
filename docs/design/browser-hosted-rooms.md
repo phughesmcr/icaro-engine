@@ -106,6 +106,10 @@ built. The Electron app that stood in for it is archived
   KB/s (16 players) per client at 20 Hz, 7 joiners would take at most 30–180
   KB/s [estimate]. That is an upper bound: delta packets shrink when sent more
   often.
+  - Measured on one machine over loopback, every player turning, firing and
+    walking near the others in LibreQuake's `start`: 50 KB/s with 3 guests, 195
+    KB/s with 7 and 680 KB/s (5.4 Mbit/s) with 15. Icaro's base with 15 was 580
+    KB/s.
 - **Decided (2026-11-25): keep the C's per-frame rate.**
 
 ## Transport
@@ -313,16 +317,16 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   count to `n` (8 if omitted, capped at `MAX_SCOREBOARD`) and sets
   `deathmatch 1` [C: `WinQuake/host.c`]. The port restores that, and `main.js`
   passes `?listen=N` as `-listen N` [code: `src/host/startup.ts`,
-  `main.js:133`]; without it a tab has one slot.
+  `main.js:133`]; without it a tab starts with `maxclients` 1.
   - The listen flag changes start-up defaults (`maxclients` N, `deathmatch 1`).
     Single player still works, because the menu's new game runs `maxplayers 1`,
     which drops `listen` and sets `deathmatch 0` [code:
     `src/games/quake/menu.ts`, `maxPlayersF` in `src/net/commands.ts`].
-  - Slots can't grow after start-up, so Start Game's _Max players_ is capped at
-    `svs.maxclientslimit` [code: `src/ui/menu/gameoptions.ts`]. To host more
-    players, open the page with `?listen=N`. Loading every page with
-    `-listen 16` would avoid that but start every player in deathmatch mode,
-    which the C never does without the flag.
+  - Slots can't grow after start-up, and a page opens before its player decides
+    to host, so every page has `MAX_SERVER_CLIENTS` (16) slots whatever the
+    flag says, about 1.5 MB more than the C's 4. Start Game's _Max players_
+    goes up to 16 and starts at 4 [code: `svAllocClients` in
+    `src/server/host.ts`, `src/ui/menu/gameoptions.ts`].
 - **Exit and game rules:**
   - `game_server.ts` applies `noexit`/`samelevel` and the game options before
     spawning [code]. A deathmatch room keeps its map: exits kill, and an
