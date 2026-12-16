@@ -58,7 +58,7 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
     maxEdicts: 10,
     numEdicts: 6,
     time: 10,
-    edicts: prAllocEdicts(10, 105, 10, 5),
+    edicts: prAllocEdicts(10, 105, 10),
   };
   const serverStatic = { maxclients: 4 };
 
@@ -328,7 +328,7 @@ Deno.test('ED_ParseEdict turns "angle" into a yaw and leaves the next key alone'
 
 Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
   withVM(() => {
-    const edicts = prAllocEdicts(8, 8, 8, 2);
+    const edicts = prAllocEdicts(8, 8, 8);
     const fake = { edicts, numEdicts: 4, maxEdicts: 8, time: 10 };
     serverState.sv = fake;
     const oldSvs = serverState.svs;

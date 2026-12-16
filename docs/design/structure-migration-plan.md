@@ -14,8 +14,7 @@ names its gate:
   behaviour loses its only test, test outcomes don't change, and the
   `tools/bench` checksums don't change. No behaviour change goes in a mechanical
   PR; that is what keeps this gate a proof.
-- **Behaviour** (one `pmove`, the Icaro-only protocol, the entity store, the
-  game API): the content sweep (`docs/wiki/games.md`: mods and maps still load
+- **Behaviour** (one `pmove`, the Icaro-only protocol): the content sweep (`docs/wiki/games.md`: mods and maps still load
   and play), the netplay baseline (`deno task netplay`, compared with
   `docs/netplay-baseline-2026-12.md`), the browser smoke test, plus the tests
   the PR names.

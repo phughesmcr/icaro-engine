@@ -385,6 +385,87 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
   }
 });
 
+/**
+ * Spawns start, then loads KEX_SAVE with `count` edicts: its world and player,
+ * then info_nulls. Calls check with the map's edict count and the edicts its
+ * spawn freed. `unspawnable` adds an entity with no spawn function to the
+ * map, which its spawn frees ("No spawn function"), as a real map's spawn
+ * frees what the skill or deathmatch inhibits.
+ */
+async function loadOverStart(count, check, { unspawnable = false } = {}) {
+  let restoreModel = () => {};
+  const oldState = client.cls.state;
+  const oldSkill = rules.skill.value;
+  cvar_ns.cvarRegisterVariable(rules.skill);
+  try {
+    await TD_MountBase();
+    client.cls.state = client_host.ca_dedicated; // no local client connects
+    server.svs.maxclients = 1;
+    server.svs.maxclientslimit = 1;
+    server.svs.clients = [new server.Client()];
+    output(() => {
+      pr_edict.prInit(quakeGame.progs);
+      model_mod.modInit();
+      server_init.svInit(null);
+      cmd.cmdExecuteString("map start", cmd_state.srcCommand);
+      if (unspawnable) {
+        // the model stays cached, and each load of it sets its entities
+        // again (Mod_LoadEntities): append to whatever it sets
+        const wm = server.sv.worldmodel;
+        let loaded = wm.entities;
+        Object.defineProperty(wm, "entities", {
+          configurable: true,
+          get: () => loaded + '{\n"classname" "no_such_spawn"\n}\n',
+          set: (v) => loaded = v,
+        });
+        restoreModel = () => {
+          delete wm.entities;
+          wm.entities = loaded;
+        };
+        cmd.cmdExecuteString("map start", cmd_state.srcCommand);
+      }
+    });
+    const mapEdicts = server.sv.numEdicts;
+    const freed = [];
+    for (let i = 2; i < mapEdicts; i++) {
+      if (server.sv.edicts[i].free) freed.push(i);
+    }
+    const extra = '{\n"classname" "info_null"\n"origin" "0 0 0"\n}\n';
+    localStorage.setItem(
+      "quake_save_kex",
+      KEX_SAVE + extra.repeat(count(mapEdicts) - 2),
+    );
+    output(() => cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand));
+    assertEqual(server.sv.loadgame, true, "loaded");
+    assertEqual(server.sv.numEdicts, count(mapEdicts), "the save's edicts");
+    check(mapEdicts, freed);
+  } finally {
+    restoreModel();
+    localStorage.removeItem("quake_save_kex");
+    hostShutdownServer(false);
+    client.cls.state = oldState;
+    cvar_ns.cvarSetValue("skill", oldSkill);
+  }
+}
+
+// no loaded edict is left free, so the next edAlloc appends
+Deno.test("load of a save with more edicts than the map leaves none free, and the next ED_Alloc appends", async () => {
+  await loadOverStart((mapEdicts) => mapEdicts + 3, (mapEdicts) => {
+    assertEqual(pr_edict.edAlloc().index, mapEdicts + 3, "the next ED_Alloc");
+  });
+});
+
+// a loaded entity there isn't handed out again
+Deno.test("load of a save that fills a slot the map's spawn freed takes it", async () => {
+  await loadOverStart((mapEdicts) => mapEdicts, (mapEdicts, freed) => {
+    assert(freed.length > 0, "start's spawn frees an edict");
+    for (const i of freed) {
+      assertEqual(server.sv.edicts[i].free, false, "slot " + i + " loaded");
+    }
+    assertEqual(pr_edict.edAlloc().index, mapEdicts, "the next ED_Alloc");
+  }, { unspawnable: true });
+});
+
 Deno.test("load takes a version 6 save of the running game directories, joined by ;", async () => {
   const argv = comArgsState.comArgv;
   const { quakeContent } = await import("../../../src/games/quake/content.ts");

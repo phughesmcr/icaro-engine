@@ -121,7 +121,8 @@ while no other PR touches `src/`.
    favour of one Icaro wire format. Consequence: server and client share one
    movement module (QuakeWorld's model), `cl_parse` shrinks to one protocol,
    and AGENTS.md's fidelity rules are rewritten.
-2. **Game code: QuakeC and TypeScript, both trusted, built into a fork.** No
+2. *The TypeScript game API was removed on 2026-12-16; games are written in
+   QuakeC.* **Game code: QuakeC and TypeScript, both trusted, built into a fork.** No
    sandbox, so no IcaroScript; TypeScript is the scripting language. The TS
    game API sits beside the QuakeC VM over the same entity table.
 3. **Client and server stay separate.** They never share a JS realm.

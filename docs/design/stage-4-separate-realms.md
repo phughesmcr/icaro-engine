@@ -490,7 +490,8 @@ halves inside one function, and `server/` may not import `host/`:
   host player, as the page's does (`svKickF` with no name, after #1219).
 - **10, `icaro_game`, as built.** Its 11 tests of the server's TypeScript
   entity API (`trigger_ts_print`, handlers, physics, game messages) went to
-  `tests/server/entity_game_test.ts`, in the server realm: the centerprints
+  `tests/server/entity_game_test.ts` (since removed with the API), in the
+  server realm: the centerprints
   and game messages are checked as the bytes the peer was sent. Its 13 client
   tests (menus, HUD, CSQC, the agent, config) run on the Worker with the
   agent's entry.

@@ -14,8 +14,7 @@ around it. Search paths are on [platform](platform.md), downloads on
 - Each game is a `manifest.ts`, which every realm loads and which imports
   nothing from `src/server/` (its name, protocol id, `default.cfg` and its
   commands' names: Quake's `give`), and a `game.ts`, the server half (builtins,
-  the commands' server halves, room rules, the assets the server reads, and
-  `install`). A test in `tests/game-api/game_module_test.ts` holds the
+  the commands' server halves, room rules, and the assets the server reads). A test in `tests/game-api/game_module_test.ts` holds the
   manifests to that (stage 4 PR 12b).
 - `src/games/registry.ts`: `createGameRegistry`, which holds the games a
   realm registers (`RegisteredGame`: manifest, server half, client half,
