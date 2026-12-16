@@ -471,3 +471,34 @@ Deno.test({
     assert(ms < 1900, "a warm reload took " + Math.round(ms) + " ms");
   },
 });
+
+Deno.test({
+  name:
+    "agent_mcp: server-only tiers are refused without a local server, and no room can be joined",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const refused = async (name, args) => {
+      const r = await raw(name, args);
+      const text = r.content[0].text;
+      assert(r.isError === true, name + " was not refused: " + text);
+      assert(text.includes("needs a local server"), text);
+    };
+
+    await call("start", { seed: 1 });
+    await call("observe", { map: 5, truth: true });
+
+    await call("cmd", { text: "disconnect" });
+    await refused("observe", { map: 21 });
+    await refused("observe", { truth: true });
+    await refused("step", { map: 5 });
+    await call("observe");
+
+    // No remote transports (and here no net permission): no public room
+    await call("cmd", { text: "connect wss://rooms.example/room/1" });
+    await call("step", { tics: 8 });
+    const { cls } = await import("../../../src/client/session.ts");
+    const { ca_connected } = await import("../../../src/host/client_port.ts");
+    assert(cls.state !== ca_connected, "joined a remote server");
+    await refused("observe", { map: 5 });
+  },
+});

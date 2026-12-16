@@ -8,7 +8,7 @@ for building the engine itself. All of it is Icaro's own.
 - `apps/headless/agent/`: the API (`api.ts`), macros, the walk graph, the `rl`
   tier.
 - `apps/headless/host.ts`: the game under Deno with no rendering.
-- `apps/headless/agent_mcp.ts` and `agent_mcp_http.ts`: the MCP server.
+- `apps/headless/agent_mcp.ts`: the MCP server.
 - `tools/agent/` (Gymnasium, nav builder).
 - `apps/headless/dev/` and `tools/dev/`: the developer tools.
 - Tests: `apps/headless/tests/`,
@@ -25,7 +25,7 @@ for building the engine itself. All of it is Icaro's own.
 | `use` macro and menu row labels | partial | #556; `use` isn't an MCP tool. `menu()` throws, without pressing enter and with the cursor put back, on a row the cursor can't reach (a status line, a heading, the credits). Every menu a player can reach has rows (`ClientMenuRow` in `game_module.ts`); a slider's value is in its cvar's units, between `min` and `max`, or the text its page prints with no ends (Advanced), a text row has a `caret`, a picture row's value is its pak path |
 | Numeric `rl` tier, pixel buffers, render skip | done | #243, #558 |
 | Headless host, seeded randomness and clock | done | #190, #191 |
-| MCP server over stdio and loopback HTTP, any local content | done | headless host only; #325, #599 |
+| MCP server over stdio, any local content | done | headless host only; #325, #599 |
 | Gymnasium environment | partial | #244; one environment, no scenario files |
 | `llms.txt` | done | #556 |
 | Fair-play benchmark profile | missing | `attack` aims for the agent |
@@ -71,7 +71,6 @@ them.
 
 - The debugging page globals (`window.cl`, `localServer`, `scene` and the rest) stay in
   production builds. They aren't part of the dev tools.
-- MCP over HTTP listens on `127.0.0.1` only, with a token and an Origin check.
 - Bots don't join public lobby rooms.
 - Dev tools are never console commands, cvars, builtins or protocol messages,
   and their writes need this process to run the server with only loopback
