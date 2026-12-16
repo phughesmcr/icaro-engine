@@ -12,7 +12,10 @@ main and StartFrame are in the engine's list of entry points and must exist
 (the engine would run function 0 otherwise). The base has no per-frame rules.
 */
 void() main = {};
-void() StartFrame = {};
+void() StartFrame =
+{
+	tic = time;
+};
 
 /*
 worldspawn runs first, for entity 0. SV_CreateBaseline gives every client slot
@@ -34,20 +37,20 @@ void() worldspawn =
 	// flicker
 	lightstyle(1, "mmnmmolmmnmmkmmqnmmlmm");
 	// slow, strong pulse
-	lightstyle(2, "abcdefghijklmnopqrstuvwxyzyxwvutsrqponmlkjihgfedcb");
+	lightstyle(2, "aabbcdeghikmnprstvwxyyzzzzyyxwvtsrpnmkihgedcbbaa");
 	// candle
 	lightstyle(3, "mmmmnljmmmmnmmkgmmnmmmmoomhmmm");
 	// fast strobe
-	lightstyle(4, "ma");
+	lightstyle(4, "pab");
 	// gentle pulse
-	lightstyle(5, "jklmnopqrstuvwxyzyxwvutsrqponmlk");
+	lightstyle(5, "jjklmoprtuwxyzzzzyxwutrpomlkjj");
 	// another flicker
 	lightstyle(6, "mnpmmonlmnmqmmnkm");
 	// other candles
 	lightstyle(7, "mmmoomnmmhkmmmmnmmjlmnmm");
 	lightstyle(8, "mmnmmfjmmmmmokmmmnmmmemnmmmmhlmm");
 	// slow strobe
-	lightstyle(9, "zzzzzzzzaaaaaaaa");
+	lightstyle(9, "zzzzzzzzzzaaaaaaaaaa");
 	// failing fluorescent tube
 	lightstyle(10, "mmmammmmmmaamammmmmammaam");
 	// slow pulse that stays lit

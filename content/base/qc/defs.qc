@@ -223,8 +223,12 @@ void(entity e) setspawnparms = #78;
 .float state;
 .vector move_end; // MoveTo: the end of this move,
 .void() move_done; // and what to do there
+.float moving; // has set off and not stopped since
 .float fired_at; // the door group last fired at this time
 .float quiet_until; // a door's message waits until this time
+
+float tic; // the time this tic began
+.float fired_tic; // a relay last fired in this tic
 
 entity activator; // the player who set off what is being fired
 

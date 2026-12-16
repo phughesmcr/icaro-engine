@@ -221,19 +221,48 @@ const ENTITIES = [
     mins: [0, 904, 200],
     maxs: [16, 920, 216],
   },
-  // two relays that fire each other and a wall
+  // ten relays that fire each other and a wall
   pad(700, 800, { target: "ring" }),
-  {
+  ...Array.from({ length: 10 }, () => ({
     keys: { classname: "trigger_relay", targetname: "ring", target: "ring" },
-  },
-  {
-    keys: { classname: "trigger_relay", targetname: "ring", target: "ring" },
-  },
+  })),
   {
     keys: { classname: "func_wall", targetname: "ring" },
     mins: [0, 872, 200],
     maxs: [16, 888, 216],
   },
+  // three that do so after delays, two of them in step
+  pad(300, 960, { target: "clock" }),
+  ...["0.1", "0.1", "0.17"].map((delay) => ({
+    keys: {
+      classname: "trigger_relay",
+      targetname: "clock",
+      target: "clock",
+      delay,
+    },
+  })),
+  // a counter that doesn't tell
+  pad(400, 960, { target: "quiet" }),
+  {
+    keys: {
+      classname: "trigger_counter",
+      targetname: "quiet",
+      target: "lamp",
+      spawnflags: "1",
+    },
+    mins: [0, 0, 220],
+    maxs: [16, 16, 236],
+  },
+  // what removes the lift that waits to be fired
+  pad(300, 900, { killtarget: "lift" }),
+  // a train between two corners in one place
+  {
+    keys: { classname: "func_train", target: "here", sounds: "1" },
+    mins: [0, 0, 100],
+    maxs: [32, 32, 116],
+  },
+  corner("here", "960 40 200", { target: "here too" }),
+  corner("here too", "960 40 200", { target: "here" }),
   // a jump pad, a wind to the east, and a push that works once
   {
     keys: { classname: "trigger_push", angle: "-1", speed: "50" },
@@ -285,14 +314,14 @@ comAddPack(
     "pak1.pak",
   ),
 );
-hostTiming.hostFrametime = 0.05;
 cvarSetValue("deathmatch", 0);
 cvarSetValue("coop", 1);
 
-/** Starts the map again with this many players, on the floor */
-function load(players = 1) {
+/** Starts the map again with this many players, on the floor, at tic seconds */
+function load(players = 1, tic = 0.1) {
   for (const client of svs.clients) client.active = false;
   spawnMap("entities");
+  hostTiming.hostFrametime = tic;
   for (let i = 0; i < players; i++) guestJoin(i);
   guestDatagrams.length = 0;
   seconds(0.5);
@@ -498,6 +527,21 @@ Deno.test("base entities: a lift with a targetname waits at the top, and goes ba
   assertEqual(lift.v.origin[2], 0, "then an ordinary lift");
 });
 
+Deno.test("base entities: a lift that was removed is neither raised nor heard", () => {
+  load(2);
+  const lift = wall("lift");
+  guestPlace(1, 300, 764, FLOOR);
+  guestFrames(1);
+  guestPlace(1, 300, 600, FLOOR);
+  seconds(1.5);
+  guestPlace(1, 300, 900, FLOOR);
+  seconds(0.2);
+  assertEqual(lift.free, true, "removed at the bottom");
+  guestPlace(0, 464, 764, FLOOR);
+  seconds(0.5);
+  assertEqual(played(lift, "move"), 1, "only its way down was heard");
+});
+
 Deno.test("base entities: trigger_once removes its killtarget and fires its target, one time", () => {
   load();
   guestPlace(0, 64, 300, FLOOR);
@@ -561,7 +605,12 @@ Deno.test("base entities: a teleporter with a targetname works only when it is f
 });
 
 Deno.test("base entities: a train carries two players along its path, and waits where it is told", () => {
-  load(3);
+  rideTrain(0.1);
+  rideTrain(1 / 72);
+});
+
+function rideTrain(tic) {
+  load(3, tic);
   const train = wall("train");
   // its lowest corner, a unit outside the brush, is on its path_corner's
   const fire = () => {
@@ -593,7 +642,7 @@ Deno.test("base entities: a train carries two players along its path, and waits 
   assertAt([800, 200, 40], "firing it again changes nothing");
 
   let highest = 0;
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 10 / tic; i++) {
     guestFrames(1);
     highest = Math.max(highest, at()[2]);
     for (const j of [0, 1]) {
@@ -607,9 +656,18 @@ Deno.test("base entities: a train carries two players along its path, and waits 
     assertEqual(guestEdict(i).v.health, 100, "unhurt");
   }
   assertApart();
-  // off at each of three legs; a corner it doesn't wait at is no stop
-  assertEqual(played(train, "move"), 3, "heard setting off");
+  // off at two of three legs: it goes straight on at a corner without a wait
+  assertEqual(played(train, "move"), 2, "heard setting off");
   assertEqual(played(train, "stop"), 2, "heard stopping");
+}
+
+Deno.test("base entities: a train between corners in one place isn't heard again and again", () => {
+  load(); // it has set off by then
+  const train = entity("func_train", 2);
+  guestDatagrams.length = 0;
+  seconds(3);
+  assertEqual(played(train, "move"), 0, "setting off");
+  assertEqual(played(train, "stop"), 0, "stopping");
 });
 
 Deno.test("base entities: a train without a targetname starts by itself, is held by a player, and stops where its path ends", () => {
@@ -671,8 +729,23 @@ Deno.test("base entities: a counter fires its relay on the last count, once, who
   assert(guests[0].heard.includes("Three it is"), "the relay's message");
   assert(!guests[1].heard.includes("Three it is"), "is for who set it off");
 
-  for (let i = 0; i < 4; i++) step(1, 960);
-  assertEqual(wall("counted").v.frame, 1, "and not again");
+  for (let i = 0; i < 4; i++) {
+    step(1, 960);
+    assertEqual(wall("counted").v.frame, 1, "and not again");
+  }
+});
+
+Deno.test("base entities: a counter with spawnflag 1 doesn't tell the player", () => {
+  load();
+  for (const frame of [0, 1]) {
+    guestPlace(0, 400, 960, FLOOR);
+    guestFrames(1);
+    guestPlace(0, 500, 600, FLOOR);
+    seconds(1.2);
+    assertEqual(wall("lamp").v.frame, frame, "fired the second time");
+  }
+  const { heard } = guests[0];
+  assert(!/to go|last one/.test(heard), "told: " + heard);
 });
 
 Deno.test("base entities: relays that fire each other stop", () => {
@@ -683,6 +756,20 @@ Deno.test("base entities: relays that fire each other stop", () => {
     prGetString(e.v.targetname) === "ring" && e.v.frame === 1
   );
   assertEqual(ring.length, 1, "the wall was fired");
+
+  // with delays they go on, but the fires don't multiply
+  guestPlace(0, 300, 960, FLOOR);
+  guestFrames(1);
+  guestPlace(0, 500, 600, FLOOR);
+  seconds(0.5);
+  const pending = () =>
+    sv.edicts.slice(0, sv.numEdicts).filter((e) =>
+      e.free === false && prGetString(e.v.classname) === "fire_later"
+    ).length;
+  for (let i = 0; i < 10; i++) {
+    seconds(0.5);
+    assert(pending() > 0 && pending() <= 6, "pending: " + pending());
+  }
 });
 
 Deno.test("base entities: a trigger_push throws players up, blows them along, or works once", () => {
