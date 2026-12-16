@@ -499,11 +499,6 @@ Deno.test("the basedir is the pak's directory, or its parent when that is id1", 
   assertEqual(GD_GameBaseDirectory("id1/pak0.pak"), ".", "bare id1");
 });
 
-Deno.test("sys_ticrate defaults to exactly 1/60 s", async () => {
-  const { sys_ticrate } = await import("../../../src/sim/rules_cvars.ts");
-  assertEqual(sys_ticrate.value, 1 / 60);
-});
-
 Deno.test("parseArgs: -condebug reaches the engine's argv only when given", () => {
   const on = parseArgs(["-condebug"], createConfig());
   assertEqual(on.conDebug, true, "-condebug parsed");

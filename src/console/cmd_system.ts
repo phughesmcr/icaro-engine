@@ -195,7 +195,7 @@ interface MutableCmdExecutionContext {
 export class CommandSystem {
   /** Backing `CmdState` owned or wrapped by this command system. */
   readonly state: CmdState;
-  /** Active tokenized command line (`cmdArgc`, `cmdArgv`, `cmdArgs`, `cmdCheckParm`). */
+  /** Active tokenized command line (`cmdArgc`, `cmdArgv`, `cmdArgs`). */
   readonly line: CommandLine;
   /** Queued command buffer (`Cbuf_*`). */
   readonly cbuf: CommandBuffer;
@@ -247,7 +247,7 @@ export class CommandSystem {
     this.#loadFileAsString = options.loadFileAsString ?? (() => null);
     this.#getClientHost = options.getClientHost ?? (() => null);
     this.#comArgs = options.comArgs ?? EMPTY_COM_ARGS;
-    this.line = new CommandLine(this.#printf);
+    this.line = new CommandLine();
     this.cbuf = new CommandBuffer(undefined, this.#printf);
     this.#cmdIndex = new CaseInsensitiveIndex<CmdFunction>(
       this.state.cmdFunctions,
@@ -451,26 +451,6 @@ export class CommandSystem {
    */
   aliasExists(aliasName: string): boolean {
     return this.#aliasIndex.hasIgnoreCase(aliasName);
-  }
-
-  /**
-   * Returns the most recently registered command whose name starts with `partial`,
-   * or null if none matches (WinQuake `cmd.c` `Cmd_CompleteCommand`).
-   */
-  completeCommand(partial: string): string | null {
-    if (partial.length === 0) {
-      return null;
-    }
-
-    // check functions (newest first, matching WinQuake's prepended list)
-    let match: string | null = null;
-    for (const name of this.state.cmdFunctions.keys()) {
-      if (name.startsWith(partial)) {
-        match = name;
-      }
-    }
-
-    return match;
   }
 
   /**

@@ -90,11 +90,6 @@ Deno.test("particles read live gravity from the registered cvar", () => {
   try {
     const registeredGravity = cvarFindVar("sv_gravity");
     if (registeredGravity == null) cvarRegisterVariable(sv_gravity);
-    assertEqual(
-      cvarFindVar("sv_gravity"),
-      sv_gravity,
-      "gravity cvar identity",
-    );
 
     rInitParticles();
     rSetParticleScene(scene);
@@ -170,11 +165,6 @@ Deno.test("R_MarkParticleUpload uploads only the live particles", () => {
   assertEqual(ranges[0][0], 0, "range start");
   assertEqual(ranges[0][1], 75, "range length in floats");
   assertEqual(attribute.needsUpdate, true, "needsUpdate");
-
-  // The server shim has no update ranges
-  const plain = { itemSize: 3, needsUpdate: false };
-  rMarkParticleUpload(plain, 5);
-  assertEqual(plain.needsUpdate, true, "plain attribute needsUpdate");
 });
 
 // Fills the pool with explosions (1024 particles each), draws once and

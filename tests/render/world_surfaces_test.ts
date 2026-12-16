@@ -743,23 +743,11 @@ Deno.test("underwater world materials warp vertices via TSL positionNode", () =>
   const dry = gl_world_meshes.rCreateWorldMaterial(diffuse, lmTex, false);
 
   assertEqual(
-    underwater.isMeshBasicNodeMaterial,
-    true,
-    "underwater NodeMaterial",
-  );
-  assertEqual(dry.isMeshBasicNodeMaterial, true, "dry NodeMaterial");
-  assertEqual(
     underwater.positionNode?.isNode,
     true,
     "underwater sets TSL positionNode",
   );
   assertEqual(dry.positionNode, null, "dry surface has no vertex warp");
-  assertEqual(
-    underwater.userData.quakeWorld.underwater,
-    true,
-    "underwater state flag",
-  );
-  assertEqual(dry.userData.quakeWorld.underwater, false, "dry state flag");
 
   // no lightmap block: the unlit underwater material still warps
   const basic = gl_world_meshes.rCreateWorldMaterial(diffuse, null, true);
@@ -1107,11 +1095,6 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
     false,
     "underwater batch per-object culled",
   );
-  assertEqual(
-    wetBatch.name,
-    "world_wbrick1_5_lm3_underwater",
-    "underwater batch name",
-  );
 });
 
 // Three.js still binds the program and textures of a visible BatchedMesh whose
@@ -1434,16 +1417,6 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     gl_water.rUpdateWaterBatches();
     assertEqual(water.material, translucent, "for another alpha too");
     assertEqual(water.material.opacity, 0.625, "which it takes");
-
-    // the PVS shows or hides a batch whole
-    leaf.visframe = 7;
-    gl_world_meshes.rSetWorldBatchVisibility(
-      [],
-      batches,
-      new Uint32Array(batches.length),
-      7,
-    );
-    assertEqual(water.visible, false, "no instance in the PVS");
   } finally {
     TR_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;

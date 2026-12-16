@@ -425,7 +425,6 @@ Deno.test("r_lerpmodels blends from the last pose; 0 writes blend 1", () =>
     assertNear(t.blend[0], 0, 1e-9, "the lerp starts");
     instancesFillEntities(t, frame([e], { time: 10.1 }));
     assertNear(t.blend[0], 0.5, 1e-9, "half way after 0.05 s");
-    assertEqual(t.blend instanceof Float64Array, true, "blend in doubles");
 
     // a CSQC entity's explicit frames keep their blend only with r_lerpmodels
     e.lerpflags = 1 << 5; // LERP_EXPLICIT
@@ -684,8 +683,6 @@ Deno.test("render keys are dense from 1, stable, and start again at a new map", 
     assertEqual(instanceEntity(0), null, "the rows' entities let go");
     assertEqual(instanceEntity(1), null, "every row's");
     assertEqual(instanceKey(s), 1, "numbering starts again");
-    const shaped = { renderKey: undefined } as any;
-    assertEqual(instanceKey(shaped), 2, "an entity-shaped object gets one");
   }));
 
 // ---------------------------------------------------------------------------

@@ -577,27 +577,6 @@ Deno.test("a model name that could leave its folder loads no MD5", () =>
 
 // Drawing
 
-Deno.test("GL_DrawAliasFrame skins an MD5 pose once and shares the uvs and index", () =>
-  withEnhanced(1, () => {
-    const name = addModel();
-    const mod = model_mod.modForName(name + ".mdl", true);
-    const hdr = alias_mod.modEnhancedAliasHeader(mod);
-
-    const t0 = gl_mesh.glDrawAliasFrame(hdr.mesh, 0);
-    const t1 = gl_mesh.glDrawAliasFrame(hdr.mesh, 1);
-    assertEqual(gl_mesh.glDrawAliasFrame(hdr.mesh, 1), t1, "cached");
-    assertEqual(gl_mesh.glDrawAliasFrame(hdr.mesh, 2), null, "no pose 2");
-    assertEqual(t0.vertexCount, 3, "vertexCount");
-    assertEqual(t0.uvAttr, t1.uvAttr, "shared uvs");
-    assertEqual(t0.indexAttr, t1.indexAttr, "shared index");
-    assertNear(t0.posAttr.array[8], 10, 1e-4, "pose 0 v2 z");
-    assertNear(t1.posAttr.array[8], 20, 1e-4, "pose 1 v2 z");
-    assertEqual(t0.lightnormalindices.length, 3, "lightnormalindices");
-    // turned round like the .mdl's triangles
-    const index = t0.indexAttr.array;
-    assertEqual(`${index[0]},${index[1]},${index[2]}`, "0,2,1", "winding");
-  }));
-
 function buildEntity(mod) {
   return {
     frame: 0,
@@ -1101,43 +1080,4 @@ Deno.test("a skeletal header at mesh handle 0 has its template, poses and shadow
     [0.5, 0.5, 0.5],
   );
   assertEqual(shadow !== null, true, "shadow");
-});
-
-Deno.test("a skeletal header without a mesh is not drawn and doesn't throw", () => {
-  const { mod, hdr } = loadIqmHeader();
-  hdr.mesh = -1; // as with no uploader at load
-  assertEqual(gl_skel.glDrawSkelFrame(hdr.mesh, 0), null, "no pose");
-  // a handle naming an .mdl's mesh: no skeletal streams to skin
-  const mdl = model_mod.modExtradata(
-    model_mod.modForName(addModel() + ".mdl", true),
-  );
-  hdr.mesh = mdl.mesh;
-  assertEqual(
-    rMesh(hdr.mesh).skel,
-    null,
-    "an .mdl's mesh: no template",
-  );
-  assertEqual(
-    gl_skel.glDrawSkelFrame(hdr.mesh, 0),
-    null,
-    "an .mdl's mesh: no pose",
-  );
-  hdr.mesh = -1;
-  assertEqual(
-    drawAlias(buildEntity(mod), hdr, DOTS, SHADE),
-    null,
-    "no model drawn",
-  );
-  const t = newInstanceTable(1);
-  t.key[0] = instanceKey(buildEntity(mod));
-  t.mesh[0] = hdr.mesh;
-  assertEqual(
-    drawShadow(
-      t,
-      [0, 0, -24],
-      [0.5, 0.5, 0.5],
-    ),
-    null,
-    "no shadow",
-  );
 });

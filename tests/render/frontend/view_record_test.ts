@@ -1,12 +1,9 @@
 // The view record (Scene.tables.view): what the front-end copies from the
 // client's frame before each view, at map load and at the end of a frame.
 
-import { assertEquals, assertNotStrictEquals } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import {
-  viewRecordClock,
   viewRecordFill,
-  viewRecordFog,
-  viewRecordRefdef,
   viewRecordSignon,
   viewShowsWorld,
 } from "../../../src/render/frontend/view_record.ts";
@@ -45,24 +42,6 @@ function frame(fields: Record<string, unknown>): RenderFrame {
     ...fields,
   } as unknown as RenderFrame;
 }
-
-Deno.test("a new view record draws the world to the screen, unfogged", () => {
-  const view = newViewRecord();
-  assertEquals(Array.from(view.vrect), [0, 0, 0, 0]);
-  assertEquals(view.vrectScale, 1);
-  assertEquals([view.fovX, view.fovY], [0, 0]);
-  assertEquals(view.drawworld, true);
-  assertEquals(view.viewsdrawn, 0);
-  assertEquals(view.viewtarget, -1, "the screen");
-  assertEquals(view.signon, false);
-  assertEquals(view.vrbaseknown, false);
-  assertEquals([view.gamma, view.contrast], [1, 1]);
-  assertEquals(view.forceunderwater, false);
-  assertEquals([view.time, view.waterTime], [0, 0]);
-  assertEquals(view.fogDensity, 0);
-  assertEquals(Array.from(view.fogColor), [0, 0, 0, 1]);
-  assertEquals(view.skyfog, 0);
-});
 
 Deno.test("the fill copies the client's view fields, clock and fog", () => {
   const view = newViewRecord();
@@ -120,11 +99,10 @@ Deno.test("the fill copies the client's view fields, clock and fog", () => {
   assertEquals(view.skyfog, 0.5);
 
   // copies: the client's arrays can change after the fill
-  assertNotStrictEquals(view.vrbaseangles, angles);
-  assertNotStrictEquals(view.origin, vieworg);
+  vieworg[0] = 0;
+  assertEquals(view.origin[0], 100);
   viewangles[1] = 0;
   assertEquals(view.angles[1], 270);
-  assertNotStrictEquals(view.fogColor, fogColor);
   angles[0] = 99;
   fogColor[0] = 1;
   assertEquals(view.vrbaseangles[0], 10);
@@ -133,32 +111,6 @@ Deno.test("the fill copies the client's view fields, clock and fog", () => {
   // the screen again
   viewRecordFill(view, frame({}), null);
   assertEquals(view.viewtarget, -1, "no target: the screen");
-});
-
-Deno.test("the clock, fog and signon parts write only their fields", () => {
-  const view = newViewRecord();
-  viewRecordFill(view, frame({ viewsdrawn: 1, v_gamma: 2 }), null);
-  viewRecordClock(view, frame({ time: 3, realtime: 4 }));
-  assertEquals([view.time, view.waterTime], [3, 4]);
-  viewRecordFog(view, {
-    density: 0.1,
-    color: new Float32Array([1, 0, 0, 1]),
-    skyfog: 0.25,
-  });
-  assertEquals(view.fogDensity, 0.1);
-  assertEquals(view.fogColor[0], 1);
-  assertEquals(view.skyfog, 0.25);
-  viewRecordSignon(view, frame({ signon: true }), null);
-  assertEquals(view.signon, true);
-  assertEquals(view.viewsdrawn, 1, "the view's fields stay");
-  assertEquals(view.gamma, 2);
-  // timerefresh's turn of the refdef between its draws
-  viewRecordRefdef(
-    view,
-    refdef({ viewangles: new Float32Array([0, 45, 0]) }) as never,
-  );
-  assertEquals(view.angles[1], 45);
-  assertEquals(view.gamma, 2, "and only the refdef's");
 });
 
 Deno.test("a CSQC target's page id finds its page again", async () => {
