@@ -4,7 +4,6 @@
 
 import type { MenuLevel } from "./game.ts";
 import { cl_name } from "../../client/connection.ts";
-import { scrCenterPrint } from "../screen/center_print.ts";
 import { scrBeginLoadingPlaque } from "../screen/screen.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { conPrintf } from "../../console/console.ts";
@@ -34,7 +33,10 @@ import {
 } from "./draw.ts";
 import { menuGame } from "./game.ts";
 import { M_BAD_LOBBY_REASON } from "./join.ts";
+import { mMenuInviteF } from "./invite.ts";
+import { mMainContinue } from "./main.ts";
 import {
+  getKeyDest,
   m_gameoptions,
   m_none,
   type MenuScreen,
@@ -391,9 +393,9 @@ function mHostInBrowser(mapName: string) {
       room.id,
       room.public === true ? "listed" : "private",
     );
-    scrCenterPrint("Room code: " + room.id);
     // The address to share
     history.replaceState(null, "", sysPageURL(room.id));
+    if (getKeyDest() === key_game) mMenuInviteF(mMainContinue);
   }).catch((e: HostRoomError) => {
     // A newer Start Game, or the game ending first, isn't a failure
     if (e instanceof Error && e.cancelled === true) return;

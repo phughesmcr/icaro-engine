@@ -104,7 +104,6 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
 | --- | --- | --- |
 | Mobile performance, multiplayer and UI, with a new HUD | later | |
 | Mobile binaries | later | |
-| A room link shared through `navigator.share` | later | an idea, unscheduled |
 | Opt-in movement aids (bunny hop, rocket jump) | later | an idea, unscheduled |
 
 ## Decisions

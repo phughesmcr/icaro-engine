@@ -91,6 +91,23 @@ export function mPrintWhite(cx: number, cy: number, str: string): void {
   }
 }
 
+/** Not in C: a box in a palette colour */
+export function mFill(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: number,
+): void {
+  qcServices.drawFill(
+    x + ((_vid.width - 320) >> 1),
+    y + ((_vid.height - 200) >> 1),
+    w,
+    h,
+    color,
+  );
+}
+
 /** @see WinQuake/menu.c M_DrawTransPic */
 export function mDrawTransPic(x: number, y: number, pic: ClientPic): void {
   if (pic !== null) {
