@@ -113,6 +113,7 @@ export interface GameServerConfig {
   certFile: string;
   keyFile: string;
   maxClients: number;
+  maxPerIp: number;
   defaultMap: string;
   gameFlags: GameFlag[];
   gameDir: string | null;
@@ -131,6 +132,7 @@ export function createConfig(): GameServerConfig {
     certFile: "cert.pem",
     keyFile: "key.pem",
     maxClients: 4,
+    maxPerIp: 8, // -maxperip <n>: connections open from one address
     defaultMap: GD_MAPS.hub,
     gameFlags: [], // -rogue, -hipnotic, -quoth: load <basedir>/<name> too
     gameDir: null, // -game <dir>: load <basedir>/<dir> too (mg1, a mod...)
@@ -195,6 +197,10 @@ export function parseArgs(
     } else if (arg === "-ip") {
       // A missing address stays "", which configError refuses
       config.ip = args[++i] ?? "";
+    } else if (arg === "-maxperip") {
+      // Anything but a number from 1 to 999 becomes 0, which configError refuses
+      const text = args[++i] ?? "";
+      config.maxPerIp = /^[1-9][0-9]{0,2}$/.test(text) ? Number(text) : 0;
     } else if (arg === "-wstls") {
       config.wsTls = true;
     } else if (arg === "-ticrate" && args[i + 1]) {
@@ -245,6 +251,9 @@ export function configError(config: GameServerConfig): string | null {
   }
   if (config.ip !== null && isIP(config.ip) === 0) {
     return config.ip + " is not a valid IP address";
+  }
+  if (config.maxPerIp === 0) {
+    return "-maxperip needs a number from 1 to 999";
   }
   return null;
 }
@@ -375,6 +384,7 @@ async function Host_Init_Server() {
     tls: CONFIG.wsTls,
     certFile: CONFIG.certFile,
     keyFile: CONFIG.keyFile,
+    maxSessionsPerIp: CONFIG.maxPerIp,
   });
 
   // Initialize base networking (sets up loopback driver 0)

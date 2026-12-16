@@ -16,6 +16,7 @@ import {
   urlCfgBaseDirs,
   urlCfgDefaultGameSearch,
   urlCfgGame,
+  urlCfgGameServer,
   urlCfgGameSwitchSearch,
   urlCfgLauncher,
   urlCfgLobbyPrompt,
@@ -506,6 +507,39 @@ Deno.test("URLCfg_LobbyServer: public lobbies need a DNS name and TLS", () => {
     const got = urlCfgLobbyServer(raw);
     if (got !== expected) {
       throw new Error(`${raw}: expected ${expected}, got ${got}`);
+    }
+  }
+});
+
+Deno.test("a ?connect= link joins only a listed game server, or a local one from a local page", () => {
+  const event = "wss://tournament.anglezarke.games";
+  const site = "quake.anglezarke.games";
+  const cases: [string | null, string, string | null][] = [
+    // [?connect=, the page's hostname, expected]
+    [event, site, event],
+    [event + "/", site, event],
+    [event, "localhost", event],
+    ["ws://tournament.anglezarke.games", site, null],
+    [event + ":4433", site, null],
+    [event + "/mp", site, null],
+    [event + ".evil.example", site, null],
+    ["wss://user:pw@tournament.anglezarke.games", site, null],
+    [event + '";quit;"', site, null],
+    ["wss://evil.example", site, null],
+    ["wss://evil.example", "localhost", null],
+    // a public page can't send a player to their own network
+    ["ws://127.0.0.1:26000", site, null],
+    ["ws://192.168.1.20:26000", site, null],
+    ["ws://127.0.0.1:26000", "127.0.0.1", "ws://127.0.0.1:26000"],
+    ["ws://192.168.1.20:26000", "192.168.1.5", "ws://192.168.1.20:26000"],
+    ["ws://[::1]:26000", "[::1]", "ws://[::1]:26000"],
+    ["", "localhost", null],
+    [null, "localhost", null],
+  ];
+  for (const [raw, page, expected] of cases) {
+    const got = urlCfgGameServer(raw, page);
+    if (got !== expected) {
+      throw new Error(`${raw} on ${page}: expected ${expected}, got ${got}`);
     }
   }
 });

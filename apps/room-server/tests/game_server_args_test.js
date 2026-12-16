@@ -384,6 +384,22 @@ Deno.test("-ip without a valid address is fatal", () => {
   );
 });
 
+Deno.test("-maxperip raises the connections one address may open from 8", () => {
+  assertEqual(createConfig().maxPerIp, 8, "default");
+
+  const config = parseArgs(["-maxperip", "16"], createConfig());
+  assertEqual(config.maxPerIp, 16, "-maxperip 16");
+  assertEqual(configError(config), null, "valid");
+
+  for (const args of [[], ["0"], ["-1"], ["1000"], ["many"]]) {
+    assertEqual(
+      configError(parseArgs(["-maxperip", ...args], createConfig())),
+      "-maxperip needs a number from 1 to 999",
+      "-maxperip " + args,
+    );
+  }
+});
+
 Deno.test("-ticrate takes a server frame period from 1 to 100 ms", () => {
   const ticrate = (...args) => parseArgs(args, createConfig()).ticrate;
   assertEqual(ticrate(), null, "unset");

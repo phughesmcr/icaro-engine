@@ -57,6 +57,35 @@ play, so without the lobby a relayed player drops when theirs run out.
 The game server in `apps/room-server/` is one room over a WebSocket, for
 tournaments and for tests. Nobody is planning a permanent set of servers.
 
+### Running an event
+
+Anglezarke Games can run a tournament on one game server, which players join by a link:
+
+1. Start the server with the event's map and rules. `-maxperip` is the number of
+   connections one address may open: give it at least the number of players who share a
+   venue's connection. It is 8 otherwise, and changes this server only.
+
+   ```bash
+   deno task game -map lqdm7 -maxclients 16 -maxperip 16 -fraglimit 20 -timelimit 10
+   ```
+
+2. Put it at `wss://tournament.anglezarke.games`, with a Cloudflare Tunnel or a
+   certificate ([how to](../../apps/room-server/README.md#the-connection)).
+3. Send players
+   `https://quake.anglezarke.games/?base=librequake&connect=wss://tournament.anglezarke.games`.
+   The server doesn't tell a player which game data it runs, so the link has to name it:
+   `?base=`, and `?game=` for a mod.
+
+- `?connect=` joins only the servers listed in `GAME_SERVERS`
+  (`src/platform/browser/url_config.ts`), and any other address is refused. Another
+  address needs a change there and a new deploy of the page. A fork lists its own.
+- These links don't use the lobby, so its limits don't apply and stay as they are.
+- A page on your own machine or a private network may also join a server on one. To try it
+  out, run the server as above and `deno task serve`, then open
+  `http://127.0.0.1:8137/?base=librequake&connect=ws://127.0.0.1:26000`.
+- A player who couldn't join (the server was full or not up yet) is back at the menu, and
+  has to open the link again: reloading the page doesn't retry.
+
 ### On a local network
 
 `deno task lan` serves the page, LibreQuake and a lobby on one port, so that people in one
@@ -126,8 +155,6 @@ server can't make the client connect anywhere.
 
 ## In flight and planned
 
-- Planned: a way into a game server's room. Only `connect` in the console reaches
-  one now, and tournaments need a menu entry or a link.
 - Planned: sending only what has changed since a client's last snapshot, and a
   profile for each game, the next steps of
   [protocol-design](../design/protocol-design.md).
@@ -147,7 +174,9 @@ Connecting:
   id's data but not that pack. The launcher asks only for the base data that is missing.
 - Players behind one address can't fill a 16-player room at once: the lobby takes 10 joins
   a minute from an address, 2 at a time to one room, and 16 connections. The rest go back
-  to the menu. This would hit a tournament that uses the public lobby from one network.
+  to the menu. A tournament on the [game server](#running-an-event) doesn't use the lobby.
+- No event has been run yet: the link and 16 players from one address were tried only on
+  one machine, and `tournament.anglezarke.games` isn't set up.
 - On LibreQuake's `start`, which has few spawn points, players who join together telefrag
   each other, and the host prints `packet overflow` while some entities wait for a later
   frame. No deathmatch map has been tried with 16 players.
