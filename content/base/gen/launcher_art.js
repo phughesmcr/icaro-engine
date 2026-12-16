@@ -1,4 +1,4 @@
-// The launcher's art: the backdrop, a still of the base's room; the Icaro mark as
+// The launcher's art: the backdrop, a still of the base's start map; the Icaro mark as
 // the page and app icons; and the iOS launch images. Plain files beside the
 // page, not in a pak (the intro has no pak reader), built here and never
 // committed: vite.config.ts serves them in development and
@@ -6,18 +6,23 @@
 // Deno or Node API, and only + - * / and comparisons on the way to a pixel, so
 // the bytes are the same on every platform.
 
+import { Bsp_Parse, Bsp_View } from "./bsp_view.js";
 import { Colormap_Build } from "./colormap.js";
 import { MARK_SUN, MARK_WING, MARK_WING_R } from "./gfx2d.js";
-import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
 import { Png_EncodeIndexed } from "../../../tools/formats/png.js";
 import { inCircle, inPolygon } from "./raster.js";
-import { Room_Light, Room_Parse, Room_TexCoord } from "./room.js";
 
-/** The room the backdrop shows: from content/base/maps/ */
-const ROOM = "maps/next.json";
-
-/** The eye: the room's player start, raised by Quake's view height */
-const VIEW_HEIGHT = 22;
+/**
+ * Where the backdrop is seen from: above the lava, as the results screen sees it
+ * (the map's info_intermission). It looks 32 degrees left of +x and 23 down, with
+ * sines and cosines that are fractions: 28/53 and 45/53, 5/13 and 12/13.
+ */
+const CAMERA = {
+  eye: [690, 40, 330],
+  forward: [45 / 53 * 12 / 13, 28 / 53 * 12 / 13, -5 / 13],
+  right: [28 / 53, -45 / 53, 0],
+  up: [45 / 53 * 5 / 13, 28 / 53 * 5 / 13, 12 / 13],
+};
 
 /**
  * The two backdrops, one for each orientation, so that cover crops little:
@@ -29,10 +34,12 @@ export const BACKDROPS = {
 };
 
 /**
- * The backdrop is dimmed to this much of the room's colours, so the
- * launcher's text on it keeps a contrast of at least 4.5:1.
+ * The backdrop is dimmed to this much of the map's colours, and no colour is
+ * brighter than BACKDROP_BRIGHTEST, so the launcher's text on it keeps a contrast
+ * of at least 4.5:1.
  */
 const BACKDROP_DIM = 0.45;
+const BACKDROP_BRIGHTEST = 58;
 
 /**
  * The icons: the pixel size, and the mark's scale about the middle (the
@@ -119,62 +126,13 @@ export function LauncherArt_Paths() {
   ];
 }
 
-/**
- * The backdrop's pixels as palette indices: the room seen from its
- * player start, looking along +x, with the maps' textures and light through
- * the colormap, as the game's software renderers would shade it.
- */
-function backdropPixels(sources, { width, height, focal }) {
-  const desc = Room_Parse(
-    "start",
-    JSON.parse(new TextDecoder().decode(sources.get(ROOM))),
+/** The backdrop's pixels as palette indices: the start map through the colormap */
+function backdropPixels(sources, view) {
+  return Bsp_View(
+    Bsp_Parse(sources.get("maps/start.bsp")),
+    Colormap_Build(sources.get("gfx/palette.lmp")),
+    { ...view, ...CAMERA },
   );
-  const colormap = Colormap_Build(sources.get("gfx/palette.lmp"));
-  const floor = Maptex_Floor();
-  const wall = Maptex_Wall();
-  const [ex, ey] = desc.start.origin;
-  const ez = desc.start.origin[2] + VIEW_HEIGHT;
-  const size = desc.size;
-  const out = new Uint8Array(width * height);
-
-  for (let py = 0; py < height; py++) {
-    const dz = (height / 2 - py - 0.5) / focal;
-    for (let px = 0; px < width; px++) {
-      // screen right is -y when facing +x
-      const dy = (width / 2 - px - 0.5) / focal;
-      // the nearest wall along (1, dy, dz)
-      let t = size[0] - ex;
-      let axis = 0;
-      const ty = dy > 0 ? (size[1] - ey) / dy : dy < 0 ? -ey / dy : Infinity;
-      if (ty < t) {
-        t = ty;
-        axis = 1;
-      }
-      const tz = dz > 0 ? (size[2] - ez) / dz : dz < 0 ? -ez / dz : Infinity;
-      if (tz < t) {
-        t = tz;
-        axis = 2;
-      }
-      const x = ex + t;
-      const y = ey + dy * t;
-      const z = ez + dz * t;
-
-      const texture = axis === 2 ? floor : wall;
-      const s = Math.floor(Room_TexCoord(axis, "s", x, y, z)) & 63;
-      const v = Math.floor(Room_TexCoord(axis, "t", x, y, z)) & 63;
-      // a smaller mip as a pixel covers more units
-      const units = t / focal;
-      const level = units > 4 ? 3 : units > 2 ? 2 : units > 1 ? 1 : 0;
-      const mip = texture.mips[level];
-      const c = mip.data[(v >> level) * mip.width + (s >> level)];
-
-      // a light of 128 is the texture's own brightness, colormap row 31
-      const light = Room_Light(desc, x, y, z);
-      const row = Math.max(0, 63 - (light >> 2));
-      out[py * width + px] = colormap[row * 256 + c];
-    }
-  }
-  return out;
 }
 
 /**
@@ -199,12 +157,12 @@ function encode(width, height, pixels, colorOf) {
 
 function backdrop(sources, view) {
   const palette = sources.get("gfx/palette.lmp");
-  return encode(
-    view.width,
-    view.height,
-    backdropPixels(sources, view),
-    (c) => [0, 1, 2].map((k) => Math.floor(palette[c * 3 + k] * BACKDROP_DIM)),
-  );
+  return encode(view.width, view.height, backdropPixels(sources, view), (c) => {
+    const rgb = [0, 1, 2].map((k) => palette[c * 3 + k] * BACKDROP_DIM);
+    const brightness = (2 * rgb[0] + 5 * rgb[1] + rgb[2]) / 8;
+    const dim = Math.min(1, BACKDROP_BRIGHTEST / Math.max(1, brightness));
+    return rgb.map((v) => Math.floor(v * dim));
+  });
 }
 
 // A pixel of the mark: how many of its samples the sun covers, and how many
@@ -259,7 +217,7 @@ const splashMarks = new Map();
 
 /**
  * The PNG at path, one of LauncherArt_Paths. sources: content/base/ as
- * Base_ReadSources reads it (the backdrop's palette and room).
+ * Base_ReadSources reads it (the backdrop's palette and map).
  */
 export function LauncherArt_Build(path, sources) {
   if (Object.hasOwn(BACKDROPS, path)) {

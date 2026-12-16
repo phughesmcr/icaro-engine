@@ -162,8 +162,12 @@ await (await import("../../apps/web/src/render_browser.ts"))
 // the startup configs queued by hostInit run first (they hold a wait)
 for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headlessFrame();
 
-Deno.test("SERVER_OK is on exactly the old cmd_server_allowed names", () => {
-  assertJson(flagged(SERVER_OK), [...OLD_SERVER_ALLOWED].sort(), "flagged");
+Deno.test("SERVER_OK is on exactly the old cmd_server_allowed names, and menu_invite", () => {
+  const expected = [
+    ...OLD_SERVER_ALLOWED,
+    "menu_invite", // the base's trigger_invite
+  ].sort();
+  assertJson(flagged(SERVER_OK), expected, "flagged");
 });
 
 Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {

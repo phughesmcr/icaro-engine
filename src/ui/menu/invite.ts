@@ -3,16 +3,28 @@
 // row that shares the link
 
 import { generate } from "lean-qr";
-import { K_ENTER, K_ESCAPE, key_menu } from "../../platform/key_codes.ts";
+import {
+  K_ENTER,
+  K_ESCAPE,
+  key_game,
+  key_menu,
+} from "../../platform/key_codes.ts";
 import {
   type ShareResult,
   shellPort,
 } from "../../platform/ports/shell_port.ts";
 import { sysPageURL } from "../../platform/sys.ts";
+import { cmdFromServer } from "../../console/cmd.ts";
+import { conPrintf } from "../../console/console.ts";
+import { SIGNONS } from "../../host/client_port.ts";
+import { cls } from "../../client/session.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
+import { scrCenterPrint } from "../screen/center_print.ts";
+import { mMainContinue } from "./main.ts";
 import { mDrawCharacter, mFill, mPrint, mPrintWhite, mRowAt } from "./draw.ts";
 import {
+  getKeyDest,
   m_invite,
   type MenuScreen,
   menuState,
@@ -25,6 +37,8 @@ const QR_TOP = 20;
 const QR_SIZE = 140;
 const QR_MARGIN = 4; // light modules around the code, which scanners need
 const SHARE_TOP = 178;
+/** Seconds after it closes in which a remote server can't open it again */
+const SERVER_PAUSE = 5;
 const LIGHT = 15; // palette colours
 const DARK = 0;
 
@@ -39,6 +53,8 @@ let code = "";
 let link = "";
 let status = "";
 let goBack = (): void => {};
+/** When it was last on screen, in hostTiming.realtime */
+let shownAt = -Infinity;
 /** The QR code's width in modules, its margin included */
 let qrWidth = 0;
 /** Its dark runs: x, y and length of each, in modules */
@@ -57,10 +73,37 @@ export function mMenuInviteF(back: () => void): void {
   link = sysPageURL(room);
   status = "";
   goBack = back;
+  shownAt = hostTiming.realtime;
   mEncode();
   setKeyDest(key_menu);
   menuState.mState = m_invite;
   menuState.mEntersound = true;
+}
+
+/**
+ * The `menu_invite` command, for a map's trigger_invite. A remote server may run
+ * it, so it can only show this page's own link, and only to somebody who is
+ * playing: not over the console, the chat or a menu, not while they connect or in
+ * a demo, and not again as soon as they close it. A host's own server is held to
+ * all but the last: its text can't be told from what the host types.
+ */
+export function mMenuInviteCommandF(): void {
+  if (cls.demoplayback === true) return;
+  if (getKeyDest() !== key_game || cls.signon !== SIGNONS) {
+    if (cmdFromServer() === false) {
+      conPrintf("menu_invite works only while you play\n");
+    }
+    return;
+  }
+
+  if (mInviteCode() === null) {
+    scrCenterPrint("There is no room to invite to yet\nHost one from the menu");
+    return;
+  }
+  if (
+    cmdFromServer() === true && hostTiming.realtime - shownAt < SERVER_PAUSE
+  ) return;
+  mMenuInviteF(mMainContinue);
 }
 
 function mEncode(): void {
@@ -82,6 +125,7 @@ function mPrintCentred(y: number, text: string, white = false): void {
 }
 
 function mInviteDraw(): void {
+  shownAt = hostTiming.realtime;
   mPrintCentred(8, "Invite friends", true);
 
   const scale = QR_SIZE / qrWidth;

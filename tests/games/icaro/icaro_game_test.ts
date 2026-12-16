@@ -25,6 +25,7 @@ import {
   cbufExecute,
   cmdExecuteString,
   cmdExists,
+  cmdServerMayRun,
 } from "../../../src/console/cmd.ts";
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
@@ -161,6 +162,11 @@ Deno.test("icaro: every command its default config binds exists", () => {
       assert(cmdExists(name), name + " is missing");
     }
   }
+});
+
+Deno.test("icaro: a server may open a guest's invite screen, and no other menu", () => {
+  assertEqual(cmdServerMayRun("menu_invite"), true);
+  assertEqual(cmdServerMayRun("menu_multiplayer"), false);
 });
 
 Deno.test("icaro: the menu before a game has no Continue or Save", () => {
