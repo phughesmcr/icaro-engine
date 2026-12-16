@@ -447,19 +447,25 @@ Deno.test("COM_ReleaseOtherMaps lets go of every map's files but the loaded one'
         ["maps/rel1.bsp", map],
         ["maps/rel1.lit", small],
         ["maps/rel10.bsp", map],
+        ["maps/rel10@12ab.ent", small],
         ["maps/b_rel.bsp", small],
+        ["maps/b_rel.ent", small],
       ]),
     ]]);
     globalThis.fetch = stubFetch(files, true, []);
     await comAddPakSequence("http://pak.test/r/pak0.pak");
     const names = ["maps/rel1.bsp", "maps/rel1.lit", "maps/rel10.bsp"];
-    for (const name of names) await comEnsureFile(name);
+    for (const name of [...names, "maps/b_rel.bsp"]) await comEnsureFile(name);
+    assertEqual(text("maps/rel10@12ab.ent"), "small", "a map's .ent comes");
 
     comReleaseOtherMaps("maps/rel1.bsp");
     assertEqual(text("maps/rel1.lit"), "small", "the loaded map's .lit stays");
     assertEqual(comFindFile("maps/rel1.bsp").size, MAP_SIZE, "and its .bsp");
     assertEqual(comFindFile("maps/rel10.bsp"), null, "another map's goes");
-    assertEqual(text("maps/b_rel.bsp"), "small", "an item model stays");
+    assertEqual(text("maps/rel10@12ab.ent"), null, "with its .ent");
+    // changelevel fetches nothing for a .bsp it can already read
+    assertEqual(text("maps/b_rel.bsp"), "small", "a small .bsp stays");
+    assertEqual(text("maps/b_rel.ent"), "small", "and so does its .ent");
 
     assertEqual(await comEnsureFile("maps/rel10.bsp"), true, "fetched again");
     comReleaseOtherMaps("maps/rel10.bsp");

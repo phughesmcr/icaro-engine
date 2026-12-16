@@ -195,7 +195,7 @@ interface OpenLazyPackOptions extends LoadPackOptions {
 
 /** Whether a host that plays no sounds or demos can leave `name` unfetched. */
 function isSoundOrDemo(name: string): boolean {
-  return name.startsWith("sound/") || name.endsWith(".dem");
+  return /\.(wav|ogg|mp3|flac|dem)$/.test(name);
 }
 
 /**

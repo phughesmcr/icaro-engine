@@ -1233,54 +1233,50 @@ export class PakFileSystem {
    * file of a pak read whole, or in no game directory, stays.
    */
   releaseFile(filename: string): void {
+    const entry = this.#fetchedOnDemand(filename);
+    if (entry !== null) entry.data = null;
+  }
+
+  /** The entry of `filename` if `ensureFile` is what fetches it, or null. */
+  #fetchedOnDemand(filename: string): Packfile | LooseEntry | null {
     const search = filename.toLowerCase();
     const found = this.#locate(search, filename);
-    if (found === null) return;
+    if (found === null) return null;
     if ("gamedir" in found) {
       const entry = found.entry;
-      if (entry !== null && isLooseDeferred(search, entry.size)) {
-        entry.data = null;
-      }
-      return;
+      return entry !== null && isLooseDeferred(search, entry.size) ?
+        entry :
+        null;
     }
     const { pack, file } = found;
-    if (
-      pack.reader !== null && pack.reader !== undefined &&
-      isPakEntryDeferred(file.name, file.filelen)
-    ) {
-      file.data = null;
-    }
+    return pack.reader !== null && pack.reader !== undefined &&
+        isPakEntryDeferred(file.name, file.filelen) ?
+      file :
+      null;
   }
 
   /**
    * Lets go of every map's fetched files but those of `filename`
    * (`maps/<name>.bsp`), which the host has just loaded. They are fetched
-   * again when asked for, as `releaseFile`'s are.
+   * again when asked for, as `releaseFile`'s are. A map that stays readable
+   * keeps its `.ent` and `.lit` too: `changelevel` fetches nothing for it.
    */
   releaseOtherMaps(filename: string): void {
-    const base = filename.toLowerCase().replace(/bsp$/, "");
-    const ents = base.slice(0, -1) + "@";
-    const isOther = (name: string) =>
-      name.startsWith("maps/") && !name.startsWith(base) &&
-      !name.startsWith(ents);
-    for (const { pack } of this.#searchpaths) {
-      if (pack === null || pack.reader === null || pack.reader === undefined) {
-        continue;
+    const loaded = filename.toLowerCase();
+    const release = (name: string, entry: Packfile | LooseEntry) => {
+      if (entry.data === null || !name.startsWith("maps/")) return;
+      const map = name.replace(/(@[^/]*)?\.[^./]*$/, ".bsp");
+      if (map !== loaded && this.#fetchedOnDemand(map) !== null) {
+        this.releaseFile(name);
       }
-      for (const file of pack.files) {
-        if (
-          isOther(file.name) && isPakEntryDeferred(file.name, file.filelen)
-        ) {
-          file.data = null;
-        }
+    };
+    for (const { pack } of this.#searchpaths) {
+      if (pack !== null) {
+        for (const file of pack.files) release(file.name, file);
       }
     }
     for (const gamedir of this.#gamedirs) {
-      for (const [name, entry] of gamedir.files) {
-        if (isOther(name) && isLooseDeferred(name, entry.size)) {
-          entry.data = null;
-        }
-      }
+      for (const [name, entry] of gamedir.files) release(name, entry);
     }
   }
 

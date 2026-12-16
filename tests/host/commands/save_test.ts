@@ -22,7 +22,9 @@ const pr_edict = await import("../../../src/vm/edict.ts");
 const progs = await import("../../../src/vm/progs.ts");
 const server_init = await import("../../../src/server/server_init.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
-const { modFindName } = await import("../../../src/sim/model/known.ts");
+const { comAddPack, comFindFile } = await import(
+  "../../../src/fs/game_files.ts"
+);
 const server = await import("../../../src/server/state.ts");
 const rules = await import("../../../src/sim/rules_cvars.ts");
 const client = await import("../../../src/client/session.ts");
@@ -394,7 +396,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
  * frees what the skill or deathmatch inhibits.
  */
 async function loadOverStart(count, check, { unspawnable = false } = {}) {
-  let restoreModel = () => {};
+  let dropEnts = () => {};
   const oldState = client.cls.state;
   const oldSkill = rules.skill.value;
   cvar_ns.cvarRegisterVariable(rules.skill);
@@ -410,19 +412,23 @@ async function loadOverStart(count, check, { unspawnable = false } = {}) {
       server_init.svInit(null);
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
       if (unspawnable) {
-        // the next load fills this empty slot and sets its entities
-        // (Mod_LoadEntities): append to whatever it sets
-        model_mod.modClearAll();
-        const wm = modFindName("maps/start.bsp");
-        let loaded = wm.entities;
-        Object.defineProperty(wm, "entities", {
-          configurable: true,
-          get: () => loaded + '{\n"classname" "no_such_spawn"\n}\n',
-          set: (v) => loaded = v,
-        });
-        restoreModel = () => {
-          delete wm.entities;
-          wm.entities = loaded;
+        // a .ent with one entity more, which each load of the map reads
+        const ents = new TextEncoder().encode(
+          server.sv.worldmodel.entities +
+            '{\n"classname" "no_such_spawn"\n}\n',
+        );
+        const pack = {
+          files: [{
+            name: "maps/start.ent",
+            filepos: 0,
+            filelen: ents.length,
+          }],
+          data: ents.buffer,
+        };
+        comAddPack(pack);
+        dropEnts = () => {
+          pack.files = [];
+          assertEqual(comFindFile("maps/start.ent"), null, "the .ent is gone");
         };
         cmd.cmdExecuteString("map start", cmd_state.srcCommand);
       }
@@ -442,7 +448,7 @@ async function loadOverStart(count, check, { unspawnable = false } = {}) {
     assertEqual(server.sv.numEdicts, count(mapEdicts), "the save's edicts");
     check(mapEdicts, freed);
   } finally {
-    restoreModel();
+    dropEnts();
     localStorage.removeItem("quake_save_kex");
     hostShutdownServer(false);
     client.cls.state = oldState;
@@ -461,6 +467,10 @@ Deno.test("load of a save with more edicts than the map leaves none free, and th
 Deno.test("load of a save that fills a slot the map's spawn freed takes it", async () => {
   await loadOverStart((mapEdicts) => mapEdicts, (mapEdicts, freed) => {
     assert(freed.length > 0, "start's spawn frees an edict");
+    assert(
+      server.sv.worldmodel.entities.includes("no_such_spawn"),
+      "and so does the load's",
+    );
     for (const i of freed) {
       assertEqual(server.sv.edicts[i].free, false, "slot " + i + " loaded");
     }
