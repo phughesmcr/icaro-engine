@@ -156,12 +156,14 @@ const _pushentityEnd = new Float32Array(3);
 const _pushmoveMins = new Float32Array(3);
 const _pushmoveMaxs = new Float32Array(3);
 const _pushmoveMove = new Float32Array(3);
-const _pushmoveEntorig = new Float32Array(3);
 const _pushmovePushorig = new Float32Array(3);
 // moved_from grows on demand (_movedFrom) rather than holding MAX_EDICTS
 // (32000) vectors from the start
 const _pushmoveMovedEdict: (Edict | null)[] = new Array(MAX_EDICTS);
 const _pushmoveMovedFrom: Float32Array[] = [];
+// the edicts that another one stopped, and whether each rides the pusher
+const _pushmoveWaiting: (Edict | null)[] = new Array(MAX_EDICTS);
+const _pushmoveWaitingRides = new Uint8Array(MAX_EDICTS);
 
 // moved_from[ i ], allocated on first use
 function _movedFrom(movedFrom: Float32Array[], i: number): Float32Array {
@@ -188,6 +190,7 @@ const _inpusherTrace = new Trace();
 export function svClearPhysicsScratch(): void {
   _inpusherTrace.ent = null;
   _pushmoveMovedEdict.fill(null);
+  _pushmoveWaiting.fill(null);
   _pushrotateMovedEdict.fill(null);
 }
 
@@ -810,16 +813,23 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
   }
 }
 
-/** @see WinQuake/sv_phys.c SV_PushMove */
+/**
+ * Moves a brush entity by its velocity, carrying what rides it or is in the
+ * way, or leaves everything in place if something is stuck.
+ *
+ * Deviation: id's pushes each edict once, in slot order, so one that touches
+ * the rider ahead of it, in a later slot, is stopped by them, ends up inside
+ * a rising pusher, and holds it for good. Here it waits until the others have
+ * been pushed, and the move fails only once nothing that waits can move.
+ * @see WinQuake/sv_phys.c SV_PushMove
+ */
 export function svPushMove(pusher: Edict, movetime: number): void {
   // Use cached buffers to avoid per-call allocations (Golden Rule #4)
   const mins = _pushmoveMins;
   const maxs = _pushmoveMaxs;
   const move = _pushmoveMove;
-  const entorig = _pushmoveEntorig;
   const pushorig = _pushmovePushorig;
-  const movedEdict = _pushmoveMovedEdict;
-  const movedFrom = _pushmoveMovedFrom;
+  const waiting = _pushmoveWaiting;
 
   if (
     pusher.v.velocity[0] === 0 && pusher.v.velocity[1] === 0 &&
@@ -844,17 +854,15 @@ export function svPushMove(pusher: Edict, movetime: number): void {
 
   // see if any solid entities are inside the final position
   let numMoved = 0;
+  let numWaiting = 0;
+  // numMoved when the first of those that wait was tried
+  let movedBefore = 0;
   let check = prNextEdict(sv.edicts![0]);
   for (let e = 1; e < sv.numEdicts; e++, check = prNextEdict(check)) {
     if (check.free) {
       continue;
     }
-    if (
-      check.v.movetype === MOVETYPE_PUSH ||
-      check.v.movetype === MOVETYPE_NONE ||
-      check.v.movetype === MOVETYPE_FOLLOW ||
-      check.v.movetype === MOVETYPE_NOCLIP
-    ) {
+    if (neverPushed(check)) {
       continue;
     }
 
@@ -891,99 +899,201 @@ export function svPushMove(pusher: Edict, movetime: number): void {
       check.v.flags = (check.v.flags | 0) & ~FL_ONGROUND;
     }
 
-    vectorCopy(check.v.origin, entorig);
-    vectorCopy(check.v.origin, _movedFrom(movedFrom, numMoved));
-    movedEdict[numMoved] = check;
-    numMoved++;
-
-    // try moving the contacted entity
-    // C forces the pusher back to SOLID_BSP afterwards, so a non-solid
-    // pusher turns solid. Like Ironwail (quake-info-pool qfix
-    // movetype_push), restore its own solid, and only a solid pusher
-    // pushes.
-    const solidBackup = pusher.v.solid;
-    let block: Edict | null = null;
-    if (
-      solidBackup === SOLID_BSP ||
-      solidBackup === SOLID_BBOX ||
-      solidBackup === SOLID_SLIDEBOX
-    ) {
-      pusher.v.solid = SOLID_NOT;
-      svPushEntity(check, move);
-      // if it is still inside the pusher, block. A contents volume (water) is
-      // tested while not solid, so only something else can block it
-      if (pusher.v.skin < 0) {
-        block = svTestEntityPosition(sv.world, check);
-        pusher.v.solid = solidBackup;
-      } else {
-        pusher.v.solid = solidBackup;
-        block = svTestEntityPosition(sv.world, check);
-      }
-    } else {
-      block = svTestEntityPosition(sv.world, check);
-    }
-    if (block) {
-      // fail the move
-      if (check.v.mins[0] === check.v.maxs[0]) {
-        continue;
-      }
-      if (
-        check.v.solid === SOLID_NOT || check.v.solid === SOLID_TRIGGER ||
-        check.v.solid === SOLID_BSPTRIGGER
-      ) {
-        // corpse
-        check.v.mins[0] = check.v.mins[1] = 0;
-        vectorCopy(check.v.mins, check.v.maxs);
-        continue;
-      }
-
-      // try moving the entity up a bit if it's blocked by the pusher while
-      // also standing on it
-      // @see Ironwail Quake/sv_phys.c SV_PushMove
-      // Deviation: no map_checks warning (neither the cvar nor its check exists)
-      if (
-        riding && block === pusher &&
-        (sv_gameplayfix_elevators.value >= 2 ||
-          (sv_gameplayfix_elevators.value !== 0 && e <= svs.maxclients))
-      ) {
-        check.v.origin[2] += DIST_EPSILON;
-        if (svTestEntityPosition(sv.world, check) === null) {
-          continue; // move on to next entity
-        }
-      }
-
-      vectorCopy(entorig, check.v.origin);
-      svLinkEdict(sv.world, check, true);
-
-      vectorCopy(pushorig, pusher.v.origin);
-      svLinkEdict(sv.world, pusher, false);
-      pusher.v.ltime -= movetime;
-
-      // if the pusher has a "blocked" function, call it
-      // otherwise, just stay in place until the obstacle is gone
-      if (pusher.v.blocked) {
-        const globals = prGlobalStruct();
-        globals.self = prEdictToProg(pusher);
-        globals.other = prEdictToProg(check);
-        prExecuteProgram(pusher.v.blocked);
-      }
-
-      // move back any entities we already moved
-      for (let i = 0; i < numMoved; i++) {
-        vectorCopy(movedFrom[i], movedEdict[i]!.v.origin);
-        svLinkEdict(sv.world, movedEdict[i]!, false);
-        movedEdict[i] = null;
-      }
-
+    const result = pushEdict(pusher, check, riding, numMoved);
+    if (result === PUSH_STUCK) {
+      failPushMove(pusher, check, movetime, numMoved);
       return;
     }
+    if (result === PUSH_WAITS) {
+      if (numWaiting === 0) {
+        movedBefore = numMoved;
+      }
+      waiting[numWaiting] = check;
+      _pushmoveWaitingRides[numWaiting] = riding ? 1 : 0;
+      numWaiting++;
+    } else {
+      numMoved++;
+    }
   }
 
-  // not in C, whose moved_edict is on the stack: a module array would keep
-  // the edicts, and through them the map's word block, after the map ends
-  for (let i = 0; i < numMoved; i++) {
-    movedEdict[i] = null;
+  while (numWaiting > 0) {
+    if (numMoved === movedBefore) {
+      failPushMove(pusher, waiting[0]!, movetime, numMoved);
+      return; // nothing has made way since
+    }
+    movedBefore = numMoved;
+    const tries = numWaiting;
+    numWaiting = 0;
+    for (let i = 0; i < tries; i++) {
+      const ent = waiting[i]!;
+      if (ent.free) {
+        continue; // removed by a touch function
+      }
+      const rides = _pushmoveWaitingRides[i];
+      const result = pushEdict(pusher, ent, rides !== 0, numMoved);
+      if (result === PUSH_STUCK) {
+        failPushMove(pusher, ent, movetime, numMoved);
+        return;
+      }
+      if (result === PUSH_WAITS) {
+        waiting[numWaiting] = ent;
+        _pushmoveWaitingRides[numWaiting] = rides;
+        numWaiting++;
+      } else {
+        numMoved++;
+      }
+    }
   }
+
+  clearPushMove(numMoved);
+}
+
+// What became of an edict that pushEdict pushed
+const PUSH_MOVED = 0;
+const PUSH_STUCK = 1;
+/** Stopped by an edict that the pusher may yet push out of its way */
+const PUSH_WAITS = 2;
+
+/**
+ * Pushes one edict by _pushmoveMove. Records it as moved edict number slot,
+ * and puts it back where it was unless it moved.
+ */
+function pushEdict(
+  pusher: Edict,
+  check: Edict,
+  riding: boolean,
+  slot: number,
+): number {
+  const from = _movedFrom(_pushmoveMovedFrom, slot);
+  vectorCopy(check.v.origin, from);
+  _pushmoveMovedEdict[slot] = check;
+
+  // try moving the contacted entity
+  // C forces the pusher back to SOLID_BSP afterwards, so a non-solid
+  // pusher turns solid. Like Ironwail (quake-info-pool qfix
+  // movetype_push), restore its own solid, and only a solid pusher
+  // pushes.
+  const solidBackup = pusher.v.solid;
+  let block: Edict | null = null;
+  let stopper: Edict | null = null;
+  if (
+    solidBackup === SOLID_BSP ||
+    solidBackup === SOLID_BBOX ||
+    solidBackup === SOLID_SLIDEBOX
+  ) {
+    pusher.v.solid = SOLID_NOT;
+    stopper = svPushEntity(check, _pushmoveMove).ent;
+    // if it is still inside the pusher, block. A contents volume (water) is
+    // tested while not solid, so only something else can block it
+    if (pusher.v.skin < 0) {
+      block = svTestEntityPosition(sv.world, check);
+      pusher.v.solid = solidBackup;
+    } else {
+      pusher.v.solid = solidBackup;
+      block = svTestEntityPosition(sv.world, check);
+    }
+  } else {
+    block = svTestEntityPosition(sv.world, check);
+  }
+  if (!block) {
+    return PUSH_MOVED;
+  }
+
+  // fail the move
+  if (check.v.mins[0] === check.v.maxs[0]) {
+    return PUSH_MOVED;
+  }
+  if (
+    check.v.solid === SOLID_NOT || check.v.solid === SOLID_TRIGGER ||
+    check.v.solid === SOLID_BSPTRIGGER
+  ) {
+    // corpse
+    check.v.mins[0] = check.v.mins[1] = 0;
+    vectorCopy(check.v.mins, check.v.maxs);
+    return PUSH_MOVED;
+  }
+
+  // try moving the entity up a bit if it's blocked by the pusher while
+  // also standing on it
+  // @see Ironwail Quake/sv_phys.c SV_PushMove
+  // Deviation: no map_checks warning (neither the cvar nor its check exists)
+  if (
+    riding && block === pusher &&
+    (sv_gameplayfix_elevators.value >= 2 ||
+      (sv_gameplayfix_elevators.value !== 0 &&
+        check.index <= svs.maxclients))
+  ) {
+    check.v.origin[2] += DIST_EPSILON;
+    if (svTestEntityPosition(sv.world, check) === null) {
+      return PUSH_MOVED;
+    }
+  }
+
+  vectorCopy(from, check.v.origin);
+  if (stopper !== null && !neverPushed(stopper)) {
+    svLinkEdict(sv.world, check, false);
+    return PUSH_WAITS;
+  }
+  return PUSH_STUCK;
+}
+
+/**
+ * Puts the pusher, check, which is stuck, and the numMoved edicts that moved
+ * back where they were, and calls the pusher's blocked function.
+ */
+function failPushMove(
+  pusher: Edict,
+  check: Edict,
+  movetime: number,
+  numMoved: number,
+): void {
+  const movedEdict = _pushmoveMovedEdict;
+  const movedFrom = _pushmoveMovedFrom;
+  // back at its origin already, but the blocked function may move it
+  movedEdict[numMoved] = check;
+  vectorCopy(check.v.origin, _movedFrom(movedFrom, numMoved));
+  svLinkEdict(sv.world, check, true);
+
+  vectorCopy(_pushmovePushorig, pusher.v.origin);
+  svLinkEdict(sv.world, pusher, false);
+  pusher.v.ltime -= movetime;
+
+  // if the pusher has a "blocked" function, call it
+  // otherwise, just stay in place until the obstacle is gone
+  if (pusher.v.blocked) {
+    const globals = prGlobalStruct();
+    globals.self = prEdictToProg(pusher);
+    globals.other = prEdictToProg(check);
+    prExecuteProgram(pusher.v.blocked);
+  }
+
+  // move back any entities we already moved
+  for (let i = 0; i <= numMoved; i++) {
+    vectorCopy(movedFrom[i], movedEdict[i]!.v.origin);
+    svLinkEdict(sv.world, movedEdict[i]!, false);
+  }
+  clearPushMove(numMoved + 1);
+}
+
+/**
+ * Not in C, whose moved_edict is on the stack: a module array would keep the
+ * edicts, and through them the map's word block, after the map ends.
+ */
+function clearPushMove(numMoved: number): void {
+  for (let i = 0; i < numMoved; i++) {
+    _pushmoveMovedEdict[i] = null;
+  }
+  for (let i = 0; _pushmoveWaiting[i] != null; i++) {
+    _pushmoveWaiting[i] = null;
+  }
+}
+
+/** Whether a pusher goes by ent whatever happens */
+function neverPushed(ent: Edict): boolean {
+  return ent.v.movetype === MOVETYPE_PUSH ||
+    ent.v.movetype === MOVETYPE_NONE ||
+    ent.v.movetype === MOVETYPE_FOLLOW ||
+    ent.v.movetype === MOVETYPE_NOCLIP;
 }
 
 /** @see WinQuake/sv_phys.c SV_Physics_Pusher */
