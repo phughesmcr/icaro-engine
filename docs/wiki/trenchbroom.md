@@ -49,10 +49,14 @@ and id's items, which the base has none of (what else differs:
 
 - `target` fires every entity whose `targetname` is the same, after `delay`
   seconds; `killtarget` removes them.
-- `func_door`: build it shut; it slides along `angle` by its size less `lip`.
+- `func_door`: build it shut; it slides along `angle` by its size less `lip`. Give it
+  a `lip` smaller than its frame is thick, so that its end is inside the frame when it
+  is open: two faces in one place flicker.
   Give it a `targetname` to open it with a button or a trigger instead of by
   coming near.
-- `func_plat`: build it at the top, at the height of the floor it leads to.
+- `func_plat`: build it at the top, at the height of the floor it leads to. Its light
+  is worked out there too, so it can look wrong at the bottom. A lamp near it with
+  `delay` 3, which doesn't fade with distance, lights both alike.
 - `func_pad`: Icaro's own. A brush that players stand on, such as a slab 8 high with
   the `+0icaro_button` texture on top, which then lights up. Pads with the same
   `target` count together: with 2 (`count`) players on them they fire it, and a
@@ -78,7 +82,8 @@ and id's items, which the base has none of (what else differs:
 ## A course with checkpoints and a finish
 
 These are Icaro's own entities. With them a map is a race or an obstacle course,
-for one player or a room of them, and needs no QuakeC.
+for one player or a room of them, and needs no QuakeC. The base's start map is one:
+open a copy of `content/base/maps/start.map` to see how it's made.
 
 | Entity | What it does |
 | --- | --- |

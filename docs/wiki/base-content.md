@@ -11,7 +11,7 @@ starts at once. The base is a floor, not a game: no weapons and no monsters.
 It comes as two paks, both built from sources in this repository:
 
 - the **base pak** (`icaro/id1/pak0.pak`) is what a first visit plays. It may be at most
-  2 MiB, and was 899 KB on 16 December 2026;
+  2 MiB, and was 1,357 KB on 16 December 2026;
 - the **engine pak** (`icaro/engine.pak`) has what Icaro's own menus need and Quake's data lacks,
   today one picture, and is there under every game.
 
@@ -38,13 +38,24 @@ The compiled `progs.dat` and `csprogs.dat` are committed next to their QuakeC, s
 nobody needs a compiler to build or test. After changing the QuakeC, run
 `deno task base-qc` and commit each program with its `.sha256`; a test compares them.
 
+The start map is compiled too, so `start.map`, `start.bsp` and `start.lit` are committed
+together in `content/base/maps/`. To change it:
+
+1. Copy `start.map` to a game's `maps/` folder, open it in TrenchBroom and edit it there
+   ([trenchbroom](trenchbroom.md#make-a-map)). The folder in the repository takes no
+   other files, and compiling leaves some.
+2. Compile it with **Full**, and play it.
+3. Copy the three files back, and in `content/base/maps/` run
+   `shasum -a 256 start.map start.bsp start.lit > start.sha256`. A test compares them.
+
 ## Features
 
 | Feature | Status | Notes |
 | --- | --- | --- |
 | Console, menus, sounds and QuakeC | done | standard Quake's pictures, not the mission packs' |
 | A HUD drawn by client QuakeC, along the top of the screen | done | health, the clock and coins of a map that has them, the list of players, and the results; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
-| Two rooms, `start` and `next` | done | flat boxes, joined by a level change |
+| The start map: a course for one player or several, with two doors, a button, pads, a lift, a train and coins | done | `start`, made in TrenchBroom, and an example to copy ([trenchbroom](trenchbroom.md#a-course-with-checkpoints-and-a-finish)) |
+| A second room, `next` | done | a flat box for the tests. Nothing in the game leads to it, and its exit leads to `start` |
 | Doors, buttons, lifts, trains, triggers, teleporters, switchable and animated lights, and their sounds, for maps made for the base | done | Quake's names and keys, and how they differ: [README](../../content/base/qc/README.md#the-map-entities). Not tried with two players in a browser (unchecked) |
 | Checkpoints, a clock, a finish with results, pickups, and pads that players stand on together, for maps made for the base | done | Icaro's own entities ([trenchbroom](trenchbroom.md#a-course-with-checkpoints-and-a-finish)) |
 | Textures for maps made for the base: two looks, door, button, metal, light panel, liquids, a sky and tool textures | done | in `icaro.wad` (`deno task wad`), not in the paks ([trenchbroom](trenchbroom.md#textures)). Slime and lava don't hurt |
@@ -55,7 +66,6 @@ nobody needs a compiler to build or test. After changing the QuakeC, run
 ## In flight and planned
 
 - Planned: art made by hand; today's is generated.
-- Planned: steps, ledges and slopes in the rooms.
 - Not decided: running the benchmarks of 2D drawing on the base. It would change their
   numbers.
 

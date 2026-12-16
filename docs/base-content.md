@@ -254,7 +254,8 @@ entities, nothing more.
   through the engine's loader, compares its header CRC and every system def's
   offset with `progdefs.ts`, and checks the pak built with it against the
   budget; `content/base/tests/play_test.js` runs `map start` on the base alone: the
-  player spawns, stands, walks, jumps and reaches `next` through the trigger;
+  player spawns and stands, then walks and jumps in `next` and reaches `start`
+  through the trigger;
   `content/base/tests/entities_test.js` and `run_test.js` play the map entities with
   one to three players.
   All run under `deno task test`, so in CI. The map tests
@@ -280,14 +281,13 @@ the planes inward by Quake's hull sizes. The exit is a `trigger_changelevel`
 brush model with no faces and its own hull trees, grown outward by the hull. The
 entities lump holds `worldspawn`, `info_player_start`, an `info_player_coop` at
 each of the `spawns`, an `info_player_deathmatch` at each of those and at the
-start and, in `start`, the trigger. Both maps have 15 `spawns`, so each of 16
-players has a place. Two maps: `start` (the servers' default and `GD_MAPS.hub`; 512×512×256)
-and `next` (384×384×192, the second room, so that changelevel tests have
-somewhere to go; it has no exit of its own). `next` was chosen for the name
-because `trigger_changelevel` takes the map's name and `next` reads as what it
-is. A step, a ledge or a slope can come later as extra convex brushes; a real
-compiler (ericw-tools, GPL-3, which a developer can run but CI doesn't have) is
-for hand-made maps, if the base ever has them.
+start and, where there is an exit, the trigger. Both maps have 15 `spawns`, so each
+of 16 players has a place. Two maps: `start` (the servers' default and
+`GD_MAPS.hub`) and `next` (512×512×256), a generated room whose exit leads to
+`start`, so that the tests have a level change. `start` is a course made in TrenchBroom
+and compiled with ericw-tools (GPL-3, which a developer can run but CI doesn't
+have), so its compiled files are committed
+([base content](wiki/base-content.md#how-its-built)).
 
 ## How it's built and where it lives
 
@@ -378,8 +378,9 @@ leaves room under it for better art and sounds than the minimum. Estimate:
 | six help pages (built, 64 KB each, uncompressed)    | 384 KB         |
 | sounds (17 short clips, two 1.25 s loops, built)    | 88 KB          |
 | `progs.dat` (40 KB), the models (21 KB, built)      | 61 KB          |
-| two room maps with generated textures and lightmaps | 39 KB (built)  |
-| **Total**                                           | **870–910 KB** |
+| the start map (271 KB), its light (180 KB)          | 451 KB         |
+| a room with generated textures and lightmap         | 25 KB (built)  |
+| **Total**                                           | **1,357 KB**   |
 
 Generated art compresses well, so the transferred size should be a fraction of
 that; it was not measured.

@@ -18,7 +18,7 @@ import { Base_ReadSources } from "./sources.js";
 import { Gfx_Build } from "./gfx.js";
 import { WAD_TYP_QPIC } from "../../../tools/formats/wad.js";
 import { Png_Encode, Png_Expand } from "../../../tools/formats/png.js";
-import { BASE_MAP_NAMES, Map_Describe } from "./map.js";
+import { BASE_ROOM_NAMES, Map_Describe } from "./map.js";
 import { Maptex_All } from "./maptex.js";
 import { Mdl_Parse, Mdl_Render } from "./mdlview.js";
 import { PlayerMdl_Build } from "./player_mdl.js";
@@ -190,7 +190,7 @@ export async function Render_Maps(sources) {
     for (const m of tex.mips) mips.push(m);
   }
   out["maptex.png"] = await sheet(mips, 3, 800, palette);
-  for (const bsp of BASE_MAP_NAMES) {
+  for (const bsp of BASE_ROOM_NAMES) {
     const sketch = Room_Sketch(Map_Describe(sources, bsp));
     const name = bsp.slice("maps/".length, -".bsp".length);
     out["map-" + name + ".png"] = await sheet([sketch], 1, 2000, palette);

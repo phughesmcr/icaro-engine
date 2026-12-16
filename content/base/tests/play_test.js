@@ -1,7 +1,7 @@
 // Icaro's base alone (docs/base-content.md, step 6): the whole engine under
 // Deno on the base pak and nothing else, no LibreQuake and no id data. `map
 // start` runs the committed progs.dat (content/base/qc/): the player spawns at info_player_start,
-// stands on the floor, walks, jumps, and reaches `next` through the
+// stands on the floor, walks and jumps in `next`, and reaches `start` through its
 // trigger_changelevel. hostInit runs once per process, so this is its own
 // file and its tests run in order.
 
@@ -23,7 +23,7 @@ import { hostFrameStep } from "../../../src/host/frame.ts";
 import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
 import { Base_Build, Base_Progs } from "../gen/build.js";
 import { Base_ReadSources } from "../gen/sources.js";
-import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";
+import { BASE_ROOM_NAMES, Map_Describe, Map_StartOrigins } from "../gen/map.js";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
@@ -39,7 +39,8 @@ globalThis.addEventListener("unload", () => {
 });
 const pakPath = join(dir, "pak0.pak");
 writeFileSync(pakPath, Base_Build(sources, Base_Progs(sources)));
-const start = Map_Describe(sources, BASE_MAP_NAMES[0]);
+const next = Map_Describe(sources, BASE_ROOM_NAMES[0]);
+const startOrigin = Map_StartOrigins(sources, "info_player_start")[0];
 
 // What the engine says about itself while the tests run: a hostError, a
 // missing file or a QuakeC error shows up here
@@ -134,18 +135,22 @@ Deno.test("base play: map start spawns the player at info_player_start, standing
   p = await server();
   assert((p.flags & FL_ONGROUND) !== 0, "the player is on the ground");
   assertEqual(p.frame, FRAME_STAND, "standing frame");
-  assertEqual(p.origin[0], start.start.origin[0], "x");
-  assertEqual(p.origin[1], start.start.origin[1], "y");
+  assertEqual(p.origin[0], startOrigin[0], "x");
+  assertEqual(p.origin[1], startOrigin[1], "y");
   // the player's hull is 56 high with its origin 24 above its feet: standing
   // on the floor, the origin is 24 units up
   assert(
-    Math.abs(p.origin[2] - start.start.origin[2]) < 1,
+    Math.abs(p.origin[2] - startOrigin[2]) < 1,
     "z " + p.origin[2],
   );
   assertEqual(problems().join("\n"), "", "no problem lines while spawning");
 });
 
 Deno.test("base play: the player walks forward and jumps", async () => {
+  // a room with nothing in the way
+  cbufAddText("map next\n");
+  await signedOn();
+  await step(30);
   const x0 = (await server()).origin[0];
   cbufAddText("+forward\n");
   await step(20);
@@ -181,10 +186,10 @@ Deno.test("base play: the player walks forward and jumps", async () => {
   assertEqual(problems().join("\n"), "", "no problem lines walking");
 });
 
-Deno.test("base play: walking into the exit changes the map to next", async () => {
+Deno.test("base play: walking into the exit changes the map to start", async () => {
   // face the exit and walk: the trigger is east of the start
   const x = (await server()).origin[0];
-  assert(start.exit.mins[0] > x, "the exit is east of the player");
+  assert(next.exit.mins[0] > x, "the exit is east of the player");
   cbufAddText("+forward\n");
   let frames = 0;
   while (cls.signon === SIGNONS && frames < 400) {
@@ -198,10 +203,10 @@ Deno.test("base play: walking into the exit changes the map to next", async () =
   // the player came along: spawned in the new map with its parms
   await step(30);
   const q = await server();
-  assertEqual(q.name, "next", "map name after the exit");
+  assertEqual(q.name, "start", "map name after the exit");
   assertEqual(q.active, true, "the server is running");
-  assertEqual(q.classname, "player", "classname in next");
+  assertEqual(q.classname, "player", "classname in start");
   assertEqual(q.health, 100, "health through SetChangeParms");
-  assert((q.flags & FL_ONGROUND) !== 0, "standing in next");
+  assert((q.flags & FL_ONGROUND) !== 0, "standing in start");
   assertEqual(problems().join("\n"), "", "no problem lines changing map");
 });

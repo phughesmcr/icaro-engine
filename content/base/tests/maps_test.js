@@ -79,7 +79,12 @@ import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
 import { SURF_PLANEBACK } from "../../../src/sim/model/types.ts";
 import { Base_Build } from "../gen/build.js";
-import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";
+import {
+  BASE_COMPILED_MAP,
+  BASE_MAP_NAMES,
+  BASE_ROOM_NAMES,
+  Map_Describe,
+} from "../gen/map.js";
 import { Room_Build, ROOM_HULLS, Room_Parse, ROOM_TILE } from "../gen/room.js";
 import { Base_ReadSources } from "../gen/sources.js";
 import { MAPTEX_FLOOR, MAPTEX_WALL } from "../gen/maptex.js";
@@ -351,7 +356,7 @@ function buildPlayerModel() {
 const sources = Base_ReadSources(BASE_DIR);
 const pakBytes = Base_Build(sources);
 const descs = new Map(
-  BASE_MAP_NAMES.map((
+  BASE_ROOM_NAMES.map((
     n,
   ) => [n.slice("maps/".length, -".bsp".length), Map_Describe(sources, n)]),
 );
@@ -480,6 +485,21 @@ function frames(n) {
   }
 }
 
+Deno.test("base maps: the start map was compiled from the committed .map", async () => {
+  const hex = async (name) =>
+    new Uint8Array(await crypto.subtle.digest("SHA-256", sources.get(name)))
+      .toHex();
+  const want = [];
+  for (const name of ["maps/start.map", ...BASE_COMPILED_MAP]) {
+    want.push(await hex(name) + "  " + name.slice("maps/".length));
+  }
+  assertEqual(
+    new TextDecoder().decode(sources.get("maps/start.sha256")).trim(),
+    want.join("\n"),
+    "maps/start.sha256: compile start.map again, see docs/wiki/base-content.md",
+  );
+});
+
 Deno.test("base maps: both are in the pak, and every description builds the same bytes twice", () => {
   assertEqual(BASE_MAP_NAMES.join(), "maps/start.bsp,maps/next.bsp", "names");
   for (const [name, desc] of descs) {
@@ -520,7 +540,7 @@ Deno.test("base maps: Room_Parse refuses a bad description", () => {
   bad({ spawns: [[432, 256, 24]] }); // in the exit
 });
 
-for (const name of ["start", "next"]) {
+for (const name of descs.keys()) {
   Deno.test(`base maps: ${name} loads as the engine reads a BSP29`, async () => {
     const { desc, start, trigger } = await spawn(name);
     const [W, D, H] = desc.size;
@@ -749,18 +769,9 @@ for (const name of ["start", "next"]) {
   });
 }
 
-// play_test.js walks into start's exit with the base's own progs
-Deno.test("base maps: next has no exit to walk into", async () => {
-  const next = await spawn("next");
-  sizePlayer(next.player, 1);
-  place(next.player, 192, 192, 25);
-  next.player.v.velocity[0] = 320;
-  frames(60);
-  assertEqual(qcvm.prGlobalsFloat[G_TOUCHES], 0, "touches in next");
-});
-
+// play_test.js walks into the exit with the base's own progs
 Deno.test("base maps: the exit brush is a solid box in hulls 0 to 2, grown by the hull", async () => {
-  const { desc } = await spawn("start");
+  const { desc } = await spawn("next");
   const m = sv.models[2]; // the world is 1, *1 is 2 (model 0 is none)
   assertEqual(m.name, "*1", "the exit's model");
   const c = desc.exit.mins.map((v, i) => (v + desc.exit.maxs[i]) / 2);
