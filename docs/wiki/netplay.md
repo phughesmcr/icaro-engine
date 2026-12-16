@@ -6,8 +6,8 @@ on [net](net.md), and the server's physics on [server](server.md).
 
 Quake's multiplayer was made for local networks: each player saw their own
 movement only after a trip to the server and back. QuakeWorld made it work over
-modems. The client predicts itself, moves are numbered so that a lost one can be
-sent again, and what a player is sent depends on the rate they can take. Dedicated
+modems. The client predicts itself, each packet repeats the last moves in case one
+is lost, and what a player is sent depends on the rate they can take. Dedicated
 servers that anyone could run, found through a master list, did the rest.
 
 Icaro keeps QuakeWorld's ideas and changes where the server runs. A web page can't
@@ -35,7 +35,8 @@ A host opens a room from the Multiplayer menu, and the lobby gives it an
 eight-character code. The lobby passes messages between host and joiner until
 their browsers have connected, and is then out of the way: if it goes down, the
 game goes on, but nobody new can join. Where the two can't connect directly, the
-traffic goes through a relay (TURN).
+traffic goes through a relay (TURN), whose credentials the lobby renews during
+play, so without the lobby a relayed player drops when theirs run out.
 
 - A room is private unless its host lists it, and is listed with the host's name.
 - It ends when the host's page closes. A host that only loses its network
@@ -59,7 +60,8 @@ revision is read (`ICARO_REVISION`), and demos from older builds of Icaro don't
 play.
 
 The server runs each move as it arrives, for the time it covers, and tells
-the client when it can't predict. Prediction errors fade out instead of snapping.
+the client when it can't predict. Prediction errors of up to 64 units fade out
+(128 beside a moving door or lift); larger ones, such as a teleport, snap.
 
 ## Reconnecting
 
@@ -69,7 +71,9 @@ no goodbye, so guests retry until the lobby tells them that the room has gone.
 
 `reconnect` in the console joins the last server again, also after a kick or a
 failed connect; id's hangs. The player comes back as a new one. Starting a local
-game stops the retries. In a local game, `reconnect` is on [server](server.md).
+game stops the retries. In a local game, `reconnect` is on [server](server.md). A
+`reconnect` that a remote server sends at a level change only waits for the level: a
+server can't make the client connect anywhere.
 
 ## Features
 
@@ -114,38 +118,45 @@ To do once the work in flight has settled:
 
 Connecting:
 
-- One first join from the room list hadn't connected after 8 seconds. Nobody knows
-  why.
+- In December 2026 one first join from the room list hadn't connected after 8
+  seconds. Nobody knows why.
 - WebKit and Chromium on one machine can't join each other, because neither
   resolves the other's `.local` name. Safari across networks may need the relay.
   (unchecked)
-- Nobody knows how often players need the relay, or what it will cost. Its alerts
-  go only to a webhook or the Worker's log.
-- The menu's connecting message doesn't name the lobby that a link uses, though
+- Nobody knows how often players need the relay, or what it will cost: the
+  bandwidth figures are estimates. Its alerts
+  are Icaro's own, because Cloudflare has none for its relay's use, and go only to
+  a webhook or the Worker's log. A host may renew its credentials for as long as
+  its room lives, within the limit for its address.
+- The "Connecting to" message gives the room's code but doesn't name the lobby that a link uses, though
   the question before it does for a lobby that isn't the default.
 - The lobby's first filter counts in each Cloudflare location on its own. Its
   limit on messages starts again when it wakes from sleep, and what it writes past
-  the free plan's daily quota is kept only in memory. (unchecked)
+  the free plan's daily quota is kept only in memory. A firewall rule in
+  Cloudflare's dashboard would be an optional extra. (unchecked)
 
 Prediction, in units, with lag as each way:
 
-- Riding a lift or door at speed 400 misses the target (an average error of 1,
-  and 1.5 for 95 moves in 100). On 11 December 2026 it was 2.0 and 5.3 for a lift
+- Riding a lift or door at speed 400 misses the target, which is an average error
+  of at most 1, and at most 1.5 for 95 moves in 100. On 11 December 2026 it was 2.0 and 5.3 for a lift
   at 20 Hz with 100 ms of lag, and 0.9 and 5.6 at 72 Hz. The server runs a move
   when it arrives but moves lifts only on its own tick, and the client can't know
   which tick that was. Moving lifts for each move on the server would fix it.
 - About 1 move in 1,000 is off by more than 8 units. On 11 December 2026, 13 of
   22 such errors were dead players in lava, which nobody sees; the other 9 were on
   one staircase of `lqdm7`, where the server climbed a step and the client didn't.
-  That isn't explained.
-- With 200 ms of lag, some views are corrected by 30 to 340 units. Respawns and
-  teleports account for 112 of 280. The rest aren't explained; some look like a
-  fall that lands differently on each side, and need a recorded one to replay.
+  Other players' old positions in the client's replay are part of it, and rounding
+  of the position is another; the rest isn't explained.
+- With 200 ms of lag, the runs of 11 December 2026 corrected the view by more than
+  30 units 280 times. 112 were respawns or teleports, which nobody can predict. The
+  other 168 (half of them under 65 units) aren't explained. Some are a player
+  falling, put off by 300 to 340 units and back in the next frame; finding the
+  cause needs a recorded fall to replay.
 - The rerelease CTF's grapple moves its player from QuakeC, which can't be
   predicted, so the view jumps by 70 to 230 units at 100 ms as it catches and lets
   go. QuakeWorld's does too. The cure is a wider limit on smoothing, or predicting
   the hook. (unchecked in a browser)
-- Walking exactly head-on into a wall while a hair inside its corner stops the
+- Walking exactly head-on into a wall while 1/16 to 2 units inside its corner stops the
   player dead, as in QuakeWorld: `lq_e1m2` by door 12, `setpos 1599.5 1240 -8 0
   270 0` and `+forward`. Two degrees to either side, they slide past. NetQuake's
   `SV_TryUnstick` freed them.
@@ -161,14 +172,15 @@ Safety:
 Not tried (unchecked):
 
 - Any real network but one Wi-Fi, where a Galaxy S25 Ultra hosted a laptop with a
-  19 ms ping and no loss.
+  19 ms ping and no loss. The average prediction error was 0.05 units for the host
+  and 0.02 for the guest.
 - A phone host hidden for over 20 seconds, locked, or on iOS; a host hidden in
   Firefox or Safari.
 - In a live room: the relay, a full room, Cloudflare's Turnstile check, snapshots
   at 72 Hz, a host whose frame loop fails, the list of commands a server may send,
   and the flood limits with `say_team`, `tell` or a mod that forces colours.
 - Recent lobby changes on the deployed lobby, unreliable channels on iOS Safari,
-  messages of 64,000 bytes, and loss near a network's packet size.
+  messages of 64,000 bytes, the 4 bytes that escaping adds to some, and loss near a network's packet size.
 
 ## Decisions
 
