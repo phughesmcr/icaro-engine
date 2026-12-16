@@ -719,9 +719,8 @@ function clFindReader(protocol: number): ClReader | null {
  * The reader for the protocol a stream's svc_serverinfo names, or null. A
  * server's stream carries only PROTOCOL_ICARO: the readers for NetQuake's 15
  * and FitzQuake's 666 and 999 are for demos, so id's attract demos and old
- * recordings still play (docs/design/stage-5-pmove-protocol.md, Old demos,
- * playback only). Deviation: QuakeSpasm and Ironwail take their protocols
- * from a server too.
+ * recordings still play.
+ * Deviation: QuakeSpasm and Ironwail take their protocols from a server too.
  */
 function clStreamReader(protocol: number): ClReader | null {
   if (protocol !== PROTOCOL_ICARO && cls.demoplayback !== true) return null;

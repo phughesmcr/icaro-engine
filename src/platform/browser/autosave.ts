@@ -66,7 +66,8 @@ interface AutosaveOfferState {
 // The page opened with a URL that decides what to play itself
 export function autosaveUrlBlocksOffer(search: string): boolean {
   const params = new URLSearchParams(search);
-  return params.has("room") || params.has("map") || params.has("agent");
+  return params.has("room") || params.has("connect") || params.has("map") ||
+    params.has("agent");
 }
 
 export function autosaveEncodeMeta(

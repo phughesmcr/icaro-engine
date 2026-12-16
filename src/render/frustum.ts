@@ -1,6 +1,6 @@
 // Origin: Icaro
-// The backend's half of Scene.readHeadPose (docs/design/stage-6-contracts.md,
-// Passes and multiple views): poses the WebXR rig and reads the headset's eye
+// The backend's half of Scene.readHeadPose:
+// poses the WebXR rig and reads the headset's eye
 // frusta from the driver, as numbers. The front-end's view_frustum.ts culls
 // with them.
 import * as THREE from "three";

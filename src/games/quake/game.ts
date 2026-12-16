@@ -2,8 +2,7 @@
 // Quake's GameModule (src/game-api/game_module.ts): the server half of what the
 // engine gets from Quake, which only a realm with a server loads. It is Quake's
 // row in src/games/registry.ts, from which the entry points pass it to the host.
-// In C, these were linked in; docs/design/engine-interfaces.md 2.7. What every
-// realm loads, the page too, is manifest.ts.
+// In C, these were linked in. What every realm loads, the page too, is manifest.ts.
 //
 // svGiveF and hostGiveArmor are ported from WinQuake/host_cmd.c (with
 // QuakeSpasm's armour and hipnotic/rogue cases): give writes Quake's item

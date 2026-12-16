@@ -341,5 +341,5 @@ export function svKickF(
   }
 }
 
-// The page halves (docs/design/stage-4-separate-realms.md, PR 4b). The server
+// The page halves. The server
 // half of each runs where this thread has the server.

@@ -127,6 +127,11 @@ method so that neighbouring surfaces are drawn in one call. If a new version
 changes them, `tests/render/batched_mesh_test.ts` fails and the game warns and
 draws correctly but slower, so fix the adapter first.
 
+Swapping a node that the whole scene uses, such as fog's, makes Three.js rebuild
+every render pipeline, which stalls the game. So the scene keeps one fog node, with
+density 0 when fog is off, and only its values change. The warm-up before a map's
+first frame must be given that frame's fog for the same reason.
+
 ## In flight and planned
 
 - Planned: `exactOptionalPropertyTypes`. Structs that copy optional fields across
@@ -166,6 +171,4 @@ draws correctly but slower, so fix the adapter first.
 
 ## Design notes
 
-[structure-review](../design/structure-review-2026-12.md) and
-[structure-migration-plan](../design/structure-migration-plan.md), why the layout
-is as it is; [`tools/dev`](../../tools/dev/README.md), the developer tools.
+[`tools/dev`](../../tools/dev/README.md), the developer tools.

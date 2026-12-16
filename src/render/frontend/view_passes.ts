@@ -1,6 +1,6 @@
 // Origin: WinQuake/gl_rmain.c; Quakespasm-Spiked Quake/gl_rmain.c
-// The passes of one view (docs/design/stage-6-contracts.md, Passes and
-// multiple views): the map's skyroom, when the last view saw sky, then the
+// The passes of one view:
+// the map's skyroom, when the last view saw sky, then the
 // view. The front-end puts each pass's camera in the view record and what it
 // shows in the tables, and the backend draws it at once (Scene.draw). Core:
 // nothing here imports three.

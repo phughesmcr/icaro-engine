@@ -108,7 +108,7 @@ function playerOrigin() {
 }
 
 Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
-  // the game's client half (docs/design/engine-interfaces.md 2.7): menus, HUD and
+  // the game's client half: menus, HUD and
   // temp entities reach the engine only through these
   assert(
     gameClientState.client === createQuakeClient({}),

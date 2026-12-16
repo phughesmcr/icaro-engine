@@ -1,7 +1,6 @@
 // Origin: Icaro
 /**
- * Browser-hosted room joiners for a server in a Worker
- * (docs/design/server-worker.md, WebRTC joiners): a Worker has no
+ * Browser-hosted room joiners for a server in a Worker: a Worker has no
  * RTCPeerConnection, so the page keeps each joiner's peer connection and
  * relays its two data channels' messages over the server Worker's port, and
  * the Worker's WebRTC driver (webrtc.ts, rtcAdoptPeer) runs the host's

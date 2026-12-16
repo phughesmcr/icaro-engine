@@ -1,6 +1,5 @@
 // Origin: Icaro
-// The three.js backend's cache for each drawn entity
-// (docs/design/stage-6-contracts.md, "The entity cache"): the meshes,
+// The three.js backend's cache for each drawn entity: the meshes,
 // geometry and materials it keeps between frames for an alias, sprite or
 // brush entity, and its alpha state, in an array indexed by the entity's
 // render key (the instance table's `key` column, frontend/instances.ts).

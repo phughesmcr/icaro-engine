@@ -4,8 +4,8 @@
 // maps set it with the worldspawn "fog" key and (mg1, mg3, dopa) with
 // stuffcmd( "fog ..." ) from QuakeC, so this follows FitzQuake/Ironwail.
 //
-// This module is the client-side fog state (docs/design/engine-interfaces.md 2.6,
-// decision 3) and does not import three: fogFillFrame resolves this frame's
+// This module is the client-side fog state
+// and does not import three: fogFillFrame resolves this frame's
 // density, colour and sky fog into clFog, the RenderFrame's fog, and the
 // renderer applies it (scene_passes.ts rSetupFog). fogInit binds the client's
 // clock; until then the fades run against time 0, as with no client before.
@@ -403,7 +403,7 @@ export function fogGetDensity(): number {
 }
 
 /**
- * The RenderFrame's fog (docs/design/engine-interfaces.md 2.6). One object for the
+ * The RenderFrame's fog. One object for the
  * client's lifetime: `color` is fogGetColor's own array, so the renderer's
  * fog uniforms change values, never identity (#346).
  */

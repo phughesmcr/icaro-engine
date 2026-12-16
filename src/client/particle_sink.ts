@@ -2,7 +2,7 @@
 // The particle effects the client spawns while parsing and relinking
 // (r_part.c's R_* spawners). client/ may not import fx/, so the interface is
 // here, on the consumer's side; the browser's compose installs fx's
-// implementation (docs/design/stage-6-contracts.md, Particles).
+// implementation.
 
 import type { Entity } from "../sim/entity_types.ts";
 

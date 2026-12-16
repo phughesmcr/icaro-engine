@@ -1,6 +1,5 @@
 // Origin: Icaro
-// The tables the three.js backend's Scene allocates (three_scene.ts;
-// docs/design/stage-6-contracts.md, Tables written each view). Apart from the
+// The tables the three.js backend's Scene allocates (three_scene.ts). Apart from the
 // Scene so that the tables' readers (lightmap.ts, the particles) don't import
 // the resources, which load the world (world_load.ts).
 

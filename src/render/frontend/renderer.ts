@@ -1,6 +1,6 @@
 // Origin: Icaro; WinQuake/gl_rmisc.c
-// The front-end's Renderer port over a backend's Scene
-// (docs/design/stage-6-contracts.md): it fills the scene's tables from the
+// The front-end's Renderer port over a backend's Scene:
+// it fills the scene's tables from the
 // client's frame and world, and tells the backend when to draw them.
 // apps/web/src/render_browser.ts gives it the three.js backend.
 

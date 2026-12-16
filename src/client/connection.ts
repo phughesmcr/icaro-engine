@@ -163,7 +163,7 @@ import {
   vResetPunchAngles,
   vUsePrediction,
 } from "./view/view.ts";
-import { sysFloatTime, sysPageURL } from "../platform/sys.ts";
+import { sysFloatTime, sysLeaveGameURL, sysPageURL } from "../platform/sys.ts";
 import {
   clGetEntityFrame,
   clGetPredictedPlayer,
@@ -427,12 +427,7 @@ export function clDisconnectF(): void {
     clientHostCalls.hostShutdownServer(false);
   }
 
-  // Clear room from browser URL on explicit disconnect
-  if (
-    typeof window !== "undefined" && window.location.search.includes("room=")
-  ) {
-    history.replaceState(null, "", sysPageURL(null));
-  }
+  sysLeaveGameURL();
 }
 
 // clEstablishConnection
@@ -807,7 +802,7 @@ export function clLerpPoint(): number {
 
   // Deliberate deviation from QuakeSpasm/Ironwail: the local server is in a
   // Worker and doesn't tick inside this frame, so its entities lerp as a
-  // remote one's do (docs/design/server-worker.md).
+  // remote one's do.
   if (f === 0 || cl_nolerp.value !== 0 || cls.timedemo) {
     cl.time = cl.mtime[0];
     return 1;

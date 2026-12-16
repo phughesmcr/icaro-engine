@@ -378,7 +378,7 @@ Deno.test("UD_LaunchURL and UD_LauncherURL keep what isn't content", () => {
   assertEqual(
     udLauncherURL(
       "/",
-      "?base=rerelease&game=mg1&map=e1m1&skill=2&room=a&server=b" +
+      "?base=rerelease&game=mg1&map=e1m1&skill=2&room=a&server=b&connect=c" +
         "&listen=4&renderer=webgl",
     ),
     "/?renderer=webgl&launcher=1",

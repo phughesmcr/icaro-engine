@@ -1,7 +1,7 @@
 // Origin: Icaro
 // sv_autoload 1's "Load last save? (y/n)" (Ironwail host_cmd.c Host_AutoLoad's
 // SCR_ModalMessage), on the game client's screen. A server in its Worker has
-// none, so it asks its page's (docs/design/server-worker.md, Save and load).
+// none, so it asks its page's.
 
 import { keyModalActive } from "../console/keys/keys.ts";
 import { gameClientState } from "./game_client.ts";

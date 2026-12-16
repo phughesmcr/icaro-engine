@@ -422,7 +422,7 @@ export function introWant(
     }
     return { base: "librequake", named: true, missing: true };
   }
-  if (params.has("room") || params.has("map")) {
+  if (introJoins(params) || params.has("map")) {
     return { base: "librequake", named: true, missing: false };
   }
   if (choice === "id1" && id1) return { base: null, named: false };
@@ -454,9 +454,14 @@ export function introDecide(
   return { ask: want };
 }
 
+// Whether a link joins a game: a room, or a game server
+function introJoins(params: URLSearchParams): boolean {
+  return params.has("room") || params.has("connect");
+}
+
 /** What a URL that names its content starts, in words. */
 export function introDescribe(params: URLSearchParams): string {
-  return params.has("room") ? "a multiplayer game" : introContent(params);
+  return introJoins(params) ? "a multiplayer game" : introContent(params);
 }
 
 // The content a URL names, in words: what a room's link needs, too
@@ -714,6 +719,9 @@ function introWhy(params: URLSearchParams, want: IntroWanted): string {
       return "This link starts a multiplayer game, which runs LibreQuake: " +
         "lobby rooms use its maps.";
     }
+    if (params.has("connect")) {
+      return "This link starts a multiplayer game, which runs LibreQuake.";
+    }
     if (params.has("map")) {
       return "This link starts a map by name. LibreQuake runs it.";
     }
@@ -776,6 +784,8 @@ function introShow(
         want.missing === true ?
           (params.has("room") ?
             "This link's room runs " :
+            params.has("connect") ?
+            "This link's game runs " :
             "This link starts ") +
           introContent(params) + ", which needs id Software's own files. " +
           "They aren't in this browser. Add them below, or play LibreQuake." :

@@ -26,27 +26,15 @@ other documents say why things are as they are.
 
 Code cites these.
 
-- [engine-interfaces.md](design/engine-interfaces.md): `RenderFrame`,
-  `RenderSession`, the `Renderer` port, `SoundListener`, `GameModule`.
-- [server-worker.md](design/server-worker.md): the server in a Web Worker.
 - [protocol-design.md](design/protocol-design.md): the versioned Icaro
   protocol.
 - [browser-hosted-rooms.md](design/browser-hosted-rooms.md): rooms hosted in a
   browser tab, joined over WebRTC through a lobby.
 - [agent-interface.md](design/agent-interface.md): the engine as played by LLM
   agents.
-- [stage-5-pmove-protocol](design/stage-5-pmove-protocol.md): QuakeWorld
-  movement for players, and playback-only readers for old demos.
-- [stage-6-contracts](design/stage-6-contracts.md): the scene, game
-  registration, UI and audio ports.
 
 ## Reviews and measurements
 
-- [structure-review-2026-12.md](design/structure-review-2026-12.md): what is
-  where and why, the root causes of the structure's problems, the decisions of
-  2026-12-12 and the target layout.
-- [structure-migration-plan.md](design/structure-migration-plan.md): the
-  staged migration to that layout, with a gate for each PR.
 - [multiplayer-security.md](audit/multiplayer-security.md): the threat model of
   netcode, rooms and the lobby, and the URL parameter rules.
 - [netplay-baseline](netplay-baseline-2026-12.md): netplay measurements and the
@@ -63,6 +51,11 @@ last commit that had them:
 git ls-tree -r --name-only 46d38db docs
 git show 46d38db:docs/mobile-roadmap.md
 ```
+
+The designs the 2026-12 restructuring followed (`docs/design/`:
+`structure-review-2026-12.md`, `structure-migration-plan.md`,
+`engine-interfaces.md`, `server-worker.md` and the three `stage-` files) are at
+9a5b32e. What they left open is on the wiki.
 
 The guide for game makers (`GAMEDEV.md`) and its starter game (`templates/game/`)
 are at 6892366; they were deleted until the engine settles.

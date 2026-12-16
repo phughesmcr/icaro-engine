@@ -111,8 +111,7 @@ let hostShutdownSkipWait = false;
 let hostShutdownAlwaysSkipWait = false;
 
 /**
- * Web-only: a server Worker's host never waits in hostShutdownServer
- * (docs/design/server-worker.md).
+ * Web-only: a server Worker's host never waits in hostShutdownServer.
  */
 export function hostSetShutdownNoWait(nowait: boolean): void {
   hostShutdownAlwaysSkipWait = nowait;

@@ -1,6 +1,5 @@
 // Origin: Icaro
-// The view record (Scene.tables.view; docs/design/stage-6-contracts.md,
-// Passes and multiple views): what the backend reads of the view being drawn,
+// The view record (Scene.tables.view): what the backend reads of the view being drawn,
 // copied from the client's frame by the front-end. The frame's clock fields
 // are accessors that allocate a heap number on each read, so the fill reads
 // each once.

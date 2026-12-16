@@ -1,14 +1,13 @@
 // Origin: Icaro
-// What a game supplies to the engine: docs/design/engine-interfaces.md 2.7. The entry points (apps/web/src/engine_start.ts,
+// What a game supplies to the engine. The entry points (apps/web/src/engine_start.ts,
 // apps/room-server/game_server.ts, apps/headless/host.ts's callers) register
 // their games in a GameRegistry (src/games/registry.ts; server_games.ts,
 // client_registry.ts) and pass the chosen game's halves to the host, which
 // hands each part to the engine code that uses it. Core never imports a game; src/games/quake/game.ts is
 // Quake's module.
 //
-// A game is three objects (stage 4 PR 12b, docs/design/stage-4-separate-realms.md
-// "Game modules on the page"): its GameManifest, which every realm loads and
-// which imports nothing from src/server/; its GameModule, the server half, which
+// A game is three objects: its GameManifest, which every realm loads and which
+// imports nothing from src/server/; its GameModule, the server half, which
 // only a realm with a server needs; and its ClientGame (createClient and the
 // temp entities), so the dedicated server, which imports the GameModule, loads
 // no client module.
@@ -361,7 +360,7 @@ export interface GameClient {
    */
   hidesViewModel(items: number): boolean;
 
-  // The screen, which docs/design/engine-interfaces.md 2.7 puts on GameClient:
+  // The screen, which belongs on GameClient:
   // core's keys.ts and console.ts and host/commands/ reach it through here
   // until the engine half of gl_screen.ts moves into core (phase 4D).
   /** scrUpdateScreen */
@@ -460,7 +459,7 @@ export interface ClientGame {
 }
 
 /**
- * One game as a realm registers it (docs/design/stage-6-contracts.md "Games"):
+ * One game as a realm registers it:
  * the halves that realm loads, from compose, never from a module body.
  */
 export interface RegisteredGame {

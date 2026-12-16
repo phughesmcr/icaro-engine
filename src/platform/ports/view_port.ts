@@ -1,5 +1,5 @@
 // Origin: Icaro
-// The Renderer port (docs/design/engine-interfaces.md, sections 2.1 to 2.4). Types
+// The Renderer port. Types
 // only: the core layer defines the port and the client fills it; the
 // front-end (src/render/frontend/renderer.ts) implements it. The
 // types are structural, so the client's own objects satisfy them without core

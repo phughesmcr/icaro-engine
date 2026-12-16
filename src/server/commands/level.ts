@@ -215,4 +215,4 @@ export function svReconnect(): void {
   }
 }
 
-// The page halves (docs/design/stage-4-separate-realms.md, PR 4b)
+// The page halves

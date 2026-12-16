@@ -94,20 +94,19 @@ Deno.test("map and load on a client without its server Worker say there is no lo
   }
 });
 
-Deno.test("a new map takes the last room from the address, and leaves its own room there", async () => {
+Deno.test("a new map takes the last room or game server from the address, and leaves its own room there", async () => {
   const old = { location: globalThis.location, history: globalThis.history };
   const oldState = client.cls.state;
   const location = {
     origin: "https://example.test",
     pathname: "/",
-    search: "?room=AAAA2222",
+    search: "",
   };
   let spawned = null;
   try {
     await TD_MountBase();
     client.cls.state = client_host.ca_disconnected;
     globalThis.location = location;
-    globalThis.window = globalThis;
     globalThis.history = {
       replaceState: (_state, _title, url) =>
         location.search = new URL(url).search,
@@ -115,18 +114,20 @@ Deno.test("a new map takes the last room from the address, and leaves its own ro
     setLocalServerLink(localServer(), {
       spawn: (_text, _map, _save, done) => spawned = done,
     });
-    output(() => cmd.cmdExecuteString("map start", cmd_state.srcCommand));
-    assertEqual(location.search.includes("room="), false, "the last room");
+    for (const last of ["?room=AAAA2222", "?base=icaro&connect=wss://a.test"]) {
+      location.search = last;
+      output(() => cmd.cmdExecuteString("map start", cmd_state.srcCommand));
+      assertEqual(location.search, "", "left " + last);
 
-    // The lobby answers before the page's next frame runs connect local
-    spawned(true);
-    location.search = "?room=BBBB3333";
-    const said = output(() => cmd.cbufExecute());
-    assertEqual(said.includes("Connecting to local"), true, "it connects");
-    assertEqual(location.search, "?room=BBBB3333", "this game's room");
+      // The lobby answers before the page's next frame runs connect local
+      spawned(true);
+      location.search = "?room=BBBB3333";
+      const said = output(() => cmd.cbufExecute());
+      assertEqual(said.includes("Connecting to local"), true, "it connects");
+      assertEqual(location.search, "?room=BBBB3333", "this game's room");
+    }
   } finally {
     setLocalServerLink(null, null);
-    delete globalThis.window;
     globalThis.location = old.location;
     globalThis.history = old.history;
     client.cls.state = oldState;

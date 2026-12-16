@@ -1,6 +1,6 @@
 // Origin: Icaro
-// Both realms. r_showbboxes with the server in a Worker
-// (docs/design/stage-4-separate-realms.md): the Worker packs what the renderer
+// Both realms. r_showbboxes with the server in a Worker:
+// the Worker packs what the renderer
 // reads of the server (DebugServerView) into one buffer, and the page serves a
 // DebugServerView from the last one it got.
 

@@ -68,7 +68,7 @@ function _hostFrame(time: number): void {
  * aborted): hostFrameEnd is not to run.
  *
  * Web-only split of _Host_Frame, so a lockstep step can wait between the
- * halves for a server in a Worker (docs/design/stage-4-separate-realms.md).
+ * halves for a server in a Worker.
  * @see WinQuake/host.c _Host_Frame
  */
 export function hostFrameBegin(time: number): boolean {
@@ -120,8 +120,7 @@ let hostWorkerTicker: ((frametime: number) => void) | null = null;
 /**
  * Web-only: on a page whose server runs in a Worker, ticker is called at the
  * end of every frame where C runs Host_ServerFrame, with that tick's frame
- * time, so the Worker runs the ticks this host would have
- * (docs/design/server-worker.md, Timing). null stops it.
+ * time, so the Worker runs the ticks this host would have. null stops it.
  */
 export function hostSetWorkerTicker(
   ticker: ((frametime: number) => void) | null,
@@ -147,7 +146,7 @@ export function hostSetConfigDoneCallback(
 /**
  * Web-only: a lockstep frame on a page whose server runs in a Worker. `step`
  * runs the server's tick between the two halves, so this frame reads its
- * reply (docs/design/stage-4-separate-realms.md, Stepping).
+ * reply.
  */
 export async function hostFrameStep(
   time: number,
@@ -224,7 +223,7 @@ function _hostFrameAfterServer(): void {
   }
 
   // Web-only: the tick this frame ran for a server Worker, after the reads,
-  // so what it says was read goes first (docs/design/server-worker.md)
+  // so what it says was read goes first
   if (hostWorkerTick >= 0) {
     const tick = hostWorkerTick;
     hostWorkerTick = -1;

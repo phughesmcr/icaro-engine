@@ -62,9 +62,3 @@ game server, is silent and loads no audio code.
   commands replace it, as in Ironwail.
 - `_snd_mixahead` and `snd_noextraupdate` are registered so that old configs
   load, and do nothing.
-
-## Design notes
-
-[stage 6 contracts](../design/stage-6-contracts.md#audio) (the output port);
-[engine-interfaces](../design/engine-interfaces.md) §2.4 (`SoundListener`, which
-the client owns).

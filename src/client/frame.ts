@@ -1,6 +1,6 @@
 // Origin: Icaro
-// The client's side of the Renderer port (docs/design/engine-interfaces.md
-// 2.1, 2.2, 2.4): the one RenderFrame, RenderWorld and SoundListener the
+// The client's side of the Renderer port:
+// the one RenderFrame, RenderWorld and SoundListener the
 // client owns, allocated once at import and bound by clHostRegister. The
 // clock, replaceable client state and world model are getters over the
 // canonical client state, so they never go stale and the frame needs no

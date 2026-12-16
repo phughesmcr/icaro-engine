@@ -68,7 +68,3 @@ textures and meshes.
   ends the game.
 - Which models glow (flames, Chthon) is listed by the game module, not the engine.
 - Light without colour stays as one value a point, where Ironwail makes it three.
-
-## Design notes
-
-[engine-interfaces](../design/engine-interfaces.md) §2.2, the uploader.

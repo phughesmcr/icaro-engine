@@ -157,9 +157,3 @@ Other:
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` are 0, which fits them to
   the screen.
 - `^` colour codes are drawn as written, as in Ironwail.
-
-## Design notes
-
-[stage-6-contracts](../design/stage-6-contracts.md), the two halves;
-[engine-interfaces](../design/engine-interfaces.md) §2.3 and §6, the renderer's
-port.

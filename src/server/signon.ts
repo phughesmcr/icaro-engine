@@ -275,7 +275,6 @@ export function svCheckMovevars(): boolean {
  * that is not what it has, so its prediction falls as the server's pmove
  * step does (svPmoveFill). Runs after the broadcast is appended: `resent`
  * says that it carried entgravity 1.
- * @see docs/design/stage-5-pmove-protocol.md Movevars
  */
 export function svCheckEntGravity(client: Client, resent: boolean): void {
   if (resent) client.entgravitySent = 1;
