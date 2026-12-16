@@ -79,6 +79,8 @@ import {
   netLobbyServer,
   netUnconfirmedLobby,
 } from "../../../src/net/rooms.ts";
+import { netSetOfficialServers } from "../../../src/net/official_servers.ts";
+import { OFFICIAL_SERVERS } from "./official_servers.ts";
 import { netFailConnect } from "../../../src/net/connect.ts";
 import { cl, cls } from "../../../src/client/session.ts";
 import {
@@ -315,6 +317,7 @@ export async function engineStart(
   }
 
   sysSetPageContent(base ?? "id1", comGameDirArgs(parms.argv));
+  netSetOfficialServers(OFFICIAL_SERVERS);
 
   // index.html's <progress>. Each pak reports its own fraction, 0 to 1.
   const loadingProgress = document.getElementById("loading-progress");
@@ -493,7 +496,11 @@ export async function engineStart(
 
   // ?connect=: urlCfgGameServer's address can't end the quoted argument either
   const joinGameServer = (raw: string): void => {
-    const server = urlCfgGameServer(raw, location.hostname);
+    const server = urlCfgGameServer(
+      raw,
+      location.hostname,
+      OFFICIAL_SERVERS.map((official) => official.address),
+    );
     if (server !== null) {
       cbufAddText('connect "' + server + '"\n');
     } else {

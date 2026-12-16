@@ -511,19 +511,19 @@ Deno.test("URLCfg_LobbyServer: public lobbies need a DNS name and TLS", () => {
   }
 });
 
-Deno.test("a ?connect= link joins only a listed game server, or a local one from a page on this machine", () => {
-  const event = "wss://tournament.anglezarke.games";
+Deno.test("a ?connect= link joins only an official server, or a local one from a page on this machine", () => {
+  const event = "wss://play.example.com";
   const site = "quake.anglezarke.games";
   const cases: [string | null, string, string | null][] = [
     // [?connect=, the page's hostname, expected]
     [event, site, event],
     [event + "/", site, event],
     [event, "localhost", event],
-    ["ws://tournament.anglezarke.games", site, null],
+    ["ws://play.example.com", site, null],
     [event + ":4433", site, null],
     [event + "/mp", site, null],
     [event + ".evil.example", site, null],
-    ["wss://user:pw@tournament.anglezarke.games", site, null],
+    ["wss://user:pw@play.example.com", site, null],
     [event + '";quit;"', site, null],
     ["wss://evil.example", site, null],
     ["wss://evil.example", "localhost", null],
@@ -538,7 +538,7 @@ Deno.test("a ?connect= link joins only a listed game server, or a local one from
     [null, "localhost", null],
   ];
   for (const [raw, page, expected] of cases) {
-    const got = urlCfgGameServer(raw, page);
+    const got = urlCfgGameServer(raw, page, [event]);
     if (got !== expected) {
       throw new Error(`${raw} on ${page}: expected ${expected}, got ${got}`);
     }

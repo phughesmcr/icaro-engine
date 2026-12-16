@@ -25,6 +25,10 @@ import type {
   netMultiplayerAvailable,
   netQueryRooms,
 } from "../net/rooms.ts";
+import type {
+  netJoinOfficialServer,
+  netOfficialServers,
+} from "../net/official_servers.ts";
 import type { Renderer } from "../platform/ports/view_port.ts";
 
 /**
@@ -222,6 +226,8 @@ export interface ClientServices {
   readonly netLobbyServer: typeof netLobbyServer | null;
   readonly netQueryRooms: typeof netQueryRooms | null;
   readonly netLobbyJoinURL: typeof netLobbyJoinURL | null;
+  readonly netOfficialServers: typeof netOfficialServers | null;
+  readonly netJoinOfficialServer: typeof netJoinOfficialServer | null;
   readonly netCanHostInBrowser: typeof netCanHostInBrowser | null;
   readonly netHostRoom: typeof netHostRoom | null;
 }

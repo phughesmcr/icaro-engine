@@ -2,9 +2,11 @@
 
 `game_server.ts` runs one room without a browser: the whole server from `src/`
 (QuakeC, physics, collision, the protocol) at 60 ticks a second, reached over a
-WebSocket. The netplay harness (`tools/netplay/`) and the socket tests run it.
+WebSocket. A game's creator can run it as an
+[official server](../../docs/wiki/netplay.md#official-servers); the netplay harness
+(`tools/netplay/`) and the socket tests run it too.
 
-Players don't need it. They host rooms in their own browser, over WebRTC, found
+Players don't need it to play with friends. They host rooms in their own browser, over WebRTC, found
 through the [lobby](../lobby/worker/README.md); see the
 [netplay page](../../docs/wiki/netplay.md).
 
@@ -19,7 +21,7 @@ deno task game
 ```
 
 It plays LibreQuake's `start` at `ws://127.0.0.1:26000`. Join it by a link
-([running an event](../../docs/wiki/netplay.md#running-an-event)) or from the game's console:
+([official servers](../../docs/wiki/netplay.md#official-servers)) or from the game's console:
 
 ```text
 connect ws://127.0.0.1:26000
@@ -45,7 +47,7 @@ needs `-wstls` with a certificate, or an HTTPS proxy in front of it.
 | `-game <dir>` | none | A game directory beside the pak's `id1/`, searched first. The last one wins; `rogue`, `hipnotic` and `quoth` set their flag too |
 | `-coop <0\|1>`, `-teamplay <n>`, `-skill <n>`, `-fraglimit <n>`, `-timelimit <n>` | the cvars' defaults | The Game Options menu's values, clamped to its ranges and set before the map spawns. `-coop 1` turns `deathmatch` off |
 | `-ticrate <seconds>` | `1/60` | `sys_ticrate`, the length of a tick, 0.001 to 0.1. Each tick sends a snapshot, so a shorter one costs CPU and bandwidth; `0.05` is WinQuake's 20 Hz |
-| `-condebug` | off | Log the console to `qconsole.log` in the game directory, if the server may write there: neither `deno task game` nor the container image may |
+| `-condebug` | off | Log the console to `qconsole.log` in the game directory, if the server may write there: `deno task game` may not |
 
 `deno task game` may listen on `127.0.0.1:26000` only and read any file. For
 another port or address run `apps/room-server/game_server.ts` with its own
