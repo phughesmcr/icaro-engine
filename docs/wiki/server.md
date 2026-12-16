@@ -177,6 +177,10 @@ Other differences:
 - Walking out of water tests the walker's own jump time, as Quakespasm-Spiked
   does; id tests the last client that ran.
 - A pusher gets its own `solid` back after a move; id sets `SOLID_BSP`.
+- A train that rises as it travels carries players who touch each other,
+  whichever joined first. id's pushes each entity once, in the order of the entity
+  list, and held the train for good if the one behind came first. A rotating
+  brush (`svPushRotate`) still does.
 - A trace to a position that isn't a finite number stops at its start; in id's it
   loops for ever.
 - `load` clears the world and every entity first, and an unknown save version is
