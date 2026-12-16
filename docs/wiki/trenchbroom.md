@@ -61,7 +61,8 @@ and id's items, which the base has none of (what else differs:
   the `+0icaro_button` texture on top, which then lights up. Pads with the same
   `target` count together: with 2 (`count`) players on them they fire it, and a
   `func_door` of that name stays open until they leave, and then for its `wait`. One who
-  plays alone needs only themselves, so allow them the time to reach the door. Don't
+  plays alone needs only themselves, so allow them the time to reach the door. Stepping
+  or jumping off and on fires the `target` again, and every pad needs one. Don't
   make a door toggle, or fire it through a relay, if it has to be held open.
 - `func_train`: place a `path_corner` at each stop and chain them with `target`.
   The train's lowest corner (least x, y and z) goes to each, so it can be built

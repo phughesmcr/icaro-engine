@@ -9,8 +9,8 @@ the players who are still on their way, so one who plays alone gets through;
 -1 is all of them.
 
 The first pad of a group does its work, and looks for the players 10 times a
-second, since a touch is only for a player who moves. Nothing of a group is
-kept, so a killtarget can remove any of its pads.
+second, since a touch is only for a player who moves. All of them keep whether
+the group has fired, so a killtarget can remove any pad.
 */
 
 // is the player standing on the pad? their middle has to be over it
@@ -92,12 +92,31 @@ void(float missing) TellWaiting =
 	}
 };
 
-// a door that is open starts its wait again; a toggled one would shut
+// whether self's group has fired, and when it reaches its target
+void(float fired) SetGroup =
+{
+	local entity pad;
+
+	pad = find(world, classname, "func_pad");
+	while (pad != world)
+	{
+		if (pad.target == self.target)
+		{
+			pad.state = fired;
+			pad.fired_at = time + self.delay;
+		}
+		pad = find(pad, classname, "func_pad");
+	}
+};
+
+// A door that is open starts its wait again; a toggled one would shut. One that
+// met a player opens again, without firing its own target each time.
 void() HoldDoors =
 {
 	local entity door, pad;
 
 	pad = self;
+	holding_doors = TRUE;
 	door = find(world, targetname, pad.target);
 	while (door != world)
 	{
@@ -109,6 +128,7 @@ void() HoldDoors =
 		door = find(door, targetname, pad.target);
 	}
 	self = pad;
+	holding_doors = FALSE;
 };
 
 void() pad_think =
@@ -137,7 +157,7 @@ void() pad_think =
 		needed = playing;
 	if (!on || on < needed)
 	{
-		self.state = AT_REST;
+		SetGroup(AT_REST);
 		if (on && time >= self.quiet_until)
 		{
 			self.quiet_until = time + 1;
@@ -147,10 +167,10 @@ void() pad_think =
 	}
 	if (self.state == AT_REST)
 	{
-		self.state = AWAY;
+		SetGroup(AWAY);
 		FireTargets();
 	}
-	else if (self.target != "")
+	else if (self.target != "" && time > self.fired_at + 0.1)
 		HoldDoors();
 };
 

@@ -89,6 +89,29 @@ const PADS = [
     mins: [880, 80, 0],
     maxs: [920, 120, 32],
   },
+  // fires late, at a door with a beam above it and a target of its own
+  step(300, 800, { target: "press", delay: "1", count: "1" }),
+  {
+    keys: {
+      classname: "func_door",
+      targetname: "press",
+      angle: "-1",
+      wait: "1",
+      target: "pressed",
+    },
+    mins: [568, 768, 0],
+    maxs: [632, 832, 64],
+  },
+  {
+    keys: { classname: "func_wall" },
+    mins: [568, 768, 150],
+    maxs: [632, 832, 166],
+  },
+  {
+    keys: { classname: "func_wall", targetname: "pressed" },
+    mins: [64, 1000, 200],
+    maxs: [80, 1016, 216],
+  },
 ];
 
 const light = (keys) => ({
@@ -944,6 +967,16 @@ Deno.test("base entities: a lift, a button and a door with sounds are heard, and
 
 const ON_PAD = FLOOR + 8;
 const OPEN = 122;
+/** How often a func_wall is fired in n seconds */
+function firings(shown, n) {
+  let fired = 0;
+  for (let left = Math.round(n / hostTiming.hostFrametime); left > 0; left--) {
+    const before = shown.v.frame;
+    guestFrames(1);
+    if (shown.v.frame !== before) fired++;
+  }
+  return fired;
+}
 const doorUp = () => entity("func_door").v.origin[2];
 const pressed = () =>
   [0, 1, 2].map((n) => entity("func_pad", n)?.v.frame ?? "-").join("");
@@ -960,11 +993,7 @@ Deno.test("base entities: pads hold a door open while two players stand on them,
     assertEqual(doorUp(), 0, "one isn't enough");
 
     guestPlace(1, 317, apart ? 300 : 100, ON_PAD);
-    seconds(0.5);
-    const shown = entity("func_wall");
-    assertEqual(shown.v.frame, 1, "they fire their target");
-    seconds(3);
-    assertEqual(shown.v.frame, 1, "once");
+    assertEqual(firings(entity("func_wall"), 3.5), 1, "they fire it once");
     assertNear(doorUp(), OPEN, "the door is open for longer than its wait");
     guestPlace(1, 500, 900, FLOOR);
     seconds(0.8);
@@ -999,4 +1028,31 @@ Deno.test("base entities: pads go on working when a killtarget has removed one",
   guestPlace(1, 317, 300, ON_PAD);
   seconds(1);
   assertNear(doorUp(), OPEN, "the other holds them both");
+
+  // while they stand there
+  load(3, 0.1, "pads");
+  guestPlace(0, 284, 300, ON_PAD);
+  guestPlace(1, 317, 300, ON_PAD);
+  seconds(1);
+  guestPlace(2, 900, 900, FLOOR);
+  assertEqual(firings(entity("func_wall"), 1), 0, "it isn't fired again");
+  assertEqual(entity("func_pad", 3), undefined, "a pad is gone");
+  assertNear(doorUp(), OPEN, "and the door is held");
+});
+
+Deno.test("base entities: pads fire after their delay, and a door they hold against a player fires its own target once", () => {
+  load(2, 0.1, "pads");
+  const press = entity("func_door", 1);
+  guestPlace(1, 600, 800, FLOOR + 64); // on the door, under the beam
+  guestPlace(0, 300, 800, ON_PAD);
+  seconds(0.9);
+  assertEqual(press.v.origin[2], 0, "not before the delay");
+  let highest = 0;
+  let fired = 0;
+  for (let i = 0; i < 40; i++) {
+    fired += firings(wall("pressed"), 0.1);
+    highest = Math.max(highest, press.v.origin[2]);
+  }
+  assert(highest > 10 && highest < 50, "the player is in the way: " + highest);
+  assertEqual(fired, 1, "the door's target");
 });

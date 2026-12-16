@@ -10,7 +10,7 @@ so that the engine boots, shows its console, menus and HUD, loads a map and runs
 the tests that don't depend on Quake's gameplay, with no LibreQuake or id data
 present.
 
-The base is a floor, not a game: it ships one or two rooms, with no monsters and
+The base is a floor, not a game: it ships a course and a room, with no monsters and
 no weapons. Its QuakeC has the basic map entities (doors, buttons, lifts,
 triggers, teleporters) and those of a course (checkpoints, a clock, a finish,
 pickups), so a map made for it can be more than rooms and exits. It
@@ -377,7 +377,7 @@ leaves room under it for better art and sounds than the minimum. Estimate:
 | menu, screen and intermission pics (built)          | 119 KB         |
 | six help pages (built, 64 KB each, uncompressed)    | 384 KB         |
 | sounds (17 short clips, two 1.25 s loops, built)    | 88 KB          |
-| `progs.dat` (40 KB), the models (21 KB, built)      | 61 KB          |
+| `progs.dat` (45 KB), the models (21 KB, built)      | 66 KB          |
 | the start map (271 KB), its light (180 KB)          | 451 KB         |
 | a room with generated textures and lightmap         | 24 KB (built)  |
 | **Total**                                           | **1,357 KB**   |
@@ -472,8 +472,7 @@ step 7 wires `?base=`.
    (its five test importers follow), the room generator, generated textures and
    lightmap, `start` and the second room; tests load both with the stub module's
    progs. The rooms have 15 `info_player_coop` spawns besides
-   `info_player_start`, and 16 `info_player_deathmatch`; `next`'s start moved to
-   (144, 48) (#605).
+   `info_player_start`, and 16 `info_player_deathmatch`.
 6. **`progs.dat` and `player.mdl`** (about 10 files). `content/base/qc/`, compiled by a
    compiler at hand (at first at build time; since the later 2026-12-03 decision
    the compiled file is committed), packed by `base-build`; the exemption by

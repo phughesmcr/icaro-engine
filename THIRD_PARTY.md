@@ -79,7 +79,7 @@ Software's art.
   ([content/base/gen/launcher_art.js](content/base/gen/launcher_art.js)) and the client
   ships them. The icons and launch images are renderings of `icon.svg`'s shapes
   (the maskable one scaled to fit the safe zone), under the same licence. The
-  backdrops are the base's start room through the base's palette,
+  backdrops are the base's room through the base's palette,
   `content/base/gfx/palette.lmp`, which is Quake's (above).
 - **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row,
   which Icaro adds above Quake's rows while in a game, in plain block letters
