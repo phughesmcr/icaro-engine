@@ -19,6 +19,7 @@ import {
   K_LEFTARROW,
   K_RIGHTARROW,
   K_UPARROW,
+  key_console,
   key_game,
   key_menu,
 } from "../../platform/key_codes.ts";
@@ -206,7 +207,10 @@ function mGameOptionsDraw() {
 
   // Why Start Game failed
   if (menuState.mReturnReason.length !== 0) {
-    mPrintWhite(0, 160, menuState.mReturnReason.substring(0, 40));
+    const lines = menuState.mReturnReason.match(/.{1,40}(?: |$)|.{40}/g) ?? [];
+    for (let i = 0; i < lines.length; i++) {
+      mPrintWhite(0, 160 + i * 8, lines[i]);
+    }
   } else if (mCanHostInBrowser()) {
     // Web addition: a locked phone stops the room
     mPrint(0, 160, HOST_NOTE[0]);
@@ -400,10 +404,12 @@ function mHostInBrowser(mapName: string) {
   }).catch((e: HostRoomError) => {
     // A newer Start Game, or the game ending first, isn't a failure
     if (e instanceof Error && e.cancelled === true) return;
-    conPrintf(
-      "Hosting failed: %s\n",
-      e instanceof Error ? e.message : String(e),
-    );
+    const reason = e instanceof Error ? e.message : String(e);
+    conPrintf("Hosting failed: %s\n", reason);
+    // The console already shows it
+    if (getKeyDest() === key_console) return;
+    mMenuGameOptionsF();
+    menuState.mReturnReason = reason;
   });
 }
 

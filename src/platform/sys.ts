@@ -270,6 +270,19 @@ export function sysPageURL(roomId?: string | null): string {
     (query.length > 0 ? "?" + query : "");
 }
 
+/**
+ * Take ?room= and ?connect= out of the address bar, so that a reload doesn't
+ * go back to a game the player has left. Does nothing without either.
+ */
+export function sysLeaveGameURL(): void {
+  if (
+    typeof location !== "undefined" &&
+    /[?&](?:room|connect)=/.test(location.search)
+  ) {
+    history.replaceState(null, "", sysPageURL(null));
+  }
+}
+
 /** The base sysSetPageContent was given, or null outside a browser's page */
 export function sysPageBase(): string | null {
   return pageBase;

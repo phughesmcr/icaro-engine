@@ -7,6 +7,7 @@ import { assertEqual } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import "../../support/host_commands_client.ts";
 import { output } from "../../support/host_commands.ts";
+import { waitFor } from "../../support/net_driver.ts";
 
 const cmd = await import("../../../src/console/cmd.ts");
 const cmd_state = await import("../../../src/console/cmd_state.ts");
@@ -21,6 +22,9 @@ const model_mod = await import("../../../src/sim/model/load.ts");
 const server = await import("../../../src/server/state.ts");
 const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
+const { localServer, setLocalServerLink } = await import(
+  "../../../src/host/local_server.ts"
+);
 
 Deno.test("map with no argument prints usage instead of starting a server (Ironwail)", () => {
   const oldState = client.cls.state;
@@ -54,7 +58,7 @@ Deno.test("map with no argument on a dedicated server says what runs (Ironwail)"
   }
 });
 
-Deno.test("map and load on a client without its server Worker say there is no local server", () => {
+Deno.test("map and load on a client without its server Worker say there is no local server, and a missing map takes the plaque down", async () => {
   const oldState = client.cls.state;
   const oldClient = gameClientState.client;
   let plaquesDown = 0;
@@ -78,10 +82,55 @@ Deno.test("map and load on a client without its server Worker say there is no lo
       "load",
     );
     assertEqual(plaquesDown, 2, "both take the plaque down");
+    setLocalServerLink(localServer(), {});
+    said("map nosuchmap");
+    await waitFor(() => plaquesDown > 2, 10000, "the failed fetch");
+    assertEqual(plaquesDown, 3, "so does a map that can't be fetched");
     assertEqual(cvar.cvarVariableValue("deathmatch"), 1, "a refused load");
   } finally {
+    setLocalServerLink(null, null);
     cvar.cvarSet("deathmatch", "0");
     gameClientState.client = oldClient;
+    client.cls.state = oldState;
+  }
+});
+
+Deno.test("a new map takes the last room or game server from the address, and leaves its own room there", async () => {
+  const old = { location: globalThis.location, history: globalThis.history };
+  const oldState = client.cls.state;
+  const location = {
+    origin: "https://example.test",
+    pathname: "/",
+    search: "",
+  };
+  let spawned = null;
+  try {
+    await TD_MountBase();
+    client.cls.state = client_host.ca_disconnected;
+    globalThis.location = location;
+    globalThis.history = {
+      replaceState: (_state, _title, url) =>
+        location.search = new URL(url).search,
+    };
+    setLocalServerLink(localServer(), {
+      spawn: (_text, _map, _save, done) => spawned = done,
+    });
+    for (const last of ["?room=AAAA2222", "?base=icaro&connect=wss://a.test"]) {
+      location.search = last;
+      output(() => cmd.cmdExecuteString("map start", cmd_state.srcCommand));
+      assertEqual(location.search, "", "left " + last);
+
+      // The lobby answers before the page's next frame runs connect local
+      spawned(true);
+      location.search = "?room=BBBB3333";
+      const said = output(() => cmd.cbufExecute());
+      assertEqual(said.includes("Connecting to local"), true, "it connects");
+      assertEqual(location.search, "?room=BBBB3333", "this game's room");
+    }
+  } finally {
+    setLocalServerLink(null, null);
+    globalThis.location = old.location;
+    globalThis.history = old.history;
     client.cls.state = oldState;
   }
 });

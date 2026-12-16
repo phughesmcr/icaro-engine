@@ -184,8 +184,11 @@ Connecting:
 - On LibreQuake's `start`, which has few spawn points, players who join together telefrag
   each other, and the host prints `packet overflow` while some entities wait for a later
   frame. No deathmatch map has been tried with 16 players.
-- In December 2026 one first join from the room list hadn't connected after 8
-  seconds. Nobody knows why.
+- On a Mac, a join between two browsers on one network stalls while macOS's
+  firewall waits for the player to allow the browser's incoming connections,
+  then fails with "Could not connect to the room". The local network permission
+  probably does the same (unchecked). The page can't tell either from any other
+  blocked route.
 - WebKit and Chromium on one machine can't join each other, because neither
   resolves the other's `.local` name. Safari across networks may need the relay.
   (unchecked)

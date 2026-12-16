@@ -163,7 +163,7 @@ import {
   vResetPunchAngles,
   vUsePrediction,
 } from "./view/view.ts";
-import { sysFloatTime, sysPageURL } from "../platform/sys.ts";
+import { sysFloatTime, sysLeaveGameURL, sysPageURL } from "../platform/sys.ts";
 import {
   clGetEntityFrame,
   clGetPredictedPlayer,
@@ -419,12 +419,6 @@ export function clDisconnect(retry = false): void {
   vResetEffects();
 }
 
-// Whether a reload of the page would join a game: its URL has ?room= or ?connect=
-function _clURLJoinsGame(): boolean {
-  return typeof window !== "undefined" &&
-    /[?&](?:room|connect)=/.test(window.location.search);
-}
-
 /** @see WinQuake/cl_main.c CL_Disconnect_f */
 export function clDisconnectF(): void {
   clDisconnect();
@@ -433,10 +427,7 @@ export function clDisconnectF(): void {
     clientHostCalls.hostShutdownServer(false);
   }
 
-  // Clear the room or game server from the browser URL on explicit disconnect
-  if (_clURLJoinsGame()) {
-    history.replaceState(null, "", sysPageURL(null));
-  }
+  sysLeaveGameURL();
 }
 
 // clEstablishConnection
@@ -468,12 +459,6 @@ export async function clEstablishConnection(
   const connectId = ++clConnectId;
   clConnecting = true;
   netSetQuietConnect(quiet);
-
-  // Clear the room or game server from the browser URL when connecting to
-  // single player (local)
-  if (host === "local" && _clURLJoinsGame()) {
-    history.replaceState(null, "", sysPageURL(null));
-  }
 
   let connectedSock: NetSocket | null = null;
 

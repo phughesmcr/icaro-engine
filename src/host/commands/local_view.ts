@@ -9,6 +9,7 @@ import {
   type LocalServerLink,
 } from "../local_server.ts";
 import { gameClientState } from "../game_client.ts";
+import { sysLeaveGameURL } from "../../platform/sys.ts";
 
 // The engine client is clientHostState.host (client_port.ts), null on a
 // dedicated server. The screen (the loading plaque, modal prompts) is the
@@ -80,12 +81,15 @@ export function scrEndLoadingPlaque() {
  * and load runs there; once it has spawned, the client connects as it does
  * after svSpawnServer here. A server that didn't spawn takes the plaque
  * down, as a failed connect does.
+ * The address leaves the last game now, not at connect: the new game's own
+ * room may be listed, and its link shown, before that runs.
  */
 export function hostSpawnInWorker(
   link: LocalServerLink,
   mapfile: string,
   save: { readonly key: string; readonly value: string } | null,
 ): void {
+  sysLeaveGameURL();
   link.spawn(localServerCommandText(), mapfile, save, (spawned) => {
     if (spawned === true) {
       cbufAddText("connect local\n");

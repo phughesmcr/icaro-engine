@@ -376,3 +376,17 @@ Deno.test("Start Game that can't host stays on the menu and says why", async () 
     "reasons",
   );
 });
+
+Deno.test("Start Game that fails after the map began opens the menu again and says why", async () => {
+  const reason = "Too many rooms created. Wait a minute and try again.";
+  const fail = (cancelled) => () =>
+    Promise.reject(Object.assign(new Error(reason), { cancelled }));
+  hostReply = fail(false);
+  await beginGame({ link: {} });
+  assertEqual(menuState.mState, menu_state_ns.m_gameoptions, "on the menu");
+  assertEqual(menuState.mReturnReason, reason, "why");
+
+  hostReply = fail(true);
+  await beginGame({ link: {} });
+  assertEqual(menuState.mState, menu_state_ns.m_none, "replaced: no menu");
+});
