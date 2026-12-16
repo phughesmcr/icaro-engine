@@ -41,7 +41,7 @@ the guest as its only client, and:
   second, the longest gap between two, and how far the server's time moved.
 - `hostHidden`: the second window (audit finding S2), with another tab in front
   of the host page. `client` is the guest again; `host` says the page stayed
-  hidden, how many animation frames it ran, and its server seconds per second.
+  hidden, how many animation frames it ran, and the host player's health.
 - `candidatePair`: the kind of ICE candidates the connection used.
 - `pageErrors`: uncaught errors in either page.
 
@@ -64,27 +64,19 @@ DevTools socket itself and doesn't forward that request. Both pages reach each
 other at 127.0.0.1, whatever address their ICE candidates name, so that the
 run doesn't depend on the LAN or on what the firewall lets Chromium receive.
 
-Measured 2026-12-04, four runs of seed 3 on a 12-core Apple Silicon Mac:
+Measured 2026-12-16, two runs of seed 3 on a 12-core Apple Silicon Mac:
 
-| guest                 | host shown (10 s)      | host hidden (60 s)       |
-| --------------------- | ---------------------- | ------------------------ |
-| mean prediction error | 2.84 to 3.18 units     | 5.01 to 6.23 units       |
-| p95 prediction error  | 9.0 to 10.3 units      | 11.2 to 15.2 units       |
-| max prediction error  | 16.5 to 21.5 units     | 24.4 to 38.8 units       |
-| bytes up              | 17040 to 17160         | 101580                   |
-| bytes down            | 53549 to 55112         | 106274 to 117268         |
-| snapshots per second  | 40.4 to 41.6           | 19.0                     |
-| longest snapshot gap  | 65 to 102 ms           | 168 to 169 ms            |
-| server time           | keeps the wall clock's | 1.000 s per wall second  |
+| guest                 | host shown (10 s) | host hidden (60 s) |
+| --------------------- | ----------------- | ------------------ |
+| mean prediction error | 0.07 units        | 0.07 units         |
+| p95 prediction error  | 0.12 units        | 0.12 units         |
+| max prediction error  | 0.16 to 0.18 units | 0.17 units        |
+| bytes up              | 52906 to 53100    | 314600 to 314846   |
+| bytes down            | 50217 to 65984    | 298625 to 395307   |
+| snapshots per second  | 40.6 to 41.5      | 40.8 to 41.4       |
+| longest snapshot gap  | 66 ms             | 76 to 82 ms        |
 
-A hidden host ticks at 20 Hz (`HOSTHIDDEN_TICK_MS`), so the guest gets half the
-snapshots, and its measured error is higher.
-
-Don't take these prediction errors as what a player on a real 100 ms link sees:
-they were measured while `net_fakelag` still matched the host's
-acknowledgements to newer moves than the host had, which raises the error
-(found by 9.5 on the headless clients; not separated from the rest here, and
-not rerun since the fix).
+The server runs in a Worker, so hiding the host's page doesn't slow it.
 
 **Addresses.** Vite and the lobby listen on `127.0.0.1` only, the lobby is
 `apps/lobby/local_lobby.ts`,

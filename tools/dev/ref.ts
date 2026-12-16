@@ -37,7 +37,8 @@ export const REFERENCES: readonly Reference[] = [
 ];
 
 export interface Definition {
-  kind: "function" | "cvar" | "command" | "builtin";
+  /** "port" is an `@see` line that cites the C name. */
+  kind: "function" | "cvar" | "command" | "builtin" | "port";
   line: number;
   /** A cvar's default, or a builtin's number. */
   value?: string;
@@ -229,10 +230,12 @@ export function findInTs(
       String.raw`\w+\s*=>)`,
     "gm",
   );
+  const cited = new RegExp(String.raw`@see\s[^\n]*\b${n}\b`, "g");
   return [
     ...cvarsAndCommands(code, name, [constructed, literal]),
     ...matchLines(code, declared, "function"),
     ...matchLines(code, assigned, "function"),
+    ...matchLines(source, cited, "port"),
     ...(/(server\/builtins\/server_builtins|client\/csqc\/program|vm\/builtins\/core)\.ts$/
         .test(path) ?
       findBuiltins(source, name) :

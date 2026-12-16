@@ -5,7 +5,7 @@
 // Writes JSON to tools/browser/out/ (gitignored) so a PR can quote before and
 // after numbers. Not run in CI: it needs a real GPU. See README.md.
 //
-// Usage (Node, from the repository root):
+// Usage (from the repository root):
 //   deno task perf [--prod] [--base name] [--game dir]
 //   --base id1 --game <dir>     other content, from the data folder (also
 //                               PERF_BASE, PERF_GAME): the base is id1,

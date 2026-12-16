@@ -6,7 +6,7 @@
 // through the console. It fails on any console error, page error, unexpected
 // failed request or WebGPU validation error. See README.md.
 //
-// Usage (Node, from the repository root): deno task smoke
+// Usage (from the repository root): deno task smoke
 //   SMOKE_RENDERERS=webgl   only these backends (comma-separated)
 //   HEADED=1                show the browser window
 //   SWIFTSHADER=1           software Vulkan for WebGPU (Linux CI, lib.js)
