@@ -442,7 +442,7 @@ export function introDescribe(params: URLSearchParams): string {
   if (base === "rerelease") {
     return intro.titles.rerelease + (label !== null ? ": " + label : "");
   }
-  // a game directory over Icaro's base: a fork's game (GAMEDEV.md)
+  // a game directory over Icaro's base: a fork's game
   if (base === "icaro" && game !== null && game.mission === false) {
     return game.dir;
   }

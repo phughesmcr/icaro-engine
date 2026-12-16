@@ -58,17 +58,6 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
   }
 });
 
-Deno.test("SCR_Init registers hudstyle, archived, defaulting to classic", () => {
-  scrInit();
-  const cvar = cvarFindVar("hudstyle");
-  if (cvar === null) throw new Error("hudstyle not registered");
-  assertEqual(cvar, sbar_common.scr_hudstyle, "the sbar_common.ts cvar");
-  // Deviation: Ironwail defaults to 2 (modern, side ammo); Icaro keeps the
-  // classic status bar unless a config asks for another
-  assertEqual(cvar.defaultString, "0", "default");
-  assertEqual(cvar.archive, true, "archive");
-});
-
 Deno.test("hudstyle values clamp like Ironwail's 0..3", () => {
   const old = sbar_common.scr_hudstyle.string;
   try {

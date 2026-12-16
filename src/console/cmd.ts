@@ -122,15 +122,6 @@ export function cmdTokenizeString(text: string): void {
 }
 
 /**
- * Returns the position (1 to `argc - 1`) in the command's argument list where
- * `parm` appears, or 0 if not present (WinQuake `cmd.c`).
- * @see WinQuake/cmd.c Cmd_CheckParm
- */
-export function cmdCheckParm(parm: string | null): number {
-  return defaultConsole.cmds.line.checkParm(parm);
-}
-
-/**
  * Returns true if a command with the exact name `cmdName` is registered (WinQuake `cmd.c`).
  * @see WinQuake/cmd.c Cmd_Exists
  */
@@ -214,15 +205,6 @@ export function cmdFindCommand(cmdName: string): CmdFunction | null {
  */
 export function cmdAliasExists(aliasname: string): boolean {
   return defaultConsole.cmds.aliasExists(aliasname);
-}
-
-/**
- * Returns the most recently registered command whose name starts with `partial`,
- * or null if none matches (WinQuake `cmd.c` `Cmd_CompleteCommand`).
- * @see WinQuake/cmd.c Cmd_CompleteCommand
- */
-export function cmdCompleteCommand(partial: string): string | null {
-  return defaultConsole.cmds.completeCommand(partial);
 }
 
 /**

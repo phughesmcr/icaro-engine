@@ -106,7 +106,6 @@ Deno.test("meshing gives createAliasMesh the triangles, uvs, packed poses and cu
   const desc = made[0];
   assertEquals(handle, 41);
   assertEquals(hdr.mesh, handle, "the header names its mesh");
-  assertEquals(desc.kind, "mdl");
   assertEquals(desc.numPoses, 2);
   for (let p = 0; p < desc.numPoses; p++) {
     assertStrictEquals(

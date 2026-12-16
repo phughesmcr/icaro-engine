@@ -154,7 +154,7 @@ config), so one script can hold several.
 other bases are read from the data folder. With `base: "icaro"`, `game` is
 looked for in `<data>/icaro/<game>/`, beside the built base, as `-base icaro`
 does; headless needs only the folder, a browser session one of its
-`pak0.pak`, listing or `progs.dat` (`GAMEDEV.md`). Headless has no renderer and
+`pak0.pak`, listing or `progs.dat`. Headless has no renderer and
 no sound
 (`apps/headless/host.ts`). On both backends the game is in lockstep: it
 advances only inside `map`, `cmd` and `step`.

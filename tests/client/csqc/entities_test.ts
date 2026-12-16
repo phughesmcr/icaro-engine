@@ -678,7 +678,7 @@ Deno.test(UNLOAD_TEST, async () => {
       e.v.solid = k === 0 ? 1 : 2; // a SOLID_TRIGGER, then SOLID_BBOXes
       bi(N.setorigin, ref(e), { v: [start[0] + 8 * k, start[1], start[2]] });
     }
-    registry.register(clQcvm.edictTable.edicts.ints.buffer, "block");
+    registry.register(clQcvm.edictTable.edicts.block.ints.buffer, "block");
     clShutdownCSProgs();
   })();
   for (let i = 0; i < 10 && freed === false; i++) {

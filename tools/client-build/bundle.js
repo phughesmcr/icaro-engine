@@ -75,18 +75,8 @@ export function Client_ViteArgs() {
   ];
 }
 
-/**
- * The npm packages the page bundles (deno.json, THIRD_PARTY.md): three,
- * lean-qr, and Miski with its dependencies, from JSR's npm registry
- */
-const BUNDLED_PACKAGES = [
-  "three",
-  "lean-qr",
-  "@jsr/phughesmcr__miski",
-  "@jsr/phughesmcr__partitionedbuffer",
-  "@jsr/phughesmcr__bitpool",
-  "@jsr/phughesmcr__booleanarray",
-];
+/** The npm packages the page bundles (deno.json, THIRD_PARTY.md) */
+const BUNDLED_PACKAGES = ["three", "lean-qr"];
 const DENO_STORE = "/node_modules/.deno/";
 
 /**

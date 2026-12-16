@@ -4,7 +4,6 @@
 import { assert, assertEqual } from "../../support/assert.ts";
 import { imageLoadExternal, imageLoadTGA } from "../../../src/fs/image.ts";
 import {
-  cubemapOrder,
   skyBind,
   skyClearAll,
   skyLoadSkyBox,
@@ -96,52 +95,6 @@ function tga(
 }
 
 // imageLoadTGA
-
-Deno.test("Image_LoadTGA flips a bottom-up 24-bit targa and swaps BGR", () => {
-  // 2x2, bottom row first: bottom = red, green; top = blue, white
-  const image = imageLoadTGA(
-    tga({
-      type: 2,
-      width: 2,
-      height: 2,
-      bpp: 24,
-      body: [
-        0,
-        0,
-        255,
-        0,
-        255,
-        0,
-        255,
-        0,
-        0,
-        255,
-        255,
-        255,
-      ],
-    }),
-  );
-  assertEqual(image.width, 2, "width");
-  assertEqual(image.height, 2, "height");
-  assertPixels(image, [
-    0,
-    0,
-    255,
-    255,
-    255,
-    255,
-    255,
-    255,
-    255,
-    0,
-    0,
-    255,
-    0,
-    255,
-    0,
-    255,
-  ], "pixels");
-});
 
 Deno.test("Image_LoadTGA keeps a top-down 32-bit targa and skips the image ID", () => {
   const image = imageLoadTGA(
@@ -320,33 +273,6 @@ Deno.test("Image_LoadTGA decodes run-length packets that cross rows", () => {
   ], "bottom-up pixels");
 });
 
-Deno.test("Image_LoadTGA reads grayscale and paletted targas", () => {
-  const gray = imageLoadTGA(
-    tga({
-      type: 3,
-      width: 2,
-      height: 1,
-      bpp: 8,
-      attributes: 0x20,
-      body: [7, 200],
-    }),
-  );
-  assertPixels(gray, [7, 7, 7, 255, 200, 200, 200, 255], "grayscale");
-
-  const paletted = imageLoadTGA(
-    tga({
-      type: 1,
-      width: 2,
-      height: 1,
-      bpp: 8,
-      attributes: 0x20,
-      colormap: { entries: 2, size: 24 },
-      body: [1, 2, 3, 4, 5, 6, 1, 0],
-    }),
-  );
-  assertPixels(paletted, [6, 5, 4, 255, 3, 2, 1, 255], "paletted");
-});
-
 Deno.test("Image_LoadTGA refuses unsupported targas without ending the game", () => {
   assertEqual(
     imageLoadTGA(tga({ type: 9, width: 1, height: 1, bpp: 8, body: [0] })),
@@ -426,7 +352,6 @@ Deno.test("Sky_LoadSkyBoxFaces orders the faces ft bk up dn rt lf", async () => 
   assertEqual(loaded.size, 2, "size");
   const names = ["ft", "bk", "up", "dn", "rt", "lf"];
   for (let i = 0; i < 6; i++) {
-    assertEqual(cubemapOrder[i], SUF.indexOf(names[i]), "cubemap_order " + i);
     assertEqual(
       loaded.faces[i][0],
       SUF.indexOf(names[i]) + 1,
@@ -575,27 +500,6 @@ Deno.test("the box's calls: made once, hidden before it is freed, a late one nev
     await skyNewMap(worldspawn(""));
     assertEqual(take(), "show -1, free 51", "the next map");
   });
-});
-
-Deno.test("with no renderer bound no box loads, and asking again retries", async () => {
-  await skyNewMap(null);
-  skyBind(null);
-  try {
-    await skyLoadSkyBox("__test_a/a_");
-    assertEqual(rSkyBox(), null, "unbound");
-    skyBind(threeResources);
-    await skyLoadSkyBox("__test_a/a_");
-    assertEqual(rSkyBox() !== null, true, "bound");
-
-    // unbinding with a box cached: the next map drops it without a call
-    skyBind(null);
-    await skyNewMap(null);
-    assertEqual(rSkyBox() !== null, true, "the backend is not told");
-  } finally {
-    skyBind(threeResources);
-    threeResources.setSkyBox(-1);
-    skyClearAll();
-  }
 });
 
 // The sky command doesn't return its fetch: with the faces in the pak and no

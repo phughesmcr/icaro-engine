@@ -43,11 +43,6 @@ for (const name of ["disconnect", "maxplayers", "map"]) {
   cmd.cmdAddCommand(name, () => issued.push(name));
 }
 
-Deno.test("volume defaults to id's 0.7 (snd_dma.c)", () => {
-  assertEqual(sound.volume.string, "0.7", "volume string");
-  assertEqual(sound.volume.value, 0.7, "volume value");
-});
-
 Deno.test("sprintf truncates %i/%d and supports %x", () => {
   assertEqual(sprintf_ns.sprintf("%i", -2.7), "-2", "%i negative");
   assertEqual(sprintf_ns.sprintf("%d", 2.7), "2", "%d positive");

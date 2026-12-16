@@ -56,26 +56,18 @@ Deno.test("renderView fills the view record for a target's view and a later one"
   }
 });
 
-Deno.test("beginFrame and endFrame reach the scene, once a frame", async () => {
+Deno.test("endFrame gives the view record the signon before the scene presents", async () => {
   const { backendScene } = await import("../../../src/render/scene.ts");
-  const { beginFrame, present } = backendScene;
+  const { present } = backendScene;
   const calls: string[] = [];
   try {
-    backendScene.beginFrame = (maxfps, timedemo, now) => {
-      calls.push(`begin ${maxfps} ${timedemo} ${now}`);
-    };
     backendScene.present = () => {
       calls.push(`present, signon ${threeTables.view.signon}`);
     };
     threeTables.view.signon = !clFrame.signon;
-    renderer.beginFrame(250, true, 12);
     renderer.endFrame(clFrame);
-    assertEquals(calls, [
-      "begin 250 true 12",
-      `present, signon ${clFrame.signon}`,
-    ]);
+    assertEquals(calls, [`present, signon ${clFrame.signon}`]);
   } finally {
-    backendScene.beginFrame = beginFrame;
     backendScene.present = present;
   }
 });
@@ -125,9 +117,6 @@ const { vidXRDefaults, vidXRInstall } = await import(
 const { newViewRecord } = await import("../../../src/render/shared/tables.ts");
 const { skyClearAll, skyLoadSkyBox } = await import(
   "../../../src/render/frontend/sky.ts"
-);
-const { dLightStyleValue } = await import(
-  "../../../src/render/shared/tables.ts"
 );
 const { modelState } = await import(
   "../../../src/sim/model/model_state.ts"
@@ -264,18 +253,11 @@ Deno.test("WebXR draws the first view on the screen alone", () => {
   });
 });
 
-Deno.test("init starts the scene, then registers the cvars and the commands", () => {
-  const { calls, scene, port } = recorder();
+Deno.test("init gives model loading its uploader and registers the cvars and the commands", () => {
+  const { calls, port } = recorder();
   port.bind(clFrame, clWorld);
-  frontState.rWorldEntity = null;
-  dLightStyleValue.fill(0);
   modelState.uploader = null;
-  scene.init = () =>
-    void calls.push("init " + (frontState.rWorldEntity === null));
   port.init();
-  assertEquals(calls, ["init true"], "the backend's first, once");
-  assertEquals(frontState.rWorldEntity !== null, true, "for the first view");
-  assertEquals(dLightStyleValue.every((v) => v === 264), true, "normal light");
   assertEquals(modelState.uploader === port.models, true, "the uploader");
   for (
     const name of [

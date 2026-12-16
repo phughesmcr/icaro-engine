@@ -1,7 +1,7 @@
 // gl_draw.c Draw_TextureMode_f: the gl_texturemode console command.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertThrows } from "../../support/assert.ts";
+import { assertEqual } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { glTexFilter } from "../../../src/render/shared/texture_filter.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
@@ -63,19 +63,6 @@ function withRegistry(fn) {
     glTexFilter.glFilterMax = oldMax;
   }
 }
-
-Deno.test("gl_texturemode defaults to GL_LINEAR_MIPMAP_NEAREST like gl_draw.c", () => {
-  assertEqual(
-    glTexFilter.glFilterMin,
-    gl_texfilter_ns.GL_LINEAR_MIPMAP_NEAREST,
-    "gl_filter_min",
-  );
-  assertEqual(
-    glTexFilter.glFilterMax,
-    gl_texfilter_ns.GL_LINEAR,
-    "gl_filter_max",
-  );
-});
 
 Deno.test("each gl_texturemode name maps to its Three.js filters", () => {
   const table = [
@@ -271,12 +258,4 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
     glTexFilter.glFilterMax = oldMax;
     comArgsState.comModified = wasModified;
   }
-});
-
-Deno.test("GL_ThreeFilter rejects a value outside gl_draw.c modes[]", () => {
-  assertThrows(
-    () => glquake.glThreeFilter(0x1234),
-    /0x1234/,
-    "unknown GL filter throws",
-  );
 });

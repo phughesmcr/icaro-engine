@@ -201,17 +201,6 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   (Rolldown). Licence:
   [MIT](https://github.com/mrdoob/three.js/blob/r187/LICENSE). Source:
   [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r187).
-- **Miski 1.0.0-beta.7** (`@phughesmcr/miski`, `@phughesmcr/miski/quake-compat`),
-  with its dependencies `@phughesmcr/partitionedbuffer` 0.5.0,
-  `@phughesmcr/bitpool` 0.9.1 and `@phughesmcr/booleanarray` 0.13.0, by
-  P. Hughes. The edict table's word block and slot allocation
-  (`src/vm/edict.ts` `prAllocEdicts`, `edAlloc`), on the page, in the server Worker and in the room server.
-  JSR packages, installed through JSR's npm registry (`.npmrc`, `deno.json`)
-  and bundled by Vite. Licence: MIT (each package's `LICENSE`). Source:
-  [phughesmcr/Miski](https://github.com/phughesmcr/Miski),
-  [phughesmcr/PartitionedBuffer](https://github.com/phughesmcr/PartitionedBuffer),
-  [phughesmcr/bitpool](https://github.com/phughesmcr/bitpool),
-  [phughesmcr/booleanarray](https://github.com/phughesmcr/booleanarray).
 - **lean-qr 2.7.4** (`lean-qr`), by David Evans. Makes the invite screen's QR
   code (`src/ui/menu/invite.ts`) in the page; it sends nothing. Installed from
   npm (`deno.json`) and bundled by Vite. Licence:
@@ -280,7 +269,7 @@ them.
 npm and JSR package versions are pinned in [deno.lock](deno.lock), the one
 lockfile for the workspace (the root and `apps/room-server/`). None of these packages is
 in this repository or the client. `apps/room-server/game_server.ts` imports no npm
-package but Miski (above).
+package.
 
 - **MCP TypeScript SDK: `@modelcontextprotocol/server` and
   `@modelcontextprotocol/core` 2.5.0.** Loaded by `apps/headless/agent_mcp.ts` only.

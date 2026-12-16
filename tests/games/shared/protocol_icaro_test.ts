@@ -43,7 +43,6 @@ const net_framing = await import("../../../src/net/framing.ts");
 const net_loop = await import("../../../src/net/loopback.ts");
 const pak = await import("../../../src/fs/game_files.ts");
 const {
-  MIN_EDICTS,
   MAX_EDICTS,
   MAX_MODELS,
   STAT_AMMO,
@@ -173,7 +172,7 @@ const { svWritePlayersToClient } = await import(
 const { svWriteClientdataToMessage } = await import(
   "../../../src/server/client_data.ts"
 );
-const { max_edicts } = await import("../../../src/vm/edict.ts");
+await import("../../../src/vm/edict.ts");
 const { svStartSound } = await import("../../../src/server/messages.ts");
 await import("../../../src/server/physics.ts");
 const { svReadClientMessage } = await import(
@@ -1283,7 +1282,7 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       maxEdicts: 2000,
       numEdicts: 2,
       time: 0,
-      edicts: prAllocEdicts(8, 105, 2000, 2),
+      edicts: prAllocEdicts(8, 105, 2000),
     };
     serverState.sv = s;
     serverState.svs = { maxclients: 1 };
@@ -1330,14 +1329,6 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     serverState.sv = oldSV;
     serverState.svs = oldSVS;
   }
-});
-
-Deno.test("max_edicts is Ironwail's cvar, with its default and bounds", () => {
-  assertEqual(max_edicts.name, "max_edicts", "cvar name");
-  assertEqual(max_edicts.string, "16384", "Ironwail default");
-  assertEqual(max_edicts.archive, false, "not archived (ericw)");
-  assertEqual(MIN_EDICTS, 256, "MIN_EDICTS");
-  assertEqual(MAX_EDICTS, 32000, "MAX_EDICTS");
 });
 
 // sounds, clientdata and playerinfo

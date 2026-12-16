@@ -15,10 +15,8 @@ import { MAX_LIGHTSTYLES, SAVEGAME_COMMENT_LENGTH } from "../../sim/limits.ts";
 import { prEdictNum, progsDeps } from "../../vm/progs.ts";
 import {
   edClearEdict,
-  edDestroySlot,
   edParseEdictFromParser,
   edParseGlobalsFromParser,
-  edResetEdict,
   edWrite,
   edWriteGlobals,
 } from "../../vm/edict.ts";
@@ -314,13 +312,12 @@ export function svLoadSave(save: SaveToLoad): boolean {
     } else {
       // parse an edict. Ironwail clears one the map spawned, the world
       // too, and unlinks it; id cleared only its fields. One past them is
-      // zeroed whole. Either is live in Miski until an empty block frees it
-      // (edParseEdictFromParser).
+      // zeroed whole.
       const ent = prEdictNum(entnum);
       if (entnum < sv.numEdicts) {
         edClearEdict(ent);
       } else {
-        edResetEdict(ent);
+        ent.reset();
       }
       edParseEdictFromParser(parser, ent);
 
@@ -336,12 +333,9 @@ export function svLoadSave(save: SaveToLoad): boolean {
   svLoadParticlePrecaches(allLines);
 
   // Ironwail: clear and unlink the edicts the map spawned past the save's
-  // last one, so none is left in the world (id leaves them linked). Past
-  // numEdicts no slot is live in Miski.
+  // last one, so none is left in the world (id leaves them linked).
   for (let i = entnum; i < sv.numEdicts; i++) {
-    const ent = prEdictNum(i);
-    edClearEdict(ent);
-    edDestroySlot(ent);
+    edClearEdict(prEdictNum(i));
   }
 
   sv.numEdicts = entnum;

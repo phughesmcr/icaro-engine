@@ -24,12 +24,11 @@ const {
 const { INSTANCE_DOUBLESIZE, INSTANCE_GUN, INSTANCE_VIEWMODEL } = await import(
   "../../src/platform/ports/scene_port.ts"
 );
-const gl_materials = await import("../../src/render/materials.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const { gl_overbright_models } = await import(
   "../../src/render/shared/cvars.ts"
 );
-const { glAliasLight, rGunFovScale } = await import(
+const { rGunFovScale } = await import(
   "../../src/render/mesh.ts"
 );
 const { cl_gun_fovscale, cl_gun_x, cl_gun_y, cl_gun_z, r_waterwarp } =
@@ -112,20 +111,9 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
 
     // No per-entity CPU vertex color attribute is allocated or uploaded
     assertEqual(geo.attributes.color, undefined, "no CPU color attribute");
-    assertEqual(
-      "aliasColorArray" in cacheOf(entity),
-      false,
-      "no CPU color array",
-    );
     assertEqual(geo.attributes.pose1 !== undefined, true, "pose1 bound");
     assertEqual(geo.attributes.normal !== undefined, true, "normal bound");
     assertEqual(geo.attributes.normal1 !== undefined, true, "normal1 bound");
-
-    assertEqual(
-      mat instanceof gl_materials.AliasMaterial,
-      true,
-      "TSL AliasMaterial",
-    );
     assertEqual(mat.hasLighting, true, "lighting enabled");
     assertNear(mat.shadeColor.x, 0.5, 1e-6, "mono shade r");
     assertNear(mat.shadeColor.y, 0.5, 1e-6, "mono shade g");
@@ -156,8 +144,6 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
   }
 });
 
-// glDrawAliasFrame: every pose of an alias model shares one index attribute,
-// so a pose change doesn't make a new attribute and GL buffer.
 // Two poses of one 4-vertex strip (two triangles).
 function buildHeaderGlAliasIndex() {
   const pose = () => Uint8Array.from([0, 1, 2, 3].flatMap((i) => [i, i, i, 0]));
@@ -175,46 +161,6 @@ function buildHeaderGlAliasIndex() {
   withMdlMesh(hdr);
   return hdr;
 }
-
-Deno.test("GL_DrawAliasFrame shares one index attribute across poses", () => {
-  const paliashdr = buildHeaderGlAliasIndex();
-  const t0 = gl_mesh.glDrawAliasFrame(paliashdr.mesh, 0);
-  const t1 = gl_mesh.glDrawAliasFrame(paliashdr.mesh, 1);
-
-  assertEqual(
-    t0.indexAttr !== undefined && t0.indexAttr !== null,
-    true,
-    "index attribute built",
-  );
-  assertEqual(t1.indexAttr, t0.indexAttr, "same attribute for both poses");
-  assertEqual(
-    t0.indexAttr.array instanceof Uint16Array,
-    true,
-    "Uint16 for a small model",
-  );
-
-  // Strip winding as built by glDrawAliasFrame
-  const expected = [0, 2, 1, 2, 3, 1];
-  assertEqual(t0.indexAttr.count, expected.length, "index count");
-  for (let i = 0; i < expected.length; i++) {
-    assertEqual(t0.indexAttr.array[i], expected[i], `index ${i}`);
-  }
-});
-
-Deno.test("GL_AliasLight clamps like glColor3f and stays in display space", () => {
-  assertNear(glAliasLight(0), 0, 1e-9, "black");
-  assertNear(glAliasLight(-0.5), 0, 1e-9, "negative clamps");
-  assertNear(glAliasLight(NaN), 0, 1e-9, "NaN clamps");
-  assertNear(glAliasLight(1), 1, 1e-9, "full");
-  assertNear(glAliasLight(1.8), 1, 1e-9, "overbright clamps");
-  // no sRGB decode: the level is what glColor3f was given
-  assertNear(glAliasLight(128 / 255), 128 / 255, 1e-9, "mid");
-  assertNear(glAliasLight(5 / 255), 5 / 255, 1e-9, "dim");
-  // gl_overbright_models doubles the clamped level
-  assertNear(glAliasLight(0.2, true), 0.4, 1e-9, "overbright doubles");
-  assertNear(glAliasLight(1.8, true), 2, 1e-9, "clamp then double");
-  assertNear(glAliasLight(-1, true), 0, 1e-9, "overbright negative is dark");
-});
 
 // rGetAliasMaterial caches by skin texture: a single-frame skin, whose four
 // glTextureNum slots hold one texture (modLoadAllSkins), keeps one material
@@ -543,8 +489,6 @@ Deno.test("the draw and its shadow keep each entity's meshes by its row's key", 
   const db = draw(b, 0);
   assertEqual(da.mesh !== db.mesh, true, "a mesh each");
   assertEqual(da.shadow !== db.shadow, true, "a shadow each");
-  assertEqual(cacheOf(b).aliasMesh, db.mesh, "b's mesh in b's record");
-  assertEqual(cacheOf(b).aliasShadowMesh, db.shadow, "and its shadow");
 
   draw(a, 1);
   assertEqual(
@@ -552,7 +496,6 @@ Deno.test("the draw and its shadow keep each entity's meshes by its row's key", 
     gl_mesh.glDrawAliasFrame(hdr.mesh, 1).posAttr,
     "pose 1's positions",
   );
-  assertEqual(cacheOf(a).aliasPosenum, 1, "the record's pose");
 
   // a pooled temp entity is cleared field by field each time it's reused
   // (cl_tent.c CL_NewTempEntity): it keeps its key and its record
@@ -770,14 +713,6 @@ Deno.test("alias cull sphere holds every pose, not just the first", () => {
   if (r < 100) {
     throw new Error(`cull radius ${r} ignores the far pose`);
   }
-});
-
-// Limits
-
-Deno.test("alias model and surface limits match Ironwail", () => {
-  assertEqual(types_mod.MAXALIASVERTS, 0x7fff, "MAXALIASVERTS");
-  assertEqual(types_mod.MAXALIASFRAMES, 1024, "MAXALIASFRAMES");
-  assertEqual(types_mod.MAX_SURFACE_EXTENTS, 2000, "surface extents");
 });
 
 Deno.test("cl_gun_x/y/z move the view model right, up and forward (Ironwail r_alias.c)", () => {

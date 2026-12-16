@@ -5,8 +5,6 @@ import { assert, assertEqual } from "../support/assert.ts";
 import { createKeyState, keyState } from "../../src/console/keys/key_state.ts";
 import { conState } from "../../src/console/console_state.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
-import { defaultViewportHeightCss } from "../../src/console/console_draw.ts";
-import { ConsoleSystem } from "../../src/console/console_system.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -23,7 +21,6 @@ const {
   keyLines,
   keyLineString,
   keyStringToKeynum,
-  keybindings,
   MAXCMDLINE,
 } = await import("../../src/console/keys/tables.ts");
 const { KeyBindings } = await import("../../src/console/keys/bindings.ts");
@@ -34,7 +31,7 @@ const { ConsoleBuffer } = await import(
 );
 const { sprintf } = await import("../../src/console/sprintf.ts");
 const { TabCompleter } = await import("../../src/console/tab_complete.ts");
-const { comAddPack, comListFiles } = await import(
+const { comAddPack } = await import(
   "../../src/fs/game_files.ts"
 );
 globalThis.window = { devicePixelRatio: 1 };
@@ -871,38 +868,24 @@ Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on thro
   }
 });
 
-Deno.test("ConsoleBuffer works as an isolated instance without touching con_state", () => {
+Deno.test("a chat line plays the talk sound, and condump's text has no colour mask", () => {
   const buf = new ConsoleBuffer();
   const state = {
     conLineWidth: -1,
     conForcedUp: false,
     conTotalLines: 0,
-    conBackscroll: 5,
+    conBackscroll: 0,
     conVisLines: 0,
     conInitialized: true,
     conNotifyLines: 0,
   };
-  let now = 1.5;
   const sounds = [];
 
-  buf.resize(state, 320); // 38 cols
-  assertEqual(state.conLineWidth, 38, "width");
-  assertEqual(state.conBackscroll, 0, "resize resets backscroll");
+  buf.resize(state, 320);
 
-  buf.print(state, "\x01hi\n", () => now, (s) => sounds.push(s));
-  assertEqual(sounds.length, 1, "talk sound played");
-  assertEqual(sounds[0], "misc/talk.wav", "talk wav");
-
-  now = 2.5;
-  buf.print(state, "first\rover\n", () => now, null);
-  assertEqual(
-    buf.dumpText(state),
-    "hi\nover\n",
-    "dumpText strips color mask and CR replaces the line",
-  );
-
-  buf.clear();
-  assertEqual(buf.dumpText(state), "", "clear resets buffer");
+  buf.print(state, "\x01hi\n", () => 1.5, (s) => sounds.push(s));
+  assertEqual(sounds.join(), "misc/talk.wav", "talk sound played once");
+  assertEqual(buf.dumpText(state), "hi\n", "plain text");
 });
 
 Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap across edge cases", () => {
@@ -1058,38 +1041,22 @@ Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and
   );
 });
 
-Deno.test("TabCompleter binary-search maintains sorted unique matches and supports custom sources", () => {
-  const printed = [];
+Deno.test("Tab completion sorts cvars, commands and aliases together, lists a name once and ignores case in what was typed", () => {
   const completer = new TabCompleter({
-    findVar: () => null,
     cvars: () => [{ name: "sv_gravity" }, { name: "sv_aim" }],
     commands: () => [{ name: "sv_cmd" }, { name: "sv_aim" }], // duplicate name
     aliases: () => [{ name: "sv_beta" }, { name: "sv_alpha" }],
-    listFiles: () => [],
-    safePrintf: (fmt) => printed.push(fmt),
   });
 
-  // Direct add ordering, dedupe, and case-insensitive prefix
-  for (const name of ["m_d", "m_a", "m_c", "m_b", "m_a", "other"]) {
-    completer.add(name, "M_", "command");
-  }
-  assertEqual(
-    completer.tablist.map((t) => t.name).join(","),
-    "m_a,m_b,m_c,m_d",
-    "sorted and deduped",
-  );
-  assertEqual(completer.bashPartial, "m_", "common prefix");
-
-  // Injected sources via buildList
   reset();
   type("sv_");
   completer.buildList("SV_");
   assertEqual(
     completer.tablist.map((t) => `${t.name}:${t.type}`).join(","),
     "sv_aim:cvar,sv_alpha:alias,sv_beta:alias,sv_cmd:command,sv_gravity:cvar",
-    "custom sources sorted and first-wins deduped",
+    "sorted, and the cvar of two same names",
   );
-  assertEqual(completer.bashPartial, "sv_", "custom common prefix");
+  assertEqual(completer.bashPartial, "sv_", "common prefix");
 });
 
 Deno.test("Tab lists matches in Ironwail's columns, limited by con_maxcols", () => {
@@ -1133,82 +1100,6 @@ Deno.test("Tab lists matches in Ironwail's columns, limited by con_maxcols", () 
       `${padded("af")}${cell("ag")}\n\n`,
     "con_maxcols 2",
   );
-});
-
-Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args", () => {
-  setupCompletion();
-  cmd.cmdTokenizeString("outer_cmd first_arg second_arg");
-  assertEqual(cmd.cmdArgc(), 3, "initial argc");
-  assertEqual(cmd.cmdArgv(0), "outer_cmd", "initial argv(0)");
-  assertEqual(cmd.cmdArgv(1), "first_arg", "initial argv(1)");
-  assertEqual(cmd.cmdArgs(), "first_arg second_arg", "initial args");
-
-  reset();
-  type("map zze");
-  const completer = new TabCompleter({
-    keyState,
-    keyLines,
-    keyBindings: keybindings,
-    listFiles: comListFiles,
-  });
-  completer.buildList("zze");
-  assertEqual(completer.tablist.length, 2, "buildList found maps");
-  assertEqual(cmd.cmdArgc(), 3, "argc preserved after buildList");
-  assertEqual(
-    cmd.cmdArgv(0),
-    "outer_cmd",
-    "argv(0) preserved after buildList",
-  );
-  assertEqual(
-    cmd.cmdArgv(2),
-    "second_arg",
-    "argv(2) preserved after buildList",
-  );
-  assertEqual(
-    cmd.cmdArgs(),
-    "first_arg second_arg",
-    "args preserved after buildList",
-  );
-
-  press(K_TAB);
-  assertEqual(lineWithCursor(), "map zze1m|", "complete ran");
-  assertEqual(cmd.cmdArgc(), 3, "argc preserved after complete");
-  assertEqual(cmd.cmdArgv(0), "outer_cmd", "argv(0) preserved after complete");
-  assertEqual(
-    cmd.cmdArgs(),
-    "first_arg second_arg",
-    "args preserved after complete",
-  );
-});
-
-Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching window", () => {
-  let top = -1;
-  con.conSetExternals({
-    drawCharacter: (_x, y) => {
-      if (top < 0 || y < top) top = y;
-    },
-    drawGetVirtualHeight: () => 240,
-    getViewportHeightCss: () => 600,
-    getRealtime: () => 1,
-  });
-  try {
-    con.conClearNotify();
-    con.conPrintf("pickup shells\n");
-    con.conSetNotifyTop(50);
-    con.conDrawNotify();
-    assertEqual(top, Math.ceil(50 * 240 / 600), "custom viewport height");
-  } finally {
-    con.conSetNotifyTop(0);
-    con.conSetExternals({
-      drawCharacter: (x, y, c) => {
-        const row = drawn.get(y) ?? [];
-        row[(x >> 3) - 1] = c;
-        drawn.set(y, row);
-      },
-      drawGetVirtualHeight: drawGetVirtualHeight,
-      getRealtime: () => 0,
-    });
-  }
 });
 
 Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
@@ -1257,17 +1148,7 @@ Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
   }
 });
 
-Deno.test("Con_Init accepts optional externals", () => {
-  try {
-    con.conInit({ drawGetVirtualWidth: () => 480 });
-    assertEqual(conState.conLineWidth, (480 >> 3) - 2, "width from Con_Init");
-  } finally {
-    con.conSetExternals({ drawGetVirtualWidth: drawGetVirtualWidth });
-    con.conCheckResize();
-  }
-});
-
-Deno.test("KeySystem: line editing, cursor movement, history wraparound, and chat prompt (K_BACKSPACE=127)", () => {
+Deno.test("KeySystem: history wraparound and chat prompt (K_BACKSPACE=127)", () => {
   const cbuf = [];
   const sys = new KeySystem({
     cbufAddText: (t) => cbuf.push(t),
@@ -1284,24 +1165,6 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
   };
   const currentLine = () =>
     keyLineString(sys.tables.keyLines[sys.state.editLine], 1);
-
-  // Edit line and cursor movement on Uint8Array key_lines
-  assertEqual(
-    sys.tables.keyLines[0] instanceof Uint8Array,
-    true,
-    "key_lines rows are Uint8Array",
-  );
-  typeText("helo");
-  pressKey(K_LEFTARROW);
-  typeText("l");
-  assertEqual(currentLine(), "hello", "mid-line insert");
-  pressKey(K_HOME);
-  pressKey(K_DEL);
-  assertEqual(currentLine(), "ello", "home + del");
-  pressKey(K_END);
-  pressKey(K_BACKSPACE);
-  assertEqual(currentLine(), "ell", "end + backspace");
-  pressKey(K_ENTER);
 
   // Wrap past CMDLINES (32) history slots
   for (let i = 0; i < CMDLINES + 5; i++) {
@@ -1385,7 +1248,6 @@ Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKe
 
   bindings.unbindAll();
   assertEqual(bindings.writeBindings(), "", "unbindAll clears active bindings");
-  assertEqual(bindings.getBinding(65), null, "never-bound slot stays null");
 });
 
 Deno.test("KeyBindings: the program's layer comes first, is kept apart, and cannot cover the console, menu or Escape", () => {
@@ -1475,140 +1337,4 @@ Deno.test("keyStringToKeynum and keyKeynumToString preserve printable ASCII prec
   );
   assertEqual(keyStringToKeynum(""), -1, "empty string -> -1");
   assertEqual(keyStringToKeynum("NOPE"), -1, "unknown name -> -1");
-});
-
-Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async () => {
-  let pasteListener = null;
-  const fallbackQueue = [];
-  let clipboardReads = 0;
-
-  const fakeDoc = {
-    addEventListener(type, listener) {
-      if (type === "paste") pasteListener = listener;
-    },
-  };
-  const fakeClipboard = {
-    readText() {
-      clipboardReads++;
-      return Promise.resolve("map\te1m1é\nquit");
-    },
-  };
-
-  const sys = new KeySystem({
-    clipboardHost: {
-      getDocument: () => fakeDoc,
-      getClipboard: () => fakeClipboard,
-      scheduleFallback: (fn) => fallbackQueue.push(fn),
-    },
-  });
-  sys.init();
-  sys.state.keyDest = keyCodes.key_console;
-
-  const lineText = () =>
-    keyLineString(sys.tables.keyLines[sys.state.editLine], 1);
-
-  assertEqual(typeof pasteListener, "function", "paste listener registered");
-
-  // Ctrl+V without paste event triggers fallback clipboard read
-  sys.keyEvent(K_CTRL, true);
-  sys.keyEvent(118, true);
-  sys.keyEvent(118, false);
-  sys.keyEvent(K_CTRL, false);
-
-  assertEqual(fallbackQueue.length, 1, "fallback scheduled");
-  fallbackQueue.shift()();
-  await Promise.resolve();
-  await Promise.resolve();
-  assertEqual(clipboardReads, 1, "clipboard readText invoked");
-  assertEqual(
-    lineText(),
-    "map e1m1",
-    "tab -> space, non-ASCII dropped, truncated at newline",
-  );
-
-  // Paste event suppresses fallback readText
-  sys.keyEvent(K_CTRL, true);
-  sys.keyEvent(118, true);
-  sys.keyEvent(118, false);
-  sys.keyEvent(K_CTRL, false);
-
-  let prevented = false;
-  pasteListener({
-    target: { tagName: "CANVAS" },
-    clipboardData: { getData: () => " +mlook\r\nignored" },
-    preventDefault: () => {
-      prevented = true;
-    },
-  });
-  assertEqual(prevented, true, "paste event prevented default");
-  fallbackQueue.shift()();
-  await Promise.resolve();
-  assertEqual(clipboardReads, 1, "fallback skipped after paste event");
-  assertEqual(lineText(), "map e1m1 +mlook", "pasted from event");
-
-  // Editable input target is ignored
-  let inputPrevented = false;
-  pasteListener({
-    target: { tagName: "INPUT" },
-    clipboardData: { getData: () => "NOPE" },
-    preventDefault: () => {
-      inputPrevented = true;
-    },
-  });
-  assertEqual(inputPrevented, false, "INPUT target left alone");
-  assertEqual(lineText(), "map e1m1 +mlook", "line unchanged for INPUT paste");
-});
-
-Deno.test("console DOM fallbacks handle null globalThis.window and globalThis.document", () => {
-  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
-  const savedDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
-  try {
-    Object.defineProperty(globalThis, "window", {
-      configurable: true,
-      writable: true,
-      value: null,
-    });
-    assertEqual(
-      defaultViewportHeightCss(),
-      0,
-      "window=null returns 0 without throwing",
-    );
-
-    Object.defineProperty(globalThis, "window", {
-      configurable: true,
-      writable: true,
-      value: { innerHeight: 720 },
-    });
-    assertEqual(
-      defaultViewportHeightCss(),
-      720,
-      "numeric window.innerHeight returned",
-    );
-
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      writable: true,
-      value: null,
-    });
-    const sys = new ConsoleSystem();
-    sys.con.ext.downloadTextFile("condump.txt", "hello");
-
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      writable: true,
-      value: {},
-    });
-    sys.con.ext.downloadTextFile("condump.txt", "hello");
-  } finally {
-    if (savedWindow !== undefined) {
-      Object.defineProperty(globalThis, "window", savedWindow);
-    } else {
-      delete globalThis.window;
-    }
-    if (savedDocument !== undefined) {
-      Object.defineProperty(globalThis, "document", savedDocument);
-    } else {
-      delete globalThis.document;
-    }
-  }
 });

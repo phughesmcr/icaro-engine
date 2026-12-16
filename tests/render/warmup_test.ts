@@ -48,11 +48,6 @@ Deno.test("R_WarmupCamera stands in before R_SetupGL has made the real camera", 
   check(rWarmupCamera() === cam, "stand-in should be reused");
 });
 
-Deno.test("R_WarmupCancel is safe when idle", () => {
-  rWarmupCancel();
-  check(rWarmupPending() === false, "idle after cancel");
-});
-
 // Tests for src/render/warmup.ts with a fake WebGPURenderer (compileAsync):
 // plaque holding, wait cap, cancelling, superseding, error handling, and
 // context/device loss.

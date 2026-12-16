@@ -59,7 +59,6 @@ import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
 import { prGlobalStruct, qcvm, serverSkill } from "../vm/progs_state.ts";
 import { svAddSignonBuffer, svReserveSignonSpace } from "./signon_buffer.ts";
 import { svModelIndex } from "./precache.ts";
-import { hdMapStart } from "../vm/handlers.ts";
 import { svAllocFatPVS, svParseSkyRoom } from "./pvs.ts";
 import { svResetPlayerModel } from "./entity_send.ts";
 import { localmodels, svMainDeps, svPlayerModel } from "./server_init.ts";
@@ -206,14 +205,12 @@ export function svSpawnServer(server: string): void {
   // Allocate edicts array using entityfields from loaded progs. As in C the
   // field data is one block of sv.maxEdicts rows, but only the first
   // SV_INITIAL_EDICTS records: prEdictNum and edAlloc grow the array up to
-  // sv.maxEdicts (progs.ts edGrowEdicts). The world's and the clients'
-  // slots are live in Miski from the start, and edAlloc never issues them.
+  // sv.maxEdicts (progs.ts edGrowEdicts).
   const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
   sv.edicts = prAllocEdicts(
     Math.min(SV_INITIAL_EDICTS, sv.maxEdicts),
     entityfields,
     sv.maxEdicts,
-    svs.maxclients + 1,
   );
 
   // set up sizebuf data pointers
@@ -318,10 +315,6 @@ export function svSpawnServer(server: string): void {
   }
 
   sv.skyroomPos = svParseSkyRoom(sv.worldmodel?.entities);
-
-  // not in C: a TypeScript game's onMapStart, after the program loads and
-  // before the map's entities spawn
-  hdMapStart();
 
   if (sv.worldmodel && sv.worldmodel.entities) {
     edLoadFromFile(sv.worldmodel.entities);

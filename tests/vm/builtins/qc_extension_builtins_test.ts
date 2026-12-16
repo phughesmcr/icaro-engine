@@ -1008,7 +1008,6 @@ Deno.test("multicast sends the MSG_MULTICAST buffer to the clients its target na
     assertEqual(bytes(sv.datagram), "1,2,7", "unreliable, to all");
 
     // QuakeC's multicast writes to a full unreliable buffer, as QSS does
-    // (GameMessages passes it over)
     sv.datagram.cursize = sv.datagram.maxsize - 1;
     clients[2].datagram.cursize = clients[2].datagram.maxsize - 1;
     write(8, 9);

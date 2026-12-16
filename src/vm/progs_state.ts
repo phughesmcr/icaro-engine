@@ -254,7 +254,7 @@ export class EdictFieldAccessor {
     let v = vectors[ofs];
     if (v === null || v === undefined) {
       // The view's own range, not the buffer's: once edicts share one block
-      // (stage 7), a view past this accessor's end would be the next row's.
+      // (prAllocEdicts), a view past this accessor's end would be the next row's.
       if (ofs < 0 || ofs + 3 > this._length) {
         throw new RangeError(
           `getVector: offset ${ofs} is outside ${this._length} words`,
