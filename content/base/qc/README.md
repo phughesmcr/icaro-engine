@@ -7,6 +7,10 @@ not copied from id's QuakeC; `defs.qc` follows the order of id's `defs.qc` for
 the system globals and fields, because the engine reads them by offset
 (`src/vm/progdefs.ts`, header CRC 5927).
 
+The client's program, the HUD, is in `../csqc/` and is compiled, committed and
+checked in the same way, as `csprogs.dat` and `csprogs.sha256`;
+`docs/wiki/quakec.md` ("Making a HUD") says how to write one.
+
 | File           | What it holds                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------------- |
 | `progs.src`    | The compile order: `progs.dat`, then the four `.qc` files                                          |
@@ -36,7 +40,7 @@ server, the tests and CI need no QuakeC compiler. Whoever changes the QuakeC
 `progs.sha256` with the change:
 
 ```bash
-deno task base-qc                            # compiles content/base/qc/ in place
+deno task base-qc                            # compiles qc/ and csqc/ in place, where they changed
 FTEQCC=/path/to/fteqcc deno task base-qc     # with a compiler elsewhere
 ```
 

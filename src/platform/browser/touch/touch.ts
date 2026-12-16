@@ -16,8 +16,8 @@ import type { CvarDesc } from "../../vid_state.ts";
 import { type InputDriver } from "../../ports/input_port.ts";
 import {
   type KButtonLike,
-  touchPort,
   touchArea,
+  touchPort,
 } from "../../ports/touch_port.ts";
 import {
   ca_connected,
@@ -832,7 +832,11 @@ function touchSeenSet(i: number, v: number): boolean {
 // Reads the safe-area insets (px) from insetProbe's padding
 function touchReadInsets() {
   const s = touchArea;
-  s.insetTop = s.insetRight = s.insetBottom = s.insetLeft = 0;
+  s.insetTop =
+    s.insetRight =
+    s.insetBottom =
+    s.insetLeft =
+      0;
   if (insetProbe === null || typeof getComputedStyle !== "function") return;
   const cs = getComputedStyle(insetProbe);
   s.insetTop = parseFloat(cs.paddingTop) || 0;
@@ -911,7 +915,11 @@ function touchBarShown(b: BarButton): boolean {
 // below them. Nothing covers the top when the game controls are hidden.
 function touchUpdateNotifyTop() {
   const s = touchArea;
-  s.barLeft = s.barTop = s.barRight = s.barBottom = 0;
+  s.barLeft =
+    s.barTop =
+    s.barRight =
+    s.barBottom =
+      0;
   if (
     enabled === false || pauseButton === null ||
     typeof pauseButton.getBoundingClientRect !== "function"
