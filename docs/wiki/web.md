@@ -7,7 +7,8 @@ rooms on [netplay](netplay.md).
 Quake was installed from a disc and started from a command line. Icaro starts
 from a link, so this part has no Quake counterpart, and three rules shape it:
 
-- **The site serves no Quake data.** It ships only Icaro's own two small paks.
+- **The site serves no Quake data**, apart from its palette, which is in the
+  public domain. It ships only Icaro's own two small paks.
   LibreQuake is downloaded when the player asks for it, and the player's own
   paks stay on their device.
 - **Nothing large is fetched before a person presses a button**, so link
@@ -82,8 +83,9 @@ after changing its sources.
   when OPFS won't open, though the IndexedDB fallback works.
 - Firefox and Safari on a Mac haven't been tried, and Playwright's Firefox
   wouldn't start. Safari on an iPhone 11 plays. (unchecked)
-- The deployed site's policy, compression and CDN caching haven't been checked,
-  nor offline play on a device since the libraries were bundled. (unchecked)
+- The deployed site's policy, compression and CDN caching haven't been checked, nor
+  LibreQuake's download from it since 27 November 2026, nor offline play on a
+  device since the libraries were bundled. (unchecked)
 - Not tried: a real gamepad or VoiceOver on the launcher, and sound after a
   start made with a gamepad alone, where nothing asks for a tap or a key.
   (unchecked)
