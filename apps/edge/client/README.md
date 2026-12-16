@@ -193,9 +193,6 @@ it in both Workers' `wrangler.jsonc`, then:
    the route isn't running). Then check that hosting a room works (the Turnstile
    widget's hostnames must include the hostname).
 
-The page's `/mp/lobby` is the lobby Worker, which lists only rooms hosted in
-browsers, not those of a Deno lobby (`deno task lobby`).
-
 ## Headers and caching
 
 `build.js` writes `dist/_headers` (`bundle.js`), which Workers static assets apply to every

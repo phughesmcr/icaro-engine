@@ -119,8 +119,6 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - `reliable` (ordered, reliable) carries `qSendMessage`.
   - `unreliable` (`ordered: false`, `maxRetransmits: 0`) carries
     `sendUnreliableMessage`.
-
-  This mirrors WebTransport's stream and datagrams.
 - **Framing:** one data-channel message is one game packet, with no length
   prefix, since SCTP keeps message boundaries.
   - The packet is the existing `[0x71][seq u32][ack u32][payload]`, with the
@@ -139,7 +137,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   room code. It must never be `LOCAL`, which `svClientDatagramSize` treats as
   loopback [code].
 - **Selection:** `netConnect` takes a new `rtc:<ROOMCODE>` host form, next to
-  its WebTransport and WebSocket branches [code: `src/net/dial.ts`
+  its WebSocket branch [code: `src/net/dial.ts`
   `netConnect`].
 - **Server-side slots:** the host driver allocates through
   `netNewQSocket(driver, pending)`, counting its own pending peers as the server
@@ -171,16 +169,15 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   ([DO WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)).
   Hibernation works on the Free plan with SQLite-backed classes [docs].
 - **Shared state machine:** the lobby's logic goes in a plain module that both
-  the DO and `apps/lobby/lobby_server.ts` import. The module handles room records,
-  the room-code rules, `parseCreateConfig`, rate limits and the signal relay.
+  the DO and `apps/lobby/local_lobby.ts` import. The module handles room records,
+  the room-code rules, rate limits and the signal relay.
   (As built, that module is `apps/lobby/lobby_rtc.ts`, with the frames, rate
-  limiter, name filter and creation admission in `apps/lobby/lobby_protocol.ts`;
-  `parseCreateConfig`, for Deno rooms, is in `apps/lobby/lobby_requests.ts`, and
-  the room checks both lobbies use are in `src/games/shared/room_config.ts`.) `deno task test` has no network, so pure
+  limiter and name filter in `apps/lobby/lobby_protocol.ts`, and
+  the room checks are in `src/games/shared/room_config.ts`.) `deno task test` has no network, so pure
   functions are the only way this gets tested in CI. The self-hosted lobby gains
   the same signalling for local development.
 - **Protocol:** it keeps the existing `[type u8][len u16le][payload]` frames and
-  `LOBBY_LIST`, `LOBBY_JOIN`, `LOBBY_CREATE` (for Deno rooms) and
+  `LOBBY_LIST`, `LOBBY_JOIN` and
   `LOBBY_ROOMS`/`LOBBY_ERROR` [code: `apps/lobby/lobby_protocol.ts`], and adds:
   - `LOBBY_HOST`: the host registers a room and keeps its socket open. The room
     disappears when that socket closes (`webSocketClose`), or when its last
@@ -201,15 +198,13 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `LOBBY_ROOMS`, and relays signals as `LOBBY_SIGNAL_RELAY` (0x85,
   `{ from, kind, data }`). With Turnstile on, a `LOBBY_HOST` must carry a
   `turnstile` token, and one without gets `LOBBY_VERIFY` (0x86,
-  `{ sitekey, action }`) instead (see "Turnstile" in `apps/room-server/README.md`); the
+  `{ sitekey, action }`) instead (see "Turnstile" in `apps/lobby/worker/README.md`); the
   hosting tab then shows the widget over its running game and sends `LOBBY_HOST`
   again, with the token, on a new socket. A `LOBBY_JOIN` needs one too (action
   `join_room`); its payload is the room code, or `{ room, turnstile, renew }`.
   Browser-hosted rooms have 8-character
-  codes without 0, O, 1 or I, so they never collide with the Deno lobby's
-  6-character codes, and an ended one's code doesn't make the Deno lobby
-  re-create it. `LOBBY_LIST` lists them only when its payload is
-  `{ "rtc": true }`, since clients that can't join them would look for a port. A joiner may
+  codes without 0, O, 1 or I. `LOBBY_LIST` lists them only when its payload is
+  `{ "rtc": true }`. A joiner may
   signal only the room it joined, a host only that room's joiners, and failed
   joins of browser-room codes are rate limited per IP. ICE servers (and TURN
   credentials) go to a client that has just hosted or joined, again to a live
@@ -234,20 +229,10 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `src/platform/browser/net/rtc_lobby.ts` holds the long-lived ones.
 - **Room record:**
   `{ id, transport: 'rtc', map, maxPlayers, players,
-  hostName, options }`. A
-  Deno room's record has no `transport`: the client treats `transport: 'rtc'` as
-  browser-hosted and uses the page's own transport otherwise. An 8-character
+  hostName, options }`. An 8-character
   room code also selects WebRTC (`netLobbyJoinURL`).
-  - The DO lobby lists browser-hosted rooms. The Deno lobby lists its own rooms
-    and, through the shared module, any browser-hosted rooms registered with it.
-  - The two lobbies don't share a room table. A deployment points its
-    `/mp/lobby` at one of them, and players see that lobby's rooms. A combined
-    list would need one lobby to query the other, which would make the DO depend
-    on the Mac. That is out of scope.
   - The `/mp/lobby` default stays the same address.
-- **Behaviour that changes:** a `JOIN` for an unknown room code is an error. The
-  Deno lobby's auto-create on `JOIN` doesn't apply, since the DO can't start a
-  room. Everything a host says about its room (map, options, name) is
+- **Behaviour that changes:** a `JOIN` for an unknown room code is an error. Everything a host says about its room (map, options, name) is
   unverified, which is fine for a listing.
 - **Cost:** a join is about a dozen messages, and a host's heartbeat is 120
   messages an hour, about 6 billed requests at 20:1. The Free plan's 100,000
@@ -346,12 +331,8 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     room defaults as a deviation from the C. `mHostInBrowser` sets the same
     exit rules (`roomExitRuleValues`) before `map` [code], only for a
     browser-hosted room, and resets them when it ends.
-- **Menu:** Start Game has _Host on_ and _Listed_ rows (`mHostInBrowser` in
-  `src/ui/menu/gameoptions.ts`) and Join Game a _Room code_
-  field. A lobby that can't start rooms refuses a _Lobby server_ game, and the
-  menu then switches to _This browser_, listed. Hosting in the browser needs a
-  WebSocket lobby, which a page that isn't local uses by default (a local page
-  with both drivers needs `?server=ws://…` or `wss://…`, or `?transport=ws`).
+- **Menu:** Start Game has a _Listed_ row (`mHostInBrowser` in
+  `src/ui/menu/gameoptions.ts`) and Join Game a _Room code_ field.
   `netMultiplayerAvailable` counts the WebRTC driver too
   (`tests/net/rooms_test.ts`).
 - **Reconnect:** `src/client/net/reconnect.ts` retries `rtc:<code>`
@@ -411,7 +392,7 @@ signalling, server or account; its `index.html` says how to run it. It records:
 ### Hidden host
 
 **Chrome 158, macOS, 2026-11-27** [measured], with a room hosted in one tab
-(local Deno lobby) and joined from another window. The host tab was hidden by
+(local lobby) and joined from another window. The host tab was hidden by
 switching to another tab in its window, and in a second run by minimising its
 window:
 

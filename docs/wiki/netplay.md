@@ -1,17 +1,18 @@
 # Netplay
 
-Icaro's own multiplayer: `PROTOCOL_ICARO`, the browser transports, dedicated
-and browser-hosted rooms, the lobby, and prediction against a remote server.
+Icaro's own multiplayer: `PROTOCOL_ICARO`, the transports, rooms
+hosted in browsers, the lobby, and prediction against a remote server.
 The Quake protocols and demos are on [net](net.md), the server's physics and
 rules on [server](server.md).
 
 ## In the code
 
-- `src/platform/browser/net/` (WebTransport, WebSocket, WebRTC) and
+- `src/platform/browser/net/` (WebRTC, WebSocket) and
   `src/net/` (`framing.ts`, `channel.ts`, `driver.ts` (I/O and polling),
   `dial.ts`, `rooms.ts`, `transports.ts`).
-- `apps/lobby/` (room listing and WebRTC signalling; `apps/lobby/worker/` runs it on
-  Cloudflare) and `apps/room-server/` (dedicated rooms).
+- `apps/lobby/` (room listing and WebRTC signalling; `worker/` runs it on
+  Cloudflare, `local_lobby.ts` on this machine) and `apps/room-server/` (one
+  room without a browser).
 - `src/client/predict/prediction.ts` and `lerp.ts`;
   `src/server/antilag.ts`.
 - `tools/netplay/` (the harness); tests in `apps/lobby/tests/`, `apps/room-server/tests/` and
@@ -27,7 +28,7 @@ does. The transports, rooms and lobby have no reference.
 
 | Feature | From | Status | Notes / PR |
 | --- | --- | --- | --- |
-| Dedicated rooms over WebTransport or WebSocket | Icaro | done | [server README](../../apps/room-server/README.md) |
+| A room without a browser, over a WebSocket, for the harness and for tournaments | Icaro | done | [server README](../../apps/room-server/README.md) |
 | Browser-hosted rooms over WebRTC, listed by a lobby | Icaro | done | [design](../design/browser-hosted-rooms.md) |
 | A hosted room keeps running in a hidden tab | Icaro | partial | #304, #321, #896, #898; the server runs in a Worker by default, so a hidden desktop tab is done; a locked or frozen phone page still stops the room |
 | The room host predicts its own movement as a joiner does | Icaro | done | #941 |
@@ -186,7 +187,7 @@ In a local game it is on [server](server.md).
 - The connect screen doesn't show which lobby host a join link uses.
   (unchecked)
 - The lobby's and WebRTC's framing limits aren't fuzzed.
-- No WebTransport, cellular or other real network than one Wi-Fi has been
+- No cellular or other real network than one Wi-Fi has been
   measured, and the [baseline's](../netplay-baseline-2026-12.md) gaps have not
   been play-tested. On that Wi-Fi a Galaxy S25 Ultra hosted and a laptop
   joined over WebRTC (19 ms, no loss, mean prediction error 0.05 units on the

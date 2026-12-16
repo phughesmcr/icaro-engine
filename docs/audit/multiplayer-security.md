@@ -24,11 +24,11 @@ room (outside WebXR), and joiners are told. None of this keeps a room alive on a
 locked phone: phones freeze a hidden page, Workers and all
 (`src/platform/browser/host_hidden.ts`).
 
-### S3 (High) The "permanent servers" goal is not built
+### S3 Rooms that outlive their host are not a goal
 
-The deployed lobby is signalling only, and game traffic is peer to peer.
-Dedicated rooms need Containers or a VM (designed in
-`docs/archive/always-on-hosting.md`).
+The deployed lobby is signalling only, and game traffic is peer to peer. A room
+ends when its host leaves. `apps/room-server/` runs a room without a browser on
+a machine of ours, for tournaments.
 
 ### S4 (Medium) Any joiner has more power than a guest should
 

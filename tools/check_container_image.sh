@@ -19,7 +19,7 @@
 # 3. The image built from that copy holds exactly two .pak in its whole
 #    filesystem, LibreQuake's /app/data/librequake/id1/pak0.pak and pak1.pak,
 #    LibreQuake's licence texts beside them, and no TLS files under /app.
-# 4. A room started in the image with a throwaway certificate initializes
+# 4. A room started in the image initializes
 #    and its WebSocket port answers from outside the container.
 set -eu
 
@@ -127,20 +127,15 @@ secrets=$(grep -i -E '^app/.*(\.pem|\.key|\.crt|/\.env.*)$' "$work/image-files" 
 [ -z "$secrets" ] || fail "image holds TLS or env files: $secrets"
 echo "ok: image holds no .pak but LibreQuake's two, its licence texts, and no TLS or env files"
 
-# 4. Start a room with the image's default arguments and a throwaway cert
-# mounted at /certs. The image runs as uid 1993, so the key must be readable.
+# 4. Start a room with the image's default arguments
 [ "$run_room" = 1 ] || exit 0
-mkdir "$work/certs"
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
-	-keyout "$work/certs/key.pem" -out "$work/certs/cert.pem" 2>/dev/null
-chmod 644 "$work/certs/key.pem" "$work/certs/cert.pem"
-docker run -d --name "$container" -v "$work/certs:/certs:ro" -p 127.0.0.1::4433/tcp "$image" >/dev/null
+docker run -d --name "$container" -p 127.0.0.1::4433/tcp "$image" >/dev/null
 i=0
 while [ $i -lt 60 ]; do
 	if docker logs "$container" 2>&1 | grep -q 'Server initialized!'; then
 		docker logs "$container" 2>&1 | grep -E 'listening|Server initialized'
 		# The WebSocket listener must be reachable from outside the container
-		# (-wshost 0.0.0.0, --allow-net): any HTTP status will do.
+		# (-ip 0.0.0.0, --allow-net): any HTTP status will do.
 		hostport=$(docker port "$container" 4433/tcp | head -n 1)
 		status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$hostport/" || true)
 		[ "$status" != "000" ] && [ -n "$status" ] ||

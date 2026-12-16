@@ -233,7 +233,7 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     );
     assertEqual(client.wsQGetMessage(sock), 0, "client idle");
 
-    // Wire format: the hello is the WebTransport hello without its length
+    // Wire format: the hello has no length
     assertEqual(
       pair.client.sent[0].length,
       net_framing.netBuildHello().length,

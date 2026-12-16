@@ -64,10 +64,10 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
   LibreQuake's downloads
   ([apps/edge/librequake/README.md](apps/edge/librequake/README.md)) and
   their tests. `src/main.ts` there is the page's entry. It is Vite's root; `vite.config.ts` is at the top of the repository.
-- `apps/room-server/`: the room server and the MCP server for playing agents
-  ([apps/room-server/README.md](apps/room-server/README.md), which covers the lobby too).
-- `apps/lobby/`: the lobby server, and the lobby for browser-hosted rooms as a
-  Cloudflare Worker ([apps/lobby/worker/README.md](apps/lobby/worker/README.md)).
+- `apps/room-server/`: the game server without a browser
+  ([apps/room-server/README.md](apps/room-server/README.md)).
+- `apps/lobby/`: the lobby that lists players' rooms and connects them, as a
+  Cloudflare Worker and for this machine ([apps/lobby/worker/README.md](apps/lobby/worker/README.md)).
 - `apps/headless/`: the headless host, the agent and the developer tools.
 - `content/base/`: Icaro's own base content and QuakeC, the generators that build it
   (`content/base/gen/`) and their tests (`content/base/tests/`).

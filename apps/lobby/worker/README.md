@@ -3,11 +3,10 @@
 A Cloudflare Worker and one Durable Object that list rooms hosted in players'
 browsers and relay their WebRTC signals. The design is
 [docs/design/browser-hosted-rooms.md](../../../docs/design/browser-hosted-rooms.md). The room
-table and relay are `apps/lobby/lobby_rtc.ts`, shared with the Deno lobby
-(`deno task lobby`), which serves the same protocol for local development.
-
-This lobby can't start Deno rooms: it refuses `LOBBY_CREATE`, and a deployment
-that points its `/mp/lobby` here lists only rooms hosted in browsers.
+table and relay are `apps/lobby/lobby_rtc.ts`, shared with
+`apps/lobby/local_lobby.ts` (`deno task lobby`), which serves them at
+`ws://127.0.0.1:4433/lobby` for local development: a page on `localhost` uses it,
+any other page `wss://<its host>/mp/lobby`, unless `?server=` names another.
 
 ## Files
 
@@ -146,9 +145,8 @@ filters. Three layers, from the edge in:
      browsers, not a check on scripts: Turnstile and the limits below are what
      hold those. Deno clients (the
      headless host, the agent MCP server) send no `Origin` and are refused, but
-     lose nothing: this lobby serves only rooms hosted in browsers, and Deno has
-     no WebRTC to join one. The Deno lobby (`deno task lobby`) doesn't use this
-     gate. Leave the var empty to accept any request, or add
+     lose nothing: Deno has no WebRTC to join a room. The local lobby
+     (`deno task lobby`) doesn't use this gate. Leave the var empty to accept any request, or add
      `http://localhost:8137` to test a local page against the deployed lobby.
    - `LOBBY_CONNECT_LIMIT`, a Workers rate-limit binding: 30 lobby connections
      per IP per minute, then 429. Every room-list refresh, host and join is one
@@ -224,8 +222,7 @@ Setting it deploys the Worker again, which should drop the lobby's sockets
 socket. It takes rooms off the lobby only: players already connected to the host over WebRTC stay
 connected. The lobby doesn't log which address hosts which room, so the address
 has to come from elsewhere, such as the Cloudflare dashboard's traffic for
-`/mp/lobby` [unverified]. The Deno lobby reads the same variable from its
-environment, at startup.
+`/mp/lobby` [unverified].
 
 Bots aren't to join public rooms. The lobby can't tell a bot driving a real
 browser from a player, so it has no check of its own: the `Origin` check turns
@@ -235,9 +232,13 @@ has no WebRTC to join a room with.
 ## Turnstile
 
 With the `TURNSTILE_SITEKEY` secret stored, a `LOBBY_HOST` and a `LOBBY_JOIN`
-need a Turnstile token (`apps/lobby/turnstile.ts`, and "Turnstile" in
-`apps/room-server/README.md`), with the actions `create_room` and `join_room`; a
-reconnect that presents its join's ticket needs none. `wrangler.jsonc` sets
+need a Turnstile token (`apps/lobby/turnstile.ts`), with the actions
+`create_room` and `join_room`. Without one the lobby answers `LOBBY_VERIFY`,
+`{ "sitekey", "action" }`; the page shows the widget over the game
+(`src/platform/browser/turnstile.ts`) and sends the request again with the token,
+which works once. A token spends its address's budget before Siteverify sees it.
+A reconnect that presents its join's ticket needs none, once per renewal interval
+(40% of the TURN credentials' lifetime). Listing rooms needs none. `wrangler.jsonc` sets
 `TURNSTILE_HOSTNAMES`, the game page's hostnames (not the Worker's). Until
 `TURNSTILE_SECRET` is stored too, every token is refused, so no room can be
 hosted or joined. Deploy the game page before a lobby that checks joins: an

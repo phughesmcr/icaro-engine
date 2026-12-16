@@ -67,7 +67,7 @@ live room behind the launcher, in place of the still, was left for later.
   Icaro's base pak. A player brings their own, which stays on their device.
 - `connect-src` allows any `https:` or `wss:` host, because `?server=` may name
   any lobby; styles allow inline.
-- `?room=`, `?server=` and `?transport=` are connection settings, not cvars,
+- `?room=` and `?server=` are connection settings, not cvars,
   and there is no `?bind.` form.
 - No migration code before release: storage keys and cache names stay as they
   are, `quake_` prefixes included.
@@ -75,7 +75,7 @@ live room behind the launcher, in place of the still, was left for later.
 ## Design notes
 
 - Client flags: `?base=librequake|id1|rerelease|icaro`, and `?game=<dir>` (repeat it to stack directories, in mount order). Desktop: `-base`. URL parameters use an explicit allowlist.
-- Dev servers in `.claude/launch.json`: `static`, `client-worker` (`8788`), and `lobby` (`4433`, needs `apps/room-server/{cert,key}.pem`).
+- Dev servers in `.claude/launch.json`: `static`, `client-worker` (`8788`), and `lobby` (`4433`).
 - Launcher art (backdrops, PNG icons, iOS launch images) is drawn by `content/base/gen/launcher_art.js` and never committed. The dev server builds it in memory, so restart it after changing its sources; `client-build` writes it into `dist/`.
 
 
