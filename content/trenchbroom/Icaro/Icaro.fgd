@@ -182,14 +182,14 @@
 	count(integer) : "How many times" : 2
 ]
 
-@SolidClass = trigger_push : "Throws the player who touches it: wind, or a jump pad"
+@SolidClass base(Targetname) = trigger_push : "Throws the player who touches it: wind, or a jump pad"
 [
 	spawnflags(flags) =
 	[
 		1 : "Once" : 0
 	]
 	angle(integer) : "Direction: -1 up, -2 down" : 0
-	speed(integer) : "Speed, in tens of units a second. 50 up throws a player about 150 units high" : 1000
+	speed(integer) : "Speed, in tens of units a second. Straight up, 19 is the least that lifts a player, and 50 throws them about 150 units high" : 1000
 ]
 
 @SolidClass base(Targetname, Fires) = trigger_teleport : "Takes the player who touches it to its target. With a targetname, only at the moment it is fired"

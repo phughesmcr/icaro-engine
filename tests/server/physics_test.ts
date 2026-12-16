@@ -916,6 +916,80 @@ Deno.test("a rotating pusher with a velocity also travels, with its rider", () =
   });
 });
 
+// Not as id's, which pushes riders in slot order: one that touches the rider
+// ahead of it was stopped by them, and held a rising pusher for good
+Deno.test("a rising pusher carries touching riders in any slot order, and a stuck one holds it", () => {
+  withSavedServer(() => {
+    const globals = { self: 0, other: 0, time: 0 };
+    const restore = SV_TestState({ globals });
+    const saved = {
+      prFunctions: qcvm.prFunctions,
+      prBuiltins: qcvm.prBuiltins,
+      prNumbuiltins: qcvm.prNumbuiltins,
+    };
+    try {
+      const blockedBy = [];
+      // function and builtin 0 are none; function 1 is the blocked builtin
+      qcvm.prFunctions = [null, { firstStatement: -1 }];
+      qcvm.prBuiltins = [null, () => blockedBy.push(globals.other)];
+      qcvm.prNumbuiltins = 2;
+
+      // riders' places in the row by slot, 0 at the front, as close as a
+      // trace leaves them; then the slot that a wall stops, if any
+      for (
+        const [places, stuck] of [
+          [[0, 1], 0],
+          [[1, 0], 0],
+          [[2, 1, 0], 0],
+          [[1, 2, 0], 0],
+          [[0, 1], 1],
+          [[1, 0], 2],
+        ]
+      ) {
+        const name = `riders ${places}, stuck ${stuck}`;
+        const xs = places.map((place) => 32 - 32.03125 * place);
+        const edicts = setupWorld(8);
+        const pusher = edicts[6];
+        setBox(pusher, [0, 0, 0], 64);
+        pusher.v.solid = SOLID_BBOX;
+        pusher.v.movetype = MOVETYPE_PUSH;
+        pusher.v.velocity.set([20, 0, 60]);
+        pusher.v.blocked = 1;
+        svLinkEdict(sv.world, pusher, false);
+        const wall = edicts[7];
+        setBox(wall, [stuck > 0 ? 112 : 1000, 0, 128], 64);
+        wall.v.solid = SOLID_BBOX;
+        svLinkEdict(sv.world, wall, false);
+        xs.forEach((x, i) => {
+          const rider = edicts[i + 1];
+          setBox(rider, [x, 0, 80], 16);
+          rider.v.solid = SOLID_SLIDEBOX;
+          rider.v.movetype = MOVETYPE_WALK;
+          rider.v.flags = FL_ONGROUND;
+          rider.v.groundentity = pusher.index;
+          svLinkEdict(sv.world, rider, false);
+        });
+        blockedBy.length = 0;
+
+        svPushMove(pusher, 0.1);
+
+        const moved = stuck > 0 ? 0 : 0.1;
+        assertNear(pusher.v.origin[2], 60 * moved, 0.001, `${name}: pusher`);
+        assertNear(pusher.v.ltime, moved, 0.001, `${name}: ltime`);
+        xs.forEach((x, i) => {
+          const at = edicts[i + 1].v.origin;
+          assertNear(at[0], x + 20 * moved, 0.001, `${name}: x of ${i + 1}`);
+          assertNear(at[2], 80 + 60 * moved, 0.001, `${name}: z of ${i + 1}`);
+        });
+        assertEqual(blockedBy.join(), stuck > 0 ? `${stuck}` : "", name);
+      }
+    } finally {
+      Object.assign(qcvm, saved);
+      restore();
+    }
+  });
+});
+
 // As Quakespasm-Spiked; id's SV_PushMove clears it for riders too
 Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0", () => {
   withSavedServer(() => {

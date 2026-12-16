@@ -48,12 +48,14 @@ differs from id's QuakeC:
   hurting them, and one with `wait` -1 stays pressed against them until they
   move. `dmg` does nothing, and what has `health` is touched, not shot.
 - There are no keys, so a gold or silver key door opens to anyone.
-- A train that a player is in the way of waits until they move. One whose path
-  ends stays there (id's removes it), and one goes straight on at a
-  `path_corner` without `wait` (id's rests for 0.1 s).
+- A train that a player is in the way of waits until they move: one it presses
+  against a wall or a ceiling, or, while it rises, one who stands on another
+  player's head. One whose path ends stays there (id's removes it), and one goes
+  straight on at a `path_corner` without `wait` (id's rests for 0.1 s).
 - Movers share one set of sounds, in `content/base/sound/movers/`, whatever number
   `sounds` has. As in Quake, a door or train without that key is silent. The
-  sounds don't loop, so a long move is silent after its first 1.4 s.
+  sounds don't loop, so a long move is silent after its first 1.4 s. A mover that
+  turns back on its way isn't heard again.
 - Triggers are silent (their `sounds` does nothing); a message plays
   `misc/talk.wav`.
 - The animated light styles 1 to 11 are the kinds Quake has, with strings of
@@ -68,6 +70,9 @@ differs from id's QuakeC:
   `targetname` opens instead of opening and shutting.
 - A trigger rests before it fires its targets, so two that fire each other stop.
   So do two relays.
+- A `trigger_relay` with a `delay` fires once a tic at most, so such relays that
+  fire each other go on at a steady rate. Two things that fire one in the same tic
+  therefore count as one. A relay without a `delay` passes on every fire.
 - A player at a teleporter's destination is moved to a spawn point, as above.
 
 ## Changing the QuakeC
