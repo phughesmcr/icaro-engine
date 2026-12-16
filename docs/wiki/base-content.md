@@ -48,6 +48,10 @@ together in `content/base/maps/`. To change it:
 3. Copy the three files back, and in `content/base/maps/` run
    `shasum -a 256 start.map start.bsp start.lit > start.sha256`. A test compares them.
 
+The launcher's backdrop is drawn from `start.bsp`, from where its `info_intermission` is
+(`content/base/gen/launcher_art.js`, `CAMERA`), so a change to what is seen from there needs
+the new hashes in `content/base/tests/launcher_art_test.js`, which its failure prints.
+
 ## Features
 
 | Feature | Status | Notes |
