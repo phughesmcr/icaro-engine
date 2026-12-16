@@ -16,12 +16,6 @@ function _isLoopback(hostname: string): boolean {
  * peer is loopback, so a loopback peer's CF-Connecting-IP header (Cloudflare's)
  * is used. Anything else is the peer itself.
  *
- * trustAnyPeer (-trustproxy) is for a listener that only a proxy can reach but
- * whose peer isn't loopback: a Cloudflare Container, reachable only through its
- * Durable Object. The header is then used whatever the peer. Never use it on a
- * port that anything other than the proxy can reach: every client could then
- * pick its own address and dodge the per-IP limits.
- *
  * Cloudflare documents CF-Connecting-IP as the client address it sends from
  * its edge to the origin, and recommends it over X-Forwarded-For
  * (https://developers.cloudflare.com/fundamentals/reference/http-headers/).
@@ -32,9 +26,8 @@ function _isLoopback(hostname: string): boolean {
 export function WS_ClientAddress(
   headers: Headers,
   remoteHostname: string,
-  trustAnyPeer = false,
 ): string {
-  if (trustAnyPeer || _isLoopback(remoteHostname)) {
+  if (_isLoopback(remoteHostname)) {
     const ip = (headers.get("cf-connecting-ip") ?? "").trim();
     if (IP_TEXT.test(ip)) return ip;
   }

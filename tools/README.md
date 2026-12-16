@@ -20,5 +20,4 @@ it has one, says how to run it; `deno.json` has a task for the common ones.
 - `tests/`: the tools' tests.
 - `vite/`: the plugins `vite.config.ts` loads.
 - `fetch_data.js`: downloads the pinned LibreQuake (`deno task fetch-data`).
-- `layer_graph.js` (`deno task layers`) and `check_container_image.sh`
-  (`deno task image-check`).
+- `layer_graph.js`: the import layers and name rules CI enforces (`deno task layers`).
