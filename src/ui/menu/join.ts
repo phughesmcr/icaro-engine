@@ -99,6 +99,9 @@ async function mFetchRooms() {
   slistFetching = true;
   slistError = "";
   slistRooms = [];
+  // The servers stay listed. With none, the cursor keeps its room's place.
+  const servers = mServers().length;
+  if (servers > 0) slistCursor = Math.min(slistCursor, servers - 1);
 
   // Check that the browser has a remote transport before attempting
   if (

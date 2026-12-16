@@ -321,6 +321,14 @@ stateTest(
         menu_dispatch.mKeydown(keyCodes.K_UPARROW);
         assertEqual(focused(), "e1m1 (0/4)", "the room is last");
         assertEqual(join(), "rtc:ROOM1", "joined the room");
+
+        cmd.cmdExecuteString("menu_lanconfig");
+        queryCalls[2].d.resolve(rooms("ROOM1", "ROOM2"));
+        await settle();
+        menu_dispatch.mKeydown(keyCodes.K_UPARROW);
+        menu_dispatch.mKeydown(32);
+        assertEqual(focused(), "Duel", "a refresh from a room");
+        assertEqual(join(), "wss://d.example", "joined while searching");
       } finally {
         officialServers = [];
         keyState.keyDest = keyCodes.key_game;
