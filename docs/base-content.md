@@ -10,7 +10,9 @@ so that the engine boots, shows its console, menus and HUD, loads a map and runs
 the tests that don't depend on Quake's gameplay, with no LibreQuake or id data
 present.
 
-The base is a floor, not a game: one or two rooms, no monsters, no weapons. It
+The base is a floor, not a game: it ships one or two rooms, with no monsters and
+no weapons. Its QuakeC has the basic map entities (doors, buttons, lifts,
+triggers, teleporters), so a map made for it can be more than rooms and exits. It
 plays with Icaro's own game module (`src/games/icaro/`), which its
 `icaro-module.txt` names, and works with Quake's (`src/games/quake/`) too. Both
 have the same QuakeC profile, so it uses Quake's file formats, palette and `progs.dat` header CRC, and Quake content
@@ -221,16 +223,18 @@ generated version can't do well, at the cost of its licence text and size.
 
 Built (step 6; the route was decided on 2026-12-03, and changed later that day:
 Decisions). The base needs a `progs.dat` that the Quake game module accepts and
-that spawns a player who can walk, jump and change map, nothing more.
+that spawns a player who can walk, jump and change map, and the basic map
+entities, nothing more.
 
 - **Source**: `content/base/qc/`, GPL-2.0-or-later and written for Icaro, not copied
   from id's QuakeC. `defs.qc` declares the system globals and fields in the
   order of id's `defs.qc`, because the engine reads them by offset
   (`progdefs.ts`, header CRC 5927); the rest is `world.qc` (`worldspawn`, which
-  precaches only `progs/player.mdl`, `main`, `StartFrame`), `client.qc` (the
-  connection, the parms, `PutClientInServer`, `ClientKill`, the jump) and
-  `triggers.qc` (`info_player_start`, `trigger_changelevel`). It has no weapons
-  and no monsters.
+  precaches `progs/player.mdl` and `misc/talk.wav`, `main`, `StartFrame`),
+  `client.qc` (the connection, the parms, `PutClientInServer`, `ClientKill`, the
+  jump), `targets.qc` (firing targets), `triggers.qc` (`info_player_start`, the
+  triggers, `trigger_teleport`) and `movers.qc` (`func_door`, `func_button`,
+  `func_plat`, `func_wall`). It has no weapons and no monsters.
 - **Compiler**: FTEQCC, `-Tid -O1` (id's format, version 6): `$FTEQCC`, else
   `<data>/fteqcc`. `deno task base-qc` compiles a copy of `content/base/qc/` in a
   temporary folder (`content/base/gen/qc.js`) and writes `content/base/qc/progs.dat`, which is
@@ -246,7 +250,9 @@ that spawns a player who can walk, jump and change map, nothing more.
   through the engine's loader, compares its header CRC and every system def's
   offset with `progdefs.ts`, and checks the pak built with it against the
   budget; `content/base/tests/play_test.js` runs `map start` on the base alone: the
-  player spawns, stands, walks, jumps and reaches `next` through the trigger.
+  player spawns, stands, walks, jumps and reaches `next` through the trigger;
+  `content/base/tests/entities_test.js` plays the map entities with one and two
+  players.
   Both run under `deno task test`, so in CI. The map tests
   (`content/base/tests/maps_test.js`) use the stub game's progs.
 
@@ -366,7 +372,7 @@ leaves room under it for better art and sounds than the minimum. Estimate:
 | menu, screen and intermission pics (built)          | 119 KB         |
 | six help pages (built, 64 KB each, uncompressed)    | 384 KB         |
 | sounds (13 short clips, two 1.25 s loops, built)    | 68 KB          |
-| `progs.dat` (8.5 KB), `player.mdl` (18 KB, built)   | 27 KB          |
+| `progs.dat` (24 KB), `player.mdl` (18 KB, built)    | 42 KB          |
 | two room maps with generated textures and lightmaps | 39 KB (built)  |
 | **Total**                                           | **810–860 KB** |
 

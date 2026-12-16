@@ -209,11 +209,21 @@ void() tdeath_touch =
 /*
 A trigger a unit larger than the arriving player's hull, gone after 0.2 s.
 force_retouch makes the engine relink entities that are standing still, so one
-already there touches it.
+already there touches it. The trigger of somebody who arrived there less than
+0.2 s ago goes first, or it would send this player away as well: two players who
+use a teleporter together.
 */
 void(vector org, entity arrival) spawn_tdeath =
 {
 	local entity box;
+
+	box = find(world, classname, "teledeath");
+	while (box != world)
+	{
+		if (vlen(box.origin - org) < 64)
+			remove(box);
+		box = find(box, classname, "teledeath");
+	}
 
 	box = spawn();
 	box.classname = "teledeath";
