@@ -197,8 +197,8 @@
       "command": "deno run -A tools/browser/perf.js"
     },
     "agent-mcp": {
-      "description": "MCP server over the headless host (apps/headless/host.ts): stdio, or --http [--port n] on 127.0.0.1.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-net=127.0.0.1 --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/agent_mcp.ts"
+      "description": "MCP server over the headless host (apps/headless/host.ts), over stdio.",
+      "command": "deno run --quiet --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/agent_mcp.ts"
     },
     "netplay": {
       "description": "One room on 127.0.0.1 and N headless clients with their own latency and loss, run by a script; prints their metrics (tools/netplay/README.md).",

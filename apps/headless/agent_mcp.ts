@@ -7,8 +7,7 @@
 // Web-only addition: no C counterpart. The design is
 // docs/design/agent-interface.md ("MCP server on Deno").
 //
-//   deno task agent-mcp                    (stdio)
-//   deno task agent-mcp --http [--port n]  (HTTP: agent_mcp_http.ts)
+//   deno task agent-mcp
 //   claude mcp add icaro -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/agent_mcp.ts
 //
 // Both run from the repository root. They read the game data folder
@@ -22,8 +21,7 @@
 // workspace deno.lock. apps/room-server/deno.json inherits that import map.
 //
 // Protocol: the official MCP TypeScript SDK (@modelcontextprotocol/server)
-// over stdio (agent_mcp_http.ts serves the same tools over HTTP, to the 2025
-// revisions only). serveStdio serves both protocol eras from one factory: clients
+// over stdio. serveStdio serves both protocol eras from one factory: clients
 // that open with initialize (2024-11-05 to 2025-11-25) and 2026-07-28
 // clients (server/discover, and a _meta envelope on each request). The SDK checks tool arguments against the
 // zod schemas below before a handler runs. A bad argument comes back as a
@@ -48,7 +46,7 @@
 // the player can't see, so a call that asks for either is refused unless a
 // local server runs (sv.active); a truth left out is simply off then. No bot
 // joins a public room: headlessInit registers no remote transports, and the
-// task allows the network on 127.0.0.1 only.
+// task allows no network.
 
 import { McpServer } from "@modelcontextprotocol/server";
 import {
@@ -58,13 +56,6 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
-import {
-  agent_mcp_http_args,
-  agent_mcp_http_listen,
-  agent_mcp_http_token,
-  HTTP_HOSTNAME,
-  HTTP_PATH,
-} from "./agent_mcp_http.ts";
 import {
   GD_BASE_DIR,
   GD_BASE_MAPS,
@@ -128,7 +119,7 @@ export type AgentMcpContent = {
 
 const DEFAULT_CONTENT: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
 
-export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
+export const AGENT_MCP_USAGE = `arguments: [-base ${
   AGENT_MCP_BASES.join("|")
 }] [-rogue] [-hipnotic] [-quoth] [-game <name>]... [-gamedir <name>]...`;
 
@@ -816,11 +807,8 @@ if (import.meta.main) {
   console.log = console.error;
   console.info = console.error;
   console.debug = console.error;
-  let port: number | null = null;
   try {
-    const args = agent_mcp_http_args(Deno.args);
-    port = args.port;
-    agent_mcp_set_content(await agent_mcp_parse_args(args.rest));
+    agent_mcp_set_content(await agent_mcp_parse_args(Deno.args));
   } catch (err) {
     console.error(
       "agent_mcp: " + (err instanceof Error ? err.message : String(err)),
@@ -828,16 +816,7 @@ if (import.meta.main) {
     console.error(AGENT_MCP_USAGE);
     Deno.exit(2);
   }
-  if (port !== null) {
-    const { token, path } = await agent_mcp_http_token(GD_DATA_DIR);
-    agent_mcp_http_listen({ token, port, server: agent_mcp_server });
-    console.error(
-      "agent_mcp: http://" + HTTP_HOSTNAME + ":" + port + HTTP_PATH +
-        ", bearer token in " + path,
-    );
-  } else {
-    await serve_process_stdio();
-  }
+  await serve_process_stdio();
 }
 
 // The stdio entry point: serves until stdin ends
