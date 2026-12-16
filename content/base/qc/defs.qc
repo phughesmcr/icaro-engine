@@ -5,9 +5,9 @@
 // defs.qc (Quake's progdefs.h). That is needed for compatibility, not
 // borrowed text: the engine reads these by offset, and the compiler hashes
 // them into the progs.dat header CRC the engine checks
-// (src/core/server/progdefs.ts, PROGHEADER_CRC). Everything after them is
-// Icaro's own. The builtin numbers are the engine's (src/core/server/
-// pr_cmds.ts).
+// (src/vm/progdefs.ts, PROGHEADER_CRC). Everything after them is Icaro's own.
+// The builtin numbers are the engine's
+// (src/server/builtins/server_builtins.ts).
 
 //
 // system globals
@@ -140,14 +140,24 @@ float TRUE = 1;
 
 float MOVETYPE_NONE = 0;
 float MOVETYPE_WALK = 3;
+float MOVETYPE_PUSH = 7;
 
 float SOLID_NOT = 0;
 float SOLID_TRIGGER = 1;
 float SOLID_SLIDEBOX = 3;
+float SOLID_BSP = 4;
 
 float FL_CLIENT = 8;
 float FL_ONGROUND = 512;
 float FL_JUMPRELEASED = 4096;
+
+// for WriteByte and WriteCoord: the teleport flash, sent to everyone
+float MSG_BROADCAST = 0;
+float SVC_TEMPENTITY = 23;
+float TE_TELEPORT = 11;
+
+float CHAN_VOICE = 2;
+float ATTN_NORM = 1;
 
 // the player's hull, view height and jump speed
 vector VEC_HULL_MIN = '-16 -16 -24';
@@ -166,11 +176,14 @@ void(vector ang) makevectors = #1;
 void(entity e, vector o) setorigin = #2;
 void(entity e, string m) setmodel = #3;
 void(entity e, vector min, vector max) setsize = #4;
-void(string e) objerror = #11;
 float() random = #7;
+void(entity e, float chan, string samp, float vol, float atten) sound = #8;
+void(string e) objerror = #11;
+float(vector v) vlen = #12;
 entity() spawn = #14;
 void(entity e) remove = #15;
 entity(entity start, .string fld, string match) find = #18;
+void(string s) precache_sound = #19;
 void(string s) precache_model = #20;
 entity(vector org, float rad) findradius = #22;
 void(string s) bprint = #23;
@@ -178,13 +191,35 @@ void(string s) dprint = #25;
 float() droptofloor = #34;
 float(float v) rint = #36;
 void(float style, string value) lightstyle = #35;
+float(float v) fabs = #43;
+void(float to, float f) WriteByte = #52;
+void(float to, float f) WriteCoord = #56;
 void(string s) changelevel = #70;
+void(entity client, string s) centerprint = #73;
 void(entity e) setspawnparms = #78;
 
 //
 // fields and globals of the base game
 //
 .string map; // trigger_changelevel: the map to go to
+
+// keys of the map entities, named as in Quake (Icaro.fgd says what they do)
+.string killtarget;
+.float delay;
+.float wait;
+.float speed;
+.float lip;
+.float height;
+
+// movers (movers.qc)
+.vector pos1, pos2; // where it rests, and where it goes
+.float state;
+.vector move_end; // MoveTo: the end of this move,
+.void() move_done; // and what to do there
+.float fired_at; // the door group last fired at this time
+.float quiet_until; // a door's message waits until this time
+
+entity activator; // the player who set off what is being fired
 
 // what to find for a player's spawn point, and the name of the player
 string STR_START = "info_player_start";

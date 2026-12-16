@@ -102,8 +102,6 @@ Left for later:
 
 - The nav files are renamed apart, not merged: one shared query changes
   behaviour (B1 in the note).
-- `content/base/qc/defs.qc` still names `pr_cmds.ts`, now `server_builtins.ts`.
-  Change it with the next QuakeC change, which rebuilds `progs.dat`.
 - After the `sv_main` split, #1176 measured the send cost on `lq_e1m3` 3.7%
   higher, inside that map's A/A noise (about 6%). No cause was found.
 

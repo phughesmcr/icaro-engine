@@ -2,18 +2,21 @@
 
 The source of the base game's `progs.dat`, and the compiled file itself
 (`docs/base-content.md`, step 6): a player who can walk, jump and change map,
-alone or with others, with no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
+alone or with others, and the basic entities of a map (doors, buttons, lifts,
+triggers, teleporters), with no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
 not copied from id's QuakeC; `defs.qc` follows the order of id's `defs.qc` for
 the system globals and fields, because the engine reads them by offset
 (`src/vm/progdefs.ts`, header CRC 5927).
 
 | File           | What it holds                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------------- |
-| `progs.src`    | The compile order: `progs.dat`, then the four `.qc` files                                          |
-| `defs.qc`      | System globals and fields, constants, the builtins the base calls, `.string map`                   |
-| `world.qc`    | `main`, `StartFrame`, `worldspawn` (precaches only `progs/player.mdl`), `SUB_Remove`               |
+| `progs.src`    | The compile order: `progs.dat`, then the `.qc` files                                               |
+| `defs.qc`      | System globals and fields, constants, the builtins the base calls, the map entities' keys          |
+| `world.qc`    | `main`, `StartFrame`, `worldspawn` (precaches `progs/player.mdl` and `misc/talk.wav`), `SUB_Remove` |
+| `targets.qc`   | What the map entities share: `FireTargets`, `SetMoveDir`, `MoveTo`                                 |
 | `client.qc`   | Connect, disconnect, parms, spawn points and telefrag, `ClientKill`, `PlayerPreThink` (jump)       |
-| `triggers.qc` | The `info_player_*` spawn points, `light`, `trigger_changelevel`                                   |
+| `triggers.qc`  | The `info_player_*` spawn points, `light`, `trigger_*`, `info_teleport_destination`                |
+| `movers.qc`    | `func_door`, `func_button`, `func_plat`, `func_wall`                                               |
 | `progs.dat`    | The compiled QuakeC, committed; written by `deno task base-qc`, never by hand                      |
 | `progs.sha256` | The hash of the `.qc` and `.src` files `progs.dat` was compiled from, written by the same task     |
 
@@ -27,6 +30,28 @@ without either) it is `info_player_start`, else the first free
 player in the way is moved to a spawn point nobody is touching instead of dying,
 and stays put when there is none. A map needs as many spawn points as players:
 with one, the second player is stuck in the first.
+
+Two players who use a teleporter together don't send each other away: the newest
+arrival removes the trigger of one who arrived there less than 0.2 s before.
+
+## The map entities
+
+They take the names, keys, spawnflags and defaults of Quake's entities, and
+`content/trenchbroom/Icaro/Icaro.fgd` lists the ones that work here. What
+differs from id's QuakeC:
+
+- There is no damage, so a door or lift that meets a player turns back without
+  hurting them, and one with `wait` -1 stays pressed against them until they
+  move. `dmg` does nothing, and what has `health` is touched, not shot.
+- There are no keys, so a gold or silver key door opens to anyone.
+- Movers and triggers are silent (`sounds` does nothing); a message plays
+  `misc/talk.wav`.
+- An entity with both `killtarget` and `target` does both, as in the 2021
+  rerelease; in the original the `target` is ignored.
+- A group of doors fires once for each event, so a toggled pair that shares a
+  `targetname` opens instead of opening and shutting.
+- A trigger rests before it fires its targets, so two that fire each other stop.
+- A player at a teleporter's destination is moved to a spawn point, as above.
 
 ## Changing the QuakeC
 

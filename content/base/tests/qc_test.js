@@ -30,9 +30,14 @@ const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const sources = Base_ReadSources(BASE_DIR);
 const progs = Base_Progs(sources);
 
+const FGD = readFileSync(
+  new URL("../../trenchbroom/Icaro/Icaro.fgd", import.meta.url),
+  "utf8",
+);
+
 // What the engine calls without being asked: GlobalVars's entry points, and
 // the spawn functions of every entity TrenchBroom offers for the base
-// (content/trenchbroom/Icaro/Icaro.fgd), but for qbsp's own func_ ones
+// (content/trenchbroom/Icaro/Icaro.fgd), but for the two that are qbsp's own
 const REQUIRED_FUNCTIONS = [
   "main",
   "StartFrame",
@@ -44,10 +49,9 @@ const REQUIRED_FUNCTIONS = [
   "ClientDisconnect",
   "SetNewParms",
   "SetChangeParms",
-  ...readFileSync(
-    new URL("../../trenchbroom/Icaro/Icaro.fgd", import.meta.url),
-    "utf8",
-  ).matchAll(/^@(?:Solid|Point)Class.*= (?!func_)(\w+) :/gm).map((m) => m[1]),
+  ...FGD.matchAll(
+    /^@(?:Solid|Point)Class.*= (?!func_detail|func_group)(\w+) :/gm,
+  ).map((m) => m[1]),
 ];
 
 function progsBuffer() {
@@ -148,6 +152,18 @@ Deno.test("base qc: the system globals and fields sit where the engine expects t
     const f = functions.get(name);
     assert(f !== undefined, "function " + name + " is defined");
     assert(f.firstStatement > 0, name + " is QuakeC, not a builtin");
+  }
+});
+
+Deno.test("base qc: every key TrenchBroom offers for an entity is one the QuakeC has", () => {
+  load();
+  const fields = new Set(qcvm.prFielddefs.map((d) => prGetString(d.sName)));
+  // "angle" is the engine's; light's and worldspawn's are also the compilers'
+  for (const [, name, body] of FGD.matchAll(/= (\w+)[^\n]*\n\[\n(.*?)^\]/gms)) {
+    if (name === "worldspawn" || name === "light") continue;
+    for (const [, key] of body.matchAll(/^\t(\w+)\(/gm)) {
+      assert(key === "angle" || fields.has(key), name + " has no " + key);
+    }
   }
 });
 
