@@ -67,8 +67,9 @@ and id's items, which the base has none of (what else differs:
   switch together, and `light` allows 32 names in a map.
 - Doors and trains are silent until you set `sounds` to 1.
 - `trigger_push` moves a player at ten times its `speed`. With an `angle` of -1 and
-  a `speed` of 50 it is a jump pad, about 150 units high. A
-  `speed` under 19 doesn't lift a player off the floor.
+  a `speed` of 50 it is a jump pad, about 150 units high, but it stops a player who was
+  running. To throw them onto a ledge, tilt it with `angles`: `-60 0 0` is up and east.
+  A `speed` under 19 doesn't lift a player off the floor.
 - Give a trigger's brush the `trigger` texture. It isn't drawn in the game.
 - `trigger_teleport`: its `target` is the `targetname` of an
   `info_teleport_destination`. Keep that clear of walls by a player's size, 32
