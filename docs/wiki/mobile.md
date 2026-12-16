@@ -44,7 +44,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Quality presets (`vid_quality`), and a limit on pixels (`vid_dprcap`) | done | |
 | A 3D view that drops to half size when frames are slow (`vid_dynres`) | done | off by default; the HUD stays sharp |
 | Shaders compiled while the level loads | done | |
-| VR headsets, with snap turning | done | never run on a real one |
+| VR headsets, with snap turning | done | never run on a real one (unchecked) |
 | Reduced motion, captions and colour-blind aids | missing | see [client](client.md) |
 
 ## In flight and planned
