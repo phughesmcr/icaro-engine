@@ -56,6 +56,7 @@ commands that Ironwail, QuakeSpasm and FTEQW register.
 | `cd` | id | not planned | no CD drive; `music` and its commands play the soundtrack |
 | `vid_describe*`, `vid_nummodes`, `vid_testmode`, `vid_forcemode`, `vid_unlock` | id, IW | not planned | a browser has no video modes |
 | `joyadvancedupdate`, `test`, `test2` | id | not planned | Windows joysticks, and debugging |
+| `imagelist`, `imagedump` | QS, IW | not planned | |
 | `ban` | id | not planned | |
 | `rcon`, `setpass`, `ignore`, `sayone`, `demolist`, `easyrecord` | QW, FTE | not planned | for QuakeWorld-style servers |
 | The QuakeC debugger, QTV, MVD, SQL and voice chat | FTE | not planned | |
