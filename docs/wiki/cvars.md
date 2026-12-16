@@ -1,67 +1,51 @@
 # Cvars
 
-Which console variables Icaro has against the reference engines, and where its
-defaults differ. How cvars work (registration, `set`/`seta`, `reset`, remote
-`stuffcmd`) is on [console](console.md); each area's own cvars are on its page.
+Which of the other engines' console variables (cvars) Icaro has, and where its
+defaults differ. How cvars work is on [console](console.md), and each area's own
+cvars are on its page.
+
+A cvar is a named setting that the player, a config file, a mod or a server can
+change. Quake's `default.cfg`, mods and players' own configs all set them by
+name, so Icaro keeps the reference's name for every cvar it has, and says why
+when a default differs.
 
 ## In the code
 
-- `src/console/cvar*.ts`: the registry; `cvarRegisterVariable` takes a
-  `CvarDesc` (`name`, `string`, `value`, `archive`, `flags`).
-- A cvar is declared next to the code that reads it (`src/render/definitions.ts`,
-  `src/ui/screen/cvars.ts`, `src/platform/browser/web_input.ts`, ...).
-- `cvarlist` and `apropos` list what is registered at run time.
-- Trust flags (`SERVER_OK`, `URL_SAFE`, `src/platform/trust.ts`) decide which
-  cvars a server or a URL parameter may set.
+- `src/console/cvar*.ts`: the registry. `cvarlist` and `apropos` print what is
+  registered.
+- Each cvar is declared beside the code that reads it, with a comment if its
+  default is deliberately not the reference's.
+- `src/platform/trust.ts`: the flags that say whether a server (`SERVER_OK`) or a
+  link (`URL_SAFE`) may set one.
 
-## References
+## What is missing
 
-The list on [quakewiki](https://quakewiki.org/wiki/List_of_console_variables)
-(id's own cvars), then each engine's `cvar_t` definitions: `WinQuake/`,
-QuakeSpasm and Ironwail `Quake/`, and FTEQW `engine/`.
+From comparing names, in December 2026, with the
+[quakewiki list](https://quakewiki.org/wiki/List_of_console_variables) of 203
+variables, about 150 of which Icaro has.
 
-## Features
-
-Checked by name against the quakewiki list (203 variables) in December 2026:
-about 150 are registered under the same name. Defaults and archive flags of the
-registered ones were compared with id, QuakeSpasm, Ironwail and FTEQW by a
-script (see Open issues).
-
-| Feature | From | Status | Notes / PR |
+| Cvar | From | Status | Notes |
 | --- | --- | --- | --- |
-| `r_clearcolor` | QS, IW | done | #1069 |
-| `r_drawflat` | id, QS | missing | per-polygon colours need a mesh attribute and shader work; see [renderer](renderer.md) |
-| `joy_sensitivity_yaw`, `joy_sensitivity_pitch`, `joy_invert`, `joy_swapmovelook`, `joy_deadzone_trigger` | IW | missing | Icaro's `joy_*` cvars are Ironwail's stick set; look speed comes from `cl_yawspeed` and `gp_look_*` |
-| Gyro and flick-stick cvars (`gyro_*`, `joy_flick*`) | IW | missing | touch has its own `touch_gyro_*` |
-| WinQuake joystick cvars (`joystick`, `joyname`, `joyadvanced`, `joyadvaxis*`, `joy*sensitivity`, `joy*threshold`, `joywwhack*`) | id | not planned | the Gamepad API gives standard axes; setting one does nothing |
-| Modem and serial (`_config_com_*`, `_config_modem_*`) | id | not planned | |
-| DOS and Windows video (`vid_mode`, `vid_wait`, `vid_nopageflip`, `vid_stretch_by_2`, `vid_config_*`, `vid_window_*`, `vid_fullscreen_mode`, `vid_windowed_mode`, `_vid_*`, `_windowed_mouse`, `block_switch`) | id | not planned | a browser has no video modes |
-| Software renderer (`r_aliastransadj`, `r_aliastransbase`, `r_ambient`, `r_draworder`, `r_dspeeds`, `r_graphheight`, `r_maxedges`, `r_maxsurfs`, `r_numedges`, `r_numsurfs`, `r_polymodelstats`, `r_reportedgeout`, `r_reportsurfout`, `r_timegraph`, `d_mipcap`, `d_mipscale`) | id | not planned | |
+| `r_drawflat` | id, QS | missing | see [renderer](renderer.md) |
+| Gyro and flick stick for gamepads (`gyro_*`, `joy_flick*`) | IW | missing | touch has its own `touch_gyro_*` |
+| WinQuake's joystick (`joystick`, `joyname`, `joyadv*`, `joy*sensitivity`, `joy*threshold`, `joywwhack*`) | id | not planned | a browser gives standard sticks, set by Ironwail's `joy_*` |
+| Modems (`_config_com_*`, `_config_modem_*`) | id | not planned | |
+| Video modes (`vid_mode`, `vid_wait`, `vid_config_*`, `_vid_*` and the like) | id | not planned | a browser has none |
+| The software renderer (`r_aliastrans*`, `r_maxedges`, `r_dspeeds`, `d_mipcap` and the like) | id | not planned | |
 | `gl_nobind`, `bgmbuffer` | id | not planned | QuakeSpasm and Ironwail dropped them too |
 
 ## Open issues
 
-Defaults that differ from a reference with no comment saying why (unchecked:
-from a script over the source, FTEQW's column is best effort):
-
-| Cvar | Icaro | Reference |
-| --- | --- | --- |
-| `scr_conspeed` | 300, not archived | QS 500 and IW 2000, archived |
-| `cl_gun_fovscale` | 0 | QS and IW 1 |
-| `m_filter` | 0, not archived | id 1; FTEQW archived |
-| `vid_vsync` | 1 | QS and IW 0 |
-| `scr_showfps`, `scr_clock` | not archived | IW archived |
-| `gl_texture_anisotropy` | 1 | IW 8, FTEQW 4 |
-
-Cvars registered through a helper with an `archive` parameter (for example
-`src/platform/browser/touch/touch.ts`) weren't covered.
+- A script compared the defaults of Icaro's cvars, and whether each is saved, with
+  id's, QuakeSpasm's and Ironwail's. It missed those registered through a helper,
+  such as the touch settings.
 
 ## Decisions
 
-- Deliberate default changes carry a comment where the cvar is declared:
-  `gl_clear` 1 (QS, IW), `gl_farclip` 65536, the `joy_deadzone_*`,
-  `joy_outer_threshold_*` and `joy_exponent*` defaults (the port's old feel,
-  not Ironwail's), `r_lerpmodels`, `r_lerpmove`, `r_nolerp_list` and the
-  `scr_*scale` cvars. `con_logcenterprint` is on [console](console.md).
-- `r_clearcolor` defaults to QuakeSpasm's and Ironwail's 2, so the cleared
-  background is no longer pure black (#1069).
+Defaults that differ from QuakeSpasm or Ironwail and aren't on another page:
+
+- `vid_vsync` is 1; both use 0.
+- `m_filter` is 0 and isn't saved, as in WinQuake's Windows driver.
+- `gl_texture_anisotropy` is 1, as in QuakeSpasm; Ironwail has 8.
+- The gamepad's deadzones, response curve and turning speeds are Icaro's older
+  ones; see [platform](platform.md).
