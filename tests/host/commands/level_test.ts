@@ -7,6 +7,7 @@ import { assertEqual } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import "../../support/host_commands_client.ts";
 import { output } from "../../support/host_commands.ts";
+import { waitFor } from "../../support/net_driver.ts";
 
 const cmd = await import("../../../src/console/cmd.ts");
 const cmd_state = await import("../../../src/console/cmd_state.ts");
@@ -83,7 +84,7 @@ Deno.test("map and load on a client without its server Worker say there is no lo
     assertEqual(plaquesDown, 2, "both take the plaque down");
     setLocalServerLink(localServer(), {});
     said("map nosuchmap");
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => plaquesDown > 2, 10000, "the failed fetch");
     assertEqual(plaquesDown, 3, "so does a map that can't be fetched");
     assertEqual(cvar.cvarVariableValue("deathmatch"), 1, "a refused load");
   } finally {
