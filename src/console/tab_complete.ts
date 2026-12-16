@@ -133,7 +133,7 @@ export class TabCompleter {
       keyLines: sources?.keyLines ?? getDefaultTables().keyLines,
       keyBindings: sources?.keyBindings ?? getDefaultTables().keybindings,
     };
-    this.#parseLine = new CommandLine(this.#sources.safePrintf);
+    this.#parseLine = new CommandLine();
   }
 
   /** Clears the active completion cycle so the next Tab starts a fresh search. */

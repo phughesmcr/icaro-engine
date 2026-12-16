@@ -1,27 +1,14 @@
 # Icaro Engine
 
-A web-native indie game engine based on modern Quake engines. It runs in the
-browser on Three.js (WebGPU, with a WebGL2 fallback), on low-end devices as well
-as high-end ones. Quake, its mods and the 2021
-rerelease are its first game and its test suite. It began as a fork of
+Icaro is an engine for web games you share with a link and play together on most
+devices. Quake and its mods prove that it works. It is based on modern Quake
+engines and draws with Three.js (WebGPU, with a WebGL2 fallback). It began as a fork of
 [three-quake](https://github.com/mrdoob/three-quake)
 
 Play it at [quake.anglezarke.games](https://quake.anglezarke.games). No game
 data is included: the launcher starts Icaro's own small base content, offers
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) (free), and takes
 your own Quake paks, which stay in your browser.
-
-## Quickstart to making your own games with Icaro
-
-Fork this repository on GitHub, clone your fork, and open it with your coding
-agent (Claude Code, Codex, Cursor or another). Then paste:
-
-```text
-Read GAMEDEV.md in this repository, then help me make and deploy my own game with Icaro.
-```
-
-[GAMEDEV.md](GAMEDEV.md) tells the agent how a game is made, run, checked and
-shipped on the engine, and what isn't possible yet. You can read it too.
 
 ## Play on a local network
 
@@ -43,8 +30,8 @@ deno task lan
 It prints an address such as `http://192.168.1.5:8137`. Everyone opens that
 address, the person who ran it included (not `localhost`), and presses Play
 LibreQuake. To host, choose Online, Start Game, set Listed to Public and
-begin; the others find the room under Online, Join Game. The room ends when its host
-leaves. Use it only on a network you trust: the page is plain `http://`, so
+begin; the others find the room under Online, Join Game. The room ends when its
+host leaves. Use it only on a network you trust: the page is plain `http://`, so
 browsers draw with WebGL2 and leave out a few extras such as offline play and
 keeping the screen on. Only the game page and LibreQuake are served, never
 other Quake data you have.
@@ -98,7 +85,6 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
   (`content/base/gen/`) and their tests (`content/base/tests/`).
 - `src/platform/deno/`: where game data is on this machine, and the LibreQuake download
   (`deno task fetch-data`). Code only: the data itself is outside the repository.
-- `templates/game/`: a starter game directory to copy (`GAMEDEV.md`).
 - `tools/`: developer tools (`tools/dev/README.md`, `tools/browser/README.md`).
 - `tests/`: Deno tests for the engine's logic, in folders by area
   (tests of several modules at once at the top), the network tests (`net/`)

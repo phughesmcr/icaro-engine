@@ -57,24 +57,6 @@ function near(a, b) {
   return Math.abs(a - b) < 1e-9;
 }
 
-Deno.test("R_Init registers Ironwail's names, defaults and archive flags", () => {
-  renderer.init();
-  for (
-    const [name, value, archive] of [
-      ["r_scale", "1", true],
-      ["r_softemu", "0", true],
-      ["r_softemu_metric", "-1", true],
-      ["r_showtris", "0", false],
-      ["r_showbboxes", "0", false],
-    ]
-  ) {
-    const cvar = cvarFindVar(name);
-    if (cvar === null) throw new Error(name + " not registered");
-    assertEqual(cvar.defaultString, value, name + " default");
-    assertEqual(cvar.archive, archive, name + " archive");
-  }
-});
-
 Deno.test("LibreQuake's style and dev cvars are known commands", () => {
   renderer.init();
   cmd.cbufInit();

@@ -899,15 +899,13 @@ Deno.test("client build: source map names repository paths, selected ones only",
       "../../../vendor/nipplejs-1.0.4/index.mjs",
       "../../../node_modules/three/build/three.module.js",
       "../../../node_modules/.deno/three@0.187.0/node_modules/three/build/three.core.js",
-      "../../../node_modules/.deno/@jsr+phughesmcr__miski@1.0.0-beta.6/node_modules/@jsr/phughesmcr__miski/mod.js",
-      "../../../node_modules/.deno/@jsr+phughesmcr__partitionedbuffer@0.5.0/node_modules/@jsr/phughesmcr__partitionedbuffer/src/layout.js",
       "../../../__vite-browser-external",
     ],
   };
   const out = Client_SourceMap(map, mapURL, repo, inputs);
   assert(
     out.sources.join() ===
-      "src/games/quake/host.js,src/platform/sys.ts,apps/web/src/main.ts,vendor/nipplejs-1.0.4/index.mjs,node_modules/three/build/three.module.js,node_modules/three/build/three.core.js,node_modules/@jsr/phughesmcr__miski/mod.js,node_modules/@jsr/phughesmcr__partitionedbuffer/src/layout.js,__vite-browser-external",
+      "src/games/quake/host.js,src/platform/sys.ts,apps/web/src/main.ts,vendor/nipplejs-1.0.4/index.mjs,node_modules/three/build/three.module.js,node_modules/three/build/three.core.js,__vite-browser-external",
     out.sources.join(),
   );
   assert(out.version === 3, "fields lost");

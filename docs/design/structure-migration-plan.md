@@ -14,8 +14,7 @@ names its gate:
   behaviour loses its only test, test outcomes don't change, and the
   `tools/bench` checksums don't change. No behaviour change goes in a mechanical
   PR; that is what keeps this gate a proof.
-- **Behaviour** (one `pmove`, the Icaro-only protocol, the entity store, the
-  game API): the content sweep (`docs/wiki/games.md`: mods and maps still load
+- **Behaviour** (one `pmove`, the Icaro-only protocol): the content sweep (`docs/wiki/games.md`: mods and maps still load
   and play), the netplay baseline (`deno task netplay`, compared with
   `docs/netplay-baseline-2026-12.md`), the browser smoke test, plus the tests
   the PR names.
@@ -183,27 +182,11 @@ six for the renderer, then one each for games, menus and audio.
   engine-drawn; only the launcher is DOM.
 - An audio output port, with WebAudio in `platform/browser`.
 
-## Parallel track: Miski (its own repo and sessions)
+## Stage 7: entity store and TypeScript game API (dropped)
 
-This track can start during the freeze. Icaro pins Miski by version from JSR.
-
-- Generic gaps go to Miski's `1.0.0-alpha` line: engine-assigned slots, slot-order
-  iteration to a high-water mark, runtime-defined components, per-slot dirty
-  bits, a preallocated subset snapshot ring, SAB-backed storage.
-- The Quake-specific part (a word-addressed edict block with Int32/Float32
-  views and `edAlloc`'s reuse delay) stays out of the core, as a subpath
-  export (`@phughesmcr/miski/quake-compat`) in the same release, so Icaro
-  pins a single JSR version.
-
-## Stage 7: entity store and TypeScript game API (behaviour)
-
-- The entity table moves onto Miski, as the 0.4 spike decided.
-- `game-api/` gives TypeScript games entities, think and touch, physics hooks
-  and messages over the same table as QuakeC.
-- `games/icaro` becomes the first TS game.
-- Gate: content sweep, bench (`tools/bench`), netplay baseline.
-- Design: [stage 7](stage-7-entity-store.md), with the
-  [owner's decisions](stage-7-entity-store.md#owner-decisions) of 2026-12-14.
+Built in part, then removed by the owner's decision of 2026-12-16. Games are
+written in QuakeC; the edicts keep one word block a map, which the engine
+allocates itself.
 
 ## Sizes, for scale
 

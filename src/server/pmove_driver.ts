@@ -31,7 +31,6 @@ import {
 } from "../sim/edict_constants.ts";
 import { prEdictNum, prEdictToProg } from "../vm/progs.ts";
 import { prExtfields, prExtfuncs } from "../vm/edict.ts";
-import { edHasPhysics } from "../vm/handlers.ts";
 import type { Client } from "./state.ts";
 import { sv, svs } from "./state.ts";
 import { pmAddWorldPhysents } from "../sim/pmove/physents.ts";
@@ -75,9 +74,9 @@ export function svBuildPhysents(
 
 /**
  * Whether ent's step runs pmove: a WALK player with the standard hull, no
- * .customphysics or TS physics handler, not paused by .pausetime, in a progs
- * with neither SV_PlayerPhysics (NetQuake's path, with the function in
- * place of SV_ClientThink) nor SV_RunClientCommand (qc_overrides.ts).
+ * .customphysics, not paused by .pausetime, in a progs with neither
+ * SV_PlayerPhysics (NetQuake's path, with the function in place of
+ * SV_ClientThink) nor SV_RunClientCommand (qc_overrides.ts).
  * Tested before PlayerPreThink and again after it.
  */
 export function svPmoveEligible(ent: Edict): boolean {
@@ -130,10 +129,9 @@ function svPmoveMovable(ent: Edict): boolean {
     return false;
   }
   if (!svStandardHull(ent)) return false;
-  // .customphysics or a TS physics handler replaces the movetype's physics
+  // .customphysics replaces the movetype's physics
   const custom = prExtfields.customphysics;
-  const word = custom >= 0 ? ent._fieldAccessor.getInt32(custom) : 0;
-  if (edHasPhysics(ent, word)) return false;
+  if (custom >= 0 && ent._fieldAccessor.getInt32(custom) !== 0) return false;
   const pause = prExtfuncs.pausetime;
   if (pause >= 0 && sv.time < ent._fieldAccessor.getFloat(pause)) {
     return false;

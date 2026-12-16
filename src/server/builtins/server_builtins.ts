@@ -14,12 +14,8 @@ import {
   pfMemsetval,
 } from "../../vm/builtins/memalloc.ts";
 import {
-  MULTICAST_ALL_R,
-  MULTICAST_ONE_R,
-  MULTICAST_ONE_U,
   svBroadcastPrintf,
   svLocalSound,
-  svMulticast,
   svStartParticle,
   svStartSound,
 } from "../messages.ts";
@@ -41,7 +37,6 @@ import {
   dotProduct,
   M_PI,
   vec3Origin,
-  type Vec3Read,
   vectorAdd,
   vectorCopy,
   vectorLength,
@@ -352,18 +347,10 @@ function pfSetorigin(): void {
  * @see WinQuake/pr_cmds.c PF_setsize
  */
 function pfSetsize(): void {
-  svSetSize(
-    prGlobalEdict(OFS_PARM0),
-    prGlobalVector(OFS_PARM1),
-    prGlobalVector(OFS_PARM2),
-  );
-}
+  const e = prGlobalEdict(OFS_PARM0);
+  const min = prGlobalVector(OFS_PARM1);
+  const max = prGlobalVector(OFS_PARM2);
 
-/**
- * PF_setsize's work, without its parms: for the game API too
- * @see WinQuake/pr_cmds.c PF_setsize
- */
-export function svSetSize(e: Edict, min: Vec3Read, max: Vec3Read): void {
   for (let i = 0; i < 3; i++) {
     if (min[i] > max[i]) {
       prRunError("backwards mins/maxs");
@@ -382,19 +369,9 @@ export function svSetSize(e: Edict, min: Vec3Read, max: Vec3Read): void {
  * @see WinQuake/pr_cmds.c PF_setmodel
  */
 function pfSetmodel(): void {
-  svSetModel(
-    prGlobalEdict(OFS_PARM0),
-    prGlobalString(OFS_PARM1),
-    prGlobalInt(OFS_PARM1),
-  );
-}
+  const e = prGlobalEdict(OFS_PARM0);
+  const m = prGlobalString(OFS_PARM1);
 
-/**
- * PF_setmodel's work, without its parms: for the game API too. `string` is
- * m's string offset, which .model keeps.
- * @see WinQuake/pr_cmds.c PF_setmodel
- */
-export function svSetModel(e: Edict, m: string, string: number): void {
   // check to see if model was properly precached
   let i = 0;
   if (svServer().modelPrecache) {
@@ -411,7 +388,7 @@ export function svSetModel(e: Edict, m: string, string: number): void {
     }
   }
 
-  e.v.model = string;
+  e.v.model = prGlobalInt(OFS_PARM1);
   e.v.modelindex = i;
 
   // Set mins/maxs from model if available. Deviation from id, which copies
@@ -453,14 +430,9 @@ function pfBprint(): void {
  * @see WinQuake/pr_cmds.c PF_sprint
  */
 function pfSprint(): void {
-  svSprint(prGlobalEdictNum(OFS_PARM0), pfVarString(1));
-}
+  const entnum = prGlobalEdictNum(OFS_PARM0);
+  const s = pfVarString(1);
 
-/**
- * PF_sprint's work, without its parms: for the game API too
- * @see WinQuake/pr_cmds.c PF_sprint
- */
-export function svSprint(entnum: number, s: string): void {
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
     conPrintf("tried to sprint to a non-client\n");
     return;
@@ -480,14 +452,9 @@ export function svSprint(entnum: number, s: string): void {
  * @see WinQuake/pr_cmds.c PF_centerprint
  */
 function pfCenterprint(): void {
-  svCenterPrint(prGlobalEdictNum(OFS_PARM0), pfVarString(1));
-}
+  const entnum = prGlobalEdictNum(OFS_PARM0);
+  const s = pfVarString(1);
 
-/**
- * PF_centerprint's work, without its parms: for the game API too
- * @see WinQuake/pr_cmds.c PF_centerprint
- */
-export function svCenterPrint(entnum: number, s: string): void {
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
     conPrintf("tried to sprint to a non-client\n");
     return;
@@ -600,26 +567,12 @@ function pfAmbientsound(): void {
  * @see WinQuake/pr_cmds.c PF_sound
  */
 function pfSound(): void {
-  svSound(
-    prGlobalEdict(OFS_PARM0),
-    prGlobalFloat(OFS_PARM1) | 0,
-    prGlobalString(OFS_PARM2),
-    (prGlobalFloat(OFS_PARM3) * 255) | 0,
-    prGlobalFloat(OFS_PARM4),
-  );
-}
+  const entity = prGlobalEdict(OFS_PARM0);
+  const channel = prGlobalFloat(OFS_PARM1) | 0;
+  const sample = prGlobalString(OFS_PARM2);
+  const volume = (prGlobalFloat(OFS_PARM3) * 255) | 0;
+  const attenuation = prGlobalFloat(OFS_PARM4);
 
-/**
- * PF_sound's work, without its parms: for the game API too. `volume` is 0-255.
- * @see WinQuake/pr_cmds.c PF_sound
- */
-export function svSound(
-  entity: Edict,
-  channel: number,
-  sample: string,
-  volume: number,
-  attenuation: number,
-): void {
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation), so a
   // bad QuakeC sound() call ends the map instead of killing the engine. As
   // Quakespasm-Spiked, SV_StartSound clamps a volume over 1 and takes
@@ -1077,14 +1030,6 @@ function pfPrecacheFile(): void {
 function pfPrecacheSound(): void {
   const s = prGlobalString(OFS_PARM0);
   prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
-  svPrecacheSound(s);
-}
-
-/**
- * PF_precache_sound's work, without its parms: for the game API too
- * @see WinQuake/pr_cmds.c PF_precache_sound
- */
-export function svPrecacheSound(s: string): void {
   prCheckEmptyString(s);
 
   prCheckLatePrecache(svServer().soundPrecache, s);
@@ -1109,14 +1054,6 @@ export function svPrecacheSound(s: string): void {
 function pfPrecacheModel(): void {
   const s = prGlobalString(OFS_PARM0);
   prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
-  svPrecacheModel(s);
-}
-
-/**
- * PF_precache_model's work, without its parms: for the game API too
- * @see WinQuake/pr_cmds.c PF_precache_model
- */
-export function svPrecacheModel(s: string): void {
   prCheckEmptyString(s);
 
   prCheckLatePrecache(svServer().modelPrecache, s);
@@ -1460,6 +1397,14 @@ function writeDest(): SizeBuf | null {
 }
 
 // the targets of multicast, as Quakespasm-Spiked's multicast_t
+const MULTICAST_ALL_U = 0;
+const MULTICAST_PHS_U = 1;
+const MULTICAST_PVS_U = 2;
+const MULTICAST_ALL_R = 3;
+const MULTICAST_PHS_R = 4;
+const MULTICAST_PVS_R = 5;
+const MULTICAST_ONE_U = 6;
+const MULTICAST_ONE_R = 7;
 const MULTICAST_INIT = 8;
 
 /**
@@ -1482,6 +1427,8 @@ function pfMulticast(): void {
   const sv = svServer();
   const buf = svMulticastBuffer();
   const msg = buf.data.subarray(0, buf.cursize);
+  const clients = svs.clients;
+  const n = svs.maxclients;
 
   if (to === MULTICAST_INIT && sv.state !== ss_loading) {
     // a message for the signon, and for the players already on
@@ -1489,14 +1436,57 @@ function pfMulticast(): void {
     to = MULTICAST_ALL_R;
   }
 
-  if (to === MULTICAST_INIT) {
-    szWrite(pfSignon(), msg, msg.length);
-  } else if (to === MULTICAST_ONE_U || to === MULTICAST_ONE_R) {
-    const ent = prBuiltinEdict(prGlobalStruct().msg_entity);
-    const i = prNumForEdict(ent) - 1;
-    svMulticast(msg, org, to, i >= 0 && i < svs.maxclients ? i : -1, false);
-  } else {
-    svMulticast(msg, org, to, -1, false);
+  switch (to) {
+    case MULTICAST_INIT:
+      szWrite(pfSignon(), msg, msg.length);
+      break;
+    case MULTICAST_ALL_U:
+    case MULTICAST_PHS_U:
+      szWrite(sv.datagram, msg, msg.length);
+      break;
+    case MULTICAST_ALL_R:
+    case MULTICAST_PHS_R:
+      szWrite(sv.reliableDatagram, msg, msg.length);
+      break;
+    case MULTICAST_PVS_R:
+    case MULTICAST_PVS_U: {
+      const pvs = sv.worldmodel === null ?
+        null :
+        modLeafPVS(modPointInLeaf(org, sv.worldmodel), sv.worldmodel);
+      for (let i = 0; i < n; i++) {
+        const client = clients[i];
+        if (client.active === false || client.edict === null) continue;
+        if (pvs !== null) {
+          const cluster = modPointInLeaf(client.edict.v.origin, sv.worldmodel!)
+            ._leafIndex - 1;
+          // the world's own leaf is 0, which sees everything
+          if (
+            cluster >= 0 && (pvs[cluster >> 3] & (1 << (cluster & 7))) === 0
+          ) {
+            continue;
+          }
+        }
+        szWrite(
+          to === MULTICAST_PVS_R ? client.message : client.datagram,
+          msg,
+          msg.length,
+        );
+      }
+      break;
+    }
+    case MULTICAST_ONE_U:
+    case MULTICAST_ONE_R: {
+      const ent = prBuiltinEdict(prGlobalStruct().msg_entity);
+      const i = prNumForEdict(ent) - 1;
+      if (i >= 0 && i < n && clients[i].active) {
+        szWrite(
+          to === MULTICAST_ONE_R ? clients[i].message : clients[i].datagram,
+          msg,
+          msg.length,
+        );
+      }
+      break;
+    }
   }
   buf.cursize = 0;
   buf.overflowed = false;

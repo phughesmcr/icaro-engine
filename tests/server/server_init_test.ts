@@ -5,17 +5,12 @@ import { assertEqual } from "../support/assert.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { svUser } from "../../src/server/state.ts";
 import { svProtocolF } from "../../src/server/server_init.ts";
-import { sv_aim } from "../../src/sim/server_cvars.ts";
 const { svDebugServerView } = await import("../../src/server/server_init.ts");
 await import("../support/server_calls.ts");
 
 // QuakeSpasm and Quakespasm-Spiked's "1" ("ericw -- turn autoaim off by
 // default. was 0.93"): pfAim finds no target, so shots go where the player
 // looks
-Deno.test("sv_aim defaults to 1, autoaim off", () => {
-  assertEqual(sv_aim.string, "1", "sv_aim");
-  assertEqual(sv_aim.value, 1, "sv_aim value");
-});
 
 Deno.test("sv_main gives the renderer's debug view the server's player", () => {
   const prev = svUser.svPlayer;

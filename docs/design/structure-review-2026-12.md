@@ -121,7 +121,8 @@ while no other PR touches `src/`.
    favour of one Icaro wire format. Consequence: server and client share one
    movement module (QuakeWorld's model), `cl_parse` shrinks to one protocol,
    and AGENTS.md's fidelity rules are rewritten.
-2. **Game code: QuakeC and TypeScript, both trusted, built into a fork.** No
+2. *The TypeScript game API was removed on 2026-12-16; games are written in
+   QuakeC.* **Game code: QuakeC and TypeScript, both trusted, built into a fork.** No
    sandbox, so no IcaroScript; TypeScript is the scripting language. The TS
    game API sits beside the QuakeC VM over the same entity table.
 3. **Client and server stay separate.** They never share a JS realm.
@@ -140,7 +141,8 @@ while no other PR touches `src/`.
 7. **Migration: freeze, then big-bang.** Other `src/` work stops while the
    layout and toolchain moves land in one or two large PRs; the rest follows
    in stages.
-8. **Miski grows to be the single entity store**, with the Quake-specific
+8. *Reversed on 2026-12-16: Miski and the TypeScript game API were removed.*
+   **Miski grows to be the single entity store**, with the Quake-specific
    generic gaps closed on its `1.0.0-alpha` line. The Quake-specific part (the
    word-addressed edict block, `edAlloc`-style reuse) ships as a subpath export
    (`@phughesmcr/miski/quake-compat`) in the same release, so Miski's core

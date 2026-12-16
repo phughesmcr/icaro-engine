@@ -39,8 +39,6 @@ Code cites these.
   movement for players, and playback-only readers for old demos.
 - [stage-6-contracts](design/stage-6-contracts.md): the scene, game
   registration, UI and audio ports.
-- [stage-7-entity-store](design/stage-7-entity-store.md): one edict word
-  block for QuakeC and a TypeScript game API.
 
 ## Reviews and measurements
 
@@ -65,6 +63,9 @@ last commit that had them:
 git ls-tree -r --name-only 46d38db docs
 git show 46d38db:docs/mobile-roadmap.md
 ```
+
+The guide for game makers (`GAMEDEV.md`) and its starter game (`templates/game/`)
+are at 6892366; they were deleted until the engine settles.
 
 "step N" is from `docs/archive/architecture-plan-2026-11.md`, "step 2.M" to "8.M"
 from `docs/archive/architecture-phases-2026-12.md`, and "step 9.M" and "10.M"

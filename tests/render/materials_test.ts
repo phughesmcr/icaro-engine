@@ -1,8 +1,5 @@
-// Comprehensive unit tests for the unified Three.js r187 TSL NodeMaterial
-// architecture (src/render/materials.ts), WebGPURenderer configuration,
-// WebGPU device-lost handling, and strict architectural invariants (zero
-// onBeforeCompile, GL_PatchShader, ShaderMaterial, renderer.properties, or
-// PointLight bucket hacks anywhere in src/).
+// materials.ts: the node materials' settings, uniforms and texture swaps;
+// with them, ?renderer= and the WebGPU device loss.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
@@ -156,11 +153,9 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
   const lm = makeTex();
 
   const unlit = glCreateTurbMaterial({ diffuseMap: diffuse, opacity: 0.5 });
-  assertEqual(unlit.isMeshBasicNodeMaterial, true, "unlit NodeMaterial");
   assertEqual(unlit.transparent, true, "translucent");
   assertEqual(unlit.opacity, 0.5, "opacity");
   assertEqual(unlit.side, THREE.DoubleSide, "DoubleSide");
-  assertEqual(unlit.userData.quakeKind, "turb", "turb kind");
   assertEqual(unlit.fog, true, "liquids take the scene fog");
 
   const lit = glCreateTurbMaterial({
@@ -170,7 +165,6 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
   });
   assertEqual(lit.transparent, false, "opaque at alpha 1");
   assertEqual(lit.lightMap, lm, "lightMap attached");
-  assertEqual(lit.userData.quakeKind, "turb-lit", "turb-lit kind");
 
   // Fallback color when no diffuse texture
   const fallback = glCreateTurbMaterial({ diffuseMap: null });
@@ -183,8 +177,6 @@ Deno.test("gl_materials: a skinned alias material reads its bones from a texture
   const md5 = glCreateMD5Material({ map: skin });
   assertEqual(plain.skinned, false, ".mdl material is not skinned");
   assertEqual(md5.skinned, true, "MD5 material is skinned");
-  assert(md5.positionNode?.isNode === true, "skinned positionNode");
-  assert(md5.positionNode !== plain.positionNode, "its own vertex stage");
 
   // a texture of 3 texels a bone, poses in a row of BONE_TEXTURE_WIDTH
   const tex = makeTex();

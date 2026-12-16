@@ -8,8 +8,6 @@
  * @module
  */
 
-import type { World } from "@phughesmcr/miski";
-import type { WordBlock } from "@phughesmcr/miski/quake-compat";
 import { Link } from "../sim/link.ts";
 import { sysError } from "../platform/sys.ts";
 import { EntityState } from "../sim/entity_types.ts";
@@ -129,14 +127,6 @@ export class Edict {
   declare v: EntVars;
   /** slots of field data, for clearing and edGrowEdicts */
   declare _entityfields: number;
-  /**
-   * Not in C: a TypeScript think, touch and physics handler's id
-   * (src/vm/handlers.ts), 0 for none. A non-zero QuakeC think, touch or
-   * customphysics word wins.
-   */
-  declare tsThink: number;
-  declare tsTouch: number;
-  declare tsPhysics: number;
 
   /**
    * @param block - the table's word block, whose row `index` this edict's
@@ -178,7 +168,7 @@ export class Edict {
       new ArrayBuffer(entityfields * 4);
     this._fieldAccessor = new EdictFieldAccessor(
       this._fieldBuffer,
-      block !== null ? block.index(index, 0) * 4 : 0,
+      block !== null ? index * block.words * 4 : 0,
       entityfields,
     );
     this._intView = this._fieldAccessor._intView;
@@ -187,17 +177,11 @@ export class Edict {
     this.v = new EntVars(this._fieldAccessor);
 
     this._entityfields = entityfields;
-    this.tsThink = 0;
-    this.tsTouch = 0;
-    this.tsPhysics = 0;
   }
 
   // Clear entity variable fields (memset &e->v to 0)
   clearFields(): void {
     this._fieldAccessor.clearAll();
-    this.tsThink = 0;
-    this.tsTouch = 0;
-    this.tsPhysics = 0;
   }
 
   /**
@@ -554,35 +538,25 @@ export function edGrowEdicts(count: number): void {
   }
 }
 
-/**
- * prAllocEdicts' edicts: the records, with the world and word block their
- * fields are rows of (docs/design/stage-7-entity-store.md)
- */
+/** A table's field data, one row an edict: `index * words + ofs` */
+export interface WordBlock {
+  readonly ints: Int32Array;
+  readonly floats: Float32Array;
+  /** the row stride */
+  readonly words: number;
+  /** how many rows */
+  readonly capacity: number;
+}
+
+/** prAllocEdicts' edicts: the records, with the block their fields view */
 export interface EdictRows extends Array<Edict> {
-  world: World;
   block: WordBlock;
-  ints: Int32Array;
-  floats: Float32Array;
-  /** the block's row stride */
-  words: number;
-  /**
-   * Each slot's Miski handle, written when the slot is created and filled
-   * with 0xFFFFFFFF first, which isActive rejects (zero is the live world)
-   */
-  handles: Uint32Array;
 }
 
 /** The block a table's edicts view, or null for one built by hand */
 export function edBlock(edicts: Edict[]): WordBlock | null {
   const block = (edicts as Partial<EdictRows>).block;
   return block !== undefined ? block : null;
-}
-
-/** prAllocEdicts' rows, or null for a table built by hand */
-export function edRows(edicts: Edict[]): EdictRows | null {
-  return (edicts as Partial<EdictRows>).world !== undefined ?
-    edicts as EdictRows :
-    null;
 }
 
 /** @see WinQuake/pr_edict.c NUM_FOR_EDICT */
