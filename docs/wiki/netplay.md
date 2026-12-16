@@ -162,12 +162,13 @@ server can't make the client connect anywhere.
 
 ## Open issues
 
-- The main part of the [netplay baseline](../netplay-baseline-2026-12.md) was run
-  again on 16 December 2026 at commit ef1fd14, 146 runs on `lqdm7`, and passed:
-  95% of prediction errors are under 0.2 units (about 5 before), and every impulse
-  and tapped jump arrives (29% and 25% before). A player uploads about 6 KB/s, up
-  from 2, because moves are repeated. The runs on lifts and on `lqdm2`, and those
-  of the server's tick, haven't all been repeated.
+- The [netplay baseline](../netplay-baseline-2026-12.md) was run again on 16 December
+  2026 at commit ef1fd14, all 505 runs. 95% of prediction errors are under 0.2 units
+  (about 5 before), also on `lqdm2` and with `rate` at 2000, and every impulse and
+  tapped jump arrives (29% and 25% before). A player uploads about 6 KB/s, up from 2,
+  because moves are repeated. One target is narrowly missed: at 20 Hz without loss,
+  other players' steps between frames reach 7.2 units for 95 frames in 100, against a
+  target of 7 (13 to 18 before).
 
 Connecting:
 
@@ -208,7 +209,9 @@ Prediction, in units, with lag as each way:
 
 - Riding a lift or door at speed 400 misses the target, which is an average error
   of at most 1, and at most 1.5 for 95 moves in 100. On 11 December 2026 it was 2.0 and 5.3 for a lift
-  at 20 Hz with 100 ms of lag, and 0.9 and 5.6 at 72 Hz. The server runs a move
+  at 20 Hz with 100 ms of lag, and 0.9 and 5.6 at 72 Hz. On 16 December, at commit
+  348ca0d without lag, the average was 3.7 at 20 Hz and 0.8 at 72 Hz. At id's usual
+  speed of 150 it was 1.1 and 0.3. The server runs a move
   when it arrives but moves lifts only on its own tick, and the client can't know
   which tick that was. Moving lifts for each move on the server would fix it.
 - About 1 move in 1,000 is off by more than 8 units. On 11 December 2026, 13 of
