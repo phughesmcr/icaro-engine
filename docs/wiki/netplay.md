@@ -44,7 +44,11 @@ play, so without the lobby a relayed player drops when theirs run out.
 - A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
 - When a room starts, an invite screen shows its link as a QR code, and its code, and
   shares or copies the link. The Multiplayer menu opens it again. The link also names
-  the host's game data (`?base=`); a typed code can't.
+  the host's game data (`?base=`).
+- A player whose page runs other game data than the host's, whether they come from the list,
+  a typed code or a link, is moved to it: the host tells the lobby its `?base=` name, and
+  the page starts again on that. It moves only to LibreQuake or Icaro's base, and refuses
+  any other with the reason.
 - A guest can't pause the game or act as the host, cheats only with
   `sv_guestcheats 1`, and never sees another player's address in `status`.
 - The lobby limits how fast one address can open rooms, join or guess codes, and
@@ -114,13 +118,13 @@ server can't make the client connect anywhere.
 | Invite friends with a link, a QR code or a code | Icaro | done | on a plain `http://` page, the QR code and the code only |
 | Rooms on a local network, without the internet (`deno task lan`) | Icaro | done | tried only between two Chromiums on one machine (unchecked) |
 | Up to 16 players in a room in a browser | Icaro | done | with 15 busy guests the host sent 5.4 Mbit/s; tried on one machine only (unchecked) |
+| Joining a room on the game data its host runs | Icaro | done | not tried on the deployed lobby, which needs redeploying with the page first, nor on a phone, Safari or Firefox (unchecked) |
 | Relay-only connections, so players don't see each other's address | Icaro | missing | |
 | Reporting a host | Icaro | missing | the maintainer can block one, and there is a name filter |
 | More than one lobby server | Icaro | missing | one Cloudflare Durable Object holds every room |
 
 ## In flight and planned
 
-- In flight: joining a room on the game data its host runs; see Open issues.
 - Planned: a way into a game server's room. Only `connect` in the console reaches
   one now, and tournaments need a menu entry or a link.
 - Planned: sending only what has changed since a client's last snapshot, and a
@@ -135,10 +139,11 @@ server can't make the client connect anywhere.
 
 Connecting:
 
-- A player whose page runs other game data than the host's can't join properly. From
-  Icaro's base to a LibreQuake room, the client stops with "Model *2 not found"; the other
-  way round, the player gets in on the wrong map. The invite link avoids it. The room list
-  and a typed code don't.
+- A host's mod isn't named to the joiner. The join stops if a model is missing or the map
+  has more submodels than the host's, and says that the server may run a mod. A mod that
+  replaces a map with one of the same number of submodels still loads the wrong map.
+- A room link with both `base=librequake` and a mission pack's `game=` stops with a "not
+  found" error, and a `?base=rerelease` link doesn't say that the data is missing.
 - Players behind one address can't fill a 16-player room at once: the lobby takes 10 joins
   a minute from an address, and 16 connections. The rest go back to the menu. This would
   hit a tournament on one network.
