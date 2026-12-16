@@ -5,9 +5,6 @@ game that registers itself, a UI port for the engine-drawn menus, and an audio
 output port with WebAudio in `platform/browser`. This note is the interfaces. It
 does not add them.
 
-Think and touch are not installed here. Stage 7 owns that API and adds the hook
-compose calls.
-
 ## The problem
 
 This section describes the code before stage 6; its paths and line numbers are
@@ -864,8 +861,7 @@ what every realm loads; it imports nothing from `src/server/`. `GameModule`
 never from a module body. [Stage 4](stage-4-separate-realms.md)'s PR 12b made
 the split; `server` is null on the page once stage 4 PR 11 removes the page's
 server. `agent` is a field of the registration, from `ClientGame.agent`, as
-below, since the harness is in `apps/headless/`. Stage 7's `install` is on the
-server module (`GameModule.install`).
+below, since the harness is in `apps/headless/`.
 
 ```ts
 export interface RegisteredGame {
@@ -903,9 +899,6 @@ The order, and who calls what:
    `contentGame.choose()` (`engine_start.ts:412`). The name is in
    `icaro-module.txt`, so this cannot happen earlier.
 6. The chosen module goes to `clHostRegister` and `hostInit`.
-7. From stage 7, compose calls `install?.(api)` on the chosen game once the
-   realm's game API exists, before the first map. A game with no TypeScript
-   entities has no `install`.
 
 The dedicated server does the same with `client: null` (`apps/room-server/game_server.ts:460-494`
 today). The server worker takes the page's game name if it is registered and

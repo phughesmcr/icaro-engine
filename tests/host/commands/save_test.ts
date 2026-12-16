@@ -4,7 +4,6 @@
 // monsters.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertSlotsInStep } from "../../support/edict_slots.ts";
 import { assert, assertEqual, assertThrows } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
@@ -358,8 +357,6 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
       assertEqual(e.v.classname, 0, "edict " + e.index + " cleared");
       assertEqual(e.v.solid, 0, "edict " + e.index + " solid");
     }
-    // past the save's last edict no slot is live in Miski
-    assertSlotsInStep(server.sv, "after the load");
 
     // and one taken from past them again is zeroed whole, as Ironwail's
     // ED_Alloc does: what the map left outside its fields goes too
@@ -374,14 +371,12 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     assertEqual(e.baseline.origin[0], 0, "baseline origin");
     assertEqual(e.alpha, 0, "alpha");
     assertEqual(e.sendinterval, false, "sendinterval");
-    assertSlotsInStep(server.sv, "after the alloc");
 
-    // an empty block is a free edict, not live in Miski
+    // an empty block is a free edict
     localStorage.setItem("quake_save_kex", KEX_SAVE + "{\n}\n");
     output(() => cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand));
     assertEqual(server.sv.numEdicts, 3, "world, player and the empty one");
     assertEqual(server.sv.edicts[2].free, true, "the empty block is free");
-    assertSlotsInStep(server.sv, "with an empty block");
   } finally {
     localStorage.removeItem("quake_save_kex");
     hostShutdownServer(false);
@@ -389,19 +384,6 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     cvar_ns.cvarSetValue("skill", oldSkill);
   }
 });
-
-/**
- * The edict C's ED_Alloc would take next: the first free one past the
- * clients that its delay passes, else num_edicts
- * @see WinQuake/pr_edict.c ED_Alloc
- */
-function scanAlloc(sv, maxclients) {
-  for (let i = maxclients + 1; i < sv.numEdicts; i++) {
-    const e = sv.edicts[i];
-    if (e.free && (e.freetime < 2 || sv.time - e.freetime > 0.5)) return i;
-  }
-  return sv.numEdicts;
-}
 
 /**
  * Spawns start, then loads KEX_SAVE with `count` edicts: its world and player,
@@ -466,29 +448,21 @@ async function loadOverStart(count, check, { unspawnable = false } = {}) {
   }
 }
 
-// past the fresh map's edicts each loaded one is live in Miski (edResetEdict),
-// so the next edAlloc appends, as C's scan does
-Deno.test("load of a save with more edicts than the map makes each live, and the next ED_Alloc appends", async () => {
+// no loaded edict is left free, so the next edAlloc appends
+Deno.test("load of a save with more edicts than the map leaves none free, and the next ED_Alloc appends", async () => {
   await loadOverStart((mapEdicts) => mapEdicts + 3, (mapEdicts) => {
-    assertSlotsInStep(server.sv, "after the load");
-    const expected = scanAlloc(server.sv, 1);
-    assertEqual(expected, mapEdicts + 3, "C appends");
-    assertEqual(pr_edict.edAlloc().index, expected, "the next ED_Alloc");
+    assertEqual(pr_edict.edAlloc().index, mapEdicts + 3, "the next ED_Alloc");
   });
 });
 
-// a slot the map's spawn freed is not live in Miski, and a loaded entity there
-// becomes live (edClearEdict), so it isn't handed out again
-Deno.test("load of a save that fills a slot the map's spawn freed makes it live", async () => {
+// a loaded entity there isn't handed out again
+Deno.test("load of a save that fills a slot the map's spawn freed takes it", async () => {
   await loadOverStart((mapEdicts) => mapEdicts, (mapEdicts, freed) => {
     assert(freed.length > 0, "start's spawn frees an edict");
     for (const i of freed) {
       assertEqual(server.sv.edicts[i].free, false, "slot " + i + " loaded");
     }
-    assertSlotsInStep(server.sv, "after the load");
-    const expected = scanAlloc(server.sv, 1);
-    assertEqual(expected, mapEdicts, "C appends");
-    assertEqual(pr_edict.edAlloc().index, expected, "the next ED_Alloc");
+    assertEqual(pr_edict.edAlloc().index, mapEdicts, "the next ED_Alloc");
   }, { unspawnable: true });
 });
 

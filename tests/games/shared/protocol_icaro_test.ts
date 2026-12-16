@@ -1282,7 +1282,7 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       maxEdicts: 2000,
       numEdicts: 2,
       time: 0,
-      edicts: prAllocEdicts(8, 105, 2000, 2),
+      edicts: prAllocEdicts(8, 105, 2000),
     };
     serverState.sv = s;
     serverState.svs = { maxclients: 1 };

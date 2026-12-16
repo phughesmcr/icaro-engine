@@ -35,7 +35,7 @@ import {
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "./limits.ts";
-import type { edCallTouch, edHasTouch } from "../vm/handlers.ts";
+import type { prExecuteProgram } from "../vm/exec.ts";
 import type { prEdictToProg, prGetString, prProgToEdict } from "../vm/progs.ts";
 import type { prGlobalStruct } from "../vm/progs_state.ts";
 import type { Edict } from "../vm/progs.ts";
@@ -51,8 +51,7 @@ import { MOVE_MISSILE, MOVE_NOMONSTERS, Trace } from "./trace.ts";
  * src/vm/, so src/wire/world.ts fills this record (stage 4 PR 12).
  */
 export interface WorldDeps {
-  edHasTouch: typeof edHasTouch;
-  edCallTouch: typeof edCallTouch;
+  prExecuteProgram: typeof prExecuteProgram;
   prEdictToProg: typeof prEdictToProg;
   prProgToEdict: typeof prProgToEdict;
   prGlobalStruct: typeof prGlobalStruct;
@@ -66,8 +65,7 @@ function unwired(name: string): never {
 }
 
 export const worldDeps: WorldDeps = {
-  edHasTouch: () => unwired("edHasTouch"),
-  edCallTouch: () => unwired("edCallTouch"),
+  prExecuteProgram: () => unwired("prExecuteProgram"),
   prEdictToProg: () => unwired("prEdictToProg"),
   prProgToEdict: () => unwired("prProgToEdict"),
   prGlobalStruct: () => unwired("prGlobalStruct"),
@@ -453,8 +451,7 @@ function svAreaTriggerEdicts(
     }
     const tf = touch._floatView;
     if (
-      // a QuakeC touch word, or a TS touch (edHasTouch, inline)
-      (touch._intView[EV_TOUCH] === 0 && touch.tsTouch === 0) ||
+      touch._intView[EV_TOUCH] === 0 ||
       (tf[EV_SOLID] !== SOLID_TRIGGER && tf[EV_SOLID] !== SOLID_BSPTRIGGER)
     ) {
       continue;
@@ -525,7 +522,7 @@ export function svTouchLinks(world: World, ent: Edict): void {
       }
       const solid = touch.v.solid;
       if (
-        !worldDeps.edHasTouch(touch) ||
+        touch.v.touch === 0 ||
         (solid !== SOLID_TRIGGER && solid !== SOLID_BSPTRIGGER)
       ) {
         continue;
@@ -562,7 +559,7 @@ export function svTouchLinks(world: World, ent: Edict): void {
       globals.self = worldDeps.prEdictToProg(touch);
       globals.other = worldDeps.prEdictToProg(ent);
       globals.time = world.source.time;
-      worldDeps.edCallTouch(touch, ent);
+      worldDeps.prExecuteProgram(touch.v.touch);
       globals.self = oldSelf;
       globals.other = oldOther;
     }
