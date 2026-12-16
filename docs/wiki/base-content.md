@@ -46,7 +46,7 @@ nobody needs a compiler to build or test. After changing the QuakeC, run
 | A HUD drawn by client QuakeC, along the top of the screen | done | health, the clock and coins of a map that has them, the list of players, and the results; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
 | Two rooms, `start` and `next` | done | flat boxes, joined by a level change |
 | Doors, buttons, lifts, trains, triggers, teleporters, switchable and animated lights, and their sounds, for maps made for the base | done | Quake's names and keys, and how they differ: [README](../../content/base/qc/README.md#the-map-entities). Not tried with two players in a browser (unchecked) |
-| Checkpoints, a clock, a finish with results, and pickups, for maps made for the base | done | Icaro's own entities ([trenchbroom](trenchbroom.md#a-course-with-checkpoints-and-a-finish)) |
+| Checkpoints, a clock, a finish with results, pickups, and pads that players stand on together, for maps made for the base | done | Icaro's own entities ([trenchbroom](trenchbroom.md#a-course-with-checkpoints-and-a-finish)) |
 | Textures for maps made for the base: two looks, door, button, metal, light panel, liquids, a sky and tool textures | done | in `icaro.wad` (`deno task wad`), not in the paks ([trenchbroom](trenchbroom.md#textures)). Slime and lava don't hurt |
 | What a first visit plays, also offline | done | |
 | The engine pak, under every game | done | |

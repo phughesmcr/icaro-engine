@@ -121,6 +121,11 @@
 	lip(integer) : "Units still showing when pressed" : 4
 ]
 
+@SolidClass base(Targetname, Fires) = func_pad : "Pad to stand on. Pads with the same target fire it once enough players are on them, and keep a door of that name open until they leave"
+[
+	count(integer) : "Players needed, -1 for all. Never more than are still on their way" : 2
+]
+
 @SolidClass base(Targetname) = func_plat : "Lift: build it at the top, it waits at the bottom. With a targetname it stays at the top until fired"
 [
 	spawnflags(flags) =

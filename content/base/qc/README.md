@@ -23,6 +23,7 @@ checked in the same way, as `csprogs.dat` and `csprogs.sha256`, by the same comp
 | `triggers.qc`  | The `info_player_*` spawn points, `light`, `ambient_*`, `trigger_*`, `info_teleport_destination` |
 | `run.qc`       | Runs: `trigger_checkpoint`, `trigger_respawn`, `trigger_timer`, `trigger_finish`, `item_pickup`, `info_intermission`, the results |
 | `movers.qc`    | `func_door`, `func_button`, `func_plat`, `func_wall`, `func_illusionary`, `func_train`, `path_corner` |
+| `pads.qc`      | `func_pad`, the pads that players open a way with together |
 | `progs.dat`    | The compiled QuakeC, committed; written by `deno task base-qc`, never by hand                      |
 | `progs.sha256` | The hash of the `.qc` and `.src` files `progs.dat` was compiled from, written by the same task     |
 

@@ -236,8 +236,9 @@ entities, nothing more.
   `client.qc` (the connection, the parms, `PutClientInServer`, `ClientKill`, the
   jump), `targets.qc` (firing targets), `triggers.qc` (`info_player_start`, the
   lights, the triggers, `trigger_teleport`), `run.qc` (checkpoints, the clock, the
-  finish, pickups) and `movers.qc` (`func_door`,
-  `func_button`, `func_plat`, `func_train`, `func_wall`, `func_illusionary`). It has no weapons and no monsters.
+  finish, pickups), `movers.qc` (`func_door`,
+  `func_button`, `func_plat`, `func_train`, `func_wall`, `func_illusionary`) and
+  `pads.qc` (`func_pad`). It has no weapons and no monsters.
 - **Compiler**: FTEQCC, `-Tid -O1` (id's format, version 6): `$FTEQCC`, else
   `<data>/fteqcc`. `deno task base-qc` compiles a copy of `content/base/qc/` in a
   temporary folder (`content/base/gen/qc.js`) and writes `content/base/qc/progs.dat`, which is
