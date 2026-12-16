@@ -1,68 +1,64 @@
 # Net
 
-Quake's side of the wire: the NetQuake network layer, message encoding, the
-protocols the client reads and demos as a format. Icaro's own protocol,
-transports, rooms and prediction are on [netplay](netplay.md).
+How messages are packed, sent and read, which protocols the client understands,
+and demos as a file format. Rooms, connections between browsers, and prediction
+are on [netplay](netplay.md).
+
+Quake's network code (`net_*.c`) hides each kind of connection behind the same few
+functions: `Loopback` for single player, `Datagram` for UDP and IPX, and serial
+lines in DOS. On top runs one protocol, version 15: the server sends every client
+a message a frame with everything it can see, and a demo is those messages saved to a
+file. FitzQuake's protocol 666 and RMQ's 999 raised its limits, such as 256 models
+and 256 sounds, and QuakeSpasm reads both. Quakespasm-Spiked added FTE's
+extensions, which the two sides agree on when they connect.
+
+Icaro keeps the layers but speaks only its own protocol on the wire, because only
+Icaro clients and servers talk to each other. It reads the older ones from demos,
+so that old recordings still play.
 
 ## In the code
 
-- `src/net/`: `driver.ts` (send, receive, init, poll), `dial.ts` (connecting),
-  `commands.ts` (console commands, `slist`), `fake_link.ts` (fake network
-  conditions), `transports.ts` (the registered transports), `rooms.ts` (the lobby and its rooms), `loopback.ts` and `msg*.ts`; `protocol/protocol_defs.ts`, which `src/games/shared/protocol.ts`
-  re-exports for games.
-- `src/client/net/`: `fte.ts` (FTE extensions), `demo.ts`, and `parse/`, the
-  server message parser: `message.ts` (the message loop, Icaro's reader,
-  svc_serverinfo), `reader.ts` (a reader's shape and handler table), `svc.ts`
-  (the svc handlers), `entities.ts`,
-  `clientdata.ts`, `effects.ts` (sounds, particles, statics), `fte_dp.ts` (FTE
-  and DarkPlaces messages), `signon.ts` (keepalives, the `PROTOCOL_ICARO`
-  hello), `state.ts`, `entity_ext.ts` (entity scale, think intervals and
-  effects) and `stufftext.ts` (stuffed text and its trust).
-- `src/client/demo/`: `readers.ts`, the readers for protocols 15, 666 and 999,
-  which only a demo carries (stage 5 PR 8).
-- Tests: `tests/net/`, `tests/client/net/`.
-
-## References
-
-`WinQuake/net_*.c`, `cl_parse.c` and `cl_demo.c`. Protocols 666 and 999 follow
-QuakeSpasm and Ironwail; FTE extensions follow Quakespasm-Spiked.
+- `src/net/`: `driver.ts` (send, receive, poll), `connect.ts` and `dial.ts`
+  (connecting), `transports.ts` (which kinds of connection exist), `rooms.ts`
+  (the lobby), `loopback.ts`, `msg_read.ts` and `msg_write.ts`, and
+  `fake_link.ts` (a bad connection, for testing).
+- `src/net/protocol/protocol_defs.ts`: every message number and flag.
+- `src/client/net/parse/`: reading the server's messages. `message.ts` is the
+  loop and Icaro's own reader, `svc.ts` the handlers, `fte_dp.ts` FTE's and
+  DarkPlaces' messages, `stufftext.ts` the commands a server sends and whether
+  they are trusted.
+- `src/client/demo/readers.ts`: the readers for protocols 15, 666 and 999.
+- `src/client/net/demo.ts`: recording and playing demos.
 
 ## Features
 
-| Feature | From | Status | Notes / PR |
+| Feature | From | Status | Notes |
 | --- | --- | --- | --- |
-| Protocol 15 demos | id | done | |
-| Protocol 666 and 999 demos | QS, IW | done | #278 |
-| FitzQuake's svcs under protocol 15, and Nehahra's | QS, QSS | done | #837; Nehahra's pictures are parsed, not drawn |
-| Nehahra, FTE and DarkPlaces temp entities | QSS | done | #848 |
-| DarkPlaces precache and particle messages | QSS | done | #841 |
-| Demos with FTE extensions (Quakespasm-Spiked's default) | QSS | done | #914; unread extension bits are refused (#865) |
-| FTE extension handshake (`cmd pext`, `cmd protocols`) and `cl_nopext` | QSS | missing | CSQC entities and game packets are errors |
+| Protocol 15 demos | id | done | with FitzQuake's and Nehahra's messages too; Nehahra's pictures aren't drawn |
+| Protocol 666 and 999 demos | QS, IW | done | |
+| Demos with FTE extensions, Quakespasm-Spiked's default | QSS | done | one with an extension Icaro can't read is refused |
+| Nehahra's, FTE's and DarkPlaces' temporary entities; DarkPlaces' particles | QSS | done | |
+| Agreeing on FTE extensions with a server (`cmd pext`, `cl_nopext`) | QSS | missing | Icaro's own protocol has client QuakeC's entities and messages built in |
 | Protocols BJP3 and DP7 | QSS | missing | |
-| `PEXT_CHUNKEDDOWNLOADS`, `_SHOWPIC`, `_CUSTOMTEMPEFFECTS` | FTE | missing | |
-| QuakeWorld's packet format and block sequence CRC | id | not planned | only its rate checks are ported |
+| `PEXT_CHUNKEDDOWNLOADS`, `PEXT_SHOWPIC`, `PEXT_CUSTOMTEMPEFFECTS` | FTE | missing | |
+| QuakeWorld's packets and demos | QW | not planned | only its limit on how fast a client is sent data is ported |
 
 ## Open issues
 
-- The tests play one recorded demo, a protocol 999 one from Quakespasm-Spiked.
-  No recorded 666 demo, nor one that uses entity scale, has been tried.
-- The FTEQW review didn't cover `connect.ts`, `socket_pool.ts` or
-  `games/shared/protocol.ts`.
+- The tests play one recorded demo, a protocol 999 one from Quakespasm-Spiked. No
+  recorded 666 demo has been tried, nor one that scales entities. (unchecked)
+- `connect.ts`, `socket_pool.ts` and `src/games/shared/protocol.ts` were left out
+  when the network code was compared with FTEQW's.
 
 ## Decisions
 
-- Servers send only `PROTOCOL_ICARO`. Protocols 15, 666 and 999, and FTE's
-  extension words, are read only from a demo and never sent: a server's
-  `svc_serverinfo` or `svc_version` naming one is refused, as an unknown
-  version is, and a new connection starts on Icaro's reader whatever a demo
-  left (stage 5 PR 9). The `sv_protocol` command accepts QuakeSpasm's values
-  and changes nothing (#1113).
-- Only Icaro clients and servers talk to each other. Playing on native engines'
-  servers is not a goal.
-- `net_messagetimeout` defaults to 65, as in QuakeWorld; id and QuakeSpasm
-  use 300.
+- Playing on other engines' servers isn't a goal. A server that names any
+  protocol but Icaro's is refused. `sv_protocol` takes QuakeSpasm's values and
+  changes nothing.
+- `net_messagetimeout` is 65 seconds, as in QuakeWorld; id and QuakeSpasm wait
+  300.
 
 ## Design notes
 
-[protocol-design](../design/protocol-design.md): the other engines' extension
-schemes and the reader for each protocol.
+[protocol-design](../design/protocol-design.md): the other engines' extensions,
+and why each protocol has its own reader.
