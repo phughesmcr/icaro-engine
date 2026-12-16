@@ -446,6 +446,7 @@ Deno.test("COM_ReleaseOtherMaps lets go of every map's files but the loaded one'
       makePakLazy([
         ["maps/rel1.bsp", map],
         ["maps/rel1.lit", small],
+        ["maps/rel1@v2.bsp", map],
         ["maps/rel10.bsp", map],
         ["maps/rel10@12ab.ent", small],
         ["maps/b_rel.bsp", small],
@@ -470,6 +471,14 @@ Deno.test("COM_ReleaseOtherMaps lets go of every map's files but the loaded one'
     assertEqual(await comEnsureFile("maps/rel10.bsp"), true, "fetched again");
     comReleaseOtherMaps("maps/rel10.bsp");
     assertEqual(text("maps/rel1.lit"), null, "the last map's .lit goes");
+
+    await comEnsureFile("maps/rel1@v2.bsp");
+    comReleaseOtherMaps("maps/rel1@v2.bsp");
+    assertEqual(
+      comFindFile("maps/rel1@v2.bsp").size,
+      MAP_SIZE,
+      "a loaded map with an @ in its name stays",
+    );
   });
 });
 

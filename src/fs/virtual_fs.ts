@@ -1265,7 +1265,8 @@ export class PakFileSystem {
     const loaded = filename.toLowerCase();
     const release = (name: string, entry: Packfile | LooseEntry) => {
       if (entry.data === null || !name.startsWith("maps/")) return;
-      const map = name.replace(/(@[^/]*)?\.[^./]*$/, ".bsp");
+      // maps/<name>@<crc>.ent too (comEntFileCRCName)
+      const map = name.replace(/@[0-9a-f]{4}\.ent$|\.[^./]*$/, ".bsp");
       if (map !== loaded && this.#fetchedOnDemand(map) !== null) {
         this.releaseFile(name);
       }
