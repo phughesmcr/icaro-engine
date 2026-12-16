@@ -7,7 +7,7 @@ menus and demos. Drawing is on [renderer](renderer.md), and client QuakeC on
 
 Quake's client is a thin one. The server runs the game; `cl_main.c` sends it the
 player's keys and view angles, `cl_parse.c` reads what comes back, and
-`CL_LerpPoint` draws each entity between its last two positions. It predicts
+`CL_RelinkEntities` draws each entity between its last two positions. It predicts
 nothing, so on a slow connection your own movement lags. QuakeWorld (1996) fixed
 that: `CL_PredictMove` runs your unacknowledged commands again through the same
 movement code as the server's. QuakeSpasm and Ironwail kept NetQuake's client and
@@ -46,7 +46,7 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | Demo speed and rewind (`demospeed`) | IW | missing | demos play forward at normal speed |
 | `fov_adapt` | QS, IW | missing | the view always widens with the screen |
 | Reduced motion, captions and colour-blind aids in the game | Icaro | missing | only the intro page follows the reduced-motion setting |
-| Spectators, and their cameras (`cl_cam.c`) | QW | missing | the movement for flying through a level is there, and QuakeC can use it, but the client never asks for it |
+| Spectators, and their cameras (`cl_cam.c`) | QW | planned | the movement for flying through a level is there, and QuakeC can use it, but the client never asks for it |
 
 ## In flight and planned
 
@@ -81,8 +81,8 @@ Different from id:
   Ironwail; id's moves it left.
 - `svc_cdtrack 0` stops the music.
 - Angles are sent to the server in 16 bits; id sends 8.
-- A bad server message ends the game with an error the player can recover from;
-  id calls `Sys_Error`, which quits.
+- Every bad server message ends the game with an error the player can recover
+  from; id quits (`Sys_Error`) for a few of them.
 - The quit prompt is a YES / NO for gamepads and touch, without id's messages.
 - The Setup menu has no Hostname row: a room takes its host's player name.
 - `cl_crossx` and `cl_crossy` exist and do nothing, as in GLQuake.
@@ -93,7 +93,8 @@ Prediction:
   with `svc_setview` shows its own position, as in WinQuake.
 - It cuts a long move into the same steps as the server (`moveSteps`), halving
   above 100 ms and keeping fractions. QuakeWorld halves above 50 ms into whole
-  milliseconds, so the two sides could drift apart.
+  milliseconds, on both sides; here that would differ from the server's steps.
+- `cl_nqpmove` is still registered and does nothing.
 
 ## Design notes
 
