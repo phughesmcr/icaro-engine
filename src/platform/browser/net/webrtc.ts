@@ -113,6 +113,8 @@ export interface RTCSignaller {
   iceLifetimeMs?(): number | null;
   /** a connected joiner's fresh ICE servers for room `code` */
   renewIce?(code: string): Promise<RTCIceServer[]>;
+  /** throws if room `code`, just joined, runs content this page doesn't */
+  checkContent?(code: string): void;
   /** resolves to a session that leave() takes */
   join?(code: string): Promise<unknown>;
   leave?(session: unknown): void;
@@ -1629,6 +1631,7 @@ async function _rtcConnectAttempt(
 
   try {
     await attempt.wait(_rtcLobbyJoin(attempt, code));
+    rtcSignaller?.checkContent?.(code); // only for a connect still wanted
     const iceServers = await attempt.wait(_rtcIceServers());
     // Read now: the signaller forgets them once the connect is over
     const lifetimeMs = rtcSignaller?.iceLifetimeMs?.() ?? null;

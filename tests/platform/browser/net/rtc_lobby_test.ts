@@ -17,6 +17,7 @@ const { netRegisterBrowserTransports } = await import(
   "../../../../apps/web/src/net_browser.ts"
 );
 netRegisterBrowserTransports();
+const { sysSetPageBase } = await import("../../../../src/platform/sys.ts");
 const net = await import("../../../../src/net/socket.ts");
 const { netState } = await import("../../../../src/net/globals.ts");
 const { sv, svs } = await import("../../../../src/server/state.ts");
@@ -471,6 +472,82 @@ Deno.test("RTC lobby: a lobby error ends the join and closes its socket", async 
     );
     assertEqual(rtcLobbyGetStateForTest().join, null, "no join session");
   } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC lobby: joining a room that runs other content restarts the page on it, or says why not", async () => {
+  const { lobbyServer, teardown } = setup();
+  const savedLocation = globalThis.location;
+  const opened = [];
+  globalThis.location = {
+    origin: "https://example.test",
+    pathname: "/",
+    search: "?base=librequake&game=mymod",
+    replace: (url) => opened.push(url),
+  };
+  try {
+    // What a page on LibreQuake does in a room hosted over base
+    const join = async (base, meanwhile = () => {}) => {
+      sysSetPageBase(base);
+      const hosting = rtcLobbyHostRoom({}, svs.spawncount, false);
+      spawn();
+      const room = await hosting;
+      sysSetPageBase("librequake");
+      opened.length = 0;
+      const { result, output } = await captureOutput(async () => {
+        const connecting = rtc.rtcConnect("rtc:" + room.id);
+        await delay(0);
+        meanwhile();
+        return await connecting;
+      });
+      return { room, result, output };
+    };
+
+    const icaro = await join("icaro");
+    assertEqual(icaro.result, null, "not joined with this page's maps");
+    assertEqual(
+      opened.join(),
+      "https://example.test/?room=" + icaro.room.id + "&base=icaro",
+      "the page opens the room on its content, without the mod",
+    );
+    await waitFor(
+      () => lobbyServer.lobby.sessions.size === 1,
+      1000,
+      "the joiner leaves the lobby",
+    );
+
+    // Not everyone has id's data, and a host can send any name
+    for (
+      const [base, why] of [
+        ["id1", "Room needs original Quake"],
+        ["rerelease", "Room needs 2021 rerelease"],
+        ["elsewhere", "Room needs other game data"],
+      ]
+    ) {
+      const { result, output } = await join(base);
+      assertEqual(result, null, base + ": not joined");
+      assertEqual(opened.length, 0, base + ": the page stays");
+      assert(output.includes(why), output);
+    }
+
+    // Given up (a local game started) before the lobby answered
+    const abandoned = await join("icaro", () => rtc.rtcAbortConnect());
+    assertEqual(abandoned.result, null, "abandoned: not joined");
+    await waitFor(
+      () => lobbyServer.lobby.sessions.size === 1,
+      1000,
+      "the abandoned joiner leaves the lobby",
+    );
+    assertEqual(opened.length, 0, "abandoned: the page stays");
+
+    const same = await join("librequake");
+    assert(same.result !== null, "joined on the same content");
+    assertEqual(opened.length, 0, "the page stays");
+  } finally {
+    sysSetPageBase(null);
+    if (savedLocation === undefined) delete globalThis.location;
+    else globalThis.location = savedLocation;
     await teardown();
   }
 });

@@ -42,6 +42,7 @@ does. The transports, rooms and lobby have no reference.
 | Relay-only connections, so peers don't see each other's IP | Icaro | missing | |
 | Lobby sharding, and reporting or banning a host | Icaro | missing | one Durable Object; a name filter and a blocked-hosts list (#609) |
 | Joining stays connected while a map downloads | Icaro | done | #931 |
+| A join to a room on other content (`?base=`) starts the page again on the room's, or says why it can't | Icaro | done | the host names its base to the lobby (`rtc_lobby.ts`), which a deployed lobby passes on once redeployed; only LibreQuake and Icaro's base are switched to. A host's mod isn't named: the join stops if a model is missing or the map has other submodels |
 | A level change while a client is joining restarts its join: the server holds the new serverinfo until the client's last `prespawn`, `spawn` or `begin` is in | Icaro | done | QuakeWorld puts `spawncount` in those commands instead (`src/server/signon.ts` `svStartSignon`) |
 | Each move runs as it arrives, with its own length | id | done | #615, #788 |
 | Numbered moves and exact acks | id | done | #623 |
@@ -109,9 +110,6 @@ In a local game it is on [server](server.md).
 - `deno task lan` has been played only between two Chromium browsers on one
   machine, through its network address. Not tried: two devices, a phone, Safari
   or Firefox.
-- A player who started Icaro's own base can't join a LibreQuake room from Join
-  Game: the client stops with "Model *2 not found". The address
-  `deno task lan` prints starts LibreQuake, so its players avoid it.
 - Prediction still has a few single-move outliers: 22 and 24 errors over 8
   units, the largest 27, in two runs of about 24,000 acknowledged moves at 20 Hz
   (`scenarios/baseline.js`: lqdm7, 8 clients, lag 0 and 100, clean and bad;

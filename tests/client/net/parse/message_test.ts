@@ -135,6 +135,34 @@ Deno.test("the signon goes on once the map has arrived", async () => {
   });
 });
 
+Deno.test("a map of the server's name with more submodels than the server's is refused", async () => {
+  const map = "maps/__other.bsp";
+  const model = {
+    mins: [-64, -64, -64],
+    maxs: [64, 64, 64],
+    origin: [0, 0, 0],
+    headnode: [0, 0, 0, 0],
+    visleafs: 1,
+    firstface: 0,
+    numfaces: 2,
+  };
+  await lazyMapCase(signonNaming(map), async () => {
+    const error = await untilMapWaitEnds().then(() => null, (e) => e);
+    expectHostError(
+      () => {
+        if (error !== null) throw error;
+      },
+      "The server has another " + map + ". It may run a mod you don't have.",
+    );
+  }, async (dir) => {
+    await Deno.mkdir(dir + "/maps");
+    await Deno.writeFile(
+      dir + "/" + map,
+      writeMap(false, { ...smallMap(), models: [model, model] }),
+    );
+  });
+});
+
 Deno.test("a newer serverinfo replaces the signon that waits", async () => {
   await lazyMapCase(
     signonNaming("maps/__lazy_first.bsp"),

@@ -97,6 +97,7 @@ Deno.test("LOBBY_HOST registers a private room by default and replies with its r
     maxPlayers: 99,
     hostName: " Ann\u0007 ",
     options: { coop: 1, skill: 9, bogus: 1 },
+    base: "icaro",
   });
   assert(RTC_ROOM_CODE_PATTERN.test(room.id), "8-character code: " + room.id);
   assertEqual(room.transport, "rtc", "transport");
@@ -105,6 +106,7 @@ Deno.test("LOBBY_HOST registers a private room by default and replies with its r
   assertEqual(room.players, 1, "the host");
   assertEqual(room.hostName, "Ann", "name sanitized");
   assertEqual(room.public, false, "private by default");
+  assertEqual(room.base, "icaro", "the host's content");
   assertEqual(
     JSON.stringify(room.options),
     '{"coop":1,"skill":3}',
