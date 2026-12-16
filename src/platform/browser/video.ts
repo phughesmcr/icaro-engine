@@ -310,6 +310,35 @@ export async function vidInit(
   );
 }
 
+/**
+ * Web-only: what three draws the canvas as. Outside WebXR the canvas takes
+ * display values as they are written and has no depth, so every pass that
+ * draws to it encodes its own colour (gamma.ts, draw2d_pass.ts) and the 3D view
+ * has a target with depth (post_process.ts). With an sRGB canvas or tone
+ * mapping, three would draw into a full-size target of its own and copy it to
+ * the canvas after each render and clear: 12 bytes a pixel, and 4 for the
+ * canvas's depth.
+ *
+ * WebXR's views are drawn straight to the headset's buffers, which need all of
+ * that, so webxr.ts turns it on for a session, before three makes them.
+ * LinearToneMapping at exposure 1 changes nothing. The gamma and contrast cvars
+ * are QuakeSpasm's post-process (gamma.ts), not an exposure.
+ */
+export function vidSetCanvasOutput(
+  renderer: Pick<
+    RendererLike,
+    "depth" | "outputColorSpace" | "toneMapping" | "toneMappingExposure"
+  >,
+  xr: boolean,
+): void {
+  renderer.depth = xr;
+  renderer.outputColorSpace = xr ?
+    THREE.SRGBColorSpace :
+    THREE.LinearSRGBColorSpace;
+  renderer.toneMapping = xr ? THREE.LinearToneMapping : THREE.NoToneMapping;
+  renderer.toneMappingExposure = 1.0;
+}
+
 // Web-only: an initialized renderer on the canvas, set up as the engine draws.
 async function vidCreateRenderer(
   target: HTMLCanvasElement,
@@ -324,7 +353,7 @@ async function vidCreateRenderer(
     canvas: target,
     antialias: false, // Quake didn't have AA
     alpha: false,
-    depth: true,
+    depth: false, // vidSetCanvasOutput
     stencil: false,
     powerPreference: "high-performance",
     forceWebGL: useWebGL,
@@ -337,14 +366,9 @@ async function vidCreateRenderer(
 
   renderer.setSize(vid.width, vid.height);
   renderer.setPixelRatio(vidGetPixelRatio());
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  vidSetCanvasOutput(renderer, false);
   renderer.autoClear = false; // we manage clearing ourselves, like Quake did
   renderer.sortObjects = false; // we sort manually via BSP front-to-back
-
-  // LinearToneMapping at exposure 1 changes nothing. The gamma and contrast
-  // cvars are QuakeSpasm's post-process (gamma.ts), not an exposure.
-  renderer.toneMapping = THREE.LinearToneMapping;
-  renderer.toneMappingExposure = 1.0;
 
   // Web-only: Three.js restores the size it saved when the session began,
   // and any resize during the session was skipped (see vidResize), so

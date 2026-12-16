@@ -57,6 +57,11 @@ function fakeRenderer() {
   const r = {
     calls: [],
     pending: [],
+    depth: false,
+    output: null,
+    setOutputRenderTarget(target) {
+      this.output = target;
+    },
     resolveAll() {
       while (this.pending.length > 0) {
         this.pending.shift().resolve();
@@ -68,7 +73,9 @@ function fakeRenderer() {
       }
     },
     compileAsync(scene, camera) {
-      this.calls.push({ scene, camera });
+      // three reads both before it returns
+      const { output, depth } = this;
+      this.calls.push({ scene, camera, output, depth });
       return new Promise((resolve, reject) => {
         this.pending.push({ resolve, reject });
       });
@@ -103,6 +110,9 @@ Deno.test("R_WarmupWhenReady defers while compileAsync is in flight and runs whe
     await flush();
     check(called === 0, "ran before compileAsync finished");
     check(r.calls.length === 1, "called compileAsync on scene");
+    check(r.calls[0].output !== null, "for the view's target");
+    check(r.calls[0].depth === true, "which has depth");
+    check(r.output === null && r.depth === false, "frames go on as before");
 
     r.resolveAll();
     await flush();

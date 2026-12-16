@@ -40,6 +40,7 @@ unless the row says otherwise.
 | 2026-12-16 | From opening a link to the base's `start` map to moving in it, first visit: the built client in Chromium on a Mac, page and Worker slowed 5.5 times, gzip, Play pressed at once, medians of 5 | 4G (9 Mbit/s, 60 ms): alone 3.7 s before and 2.9 s after the Worker started beside the page and took its paks, joining a room 3.9 and 3.0 s. Slow 4G (1.6 Mbit/s, 150 ms): 10.3 and 8.5 s alone, 10.5 and 8.0 s in a room. The first frame comes 30-90 ms before. The launcher is up after 0.3 s and 0.8 s |
 | 2026-12-16 | The same, a later visit | 4G: 2.1 s before, 1.3 s after. Slow 4G: 3.0 and 1.5 s |
 | 2026-12-16 | Download before the first frame on that first visit | 1537 KB gzip before, 1329-1366 KB after; 33 KB for the launcher. three.js is 303 KB, the engine 432 KB, the base's pak 345 KB and the server's Worker 170 KB |
+| 2026-12-16 | The 3D view drawn to the canvas without Three.js's hidden copy, 2880x1800, WebGPU, Chromium on a Mac | 7 passes a frame and 79 MB of view buffers before, 4 and 60 MB after (underwater with the gamma changed, 199 MB before and 60 after). Median GPU time on `lqdm4` 1.74 ms before and 1.25 after; on WebGL2, 4.6 and 2.6 |
 
 ### How entities are stored
 

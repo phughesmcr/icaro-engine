@@ -433,17 +433,10 @@ export function rDraw2D(): void {
   const sy = bufH / d2dList.height;
   const batches = d2dList.batches;
 
-  // The 3D view went through three's output pass: it renders into a linear
-  // frame buffer target that is encoded to sRGB on its way to the canvas, so a
-  // blend there would mix linear values. Canvas 2D mixed the encoded bytes, so
-  // draw the 2D layer straight onto the canvas: no output conversion, no tone
-  // mapping, and so no frame buffer target.
+  // Canvas 2D mixed encoded bytes, as a blend on the canvas does: it takes
+  // display values (video.ts vidSetCanvasOutput), and so does WebXR's target.
   const autoClear = r.autoClear;
-  const colorSpace = r.outputColorSpace;
-  const toneMapping = r.toneMapping;
   r.autoClear = false;
-  r.outputColorSpace = THREE.LinearSRGBColorSpace;
-  r.toneMapping = THREE.NoToneMapping;
   _groupCount = 0;
   _scissored = false;
 
@@ -514,8 +507,6 @@ export function rDraw2D(): void {
     _target = null;
   }
   r.autoClear = autoClear;
-  r.outputColorSpace = colorSpace;
-  r.toneMapping = toneMapping;
 }
 
 /**

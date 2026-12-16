@@ -1576,7 +1576,15 @@ export interface GammaUniforms {
   uContrastValue: FloatUniform;
   uBlendColor: Vec4Uniform;
   uDither: FloatUniform;
+  uWarpTime: FloatUniform;
+  uWarpAspect: FloatUniform;
 }
+
+/**
+ * view: opaque. warp: Ironwail's underwater warp of one. over: a view without
+ * the world, blended over the canvas.
+ */
+export type GammaKind = "view" | "warp" | "over";
 
 export function glCreateGammaUniforms(): GammaUniforms {
   return {
@@ -1588,7 +1596,24 @@ export function glCreateGammaUniforms(): GammaUniforms {
     uContrastValue: uniform(1.0),
     uBlendColor: uniform(new THREE.Vector4(0, 0, 0, 0)),
     uDither: uniform(0.0),
+    uWarpTime: uniform(0.0),
+    uWarpAspect: uniform(1.0),
   };
+}
+
+// Ironwail draws the warp with amplitude 1/256 of the view
+const WARP_AMP = 1 / 256;
+
+// Ironwail R_WarpScaleView's texture coordinates
+function _tslWarpUv(uniforms: GammaUniforms) {
+  const aspect = uniforms.uWarpAspect;
+  const amp = vec2(WARP_AMP, aspect.mul(WARP_AMP));
+  const safeUv = amp.add(uv().mul(vec2(1.0).sub(amp.mul(2.0))));
+  const phase = vec2(safeUv.y.div(aspect), safeUv.x)
+    .mul(Math.PI * 8.0)
+    .add(uniforms.uWarpTime);
+  // bottom up, where three samples render targets top row first
+  return safeUv.add(amp.mul(sin(phase))).flipY();
 }
 
 // 16x16 Bayer matrix value in [0, 255/256], matching Ironwail bayer01.
@@ -1635,9 +1660,10 @@ function _tslTriNoise(xIn: FloatNode): FloatNode {
 export function glCreateGammaMaterial(
   palettize: 0 | 1 | 2,
   uniforms: GammaUniforms,
-  over = false,
+  kind: GammaKind = "view",
 ): NodeMaterial {
   const material = new NodeMaterial();
+  const over = kind === "over";
   if (over) {
     material.transparent = true;
     material.blending = THREE.CustomBlending;
@@ -1653,10 +1679,12 @@ export function glCreateGammaMaterial(
   material.vertexNode = vec4(positionLocal.xy, 0.0, 1.0);
 
   // The view target (post_process.ts) holds linear colour, and the canvas
-  // output encodes to sRGB. QuakeSpasm and Ironwail work on the back buffer's
-  // display values, so encode first and decode the result.
+  // takes the display values this writes (video.ts vidSetCanvasOutput), which
+  // QuakeSpasm and Ironwail work on too.
   const fragFn = Fn(() => {
-    const texel = uniforms.gammaTexNode;
+    const texel = kind === "warp" ?
+      uniforms.gammaTexNode.sample(_tslWarpUv(uniforms)).toVar() :
+      uniforms.gammaTexNode;
     // over: the target began transparent, so its colour is times its cover.
     // Additive light adds colour and no cover: the light beyond the cover
     // counts as cover here, encoded, which over a dark view comes close to the
@@ -1696,17 +1724,16 @@ export function glCreateGammaMaterial(
 
     const contrasted = max(rgb.mul(uniforms.uContrastValue), vec3(0.0));
     const corrected = pow(contrasted, vec3(uniforms.uGammaValue));
-    // over is drawn onto the canvas's bytes (gamma.ts rGammaCorrect)
     return over ?
       vec4(corrected.mul(cover), clamp(texel.a, 0.0, 1.0)) :
-      vec4(_fromSRGB(corrected), 1.0);
+      vec4(corrected, 1.0);
   });
 
   material.fragmentNode = fragFn();
   material.userData = {
     quakeKind: "gamma",
     palettize,
-    over,
+    kind,
     uniforms,
   };
   return material;
@@ -1850,56 +1877,6 @@ export function glCreateSoftEmuLutMaterial(
     quakeKind: "softemu-lut",
     paletteTexNode,
     uMetric,
-  };
-  return material;
-}
-
-export type ScreenWarpMaterial = NodeMaterial & {
-  userData: {
-    quakeKind: "screenwarp";
-    texNode: TexNode;
-    uWarpAmp: FloatUniform;
-    uTime: FloatUniform;
-    uAspect: FloatUniform;
-  };
-};
-
-/**
- * Creates a TSL NodeMaterial for Ironwail's underwater screen warp
- * (screen_warp.ts).
- */
-export function glCreateScreenWarpMaterial(
-  warpAmp = 1 / 256,
-): ScreenWarpMaterial {
-  const material = new NodeMaterial() as ScreenWarpMaterial;
-  material.depthTest = false;
-  material.depthWrite = false;
-  material.toneMapped = false;
-  material.fog = false;
-
-  const uWarpAmp: FloatUniform = uniform(warpAmp);
-  const uTime: FloatUniform = uniform(0.0);
-  const uAspect: FloatUniform = uniform(1.0);
-
-  const baseUv = uv();
-  const amp = vec2(uWarpAmp, uWarpAmp.mul(uAspect));
-  const safeUv = amp.add(baseUv.mul(vec2(1.0).sub(amp.mul(2.0))));
-  const phase = vec2(safeUv.y.div(uAspect), safeUv.x)
-    .mul(Math.PI * 8.0)
-    .add(uTime);
-  const warpedUv = safeUv.add(amp.mul(sin(phase)));
-  // Ironwail's bottom-up texture coordinates; three samples render targets
-  // top row first (as gammaTexNode)
-  const texNode: TexNode = texture(_getBlackTexture(), warpedUv.flipY());
-
-  material.vertexNode = vec4(positionLocal.xy, 0.0, 1.0);
-  material.fragmentNode = texNode;
-  material.userData = {
-    quakeKind: "screenwarp",
-    texNode,
-    uWarpAmp,
-    uTime,
-    uAspect,
   };
   return material;
 }

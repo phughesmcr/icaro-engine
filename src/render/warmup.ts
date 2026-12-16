@@ -25,7 +25,8 @@ import {
   rSpriteMaterial,
 } from "./scene_passes.ts";
 import { rWarmupMeshes } from "./world_surfaces.ts";
-import { rWarpWarmupMesh } from "./screen_warp.ts";
+import { rGammaWarmup } from "./gamma.ts";
+import { rPostprocessWarmupTarget } from "./post_process.ts";
 import { rGetParticleMaterial } from "./particles/points.ts";
 import { conDPrintf } from "../console/print.ts";
 import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
@@ -122,10 +123,8 @@ function rWarmupExtras(level: WorldWarmup, live: FogScene): FogScene {
     extrasScene.add(_points);
   }
 
-  // the screen warp's material, so the first dive doesn't compile it
-  extrasScene.add(rWarpWarmupMesh());
-  // and the view blend's (rPolyBlend), first drawn by the dive's liquid tint
-  // or the first damage or pickup flash
+  // the view blend's material (rPolyBlend), first drawn by a liquid's tint or
+  // the first damage or pickup flash
   extrasScene.add(rPolyBlendWarmupMesh());
 
   const meshes = rWarmupMeshes(level);
@@ -165,6 +164,27 @@ function rWarmupCapped(generation: number): void {
   rWarmupFinish(generation);
 }
 
+// Compiles the scene's pipelines for the view's target (post_process.ts), not
+// the canvas, whose formats differ. three reads the target and `depth` before
+// compileAsync returns, so frames drawn while it goes on have their own.
+// setRenderTarget would not do: three binds that target again after each
+// pipeline, and leaves it bound.
+function rWarmupCompileView(
+  r: RendererLike,
+  s: FogScene,
+  view: THREE.PerspectiveCamera,
+): Promise<unknown> {
+  const depth = r.depth;
+  r.setOutputRenderTarget(rPostprocessWarmupTarget());
+  r.depth = true;
+  try {
+    return r.compileAsync(s, view);
+  } finally {
+    r.depth = depth;
+    r.setOutputRenderTarget(null);
+  }
+}
+
 async function rWarmupRun(
   r: RendererLike,
   s: FogScene,
@@ -174,10 +194,14 @@ async function rWarmupRun(
 ): Promise<void> {
   if (generation !== _generation || glContextLost() === true) return;
   // rWarmupStart checked that the renderer has compileAsync
-  await r.compileAsync!(s, view);
+  await rWarmupCompileView(r, s, view);
   if (generation !== _generation || glContextLost() === true) return;
   if (extras !== null && extras.children.length > 0) {
-    await r.compileAsync!(extras, view);
+    await rWarmupCompileView(r, extras, view);
+    if (generation !== _generation || glContextLost() === true) return;
+    // the pass that draws the view to the canvas
+    const gamma = rGammaWarmup();
+    await r.compileAsync(gamma.scene, gamma.camera);
   }
 }
 
