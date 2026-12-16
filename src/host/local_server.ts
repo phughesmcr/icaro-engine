@@ -24,8 +24,6 @@ export interface LocalServer {
   readonly name: string;
   /** svs.maxclients */
   readonly maxClients: number;
-  /** svs.maxclientslimit */
-  readonly maxClientsLimit: number;
   /** svs.spawncount, which each svSpawnServer raises */
   readonly spawnCount: number;
   /** How many of its first maxClients client slots are active */
@@ -40,7 +38,6 @@ export interface LocalServerDeps {
   sv: { readonly active: boolean; readonly name: string } | null;
   svs: {
     readonly maxclients: number;
-    readonly maxclientslimit: number;
     readonly spawncount: number;
     readonly clients: readonly { readonly active: boolean }[];
   } | null;
@@ -69,10 +66,6 @@ const inThreadServer: LocalServer = {
   get maxClients() {
     const svs = localServerDeps.svs;
     return svs !== null ? svs.maxclients : 1;
-  },
-  get maxClientsLimit() {
-    const svs = localServerDeps.svs;
-    return svs !== null ? svs.maxclientslimit : 4;
   },
   get spawnCount() {
     const svs = localServerDeps.svs;

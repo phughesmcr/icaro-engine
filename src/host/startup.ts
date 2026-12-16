@@ -188,10 +188,9 @@ export function hostFindMaxClients() {
     maxClients = MAX_SERVER_CLIENTS;
   }
 
-  // Allocate client slots, at least 4
   const server = hostServerState.server;
   if (server !== null) {
-    server.allocClients(maxClients, Math.max(maxClients, 4));
+    server.allocClients(maxClients);
   }
 
   // C sets ca_dedicated here for -dedicated; with no client there's no cls

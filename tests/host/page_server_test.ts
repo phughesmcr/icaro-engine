@@ -47,7 +47,6 @@ Deno.test("a page registers the server's cvars, with the game's sounds", () => {
 Deno.test("a page with no Worker reads as an idle single-player host", () => {
   assertEqual(localServer().active, false, "active");
   assertEqual(localServer().maxClients, 1, "maxClients");
-  assertEqual(localServer().maxClientsLimit, 4, "maxClientsLimit");
 });
 
 Deno.test("with no local server, every command with a server half still runs", () => {

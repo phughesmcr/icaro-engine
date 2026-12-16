@@ -33,6 +33,7 @@ does. The transports, rooms and lobby have no reference.
 | Invite friends: the room's link as a QR code, its code as text, and a row that shares or copies the link (`src/ui/menu/invite.ts`) | Icaro | done | opens when a room starts, and from the Multiplayer menu while in one; a plain `http://` page can only show the code; the link names the host's base (`?base=`), which a code typed into the launcher doesn't |
 | A hosted room keeps running in a hidden tab | Icaro | partial | #304, #321, #896, #898; the server runs in a Worker by default, so a hidden desktop tab is done; a locked or frozen phone page still stops the room |
 | The room host predicts its own movement as a joiner does | Icaro | done | #941 |
+| A browser-hosted room holds up to 16 players (Max players in Start Game, 4 at first), and takes 15 joiners at once | Icaro | done | the host uploaded 5.4 Mbit/s with 15 busy guests ([design](../design/browser-hosted-rooms.md)); no real network or phone tested |
 | Single player predicts its own movement as a room host does; only a lockstep step (`hostFrameStep`, agents) is in step and unpredicted | Icaro | done | stage 5 decision 2 |
 | A single-player console or menu stands the prediction still, as it does the server (`clLocalServerStill`): the view no longer rises past a paused jump or rides a frozen lift on | Icaro | done | |
 | TURN relay, credential refresh, ICE restart and a usage cap | Icaro | done | #618, #643, #1005 |
@@ -185,6 +186,9 @@ In a local game it is on [server](server.md).
   in memory. A WAF rule is an optional dashboard step.
 - Of the file names a server sends that the client fetches, only map, sky and
   alias model names are known to be checked.
+- Players behind one address can't fill a 16-player room at once: the lobby
+  takes 10 joins a minute from an address (`joinsPerIpPerWindow`), and the rest
+  go back to the menu. This hits a tournament on one network.
 - The connect screen doesn't show which lobby host a join link uses.
   (unchecked)
 - The lobby's and WebRTC's framing limits aren't fuzzed.
