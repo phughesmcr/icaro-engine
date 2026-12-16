@@ -1,6 +1,6 @@
 # Icaro's own base content
 
-Built, except where noted; status and what each step built are on the
+Built, except where noted; status is on the
 [base-content wiki page](wiki/base-content.md).
 
 The browser plays Icaro's base on a first visit, with no other data (#503). The

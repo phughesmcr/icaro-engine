@@ -3,8 +3,8 @@
 Design notes, 2026-12-10, against `dev` at `ed534fa` (the #796 merge).
 Approved by the maintainer on 2026-12-10, with option (a) for single-player
 timing and a host client that lerps without prediction (see Timing; changed the
-same day to one that predicts). Built, and the Worker is the default; what each
-PR did is on the [server wiki page](../wiki/server.md). This is option B of
+same day to one that predicts). Built, and the Worker is the default; how it
+works now is on the [server wiki page](../wiki/server.md). This is option B of
 `browser-hosted-rooms.md` ("Where the host's server runs"), for single player
 as well as rooms.
 

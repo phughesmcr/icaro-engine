@@ -6,9 +6,9 @@ other documents say why things are as they are.
 
 ## Wiki
 
-- Quake areas: [console](wiki/console.md), [client](wiki/client.md),
-  [server](wiki/server.md), [quakec](wiki/quakec.md), [net](wiki/net.md),
-  [renderer](wiki/renderer.md), [sound](wiki/sound.md),
+- Quake areas: [console](wiki/console.md), [cvars](wiki/cvars.md),
+  [client](wiki/client.md), [server](wiki/server.md), [quakec](wiki/quakec.md),
+  [net](wiki/net.md), [renderer](wiki/renderer.md), [sound](wiki/sound.md),
   [model](wiki/model.md), [platform](wiki/platform.md).
 - Icaro areas: [netplay](wiki/netplay.md), [web](wiki/web.md),
   [mobile](wiki/mobile.md), [agent](wiki/agent.md), [games](wiki/games.md),
