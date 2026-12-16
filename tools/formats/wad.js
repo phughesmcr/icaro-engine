@@ -20,7 +20,8 @@ const ENTRY_BYTES = 32;
 
 /**
  * lumps: an array of { name, type, data } (data a Uint8Array; name 1-15
- * characters of a-z, 0-9 and _, lowercase because wCleanupName lowercases
+ * characters of a-z, 0-9, _, and the * and + that start the names of Quake's
+ * liquids and animated textures, lowercase because wCleanupName lowercases
  * what it looks up; type 0-255). Returns the WAD's bytes. Throws on a bad or
  * duplicate name or a bad type.
  */
@@ -34,7 +35,7 @@ export function Wad_Write(lumps) {
   for (let i = 0; i < sorted.length; i++) {
     const { name, type, data } = sorted[i];
     if (
-      typeof name !== "string" || !/^[a-z0-9_]+$/.test(name) ||
+      typeof name !== "string" || !/^[*+]?[a-z0-9_]+$/.test(name) ||
       name.length > WAD_NAME_CHARS
     ) {
       throw new Error("Wad_Write: bad lump name " + JSON.stringify(name));
