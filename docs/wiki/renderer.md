@@ -45,8 +45,8 @@ layers` enforces the split, so another backend could replace Three.js.
 A browser can drop a page's graphics context at any time, and Three.js can't
 restore one. Icaro throws the renderer away and makes a new one; client QuakeC
 is asked to draw its pictures again (`CSQC_RendererRestarted`), and a VR session
-ends. If that fails, or the new one is lost three times in a row within 5
-seconds, the page asks the player to reload. A device lost for good in the first
+ends. If that fails, or three in a row are each lost within 5 seconds of being
+made, the page asks the player to reload. A device lost for good in the first
 10 seconds reloads the page once by itself, because Safari on an iPhone can lose
 its graphics process while a page loads.
 
@@ -65,10 +65,10 @@ its graphics process while a page loads.
 | Player colours on corpses | QSS | done | |
 | No seeing through walls at the water's surface | QS, IW | done | |
 | `.pcx` and `.jpeg` images, skybox faces in any format | QS, IW, QSS | done | |
-| `r_noshadow_list`, `r_pos`, `r_clearcolor`, `r_drawworld` | QS, IW | done | |
+| `r_noshadow_list`, `r_pos`, `r_clearcolor`, `r_drawworld` | QS, IW | done | `r_drawworld 0` works in single player only |
 | Clean edges on see-through pictures | QS, IW | partial | not on `MF_HOLEY` skins, 8-bit sprites or replacement textures |
 | `.lmp` and `.dds` images | IW, QSS | missing | |
-| `r_skyalpha`, `r_fastsky`, `r_oldskyleaf`, `skywind` | QS, IW | missing | |
+| `r_skyalpha`, `r_fastsky`, `r_oldskyleaf`; `skywind` (IW only) | QS, IW | missing | |
 | `r_oldwater`, `r_waterquality`, `r_quadparticles` | QS | missing | |
 | `gl_zfix` | QS, IW | missing | |
 | Filters, links and health colours for entity boxes (`r_showbboxes_*`) | IW | missing | |
@@ -91,6 +91,8 @@ its graphics process while a page loads.
 - `r_part_adaptive` doesn't limit id's own particles.
 - Whether see-through passes should be drawn in Ironwail's order
   (`R_GetEffectiveAlphaMode`) isn't settled.
+- The world's texture arrays haven't been checked pixel for pixel with a mirror or a
+  separate `.lit` file. (unchecked)
 - Nobody has compared by eye: dynamic lights and lit water with the other
   engines, and fences on Quoth and Arcane Dimensions maps. (unchecked)
 - Dynamic lights haven't been tried on a weak or mobile graphics card, the 2D
@@ -105,10 +107,10 @@ Light and colour:
 
 - A dynamic light brightens the walls around it (`gl_flashblend 0`), as in
   WinQuake. GLQuake draws a glowing ball.
-- A dynamic light doesn't reach through a wall into the next room
-  (`r_dlightpvs 1`), which is an old Quake bug. Lights near water aren't limited,
-  because id's maps say that nothing is visible across its surface. `0` is
-  QuakeSpasm's behaviour.
+- In Quake a dynamic light shines through a wall into the next room.
+  `r_dlightpvs 1`, the default, stops that; 0 is QuakeSpasm's behaviour. Lights near
+  water aren't limited, because id's maps say that nothing is visible across its
+  surface, nor is any light with `r_novis 1` or on a map without visibility data.
 - `gl_polyblend 0` still shows the tints for damage, powerups and water, drawn
   with the gamma as WinQuake did; other engines drop them. To turn them off, use
   `gl_cshiftpercent 0`. In VR, 0 does drop them.
@@ -131,7 +133,8 @@ Particles:
   adding to some.
 - As in Quakespasm-Spiked, decals aren't masked by surface, and QuakeC is told no
   when it asks for `DP_SV_POINTPARTICLES`.
-- Stains follow FTEQW, because Quakespasm-Spiked compiles them out. Without a
+- Stains follow FTEQW, because Quakespasm-Spiked compiles them out; like FTEQW,
+  Icaro ignores the stain keys in `effectinfo.txt`. Without a
   `.lit` file they are grey, unless `r_stains` was on when the map loaded.
 
 Replacement images:
@@ -141,7 +144,8 @@ Replacement images:
 - A wall with one can't be merged with others by texture array, so it costs more
   draw calls: 1.4 to 2.2 times as many with all of `lq_e1m1` replaced.
 - `gl_picmip` and `gl_max_size` shrink those of walls, water and models when they
-  load, and not those of skyboxes, particles or 2D pictures.
+  load, and not those of skyboxes, particles or 2D pictures. In the other engines
+  `gl_max_size` shrinks all of them.
 - Each loader picks between formats as the engine it came from: `.png` before
   `.tga` for walls and skyboxes (Ironwail), the reverse for particles
   (Quakespasm-Spiked).
