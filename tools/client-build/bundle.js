@@ -9,7 +9,7 @@ import { Client_DenyReason, CLIENT_PAKS, CLIENT_WEB } from "./policy.js";
 /**
  * The engine's entry point: its repository path, and the URL sw.js's SHELL
  * names it by before a build replaces it (apps/web/index.html loads it as
- * ../src/app/main.ts, which the dev server serves at /apps/web/src/main.ts).
+ * src/main.ts, which the dev server serves at /apps/web/src/main.ts).
  */
 export const CLIENT_BUNDLE = "apps/web/src/main.ts";
 
@@ -76,7 +76,7 @@ export function Client_ViteArgs() {
 }
 
 /** The npm packages the page bundles (deno.json, THIRD_PARTY.md) */
-const BUNDLED_PACKAGES = ["three"];
+const BUNDLED_PACKAGES = ["three", "lean-qr"];
 const DENO_STORE = "/node_modules/.deno/";
 
 /**

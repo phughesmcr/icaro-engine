@@ -1,12 +1,13 @@
 // Origin: Icaro
 /**
  * The browser's driver for shellPort (PR 26 of the full CSQC): the clipboard
- * through `navigator.clipboard.writeText`, the title through `document.title`.
+ * through `navigator.clipboard.writeText`, links through `navigator.share`, the
+ * title through `document.title`.
  * The page's compose.ts installs it.
  * @module
  */
 
-import { type ShellPort } from "../ports/shell_port.ts";
+import { type ShareResult, type ShellPort } from "../ports/shell_port.ts";
 
 /** The title before a program changed it, or null when it hasn't */
 let savedTitle: string | null = null;
@@ -22,6 +23,26 @@ function setClipboard(text: string): boolean {
   return true;
 }
 
+async function shareLink(url: string): Promise<ShareResult> {
+  // a plain http:// page has neither of the two
+  const { share, clipboard } = navigator as Partial<Navigator>;
+  if (share !== undefined) {
+    try {
+      await share.call(navigator, { url });
+      return "shared";
+    } catch (e) {
+      if (e instanceof Error && e.name === "AbortError") return "cancelled";
+    }
+  }
+  if (clipboard === undefined) return "refused";
+  try {
+    await clipboard.writeText(url);
+    return "copied";
+  } catch {
+    return "refused";
+  }
+}
+
 function setTitle(title: string | null): void {
   if (typeof document === "undefined") return;
   if (title === null) {
@@ -33,4 +54,4 @@ function setTitle(title: string | null): void {
   document.title = title;
 }
 
-export const shellWebDriver: ShellPort = { setClipboard, setTitle };
+export const shellWebDriver: ShellPort = { setClipboard, shareLink, setTitle };

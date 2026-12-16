@@ -212,8 +212,9 @@ const RTC_ICE_RENEW_FRACTION = 0.5;
 
 // Host: peer connections that have offered but not yet been accepted. Each
 // offer costs a peer connection, so they are capped; past the cap a new offer
-// evicts the oldest, so joiners that stall can't lock real ones out.
-const RTC_MAX_HANDSHAKING = 8;
+// evicts the oldest, so joiners that stall can't lock real ones out. A full
+// room's worth, so friends who all open the link at once get in.
+const RTC_MAX_HANDSHAKING = 16; // MAX_SERVER_CLIENTS
 
 // Remote candidates accepted per peer connection, queued (before the remote
 // description is set) or added. A real browser trickles a handful.

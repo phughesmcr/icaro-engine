@@ -22,7 +22,7 @@ import {
 } from "../../../src/vm/progdefs.ts";
 import { ev_entity, PROG_VERSION } from "../../../src/vm/opcodes.ts";
 import { Base_Build, BASE_PAK_BUDGET, Base_Progs } from "../gen/build.js";
-import { QC_HASH_NAME, Qc_SourcesHash } from "../gen/qc.js";
+import { QC_PROGRAMS, Qc_SourcesHash } from "../gen/qc.js";
 import { Base_ReadSources } from "../gen/sources.js";
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
@@ -75,27 +75,31 @@ function load() {
   loaded = true;
 }
 
-Deno.test("base qc: progs.dat was compiled from the QuakeC as it is now", () => {
-  const recorded = new TextDecoder().decode(sources.get("qc/" + QC_HASH_NAME));
-  assertEqual(
-    Qc_SourcesHash(sources),
-    recorded.trim(),
-    "base/qc/ changed since progs.dat was compiled: run `deno task base-qc` " +
-      "and commit its output; the sources' hash",
-  );
+Deno.test("base qc: each program was compiled from the QuakeC as it is now", () => {
+  for (const { prefix, output, hash } of QC_PROGRAMS) {
+    assert(sources.has(prefix + output), prefix + output + " is committed");
+    assertEqual(
+      Qc_SourcesHash(sources, prefix),
+      new TextDecoder().decode(sources.get(prefix + hash)).trim(),
+      prefix + " changed since " + output + " was compiled: run " +
+        "`deno task base-qc` and commit its output; the sources' hash",
+    );
+  }
 });
 
 Deno.test("base qc: the sources' hash covers every .qc and .src file, no other", () => {
-  const hash = Qc_SourcesHash(sources);
+  const hash = Qc_SourcesHash(sources, "qc/");
   const edited = (name, text) => {
     const copy = new Map(sources);
     copy.set(name, new TextEncoder().encode(text));
-    return Qc_SourcesHash(copy);
+    return Qc_SourcesHash(copy, "qc/");
   };
   for (const name of ["qc/world.qc", "qc/progs.src", "qc/new.qc"]) {
     assert(edited(name, "// changed\n") !== hash, name + " is covered");
   }
-  for (const name of ["qc/README.md", "qc/progs.dat", "quake.rc"]) {
+  for (
+    const name of ["qc/README.md", "qc/progs.dat", "quake.rc", "csqc/hud.qc"]
+  ) {
     assertEqual(edited(name, "changed"), hash, name + " is not");
   }
 });

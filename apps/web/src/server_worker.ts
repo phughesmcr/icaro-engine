@@ -404,7 +404,6 @@ function sendStatus(force: boolean): void {
   if (
     force === false && last !== null && last.active === active &&
     last.name === name && last.maxClients === svs.maxclients &&
-    last.maxClientsLimit === svs.maxclientslimit &&
     last.spawnCount === svs.spawncount &&
     last.activeClients === activeClients &&
     last.noclipAnglehack === noclipAnglehack
@@ -413,7 +412,6 @@ function sendStatus(force: boolean): void {
     active,
     name,
     maxClients: svs.maxclients,
-    maxClientsLimit: svs.maxclientslimit,
     spawnCount: svs.spawncount,
     activeClients,
     noclipAnglehack,

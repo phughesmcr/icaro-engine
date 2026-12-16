@@ -26,8 +26,6 @@
  *   is read before any cvar is registered, so url_config.ts also keeps a
  *   value check for each of these names and refuses names without one;
  *   tests/platform/trust_flags_test.ts keeps the two in step.
- *
- * WebMCP has its own gate (the webmcp cvar) and reads none of these.
  */
 /**
  * Bitmask of trust flags (`0` = untrusted, or bitwise OR of `SERVER_OK`,

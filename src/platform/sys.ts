@@ -233,14 +233,14 @@ export function sysParseLobbyURL(raw: unknown): string | null {
 
 let pageBase: string | null = null;
 
-/** The ?base= name of the content the page runs, which its rooms need */
+/** The ?base= name of the content the page runs, which its rooms and their links need */
 export function sysSetPageBase(base: string | null): void {
   pageBase = base;
 }
 
 /**
- * The page URL to put in the address bar: room= when roomId is given, and
- * game= and server= kept from the current URL, since whoever opens a shared
+ * The page URL to put in the address bar: room= and base= (a launcher choice
+ * isn't in the current URL) when roomId is given, and game= and server= kept from the current URL, since whoever opens a shared
  * link needs the same game and lobby. server= is kept only when it is a valid
  * lobby address. Other parameters are dropped.
  */
@@ -248,6 +248,7 @@ export function sysPageURL(roomId?: string | null): string {
   const params = new URLSearchParams();
   if (roomId !== null && roomId !== undefined && roomId !== "") {
     params.set("room", roomId);
+    if (pageBase !== null) params.set("base", pageBase);
   }
   const current = new URLSearchParams(globalThis.location.search);
   for (const game of current.getAll("game")) params.append("game", game);

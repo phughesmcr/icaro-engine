@@ -379,7 +379,7 @@ Deno.test("UD_LaunchURL and UD_LauncherURL keep what isn't content", () => {
     udLauncherURL(
       "/",
       "?base=rerelease&game=mg1&map=e1m1&skill=2&room=a&server=b" +
-        "&transport=c&listen=4&renderer=webgl",
+        "&listen=4&renderer=webgl",
     ),
     "/?renderer=webgl&launcher=1",
     "the launcher shows every card",

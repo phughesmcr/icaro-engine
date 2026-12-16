@@ -11,7 +11,7 @@
  * @module
  */
 
-import { ComParser } from "../../util/tokenize.ts";
+import { ComParser, scanComToken } from "../../util/tokenize.ts";
 import { conDPrintf, conPrintf, conWarning } from "../../console/print.ts";
 import { comModDirs } from "../../fs/game_files.ts";
 import {
@@ -1193,11 +1193,13 @@ export function pfStof(): void {
 
 /** @see Ironwail Quake/pr_cmds.c PF_stov */
 export function pfStov(): void {
-  const parser = new ComParser(prGlobalString(OFS_PARM0));
+  const text = prGlobalString(OFS_PARM0);
   const v = prGlobalVector(OFS_RETURN);
+  let pos = 0;
   for (let i = 0; i < 3; i++) {
-    parser.next();
-    v[i] = pfAtof(parser.token);
+    const scan = scanComToken(text, pos); // no token at the end: "", so 0
+    v[i] = pfAtof(scan.token);
+    pos = scan.nextPos === -1 ? text.length : scan.nextPos;
   }
 }
 
