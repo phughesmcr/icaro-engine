@@ -111,6 +111,34 @@ const CHECKPOINTS = [
     mins: [220, 800, 100],
     maxs: [500, 840, 160],
   },
+  // a bridge over lava that a trigger takes away, with a checkpoint on it
+  {
+    keys: { classname: "func_wall", targetname: "bridge" },
+    mins: [800, 500, 0],
+    maxs: [1000, 600, 100],
+  },
+  {
+    keys: { classname: "trigger_respawn" },
+    mins: [760, 460, 0],
+    maxs: [1020, 640, 20],
+  },
+  {
+    keys: { classname: "trigger_checkpoint" },
+    mins: [880, 530, 100],
+    maxs: [920, 570, 132],
+  },
+  brush("trigger_once", 900, 400, { killtarget: "bridge" }),
+  // a balcony, and a checkpoint with its middle past the edge
+  {
+    keys: { classname: "func_wall" },
+    mins: [100, 900, 0],
+    maxs: [200, 1000, 150],
+  },
+  {
+    keys: { classname: "trigger_checkpoint", message: "Balcony" },
+    mins: [160, 930, 150],
+    maxs: [300, 970, 182],
+  },
   // one whose target is in the lava
   brush("trigger_checkpoint", 700, 900, { target: "lava" }),
   {
@@ -255,7 +283,7 @@ Deno.test("base runs: a player who falls goes back to the last checkpoint they t
   assertAt(0, [400, 300, FLOOR], "at the checkpoint's target");
 
   for (const x of [300, 500]) {
-    visit(0, x, 500, x === 300 ? FLOOR : 100);
+    visit(0, x, 500, x === 300 ? FLOOR : 60);
     visit(0, 500, 100);
     seconds(0.5);
     assertAt(0, [x, 500, FLOOR], "on the floor, wherever the brush ends");
@@ -325,6 +353,23 @@ Deno.test("base runs: a checkpoint over a drop is where the first player in it s
     seconds(1);
     assertAt(0, [240, 820, on], "back on the platform");
   }
+
+  // reached in the air, with a floor a long way under the middle
+  const high = 150 + FLOOR;
+  visit(0, 180, 950, high + 20);
+  assertEqual(guests[0].heard.includes("Balcony"), false, "not on the way");
+  seconds(1);
+  assert(guests[0].heard.includes("Balcony"), "but on landing");
+  visit(0, 500, 100);
+  seconds(1);
+  assertAt(0, [180, 950, high], "on the balcony, not under it");
+
+  visit(0, 900, 550, on);
+  seconds(0.1);
+  visit(0, 900, 400);
+  visit(0, 500, 100);
+  seconds(3);
+  assertAt(0, START, "the bridge has gone");
 
   visit(0, 700, 900);
   visit(0, 500, 100);

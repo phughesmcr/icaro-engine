@@ -156,8 +156,9 @@ float(vector org) StandNear =
 Respawn: self goes back to their last checkpoint, or to a spawn point. The clock
 goes on, so a fall costs time, unless that spawn point is in a trigger_timer.
 Where a checkpoint is too crowded to stand near, whoever is on it is moved to a
-spawn point, as at a teleporter's destination, and their run goes on. One that
-is in a trigger_respawn, as a "target" can be, is no use to anybody.
+spawn point, as at a teleporter's destination, and their run goes on. A
+checkpoint with no floor, or in a trigger_respawn, is no use to anybody: its
+bridge may have been removed, or its "target" may be over a pit.
 */
 float respawning; // a trigger_respawn met on the way doesn't start again
 
@@ -171,10 +172,10 @@ void() Respawn =
 		PlacePlayer(self.checkpoint);
 		if (!StandNear(self.origin))
 		{
-			if (InHazard())
-				SpawnPlayer(SelectSpawnPoint());
-			else
+			if (HasInBox(STR_PLAYER, self.absmin, self.absmax) && !InHazard())
 				spawn_tdeath(self.origin, self);
+			else
+				SpawnPlayer(SelectSpawnPoint());
 		}
 	}
 	respawning = FALSE;
@@ -185,27 +186,21 @@ trigger_checkpoint: a player who touches it comes back here when they next fall
 (trigger_respawn) or use kill: at the entity its "target" names, such as an
 info_teleport_destination, else on the floor under the middle of the brush,
 looking along its "angle". Where the middle is over a drop, it is where the
-first player to stand in it stood.
+first player to stand in it stood. Nothing that moves is a floor to come back to.
 */
 
-// is other standing on something that stays where it is?
-float() StandsFirm =
+float(entity ground) Moves =
 {
-	local string ground;
-
-	if (!(other.flags & FL_ONGROUND))
-		return FALSE;
-	ground = other.groundentity.classname;
-	return ground != "func_train" && ground != "func_plat"
-		&& ground != "func_door";
+	return ground.classname == "func_train" || ground.classname == "func_plat"
+		|| ground.classname == "func_door";
 };
 
-// makes self.enemy, unless other is in the air over nowhere to come back to
+// makes self.enemy, unless other is where there is nowhere to come back to
 void() MakeMark =
 {
 	local entity mark, spot;
 	local vector org, facing, top;
-	local float drop, firm;
+	local float firm;
 
 	facing = self.mangle;
 	spot = world;
@@ -228,16 +223,13 @@ void() MakeMark =
 	else
 	{
 		// down from other's height, wherever the brush itself ends
-		firm = StandsFirm();
-		drop = 512;
-		if (firm)
-			drop = 64;
+		firm = other.flags & FL_ONGROUND && !Moves(other.groundentity);
 		org = (self.absmin + self.absmax) * 0.5;
 		org_z = other.origin_z;
-		traceline(org, org - '0 0 1' * drop, TRUE, self);
+		traceline(org, org - '0 0 64', TRUE, self);
 		top = org + VEC_HULL_MAX;
 		org_z = trace_endpos_z - VEC_HULL_MIN_z + 1;
-		if (trace_startsolid || trace_fraction == 1
+		if (trace_startsolid || trace_fraction == 1 || Moves(trace_ent)
 			|| HasInBox("trigger_respawn", org + VEC_HULL_MIN, top))
 		{
 			if (!firm)

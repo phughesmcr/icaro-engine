@@ -95,8 +95,11 @@ for one player or a room of them, and needs no QuakeC.
   side, clear of any `trigger_respawn`. Where there isn't room, the one standing there
   is sent to a spawn point, with their clock and their checkpoint.
 - Players come back on the floor under the middle of the checkpoint. If that is a drop,
-  it is where the first player to stand in it stood. Don't put one checkpoint inside
-  another: a player in both keeps the first they touched.
+  it is where the first player to stand in it stood; until then, jumping through it
+  doesn't count. On a door, lift or train, give it a `target` with a floor that stays:
+  if there is no floor to come back to, players go to the start.
+- Don't put one checkpoint inside another: a player in both keeps the first they
+  touched.
 - Several coins with the same `target` fire it when the last is taken: a door that
   opens once all are found. Removing the last one with a `killtarget` doesn't. With spawnflag 1 it is fired for each player who has them
   all.
