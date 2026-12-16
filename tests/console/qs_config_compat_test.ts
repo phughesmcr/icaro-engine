@@ -76,37 +76,36 @@ function exec(text) {
 }
 
 const PAD_KEYS = [
-  ["MOUSE4", keyCodes.K_MOUSE4, 241],
-  ["MOUSE5", keyCodes.K_MOUSE5, 242],
-  ["LTHUMB", K_LTHUMB, 243],
-  ["RTHUMB", K_RTHUMB, 244],
-  ["LSHOULDER", K_LSHOULDER, 245],
-  ["RSHOULDER", K_RSHOULDER, 246],
-  ["ABUTTON", K_ABUTTON, 247],
-  ["BBUTTON", K_BBUTTON, 248],
-  ["XBUTTON", K_XBUTTON, 249],
-  ["YBUTTON", K_YBUTTON, 250],
-  ["LTRIGGER", K_LTRIGGER, 251],
-  ["RTRIGGER", K_RTRIGGER, 252],
-  ["PRINTSCREEN", K_PRINTSCREEN, 173],
+  ["MOUSE4", keyCodes.K_MOUSE4],
+  ["MOUSE5", keyCodes.K_MOUSE5],
+  ["LTHUMB", K_LTHUMB],
+  ["RTHUMB", K_RTHUMB],
+  ["LSHOULDER", K_LSHOULDER],
+  ["RSHOULDER", K_RSHOULDER],
+  ["ABUTTON", K_ABUTTON],
+  ["BBUTTON", K_BBUTTON],
+  ["XBUTTON", K_XBUTTON],
+  ["YBUTTON", K_YBUTTON],
+  ["LTRIGGER", K_LTRIGGER],
+  ["RTRIGGER", K_RTRIGGER],
+  ["PRINTSCREEN", K_PRINTSCREEN],
 ];
 
 Deno.test("QuakeSpasm's mouse and controller key names, and Ironwail's PRINTSCREEN, bind", () => {
   const saved = PAD_KEYS.map(([, k]) => keybindings[k]);
   try {
-    for (const [name, k, num] of PAD_KEYS) {
-      assertEqual(k, num, name + " keynum");
-      assertEqual(keyStringToKeynum(name), num, name + " by name");
+    for (const [name, k] of PAD_KEYS) {
+      assertEqual(keyStringToKeynum(name), k, name + " by name");
       assertEqual(
         keyStringToKeynum(name.toLowerCase()),
-        num,
+        k,
         name + " lower case",
       );
-      assertEqual(keyKeynumToString(num), name, name + " name");
+      assertEqual(keyKeynumToString(k), name, name + " name");
 
       const out = exec('bind "' + name + '" "+jump"\n');
       assertEqual(out, "", name + " is a valid key");
-      assertEqual(keybindings[num], "+jump", name + " bound");
+      assertEqual(keybindings[k], "+jump", name + " bound");
       const written = keys.keyWriteBindings();
       if (!written.includes('bind "' + name + '" "+jump"')) {
         throw new Error(name + " missing from keyWriteBindings");

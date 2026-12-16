@@ -66,15 +66,6 @@ export function cvarVariableString(varName: string): string {
 }
 
 /**
- * Returns the most recently registered cvar whose name starts with `partial`,
- * or null if none matches (WinQuake `cvar.c` `Cvar_CompleteVariable`).
- * @see WinQuake/cvar.c Cvar_CompleteVariable
- */
-export function cvarCompleteVariable(partial: string): string | null {
-  return defaultConsole.cvars.completeVariable(partial);
-}
-
-/**
  * Ironwail: sets the function that lists a cvar's values for console tab
  * completion.
  * @see Ironwail Quake/cvar.c Cvar_SetCompletion

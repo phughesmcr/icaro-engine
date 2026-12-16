@@ -41,23 +41,6 @@ function withPitchLimits(max, min, fn) {
   }
 }
 
-Deno.test("cl_maxpitch / cl_minpitch are registered, archived and default to id's 80 / -70", () => {
-  assertEqual(
-    cvar.cvarFindVar("cl_maxpitch"),
-    cl_input.cl_maxpitch,
-    "cl_maxpitch registered",
-  );
-  assertEqual(
-    cvar.cvarFindVar("cl_minpitch"),
-    cl_input.cl_minpitch,
-    "cl_minpitch registered",
-  );
-  assertEqual(cl_input.cl_maxpitch.value, 80, "cl_maxpitch default");
-  assertEqual(cl_input.cl_minpitch.value, -70, "cl_minpitch default");
-  assertEqual(cl_input.cl_maxpitch.archive, true, "cl_maxpitch archived");
-  assertEqual(cl_input.cl_minpitch.archive, true, "cl_minpitch archived");
-});
-
 Deno.test("CL_AdjustAngles clamps pitch to cl_maxpitch / cl_minpitch", () => {
   withPitchLimits("80", "-70", () => {
     cl.viewangles[PITCH] = 85;

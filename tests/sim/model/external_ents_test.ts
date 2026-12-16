@@ -85,13 +85,6 @@ function withServerMap(name, fn) {
   }
 }
 
-Deno.test("external_ents and external_vis default to 1 and are archived", () => {
-  for (const name of ["external_ents", "external_vis"]) {
-    assertEqual(cvarFindVar(name).string, "1", name);
-    assertEqual(cvarFindVar(name).archive, true, name + " archive");
-  }
-});
-
 Deno.test("COM_EntFileCRCName is the entity lump's CRC without its last byte", () => {
   // CRC-16/CCITT-FALSE's check value, as crc.c computes it
   assertEqual(

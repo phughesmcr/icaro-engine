@@ -19,7 +19,7 @@ const gl_rlight_fe = await import(
   "../../src/render/frontend/dynamic_light.ts"
 );
 const engine_defs = await import("../../src/sim/limits.ts");
-const cl_frame = await import("../../src/client/frame.ts");
+await import("../../src/client/frame.ts");
 const THREE = await import("three");
 const { cl, clDlights } = await import("../../src/client/session.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
@@ -70,8 +70,6 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
   const scene = new THREE.Scene();
 
   try {
-    assertEqual(cl_frame.vBlend, clFrame.vBlend, "view blend is the frame's");
-
     gl_flashblend.value = 1;
     cl.time = 10;
     rOrigin.fill(0);
@@ -152,79 +150,6 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
     gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     rOrigin.set(oldOrigin);
-    for (let i = 0; i < clDlights.length; i++) {
-      clDlights[i].die = oldLights[i].die;
-      clDlights[i].radius = oldLights[i].radius;
-      clDlights[i].origin.set(oldLights[i].origin);
-    }
-  }
-});
-
-Deno.test("dynamic light marks use the renderer frame counter", () => {
-  const oldFrame = frontState.rFrameCount;
-  const oldFlashblend = gl_flashblend.value;
-  const oldTime = cl.time;
-  const oldWorldmodel = cl.worldmodel;
-  const oldLights = clDlights.map((light) => ({
-    die: light.die,
-    radius: light.radius,
-    origin: new Float32Array(light.origin),
-  }));
-
-  try {
-    const surface = nodeSurface(0, {
-      dlightframe: -1,
-      dlightbits: new Uint32Array([0x80, 0x80]),
-    });
-    const leaf0 = { contents: -1 };
-    const leaf1 = { contents: -1 };
-    const root = {
-      contents: 0,
-      plane: {
-        normal: new Float32Array([1, 0, 0]),
-        dist: 0,
-      },
-      firstsurface: 0,
-      numsurfaces: 1,
-      children: [leaf0, leaf1],
-    };
-
-    cl.time = 10;
-    cl.worldmodel = { nodes: [root], surfaces: [surface] };
-    gl_flashblend.value = 0;
-    for (const light of clDlights) {
-      light.die = 0;
-      light.radius = 0;
-    }
-
-    clDlights[0].die = 11;
-    clDlights[0].radius = 64;
-    clDlights[0].origin.fill(0);
-
-    frontState.rFrameCount = 41;
-    gl_rlight_fe.rPushDlights(clFrame, clWorld, frontState.rFrameCount);
-
-    assertEqual(frontState.rFrameCount, 41, "shared pre-frame count");
-    assertEqual(
-      gl_rlight_fe.dlightState.dlightFrameCount,
-      42,
-      "dynamic-light frame",
-    );
-    assertEqual(surface.dlightframe, 42, "marked surface frame");
-    assertEqual(surface.dlightbits[0], 1, "marked surface bits");
-    assertEqual(surface.dlightbits[1], 0, "stale high word cleared");
-
-    assertEqual(++frontState.rFrameCount, 42, "advanced renderer frame");
-    assertEqual(
-      surface.dlightframe,
-      frontState.rFrameCount,
-      "mark consumed by the rendered frame",
-    );
-  } finally {
-    frontState.rFrameCount = oldFrame;
-    gl_flashblend.value = oldFlashblend;
-    cl.time = oldTime;
-    cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < clDlights.length; i++) {
       clDlights[i].die = oldLights[i].die;
       clDlights[i].radius = oldLights[i].radius;

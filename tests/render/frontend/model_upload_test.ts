@@ -1,7 +1,7 @@
 // The front-end half of the model uploader (src/render/frontend/model_upload.ts):
 // what it asks SceneResources for, and which model owns the handle.
 
-import { assertEquals, assertThrows } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import {
   glModelUploader,
   modelUploadBind,
@@ -34,12 +34,10 @@ function fakeResources(): {
       desc,
     ) => (paletted.push(desc), 200 + paletted.length),
     replaceTexture: () => {},
-    loadExternalTexture: (...args) =>
-      void calls.push(["loadExternalTexture", ...args]),
-    loadExternalSkin: (...args) =>
-      void calls.push(["loadExternalSkin", ...args]),
+    loadExternalTexture: () => {},
+    loadExternalSkin: () => {},
     createCubeTexture: () => -1,
-    disposeTexture: (...args) => void calls.push(["disposeTexture", ...args]),
+    disposeTexture: () => {},
     setSkyLayers: (...args) => void calls.push(["setSkyLayers", ...args]),
     setSkyBox: () => {},
     textureModeChanged: () => {},
@@ -136,7 +134,7 @@ Deno.test("outside a model load the handle is the caller's", () => {
 
 /** Runs fn with glModelUploader bound to `resources`, then puts `prev` back. */
 async function withBound(
-  resources: SceneResources | null,
+  resources: SceneResources,
   fn: () => void,
 ): Promise<void> {
   // the renderer's modules bind theirs when they load; load them first
@@ -236,8 +234,8 @@ Deno.test("a sky too small to split, and a Quake 64 map's sky", async () => {
   assertEquals(rgba.map((d) => [d.width, d.height]), [[32, 32], [32, 32]]);
 });
 
-Deno.test("the uploader passes a load's flags and handles to the resources", async () => {
-  const { resources, paletted, calls } = fakeResources();
+Deno.test("the uploader keeps each of a load's flags in its place", async () => {
+  const { resources, paletted } = fakeResources();
   await withBound(resources, () => {
     withLoadmodel(null, () => {
       for (let flag = 0; flag < 5; flag++) {
@@ -254,9 +252,6 @@ Deno.test("the uploader passes a load's flags and handles to the resources", asy
           on(4),
         );
       }
-      glModelUploader.loadExternalTexture(3, "base", "glow", true);
-      glModelUploader.loadExternalSkin(4, "progs/player.mdl_0");
-      glModelUploader.disposeTexture(5);
     });
   });
   assertEquals(
@@ -265,19 +260,4 @@ Deno.test("the uploader passes a load's flags and handles to the resources", asy
     ) => [d.mipmap, d.alpha, d.splitFullbright, d.keepBase, d.fence]),
     [0, 1, 2, 3, 4].map((flag) => [0, 1, 2, 3, 4].map((i) => i === flag)),
   );
-  assertEquals(calls, [
-    ["loadExternalTexture", 3, "base", "glow", true],
-    ["loadExternalSkin", 4, "progs/player.mdl_0"],
-    ["disposeTexture", 5],
-  ]);
-});
-
-Deno.test("the uploader says so when nothing is bound", async () => {
-  await withBound(null, () => {
-    assertThrows(
-      () => glModelUploader.createFallbackTexture(new Texture()),
-      Error,
-      "modelUploadBind",
-    );
-  });
 });

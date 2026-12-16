@@ -326,18 +326,6 @@ type AliasMesh = QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>;
 // via TSL AliasMaterial (zero per-entity CPU vertex color loop or VBO upload).
 
 /**
- * A vertex's light level as glColor3f takes it: display-space, clamped to
- * [0, 1]. AliasMaterial multiplies it into the skin on encoded values.
- * gl_overbright_models doubles the clamped level, as Ironwail's alias vertex
- * shader does (clamp, then ldexp by 1).
- */
-export function glAliasLight(l: number, overbright = false): number {
-  if (!(l > 0)) return 0;
-  const c = l >= 1 ? 1 : l;
-  return overbright === true ? 2 * c : c;
-}
-
-/**
  * Row `row` of the instance table, which the front-end wrote
  * (render/frontend/instances.ts: the mesh, the lerp, the transform, the
  * scale, the skins, the bones and the flags; alias_light.ts: the light).
