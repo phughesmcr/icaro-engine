@@ -21,6 +21,9 @@ const model_mod = await import("../../../src/sim/model/load.ts");
 const server = await import("../../../src/server/state.ts");
 const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
+const { localServer, setLocalServerLink } = await import(
+  "../../../src/host/local_server.ts"
+);
 
 Deno.test("map with no argument prints usage instead of starting a server (Ironwail)", () => {
   const oldState = client.cls.state;
@@ -82,6 +85,45 @@ Deno.test("map and load on a client without its server Worker say there is no lo
   } finally {
     cvar.cvarSet("deathmatch", "0");
     gameClientState.client = oldClient;
+    client.cls.state = oldState;
+  }
+});
+
+Deno.test("a new map takes the last room from the address, and leaves its own room there", async () => {
+  const old = { location: globalThis.location, history: globalThis.history };
+  const oldState = client.cls.state;
+  const location = {
+    origin: "https://example.test",
+    pathname: "/",
+    search: "?room=AAAA2222",
+  };
+  let spawned = null;
+  try {
+    await TD_MountBase();
+    client.cls.state = client_host.ca_disconnected;
+    globalThis.location = location;
+    globalThis.window = globalThis;
+    globalThis.history = {
+      replaceState: (_state, _title, url) =>
+        location.search = new URL(url).search,
+    };
+    setLocalServerLink(localServer(), {
+      spawn: (_text, _map, _save, done) => spawned = done,
+    });
+    output(() => cmd.cmdExecuteString("map start", cmd_state.srcCommand));
+    assertEqual(location.search.includes("room="), false, "the last room");
+
+    // The lobby answers before the page's next frame runs connect local
+    spawned(true);
+    location.search = "?room=BBBB3333";
+    const said = output(() => cmd.cbufExecute());
+    assertEqual(said.includes("Connecting to local"), true, "it connects");
+    assertEqual(location.search, "?room=BBBB3333", "this game's room");
+  } finally {
+    setLocalServerLink(null, null);
+    delete globalThis.window;
+    globalThis.location = old.location;
+    globalThis.history = old.history;
     client.cls.state = oldState;
   }
 });

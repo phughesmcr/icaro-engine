@@ -88,6 +88,7 @@ export function hostMapF(ctx: CmdExecutionContext) {
         cbufAddText("map " + name + "\n");
       } else {
         conPrintf("Couldn't find map: %s\n", name);
+        scrEndLoadingPlaque(); // a menu began it
       }
     });
     return;

@@ -465,14 +465,6 @@ export async function clEstablishConnection(
   clConnecting = true;
   netSetQuietConnect(quiet);
 
-  // Clear room from browser URL when connecting to single player (local)
-  if (
-    host === "local" && typeof window !== "undefined" &&
-    window.location.search.includes("room=")
-  ) {
-    history.replaceState(null, "", sysPageURL(null));
-  }
-
   let connectedSock: NetSocket | null = null;
 
   // Web-only: WinQuake prints nothing here. Every connect passes through, so
