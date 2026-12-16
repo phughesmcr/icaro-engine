@@ -76,8 +76,8 @@ over a WebSocket. Players don't need it to play with friends.
 3. Add the server to `apps/web/src/official_servers.ts`, with its name, its address and the
    game data it runs, then build and deploy the page. The list is empty in this repository.
 
-- Join Game lists the official servers above the players' rooms, also when the lobby can't
-  be reached. The menu doesn't show who is playing on them, or whether they are up.
+- Join Game lists the official servers in white above the players' rooms, also when the
+  lobby can't be reached. The menu doesn't show who is playing on them, or whether they are up.
 - Joining one puts its link in the address bar, such as
   `https://quake.example.com/?base=librequake&connect=wss://play.example.com`. The server
   doesn't tell a player which game data it runs, so the link names it: `?base=`, and

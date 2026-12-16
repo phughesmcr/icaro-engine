@@ -295,8 +295,7 @@ function mLanConfigDraw() {
     for (let i = 0; i < maxVisible && (startIdx + i) < length; i++) {
       const y = 52 + i * 12;
       if (startIdx + i < servers.length) {
-        mPrint(basex, y, servers[startIdx + i].name);
-        mPrintWhite(basex + 180, y, "Official");
+        mPrintWhite(basex, y, servers[startIdx + i].name);
         continue;
       }
       const room = slistRooms[startIdx + i - servers.length];
