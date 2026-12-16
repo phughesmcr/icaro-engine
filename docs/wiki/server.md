@@ -8,7 +8,8 @@ Quake always runs as a client and a server, even alone; in single player both
 are in one program and pass messages in memory. Once a drawn frame, or twenty
 times a second on a dedicated server (`sys_ticrate` 0.05), the server moves every
 entity, calls the QuakeC code that is due, and sends each client what it can see.
-Players move by `sv_user.c`, once a server frame from their last command.
+Players move once a server frame, from their last command: `sv_user.c` turns it into
+a speed, and `SV_WalkMove` in `sv_phys.c` does the move.
 QuakeWorld replaced that with `pmove.c`, movement code that both sides run, and
 runs every command a player sends for exactly the time it covers; without that,
 prediction can't be right.
@@ -41,7 +42,7 @@ for single player and for rooms hosted in a browser; in Deno, for the
 
 ## The server in a Worker
 
-Since 10 December 2026 a page always runs its server in a Worker, so a slow
+A page always runs its server in a Worker, so a slow
 server frame doesn't hold up drawing, and a room that a player hosts runs on when
 their page is busy. It costs about one frame of latency and 70 MB of memory
 ([perf](perf.md)). If the Worker can't start, single player and hosting are
@@ -85,7 +86,7 @@ Known limits of prediction:
 | Feature | From | Status | Notes |
 | --- | --- | --- | --- |
 | The server in a Worker | Icaro | done | |
-| Players moved by QuakeWorld's `pmove` | QW, QSS | partial | for the players listed above |
+| Players moved by QuakeWorld's `pmove` | QW, QSS | partial | players who walk in the standard hull; the exceptions are above |
 | A mod's own player physics | QSS, FTE | done | flies with a fixed friction of 4, and one hull for any box |
 | `PlayerPostThink` once for each message from a client, after its moves | QW | done | |
 | `sv_waterfriction` (1.333) | QW | done | apart from `sv_friction`, which no longer changes swimming. QuakeWorld's 4 would be three times NetQuake's |
@@ -165,10 +166,14 @@ walked along it. The comments in `src/sim/pmove/pmove.ts` have the cases.
 
 Other differences:
 
-- A door or lift rotates only if the progs asked `checkextension` about it, as in
-  Quakespasm-Spiked. id never rotates one.
-- A QuakeC mistake with a movetype or a `SOLID_BSP` entity doesn't end a room,
-  where id calls `Sys_Error`.
+- A door or lift rotates only if the progs asked `checkextension` about
+  `DP_SV_ROTATINGBMODEL`, as in Quakespasm-Spiked. Asking is enough: Icaro's answer
+  is no, because a rotated door still collides as if it weren't. id never rotates
+  one, and FTEQW rotates any, except under the rerelease's progs.
+- A QuakeC mistake that id answers with `Sys_Error` doesn't end a room: a `SOLID_BSP`
+  entity clips by its brush model whatever its movetype, or as its box if it has no
+  brush model, and one with an unknown movetype sits the frame
+  out.
 - Walking out of water tests the walker's own jump time, as Quakespasm-Spiked
   does; id tests the last client that ran.
 - A pusher gets its own `solid` back after a move; id sets `SOLID_BSP`.
