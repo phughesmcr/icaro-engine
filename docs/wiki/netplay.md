@@ -134,9 +134,12 @@ server can't make the client connect anywhere.
 
 ## Open issues
 
-- The full [netplay baseline](../netplay-baseline-2026-12.md) hasn't been run
-  since the WebTransport server and the TypeScript game API were removed on 16
-  December 2026, nor has the check of mods and maps ([games](games.md)).
+- The main part of the [netplay baseline](../netplay-baseline-2026-12.md) was run
+  again on 16 December 2026 at commit ef1fd14, 146 runs on `lqdm7`, and passed:
+  95% of prediction errors are under 0.2 units (about 5 before), and every impulse
+  and tapped jump arrives (29% and 25% before). A player uploads about 6 KB/s, up
+  from 2, because moves are repeated. The runs on lifts and on `lqdm2`, and those
+  of the server's tick, haven't all been repeated.
 
 Connecting:
 

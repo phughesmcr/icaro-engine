@@ -2,7 +2,7 @@
 /**
  * The physents a pmove step moves against, from a world's solid edicts: one
  * build for the server's steps and #347, and for CSQC's #347 on the client's
- * own world (docs/design/stage-5-pmove-protocol.md).
+ * own world.
  */
 
 import type { Edict } from "../../vm/progs.ts";

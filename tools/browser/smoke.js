@@ -256,8 +256,7 @@ async function playBase(page, problems, renderer) {
 /**
  * "Continue your last game?" (host/commands/save_page.ts), for an earlier visit's autosave:
  * no. A page whose server ran in a Worker may have left none: its autosave on
- * pagehide doesn't finish (docs/design/server-worker.md, Save and load), and
- * a key with no question would go to the console.
+ * pagehide doesn't finish, and a key with no question would go to the console.
  */
 async function declineContinue(page) {
   // the accessibility mirror's alert region holds a y/n question's text
@@ -283,7 +282,7 @@ async function checkServerWorker(page, problems) {
 }
 
 /**
- * The base again (docs/design/server-worker.md): the page's client plays a map
+ * The base again: the page's client plays a map
  * the server Worker runs, and saves in it. The
  * offline reload after it then also needs the Worker's script precached.
  */

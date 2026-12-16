@@ -129,7 +129,7 @@ const listenerOrigin = new Float32Array(3);
 const listenerRight = new Float32Array(3);
 
 /**
- * The client's SoundListener (docs/design/engine-interfaces.md 2.4): the view
+ * The client's SoundListener: the view
  * entity, the world for ambient sounds and hostFrametime. Null until bound.
  */
 let listener: SoundListener | null = null;

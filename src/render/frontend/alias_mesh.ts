@@ -1,6 +1,6 @@
 // Origin: WinQuake/gl_mesh.c; QuakeSpasm Quake/r_alias.c
-// GL_MakeAliasModelDisplayLists and BuildTris in the core front-end
-// (docs/design/stage-6-contracts.md, AliasMeshDesc): an .mdl's strips and
+// GL_MakeAliasModelDisplayLists and BuildTris in the core front-end:
+// an .mdl's strips and
 // fans, its poses' vertexes in their order, and the streams the backend makes
 // the model's mesh from (SceneResources.createAliasMesh). Moved from
 // render/mesh.ts.
@@ -293,8 +293,8 @@ function buildTris(): void {
  * poses' packed vertexes and the sphere that holds them. Returns the mesh
  * handle, which it also sets on the header.
  *
- * Deviation from the contract (docs/design/stage-6-contracts.md,
- * AliasMeshDesc): an .mdl's poses go to the backend as the packed bytes the
+ * Deviation from the contract:
+ * an .mdl's poses go to the backend as the packed bytes the
  * header keeps, not as float positions and normals, and the backend decodes a
  * pose the first time it is drawn. Every pose of lq_e1m1's models as floats
  * is about 26 MB, of which a second of play draws under 2%.

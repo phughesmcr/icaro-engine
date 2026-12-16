@@ -1,7 +1,7 @@
 // Origin: Quakespasm-Spiked Quake/sv_user.c; Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/server/pr_cmds.c; FTEQW engine/server/sv_user.c
 /**
- * The player physics a server progs brings (docs/design/stage-5-pmove-protocol.md
- * SV_RunClientCommand): the SSQC input_* globals, the SV_PlayerPhysics and
+ * The player physics a server progs brings:
+ * the SSQC input_* globals, the SV_PlayerPhysics and
  * SV_RunClientCommand entry points, and runstandardplayerphysics (#347),
  * the engine's pmove for any edict.
  */

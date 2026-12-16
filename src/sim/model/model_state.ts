@@ -31,7 +31,7 @@ export interface ModelState {
    */
   modNumKnown: number;
   /**
-   * Web-only: renderer `ModelUploader` (`docs/design/engine-interfaces.md` 2.2),
+   * Web-only: renderer `ModelUploader`,
    * registered by `Renderer.init` through `modRegisterUploader`. Dedicated
    * servers, the headless host, and renderer-free tests leave it `null` so
    * model loading builds pure CPU data without pulling `three` or `gl_*`.

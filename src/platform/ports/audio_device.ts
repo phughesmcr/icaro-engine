@@ -1,5 +1,5 @@
 /**
- * The sound output port (docs/design/stage-6-contracts.md, Audio). The mixer
+ * The sound output port. The mixer
  * (src/audio/) picks channels and works out each ear's gain from the
  * SoundListener; the device plays what it is told and never sees the listener.
  * The browser's device is WebAudio (platform/browser/audio/web_audio_device.ts).

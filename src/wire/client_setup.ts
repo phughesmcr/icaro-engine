@@ -145,8 +145,8 @@ export interface ClientPlatform {
  * Binds the client to the renderer, sound and the game's client half, and
  * returns the ClientHost (client_port.ts) the entry point passes to hostInit.
  * `platform` carries the browser-only modules supplied by apps/web/src/main.ts (or defaults
- * to no-ops when omitted). `platform.renderer` is the Renderer port
- * (docs/design/engine-interfaces.md 2.5), or null for a host that draws nothing
+ * to no-ops when omitted). `platform.renderer` is the Renderer port,
+ * or null for a host that draws nothing
  * (the headless host, decision 4). `platform.game` is the game's client half
  * (a ClientGame, game_module.ts): its createClient makes the GameClient the
  * engine calls for menus and the HUD, and protocol.tempEntities parses the

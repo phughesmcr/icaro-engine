@@ -1,8 +1,8 @@
 // Origin: Icaro
 /**
  * The server this tab runs, as the client, the menus and the page see it: a
- * single-player game or a room this browser hosts
- * (docs/design/server-worker.md). In C they read sv and svs, which only works
+ * single-player game or a room this browser hosts.
+ * In C they read sv and svs, which only works
  * while the server runs on the client's own thread. Code that asks "is there
  * a local server, and what is it running" reads localServer(); code that acts
  * on the server itself, or needs it inside this hostFrame (no lerp, the
@@ -100,8 +100,8 @@ export function setLocalServer(view: LocalServer | null): void {
 }
 
 /**
- * The page's way to a server that runs in a Worker
- * (docs/design/server-worker.md): the server half of the commands the page
+ * The page's way to a server that runs in a Worker:
+ * the server half of the commands the page
  * can't run itself, since its sv is never active. Null on a host whose server
  * runs in its own thread.
  */

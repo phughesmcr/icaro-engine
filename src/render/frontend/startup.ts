@@ -103,7 +103,7 @@ export function timeRefresh(
     rRefdef.viewangles[1] = i / 128.0 * 360.0;
     viewRecordRefdef(view, rRefdef);
     // the passes don't set rOrigin and the view leaf; viewBegin
-    // does (docs/design/engine-interfaces.md 2.3). The vSetContentsColor and
+    // does. The vSetContentsColor and
     // vCalcBlend calls stay out: their inputs don't change in the loop (4.5).
     viewBegin(frontState, rRefdef.vieworg, world);
     viewPassesDraw(scene, frontState, frame, world, debugServer);
@@ -156,7 +156,7 @@ export function frontInit(): void {
   cvarRegisterVariable(gl_max_size); // C's Draw_Init (gl_draw.c)
   // johnfitz -- lerping; QS registers r_lerpmodels and r_lerpmove here too,
   // but clInit registers them: the client's relink reads them, and a host
-  // with no renderer (headless) still runs it (docs/design/engine-interfaces.md 2.5)
+  // with no renderer (headless) still runs it
   cvarRegisterVariable(r_nolerp_list);
   cvarRegisterVariable(r_noshadow_list);
   cvarRegisterVariable(vid_quality);

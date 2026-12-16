@@ -1,5 +1,5 @@
 // Origin: Icaro
-// The scene port (docs/design/stage-6-contracts.md, Rendering): what the
+// The scene port: what the
 // three.js backend draws, as numbers, typed arrays and records, with no Quake
 // structs. The backend implements Scene and allocates its tables; the
 // front-end and fx/ write them. Types, and the instance kinds and flags. Each stage 6 renderer PR adds its

@@ -26,7 +26,7 @@ const bob = {
   step: 0.005,
 };
 const pitch = {
-  label: "Look down limit",
+  label: "Look up limit",
   cvar: "cl_minpitch",
   min: -90,
   max: -45,

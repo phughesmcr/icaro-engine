@@ -1097,7 +1097,6 @@ export function vRenderScene(drawviewmodel: boolean, target = false): void {
   if (clState.clRenderer === null) return;
 
   // The renderer reads these from the frame, not from client state
-  // (docs/design/engine-interfaces.md 2.1)
   clFrame.drawviewmodel = drawviewmodel;
   clFrame.v_gamma = v_gamma.value;
   clFrame.v_contrast = v_contrast.value;
@@ -1107,7 +1106,7 @@ export function vRenderScene(drawviewmodel: boolean, target = false): void {
   // and vCalcBlend; through the port the renderer returns the leaf's
   // contents and the client runs them. 0 means the view will return
   // early (r_norefresh, no world), which left the blend alone before too.
-  // Deviation (engine-interfaces 4.5): the two calls now run before
+  // Deviation: the two calls now run before
   // rAnimateLight and the rFrameCount increment, not after.
   const contents = clState.clRenderer.beginView(rRefdef.vieworg);
   // a view into a render target leaves the screen's tint alone

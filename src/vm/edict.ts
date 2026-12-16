@@ -1017,7 +1017,6 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   // the player physics a progs replaces or skips pmove with
   // (server/qc_overrides.ts; SV_PlayerPhysics not at pr_no_playerphysics 1),
   // and id1's .pausetime, which a pmove step can't hold still
-  // (docs/design/stage-5-pmove-protocol.md)
   // @see Quakespasm-Spiked Quake/progs.h QCEXTFUNCS_GAME SV_RunClientCommand
   // @see FTEQW engine/server/pr_cmds.c SV_PlayerPhysics
   prExtfuncs.SV_PlayerPhysics = pr_no_playerphysics.value !== 0 ?

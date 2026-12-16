@@ -1,6 +1,6 @@
 // Origin: WinQuake/gl_rmain.c; Ironwail Quake/gl_rmain.c
-// The head of a view (docs/design/stage-6-contracts.md, Passes and multiple
-// views): R_SetupFrame in two halves. viewBegin finds the eye and the view
+// The head of a view:
+// R_SetupFrame in two halves. viewBegin finds the eye and the view
 // leaf, which the client needs before it draws; viewSetup, before each pass,
 // sets what the world walk, the entities and the backend read for that pass's
 // camera. Core: nothing here imports three.
@@ -58,7 +58,7 @@ export function viewRefused(
 }
 
 /**
- * Renderer.beginView (docs/design/engine-interfaces.md 2.3): the head of C's
+ * Renderer.beginView: the head of C's
  * R_SetupFrame that the client needs back before it draws. Returns 0 when
  * the view would draw nothing (viewRefused), so vRenderView skips
  * vSetContentsColor and vCalcBlend as R_SetupFrame did. Otherwise sets rOrigin

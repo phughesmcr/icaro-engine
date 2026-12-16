@@ -89,8 +89,7 @@ export const r_fullbright: CvarDesc = {
 // (view_setup.ts viewSetup). Quake Info Pool's bug list #143 asks for the
 // warp by default. Deviation: QuakeSpasm's 1 is the FOV wobble, which is 2
 // here. Registered by the client, not the renderer, so a host with no
-// renderer still accepts cfgs that set it
-// (docs/design/engine-interfaces.md 4.5).
+// renderer still accepts cfgs that set it.
 export const r_waterwarp: CvarDesc = {
   name: "r_waterwarp",
   string: "1",

@@ -1,6 +1,5 @@
 // Origin: Icaro
-// The installed client half of the game module
-// (docs/design/engine-interfaces.md 2.7). The
+// The installed client half of the game module. The
 // engine client (cl_*, client.ts, view.ts, the engine half of gl_screen.c in ui/screen/) and
 // core's keys.ts and console.ts call game code only through the GameClient and
 // the temp-entity table held here; their types are game_module.ts's.

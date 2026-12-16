@@ -109,6 +109,9 @@ Known limits of prediction:
 
 ## Open issues
 
+- When the page rejects a save that the server's Worker wrote, the Worker isn't
+  told (`invalidateSave` in `src/host/page_server.ts` does nothing), so it stays
+  the save that `sv_autoload` picks.
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and the
   version 6 test uses a file written by hand, not by the rerelease. (unchecked)
 - Saves in a browser's storage haven't been tried. (unchecked)
@@ -188,9 +191,3 @@ Other differences:
 
 Kept from the references: collision ignores an entity's `.scale`, and a map whose
 collision tree loops back on itself hangs the server.
-
-## Design notes
-
-[server-worker](../design/server-worker.md);
-[stage-5-pmove-protocol](../design/stage-5-pmove-protocol.md), why movement works
-as it does.

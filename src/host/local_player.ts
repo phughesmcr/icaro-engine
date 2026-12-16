@@ -1,7 +1,7 @@
 // Origin: Icaro
 /**
  * The player at this machine, as the server and the host's save code see
- * them (docs/design/server-worker.md). In C a listen server reads the
+ * them. In C a listen server reads the
  * client's key_dest, cl and cls directly, which only works while client and
  * server share a thread. Server code reads localClient() instead.
  *

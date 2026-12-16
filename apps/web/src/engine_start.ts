@@ -31,10 +31,7 @@ import { gameClientState } from "../../../src/host/game_client.ts";
 import type { ClientPic } from "../../../src/game-api/game_module.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { hostGuardCreate } from "./host_guard.ts";
-import {
-  cvarRegisterVariable,
-  cvarSetTransient,
-} from "../../../src/console/cvar.ts";
+import { cvarSetTransient } from "../../../src/console/cvar.ts";
 import { conPrintf } from "../../../src/console/console.ts";
 import {
   COM_ENGINE_PAK_URL,
@@ -49,7 +46,6 @@ import {
 } from "../../../src/fs/game_files.ts";
 import { pakDropPrefetched } from "../../../src/platform/pak_prefetch.ts";
 import {
-  host_serverworker,
   type ServerWorker,
   serverWorkerStart,
 } from "../../../src/host/server_worker_link.ts";
@@ -403,9 +399,7 @@ export async function engineStart(
   const musicDirs = [...gameDirs, id1dir];
   cdAudioSetTrackURLProvider((track) => cdAudioTrackURLs(track, musicDirs));
 
-  // The local server runs in a Worker that mounts what this page did
-  // (docs/design/server-worker.md).
-  cvarRegisterVariable(host_serverworker);
+  // The local server runs in a Worker that mounts what this page did.
   const mounts: SWMount[] = [
     { kind: "engine", url: COM_ENGINE_PAK_URL },
     { kind: "sequence", url: id1dir + "/pak0.pak" },

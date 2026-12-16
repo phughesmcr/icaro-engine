@@ -4,7 +4,7 @@
 // a model loaded after it does (brush_models.ts), and what each view writes of
 // them into Scene.tables.materials: the frame a cycle shows and its alternate
 // (`+a`, for an entity frame that isn't 0), as texture handles, and a liquid's
-// opacity (docs/design/stage-6-contracts.md, Tables written each view).
+// opacity.
 
 import {
   type MaterialFrames,

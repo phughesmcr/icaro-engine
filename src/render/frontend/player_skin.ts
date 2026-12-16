@@ -1,6 +1,6 @@
 // Origin: WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_rmisc.c; FTEQW engine/gl/gl_alias.c
 // R_TranslatePlayerSkin, and a CSQC program's coloured skins, in the core
-// front-end (docs/design/stage-6-contracts.md, "Player and custom skins"):
+// front-end:
 // the skin's pixels are rebuilt in a player's colours here and written to a
 // texture handle through SceneResources, which the instance fill puts in the
 // alias row's `skin` column (instances.ts). The backend draws the handle's
