@@ -41,18 +41,24 @@ const MIDDLE = (SIDE - 1) / 2;
 function Skin() {
   const skin = new Image(SIDE + EDGE, SIDE, GOLD + 5);
   // eight rays: from the sun's edge to a point
-  const rays = RIM_OF_RAYS.map(([y, z]) => [
-    [MIDDLE + y * 12, MIDDLE - z * 12],
-    [MIDDLE + y * 6 - z * 2.5, MIDDLE - z * 6 - y * 2.5],
-    [MIDDLE + y * 6 + z * 2.5, MIDDLE - z * 6 + y * 2.5],
+  const rays = RAYS.map(([y, z]) => [
+    MIDDLE + y * 13,
+    MIDDLE - z * 13,
+    MIDDLE + y * 6 - z * 3,
+    MIDDLE - z * 6 - y * 3,
+    MIDDLE + y * 6 + z * 3,
+    MIDDLE - z * 6 + y * 3,
   ]);
   for (let y = 0; y < SIDE; y++) {
     for (let x = 0; x < SIDE; x++) {
-      let c = GOLD + 6; // the raised rim's shade
-      if (inCircle(x, y, MIDDLE, MIDDLE, 13)) c = GOLD + 4;
-      if (rays.some((ray) => inPolygon(x, y, ray))) c = GOLD + 1;
-      if (inCircle(x, y, MIDDLE, MIDDLE, 6.5)) c = GOLD + 2;
-      if (inCircle(x, y, MIDDLE - 0.5, MIDDLE - 0.5, 5.5)) c = GOLD;
+      // the engine blends what has the corner's colour into what is beside it
+      // (modFloodFillSkin), so no part of the coin has it
+      let c = GOLD + 7;
+      if (inCircle(x, y, MIDDLE, MIDDLE, 16.5)) c = GOLD + 1; // the raised rim
+      if (inCircle(x, y, MIDDLE, MIDDLE, 13.5)) c = GOLD + 5;
+      if (rays.some((ray) => inPolygon(x, y, ray))) c = GOLD;
+      if (inCircle(x, y, MIDDLE, MIDDLE, 6.5)) c = GOLD + 5;
+      if (inCircle(x, y, MIDDLE, MIDDLE, 5.5)) c = GOLD;
       skin.set(x, y, c);
     }
     for (let x = SIDE; x < SIDE + EDGE; x++) {
@@ -63,7 +69,7 @@ function Skin() {
 }
 
 const D45 = 0.7071067811865476;
-const RIM_OF_RAYS = [
+const RAYS = [
   [1, 0],
   [D45, D45],
   [0, 1],
