@@ -1,4 +1,5 @@
-# Game-room image: one apps/room-server/game_server.ts room per container.
+# Game-room image: one apps/room-server/game_server.ts room per container (step 2 of
+# "Plan: rooms on Cloudflare Containers" in docs/archive/always-on-hosting.md).
 #
 # Build from the repository root, so the root .dockerignore applies:
 #   docker build -f apps/room-server/Dockerfile -t icaro-room .
