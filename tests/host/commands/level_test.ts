@@ -57,7 +57,7 @@ Deno.test("map with no argument on a dedicated server says what runs (Ironwail)"
   }
 });
 
-Deno.test("map and load on a client without its server Worker say there is no local server", () => {
+Deno.test("map and load on a client without its server Worker say there is no local server, and a missing map takes the plaque down", async () => {
   const oldState = client.cls.state;
   const oldClient = gameClientState.client;
   let plaquesDown = 0;
@@ -81,8 +81,13 @@ Deno.test("map and load on a client without its server Worker say there is no lo
       "load",
     );
     assertEqual(plaquesDown, 2, "both take the plaque down");
+    setLocalServerLink(localServer(), {});
+    said("map nosuchmap");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assertEqual(plaquesDown, 3, "so does a map that can't be fetched");
     assertEqual(cvar.cvarVariableValue("deathmatch"), 1, "a refused load");
   } finally {
+    setLocalServerLink(null, null);
     cvar.cvarSet("deathmatch", "0");
     gameClientState.client = oldClient;
     client.cls.state = oldState;

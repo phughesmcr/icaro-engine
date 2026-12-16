@@ -207,7 +207,7 @@ function mGameOptionsDraw() {
 
   // Why Start Game failed
   if (menuState.mReturnReason.length !== 0) {
-    const lines = menuState.mReturnReason.match(/.{1,40}(?: |$)/g) ?? [];
+    const lines = menuState.mReturnReason.match(/.{1,40}(?: |$)|.{40}/g) ?? [];
     for (let i = 0; i < lines.length; i++) {
       mPrintWhite(0, 160 + i * 8, lines[i]);
     }

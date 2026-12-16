@@ -89,7 +89,7 @@ export function hostSpawnInWorker(
   mapfile: string,
   save: { readonly key: string; readonly value: string } | null,
 ): void {
-  if (globalThis.location?.search.includes("room=")) {
+  if (typeof location !== "undefined" && location.search.includes("room=")) {
     history.replaceState(null, "", sysPageURL(null));
   }
   link.spawn(localServerCommandText(), mapfile, save, (spawned) => {
