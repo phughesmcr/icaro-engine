@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Builds the browser's renderer (docs/design/stage-6-contracts.md): the
+// Builds the browser's renderer: the
 // front-end over the three.js backend, which may not import each other. The
 // only importer of the backend, imported only by compose.ts. Dedicated and
 // headless hosts don't import it, so they never load three.js through the

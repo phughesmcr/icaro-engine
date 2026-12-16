@@ -1,5 +1,4 @@
-// docs/design/stage-4-separate-realms.md, row 12b: the page runs no server, so
-// its import graph has none; nor has the headless host's, a page's stand-in. It
+// The page runs no server, so its import graph has none; nor has the headless host's, a page's stand-in. It
 // walks every static and dynamic (string-literal import()) edge
 // tools/layer_graph.js reads; a Worker's entry is not an edge, and `import type`
 // doesn't count.

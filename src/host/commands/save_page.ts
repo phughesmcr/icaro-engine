@@ -39,8 +39,7 @@ export const web_autosave = new Cvar("web_autosave", "1", true);
 // printing nothing (hostAutoSaveServer), after the event; its answer writes the
 // record. A page that is going away doesn't hear back, so the event itself
 // records the game's newest save that is already stored, for the Continue offer
-// to fall back on (docs/design/server-worker.md).
-// the map of the record this page wrote, "" for none
+// to fall back on. the map of the record this page wrote, "" for none
 let autosaveLastName = "";
 
 export function hostAutoSave(): void {

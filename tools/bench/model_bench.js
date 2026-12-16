@@ -29,7 +29,7 @@ console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 const { md5SkinPose } = await import("../../src/render/shared/skel_pose.ts");
 const { rMesh } = await import("../../src/render/mesh_handles.ts");
-// Renderer.init registers the model uploader (docs/design/engine-interfaces.md 2.2)
+// Renderer.init registers the model uploader
 const { glModelUploader, modelUploadBind } = await import(
   "../../src/render/frontend/model_upload.ts"
 );

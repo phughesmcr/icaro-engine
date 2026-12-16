@@ -358,7 +358,7 @@ async function open(options, dir) {
   // The server runs in the agent's Worker with the dev functions added: the
   // page asks for the agent's entry, which this swaps for the dev one. An
   // older checkout (ref) has no dev entry and keeps its server on the page,
-  // where its dev functions read it (docs/design/server-worker.md).
+  // where its dev functions read it.
   const worker = existsSync(
     join(root, "apps/headless/dev/server_worker_entry.ts"),
   );

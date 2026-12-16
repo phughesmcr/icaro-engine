@@ -1,5 +1,5 @@
 // Origin: Icaro
-// The host's port to the engine client (docs/design/engine-interfaces.md 2.7):
+// The host's port to the engine client:
 // what host.c, host_cmd.c and cmd.c call or read of the client. In C they reach
 // cl_main.c, cl_demo.c and client.h's cls and cl directly, and a dedicated
 // server has a cls whose state is ca_dedicated. Here the browser and headless

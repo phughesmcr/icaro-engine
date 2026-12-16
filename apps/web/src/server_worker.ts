@@ -1,6 +1,6 @@
 // Origin: Icaro
 /**
- * The local server in a module Worker (docs/design/server-worker.md): host.ts's
+ * The local server in a module Worker: host.ts's
  * hostInit with no client, over the paks the page mounted, connected to the
  * page's client by a MessagePort driver in loopback's place. The page drives
  * single player's clock with `tick`s; a room (maxplayers above 1) keeps its

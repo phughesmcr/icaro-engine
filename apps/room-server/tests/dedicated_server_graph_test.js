@@ -177,8 +177,7 @@ Deno.test("the dedicated server's import graph has no client or agent module", (
 });
 
 Deno.test("the server Worker's import graph has no client or agent module", () => {
-  // docs/design/server-worker.md: the page's single player server, in a
-  // module Worker, loads the host and the games' server halves only
+  // The page's single player server, in a module Worker, loads the host and the games' server halves only
   const entry = "apps/web/src/server_worker.ts";
   const result = analyse();
   const seen = reachable(result.edges, entry);

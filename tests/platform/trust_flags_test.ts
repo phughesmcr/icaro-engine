@@ -153,7 +153,7 @@ function flagged(flag) {
 await TD_WithBasePak((pak) =>
   headlessInit(fixedGame("quake"), { pak, menuPorts: null })
 );
-// The headless host has no renderer (docs/design/engine-interfaces.md decision 4),
+// The headless host has no renderer,
 // so the renderer's cvars and commands (rInit) are registered here, as the
 // browser client's Renderer.init does.
 await (await import("../../apps/web/src/render_browser.ts"))

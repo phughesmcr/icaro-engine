@@ -1,7 +1,7 @@
 // Origin: WinQuake/gl_rmain.c; Ironwail Quake/gl_rmain.c
 // The view's culling: frustum[] (rSetFrustum builds it), modelorg, R_CullBox
 // and SignbitsForPlane, plus the WebXR per-eye frusta that Scene.readHeadPose
-// gives (docs/design/stage-6-contracts.md, Visibility runs in the front-end).
+// gives.
 // The world walk (world_vis.ts) and the backend's brush and debug culling
 // read them.
 import {

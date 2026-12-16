@@ -1,6 +1,5 @@
 // Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c; QuakeSpasm Quake/gl_warp.c
-// The world's Quake side at map load (stage 6 PR 3c,
-// docs/design/stage-6-contracts.md, "The world, written at map load"):
+// The world's Quake side at map load:
 // buildSurfaceDisplayList turns each face into a GLPoly, and worldDescBuild
 // writes the world model's solid surfaces and liquids as the WorldDesc the
 // backend builds its world and water batches from (SceneResources.loadWorld):

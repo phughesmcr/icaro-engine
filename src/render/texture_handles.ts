@@ -1,6 +1,6 @@
 // Origin: Icaro
-// The three.js backend's texture handles (docs/design/stage-6-contracts.md,
-// SceneResources). Core holds a texture as a number; this table maps it to
+// The three.js backend's texture handles.
+// Core holds a texture as a number; this table maps it to
 // the three.js texture, whose _fullbright is the handle's fullbright layer.
 // Handles count up and are never reused: a slot is nulled when its handle is
 // disposed, so a late external image for a freed handle finds null and is

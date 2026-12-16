@@ -79,7 +79,7 @@ export function scrEndLoadingPlaque() {
  * Web-only: on a page whose server runs in a Worker, the server half of map
  * and load runs there; once it has spawned, the client connects as it does
  * after svSpawnServer here. A server that didn't spawn takes the plaque
- * down, as a failed connect does (docs/design/server-worker.md, Failure).
+ * down, as a failed connect does.
  */
 export function hostSpawnInWorker(
   link: LocalServerLink,

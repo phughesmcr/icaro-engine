@@ -187,7 +187,7 @@ function initSky(tx: Texture): void {
 }
 
 /**
- * The renderer's ModelUploader (docs/design/engine-interfaces.md 2.2): the GPU
+ * The renderer's ModelUploader: the GPU
  * texture and mesh calls model loading makes. Renderer.models.
  */
 export const glModelUploader: ModelUploader = {

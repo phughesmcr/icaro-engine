@@ -521,9 +521,8 @@ Deno.test("a hide autosave is the same moment only in the same game", () => {
 
 // --- sv_autoload 1's ask callback (svAutoLoad), with a fake screen ---
 // No realm has both a server and a screen: the server's Worker asks its page
-// (host/ask_load.ts hostSetAskPage), and a room's server loads without asking
-// (docs/design/server-worker.md, Save and load). The page's half, in the
-// Worker, is tests/platform/browser/autosave_test.ts.
+// (host/ask_load.ts hostSetAskPage), and a room's server loads without asking.
+// The page's half, in the Worker, is tests/platform/browser/autosave_test.ts.
 
 /** Runs fn with a screen to ask on; answer is the pending prompt's */
 function withScreen(fn) {

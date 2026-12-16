@@ -34,7 +34,7 @@ type ServerCmd = (ctx: CmdExecutionContext) => void;
 
 /**
  * Web-only: the server's halves of the host commands that also have a page
- * half (docs/design/stage-4-separate-realms.md, PR 4b). The page half is the
+ * half. The page half is the
  * registered command; it reaches the server only through this record, so the
  * two can move to their realms. A server half takes only what its page half
  * passes on (a client's command, or the console's where the page half says

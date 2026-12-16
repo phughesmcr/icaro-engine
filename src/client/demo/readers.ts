@@ -2,8 +2,7 @@
 /**
  * The readers for NetQuake's 15, FitzQuake's 666 and RMQ's 999, the
  * protocols only a demo carries: a server's stream is PROTOCOL_ICARO alone
- * (net/parse/message.ts clStreamReader,
- * docs/design/stage-5-pmove-protocol.md, Old demos, playback only).
+ * (net/parse/message.ts clStreamReader).
  * @module
  */
 

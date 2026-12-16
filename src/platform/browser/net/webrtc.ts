@@ -54,8 +54,8 @@
 // The host's own tab-close handling and the listen-server rules are not here
 // (design, "Listen-server rules").
 //
-// A room whose server runs in a Worker (docs/design/server-worker.md, WebRTC
-// joiners) splits the host's side at the data channel, since a Worker has no
+// A room whose server runs in a Worker
+// splits the host's side at the data channel, since a Worker has no
 // RTCPeerConnection. The page, with rtcSetHostRelay, keeps each joiner's
 // peer connection, signalling, ICE restart, hello timeout and closing drain,
 // and hands its channels' messages to the relay. The Worker, with

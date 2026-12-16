@@ -357,7 +357,6 @@ async function Host_Init_Server() {
   // Dedicated: no ClientHost (client_port.ts) is installed, so hostMapF
   // connects no local client, and no client module loads
   // No renderer and no client: models load without client assets
-  // (docs/design/engine-interfaces.md 2.2; was r_scene.isDedicated)
   modSetLoadClientAssets(false);
 
   // Set max clients BEFORE netInit so that it allows enough sockets

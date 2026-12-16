@@ -117,8 +117,8 @@ export function svInit(game: GameModule | null) {
 }
 
 /**
- * The local server for r_showbboxes (render/frontend/debug_view.ts) as a DebugServerView
- * (docs/design/engine-interfaces.md 2.2): the renderer sees the server only
+ * The local server for r_showbboxes (render/frontend/debug_view.ts) as a DebugServerView:
+ * the renderer sees the server only
  * through it. The page's compose.ts passes it in. Edicts are the server's own
  * objects, not wrappers, so the view allocates nothing.
  */

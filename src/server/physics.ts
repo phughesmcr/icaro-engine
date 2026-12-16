@@ -1198,7 +1198,6 @@ export function svWalkMove(ent: Edict): void {
  * then the link with triggers and each solid touch once. Returns false if
  * the player was freed or the client dropped.
  * @see QW/server/sv_user.c SV_RunCmd
- * @see docs/design/stage-5-pmove-protocol.md The pmove step
  */
 function svPmoveStep(
   client: Client,
@@ -1225,7 +1224,6 @@ function svPmoveStep(
  * `link`), then runs each distinct solid touch once. The touches are kept
  * before the link, as a trigger's touch may run another move. Returns false
  * if ent was freed or its client dropped.
- * @see docs/design/stage-5-pmove-protocol.md Triggers and touches
  */
 export function svPmoveTouch(
   ent: Edict,

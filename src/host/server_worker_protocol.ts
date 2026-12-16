@@ -1,7 +1,6 @@
 // Origin: Icaro
 /**
- * The messages between a page and its server Worker
- * (docs/design/server-worker.md, What crosses besides game messages). `init`
+ * The messages between a page and its server Worker. `init`
  * goes to the Worker itself and carries the MessageChannel port; everything
  * after it goes over that port, in order with the game's own messages
  * (message_port.ts), so a `spawn` reply is read before the game it started.

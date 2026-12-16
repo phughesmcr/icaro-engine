@@ -1,6 +1,6 @@
 // Origin: Icaro
 /**
- * The page's side of a server in a Worker (docs/design/server-worker.md):
+ * The page's side of a server in a Worker:
  * starts server_worker.ts over the page's mounts and, once it is ready,
  * puts a MessagePort driver in loopback's place, installs the localServer()
  * view and link the client and the host commands use, ticks the Worker's

@@ -35,8 +35,7 @@
 //
 // What is turned off, and how:
 // - Video: vidInit runs in headless mode (no WebGLRenderer), and the client
-//   is registered with no Renderer (docs/design/engine-interfaces.md 2.5, decision
-//   4): scrUpdateScreen skips vRenderView (view refdef plus the 3D pass),
+//   is registered with no Renderer: scrUpdateScreen skips vRenderView (view refdef plus the 3D pass),
 //   so rRefdef is not updated, and models load without GPU data or client
 //   assets (modSetLoadClientAssets). The 2D pass (console, status bar,
 //   menus) still runs, into a fake 2D context that ignores every call.

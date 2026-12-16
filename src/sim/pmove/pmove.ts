@@ -331,7 +331,6 @@ export const MAX_PHYSENTS = 128;
 /**
  * A player move state, for one side to own: the client's prediction now,
  * the server's from stage 5's pmove driver
- * (docs/design/stage-5-pmove-protocol.md)
  */
 export function createPlayerMove(): PlayerMove {
   const pm: PlayerMove = {

@@ -54,8 +54,8 @@ const { threeScene } = await import("../../src/render/three_scene.ts");
 const { worldDescBuild } = await import(
   "../../src/render/frontend/world_desc.ts"
 );
-// What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
-// 2.2): bind the client's frame and world, register the model uploader
+// What clHostRegister and Renderer.init do:
+// bind the client's frame and world, register the model uploader
 const { clFrame, clWorld } = await import(
   "../../src/client/frame.ts"
 );

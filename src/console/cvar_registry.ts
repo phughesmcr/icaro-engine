@@ -270,8 +270,7 @@ export class CvarRegistry {
 
   /**
    * Web-only: registers or clears the callback invoked when any cvar's value
-   * changes, which mirrors cvars between the page and a server Worker
-   * (docs/design/server-worker.md).
+   * changes, which mirrors cvars between the page and a server Worker.
    */
   setChangeListener(fn: ((variable: Cvar) => void) | null): void {
     this.#changeListener = fn;

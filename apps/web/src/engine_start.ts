@@ -403,8 +403,7 @@ export async function engineStart(
   const musicDirs = [...gameDirs, id1dir];
   cdAudioSetTrackURLProvider((track) => cdAudioTrackURLs(track, musicDirs));
 
-  // The local server runs in a Worker that mounts what this page did
-  // (docs/design/server-worker.md).
+  // The local server runs in a Worker that mounts what this page did.
   cvarRegisterVariable(host_serverworker);
   const mounts: SWMount[] = [
     { kind: "engine", url: COM_ENGINE_PAK_URL },

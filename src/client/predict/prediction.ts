@@ -2005,10 +2005,8 @@ function clDropView() {
  * predicted: only on a lockstep step (hostFrameStep), which runs the server's
  * tick and reads its reply in the same frame. Any other server, single
  * player's included, ticks in a Worker on its own clock, a frame behind the
- * input, so its client predicts and interpolates as a joiner does
- * (docs/design/server-worker.md, Timing; stage-5-pmove-protocol.md,
- * decision 2). A player the server doesn't move as prediction can is
- * PF_NOPREDICT's.
+ * input, so its client predicts and interpolates as a joiner does.
+ * A player the server doesn't move as prediction can is PF_NOPREDICT's.
  */
 export function clServerInStep(): boolean {
   return hostTiming.hostStepped;
