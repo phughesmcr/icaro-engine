@@ -681,3 +681,32 @@ void() RunLeave =
 	ReturnPickups(self);
 	self.run_state = RUN_NONE;
 };
+
+/*
+trigger_invite: opens the invite screen, with the room's link and its code, for
+the player who walks in. Once: again when they have left it and come back.
+*/
+void() invite_touch =
+{
+	if (other.classname != STR_PLAYER || other.invited != world)
+		return;
+	other.invited = self;
+	stuffcmd(other, "menu_invite\n");
+};
+
+// self is a player, at the start of their move
+void() InviteFrame =
+{
+	if (self.invited == world)
+		return;
+	if (self.invited.classname == "trigger_invite")
+		if (InBox(self, self.invited.absmin, self.invited.absmax))
+			return;
+	self.invited = world;
+};
+
+void() trigger_invite =
+{
+	InitTrigger();
+	self.touch = invite_touch;
+};

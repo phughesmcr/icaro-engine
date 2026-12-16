@@ -197,6 +197,11 @@ const MAPS = {
     brush("trigger_timer", 64, 64, {}, 40),
     brush("trigger_once", 600, 600, { killtarget: "first" }),
   ],
+  invites: [
+    brush("trigger_invite", 300, 100, { targetname: "spot" }),
+    brush("trigger_invite", 300, 300),
+    brush("trigger_once", 600, 600, { killtarget: "spot" }),
+  ],
 };
 
 await serverRealm({ argv: ["-listen", "4"] });
@@ -556,4 +561,28 @@ Deno.test("base runs: a pickup with spawnflag 1 is there for every player once",
   guestJoin(0);
   assertEqual(guestEdict(0).v.frags, 0, "with no score");
   assertEqual(seen(0), true, "there for the next player in the slot");
+});
+
+Deno.test("base runs: a trigger_invite opens the invite screen for whoever walks in, once each time", () => {
+  load("invites", 2);
+  const asked = (i) => guests[i].heard.split("menu_invite\n").length - 1;
+
+  visit(0, 300, 100);
+  seconds(1);
+  assertEqual(asked(0), 1, "once, however long they stay");
+  assertEqual(asked(1), 0, "and only for them");
+  visit(1, 300, 100);
+  assertEqual(asked(1), 1, "somebody else has their own");
+
+  visit(0, 500, 100);
+  assertEqual(asked(0), 1, "not for walking out");
+  visit(0, 300, 100);
+  assertEqual(asked(0), 2, "again when they come back");
+  visit(0, 300, 300);
+  seconds(0.1);
+  assertEqual(asked(0), 3, "or go to another");
+
+  visit(1, 600, 600);
+  visit(1, 300, 300);
+  assertEqual(asked(1), 2, "also when the one they were in is gone");
 });

@@ -43,7 +43,8 @@ play, so without the lobby a relayed player drops when theirs run out.
   disappears from the list after 90 seconds.
 - A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
 - When a room starts, an invite screen shows its link as a QR code, and its code, and
-  shares or copies the link. The Multiplayer menu opens it again. The link also names
+  shares or copies the link. The Multiplayer menu opens it again, and so does a map
+  with a [`trigger_invite`](trenchbroom.md). The link also names
   the host's game data (`?base=`).
 - A player whose page runs other game data than the host's, whether they come from the list,
   a typed code or a link, is moved to it: the host tells the lobby its `?base=` name, and

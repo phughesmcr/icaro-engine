@@ -227,6 +227,8 @@
 	wait(string) : "Seconds the others have after the first finishes, -1 for no limit" : "30"
 ]
 
+@SolidClass base(Targetname) = trigger_invite : "Opens the invite screen, with the room's link and QR code, for the player who walks in. Keep it out of the way: the screen covers the game" []
+
 @PointClass base(Targetname, Fires) size(-16 -16 -16, 16 16 16) color(255 200 64)
 	model({ "path": ":progs/pickup.mdl" }) = item_pickup : "Coin to collect. It stays in the air where you put it"
 [

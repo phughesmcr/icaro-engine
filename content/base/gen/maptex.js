@@ -295,6 +295,17 @@ function lightImage(size) {
   return image;
 }
 
+/** The sign for a trigger_invite: a person, and an orange plus */
+function inviteImage(size) {
+  const image = new Image(size, size, 36);
+  box(image, 0, 0, 64, 64, 36, 43, 33);
+  box(image, 14, 12, 26, 24, 43, 46, 39); // the head
+  box(image, 8, 28, 32, 54, 43, 46, 39); // and shoulders
+  image.rect(...[36, 30, 58, 36].map((n) => Math.floor(n * size / 64)), 93);
+  image.rect(...[44, 22, 50, 44].map((n) => Math.floor(n * size / 64)), 93);
+  return image;
+}
+
 /** The pixels of one texture: its four mip levels, one after the other */
 function build(name, draw, height = MAPTEX_SIZE) {
   const mips = [];
@@ -344,6 +355,7 @@ export function Maptex_All() {
     build("icaro_metal", metalImage),
     build("icaro_door", doorImage),
     build("icaro_light", lightImage),
+    build("icaro_invite", inviteImage),
     // a button's two looks: the engine shows +a while its frame is 1
     build("+0icaro_button", buttonImage, 32),
     build("+aicaro_button", buttonPressedImage, 32),
