@@ -34,7 +34,7 @@ import {
 // (SYS_DEFAULT_LOBBY), and a page on any other host uses WebSocket and the
 // lobby at /mp on its own host (wsDefaultServer): WebTransport's default
 // lobby, https://localhost:4433, can't work for a public page, and WebTransport
-// doesn't reach a lobby behind Cloudflare (docs/archive/always-on-hosting.md).
+// doesn't reach a lobby behind Cloudflare.
 
 /**
  * The transport decision behind netUseWebSocket, from its inputs: whether

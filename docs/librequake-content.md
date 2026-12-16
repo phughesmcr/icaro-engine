@@ -204,7 +204,7 @@ so the zips and unpacked files never reach the static assets, and `sw.js` passes
 `static/librequake/` through without caching (the store already keeps it).
 
 The Electron loopback server that streamed those zips is archived
-(`docs/archive/desktop.md`, branch `archive/desktop-electron`). The site's
+(branch `archive/desktop-electron`). The site's
 worker and the dev server answer the same path; the page checks the SHA-256
 as everywhere else (#499).
 

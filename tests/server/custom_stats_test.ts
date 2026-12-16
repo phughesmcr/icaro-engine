@@ -1,6 +1,6 @@
 // Custom stats (QC #232 clientstat) as the server sends them, on Icaro's own
 // base: Ironwail's SV_CalcStats/SV_WriteStats and its "//st" and "//sts"
-// stuffed lines (docs/design/csqc-design-2026-12.md, "Custom stats"). A
+// stuffed lines. A
 // server-only realm (support/server_realm.ts) with player 1 a peer; how the
 // client reads the lines is in tests/client/net/parse/stufftext_test.ts.
 // The realm boots once per process, so this is its own file and its tests

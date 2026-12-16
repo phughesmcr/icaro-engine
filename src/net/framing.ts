@@ -1,6 +1,5 @@
 // Origin: Icaro; WinQuake/net_main.c
-// Wire framing constants/helpers and target-neutral network driver port
-// (docs/archive/architecture-plan-2026-11.md step 11, P1).
+// Wire framing constants/helpers and target-neutral network driver port.
 // Shared by Deno server drivers (apps/room-server/*_server.ts), browser client
 // drivers (src/platform/browser/net_web*.ts, rtc_lobby.ts), and core
 // networking (src/net/socket.ts).

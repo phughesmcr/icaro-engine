@@ -6,7 +6,7 @@ decisions](#owner-decisions), which carries out decision 3 of the [structure
 review](structure-review-2026-12.md): client and server never share a JS realm.
 No code moves with this note.
 
-It starts from stage 2's end state ([stage-2-wiring](stage-2-wiring.md):
+It starts from stage 2's end state (stage-2-wiring:
 `services.ts` gone, records filled by compose, `client/` not importing
 `server/`) and runs after [stage
 3](structure-migration-plan.md#stage-3-split-god-modules-mechanical)'s splits,
@@ -321,7 +321,7 @@ are. A Worker boot mounts the paks again for each file; its cost in CI time is
 | Demos | Client only. `record <name> <map>` starts the map in the Worker and the page records; `server_worker_test.js` records and plays one back. Old protocols are playback only; recording stays ([decision 8](#owner-decisions)). |
 | Console | Server commands forward (`map`, `load`, `save`, `maxplayers`, `edicts`, ...), the rest go as `clc_stringcmd`, cvars mirror both ways. The `viewmodel` family needs the fix above. |
 | `game`, `-game`, mission packs | The web switcher reloads the page, so both realms start fresh from `argv` and the mount list in `init`; hipnotic and rogue globals need no reset. A headless process still runs one game. |
-| CSQC | The page has only the CSQC VM, and `vm/` loads in both realms. Its world is already per VM (`sim/world_state.ts`, the [CSQC design](csqc-full-design.md)'s PR 5), and stage 2 injects the functions as `CsqcWorld`; PR 12 takes them from `sim/`. |
+| CSQC | The page has only the CSQC VM, and `vm/` loads in both realms. Its world is already per VM (`sim/world_state.ts`, the CSQC design's PR 5), and stage 2 injects the functions as `CsqcWorld`; PR 12 takes them from `sim/`. |
 | Agent harness | `step` and probes; client-side observation and input don't change. |
 | Dev functions, cheats | Cheats are server commands and work today. Dev writes become probes, so the Worker-mode refusal (`apps/headless/dev/guard.ts`) goes. |
 | `r_showbboxes` | While nonzero, the Worker posts the fields `DebugServerView` reads once per tick, in transferred buffers that come back (Golden Rule #4). [Stage 6](stage-6-contracts.md) draws them. |
@@ -335,8 +335,7 @@ the one server frame does.
 
 - **Latency:** the reply is read one page frame after the move: at 60 Hz a
   median of 34 ms against 17 ms in thread, p95 36 to 38 ms against 19 to
-  22 ms, on the desktop and the phone alike
-  ([measured](../perf/perf-realms-2026-12.md)). Mouse look stays immediate.
+  22 ms, on the desktop and the phone alike. Mouse look stays immediate.
   Single player doesn't predict until
   [stage 5](stage-5-pmove-protocol.md#owner-decisions-2026-12-14)'s PR 6, so
   movement and firing carry this in between, as they do now.
@@ -346,8 +345,7 @@ the one server frame does.
   one, it time-slices and adds message overhead [unmeasured].
 - **Memory:** a second engine copy, about 60 MB plus fetched paks
   ([server-worker](server-worker.md#build)), against a proposed JS heap budget
-  under 70 MB ([perf](../wiki/perf.md)). On a flagship phone and the desktop
-  ([measured](../perf/perf-realms-2026-12.md)) the Worker's heap is 29 MB on
+  under 70 MB ([perf](../wiki/perf.md)). On a flagship phone and the desktop the Worker's heap is 29 MB on
   `lq_e1m1` (15 MB on `lqdm4`) plus 50 MB (42 MB) of backing stores, and the
   page's heap falls from 70.5 to 66.4 MB: the page alone is under the target,
   the page and the Worker together (about 96 MB of heap) are not, and the
@@ -356,7 +354,7 @@ the one server frame does.
 - **Hang limits:** a `tick` unanswered for 5 s ends the server (60 s while
   loading). Without the in-thread fallback there is nowhere else to go.
 
-PR 1 measured both paths ([report](../perf/perf-realms-2026-12.md)). Page
+PR 1 measured both paths. Page
 frame time is the same on both. A hide autosave lands on both; closing the tab
 saves only in thread, which confirms the autosave row above: a page closed
 outright keeps the last periodic or hidden autosave. With the
@@ -404,8 +402,7 @@ page frame plus 2 ms, and its p95 page frame time is no higher. If it misses,
 PR 11 waits and the owner decides. PR 1 found the Worker as it is meets
 it on both devices at the display's rate: the round trip by 1.1 to 2.9 ms, and
 the frame p95 is equal except two desktop WebGL2 rows 0.1 ms higher, the same
-0.1 ms the desktop A/A shows between identical runs
-([report](../perf/perf-realms-2026-12.md#result)).
+0.1 ms the desktop A/A shows between identical runs.
 
 ## PR sequence
 
@@ -547,7 +544,7 @@ the one after.
 | Lockstep stops being deterministic (cross-realm seeds, `netTime`, message order) | PR 6's repeated-hash test before anything depends on it. |
 | Probe round trips make agent and test runs slow | One batch per tic; PR 7 records the MCP tests' run time. |
 | Worker boots make CI much slower | Server-only realm wherever no client is needed (PR 9); measure in PR 6 and 10. |
-| Low-end phones run out of memory with two copies | PR 1 measured a flagship phone only ([report](../perf/perf-realms-2026-12.md)); low-end memory is still unmeasured. If it fails, PR 11 waits and the owner decides again. |
+| Low-end phones run out of memory with two copies | PR 1 measured a flagship phone only; low-end memory is still unmeasured. If it fails, PR 11 waits and the owner decides again. |
 | Stage 5 lands on top of this | Stage 5's PRs 1, 5 and 9 start now and 2 and 8 in a `src/` window; its movement PRs 3, 4, 6 and 7 wait for this stage, at least PR 5, and its driver (6) for PRs 8 and 11 ([stage 5, decided 2026-12-14](stage-5-pmove-protocol.md#owner-decisions-2026-12-14)). Stage 5's `pmove` driver goes in `svPhysicsClient`, which `serverFrame` reaches through `svPhysics`, so Worker and dedicated servers get it from one place. |
 
 ## Owner decisions

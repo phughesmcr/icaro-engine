@@ -82,6 +82,5 @@ them.
 ## Design notes
 
 [agent-interface](../design/agent-interface.md);
-[agent-tools-design](../design/agent-tools-design-2026-12.md);
 [rerelease-bots-nav](../design/rerelease-bots-nav.md);
 [`tools/dev`](../../tools/dev/README.md).

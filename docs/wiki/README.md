@@ -18,7 +18,7 @@ reference engines, what is open and what is planned.
 | [platform](platform.md) | [codebase](codebase.md) |
 | [cvars](cvars.md) | |
 
-The Electron app is archived: [desktop](../archive/desktop.md).
+The Electron app is on the branch `archive/desktop-electron`.
 
 ## Reading a page
 
@@ -37,7 +37,7 @@ The Electron app is archived: [desktop](../archive/desktop.md).
   which C is in each file's Origin line and `@see` tags
   (`deno task layers --origins`).
 - Short IDs (N6, D4) are finding and decision numbers from
-  [fidelity-2026-12](../archive/audit/fidelity-2026-12.md).
+  fidelity-2026-12 ([deleted](../README.md#deleted-documents)).
 
 ## Keeping it current
 

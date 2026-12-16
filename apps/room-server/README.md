@@ -345,8 +345,7 @@ Notes:
 
 A room can run with only its WebSocket listener, for a host that carries no UDP
 or that has no certificate, such as a Cloudflare Container reached through its
-Durable Object ([always-on-hosting.md](../../docs/archive/always-on-hosting.md)). From the
-repository root:
+Durable Object. From the repository root:
 
 ```bash
 deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/room-server/game_server.ts -nowt -wsport 8080 -wshost 0.0.0.0 -trustproxy -room ABC123 -map start
@@ -745,8 +744,7 @@ Join refused (280 more not logged): 198.51.100.2:52025: the first message isn't 
 ## Container Image
 
 `apps/room-server/Dockerfile` builds a game-room image: one `game_server.ts` room per
-container, for hosting rooms on Cloudflare Containers or a VM (see
-[always-on-hosting.md](../../docs/archive/always-on-hosting.md)). Build it from the
+container, for hosting rooms on Cloudflare Containers or a VM. Build it from the
 repository root, so the root `.dockerignore` applies:
 
 ```bash

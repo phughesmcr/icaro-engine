@@ -32,7 +32,7 @@ export function sysSetErrorDisplay(fn: ErrorDisplayFn | null): void {
   _errorDisplay = fn;
 }
 
-/** The fatal error hook, for tools/wiring_snapshot.ts. */
+/** The fatal error hook installed. */
 export function sysErrorDisplayHook(): ErrorDisplayFn | null {
   return _errorDisplay;
 }

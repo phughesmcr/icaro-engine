@@ -57,7 +57,7 @@ follows them.
 - **The intro page's default (question 3): the base.** A first visit starts in
   Icaro's base and offers LibreQuake, and the intro page is to be much improved,
   with nothing off the table. The design is
-  [design/intro-design-2026-12.md](design/intro-design-2026-12.md).
+  design/intro-design-2026-12.md.
 - **An engine pak below `id1` (question 4): yes**, for Icaro-only assets every
   game uses. Designed in the same note.
 - **Art (question 5): generated, for now.**
@@ -135,9 +135,7 @@ so.
   `p_save`, `p_multi`, `mp_menu`, `p_option`, `ttl_cstm`, `bigbox`, `menuplyr`
   (translated by the player colour ranges), `box_tl`/`tm`/`tr`/`ml`/`mm`/`mm2`/
   `mr`/`bl`/`bm`/`br`, `help0`–`5`. Icaro's Continue row
-  (`icaro/menu/continue.png`) comes from the engine pak
-  ([design/intro-design-2026-12.md](design/intro-design-2026-12.md), "The engine
-  pak"). Icaro's game module (`src/games/icaro/menu.ts`) also draws `icaro_main`,
+  (`icaro/menu/continue.png`) comes from the engine pak. Icaro's game module (`src/games/icaro/menu.ts`) also draws `icaro_main`,
   its main menu's rows, and `ttl_rooms`.
 - **Screen** (`src/ui/screen/`): `gfx/loading.lmp`, `gfx/pause.lmp`, and
   the `net` and `turtle` lumps.
@@ -308,7 +306,7 @@ for hand-made maps, if the base ever has them.
 AGENTS.md used to say "Never commit or publicly deploy `.pak` files". CI fails
 on a tracked pak, and `tools/client-build/build.js` refuses every pak but the two
 it builds from `content/base/` (the base, and the engine pak of
-[design/intro-design-2026-12.md](design/intro-design-2026-12.md)) and, for
+design/intro-design-2026-12.md) and, for
 `client-build-game`, the `pakN.pak` files of one game directory in the data
 folder ([apps/edge/client/README.md](../apps/edge/client/README.md)).
 
@@ -352,7 +350,7 @@ An alternative layout is an engine pak mounted below `id1` for every game, as
 QuakeSpasm ships `quakespasm.pak` and Ironwail embeds its files. That suits
 Icaro-only assets every game needs, not a base that replaces `id1`, so Icaro has
 both: this base, and an engine pak
-([design/intro-design-2026-12.md](design/intro-design-2026-12.md), "The engine
+(design/intro-design-2026-12.md, "The engine
 pak", which also says how the two reference engines mount theirs).
 
 ### Size budget
@@ -433,7 +431,7 @@ LibreQuake. The maintainer decided that the player chooses the content there
 rather than only through `?base=`, which helps players and testing. As with
 `?base=`, a value is checked against the known basedirs, never used as a path as
 given. A first visit starts in the base and offers LibreQuake (Decisions), in
-the launcher [design/intro-design-2026-12.md](design/intro-design-2026-12.md)
+the launcher design/intro-design-2026-12.md
 designs.
 
 ## Steps
@@ -492,7 +490,7 @@ step 7 wires `?base=`.
     basedirs like `?base=`, remembered like the intro's other choices, and its
     tests. A browser check.
 
-[design/intro-design-2026-12.md](design/intro-design-2026-12.md) ("Steps")
+design/intro-design-2026-12.md ("Steps")
 widens step 9, keeps step 10, replaces step 11 with its launcher, and adds the
 engine pak.
 
@@ -503,4 +501,4 @@ palette, `pop.lmp` and the size budget. Decided on 2026-12-03: the name and
 layout (question 1), the `progs.dat` route (question 2, changed later that day),
 the intro page's default (question 3), the engine pak (question 4) and the art
 (question 5). The questions the intro design raised, decided on 2026-12-03, are
-at the end of [design/intro-design-2026-12.md](design/intro-design-2026-12.md).
+at the end of design/intro-design-2026-12.md.

@@ -407,7 +407,7 @@ function mMenuClick(vx: number, vy: number, touch = false) {
     touch && mIsDenseList() ? TOUCH_ROW_SLACK : 0,
   );
 
-  // Deviation (web-only, docs/mobile-roadmap.md B3): the dense lists' rows
+  // Deviation (web-only): the dense lists' rows
   // are 8 to 12 menu units apart, about as wide as a fingertip on a phone,
   // so a tap that lands on the neighbour must not act on it. A tap on
   // another row only moves the cursor there; a tap on the cursor row acts.

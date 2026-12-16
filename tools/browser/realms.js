@@ -71,8 +71,7 @@ export function tickProbeInit() {
  * the interval. With "frames" it doesn't: t0 then comes a fixed number of
  * frames after the frame that read a tick's reply, so its place between ticks
  * depends on the frame time and on which frame reads the reply, and its wait
- * for the next tick is nearly the same every sample (the uncapped figures in
- * docs/perf/perf-realms-2026-12.md). In a requestAnimationFrame callback that
+ * for the next tick is nearly the same every sample. In a requestAnimationFrame callback that
  * runs after the engine's (registered later in the same frame), it takes
  * t0 = performance.now() and queues `+jump` with Cbuf_AddText. The next host
  * frame runs the command, and the next frame that runs a server tick sends the

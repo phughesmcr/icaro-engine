@@ -1,6 +1,5 @@
 // Origin: Icaro
-// Target-neutral settings and userdata-store ports
-// (docs/archive/architecture-plan-2026-11.md step 11, P5).
+// Target-neutral settings and userdata-store ports.
 // The userdata hooks, the host-hidden port and the URL-config menu pages
 // are userdata_port.ts, host_hidden_port.ts and url_config_port.ts.
 // Nothing here touches window, document or navigator at import time.

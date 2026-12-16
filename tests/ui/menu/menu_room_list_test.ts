@@ -1,7 +1,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
-import { keyState } from "../../../src/console/keys/key_state.ts"; // MENU-4 (docs/archive/port-review.md section 14): the Join Game room list keeps
+import { keyState } from "../../../src/console/keys/key_state.ts"; // MENU-4: the Join Game room list keeps
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
 

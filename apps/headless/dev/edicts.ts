@@ -1,7 +1,6 @@
 // Origin: Icaro
 // Web-only developer tool: find, read and write the
-// server's edicts, with the client's entity of the same number beside each
-// (Phase 8 step 8.7, docs/design/agent-tools-design-2026-12.md). A dev session
+// server's edicts, with the client's entity of the same number beside each. A dev session
 // calls these as dev("edicts", "find", { classname: "monster_*" }),
 // dev("edicts", "get", 1) or dev("edicts", "set", 1, { health: 200 }), headless
 // or on the Vite dev server, so arguments and results are plain JSON. Nothing

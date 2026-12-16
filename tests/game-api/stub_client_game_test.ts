@@ -1,4 +1,4 @@
-// Step 10.3 (docs/architecture-plan.md, Phase 10): the headless host runs a
+// Step 10.3: the headless host runs a
 // client with a stub game, both halves, and no src/games/ code. The data is
 // Icaro's base (docs/base-content.md) with its own progs.dat, so the stub
 // server half has Quake's progs profile. stub_game_test.ts is the dedicated

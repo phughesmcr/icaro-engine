@@ -101,7 +101,7 @@ AGENTS.md's layout rules are updated in the same PR.
 Complete; the status and the merged PRs are in
 [codebase](../wiki/codebase.md#wiring).
 
-Inventory and PR sequence: [stage-2-wiring.md](stage-2-wiring.md). The aim:
+Inventory and PR sequence: stage-2-wiring.md. The aim:
 
 - Each app gets one `compose.ts` that builds its systems and passes them in.
 - Remove `serverContext`, the `input_port` bag, `r_bind`, the 35
@@ -125,7 +125,7 @@ Stage 2 deviates from the aim in these ways:
 Complete; the status and the merged PRs are in
 [codebase](../wiki/codebase.md#split-modules).
 
-Inventory and PR sequence: [stage-3-split-modules.md](stage-3-split-modules.md).
+Inventory and PR sequence: stage-3-split-modules.md.
 It deviates from the aim below: `host_frame`, `ui/draw` and `ui/gl_screen` are
 also split, `host_frame` and `host_cmd` move to `host/` (the server tick to
 `server/`), and the three nav files are renamed where names clash, not merged (a

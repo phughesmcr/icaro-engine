@@ -1,7 +1,6 @@
 /**
  * MCP server for building the engine: the sessions of tools/dev/session.ts and
- * the dev modules they call, as tools over stdio (Phase 8 step 8.11,
- * docs/design/agent-tools-design-2026-12.md). Web-only: no C counterpart.
+ * the dev modules they call, as tools over stdio. Web-only: no C counterpart.
  *
  *   deno task dev-mcp          (stdio; .mcp.json names it)
  *

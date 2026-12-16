@@ -212,7 +212,7 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
   `static/<dir>/pakN.pak`, where the `icaro` base never looks (it loads
   `static/icaro/<dir>/`). Deploy the game with the site instead.
 - Installer packaging, and mobile builds. The Electron app is archived
-  (`docs/archive/desktop.md`, branch `archive/desktop-electron`); a desktop
+  (branch `archive/desktop-electron`); a desktop
   browser uses the PWA.
 - Formats other than Quake's, and a game module that comes in a pak: it is part
   of the engine's build.
@@ -221,6 +221,6 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
 
 - [docs/base-content.md](docs/base-content.md): what Icaro's base holds and how
   it's built.
-- [docs/architecture-plan.md](docs/architecture-plan.md): the engine's layers.
+- `tools/layer_graph.js`: the engine's layers.
 - [docs/design/agent-interface.md](docs/design/agent-interface.md): the agent
   API.

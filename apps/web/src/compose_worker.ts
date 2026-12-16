@@ -1,6 +1,5 @@
 // Origin: Icaro
-// The server Worker's wiring (docs/design/stage-2-wiring.md, "Composition
-// roots"). A file of its own: compose.ts would put render/ and the menus in the
+// The server Worker's wiring. A file of its own: compose.ts would put render/ and the menus in the
 // Worker's graph.
 
 import { noClientPorts } from "../../../src/wire/host.ts";

@@ -1,7 +1,6 @@
 // Origin: Icaro
 /**
- * The 2D command list (docs/design/csqc-full-design.md, "2D on the GPU"):
- * what the HUD, menus, console and CSQC's 2D builtins append to, in draw order,
+ * The 2D command list: what the HUD, menus, console and CSQC's 2D builtins append to, in draw order,
  * and what the renderer draws in one orthographic pass over the finished 3D
  * view (src/render/draw2d_pass.ts).
  *

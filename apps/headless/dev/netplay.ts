@@ -1,6 +1,5 @@
 // Origin: Icaro
-// Web-only developer tool: the client's netcode metrics
-// (Phase 9 step 9.3, docs/architecture-plan.md): how far each acknowledged
+// Web-only developer tool: the client's netcode metrics: how far each acknowledged
 // move's prediction was from the server, and how far each other player moved
 // between snapshots. A script in the client's process imports read(); a dev
 // session calls dev("netplay", "read"). Read-only. Nothing the game or the

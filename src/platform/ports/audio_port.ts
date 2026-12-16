@@ -115,7 +115,7 @@ export function audioInstall(port: AudioPort): void {
 /** null without a music driver (a headless client) */
 let driver: AudioDriver | null = null;
 
-/** The music driver, for tools/wiring_snapshot.ts. */
+/** The music driver installed. */
 export function audioDriverRecord(): Readonly<AudioDriver> | null {
   return driver;
 }

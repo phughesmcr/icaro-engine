@@ -1,7 +1,4 @@
-// Measures the import graph of src/ and apps/ against the layers in
-// docs/architecture-plan.md ("Target") and, inside the engine,
-// docs/design/stage-2-wiring.md ("Back-edges"). The checker began as step 1 of
-// docs/archive/architecture-plan-2026-11.md.
+// Measures the import graph of src/ and apps/ against the layers below.
 // Web-only tooling, no C source.
 //
 // Layers, lowest first: platform, core, then render (the three.js renderer)
@@ -29,7 +26,7 @@
 //
 // Quake's names are counted too, as unique (file, name) pairs: a content file,
 // a mission pack or an item bit named by code (not comments) in platform, core
-// or render (docs/architecture-plan.md, Phase 10). Those belong in
+// or render. Those belong in
 // src/games/quake/. ENGINE_NAMES below lists the ones the engine keeps.
 //
 // Module globals duplicated across src/ files fail too: a top-level const or let
@@ -174,7 +171,7 @@ const ENGINE_SOUND = "every game supplies it: the engine plays it in any game";
 
 /**
  * Names the check finds that the engine keeps, each with its reason. A game is
- * a Quake-format game (docs/architecture-plan.md, Phase 10, decision 1), so the
+ * a Quake-format game, so the
  * files that format needs stay. EntVars, GlobalVars, STAT_* and the ammo and
  * weapon fields stay too, but no pattern below matches them.
  */
@@ -882,7 +879,7 @@ export function formatBaseline(result) {
     "# of core and render code (tools/layer_graph.js).",
     `# Written by \`${UPDATE_COMMAND}\`; don't edit by hand.`,
     "# tools/tests/layer_graph_test.js fails if one is added to or gone from",
-    "# this list; each step of docs/architecture-plan.md lowers it.",
+    "# this list.",
     `# ${describeCounts(result)}`,
     ...result.violations.map(violationKey),
     ...result.quakeNames.map(quakeNameKey),
@@ -941,9 +938,7 @@ export function check(result, baselineText, allowed = DUPLICATE_GLOBALS) {
     problems.push(
       `New import that breaks the layer rule: ${describe(v)}. Inject a ` +
         "record that the importing module declares and src/wire/ fills, or " +
-        "import from a lower layer instead; see docs/architecture-plan.md " +
-        '("Target") and docs/design/stage-2-wiring.md ("Back-edges"). If it ' +
-        "can't be avoided yet, record it " +
+        "import from a lower layer instead. If it can't be avoided yet, record it " +
         `with \`${UPDATE_COMMAND}\` and say why in the PR.`,
     );
   }
@@ -953,7 +948,7 @@ export function check(result, baselineText, allowed = DUPLICATE_GLOBALS) {
     problems.push(
       `New Quake name in the engine: ${q.file} names ${q.name}. Keep it in ` +
         "src/games/quake/ and have the game module supply it " +
-        "(src/game-api/game_module.ts); see docs/architecture-plan.md, Phase 10. " +
+        "(src/game-api/game_module.ts). " +
         "If every game needs it, add it to ENGINE_NAMES in " +
         "tools/layer_graph.js with the reason. If it can't be avoided yet, " +
         `record it with \`${UPDATE_COMMAND}\` and say why in the PR.`,

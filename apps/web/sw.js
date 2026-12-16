@@ -1,6 +1,5 @@
-// Icaro Engine service worker: offline play and instant repeat launches
-// (docs/mobile-roadmap.md, item 9). Web-only addition with no Quake
-// equivalent. apps/web/src/main.ts registers it.
+// Icaro Engine service worker: offline play and instant repeat launches.
+// Web-only addition with no Quake equivalent. apps/web/src/main.ts registers it.
 //
 // What it caches, and how:
 // - Music in static/music/ (a player's own static/music/trackNN.<ext>, in any
@@ -22,8 +21,8 @@
 //   A rip replaced under the same name stays cached until the site's data is
 //   cleared or MUSIC_CACHE_NAME is bumped.
 // - Icaro's own two paks: the base, static/icaro/id1/pak0.pak
-//   (docs/base-content.md), and the engine pak, static/icaro/engine.pak
-//   (docs/design/intro-design-2026-12.md), and the paks of a game directory a
+//   (docs/base-content.md), and the engine pak, static/icaro/engine.pak,
+//   and the paks of a game directory a
 //   fork's build ships (GAME_PAKS, which tools/client-build/build.js fills in
 //   for client-build-game; empty otherwise): network first, as code is, in
 //   a cache of their own that a deploy doesn't purge, so ?base=icaro still

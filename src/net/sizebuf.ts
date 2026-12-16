@@ -28,11 +28,6 @@ const szHooks: { hostError: ((msg: string) => never) | null } = {
   hostError: null,
 };
 
-/** The `hostError` callback, for tools/wiring_snapshot.ts. */
-export function comHostErrorHook(): ((msg: string) => never) | null {
-  return szHooks.hostError;
-}
-
 /** Registers or clears the `hostError` callback invoked by `comHostError` and `szGetSpace`. */
 export function comSetHostError(fn: ((msg: string) => never) | null): void {
   szHooks.hostError = fn;

@@ -15,7 +15,7 @@ app and offline play are on [web](web.md).
 
 ## Features
 
-Numbers are the items of [mobile-roadmap](../mobile-roadmap.md), which code
+Numbers are the items of mobile-roadmap, which code
 comments cite. Items 8 and 9 (manifest, offline play) are on [web](web.md).
 
 | # | Feature | Status | Notes / PR |
@@ -77,8 +77,7 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
 ## Open issues
 
 - Two phones have been tried: a Galaxy S25 Ultra, and an iPhone 11 in Safari,
-  which holds 60 Hz on both renderers
-  ([browser-check-2026-12-15-iphone](../archive/browser-check-2026-12-15-iphone.md)).
+  which holds 60 Hz on both renderers.
   Low-end Android phones aren't a target.
 - On the iPhone, WebGPU lost for good after the first 10 s still stops the game
   until the player reloads the page: seen twice, 17 s and 80 s into play.
@@ -87,8 +86,7 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
   app, fullscreen, a phone call, memory and multiplayer. (unchecked)
 - Not tried on any phone: installing and a second launch, how vibration feels,
   reconnect, shader warm-up, quality presets, battery, or heat over more than
-  five minutes. Sound and the touch menus work on the S25 Ultra
-  ([browser-check-2026-12-11](../archive/browser-check-2026-12-11.md)). (unchecked)
+  five minutes. Sound and the touch menus work on the S25 Ultra. (unchecked)
 - Tier 3 items 18 to 21 and 24 were checked only in emulation. (unchecked)
 - Reconnect to a lobby room, a real change of network and an iOS freeze haven't
   been tried. (unchecked)
@@ -116,10 +114,15 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
   turns it on.
 - `vid_dynres` never expects faster than 60 Hz on a touch-primary device.
 - Test a mobile change on an iPhone, as a tab and from the Home Screen, and on
-  an Android phone: the roadmap's
-  [device test plan](../mobile-roadmap.md#device-test-plan-for-any-mobile-pr).
+  an Android phone in Chrome: cold load on 4G; rotate; play E1M1 for 5 minutes,
+  then check heat and battery; take a phone call, then check sound; background
+  the app for 10 s and for 5 min, in single player and multiplayer; switch from
+  Wi-Fi to cellular in multiplayer; record what `netstats` prints after a minute
+  of moving (`apps/room-server/README.md`, "Network diagnostics"); pair a
+  Bluetooth controller; tap each menu item.
 
 ## Design notes
 
-[mobile-roadmap](../mobile-roadmap.md) (the item and bug numbers);
+mobile-roadmap (the item and bug numbers;
+[deleted](../README.md#deleted-documents));
 [perf](perf.md) for the phone's measurements.

@@ -1,6 +1,6 @@
 // host/commands/console_info.ts: version, flush, mcache, games, mods, maps,
 // mapname, randmap and path, against QuakeSpasm and Ironwail host_cmd.c and
-// common.c (F8 and F13 of docs/archive/fidelity-baseline-2026-12.md), over
+// common.c, over
 // synthetic game directories.
 // @ts-nocheck: converted from JavaScript, not typed yet
 

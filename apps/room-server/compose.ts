@@ -1,6 +1,5 @@
 // Origin: Icaro
-// The room server's wiring (docs/design/stage-2-wiring.md, "Composition
-// roots"): a server with no client.
+// The room server's wiring: a server with no client.
 
 import { noClientPorts } from "../../src/wire/host.ts";
 import { wireServerPorts } from "../../src/wire/server.ts";

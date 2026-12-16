@@ -38,10 +38,8 @@ the installed app (PWA), and static hosting. Phones and headsets are on
 ## Open issues
 
 - Firefox and Safari on a Mac haven't been run. Safari on an iPhone 11 plays on
-  both renderers
-  ([browser-check-2026-12-15-iphone](../archive/browser-check-2026-12-15-iphone.md)).
-  Playwright's WebKit does too, without errors; its Firefox wouldn't start
-  ([browser-check-2026-12-11-webkit](../archive/browser-check-2026-12-11-webkit.md)).
+  both renderers.
+  Playwright's WebKit does too, without errors; its Firefox wouldn't start.
   (unchecked)
 - WebKit logs "Game data: The operation failed for an unknown transient
   reason" when OPFS won't open, though the IndexedDB fallback works
@@ -82,5 +80,4 @@ live room behind the launcher, in place of the still, was left for later.
 
 
 [librequake-content](../librequake-content.md) (the launcher's rules, storage,
-hosting, CSP); [intro-design](../design/intro-design-2026-12.md);
-[`apps/edge/client`](../../apps/edge/client/README.md) (hosting and headers).
+hosting, CSP); [`apps/edge/client`](../../apps/edge/client/README.md) (hosting and headers).

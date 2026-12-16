@@ -1,5 +1,4 @@
-// Builds Icaro's engine pak (docs/design/intro-design-2026-12.md, "The engine
-// pak"; web-only tooling): the assets every game uses and only Icaro has,
+// Builds Icaro's engine pak: the assets every game uses and only Icaro has,
 // mounted below every game's paks (src/fs/game_files.ts COM_AddEnginePak). Today
 // that is the main menu's Continue row. One pure function, like build.js: the
 // sources under content/base/engine/ in, the pak's bytes out. The same bytes on every

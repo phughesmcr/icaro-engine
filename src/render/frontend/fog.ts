@@ -3,7 +3,6 @@
 // Deliberate deviation: WinQuake and GLQuake have no fog. The 2021 rerelease
 // maps set it with the worldspawn "fog" key and (mg1, mg3, dopa) with
 // stuffcmd( "fog ..." ) from QuakeC, so this follows FitzQuake/Ironwail.
-// See docs/archive/port-review.md section 7.
 //
 // This module is the client-side fog state (docs/design/engine-interfaces.md 2.6,
 // decision 3) and does not import three: fogFillFrame resolves this frame's
