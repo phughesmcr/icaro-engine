@@ -438,7 +438,7 @@ export function clDisconnectF(): void {
 // clEstablishConnection
 //
 // Host should be either "local" or a net address to be passed on
-// For remote connections, this handles async WebTransport connections.
+// For remote connections, this waits for an async connect.
 /** @see WinQuake/cl_main.c CL_EstablishConnection */
 export async function clEstablishConnection(
   host: string,
@@ -480,13 +480,11 @@ export async function clEstablishConnection(
   conPrintf("Connecting to %s...\n", host);
 
   try {
-    // netConnect may return a Promise for async connections (WebTransport)
+    // netConnect may return a Promise for async connections
     const result = netConnect(host);
     if (result instanceof Promise) {
-      // Async connection (WebTransport) with timeout
-      // 60-second timeout for connection attempts: the drivers' own timeouts
-      // are 25 s each, and a WebTransport that can't open is retried over
-      // WebSocket (netWebSocketFallback), so both must fit.
+      // Async connection with timeout
+      // 60-second timeout for connection attempts: longer than the drivers' own
       const CONNECTION_TIMEOUT_MS = 60000;
       let timer: ReturnType<typeof setTimeout> | null = null;
       let timedOut = false;

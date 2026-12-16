@@ -317,9 +317,8 @@ const _sendNopMsg = {
  * The most a client's per-frame datagram may hold. FitzQuake/QuakeSpasm give
  * the local client MAX_DATAGRAM and every other client DATAGRAM_MTU, so a
  * network datagram isn't fragmented. Deliberate deviation: a network client's
- * driver knows the path's limit (WebTransport's maxDatagramSize, less the
- * transport header) and puts it in sock.maxdatagram, re-read every frame
- * because QUIC raises it as path MTU discovery probes. That is clamped to
+ * driver knows the path's limit (less the transport header) and puts it in
+ * sock.maxdatagram. That is clamped to
  * [MAX_DATAGRAM_ID, DATAGRAM_MTU]; unknown is id's MAX_DATAGRAM. The floor keeps
  * room for the clientdata and an empty packetentities, which are written
  * unconditionally; a larger message than the path takes still goes out, on

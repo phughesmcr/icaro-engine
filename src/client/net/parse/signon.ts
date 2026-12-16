@@ -66,7 +66,7 @@ export function clKeepaliveMessage(): void {
         // C reads the byte with MSG_ReadByte, which would move the
         // read cursor of the message being parsed; peek at it instead.
         // clGetMessage has already dropped the nops, so this is a
-        // real datagram. C errors here. Here WebTransport doesn't
+        // real datagram. C errors here. Here the transports don't
         // order datagrams with the reliable stream, so an entity
         // update sent before a level change can still arrive after
         // svc_serverinfo: drop it instead (deviation for our transport).

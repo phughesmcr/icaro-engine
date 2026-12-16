@@ -65,23 +65,19 @@ COPY --from=data /fetch/data/librequake/id1/docs/misc-docs/copying data/librequa
 USER deno
 RUN deno cache --node-modules-dir=none --frozen-lockfile apps/room-server/game_server.ts
 
-# WebTransport (UDP) defaults to 4433; CMD puts -wsport (TCP, off by
-# default) on the same port.
-EXPOSE 4433/udp 4433/tcp
+# The WebSocket port CMD gives the server
+EXPOSE 4433/tcp
 
-# tini (from the base image) forwards signals and reaps. Permissions follow
-# what room_process_manager.ts gives a room, widened to any port because the
-# port is a run-time argument: listen on any port of the wildcard and
-# loopback addresses (no outbound hosts), read the data folder and /certs
-# (mount the TLS cert and key there; never bake them into the image), and read
+# tini (from the base image) forwards signals and reaps. Permissions: listen on any port of the wildcard and
+# loopback addresses, since the port is a run-time argument (no outbound hosts), read the data folder and /certs
+# (for -wstls, mount the cert and key there; never bake them into the image), and read
 # ICARO_DATA from the environment. --no-prompt makes
 # a missing permission an error instead of a prompt under `docker run -it`.
 # Run-time arguments are appended, so a later -pak overrides this one. They
-# replace CMD, the default room: start, WebSocket on 0.0.0.0:4433 (the only
-# way in from outside the container while -wshost defaults to loopback).
-ENTRYPOINT ["/tini", "--", "deno", "run", "--node-modules-dir=none", "--no-prompt", "--frozen-lockfile", "--unstable-net", \
+# replace CMD, the default room: start, on 0.0.0.0:4433 (the only way in from
+# outside the container while -ip defaults to loopback).
+ENTRYPOINT ["/tini", "--", "deno", "run", "--node-modules-dir=none", "--no-prompt", "--frozen-lockfile", \
 	"--allow-net=0.0.0.0,[::],127.0.0.1", \
 	"--allow-read=/app/data,/certs", "--allow-env=ICARO_DATA", \
 	"apps/room-server/game_server.ts", "-pak", "/app/data/librequake/id1/pak0.pak"]
-CMD ["-map", "start", "-cert", "/certs/cert.pem", "-key", "/certs/key.pem", \
-	"-wsport", "4433", "-wshost", "0.0.0.0"]
+CMD ["-map", "start", "-port", "4433", "-ip", "0.0.0.0"]

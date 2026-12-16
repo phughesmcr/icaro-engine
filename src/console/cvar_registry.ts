@@ -331,26 +331,6 @@ export class CvarRegistry {
   }
 
   /**
-   * Returns the most recently registered cvar whose name starts with `partial`,
-   * or null if none matches (WinQuake `cvar.c` `Cvar_CompleteVariable`).
-   */
-  completeVariable(partial: string): string | null {
-    if (partial.length === 0) {
-      return null;
-    }
-
-    // check variables (newest first, matching WinQuake's prepended list)
-    let match: string | null = null;
-    for (const name of this.state.cvarVars.keys()) {
-      if (name.startsWith(partial)) {
-        match = name;
-      }
-    }
-
-    return match;
-  }
-
-  /**
    * Ironwail: sets the function that lists a cvar's values for console tab
    * completion (`cvarSetCompletion`).
    */

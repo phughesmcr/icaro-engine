@@ -12,12 +12,30 @@ export const netFraming = await import(
 export const netQsocket = await import("../../src/net/socket_pool.ts");
 export const { netState } = await import("../../src/net/globals.ts");
 export const { svs } = await import("../../src/server/state.ts");
-export const { delay, waitFor } = await import("./fake_webtransport.ts");
 const { useSockets } = await import("./net_sockets.ts");
 
 export const { netMessage } = await import(
   "../../src/net/framing.ts"
 );
+
+export function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Poll until predicate() is true or timeoutMs passes.
+export async function waitFor(
+  predicate,
+  timeoutMs = 2000,
+  label = "condition",
+) {
+  const start = performance.now();
+  while (predicate() !== true) {
+    if (performance.now() - start > timeoutMs) {
+      throw new Error("Timed out waiting for " + label);
+    }
+    await delay(2);
+  }
+}
 
 export function message(bytes) {
   return { data: new Uint8Array(bytes), cursize: bytes.length };

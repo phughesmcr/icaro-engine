@@ -48,7 +48,6 @@ import {
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { prHeapAlloc, prPtrGetInt, prPtrSetInt } from "../../src/vm/pointer.ts";
 import {
-  edRows,
   prEdictNum,
   prEdicts,
   prEdictTable,
@@ -754,7 +753,7 @@ Deno.test("a csprogs.dat load takes max_edicts rows", () => {
           assertEqual(prEdictTable().maxEdicts, rows, "limit at " + set);
           prAllocClientEdicts();
           assertEqual(
-            edRows(prEdicts()).ints.length,
+            prEdicts().block.ints.length,
             rows * prEdicts()[0]._entityfields,
             "block rows at " + set,
           );

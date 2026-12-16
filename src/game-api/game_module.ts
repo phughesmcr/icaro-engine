@@ -15,20 +15,16 @@
 
 import type { PhysicsSounds } from "../sim/server_cvars.ts";
 import type { AgentGame } from "./agent_game.ts";
-import type { EntityGame } from "./entity_game.ts";
 import type { Cvar } from "../console/cvar_registry.ts";
 import type { XCommand } from "../console/cmd_state.ts";
 import type { GLPic } from "../platform/ports/draw2d_port.ts";
 import type {
   netCanHostInBrowser,
-  netCreateRoom,
-  netDefaultHostInBrowser,
   netHostRoom,
   netLobbyJoinURL,
   netLobbyServer,
   netMultiplayerAvailable,
   netQueryRooms,
-  netRoomURL,
 } from "../net/rooms.ts";
 import type { Renderer } from "../platform/ports/view_port.ts";
 
@@ -175,12 +171,6 @@ export interface GameModule {
    * command runs (Quake's Host_Give_f)
    */
   readonly commands: Readonly<Record<string, XCommand>>;
-  /**
-   * Registers the game's TypeScript entities, called once by svInit with the
-   * server's entity API. A game with none leaves it out. Stage 6's
-   * RegisteredGame.install, on the module that holds the server half.
-   */
-  install?(api: EntityGame): void;
 }
 
 /** A 2D picture the draw functions take: draw2d_port.ts GLPic */
@@ -232,11 +222,8 @@ export interface ClientServices {
   readonly netMultiplayerAvailable: typeof netMultiplayerAvailable | null;
   readonly netLobbyServer: typeof netLobbyServer | null;
   readonly netQueryRooms: typeof netQueryRooms | null;
-  readonly netCreateRoom: typeof netCreateRoom | null;
   readonly netLobbyJoinURL: typeof netLobbyJoinURL | null;
-  readonly netRoomURL: typeof netRoomURL | null;
   readonly netCanHostInBrowser: typeof netCanHostInBrowser | null;
-  readonly netDefaultHostInBrowser: typeof netDefaultHostInBrowser | null;
   readonly netHostRoom: typeof netHostRoom | null;
 }
 
@@ -311,12 +298,6 @@ export interface ClientMenuState {
 }
 
 export interface GameClient {
-  /**
-   * A game message (svc_icaro_ext, id from GAME_MESSAGE_FIRST): read its
-   * payload, `length` bytes, with msgReadByte and kin (src/net/msg_read.ts).
-   * What it leaves unread is skipped; reading past it is a Host_Error.
-   */
-  message?(id: number, length: number): void;
   /** mInit (hostInit's initMenus step) */
   initMenus(): void;
   /** The HUD's cvars, registered from SCR_Init where gl_screen.c had them */

@@ -34,10 +34,7 @@ export const qcServices: ClientServices = {
   netMultiplayerAvailable: null,
   netLobbyServer: null,
   netQueryRooms: null,
-  netCreateRoom: null,
   netLobbyJoinURL: null,
-  netRoomURL: null,
   netCanHostInBrowser: null,
-  netDefaultHostInBrowser: null,
   netHostRoom: null,
 };

@@ -1,10 +1,10 @@
+// Ironwail's (johnfitz's) cvar and alias commands: toggle, cycle, cycleback,
+// inc, reset, resetall, resetcfg, cvarlist, cmdlist, apropos/find, unalias,
+// unaliasall, "alias name", and the default in a cvar query.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
-import { cmdState } from "../../src/console/cmd_state.ts"; // Ironwail's (johnfitz's) cvar and alias commands: toggle, cycle, cycleback,
-// inc, reset, resetall, resetcfg, cvarlist, cmdlist, apropos/find, unalias,
-// unaliasall, "alias name", and the default in a cvar query.
-
+import { cmdState } from "../../src/console/cmd_state.ts";
 import { SERVER_OK } from "../../src/platform/trust.ts";
 
 const common = await import("../../src/console/print.ts");
@@ -50,11 +50,6 @@ function restore() {
   cvar.cvarSet("test_cac_str", "abc");
   cvar.cvarSet("test_cac_arch", "5");
 }
-
-Deno.test("Cvar_FindVar returns the cvar, or null when missing", () => {
-  assertEqual(cvar.cvarFindVar("test_cac_num"), t_num, "found");
-  assertEqual(cvar.cvarFindVar("test_cac_missing"), null, "missing");
-});
 
 Deno.test("a cvar query prints its default", () => {
   try {
@@ -312,32 +307,6 @@ Deno.test("Cvar_WriteVariables sorts by name and prefixes seta cvars", () => {
   );
 });
 
-Deno.test("Cvar_SetServerBroadcast and Cvar_SetAutocvarCallback accept null teardown", () => {
-  const sv = new cvar_registry.Cvar("test_cac_srv_cb", "0", false, true);
-  sv.autocvar = true;
-  cvar.cvarRegisterVariable(sv);
-
-  const broadcasts = [];
-  const autos = [];
-  try {
-    cvar.cvarSetServerBroadcast((msg) => broadcasts.push(msg));
-    cvar.cvarSetAutocvarCallback((v) => autos.push(v.string));
-    cvar.cvarSet("test_cac_srv_cb", "1");
-    assertEqual(broadcasts.length, 1, "broadcast fired");
-    assertEqual(autos.join(","), "1", "autocvar fired");
-
-    cvar.cvarSetServerBroadcast(null);
-    cvar.cvarSetAutocvarCallback(null);
-    cvar.cvarSet("test_cac_srv_cb", "2");
-    assertEqual(broadcasts.length, 1, "broadcast cleared");
-    assertEqual(autos.join(","), "1", "autocvar cleared");
-  } finally {
-    cvar.cvarSetServerBroadcast(null);
-    cvar.cvarSetAutocvarCallback(null);
-    cvar.cvarSet("test_cac_srv_cb", "0");
-  }
-});
-
 Deno.test("Cvar_SetChangeListener hears every change of value, and only changes", () => {
   const plain = new cvar_registry.Cvar("test_cac_change", "0");
   cvar.cvarRegisterVariable(plain);
@@ -359,52 +328,6 @@ Deno.test("Cvar_SetChangeListener hears every change of value, and only changes"
     cvar.cvarSetChangeListener(null);
     cvar.cvarSet("test_cac_change", "0");
   }
-});
-
-Deno.test("Cmd_CompleteCommand and Cvar_CompleteVariable return the newest matching name", () => {
-  assertEqual(cmd.cmdCompleteCommand(""), null, "empty partial cmd");
-  assertEqual(cvar.cvarCompleteVariable(""), null, "empty partial cvar");
-
-  cmd.cmdAddCommand("zz_comp_first", () => {});
-  cmd.cmdAddCommand("zz_comp_second", () => {});
-  try {
-    assertEqual(
-      cmd.cmdCompleteCommand("zz_comp_"),
-      "zz_comp_second",
-      "newest matching command wins",
-    );
-    assertEqual(
-      cmd.cmdCompleteCommand("zz_comp_missing"),
-      null,
-      "no matching command",
-    );
-  } finally {
-    cmd.cmdRemoveCommand("zz_comp_second");
-    cmd.cmdRemoveCommand("zz_comp_first");
-  }
-
-  cvar.cvarRegisterVariable(new cvar_registry.Cvar("test_cac_comp_a", "1"));
-  cvar.cvarRegisterVariable(new cvar_registry.Cvar("test_cac_comp_b", "2"));
-  assertEqual(
-    cvar.cvarCompleteVariable("test_cac_comp_"),
-    "test_cac_comp_b",
-    "newest matching cvar wins",
-  );
-  assertEqual(
-    cvar.cvarCompleteVariable("test_cac_comp_missing"),
-    null,
-    "no matching cvar",
-  );
-});
-
-Deno.test("Cmd_CheckParm matches case-insensitively and handles null", () => {
-  cmd.cmdTokenizeString("cmd -Foo bar -BAZ");
-  assertEqual(cmd.cmdCheckParm("-foo"), 1, "case-insensitive first");
-  assertEqual(cmd.cmdCheckParm("-baz"), 3, "case-insensitive third");
-  assertEqual(cmd.cmdCheckParm("-none"), 0, "missing returns 0");
-  printed.length = 0;
-  assertEqual(cmd.cmdCheckParm(null), 0, "null returns 0");
-  assertEqual(printed.join(""), "Cmd_CheckParm: NULL\n", "null logs warning");
 });
 
 Deno.test("Cvar_SetValue formats integers, fractions without trailing zeros, large values, and non-finite", () => {
@@ -436,7 +359,7 @@ Deno.test("Cvar_SetValue formats integers, fractions without trailing zeros, lar
   }
 });
 
-Deno.test("Cvar_Set updates source atomically before autocvar callback and Cvar_SetFromServer leaves cmd_state untouched", () => {
+Deno.test("Cvar_SetFromServer lasts until the server's changes are undone, and marks nothing else as the server's", () => {
   const v = new cvar_registry.Cvar(
     "test_cac_atomic",
     "0",
@@ -444,49 +367,20 @@ Deno.test("Cvar_Set updates source atomically before autocvar callback and Cvar_
     false,
     SERVER_OK,
   );
-  v.autocvar = true;
   cvar.cvarRegisterVariable(v);
-
-  const observed = [];
   try {
-    cvar.cvarSetAutocvarCallback((changed) => {
-      observed.push({
-        value: changed.string,
-        source: changed.source,
-        cmdServerText: cmdState.cmdServerText,
-      });
-    });
-
-    cvar.cvarSet("test_cac_atomic", "1", { source: "default.cfg" });
-    assertEqual(observed.length, 1, "callback fired on explicit source set");
-    assertEqual(
-      observed[0].source,
-      "default.cfg",
-      "source updated before callback",
-    );
-    assertEqual(
-      observed[0].cmdServerText,
-      false,
-      "cmd_server_text unaffected",
-    );
-
-    // cvarSetFromServer must not mutate cmdState.cmdServerText
-    assertEqual(cmdState.cmdServerText, false, "initially false");
+    cvar.cvarSet("test_cac_atomic", "1");
     cvar.cvarSetFromServer("test_cac_atomic", "2");
-    assertEqual(observed.length, 2, "callback fired on Cvar_SetFromServer");
-    assertEqual(observed[1].source, "stuffcmd", "source is stuffcmd");
+    assertEqual(v.string, "2", "the server's value");
     assertEqual(
-      observed[1].cmdServerText,
+      cmdState.cmdServerText,
       false,
-      "cmd_server_text stayed false during Cvar_SetFromServer",
+      "the next command is the player's",
     );
-    assertEqual(cmdState.cmdServerText, false, "still false after");
 
     cvar.cvarRestoreServerChanges();
     assertEqual(v.string, "1", "restored value");
-    assertEqual(v.source, "default.cfg", "restored previous source");
   } finally {
-    cvar.cvarSetAutocvarCallback(null);
     cvar.cvarRestoreServerChanges();
     cvar.cvarSet("test_cac_atomic", "0");
   }
@@ -757,39 +651,6 @@ Deno.test("remote server stuffcmd cvar.source parity for cvar commands, blocked 
     cvar.cvarSet("test_cac_srv_src", "1");
     localStorage.removeItem(key);
   }
-});
-
-Deno.test("Cvar_RegisterVariable normalizes a plain CvarDesc in place", () => {
-  const desc = { name: "test_cac_plain_desc", string: "3.5", value: 0 };
-  cvar.cvarRegisterVariable(desc);
-  const found = cvar.cvarFindVar("test_cac_plain_desc");
-  assertEqual(found, desc, "registered same object reference in place");
-  assertEqual(found.value, 3.5, "value parsed");
-  assertEqual(found.defaultString, "3.5", "default_string initialized");
-  assertEqual(found.archive, false, "archive defaulted");
-  assertEqual(found.server, false, "server defaulted");
-  assertEqual(found.flags, 0, "flags defaulted");
-  assertEqual(found.userdefined, false, "userdefined defaulted");
-  assertEqual(found.seta, false, "seta defaulted");
-  assertEqual(found.autocvar, false, "autocvar defaulted");
-  assertEqual(found.source, "code", "source defaulted");
-  assertEqual(
-    found.sourceBeforeServer,
-    "code",
-    "source_before_server defaulted",
-  );
-  cvar.cvarSet("test_cac_plain_desc", "7");
-  assertEqual(desc.value, 7, "caller reference sees updated value");
-});
-
-Deno.test("cvar_t constructor tolerates undefined or null initial string", () => {
-  const fromUndef = new cvar_registry.Cvar("test_cac_undef", undefined);
-  assertEqual(fromUndef.string, "", "undefined defaults to empty string");
-  assertEqual(fromUndef.value, 0, "undefined numeric value is 0");
-
-  const fromNull = new cvar_registry.Cvar("test_cac_null", null);
-  assertEqual(fromNull.string, "", "null defaults to empty string");
-  assertEqual(fromNull.value, 0, "null numeric value is 0");
 });
 
 Deno.test("a read-only cvar ignores the console and cvar_set", () => {

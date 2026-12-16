@@ -1,9 +1,8 @@
 // Origin: Icaro
 //
 // Per-IP connection counting for the servers (web-only, no C counterpart):
-// the lobby's sessions and room proxies, and the handshakes and sessions of
-// the WebTransport and WebSocket game drivers all cap how many connections
-// are open in total and from one address. Each keeps one SessionSlots.
+// the game server's handshakes and sessions (apps/room-server/connection_accept.ts)
+// are capped in total and from one address. Each keeps one SessionSlots.
 
 /** Counts open connections, in total and per IP, under two caps. */
 export interface SessionSlots {

@@ -1,5 +1,5 @@
 // Origin: Icaro; WinQuake/net_main.c
-// Connecting to a server: quiet and abandoned connects, WebSocket fallback.
+// Connecting to a server: quiet and abandoned connects.
 
 import { conPrintf } from "../console/print.ts";
 import { hostcache, netDrivers, NetSocket } from "./socket.ts";
@@ -7,13 +7,9 @@ import { netState } from "./globals.ts";
 import {
   _browser,
   _netDriverReady,
-  _netIsWebSocketURL,
-  _netPageParam,
   netRtcDriverLevel,
   netWsDriverLevel,
-  netWtDriverLevel,
 } from "./transports.ts";
-import { netUseWebSocket } from "./rooms.ts";
 import { netFakeAdopt } from "./fake_link.ts";
 import { setNetTime } from "./commands.ts";
 
@@ -33,61 +29,11 @@ export function netQuietConnect(): boolean {
 }
 
 // Web-only. clDisconnect gives up on any connect in flight. A WebRTC connect
-// is aborted here. WebTransport and WebSocket connects run on to their own
-// deadline, and clEstablishConnection closes a socket that still arrives.
-let netConnectGeneration = 0;
-
+// is aborted here. A WebSocket connect runs on to its own deadline, and clEstablishConnection closes a socket that still arrives.
 export function netAbortConnect(): void {
-  netConnectGeneration++;
   if (_browser.rtc !== null && _browser.rtc.abortConnect !== undefined) {
     _browser.rtc.abortConnect();
   }
-}
-
-// Web-only. The WebTransport driver sets this when it couldn't open its
-// transport at all (UDP blocked, no QUIC route) and left the failure for
-// netConnect to retry over WebSocket; netConnect clears it.
-let netWtUnreachable = false;
-
-export function netSetTransportUnreachable(value: boolean): void {
-  netWtUnreachable = value;
-}
-
-/**
- * Web-only (no C counterpart). True when a failed WebTransport connect may be
- * retried over WebSocket: the WebSocket driver is ready and the page didn't
- * force WebTransport with ?transport=wt.
- */
-export function netWebSocketFallbackAvailable(): boolean {
-  return _netDriverReady(netWsDriverLevel) &&
-    _netPageParam("transport") !== "wt";
-}
-
-/**
- * Web-only (no C counterpart). WebTransport rides on QUIC (UDP), which some
- * networks block. When the WebTransport driver reports it couldn't open its
- * transport (not that the server refused the player), try the same address once
- * over wss:// before giving up. netUseWebSocket only chooses a transport up
- * front, so this is the only place a failed WebTransport falls back.
- */
-function netWebSocketFallback(
-  promise: Promise<NetSocket | null>,
-  host: string,
-): Promise<NetSocket | null> {
-  const generation = netConnectGeneration;
-  return promise.then((sock) => {
-    if (sock || netWtUnreachable === false) {
-      return sock;
-    }
-
-    netWtUnreachable = false;
-    if (generation !== netConnectGeneration) return null; // given up
-    conPrintf("WebTransport is unreachable, trying WebSocket...\n");
-    const wsUrl = _browser.ws !== null ?
-      _browser.ws.toWebSocketURL(host) :
-      host;
-    return netDrivers[netWsDriverLevel].connect(wsUrl);
-  });
 }
 
 /** Marks the socket netConnect made, or will make, for the fake cvars */
@@ -105,7 +51,7 @@ function netFakeAdoptConnect(
 
 /**
  * Connects to a host. For local connections, this is synchronous.
- * For remote connections (WebTransport or WebSocket), this returns a Promise.
+ * For remote connections (WebSocket or WebRTC), this returns a Promise.
  * @see WinQuake/net_main.c NET_Connect
  */
 export function netConnect(
@@ -160,32 +106,16 @@ function _netConnect(
   // Check if this looks like a remote address (not 'local')
   // For remote connections, ONLY use a remote driver - never fallback to loopback
   if (host && host !== "local") {
-    // ws:// and wss:// addresses use the WebSocket driver; any other
-    // address uses the page's transport (netUseWebSocket)
-    const useWebSocket = _netIsWebSocketURL(host) || netUseWebSocket();
-    const level = useWebSocket ? netWsDriverLevel : netWtDriverLevel;
-    if (
-      level < 0 || level >= netState.netNumDrivers ||
-      !netDrivers[level].initialized
-    ) {
-      conPrintf(
-        "NET_Connect: %s not available for remote connection\n",
-        useWebSocket ? "WebSocket" : "WebTransport",
-      );
+    if (_netDriverReady(netWsDriverLevel) === false) {
+      conPrintf("NET_Connect: no WebSocket for a remote connection\n");
       return null;
     }
 
     // Remote Connect is async, return the promise
     // If it fails, the error will propagate - do NOT fallback to loopback
-    netWtUnreachable = false;
-    const ret = netDrivers[level].connect(
-      useWebSocket && _browser.ws !== null ?
-        _browser.ws.toWebSocketURL(host) :
-        host,
+    const ret = netDrivers[netWsDriverLevel].connect(
+      _browser.ws !== null ? _browser.ws.toWebSocketURL(host) : host,
     );
-    if (ret && useWebSocket === false && ret instanceof Promise) {
-      return netWebSocketFallback(ret, host);
-    }
     if (ret) return ret;
 
     // The driver failed to start connection

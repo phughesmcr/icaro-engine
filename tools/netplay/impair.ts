@@ -6,8 +6,8 @@
 // datagram transports would; TCP itself would stall.
 
 import {
+  NET_PACKET_HEADER_BYTES,
   WS_CHANNEL_UNRELIABLE,
-  WT_PACKET_HEADER_BYTES,
 } from "../../src/net/framing.ts";
 
 export interface netplay_impairment_t {
@@ -75,7 +75,7 @@ export function netplay_delay_line(delay: () => number) {
 
 /** Whether a frame is an unreliable data message */
 const isUnreliable = (bytes: Uint8Array) =>
-  bytes.length > WT_PACKET_HEADER_BYTES && bytes[0] === WS_CHANNEL_UNRELIABLE;
+  bytes.length > NET_PACKET_HEADER_BYTES && bytes[0] === WS_CHANNEL_UNRELIABLE;
 
 /**
  * Replaces globalThis.WebSocket with one that impairs both directions, and

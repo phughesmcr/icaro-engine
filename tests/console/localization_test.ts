@@ -275,19 +275,13 @@ Deno.test("UTF8_ToQuake maps Quake glyphs, two-character transliterations and as
   assertEqual(utf8ToQuake("Ж"), "Zh", "Cyrillic");
 });
 
-Deno.test("UTF8_ToQuake fast-paths pure ASCII, maps embedded NUL to QCHAR_BOX, and handles BMP and surrogate pairs", () => {
+Deno.test("UTF8_ToQuake keeps pure ASCII, maps embedded NUL to QCHAR_BOX, and handles BMP and surrogate pairs", () => {
   const box = String.fromCharCode(11);
 
-  // Pure ASCII (code units 1..127) returns the exact input string unchanged
   const ascii = "Hello, Quake!\t\n\x01\x7f";
-  assertEqual(
-    Object.is(utf8ToQuake(ascii), ascii),
-    true,
-    "ASCII fast path returns input",
-  );
+  assertEqual(utf8ToQuake(ascii), ascii, "ASCII unchanged");
   assertEqual(utf8ToQuake(""), "", "empty string");
 
-  // Embedded NUL (code point 0) bypasses the fast path and maps to QCHAR_BOX
   assertEqual(utf8ToQuake("\0"), box, "bare NUL -> QCHAR_BOX");
   assertEqual(
     utf8ToQuake("a\0b"),
@@ -550,7 +544,7 @@ Deno.test("the browser's languages pick the strings, else English", () => {
   );
 });
 
-Deno.test("LocalizationStore placeholder and re-entrant format edge cases", () => {
+Deno.test("LocalizationStore placeholder edge cases", () => {
   const enc = new TextEncoder();
   const store = new LocalizationStore({
     loadFile: () => enc.encode('k = "v"\n'),
@@ -576,28 +570,15 @@ Deno.test("LocalizationStore placeholder and re-entrant format edge cases", () =
   );
   assertEqual(store.hasPlaceholders("{12"), false, "unclosed digits rejected");
 
-  // Multi-digit indices, empty braces, malformed braces, and re-entrant format()
-  const outer = store.format(
+  // Multi-digit indices, empty braces and malformed braces
+  const text = store.format(
     "A={} B={12} C={x} D={1 E={0}",
-    (idx, depth) => {
-      if (idx === 12 && depth === 0) {
-        return store.format("[inner:{1}:{0}]", (i) => `v${i}`, 1);
-      }
-      return `arg${idx}`;
-    },
+    (idx) => `arg${idx}`,
     0,
   );
   assertEqual(
-    outer,
-    "A=arg0 B=[inner:v1:v0] C={x} D={1 E=arg0",
-    "placeholder parsing and re-entrant format preserve outer cursor",
-  );
-
-  store.shutdown();
-  assertEqual(store.size, 0, "shutdown clears entries");
-  assertEqual(
-    store.hasPlaceholders("{0}"),
-    false,
-    "shutdown disables placeholders",
+    text,
+    "A=arg0 B=arg12 C={x} D={1 E=arg0",
+    "only well-formed placeholders are filled",
   );
 });

@@ -75,17 +75,8 @@ export function Client_ViteArgs() {
   ];
 }
 
-/**
- * The npm packages the page bundles (deno.json, THIRD_PARTY.md): three, and
- * Miski with its dependencies, from JSR's npm registry
- */
-const BUNDLED_PACKAGES = [
-  "three",
-  "@jsr/phughesmcr__miski",
-  "@jsr/phughesmcr__partitionedbuffer",
-  "@jsr/phughesmcr__bitpool",
-  "@jsr/phughesmcr__booleanarray",
-];
+/** The npm packages the page bundles (deno.json, THIRD_PARTY.md) */
+const BUNDLED_PACKAGES = ["three"];
 const DENO_STORE = "/node_modules/.deno/";
 
 /**
@@ -259,10 +250,8 @@ export function Client_ServiceWorker(sw, assets, buildId, gamePaks = []) {
 export const CLIENT_HEADERS_FILE = "_headers";
 
 // Sources the page needs beyond its own origin: the Turnstile widget's script
-// and iframe (src/platform/browser/turnstile.ts). connect-src stays open to any
-// https: or wss:
-// host because ?server= may name any lobby, and WebTransport connects over
-// https:. Styles allow inline: index.html has a <style> block, and touch
+// and iframe (src/platform/browser/turnstile.ts). connect-src allows any https:
+// or wss: host because ?server= may name any lobby. Styles allow inline: index.html has a <style> block, and touch
 // controls style their elements. 'wasm-unsafe-eval' lets the page compile
 // WebAssembly (libopenmpt and zip.js); it doesn't allow eval() or new
 // Function() for JavaScript.

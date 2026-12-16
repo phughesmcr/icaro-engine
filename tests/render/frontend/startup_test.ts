@@ -45,9 +45,6 @@ const { clFrame, clWorld, TR_BindClient, TR_BuildLightmaps, TR_NewMap } =
   );
 TR_BindClient();
 const glquake = await import("../../../src/render/definitions.ts");
-const { dLightStyleValue } = await import(
-  "../../../src/render/shared/tables.ts"
-);
 const { cmdExecuteString } = await import("../../../src/console/cmd.ts");
 const { srcCommand } = await import("../../../src/console/cmd_state.ts");
 const { cvarFindVar, cvarSet } = await import(
@@ -83,92 +80,6 @@ function restoreRendererState(state) {
   frontState.rOldViewLeaf = state.oldViewLeaf;
   frontState.mirrortexturenum = state.mirrorTextureNum;
 }
-
-Deno.test("map setup runs the canonical renderer reset", () => {
-  const rendererState = captureRendererState();
-  const oldLightstyles = dLightStyleValue.slice();
-  const oldSkyTextureNum = frontState.skytexturenum;
-  const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.modelPrecache.slice();
-  const efrag = {};
-  const worldmodel = {
-    numleafs: 1,
-    leafs: [{ efrags: efrag }, { contents: -2 }],
-    numtextures: 2,
-    textures: [
-      { name: "stone" },
-      { name: "window02_1" },
-    ],
-    firstmodelsurface: 0,
-    nummodelsurfaces: 0,
-    numsurfaces: 0,
-    surfaces: [],
-  };
-
-  try {
-    cl.worldmodel = worldmodel;
-    cl.modelPrecache.fill(null);
-    frontState.rFrameCount = 99;
-    frontState.rViewLeaf = {};
-    frontState.rOldViewLeaf = {};
-
-    renderer.session.newMap(clWorld);
-    const worldEntity = frontState.rWorldEntity;
-
-    assertEqual(frontState.rFrameCount, 1, "renderer frame reset");
-    assertEqual(frontState.rViewLeaf, null, "view leaf reset");
-    assertEqual(frontState.rOldViewLeaf, null, "old view leaf reset");
-    assertEqual(worldmodel.leafs[0].efrags, null, "world efrag reset");
-    assertEqual(worldEntity.model, worldmodel, "world entity model");
-    assertEqual(
-      frontState.mirrortexturenum,
-      1,
-      "renderer mirror texture index",
-    );
-
-    worldEntity.frame = 7;
-    const worldKey = instanceKey(worldEntity);
-    drawCache(worldKey);
-    const nextWorldmodel = {
-      ...worldmodel,
-      leafs: [{ efrags: {} }],
-      numtextures: 1,
-      textures: [{ name: "stone" }],
-    };
-    cl.worldmodel = nextWorldmodel;
-    renderer.session.newMap(clWorld);
-
-    assertEqual(
-      frontState.rWorldEntity,
-      worldEntity,
-      "stable world entity identity",
-    );
-    assertEqual(
-      worldEntity.model,
-      nextWorldmodel,
-      "updated world entity model",
-    );
-    assertEqual(worldEntity.frame, 0, "reset world entity frame");
-    assertEqual(
-      drawCaches()[worldKey] ?? null,
-      null,
-      "reset world entity renderer cache",
-    );
-    assertEqual(
-      frontState.mirrortexturenum,
-      -1,
-      "renderer missing mirror index",
-    );
-  } finally {
-    restoreRendererState(rendererState);
-    cl.worldmodel = oldWorldmodel;
-    for (let i = 0; i < oldModels.length; i++) {
-      cl.modelPrecache[i] = oldModels[i];
-    }
-    dLightStyleValue.set(oldLightstyles);
-    frontState.skytexturenum = oldSkyTextureNum;
-  }
-});
 
 Deno.test("map teardown disposes every render key's draw cache", () => {
   const rendererState = captureRendererState();

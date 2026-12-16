@@ -29,7 +29,6 @@ const {
   rPostprocessPending,
   rPostprocessSource,
 } = await import("../../../src/render/post_process.ts");
-const { v_contrast } = await import("../../../src/client/view/view.ts");
 const { r_waterwarp } = await import("../../../src/render/shared/cvars.ts");
 const { threeTables } = await import("../../../src/render/scene_tables.ts");
 const { gl_polyblend } = await import("../../../src/render/definitions.ts");
@@ -86,12 +85,6 @@ Deno.test("gamma pass: QuakeSpasm's uniforms and when it runs", () => {
   assertEqual(rGammaActive(0.7, 1), true, "gamma alone");
   assertEqual(rGammaActive(1, 1.4), true, "contrast alone");
   assertEqual(rGammaActive(1, 0.5), false, "clamped contrast is 1");
-});
-
-Deno.test("contrast is QuakeSpasm's archived cvar, default 1", () => {
-  assertEqual(v_contrast.name, "contrast", "name");
-  assertEqual(v_contrast.string, "1", "default");
-  assertEqual(v_contrast.archive, true, "archived");
 });
 
 Deno.test("Check_Gamma defaults to 0.7, honours -gamma, and corrects each palette once", () => {

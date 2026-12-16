@@ -1,7 +1,7 @@
 // The lobby Durable Object's logic, without the Workers-only parts
 // (worker.js holds those), so Deno tests can drive it with a fake ctx.
-// The room table and the signal relay are apps/lobby/lobby_rtc.ts, which the
-// Deno lobby shares. Design: docs/design/browser-hosted-rooms.md, "Signalling and
+// The room table and the signal relay are apps/lobby/lobby_rtc.ts, and
+// ../../local_lobby.ts runs this class on a developer's machine. Design: docs/design/browser-hosted-rooms.md, "Signalling and
 // the lobby".
 //
 // The object hibernates between messages and loses its memory, so each
@@ -14,8 +14,7 @@
 // and joiners that ran out of time: webSocketClose doesn't always come when
 // a connection drops.
 //
-// This lobby only knows rooms hosted in browsers. LOBBY_CREATE is refused,
-// since nothing here can start a Deno room. With TURNSTILE_SITEKEY set, a
+// Rooms are hosted in browsers, never by the lobby. With TURNSTILE_SITEKEY set, a
 // LOBBY_HOST and a LOBBY_JOIN need a Turnstile token (apps/lobby/turnstile.ts).
 
 import {
@@ -24,7 +23,6 @@ import {
   RtcLobby,
 } from "../../lobby_rtc.ts";
 import {
-  LOBBY_CREATE,
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
   LOBBY_ERROR,
@@ -160,14 +158,14 @@ export class LobbyCore {
       this._save(ws, sid);
       await this._ensureAlarm();
     } else {
-      // One request per socket, as the Deno lobby does
+      // One request per socket
       this._end(sid, 1000, "");
     }
   }
 
   // The frames that answer one request. A host's or joiner's socket sends
   // everything through handleLongLived(), which rate limits it and refuses
-  // LIST and CREATE; any other socket's request goes to handle(), which caps
+  // LIST; any other socket's request goes to handle(), which caps
   // its size and leaves to this object the ones it returns null for.
   async _answer(sid, frame, now) {
     if (this.lobby.isLongLived(sid)) {
@@ -191,11 +189,6 @@ export class LobbyCore {
           data: _encoder.encode(JSON.stringify(rooms)),
         }];
       }
-      case LOBBY_CREATE:
-        return [_errorFrame(
-          sid,
-          "This lobby can't start rooms. Host one in your browser instead.",
-        )];
       default:
         // LOBBY_JOIN for a code that isn't a browser-hosted room's
         return [_errorFrame(sid, "Room not found. The game may have ended.")];

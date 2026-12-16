@@ -189,17 +189,13 @@ export function rSetParticleScene(scene: THREE.Scene | null): void {
 /**
  * Not in C. Three.js uploads a whole buffer attribute when needsUpdate is set;
  * limit the upload to the first count particles, which are the live ones.
- * (The server's Three.js shim has no update ranges, hence the check.)
  */
 export function rMarkParticleUpload(
   attribute: THREE.InstancedBufferAttribute,
   count: number,
 ): void {
-  if (attribute.clearUpdateRanges !== undefined) {
-    attribute.clearUpdateRanges();
-    attribute.addUpdateRange(0, count * attribute.itemSize);
-  }
-
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0, count * attribute.itemSize);
   attribute.needsUpdate = true;
 }
 

@@ -253,10 +253,8 @@ each of these:
 
 Slot counts (`netHasFreeClientSlot`, "server full") include bots: a bot
 holds a real slot. Room and lobby counts should report humans and bots
-apart: `countActivePlayers` (`apps/room-server/game_server.ts`, which also decides the
-idle exit), `room_process_manager.ts`'s player count, the Worker's
-`activeClients` and the RTC heartbeat. A room with only bots left is idle and
-exits, and the lobby lists bots apart from players. (**proposal**)
+apart: `countActivePlayers` (`apps/room-server/game_server.ts`), the Worker's
+`activeClients` and the RTC heartbeat. The lobby lists bots apart from players. (**proposal**)
 
 The wiki's "Bots don't join public lobby rooms" is about agent programs
 joining over the network (`apps/headless/agent_mcp.ts` listens on loopback only).

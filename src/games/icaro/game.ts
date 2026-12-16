@@ -23,7 +23,6 @@ import {
 } from "../shared/room_rules.ts";
 import { icaroAssets } from "./assets.ts";
 import { icaroManifest } from "./manifest.ts";
-import { installTsEntities } from "./ts_entities.ts";
 import { svUser } from "../../server/state.ts";
 
 export const icaroGame: GameModule = {
@@ -40,7 +39,6 @@ export const icaroGame: GameModule = {
     applyExitRules: roomApplyExitRules,
   },
   commands: { give: svGiveF },
-  install: installTsEntities,
 };
 
 /**

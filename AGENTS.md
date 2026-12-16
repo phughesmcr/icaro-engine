@@ -1,13 +1,13 @@
 # AGENTS.md
 
-Icaro Engine is a fully featured, web-native, modern Quake engine and a base for custom games, with modern multiplayer and mobile play ([structure review](docs/design/structure-review-2026-12.md)). Quake, its mods and its maps are the first game and the test bed: mods and maps must still load and play. It runs on Deno and must run well on low-end and high-end devices alike.
+Icaro is an engine for web games you share with a link and play together on most devices. Quake and its mods prove that it works: mods and maps must still load and play. It runs on Deno and must run well on low-end and high-end devices alike.
 
 ## Migration in progress
 
 The engine is being restructured as decided in the [structure review](docs/design/structure-review-2026-12.md) and staged in the [migration plan](docs/design/structure-migration-plan.md). Every migration PR names its gate:
 
 - **Mechanical** (moves, renames, splits, toolchain, wiring): test outcomes and `tools/bench` checksums don't change, and no tested behaviour loses its only test.
-- **Behaviour** (one `pmove`, the Icaro protocol, the entity store, the game API, separate realms): the content sweep (`docs/wiki/games.md`), the netplay baseline (`deno task netplay` against `docs/netplay-baseline-2026-12.md`), the browser smoke test, and the tests the PR names.
+- **Behaviour** (one `pmove`, the Icaro protocol, separate realms): the content sweep (`docs/wiki/games.md`), the netplay baseline (`deno task netplay` against `docs/netplay-baseline-2026-12.md`), the browser smoke test, and the tests the PR names.
 
 The layout freeze has landed. The tree is `apps/` (`web`, `room-server`, `lobby`, `edge`, `headless`), `src/` with one folder per job (`sim`, `vm`, `game-api`, `server`, `client`, `host`, `fx`, `fs`, `console`, `ui`, `audio`, `net`, `render`, `platform`, `games`, `util`, `wire`), `vendor/`, `content/base/`, `tools/` and `tests/`. `tools/layer_graph.js` assigns each file its layer (by folder; `LAYERS` rows for the exceptions).
 

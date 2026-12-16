@@ -1,9 +1,8 @@
 # Icaro Engine
 
-A web-native indie game engine based on modern Quake engines. It runs in the
-browser on Three.js (WebGPU, with a WebGL2 fallback), on low-end devices as well
-as high-end ones. Quake, its mods and the 2021
-rerelease are its first game and its test suite. It began as a fork of
+Icaro is an engine for web games you share with a link and play together on most
+devices. Quake and its mods prove that it works. It is based on modern Quake
+engines and draws with Three.js (WebGPU, with a WebGL2 fallback). It began as a fork of
 [three-quake](https://github.com/mrdoob/three-quake)
 
 Play it at [quake.anglezarke.games](https://quake.anglezarke.games). No game
@@ -17,8 +16,7 @@ Needs [Deno](https://deno.com) (the version in `.tool-versions`). Vite and
 Playwright run under Deno.
 
 ```bash
-deno install
-deno task worktree-setup   # once in each new git worktree
+deno install               # in each git worktree too
 deno task fetch-data       # LibreQuake, for the tests and servers
 deno task serve            # http://127.0.0.1:8137/
 deno task ci               # fmt check, tests, lint, type check, in parallel
@@ -52,10 +50,10 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
   LibreQuake's downloads
   ([apps/edge/librequake/README.md](apps/edge/librequake/README.md)) and
   their tests. `src/main.ts` there is the page's entry. It is Vite's root; `vite.config.ts` is at the top of the repository.
-- `apps/room-server/`: the room server and the MCP server for playing agents
-  ([apps/room-server/README.md](apps/room-server/README.md), which covers the lobby too).
-- `apps/lobby/`: the lobby server, and the lobby for browser-hosted rooms as a
-  Cloudflare Worker ([apps/lobby/worker/README.md](apps/lobby/worker/README.md)).
+- `apps/room-server/`: the game server without a browser
+  ([apps/room-server/README.md](apps/room-server/README.md)).
+- `apps/lobby/`: the lobby that lists players' rooms and connects them, as a
+  Cloudflare Worker and for this machine ([apps/lobby/worker/README.md](apps/lobby/worker/README.md)).
 - `apps/headless/`: the headless host, the agent and the developer tools.
 - `content/base/`: Icaro's own base content and QuakeC, the generators that build it
   (`content/base/gen/`) and their tests (`content/base/tests/`).
