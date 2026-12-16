@@ -122,20 +122,12 @@ async function main() {
     const urlCfg = engineParseURL(urlParams);
     for (const message of urlCfg.messages) sysPrintf("%s\n", message);
 
-    let withGame = true;
-    if (
-      base === "librequake" && urlCfg.games.length > 0 && urlCfg.base === null
-    ) {
-      // the link asked for a pack of id's data, which isn't in this browser
-      // (the intro page said so): play LibreQuake without the pack
-      withGame = false;
-    }
     const { basedir, id1dir, message: baseMessage } = urlCfgBaseDirs(base);
     if (baseMessage !== null) sysPrintf("%s\n", baseMessage);
 
     // The page's ?game= picks the game, as the launcher's and the Game data
     // panel's Play buttons set it
-    const argv = urlCfgArgv(urlCfg, withGame);
+    const argv = urlCfgArgv(urlCfg, base);
 
     await engineStart({
       urlCfg,

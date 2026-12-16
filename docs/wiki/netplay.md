@@ -143,8 +143,8 @@ Connecting:
 - A host's mod isn't named to the joiner. The join stops if a model is missing or the map
   has another number of submodels, and says that the server may run a mod. A mod that
   replaces a map with one of the same number still loads the wrong map.
-- A room link with both `base=librequake` and a mission pack's `game=` stops with a "not
-  found" error, and a `?base=rerelease` link doesn't say that the data is missing.
+- A link to a mission pack or a mod stops with a "not found" error for a player who has
+  id's data but not that pack. The launcher asks only for the base data that is missing.
 - Players behind one address can't fill a 16-player room at once: the lobby takes 10 joins
   a minute from an address, 2 at a time to one room, and 16 connections. The rest go back
   to the menu. This would hit a tournament that uses the public lobby from one network.

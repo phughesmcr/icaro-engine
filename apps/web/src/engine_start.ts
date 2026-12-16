@@ -9,7 +9,7 @@
 import {
   sysError,
   sysPrintf,
-  sysSetPageBase,
+  sysSetPageContent,
 } from "../../../src/platform/sys.ts";
 import {
   comGameDirArgs,
@@ -316,7 +316,7 @@ export async function engineStart(
     });
   }
 
-  sysSetPageBase(base ?? "id1");
+  sysSetPageContent(base ?? "id1", comGameDirArgs(parms.argv));
 
   // index.html's <progress>. Each pak reports its own fraction, 0 to 1.
   const loadingProgress = document.getElementById("loading-progress");
