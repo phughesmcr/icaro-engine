@@ -62,11 +62,12 @@ tournaments and for tests. Nobody is planning a permanent set of servers.
 Anglezarke Games can run a tournament on one game server, which players join by a link:
 
 1. Start the server with the event's map and rules. `-maxperip` is the number of
-   connections one address may open: give it at least the number of players who share a
-   venue's connection. It is 8 otherwise, and changes this server only.
+   connections one address may open: give it the number of players who share a venue's
+   connection and a few more, since a lost connection counts until it times out (65 s).
+   It is 8 otherwise, and changes this server only.
 
    ```bash
-   deno task game -map lqdm7 -maxclients 16 -maxperip 16 -fraglimit 20 -timelimit 10
+   deno task game -map lqdm7 -maxclients 16 -maxperip 20 -fraglimit 20 -timelimit 10
    ```
 
 2. Put it at `wss://tournament.anglezarke.games`, with a Cloudflare Tunnel or a
@@ -80,7 +81,7 @@ Anglezarke Games can run a tournament on one game server, which players join by 
   (`src/platform/browser/url_config.ts`), and any other address is refused. Another
   address needs a change there and a new deploy of the page. A fork lists its own.
 - These links don't use the lobby, so its limits don't apply and stay as they are.
-- A page on your own machine or a private network may also join a server on one. To try it
+- A page on your own machine may also join a server there or on a private network. To try it
   out, run the server as above and `deno task serve`, then open
   `http://127.0.0.1:8137/?base=librequake&connect=ws://127.0.0.1:26000`.
 - A player who couldn't join (the server was full or not up yet) is back at the menu, and

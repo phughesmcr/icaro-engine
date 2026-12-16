@@ -749,18 +749,25 @@ const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
 /**
- * Whether hostname (lowercase, as URL parses it) is this machine or a private
- * network: localhost, *.localhost, 127.0.0.0/8, [::1], 10.0.0.0/8,
- * 172.16.0.0/12 or 192.168.0.0/16.
+ * Whether hostname (lowercase, as URL parses it) is this machine: localhost,
+ * *.localhost, 127.0.0.0/8 or [::1].
+ */
+function urlCfgHostIsLoopback(hostname: string): boolean {
+  return hostname === "localhost" || hostname.endsWith(".localhost") ||
+    hostname === "[::1]" || IPV4.exec(hostname)?.[1] === "127";
+}
+
+/**
+ * Whether hostname is this machine (urlCfgHostIsLoopback) or a private
+ * network: 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16.
  */
 function urlCfgHostIsLocal(hostname: string): boolean {
-  if (hostname === "localhost" || hostname.endsWith(".localhost")) return true;
-  if (hostname === "[::1]") return true;
+  if (urlCfgHostIsLoopback(hostname)) return true;
   const ip = IPV4.exec(hostname);
   if (ip === null) return false;
   const a = Number(ip[1]);
   const b = Number(ip[2]);
-  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) ||
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168);
 }
 
@@ -807,8 +814,8 @@ const GAME_SERVERS: readonly string[] = ["wss://tournament.anglezarke.games"];
 /**
  * The game server a page's ?connect= names, as sysParseLobbyURL returns it, or
  * null when the link's server is refused: it must be one of GAME_SERVERS. A
- * page that is itself on this machine or a private network (pageHostname, as
- * location.hostname) may also join a server on one, to try an event out.
+ * page on this machine (pageHostname, as location.hostname) may also join a
+ * server on this machine or a private network, to try an event out.
  */
 export function urlCfgGameServer(
   raw: unknown,
@@ -817,7 +824,7 @@ export function urlCfgGameServer(
   const server = sysParseLobbyURL(raw);
   if (server === null) return null;
   if (GAME_SERVERS.includes(server)) return server;
-  return urlCfgHostIsLocal(pageHostname) &&
+  return urlCfgHostIsLoopback(pageHostname) &&
       urlCfgHostIsLocal(new URL(server).hostname) ?
     server :
     null;

@@ -511,7 +511,7 @@ Deno.test("URLCfg_LobbyServer: public lobbies need a DNS name and TLS", () => {
   }
 });
 
-Deno.test("a ?connect= link joins only a listed game server, or a local one from a local page", () => {
+Deno.test("a ?connect= link joins only a listed game server, or a local one from a page on this machine", () => {
   const event = "wss://tournament.anglezarke.games";
   const site = "quake.anglezarke.games";
   const cases: [string | null, string, string | null][] = [
@@ -531,7 +531,8 @@ Deno.test("a ?connect= link joins only a listed game server, or a local one from
     ["ws://127.0.0.1:26000", site, null],
     ["ws://192.168.1.20:26000", site, null],
     ["ws://127.0.0.1:26000", "127.0.0.1", "ws://127.0.0.1:26000"],
-    ["ws://192.168.1.20:26000", "192.168.1.5", "ws://192.168.1.20:26000"],
+    ["ws://192.168.1.20:26000", "localhost", "ws://192.168.1.20:26000"],
+    ["ws://192.168.1.20:26000", "192.168.1.5", null],
     ["ws://[::1]:26000", "[::1]", "ws://[::1]:26000"],
     ["", "localhost", null],
     [null, "localhost", null],
