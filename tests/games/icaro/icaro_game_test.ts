@@ -6,7 +6,6 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../support/assert.ts";
-import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import {
@@ -36,10 +35,11 @@ import { gameClientState } from "../../../src/host/game_client.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
 import { hostWriteConfiguration } from "../../../src/host/startup.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
-import { OP_ADD_F, OP_DONE } from "../../../src/vm/opcodes.ts";
-import { clQcvm } from "../../../src/vm/progs_state.ts";
-import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
-import { touchPort } from "../../../src/platform/ports/touch_port.ts";
+import { touchArea } from "../../../src/platform/ports/touch_port.ts";
+import { vid } from "../../../src/platform/vid_state.ts";
+import { conState } from "../../../src/console/console_state.ts";
+import { csqcDraw } from "../../../src/client/csqc/draw_calls.ts";
+import { comLoadCsprogs } from "../../../src/fs/game_files.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -140,11 +140,11 @@ function drawn(fn) {
 
 function withHealth(health, fn) {
   const saved = cl.stats[STAT_HEALTH];
-  cl.stats[STAT_HEALTH] = health;
+  cl.stats[STAT_HEALTH] = cl.statsf[STAT_HEALTH] = health;
   try {
     return fn();
   } finally {
-    cl.stats[STAT_HEALTH] = saved;
+    cl.stats[STAT_HEALTH] = cl.statsf[STAT_HEALTH] = saved;
   }
 }
 
@@ -327,25 +327,112 @@ Deno.test("icaro: a room can start on any mounted map", () => {
   press(K_ESCAPE);
 });
 
-Deno.test("icaro: the HUD is a face and the health's digits", () => {
-  const pics = (health) => withHealth(health, () => drawn(client.drawHud).pics);
-  assertEqual(pics(100), 4, "100");
-  assertEqual(pics(42), 3, "42");
-  assertEqual(pics(7), 2, "7");
-  assertEqual(pics(0), 2, "0");
-  assertEqual(pics(-30), 2, "below 0 shows 0");
-  assertEqual(client.hudLines(100, 1), 0, "lines taken from the view");
+// A phone on its side, one upright and a computer, in CSS pixels: the insets,
+// the touch buttons' row and the canvas CSQC draws on.
+const SCREENS = {
+  landscape: [844, 390, { insetLeft: 47, insetRight: 47 }, [59, 12, 201, 52]],
+  lefthanded: [844, 390, { insetLeft: 47 }, [643, 12, 785, 52]],
+  upright: [390, 844, { insetTop: 47 }, [12, 59, 154, 99]],
+  "upright, full row": [360, 740, {}, [12, 12, 290, 92]],
+  computer: [1280, 720, {}, [0, 0, 0, 0]],
+};
 
-  const rect = () => touchPort.sbarGetFootprint()[0];
-  assert(rect().w > 0 && rect().h > 0, "the touch controls know its place");
-
-  const viewsize = cvarFindVar("viewsize").string;
-  cvarSet("viewsize", "120");
+/**
+ * Runs fn(draw) with the base pak's client program on one of SCREENS. draw
+ * calls a GameClient member and returns what the program drew: pictures,
+ * strings, and the area they cover in CSS pixels.
+ */
+function withProgram(screen, fn) {
+  const [width, height, insets, bar] = SCREENS[screen];
+  const saved = { draw: { ...csqcDraw }, area: { ...touchArea } };
+  const size = [vid.width, vid.height];
+  const unit = width > height ? height / 260 : 1; // CSS pixels
+  let out = null;
+  const cover = (x, y, w, h) => {
+    out.left = Math.min(out.left, x * unit);
+    out.top = Math.min(out.top, y * unit);
+    out.right = Math.max(out.right, (x + w) * unit);
+    out.bottom = Math.max(out.bottom, (y + h) * unit);
+  };
+  Object.assign(csqcDraw, {
+    drawCachePicQC: (name) => ({ name, width: 100, height: 24 }),
+    drawFillEx: (x, y, w, h) => cover(x, y, w, h),
+    drawGetVirtualHeight: () => height / unit,
+    drawGetVirtualWidth: () => width / unit,
+    drawRawStringEx: (_x, _y, _w, _h, text) => out.strings.push(text),
+    drawResetClipping: () => {},
+    drawSubPicScaled: (x, y, w, h, pic) => {
+      cover(x, y, w, h);
+      out.pics.push(pic.name.replace("gfx/", ""));
+    },
+  });
+  Object.assign(touchArea, insets, {
+    barLeft: bar[0],
+    barTop: bar[1],
+    barRight: bar[2],
+    barBottom: bar[3],
+  });
+  [vid.width, vid.height] = [width, height];
   try {
-    assertEqual(pics(100), 0, "viewsize 120 hides it");
-    assertEqual(rect().w, 0, "its place then");
+    assert(clLoadCSProgsFrom(comLoadCsprogs), "the base pak has no program");
+    fn((member) => {
+      out = {
+        pics: [],
+        strings: [],
+        left: Infinity,
+        top: Infinity,
+        right: 0,
+        bottom: 0,
+      };
+      client[member]();
+      return out;
+    });
   } finally {
-    cvarSet("viewsize", viewsize);
+    clShutdownCSProgs();
+    Object.assign(csqcDraw, saved.draw);
+    Object.assign(touchArea, saved.area);
+    [vid.width, vid.height] = size;
+  }
+}
+
+Deno.test("icaro: the HUD is a face and the health's digits", () => {
+  withProgram("computer", (draw) => {
+    const pics = (health) =>
+      withHealth(health, () => draw("drawHud").pics.join());
+    assertEqual(pics(100), "face1,num_0,num_0,num_1", "100");
+    assertEqual(pics(42), "face3,num_2,num_4", "42");
+    assertEqual(pics(7), "face5,anum_7", "7 is red");
+    assertEqual(pics(-30), "face5,anum_0", "below 0 shows 0");
+    assertEqual(client.hudLines(100, 1), 0, "lines taken from the view");
+
+    const viewsize = cvarFindVar("viewsize").string;
+    cvarSet("viewsize", "120");
+    try {
+      assertEqual(pics(100), "", "viewsize 120 hides it");
+    } finally {
+      cvarSet("viewsize", viewsize);
+    }
+  });
+});
+
+Deno.test("icaro: the HUD keeps to the top, clear of the notch, the touch buttons and the messages", () => {
+  for (const screen of Object.keys(SCREENS)) {
+    withProgram(screen, (draw) => {
+      const r = withHealth(100, () => draw("drawHud"));
+      const [width, height] = SCREENS[screen];
+      const a = touchArea;
+      assert(
+        r.left >= a.insetLeft && r.right <= width - a.insetRight &&
+          r.top >= a.insetTop && r.bottom < height / 4,
+        screen + ": on screen, at the top: " + JSON.stringify(r),
+      );
+      assert(
+        r.left >= a.barRight || r.right <= a.barLeft || r.top >= a.barBottom,
+        screen + ": clear of the buttons: " + JSON.stringify(r),
+      );
+      assert(conState.conHudTop >= r.bottom, screen + ": messages are below");
+    });
+    assertEqual(conState.conHudTop, 0, "the room goes with the program");
   }
 });
 
@@ -359,21 +446,28 @@ Deno.test("icaro: +showscores lists the players, most frags first", () => {
     player("bob", 12),
     player("cat", -1),
   ];
+  const LIST = "12,bob,3,ann,-1,cat";
   try {
-    assertEqual(drawn(client.drawHud).strings.length, 0, "not held");
-    cmdExecuteString("+showscores", srcCommand);
-    const out = drawn(client.drawHud);
-    assertEqual(out.strings.join(), "bob,ann,cat", "names");
-    // each number is drawn from its last digit
-    assertEqual(out.text, "2131-", "frags");
-    cmdExecuteString("-showscores", srcCommand);
-    assertEqual(drawn(client.drawHud).strings.length, 0, "released");
+    withProgram("upright", (draw) => {
+      assertEqual(draw("drawHud").strings.join(), "", "not held");
+      cmdExecuteString("+showscores", srcCommand);
+      assertEqual(draw("drawHud").strings.join(), LIST, "held");
+      cmdExecuteString("-showscores", srcCommand);
+      assertEqual(draw("drawHud").strings.join(), "", "released");
 
-    cl.intermission = 1;
-    assertEqual(drawn(client.drawHud).pics, 0, "no health at intermission");
-    const over = drawn(client.drawIntermission);
-    assertEqual(over.strings.length, 3, "players at intermission");
-    assertEqual(over.pics, 1, "its title");
+      cl.intermission = 1;
+      const over = draw("drawIntermission");
+      assertEqual(over.pics.join(), "complete.lmp", "no health, a title");
+      assertEqual(over.strings.join(), LIST, "players at intermission");
+
+      cl.intermission = 2;
+      const end = draw("drawFinale");
+      assertEqual(end.pics.join(), "finale.lmp", "the finale's title");
+      assert(conState.conHudTop >= end.bottom, "its text is below the title");
+
+      cl.intermission = 0;
+      assert(draw("drawHud").pics[0].startsWith("face"), "then the health");
+    });
   } finally {
     cl.intermission = 0;
     cmdExecuteString("-showscores", srcCommand);
@@ -381,33 +475,16 @@ Deno.test("icaro: +showscores lists the players, most frags first", () => {
   }
 });
 
-Deno.test("icaro: a csprogs.dat HUD replaces it", () => {
-  const w = new ProgsWriter();
-  const one = w.float(1);
-  const runs = {};
-  for (const name of ["CSQC_DrawHud", "CSQC_DrawScores"]) {
-    const ofs = runs[name] = w.global("n_" + name, 2);
-    w.function(name, {}, () => [[OP_ADD_F, ofs, one, ofs], [OP_DONE]]);
-  }
-  const data = w.build({ crc: PROGHEADER_CRC });
-  const ran = (name) => clQcvm.prGlobalsFloat[runs[name]];
-
-  assert(clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null), "load");
+Deno.test("icaro: with no client program the health is a line of text", () => {
+  const line = (member) => drawn(client[member]).strings.join();
+  assertEqual(withHealth(42, () => line("drawHud")), "HEALTH 42", "health");
+  cl.intermission = 1;
   try {
-    assertEqual(drawn(client.drawHud).pics, 0, "the game's pictures");
-    assertEqual(ran("CSQC_DrawHud"), 1, "CSQC_DrawHud runs");
-    assertEqual(client.hudLines(100, 1), 0, "lines taken from the view");
-    assertEqual(touchPort.sbarGetFootprint()[0].w, 0, "footprint");
-
-    const before = ran("CSQC_DrawScores");
-    cl.intermission = 1;
-    assertEqual(drawn(client.drawIntermission).pics, 0, "intermission");
-    assertEqual(ran("CSQC_DrawScores"), before + 1, "CSQC_DrawScores runs");
+    assertEqual(line("drawHud"), "", "not at intermission");
+    assertEqual(line("drawIntermission"), "LEVEL COMPLETE", "intermission");
   } finally {
     cl.intermission = 0;
-    clShutdownCSProgs();
   }
-  assert(drawn(client.drawHud).pics > 0, "the health is back without it");
 });
 
 Deno.test("icaro: New Game asks before it ends a game", () => {
