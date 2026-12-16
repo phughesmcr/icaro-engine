@@ -153,7 +153,7 @@ hooks are in `apps/web/src/main.ts` (#571), `src/platform/browser/userdata.ts`,
 `src/fs/game_files.ts`, `src/platform/browser/audio/cd_audio.ts` and `sw.js`.
 `apps/edge/librequake/` serves the release zips from R2. The Electron app
 that streamed the pinned zip is archived
-([desktop](../archive/desktop.md), #499).
+(#499).
 
 The repository ships no pak: id's shareware `static/pak0.pak` was removed, and
 the tests, benchmarks, servers and game-room image run LibreQuake too
@@ -184,7 +184,5 @@ its own. The download itself wasn't rerun in a browser. (unchecked)
 
 [GAMEDEV](../../GAMEDEV.md) (making a game in a fork);
 [engine-interfaces](../design/engine-interfaces.md) §2.7 (`GameModule`);
-[architecture-plan](../architecture-plan.md#measured-again-1011-2026-12-07)
-(how far Icaro is from Quake);
 [librequake-content](../librequake-content.md);
 [rerelease-bots-nav](../design/rerelease-bots-nav.md) (bots and `.nav` pathing).

@@ -1,7 +1,5 @@
 // Origin: Icaro
-// What a game supplies to the engine: docs/design/engine-interfaces.md 2.7,
-// as amended by docs/archive/architecture-phases-2026-12.md "Phase 4, decided
-// 2026-12-01". The entry points (apps/web/src/engine_start.ts,
+// What a game supplies to the engine: docs/design/engine-interfaces.md 2.7. The entry points (apps/web/src/engine_start.ts,
 // apps/room-server/game_server.ts, apps/headless/host.ts's callers) register
 // their games in a GameRegistry (src/games/registry.ts; server_games.ts,
 // client_registry.ts) and pass the chosen game's halves to the host, which
@@ -465,8 +463,7 @@ export interface ClientAssets {
 /**
  * The game's client half, which the browser and headless entry points pass
  * to clHostRegister. Not a GameModule member: apps/room-server/game_server.ts
- * imports the GameModule, and the dedicated server loads no client module
- * (docs/archive/architecture-phases-2026-12.md, "Phase 4 is done when").
+ * imports the GameModule, and the dedicated server loads no client module.
  */
 export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;

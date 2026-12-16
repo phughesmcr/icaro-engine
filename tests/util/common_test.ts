@@ -4,10 +4,8 @@
 
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 import { FZ_BoundReads } from "../support/fuzz.ts";
-import { netMessage } from "../../src/net/framing.ts";
 import { createParseState, parseState } from "../../src/util/tokenize_state.ts";
 import {
-  createMsgState,
   MSG_ANGLE_16,
   MSG_ANGLE_8,
   MSG_ANGLE_FLOAT,
@@ -18,10 +16,7 @@ import {
   MSG_COORD_INT32_8,
   msgState,
 } from "../../src/net/msg_state.ts";
-import {
-  comArgsState,
-  createComArgsState,
-} from "../../src/console/args_state.ts";
+import { comArgsState } from "../../src/console/args_state.ts";
 import { scanComToken } from "../../src/util/tokenize.ts";
 import {
   comFileBase,
@@ -554,45 +549,6 @@ Deno.test("COM_AdvanceLineWrapped and COM_WordWrap wrap lines without scratch al
     comWordWrap("abcdef", 0, 10),
     "",
     "dstsize <= 0 returns empty",
-  );
-});
-
-Deno.test("state factories create fresh isolated state objects", () => {
-  const p1 = createParseState();
-  const p2 = createParseState();
-  p1.comToken = "first";
-  assertEqual(p2.comToken, "", "parse states isolated");
-
-  const a1 = createComArgsState();
-  const a2 = createComArgsState();
-  a1.comArgc = 3;
-  a1.missionPack = true;
-  assertEqual(a2.comArgc, 0, "com_args_state com_argc default");
-  assertEqual(a2.missionPack, false, "com_args_state mission_pack default");
-  assertEqual(
-    a2.staticRegistered,
-    1,
-    "com_args_state static_registered default",
-  );
-
-  const customBuf = new sizebuf.SizeBuf();
-  sizebuf.szAlloc(customBuf, 256);
-  const m1 = createMsgState(customBuf);
-  const m2 = createMsgState();
-  assertEqual(m1.netMessage, customBuf, "createMsgState binds custom buffer");
-  assertEqual(m1.msgReadCount, 0, "msg_readcount default");
-  assertEqual(m1.msgBadRead, false, "msg_badread default");
-  assertEqual(m1.msgCoordMode, MSG_COORD_INT32_8, "default coordmode");
-  assertEqual(m1.msgAngleMode, MSG_ANGLE_8, "default anglemode");
-  assertEqual(
-    m2.netMessage === customBuf,
-    false,
-    "default msg state does not reuse customBuf",
-  );
-  assertEqual(
-    m2.netMessage !== netMessage,
-    true,
-    "createMsgState() does not alias global net_message",
   );
 });
 

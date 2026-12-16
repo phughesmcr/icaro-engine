@@ -312,8 +312,7 @@ package but Miski (above).
   confirmed:** the licences of the components built into the Deno binary.
   Source: [denoland/deno_docker](https://github.com/denoland/deno_docker).
 - **Electron** left this tree. The branch `archive/desktop-electron` keeps
-  the host, and [docs/archive/desktop.md](docs/archive/desktop.md) is its wiki
-  page. Its MIT and Chromium notices stay on that branch.
+  the host. Its MIT and Chromium notices stay on that branch.
 - **Gymnasium and NumPy, versions not pinned.** Python packages that only
   [tools/agent/icaro_env.py](tools/agent/icaro_env.py) imports. Installing them
   brings their own dependencies, which aren't listed here. Licences: Gymnasium

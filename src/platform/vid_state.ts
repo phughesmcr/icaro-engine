@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
 // Origin: Icaro; WinQuake/vid.h; Ironwail Quake/gl_vidsdl.c
-// Target-neutral video, WebXR, and WebGL context-loss state and driver port
-// (docs/archive/architecture-plan-2026-11.md step 11, P4).
+// Target-neutral video, WebXR, and WebGL context-loss state and driver port.
 // Browser implementations (video.ts, vsync.ts, webxr.ts, context_loss.ts)
 // register into this module so core and game modules never import browser-only
 // files directly.
@@ -426,17 +425,6 @@ export const vidContextLossDefaults: Readonly<ContextLossDriver> = Object
 
 const _contextLossDriver: ContextLossDriver = { ...vidContextLossDefaults };
 const _contextRestoredHooks: (() => void)[] = [];
-
-/** The drivers and hooks registered here, for tools/wiring_snapshot.ts. */
-export function vidDriverRecords() {
-  return {
-    video: _vidDriver,
-    contextLoss: _contextLossDriver,
-    contextRestored: _contextRestoredHooks,
-    xr: _xrDriver,
-    xrHud: _getXRHud,
-  };
-}
 
 /** Installs the context-loss driver (browser/context_loss.ts). */
 export function vidContextLossInstall(driver: ContextLossDriver): void {

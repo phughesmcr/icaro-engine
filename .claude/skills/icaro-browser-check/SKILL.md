@@ -123,8 +123,7 @@ For a check inside a feature PR: a short list in the PR body under
 
 For a standalone check of `dev`: a docs-only PR with
 `docs/browser-check-<date>.md`, headed by the commit checked, and an index line
-in `docs/README.md` (earlier reports, in `docs/archive/`, show the format).
-Sections: Summary, Setup (browser, GPU backend, data,
+in `docs/README.md`. Sections: Summary, Setup (browser, GPU backend, data,
 commit), one section per area checked (what was done, what was seen, with
 screenshots in `docs/browser-check-<date>/`), Candidate follow-ups (each with
 the files likely involved), and Not verified. Don't fix anything in that PR.

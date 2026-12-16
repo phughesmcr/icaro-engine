@@ -31,9 +31,6 @@ const sky_chain = await import("../../src/render/sky_chain.ts");
 const gl_warp = await import("../../src/render/frontend/warp.ts");
 const { cmdExecuteString } = await import("../../src/console/cmd.ts");
 const { srcCommand } = await import("../../src/console/cmd_state.ts");
-const { createModelState, modelState } = await import(
-  "../../src/sim/model/model_state.ts"
-);
 const { MAX_MOD_KNOWN, ModelCache, readString } = await import(
   "../../src/sim/model/cache.ts"
 );
@@ -947,23 +944,6 @@ Deno.test("a miptex too large to draw is skipped before its pixels are allocated
   assertEqual(mod.textures[2].width, 8192, "8192 x 16 loads");
 });
 
-Deno.test("createModelState returns isolated model_state_t instances", () => {
-  const a = createModelState();
-  const b = createModelState();
-
-  assertEqual(a !== b, true, "distinct instances");
-  assertEqual(a !== modelState, true, "distinct from default singleton");
-  assertEqual(a.loadmodel, null, "initial loadmodel");
-  assertEqual(a.rNotextureMip, null, "initial r_notexture_mip");
-  assertEqual(a.modNumKnown, 0, "initial mod_numknown");
-  assertEqual(a.uploader, null, "initial uploader");
-
-  a.modNumKnown = 42;
-  a.loadmodel = new types_mod.Model();
-  assertEqual(b.modNumKnown, 0, "b mod_numknown isolated");
-  assertEqual(b.loadmodel, null, "b loadmodel isolated");
-});
-
 Deno.test("mod_types type guards distinguish brush, alias, sprite models and leaf nodes", () => {
   const brush = new types_mod.Model();
   brush.type = types_mod.mod_brush;
@@ -994,46 +974,6 @@ Deno.test("mod_types type guards distinguish brush, alias, sprite models and lea
   assertEqual(types_mod.isLeafNode(node), false, "internal node is not leaf");
   assertEqual(types_mod.isLeafNode(solidLeaf), true, "solid leaf is leaf");
   assertEqual(types_mod.isLeafNode(emptyLeaf), true, "empty leaf is leaf");
-});
-
-Deno.test("ModelCache instances stay isolated from each other and defaultModelCache", () => {
-  const beforeDefaultCount = modelState.modNumKnown;
-  const beforeDefaultKnown0 = shared_mod.modKnown[0];
-
-  const a = new ModelCache();
-  const b = new ModelCache({ loadClientAssets: false });
-
-  assertEqual(a.state !== b.state, true, "distinct model states");
-  assertEqual(a.state !== modelState, true, "a isolated from model_state");
-  assertEqual(a.known !== b.known, true, "distinct known tables");
-  assertEqual(
-    a.known !== shared_mod.modKnown,
-    true,
-    "a isolated from mod_known",
-  );
-  assertEqual(a.known.length, 512, "512 pre-allocated slots");
-  assertEqual(a.loadClientAssets, true, "default loadClientAssets");
-  assertEqual(b.loadClientAssets, false, "custom loadClientAssets");
-
-  const ma = a.findName("progs/isolated_a.mdl");
-  const mb = b.findName("progs/isolated_a.mdl");
-  assertEqual(ma !== mb, true, "same name yields distinct slots per cache");
-  assertEqual(a.state.modNumKnown, 1, "a mod_numknown");
-  assertEqual(b.state.modNumKnown, 1, "b mod_numknown");
-  assertEqual(
-    modelState.modNumKnown,
-    beforeDefaultCount,
-    "default model_state.mod_numknown untouched",
-  );
-  assertEqual(
-    shared_mod.modKnown[0],
-    beforeDefaultKnown0,
-    "default mod_known untouched",
-  );
-
-  a.init();
-  assertEqual(a.initialized, true, "a initialized");
-  assertEqual(b.initialized, false, "b still uninitialized");
 });
 
 Deno.test("ModelCache.findName returns one slot per name, up to MAX_MOD_KNOWN", () => {

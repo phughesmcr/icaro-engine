@@ -1,5 +1,4 @@
-// Phase 4 (docs/archive/architecture-phases-2026-12.md, "Phase 4, decided
-// 2026-12-01"): the dedicated server's import graph has no client module. It
+// Phase 4: the dedicated server's import graph has no client module. It
 // walks every static and dynamic (string-literal import()) edge
 // tools/layer_graph.js reads, from apps/room-server/game_server.ts. The host reaches the
 // client only through the ClientHost port (src/host/client_port.ts), which

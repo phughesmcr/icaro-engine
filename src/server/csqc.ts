@@ -12,7 +12,7 @@
  * does not acknowledge returns its flags to the mask (SVFTE_Ack and
  * SVFTE_DroppedFrame in Quakespasm-Spiked).
  *
- * Deviations from Quakespasm-Spiked (docs/design/csqc-full-design.md):
+ * Deviations from Quakespasm-Spiked:
  * - An update is `short number [byte high] short length bytes`, and the list
  *   ends with a short 0, so a client with no program can skip it and a demo
  *   plays without one (CSQC_ENT_* in protocol_defs.ts).

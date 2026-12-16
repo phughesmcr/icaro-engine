@@ -1,9 +1,7 @@
 /**
  * CSQC, the HUD set: Ironwail (3fa96fe) host.c CL_LoadCSProgs, pr_cmds.c's
  * client builtins and their rows of the builtin table, and the CSQC calls of
- * sbar.c Sbar_Draw and Sbar_IntermissionOverlay. The design, with the trust
- * rules for a server that isn't the player's own, is
- * docs/design/csqc-design-2026-12.md.
+ * sbar.c Sbar_Draw and Sbar_IntermissionOverlay.
  *
  * Every call into the program switches to the client's VM and back
  * (prSwitchQCVM), and none is made unless the server's VM is active and idle:
@@ -376,7 +374,7 @@ function pfClBreak(): void {
  * Deviation: until signon's last reply a line that runs "cmd" is held, and
  * sent after "begin" (`clCSQCSignonBegun`). Quakespasm-Spiked runs it at once,
  * before "spawn" clears the player's fields, and Arcane Dimensions' `cmd
- * csqcping` is lost (`docs/design/csqc-full-design.md`, decision 1).
+ * csqcping` is lost.
  * @see Ironwail Quake/pr_cmds.c PF_localcmd
  */
 function pfClLocalcmd(): void {

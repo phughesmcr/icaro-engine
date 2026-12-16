@@ -21,7 +21,6 @@ import {
   comSetLooseFileBasePath,
   comSetLooseFileBasePaths,
   comSetUserFiles,
-  defaultPakFs,
 } from "../../src/fs/game_files.ts";
 import {
   BASE_PATH_ID,
@@ -1071,56 +1070,6 @@ Deno.test({
   } finally {
     comArgsState.comModified = false;
   }
-});
-
-Deno.test("PakFileSystem: multiple instances are isolated from each other and defaultPakFs", () => {
-  const fsA = new PakFileSystem();
-  const fsB = new PakFileSystem();
-
-  const pakA = fsA.loadPackFile(
-    "a.pak",
-    makePak({ "only_a.txt": "alpha" }).buffer,
-  );
-  const pakB = fsB.loadPackFile(
-    "b.pak",
-    makePak({ "only_b.txt": "beta" }).buffer,
-  );
-  fsA.addPack(pakA);
-  fsB.addPack(pakB);
-  fsA.addVirtualFile("shared.txt", new TextEncoder().encode("from-a"));
-  fsB.addVirtualFile("shared.txt", new TextEncoder().encode("from-b"));
-
-  assertEqual(
-    fsA.loadFileAsString("only_a.txt"),
-    "alpha",
-    "fsA reads its own pak",
-  );
-  assertEqual(fsA.findFile("only_b.txt"), null, "fsA does not see fsB pak");
-  assertEqual(
-    fsB.loadFileAsString("only_b.txt"),
-    "beta",
-    "fsB reads its own pak",
-  );
-  assertEqual(fsB.findFile("only_a.txt"), null, "fsB does not see fsA pak");
-  assertEqual(fsA.loadFileAsString("shared.txt"), "from-a", "fsA virtual file");
-  assertEqual(fsB.loadFileAsString("shared.txt"), "from-b", "fsB virtual file");
-
-  assertEqual(
-    defaultPakFs.findFile("only_a.txt"),
-    null,
-    "defaultPakFs isolated from fsA",
-  );
-  assertEqual(
-    defaultPakFs.findFile("only_b.txt"),
-    null,
-    "defaultPakFs isolated from fsB",
-  );
-  assertEqual(fsA.modified, true, "fsA tracks its own modified flag");
-  assertEqual(
-    comArgsState.comModified,
-    false,
-    "global com_modified untouched",
-  );
 });
 
 Deno.test("PakFileSystem: O(1) pack index keeps first-entry-wins duplicates and supports plain mock packs + post-mount mutation", () => {

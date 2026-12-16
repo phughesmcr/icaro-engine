@@ -1,6 +1,5 @@
 // Origin: Icaro
-// Host-hidden port: core and game hooks for browser host_hidden.ts
-// (docs/archive/architecture-plan-2026-11.md step 11, P5).
+// Host-hidden port: core and game hooks for browser host_hidden.ts.
 // The realm's wiring (src/wire/) installs them on hostHiddenPort, once.
 
 import { sysPrintf } from "../sys.ts";

@@ -4,7 +4,7 @@
  * the world or on clients; what they keep (tokens, temp and zoned strings) and
  * the edicts etos numbers are the active VM's (progs_state.ts). The builtin
  * table and the server-only builtins are in src/server/builtins/server_builtins.ts, which
- * the client may not import (docs/design/csqc-design-2026-12.md).
+ * the client may not import.
  *
  * Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/pr_exec.c; Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/common/pr_bgcmd.c; FTEQW engine/common/common.c
  *

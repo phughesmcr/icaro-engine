@@ -1,6 +1,6 @@
 // Origin: Icaro
 // Userdata port: core hooks for userdata.ts and the demo driver for
-// demo.ts (docs/archive/architecture-plan-2026-11.md step 11, P5).
+// demo.ts.
 // The realm's wiring (src/wire/) installs storagePort and _userdataDriver.
 // UserdataDriver.openStore names StorageStore. That type stays in
 // storage_port.ts with the opener, so this import is type-only.
@@ -63,7 +63,7 @@ export const userdataDefaults: Readonly<UserdataDriver> = Object.freeze({
 
 const _userdataDriver: UserdataDriver = { ...userdataDefaults };
 
-/** The userdata callbacks, for tools/wiring_snapshot.ts. */
+/** The userdata callbacks installed. */
 export function userdataDriverRecord(): Readonly<UserdataDriver> {
   return _userdataDriver;
 }

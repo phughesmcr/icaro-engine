@@ -1,4 +1,4 @@
-// Phase 4E (docs/archive/architecture-phases-2026-12.md): the engine boots and
+// Phase 4E: the engine boots and
 // runs a map with a stub GameModule (src/game-api/game_module.ts) and no src/games/
 // code. The test brings the server up as apps/room-server/game_server.ts's
 // Host_Init_Server does, minus the network, with no ClientHost

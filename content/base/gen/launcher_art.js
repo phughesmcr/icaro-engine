@@ -1,5 +1,4 @@
-// The launcher's art (docs/design/intro-design-2026-12.md, "Backdrop"; web-only
-// tooling): the backdrop, a still of the base's start room; the Icaro mark as
+// The launcher's art: the backdrop, a still of the base's start room; the Icaro mark as
 // the page and app icons; and the iOS launch images. Plain files beside the
 // page, not in a pak (the intro has no pak reader), built here and never
 // committed: vite.config.ts serves them in development and

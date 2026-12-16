@@ -7,8 +7,7 @@
  *
  * A 2D polygon is appended to the 2D command list at once; a 3D one joins the
  * scene's polygons (src/render/frontend/scene_poly.ts), which `clearscene` empties and
- * `renderscene` draws. Quakespasm-Spiked has the 2D form only; this is FTEQW's
- * (docs/design/csqc-full-design.md, "2D builtins and polygons").
+ * `renderscene` draws. Quakespasm-Spiked has the 2D form only; this is FTEQW's.
  *
  * Deviations from FTEQW, each noted where it is: texture coordinates are held
  * to 0..1 (the picture is a rectangle of an atlas page), a polygon of fewer

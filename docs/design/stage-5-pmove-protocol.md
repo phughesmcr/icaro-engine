@@ -853,7 +853,7 @@ Two things stage 4 has decided for this stage:
    `clServerInStep` treats single player as in step with its server. Stage 4
    puts that server in a Worker whose reply is read a page frame after the
    move (a median of 34 ms against 17 ms in thread at 60 Hz,
-   [measured](../perf/perf-realms-2026-12.md)). From PR 6 single player
+   measured). From PR 6 single player
    predicts, as a Worker-hosted room's host already does. The test becomes
    `PF_NOPREDICT` and the lockstep `step` mode of stage 4 PR 6, which is in
    step by construction, not `serverInThread()` or `maxClients`. PR 6 records

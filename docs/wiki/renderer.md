@@ -207,5 +207,4 @@ when it loaded (its lightmaps are then RGB), else grey.
 ## Design notes
 
 [engine-interfaces](../design/engine-interfaces.md) §2.3 and §6 (the renderer
-port); [perf-world-batches](../perf/perf-world-batches-2026-12.md) (the
-world's texture arrays).
+port).

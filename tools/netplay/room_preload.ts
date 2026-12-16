@@ -1,6 +1,5 @@
 // Web-only developer tool, no Quake equivalent: preloaded into the room of the
-// netplay harness (tools/netplay/room.ts) and of the load bench
-// (tools/room/room_bench.js) with deno run --preload. It times each server
+// netplay harness (tools/netplay/room.ts) with deno run --preload. It times each server
 // tick and reads the process's CPU time and memory: SIGUSR1 starts a window,
 // SIGUSR2 ends it and prints one "@room {json}" line on stdout. Not used by the
 // game.

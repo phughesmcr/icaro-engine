@@ -1,6 +1,5 @@
 // Origin: Icaro
-// Target-neutral input driver port
-// (docs/archive/architecture-plan-2026-11.md step 11, P2).
+// Target-neutral input driver port.
 // The driver functions called by game modules (api.ts, input.ts, connection.ts,
 // menu.ts). What the drivers read of the core is in in_web_port.ts and
 // touch_port.ts, and the key codes in platform/key_codes.ts.
@@ -25,7 +24,7 @@ export const inputDriverDefaults: Readonly<InputDriver> = Object.freeze({
 
 const _driver: InputDriver = { ...inputDriverDefaults };
 
-/** The driver callbacks, for tools/wiring_snapshot.ts. */
+/** The driver callbacks installed. */
 export function inputDriverRecord(): Readonly<InputDriver> {
   return _driver;
 }

@@ -1,6 +1,5 @@
 // Origin: Icaro
-// The headless host's wiring (docs/design/stage-2-wiring.md, "Composition
-// roots"): the client with no renderer, and Deno's WebSocket when asked for.
+// The headless host's wiring: the client with no renderer, and Deno's WebSocket when asked for.
 
 import { inWebDriver } from "../../src/platform/browser/web_input.ts";
 import { touchDriver } from "../../src/platform/browser/touch/touch.ts";

@@ -1,5 +1,5 @@
 // Origin: Icaro
-// The page's wiring (docs/design/stage-2-wiring.md, "Composition roots"): the
+// The page's wiring: the
 // browser's transports, its three.js renderer and the client.
 
 import {

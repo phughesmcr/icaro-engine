@@ -1,7 +1,6 @@
 // Origin: Icaro; FTEQW engine/client/cl_parse.c; FTEQW engine/client/pr_csqc.c
 /**
- * Downloading the server's csprogs.dat (PR 21 of the full CSQC,
- * docs/design/csqc-full-design.md, "Downloading csprogs.dat"). FTE's client
+ * Downloading the server's csprogs.dat. FTE's client
  * fetches `csprogsvers/<hash>.dat` over its download channel when
  * `cl_download_csprogs` is set, and `CSQC_ValidateMainCSProgs` checks the file
  * against the server's identity; QSS never downloads one. Icaro asks for the

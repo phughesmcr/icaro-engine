@@ -1,7 +1,7 @@
 // A real room (apps/room-server/game_server.ts) in a child process and the headless
 // client here, over WebSocket on 127.0.0.1. Network test: run by
-// `deno task test-net`, not `deno task test` (docs/architecture-plan.md,
-// decision 7). The room is granted only 127.0.0.1:<port>, so a listener on
+// `deno task test-net`, not `deno task test`. The room is
+// granted only 127.0.0.1:<port>, so a listener on
 // any other address stops it from starting.
 // @ts-nocheck: converted from JavaScript, not typed yet
 

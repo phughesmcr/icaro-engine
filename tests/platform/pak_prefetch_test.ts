@@ -1,4 +1,4 @@
-// Fast Play (docs/design/intro-design-2026-12.md, "Making Play fast"): Icaro's
+// Fast Play: Icaro's
 // base pak fetched whole so it can come compressed, progress that follows a
 // compressed download, and the launcher's prefetch handed to the loaders
 // (src/platform/pak_prefetch.ts). The browser's fetch is stood in for: it has

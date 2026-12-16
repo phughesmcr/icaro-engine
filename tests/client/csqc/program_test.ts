@@ -1,6 +1,6 @@
 // CSQC's HUD set (program.ts, after Ironwail): load and unload, the gates in
 // status_bar.ts and status_hud.ts, and what a program may do on a server that
-// isn't the player's own (docs/design/csqc-design-2026-12.md). The programs are
+// isn't the player's own. The programs are
 // built by synthetic_progs.ts; the engine runs headless.
 // @ts-nocheck: converted from JavaScript, not typed yet
 

@@ -1,14 +1,11 @@
 # Performance
 
-What has been measured, and the performance work still open. Each report in
-`docs/perf/` is a dated snapshot; netplay's numbers are not here.
+What has been measured, and the performance work still open. The older
+reports named below are [deleted](../README.md#deleted-documents); netplay's numbers are not here.
 
 ## In the code
 
 - `tools/bench/`: benchmarks with checksums (`deno task bench-ab`).
-- `tools/spikes/column_fields.js`: a one-off comparison of five layouts for
-  QuakeC fields ([results](#quakec-field-layout)). It has no checksum and
-  `bench-ab` does not run it.
 - `tools/browser/perf.js`: frame time, memory and load in a browser or on a
   phone (`deno task perf`).
 - `src/render/dynamic_resolution.ts` (its controller is `src/util/dynres.ts`),
@@ -20,21 +17,21 @@ What has been measured, and the performance work still open. Each report in
 
 | Date | What | Headline | Report |
 | --- | --- | --- | --- |
-| 2026-12-02 | Baseline before Phase 6, 4x CPU throttle | median frame 2.0-6.7 ms WebGPU, 2.2-9.2 ms WebGL2 | [baseline](../archive/perf/perf-baseline-2026-12.md) |
-| 2026-12-02 | Production bundle | 597 KB gzip before the first frame; 25 KB for the launcher | [bundle](../perf/perf-bundle-2026-12.md) |
-| 2026-12-03 | World batches, step 6.7 | about 1 ms (WebGPU) and 1.9 ms (WebGL2) saved by merging runs | [world batches](../perf/perf-world-batches-2026-12.md) |
-| 2026-12-03 | Galaxy S25 Ultra | holds 60 and 120 Hz; JS heap 66 MB and load 2.4-2.6 s on `lq_e1m1` | [device](../archive/perf/perf-device-2026-12.md) |
-| 2026-12-03 | Same phone, 5 minutes of combat | thermal status "light" after 3 minutes; engine frame 1.9 to 2.9 ms | [device](../archive/perf/perf-device-2026-12.md) |
-| 2026-12-03 | Memory, 4x throttle | JS heap 66.5 MB (WebGPU), under the 70 MB estimate | [memory and load](../archive/perf/perf-memory-load-2026-12.md) |
-| 2026-12-12 | Read-only audit of `src/` | brush models and small paks stay resident on both threads; water, underwater faces and lightmap uploads dominate the frame | [audit](../perf/perf-audit-2026-12.md) |
+| 2026-12-02 | Baseline before Phase 6, 4x CPU throttle | median frame 2.0-6.7 ms WebGPU, 2.2-9.2 ms WebGL2 | baseline |
+| 2026-12-02 | Production bundle | 597 KB gzip before the first frame; 25 KB for the launcher | bundle |
+| 2026-12-03 | World batches, step 6.7 | about 1 ms (WebGPU) and 1.9 ms (WebGL2) saved by merging runs | world batches |
+| 2026-12-03 | Galaxy S25 Ultra | holds 60 and 120 Hz; JS heap 66 MB and load 2.4-2.6 s on `lq_e1m1` | device |
+| 2026-12-03 | Same phone, 5 minutes of combat | thermal status "light" after 3 minutes; engine frame 1.9 to 2.9 ms | device |
+| 2026-12-03 | Memory, 4x throttle | JS heap 66.5 MB (WebGPU), under the 70 MB estimate | memory and load |
+| 2026-12-12 | Read-only audit of `src/` | brush models and small paks stay resident on both threads; water, underwater faces and lightmap uploads dominate the frame | audit |
 | 2026-12-13 | QuakeC field layout spike | a flat row-major buffer beats per-edict buffers on field loads and stores | [below](#quakec-field-layout) |
 | 2026-12-14 | QuakeC interpreter indexing the block (stage 7 PR 3), Deno | slower than the per-edict views (fields +11.8%, math +6.3% in `qcvm_bench`), and no faster even without bounds checks; shelved | [stage 7](../design/stage-7-entity-store.md#the-interpreter-pr-3-shelved) |
-| 2026-12-14 | Single-player server in thread against the Worker (stage 4 PR 1), desktop and Galaxy S25 Ultra | the Worker meets decision 14's bar at 60 Hz: one frame more latency (p95 36-38 against 19-22 ms), same frame time; about 70 MB more memory on `lq_e1m1` (Worker heap 29 MB plus 50 MB buffers); its close autosave never lands | [realms](../perf/perf-realms-2026-12.md) |
+| 2026-12-14 | Single-player server in thread against the Worker (stage 4 PR 1), desktop and Galaxy S25 Ultra | the Worker meets decision 14's bar at 60 Hz: one frame more latency (p95 36-38 against 19-22 ms), same frame time; about 70 MB more memory on `lq_e1m1` (Worker heap 29 MB plus 50 MB buffers); its close autosave never lands | realms |
 | 2026-12-15 | QuakeC's `find` scanning the word block (`src/vm/edict_find.ts`), Deno, no player, every monster thinking each tick, shared machine | server physics, 300 ticks: Arcane Dimensions' `ad_sepulcher` (4075 edicts) 741 to 456 ms, `ad_tears` (3478) 167 to 127 ms; LibreQuake's maps no slower | [stage 7](../design/stage-7-entity-store.md#the-interpreter-pr-3-shelved) |
 
 ## QuakeC field layout
 
-`tools/spikes/column_fields.js`, 13 December 2026: Apple M4 Pro, Deno 2.9.9,
+Measured with a one-off script, 13 December 2026: Apple M4 Pro, Deno 2.9.9,
 LibreQuake's `progs.dat` (198 field words). Entity storage is to be one flat
 row-major buffer (`edict * entityfields + ofs`); this checks that choice. The
 layouts are today's buffer per edict, row-major, field-major, per-field columns
@@ -95,7 +92,7 @@ independent, so the CPU can overlap their cache misses), and any other machine.
   (unchecked)
 - The memory cost of the server Worker's second copy of the engine on a low-end
   phone is unmeasured. (unchecked)
-- From the [12 December audit](../perf/perf-audit-2026-12.md): a map change
+- From the 12 December audit: a map change
   leaves the previous brush model in `known[]`; the worker keeps texture
   pixels, a draw BSP and any pak of 64 MiB or less; WebGPU re-uploads a whole
   lightmap block when a dynamic light moves; each server trace allocates;
@@ -131,4 +128,4 @@ independent, so the CPU can overlap their cache misses), and any other machine.
 
 ## Design notes
 
-[architecture-phases](../archive/architecture-phases-2026-12.md), Phase 6.
+architecture-phases, Phase 6.

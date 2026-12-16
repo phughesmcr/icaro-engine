@@ -34,7 +34,7 @@ Status (2026-12-03): steps 1 to 10 are built, and step 11 is replaced by the
 intro design's step 4, which is built (**Done (#503)**). The maintainer's
 decisions of 2026-12-02 and 2026-12-03 are below; the intro page and the engine
 pak are designed in
-[intro-design-2026-12.md](../design/intro-design-2026-12.md) (#482), and the
+intro-design-2026-12.md (#482), and the
 engine pak is built (its step 3, **Done (#496)**).
 
 The base is one folder since #665: `tools/base/` is now `content/base/gen/`, the base's
@@ -132,8 +132,7 @@ built.
   and the intro page has no setting for it (step 11). **Since #481** the dev
   server's in-memory pak has the committed `progs.dat`, so `?base=icaro` runs
   `map start` with no compiler. **Since #488** the client and `sw.js` ship it
-  (step 9). The Electron host that also shipped it is archived
-  ([desktop](../archive/desktop.md)).
+  (step 9). The Electron host that also shipped it is archived.
 - **Step 8 Done (#484, #487, #500)** (tests onto the base). The headless-host
   tests that need nothing of LibreQuake's run on the base, written to a
   temporary folder by `TD_WithBasePak` (`tests/support/test_data.ts`):
@@ -155,17 +154,16 @@ built.
   it: it is about that pak's own directory, and the base's pak is exempt from
   the check by its marker file.
 - **Step 9 Done (#488)** (shipping), widened by
-  [intro-design-2026-12.md](../design/intro-design-2026-12.md)'s step 1:
+  intro-design-2026-12.md's step 1:
   `client-build` ships the base pak at `static/icaro/id1/pak0.pak`, compressed
   under the Worker's local server; `sw.js` keeps it for offline play. The
-  Electron host that also served the built client is archived
-  ([desktop](../archive/desktop.md)).
+  Electron host that also served the built client is archived.
 - **Step 10 Done (#493)** (smoke), which
-  [intro-design-2026-12.md](../design/intro-design-2026-12.md) keeps as its
+  intro-design-2026-12.md keeps as its
   step 2: `deno task smoke` first plays the base from the built client on both
   backends and reloads it with the server stopped, with no LibreQuake needed.
 - **Step 11 replaced** by
-  [intro-design-2026-12.md](../design/intro-design-2026-12.md)'s step 4, the
+  intro-design-2026-12.md's step 4, the
   launcher, **Done (#503)**.
 
 ## Design notes
@@ -173,5 +171,4 @@ built.
 - Generators in `content/base/gen/` and the writers they use in `tools/formats/` use only `+ - * /`, comparisons and integer hashing (no `sin`, `pow`, `sqrt`), so they give the same bytes on every platform.
 
 
-[base-content](../base-content.md);
-[intro-design](../design/intro-design-2026-12.md), the engine pak.
+[base-content](../base-content.md).

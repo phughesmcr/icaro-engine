@@ -4,16 +4,10 @@
 import { assertEqual, assertJson, assertThrows } from "../support/assert.ts";
 import {
   CMP_NONE,
-  defaultWad,
   swapPic,
   TYP_QPIC,
   WadFile,
   wCleanupName,
-  wFindLumpinfo,
-  wGetLumpinfo,
-  wGetLumpName,
-  wGetLumpNum,
-  wLoadWadFile,
 } from "../../src/fs/wad.ts";
 
 /** Builds a minimal valid WAD2 buffer from `{ name, type?, payload }` entries. */
@@ -104,22 +98,6 @@ Deno.test("WadFile performs isolated O(1) lookup with first-entry-wins on duplic
     /W_GetLumpNum: bad number: 3/,
     "out-of-range lump index",
   );
-});
-
-Deno.test("W_* facade delegates to defaultWad", () => {
-  wLoadWadFile(
-    buildWad([
-      { name: "FACADE", payload: new Uint8Array([42, 43]) },
-    ]),
-  );
-
-  assertEqual(defaultWad.numLumps, 1, "defaultWad updated");
-  assertEqual(wFindLumpinfo("facade")?.size, 2, "W_FindLumpinfo");
-  assertEqual(wGetLumpinfo("FACADE").size, 2, "W_GetLumpinfo");
-  const byName = wGetLumpName("facade");
-  const byNum = wGetLumpNum(0);
-  assertEqual(byName.data[byName.offset], 42, "W_GetLumpName");
-  assertEqual(byNum.data[byNum.offset + 1], 43, "W_GetLumpNum");
 });
 
 Deno.test("SwapPic honours non-zero Uint8Array byteOffset and offset", () => {

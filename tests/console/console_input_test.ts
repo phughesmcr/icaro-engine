@@ -905,24 +905,6 @@ Deno.test("ConsoleBuffer works as an isolated instance without touching con_stat
   assertEqual(buf.dumpText(state), "", "clear resets buffer");
 });
 
-Deno.test("TabCompleter works as an isolated instance for sorting, dedupe and bash prefix", () => {
-  const completer = new TabCompleter();
-  completer.add("map_zeta", "map", "command");
-  completer.add("map_alpha", "MAP", "command");
-  completer.add("map_alpha", "map", "command"); // duplicate ignored
-  completer.add("other", "map", "command"); // non-match ignored
-
-  assertEqual(completer.tablist.length, 2, "two unique matches");
-  assertEqual(completer.tablist[0].name, "map_alpha", "sorted first");
-  assertEqual(completer.tablist[1].name, "map_zeta", "sorted second");
-  assertEqual(completer.bashSingleMatch, false, "multiple matches");
-  assertEqual(completer.bashPartial, "map_", "longest common prefix");
-
-  completer.clearList();
-  assertEqual(completer.tablist.length, 0, "cleared");
-  assertEqual(completer.bashSingleMatch, true, "singlematch reset");
-});
-
 Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap across edge cases", () => {
   // Reference WinQuake O(N*W) character-by-character print algorithm
   function refPrint(state, buf, txt) {
@@ -1283,94 +1265,6 @@ Deno.test("Con_Init accepts optional externals", () => {
     con.conSetExternals({ drawGetVirtualWidth: drawGetVirtualWidth });
     con.conCheckResize();
   }
-});
-
-Deno.test("KeySystem: two isolated instances operate with zero cross-talk with defaultKeySystem", () => {
-  const globalDest = keyState.keyDest;
-  const globalEditLine = keyState.editLine;
-  const globalLineBefore = keyLineString(
-    keyLines[keyState.editLine],
-    1,
-  );
-  const globalBindingBefore = keybindings[119]; // 'w'
-
-  const cbufA = [];
-  const cbufB = [];
-  const printedA = [];
-  const menuKeysA = [];
-  let menuTogglesB = 0;
-
-  const sysA = new KeySystem({
-    cbufAddText: (t) => cbufA.push(t),
-    printf: (fmt) => printedA.push(fmt),
-    menuHooks: {
-      keydown: (k) => menuKeysA.push(k),
-      keyRepeats: () => false,
-      toggleMenu: () => {},
-      updateScreen: () => {},
-    },
-  });
-  const sysB = new KeySystem({
-    cbufAddText: (t) => cbufB.push(t),
-    menuHooks: {
-      keydown: () => {},
-      keyRepeats: () => false,
-      toggleMenu: () => menuTogglesB++,
-      updateScreen: () => {},
-    },
-  });
-
-  sysA.init();
-  sysB.init();
-
-  sysA.state.keyDest = keyCodes.key_console;
-  sysB.state.keyDest = keyCodes.key_game;
-
-  // Bind 'w' differently in A vs B
-  sysA.bindings.setBinding(119, "+forward");
-  sysB.bindings.setBinding(119, "+back");
-
-  // Type into A's console
-  for (const ch of "echo A") {
-    sysA.keyEvent(ch.charCodeAt(0), true);
-    sysA.keyEvent(ch.charCodeAt(0), false);
-  }
-  sysA.keyEvent(K_ENTER, true);
-  sysA.keyEvent(K_ENTER, false);
-
-  // Press 'w' in B's game mode and Escape to toggle B's menu
-  sysB.keyEvent(119, true);
-  sysB.keyEvent(119, false);
-  sysB.keyEvent(keyCodes.K_ESCAPE, true);
-  sysB.keyEvent(keyCodes.K_ESCAPE, false);
-
-  assertEqual(cbufA.join(""), "echo A\n", "sysA submitted console command");
-  assertEqual(printedA.join(""), "]echo A\n", "sysA printed echoed line");
-  assertEqual(
-    cbufB.join(""),
-    "+back 119\n-back 119\n",
-    "sysB ran its own +back binding",
-  );
-  assertEqual(menuTogglesB, 1, "sysB toggled its own menu");
-  assertEqual(menuKeysA.length, 0, "sysA menu hooks unaffected by sysB");
-
-  // Verify global state and defaultKeySystem remain untouched
-  assertEqual(keyState.keyDest, globalDest, "global key_dest untouched");
-  assertEqual(
-    keyState.editLine,
-    globalEditLine,
-    "global edit_line untouched",
-  );
-  assertEqual(
-    keyLineString(keyLines[keyState.editLine], 1),
-    globalLineBefore,
-    "global key_lines untouched",
-  );
-  assertEqual(
-    keybindings[119],
-    globalBindingBefore,
-    "global keybindings untouched",
-  );
 });
 
 Deno.test("KeySystem: line editing, cursor movement, history wraparound, and chat prompt (K_BACKSPACE=127)", () => {

@@ -7,7 +7,7 @@ paid server, on desktop and mobile. One player's browser tab hosts the room, the
 way a NetQuake listen server does, and the other players join it directly over
 WebRTC.
 
-Tags, as in [always-on-hosting.md](../archive/always-on-hosting.md):
+Tags, as in always-on-hosting.md:
 
 - **[docs]**: read on the cited page on 2026-11-25.
 - **[code]**: read in this repo.
@@ -90,7 +90,7 @@ along with the tab.
 
 **C. A desktop host app built with `deno desktop` (later, optional).** Not
 built. The Electron app that stood in for it is archived
-(`docs/archive/desktop.md`, branch `archive/desktop-electron`).
+(branch `archive/desktop-electron`).
 
 ## Tick and snapshot rate
 
@@ -438,7 +438,6 @@ a message (`src/client/net/reconnect.ts`).
 **A shown host short of animation frames.** A frame adds at most 0.1 s of game
 time, as in C (`_Host_FilterTime`), so a page that says `visible` but gets few
 animation frames
-([seen in the desktop app's pane](../archive/browser-check-2026-11-28.md#hidden-host-304))
 would run the room slow. The Worker therefore ticks for as long as the tab hosts
 a room. While the page is shown, its ticks run frames only once the animation
 loop has left the page idle for 40 ms, and then until 5 animation frames in a

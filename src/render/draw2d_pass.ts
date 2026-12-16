@@ -520,8 +520,7 @@ export function rDraw2D(): void {
 
 /**
  * Draws what the 2D list holds now, over the canvas as it is, and empties the
- * list: the 2D a CSQC program drew before a `renderscene` goes under the scene
- * (docs/design/csqc-full-design.md, several scenes a frame). Not in WebXR,
+ * list: the 2D a CSQC program drew before a `renderscene` goes under the scene. Not in WebXR,
  * where the HUD is one layer drawn over the view.
  * @returns whether anything was drawn
  */

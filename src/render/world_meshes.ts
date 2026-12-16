@@ -327,7 +327,7 @@ interface WorldMergedBatch {
  * The edge of a map region (rMergeWorldBatchGroups), in map units. A merged
  * batch spans one region, so Three.js's whole-batch frustum test still drops
  * the ones off screen: a batch spanning the map is never culled, and the
- * prototype (docs/perf/perf-world-batches-2026-12.md) then drew every surface
+ * prototype then drew every surface
  * the PVS shows, +7 to +19% triangles and +20-30% WebGPU draws. The edge is the
  * larger of the least and a fraction of the map's longest side.
  */

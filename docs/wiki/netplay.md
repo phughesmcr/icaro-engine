@@ -100,7 +100,7 @@ In a local game it is on [server](server.md).
   replay in or against the wall; it now moves the origin clear before
   replaying (`pmUnroundOrigin`).
 
-  Step 9.11's per-move threshold in the [plan](../architecture-plan.md) is met
+  Step 9.11's per-move threshold is met
   since #788: at lag 100 with jitter or the bad profile, p95 0.13 to 0.14 and
   at most 0.4 % over 4 units at 20, 60 and 72 Hz.
 - Lifts and doors at speed 400 miss step 9.17's bar (mean at most 1 unit, p95
@@ -190,8 +190,7 @@ In a local game it is on [server](server.md).
   measured, and the [baseline's](../netplay-baseline-2026-12.md) gaps have not
   been play-tested. On that Wi-Fi a Galaxy S25 Ultra hosted and a laptop
   joined over WebRTC (19 ms, no loss, mean prediction error 0.05 units on the
-  host and 0.02 on the guest;
-  [browser-check-2026-12-11](../archive/browser-check-2026-12-11.md)). (unchecked)
+  host and 0.02 on the guest) (unchecked)
 - Not tried: a phone host hidden for more than 20 s, behind a locked screen or
   on iOS (the S25 Ultra's room kept time for 20 s on its home screen), a host
   hidden in Firefox or Safari, the TURN path in a live room, and recent lobby
@@ -200,8 +199,7 @@ In a local game it is on [server](server.md).
   the other side offers a real local address. Between WebKit and Chromium on
   one machine, neither resolves the other's mDNS address, so the join fails
   with "Could not connect to the room". WebKit gathered no STUN address, so
-  real Safari across networks may need TURN. Not tried with real Safari
-  ([browser-check-2026-12-11-webkit](../archive/browser-check-2026-12-11-webkit.md)).
+  real Safari across networks may need TURN. Not tried with real Safari.
   (unchecked)
 - Also not tried live: unreliable channels on iOS Safari, 64,000-byte messages
   and loss near the MTU, the Turnstile widget, a full room, and a host
@@ -248,8 +246,6 @@ whether the netplay harness keeps adding lag at the socket instead of with
 
 [browser-hosted-rooms](../design/browser-hosted-rooms.md): signalling, NAT
 traversal and listen-server rules.
-[multiplayer-design](../archive/multiplayer-design-2026-12.md): the gaps and
-audit findings behind the netcode work.
 [netplay-baseline](../netplay-baseline-2026-12.md): method and thresholds; the
 harness is in [its README](../../tools/netplay/README.md).
 [protocol-design](../design/protocol-design.md): the hello and versioning rules.

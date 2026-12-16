@@ -1,6 +1,6 @@
 # netplay
 
-The multiplayer harness (`docs/architecture-plan.md`, Phase 9): one room
+The multiplayer harness: one room
 (`apps/room-server/game_server.ts`) and 1 to 16 headless clients
 (`apps/headless/host.ts`), each in a process of its own with its own latency
 and loss, run a script and report what each measured. They talk over a real
@@ -294,7 +294,7 @@ too high and too low respectively.
 Results also give `room` per run (`seconds`, `ticks`, `cpuMs`, `tickMeanMs`,
 `tickP95Ms`, `tickMaxMs`: the whole process's CPU time over the window, and the
 wall time inside each server tick; `room_preload.ts` also reports `tickP99Ms` and
-the room's memory, for `tools/room/room_bench.js`; `sounds` and `tempents`: what
+the room's memory; `sounds` and `tempents`: what
 QuakeC's `sound()` and `WriteByte(MSG_BROADCAST, SVC_TEMPENTITY)` put in
 `sv.datagram`, which every client's datagram carries unless `choked`; the
 engine's own water splashes aren't counted; `particles`: QuakeC's

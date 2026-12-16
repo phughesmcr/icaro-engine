@@ -1,6 +1,5 @@
 // Origin: Icaro
-// URL-config menu-cvar pages port (cvars.ts -> url_config.ts)
-// (docs/archive/architecture-plan-2026-11.md step 11, P5).
+// URL-config menu-cvar pages port (cvars.ts -> url_config.ts).
 // The page list and its listeners live here, once.
 
 /**
@@ -33,11 +32,6 @@ export interface URLCfgMenuPage {
 let _urlMenuPages: readonly URLCfgMenuPage[] | null = null;
 const _urlMenuPageListeners: ((pages: readonly URLCfgMenuPage[]) => void)[] =
   [];
-
-/** The menu pages and their listeners, for tools/wiring_snapshot.ts. */
-export function urlCfgMenuPageState() {
-  return { pages: _urlMenuPages, listeners: _urlMenuPageListeners };
-}
 
 export function urlCfgRegisterMenuPages(
   pages: readonly URLCfgMenuPage[],

@@ -27,8 +27,7 @@
 // Tab, the arrow keys, or a gamepad's D-pad and left stick; A or Start presses
 // it and B pauses a download. The pad is polled only here, and the game's own
 // input (web_input.ts) takes it over once the page is gone.
-// docs/design/intro-design-2026-12.md has the design,
-// docs/librequake-content.md the rules.
+// docs/librequake-content.md has the rules.
 
 /// <reference lib="dom" />
 

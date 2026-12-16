@@ -1,6 +1,5 @@
 // Origin: Icaro
-// The client wiring that the page and the headless host share
-// (docs/design/stage-2-wiring.md, "Composition roots"). It imports neither
+// The client wiring that the page and the headless host share. It imports neither
 // render/'s three.js half nor browser drivers: each root passes its own.
 
 import { vidRegisterContextRestoredHook } from "../platform/vid_state.ts";

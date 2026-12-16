@@ -1,6 +1,5 @@
 // Origin: Icaro
-// The server wiring that every root with a server shares
-// (docs/design/stage-2-wiring.md, "Composition roots"). Each app's compose.ts
+// The server wiring that every root with a server shares. Each app's compose.ts
 // calls it and adds its own drivers; tools/bench and tools/room call it
 // directly.
 

@@ -1,6 +1,5 @@
 // Origin: Icaro
-// A world BatchedMesh draw list that merges neighbouring surfaces (step 6.7 of
-// docs/archive/architecture-phases-2026-12.md). No C counterpart: GLQuake draws
+// A world BatchedMesh draw list that merges neighbouring surfaces. No C counterpart: GLQuake draws
 // a surface at a time, and this is the web renderer's way to keep a frame's
 // draw count low.
 //

@@ -82,7 +82,7 @@ as FTEQW's.
 | The client program's own `checkextension` list: the server's names and the client-only `EXT_CSQC`, `EXT_CSQC_1`, `DP_GFX_FONTS`, `FTE_QC_CUSTOMSKINS`, `DP_QC_STRINGBUFFERS`, `DP_QC_CRC16`, `DP_QC_URI_ESCAPE`, `DP_QC_FS_SEARCH`, `DP_QC_FS_SEARCH_PACKFILE`, `DP_QC_WHICHPACK`, `FTE_CSQC_SERVERBROWSER` and `FTE_CSQC_ALTCONSOLES`, each offered only while every builtin it lists is bound in the asking VM (with `FTE_STRINGS` bound) (the server never offers them; `FRIK_FILE` is the server's list's, answered here too) | FTE | partial | PR 29 adds the three string-buffer, CRC and URI names; the follow-up (#1105) adds the file-search, pack, server-browser and console names; `FTE_INFOBLOBS` is not offered (it needs a protocol extension); not yet: the other client names (`FTE_CSQC_*`, `DP_CSQC_*`, polygons, scenes, targets) which wait for a decision on each one's whole promise |
 | Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022), 2 (1025), 3 (1028), 4 (1035), 5 (1053), 6 (1061), 7 (1065), 8 (1062), 9 (1064), 10 (1067), 11 (1024, 1027, 1029, 1038), 12 (1085), 13 (1089), 14 (1095, skins 1099), 15 (1087), 16 (1092), 17 (1096), 18 (1084), 19 (1091), 20 (1083), 21 (1088), 22 (1094), 23 (1098), 24 (1090), 25 (1097), 26 (1100), 27 (1086), 28 (1093, follow-up 1101), 29 (1103) and 30 (1104) merged, with the client's own extension list (1102), PR 26's leftovers (1105) and csqctest's view (`view_angles`, the view-height and ideal-pitch stats; 1108), persistent lights (`dynamiclight_get`, `_set`, `_spawnstatic`; 1111) and the typed character in `CSQC_InputEvent` (1114); `CSIE_PASTE` is not built (FTEQW's own code for it is commented out); not yet: `addprogs` and `extern*` (design note only), `r_uploadimage` and `r_readimage`, ragdoll (`skel_ragupdate`, `skel_set_bone_world`), `skel_mmap` and the `skel_*_ptr` builtins, so `FTE_CSQC_SKELETONOBJECTS` is not advertised | #1010 |
 
-Designed in [csqc-full-design](../design/csqc-full-design.md), whose appendix
+Designed in csqc-full-design, whose appendix
 gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
 
 - **Arcane Dimensions runs (PRs 1 to 4):** the console and event hooks,
@@ -101,7 +101,7 @@ gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
 
 MenuQC is a follow-on project. FTE's editor, physics, navmesh, shader scripts
 and debugger are not planned until a mod needs one, and `js_run_script` is
-refused (the design's [Decisions](../design/csqc-full-design.md#decisions)).
+refused (the design's Decisions).
 
 ## Decisions
 
@@ -145,10 +145,7 @@ refused (the design's [Decisions](../design/csqc-full-design.md#decisions)).
 
 ## Design notes
 
-[csqc-design](../design/csqc-design-2026-12.md): the HUD set, the second VM and
-what a remote server may make a client load.
-
-[csqc-full-design](../design/csqc-full-design.md): every CSQC symbol of QSS,
+csqc-full-design ([deleted](../README.md#deleted-documents)): every CSQC symbol of QSS,
 FTE and DarkPlaces with its PR or reason, the test mods, the csprogs identity
 and download, the renderer work, networking, security by program origin, and
 the plan of PRs.

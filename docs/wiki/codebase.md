@@ -19,7 +19,7 @@ this page doesn't repeat them.
 
 Stage 2 of the [migration plan](../design/structure-migration-plan.md)
 replaced wiring by import with explicit calls, as
-[stage 2 wiring](../design/stage-2-wiring.md) sets out. It is complete:
+stage 2 wiring sets out. It is complete:
 #1137, #1139 to #1141, #1143, #1147 to #1149, #1152 and #1156 to #1159. Each
 app that runs the engine has a `compose.ts` (the page also `compose_worker.ts`) that calls the
 shared wiring in `src/wire/`. The net, storage, audio
@@ -66,16 +66,6 @@ footprint as it starts (`touchSetFootprint`). `headlessInit` requires
 `menuPorts`: `joinMenuPorts` (`src/ui/menu/join.ts`) for a game that has the
 join menu, else `null`.
 
-After a change to wiring, this must print no difference:
-
-```sh
-deno run --allow-read --allow-env --allow-run=deno tools/wiring_snapshot.ts | diff tools/wiring_snapshot.txt -
-```
-
-It loads each root's imports, calls its compose and prints what the port and
-hook records then hold. It doesn't see state outside them, such as the net
-transports or the renderer.
-
 ## Separate realms
 
 Stage 4 of the [migration plan](../design/structure-migration-plan.md) is done:
@@ -95,7 +85,7 @@ import three.js or the backend, and the backend may not import `sim/model/`,
 
 Stage 3 of the [migration plan](../design/structure-migration-plan.md) split the
 god modules by job and gave the provisionally named files their final names, as
-[stage 3](../design/stage-3-split-modules.md) sets out. It is complete: #1161 to
+stage 3 sets out. It is complete: #1161 to
 #1166, #1168, #1170, #1171, #1173, #1174, #1176, #1178, #1179, #1181, #1182,
 #1184 and #1185 (the code), #1169, #1172, #1177, #1180 and #1183 (tests moved to
 mirror files) and #1175 (the send loop reads the candidate list through locals).
@@ -253,7 +243,5 @@ updates the adapter first. The deeper pass on Three.js is a
 - `src/` modules reached by `apps/room-server/` or `tests/` must not touch `window` or `document` at import time.
 
 
-[architecture-plan](../architecture-plan.md) (the layer target and phase
-decisions); [ts-refactor-plan](../archive/ts-refactor-plan.md) (the finished waves);
 [engine-interfaces](../design/engine-interfaces.md);
 [`tools/dev`](../../tools/dev/README.md).

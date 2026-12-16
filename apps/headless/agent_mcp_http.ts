@@ -4,8 +4,7 @@
 // specification's Streamable HTTP transport, 2025 revisions. Web-only
 // addition: no C counterpart.
 //
-// It listens on the network, so (docs/architecture-plan.md, Phase 9, decision
-// 3):
+// It listens on the network, so:
 // - it binds 127.0.0.1 only, and there is no option to bind elsewhere;
 // - a request with an Origin header that isn't this server's own is refused;
 // - every request needs the bearer token kept in the data folder;
