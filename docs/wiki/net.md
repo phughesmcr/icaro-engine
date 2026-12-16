@@ -41,11 +41,12 @@ so that old recordings still play.
 | Agreeing on FTE extensions with a server (`cmd pext`, `cl_nopext`) | QSS | missing | Icaro's own protocol has client QuakeC's entities and messages built in |
 | Protocols BJP3 and DP7 | QSS | missing | |
 | `PEXT_CHUNKEDDOWNLOADS`, `PEXT_SHOWPIC`, `PEXT_CUSTOMTEMPEFFECTS` | FTE | missing | |
-| QuakeWorld's packets and demos | QW | not planned | only its limit on how fast a client is sent data is ported |
+| QuakeWorld's packets and demos | QW | not planned | its packet format; its ideas are in Icaro's own protocol ([netplay](netplay.md)), and its limit on how fast a client is sent data is ported |
 
 ## Open issues
 
-- The tests play one recorded demo, a protocol 999 one from Quakespasm-Spiked. No
+- The tests play one recorded demo to its end, a protocol 999 one from
+  Quakespasm-Spiked, and read the messages of two of LibreQuake's (15 and 999). No
   recorded 666 demo has been tried, nor one that scales entities. (unchecked)
 - `connect.ts`, `socket_pool.ts` and `src/games/shared/protocol.ts` were left out
   when the network code was compared with FTEQW's.
