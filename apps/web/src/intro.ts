@@ -17,8 +17,9 @@
 // (introIsDevHost), where the page asks with HEAD whether static/ serves
 // id1's paks, so a developer's own copies start without being added, and
 // whether it serves LibreQuake (deno task fetch-data), so it isn't downloaded
-// into each new origin's storage (every dev-server port is one): on any other
-// host nothing is asked.
+// into each new origin's storage (every dev-server port is one). A plain http
+// page on another host (deno task lan) asks for LibreQuake alone; on any other
+// page nothing is asked.
 //
 // A person who has pressed Play on this device before skips the page when what
 // they start needs no download: that state (localStorage) is only ever written
