@@ -105,7 +105,8 @@ messages come out localized. `mg3`'s `progs/ogre_rocket.md5anim` has more bones
 than its mesh, so the older model is drawn, as in Ironwail.
 
 **ctf in a room** (11 December 2026, headless clients on one machine): teams,
-colours, flags, captures and the grapple work. Two odd messages are id's own
+colours, flags, captures and the grapple work (the test moved players to the flags on
+the server; they didn't run there). Two odd messages are id's own
 QuakeC: every flag pickup says "the BLUE flag", and the welcome says you are on
 the blue team before you have picked one. What prediction does with the grapple
 is on [netplay](netplay.md).
