@@ -31,6 +31,8 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | |
 | Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | |
 | Finger-sized menus, and a prompt to turn the phone sideways | done | |
+| Icaro's HUD along the top, clear of the touch buttons and the notch | done | a game's own HUD is told where they are ([quakec](quakec.md#making-a-hud)) |
+| Sharing a room with the phone's share sheet or a QR code | done | see [netplay](netplay.md); tried only on emulated phones (unchecked) |
 | Moving, resizing and hiding the buttons | partial | the stick's area and the menu button can't move, and the bar's buttons only hide |
 | Up to 8 buttons of your own, and 8 named layouts | done | a button runs any command; `touch_layout <name>` switches |
 | Aiming by tilting the phone (`touch_gyro`) | done | off by default; always (1), only while a finger aims (2), or only while firing (3) |
@@ -49,9 +51,6 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 
 ## In flight and planned
 
-- In flight: Icaro's HUD in client QuakeC, at the top of the screen on phones
-  ([quakec](quakec.md)).
-- In flight: sharing a room's link from the game ([netplay](netplay.md)).
 - Planned: better performance, multiplayer and menus on phones.
 - Planned: apps for the phone stores. They need the maintainer's store accounts.
 - An idea, not scheduled: help with moves that are hard by touch, such as bunny hopping
@@ -63,6 +62,9 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
   the player had to reload. In the first 10 seconds the page reloads itself: 10 of 134
   loads needed that, and all recovered.
 - VR sets no foveation or resolution scale.
+- With `touch_size 2` on a phone on its side, the WPN button clips the edge of the Icaro
+  HUD's health. On an upright phone, messages are only 8 pixels high, and the prompt to
+  turn the phone covers the pause button, which is the way back to the invite screen.
 - On some tablets a button covers part of the modern HUD's weapon column. (unchecked)
 
 Only a Galaxy S25 Ultra and an iPhone 11 in Safari have been tried. Not tried (unchecked):
@@ -85,7 +87,10 @@ Only a Galaxy S25 Ultra and an iPhone 11 in Safari have been tried. Not tried (u
 - `vid_dynres` never expects more than 60 frames a second on a touch device. It waits for
   about 2 seconds of faster frames before it believes them, and goes back to full size if
   a smaller picture is no faster.
-- Messages at the top of the screen start below the touch buttons.
+- Messages at the top of the screen start below the touch buttons, and below a client
+  program's HUD.
+- Icaro's HUD is along the top, at the end away from the buttons, because thumbs cover the
+  lower corners.
 
 Try a change to anything here on an iPhone, as a tab and from the Home Screen, and on an
 Android phone in Chrome: a first load on mobile data; turn it; play for 5 minutes and

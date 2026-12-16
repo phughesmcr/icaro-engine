@@ -99,6 +99,7 @@ function makeNet(files) {
     }
     return Promise.resolve(net.answer(request));
   };
+  net.down = false; // the server answers everything with a 503
   // hang: fetches wait until release() answers them
   net.hang = false;
   net.waiting = [];
@@ -107,6 +108,7 @@ function makeNet(files) {
     for (const go of net.waiting.splice(0)) go();
   };
   net.answer = (request) => {
+    if (net.down) return new Response("down", { status: 503 });
     const path = new URL(request.url).pathname;
     if (!Object.hasOwn(files, path)) {
       return new Response("missing", { status: 404 });
@@ -622,6 +624,30 @@ Deno.test("sw: activate drops other icaro caches only", async () => {
   const names = await w.caches.keys();
   if (names.includes("icaro-other-deploy")) fail("other deploy's cache kept");
   if (!names.includes("someone-else")) fail("foreign cache deleted");
+});
+
+Deno.test("sw: a server error falls back to the stored copy, if there is one", async () => {
+  const w = loadWorker(BASE_FILES);
+  await w.fetch(new Request(SCOPE + "src/host.js"));
+  await (await w.fetch(new Request(BASE_URL))).text();
+  await w.settle();
+
+  w.net.down = true;
+  await expectResponse(
+    await w.fetch(new Request(SCOPE + "src/host.js")),
+    200,
+    "host",
+  );
+  await expectResponse(
+    await w.fetch(new Request(BASE_URL)),
+    200,
+    BASE_FILES["/game/static/icaro/id1/pak0.pak"],
+  );
+  await expectResponse(
+    await w.fetch(new Request(SCOPE + "src/late.js")),
+    503,
+    "down",
+  );
 });
 
 Deno.test("sw: a hanging network falls back to the cached copy after the timeout", async () => {

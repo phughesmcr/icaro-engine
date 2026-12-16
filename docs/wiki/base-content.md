@@ -11,14 +11,15 @@ starts at once. The base is a floor, not a game: no weapons and no monsters.
 It comes as two paks, both built from sources in this repository:
 
 - the **base pak** (`icaro/id1/pak0.pak`) is what a first visit plays. It may be at most
-  2 MiB, and was 849 KB on 16 December 2026;
+  2 MiB, and was 848 KB on 16 December 2026;
 - the **engine pak** (`icaro/engine.pak`) has what Icaro's own menus need and Quake's data lacks,
   today one picture, and is there under every game.
 
 ## In the code
 
 - `content/base/`: the sources: letters drawn as text (`fonts/`), sounds and rooms
-  described in JSON (`sound/`, `maps/`), and QuakeC (`qc/`).
+  described in JSON (`sound/`, `maps/`), the server's QuakeC (`qc/`) and the HUD's
+  (`csqc/`).
 - `content/base/gen/`: the generators that turn them into Quake's formats.
   `tools/formats/` writes the files.
 - `src/games/icaro/`: the game module that the pak's `icaro-module.txt` names.
@@ -33,15 +34,16 @@ pictures, rooms and sounds as ordinary files to look at; never commit those.
 The generators use only `+ - * /`, comparisons and whole-number hashing. `sin`, `sqrt` and
 the like can differ between machines, and the pak must be the same everywhere.
 
-The compiled `progs.dat` is committed next to its QuakeC, so that nobody needs a compiler
-to build or test. After changing the QuakeC, run `deno task base-qc` and commit
-`progs.dat` and `progs.sha256` together; a test compares them.
+The compiled `progs.dat` and `csprogs.dat` are committed next to their QuakeC, so that
+nobody needs a compiler to build or test. After changing the QuakeC, run
+`deno task base-qc` and commit each program with its `.sha256`; a test compares them.
 
 ## Features
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| Console, menus, HUD, sounds and QuakeC | done | standard Quake's pictures, not the mission packs' |
+| Console, menus, sounds and QuakeC | done | standard Quake's pictures, not the mission packs' |
+| A HUD drawn by client QuakeC, along the top of the screen | done | health, the list of players, and the end of a level; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
 | Two rooms, `start` and `next` | done | flat boxes, joined by a level change |
 | What a first visit plays, also offline | done | |
 | The engine pak, under every game | done | |
@@ -49,7 +51,6 @@ to build or test. After changing the QuakeC, run `deno task base-qc` and commit
 
 ## In flight and planned
 
-- In flight: Icaro's HUD, rebuilt in client QuakeC ([quakec](quakec.md)).
 - Planned: art made by hand; today's is generated.
 - Planned: steps, ledges and slopes in the rooms.
 - Not decided: running the benchmarks of 2D drawing on the base. It would change their

@@ -1263,7 +1263,7 @@ async function agentAttackNow(target: number, opts: AgentAttackOpts) {
   return finish(why, tics);
 }
 const AGENT_LOAD_CMDS =
-  /(^|[\s;])(map|changelevel|restart|load|connect|reconnect)(\s|;|$)/;
+  /(^|[\s;])(map|changelevel|restart|load|connect|reconnect)(\s|;|$)/i;
 
 // True if console text starts a map load or connection
 export function agentStartsLoad(text: string): boolean {

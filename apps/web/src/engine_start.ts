@@ -6,7 +6,11 @@
 // to download, parse and run. Equivalent to the rest of
 // WinQuake/sys_win.c WinMain() + main() after the arguments are known.
 
-import { sysError, sysPrintf } from "../../../src/platform/sys.ts";
+import {
+  sysError,
+  sysPrintf,
+  sysSetPageBase,
+} from "../../../src/platform/sys.ts";
 import {
   comGameDirArgs,
   comInitArgv,
@@ -93,8 +97,6 @@ import { hostHiddenInit } from "../../../src/platform/browser/host_hidden.ts";
 import { udInit, udMountPaks } from "../../../src/platform/browser/userdata.ts";
 import { fontCanvasBackend } from "../../../src/platform/browser/font_canvas.ts";
 import { csqcFontSetBackend } from "../../../src/client/csqc/font.ts";
-import { webmcp, webMcpSync } from "./webmcp.ts";
-import type { WebMCPApi } from "./webmcp.ts";
 import {
   cdAudioSetTrackURLProvider,
   cdAudioTrackURLs,
@@ -114,9 +116,6 @@ import {
   agentMode,
   agentNewGame,
   agentObserve,
-  agentRLObserve,
-  agentRLSpec,
-  agentRLStep,
   agentScreenRGBA,
   agentScreenshot,
   agentServerLink,
@@ -189,24 +188,6 @@ function engineCanvas(): HTMLCanvasElement {
 /** Whether a game (not a demo) is running: what a PWA relaunch asks. */
 export function engineIsPlaying(): boolean {
   return cls.state === ca_connected && cls.demoplayback === false;
-}
-
-/**
- * Registers or removes the WebMCP tools when the webmcp cvar changes (it is 0
- * by default, so nothing is registered until the player opts in).
- */
-function webMcpFrame() {
-  // WebMCP checks goto's pos only for its length, so its type is looser than
-  // agentGoto's; any page script can pass window.icaro.goto the same
-  const result = webMcpSync(window.icaro as WebMCPApi, webmcp.value !== 0);
-  if (result === null) return;
-  if (result.enabled === false) {
-    conPrintf("WebMCP: %d agent tools removed\n", result.registered);
-  } else if (result.supported === false) {
-    conPrintf("WebMCP: this browser has no document.modelContext\n");
-  } else {
-    conPrintf("WebMCP: %d agent tools registered\n", result.registered);
-  }
 }
 
 // What the accessibility mirror (src/platform/browser/a11y_mirror.ts) reads
@@ -290,13 +271,6 @@ function agentAPI() {
       agentAttack(target, opts),
     use: (target = null, opts = {}) => agentUse(target, opts),
     observe: (opts = {}) => agentObserve(opts),
-    rl_spec: (opts = {}) => agentRLSpec(opts),
-    rl_observe: (opts = {}) => agentRLObserve(opts),
-    rl_step: (
-      action: Parameters<typeof agentRLStep>[0],
-      tics: Parameters<typeof agentRLStep>[1],
-      opts = {},
-    ) => agentRLStep(action, tics, opts),
     cmd: (text: unknown) => agentCommand(text),
     key: (name: string, count = 1) => agentKey(name, count),
     menu: (label: unknown) => agentMenuSelect(label),
@@ -341,6 +315,8 @@ export async function engineStart(
       }
     });
   }
+
+  sysSetPageBase(base ?? "id1");
 
   // index.html's <progress>. Each pak reports its own fraction, 0 to 1.
   const loadingProgress = document.getElementById("loading-progress");
@@ -469,10 +445,6 @@ export async function engineStart(
     location.assign(urlCfgGameSwitchSearch(location.search, base, dirs));
   });
 
-  // Opt-in WebMCP (webmcp.ts): registered before hostInit so its saved
-  // value is loaded before the config runs
-  cvarRegisterVariable(webmcp);
-
   perfMark("host-init-start");
   await hostInit(parms, game, clhost);
   if (serverWorker !== null) serverWorker.afterHostInit();
@@ -538,7 +510,6 @@ export async function engineStart(
   xrInit(browserRenderer.scene);
 
   window.icaro = agentAPI();
-  webMcpFrame();
   a11yStart();
   if (urlCfg.agent !== null) agentAttach(urlCfg.agent);
   if (urlCfg.map !== null && roomId === null) {
@@ -591,9 +562,7 @@ export async function engineStart(
     if (time < 0) return true;
     oldtime = newtime;
 
-    // Before the lockstep check, so the webmcp cvar applies in lockstep too
-    webMcpFrame();
-    // Before it too: the menu is mirrored while an agent drives
+    // Before the lockstep check: the menu is mirrored while an agent drives
     a11yFrame(timestamp);
 
     // In lockstep the agent runs the frames

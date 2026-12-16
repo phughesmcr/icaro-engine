@@ -48,6 +48,12 @@ export interface ConState {
    * @see WinQuake/console.c con_notifylines
    */
   conNotifyLines: number;
+  /**
+   * Not in C: CSS pixels from the top of the screen that the client program's
+   * HUD keeps for itself (`csqc/screen_area.ts`); the notify lines and the
+   * centre print start below.
+   */
+  conHudTop: number;
 }
 
 /** Creates a fresh `ConState` instance for isolated console systems. */
@@ -60,6 +66,7 @@ export function createConState(): ConState {
     conVisLines: 0,
     conInitialized: false,
     conNotifyLines: 0,
+    conHudTop: 0,
   };
 }
 

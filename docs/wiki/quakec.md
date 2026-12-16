@@ -29,6 +29,7 @@ much less than those engines do.
   hooks.
 - `src/client/csqc/`: the client's. `program.ts` loads the program and calls it, and
   each other file is one subject, such as `view.ts`, `entities.ts` or `font.ts`.
+- `content/base/csqc/`: the HUD of Icaro's base, the program to copy.
 
 ## How it works
 
@@ -61,6 +62,52 @@ honest. So a downloaded program:
 The bindings that any program makes with `setkeybind` lie on top of the player's, aren't
 saved and go when the program does, and it can't take the keys for Escape, the console or
 the menu.
+
+## Making a HUD
+
+A program with `CSQC_DrawHud` and no `CSQC_UpdateView` draws over the engine's
+picture of the world. Start from Icaro's own,
+[hud.qc](../../content/base/csqc/hud.qc); `HUD_More` in it is the place for
+ammo, keys or a score.
+
+1. Copy `content/base/csqc/` and change it. `progs.src` names the output and
+   the files; `defs.qc` declares the few globals and builtins the program uses.
+2. Compile it in that folder with [FTEQCC](https://www.fteqcc.org/):
+   `fteqcc -Tid -O1`. Its warning Q208 ("system defs not recognised") is
+   expected, because `defs.qc` leaves out the server's globals.
+3. Put `csprogs.dat` in your game's folder or its pak, beside `progs.dat`. It
+   is read when a level loads. A guest who has none, or another one, gets the
+   host's over the connection.
+
+To change the base game's own HUD, edit it in place and run `deno task base-qc`
+([README](../../content/base/qc/README.md)).
+
+The engine calls, if the program has them:
+
+| Function | When |
+| --- | --- |
+| `CSQC_Init` | the program loads, at the start of every level: load pictures here |
+| `CSQC_DrawHud(virtsize, showscores)` | each frame |
+| `CSQC_DrawScores(virtsize, showscores)` | after it, and by itself when the level is over (`intermission` 1 or 2) |
+| `CSQC_Parse_Damage(save, take, dir)` | the player was hurt; return `FALSE` to keep the engine's tint |
+
+Everything is drawn in units, not pixels: `virtsize` is the screen's size in
+them, about 560 by 260 on a phone on its side and 390 by 840 on one held
+upright. `scr_sbarscale` changes it.
+
+Declare any of these globals and the engine fills them in, in the same units,
+before each drawing call (Icaro only):
+
+| Global | What it is |
+| --- | --- |
+| `vector screen_safe_min, screen_safe_max` | the corners of the area that no notch, rounded corner or home bar hides |
+| `vector screen_touch_min, screen_touch_max` | the corners of the row of touch buttons along the top; equal when there are none |
+| `float screen_message_top` | the program sets it: the engine's messages start below it |
+
+On a phone, thumbs cover the lower corners, so draw along the top.
+
+`cl_nocsqc 1` turns client programs off. A program with an error is unloaded
+and the console says why; the base game then shows its health as a line of text.
 
 ## Extensions and builtins
 
@@ -137,10 +184,8 @@ bytes, 10 a second.
 
 ## In flight and planned
 
-- In flight: Icaro's own HUD, rebuilt as a client program, at the top of the screen on
-  phones.
-- Not planned until a mod needs them: FTE's editor, physics, shader scripts and
-  debugger. `js_run_script` is refused.
+Nothing is in flight. Not planned until a mod needs them: FTE's editor, physics, shader scripts and
+debugger. `js_run_script` is refused.
 
 ## Open issues
 
@@ -169,11 +214,18 @@ bytes, 10 a second.
   game. Quakespasm-Spiked sends it at once, and Arcane Dimensions' is lost.
 - Temporary strings share a ring of buffers, as in QuakeSpasm, so a mod that keeps one
   too long finds another's text in it.
+- A `csprogs.dat` is used only with the game module it came with. So content that names its
+  own module (`icaro-module.txt`) over Icaro's base doesn't get the base's HUD, and a game
+  folder that names none does.
+- The `screen_*` globals are found by name and can't be read with `getproperty`, so they
+  need no number that another engine might use.
+- `intermission` and `intermission_time` are set before every drawing call, so that
+  `CSQC_DrawHud` can tell a cutscene (3) from play.
 - A client program's key hook also gets the character that a key types, as in FTEQW.
 - A mod may move its players itself. `SV_RunClientCommand` runs for each step, after
   `PlayerPreThink`; the client predicts an ordinary walk, not what the mod's function
-  does. `SV_PlayerPhysics` replaces the engine's movement and isn't predicted; `pr_no_playerphysics 1` skips it. The server
-  doesn't fill in `input_weapon`, `input_cursor_*`, `input_clienttime` or
+  does. `SV_PlayerPhysics` replaces the engine's movement and isn't predicted; `pr_no_playerphysics 1` skips
+  it. The server doesn't fill in `input_weapon`, `input_cursor_*`, `input_clienttime` or
   `input_lightlevel`. The rest is on [server](server.md).
 
 ## Design notes

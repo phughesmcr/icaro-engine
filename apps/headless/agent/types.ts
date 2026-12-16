@@ -1,6 +1,6 @@
 // Origin: Icaro
 // Icaro Engine: agent interface, types, tables and the event log
-// Web-only: the base of the agent_*.ts modules. api.ts is
+// Web-only: the base of the modules in this folder. api.ts is
 // their public face; none of them imports it.
 
 import { cl, cls } from "../../../src/client/session.ts";
@@ -205,15 +205,6 @@ export interface AgentObservation {
   more: number;
   events: string[];
   map: AgentMapView | null;
-}
-
-/** agentRLStep's result. */
-export interface AgentRLResult {
-  obs: Float32Array;
-  reward: number;
-  terminated: boolean;
-  why: string;
-  tics: number;
 }
 
 // STATE

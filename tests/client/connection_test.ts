@@ -158,7 +158,6 @@ const SINGLE_PLAYER = {
   active: true,
   name: "test",
   maxClients: 1,
-  maxClientsLimit: 16,
   spawnCount: 1,
   activeClients: 1,
 };

@@ -123,7 +123,7 @@ export function agentStatEvents(): void {
 
 /**
  * mode 'realtime' leaves the game running; 'lockstep' freezes it between
- * agentStep calls (apps/web/src/main.ts stops calling hostFrame) and pins the frame time
+ * agentStep calls (apps/web/src/engine_start.ts stops calling hostFrame) and pins the frame time
  * to one tic, so each step tic is exactly 1/72 s of game time.
  */
 export function agentAttach(mode: string = "realtime"): AgentMode {
@@ -184,7 +184,7 @@ export function agentTics(): number {
   return agentStore.tics;
 }
 
-// apps/web/src/main.ts skips its own hostFrame while this is true
+// apps/web/src/engine_start.ts skips its own hostFrame while this is true
 export function agentLockstep(): boolean {
   return agentStore.mode === "lockstep";
 }
@@ -196,8 +196,7 @@ export function agentReady(): boolean {
 // A page links its server's Worker to the agent only under ?agent
 // (apps/web/src/engine_start.ts). Without the link a tic can't wait for the
 // Worker's reply: the game stands still, and after SW_HUNG_S of tics the page
-// stops the Worker as hung. A remote server, or one in this thread, has no
-// Worker to wait for.
+// stops the Worker as hung. A remote server has no Worker to wait for.
 export const AGENT_UNLINKED_WORKER =
   "lockstep needs the page opened with ?agent=lockstep or ?agent=realtime: " +
   "without it a step can't wait for the server's Worker. " +

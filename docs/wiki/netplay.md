@@ -18,8 +18,8 @@ leaves.
 
 ## In the code
 
-- `apps/lobby/`: the lobby. `worker/` runs it on Cloudflare and `local_lobby.ts` on
-  your own machine.
+- `apps/lobby/`: the lobby. `worker/` runs it on Cloudflare, `local_lobby.ts` on
+  your own machine and `lan.ts` on a local network.
 - `src/platform/browser/net/`: WebRTC, the lobby's connection and WebSocket.
 - `src/net/`: packets (`framing.ts`, `channel.ts`), rooms and `fake_link.ts`.
 - `src/client/predict/prediction.ts`, and `src/client/lerp.ts`, which draws other
@@ -41,7 +41,10 @@ play, so without the lobby a relayed player drops when theirs run out.
 - A room is private unless its host lists it, and is listed with the host's name.
 - It ends when the host's page closes. A host that only loses its network
   disappears from the list after 90 seconds.
-- A room holds 2 to 4 players, or up to 16 with `?listen=N` in the host's address.
+- A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
+- When a room starts, an invite screen shows its link as a QR code, and its code, and
+  shares or copies the link. The Multiplayer menu opens it again. The link also names
+  the host's game data (`?base=`); a typed code can't.
 - A guest can't pause the game or act as the host, cheats only with
   `sv_guestcheats 1`, and never sees another player's address in `status`.
 - The lobby limits how fast one address can open rooms, join or guess codes, and
@@ -49,6 +52,22 @@ play, so without the lobby a relayed player drops when theirs run out.
 
 The game server in `apps/room-server/` is one room over a WebSocket, for
 tournaments and for tests. Nobody is planning a permanent set of servers.
+
+### On a local network
+
+`deno task lan` serves the page, LibreQuake and a lobby on one port, so that people in one
+place can play without the internet ([how to](../../README.md#play-on-a-local-network)).
+Use it only on a network you trust.
+
+- From the data folder it serves only the files of the LibreQuake release, and only to
+  private addresses. Its lobby takes connections only from its own page, and has no
+  Turnstile check or relay.
+- It tells each browser its own address (STUN). Otherwise a browser without the internet
+  offers only a `.local` name, which some networks and browsers can't resolve.
+- A browser doesn't count a plain `http://` page as secure, so it has no WebGPU (WebGL2
+  draws), offline play, wake lock, motion sensors or copying to the clipboard, and no
+  filter on sound underwater. It can't check a download either, so the launcher takes the
+  LibreQuake that the server has.
 
 ## The protocol
 
@@ -92,16 +111,16 @@ server can't make the client connect anywhere.
 | `rate`, and limits on floods of moves, names and chat | QW, Icaro | done | |
 | `r_netgraph`, `showpackets`, `showdrop` | QW | done | packets received only |
 | Fake lag and loss, and the harness | Icaro | done | |
+| Invite friends with a link, a QR code or a code | Icaro | done | on a plain `http://` page, the QR code and the code only |
+| Rooms on a local network, without the internet (`deno task lan`) | Icaro | done | tried only between two Chromiums on one machine (unchecked) |
+| Up to 16 players in a room in a browser | Icaro | done | with 15 busy guests the host sent 5.4 Mbit/s; tried on one machine only (unchecked) |
 | Relay-only connections, so players don't see each other's address | Icaro | missing | |
 | Reporting a host | Icaro | missing | the maintainer can block one, and there is a name filter |
 | More than one lobby server | Icaro | missing | one Cloudflare Durable Object holds every room |
 
 ## In flight and planned
 
-- In flight: play on a local network without the internet, started by one
-  command.
-- In flight: a share button and a QR code for a room's link.
-- In flight: more than 4 players from the Start Game menu.
+- In flight: joining a room on the game data its host runs; see Open issues.
 - Planned: a way into a game server's room. Only `connect` in the console reaches
   one now, and tournaments need a menu entry or a link.
 - Planned: sending only what has changed since a client's last snapshot, and a
@@ -110,14 +129,19 @@ server can't make the client connect anywhere.
 
 ## Open issues
 
-To do once the work in flight has settled:
-
 - The full [netplay baseline](../netplay-baseline-2026-12.md) hasn't been run
   since the WebTransport server and the TypeScript game API were removed on 16
   December 2026, nor has the check of mods and maps ([games](games.md)).
 
 Connecting:
 
+- A player whose page runs other game data than the host's can't join properly. From
+  Icaro's base to a LibreQuake room, the client stops with "Model *2 not found"; the other
+  way round, the player gets in on the wrong map. The invite link avoids it. The room list
+  and a typed code don't.
+- Players behind one address can't fill a 16-player room at once: the lobby takes 10 joins
+  a minute from an address, and 16 connections. The rest go back to the menu. This would
+  hit a tournament on one network.
 - In December 2026 one first join from the room list hadn't connected after 8
   seconds. Nobody knows why.
 - WebKit and Chromium on one machine can't join each other, because neither

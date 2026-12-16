@@ -24,7 +24,8 @@ Ironwail's additions, including Ironwail's modern HUD and its menus.
   reads the server's messages.
 - `src/sim/pmove/pmove.ts`: QuakeWorld's movement, which the server runs too.
 - `src/console/keys/` (keys and bindings) and `src/ui/` (the screen and menus).
-- `src/games/quake/`: the status bars and HUD.
+- `src/games/quake/`: Quake's status bars and HUD. Icaro's base draws its own in
+  client QuakeC ([quakec](quakec.md#making-a-hud)).
 
 The movement code keeps no state between calls. The client and the server each
 own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
@@ -47,10 +48,6 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | `fov_adapt` | QS, IW | missing | the view always widens with the screen |
 | Reduced motion, captions and colour-blind aids in the game | Icaro | missing | only the intro page follows the reduced-motion setting |
 | Spectators, and their cameras (`cl_cam.c`) | QW | planned | the movement for flying through a level is there, and QuakeC can use it, but the client never asks for it |
-
-## In flight and planned
-
-- In flight: Icaro's HUD in client QuakeC; see [quakec](quakec.md).
 
 ## Open issues
 

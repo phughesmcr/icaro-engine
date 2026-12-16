@@ -39,13 +39,13 @@ const MAP_N = MAP_MAX_SIZE * MAP_MAX_SIZE;
 // Cell state
 const MAP_SOLID = 1; // the world is solid at body height
 const MAP_BRUSH = 2; // a brush entity (door, lift, wall) fills body height
-export const MAP_REACHED = 4; // the flood from your cell got here
+const MAP_REACHED = 4; // the flood from your cell got here
 const MAP_NODE = 8; // a walk graph node stands here
 const mapX = new Float32Array(MAP_N); // sample point of each cell
 const mapY = new Float32Array(MAP_N);
 const mapZ = new Float32Array(MAP_N); // its floor's player origin z, or yours
-export const mapState = new Uint8Array(MAP_N);
-export const mapGlyph = new Uint8Array(MAP_N);
+const mapState = new Uint8Array(MAP_N);
+const mapGlyph = new Uint8Array(MAP_N);
 const mapQueue = new Int16Array(MAP_N);
 const mapPoint = new Float32Array(3);
 const mapA = new Float32Array(3);
@@ -171,11 +171,11 @@ export function agentMap(
 }
 
 /**
- * agentMap's cells without the strings (the rl tier reads them): fills
+ * agentMap's cells without the strings: fills
  * mapState and mapGlyph for an n x n grid and returns n, or 0 before a
  * level is loaded. A cell is drawn if MAP_REACHED is set in mapState.
  */
-export function agentMapFill(size: number, truth: boolean): number {
+function agentMapFill(size: number, truth: boolean): number {
   if (agentReady() === false) return 0;
   const me = clEntities[cl.playerentity];
   const world = cl.worldmodel;

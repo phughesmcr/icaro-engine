@@ -324,10 +324,6 @@ export class LobbyCore {
     } catch { /* closing */ }
   }
 
-  _sendError(sid, message) {
-    this._send(sid, LOBBY_ERROR, _encoder.encode(message));
-  }
-
   _sendFrames(frames) {
     for (const out of frames) this._send(out.to, out.type, out.data);
   }

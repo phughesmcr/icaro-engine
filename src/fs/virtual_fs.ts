@@ -448,10 +448,10 @@ export class PakFileSystem {
   }
 
   /** The first pak in the search path with `search` (lower case), loose files aside. */
-  #findPackFile(search: string): FoundPackEntry | null {
+  #findPackFile(search: string, maxPathId = Infinity): FoundPackEntry | null {
     for (let i = 0; i < this.#searchpaths.length; i++) {
       const entry = this.#searchpaths[i];
-      if (entry.pack === null) continue;
+      if (entry.pack === null || entry.pathId > maxPathId) continue;
       const file = this.#getPackIndex(entry.pack).get(search);
       if (file !== undefined) {
         this.#foundScratch.pack = entry.pack;
@@ -710,15 +710,30 @@ export class PakFileSystem {
    * Not in id's `common.c`. Returns the lower-case game module name from the
    * first line of the highest-priority `GAME_MODULE_FILE` in the mounted paks,
    * or `null` if none exists. A loose copy is not read, so a game directory
-   * without a pak plays with the module the paks below it name.
+   * without a pak plays with the module the paks below it name. `maxPathId`
+   * leaves out the game directories above it.
    */
-  gameModuleName(): string | null {
-    const found = this.#findPackFile(GAME_MODULE_FILE);
+  gameModuleName(maxPathId = Infinity): string | null {
+    const found = this.#findPackFile(GAME_MODULE_FILE, maxPathId);
     if (found === null) return null;
     const data = this.#readPackEntry(found.pack, found.file);
     if (data === null) return null;
     return decodeLatin1(data.subarray(0, found.file.filelen))
       .trim().split(/\s*[\r\n]/)[0].toLowerCase();
+  }
+
+  /**
+   * Not in id's `common.c`. Returns the running game's `csprogs.dat`, or `null`.
+   * One that belongs to another game module is passed over: content that names
+   * its own module over Icaro's base doesn't get the base's HUD. Content
+   * without a `GAME_MODULE_FILE` finds the file as it finds any other.
+   */
+  loadCsprogs(): ArrayBuffer | null {
+    const pathId = this.fileExists("csprogs.dat");
+    if (pathId < 0) return null;
+    const owner = this.gameModuleName(pathId);
+    if (owner !== null && owner !== this.gameModuleName()) return null;
+    return this.loadFile("csprogs.dat");
   }
 
   /**

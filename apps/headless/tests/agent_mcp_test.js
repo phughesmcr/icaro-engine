@@ -23,8 +23,6 @@ const TOOL_NAMES = [
   "turn_to",
   "attack",
   "observe",
-  "rl_spec",
-  "rl_step",
   "cmd",
   "key",
   "menu",
@@ -213,6 +211,54 @@ Deno.test("agent_mcp: stdio framing, one JSON reply per line", async () => {
   } finally {
     await c.close();
   }
+});
+
+// The process itself, for what the in-memory streams above can't show
+Deno.test("agent_mcp: the engine and its server Worker print nothing on stdout", async () => {
+  const child = new Deno.Command(Deno.execPath(), {
+    args: [
+      "run",
+      "--quiet",
+      "--no-prompt",
+      "--allow-read",
+      "--allow-env=ICARO_DATA,HOME,USERPROFILE",
+      new URL("../agent_mcp.ts", import.meta.url).pathname,
+    ],
+    stdin: "piped",
+    stdout: "piped",
+    stderr: "null",
+  }).spawn();
+  const messages = [
+    {
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "test", version: "0" },
+      },
+    },
+    { method: "notifications/initialized" },
+    {
+      id: 2,
+      method: "tools/call",
+      params: { name: "start", arguments: { map: GD_MAPS.level } },
+    },
+  ].map((m) => JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n").join("");
+  const writer = child.stdin.getWriter();
+  await writer.write(new TextEncoder().encode(messages));
+  await writer.close();
+  const { stdout } = await child.output();
+  const lines = new TextDecoder().decode(stdout).trimEnd().split("\n");
+  const replies = lines.map((line) => {
+    assert(line.startsWith("{"), "not a message: " + line);
+    return JSON.parse(line);
+  });
+  assert(
+    replies.map((r) => r.id).join() === "1,2",
+    "replies: " + lines.join("\n"),
+  );
+  assert(replies[1].result.isError !== true, "start: " + lines[1]);
 });
 
 Deno.test({
@@ -421,5 +467,36 @@ Deno.test({
     await agent.agentNewGame("lq_e1m1", 1);
     const ms = performance.now() - start;
     assert(ms < 1900, "a warm reload took " + Math.round(ms) + " ms");
+  },
+});
+
+Deno.test({
+  name:
+    "agent_mcp: server-only tiers are refused without a local server, and no room can be joined",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const refused = async (name, args) => {
+      const r = await raw(name, args);
+      const text = r.content[0].text;
+      assert(r.isError === true, name + " was not refused: " + text);
+      assert(text.includes("needs a local server"), text);
+    };
+
+    await call("start", { seed: 1 });
+    await call("observe", { map: 5, truth: true });
+
+    await call("cmd", { text: "disconnect" });
+    await refused("observe", { map: 21 });
+    await refused("observe", { truth: true });
+    await refused("step", { map: 5 });
+    await call("observe");
+
+    // No remote transports (and here no net permission): no public room
+    await call("cmd", { text: "connect wss://rooms.example/room/1" });
+    await call("step", { tics: 8 });
+    const { cls } = await import("../../../src/client/session.ts");
+    const { ca_connected } = await import("../../../src/host/client_port.ts");
+    assert(cls.state !== ca_connected, "joined a remote server");
+    await refused("observe", { map: 5 });
   },
 });

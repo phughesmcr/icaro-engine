@@ -1,12 +1,12 @@
 /// <reference lib="dom" />
 // Origin: Icaro
 // Icaro Engine: agent interface
-// Web-only addition. It lets an LLM agent or an RL
-// harness play: compact text observations, an event log, held buttons and
+// Web-only addition. It lets an LLM agent play:
+// compact text observations, an event log, held buttons and
 // look deltas, and a lockstep clock so the game only advances when the agent
-// steps it. The design is in docs/design/agent-interface.md. apps/web/src/main.ts exposes it as
-// window.icaro. Nothing here touches window or document at import time.
-// The code is in the agent_*.ts modules beside this one, which it re-exports.
+// steps it. The design is in docs/design/agent-interface.md.
+// apps/web/src/engine_start.ts exposes it as window.icaro. Nothing here touches window or document at import time.
+// The code is in the modules beside this one, which it re-exports.
 
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { AGENT_BUTTONS } from "./types.ts";
@@ -28,7 +28,6 @@ export {
   type AgentObservation,
   type AgentObserveOpts,
   type AgentPlayer,
-  type AgentRLResult,
   type AgentState,
   type AgentStepOpts,
   type AgentUI,
@@ -62,12 +61,6 @@ export {
   GOTO_MAX_TICS,
   MAP_DEFAULT_SIZE,
   MAP_MAX_SIZE,
-  RL_DEFAULT_ENTS,
-  RL_DEFAULT_RAYS,
-  RL_DEFAULT_TICS,
-  RL_MAX_ENTS,
-  RL_MAX_RAYS,
-  RL_MAX_TICS,
 } from "./limits.ts";
 export {
   agentEventsSince,
@@ -91,15 +84,6 @@ export {
   agentTurnTo,
   agentUse,
 } from "./macros.ts";
-export {
-  agentRLObserve,
-  type AgentRLOpts,
-  agentRLSpec,
-  agentRLStep,
-  RL_CLASSES,
-  RL_REWARD,
-  RL_VERSION,
-} from "./reinforcement.ts";
 export {
   agentScreenRGBA,
   agentScreenshot,
@@ -153,15 +137,12 @@ Pixels: icaro.screen_rgba(84, 0, true)  // { width, height, data }: RGBA bytes o
         that width (height 0 keeps the aspect); false leaves out the HUD, menus and console
 Buffers: await icaro.view_buffers(84)  // { width, height, depth, labels }, row by row from
         the top left: depth in units along the view (0: nothing), label = entity #id (0: world)
-Skip:   step and rl_step take { render: false } (lockstep): their tics draw nothing
+Skip:   step takes { render: false } (lockstep): its tics draw nothing
 Options: icaro.observe({ ents: 20, map: 21, format: 'json', truth: false })
         json: { state, ui: { focus, menu }, mode, tics, level, player, moved, entities,
         more, events, map }. player: x y z (not rounded), yaw pitch (absolute), vx vy vz,
         ${w.playerFacts}held (buttons still down), impulse (queued and not acted
         on; null without a local server). An entity adds facing (its own yaw; null for
         brushes).
-        moved: step's distance across the floor (null from observe): 0 when blocked.
-RL:     icaro.rl_spec({ ents: 16, rays: 32, map: 0 })  // fixed-size vector layout and action space
-        await icaro.rl_step([1, 0, 5, 2, 0, 0, 1, 0], 4)  // -> { obs, reward, terminated, why }
-        icaro.rl_observe(opts)  // the vector now (Float32Array, reused: slice() to keep)`;
+        moved: step's distance across the floor (null from observe): 0 when blocked.`;
 }

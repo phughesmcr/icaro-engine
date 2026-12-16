@@ -34,7 +34,7 @@ Code cites these.
 - [browser-hosted-rooms.md](design/browser-hosted-rooms.md): rooms hosted in a
   browser tab, joined over WebRTC through a lobby.
 - [agent-interface.md](design/agent-interface.md): the engine as played by LLM
-  agents and RL.
+  agents.
 - [stage-5-pmove-protocol](design/stage-5-pmove-protocol.md): QuakeWorld
   movement for players, and playback-only readers for old demos.
 - [stage-6-contracts](design/stage-6-contracts.md): the scene, game

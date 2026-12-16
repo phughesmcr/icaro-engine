@@ -7,8 +7,7 @@
 // Web-only addition: no C counterpart. The design is
 // docs/design/agent-interface.md ("MCP server on Deno").
 //
-//   deno task agent-mcp                    (stdio)
-//   deno task agent-mcp --http [--port n]  (HTTP: agent_mcp_http.ts)
+//   deno task agent-mcp
 //   claude mcp add icaro -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE apps/headless/agent_mcp.ts
 //
 // Both run from the repository root. They read the game data folder
@@ -22,15 +21,14 @@
 // workspace deno.lock. apps/room-server/deno.json inherits that import map.
 //
 // Protocol: the official MCP TypeScript SDK (@modelcontextprotocol/server)
-// over stdio (agent_mcp_http.ts serves the same tools over HTTP, to the 2025
-// revisions only). serveStdio serves both protocol eras from one factory: clients
+// over stdio. serveStdio serves both protocol eras from one factory: clients
 // that open with initialize (2024-11-05 to 2025-11-25) and 2026-07-28
 // clients (server/discover, and a _meta envelope on each request). The SDK checks tool arguments against the
 // zod schemas below before a handler runs. A bad argument comes back as a
 // tool result with isError, and so does an error a handler throws.
 //
-// The game runs in lockstep: it advances only inside start, step, goto,
-// attack and rl_step, one tic (1/72 s) at a time, so thinking time costs
+// The game runs in lockstep: it advances only inside start, step, goto
+// and attack, one tic (1/72 s) at a time, so thinking time costs
 // nothing. The SDK runs requests concurrently, so tool calls are queued here
 // and run one at a time, in arrival order.
 //
@@ -48,7 +46,7 @@
 // the player can't see, so a call that asks for either is refused unless a
 // local server runs (sv.active); a truth left out is simply off then. No bot
 // joins a public room: headlessInit registers no remote transports, and the
-// task allows the network on 127.0.0.1 only.
+// task allows no network.
 
 import { McpServer } from "@modelcontextprotocol/server";
 import {
@@ -58,13 +56,6 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
-import {
-  agent_mcp_http_args,
-  agent_mcp_http_listen,
-  agent_mcp_http_token,
-  HTTP_HOSTNAME,
-  HTTP_PATH,
-} from "./agent_mcp_http.ts";
 import {
   GD_BASE_DIR,
   GD_BASE_MAPS,
@@ -81,10 +72,6 @@ import {
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
   MAP_MAX_SIZE,
-  RL_DEFAULT_TICS,
-  RL_MAX_ENTS,
-  RL_MAX_RAYS,
-  RL_MAX_TICS,
 } from "./agent/limits.ts";
 import type { AgentAction } from "./agent/api.ts";
 
@@ -128,7 +115,7 @@ export type AgentMcpContent = {
 
 const DEFAULT_CONTENT: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
 
-export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
+export const AGENT_MCP_USAGE = `arguments: [-base ${
   AGENT_MCP_BASES.join("|")
 }] [-rogue] [-hipnotic] [-quoth] [-game <name>]... [-gamedir <name>]...`;
 
@@ -274,7 +261,6 @@ goto {id} or goto {pos: [x, y, z]} walks there along the level's walk graph (doo
 turn_to {id} faces an entity (or {yaw} an absolute yaw) without advancing the game. attack {id} aims at it every tic and fires while it is in sight, until it is killed, gone, out of sight, you are out of ammo (or have only the axe and are out of reach), hurt to death, or max_tics; it doesn't move.
 goto and attack also stop when a monster comes into sight ("new enemy #id kind ..."): attack it, or call again with stop_on_enemy: false. Each monster stops only one call.
 cmd runs console commands (god, give, map ${names.next}, ...). key and menu drive the menus.
-rl_spec and rl_step are for RL programs, not for reading: a fixed-size numeric observation (JSON), a MultiDiscrete action and a reward.
 screenshot has no pixels here (no renderer headless): it says so. Read the observation's text instead.`;
 
 const BUTTONS_DESC =
@@ -375,41 +361,6 @@ const ATTACK_ARGS = z.strictObject({
   stop_on_enemy,
   ents,
   map,
-});
-
-const RL_LAYOUT = {
-  ents: int(0, RL_MAX_ENTS).optional().describe(
-    "Entity slots, nearest first (default 16)",
-  ),
-  rays: int(0, RL_MAX_RAYS).optional().describe(
-    "Wall-distance rays at eye height, evenly round from straight ahead (default 32)",
-  ),
-  map: int(0, MAP_MAX_SIZE).optional().describe(
-    "Map tier cells across as codes (0 none, the default; else odd, 5 or more)",
-  ),
-  truth: z.boolean().optional().describe(
-    "Server-side facts (monster hp, doors, exits). Default true",
-  ),
-};
-
-const RL_SPEC_ARGS = z.strictObject(RL_LAYOUT);
-
-const RL_STEP_ARGS = z.strictObject({
-  action: z.array(z.number().int().min(0)).length(8).describe(
-    "move strafe turn look attack jump speed weapon: one index each (rl_spec's action.values)",
-  ),
-  tics: int(0, RL_MAX_TICS).optional().describe(
-    "Tics to run (default " + RL_DEFAULT_TICS + "); fewer if the episode ends",
-  ),
-  reward: z.strictObject({
-    kill: z.number().optional(),
-    secret: z.number().optional(),
-    hurt: z.number().optional(),
-    death: z.number().optional(),
-    exit: z.number().optional(),
-    tic: z.number().optional(),
-  }).optional().describe("Reward weights over the defaults in rl_spec"),
-  ...RL_LAYOUT,
 });
 
 const OBSERVE_ARGS = z.strictObject({
@@ -697,46 +648,6 @@ export function agent_mcp_server(): McpServer {
   );
 
   server.registerTool(
-    "rl_spec",
-    {
-      description:
-        "For RL programs: the layout of rl_step's numeric observation (size, field offsets, per-element low and high), its action components, and the default reward weights, as JSON.",
-      inputSchema: RL_SPEC_ARGS,
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    tool(
-      (e, args: z.infer<typeof RL_SPEC_ARGS>) =>
-        JSON.stringify(e.agent.agentRLSpec(args)),
-      false,
-    ),
-  );
-
-  server.registerTool(
-    "rl_step",
-    {
-      description:
-        "For RL programs: applies an action vector for some tics and returns one line of JSON {obs, reward, terminated, why, tics} (layout from rl_spec, values to 3 decimals). Start a game with start first; after terminated, start again.",
-      inputSchema: RL_STEP_ARGS,
-      annotations: { ...LOCAL, idempotentHint: false },
-    },
-    tool(async (e, args: z.infer<typeof RL_STEP_ARGS>) => {
-      const { action, tics, ...opts } = args;
-      const r = await e.agent.agentRLStep(
-        action,
-        tics ?? RL_DEFAULT_TICS,
-        opts,
-      );
-      return JSON.stringify({
-        obs: Array.from(r.obs, (v: number) => Math.round(v * 1000) / 1000),
-        reward: Math.round(r.reward * 1e6) / 1e6,
-        terminated: r.terminated,
-        why: r.why,
-        tics: r.tics,
-      });
-    }),
-  );
-
-  server.registerTool(
     "cmd",
     {
       description:
@@ -816,11 +727,8 @@ if (import.meta.main) {
   console.log = console.error;
   console.info = console.error;
   console.debug = console.error;
-  let port: number | null = null;
   try {
-    const args = agent_mcp_http_args(Deno.args);
-    port = args.port;
-    agent_mcp_set_content(await agent_mcp_parse_args(args.rest));
+    agent_mcp_set_content(await agent_mcp_parse_args(Deno.args));
   } catch (err) {
     console.error(
       "agent_mcp: " + (err instanceof Error ? err.message : String(err)),
@@ -828,16 +736,7 @@ if (import.meta.main) {
     console.error(AGENT_MCP_USAGE);
     Deno.exit(2);
   }
-  if (port !== null) {
-    const { token, path } = await agent_mcp_http_token(GD_DATA_DIR);
-    agent_mcp_http_listen({ token, port, server: agent_mcp_server });
-    console.error(
-      "agent_mcp: http://" + HTTP_HOSTNAME + ":" + port + HTTP_PATH +
-        ", bearer token in " + path,
-    );
-  } else {
-    await serve_process_stdio();
-  }
+  await serve_process_stdio();
 }
 
 // The stdio entry point: serves until stdin ends

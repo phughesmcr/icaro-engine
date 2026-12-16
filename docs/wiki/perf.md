@@ -35,6 +35,7 @@ unless the row says otherwise.
 | 2026-12-14 | The server in a Worker against on the page, desktop and S25 Ultra | one frame more latency (p95 36-38 ms against 19-22), the same frame time, about 70 MB more memory |
 | 2026-12-15 | iPhone 11, Safari | holds 60 Hz on both renderers |
 | 2026-12-15 | QuakeC's `find` over one block of memory, Arcane Dimensions' `ad_sepulcher` (4075 entities), 300 server tics | 741 ms before, 456 ms after |
+| 2026-12-16 | The base's HUD in client QuakeC, with a list of 8 players, Chromium on a Mac | 12.5 µs a frame and 5.8 KB allocated; 1.7 µs when it was TypeScript. With the CPU slowed 6 times, 88 µs |
 
 ### How entities are stored
 
@@ -55,8 +56,7 @@ dropped.
 
 Known ways to save, which nobody has scheduled:
 
-- load the agent API, the network code, touch controls and WebMCP only
-  when needed. Together they were about 48 KB gzip on 2 December 2026.
+- load the agent API, the network code and touch controls only when needed. Together they were about 48 KB gzip on 2 December 2026.
 - make the heap smaller. The world model's typed-array views take about 11 MB,
   and the textures' CPU copies 19 MB more. Those copies are read again after a
   lost GPU context and by `gl_picmip`.
