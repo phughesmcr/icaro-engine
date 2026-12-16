@@ -55,6 +55,10 @@ export class ServerStatic {
   declare serverflags: number;
   /** @see WinQuake/server.h server_static_t.changelevel_issued */
   declare changelevelIssued: boolean;
+  /** The maps a game server plays in turn, or none: not in C */
+  declare mapRotation: readonly string[];
+  /** Where the running map is in mapRotation */
+  declare mapRotationIndex: number;
   declare spawncount: number;
 
   constructor() {
@@ -65,6 +69,8 @@ export class ServerStatic {
     this.clients = [];
     this.serverflags = 0; // episode completion information
     this.changelevelIssued = false; // cleared when at svSpawnServer
+    this.mapRotation = [];
+    this.mapRotationIndex = 0;
     // QW/server/server.h: servers spawned since start. NetQuake has no
     // such count; src/platform/browser/net/rtc_lobby.ts uses it to tell its
     // room's map

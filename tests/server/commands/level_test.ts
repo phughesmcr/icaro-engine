@@ -35,6 +35,9 @@ import {
   svChangelevelF,
   svReconnect,
 } from "../../../src/server/commands/level.ts";
+import { OFS_PARM0 } from "../../../src/vm/opcodes.ts";
+import { prSetGlobalInt } from "../../../src/vm/progs.ts";
+import { qcvm } from "../../../src/vm/progs_state.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 // two players, for what a reconnect leaves alone
@@ -254,4 +257,28 @@ Deno.test("changelevel: a missing map ends the game with Host_Error", async () =
   // A new game starts normally afterwards
   spawnMap(GD_BASE_MAPS.hub);
   assert(sv.active === true, "no new game");
+});
+
+Deno.test("a server with a map list plays the next map, whatever QuakeC asks for", () => {
+  // GotoNextMap with samelevel set: changelevel(mapname)
+  const endMatch = () => {
+    prSetGlobalInt(OFS_PARM0, qcvm.prGlobalStruct.mapname);
+    qcvm.prBuiltins[70]();
+    // QuakeC may call it again before the map changes
+    qcvm.prBuiltins[70]();
+    for (let i = 0; i < 3; i++) frame();
+    return sv.name;
+  };
+  const { hub, next } = GD_BASE_MAPS;
+  assertEqual(sv.name, hub, "before");
+  assertEqual(endMatch(), hub, "without a list");
+  svs.mapRotation = [hub, next, next];
+  try {
+    assertEqual(endMatch(), next, "the second");
+    assertEqual(endMatch(), next, "the third");
+    assertEqual(svs.mapRotationIndex, 2, "one step for each match");
+    assertEqual(endMatch(), hub, "the first again");
+  } finally {
+    svs.mapRotation = [];
+  }
 });

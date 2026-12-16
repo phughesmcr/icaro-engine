@@ -50,8 +50,8 @@ URL parameters:
 - `?cfg.<cvar>=` sets a cvar that is flagged `URL_SAFE`.
 - `?room=` joins a room and `?server=` names another lobby. The page asks the
   player before it contacts a lobby that isn't its own.
-- `?connect=` joins a game server from a fixed list
-  ([running an event](netplay.md#running-an-event)).
+- `?connect=` joins one of the game's
+  [official servers](netplay.md#official-servers).
 
 The dev servers are in `.claude/launch.json`: `static` (8137), `client-worker`
 (8788, the built site) and `lobby` (4433). The launcher's art is drawn by

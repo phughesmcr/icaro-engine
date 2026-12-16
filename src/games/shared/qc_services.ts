@@ -35,6 +35,8 @@ export const qcServices: ClientServices = {
   netLobbyServer: null,
   netQueryRooms: null,
   netLobbyJoinURL: null,
+  netOfficialServers: null,
+  netJoinOfficialServer: null,
   netCanHostInBrowser: null,
   netHostRoom: null,
 };

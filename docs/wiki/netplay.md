@@ -55,38 +55,61 @@ play, so without the lobby a relayed player drops when theirs run out.
 - The lobby limits how fast one address can open rooms, join or guess codes, and
   holds 500 rooms. The numbers are in `apps/lobby/lobby_rtc.ts`.
 
-The game server in `apps/room-server/` is one room over a WebSocket, for
-tournaments and for tests. Nobody is planning a permanent set of servers.
+### Official servers
 
-### Running an event
+Whoever publishes a game can run official servers for it: rooms that don't end when a
+player leaves, always on or only for an event such as a tournament. Each is one
+[game server](../../apps/room-server/README.md), which holds one room of up to 16 players
+over a WebSocket. Players don't need it to play with friends.
 
-Anglezarke Games can run a tournament on one game server, which players join by a link:
-
-1. Start the server with the event's map and rules. `-maxperip` is the number of
-   connections one address may open: give it the number of players who share a venue's
-   connection and a few more, since a lost connection counts until it times out (65 s).
-   It is 8 otherwise, and changes this server only.
+1. Start the server with the game's map and rules, on a machine that stays on.
+   `-maxperip` is the number of connections one address may open: for an event give it the
+   number of players who share a venue's connection and a few more, since a lost connection
+   counts until it times out (65 s). It is 8 otherwise, and changes this server only.
 
    ```bash
    deno task game -map lqdm7 -maxclients 16 -maxperip 20 -fraglimit 20 -timelimit 10
    ```
 
-2. Put it at `wss://tournament.anglezarke.games`, with a Cloudflare Tunnel or a
-   certificate ([how to](../../apps/room-server/README.md#the-connection)).
-3. Send players
-   `https://quake.anglezarke.games/?base=librequake&connect=wss://tournament.anglezarke.games`.
-   The server doesn't tell a player which game data it runs, so the link has to name it:
-   `?base=`, and `?game=` for a mod.
+2. Give it a `wss://` address
+   ([how to](../../apps/room-server/README.md#the-connection)).
+3. Add the server to `apps/web/src/official_servers.ts`, with its name, its address and the
+   game data it runs, then build and deploy the page. The list is empty in this repository.
 
-- `?connect=` joins only the servers listed in `GAME_SERVERS`
-  (`src/platform/browser/url_config.ts`), and any other address is refused. Another
-  address needs a change there and a new deploy of the page. A fork lists its own.
-- These links don't use the lobby, so its limits don't apply and stay as they are.
-- A page on your own machine may also join a server there or on a private network. To try it
-  out, run the server as above and `deno task serve`, then open
+- Join Game lists the official servers in white above the players' rooms, also when the
+  lobby can't be reached. The menu doesn't show who is playing on them, or whether they are up.
+- Joining one puts its link in the address bar, such as
+  `https://quake.example.com/?base=librequake&connect=wss://play.example.com`. The server
+  doesn't tell a player which game data it runs, so the link names it: `?base=`, and
+  `?game=` for a mod. A page that runs other data starts again on the server's.
+- `?connect=` joins only the servers in the list, and any other address is refused.
+- These servers don't use the lobby, so its limits don't apply.
+- A page on your own machine may also join a server there or on a private network. To try
+  one out, run the server as above and `deno task serve`, then open
   `http://127.0.0.1:8137/?base=librequake&connect=ws://127.0.0.1:26000`.
 - A player who couldn't join (the server was full or not up yet) is back at the menu, and
-  has to open the link again: reloading the page doesn't retry.
+  has to join again: reloading the page doesn't retry.
+
+#### Where to host one
+
+Nothing is set up or paid for. Two options fit, with prices as of December 2026:
+
+| Option | Cost | Trade-offs |
+| --- | --- | --- |
+| A small virtual server | About $5 to $9 a month, always on | You keep the system up to date and bring a certificate or a proxy |
+| [Cloudflare Containers](https://developers.cloudflare.com/containers/) | About $10 a month for 100 hours of play; $17 (`basic`) to $45 (`standard-1`) always on | It can sleep when empty and needs no certificate. It needs the Workers Paid plan ($5 a month, included above), a container image and a small Worker, and Cloudflare may restart the host at any time, which ends the match |
+
+The container costs are estimates from Cloudflare's
+[prices](https://developers.cloudflare.com/containers/platform/pricing/), not a measured
+bill. Sixteen players probably need `standard-1` (half a vCPU, 4 GiB): `basic` has a
+quarter of a vCPU and 1 GiB, and the smallest, `lite`, has too little memory. Measure a
+full room before choosing. A container's region can be limited to one near the players.
+
+An earlier image for the server is in git: `git show c21f1d0^:apps/room-server/Dockerfile`.
+It holds only LibreQuake's data; never put id's or commercial data in an image.
+
+A Durable Object for each room doesn't fit: it has 128 MB of memory, and the server needs
+more.
 
 ### On a local network
 
@@ -180,9 +203,9 @@ Connecting:
   id's data but not that pack. The launcher asks only for the base data that is missing.
 - Players behind one address can't fill a 16-player room at once: the lobby takes 10 joins
   a minute from an address, 2 at a time to one room, and 16 connections. The rest go back
-  to the menu. A tournament on the [game server](#running-an-event) doesn't use the lobby.
-- No event has been run yet: the link and 16 players from one address were tried only on
-  one machine, and `tournament.anglezarke.games` isn't set up.
+  to the menu. An [official server](#official-servers) doesn't use the lobby.
+- No official server is set up and no event has been run: the link and 16 players from one
+  address were tried only on one machine.
 - On LibreQuake's `start`, which has few spawn points, players who join together telefrag
   each other, and the host prints `packet overflow` while some entities wait for a later
   frame. No deathmatch map has been tried with 16 players.

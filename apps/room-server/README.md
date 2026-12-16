@@ -2,9 +2,11 @@
 
 `game_server.ts` runs one room without a browser: the whole server from `src/`
 (QuakeC, physics, collision, the protocol) at 60 ticks a second, reached over a
-WebSocket. The netplay harness (`tools/netplay/`) and the socket tests run it.
+WebSocket. A game's creator can run it as an
+[official server](../../docs/wiki/netplay.md#official-servers); the netplay harness
+(`tools/netplay/`) and the socket tests run it too.
 
-Players don't need it. They host rooms in their own browser, over WebRTC, found
+Players don't need it to play with friends. They host rooms in their own browser, over WebRTC, found
 through the [lobby](../lobby/worker/README.md); see the
 [netplay page](../../docs/wiki/netplay.md).
 
@@ -19,7 +21,7 @@ deno task game
 ```
 
 It plays LibreQuake's `start` at `ws://127.0.0.1:26000`. Join it by a link
-([running an event](../../docs/wiki/netplay.md#running-an-event)) or from the game's console:
+([official servers](../../docs/wiki/netplay.md#official-servers)) or from the game's console:
 
 ```text
 connect ws://127.0.0.1:26000
@@ -39,20 +41,26 @@ needs `-wstls` with a certificate, or an HTTPS proxy in front of it.
 | `-maxclients <n>` | `4` | Most players, 1 to 16 |
 | `-maxperip <n>` | `8` | Most connections open from one address, 1 to 999. Raise it for players who share one. Any other value stops the server |
 | `-dedicated [n]` | none | WinQuake's way to say the same: 8 players when `n` is missing |
-| `-map <name>` | `start` | The first map |
+| `-map <name>[,<name>...]` | `start` | The map. With several, a deathmatch room plays them in turn. The server stops at once if one is missing |
 | `-pak <path>` | `<data>/librequake/id1/pak0.pak` | The base game's `pak0.pak`. `pak1.pak`, `pak2.pak`, ... beside it load too |
 | `-rogue`, `-hipnotic`, `-quoth` | off | A mission pack, from its folder beside the pak's `id1/` |
 | `-game <dir>` | none | A game directory beside the pak's `id1/`, searched first. The last one wins; `rogue`, `hipnotic` and `quoth` set their flag too |
 | `-coop <0\|1>`, `-teamplay <n>`, `-skill <n>`, `-fraglimit <n>`, `-timelimit <n>` | the cvars' defaults | The Game Options menu's values, clamped to its ranges and set before the map spawns. `-coop 1` turns `deathmatch` off |
 | `-ticrate <seconds>` | `1/60` | `sys_ticrate`, the length of a tick, 0.001 to 0.1. Each tick sends a snapshot, so a shorter one costs CPU and bandwidth; `0.05` is WinQuake's 20 Hz |
-| `-condebug` | off | Log the console to `qconsole.log` in the game directory, if the server may write there: neither `deno task game` nor the container image may |
+| `-condebug` | off | Log the console to `qconsole.log` in the game directory, if the server may write there: `deno task game` may not |
 
 `deno task game` may listen on `127.0.0.1:26000` only and read any file. For
 another port or address run `apps/room-server/game_server.ts` with its own
 `--allow-net`.
 
-A deathmatch room keeps its map (`samelevel 2`, `noexit 1`); a co-op room plays
-through the episode (`src/games/shared/room_rules.ts`).
+A deathmatch room keeps its map (`samelevel 2`, `noexit 1`) unless `-map` lists
+several; a co-op room plays through the episode (`src/games/shared/room_rules.ts`).
+With a list, the next map starts where the same one would start again: once a match
+has reached its `-fraglimit` or `-timelimit` and a player presses fire on the scores.
+
+```bash
+deno task game -map lqdm7,lqdm2,lqdm4 -maxclients 16 -fraglimit 20 -timelimit 10
+```
 
 ## The connection
 
