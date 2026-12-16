@@ -80,9 +80,10 @@ function markLights(model: Model, frame: RenderFrame, world: Model | null) {
   // r_dlightpvs (dynamic_light.ts): the world leaf the model's box lies in (-1
   // when it spans several), found at the first light (-2 until then)
   let leafBit = -2;
+  const time = frame.time; // a getter: one read, not one per light
   for (let k = 0; k < MAX_DLIGHTS; k++) {
     const light = frame.dlights[k];
-    if (light.die < frame.time || light.radius === 0) continue;
+    if (light.die < time || light.radius === 0) continue;
     if (leafBit === -2) leafBit = rDlightBoxLeafBit(_mins, _maxs, world);
     if (rDlightSeesLeaf(k, light, world, leafBit) === false) continue;
     rMarkLights(light, k, root, model.surfaces!);
