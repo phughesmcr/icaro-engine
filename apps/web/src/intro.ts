@@ -340,7 +340,7 @@ export async function introLocalPaks(
 /**
  * On a local development host only, whether static/ serves LibreQuake where
  * ?base=librequake fetches it when it isn't stored (its pak0.pak under
- * static/librequake/id1/, which deno task fetch-data and worktree-setup put
+ * static/librequake/id1/, which deno task fetch-data puts
  * there): one HEAD request, as introLocalPaks. Any other host gets false
  * without a request, so the site's visitors still download it.
  */

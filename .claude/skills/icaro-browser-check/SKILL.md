@@ -13,9 +13,7 @@ seen. Say in the PR or report what you checked this way and what you didn't.
 
 ## 1. Set up
 
-- In a worktree, run `deno task worktree-setup` first. It gives the worktree its
-  own `node_modules` and links the main checkout's `apps/room-server/*.pem`. In the main
-  checkout: `deno install` once.
+- Run `deno install` once in each checkout and worktree.
 - Game data isn't in the checkout: every checkout reads the data folder
   (`$ICARO_DATA`, else `~/.quake`). Run `deno task fetch-data` if it has no
   `librequake/`. It is shared and the user's own: don't add fixtures to it or
@@ -105,7 +103,7 @@ the shots (`tools/dev/out/`) as well as the numbers.
 - Screenshots: take them for the visual claims you make. For a before/after
   comparison, change one cvar and keep the camera still.
 - Multiplayer: two tabs in the pane can host and join a browser-hosted room.
-  The `lobby` launch config (port 4433) needs `apps/room-server/{cert,key}.pem`.
+  Start the `lobby` launch config (port 4433) too.
 - Touch and mobile: `resize_window` with the `mobile` preset emulates a phone's
   touch points and user agent, not its GPU or CPU. Reset to `desktop` when done.
 
@@ -129,5 +127,4 @@ screenshots in `docs/browser-check-<date>/`), Candidate follow-ups (each with
 the files likely involved), and Not verified. Don't fix anything in that PR.
 
 Always state what wasn't covered: real phones and headsets, other browsers
-(Safari, Firefox), a real GPU when the pane uses another, registered data,
-live WebTransport.
+(Safari, Firefox), a real GPU when the pane uses another, registered data.

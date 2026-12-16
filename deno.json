@@ -60,7 +60,6 @@
       "tools/netplay/",
       "tools/tests/",
       "tools/layer_graph.js",
-      "tools/worktree_setup.js",
       "apps/headless/",
       "apps/web/",
       "tools/fetch_data.js"
@@ -234,10 +233,6 @@
     "wrangler": {
       "description": "Cloudflare's wrangler, run in the folder you are in. Only from a Worker's folder.",
       "command": "cd \"$INIT_CWD\" && deno run -A --no-config npm:wrangler@4.173.1"
-    },
-    "worktree-setup": {
-      "description": "Set up a new git worktree: link the main checkout's server certs and give it its own node_modules. Once per worktree.",
-      "command": "deno run --quiet --allow-read --allow-write=. --allow-run=git,cp,ln,deno tools/worktree_setup.js"
     },
     "base-build": {
       "description": "Build Icaro's base and engine paks into <data>/icaro/.",
