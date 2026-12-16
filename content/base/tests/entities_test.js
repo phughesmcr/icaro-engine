@@ -1,16 +1,18 @@
 // The base's map entities (content/base/qc/triggers.qc, movers.qc and
 // targets.qc), played by one and two players in a room built here: doors, a
-// button, lifts, walls, triggers and teleporters. The boxes have no faces, so
-// how they look is for the browser (docs/wiki/trenchbroom.md).
+// button, lifts, trains, walls, triggers, teleporters and lights. The boxes
+// have no faces, so how they look is for the browser (docs/wiki/trenchbroom.md).
 
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import { serverRealm, spawnMap } from "../../../tests/support/server_realm.ts";
 import {
+  guestDatagrams,
   guestEdict,
   guestFrames,
   guestJoin,
   guestPlace,
   guests,
+  guestSoundCount,
 } from "../../../tests/support/guests.ts";
 import { comAddPack, comOpenBlobPak } from "../../../src/fs/game_files.ts";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
@@ -18,6 +20,12 @@ import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
 import { sv, svs } from "../../../src/server/state.ts";
+import {
+  ICARO_BASELINE_BITS,
+  svc_lightstyle,
+  svc_spawnstatic2,
+  svc_spawnstaticsound2,
+} from "../../../src/net/protocol/protocol_defs.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
 import { Room_Build, Room_Parse } from "../gen/room.js";
 
@@ -29,6 +37,14 @@ const pad = (x, y, keys) => ({
   keys: { classname: "trigger_multiple", wait: "1", ...keys },
   mins: [x - 8, y - 8, 0],
   maxs: [x + 8, y + 8, 16],
+});
+
+const corner = (targetname, origin, keys) => ({
+  keys: { classname: "path_corner", targetname, origin, ...keys },
+});
+
+const light = (keys) => ({
+  keys: { classname: "light", origin: "512 512 200", ...keys },
 });
 
 const ENTITIES = [
@@ -66,6 +82,7 @@ const ENTITIES = [
       targetname: "gate",
       angle: "-1",
       spawnflags: "32",
+      sounds: "2",
       message: "Shut",
     },
     mins: [800, 480, 0],
@@ -147,6 +164,106 @@ const ENTITIES = [
     maxs: [72, 616, 64],
   },
   pad(64, 700, { target: "gateway" }),
+  // a train that waits to be fired, goes east, waits, then up and back
+  {
+    keys: {
+      classname: "func_train",
+      targetname: "train",
+      target: "west",
+      sounds: "1",
+    },
+    mins: [0, 0, 100],
+    maxs: [128, 96, 116],
+  },
+  corner("west", "600 200 40", { target: "east", wait: "-1" }),
+  corner("east", "800 200 40", { target: "above", wait: "1" }),
+  corner("above", "800 200 104", { target: "west" }),
+  pad(900, 700, { target: "train" }),
+  // one that starts by itself, towards the east wall, where its path ends
+  {
+    keys: { classname: "func_train", target: "from" },
+    mins: [0, 0, 100],
+    maxs: [32, 64, 164],
+  },
+  corner("from", "800 600 1", { target: "to" }),
+  corner("to", "976 600 1", {}),
+  // a wall that is only seen
+  {
+    keys: { classname: "func_illusionary" },
+    mins: [200, 420, 0],
+    maxs: [216, 484, 128],
+  },
+  // two pads to count to three, and what the counter fires
+  pad(600, 900, { target: "count" }),
+  pad(600, 960, { target: "count" }),
+  {
+    keys: {
+      classname: "trigger_counter",
+      targetname: "count",
+      count: "3",
+      target: "relay",
+    },
+    mins: [0, 0, 200],
+    maxs: [16, 16, 216],
+  },
+  {
+    keys: {
+      classname: "trigger_relay",
+      targetname: "relay",
+      target: "counted",
+      delay: "0.5",
+      message: "Three it is",
+      origin: "8 8 208",
+    },
+  },
+  {
+    keys: { classname: "func_wall", targetname: "counted" },
+    mins: [0, 904, 200],
+    maxs: [16, 920, 216],
+  },
+  // two relays that fire each other and a wall
+  pad(700, 800, { target: "ring" }),
+  {
+    keys: { classname: "trigger_relay", targetname: "ring", target: "ring" },
+  },
+  {
+    keys: { classname: "trigger_relay", targetname: "ring", target: "ring" },
+  },
+  {
+    keys: { classname: "func_wall", targetname: "ring" },
+    mins: [0, 872, 200],
+    maxs: [16, 888, 216],
+  },
+  // a jump pad, a wind to the east, and a push that works once
+  {
+    keys: { classname: "trigger_push", angle: "-1", speed: "50" },
+    mins: [184, 834, 0],
+    maxs: [216, 866, 16],
+  },
+  {
+    keys: { classname: "trigger_push", speed: "20" },
+    mins: [500, 40, 0],
+    maxs: [900, 160, 64],
+  },
+  {
+    keys: {
+      classname: "trigger_push",
+      angle: "90",
+      speed: "40",
+      spawnflags: "1",
+    },
+    mins: [84, 834, 0],
+    maxs: [116, 866, 16],
+  },
+  // lights: two that a pad switches, with the styles the light tool gives
+  // them, and two for the light tool only
+  pad(600, 700, { target: "lights" }),
+  light({ targetname: "lights", style: "32", spawnflags: "1" }),
+  light({ targetname: "lights", style: "33" }),
+  light({ style: "5" }),
+  light({}),
+  { keys: { classname: "ambient_water1", origin: "100 200 30" } },
+  { keys: { classname: "ambient_wind2", origin: "300 200 30" } },
 ];
 
 await serverRealm({ argv: ["-listen", "4"] });
@@ -177,6 +294,7 @@ function load(players = 1) {
   for (const client of svs.clients) client.active = false;
   spawnMap("entities");
   for (let i = 0; i < players; i++) guestJoin(i);
+  guestDatagrams.length = 0;
   seconds(0.5);
 }
 
@@ -203,6 +321,16 @@ function walk(i, yaw, time) {
   guests[i].forward = 200;
   seconds(time);
   guests[i].forward = 0;
+}
+
+/** How often an entity has played one of the movers' sounds since load() */
+const played = (ent, name) =>
+  guestSoundCount(sv.edicts.indexOf(ent), 2, "movers/" + name + ".wav");
+
+/** Whether what a joining client is sent has these bytes in a row */
+function signonHas(bytes) {
+  const sent = sv.signon.data.subarray(0, sv.signon.cursize);
+  return sent.some((_, i) => bytes.every((b, j) => sent[i + j] === b));
 }
 
 const origin = (i) => [...guestEdict(i).v.origin];
@@ -430,4 +558,216 @@ Deno.test("base entities: a teleporter with a targetname works only when it is f
   guestPlace(0, 64, 608, FLOOR);
   seconds(1);
   assertNear(origin(0)[1], 608, "and then rests again");
+});
+
+Deno.test("base entities: a train carries two players along its path, and waits where it is told", () => {
+  load(3);
+  const train = wall("train");
+  // its lowest corner, a unit outside the brush, is on its path_corner's
+  const fire = () => {
+    guestPlace(2, 900, 700, FLOOR);
+    guestFrames(1);
+    guestPlace(2, 900, 880, FLOOR);
+  };
+  const at = () => [0, 1, 2].map((i) => train.v.origin[i] + train.v.mins[i]);
+  const assertAt = (expected, what) =>
+    expected.forEach((v, i) => assertNear(at()[i], v, what + ": " + at()));
+  seconds(1);
+  assertAt([600, 200, 40], "at its first corner until it is fired");
+
+  // the top is 17 above the corner
+  guestPlace(0, 640, 249, 57 + FLOOR);
+  guestPlace(1, 690, 249, 57 + FLOOR);
+  seconds(0.2);
+  fire();
+  seconds(1);
+  assertNear(at()[0], 700, "half way east", 10);
+  seconds(1.5);
+  assertAt([800, 200, 40], "waiting in the east");
+  for (const i of [0, 1]) {
+    assertNear(origin(i)[0], 840 + 50 * i, "player " + i + " rode east", 2);
+    assert((guestEdict(i).v.flags & FL_ONGROUND) !== 0, "and stands");
+  }
+  fire();
+  seconds(0.3);
+  assertAt([800, 200, 40], "firing it again changes nothing");
+
+  let highest = 0;
+  for (let i = 0; i < 100; i++) {
+    guestFrames(1);
+    highest = Math.max(highest, at()[2]);
+    for (const j of [0, 1]) {
+      assertNear(origin(j)[2], at()[2] + 17 + FLOOR, "player " + j, 2);
+    }
+  }
+  assertNear(highest, 104, "it went up", 3);
+  assertAt([600, 200, 40], "back at the first corner, for good");
+  for (const i of [0, 1]) {
+    assertNear(origin(i)[0], 640 + 50 * i, "player " + i + " is back", 4);
+    assertEqual(guestEdict(i).v.health, 100, "unhurt");
+  }
+  assertApart();
+  // off at each of three legs; a corner it doesn't wait at is no stop
+  assertEqual(played(train, "move"), 3, "heard setting off");
+  assertEqual(played(train, "stop"), 2, "heard stopping");
+});
+
+Deno.test("base entities: a train without a targetname starts by itself, is held by a player, and stops where its path ends", () => {
+  load(2);
+  const train = entity("func_train", 1);
+  const x = () => train.v.origin[0] + train.v.mins[0];
+  guestPlace(0, 1000, 632, FLOOR);
+  seconds(4);
+  // it needs 33 units, and the player 32, of what is left to the wall, and
+  // moves 10 in a frame
+  assert(x() >= 949 && x() <= 959, "held at " + x());
+  assertEqual(guestEdict(0).v.health, 100, "the player is unhurt");
+  guestPlace(0, 900, 300, FLOOR);
+  seconds(1);
+  assertNear(x(), 976, "then it goes on to the last corner");
+  seconds(2);
+  assertNear(x(), 976, "and stays");
+  assertEqual(entity("func_train", 1), train, "it isn't removed");
+  assertEqual(played(train, "move"), 0, "silent without sounds");
+});
+
+Deno.test("base entities: a func_illusionary is part of the level and is walked through", () => {
+  load();
+  assertEqual(entity("func_illusionary"), undefined, "its edict is free");
+  const box = ENTITIES.filter((e) => e.mins !== undefined)
+    .findIndex((e) => e.keys.classname === "func_illusionary");
+  const model = sv.modelPrecache.indexOf("*" + (box + 1));
+  assert(
+    signonHas([svc_spawnstatic2, ICARO_BASELINE_BITS, model, 0]),
+    "clients are sent it",
+  );
+  guestPlace(0, 150, 452, FLOOR);
+  walk(0, 0, 1);
+  assert(origin(0)[0] > 250, "walked through to " + origin(0));
+});
+
+Deno.test("base entities: a counter fires its relay on the last count, once, whoever counts", () => {
+  load(2);
+  const step = (i, y) => {
+    guestPlace(i, 600, y, FLOOR);
+    guestFrames(1);
+    guestPlace(i, 500 + 50 * i, 600, FLOOR);
+    seconds(1.2);
+  };
+  step(0, 900);
+  step(1, 960);
+  assert(guests[0].heard.includes("2 to go"), "player 0 is told");
+  assert(guests[1].heard.includes("1 to go"), "player 1 is told");
+  assert(!guests[1].heard.includes("2 to go"), "what they did themselves");
+  assertEqual(wall("counted").v.frame, 0, "not yet");
+
+  guestPlace(0, 600, 900, FLOOR);
+  guestFrames(2);
+  guestPlace(0, 500, 600, FLOOR);
+  seconds(0.2);
+  assertEqual(wall("counted").v.frame, 0, "the relay waits for its delay");
+  seconds(0.5);
+  assertEqual(wall("counted").v.frame, 1, "fired");
+  assert(guests[0].heard.includes("Three it is"), "the relay's message");
+  assert(!guests[1].heard.includes("Three it is"), "is for who set it off");
+
+  for (let i = 0; i < 4; i++) step(1, 960);
+  assertEqual(wall("counted").v.frame, 1, "and not again");
+});
+
+Deno.test("base entities: relays that fire each other stop", () => {
+  load();
+  guestPlace(0, 700, 800, FLOOR);
+  guestFrames(1);
+  const ring = sv.edicts.filter((e) =>
+    prGetString(e.v.targetname) === "ring" && e.v.frame === 1
+  );
+  assertEqual(ring.length, 1, "the wall was fired");
+});
+
+Deno.test("base entities: a trigger_push throws players up, blows them along, or works once", () => {
+  load(2);
+  guestPlace(0, 200, 850, FLOOR);
+  guestPlace(1, 520, 100, FLOOR);
+  let highest = 0;
+  for (let i = 0; i < 40; i++) {
+    guestFrames(1);
+    highest = Math.max(highest, origin(0)[2]);
+  }
+  // 500 units a second against a gravity of 800
+  assertNear(highest, FLOOR + 156, "the jump pad's height", 30);
+  assert(origin(1)[0] > 850, "the wind took player 1 to " + origin(1));
+
+  guestPlace(0, 100, 850, FLOOR);
+  seconds(0.5);
+  assert(origin(0)[1] > 900, "pushed north to " + origin(0));
+  guestPlace(0, 100, 850, FLOOR);
+  seconds(0.5);
+  assertNear(origin(0)[1], 850, "the second time it is gone");
+});
+
+Deno.test("base entities: a fired light changes its style, and the rest are for the light tool", () => {
+  load();
+  assertEqual(entity("light", 1) !== undefined, true, "two lights stay");
+  assertEqual(entity("light", 2), undefined, "and no more");
+  const { lightstyles } = sv;
+  assertEqual(lightstyles[32], "a", "the one that starts off");
+  assertEqual(lightstyles[33], "m", "the one that starts on");
+  for (const [on, off] of [[32, 33], [33, 32]]) {
+    guests[0].heard = "";
+    guestPlace(0, 600, 700, FLOOR);
+    guestFrames(1);
+    guestPlace(0, 500, 600, FLOOR);
+    seconds(1.2);
+    assertEqual(lightstyles[on], "m", on + " is on");
+    assertEqual(lightstyles[off], "a", off + " is off");
+    const sent = String.fromCharCode(svc_lightstyle, on) + "m";
+    assert(guests[0].heard.includes(sent), "the player is sent it");
+  }
+  for (let style = 1; style <= 11; style++) {
+    assert(
+      new Set(lightstyles[style]).size > 1,
+      "style " + style + " is animated",
+    );
+  }
+});
+
+Deno.test("base entities: an ambient sound is sent to who joins, and leaves no entity", () => {
+  load();
+  for (
+    const [classname, name, x] of [
+      ["ambient_water1", "ambience/water1.wav", 100],
+      ["ambient_wind2", "ambience/wind2.wav", 300],
+    ]
+  ) {
+    assertEqual(entity(classname), undefined, classname + " is gone");
+    const message = new Uint8Array(15);
+    const view = new DataView(message.buffer);
+    message[0] = svc_spawnstaticsound2;
+    [x, 200, 30].forEach((v, i) => view.setInt32(1 + 4 * i, v * 8, true));
+    view.setInt16(13, sv.soundPrecache.indexOf(name), true);
+    assert(signonHas([...message]), name + " is in the signon");
+  }
+});
+
+Deno.test("base entities: a lift, a button and a door with sounds are heard, and a door without is silent", () => {
+  load();
+  const plat = entity("func_plat", 0);
+  guestPlace(0, 464, 464, FLOOR + 9);
+  seconds(0.5);
+  assertEqual(played(plat, "move"), 1, "the lift sets off");
+  assertEqual(played(plat, "stop"), 0, "and is on its way");
+  seconds(1);
+  assertEqual(played(plat, "stop"), 1, "the lift is up");
+
+  guestPlace(0, 980, 512, FLOOR);
+  walk(0, 0, 0.2);
+  guestPlace(0, 270, 64, FLOOR);
+  seconds(3);
+  assertEqual(played(entity("func_button"), "button"), 1, "the button");
+  assertEqual(played(wall("gate"), "move"), 1, "the gate sets off");
+  assertEqual(played(wall("gate"), "stop"), 1, "and is open");
+  const door = entity("func_door", 0);
+  assert(door.v.origin[1] < -50, "the silent door is open too");
+  assertEqual(played(door, "move"), 0, "without a sound");
 });

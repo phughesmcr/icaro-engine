@@ -100,8 +100,23 @@ void() InitMover =
 {
 	self.solid = SOLID_BSP;
 	self.movetype = MOVETYPE_PUSH;
+	self.noise = "";
+	self.noise1 = "";
 	setorigin(self, self.origin);
 	setmodel(self, self.model);
+};
+
+/*
+MoverSounds: self is heard when it sets off and when it stops. Neither sound
+loops: a client that misses the packet with the second one, or a killtarget
+that removes the brush on its way, would leave a loop playing for good.
+*/
+void() MoverSounds =
+{
+	precache_sound("movers/move.wav");
+	precache_sound("movers/stop.wav");
+	self.noise1 = "movers/move.wav";
+	self.noise = "movers/stop.wav";
 };
 
 void() move_arrive =
@@ -109,6 +124,9 @@ void() move_arrive =
 	setorigin(self, self.move_end);
 	self.velocity = '0 0 0';
 	self.move_done();
+	// a train that goes straight on hasn't stopped
+	if (self.velocity == '0 0 0' && self.noise != "")
+		sound(self, CHAN_VOICE, self.noise, 1, ATTN_NORM);
 };
 
 /*
@@ -129,4 +147,6 @@ void(vector dest, float units, void() done) MoveTo =
 	self.move_done = done;
 	self.think = move_arrive;
 	self.nextthink = self.ltime + seconds;
+	if (self.noise1 != "")
+		sound(self, CHAN_VOICE, self.noise1, 1, ATTN_NORM);
 };

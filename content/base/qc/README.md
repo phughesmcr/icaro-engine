@@ -2,8 +2,8 @@
 
 The source of the base game's `progs.dat`, and the compiled file itself
 (`docs/base-content.md`, step 6): a player who can walk, jump and change map,
-alone or with others, and the basic entities of a map (doors, buttons, lifts,
-triggers, teleporters), with no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
+alone or with others, and the general entities of a map (doors, buttons, lifts,
+trains, triggers, teleporters, lights), with no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
 not copied from id's QuakeC; `defs.qc` follows the order of id's `defs.qc` for
 the system globals and fields, because the engine reads them by offset
 (`src/vm/progdefs.ts`, header CRC 5927).
@@ -16,11 +16,11 @@ checked in the same way, as `csprogs.dat` and `csprogs.sha256`, by the same comp
 | -------------- | -------------------------------------------------------------------------------------------------- |
 | `progs.src`    | The compile order: `progs.dat`, then the `.qc` files                                               |
 | `defs.qc`      | System globals and fields, constants, the builtins the base calls, the map entities' keys          |
-| `world.qc`    | `main`, `StartFrame`, `worldspawn` (precaches `progs/player.mdl` and `misc/talk.wav`), `SUB_Remove` |
-| `targets.qc`   | What the map entities share: `FireTargets`, `SetMoveDir`, `MoveTo`                                 |
+| `world.qc`    | `main`, `StartFrame`, `worldspawn` (precaches `progs/player.mdl` and `misc/talk.wav`; the light styles), `SUB_Remove` |
+| `targets.qc`   | What the map entities share: `FireTargets`, `SetMoveDir`, `MoveTo`, `MoverSounds` |
 | `client.qc`   | Connect, disconnect, parms, spawn points and telefrag, `ClientKill`, `PlayerPreThink` (jump)       |
-| `triggers.qc`  | The `info_player_*` spawn points, `light`, `trigger_*`, `info_teleport_destination`                |
-| `movers.qc`    | `func_door`, `func_button`, `func_plat`, `func_wall`                                               |
+| `triggers.qc`  | The `info_player_*` spawn points, `light`, `ambient_*`, `trigger_*`, `info_teleport_destination` |
+| `movers.qc`    | `func_door`, `func_button`, `func_plat`, `func_wall`, `func_illusionary`, `func_train`, `path_corner` |
 | `progs.dat`    | The compiled QuakeC, committed; written by `deno task base-qc`, never by hand                      |
 | `progs.sha256` | The hash of the `.qc` and `.src` files `progs.dat` was compiled from, written by the same task     |
 
@@ -48,13 +48,26 @@ differs from id's QuakeC:
   hurting them, and one with `wait` -1 stays pressed against them until they
   move. `dmg` does nothing, and what has `health` is touched, not shot.
 - There are no keys, so a gold or silver key door opens to anyone.
-- Movers and triggers are silent (`sounds` does nothing); a message plays
+- A train that a player is in the way of waits until they move. One whose path
+  ends stays there (id's removes it), and one goes straight on at a
+  `path_corner` without `wait` (id's rests for 0.1 s).
+- Movers share one set of sounds, in `content/base/sound/movers/`, whatever number
+  `sounds` has. As in Quake, a door or train without that key is silent. The
+  sounds don't loop, so a long move is silent after its first 1.4 s.
+- Triggers are silent (their `sounds` does nothing); a message plays
   `misc/talk.wav`.
+- The animated light styles 1 to 11 are the kinds Quake has, with strings of
+  their own. The switchable lights are `light` only: the base has no torches or
+  lamps.
+- `trigger_push` moves players only, and an `angle` of 0 is east. It is silent.
+- `ambient_water1` and `ambient_wind2` aren't Quake's. They are named as its
+  `ambient_` entities are, after the two such sounds the base has.
 - An entity with both `killtarget` and `target` does both, as in the 2021
   rerelease; in the original the `target` is ignored.
 - A group of doors fires once for each event, so a toggled pair that shares a
   `targetname` opens instead of opening and shutting.
 - A trigger rests before it fires its targets, so two that fire each other stop.
+  So do two relays.
 - A player at a teleporter's destination is moved to a spawn point, as above.
 
 ## Changing the QuakeC

@@ -17,12 +17,39 @@ void() StartFrame = {};
 /*
 worldspawn runs first, for entity 0. SV_CreateBaseline gives every client slot
 progs/player.mdl, so the base precaches it, and misc/talk.wav for the map
-entities' messages. It ships no other model, and its other sounds are the
-engine's own: menus, the console and the temporary entities. Style 0 is the normal light level.
+entities' messages. It ships no other model. An entity that makes a sound
+precaches it, and the base's other sounds are the engine's own: menus, the
+console and the temporary entities.
+
+A light's "style" key says how it flickers, by Quake's numbers: each string is
+played at ten letters a second, from a (dark) over m (normal) to z. Style 0 is
+the normal light level. 32 and up are the switchable lights' (triggers.qc).
 */
 void() worldspawn =
 {
 	precache_model("progs/player.mdl");
 	precache_sound("misc/talk.wav");
+
 	lightstyle(0, "m");
+	// flicker
+	lightstyle(1, "mmnmmolmmnmmkmmqnmmlmm");
+	// slow, strong pulse
+	lightstyle(2, "abcdefghijklmnopqrstuvwxyzyxwvutsrqponmlkjihgfedcb");
+	// candle
+	lightstyle(3, "mmmmnljmmmmnmmkgmmnmmmmoomhmmm");
+	// fast strobe
+	lightstyle(4, "ma");
+	// gentle pulse
+	lightstyle(5, "jklmnopqrstuvwxyzyxwvutsrqponmlk");
+	// another flicker
+	lightstyle(6, "mnpmmonlmnmqmmnkm");
+	// other candles
+	lightstyle(7, "mmmoomnmmhkmmmmnmmjlmnmm");
+	lightstyle(8, "mmnmmfjmmmmmokmmmnmmmemnmmmmhlmm");
+	// slow strobe
+	lightstyle(9, "zzzzzzzzaaaaaaaa");
+	// failing fluorescent tube
+	lightstyle(10, "mmmammmmmmaamammmmmammaam");
+	// slow pulse that stays lit
+	lightstyle(11, "efghijklmnopqrstutsrqponmlkjihgf");
 };

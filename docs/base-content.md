@@ -163,14 +163,15 @@ so.
 | what the progs precaches (`progs/player.mdl` at least: several tests and `svCreateBaseline` use it) | `pfPrecacheModel`, `pfPrecacheSound`      | A missing model stops the map; a missing sound warns.                                                                                                                                                                                                           |
 | `weapons/ric1`–`3`, `tink1`, `r_exp3`, `wizard/hit`, `hknight/hit` (`.wav`)                          | `clInitTEnts` (`src/games/shared/temp_entities.ts`) | Warns on first use.                                                                                                                                                                                                                                             |
 
-The base brings these 13 sounds: `talk`, `water1` and `wind2` (tier 1), `menu1`
+The base brings 13 sounds of these tiers: `talk`, `water1` and `wind2` (tier 1), `menu1`
 to `menu3` (tier 2) and the seven above (tier 3). The first draft's "about 17"
 did not list its sounds, so which four more it meant is not known. `physics.ts`
 plays two more, which Quake's module names (`misc/h2ohit1` and `demon/dland2`),
-and `svStartSound` plays a sound only if the progs precached it. Step 6's progs precache no sound,
+and `svStartSound` plays a sound only if the progs precached it. The base's progs don't,
 so those two are still left out: the base has no water splash or hard landing to
-play them for. `sounds_test.js` reads the 13 from the engine's own sources,
-so it fails if one of them changes.
+play them for. Three more, in `movers/`, are the progs' own, for the doors, lifts,
+trains and buttons of a map. `sounds_test.js` reads all 16 names from the sources
+of the engine and the progs, so it fails if one of them changes.
 
 ### Measured sizes for comparison
 
@@ -206,7 +207,7 @@ the public domain (Decisions, 2026-12-11).
 | Menu titles, rows, `menudot*`, `box_*` | Generated (`content/base/gen/menus.js`, `bigfont.js`): text set from the console font's glyphs scaled up with a proportional advance, an outline and a colour ramp (the large font is not a lump: the engine draws these as pics, so the text is baked into them), frames and the spinning coin drawn by code. Row pitch and sizes follow what `menu.ts` assumes (20 px rows, 320×200 virtual screen).                                                                                                                                                                                                        | Icaro's                |
 | HUD lumps                              | Generated (`content/base/gen/hud.js`, `icons.js`): digits from the large font, icons drawn in tones (outline, dark, mid, light, white, accent) that a colour key maps to palette indices, so one drawing gives a weapon's `inv`, `inv2` and `inva1`–`5` pics and the three armour colours; faces are a drawn winged pilot with five damage levels, a pain variant and the four powerup faces.                                                                                                                                                                                                                 | Icaro's                |
 | `help0`–`5`, intermission pics         | Generated (`content/base/gen/help.js`, `menus.js`): six 320×200 text pages (Icaro, Moving, Fighting, Keys, Multiplayer, Console) stating the default bindings of `games/quake/default_cfg.ts` (only Quake's module shows them), and the `complete`, `inter`, `ranking` and `finale` pics.                                                                                                                                                                                                                                                                                                                                                                  | Icaro's                |
-| Sounds (13 WAVs)                       | A small synthesiser in the builder (`content/base/gen/synth.js`: tones, noise, envelopes, one-pole filters; `tools/formats/wav.js` writes the file), 11,025 Hz mono 8-bit, with a `cue` chunk for the two ambient loops. Each clip is a small JSON description in `content/base/sound/<name>.json` (layers of waves with sweeps, envelopes and filters; no samples), built into `sound/<name>.wav`. The loops are made to join: their tones and tremolo are whole cycles per clip, and their noise and filters run round twice. The clips name roles (a click, a chime, a ricochet, an explosion), not id's or LibreQuake's sounds. |                        |
+| Sounds (16 WAVs)                       | A small synthesiser in the builder (`content/base/gen/synth.js`: tones, noise, envelopes, one-pole filters; `tools/formats/wav.js` writes the file), 11,025 Hz mono 8-bit, with a `cue` chunk for the two ambient loops. Each clip is a small JSON description in `content/base/sound/<name>.json` (layers of waves with sweeps, envelopes and filters; no samples), built into `sound/<name>.wav`. The loops are made to join: their tones and tremolo are whole cycles per clip, and their noise and filters run round twice. The clips name roles (a click, a chime, a ricochet, an explosion), not id's or LibreQuake's sounds. |                        |
 | `quake.rc`                             | Written for Icaro: `exec default.cfg`, `exec config.cfg`, `exec autoexec.cfg`, `stuffcmds`; no `startdemos` until the base has a demo.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Icaro's                |
 | `default.cfg`                          | None: the game module's embedded copy runs. Ship one only if the base needs different binds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Icaro's  |
 | `progs.dat`                            | Icaro's own QuakeC in `content/base/qc/`, compiled with FTEQCC and committed beside its sources, with Quake's `progdefs.ts` field layout and header CRC (built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                     | Icaro's                |
@@ -230,11 +231,11 @@ entities, nothing more.
   from id's QuakeC. `defs.qc` declares the system globals and fields in the
   order of id's `defs.qc`, because the engine reads them by offset
   (`progdefs.ts`, header CRC 5927); the rest is `world.qc` (`worldspawn`, which
-  precaches `progs/player.mdl` and `misc/talk.wav`, `main`, `StartFrame`),
+  precaches `progs/player.mdl` and `misc/talk.wav` and sets the light styles, `main`, `StartFrame`),
   `client.qc` (the connection, the parms, `PutClientInServer`, `ClientKill`, the
   jump), `targets.qc` (firing targets), `triggers.qc` (`info_player_start`, the
-  triggers, `trigger_teleport`) and `movers.qc` (`func_door`, `func_button`,
-  `func_plat`, `func_wall`). It has no weapons and no monsters.
+  lights, the triggers, `trigger_teleport`) and `movers.qc` (`func_door`,
+  `func_button`, `func_plat`, `func_train`, `func_wall`, `func_illusionary`). It has no weapons and no monsters.
 - **Compiler**: FTEQCC, `-Tid -O1` (id's format, version 6): `$FTEQCC`, else
   `<data>/fteqcc`. `deno task base-qc` compiles a copy of `content/base/qc/` in a
   temporary folder (`content/base/gen/qc.js`) and writes `content/base/qc/progs.dat`, which is
@@ -372,7 +373,7 @@ leaves room under it for better art and sounds than the minimum. Estimate:
 | `gfx.wad` (id1 lumps only, generated, built)        | 101 KB         |
 | menu, screen and intermission pics (built)          | 119 KB         |
 | six help pages (built, 64 KB each, uncompressed)    | 384 KB         |
-| sounds (13 short clips, two 1.25 s loops, built)    | 68 KB          |
+| sounds (16 short clips, two 1.25 s loops, built)    | 88 KB          |
 | `progs.dat` (24 KB), `player.mdl` (18 KB, built)    | 42 KB          |
 | two room maps with generated textures and lightmaps | 39 KB (built)  |
 | **Total**                                           | **810–860 KB** |

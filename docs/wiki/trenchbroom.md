@@ -53,6 +53,16 @@ and items, which the base has none of (what else differs:
   Give it a `targetname` to open it with a button or a trigger instead of by
   coming near.
 - `func_plat`: build it at the top, at the height of the floor it leads to.
+- `func_train`: place a `path_corner` at each stop and chain them with `target`.
+  The train's lowest corner (least x, y and z) goes to each, so it can be built
+  anywhere. Give the last one the first as its `target` to go round, or a `wait`
+  of -1 to stay.
+- A `light` with a `targetname` goes on or off when fired. All lights of one name
+  switch together, and `light` allows 32 names in a map.
+- Doors and trains are silent until you set `sounds` to 1.
+- `trigger_push` moves a player at ten times its `speed`. With an `angle` of -1 and
+  a `speed` of 50 it is a jump pad, about 150 units high. A
+  `speed` under 19 doesn't lift a player off the floor.
 - Give a trigger's brush the `trigger` texture. It isn't drawn in the game.
 - `trigger_teleport`: its `target` is the `targetname` of an
   `info_teleport_destination`. Keep that clear of walls by a player's size, 32
