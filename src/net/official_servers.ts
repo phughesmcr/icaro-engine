@@ -29,7 +29,7 @@ export function netOfficialServers(): readonly OfficialServer[] {
 }
 
 /** The link to server, which names the game data it runs */
-export function netOfficialServerURL(server: OfficialServer): string {
+function netOfficialServerURL(server: OfficialServer): string {
   const params = new URLSearchParams();
   params.set("base", server.base);
   for (const game of server.games) params.append("game", game);
