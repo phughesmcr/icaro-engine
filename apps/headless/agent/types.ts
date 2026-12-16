@@ -207,15 +207,6 @@ export interface AgentObservation {
   map: AgentMapView | null;
 }
 
-/** agentRLStep's result. */
-export interface AgentRLResult {
-  obs: Float32Array;
-  reward: number;
-  terminated: boolean;
-  why: string;
-  tics: number;
-}
-
 // STATE
 
 // Event log: a ring of short text lines with sequence numbers

@@ -5,11 +5,10 @@ for building the engine itself. All of it is Icaro's own.
 
 ## In the code
 
-- `apps/headless/agent/`: the API (`api.ts`), macros, the walk graph, the `rl`
-  tier.
+- `apps/headless/agent/`: the API (`api.ts`), macros and the walk graph.
 - `apps/headless/host.ts`: the game under Deno with no rendering.
 - `apps/headless/agent_mcp.ts`: the MCP server.
-- `tools/agent/` (Gymnasium, nav builder).
+- `tools/agent/` (nav builder).
 - `apps/headless/dev/` and `tools/dev/`: the developer tools.
 - Tests: `apps/headless/tests/`,
   `apps/room-server/tests/`, `tools/tests/`.
@@ -23,10 +22,9 @@ for building the engine itself. All of it is Icaro's own.
 | ASCII map and screenshots | done | screenshots in the browser only; #246 |
 | `goto`, `attack` and `turn_to` macros | partial | #194, #237; `goto` and `attack` need lockstep |
 | `use` macro and menu row labels | partial | #556; `use` isn't an MCP tool. `menu()` throws, without pressing enter and with the cursor put back, on a row the cursor can't reach (a status line, a heading, the credits). Every menu a player can reach has rows (`ClientMenuRow` in `game_module.ts`); a slider's value is in its cvar's units, between `min` and `max`, or the text its page prints with no ends (Advanced), a text row has a `caret`, a picture row's value is its pak path |
-| Numeric `rl` tier, pixel buffers, render skip | done | #243, #558 |
+| Pixel buffers, render skip | done | #243, #558 |
 | Headless host, seeded randomness and clock | done | #190, #191 |
 | MCP server over stdio, any local content | done | headless host only; #325, #599 |
-| Gymnasium environment | partial | #244; one environment, no scenario files |
 | `llms.txt` | done | #556 |
 | Fair-play benchmark profile | missing | `attack` aims for the agent |
 | Rerelease `.nav` loader | done | the parser, `src/fs/nav/kex_nav.ts`; the server loads the map's graph at spawn into `sv.nav`, ties its edicts to entities and builds a nearest-node grid, `src/server/nav_graph.ts`; nothing reads it until `ex_walkpathtogoal` ([design](../design/rerelease-bots-nav.md)); #1037, #1052 |
@@ -44,15 +42,12 @@ for building the engine itself. All of it is Icaro's own.
   name, so a game with its own names gets less help.
 - Lockstep pins cvars by writing them directly, so QuakeC's `autocvar_`
   globals don't see the pinned values.
-- The observation carries no schema version; only `rl_spec` has one.
+- The observation carries no schema version.
 - `cmd` guesses how long to wait for a remote server's reply; it hasn't been
   checked against one. (unchecked)
 - Content other than LibreQuake has been played over MCP for only a second.
   (unchecked)
-- `tools/agent/icaro_env.py` isn't linted or run in CI.
 - The MCP server has no `act` tool.
-- No test covers the `rl` tier's `secret` reward weight, weapon impulses, or
-  strafe and look signs. (unchecked)
 
 ## Projects
 

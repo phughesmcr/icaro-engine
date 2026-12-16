@@ -832,7 +832,7 @@ export interface TempEntities {
 export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;
   readonly assets: ClientAssets; // the models and picture drawn specially
-  readonly agent: AgentGame; // weapons, items, keys, the game part of the RL view
+  readonly agent: AgentGame; // weapons, items, keys and the words for them
   readonly protocol: {
     readonly id: string; // the GameModule.protocolId the client accepts
     readonly tempEntities: TempEntities;
