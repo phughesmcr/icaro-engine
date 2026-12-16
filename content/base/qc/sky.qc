@@ -25,6 +25,7 @@ float lightning; // how bright the flash is now, 0 to 1
 
 .float noon, dawn, dusk;                // env_day: how high each sun is, 0 to 1
 .float noon_shown, dawn_shown, dusk_shown; // and the steps last sent
+.string fog; // the world's: "density red green blue"
 .vector sky_colour;
 .float mist;
 .float fog_at; // when the fog is next sent
@@ -119,15 +120,38 @@ void() day_think =
 	DayLights();
 };
 
+// Sends self the map's own fog, its "fog" key, as a map without an env_day has
+// it. A sky that the last map sent as it ended can come after this one has loaded.
+void() MapFog =
+{
+	local float words;
+	local vector colour;
+
+	colour = '0.3 0.3 0.3'; // the engine's, when the key has a density only
+	words = tokenize(world.fog);
+	if (words >= 4)
+	{
+		colour_x = stof(argv(1));
+		colour_y = stof(argv(2));
+		colour_z = stof(argv(3));
+	}
+	stuffcmd(self, sprintf("fog %g %v %g\n", stof(argv(0)), colour, 0));
+};
+
 // Shows self, a player who has just come in, the sky as it is now. It is for
 // PlayerPreThink: the engine drops what PutClientInServer writes to one who joins.
 void() DayFrame =
 {
 	local entity player;
 
-	if (self.sky_told || self.classname != STR_PLAYER || day == world)
+	if (self.sky_told || self.classname != STR_PLAYER)
 		return;
 	self.sky_told = TRUE;
+	if (day == world)
+	{
+		MapFog();
+		return;
+	}
 	player = self;
 	self = day;
 	DayHour(0);

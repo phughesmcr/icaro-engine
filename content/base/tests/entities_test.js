@@ -19,6 +19,7 @@ import { comAddPack, comOpenBlobPak } from "../../../src/fs/game_files.ts";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { FL_ONGROUND } from "../../../src/sim/edict_constants.ts";
+import { edFindField, edNewString } from "../../../src/vm/edict.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { sv, svs } from "../../../src/server/state.ts";
@@ -1021,13 +1022,22 @@ Deno.test("base entities: the suns and the sky go round with the day, and who jo
   const night = sky(0);
   assert(Math.max(...night.slice(1, 4)) < 0.15, "a dark sky");
   guestJoin(1);
-  guests[1].heard = ""; // the engine drops what is written while they join
   seconds(0.1);
   const first = guests[1].heard.match(/fog ([\d. ]+)\n/)[1].split(" ");
   assertEqual(first.at(-1), "0", "who joins has no noon fading out");
   assert(Math.max(...first.slice(1, 4)) < 0.15, "but the same dark sky");
   seconds(9.5);
   assertEqual(suns()[1], "y", "the dawn's sun");
+});
+
+Deno.test("base entities: a map without a day sends who joins its own fog, not the last map's sky", () => {
+  load(1, 0.1, "pads");
+  assertEqual(sky(0).join(" "), "0 0.3 0.3 0.3 0", "no fog");
+  const ofs = edFindField("fog").ofs;
+  sv.edicts[0]._intView[ofs] = edNewString("0.02 0.1 0.2 0.3");
+  guestJoin(1);
+  seconds(0.1);
+  assertEqual(sky(1).map((n) => +n.toFixed(3)).join(" "), "0.02 0.1 0.2 0.3 0");
 });
 
 Deno.test("base entities: the weather clouds over, rains in its brush, thunders and clears up", () => {

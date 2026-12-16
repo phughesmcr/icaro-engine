@@ -217,12 +217,15 @@ void(entity e) setspawnparms = #78;
 float(float a, float b) max = #95;
 float(float low, float f, float high) bound = #96;
 string(string a, string b, string c) strcat3 = #115;
+float(string s) stof = #81;
 string(string s, float start, float length) substring = #116;
 // numbers for the HUD: a field of each player's own, or a global for everyone
 void(float stat, float type, .float fld) clientstat = #232;
 void(float stat, float type, string name) globalstat = #233;
 // readies an effect of particles/<config>.cfg, by "<config>.<effect>"
 float(string effect) particleeffectnum = #335;
+float(string s) tokenize = #441; // and argv(n) is word n of it
+string(float n) argv = #442;
 string(string format, float a, vector b, float c) sprintf = #627;
 void(vector low, vector high, vector vel, float drops, float colour)
 	te_particlerain = #409;

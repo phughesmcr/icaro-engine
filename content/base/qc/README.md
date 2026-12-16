@@ -103,6 +103,8 @@ weather") says how a map uses them.
 - All of it is the server's, so every player sees the same hour and the same rain. The suns
   are light styles, which the engine sends to who joins. The sky is the `fog` command, sent
   every two seconds with a fade as long, and to who joins from `PlayerPreThink`.
+- A map without an `env_day` sends who joins its own `fog` key. Without that, a sky sent
+  just before a level change could stay on in the next map.
 - The rain is `te_particlerain`, ten times a second and unreliably. It looks as
   `../particles/weather.cfg` says.
 - Lightning is one flash, at least 10 seconds after the last, and dimmer than the day,
