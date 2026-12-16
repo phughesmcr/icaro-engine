@@ -53,14 +53,17 @@ dropped.
 
 ## In flight and planned
 
-- Planned: load the agent API, the network code, touch controls and WebMCP only
+Known ways to save, which nobody has scheduled:
+
+- load the agent API, the network code, touch controls and WebMCP only
   when needed. Together they were about 48 KB gzip on 2 December 2026.
-- Planned: a smaller heap. The world model's typed-array views take about 11 MB,
+- make the heap smaller. The world model's typed-array views take about 11 MB,
   and the textures' CPU copies 19 MB more. Those copies are read again after a
   lost GPU context and by `gl_picmip`.
-- Planned: record the launcher's first paint and the game's first frame in
+- record the launcher's first paint and the game's first frame in
   `deno task perf`, which records only the engine's load.
-- Planned: a deeper pass on Three.js; see [renderer](renderer.md).
+
+Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 
 ## Open issues
 
