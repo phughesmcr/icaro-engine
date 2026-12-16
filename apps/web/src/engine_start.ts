@@ -6,7 +6,11 @@
 // to download, parse and run. Equivalent to the rest of
 // WinQuake/sys_win.c WinMain() + main() after the arguments are known.
 
-import { sysError, sysPrintf } from "../../../src/platform/sys.ts";
+import {
+  sysError,
+  sysPrintf,
+  sysSetPageBase,
+} from "../../../src/platform/sys.ts";
 import {
   comGameDirArgs,
   comInitArgv,
@@ -341,6 +345,8 @@ export async function engineStart(
       }
     });
   }
+
+  sysSetPageBase(base ?? "id1");
 
   // index.html's <progress>. Each pak reports its own fraction, 0 to 1.
   const loadingProgress = document.getElementById("loading-progress");
