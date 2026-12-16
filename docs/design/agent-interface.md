@@ -121,7 +121,7 @@ commands in `macros.ts` and screenshots in
   assistance.
   `apps/headless/tests/agent/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
 - Navigation: `apps/headless/agent/walk_grid.ts` builds a walk graph from the BSP and
-  answers A* path queries; `tools/agent/nav_build.js` builds graphs offline.
+  answers A* path queries.
   `level_graph.ts` marks the graph stale on each level event while an agent
   is attached and builds it the first time a query needs it (`agentNavGraph()`,
   `goto`, `map`), with the server's skill and deathmatch filters as of the level

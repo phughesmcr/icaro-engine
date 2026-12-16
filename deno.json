@@ -167,10 +167,6 @@
       "description": "Network tests (tests/sockets/): real sockets on 127.0.0.1. Not part of test or ci.",
       "command": "deno test --quiet --reporter=dot --no-check --preload=tests/support/preload.ts --allow-net=127.0.0.1 --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno tests/sockets/"
     },
-    "ref": {
-      "description": "Where a function, cvar, command or builtin is defined, in the pinned reference engines and in Icaro.",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-env=TMPDIR --allow-run=git tools/dev/ref.ts"
-    },
     "dev-run": {
       "description": "Drive the engine from a short script. The default export gets open; a session (map, cmd, step, eval, dev, log) is an engine in its own process, headless or in Playwright (--backend browser, with shot and stats).",
       "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE,INIT_CWD --allow-run=deno tools/dev/run.ts"
@@ -186,10 +182,6 @@
     "bench-ab": {
       "description": "Run a tools/bench benchmark alternately on a commit (--ref) and the working tree. Fails on a checksum mismatch. Checksums change only when behaviour does.",
       "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env --allow-run=deno,git,tar,cp,npm tools/dev/bench_ab.ts"
-    },
-    "dev": {
-      "description": "Vite dev server on port 5173. Run deno install first.",
-      "command": "deno run -A vite"
     },
     "serve": {
       "description": "Vite on http://127.0.0.1:8137/. Run deno install first.",
@@ -265,8 +257,8 @@
       "command": "deno run --quiet --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/fetch_data.js"
     },
     "layers": {
-      "description": "Report imports that break the layer plan, and Quake names in src/platform/, src/ and src/render/, against tools/layer_baseline.txt; --check also fails on module globals duplicated across src/. --update rewrites the baseline; rerun it after merging dev. --origins lists src/ files by their Origin line and does not fail.",
-      "command": "deno run --quiet --allow-read=. --allow-write=tools/layer_baseline.txt tools/layer_graph.js"
+      "description": "Fail on imports that break the layer rule, Quake names in src/platform/, src/ and src/render/, and module globals duplicated across src/.",
+      "command": "deno run --quiet --allow-read=. tools/layer_graph.js"
     },
     "client-build": {
       "description": "Build apps/web/dist/. Run wrangler only from inside a Worker's folder. Skipped when its inputs are unchanged.",

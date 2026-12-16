@@ -39,16 +39,6 @@
 //                               10 s buckets, with the phone's thermals; on a
 //                               phone with vid_vsync 0, as hard as it can
 //                               (PERF_UNCAPPED=0: paced by the display)
-//   PERF_SERVERS=worker         also measure the server Worker (realms.js):
-//                               the tick round trip, its heap and the autosave
-//                               on hiding and closing. worker,worker is an A/A
-//                               run
-//   PERF_ROUNDS=3               rounds of PERF_SERVERS (default 1)
-//   PERF_RTT_SAMPLES=30         jumps timed per run (default 30)
-//   PERF_RTT_SETTLE=frames      start each jump 10 still frames after the
-//                               landing, as before (default spread: then a
-//                               further fraction of a tick, so the moves fall
-//                               evenly between ticks; realms.js roundTrip)
 //   PERF_PACED=1                desktop: keep Chromium's vsync and frame-rate
 //                               limit (frames paced at 60 Hz, as a player's)
 
@@ -61,18 +51,6 @@ import { parseArgs } from "node:util";
 import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
 import { Dev_ContentOptions, Dev_RequirePaks } from "../dev/browser_backend.js";
 import { androidInfo, androidThermals, connectAndroid } from "./android.js";
-import {
-  AUTOSAVE_KEYS,
-  autosaveProbeInit,
-  closeAutosave,
-  hideAutosave,
-  pageHeapUsage,
-  roundTrip,
-  roundTripStats,
-  serverWorkerHeap,
-  tickProbeInit,
-  workerHeaps,
-} from "./realms.js";
 import {
   allowed404,
   closePage,
@@ -200,15 +178,6 @@ const SUSTAIN = Number(process.env.PERF_SUSTAIN ?? 0);
 const SUSTAIN_MAP = process.env.PERF_SUSTAIN_MAP ??
   (REFERENCE ? "lqdm4" : MAPS[0]);
 const BUCKET_S = 10;
-// The server comparison (realms.js): null runs the page's own choice
-const SERVERS = process.env.PERF_SERVERS === undefined ?
-  [null] :
-  list(process.env.PERF_SERVERS, "");
-if (SERVERS[0] !== null) check("PERF_SERVERS", SERVERS, ["worker"]);
-const ROUNDS = Number(process.env.PERF_ROUNDS ?? 1);
-const RTT_SAMPLES = Number(process.env.PERF_RTT_SAMPLES ?? 30);
-const RTT_SETTLE = process.env.PERF_RTT_SETTLE ?? "spread";
-check("PERF_RTT_SETTLE", [RTT_SETTLE], ["spread", "frames"]);
 // Desktop: keep Chromium's vsync and frame-rate limit, so frames are paced as
 // a player's are (60 Hz headless) instead of uncapped
 const PACED = DEVICE === null && process.env.PERF_PACED === "1";
@@ -566,7 +535,7 @@ function mean(samples) {
 }
 
 /** The page's query: the phone keeps its pixel ratio unless told. */
-function queryFor(profile, renderer, server = null) {
+function queryFor(profile, renderer) {
   let query = `${CONTENT_QUERY}&renderer=${renderer}`;
   if (profile.dpr !== null) query += `&dpr=${profile.dpr}`;
   // the default context can't block service workers, and sw.js would fill the
@@ -594,15 +563,13 @@ function newPage(context, problems) {
 
 /** Closes a run's page; on the phone, clears what its origin stored first. */
 async function endPage(page, cdp, problems) {
-  if (DEVICE !== null) await clearOrigin(cdp);
+  if (DEVICE !== null) {
+    await cdp.send("Storage.clearDataForOrigin", {
+      origin: ORIGIN,
+      storageTypes: "all",
+    }).catch((e) => console.warn(`storage not cleared: ${e.message}`));
+  }
   await closePage(page, problems);
-}
-
-function clearOrigin(cdp) {
-  return cdp.send("Storage.clearDataForOrigin", {
-    origin: ORIGIN,
-    storageTypes: "all",
-  }).catch((e) => console.warn(`storage not cleared: ${e.message}`));
 }
 
 /**
@@ -618,22 +585,12 @@ function clearOrigin(cdp) {
  *    (tracing and walking the scene cost time, so this pass isn't timed).
  *
  * `path` is { kind: "spin", map } or { kind: "demo", demo }.
- *
- * With `server` ("worker", PERF_SERVERS) the run adds (realms.js) the Worker's
- * heap next to the page's,
- * a round-trip pass after the timed one (spin and combat), and the autosave on
- * hiding and then on closing the page.
  */
-async function runOne(context, profile, renderer, path, server = null) {
+async function runOne(context, profile, renderer, path) {
   const problems = [];
   const page = await newPage(context, problems);
   const cdp = await context.newCDPSession(page);
   await cdp.send("Performance.enable");
-  const workers = server !== null ? await workerHeaps(cdp) : null;
-  if (server !== null) {
-    await page.addInitScript(autosaveProbeInit, AUTOSAVE_KEYS);
-    await page.addInitScript(tickProbeInit);
-  }
   // Before the navigation, so the load is measured under the throttle too
   if (profile.cpuThrottle !== 1) {
     await cdp.send("Emulation.setCPUThrottlingRate", {
@@ -651,7 +608,7 @@ async function runOne(context, profile, renderer, path, server = null) {
     );
   };
   page.on("requestfinished", onFinished);
-  const query = queryFor(profile, renderer, server);
+  const query = queryFor(profile, renderer);
   const loaded = path.kind === "demo" ?
     await loadDemo(page, query) :
     await loadMap(page, `map=${path.map}&${query}`, path.map);
@@ -689,13 +646,10 @@ async function runOne(context, profile, renderer, path, server = null) {
     return out;
   });
   const heapAfterLoad = await heapAfterGc(cdp);
-  const workersAfterLoad = workers !== null ? await workers.heaps() : null;
-  const pageAfterLoad = workers !== null ? await pageHeapUsage(cdp) : null;
   // the passes run in the page and can't see this file's functions
   await page.evaluate(`globalThis.__perfCensus = ${census}`);
 
   let pass;
-  let rttPass = null;
   let sceneAtStart = null;
   if (path.kind === "demo") {
     pass = (sampleEvery, gpu = false) =>
@@ -730,24 +684,12 @@ async function runOne(context, profile, renderer, path, server = null) {
       }
     };
     pass = (sampleEvery, gpu) => withCombat(() => spinPass(sampleEvery, gpu));
-    if (server !== null) {
-      rttPass = () =>
-        withCombat(() =>
-          page.evaluate(roundTrip, {
-            samples: RTT_SAMPLES,
-            yaw0,
-            rev: FRAMES,
-            settle: RTT_SETTLE,
-          })
-        );
-    }
   }
 
   await pass(0);
   const m0 = await metrics(cdp);
   const run = await pass(0);
   const m1 = await metrics(cdp);
-  const rtt = rttPass !== null ? roundTripStats(await rttPass()) : null;
   // GPU time: its own pass, after the timed one (which runs with r_gputime 0,
   // so its frame times stay comparable with runs from before the cvar) and
   // before the traced one (after a CDP trace the read-backs come far less
@@ -773,29 +715,11 @@ async function runOne(context, profile, renderer, path, server = null) {
   }
   const traced = await tracedGc(cdp, () => pass(CENSUS_EVERY));
   const heapAfterRun = await heapAfterGc(cdp);
-  const workersAfterRun = workers !== null ? await workers.heaps() : null;
-  const pageAfterRun = workers !== null ? await pageHeapUsage(cdp) : null;
   const info = await page.evaluate(describe);
   const uncapped = UNCAPPED && path.kind !== "demo" ?
     await uncappedPass(page, cdp, () => pass(0)) :
     null;
-  let autosave = null;
-  if (server !== null) {
-    const hide = await hideAutosave(page);
-    const close = await closeAutosave(
-      page,
-      context,
-      ORIGIN,
-      () => closePage(page, problems),
-      async (view) => {
-        // every run, as a thread run's close autosave stays and the next
-        // Worker run would take it to its Worker in init
-        await clearOrigin(await context.newCDPSession(view));
-        await view.close();
-      },
-    );
-    autosave = { hide, close };
-  } else await endPage(page, cdp, problems);
+  await endPage(page, cdp, problems);
 
   const frames = run.stamps.length - 1;
   const perFrame = (name) => round((m1[name] - m0[name]) * 1000 / frames, 3);
@@ -829,21 +753,6 @@ async function runOne(context, profile, renderer, path, server = null) {
     },
     gpu: gpuStats(gpuRun),
     heap: { afterLoadGcMB: heapAfterLoad, afterRunGcMB: heapAfterRun },
-    ...(server !== null ?
-      {
-        server,
-        rtt,
-        workerHeap: {
-          afterLoadGcMB: serverWorkerHeap(workersAfterLoad)?.usedMB ?? null,
-          afterRunGcMB: serverWorkerHeap(workersAfterRun)?.usedMB ?? null,
-          afterLoad: serverWorkerHeap(workersAfterLoad),
-          afterRun: serverWorkerHeap(workersAfterRun),
-          workers: workersAfterRun,
-        },
-        pageHeap: { afterLoad: pageAfterLoad, afterRun: pageAfterRun },
-        autosave,
-      } :
-      {}),
     load: {
       ms: loaded.ms,
       requests: load.requests,
@@ -978,61 +887,32 @@ async function runProfile(browser, name, deviceContext) {
       for (const d of DEMOS) paths.push({ kind, demo: d });
     }
   }
-  // PERF_SERVERS: each configuration runs once per server per round, the
-  // servers' order alternating between rounds, so drift (heat, other work)
-  // falls on both
-  for (let r = 0; r < ROUNDS; r++) {
-    for (const renderer of RENDERERS) {
-      for (const path of paths) {
-        const servers = r % 2 === 0 ? SERVERS : [...SERVERS].reverse();
-        for (let s = 0; s < servers.length; s++) {
-          const server = servers[s];
-          const result = {
-            profile: name,
-            renderer,
-            ...(server !== null ?
-              { round: r, slot: r % 2 === 0 ? s : SERVERS.length - 1 - s } :
-              {}),
-            ...await runOne(context, profile, renderer, path, server),
-          };
-          results.push(result);
-          const what = path.kind === "demo" ? path.demo : path.map;
-          console.log(
-            (server !== null ? `r${r} ${server.padEnd(6)} ` : "") +
-              `${name.padEnd(8)} ${renderer.padEnd(6)} ${what.padEnd(8)} ` +
-              `median ${result.medianMs} ms  p95 ${result.p95Ms} ms  ` +
-              `worst ${result.worstMs} ms  task ${result.main.taskMs} ms  ` +
-              `script ${result.main.scriptMs} ms  gc ${result.gc.minor}+` +
-              `${result.gc.major}  heap ${result.heap.afterLoadGcMB} MB  ` +
-              `load ${result.load.ms} ms  ` +
-              `(${
-                result.drawingBuffer.join("x")
-              }, ${result.drawCalls} draws, ` +
-              `${result.census.visibleBatchedMeshes}/${result.census.batchedMeshes}` +
-              ` batches)` +
-              (DEVICE === null ?
-                "" :
-                `  gpu ${result.gpu?.medianMs ?? "-"} ms  ` +
-                `slow ${result.slowFrames}  uncapped ` +
-                `${result.uncapped?.meanMs ?? "-"} ms`) +
-              (server !== null ?
-                `  rtt p95 ${result.rtt?.p95Ms ?? "-"} ms (${
-                  result.rtt?.samples ?? 0
-                }, from tick ${result.rtt?.tickToReply?.p95Ms ?? "-"})` +
-                `  worker heap ${result.workerHeap.afterLoadGcMB ?? "-"} MB` +
-                `  autosave hide ${
-                  result.autosave.hide.landed ?
-                    result.autosave.hide.metaMs + " ms" :
-                    "none"
-                }` +
-                ` close ${result.autosave.close.landed ? "landed" : "none"}` :
-                "") +
-              (result.problems.length > 0 ?
-                `  PROBLEMS: ${result.problems.length}` :
-                ""),
-          );
-        }
-      }
+  for (const renderer of RENDERERS) {
+    for (const path of paths) {
+      const result = {
+        profile: name,
+        renderer,
+        ...await runOne(context, profile, renderer, path),
+      };
+      results.push(result);
+      const what = path.kind === "demo" ? path.demo : path.map;
+      console.log(
+        `${name.padEnd(8)} ${renderer.padEnd(6)} ${what.padEnd(8)} ` +
+          `median ${result.medianMs} ms  p95 ${result.p95Ms} ms  ` +
+          `worst ${result.worstMs} ms  task ${result.main.taskMs} ms  ` +
+          `script ${result.main.scriptMs} ms  gc ${result.gc.minor}+` +
+          `${result.gc.major}  heap ${result.heap.afterLoadGcMB} MB  ` +
+          `load ${result.load.ms} ms  ` +
+          `(${result.drawingBuffer.join("x")}, ${result.drawCalls} draws, ` +
+          `${result.census.visibleBatchedMeshes}/${result.census.batchedMeshes}` +
+          ` batches)` +
+          (DEVICE === null ? "" : `  gpu ${result.gpu?.medianMs ?? "-"} ms  ` +
+            `slow ${result.slowFrames}  uncapped ` +
+            `${result.uncapped?.meanMs ?? "-"} ms`) +
+          (result.problems.length > 0 ?
+            `  PROBLEMS: ${result.problems.length}` :
+            ""),
+      );
     }
   }
   if (deviceContext === null) await context.close();

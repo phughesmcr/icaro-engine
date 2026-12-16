@@ -14,17 +14,15 @@
 // the renderer's halves apart: no three.js or backend in the front-end, and no
 // map, client or front-end in the backend.
 //
-// Three kinds of violation are counted, as unique (importer, imported) file
+// Three kinds of import break the rule, as unique (importer, imported) file
 // pairs; static imports, re-exports and string-literal import() count,
 // `import type` does not, but for the folders in ABOVE_TYPES:
 //   upward  an import from a lower layer to a higher one
 //   target  core, render or game importing a browser-only or Deno-only module
 //   across  render and game importing each other, a file outside src/
 //           importing render, or a game's folder importing another's
-// Cycles (static imports only) are reported but not ratcheted: the plan
-// allows them inside a layer.
 //
-// Quake's names are counted too, as unique (file, name) pairs: a content file,
+// Quake's names fail too, as unique (file, name) pairs: a content file,
 // a mission pack or an item bit named by code (not comments) in platform, core
 // or render. Those belong in
 // src/games/quake/. ENGINE_NAMES below lists the ones the engine keeps.
@@ -35,21 +33,9 @@
 // below lists the deliberate copies. A private camelCase name (a module's
 // scratch buffer) may repeat.
 //
-// tools/tests/layer_graph_test.js fails when a violation or a name appears that
-// is not in tools/layer_baseline.txt, when one listed there has gone, when a
-// file has no layer, or when a global is duplicated. Each step of the
-// plan lowers the baseline.
-//
-// Usage, from the repository root:
-//   deno task layers             report violations, Quake names and cycles
-//   deno task layers --check     the test's checks; exits 1 on a problem
-//   deno task layers --update    rewrite tools/layer_baseline.txt
-//   deno task layers --json      the analysis as JSON
-//   deno task layers --origins   totals (Icaro only, and per engine), then
-//                                files and lines in src/ by Origin line.
-//                                A report: it exits 0 even when a file lacks
-//                                one or a source doesn't fit the format.
-// --root=<dir> analyses another checkout (needs --allow-read for it).
+// Usage, from the repository root (tools/tests/layer_graph_test.js checks the
+// same in CI):
+//   deno task layers    print each problem and exit 1, or "layers ok"
 
 import { parse } from "@babel/parser";
 
@@ -312,12 +298,6 @@ function isAcross(from, to, fromLayer, toLayer) {
   return SIBLINGS.some(([a, b]) => a === fromLayer && b === toLayer);
 }
 
-/** The baseline, relative to the root. */
-export const BASELINE_FILE = "tools/layer_baseline.txt";
-
-/** The command that rewrites the baseline. */
-export const UPDATE_COMMAND = "deno task layers --update";
-
 const DEFAULT_ROOT = decodeURIComponent(
   new URL("../", import.meta.url).pathname,
 );
@@ -507,58 +487,9 @@ function readQuakeNames(ast) {
   return [...found].sort();
 }
 
-/** Tarjan's strongly connected components of size > 1, largest first. */
-function cyclesOf(nodes, adj) {
-  let index = 0;
-  const idx = new Map();
-  const low = new Map();
-  const on = new Set();
-  const stack = [];
-  const out = [];
-  const strong = (v) => {
-    idx.set(v, index);
-    low.set(v, index);
-    index++;
-    stack.push(v);
-    on.add(v);
-    for (const w of adj.get(v) ?? []) {
-      if (!idx.has(w)) {
-        strong(w);
-        low.set(v, Math.min(low.get(v), low.get(w)));
-      } else if (on.has(w)) low.set(v, Math.min(low.get(v), idx.get(w)));
-    }
-    if (low.get(v) === idx.get(v)) {
-      const c = [];
-      let w;
-      do {
-        w = stack.pop();
-        on.delete(w);
-        c.push(w);
-      } while (w !== v);
-      if (c.length > 1) out.push(c.sort());
-    }
-  };
-  for (const v of nodes) if (!idx.has(v)) strong(v);
-  return out.sort((a, b) => b.length - a.length || a[0].localeCompare(b[0]));
-}
-
-function adjacency(edges) {
-  const adj = new Map();
-  for (const e of edges) {
-    if (!adj.has(e.from)) adj.set(e.from, new Set());
-    adj.get(e.from).add(e.to);
-  }
-  return adj;
-}
-
-/** The baseline line for a violation. */
+/** A violation as one line, which also sorts them. */
 export function violationKey(v) {
   return `${v.kind} ${v.from} -> ${v.to}`;
-}
-
-/** The baseline line for a Quake name. */
-export function quakeNameKey(q) {
-  return `name ${q.file}: ${q.name}`;
 }
 
 const IN_WEB = "web_input.ts is a layer below core: it reaches core's cvars, " +
@@ -736,8 +667,8 @@ function duplicatedGlobals(globals) {
 
 /**
  * Reads the import graph under root and classifies it with layers.
- * Returns { files, edges, unassigned, stale, violations, quakeNames, cycles,
- * layerCycles, three, duplicates }.
+ * Returns { files, edges, unassigned, stale, violations, quakeNames, three,
+ * duplicates }.
  */
 export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
   const files = listFiles(root);
@@ -837,14 +768,6 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
   }
   violations.sort((x, y) => violationKey(x).localeCompare(violationKey(y)));
 
-  const staticEdges = edges.filter((e) => e.static);
-  const cycles = cyclesOf(files, adjacency(staticEdges));
-  const within = staticEdges.filter((e) =>
-    layerOf(e.from) !== null && layerOf(e.from) === layerOf(e.to)
-  );
-  const layerCycles = cyclesOf(files, adjacency(within))
-    .map((c) => ({ layer: layerOf(c[0]), files: c }));
-
   return {
     files,
     edges,
@@ -852,46 +775,9 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
     stale,
     violations,
     quakeNames,
-    cycles,
-    layerCycles,
     three: three.sort(),
     duplicates: duplicatedGlobals(globals),
   };
-}
-
-/** Parses baseline text into its sorted violation and name lines. */
-export function parseBaseline(text) {
-  return text.split("\n").map((l) => l.trim())
-    .filter((l) => l !== "" && !l.startsWith("#")).sort();
-}
-
-/** The baseline text for an analysis. */
-export function formatBaseline(result) {
-  return [
-    "# Import edges that break the layer rule today, and Quake names in the code",
-    "# of core and render code (tools/layer_graph.js).",
-    `# Written by \`${UPDATE_COMMAND}\`; don't edit by hand.`,
-    "# tools/tests/layer_graph_test.js fails if one is added to or gone from",
-    "# this list.",
-    `# ${describeCounts(result)}`,
-    ...result.violations.map(violationKey),
-    ...result.quakeNames.map(quakeNameKey),
-    "",
-  ].join("\n");
-}
-
-/** Violation counts: { upward, target, across }. */
-export function countByKind(violations) {
-  const out = { upward: 0, target: 0, across: 0 };
-  for (const v of violations) out[v.kind]++;
-  return out;
-}
-
-/** An analysis' counts, as the baseline and the command line print them. */
-function describeCounts(result) {
-  const counts = countByKind(result.violations);
-  return `upward ${counts.upward}, target ${counts.target}, ` +
-    `across ${counts.across}, names ${result.quakeNames.length}`;
 }
 
 function describe(v) {
@@ -905,17 +791,17 @@ function describe(v) {
 }
 
 /**
- * Compares an analysis with the baseline text. Returns a list of problems,
- * each a message for the author; empty when the graph matches. allowed is the
- * duplicated globals to accept, as DUPLICATE_GLOBALS.
+ * The problems in an analysis, each a message for the author; empty when the
+ * graph keeps every rule. allowed is the duplicated globals to accept, as
+ * DUPLICATE_GLOBALS.
  */
-export function check(result, baselineText, allowed = DUPLICATE_GLOBALS) {
+export function check(result, allowed = DUPLICATE_GLOBALS) {
   const problems = checkDuplicates(result, allowed);
   for (const f of result.unassigned) {
     problems.push(
       `${f} has no layer. Add its folder to DIR_LAYERS in ` +
         "tools/layer_graph.js, or, if the file differs from its folder, a row " +
-        `with its reason to LAYERS, then run \`${UPDATE_COMMAND}\`.`,
+        "with its reason to LAYERS.",
     );
   }
   for (const f of result.stale) {
@@ -924,36 +810,20 @@ export function check(result, baselineText, allowed = DUPLICATE_GLOBALS) {
         "Remove its row (or rename it if the file moved).",
     );
   }
-  const base = new Set(parseBaseline(baselineText));
-  const now = new Map(result.violations.map((v) => [violationKey(v), v]));
-  for (const [k, v] of now) {
-    if (base.has(k)) continue;
+  for (const v of result.violations) {
     problems.push(
-      `New import that breaks the layer rule: ${describe(v)}. Inject a ` +
+      `Import that breaks the layer rule: ${describe(v)}. Inject a ` +
         "record that the importing module declares and src/wire/ fills, or " +
-        "import from a lower layer instead. If it can't be avoided yet, record it " +
-        `with \`${UPDATE_COMMAND}\` and say why in the PR.`,
+        "import from a lower layer instead.",
     );
   }
-  const names = new Set(result.quakeNames.map(quakeNameKey));
   for (const q of result.quakeNames) {
-    if (base.has(quakeNameKey(q))) continue;
     problems.push(
-      `New Quake name in the engine: ${q.file} names ${q.name}. Keep it in ` +
+      `Quake name in the engine: ${q.file} names ${q.name}. Keep it in ` +
         "src/games/quake/ and have the game module supply it " +
         "(src/game-api/game_module.ts). " +
         "If every game needs it, add it to ENGINE_NAMES in " +
-        "tools/layer_graph.js with the reason. If it can't be avoided yet, " +
-        `record it with \`${UPDATE_COMMAND}\` and say why in the PR.`,
-    );
-  }
-  for (const k of base) {
-    if (now.has(k) || names.has(k)) continue;
-    problems.push(
-      `${
-        k.startsWith("name ") ? "Quake name" : "Violation"
-      } gone: ${k}. Lower the baseline: run \`${UPDATE_COMMAND}\` ` +
-        `and commit ${BASELINE_FILE}.`,
+        "tools/layer_graph.js with the reason.",
     );
   }
   return problems;
@@ -995,283 +865,10 @@ function checkDuplicates(result, allowed) {
   return problems;
 }
 
-/** Reads the baseline under root; empty text if there is none. */
-export function readBaseline(root = DEFAULT_ROOT) {
-  try {
-    return Deno.readTextFileSync(`${root}/${BASELINE_FILE}`);
-  } catch (e) {
-    if (e instanceof Deno.errors.NotFound) return "";
-    throw e;
-  }
-}
-
-function tally(violations, kind) {
-  const m = new Map();
-  for (const v of violations) {
-    if (v.kind !== kind) continue;
-    const k = `${v.fromLayer} -> ${v.toLayer}`;
-    m.set(k, (m.get(k) ?? 0) + 1);
-  }
-  return [...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`)
-    .join(", ");
-}
-
-function report(result) {
-  const p = (s = "") => console.log(s);
-  const counts = countByKind(result.violations);
-  const src = result.files.filter((f) => f.startsWith("src/")).length;
-  p(`files: ${result.files.length} (src ${src}), import pairs: ${result.edges.length}`);
-  if (result.unassigned.length > 0) {
-    p(`unassigned (add to DIR_LAYERS): ${result.unassigned.join(" ")}`);
-  }
-  if (result.stale.length > 0) {
-    p(`LAYERS rows with no file: ${result.stale.join(" ")}`);
-  }
-  p(`upward: ${counts.upward} (${tally(result.violations, "upward")})`);
-  p(`target: ${counts.target} (${tally(result.violations, "target")})`);
-  p(`across: ${counts.across} (${tally(result.violations, "across")})`);
-  const headings = {
-    upward: "Upward imports:",
-    target:
-      "Browser-only or Deno-only modules imported by core, render or game:",
-    across:
-      "Imports between render and game or between games, or from outside src/ " +
-      "into render:",
-  };
-  for (const kind of ["upward", "target", "across"]) {
-    p();
-    p(headings[kind]);
-    for (const v of result.violations) {
-      if (v.kind === kind) p(`  ${describe(v).slice(kind.length + 1)}`);
-    }
-  }
-  p();
-  p(`Quake names in platform, core and render: ${result.quakeNames.length}`);
-  for (const q of result.quakeNames) p(`  ${q.file}: ${q.name}`);
-  p();
-  p(`Cycles (static imports): ${
-    result.cycles.map((c) => c.length).join(", ") || "none"
-  }`);
-  for (const c of result.cycles) p(`  ${c.length}: ${c.join(" ")}`);
-  p();
-  p(
-    "Cycles left inside each layer if every violation were cut: " +
-      (result.layerCycles.map((c) => `${c.layer} ${c.files.length}`)
-        .join(", ") || "none"),
-  );
-  for (const c of result.layerCycles) {
-    p(`  ${c.layer} ${c.files.length}: ${c.files.join(" ")}`);
-  }
-  p();
-  p(`three importers (${result.three.length}): ${result.three.join(" ")}`);
-  p();
-  p(`Module globals declared in several src/ files: ${result.duplicates.length}`);
-  for (const d of result.duplicates) p(`  ${d.name}: ${d.files.join(" ")}`);
-}
-
-const ORIGIN_LINE = /^(?:\/\/|\s*\*) Origin: (.*)$/;
-
-/**
- * Every src/ file's Origin line. { entries, missing }.
- * entries: { file, origin, line, lines, folder } in path order.
- * A file whose first 15 lines have no `// Origin:` or JSDoc ` * Origin:` line
- * is missing. Lines is the file's line count. Not a check: missing files are
- * listed, not an error.
- */
-export function readOrigins(root = DEFAULT_ROOT) {
-  const entries = [];
-  const missing = [];
-  for (const f of listFiles(root)) {
-    if (
-      !f.startsWith("src/") && !f.startsWith("apps/web/src/") &&
-      !f.startsWith("apps/headless/")
-    ) continue;
-    const text = Deno.readTextFileSync(`${root}/${f}`);
-    const rows = text.split("\n");
-    const lines = text.endsWith("\n") ? rows.length - 1 : rows.length;
-    let hit = null;
-    const stop = Math.min(rows.length, 15);
-    for (let i = 0; i < stop; i++) {
-      const m = rows[i].match(ORIGIN_LINE);
-      if (m !== null) {
-        hit = { origin: m[1], line: i + 1 };
-        break;
-      }
-    }
-    if (hit === null) {
-      missing.push(f);
-      continue;
-    }
-    const slash = f.lastIndexOf("/");
-    entries.push({
-      file: f,
-      origin: hit.origin,
-      line: hit.line,
-      lines,
-      folder: f.slice(0, slash + 1),
-    });
-  }
-  return { entries, missing };
-}
-
-/** The engines an Origin source can name, in the order the summary lists them. */
-export const ORIGIN_ENGINES = [
-  "WinQuake",
-  "QW",
-  "QuakeSpasm",
-  "Ironwail",
-  "Quakespasm-Spiked",
-  "FTEQW",
-];
-
-const PATH = "[\\w.-]+(?:/[\\w.-]+)*";
-const SOURCE_FORMATS = [
-  ["WinQuake", new RegExp(`^WinQuake/${PATH}$`)],
-  ["QW", new RegExp(`^QW/(?:client|server)/${PATH}$`)],
-  ["QuakeSpasm", new RegExp(`^QuakeSpasm (?:Quake|Misc)/${PATH}$`)],
-  ["Ironwail", new RegExp(`^Ironwail Quake/${PATH}$`)],
-  ["Quakespasm-Spiked", new RegExp(`^Quakespasm-Spiked Quake/${PATH}$`)],
-  ["FTEQW", new RegExp(`^FTEQW engine/${PATH}$`)],
-];
-
-/**
- * The engine an Origin source names, or null when it doesn't fit
- * `<engine> <path in its repository>`: `WinQuake/cmd.c`,
- * `QW/client/pmove.c`, `QuakeSpasm Quake/image.c`, `Ironwail Quake/gl_fog.c`,
- * `Quakespasm-Spiked Quake/cvar.c`, `FTEQW engine/common/common.c`.
- */
-export function originEngine(source) {
-  for (const [engine, re] of SOURCE_FORMATS) {
-    if (re.test(source)) return engine;
-  }
-  return null;
-}
-
-/**
- * Totals over readOrigins' entries: files and lines that are Icaro only, and
- * files and lines citing each engine. A file citing several engines counts
- * under each. unrecognised lists the sources that don't fit originEngine's
- * format, as { file, source }. Not a check.
- */
-export function summariseOrigins(entries) {
-  const sum = {
-    files: entries.length,
-    lines: 0,
-    icaroOnly: { files: 0, lines: 0 },
-    engines: {},
-    unrecognised: [],
-  };
-  for (const name of ORIGIN_ENGINES) sum.engines[name] = { files: 0, lines: 0 };
-  for (const e of entries) {
-    sum.lines += e.lines;
-    const seen = new Set();
-    let ported = false;
-    for (const part of e.origin.split(";")) {
-      const source = part.trim();
-      if (source === "Icaro") continue;
-      ported = true;
-      const engine = originEngine(source);
-      if (engine === null) sum.unrecognised.push({ file: e.file, source });
-      else seen.add(engine);
-    }
-    if (!ported) {
-      sum.icaroOnly.files++;
-      sum.icaroOnly.lines += e.lines;
-    }
-    for (const engine of seen) {
-      sum.engines[engine].files++;
-      sum.engines[engine].lines += e.lines;
-    }
-  }
-  return sum;
-}
-
-/** Prints totals, then files and lines by origin and folder. Exits 0. */
-function reportOrigins(root) {
-  const { entries, missing } = readOrigins(root);
-  const byOrigin = new Map();
-  for (const e of entries) {
-    if (!byOrigin.has(e.origin)) byOrigin.set(e.origin, []);
-    byOrigin.get(e.origin).push(e);
-  }
-  const origins = [...byOrigin.keys()].sort((a, b) => {
-    if (a === "Icaro") return -1;
-    if (b === "Icaro") return 1;
-    return a.localeCompare(b);
-  });
-  const p = (s = "") => console.log(s);
-  const sum = summariseOrigins(entries);
-  p(`src files: ${entries.length + missing.length}, ${sum.lines} lines`);
-  const row = (name, t) =>
-    p(
-      `  ${name.padEnd(18)}${String(t.files).padStart(4)} files ` +
-        `${String(t.lines).padStart(7)} lines`,
-    );
-  row("Icaro only", sum.icaroOnly);
-  for (const name of ORIGIN_ENGINES) row(name, sum.engines[name]);
-  p("A file citing several engines counts under each, so the rows overlap.");
-  p(`unrecognised sources (${sum.unrecognised.length}):`);
-  for (const u of sum.unrecognised) p(`  ${u.file}: ${u.source}`);
-  p();
-  p("By Origin line:");
-  for (const origin of origins) {
-    p();
-    p(origin);
-    const files = byOrigin.get(origin);
-    const byFolder = new Map();
-    for (const e of files) {
-      if (!byFolder.has(e.folder)) byFolder.set(e.folder, []);
-      byFolder.get(e.folder).push(e);
-    }
-    for (const folder of [...byFolder.keys()].sort()) {
-      const group = byFolder.get(folder);
-      const n = group.reduce((sum, e) => sum + e.lines, 0);
-      const word = group.length === 1 ? "file" : "files";
-      p(`  ${folder} ${group.length} ${word}, ${n} lines`);
-      for (const e of group) {
-        p(`    ${e.file}:${e.line} (${e.lines} lines)`);
-      }
-    }
-  }
-  p();
-  p(`without an Origin line (${missing.length}):`);
-  for (const f of missing) p(`  ${f}`);
-}
-
 if (import.meta.main) {
-  const args = Deno.args;
-  const rootArg = args.find((a) => a.startsWith("--root="));
-  const root = rootArg !== undefined ? rootArg.slice(7) : DEFAULT_ROOT;
-  if (args.includes("--origins")) {
-    reportOrigins(root);
-  } else {
-    const result = analyse(root);
-    if (args.includes("--json")) {
-      console.log(JSON.stringify(result, null, 2));
-    } else if (args.includes("--update")) {
-      if (result.unassigned.length > 0 || result.stale.length > 0) {
-        for (const msg of check(result, formatBaseline(result))) {
-          console.error(msg);
-        }
-        console.error("Baseline not written: fix the layer rules first.");
-        Deno.exit(1);
-      }
-      const before = parseBaseline(readBaseline(root));
-      const text = formatBaseline(result);
-      Deno.writeTextFileSync(`${root}/${BASELINE_FILE}`, text);
-      const after = parseBaseline(text);
-      console.log(
-        `${BASELINE_FILE}: ${describeCounts(result)} ` +
-          `(${after.filter((l) => !before.includes(l)).length} added, ` +
-          `${before.filter((l) => !after.includes(l)).length} removed)`,
-      );
-    } else if (args.includes("--check")) {
-      const problems = check(result, readBaseline(root));
-      for (const msg of problems) console.error(msg);
-      if (problems.length > 0) Deno.exit(1);
-      console.log(`layers ok: ${describeCounts(result)}`);
-    } else {
-      report(result);
-    }
-  }
+  const result = analyse();
+  const problems = check(result);
+  for (const msg of problems) console.error(msg);
+  if (problems.length > 0) Deno.exit(1);
+  console.log(`layers ok: ${result.files.length} files`);
 }
