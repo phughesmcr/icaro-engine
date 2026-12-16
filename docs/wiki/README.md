@@ -13,7 +13,7 @@ one for speed, one for modding extensions. **FTEQW** and **DarkPlaces** are
 separate engines that Quakespasm-Spiked takes many of its extensions from.
 
 mrdoob's **three-quake** (January 2026) ported Quake to JavaScript and Three.js.
-Icaro forked it in November 2026, moved it to TypeScript and Deno, and took
+Icaro forked it in November 2026, moved the engine to TypeScript, and took
 features from all of the engines above. Since December 2026 its aim is web games
 that you share with a link and play together on most devices, with Quake and its
 mods as the proof that the engine works. Features that don't serve that aim are
