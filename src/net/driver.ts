@@ -478,7 +478,7 @@ export function netInit(): void {
     shutdown: loopShutdown,
   };
 
-  // Browser remote transports (registered by apps/web/src/main.ts via net_browser.ts)
+  // Browser remote transports (registered by apps/web/src/compose.ts via net_browser.ts)
   if (_browser.ws !== null && _browser.ws.available() === true) {
     const d = netState.netNumDrivers;
     netState.netNumDrivers = d + 1;

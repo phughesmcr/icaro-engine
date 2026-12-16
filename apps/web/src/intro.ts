@@ -1291,8 +1291,8 @@ function introShow(
       section.appendChild(status);
     } else if (
       // engine_start.ts reads the link's ?room= as written, and knows a
-      // browser-hosted room's code in upper case only
-      room !== null && (room.length === 6 || params.get("room") === room)
+      // room's code in upper case only
+      room !== null && params.get("room") === room
     ) {
       introEl(
         doc,
