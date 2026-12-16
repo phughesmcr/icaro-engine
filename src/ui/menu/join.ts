@@ -274,7 +274,7 @@ function mLanConfigDraw() {
   const maxVisible = mListVisible();
 
   if (slistRooms.length === 0) {
-    const y = 52 + Math.min(maxVisible, length) * 12;
+    const y = 52 + (length > 0 ? Math.min(maxVisible, length) * 12 + 8 : 0);
     if (slistFetching) {
       mPrint(basex, y, "Searching for games...");
     } else if (slistError.length !== 0) {
