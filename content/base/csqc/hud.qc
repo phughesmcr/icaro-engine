@@ -10,6 +10,7 @@
 
 vector WHITE = '1 1 1';
 vector BLACK = '0 0 0';
+vector GOLD = '1 0.8 0.3';
 
 float LOW_HEALTH = 25;   // the number turns red
 float PAIN_TIME = 0.2;   // how long the face winces
@@ -129,14 +130,76 @@ void() HUD_Health =
 	HUD_Number(hud_right, hud_top, health);
 };
 
+// n as two digits
+string(float n) HUD_Two =
+{
+	if (n < 10)
+		return strcat("0", ftos(n));
+	return ftos(n);
+};
+
+// A time as m:ss.c, or m:ss.cc for a finished run
+string(float seconds, float finished) HUD_Time =
+{
+	local float minutes, whole;
+	local string text;
+
+	// in hundredths, rounded as the server says it; a running clock only goes up
+	seconds = floor(seconds * 100 + 0.5 * finished);
+	minutes = floor(seconds / 6000);
+	seconds = seconds - minutes * 6000;
+	whole = floor(seconds / 100);
+	seconds = seconds - whole * 100;
+	text = strcat(strcat(ftos(minutes), ":"), HUD_Two(whole));
+	if (finished)
+		return strcat(strcat(text, "."), HUD_Two(seconds));
+	return strcat(strcat(text, "."), ftos(floor(seconds / 10)));
+};
+
+// A line of text that ends at hud_right. Returns where the next one goes.
+float(float y, string text, vector rgb) HUD_Line =
+{
+	local vector pos, size;
+
+	size_x = size_y = 10 * hud_k;
+	pos_x = hud_right - strlen(text) * size_x;
+	pos_y = y + 2 * hud_k;
+	drawfill(pos - '2 2' * hud_k,
+		[hud_right - pos_x + 4 * hud_k, size_y + 2 * hud_k], BLACK, 0.4);
+	drawrawstring(pos, text, size, rgb, 1);
+	return y + 12 * hud_k;
+};
+
 // YOUR GAME'S AMMO, KEYS OR SCORE GO HERE. Draw them under the health, between
 // hud_left and hud_right, and return how far down you drew. For example, with
 // STAT_AMMO = 3:
 //
 //	HUD_Number(hud_right, y, getstatf(STAT_AMMO));
 //	return y + 24 * hud_k;
+//
+// The base's are the clock of a map that has one, the pickups, and how long the
+// players who haven't finished have left.
 float(float y) HUD_More =
 {
+	local float state, clock, left;
+
+	state = getstatf(STAT_RUN_STATE);
+	clock = getstatf(STAT_RUN_CLOCK);
+	if (state == RUN_DONE)
+		y = HUD_Line(y, HUD_Time(clock, TRUE), GOLD);
+	else if (state == RUN_GOING)
+		y = HUD_Line(y, HUD_Time(max(0, time - clock), FALSE), WHITE);
+	else if (state == RUN_WAITING)
+		y = HUD_Line(y, HUD_Time(0, FALSE), WHITE);
+
+	if (getstatf(STAT_PICKUPS_ALL))
+		y = HUD_Line(y, strcat(strcat(ftos(getstatf(STAT_PICKUPS)), "/"),
+			ftos(getstatf(STAT_PICKUPS_ALL))), GOLD);
+
+	left = getstatf(STAT_RUN_END);
+	if (left)
+		y = HUD_Line(y, strcat("Ends ", ftos(floor(max(0, left - time)))),
+			WHITE);
 	return y;
 };
 
@@ -154,41 +217,88 @@ void(vector virtsize, float showscores) CSQC_DrawHud =
 	screen_message_top = bottom + 4 * hud_k;
 };
 
-// Each player's colours, frags and name, most frags first.
+// The players in the order they are listed, as getplayerkeyvalue's numbers, and
+// each one's finishing time, or 0
+float players[MAX_PLAYERS];
+float times[MAX_PLAYERS];
+
+// Lists those who have finished, fastest first, then the rest, most frags
+// first. Returns how many there are.
+float() HUD_SortPlayers =
+{
+	local float count, i, at, seconds;
+
+	for (count = 0; count < MAX_PLAYERS; count++)
+	{
+		if (getplayerkeyvalue(-1 - count, "name") == "")
+			break;
+		seconds = getstatf(STAT_RUN_TIMES - 1
+			+ stof(getplayerkeyvalue(-1 - count, "viewentity")));
+		at = count;
+		if (seconds)
+		{
+			// up past those who haven't finished and those who were slower
+			for (i = count; i > 0; i--)
+			{
+				if (times[i - 1] && times[i - 1] <= seconds)
+					break;
+				players[i] = players[i - 1];
+				times[i] = times[i - 1];
+				at = i - 1;
+			}
+		}
+		players[at] = -1 - count;
+		times[at] = seconds;
+	}
+	return count;
+};
+
+// Each player's colours, frags and name, and, in a map with a clock, the time
+// they finished in.
 void(vector virtsize, float top) HUD_Players =
 {
-	local float count, i, text, row;
+	local float count, i, player, text, row, across;
 	local vector pos, size;
 	local string frags;
 
-	for (count = 0; count < MAX_PLAYERS; count++)
-		if (getplayerkeyvalue(-1 - count, "name") == "")
-			break;
+	count = HUD_SortPlayers();
 	if (count == 0)
 		return;
 
-	// as big as fits: 22 characters across, every player down
+	across = 22;
+	if (getstatf(STAT_RUN_STATE))
+		across = 31;
+
+	// as big as fits: that many characters across, every player down
 	row = (screen_safe_max_y - top) / count;
-	text = min(10 * hud_k, (screen_safe_max_x - screen_safe_min_x) / 23);
+	text = min(10 * hud_k,
+		(screen_safe_max_x - screen_safe_min_x) / (across + 1));
 	text = min(text, row / 1.2);
 	row = text * 1.2;
 	size_x = size_y = text;
 
-	drawfill([(virtsize_x - 23 * text) * 0.5, top - 2],
-		[23 * text, count * row + 4], BLACK, 0.4);
+	drawfill([(virtsize_x - (across + 1) * text) * 0.5, top - 2],
+		[(across + 1) * text, count * row + 4], BLACK, 0.4);
 	pos_y = top;
 	for (i = 0; i < count; i++)
 	{
-		pos_x = (virtsize_x - 22 * text) * 0.5;
+		player = players[i];
+		pos_x = (virtsize_x - across * text) * 0.5;
 		drawfill(pos, [text, text * 0.5],
-			stov(getplayerkeyvalue(-1 - i, "topcolor_rgb")), 1);
+			stov(getplayerkeyvalue(player, "topcolor_rgb")), 1);
 		drawfill(pos + [0, text * 0.5], [text, text * 0.5],
-			stov(getplayerkeyvalue(-1 - i, "bottomcolor_rgb")), 1);
-		frags = getplayerkeyvalue(-1 - i, "frags");
+			stov(getplayerkeyvalue(player, "bottomcolor_rgb")), 1);
+		frags = getplayerkeyvalue(player, "frags");
 		pos_x = pos_x + (6 - strlen(frags)) * text;
 		drawrawstring(pos, frags, size, WHITE, 1);
-		pos_x = (virtsize_x - 8 * text) * 0.5;
-		drawrawstring(pos, getplayerkeyvalue(-1 - i, "name"), size, WHITE, 1);
+		pos_x = (virtsize_x - (across - 14) * text) * 0.5;
+		drawrawstring(pos, getplayerkeyvalue(player, "name"), size, WHITE, 1);
+		if (times[i])
+		{
+			frags = HUD_Time(times[i], TRUE);
+			pos_x = (virtsize_x + across * text) * 0.5 - strlen(frags) * text;
+			drawrawstring(pos, frags, size, GOLD, 1);
+		}
 		pos_y = pos_y + row;
 	}
 	screen_message_top = pos_y + 4;
