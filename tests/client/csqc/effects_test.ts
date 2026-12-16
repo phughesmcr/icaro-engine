@@ -299,7 +299,7 @@ Deno.test("the program's light styles are the engine's, and are read back", () =
 
       const get = byName("getlightstyle");
       assertEqual(bi(get, 5, { v: [0, 0, 0] }).s, "az");
-      assertEqual(bi(get, 6, { v: [0, 0, 0] }).i, 0, "an empty style");
+      assertEqual(bi(get, 31, { v: [0, 0, 0] }).i, 0, "an empty style");
 
       // 'a' now, 'z' a tenth of a second on, in 22nds of 256
       const rgb = byName("getlightstylergb");
