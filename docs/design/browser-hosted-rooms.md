@@ -59,11 +59,8 @@ Tags, as in always-on-hosting.md:
 
 Three candidates.
 
-**A. The main thread, as the C's listen server does
-(`host_serverworker 0`).** The engine already
-runs a full server in the tab for single player. The host's own client connects
-through loopback, and it skips prediction and lerp under `sv.active` [code:
-`src/client/predict/prediction.ts`, `src/client/connection.ts`].
+**A. The main thread, as the C's listen server does (removed).** The host's own
+client connected through loopback, and skipped prediction and lerp.
 
 - The frame loop is `renderer.setAnimationLoop` (rAF) [code: `main.js`]. A
   hidden tab stops it, so the server stops, and every joiner times out.
@@ -79,10 +76,9 @@ through loopback, and it skips prediction and lerp under `sv.active` [code:
   host's tab is hidden. Phones freeze a hidden page, Workers included, so there
   the host still keeps the tab in front.
 
-**B. A Worker running the dedicated-room loop (the default,
-`host_serverworker 1`).** A second copy of the engine runs in a dedicated
+**B. A Worker running the dedicated-room loop (what Icaro does).** A second copy of the engine runs in a dedicated
 Worker, and the host's tab becomes an ordinary client of it over a `MessagePort`
-loopback (`server-worker.md`). The Worker runs the room on the dedicated room's
+loopback. The Worker runs the room on the dedicated room's
 clock at `host_netinterval` (72 Hz), the page relays the joiners' data channels
 to it, and the host's client predicts as a joiner does. A host tab in the
 background doesn't slow the room. It doesn't help phones, which suspend Workers

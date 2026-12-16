@@ -80,12 +80,13 @@ runs its content, so Ironwail is the reference.
 
 ## What has been tested
 
-None of this has been repeated since the server and lobby changes of
-16 December 2026. That sweep is waiting for the current work to settle.
-
 **Every map below loaded, ran 150 tics and drew on both renderers** with no
-error, on 12 December 2026 (`deno task dev-run`, one fresh session a map).
-It was about three seconds a map, with no play, netplay or sound.
+error, on 16 December 2026 at commit ef1fd14 (`deno task dev-tour`). It was
+about two seconds a map, with no play, netplay or sound.
+
+On the same day every map of these games and of LibreQuake, Icaro's base and
+Copper, about 370, loaded headless. Only Quoth's `kellbase1_fan` and Alkaline's
+`glass01` failed, as neither has a player start.
 
 | Game | Maps | Warnings, which QuakeSpasm or Ironwail also give |
 | --- | --- | --- |
@@ -95,6 +96,7 @@ It was about three seconds a map, with no play, netplay or sound.
 | Quoth (`quoth`) | `start`, `e1m1quoth`, `e1m2quoth` | |
 | Hipnotic, Rogue | `start`, `hip1m3`, `hip2m3`; `start`, `r2m7`, `r2m4` | |
 | Ter Shibboleth (`ter_shibboleth`) | `shib1` to `shib5` | |
+| Copper (`copper`) | `start`, `e1m1` | |
 | Rerelease | `start`, `e1m1`, `e4m7` | an outdated `.lit` for `e4m7` |
 
 Alkaline's own client program draws its HUD.
@@ -126,7 +128,7 @@ Still Quake's, whichever module runs:
 
 Not tested:
 
-- Copper's and third-party Quoth maps; any mod played past its first seconds;
+- Third-party Copper and Quoth maps; any mod played past its first seconds;
   a rerelease finale. (unchecked)
 - ctf in a browser-hosted room, a carrier fragged by an enemy, and a dropped
   flag left to return by itself. (unchecked)
@@ -148,6 +150,4 @@ Not tested:
 
 ## Design notes
 
-[engine-interfaces](../design/engine-interfaces.md) §2.7 (`GameModule`);
-[stage 6 contracts](../design/stage-6-contracts.md#games) (registration);
 [rerelease-bots-nav](../design/rerelease-bots-nav.md).

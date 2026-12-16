@@ -2,14 +2,9 @@
 
 Icaro is an engine for web games you share with a link and play together on most devices. Quake and its mods prove that it works: mods and maps must still load and play. It runs on Deno and must run well on low-end and high-end devices alike.
 
-## Migration in progress
+## Layout
 
-The engine is being restructured as decided in the [structure review](docs/design/structure-review-2026-12.md) and staged in the [migration plan](docs/design/structure-migration-plan.md). Every migration PR names its gate:
-
-- **Mechanical** (moves, renames, splits, toolchain, wiring): test outcomes and `tools/bench` checksums don't change, and no tested behaviour loses its only test.
-- **Behaviour** (one `pmove`, the Icaro protocol, separate realms): the content sweep (`docs/wiki/games.md`), the netplay baseline (`deno task netplay` against `docs/netplay-baseline-2026-12.md`), the browser smoke test, and the tests the PR names.
-
-The layout freeze has landed. The tree is `apps/` (`web`, `room-server`, `lobby`, `edge`, `headless`), `src/` with one folder per job (`sim`, `vm`, `game-api`, `server`, `client`, `host`, `fx`, `fs`, `console`, `ui`, `audio`, `net`, `render`, `platform`, `games`, `util`, `wire`), `vendor/`, `content/base/`, `tools/` and `tests/`. `tools/layer_graph.js` assigns each file its layer (by folder; `LAYERS` rows for the exceptions).
+The tree is `apps/` (`web`, `room-server`, `lobby`, `edge`, `headless`), `src/` with one folder per job (`sim`, `vm`, `game-api`, `server`, `client`, `host`, `fx`, `fs`, `console`, `ui`, `audio`, `net`, `render`, `platform`, `games`, `util`, `wire`), `vendor/`, `content/base/`, `tools/` and `tests/`. `tools/layer_graph.js` assigns each file its layer (by folder; `LAYERS` rows for the exceptions).
 
 ## Rules
 
@@ -39,10 +34,10 @@ The layout freeze has landed. The tree is `apps/` (`web`, `room-server`, `lobby`
 - Never rebase or force-push a pushed branch. To catch up with `dev`, merge `origin/dev` in.
 - One PR per concern. Merge only the PRs the user names in chat, or that a standing approval from the user in chat covers ("merge what passes review") once they are reviewed and green. Use the `land` skill and merge commits; never squash or rebase, and never enable auto-merge on any other PR.
 - Once the user has approved a task, push, open its PR and fix review findings without asking again. Ask about design choices, deleting unmerged work, publishing, deploys and spending.
-- A PR that changes movement, prediction, the wire protocol or saves gets a separate reviewer (a session or subagent that didn't write it), and so does any fix to one. Scale other checks to the change. A brief adds no gate that isn't in this file, the migration plan or the user's words.
+- A PR that changes movement, prediction, the wire protocol or saves gets a separate reviewer (a session or subagent that didn't write it), and so does any fix to one. Scale other checks to the change. A brief adds no gate that isn't in this file or the user's words.
 - Docs ship with the change: edit the `docs/wiki/` page of the area when the change makes it wrong or incomplete. Status lives only there; don't add **Done (#n)** notes elsewhere.
 - Reports and audits go in the PR body, not in `docs/`. The PR that finishes a design deletes its document, after moving what is still open to the wiki; git keeps the rest.
 - Before opening a PR: `git fetch origin dev` and merge `origin/dev` in if it isn't an ancestor of `HEAD`; check `git diff --stat origin/dev...HEAD` and `git status` for paks, `*.pem` and `.claude/` scratch; `NO_COLOR=1 deno task ci` passes, and note the net lines added (`git diff --shortstat origin/dev...HEAD`). A PR that adds more than 300 says in its body why it needs them.
-- Open it with `gh pr create --base dev --body-file <unique file in $TMPDIR>`. The body has **Why** (the problem, and the source port the change traces to, if any), **Changes**, **Verification**, **Not verified** and **Left out**. A migration PR also names its gate. Report the URL; merging follows the rule above.
+- Open it with `gh pr create --base dev --body-file <unique file in $TMPDIR>`. The body has **Why** (the problem, and the source port the change traces to, if any), **Changes**, **Verification**, **Not verified** and **Left out**. Report the URL; merging follows the rule above.
 - Renames and directory moves go in their own mechanical PR, opened only while no other PR touches `src/`.
 - No unsolicited hooks, CI gates, allowlists/denylists, security headers, wrapper scripts, or new agent or skill files.
