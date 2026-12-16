@@ -13,7 +13,7 @@ this page doesn't repeat them.
   `deno task layers`); `content/base/`, `vendor/`.
 - `tests/`, `tools/`, `tools/dev/`.
 - `.github/workflows/`: `ci.yml` (format, tests, lint, check, client build) and
-  `runtime.yml` (browser smoke test of the base, game-room image).
+  `runtime.yml` (browser smoke test of the base).
 
 ## Wiring
 

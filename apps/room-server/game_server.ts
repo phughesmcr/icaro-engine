@@ -119,7 +119,6 @@ export interface GameServerConfig {
   conDebug: boolean;
   ip: string | null;
   wsTls: boolean;
-  trustProxy: boolean;
   gameOptions: GameOptions;
   ticrate: number | null;
 }
@@ -138,7 +137,6 @@ export function createConfig(): GameServerConfig {
     conDebug: false, // -condebug: log the console to <gamedir>/qconsole.log
     ip: null, // -ip <addr>: the address to listen on (net_wins.c), else 127.0.0.1
     wsTls: false, // -wstls: wss:// with -cert/-key instead of plain ws://
-    trustProxy: false, // -trustproxy: trust the forwarded client address from any peer
     gameOptions: {}, // -coop/-teamplay/-skill/-fraglimit/-timelimit N: cvars set before the map spawns
     ticrate: null, // -ticrate <seconds>: sys_ticrate, the server tick's length
   };
@@ -199,8 +197,6 @@ export function parseArgs(
       config.ip = args[++i] ?? "";
     } else if (arg === "-wstls") {
       config.wsTls = true;
-    } else if (arg === "-trustproxy") {
-      config.trustProxy = true;
     } else if (arg === "-ticrate" && args[i + 1]) {
       // the tick lengths roomTickLength takes
       const t = Number(args[++i]);
@@ -385,7 +381,6 @@ async function Host_Init_Server() {
     tls: CONFIG.wsTls,
     certFile: CONFIG.certFile,
     keyFile: CONFIG.keyFile,
-    trustAnyPeer: CONFIG.trustProxy,
   });
 
   // Initialize base networking (sets up loopback driver 0)

@@ -10,9 +10,8 @@ This is a record of what the sources say, not legal advice. **Not confirmed**
 marks what couldn't be checked.
 
 - **Shipped** means a file or code in this repository, so also in the deployed
-  client or the room image if their file lists include it
-  ([tools/client-build/build.js](tools/client-build/build.js),
-  [apps/room-server/Dockerfile](apps/room-server/Dockerfile)).
+  client if its file list includes it
+  ([tools/client-build/build.js](tools/client-build/build.js)).
 - **Loaded** means fetched or installed to run the game, a server or a tool, but
   not kept in this repository.
 - Not listed: developers' own tools (the Deno CLI on their machine, git, Docker,
@@ -43,13 +42,7 @@ that two branches adding entries rarely touch the same lines:
   replacement for id1's. [src/platform/browser/librequake.ts](src/platform/browser/librequake.ts) downloads the
   pinned `full.zip` or `lite.zip` (`LQ_RELEASES` in [src/platform/librequake_release.ts](src/platform/librequake_release.ts)) when a player asks for it and keeps the files,
   its `docs/` licence files included, in that player's browser storage.
-  **Shipped in the game-room image:** `apps/room-server/Dockerfile` fetches `full.zip`
-  (SHA-256 checked) while building and keeps `id1/pak0.pak`, `id1/pak1.pak` and
-  the loose `id1/maps/`, with the zip's licence texts (`id1/docs/copying`,
-  `id1/docs/misc-docs/copying` and `id1/docs/readme-important-licence-info`),
-  which the BSD 3-clause licence asks a redistribution to reproduce;
-  `tools/check_container_image.sh` fails if one is missing. The tests,
-  benchmarks and servers use the same files, which `deno task fetch-data`
+  The tests, benchmarks and servers use the same files, which `deno task fetch-data`
   (`tools/fetch_data.js`) puts in `librequake/` of the data folder outside the
   repository (`$ICARO_DATA`, else `~/.quake/`). Nothing of it is in this
   repository or the deployed client
@@ -291,15 +284,6 @@ package.
   `apps/room-server/tests/dedicated_server_graph_test.js`. Licence:
   [MIT](https://github.com/babel/babel/blob/v8.1.7/LICENSE). Source:
   [babel/babel](https://github.com/babel/babel).
-- **Deno 2.9.9 and the room image's base.** The image built from
-  [apps/room-server/Dockerfile](apps/room-server/Dockerfile) starts from
-  `denoland/deno:debian-2.9.9`, so whoever publishes that image also ships Deno,
-  tini and Debian packages. Licences: Deno
-  [MIT](https://github.com/denoland/deno/blob/v2.9.9/LICENSE.md), tini
-  [MIT](https://github.com/krallin/tini/blob/master/LICENSE), and each Debian
-  package its own (`/usr/share/doc/*/copyright` in the image). **Not
-  confirmed:** the licences of the components built into the Deno binary.
-  Source: [denoland/deno_docker](https://github.com/denoland/deno_docker).
 - **Electron** left this tree. The branch `archive/desktop-electron` keeps
   the host. Its MIT and Chromium notices stay on that branch.
 - **Gymnasium and NumPy, versions not pinned.** Python packages that only

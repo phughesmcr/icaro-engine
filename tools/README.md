@@ -17,5 +17,4 @@ it has one, says how to run it; `deno.json` has a task for the common ones.
   loss, and what each measured (`deno task netplay`); a browser-hosted room in
   two headless pages (`deno task netplay-browser`).
 - `tests/`: the tools' tests.
-- `layer_graph.js` and `layer_baseline.txt` (`deno task layers`) and `check_container_image.sh`
-  (`deno task image-check`).
+- `layer_graph.js` and `layer_baseline.txt` (`deno task layers`).

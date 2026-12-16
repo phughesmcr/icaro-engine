@@ -154,7 +154,7 @@ that streamed the pinned zip is archived
 (#499).
 
 The repository ships no pak: id's shareware `static/pak0.pak` was removed, and
-the tests, benchmarks, servers and game-room image run LibreQuake too
+the tests, benchmarks, and servers run LibreQuake too
 (`deno task fetch-data`, `src/platform/deno/game_data.ts`; local data lives in the data
 folder outside the repository, `src/platform/deno/data_dir.ts`; both were in `apps/room-server/`
 until #666).

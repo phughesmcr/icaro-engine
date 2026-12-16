@@ -2,8 +2,7 @@
 
 `game_server.ts` runs one room without a browser: the whole server from `src/`
 (QuakeC, physics, collision, the protocol) at 60 ticks a second, reached over a
-WebSocket. The netplay harness (`tools/netplay/`) and the socket tests run it,
-and its [container image](#container-image) hosts a room on a machine of ours.
+WebSocket. The netplay harness (`tools/netplay/`) and the socket tests run it.
 
 Players don't need it. They host rooms in their own browser, over WebRTC, found
 through the [lobby](../lobby/worker/README.md); see the
@@ -37,7 +36,6 @@ needs `-wstls` with a certificate, or an HTTPS proxy in front of it.
 | `-ip <addr>` | `127.0.0.1` | The address to listen on, as WinQuake's `-ip` (`net_wins.c`): `0.0.0.0` opens it to other machines. A missing or invalid address stops the server |
 | `-wstls` | off | Serve `wss://` with `-cert` and `-key` |
 | `-cert <path>`, `-key <path>` | `cert.pem`, `key.pem` | The TLS certificate and key. `.gitignore` excludes `*.pem` |
-| `-trustproxy` | off | Take the player's address from `CF-Connecting-IP` whatever the peer, not only from loopback. Only for a port that nothing but the proxy can reach, or every client picks its own address |
 | `-maxclients <n>` | `4` | Most players, 1 to 16 |
 | `-map <name>` | `start` | The first map |
 | `-pak <path>` | `<data>/librequake/id1/pak0.pak` | The base game's `pak0.pak`. `pak1.pak`, `pak2.pak`, ... beside it load too |
@@ -195,34 +193,3 @@ Join refused (280 more not logged): 198.51.100.2:52025: the first message isn't 
 - Each reason is logged at most 10 times a minute, and the next line of its kind
   says how many were left out. Names and messages are cut to 120 printable
   ASCII characters.
-
-## Container image
-
-`Dockerfile` builds an image that runs one room. Build it from the repository
-root, so that the root `.dockerignore` applies:
-
-```bash
-docker build -f apps/room-server/Dockerfile -t icaro-room .
-```
-
-On an Apple Silicon Mac, add `--platform linux/amd64` for Cloudflare Containers.
-
-The image holds Deno (the version in `.tool-versions`), the code, and
-LibreQuake's two paks, loose maps and licence texts, which the build downloads
-and checks. It never copies a data folder: id's, registered and rerelease data
-must never reach an image or a registry. The Dockerfile's allowlist and the root
-`.dockerignore` each guard that, so keep both when you change either.
-
-Arguments after the image name replace `-map start -port 4433 -ip 0.0.0.0`:
-
-```bash
-docker run --rm -p 4433:4433 icaro-room -map lq_e1m1 -maxclients 8 -port 4433 -ip 0.0.0.0
-```
-
-It serves plain `ws://`. Put it behind a proxy that adds TLS, with `-trustproxy`
-if nothing else can reach the port, or mount a certificate under `/certs`
-(readable by uid 1993) and pass `-wstls -cert /certs/cert.pem -key /certs/key.pem`.
-
-`deno task image-check` (`tools/check_container_image.sh`, needs Docker) plants
-decoy paks and keys, builds the image, fails if it holds any data or key that it
-shouldn't, and starts a room in it. CI runs it on PRs.
