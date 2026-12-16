@@ -3,8 +3,7 @@
 // page, each in a Chromium of its own, play a browser-hosted room over WebRTC
 // through a local lobby. The guest has injected latency and loss; the report is
 // run.ts's, and a second window repeats it with the host page hidden (audit
-// finding S2). Runs under Node, as Playwright needs it, and runs itself again
-// under Deno as the lobby.
+// finding S2). It runs itself again as the lobby.
 //
 //   deno task netplay-browser [--seconds=<s>] [--hidden=<s>]
 
@@ -156,12 +155,12 @@ async function unconfirmedLobby() {
 async function hostRoom(map: string) {
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;
-  const { svs } = await import(src + "server/state.ts");
+  const { localServer } = await import(src + "host/local_server.ts");
   const net = await import(src + "net/rooms.ts");
   if (net.netCanHostInBrowser() !== true) {
     throw new Error("this page can't host a room");
   }
-  const spawnCount = svs.spawncount;
+  const spawnCount = localServer().spawnCount;
   await page.icaro.cmd(
     "disconnect; maxplayers 4; listen 1; deathmatch 1; map " + map,
   );
@@ -404,19 +403,16 @@ async function selectedPair() {
 async function hostSample() {
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;
-  const { sv } = await import(src + "server/state.ts");
   const { cl } = await import(src + "client/session.ts");
   const { STAT_HEALTH } = await import(src + "sim/limits.ts");
   return {
     visibility: document.visibilityState,
     frames: page.__netplay.raf,
-    time: sv.time as number,
     health: cl.stats[STAT_HEALTH] as number,
-    wall: performance.now(),
   };
 }
 
-// THE HARNESS (Node)
+// THE HARNESS
 
 /** What this uses of tools/browser/lib.js, which has no types */
 interface browser_lib_t {
@@ -692,7 +688,6 @@ async function run(seconds: number, hidden: number) {
   const away = await measuring;
   const after = await host.evaluate(hostSample);
 
-  const wall = (after.wall - before.wall) / 1000;
   const report = {
     map: MAP,
     seconds,
@@ -710,7 +705,6 @@ async function run(seconds: number, hidden: number) {
       host: {
         hiddenThroughout: always_hidden,
         animationFrames: after.frames - before.frames,
-        serverSecondsPerSecond: (after.time - before.time) / wall,
         health: after.health,
       },
     },

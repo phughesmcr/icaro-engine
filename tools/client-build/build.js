@@ -1,4 +1,4 @@
-// Builds apps/web/dist/ for the icaro-client Worker (../worker/README.md): the
+// Builds apps/web/dist/ for the icaro-client Worker (apps/edge/client/README.md): the
 // browser client's
 // files from an allowlist, never the working tree as a whole. Vite 8
 // (Rolldown) bundles src/ (the entry apps/web/src/main.ts and its Workers) and
