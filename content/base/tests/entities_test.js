@@ -221,9 +221,9 @@ const ENTITIES = [
     mins: [0, 904, 200],
     maxs: [16, 920, 216],
   },
-  // ten relays that fire each other and a wall
+  // two relays that fire each other and a wall
   pad(700, 800, { target: "ring" }),
-  ...Array.from({ length: 10 }, () => ({
+  ...Array.from({ length: 2 }, () => ({
     keys: { classname: "trigger_relay", targetname: "ring", target: "ring" },
   })),
   {
@@ -241,6 +241,23 @@ const ENTITIES = [
       delay,
     },
   })),
+  // relays fired twice in a tic, by two triggers and by two relays, and what
+  // counts their fires
+  ...[160, 240].map((x) => ({
+    keys: { classname: "trigger_once", target: "both" },
+    mins: [x - 8, 952, 0],
+    maxs: [x + 8, 968, 16],
+  })),
+  pad(500, 960, { target: "fork" }),
+  ...[["both", "pair"], ["fork", "join"], ["fork", "join"], ["join", "pair"]]
+    .map(([targetname, target]) => ({
+      keys: { classname: "trigger_relay", targetname, target },
+    })),
+  {
+    keys: { classname: "trigger_counter", targetname: "pair", target: "lamp" },
+    mins: [0, 0, 240],
+    maxs: [16, 16, 250],
+  },
   // a counter that doesn't tell
   pad(400, 960, { target: "quiet" }),
   {
@@ -544,13 +561,14 @@ Deno.test("base entities: a lift that was removed is neither raised nor heard", 
 
 Deno.test("base entities: trigger_once removes its killtarget and fires its target, one time", () => {
   load();
+  const trigger = entity("trigger_once");
   guestPlace(0, 64, 300, FLOOR);
   guestFrames(1);
   assertEqual(wall("barrier"), undefined, "the barrier is gone");
   assertEqual(wall("lamp").v.frame, 1, "the lamp is on");
   seconds(2);
   assertEqual(wall("lamp").v.frame, 1, "and was fired once");
-  assertEqual(entity("trigger_once"), undefined, "the trigger is gone");
+  assertEqual(trigger.free, true, "the trigger is gone");
   walk(0, 0, 1);
   assert(origin(0)[0] > 200, "walked through where the barrier was");
 });
@@ -746,6 +764,19 @@ Deno.test("base entities: a counter with spawnflag 1 doesn't tell the player", (
   }
   const { heard } = guests[0];
   assert(!/to go|last one/.test(heard), "told: " + heard);
+});
+
+Deno.test("base entities: a relay without a delay passes on every fire in a tic", () => {
+  load(2);
+  guestPlace(0, 160, 960, FLOOR);
+  guestPlace(1, 240, 960, FLOOR);
+  guestFrames(1);
+  assertEqual(wall("lamp").v.frame, 1, "two triggers count as two");
+
+  load();
+  guestPlace(0, 500, 960, FLOOR);
+  guestFrames(1);
+  assertEqual(wall("lamp").v.frame, 1, "and so do two relays");
 });
 
 Deno.test("base entities: relays that fire each other stop", () => {

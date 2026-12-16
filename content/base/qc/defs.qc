@@ -228,7 +228,7 @@ void(entity e) setspawnparms = #78;
 .float quiet_until; // a door's message waits until this time
 
 float tic; // the time this tic began
-.float fired_tic; // a relay last fired in this tic
+.float fired_tic; // a relay with a delay last fired in this tic
 
 entity activator; // the player who set off what is being fired
 

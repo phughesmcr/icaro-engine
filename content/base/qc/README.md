@@ -69,9 +69,10 @@ differs from id's QuakeC:
 - A group of doors fires once for each event, so a toggled pair that shares a
   `targetname` opens instead of opening and shutting.
 - A trigger rests before it fires its targets, so two that fire each other stop.
-- A `trigger_relay` fires once a tic at most, so relays that fire each other stop,
-  or go on at a steady rate if they have a `delay`. Two things that fire one relay
-  in the same tic therefore count as one.
+  So do two relays.
+- A `trigger_relay` with a `delay` fires once a tic at most, so such relays that
+  fire each other go on at a steady rate. Two things that fire one in the same tic
+  therefore count as one. A relay without a `delay` passes on every fire.
 - A player at a teleporter's destination is moved to a spawn point, as above.
 
 ## Changing the QuakeC

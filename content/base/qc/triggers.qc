@@ -177,16 +177,29 @@ void() trigger_once =
 
 /*
 trigger_relay: fires its targets when it is fired. Its own "delay", "message"
-and "killtarget" are why a map has one. It fires once a tic at most: of relays
-that fire each other, each would otherwise fire all of them again, and with a
-delay their number would double every time.
+and "killtarget" are why a map has one.
+
+With a delay it fires once a tic at most: of such relays that fire each other,
+each would otherwise fire all of them again, and their number would double every
+time. Without one it passes on every fire, which a trigger_counter may count.
 */
 void() relay_use =
 {
-	if (self.fired_tic == tic)
+	if (self.delay > 0)
+	{
+		if (self.fired_tic == tic)
+			return;
+		self.fired_tic = tic;
+		FireTargets();
 		return;
-	self.fired_tic = tic;
+	}
+
+	// relays that fire each other stop here
+	if (self.state)
+		return;
+	self.state = TRUE;
 	FireTargets();
+	self.state = FALSE;
 };
 
 void() trigger_relay =
