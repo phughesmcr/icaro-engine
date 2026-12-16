@@ -284,9 +284,13 @@ stateTest(
         { length: 16 },
         () => ({ name: "#", frags: 0, colors: 0 }),
       );
-      scrDrawSbar(); // on scr_sbarscale's canvas
-      assertEqual(rows.size, 16, "rows");
-      assert(Math.max(...rows) + 8 <= height, "the last row is on screen");
+      // scrDrawSbar draws on scr_sbarscale's canvas
+      for (const draw of [scrDrawSbar, sbar.sbarIntermissionOverlay]) {
+        rows.clear();
+        draw();
+        assertEqual(rows.size, 16, draw.name + ": rows");
+        assert(Math.max(...rows) + 8 <= height, draw.name + ": on screen");
+      }
     } finally {
       TC_BindClient({
         drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
