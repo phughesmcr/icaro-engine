@@ -29,10 +29,9 @@ const pp = await import("../../src/render/post_process.ts");
 const { rBBoxColor, rShowTrisMode } = await import(
   "../../src/render/frontend/debug_view.ts"
 );
-const { rGammaCorrect, rPostprocessOwnsBlend, rPostprocessWanted } =
-  await import(
-    "../../src/render/gamma.ts"
-  );
+const { rGammaCorrect, rPostprocessOwnsBlend } = await import(
+  "../../src/render/gamma.ts"
+);
 await import("../../src/client/view/view.ts");
 const { gl_polyblend } = await import("../../src/render/definitions.ts");
 const { mod_alias, mod_brush, mod_sprite } = await import(
@@ -266,7 +265,7 @@ Deno.test("r_showtris and r_showbboxes: Ironwail's modes and colours", () => {
   assertEqual(rBBoxColor(-1, mod_brush, 50), 0x7fffffff, "negative: white");
 });
 
-Deno.test("a render scale below 1 draws the view into a smaller target, sampled with Nearest", () => {
+Deno.test("a view drawn below the canvas's size is sampled with Nearest", () => {
   const oldGamma = clFrame.v_gamma;
   const oldContrast = clFrame.v_contrast;
   const oldSoftemu = softemu.r_softemu.value;
@@ -276,10 +275,6 @@ Deno.test("a render scale below 1 draws the view into a smaller target, sampled 
     clFrame.v_contrast = 1;
     softemu.r_softemu.value = 0;
     vid.vidSetTestRenderer(r, 1);
-    assertEqual(rPostprocessWanted(), false, "full scale, nothing to run");
-    vid.vidSetTestRenderer(r, 0.5);
-    assertEqual(rPostprocessWanted(), true, "scaled: the stretch is a pass");
-
     pp.rPostprocessBeginView(r, true, 32, 24, true);
     const scaled = pp.rPostprocessSource();
     assertEqual(scaled.magFilter, 1003, "NearestFilter");
@@ -333,7 +328,7 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     gl_polyblend.value = 1;
     pp.rPostprocessBeginView(r, true, 64, 48);
     pp.rPostprocessEndView(r);
-    rGammaCorrect();
+    rGammaCorrect(0);
     // the lookup table is drawn into its target first, then the view
     assertEqual(renders.length, 2, "table then pass");
     assertEqual(renders[0].target !== null, true, "table into a target");
@@ -352,7 +347,7 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     softemu.r_softemu.value = 1;
     pp.rPostprocessBeginView(r, true, 64, 48);
     pp.rPostprocessEndView(r);
-    rGammaCorrect();
+    rGammaCorrect(0);
     assertEqual(renders.length, 3, "no rebuild");
     assertEqual(renders[2].palettize, 1, "dithered variant");
     assertEqual(u.uDither.value, softemu.SOFTEMU_NOISESCALE, "dither amount");

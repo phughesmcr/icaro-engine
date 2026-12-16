@@ -283,7 +283,7 @@ export interface Renderer {
   beginFrame(maxfps: number, timedemo: boolean, now: number): void;
   /** vRenderView: rPushDlights, then the view's passes. */
   renderView(frame: RenderFrame): void;
-  /** scrUpdateScreen tail: rWarpScreen then rGammaCorrect. */
+  /** scrUpdateScreen tail: rGammaCorrect, for the last view. */
   endFrame(frame: RenderFrame): void;
   /**
    * scrUpdateScreen tail: draws the frame's 2D command list (draw2d.ts) over

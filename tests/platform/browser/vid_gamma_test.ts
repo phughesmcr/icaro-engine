@@ -16,15 +16,14 @@ const { vidSetTestRenderer } = await import(
 );
 const {
   rContrastValue,
-  rGammaActive,
   rGammaBeginView,
   rGammaCorrect,
   rGammaValue,
-  rPostprocessWanted,
 } = await import("../../../src/render/gamma.ts");
 const {
   rPostprocessBeginView,
   rPostprocessContextRestored,
+  rPostprocessEndFrame,
   rPostprocessEndView,
   rPostprocessPending,
   rPostprocessSource,
@@ -67,7 +66,7 @@ Deno.test("Check_Gamma_Palette matches the C formula at vid_gamma 0.7 and 1", ()
   }
 });
 
-Deno.test("gamma pass: QuakeSpasm's uniforms and when it runs", () => {
+Deno.test("gamma pass: QuakeSpasm's uniforms", () => {
   // GLSLGamma_GammaCorrect passes vidGamma as is
   assertEqual(rGammaValue(1), 1, "default");
   assertEqual(rGammaValue(0.6), 0.6, "gamma 0.6");
@@ -80,11 +79,6 @@ Deno.test("gamma pass: QuakeSpasm's uniforms and when it runs", () => {
   assertEqual(rContrastValue(1.5), 1.5, "contrast 1.5");
   assertEqual(rContrastValue(3), 2, "contrast capped at 2");
   assertEqual(rContrastValue(NaN), 1, "NaN contrast");
-  // "if (vidGamma.value == 1 && vid_contrast.value == 1) return;"
-  assertEqual(rGammaActive(1, 1), false, "off at the defaults");
-  assertEqual(rGammaActive(0.7, 1), true, "gamma alone");
-  assertEqual(rGammaActive(1, 1.4), true, "contrast alone");
-  assertEqual(rGammaActive(1, 0.5), false, "clamped contrast is 1");
 });
 
 Deno.test("Check_Gamma defaults to 0.7, honours -gamma, and corrects each palette once", () => {
@@ -106,7 +100,6 @@ Deno.test("Check_Gamma defaults to 0.7, honours -gamma, and corrects each palett
 function gammaRenderer() {
   return {
     autoClear: true,
-    outputColorSpace: "srgb",
     target: null,
     renders: [],
     getRenderTarget() {
@@ -126,9 +119,9 @@ function gammaRenderer() {
         texture: u.gammaTexNode.value,
         gamma: u.uGammaValue.value,
         contrast: u.uContrastValue.value,
+        time: u.uWarpTime.value,
         blend: u.uBlendColor.value.toArray(),
-        over: mesh.material.userData.over,
-        colorSpace: this.outputColorSpace,
+        kind: mesh.material.userData.kind,
         camera,
       });
     },
@@ -137,7 +130,7 @@ function gammaRenderer() {
 
 /** What the view pass does around the view: bind the target, then unbind. */
 function renderView(r, width, height) {
-  rPostprocessBeginView(r, rPostprocessWanted(), width, height);
+  rPostprocessBeginView(r, true, width, height);
   rPostprocessEndView(r);
 }
 
@@ -150,20 +143,9 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     vidSetTestRenderer(r, 1);
     r_waterwarp.value = 0;
 
-    // QuakeSpasm skips the pass at gamma 1 and contrast 1
-    clFrame.v_gamma = 1;
-    clFrame.v_contrast = 1;
-    TR_FillView();
-    assertEqual(rPostprocessWanted(), false, "not wanted at the defaults");
-    renderView(r, 150, 85);
-    assertEqual(rPostprocessPending(), false, "nothing pending");
-    rGammaCorrect();
-    assertEqual(r.renders.length, 0, "off at the defaults");
-
     clFrame.v_gamma = 0.7;
     clFrame.v_contrast = 3;
     TR_FillView();
-    assertEqual(rPostprocessWanted(), true, "wanted");
     rPostprocessBeginView(r, true, 150, 85);
     const view = r.target;
     assertEqual(view !== null, true, "the view draws into a target");
@@ -173,7 +155,7 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     assertEqual(r.target, null, "unbound after the view");
     assertEqual(rPostprocessSource(), view.texture, "the view is the source");
 
-    rGammaCorrect();
+    rGammaCorrect(0);
     assertEqual(r.renders.length, 1, "one draw");
     const draw = r.renders[0];
     assertEqual(draw.target, null, "onto the canvas");
@@ -185,29 +167,42 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     assertEqual(rPostprocessPending(), false, "presented");
 
     // no new 3D view: nothing to correct
-    rGammaCorrect();
+    rGammaCorrect(0);
     assertEqual(r.renders.length, 1, "once per view");
 
     // same size: the target is kept
     renderView(r, 150, 85);
-    rGammaCorrect();
+    rGammaCorrect(0);
     assertEqual(r.renders[1].texture, view.texture, "target reused");
 
-    // a new size makes a new one
+    // a second view of another size has its own, and both are kept while
+    // frames go on drawing both
     renderView(r, 160, 90);
-    rGammaCorrect();
+    rGammaCorrect(0);
     const resized = r.renders[2].texture;
     assertEqual(resized !== view.texture, true, "resized target");
     assertEqual(resized.image.width, 160, "resized width");
+    const freed = [];
+    view.addEventListener("dispose", () => freed.push("first"));
+    rPostprocessEndFrame();
+    assertEqual(freed.length, 0, "both drawn this frame");
+
+    // a frame that leaves one out frees it
+    renderView(r, 160, 90);
+    rGammaCorrect(0);
+    assertEqual(r.renders[3].texture, resized, "kept for the next frame");
+    rPostprocessEndFrame();
+    assertEqual(freed.join(), "first", "the size no view has now");
+    r.renders.pop();
 
     // a context restore drops it, and the next view makes a new one
     renderView(r, 160, 90);
     rPostprocessContextRestored();
     assertEqual(rPostprocessPending(), false, "restore drops the view");
-    rGammaCorrect();
+    rGammaCorrect(0);
     assertEqual(r.renders.length, 3, "nothing to draw after a restore");
     renderView(r, 160, 90);
-    rGammaCorrect();
+    rGammaCorrect(0);
     assertEqual(r.renders[3].texture !== resized, true, "new target");
   } finally {
     vidSetTestRenderer(null, 1);
@@ -219,42 +214,38 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
   }
 });
 
-Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
-  const oldGamma = clFrame.v_gamma;
-  const oldContrast = clFrame.v_contrast;
-  const oldWarp = r_waterwarp.value;
+Deno.test("gamma pass: warps the view in a liquid with r_waterwarp 1, with gamma and the blend", () => {
+  const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
   const oldLiquid = threeTables.view.inLiquid;
   const r = gammaRenderer();
+  const kind = (inLiquid, waterwarp) => {
+    r_waterwarp.value = waterwarp;
+    threeTables.view.inLiquid = inLiquid;
+    rGammaBeginView(threeTables.view);
+    renderView(r, 64, 48);
+    // the next view's record is filled before this one is presented
+    threeTables.view.inLiquid = !inLiquid;
+    rGammaCorrect(7);
+    return r.renders.at(-1).kind;
+  };
   try {
     vidSetTestRenderer(r, 1);
-    clFrame.v_gamma = 1;
+    clFrame.v_gamma = 0.8;
     clFrame.v_contrast = 1;
     TR_FillView();
-    r_waterwarp.value = 1;
-    // the warp needs the view off-screen only while the eye is in a liquid
-    // (Ironwail's water_warp), so r_waterwarp 1 by default costs nothing in air
-    threeTables.view.inLiquid = false;
-    rGammaBeginView(threeTables.view);
-    assertEqual(rPostprocessWanted(), false, "not wanted in air");
-    threeTables.view.inLiquid = true;
-    rGammaBeginView(threeTables.view);
-    assertEqual(rPostprocessWanted(), true, "wanted for the warp");
-    renderView(r, 64, 48);
-    rGammaCorrect();
-    assertEqual(r.renders.length, 1, "drawn to the canvas");
-    assertEqual(r.renders[0].gamma, 1, "gamma 1");
-    assertEqual(r.renders[0].contrast, 1, "contrast 1");
-
+    assertEqual(kind(false, 1), "view", "in air");
+    assertEqual(kind(true, 1), "warp", "in a liquid");
+    assertEqual(r.renders[1].gamma, 0.8, "one pass does both");
+    assertEqual(r.renders[1].time, 7, "at the view's time");
+    assertEqual(kind(true, 0), "view", "r_waterwarp 0");
     // r_waterwarp 2 wobbles the FOV instead (scene_passes.ts rSetupFrame)
-    r_waterwarp.value = 2;
-    assertEqual(rPostprocessWanted(), false, "not for r_waterwarp 2");
+    assertEqual(kind(true, 2), "view", "r_waterwarp 2");
+    assertEqual(r.renders.length, 4, "a draw for each view");
   } finally {
     vidSetTestRenderer(null, 1);
     rPostprocessContextRestored();
-    clFrame.v_gamma = oldGamma;
-    clFrame.v_contrast = oldContrast;
+    [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value] = old;
     TR_FillView();
-    r_waterwarp.value = oldWarp;
     threeTables.view.inLiquid = oldLiquid;
   }
 });
@@ -268,7 +259,7 @@ Deno.test("gamma pass: an empty view draws nothing", () => {
     TR_FillView();
     renderView(r, 0, 48);
     assertEqual(r.target, null, "no target bound");
-    rGammaCorrect();
+    rGammaCorrect(0);
     assertEqual(r.renders.length, 0, "nothing drawn");
   } finally {
     vidSetTestRenderer(null, 1);
@@ -277,8 +268,7 @@ Deno.test("gamma pass: an empty view draws nothing", () => {
   }
 });
 
-Deno.test("a view without the world is blended over the canvas, with no blend or warp of its own", async () => {
-  const { rWarpWanted } = await import("../../../src/render/screen_warp.ts");
+Deno.test("a view without the world is blended over the canvas, with no blend or warp of its own", () => {
   const view = threeTables.view;
   const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
   const oldPolyblend = gl_polyblend.value;
@@ -296,25 +286,19 @@ Deno.test("a view without the world is blended over the canvas, with no blend or
     view.inLiquid = true;
     view.vBlend.set([1, 0.5, 0, 0.2]);
     rGammaBeginView(view);
-    assertEqual(rPostprocessWanted(), true, "off-screen at gamma 1 too");
-    assertEqual(rWarpWanted(), false, "no water warp");
     renderView(r, 64, 48);
     view.drawworld = true; // the next view's record
-    rGammaCorrect();
+    rGammaCorrect(0);
     assertEqual(r.renders.length, 1, "drawn to the canvas");
-    assertEqual(r.renders[0].over, true, "over what it holds");
-    assertEqual(r.renders[0].colorSpace, "srgb-linear", "not by three's copy");
+    assertEqual(r.renders[0].kind, "over", "over what it holds, not warped");
     assertEqual(r.renders[0].blend[3], 0, "no view blend");
-    assertEqual(r.outputColorSpace, "srgb", "put back");
 
     view.inLiquid = false;
     view.vBlend.fill(0);
-    clFrame.v_gamma = 0.8;
     TR_FillView();
     renderView(r, 64, 48);
-    rGammaCorrect();
-    assertEqual(r.renders[1].over, false, "a view with the world covers it");
-    assertEqual(r.renders[1].colorSpace, "srgb", "through three's output");
+    rGammaCorrect(0);
+    assertEqual(r.renders[1].kind, "view", "a view with the world covers it");
   } finally {
     vidSetTestRenderer(null, 1);
     rPostprocessContextRestored();
@@ -342,23 +326,19 @@ Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
     clFrame.vBlend.set([1, 0, 0, 0.5]);
     TR_FillView();
 
-    // the quad draws it (rPolyBlend), so the view stays on the canvas
+    // the quad has drawn it into the view (rPolyBlend)
     gl_polyblend.value = 1;
-    assertEqual(rPostprocessWanted(), false, "gl_polyblend 1: no pass");
+    renderView(r, 64, 48);
+    rGammaCorrect(0);
+    assertEqual(r.renders.pop().blend[3], 0, "gl_polyblend 1: not again");
 
     gl_polyblend.value = 0;
-    assertEqual(rPostprocessWanted(), true, "gl_polyblend 0: the pass");
     renderView(r, 64, 48);
     // the next view's record is filled before this one is presented
     threeTables.view.vBlend.set([0, 1, 0, 0]);
-    rGammaCorrect();
+    rGammaCorrect(0);
     assertEqual(r.renders.length, 1, "drawn to the canvas");
     assertEqual(r.renders[0].blend.join(), "1,0,0,0.5", "the blend");
-
-    // nothing to blend, nothing to draw off-screen
-    clFrame.vBlend.set([1, 0, 0, 0]);
-    TR_FillView();
-    assertEqual(rPostprocessWanted(), false, "no blend");
   } finally {
     vidSetTestRenderer(null, 1);
     rPostprocessContextRestored();
@@ -390,14 +370,9 @@ Deno.test("r_softemu applies the view blend in the palette pass whatever gl_poly
     // Ironwail blends only with gl_polyblend 1; Icaro's pass also does for 0
     for (const polyblend of [1, 0]) {
       gl_polyblend.value = polyblend;
-      assertEqual(
-        rPostprocessWanted(),
-        true,
-        `gl_polyblend ${polyblend}: pass`,
-      );
       renderView(r, 64, 48);
       const before = r.renders.length;
-      rGammaCorrect();
+      rGammaCorrect(0);
       assertEqual(
         r.renders.length,
         before + 1,

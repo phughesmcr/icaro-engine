@@ -38,6 +38,7 @@ Deno.test("the warm-up compiles the loaded map's, in the view record's fog", asy
   const compiled: THREE.Scene[] = [];
   const scene = rState.scene = new THREE.Scene();
   vidState.renderer = {
+    setOutputRenderTarget: () => {},
     compileAsync: (s: THREE.Scene) => (compiled.push(s), Promise.resolve()),
   } as unknown as typeof vidState.renderer;
   try {
@@ -53,7 +54,7 @@ Deno.test("the warm-up compiles the loaded map's, in the view record's fog", asy
     assertEquals([compiled[0] === scene, ended], [true, 0], "still compiling");
     assertEquals((scene.fog as THREE.FogExp2).density, 0.5);
     await new Promise<void>((resolve) => backendScene.whenWarm(resolve));
-    assertEquals(compiled.length, 2, "the scene, then the stand-ins");
+    assertEquals(compiled.length, 3, "the scene, stand-ins and gamma pass");
   } finally {
     backendScene.cancelWarmup();
     backendScene.resources.clearWorld();

@@ -91,6 +91,7 @@ function fakeRenderer() {
     },
     setSession(session) {
       xr.sessions.push(session);
+      xr.setupOutput = output(renderer);
       listeners.sessionstart();
       return Promise.resolve();
     },
@@ -98,7 +99,13 @@ function fakeRenderer() {
       listeners.sessionend();
     },
   };
-  return { xr: xr };
+  const renderer = { xr };
+  return renderer;
+}
+
+// How the renderer writes to the canvas, or to the headset in a session
+function output(renderer) {
+  return `${renderer.outputColorSpace} depth:${renderer.depth}`;
 }
 
 function fakeSession() {
@@ -228,6 +235,12 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     renderer.xr.endSession();
     await flush();
     assert(webxr.isXRActive() === false, "XR inactive after sessionend");
+    assertEqual(
+      renderer.xr.setupOutput,
+      "srgb depth:true",
+      "what three makes the headset's buffers from",
+    );
+    assertEqual(output(renderer), "srgb-linear depth:false", "the canvas's");
     assert(button.style.display === "", "button shown again after sessionend");
     assert(offers.length === 2, "offerSession called again after sessionend");
     assert(doc.appended.length === 1, "button is not duplicated");
@@ -307,6 +320,7 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     );
     assert(offers.length === 6, "offered again after the failure");
     assert(webxr.isXRActive() === false, "XR inactive after the failure");
+    assertEqual(output(renderer), "srgb-linear depth:false", "the canvas's");
     button.click();
     await flush();
     assert(

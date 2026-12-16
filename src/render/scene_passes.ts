@@ -29,16 +29,15 @@ import {
   rGammaBeginView,
   rGammaCorrect,
   rPostprocessOwnsBlend,
-  rPostprocessWanted,
 } from "./gamma.ts";
 import {
   rPostprocessBeginView,
+  rPostprocessEndFrame,
   rPostprocessEndView,
   rPostprocessPending,
 } from "./post_process.ts";
 import { r_softemu, r_softemu_metric } from "./software_emulation.ts";
 import { rDrawDebugLines, rShowTris } from "./debug_view.ts";
-import { rWarpScreen } from "./screen_warp.ts";
 import { vidDynResFrame, vidDynResInit } from "./dynamic_resolution.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { angleVectors, scaleFov } from "../sim/mathlib.ts";
@@ -339,60 +338,81 @@ function rDrawsWorld(): boolean {
   return threeScene.tables.view.drawworld;
 }
 
+// The colour the canvas is cleared with at the start of a frame: the last
+// view's clear colour, as display values, which the canvas takes
+const _canvasClear = new THREE.Color(0x000000);
+// The bound view target is still to be cleared, by the first render into it
+let _clearTarget = false;
+
 /**
- * @param over the view goes over one drawn this frame (a CSQC program's later
- * `renderscene`, or one after 2D it drew first): the canvas keeps its colour
- * and only depth is cleared, as Quakespasm-Spiked's, which clears colour once
- * a frame
+ * Clears what the view draws into. A view's own target (post_process.ts) is
+ * cleared by the view's first render (rRenderToView), a pass fewer than a
+ * clear of its own.
+ *
+ * The target holds an earlier frame's pixels, so it is cleared even with
+ * gl_clear 0: to black, the colour the canvas starts a frame with then. A view
+ * without the world (a CSQC view with VF_DRAWWORLD 0) starts transparent, and
+ * rGammaCorrect blends it over the canvas.
+ * @param over WebXR only, where the views share one target: the view goes over
+ * one drawn this frame (a CSQC program's later `renderscene`), so only depth is
+ * cleared, as Quakespasm-Spiked's, which clears colour once a frame
  * @param toTarget the view is into a CSQC render target (rBeginViewPasses)
  * @see WinQuake/gl_rmain.c R_Clear
  */
 export function rClear(over = false, toTarget = false): void {
-  if (!vidState.renderer) return;
+  const r = vidState.renderer;
+  if (!r) return;
 
   if (toTarget) {
     // A CSQC render target: transparent for the first view drawn into it this
     // frame (a view without the world, like a later one, draws over what is
     // there), and depth cleared for every one, as FTEQW's R_Clear with a
     // target bound. A screen's colour clear is set again by its own rClear.
-    vidState.renderer.setClearColor(0x000000, 0);
-    vidState.renderer.clear(rTargetFirstView(), true, false);
-    vidState.renderer.setClearColor(0x000000, 1);
+    r.setClearColor(0x000000, 0);
+    r.clear(rTargetFirstView(), true, false);
+    r.setClearColor(0x000000, 1);
+    return;
+  }
+
+  // QuakeSpasm R_SetClearColor_f: (int)r_clearcolor & 0xFF indexes the palette
+  const rgba = gl_clear.value ?
+    d8to24table[(r_clearcolor.value | 0) & 0xff] :
+    0;
+  const rgb = ((rgba & 0xff) << 16) | (rgba & 0xff00) | ((rgba >>> 16) & 0xff);
+
+  if (rPostprocessPending()) {
+    _clearTarget = true;
+    if (rDrawsWorld()) {
+      r.setClearColor(rgb, 1);
+      _canvasClear.setHex(rgb, THREE.LinearSRGBColorSpace);
+    } else {
+      r.setClearColor(0x000000, 0);
+    }
     return;
   }
 
   // In Three.js, clearing is handled by renderer.clear()
   // We configure the clear behavior based on cvars
-
-  // Quakespasm-Spiked: a view without the world keeps what is behind it.
-  // The off-screen target (post_process.ts) is reused from frame to frame
-  // and holds the last frame's pixels, so a view that draws the world into it
-  // clears colour, whatever gl_clear says: a pixel the world doesn't cover (out
-  // of the map, past gl_farclip) would otherwise show an earlier frame. A view
-  // without the world (a CSQC view with VF_DRAWWORLD 0) starts clear there,
-  // and rGammaCorrect blends it over the canvas.
-  if (rPostprocessPending() && rDrawsWorld() === false) {
-    vidState.renderer.setClearColor(0x000000, 0);
-    vidState.renderer.clear(true, true, false);
-    vidState.renderer.setClearColor(0x000000, 1);
-  } else if (
-    ((gl_clear.value && over === false) || rPostprocessPending()) &&
-    rDrawsWorld()
-  ) {
-    // QuakeSpasm R_SetClearColor_f: (int)r_clearcolor & 0xFF indexes the palette
-    const rgba = d8to24table[(r_clearcolor.value | 0) & 0xff];
-    vidState.renderer.setClearColor(
-      ((rgba & 0xff) << 16) | (rgba & 0xff00) | ((rgba >>> 16) & 0xff),
-      1,
-    );
-    vidState.renderer.clear(true, true, false);
+  if (gl_clear.value && over === false && rDrawsWorld()) {
+    r.setClearColor(rgb, 1);
+    r.clear(true, true, false);
   } else {
-    // three.js ends a clear by copying its whole frame buffer to the canvas,
-    // in the viewport. The 2D drawn since the last view isn't in it, so the
-    // copy must stay in this view's rectangle, which the view draws over.
-    if (over) rSetViewport();
-    vidState.renderer.clear(false, true, false); // depth only
+    r.clear(false, true, false); // depth only
   }
+}
+
+/** Renders into what the view draws into, cleared first if rClear left it to. */
+function rRenderToView(scene: THREE.Scene, camera: THREE.Camera): void {
+  const r = vidState.renderer!; // the callers check it
+  if (_clearTarget === false) {
+    r.render(scene, camera);
+    return;
+  }
+  _clearTarget = false;
+  r.autoClear = true;
+  r.render(scene, camera);
+  r.autoClear = false; // as video.ts sets it
+  r.setClearColor(_canvasClear, 1);
 }
 
 // rDrawEntitiesOnList
@@ -1009,7 +1029,7 @@ function rDrawSkyRoomPass(): void {
   if (renderer !== null) {
     // rRenderScene made both
     rState.scene!.background = null;
-    renderer.render(rState.scene!, rState.camera!);
+    rRenderToView(rState.scene!, rState.camera!);
     renderer.clear(false, true, false); // depth only: the view goes over it
   }
   // the room's water and sky meshes stay out of the view
@@ -1030,15 +1050,14 @@ function rDrawSkyRoomPass(): void {
  * had it.
  */
 function rPresentView(): void {
-  const view = threeScene.tables.view;
-  rWarpScreen(view.time);
-  rGammaCorrect();
+  rGammaCorrect(threeScene.tables.view.time);
 }
 
 /** Scene.present: the last view, then the end of the frame's work. */
 export function rEndFrame(): void {
   rTargetNextFrame();
   rPresentView();
+  rPostprocessEndFrame();
   rGPUTimeEndFrame();
 }
 
@@ -1105,7 +1124,7 @@ function rBeginViewPasses(): boolean {
     rPostprocessBeginView(vidState.renderer, false, 0, 0);
     vidState.renderer!.setRenderTarget(rTargetFor(targetPage!));
     rTargetBind(targetPage);
-  } else if (vidState.renderer !== null && rPostprocessWanted()) {
+  } else if (vidState.renderer !== null && isXRActive() === false) {
     rViewBufferSize();
     rPostprocessBeginView(
       vidState.renderer,
@@ -1157,15 +1176,14 @@ function rDrawViewPass(): void {
 
   // Present the frame via Three.js
   if (vidState.renderer && rState.scene && rState.camera) {
-    // GL_BeginRendering and rClear have already cleared the canvas, so
-    // the scene has no background, which would make render() clear it a
-    // third time. In XR those clears don't reach the headset's eye
+    // rClear has the clear, so the scene has no background, which would make
+    // render() clear again. In XR rClear doesn't reach the headset's eye
     // buffers, so the background does that.
     rState.scene.background = isXRActive() ? _xrBackground : null;
     if (skyMask !== null) {
-      vidState.renderer.render(skyMask, rState.camera);
+      rRenderToView(skyMask, rState.camera);
     }
-    vidState.renderer.render(rState.scene, rState.camera);
+    rRenderToView(rState.scene, rState.camera);
 
     // johnfitz debug views (Ironwail R_RenderScene); not drawn in WebXR
     if (isXRActive() === false) {
