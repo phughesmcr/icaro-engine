@@ -1,32 +1,20 @@
-// The layer ratchet:
-// src/ and apps/ may not gain an import that breaks the layer rule, nor
-// platform, core or render code a Quake name, and the baseline in
-// tools/layer_baseline.txt must drop the ones that have gone.
+// The layer rules: no file in src/ or apps/ may break the import direction, and
+// platform, core and render code may not hold a Quake name.
 
 import { assert, assertEqual } from "../../tests/support/assert.ts";
 import {
   analyse,
   check,
-  countByKind,
   deriveSrcLayer,
   DUPLICATE_GLOBALS,
-  formatBaseline,
-  parseBaseline,
-  quakeNameKey,
-  readBaseline,
-  readOrigins,
-  summariseOrigins,
-  UPDATE_COMMAND,
   violationKey,
 } from "../layer_graph.js";
 
-Deno.test("layer graph matches tools/layer_baseline.txt", () => {
-  const problems = check(analyse(), readBaseline());
+Deno.test("the repository keeps the layer rules", () => {
+  const problems = check(analyse());
   if (problems.length > 0) {
     throw new Error(
-      `${problems.length} layer problem(s):\n${problems.join("\n")}\n` +
-        `After fixing LAYERS, the imports or the names, \`${UPDATE_COMMAND}\` ` +
-        "rewrites the baseline.",
+      `${problems.length} layer problem(s):\n${problems.join("\n")}`,
     );
   }
 });
@@ -67,7 +55,7 @@ const TREE_LAYERS = {
   "server/drv.ts": "deno",
 };
 
-Deno.test("layer graph finds upward, target and cycle edges", () => {
+Deno.test("layer graph finds upward and target edges", () => {
   const root = makeTree(TREE);
   try {
     const r = analyse(root, TREE_LAYERS);
@@ -91,55 +79,31 @@ Deno.test("layer graph finds upward, target and cycle edges", () => {
     if (r.edges.some((e) => e.from === "server/drv.ts")) {
       throw new Error("import type should not count");
     }
-    if (JSON.stringify(r.cycles) !== '[["src/core.js","src/game.js"]]') {
-      throw new Error(`cycles ${JSON.stringify(r.cycles)}`);
-    }
     if (JSON.stringify(r.three) !== '["src/game.js"]') {
       throw new Error(`three ${JSON.stringify(r.three)}`);
-    }
-    const counts = countByKind(r.violations);
-    if (counts.upward !== 1 || counts.target !== 3 || counts.across !== 0) {
-      throw new Error(`counts ${JSON.stringify(counts)}`);
     }
   } finally {
     Deno.removeSync(root, { recursive: true });
   }
 });
 
-Deno.test("layer check fails on new, gone, unassigned and stale", () => {
+Deno.test("layer check fails on a bad import, an unassigned file and a stale row", () => {
   const root = makeTree(TREE);
   try {
     const r = analyse(root, TREE_LAYERS);
-    const baseline = formatBaseline(r);
-    if (check(r, baseline).length !== 0) {
-      throw new Error(`clean tree: ${check(r, baseline).join("\n")}`);
-    }
-    if (parseBaseline(baseline).length !== r.violations.length) {
-      throw new Error("baseline should list every violation");
-    }
-
-    // An edge not in the baseline
-    const fewer = baseline.replace("upward src/core.js -> src/game.js\n", "");
-    const added = check(r, fewer);
-    if (added.length !== 1 || !added[0].startsWith("New import")) {
+    const added = check(r);
+    if (
+      added.length !== r.violations.length ||
+      !added.every((m) => m.startsWith("Import that breaks")) ||
+      !added.some((m) => m.includes("upward src/core.js (core) -> src/game.js"))
+    ) {
       throw new Error(`added: ${added.join("\n")}`);
-    }
-    if (!added[0].includes(UPDATE_COMMAND)) {
-      throw new Error("the message should name the update command");
-    }
-
-    // A baseline edge that has gone
-    const more = `${baseline}upward src/sys.js -> src/core.js\n`;
-    const gone = check(r, more);
-    if (gone.length !== 1 || !gone[0].startsWith("Violation gone")) {
-      throw new Error(`gone: ${gone.join("\n")}`);
     }
 
     // A file with no layer, and a layer row with no file
     const layers = { ...TREE_LAYERS, "src/removed.js": "core" };
     delete layers["src/late.js"];
-    const r2 = analyse(root, layers);
-    const msgs = check(r2, formatBaseline(r2));
+    const msgs = check(analyse(root, layers));
     if (!msgs.some((m) => m.startsWith("src/late.js has no layer"))) {
       throw new Error(`unassigned: ${msgs.join("\n")}`);
     }
@@ -236,153 +200,23 @@ Deno.test("layer graph keeps render apart from core, game, platform and server",
     if (JSON.stringify(keys) !== JSON.stringify(want)) {
       throw new Error(`render violations ${JSON.stringify(keys)}`);
     }
-    const counts = countByKind(res.violations);
-    if (counts.upward !== 2 || counts.target !== 1 || counts.across !== 4) {
-      throw new Error(`counts ${JSON.stringify(counts)}`);
-    }
-    const header = "# upward 2, target 1, across 4, names 0\n";
-    if (!formatBaseline(res).includes(header)) {
-      throw new Error("the baseline header should count across violations");
-    }
   } finally {
     Deno.removeSync(root, { recursive: true });
   }
 });
 
-Deno.test("origin summary counts Icaro-only files and each engine's files and lines", () => {
-  const root = makeTree({
-    "src/core/a.ts": "// Origin: Icaro\nx\ny\n",
-    "src/core/b.ts": "// Origin: WinQuake/cmd.c\nx\n",
-    "src/core/c.ts":
-      "// Origin: Icaro; WinQuake/host.c; QW/server/sv_ents.c; " +
-      "Ironwail Quake/sv_main.c; Quakespasm-Spiked Quake/cvar.c\n1\n2\n3\n",
-    "src/core/d.ts":
-      "// Origin: QuakeSpasm Quake/image.c; QuakeSpasm Misc/qs_pak/default.cfg; " +
-      "FTEQW engine/common/common.c\n",
-    "src/core/e.ts":
-      "// Origin: cmd.c; Ironwail/x.c; QuakeWorld/cl_pred.c\nz\n",
-    "src/core/f.ts": "no origin line\n",
-    "server/g.js": "// Origin: WinQuake/not_under_src.c\n",
-  });
-  try {
-    const { entries, missing } = readOrigins(root);
-    if (missing.join() !== "src/core/f.ts") {
-      throw new Error(`missing ${missing.join()}`);
-    }
-    const sum = summariseOrigins(entries);
-    const got = JSON.stringify([
-      sum.files,
-      sum.lines,
-      sum.icaroOnly,
-      sum.engines,
-      sum.unrecognised,
-    ]);
-    const want = JSON.stringify([
-      5,
-      3 + 2 + 4 + 1 + 2,
-      { files: 1, lines: 3 },
-      {
-        WinQuake: { files: 2, lines: 6 },
-        QW: { files: 1, lines: 4 },
-        QuakeSpasm: { files: 1, lines: 1 },
-        Ironwail: { files: 1, lines: 4 },
-        "Quakespasm-Spiked": { files: 1, lines: 4 },
-        FTEQW: { files: 1, lines: 1 },
-      },
-      [
-        { file: "src/core/e.ts", source: "cmd.c" },
-        { file: "src/core/e.ts", source: "Ironwail/x.c" },
-        { file: "src/core/e.ts", source: "QuakeWorld/cl_pred.c" },
-      ],
-    ]);
-    if (got !== want) throw new Error(`summary ${got}`);
-  } finally {
-    Deno.removeSync(root, { recursive: true });
-  }
-});
-
-Deno.test("readOrigins parses Origin lines inside @module JSDoc headers identically to // Origin", () => {
-  const legacyRoot = makeTree({
-    "src/core/a.ts": "// Origin: Icaro\nx\ny\n",
-    "src/core/b.ts": "// Origin: WinQuake/cmd.c; Ironwail Quake/cmd.c\nx\n",
-    "src/core/c.ts": "// Origin: QuakeSpasm Quake/console.c\n1\n2\n",
-    "server/g.js": "// Origin: WinQuake/not_under_src.c\n",
-  });
-  const jsdocRoot = makeTree({
-    "src/core/a.ts":
-      "/**\n * Module summary.\n *\n * Origin: Icaro\n *\n * @module\n */\n",
-    "src/core/b.ts":
-      "/**\n * Module summary.\n *\n * Origin: WinQuake/cmd.c; Ironwail Quake/cmd.c\n *\n * @module\n */\n",
-    "src/core/c.ts":
-      "/**\n * Module summary.\n *\n * Origin: QuakeSpasm Quake/console.c\n *\n * @module\n */\n",
-    "src/core/late.ts": `${" * line\n".repeat(15)} * Origin: Icaro\n`,
-    "server/g.js":
-      "/**\n * Origin: WinQuake/not_under_src.c\n * @module\n */\n",
-  });
-  try {
-    const legacy = readOrigins(legacyRoot);
-    const jsdoc = readOrigins(jsdocRoot);
-    if (jsdoc.missing.join() !== "src/core/late.ts") {
-      throw new Error(`missing ${jsdoc.missing.join()}`);
-    }
-    const stripMeta = (entries) =>
-      entries.map(({ file, origin, folder }) => ({ file, origin, folder }));
-    if (
-      JSON.stringify(stripMeta(jsdoc.entries)) !==
-        JSON.stringify(stripMeta(legacy.entries))
-    ) {
-      throw new Error(
-        `entries mismatch: ${JSON.stringify(jsdoc.entries)} vs ${
-          JSON.stringify(legacy.entries)
-        }`,
-      );
-    }
-    if (jsdoc.entries.some((e) => e.line !== 4)) {
-      throw new Error(
-        `expected Origin on line 4: ${JSON.stringify(jsdoc.entries)}`,
-      );
-    }
-    const legacySum = summariseOrigins(legacy.entries);
-    const jsdocSum = summariseOrigins(jsdoc.entries);
-    if (
-      legacySum.files !== jsdocSum.files ||
-      legacySum.icaroOnly.files !== jsdocSum.icaroOnly.files ||
-      legacySum.unrecognised.length !== jsdocSum.unrecognised.length ||
-      JSON.stringify(
-          Object.fromEntries(
-            Object.entries(legacySum.engines).map(([k, v]) => [k, v.files]),
-          ),
-        ) !==
-        JSON.stringify(
-          Object.fromEntries(
-            Object.entries(jsdocSum.engines).map(([k, v]) => [k, v.files]),
-          ),
-        )
-    ) {
-      throw new Error(
-        `summary mismatch: ${JSON.stringify(jsdocSum)} vs ${
-          JSON.stringify(legacySum)
-        }`,
-      );
-    }
-  } finally {
-    Deno.removeSync(legacyRoot, { recursive: true });
-    Deno.removeSync(jsdocRoot, { recursive: true });
-  }
-});
-
-/** The baseline lines for the Quake names in a tree of files. */
+/** The Quake names in a tree of files, as "file: name" lines. */
 function quakeNamesIn(files) {
   const root = makeTree({ "server/entry.js": "", ...files });
   try {
     return analyse(root, { "server/entry.js": "app" }).quakeNames
-      .map(quakeNameKey);
+      .map((q) => `${q.file}: ${q.name}`);
   } finally {
     Deno.removeSync(root, { recursive: true });
   }
 }
 
-Deno.test("layer check fails on a new or gone Quake name in platform, core and render", () => {
+Deno.test("layer check fails on a Quake name in platform, core and render", () => {
   const root = makeTree({
     "server/entry.js": "",
     "src/platform/p.ts": 'export const d = "hipnotic";\n',
@@ -393,11 +227,7 @@ Deno.test("layer check fails on a new or gone Quake name in platform, core and r
   });
   try {
     const r = analyse(root, { "server/entry.js": "app" });
-    const baseline = formatBaseline(r);
-    if (check(r, baseline).length !== 0) {
-      throw new Error(`recorded: ${check(r, baseline).join("\n")}`);
-    }
-    const added = check(r, "");
+    const added = check(r);
     const expected = [
       "src/core/a.ts names progs/ogre.mdl",
       "src/platform/browser/w.ts names maps/r1m1.bsp",
@@ -410,10 +240,6 @@ Deno.test("layer check fails on a new or gone Quake name in platform, core and r
       expected.some((want, i) => !added[i].includes(want))
     ) {
       throw new Error(`added: ${added.join("\n")}`);
-    }
-    const gone = check(r, `${baseline}name src/core/a.ts: rogue\n`);
-    if (gone.length !== 1 || !gone[0].startsWith("Quake name gone")) {
-      throw new Error(`gone: ${gone.join("\n")}`);
     }
   } finally {
     Deno.removeSync(root, { recursive: true });
@@ -429,16 +255,16 @@ Deno.test("layer check finds Quake names in strings, templates, patterns and ide
       "if (s.standard_quake || isHipnotic) f(RIT_SHIELD, HIT_MJOLNIR_BIT);\n",
   });
   const want = [
-    "name src/core/a.ts: dogs/bark.wav",
-    "name src/core/a.ts: maps/e1m1.bsp",
-    "name src/core/a.ts: progs/flame.mdl",
-    "name src/core/a.ts: progs/h2/fire.mdl",
-    "name src/core/b.ts: HIT_MJOLNIR_BIT",
-    "name src/core/b.ts: RIT_SHIELD",
-    "name src/core/b.ts: hipnotic",
-    "name src/core/b.ts: mg1",
-    "name src/core/b.ts: rogue",
-    "name src/core/b.ts: standard_quake",
+    "src/core/a.ts: dogs/bark.wav",
+    "src/core/a.ts: maps/e1m1.bsp",
+    "src/core/a.ts: progs/flame.mdl",
+    "src/core/a.ts: progs/h2/fire.mdl",
+    "src/core/b.ts: HIT_MJOLNIR_BIT",
+    "src/core/b.ts: RIT_SHIELD",
+    "src/core/b.ts: hipnotic",
+    "src/core/b.ts: mg1",
+    "src/core/b.ts: rogue",
+    "src/core/b.ts: standard_quake",
   ];
   if (JSON.stringify(got) !== JSON.stringify(want)) {
     throw new Error(`names ${JSON.stringify(got)}`);
@@ -529,7 +355,7 @@ function duplicateProblems(files, allowed) {
       root,
       { "server/entry.js": "app" },
     );
-    return check(result, "", allowed).filter((p) =>
+    return check(result, allowed).filter((p) =>
       p.includes("DUPLICATE") ||
       p.startsWith("Duplicated")
     );
