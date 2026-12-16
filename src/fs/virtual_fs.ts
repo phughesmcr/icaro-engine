@@ -1919,7 +1919,8 @@ export class PakFileSystem {
    * those its `pak.lst` names, its `pak0.pak`, `pak1.pak`, ... (trying stored
    * user paks, lower-case, then upper-case names), then every other `*.pak`
    * unless `-nowildpaks`, then the directory's loose files, all under one
-   * `pathId`. A pak with no files is ignored and ends the `pakN` run.
+   * `pathId`. A pak with no files is ignored and ends the `pakN` run, which
+   * for Icaro's base is `pak0.pak` alone.
    * `pak.lst` and other names are seen only where the folder can be listed
    * (disk, stored files, a host with an icaro-files.json). Returns the number
    * of paks; a directory with none is still mounted, as in C (callers check

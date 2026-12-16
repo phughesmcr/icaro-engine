@@ -47,7 +47,10 @@ import {
   comUserPaks,
 } from "../../../src/fs/game_files.ts";
 import { pakDropPrefetched } from "../../../src/platform/pak_prefetch.ts";
-import { serverWorkerStart } from "../../../src/host/server_worker_link.ts";
+import {
+  serverWorkerPrintNotStarted,
+  serverWorkerStart,
+} from "../../../src/host/server_worker_link.ts";
 import type { SWMount } from "../../../src/host/server_worker_protocol.ts";
 import { scrSetA11yHook } from "../../../src/ui/screen/center_print.ts";
 import { scrModalMessage } from "../../../src/ui/screen/modal.ts";
@@ -439,12 +442,7 @@ export async function engineStart(
   perfMark("host-init-start");
   await hostInit(parms, game, clhost);
   if (typeof serverWorker !== "string") serverWorker.afterHostInit();
-  else {
-    conPrintf(
-      "Single player and hosting are unavailable: the server's Worker didn't start (%s)\n",
-      serverWorker,
-    );
-  }
+  else serverWorkerPrintNotStarted(serverWorker);
   // quake.rc ends in startdemos. As with C's +map, a player's ?map= link starts
   // no demo, whose level a slow device would load first
   const roomId = urlParams.get("room");

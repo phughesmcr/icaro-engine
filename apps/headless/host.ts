@@ -475,7 +475,7 @@ export async function headlessInit(
   if (headlessWorker !== null) {
     headlessWorker.afterHostInit();
     // a page doesn't wait, but the callers here count frames
-    const why = await headlessWorker.started;
+    const why = await headlessWorker.started();
     if (why !== null) {
       throw new Error("headless_init: the server Worker didn't start: " + why);
     }

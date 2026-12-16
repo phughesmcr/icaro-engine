@@ -196,33 +196,42 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
   }
 });
 
-Deno.test("a Worker that doesn't start is ended, and no game starts there", async () => {
-  const worker = {
-    terminated: false,
-    postMessage() {},
-    terminate() {
-      this.terminated = true;
-    },
+Deno.test("a Worker that doesn't start is ended, and the page has no local server", async () => {
+  const mounted = {
+    baseURL: "",
+    argv: [],
+    game: "",
+    mounts: [],
+    paks: new Map(),
+    userPaks: new Map(),
   };
-  const server = serverWorkerStart(() => worker);
   const saved = [localServer(), localServerLink()];
-  try {
-    worker.onerror(new Event("error", { cancelable: true }));
-    assertEqual(await server.started, "it failed to load", "why");
-    assert(worker.terminated, "left running");
-    server.install({
-      baseURL: "",
-      argv: [],
-      game: "",
-      mounts: [],
-      paks: new Map(),
-      userPaks: new Map(),
-    });
-    let spawned = null;
-    localServerLink().spawn("map x", "maps/x.bsp", null, (ok) => spawned = ok);
-    assertEqual(spawned, false, "a game there");
-  } finally {
-    server.stop();
-    setLocalServerLink(...saved);
+  for (const installed of [false, true]) {
+    const worker = {
+      terminated: false,
+      postMessage() {},
+      terminate() {
+        this.terminated = true;
+      },
+    };
+    const server = serverWorkerStart(() => worker);
+    try {
+      let spawned = null;
+      if (installed === true) {
+        server.install(mounted);
+        localServerLink().spawn("map x", "maps/x.bsp", null, (ok) => {
+          spawned = ok;
+        });
+      }
+      worker.onerror(new Event("error", { cancelable: true }));
+      if (installed === false) server.install(mounted);
+      assertEqual(await server.started(), "it failed to load", "why");
+      assert(worker.terminated, "left running");
+      assertEqual(localServerLink(), null, "no local server");
+      assertEqual(spawned, installed ? false : null, "the game asked for");
+    } finally {
+      server.stop();
+    }
   }
+  setLocalServerLink(...saved);
 });
