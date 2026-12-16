@@ -1,128 +1,94 @@
 # Mobile
 
-Touch controls, phones, gamepads on phones, and WebXR headsets. The installed
-app and offline play are on [web](web.md).
+Playing on phones and tablets, and in VR: touch controls, what a phone's browser does to
+a running game, and how the picture is kept fast. The installed app and offline play are
+on [web](web.md), and measurements on [perf](perf.md).
+
+Quake was made for a keyboard and a mouse, and expects to own the machine. A phone has
+neither, its browser may stop a page at any moment, drop its graphics context or its
+network, and its processor slows down as it warms up. QuakeSpasm
+and Ironwail have nothing for that, so nearly all of this is Icaro's own. Aim assist is the
+exception: it is Quake's `sv_aim`, made for keyboard players in 1996.
+
+A phone in the hand matters as much to Icaro as a desktop, because a link is most often
+opened on one.
 
 ## In the code
 
-- `src/platform/browser/touch/`: `touch.ts`, `touch_editor.ts`,
-  `touch_layout.ts`.
-- `src/platform/browser/`: `webxr.ts`, `autosave.ts`, `context_loss.ts`,
-  `wake_lock.ts`.
-- `src/ui/menu/`: `draw.ts` and `dispatch.ts` (finger-sized
-  taps), `touch.ts` (the Touch Controls page).
-- Tests: `tests/platform/browser/`, `tests/platform/browser/touch/`.
+- `src/platform/browser/touch/`: `touch.ts` (the controls), `touch_layout.ts` and
+  `touch_editor.ts`.
+- `src/platform/browser/`: `autosave.ts`, `context_loss.ts`, `wake_lock.ts` and
+  `webxr.ts`.
+- `src/ui/menu/touch.ts`: the Touch Controls page.
+
+Comments in the code cite features by "mobile roadmap" item numbers; the roadmap is
+[in git](../README.md#deleted-documents).
 
 ## Features
 
-Numbers are the items of mobile-roadmap, which code
-comments cite. Items 8 and 9 (manifest, offline play) are on [web](web.md).
+| Feature | Status | Notes |
+| --- | --- | --- |
+| A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | |
+| Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | |
+| Finger-sized menus, and a prompt to turn the phone sideways | done | |
+| Moving, resizing and hiding the buttons | partial | the stick's area and the menu button can't move, and the bar's buttons only hide |
+| Up to 8 buttons of your own, and 8 named layouts | done | a button runs any command; `touch_layout <name>` switches |
+| Aiming by tilting the phone (`touch_gyro`) | done | off by default; always (1), only while a finger aims (2), or only while firing (3) |
+| Look speed that grows with the screen (`touch_look_screen`) or the drag (`touch_look_accel`) | done | the first only on screens over 430 pixels on their short side |
+| Aim assist (`touch_aimassist`) | partial | up and down only; see Decisions |
+| Vibration | done | |
+| Sound comes back after a call or other interruption on iOS | done | |
+| Hiding the page opens the menu in single player, and saves the game | done | the launcher then offers to continue |
+| Joining again after a lost connection | partial | not tried on a phone; see [netplay](netplay.md) |
+| A lost graphics context is recovered | done | see [renderer](renderer.md) |
+| Quality presets (`vid_quality`), and a limit on pixels (`vid_dprcap`) | done | |
+| A 3D view that drops to half size when frames are slow (`vid_dynres`) | done | off by default; the HUD stays sharp |
+| Shaders compiled while the level loads | done | |
+| VR headsets, with snap turning | done | never run on a real one |
+| Reduced motion, captions and colour-blind aids | missing | see [client](client.md) |
 
-| # | Feature | Status | Notes / PR |
-| --- | --- | --- | --- |
-| 1 | iOS audio resume after an interruption | done | #180, #231 |
-| 2 | Open the menu when a single-player game is hidden | done | #186. Not while an agent drives the game, which a `?map=` link does only with `?agent=` beside it |
-| 3 | Pixel ratio cap on touch devices (`vid_dprcap`) | done | #181 |
-| 4 | Touch controls hidden under a gamepad; rumble | done | #185, #224 |
-| 5 | Continuous move stick | done | #187 |
-| 6 | Ask for persistent storage after the first save | done | #183 |
-| 7 | Rotate-the-device prompt in portrait | done | #188 |
-| 10 | Finger-sized menus | done | #208 |
-| 11, 12 | Weapon wheel; save, load, console, chat and swim buttons | done | #213 |
-| 13 | Reconnect after a lost connection | partial | #210, #239; see Open issues |
-| 14 | Autosave on hide, with a Continue offer | done | #211. A tab closed outright offers the game's newest stored save ([server-worker](../design/server-worker.md#save-and-load)) |
-| 15 | WebGL context-loss recovery | done | #214 |
-| 16 | Shader warm-up behind the loading plaque | done | #215, #1066 |
-| 17 | `vid_quality` presets | done | #212 |
-| 18 | Touch layout editor, custom buttons, profiles | partial | #254; stick zone fixed, the bar buttons only hide, menu button fixed |
-| 19 | Gyro aim modes, dead zone, smoothing | done | #247 |
-| 20 | Look scaled by screen size, optional acceleration | done | #248 |
-| 21 | Bring your own data | done | on [web](web.md) |
-| 22 | Dynamic resolution (`vid_dynres`) | done | #241, #454, #456 |
-| 23 | Store wrappers (TWA, Capacitor) | later | needs the maintainer's store accounts |
-| 24 | Aim assist slider (`touch_aimassist`, sets `sv_aim`) | partial | #250, #872; vertical only, and nothing in a lobby room |
-| | WebXR VR with snap turn and turn speed | done | |
+## In flight and planned
 
-The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
-#187, B5 #185, B6 #214, B7 #188.
-
-### How the tier 3 items behave
-
-- **18, layout editor**: Edit Layout on the Touch Controls page, or
-  `touch_editlayout`, moves, resizes and hides FIRE, JUMP, the two weapon
-  buttons and DOWN. It adds up to 8 custom buttons that run any command (a
-  `+command` is held while pressed) and keeps up to 8 named profiles in
-  `localStorage` (`icaro_touch_layouts`; `touch_layout <name>` switches).
-- **19, gyro**: `touch_gyro` 2 aims only while a finger aims, 3 only while FIRE
-  is held; `touch_gyro_deadzone` and `touch_gyro_smooth` both default to 0.
-- **20, look curve**: `touch_look_screen` (default 1) scales drag look by
-  screen size on touch-first devices whose short side is over 430 CSS px, so
-  phones are unchanged; `touch_look_accel` (default 0) adds acceleration.
-- **21, bring your own data**: Options, Game data (or `menu_gamedata`) copies
-  the player's own paks into OPFS, or IndexedDB where OPFS can't be written, and
-  mounts them in place of the fetched URLs. It imports and exports saves,
-  `config.cfg` and demos (`navigator.share` where the browser takes the file,
-  else a download).
-- **22, dynamic resolution**: `vid_dynres` (default 0) steps the 3D
-  view's render target between 1 and 0.5 times `?scale=`, and leaves the 2D drawing
-  sharp. It times frames on the frame loop's clock, averages blocks of them,
-  believes a faster rate only once about 2 s of blocks agree, and gives the full
-  scale back when two or more steps end at a floor that is no faster.
-- **24, aim assist**: the slider (`touch_aimassist` 0 to 4, default 0) sets
-  `sv_aim` (1 to 0.8; level 2 is id's 0.93) and shows the level `sv_aim` is at.
-  `sv_aim` defaults to 1 (autoaim off, as QuakeSpasm-Spiked) and a saved level
-  is applied at start. Only the browser's own server reads it, and `pfAim`
-  adjusts only pitch.
+- In flight: Icaro's HUD in client QuakeC, at the top of the screen on phones
+  ([quakec](quakec.md)).
+- In flight: sharing a room's link from the game ([netplay](netplay.md)).
+- Planned: better performance, multiplayer and menus on phones.
+- Planned: apps for the phone stores. They need the maintainer's store accounts.
+- An idea, not scheduled: help with moves that are hard by touch, such as bunny hopping
+  and rocket jumping, for those who turn it on.
 
 ## Open issues
 
-- Two phones have been tried: a Galaxy S25 Ultra, and an iPhone 11 in Safari,
-  which holds 60 Hz on both renderers.
-  Low-end Android phones aren't a target.
-- On the iPhone, WebGPU lost for good after the first 10 s still stops the game
-  until the player reloads the page: seen twice, 17 s and 80 s into play.
-  Earlier losses reload once by themselves (10 of 134 loads, all recovered).
-- Sound works on the iPhone. Not tried there: the silent switch, the Home Screen
-  app, fullscreen, a phone call, memory and multiplayer. (unchecked)
-- Not tried on any phone: installing and a second launch, how vibration feels,
-  reconnect, shader warm-up, quality presets, battery, or heat over more than
-  five minutes. Sound and the touch menus work on the S25 Ultra. (unchecked)
-- Tier 3 items 18 to 21 and 24 were checked only in emulation. (unchecked)
-- Reconnect to a lobby room, a real change of network and an iOS freeze haven't
-  been tried. (unchecked)
-- On some tablets a button still clips the weapon column of the modern HUD.
-  (unchecked)
-- Platform facts to confirm on devices: fullscreen and orientation lock
-  on iPhone, and WebRTC surviving a move from Wi-Fi to cellular.
-  (unchecked)
-- WebXR has never run on a headset. (unchecked)
-- WebXR sets no foveation or framebuffer scale.
+- On an iPhone 11, WebGPU was lost for good twice in play, after 17 and 80 seconds, and
+  the player had to reload. In the first 10 seconds the page reloads itself: 10 of 134
+  loads needed that, and all recovered.
+- VR sets no foveation or resolution scale.
+- On some tablets a button covers part of the modern HUD's weapon column. (unchecked)
 
-## Projects
+Only a Galaxy S25 Ultra and an iPhone 11 in Safari have been tried. Not tried (unchecked):
 
-| Project | Status | PR |
-| --- | --- | --- |
-| Mobile performance, multiplayer and UI, with a new HUD | later | |
-| Mobile binaries | later | |
-| A room link shared through `navigator.share` | later | an idea, unscheduled |
-| Opt-in movement aids (bunny hop, rocket jump) | later | an idea, unscheduled |
+- any low-end phone, though running well on one is an aim;
+- on the iPhone: the silent switch, the Home Screen app, fullscreen, a phone call, memory
+  and multiplayer;
+- on either: installing, how vibration feels, reconnecting, shader compiling, the quality
+  presets, battery, and more than five minutes of heat;
+- a real change of network, such as from Wi-Fi to mobile data, or iOS freezing the page;
+- the layout editor, gyro aiming, the look settings, the player's own game data and aim
+  assist, which have been tried only in a desktop browser pretending to be a phone;
+- whether an iPhone allows fullscreen and locking the screen's direction.
 
 ## Decisions
 
-- Notify lines start below the top touch buttons, unlike the C.
-- Aim assist is `sv_aim`, off by default ([server](server.md)); the slider
-  turns it on.
-- `vid_dynres` never expects faster than 60 Hz on a touch-primary device.
-- Test a mobile change on an iPhone, as a tab and from the Home Screen, and on
-  an Android phone in Chrome: cold load on 4G; rotate; play E1M1 for 5 minutes,
-  then check heat and battery; take a phone call, then check sound; background
-  the app for 10 s and for 5 min, in single player and multiplayer; switch from
-  Wi-Fi to cellular in multiplayer; record what `netstats` prints after a minute
-  of moving (`apps/room-server/README.md`, "Network diagnostics"); pair a
-  Bluetooth controller; tap each menu item.
+- Aim assist sets `sv_aim`, the server's setting, which is off by default as in
+  QuakeSpasm. So it works in single player and in a room you host, where it applies to
+  everyone, and does nothing when you join someone else's.
+- `vid_dynres` never expects more than 60 frames a second on a touch device. It waits for
+  about 2 seconds of faster frames before it believes them, and goes back to full size if
+  a smaller picture is no faster.
+- Messages at the top of the screen start below the touch buttons.
 
-## Design notes
-
-mobile-roadmap (the item and bug numbers;
-[deleted](../README.md#deleted-documents));
-[perf](perf.md) for the phone's measurements.
+Try a change to anything here on an iPhone, as a tab and from the Home Screen, and on an
+Android phone in Chrome: a first load on mobile data; turn it; play for 5 minutes and
+feel the heat; take a call, then check the sound; leave the page for 10 seconds and for 5
+minutes, alone and in a room; change from Wi-Fi to mobile data in a room, and note what
+`netstats` prints; pair a controller; tap every menu item.
