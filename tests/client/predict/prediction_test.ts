@@ -37,8 +37,6 @@ import { SizeBuf, szClear } from "../../../src/net/sizebuf.ts";
 import { svWriteMovevars } from "../../../src/server/signon.ts";
 
 import {
-  NQFIX_CREASE_VELOCITY,
-  NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
   sv_gameplayfix_maxvelocitylength,
 } from "../../../src/sim/phys_cvars.ts";
@@ -2242,8 +2240,6 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
   const cvars = [
     [sv_gameplayfix_maxvelocitylength, NQFIX_MAXVELOCITY_LENGTH],
   ];
-  // always on, and sent with the rest so that pmove.ts's prediction has them
-  const always = NQFIX_ENTITY_GROUND | NQFIX_CREASE_VELOCITY;
   const oldCvars = cvars.map(([cvar]) => cvar.value);
   const oldMask = clientMovevars.gameplayfix;
   const oldCap = [pm_bunnyspeedcap.value, clientMovevars.bunnyspeedcap];
@@ -2260,14 +2256,15 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
     cvars.forEach(([cvar]) => cvar.value = 0);
     clientMovevars.gameplayfix = 7;
     clientMovevars.bunnyspeedcap = 3;
-    const full = send();
-    assert(full.length === 16, "all at default: the mask is sent");
-    assert(clientMovevars.gameplayfix === always, "all at default");
+    const none = send();
+    assert(none.length === 14, "all at default: the original 13 arguments");
+    assert(clientMovevars.gameplayfix === 0, "all at default");
+    assert(clientMovevars.bunnyspeedcap === 0, "all at default: no cap");
 
     // a server that sends no mask leaves none
     clientMovevars.gameplayfix = 7;
     clientMovevars.bunnyspeedcap = 3;
-    cmdExecuteString(full.slice(0, 14).join(" ") + "\n", srcCommand);
+    cmdExecuteString(none.join(" ") + "\n", srcCommand);
     assert(
       clientMovevars.gameplayfix === 0,
       "a _movevars without it clears it",
@@ -2277,11 +2274,8 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
     for (const [cvar, bit] of cvars) {
       cvar.value = 1;
       const args = send();
-      assert(args[14] === String(bit | always), cvar.name + " sent");
-      assert(
-        clientMovevars.gameplayfix === (bit | always),
-        cvar.name + " read",
-      );
+      assert(args[14] === String(bit), cvar.name + " sent");
+      assert(clientMovevars.gameplayfix === bit, cvar.name + " read");
       cvar.value = 0;
     }
 
@@ -2290,7 +2284,7 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
     const args = send();
     assert(args.length === 16, "pm_bunnyspeedcap alone sends both");
     assert(
-      args[14] === String(always) && args[15] === "1.5",
+      args[14] === "0" && args[15] === "1.5",
       args.slice(14).join(),
     );
     assert(clientMovevars.bunnyspeedcap === 1.5, "client read");

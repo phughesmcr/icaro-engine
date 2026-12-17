@@ -51,15 +51,13 @@ Deno.test("SV_CheckMovevars re-sends when a sv_gameplayfix_* movement option cha
     svCheckMovevars();
     const args = stufftextOf(msg).trim().split(" ");
     assertEqual(args.length, 16, "the mask and pm_bunnyspeedcap are 14 and 15");
-    // the entity-ground and crease fixes, always on, and this one
-    assertEqual(args[14], "7", "NQFIX_MAXVELOCITY_LENGTH with the fixes on");
+    assertEqual(args[14], "1", "NQFIX_MAXVELOCITY_LENGTH");
     szClear(msg);
 
     sv_gameplayfix_maxvelocitylength.value = 0;
     svCheckMovevars();
     const off = stufftextOf(msg).trim().split(" ");
-    assertEqual(off.length, 16, "off again: the mask is still sent");
-    assertEqual(off[14], "6", "without NQFIX_MAXVELOCITY_LENGTH");
+    assertEqual(off.length, 14, "off again: the original 13 arguments");
   } finally {
     sv_gameplayfix_maxvelocitylength.value = old;
     svCheckMovevars();
@@ -123,11 +121,11 @@ Deno.test("_movevars sends the water drag clients predict as arg 16, and svCheck
     svCheckMovevars();
     let args = sent();
     assertEqual(args.length, 17, "the mask, pm_bunnyspeedcap and the drag");
-    assertEqual(args.slice(14).join(), "6,0,0.8", "detected");
+    assertEqual(args.slice(14).join(), "0,0,0.8", "detected");
 
     sv_predict_waterdrag.value = 0;
     svCheckMovevars();
-    assertEqual(sent().length, 16, "never: the drag is left off");
+    assertEqual(sent().length, 14, "never: the drag is left off");
 
     svPmoveLevel.waterdrag = false;
     sv_predict_waterdrag.value = 1;

@@ -17,13 +17,7 @@ export const sv_gameplayfix_maxvelocitylength = new Cvar(
 /**
  * Player-movement fixes, for bugs on Quake Info Pool's list. _movevars carries
  * the ones that are on to the client as a mask (and pm_bunnyspeedcap as a
- * number), so its NetQuake prediction (pmove.ts) matches. The server always
- * sets the entity-ground and crease bits (the fixes have no cvar); pmove.ts
- * still reads them.
+ * number), so its NetQuake prediction (pmove.ts) matches.
  */
 /** sv_gameplayfix_maxvelocitylength: sv_maxvelocity bounds the vector's length */
 export const NQFIX_MAXVELOCITY_LENGTH = 1;
-/** any solid entity is ground, as in QW (always on) */
-export const NQFIX_ENTITY_GROUND = 2;
-/** sliding along a crease keeps its speed (always on) */
-export const NQFIX_CREASE_VELOCITY = 4;

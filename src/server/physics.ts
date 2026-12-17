@@ -5,8 +5,6 @@ import { sysError } from "../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../sim/model/bspfile.ts";
 import { conDPrintf, conPrintf, conWarning } from "../console/print.ts";
 import {
-  NQFIX_CREASE_VELOCITY,
-  NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
   sv_gameplayfix_maxvelocitylength,
   sv_gravity,
@@ -234,7 +232,7 @@ export function svPredictedWaterdrag(): number {
 // The ones that old content doesn't depend on are always on: a player on a
 // monster or box is grounded, a crease keeps the speed of a slide, and a toss
 // that crosses the waterline splashes. The ones that change fast launches or
-// strafe-jumping are cvars, off by default. The ones that change player
+// strafe-jumping are cvars, off by default. The cvars that change player
 // movement are also in _movevars (the mask svMovefixMask builds), so
 // pmove.ts's NetQuake prediction agrees.
 
@@ -243,10 +241,9 @@ export function svPredictedWaterdrag(): number {
  * always-on ones and sv_gameplayfix_maxvelocitylength if set
  */
 export function svMovefixMask(): number {
-  return NQFIX_ENTITY_GROUND | NQFIX_CREASE_VELOCITY |
-    (sv_gameplayfix_maxvelocitylength.value !== 0 ?
-      NQFIX_MAXVELOCITY_LENGTH :
-      0);
+  return sv_gameplayfix_maxvelocitylength.value !== 0 ?
+    NQFIX_MAXVELOCITY_LENGTH :
+    0;
 }
 
 /**
@@ -546,9 +543,6 @@ const SV_MOVER: NqMover<Edict, Trace> = {
     // client SV_RunClients ran: as Quakespasm-Spiked, the walker's own flag.
     // One player's water jump no longer stops another's step-up.
     return ((ent.v.flags | 0) & FL_WATERJUMP) === 0;
-  },
-  creaseVelocity() {
-    return true;
   },
   land(ent, trace) {
     // C tests the walker's own solid, which a player's never is

@@ -1766,10 +1766,10 @@ const movevarsArgs = new Float64Array(16);
  * Optional extra arguments 11, 12 and 13 carry the NetQuake edgefriction,
  * sv_maxvelocity and sv_altnoclip cvars for the NetQuake-physics mode;
  * servers that don't send them leave the WinQuake defaults. Optional extra
- * arguments 14 and 15 are the mask of the server's movement fixes
- * (phys_cvars.ts NQFIX_*) and its pm_bunnyspeedcap, which Icaro's server
- * always sends, so a _movevars without them means none: they are reset, not
- * left as an earlier server set them.
+ * arguments 14 and 15 are the mask of the server's sv_gameplayfix_*
+ * movement options (phys_cvars.ts NQFIX_*) and its pm_bunnyspeedcap, sent
+ * only when one is on, so a _movevars without them means none: they are
+ * reset, not left as an earlier server set them.
  *
  * Deviation (FTEQW-style hardening): each value is bounded to
  * +-MOVEVARS_LIMIT, and a command with a NaN is ignored. qAtof returns

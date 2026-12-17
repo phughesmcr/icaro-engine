@@ -175,8 +175,9 @@ as it always did:
 - `pm_bunnyspeedcap` stops strafe-jumping from gaining speed and leaves rocket
   jumps alone.
 
-The second and third act only on NetQuake's physics. `pmove` counts any entity as
-ground whatever the cvar says, and always normalises the crease, as DarkPlaces does.
+The first acts only on NetQuake's physics, and the client predicts it: `_movevars`
+carries its bit. `pmove` counts any entity as ground and normalises the crease, as
+the server does, so they need no bits.
 
 What walking players lost when they moved to `pmove`. Each could be ported back:
 

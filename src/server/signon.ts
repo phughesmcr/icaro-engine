@@ -211,9 +211,12 @@ export function svWriteMovevars(msg: SizeBufLike, entgravity = 1): void {
       " " + v.edgefriction +
       " " + v.maxvelocity +
       " " + v.altnoclip +
-      // the movement fix mask (never 0: some fixes are always on),
-      // pm_bunnyspeedcap and the water drag the client predicts
-      " " + v.gameplayfix + " " + v.bunnyspeedcap +
+      // the sv_gameplayfix_* mask, pm_bunnyspeedcap and the water drag the
+      // client predicts: only when one is on, so the command is as it always
+      // was with all of them at their defaults
+      (v.gameplayfix !== 0 || v.bunnyspeedcap !== 0 || v.waterdrag !== 0 ?
+        " " + v.gameplayfix + " " + v.bunnyspeedcap :
+        "") +
       (v.waterdrag !== 0 ? " " + v.waterdrag : "") +
       "\n",
   );
