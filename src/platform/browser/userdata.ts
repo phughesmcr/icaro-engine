@@ -1115,6 +1115,7 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
     const row = udEl("div", null, body);
     row.className = "ud-row";
     udEl("span", slot + ".sav", row);
+    // deno-lint-ignore icaro/unhandled-async -- udExport does not reject
     udRowButton("Export", slot + ".sav", row, async () => {
       const text = storageGetSetting(k);
       if (text === null) return;
@@ -1124,6 +1125,7 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   }
 
   udEl("h3", "Config", body);
+  // deno-lint-ignore icaro/unhandled-async -- udExport does not reject
   udButton("Export config.cfg", body, async () => {
     // what hostWriteConfiguration keeps (host.ts)
     const text = keyWriteBindings() + cvarWriteVariables();
@@ -1148,6 +1150,7 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
       row,
       () => udCloseAndRun('playdemo "' + name + '"\n'),
     );
+    // deno-lint-ignore icaro/unhandled-async -- udExport does not reject
     udRowButton("Export", name, row, async () => {
       let blob: Blob | null;
       try {
@@ -1285,6 +1288,7 @@ function udOpenPanel(): void {
   mod.addEventListener("input", () => mod.removeAttribute("aria-invalid"));
   const body = udEl("div", null, panel);
 
+  // deno-lint-ignore icaro/unhandled-async -- udImport puts failures in its lines
   input.addEventListener("change", async () => {
     const files = [...input.files!]; // a file input always has a FileList
     input.value = "";
@@ -1315,10 +1319,10 @@ function udOpenPanel(): void {
     cancel.hidden = true;
     status.textContent = result.lines.join("\n") +
       (result.paks > 0 ? "\nPick a game under Play to start with them." : "");
-    udFill(body, status);
+    void udFill(body, status);
   });
 
-  udFill(body, status);
+  void udFill(body, status); // it says itself what it could not read
   add.focus();
 }
 

@@ -43,6 +43,7 @@
     ]
   },
   "lint": {
+    "plugins": ["./tools/lint/unhandled_async.js"],
     "include": [
       "apps/web/sw.js",
       "tools/client-build/",
@@ -62,7 +63,8 @@
       "tools/layer_graph.js",
       "apps/headless/",
       "apps/web/",
-      "tools/fetch_data.js"
+      "tools/fetch_data.js",
+      "tools/lint/"
     ],
     "exclude": [
       "apps/web/static/",
