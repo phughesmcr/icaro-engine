@@ -32,6 +32,7 @@ const {
   hostWriteConfiguration,
 } = await import("../../src/host/startup.ts");
 const { hostState } = await import("../../src/host/host_state.ts");
+const { saveSetContent } = await import("../../src/platform/save_names.ts");
 const { storagePort } = await import(
   "../../src/platform/ports/userdata_port.ts"
 );
@@ -175,6 +176,33 @@ Deno.test("id1 keeps the one saved config there was, and reads no other", () => 
       "saved to the same key",
     );
   });
+});
+
+Deno.test("each base has its own saved config and writeconfig files, and reads no other's", () => {
+  const stored = {
+    quake_config: 'bind "w" "impulse 1"\n',
+    quake_config_icaro: 'bind "w" "impulse 2"\n',
+    "icaro_file_keys.cfg": 'bind "a" "impulse 3"\n',
+    "icaro_file_icaro/keys.cfg": 'bind "a" "impulse 4"\n',
+  };
+  try {
+    // Icaro's id1 is keyed as a game directory called icaro would be
+    saveSetContent("static/icaro");
+    startup(stored, () => {
+      assertJson(storagePort.configKey(), "quake_config_icaro", "key");
+      assertJson(bind("w"), "impulse 2", "its own config");
+      run("exec keys.cfg\n");
+      assertJson(bind("a"), "impulse 4", "its own writeconfig file");
+    });
+    saveSetContent("static/librequake");
+    startup(stored, () => {
+      assertJson(storagePort.configKey(), "quake_config_librequake", "key");
+      assertJson(bind("w"), "+forward", "none of id's or Icaro's");
+    });
+  } finally {
+    saveSetContent("static");
+  }
+  startup(stored, () => assertJson(bind("w"), "impulse 1", "id's data's"));
 });
 
 Deno.test("a first run in hipnotic keeps WASD over its default.cfg", async () => {
