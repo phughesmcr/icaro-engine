@@ -500,9 +500,10 @@ adds escape ids from `0x8000`, or registers its own profile id.
   the `svc_serverinfo` revision instead.
 - **Loopback and demos.** These have no transport hello. The hello is their only
   source of truth, and the capability check is the backstop for everyone.
-- **Unused constants.** `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT` belong to
-  NetQuake's datagram driver, which Icaro doesn't use. They can be deleted, or
-  kept to mirror `net.h`; either way they take no part in versioning.
+- **NetQuake's datagram constants.** `NET_PROTOCOL_VERSION` and the `CCREQ_*`
+  and `CCREP_*` codes belong to NetQuake's datagram driver, which Icaro doesn't
+  have. They are gone; versioning uses only the transport hello and
+  `svc_serverinfo`.
 
 ### Client dispatch and the 15, 666 and 999 readers
 

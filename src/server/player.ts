@@ -1068,9 +1068,6 @@ const MAX_RELIABLE_PER_CLIENT = 10;
 // Moves: the transports' MAX_UNRELIABLE_RUN_SERVER (channel.ts)
 const MAX_UNRELIABLE_PER_CLIENT = 32;
 
-let _msgLoopCount = 0;
-const MAX_MSG_LOOP_WARN = 100;
-
 /**
  * Not in C: ICARO_EXT_PACKET, the client program's sendpacket. The server
  * progs' SV_ParseConnectionlessPacket(sender, body) gets it with self the
@@ -1155,22 +1152,10 @@ export function svReadClientMessage(client: Client): boolean {
   let ret;
   let reliableProcessed = 0;
   let unreliableProcessed = 0;
-  _msgLoopCount = 0;
 
   // C's `goto nextmsg` reads on until NET_GetMessage returns 0, whatever the
   // last message's type
   for (;;) {
-    _msgLoopCount++;
-    if (_msgLoopCount > MAX_MSG_LOOP_WARN) {
-      // Force abort
-      return svReadFailed(
-        client,
-        "too many messages at once",
-        "RUNAWAY loop count " + _msgLoopCount + " (msgProcessed=" +
-          (reliableProcessed + unreliableProcessed) + ", ret=" + ret + ")",
-      );
-    }
-
     // Hard limit to prevent infinite loops and spam attacks
     if (
       reliableProcessed >= MAX_RELIABLE_PER_CLIENT ||
