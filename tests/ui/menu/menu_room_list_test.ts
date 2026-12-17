@@ -489,6 +489,22 @@ stateTest(
         assertEqual(executed.connect[0].join(""), host, "the same room");
         menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
         assertEqual(menuState.mState, menu_state_ns.m_multiplayer, "back");
+
+        reset();
+        menu_join.mConnectionError("Could not connect to the room", {
+          host,
+          kind: "failed",
+          step: "direct",
+        });
+        assertEqual(
+          drawMenu().includes("Try another network"),
+          true,
+          "the step's one thing to try: " + drawn,
+        );
+        menu_dispatch.mKeydown(keyCodes.K_ENTER); // Try again
+        menu_dispatch.mKeydown(keyCodes.K_ENTER);
+        cmd.cbufExecute();
+        assertEqual(executed.connect.length, 1, "joins once");
       } finally {
         keyState.keyDest = keyCodes.key_game;
       }

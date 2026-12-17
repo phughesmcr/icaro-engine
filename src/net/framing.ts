@@ -80,13 +80,26 @@ interface NetServerLike {
 }
 
 /**
- * A join of a room the lobby couldn't give, for the screen that offers what to
- * do next: ended, the room is gone; away, its host may be back
+ * The step a join failed at: reaching the lobby, the lobby's own refusal, its
+ * robot check, the host not answering, the direct connection, the game data
+ */
+export type JoinStep =
+  | "lobby"
+  | "refused"
+  | "check"
+  | "host"
+  | "direct"
+  | "data";
+
+/**
+ * A join that failed, for the screen that offers what to do next: ended, the
+ * room is gone; away, its host may be back; failed, at `step`
  */
 export interface JoinFailure {
   /** the address that was joined, to connect to again */
   host: string;
-  kind: "ended" | "away";
+  kind: "ended" | "away" | "failed";
+  step?: JoinStep;
 }
 
 export interface NetPort {

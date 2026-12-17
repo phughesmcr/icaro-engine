@@ -47,6 +47,7 @@ const { Lobby_DecodeFrame, Lobby_EncodeFrame, LOBBY_HOST } = await import(
   "../../../../src/net/protocol/lobby.ts"
 );
 const clr = await import("../../../../src/client/net/reconnect.ts");
+const { watchConnectFailure } = await import("../../../support/net_failure.ts");
 const { netPort } = await import("../../../../src/net/framing.ts");
 const keyCodes = await import("../../../../src/platform/key_codes.ts");
 // keys.ts registers the input port, which sets the key destination
@@ -575,7 +576,14 @@ Deno.test("RTC lobby: joining a room that runs other content restarts the page o
         ["elsewhere", "Room needs other game data"],
       ]
     ) {
-      const { result, output } = await join(base);
+      const watch = watchConnectFailure();
+      let result, output;
+      try {
+        ({ result, output } = await join(base));
+      } finally {
+        watch.restore();
+      }
+      assertEqual(watch.calls.at(-1), "error: " + why + " [data]", base);
       assertEqual(result, null, base + ": not joined");
       assertEqual(opened.length, 0, base + ": the page stays");
       assert(output.includes(why), output);
@@ -1471,10 +1479,17 @@ Deno.test("RTC lobby: a join's widget that takes too long fails the connect", as
     );
     spawn();
     const room = await hosting;
-    const { result, output } = await captureOutput(() =>
-      rtc.rtcConnect("rtc:" + room.id)
-    );
+    const watch = watchConnectFailure();
+    let result, output;
+    try {
+      ({ result, output } = await captureOutput(() =>
+        rtc.rtcConnect("rtc:" + room.id)
+      ));
+    } finally {
+      watch.restore();
+    }
     assertEqual(result, null, "no connection");
+    assert(watch.calls.at(-1).endsWith("[check]"), watch.calls.join());
     assert(
       output.includes("Verification timed out"),
       "the reason shown: " + output,

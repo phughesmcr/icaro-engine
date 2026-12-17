@@ -66,6 +66,10 @@ play, so without the lobby a relayed player drops when theirs run out.
 - A join by link or code of a room that isn't there shows its own screen (`join_failed.ts`),
   with _Host a new room_ and _Back to the launcher_. While the lobby holds the code
   for its host, the screen joins again every 5 seconds.
+- A join that fails shows the same screen with the step that failed (reaching the
+  lobby, the lobby's refusal, the robot check, the host not answering, the direct
+  connection, the game data) and one thing to try. A kick, another build and a
+  host's refusal keep their own messages. Nothing is counted or sent.
 - A guest can't pause the game or act as the host, cheats only with
   `sv_guestcheats 1`, and never sees another player's address in `status`.
 - The lobby limits how fast one address can open rooms, join or guess codes, and
@@ -217,6 +221,7 @@ day, the certificate expires and the player gets back in.
 | Up to 16 players in a room in a browser | Icaro | done | with 15 busy guests the host sent 5.4 Mbit/s; tried on one machine only (unchecked) |
 | A host that loses the lobby gets its room back | Icaro | done | needs the lobby and the page redeployed. Not tried: the deployed lobby, Turnstile, a real network drop (unchecked) |
 | Joining a room on the game data its host runs | Icaro | done | works on the public site once the lobby and the page are redeployed. Not tried: that lobby with Turnstile, a move that has to download LibreQuake, a code typed in Join Game, a phone, Safari or Firefox (unchecked) |
+| A failed join says which step failed, with one thing to try | Icaro | done | the robot check and a lobby refusal not tried in a browser; no phone (unchecked) |
 | Relay-only connections, so players don't see each other's address | Icaro | missing | |
 | Reporting a host | Icaro | missing | the maintainer can block one, and there is a name filter |
 | More than one lobby server | Icaro | missing | one Cloudflare Durable Object holds every room |
