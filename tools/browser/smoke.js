@@ -185,8 +185,8 @@ async function playBase(page, problems, renderer) {
     }
   });
 
+  // Play alone gets here: no command is typed (engine_start.ts)
   await baseStep(`${renderer}: base map start`, problems, page, async () => {
-    await consoleCommand(page, "map start", { closes: true });
     await waitForMap(page, "start", 60_000);
   });
 
@@ -296,7 +296,6 @@ async function playBaseInWorker(page, problems, renderer) {
       // a second visit skips the intro page
       await waitForEngine(page);
       await declineContinue(page);
-      await consoleCommand(page, "map start", { closes: true });
       await waitForMap(page, "start", 60_000);
       await checkServerWorker(page, problems);
       await consoleCommand(page, "save smoke_worker");
@@ -324,7 +323,6 @@ async function replayOffline(page, problems, renderer) {
       await page.reload();
       await waitForEngine(page);
       await declineContinue(page);
-      await consoleCommand(page, "map start", { closes: true });
       await waitForMap(page, "start", 60_000);
       // the Worker's script came from the service worker too
       await checkServerWorker(page, problems);

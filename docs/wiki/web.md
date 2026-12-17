@@ -39,6 +39,18 @@ player's own data, and joining a room by its code. Someone who has played on the
 device before skips it when nothing needs downloading; `?launcher=1` shows it
 anyway.
 
+Icaro's base has no attract demos, so the page starts its `start` map as a
+single-player game (`?listen=` keeps the game's mode), once the startup configs
+have run. It does not when the link says what to play (`?map=`, `?room=`,
+`?connect=`, `?agent=`), when content has asked for a game or demos itself, or
+when a game directory over the base has a `quake.rc` of its own; a game
+directory without one starts in `start` too, its own if it has one. While
+"Continue your last game?" is to be asked it waits for the answer, since a new
+game discards that save: yes loads it, no starts `start`. The new game then
+autosaves like any other, over the hidden-page save slot, so an older save left
+there that is no longer offered (declined, over 7 days old, or withdrawn when
+the player came back to the page) is lost.
+
 LibreQuake and the player's files go into the browser's private file storage
 (OPFS), or IndexedDB where that can't be written. Downloads resume, and are
 checked against the release's hash. The service worker keeps the app, Icaro's
