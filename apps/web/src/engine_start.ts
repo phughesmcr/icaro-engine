@@ -54,6 +54,7 @@ import {
 import type { SWMount } from "../../../src/host/server_worker_protocol.ts";
 import { scrSetA11yHook } from "../../../src/ui/screen/center_print.ts";
 import { scrModalMessage } from "../../../src/ui/screen/modal.ts";
+import { rtcLobbySetReloadOffer } from "../../../src/platform/browser/net/rtc_lobby.ts";
 import { clSetPrintHook } from "../../../src/client/net/parse/svc.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { key_menu } from "../../../src/platform/key_codes.ts";
@@ -500,6 +501,18 @@ export async function engineStart(
       netFailConnect("Unknown server in this link", false, true);
     }
   };
+
+  // A room on a newer build: offered after the failed connect has set the menu
+  rtcLobbySetReloadOffer((url) =>
+    setTimeout(() =>
+      scrModalMessage(
+        "This room runs a newer Icaro.\nReload the page to join it?",
+        (yes) => {
+          if (yes === true) location.replace(url);
+        },
+      )
+    )
+  );
 
   // A link's own lobby is asked about first; until a yes, netLobbyServer
   // refuses it, to the menus too

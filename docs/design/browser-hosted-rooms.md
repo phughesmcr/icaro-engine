@@ -204,7 +204,9 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `join_room`); its payload is the room code, or `{ room, turnstile, renew }`.
   Browser-hosted rooms have 8-character
   codes without 0, O, 1 or I. `LOBBY_LIST` lists them only when its payload is
-  `{ "rtc": true }`. A joiner may
+  `{ "rtc": true }`. `LOBBY_HOST` carries the host's protocol revision, and the
+  room record gives it to a joiner, which refuses another revision before
+  connecting and says who must reload. A joiner may
   signal only the room it joined, a host only that room's joiners, and failed
   joins of browser-room codes are rate limited per IP. ICE servers (and TURN
   credentials) go to a client that has just hosted or joined, again to a live
