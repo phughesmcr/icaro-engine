@@ -24,7 +24,10 @@ export interface LocalServer {
   readonly name: string;
   /** svs.maxclients */
   readonly maxClients: number;
-  /** svs.spawncount, which each svSpawnServer raises */
+  /**
+   * svs.spawncount, which each svSpawnServer raises; from a Worker, without
+   * the games dropped while they started (localServerDropSpawn)
+   */
   readonly spawnCount: number;
   /** How many of its first maxClients client slots are active */
   readonly activeClients: number;

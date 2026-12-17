@@ -164,6 +164,10 @@ function createServerWorker(worker: Worker): ServerWorker {
   // spawn and shutdown requests, counted: a status follows one of them
   let requestId = 0;
   let spawnDone: { id: number; done: (spawned: boolean) => void } | null = null;
+  // The spawn request dropped last, and the Worker's spawns left out of
+  // workerServer.spawnCount: those of games dropped before the page saw them
+  let droppedId = -1;
+  let droppedSpawns = 0;
   let autosaveId = 0;
   const autosaveDone = new Map<number, (map: string | null) => void>();
   // the last write of the autosave slot reached the page's storage
@@ -403,7 +407,10 @@ function createServerWorker(worker: Worker): ServerWorker {
       workerServer.activeClients = 0;
       post({ t: "shutdown", id, crash });
       roomEnded(pending !== null);
-      if (pending !== null) pending.done(false);
+      if (pending !== null) {
+        droppedId = pending.id;
+        pending.done(false);
+      }
     },
     autosave(done) {
       if (stopped === true) {
@@ -490,15 +497,18 @@ function createServerWorker(worker: Worker): ServerWorker {
         setCvar(message.name, message.value);
         return;
       case "status": {
+        const status = message.status;
+        if (message.id === droppedId) {
+          droppedSpawns = status.spawnCount - workerServer.spawnCount;
+        }
         // one sent before the page's latest request is out of date
         if (message.id !== requestId) return;
-        const status = message.status;
         // the server stopped by itself (a Host_Error, a QuakeC quit)
         const ended = workerServer.active === true && status.active === false;
         workerServer.active = status.active;
         workerServer.name = status.name;
         workerServer.maxClients = status.maxClients;
-        workerServer.spawnCount = status.spawnCount;
+        workerServer.spawnCount = status.spawnCount - droppedSpawns;
         workerServer.activeClients = status.activeClients;
         hostState.noclipAnglehack = status.noclipAnglehack;
         if (ended === true) roomEnded();
