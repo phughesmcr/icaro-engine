@@ -21,7 +21,8 @@ NetQuake's physics.
 
 There is one server, and it runs in three places: in a Web Worker beside the page,
 for single player and for rooms hosted in a browser; in Deno, for the
-[game server](netplay.md); and in the headless host that tests use.
+[game server](netplay.md); and in the headless host, for tests, agents and the
+developer tools.
 
 ## In the code
 
@@ -32,6 +33,7 @@ for single player and for rooms hosted in a browser; in Deno, for the
     `pvs.ts`, `client_data.ts`.
   - Its life: `server_init.ts`, `spawn.ts` (a new level), `signon.ts` (a client
     joining) and `client_drop.ts` (one leaving).
+  - A room's fixed tick: `room_clock.ts`.
 - `src/sim/world.ts`: collision. It and the movement code are in `src/sim/`
   because the client and client QuakeC run them too.
 - `src/host/frame.ts`: the frame. `src/host/commands/` and `src/server/commands/`
@@ -44,16 +46,21 @@ for single player and for rooms hosted in a browser; in Deno, for the
 
 A page always runs its server in a Worker, so a slow
 server frame doesn't hold up drawing, and a room that a player hosts runs on when
-their page is busy. It costs about one frame of latency and, on `lq_e1m1`, 50 MB of
-memory ([perf](perf.md)). The page starts it before fetching its own paks, gives it
-the ones it fetched whole, and doesn't wait for it: a game started meanwhile begins
-when it is ready. If the Worker can't start, single player and hosting are
+their page is busy. It costs about one frame of latency and the memory of a second
+copy of the map ([perf](perf.md)). The page starts it before fetching its own paks,
+gives it the ones it fetched whole, and doesn't wait for it: a game started meanwhile
+begins when it is ready. If the Worker can't start, single player and hosting are
 unavailable.
 
 The Worker reads the player's own files from the browser's storage as it needs them,
 and lets go of them once a map has loaded. Replacing or removing the running game's
 files therefore stops the server at its next map or restart, until the page is
 reloaded. The Deno hosts let go of the files of paks over 64 MB the same way.
+
+In single player the page says when each frame runs. A room keeps its own clock, so
+it runs on when the page doesn't: equal ticks, 72 a second in a browser (fewer if
+`host_maxfps` is lower) and `sys_ticrate` in Deno. One that falls more than 0.1 s
+behind drops the time, so an overloaded room slows down rather than catching up.
 
 In single player the page is a client like any other, and predicts. `reconnect`
 there joins the running level again (`svReconnect`); in the reference engines it
@@ -64,14 +71,16 @@ anything a mod sent its client program only once.
 ## How players move
 
 Each command a client sends is run when it arrives, for the time it covers, and
-the client runs the same code to predict it ([netplay](netplay.md)).
+the client runs the same code to predict it ([netplay](netplay.md)). A client more
+than 0.25 s behind is moved by its last command until it catches up.
 
-`pmove_driver.ts` moves a player who walks in the standard hull. These keep
-NetQuake's movement, and aren't predicted as well or at all:
+`pmove_driver.ts` moves a player who walks in the standard hull. These aren't moved
+by it, and a player among them isn't predicted:
 
-- a player whom a mod has resized, such as one crouching;
-- a player with `.customphysics` or `.pausetime` set;
-- a monster or bot that walks and isn't a client.
+- a player whom a mod has resized, such as one crouching, who keeps NetQuake's
+  movement, as does one whose `.pausetime` hasn't passed;
+- a player with `.customphysics` set, whom the mod's function moves;
+- a monster or bot that walks and isn't a client, which keeps NetQuake's.
 
 A mod can also do the movement itself, through `SV_PlayerPhysics` or
 `SV_RunClientCommand`, and move any entity with `runstandardplayerphysics`.
@@ -85,8 +94,8 @@ Known limits of prediction:
 - Other changes a mod makes to a player's velocity in `PlayerPreThink`, such as
   a hook or a push, are predicted only if its client QuakeC does it.
 - A mod with its own jump speed is mispredicted once a jump.
-- `runstandardplayerphysics` in client QuakeC doesn't know about the moment a
-  teleporter holds a player still, as in Quakespasm-Spiked.
+- `runstandardplayerphysics` in client QuakeC doesn't know about the moment after a
+  teleport when a player can't walk backwards, as in Quakespasm-Spiked.
 
 ## Features
 
@@ -95,38 +104,60 @@ Known limits of prediction:
 | The server in a Worker | Icaro | done | |
 | Players moved by QuakeWorld's `pmove` | QW, QSS | partial | players who walk in the standard hull; the exceptions are above |
 | A mod's own player physics | QSS, FTE | done | flies with a fixed friction of 4, and one hull for any box |
-| `PlayerPostThink` once for each message from a client, after its moves | QW | done | |
-| `sv_waterfriction` (1.333) | QW | done | apart from `sv_friction`, which no longer changes swimming. QuakeWorld's 4 would be three times NetQuake's |
-| Autosave, and loading it on death | IW | done | one is kept, and it gives way to any other save when storage is full |
+| `PlayerPostThink` once for each message from a client that moves it, after its moves | QW | done | |
+| `sv_waterfriction` (1.333) | QW | done | for players moved by `pmove`, whose swimming `sv_friction` no longer changes. The drag grows with depth, so it is NetQuake's under water and two thirds of it at the surface; QuakeWorld's 4 would be three times and twice |
+| Autosave (`sv_autosave`), and loading the newest save on death (`sv_autoload`) | IW | done | one timed autosave is kept, where Ironwail keeps one a map, and it gives way to any other save when storage is full. The page's own, made when it is hidden, is a separate slot and doesn't |
 | Saves in browser storage | — | done | deflated after the first three lines (`src/platform/save_store.ts`): an Arcane Dimensions `ad_tears` save is 3.3 million characters as a file and under 200,000 stored; export and import use plain `.sav` text |
-| Saves from the 2021 rerelease (version 6) | IW | done | `load <name> kex`; a save from another game says how to switch to it, where Ironwail switches |
+| Saves from the 2021 rerelease (version 6) | IW | done | `load <name> kex` takes no other version; a save from another game says how to switch to it, where Ironwail switches |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, contents from a model's skin | QSS, FTE | done | |
 | Fixes for old physics bugs, off by default | Icaro, QSS, DP | done | see Decisions |
-| `sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes`, `_elevators` | QSS, IW | done | |
-| A dropped client's body stays visible | QS, IW | done | |
-| Choosing which clients see an entity | QSS, FTE | partial | a `viewmodelforclient` entity isn't drawn on its player's view |
+| `sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes` | QSS | done | off by default |
+| `sv_gameplayfix_elevators`: a lift nudges a player it would catch on | IW | done | on by default (2), as in Ironwail |
+| A dropped client's body stays visible | id | done | sent as a dead player |
+| Choosing which clients see an entity, `.customizeentityforclient` included | QSS, FTE | partial | a `viewmodelforclient` entity isn't sent to anyone, its player included |
 | More than 16 players | QSS | missing | a server takes 16; the client can read 255 |
 | Clipping against rotated brush models | QSS, FTE | missing | `checkextension` says no to `DP_SV_ROTATINGBMODEL` |
-| `sv_netsort`: nearest entities first when there are too many to send | IW | missing | |
+| `sv_netsort`: the nearest and largest entities first when there are too many to send | IW | missing | |
 | `map_checks` | IW | missing | |
 | Level titles in `maps`, `maps <gamedir>`, `maps_mod` | IW, QS | missing | the Maps menu has titles |
-| `sv_nqplayerphysics`, `sv_airaccelerate`, `pm_slidefix`, and `pm_bunny*` except the speed cap | QSS, FTE | missing | |
+| `sv_nqplayerphysics`: NetQuake's movement for walking players | QSS, FTE | missing | Quakespasm-Spiked's default |
+| `pm_bunnyfriction`: a moment of friction before a jump, as in NetQuake | QSS | missing | on by default there, with `pmove`; see Decisions |
+| `pm_slidefix`, `pm_airstep` and QuakeWorld's other `pm_*` settings | QSS, FTE | missing | `pm_bunnyspeedcap` is done |
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
-| `EXT_DIMENSION_*` visibility layers | FTE | missing | |
+| `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
+| Armour, ammo and shells above 255 on the HUD | QS, IW | missing | 300 shells show as 44; the client can read more |
+| Quakespasm-Spiked's additions to a save: precaches and light styles above 63 | QSS | missing | particle effects are kept; `svs.serverflags` isn't written, but is set from the QuakeC global on load |
+| A join password, and choosing the next map in a browser's room | QW, FTE | missing | a room on the game server takes a list of maps |
 | Entities from a second BSP file | FTE | missing | |
 
 ## Open issues
 
-- When the page rejects a save that the server's Worker wrote, the Worker isn't
-  told (`invalidateSave` in `src/host/page_server.ts` does nothing), so it stays
-  the save that `sv_autoload` picks.
+- An infinite velocity or position isn't caught: `clampVelocity`
+  (`src/sim/check_velocity.ts`) tests for NaN only, where id's `IS_NAN` is true of
+  infinity too, sets the axis to 0 and warns.
+- With a mission pack or Quoth, a player whose `.weapon` is 0 gets a `svc_clientdata`
+  one byte short, and the client misreads the rest of the message. id and Ironwail have
+  this bug; QuakeSpasm doesn't.
+- A swimmer can't climb out onto a door, a lift or any other brush entity, only onto
+  the world: `checkWaterJump` in `src/sim/pmove/pmove.ts` looks for the ledge with
+  `pointContents`, which skips solid entities, and misses a ledge thinner than about 8
+  units. NetQuake's jump, in QuakeC, finds both; so does Quakespasm-Spiked's `pmove`.
+- A walking player in a 135-degree corner still falls very slowly: `pmove` has the bug
+  that `sv_gameplayfix_creasevelocity` fixes, and doesn't read the cvar.
+- Something that isn't a player and is left behind by the lift or train it rode can
+  hang in the air, because it keeps `FL_ONGROUND`. Quakespasm-Spiked's rule, which
+  id's doesn't have.
+- An item on a lift with a player in it can have its box shrunk to a point, as in
+  id's; only Quakespasm-Spiked leaves players out of that test.
+- A corpse caught inside a door or lift falls out of the map: a trace that starts
+  inside an entity forgets the floor it had already hit (`svClipToTouch`). id's bug,
+  which DarkPlaces fixes.
+- A flying or swimming monster that starts inside a wall moves through solid, as in
+  id's.
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and the
   version 6 test uses a file written by hand, not by the rerelease. (unchecked)
-- Browser saves are tried in Chromium only; Safari and Firefox are not. (unchecked)
-- NetQuake's movement functions, `svMovestep`, and the `kill`, `pause`, `status`
-  and `color` commands were compared with the C from memory, not its source.
-- `sv_nostep` and the water-jump fix weren't compared with the reference engines.
-  (unchecked)
+- The smoke test saves through the Worker in Playwright's Firefox and WebKit too, but
+  loading a save, and a large one, are tried in Chromium only. (unchecked)
 - Collision is worked out in doubles, where C uses floats, so a trace that only
   just touches may differ. Nobody has measured how often.
 
@@ -135,7 +166,7 @@ Known limits of prediction:
 Defaults:
 
 - `sys_ticrate` is 1/60 for smoother multiplayer; id, QuakeSpasm and Ironwail
-  use 0.05.
+  use 0.05. Only the game server uses it.
 - `sv_aim` is 1, which turns vertical autoaim off, as in QuakeSpasm and Ironwail.
   id's is 0.93.
 - `sv_altnoclip` is 0; QuakeSpasm and Ironwail use 1.
@@ -155,11 +186,19 @@ predicts all but the last:
 - `sv_gameplayfix_tosssplash`: a grenade that crosses the water's surface in
   flight makes no splash, because the water is checked only after a bounce.
 
-The second and third act only on NetQuake's physics, because `pmove` hasn't got
-those bugs.
+The second and third act only on NetQuake's physics. `pmove` counts any entity as
+ground whatever the cvar says, and has the third bug (see Open issues).
 
 What walking players lost when they moved to `pmove`. Each could be ported back:
 
+- the friction of the moment between landing and jumping again: `pmove` jumps first,
+  so bunny-hopping keeps more speed than in NetQuake;
+- `edgefriction`: `pmove` doubles friction at a ledge whatever it is set to, and
+  looks for the ledge with the player's whole box, so it rarely acts. The Local game
+  menu still has the slider;
+- `sv_nostep`;
+- `SV_TryUnstick`: a player who overlaps a corner by up to 2 units and walks straight
+  at the wall stops, where NetQuake's walked on;
 - looking up or down slows walking (`SV_ClientThink`), and kicks and rolls of
   the view turn it;
 - `SV_WallFriction`, the drag of facing a wall;
@@ -169,7 +208,8 @@ What walking players lost when they moved to `pmove`. Each could be ported back:
 - id1's own test for a jump out of water (`pmove` has its own).
 
 Positions travel in eighths of a unit, so a player can be a hair inside a wall on
-one side and not on the other. A step that starts still and stuck therefore
+one side and not on the other (a float would take the same 4 bytes: see
+[netplay](netplay.md#open-issues)). A step that starts still and stuck therefore
 starts from the rounded position, as Quakespasm-Spiked's `PM_NudgePosition`
 does. Rounding every step, as it does, was tried and dropped: slow drift across
 an axis was lost, and players who had stood by a wall stopped dead when they
@@ -185,17 +225,26 @@ Other differences:
   entity clips by its brush model whatever its movetype, or as its box if it has no
   brush model, and one with an unknown movetype sits the frame
   out.
-- Walking out of water tests the walker's own jump time, as Quakespasm-Spiked
-  does; id tests the last client that ran.
-- A pusher gets its own `solid` back after a move; id sets `SOLID_BSP`.
+- In NetQuake's walk, whether a player can step up tests their own water jump
+  (`FL_WATERJUMP`), as Quakespasm-Spiked does; id, QuakeSpasm and Ironwail test the
+  last client that ran.
+- A pusher gets its own `solid` back after a move, as in QuakeSpasm; id sets
+  `SOLID_BSP`.
 - A train that rises as it travels carries players who touch each other,
   whichever joined first. id's pushes each entity once, in the order of the entity
   list, and held the train for good if the one behind came first. A rotating
   brush (`svPushRotate`) still does.
 - A trace to a position that isn't a finite number stops at its start; in id's it
-  loops for ever.
-- `load` clears the world and every entity first, and an unknown save version is
-  an error the player can recover from.
+  can loop for ever.
+- `load` clears each entity before reading it, the world too, as Ironwail does; id
+  clears only its fields. It checks the save first (it decodes, has the right
+  version, a safe map name) and prints why when it refuses, leaving the game, its
+  cvars and the demo loop as they were; the reference engines change those first,
+  and QuakeSpasm and Ironwail end the game on a wrong version. A refused save is
+  told to the Worker, which stops picking it for `sv_autoload`. It sets
+  `svs.serverflags` from the save, as Quakespasm-Spiked does.
+- `ClientDisconnect` runs for a player whose connection is lost, too; id and
+  QuakeSpasm skip it, which leaves their body solid.
 
 Kept from the references: collision ignores an entity's `.scale`, and a map whose
-collision tree loops back on itself hangs the server.
+clipnodes loop back on themselves hangs the server.

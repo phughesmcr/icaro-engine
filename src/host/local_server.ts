@@ -133,6 +133,12 @@ export interface LocalServerLink {
    */
   autosave(done: (map: string | null) => void): void;
   /**
+   * The page refused the save slot name (it won't decode, has the wrong
+   * version or a bad map name): the server forgets it as its last save, so
+   * `sv_autoload` doesn't pick it.
+   */
+  invalidateSave(name: string): void;
+  /**
    * The slot of the newest save of the game it runs, written or loaded by this
    * page, or null with none. It outlives a level change.
    */
