@@ -29,8 +29,10 @@ export async function addStoredPak(
   });
   comSetOnDemandBlobs(true);
   try {
+    const pack = await comOpenBlobPak(new Blob([bytes]), "stored.pak");
+    if (pack === null) throw new Error("stored.pak didn't open");
     // path id 0: a fresh search path would make this the base, for later tests
-    comAddPack(await comOpenBlobPak(new Blob([bytes]), "stored.pak"), 0);
+    comAddPack(pack, 0);
   } finally {
     comSetOnDemandBlobs(false);
   }
