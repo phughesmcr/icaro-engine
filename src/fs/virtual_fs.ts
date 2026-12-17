@@ -31,6 +31,7 @@ import {
   PAK_LIST_FILE,
   PakError,
   type PakErrorCode,
+  type PakReader,
   pakValidationMessage,
   validatePack,
 } from "./pak_format.ts";
