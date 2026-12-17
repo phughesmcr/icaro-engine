@@ -815,7 +815,11 @@ const testPositionTrace = new Trace();
  * This could be a lot more efficient... Returns the entity that has `ent`
  * stuck (the world when a trace names none), as Ironwail does, not always the
  * world as id's: sv_gameplayfix_elevators needs to know the pusher.
+ * Deviation: as Quakespasm-Spiked, a SOLID_NOT or SOLID_TRIGGER entity (an
+ * item) is tested against brush entities only, as a SOLID_BSPTRIGGER is, so
+ * that a player on the lift with it doesn't count as being stuck in them.
  * @see Ironwail Quake/world.c SV_TestEntityPosition
+ * @see Quakespasm-Spiked Quake/world.c SV_TestEntityPosition
  */
 export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
   const trace = svMoveInto(
@@ -824,7 +828,10 @@ export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
     ent.v.mins,
     ent.v.maxs,
     ent.v.origin,
-    ent.v.solid === SOLID_BSPTRIGGER ? MOVE_NOMONSTERS : 0,
+    ent.v.solid === SOLID_NOT || ent.v.solid === SOLID_TRIGGER ||
+      ent.v.solid === SOLID_BSPTRIGGER ?
+      MOVE_NOMONSTERS :
+      0,
     ent,
     testPositionTrace,
   );
@@ -1139,6 +1146,8 @@ function traceCopy(src: Trace, dst: Trace): void {
  * svClipToLinks' exact clip of one edict, at origin, and its keeping the
  * nearer trace. Not in C as a function: antilag.ts's rewound players are
  * clipped by it too (svClipToLagged).
+ * @see WinQuake/world.c SV_ClipToLinks
+ * @see DarkPlaces collision.c Collision_CombineTraces
  */
 function svClipToTouch(
   touch: Edict,
@@ -1170,22 +1179,26 @@ function svClipToTouch(
     );
   }
 
-  if (
-    trace.allsolid || trace.startsolid || trace.fraction < clip.trace.fraction
-  ) {
+  const inside = trace.allsolid || trace.startsolid;
+  // Only a brush entity keeps the nearer hit (below). A box is replaced as in
+  // id's: a rocket or nail fired point-blank starts inside the monster's
+  // MOVE_MISSILE-expanded box, and the trace naming the monster is what makes
+  // SV_Impact count a direct hit, even with a wall within that frame's move.
+  const replaces = inside && (clip.trace.fraction === 1 ||
+    touch._floatView[EV_SOLID] !== SOLID_BSP);
+  if (trace.fraction < clip.trace.fraction || replaces) {
     trace.ent = touch;
     // C assigns the struct by value; copy out of the scratch trace
-    if (clip.trace.startsolid) {
-      traceCopy(trace, clip.trace);
-      clip.trace.startsolid = true;
-    } else {
-      traceCopy(trace, clip.trace);
-    }
-
-    // Unreachable, as in world.c SV_ClipToLinks; kept to mirror the C.
-    // deno-lint-ignore no-dupe-else-if
-  } else if (trace.startsolid) {
+    const startsolid = clip.trace.startsolid;
+    traceCopy(trace, clip.trace);
+    if (startsolid) clip.trace.startsolid = true;
+  } else if (inside) {
+    // Deviation: id's replaces the trace with this one, whatever it has hit
+    // already, so a corpse caught in a door forgot the floor and fell out of
+    // the map. As DarkPlaces (collision.c Collision_CombineTraces), keep the
+    // nearer hit, its ent and plane, and take only the flags.
     clip.trace.startsolid = true;
+    if (trace.allsolid) clip.trace.allsolid = true;
   }
 }
 

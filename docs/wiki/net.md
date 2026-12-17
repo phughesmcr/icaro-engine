@@ -53,6 +53,9 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 
 ## Open issues
 
+- Recordings are in Icaro's own protocol, so other engines can't play them, and
+  Icaro can't after its revision changes. [demo-recording](../design/demo-recording.md)
+  is the accepted design for recording in protocol 999.
 - The tests play one recorded demo to its end, a protocol 999 one from
   Quakespasm-Spiked, and read the messages of two of LibreQuake's (15 and 999). No
   recorded 666 demo has been tried, nor one that scales entities. (unchecked)
