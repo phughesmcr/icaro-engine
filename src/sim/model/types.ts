@@ -1133,7 +1133,10 @@ export class Model {
 
   /** Number of BSP vertices. */
   numvertexes = 0;
-  /** Vertex positions, three values each. */
+  /**
+   * Vertex positions, three values each.
+   * @see WinQuake/gl_model.h mvertex_t
+   */
   vertexes: Float32Array | null = null;
 
   /** Number of BSP edges. */
@@ -1142,6 +1145,7 @@ export class Model {
    * Each edge's start and end vertex numbers, with one spare edge at the end.
    * Deliberate deviation (Ironwail medge_t): 32 bits, as a BSP2 map can have
    * more than 65,535 vertexes. The C holds unsigned shorts.
+   * @see WinQuake/gl_model.h medge_t
    */
   edges: Uint32Array | null = null;
 
