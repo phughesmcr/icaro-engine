@@ -44,7 +44,10 @@ const face = (samples: number[]): SurfaceFixture => ({
 });
 
 function changesFor(pages: number): LightmapChanges {
-  return { rects: new Int32Array(pages * 4), dirty: new Uint8Array(pages) };
+  return {
+    rows: new Uint8Array(pages * BLOCK_HEIGHT),
+    dirty: new Uint8Array(pages),
+  };
 }
 
 /** A model of the faces, placed as buildLightmaps does, with filled planes. */
@@ -78,8 +81,13 @@ function texel(m: Model, f: number, s: number, t: number, p = 0, c = 0) {
   ];
 }
 
-function rect(changes: LightmapChanges, page: number): number[] {
-  return Array.from(changes.rects.subarray(page * 4, page * 4 + 4));
+/** The page's changed rows. */
+function rows(changes: LightmapChanges, page: number): number[] {
+  const out: number[] = [];
+  for (let t = 0; t < BLOCK_HEIGHT; t++) {
+    if (changes.rows[page * BLOCK_HEIGHT + t] !== 0) out.push(t);
+  }
+  return out;
 }
 
 /** A frame with one white dynamic light of the given radius at the origin. */
@@ -130,7 +138,7 @@ Deno.test("glCreateSurfaceLightmap packs faces, rFillLightmapPlanes writes their
     );
     assertEquals(texel(m, 1, 1, 1), 80, "b's last sample");
     assertEquals(changes.dirty[0], 0, "the build empties the pages' changes");
-    assertEquals(rect(changes, 0), [W, BLOCK_HEIGHT, 0, 0]);
+    assertEquals(rows(changes, 0), []);
   });
 });
 
@@ -151,7 +159,7 @@ Deno.test("a dynamic light writes the dlight plane and marks the page's rectangl
     light(m, 0, 5);
     lm.rUpdateSurfaceLightmap(m, 0, frame, 5);
     assertEquals(changes.dirty[0], DLIGHT, "only the dlight plane");
-    assertEquals(rect(changes, 0), [0, 0, 2, 2], "a's luxels");
+    assertEquals(rows(changes, 0), [0, 1], "a's rows");
     assertEquals(lm.dlightWriteFrame, 5);
     assertEquals(m.surfaces!.cachedDlight[0], 1);
     // luxel (0, 0) is at the light: 100 units, 200 after >> 7
@@ -161,17 +169,17 @@ Deno.test("a dynamic light writes the dlight plane and marks the page's rectangl
 
     light(m, 1, 5);
     lm.rUpdateSurfaceLightmap(m, 1, frame, 5);
-    assertEquals(rect(changes, 0), [0, 0, 4, 2], "grown over b");
+    assertEquals(rows(changes, 0), [0, 1], "and b's, the same");
 
     // a face left of the rectangle grows it leftwards
     lightmapChangeClear(changes, 0);
     lm.rUpdateSurfaceLightmap(m, 1, frame, 5);
     lm.rUpdateSurfaceLightmap(m, 0, frame, 5);
-    assertEquals(rect(changes, 0), [0, 0, 4, 2], "grown left over a");
+    assertEquals(rows(changes, 0), [0, 1], "b then a");
 
     lightmapChangeClear(changes, 0);
     assertEquals(changes.dirty[0], 0);
-    assertEquals(rect(changes, 0), [W, BLOCK_HEIGHT, 0, 0]);
+    assertEquals(rows(changes, 0), []);
 
     // the next frame the light has gone: the surface is cleared once
     lm.rUpdateSurfaceLightmap(m, 0, frame, 6);
@@ -230,7 +238,7 @@ Deno.test("a changed stain darkens the style plane and marks it", () => {
     assertEquals(stainChangedSurfaces.length, 0, "taken");
     assertEquals(stainChanged[0], 0);
     assertEquals(changes.dirty[0], 1, "the one style plane");
-    assertEquals(rect(changes, 0), [0, 0, 2, 2]);
+    assertEquals(rows(changes, 0), [0, 1]);
     // (127 + light * stain) >> 8
     assertEquals(texel(m, 0, 0, 0), (127 + 100 * 128) >> 8);
     assertEquals(texel(m, 0, 0, 1), (127 + 200 * 128) >> 8);
@@ -252,7 +260,7 @@ Deno.test("lightmapChangesMarkAll marks each page's dlight plane whole", () => {
     build([face([0, 0, 0, 0])], changes);
     lightmapChangesMarkAll(changes, 1);
     assertEquals(changes.dirty[0], DLIGHT);
-    assertEquals(rect(changes, 0), [0, 0, W, BLOCK_HEIGHT]);
+    assertEquals(rows(changes, 0).length, BLOCK_HEIGHT);
     assertEquals(changes.dirty[1], 0, "past the map's pages");
   });
 });

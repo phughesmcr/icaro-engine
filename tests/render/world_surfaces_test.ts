@@ -331,32 +331,46 @@ Deno.test("lightmap upload sends only the changed rows", () => {
   }
 });
 
-Deno.test("lightmap upload on WebGPUBackend uses needsUpdate instead of copyTextureToTexture", () => {
+Deno.test("lightmap upload on WebGPUBackend writes the rows with writeTexture", () => {
   const textures = gl_lightmap.lightmapDlightTextures;
   const tex = makeLightmapTexture();
-  let copyCalled = false;
+  const writes = [];
   const fakeWebGPURenderer = {
-    backend: { isWebGPUBackend: true },
+    backend: {
+      isWebGPUBackend: true,
+      get: (texture) => ({ texture }),
+      device: {
+        queue: {
+          writeTexture(dst, _data, _layout, size) {
+            writes.push([dst.texture, dst.origin.y, size.width, size.height]);
+          },
+        },
+      },
+    },
+    initTexture() {},
     copyTextureToTexture() {
-      copyCalled = true;
+      throw new Error("a GPU-to-GPU copy");
     },
   };
 
   try {
     textures.length = 0;
     textures.push(tex);
+    const version = tex.version;
 
     gl_lightmap.rUploadLightmapRect(
       0,
       { l: 0, t: 4, w: 1, h: 2 },
       fakeWebGPURenderer,
     );
+    assertEqual(writes.length, 1, "one write");
+    assertEqual(writes[0][0], tex, "into the block texture");
     assertEqual(
-      copyCalled,
-      false,
-      "must not call GPU-to-GPU copyTextureToTexture",
+      writes[0].slice(1).join(),
+      "4,256,2",
+      "full-width rows 4 and 5",
     );
-    assertEqual(tex.needsUpdate, true, "needsUpdate set for WebGPU upload");
+    assertEqual(tex.version, version, "no full re-upload");
   } finally {
     textures.length = 0;
   }

@@ -173,8 +173,8 @@ export interface InstanceTable {
  * uploaded it. Sized at map load by the backend, one entry a page.
  */
 export interface LightmapChanges {
-  /** l, t, w and h a page: the rectangle that changed (w and h 0 for none). */
-  readonly rects: Int32Array;
+  /** BLOCK_HEIGHT bytes a page: 1 for a row of luxels that changed. */
+  readonly rows: Uint8Array;
   /** The planes to upload a page, a bit a plane (1 << 3 is the dlights'). */
   readonly dirty: Uint8Array;
 }
