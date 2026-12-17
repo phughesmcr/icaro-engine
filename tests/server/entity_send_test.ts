@@ -183,8 +183,8 @@ Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even 
         `expected 1 entity, got ${pack.numEntities}`,
       );
       assert(
-        pack.state(0).number === 2,
-        `sent entity ${pack.state(0).number}, expected the 16-leaf one`,
+        pack.number[0] === 2,
+        `sent entity ${pack.number[0]}, expected the 16-leaf one`,
       );
     });
   });
@@ -295,7 +295,7 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
         const pack = client.frames[0].entities;
         const sent = [];
         for (let i = 0; i < pack.numEntities; i++) {
-          sent.push(pack.state(i).number);
+          sent.push(pack.number[i]);
         }
         assert(
           sent.join() === cases.filter((c) => c[3]).map((c) => c[0]).join(),

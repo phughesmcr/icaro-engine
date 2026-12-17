@@ -256,6 +256,7 @@ async function initClient() {
     pred: await import("../../src/client/predict/prediction.ts"),
     sizebuf: await import("../../src/net/sizebuf.ts"),
     protocol: await import("../../src/games/shared/protocol.ts"),
+    entity: await import("../../src/sim/entity_types.ts"),
   };
   const msg = new C.sizebuf.SizeBuf();
   msg.data = new Uint8Array(65536);
@@ -304,6 +305,7 @@ function clientBench(packets) {
       slots.clEntityNum(e).baseline.copyFrom(prEdictNum(e).baseline);
     }
 
+    const peState = new C.entity.EntityState();
     let t = 0;
     let h = 2166136261;
     for (const pkt of packets) {
@@ -318,7 +320,7 @@ function clientBench(packets) {
         pred.clGetEntityFrame(pred.clGetServerSequence()).packetEntities;
       h = Math.imul(h ^ pe.numEntities, 16777619) >>> 0;
       for (let i = 0; i < pe.numEntities; i++) {
-        const st = pe.entities[i];
+        const st = pe.load(i, peState);
         h = Math.imul(h ^ st.number, 16777619) >>> 0;
         h = Math.imul(
           h ^ st.modelindex ^ (st.frame << 8) ^ (st.effects << 20) ^
