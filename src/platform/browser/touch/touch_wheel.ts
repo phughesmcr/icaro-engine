@@ -2,11 +2,11 @@
 // Origin: Icaro
 // The weapon wheel on WPN▶
 
+import type { TouchControl } from "./touch_state.ts";
 import { touchPort } from "../../ports/touch_port.ts";
 import { touch_size } from "./touch_cvars.ts";
-import { findTouch, haptic, touchEls } from "./touch_dom.ts";
+import { haptic, touchEls } from "./touch_dom.ts";
 import { weaponNextButton } from "./touch_controls.ts";
-import { onGameTouchEnd } from "./touch_gesture.ts";
 
 // C ones, impulse 1-8)
 const WHEEL_HOLD_MS = 300; // hold time that opens the wheel; a shorter press cycles
@@ -166,61 +166,47 @@ export function touchWheelClose() {
   }
 }
 
-export function onWheelTouchStart(e: TouchEvent): void {
-  e.preventDefault();
-  touchPort.sUnlockAudio();
-  if (wheelTouch !== -1) return; // one finger at a time
+/** WPN\u25b6: a tap cycles weapons; a hold opens the wheel to slide to one */
+export const wheelControl: TouchControl = {
+  down(e) {
+    if (wheelTouch !== -1) return; // one pointer at a time
+    wheelTouch = e.pointerId;
+    haptic(8);
+    weaponNextButton.el.style.background = "rgba(255, 255, 255, 0.3)";
+    wheelTimer = setTimeout(() => {
+      wheelTimer = 0;
+      touchWheelOpen();
+    }, WHEEL_HOLD_MS);
+  },
+  move(e) {
+    if (e.pointerId !== wheelTouch || wheelOpen === false) return;
 
-  wheelTouch = e.changedTouches[0].identifier;
-  haptic(8);
-  weaponNextButton.el.style.background = "rgba(255, 255, 255, 0.3)";
-  wheelTimer = setTimeout(() => {
-    wheelTimer = 0;
-    touchWheelOpen();
-  }, WHEEL_HOLD_MS);
-}
+    const scale = touchWheelScale();
+    const slot = touchWheelSelect(
+      e.clientX - wheelCentre.x,
+      e.clientY - wheelCentre.y,
+      WHEEL_INNER * scale,
+      WHEEL_OUTER * scale,
+      wheelWeapons,
+    );
 
-export function onWheelTouchMove(e: TouchEvent): void {
-  e.preventDefault();
-  if (wheelOpen === false) return;
-
-  const touch = findTouch(e.changedTouches, wheelTouch);
-  if (touch === null) return;
-
-  const scale = touchWheelScale();
-  const slot = touchWheelSelect(
-    touch.clientX - wheelCentre.x,
-    touch.clientY - wheelCentre.y,
-    WHEEL_INNER * scale,
-    WHEEL_OUTER * scale,
-    wheelWeapons,
-  );
-
-  if (slot !== wheelSelected) {
-    wheelSelected = slot;
-    touchWheelHighlight();
-    if (slot !== null) haptic(6);
-  }
-}
-
-export function onWheelTouchEnd(e: TouchEvent): void {
-  e.preventDefault();
-  if (findTouch(e.changedTouches, wheelTouch) === null) return;
-
-  if (wheelOpen) {
-    if (wheelSelected !== null) {
-      touchPort.cbufAddText("impulse " + wheelSelected + "\n");
+    if (slot !== wheelSelected) {
+      wheelSelected = slot;
+      touchWheelHighlight();
+      if (slot !== null) haptic(6);
     }
-  } else {
-    touchPort.cbufAddText(weaponNextButton.command); // a quick tap cycles, as before
-  }
+  },
+  up(id, e) {
+    if (id !== wheelTouch) return;
 
-  touchWheelClose();
-  onGameTouchEnd(e);
-}
+    if (e !== null) { // cancelled sends nothing
+      if (!wheelOpen) {
+        touchPort.cbufAddText(weaponNextButton.command); // a quick tap cycles
+      } else if (wheelSelected !== null) {
+        touchPort.cbufAddText("impulse " + wheelSelected + "\n");
+      }
+    }
 
-export function onWheelTouchCancel(e: TouchEvent): void {
-  e.preventDefault();
-  if (findTouch(e.changedTouches, wheelTouch) === null) return;
-  touchWheelClose();
-}
+    touchWheelClose();
+  },
+};

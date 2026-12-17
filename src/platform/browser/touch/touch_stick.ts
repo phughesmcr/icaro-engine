@@ -1,20 +1,35 @@
 /// <reference lib="dom" />
 // Origin: Icaro
-// The move stick (nipplejs, loaded on demand from the import map)
+// The move stick: a base and a knob under the thumb (touch_stick)
 
-// @ts-types="./nipplejs.d.ts"
-import type { JoystickManager, NippleJS } from "nipplejs";
-import { touchPort } from "../../ports/touch_port.ts";
-import { touchState } from "./touch_state.ts";
-import { touch_lefthanded, touch_size } from "./touch_cvars.ts";
-import { touchEls } from "./touch_dom.ts";
+import { type TouchControl, touchState } from "./touch_state.ts";
+import {
+  touch_lefthanded,
+  touch_opacity,
+  touch_stick,
+  touchLayoutScale,
+} from "./touch_cvars.ts";
+import { makeDiv, touchEls } from "./touch_dom.ts";
+import { touchArea } from "../../ports/touch_port.ts";
+import {
+  runLockEnd,
+  runLockLift,
+  runLockStale,
+  runLockTrack,
+} from "./touch_runlock.ts";
 
 const JOYSTICK_SIZE = 120; // px, at touch_size 1
 const JOYSTICK_DEADZONE = 0.15; // fraction of the radius
 const JOYSTICK_FULL = 0.9; // deflection that gives full speed (the thumb rarely reaches the rim)
-export let nipplejs: NippleJS | null = null;
-let nippleLoad: Promise<void> | null = null;
-let stickManager: JoystickManager | null = null;
+
+/** touch_stick: where the base goes */
+export const STICK_FLOATING = 0; // stays where the thumb landed
+export const STICK_TRAILING = 1; // follows a thumb that passes the rim
+export const STICK_FIXED = 2; // one place in the stick area
+
+// The fixed base's gap from the stick-side and bottom edges (over the status bar)
+const FIXED_SIDE = 48;
+const FIXED_BOTTOM = 72;
 
 // Accumulated values for inMove
 let moveForward = 0;
@@ -23,71 +38,152 @@ let moveRun = false;
 
 const _moveInput = { forward: 0, right: 0, run: false };
 
-let stickScale = -1; // touch_size the stick was built for
-let stickMirror = false; // touch_lefthanded the stick was built for
+// null until stickCreate
+let base: HTMLElement | null = null;
+let knob: HTMLElement | null = null;
+let pointer = -1; // the pointer on the stick
+let radius = JOYSTICK_SIZE / 2;
+let centreX = 0; // the base's centre, client px
+let centreY = 0;
 
-// MOVE STICK (nipplejs)
-
-// Load nipplejs on demand (bundled as a separate chunk by Vite, or resolved
-// through the page's import map in unbundled dev).
-export function stickLoad(): Promise<void> {
-  if (nippleLoad !== null) return nippleLoad;
-
-  nippleLoad = import("nipplejs").then((mod) => {
-    nipplejs = mod.default ?? mod;
-    if (touchState.enabled && stickManager === null) stickCreate();
-  }).catch((err) => {
-    // Try again on the next touchEnable (e.g. back online)
-    nippleLoad = null;
-    console.warn(
-      "Touch: could not load the move stick (nipplejs):",
-      err.message,
-    );
-  });
-
-  return nippleLoad;
-}
-
+/** Builds the stick's elements (touchCreateUI) */
 export function stickCreate(): void {
-  if (
-    nipplejs === null || touchEls.moveZone === null || stickManager !== null
-  ) return;
+  base = makeDiv(
+    "touch-stick",
+    `
+		position: absolute;
+		left: 0;
+		top: 0;
+		border-radius: 50%;
+		box-sizing: border-box;
+		pointer-events: none;
+		background: rgba(255, 255, 255, 0.18);
+		border: 2px solid rgba(255, 255, 255, 0.45);
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+		transition: opacity 120ms;
+		opacity: 0;
+	`,
+  );
+  knob = makeDiv(
+    "touch-stick-knob",
+    `
+		position: absolute;
+		left: 25%;
+		top: 25%;
+		width: 50%;
+		height: 50%;
+		border-radius: 50%;
+		background: rgba(255, 255, 255, 0.85);
+		box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.75);
+	`,
+  );
+  base.appendChild(knob);
+  touchEls.overlay.appendChild(base);
+}
 
-  const scale = Math.min(Math.max(touch_size.value || 1, 0.5), 2);
-  stickScale = scale;
-  stickMirror = touch_lefthanded.value !== 0;
-  stickManager = nipplejs.create({
-    zone: touchEls.moveZone,
-    mode: "dynamic",
-    size: Math.round(JOYSTICK_SIZE * scale),
-    // A see-through base, so it doesn't hide the game, under a solid knob
-    // (nipplejs draws the knob at half opacity)
-    color: { front: "white", back: "rgba(255, 255, 255, 0.25)" },
-    fadeTime: 120,
-    multitouch: false,
-  });
+function stickOpacity(): number {
+  return Math.min(Math.max(touch_opacity.value, 0.1), 1);
+}
 
-  // nipplejs 1.x passes one event object; 0.x passed ( event, data )
-  stickManager.on("start", () => {
-    touchPort.sUnlockAudio();
-  });
-  stickManager.on("move", (evt, data) => {
-    const d = data ?? evt?.data;
-    if (d != null && d.vector != null) {
-      touchSetJoystick(d.vector.x, -d.vector.y);
+function placeBase(): void {
+  base!.style.transform = "translate(" + (centreX - radius) + "px," +
+    (centreY - radius) + "px)";
+}
+
+// The knob (dx, dy) from the base's centre
+function placeKnob(dx: number, dy: number): void {
+  knob!.style.transform = "translate(" + dx + "px," + dy + "px)";
+}
+
+// Where the fixed stick's centre goes
+function placeFixed(): void {
+  const mirror = touch_lefthanded.value !== 0;
+  const scale = touchLayoutScale();
+  const vw = window.innerWidth;
+  const side = FIXED_SIDE * scale + radius +
+    (mirror ? touchArea.insetRight : touchArea.insetLeft);
+  centreX = mirror ? vw - side : side;
+  centreY = Math.max(
+    window.innerHeight - touchArea.insetBottom - FIXED_BOTTOM * scale - radius,
+    radius,
+  );
+}
+
+// With no thumb on it: the fixed stick shows faintly where it is, the others
+// not at all
+function stickRest(): void {
+  if (base === null) return;
+  placeKnob(0, 0);
+  if (touch_stick.value === STICK_FIXED) {
+    placeFixed();
+    placeBase();
+    base.style.opacity = String(stickOpacity() * 0.5);
+  } else {
+    base.style.opacity = "0";
+  }
+}
+
+/** Sizes the stick and, if no thumb is on it, puts it at rest (touchLayout) */
+export function stickLayout(): void {
+  if (base === null) return;
+  const size = Math.round(JOYSTICK_SIZE * touchLayoutScale());
+  radius = size / 2;
+  base.style.width = size + "px";
+  base.style.height = size + "px";
+  if (pointer === -1) stickRest();
+  else base.style.opacity = String(stickOpacity());
+}
+
+// Moves the base, knob and view input for a thumb at (x, y)
+function stickTrack(x: number, y: number): void {
+  let dx = x - centreX;
+  let dy = y - centreY;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d > radius) {
+    dx *= radius / d;
+    dy *= radius / d;
+    if (touch_stick.value === STICK_TRAILING) {
+      centreX = x - dx;
+      centreY = y - dy;
+      placeBase();
     }
-  });
-  stickManager.on("end", () => {
-    touchResetJoystick();
-  });
+  }
+  placeKnob(dx, dy);
+  touchSetJoystick(dx / radius, dy / radius);
+  runLockTrack(moveRun, moveForward, x, y, centreX, centreY, radius);
 }
 
-export function stickDestroy(): void {
-  if (stickManager === null) return;
-  stickManager.destroy(); // emits no 'end' for a stick still held
-  stickManager = null;
-  touchResetJoystick();
-}
+export const stickControl: TouchControl = {
+  down(e) {
+    if (pointer !== -1 || base === null) return; // one thumb at a time
+    pointer = e.pointerId;
+    runLockEnd(); // the stick is touched again
+    if (touch_stick.value === STICK_FIXED) {
+      placeFixed();
+    } else {
+      centreX = e.clientX;
+      centreY = e.clientY;
+    }
+    base.style.opacity = String(stickOpacity());
+    placeBase();
+    stickTrack(e.clientX, e.clientY);
+  },
+  move(e) {
+    if (e.pointerId === pointer) stickTrack(e.clientX, e.clientY);
+  },
+  up(id, e) {
+    if (id !== pointer) return;
+    pointer = -1;
+    if (e !== null && runLockLift(e.clientX, e.clientY)) {
+      moveForward = 1;
+      moveRight = 0;
+      moveRun = true;
+    } else {
+      touchResetJoystick();
+    }
+    stickRest();
+  },
+};
 
 /**
  * x, y: knob offset as a fraction of the radius (screen axes, y down).
@@ -119,10 +215,17 @@ export function touchSetJoystick(x: number, y: number): void {
   moveForward = -y * scale;
 }
 
+/** Stops moving, ends a run lock, and takes the stick off any thumb */
 export function touchResetJoystick(): void {
   moveForward = 0;
   moveRight = 0;
   moveRun = false;
+  runLockEnd();
+}
+
+/** Every frame: a run lock ends with a death, a level change and the like */
+export function stickFrame(): void {
+  if (touchState.enabled && runLockStale()) touchResetJoystick();
 }
 
 /** Returns normalized movement input from joystick */
@@ -135,18 +238,4 @@ export function touchGetMoveInput(): {
   _moveInput.right = moveRight;
   _moveInput.run = moveRun;
   return _moveInput;
-}
-
-/**
- * The stick size is a nipplejs option, and its zone moved if the layout was
- * mirrored: rebuild it when either changes
- */
-export function stickSync(scale: number, mirror: boolean): void {
-  if (
-    stickManager !== null &&
-    (scale !== stickScale || mirror !== stickMirror)
-  ) {
-    stickDestroy();
-    stickCreate();
-  }
 }

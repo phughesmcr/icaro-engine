@@ -42,6 +42,10 @@ export const touch_gyro_deadzone = makeCvarDesc(
 );
 // Gyro smoothing time constant in seconds; 0 = off
 export const touch_gyro_smooth = makeCvarDesc("touch_gyro_smooth", "0", true);
+// The move stick (touch_stick.ts): 0 floating, 1 trailing, 2 fixed
+export const touch_stick = makeCvarDesc("touch_stick", "1", true);
+// Lift on a target above a fully forward stick to keep running
+export const touch_runlock = makeCvarDesc("touch_runlock", "0", true);
 export const touch_size = makeCvarDesc("touch_size", "1", true); // button scale
 export const touch_opacity = makeCvarDesc("touch_opacity", "0.6", true);
 export const touch_lefthanded = makeCvarDesc("touch_lefthanded", "0", true); // mirror the layout
@@ -59,6 +63,8 @@ export function touchRegisterCvars(): void {
   touchPort.cvarRegisterVariable(touch_gyro_sensitivity);
   touchPort.cvarRegisterVariable(touch_gyro_deadzone);
   touchPort.cvarRegisterVariable(touch_gyro_smooth);
+  touchPort.cvarRegisterVariable(touch_stick);
+  touchPort.cvarRegisterVariable(touch_runlock);
   touchPort.cvarRegisterVariable(touch_size);
   touchPort.cvarRegisterVariable(touch_opacity);
   touchPort.cvarRegisterVariable(touch_lefthanded);

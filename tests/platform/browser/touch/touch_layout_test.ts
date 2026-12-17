@@ -5,6 +5,7 @@ import {
   makeInputDom,
   withFakeGlobals,
 } from "../../../support/fake_input_dom.ts";
+import { fingers } from "../../../support/touch_input.ts";
 import { menuState } from "../../../../src/ui/menu/menu_state.ts";
 import { cmdState } from "../../../../src/console/cmd_state.ts";
 import { cvarState } from "../../../../src/console/cvar_state.ts";
@@ -231,13 +232,6 @@ function withFakeDom(fn) {
   return withFakeGlobals(dom, fn, { pointer: "(pointer: coarse)" });
 }
 
-const touchEvent = (type, id) => ({
-  type,
-  changedTouches: [{ identifier: id, clientX: 0, clientY: 0 }],
-  targetTouches: [],
-  preventDefault() {},
-});
-
 function pointer(type, x, y, target) {
   return {
     type,
@@ -291,6 +285,7 @@ Deno.test("touch controls place, hide and add buttons from the active layout", (
       assertEqual(byId("touch-fire").style.display, "none", "FIRE hidden");
       assertEqual(byId("touch-chat").style.display, "none", "CHAT hidden");
 
+      const touched = fingers(body);
       const atk = byId("touch-custom-1");
       assertEqual(atk !== null, true, "custom button made");
       assertEqual(atk.textContent, "ATK", "its label");
@@ -310,23 +305,23 @@ Deno.test("touch controls place, hide and add buttons from the active layout", (
       );
 
       // A +command is held while the finger stays, released on lift
-      atk.fire("touchstart", touchEvent("touchstart", 1));
+      touched.downOn(1, "touch-custom-1");
       assertEqual(run().join("|"), "+tl 1001", "pressed");
-      atk.fire("touchend", touchEvent("touchend", 1));
+      touched.up(1);
       assertEqual(run().join("|"), "-tl 1001", "released");
-      byId("touch-custom-2").fire("touchstart", touchEvent("touchstart", 2));
-      byId("touch-custom-2").fire("touchend", touchEvent("touchend", 2));
+      touched.downOn(2, "touch-custom-2");
+      touched.up(2);
       assertEqual(run().join("|"), "tlsay", "a plain command runs once");
 
       // Disabling the controls lets go of a held one
-      atk.fire("touchstart", touchEvent("touchstart", 3));
+      touched.downOn(3, "touch-custom-1");
       run();
       touch.touchDisable();
       assertEqual(run().join("|"), "-tl 1001", "released on disable");
 
       // So does removing it, and changing its command
       touch.touchEnable();
-      atk.fire("touchstart", touchEvent("touchstart", 4));
+      touched.downOn(4, "touch-custom-1");
       run();
       tl.tlSetCustom(0, { command: "tlsay" });
       touch.touchFrame();
@@ -380,8 +375,9 @@ Deno.test("layout editor: shows the controls, drags a button, keeps keys from th
       assertEqual(tl.tlActive().custom[0].cy, 120, "and up");
 
       // Touch input does nothing while editing
-      byId("touch-custom-1").fire("touchstart", touchEvent("touchstart", 5));
-      byId("touch-custom-1").fire("touchend", touchEvent("touchend", 5));
+      const touched = fingers(body);
+      touched.downOn(5, "touch-custom-1");
+      touched.up(5);
       assertEqual(run().length, 0, "no command while editing");
 
       // Keys stop at the editor; Escape closes it
@@ -527,7 +523,8 @@ Deno.test("held buttons let go when hidden or when the editor opens", async () =
       touch.touchFrame();
       const a = byId("touch-custom-1");
 
-      a.fire("touchstart", touchEvent("touchstart", 1));
+      const touched = fingers(body);
+      touched.downOn(1, a.id);
       assertEqual(run().join("|"), "+tl 1001", "custom pressed");
       tl.tlSetCustom(0, { hidden: true });
       touch.touchFrame();
@@ -535,7 +532,7 @@ Deno.test("held buttons let go when hidden or when the editor opens", async () =
 
       tl.tlSetCustom(0, { hidden: false });
       touch.touchFrame();
-      a.fire("touchstart", touchEvent("touchstart", 2));
+      touched.downOn(2, a.id);
       run();
       editor.teOpen();
       assertEqual(run().join("|"), "-tl 1001", "released when editing");
@@ -543,7 +540,7 @@ Deno.test("held buttons let go when hidden or when the editor opens", async () =
 
       touch.touchEnable();
       const fire = byId("touch-fire");
-      fire.fire("touchstart", touchEvent("touchstart", 3));
+      touched.downOn(3, "touch-fire");
       assertEqual(ci.inAttack.state & 1, 1, "FIRE held");
       tl.tlSetButton("touch-fire", undefined, undefined, undefined, true);
       touch.touchFrame();
@@ -670,8 +667,13 @@ function shownButton(id, side, inset) {
   const el = byId(id);
   const px = (v) => Number(/\+ (-?[\d.]+)px\)$/.exec(v)[1]);
   const size = parseFloat(el.style.width);
+  // A stick-side button is placed from the other edge
+  const x = el.style[side] ?
+    inset.side + px(el.style[side]) + size / 2 :
+    windowTarget.innerWidth - inset.side - size / 2 -
+    px(el.style[side === "right" ? "left" : "right"]);
   return {
-    x: inset.side + px(el.style[side]) + size / 2,
+    x,
     y: inset.bottom + px(el.style.bottom) + size / 2,
     size,
   };
@@ -700,7 +702,8 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
   // The default buttons never overlap each other (the lift moves them as one)
   for (const a of tl.TL_MOVABLE) {
     for (const b of tl.TL_MOVABLE) {
-      if (a === b) continue;
+      // (buttons on opposite sides of the screen are placed from their own edge)
+      if (a === b || a.stickSide !== b.stickSide) continue;
       const gap = Math.hypot(a.cx - b.cx, a.cy - b.cy) - (a.size + b.size) / 2;
       if (gap < 4) throw new Error(`${a.id} and ${b.id} ${gap} px apart`);
     }
@@ -849,9 +852,13 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
       // The editor picks DOWN up where it is shown, so it doesn't jump
       editor.teOpen();
       const layer = byId("touch-layout-editor");
-      windowTarget.fire("pointerdown", pointer("pointerdown", 300, 300, layer));
-      windowTarget.fire("pointermove", pointer("pointermove", 300, 290, layer));
-      windowTarget.fire("pointerup", pointer("pointerup", 300, 290, layer));
+      const [x, y] = fingers(body).centre("touch-movedown");
+      windowTarget.fire("pointerdown", pointer("pointerdown", x, y, layer));
+      windowTarget.fire(
+        "pointermove",
+        pointer("pointermove", x, y - 10, layer),
+      );
+      windowTarget.fire("pointerup", pointer("pointerup", x, y - 10, layer));
       const b = tl.tlButton("touch-movedown", {});
       assertEqual(b.cy, 100 + lift + 10, "dragged up from its lifted spot");
 

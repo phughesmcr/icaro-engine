@@ -63,6 +63,10 @@ interface TLMovable {
   cx: number;
   cy: number;
   size: number;
+  /** cx is from the stick's side, not the action side */
+  stickSide?: boolean;
+  /** starts hidden */
+  hidden?: boolean;
 }
 
 /** A button as tlButton reports it */
@@ -146,6 +150,8 @@ export const TL_CUSTOM_KEY_BASE = 1000;
 // deno-fmt-ignore -- a table reads better in rows
 export const TL_MOVABLE: TLMovable[] = [
   { id: "touch-fire",        label: "FIRE", cx: 100, cy: 112, size: 88 },
+  // A second FIRE above the stick, measured from the stick side
+  { id: "touch-fire2",       label: "FIRE", cx: 100, cy: 240, size: 64, stickSide: true, hidden: true },
   { id: "touch-jump",        label: "JUMP", cx: 48,  cy: 48,  size: 64 },
   { id: "touch-weapon-next", label: "WPN▶", cx: 96,  cy: 206, size: 56 },
   { id: "touch-weapon-prev", label: "◀",    cx: 168, cy: 176, size: 44 },
@@ -164,8 +170,14 @@ export const TL_HIDE_ONLY: { id: string; label: string; hidden: boolean }[] = [
   { id: "touch-chat", label: "CHAT", hidden: false },
 ];
 
+/** Is button id placed from the stick's side, not the action side */
+export function tlStickSide(id: string): boolean {
+  return tlDefault(id)?.stickSide === true;
+}
+
 // Whether a button the player hasn't changed is hidden
 function tlHiddenByDefault(id: string): boolean {
+  if (tlDefault(id)?.hidden === true) return true;
   for (const b of TL_HIDE_ONLY) if (b.id === id) return b.hidden;
   return false;
 }

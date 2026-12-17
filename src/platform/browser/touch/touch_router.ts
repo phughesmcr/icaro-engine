@@ -1,0 +1,183 @@
+/// <reference lib="dom" />
+// Origin: Icaro
+// The game controls' one pointer router: which control each pointer holds, from
+// pointerdown until it lifts or is lost
+
+import { touchPort } from "../../ports/touch_port.ts";
+import { K_ESCAPE } from "../../key_codes.ts";
+import { type TouchControl, touchState } from "./touch_state.ts";
+import { touchLayoutScale } from "./touch_cvars.ts";
+import { pressKey, touchEls } from "./touch_dom.ts";
+import {
+  barButtons,
+  customButtons,
+  holdButtons,
+  tapButtons,
+  weaponNextButton,
+} from "./touch_controls.ts";
+import { customControl, holdControl, tapControl } from "./touch_buttons.ts";
+import { wheelControl } from "./touch_wheel.ts";
+import { stickControl } from "./touch_stick.ts";
+import { lookControl } from "./touch_look.ts";
+import { onGameTouchEnd } from "./touch_gesture.ts";
+
+/** How far past its drawn edge a button can be touched, at touch_size 1 */
+export const TOUCH_HIT_SLOP = 8;
+/** The least width and height of a button's touchable area, in CSS pixels */
+export const TOUCH_HIT_MIN = 44;
+
+/** A button as drawn: its bounding box, and whether it is a circle */
+export interface HitBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  round: boolean;
+}
+
+/**
+ * The box a touch at (x, y) is on, or -1. A drawn button wins over another's
+ * margin (slop past the edge, and at least TOUCH_HIT_MIN across); between
+ * two of a kind, the nearest centre wins.
+ */
+export function touchHitTest(
+  x: number,
+  y: number,
+  boxes: readonly HitBox[],
+  slop: number,
+): number {
+  let best = -1;
+  let bestDrawn = false;
+  let bestDistance = Infinity;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    const halfW = b.width / 2;
+    const halfH = b.height / 2;
+    const dx = Math.abs(x - (b.left + halfW));
+    const dy = Math.abs(y - (b.top + halfH));
+    const d = Math.hypot(dx, dy);
+    const drawn = b.round ? d <= halfW : dx <= halfW && dy <= halfH;
+    const min = TOUCH_HIT_MIN / 2;
+    const near = b.round ?
+      d <= Math.max(halfW + slop, min) :
+      dx <= Math.max(halfW + slop, min) && dy <= Math.max(halfH + slop, min);
+    if (!drawn && !near) continue;
+    if (drawn !== bestDrawn ? !drawn : d >= bestDistance) continue;
+    best = i;
+    bestDrawn = drawn;
+    bestDistance = d;
+  }
+  return best;
+}
+
+const pauseControl: TouchControl = {
+  down: () => pressKey(K_ESCAPE),
+  move: () => {},
+  up: () => {},
+};
+
+/** The control under (x, y): a button, else the stick's side or the look area */
+function controlAt(x: number, y: number): TouchControl {
+  const boxes: HitBox[] = [];
+  const controls: TouchControl[] = [];
+  const add = (el: HTMLElement, round: boolean, control: TouchControl) => {
+    if (el.style.display === "none") return;
+    const r = el.getBoundingClientRect();
+    boxes.push({
+      left: r.left,
+      top: r.top,
+      width: r.width,
+      height: r.height,
+      round,
+    });
+    controls.push(control);
+  };
+
+  for (const b of holdButtons) add(b.el, true, holdControl(b));
+  for (const b of tapButtons) {
+    if (barButtons.some((bar) => bar === b)) add(b.el, false, tapControl(b));
+    else add(b.el, true, b === weaponNextButton ? wheelControl : tapControl(b));
+  }
+  for (const b of customButtons) add(b.el, true, customControl(b));
+  add(touchEls.pauseButton, false, pauseControl);
+
+  const i = touchHitTest(x, y, boxes, TOUCH_HIT_SLOP * touchLayoutScale());
+  if (i >= 0) return controls[i];
+  const zone = touchEls.moveZone.getBoundingClientRect();
+  return x >= zone.left && x <= zone.right ? stickControl : lookControl;
+}
+
+// What each pointer on the game controls holds
+const pointers = new Map<number, TouchControl>();
+
+/** Lets go of what pointer id holds. e: its pointerup, null if it was lost */
+function touchReleasePointer(id: number, e: PointerEvent | null): void {
+  const control = pointers.get(id);
+  if (control === undefined) return;
+  pointers.delete(id);
+  control.up(id, e);
+}
+
+/** Lets go of everything (focus loss, a menu, the layout editor) */
+export function touchReleasePointers(): void {
+  for (const id of pointers.keys()) touchReleasePointer(id, null);
+}
+
+function onPointerDown(e: PointerEvent): void {
+  // The mouse switches to mouse controls (web_input.ts); it holds nothing here
+  if (e.pointerType === "mouse" || touchState.editing) return;
+  e.preventDefault();
+  touchPort.sUnlockAudio();
+  touchReleasePointer(e.pointerId, null); // an id whose end never arrived
+
+  const control = controlAt(e.clientX, e.clientY);
+  pointers.set(e.pointerId, control);
+  // To the overlay, so hiding the element under the finger loses nothing
+  try {
+    touchEls.overlay.setPointerCapture?.(e.pointerId);
+  } catch {
+    // no such active pointer (a synthetic event)
+  }
+  control.down(e);
+}
+
+function onPointerMove(e: PointerEvent): void {
+  pointers.get(e.pointerId)?.move(e);
+}
+
+function onPointerUp(e: PointerEvent): void {
+  touchReleasePointer(e.pointerId, e);
+}
+
+function onPointerCancel(e: PointerEvent): void {
+  touchReleasePointer(e.pointerId, null);
+}
+
+// After pointerup this finds nothing. An element under the finger losing the
+// pointer to the overlay's capture bubbles here too, and is not a loss.
+function onLostPointerCapture(e: PointerEvent): void {
+  if (e.target === touchEls.overlay) touchReleasePointer(e.pointerId, null);
+}
+
+// iOS needs this against double-tap zoom, the long-press loupe and the edge
+// back-swipe; it also keeps compatibility mouse events (+attack) from the page
+function onTouchStart(e: TouchEvent): void {
+  e.preventDefault();
+}
+
+/** Takes the game controls' input, or stops taking it */
+export function touchRouterListen(on: boolean): void {
+  const el = touchEls.overlay;
+  const set = (type: string, fn: EventListener) => {
+    if (on) el.addEventListener(type, fn, { passive: false });
+    else el.removeEventListener(type, fn);
+  };
+  set("pointerdown", onPointerDown as EventListener);
+  set("pointermove", onPointerMove as EventListener);
+  set("pointerup", onPointerUp as EventListener);
+  set("pointercancel", onPointerCancel as EventListener);
+  set("lostpointercapture", onLostPointerCapture as EventListener);
+  set("touchstart", onTouchStart as EventListener);
+  // touchend is a user activation: fullscreen and the iOS motion prompt
+  set("touchend", onGameTouchEnd as EventListener);
+}

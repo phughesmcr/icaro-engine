@@ -14,50 +14,17 @@
 // imports; the parts are the touch_*.ts files beside it.
 
 import type { InputDriver } from "../../ports/input_port.ts";
-import { touchPort } from "../../ports/touch_port.ts";
 import { wakeLockHold, wakeLockRelease } from "../wake_lock.ts";
 import { touchState } from "./touch_state.ts";
+import { runLockCreate } from "./touch_runlock.ts";
+import { touchReleasePointers, touchRouterListen } from "./touch_router.ts";
 import { BUTTON_CSS, makeDiv, touchEls } from "./touch_dom.ts";
-import {
-  customButtons,
-  holdButtons,
-  tapButtons,
-  weaponNextButton,
-} from "./touch_controls.ts";
+import { customButtons, holdButtons, tapButtons } from "./touch_controls.ts";
 import { onFullscreenChange, touchExitFullscreen } from "./touch_fullscreen.ts";
 import { gyroStop, gyroUpdate, touchGyroFrame } from "./touch_gyro.ts";
-import { onGameTouchEnd } from "./touch_gesture.ts";
-import {
-  onLookTouchEnd,
-  onLookTouchMove,
-  onLookTouchStart,
-} from "./touch_look.ts";
-import {
-  nipplejs,
-  stickCreate,
-  stickDestroy,
-  stickLoad,
-  touchResetJoystick,
-} from "./touch_stick.ts";
-import {
-  onWheelTouchCancel,
-  onWheelTouchEnd,
-  onWheelTouchMove,
-  onWheelTouchStart,
-  touchWheelClose,
-  WHEEL_NAMES,
-  wheelSlotEls,
-} from "./touch_wheel.ts";
-import {
-  onHoldTouchEnd,
-  onHoldTouchMove,
-  onHoldTouchStart,
-  onPauseTouchStart,
-  onTapTouchEnd,
-  onTapTouchStart,
-  touchReleaseCustom,
-  touchReleaseHold,
-} from "./touch_buttons.ts";
+import { stickCreate, stickFrame, touchResetJoystick } from "./touch_stick.ts";
+import { touchWheelClose, WHEEL_NAMES, wheelSlotEls } from "./touch_wheel.ts";
+import { touchReleaseCustom, touchReleaseHold } from "./touch_buttons.ts";
 import {
   touchLayoutBar,
   touchUpdateBar,
@@ -150,9 +117,7 @@ function touchCreateUI(container: HTMLElement): void {
 	`,
   );
 
-  // Move stick zone (the stick appears where the thumb lands). Its z-index
-  // keeps the stick, which nipplejs puts at 999, under the buttons at any
-  // touch_opacity
+  // The stick's side of the screen
   touchEls.moveZone = makeDiv(
     "touch-move",
     `
@@ -162,7 +127,6 @@ function touchCreateUI(container: HTMLElement): void {
 		height: 100%;
 		pointer-events: auto;
 		touch-action: none;
-		z-index: 0;
 	`,
   );
 
@@ -181,6 +145,8 @@ function touchCreateUI(container: HTMLElement): void {
 
   touchEls.overlay.appendChild(touchEls.moveZone);
   touchEls.overlay.appendChild(touchEls.lookArea);
+  stickCreate();
+  runLockCreate();
 
   for (const b of holdButtons) {
     b.el = makeDiv(b.id, BUTTON_CSS);
@@ -260,70 +226,12 @@ function touchOnResize() {
   touchLayoutBar();
 }
 
-// Listener table, so Enable/Disable add and remove the same functions
-interface GameListener {
-  el: HTMLElement;
-  type: "touchstart" | "touchmove" | "touchend" | "touchcancel";
-  fn: (e: TouchEvent) => void;
-}
-const gameListeners: GameListener[] = [];
-
-function touchBuildListeners(): void {
-  const add = (
-    el: HTMLElement,
-    type: GameListener["type"],
-    fn: (e: TouchEvent) => void,
-  ) => gameListeners.push({ el, type, fn });
-
-  add(touchEls.lookArea, "touchstart", onLookTouchStart);
-  add(touchEls.lookArea, "touchmove", onLookTouchMove);
-  add(touchEls.lookArea, "touchend", onLookTouchEnd);
-  add(touchEls.lookArea, "touchcancel", onLookTouchEnd);
-
-  // The stick itself uses pointer events (nipplejs). Its touch events are
-  // cancelled so no compatibility mousedown reaches the canvas (that would
-  // be +attack), and touchend asks for fullscreen and the gyro permission.
-  const cancel = (e: TouchEvent) => e.preventDefault();
-  add(touchEls.moveZone, "touchstart", (e) => {
-    cancel(e);
-    touchPort.sUnlockAudio();
-  });
-  add(touchEls.moveZone, "touchmove", cancel);
-  add(touchEls.moveZone, "touchend", (e) => {
-    cancel(e);
-    onGameTouchEnd(e);
-  });
-  add(touchEls.moveZone, "touchcancel", cancel);
-
-  for (const b of holdButtons) {
-    add(b.el, "touchstart", (e) => onHoldTouchStart(b, e));
-    add(b.el, "touchmove", (e) => onHoldTouchMove(b, e));
-    add(b.el, "touchend", (e) => onHoldTouchEnd(b, e));
-    add(b.el, "touchcancel", (e) => onHoldTouchEnd(b, e));
-  }
-
-  for (const b of tapButtons) {
-    if (b === weaponNextButton) {
-      add(b.el, "touchstart", onWheelTouchStart);
-      add(b.el, "touchmove", onWheelTouchMove);
-      add(b.el, "touchend", onWheelTouchEnd);
-      add(b.el, "touchcancel", onWheelTouchCancel);
-      continue;
-    }
-
-    add(b.el, "touchstart", (e) => onTapTouchStart(b, e));
-    add(b.el, "touchend", (e) => onTapTouchEnd(b, e));
-    add(b.el, "touchcancel", (e) => onTapTouchEnd(b, e));
-  }
-
-  add(touchEls.pauseButton, "touchstart", onPauseTouchStart);
-}
-
 /**
  * Release FIRE/JUMP if touch is holding them, reset the stick and look
  * tracking. Called by touchDisable and on focus loss.
  */
 export function touchReleaseButtons(): void {
+  touchReleasePointers();
   for (const b of holdButtons) touchReleaseHold(b);
   for (const b of customButtons) touchReleaseCustom(b);
   touchWheelClose();
@@ -343,7 +251,13 @@ export function touchFrame(): void {
 
   touchLayoutFrame();
   touchGyroFrame();
+  stickFrame();
   touchUpdateBar();
+}
+
+// A hidden page may never hear that a finger lifted
+function onVisibilityChange(): void {
+  if (document.visibilityState === "hidden") touchReleaseButtons();
 }
 
 /** Initialize touch controls */
@@ -351,20 +265,19 @@ export function touchInit(container?: HTMLElement | null): void {
   if (touchState.initialized) return;
 
   touchCreateUI(container ?? document.body);
-  touchBuildListeners();
 
   document.addEventListener("fullscreenchange", onFullscreenChange);
   document.addEventListener("webkitfullscreenchange", onFullscreenChange);
 
+  document.addEventListener("visibilitychange", onVisibilityChange);
+
   if (typeof window !== "undefined") {
+    window.addEventListener("blur", touchReleaseButtons);
     window.addEventListener("resize", touchOnResize);
     window.addEventListener("orientationchange", touchOnResize);
   }
 
   touchState.initialized = true;
-
-  // Fetch the stick library now, so it is ready by the first map
-  stickLoad();
 }
 
 /** Enable touch controls (show UI, add listeners) */
@@ -379,12 +292,7 @@ export function touchEnable(): void {
   touchHideSysBar();
   touchUpdatePortraitPrompt();
 
-  for (const l of gameListeners) {
-    l.el.addEventListener(l.type, l.fn, { passive: false });
-  }
-
-  if (nipplejs === null) stickLoad();
-  stickCreate();
+  touchRouterListen(true);
 
   // Gyro if switched on and already allowed (the iOS prompt waits for a tap)
   gyroUpdate(false);
@@ -404,17 +312,14 @@ export function touchDisable(): void {
   touchUpdateNotifyTop();
   touchUpdatePortraitPrompt();
 
-  for (const l of gameListeners) l.el.removeEventListener(l.type, l.fn);
-
-  // A stick held now would never see its pointerup
-  stickDestroy();
+  touchRouterListen(false);
 
   gyroStop();
 
   // Release wake lock when not playing
   wakeLockRelease("touch");
 
-  // Release FIRE/JUMP (their touchend will never arrive), reset the stick
+  // Release FIRE/JUMP and whatever pointers hold, reset the stick
   touchReleaseButtons();
 }
 

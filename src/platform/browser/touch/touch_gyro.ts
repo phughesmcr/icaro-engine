@@ -9,7 +9,7 @@ import {
   touch_gyro_sensitivity,
   touch_gyro_smooth,
 } from "./touch_cvars.ts";
-import { fireButton, holdButtons } from "./touch_controls.ts";
+import { holdButtons, touchFiring } from "./touch_controls.ts";
 
 // Gyroscope state
 let gyroListening = false;
@@ -72,7 +72,7 @@ function onDeviceMotion(e: DeviceMotionEvent): void {
     !gyroModeActive(
       touch_gyro.value,
       touchAiming(),
-      fireButton.touches.size > 0,
+      touchFiring(),
     )
   ) {
     gyroState.x = 0;

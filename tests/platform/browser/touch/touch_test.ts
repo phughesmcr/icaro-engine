@@ -261,6 +261,7 @@ Deno.test("buttons: the bar shrinks to fit a narrow screen", () => {
 });
 
 // DOM-level: tap versus hold on WPN▶
+const { fingers } = await import("../../../support/touch_input.ts");
 const cmd = await import("../../../../src/console/cmd.ts");
 
 const client = await import("../../../../src/client/session.ts");
@@ -344,61 +345,51 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
 
     const wpn = all.find((e) => e.textContent === "WPN▶");
     if (wpn === undefined) throw new Error("WPN button not created");
-    const ev = (type, x, y) => ({
-      type,
-      changedTouches: [{ identifier: 7, clientX: x, clientY: y }],
-      targetTouches: [],
-      preventDefault() {},
-    });
+    const touched = fingers(body);
+    const [wx, wy] = touched.centre("touch-weapon-next");
     const run = () => cmd.cbufExecute();
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // Quick tap: impulse 10 on release
-    wpn.fire("touchstart", ev("touchstart", 528, 328));
-    wpn.fire("touchend", ev("touchend", 528, 328));
+    touched.down(7, wx, wy);
+    touched.up(7);
     run();
     assertEqual(impulses.join(","), "10", "tap cycles");
 
     // Hold: the wheel opens centred on the button, (528, 328), inside the
     // 640x480 view. Slot 7 (rocket launcher) is straight left of it.
     impulses.length = 0;
-    wpn.fire("touchstart", ev("touchstart", 528, 328));
+    touched.down(7, wx, wy);
     await wait(360);
-    wpn.fire("touchmove", ev("touchmove", 528 - 92, 328));
-    wpn.fire("touchend", ev("touchend", 528 - 92, 328));
+    touched.move(7, wx - 92, wy);
+    touched.up(7, wx - 92, wy);
     run();
     assertEqual(impulses.join(","), "7", "rocket launcher slot");
 
     // Release over an unowned slot (straight down is 5): cancel, and a
     // long hold is not a tap
     impulses.length = 0;
-    wpn.fire("touchstart", ev("touchstart", 528, 328));
+    touched.down(7, wx, wy);
     await wait(360);
-    wpn.fire("touchmove", ev("touchmove", 528, 328 + 92));
-    wpn.fire("touchend", ev("touchend", 528, 328 + 92));
+    touched.move(7, wx, wy + 92);
+    touched.up(7, wx, wy + 92);
     run();
     assertEqual(impulses.length, 0, "unowned slot cancels");
 
     // Release in the middle: cancel
-    wpn.fire("touchstart", ev("touchstart", 528, 328));
+    touched.down(7, wx, wy);
     await wait(360);
-    wpn.fire("touchend", ev("touchend", 528, 328));
+    touched.up(7);
     run();
     assertEqual(impulses.length, 0, "release at the centre cancels");
 
     // A second finger cancelled on WPN▶ leaves the first finger's wheel open
-    const ev2 = (type, id, x, y) => ({
-      type,
-      changedTouches: [{ identifier: id, clientX: x, clientY: y }],
-      targetTouches: [],
-      preventDefault() {},
-    });
-    wpn.fire("touchstart", ev("touchstart", 528, 328));
+    touched.down(7, wx, wy);
     await wait(360);
-    wpn.fire("touchstart", ev2("touchstart", 9, 540, 340));
-    wpn.fire("touchcancel", ev2("touchcancel", 9, 540, 340));
-    wpn.fire("touchmove", ev("touchmove", 528 - 92, 328));
-    wpn.fire("touchend", ev("touchend", 528 - 92, 328));
+    touched.down(9, wx + 12, wy + 12);
+    touched.cancel(9);
+    touched.move(7, wx - 92, wy);
+    touched.up(7, wx - 92, wy);
     run();
     assertEqual(
       impulses.join(","),
@@ -408,25 +399,25 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
 
     // The wheel's own finger cancelled: no impulse
     impulses.length = 0;
-    wpn.fire("touchstart", ev("touchstart", 528, 328));
+    touched.down(7, wx, wy);
     await wait(360);
-    wpn.fire("touchmove", ev("touchmove", 528 - 92, 328));
-    wpn.fire("touchcancel", ev("touchcancel", 528 - 92, 328));
-    wpn.fire("touchend", ev("touchend", 528 - 92, 328));
+    touched.move(7, wx - 92, wy);
+    touched.cancel(7);
+    touched.up(7, wx - 92, wy);
     run();
     assertEqual(impulses.length, 0, "cancel sends nothing");
 
     // Releasing all buttons (focus loss, menu) with the wheel open: no
     // impulse, and the pending hold timer is cleared too
-    wpn.fire("touchstart", ev("touchstart", 528, 328));
+    touched.down(7, wx, wy);
     await wait(360);
-    wpn.fire("touchmove", ev("touchmove", 528 - 92, 328));
+    touched.move(7, wx - 92, wy);
     touch.touchReleaseButtons();
-    wpn.fire("touchend", ev("touchend", 528 - 92, 328));
-    wpn.fire("touchstart", ev("touchstart", 528, 328));
+    touched.up(7, wx - 92, wy);
+    touched.down(7, wx, wy);
     touch.touchReleaseButtons();
     await wait(360);
-    wpn.fire("touchend", ev("touchend", 528, 328));
+    touched.up(7);
     run();
     assertEqual(
       impulses.length,
@@ -439,14 +430,14 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
     const down = all.find((e) => e.textContent === "DOWN");
     if (down === undefined) throw new Error("DOWN button not created");
     cl_input.inDown.state = 0;
-    down.fire("touchstart", ev("touchstart", 140, 40));
+    touched.downOn(8, "touch-movedown");
     assertEqual(cl_input.inDown.state & 1, 1, "DOWN held");
-    down.fire("touchend", ev("touchend", 140, 40));
+    touched.up(8);
     assertEqual(cl_input.inDown.state & 1, 0, "DOWN let go on touchend");
-    down.fire("touchstart", ev("touchstart", 140, 40));
-    down.fire("touchcancel", ev("touchcancel", 140, 40));
+    touched.downOn(8, "touch-movedown");
+    touched.cancel(8);
     assertEqual(cl_input.inDown.state & 1, 0, "DOWN let go on touchcancel");
-    down.fire("touchstart", ev("touchstart", 140, 40));
+    touched.downOn(8, "touch-movedown");
     touch.touchReleaseButtons();
     assertEqual(cl_input.inDown.state & 1, 0, "DOWN let go on release-all");
     cl_input.inDown.state = 0;

@@ -38,6 +38,7 @@ import {
   tlSetActive,
   tlSetButton,
   tlSetCustom,
+  tlStickSide,
   tlStore,
 } from "./touch_layout.ts";
 import {
@@ -262,11 +263,14 @@ function tePointerMove(e: PointerEvent): void {
   e.preventDefault();
 
   // Screen px to layout units: x is measured in from the action-side edge
-  // (the right, unless mirrored) and y up from the bottom
+  // (the right, unless mirrored; a stickSide button, from the other) and y up
+  // from the bottom
   const scale = touchLayoutScale();
   const dx = (e.clientX - dragStart.x) / scale;
   const dy = (e.clientY - dragStart.y) / scale;
-  let cx = dragStart.cx + (touchLayoutMirrored() ? dx : -dx);
+  const fromLeft = touchLayoutMirrored() !==
+    (selCustom < 0 && tlStickSide(selId));
+  let cx = dragStart.cx + (fromLeft ? dx : -dx);
   let cy = dragStart.cy - dy;
 
   // Keep the whole button on screen
