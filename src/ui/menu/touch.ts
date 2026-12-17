@@ -223,6 +223,8 @@ const advancedItems: readonly TouchItem[] = [
     step: 0.1,
   },
   { kind: "toggle", label: "Vibration", cvar: "touch_haptics" },
+  // Turning it on shows the first-run hints again
+  { kind: "toggle", label: "Show Hints", cvar: "touch_hints" },
   // The HUD along the top (Quake)
   { kind: "toggle", label: "Touch HUD", cvar: "touch_hud", optional: true },
 ];

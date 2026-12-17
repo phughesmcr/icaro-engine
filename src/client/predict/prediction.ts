@@ -681,6 +681,11 @@ let _clPredmovetype = PM_MOVETYPE_WALK;
 let _clProgramMove = false;
 // The view player's movetype from its last playerinfo (PF_NOCLIP / PF_FLY)
 let _clServermovetype = PM_MOVETYPE_WALK;
+
+/** Web-only: the view player flies, is in noclip or is on a ladder */
+export function clViewFliesOrClimbs(): boolean {
+  return _clServermovetype !== PM_MOVETYPE_WALK || clientMove.onladder;
+}
 // Seconds of the view player's teleport_time left, from its last playerinfo
 let _clServerteleport = 0;
 // The view player's PF_NOPREDICT from its last playerinfo: the server's

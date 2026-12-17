@@ -17,6 +17,7 @@ import type { InputDriver } from "../../ports/input_port.ts";
 import { wakeLockHold, wakeLockRelease } from "../wake_lock.ts";
 import { touchState } from "./touch_state.ts";
 import { runLockCreate } from "./touch_runlock.ts";
+import { hintsCreate, hintsFrame } from "./touch_hints.ts";
 import { touchReleasePointers, touchRouterListen } from "./touch_router.ts";
 import { BUTTON_CSS, makeDiv, touchEls } from "./touch_dom.ts";
 import { customButtons, holdButtons, tapButtons } from "./touch_controls.ts";
@@ -145,7 +146,7 @@ function touchCreateUI(container: HTMLElement): void {
 
   touchEls.overlay.appendChild(touchEls.moveZone);
   touchEls.overlay.appendChild(touchEls.lookArea);
-  stickCreate();
+  const stick = stickCreate();
   runLockCreate();
 
   for (const b of holdButtons) {
@@ -197,6 +198,7 @@ function touchCreateUI(container: HTMLElement): void {
   );
   touchEls.pauseButton.textContent = "❙❙";
   touchEls.overlay.appendChild(touchEls.pauseButton);
+  hintsCreate(stick);
 
   // Never shown: its padding is the safe-area insets, which only CSS can read
   touchEls.insetProbe = makeDiv(
@@ -253,6 +255,7 @@ export function touchFrame(): void {
   touchGyroFrame();
   stickFrame();
   touchUpdateBar();
+  hintsFrame();
 }
 
 // A hidden page may never hear that a finger lifted

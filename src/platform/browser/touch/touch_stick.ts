@@ -17,6 +17,7 @@ import {
   runLockStale,
   runLockTrack,
 } from "./touch_runlock.ts";
+import { HINT_MOVE, hintDid } from "./touch_hints.ts";
 
 const JOYSTICK_SIZE = 120; // px, at touch_size 1
 const JOYSTICK_DEADZONE = 0.15; // fraction of the radius
@@ -47,7 +48,7 @@ let centreX = 0; // the base's centre, client px
 let centreY = 0;
 
 /** Builds the stick's elements (touchCreateUI) */
-export function stickCreate(): void {
+export function stickCreate(): HTMLElement {
   base = makeDiv(
     "touch-stick",
     `
@@ -79,6 +80,7 @@ export function stickCreate(): void {
   );
   base.appendChild(knob);
   touchEls.overlay.appendChild(base);
+  return base;
 }
 
 function stickOpacity(): number {
@@ -109,18 +111,14 @@ function placeFixed(): void {
   );
 }
 
-// With no thumb on it: the fixed stick shows faintly where it is, the others
-// not at all
+// With no thumb on it, a faint stick at the fixed one's place: where the fixed
+// stick is, and for the others a hint that this side moves
 function stickRest(): void {
   if (base === null) return;
   placeKnob(0, 0);
-  if (touch_stick.value === STICK_FIXED) {
-    placeFixed();
-    placeBase();
-    base.style.opacity = String(stickOpacity() * 0.5);
-  } else {
-    base.style.opacity = "0";
-  }
+  placeFixed();
+  placeBase();
+  base.style.opacity = String(stickOpacity() * 0.5);
 }
 
 /** Sizes the stick and, if no thumb is on it, puts it at rest (touchLayout) */
@@ -150,6 +148,7 @@ function stickTrack(x: number, y: number): void {
   }
   placeKnob(dx, dy);
   touchSetJoystick(dx / radius, dy / radius);
+  if (moveForward !== 0 || moveRight !== 0) hintDid(HINT_MOVE);
   runLockTrack(moveRun, moveForward, x, y, centreX, centreY, radius);
 }
 

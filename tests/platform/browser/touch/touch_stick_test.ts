@@ -1,11 +1,11 @@
 // @ts-nocheck: the fake page is untyped
-import { assertEqual, assertNear } from "../../../support/assert.ts";
+import { assert, assertEqual, assertNear } from "../../../support/assert.ts";
 import { byId, withTouchControls } from "../../../support/touch_input.ts";
 
 // On a 640x480 page at touch_size 1 the stick's radius is 60, and its side of
 // the screen is left of x 288
 
-Deno.test("stick: floating stays where the thumb landed", () =>
+Deno.test("stick: floating stays where the thumb landed, and rests as a hint", () =>
   withTouchControls({ touch_stick: "0" }, ({ body, touch, touched }) => {
     const base = byId(body, "touch-stick");
     touched.down(1, 150, 300);
@@ -18,7 +18,8 @@ Deno.test("stick: floating stays where the thumb landed", () =>
     assertEqual(touch.touchGetMoveInput().forward > 0, true, "still forward");
     touched.up(1);
     assertEqual(touch.touchGetMoveInput().forward, 0, "stopped");
-    assertEqual(base.style.opacity, "0", "hidden at rest");
+    assertEqual(base.style.transform, "translate(48px,288px)", "rests");
+    assert(Number(base.style.opacity) > 0, "faintly");
   }));
 
 Deno.test("stick: trailing follows past the rim, so a reversal answers at once", () =>
