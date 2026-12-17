@@ -74,7 +74,7 @@ Known ways to save, which nobody has scheduled:
 - use less memory. An audit on 16 December 2026 found these, largest first:
   - a game with a CSQC program, as Arcane Dimensions, keeps its models' files in
     the page (about 70 MB of AD's), and the page keeps any pak of 64 MB or less
-    from a web server whole;
+    from a web server whole, as the Worker does;
   - textures keep a CPU copy, 15 MB on `lq_e1m1`, and light maps 9. The textures'
     are read again after a lost GPU context and by `gl_picmip`;
   - each network snapshot holds an object an entity: 3.6 MB in each of page and

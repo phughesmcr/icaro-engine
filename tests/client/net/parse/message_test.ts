@@ -54,6 +54,7 @@ const {
   svc_serverinfo,
   svc_signonnum,
   svc_version,
+  svcdp_precache,
   clc_disconnect,
   clc_nop,
   ICAP_OPT_LERPFINISH,
@@ -65,6 +66,12 @@ const { szClear } = sizebuf;
 const { msgWriteByte, msgWriteLong, msgWriteString } = msgIo;
 const { msgWriteShort } = msgIo;
 await import("../../../support/model_bind.ts");
+const {
+  comAddPack,
+  comFileUnfetched,
+  comOpenBlobPak,
+  comSetOnDemandBlobs,
+} = await import("../../../../src/fs/game_files.ts");
 
 /** Runs fn as during demo playback, the only stream 15, 666 and 999 come in */
 function inDemo(fn) {
@@ -176,6 +183,70 @@ Deno.test("a map of the server's name with more submodels than the server's is r
       dir + "/" + map,
       writeMap(false, { ...smallMap(), models: [model, model] }),
     );
+  });
+});
+
+// A page's pak of stored files: no sound, model or map until a precache asks
+async function addStoredPak(entries) {
+  let dirofs = 12;
+  for (const [, body] of entries) dirofs += body.length;
+  const bytes = new Uint8Array(dirofs + 64 * entries.length);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x50, 0x41, 0x43, 0x4B]); // 'PACK'
+  view.setInt32(4, dirofs, true);
+  view.setInt32(8, 64 * entries.length, true);
+  let pos = 12;
+  entries.forEach(([name, body], n) => {
+    const entry = dirofs + n * 64;
+    bytes.set(body, pos);
+    bytes.set(new TextEncoder().encode(name), entry);
+    view.setInt32(entry + 56, pos, true);
+    view.setInt32(entry + 60, body.length, true);
+    pos += body.length;
+  });
+  comSetOnDemandBlobs(true);
+  try {
+    comAddPack(await comOpenBlobPak(new Blob([bytes]), "stored.pak"));
+  } finally {
+    comSetOnDemandBlobs(false);
+  }
+}
+
+Deno.test("a stored pak is read for what a precache names, then let go", async () => {
+  // over the 32k that keeps small models held
+  const bsp = new Uint8Array(40000);
+  bsp.set(new Uint8Array(writeMap(false, smallMap())));
+  const [world, model, late] = ["od", "odmodel", "odlate"].map(
+    (name) => "maps/__" + name + ".bsp",
+  );
+  await addStoredPak([[world, bsp], [model, bsp], [late, bsp]]);
+
+  await lazyMapCase((m) => {
+    writeHello(m, ICARO_REVISION, "quake", [], [], 4);
+    msgWriteByte(m, GAME_DEATHMATCH);
+    msgWriteString(m, "Stored");
+    msgWriteString(m, world);
+    msgWriteString(m, model); // a mod's map precached as a model
+    msgWriteByte(m, 0);
+    msgWriteString(m, "no/such.wav");
+    msgWriteByte(m, 0);
+  }, async () => {
+    await untilMapWaitEnds();
+    assertEqual(cl.modelPrecache[2]?.name, model, "the map as a model loaded");
+    for (const name of [world, model]) {
+      assertEqual(comFileUnfetched(name), true, name + " let go");
+    }
+
+    // a precache during the level
+    szClear(msgState.netMessage);
+    msgWriteByte(msgState.netMessage, svcdp_precache);
+    msgWriteShort(msgState.netMessage, 3);
+    msgWriteString(msgState.netMessage, late);
+    clParseServerMessage();
+    for (let i = 0; i < 200 && cl.modelPrecache[3] === null; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assertEqual(cl.modelPrecache[3]?.name, late, "late model loaded");
   });
 });
 

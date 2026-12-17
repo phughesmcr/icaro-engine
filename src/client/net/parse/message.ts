@@ -247,7 +247,7 @@ export const svcStrings = [
  * server waits for this client's prespawn, as for a slow load in C.
  */
 interface MapWait {
-  readonly name: string;
+  name: string;
   /** null while the fetch runs, then whether the map is here */
   arrived: boolean | null;
   load: () => void;
@@ -508,7 +508,9 @@ export function clParseServerInfo(): void {
     Promise.all(
       fetch.map((name) => comEnsureFile(name).catch(() => false)),
     ).then((found) => {
-      wait.arrived = !found.includes(false);
+      const failed = found.indexOf(false);
+      if (failed !== -1) wait.name = fetch[failed];
+      wait.arrived = failed === -1;
     });
     return;
   }
