@@ -44,12 +44,14 @@ unless the row says otherwise.
 | 2026-12-16 | Garbage the page makes a frame in combat, one run each, WebGPU, Chromium on a Mac | `lq_e1m1` 99 KB before four small fixes and 43 after; `ad_sepulcher` 969 and 148 |
 | 2026-12-17 | All JavaScript memory, page and server Worker, objects and buffers after a collection, on the first map loaded, WebGPU, Chromium on a Mac | `lq_e1m1` 246 MB on 16 December, before the memory fixes, and 215 after: the page's 48 of objects and 95 of buffers, the Worker's 30 and 42. `ad_sepulcher` about 1,610 and 1,480 from the dev server; 1,440 from the built client. The base's `start` 75 |
 | 2026-12-17 | The same total with the game files in the browser's storage, as players have them, before and after the Worker read them only when needed | LibreQuake's `lq_e1m1` 214 and 195 MB; id's `e1m1` 196 and 146; `ad_sepulcher` 1,456 and 1,267, with the page's process 1,630 and 1,440 and its load 3.5 and 3.7 s (medians of 3) |
+| 2026-12-17 | The same total, before and after the page stopped holding a stored pak's sounds, models and maps, medians of 3 (load times of 8, `ad_sepulcher` 18, over three batches) | `lq_e1m1` 155.9 and 126.9 MB, id's `e1m1` 135.6 and 87.3, `ad_sepulcher` 849 and 711; after several map changes 176.6 and 147.6, 156.4 and 108, 901 and 763. Peak resident memory of the page's process while loading 440 and 426 MB, 351 and 319, 1,477 and 1,184. Load 1.45 and 1.49 s, 1.23 and 1.21, 3.77 and 3.82 |
 | 2026-12-17 | The 3D view limited to 1440 lines (`vid_viewlimit`) against no limit, `ad_sepulcher`, M4 Pro, Chromium | 2880x1800: the view's buffers 59 MB without and 42 with, median GPU time 4.4 and 3.6 ms on WebGPU, 5.2 and 4.5 on WebGL2. 3840x2160: 95 and 42 MB, 5.8 and 3.8 ms, 7.0 and 4.8 |
 | 2026-12-17 | All JavaScript memory with the game files in the browser's storage, measured the same way, before and after clipnodes and hull 0 became typed arrays, medians of 5 | `lq_e1m1` 196.3 and 188.6 MB: 3.2 MB less of objects in each of page and Worker, and 1.3 less of buffers in the two together. `ad_sepulcher` 1,266 and 1,203: 25 MB less of objects in each, and 13 less of buffers together. Load 1.16 and 1.17 s, 3.64 and 3.64 s. In Deno, a predicted move took 8 to 29% less time |
 | 2026-12-17 | The same total, before and after edges and vertexes became typed arrays, medians of 5 | `lq_e1m1` 188.7 and 178.3 MB: 5.2 MB less of objects in each of page and Worker. `ad_sepulcher` 1,203 and 1,084: 59 MB less of objects in each. Buffers are the same. Load 1.24 and 1.20 s, 3.77 and 3.74 s |
+| 2026-12-17 | The same total, before and after each entity kept only the vector views it uses, not a slot a QuakeC field, medians of 5 | `ad_sepulcher` (1,129 fields) 848.7 and 829.5 MB: 19.2 MB less of objects in the Worker. `lq_e1m1` 155.9 and 155.7 MB. A server tic takes the same time in Deno |
 | 2026-12-17 | The same total, before and after surfaces, nodes, leafs, planes and texinfo became flat tables, medians of 5 | `lq_e1m1` 178.3 and 155.9 MB: 11.8 MB less of objects in the page and 11.3 in the Worker. `ad_sepulcher` 1,084 and 848: 123 MB less in the page and 119 in the Worker. The tables add 1.3 and 13 MB to the page's buffers; the Worker's shrink by 0.6 and 7.5, because it no longer keeps what only drawing reads. Load 1.20 and 1.18 s, 3.87 and 3.65 s |
+| 2026-12-17 | The same total, before and after the page dropped its copy of the light maps' style planes, medians of 5 | `lq_e1m1` 155.8 and 149.1 MB, `ad_sepulcher` 848 and 825: all of it the page's buffers. After eight LibreQuake maps 176.6 and 169.8, after five changes between Arcane Dimensions' and id's 901 and 879 (medians of 3). Load 1.31 and 1.31 s, 4.2 and 4.0 s. Filling one page again as a brush entity first shows it takes under 1.3 ms, all of `ad_sepulcher`'s after a lost device about 20 ms (M4 Pro) |
 | 2026-12-17 | The 64 network snapshots kept per client, before and after each became one block of typed arrays (75 bytes an entity) | Page and Worker, medians of 3: `lq_e1m1` 155.9 and 155.1 MB, `ad_sepulcher` 848.5 and 843.5 (3 MB less of objects in each, 0.4 more of buffers). The snapshots of a server with 8 players, in Deno: `lq_e1m1` 8.8 and 2.3 MB, `ad_sepulcher` 51 and 6.9, `ad_tears` 95 and 11. Bytes sent are the same; encoding and parsing are no slower |
-| 2026-12-17 | The same total, before and after the page stopped holding a stored pak's sounds, models and maps, medians of 3 (load times of 8, `ad_sepulcher` 18, over three batches) | `lq_e1m1` 155.9 and 126.9 MB, id's `e1m1` 135.6 and 87.3, `ad_sepulcher` 849 and 711; after several map changes 176.6 and 147.6, 156.4 and 108, 901 and 763. Peak resident memory of the page's process while loading 440 and 426 MB, 351 and 319, 1,477 and 1,184. Load 1.45 and 1.49 s, 1.23 and 1.21, 3.77 and 3.82 |
 
 ### How entities are stored
 
@@ -76,8 +78,10 @@ Known ways to save, which nobody has scheduled:
   - a game with a CSQC program, as Arcane Dimensions, keeps its models' files in
     the page (about 70 MB of AD's), and the page keeps any pak of 64 MB or less
     from a web server whole, as the Worker does;
-  - textures keep a CPU copy, 15 MB on `lq_e1m1`, and light maps 9. The textures'
-    are read again after a lost GPU context and by `gl_picmip`.
+  - textures keep a CPU copy, 16 MB on `lq_e1m1` and 64 on `ad_sepulcher`, read
+    again after a lost GPU context and by `gl_texturemode` and
+    `gl_texture_anisotropy`, so dropping them needs a way to make them again. Of
+    the light maps only the dynamic lights' plane keeps one (2 and 12 MB).
 - make less garbage on the server: reusing trace results would take a tic from
   3.2 to 1.7 KB on `lq_e1m1`, and from 28 to 2 on `ad_sepulcher` (measured in
   Deno).
