@@ -811,7 +811,7 @@ export function clLerpPoint(): number {
   // Deliberate deviation from QuakeSpasm/Ironwail: the local server is in a
   // Worker and doesn't tick inside this frame, so its entities lerp as a
   // remote one's do.
-  if (f === 0 || cl_nolerp.value !== 0 || cls.timedemo) {
+  if (f === 0 || cls.timedemo) {
     cl.time = cl.mtime[0];
     return 1;
   }
@@ -836,6 +836,13 @@ export function clLerpPoint(): number {
     }
 
     frac = 1;
+  }
+
+  // Ironwail, QuakeSpasm (johnfitz -- better nolerp behavior): cl_nolerp
+  // only turns off the interpolation. WinQuake returned before the clock
+  // was kept near mtime[0], so a demo then read one message a frame.
+  if (cl_nolerp.value !== 0) {
+    return 1;
   }
 
   return frac;

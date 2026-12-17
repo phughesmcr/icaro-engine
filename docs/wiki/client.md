@@ -75,12 +75,6 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
   - Client QuakeC's `getentity` returns nothing for a missile or gib whose slot
     is at or above `cl.numEntities`, which packet parsing doesn't raise
     (`csqc/delta.ts`).
-- Demos:
-  - In Icaro's own, other players move once a snapshot instead of smoothly.
-  - Tab opens the menu instead of the scores.
-  - `cl_nolerp 1` plays one message a frame, so a fast display plays a demo too
-    fast.
-  - `timedemo` with a missing file leaves timing on until the next connection.
 - The HUD cuts numbers from the left, as id's did: 1234 kills show as 234 at the
   end of a level, and 1005 health as 005. QuakeSpasm and Ironwail don't.
 - The quad, suit and ring tints stay on the screen at the end of a level, as id's

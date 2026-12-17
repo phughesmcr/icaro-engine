@@ -14,6 +14,7 @@ await import("../../src/render/world_surfaces.ts");
 const {
   clClearState,
   clInit,
+  cl_nolerp,
   clLerpPoint,
   clReadFromServer,
   clRelinkEntities,
@@ -206,6 +207,26 @@ Deno.test("CL_LerpPoint lerps a local server's entities as a remote one's", () =
       cl.time = 1.0 + HOST_NETINTERVAL / 4;
       assertNear(clLerpPoint(), 0.25, 1e-4, "frac");
       assertNear(cl.time, 1.0 + HOST_NETINTERVAL / 4, 1e-4, "cl.time kept");
+    }
+  });
+});
+
+Deno.test("cl_nolerp snaps to the newest message without moving the clock", () => {
+  withClientState(() => {
+    const old = cl_nolerp.value;
+    try {
+      cl_nolerp.value = 1;
+      cl.mtime[1] = 1.0;
+      cl.mtime[0] = 1.1;
+      cl.time = 1.025;
+      assertEqual(clLerpPoint(), 1, "frac");
+      // not pulled to mtime[0], which would read one demo message a frame
+      assertNear(cl.time, 1.025, 1e-9, "cl.time kept");
+      cl.time = 1.5; // far ahead: the clock is still pulled back
+      assertEqual(clLerpPoint(), 1, "frac when behind");
+      assertNear(cl.time, 1.1, 1e-9, "cl.time pulled to mtime[0]");
+    } finally {
+      cl_nolerp.value = old;
     }
   });
 });
