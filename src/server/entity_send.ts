@@ -27,31 +27,32 @@ import {
   CM_IMPULSE,
   CM_SIDE,
   CM_UP,
-  ICARO_EXT_ENTEFFECTS,
-  ICARO_EXT_ENTSCALE,
-  ICARO_EXT_HEADER_BYTES,
-  ICARO_EXT_LERPFINISH,
-  ICARO_EXT_PUSHSTOP,
-  ICARO_EXT_STATICEFFECTS,
-  ICARO_EXT_STATICSCALE,
   MAX_PACKET_ENTITIES,
+  momentToWire,
   PE_UPDATE_MASK,
   PF_ALPHA,
   PF_COMMAND,
   PF_DEAD,
   PF_EFFECTS,
+  PF_EMITEFFECT,
+  PF_EXTEND,
   PF_FLY,
   PF_GIB,
+  PF_LERPFINISH,
   PF_MODEL,
   PF_MSEC,
   PF_NOCLIP,
   PF_NOPREDICT,
+  PF_SCALE,
   PF_SKINNUM,
   PF_TELEPORT,
+  PF_TRAILEFFECT,
   PF_VELOCITY1,
   PF_WEAPONFRAME,
+  PUSHSTOP_HORIZON_MS,
+  PUSHSTOP_NONE,
+  PUSHSTOP_STILL,
   PUSHSTOP_UNCAPPED,
-  svc_icaro_ext,
   svc_playerinfo,
 } from "../net/protocol/protocol_defs.ts";
 import { Client, sv, svs } from "./state.ts";
@@ -69,7 +70,6 @@ import { type Edict, MAX_ENT_LEAFS, prEdictToProg } from "../vm/progs.ts";
 import { svCsqcActive, svCsqcIsEntity } from "./csqc.ts";
 import { svPlayerTickOrigin } from "./player.ts";
 import { qcvm } from "../vm/progs_state.ts";
-import { svReserveSignonSpace } from "./signon_buffer.ts";
 import { svModelIndex } from "./precache.ts";
 import {
   svBuildEntityCandidates,
@@ -234,83 +234,20 @@ export function svWriteEntitiesToClient(
     state.skin = ent.v.skin;
     state.effects = effects;
     state.alpha = ent.alpha;
+    // the rest are fields of the delta (svWriteDelta), whatever they were
+    // for the entity before: _state is reused
+    state.scale = svEntScale(ent); // QuakeSpasm sv_main.c: ent->scale
+    state.lerpFinish = svLerpFinishWire(ent);
+    state.trailEffect = svTrailEffect(ent);
+    state.emitEffect = svEmitEffect(ent);
+    state.pushStop = svPushStopWire(ent);
     pack.store(pack.numEntities++, state);
-
-    // QuakeSpasm sv_main.c: ent->scale from the "scale" field
-    if (prExtfields.scale >= 0) {
-      const scale = svEntScale(ent);
-      if (scale !== ENTSCALE_DEFAULT) {
-        svScaleNums[svScaleCount] = e;
-        svScaleVals[svScaleCount] = scale;
-        svScaleCount++;
-      }
-    }
-
-    svAddLerpFinish(ent, e);
-    svAddEntEffects(ent, e);
-    svAddPushStop(ent, e);
-  }
-
-  // Entity scale (ICARO_EXT_ENTSCALE), before the packet entities so that
-  // their overflow handling leaves room for it
-  if (svScaleCount > 0) {
-    svWriteEntScale(msg);
-  }
-  // and the think intervals (ICARO_EXT_LERPFINISH), for the same reason
-  if (svLerpCount > 0) {
-    svWriteLerpFinish(msg);
-  }
-  if (svEffectCount > 0) {
-    svWriteEntEffects(msg);
-  }
-  if (svPushCount > 0) {
-    svWritePushStop(msg);
   }
 
   // encode the packet entities as a delta from the
   // last packetentities acknowledged by the client
   svEmitPacketEntities(client, pack, msg);
 }
-
-// The entities and players with a scale other than ENTSCALE_DEFAULT that
-// this datagram sends (svWritePlayersToClient, svWriteEntitiesToClient)
-const svScaleNums = new Uint16Array(MAX_EDICTS);
-
-const svScaleVals = new Uint8Array(MAX_EDICTS);
-
-let svScaleCount = 0;
-
-// The entities and players this datagram sends whose think interval the
-// client should know, with U_LERPFINISH's byte (svWriteLerpFinish)
-const svLerpNums = new Uint16Array(MAX_EDICTS);
-
-const svLerpVals = new Uint8Array(MAX_EDICTS);
-
-let svLerpCount = 0;
-
-// The entities and players this datagram sends that have a particle effect,
-// each its number, trail and emit effect (svWriteEntEffects)
-const svEffects = new Uint16Array(MAX_EDICTS * 3);
-
-let svEffectCount = 0;
-
-function svAddEntEffects(ent: Edict, num: number): void {
-  const trail = svTrailEffect(ent);
-  const emit = svEmitEffect(ent);
-  if (trail === 0 && emit === 0) return;
-  const i = 3 * svEffectCount++;
-  svEffects[i] = num;
-  svEffects[i + 1] = trail;
-  svEffects[i + 2] = emit;
-}
-
-// The pushers this datagram sends that are moving, each its number and the
-// msec it moves before its think (svWritePushStop)
-const svPushNums = new Uint16Array(MAX_EDICTS);
-
-const svPushMsec = new Uint16Array(MAX_EDICTS);
-
-let svPushCount = 0;
 
 // Per edict: its last think left it moving as it was moving before, and the
 // freetime of the edict that did, so a reused slot starts unmarked
@@ -321,7 +258,7 @@ const svPushThroughFreetime = new Float64Array(MAX_EDICTS);
  * Notes a pusher's think, which SV_Physics_Pusher runs where it stops moving
  * it (svPhysicsPusher). One that moved before it and moves after it (a
  * rerelease func_bob, a train that turns at a corner with no wait) keeps
- * moving through its thinks, so svAddPushStop sends it uncapped. One that
+ * moving through its thinks, so svPushStopWire sends it uncapped. One that
  * stops at its think (a lift, a door, id1's train at a corner), or starts
  * from still at one (id1's train_next), keeps the stop.
  */
@@ -344,149 +281,67 @@ export function svPusherMovesOn(ent: Edict): boolean {
 }
 
 /**
- * Not in C: a moving pusher's time left before its think, which is as far as
- * SV_Physics_Pusher moves it (movetime stops at nextthink - ltime), so that
- * prediction doesn't carry a lift past where it stops (ICARO_EXT_PUSHSTOP).
- * A still brush, or one with no think ahead, which doesn't move, isn't sent.
- * One that has kept moving through its last think is sent as
- * PUSHSTOP_UNCAPPED (svNotePusherThink).
+ * Not in C: PE_PUSHSTOP's value for an entity, which tells prediction where a
+ * lift or a door stops (protocol_defs.ts, PUSHSTOP_*). A MOVETYPE_PUSH entity
+ * with a velocity and a think ahead (nextthink > ltime) is moving, and
+ * SV_Physics_Pusher moves it until that think (movetime stops at
+ * nextthink - ltime), before the progs can stop or turn it: the value is the
+ * moment it stops, sv.time + nextthink - ltime. A pusher that has kept moving
+ * through its last think, or has more than PUSHSTOP_HORIZON_MS left, is
+ * PUSHSTOP_UNCAPPED. One that isn't moving now but has been seen to move since
+ * it was spawned (ent.pushSeen) is PUSHSTOP_STILL; one never seen to
+ * (hipnotic's func_movewall, moved by setorigin with no velocity) and any
+ * other entity is PUSHSTOP_NONE, which the client extrapolates as it does
+ * any mover. An edict number reused by another entity starts from
+ * PUSHSTOP_NONE, as Edict.reset clears pushSeen.
+ *
+ * The moment must not change from one snapshot to the next while it is the
+ * same one: sv.time - ltime isn't constant, as ltime is a float32 that gains
+ * the frame time in steps, so it wanders by microseconds and would cross a
+ * millisecond now and then. ent.pushMoment, the last moment sent in
+ * milliseconds, is kept while the new one is within PUSHSTOP_JITTER_MS of it;
+ * a pusher blocked or stopped for a frame (its ltime doesn't advance) slides
+ * by more than that and is sent again.
  * @see WinQuake/sv_phys.c SV_Physics_Pusher
  */
-function svAddPushStop(ent: Edict, num: number): void {
+export function svPushStopWire(ent: Edict): number {
   if (ent.v.movetype !== MOVETYPE_PUSH) {
-    return;
+    return PUSHSTOP_NONE;
   }
   const v = ent.v.velocity;
-  if (v[0] === 0 && v[1] === 0 && v[2] === 0) {
-    return;
-  }
   const left = ent.v.nextthink - ent.v.ltime;
-  if (!(left > 0)) {
-    return;
+  if ((v[0] === 0 && v[1] === 0 && v[2] === 0) || !(left > 0)) {
+    ent.pushMoment = 0;
+    return ent.pushSeen ? PUSHSTOP_STILL : PUSHSTOP_NONE;
   }
-  let msec = Math.round(left * 1000);
-  if (svPusherMovesOn(ent)) {
-    msec = PUSHSTOP_UNCAPPED;
+  ent.pushSeen = true;
+  if (svPusherMovesOn(ent) || left * 1000 >= PUSHSTOP_HORIZON_MS) {
+    ent.pushMoment = 0;
+    return PUSHSTOP_UNCAPPED;
   }
-  svPushNums[svPushCount] = num;
-  svPushMsec[svPushCount] = msec < 1 ?
-    1 :
-    msec > PUSHSTOP_UNCAPPED ?
-    PUSHSTOP_UNCAPPED :
-    msec;
-  svPushCount++;
+  const moment = Math.round((sv.time + left) * 1000);
+  if (Math.abs(moment - ent.pushMoment) > PUSHSTOP_JITTER_MS) {
+    ent.pushMoment = moment;
+  }
+  return momentToWire(ent.pushMoment / 1000);
 }
+
+/** svPushStopWire keeps a moment this many ms off the one it is sent as */
+const PUSHSTOP_JITTER_MS = 2;
 
 /**
- * Writes ICARO_EXT_PUSHSTOP (protocol.ts), as svWriteLerpFinish does. Entries
- * that don't fit are left out, and the client takes those pushers as still:
- * it predicts them late, not past their stop.
+ * QuakeSpasm sv_main.c SV_WriteEntitiesToClient: U_LERPFINISH for an entity
+ * svPhysics marked (svSetSendInterval), because its think interval isn't the
+ * 0.1 s the client assumes. QuakeSpasm sends (nextthink - sv.time) * 255 in a
+ * byte, which changes with every snapshot; this is the moment of the think,
+ * nextthink, which doesn't (momentToWire). 0 for none.
+ * Deviation: a moment is never 0, as a wire value 0 means none.
  */
-function svWritePushStop(msg: SizeBufLike): void {
-  const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
-    MIN_PACKETENTITIES_BYTES;
-  let count = svPushCount;
-  if (count * 4 > room) {
-    count = room > 0 ? (room / 4) | 0 : 0;
-  }
-  svPushCount = 0;
-  if (count === 0) {
-    return;
-  }
-  msgWriteByte(msg, svc_icaro_ext);
-  msgWriteShort(msg, ICARO_EXT_PUSHSTOP);
-  msgWriteShort(msg, count * 4);
-  for (let i = 0; i < count; i++) {
-    msgWriteShort(msg, svPushNums[i]);
-    msgWriteShort(msg, svPushMsec[i]);
-  }
-}
-
-/** Writes ICARO_EXT_ENTEFFECTS (protocol.ts), as svWriteLerpFinish does */
-function svWriteEntEffects(msg: SizeBufLike): void {
-  const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
-    MIN_PACKETENTITIES_BYTES;
-  let count = svEffectCount;
-  if (count * 6 > room) {
-    count = room > 0 ? (room / 6) | 0 : 0;
-  }
-  svEffectCount = 0;
-  if (count === 0) {
-    return;
-  }
-  msgWriteByte(msg, svc_icaro_ext);
-  msgWriteShort(msg, ICARO_EXT_ENTEFFECTS);
-  msgWriteShort(msg, count * 6);
-  for (let i = 0; i < 3 * count; i++) {
-    msgWriteShort(msg, svEffects[i]);
-  }
-}
-
-/** A static entity's emit effect, right after its svc_spawnstatic2 */
-export function svWriteStaticEffects(ent: Edict): void {
-  const emit = svEmitEffect(ent);
-  if (emit === 0) {
-    return;
-  }
-  svReserveSignonSpace(ICARO_EXT_HEADER_BYTES + 2);
-  msgWriteByte(sv.signon!, svc_icaro_ext);
-  msgWriteShort(sv.signon!, ICARO_EXT_STATICEFFECTS);
-  msgWriteShort(sv.signon!, 2);
-  msgWriteShort(sv.signon!, emit);
-}
-
-/**
- * QuakeSpasm sv_main.c SV_WriteEntitiesToClient: U_LERPFINISH's byte for an
- * entity svPhysics marked, (byte)Q_rint((nextthink - sv.time) * 255).
- * Deliberate deviation: a 0 is sent as 1. It would make lerpfinish equal the
- * message time, and the client's blend 0/0 on a pose change at that time.
- */
-function svAddLerpFinish(ent: Edict, num: number): void {
+export function svLerpFinishWire(ent: Edict): number {
   if (ent.sendinterval === false) {
-    return;
+    return 0;
   }
-  const x = Math.fround((ent.v.nextthink - sv.time) * 255);
-  const time = ((x > 0 ? x + 0.5 : x - 0.5) | 0) & 0xff;
-  svLerpNums[svLerpCount] = num;
-  svLerpVals[svLerpCount] = time === 0 ? 1 : time;
-  svLerpCount++;
-}
-
-/**
- * Writes ICARO_EXT_LERPFINISH (protocol.ts) with the entries collected for
- * this datagram, then empties the list. Entries that don't fit are left out
- * (the client assumes 0.1 s for those); room is kept for an empty
- * svc_packetentities after it.
- */
-function svWriteLerpFinish(msg: SizeBufLike): void {
-  const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
-    MIN_PACKETENTITIES_BYTES;
-  let count = svLerpCount;
-  if (count * 3 > room) {
-    count = room > 0 ? (room / 3) | 0 : 0;
-  }
-  svLerpCount = 0;
-  if (count === 0) {
-    return;
-  }
-  msgWriteByte(msg, svc_icaro_ext);
-  msgWriteShort(msg, ICARO_EXT_LERPFINISH);
-  msgWriteShort(msg, count * 3);
-  for (let i = 0; i < count; i++) {
-    msgWriteShort(msg, svLerpNums[i]);
-    msgWriteByte(msg, svLerpVals[i]);
-  }
-}
-
-/**
- * Not in C: whether this server's stream carries entity scale, which is
- * QuakeSpasm's U_SCALE and B_SCALE (sent for any progs under protocol 666
- * or 999). Icaro sends it in svc_icaro_ext messages, under the optional
- * capability ICAP_OPT_ENTSCALE (protocol.ts), and only for a progs that
- * declares the "scale" field, so other streams don't change.
- */
-export function svEntScaleInUse() {
-  return prExtfields.scale >= 0;
+  return momentToWire(ent.v.nextthink);
 }
 
 /**
@@ -499,49 +354,6 @@ export function svEntScale(ent: Edict): number {
     return ENTSCALE_DEFAULT;
   }
   return entScaleEncode(ent._fieldAccessor.getFloat(prExtfields.scale));
-}
-
-/**
- * Writes ICARO_EXT_ENTSCALE (protocol.ts) with the scales collected for this
- * datagram, then empties the list. Entries that don't fit are left out (the
- * client draws those at the default scale for this frame); room is kept for
- * an empty svc_packetentities after it.
- */
-function svWriteEntScale(msg: SizeBufLike): void {
-  const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
-    MIN_PACKETENTITIES_BYTES;
-  let count = svScaleCount;
-  if (count * 3 > room) {
-    count = room > 0 ? (room / 3) | 0 : 0;
-  }
-  svScaleCount = 0;
-  if (count === 0) {
-    return;
-  }
-  msgWriteByte(msg, svc_icaro_ext);
-  msgWriteShort(msg, ICARO_EXT_ENTSCALE);
-  msgWriteShort(msg, count * 3);
-  for (let i = 0; i < count; i++) {
-    msgWriteShort(msg, svScaleNums[i]);
-    msgWriteByte(msg, svScaleVals[i]);
-  }
-}
-
-/**
- * QuakeSpasm pr_cmds.c PF_makestatic: B_SCALE. Icaro writes the scale as
- * ICARO_EXT_STATICSCALE right after the svc_spawnstatic2, when it isn't the
- * default; a client without ICAP_OPT_ENTSCALE skips it.
- */
-export function svWriteStaticScale(ent: Edict): void {
-  const scale = svEntScale(ent);
-  if (scale === ENTSCALE_DEFAULT) {
-    return;
-  }
-  svReserveSignonSpace(ICARO_EXT_HEADER_BYTES + 1);
-  msgWriteByte(sv.signon!, svc_icaro_ext);
-  msgWriteShort(sv.signon!, ICARO_EXT_STATICSCALE);
-  msgWriteShort(sv.signon!, 1);
-  msgWriteByte(sv.signon!, scale);
 }
 
 /** The Usercmd fields msgWriteDeltaUsercmd reads (client.ts owns the class) */
@@ -682,11 +494,6 @@ export function svWritePlayersToClient(
     svPlayermodel = playerModel !== null ? svModelIndex(playerModel) : -1;
   }
 
-  svScaleCount = 0; // the scale list starts here (svWriteEntScale)
-  svLerpCount = 0; // and the think interval list (svWriteLerpFinish)
-  svEffectCount = 0;
-  svPushCount = 0;
-
   for (let j = 0; j < svs.maxclients; j++) {
     const cl = svs.clients[j] as ClientLastCmd;
     const ent = cl.edict;
@@ -736,19 +543,6 @@ export function svWritePlayersToClient(
       return;
     }
 
-    // QuakeSpasm sends players with the other entities, U_SCALE included;
-    // svWriteEntitiesToClient writes the list
-    if (prExtfields.scale >= 0) {
-      const scale = svEntScale(ent);
-      if (scale !== ENTSCALE_DEFAULT) {
-        svScaleNums[svScaleCount] = j + 1;
-        svScaleVals[svScaleCount] = scale;
-        svScaleCount++;
-      }
-    }
-    svAddLerpFinish(ent, j + 1);
-    svAddEntEffects(ent, j + 1);
-
     let pflags = PF_MSEC | PF_COMMAND;
 
     if (ent.v.modelindex !== svPlayermodel) {
@@ -777,8 +571,31 @@ export function svWritePlayersToClient(
     if (ent.alpha !== ENTALPHA_DEFAULT) {
       pflags |= PF_ALPHA;
     }
+    // QuakeSpasm sends players with the other entities, U_SCALE and
+    // U_LERPFINISH included. A player isn't a delta, so these go in every
+    // snapshot while they are set (svPlayerExtension)
+    const scale = svEntScale(ent);
+    const lerpFinish = svLerpFinishWire(ent);
+    const trailEffect = svTrailEffect(ent);
+    const emitEffect = svEmitEffect(ent);
     if (svPmoveNoPredict(cl, ent)) {
       pflags |= PF_NOPREDICT;
+    }
+    if (scale !== ENTSCALE_DEFAULT) {
+      pflags |= PF_SCALE;
+    }
+    if (lerpFinish !== 0) {
+      pflags |= PF_LERPFINISH;
+    }
+    if (trailEffect !== 0) {
+      pflags |= PF_TRAILEFFECT;
+    }
+    if (emitEffect !== 0) {
+      pflags |= PF_EMITEFFECT;
+    }
+    // the byte of bits 16 to 23, when one of them is set
+    if (pflags & 0xFF0000) {
+      pflags |= PF_EXTEND;
     }
 
     // For self, don't send msec/command (already known), but send weaponframe
@@ -801,7 +618,10 @@ export function svWritePlayersToClient(
 
     msgWriteByte(msg, svc_playerinfo);
     msgWriteByte(msg, j);
-    msgWriteShort(msg, pflags);
+    msgWriteShort(msg, pflags & 0xFFFF);
+    if (pflags & PF_EXTEND) {
+      msgWriteByte(msg, pflags >> 16);
+    }
 
     // Not in QW: other players at this tick's time, however many of their
     // moves it holds (player.ts svPlayerTickOrigin)
@@ -892,6 +712,20 @@ export function svWritePlayersToClient(
 
     if (pflags & PF_ALPHA) {
       msgWriteByte(msg, ent.alpha);
+    }
+
+    // PF_EXTEND's fields, last in the message
+    if (pflags & PF_SCALE) {
+      msgWriteByte(msg, scale);
+    }
+    if (pflags & PF_LERPFINISH) {
+      msgWriteShort(msg, lerpFinish);
+    }
+    if (pflags & PF_TRAILEFFECT) {
+      msgWriteShort(msg, trailEffect);
+    }
+    if (pflags & PF_EMITEFFECT) {
+      msgWriteShort(msg, emitEffect);
     }
   }
 }

@@ -57,7 +57,6 @@ const {
   svcdp_precache,
   clc_disconnect,
   clc_nop,
-  ICAP_OPT_LERPFINISH,
   ICARO_REVISION,
 } = await import("../../../../src/games/shared/protocol.ts");
 const client = await import("../../../../src/client/session.ts");
@@ -84,7 +83,7 @@ Deno.test("a missing map is fetched without leaving the server", async () => {
   // svSendServerinfo's layout: the serverinfo, then signon 1 in the same
   // message
   await lazyMapCase((m) => {
-    writeHello(m, ICARO_REVISION, "quake", [], [], 4);
+    writeHello(m, ICARO_REVISION, "quake", 4);
     msgWriteByte(m, GAME_DEATHMATCH);
     msgWriteString(m, "Lazy test");
     msgWriteString(m, "maps/__lazy_missing.bsp");
@@ -102,7 +101,7 @@ Deno.test("a missing map is fetched without leaving the server", async () => {
 
 /** A server's signon naming map: serverinfo, then svc_signonnum 1 */
 const signonNaming = (map) => (m) => {
-  writeHello(m, ICARO_REVISION, "quake", [], [], 4);
+  writeHello(m, ICARO_REVISION, "quake", 4);
   msgWriteByte(m, GAME_DEATHMATCH);
   msgWriteString(m, "Lazy test");
   msgWriteString(m, map);
@@ -192,7 +191,7 @@ Deno.test("a stored pak is read for what a precache names, then let go", async (
   await addStoredPak([[world, bsp], [model, bsp], [late, bsp]]);
 
   await lazyMapCase((m) => {
-    writeHello(m, ICARO_REVISION, "quake", [], [], 4);
+    writeHello(m, ICARO_REVISION, "quake", 4);
     msgWriteByte(m, GAME_DEATHMATCH);
     msgWriteString(m, "Stored");
     msgWriteString(m, world);
@@ -261,7 +260,7 @@ Deno.test("a map that can't be fetched ends the connection", async () => {
 Deno.test("a level name keeps 127 characters, as in QuakeSpasm", async () => {
   const name = "x".repeat(140);
   await lazyMapCase((m) => {
-    writeHello(m, ICARO_REVISION, "quake", [], [], 4);
+    writeHello(m, ICARO_REVISION, "quake", 4);
     msgWriteByte(m, GAME_DEATHMATCH);
     msgWriteString(m, name);
     msgWriteString(m, "maps/__lazy_missing.bsp");
@@ -397,7 +396,7 @@ Deno.test("a hello with 255 maxclients, QSS's most, gets as many slots", () => {
   try {
     expectServerinfoError(
       (m) => {
-        writeHello(m, ICARO_REVISION, "quake", [], [], 255);
+        writeHello(m, ICARO_REVISION, "quake", 255);
         msgWriteByte(m, 0); // gametype
         msgWriteString(m, ""); // level name
         msgWriteString(m, "nomap"); // the map
@@ -620,9 +619,6 @@ function serverinfo(fuzz, protocol, flags, level, defs) {
       msgWriteByte(m, 0); // marker
       msgWriteShort(m, ICARO_REVISION);
       msgWriteString(m, "quake");
-      msgWriteByte(m, 0); // required words
-      msgWriteByte(m, 1); // optional words
-      msgWriteLong(m, ICAP_OPT_LERPFINISH);
       msgWriteLong(m, 0); // csprogs hash
       msgWriteLong(m, 0); // csprogs size
     }

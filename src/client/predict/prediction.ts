@@ -988,7 +988,7 @@ function clFindMovers() {
       continue;
     }
     let limit = Math.min(MOVER_MAX_MSEC, MOVER_MAX_TRAVEL / speed * 1000);
-    // where the server stops it (ICARO_EXT_PUSHSTOP): a lift at the end of
+    // where the server stops it (PE_PUSHSTOP): a lift at the end of
     // its travel, which the snapshots alone show only a snapshot later
     const stop = clPusherStopTime(pent.info);
     if (stop >= 0) {

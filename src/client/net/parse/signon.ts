@@ -3,7 +3,6 @@
 
 import { conDPrintf, conPrintf } from "../../../console/print.ts";
 import {
-  msgReadByte,
   msgReadLong,
   msgReadShort,
   msgReadString,
@@ -13,7 +12,6 @@ import { szClear } from "../../../net/sizebuf.ts";
 import { sysFloatTime } from "../../../platform/sys.ts";
 import {
   clc_nop,
-  ICAP_REQUIRED_KNOWN,
   ICARO_REVISION,
   svc_nop,
 } from "../../../net/protocol/protocol_defs.ts";
@@ -101,10 +99,8 @@ export function clKeepaliveMessage(): void {
 
 /**
  * Reads the rest of PROTOCOL_ICARO's versioned hello after the marker
- * (protocol.ts) into clIcaro. A revision, game
- * profile or required capability bit this client can't read is a hostError
- * that names it. Unknown optional bits are kept but don't matter: they only
- * gate svc_icaro_ext ids, which the client skips.
+ * (protocol.ts) into clIcaro. A revision or game profile this client can't
+ * read is a hostError that names it.
  */
 export function clParseIcaroHello() {
   const revision = msgReadShort();
@@ -124,28 +120,6 @@ export function clParseIcaroHello() {
   }
   clIcaro.game = game;
 
-  let missing = "";
-  const nreq = msgReadByte();
-  for (let w = 0; w < nreq; w++) {
-    const word = msgReadLong() >>> 0;
-    clIcaro.required.push(word);
-    const known = w < ICAP_REQUIRED_KNOWN.length ? ICAP_REQUIRED_KNOWN[w] : 0;
-    const unknown = (word & ~known) >>> 0;
-    if (unknown !== 0) {
-      missing += (missing.length > 0 ? ", " : "") + w + ":0x" +
-        unknown.toString(16).padStart(8, "0");
-    }
-  }
-  const nopt = msgReadByte();
-  for (let w = 0; w < nopt; w++) {
-    clIcaro.optional.push(msgReadLong() >>> 0);
-  }
   clIcaro.csprogsHash = msgReadLong() >>> 0;
   clIcaro.csprogsSize = msgReadLong() >>> 0;
-  if (missing.length > 0) {
-    clientHostCalls.hostError(
-      "Server uses Icaro features this client lacks (required " + missing +
-        "). Update the client.",
-    );
-  }
 }

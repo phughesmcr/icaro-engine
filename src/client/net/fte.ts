@@ -106,8 +106,6 @@ class FteEntityState extends EntityState {
   eflags = 0;
   /** The player's velocity in eighths of a unit per second */
   velocity = new Int16Array(3);
-  trailEffect = 0;
-  emitEffect = 0;
 
   override copyFrom(other: EntityState): void {
     super.copyFrom(other);
@@ -116,8 +114,6 @@ class FteEntityState extends EntityState {
       this.velocity[0] = other.velocity[0];
       this.velocity[1] = other.velocity[1];
       this.velocity[2] = other.velocity[2];
-      this.trailEffect = other.trailEffect;
-      this.emitEffect = other.emitEffect;
     }
   }
 }

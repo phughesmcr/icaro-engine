@@ -23,6 +23,9 @@ const { netRegisterBrowserTransports } = await import(
 );
 netRegisterBrowserTransports();
 const net_framing = await import("../../../../src/net/framing.ts");
+const { ICARO_REVISION } = await import(
+  "../../../../src/net/protocol/protocol_defs.ts"
+);
 const { netState } = await import("../../../../src/net/globals.ts");
 const { svs } = await import("../../../../src/server/state.ts");
 const { svc_disconnect, clc_disconnect } = await import(
@@ -199,7 +202,7 @@ async function rawJoiner(id, lobby) {
   return { pc, reliable, unreliable, received };
 }
 
-function helloBytes(version = net_framing.NET_HANDSHAKE_VERSION) {
+function helloBytes(version = ICARO_REVISION) {
   const hello = net_framing.netBuildHello();
   hello[hello.length - 1] = version;
   return hello;
@@ -370,7 +373,8 @@ Deno.test("RTC: the host rejects a bad hello and an old protocol version", async
     );
 
     const old = await rawJoiner("old", lobby);
-    old.reliable.send(helloBytes(0));
+    // a build from before revision 16: its version byte was 3
+    old.reliable.send(helloBytes(3));
     await waitFor(() => old.received.length === 1, 1000, "reject reply");
     reply = net_framing.netParseHandshakeReply(old.received[0]);
     assertEqual(
@@ -379,7 +383,8 @@ Deno.test("RTC: the host rejects a bad hello and an old protocol version", async
       "old version rejected",
     );
     assert(
-      reply.reason.includes("Protocol version 0"),
+      reply.reason.includes("older than this host") ||
+        reply.reason.includes("older than this server"),
       "reason: " + reply.reason,
     );
 

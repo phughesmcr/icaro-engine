@@ -57,9 +57,9 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
   played one in either yet; the tests read them with a reader written from
   QuakeSpasm's source, not with the engines. (unchecked)
   [demo-recording](../design/demo-recording.md) is the design. What a recording
-  leaves out: effect bits above the eighth, Icaro's own extension messages
-  (entity effects and trails; a static entity's scale is kept), messages other engines stop
-  at, and a game of more than 16 players (`record` refuses it). Stats from 32 up
+  leaves out: effect bits above the eighth, Icaro's own entity fields
+  (particle effects and trails, a static's emit effect, think moments and pusher
+  stops; scale is kept), messages other engines stop at, and a game of more than 16 players (`record` refuses it). Stats from 32 up
   and float and string stats go as `//st` and `//sts` comment lines, which
   Icaro's reader applies. An old 1015 recording is refused with a message.
 - The tests play one recorded demo to its end, a protocol 999 one from

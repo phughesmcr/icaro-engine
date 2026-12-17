@@ -27,17 +27,7 @@ import {
 import { cmdExecuteString } from "../../../console/cmd.ts";
 import { srcCommand } from "../../../console/cmd_state.ts";
 import {
-  ICAP_OPT_ENTEFFECTS,
-  ICAP_OPT_ENTSCALE,
-  ICAP_OPT_LERPFINISH,
-  ICAP_OPT_PUSHSTOP,
   ICARO_EXT_CSPROGS,
-  ICARO_EXT_ENTEFFECTS,
-  ICARO_EXT_ENTSCALE,
-  ICARO_EXT_LERPFINISH,
-  ICARO_EXT_PUSHSTOP,
-  ICARO_EXT_STATICEFFECTS,
-  ICARO_EXT_STATICSCALE,
   PROTOCOL_ICARO,
   svcdp_pointparticles1,
 } from "../../../net/protocol/protocol_defs.ts";
@@ -76,16 +66,6 @@ import {
   cdAudioResume,
 } from "../../../platform/ports/audio_port.ts";
 import { msgState } from "../../../net/msg_state.ts";
-import { clIcaro } from "./state.ts";
-import {
-  clParseEntEffects,
-  clParseEntScale,
-  clParseLerpFinish,
-  clParsePushStop,
-  clParseStaticScale,
-  clStaticEmitter,
-  clStaticScalable,
-} from "./entity_ext.ts";
 import { clParseStuffText } from "./stufftext.ts";
 import {
   clParseBaseline,
@@ -534,9 +514,9 @@ export function clParseSvcDeltapacketentities(_cmd: number) {
 }
 
 /**
- * svc_icaro_ext (protocol.ts): an optional extension. A known id whose
- * capability the server set runs its handler, and what that leaves of the
- * length is skipped after it; any other id is skipped by its length. A length
+ * svc_icaro_ext (protocol.ts): an extension message. A known id runs its
+ * handler, and what that leaves of the length is skipped after it; any other
+ * id is skipped by its length. A length
  * past the end of the message is a hostError.
  */
 export function clParseSvcIcaroExt(_cmd: number) {
@@ -551,38 +531,8 @@ export function clParseSvcIcaroExt(_cmd: number) {
     );
   }
   const end = msgState.msgReadCount + length;
-  if (
-    (id === ICARO_EXT_ENTSCALE || id === ICARO_EXT_STATICSCALE) &&
-    clIcaro.optional.length > 0 &&
-    (clIcaro.optional[0] & ICAP_OPT_ENTSCALE) !== 0
-  ) {
-    if (id === ICARO_EXT_ENTSCALE) {
-      clParseEntScale(length);
-    } else if (length >= 1 && clStaticScalable !== null) {
-      clParseStaticScale();
-    }
-  } else if (
-    id === ICARO_EXT_LERPFINISH && clIcaro.optional.length > 0 &&
-    (clIcaro.optional[0] & ICAP_OPT_LERPFINISH) !== 0
-  ) {
-    clParseLerpFinish(length);
-  } else if (
-    id === ICARO_EXT_PUSHSTOP && clIcaro.optional.length > 0 &&
-    (clIcaro.optional[0] & ICAP_OPT_PUSHSTOP) !== 0
-  ) {
-    clParsePushStop(length);
-  } else if (id === ICARO_EXT_CSPROGS) {
+  if (id === ICARO_EXT_CSPROGS) {
     csdlChunk(length); // revision 12: part of the server's csprogs.dat
-  } else if (
-    (id === ICARO_EXT_ENTEFFECTS || id === ICARO_EXT_STATICEFFECTS) &&
-    clIcaro.optional.length > 0 &&
-    (clIcaro.optional[0] & ICAP_OPT_ENTEFFECTS) !== 0
-  ) {
-    if (id === ICARO_EXT_ENTEFFECTS) {
-      clParseEntEffects(length);
-    } else if (length >= 2 && clStaticEmitter !== null) {
-      clStaticEmitter.emiteffectnum = msgReadShort() & 0x3fff;
-    }
   }
   while (msgState.msgReadCount < end) {
     msgReadByte();

@@ -1,11 +1,7 @@
 // Origin: WinQuake/cl_parse.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c; FTEQW engine/client/cl_ents.c
 // Entity updates: baselines, fast updates and packet entities.
 
-import {
-  clEntityNum,
-  clResetEntEffects,
-  clTranslatePlayerSkin,
-} from "../../slots.ts";
+import { clEntityNum, clTranslatePlayerSkin } from "../../slots.ts";
 import {
   ENTALPHA_DEFAULT,
   entAlphaEncode,
@@ -28,6 +24,7 @@ import {
 } from "../../../net/msg_read.ts";
 import {
   B_ALPHA,
+  B_EMITEFFECT,
   B_LARGEFRAME,
   B_LARGEMODEL,
   B_SCALE,
@@ -39,18 +36,26 @@ import {
   PE_ANGLE3,
   PE_COLORMAP,
   PE_EFFECTS,
+  PE_EMITEFFECT,
   PE_ENT_MASK,
+  PE_EXTEND2,
+  PE_EXTEND2_KNOWN,
   PE_FRAME,
   PE_FRAME2,
+  PE_LERPFINISH,
   PE_MODEL,
   PE_MOREBITS,
   PE_ORIGIN1,
   PE_ORIGIN2,
   PE_ORIGIN3,
+  PE_PUSHSTOP,
   PE_REMOVE,
+  PE_SCALE,
   PE_SKIN,
   PE_SOLID,
+  PE_TRAILEFFECT,
   PE_UPDATE_BACKUP,
+  PROTOCOL_ICARO,
   PROTOCOL_VERSION,
   PS_BOX,
   U_ALPHA,
@@ -89,19 +94,7 @@ import { clState } from "../../client_state.ts";
 import { fteReadBaseline } from "../fte.ts";
 import { netDiagSetInvalid } from "../../../net/diagnostics.ts";
 import { msgState } from "../../../net/msg_state.ts";
-import {
-  clEffectsFresh,
-  clEntscaleFresh,
-  clLerpfinishFresh,
-  clPushstopFresh,
-  clResetEntScale,
-  clResetLerpFinish,
-  clResetPushStop,
-  clSetEffectsFresh,
-  clSetEntscaleFresh,
-  clSetLerpfinishFresh,
-  clSetPushstopFresh,
-} from "./entity_ext.ts";
+import { clPublishEntityExt } from "./entity_ext.ts";
 
 /**
  * Parse a QW-style delta-compressed entity state.
@@ -110,9 +103,10 @@ import {
  *
  * Deviation: QW packs the entity number and the high bits into one short.
  * Icaro's word is the entity number (and PE_REMOVE) alone, and the bits
- * follow in one or two bytes (see PE_* in protocol.ts). The model index is a
+ * follow in one to three bytes (see PE_* in protocol.ts). The model index is a
  * short, PE_ALPHA adds an alpha byte at the end and PE_FRAME2 the frame's
- * high byte after it (Ironwail U_ALPHA and U_FRAME2).
+ * high byte after it (Ironwail U_ALPHA and U_FRAME2). The third byte's fields
+ * (PE_SCALE and on) follow those.
  * @see QW/client/cl_ents.c CL_ParseDelta
  */
 function clParseDelta(
@@ -130,9 +124,19 @@ function clParseDelta(
     // read in the high order bits
     const i = msgReadByte();
     bits |= i << 8;
+    if (bits & PE_EXTEND2) {
+      const extra = msgReadByte();
+      if (extra & ~(PE_EXTEND2_KNOWN >> 16)) {
+        clientHostCalls.hostError(
+          "CL_ParseDelta: unknown bits 0x" + extra.toString(16) +
+            " in the third byte of entity " + to.number,
+        );
+      }
+      bits |= extra << 16;
+    }
   }
 
-  to.flags = bits;
+  to.flags = bits & 0xFFFF; // PacketEntities.flags is a short; nothing reads it
 
   if (bits & PE_MODEL) {
     to.modelindex = msgReadShort() & 0xFFFF;
@@ -200,6 +204,23 @@ function clParseDelta(
   if (bits & PE_FRAME2) {
     to.frame = (to.frame & 0x00FF) | (msgReadByte() << 8);
   }
+
+  // the fields of the third byte
+  if (bits & PE_SCALE) {
+    to.scale = msgReadByte();
+  }
+  if (bits & PE_LERPFINISH) {
+    to.lerpFinish = msgReadShort() & 0xFFFF;
+  }
+  if (bits & PE_TRAILEFFECT) {
+    to.trailEffect = msgReadShort() & 0xFFFF;
+  }
+  if (bits & PE_EMITEFFECT) {
+    to.emitEffect = msgReadShort() & 0xFFFF;
+  }
+  if (bits & PE_PUSHSTOP) {
+    to.pushStop = msgReadShort() & 0xFFFF;
+  }
 }
 
 // The state a delta starts from and the one it makes, when an end of it is in a
@@ -258,28 +279,6 @@ export function clParsePacketEntities(delta: boolean) {
     cls.signon = SIGNONS;
     clState.clSignonReply();
   }
-
-  // ICARO_EXT_ENTSCALE comes before the packet entities it goes with; a
-  // datagram without it means every entity has the default scale
-  if (clEntscaleFresh === false) {
-    clResetEntScale();
-  }
-  clSetEntscaleFresh(false);
-  // and ICARO_EXT_LERPFINISH likewise: without it, every interval is 0.1 s
-  if (clLerpfinishFresh === false) {
-    clResetLerpFinish();
-  }
-  clSetLerpfinishFresh(false);
-  // and ICARO_EXT_ENTEFFECTS: without it, no entity has an effect
-  if (clEffectsFresh === false) {
-    clResetEntEffects();
-  }
-  clSetEffectsFresh(false);
-  // and ICARO_EXT_PUSHSTOP: without it, no pusher is moving
-  if (clPushstopFresh === false) {
-    clResetPushStop(cl.mtime[0]);
-  }
-  clSetPushstopFresh(false);
 
   const seq = clGetServerSequence();
   const eframe = clGetEntityFrame(seq);
@@ -436,6 +435,9 @@ export function clParsePacketEntities(delta: boolean) {
   }
 
   newp.numEntities = newindex;
+  // scale, think times, effects and pusher stops, for the accessors the rest
+  // of the client reads them through (entity_ext.ts)
+  clPublishEntityExt(newp, cl.mtime[0]);
   // sorted by number, as the delta above needs: clLinkPacketEntities looks
   // them up in the snapshots each side of the render time
   clLerpAddSnapshot(seq, cl.mtime[0]);
@@ -932,4 +934,14 @@ export function clParseBaseline(ent: Entity, version: number): void {
   ent.baseline.scale = (bits & B_SCALE) !== 0 ?
     msgReadByte() :
     ENTSCALE_DEFAULT;
+  // Icaro's own bit: a static's emit effect. 15, 666 and 999 never set it.
+  ent.emiteffectnum = cl.protocol === PROTOCOL_ICARO &&
+      (bits & B_EMITEFFECT) !== 0 ?
+    msgReadShort() & 0x3fff :
+    0;
+  // what a packet entity delta starts from (the server's Edict.reset)
+  ent.baseline.lerpFinish = 0;
+  ent.baseline.trailEffect = 0;
+  ent.baseline.emitEffect = 0;
+  ent.baseline.pushStop = 0;
 }

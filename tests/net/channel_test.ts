@@ -15,13 +15,13 @@ import {
 import {
   HANDSHAKE_ACCEPT,
   HANDSHAKE_REJECT,
-  NET_HANDSHAKE_VERSION,
   NET_PACKET_HEADER_BYTES,
   NET_PACKET_MAGIC,
   netDefaults,
   netInstall,
   netPort,
 } from "../../src/net/framing.ts";
+import { ICARO_REVISION } from "../../src/net/protocol/protocol_defs.ts";
 import { assert, assertEqual } from "../support/assert.ts";
 
 function makeSocket(): SequencedSocket {
@@ -51,29 +51,29 @@ function buildPacket(
 Deno.test("NetChannel handshake builders and validators preserve exact wire bytes", () => {
   const hello = netChannelBuildHello();
   assertEqual(hello.length, 6, "hello length");
-  assertEqual(hello[5], NET_HANDSHAKE_VERSION, "hello version byte");
+  assertEqual(hello[5], ICARO_REVISION, "hello revision byte");
 
   const valid = netChannelValidateClientHello(hello);
   assert(valid.ok, "valid Uint8Array hello accepted");
-  assertEqual(valid.version, NET_HANDSHAKE_VERSION, "validated version");
+  assertEqual(valid.version, ICARO_REVISION, "validated revision");
 
   const abCopy = hello.slice().buffer;
   const validAb = netChannelValidateClientHello(abCopy);
   assert(validAb.ok, "valid ArrayBuffer hello accepted");
 
   const stale = hello.slice();
-  stale[5] = NET_HANDSHAKE_VERSION + 1;
+  stale[5] = ICARO_REVISION + 1;
   const badVer = netChannelValidateClientHello(stale);
-  assert(!badVer.ok, "wrong version rejected");
+  assert(!badVer.ok, "wrong revision rejected");
   if (!badVer.ok) {
     assertEqual(
       badVer.logReason,
-      "protocol version " + (NET_HANDSHAKE_VERSION + 1),
+      "revision " + (ICARO_REVISION + 1),
       "log reason",
     );
     assert(
-      badVer.rejectReason.includes("not supported"),
-      "reject reason mentions version",
+      badVer.rejectReason.includes("newer than this server"),
+      "a newer client is told so: " + badVer.rejectReason,
     );
   }
 
@@ -137,6 +137,92 @@ Deno.test("NetChannel handshake reply builders and parser handle accept, reject,
   if (!invalid.ok) {
     assertEqual(invalid.error, "custom invalid", "custom invalid message");
   }
+});
+
+// What a build from before revision 16 puts on the wire, written out: its
+// hello was "ICARO" and the version byte 3, and its reply "ICARO", 3, a
+// status byte and a reason.
+const OLD_BUILD_VERSION = 3;
+const ASCII_ICARO = [0x49, 0x43, 0x41, 0x52, 0x4f];
+
+Deno.test("NetChannel: a build from before revision 16 and one from after it refuse each other at once, saying which is older", () => {
+  assert(ICARO_REVISION <= 255, "the handshake names the revision in one byte");
+
+  // old client, new server: the new server refuses its hello
+  const oldHello = new Uint8Array([...ASCII_ICARO, OLD_BUILD_VERSION]);
+  const refused = netChannelValidateClientHello(oldHello);
+  assert(!refused.ok, "an old hello is refused");
+  if (!refused.ok) {
+    assert(
+      refused.rejectReason.includes("older than this server"),
+      "the old client hears it is older: " + refused.rejectReason,
+    );
+    // and the reply is laid out as the old client reads it: its version
+    // byte, then the status at offset 6, where REJECT is anything it doesn't
+    // read as "accepted"; the text starts at 7
+    const reply = netChannelBuildHandshakeReply(
+      HANDSHAKE_REJECT,
+      refused.rejectReason,
+    );
+    assertEqual(reply[5], ICARO_REVISION, "revision at the old version byte");
+    assertEqual(
+      reply[6],
+      HANDSHAKE_REJECT,
+      "status where the old one reads it",
+    );
+    assertEqual(
+      new TextDecoder().decode(reply.subarray(7)),
+      refused.rejectReason,
+      "reason where the old one reads it",
+    );
+  }
+
+  // new client, old server: the old server's refusal of our hello, byte for
+  // byte (it names the number it was given and its own)
+  const text = "Protocol version " + ICARO_REVISION +
+    " not supported (server uses " +
+    OLD_BUILD_VERSION + ")";
+  const oldReply = new Uint8Array([
+    ...ASCII_ICARO,
+    OLD_BUILD_VERSION,
+    HANDSHAKE_REJECT,
+    ...new TextEncoder().encode(text),
+  ]);
+  const heard = netChannelParseHandshakeReply(oldReply);
+  assert(heard.ok, "an old reply is read");
+  if (heard.ok) {
+    assertEqual(heard.accepted, false, "refused");
+    assertEqual(heard.versionMismatch, true, "by revision");
+    assert(
+      heard.reason.includes("The server is older than this client"),
+      "the new client says which side is older: " + heard.reason,
+    );
+  }
+  const host = netChannelParseHandshakeReply(oldReply, "", "The host");
+  assert(
+    host.ok && host.reason.startsWith("The host is older"),
+    "and names the host in a room",
+  );
+
+  // an old server that accepted anyway is still refused
+  const oldAccept = new Uint8Array([
+    ...ASCII_ICARO,
+    OLD_BUILD_VERSION,
+    HANDSHAKE_ACCEPT,
+  ]);
+  const accepted = netChannelParseHandshakeReply(oldAccept);
+  assert(accepted.ok && accepted.accepted === false, "not taken as accepted");
+
+  // a newer server's refusal
+  const newer = netChannelParseHandshakeReply(
+    new Uint8Array([
+      ...ASCII_ICARO,
+      ICARO_REVISION + 1,
+      HANDSHAKE_REJECT,
+      ...new TextEncoder().encode("whatever it says"),
+    ]),
+  );
+  assert(newer.ok && newer.reason.includes("newer than this client"), "newer");
 });
 
 Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking, and coalescing", () => {

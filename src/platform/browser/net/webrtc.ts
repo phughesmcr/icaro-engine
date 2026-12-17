@@ -76,7 +76,6 @@ import {
 import {
   HANDSHAKE_ACCEPT,
   HANDSHAKE_REJECT,
-  NET_HANDSHAKE_VERSION,
   NET_MAX_PACKET_BYTES,
   NET_MAXMESSAGE,
   NET_PACKET_HEADER_BYTES,
@@ -1768,16 +1767,17 @@ async function _rtcConnectAttempt(
       throw new Error("no handshake reply from host");
     }
 
-    const reply = netChannelParseHandshakeReply(payload);
+    const reply = netChannelParseHandshakeReply(
+      payload,
+      "invalid handshake reply",
+      "The host",
+    );
     if (reply.ok === false) {
       throw new Error(reply.error);
     }
 
     if (reply.versionMismatch === true) {
-      conDPrintf(
-        "Host protocol version " + reply.version + ", client " +
-          NET_HANDSHAKE_VERSION + "\n",
-      );
+      conDPrintf("Host revision " + reply.version + "\n");
     }
 
     if (reply.accepted === false) {

@@ -24,9 +24,6 @@ const { quakeGame } = await import("../../../../src/games/quake/game.ts");
 await import("../../../support/client_calls.ts");
 const {
   PROTOCOL_ICARO,
-  ICAP_OPT_ENTEFFECTS,
-  ICAP_OPT_LERPFINISH,
-  ICAP_OPT_PUSHSTOP,
   ICARO_REVISION,
 } = await import("../../../../src/games/shared/protocol.ts");
 await import("../../../support/model_bind.ts");
@@ -64,13 +61,6 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     }, () => {
       assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
       assertEqual(clIcaro.game, "quake", "game profile");
-      assertEqual(clIcaro.required.length, 0, "required words");
-      assertEqual(clIcaro.optional.length, 1, "optional words");
-      assertEqual(
-        clIcaro.optional[0],
-        ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS | ICAP_OPT_PUSHSTOP,
-        "lerpfinish, effects and pushstop",
-      );
       assertEqual(cl.maxclients, 3, "maxclients after the hello");
       assertEqual(cl.gametype, 0, "gametype (coop)");
     });
@@ -89,7 +79,7 @@ Deno.test("the versioned hello refuses a revision or game profile it can't read"
     const revision of [0, ICARO_REVISION - 1, ICARO_REVISION + 1, -1]
   ) {
     expectServerinfoError(
-      (m) => writeHello(m, revision, "quake", [], []),
+      (m) => writeHello(m, revision, "quake"),
       "Server uses Icaro revision " + revision + ", not " + ICARO_REVISION +
         (revision > ICARO_REVISION ?
           ". Reload the page." :
@@ -98,28 +88,14 @@ Deno.test("the versioned hello refuses a revision or game profile it can't read"
     );
   }
   expectServerinfoError(
-    (m) => writeHello(m, ICARO_REVISION, "hexen2", [], []),
+    (m) => writeHello(m, ICARO_REVISION, "hexen2"),
     "This client can't play hexen2",
-  );
-});
-
-Deno.test("the versioned hello refuses unknown required capabilities, naming them", () => {
-  expectServerinfoError(
-    (m) => writeHello(m, ICARO_REVISION, "quake", [1 << 2], []),
-    "Server uses Icaro features this client lacks (required 0:0x00000004). Update the client.",
-  );
-  // bit 31 reads as a negative long; word 1 is named by its index
-  expectServerinfoError(
-    (m) => writeHello(m, ICARO_REVISION, "quake", [0, 1 << 31, 1], []),
-    "Server uses Icaro features this client lacks (required 1:0x80000000, 2:0x00000001).",
-    () => assertEqual(clIcaro.required[1], 0x80000000, "word 1 unsigned"),
   );
 });
 
 Deno.test("the versioned hello carries the server's csprogs.dat identity, unsigned", () => {
   expectServerinfoError(
-    (m) =>
-      writeHello(m, ICARO_REVISION, "quake", [], [], 0, [0xdeadbeef | 0, 4096]),
+    (m) => writeHello(m, ICARO_REVISION, "quake", 0, [0xdeadbeef | 0, 4096]),
     "Bad maxclients (0) from server",
     () => {
       assertEqual(clIcaro.csprogsHash, 0xdeadbeef, "hash");
@@ -128,36 +104,11 @@ Deno.test("the versioned hello carries the server's csprogs.dat identity, unsign
   );
   // the next hello starts from none
   expectServerinfoError(
-    (m) => writeHello(m, ICARO_REVISION, "quake", [], []),
+    (m) => writeHello(m, ICARO_REVISION, "quake"),
     "Bad maxclients (0) from server",
     () => {
       assertEqual(clIcaro.csprogsHash, 0, "hash of a server with none");
       assertEqual(clIcaro.csprogsSize, 0, "size of a server with none");
-    },
-  );
-});
-
-Deno.test("the versioned hello accepts empty words and unknown optional capabilities", () => {
-  // reaching maxclients means the whole hello was read
-  expectServerinfoError(
-    (m) =>
-      writeHello(m, ICARO_REVISION, "quake", [0, 0], [0xffffffff, 1 << 31]),
-    "Bad maxclients (0) from server",
-    () => {
-      assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-      assertEqual(clIcaro.required.length, 2, "required words");
-      assertEqual(clIcaro.optional.length, 2, "optional words");
-      assertEqual(clIcaro.optional[0], 0xffffffff, "optional word 0");
-      assertEqual(clIcaro.optional[1], 0x80000000, "optional word 1");
-    },
-  );
-
-  expectServerinfoError(
-    (m) => writeHello(m, ICARO_REVISION, "quake", [], []),
-    "Bad maxclients (0) from server",
-    () => {
-      assertEqual(clIcaro.required.length, 0, "no required words");
-      assertEqual(clIcaro.optional.length, 0, "no optional words");
     },
   );
 });

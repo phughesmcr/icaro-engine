@@ -34,7 +34,6 @@ import {
   sStartSound,
   sStaticSound,
 } from "../../../audio/output.ts";
-import { clSetStaticEmitter, clSetStaticScalable } from "./entity_ext.ts";
 import { clParseBaseline, VERSION_NETQUAKE } from "./entities.ts";
 
 /** @see WinQuake/cl_parse.c CL_ParseStartSoundPacket */
@@ -200,8 +199,6 @@ export function clParseStatic(version: number): void { // Ironwail added the arg
   ent.effects = ent.baseline.effects;
   ent.alpha = ent.baseline.alpha; //johnfitz -- alpha (Ironwail cl_parse.c)
   ent.scale = ent.baseline.scale; // QuakeSpasm cl_parse.c
-  clSetStaticScalable(ent); // ICARO_EXT_STATICSCALE may follow
-  clSetStaticEmitter(ent); // and ICARO_EXT_STATICEFFECTS
 
   vectorCopy(ent.baseline.origin, ent.origin);
   vectorCopy(ent.baseline.angles, ent.angles);

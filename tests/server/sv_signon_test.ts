@@ -8,9 +8,6 @@ import { SizeBuf, szWrite } from "../../src/net/sizebuf.ts";
 import { MAX_MSGLEN } from "../../src/games/quake/constants.ts";
 import * as net from "../../src/net/socket.ts";
 import {
-  ICAP_OPT_ENTEFFECTS,
-  ICAP_OPT_LERPFINISH,
-  ICAP_OPT_PUSHSTOP,
   ICARO_REVISION,
   PROTOCOL_ICARO,
   svc_print,
@@ -379,7 +376,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
 });
 
 // docs/design/protocol-design.md, "The hello": 1015, the 0 marker, the revision,
-// the game profile and the two capability word lists, then the body.
+// the game profile, then the csprogs identity and the body.
 Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
   const savedMaxclients = svs.maxclients;
   const savedClients = svs.clients;
@@ -427,16 +424,9 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
     const game = new TextDecoder().decode(m.subarray(o, m.indexOf(0, o)));
     assert(game === "quake", `game profile ${game}`);
     o += game.length + 1;
-    assert(m[o] === 0, "no required capability words");
-    assert(m[o + 1] === 1, "one optional capability word");
-    assert(
-      view.getInt32(o + 2, true) ===
-        (ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS | ICAP_OPT_PUSHSTOP),
-      "ICAP_OPT_LERPFINISH, ENTEFFECTS and PUSHSTOP",
-    );
-    assertEqual(view.getInt32(o + 6, true), sv.csprogsHash, "csprogs hash");
-    assertEqual(view.getInt32(o + 10, true), sv.csprogsSize, "csprogs size");
-    assert(m[o + 14] === 4, "then maxclients");
+    assertEqual(view.getInt32(o, true), sv.csprogsHash, "csprogs hash");
+    assertEqual(view.getInt32(o + 4, true), sv.csprogsSize, "csprogs size");
+    assert(m[o + 8] === 4, "then maxclients, with no capability words");
   } finally {
     sv.csprogsHash = savedHash;
     sv.csprogsSize = savedSize;
