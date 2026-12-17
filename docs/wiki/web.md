@@ -63,7 +63,11 @@ the player came back to the page) is lost.
 
 LibreQuake and the player's files go into the browser's private file storage
 (OPFS), or IndexedDB where that can't be written. Downloads resume, and are
-checked against the release's hash. The service worker keeps the app, Icaro's
+checked against the release's hash. From a stored pak the page holds no sound,
+model or map: it reads the ones a map's precache lists name while the map loads
+and lets go of them once decoded, and reads a sound first wanted later when it is
+asked for, so that first play is skipped. A game with a `csprogs.dat` keeps the
+models, which its CSQC may precache itself. The service worker keeps the app, Icaro's
 two paks and any music that has been played, so a second launch works offline.
 
 A `.zip` is unpacked, and each file is stored under the URL the game would fetch

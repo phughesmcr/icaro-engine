@@ -426,6 +426,12 @@ function sFindName(name: string): Sfx | null {
   return sfx;
 }
 
+/** Whether `name`'s samples are decoded, so its file isn't needed. */
+export function sSoundCached(name: string): boolean {
+  const sfx = knownSfx.get(name);
+  return sfx !== undefined && sfx.cache !== null;
+}
+
 /** @see WinQuake/snd_dma.c S_PrecacheSound */
 export function sPrecacheSound(name: string): Sfx | null {
   if (device === null || nosound.value !== 0) {

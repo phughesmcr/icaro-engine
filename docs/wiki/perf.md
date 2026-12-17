@@ -44,6 +44,7 @@ unless the row says otherwise.
 | 2026-12-16 | Garbage the page makes a frame in combat, one run each, WebGPU, Chromium on a Mac | `lq_e1m1` 99 KB before four small fixes and 43 after; `ad_sepulcher` 969 and 148 |
 | 2026-12-17 | All JavaScript memory, page and server Worker, objects and buffers after a collection, on the first map loaded, WebGPU, Chromium on a Mac | `lq_e1m1` 246 MB on 16 December, before the memory fixes, and 215 after: the page's 48 of objects and 95 of buffers, the Worker's 30 and 42. `ad_sepulcher` about 1,610 and 1,480 from the dev server; 1,440 from the built client. The base's `start` 75 |
 | 2026-12-17 | The same total with the game files in the browser's storage, as players have them, before and after the Worker read them only when needed | LibreQuake's `lq_e1m1` 214 and 195 MB; id's `e1m1` 196 and 146; `ad_sepulcher` 1,456 and 1,267, with the page's process 1,630 and 1,440 and its load 3.5 and 3.7 s (medians of 3) |
+| 2026-12-17 | The same total, before and after the page stopped holding a stored pak's sounds, models and maps, medians of 3 (load times of 8, `ad_sepulcher` 18, over three batches) | `lq_e1m1` 155.9 and 126.9 MB, id's `e1m1` 135.6 and 87.3, `ad_sepulcher` 849 and 711; after several map changes 176.6 and 147.6, 156.4 and 108, 901 and 763. Peak resident memory of the page's process while loading 440 and 426 MB, 351 and 319, 1,477 and 1,184. Load 1.45 and 1.49 s, 1.23 and 1.21, 3.77 and 3.82 |
 | 2026-12-17 | The 3D view limited to 1440 lines (`vid_viewlimit`) against no limit, `ad_sepulcher`, M4 Pro, Chromium | 2880x1800: the view's buffers 59 MB without and 42 with, median GPU time 4.4 and 3.6 ms on WebGPU, 5.2 and 4.5 on WebGL2. 3840x2160: 95 and 42 MB, 5.8 and 3.8 ms, 7.0 and 4.8 |
 | 2026-12-17 | All JavaScript memory with the game files in the browser's storage, measured the same way, before and after clipnodes and hull 0 became typed arrays, medians of 5 | `lq_e1m1` 196.3 and 188.6 MB: 3.2 MB less of objects in each of page and Worker, and 1.3 less of buffers in the two together. `ad_sepulcher` 1,266 and 1,203: 25 MB less of objects in each, and 13 less of buffers together. Load 1.16 and 1.17 s, 3.64 and 3.64 s. In Deno, a predicted move took 8 to 29% less time |
 | 2026-12-17 | World batches with a material each, against one for each merged key and one pair of matrix and indirect textures for all but water, medians of 5 | Materials 239 and 26 on `lq_e1m1`, 599 and 197 on `ad_sepulcher`. The page and Worker total 155.9 and 152.0 MB, 848.6 and 831.2; textures at spawn 174 and 50, 1,171 and 318; graphics memory as Three.js counts it 0.5 and 9.9 MB less. Frame time is the same. Load 1.27 and 1.23 s, 3.63 and 3.42 s |
@@ -75,9 +76,9 @@ Known ways to save, which nobody has scheduled:
 - load the agent API, the network code and touch controls only when needed. Together they were about 48 KB gzip on 2 December 2026. The agent API alone
   is 21 KB, about 0.1 s of the 8.5 s on Slow 4G.
 - use less memory. An audit on 16 December 2026 found these, largest first:
-  - the page holds the paks' bytes: about 33 MB for LibreQuake, 50 for id's game
-    and 250 for Arcane Dimensions. It can't read a stored file synchronously, as
-    the Worker does;
+  - a game with a CSQC program, as Arcane Dimensions, keeps its models' files in
+    the page (about 70 MB of AD's), and the page keeps any pak of 64 MB or less
+    from a web server whole, as the Worker does;
   - textures keep a CPU copy, 16 MB on `lq_e1m1` and 64 on `ad_sepulcher`, read
     again after a lost GPU context and by `gl_texturemode` and
     `gl_texture_anisotropy`, so dropping them needs a way to make them again. Of
@@ -102,9 +103,6 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 - A phone's GPU and native memory and its battery drain are unmeasured.
   (unchecked)
 - Found by reading the code on 12 December 2026:
-  - the page keeps any pak of 64 MB or less whole. Opening it lazily would leave
-    out a map over 32 KB that a mod precaches as a model. The Worker does the
-    same only with paks from the web server, not the player's own;
   - QuakeC's entity block reserves 12 MB in the Worker on `lq_e1m1`, with room
     for 16,384 entities. The unused part took almost no real memory in Deno;
   - WebGPU uploads a whole lightmap block when a light moves over part of it;

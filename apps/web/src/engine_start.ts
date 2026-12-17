@@ -44,7 +44,10 @@ import {
   comFetchedPaks,
   comFindFile,
   comGameDirPathExists,
+  comKeepModels,
+  comLoadCsprogs,
   comSetLooseFileBasePaths,
+  comSetOnDemandBlobs,
   comUserFiles,
   comUserPaks,
 } from "../../../src/fs/game_files.ts";
@@ -424,6 +427,9 @@ export async function engineStart(
   // rerelease), copied into this browser's storage from the Game data
   // panel, load in place of the URL the game would fetch: the site serves
   // no pak of id's (see src/platform/browser/userdata.ts)
+  // With the server in its Worker, the page needs a stored pak's sounds,
+  // models and maps only while a level loads
+  comSetOnDemandBlobs(typeof serverWorker !== "string");
   await udMountPaks();
   perfMark("paks-start");
 
@@ -494,6 +500,9 @@ export async function engineStart(
   // id1's (static/, or static/rerelease/id1)
   const musicDirs = [...gameDirs, id1dir];
   cdAudioSetTrackURLProvider((track) => cdAudioTrackURLs(track, musicDirs));
+
+  // its CSQC precaches models the server's lists don't name
+  if (comLoadCsprogs() !== null) await comKeepModels();
 
   // The Worker mounts what this page did.
   const mounts: SWMount[] = [

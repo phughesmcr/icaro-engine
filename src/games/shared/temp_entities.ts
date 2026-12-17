@@ -72,6 +72,11 @@ import { sPrecacheSound, sStartSound } from "../../audio/output.ts";
 import { clParticles } from "../../client/frame.ts";
 import { clState } from "../../client/client_state.ts";
 import { modForName } from "../../sim/model/load.ts";
+import {
+  comEnsureFile,
+  comFileUnfetched,
+  comReleaseFile,
+} from "../../fs/game_files.ts";
 import type { Model } from "../../sim/model/types.ts";
 import type { Sfx } from "../../audio/channels.ts";
 import type {
@@ -227,6 +232,18 @@ function clExplosionLight(a: TempEntityArgs) {
   }
 }
 
+// A te_lightning4 beam's model may be on no precache list, so a stored pak may
+// have yet to be read for it: this beam goes undrawn, and the next has it.
+function clBeamModel(name: string): Model | null {
+  if (!comFileUnfetched(name)) return modForName(name, false);
+  comEnsureFile(name).then((found) => {
+    if (!found) return;
+    modForName(name, false);
+    comReleaseFile(name);
+  });
+  return null;
+}
+
 /**
  * Draws the temp entity of this `te_*` name, as the wire message of its type
  * does (the same particles, sound and light); false for a name the game has
@@ -330,7 +347,7 @@ export function clSpawnTEnt(name: string, a: TempEntityArgs): boolean {
 
     case "te_lightning4":
       clAddBeam(
-        modForName(a.model ?? "", false),
+        clBeamModel(a.model ?? ""),
         name,
         name + "_end",
         a.entity,

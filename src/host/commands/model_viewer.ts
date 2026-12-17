@@ -9,6 +9,7 @@ import { localServerLink } from "../local_server.ts";
 import { hostServerCmds } from "./deps.ts";
 import { mod_alias, type Model } from "../../sim/model/types.ts";
 import { modExtradata, modForName } from "../../sim/model/load.ts";
+import { comEnsureFile, comFileUnfetched } from "../../fs/game_files.ts";
 
 /**
  * Runs svViewthingFrame where the server is, then done with the viewthing
@@ -39,9 +40,21 @@ function viewthing(
 /** @see WinQuake/host_cmd.c Host_Viewmodel_f */
 export function hostViewmodelF() {
   // loaded first, unlike C: the viewthing may be in a Worker
-  const m = modForName(cmdArgv(1), false);
+  const name = cmdArgv(1);
+  if (comFileUnfetched(name)) {
+    comEnsureFile(name).then((found) => {
+      if (found) viewModel(name);
+      else conPrintf("Can't load %s\n", name);
+    });
+    return;
+  }
+  viewModel(name);
+}
+
+function viewModel(name: string) {
+  const m = modForName(name, false);
   if (m === null) {
-    conPrintf("Can't load %s\n", cmdArgv(1));
+    conPrintf("Can't load %s\n", name);
     return;
   }
 

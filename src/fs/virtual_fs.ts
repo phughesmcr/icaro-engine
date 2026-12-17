@@ -31,6 +31,7 @@ import {
   PAK_LIST_FILE,
   PakError,
   type PakErrorCode,
+  type PakReader,
   pakValidationMessage,
   validatePack,
 } from "./pak_format.ts";
@@ -41,7 +42,9 @@ import {
   COM_LAZY_PAK_SIZE,
   createFileReader,
   createRangeReader,
+  fetchPakEntries,
   isPakEntryDeferred,
+  isPakModel,
   openBlobPak,
   openLazyPack,
   type PakFetchFn,
@@ -254,6 +257,12 @@ function isDiskPath(url: string): boolean {
   return typeof Deno !== "undefined" && !/^https?:/.test(url);
 }
 
+// The map a file of maps/ goes with: maps/<name>@<crc>.ent too
+// (comEntFileCRCName)
+function mapOf(name: string): string {
+  return name.replace(/@[0-9a-f]{4}\.ent$|\.[^./]*$/, ".bsp");
+}
+
 /**
  * A loose file read only on request: what a lazily opened pak defers, and
  * demos.
@@ -295,6 +304,8 @@ function parseLooseListing(text: string): [string, number][] | null {
  * directory lookup maps, loose-file overrides, and lazy pak readers.
  */
 export class PakFileSystem {
+  #onDemandBlobs = false;
+  #keepingModels: Promise<void> | null = null;
   readonly #searchpaths: SearchPathEntry[] = [];
   readonly #gamedirs: GameDirEntry[] = [];
   #lastPathId = 0;
@@ -696,7 +707,7 @@ export class PakFileSystem {
       // Browser: entry is in the directory but not fetched yet; do not fall
       // through to a lower-priority copy.
       if (
-        !isPakEntryDeferred(file.name, file.filelen) &&
+        !file.onDemand && !isPakEntryDeferred(file.name, file.filelen) &&
         !this.#warnedUnfetched.has(search)
       ) {
         this.#warnedUnfetched.add(search);
@@ -1236,6 +1247,80 @@ export class PakFileSystem {
     this.#userPaks = paks;
   }
 
+  /**
+   * For a page that can't read a `Blob` synchronously and whose server runs
+   * elsewhere: paks stored as Blobs, opened from now on, keep no sound, model
+   * or map that `ensureFile` wasn't asked for, and `releaseDecoded` drops them.
+   */
+  setOnDemandBlobs(on: boolean): void {
+    this.#onDemandBlobs = on;
+  }
+
+  /** Whether `filename` is in a pak whose bytes `ensureFile` has yet to read. */
+  isUnfetched(filename: string): boolean {
+    const found = this.#locate(filename.toLowerCase(), filename);
+    if (found === null || "gamedir" in found) return false;
+    const { pack, file } = found;
+    const reader = pack.reader;
+    return reader !== null && reader !== undefined &&
+      (reader.readSync === null || reader.readSync === undefined) &&
+      (file.data === null || file.data === undefined);
+  }
+
+  /** Drops the bytes of on-demand sounds, models and maps, and map sidecars. */
+  releaseDecoded(): void {
+    for (const { pack } of this.#searchpaths) {
+      if (pack === null) continue;
+      for (const file of pack.files) {
+        if (file.data === null) continue;
+        if (file.onDemand) {
+          file.data = null;
+          continue;
+        }
+        const map = file.name.startsWith("maps/") ? mapOf(file.name) : null;
+        if (map === null) continue;
+        const found = this.#locate(map, map);
+        if (found !== null && !("gamedir" in found) && found.file.onDemand) {
+          file.data = null;
+        }
+      }
+    }
+  }
+
+  /**
+   * Fetches every on-demand model and keeps it: a CSQC program precaches
+   * models the server never listed, and reads them at once. Returns null when
+   * there is none left to wait for.
+   */
+  keepModels(): Promise<void> | null {
+    if (this.#keepingModels !== null) return this.#keepingModels;
+    const wanted: [PakReader, Packfile[]][] = [];
+    for (const { pack } of this.#searchpaths) {
+      if (pack === null) continue;
+      const models = pack.files.filter((f) => f.onDemand && isPakModel(f.name));
+      if (models.length === 0) continue;
+      // before the reads: a level's releaseDecoded leaves them alone, and a
+      // pak that can't be read is not tried again
+      for (const file of models) file.onDemand = false;
+      wanted.push([pack.reader!, models]);
+    }
+    if (wanted.length === 0) return null;
+    this.#keepingModels = this.#readKeptModels(wanted);
+    return this.#keepingModels;
+  }
+
+  async #readKeptModels(wanted: [PakReader, Packfile[]][]): Promise<void> {
+    try {
+      for (const [reader, models] of wanted) {
+        await fetchPakEntries(reader, models, true);
+      }
+    } catch (e) {
+      this.#conPrintf("Couldn't read the models: %s\n", comErrorMessage(e));
+    } finally {
+      this.#keepingModels = null;
+    }
+  }
+
   /** Sets the player's stored loose files map (lower-case URL to `Blob`). */
   setUserFiles(files: Map<string, Blob>): void {
     this.#userFiles = files;
@@ -1275,7 +1360,7 @@ export class PakFileSystem {
     }
     const { pack, file } = found;
     return pack.reader !== null && pack.reader !== undefined &&
-        isPakEntryDeferred(file.name, file.filelen) ?
+        (file.onDemand || isPakEntryDeferred(file.name, file.filelen)) ?
       file :
       null;
   }
@@ -1291,8 +1376,7 @@ export class PakFileSystem {
     const loaded = filename.toLowerCase();
     const release = (name: string, entry: Packfile | LooseEntry) => {
       if (entry.data === null || !name.startsWith("maps/")) return;
-      // maps/<name>@<crc>.ent too (comEntFileCRCName)
-      const map = name.replace(/@[0-9a-f]{4}\.ent$|\.[^./]*$/, ".bsp");
+      const map = mapOf(name);
       if (map !== loaded && this.#fetchedOnDemand(map) !== null) {
         this.releaseFile(name);
       }
@@ -1781,6 +1865,7 @@ export class PakFileSystem {
       ...this.#packOptions,
       lazyPakSize: this.#lazyPakSize,
       deferSounds: this.#deferSounds,
+      onDemand: this.#onDemandBlobs,
       onProgress,
       sysPrintf: this.#sysPrintf,
     });

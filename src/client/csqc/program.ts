@@ -56,7 +56,11 @@ import {
   keyStringToKeynum,
 } from "../../console/keys/tables.ts";
 import { keyNativeToQC, keyQCToNative } from "../../console/keys/qc.ts";
-import { comLoadCsprogs, comLoadFile } from "../../fs/game_files.ts";
+import {
+  comKeepModels,
+  comLoadCsprogs,
+  comLoadFile,
+} from "../../fs/game_files.ts";
 import * as pf from "../../vm/builtins/core.ts";
 import {
   DEF_SAVEGLOBAL,
@@ -1775,6 +1779,9 @@ export function clLoadCSProgs(): void {
 export function clCsprogsDownloadFrame(): void {
   csdlFrame((program) => {
     if (csqcCanCall() === false || clState.clRenderer === null) return false;
+    // web-only: its precache_model reads at once, and a page's stored paks
+    // hold no model
+    if (comKeepModels() !== null) return false;
     const data = program.buffer.slice(
       program.byteOffset,
       program.byteOffset + program.byteLength,
