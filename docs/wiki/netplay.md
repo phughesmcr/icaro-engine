@@ -49,7 +49,7 @@ play, so without the lobby a relayed player drops when theirs run out.
 - A host that loses the lobby (a network drop, a lobby deploy) asks for its room
   again by itself, after 1 to 2 seconds and then up to every 60, and gets the same
   code, so old links work. The lobby holds a lost room's code for 50 to 60 minutes;
-  until the host is back, joiners are told to try again. A room the host ends is
+  until the host is back, a joiner waits and joins again by itself. A room the host ends is
   forgotten at once. With Turnstile on, the host sees the check again, over its game.
   See [the design](../design/browser-hosted-rooms.md#a-host-that-loses-the-lobby).
 - A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
@@ -221,6 +221,7 @@ day, the certificate expires and the player gets back in.
 | Up to 16 players in a room in a browser | Icaro | done | with 15 busy guests the host sent 5.4 Mbit/s; tried on one machine only (unchecked) |
 | A host that loses the lobby gets its room back | Icaro | done | needs the lobby and the page redeployed. Not tried: the deployed lobby, Turnstile, a real network drop (unchecked) |
 | Joining a room on the game data its host runs | Icaro | done | works on the public site once the lobby and the page are redeployed. Not tried: that lobby with Turnstile, a move that has to download LibreQuake, a code typed in Join Game, a phone, Safari or Firefox (unchecked) |
+| A failed join says which step failed, with one thing to try | Icaro | done | the robot check and a lobby refusal not tried in a browser; no phone (unchecked) |
 | Relay-only connections, so players don't see each other's address | Icaro | missing | |
 | Reporting a host | Icaro | missing | the maintainer can block one, and there is a name filter |
 | More than one lobby server | Icaro | missing | one Cloudflare Durable Object holds every room |

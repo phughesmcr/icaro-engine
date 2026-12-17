@@ -506,7 +506,8 @@ export function clParseServerInfo(): void {
 // join's failure screen over the console that hostError leaves
 function clDataFailed(why: string): void {
   const host = clrLastHost();
-  if (host !== null && host !== "local" && cls.demoplayback !== true) {
+  // none after a local game's connect (clrRemember)
+  if (host !== null && cls.demoplayback !== true) {
     netPort.setKeyDestMenu();
     netPort.connectionError(why, { host, kind: "failed", step: "data" });
   }
