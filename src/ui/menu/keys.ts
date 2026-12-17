@@ -113,6 +113,7 @@ export function keysBindnames(
 ): readonly MenuBind[] {
   return [
     ["*", ""],
+    ["", ""], // a mod's rows end here; dropped when it has none
     ...weapons,
     ["", ""],
     ["*", ""],

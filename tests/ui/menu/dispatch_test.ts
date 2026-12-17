@@ -385,6 +385,15 @@ Deno.test("bindlist.lst is ignored when a required row is missing, or too long",
     defaultPakFs.loadFileAsString = () => all + '\n"impulse 100" "Mod"';
     menuKeys.mMenuKeysF();
     assertEqual(labels()[0], "Mod", "the complete list is read");
+    // a gap sets a mod's rows off from the game's weapons
+    assertEqual(dispatch.mMenuRowAt(20, 48), 0, "the mod's row");
+    assertEqual(dispatch.mMenuRowAt(20, 56), -1, "a gap");
+    assertEqual(dispatch.mMenuRowAt(20, 64), 2, "then the weapons");
+    // and with no list there is none first
+    defaultPakFs.loadFileAsString = () => null;
+    menuKeys.mMenuKeysF();
+    assertEqual(dispatch.mMenuRowAt(20, 48), 0, "no gap without a list");
+    assertEqual(labels()[0], "fire");
   });
 });
 
