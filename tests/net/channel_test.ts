@@ -1,4 +1,5 @@
 import {
+  MAX_PENDING_BYTES_SERVER,
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_PENDING_MESSAGES_SERVER,
   netChannelBuildHandshakeReply,
@@ -313,6 +314,81 @@ Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain 
   };
   const ensured = netChannelEnsureSequencer(fixture);
   assertEqual(ensured.pendingCount, 1, "sees pre-populated messages");
+});
+
+Deno.test("a sequencer's maxPendingBytes caps the bytes it queues, whatever the count", () => {
+  const seq = new NetChannelSequencer({
+    maxPendingMessages: 100,
+    maxPendingBytes: 10,
+    maxUnreliableRun: 2,
+  });
+  assertEqual(seq.pendingBytes, 0, "empty");
+  assert(seq.push(true, new Uint8Array(6)), "6 fit");
+  assert(!seq.push(true, new Uint8Array(5)), "11 don't");
+  assertEqual(seq.pendingBytes, 6, "a refused push adds nothing");
+  assert(seq.push(true, new Uint8Array(4)), "10 fit exactly");
+  assertEqual(seq.pendingBytes, 10, "full");
+  assertEqual(seq.shift()!.data.length, 6, "shift");
+  assertEqual(seq.pendingBytes, 4, "shift gives its bytes back");
+  assert(seq.push(false, new Uint8Array(6)), "room again");
+  assertEqual(seq.pendingBytes, 10, "both lanes count");
+  seq.clear();
+  assertEqual(seq.pendingBytes, 0, "clear");
+  assertEqual(seq.pendingCount, 0, "clear");
+});
+
+Deno.test("maxPendingBytes stays right when unreliables replace or are dropped", () => {
+  // the run cap: the new one replaces the last
+  const run = new NetChannelSequencer({
+    maxPendingBytes: 20,
+    maxUnreliableRun: 2,
+  });
+  assert(run.push(false, new Uint8Array(3)), "1st");
+  assert(run.push(false, new Uint8Array(4)), "2nd");
+  assert(run.push(false, new Uint8Array(5)), "3rd replaces the 2nd");
+  assertEqual(run.pendingBytes, 8, "3 + 5");
+  assert(!run.push(false, new Uint8Array(18)), "a replacement over the cap");
+  assertEqual(run.pendingBytes, 8, "refused, unchanged");
+  assertEqual(run.pendingCount, 2, "refused, unchanged");
+
+  // the queued-unreliable cap: the oldest unreliable goes, a reliable stays
+  const queued = new NetChannelSequencer({
+    maxPendingBytes: 100,
+    maxUnreliableRun: 0,
+    maxQueuedUnreliable: 2,
+  });
+  assert(queued.push(true, new Uint8Array(10)), "reliable");
+  assert(queued.push(false, new Uint8Array(1)), "a");
+  assert(queued.push(false, new Uint8Array(2)), "b");
+  assert(queued.push(false, new Uint8Array(4)), "c drops a");
+  assertEqual(queued.pendingBytes, 16, "10 + 2 + 4");
+  assert(!queued.push(false, new Uint8Array(95)), "over");
+  assertEqual(queued.pendingBytes, 16, "unchanged");
+
+  // shift with maxUnreliableRun 1 drops all but the newest of a run
+  const wrapped = new NetChannelSequencer({
+    maxPendingBytes: 100,
+    queue: [
+      { reliable: false, data: new Uint8Array(1) },
+      { reliable: false, data: new Uint8Array(2) },
+    ],
+  });
+  assertEqual(wrapped.pendingBytes, 3, "a queue it wraps is counted");
+  assertEqual(wrapped.shift()!.data.length, 2, "the newest of the run");
+  assertEqual(wrapped.pendingBytes, 0, "every one shifted is given back");
+});
+
+Deno.test("a server queue is capped at MAX_PENDING_BYTES_SERVER, 1 KiB reliables and moves aside", () => {
+  // the biggest message a client writes is cls.message (1024 bytes) and the
+  // header is 9, so the cap is far above what the server reads per frame
+  assert(
+    MAX_PENDING_BYTES_SERVER >= 42 * (1024 + NET_PACKET_HEADER_BYTES),
+    "room for the most one frame reads",
+  );
+  assert(
+    MAX_PENDING_BYTES_SERVER < MAX_PENDING_MESSAGES_SERVER * 64009,
+    "far under the old 64 MB",
+  );
 });
 
 Deno.test("netInstall puts every member on netPort", () => {
