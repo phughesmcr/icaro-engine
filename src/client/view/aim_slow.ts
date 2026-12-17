@@ -9,8 +9,8 @@ import { Cvar } from "../../console/cvar_registry.ts";
 import { touchArea } from "../../platform/ports/touch_port.ts";
 import type { CrosshairTarget } from "./crosshair_target.ts";
 
-/** The part of the turn speed taken away on an enemy, 0 to AIM_SLOW_MAX */
-export const touch_aimslow = new Cvar("touch_aimslow", "0.4", true);
+/** The part of the turn speed taken away on an enemy, 0 (off) to AIM_SLOW_MAX */
+export const touch_aimslow = new Cvar("touch_aimslow", "0", true);
 
 /** Under 1, so that a drag can always leave an enemy */
 export const AIM_SLOW_MAX = 0.8;

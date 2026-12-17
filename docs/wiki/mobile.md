@@ -48,7 +48,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Look speed that grows with the screen (`touch_look_screen`) or the drag (`touch_look_accel`) | done | the first only on screens over 430 pixels on their short side |
 | Aim assist (`touch_aimassist`) | partial | up and down only; see Decisions |
 | Auto-fire (`touch_autofire`) | done | off by default; see [Auto-fire](#auto-fire) |
-| Aim slowdown (`touch_aimslow`) | done | on by default; see [Aim slowdown](#aim-slowdown); not tried on a phone (unchecked) |
+| Aim slowdown (`touch_aimslow`) | done | off by default; see [Aim slowdown](#aim-slowdown); not tried on a phone (unchecked) |
 | Finger-sized Touch Controls rows, with Simple, Standard and Gyro presets | done | a tap acts at once; other menus still take two taps on their small rows; a sideways drag adjusts the selected row, wherever it starts; tried only on emulated phones (unchecked) |
 | Vibration | done | |
 | Sound comes back after a call or other interruption on iOS | done | |
@@ -162,10 +162,10 @@ asks once a move, for `auto_fire.ts` and `aim_slow.ts`.
 
 ## Aim slowdown
 
-While the crosshair is on a live enemy a finger's drag turns the view more slowly, by
-`touch_aimslow` (0 to 0.8, archived, 0.4 by default: the part of the speed taken away;
-never all of it, so a drag can always leave an enemy). It eases off over 4 degrees from the edge of the enemy's box, and
-over about a tenth of a second. The Aim Slowdown slider is on the Advanced page.
+With `touch_aimslow` above 0 (archived, 0 by default, up to 0.8; try 0.4), a finger's drag
+turns the view more slowly while the crosshair is on a live enemy. The value is the part of
+the speed taken away: never all of it, so a drag can always leave an enemy. It eases off
+over 4 degrees from the edge of the enemy's box, and over about a tenth of a second. The Aim Slowdown slider is on the Advanced page.
 
 - It only scales the player's own drag, on the look area or on FIRE and JUMP. It never
   moves the view, and leaves the gyro, mouse, gamepad and VR alone.
