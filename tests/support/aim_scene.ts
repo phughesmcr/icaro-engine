@@ -15,7 +15,6 @@ const { quakeAutoFireRules } = await import(
 );
 const { cl, clEntities, cls } = await import("../../src/client/session.ts");
 const { clState } = await import("../../src/client/client_state.ts");
-const { clSendMove, inAttack } = await import("../../src/client/input.ts");
 const {
   clGetEntityFrame,
   clGetValidSequence,
@@ -24,20 +23,15 @@ const {
   clSetValidSequence,
 } = await import("../../src/client/predict/prediction.ts");
 const { touchArea } = await import("../../src/platform/ports/touch_port.ts");
-const { MAX_NET_DRIVERS, netDrivers } = await import(
-  "../../src/net/socket.ts"
-);
 const { ca_connected, SIGNONS } = await import(
   "../../src/host/client_port.ts"
 );
 const {
   GAME_COOP,
-  GAME_DEATHMATCH,
-  PF_DEAD,
   PS_BOX,
   PS_BSP,
 } = await import("../../src/net/protocol/protocol_defs.ts");
-const { CONTENTS_EMPTY, CONTENTS_SOLID, CONTENTS_WATER } = await import(
+const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../../src/sim/model/bspfile.ts"
 );
 const { STAT_HEALTH, STAT_WEAPON } = await import(

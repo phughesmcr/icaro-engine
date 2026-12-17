@@ -7,7 +7,6 @@ import { assertEqual } from "../../support/assert.ts";
 const {
   aimScene,
   brushModel,
-  client,
   fire,
   later,
   otherPlayer,
