@@ -155,7 +155,7 @@ import {
   lookspring,
   lookstrafe,
 } from "./cvars.ts";
-import { localServer } from "../host/local_server.ts";
+import { localServer, localServerDropSpawn } from "../host/local_server.ts";
 import { sStopAllSounds } from "../audio/output.ts";
 import { cdAudioStop } from "../platform/ports/audio_port.ts";
 import {
@@ -428,6 +428,7 @@ export function clDisconnectF(): void {
   if (localServer().active) {
     clientHostCalls.hostShutdownServer(false);
   }
+  localServerDropSpawn();
 
   sysLeaveGameURL();
 }

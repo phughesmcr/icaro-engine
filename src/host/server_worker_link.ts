@@ -241,11 +241,11 @@ function createServerWorker(worker: Worker): ServerWorker {
    * runs in the Worker, so the page's own (host.ts) doesn't get to
    * onServerShutdown (rtc_lobby.ts rtcLobbyServerShutdown). Before the
    * room's map is up, as for the menu's "disconnect" ahead of it, that does
-   * nothing.
+   * nothing, unless spawnDropped: that map isn't coming.
    */
-  const roomEnded = (): void => {
+  const roomEnded = (spawnDropped = false): void => {
     const clhost = clientHostState.host;
-    if (clhost !== null) clhost.onServerShutdown();
+    if (clhost !== null) clhost.onServerShutdown(spawnDropped);
   };
 
   const sendTick = (): void => {
@@ -395,13 +395,15 @@ function createServerWorker(worker: Worker): ServerWorker {
     shutdown(crash) {
       if (stopped === true) return;
       const id = ++requestId;
+      const pending = spawnDone;
       spawnDone = null;
       // at once: the client reads this before the Worker answers
       workerServer.active = false;
       workerServer.name = "";
       workerServer.activeClients = 0;
       post({ t: "shutdown", id, crash });
-      roomEnded();
+      roomEnded(pending !== null);
+      if (pending !== null) pending.done(false);
     },
     autosave(done) {
       if (stopped === true) {

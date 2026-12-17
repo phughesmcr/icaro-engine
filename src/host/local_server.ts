@@ -122,7 +122,7 @@ export interface LocalServerLink {
   ): void;
   /** Whether a spawn's done hasn't been called yet: a local game is starting. */
   readonly spawning: boolean;
-  /** hostShutdownServer there. */
+  /** hostShutdownServer there. A pending spawn is dropped: done(false). */
   shutdown(crash: boolean): void;
   /**
    * hostAutoSave's server half there. done(map) with the map whose game the
@@ -151,6 +151,15 @@ let localServerLinkValue: LocalServerLink | null = null;
 /** The link to a server in a Worker, or null when it runs in this thread. */
 export function localServerLink(): LocalServerLink | null {
   return localServerLinkValue;
+}
+
+/**
+ * The player leaves for a room or the menu: a game that a Worker is still
+ * spawning would pull them back, so it is dropped.
+ */
+export function localServerDropSpawn(): void {
+  const link = localServerLinkValue;
+  if (link !== null && link.spawning === true) link.shutdown(false);
 }
 
 /**
