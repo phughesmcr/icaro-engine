@@ -37,6 +37,7 @@ import {
   udSaveSlot,
   userdataDriver,
 } from "../../../src/platform/browser/userdata.ts";
+import * as zip from "@zip.js/zip.js";
 import {
   storageGetStoreOpener,
   storageRegisterStoreOpener,
@@ -206,6 +207,19 @@ Deno.test("UD_PlayOptions offers the games whose paks are stored, and mods with 
         ],
         "Quake (registered) ?base=id1",
         "no pak0, or not a game directory",
+      ],
+      [
+        [
+          ...registered,
+          "static/aprogs/progs.dat",
+          "static/bmaps/maps/b.bsp",
+          "static/cwild/stuff.pak",
+          "static/dtext/readme.txt",
+          "static/maps/shared.bsp",
+        ],
+        "Quake (registered) ?base=id1 | Mod: aprogs ?game=aprogs | " +
+        "Mod: bmaps ?game=bmaps | Mod: cwild ?game=cwild",
+        "loose files that make a game, and not a shared map",
       ],
     ]
   ) {
@@ -387,7 +401,7 @@ Deno.test("UD_LaunchURL and UD_LauncherURL keep what isn't content", () => {
 });
 
 // Runs udImport against a store in memory; returns its result and keys
-async function importInto(files, mod, keys = []) {
+async function importInto(files, mod = null, keys = [], opts = {}) {
   const map = new Map(keys.map((k) => [k, new Blob(["PACK"])]));
   const saved = storageGetStoreOpener();
   storageRegisterStoreOpener(() =>
@@ -407,7 +421,7 @@ async function importInto(files, mod, keys = []) {
     })
   );
   try {
-    const result = await udImport(files, mod);
+    const result = await udImport(files, mod, opts);
     return { ...result, keys: [...map.keys()].sort().join(" ") };
   } finally {
     storageRegisterStoreOpener(saved);
@@ -460,6 +474,46 @@ Deno.test("UD_Import puts a mod's paks in its folder", async () => {
   r = await importInto([pakFile("pak0.pak")], null);
   assertEqual(r.keys, "", "a mod's pak without its name is not placed");
   assertEqual(r.lines[0].includes("folder name"), true, "says how");
+});
+
+Deno.test("UD_Import adds zips and loose files, and nothing once cancelled", async () => {
+  const registered = ["static/pak0.pak", "static/pak1.pak"];
+  const writer = new zip.ZipWriter(new zip.BlobWriter());
+  await writer.add("coolmod/progs.dat", new zip.TextReader("progs"));
+  await writer.add("coolmod/maps/a.bsp", new zip.TextReader("map"));
+  const modZip = new File([await writer.close()], "cool-1.2.zip");
+  const map = new File(["map"], "Solo.bsp");
+
+  let r = await importInto([modZip, map], null, registered);
+  assertEqual(r.paks, 2, "both");
+  assertEqual(
+    r.keys,
+    "static/coolmod/maps/a.bsp static/coolmod/progs.dat static/maps/solo.bsp " +
+      registered.join(" "),
+    "the zip's folder names the mod, and a map needs none",
+  );
+  assertEqual(r.lines.length, 2, "nothing more is needed: " + r.lines);
+  assertEqual(r.lines[0], "cool-1.2.zip: mod coolmod (2 files)", "the mod");
+
+  r = await importInto([modZip, pakFile("x.pak"), map], "other");
+  assertEqual(
+    r.keys,
+    "static/other/maps/a.bsp static/other/maps/solo.bsp " +
+      "static/other/pak0.pak static/other/progs.dat",
+    "a typed name comes first",
+  );
+  assertEqual(r.lines.at(-1).includes("registered"), true, "what it needs");
+
+  r = await importInto([new File(["x"], "a.txt"), new File(["x"], "b.zip")]);
+  assertEqual(r.paks + r.keys, "0", "neither");
+
+  for (const mod of [null, "other"]) {
+    r = await importInto([modZip, pakFile("x.pak"), map], mod, registered, {
+      signal: AbortSignal.abort(),
+    });
+    assertEqual(r.paks, 0, "cancelled: " + r.lines);
+    assertEqual(r.keys, registered.join(" "), "nothing kept");
+  }
 });
 
 Deno.test("UD_MountPaks plays stored tracks in every music format", async () => {
