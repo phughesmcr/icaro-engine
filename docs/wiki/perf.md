@@ -54,6 +54,7 @@ unless the row says otherwise.
 | 2026-12-17 | The same total, before and after surfaces, nodes, leafs, planes and texinfo became flat tables, medians of 5 | `lq_e1m1` 178.3 and 155.9 MB: 11.8 MB less of objects in the page and 11.3 in the Worker. `ad_sepulcher` 1,084 and 848: 123 MB less in the page and 119 in the Worker. The tables add 1.3 and 13 MB to the page's buffers; the Worker's shrink by 0.6 and 7.5, because it no longer keeps what only drawing reads. Load 1.20 and 1.18 s, 3.87 and 3.65 s |
 | 2026-12-17 | The same total, before and after the page dropped its copy of the light maps' style planes, medians of 5 | `lq_e1m1` 155.8 and 149.1 MB, `ad_sepulcher` 848 and 825: all of it the page's buffers. After eight LibreQuake maps 176.6 and 169.8, after five changes between Arcane Dimensions' and id's 901 and 879 (medians of 3). Load 1.31 and 1.31 s, 4.2 and 4.0 s. Filling one page again as a brush entity first shows it takes under 1.3 ms, all of `ad_sepulcher`'s after a lost device about 20 ms (M4 Pro) |
 | 2026-12-17 | The 64 network snapshots kept per client, before and after each became one block of typed arrays (75 bytes an entity) | Page and Worker, medians of 3: `lq_e1m1` 155.9 and 155.1 MB, `ad_sepulcher` 848.5 and 843.5 (3 MB less of objects in each, 0.4 more of buffers). The snapshots of a server with 8 players, in Deno: `lq_e1m1` 8.8 and 2.3 MB, `ad_sepulcher` 51 and 6.9, `ad_tears` 95 and 11. Bytes sent are the same; encoding and parsing are no slower |
+| 2026-12-17 | Light map uploads in a rocket fight, a changed block's whole layer against only its changed rows, a demo of the fight timed with `timedemo`, 1280x720, Chromium on a Mac, medians of 3 | WebGPU: `lq_e1m1` 354 and 65 KB a frame, 61 and 48 KB of garbage, 0.66 and 0.54 ms of script; `ad_sepulcher` 1747 and 210 KB, 188 and 171 KB, 6.8 and 6.2 ms (45 and 41 with the CPU slowed 6 times). WebGL2, which sent the rows of one rectangle: 214 and 66 KB, 465 and 210 KB, with garbage and script time unchanged |
 
 ### How entities are stored
 
@@ -103,7 +104,6 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 - Found by reading the code on 12 December 2026:
   - QuakeC's entity block reserves 12 MB in the Worker on `lq_e1m1`, with room
     for 16,384 entities. The unused part took almost no real memory in Deno;
-  - WebGPU uploads a whole lightmap block when a light moves over part of it;
   - each client's datagram looks up its weapon's model by name (0.2 µs, no
     garbage);
   - underwater surfaces are drawn even when they are out of view.
