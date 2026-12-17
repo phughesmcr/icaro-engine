@@ -39,6 +39,7 @@ import {
   comAddEnginePak,
   comAddGameDirectory,
   comAddPakSequence,
+  comFetchedPaks,
   comFindFile,
   comGameDirPathExists,
   comSetLooseFileBasePaths,
@@ -47,7 +48,7 @@ import {
 } from "../../../src/fs/game_files.ts";
 import { pakDropPrefetched } from "../../../src/platform/pak_prefetch.ts";
 import {
-  type ServerWorker,
+  serverWorkerPrintNotStarted,
   serverWorkerStart,
 } from "../../../src/host/server_worker_link.ts";
 import type { SWMount } from "../../../src/host/server_worker_protocol.ts";
@@ -319,6 +320,11 @@ export async function engineStart(
   sysSetPageContent(base ?? "id1", comGameDirArgs(parms.argv));
   netSetOfficialServers(OFFICIAL_SERVERS);
 
+  // The local server runs in a Worker, which loads its code meanwhile
+  const serverWorker = serverWorkerStart(
+    urlCfg.agent === null ? undefined : agentServerWorkerCreate,
+  );
+
   // index.html's <progress>. Each pak reports its own fraction, 0 to 1.
   const loadingProgress = document.getElementById("loading-progress");
   const loadingOverlay = document.getElementById("loading");
@@ -394,9 +400,9 @@ export async function engineStart(
   // id1's (each mounted with its loose files above its paks, as listed by
   // the web server), then static/ where this port has always kept custom
   // maps, below every pak
-  const looseDirs = [...gameDirs, id1dir];
-  if (id1dir !== "static") looseDirs.push("static");
-  comSetLooseFileBasePaths(looseDirs.map((dir) => dir + "/"));
+  const looseDirs = [...gameDirs, id1dir].map((dir) => dir + "/");
+  if (id1dir !== "static") looseDirs.push("static/");
+  comSetLooseFileBasePaths(looseDirs);
 
   // CD tracks play from music/trackNN.<ext> (QuakeSpasm/Ironwail
   // BGM_PlayCDtrack), looked up in the game directory first, then in
@@ -404,38 +410,30 @@ export async function engineStart(
   const musicDirs = [...gameDirs, id1dir];
   cdAudioSetTrackURLProvider((track) => cdAudioTrackURLs(track, musicDirs));
 
-  // The local server runs in a Worker that mounts what this page did.
+  // The Worker mounts what this page did.
   const mounts: SWMount[] = [
     { kind: "engine", url: COM_ENGINE_PAK_URL },
     { kind: "sequence", url: id1dir + "/pak0.pak" },
   ];
   for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
-  const started = await serverWorkerStart({
-    baseURL: location.href,
-    argv: parms.argv,
-    game: game.manifest.name,
-    mounts,
-    userPaks: comUserPaks(),
-    userFiles: comUserFiles(),
-    looseDirs,
-  }, urlCfg.agent === null ? undefined : agentServerWorkerCreate);
-  // The console prints only from hostInit on, so why there is no local server
-  // waits for it
-  let serverWorker: ServerWorker | null = null;
-  let serverWorkerNote: string | null = null;
-  if (typeof started === "string") {
-    serverWorkerNote = "the server's Worker didn't start (" + started + ")";
-    sysPrintf("Server Worker didn't start: %s\n", started);
-  } else {
-    serverWorker = started;
-    serverWorker.install();
+  if (typeof serverWorker !== "string") {
+    serverWorker.install({
+      baseURL: location.href,
+      argv: parms.argv,
+      game: game.manifest.name,
+      mounts,
+      paks: comFetchedPaks(),
+      userPaks: comUserPaks(),
+      userFiles: comUserFiles(),
+      looseDirs,
+    });
     // the harness steps and probes it (?agent)
     if (urlCfg.agent !== null) agentServerLink(serverWorker);
   }
 
   const { browserRenderer, clhost } = composePage(chosen);
   // composePage passed in the page's server, which a Worker leaves empty
-  if (serverWorker !== null) {
+  if (typeof serverWorker !== "string") {
     browserRenderer.renderer.session.setDebugServer(serverWorker.debugView);
   }
 
@@ -446,7 +444,8 @@ export async function engineStart(
 
   perfMark("host-init-start");
   await hostInit(parms, game, clhost);
-  if (serverWorker !== null) serverWorker.afterHostInit();
+  if (typeof serverWorker !== "string") serverWorker.afterHostInit();
+  else serverWorkerPrintNotStarted(serverWorker);
   // quake.rc ends in startdemos. As with C's +map, a player's ?map= link starts
   // no demo, whose level a slow device would load first
   const roomId = urlParams.get("room");
@@ -456,12 +455,6 @@ export async function engineStart(
     urlCfg.map :
     null;
   if (playerMap !== null) cls.demonum = -1;
-  if (serverWorkerNote !== null) {
-    conPrintf(
-      "Single player and hosting are unavailable: %s\n",
-      serverWorkerNote,
-    );
-  }
   perfMeasure("host-init", "host-init-start");
   udInit();
   csqcFontSetBackend(fontCanvasBackend); // CSQC's loadfont

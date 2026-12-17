@@ -141,7 +141,7 @@ export interface ClientPlatform {
   cdAudioUpdate?: () => void;
   cdAudioShutdown?: () => void;
   isXRActive?: () => boolean;
-  rtcLobbyServerShutdown?: () => void;
+  rtcLobbyServerShutdown?: (spawnDropped?: boolean) => void;
   autosave?: ClientAutosave | null;
 }
 
@@ -396,8 +396,8 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       scrEndLoadingPlaque();
     },
 
-    onServerShutdown: () => {
-      rtcLobbyServerShutdown();
+    onServerShutdown: (spawnDropped) => {
+      rtcLobbyServerShutdown(spawnDropped);
     },
 
     shutdownClient: () => {

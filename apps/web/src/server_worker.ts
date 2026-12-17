@@ -28,6 +28,7 @@ import {
   comSetUserFiles,
   comSetUserPaks,
 } from "../../../src/fs/game_files.ts";
+import { pakHold } from "../../../src/platform/pak_prefetch.ts";
 import { comInitArgv, comSetContent } from "../../../src/console/args.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { sprintf } from "../../../src/console/sprintf.ts";
@@ -112,10 +113,13 @@ let driver: MsgPortDriver | null = null;
 /** The room's joiners, whose channels the page holds */
 let relay: ReturnType<typeof rtcRelayWorker> | null = null;
 let ready = false;
+/** What the page sent before ready, to handle in order once it is */
+const early: unknown[] = [];
 // the page's last spawn or shutdown request: a status says which it follows
 let requestId = 0;
-// a spawn whose command is in the buffer, answered after the next frame
-let spawnPending: { id: number; spawnCount: number } | null = null;
+// a spawn whose command runs in the next frame, answered after it
+let spawnPending: { id: number; text: string; spawnCount: number } | null =
+  null;
 // while a change from the page is applied: not sent back
 let mirroring = false;
 let lastStatus: SWStatus | null = null;
@@ -221,6 +225,7 @@ async function start(init: SWInit): Promise<void> {
   comSetUserPaks(new Map(init.userPaks));
   comSetUserFiles(new Map(init.userFiles));
   comSetDeferSounds(true); // the page plays them
+  for (const [url, bytes] of init.paks) pakHold(url, bytes);
   for (const step of init.mounts) await mount(step);
   comSetLooseFileBasePaths([...init.looseDirs]);
   // The page's game when it is registered, else the paks' (server_games.ts)
@@ -252,6 +257,7 @@ async function start(init: SWInit): Promise<void> {
   cvarSetChangeListener(cvarChanged);
   ready = true;
   post({ t: "ready" });
+  for (const data of early.splice(0)) onControl(data);
 }
 
 /**
@@ -313,7 +319,7 @@ function roomWake(): void {
   const due = roomTicksDue(roomClock, performance.now() / 1000, step);
   for (let i = 0; i < due; i++) {
     try {
-      hostWorkerFrame(step);
+      runFrame(step);
     } catch (e) {
       // hostWorkerFrame catches the host's own errors; this is anything else
       printf("Server Worker: %s\n", e instanceof Error ? e.message : String(e));
@@ -452,6 +458,18 @@ function sendBoxes(): void {
   driver.postControl({ t: "boxes", buffer }, [buffer]);
 }
 
+/**
+ * A frame, with the pending spawn's command. It is buffered only now, so a
+ * shutdown or another spawn before the frame still replaces it.
+ */
+function runFrame(frametime: number): void {
+  if (spawnPending !== null) {
+    cbufAddText(spawnPending.text);
+    spawnPending.text = ""; // once, if the frame throws
+  }
+  hostWorkerFrame(frametime);
+}
+
 /** After a frame: the spawn its command buffer ran, then the state. */
 function afterFrame(): void {
   sendStatus(false);
@@ -484,18 +502,21 @@ async function spawn(
     post({ t: "spawned", id: message.id, ok: false });
     return;
   }
-  cbufAddText(message.text + "\n");
-  spawnPending = { id: message.id, spawnCount: svs.spawncount };
+  spawnPending = {
+    id: message.id,
+    text: message.text + "\n",
+    spawnCount: svs.spawncount,
+  };
 }
 
-/** The spawn in progress, resolved once its command is queued */
+/** The spawn in progress, resolved once its command is pending */
 let spawning: Promise<void> = Promise.resolve();
 
 function tick(message: Extract<SWPageMessage, { t: "tick" }>): void {
   setClient(message.client);
   // a room's frames run on its own clock (roomWake)
   if (isRoom() === false) {
-    hostWorkerFrame(message.frametime);
+    runFrame(message.frametime);
     afterFrame();
   }
   updateRoomClock();
@@ -513,7 +534,10 @@ function stepTick(message: Extract<SWPageMessage, { t: "tick" }>): void {
 }
 
 function onControl(data: unknown): void {
-  if (ready === false) return;
+  if (ready === false) {
+    early.push(data);
+    return;
+  }
   const message = data as SWPageMessage;
   try {
     switch (message.t) {

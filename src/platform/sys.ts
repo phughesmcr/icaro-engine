@@ -118,6 +118,7 @@ export const COM_RESERVED_GAMEDIRS: readonly string[] = Object.freeze([
   "rerelease",
   "librequake",
   "icaro",
+  "maps",
   "music",
   "screenshots",
   "splash",

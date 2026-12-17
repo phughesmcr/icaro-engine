@@ -37,6 +37,9 @@ unless the row says otherwise.
 | 2026-12-15 | QuakeC's `find` over one block of memory, Arcane Dimensions' `ad_sepulcher` (4075 entities), 300 server tics | 741 ms before, 456 ms after |
 | 2026-12-16 | The base's HUD in client QuakeC, with a list of 8 players, Chromium on a Mac | 12.5 µs a frame and 5.8 KB allocated, or 88 µs with the CPU slowed 6 times. The list shows only while scores are held; health alone takes 1.7 µs and 292 bytes. In an earlier run the TypeScript HUD took 1.7 µs with the list and 0.3 µs without |
 | 2026-12-16 | Memory of the page and its server Worker on `lq_e1m1` again after eight different LibreQuake maps (heap and buffers after a collection, Chromium on a Mac) | 576 MB before and 287 MB after both let go of the last map and the Worker of texture pixels and sounds; 285 and 262 MB on the first map |
+| 2026-12-16 | From opening a link to the base's `start` map to moving in it, first visit: the built client in Chromium on a Mac, page and Worker slowed 5.5 times, gzip, Play pressed at once, medians of 5 | 4G (9 Mbit/s, 60 ms): alone 3.7 s before and 2.9 s after the Worker started beside the page and took its paks, joining a room 3.9 and 3.0 s. Slow 4G (1.6 Mbit/s, 150 ms): 10.3 and 8.5 s alone, 10.5 and 8.0 s in a room. The first frame comes 30-90 ms before. The launcher is up after 0.3 s and 0.8 s |
+| 2026-12-16 | The same, a later visit | 4G: 2.1 s before, 1.3 s after. Slow 4G: 3.0 and 1.5 s |
+| 2026-12-16 | Download before the first frame on that first visit | 1537 KB gzip before, 1329-1366 KB after; 33 KB for the launcher. three.js is 303 KB, the engine 432 KB, the base's pak 345 KB and the server's Worker 170 KB |
 | 2026-12-16 | The 3D view drawn to the canvas without Three.js's hidden copy, 2880x1800, WebGPU, Chromium on a Mac | 7 passes a frame and 79 MB of view buffers before, 4 and 60 MB after (underwater with the gamma changed, 199 MB before and 60 after). Median GPU time on `lqdm4` 1.74 ms before and 1.25 after; on WebGL2, 4.6 and 2.6 |
 
 ### How entities are stored
@@ -58,12 +61,15 @@ dropped.
 
 Known ways to save, which nobody has scheduled:
 
-- load the agent API, the network code and touch controls only when needed. Together they were about 48 KB gzip on 2 December 2026.
+- load the agent API, the network code and touch controls only when needed. Together they were about 48 KB gzip on 2 December 2026. The agent API alone
+  is 21 KB, about 0.1 s of the 8.5 s on Slow 4G.
 - make the heap smaller. The world model's typed-array views take about 11 MB,
   and the textures' CPU copies 19 MB more. Those copies are read again after a
   lost GPU context and by `gl_picmip`.
 - record the launcher's first paint and the game's first frame in
   `deno task perf`, which records only the engine's load.
+- share code between the page and the Worker: each downloads its own bundle of
+  the engine, and the Worker's is 170 KB gzip.
 
 Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 
@@ -77,7 +83,6 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
   - the Worker keeps any pak of 64 MB or less whole, sounds and all. Opening
     it lazily would leave out a map over 32 KB that a mod precaches as a model;
   - QuakeC's entity block takes 12 MB in the Worker whatever the map;
-  - startup fetches each pak again in the Worker, one after another;
   - WebGPU uploads a whole lightmap block when a light moves over part of it;
   - many traces on the server allocate, and each client's datagram looks up its
     weapon's model by name;

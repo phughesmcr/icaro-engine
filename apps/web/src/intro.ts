@@ -54,6 +54,7 @@ import {
   lqInstalled,
   type LQInstallOpts,
 } from "../../../src/platform/browser/librequake.ts";
+import { modStoredItems } from "../../../src/platform/browser/mod_install.ts";
 import {
   urlCfgGames,
   urlCfgLauncher,
@@ -62,13 +63,16 @@ import {
   UD_CHOICE_KEY,
   UD_MOD_NAME_RULE,
   udErrorField,
+  udHasGame,
   udImport,
+  type UDImportOpts,
   udLaunchURL,
   udModName,
   udOpenStore,
   udPakKey,
   type UDPlayOption,
   udPlayOptions,
+  udProgress,
   udRememberChoice,
 } from "../../../src/platform/browser/userdata.ts";
 
@@ -114,10 +118,11 @@ interface IntroEnv {
   readonly localPaks?: ((dir: string) => Promise<IntroPaks>) | undefined;
   readonly localLibreQuake?: (() => Promise<boolean>) | undefined;
   install(release: LQRelease, opts: LQInstallOpts): Promise<unknown>;
-  /** Copies the player's own paks into the store (userdata.ts udImport) */
+  /** Copies the player's own paks and zips into the store (userdata.ts udImport) */
   importPaks(
     files: File[],
     mod: string | null,
+    opts?: UDImportOpts,
   ): Promise<{ lines: string[]; paks: number }>;
   /** Loads the page again to start a udPlayOptions query */
   navigate(query: string): void;
@@ -686,7 +691,7 @@ async function introStoredKeys(
 ): Promise<Set<string>> {
   if (store === null) return new Set();
   try {
-    return new Set((await store.list()).map((i) => i.key));
+    return new Set((await modStoredItems(store)).map((i) => i.key));
   } catch {
     return new Set();
   }
@@ -1077,8 +1082,8 @@ function introShow(
     }
 
     // The player's own files: the picker, the mod's folder name and, where
-    // there is a mouse, drag and drop on the whole page. Paks only: a save,
-    // config or demo needs the running game (Options, Game data). added runs
+    // there is a mouse, drag and drop on the whole page. No save, config or
+    // demo: those need the running game (Options, Game data). added runs
     // after each import, with what is then stored.
     const adder = (
       section: Node,
@@ -1087,14 +1092,15 @@ function introShow(
       introEl(
         doc,
         "p",
-        "Add .pak files: your copy's pak0.pak and pak1.pak, a mission " +
-          "pack's, the 2021 rerelease's or a mod's. They stay on this device.",
+        "Add .pak files (your copy's pak0.pak and pak1.pak, a mission " +
+          "pack's, the 2021 rerelease's or a mod's), or a map or mod as a " +
+          ".zip. They stay on this device.",
         section,
       ).id = "intro-paks-help";
       const modLabel = introEl(
         doc,
         "label",
-        "Mod folder name (only for a mod) ",
+        "Mod folder name (only for a mod; a .zip can name it) ",
         section,
       );
       const mod = introEl(doc, "input", null, modLabel);
@@ -1107,7 +1113,12 @@ function introShow(
         mod.removeAttribute("aria-invalid");
         mod.removeAttribute("aria-errormessage");
       });
-      const fileLabel = introEl(doc, "label", "Pak files ", section);
+      const fileLabel = introEl(
+        doc,
+        "label",
+        "Pak, zip and map files ",
+        section,
+      );
       // no accept attribute: some phones grey out files whose type they
       // don't know
       const input = introEl(doc, "input", null, fileLabel);
@@ -1118,6 +1129,11 @@ function introShow(
       if (env.canDrop()) small("Or drop them anywhere on this page.", section);
       const status = statusLine(section);
       status.id = "intro-add-status";
+      let controller: AbortController | null = null;
+      const cancel = introEl(doc, "button", "Cancel", section);
+      cancel.type = "button";
+      cancel.hidden = true;
+      cancel.addEventListener("click", () => controller?.abort());
       needsPress(
         input,
         (text) => status.textContent = text,
@@ -1131,14 +1147,14 @@ function introShow(
         if (chosen.length === 0) return;
         if (working) {
           status.textContent =
-            "Wait for this to finish, then drop the paks again.";
+            "Wait for this to finish, then drop the files again.";
           return;
         }
         const picked = chosen.filter((f) =>
-          f.name.toLowerCase().endsWith(".pak")
+          /\.(?:cfg|sav|dem)$/i.test(f.name) === false
         );
         if (picked.length === 0) {
-          status.textContent = "Choose .pak files.";
+          status.textContent = "Choose .pak, .zip or .bsp files.";
           return;
         }
         const name = (mod.value ?? "").trim();
@@ -1154,10 +1170,20 @@ function introShow(
         status.textContent = "Adding…";
         busy(true);
         env.persist();
+        controller = new AbortController();
+        cancel.hidden = false;
+        cancel.focus?.(); // the field can't keep it while disabled
         try {
           const { lines } = await env.importPaks(
             picked,
             name !== "" ? name : null,
+            {
+              signal: controller.signal,
+              onProgress: (file, done, total) => {
+                const text = udProgress(file, done, total);
+                if (status.textContent !== text) status.textContent = text;
+              },
+            },
           );
           status.textContent = lines.join("\n");
           const keys = await introStoredKeys(store);
@@ -1170,6 +1196,8 @@ function introShow(
           status.textContent = "Couldn't add them: " +
             (udErrorField(e, "message") ?? String(e));
           input.focus?.(); // it lost the focus while disabled
+        } finally {
+          cancel.hidden = true;
         }
       };
       input.addEventListener("change", () => {
@@ -1206,8 +1234,9 @@ function introShow(
         const base = keys.has(udPakKey(introFirstPak(params)));
         // the page's own game directory, as the store's keys spell it
         const needed = games.some((g) =>
-            keys.has(
-              udPakKey((rerelease ? "rerelease/" : "") + g.dir.toLowerCase()),
+            udHasGame(
+              keys,
+              (rerelease ? "rerelease/" : "") + g.dir.toLowerCase(),
             ) === false
           ) ?
           "the pak for " + introContent(params) :

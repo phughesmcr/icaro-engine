@@ -13,6 +13,8 @@ import { Wav_Write } from "../../../tools/formats/wav.js";
  * The base's own progs (content/base/qc/) play those in items/ and movers/.
  */
 export const BASE_SOUND_NAMES = [
+  "sound/ambience/rain1.wav",
+  "sound/ambience/thunder1.wav",
   "sound/ambience/water1.wav",
   "sound/ambience/wind2.wav",
   "sound/hknight/hit.wav",

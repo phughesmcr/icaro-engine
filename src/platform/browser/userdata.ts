@@ -13,7 +13,8 @@
 //
 // A mod's pak holds nothing that names its game directory, so the player types
 // the mod's folder name, and its paks are kept as static/<folder>/pakN.pak,
-// where ?game=<folder> looks for them.
+// where ?game=<folder> looks for them. A zip's own folder can name it;
+// mod_install.ts unpacks zips, and stores and removes what makes up a mod.
 //
 // Storage is the origin private file system (OPFS) where the browser can
 // write a file there from the page (FileSystemFileHandle.createWritable), else
@@ -42,6 +43,15 @@ import { productsGet } from "../ports/products_port.ts";
 import { comGameDirIsValid } from "../sys.ts";
 import { cdAudioSetStoredTracks, MUSIC_HANDLERS } from "./audio/cd_audio.ts";
 import { UD_LQ_PREFIX } from "../librequake_release.ts";
+import {
+  type ModFile,
+  modInstall,
+  type ModInstallOpts,
+  modLooseKey,
+  modOpenZip,
+  modRemove,
+  modStoredItems,
+} from "./mod_install.ts";
 import {
   SAVE_STORAGE_PREFIX,
   SAVEGAME_VERSION,
@@ -220,10 +230,25 @@ export function udModName(name: string): string | null {
   return comGameDirIsValid(dir) ? dir : null;
 }
 
-// A mod's first pak among the stored keys: static/<dir>/pak0.pak
-const UD_MOD_KEY = /^static\/([^/]+)\/pak0\.pak$/;
+// A stored key in a game directory, static/<dir>/<path>, and the paths that
+// make it one to play: a pak but a lone pakN.pak (its pak0.pak is missing),
+// a progs.dat or a map
+const UD_DIR_KEY = /^static\/([^/]+)\/(.+)$/;
+const UD_PLAYABLE =
+  /^(?:pak0\.pak|(?!pak\d+\.pak$)[^/]+\.pak|progs\.dat|maps\/.+\.bsp)$/;
 // The name comAddPakSequence loads a mod's pak under
 const UD_PAK_NAME = /^pak(0|[1-9]\d?)\.pak$/;
+
+/** Whether the stored keys hold a game in static/<dir>/ that can be played. */
+export function udHasGame(keys: ReadonlySet<string>, dir: string): boolean {
+  const prefix = "static/" + dir + "/";
+  for (const key of keys) {
+    if (
+      key.startsWith(prefix) && UD_PLAYABLE.test(key.slice(prefix.length))
+    ) return true;
+  }
+  return false;
+}
 
 /**
  * The games a set of stored keys can start, each { label, query } with the
@@ -252,10 +277,13 @@ export function udPlayOptions(keys: ReadonlySet<string>): UDPlayOption[] {
       }
     }
     if (has("id1")) {
-      for (const key of [...keys].sort()) {
-        const dir = UD_MOD_KEY.exec(key)?.[1];
+      const dirs = new Set<string>();
+      for (const key of keys) {
+        const m = UD_DIR_KEY.exec(key);
+        if (m !== null && UD_PLAYABLE.test(m[2])) dirs.add(m[1]);
+      }
+      for (const dir of [...dirs].sort()) {
         if (
-          dir === undefined ||
           play.missionPacks.some((p) => p.dir === dir) ||
           udModName(dir) !== dir
         ) continue;
@@ -484,7 +512,7 @@ export async function udMountPaks(
   try {
     if (store === undefined) store = await udOpenStore();
     if (store === null) return;
-    const items = await store.list();
+    const items = await modStoredItems(store);
     // LibreQuake's files count only once all of them are in (the manifest)
     const lq = items.some((i: StorageStoreItem) => i.key === UD_LQ_MANIFEST);
     const paks = new Map<string, Blob>();
@@ -563,36 +591,64 @@ async function udFreeSpace(): Promise<number> {
   }
 }
 
+/** udImport's options: cancelling it, and how far a file being copied is */
+export interface UDImportOpts {
+  readonly signal?: AbortSignal;
+  readonly onProgress?: (file: string, done: number, total: number) => void;
+}
+
 /**
  * Imports files a player picked: paks into the store (by what they hold, not
- * their names, since every mission pack is a pak0.pak), .sav files into the
- * save slots, .cfg files run as console commands, and .dem files kept as
- * demos. With a mod's folder name (udModName), every pak goes into that
- * folder instead, whatever it holds: a file named pakN.pak keeps its number,
- * any other name is its pak0.pak. Returns one line per file saying what
- * happened (and for a mod, what it still needs), and how many paks were added
- * (which needs a restart).
+ * their names, since every mission pack is a pak0.pak), zips of a map or mod
+ * unpacked into it (mod_install.ts), .sav files into the save slots, .cfg files
+ * run as console commands, and .dem files kept as demos. A loose map goes where
+ * every base game finds it. With a mod's folder name (udModName), every pak,
+ * zip and loose file goes into that folder instead, whatever it holds: a file
+ * named pakN.pak keeps its number, any other pak is its pak0.pak. The files
+ * picked for a mod are stored together or not at all. Returns one line per file
+ * saying what happened (and for a mod, what it still needs), and how many paks,
+ * zips and loose files were added (which needs a restart).
  */
 export async function udImport(
   files: Iterable<File>,
   mod: string | null = null,
+  opts: UDImportOpts = {},
 ): Promise<{ lines: string[]; paks: number }> {
   const dir = mod !== null ? udModName(mod) : null;
   if (mod !== null && dir === null) {
     return { lines: [mod + ": not a mod's folder name"], paks: 0 };
   }
-  // the mod's paks this call has written, so two files can't share one
-  const modPaks = new Set<string>();
   const store = await udOpenStore();
   // what is stored already, so a line can say a pak took another's place
   const stored = new Set<string>();
   try {
-    for (const item of await store?.list() ?? []) stored.add(item.key);
+    if (store !== null) {
+      for (const item of await modStoredItems(store)) stored.add(item.key);
+    }
   } catch {
     // can't list: the lines don't say
   }
   const lines: string[] = [];
   let paks = 0;
+  const mods = new Set<string>(); // the game directories added to
+  const install = async (name: string, parts: readonly ModFile[]) => {
+    if (store === null) throw new Error("this browser has no storage for it");
+    if (parts.reduce((n, p) => n + p.size, 0) > await udFreeSpace()) {
+      throw new Error("not enough storage space");
+    }
+    const modOpts: ModInstallOpts = {
+      signal: opts.signal,
+      onProgress: (done, total) => opts.onProgress?.(name, done, total),
+    };
+    await modInstall(store, parts, modOpts);
+    for (const { key } of parts) stored.add(key);
+  };
+  const failure = (e: unknown) =>
+    udErrorField(e, "name") === "AbortError" ?
+      "cancelled" :
+      udErrorProp(e, "message");
+  // the mod's files, stored once all have been looked at, and their lines
+  const modFiles = new Map<string, { file: ModFile; line: number }>();
   for (const file of files) {
     const lower = file.name.toLowerCase();
     try {
@@ -622,25 +678,54 @@ export async function udImport(
         lines.push(file.name + ": demo " + demo);
         continue;
       }
-
-      const names = await udReadPakNames(file);
-      if (names === null) {
-        lines.push(file.name + ": not a pak, save, config or demo");
+      if (lower.endsWith(".zip")) {
+        const zip = await modOpenZip(file, dir, file.name);
+        try {
+          await install(file.name, zip.files);
+        } finally {
+          await zip.close();
+        }
+        paks++;
+        if (zip.dir !== null) mods.add(zip.dir);
+        lines.push(
+          file.name + ": " +
+            (zip.dir !== null ?
+              "mod " + zip.dir + " (" + zip.files.length + " files)" :
+              udMapsLine(zip.files.map((f) => f.key))) +
+            (zip.tooLong > 0 ?
+              "; left out " + zip.tooLong + " with names too long to store" :
+              ""),
+        );
         continue;
       }
+
+      const names = await udReadPakNames(file);
       let what: { key: string; label: string };
-      if (dir !== null) {
+      if (names === null) {
+        const key = modLooseKey(file.name, dir);
+        if (key === null) {
+          lines.push(
+            file.name + ": can't tell where it goes. Add a pak, map, save, " +
+              "config or demo, or the mod's folder as a .zip",
+          );
+          continue;
+        }
+        what = {
+          key,
+          label: dir !== null ? "mod " + dir : udMapsLine([key]),
+        };
+      } else if (dir !== null) {
         const pak = UD_PAK_NAME.test(lower) ? lower : "pak0.pak";
-        if (modPaks.has(pak)) {
+        what = {
+          key: "static/" + dir + "/" + pak,
+          label: "mod " + dir + " (" + pak + ")",
+        };
+        if (modFiles.has(what.key)) {
           lines.push(
             file.name + ": " + pak + " was already added; name it pak1.pak",
           );
           continue;
         }
-        what = {
-          key: "static/" + dir + "/" + pak,
-          label: "mod " + dir + " (" + pak + ")",
-        };
       } else {
         const found = udClassifyPak(names);
         if (found === null) {
@@ -652,47 +737,54 @@ export async function udImport(
         }
         what = { key: udPakKey(found.dir), label: found.label };
       }
-      if (store === null) {
-        lines.push(file.name + ": this browser has no storage for it");
-        continue;
-      }
-      if (file.size > await udFreeSpace()) {
-        lines.push(file.name + ": not enough storage space");
-        continue;
-      }
-      await store.put(what.key, file);
+      const line = file.name + ": " + what.label +
+        (stored.has(what.key) ? ", replacing the one stored" : "");
+      const part: ModFile = {
+        key: what.key,
+        size: file.size,
+        read: () => Promise.resolve(file),
+      };
       if (dir !== null) {
-        modPaks.add(what.key.slice(what.key.lastIndexOf("/") + 1));
+        modFiles.set(what.key, { file: part, line: lines.length });
+      } else {
+        await install(file.name, [part]);
+        paks++;
       }
-      paks++;
-      lines.push(
-        file.name + ": " + what.label +
-          (stored.has(what.key) ? ", replacing the one stored" : ""),
-      );
-      stored.add(what.key);
+      lines.push(line);
     } catch (e) {
-      lines.push(file.name + ": " + udErrorProp(e, "message"));
+      lines.push(file.name + ": " + failure(e));
+      if (opts.signal?.aborted === true) break;
     }
   }
 
-  if (dir !== null && paks > 0 && store !== null) {
+  if (dir !== null && modFiles.size > 0) {
+    const picked = [...modFiles.values()];
     try {
-      const keys = new Set((await store.list()).map((i) => i.key));
-      if (keys.has(udPakKey(dir)) === false) {
-        lines.push("Mod " + dir + " needs a pak0.pak too.");
+      opts.signal?.throwIfAborted();
+      await install("mod " + dir, picked.map((p) => p.file));
+      paks += picked.length;
+      mods.add(dir);
+    } catch (e) {
+      for (const { line } of picked) {
+        lines[line] = lines[line].split(": ", 1)[0] + ": " + failure(e);
       }
-      // not mission packs: they are listed with pak0.pak alone, as before
-      if (
-        productsGet().play.missionPacks.some((p) => p.dir === dir) === false &&
-        keys.has("static/pak1.pak") === false
-      ) {
-        lines.push(
-          "A mod needs the registered Quake: id1's pak0.pak and pak1.pak.",
-        );
-      }
-    } catch {
-      // can't list: nothing to add
     }
+  }
+
+  for (const name of mods) {
+    if (udHasGame(stored, name) === false) {
+      lines.push("Mod " + name + " needs a pak0.pak too.");
+    }
+  }
+  // not mission packs: they are listed with pak0.pak alone, as before
+  const { missionPacks } = productsGet().play;
+  if (
+    stored.has("static/pak1.pak") === false &&
+    [...mods].some((m) => missionPacks.every((p) => p.dir !== m))
+  ) {
+    lines.push(
+      "A mod needs the registered Quake: id1's pak0.pak and pak1.pak.",
+    );
   }
 
   if (paks > 0) {
@@ -700,6 +792,16 @@ export async function udImport(
     navigator.storage?.persist?.().catch(() => {});
   }
   return { lines: lines, paks: paks };
+}
+
+// What static/maps/ files are, and where the game lists them
+function udMapsLine(keys: readonly string[]): string {
+  const maps = keys.map((key) => /([^/]+)\.bsp$/.exec(key)?.[1])
+    .filter((map) => map !== undefined);
+  if (maps.length === 0) return "added beside its map";
+  return (maps.length === 1 ? "map " : maps.length + " maps: ") +
+    maps.slice(0, 5).join(", ") + (maps.length > 5 ? "…" : "") +
+    ". Pick it in Single Player, Maps, in LibreQuake or Quake";
 }
 
 /**
@@ -816,6 +918,12 @@ async function udRefill(
   heading.focus();
 }
 
+/** How far an import is, in tenths, since a screen reader reads each change. */
+export function udProgress(file: string, done: number, total: number): string {
+  return "Adding " + file + ": " +
+    (total > 0 ? Math.floor(done / total * 10) * 10 : 100) + "%";
+}
+
 function udSize(bytes: number): string {
   if (bytes < 1024 * 1024) return Math.ceil(bytes / 1024) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
@@ -857,7 +965,7 @@ function udCloseAndRun(text: string): void {
 async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   body.replaceChildren();
   const store = await udOpenStore();
-  const items = store !== null ? await store.list() : [];
+  const items = store !== null ? await modStoredItems(store) : [];
   items.sort((a, b) => a.key < b.key ? -1 : 1);
   const keys = new Set(items.map((i) => i.key));
 
@@ -886,7 +994,7 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
     });
   }
 
-  udEl("h3", "Your paks", body);
+  udEl("h3", "Your paks, mods and maps", body);
   const paks = items.filter((i) =>
     !i.key.startsWith(DEMO_PREFIX) && !isLq(i.key)
   );
@@ -895,15 +1003,38 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   } else if (paks.length === 0) {
     udEl("p", "None yet.", body);
   }
+  // a mod with loose files is one row, whatever it holds
+  const loose = new Set<string>();
+  for (const { key } of paks) {
+    const m = UD_DIR_KEY.exec(key);
+    if (m !== null && m[1] !== "maps" && key.endsWith(".pak") === false) {
+      loose.add(m[1]);
+    }
+  }
+  const rows = new Map<string, StorageStoreItem[]>();
   for (const item of paks) {
+    const dir = UD_DIR_KEY.exec(item.key)?.[1];
+    const name = dir !== undefined && loose.has(dir) ? dir : item.key.slice(7);
+    const row = rows.get(name);
+    if (row === undefined) rows.set(name, [item]);
+    else row.push(item);
+  }
+  for (const [name, held] of rows) {
     const row = udEl("div", null, body);
     row.className = "ud-row";
-    udEl("span", item.key.slice(7) + " (" + udSize(item.size) + ")", row);
-    udRowButton("Remove", item.key.slice(7), row, async () => {
-      await store!.remove(item.key); // items is empty without a store
-      status.textContent = "Removed " + item.key.slice(7) +
+    const bytes = held.reduce((n, i) => n + i.size, 0);
+    udEl(
+      "span",
+      name + " (" + (held.length > 1 ? held.length + " files, " : "") +
+        udSize(bytes) + ")",
+      row,
+    );
+    udRowButton("Remove", name, row, async () => {
+      // items is empty without a store
+      await modRemove(store!, held.map((i) => i.key));
+      status.textContent = "Removed " + name +
         ". Restart the game to stop using it.";
-      udRefill(body, status, "Your paks");
+      udRefill(body, status, "Your paks, mods and maps");
     });
   }
 
@@ -1055,8 +1186,9 @@ function udOpenPanel(): void {
     "Add your own Quake files: pak0.pak and pak1.pak from Quake's id1 " +
       "folder, a mission pack's pak0.pak, or the 2021 rerelease's paks " +
       "(Quake and the mission packs need id1's pak0.pak). For a mod, type " +
-      "its folder name first; it needs the registered Quake. All are copied " +
-      "into this browser's storage on this device and are never uploaded. " +
+      "its folder name first, unless you add the folder as a .zip; it needs " +
+      "the registered Quake. A map (.bsp, or a .zip of it) needs no name. " +
+      "All are copied into this browser's storage on this device and are never uploaded. " +
       "Saves (.sav), configs (.cfg) and demos (.dem) can be added too.",
     panel,
   );
@@ -1078,6 +1210,9 @@ function udOpenPanel(): void {
   const top = udEl("div", null, panel);
   top.className = "ud-row";
   const add = udButton("Add files…", top, () => input.click());
+  let controller: AbortController | null = null;
+  const cancel = udButton("Cancel", top, () => controller?.abort());
+  cancel.hidden = true;
   udButton("Close", top, udClose);
 
   const status = udEl("div", null, panel);
@@ -1100,11 +1235,22 @@ function udOpenPanel(): void {
       mod.focus();
       return;
     }
+    controller = new AbortController();
+    cancel.hidden = false;
+    cancel.focus(); // a disabled button can't keep it
     add.disabled = true;
     status.textContent = "Copying " + files.length +
       (files.length === 1 ? " file…" : " files…");
-    const result = await udImport(files, name !== "" ? name : null);
+    const result = await udImport(files, name !== "" ? name : null, {
+      signal: controller.signal,
+      onProgress: (file, done, total) => {
+        const text = udProgress(file, done, total);
+        if (status.textContent !== text) status.textContent = text;
+      },
+    });
     add.disabled = false;
+    if (document.activeElement === cancel) add.focus();
+    cancel.hidden = true;
     status.textContent = result.lines.join("\n") +
       (result.paks > 0 ? "\nPick a game under Play to start with them." : "");
     udFill(body, status);

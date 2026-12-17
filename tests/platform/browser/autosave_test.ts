@@ -472,7 +472,8 @@ Deno.test("autosave: only this page's own single-player game records a save", as
   hostAutosaveVisible();
   localStorage.removeItem(AUTOSAVE_META_KEY);
   localStorage.setItem("quake_save_s0", "player save");
-  const link = { ...localServerLink(), lastSave: "s0", autosave() {} };
+  const own = [localServer(), localServerLink()];
+  const link = { ...own[1], lastSave: "s0", autosave() {} };
   const view = { active: true, name: MAP, maxClients: 1 };
   const recordedWith = (over) => {
     setLocalServerLink({ ...view, ...over }, link);
@@ -486,7 +487,7 @@ Deno.test("autosave: only this page's own single-player game records a save", as
     assert(recordedWith({ maxClients: 4 }) === null, "a multiplayer game");
     assert(recordedWith({ active: false }) === null, "another host's game");
   } finally {
-    serverWorker.install();
+    setLocalServerLink(...own);
     hostAutosaveVisible();
     localStorage.removeItem("quake_save_s0");
   }
@@ -565,13 +566,23 @@ Deno.test("autosave: refusals match save, without printing", async () => {
   assert(localStorage.getItem(SLOT_KEY) === null, "demo playback: wrote");
 });
 
-Deno.test("autosave: the offer loads the autosave on yes and consumes it", async () => {
+Deno.test("autosave: the offer loads the autosave on yes, and its game consumes it", async () => {
   await startMap();
   localStorage.removeItem(SLOT_KEY);
   await hide();
 
   await cbufRun("disconnect");
   await framesUntil(() => !localServer().active, 500, "server still active");
+
+  // a game the Worker is still loading is the player's: no offer over it
+  const own = [localServer(), localServerLink()];
+  setLocalServerLink(own[0], { ...own[1], spawning: true });
+  try {
+    while (hostMaybeOfferContinue() === false);
+    assert(keyModalActive() === false, "a prompt over a starting game");
+  } finally {
+    setLocalServerLink(...own);
+  }
 
   // the browser plays the title demo behind the main menu: not a game, so
   // the offer still comes
@@ -593,18 +604,35 @@ Deno.test("autosave: the offer loads the autosave on yes and consumes it", async
     "no prompt over the title demo",
   );
 
+  // a Worker that fails before the game has spawned: a reload offers it again
   const spawnCount = localServer().spawnCount;
-  keyEvent("y".charCodeAt(0), true);
-  keyEvent("y".charCodeAt(0), false);
-  assert(keyModalActive() === false, "prompt still up");
-  assert(localStorage.getItem(AUTOSAVE_META_KEY) === null, "not consumed");
+  let asked = "";
+  setLocalServerLink(own[0], {
+    ...own[1],
+    spawn(text, _mapfile, _save, done) {
+      asked = text;
+      done(false);
+    },
+  });
+  try {
+    keyEvent("y".charCodeAt(0), true);
+    keyEvent("y".charCodeAt(0), false);
+    assert(keyModalActive() === false, "prompt still up");
+    await frames(2);
+  } finally {
+    setLocalServerLink(...own);
+  }
+  assert(asked === '"load" "autosave"', "asked the Worker for: " + asked);
+  assert(recorded() === "autosave", "consumed by a game that didn't start");
 
+  cbufAddText(asked + "\n");
   await framesUntilSpawn(spawnCount);
   await headlessWaitSignon();
   assert(
     localServer().active && localServer().name === MAP,
     "autosave not loaded: " + localServer().name,
   );
+  assert(recorded() === null, "not consumed");
 });
 
 Deno.test("autosave: no on declines and map consumes", async () => {
@@ -634,12 +662,12 @@ Deno.test("autosave: no on declines and map consumes", async () => {
   );
   const spawnCount = localServer().spawnCount;
   await cbufRun("map " + MAP);
+  await framesUntilSpawn(spawnCount);
+  await headlessWaitSignon();
   assert(
     localStorage.getItem(AUTOSAVE_META_KEY) === null,
     "map did not consume",
   );
-  await framesUntilSpawn(spawnCount);
-  await headlessWaitSignon();
 });
 
 Deno.test("sv_autoload 1: the Worker asks on the page; yes loads, no restarts", async () => {
@@ -697,6 +725,7 @@ Deno.test("autosave: without the server's Worker there is no offer", async () =>
     AUTOSAVE_META_KEY,
     autosaveEncodeMeta(Date.now(), MAP),
   );
+  const own = [localServer(), localServerLink()];
   setLocalServerLink(null, null);
   try {
     assert(hostMaybeOfferContinue() === true, "asks again next frame");
@@ -706,6 +735,6 @@ Deno.test("autosave: without the server's Worker there is no offer", async () =>
       "record consumed",
     );
   } finally {
-    serverWorker.install();
+    setLocalServerLink(...own);
   }
 });

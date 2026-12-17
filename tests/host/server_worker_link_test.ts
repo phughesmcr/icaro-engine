@@ -11,9 +11,15 @@ import {
 } from "../../apps/headless/host.ts";
 import { contentGame } from "../../src/games/client_registry.ts";
 import { debugBoxesPack } from "../../src/host/debug_boxes.ts";
-import { localServer, localServerLink } from "../../src/host/local_server.ts";
+import {
+  localServer,
+  localServerLink,
+  setLocalServerLink,
+} from "../../src/host/local_server.ts";
+import { serverWorkerStart } from "../../src/host/server_worker_link.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
+import { clientHostState } from "../../src/host/client_port.ts";
 
 /** A Worker that is ready at once and answers only what the test says. */
 class FakeWorker {
@@ -180,6 +186,34 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
       await until(() => thing !== null);
       assertEqual(thing?.frame, 2, "the viewthing's answer");
 
+      // a spawn that a shutdown drops says so once, whatever the Worker sends
+      let spawnId = 0;
+      worker.port.onmessage = ({ data }) => {
+        if (data.t === "spawn") spawnId = data.id;
+        if (data.t !== "shutdown") return;
+        worker.port.postMessage({ t: "spawned", id: spawnId, ok: true });
+        worker.port.postMessage({ t: "viewthing", id: 2, thing: null });
+      };
+      const spawns = [];
+      const roomEnds = [];
+      const clhost = clientHostState.host;
+      clientHostState.host = {
+        ...clhost,
+        onServerShutdown: (dropped) => roomEnds.push(dropped),
+      };
+      const link = localServerLink();
+      link.spawn("map x", "maps/x.bsp", null, (ok) => spawns.push(ok));
+      assertEqual(link.spawning, true, "spawning");
+      link.viewthing(false, 0, [], (answer) => thing = answer);
+      link.shutdown(false);
+      link.shutdown(false);
+      clientHostState.host = clhost;
+      assertEqual(roomEnds.join(), "true,false", "the room it was for");
+      assertEqual(link.spawning, false, "still spawning");
+      await until(() => thing === null);
+      assertEqual(thing, null, "the answer after it");
+      assertEqual(spawns.join(), "false", "the dropped spawn");
+
       const ran = await runFrames(worker, 30);
       assert(worker.terminated, "still waiting after " + ran + " s");
       assert(ran >= 5 && ran < 7, "ended after " + ran + " s");
@@ -189,4 +223,44 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
   } finally {
     globalThis.Worker = saved;
   }
+});
+
+Deno.test("a Worker that doesn't start is ended, and the page has no local server", async () => {
+  const mounted = {
+    baseURL: "",
+    argv: [],
+    game: "",
+    mounts: [],
+    paks: new Map(),
+    userPaks: new Map(),
+  };
+  const saved = [localServer(), localServerLink()];
+  for (const installed of [false, true]) {
+    const worker = {
+      terminated: false,
+      postMessage() {},
+      terminate() {
+        this.terminated = true;
+      },
+    };
+    const server = serverWorkerStart(() => worker);
+    try {
+      let spawned = null;
+      if (installed === true) {
+        server.install(mounted);
+        localServerLink().spawn("map x", "maps/x.bsp", null, (ok) => {
+          spawned = ok;
+        });
+      }
+      worker.onerror(new Event("error", { cancelable: true }));
+      if (installed === false) server.install(mounted);
+      assertEqual(await server.started(), "it failed to load", "why");
+      assert(worker.terminated, "left running");
+      assertEqual(localServerLink(), null, "no local server");
+      assertEqual(spawned, installed ? false : null, "the game asked for");
+    } finally {
+      server.stop();
+    }
+  }
+  setLocalServerLink(...saved);
 });

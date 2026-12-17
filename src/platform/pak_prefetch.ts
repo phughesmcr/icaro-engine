@@ -126,6 +126,15 @@ export function pakPrefetch(url: string): void {
   pending.set(url, entry);
 }
 
+/** Holds the bytes of a pak fetched elsewhere, for pakTakePrefetched. */
+export function pakHold(url: string, bytes: ArrayBuffer): void {
+  pending.set(url, {
+    done: Promise.resolve(bytes),
+    fraction: 1,
+    listener: null,
+  });
+}
+
 /**
  * The prefetch of url, to be used once: null when none was started, else a
  * promise of its bytes, or of null when it failed. onProgress follows the rest

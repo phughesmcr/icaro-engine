@@ -1,0 +1,22 @@
+{
+  "duration": 2.5,
+  "peak": 0.9,
+  "layers": [
+    {
+      "wave": "noise",
+      "lowpass": [900, 90],
+      "seed": 61,
+      "env": [[0, 0], [0.04, 1], [0.15, 0.55], [0.25, 0.8], [1, 0]],
+      "curve": 2
+    },
+    {
+      "wave": "noise",
+      "lowpass": 160,
+      "highpass": 25,
+      "seed": 62,
+      "gain": 0.9,
+      "tremolo": { "rate": 3.2, "depth": 0.5 },
+      "env": [[0, 0], [0.12, 1], [0.5, 0.6], [1, 0]]
+    }
+  ]
+}

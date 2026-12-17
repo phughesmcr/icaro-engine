@@ -45,7 +45,9 @@ for single player and for rooms hosted in a browser; in Deno, for the
 A page always runs its server in a Worker, so a slow
 server frame doesn't hold up drawing, and a room that a player hosts runs on when
 their page is busy. It costs about one frame of latency and 70 MB of memory
-([perf](perf.md)). If the Worker can't start, single player and hosting are
+([perf](perf.md)). The page starts it before fetching its own paks, gives it the
+ones it fetched whole, and doesn't wait for it: a game started meanwhile begins
+when it is ready. If the Worker can't start, single player and hosting are
 unavailable.
 
 In single player the page is a client like any other, and predicts. `reconnect`

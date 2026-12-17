@@ -24,7 +24,7 @@ import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 
 // The realm boots once per process, so the tests share this server and its
 // player, and run in order
-await serverRealm({ map: GD_BASE_MAPS.hub });
+await serverRealm({ map: GD_BASE_MAPS.next });
 const peer = await loopbackPeer();
 peer.signon();
 step(5);

@@ -48,9 +48,9 @@ function luminance([r, g, b]) {
 // backdrops what they show of the start map
 const HASHES = {
   "static/backdrop-wide.png":
-    "b31a202843427e1d5f435dec46d89a164d313c33919901732a0a10b47cefbb19",
+    "a3ad238c604f89a989c30aaf13948365f284d4a52da0f165dfa0d94ba26bd2ce",
   "static/backdrop-tall.png":
-    "0124afd0fb763b0b37acbd30767e2225d30bcd103d98dd1c0a179ad1747f34af",
+    "1eeca70821df5929030da97c3ecc8675bda20a24dc42181a4d7d709dcb3ab8e3",
   "static/icon.png":
     "61783a9b05874a79aa2ad21c249b718801d4abbc7c18cabf34dd34c9a306de7a",
   "static/splash/750x1334.png":

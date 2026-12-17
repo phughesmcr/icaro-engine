@@ -22,7 +22,8 @@ from a link, so this part has no Quake counterpart, and three rules shape it:
   `src/engine_start.ts` starts the engine, `src/server_worker.ts` runs the
   server, and `sw.js` is the service worker.
 - `src/platform/browser/`: `librequake.ts` (download and install),
-  `userdata.ts` (the player's own files), `url_config.ts` (URL parameters),
+  `userdata.ts` (the player's own files), `mod_install.ts` (unpacking and
+  storing maps and mods), `url_config.ts` (URL parameters),
   `a11y_mirror.ts` (screen readers).
 - `src/platform/`: `librequake_release.ts` (the pinned release) and
   `pak_prefetch.ts`.
@@ -42,6 +43,21 @@ LibreQuake and the player's files go into the browser's private file storage
 (OPFS), or IndexedDB where that can't be written. Downloads resume, and are
 checked against the release's hash. The service worker keeps the app, Icaro's
 two paks and any music that has been played, so a second launch works offline.
+
+A `.zip` is unpacked, and each file is stored under the URL the game would fetch
+it from, so it is mounted as a loose file:
+
+| In the zip | Stored in |
+| --- | --- |
+| only maps: a `.bsp`, or a `maps/` folder, at the top or in `id1/` | `static/maps/`, which every base game searches |
+| one folder holding a mod | `static/<folder>/` |
+| a mod's files at the top | `static/<name of the zip>/` |
+| any of these, when the player types a mod folder name | `static/<that name>/` |
+
+Adding a mod is all or nothing. A record of the files is written first, and ones
+that replace stored files wait beside them until all are in. An install cut short
+by a closed tab is undone the next time the store is read. A zip with an absolute
+path or `..` in it, more than 20,000 files or more than 4 GB unpacked is refused.
 
 URL parameters:
 
@@ -64,7 +80,7 @@ after changing its sources.
 | --- | --- | --- |
 | Launcher, and LibreQuake full or lite | done | |
 | Your own paks, mods, saves, configs and demos: add, import and export | done | on the launcher or in Options, Game data |
-| Zips and a mod's loose files in those pickers | missing | |
+| Maps and mods as a `.zip` or loose files in those pickers | done | mods need the registered Quake, maps alone don't; folders can't be picked or dropped |
 | Offline play and fast repeat launches | done | |
 | Install as an app, with icons and splash screens | done | relaunching the open app from a link is Chromium only; the manifest has no screenshots |
 | Screen reader mirror of messages and menus | done | reads the menu port, so every menu a player can reach is read |

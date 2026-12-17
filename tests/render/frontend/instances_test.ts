@@ -426,14 +426,22 @@ Deno.test("r_lerpmodels blends from the last pose; 0 writes blend 1", () =>
     instancesFillEntities(t, frame([e], { time: 10.1 }));
     assertNear(t.blend[0], 0.5, 1e-9, "half way after 0.05 s");
 
-    // a CSQC entity's explicit frames keep their blend only with r_lerpmodels
+    // a CSQC entity's explicit frames keep the program's blend
     e.lerpflags = 1 << 5; // LERP_EXPLICIT
     e.lerpfrac = 0.25;
     instancesFillEntities(t, frame([e], { time: 10.1 }));
     assertEqual(t.blend[0], 0.25, "explicit blend");
     r_lerpmodels.value = 0;
     instancesFillEntities(t, frame([e], { time: 10.1 }));
-    assertEqual(t.blend[0], 1, "r_lerpmodels 0: pose2 whole");
+    assertEqual(t.pose1[0], 1, "the program's frame");
+    assertEqual(t.pose2[0], 0, "its second frame");
+    assertEqual(t.blend[0], 0.25, "r_lerpmodels 0 leaves the program's blend");
+
+    e.lerpflags = 0;
+    e.frame = 0;
+    instancesFillEntities(t, frame([e], { time: 10.11 }));
+    assertEqual(t.pose1[0], 0, "r_lerpmodels 0: one pose");
+    assertEqual(t.blend[0], 1, "r_lerpmodels 0: drawn whole");
   }));
 
 Deno.test("r_lerpmove slides a monster's origin, but never the gun's", () =>
