@@ -47,7 +47,7 @@ import {
   mMenuLanConfigF,
   slistScreen,
 } from "../../ui/menu/join.ts";
-import { keysScreen, mMenuKeysF, moveBindnames } from "../../ui/menu/keys.ts";
+import { keysBindnames, keysScreen, mMenuKeysF } from "../../ui/menu/keys.ts";
 import {
   mMainClose,
   mMainContinue,
@@ -383,7 +383,7 @@ const icaroMenus: MenuGame = {
     multiplayerRows: "gfx/mp_menu.lmp",
     player: PLAYER_PIC,
   },
-  bindnames: [["+attack", "attack"], ...moveBindnames],
+  bindnames: keysBindnames([["+attack", "attack"]]),
   rooms: icaroRooms,
 };
 

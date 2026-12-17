@@ -64,14 +64,15 @@ export const scr_sbaralpha = {
 };
 // Ironwail gl_screen.c scr_hudstyle, named "hudstyle": 0 classic, 1 modern
 // with the ammo counts at the bottom centre, 2 modern with them at the right,
-// 3 QuakeWorld. Deviation: Ironwail defaults it to 2; 0 keeps the classic
-// status bar. 3 draws the classic bar here (the QW layout isn't ported).
+// 3 QuakeWorld. Defaults to 2, as Ironwail. 3 draws the classic bar here (the
+// QW layout isn't ported). The touch HUD (touch_hud) replaces it on touch.
 /** @see Ironwail Quake/gl_screen.c scr_hudstyle */
 export const scr_hudstyle = {
   name: "hudstyle",
-  string: "0",
-  value: 0,
+  string: "2",
+  value: 2,
   archive: true,
+  flags: URL_SAFE,
 };
 // Icaro: a HUD along the top for touch screens (status_bar_touch.ts), in place
 // of hudstyle's while the player plays by touch. No reference has one.

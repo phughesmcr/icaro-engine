@@ -1,5 +1,5 @@
 // Port-inventory gap G5: GLQuake's crosshair (gl_screen.c SCR_UpdateScreen)
-// is drawn at the centre of scrVrect, ignores cl_crossx/cl_crossy and shows
+// is drawn at the centre of scrVrect, and shows
 // during demo playback.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
@@ -38,8 +38,8 @@ await TD_MountBase();
 wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
 drawInit();
 
-for (const v of [view.crosshair, view.cl_crossx, view.cl_crossy]) {
-  if (cvar.cvarFindVar(v.name) === null) cvar.cvarRegisterVariable(v);
+if (cvar.cvarFindVar("crosshair") === null) {
+  cvar.cvarRegisterVariable(view.crosshair);
 }
 
 // Draws the crosshair with these fields of client.ts's cl and cls
@@ -64,17 +64,17 @@ function crosshairAt(cl, cls) {
   return out.join(" ");
 }
 
-Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows in demos", () => {
+Deno.test("the crosshair is centred on scr_vrect and shows in demos", () => {
   const cl = { intermission: 0, paused: false, worldmodel: null, time: 0 };
   const cls = { state: 2, signon: 4, demoplayback: false };
   const restoreCl = TC_Set(client.cl, cl);
   const restoreRefdef = TC_Set(rRefdef, { vrectScale: 1 });
 
-  const old = [view.crosshair, view.cl_crossx, view.cl_crossy].map((v) =>
-    v.string
-  );
+  const old = view.crosshair.string;
   const oldAlpha = sbar_common.scr_sbaralpha.value;
+  const oldStyle = sbar_common.scr_hudstyle.value;
   sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
+  sbar_common.scr_hudstyle.value = 0; // the classic bar
   try {
     cvar.cvarSet("crosshair", "0");
     assertEqual(crosshairAt(cl, cls), "", "crosshair 0 draws nothing");
@@ -85,14 +85,6 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
     scrCalcRefdef();
     assertEqual(rRefdef.vrect.height, 192, "test setup: view height");
     assertEqual(crosshairAt(cl, cls), "+@312,184", "centre of scr_vrect");
-
-    cvar.cvarSet("cl_crossx", "20");
-    cvar.cvarSet("cl_crossy", "-10");
-    assertEqual(
-      crosshairAt(cl, cls),
-      "+@312,184",
-      "cl_crossx/y are software-only",
-    );
 
     assertEqual(
       crosshairAt(cl, { ...cls, demoplayback: true }),
@@ -128,9 +120,8 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
     );
   } finally {
     sbar_common.scr_sbaralpha.value = oldAlpha;
-    cvar.cvarSet("crosshair", old[0]);
-    cvar.cvarSet("cl_crossx", old[1]);
-    cvar.cvarSet("cl_crossy", old[2]);
+    sbar_common.scr_hudstyle.value = oldStyle;
+    cvar.cvarSet("crosshair", old);
     restoreRefdef();
     restoreCl();
   }
@@ -147,7 +138,9 @@ Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as befor
 
   const oldCrosshair = view.crosshair.string;
   const oldAlpha = sbar_common.scr_sbaralpha.value;
+  const oldStyle = sbar_common.scr_hudstyle.value;
   sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
+  sbar_common.scr_hudstyle.value = 0; // the classic bar
   try {
     cvar.cvarSet("crosshair", "1");
     scrCalcRefdef();
@@ -165,6 +158,7 @@ Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as befor
     assertEqual(drawGetVirtualWidth(), 320, "canvas scale reset");
   } finally {
     sbar_common.scr_sbaralpha.value = oldAlpha;
+    sbar_common.scr_hudstyle.value = oldStyle;
     cvar.cvarSet("scr_crosshairscale", "0");
     cvar.cvarSet("crosshair", oldCrosshair);
     restoreRefdef();

@@ -286,7 +286,8 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
 
     // Moving the cursor off the top of the view scrolls the list
     keysSelect(move, 0);
-    for (let i = 0; i < 18; i++) {
+    // (the gap after the weapons takes no step)
+    for (let i = 0; i < 17; i++) {
       menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }
     assertEqual(keysScroll(), 1, "cursor row 18 scrolls one row");
@@ -297,20 +298,32 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
     keysSelect(move, 0);
     const w = drawGetVirtualWidth();
     const h = drawGetVirtualHeight();
-    menu_dispatch.mTouchInput(
-      100 + (w - 320) / 2,
-      48 + 18 * 8 + 4 + (h - 200) / 2,
-      w,
-      h,
+    const tapBelow = () =>
+      menu_dispatch.mTouchInput(
+        100 + (w - 320) / 2,
+        48 + 18 * 8 + 4 + (h - 200) / 2,
+        w,
+        h,
+      );
+    tapBelow();
+    assertEqual(keysScroll(), 18, "tap below the list scrolls a page");
+    tapBelow();
+    assertEqual(keysScroll(), last, "and the next to the end");
+    const tapAbove = () =>
+      menu_dispatch.mTouchInput(
+        100 + (w - 320) / 2,
+        48 - 4 + (h - 200) / 2,
+        w,
+        h,
+      );
+    tapAbove();
+    assertEqual(
+      keysScroll(),
+      last - 18,
+      "tap above the list scrolls a page back",
     );
-    assertEqual(keysScroll(), last, "tap below the list scrolls to the end");
-    menu_dispatch.mTouchInput(
-      100 + (w - 320) / 2,
-      48 - 4 + (h - 200) / 2,
-      w,
-      h,
-    );
-    assertEqual(keysScroll(), 0, "tap above the list scrolls back");
+    tapAbove();
+    assertEqual(keysScroll(), 0, "and the next to the top");
 
     // Row 3 is the axe. Binding it leaves impulse 10 and 12 keys alone:
     // id's prefix match took them for impulse 1 keys and unbound them.
