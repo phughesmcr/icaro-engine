@@ -141,9 +141,6 @@ Known limits of prediction:
   units. NetQuake's jump, in QuakeC, finds both; so does Quakespasm-Spiked's `pmove`.
 - A walking player in a 135-degree corner still falls very slowly: `pmove` has the bug
   that `sv_gameplayfix_creasevelocity` fixes, and doesn't read the cvar.
-- A corpse caught inside a door or lift falls out of the map: a trace that starts
-  inside an entity forgets the floor it had already hit (`svClipToTouch`). id's bug,
-  which DarkPlaces fixes.
 - A flying or swimming monster that starts inside a wall moves through solid, as in
   id's.
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and the
@@ -226,6 +223,12 @@ Other differences:
   whichever joined first. id's pushes each entity once, in the order of the entity
   list, and held the train for good if the one behind came first. A rotating
   brush (`svPushRotate`) still does.
+- A trace that starts inside a brush entity (a corpse in a door) keeps the nearer
+  thing it has hit, and only sets `trace_startsolid`, as DarkPlaces does. id's lets
+  the door replace the hit, so the corpse forgot the floor and fell out of the map,
+  and a shot from inside a door went through walls. A box entity (a monster, a
+  player) still replaces it, as in id's: a rocket fired point-blank starts inside
+  the monster's expanded box, and naming the monster is what makes a direct hit.
 - Something that isn't a player and rides a door, lift or train (a grenade, an item)
   keeps `FL_ONGROUND` while the push carries it, so it doesn't fall and land again
   every frame, as in Quakespasm-Spiked. It loses it if a wall stops it while the
