@@ -606,6 +606,22 @@ Deno.test("held buttons let go when hidden or when the editor opens", async () =
       tl.tlSetButton("touch-fire", undefined, undefined, undefined, true);
       touch.touchFrame();
       assertEqual(ci.inAttack.state & 1, 0, "FIRE let go when hidden");
+
+      // A turned screen moves the controls from under the fingers
+      tl.tlSetButton("touch-fire", undefined, undefined, undefined, false);
+      touch.touchFrame();
+      touched.downOn(4, "touch-fire");
+      const [w, h] = [window.innerWidth, window.innerHeight];
+      try {
+        window.innerWidth = Math.min(w, h);
+        window.innerHeight = Math.max(w, h) + 1;
+        touch.touchFrame();
+        assertEqual(ci.inAttack.state & 1, 0, "FIRE let go on a turn");
+      } finally {
+        window.innerWidth = w;
+        window.innerHeight = h;
+        touch.touchFrame();
+      }
     } finally {
       editor.teClose();
       touch.touchDisable();

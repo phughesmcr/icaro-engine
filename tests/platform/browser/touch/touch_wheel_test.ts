@@ -289,6 +289,20 @@ Deno.test("wheel: a tap that drifts on WPN picks nothing", async () => {
   }
 });
 
+Deno.test("wheel: upright, where slots sit on WPN, a drifting tap picks nothing", async () => {
+  await onScreen(375, 812, false, ({ touched, sent }) => {
+    const [x, y] = touched.centre("touch-weapon-next");
+    for (const [dx, dy] of [[14, 0], [-14, 0], [0, 14], [0, -14]]) {
+      touched.down(1, x, y);
+      touched.move(1, x + dx, y + dy);
+      touched.up(1);
+      touched.down(2, 10, 200); // elsewhere: the row closes
+      touched.up(2);
+    }
+    assertEqual(sent.length, 0);
+  });
+});
+
 Deno.test("wheel: a tap lays the weapons in a row clear of what matters", async () => {
   for (const [width, height, left] of SCREENS) {
     await onScreen(width, height, left, ({ touched, box, slots, at }) => {

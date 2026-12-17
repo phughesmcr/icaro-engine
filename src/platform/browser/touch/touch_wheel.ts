@@ -17,7 +17,8 @@ import {
 const WHEEL_HOLD_MS = 300; // a press shorter than this is a tap
 const WHEEL_SHOW_MS = 120; // a still finger sees the ring after this
 const WHEEL_OPEN_MS = 3000; // a row a tap left open closes after this
-const WHEEL_SLIDE_MIN = 12; // px a finger travels before it picks by sliding
+const WHEEL_SLIDE_MIN = 12; // px a finger travels before the ring shows for it
+const WHEEL_PICK_MIN = 24; // and before it picks, past what a tap drifts
 const WHEEL_RING = 92; // px from the wheel centre to a slot centre, at touch_size 1
 const WHEEL_SLOT = 54; // px, slot diameter
 const WHEEL_INNER = 30; // px, no slot selected closer to the centre than this
@@ -57,7 +58,6 @@ let onRow = false; // this press began on a slot of the row
 let held = false; // this press has outlasted a tap
 let slid = false; // this press has moved far enough to pick
 let wheelScale = 1;
-let shownUpright = false; // the screen, as the slots went up
 const wheelCentre = { x: 0, y: 0 };
 const downAt = { x: 0, y: 0 };
 const wpnDrawn = { x: 0, y: 0, r: 0 }; // WPN▶'s circle, as the ring opened
@@ -310,7 +310,6 @@ function touchWheelShow(as: "ring" | "row"): void {
   clearTimeout(showTimer);
   showTimer = 0;
   view = as;
-  shownUpright = touchUpright();
   for (let i = 0; i < 8; i++) {
     const style = wheelSlotEls[i].style;
     style.lineHeight = "1.15";
@@ -391,11 +390,8 @@ export function touchWheelLeave(): void {
 export function touchWheelFrame(): void {
   if (view === "none") return;
   const cl = touchPort.cl;
-  // dead (STAT_HEALTH), the level is over, or a turned screen moved WPN▶
-  if (
-    touchUpright() !== shownUpright ||
-    (cl !== null && (cl.stats[0] <= 0 || cl.intermission !== 0))
-  ) {
+  // dead (STAT_HEALTH), or the level is over
+  if (cl !== null && (cl.stats[0] <= 0 || cl.intermission !== 0)) {
     touchWheelClose();
     return;
   }
@@ -468,17 +464,13 @@ export const wheelControl: TouchControl = {
     if (onRow) {
       slot = slotUnder(e.clientX, e.clientY);
     } else {
-      // WPN▶ is near the middle: a tap's drift must not pick
-      if (
-        !slid &&
-        Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < WHEEL_SLIDE_MIN
-      ) {
-        return;
-      }
+      const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+      if (!slid && moved < WHEEL_SLIDE_MIN) return;
       if (!covered && view === "none") return; // opens only by holding
-      slid = true;
       if (view !== "ring") touchWheelOpen();
-      slot = onWpn(e.clientX, e.clientY) ? null : touchWheelSelect(
+      // Slots are close to WPN▶, upright over it: a tap's drift must not pick
+      if (moved >= WHEEL_PICK_MIN) slid = true;
+      slot = !slid || onWpn(e.clientX, e.clientY) ? null : touchWheelSelect(
         e.clientX - wheelCentre.x,
         e.clientY - wheelCentre.y,
         WHEEL_INNER * wheelScale,

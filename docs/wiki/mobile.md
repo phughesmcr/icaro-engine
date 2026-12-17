@@ -122,7 +122,7 @@ slide to a weapon and lift to pick it. The ring appears once the finger has slid
 a moment. A tap lays the weapons out instead in a row below the HUD for three seconds: tap one to pick
 it. In landscape the row runs from beside `WPN▶`, above the crosshair; upright it sits on
 top of the action buttons, by the thumb, or above the crosshair where there is no room
-below it (320x568, many custom buttons). Turning the screen closes it. FIRE and JUMP always win over
+below it (320x568, many custom buttons). Turning the screen lets go of everything held and closes it. FIRE and JUMP always win over
 a slot, so a custom layout that puts one under the row still shoots. A touch anywhere else
 closes the row and does what it would have done; a second tap on `WPN▶` closes it. In the
 mission packs and mods the wheel may lack weapons (`GameClient.wheelCoversWeapons`), so
