@@ -19,6 +19,7 @@ import {
 import { serverWorkerStart } from "../../src/host/server_worker_link.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
+import { clientHostState } from "../../src/host/client_port.ts";
 
 /** A Worker that is ready at once and answers only what the test says. */
 class FakeWorker {
@@ -184,6 +185,34 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
       localServerLink().viewthing(false, 2, [], (answer) => thing = answer);
       await until(() => thing !== null);
       assertEqual(thing?.frame, 2, "the viewthing's answer");
+
+      // a spawn that a shutdown drops says so once, whatever the Worker sends
+      let spawnId = 0;
+      worker.port.onmessage = ({ data }) => {
+        if (data.t === "spawn") spawnId = data.id;
+        if (data.t !== "shutdown") return;
+        worker.port.postMessage({ t: "spawned", id: spawnId, ok: true });
+        worker.port.postMessage({ t: "viewthing", id: 2, thing: null });
+      };
+      const spawns = [];
+      const roomEnds = [];
+      const clhost = clientHostState.host;
+      clientHostState.host = {
+        ...clhost,
+        onServerShutdown: (dropped) => roomEnds.push(dropped),
+      };
+      const link = localServerLink();
+      link.spawn("map x", "maps/x.bsp", null, (ok) => spawns.push(ok));
+      assertEqual(link.spawning, true, "spawning");
+      link.viewthing(false, 0, [], (answer) => thing = answer);
+      link.shutdown(false);
+      link.shutdown(false);
+      clientHostState.host = clhost;
+      assertEqual(roomEnds.join(), "true,false", "the room it was for");
+      assertEqual(link.spawning, false, "still spawning");
+      await until(() => thing === null);
+      assertEqual(thing, null, "the answer after it");
+      assertEqual(spawns.join(), "false", "the dropped spawn");
 
       const ran = await runFrames(worker, 30);
       assert(worker.terminated, "still waiting after " + ran + " s");

@@ -20,11 +20,11 @@
 //   autosave, or one the player made or loaded), and the autosave's own
 //   record replaces that once it has landed.
 // - A small record in AUTOSAVE_META_KEY names the slot that holds a game worth
-//   offering. It is cleared ("consumed") when the
-//   player accepts or declines the offer, starts a new game with `map`, or
-//   comes back to the same page (visible again: the game is still in memory,
-//   so there is nothing to recover). A record older than AUTOSAVE_MAX_AGE_MS
-//   is stale and ignored.
+//   offering. It is cleared ("consumed") when the player declines the offer,
+//   when a game has spawned (the accepted offer's, or any other `map` or
+//   `load`), or when the player comes back to the same page (visible again:
+//   the game is still in memory, so there is nothing to recover). A record
+//   older than AUTOSAVE_MAX_AGE_MS is stale and ignored.
 // - The offer is skipped when the page was opened with ?room=, ?map= or
 //   ?agent= (those start their own game or are driven by an agent).
 
