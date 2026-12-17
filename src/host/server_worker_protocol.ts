@@ -119,6 +119,8 @@ export type SWPageMessage =
     readonly name: string;
     readonly kept: string | null;
   }
+  /** The page refused the save slot name: it isn't the one `sv_autoload` picks */
+  | { readonly t: "invalidsave"; readonly name: string }
   /** The page removed the save slots names to make room for the slot by */
   | {
     readonly t: "pruned";

@@ -24,7 +24,7 @@ import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { svSpawnServer } from "../spawn.ts";
 import { NUM_SPAWN_PARMS, sv, svs } from "../state.ts";
 import { svLinkEdict } from "../../sim/world.ts";
-import { serverSkill } from "../../vm/progs_state.ts";
+import { prGlobalStruct, serverSkill } from "../../vm/progs_state.ts";
 import {
   AUTOSAVE_DIR,
   AUTOSAVE_SLOT,
@@ -333,6 +333,11 @@ export function svLoadSave(save: SaveToLoad): boolean {
 
     entnum++;
   }
+
+  // Quakespasm-Spiked host_cmd.c Host_Loadgame_f: svs.serverflags is what the
+  // next spawn copies over the global, so a `restart` keeps the runes. id,
+  // QuakeSpasm and Ironwail leave it as the game before had it.
+  svs.serverflags = prGlobalStruct().serverflags;
 
   svLoadParticlePrecaches(allLines);
 
