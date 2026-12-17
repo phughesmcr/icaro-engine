@@ -13,11 +13,11 @@ import { worldDeps } from "./world.ts";
 import type { Edict } from "../vm/progs.ts";
 
 /**
- * SV_CheckVelocity's clamp, on any velocity and origin: a NaN component of
- * either becomes 0, then the velocity is bound to `maxvelocity`, by component
- * or, with `lengthFix`, by length. Returns the NaNs it cleared: bit i for
- * velocity[i], bit 3 + i for origin[i]. svCheckVelocity and pmove's step
- * both run it.
+ * SV_CheckVelocity's clamp, on any velocity and origin: a NaN or infinite
+ * component of either becomes 0 (id's IS_NAN is true of both), then the
+ * velocity is bound to `maxvelocity`, by component or, with `lengthFix`, by
+ * length. Returns the components it cleared: bit i for velocity[i], bit 3 + i
+ * for origin[i]. svCheckVelocity and pmove's step both run it.
  * @see WinQuake/sv_phys.c SV_CheckVelocity
  */
 export function clampVelocity(
@@ -28,12 +28,12 @@ export function clampVelocity(
 ): number {
   let nan = 0;
   for (let i = 0; i < 3; i++) {
-    if (Number.isNaN(velocity[i])) {
+    if (!Number.isFinite(velocity[i])) {
       nan |= 1 << i;
       velocity[i] = 0;
     }
 
-    if (Number.isNaN(origin[i])) {
+    if (!Number.isFinite(origin[i])) {
       nan |= 8 << i;
       origin[i] = 0;
     }
