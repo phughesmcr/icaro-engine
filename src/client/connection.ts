@@ -113,7 +113,7 @@ import {
   MAX_SCOREBOARD,
   MAX_VISEDICTS,
 } from "../sim/limits.ts";
-import { DLight, Entity } from "../sim/entity_types.ts";
+import { DLight, Entity, EntityState } from "../sim/entity_types.ts";
 import {
   anglemod,
   angleVectors,
@@ -121,7 +121,6 @@ import {
   vectorCopy,
   vectorMA,
 } from "../sim/mathlib.ts";
-import type { EntityState } from "../sim/entity_types.ts";
 import {
   r_lerpmodels,
   r_lerpmove,
@@ -1018,19 +1017,26 @@ function clSetLerpFinish(ent: Entity, num: number): void {
 let _peCurSeq = 0;
 let _pePrevSeq = 0;
 
+// The entity being linked, and its states either side of the render time
+const _peState = new EntityState();
+const _peTo = new EntityState();
+const _peFrom = new EntityState();
+
 /**
- * The entity numbered num in a packet (sorted by number), or null
+ * The entity numbered num in a packet (sorted by number), loaded into out, or
+ * null
  */
 function clFindPacketEntity(
   pack: PacketEntities,
   num: number,
+  out: EntityState,
 ): EntityState | null {
   let lo = 0;
   let hi = pack.numEntities - 1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    const n = pack.entities[mid].number;
-    if (n === num) return pack.entities[mid];
+    const n = pack.number[mid];
+    if (n === num) return pack.load(mid, out);
     if (n < num) lo = mid + 1;
     else hi = mid - 1;
   }
@@ -1073,24 +1079,23 @@ function clLinkPacketEntities(frac: number): void {
   const lerpFrac = clLerpFrac();
 
   for (let pnum = 0; pnum < pack.numEntities; pnum++) {
-    const s1 = pack.entities[pnum];
-
     // if set to invisible, skip
-    if (s1.modelindex === 0) {
+    if (pack.modelindex[pnum] === 0) {
       continue;
     }
+    const s1 = pack.load(pnum, _peState);
 
     // not yet there at the render time
     let lerpTo: EntityState | null = null;
     let lerpFrom: EntityState | null = null;
     if (toPack !== null) {
-      lerpTo = clFindPacketEntity(toPack, s1.number);
+      lerpTo = clFindPacketEntity(toPack, s1.number, _peTo);
       if (lerpTo === null) {
         continue;
       }
       lerpFrom = fromPack === null || fromPack === toPack ?
         null :
-        clFindPacketEntity(fromPack, s1.number);
+        clFindPacketEntity(fromPack, s1.number, _peFrom);
     }
 
     // spawn light flashes, even ones coming from invisible objects

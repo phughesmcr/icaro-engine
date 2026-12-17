@@ -78,11 +78,18 @@ function makePacket() {
   return new PacketEntities();
 }
 
+function statesOf(p) {
+  return Array.from(
+    { length: p.numEntities },
+    (_, i) => p.load(i, new EntityState()),
+  );
+}
+
 // fill a packet with fully changed entities numbered by `numbers`
 function fillPacket(p, numbers, seed) {
   p.numEntities = numbers.length;
   for (let i = 0; i < numbers.length; i++) {
-    const s = p.state(i);
+    const s = new EntityState();
     s.number = numbers[i];
     s.flags = 0;
     s.origin[0] = 8 * (seed + i);
@@ -96,6 +103,7 @@ function fillPacket(p, numbers, seed) {
     s.colormap = 1 + (seed % 7);
     s.skin = 1 + (seed % 3);
     s.effects = 1 + (seed % 5);
+    p.store(i, s);
   }
 }
 
@@ -124,11 +132,12 @@ function decode(msg, oldp, baselines) {
   }
 
   const out = [];
+  const olds = oldp instanceof PacketEntities ? statesOf(oldp) : oldp.entities;
   let oldindex = 0;
   const oldnum =
     () => (oldindex >= oldp.numEntities ?
       PE_ENT_MASK + 1 :
-      oldp.entities[oldindex].number);
+      olds[oldindex].number);
   const readDelta = (from, word) => {
     const to = new EntityState();
     to.copyFrom(from);
@@ -166,14 +175,14 @@ function decode(msg, oldp, baselines) {
     const word = short();
     if (word === 0) {
       while (oldindex < oldp.numEntities) {
-        out.push(oldp.entities[oldindex++]);
+        out.push(olds[oldindex++]);
       }
       break;
     }
 
     const newnum = word & PE_ENT_MASK;
     while (newnum > oldnum()) {
-      out.push(oldp.entities[oldindex++]);
+      out.push(olds[oldindex++]);
     }
 
     if (newnum < oldnum()) {
@@ -182,7 +191,7 @@ function decode(msg, oldp, baselines) {
     } else if (word & PE_REMOVE) {
       oldindex++;
     } else {
-      out.push(readDelta(oldp.entities[oldindex++], word));
+      out.push(readDelta(olds[oldindex++], word));
     }
 
     assert(
@@ -238,7 +247,7 @@ function checkDeltaInStep(size, peCursor) {
       `client has ${got.length}, server stored ${to.numEntities}`,
     );
     for (let i = 0; i < got.length; i++) {
-      const a = got[i], b = to.entities[i];
+      const a = got[i], b = to.load(i, new EntityState());
       assert(
         a.number === b.number && a.modelindex === b.modelindex &&
           a.frame === b.frame &&
@@ -706,8 +715,11 @@ Deno.test("PE_SOLID is sent only on change, carries the box, and clears", () => 
     const frame = (n) => {
       const p = new PacketEntities();
       fillPacket(p, [30, 31], 1);
-      svSetStateSolid(p.state(0), boss, player);
-      svSetStateSolid(p.state(1), box, player);
+      for (const [i, ent] of [boss, box].entries()) {
+        const s = p.load(i, new EntityState());
+        svSetStateSolid(s, ent, player);
+        p.store(i, s);
+      }
       p.numEntities = n;
       return p;
     };
@@ -773,8 +785,10 @@ Deno.test("a negative skin reaches the client as its byte", () => {
     );
     const p = new PacketEntities();
     fillPacket(p, [20], 1);
-    p.state(0).skin = water.v.skin = -3; // CONTENTS_WATER
-    svSetStateSolid(p.state(0), water, player);
+    const s = p.load(0, new EntityState());
+    s.skin = water.v.skin = -3; // CONTENTS_WATER
+    svSetStateSolid(s, water, player);
+    p.store(0, s);
     const frames = [];
     for (let i = 0; i < 64; i++) frames.push({ entities: makePacket() });
     const msg = makeMsg(1024);

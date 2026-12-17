@@ -39,7 +39,9 @@ const { TC_BindClientHost } = await import("../support/client_host_bind.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
 const { HOST_NETINTERVAL } = await import("../../src/sim/frame_clock.ts");
-const { Entity } = await import("../../src/sim/entity_types.ts");
+const { Entity, EntityState } = await import(
+  "../../src/sim/entity_types.ts"
+);
 const {
   clGetEntityFrame,
   clientMove,
@@ -283,13 +285,14 @@ function sendPacket(seq, x) {
   const pak = clGetEntityFrame(seq).packetEntities;
   pak.numEntities = 2;
   for (let i = 0; i < 2; i++) {
-    const s = pak.state(i);
+    const s = new EntityState();
     s.number = 2 + i;
     s.modelindex = 1;
     s.origin[0] = x;
     s.angles[1] = x;
     // entity 2 is a walking monster, entity 3 isn't
     s.solid = i === 0 ? PS_BOX | PS_NOLERP : PS_BOX;
+    pak.store(i, s);
   }
 }
 

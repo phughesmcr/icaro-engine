@@ -29,6 +29,7 @@ import {
 } from "../../src/server/entity_send.ts";
 import { EdictFieldAccessor, qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
+import { EntityState } from "../../src/sim/entity_types.ts";
 import "../support/client_calls.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
@@ -216,12 +217,12 @@ Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or m
         const pack = client.frames[0].entities;
         const sent = [];
         for (let i = 0; i < pack.numEntities; i++) {
-          sent.push(pack.state(i).number);
+          sent.push(pack.number[i]);
         }
 
         assert(
-          pack.state(0).number === 2 && pack.state(0).effects === wire,
-          `${label}, ${qc}: effects ${pack.state(0).effects}, not ${wire}`,
+          pack.number[0] === 2 && pack.effects[0] === wire,
+          `${label}, ${qc}: effects ${pack.effects[0]}, not ${wire}`,
         );
         assert(
           sent.includes(3) === !translate,
@@ -422,10 +423,11 @@ Deno.test("CL_LinkPacketEntities keeps the quad glow over a muzzle flash", () =>
     clSetValidSequence(1);
     const pak = clGetEntityFrame(1).packetEntities;
     pak.numEntities = 1;
-    const s = pak.state(0);
+    const s = new EntityState();
     s.number = 2;
     s.modelindex = 1;
     s.effects = 0x0002 | EF_QEX_QUADLIGHT; // EF_MUZZLEFLASH
+    pak.store(0, s);
     clRelinkEntities();
 
     const lights = clDlights.filter((dl) => dl.key === 2 && dl.die >= cl.time);
