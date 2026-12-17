@@ -28,6 +28,25 @@ export function nameArg(): string {
   return newName;
 }
 
+// Words for playerNameRandom: a pair and its space fit name's 15 characters
+const NAME_ADJECTIVES = (
+  "Bold Brave Bright Calm Clever Dapper Eager Fuzzy Gentle Happy Jolly " +
+  "Keen Lively Lucky Mighty Nimble Plucky Quick Quiet Sunny Swift Witty"
+).split(" ");
+const NAME_NOUNS = (
+  "Badger Beaver Bison Falcon Ferret Gecko Heron Koala Lemur Lynx Marmot " +
+  "Moose Newt Otter Panda Puffin Rabbit Raven Robin Seal Tiger Walrus"
+).split(" ");
+
+/**
+ * Web-only: a name for a player who has not chosen one, so that two friends in
+ * a room are not both "player". `random` is Math.random or a test's.
+ */
+export function playerNameRandom(random: () => number = Math.random): string {
+  const pick = (words: string[]) => words[Math.floor(random() * words.length)];
+  return pick(NAME_ADJECTIVES) + " " + pick(NAME_NOUNS);
+}
+
 /** The rate `rate` asks for, clamped. */
 export function rateArg(): number {
   return Math.min(SV_RATE_MAX, Math.max(SV_RATE_MIN, qAtoi(cmdArgv(1))));
