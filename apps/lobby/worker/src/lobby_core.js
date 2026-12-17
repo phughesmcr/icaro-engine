@@ -19,6 +19,7 @@
 
 import {
   LOBBY_TIMED_OUT,
+  Lobby_WantsListInfo,
   Lobby_WantsRtcRooms,
   RtcLobby,
 } from "../../lobby_rtc.ts";
@@ -99,6 +100,7 @@ export class LobbyCore {
       turnstile: (token, ip, action) =>
         Turnstile_Check(this.turnstileConfig, token, ip, action, this.fetch),
       blockedHosts: env.BLOCKED_HOSTS,
+      publicRooms: env.PUBLIC_ROOMS !== "off",
       store: this.store,
     });
     this.sockets = new Map(); // session id -> WebSocket
@@ -183,10 +185,13 @@ export class LobbyCore {
         const rooms = Lobby_WantsRtcRooms(frame.data) ?
           this.lobby.listRooms(now, sid) :
           [];
+        const reply = Lobby_WantsListInfo(frame.data) ?
+          { publicRooms: this.lobby.publicRooms, rooms } :
+          rooms;
         return [{
           to: sid,
           type: LOBBY_ROOMS,
-          data: _encoder.encode(JSON.stringify(rooms)),
+          data: _encoder.encode(JSON.stringify(reply)),
         }];
       }
       default:
