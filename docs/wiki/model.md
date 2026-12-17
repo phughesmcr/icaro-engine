@@ -37,7 +37,8 @@ textures and meshes.
 | Coloured light: `.lit`, and BSPX `RGBLIGHTING` and `LIGHTING_E5BGR9` | QS, QSS | partial | bright HDR light is cut to 8 bits |
 | BSPX light grid (`LIGHTGRID_OCTREE`) | QSS, FTE | done | |
 | BSPX lightmap scale (`DECOUPLED_LM`, `LMSHIFT`, `LMSTYLE16`) | QSS, FTE | done | |
-| BSPX `LIGHTINGDIR`, `BRUSHLIST`, normals and `ENVMAP` | QSS, FTE | missing | ignored; waits for a mod that needs them |
+| BSPX `LIGHTINGDIR` and `.lux` files | FTE | planned | for normal maps: see [renderer](renderer.md) |
+| BSPX `BRUSHLIST`, normals and `ENVMAP` | QSS, FTE | missing | ignored; waits for a mod that needs them |
 | Bigger MDL models than QuakeSpasm takes | IW | done | |
 | 32-bit sprites | QSS | done | |
 | Image files in place of textures and skins, with `_glow` and `_luma` | QS, QSS | done | always looked for |
