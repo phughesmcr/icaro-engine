@@ -1173,10 +1173,13 @@ function svClipToTouch(
   }
 
   const inside = trace.allsolid || trace.startsolid;
-  if (
-    trace.fraction < clip.trace.fraction ||
-    (inside && clip.trace.fraction === 1)
-  ) {
+  // Only a brush entity keeps the nearer hit (below). A box is replaced as in
+  // id's: a rocket or nail fired point-blank starts inside the monster's
+  // MOVE_MISSILE-expanded box, and the trace naming the monster is what makes
+  // SV_Impact count a direct hit, even with a wall within that frame's move.
+  const replaces = inside && (clip.trace.fraction === 1 ||
+    touch._floatView[EV_SOLID] !== SOLID_BSP);
+  if (trace.fraction < clip.trace.fraction || replaces) {
     trace.ent = touch;
     // C assigns the struct by value; copy out of the scratch trace
     const startsolid = clip.trace.startsolid;

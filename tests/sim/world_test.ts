@@ -18,7 +18,7 @@ import {
   svMove,
   svRecursiveHullCheck,
 } from "../../src/sim/world.ts";
-import { Trace } from "../../src/sim/trace.ts";
+import { MOVE_MISSILE, Trace } from "../../src/sim/trace.ts";
 import { World } from "../../src/sim/world_state.ts";
 import { OP_CALL0, OP_DONE } from "../../src/vm/opcodes.ts";
 import { edFree, prAllocEdicts } from "../../src/vm/edict.ts";
@@ -32,7 +32,11 @@ import {
   SOLID_TRIGGER,
 } from "../../src/sim/limits.ts";
 import { sv, svs } from "../../src/server/state.ts";
-import { MOVETYPE_NONE, MOVETYPE_PUSH } from "../../src/sim/edict_constants.ts";
+import {
+  FL_MONSTER,
+  MOVETYPE_NONE,
+  MOVETYPE_PUSH,
+} from "../../src/sim/edict_constants.ts";
 import { serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { hullNode, makeHull } from "../support/hull.ts";
@@ -843,7 +847,9 @@ Deno.test("a trace that starts inside an entity keeps a nearer hit, whichever is
       const floor = edicts[3];
       setBox(door, [4, 0, 0], 4);
       setBox(floor, [100, 0, 0], 8);
-      for (const e of [door, floor]) e.v.solid = SOLID_BBOX;
+      floor.v.solid = SOLID_BBOX;
+      door.v.solid = SOLID_BSP; // a brush entity, here clipped as its box
+      door.v.movetype = MOVETYPE_PUSH;
       for (const e of doorFirst ? [door, floor] : [floor, door]) {
         svLinkEdict(sv.world, e, false);
       }
@@ -879,6 +885,39 @@ Deno.test("a trace that starts inside an entity keeps a nearer hit, whichever is
       assert(away.ent === door, `${name}: the door, as it starts inside it`);
       assert(away.startsolid, `${name}: startsolid`);
     }
+  });
+});
+
+// id's replacement stays for boxes: a rocket fired point-blank starts inside
+// the monster's MOVE_MISSILE-expanded box, and the trace that names the monster
+// is what makes SV_Impact a direct hit
+Deno.test("a missile that starts inside a monster's box still touches it with a wall just past", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    edicts[0].v.modelindex = 1;
+    edicts[0].v.solid = SOLID_BSP;
+    const missile = edicts[1];
+    const monster = edicts[2];
+    const wall = edicts[3];
+    setBox(missile, [10, 0, 0], 1);
+    missile.v.solid = SOLID_BBOX;
+    setBox(monster, [0, 0, 0], 16);
+    monster.v.solid = SOLID_SLIDEBOX;
+    monster.v.flags = FL_MONSTER;
+    setBox(wall, [40, 0, 0], 4);
+    wall.v.solid = SOLID_BBOX;
+    for (const e of [wall, monster]) svLinkEdict(sv.world, e, false);
+    const trace = svMove(
+      sv.world,
+      missile.v.origin,
+      missile.v.mins,
+      missile.v.maxs,
+      new Float32Array([110, 0, 0]),
+      MOVE_MISSILE,
+      missile,
+    );
+    assert(trace.startsolid, "starts inside the expanded box");
+    assert(trace.ent === monster, "names the monster, as id's does");
   });
 });
 

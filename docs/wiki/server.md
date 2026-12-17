@@ -231,10 +231,12 @@ Other differences:
   whichever joined first. id's pushes each entity once, in the order of the entity
   list, and held the train for good if the one behind came first. A rotating
   brush (`svPushRotate`) still does.
-- A trace that starts inside an entity (a corpse in a door) keeps the nearer thing it
-  has hit, and only sets `trace_startsolid` and `trace_allsolid`, as DarkPlaces does.
-  id's lets the entity replace the hit, so the corpse forgot the floor and fell out
-  of the map, and a shot from inside a door went through walls.
+- A trace that starts inside a brush entity (a corpse in a door) keeps the nearer
+  thing it has hit, and only sets `trace_startsolid`, as DarkPlaces does. id's lets
+  the door replace the hit, so the corpse forgot the floor and fell out of the map,
+  and a shot from inside a door went through walls. A box entity (a monster, a
+  player) still replaces it, as in id's: a rocket fired point-blank starts inside
+  the monster's expanded box, and naming the monster is what makes a direct hit.
 - A trace to a position that isn't a finite number stops at its start; in id's it
   can loop for ever.
 - `load` clears each entity before reading it, the world too, as Ironwail does; id
