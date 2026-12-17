@@ -56,10 +56,8 @@ function ceiling(texture, entities = "") {
     firstmodelsurface: 0,
     nummodelsurfaces: 1,
     surfedges: new Int32Array([0, 1, 2, 3]),
-    edges: corners.map((_, i) => ({ v: [i, (i + 1) % 4] })),
-    vertexes: corners.map(([x, y]) => ({
-      position: new Float32Array([x, y, 128]),
-    })),
+    edges: new Uint32Array([0, 1, 1, 2, 2, 3, 3, 0]),
+    vertexes: new Float32Array(corners.flatMap(([x, y]) => [x, y, 128])),
   };
 }
 

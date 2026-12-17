@@ -15,6 +15,7 @@ import {
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
+  surfaceVertex,
 } from "../sim/model/types.ts";
 import {
   addColourVariation,
@@ -215,10 +216,10 @@ function markSurface(model: Model, surf: MSurface): void {
     if (side * (p[0] * m[0] + p[1] * m[1] + p[2] * m[2]) > -0.5) return;
   }
   let input = _polys[0], output = _polys[1];
+  const vertexes = model.vertexes!;
   for (let i = 0; i < count; i++) {
-    const e = model.surfedges![surf.firstedge + i];
-    const v = e >= 0 ? model.edges![e].v[0] : model.edges![-e].v[1];
-    input.set(model.vertexes![v].position, i * 3);
+    const v = surfaceVertex(model, surf, i);
+    for (let j = 0; j < 3; j++) input[i * 3 + j] = vertexes[v + j];
   }
   for (let face = 0; face < 6 && count >= 3; face++) {
     const axis = face < 2 ?

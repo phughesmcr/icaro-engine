@@ -764,10 +764,8 @@ function ceiling(wall: typeof surfaces[0], at: number): void {
     entities: `{\n"_texpart_${texture.name}" "drip"\n}\n`,
     textures: [texture],
     surfedges: new Int32Array([0, 1, 2, 3]),
-    edges: corners.map((_, i) => ({ v: [i, (i + 1) % 4] })),
-    vertexes: corners.map(([x, y]) => ({
-      position: Float32Array.of(at + x, y, 128),
-    })),
+    edges: new Uint32Array([0, 1, 1, 2, 2, 3, 3, 0]),
+    vertexes: new Float32Array(corners.flatMap(([x, y]) => [at + x, y, 128])),
   });
   Object.assign(wall, { firstedge: 0, numedges: 4 });
 }

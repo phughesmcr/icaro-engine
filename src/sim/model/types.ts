@@ -362,22 +362,6 @@ export const MAX_LIGHTMAP_SAMPLES = 255;
 // without a slab allocates its own, as before. Slab offsets are 4-aligned.
 
 /**
- * In-memory BSP vertex position (`gl_model.h`).
- * @see WinQuake/gl_model.h mvertex_t
- */
-export class MVertex {
-  /** 3-component world-space vertex position (`x, y, z`). */
-  position: Float32Array;
-
-  /** Creates a vertex backed by `buffer` at `byteOffset` or its own `Float32Array(3)`. */
-  constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
-    this.position = buffer !== null ?
-      new Float32Array(buffer, byteOffset, 3) :
-      new Float32Array(3);
-  }
-}
-
-/**
  * In-memory BSP splitting plane (`gl_model.h`).
  * @see WinQuake/gl_model.h mplane_t
  */
@@ -454,27 +438,6 @@ export class Texture {
    * dedicated.
    */
   glTexture = -1;
-}
-
-/**
- * In-memory BSP edge referencing two vertex indices (`gl_model.h`).
- * @see WinQuake/gl_model.h medge_t
- */
-export class MEdge {
-  // Deliberate deviation (Ironwail medge_t): unsigned int vertex
-  // numbers, so BSP2 maps with more than 65535 vertexes load. The C
-  // holds unsigned shorts.
-  /** Start and end vertex indices (32-bit unsigned for BSP2 compatibility). */
-  v: Uint32Array;
-  /** Software-renderer edge cache offset (kept for C parity). */
-  cachededgeoffset = 0;
-
-  /** Creates an edge backed by `buffer` at `byteOffset` or its own `Uint32Array(2)`. */
-  constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
-    this.v = buffer !== null ?
-      new Uint32Array(buffer, byteOffset, 2) :
-      new Uint32Array(2);
-  }
 }
 
 /**
@@ -1170,13 +1133,21 @@ export class Model {
 
   /** Number of BSP vertices. */
   numvertexes = 0;
-  /** Array of BSP vertices. */
-  vertexes: MVertex[] | null = null;
+  /**
+   * Vertex positions, three values each.
+   * @see WinQuake/gl_model.h mvertex_t
+   */
+  vertexes: Float32Array | null = null;
 
   /** Number of BSP edges. */
   numedges = 0;
-  /** Array of BSP edges. */
-  edges: MEdge[] | null = null;
+  /**
+   * Each edge's start and end vertex numbers, with one spare edge at the end.
+   * Deliberate deviation (Ironwail medge_t): 32 bits, as a BSP2 map can have
+   * more than 65,535 vertexes. The C holds unsigned shorts.
+   * @see WinQuake/gl_model.h medge_t
+   */
+  edges: Uint32Array | null = null;
 
   /** Number of BSP tree nodes. */
   numnodes = 0;
@@ -1275,4 +1246,23 @@ export function isSpriteModel(
  */
 export function isLeafNode(node: MNode | MLeaf): node is MLeaf {
   return node.contents < 0;
+}
+
+/**
+ * Where corner `n` of a surface starts in `model.vertexes`. A surfedge's sign
+ * says which end of its edge is the corner. 0 has no sign: the C takes edge
+ * 0's start in CalcSurfaceExtents and its end in BuildSurfaceDisplayList, so
+ * the drawing code and the walk grid pass 1 as `zeroEnd`. Map compilers leave
+ * edge 0 unused.
+ */
+export function surfaceVertex(
+  model: Model,
+  surf: MSurface,
+  n: number,
+  zeroEnd: 0 | 1 = 0,
+): number {
+  // a loaded brush model has all three, and the loader checked the numbers
+  const e = model.surfedges![surf.firstedge + n];
+  const end = e > 0 ? 0 : e < 0 ? 1 : zeroEnd;
+  return model.edges![Math.abs(e) * 2 + end] * 3;
 }

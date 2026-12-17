@@ -28,10 +28,8 @@ function floor(flags = 0) {
     hulls: [{ firstclipnode: 0 }],
     surfaces: [{ flags, plane, firstedge: 0, numedges: 4 }],
     surfedges: new Int32Array([0, 1, 2, 3]),
-    edges: corners.map((_, i) => ({ v: [i, (i + 1) % 4] })),
-    vertexes: corners.map(([x, y]) => ({
-      position: new Float32Array([x, y, 0]),
-    })),
+    edges: new Uint32Array([0, 1, 1, 2, 2, 3, 3, 0]),
+    vertexes: new Float32Array(corners.flatMap(([x, y]) => [x, y, 0])),
   };
 }
 

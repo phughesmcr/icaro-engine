@@ -121,7 +121,6 @@ Deno.test("a model precached during the map is loaded once, after every row", ()
 
 Deno.test("the world drawn as an entity gets the rows of its freed polygons again", () => {
   const normal = new Float32Array([0, 0, 1]);
-  const edges = { 1: [0, 0, 0], 2: [64, 0, 0], 3: [64, 64, 0] } as const;
   const solid = surface(wall, {
     plane: { normal, dist: 0 },
     firstedge: 0,
@@ -130,11 +129,9 @@ Deno.test("the world drawn as an entity gets the rows of its freed polygons agai
   const water = surface(box, { flags: SURF_DRAWTURB });
   const world = model([solid, water], {
     surfedges: new Int32Array([1, 2, 3]),
-    edges: [0, 1, 2, 3].map((i) => ({ v: [i, 0] })),
-    vertexes: [0, 1, 2, 3].map((i) => ({
-      position: edges[i as 1] ?? [0, 0, 0],
-    })),
-  } as unknown as Partial<Model>);
+    edges: new Uint32Array([0, 0, 1, 0, 2, 0, 3, 0]),
+    vertexes: new Float32Array([0, 0, 0, 0, 0, 0, 64, 0, 0, 64, 64, 0]),
+  });
   solid.polys = null as never;
   const [, loaded] = loadMap(world);
   assertEquals(brushModelFirstRow(world), 2);
