@@ -62,6 +62,7 @@ export type NetReceived = -1 | 0 | 1 | 2;
 export type NetSent = -1 | 0 | 1;
 
 interface HandshakeReply {
+  /** the sender's ICARO_REVISION */
   version: number;
   status: number;
   reason: string;
@@ -150,8 +151,15 @@ export const netMessage: SizeBufLike = {
 // Game packets: [magic:u8][sequence:u32le][ack:u32le][quake payload]
 //
 // Connect handshake: the first reliable message in each direction.
-//   client -> server: "ICARO" [version:u8]
-//   server -> client: "ICARO" [version:u8] [status:u8] [reason: utf-8]
+//   client -> server: "ICARO" [revision:u8]
+//   server -> client: "ICARO" [revision:u8] [status:u8] [reason: utf-8]
+//
+// The revision byte is ICARO_REVISION (protocol_defs.ts), the same number
+// svc_serverinfo carries, so a build of another revision is refused here,
+// before any game data. The field is a byte, as it was when it was a separate
+// version: a build from before revision 16 reads the byte at the same place and
+// refuses a number it doesn't know with its own reply, and the status stays at
+// offset 6 for it to read.
 
 export const NET_PACKET_MAGIC = 0x71;
 export const NET_PACKET_HEADER_BYTES = 9; // [magic:u8][sequence:u32][acknowledged:u32]
@@ -160,10 +168,14 @@ export const NET_PACKET_HEADER_BYTES = 9; // [magic:u8][sequence:u32][acknowledg
 // plus the sequencing header.
 export const NET_MAX_PACKET_BYTES = NET_MAXMESSAGE + NET_PACKET_HEADER_BYTES;
 
-// A bump turns a stale client away here, before the svc_serverinfo hello: 2
-// came with PROTOCOL_ICARO revision 1 (the versioned hello), 3 with revision 2
-// (remote players' jump button). Revision 3 did not bump it.
-export const NET_HANDSHAKE_VERSION = 3;
+/**
+ * Icaro's wire revision (docs/design/protocol-design.md, "Versioning rules"):
+ * the one number a client and a server compare, in this handshake and in
+ * svc_serverinfo. It is declared here, in the platform layer, because the
+ * handshake is; protocol_defs.ts re-exports it with the history of each bump.
+ */
+export const ICARO_REVISION = 16;
+
 export const HANDSHAKE_ACCEPT = 0;
 export const HANDSHAKE_REJECT = 1;
 const HANDSHAKE_MAGIC = [0x49, 0x43, 0x41, 0x52, 0x4f] as const; // "ICARO"
@@ -190,13 +202,13 @@ function _hasHandshakeMagic(
 export function netBuildHello(): Uint8Array<ArrayBuffer> {
   const payload = new Uint8Array(HANDSHAKE_MAGIC_BYTES + 1);
   payload.set(HANDSHAKE_MAGIC, 0);
-  payload[HANDSHAKE_MAGIC_BYTES] = NET_HANDSHAKE_VERSION;
+  payload[HANDSHAKE_MAGIC_BYTES] = ICARO_REVISION;
   return payload;
 }
 
 /**
  * Parse a client hello.
- * Returns the client's protocol version, or -1 if it is not a hello.
+ * Returns the client's ICARO_REVISION, or -1 if it is not a hello.
  */
 export function netParseHello(
   payload: Uint8Array | null | undefined,
@@ -226,7 +238,7 @@ export function netBuildHandshakeReply(
     HANDSHAKE_MAGIC_BYTES + 2 + reasonBytes.length,
   );
   payload.set(HANDSHAKE_MAGIC, 0);
-  payload[HANDSHAKE_MAGIC_BYTES] = NET_HANDSHAKE_VERSION;
+  payload[HANDSHAKE_MAGIC_BYTES] = ICARO_REVISION;
   payload[HANDSHAKE_MAGIC_BYTES + 1] = status;
   payload.set(reasonBytes, HANDSHAKE_MAGIC_BYTES + 2);
   return payload;

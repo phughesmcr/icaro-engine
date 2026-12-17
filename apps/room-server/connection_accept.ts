@@ -6,7 +6,7 @@
 import { sysPrintf } from "../../src/platform/sys.ts";
 import { joinLog } from "../../src/platform/join_log.ts";
 import {
-  NET_HANDSHAKE_VERSION,
+  ICARO_REVISION,
   netMessage,
   type NetReceived,
   type QSocket,
@@ -60,8 +60,8 @@ export function joinLogBadHello(address: string, version: number): void {
     joinLog(
       "Join refused",
       address,
-      "wrong protocol version",
-      "client " + version + ", server " + NET_HANDSHAKE_VERSION,
+      "wrong revision",
+      "client " + version + ", server " + ICARO_REVISION,
     );
   }
 }

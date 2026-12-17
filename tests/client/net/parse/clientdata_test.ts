@@ -177,3 +177,43 @@ Deno.test("a message without svc_clientdata leaves cl.onground alone", () => {
     cl.onground = onground;
   }
 });
+
+Deno.test("svc_playerinfo refuses a bit of PF_EXTEND's byte this revision doesn't define", async () => {
+  const { clientHostCalls } = await import(
+    "../../../../src/client/host_calls.ts"
+  );
+  const { withServerBytes } = await import(
+    "../../../support/server_messages.ts"
+  );
+  const { clParsePlayerInfo } = await import(
+    "../../../../src/client/net/parse/clientdata.ts"
+  );
+  const { PROTOCOL_ICARO, PF_EXTEND } = protocol_defs;
+  const saved = clientHostCalls.hostError;
+  const errors = [];
+  clientHostCalls.hostError = (text) => {
+    errors.push(text);
+    throw new Error(text);
+  };
+  try {
+    // the player, the flags with PF_EXTEND, and a byte of bit 21
+    const bytes = [1, PF_EXTEND & 255, PF_EXTEND >> 8, 0x20];
+    let thrown = null;
+    try {
+      withServerBytes(PROTOCOL_ICARO, bytes, () => {
+        msg.msgBeginReading();
+        clParsePlayerInfo();
+      });
+    } catch (e) {
+      thrown = e;
+    }
+    assertEqual(thrown !== null, true, "an unknown bit is a host error");
+    assertEqual(
+      errors[0].includes("PF_EXTEND"),
+      true,
+      "the error names PF_EXTEND",
+    );
+  } finally {
+    clientHostCalls.hostError = saved;
+  }
+});

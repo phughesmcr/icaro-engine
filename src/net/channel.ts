@@ -5,7 +5,7 @@
 
 import {
   HANDSHAKE_REJECT,
-  NET_HANDSHAKE_VERSION,
+  ICARO_REVISION,
   NET_PACKET_HEADER_BYTES,
   NET_PACKET_MAGIC,
   netBuildHandshakeReply,
@@ -129,6 +129,18 @@ export function netChannelBuildHandshakeReply(
   return netBuildHandshakeReply(status, reason);
 }
 
+/**
+ * Says which side of a refused connection is older. `theirs` is the other
+ * side's ICARO_REVISION, `who` names it ("The server", "The host").
+ */
+export function netRevisionMismatch(theirs: number, who: string): string {
+  return theirs < ICARO_REVISION ?
+    who + " is older than this client (revision " + theirs + ", this is " +
+    ICARO_REVISION + "). It needs to be updated or reloaded." :
+    who + " is newer than this client (revision " + theirs + ", this is " +
+    ICARO_REVISION + "). Reload the page to update this client.";
+}
+
 /** Validates an incoming client hello (Uint8Array, ArrayBuffer, or invalid input). */
 export function netChannelValidateClientHello(raw: unknown): HelloValidation {
   let bytes: Uint8Array | null = null;
@@ -138,17 +150,21 @@ export function netChannelValidateClientHello(raw: unknown): HelloValidation {
     bytes = new Uint8Array(raw);
   }
   const version = bytes !== null ? netParseHello(bytes) : -1;
-  if (version === NET_HANDSHAKE_VERSION) {
+  if (version === ICARO_REVISION) {
     return { ok: true, version };
   }
   return {
     ok: false,
     version,
-    logReason: version < 0 ? "no handshake" : "protocol version " + version,
+    logReason: version < 0 ? "no handshake" : "revision " + version,
     rejectReason: version < 0 ?
       "Protocol mismatch: update your client" :
-      "Protocol version " + version + " not supported (server uses " +
-      NET_HANDSHAKE_VERSION + ")",
+      version < ICARO_REVISION ?
+      "Your client is older than this server (revision " + version +
+      ", the server is " + ICARO_REVISION + "). Reload the page to update it." :
+      "Your client is newer than this server (revision " + version +
+      ", the server is " + ICARO_REVISION +
+      "). The server or the room's host needs to be updated.",
   };
 }
 
@@ -156,18 +172,26 @@ export function netChannelValidateClientHello(raw: unknown): HelloValidation {
 export function netChannelParseHandshakeReply(
   payload: Uint8Array | null | undefined,
   invalidMessage = "invalid handshake reply",
+  who = "The server",
 ): HandshakeReplyCheck {
   const reply = netParseHandshakeReply(payload);
   if (reply === null) {
     return { ok: false, error: invalidMessage };
   }
   const accepted = reply.status !== HANDSHAKE_REJECT;
-  const reason = reply.reason.length > 0 ? reply.reason : "Connection refused";
+  const versionMismatch = reply.version !== ICARO_REVISION;
+  // A server of another revision may refuse in words of its own, from before
+  // this one; say which side is older either way
+  const reason = versionMismatch ?
+    netRevisionMismatch(reply.version, who) :
+    reply.reason.length > 0 ?
+    reply.reason :
+    "Connection refused";
   return {
     ok: true,
-    accepted,
+    accepted: accepted && versionMismatch === false,
     version: reply.version,
-    versionMismatch: reply.version !== NET_HANDSHAKE_VERSION,
+    versionMismatch,
     reason,
   };
 }

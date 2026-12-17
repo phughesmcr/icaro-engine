@@ -155,7 +155,16 @@ moves and acknowledgements on top. Each connection has two channels: one that
 always arrives, for the level and important messages, and one that may lose
 packets, for positions. Client and server change together, so only the current
 revision is read (`ICARO_REVISION`), and demos from older builds of Icaro don't
-play.
+play. The same number is in the WebSocket and WebRTC handshake, so a client of
+another revision is refused at once, with a message that says which side is
+older, and again in the hello of `svc_serverinfo`, which loopback and demos have
+instead. There are no capability lists: a revision fixes every layout.
+
+An entity's scale, think moment, particle effects and pusher stop are fields of
+its snapshot entry, and of `svc_playerinfo` and `svc_spawnstatic2`, so they cost
+nothing while they keep their value (see
+[protocol-design](../design/protocol-design.md)). A player's own are sent in every
+snapshot while they aren't the default, as `svc_playerinfo` isn't a delta.
 
 The server runs each move as it arrives, for the time it covers, and tells
 the client when it can't predict. Prediction errors of up to 64 units fade out
@@ -231,9 +240,9 @@ day, the certificate expires and the player gets back in.
 
 ## In flight and planned
 
-- Planned: sending only what has changed since a client's last snapshot, and a
-  profile for each game, the next steps of
-  [protocol-design](../design/protocol-design.md).
+- Planned: sending `svc_playerinfo` and `svc_clientdata` as changes from the last one
+  the client acknowledged, as entities already are, and a profile for each game,
+  the next steps of [protocol-design](../design/protocol-design.md).
 
 ## Open issues
 

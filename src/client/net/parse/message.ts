@@ -1,7 +1,6 @@
 // Origin: WinQuake/cl_parse.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Ironwail Quake/gl_rmisc.c; Quakespasm-Spiked Quake/cl_parse.c
 // The message loop, Icaro's reader, svc_serverinfo and its precaches.
 
-import { clResetEntEffects } from "../../slots.ts";
 import { MAX_MODELS, MAX_SCOREBOARD, MAX_SOUNDS } from "../../../sim/limits.ts";
 import { conDPrintf, conPrintf } from "../../../console/print.ts";
 import {
@@ -139,17 +138,7 @@ import { hostState } from "../../../host/host_state.ts";
 import { hostTiming } from "../../../sim/frame_clock.ts";
 import { perfMark, perfMeasure } from "../../../platform/perf_marks.ts";
 import { clIcaro } from "./state.ts";
-import {
-  clResetEntScale,
-  clResetLerpFinish,
-  clResetPushStop,
-  clSetEffectsFresh,
-  clSetEntscaleFresh,
-  clSetLerpfinishFresh,
-  clSetPushstopFresh,
-  clSetStaticEmitter,
-  clSetStaticScalable,
-} from "./entity_ext.ts";
+import { clResetEntityExt } from "./entity_ext.ts";
 import { clParseStuffText, clStuffcmdbuf } from "./stufftext.ts";
 import { clKeepaliveMessage, clParseIcaroHello } from "./signon.ts";
 import { clNehahra } from "./entities.ts";
@@ -378,20 +367,9 @@ export function clParseServerInfo(): void {
 
   let protocolflags = 0;
   clIcaro.game = gameClientState.protocolId;
-  clIcaro.required.length = 0;
-  clIcaro.optional.length = 0;
   clIcaro.csprogsHash = 0;
   clIcaro.csprogsSize = 0;
-  clResetEntScale();
-  clSetEntscaleFresh(false);
-  clSetStaticScalable(null);
-  clResetLerpFinish();
-  clSetLerpfinishFresh(false);
-  clResetPushStop(-1);
-  clSetPushstopFresh(false);
-  clResetEntEffects();
-  clSetEffectsFresh(false);
-  clSetStaticEmitter(null);
+  clResetEntityExt();
   if (i === PROTOCOL_RMQ) {
     // mh - read protocol flags from server so that we know what protocol
     // features to expect

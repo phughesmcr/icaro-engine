@@ -218,8 +218,6 @@ export function writeHello(
   m,
   revision,
   game,
-  required,
-  optional,
   maxclients = 0,
   csprogs = [0, 0],
 ) {
@@ -228,10 +226,6 @@ export function writeHello(
   msgWriteByte(m, 0); // marker
   msgWriteShort(m, revision);
   msgWriteString(m, game);
-  msgWriteByte(m, required.length);
-  for (const word of required) msgWriteLong(m, word);
-  msgWriteByte(m, optional.length);
-  for (const word of optional) msgWriteLong(m, word);
   msgWriteLong(m, csprogs[0]);
   msgWriteLong(m, csprogs[1]);
   msgWriteByte(m, maxclients);

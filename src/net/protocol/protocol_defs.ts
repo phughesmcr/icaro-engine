@@ -43,9 +43,8 @@ export const SV_RATE_DEFAULT = 100000;
 // accepts protocol 15 for NetQuake demos (the attract demos), and reads
 // those messages in their NetQuake form.
 // svc_serverinfo opens with the versioned hello (docs/design/protocol-design.md,
-// "The hello"): after 1015, a 0 byte, then ICARO_REVISION, the game profile id
-// the required and optional capability words, the csprogs.dat hash and size,
-// then the body.
+// "The hello"): after 1015, a 0 byte, then ICARO_REVISION, the game profile id,
+// the csprogs.dat hash and size, then the body.
 export const PROTOCOL_ICARO = 1015;
 
 // Icaro wire revision (docs/design/protocol-design.md, "Versioning rules"). The
@@ -82,35 +81,16 @@ export const PROTOCOL_ICARO = 1015;
 // svcdp_pointparticles (61) and svcdp_pointparticles1 (62), which were 62, 60
 // and 61 until then, and reads svc_skybox, svc_bf, svc_fog and Nehahra's
 // svcdp_showpic and svcdp_hidepic (35, 36, 37, 40, 41) under PROTOCOL_ICARO.
-export const ICARO_REVISION = 15;
+// Revision 16 has no capability words: a client and a server of one revision
+// agree on every feature. An entity's scale, think time, particle effects and
+// pusher stop are fields of its packet entity delta (PE_SCALE and the bits
+// after it) and of svc_playerinfo (PF_EXTEND's byte), and a static's go in
+// svc_spawnstatic2 (B_SCALE, B_EMITEFFECT). The transport handshake carries
+// this number too (framing.ts).
+export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;
-// The capability bits this build knows, one 32-bit word per entry, word 0
-// first. Revision 1 defines no required bits; a stream that sets a required bit
-// the client lacks is refused, and an optional bit only gates svc_icaro_ext
-// ids, so an unknown one is ignored.
-export const ICAP_REQUIRED_KNOWN: readonly number[] = Object.freeze([]);
-// Optional word 0, bit 0: entity scale (QuakeSpasm's U_SCALE and B_SCALE)
-// in ICARO_EXT_ENTSCALE and ICARO_EXT_STATICSCALE messages. The server sets
-// it only for a progs that declares the "scale" field.
-export const ICAP_OPT_ENTSCALE = 1 << 0;
-// Optional word 0, bit 1: think intervals other than 0.1 s (Fitz's
-// U_LERPFINISH) in ICARO_EXT_LERPFINISH messages. The server always sets it.
-export const ICAP_OPT_LERPFINISH = 1 << 1;
-// Optional word 0, bit 2: entities' particle effects (QuakeSpasm-Spiked's
-// UF_TRAILEFFECT) in ICARO_EXT_ENTEFFECTS and ICARO_EXT_STATICEFFECTS
-// messages. The server always sets it.
-export const ICAP_OPT_ENTEFFECTS = 1 << 2;
-// Optional word 0, bit 3: how long each moving pusher (lift, door, train)
-// moves before its think, in ICARO_EXT_PUSHSTOP messages. The server always
-// sets it; without it the client can't tell a pusher that has stopped.
-export const ICAP_OPT_PUSHSTOP = 1 << 3;
-export const ICAP_OPTIONAL_KNOWN = Object.freeze([
-  ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS |
-  ICAP_OPT_PUSHSTOP,
-]);
-
 // Ironwail protocol.h: FitzQuake's and RMQ's protocols. The client reads
 // them for demos (parse/message.ts); the server never writes them.
 export const PROTOCOL_FITZQUAKE = 666; //johnfitz -- added new protocol for fitzquake 0.85
@@ -206,10 +186,13 @@ export const B_LARGEMODEL = 1 << 0; // modelindex is short instead of byte
 export const B_LARGEFRAME = 1 << 1; // frame is short instead of byte
 export const B_ALPHA = 1 << 2; // 1 byte, uses ENTALPHA_ENCODE, not sent if ENTALPHA_DEFAULT
 export const B_SCALE = 1 << 3; // 1 byte, ENTSCALE_* (PROTOCOL_RMQ)
+// Icaro's own: [short] a static entity's emit effect (the number
+// svcdp_precache names), after the scale. 15, 666 and 999 never set it.
+export const B_EMITEFFECT = 1 << 4;
 /**
- * The B_* byte of every svc_spawnbaseline2 and svc_spawnstatic2 Icaro's server
- * sends: a short model index, a short frame and an alpha byte. A static's
- * scale goes in ICARO_EXT_STATICSCALE instead of B_SCALE.
+ * The B_* bits of every svc_spawnbaseline2 and svc_spawnstatic2 Icaro's server
+ * sends: a short model index, a short frame and an alpha byte. A static
+ * entity adds B_SCALE and B_EMITEFFECT when it has them (pfMakestatic).
  */
 export const ICARO_BASELINE_BITS = B_LARGEMODEL | B_LARGEFRAME | B_ALPHA;
 
@@ -415,8 +398,8 @@ export const QCREQUEST_UINT32 = 9;
 // Icaro's engine layer (docs/design/protocol-design.md, "Two layers"): svcs and
 // clcs 96 to 127 are Icaro's own, the same for every game profile. 0 to 95
 // belong to the game, since QuakeC writes them by hand. 96 to 126 carry no
-// length, so the client must know each one a revision or a required
-// capability sends; 127 is the length-prefixed escape.
+// length, so the client must know each one a revision sends; 127 is the
+// length-prefixed escape.
 
 // QuakeWorld-style player info (svc_playerinfo)
 // Used for client-side prediction of other players. Revision 0 used 42,
@@ -446,11 +429,26 @@ export const PF_TELEPORT = 1 << 13;
 // Not in QW: [byte] the player's alpha (ENTALPHA_ENCODE), not sent if
 // ENTALPHA_DEFAULT. Ironwail sends player entities with U_ALPHA.
 export const PF_ALPHA = 1 << 14;
+// Not in QW: a byte of PF_* bits 16 to 23 follows the flags short. The fields
+// it names are written after PF_ALPHA's, and the byte is sent only when one of
+// them is set. Bits 21 to 23 are reserved.
+export const PF_EXTEND = 1 << 15;
 // Not in QW: the server doesn't move this player by pmove, or not as the
 // client can (SV_PlayerPhysics, .customphysics, a pause, a hull or movetype
 // it doesn't predict), so the client takes the server's position and does
 // not extrapolate it (every player's entry)
-export const PF_NOPREDICT = 1 << 15;
+export const PF_NOPREDICT = 1 << 16;
+// [byte] the player's scale (ENTSCALE_ENCODE), not sent if ENTSCALE_DEFAULT
+export const PF_SCALE = 1 << 17;
+// [short] the moment of the player's next think, as PE_LERPFINISH's
+export const PF_LERPFINISH = 1 << 18;
+// [short] .traileffectnum, then (PF_EMITEFFECT) [short] .emiteffectnum: the
+// numbers svcdp_precache names
+export const PF_TRAILEFFECT = 1 << 19;
+export const PF_EMITEFFECT = 1 << 20;
+/** The bits of PF_EXTEND's byte this revision defines (bit 15 is PF_EXTEND) */
+export const PF_EXTEND_KNOWN = PF_NOPREDICT | PF_SCALE | PF_LERPFINISH |
+  PF_TRAILEFFECT | PF_EMITEFFECT;
 
 // command move bits (for delta compression of Usercmd)
 export const CM_ANGLE1 = 1 << 0;
@@ -496,41 +494,15 @@ export const svc_icaro_teleport = 104;
  */
 export const TELEPORT_RING = 64;
 
-// [short id] [short length] [length bytes]: an optional extension. id and
+// [short id] [short length] [length bytes]: an extension. id and
 // length are unsigned. Ids 0x0000 to 0x7fff are the engine's, 0x8000 to
-// 0xffff the game profile's. A reader that doesn't know the id, or whose
-// optional capability isn't set, skips length bytes; one that knows it skips
+// 0xffff the game profile's. A reader that doesn't know the id skips
+// length bytes; one that knows it skips
 // whatever its handler left of length, so an extension can grow at its end.
 export const svc_icaro_ext = 127;
 export const ICARO_EXT_HEADER_BYTES = 1 + 2 + 2;
 
 // svc_icaro_ext ids (docs/design/protocol-design.md, "The escape message").
-// ICARO_EXT_ENTSCALE, with ICAP_OPT_ENTSCALE: [short entnum] [byte scale]
-// pairs, ENTSCALE_* bytes, for every entity and player whose scale isn't
-// ENTSCALE_DEFAULT. It is the whole state, not a delta: the server writes it
-// in each datagram before svc_packetentities, and an entity it doesn't list,
-// or a datagram without it, has the default scale. Not in the packet entity
-// deltas, whose PE_* bits have no room without a new revision.
-export const ICARO_EXT_ENTSCALE = 0x0001;
-// ICARO_EXT_STATICSCALE, with ICAP_OPT_ENTSCALE: [byte scale] for the
-// static entity just before it, sent only when not ENTSCALE_DEFAULT
-export const ICARO_EXT_STATICSCALE = 0x0002;
-// ICARO_EXT_LERPFINISH, with ICAP_OPT_LERPFINISH: [short entnum] [byte time]
-// pairs, time being nextthink - sv.time in 1/255 s as U_LERPFINISH's byte
-// (QuakeSpasm sv_main.c), for every entity and player sent whose think
-// interval isn't 0.1 s. The whole state, like ICARO_EXT_ENTSCALE: written
-// before svc_packetentities, and an entity it doesn't list, or a datagram
-// without it, has the 0.1 s the client assumes. The byte is never 0.
-export const ICARO_EXT_LERPFINISH = 0x0003;
-// ICARO_EXT_ENTEFFECTS, with ICAP_OPT_ENTEFFECTS: [short entnum] [short
-// trail] [short emit] for every entity and player sent with a .traileffectnum
-// or .emiteffectnum, the numbers svcdp_precache names. The whole state, like
-// ICARO_EXT_ENTSCALE: written before svc_packetentities.
-export const ICARO_EXT_ENTEFFECTS = 0x0004;
-// ICARO_EXT_STATICEFFECTS, with ICAP_OPT_ENTEFFECTS: [short emit] for the
-// static entity just before it (it never moves, so it has no trail), sent only
-// when it has one
-export const ICARO_EXT_STATICEFFECTS = 0x0005;
 // ICARO_EXT_CSDOWNLOAD (clc_icaro_ext, revision 12): [long hash] [long size],
 // the csprogs.dat identity the hello gave. It asks for that file and no other:
 // the server sends it only when both match the program it spawned with.
@@ -545,20 +517,6 @@ export const CSPROGS_REFUSED = 0xffffffff;
 // UDP packet to the server it is connected to; here it rides the game
 // connection, and the server hands it to SV_ParseConnectionlessPacket.
 export const ICARO_EXT_PACKET = 0x0007;
-// ICARO_EXT_PUSHSTOP, with ICAP_OPT_PUSHSTOP: [short entnum] [short msec]
-// pairs, one for every MOVETYPE_PUSH entity sent that has a velocity and
-// nextthink > ltime: msec is nextthink - ltime, the time SV_Physics_Pusher
-// moves it before its think, at least 1 and at most 32767. PUSHSTOP_UNCAPPED
-// (32767) is a pusher that kept moving through its last think (a func_bob):
-// its think needn't stop it. The whole state, like ICARO_EXT_ENTSCALE:
-// written before svc_packetentities. A brush entity a datagram has listed
-// since the hello and doesn't list now, or lists in none since, doesn't
-// move; one never listed (a brush moved by setorigin, or a NOCLIP or FLY
-// one) isn't told about. Client prediction carries a lift or door no
-// further than this.
-export const ICARO_EXT_PUSHSTOP = 0x0008;
-/** ICARO_EXT_PUSHSTOP's msec for a pusher its think doesn't stop */
-export const PUSHSTOP_UNCAPPED = 0x7fff;
 /** The longest packet: a QC temp string, with its NUL, is 1024 (PR 25) */
 export const ICARO_PACKET_MAX = 1023;
 /** The packets a client may send a second, and how many at once (PR 25) */
@@ -607,6 +565,74 @@ export const PE_ALPHA = 1 << 13;
 // with PE_FRAME, which carries the low byte.
 export const PE_FRAME2 = 1 << 14;
 
+// PE_EXTEND2: a third byte of bits, 16 to 23, follows the second, which is
+// read when PE_MOREBITS is set; the server sets both whenever it sends the
+// third. The fields come after PE_FRAME2's, in this order. The server sends a
+// field only when it differs from the state the delta starts from (the
+// client's last acknowledged snapshot, or the baseline), so one that doesn't
+// change costs nothing. Bits 21 to 23 are reserved: a client that meets one
+// ends the connection instead of misreading the entry.
+export const PE_EXTEND2 = 1 << 15;
+// [byte] the entity's scale (ENTSCALE_ENCODE, QuakeSpasm's U_SCALE)
+export const PE_SCALE = 1 << 16;
+// [short] the moment of the entity's next think, when it isn't 0.1 s from the
+// last (QuakeSpasm's U_LERPFINISH), as a moment (momentToWire). 0 for none
+export const PE_LERPFINISH = 1 << 17;
+// [short] .traileffectnum (Quakespasm-Spiked's UF_TRAILEFFECT), the number
+// svcdp_precache names
+export const PE_TRAILEFFECT = 1 << 18;
+// [short] .emiteffectnum (Quakespasm-Spiked's UF_EMITEFFECT)
+export const PE_EMITEFFECT = 1 << 19;
+// [short] the pusher's stop: PUSHSTOP_NONE, PUSHSTOP_STILL, PUSHSTOP_UNCAPPED
+// or the moment it stops moving at (momentToWire), see below
+export const PE_PUSHSTOP = 1 << 20;
+/** The bits of the third byte this revision defines */
+export const PE_EXTEND2_KNOWN = PE_SCALE | PE_LERPFINISH | PE_TRAILEFFECT |
+  PE_EMITEFFECT | PE_PUSHSTOP;
+
+// PE_PUSHSTOP's values. It tells prediction where a lift or a door stops. The
+// server sends it for MOVETYPE_PUSH entities (svPushStopWire, entity_send.ts)
+// and the client reads it as clPusherStopTime.
+/** An entity that isn't a pusher the server has seen move: extrapolate it */
+export const PUSHSTOP_NONE = 0;
+/** A pusher that isn't moving now (it was, or it is waiting): still */
+export const PUSHSTOP_STILL = 1;
+/**
+ * A pusher whose last think left it moving, as it was moving before (a
+ * rerelease func_bob, a train that turns at a corner without a wait), or one
+ * that stops more than PUSHSTOP_HORIZON_MS from now: its think needn't stop it
+ */
+export const PUSHSTOP_UNCAPPED = 2;
+/** Any other value is the moment the pusher stops moving at, momentToWire */
+export const PUSHSTOP_HORIZON_MS = 32767;
+
+// A moment in server time, such as the time of an entity's next think, goes in
+// a short as its milliseconds modulo 65536 (a wire value of 0 and, for
+// PE_PUSHSTOP, 1 and 2 mean something else, so a moment that would land on
+// one of them is moved up to 3: 3 ms at most). The value is the same in every snapshot for as long as the moment is,
+// whatever the server time is, so it is sent once and not again. The reader
+// puts it in the window of 65.5 s round the server time of the message it is
+// read in (momentFromWire), which holds every think (a second at most) and
+// every stop (PUSHSTOP_HORIZON_MS) with room to spare. A millisecond is
+// finer than the 1/255 s of U_LERPFINISH's byte, and the client's times come
+// out within a millisecond of what it computed before.
+/** momentToWire's mask */
+export const MOMENT_MASK = 0xffff;
+
+/** A server time in seconds as a moment's wire value, 3 to 65535 */
+export function momentToWire(seconds: number): number {
+  const wire = Math.round(seconds * 1000) & MOMENT_MASK;
+  return wire < 3 ? 3 : wire;
+}
+
+/** The server time in seconds a wire value names, nearest to `now` (seconds) */
+export function momentFromWire(wire: number, now: number): number {
+  const base = Math.round(now * 1000);
+  let ahead = (wire - base) & MOMENT_MASK;
+  if (ahead >= 0x8000) ahead -= 0x10000;
+  return (base + ahead) / 1000;
+}
+
 // PS_* bits: the byte that follows PE_SOLID (EntityState.solid)
 export const PS_BSP = 1 << 0; // collide with the entity's brush model hull
 export const PS_BOX = 1 << 1; // collide with the box that follows
@@ -630,7 +656,7 @@ export const CL_INTERP_RATIO_MAX = 4;
 
 // The bytes PacketEntities takes for each entity, and what a ring holds until
 // its first one: most rings are a client slot's that never connects
-const PE_ENTITY_BYTES = 75;
+const PE_ENTITY_BYTES = 83;
 const PE_NO_FLOATS = new Float32Array(0);
 const PE_NO_INTS = new Int32Array(0);
 const PE_NO_SHORTS = new Uint16Array(0);
@@ -665,6 +691,10 @@ export class PacketEntities {
   effects: Int32Array = PE_NO_INTS;
   number: Uint16Array = PE_NO_SHORTS;
   flags: Uint16Array = PE_NO_SHORTS;
+  lerpFinish: Uint16Array = PE_NO_SHORTS;
+  trailEffect: Uint16Array = PE_NO_SHORTS;
+  emitEffect: Uint16Array = PE_NO_SHORTS;
+  pushStop: Uint16Array = PE_NO_SHORTS;
   solid: Uint8Array = PE_NO_BYTES;
   alpha: Uint8Array = PE_NO_BYTES;
   scale: Uint8Array = PE_NO_BYTES;
@@ -710,6 +740,10 @@ export class PacketEntities {
     at += effects.byteLength;
     this.number = shorts(this.number);
     this.flags = shorts(this.flags);
+    this.lerpFinish = shorts(this.lerpFinish);
+    this.trailEffect = shorts(this.trailEffect);
+    this.emitEffect = shorts(this.emitEffect);
+    this.pushStop = shorts(this.pushStop);
     this.solid = bytes(this.solid);
     this.alpha = bytes(this.alpha);
     this.scale = bytes(this.scale);
@@ -742,6 +776,10 @@ export class PacketEntities {
     this.maxs[at + 2] = state.maxs[2];
     this.alpha[i] = state.alpha;
     this.scale[i] = state.scale;
+    this.lerpFinish[i] = state.lerpFinish;
+    this.trailEffect[i] = state.trailEffect;
+    this.emitEffect[i] = state.emitEffect;
+    this.pushStop[i] = state.pushStop;
   }
 
   /** Copies entity `i` into `out`, and returns it */
@@ -769,6 +807,10 @@ export class PacketEntities {
     out.maxs[2] = this.maxs[at + 2];
     out.alpha = this.alpha[i];
     out.scale = this.scale[i];
+    out.lerpFinish = this.lerpFinish[i];
+    out.trailEffect = this.trailEffect[i];
+    out.emitEffect = this.emitEffect[i];
+    out.pushStop = this.pushStop[i];
     return out;
   }
 
@@ -793,6 +835,10 @@ export class PacketEntities {
     this.solid[i] = from.solid[j];
     this.alpha[i] = from.alpha[j];
     this.scale[i] = from.scale[j];
+    this.lerpFinish[i] = from.lerpFinish[j];
+    this.trailEffect[i] = from.trailEffect[j];
+    this.emitEffect[i] = from.emitEffect[j];
+    this.pushStop[i] = from.pushStop[j];
   }
 }
 

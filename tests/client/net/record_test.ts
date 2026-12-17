@@ -26,7 +26,6 @@ const { SIGNONS } = await import("../../../src/host/client_port.ts");
 const { clResetPrediction } = await import(
   "../../../src/client/predict/prediction.ts"
 );
-const { clIcaro } = await import("../../../src/client/net/parse/state.ts");
 const rec = await import("../../../src/client/net/record.ts");
 const { gameClientState } = await import("../../../src/host/game_client.ts");
 const { msgReadByte, msgReadCoord, msgReadShort } = await import(
@@ -76,11 +75,13 @@ const {
   CM_ANGLE1,
   CM_ANGLE2,
   PS_NOLERP,
-  ICAP_OPT_ENTSCALE,
-  ICAP_OPT_LERPFINISH,
-  ICARO_EXT_ENTSCALE,
-  ICARO_EXT_STATICSCALE,
-  ICARO_EXT_LERPFINISH,
+  PE_EXTEND2,
+  PF_EXTEND,
+  PF_LERPFINISH,
+  PF_SCALE,
+  PE_LERPFINISH,
+  PE_SCALE,
+  momentToWire,
   SU_ARMOR,
   SU_EXTEND1,
   SU_EXTEND2,
@@ -541,7 +542,13 @@ function snapshot(time, players, entities, before = () => {}) {
   for (const p of players) {
     w.byte(protocol.svc_playerinfo);
     w.byte(p.slot);
-    w.short(PF_COMMAND | PF_MODEL | PF_SKINNUM | PF_EFFECTS | PF_ALPHA);
+    const ext = (p.scale !== undefined ? PF_SCALE : 0) |
+      (p.lerp !== undefined ? PF_LERPFINISH : 0);
+    w.short(
+      PF_COMMAND | PF_MODEL | PF_SKINNUM | PF_EFFECTS | PF_ALPHA |
+        (ext !== 0 ? PF_EXTEND : 0),
+    );
+    if (ext !== 0) w.byte(ext >> 16);
     for (const c of p.origin) w.coord(c);
     w.short(p.frame);
     w.byte(CM_ANGLE1 | CM_ANGLE2);
@@ -551,6 +558,8 @@ function snapshot(time, players, entities, before = () => {}) {
     w.byte(p.skin);
     w.byte(p.effects);
     w.byte(p.alpha);
+    if (p.scale !== undefined) w.byte(p.scale);
+    if (p.lerp !== undefined) w.short(momentToWire(p.lerp));
   }
   w.byte(protocol.svc_packetentities);
   for (const e of entities) {
@@ -589,7 +598,6 @@ function withRecording(fn, pre = null) {
     player: cl.playerentity,
     view: cl.viewentity,
     angles: new Float32Array(cl.viewangles),
-    optional: clIcaro.optional.slice(),
   };
   let finished = null;
   clResetPrediction();
@@ -599,8 +607,6 @@ function withRecording(fn, pre = null) {
     cl.playerentity = 1;
     cl.viewentity = 1;
     cl.viewangles.set([30, 90, 0]);
-    clIcaro.optional.length = 0;
-    clIcaro.optional.push(ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH);
     sequence = 0;
     if (pre !== null) pre();
     rec.recBegin("t.dem", -1, pre !== null);
@@ -613,8 +619,6 @@ function withRecording(fn, pre = null) {
     cl.playerentity = saved.player;
     cl.viewentity = saved.view;
     cl.viewangles.set(saved.angles);
-    clIcaro.optional.length = 0;
-    clIcaro.optional.push(...saved.optional);
     clResetPrediction();
   }
   return finished;
@@ -646,19 +650,6 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
       angles: [0, 0, 0],
       alpha: 0,
     });
-    const scale = (w) => {
-      // ICARO_EXT_ENTSCALE and ICARO_EXT_LERPFINISH come before the entities
-      w.byte(protocol.svc_icaro_ext);
-      w.short(ICARO_EXT_ENTSCALE);
-      w.short(3);
-      w.short(5);
-      w.byte(32);
-      w.byte(protocol.svc_icaro_ext);
-      w.short(ICARO_EXT_LERPFINISH);
-      w.short(3);
-      w.short(5);
-      w.byte(128);
-    };
     snapshot(1, [
       {
         slot: 0,
@@ -679,6 +670,8 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
         skin: 2,
         effects: 4,
         alpha: 128,
+        scale: 48, // PF_SCALE
+        lerp: 1 + 100 / 255, // PF_LERPFINISH
       },
     ], [
       {
@@ -692,8 +685,9 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
           );
           w.byte(
             (PE_MODEL | PE_COLORMAP | PE_SKIN | PE_EFFECTS | PE_SOLID |
-              PE_ALPHA | PE_FRAME2) >> 8,
+              PE_ALPHA | PE_FRAME2 | PE_EXTEND2) >> 8,
           );
+          w.byte((PE_SCALE | PE_LERPFINISH) >> 16);
           w.short(300); // a model past a byte: U_MODEL2
           w.byte(0x2c); // frame 0x12c, with PE_FRAME2's 1 after
           w.byte(2); // a colormap, a player's number
@@ -704,6 +698,8 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
           w.byte(PS_NOLERP);
           w.byte(77);
           w.byte(1);
+          w.byte(32); // scale 2
+          w.short(momentToWire(1 + 128 / 255)); // 128/255 s after the datagram
         },
       },
       {
@@ -713,7 +709,7 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
           w.byte(0);
         },
       },
-    ], scale);
+    ]);
     // no model: not an entity to show; the same time: not written again
     snapshot(1, [], [], () => {});
     snapshot(2, [], [{
@@ -786,6 +782,9 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
   assertEqual(norm(p2.angles[1]), fromAngle16(270), "yaw from the command");
   assertEqual(p2.skin, 2, "player skin");
   assertEqual(p2.alpha, 128, "player alpha");
+  assertEqual(p2.scale, 48, "player scale, from PF_SCALE");
+  assertEqual(p2.lerpfinish, 100, "player lerp finish, from PF_LERPFINISH");
+  assertEqual(p1.scale, 16, "a player without PF_SCALE has the default");
 });
 
 Deno.test("svc_clientdata is FitzQuake's layout of what was parsed", () => {
@@ -1084,25 +1083,26 @@ Deno.test("sounds, local sounds and static entities past what the engines hold a
   );
 });
 
-Deno.test("a static entity carries the scale ICARO_EXT_STATICSCALE gave it", () => {
+Deno.test("a static entity carries the scale B_SCALE gave it", () => {
   const demo = withRecording(() => {
     const send = (scale) => {
       const w = writer();
-      w.byte(protocol.svc_spawnstatic);
-      w.byte(3);
-      w.byte(0);
+      // svc_spawnstatic2 as Icaro's server writes it: B_LARGEMODEL, B_LARGEFRAME
+      // and B_ALPHA, and B_SCALE (1 << 3) for a scale
+      w.byte(protocol.svc_spawnstatic2);
+      w.byte(
+        protocol.ICARO_BASELINE_BITS | (scale !== 0 ? protocol.B_SCALE : 0),
+      );
+      w.short(3);
+      w.short(0);
       w.byte(0);
       w.byte(0);
       for (let i = 0; i < 3; i++) {
         w.coord(i);
         w.byte(0);
       }
-      if (scale !== 0) {
-        w.byte(protocol.svc_icaro_ext);
-        w.short(ICARO_EXT_STATICSCALE);
-        w.short(1);
-        w.byte(scale);
-      }
+      w.byte(0); // alpha
+      if (scale !== 0) w.byte(scale);
       parse(w.b);
     };
     send(40);
@@ -1555,7 +1555,23 @@ Deno.test("a recording played back in Icaro matches the live client, across a le
     sendStat(14, 55);
     sendStat(40, 7);
     snapshot(1, [player0(), player1()], [
-      { num: 5, write: ent5 },
+      {
+        num: 5,
+        write: (w) => {
+          w.byte(PE_FRAME | PE_ORIGIN1 | PE_MOREBITS);
+          w.byte(
+            (PE_MODEL | PE_SKIN | PE_EFFECTS | PE_ALPHA | PE_EXTEND2) >> 8,
+          );
+          w.byte(PE_SCALE >> 16);
+          w.short(300);
+          w.byte(3);
+          w.byte(1);
+          w.byte(0x24);
+          w.coord(12.5);
+          w.byte(77);
+          w.byte(32); // scale 2
+        },
+      },
       {
         num: 300,
         write: (w) => {
@@ -1563,13 +1579,7 @@ Deno.test("a recording played back in Icaro matches the live client, across a le
           w.byte(0);
         },
       },
-    ], (w) => {
-      w.byte(protocol.svc_icaro_ext);
-      w.short(ICARO_EXT_ENTSCALE);
-      w.short(3);
-      w.short(5);
-      w.byte(32);
-    });
+    ]);
     sendTe(3);
     sendTe(5, 6);
     sendTe(12, 3, 1);

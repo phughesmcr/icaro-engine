@@ -17,7 +17,8 @@ Icaro citations are `file:line` on `dev` at `bbcb183` (2026-11-26).
 ## Already decided
 
 - Keep `PROTOCOL_ICARO` (1015, `src/net/protocol/protocol_defs.ts:48`) as the base.
-- Add a capability word to the server hello.
+- One number says what a stream carries: the revision. A client and a server meet at
+  one revision, so the hello has no capability lists.
 - Move Icaro's private svcs into a reserved range.
 - The client dispatches per protocol, with readers for NetQuake 15, FitzQuake
   666 and RMQ 999 for other engines' demos. Servers never send 666 or 999.
@@ -33,25 +34,22 @@ as Hexen II and custom Icaro games.
     QuakeC writes them as raw bytes. Each game profile (Quake, later Hexen II)
     has its own table here, and a table may override a shared number.
   - **Engine layer, 96 to 127.** These are Icaro's own messages, the same for
-    every game. 127 is a length-prefixed escape for optional extensions.
+    every game. 127 is a length-prefixed escape for extensions a client may skip.
   - **128 to 255** keep the NetQuake fast-update meaning in the 15, 666 and 999
     readers. Icaro's server never sends them.
 - The hello is `svc_serverinfo` with `1015`, then a `0` byte where 1015 used to
-  put `maxclients`. Then come a revision number, a game profile id, and two
-  capability sets: required and optional. An old client reads the 0 as
-  `maxclients` and stops with "Bad maxclients (0)". A new client can tell a
-  legacy 1015 stream from a versioned one by the same byte.
-- The capabilities are the server's statement about its stream. The client
-  doesn't reply. Signon buffers are shared by all clients and recorded in demos,
-  so features that shape them can't differ per client, and a server's stream
-  replays what the server declared. A client reply is left as an open question.
-- Required capabilities may change layouts. A client that lacks one refuses to
-  connect and names it. Optional capabilities only add escape messages, which a
-  client skips by length.
-- Entities, players and baselines get extension room. `PE_*` bit 15 and `PF_*`
-  bit 15 become extend bits. Baselines move to a delta-from-null encoding, as
-  FTE's `svcfte_spawnbaseline2` does, so new entity fields get baselines for
-  free.
+  put `maxclients`. Then come a revision number, a game profile id and the
+  server's `csprogs.dat` identity. An old client reads the 0 as `maxclients`
+  and stops with "Bad maxclients (0)". A new client can tell a legacy 1015
+  stream from a versioned one by the same byte.
+- Features are not negotiated. A client plays one revision, and the revision
+  fixes every layout, so signon buffers, which are shared by all clients and
+  replayed from a server's stream, are the same for every client.
+- Entities, players and statics carry their extension fields in the messages
+  that already describe them: `PE_EXTEND2` and `PF_EXTEND` are the extend bits,
+  and a field costs nothing while it keeps its value. Baselines may later move
+  to a delta-from-null encoding, as FTE's `svcfte_spawnbaseline2` does, so new
+  entity fields get baselines for free.
 - The client parser becomes a table per (protocol, revision, game profile). 15,
   666 and 999 are tables for other engines' demos. 1015 has one table: the
   client reads only the server's revision.
@@ -75,9 +73,9 @@ as Hexen II and custom Icaro games.
   - The engine writes some game-layer messages itself: `svc_serverinfo`,
     `svc_clientdata`, `svc_sound`, `svc_temp_entity` relays. Their layout is
     part of the profile and the revision.
-- **Engine layer.** Opcodes 96 to 126 are defined by a revision or by a required
-  capability. A client must know every one it can receive, so they carry no
-  length. 127 is the escape for everything optional.
+- **Engine layer.** Opcodes 96 to 126 are defined by a revision. A client must
+  know every one it can receive, so they carry no length. 127 is the escape,
+  which a client can skip by its length.
 - **128 to 255.** Under 1015 these stay unassigned. The 15, 666 and 999 readers
   keep the fast-update meaning. Reclaiming them is an open question.
 
@@ -117,12 +115,8 @@ directions.
 byte    11            svc_serverinfo
 long    1015          PROTOCOL_ICARO
 byte    0             hello marker (legacy 1015 sent maxclients >= 1 here)
-short   revision      Icaro wire revision, 1 for the first versioned hello
+short   revision      `ICARO_REVISION`, the same number as the transport handshake carries
 string  game          game profile id: "quake"; later "hexen2"
-byte    nreq          number of required capability words
-long    req[nreq]     required capabilities in use, word 0 first
-byte    nopt          number of optional capability words
-long    opt[nopt]     optional capabilities in use
 long    csprogs_hash  the server's csprogs.dat, Com_BlockChecksum (MD4 folded to 32 bits), 0 for none
 long    csprogs_size  its size in bytes, 0 for none
 byte    maxclients    from here on, the body as in 1015 today
@@ -135,7 +129,7 @@ string  sounds[]...   then a 0 byte
 - **Old clients.** They read the 0 as `maxclients` and stop with "Bad maxclients
   (0) from server" (`src/client/net/parse/message.ts`). That is a clean
   failure, not a misparse. Over the network they never get that far, because
-  `NET_HANDSHAKE_VERSION` is bumped in the same change (see Transports).
+  the transport handshake carries the revision too (see Transports).
 - **Legacy demos.** The client refuses a stream with no
   hello, or of another revision. Icaro no longer records 1015 demos (recordings
   are protocol 999, see [demo-recording](demo-recording.md)), and `playdemo` of
@@ -143,20 +137,15 @@ string  sounds[]...   then a 0 byte
 - **Game id.** The id names the message set, not the game directory. `rogue`,
   `hipnotic`, `mg1` and the other mods all use `"quake"`. A profile id is never
   reused for a different set.
-- **Capabilities describe the stream.** The words say which features this stream
-  uses. They don't list everything the server could do.
+- **The revision is the whole contract.** The hello lists no features, and the
+  client doesn't reply. A client that reads another revision refuses with a
+  message that says which side is older.
 
-### Capabilities
+### Revisions
 
-- **Required.** A required capability may change the layout of an existing
-  message, add entity, player or clientdata bits, or enable an engine opcode in
-  96 to 126. If any required bit is unknown to the client, it refuses with a
-  message that names the bits, for example "Server uses Icaro features this
-  client lacks (required 0:0x00000004). Update the client."
-- **Optional.** An optional capability may only add `svc_icaro_ext` messages. A
-  client that doesn't know the bit skips them by length.
-- **Two bit spaces.** Required and optional capabilities are numbered
-  separately. A capability is one or the other, for good.
+What each revision changed. A change to a layout, an opcode, an entity, player
+or clientdata bit or an escape id is a new revision, whatever its size.
+
 - **Revision 2 has revision 1's layout.** Its `svc_playerinfo` usercmd also
   carries the jump button (`CM_BUTTONS`, bit 2), set while a held button can
   still act (not yet used on the ground, or swimming).
@@ -215,7 +204,7 @@ string  sounds[]...   then a 0 byte
   in id's C, whose moves go the old way for a round trip; MVDSV's
   `HIGHLAGTELEPORT` turns their forward and side moves instead.
 - **Revision 10 adds the client program's identity.** The two longs after the
-  capability words are the hash and size of the `csprogs.dat` the server found
+  game profile are the hash and size of the `csprogs.dat` the server found
   in its search path when the map spawned, or zeroes. The client hashes the
   program it loads and runs it as the full CSQC only when both match (a
   15, 666 or 999 demo, which has no hello, runs it full as QuakeSpasm-Spiked
@@ -265,28 +254,24 @@ string  sounds[]...   then a 0 byte
   `svc_bf` (40), `svc_fog` (41) and Nehahra's `svcdp_showpic` and
   `svcdp_hidepic` (35, 36; read and not drawn), for QuakeC that writes them
   with `WriteByte`. The server sends none of them itself.
+- **Revision 16 puts scale, think moment, effects and pusher stop in the entity
+  messages, and the revision in the transport handshake.** The capability words
+  are gone from the hello, and so are the escape ids `0x0001` to `0x0005` and
+  `0x0008`, which listed these values once per snapshot, whole, for every entity.
+  They are now fields of the packet entity delta (a third flag byte, `PE_EXTEND2`
+  and on), of `svc_playerinfo` (`PF_EXTEND`, which moves `PF_NOPREDICT` to bit
+  16) and of `svc_spawnstatic2` (`B_SCALE`, `B_EMITEFFECT`); see "Entity, player
+  and baseline extension room". The transport handshake's version byte is
+  `ICARO_REVISION`, so a client of another revision is refused before any game
+  data, on WebSocket and WebRTC alike (see Transports).
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
-  the SU and SND extension bits, and entity alpha. These are not capabilities.
-  The server has no path without them, so a bit for them could only ever be set.
-  This design keeps bits for features the server can turn off.
+  the SU and SND extension bits, and entity alpha.
 - **No per-client tailoring.** The hello itself goes to each client's own
   message buffer (`src/server/sv_main.ts`), but the signon buffers
   that follow it are built once per map and shared by every client
-  (`src/server/sv_main.ts`, sent at `:810-829`). A capability
-  that changes how signon messages are laid out therefore has to be the same for
-  every client, so the stream's capabilities are per server, not per client.
-
-Allocations (the required bits are proposed, not built):
-
-| Space    | Bit | Name                  | Meaning                                          |
-| -------- | --- | --------------------- | ------------------------------------------------ |
-| required | 0   | `ICAP_ENTITY_EXTRAS`  | `PE_EXTEND2` / `PF_EXTEND` byte: scale, colormod |
-| required | 1   | `ICAP_GAME_FIELDS`    | Profile-defined entity and player bits in use    |
-| optional | 0   | `ICAP_OPT_ENTSCALE`   | Entity scale in escapes `0x0001` and `0x0002`    |
-| optional | 1   | `ICAP_OPT_LERPFINISH` | Think intervals in escape `0x0003`               |
-| optional | 2   | `ICAP_OPT_ENTEFFECTS` | Particle effects in escapes `0x0004`, `0x0005`   |
-| optional | 3   | `ICAP_OPT_PUSHSTOP`   | Pushers' time to their stop in escape `0x0008`   |
+  (`src/server/sv_main.ts`, sent at `:810-829`). What a signon message carries
+  therefore can't depend on the client.
 
 ### The escape message
 
@@ -300,8 +285,7 @@ byte    payload[length]
 - Ids from `0x0000` to `0x7fff` are engine extensions, allocated in this
   document. Ids from `0x8000` to `0xffff` belong to the game profile named in
   the hello.
-- A client that doesn't know the id, or whose optional capability isn't set,
-  skips `length` bytes. A known id whose payload is shorter than `length` skips
+- A client that doesn't know the id skips `length` bytes. A known id whose payload is shorter than `length` skips
   the rest, so an extension can grow at its end without a new id.
 - Escape messages may go in signon buffers. A client that doesn't know them
   skips them, so the shared buffers stay valid for every client.
@@ -311,77 +295,85 @@ byte    payload[length]
 
 Allocated engine escape ids:
 
-| Id       | Name                    | Capability            | Payload                                                        |
-| -------- | ----------------------- | --------------------- | -------------------------------------------------------------- |
-| `0x0001` | `ICARO_EXT_ENTSCALE`    | `ICAP_OPT_ENTSCALE`   | `[short entnum][byte scale]` pairs, before the packet entities |
-| `0x0002` | `ICARO_EXT_STATICSCALE` | `ICAP_OPT_ENTSCALE`   | `[byte scale]` for the static entity just before it            |
-| `0x0003` | `ICARO_EXT_LERPFINISH`  | `ICAP_OPT_LERPFINISH` | `[short entnum][byte time]` pairs, before the packet entities  |
-| `0x0004` | `ICARO_EXT_ENTEFFECTS`  | `ICAP_OPT_ENTEFFECTS` | `[short entnum][short trail][short emit]`, before the packet entities |
-| `0x0005` | `ICARO_EXT_STATICEFFECTS` | `ICAP_OPT_ENTEFFECTS` | `[short emit]` for the static entity just before it          |
-| `0x0006` | `ICARO_EXT_CSDOWNLOAD`  | (revision 12)         | client to server: `[long hash][long size]`, the hello's csprogs identity |
-| `0x0006` | `ICARO_EXT_CSPROGS`     | (revision 12)         | server to client: `[long offset]` and the file's bytes from there, 4096 at most; offset `0xffffffff` and no bytes refuses |
-| `0x0007` | `ICARO_EXT_PACKET`      | (revision 13)         | client to server: the bytes of a `sendpacket`, 1023 at most |
-| `0x0008` | `ICARO_EXT_PUSHSTOP`    | `ICAP_OPT_PUSHSTOP`   | `[short entnum][short msec]` pairs, 4 bytes each, before the packet entities |
+| Id       | Name                    | Payload                                                        |
+| -------- | ----------------------- | -------------------------------------------------------------- |
+| `0x0006` | `ICARO_EXT_CSDOWNLOAD`  | client to server: `[long hash][long size]`, the hello's csprogs identity |
+| `0x0006` | `ICARO_EXT_CSPROGS`     | server to client: `[long offset]` and the file's bytes from there, 4096 at most; offset `0xffffffff` and no bytes refuses |
+| `0x0007` | `ICARO_EXT_PACKET`      | client to server: the bytes of a `sendpacket`, 1023 at most |
 
-`ICAP_OPT_ENTSCALE` carries QuakeSpasm's `U_SCALE` and `B_SCALE` (`ENTSCALE_*`
-bytes, 16 is 1.0) in revision 1. The server sets it only when the progs declares
-a `scale` field. `0x0001` lists every entity and player in the datagram whose
-scale isn't the default; a datagram without it means all are the default.
-A later revision's `ICAP_ENTITY_EXTRAS` is the planned home for scale on the entity
-paths, which would retire these ids.
-
-`ICAP_OPT_LERPFINISH` carries Ironwail's and QuakeSpasm's `U_LERPFINISH` in
-revision 1, and the server always sets it: it is a bit, not part of the
-revision, because an optional escape is gated by one. `time` is the time to the
-entity's next think in 1/255 s, sent when that isn't 0.1 s (`svPhysics`
-decides, as QuakeSpasm's does). `0x0003` lists every entity and player in the
-datagram that has one; an entity it doesn't list, or a datagram without it, has
-none. The one difference from QuakeSpasm is that a time that rounds to 0 is sent
-as 1.
-
-`ICAP_OPT_ENTEFFECTS` carries Quakespasm-Spiked's `traileffectnum` and
-`emiteffectnum` (the numbers `svcdp_precache` names), and the server always sets
-it. `0x0004` lists every entity and player in the datagram that has either; a
-datagram without it means none has. A static entity never moves, so `0x0005`
-gives only its emit effect.
-
-`ICAP_OPT_PUSHSTOP` tells prediction where a lift or a door stops, and the
-server always sets it. `msec` is the time, from 1 to 32767 ms, that a
-`MOVETYPE_PUSH` entity with a velocity has left before its think: as far as
-`SV_Physics_Pusher` moves it before the progs can stop or turn it. 32767
-(`PUSHSTOP_UNCAPPED`) is a pusher whose last think left it moving, as it was
-moving before: a rerelease `func_bob` thinks every 50 ms, and a train that turns
-at a corner without a wait goes straight on. Its think needn't stop it, so it
-has no cap. A lift, a door, or id1's train stops at its think, and id1's
-`train_next` starts from still at one, so they keep theirs. `0x0008` lists
-every such entity in the datagram; with the bit set, a brush entity that some
-datagram since the hello has listed (a pusher) doesn't move when it isn't
-listed, or in a datagram without it. One never listed isn't told about and is
-extrapolated as before: a pusher moved by `setorigin` with no velocity
-(hipnotic's `func_movewall`), or a `SOLID_BSP` entity that flies or noclips.
-The client keeps what it knows until the next hello, so an edict number freed
-by a pusher and reused by such a mover reads as still until then. The client
-extrapolates a mover no further than its stop, inside its 500 ms and 48-unit
-bounds, so the player no longer rides past a lift's top until the next
-snapshot. A client without the bit, or a demo on another protocol,
-extrapolates as before. Each datagram sends the whole state, so a lost one costs nothing; an entry that
-doesn't fit is left out and reads as still, which lags rather than overshoots.
+A client of the revision knows every one of them, so none is gated by anything
+else. Ids `0x0001` to `0x0005` and `0x0008` carried scale, think times, effects
+and pusher stops until revision 16 and are free.
 
 ### Entity, player and baseline extension room
 
-- **Packet entities.** Bit 15 of the second byte becomes `PE_EXTEND2`, so a
-  third byte follows.
-  - Bits 16 to 22 are engine fields: scale and colormod first (Ironwail's
-    `U_SCALE`, `ironwail/Quake/protocol.h:66`).
-  - Bit 23 is `PE_EXTEND3`, so a fourth byte follows.
-  - Bits 24 to 30 are game-profile fields. Bit 31 must be 0, so a reader can
-    fail clearly instead of misparsing.
-  - Like FTE's `UF_*`, each byte is written only when it or a later byte has
-    bits set.
-- **Player info.** `PF_*` bit 15 becomes `PF_EXTEND`, so a byte of `PF_*` bits
-  16 to 23 follows. Bits 16 to 19 are engine fields (the player's scale and
-  colormod), 20 to 22 are game-profile fields, and bit 23 is `PF_EXTEND2`, kept
-  for a further byte so this word doesn't fill up like RMQ's.
+- **Packet entities.** Bit 15 of the second byte is `PE_EXTEND2`, so a third
+  byte of bits 16 to 23 follows, sent only when one of them is set. The reader
+  refuses (`hostError`) a third byte with a bit it doesn't know (bits 21 to 23).
+  Their fields follow the second byte's, in this order, after `PE_ALPHA`'s
+  byte and `PE_FRAME2`'s:
+
+  | Bit | Name            | Field                                             |
+  | --- | --------------- | ------------------------------------------------- |
+  | 16  | `PE_SCALE`      | byte, `ENTSCALE_*` (QuakeSpasm's `U_SCALE`, 16 is 1.0) |
+  | 17  | `PE_LERPFINISH` | short, the entity's next think as a moment         |
+  | 18  | `PE_TRAILEFFECT`| short, Quakespasm-Spiked's `traileffectnum`        |
+  | 19  | `PE_EMITEFFECT` | short, its `emiteffectnum`                         |
+  | 20  | `PE_PUSHSTOP`   | short, a pusher's stop (below)                     |
+
+  They are part of the entity state a delta is from, so a value that hasn't
+  changed since the state the client acknowledged (or the baseline) costs
+  nothing, and a new entity starts from the default (0, or `ENTSCALE_DEFAULT`
+  for scale), as does an edict number reused after a free: the server's `PE_REMOVE` for the
+  old entity makes the client forget its state, and without one the new entity
+  deltas from the old state, which is still right because both sides hold it. A snapshot that
+  overflows the datagram keeps the client's copy of the entities it left out,
+  fields included, so the state the server deltas the next from is the client's.
+  - **Moments.** A time on the wire is a server time in milliseconds modulo 65536,
+    as a short, never below 3 (0 means none, and the pusher stop uses 1 and 2).
+    The client takes the time within 32 s of the datagram's own. A moment is a
+    fixed point in time, so it doesn't change while the thing it names is the
+    same, which a time left to a think would, every snapshot. The precision is
+    1 ms, about a quarter of a 72 Hz tick. A time never needs more than 32 s.
+  - **`PE_LERPFINISH`** is Ironwail's and QuakeSpasm's `U_LERPFINISH`, for an
+    entity whose think interval `svPhysics` marks as other than 0.1 s. The
+    moment is the entity's `nextthink`, where QuakeSpasm sends the time to it in
+    1/255 s. A moment at or before the datagram's time is read as 1/255 s
+    after it (QuakeSpasm's byte 0 is sent as 1 for the same reason). 0 is none.
+  - **`PE_TRAILEFFECT`, `PE_EMITEFFECT`** are the numbers `svcdp_precache` names.
+  - **`PE_PUSHSTOP`** tells prediction where a lift or a door stops. 0
+    (`PUSHSTOP_NONE`) is an entity that isn't a pusher, or never seen to move
+    by its velocity: it is extrapolated as before, like a pusher moved by
+    `setorigin` with no velocity (hipnotic's `func_movewall`) or a `SOLID_BSP`
+    entity that flies or noclips. 1 (`PUSHSTOP_STILL`) is a pusher that isn't
+    moving, after one that has been (it isn't moved on, which a stop that hasn't
+    reached the client yet would otherwise read as moving). 2
+    (`PUSHSTOP_UNCAPPED`) is one whose last think left it moving as it was
+    moving before, or with more than 32 s left: a rerelease `func_bob` thinks
+    every 50 ms, and a train that turns at a corner without a wait goes
+    straight on, so its think needn't stop it. Anything else is the moment it
+    stops, `sv.time + nextthink - ltime`, which is as far as `SV_Physics_Pusher`
+    moves it before the progs can stop or turn it. A lift, a door, or id1's
+    train stops at its think, and id1's `train_next` starts from still at one,
+    so they keep theirs. `ltime` is a `float32` that gains the frame time, so
+    that moment wanders by a few microseconds from frame to frame; the server
+    keeps the last one it sent for the edict while the new one is within 2 ms
+    of it, so it is sent again only when the pusher is blocked or changes. The
+    client extrapolates a mover no further than its stop, inside its 500 ms and
+    48-unit bounds, so the player no longer rides past a lift's top until the
+    next snapshot. 
+- **Player info.** `PF_*` bit 15 is `PF_EXTEND`, so a byte of `PF_*` bits 16 to
+  23 follows the flags short. `PF_NOPREDICT` is bit 16. Bits 17 to 20 are
+  `PF_SCALE` (a byte), `PF_LERPFINISH`, `PF_TRAILEFFECT` and `PF_EMITEFFECT`
+  (shorts, as for entities). They come last in the message, after `PF_ALPHA`'s
+  byte, in that order. Bits 21 to 23 are reserved (game-profile fields later). The
+  client reads the flags short as unsigned, then adds the byte. `svc_playerinfo`
+  isn't a delta, so a player's values that aren't the default are sent in every
+  snapshot. A player's pusher stop is never sent.
+- **Statics.** `svc_spawnstatic2`'s bits gain `B_EMITEFFECT` (`1 << 4`), after
+  QuakeSpasm's `B_SCALE`. The scale byte follows the alpha byte, then the emit
+  effect's short. A static never moves, so it has no other fields. The 15, 666
+  and 999 readers never see the bit set.
 - **Client data.** Icaro sends only `SU_EXTEND1`, `SU_EXTEND2`,
   `SU_WEAPONFRAME2` and `SU_WEAPONALPHA` of Ironwail's set
   (`src/net/protocol/protocol_defs.ts:62-68`). Bit 31 is Ironwail's `SU_EXTEND3`.
@@ -395,7 +387,7 @@ doesn't fit is left out and reads as still, which lags rather than overshoots.
   The 15, 666 and 999 readers keep them.
 
 Bits on these paths have no lengths, so every one of them is either part of a
-revision or behind a required capability. Rule 4 below says so.
+revision. Rule 4 below says so.
 
 ### Game profiles
 
@@ -406,8 +398,9 @@ profile defines:
 - the game-layer svc table (0 to 95), with handlers and payloads, including
   overrides of shared numbers;
 - its temp-entity table, since TE numbers are game-layer too;
-- the entity and player bits it uses in the profile ranges (`PE` 24 to 30, `PF`
-  20 to 22), with the fields they fill;
+- the entity and player bits it uses in the ranges left free (`PE` bits 21 to 23 and
+  `PF` bits 21 to 23 are reserved; a profile that needs more asks for them in a
+  revision), with the fields they fill;
 - its stats: how many (`MAX_CL_BASE_STATS` is 32 and `MAX_CL_STATS` 256 in `src/sim/limits.ts:103-104`) and
   which are strings;
 - its `svc_clientdata` layout;
@@ -476,21 +469,28 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 1. `1015` is the protocol family and never changes. An Icaro stream is
    identified by `1015` followed by the `0` marker.
-2. **The revision** covers everything that isn't behind a capability. Any change
-   to a base layout, an opcode or a profile's table bumps it.
+2. **The revision covers everything.** Any change to a base layout, an
+   opcode, a flag bit, an escape id or a profile's table bumps it. There are
+   no features to switch on or off: a client plays one revision, so nothing
+   needs a negotiated bit.
 3. **A server sends one revision.** A client plays only that revision,
    live or from a demo.
-4. **Unframed paths are never optional.** A new bit on an unframed path (`PE_*`,
-   `PF_*`, `SU_*`, sound flags, opcodes 96 to 126) is part of a revision or
-   behind a required capability.
-5. **Optional means escape.** Optional capabilities only add escape messages.
-6. **Bits and ids are never reused or redefined.** A retired bit stays reserved.
-   FTE's `PEXT2_LERPTIME`, which redefines `UF_16BIT`
+4. **Unframed paths are part of the revision.** A new bit on an unframed path
+   (`PE_*`, `PF_*`, `SU_*`, sound flags, opcodes 96 to 126) has no length, so it
+   can only be read by a client that knows it, which the revision says. A new
+   bit in a flag byte that is sent only when one of its bits is set (`PE_EXTEND2`,
+   `PF_EXTEND`) is the way to add a field without making every message longer.
+5. **Escapes skip by length.** An escape id a client doesn't know is skipped,
+   which lets a game profile add its own from `0x8000`.
+6. **Bits and ids are not reused for another meaning within a revision.** A
+   retired bit stays reserved until the next revision, which can free it (ids
+   `0x0001` to `0x0005` and `0x0008` were freed by revision 16). FTE's
+   `PEXT2_LERPTIME`, which redefines `UF_16BIT`
    (`fteqw/engine/common/protocol.h:90`), is the case to avoid.
-7. **Folding.** When a required capability is always on, the next revision can
-   make it part of the base and retire the bit.
-8. **Full words.** When a word is full, the server sends one more (the counts
-   `nreq` and `nopt`). No new mechanism is needed.
+7. **Full words.** When a flag word is full, its top bit says another byte
+   follows (`PE_EXTEND2`, `PF_EXTEND`).
+8. **A refusal says which side is older.** The transport handshake and the
+   hello both carry the revision and compare it to the reader's own.
 9. **Both sides in one PR.** A wire change updates the server, the client and
    the tests in the same PR (AGENTS.md, Port fidelity), and adds a row to this
    document's tables.
@@ -500,15 +500,27 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 ### Transports, loopback and demos
 
-- **Network clients.** `NET_HANDSHAKE_VERSION` (`src/net/framing.ts`)
-  gates WebSocket and WebRTC before any game data. Bumping it
-  turns a stale client (for example a cached PWA joining a newer
-  browser-hosted room) away with "Protocol version N not supported"
-  (`src/platform/browser/net/webrtc.ts`) before the hello. After a
-  revision that leaves the transport hello alone, a stale client is refused by
-  the `svc_serverinfo` revision instead.
-- **Loopback and demos.** These have no transport hello. The hello is their only
-  source of truth, and the capability check is the backstop for everyone.
+- **Network clients.** The transport handshake carries `ICARO_REVISION`
+  (`src/net/framing.ts`), one byte after `"ICARO"` in the client's hello and in
+  the server's reply, ahead of the reply's accept or reject status. It gates
+  WebSocket and WebRTC before any game data. A client of another revision, a
+  cached PWA joining a newer browser-hosted room for one, is refused at once,
+  with a message that says which side is older: the server's own for a
+  client it refuses, the client's for a server whose reply names another
+  revision (`src/net/channel.ts`). One constant, so a revision bump can't leave
+  the handshake behind.
+  - A build from before revision 16 sends or expects 3 in that byte and
+    refuses anything else. A revision 16 server therefore refuses its hello
+    with the reply layout the old build reads, and the old build shows the
+    server's "Your client is older than this server" message. A revision 16
+    client meeting a server from before sends a hello that server rejects,
+    and reads its reply's 3 and status as a refusal, which it words as "The
+    server is older than this client". Neither side hangs or reports a
+    malformed message.
+  - The hello's `svc_serverinfo` revision stays, for loopback and demos, which
+    have no transport handshake.
+- **Loopback and demos.** These have no transport handshake. The hello is their
+  only source of truth.
 - **NetQuake's datagram constants.** `NET_PROTOCOL_VERSION` and the `CCREQ_*`
   and `CCREP_*` codes belong to NetQuake's datagram driver, which Icaro doesn't
   have. They are gone; versioning uses only the transport hello and
@@ -560,11 +572,10 @@ the PR can't play together, and a demo recorded before it may stop playing.
      up.
    - Files: a new `src/game_profile.ts`, `src/client/net/parse/`,
      `src/games/shared/temp_entities.ts`, `src/server/sv_main.ts`.
-5. **A later revision: delta baselines and entity extras.** Wire break, and the first
-   required capability.
-   - Add `svc_icaro_baseline` and `svc_icaro_static`, `PE_EXTEND2` and
-     `PF_EXTEND`, and `ICAP_ENTITY_EXTRAS` with scale and colormod.
-   
+5. **A later revision: delta baselines and more entity extras.** Wire break.
+   - Add `svc_icaro_baseline` and `svc_icaro_static`, and colormod in the third
+     byte (`PE_EXTEND2` and `PF_EXTEND` are built, with scale).
+
    - Files: `src/net/protocol/protocol_defs.ts`, `src/server/sv_main.ts`
      (`svCreateBaseline`, `svWriteEntitiesToClient`, the player writer),
      `src/client/net/parse/`, the renderer (scale),
