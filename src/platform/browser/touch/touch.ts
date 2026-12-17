@@ -1914,8 +1914,10 @@ export function touchReleaseButtons(): void {
 // GYRO AIMING
 //
 // devicemotion rotationRate is angular velocity in degrees per second about the
-// device axes (beta: x, short edge; gamma: y, long edge; alpha: z, out of the
-// screen). It is rotated into screen axes for the current orientation, then
+// device axes (alpha: x, short edge; beta: y, long edge; gamma: z, out of the
+// screen). That is the order Chromium and WebKit fill in and the spec's getters
+// describe, though one worked example in the spec still shows the order of
+// deviceorientation's angles. It is rotated into screen axes for the current orientation, then
 // integrated over the time between events: rotation about the screen's
 // vertical axis turns, about its horizontal axis pitches. Rotation about the
 // screen normal (roll) is added to yaw ("local space" gyro), so turning while
@@ -1949,9 +1951,9 @@ function onDeviceMotion(e: DeviceMotionEvent): void {
   const s = Math.sin(angle);
 
   // Device axes to screen axes (x right, y up, z towards the viewer)
-  const wx = r.beta * c - r.gamma * s;
-  const wy = r.beta * s + r.gamma * c;
-  const wz = r.alpha;
+  const wx = r.alpha * c - r.beta * s;
+  const wy = r.alpha * s + r.beta * c;
+  const wz = r.gamma;
 
   if (
     !gyroModeActive(
