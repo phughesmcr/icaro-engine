@@ -2030,8 +2030,6 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
     szClear(netMessage);
     szWrite(netMessage, next.payload, next.payload.length);
 
-    sock.lastMessageTime = performance.now() / 1000;
-
     return next.reliable === true ? 1 : 2;
   }
 
