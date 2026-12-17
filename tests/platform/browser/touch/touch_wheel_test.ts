@@ -156,6 +156,10 @@ Deno.test("wheel: slots show ammo while open, dim without, and mark the weapon",
     assert(slot(2).style.borderColor !== "#ffc83c", "no longer");
     assertEqual(slot(3).style.display, "flex", "picked up");
 
+    cl.stats[STAT_ACTIVEWEAPON] = 0; // the axe, as a server's byte sends it
+    touch.touchFrame();
+    assertEqual(slot(1).style.borderColor, "#ffc83c", "the axe as 0");
+
     cl.stats[0] = 0;
     touch.touchFrame();
     assert(!open(), "dead");
