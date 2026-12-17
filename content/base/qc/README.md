@@ -4,10 +4,15 @@ The source of the base game's `progs.dat`, and the compiled file itself
 (`docs/base-content.md`, step 6): a player who can walk, jump and change map,
 alone or with others, and the general entities of a map (doors, buttons, lifts,
 trains, triggers, teleporters, lights), with checkpoints, a clock and a finish,
-and no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
-not copied from id's QuakeC; `defs.qc` follows the order of id's `defs.qc` for
+and no weapons and no monsters. `defs.qc` follows the order of id's `defs.qc` for
 the system globals and fields, because the engine reads them by offset
 (`src/vm/progdefs.ts`, header CRC 5927).
+
+`world.qc`, `run.qc`, `pads.qc` and `sky.qc` are CC0-1.0 OR GPL-2.0-or-later.
+`defs.qc`, `client.qc`, `targets.qc`, `movers.qc` and `triggers.qc` share or may
+follow id's QuakeC, so they, and `progs.dat`, stay GPL-2.0-or-later
+([content/LICENSE.md](../../LICENSE.md)). Code taken from them or from id's into
+one of the first four moves that file to the GPL.
 
 The client's program, the HUD, is in `../csqc/` and is compiled, committed and
 checked in the same way, as `csprogs.dat` and `csprogs.sha256`, by the same compiler;

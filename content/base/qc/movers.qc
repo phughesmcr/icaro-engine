@@ -1,5 +1,7 @@
-// Icaro's base game: the brushes that move (GPL-2.0-or-later, written for
-// Icaro).
+// Icaro's base game: the brushes that move
+// (GPL-2.0-or-later).
+// Its entities do what id Software's QuakeC entities of the same names do and
+// may follow that code, so this file stays on the GPL (content/LICENSE.md).
 //
 // They take the keys and spawnflags of Quake's entities of the same names. The
 // base has no damage and no keys to find, so "health", "dmg" and the gold and

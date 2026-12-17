@@ -1,5 +1,5 @@
 ; Icaro's console font: printable ASCII (0x20-0x7e), 8x8 text bitmaps.
-; Drawn for this repository, under its licence (GNU GPL version 2, LICENSE);
+; Drawn for this repository, CC0-1.0 OR GPL-2.0-or-later (content/LICENSE.md);
 ; not traced from or copied from any other font.
 ;
 ; Construction rule: capitals and digits are 5 wide by 7 high, in columns 1-5

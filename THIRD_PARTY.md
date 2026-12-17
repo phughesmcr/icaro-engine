@@ -63,6 +63,19 @@ that two branches adding entries rarely touch the same lines:
   Licence: public domain, as John Carmack stated
   ([archived post](https://web.archive.org/web/20251111090805/https://nitter.tiekoetter.com/ID_AA_Carmack/status/1858891526996169135)).
 
+- **id Software's QuakeC.** `content/base/qc/defs.qc` shares its declarations,
+  and `client.qc` and `targets.qc` follow parts of it; `movers.qc` and
+  `triggers.qc` redo its entities and may. Compiled into the base's
+  `progs.dat`, which the client ships. Copyright id Software. Licence:
+  [GPL-2.0-or-later](LICENSE). Source:
+  [id-Software/Quake-Tools](https://github.com/id-Software/Quake-Tools/tree/master/qcc/v101qc).
+- **TrenchBroom's Quake game configuration.**
+  `content/trenchbroom/Icaro/GameConfig.cfg` shares its file system and material
+  settings and some of its tags. Licence:
+  [GPL-3.0](https://github.com/TrenchBroom/TrenchBroom/blob/master/LICENSE.txt).
+  **Not confirmed:** whether the file was copied from it. Source:
+  [TrenchBroom/TrenchBroom](https://github.com/TrenchBroom/TrenchBroom).
+
 ## Images, icons and fonts
 
 All shipped in the repository or built into the client. None of them is id
@@ -70,7 +83,8 @@ Software's art.
 
 - **The Icaro mark: `apps/web/static/icon.svg`.** The page icon, a sun above two raised
   wings. Drawn for Icaro; Icaro's own, under the repository's licence
-  ([LICENSE](LICENSE)).
+  ([LICENSE](LICENSE)). Pictures of it are left out of the content's choice of
+  CC0 ([content/LICENSE.md](content/LICENSE.md)).
 - **Other icons, launch images and the launcher's backdrops:**
   `static/icon.png`, `static/icon-192.png`, `static/icon-maskable-512.png`,
   `static/apple-touch-icon.png`, `static/splash/*.png` and
@@ -84,14 +98,17 @@ Software's art.
 - **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row,
   which Icaro adds above Quake's rows while in a game, in plain block letters
   drawn for Icaro as a text bitmap and built into the engine pak
-  (`content/base/gen/engine_pak.js`). Icaro's own, under the repository's licence. The
+  (`content/base/gen/engine_pak.js`). Icaro's own, CC0-1.0 OR GPL-2.0-or-later
+  ([content/LICENSE.md](content/LICENSE.md)). The
   other menu rows and graphics come from the loaded game data.
 - **The base pak's console art: `content/base/fonts/small.glyphs`, `content/base/gen/`.**
   Icaro's own 8x8 console font (printable ASCII, drawn as text bitmaps for this
   repository, not traced from or copied from id's, LibreQuake's or any other
   font) and the code that draws `conchars`' other glyphs, `conback`, `backtile`,
   `disc`, `net` and `turtle` ([docs/base-content.md](docs/base-content.md)).
-  Icaro's own, under the repository's licence ([LICENSE](LICENSE)).
+  The code is under the repository's licence ([LICENSE](LICENSE)); the font and
+  the pictures, but for those of the Icaro mark, are CC0-1.0 OR
+  GPL-2.0-or-later ([content/LICENSE.md](content/LICENSE.md)).
 - **Fonts:** no third-party font is shipped or loaded. The page's own text uses
   the browser's fonts, and the game's lettering comes from the loaded game data
   or, in the base pak, from Icaro's own console font (see above).

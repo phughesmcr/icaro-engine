@@ -1,6 +1,6 @@
 // Icaro's base game: a run from the start of a map to its finish, with
-// checkpoints, a clock, pickups and results (GPL-2.0-or-later, written for
-// Icaro). None of these entities is Quake's, but info_intermission.
+// checkpoints, a clock, pickups and results (CC0-1.0 OR GPL-2.0-or-later,
+// written for Icaro). None of these entities is Quake's, but info_intermission.
 
 // .run_state: what the player's clock is doing
 float RUN_NONE = 0;    // the map has no clock

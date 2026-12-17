@@ -1,4 +1,6 @@
-// Icaro's base game: definitions (GPL-2.0-or-later, written for Icaro).
+// Icaro's base game: definitions (GPL-2.0-or-later).
+// Shared with id Software's defs.qc (GPL-2.0-or-later, Copyright (C) 1996-1997
+// Id Software, Inc.), so this file stays on that licence (content/LICENSE.md).
 //
 // The system globals and fields below, up to end_sys_globals and
 // end_sys_fields, keep the names, types and order of id Software's QuakeC

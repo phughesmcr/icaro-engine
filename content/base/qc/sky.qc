@@ -1,5 +1,6 @@
-// Icaro's base game: the day and the weather (GPL-2.0-or-later, written for
-// Icaro). A map has them if it has the entities: env_day, env_weather or both.
+// Icaro's base game: the day and the weather
+// (CC0-1.0 OR GPL-2.0-or-later, written for Icaro). A map has them
+// if it has the entities: env_day, env_weather or both.
 
 // The light styles env_day plays. The map's suns have these in their "style"
 // key, at half the brightness they are to have at their height: 'm' is a

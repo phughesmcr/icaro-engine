@@ -1,5 +1,6 @@
 // Icaro's base game for TrenchBroom: the entities content/base/qc/ spawns, and
-// the two that qbsp builds into the world (GPL-2.0-or-later, written for Icaro).
+// the two that qbsp builds into the world
+// (CC0-1.0 OR GPL-2.0-or-later, written for Icaro).
 // A game with entities of its own loads its .fgd in the map's entity browser.
 
 @SolidClass = worldspawn : "The world"

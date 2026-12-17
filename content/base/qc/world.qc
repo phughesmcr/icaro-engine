@@ -1,4 +1,5 @@
-// Icaro's base game: the world (GPL-2.0-or-later, written for Icaro).
+// Icaro's base game: the world
+// (CC0-1.0 OR GPL-2.0-or-later, written for Icaro).
 
 void() SUB_Null = {};
 

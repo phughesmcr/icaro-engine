@@ -98,26 +98,34 @@ has the code style and Git workflow for contributors, human or not.
 
 ## License
 
-Code: GNU GPL version 2 ([LICENSE](LICENSE)), as id Software released
+The engine is GNU GPL version 2 ([LICENSE](LICENSE)), as id Software released
 [Quake's source](https://github.com/id-Software/Quake/blob/master/readme.txt)
 under the GPL. For a game built on Icaro:
 
-- **Your game's data may stay proprietary.** That covers your own maps, models,
-  textures, sounds and music. Shipping a separate work alongside the engine
-  doesn't by itself bring it under the GPL ([section 2](LICENSE), "mere
-  aggregation").
-- **Engine changes and any packaged build must offer source.** When you
-  distribute a changed engine, or the engine in a compiled or packaged form,
-  changed or not, offer its complete source under the GPL
-  ([sections 2 and 3](LICENSE)). Copies of the unchanged source keep its notices
-  and come with the licence ([section 1](LICENSE)).
+- **Your maps, models, textures, sounds and music are yours, and may stay
+  proprietary.** Shipping a separate work alongside the engine doesn't by itself
+  bring it under the GPL ([section 2](LICENSE), "mere aggregation").
+- **QuakeC you write yourself:** the project's view is that it is a separate work
+  run by the engine, as Quake mods are. This isn't legal advice. QuakeC copied
+  from GPL sources, id's included, stays under the GPL.
+- **Icaro's starter content is free to copy:** you may take it under CC0, with
+  no conditions, or under the GPL, version 2 or later. It includes the HUD, maps,
+  textures (also those compiled into your maps), sounds, the console font and the
+  QuakeC for Icaro's own entities. It isn't all of the starter: `defs.qc`, the
+  QuakeC for the player and Quake's entities, and the `progs.dat` built from them
+  stay GPL. [content/LICENSE.md](content/LICENSE.md) lists what's covered.
+- **LibreQuake and id's data have their own terms.** LibreQuake has BSD 3-clause
+  art and maps and GPL-2 QuakeC. id's Quake data, which players add themselves,
+  has id's terms, and its artwork and logo are id's art and marks. Quake's
+  palette, which Icaro's base ships, is public domain.
+- **A changed or packaged engine must offer its source.** When you distribute a
+  changed engine, or the engine in a compiled or packaged form, changed or not,
+  offer its complete source under the GPL ([sections 2 and 3](LICENSE)). Copies
+  of the unchanged source keep its notices and come with the licence
+  ([section 1](LICENSE)).
 
-The GPL covers the code only. LibreQuake has its own licences (BSD 3-clause art
-and maps, GPL-2 QuakeC). id's Quake data, which players add themselves, has id's
-terms, and its artwork and logo are id's art and marks. Quake's palette, which
-Icaro's base ships, is public domain.
-[THIRD_PARTY.md](THIRD_PARTY.md) lists these and the other code and data Icaro
-ships or loads that it didn't write.
+[THIRD_PARTY.md](THIRD_PARTY.md) lists the code and data Icaro ships or loads
+that it didn't write.
 
 ## Credits
 
