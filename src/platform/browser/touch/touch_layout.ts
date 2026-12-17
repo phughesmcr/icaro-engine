@@ -150,8 +150,9 @@ export const TL_CUSTOM_KEY_BASE = 1000;
 // deno-fmt-ignore -- a table reads better in rows
 export const TL_MOVABLE: TLMovable[] = [
   { id: "touch-fire",        label: "FIRE", cx: 100, cy: 112, size: 88 },
-  // A second FIRE above the stick, measured from the stick side
-  { id: "touch-fire2",       label: "FIRE", cx: 100, cy: 240, size: 64, stickSide: true, hidden: true },
+  // A second FIRE above the stick, measured from the stick side; inward of
+  // where the run lock target shows over the fixed stick
+  { id: "touch-fire2",       label: "FIRE", cx: 180, cy: 240, size: 64, stickSide: true, hidden: true },
   { id: "touch-jump",        label: "JUMP", cx: 48,  cy: 48,  size: 64 },
   { id: "touch-weapon-next", label: "WPN▶", cx: 96,  cy: 206, size: 56 },
   { id: "touch-weapon-prev", label: "◀",    cx: 168, cy: 176, size: 44 },

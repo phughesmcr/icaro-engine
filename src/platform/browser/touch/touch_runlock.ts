@@ -9,7 +9,7 @@ import { touch_runlock, touchLayoutScale } from "./touch_cvars.ts";
 import { makeDiv, touchEls } from "./touch_dom.ts";
 
 /** How long the stick is held fully forward before the target shows */
-export const RUNLOCK_HOLD_MS = 500;
+const RUNLOCK_HOLD_MS = 500;
 const TARGET_SIZE = 44; // px, at touch_size 1
 const FORWARD = Math.cos(Math.PI / 6); // within 30 degrees of straight ahead
 

@@ -23,9 +23,9 @@ const JOYSTICK_DEADZONE = 0.15; // fraction of the radius
 const JOYSTICK_FULL = 0.9; // deflection that gives full speed (the thumb rarely reaches the rim)
 
 /** touch_stick: where the base goes */
-export const STICK_FLOATING = 0; // stays where the thumb landed
-export const STICK_TRAILING = 1; // follows a thumb that passes the rim
-export const STICK_FIXED = 2; // one place in the stick area
+const STICK_FLOATING = 0; // stays where the thumb landed
+const STICK_TRAILING = 1; // follows a thumb that passes the rim
+const STICK_FIXED = 2; // one place in the stick area
 
 // The fixed base's gap from the stick-side and bottom edges (over the status bar)
 const FIXED_SIDE = 48;

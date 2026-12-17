@@ -22,12 +22,12 @@ import { lookControl } from "./touch_look.ts";
 import { onGameTouchEnd } from "./touch_gesture.ts";
 
 /** How far past its drawn edge a button can be touched, at touch_size 1 */
-export const TOUCH_HIT_SLOP = 8;
+const TOUCH_HIT_SLOP = 8;
 /** The least width and height of a button's touchable area, in CSS pixels */
-export const TOUCH_HIT_MIN = 44;
+const TOUCH_HIT_MIN = 44;
 
 /** A button as drawn: its bounding box, and whether it is a circle */
-export interface HitBox {
+interface HitBox {
   left: number;
   top: number;
   width: number;
@@ -40,7 +40,7 @@ export interface HitBox {
  * margin (slop past the edge, and at least TOUCH_HIT_MIN across); between
  * two of a kind, the nearest centre wins.
  */
-export function touchHitTest(
+function touchHitTest(
   x: number,
   y: number,
   boxes: readonly HitBox[],
