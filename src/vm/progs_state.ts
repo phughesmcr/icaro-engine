@@ -203,6 +203,22 @@ export interface PrIndex {
 }
 
 /**
+ * Not in C: the cache slot of each offset getVector has been asked for, so
+ * that an edict keeps an array of the few vectors in use, not one entry a
+ * field. Slots start at 1; 0 is none yet.
+ */
+interface VectorSlots {
+  readonly of: Int32Array;
+  count: number;
+}
+
+/**
+ * One table a word block. A program's edicts are rows of one block
+ * (prAllocEdicts), so they share a field layout and nothing else does.
+ */
+const vectorSlots = new WeakMap<ArrayBuffer, VectorSlots>();
+
+/**
  * Typed access to 32-bit slots of an ArrayBuffer, where C has eval_t: an
  * edict's fields, or prGlobals
  */
@@ -214,8 +230,10 @@ export class EdictFieldAccessor {
   declare _length: number;
   declare _floatView: Float32Array;
   declare _intView: Int32Array;
-  /** lazily allocated cache of getVector views, by slot */
+  /** getVector's views, by VectorSlots' slot; entry 0 stays null */
   declare _vectors: (Float32Array | null)[] | null;
+  /** null until the first getVector, as is _vectors */
+  declare _slots: VectorSlots | null;
 
   constructor(buffer: ArrayBuffer, byteOffset: number, length: number) {
     this._buffer = buffer;
@@ -224,6 +242,7 @@ export class EdictFieldAccessor {
     this._floatView = new Float32Array(buffer, byteOffset, length);
     this._intView = new Int32Array(buffer, byteOffset, length);
     this._vectors = null;
+    this._slots = null;
   }
 
   getFloat(ofs: number): number {
@@ -243,27 +262,56 @@ export class EdictFieldAccessor {
   }
 
   getVector(ofs: number): Float32Array {
-    // The view aliases the same bytes every time, so build it once per slot
+    // The view aliases the same bytes every time, so build it once per offset
     // instead of allocating a typed array on every field read.
-    let vectors = this._vectors;
-    if (vectors === null) {
-      vectors = this._vectors = new Array<Float32Array | null>(this._length)
-        .fill(null);
-    }
-
-    let v = vectors[ofs];
-    if (v === null || v === undefined) {
-      // The view's own range, not the buffer's: once edicts share one block
-      // (prAllocEdicts), a view past this accessor's end would be the next row's.
-      if (ofs < 0 || ofs + 3 > this._length) {
-        throw new RangeError(
-          `getVector: offset ${ofs} is outside ${this._length} words`,
-        );
+    const slots = this._slots;
+    const vectors = this._vectors;
+    if (slots !== null && vectors !== null) {
+      // undefined for an offset outside the table, which fails the test too
+      const slot = slots.of[ofs];
+      if (slot < vectors.length) {
+        const v = vectors[slot];
+        if (v !== null) return v;
       }
-      v = new Float32Array(this._buffer, this._byteOffset + ofs * 4, 3);
-      if (ofs >= 0 && ofs < vectors.length) vectors[ofs] = v;
+    }
+    return this._addVector(ofs);
+  }
+
+  /** getVector's first read of an offset from this accessor */
+  _addVector(ofs: number): Float32Array {
+    // The view's own range, not the buffer's: once edicts share one block
+    // (prAllocEdicts), a view past this accessor's end would be the next row's.
+    if (ofs < 0 || ofs + 3 > this._length) {
+      throw new RangeError(
+        `getVector: offset ${ofs} is outside ${this._length} words`,
+      );
     }
 
+    let slots = this._slots;
+    if (slots === null) {
+      let shared = vectorSlots.get(this._buffer);
+      // the globals have two accessors on one buffer, of different lengths
+      if (shared === undefined || shared.of.length < this._length) {
+        shared = { of: new Int32Array(this._length), count: 0 };
+        vectorSlots.set(this._buffer, shared);
+      }
+      slots = this._slots = shared;
+    }
+    let slot = slots.of[ofs];
+    if (slot === 0) slot = slots.of[ofs] = ++slots.count;
+
+    let vectors = this._vectors;
+    if (vectors === null || slot >= vectors.length) {
+      // room for every offset seen so far, and no spare as push would leave
+      const grown = new Array<Float32Array | null>(slots.count + 1).fill(null);
+      if (vectors !== null) {
+        for (let i = 0; i < vectors.length; i++) grown[i] = vectors[i];
+      }
+      vectors = this._vectors = grown;
+    }
+
+    const v = new Float32Array(this._buffer, this._byteOffset + ofs * 4, 3);
+    vectors[slot] = v;
     return v;
   }
 
