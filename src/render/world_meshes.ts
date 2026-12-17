@@ -19,7 +19,11 @@ import {
   worldarraysReset,
   type WorldTextureRef,
 } from "./world_arrays.ts";
-import { rClearBatchUpdateRanges, rDropBatchBounds } from "./batched_mesh.ts";
+import {
+  rClearBatchUpdateRanges,
+  rDropBatchBounds,
+  rShareBatchTextures,
+} from "./batched_mesh.ts";
 import { rMergeBatchDraws } from "./world_batch.ts";
 import {
   glCreateWorldArrayMaterial,
@@ -177,15 +181,21 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
   const merge = rMergeWorldBatchGroups(batchGroups, desc);
   worldarraysBuild();
   worldarraysAnimate(rWorldArrayFrame);
+  // merged batches of one key (all but the map region) draw with one material
+  const materials = new Map<number, WorldNodeMaterial>();
   for (const m of merge.merged) {
-    const material = glRegisterCullMaterial(glCreateWorldArrayMaterial({
-      diffuseArray: m.ref.cls.diffuseArray!,
-      fullbrightArray: m.ref.cls.fullbrightArray,
-      layerMap: m.ref.cls.layerMap,
-      lightmapArray: m.lit ? rArrayLightmap(m.lightmapArray) : null,
-      underwater: m.underwater,
-      alphaTest: m.cutout ? FENCE_ALPHATEST : 0,
-    }));
+    let material = materials.get(m.key);
+    if (material === undefined) {
+      material = glRegisterCullMaterial(glCreateWorldArrayMaterial({
+        diffuseArray: m.ref.cls.diffuseArray!,
+        fullbrightArray: m.ref.cls.fullbrightArray,
+        layerMap: m.ref.cls.layerMap,
+        lightmapArray: m.lit ? rArrayLightmap(m.lightmapArray) : null,
+        underwater: m.underwater,
+        alphaTest: m.cutout ? FENCE_ALPHATEST : 0,
+      }));
+      materials.set(m.key, material);
+    }
     const batchedMesh = new THREE.BatchedMesh(
       m.totalGeoms,
       m.totalVerts,
@@ -270,6 +280,9 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
     }
   }
 
+  // every world instance has the identity matrix, and none is sorted
+  rShareBatchTextures(worldBatchedMeshes);
+
   // The liquids (a group of their own: see waterGroup)
   rBuildWaterBatches(desc);
 
@@ -315,6 +328,8 @@ function rWorldArrayFrame(m: number): QuakeTexture | null {
 
 /** A merged world batch: surfaces of many textures, and so of many groups. */
 interface WorldMergedBatch {
+  /** (texture array, lightmap array, lit, underwater, fence): its material */
+  key: number;
   ref: WorldTextureRef;
   lit: boolean;
   /** the lightmap array its blocks are in (rLightmapArray), 0 when unlit */
@@ -423,6 +438,7 @@ export function rMergeWorldBatchGroups(
       let m = regions.get(cell);
       if (m === undefined) {
         m = {
+          key,
           ref,
           lit,
           lightmapArray,
@@ -793,8 +809,9 @@ export function rSetWorldBatchVisibility(
  * other meshes and the mirrors.
  */
 export function rDisposeWorldBatches(): void {
-  // Dispose old BatchedMesh objects. A water batch's material is shared (the
-  // water material caches dispose it: rDisposeWaterMaterials).
+  // Dispose old BatchedMesh objects. World batches share materials and
+  // textures (disposing one again does nothing). A water batch's material is
+  // the water material caches' to dispose (rDisposeWaterMaterials).
   for (const batchedMesh of worldBatchedMeshes) {
     const isWater = rIsWaterBatch(batchedMesh);
     if (batchedMesh.parent) batchedMesh.parent.remove(batchedMesh);
