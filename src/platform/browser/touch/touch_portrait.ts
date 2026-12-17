@@ -2,7 +2,7 @@
 // Origin: Icaro
 // The note on an upright screen that turning it widens the view
 
-import { touchState } from "./touch_state.ts";
+import { hintsPlaying } from "./touch_hints.ts";
 import { keepPressFromGame, NO_EL } from "./touch_dom.ts";
 import { touchUpright } from "./touch_cvars.ts";
 
@@ -55,13 +55,15 @@ function touchDismissPortraitPrompt(): void {
 }
 
 /**
- * Show the note while the game controls are up (touch mode, in game), the
- * window is upright and it has not had its turn. Menus, the console and
- * landscape hide it. Called on enable, disable, resize and rotation.
+ * Show the note in a level, while the window is upright and it has not had its
+ * turn: its time starts then, not on a loading screen. Menus, the console and
+ * landscape hide it. Called every frame, and on enable, disable and resize.
  */
 export function touchUpdatePortraitPrompt() {
-  const show = touchState.enabled === true && !noteDone && touchUpright();
-  note.style.display = show ? "block" : "none";
+  if (note === null) return;
+  const show = !noteDone && touchUpright() && hintsPlaying();
+  const display = show ? "block" : "none";
+  if (note.style.display !== display) note.style.display = display;
   if (show && noteTimer === 0) {
     noteTimer = setTimeout(touchDismissPortraitPrompt, NOTE_MS);
   }

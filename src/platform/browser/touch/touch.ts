@@ -256,6 +256,7 @@ export function touchFrame(): void {
   stickFrame();
   touchUpdateBar();
   hintsFrame();
+  touchUpdatePortraitPrompt();
 }
 
 // A hidden page may never hear that a finger lifted

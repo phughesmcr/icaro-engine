@@ -133,3 +133,37 @@ Deno.test("an upright view played by touch is widened; others are the reference'
     scr_fov.value = fov;
   }
 });
+
+const { drawSetExternals } = await import("../../../src/ui/canvas.ts");
+
+Deno.test("SCR_CalcRefdef widens an upright view, zoomed or not", () => {
+  const restore = [
+    TC_Set(cl, { intermission: 0, zoom: 0 }),
+    TC_Set(rRefdef, { vrectScale: 1 }),
+    TC_Set(touchArea, { active: true }),
+    TC_Set(hud_cvars.scr_sbarscale, { value: 0 }),
+    TC_Set(sbar_common.scr_sbaralpha, { value: 0.5 }), // takes no lines
+  ];
+  drawSetExternals({ vid: { width: 375, height: 812 } });
+  try {
+    scrCalcRefdef();
+    const { fovX, fovY, viewWiden } = rRefdef;
+    assert(viewWiden > 1.6, "widened " + viewWiden);
+    assert(Math.abs(fovX - 60) < 0.5, "across " + fovX);
+    assert(fovY > 100 && fovY < 105, "up " + fovY);
+
+    cl.zoom = 1;
+    scrCalcRefdef();
+    assertEqual(rRefdef.viewWiden, viewWiden, "zoomed, widened alike");
+    assert(rRefdef.fovX < fovX && rRefdef.fovY < fovY, "and magnified");
+
+    cl.zoom = 0;
+    touchArea.active = false;
+    scrCalcRefdef();
+    assertEqual(rRefdef.viewWiden, 1, "with a mouse");
+    assert(rRefdef.fovX < 40, "the reference's view " + rRefdef.fovX);
+  } finally {
+    for (const undo of restore.reverse()) undo();
+    drawSetExternals({ vid: { width: 640, height: 480 } });
+  }
+});

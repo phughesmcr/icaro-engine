@@ -118,6 +118,30 @@ Deno.test("upright, the controls keep on screen, apart and under the crosshair",
                 }
               }
             }
+            // over a status bar (touch_hud 0) the whole stack rises together
+            const { sbarGetFootprint } = touchPort;
+            try {
+              for (const [w, h] of [[375, 812], [320, 568]]) {
+                window.innerWidth = w;
+                window.innerHeight = h;
+                const bar = { x: 0, y: h - 54, w, h: 54 };
+                touchPort.sbarGetFootprint = () => [bar];
+                touch.touchFrame();
+                const at = `${w}x${h} size ${size} over the status bar`;
+                const circles = uprightCircles(page, w, h);
+                for (const [i, a] of circles.entries()) {
+                  assert(a.y + a.r <= bar.y || a.id === "stick", a.id + at);
+                  for (const b of circles.slice(i + 1)) {
+                    assert(
+                      Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r,
+                      `${a.id} and ${b.id} are apart, ${at}`,
+                    );
+                  }
+                }
+              }
+            } finally {
+              touchPort.sbarGetFootprint = sbarGetFootprint;
+            }
             // a button the player moved keeps their place, on screen
             tl.tlMoveButton("touch-fire", 600, 112);
             touch.touchFrame();

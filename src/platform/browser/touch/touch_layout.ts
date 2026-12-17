@@ -512,7 +512,8 @@ export function tlHudOverlap(
   const dx = Math.max(e.near - x, 0, x - e.far);
   const dy = Math.max(e.bottom - y, 0, y - e.top);
   const reach = size / 2 + margin;
-  return dx * dx + dy * dy < reach * reach;
+  // (less a hair: a button lifted to exactly the margin must not round into it)
+  return dx * dx + dy * dy < reach * reach - 1e-6;
 }
 
 // Is HUD rectangle e along the bottom edge: nearer it than half its own

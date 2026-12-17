@@ -75,8 +75,8 @@ function hide(): void {
   if (label !== null) label.style.display = "none";
 }
 
-// In a level, alive, playing by touch with the controls in view
-function playing(): boolean {
+/** In a level, alive, playing by touch with the controls in view */
+export function hintsPlaying(): boolean {
   const cl = touchPort.cl;
   const cls = touchPort.cls;
   return touchState.enabled && !touchState.editing && !touchArea.gamepad &&
@@ -111,6 +111,12 @@ const UPRIGHT_ACTION = [
 // side, or above the crosshair where there's no room under it
 function placeUpright(vw: number, vh: number): void {
   const style = label!.style;
+  style.left =
+    style.right =
+    style.top =
+    style.bottom =
+    style.transform =
+      "";
   style.maxWidth = Math.round(Math.min(220, vw * 0.6)) + "px";
   const above = vh / 2 + 3 * HINT_GAP; // past the middle, from the bottom
   if (step === HINT_LOOK) { // looking has no control of its own
@@ -149,11 +155,6 @@ function place(): void {
     style.transform =
       "";
   style.display = "block";
-  label.textContent = HINT_TEXT[step];
-  placedStep = step;
-  placedWidth = vw;
-  placedHeight = vh;
-  if (touchUpright()) return placeUpright(vw, vh);
   style.maxWidth = Math.round(Math.min(200, vw * 0.32)) + "px";
   const r = step === HINT_LOOK ?
     undefined :
@@ -182,6 +183,10 @@ function place(): void {
       style.bottom = Math.round(Math.max(clear, vh - r.top + HINT_GAP)) + "px";
     }
   }
+  label.textContent = HINT_TEXT[step];
+  placedStep = step;
+  placedWidth = vw;
+  placedHeight = vh;
 }
 
 /** Every frame: shows the next hint, and drops one done or seen long enough */
@@ -198,7 +203,7 @@ export function hintsFrame(): void {
     if (placedStep !== -1) hide();
     return;
   }
-  if (!playing()) {
+  if (!hintsPlaying()) {
     if (placedStep !== -1) hide();
     return;
   }
@@ -236,5 +241,6 @@ export function hintsFrame(): void {
     placedHeight !== window.innerHeight
   ) {
     place();
+    if (touchUpright()) placeUpright(window.innerWidth, window.innerHeight);
   }
 }

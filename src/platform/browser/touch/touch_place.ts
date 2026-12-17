@@ -75,7 +75,7 @@ let weaponsShown = true;
 // The cvars the layout is made from
 function touchLayoutKey(): string {
   return touch_size.string + "|" + touch_opacity.string + "|" +
-    touch_lefthanded.string + "|" + touch_stick.string + "|" + touchUpright();
+    touch_lefthanded.string + "|" + touch_stick.string;
 }
 
 /**
@@ -243,8 +243,8 @@ export function touchLayout() {
     if (b.touches.size === 0) b.el.style.background = "rgba(0, 0, 0, 0.25)";
     _tlButton.cx = c.cx;
     _tlButton.cy = c.cy;
-    if (upright) tlUpright(null, _tlButton);
-    place(b.el, _tlButton.cx, _tlButton.cy, c.size, c.hidden, 0);
+    const lift = upright ? touchUprightCustom(_tlButton) : 0;
+    place(b.el, _tlButton.cx, _tlButton.cy, c.size, c.hidden, lift);
     // A button hidden while held lets go
     if (c.hidden && !touchState.editing) touchReleaseCustom(b);
   }
@@ -336,6 +336,17 @@ export function touchShownButton(
   if (touchUpright()) tlUpright(id, out);
   if (lifted) out.cy += defaultLift / touchLayoutScale();
   return out;
+}
+
+/**
+ * Moves a custom button's centre to its upright place (tlUpright) and returns
+ * how far to lift it: those still where tlAddCustom put them go over the
+ * action buttons, so rise with them off the HUD.
+ */
+export function touchUprightCustom(at: ButtonState): number {
+  const { cx, cy } = at;
+  tlUpright(null, at);
+  return at.cx !== cx || at.cy !== cy ? defaultLift : 0;
 }
 
 /**
