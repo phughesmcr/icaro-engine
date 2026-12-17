@@ -8,10 +8,10 @@ interface JoystickManagerOptions {
   zone: HTMLElement;
   mode?: "dynamic" | "semi" | "static";
   size?: number;
-  color?: string;
+  /** Any CSS background, for both parts or each */
+  color?: string | { front: string; back: string };
   fadeTime?: number;
   multitouch?: boolean;
-  restOpacity?: number;
 }
 
 /** The knob's state in a "move" event */
