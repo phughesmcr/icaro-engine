@@ -1,7 +1,6 @@
 // Origin: WinQuake/net.h; WinQuake/net_main.c
 // quake's interface to the networking layer
 
-import { MAX_DATAGRAM } from "../sim/limits.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import {
   type NetReceived,
@@ -9,37 +8,6 @@ import {
   type QSocket,
   type SizeBufLike,
 } from "./framing.ts";
-
-// Network constants
-
-export const NET_NAMELEN = 64;
-
-export const NET_HEADERSIZE = 2 * 4; // 2 * sizeof(unsigned int)
-export const NET_DATAGRAMSIZE = MAX_DATAGRAM + NET_HEADERSIZE;
-
-// NetHeader flags
-export const NETFLAG_LENGTH_MASK = 0x0000ffff;
-export const NETFLAG_DATA = 0x00010000;
-export const NETFLAG_ACK = 0x00020000;
-export const NETFLAG_NAK = 0x00040000;
-export const NETFLAG_EOM = 0x00080000;
-export const NETFLAG_UNRELIABLE = 0x00100000;
-export const NETFLAG_CTL = 0x80000000;
-
-export const NET_PROTOCOL_VERSION = 3;
-
-// Connection request types
-export const CCREQ_CONNECT = 0x01;
-export const CCREQ_SERVER_INFO = 0x02;
-export const CCREQ_PLAYER_INFO = 0x03;
-export const CCREQ_RULE_INFO = 0x04;
-
-// Connection reply types
-export const CCREP_ACCEPT = 0x81;
-export const CCREP_REJECT = 0x82;
-export const CCREP_SERVER_INFO = 0x83;
-export const CCREP_PLAYER_INFO = 0x84;
-export const CCREP_RULE_INFO = 0x85;
 
 export const HOSTCACHESIZE = 8;
 
@@ -156,9 +124,6 @@ class HostCache {
   declare cname: string;
   declare users: number;
   declare maxusers: number;
-  declare driver: number;
-  declare ldriver: number;
-  declare addr: QSockAddr;
 
   constructor() {
     this.name = "";
@@ -166,9 +131,6 @@ class HostCache {
     this.cname = "";
     this.users = 0;
     this.maxusers = 0;
-    this.driver = 0;
-    this.ldriver = 0;
-    this.addr = null;
   }
 }
 

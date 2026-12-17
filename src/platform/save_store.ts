@@ -11,7 +11,7 @@ import {
   storageRemoveSetting,
   storageSetSetting,
 } from "./ports/storage_port.ts";
-import { AUTOSAVE_DIR, SAVE_STORAGE_PREFIX } from "./save_names.ts";
+import { AUTOSAVE_DIR, saveDir, saveKey, saveKeyParts } from "./save_names.ts";
 
 /** What saveStore did: whether the save is stored, and the saves it removed */
 export interface SaveStored {
@@ -106,48 +106,50 @@ export function saveDecode(stored: string): string | null {
 }
 
 // Deviation: browser storage holds about 5 million characters and a large map's
-// save is over 100,000 even deflated, so only one autosave/ save is kept, where
-// Ironwail keeps one per map
+// save is over 100,000 even deflated, so only one autosave/ save is kept for a
+// game directory, where Ironwail keeps one per map
 /**
- * Removes every autosave/ save but keep's (not the "autosave" slot), and
- * returns the names it removed.
+ * Removes every autosave/ save of the running game directory but keep's (not
+ * the "autosave" slot), and returns the names it removed.
  */
 export function savePruneAutosaves(keep: string): string[] {
-  const prefix = SAVE_STORAGE_PREFIX + AUTOSAVE_DIR;
+  const prefix = saveKey(AUTOSAVE_DIR);
   const pruned: string[] = [];
   for (const key of storageListSettingKeys()) {
-    if (key.startsWith(prefix) && key !== SAVE_STORAGE_PREFIX + keep) {
+    if (key.startsWith(prefix) && key !== saveKey(keep)) {
       storageRemoveSetting(key);
-      pruned.push(key.slice(SAVE_STORAGE_PREFIX.length));
+      pruned.push(saveKeyParts(key)!.slot);
     }
   }
   return pruned;
 }
 
 /**
- * Stores a save, already encoded, in the slot name. If storage is full, the
- * autosave/ saves (but name's own) give way to it; they are put back if that
- * isn't room enough.
+ * Stores a save, already encoded, in the running game's slot name. If storage
+ * is full, every game directory's autosave/ saves (but name's own) give way to
+ * it; they are put back if that isn't room enough. pruned names the running
+ * directory's that went.
  */
 export function saveStore(name: string, stored: string): SaveStored {
-  const key = SAVE_STORAGE_PREFIX + name;
+  const key = saveKey(name);
   if (storageSetSetting(key, stored)) return { stored: true, pruned: [] };
 
   const before = new Map<string, string>();
+  const pruned: string[] = [];
   for (const other of storageListSettingKeys()) {
-    if (!other.startsWith(SAVE_STORAGE_PREFIX + AUTOSAVE_DIR)) continue;
+    const parts = saveKeyParts(other);
+    if (
+      other === key || parts === null || !parts.slot.startsWith(AUTOSAVE_DIR)
+    ) continue;
     const value = storageGetSetting(other);
-    if (value !== null) before.set(other, value);
+    if (value === null) continue;
+    before.set(other, value);
+    storageRemoveSetting(other);
+    if (parts.dir === saveDir()) pruned.push(parts.slot);
   }
-  const pruned = savePruneAutosaves(name);
-  if (pruned.length === 0) return { stored: false, pruned };
+  if (before.size === 0) return { stored: false, pruned };
   if (storageSetSetting(key, stored)) return { stored: true, pruned };
 
-  for (const lost of pruned) {
-    const value = before.get(SAVE_STORAGE_PREFIX + lost);
-    if (value !== undefined) {
-      storageSetSetting(SAVE_STORAGE_PREFIX + lost, value);
-    }
-  }
+  for (const [lost, value] of before) storageSetSetting(lost, value);
   return { stored: false, pruned: [] };
 }

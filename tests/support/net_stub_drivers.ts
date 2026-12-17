@@ -121,8 +121,6 @@ export function withStubDrivers(found0, found1, fn) {
     netState.defaultNetHostPort = saved.defaultport;
     netState.hostCacheCount = 0;
     netState.slistInProgress = false;
-    netState.slistSilent = false;
-    netState.slistLocal = true;
     cmd.cbufInit();
   }
 }

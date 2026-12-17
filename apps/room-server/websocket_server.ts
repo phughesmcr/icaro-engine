@@ -41,6 +41,7 @@ import {
   WS_MAX_MESSAGE_BYTES,
 } from "../../src/net/framing.ts";
 import {
+  MAX_PENDING_BYTES_SERVER,
   MAX_PENDING_MESSAGES_SERVER,
   MAX_UNRELIABLE_RUN_SERVER,
   netChannelBuildHandshakeReply,
@@ -288,6 +289,7 @@ function _acceptSocket(
 
   const sequencer = new NetChannelSequencer({
     maxPendingMessages: MAX_PENDING_MESSAGES,
+    maxPendingBytes: MAX_PENDING_BYTES_SERVER,
     maxUnreliableRun: MAX_UNRELIABLE_RUN_SERVER,
   });
   const conn: ClientConnection = {
@@ -409,7 +411,7 @@ function _protocolError(
     detail,
   );
   connectionLost(conn, reason);
-  conn.pendingMessages.length = 0;
+  conn.sequencer.clear();
 }
 
 /**
@@ -556,7 +558,7 @@ function _finishClose(conn: ClientConnection): void {
   conn.connected = false;
   conn.dead = true;
   _clearTimers(conn);
-  conn.pendingMessages.length = 0;
+  conn.sequencer.clear();
 
   const socket = conn.socket;
   socket.onmessage = null;

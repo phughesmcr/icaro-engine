@@ -14,7 +14,6 @@ import {
   withStubDrivers,
 } from "../support/net_stub_drivers.ts";
 
-const net = await import("../../src/net/socket.ts");
 const { netSlistF } = await import("../../src/net/commands.ts");
 const { netPoll } = await import("../../src/net/driver.ts");
 const cmd = await import("../../src/console/cmd.ts");
@@ -65,12 +64,11 @@ Deno.test("port sets net_hostport and DEFAULTnet_hostport, and relistens", () =>
   });
 });
 
-Deno.test("slist drives slistInProgress and hostCacheCount, then resets the flags", () => {
+Deno.test("slist drives slistInProgress and hostCacheCount", () => {
   const local = { name: "local", map: "start", users: 1, maxusers: 4 };
   const remote = { name: "remote", map: "e1m1", users: 2, maxusers: 8 };
   withStubDrivers(local, remote, (s0, s1) => {
     netState.hostCacheCount = 5; // left over from an earlier search
-    netState.slistLocal = false;
     netSlistF();
     assertEqual(netState.slistInProgress, true, "in progress");
     assertEqual(netState.hostCacheCount, 0, "cache cleared");
@@ -89,7 +87,11 @@ Deno.test("slist drives slistInProgress and hostCacheCount, then resets the flag
     netState.hostCacheCount = 0;
 
     pollUntilDone();
-    assertEqual(s0.calls.length, 0, "slistLocal false skips driver 0");
+    assertEqual(
+      s0.calls.some((c) => c.join() === "searchForHosts,false"),
+      true,
+      "driver 0 is searched too",
+    );
     assertEqual(
       s1.calls.some((c) => c.join() === "searchForHosts,true"),
       true,
@@ -103,31 +105,8 @@ Deno.test("slist drives slistInProgress and hostCacheCount, then resets the flag
       "PrintSlist row",
     );
     assertEqual(out.includes("== end list =="), true, "trailer");
-    assertEqual(netState.slistSilent, false, "slistSilent reset");
-    assertEqual(netState.slistLocal, true, "slistLocal reset");
+    assertEqual(netState.slistInProgress, false, "search done");
   });
-});
-
-Deno.test("a silent slist prints nothing and searches the local driver", () => {
-  withStubDrivers(
-    { name: "local", map: "start", users: 1, maxusers: 0 },
-    null,
-    (s0, s1) => {
-      netState.slistSilent = true;
-      netSlistF();
-      assertEqual(netState.slistInProgress, true, "in progress");
-      pollUntilDone();
-      assertEqual(printed.length, 0, "silent");
-      assertEqual(
-        s0.calls.some((c) => c.join() === "searchForHosts,false"),
-        true,
-        "slistLocal true searches driver 0",
-      );
-      assertEqual(s1.calls.length > 0, true, "driver 1 searched too");
-      assertEqual(net.hostcache[0].name, "local", "local host cached");
-      assertEqual(netState.slistSilent, false, "slistSilent reset");
-    },
-  );
 });
 
 Deno.test("slist asks twice, 0.75 s apart, and reads replies every 0.1 s for 1.5 s", () => {

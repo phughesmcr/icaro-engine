@@ -58,6 +58,14 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | Choosing a skill with a map | IW | missing | a map starts at the current skill |
 | Left stick and held buttons in menus | QS, IW | missing | the stick works only in VR, and a held button doesn't repeat |
 | Chat lines over 31 characters | QS, IW | missing | id's limit; theirs is 255 |
+| More rows in the key bindings menu: quick save and load, scores, chat, screenshot, and the load, save, maps and options menus | IW | missing | Ironwail also has a page for gamepad buttons, a search, and three keys for an action where Icaro has two |
+| A mod's own rows in that menu (`bindlist.lst`) | IW, QSS | missing | |
+| `impulse` with a list, which takes the best weapon you have ammo for (`impulse 8 7 5`) | QSS | missing | only the first number is used |
+| `bf` with a colour | QSS | missing | always id's gold flash |
+| Codes at the start of a centre print (`/P`, `/W`, `/F`, `/I`) | QSS, FTE | missing | they show as text |
+| Entities attached to another by the server (`setattachment`) | QSS, FTE | missing | done for client QuakeC's own entities |
+| `EF_ADDITIVE`, `EF_FULLBRIGHT`, `EF_NOSHADOW`, `EF_GREEN` and `EF_NOMODELFLAGS` on an entity | QSS | missing | all but the first need more than the one byte that effects are sent in |
+| Menu QuakeC (`menu.dat`), and `in_bind` | QSS, FTE | missing | client QuakeC can set and switch sets of bindings itself |
 | Reduced motion, captions and colour-blind aids in the game | Icaro | missing | only the intro page follows the reduced-motion setting |
 | Spectators, and their cameras (`cl_cam.c`) | QW | planned | the movement for flying through a level is there and a server's QuakeC can use it; joining without a player, following one and being sent what they see are not |
 
@@ -81,9 +89,10 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
   did; QuakeSpasm and Ironwail drop them.
 - A connection lost while you type a chat line leaves the keys going to it until
   Escape. (unchecked)
-- Not compared with their C source yet: the save, multiplayer and key menus, and
-  Quakespasm-Spiked's additions to the client. The rest was read side by side, not
-  run.
+- Every game directory shares one set of save slots (`quake_save_s0` and so on),
+  where id's are files in each game's own directory. Saving in one mod overwrites
+  another's slot, and the Load menu lists saves the running game can't use.
+- Most of the comparison with the C was read side by side, not run.
 
 ## Decisions
 

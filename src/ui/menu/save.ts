@@ -30,10 +30,7 @@ import {
   setKeyDest,
 } from "./menu_state.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
-import {
-  SAVE_STORAGE_PREFIX,
-  SAVEGAME_VERSION_KEX,
-} from "../../platform/save_names.ts";
+import { SAVEGAME_VERSION_KEX, saveKey } from "../../platform/save_names.ts";
 import { mTapConfirm } from "./big_rows.ts";
 import { mInGame } from "./dispatch.ts";
 
@@ -59,7 +56,7 @@ function mScanSaves() {
   }
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
-    const saveData = storageGetSetting(SAVE_STORAGE_PREFIX + "s" + i);
+    const saveData = storageGetSetting(saveKey("s" + i));
     if (saveData === null) continue;
 
     const lines = saveData.split("\n", 3);
