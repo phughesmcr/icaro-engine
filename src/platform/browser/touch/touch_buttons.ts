@@ -11,6 +11,7 @@ import {
 } from "./touch_layout.ts";
 import type { TouchControl } from "./touch_state.ts";
 import { BUTTON_CSS, haptic, makeDiv, touchEls } from "./touch_dom.ts";
+import { HINT_FIRE, HINT_WEAPONS, hintDid } from "./touch_hints.ts";
 import {
   type CustomButton,
   customButtons,
@@ -67,6 +68,7 @@ export function holdControl(b: HoldButton): TouchControl {
       last.t = e.timeStamp;
     },
     up(id) {
+      if (b.id === "touch-fire" || b.id === "touch-fire2") hintDid(HINT_FIRE);
       b.lastPos.delete(id);
       // (not there if hiding the button already let go)
       if (b.touches.delete(id) && b.touches.size === 0) touchReleaseHold(b);
@@ -100,6 +102,7 @@ export function tapControl(b: TapButton): TouchControl {
     },
     move() {},
     up() {
+      if (b.id === "touch-weapon-prev") hintDid(HINT_WEAPONS);
       const n = (tapping.get(b) ?? 1) - 1;
       tapping.set(b, n);
       if (n === 0) b.el.style.background = "rgba(0, 0, 0, 0.25)";

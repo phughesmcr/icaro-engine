@@ -239,6 +239,19 @@ const advancedItems: readonly TouchItem[] = [
     step: 0.1,
   },
   { kind: "toggle", label: "Vibration", cvar: "touch_haptics" },
+  // Turning it on shows all the first-run hints again, also while only the
+  // weapons one is still owed (touch_hints 2)
+  {
+    kind: "setting",
+    id: "show_hints",
+    label: "Show Hints",
+    get: () => cvarVariableValue("touch_hints") === 1,
+    set: () =>
+      cvarSetValue(
+        "touch_hints",
+        cvarVariableValue("touch_hints") === 1 ? 0 : 1,
+      ),
+  },
   // The HUD along the top (Quake)
   { kind: "toggle", label: "Touch HUD", cvar: "touch_hud", optional: true },
 ];

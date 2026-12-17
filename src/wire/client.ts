@@ -65,8 +65,34 @@ import {
   hostAutoSave,
   hostAutosaveVisible,
 } from "../host/commands/save_page.ts";
-import { clientMovevars } from "../client/predict/prediction.ts";
+import {
+  clientMovevars,
+  clViewFliesOrClimbs,
+} from "../client/predict/prediction.ts";
 import { scrFovScale } from "../ui/screen/view_size.ts";
+
+// GameClient.downOnlyDives, asked once a map: it reads the search path
+let diveWorld: object | null = null;
+let onlyDives = false;
+// DOWN stays this long after it last did something: a swimmer bobbing at the
+// surface is in and out of the water many times a second
+const DIVE_LINGER_MS = 1000;
+let diveUntil = 0;
+
+/** TouchPort.canDescend */
+function touchCanDescend(): boolean {
+  if (cl.worldmodel !== diveWorld) {
+    diveWorld = cl.worldmodel;
+    onlyDives = gameClientState.client?.downOnlyDives() ?? false;
+    diveUntil = 0;
+  }
+  if (!onlyDives) return true;
+  const now = performance.now();
+  if (cl.inwater || clViewFliesOrClimbs() || hostState.noclipAnglehack) {
+    diveUntil = now + DIVE_LINGER_MS;
+  }
+  return now < diveUntil;
+}
 
 /**
  * Installs what the browser input modules (in_web, touch) read of the engine.
@@ -140,6 +166,7 @@ export function wireInput(menu: InWebMenuPort | null): void {
     server: localServerInput,
     hasWeapons: () =>
       gameClientState.client?.hasWeapons(cl.items, cl.stats) ?? true,
+    canDescend: touchCanDescend,
     inAttack,
     inDown,
     inJump,

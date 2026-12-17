@@ -843,6 +843,7 @@ function gpGetEnabled(): Gamepad | null {
  */
 function gpPollButtons(): void {
   const gp = gpGetEnabled();
+  touchArea.gamepad = gp !== null;
   if (gp === null) {
     // The pad went away: the touch overlay comes back
     gamepadHidTouch = false;

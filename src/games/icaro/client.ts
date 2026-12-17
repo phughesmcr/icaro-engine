@@ -4,6 +4,7 @@
 // Other games' client halves are loaded beside it, so nothing here acts at
 // import: it all starts with the init members.
 
+import { comModDirs } from "../../fs/game_files.ts";
 import { scrModalMessage } from "../../ui/screen/modal.ts";
 import {
   scrBeginLoadingPlaque,
@@ -83,6 +84,8 @@ const icaroClient: GameClient = {
   hasWeapons,
   // the base has no weapons, and a game over it names none
   autoFireRules: () => null,
+  // the base's QuakeC doesn't read it; a game over the base might
+  downOnlyDives: () => comModDirs().length === 0,
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,

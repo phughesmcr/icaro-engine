@@ -2,6 +2,7 @@
 // Origin: Icaro
 // Drag to look: the look area, and the turn any aiming finger makes
 
+import { HINT_LOOK, hintDid } from "./touch_hints.ts";
 import { type TouchControl, touchState } from "./touch_state.ts";
 import {
   touch_look_accel,
@@ -88,6 +89,7 @@ export const lookControl: TouchControl = {
   },
   move(e) {
     if (e.pointerId !== touchState.lookTouch) return;
+    hintDid(HINT_LOOK);
     addLook(
       e.clientX - lastLookPos.x,
       e.clientY - lastLookPos.y,

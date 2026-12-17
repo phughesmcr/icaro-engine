@@ -341,19 +341,24 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     // A list too long to show at once: "More" scrolls it, and so does the
     // cursor; rows keep their index
     const count = menu_dispatch.mMenuRows().length;
-    assertEqual(count, 14, "with Quake's Touch HUD");
+    assertEqual(count, 15, "with Quake's Touch HUD");
     const first = menu_dispatch.mMenuRowAt(160, top + 4);
     assertEqual(first, 0, "scrolled to the top");
     finger(160, top + 6 * rowH + 12);
     assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 6, "the rest");
     assertEqual(cursor(), 6, "the cursor comes along");
     finger(160, top + 6 * rowH + 12);
-    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 8, "the last rows");
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 9, "the last rows");
     finger(160, top + 6 * rowH + 12);
     assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 0, "back to the top");
     menu_dispatch.mKeydown(keyCodes.K_UPARROW);
     assertEqual(cursor(), count - 1, "up wraps to the last row");
-    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 8, "and shows it");
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 9, "and shows it");
+
+    // Only the weapons hint owed: the row brings them all back
+    cvar.cvarSetValue("touch_hints", 2);
+    finger(100, menu_touch.mTouchShowRow("touch_hud") - rowH); // the row above
+    assertEqual(cvar.cvarVariableValue("touch_hints"), 1, "all the hints");
 
     const screenOn = menu_touch.mTouchShowRow("touch_look_screen");
     finger(100, screenOn);
