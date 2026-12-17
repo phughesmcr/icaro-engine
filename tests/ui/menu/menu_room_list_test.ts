@@ -123,14 +123,26 @@ function drawMenu() {
   return drawn;
 }
 
+// The reply of a lobby that lists player rooms, or of one that doesn't
+const listed = (entries) => ({ publicRooms: true, rooms: entries });
+const unlisted = () => ({ publicRooms: false, rooms: [] });
+
 function rooms(...ids) {
-  return ids.map((id) => ({
+  return listed(ids.map((id) => ({
     id: id,
     name: id,
     map: "e1m1",
     playerCount: 0,
     maxPlayers: 4,
-  }));
+  })));
+}
+
+// Leaves the menus knowing that the lobby lists rooms
+async function knowList() {
+  cmd.cmdExecuteString("menu_lanconfig");
+  queryCalls.at(-1).d.resolve(listed([]));
+  await settle();
+  reset();
 }
 
 const joinGlobals = () => ({
@@ -190,6 +202,7 @@ stateTest(
     await withGlobals(joinGlobals(), async () => {
       try {
         reset();
+        await knowList();
         cmd.cmdExecuteString("menu_lanconfig");
         menu_dispatch.mKeydown(32);
 
@@ -342,14 +355,14 @@ stateTest("null and malformed room entries are skipped", async () => {
     try {
       reset();
       cmd.cmdExecuteString("menu_lanconfig");
-      queryCalls[0].d.resolve([
+      queryCalls[0].d.resolve(listed([
         null,
         "ROOM",
         { id: "NOMAP", playerCount: 0, maxPlayers: 4 },
         { id: 7, map: "e1m1", playerCount: 0, maxPlayers: 4 },
         { id: "NAN", map: "e1m1", playerCount: "x", maxPlayers: 4 },
         { id: "GOOD", map: "e1m2", playerCount: 1, maxPlayers: 4 },
-      ]);
+      ]));
       await settle();
 
       const text = drawMenu();
@@ -362,20 +375,47 @@ stateTest("null and malformed room entries are skipped", async () => {
   });
 });
 
-stateTest("a reply that is not an array is an empty list", async () => {
-  await withGlobals(joinGlobals(), async () => {
-    try {
-      reset();
-      cmd.cmdExecuteString("menu_lanconfig");
-      queryCalls[0].d.resolve(null);
-      await settle();
-      assertEqual(drawMenu().includes("No games found"), true, "no games");
-      assertEqual(joinSelected(), null, "nothing to join");
-    } finally {
-      keyState.keyDest = keyCodes.key_game;
-    }
-  });
-});
+stateTest(
+  "with no room list Join asks for a code and Start Game has no Listed row",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        officialServers = [{ name: "Arena", address: "wss://a.example" }];
+        const ids = () =>
+          menu_dispatch.mAgentState().rows.map((r) => r.id).join(" ");
+
+        cmd.cmdExecuteString("menu_lanconfig");
+        queryCalls[0].d.resolve(unlisted());
+        await settle();
+        assertEqual(
+          ids(),
+          "lanconfig.server_arena lanconfig.status lanconfig.code",
+          "the official server stays",
+        );
+        const text = drawMenu();
+        assertEqual(text.includes("No games found"), false, "no empty list");
+        assertEqual(text.includes("Type a friend's"), true, "asks for a code");
+
+        cmd.cmdExecuteString("menu_gameoptions");
+        assertEqual(ids().includes("gameoptions.listed"), false, "no Listed");
+        menu_dispatch.mKeydown(keyCodes.K_UPARROW); // wraps from begin game
+        const state = menu_dispatch.mAgentState();
+        assertEqual(state.rows[state.cursor].id, "gameoptions.level", "last");
+
+        cmd.cmdExecuteString("menu_lanconfig");
+        queryCalls[1].d.resolve(rooms("R1"));
+        await settle();
+        cmd.cmdExecuteString("menu_gameoptions");
+        assertEqual(ids().includes("gameoptions.listed"), true, "Listed back");
+      } finally {
+        officialServers = [];
+        keyState.keyDest = keyCodes.key_game;
+        menuState.mState = menu_state_ns.m_none;
+      }
+    });
+  },
+);
 
 // Return state
 
@@ -456,6 +496,7 @@ stateTest(
     await withGlobals(joinGlobals(), async () => {
       try {
         reset();
+        await knowList();
         cmd.cmdExecuteString("menu_lanconfig");
         let state = menu_dispatch.mAgentState();
         assertEqual(
@@ -522,7 +563,7 @@ stateTest("Join Game says what is wrong with a typed room code", async () => {
       ) {
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
-        queryCalls[0].d.resolve([]);
+        queryCalls[0].d.resolve(listed([]));
         await settle();
         for (const c of typed) menu_dispatch.mKeydown(c.charCodeAt(0));
         assertEqual(joinSelected(), null, typed + " joins nothing");

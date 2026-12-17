@@ -98,6 +98,7 @@ Deno.test("LOBBY_HOST registers a private room by default and replies with its r
     hostName: " Ann\u0007 ",
     options: { coop: 1, skill: 9, bogus: 1 },
     base: "icaro",
+    revision: 8,
   });
   assert(RTC_ROOM_CODE_PATTERN.test(room.id), "8-character code: " + room.id);
   assertEqual(room.transport, "rtc", "transport");
@@ -107,6 +108,7 @@ Deno.test("LOBBY_HOST registers a private room by default and replies with its r
   assertEqual(room.hostName, "Ann", "name sanitized");
   assertEqual(room.public, false, "private by default");
   assertEqual(room.base, "icaro", "the host's content");
+  assertEqual(room.revision, 8, "the host's build");
   assertEqual(
     JSON.stringify(room.options),
     '{"coop":1,"skill":3}',
@@ -121,6 +123,16 @@ Deno.test("LOBBY_HOST registers a private room by default and replies with its r
   );
   assert(lobby.isLongLived("h1"), "host socket stays open");
   assert(lobby.hasRoom(room.id), "room exists");
+
+  // A joiner gets it; an older host sends none, and nonsense isn't kept
+  const joined = await join(lobby, "j1", "10.0.0.9", room.id);
+  assertEqual(body(joined[0]).revision, 8, "a joiner's record");
+  for (const [sid, revision] of [["h3", undefined], ["h4", "8"], ["h5", 1.5]]) {
+    const other = await host(lobby, sid, "10.0.1." + sid.slice(1), {
+      revision,
+    });
+    assertEqual("revision" in other.room, false, "revision " + revision);
+  }
 
   // One room per socket
   const again = await lobby.handle("h1", LOBBY_HOST, json({}), 0);

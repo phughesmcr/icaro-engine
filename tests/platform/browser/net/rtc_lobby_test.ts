@@ -33,9 +33,13 @@ const {
   rtcLobbySetTimeouts,
   rtcLobbyGetStateForTest,
   rtcLobbySetTurnstileTokenSource,
+  rtcLobbySetReloadOffer,
   RTCLOBBY_ROOM_CODE,
 } = await import("../../../../src/platform/browser/net/rtc_lobby.ts");
 const { RtcLobby } = await import("../../../../apps/lobby/lobby_rtc.ts");
+const { ICARO_REVISION } = await import(
+  "../../../../src/net/protocol/protocol_defs.ts"
+);
 const { Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
   "../../../../src/net/protocol/lobby.ts"
 );
@@ -150,7 +154,8 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
   FakeRTCPeerConnection.instances.length = 0;
 
   const lobbyServer = makeLobbyServer(turnstile, iceServers);
-  rtcLobbyInit(() => LOBBY_URL, () => true); // net/driver.ts passes its "listening"
+  // net/driver.ts passes its "listening" and the build's revision
+  rtcLobbyInit(() => LOBBY_URL, () => true, ICARO_REVISION);
   cvarSet("noexit", "0");
   cvarSet("samelevel", "0");
 
@@ -552,6 +557,53 @@ Deno.test("RTC lobby: joining a room that runs other content restarts the page o
   }
 });
 
+Deno.test("RTC lobby: a joiner on another build than the host's is told who must reload", async () => {
+  const { lobbyServer, teardown } = setup();
+  const savedLocation = globalThis.location;
+  globalThis.location = {
+    origin: "https://example.test",
+    pathname: "/",
+    search: "",
+  };
+  const offers = [];
+  rtcLobbySetReloadOffer((url) => offers.push(url));
+  try {
+    const hosting = rtcLobbyHostRoom({}, svs.spawncount, false);
+    spawn();
+    const room = await hosting;
+    const stored = lobbyServer.lobby.rooms.get(room.id).room;
+    assertEqual(stored.revision, ICARO_REVISION, "the host sends its build");
+
+    const join = () => captureOutput(() => rtc.rtcConnect("rtc:" + room.id));
+
+    stored.revision = ICARO_REVISION + 1; // this page is the old one
+    const older = await join();
+    assertEqual(older.result, null, "not joined");
+    assert(older.output.includes("Reload the page to join"), older.output);
+    await join();
+    assertEqual(
+      offers.join(),
+      "https://example.test/?room=" + room.id,
+      "a reload offered, once",
+    );
+
+    stored.revision = ICARO_REVISION - 1; // the host's is
+    const newer = await join();
+    assertEqual(newer.result, null, "not joined");
+    assert(newer.output.includes("Host must reload the page"), newer.output);
+    assertEqual(offers.length, 1, "nothing to reload here");
+
+    delete stored.revision; // an older host or lobby
+    const unknown = await join();
+    assert(unknown.result !== null, "joined as before");
+  } finally {
+    rtcLobbySetReloadOffer(null);
+    if (savedLocation === undefined) delete globalThis.location;
+    else globalThis.location = savedLocation;
+    await teardown();
+  }
+});
+
 Deno.test("RTC lobby: a joiner whose connection drops reconnects to the room by code", async () => {
   const { lobbyServer, teardown } = setup();
   const env = makeReconnect();
@@ -669,7 +721,7 @@ Deno.test("RTC lobby: a reconnect the lobby turns away as full keeps retrying", 
 Deno.test("RTC lobby: without a WebSocket lobby, joining and hosting fail and the exit rules reset", async () => {
   const { lobbyServer, teardown } = setup();
   try {
-    rtcLobbyInit(() => null, () => true);
+    rtcLobbyInit(() => null, () => true, ICARO_REVISION);
     assertEqual(rtcLobbyCanHost(), false, "can't host");
 
     const { result, output } = await captureOutput(() =>
