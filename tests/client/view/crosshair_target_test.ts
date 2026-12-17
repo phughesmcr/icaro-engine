@@ -3,6 +3,7 @@
 // @ts-nocheck: a fake world, model and snapshot
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
+import { makeHull } from "../../support/hull.ts";
 
 await import("../../support/server_calls.ts");
 await import("../../support/client_calls.ts");
@@ -25,12 +26,12 @@ const rules = {
 /** A world with nothing in it */
 const emptyWorld = {
   type: mod_brush,
-  hulls: [{
+  hulls: [makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: 0,
     planes: [],
     clipnodes: [],
-  }],
+  })],
 };
 
 Deno.test("the crosshair target says how far and how many degrees off", () => {

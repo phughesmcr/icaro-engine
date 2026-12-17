@@ -3,6 +3,7 @@
 // @ts-nocheck: a fake world, models and snapshot
 
 import { assertEqual } from "../../support/assert.ts";
+import { makeHull } from "../../support/hull.ts";
 
 await import("../../support/server_calls.ts");
 await import("../../support/client_calls.ts");
@@ -55,7 +56,7 @@ function brushModel(wall: number, contents = CONTENTS_EMPTY) {
     name: "maps/test.bsp",
     type: mod_brush,
     nodes: [{ contents }],
-    hulls: [{
+    hulls: [makeHull({
       firstclipnode: 0,
       lastclipnode: 0,
       planes: [{ type: 0, normal: new Float32Array([1, 0, 0]), dist: wall }],
@@ -63,7 +64,7 @@ function brushModel(wall: number, contents = CONTENTS_EMPTY) {
         planenum: 0,
         children: [CONTENTS_SOLID, CONTENTS_EMPTY],
       }],
-    }],
+    })],
   };
 }
 
