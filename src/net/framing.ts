@@ -176,8 +176,6 @@ export const NET_MAX_PACKET_BYTES = NET_MAXMESSAGE + NET_PACKET_HEADER_BYTES;
  */
 export const ICARO_REVISION = 16;
 
-/** The most revisions the handshake byte can name */
-export const NET_HANDSHAKE_MAX_REVISION = 255;
 export const HANDSHAKE_ACCEPT = 0;
 export const HANDSHAKE_REJECT = 1;
 const HANDSHAKE_MAGIC = [0x49, 0x43, 0x41, 0x52, 0x4f] as const; // "ICARO"

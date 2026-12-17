@@ -188,7 +188,7 @@ The server writes one line for each join that fails before the player is in the
 game (`src/platform/join_log.ts`).
 
 ```text
-Join refused: 198.51.100.3:52026: wrong protocol version (client 1, server 3)
+Join refused: 198.51.100.3:52026: wrong revision (client 1, server 16)
 Join refused: 198.51.100.4:52031: server is full
 Join refused: too many connections from one address (8 open)
 Join dropped: 198.51.100.9:52033: the client disconnected (player "Ranger")

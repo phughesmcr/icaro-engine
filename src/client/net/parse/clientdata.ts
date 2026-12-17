@@ -1,6 +1,7 @@
 // Origin: WinQuake/cl_parse.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c
 // svc_clientdata, QuakeWorld playerinfo and move acknowledgements.
 
+import { clientHostCalls } from "../../host_calls.ts";
 import {
   ENTALPHA_DEFAULT,
   ENTSCALE_DEFAULT,
@@ -42,6 +43,7 @@ import {
   PF_EFFECTS,
   PF_EMITEFFECT,
   PF_EXTEND,
+  PF_EXTEND_KNOWN,
   PF_LERPFINISH,
   PF_MODEL,
   PF_MSEC,
@@ -306,7 +308,14 @@ export function clParsePlayerInfo() {
   // a short, and PF_EXTEND's byte for the bits above it
   let flags = msgReadShort() & 0xFFFF;
   if (flags & PF_EXTEND) {
-    flags |= msgReadByte() << 16;
+    const extra = msgReadByte();
+    if (extra & ~(PF_EXTEND_KNOWN >> 16)) {
+      clientHostCalls.hostError(
+        "CL_ParsePlayerInfo: unknown bits 0x" + extra.toString(16) +
+          " of PF_EXTEND",
+      );
+    }
+    flags |= extra << 16;
   }
 
   // Always read origin and frame

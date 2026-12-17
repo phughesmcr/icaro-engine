@@ -446,6 +446,9 @@ export const PF_LERPFINISH = 1 << 18;
 // numbers svcdp_precache names
 export const PF_TRAILEFFECT = 1 << 19;
 export const PF_EMITEFFECT = 1 << 20;
+/** The bits of PF_EXTEND's byte this revision defines (bit 15 is PF_EXTEND) */
+export const PF_EXTEND_KNOWN = PF_NOPREDICT | PF_SCALE | PF_LERPFINISH |
+  PF_TRAILEFFECT | PF_EMITEFFECT;
 
 // command move bits (for delta compression of Usercmd)
 export const CM_ANGLE1 = 1 << 0;

@@ -15,7 +15,6 @@ import {
 import {
   HANDSHAKE_ACCEPT,
   HANDSHAKE_REJECT,
-  NET_HANDSHAKE_MAX_REVISION,
   NET_PACKET_HEADER_BYTES,
   NET_PACKET_MAGIC,
   netDefaults,
@@ -147,10 +146,7 @@ const OLD_BUILD_VERSION = 3;
 const ASCII_ICARO = [0x49, 0x43, 0x41, 0x52, 0x4f];
 
 Deno.test("NetChannel: a build from before revision 16 and one from after it refuse each other at once, saying which is older", () => {
-  assert(
-    ICARO_REVISION <= NET_HANDSHAKE_MAX_REVISION,
-    "the handshake names the revision in one byte",
-  );
+  assert(ICARO_REVISION <= 255, "the handshake names the revision in one byte");
 
   // old client, new server: the new server refuses its hello
   const oldHello = new Uint8Array([...ASCII_ICARO, OLD_BUILD_VERSION]);

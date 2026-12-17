@@ -324,7 +324,9 @@ and pusher stops until revision 16 and are free.
   They are part of the entity state a delta is from, so a value that hasn't
   changed since the state the client acknowledged (or the baseline) costs
   nothing, and a new entity starts from the default (0, or `ENTSCALE_DEFAULT`
-  for scale), as does an edict number reused after a free. A snapshot that
+  for scale), as does an edict number reused after a free: the server's `PE_REMOVE` for the
+  old entity makes the client forget its state, and without one the new entity
+  deltas from the old state, which is still right because both sides hold it. A snapshot that
   overflows the datagram keeps the client's copy of the entities it left out,
   fields included, so the state the server deltas the next from is the client's.
   - **Moments.** A time on the wire is a server time in milliseconds modulo 65536,

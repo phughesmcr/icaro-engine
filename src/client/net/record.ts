@@ -63,7 +63,6 @@ import {
   svc_deltapacketentities,
   svc_disconnect,
   svc_fog,
-  svc_icaro_ext,
   svc_packetentities,
   svc_playerinfo,
   svc_serverinfo,
@@ -397,11 +396,6 @@ export function recEndCmd(cmd: number, start: number, end: number): void {
     return;
   }
 
-  if (pendingStatic !== null) {
-    writePendingStatic();
-    if (cmd === svc_icaro_ext) return; // the scale it set is in
-  }
-
   if (noted) {
     copyCmd(cmd, src, start, end);
     return;
@@ -440,20 +434,13 @@ export function recEndCmd(cmd: number, start: number, end: number): void {
     case svc_spawnstatic2:
       // both engines stop at more than MAX_STATIC_ENTITIES
       if (cl.numStatics > REC_MAX_STATICS) break;
-      // held until the next command: ICARO_EXT_STATICSCALE follows and sets
-      // the scale that B_SCALE carries
-      pendingStatic = clStaticEntities[cl.numStatics - 1].baseline;
+      writeBaseline(
+        svc_spawnstatic2,
+        -1,
+        clStaticEntities[cl.numStatics - 1].baseline,
+      );
       break;
   }
-}
-
-// a static entity's baseline, written when the command after it has been read
-let pendingStatic: EntityState | null = null;
-
-function writePendingStatic(): void {
-  const s = pendingStatic!;
-  pendingStatic = null;
-  writeBaseline(svc_spawnstatic2, -1, s);
 }
 
 /** Copies one command with its coordinates and byte angles rewritten */
@@ -725,7 +712,6 @@ export function recServerInfo(
 ): void {
   if (cls.demoplayback === true) return;
   soundCount = sounds.length;
-  pendingStatic = null;
   head.len = 0;
   headOn = cls.signon < 2;
   capture = recOn || headOn;
@@ -771,7 +757,6 @@ export function recClearSignons(): void {
 export function recEndMessage(): void {
   if (capture === false) return;
   capture = false;
-  if (pendingStatic !== null) writePendingStatic();
   if (sawPacket === true && recRefused === false) writeSnapshot();
   else if (sawClientdata === true) writeClientdata();
   commit();

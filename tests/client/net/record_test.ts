@@ -76,6 +76,9 @@ const {
   CM_ANGLE2,
   PS_NOLERP,
   PE_EXTEND2,
+  PF_EXTEND,
+  PF_LERPFINISH,
+  PF_SCALE,
   PE_LERPFINISH,
   PE_SCALE,
   momentToWire,
@@ -539,7 +542,13 @@ function snapshot(time, players, entities, before = () => {}) {
   for (const p of players) {
     w.byte(protocol.svc_playerinfo);
     w.byte(p.slot);
-    w.short(PF_COMMAND | PF_MODEL | PF_SKINNUM | PF_EFFECTS | PF_ALPHA);
+    const ext = (p.scale !== undefined ? PF_SCALE : 0) |
+      (p.lerp !== undefined ? PF_LERPFINISH : 0);
+    w.short(
+      PF_COMMAND | PF_MODEL | PF_SKINNUM | PF_EFFECTS | PF_ALPHA |
+        (ext !== 0 ? PF_EXTEND : 0),
+    );
+    if (ext !== 0) w.byte(ext >> 16);
     for (const c of p.origin) w.coord(c);
     w.short(p.frame);
     w.byte(CM_ANGLE1 | CM_ANGLE2);
@@ -549,6 +558,8 @@ function snapshot(time, players, entities, before = () => {}) {
     w.byte(p.skin);
     w.byte(p.effects);
     w.byte(p.alpha);
+    if (p.scale !== undefined) w.byte(p.scale);
+    if (p.lerp !== undefined) w.short(momentToWire(p.lerp));
   }
   w.byte(protocol.svc_packetentities);
   for (const e of entities) {
@@ -659,6 +670,8 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
         skin: 2,
         effects: 4,
         alpha: 128,
+        scale: 48, // PF_SCALE
+        lerp: 1 + 100 / 255, // PF_LERPFINISH
       },
     ], [
       {
@@ -769,6 +782,9 @@ Deno.test("a snapshot's entities are what QuakeSpasm's CL_ParseUpdate makes of t
   assertEqual(norm(p2.angles[1]), fromAngle16(270), "yaw from the command");
   assertEqual(p2.skin, 2, "player skin");
   assertEqual(p2.alpha, 128, "player alpha");
+  assertEqual(p2.scale, 48, "player scale, from PF_SCALE");
+  assertEqual(p2.lerpfinish, 100, "player lerp finish, from PF_LERPFINISH");
+  assertEqual(p1.scale, 16, "a player without PF_SCALE has the default");
 });
 
 Deno.test("svc_clientdata is FitzQuake's layout of what was parsed", () => {
