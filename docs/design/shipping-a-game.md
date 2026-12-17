@@ -47,7 +47,7 @@ same for all three.
 | --- | --- | --- | --- |
 | On the maker's disk | 172 MB: the repository and its packages | 32 MB, or 8 MB without source maps | the same as (b), and Deno or Node |
 | Steps to a site that says "Swarm" | 4 commands, and 4 files to edit by hand | pack the game, copy it in, and 4 built files to edit by hand | 1 settings file, 1 command |
-| First build | 13.9 s: clone 3.2, install 1.5, pack under 0.1, build 9.1 | none | 0.4 s |
+| First build | 13.9 s: clone 3.2, install 1.5, pack under 0.1, plain client build 9.1 | none | 0.4 s |
 | Later builds | 8.7 s | none | 0.06 s |
 | Plays from a plain file server, in a subfolder too | not tried; it plays from Cloudflare's local server [run] | yes [run] | yes at the root [run]; a subfolder not tried |
 | Plays with the server switched off | not tried | only if `sw.js` is edited by hand [code] | yes [run] |
@@ -61,9 +61,10 @@ the privacy page and the launcher's text.
 
 What each couldn't do:
 
-- **(a) The fork** hands the maker the whole engine to keep up to date. A fork that
-  changed only names and addresses was merged with `dev`: from three days back, one file
-  conflicted; from two weeks back, four did. `dev` took 893 merges and commits in those
+- **(a) The fork** hands the maker the whole engine to keep up to date. A fork with
+  ten lines of names and addresses changed, in the two `wrangler.jsonc` files,
+  `index.html`, `manifest.webmanifest` and the launcher's `intro.ts`, was merged with
+  `dev`: from three days back, one file conflicted; from two weeks back, four did. `dev` took 893 merges and commits in those
   two weeks.
 - **(b) The build and a folder** has no tool to pack the game, so the maker needs the
   repository for that after all. The page still says "Icaro Engine", and every change to
@@ -95,8 +96,8 @@ What each couldn't do:
 
 **npm rather than JSR** for the package. JSR allows 20 MB in all
 ([docs](https://jsr.io/docs/quotas-and-limits)); the build is 32 MB, or 8 MB without
-source maps, so it would fit only just and only without them. JSR's pages also don't say
-whether files that aren't code are welcome. An npm package runs under both
+source maps, so it fits only without them, and the limit leaves little room to grow.
+JSR's pages also don't say whether files that aren't code are welcome. An npm package runs under both
 `deno run npm:` and `npx`. Compressed, the build is 8.5 MB with source maps and 2.4 MB
 without; the maps can stay in the release zip.
 
@@ -354,10 +355,10 @@ The proof game can start after the second, with "Icaro" still showing in places.
 
 ## What this would reverse in `games.md`
 
-- **Decisions, "The engine as a package ... is not planned".** It would be planned. Its
+- **Decisions, "The engine as a package, with a stated interface and a built library, is
+  not planned".** It would be planned. Its
   reason is kept: nothing is published until the proof game has shaped the interface.
-- **The same decision, "The guide for game makers was removed until the engine
-  settles".** A short guide returns, with the template.
+- **The same decision, "The guide for game makers was removed until the engine settles".** A short guide returns, with the template.
 - **Features, "A fork's game directory, built and deployed over the base".** It still
   works, but is for people who change the engine, no longer the way to ship a game.
 - **Features, "The browser and game server take the game from their caller".** Its note
