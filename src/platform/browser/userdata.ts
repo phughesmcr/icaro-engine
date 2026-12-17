@@ -903,6 +903,35 @@ function udRowButton(
   );
 }
 
+// The console has why storage refused; status says what, under what it says
+function udStorageFailed(
+  status: HTMLElement,
+  what: string,
+  e: unknown,
+): void {
+  conPrintf("Game data: %s\n", udErrorProp(e, "message"));
+  status.textContent += (status.textContent === "" ? "" : "\n") + what;
+}
+
+// A Remove button's work, then the list as it is stored now, done or not
+async function udRemove(
+  body: HTMLElement,
+  status: HTMLElement,
+  section: string,
+  name: string,
+  remove: () => Promise<void>,
+  done = "Removed " + name + ". Restart the game to stop using it.",
+): Promise<void> {
+  try {
+    await remove();
+    status.textContent = done;
+  } catch (e) {
+    status.textContent = "";
+    udStorageFailed(status, "Could not remove " + name + ".", e);
+  }
+  await udRefill(body, status, section);
+}
+
 // A Remove button goes with its row: the focus moves to the section's heading
 async function udRefill(
   body: HTMLElement,
@@ -965,7 +994,15 @@ function udCloseAndRun(text: string): void {
 async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   body.replaceChildren();
   const store = await udOpenStore();
-  const items = store !== null ? await modStoredItems(store) : [];
+  let items: StorageStoreItem[] = [];
+  let unread = false;
+  try {
+    if (store !== null) items = await modStoredItems(store);
+  } catch (e) {
+    unread = true;
+    udStorageFailed(status, "Could not read the stored files.", e);
+  }
+  const none = unread ? "Not known." : "None yet."; // what an empty list says
   items.sort((a, b) => a.key < b.key ? -1 : 1);
   const keys = new Set(items.map((i) => i.key));
 
@@ -983,15 +1020,18 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
         udSize(bytes) + ")",
       row,
     );
-    udRowButton("Remove", "LibreQuake", row, async () => {
-      // the manifest first, so a removal cut short leaves nothing mounted
-      // items is empty without a store
-      await store!.remove(UD_LQ_MANIFEST);
-      for (const item of lqItems) await store!.remove(item.key);
-      status.textContent = "Removed LibreQuake. Restart the game to stop " +
-        "using it.";
-      udRefill(body, status, "LibreQuake");
-    });
+    udRowButton(
+      "Remove",
+      "LibreQuake",
+      row,
+      () =>
+        udRemove(body, status, "LibreQuake", "LibreQuake", async () => {
+          // the manifest first, so a removal cut short leaves nothing mounted
+          // items is empty without a store
+          await store!.remove(UD_LQ_MANIFEST);
+          for (const item of lqItems) await store!.remove(item.key);
+        }),
+    );
   }
 
   udEl("h3", "Your paks, mods and maps", body);
@@ -1001,7 +1041,7 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   if (store === null) {
     udEl("p", "This browser has no storage for game data.", body);
   } else if (paks.length === 0) {
-    udEl("p", "None yet.", body);
+    udEl("p", none, body);
   }
   // a mod with loose files is one row, whatever it holds
   const loose = new Set<string>();
@@ -1029,13 +1069,15 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
         udSize(bytes) + ")",
       row,
     );
-    udRowButton("Remove", name, row, async () => {
-      // items is empty without a store
-      await modRemove(store!, held.map((i) => i.key));
-      status.textContent = "Removed " + name +
-        ". Restart the game to stop using it.";
-      udRefill(body, status, "Your paks, mods and maps");
-    });
+    udRowButton("Remove", name, row, () =>
+      udRemove(
+        body,
+        status,
+        "Your paks, mods and maps",
+        name,
+        // items is empty without a store
+        () => modRemove(store!, held.map((i) => i.key)),
+      ));
   }
 
   udEl("h3", "Play", body);
@@ -1085,7 +1127,8 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   udEl("h3", "Demos", body);
   const demos = items.filter((i) => i.key.startsWith(DEMO_PREFIX));
   if (demos.length === 0) {
-    udEl("p", "None yet. Record one with the record command.", body);
+    const hint = unread ? "" : " Record one with the record command.";
+    udEl("p", none + hint, body);
   }
   for (const item of demos) {
     const name = item.key.slice(DEMO_PREFIX.length);
@@ -1099,14 +1142,26 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
       () => udCloseAndRun('playdemo "' + name + '"\n'),
     );
     udRowButton("Export", name, row, async () => {
-      const blob = await store!.get(item.key); // items is empty without a store
+      let blob: Blob | null;
+      try {
+        blob = await store!.get(item.key); // items is empty without a store
+      } catch (e) {
+        status.textContent = "";
+        udStorageFailed(status, "Could not export " + name + ".", e);
+        return;
+      }
       if (blob === null) return;
       status.textContent = name + " " + await udExport(name, blob);
     });
-    udRowButton("Remove", name, row, async () => {
-      await store!.remove(item.key); // items is empty without a store
-      udRefill(body, status, "Demos");
-    });
+    udRowButton("Remove", name, row, () =>
+      udRemove(
+        body,
+        status,
+        "Demos",
+        name,
+        () => store!.remove(item.key), // items is empty without a store
+        "Removed " + name + ".",
+      ));
   }
 
   if (store !== null) {
