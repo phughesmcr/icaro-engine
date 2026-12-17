@@ -10,8 +10,9 @@
 //
 // Deno gives lint plugins no types, so this only sees what the syntax shows. It
 // misses async functions imported from another file, async methods and arrows
-// held in variables, a promise returned without `await`, `for await`, and
-// `void call()`, which reads as deliberate.
+// held in variables, a promise returned without `await` (`() => call()`),
+// `for await`, an async function called where it is written, and `void call()`,
+// which reads as deliberate.
 
 /** True for `x.catch(...)`, whose await cannot reject. */
 function isCaught(node) {
