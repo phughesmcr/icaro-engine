@@ -49,6 +49,18 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | VR headsets, with snap turning | done | never run on a real one (unchecked) |
 | Reduced motion, captions and colour-blind aids | missing | see [client](client.md) |
 
+## Weapon buttons
+
+The weapon buttons (`WPN▶`, `◀`) show only while the player has weapons
+(`GameClient.hasWeapons`). Quake and its mods always do. Icaro's base gives none, so it
+has neither button, and the layout editor doesn't offer them; saved layouts keep their
+places. A game over the base needs no setting: the buttons appear once its QuakeC gives
+the player a weapon bit in `.items`, a `.weapon` or a `.weaponmodel`. Its editor offers
+them only while the player has a weapon.
+
+FIRE stays in the base: it moves on from the results screen, as JUMP does, and
+`touch_gyro 3` aims while it is held.
+
 ## In flight and planned
 
 - Planned: better performance, multiplayer and menus on phones.
@@ -62,8 +74,8 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
   the player had to reload. In the first 10 seconds the page reloads itself: 10 of 134
   loads needed that, and all recovered.
 - VR sets no foveation or resolution scale.
-- With `touch_size 2` on a phone on its side, the WPN button clips the edge of the Icaro
-  HUD's health. On an upright phone, messages are only 8 pixels high, and the prompt to
+- With `touch_size 2` on a phone on its side, in a game over Icaro's base that has
+  weapons, the WPN button clips the edge of the Icaro HUD's health. On an upright phone, messages are only 8 pixels high, and the prompt to
   turn the phone covers the pause button, which is the way back to the invite screen.
 - On some tablets a button covers part of the modern HUD's weapon column. (unchecked)
 
