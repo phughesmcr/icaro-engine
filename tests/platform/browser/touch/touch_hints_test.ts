@@ -212,3 +212,15 @@ Deno.test("hints: each is wholly above or below the crosshair, on either hand", 
     }
   }
 });
+
+Deno.test("hints: where a touch opens the wheel it says so, and goes as it opens", () =>
+  withHints((page) => {
+    const { text, touched, run } = page;
+    touchPort.wheelCovers = () => true;
+    for (let i = 0; i < 3; i++) obey(page, i);
+    assertEqual(text(), "Tap WPN▶ to pick a weapon");
+    touched.downOn(1, "touch-weapon-next");
+    run();
+    assertEqual(text(), null);
+    touched.cancel(1);
+  }));
