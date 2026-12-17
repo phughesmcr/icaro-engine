@@ -416,6 +416,7 @@ function teBuild(): void {
 		top: calc(env(safe-area-inset-top, 0px) + 8px);
 		left: 50%;
 		transform: translateX(-50%);
+		width: max-content;
 		max-width: calc(100vw - 16px);
 		box-sizing: border-box;
 		display: flex;
