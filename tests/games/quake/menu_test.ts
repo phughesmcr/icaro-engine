@@ -42,9 +42,10 @@ const { scrModalYesNoAt } = await import("../../../src/ui/screen/modal.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
 // The drivers this file loads, as a root's compose installs them
-const { inputDriverDefaults, inputDriverInstall } = await import(
-  "../../../src/platform/ports/input_port.ts"
-);
+const { inputDriverDefaults, inputDriverInstall, inputDriverRecord } =
+  await import(
+    "../../../src/platform/ports/input_port.ts"
+  );
 const { touchDriver } = await import(
   "../../../src/platform/browser/touch/touch.ts"
 );
@@ -681,6 +682,21 @@ function clickMain(x, y) {
   menu_dispatch.mKeydown(keyCodes.K_MOUSE1);
   return menuState.mState;
 }
+
+Deno.test("a menu that takes taps fits the screen whatever scr_menuscale says", () => {
+  const driver = { ...inputDriverRecord() }; // the record is live
+  inputDriverInstall({ ...driver, touchMenuShown: () => true });
+  try {
+    // LibreQuake's config sets 3; 1 is smaller than the fit, which is 2
+    for (const size of [0, 1, 3]) {
+      withScale(size, () => {
+        assertEqual(menu_draw.mMenuCanvasScale(), 2, `scr_menuscale ${size}`);
+      });
+    }
+  } finally {
+    inputDriverInstall(driver);
+  }
+});
 
 Deno.test("the mouse maps through the menu scale", () => {
   // Element ( 260, 202 ): menu ( 130, 81 ) at scale 2, Options (row 2)
