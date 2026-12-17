@@ -41,6 +41,7 @@ import { storagePort } from "../ports/userdata_port.ts";
 import { key_menu } from "../key_codes.ts";
 import { productsGet } from "../ports/products_port.ts";
 import { comGameDirIsValid } from "../sys.ts";
+import { URLCFG_BASE_DIRS } from "./url_config.ts";
 import { cdAudioSetStoredTracks, MUSIC_HANDLERS } from "./audio/cd_audio.ts";
 import { UD_LQ_PREFIX } from "../librequake_release.ts";
 import {
@@ -53,9 +54,12 @@ import {
   modStoredItems,
 } from "./mod_install.ts";
 import {
-  SAVE_STORAGE_PREFIX,
+  saveDir,
+  saveDirOf,
   SAVEGAME_VERSION,
   SAVEGAME_VERSION_KEX,
+  saveKey,
+  saveKeyParts,
 } from "../save_names.ts";
 import { saveDecode, saveEncode } from "../save_store.ts";
 
@@ -350,19 +354,57 @@ export function udLauncherURL(pathname: string, search: string): string {
 }
 
 /**
- * The slot name a .sav file imports to (its base name), or null when the
- * name can't be a slot or the text isn't a version 5 save or a 2021
- * rerelease (version 6) one.
+ * A save's file name, <slot>@<directory>.sav: the name says which save
+ * directory (save_names.ts) udImport puts it back in, "+" for the "/" after a
+ * base (s0@librequake+id1.sav).
  */
-export function udSaveSlot(filename: string, text: string): string | null {
-  const m = /^([A-Za-z0-9_-]{1,32})\.sav$/i.exec(filename);
+export function udSaveFile(dir: string, slot: string): string {
+  return slot + "@" + dir.replace("/", "+") + ".sav";
+}
+
+/** Whether udSaveFile's directory part names a save directory */
+function udSaveDirIsValid(dir: string): boolean {
+  const parts = dir.split("/");
+  if (parts.length > 2) return false;
+  const game = parts[parts.length - 1];
+  if (game !== "id1" && !comGameDirIsValid(game)) return false;
+  if (parts.length === 1) return true;
+  const basedir = "static/" + parts[0];
+  return Object.values(URLCFG_BASE_DIRS).includes(basedir) ||
+    Object.values(productsGet().baseDirs).includes(basedir);
+}
+
+/**
+ * Where a .sav file imports to, or null when its name can't be a slot's or the
+ * text isn't a version 5 save or a 2021 rerelease (version 6) one. dir is the
+ * save directory the name (udSaveFile) or a rerelease save's game line gives,
+ * null for a file that says none.
+ */
+export function udSaveSlot(
+  filename: string,
+  text: string,
+): { slot: string; dir: string | null } | null {
+  const m = /^([A-Za-z0-9_-]{1,32})(?:@([^@]+))?\.sav$/i.exec(filename);
   if (m === null) return null;
-  const first = text.split("\n", 1)[0].trim();
+  const lines = text.split("\n", 2);
+  const version = lines[0].trim();
   if (
-    first !== String(SAVEGAME_VERSION) &&
-    first !== String(SAVEGAME_VERSION_KEX)
+    version !== String(SAVEGAME_VERSION) &&
+    version !== String(SAVEGAME_VERSION_KEX)
   ) return null;
-  return m[1];
+  if (m[2] !== undefined) {
+    const dir = m[2].toLowerCase().replace("+", "/");
+    return udSaveDirIsValid(dir) ? { slot: m[1], dir } : null;
+  }
+  if (version === String(SAVEGAME_VERSION) || lines.length < 2) {
+    return { slot: m[1], dir: null };
+  }
+  // Ironwail Host_Loadgame_f reads the line's first word, the game directories
+  // joined by ";": the save is the last one's, which load asks to switch to
+  const game = lines[1].trim().split(/\s/, 1)[0].split(";").pop()!
+    .toLowerCase();
+  const known = game === "id1" || comGameDirIsValid(game);
+  return { slot: m[1], dir: known ? saveDirOf(game) : null };
 }
 
 /** A demo's file name, made safe for a playdemo command line. */
@@ -662,16 +704,21 @@ export async function udImport(
     try {
       if (lower.endsWith(".sav")) {
         const text = await file.text();
-        const slot = udSaveSlot(file.name, text);
-        if (slot === null) {
+        const save = udSaveSlot(file.name, text);
+        if (save === null) {
           lines.push(file.name + ": not a Quake save");
           continue;
         }
-        const key = SAVE_STORAGE_PREFIX + slot;
+        // a file that says no directory goes to the mod's, else the running one
+        const into = save.dir ?? (dir !== null ? saveDirOf(dir) : saveDir());
+        const key = saveKey(save.slot, into);
         if (storageSetSetting(key, saveEncode(text)) === false) {
           throw new Error("storage unavailable or full");
         }
-        lines.push(file.name + ": saved to slot " + slot);
+        lines.push(
+          file.name + ": saved to slot " + save.slot +
+            (into !== saveDir() ? " of " + into : ""),
+        );
         continue;
       }
       if (lower.endsWith(".cfg")) {
@@ -1107,26 +1154,27 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   }
 
   udEl("h3", "Saves", body);
+  // every game directory's, each file named for its own
   const saves = storageListSettingKeys().filter((k) =>
-    k.startsWith(SAVE_STORAGE_PREFIX)
+    saveKeyParts(k) !== null
   );
   saves.sort();
   if (saves.length === 0) udEl("p", "None yet.", body);
   for (const k of saves) {
-    const slot = k.slice(SAVE_STORAGE_PREFIX.length);
+    const { dir, slot } = saveKeyParts(k)!;
+    const name = udSaveFile(dir, slot);
     const row = udEl("div", null, body);
     row.className = "ud-row";
-    udEl("span", slot + ".sav", row);
+    udEl("span", name, row);
     // deno-lint-ignore icaro/unhandled-async -- udExport does not reject
-    udRowButton("Export", slot + ".sav", row, async () => {
+    udRowButton("Export", name, row, async () => {
       const stored = storageGetSetting(k);
       const text = stored === null ? null : saveDecode(stored);
       if (text === null) {
-        status.textContent = slot + ".sav couldn't be read";
+        status.textContent = name + " couldn't be read";
         return;
       }
-      status.textContent = slot + ".sav " +
-        await udExport(slot + ".sav", text);
+      status.textContent = name + " " + await udExport(name, text);
     });
   }
 

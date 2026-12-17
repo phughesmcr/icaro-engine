@@ -48,7 +48,11 @@ import {
   storageRemoveSetting,
   storageSetSetting,
 } from "../platform/ports/storage_port.ts";
-import { AUTOSAVE_SLOT, SAVE_STORAGE_PREFIX } from "../platform/save_names.ts";
+import {
+  AUTOSAVE_SLOT,
+  saveKey,
+  saveKeyParts,
+} from "../platform/save_names.ts";
 import { saveStore } from "../platform/save_store.ts";
 import {
   type SWInit,
@@ -62,6 +66,8 @@ import {
 interface ServerWorkerMounts {
   /** The page's URL, which relative pak URLs resolve against ("" in Deno) */
   readonly baseURL: string;
+  /** saveSetContent's base directory (the Worker names saves as the page does) */
+  readonly basedir: string;
   /** comArgv */
   readonly argv: readonly string[];
   /**
@@ -381,9 +387,7 @@ function createServerWorker(worker: Worker): ServerWorker {
       const id = ++requestId;
       spawnDone = { id, done };
       // `load` carries on from its save; `map` starts a game with none
-      lastSave = save !== null ?
-        save.key.slice(SAVE_STORAGE_PREFIX.length) :
-        null;
+      lastSave = save !== null ? saveKeyParts(save.key)!.slot : null;
       post({ t: "spawn", id, text, mapfile, save });
     },
     get spawning() {
@@ -452,7 +456,7 @@ function createServerWorker(worker: Worker): ServerWorker {
     if (name === AUTOSAVE_SLOT) autosaveStored = stored;
     if (stored === false) {
       conPrintf("ERROR: couldn't save (localStorage full?).\n");
-      const kept = storageGetSetting(SAVE_STORAGE_PREFIX + name);
+      const kept = storageGetSetting(saveKey(name));
       post({ t: "unsaved", name, kept });
       return;
     }
@@ -517,18 +521,18 @@ function createServerWorker(worker: Worker): ServerWorker {
         pending.done(message.ok);
         return;
       }
-      case "storage":
+      case "storage": {
+        const save = saveKeyParts(message.key);
         if (message.value === null) {
           storageRemoveSetting(message.key);
-        } else if (message.key.startsWith(SAVE_STORAGE_PREFIX)) {
-          storeSave(
-            message.key.slice(SAVE_STORAGE_PREFIX.length),
-            message.value,
-          );
+        } else if (save !== null) {
+          // the Worker runs the page's directory (its own hostInit)
+          storeSave(save.slot, message.value);
         } else if (storageSetSetting(message.key, message.value) === false) {
           conPrintf("ERROR: couldn't save (localStorage full?).\n");
         }
         return;
+      }
       case "askload": {
         // the player's answer, or yes with no screen to ask on, as in-thread
         const id = message.id;

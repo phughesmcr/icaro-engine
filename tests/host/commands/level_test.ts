@@ -31,7 +31,7 @@ const { comFindFile, comGetLooseFileBasePaths, comSetLooseFileBasePaths } =
     "../../../src/fs/game_files.ts"
   );
 const { saveEncode } = await import("../../../src/platform/save_store.ts");
-const { SAVE_STORAGE_PREFIX } = await import(
+const { saveKey } = await import(
   "../../../src/platform/save_names.ts"
 );
 
@@ -125,7 +125,7 @@ Deno.test("a map or load still fetching its map doesn't start once the player le
     await Deno.writeFile(dir + "/" + file, new Uint8Array(100));
     const parms = new Array(16).fill("0").join("\n");
     localStorage.setItem(
-      SAVE_STORAGE_PREFIX + "far",
+      saveKey("far"),
       saveEncode(["5", "comment", parms, "1", name, "0", ""].join("\n")),
     );
     spawned.length = plaquesDown = roomsDropped = 0;
@@ -176,7 +176,7 @@ Deno.test("a map or load still fetching its map doesn't start once the player le
   } finally {
     setLocalServerLink(null, null);
     comSetLooseFileBasePaths(oldBases);
-    localStorage.removeItem(SAVE_STORAGE_PREFIX + "far");
+    localStorage.removeItem(saveKey("far"));
     client_host.clientHostState.host.onServerShutdown = onServerShutdown;
     gameClientState.client = oldClient;
     client.cls.state = oldState;

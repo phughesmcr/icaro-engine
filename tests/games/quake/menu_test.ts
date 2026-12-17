@@ -617,6 +617,8 @@ Deno.test("load menu discovers and opens browser save slots, rerelease ones by t
   // a 2021 rerelease save, written on Windows: its comment follows the game
   saved.set("quake_save_s0", "6\r\nid1\r\n" + comment + "\r\nrest");
   saved.set("quake_save_s19", "5\n" + comment + "\nrest");
+  // another game directory's, which the list must not show
+  saved.set("quake_save:hipnotic:s1", "5\nnot_id1s\nrest");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     value: {
@@ -679,6 +681,15 @@ Deno.test("load menu discovers and opens browser save slots, rerelease ones by t
     menu_dispatch.mKeydown(keyCodes.K_ENTER);
     cmd.cbufExecute();
     assertEqual(loadedSlot, "s19", "last save slot");
+
+    // Down from s0 to s1: unused in id1, so Enter loads nothing
+    loadedSlot = null;
+    cmd.cmdExecuteString("menu_load");
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    cmd.cbufExecute();
+    assertEqual(loadedSlot, null, "another directory's save listed");
   } finally {
     if (oldStorageDescriptor === undefined) {
       delete globalThis.localStorage;
