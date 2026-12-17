@@ -46,7 +46,7 @@ import {
   mMenuLanConfigF,
   slistScreen,
 } from "../../ui/menu/join.ts";
-import { keysScreen, mMenuKeysF, moveBindnames } from "../../ui/menu/keys.ts";
+import { keysBindnames, keysScreen, mMenuKeysF } from "../../ui/menu/keys.ts";
 import {
   mMainClose,
   mMainContinue,
@@ -717,20 +717,15 @@ const weaponBindnames: readonly MenuBind[] = [
   ["impulse 8", "thunderbolt"],
 ];
 const laserCannonBind: MenuBind = ["impulse 225", "laser cannon"];
-const bindnames: readonly MenuBind[] = [...weaponBindnames, ...moveBindnames];
+const bindnames = keysBindnames(weaponBindnames);
 // Ironwail lists the Laser Cannon for hipnotic and mg3, and Mjolnir for
 // hipnotic only (Dawn of the Machine's Mjolnir takes the extra weapon slot)
-const hipnoticBindnames: readonly MenuBind[] = [
+const hipnoticBindnames = keysBindnames([
   ...weaponBindnames,
   laserCannonBind,
   ["impulse 226", "mjolnir"],
-  ...moveBindnames,
-];
-const mg3Bindnames: readonly MenuBind[] = [
-  ...weaponBindnames,
-  laserCannonBind,
-  ...moveBindnames,
-];
+]);
+const mg3Bindnames = keysBindnames([...weaponBindnames, laserCannonBind]);
 
 /**
  * The Keys menu's rows for the game directories mounted now

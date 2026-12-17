@@ -373,6 +373,17 @@ export interface GameClient {
    */
   hasWeapons(items: number, stats: ArrayLike<number>): boolean;
   /**
+   * Whether `impulse` selects a weapon the player owns and has the ammo for,
+   * from the item bits and stats (cl.items, cl.stats): `impulse 8 7 5` takes
+   * the first listed that is. False for any impulse that is not a weapon, and
+   * for a game with no weapons of its own to name.
+   */
+  weaponImpulseUsable(
+    impulse: number,
+    items: number,
+    stats: ArrayLike<number>,
+  ): boolean;
+  /**
    * Web-only: what touch_autofire may shoot at and with which weapons, and
    * what touch_aimslow slows the drag on; null for a game with neither.
    * Asked once a map.

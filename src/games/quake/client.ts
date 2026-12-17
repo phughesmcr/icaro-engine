@@ -42,6 +42,7 @@ import { qcServices } from "../shared/qc_services.ts";
 import { quakeTempEntities } from "../shared/temp_entities.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import { quakeClientAssets } from "./assets.ts";
+import { quakeWeaponImpulseUsable } from "./weapon_impulse.ts";
 import { quakeAutoFire } from "./auto_fire_rules.ts";
 import type {
   ClientCshift,
@@ -122,6 +123,7 @@ const quakeClient: GameClient = {
   hidesViewModel: vHidesViewModel,
   // a Quake player always has weapons; mods may not say so in items or stats
   hasWeapons: () => true,
+  weaponImpulseUsable: quakeWeaponImpulseUsable,
   autoFireRules: quakeAutoFire,
   downOnlyDives: quakeDownOnlyDives,
   // not the mission packs': theirs add weapons the wheel lacks
