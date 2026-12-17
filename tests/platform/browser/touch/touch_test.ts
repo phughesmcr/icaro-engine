@@ -9,6 +9,9 @@ import { keyState } from "../../../../src/console/keys/key_state.ts";
 await import("../../../../src/render/world_surfaces.ts");
 const cvar = await import("../../../../src/console/cvar.ts");
 const touch = await import("../../../../src/platform/browser/touch/touch.ts");
+const { touchPort } = await import(
+  "../../../../src/platform/ports/touch_port.ts"
+);
 const q = await import("../../../../src/games/quake/constants.ts");
 
 function registerCvars() {
@@ -450,6 +453,27 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
     touch.touchReleaseButtons();
     assertEqual(cl_input.inDown.state & 1, 0, "DOWN let go on release-all");
     cl_input.inDown.state = 0;
+
+    // A game without weapons: the frame hides both weapon buttons, the layout
+    // editor has neither to pick, and they come back with the weapons
+    const prev = all.find((e) => e.textContent === "◀");
+    const { hasWeapons } = touchPort;
+    try {
+      touchPort.hasWeapons = () => false;
+      touch.touchFrame();
+      assertEqual(wpn.style.display, "none", "no weapons: WPN▶");
+      assertEqual(prev.style.display, "none", "no weapons: ◀");
+      assertEqual(down.style.display, "flex", "no weapons: DOWN stays");
+      touch.touchSetEditing(true);
+      assertEqual(wpn.style.display, "none", "no weapons, in the editor");
+      touch.touchSetEditing(false);
+      touchPort.hasWeapons = () => true;
+      touch.touchFrame();
+      assertEqual(wpn.style.display, "flex", "weapons: WPN▶");
+      assertEqual(prev.style.display, "flex", "weapons: ◀");
+    } finally {
+      touchPort.hasWeapons = hasWeapons;
+    }
 
     touch.touchDisable();
   } finally {

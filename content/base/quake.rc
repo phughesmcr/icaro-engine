@@ -1,5 +1,7 @@
 // Icaro's base content: the startup script (Host_Init: exec quake.rc).
 // default.cfg is the engine's embedded copy unless the pak has its own.
+// No map or demo starts here: the page starts `start` (engine_start.ts
+// engineStartMapWanted), since joins and ?map= links run this script too.
 
 exec default.cfg
 exec config.cfg

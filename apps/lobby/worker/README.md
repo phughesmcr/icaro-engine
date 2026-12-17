@@ -197,9 +197,21 @@ counted per IP over 10 s. For example: requests matching
 `starts_with(http.request.uri.path, "/mp/lobby")` on `quake.anglezarke.games`,
 more than 20 in 10 s, block for 10 s.
 
+## Public room list
+
+`PUBLIC_ROOMS` set to `off`, as in `wrangler.jsonc`, turns the list off, so
+every room is private and joined by its code. A `LOBBY_HOST` that asks for a
+public room still gets one, and the reply says `public: false`. Any other value,
+or none, leaves the list on, as it is for `deno task lobby` and `deno task lan`.
+`wrangler dev` reads the file, so pass `--var PUBLIC_ROOMS:on` for a list there.
+
+A `LOBBY_LIST` payload of `{ "rtc": true, "info": true }` is answered with
+`{ "publicRooms": true or false, "rooms": [...] }`; without `info` the reply is
+the bare array.
+
 ## Room names and blocked hosts
 
-A public room's name is its host's player name, and the public room list sends
+With the list on, a public room's name is its host's player name, and the public room list sends
 it to anyone who asks. A
 `LOBBY_HOST` for a public room is refused if the name holds a link (a scheme,
 `www.`, or a host name under a common ending) or one of a short list of words
@@ -224,7 +236,7 @@ connected. The lobby doesn't log which address hosts which room, so the address
 has to come from elsewhere, such as the Cloudflare dashboard's traffic for
 `/mp/lobby` [unverified].
 
-Bots aren't to join public rooms. The lobby can't tell a bot driving a real
+With the list on, bots aren't to join public rooms. The lobby can't tell a bot driving a real
 browser from a player, so it has no check of its own: the `Origin` check turns
 Deno clients away, hosting and joining need Turnstile when it is on, and Deno
 has no WebRTC to join a room with.

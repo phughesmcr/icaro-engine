@@ -10,6 +10,7 @@ globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual scre
 const { scrCalcRefdef } = await import("../../../src/ui/screen/view_size.ts");
 
 const { scrInit } = await import("../../../src/ui/screen/screen.ts");
+import { touchArea } from "../../../src/platform/ports/touch_port.ts";
 import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 const sbar = await import("../../../src/games/quake/status_bar.ts");
 const sbar_common = await import(
@@ -136,6 +137,7 @@ Deno.test("the modern HUD takes no lines from the view", () => {
       assertEqual(rRefdef.vrect.height, height, "view at hudstyle " + value);
     }
   } finally {
+    touchArea.active = false;
     cvarSet("hudstyle", old);
     hud_cvars.scr_sbarscale.value = oldScale;
     sbar_common.scr_sbaralpha.value = oldAlpha;
@@ -222,6 +224,12 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
 
     cvarSet("hudstyle", "1");
     assertEqual(used(sbar.sbarGetFootprint()).length, 4, "the ammo strip");
+
+    // by touch the HUD is at the top, and only the scoreboard is down there
+    touchArea.active = true;
+    assertEqual(used(sbar.sbarGetFootprint()).length, 0, "the touch HUD");
+    cl.stats[0] = 0; // dead
+    assertEqual(used(sbar.sbarGetFootprint()).length, 1, "the scoreboard");
   } finally {
     cvarSet("hudstyle", old);
     hud_cvars.scr_sbarscale.value = oldScale;

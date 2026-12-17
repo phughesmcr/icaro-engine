@@ -50,9 +50,11 @@ alert (#1005; `apps/lobby/worker/README.md`).
 
 ### S6 (Medium) Room creation abuse
 
-Both browser-room lobbies refuse a public room whose name holds a link or a
-blocked word, refuse to host for an IP in `BLOCKED_HOSTS`, and cap each IP's
-idle sockets at 4. There is no sharding or report button; the per-IP host, join
+The deployed lobby lists no player rooms (`PUBLIC_ROOMS` off), so strangers
+can't browse to one or see its name. Where the list is on, both browser-room
+lobbies refuse a public room whose name holds a link or a blocked word. Both
+refuse to host for an IP in `BLOCKED_HOSTS`, and cap each IP's idle sockets
+at 4. There is no sharding or report button; the per-IP host, join
 and TURN-minting limits are kept in the Durable Object's storage (#1005). A WAF rule is a dashboard step. Hosting takes a Turnstile token when it
 is on (the check fails closed), room codes are 8 characters, and the lobby holds
 at most 500 rooms and 1000 open sockets (`RTC_LOBBY_LIMITS`; the per-IP limits

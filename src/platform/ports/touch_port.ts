@@ -30,8 +30,13 @@ export interface FootprintRect {
  * clear of: touch.ts writes it, csqc/screen_area.ts reads it. The insets are
  * the safe area's, from each edge. The bar is the row of small buttons along
  * the top, measured from the top left: all 0 while the controls are away.
+ * `active` is whether the player is playing by touch, in menus too: false once
+ * a gamepad takes over, and `leftHanded` is touch_lefthanded, which the bar
+ * can't say while it is away (web_input.ts writes both).
  */
 export const touchArea = {
+  active: false,
+  leftHanded: false,
   insetTop: 0,
   insetRight: 0,
   insetBottom: 0,
@@ -58,6 +63,8 @@ export interface TouchPort {
   cls: InputClientStaticLike | null;
   server: InputServerLike | null;
   sbarGetFootprint: () => FootprintRect[];
+  /** GameClient.hasWeapons of the running game */
+  hasWeapons: () => boolean;
   inAttack: KButtonLike;
   inDown: KButtonLike;
   inJump: KButtonLike;
@@ -79,6 +86,7 @@ export const touchDefaults: Readonly<TouchPort> = Object.freeze({
   cls: null,
   server: null,
   sbarGetFootprint: () => [],
+  hasWeapons: () => true,
   inAttack: { down: [0, 0], state: 0 },
   inDown: { down: [0, 0], state: 0 },
   inJump: { down: [0, 0], state: 0 },

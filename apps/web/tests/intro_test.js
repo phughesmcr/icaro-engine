@@ -292,11 +292,20 @@ Deno.test("Intro_Want: the URL's content, else the last pick, else LibreQuake", 
   );
   assert(want("?base=librequake") === is("librequake", true), "?base=LQ");
   assert(want("?base=nope") === is("nope", true), "unknown base passed on");
-  // rooms and map links start LibreQuake, even with id's data stored
+  // a room's content isn't known yet: Icaro's base, which the room moves
+  assert(
+    want("?room=abc", "id1", true) === is("icaro", true, false),
+    "a room",
+  );
+  assert(
+    want("?room=abc&base=librequake") === is("librequake", true),
+    "a room that names LibreQuake",
+  );
+  // server and map links start LibreQuake, even with id's data stored
   for (
     const q of [
-      "?room=abc",
       "?connect=a",
+      "?room=abc&connect=a",
       "?agent=lockstep&map=lq_e1m1&skill=1",
     ]
   ) {
@@ -329,9 +338,10 @@ Deno.test("Intro_Decide lets a returning player through unless it must download"
   );
   assert(decide("?game=rogue", false, null, true).start === null, "pack");
   assert("ask" in decide("?base=librequake", false), "LQ link, not there");
+  assert(decide("?room=abc", false).start === "icaro", "room");
   assert(
-    decide("?room=abc", true, "id1", true).start === "librequake",
-    "room",
+    "ask" in decide("?room=abc&base=librequake", false),
+    "a room on LibreQuake, not there",
   );
   // a link to id's data with none stored always shows its page, even with
   // LibreQuake installed, and never starts id's data
@@ -411,8 +421,11 @@ Deno.test("Intro_Decide: the launch table", () => {
     starts(decide("?game=rogue", { ...back, choice: "icaro" }), null),
     "g",
   );
-  // ?room= or ?map= without ?base: LibreQuake, whatever was picked
-  for (const q of ["?room=abc", "?connect=a", "?map=lq_e1m1"]) {
+  // ?room= without ?base: Icaro's base, whatever was picked or installed
+  assert(starts(decide("?room=abc", back), "icaro"), "returning, a room");
+  assert(asks(decide("?room=abc"), "icaro", true, false), "room first visit");
+  // ?connect= or ?map= without ?base: LibreQuake, whatever was picked
+  for (const q of ["?connect=a", "?map=lq_e1m1"]) {
     for (const choice of [null, "icaro", "id1"]) {
       assert(starts(decide(q, { ...back, choice }), "librequake"), q);
     }
@@ -736,9 +749,19 @@ Deno.test("Intro_Gate: a room can't be joined during a download", async () => {
   assert(codeField(env).disabled === false, "free again");
 });
 
-Deno.test("Intro_Gate: a room link on a first visit downloads on a press", async () => {
+Deno.test("Intro_Gate: a room link on a first visit needs no download", async () => {
   const env = fakeEnv();
   const gate = await open("?room=abc123", env);
+  assert(codeField(env) === undefined, "no other room is asked for");
+  assert(headings(env)[0] === "Icaro", headings(env).join("|"));
+  env.document.button(/^Play$/).click();
+  assert(await gate.done === "icaro", "Icaro's base");
+  assert(env.installs.length === 0, "nothing downloaded");
+});
+
+Deno.test("Intro_Gate: a room on LibreQuake offers its download", async () => {
+  const env = fakeEnv();
+  const gate = await open("?room=abc123&base=librequake", env);
   assert(codeField(env) === undefined, "no other room is asked for");
   assert(env.installs.length === 0, "nothing before a press");
   env.document.button(/^Download LibreQuake/).click();
@@ -756,7 +779,7 @@ Deno.test("Intro_Gate: a browser-hosted room's link shows its code only as the e
 Deno.test("Intro_Gate: a room link with a bad code shows no code", async () => {
   const env = fakeEnv();
   await open("?room=%3Cb%3Ehello", env);
-  assert(headings(env).join("|") === "LibreQuake", headings(env).join("|"));
+  assert(headings(env).join("|") === "Icaro", headings(env).join("|"));
   assert(!env.document.text().includes("hello"), "not echoed");
 });
 
@@ -817,7 +840,7 @@ Deno.test("Intro_Gate fetches Icaro's two paks after the paint, and nothing else
   assert(await fetchedAfterPaint("?launcher=1") === both, "?launcher=1");
   assert(await fetchedAfterPaint("?base=icaro") === both, "base link");
   // no Play for the base on the page: only the pak every game mounts
-  for (const query of ["?room=a", "?map=lq_e1m1", "?base=librequake"]) {
+  for (const query of ["?connect=a", "?map=lq_e1m1", "?base=librequake"]) {
     assert(await fetchedAfterPaint(query) === ENGINE, query);
   }
 });
@@ -975,7 +998,7 @@ Deno.test("Intro_Gate: a returning player with LibreQuake goes straight in", asy
 
 Deno.test("Intro_Gate: a link that names its content gets one Play button", async () => {
   const env = fakeEnv({ store: fakeStore(INSTALLED) });
-  const gate = introGate(params("?room=abc"), env);
+  const gate = introGate(params("?room=abc&base=librequake"), env);
   await settle();
   await settle();
   const labels = env.document.buttons().map((b) => b.textContent);
