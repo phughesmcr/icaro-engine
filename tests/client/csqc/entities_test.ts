@@ -13,6 +13,7 @@ import {
 } from "../../../apps/headless/host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
+import { keptAfterGc } from "../../support/force_gc.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
 import {
@@ -638,38 +639,8 @@ Deno.test("csqc reflection: fields by number, as strings", () =>
     assertEqual(bi(N.putentityfieldstring, count + 5, ref(e), { s: "1" }).f, 0);
   }));
 
-// A forced GC needs --expose-gc, which deno test doesn't pass: without it the
-// test runs itself again in a deno that has it.
-const UNLOAD_TEST =
-  "csqc unload: the areanodes let go of the program's word block";
-Deno.test(UNLOAD_TEST, async () => {
-  const gc = globalThis.gc;
-  if (typeof gc !== "function") {
-    const out = await new Deno.Command(Deno.execPath(), {
-      args: [
-        "test",
-        "--quiet",
-        "--no-check",
-        "--v8-flags=--expose-gc",
-        "--preload=tests/support/preload.ts",
-        "--allow-read",
-        "--allow-write",
-        "--allow-env=ICARO_DATA,HOME,USERPROFILE",
-        "--filter=" + UNLOAD_TEST,
-        new URL(import.meta.url).pathname,
-      ],
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
-    const text = new TextDecoder().decode(out.stdout) +
-      new TextDecoder().decode(out.stderr);
-    assert(out.success, text);
-    assert(/1 passed/.test(text), text);
-    return;
-  }
-  let freed = false;
-  const registry = new FinalizationRegistry(() => freed = true);
-  (() => {
+Deno.test("csqc unload: the areanodes let go of the program's word block", async () => {
+  const block = (() => {
     load();
     const start = Float32Array.from(clEntities[cl.viewentity].origin);
     for (let k = 0; k < 4; k++) {
@@ -678,12 +649,9 @@ Deno.test(UNLOAD_TEST, async () => {
       e.v.solid = k === 0 ? 1 : 2; // a SOLID_TRIGGER, then SOLID_BBOXes
       bi(N.setorigin, ref(e), { v: [start[0] + 8 * k, start[1], start[2]] });
     }
-    registry.register(clQcvm.edictTable.edicts.block.ints.buffer, "block");
+    const buffer = clQcvm.edictTable.edicts.block.ints.buffer;
     clShutdownCSProgs();
+    return new WeakRef(buffer);
   })();
-  for (let i = 0; i < 10 && freed === false; i++) {
-    gc();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-  assert(freed, "the unloaded program's block is still reachable");
+  assertEqual((await keptAfterGc({ block })).length, 0, "still reachable");
 });

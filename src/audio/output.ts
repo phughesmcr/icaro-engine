@@ -330,9 +330,9 @@ export function sUnlockAudio(): void {
 
 /**
  * Ported from snd_win.c. The wave-out path counts blocks and silences the
- * device on the first (waveOutReset), as AudioDevice.block does. Nothing is
- * mixed while hidden anyway: the frame loop runs on requestAnimationFrame,
- * which the browser pauses.
+ * device on the first (waveOutReset), as AudioDevice.block does. The frame loop
+ * stops in a hidden tab, except a room host's (host_hidden.ts), whose sUpdate
+ * goes on against the blocked device.
  * @see WinQuake/snd_win.c S_BlockSound
  */
 export function sBlockSound(): void {

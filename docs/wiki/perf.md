@@ -21,6 +21,27 @@ warms up. So Icaro also measures load time, memory and the slowest frames.
 
 In the game, `scr_showfps` shows the frame rate and `r_gputime` the GPU's time.
 
+### `r_bench`
+
+`r_bench [frames] [rounds] [cvar ...]` measures what settings cost where the
+player stands; `r_bench stop` ends it. On a phone, open the console with the
+`CON` button, run it, keep still, and read the table when it says `done`.
+
+It measures the settings as they are, then each cvar at 0, then all of them at
+0, in interleaved rounds (120 frames and 2 rounds by default, after 30 frames or
+more of warm-up each). The default cvars are `r_dynamic`, `r_particles`,
+`r_shadows`, `r_waterwarp`, `gl_fullbrights` and `r_softemu`; one already at 0 is
+left out. `spread` is how far the rounds lay apart: a smaller `diff` is noise.
+
+- A frame rate cap (`host_maxfps`) or vsync hides differences in frame time.
+  Compare GPU times then, where the device has them.
+- Dynamic resolution and the adaptive particle limit stay where they were.
+- In single player an open console pauses the game, which keeps the view still.
+- Cvars are put back at the end, on `r_bench stop`, and on a disconnect or a new
+  map. The temporary values are never saved.
+
+The idea is from [QuakeShack](https://github.com/quakeshack/engine)'s `r_bench`.
+
 ## Measurements
 
 Each was true on its date and hasn't been repeated. LibreQuake's `lq_e1m1`

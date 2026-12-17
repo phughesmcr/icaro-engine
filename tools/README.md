@@ -14,6 +14,7 @@ it has one, says how to run it; `deno.json` has a task for the common ones.
 - `formats/`: writers for Quake's file formats and PNG, used by the base's
   generators (`content/base/gen/`), the client build and tests; `pak_folder.js` packs a
   folder (`deno task pak`).
+- `lint/`: the lint plugins `deno.json` loads (`deno task lint`).
 - `netplay/`: a room and several headless clients with injected latency and
   loss, and what each measured (`deno task netplay`); a browser-hosted room in
   two headless pages (`deno task netplay-browser`).

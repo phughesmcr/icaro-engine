@@ -54,6 +54,7 @@ import {
   CONTENTS_WATER,
 } from "../../src/sim/model/bspfile.ts";
 import { d8to24table } from "../../src/platform/vid_state.ts";
+import { keptAfterGc } from "../support/force_gc.ts";
 import { makeHull } from "../support/hull.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
 
@@ -1002,7 +1003,7 @@ Deno.test("an emitter's count is per second, however short the frames", () => {
   }
 });
 
-Deno.test("rain splashes on a brush entity above the floor", () => {
+function rainOnBrush() {
   const world = floorWorld();
   const plat = floorWorld(); // solid below its origin, within its bounds
   plat.type = mod_brush;
@@ -1022,6 +1023,13 @@ Deno.test("rain splashes on a brush entity above the floor", () => {
     clState.clNumvisedicts = saved;
     clVisedicts[0] = null;
   }
+  return new WeakRef(plat);
+}
+
+Deno.test("rain splashes on a brush entity, which a new map lets go of", async () => {
+  const plat = rainOnBrush();
+  pscriptClearParticles();
+  assertEqual((await keptAfterGc({ plat })).length, 0, "still reachable");
 });
 
 Deno.test("svc_particle takes the loaded pe_ effects, by colour then count", () => {

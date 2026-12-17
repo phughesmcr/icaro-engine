@@ -45,6 +45,7 @@ function load(path: string): Promise<unknown> {
 
 // A probe of its own, not a dev module: dev() reaches every export of one, and
 // the MCP dev tool runs no code. args: [the function's source, its argument]
+// deno-lint-ignore icaro/unhandled-async -- server_worker.ts catches it
 serverProbeRegister("eval", async (args) => {
   guard.devCheckWrite("eval");
   const [source, ...rest] = args as [string, ...unknown[]];

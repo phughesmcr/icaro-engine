@@ -132,3 +132,41 @@ Deno.test("decode reads every channel at the asked rate", async () => {
     globalThis.OfflineAudioContext = old;
   }
 });
+
+Deno.test("gains are written only when they change while the context runs", () => {
+  withDevice((device, ctx) => {
+    const master = webAudioNodes().masterGain.gain;
+    const voice = device.voices[0];
+    voice.setGain(0.5, 0.5);
+    voice.play(clip, 0);
+    const [left, right] = ctx.sources[0].outputs.map(([node]) => node.gain);
+    const writes = () => [master.writes, left.writes, right.writes];
+
+    device.setMasterGain(0.5);
+    voice.setGain(0.5, 0.5);
+    assertEqual(writes().join(), "0,0,0", "unchanged");
+
+    // iOS has 'interrupted' besides 'suspended'
+    for (const state of ["suspended", "interrupted"]) {
+      ctx.state = state;
+      device.setMasterGain(0.25);
+      voice.setGain(0.25, 0.5);
+      assertEqual(writes().join(), "0,0,0", `nothing while ${state}`);
+      assertEqual(device.gain, 0.25, "the device's gain is current");
+    }
+
+    ctx.state = "running";
+    device.setMasterGain(0.25);
+    voice.setGain(0.25, 0.5);
+    assertEqual(writes().join(), "1,1,0", "what changed, after resuming");
+    assertEqual([master.value, left.value].join(), "0.25,0.25", "latest");
+
+    // a restarted voice's new nodes start at its current gains
+    voice.stop();
+    voice.setGain(0.75, 0.75);
+    voice.play(clip, 0);
+    voice.setGain(0.25, 0.5);
+    const ears = ctx.sources[1].ears;
+    assertEqual([ears.left, ears.right].join(), "0.25,0.5", "written again");
+  });
+});

@@ -214,9 +214,30 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
       assertEqual(thing, null, "the answer after it");
       assertEqual(spawns.join(), "false", "the dropped spawn");
 
+      // a probe settles with its reply
+      worker.port.onmessage = ({ data }) => {
+        if (data.t !== "probe" || data.name !== "double") return;
+        worker.port.postMessage({
+          t: "probed",
+          id: data.id,
+          result: data.args * 2,
+        });
+      };
+      assertEqual(await headlessServerWorker().probe("double", 2), 4, "probed");
+
+      // an autosave or a probe still out when the Worker stops ends with it
+      let autosaved: string | null = "pending";
+      link.autosave((map) => autosaved = map);
+      let probeFailed = "pending";
+      headlessServerWorker().probe("unanswered").catch((e) =>
+        probeFailed = e.message
+      );
+
       const ran = await runFrames(worker, 30);
       assert(worker.terminated, "still waiting after " + ran + " s");
       assert(ran >= 5 && ran < 7, "ended after " + ran + " s");
+      assertEqual(autosaved, null, "the autosave it never answered");
+      assertEqual(probeFailed, "the server Worker stopped", "its probe");
     } finally {
       headlessServerWorker().stop();
     }
@@ -262,5 +283,20 @@ Deno.test("a Worker that doesn't start is ended, and the page has no local serve
       server.stop();
     }
   }
+
+  // stop() ends what is still out, as a Worker that stops does
+  const server = serverWorkerStart(() => ({
+    postMessage() {},
+    terminate() {},
+  }));
+  server.install(mounted);
+  const link = localServerLink();
+  let autosaved: string | null = "pending";
+  link.autosave((map) => autosaved = map);
+  let thing: unknown = "pending";
+  link.viewthing(false, 0, [], (answer) => thing = answer);
+  server.stop();
+  assertEqual(autosaved, null, "the autosave still out");
+  assertEqual(thing, null, "the viewthing still out");
   setLocalServerLink(...saved);
 });

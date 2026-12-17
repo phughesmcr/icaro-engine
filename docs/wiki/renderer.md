@@ -106,6 +106,7 @@ applies after a reload. Automatic and WebGPU start the same way today.
 | Scripted particles (`r_part`, `effectinfo.txt`) | QSS | done | all of `r_part_fte.c` |
 | Fewer particles while a touch device's frames are slow (`r_part_adaptive`) | Icaro | done | scripted particles only |
 | Stains on walls (`r_stains`) | FTE | done | off by default |
+| What each setting costs where you stand (`r_bench`, [perf](perf.md)) | Icaro | done | idea from QuakeShack |
 | Player colours on corpses | QSS | done | |
 | No seeing through walls at the water's surface | QS, IW | done | |
 | `.pcx` and `.jpeg` images, skybox faces in any format | QS, IW, QSS | done | |
@@ -123,12 +124,23 @@ applies after a reload. Automatic and WebGPU start the same way today.
 | `.traileffectnum` and `.emiteffectnum` on an entity with no model | FTE | missing | nor in Quakespasm-Spiked |
 | `svcfte_particle2`, `3` and `4` | FTE | missing | |
 | The software renderer | id | not planned | |
+| Refraction in see-through water | FTE | planned | off by default |
+| Normal and gloss maps on walls (`_norm`, `_gloss`) | FTE | planned | after 1.0 |
+| Shadow maps | FTE | missing | parked: see Decisions |
 | Antialiasing (`vid_fsaa`) | QS, IW | not planned | Quake had none |
 
 ## In flight and planned
 
 - Planned: a deeper pass on Three.js: instanced world and particles, and lighting
   on the graphics card.
+- Planned: refraction. Water bends what is behind it, from a copy of the screen made
+  only while such water is in view, with a depth check so that nearer things don't
+  smear into it. Off, it must cost nothing.
+- Planned after 1.0: normal and gloss maps, with the light's direction from a `.lux`
+  file or BSPX `LIGHTINGDIR` (`light -bspxlux` writes it), ported from FTE's
+  `defaultwall.glsl`. Walls without the images keep today's shader. Draw calls are the
+  risk, as for other replacement images below. FTE's `r_glsl_pbr` follows only if
+  these fall short.
 
 ## Open issues
 
@@ -155,6 +167,13 @@ Light and colour:
   `r_dlightpvs 1`, the default, stops that; 0 is QuakeSpasm's behaviour. Lights near
   water aren't limited, because id's maps say that nothing is visible across its
   surface, nor is any light with `r_novis 1` or on a map without visibility data.
+- Shadow maps are parked. The lightmap already holds the world's shadows, and
+  `r_shadows` draws Quake's simple ones under models. If they return, off by default:
+  1. One sun map (1024², about 4 reads a pixel, a limited distance), cast only by
+     things that move. It may darken only the sun's share of the light, or places
+     already in shadow darken twice, and the lightmap doesn't store that share.
+  2. Then one point light, on desktop only: up to 6 passes, and about 6 MB at 512².
+  3. More only if `r_gputime` on the S25 Ultra and iPhone 11 leaves room.
 - `gl_polyblend 0` still shows the tints for damage, powerups and water, drawn
   with the gamma as WinQuake did; other engines drop them. To turn them off, use
   `gl_cshiftpercent 0`. In VR, 0 does drop them.

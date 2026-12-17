@@ -322,7 +322,10 @@ export function csqcViewAdd(ent: Entity): boolean {
 export function csqcViewEndFrame(): void {
   const used = clState.clNumvisedicts;
   const count = csqcView.engineCount;
-  for (let i = 0; i < count; i++) clVisedicts[i] = engineList[i];
+  for (let i = 0; i < count; i++) {
+    clVisedicts[i] = engineList[i];
+    engineList[i] = null; // or a level change would leave the last map in it
+  }
   for (let i = count; i < used; i++) clVisedicts[i] = null;
   clState.clNumvisedicts = count;
   clFrame.drawworld = true;

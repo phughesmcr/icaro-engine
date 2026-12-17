@@ -31,7 +31,13 @@ Every rerelease progs (`quakec`, `_hipnotic`, `_rogue`, `_ctf`, `_mg1`,
   spawn, vore and zombie, and their mg1/mg3 counterparts) calls it when it
   can't see its enemy, or can but is a melee or mixed fighter still beyond
   `RANGE_NEAR` or `RANGE_MID`. Only `PATH_IN_PROGRESS` matters: anything else
-  falls through to `movetogoal(dist)`, as before.
+  falls through to `movetogoal(dist)`, as before. In the published source,
+  `ai_run` calls `ai_pathtogoal` only if `USE_ADVANCED_PATHING` is defined
+  (`quakec/`; no `.qc` or `progs.src` file defines it) or in horde mode (mg1,
+  mg3). The shipped `progs.dat` files agree (**confirmed**, from their
+  statements): id1's never calls `ai_pathtogoal`, hipnotic's, rogue's and
+  ctf's never call the builtin, and mg1's, mg3's and dopa's call it only in
+  horde mode.
 - No shipped QC calls `bot_movetopoint` or `bot_followentity`. They are an
   API for mods to steer a bot.
 - `bots/bot.qc` (base, hipnotic, rogue, ctf; not mg1 or mg3) defines
@@ -188,32 +194,80 @@ monsters or bots, so a map without a `.nav` behaves as it does today.
 ## `ex_walkpathtogoal`
 
 PR 3. KEX's algorithm is unknown; this is Icaro's, chosen to satisfy the QC
-above. (**guessed** throughout, except the return codes)
+above. (**guessed**, except the return codes and what is marked otherwise)
 
-- No graph, or a goal or monster that has no node in reach: `PATH_ERROR`.
-  The QC then calls `movetogoal`, exactly as it does today against Ironwail.
+Figures marked QuakeShack come from its
+[monster chase plan](https://github.com/quakeshack/engine/blob/519294d7dcee966d33e348e5cba03a4fe5e05121/plans/monster-chase-navigation.md):
+measured on id1 maps with its own generated graph and movement port, so they
+are evidence, not a specification.
+
+- No graph, a goal or monster that has no node in reach, or no path:
+  `PATH_ERROR`. The QC then calls `movetogoal`, exactly as it does today
+  against Ironwail.
 - Otherwise, per monster (edict number), a cached path: start node, goal
   node, the node list and the goal it was planned for. It is replanned when
   the goal has moved more than 64 units from the planned one, when the
-  monster has left the path, or at most every 0.5 s of game time.
+  monster has left the path, or at most every 0.5 s of game time. (QuakeShack
+  replans at 64 units too.)
 - Start and goal nodes: the nearest node by the grid that a `MOVE_NOMONSTERS`
   trace reaches from the monster's (or goal's) origin.
-- Search: A\* by straight-line distance over walk, walk-off-ledge and
-  teleport links. Jump, pusher, elevator and train links are left out at
-  first: a monster can't press a button or time a plat. A link whose edict is
-  a door is usable while the door isn't closed, and left in when closed
-  (monsters open doors through their triggers).
-- Moving: turn towards the next node and step with `svStepDirection` by
-  `movedist`, as `movetogoal` does. Within the node's radius, advance. Step
-  fails: `PATH_MOVE_BLOCKED`. Past the last node: `PATH_REACHED_PATH_END`.
-  Within `movedist` of the goal: `PATH_REACHED_GOAL`. Moved: `PATH_IN_PROGRESS`.
+- Search: A\* by straight-line distance over walk and teleport links. Jump,
+  pusher, elevator and train links are left out at first: a monster can't
+  press a button or time a plat. A link whose edict is a door is usable while
+  the door isn't closed, and left in when closed (monsters open doors through
+  their triggers).
+- Walk-off-ledge links are left out of monster paths at first, because a
+  walking monster won't step off. `svMovestep` traces the floor only to
+  `STEPSIZE` (18) below the step, and a longer drop returns false (unless
+  `FL_PARTIALGROUND`); `svCheckBottom` also refuses edges. (**confirmed** in
+  `src/server/monster_move.ts`) The path would send it back to the same edge.
+  QuakeShack's small monsters on random paths arrived 37% of the time on e1m1
+  with drops in the graph and 86.3% without; on e1m3, 66-68% and 85.7%.
+  Replanning when stuck didn't help, as the new path used the same kind of
+  link. Fliers and swimmers return before the floor tests, so an edge doesn't
+  stop them (a swimmer still can't leave water), but their height follows the
+  enemy, not the waypoint; none of the monsters above flies or swims. Bots
+  move as players through `svRunCmd`, so they can still take ledge links.
+- Moving: each call, take the exact yaw to the next node and step with
+  `svStepDirection` by `movedist`; only when that step fails, `svNewChaseDir`
+  towards the node (which needs a deviation from the port: it takes an enemy
+  edict and returns nothing, so it needs a point and a result). Against steering that keeps its old heading, as
+  `movetogoal` mostly does, this cut QuakeShack's frames without movement from
+  3.5-6.2% to 0.1-1.4% (small monsters, drop-free paths). A step that only
+  turns (`svStepDirection` undoes it and returns true) is still
+  `PATH_IN_PROGRESS`.
+- A node is reached within 24 units on the plane and 48 vertically (QuakeShack's
+  values), not within its `.nav` radius: the radius's meaning is only inferred
+  and it goes down to 4, while 24 is QuakeShack's measured best (large
+  monsters on e1m7: 78.9% arrived at 24, 77.2% at 32, 55.3% at 16; small ones
+  didn't care from 16 to 45).
+- Returns: step and `svNewChaseDir` both fail: `PATH_MOVE_BLOCKED`. Past the
+  last node: `PATH_REACHED_PATH_END`. Within `movedist` of the goal:
+  `PATH_REACHED_GOAL`. Moved or turned: `PATH_IN_PROGRESS`.
+- No rule for charging a visible enemy. QuakeShack charges only within 256
+  units (from any distance stranded up to 7% more knights), and the QC already
+  takes over with `movetogoal` closer than that: it asks for a path to a
+  visible enemy only from 500 units (melee) or 1000 (mixed), or 400 and 800
+  for mg1's and mg3's nearsighted monsters. (**confirmed** in each `ai.qc`)
+- Large monsters (wider than 32, so the 64-wide hull) need their own link
+  check: a `.nav` graph has one set of nodes and links for every size.
+  QuakeShack's 64-wide box started in solid at 47.8% of its own e1m1 nodes.
+  Icaro could try the monster's box along a link when the search first meets
+  it and cache the result (open, below).
 - Hot path (Golden Rule #4): the open set, costs and path lists are
   preallocated typed arrays sized by the graph at load, and the per-monster
   cache is a pool indexed by edict number.
 
 Only progs that bind `ex_walkpathtogoal` reach this, and only on a map with a
-graph, so classic content is untouched. An open question for the maintainer:
-whether a cvar should switch it off for comparisons with Ironwail.
+graph, so classic content is untouched. Of the shipped progs, that means horde
+mode only (see The QuakeC), and mods that call the builtin. Open questions for
+the maintainer:
+
+- Whether a cvar should switch it off for comparisons with Ironwail.
+- How to keep large monsters off links they don't fit: the check above (with
+  nodes nudged to where the box stands, as QuakeShack does), or `PATH_ERROR`
+  for them at first. How many rerelease links fail for the large hull is
+  unmeasured.
 
 ## Bot clients
 
