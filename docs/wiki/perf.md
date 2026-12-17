@@ -48,6 +48,7 @@ unless the row says otherwise.
 | 2026-12-17 | All JavaScript memory with the game files in the browser's storage, measured the same way, before and after clipnodes and hull 0 became typed arrays, medians of 5 | `lq_e1m1` 196.3 and 188.6 MB: 3.2 MB less of objects in each of page and Worker, and 1.3 less of buffers in the two together. `ad_sepulcher` 1,266 and 1,203: 25 MB less of objects in each, and 13 less of buffers together. Load 1.16 and 1.17 s, 3.64 and 3.64 s. In Deno, a predicted move took 8 to 29% less time |
 | 2026-12-17 | The same total, before and after edges and vertexes became typed arrays, medians of 5 | `lq_e1m1` 188.7 and 178.3 MB: 5.2 MB less of objects in each of page and Worker. `ad_sepulcher` 1,203 and 1,084: 59 MB less of objects in each. Buffers are the same. Load 1.24 and 1.20 s, 3.77 and 3.74 s |
 | 2026-12-17 | The same total, before and after surfaces, nodes, leafs, planes and texinfo became flat tables, medians of 5 | `lq_e1m1` 178.3 and 155.9 MB: 11.8 MB less of objects in the page and 11.3 in the Worker. `ad_sepulcher` 1,084 and 848: 123 MB less in the page and 119 in the Worker. The tables add 1.3 and 13 MB to the page's buffers; the Worker's shrink by 0.6 and 7.5, because it no longer keeps what only drawing reads. Load 1.20 and 1.18 s, 3.87 and 3.65 s |
+| 2026-12-17 | Garbage and time a server tic at 72 Hz, before and after moves reused their traces, Deno, M4 Pro | `lq_e1m1` idle 5.7 and 0.5 KB, in a fight (70 monsters woken) 6.6 and 1.0; `ad_sepulcher` 20.9 and 0.5, and 32.8 and 1.9 (515 woken); `lq_e1m1` with 8 bots 42.6 and 1.9. Time a tic fell 5 to 15% with one player and 15 to 30% with 8, on a busy machine. A room of 4 WebSocket clients on `lqdm1`, 60 Hz: 30 and 19 KB, most of the rest Deno's sockets, events and timers |
 
 ### How entities are stored
 
@@ -78,9 +79,6 @@ Known ways to save, which nobody has scheduled:
     are read again after a lost GPU context and by `gl_picmip`;
   - each network snapshot holds an object an entity: 3.6 MB in each of page and
     Worker on `ad_sepulcher`, and more on a host with many players.
-- make less garbage on the server: reusing trace results would take a tic from
-  3.2 to 1.7 KB on `lq_e1m1`, and from 28 to 2 on `ad_sepulcher` (measured in
-  Deno).
 - record the launcher's first paint and the game's first frame in
   `deno task perf`, which records only the engine's load.
 - share code between the page and the Worker: each downloads its own bundle of
@@ -101,8 +99,8 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
   - QuakeC's entity block reserves 12 MB in the Worker on `lq_e1m1`, with room
     for 16,384 entities. The unused part took almost no real memory in Deno;
   - WebGPU uploads a whole lightmap block when a light moves over part of it;
-  - many traces on the server allocate, and each client's datagram looks up its
-    weapon's model by name;
+  - each client's datagram looks up its weapon's model by name (0.2 µs, no
+    garbage);
   - underwater surfaces are drawn even when they are out of view.
 - Water is drawn with one batch a texture, and lit water one a lightmap block
   too. The world's walls need fewer.
