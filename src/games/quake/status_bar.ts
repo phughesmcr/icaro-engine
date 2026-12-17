@@ -18,6 +18,7 @@ import {
 import { mMenuCanvasScale } from "../../ui/menu/draw.ts";
 import { comSkipPath, comStripExtension } from "../../fs/path.ts";
 import { scr_viewsize } from "../../client/cvars.ts";
+import { scrScores } from "../../ui/screen/cvars.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import { conState } from "../../console/console_state.ts";
 import { sbarDrawTouch } from "./status_bar_touch.ts";
@@ -122,6 +123,7 @@ function sbarShowScores(): void {
   clCSQCConsoleCommand(cmdArgv(0));
   if (sbarState.sbShowscores) return;
   sbarState.sbShowscores = true;
+  scrScores.held = true;
   sbarState.sbUpdates = 0;
 }
 
@@ -129,6 +131,7 @@ function sbarShowScores(): void {
 function sbarDontShowScores(): void {
   clCSQCConsoleCommand(cmdArgv(0));
   sbarState.sbShowscores = false;
+  scrScores.held = false;
   sbarState.sbUpdates = 0;
 }
 
@@ -709,7 +712,9 @@ let soloTitle = "";
 // Deviation: id's layout (Monsters, Secrets, Time and the level name) is
 // replaced by Ironwail's: kills and secrets either side, the skill between
 // them, and "level name (mapname)" above, scrolling when wider than the bar.
-// The Time field is gone, as in QuakeSpasm and Ironwail; scr_clock shows it.
+// The Time field is gone, as in Ironwail (QuakeSpasm still draws it, between
+// the secrets and the level name); there the clock shows while the scores are
+// up (scrIsClockVisible), at the bottom right.
 /** @see WinQuake/sbar.c Sbar_SoloScoreboard */
 export function sbarSoloScoreboard(): void {
   if (

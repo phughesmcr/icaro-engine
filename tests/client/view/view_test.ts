@@ -36,7 +36,7 @@ const sbar = await import("../../../src/games/quake/status_bar.ts");
 const { drawGetVirtualWidth, drawGetVirtualHeight } = await import(
   "../../../src/ui/canvas.ts"
 );
-const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
+const { CSHIFT_DAMAGE, CSHIFT_POWERUP, NUM_CSHIFTS } = await import(
   "../../../src/client/session.ts"
 );
 const { cvarSetValue, cvarRegisterVariable } = await import(
@@ -473,6 +473,33 @@ Deno.test("gl_cshiftpercent_* scale each colour shift", () => {
     ) {
       cvarSetValue(name, 100);
     }
+    saved.forEach((p, i) => cl.cshifts[i].percent = p);
+    vCalcBlend();
+  }
+});
+
+Deno.test("only the contents' colour shift applies during intermission", () => {
+  const saved = cl.cshifts.map((c) => c.percent);
+  const savedIntermission = cl.intermission;
+  try {
+    for (let i = 0; i < NUM_CSHIFTS; i++) {
+      cl.cshifts[i].percent = 0;
+    }
+    cl.cshifts[CSHIFT_DAMAGE].percent = 102;
+    cl.cshifts[CSHIFT_POWERUP].percent = 102;
+    cl.intermission = 0;
+    vCalcBlend();
+    assertNear(vBlend[3], 1 - (1 - 0.4) ** 2, 1e-5, "in play both apply");
+
+    cl.intermission = 1;
+    vCalcBlend();
+    assertNear(vBlend[3], 0, 1e-6, "no damage or powerup tint");
+
+    cl.cshifts[CSHIFT_CONTENTS].percent = 128;
+    vCalcBlend();
+    assertNear(vBlend[3], 128 / 255, 1e-5, "contents still tints");
+  } finally {
+    cl.intermission = savedIntermission;
     saved.forEach((p, i) => cl.cshifts[i].percent = p);
     vCalcBlend();
   }

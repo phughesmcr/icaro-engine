@@ -620,7 +620,10 @@ function vCalcPowerupCshift() {
   }
 }
 
-/** @see WinQuake/view.c V_CalcBlend */
+/**
+ * @see WinQuake/view.c V_CalcBlend
+ * @see Ironwail Quake/view.c V_CalcBlend
+ */
 export function vCalcBlend(): void {
   let r = 0;
   let g = 0;
@@ -629,6 +632,12 @@ export function vCalcBlend(): void {
 
   for (let j = 0; j < NUM_CSHIFTS; j++) {
     if (gl_cshiftpercent.value === 0) {
+      continue;
+    }
+
+    // QuakeSpasm/Ironwail (johnfitz): only the leaf contents' colour shift
+    // during intermission, so a powerup or damage tint doesn't stay over it
+    if (cl.intermission !== 0 && j !== CSHIFT_CONTENTS) {
       continue;
     }
 

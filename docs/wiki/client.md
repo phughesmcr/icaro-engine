@@ -49,7 +49,9 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | Demo speed, rewind and the progress bar | IW | missing | Ironwail uses the arrow keys; there is no cvar. Rewinding Icaro's own demos needs saved states to replay from, as each snapshot holds only changes |
 | `fov_adapt` | QS, IW | missing | the view always widens with the screen |
 | Crosshair shapes | IW | missing | always a `+`; Ironwail has a dot at 2, and any character |
-| Level time while the scores show | IW | missing | only with `scr_clock 1` |
+| Level time while the scores show | IW | done | the clock shows with `scr_clock` (any non-zero value) or while the scores are up, at the bottom right where Icaro keeps it; Ironwail draws it at the top right. QuakeSpasm instead keeps a Time field in the solo scoreboard, which Icaro doesn't draw |
+| Only the contents tint during intermission | QS, IW | done | a powerup or damage tint no longer stays over the intermission |
+| HUD numbers capped at 999 | QS, IW | done | 1250 health shows 999; id showed the rightmost digits (250). Negatives are not capped, as there |
 | Speed meter (`scr_showspeed`) | IW | missing | |
 | Choosing a skill with a map | IW | missing | a map starts at the current skill |
 | Left stick and held buttons in menus | QS, IW | missing | the stick works only in VR, and a held button doesn't repeat |
