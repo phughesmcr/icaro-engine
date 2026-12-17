@@ -35,7 +35,8 @@ Below, `dist/` is `apps/web/dist/`, and `build.js`, `policy.js`, `game_ship.js` 
 ## What gets deployed
 
 `build.js` copies only files git tracks, from `apps/web/` (`index.html`, `sw.js`,
-`manifest.webmanifest` and `static/`, each to the same path in `dist/`),
+`manifest.webmanifest`, `privacy/index.html` and `static/`, each to the same
+path in `dist/`),
 `src/` and `LICENSE`. It fails if any of them
 is a pak (no game data is copied), sits in a registered-data or music folder
 (`hipnotic`, `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`, `ctf`,

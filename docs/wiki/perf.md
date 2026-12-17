@@ -43,6 +43,7 @@ unless the row says otherwise.
 | 2026-12-16 | The 3D view drawn to the canvas without Three.js's hidden copy, 2880x1800, WebGPU, Chromium on a Mac | 7 passes a frame and 79 MB of view buffers before, 4 and 60 MB after (underwater with the gamma changed, 199 MB before and 60 after). Median GPU time on `lqdm4` 1.74 ms before and 1.25 after; on WebGL2, 4.6 and 2.6 |
 | 2026-12-16 | Garbage the page makes a frame in combat, one run each, WebGPU, Chromium on a Mac | `lq_e1m1` 99 KB before four small fixes and 43 after; `ad_sepulcher` 969 and 148 |
 | 2026-12-17 | All JavaScript memory, page and server Worker, objects and buffers after a collection, on the first map loaded, WebGPU, Chromium on a Mac | `lq_e1m1` 246 MB on 16 December, before the memory fixes, and 215 after: the page's 48 of objects and 95 of buffers, the Worker's 30 and 42. `ad_sepulcher` about 1,610 and 1,480 from the dev server; 1,440 from the built client. The base's `start` 75 |
+| 2026-12-17 | The same total with the game files in the browser's storage, as players have them, before and after the Worker read them only when needed | LibreQuake's `lq_e1m1` 214 and 195 MB; id's `e1m1` 196 and 146; `ad_sepulcher` 1,456 and 1,267, with the page's process 1,630 and 1,440 and its load 3.5 and 3.7 s (medians of 3) |
 | 2026-12-17 | The 3D view limited to 1440 lines (`vid_viewlimit`) against no limit, `ad_sepulcher`, M4 Pro, Chromium | 2880x1800: the view's buffers 59 MB without and 42 with, median GPU time 4.4 and 3.6 ms on WebGPU, 5.2 and 4.5 on WebGL2. 3840x2160: 95 and 42 MB, 5.8 and 3.8 ms, 7.0 and 4.8 |
 
 ### How entities are stored
@@ -67,10 +68,9 @@ Known ways to save, which nobody has scheduled:
 - load the agent API, the network code and touch controls only when needed. Together they were about 48 KB gzip on 2 December 2026. The agent API alone
   is 21 KB, about 0.1 s of the 8.5 s on Slow 4G.
 - use less memory. An audit on 16 December 2026 found these, largest first:
-  - the page and the Worker each hold the paks' bytes: on the page about 33 MB
-    for LibreQuake and 250 for Arcane Dimensions, and less in the Worker, which
-    leaves out the sounds of paks over 64 MB. The Worker could read them from a
-    Blob when it needs them (`FileReaderSync`, untried);
+  - the page holds the paks' bytes: about 33 MB for LibreQuake, 50 for id's game
+    and 250 for Arcane Dimensions. It can't read a stored file synchronously, as
+    the Worker does;
   - the map's geometry is an object and several typed-array views for each
     surface, edge and node. The views alone take 19 MB on the page and 15 in the
     Worker on `lq_e1m1`. Flat arrays would save about 17 MB in each there, and
@@ -96,8 +96,9 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 - A phone's GPU and native memory and its battery drain are unmeasured.
   (unchecked)
 - Found by reading the code on 12 December 2026:
-  - the Worker keeps any pak of 64 MB or less whole, sounds and all. Opening
-    it lazily would leave out a map over 32 KB that a mod precaches as a model;
+  - the page keeps any pak of 64 MB or less whole. Opening it lazily would leave
+    out a map over 32 KB that a mod precaches as a model. The Worker does the
+    same only with paks from the web server, not the player's own;
   - QuakeC's entity block reserves 12 MB in the Worker on `lq_e1m1`, with room
     for 16,384 entities. The unused part took almost no real memory in Deno;
   - WebGPU uploads a whole lightmap block when a light moves over part of it;

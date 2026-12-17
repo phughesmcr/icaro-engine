@@ -1396,10 +1396,11 @@ function introShow(
       );
     }
 
-    small(
-      "LibreQuake and your paks download when you press a button.",
+    const foot = small(
+      "LibreQuake and your paks download when you press a button. ",
       box,
     );
+    introEl(doc, "a", "Privacy", foot).href = "privacy/";
 
     setMain(wanted ?? buttons[0], false);
 

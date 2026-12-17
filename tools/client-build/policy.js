@@ -18,6 +18,8 @@ export const CLIENT_FILES = [
   "apps/web/src/main.ts",
   "apps/web/sw.js",
   "apps/web/manifest.webmanifest",
+  // the launcher links it, and sw.js keeps it for offline
+  "apps/web/privacy/index.html",
   "LICENSE",
   // index.html links it (the play surface, for agents): a build without it fails
   "apps/web/static/llms.txt",

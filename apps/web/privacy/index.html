@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="dark">
+	<title>Privacy - Icaro</title>
+	<style>
+		body { margin: 0 auto; max-width: 40em; padding: 16px; background: #000;
+			color: #ddd; font: 1rem/1.5 system-ui, sans-serif;
+			overflow-wrap: anywhere; }
+		h1, h2, a { color: #fc8; }
+		h1 { font-size: 1.75rem; }
+		h2 { font-size: 1.1rem; margin-top: 1.5em; }
+	</style>
+</head>
+<body>
+<main>
+	<p><a href="../">Back to Icaro</a></p>
+	<h1>Privacy</h1>
+	<p>Icaro has no accounts, advertising, analytics or tracking, and sends no
+		error reports. Playing alone, your game stays in your browser.</p>
+
+	<h2>Kept in your browser</h2>
+	<p>This stays on your device:</p>
+	<ul>
+		<li>your settings, key bindings, touch button layout, player name and
+			console command history;</li>
+		<li>saved games, and files a game or mod saves;</li>
+		<li>that you have played here, and what you last chose to play;</li>
+		<li>LibreQuake, if you download it, and the .pak, .zip and map files you
+			add;</li>
+		<li>copies of the game's files and of music you have played, so that it
+			works offline, and game programs sent to you by a room you joined.</li>
+	</ul>
+	<p>To remove all of it, clear this site's data in your browser's settings.
+		That deletes your saved games too. Icaro has no button that removes
+		everything. Icaro sets no cookies of its own.</p>
+
+	<h2>Playing with others</h2>
+	<p>A room runs in its host's browser, and each player who joins connects to
+		the host. <strong>The host and each person who joins can learn each other's
+		network (IP) address</strong>, even when the connection is relayed. The
+		game doesn't show it, but someone who looks in their browser can find it.
+		The host also receives your player name, what you do in the game and what
+		you type in chat, and shows other players your name and chat. Players who
+		join don't connect to each other.</p>
+	<p>Rooms here are private: people join with the link or the code, and this
+		site publishes no list of rooms. Anyone who has the link or code can join,
+		so share it with people you want to play with.</p>
+
+	<h2>What the lobby receives</h2>
+	<p>A small server, the lobby, introduces the browsers in a room to each
+		other. It receives:</p>
+	<ul>
+		<li>your network address, which it uses to limit how often one address
+			can create or join rooms, guess codes and ask for the relay;</li>
+		<li>if you host: your player name, the map, the number of players and the
+			most allowed, the game's settings (such as skill and frag limit) and
+			which game data you run;</li>
+		<li>if you join: the room code;</li>
+		<li>the messages two browsers need to connect, which contain their network
+			addresses. It passes these on and doesn't store them.</li>
+	</ul>
+	<p>How long it keeps them:</p>
+	<ul>
+		<li>A room's details and its host's address: while the room is open. A host
+			that stops responding is dropped after about 90 seconds.</li>
+		<li>A joining player's connection to the lobby: until the player is
+			connected, 2 minutes at most.</li>
+		<li>The counts for its limits, with the address: they count for one minute,
+			or one hour for the relay, and are deleted when the lobby next tidies up.
+			A lobby that nobody is using can keep an old count until it is used
+			again.</li>
+		<li>So that a relayed player can stay connected or reconnect, a random
+			ticket with the room code and times, without name or address: until the
+			relay access it goes with expires, then deleted in the same way.</li>
+	</ul>
+	<p>The lobby's own code writes no names or addresses to logs. The site's
+		operator can block an address from hosting rooms; a blocked address stays
+		on that list until the operator removes it.</p>
+
+	<h2>Other companies</h2>
+	<p>Cloudflare runs the services this site uses, and so handles your network
+		address:</p>
+	<ul>
+		<li>it serves these pages, the game and the LibreQuake download, and runs
+			the lobby;</li>
+		<li>its STUN server tells your browser its own public address, so that two
+			browsers can connect;</li>
+		<li>when two browsers can't connect directly, its relay passes their
+			encrypted traffic between them;</li>
+		<li>its Turnstile check may run when you host or join a room, to keep
+			scripts out. It receives your address and information about your
+			browser.</li>
+	</ul>
+	<p>Cloudflare may set cookies for its own security checks. What it does with
+		this information is covered by
+		<a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare's
+		privacy policy</a>.</p>
+	<p>A link can point you to a lobby or game server run by someone else. Whoever
+		runs it receives your network address and what you send to it, and decides
+		what to keep.</p>
+
+	<h2>If the game crashes</h2>
+	<p>Icaro shows a crash screen and sends nothing. "Copy details" puts a
+		description of the errors on your clipboard, with the game's version, the
+		graphics renderer and how your browser identifies itself (its name,
+		version and your system). Icaro tries to remove addresses and room codes
+		from it. The screen links to the project's issues page on GitHub: what you
+		post there is public and handled by GitHub, so read it before you post.</p>
+
+	<h2>Contact</h2>
+	<p>For questions about privacy on this site, write to
+		<a href="mailto:icaro@anglezarke.games">icaro@anglezarke.games</a>.</p>
+</main>
+</body>
+</html>
