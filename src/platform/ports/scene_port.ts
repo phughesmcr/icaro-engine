@@ -492,6 +492,27 @@ export const MAX_SANITY_LIGHTMAPS = 1 << 20;
  */
 export const LM_DLIGHT = 3;
 
+/**
+ * The front-end's side of dropping the style planes, which only stains write
+ * after the load: the backend releases them once the card has them, and has
+ * them filled again from the map's light data to upload them anew.
+ */
+export interface StylePlaneSource {
+  /** The planes' bytes exist (stains fill them again). */
+  resident(): boolean;
+  /** Stains may write them: don't release them. */
+  wanted(): boolean;
+  /** The planes, filled again first if they were released. */
+  fill(): readonly Uint8Array[];
+  /**
+   * Writes page `page`'s surfaces into one zeroed block a plane, leaving the
+   * planes released.
+   */
+  fillBlock(page: number, blocks: readonly Uint8Array[]): void;
+  /** The front-end drops its planes' bytes. */
+  release(): void;
+}
+
 /** WorldDesc.flags: a sky surface: positions only, the shader works out s/t. */
 export const WORLD_SURF_SKY = 1;
 /** WorldDesc.flags: a liquid, whose vertices are its warp polygons'. */
@@ -583,9 +604,12 @@ export interface WorldDesc extends SurfaceRows, MaterialRows {
    * The map's 1 to 3 light style planes: 256 x 256 x 4 bytes per page, page
    * after page; none without pages. The front-end owns and keeps writing
    * these and dlightPlane (dynamic lights, stains), and marks what changed in
-   * Scene.tables.lightmaps: the backend keeps them and uploads from them.
+   * Scene.tables.lightmaps: the backend keeps them and uploads from them, and
+   * releases the style planes once uploaded (styleSource).
    */
   readonly stylePlanes: readonly Uint8Array[];
+  /** Lets the backend drop stylePlanes' bytes and have them filled again. */
+  readonly styleSource: StylePlaneSource;
   /** The dynamic lights' plane, laid out as a style plane; empty without pages. */
   readonly dlightPlane: Uint8Array;
   /**

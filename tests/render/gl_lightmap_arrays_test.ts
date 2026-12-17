@@ -17,6 +17,7 @@ const { WORLD_ARRAY_MAX_LAYERS } = await import(
 const { cl } = await import("../../src/client/session.ts");
 const { rState } = await import("../../src/render/render_state.ts");
 const { frontState } = await import("../../src/render/frontend/state.ts");
+const { vidState } = await import("../../src/platform/vid_state.ts");
 const THREE = await import("three");
 const { TR_BindClient, TR_BuildLightmaps } = await import(
   "../support/render_bind.ts"
@@ -160,5 +161,58 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     }
     rState.scene = oldScene;
     frontState.rFrameCount = oldFrame;
+  }
+});
+
+Deno.test("the style planes' bytes are dropped once uploaded and return after a lost device", () => {
+  const oldScene = rState.scene;
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.modelPrecache.slice();
+  const oldRenderer = vidState.renderer;
+  try {
+    const mod = bigWorld(2);
+    rState.scene = new THREE.Scene();
+    cl.worldmodel = mod;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = mod;
+    TR_BuildLightmaps();
+    const array = gl_lightmap.rLightmapArray(0);
+    const [seen, later] = gl_lightmap.lightmapTextures;
+    const bytes = array.image.data.slice();
+    // something samples the first block by itself, nothing yet the second
+    gl_lightmap.lightmapGpuUsed[0] = 1;
+
+    const sent = [];
+    vidState.renderer = {
+      initTexture: (t) => sent.push([t, t.image.data?.slice()]),
+      backend: {},
+    };
+    gl_lightmap.rBlendLightmaps();
+
+    assertEqual(sent.map(([t]) => t).join(), [array, seen].join(), "uploaded");
+    assertEqual(sent[0][1].join(), bytes.join(), "with its bytes");
+    assertEqual(
+      [array.image.data, seen.image.data, later.image.data].join(),
+      ",,",
+    );
+    assertEqual(gl_lightmap_fe.lightmapShared[0], null, "nor the front-end's");
+
+    // a brush entity on the second block is drawn for the first time
+    sent.length = 0;
+    gl_lightmap.rNeedLightmapBlock(1);
+    gl_lightmap.rNeedLightmapBlock(1);
+    assertEqual(sent.length, 1, "uploaded once");
+    assertEqual(sent[0][0], later);
+    assertEqual(sent[0][1].join(), bytes.subarray(bytes.length / 2).join());
+    assertEqual(later.image.data, null);
+
+    gl_lightmap.rLightmapsContextRestored();
+    assertEqual(array.image.data.join(), bytes.join(), "filled again");
+    assertEqual(later.image.data.buffer, array.image.data.buffer);
+  } finally {
+    vidState.renderer = oldRenderer;
+    rState.scene = oldScene;
+    cl.worldmodel = oldWorldmodel;
+    cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
   }
 });
