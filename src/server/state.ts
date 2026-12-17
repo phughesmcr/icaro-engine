@@ -436,6 +436,11 @@ export class Client {
   declare oldstatsS: string[];
   /** @see QW/server/server.h client_t.delta_sequence */
   declare deltaSequence: number;
+  /**
+   * Not in C. outgoingSequence when the client began this level: a clc_delta
+   * for a snapshot before it is for the last level's, and is ignored
+   */
+  declare levelSequence: number;
   /** The newest clc_move's sequence (16 bits), or -1 before one */
   declare moveSequence: number;
   /**
@@ -585,6 +590,7 @@ export class Client {
 
     // QW-style delta compression
     this.deltaSequence = -1; // -1 = no compression
+    this.levelSequence = 0;
     this.moveSequence = -1;
     this.teleports = 0;
     this.teleportSeen = 0;

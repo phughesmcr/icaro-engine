@@ -44,11 +44,15 @@ import { keyEvent, keyModalActive } from "../../../src/console/keys/keys.ts";
 import {
   AUTOSAVE_MAX_AGE_MS,
   AUTOSAVE_META_KEY,
+  autosaveConsume,
   autosaveEncodeMeta,
   autosaveOfferDecision,
   autosaveParseMeta,
+  autosaveReadMeta,
   autosaveUrlBlocksOffer,
+  autosaveWriteMeta,
 } from "../../../src/platform/browser/autosave.ts";
+import { saveSetGameDir } from "../../../src/platform/save_names.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.ts";
 
@@ -95,6 +99,21 @@ Deno.test("autosave: meta records expire, and bad ones are ignored", () => {
   assert(autosaveParseMeta(null, now) === null, "missing");
   assert(autosaveParseMeta("not json", now) === null, "malformed");
   assert(autosaveParseMeta('{"t":"x","map":1}', now) === null, "wrong types");
+});
+
+Deno.test("autosave: each game directory has its own record", () => {
+  try {
+    autosaveWriteMeta(1000, "start");
+    saveSetGameDir("hipnotic");
+    assert(autosaveReadMeta() === null, "another directory's record offered");
+    autosaveWriteMeta(1000, "hip1m1");
+    autosaveConsume();
+    saveSetGameDir(null);
+    assert(autosaveParseMeta(autosaveReadMeta(), 2000)?.map === "start");
+  } finally {
+    saveSetGameDir(null);
+    autosaveConsume();
+  }
 });
 
 Deno.test("autosave: offer decision", () => {

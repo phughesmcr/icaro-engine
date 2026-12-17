@@ -164,7 +164,7 @@ export function svSendReconnect() {
 
   msgWriteChar(_sendReconnectMsg, svc_stufftext);
   msgWriteString(_sendReconnectMsg, "reconnect\n");
-  netSendToAll(_sendReconnectMsg, 5);
+  netSendToAll(_sendReconnectMsg);
 
   // sv_main.c: run now, not queued, so the local client draws the loading
   // plaque while still signed on, before hostClearMemory resets signon. C runs

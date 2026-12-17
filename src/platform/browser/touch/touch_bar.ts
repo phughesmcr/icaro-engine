@@ -5,6 +5,7 @@
 import { touchArea, touchPort } from "../../ports/touch_port.ts";
 import { ca_connected } from "../../key_codes.ts";
 import { storageHasSetting } from "../../ports/storage_port.ts";
+import { saveKey } from "../../save_names.ts";
 import { tlHidden } from "./touch_layout.ts";
 import { touchState } from "./touch_state.ts";
 import { touch_lefthanded, touch_opacity, touch_size } from "./touch_cvars.ts";
@@ -17,7 +18,6 @@ import {
 } from "./touch_controls.ts";
 
 // What the quick buttons need (set by touchFrame)
-const QUICK_SAVE_KEY = "quake_save_quick"; // host/commands/save.ts: SAVE_STORAGE_PREFIX + 'quick'
 const barVisible: Record<BarKey, boolean> = {
   save: false,
   load: false,
@@ -149,7 +149,7 @@ function touchCheckQuickSave(): void {
   const now = Date.now();
   if (now - quickSaveChecked < 500 && now >= quickSaveChecked) return;
   quickSaveChecked = now;
-  quickSaveExists = storageHasSetting(QUICK_SAVE_KEY);
+  quickSaveExists = storageHasSetting(saveKey("quick"));
 }
 
 export function touchUpdateBar(): void {

@@ -12,6 +12,7 @@
 // fields, and the timing globals hostTiming's (sim/frame_clock.ts). C's
 // host_client is the client of the command context (cmd_state.ts).
 
+import { saveSetGameDir } from "../platform/save_names.ts";
 import { sysPrintf } from "../platform/sys.ts";
 import {
   storageGetSetting,
@@ -445,6 +446,8 @@ export async function hostInit(
   cmdInit(game.manifest.defaultCfg);
   if (clhost !== null) clhost.initPreLocal();
   comInit(); // registers "registered" and runs comCheckRegistered
+  // the directories are mounted: saves are this one's
+  saveSetGameDir(comModDirs()[0]?.name ?? null);
   hostInitLocal(game);
 
   conPrintf("Icaro Engine Version 1.09\n");

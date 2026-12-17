@@ -1,7 +1,7 @@
 // Origin: Icaro; WinQuake/net_main.c
 // The driver layer: sockets' send and receive, init, shutdown and poll.
 
-import { sysError, sysFloatTime } from "../platform/sys.ts";
+import { sysError } from "../platform/sys.ts";
 import { comCheckParm } from "../console/args.ts";
 import { conPrintf } from "../console/print.ts";
 import { qAtoi } from "../util/tokenize.ts";
@@ -337,20 +337,24 @@ export function netCanSendUnreliableMessage(
 }
 
 /**
- * This is a reliable *blocking* send to all attached clients.
+ * Sends `data` once to every active client, and returns how many remote ones
+ * it couldn't send to.
+ *
+ * Deviation: the C waits up to blocktime for each client's NET_CanSendMessage
+ * and then for the message to be acknowledged, with NET_GetMessage pumping UDP
+ * and the acks. Here nothing drains while a synchronous loop runs
+ * (bufferedAmount, WebSocket and data channel events and MessagePort messages
+ * all need the event loop), so the wait could only freeze the server, and the
+ * NET_GetMessage in it read the client's messages and threw them away. Every
+ * driver accepts a reliable message while canSendMessage is false and queues
+ * it in order behind the earlier ones (loopback and the MessagePort driver
+ * hold it, a socket buffers it); one that can't take it at all returns -1,
+ * which flags the socket lost, so the next read from that client fails and it
+ * is dropped.
  * @see WinQuake/net_main.c NET_SendToAll
  */
-export function netSendToAll(data: SizeBufLike, blocktime: number): number {
-  const start = sysFloatTime();
-  let count = 0;
-  // The C leaves these uninitialized, so a slot with no netconnection,
-  // which the first loop skips, holds whatever was on the stack. Starting
-  // at false made the second loop wait on empty slots until blocktime ran
-  // out (5 s in hostShutdownServer) whenever a remote client was
-  // connected. True means "nothing to send", which is what an empty slot
-  // needs.
-  const state1 = new Array(MAX_SERVER_CLIENTS).fill(true);
-  const state2 = new Array(MAX_SERVER_CLIENTS).fill(true);
+export function netSendToAll(data: SizeBufLike): number {
+  let failed = 0;
   const svs = netPort.svs;
   // clients is empty until the server allocates its client slots
   if (svs === null || svs.clients.length === 0) return 0;
@@ -358,62 +362,13 @@ export function netSendToAll(data: SizeBufLike, blocktime: number): number {
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = clients[i];
-    if (client.netconnection === null) {
-      continue;
-    }
-    if (client.active) {
-      if (client.netconnection.driver === 0) {
-        netSendMessage(client.netconnection, data);
-        state1[i] = true;
-        state2[i] = true;
-        continue;
-      }
-
-      count++;
-      state1[i] = false;
-      state2[i] = false;
-    } else {
-      state1[i] = true;
-      state2[i] = true;
-    }
+    if (client.netconnection === null || client.active === false) continue;
+    // as in the C, the local client's send isn't counted
+    const sent = netSendMessage(client.netconnection, data);
+    if (sent !== 1 && client.netconnection.driver !== 0) failed++;
   }
 
-  // For browser/loopback, the while loop is essentially instant
-  while (count) {
-    count = 0;
-    for (let i = 0; i < svs.maxclients; i++) {
-      const client = clients[i];
-
-      if (!state1[i]) {
-        if (netCanSendMessage(client.netconnection)) {
-          state1[i] = true;
-          netSendMessage(client.netconnection, data);
-        } else {
-          netGetMessage(client.netconnection);
-        }
-
-        count++;
-        continue;
-      }
-
-      if (!state2[i]) {
-        if (netCanSendMessage(client.netconnection)) {
-          state2[i] = true;
-        } else {
-          netGetMessage(client.netconnection);
-        }
-
-        count++;
-        continue;
-      }
-    }
-
-    if ((sysFloatTime() - start) > blocktime) {
-      break;
-    }
-  }
-
-  return count;
+  return failed;
 }
 
 /** @see WinQuake/net_main.c NET_Init */
