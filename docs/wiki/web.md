@@ -74,7 +74,9 @@ URL parameters:
 - `?game=<dir>` adds a game directory; repeat it to stack several.
 - `?cfg.<cvar>=` sets a cvar that is flagged `URL_SAFE`.
 - `?room=` joins a room and `?server=` names another lobby. The page asks the
-  player before it contacts a lobby that isn't its own.
+  player before it contacts a lobby that isn't its own. A room link with no
+  `?base=`, as the launcher's typed code gives, starts on Icaro's base, and the
+  room [moves the page](netplay.md) to its own game data.
 - `?connect=` joins one of the game's
   [official servers](netplay.md#official-servers).
 
