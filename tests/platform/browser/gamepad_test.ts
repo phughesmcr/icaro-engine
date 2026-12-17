@@ -166,7 +166,8 @@ Deno.test("the deadzone is radial: a diagonal inside it is ignored, a full diago
     // a square-gate corner (1, 1) has magnitude 1.41: clamped to 1
     const corner = poll([1, -1, 0, 0]);
     assertNear(corner.forward, 200 * Math.SQRT1_2, 1e-4, "corner forward");
-    assertNear(corner.side, 350 * Math.SQRT1_2, 1e-4, "corner side");
+    // one speed both ways (QuakeSpasm IN_JoyMove), not cl_sidespeed
+    assertNear(corner.side, 200 * Math.SQRT1_2, 1e-4, "corner side");
   });
 });
 
@@ -783,4 +784,74 @@ Deno.test("joy_invert flips the look stick's pitch", async () => {
     cvar.cvarSet("joy_invert", oldInvert);
     cl.viewangles[PITCH] = oldPitch;
   }
+});
+
+Deno.test("the left stick moves at one speed: +speed XOR cl_alwaysrun runs at the server's maxspeed", async () => {
+  const { clientMovevars } = await import(
+    "../../../src/client/predict/prediction.ts"
+  );
+  const { inSpeed, cl_alwaysrun } = await import(
+    "../../../src/client/input.ts"
+  );
+  const { cl_forwardspeed } = await import("../../../src/client/cvars.ts");
+  const old = [
+    clientMovevars.maxspeed,
+    inSpeed.state,
+    cl_alwaysrun.value,
+    cl_forwardspeed.value,
+  ];
+  try {
+    withPad({}, () => {
+      clientMovevars.maxspeed = 320;
+      // Browser defaults before (400, off) and after (200, on) the change
+      for (const [fwd, always] of [[200, 0], [200, 1], [400, 0], [400, 1]]) {
+        cl_forwardspeed.value = fwd;
+        cl_alwaysrun.value = always;
+        for (const held of [0, 1]) {
+          inSpeed.state = held;
+          const running = (held === 1) !== (always === 1);
+          const want = running ? 320 : fwd;
+          const tag =
+            ` (cl_forwardspeed ${fwd}, alwaysrun ${always}, +speed ${held})`;
+          const m = poll([1, -1, 0, 0]);
+          assertNear(m.forward, want * Math.SQRT1_2, 1e-3, "forward" + tag);
+          assertNear(m.side, want * Math.SQRT1_2, 1e-3, "side" + tag);
+        }
+      }
+
+      // The server's maxspeed isn't known yet: run at the key's multiple
+      clientMovevars.maxspeed = 0;
+      cl_forwardspeed.value = 200;
+      cl_alwaysrun.value = 1;
+      inSpeed.state = 0;
+      assertNear(poll([0, -1, 0, 0]).forward, 400, 1e-3, "maxspeed 0");
+    });
+  } finally {
+    [clientMovevars.maxspeed, inSpeed.state, cl_alwaysrun.value] = old;
+    cl_forwardspeed.value = old[3];
+  }
+});
+
+Deno.test("sticks and the mouse turn nothing in a paused game or outside it", () => {
+  withPad({}, () => {
+    const oldPaused = cl.paused;
+    const oldDest = keyState.keyDest;
+    try {
+      assertNear(poll([0, 0, 1, 0]).yaw, -140, 1e-4, "turns in game");
+
+      cl.paused = 1;
+      const held = poll([1, -1, 1, 0]);
+      assertNear(held.yaw, 0, 1e-6, "paused: no turn");
+      assertNear(held.forward, 0, 1e-6, "paused: no move");
+      cl.paused = 0;
+
+      for (const dest of [keyCodes.key_message, keyCodes.key_console]) {
+        keyState.keyDest = dest;
+        assertNear(poll([0, 0, 1, 0]).yaw, 0, 1e-6, "keyDest " + dest);
+      }
+    } finally {
+      cl.paused = oldPaused;
+      keyState.keyDest = oldDest;
+    }
+  });
 });

@@ -76,21 +76,15 @@ of its loose files that Icaro's servers and `deno task client-build` write.
   both game modules.
 - No file in `src/` has an SPDX licence header.
 - Fullscreen and a real gamepad haven't been checked. (unchecked)
-- Keys are known by their place on the keyboard, except punctuation, which goes by
-  the character typed (`web_input.ts` `mapBrowserKeyToQuake`). With Shift held, `,`
-  is `<`, which has no binding, so `default.cfg`'s strafe keys and `/` do nothing
-  while Shift is down. The console and chat go by place too, so AZERTY, QWERTZ and
-  Dvorak keyboards type the wrong letters.
-- The mouse still turns the view while the console or a chat line is open, and mouse
-  and sticks turn it in a paused game. QuakeSpasm stops all of these; Ironwail lets
-  only the mouse turn it when paused.
-- The left stick moves at `cl_forwardspeed` and `cl_sidespeed`, which differ, and
-  ignores `+speed` and `cl_alwaysrun`, so with the default `cl_forwardspeed` of 200 it
-  tops out at walking pace. QuakeSpasm and Ironwail use one speed both ways.
-- `force_centerview` does nothing; id's levels the view. Neither reference has it.
 
 ## Decisions
 
+- A key is known by its place on the keyboard (`event.code`, as SDL scancodes do in
+  QuakeSpasm), so binds and saved key names don't change with Shift or the layout. What
+  a press types into the console, chat and menu fields is the character the browser
+  reports (`event.key`), passed to `keyEvent` as `text`. Ctrl, Alt (but not Option on a Mac) and Cmd chords and
+  named keys carry none, and the on-screen keyboard has none, so the US shift table
+  makes it.
 - A game directory needs no `pak0.pak`.
 - File names in paks ignore case; in id's and QuakeSpasm's they don't.
 - A pak entry that points outside its pak is skipped with a warning, and the rest

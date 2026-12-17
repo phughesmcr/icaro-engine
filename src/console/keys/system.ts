@@ -534,8 +534,14 @@ export class KeySystem {
   /**
    * Processes a key-down or key-up event between frames (`WinQuake/keys.c`
    * `Key_Event`, `Ironwail Quake/keys.c` `Key_EventWithKeycode`).
+   *
+   * `key` is the key's place (what binds use). `text` is the character a press
+   * types into the console, chat and menu text fields, as QuakeSpasm's
+   * `Char_Event` takes it from SDL text input: a printable ASCII code, or 0
+   * when the press types nothing. Left out, the character is made from `key` and
+   * Shift with a US table (the on-screen keyboard, scripts).
    */
-  keyEvent(key: number, down: boolean): void {
+  keyEvent(key: number, down: boolean, text?: number): void {
     // Ironwail Key_EventWithKeycode: ignore stray key-up events.
     if (!down && this.#keyDown[key] !== 1) {
       return;
@@ -557,12 +563,17 @@ export class KeySystem {
         // Only a fresh press moves or takes the choice: not key-up, not autorepeat.
         const press = down && !wasDown;
 
+        // The character typed answers; with none (a layout without Latin
+        // letters, the on-screen keyboard) the key's place does.
+        let answer = this.state.keyLastPress;
+        if (text !== undefined && text !== 0) answer = text | 32;
+
+        // Only a press answers: the release has no character, and would
+        // answer by place after a press typed something else.
         if (
-          this.state.keyLastPress === 121 ||
-          this.state.keyLastPress === 110 ||
-          this.state.keyLastPress === K_ESCAPE
+          down && (answer === 121 || answer === 110 || answer === K_ESCAPE)
         ) { // 'y', 'n'
-          this.#endModal(this.state.keyLastPress === 121);
+          this.#endModal(answer === 121);
         } else if (press && key === K_ENTER) {
           this.#endModal(this.#modalYes);
         } else if (
@@ -645,9 +656,7 @@ export class KeySystem {
       csqcHook(
           down,
           key,
-          down && key >= 32 && key < 127 ?
-            (this.state.shiftDown ? this.#keyShift[key] : key) :
-            0,
+          down && key >= 32 && key < 127 ? this.#typedChar(key, text) : 0,
         ) === true
     ) {
       return;
@@ -701,7 +710,7 @@ export class KeySystem {
       return;
     }
 
-    const translatedKey = this.state.shiftDown ? this.#keyShift[key] : key;
+    const translatedKey = this.#typedChar(key, text);
     const dest = this.state.keyDest;
     switch (dest) {
       case key_message:
@@ -723,6 +732,12 @@ export class KeySystem {
         this.#fatalError("Bad key_dest");
       }
     }
+  }
+
+  /** The key code a press types: the browser's character, else the US table. */
+  #typedChar(key: number, text: number | undefined): number {
+    if (text !== undefined && key >= 32 && key < 127) return text;
+    return this.state.shiftDown ? this.#keyShift[key] : key;
   }
 
   /** Whether key is bound to toggleconsole, in any case */

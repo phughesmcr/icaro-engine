@@ -17,6 +17,7 @@ import {
 import { csqcMouseEvent } from "../client/csqc/program.ts";
 import { csqcInput } from "../client/csqc/input.ts";
 import {
+  cl_alwaysrun,
   cl_backspeed,
   cl_movespeedkey,
   cl_sidespeed,
@@ -25,6 +26,7 @@ import {
   inDown,
   inJump,
   inMlook,
+  inSpeed,
   inStrafe,
 } from "../client/input.ts";
 import { cl, cls } from "../client/session.ts";
@@ -138,9 +140,11 @@ export function wireInput(menu: InWebMenuPort | null): void {
     cl_forwardspeed,
     cl_movespeedkey,
     cl_sidespeed,
+    cl_alwaysrun,
     clClampPitch,
     inMlook,
     inStrafe,
+    inSpeed,
     noclipAngleHack: () => hostState.noclipAnglehack,
     freelook,
     lookstrafe,
