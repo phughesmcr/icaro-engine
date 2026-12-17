@@ -158,6 +158,11 @@ Deno.test("Cloudflare lobby: LIST and CREATE are one request per socket", async 
   assertEqual(lister.sent[0].body.length, 1, "public room listed");
   assertEqual(lister.sent[0].body[0].hostName, "Pub", "its record");
 
+  const asker = await connect(core, "10.0.0.2");
+  await core.message(asker, frame(LOBBY_LIST, { rtc: true, info: true }));
+  assertEqual(asker.sent[0].body.publicRooms, true, "the list is on");
+  assertEqual(asker.sent[0].body.rooms.length, 1, "with its rooms");
+
   const joiner = await connect(core, "10.0.0.2");
   await core.message(joiner, frame(LOBBY_JOIN, "ABC123"));
   assertEqual(
@@ -663,6 +668,44 @@ Deno.test("Cloudflare lobby: a public room with a refused name gets an error", a
   assertEqual(ws.sent[0].type, LOBBY_ERROR, "error");
   assertEqual(ws.closed.code, 1000, "one request, then closed");
   assertEqual(core.lobby.rooms.size, 0, "no room");
+});
+
+Deno.test("Cloudflare lobby: with PUBLIC_ROOMS off, every room is private and the list says so", async () => {
+  const ctx = fakeCtx();
+  // A room hosted while the list was on, restored by a lobby with it off
+  let core = new LobbyCore(ctx, {});
+  const before = await connect(core, "10.0.0.1");
+  await core.message(before, frame(LOBBY_HOST, { public: true }));
+  core = new LobbyCore(ctx, { PUBLIC_ROOMS: "off" });
+
+  // A name the public list would refuse: nothing shows it to strangers
+  const host = await connect(core, "10.0.0.2");
+  await core.message(
+    host,
+    frame(LOBBY_HOST, { public: true, hostName: "www.example.com" }),
+  );
+  assertEqual(host.sent[0].type, LOBBY_ROOMS, "still gets a room");
+  assertEqual(host.sent[0].body.public, false, "which is private");
+
+  const list = async (request) => {
+    const ws = await connect(core, "10.0.0.3");
+    await core.message(ws, frame(LOBBY_LIST, request));
+    return ws.sent[0].body;
+  };
+  assertEqual(
+    JSON.stringify(await list({ rtc: true })),
+    "[]",
+    "an older client still gets an array",
+  );
+  assertEqual(
+    JSON.stringify(await list({ rtc: true, info: true })),
+    JSON.stringify({ publicRooms: false, rooms: [] }),
+    "a client that asks learns the list is off",
+  );
+
+  const joiner = await connect(core, "10.0.0.3");
+  await core.message(joiner, frame(LOBBY_JOIN, before.sent[0].body.id));
+  assertEqual(joiner.sent[0].body.public, false, "restored room: private");
 });
 
 Deno.test("Cloudflare lobby: BLOCKED_HOSTS refuses a new room and removes a live one", async () => {

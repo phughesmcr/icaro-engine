@@ -39,6 +39,8 @@ traffic goes through a relay (TURN), whose credentials the lobby renews during
 play, so without the lobby a relayed player drops when theirs run out.
 
 - A room is private unless its host lists it, and is listed with the host's name.
+  The public site's lobby has no list (`PUBLIC_ROOMS`), so its rooms are all
+  private: a room is joined by its link or code. A local lobby keeps the list.
 - It ends when the host's page closes. A host that only loses its network
   disappears from the list after 90 seconds.
 - A host that loses the lobby (a network drop, a lobby deploy) asks for its room

@@ -60,6 +60,7 @@ import {
   type InWebMenuPort,
 } from "../platform/ports/in_web_port.ts";
 import { touchInstall } from "../platform/ports/touch_port.ts";
+import { gameClientState } from "../host/game_client.ts";
 import {
   hostAutoSave,
   hostAutosaveVisible,
@@ -137,6 +138,8 @@ export function wireInput(menu: InWebMenuPort | null): void {
     cl,
     cls,
     server: localServerInput,
+    hasWeapons: () =>
+      gameClientState.client?.hasWeapons(cl.items, cl.stats) ?? true,
     inAttack,
     inDown,
     inJump,

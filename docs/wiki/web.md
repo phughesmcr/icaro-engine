@@ -24,7 +24,7 @@ from a link, so this part has no Quake counterpart, and three rules shape it:
 - `src/platform/browser/`: `librequake.ts` (download and install),
   `userdata.ts` (the player's own files), `mod_install.ts` (unpacking and
   storing maps and mods), `url_config.ts` (URL parameters),
-  `a11y_mirror.ts` (screen readers).
+  `a11y_mirror.ts` (screen readers), `error_display.ts` (the crash screen).
 - `src/platform/`: `librequake_release.ts` (the pinned release) and
   `pak_prefetch.ts`.
 - `tools/client-build/` (the client build), `apps/edge/client/` (the Worker that
@@ -38,6 +38,18 @@ press, LibreQuake (the full download of 116 MB or the lite one of 56 MB), the
 player's own data, and joining a room by its code. Someone who has played on the
 device before skips it when nothing needs downloading; `?launcher=1` shows it
 anyway.
+
+Icaro's base has no attract demos, so the page starts its `start` map as a
+single-player game (`?listen=` keeps the game's mode), once the startup configs
+have run. It does not when the link says what to play (`?map=`, `?room=`,
+`?connect=`, `?agent=`), when content has asked for a game or demos itself, or
+when a game directory over the base has a `quake.rc` of its own; a game
+directory without one starts in `start` too, its own if it has one. While
+"Continue your last game?" is to be asked it waits for the answer, since a new
+game discards that save: yes loads it, no starts `start`. The new game then
+autosaves like any other, over the hidden-page save slot, so an older save left
+there that is no longer offered (declined, over 7 days old, or withdrawn when
+the player came back to the page) is lost.
 
 LibreQuake and the player's files go into the browser's private file storage
 (OPFS), or IndexedDB where that can't be written. Downloads resume, and are
@@ -59,13 +71,24 @@ that replace stored files wait beside them until all are in. An install cut shor
 by a closed tab is undone the next time the store is read. A zip with an absolute
 path or `..` in it, more than 20,000 files or more than 4 GB unpacked is refused.
 
+A fatal error (`sysError`, a failed start, or a GPU that stays lost) shows the
+crash screen: the message, Reload, Back to the launcher, Copy details and a link
+to the project's issues. Nothing is sent. Copy details holds the message, build,
+renderer, browser and errors seen, with addresses and room codes scrubbed by
+pattern; console lines are left out, as they mix in chat and names. An error
+nobody catches shows the screen only if `main.ts` never ran. After that, a
+frame that throws is [host_guard](../../apps/web/src/host_guard.ts)'s, and other
+errors are only noted for Copy details.
+
 URL parameters:
 
 - `?base=` is `icaro`, `librequake`, `id1` or `rerelease`.
 - `?game=<dir>` adds a game directory; repeat it to stack several.
 - `?cfg.<cvar>=` sets a cvar that is flagged `URL_SAFE`.
 - `?room=` joins a room and `?server=` names another lobby. The page asks the
-  player before it contacts a lobby that isn't its own.
+  player before it contacts a lobby that isn't its own. A room link with no
+  `?base=`, as the launcher's typed code gives, starts on Icaro's base, and the
+  room [moves the page](netplay.md) to its own game data.
 - `?connect=` joins one of the game's
   [official servers](netplay.md#official-servers).
 
@@ -94,6 +117,8 @@ after changing its sources.
 
 ## Open issues
 
+- A module that fails to load (not to run) in the entry script's own imports
+  leaves the loading screen: no script of the page runs to report it.
 - The deployed site's Content Security Policy refuses a lobby at a `ws://` address.
   `deno task lan` and the dev server send no policy, so a local lobby works there.
 - WebKit logs "Game data: The operation failed for an unknown transient reason"
