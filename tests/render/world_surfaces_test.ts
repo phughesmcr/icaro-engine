@@ -772,6 +772,8 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
     assertEqual(a.length, b.length, `${name} length`);
     for (let i = 0; i < a.length; i++) assertEqual(a[i], b[i], `${name}[${i}]`);
   }
+  // three.js warns at each batched shader without one
+  assertEqual(got.getAttribute("normal").count, got.getAttribute("uv").count);
   // unorm16, within a lightmap block
   const lm = got.getAttribute("uv1");
   const wantLm = want.getAttribute("uv1");

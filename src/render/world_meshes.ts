@@ -694,6 +694,12 @@ export function rWorldSurfaceGeometry(
       "position",
       new THREE.BufferAttribute(new Float32Array(n * 3), 3),
     );
+    // three.js's batch node reads a normal in every batched shader, and warns
+    // without one; no world material draws from it, so it is 4 bytes of zeros
+    geometry.setAttribute(
+      "normal",
+      new THREE.BufferAttribute(new Int8Array(n * 4), 4, true),
+    );
     geometry.setAttribute(
       "uv",
       new THREE.BufferAttribute(new Float32Array(n * 2), 2),
