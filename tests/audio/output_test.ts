@@ -3,7 +3,13 @@
 
 import { assert, assertEqual } from "../support/assert.ts";
 import { webAudioOutput } from "../../src/platform/browser/audio/web_audio_device.ts";
-import { addFakePack, makeWav, withSound } from "../support/fake_audio.ts";
+import {
+  addFakePack,
+  makeWav,
+  withSound,
+  withWorkletSound,
+} from "../support/fake_audio.ts";
+import { addStoredPak } from "../support/stored_pak.ts";
 
 const snd_dma = await import("../../src/audio/output.ts");
 const cmd = await import("../../src/console/cmd.ts");
@@ -11,6 +17,7 @@ const cmd_state = await import("../../src/console/cmd_state.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const console_ = await import("../../src/console/console.ts");
 const sound = await import("../../src/audio/channels.ts");
+const { sSoundLoading } = await import("../../src/audio/sample_cache.ts");
 const { NUM_AMBIENTS } = await import("../../src/sim/model/bspfile.ts");
 const { cl } = await import("../../src/client/session.ts");
 cmd.cbufInit();
@@ -212,6 +219,65 @@ Deno.test("static sounds of one sfx combine into the first channel", () => {
     const { left, right } = ctx.playing[0].ears;
     assertEqual(left, 1, "summed volume clamped to 255 as the C mixer does");
     assertEqual(right, 1, "each side clamped");
+  });
+});
+
+/** Waits until none of `sounds` is being read from a stored pak */
+async function soundsRead(...sounds) {
+  const end = Date.now() + 5000;
+  while (sounds.some(sSoundLoading)) {
+    assert(Date.now() < end, "the sounds are read");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+Deno.test("a static sound placed while its file is read plays once it is here", async () => {
+  await addStoredPak([
+    ["sound/late/wind.wav", makeWav(400, { loopstart: 0 })],
+    ["sound/late/left.wav", makeWav(400, { loopstart: 0 })],
+  ]);
+  await withWorkletSound(async (ctx) => {
+    const wind = snd_dma.sPrecacheSound("late/wind.wav");
+    assertEqual(wind.cache, null, "not read yet");
+    snd_dma.sStaticSound(wind, zero, 100, 1);
+    snd_dma.sStaticSound(wind, zero, 100, 1);
+    snd_dma.sUpdate(zero, zero, zero, zero);
+    assertEqual(ctx.playing.length, 0, "nothing to play yet");
+
+    await soundsRead(wind);
+    snd_dma.sUpdate(zero, zero, zero, zero);
+    assertEqual(ctx.playing.length, 1, "one voice for the two");
+    assertEqual(staticChannel(0).leftvol, 200, "with both volumes");
+
+    // the map ends while one is read
+    const left = snd_dma.sPrecacheSound("late/left.wav");
+    snd_dma.sStaticSound(left, zero, 100, 1);
+    snd_dma.sStopAllSounds();
+    await soundsRead(left);
+    snd_dma.sUpdate(zero, zero, zero, zero);
+    assert(left.cache !== null, "it arrived");
+    assertEqual(ctx.playing.length, 0, "but not for the next map");
+  });
+});
+
+Deno.test("a static sound read late that doesn't loop, or can't be used, is dropped", async () => {
+  await addStoredPak([
+    ["sound/late/shot.wav", makeWav(400)],
+    ["sound/late/bad.wav", makeWav(400, { loopstart: 0, rate: 1 })],
+  ]);
+  await withWorkletSound(async (ctx) => {
+    const shot = snd_dma.sPrecacheSound("late/shot.wav");
+    const bad = snd_dma.sPrecacheSound("late/bad.wav");
+    snd_dma.sStaticSound(shot, zero, 100, 1);
+    snd_dma.sStaticSound(bad, zero, 100, 1);
+    await soundsRead(shot, bad);
+
+    const lines = printed(() => snd_dma.sUpdate(zero, zero, zero, zero));
+    assertEqual(lines.join("|"), "Sound late/shot.wav not looped", "says so");
+    assertEqual(ctx.playing.length, 0, "neither plays");
+    assertEqual(staticChannel(0).sfx, null, "the shot's channel is free");
+    assertEqual(staticChannel(1).sfx, null, "the bad file's too");
+    assert(!sSoundLoading(bad), "the bad file isn't read again");
   });
 });
 
