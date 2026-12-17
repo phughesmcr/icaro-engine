@@ -25,6 +25,7 @@ import {
   BLOCK_WIDTH,
   LM_DLIGHT,
   type MaterialRows,
+  type StylePlaneSource,
   type SurfaceRows,
   WORLD_SURF_SKY,
   WORLD_SURF_TILED,
@@ -37,6 +38,7 @@ import {
   lightmapPlanes,
   lightmapShared,
   lightmapState,
+  rStylePlaneSource,
 } from "./lightmap.ts";
 import { gl_keeptjunctions } from "./refdef.ts";
 import { glPolyForUnlitSurface, glSubdivideSurface } from "./warp.ts";
@@ -497,6 +499,7 @@ function worldDescPlanes(): {
   monoLight: boolean;
   stylePlanes: Uint8Array[];
   dlightPlane: Uint8Array;
+  styleSource: StylePlaneSource;
 } {
   const numPages = lightmapState.count;
   const stylePlanes: Uint8Array[] = [];
@@ -509,6 +512,7 @@ function worldDescPlanes(): {
     monoLight: lightmapBytes === 1,
     stylePlanes,
     dlightPlane,
+    styleSource: rStylePlaneSource,
   };
 }
 
