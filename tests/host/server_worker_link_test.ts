@@ -71,6 +71,17 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
     try {
       assertEqual(await runFrames(worker, 8), 8, "answering");
 
+      // a save the page refuses is the Worker's to forget (sv_autoload)
+      const invalid = [];
+      const replies = worker.port.onmessage;
+      worker.port.onmessage = ({ data }) => {
+        if (data.t === "invalidsave") invalid.push(data.name);
+      };
+      localServerLink().invalidateSave("slot7");
+      await until(() => invalid.length > 0);
+      assertEqual(invalid.join(), "slot7", "the refused save");
+      worker.port.onmessage = replies;
+
       // a step waits for the tick the frames posted
       worker.answer = false;
       await runFrames(worker, 1);

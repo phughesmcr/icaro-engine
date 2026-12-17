@@ -14,10 +14,10 @@ import type { Edict } from "../vm/progs.ts";
 
 /**
  * SV_CheckVelocity's clamp, on any velocity and origin: a NaN or infinite
- * component of either becomes 0 (id's IS_NAN is true of both), then the velocity is bound to `maxvelocity`, by component
- * or, with `lengthFix`, by length. Returns the components it cleared: bit i for
- * velocity[i], bit 3 + i for origin[i]. svCheckVelocity and pmove's step
- * both run it.
+ * component of either becomes 0 (id's IS_NAN is true of both), then the
+ * velocity is bound to `maxvelocity`, by component or, with `lengthFix`, by
+ * length. Returns the components it cleared: bit i for velocity[i], bit 3 + i
+ * for origin[i]. svCheckVelocity and pmove's step both run it.
  * @see WinQuake/sv_phys.c SV_CheckVelocity
  */
 export function clampVelocity(
