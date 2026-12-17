@@ -724,3 +724,29 @@ Deno.test("a demo message of 64000 bytes (QuakeSpasm's MAX_MSGLEN) plays", () =>
     cls.signon = saved.signon;
   }
 });
+
+Deno.test("record while connected waits until the client is in the game", () => {
+  const saved = {
+    state: cls.state,
+    signon: cls.signon,
+    recording: cls.demorecording,
+    playback: cls.demoplayback,
+  };
+  try {
+    cls.state = ca_connected;
+    cls.demoplayback = false;
+    cls.demorecording = false;
+    // a signonnum 3 still to come would be written twice
+    for (const signon of [2, 3]) {
+      cls.signon = signon;
+      cmd.cmdTokenizeString("record early");
+      demo.clRecordF({ source: 1, client: null });
+      assertEqual(cls.demorecording, false, "signon " + signon);
+    }
+  } finally {
+    cls.state = saved.state;
+    cls.signon = saved.signon;
+    cls.demorecording = saved.recording;
+    cls.demoplayback = saved.playback;
+  }
+});

@@ -80,11 +80,17 @@ don't know, so one that isn't on the list is left out.
 - Nehahra's pictures, which Icaro doesn't draw either.
 - Effect bits above the eighth: effects are one byte in 999, so the higher bits
   are cut (`effects & 255`), and so are Icaro's trails and emitters.
-- A static entity's scale (`ICARO_EXT_STATICSCALE`), and entities numbered 8192
-  and up, which QuakeSpasm's default `max_edicts` can't hold.
-- Stufftext other than comments and the commands `bf`, `v_cshift` and
-  `v_idealroll`; a recording that ran a server's other commands could do harm
+- Entities numbered 8192 and up, which QuakeSpasm's default `max_edicts` can't hold.
+- Stufftext other than whole lines of allowed statements. A line is split at
+  each `;` outside quotes, as `Cbuf_Execute` does, and kept only if every
+  statement is `//st`, `//sts` or `//v_water` (comments Icaro reads) or one of
+  `bf`, `v_cshift`, `fog`, `sky`, `r_skyfog`, `sizeup`, `sizedown`, `-forward`,
+  `-strafe`, `-attack`: what Icaro lets a server run (`SERVER_OK`) and both
+  engines have. A recording that ran a server's other commands could do harm
   when played.
+- Sounds for an entity from 8192 up or a sound from 2048 up, local sounds with
+  an index of 0 or past the sound list, and static entities past 4096, which
+  both engines stop at.
 - Messages that both engines read but Icaro's recorder doesn't write (anything
   not in `REC_WRITES`).
 

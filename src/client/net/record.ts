@@ -43,6 +43,7 @@ import {
   SU_ARMOR2,
   SU_CELLS2,
   SU_EXTEND1,
+  SU_EXTEND2,
   SU_IDEALPITCH,
   SU_INWATER,
   SU_ITEMS,
@@ -62,6 +63,7 @@ import {
   svc_deltapacketentities,
   svc_disconnect,
   svc_fog,
+  svc_icaro_ext,
   svc_packetentities,
   svc_playerinfo,
   svc_serverinfo,
@@ -132,6 +134,9 @@ export const REC_MAX_CLIENTS = 16;
  * max_edicts, past which their client stops with an error.
  */
 export const REC_MAX_ENTITIES = 8192;
+/** QuakeSpasm's MAX_SOUNDS and MAX_STATIC_ENTITIES (client.h) */
+const REC_MAX_SOUNDS = 2048;
+const REC_MAX_STATICS = 4096;
 /** The messages a snapshot's entity list leaves room after, as id's server does */
 const ENTITY_ROOM = 40;
 
@@ -251,6 +256,8 @@ let sawClientdata = false;
 let sawPacket = false;
 let timeValue = 0;
 let lastTime = -1;
+// the sounds the serverinfo named, with the empty one: a local sound's bound
+let soundCount = 0;
 const playersSeen = new Uint8Array(REC_MAX_CLIENTS);
 
 function wb(v: number): void {
@@ -293,8 +300,9 @@ function commit(): void {
 }
 
 // What a client in 999 holds for each entity's baseline, as the baselines
-// written say (an entity with no baseline has zeros in both engines). Entity
-// updates are written against it. Effects are not in a baseline: 0.
+// written say. An entity with no baseline has zeros, except its scale, which
+// CL_EntityNum sets to ENTSCALE_DEFAULT (cl_parse.c). Entity updates are
+// written against it. Effects are not in a baseline: 0.
 let bModel: Uint16Array | null = null;
 let bFrame: Uint16Array;
 let bColormap: Uint8Array;
@@ -312,7 +320,7 @@ function mirrorClear(): void {
     bColormap = new Uint8Array(REC_MAX_ENTITIES);
     bSkin = new Uint8Array(REC_MAX_ENTITIES);
     bAlpha = new Uint8Array(REC_MAX_ENTITIES);
-    bScale = new Uint8Array(REC_MAX_ENTITIES);
+    bScale = new Uint8Array(REC_MAX_ENTITIES).fill(ENTSCALE_DEFAULT);
     bOrigin = new Int32Array(3 * REC_MAX_ENTITIES);
     bAngles = new Uint16Array(3 * REC_MAX_ENTITIES);
   }
@@ -322,7 +330,7 @@ function mirrorClear(): void {
   bColormap.fill(0, 0, n);
   bSkin.fill(0, 0, n);
   bAlpha.fill(0, 0, n);
-  bScale.fill(0, 0, n);
+  bScale.fill(ENTSCALE_DEFAULT, 0, n);
   bOrigin.fill(0, 0, 3 * n);
   bAngles.fill(0, 0, 3 * n);
   bHigh = 0;
@@ -353,6 +361,7 @@ export function recBeginMessage(): boolean {
   headOn = cls.demoplayback === false && cls.signon < 2;
   capture = recOn || headOn;
   pos = 0;
+  msgState.msgNoteOn = false;
   sawTime = false;
   sawClientdata = false;
   sawPacket = false;
@@ -386,6 +395,11 @@ export function recEndCmd(cmd: number, start: number, end: number): void {
       keepSky(src, start, end);
     }
     return;
+  }
+
+  if (pendingStatic !== null) {
+    writePendingStatic();
+    if (cmd === svc_icaro_ext) return; // the scale it set is in
   }
 
   if (noted) {
@@ -424,13 +438,22 @@ export function recEndCmd(cmd: number, start: number, end: number): void {
     }
     case svc_spawnstatic:
     case svc_spawnstatic2:
-      writeBaseline(
-        svc_spawnstatic2,
-        -1,
-        clStaticEntities[cl.numStatics - 1].baseline,
-      );
+      // both engines stop at more than MAX_STATIC_ENTITIES
+      if (cl.numStatics > REC_MAX_STATICS) break;
+      // held until the next command: ICARO_EXT_STATICSCALE follows and sets
+      // the scale that B_SCALE carries
+      pendingStatic = clStaticEntities[cl.numStatics - 1].baseline;
       break;
   }
+}
+
+// a static entity's baseline, written when the command after it has been read
+let pendingStatic: EntityState | null = null;
+
+function writePendingStatic(): void {
+  const s = pendingStatic!;
+  pendingStatic = null;
+  writeBaseline(svc_spawnstatic2, -1, s);
 }
 
 /** Copies one command with its coordinates and byte angles rewritten */
@@ -449,9 +472,31 @@ function copyCmd(
   }
   // what a command may carry that the other engines don't read
   switch (cmd) {
-    case 6: // svc_sound: Icaro's SND_LOOPING and the FTE flags are not in 999
-      if ((src[start + 1] & ~0x1b) !== 0) return;
+    case 6: { // svc_sound: Icaro's SND_LOOPING and the FTE flags are not in 999
+      const mask = src[start + 1];
+      if ((mask & ~0x1b) !== 0) return;
+      // past the volume and attenuation: the entity (a Host_Error above
+      // max_edicts, as the sound number is above MAX_SOUNDS)
+      let at = start + 2 + (mask & 1) + ((mask >> 1) & 1);
+      let entity;
+      if ((mask & 8) !== 0) {
+        entity = src[at] | (src[at + 1] << 8);
+        at += 3;
+      } else {
+        entity = (src[at] | (src[at + 1] << 8)) >> 3;
+        at += 2;
+      }
+      const sound = (mask & 16) !== 0 ? src[at] | (src[at + 1] << 8) : src[at];
+      if (entity >= REC_MAX_ENTITIES || sound >= REC_MAX_SOUNDS) return;
       break;
+    }
+    case 56: { // svc_localsound: both engines read the precache entry unchecked
+      const sound = (src[start + 1] & 16) !== 0 ?
+        src[start + 2] | (src[start + 3] << 8) :
+        src[start + 2];
+      if (sound === 0 || sound >= soundCount) return;
+      break;
+    }
     case 12: // svc_lightstyle: both engines stop at a style past 63
       if (src[start + 1] >= MAX_LIGHTSTYLES) return;
       break;
@@ -515,10 +560,51 @@ function keepSky(src: Uint8Array, start: number, end: number): void {
 
 // the stuffed text of a message that has no end of line yet
 let stuffTail = "";
-// The commands a recording keeps from stuffed text: what game programs use to
-// change the view. Any other, from a server that need not be trusted, would run
-// in the player's engine when the recording plays.
-const STUFF_ALLOWED = new Set(["bf", "v_cshift", "v_idealroll"]);
+// The commands a recording keeps from stuffed text. Any other, from a server
+// that need not be trusted, would run in the player's engine when the recording
+// plays. These are the commands and cvars that Icaro lets a server run
+// (SERVER_OK, see cmdServerMayRun) and that QuakeSpasm and Ironwail both have:
+// the view (bf, v_cshift), fog, the sky (sky, r_skyfog), the screen size and
+// the buttons a server lets go (-forward, -strafe, -attack). Icaro's own
+// (skyroom, _movevars, menu_invite) and the ones that would end or change the
+// player's game (disconnect, reconnect, color, teamplay) are not here.
+const STUFF_ALLOWED = new Set([
+  "bf",
+  "v_cshift",
+  "fog",
+  "sky",
+  "r_skyfog",
+  "sizeup",
+  "sizedown",
+  "-forward",
+  "-strafe",
+  "-attack",
+]);
+// the comments Icaro's reader takes lines from (stufftext.ts)
+const STUFF_COMMENTS = new Set(["//st", "//sts", "//v_water"]);
+
+/**
+ * Whether a line of stuffed text only runs allowed commands. The engines'
+ * Cbuf_Execute ends a statement at a `;` outside quotes (so even in a
+ * comment), and the line's first word names its command.
+ * @see QuakeSpasm Quake/cmd.c Cbuf_Execute
+ */
+function stuffLineAllowed(line: string): boolean {
+  let quotes = 0;
+  let from = 0;
+  for (let i = 0; i <= line.length; i++) {
+    const c = i < line.length ? line.charCodeAt(i) : 59;
+    if (c === 34) quotes++;
+    if (c !== 59 || (quotes & 1) !== 0) continue;
+    const words = line.substring(from, i).split(/[\x00-\x20]+/);
+    from = i + 1;
+    const word = words[0] === "" ? words[1] : words[0];
+    if (word === undefined) continue; // an empty statement
+    const name = word.toLowerCase();
+    if (!STUFF_ALLOWED.has(name) && !STUFF_COMMENTS.has(name)) return false;
+  }
+  return true;
+}
 
 function writeStuff(src: Uint8Array, from: number, end: number): void {
   let text = stuffTail;
@@ -534,26 +620,29 @@ function writeStuff(src: Uint8Array, from: number, end: number): void {
   let keep = "";
   for (const line of text.substring(0, last + 1).split("\n")) {
     const trimmed = line.trim();
-    if (trimmed === "") continue;
-    const name = trimmed.split(/\s+/, 1)[0];
-    // "//st" lines, which both engines treat as comments (clTakeServerLines)
-    if (trimmed.startsWith("//") || STUFF_ALLOWED.has(name)) {
-      keep += trimmed + "\n";
-    }
+    if (trimmed !== "" && stuffLineAllowed(trimmed)) keep += trimmed + "\n";
   }
   if (keep !== "") writeStuffLines(keep);
 }
 
 function writeStuffLines(text: string): void {
-  room(text.length + 2);
-  wb(svc_stufftext);
-  // a message holds one string up to 255 bytes in QuakeSpasm's buffers; the
-  // lines are whole, so cut at a line
-  wstr(
-    text.length < 1000 ?
-      text :
-      text.substring(0, text.lastIndexOf("\n", 1000) + 1),
-  );
+  // a message's string is at most 1000 bytes here (both engines read up to
+  // 2047), and a stuffed line runs up to 1023, the Cbuf_Execute line buffer;
+  // the lines are whole, so each message is cut at a line, and a line too
+  // long for one is left out
+  while (text !== "") {
+    let n = text.length;
+    if (n >= 1000) n = text.lastIndexOf("\n", 999) + 1;
+    if (n === 0) {
+      const at = text.indexOf("\n");
+      text = at === -1 ? "" : text.substring(at + 1);
+      continue;
+    }
+    room(n + 2);
+    wb(svc_stufftext);
+    wstr(text.substring(0, n));
+    text = text.substring(n);
+  }
 }
 
 /** A stat: the 32 that both engines have go as they are, the rest as //st lines */
@@ -632,6 +721,8 @@ export function recServerInfo(
   sounds: readonly string[],
 ): void {
   if (cls.demoplayback === true) return;
+  soundCount = sounds.length;
+  pendingStatic = null;
   head.len = 0;
   headOn = cls.signon < 2;
   capture = recOn || headOn;
@@ -677,6 +768,7 @@ export function recClearSignons(): void {
 export function recEndMessage(): void {
   if (capture === false) return;
   capture = false;
+  if (pendingStatic !== null) writePendingStatic();
   if (sawPacket === true && recRefused === false) writeSnapshot();
   else if (sawClientdata === true) writeClientdata();
   commit();
@@ -886,16 +978,22 @@ function writeClientdata(): void {
   if ((stats[STAT_CELLS] & 0xff00) !== 0) bits |= SU_CELLS2;
   if ((weaponframe & 0xff00) !== 0) bits |= SU_WEAPONFRAME2;
   if (cl.viewent.alpha !== ENTALPHA_DEFAULT) bits |= SU_WEAPONALPHA;
+  // the bytes above the first two follow only when named, as the server does
+  if (bits >= 1 << 24) bits |= SU_EXTEND2;
   if (bits >= 65536) bits |= SU_EXTEND1;
 
   wb(svc_clientdata);
   ws(bits);
   if (bits & SU_EXTEND1) wb(bits >> 16);
+  if (bits & SU_EXTEND2) wb(bits >> 24);
   if (bits & SU_VIEWHEIGHT) wb(cl.viewheight);
   if (bits & SU_IDEALPITCH) wb(cl.idealpitch);
   for (let i = 0; i < 3; i++) {
     if (bits & (SU_PUNCH1 << i)) wb(cl.punchangle[i]);
-    if (bits & (SU_VELOCITY1 << i)) wb(cl.mvelocity[0][i] / 16);
+    if (bits & (SU_VELOCITY1 << i)) {
+      // a signed byte of 1/16 units, clamped as the server does
+      wb(Math.max(-128, Math.min(127, Math.trunc(cl.mvelocity[0][i] / 16))));
+    }
   }
   wl(cl.items);
   if (bits & SU_WEAPONFRAME) wb(weaponframe);

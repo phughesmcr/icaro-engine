@@ -46,7 +46,7 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | The same key names, and D-pad keys | QS, IW | done | |
 | A gamepad button that gives the others a second binding (`+altmodifier`) | IW | done | |
 | Menu cvars | IW | partial | only `ui_mouse`; no `ui_live_preview`, `ui_mouse_sound`, `ui_sound_throttle` or `ui_search_timeout` |
-| Demo speed, rewind and the progress bar | IW | missing | Ironwail uses the arrow keys; there is no cvar. Rewinding Icaro's own demos needs saved states to replay from, as each snapshot holds only changes |
+| Demo speed, rewind and the progress bar | IW | missing | Ironwail uses the arrow keys; there is no cvar. Icaro's recordings are protocol 999, in which each snapshot names every visible entity, so rewinding would need no saved states (a snapshot's baselines and signon come first in the file) |
 | `fov_adapt` | QS, IW | missing | the view always widens with the screen |
 | Crosshair shapes | IW | missing | always a `+`; Ironwail has a dot at 2, and any character |
 | Level time while the scores show | IW | missing | only with `scr_clock 1` |

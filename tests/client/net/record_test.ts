@@ -79,8 +79,13 @@ const {
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
   ICARO_EXT_ENTSCALE,
+  ICARO_EXT_STATICSCALE,
   ICARO_EXT_LERPFINISH,
   SU_ARMOR,
+  SU_EXTEND1,
+  SU_EXTEND2,
+  SU_WEAPONALPHA,
+  SU_WEAPONFRAME2,
   SU_ONGROUND,
   SU_VIEWHEIGHT,
   SU_WEAPON,
@@ -215,7 +220,7 @@ function readUpdate(r, cmd, baselines) {
     origin: [0, 0, 0],
     angles: [0, 0, 0],
     alpha: 0,
-    scale: 0,
+    scale: 16, // CL_EntityNum's default for an entity with no baseline
   };
   const e = { num };
   e.model = bits & 0x400 ? r.byte() : base.model;
@@ -444,7 +449,8 @@ function readDemo(bytes) {
           break;
         }
         case 43:
-          readBaseline(r, 2);
+          (m.staticScales ??= []).push(readBaseline(r, 2).scale);
+          m.statics = (m.statics ?? 0) + 1;
           break;
         case 23:
           m.tes.push(readTempEntity(r));
@@ -826,6 +832,39 @@ Deno.test("svc_clientdata is FitzQuake's layout of what was parsed", () => {
   assertEqual(d.onground, true, "on ground");
 });
 
+Deno.test("svc_clientdata with a weapon frame past 255 and a weapon alpha reads in step", () => {
+  const demo = withRecording(() => {
+    const w = writer();
+    w.byte(protocol.svc_time);
+    w.float(3);
+    w.byte(protocol.svc_serversequence);
+    w.long(++sequence);
+    w.byte(protocol.svc_clientdata);
+    const bits = SU_WEAPONFRAME | SU_WEAPON | SU_EXTEND1 | SU_EXTEND2 |
+      SU_WEAPONFRAME2 | SU_WEAPONALPHA;
+    w.short(bits & 0xffff);
+    w.byte((bits >> 16) & 255);
+    w.byte(bits >>> 24);
+    w.long(0x12345);
+    w.byte(0x2c); // weapon frame 0x12c, with its high byte below
+    w.short(5);
+    w.short(100);
+    for (let i = 0; i < 5; i++) w.byte(i);
+    w.byte(1);
+    w.byte(1); // SU_WEAPONFRAME2
+    w.byte(77); // SU_WEAPONALPHA
+    w.byte(protocol.svc_packetentities);
+    w.short(0);
+    parse(w.b);
+  });
+  // readDemo stops at a message that isn't read to its end
+  const d = readDemo(demo.data).find((m) => m.clientdata).clientdata;
+  assertEqual(d.weaponframe, 0x12c, "weapon frame");
+  assertEqual(d.weaponalpha, 77, "weapon alpha");
+  assertEqual(d.health, 100, "health, after the bits");
+  assertEqual(d.weapon, 5, "weapon");
+});
+
 Deno.test("only what both engines read is written, with coordinates doubled", () => {
   const demo = withRecording(() => {
     const send = (...build) => {
@@ -939,6 +978,140 @@ Deno.test("only what both engines read is written, with coordinates doubled", ()
     msgs.find((m) => m.soundOrigin).soundOrigin.join(),
     "-2.5,-2.5,-2.5",
     "a sound's origin, in the 1/16 units 999 reads",
+  );
+});
+
+Deno.test("stuffed text keeps only whole lines of allowed statements", () => {
+  const lines = [
+    "bf ;quit",
+    "v_cshift 0 0 0 0;exec x",
+    "//x;quit",
+    "//x",
+    "//st 1 2;quit",
+    "quit;bf",
+    "fog 0.5 1 1 1",
+    "sky bluesky",
+    "BF",
+    'v_cshift 1 2 3 4;fog 0 "a;b"',
+    '//sts 3 "a;b"',
+    "r_skyfog 1",
+    "disconnect",
+    "bf;;",
+  ];
+  const demo = withRecording(() => {
+    const w = writer();
+    w.byte(protocol.svc_stufftext);
+    w.str(lines.join("\n") + "\n");
+    parse(w.b);
+  });
+  assertEqual(
+    readDemo(demo.data).flatMap((m) => m.stuff ?? []).join(""),
+    [
+      "fog 0.5 1 1 1",
+      "sky bluesky",
+      "BF",
+      'v_cshift 1 2 3 4;fog 0 "a;b"',
+      '//sts 3 "a;b"',
+      "r_skyfog 1",
+      "bf;;",
+    ].join("\n") + "\n",
+  );
+});
+
+Deno.test("sounds, local sounds and static entities past what the engines hold are dropped", () => {
+  const savedStatics = cl.numStatics;
+  const demo = withRecording(() => {
+    rec.recServerInfo(2, 1, "t", ["m"], ["", "a.wav", "b.wav"]);
+    rec.recEndMessage();
+    const send = (...build) => {
+      const w = writer();
+      for (const f of build) f(w);
+      parse(w.b);
+    };
+    const sound = (mask, ent, sound) =>
+      send((w) => {
+        w.byte(protocol.svc_sound);
+        w.byte(mask);
+        if (mask & 8) {
+          w.short(ent);
+          w.byte(1);
+        } else {
+          w.short(ent << 3);
+        }
+        if (mask & 16) w.short(sound);
+        else w.byte(sound);
+        for (let i = 0; i < 3; i++) w.coord(1);
+      });
+    sound(8, 7, 1); // kept
+    sound(8, 9000, 1); // an entity past max_edicts
+    sound(8 | 16, 7, 3000); // a sound past MAX_SOUNDS
+    sound(16, 7, 2047); // the last one that fits
+    for (const index of [0, 1, 2, 3, 200]) {
+      send((w) => {
+        w.byte(protocol.svc_localsound);
+        w.byte(0);
+        w.byte(index);
+      });
+    }
+    // 4098 static entities: the engines stop at the 4097th
+    cl.numStatics = 0;
+    for (let i = 0; i < 4098; i++) {
+      send((w) => {
+        w.byte(protocol.svc_spawnstatic);
+        w.byte(3);
+        w.byte(0);
+        w.byte(0);
+        w.byte(0);
+        for (let i = 0; i < 3; i++) {
+          w.coord(i);
+          w.byte(0);
+        }
+      });
+    }
+  });
+  cl.numStatics = savedStatics;
+  const msgs = readDemo(demo.data);
+  assertEqual(msgs.filter((m) => m.cmds.includes(6)).length, 2, "sounds");
+  assertEqual(
+    msgs.filter((m) => m.cmds.includes(56)).length,
+    2,
+    "local sounds, of 1 and 2",
+  );
+  assertEqual(
+    msgs.reduce((n, m) => n + (m.statics ?? 0), 0),
+    4096,
+    "static entities",
+  );
+});
+
+Deno.test("a static entity carries the scale ICARO_EXT_STATICSCALE gave it", () => {
+  const demo = withRecording(() => {
+    const send = (scale) => {
+      const w = writer();
+      w.byte(protocol.svc_spawnstatic);
+      w.byte(3);
+      w.byte(0);
+      w.byte(0);
+      w.byte(0);
+      for (let i = 0; i < 3; i++) {
+        w.coord(i);
+        w.byte(0);
+      }
+      if (scale !== 0) {
+        w.byte(protocol.svc_icaro_ext);
+        w.short(ICARO_EXT_STATICSCALE);
+        w.short(1);
+        w.byte(scale);
+      }
+      parse(w.b);
+    };
+    send(40);
+    send(0);
+  });
+  assertEqual(
+    readDemo(demo.data).flatMap((m) => m.staticScales ?? []).join(),
+    "40,16",
+    "static scales",
   );
 });
 

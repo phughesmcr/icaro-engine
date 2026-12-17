@@ -331,7 +331,9 @@ export function clRecordF(ctx: CmdExecutionContext): void {
   }
 
   const connected = c === 2 && cls.state === ca_connected;
-  if (connected && cls.signon < 2) {
+  // The signon is kept up to its last message, which the recording writes
+  // itself: started before the client is in the game, it would hold two.
+  if (connected && cls.signon < SIGNONS) {
     conPrintf("Can't record - try again when connected\n");
     return;
   }
