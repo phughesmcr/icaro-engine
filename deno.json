@@ -260,11 +260,14 @@
       "command": "deno run --quiet --allow-read=. tools/layer_graph.js"
     },
     "client-build": {
-      "description": "Build apps/web/dist/. Run wrangler only from inside a Worker's folder. Skipped when its inputs are unchanged.",
+      "description": "Build apps/web/dist/. Run wrangler only from inside a Worker's folder. With unchanged inputs, puts the last build back instead.",
+      "command": "rm -rf apps/web/dist && deno task client-build-cached"
+    },
+    "client-build-cached": {
+      "description": "client-build's cached step; run client-build instead. On a cache hit Deno restores apps/web/dist/ but removes nothing, so client-build empties it first.",
       "command": "deno run --quiet --allow-read=. --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.js",
       "files": [
         "tools/client-build/*.js",
-        "apps/web/dist/index.html",
         "vite.config.ts",
         "tools/vite/plugins.ts",
         "src/platform/deno/serve_files.ts",

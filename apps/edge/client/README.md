@@ -113,9 +113,12 @@ The comparison only sees the data that is on the build machine, and only inside
 paks: loose files in id's or commercial folders (an unpacked `id1/maps/`) aren't
 read, so unpack nothing there you might copy into a game. Build where id's and the rerelease's data, if you have them, are in the
 data folder. It reads the whole disk (`--allow-read`), since the data folder can
-be anywhere, and is never skipped as cached. After it, a plain
-`deno task client-build` runs again rather than reuse that `dist/` (it hashes
-`dist/index.html` with its inputs).
+be anywhere, and is never skipped as cached.
+
+A plain `deno task client-build` empties `dist/` first, so nothing of a game
+stays in it. It then runs its cached step, `client-build-cached`: when no input
+changed, Deno puts the last build's files back instead of building. Don't run
+that step by itself: Deno removes nothing when it puts files back.
 
 `apps/web/src/main.ts` and `src/` aren't copied. The build bundles them (see "The bundle"
 below), and the bundle may be made only from files the allowlist selected.
