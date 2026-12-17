@@ -1,6 +1,6 @@
 # Recording demos that play in other engines
 
-Proposed, not built. Status and open work: [net](../wiki/net.md).
+Accepted on 17 December 2026, not built. Status and open work: [net](../wiki/net.md).
 
 Icaro saves the messages it receives, so a recording is in its own protocol,
 1015. No other engine reads that, and Icaro itself refuses the recording after the
@@ -9,19 +9,17 @@ Connections stay on 1015, and servers never send 999.
 
 Engine facts below were read in QuakeSpasm at `13f16f2` and Ironwail at `d5979e2`.
 
-## Decisions for the user
+## Decisions
 
-1. **Which engines must play it?** Recommended: QuakeSpasm and Ironwail, with
-   plain 999 and nothing either would stop at. Adding the FTE extensions, as
-   Quakespasm-Spiked records, would keep more but play in neither.
-2. **May a recording lose what 999 can't carry?** Recommended: yes. See
-   [What is lost](#what-is-lost). The alternative is a second format or a setting,
-   which keeps the problem that a revision ends old recordings.
-3. **Are larger files acceptable?** Recommended: yes. 1015 sends changes since an
-   earlier snapshot; 999 writes every visible entity every time. An entity that
-   moves takes about 15 to 25 bytes, so 50 of them at 60 snapshots a second make
-   45 to 75 KB a second, or 27 to 45 MB for ten minutes (arithmetic, not a
-   measurement). If that is too much, record every second or third snapshot.
+1. **Recordings play in QuakeSpasm and Ironwail**: plain 999, with nothing either
+   would stop at. Adding the FTE extensions, as Quakespasm-Spiked records, would
+   keep more but play in neither.
+2. **A recording may lose what 999 can't carry** (see [What is lost](#what-is-lost)).
+   There is no second format and no setting.
+3. **Larger files are acceptable.** 1015 sends changes since an earlier snapshot;
+   999 writes every visible entity every time. An entity that moves takes about 15
+   to 25 bytes, so 50 of them at 60 snapshots a second make 45 to 75 KB a second,
+   or 27 to 45 MB for ten minutes (arithmetic, not a measurement).
 
 ## Format
 
@@ -95,7 +93,6 @@ sends them with `clientstat`.
 
 ## Build order
 
-1. The signon and state writer, with its tests.
-2. The per-frame writer, and `record` switched to it. The 1015 recording and the
-   playing of 1015 demos are deleted in the same PR.
-3. The check in the other engines, then the wiki; this document is deleted.
+1. The writer and its tests, with `record` switched to it. The 1015 recording and
+   the playing of 1015 demos are deleted in the same PR.
+2. The check in the other engines, then the wiki; this document is deleted.
