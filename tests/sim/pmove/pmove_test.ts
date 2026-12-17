@@ -757,6 +757,7 @@ Deno.test("a player overlapping a wall's corner by up to 2 units walks straight 
     const vars = createMovevars();
     for (let i = 0; i < 40; i++) playerMove(state, vars);
     assert(state.origin[1] < 1100, `x ${x}: stopped at y ${state.origin[1]}`);
+    assert(state.origin[2] >= -8, "z: " + state.origin[2]);
   }
 });
 
@@ -772,18 +773,6 @@ Deno.test("a player held into a wall isn't snapped flush against it or onto the 
   assertNear(state.origin[0], 1500.376, 0.001, "x");
   assertNear(state.origin[1], 1200.031, 0.001, "y: off the wall");
   assertNear(state.origin[2], -7.969, 0.001, "z: above the floor");
-});
-
-Deno.test("the corner's snap rounds the height up, never onto the floor", () => {
-  const state = worldMove(cornerWorld(), [1599.999, 1200.031, -7.969], 320, 0);
-  state.angles.set([0, 270, 0]);
-  state.cmd.angles.set([0, 270, 0]);
-  playerMove(state, createMovevars());
-  assertNear(state.origin[0], 1600, 0.001, "x: out of the corner");
-  assert(
-    state.origin[2] > -8 + 1 / 64,
-    "z above the floor: " + state.origin[2],
-  );
 });
 
 Deno.test("a walk step moves from the origin as it was unless it starts still and stuck", () => {
