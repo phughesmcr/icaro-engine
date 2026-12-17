@@ -596,11 +596,14 @@ function stuffLineAllowed(line: string): boolean {
     const c = i < line.length ? line.charCodeAt(i) : 59;
     if (c === 34) quotes++;
     if (c !== 59 || (quotes & 1) !== 0) continue;
-    const words = line.substring(from, i).split(/[\x00-\x20]+/);
+    // the first word: the engines read characters up to a space as one
+    let a = from;
+    while (a < i && line.charCodeAt(a) <= 32) a++;
+    let b = a;
+    while (b < i && line.charCodeAt(b) > 32) b++;
     from = i + 1;
-    const word = words[0] === "" ? words[1] : words[0];
-    if (word === undefined) continue; // an empty statement
-    const name = word.toLowerCase();
+    if (a === b) continue; // an empty statement
+    const name = line.substring(a, b).toLowerCase();
     if (!STUFF_ALLOWED.has(name) && !STUFF_COMMENTS.has(name)) return false;
   }
   return true;
