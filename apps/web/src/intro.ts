@@ -1332,9 +1332,7 @@ function introShow(
         "p",
         "Join a room by its code, or host one from the game's Multiplayer " +
           "menu. You join with the room's own game data" +
-          (installed ?
-            "." :
-            "; a LibreQuake room asks before it downloads."),
+          (installed ? "." : "; a LibreQuake room asks before it downloads."),
         section,
       );
       const label = introEl(doc, "label", "Room code ", section);
