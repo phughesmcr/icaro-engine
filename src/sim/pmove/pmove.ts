@@ -1455,9 +1455,16 @@ const PM_UNSTICK_DIRS = [
 
 /**
  * A player who has come to a dead stop is pushed 2 units in each of eight
- * directions, and takes the first from which the move goes on (more than 4
- * units on an axis in 0.1 s); otherwise stays where it was, stopped.
- * Returns whether it freed the player.
+ * directions, and takes the first from which the move goes on; otherwise stays
+ * where it was, stopped. Returns whether it freed the player.
+ * Deviation: NetQuake's test for going on is more than 4 units on an axis from
+ * where the player was, in 0.1 s, which needs a velocity over 40 units a
+ * second; a player starting from rest has one step's acceleration, which is
+ * less on a short step or a half-tilted stick, and stayed stuck. Here the
+ * retry has to end half of the move asked for ahead of where the player was
+ * (|velocity| * 0.1, along the original direction), up to NetQuake's 4 units,
+ * so a push away from the wall doesn't count and the test is the same at a
+ * walk's speed.
  * @see WinQuake/sv_phys.c SV_TryUnstick
  */
 function pmTryUnstick(oldvel: Vec3Read): boolean {
@@ -1465,6 +1472,10 @@ function pmTryUnstick(oldvel: Vec3Read): boolean {
   const dest = _pmUnstickDest;
   vectorCopy(pmove.origin, oldorg);
   const savedFrametime = frametime;
+  const speed = Math.sqrt(oldvel[0] * oldvel[0] + oldvel[1] * oldvel[1]);
+  const dirx = oldvel[0] / speed;
+  const diry = oldvel[1] / speed;
+  const reach = Math.min(4, speed * 0.05);
 
   for (let i = 0; i < 8; i++) {
     // try pushing a little in an axial direction (SV_PushEntity)
@@ -1482,8 +1493,8 @@ function pmTryUnstick(oldvel: Vec3Read): boolean {
     frametime = savedFrametime;
 
     if (
-      Math.abs(oldorg[1] - pmove.origin[1]) > 4 ||
-      Math.abs(oldorg[0] - pmove.origin[0]) > 4
+      (pmove.origin[0] - oldorg[0]) * dirx +
+          (pmove.origin[1] - oldorg[1]) * diry > reach
     ) {
       return true; // unstuck
     }
