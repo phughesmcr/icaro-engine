@@ -493,6 +493,26 @@ Deno.test("a config that execs itself stops at the per-frame exec limit", () => 
   assertEqual(sys.cmds.cbuf.isEmpty(), true, "the loop ended");
 });
 
+Deno.test("an unknown command lists what contains it, unless a config ran it (Ironwail)", () => {
+  const { sys, counter } = loopConsole({ "bad.cfg": "tic\n" });
+  sys.cmds.cbuf.addText("tic\n");
+  sys.cmds.cbufExecute();
+  assertEqual(
+    counter.lines.join(""),
+    "   tick\n1 cvar/command containing 'tic'\n",
+    "typed",
+  );
+
+  counter.lines.length = 0;
+  sys.cmds.cbuf.addText("exec bad.cfg\n");
+  sys.cmds.cbufExecute();
+  assertEqual(
+    counter.lines.join(""),
+    'execing bad.cfg\nUnknown command "tic"\n',
+    "from a config",
+  );
+});
+
 Deno.test("the loop limits leave plain lines and wait loops alone", () => {
   // a config of more plain lines than the alias limit runs in full
   const { sys, counter } = loopConsole({

@@ -64,8 +64,6 @@ interface KeyClientStatic {
 export interface KeyExternals {
   /** Client connection and demo-playback state. */
   cls?: KeyClientStatic;
-  /** Returns the virtual 2D canvas height in pixels (used for console scroll clamping). */
-  drawGetVirtualHeight?: () => number;
   /** Temporarily overrides the 2D canvas scale (`0` restores automatic scaling). */
   drawSetCanvasScale?: (scale: number) => void;
   /** Console scale cvar reference (`scr_conscale`). */
@@ -160,6 +158,10 @@ interface KeySystemOptions {
   printf?: (fmt: string, ...args: unknown[]) => void;
   /** Relative console scroll handler (`conScroll`). */
   conScroll?: (lines: number) => void;
+  /** Scrolls the console back to its oldest text (`conScrollTop`). */
+  conScrollTop?: () => void;
+  /** Opens or closes the console (`toggleconsole`), for Shift+Escape. */
+  toggleConsole?: () => void;
   /** Tab completion handler (`conTabComplete`). */
   tabComplete?: () => void;
   /** Resets active tab-completion cycle (`conResetTabComplete`). */
@@ -212,6 +214,8 @@ export class KeySystem {
   readonly #addCommand: (name: string, fn: () => void) => void;
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
   readonly #conScroll: (lines: number) => void;
+  readonly #conScrollTop: () => void;
+  readonly #toggleConsole: () => void;
   readonly #menuHooks: KeyMenuHooks;
   readonly #fatalError: (message: string) => never;
   readonly #clipboardHost: KeyClipboardHost;
@@ -231,7 +235,6 @@ export class KeySystem {
   #pasteDocument: KeyPasteDocument | null = null;
 
   #cls: KeyClientStatic = { state: 0, demoplayback: false, signon: 0 };
-  #getVirtualHeight: () => number = () => 480;
   #setCanvasScale: ((scale: number) => void) | null = null;
   #scrConscale: { value: number } = { value: 0 };
 
@@ -249,6 +252,8 @@ export class KeySystem {
     this.#addCommand = options.addCommand ?? (() => {});
     this.#printf = options.printf ?? (() => {});
     this.#conScroll = options.conScroll ?? (() => {});
+    this.#conScrollTop = options.conScrollTop ?? (() => {});
+    this.#toggleConsole = options.toggleConsole ?? (() => {});
     this.#menuHooks = options.menuHooks ?? noopMenuHooks;
     this.#fatalError = options.fatalError ?? defaultFatalError;
     this.#clipboardHost = options.clipboardHost ?? {};
@@ -292,9 +297,6 @@ export class KeySystem {
   setExternals(externals: KeyExternals): void {
     if (externals.cls !== undefined) {
       this.#cls = externals.cls;
-    }
-    if (externals.drawGetVirtualHeight !== undefined) {
-      this.#getVirtualHeight = externals.drawGetVirtualHeight;
     }
     if (externals.drawSetCanvasScale !== undefined) {
       this.#setCanvasScale = externals.drawSetCanvasScale;
@@ -437,10 +439,7 @@ export class KeySystem {
     }
     try {
       if (top) {
-        this.#conState.conBackscroll = Math.max(
-          0,
-          this.#conState.conTotalLines - (this.#getVirtualHeight() >> 3) - 1,
-        );
+        this.#conScrollTop();
       } else {
         this.#conScroll(lines);
       }
@@ -620,6 +619,12 @@ export class KeySystem {
     // Handle escape specially so the user can never unbind it.
     if (key === K_ESCAPE) {
       if (!down) {
+        return;
+      }
+
+      // QuakeSpasm: Shift+Escape opens or closes the console from anywhere
+      if (this.#keyDown[K_SHIFT] === 1) {
+        this.#toggleConsole();
         return;
       }
 

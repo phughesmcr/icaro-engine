@@ -205,8 +205,10 @@ Deno.test("cvarlist lists matching cvars, sorted, with flags", () => {
   );
 });
 
-Deno.test("cmdlist lists matching commands, sorted", () => {
+Deno.test("cmdlist lists matching commands, sorted, but no reserved __ command", () => {
+  cmd.cmdAddCommand("__cac_reserved", () => {});
   assert(/\n\d+ commands\n$/.test(run("cmdlist")), "no argument");
+  assert(!run("cmdlist").includes("__cac_reserved"), "reserved hidden");
   assertEqual(
     run("cmdlist unal"),
     '   unalias\n   unaliasall\n2 commands beginning with "unal"\n',
@@ -228,6 +230,13 @@ Deno.test("apropos and find search commands and cvars, ignoring case", () => {
     "none",
   );
   assert(run("apropos").startsWith("apropos <substring>"), "usage");
+  // Ironwail: a reserved __ command is the engine's own
+  cmd.cmdAddCommand("__cac_hidden", () => {});
+  assertEqual(
+    run("apropos cac_hidden"),
+    "no cvars/commands contain 'cac_hidden'\n",
+    "reserved hidden",
+  );
 });
 
 Deno.test("alias with one argument prints it; unalias and unaliasall remove aliases", () => {

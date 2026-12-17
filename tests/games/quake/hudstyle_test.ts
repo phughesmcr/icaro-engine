@@ -111,7 +111,7 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
     cmd.cbufAddText("hudstyle 2\n");
     cmd.cbufExecute();
     const out = printed.join("");
-    if (out.includes("Unknown command")) throw new Error(out);
+    if (/Unknown command|commands? contain/.test(out)) throw new Error(out);
     assertEqual(sbar_common.scr_hudstyle.value, 2, "hudstyle set");
   } finally {
     cvarSet("hudstyle", old);
