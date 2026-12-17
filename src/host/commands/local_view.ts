@@ -80,7 +80,8 @@ export function scrEndLoadingPlaque() {
  * Web-only: on a page whose server runs in a Worker, the server half of map
  * and load runs there; once it has spawned, the client connects as it does
  * after svSpawnServer here. A server that didn't spawn takes the plaque
- * down, as a failed connect does.
+ * down, as a failed connect does. One that did replaces the autosave's game
+ * (autosave.ts); until then a reload still offers that.
  * The address leaves the last game now, not at connect: the new game's own
  * room may be listed, and its link shown, before that runs.
  */
@@ -92,6 +93,8 @@ export function hostSpawnInWorker(
   sysLeaveGameURL();
   link.spawn(localServerCommandText(), mapfile, save, (spawned) => {
     if (spawned === true) {
+      const autosave = hostPageAutosave();
+      if (autosave !== null) autosave.autosaveConsume();
       cbufAddText("connect local\n");
     } else {
       scrEndLoadingPlaque();
