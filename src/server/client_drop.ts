@@ -75,7 +75,15 @@ export function svDropClient(
 
   // Always call ClientDisconnect to clean up the entity
   // (original Quake skipped this on crash, but that leaves bodies solid/killable)
-  if (client.edict != null && client.spawned) {
+  // One lost between spawn and begin has a body in the level too: knowntoqc
+  // is DarkPlaces' clientconnectcalled. A rejoining one's body never left it.
+  // Neither is true of one the new level hasn't spawned, or whose
+  // ClientConnect never ran.
+  // @see darkplaces sv_main.c SV_DropClient
+  if (
+    client.edict != null &&
+    (client.spawned || client.knowntoqc || client.rejoining)
+  ) {
     // call the prog function for removing a client
     // this will set the body to a dead frame, among other things
     const saveSelf = prGlobalStruct().self;
@@ -116,6 +124,8 @@ export function svDropClient(
   client.name = "";
   client.oldFrags = -999999;
   client.spawned = false;
+  client.knowntoqc = false;
+  client.rejoining = false;
 
   netState.netActiveConnections--;
 
