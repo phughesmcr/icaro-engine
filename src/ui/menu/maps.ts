@@ -4,7 +4,6 @@
 import { cbufAddText } from "../../console/cmd.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { conPrintf } from "../../console/console.ts";
-import { localServer } from "../../host/local_server.ts";
 import { touchMenuShown } from "../../platform/ports/input_port.ts";
 import {
   K_ENTER,
@@ -56,7 +55,7 @@ import {
   type MState,
   setKeyDest,
 } from "./menu_state.ts";
-import { mKeydown, mUpdateHover } from "./dispatch.ts";
+import { mEndLocalGame, mKeydown, mUpdateHover } from "./dispatch.ts";
 import { menuGame } from "./game.ts";
 import {
   mDrawCharacter,
@@ -573,9 +572,7 @@ function mMapsLaunch(name: string) {
   setKeyDest(key_game);
   menuState.mState = m_none;
   qcServices.inRequestPointerLock();
-  if (localServer().active) {
-    cbufAddText("disconnect\n");
-  }
+  mEndLocalGame();
   cbufAddText("maxplayers 1\n");
   cbufAddText("deathmatch 0\n");
   cbufAddText("coop 0\n");

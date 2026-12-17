@@ -33,6 +33,7 @@ import {
   mPrintWhite,
   mTableRowAt,
 } from "./draw.ts";
+import { mEndLocalGame } from "./dispatch.ts";
 import { menuGame } from "./game.ts";
 import { M_BAD_LOBBY_REASON } from "./join.ts";
 import { mMenuInviteF } from "./invite.ts";
@@ -365,9 +366,7 @@ function mHostInBrowser(mapName: string) {
   const rules = roomExitRuleValues(options);
   const spawnCount = localServer().spawnCount;
 
-  if (localServer().active) {
-    cbufAddText("disconnect\n");
-  }
+  mEndLocalGame();
 
   cbufAddText("maxplayers " + maxplayers + "\n");
   cbufAddText("listen 1\n");
@@ -470,9 +469,7 @@ function mGameOptionsKey(key: number) {
         }
 
         // Fallback: no lobby functions - start local game
-        if (localServer().active) {
-          cbufAddText("disconnect\n");
-        }
+        mEndLocalGame();
 
         cbufAddText("listen 0\n");
         cbufAddText("maxplayers " + maxplayers + "\n");
