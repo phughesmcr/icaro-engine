@@ -66,7 +66,7 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
   }
 });
 
-Deno.test("the Touch Controls page's last row is the Aim Assist slider", async () => {
+Deno.test("the Touch Controls Aim Assist slider goes by sv_aim", async () => {
   const cmd = await import("../../../../src/console/cmd.ts");
   const keys = await import("../../../../src/console/keys/keys.ts");
   const keyCodes = await import("../../../../src/platform/key_codes.ts");
@@ -77,6 +77,7 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
   const menu_state_ns = await import(
     "../../../../src/ui/menu/menu_state.ts"
   );
+  const { mTouchShowRow } = await import("../../../../src/ui/menu/touch.ts");
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -107,11 +108,7 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
       "Touch Controls open",
     );
 
-    // Wrap to row 0, then up once to the last row (whatever rows come before)
-    for (let i = 0; i < 64 && menu_dispatch.mAgentState().cursor !== 0; i++) {
-      menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
-    }
-    menu_dispatch.mKeydown(keyCodes.K_UPARROW);
+    mTouchShowRow("touch_aimassist");
 
     menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
     assertEqual(touch.touch_aimassist.value, 1, "right steps up from off");

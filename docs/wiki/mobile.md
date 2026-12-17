@@ -19,7 +19,7 @@ opened on one.
   `touch_editor.ts`.
 - `src/platform/browser/`: `autosave.ts`, `context_loss.ts`, `wake_lock.ts` and
   `webxr.ts`.
-- `src/ui/menu/touch.ts`: the Touch Controls page.
+- `src/ui/menu/touch.ts`: the Touch Controls page and its Advanced page.
 
 Comments in the code cite features by "mobile roadmap" item numbers; the roadmap is
 [in git](../README.md#deleted-documents).
@@ -39,6 +39,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Aiming by tilting the phone (`touch_gyro`) | done | off by default; always (1), only while a finger aims (2), or only while firing (3) |
 | Look speed that grows with the screen (`touch_look_screen`) or the drag (`touch_look_accel`) | done | the first only on screens over 430 pixels on their short side |
 | Aim assist (`touch_aimassist`) | partial | up and down only; see Decisions |
+| Finger-sized Touch Controls rows, with Simple, Standard and Gyro presets | done | a tap acts at once; other menus still take two taps on their small rows; a sideways drag adjusts the selected row, wherever it starts; tried only on emulated phones (unchecked) |
 | Vibration | done | |
 | Sound comes back after a call or other interruption on iOS | done | |
 | Hiding the page opens the menu in single player, and saves the game | done | the launcher then offers to continue |

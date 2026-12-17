@@ -375,14 +375,27 @@ Deno.test("reconnect joins the local game again, and a level change signs on onc
 // runs after the test above, on the host and Worker it started
 Deno.test("a game the player leaves before it has spawned doesn't start", async () => {
   const map = "map " + GD_BASE_MAPS.hub + "\n";
-  for (const leave of ["disconnect\n", 'connect "wts://nowhere.test/x"\n']) {
+  const quit = () => {
+    cbufExecute(); // the map, when it was queued in this frame
+    cbufAddText("menu_quit\n");
+    cbufExecute();
+    mKeydown(121); // y
+  };
+  const type = (text) => () => cbufAddText(text);
+  for (
+    const [name, leave] of [
+      ["disconnect", type("disconnect\n")],
+      ["connect", type('connect "wts://nowhere.test/x"\n')],
+      ["quit", quit],
+    ]
+  ) {
     // in the map's own frame, and in a later one
     for (const wait of [0, 1]) {
-      const what = leave.trim() + " after " + wait + " frames";
+      const what = name + " after " + wait + " frames";
       cbufAddText(map);
       if (wait > 0) await frames(wait);
       assert(localServer().active === false, what + ": spawned too soon");
-      cbufAddText(leave);
+      leave();
       for (let i = 0; i < 100; i++) {
         await frames(1);
         assert(localServer().active === false, what + ": the server runs");
@@ -405,6 +418,7 @@ Deno.test("a game started from a menu over one still starting has its own player
   const client = clientHostState.host;
   const { onServerShutdown } = client;
   let roomCancelled = false;
+  let roomSpawns = 0; // rtc_lobby.ts lists the room once this rises by one
   const hostRoom = () => {
     cbufAddText("menu_gameoptions\n");
     cbufExecute();
@@ -417,8 +431,9 @@ Deno.test("a game started from a menu over one still starting has its own player
     Object.assign(qcServices, {
       netCanHostInBrowser: () => true,
       netLobbyServer: () => "wss://lobby.test",
-      netHostRoom: () => {
+      netHostRoom: (_config, spawnCount) => {
         roomCancelled = false;
+        roomSpawns = spawnCount + 1;
         return new Promise(() => {});
       },
     });
@@ -442,7 +457,10 @@ Deno.test("a game started from a menu over one still starting has its own player
         );
         assertEqual(localServer().name, GD_BASE_MAPS.hub, what + ": the map");
         assertEqual(localServer().maxClients, players, what);
-        if (start === hostRoom) assert(!roomCancelled, what + ": cancelled");
+        if (start === hostRoom) {
+          assert(!roomCancelled, what + ": cancelled");
+          assertEqual(localServer().spawnCount, roomSpawns, what + ": spawns");
+        }
         cbufAddText("disconnect\n");
         await frames(5);
       }

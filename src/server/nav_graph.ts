@@ -22,7 +22,7 @@ import {
   kexNavFileName,
   parseKexNav,
 } from "../fs/nav/kex_nav.ts";
-import { comFindFile } from "../fs/game_files.ts";
+import { comFileExists, comFindFile } from "../fs/game_files.ts";
 import { prEdictNum } from "../vm/progs.ts";
 import { sv } from "./state.ts";
 
@@ -367,8 +367,7 @@ export function svLoadNav(): void {
   if (name === null) return;
   const file = comFindFile(name);
   if (file === null) return;
-  const map = comFindFile(sv.modelname);
-  if (map !== null && file.pathId < map.pathId) {
+  if (file.pathId < comFileExists(sv.modelname)) {
     conDPrintf("ignored %s from a gamedir with lower priority\n", name);
     return;
   }

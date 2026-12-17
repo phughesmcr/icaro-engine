@@ -12,11 +12,19 @@ import { loopIsClientSocket, loopIsServerSocket } from "./loopback.ts";
 /** Settings for a new room */
 export type NetRoomConfig = Record<string, unknown>;
 
+/** The lobby's answer to a request for its room list */
+export interface LobbyRooms {
+  /** False when the lobby lists no players' rooms */
+  publicRooms: boolean;
+  /** The room entries, as the lobby's parsed JSON */
+  rooms: unknown[];
+}
+
 /** WebSocket's remote driver and lobby calls (websocket.ts) */
 interface NetWsTransport {
   available: () => boolean;
   driver: NetDriver;
-  queryRooms: (serverUrl: string) => Promise<unknown>;
+  queryRooms: (serverUrl: string) => Promise<LobbyRooms>;
   toWebSocketURL: (url: string) => string;
   defaultServer: () => string;
   lobbyURL: (serverUrl: string) => string;
@@ -31,6 +39,7 @@ interface NetRtcTransport {
   initLobby: (
     lobbyUrl: () => string | null,
     listening: () => boolean,
+    revision: number,
   ) => void;
   canHost: () => boolean;
   hostRoom: (

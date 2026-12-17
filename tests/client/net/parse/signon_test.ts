@@ -91,7 +91,10 @@ Deno.test("the versioned hello refuses a revision or game profile it can't read"
     expectServerinfoError(
       (m) => writeHello(m, revision, "quake", [], []),
       "Server uses Icaro revision " + revision + ", not " + ICARO_REVISION +
-        ". Update the client.",
+        (revision > ICARO_REVISION ?
+          ". Reload the page." :
+          ". It is from an older build: a room's host must reload the page, " +
+          "a server must be updated."),
     );
   }
   expectServerinfoError(

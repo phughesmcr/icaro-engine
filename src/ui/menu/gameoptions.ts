@@ -35,7 +35,11 @@ import {
 } from "./draw.ts";
 import { mEndLocalGame } from "./dispatch.ts";
 import { menuGame } from "./game.ts";
-import { M_BAD_LOBBY_REASON } from "./join.ts";
+import {
+  M_BAD_LOBBY_REASON,
+  mFindLobbyList,
+  mLobbyListsRooms,
+} from "./join.ts";
 import { mMenuInviteF } from "./invite.ts";
 import { mMainContinue } from "./main.ts";
 import {
@@ -55,7 +59,7 @@ import { roomExitRuleValues } from "../../games/shared/room_rules.ts";
 
 /** @see WinQuake/menu.c gameoptions_cursor */
 let gameoptionsCursor = 0;
-// Web addition: the last row, Listed
+// Web addition: the last row, Listed, which a lobby without a list doesn't show
 /** @see WinQuake/menu.c gameoptions_cursor_table */
 const gameoptionsCursorTable = [
   40,
@@ -70,6 +74,12 @@ const gameoptionsCursorTable = [
   136,
 ];
 const NUM_GAMEOPTIONS = 10;
+/** The rows on screen: Listed, the last, only with a list to be on */
+function mNumGameOptions(): number {
+  return mLobbyListsRooms() ? NUM_GAMEOPTIONS : NUM_GAMEOPTIONS - 1;
+}
+/** Web addition: shown where Listed would be */
+const INVITE_NOTE = "Friends join by your link or room code.";
 // Web addition: whether the lobby lists the room
 let mHostPublic = false;
 const M_HOST_HERE_REASON = "This browser can't host: no WebRTC";
@@ -108,6 +118,9 @@ export function mMenuGameOptionsF(): void {
   setKeyDest(key_menu);
   menuState.mState = m_gameoptions;
   menuState.mEntersound = true;
+
+  if (mCanHostInBrowser()) mFindLobbyList();
+  if (gameoptionsCursor >= mNumGameOptions()) gameoptionsCursor = 0;
 
   if (maxplayers === 0) {
     maxplayers = localServer().maxClients;
@@ -203,8 +216,12 @@ function mGameOptionsDraw() {
   mPrint(160, 128, level.name);
 
   // Web addition: whether the lobby lists the room
-  mPrint(0, 136, "           Listed");
-  mPrint(160, 136, mListedText());
+  if (mLobbyListsRooms()) {
+    mPrint(0, 136, "           Listed");
+    mPrint(160, 136, mListedText());
+  } else if (mCanHostInBrowser()) {
+    mPrint(0, 136, INVITE_NOTE);
+  }
 
   // Why Start Game failed
   if (menuState.mReturnReason.length !== 0) {
@@ -385,7 +402,7 @@ function mHostInBrowser(mapName: string) {
     {
       map: mapName,
       hostName: cl_name.string,
-      public: mHostPublic,
+      public: mHostPublic && mLobbyListsRooms(),
       options,
     },
     spawnCount,
@@ -423,14 +440,14 @@ function mGameOptionsKey(key: number) {
       qcServices.sLocalSound("misc/menu1.wav");
       gameoptionsCursor--;
       if (gameoptionsCursor < 0) {
-        gameoptionsCursor = NUM_GAMEOPTIONS - 1;
+        gameoptionsCursor = mNumGameOptions() - 1;
       }
       break;
 
     case K_DOWNARROW:
       qcServices.sLocalSound("misc/menu1.wav");
       gameoptionsCursor++;
-      if (gameoptionsCursor >= NUM_GAMEOPTIONS) {
+      if (gameoptionsCursor >= mNumGameOptions()) {
         gameoptionsCursor = 0;
       }
       break;
@@ -509,12 +526,19 @@ function mGameOptionsRows() {
       "choice",
       level.description + " (" + level.name + ")",
     ),
-    mRow("gameoptions.listed", "Listed", "choice", mListedText()),
   ];
+  const listed = mLobbyListsRooms();
+  if (listed) {
+    rows.push(mRow("gameoptions.listed", "Listed", "choice", mListedText()));
+  }
   if (menuState.mReturnReason.length !== 0) {
     rows.push(mRow("gameoptions.status", menuState.mReturnReason));
   } else if (mCanHostInBrowser()) {
-    rows.push(mRow("gameoptions.status", HOST_NOTE[0] + " " + HOST_NOTE[1]));
+    const note = HOST_NOTE[0] + " " + HOST_NOTE[1];
+    rows.push(mRow(
+      "gameoptions.status",
+      listed ? note : INVITE_NOTE + " " + note,
+    ));
   }
   return rows;
 }
@@ -522,7 +546,7 @@ function mGameOptionsRows() {
 export const gameOptionsScreen: MenuScreen = mScreen({
   draw: mGameOptionsDraw,
   key: mGameOptionsKey,
-  rowAt: (vy) => mTableRowAt(vy, gameoptionsCursorTable, NUM_GAMEOPTIONS),
+  rowAt: (vy) => mTableRowAt(vy, gameoptionsCursorTable, mNumGameOptions()),
   hover: (row) => {
     gameoptionsCursor = row;
   },

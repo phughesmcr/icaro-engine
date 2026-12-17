@@ -45,6 +45,7 @@ import {
 import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { msgState } from "./msg_state.ts";
+import { ICARO_REVISION } from "./protocol/protocol_defs.ts";
 import {
   _browser,
   netConnectionDead,
@@ -507,7 +508,11 @@ export function netInit(): void {
     netState.netNumDrivers = d + 1;
     netDrivers[d] = _browser.rtc.driver;
     netSetRtcDriverLevel(d);
-    _browser.rtc.initLobby(netRtcLobbyURL, () => netState.listening);
+    _browser.rtc.initLobby(
+      netRtcLobbyURL,
+      () => netState.listening,
+      ICARO_REVISION,
+    );
   }
 
   // initialize all the drivers

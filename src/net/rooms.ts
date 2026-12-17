@@ -10,6 +10,7 @@ import {
   netRtcDriverLevel,
   netWsDriverLevel,
 } from "./transports.ts";
+import type { LobbyRooms } from "./transports.ts";
 
 // Rooms are hosted in players' browsers over WebRTC. The lobby, which lists
 // them and passes the signals that connect them, is reached over WebSocket: at
@@ -73,7 +74,7 @@ export function netLobbyServer(): string | null {
 }
 
 /** The lobby's room list */
-export function netQueryRooms(serverUrl: string): Promise<unknown> {
+export function netQueryRooms(serverUrl: string): Promise<LobbyRooms> {
   if (_browser.ws === null) {
     return Promise.reject(new Error("WebSocket transport not registered"));
   }

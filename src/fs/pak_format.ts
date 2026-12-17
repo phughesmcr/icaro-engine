@@ -101,11 +101,11 @@ export function comErrorMessage(e: unknown): unknown {
 export interface PakReader {
   /** Asynchronously reads `len` bytes starting at byte offset `pos`. */
   read: (pos: number, len: number) => Promise<Uint8Array>;
-  /** Synchronously reads `len` bytes from disk (Deno), or `null` when async-only. */
+  /** Synchronously reads `len` bytes (a file in Deno, a Blob in a Worker), or `null` when async-only. */
   readSync: ((pos: number, len: number) => Uint8Array) | null;
 }
 
-/** A pak reader that supports synchronous byte-range reads (Deno disk files). */
+/** A pak reader that supports synchronous byte-range reads. */
 export interface PakSyncReader extends PakReader {
   /** Synchronously reads `len` bytes starting at byte offset `pos`. */
   readSync: (pos: number, len: number) => Uint8Array;

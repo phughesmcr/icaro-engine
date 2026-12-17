@@ -37,6 +37,7 @@ import {
 import { type PakFileRead } from "../platform/ports/audio_port.ts";
 import { COM_GAMEDIR_NAME } from "../platform/sys.ts";
 import {
+  canReadBlobSync,
   COM_LAZY_PAK_SIZE,
   createFileReader,
   createRangeReader,
@@ -44,6 +45,7 @@ import {
   openBlobPak,
   openLazyPack,
   type PakFetchFn,
+  readBlobSync,
 } from "./readers.ts";
 
 /** Printf-style logging callback injected into `PakFileSystem`. */
@@ -528,6 +530,17 @@ export class PakFileSystem {
         return null;
       }
     }
+    if (entry.data === null && entry.blob !== null && canReadBlobSync()) {
+      try {
+        entry.data = readBlobSync(entry.blob);
+      } catch (e) {
+        this.#conPrintf(
+          "Couldn't read %s: %s\n",
+          entry.url,
+          comErrorMessage(e),
+        );
+      }
+    }
     if (entry.data !== null) {
       return { data: entry.data, size: entry.data.length, pathId };
     }
@@ -551,7 +564,8 @@ export class PakFileSystem {
       return new Uint8Array(pack.data, file.filepos, file.filelen);
     }
     if (file.data !== null && file.data !== undefined) return file.data;
-    // Deno reads a lazily opened pak synchronously from disk once
+    // Deno and a browser's Worker read a lazily opened pak synchronously, and
+    // keep the bytes until releaseOtherMaps
     const reader = pack.reader;
     if (
       reader !== null &&
@@ -559,7 +573,18 @@ export class PakFileSystem {
       reader.readSync !== null &&
       reader.readSync !== undefined
     ) {
-      file.data = reader.readSync(file.filepos, file.filelen);
+      try {
+        file.data = reader.readSync(file.filepos, file.filelen);
+      } catch (e) {
+        // the player's copy was replaced or removed since it was mounted
+        this.#conPrintf(
+          "Couldn't read %s from %s: %s\n",
+          file.name,
+          pack.filename ?? "",
+          comErrorMessage(e),
+        );
+        return null;
+      }
       return file.data;
     }
     return null;
@@ -1260,6 +1285,7 @@ export class PakFileSystem {
    * (`maps/<name>.bsp`), which the host has just loaded. They are fetched
    * again when asked for, as `releaseFile`'s are. A map that stays readable
    * keeps its `.ent` and `.lit` too: `changelevel` fetches nothing for it.
+   * Where files are read synchronously every one goes, as any is read again.
    */
   releaseOtherMaps(filename: string): void {
     const loaded = filename.toLowerCase();
@@ -1272,12 +1298,20 @@ export class PakFileSystem {
       }
     };
     for (const { pack } of this.#searchpaths) {
-      if (pack !== null) {
-        for (const file of pack.files) release(file.name, file);
+      if (pack === null) continue;
+      const sync = pack.reader !== null && pack.reader !== undefined &&
+        pack.reader.readSync !== null && pack.reader.readSync !== undefined;
+      for (const file of pack.files) {
+        if (sync) file.data = null;
+        else release(file.name, file);
       }
     }
+    const blobs = canReadBlobSync();
     for (const gamedir of this.#gamedirs) {
-      for (const [name, entry] of gamedir.files) release(name, entry);
+      for (const [name, entry] of gamedir.files) {
+        if (blobs && entry.blob !== null) entry.data = null;
+        else release(name, entry);
+      }
     }
   }
 
@@ -1627,7 +1661,8 @@ export class PakFileSystem {
 
     const eager = [...gamedir.files]
       .filter(([name, entry]) =>
-        entry.data === null && !isLooseDeferred(name, entry.size)
+        entry.data === null && !isLooseDeferred(name, entry.size) &&
+        (entry.blob === null || canReadBlobSync() === false)
       );
     let next = 0;
     const worker = async () => {

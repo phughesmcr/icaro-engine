@@ -41,6 +41,9 @@ play, so without the lobby a relayed player drops when theirs run out.
 - A room is private unless its host lists it, and is listed with the host's name.
   The public site's lobby has no list (`PUBLIC_ROOMS`), so its rooms are all
   private: a room is joined by its link or code. A local lobby keeps the list.
+- The menus follow the lobby. With no list, Start Game has no _Listed_ row and Join
+  Game asks for a room code; official servers stay. They do the same until the lobby
+  has answered, or when it can't be reached: Join Game then says why, and Space retries.
 - It ends when the host's page closes. A host that only loses its network
   disappears from the list after 90 seconds.
 - A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
@@ -52,6 +55,8 @@ play, so without the lobby a relayed player drops when theirs run out.
   a typed code or a link, is moved to it: the host tells the lobby its `?base=` name, and
   the page starts again on that, without any `?game=` it had. It moves only to LibreQuake
   or Icaro's base, and refuses any other with the reason.
+- A room carries its host's protocol revision. A joiner on another one is told before
+  connecting who must reload: the host, or the joiner, who is offered the reload.
 - A guest can't pause the game or act as the host, cheats only with
   `sv_guestcheats 1`, and never sees another player's address in `status`.
 - The lobby limits how fast one address can open rooms, join or guess codes, and
