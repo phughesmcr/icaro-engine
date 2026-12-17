@@ -152,7 +152,6 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
   // this silliness is so we can load 1.06 save files, which have float skill values
   const tfloat = parseFloat(nextLine()) || 0;
   const loadSkill = (tfloat + 0.1) | 0;
-  cvarSetValue("skill", loadSkill);
 
   const mapname = nextLine();
   const time = parseFloat(nextLine()) || 0;
@@ -171,6 +170,8 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
   // Deviation: these change only once the save is known to be usable (id,
   // QuakeSpasm and Ironwail change them first), so a refused load leaves the
   // game as it was.
+  cvarSetValue("skill", loadSkill);
+
   // Ironwail host_cmd.c Host_Loadgame_f: the loaded game should keep its
   // monsters.
   if (nomonsters.value !== 0) {

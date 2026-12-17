@@ -335,6 +335,7 @@ Deno.test("load refuses a version 6 save of another game, and a wrong version un
 Deno.test("a load that is refused leaves the running game as it was, and ends the plaque", () => {
   const oldClient = gameClientState.client;
   const oldDemonum = client.cls.demonum;
+  const oldSkill = rules.skill.value;
   const registered = [];
   for (const v of [rules.deathmatch, rules.coop, rules.teamplay]) {
     if (cvar.cvarFindVar(v.name) === null) {
@@ -355,7 +356,9 @@ Deno.test("a load that is refused leaves the running game as it was, and ends th
     client.cls.demonum = 3;
     localStorage.setItem("quake_save_bent", "5\ncomment\n0\n\u7fff\u7fff");
     putSave("old", save(4, "start"));
-    putSave("evil", save(5, "../../evil?x=1"));
+    putSave("evil", save(5, "../../evil?x=1").replace("\n1\n", "\n3\n"));
+    cvar_ns.cvarRegisterVariable(rules.skill);
+    cvar.cvarSetValue("skill", 1);
     for (const slot of ["bent", "old", "evil", "gone"]) {
       const out = exec("load " + slot + "\n");
       assertEqual(out.includes("Warning"), false, slot + ": " + out);
@@ -364,6 +367,7 @@ Deno.test("a load that is refused leaves the running game as it was, and ends th
         assertEqual(cvar.cvarVariableValue(name), 1, slot + ": " + name);
       }
       assertEqual(client.cls.demonum, 3, slot + ": the demo loop");
+      assertEqual(rules.skill.value, 1, slot + ": skill");
     }
     assertEqual(plaquesDown, 4, "the plaque is down after each");
     assertEqual(
@@ -374,6 +378,7 @@ Deno.test("a load that is refused leaves the running game as it was, and ends th
   } finally {
     gameClientState.client = oldClient;
     client.cls.demonum = oldDemonum;
+    cvar.cvarSetValue("skill", oldSkill);
     for (const name of ["nomonsters", "deathmatch", "coop", "teamplay"]) {
       cvar.cvarSetValue(name, 0);
     }
