@@ -930,7 +930,8 @@ Deno.test("touch: gyro turns and pitches the view with the phone, however it is 
       // is held. Turning left is about the upright axis of the screen as held,
       // tilting its top edge back (away from the player) is about its
       // horizontal axis, and a steering-wheel roll to the left is about z.
-      // Angle 90 holds the device's top edge on the left, 270 on the right.
+      // Angle 90 holds the device's top edge on the left, 180 at the bottom, 270
+      // on the right.
       // Degrees of view per 100 ms: yaw + is left, pitch + is down.
       const motions = [
         // angle, motion, [alpha, beta, gamma], yaw, pitch
@@ -940,6 +941,9 @@ Deno.test("touch: gyro turns and pitches the view with the phone, however it is 
         [90, "turn left", [20, 0, 0], 2, 0], // x points up
         [90, "tilt back", [0, 10, 0], 0, 1], // y points left
         [90, "roll left", [0, 0, 30], 3, 0],
+        [180, "turn left", [0, -20, 0], 2, 0], // y points down
+        [180, "tilt back", [10, 0, 0], 0, 1], // x points left
+        [180, "roll left", [0, 0, 30], 3, 0],
         [270, "turn left", [-20, 0, 0], 2, 0], // x points down
         [270, "tilt back", [0, -10, 0], 0, 1], // y points right
         [270, "roll left", [0, 0, 30], 3, 0],
