@@ -49,7 +49,7 @@ play, so without the lobby a relayed player drops when theirs run out.
 - A host that loses the lobby (a network drop, a lobby deploy) asks for its room
   again by itself, after 1 to 2 seconds and then up to every 60, and gets the same
   code, so old links work. The lobby holds a lost room's code for 50 to 60 minutes;
-  until the host is back, joiners are told to try again. A room the host ends is
+  until the host is back, a joiner waits and joins again by itself. A room the host ends is
   forgotten at once. With Turnstile on, the host sees the check again, over its game.
   See [the design](../design/browser-hosted-rooms.md#a-host-that-loses-the-lobby).
 - A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
