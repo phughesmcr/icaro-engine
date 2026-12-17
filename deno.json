@@ -189,7 +189,7 @@
       "command": "deno run -A vite --host 127.0.0.1 --port 8137 --strictPort"
     },
     "smoke": {
-      "description": "Headless Chromium smoke test of both renderers. Fails on a console, page, request or WebGPU error.",
+      "description": "Smoke test of both renderers, in headless Chromium unless SMOKE_BROWSERS says otherwise. Fails on a console, page, request or WebGPU error.",
       "command": "deno run -A tools/browser/smoke.js"
     },
     "perf": {
