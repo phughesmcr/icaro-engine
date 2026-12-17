@@ -36,6 +36,7 @@ import {
   clGetValidSequence,
 } from "../predict/prediction.ts";
 import { cl, clEntities } from "../session.ts";
+import { EntityState } from "../../sim/entity_types.ts";
 
 export interface CrosshairTarget {
   /** clEntities index of the live enemy, 0 for none */
@@ -122,12 +123,11 @@ function clearLine(eye: Vec3Read, to: Float32Array): boolean {
 
   const pak = clGetEntityFrame(clGetValidSequence()).packetEntities;
   for (let i = 0; i < pak.numEntities; i++) {
-    const state = pak.entities[i];
     // a negative skin is a water or ladder volume, which shots pass through
-    if ((state.solid & PS_BSP) === 0 || state.skin < 0) continue;
-    const model = cl.modelPrecache[state.modelindex];
+    if ((pak.solid[i] & PS_BSP) === 0 || pak.skin[i] < 0) continue;
+    const model = cl.modelPrecache[pak.modelindex[i]];
     if (model === null || model === undefined || model.hulls === null) continue;
-    const origin = clEntities[state.number].origin;
+    const origin = clEntities[pak.number[i]].origin;
     for (let j = 0; j < 3; j++) {
       _from[j] = eye[j] - origin[j];
       _point[j] = to[j] - origin[j];
@@ -246,12 +246,15 @@ function block(distance: number, friend: boolean): void {
   _blockFriend = friend;
 }
 
+// The entity scanEntities is looking at
+const _scanState = new EntityState();
+
 /** The monsters, and anything else solid that stands in the way */
 function scanEntities(rules: TargetRules): void {
   const pak = clGetEntityFrame(clGetValidSequence()).packetEntities;
   for (let i = 0; i < pak.numEntities; i++) {
-    const state = pak.entities[i];
-    if ((state.solid & PS_BOX) === 0) continue;
+    if ((pak.solid[i] & PS_BOX) === 0) continue;
+    const state = pak.load(i, _scanState);
     const model = cl.modelPrecache[state.modelindex];
     if (model === null || model === undefined) continue;
     const onRay = rayBox(

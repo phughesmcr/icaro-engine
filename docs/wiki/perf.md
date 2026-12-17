@@ -48,6 +48,7 @@ unless the row says otherwise.
 | 2026-12-17 | All JavaScript memory with the game files in the browser's storage, measured the same way, before and after clipnodes and hull 0 became typed arrays, medians of 5 | `lq_e1m1` 196.3 and 188.6 MB: 3.2 MB less of objects in each of page and Worker, and 1.3 less of buffers in the two together. `ad_sepulcher` 1,266 and 1,203: 25 MB less of objects in each, and 13 less of buffers together. Load 1.16 and 1.17 s, 3.64 and 3.64 s. In Deno, a predicted move took 8 to 29% less time |
 | 2026-12-17 | The same total, before and after edges and vertexes became typed arrays, medians of 5 | `lq_e1m1` 188.7 and 178.3 MB: 5.2 MB less of objects in each of page and Worker. `ad_sepulcher` 1,203 and 1,084: 59 MB less of objects in each. Buffers are the same. Load 1.24 and 1.20 s, 3.77 and 3.74 s |
 | 2026-12-17 | The same total, before and after surfaces, nodes, leafs, planes and texinfo became flat tables, medians of 5 | `lq_e1m1` 178.3 and 155.9 MB: 11.8 MB less of objects in the page and 11.3 in the Worker. `ad_sepulcher` 1,084 and 848: 123 MB less in the page and 119 in the Worker. The tables add 1.3 and 13 MB to the page's buffers; the Worker's shrink by 0.6 and 7.5, because it no longer keeps what only drawing reads. Load 1.20 and 1.18 s, 3.87 and 3.65 s |
+| 2026-12-17 | The 64 network snapshots kept per client, before and after each became one block of typed arrays (75 bytes an entity) | Page and Worker, medians of 3: `lq_e1m1` 155.9 and 155.1 MB, `ad_sepulcher` 848.5 and 843.5 (3 MB less of objects in each, 0.4 more of buffers). The snapshots of a server with 8 players, in Deno: `lq_e1m1` 8.8 and 2.3 MB, `ad_sepulcher` 51 and 6.9, `ad_tears` 95 and 11. Bytes sent are the same; encoding and parsing are no slower |
 
 ### How entities are stored
 
@@ -75,9 +76,7 @@ Known ways to save, which nobody has scheduled:
     and 250 for Arcane Dimensions. It can't read a stored file synchronously, as
     the Worker does;
   - textures keep a CPU copy, 15 MB on `lq_e1m1`, and light maps 9. The textures'
-    are read again after a lost GPU context and by `gl_picmip`;
-  - each network snapshot holds an object an entity: 3.6 MB in each of page and
-    Worker on `ad_sepulcher`, and more on a host with many players.
+    are read again after a lost GPU context and by `gl_picmip`.
 - make less garbage on the server: reusing trace results would take a tic from
   3.2 to 1.7 KB on `lq_e1m1`, and from 28 to 2 on `ad_sepulcher` (measured in
   Deno).

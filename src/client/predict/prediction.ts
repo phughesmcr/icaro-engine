@@ -59,6 +59,7 @@ import {
   clLerpPlayer,
   clLerpRecordPlayer,
 } from "../lerp.ts";
+import { EntityState } from "../../sim/entity_types.ts";
 
 /** The client's player move state, which every prediction call passes */
 export const clientMove = createPlayerMove();
@@ -936,20 +937,20 @@ function clTrackMovers(time: number) {
   const pak = eframe.packetEntities;
   const total = validsequence === 0 || eframe.invalid ? 0 : pak.numEntities;
   for (let i = 0; i < total && count < MAX_PHYSENTS; i++) {
-    const state = pak.entities[i];
-    if ((state.solid & PS_BSP) === 0) {
+    if ((pak.solid[i] & PS_BSP) === 0) {
       continue;
     }
 
-    while (old < _brushCount[last] && _brushNum[last][old] < state.number) {
+    const number = pak.number[i];
+    while (old < _brushCount[last] && _brushNum[last][old] < number) {
       old++;
     }
     const known = usable && old < _brushCount[last] &&
-      _brushNum[last][old] === state.number;
+      _brushNum[last][old] === number;
     let speed = 0;
     for (let j = 0; j < 3; j++) {
       const at = 3 * count + j;
-      origin[at] = state.origin[j];
+      origin[at] = pak.origin[3 * i + j];
       _brushVelocity[at] = known ?
         (origin[at] - _brushOrigin[last][3 * old + j]) / delta :
         0;
@@ -958,7 +959,7 @@ function clTrackMovers(time: number) {
     if (speed > MOVER_MAX_SPEED) {
       _brushVelocity.fill(0, 3 * count, 3 * count + 3);
     }
-    num[count++] = state.number;
+    num[count++] = number;
   }
   _brushCount[_brushFlip] = count;
 }
@@ -1100,6 +1101,9 @@ function clRunMovers(from: number, to: number) {
   }
 }
 
+// A packet entity whose vectors make a physent
+const _physentState = new EntityState();
+
 /**
  * physents[0] = world, then the solid brush entities. QW does this in
  * clSetSolidEntities, called once per parsed packet; the port rebuilds it
@@ -1161,10 +1165,10 @@ function clSetSolidEntities() {
   // This mirrors QuakeWorld's CL_SetSolidEntities, which uses the
   // authoritative frame data rather than potentially stale clEntities.
   for (let i = 0; i < pak.numEntities; i++) {
-    const state = pak.entities[i];
-    if ((state.solid & PS_BSP) === 0 || state.modelindex === 0) {
+    if ((pak.solid[i] & PS_BSP) === 0 || pak.modelindex[i] === 0) {
       continue;
     }
+    const state = pak.load(i, _physentState);
 
     const model = cl.modelPrecache[state.modelindex];
     if (model == null || model.hulls == null) {
@@ -1193,8 +1197,7 @@ function clSetSolidEntities() {
   }
 
   for (let i = 0; i < pak.numEntities; i++) {
-    const state = pak.entities[i];
-    if ((state.solid & PS_BOX) === 0) {
+    if ((pak.solid[i] & PS_BOX) === 0) {
       continue;
     }
 
@@ -1202,6 +1205,7 @@ function clSetSolidEntities() {
       return;
     }
 
+    const state = pak.load(i, _physentState);
     const pent = clientMove.physents[clientMove.numphysent];
     pent.model = null; // SOLID_BBOX / SOLID_SLIDEBOX: box collision
     vectorCopy(state.origin, pent.origin);
