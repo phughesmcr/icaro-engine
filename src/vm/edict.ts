@@ -292,6 +292,8 @@ export function edFree(ed: Edict): void {
   ed.alpha = ENTALPHA_DEFAULT; //johnfitz -- reset alpha for next entity
   ed.traileffectnum = 0;
   ed.emiteffectnum = 0;
+  ed.pushSeen = false; // a pusher's number reused isn't known as one
+  ed.pushMoment = 0;
 
   ed.freetime = qcvm.edictTable !== null ?
     prGlobalStruct().time :

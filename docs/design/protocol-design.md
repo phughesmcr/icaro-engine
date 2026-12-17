@@ -34,7 +34,7 @@ as Hexen II and custom Icaro games.
     QuakeC writes them as raw bytes. Each game profile (Quake, later Hexen II)
     has its own table here, and a table may override a shared number.
   - **Engine layer, 96 to 127.** These are Icaro's own messages, the same for
-    every game. 127 is a length-prefixed escape for optional extensions.
+    every game. 127 is a length-prefixed escape for extensions a client may skip.
   - **128 to 255** keep the NetQuake fast-update meaning in the 15, 666 and 999
     readers. Icaro's server never sends them.
 - The hello is `svc_serverinfo` with `1015`, then a `0` byte where 1015 used to
@@ -396,8 +396,9 @@ profile defines:
 - the game-layer svc table (0 to 95), with handlers and payloads, including
   overrides of shared numbers;
 - its temp-entity table, since TE numbers are game-layer too;
-- the entity and player bits it uses in the profile ranges (`PE` 24 to 30, `PF`
-  20 to 22), with the fields they fill;
+- the entity and player bits it uses in the ranges left free (`PE` bits 21 to 23 and
+  `PF` bits 21 to 23 are reserved; a profile that needs more asks for them in a
+  revision), with the fields they fill;
 - its stats: how many (`MAX_CL_BASE_STATS` is 32 and `MAX_CL_STATS` 256 in `src/sim/limits.ts:103-104`) and
   which are strings;
 - its `svc_clientdata` layout;

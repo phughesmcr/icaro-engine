@@ -81,14 +81,15 @@ export function clPusherStopTime(num: number): number {
 }
 
 /**
- * The server time a think moment names, kept after the datagram's time as
- * QuakeSpasm's lerpfinish is. A moment at or before it (the byte of
- * U_LERPFINISH rounding to 0, which the server avoided by sending 1) would
- * make the lerp divide by nothing, so it is put 1/255 s after.
+ * The server time a think moment names, as QuakeSpasm's lerpfinish is: after
+ * the datagram's time, by at most a second, which is all its byte holds. A
+ * moment at or before the time (the byte of U_LERPFINISH rounding to 0, which
+ * the server avoided by sending 1) would make the lerp divide by nothing, so
+ * it is put 1/255 s after.
  */
 function clThinkTime(wire: number, mtime: number): number {
   const time = momentFromWire(wire, mtime);
-  return time > mtime ? time : mtime + 1 / 255;
+  return time > mtime ? (time < mtime + 1 ? time : mtime + 1) : mtime + 1 / 255;
 }
 
 /**

@@ -27,6 +27,7 @@ const {
   PROTOCOL_ICARO,
   svc_packetentities,
   svc_serversequence,
+  svc_time,
   svc_version,
 } = await import("../../src/games/shared/protocol.ts");
 const client = await import("../../src/client/session.ts");
@@ -44,7 +45,7 @@ const { clEntityScale } = await import(
 const { clResetPrediction } = await import(
   "../../src/client/predict/prediction.ts"
 );
-const { prAllocEdicts, prExtfields } = await import(
+const { edClearEdict, edFree, prAllocEdicts, prExtfields } = await import(
   "../../src/vm/edict.ts"
 );
 const { prSetStringsData } = await import("../../src/vm/progs.ts");
@@ -292,6 +293,9 @@ function makeWorld(scales, playerScale, setup) {
 const datagram = (seq, msg) => (m) => {
   cls.signon = SIGNONS;
   cl.maxclients = 1;
+  // the datagram's time, as svc_time gives it
+  msgIo.msgWriteByte(m, svc_time);
+  msgIo.msgWriteFloat(m, sv.time);
   msgIo.msgWriteByte(m, svc_serversequence);
   msgIo.msgWriteLong(m, seq);
   copyInto(m, msg);
@@ -423,11 +427,15 @@ Deno.test("a pusher's stop is sent once while it holds, again when it moves, and
     const lift = world.edicts[2];
     const stopLeft = () => {
       const stop = clPusherStopTime(2);
-      return stop === Infinity ?
-        "on" :
-        stop < 0 ?
-        "-" :
-        Math.round((stop - cl.mtime[0]) * 1000);
+      return stop === Infinity ? "on" : stop < 0 ? "-" : stop;
+    };
+    // the stop is where the server's sv.time + nextthink - ltime puts it, to
+    // the 2 ms its hysteresis keeps and the millisecond of a moment
+    const assertStop = (want, label) => {
+      const got = stopLeft();
+      if (typeof got !== "number" || Math.abs(got - want) > 0.0031) {
+        throw new Error(`${label}: stop ${got}, expected ${want}`);
+      }
     };
     withClient((feed) => {
       let seq = 5;
@@ -440,8 +448,7 @@ Deno.test("a pusher's stop is sent once while it holds, again when it moves, and
       };
       sv.time = 1;
       send();
-      // the client's time is the one the datagram would carry
-      assert(stopLeft() !== "-", "a moving pusher is known");
+      assertStop(1.25, "a lift 250 ms from the top");
 
       // frames later, ltime and sv.time both moved: the moment is the same,
       // so nothing is sent
@@ -452,10 +459,12 @@ Deno.test("a pusher's stop is sent once while it holds, again when it moves, and
         sent += send();
       }
       assertEqual(sent, 12 * 4, "header and end of the list only");
+      assertStop(1.25, "the same stop, 12 frames on");
 
       // blocked for a frame: sv.time moves and ltime doesn't, so the stop moves
       sv.time += dt;
       assert(send() > 4, "the new moment is sent");
+      assertStop(1.25 + dt, "a blocked lift's stop is a frame later");
 
       // it stops: still
       lift.v.velocity.set([0, 0, 0]);
@@ -466,9 +475,8 @@ Deno.test("a pusher's stop is sent once while it holds, again when it moves, and
 
       // freed, and the number reused by a brush that was never moved by
       // velocity
-      lift.free = true;
-      lift.reset();
-      lift.free = false;
+      edFree(lift);
+      edClearEdict(lift);
       lift.v.movetype = MOVETYPE_PUSH;
       lift.v.modelindex = 2;
       lift.v.model = 0;
@@ -476,6 +484,51 @@ Deno.test("a pusher's stop is sent once while it holds, again when it moves, and
       lift.leafnums[0] = 0;
       send();
       assertEqual(stopLeft(), "-", "extrapolated: never seen moving");
+    });
+  });
+});
+
+Deno.test("a pusher's stop is right across the wrap of a moment, 65.536 s", () => {
+  withServer(() => {
+    const world = makeWorld([0, 0, 0, 0], 0, (edicts) => {
+      edicts[2].v.movetype = 7; // MOVETYPE_PUSH
+      edicts[2].v.velocity.set([0, 0, 100]);
+      edicts[2].v.ltime = 5;
+      edicts[2].v.nextthink = 5.25;
+    });
+    sv.time = 65.4; // the moment, 65650 ms, is 114 on the wire
+    withClient((feed) => {
+      feed(datagram(5, world.send(5)));
+      assert(
+        Math.abs(clPusherStopTime(2) - 65.65) < 0.0011,
+        "the stop is " + clPusherStopTime(2),
+      );
+    });
+  });
+});
+
+Deno.test("a think moment at or before the datagram reads 1/255 s after it, and a late one is cut to a second", () => {
+  withServer(() => {
+    withFields(() => {
+      const world = makeWorld([0, 0, 0, 0], 0, (edicts) => {
+        for (const e of [2, 3, 4]) edicts[e].sendinterval = true;
+        edicts[2].v.nextthink = 0.5; // before the datagram's time, 1
+        edicts[3].v.nextthink = 1; // at it
+        edicts[4].v.nextthink = 6; // far on
+      });
+      withClient((feed) => {
+        feed(datagram(5, world.send(5)));
+        for (const e of [2, 3]) {
+          assert(
+            Math.abs(clEntityLerpFinish(e) - (cl.mtime[0] + 1 / 255)) < 1e-9,
+            `entity ${e}: ${clEntityLerpFinish(e)}`,
+          );
+        }
+        assert(
+          Math.abs(clEntityLerpFinish(4) - (cl.mtime[0] + 1)) < 1e-9,
+          `entity 4: ${clEntityLerpFinish(4)}`,
+        );
+      });
     });
   });
 });
