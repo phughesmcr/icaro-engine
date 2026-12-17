@@ -7,9 +7,13 @@ import { serverPeer } from "../../support/net_driver.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { svExecuteUserCommand } from "../../../src/server/player.ts";
 import { sv } from "../../../src/server/state.ts";
+import { svStartSignon } from "../../../src/server/signon.ts";
+import { svDropClient } from "../../../src/server/client_drop.ts";
+import { SOLID_NOT } from "../../../src/sim/limits.ts";
 import {
   clc_stringcmd,
   svc_print,
+  svc_setpause,
   svc_signonnum,
 } from "../../../src/games/shared/protocol.ts";
 
@@ -121,4 +125,84 @@ Deno.test("a client in the game gets the new level's serverinfo at once", () => 
   send("prespawn");
   assertEquals(signOn(), [2, 3]);
   assert(peer.client.spawned);
+});
+
+/** Whether what the server sent since the last call tells the client of a pause */
+function toldOfPause(): boolean {
+  let told = false;
+  for (const sent of peer.reliable.splice(0) as Uint8Array[]) {
+    for (let i = 0; i + 1 < sent.length; i++) {
+      if (sent[i] === svc_setpause && sent[i + 1] === 1) told = true;
+    }
+  }
+  return told;
+}
+
+Deno.test("a player who joins a paused room is told it is paused", () => {
+  sv.paused = 1;
+  try {
+    connectUpTo(2);
+    toldOfPause();
+    send("spawn");
+    step(1);
+    assert(toldOfPause(), "the pause");
+  } finally {
+    sv.paused = false;
+  }
+  send("begin");
+  step(1);
+  assert(peer.client.spawned);
+});
+
+Deno.test("a player who joins a room that isn't paused isn't told it is", () => {
+  connectUpTo(2);
+  toldOfPause();
+  send("spawn");
+  step(1);
+  assert(!toldOfPause());
+});
+
+Deno.test("a player lost between spawn and begin leaves no solid body", () => {
+  connectUpTo(2);
+  send("spawn");
+  step(1);
+  const { client } = peer;
+  assert(
+    !client.spawned && client.edict!.v.solid !== SOLID_NOT,
+    "in the level",
+  );
+  svDropClient(client, true);
+  assertEquals(client.edict!.v.solid, SOLID_NOT);
+});
+
+Deno.test("a player who hasn't spawned in the new level gets no ClientDisconnect there", () => {
+  connectUpTo(2);
+  send("spawn");
+  step(1);
+  const { client } = peer;
+  changeLevel(GD_BASE_MAPS.next);
+  assert(!client.knowntoqc, "not known to QuakeC in the new level");
+  const edict = client.edict!;
+  edict.v.solid = 7; // what the new level left; ClientDisconnect would clear it
+  svDropClient(client, true);
+  assertEquals(edict.v.solid, 7, "ClientDisconnect didn't run");
+});
+
+Deno.test("a player lost before spawn gets no ClientDisconnect", () => {
+  connectUpTo(1);
+  const { client } = peer;
+  client.edict!.v.solid = 7;
+  svDropClient(client, true);
+  assertEquals(client.edict!.v.solid, 7);
+});
+
+Deno.test("a player who is signing on again to the level it is in gets a ClientDisconnect", () => {
+  connectUpTo(3);
+  send("begin");
+  step(1);
+  const { client } = peer;
+  assert(client.spawned);
+  svStartSignon(client, true);
+  svDropClient(client, true);
+  assertEquals(client.edict!.v.solid, SOLID_NOT);
 });

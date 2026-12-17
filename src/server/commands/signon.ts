@@ -79,14 +79,10 @@ export function hostPreSpawnF(ctx: CmdExecutionContext) {
 
 /**
  * What was sent once to everyone, and the svc_serverinfo of a rejoin cleared
- * at the client: a pause, and an intermission. The text of a finale or a
- * cutscene isn't kept here, so it comes back empty.
+ * at the client: an intermission. The text of a finale or a cutscene isn't
+ * kept here, so it comes back empty.
  */
 function svSendRejoinState(client: Client): void {
-  if (sv.paused) {
-    msgWriteByte(client.message, svc_setpause);
-    msgWriteByte(client.message, 1);
-  }
   if (client.rejoinIntermission === 1) {
     msgWriteByte(client.message, svc_intermission);
   } else if (client.rejoinIntermission !== 0) {
@@ -242,6 +238,13 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
     hostClient.message,
   );
 
+  // Deviation: NetQuake doesn't tell a joiner. QuakeWorld does. A loaded game
+  // has unpaused the server above, so its client isn't told.
+  // @see QW/server/sv_user.c SV_Spawn_f
+  if (sv.paused) {
+    msgWriteByte(hostClient.message, svc_setpause);
+    msgWriteByte(hostClient.message, 1);
+  }
   if (rejoining) svSendRejoinState(hostClient);
 
   msgWriteByte(hostClient.message, svc_signonnum);

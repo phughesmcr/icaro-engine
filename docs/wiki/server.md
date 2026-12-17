@@ -145,11 +145,6 @@ Known limits of prediction:
 - `load` doesn't set `svs.serverflags`, so a `restart` before the next level gives the
   runes of whatever ran before. id, QuakeSpasm and Ironwail have this bug;
   Quakespasm-Spiked doesn't.
-- A player who joins a paused room isn't told that it is paused, as in NetQuake;
-  QuakeWorld tells them.
-- A player lost between `spawn` and `begin` leaves a solid body, because
-  `svDropClient` runs `ClientDisconnect` only for one who has begun. The reference
-  engines do the same; DarkPlaces doesn't.
 - A swimmer can't climb out onto a door, a lift or any other brush entity, only onto
   the world: `checkWaterJump` in `src/sim/pmove/pmove.ts` looks for the ledge with
   `pointContents`, which skips solid entities, and misses a ledge thinner than about 8
