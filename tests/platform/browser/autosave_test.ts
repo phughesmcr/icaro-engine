@@ -574,6 +574,16 @@ Deno.test("autosave: the offer loads the autosave on yes, and its game consumes 
   await cbufRun("disconnect");
   await framesUntil(() => !localServer().active, 500, "server still active");
 
+  // a game the Worker is still loading is the player's: no offer over it
+  const own = [localServer(), localServerLink()];
+  setLocalServerLink(own[0], { ...own[1], spawning: true });
+  try {
+    while (hostMaybeOfferContinue() === false);
+    assert(keyModalActive() === false, "a prompt over a starting game");
+  } finally {
+    setLocalServerLink(...own);
+  }
+
   // the browser plays the title demo behind the main menu: not a game, so
   // the offer still comes
   const state = cls.state;
@@ -596,7 +606,6 @@ Deno.test("autosave: the offer loads the autosave on yes, and its game consumes 
 
   // a Worker that fails before the game has spawned: a reload offers it again
   const spawnCount = localServer().spawnCount;
-  const own = [localServer(), localServerLink()];
   let asked = "";
   setLocalServerLink(own[0], {
     ...own[1],

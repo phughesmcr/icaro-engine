@@ -6,6 +6,7 @@ import { cmdArgv, cmdFromServer } from "../../console/cmd.ts";
 import { clientHostState } from "../client_port.ts";
 import {
   localServer,
+  localServerDropSpawn,
   localServerForward,
   localServerLink,
 } from "../local_server.ts";
@@ -90,12 +91,7 @@ export function hostConnectF() {
     return;
   }
 
-  // web-only: a local game that a Worker is still loading would pull the
-  // player back from here
-  const link = localServerLink();
-  if (name !== "local" && link !== null && link.spawning === true) {
-    link.shutdown(false);
-  }
+  if (name !== "local") localServerDropSpawn();
 
   // clEstablishConnection is async (the transport's handshake), so the loading
   // plaque of C's Host_Reconnect_f goes up when it settles, and only if it

@@ -61,7 +61,6 @@ TC_BindClientHost({
   clEstablishConnection,
   clReconnect,
 });
-await import("../../support/client_calls.ts"); // clDisconnectF ends the server
 // clDisconnect takes the plaque down when a connection was lost
 const { clientScreen } = await import("../../../src/client/screen_calls.ts");
 clientScreen.scrEndLoadingPlaque = () => {};

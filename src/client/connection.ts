@@ -155,7 +155,7 @@ import {
   lookspring,
   lookstrafe,
 } from "./cvars.ts";
-import { localServer } from "../host/local_server.ts";
+import { localServer, localServerDropSpawn } from "../host/local_server.ts";
 import { sStopAllSounds } from "../audio/output.ts";
 import { cdAudioStop } from "../platform/ports/audio_port.ts";
 import {
@@ -425,8 +425,10 @@ export function clDisconnect(retry = false): void {
 export function clDisconnectF(): void {
   clDisconnect();
   clrCancel(); // web-only: also covers a retry waiting after a lost connection
-  // without C's sv.active check, which it makes itself: one may be spawning
-  clientHostCalls.hostShutdownServer(false);
+  if (localServer().active) {
+    clientHostCalls.hostShutdownServer(false);
+  }
+  localServerDropSpawn();
 
   sysLeaveGameURL();
 }

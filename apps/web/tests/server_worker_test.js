@@ -385,9 +385,11 @@ Deno.test("a game the player leaves before it has spawned doesn't start", async 
       }
     }
   }
-  // the one asked for last does
-  cbufAddText(map + "disconnect\n" + map);
+  // the one asked for last does, alone
+  const spawns = localServer().spawnCount;
+  cbufAddText(map + "disconnect\n" + map + map);
   await framesUntil(() => cls.signon === SIGNONS, 3000, "no game");
+  assertEqual(localServer().spawnCount, spawns + 1, "games spawned");
   cbufAddText("disconnect\n");
   await frames(2);
 });

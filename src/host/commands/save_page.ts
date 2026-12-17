@@ -102,7 +102,8 @@ export function hostMaybeOfferContinue() {
 
   if (web_autosave.value === 0) return true; // autosave is off: offer nothing
   // no Worker, so `load` would refuse: the record waits for a page that has one
-  if (localServerLink() === null) return true;
+  const link = localServerLink();
+  if (link === null) return true;
   const autosave = hostPageAutosave();
   if (autosave === null) {
     return true;
@@ -118,7 +119,7 @@ export function hostMaybeOfferContinue() {
     now: Date.now(),
     metaText: autosave.autosaveReadMeta(),
     saveExists: saveExists,
-    connected: localServer().active ||
+    connected: localServer().active || link.spawning ||
       (hostClientConnected() && hostDemoPlayback() === false), // a title demo is not a game
     dedicated: hostDedicated(),
     modalActive: keyModalActive(),

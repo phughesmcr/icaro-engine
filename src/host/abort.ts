@@ -125,12 +125,9 @@ function hostShutdownNoWait(): boolean {
 export function hostShutdownServer(crash: boolean): void {
   const server = hostServerState.server;
   if (server === null || !server.active()) {
-    // Web-only: a page whose server runs in a Worker ends it there, also
-    // before it has spawned
+    // Web-only: a page whose server runs in a Worker ends it there
     const link = localServerLink();
-    if (
-      link !== null && (localServer().active === true || link.spawning === true)
-    ) link.shutdown(crash);
+    if (link !== null && localServer().active === true) link.shutdown(crash);
     return;
   }
 
