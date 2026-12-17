@@ -1484,32 +1484,38 @@ function pmTryUnstick(oldvel: Vec3Read): boolean {
     dest[0] = oldorg[0] + PM_UNSTICK_DIRS[i * 2];
     dest[1] = oldorg[1] + PM_UNSTICK_DIRS[i * 2 + 1];
     dest[2] = oldorg[2];
-    const pushed = tracePlayerMove(oldorg, dest);
-    if (pushed.fraction === 0) {
-      continue; // blocked at once: the retry would be the move that failed
-    }
-    vectorCopy(pushed.endpos, pmove.origin);
 
-    // Deviation: a straight trace of the retry's length tells whether the
-    // retry would get anywhere, so the slide of a full move is run only for
-    // the push that frees the player. NetQuake runs it for all eight, which
-    // cost a blocked step four times what it did before the unstick.
-    ahead[0] = pmove.origin[0] + oldvel[0] * 0.1;
-    ahead[1] = pmove.origin[1] + oldvel[1] * 0.1;
-    ahead[2] = pmove.origin[2];
-    const t = tracePlayerMove(pmove.origin, ahead);
+    // Deviation: one straight trace of the retry's length from the pushed
+    // spot tells whether the retry could get anywhere; the push and the
+    // slide of a full move are run only for a spot that passes. NetQuake runs
+    // all eight, which cost a blocked step about three times what it did
+    // before the unstick.
+    ahead[0] = dest[0] + oldvel[0] * 0.1;
+    ahead[1] = dest[1] + oldvel[1] * 0.1;
+    ahead[2] = dest[2];
+    const t = tracePlayerMove(dest, ahead);
     if (
-      !t.startsolid && !t.allsolid &&
-      (t.endpos[0] - oldorg[0]) * dirx + (t.endpos[1] - oldorg[1]) * diry >
+      t.startsolid || t.allsolid ||
+      (t.endpos[0] - oldorg[0]) * dirx + (t.endpos[1] - oldorg[1]) * diry <=
         reach
     ) {
-      // retry the original move
-      pmove.velocity[0] = oldvel[0];
-      pmove.velocity[1] = oldvel[1];
-      pmove.velocity[2] = 0;
-      frametime = 0.1;
-      pmFlyMove();
-      frametime = savedFrametime;
+      continue;
+    }
+
+    vectorCopy(tracePlayerMove(oldorg, dest).endpos, pmove.origin);
+
+    // retry the original move
+    pmove.velocity[0] = oldvel[0];
+    pmove.velocity[1] = oldvel[1];
+    pmove.velocity[2] = 0;
+    frametime = 0.1;
+    pmFlyMove();
+    frametime = savedFrametime;
+
+    if (
+      (pmove.origin[0] - oldorg[0]) * dirx +
+          (pmove.origin[1] - oldorg[1]) * diry > reach
+    ) {
       return true; // unstuck
     }
 
