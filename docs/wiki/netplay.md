@@ -285,6 +285,10 @@ Connecting:
 
 Prediction, in units, with lag as each way:
 
+- Most of the error left in plain walking is rounding: `svc_playerinfo` sends a
+  position in eighths of a unit, though in 4 bytes, and a velocity in whole units. On
+  17 December 2026, with both sent as floats in a trial, the average fell from 0.07 to
+  0.01 and the worst of three runs from 4.2 to 0.3 (`lqdm1`, 50 ms, 20 s each).
 - Riding a lift or door at speed 400 misses the target, which is an average error
   of at most 1, and at most 1.5 for 95 moves in 100. On 11 December 2026 it was 2.0 and 5.3 for a lift
   at 20 Hz with 100 ms of lag, and 0.9 and 5.6 at 72 Hz. On 16 December, at commit
