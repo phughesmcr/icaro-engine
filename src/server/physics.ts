@@ -506,8 +506,13 @@ const SV_MOVER: NqMover<Edict, Trace> = {
     }
 
     // Not in id's: bug #73 grounds a player on any solid entity, as
-    // QuakeWorld does, not only a SOLID_BSP one
-    if (trace.plane.normal[2] > 0.7) {
+    // QuakeWorld does, not only a SOLID_BSP one. Not a monster: SV_Physics_Step
+    // adds no gravity to one with FL_ONGROUND, so it would hang in the air
+    // when what it landed on walked off or died.
+    if (
+      trace.plane.normal[2] > 0.7 &&
+      (trace.ent.v.solid === SOLID_BSP || ent.v.movetype === MOVETYPE_WALK)
+    ) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
       ent.v.groundentity = prEdictToProg(trace.ent);
     }
@@ -1715,10 +1720,10 @@ export function svPhysicsToss(ent: Edict): void {
   vectorScale(ent.v.velocity, hostTiming.hostFrametime, move);
   const trace = svPushEntity(ent, move);
   if (trace.fraction === 1) {
-    // Not in id's: bug #2. id checks the water
-    // only after a bounce, so a grenade that crosses the waterline in flight
-    // makes no splash until it next hits a surface. Not for MOVETYPE_FLY and
-    // MOVETYPE_FLYMISSILE (rockets, nails), which never splashed.
+    // Not in id's: bug #2. id checks the water only after a bounce, so a
+    // grenade that crosses the waterline in flight makes no splash until it
+    // next hits a surface. Not for MOVETYPE_FLY and MOVETYPE_FLYMISSILE
+    // (rockets, nails), which never splashed.
     if (
       !ent.free &&
       ent.v.movetype !== MOVETYPE_FLY && ent.v.movetype !== MOVETYPE_FLYMISSILE

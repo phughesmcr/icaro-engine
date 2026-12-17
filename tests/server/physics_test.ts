@@ -63,6 +63,7 @@ import {
   MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
   MOVETYPE_PUSH,
+  MOVETYPE_STEP,
   MOVETYPE_TOSS,
   MOVETYPE_WALK,
   svMoveType,
@@ -1637,24 +1638,37 @@ Deno.test("svCheckVelocity clears each NaN and names it, velocity before origin 
   }
 });
 
-Deno.test("a player is grounded by a monster or box, not only by a SOLID_BSP", () => {
+Deno.test("a player is grounded by a monster or box, not only by a SOLID_BSP; a monster only by a brush", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);
     const player = edicts[1];
     const box = edicts[2];
     box.v.solid = SOLID_SLIDEBOX;
+    player.v.movetype = MOVETYPE_WALK;
+    let free = false;
     const restore = SV_TestState({
       globals: { self: 0, other: 0, time: 0 },
       frametime: 0.1,
       phys: {
-        svMoveInto: (_world, start) => ({
-          allsolid: false,
-          fraction: 0.5,
-          endpos: start,
-          plane: { normal: [0, 0, 1] },
-          ent: box,
-        }),
+        svMoveInto: (_world, start, _mins, _maxs, end) =>
+          free ?
+            {
+              allsolid: false,
+              startsolid: false,
+              fraction: 1,
+              endpos: new Float32Array(end),
+              plane: { normal: new Float32Array(3) },
+              ent: null,
+            } :
+            {
+              allsolid: false,
+              fraction: 0.5,
+              endpos: start,
+              plane: { normal: [0, 0, 1] },
+              ent: box,
+            },
         svLinkEdict: () => {},
+        svPointContents: () => CONTENTS_EMPTY,
       },
     });
     try {
@@ -1666,6 +1680,35 @@ Deno.test("a player is grounded by a monster or box, not only by a SOLID_BSP", (
         svFlyMove(player, 0.1);
         assert((player.v.flags & FL_ONGROUND) !== 0, `solid ${solid}`);
       }
+
+      // id's and QuakeWorld's servers ground a monster only on a brush: one
+      // grounded on a player would hang there when the player walked off
+      const monster = edicts[3];
+      monster.v.movetype = MOVETYPE_STEP;
+      for (
+        const [solid, grounded] of [[SOLID_SLIDEBOX, false], [SOLID_BSP, true]]
+      ) {
+        box.v.solid = solid;
+        setBox(monster, [0, 0, 0], 8);
+        monster.v.flags = 0;
+        monster.v.velocity.set([0, 0, -100]);
+        svFlyMove(monster, 0.1);
+        assertEqual(
+          (monster.v.flags & FL_ONGROUND) !== 0,
+          grounded,
+          `monster on ${solid}`,
+        );
+      }
+
+      // and once the player is gone it falls
+      box.v.solid = SOLID_SLIDEBOX;
+      monster.v.flags = 0;
+      monster.v.velocity.set([0, 0, 0]);
+      svFlyMove(monster, 0.1);
+      free = true;
+      const z = monster.v.origin[2];
+      svPhysicsStep(monster);
+      assert(monster.v.origin[2] < z, "it falls");
     } finally {
       restore();
     }
