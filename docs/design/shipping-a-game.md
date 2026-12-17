@@ -49,7 +49,7 @@ same for all three.
 | Steps to a site that says "Swarm" | 4 commands, and 4 files to edit by hand | pack the game, copy it in, and 4 built files to edit by hand | 1 settings file, 1 command |
 | First build | 13.9 s: clone 3.2, install 1.5, pack under 0.1, build 9.1 | none | 0.4 s |
 | Later builds | 8.7 s | none | 0.06 s |
-| Plays from a plain file server, in a subfolder too | not tried; it plays from Cloudflare's local server [run] | yes [run] | yes [run] |
+| Plays from a plain file server, in a subfolder too | not tried; it plays from Cloudflare's local server [run] | yes [run] | yes at the root [run]; a subfolder not tried |
 | Plays with the server switched off | not tried | only if `sw.js` is edited by hand [code] | yes [run] |
 | Two players in a room | not tried | yes [run] | the same build as (b) |
 
