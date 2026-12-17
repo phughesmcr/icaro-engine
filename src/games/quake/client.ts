@@ -112,6 +112,8 @@ const quakeClient: GameClient = {
   drawMenu: mDraw,
   powerupCshift: vCalcPowerupCshift,
   hidesViewModel: vHidesViewModel,
+  // a Quake player always has weapons; mods may not say so in items or stats
+  hasWeapons: () => true,
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,
