@@ -274,8 +274,9 @@ export function sysPageURL(roomId?: string | null): string {
 let keepGameURL = false;
 
 /**
- * Web-only: true while a host's own map brings its room back
- * (apps/web/src/loss_resume.ts), so that a reload asks for it again.
+ * Web-only: true when the next game to start is a host's own map bringing its
+ * room back (apps/web/src/loss_resume.ts), so that a reload asks for the room
+ * again. The next sysLeaveGameURL spends it.
  */
 export function sysKeepGameURL(keep: boolean): void {
   keepGameURL = keep;
@@ -284,11 +285,13 @@ export function sysKeepGameURL(keep: boolean): void {
 /**
  * Take ?room= and ?connect= out of the address bar, so that a reload doesn't
  * go back to a game the player has left. Does nothing without either, or
- * while sysKeepGameURL holds them.
+ * once after sysKeepGameURL.
  */
 export function sysLeaveGameURL(): void {
+  const keep = keepGameURL;
+  keepGameURL = false;
   if (
-    keepGameURL === false &&
+    keep === false &&
     typeof location !== "undefined" &&
     /[?&](?:room|connect)=/.test(location.search)
   ) {
