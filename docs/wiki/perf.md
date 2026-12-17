@@ -48,6 +48,7 @@ unless the row says otherwise.
 | 2026-12-17 | All JavaScript memory with the game files in the browser's storage, measured the same way, before and after clipnodes and hull 0 became typed arrays, medians of 5 | `lq_e1m1` 196.3 and 188.6 MB: 3.2 MB less of objects in each of page and Worker, and 1.3 less of buffers in the two together. `ad_sepulcher` 1,266 and 1,203: 25 MB less of objects in each, and 13 less of buffers together. Load 1.16 and 1.17 s, 3.64 and 3.64 s. In Deno, a predicted move took 8 to 29% less time |
 | 2026-12-17 | The same total, before and after edges and vertexes became typed arrays, medians of 5 | `lq_e1m1` 188.7 and 178.3 MB: 5.2 MB less of objects in each of page and Worker. `ad_sepulcher` 1,203 and 1,084: 59 MB less of objects in each. Buffers are the same. Load 1.24 and 1.20 s, 3.77 and 3.74 s |
 | 2026-12-17 | The same total, before and after surfaces, nodes, leafs, planes and texinfo became flat tables, medians of 5 | `lq_e1m1` 178.3 and 155.9 MB: 11.8 MB less of objects in the page and 11.3 in the Worker. `ad_sepulcher` 1,084 and 848: 123 MB less in the page and 119 in the Worker. The tables add 1.3 and 13 MB to the page's buffers; the Worker's shrink by 0.6 and 7.5, because it no longer keeps what only drawing reads. Load 1.20 and 1.18 s, 3.87 and 3.65 s |
+| 2026-12-17 | The same total, before and after the page stopped holding a stored pak's sounds, models and maps, medians of 3 (load times of 5) | `lq_e1m1` 155.9 and 126.9 MB, id's `e1m1` 135.6 and 87.3, `ad_sepulcher` 849 and 711; after several map changes 176.6 and 147.6, 156.4 and 108, 901 and 763. Peak resident memory of the page's process while loading 440 and 426 MB, 351 and 319, 1,477 and 1,184. Load 1.48 and 1.53 s, 1.21 and 1.20, 4.26 and 4.08 |
 
 ### How entities are stored
 
@@ -71,9 +72,9 @@ Known ways to save, which nobody has scheduled:
 - load the agent API, the network code and touch controls only when needed. Together they were about 48 KB gzip on 2 December 2026. The agent API alone
   is 21 KB, about 0.1 s of the 8.5 s on Slow 4G.
 - use less memory. An audit on 16 December 2026 found these, largest first:
-  - the page holds the paks' bytes: about 33 MB for LibreQuake, 50 for id's game
-    and 250 for Arcane Dimensions. It can't read a stored file synchronously, as
-    the Worker does;
+  - a game with a CSQC program, as Arcane Dimensions, keeps its models' files in
+    the page (about 70 MB of AD's), and the page keeps any pak of 64 MB or less
+    from a web server whole;
   - textures keep a CPU copy, 15 MB on `lq_e1m1`, and light maps 9. The textures'
     are read again after a lost GPU context and by `gl_picmip`;
   - each network snapshot holds an object an entity: 3.6 MB in each of page and
@@ -95,9 +96,6 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 - A phone's GPU and native memory and its battery drain are unmeasured.
   (unchecked)
 - Found by reading the code on 12 December 2026:
-  - the page keeps any pak of 64 MB or less whole. Opening it lazily would leave
-    out a map over 32 KB that a mod precaches as a model. The Worker does the
-    same only with paks from the web server, not the player's own;
   - QuakeC's entity block reserves 12 MB in the Worker on `lq_e1m1`, with room
     for 16,384 entities. The unused part took almost no real memory in Deno;
   - WebGPU uploads a whole lightmap block when a light moves over part of it;
