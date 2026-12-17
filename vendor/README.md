@@ -10,13 +10,6 @@ module against its import-map integrity hash.
 
 Each npm tarball's sha512 matched the registry's `dist.integrity`.
 
-- nipplejs:
-  [nipplejs-1.0.4.tgz](https://registry.npmjs.org/nipplejs/-/nipplejs-1.0.4.tgz)
-  (`dist/index.mjs`, already minified). The tarball has no licence file, so
-  `LICENSE` is
-  [the v1.0.4 tag's](https://raw.githubusercontent.com/yoannmoinet/nipplejs/v1.0.4/LICENSE).
-  `index.mjs` names a source map that isn't vendored; only developer tools ask
-  for it.
 - zip.js:
   [zip.js-2.25.1.tgz](https://registry.npmjs.org/@zip.js/zip.js/-/zip.js-2.25.1.tgz)
   (`dist/`, `LICENSE`). zip.js fetches `zip-module.wasm` from beside itself when
@@ -61,8 +54,6 @@ Each npm tarball's sha512 matched the registry's `dist.integrity`.
 
 | File                                     | SHA-256                                                            |
 | ---------------------------------------- | ------------------------------------------------------------------ |
-| `nipplejs-1.0.4/index.mjs`               | `6539da3ea8457a15e1b251ddd8b418847f8eadaa62bd3a37f141877ff23c4700` |
-| `nipplejs-1.0.4/LICENSE`                 | `937bcca2f361c5da4d8206e33aafccb61ae8d98926c7bfa12f056de9c30e304c` |
 | `zip.js-2.25.1/zip-core-external.min.js` | `9ffd6739809dd4ee1ad1249720ccbd14ced9e6589d278ba973d31535d310ae77` |
 | `zip.js-2.25.1/zip-module.wasm`          | `1ebaf6e62f247a005189493097f460bc9050f248755c55ecba34fd54257a6bb2` |
 | `zip.js-2.25.1/LICENSE`                  | `1b7ebc8d7889ed25491484ab2b102370742ca6c0b26650a0c62cc2269b579b84` |

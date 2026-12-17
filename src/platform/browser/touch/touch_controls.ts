@@ -76,7 +76,7 @@ function makeHoldButton(
   return b;
 }
 
-export const fireButton = makeHoldButton(
+const fireButton = makeHoldButton(
   "touch-fire",
   "FIRE",
   () => touchPort.inAttack,
@@ -114,6 +114,19 @@ const downButton = makeHoldButton(
   () => touchPort.inDown,
   "110, 220, 200",
 );
+
+// A second FIRE on the stick side; hidden until the layout editor shows it
+const fire2Button = makeHoldButton(
+  "touch-fire2",
+  "FIRE",
+  () => touchPort.inAttack,
+  "255, 90, 90",
+);
+
+/** Is either FIRE held */
+export function touchFiring(): boolean {
+  return fireButton.touches.size > 0 || fire2Button.touches.size > 0;
+}
 
 // The menu button's side in px at touch_size 1
 export const PAUSE_SIZE = 32;
@@ -187,6 +200,8 @@ export function touchButtonById(id: string): HoldButton | TapButton | null {
       return weaponPrevButton;
     case "touch-movedown":
       return downButton;
+    case "touch-fire2":
+      return fire2Button;
   }
   return null;
 }

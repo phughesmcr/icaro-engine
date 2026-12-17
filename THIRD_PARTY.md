@@ -205,9 +205,6 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   npm (`deno.json`) and bundled by Vite. Licence:
   [MIT](https://github.com/davidje13/lean-qr/blob/main/LICENSE). Source:
   [davidje13/lean-qr](https://github.com/davidje13/lean-qr).
-- **nipplejs 1.0.4.** The touch move stick. Licence:
-  [MIT](vendor/nipplejs-1.0.4/LICENSE). Source:
-  [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).
 - **zip.js 2.25.1** (`zip-core-external.min.js`, and `zip-module.wasm` for
   browsers that can't inflate natively). Unpacks LibreQuake's download; imported
   only when a download is unpacked. Licence:

@@ -14,7 +14,6 @@ import {
 } from "../../key_codes.ts";
 import { touchState } from "./touch_state.ts";
 import {
-  findTouch,
   keepPressFromGame,
   makeDiv,
   NO_EL,
@@ -65,17 +64,18 @@ export function touchCreateMenuUI(container: HTMLElement): void {
 	`,
   );
 
-  menuOverlay.addEventListener("touchstart", onMenuTouchStart, {
+  menuOverlay.addEventListener("pointerdown", onMenuPointerDown);
+  menuOverlay.addEventListener("pointermove", onMenuPointerMove);
+  menuOverlay.addEventListener("pointerup", onMenuPointerUp);
+  menuOverlay.addEventListener("pointercancel", onMenuPointerLost);
+  menuOverlay.addEventListener("lostpointercapture", onMenuPointerLost);
+  // iOS needs this against zoom, the loupe and the back-swipe
+  menuOverlay.addEventListener("touchstart", (e) => e.preventDefault(), {
     passive: false,
   });
-  menuOverlay.addEventListener("touchmove", onMenuTouchMove, {
-    passive: false,
-  });
-  menuOverlay.addEventListener("touchend", onMenuTouchEnd, { passive: false });
-  menuOverlay.addEventListener("touchcancel", onMenuTouchEnd, {
-    passive: false,
-  });
-
+  // touchend is a user activation: if the tap just switched gyro aiming on,
+  // iOS can show its motion permission prompt now
+  menuOverlay.addEventListener("touchend", gyroRequestPermission);
   container.appendChild(menuOverlay);
 }
 
@@ -233,30 +233,28 @@ function touchHideKeyboard() {
 // axis moved: up/down moves the cursor, left/right adjusts sliders and
 // options. The menus only take taps, so drags go through keyEvent.
 
-function onMenuTouchStart(e: TouchEvent): void {
+function onMenuPointerDown(e: PointerEvent): void {
+  // The mouse reaches the menu through web_input.ts
+  if (e.pointerType === "mouse") return;
   e.preventDefault();
 
   // Unlock audio on first user gesture
   touchPort.sUnlockAudio();
 
-  if (menuTouch !== null || e.changedTouches.length === 0) return;
+  // (a primary pointer is the only one down: an older one's end was lost)
+  if (menuTouch !== null && !e.isPrimary) return;
 
-  const touch = e.changedTouches[0];
-  menuTouch = touch.identifier;
+  menuTouch = e.pointerId;
   menuDragging = false;
   menuDragAxis = 0;
-  menuTouchStart.x = touch.clientX;
-  menuTouchStart.y = touch.clientY;
-  menuTouchStep.x = touch.clientX;
-  menuTouchStep.y = touch.clientY;
+  menuTouchStart.x = e.clientX;
+  menuTouchStart.y = e.clientY;
+  menuTouchStep.x = e.clientX;
+  menuTouchStep.y = e.clientY;
 }
 
-function onMenuTouchMove(e: TouchEvent): void {
-  e.preventDefault();
-
-  if (menuTouch === null) return;
-  const touch = findTouch(e.changedTouches, menuTouch);
-  if (touch === null) return;
+function onMenuPointerMove(touch: PointerEvent): void {
+  if (touch.pointerId !== menuTouch) return;
 
   if (menuDragAxis === 0) {
     const dx = Math.abs(touch.clientX - menuTouchStart.x);
@@ -289,26 +287,16 @@ function onMenuTouchMove(e: TouchEvent): void {
   }
 }
 
-function onMenuTouchEnd(e: TouchEvent): void {
-  e.preventDefault();
-
-  menuHandleTouchEnd(e);
-
-  // touchend is a user activation: if the tap just switched gyro aiming on,
-  // iOS can show its motion permission prompt now
-  if (e.type === "touchend") gyroRequestPermission();
+function onMenuPointerLost(e: PointerEvent): void {
+  if (e.pointerId === menuTouch) menuTouch = null;
 }
 
-function menuHandleTouchEnd(e: TouchEvent): void {
-  if (menuTouch === null) return;
-  const touch = findTouch(e.changedTouches, menuTouch);
-  if (touch === null) return;
+function onMenuPointerUp(touch: PointerEvent): void {
+  if (touch.pointerId !== menuTouch) return;
 
   menuTouch = null;
 
-  if (menuDragging || e.type === "touchcancel" || menuTouchCallback == null) {
-    return;
-  }
+  if (menuDragging || menuTouchCallback == null) return;
 
   // Tap: pass coordinates relative to the surface the menu is drawn into
   const surface = menuSurfaceGetter !== null ? menuSurfaceGetter() : null;

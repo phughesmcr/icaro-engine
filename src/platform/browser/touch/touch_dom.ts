@@ -114,14 +114,6 @@ export function keepPressFromGame(el: HTMLElement): void {
   el.addEventListener("mousedown", (e) => e.stopPropagation());
 }
 
-export function findTouch(list: TouchList, id: number): Touch | null {
-  for (let i = 0; i < list.length; i++) {
-    if (list[i].identifier === id) return list[i];
-  }
-
-  return null;
-}
-
 export function pressKey(key: number): void {
   touchPort.keyEvent(key, true);
   touchPort.keyEvent(key, false);

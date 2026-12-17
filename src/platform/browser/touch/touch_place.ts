@@ -11,12 +11,14 @@ import {
   tlHudEdges,
   tlHudLift,
   tlState,
+  tlStickSide,
 } from "./touch_layout.ts";
 import { touchState } from "./touch_state.ts";
 import {
   touch_lefthanded,
   touch_opacity,
   touch_size,
+  touch_stick,
   touchLayoutScale,
 } from "./touch_cvars.ts";
 import { touchEls } from "./touch_dom.ts";
@@ -31,7 +33,7 @@ import {
   touchButtonById,
   touchIsWeaponButton,
 } from "./touch_controls.ts";
-import { stickSync } from "./touch_stick.ts";
+import { stickLayout } from "./touch_stick.ts";
 import {
   touchReleaseCustom,
   touchReleaseHold,
@@ -66,6 +68,12 @@ const _hudRect = { x: 0, y: 0, w: 0, h: 0 }; // a footprint rectangle
 // Whether the last layout showed the weapon buttons (touchPort.hasWeapons)
 let weaponsShown = true;
 
+// The cvars the layout is made from
+function touchLayoutKey(): string {
+  return touch_size.string + "|" + touch_opacity.string + "|" +
+    touch_lefthanded.string + "|" + touch_stick.string;
+}
+
 /**
  * Size and place the game controls from touch_size, touch_opacity and
  * touch_lefthanded. Positions keep clear of notches and the home indicator
@@ -77,8 +85,7 @@ export function touchLayout() {
   const scale = Math.min(Math.max(touch_size.value || 1, 0.5), 2);
   const opacity = Math.min(Math.max(touch_opacity.value, 0.1), 1);
   const mirror = touch_lefthanded.value !== 0;
-  layoutKey = touch_size.string + "|" + touch_opacity.string + "|" +
-    touch_lefthanded.string;
+  layoutKey = touchLayoutKey();
 
   // The action side is the right side unless mirrored
   const near = mirror ? "left" : "right";
@@ -87,8 +94,6 @@ export function touchLayout() {
 
   touchEls.moveZone.style[far] = "0";
   touchEls.moveZone.style[near] = "";
-  // nipplejs shows a held stick at opacity 1: fade its zone instead
-  touchEls.moveZone.style.opacity = String(opacity);
   touchEls.lookArea.style[near] = "0";
   touchEls.lookArea.style[far] = "";
 
@@ -123,6 +128,7 @@ export function touchLayout() {
   weaponsShown = touchPort.hasWeapons();
   for (const d of TL_MOVABLE) {
     if (!weaponsShown && touchIsWeaponButton(d.id)) continue;
+    if (d.stickSide) continue; // the HUD lift is the action side's
     tlButton(d.id, _tlButton);
     if (_tlButton.hidden) continue;
     if (!tlAtDefault(d.id, _tlButton.cx, _tlButton.cy)) continue;
@@ -141,8 +147,8 @@ export function touchLayout() {
     tlHudLift(liftButtons, n, hudEdges, m, maxLift, room) :
     0;
 
-  // Circle centred (cx, cy) px from the near and bottom edges, raised lift
-  // px. Hidden ones show faintly while the layout editor is open, so they can
+  // Circle centred (cx, cy) px from the near (stickSide: far) and bottom
+  // edges, raised lift px. Hidden ones show faintly while the layout editor is open, so they can
   // be brought back.
   const place = (
     el: HTMLElement,
@@ -151,6 +157,7 @@ export function touchLayout() {
     size: number,
     hidden: boolean,
     lift: number,
+    side: "left" | "right" = near,
   ) => {
     const s = size * scale;
     let x = cx * scale;
@@ -160,8 +167,8 @@ export function touchLayout() {
     el.style.display = hidden && !touchState.editing ? "none" : "flex";
     el.style.width = s + "px";
     el.style.height = s + "px";
-    el.style[near] = `calc(${inset(near)} + ${x - s / 2}px)`;
-    el.style[far] = "";
+    el.style[side] = `calc(${inset(side)} + ${x - s / 2}px)`;
+    el.style[side === "left" ? "right" : "left"] = "";
     el.style.bottom = `calc(${inset("bottom")} + ${y - s / 2}px)`;
     el.style.fontSize = Math.round(13 * scale * Math.min(size / 56, 1.5)) +
       "px";
@@ -192,14 +199,17 @@ export function touchLayout() {
       _tlButton.cy,
       _tlButton.size,
       _tlButton.hidden,
-      tlAtDefault(d.id, _tlButton.cx, _tlButton.cy) ? defaultLift : 0,
+      !d.stickSide && tlAtDefault(d.id, _tlButton.cx, _tlButton.cy) ?
+        defaultLift :
+        0,
+      d.stickSide ? far : near,
     );
     // A game without weapons has no weapon buttons, in the layout editor
     // either (it picks only buttons on screen); the profile keeps their place
     if (!weaponsShown && touchIsWeaponButton(d.id)) {
       b.el.style.display = "none";
     }
-    // A hold button hidden while held lets go (no touchend will come)
+    // A hold button hidden while held lets go (the pointer on it stays, holding nothing)
     if (
       _tlButton.hidden && !touchState.editing && b.touches !== undefined &&
       b.touches.size > 0
@@ -235,7 +245,7 @@ export function touchLayout() {
   touchEls.pauseButton.style.opacity = String(opacity);
   touchUpdateNotifyTop();
 
-  stickSync(scale, mirror);
+  stickLayout();
 }
 
 // Copies the screen size and the HUD's footprint (status_bar.ts
@@ -303,7 +313,7 @@ export function touchShownButton(
   out: ButtonState,
 ): ButtonState {
   tlButton(id, out);
-  if (tlAtDefault(id, out.cx, out.cy)) {
+  if (!tlStickSide(id) && tlAtDefault(id, out.cx, out.cy)) {
     out.cy += defaultLift / touchLayoutScale();
   }
   return out;
@@ -328,10 +338,8 @@ export function touchEditTargets(out: EditTarget[]): EditTarget[] {
 
 /** Lays out again if the cvars, the profile, the HUD or the weapons changed */
 export function touchLayoutFrame(): void {
-  const key = touch_size.string + "|" + touch_opacity.string + "|" +
-    touch_lefthanded.string;
   if (
-    touchMeasureHud() || key !== layoutKey ||
+    touchMeasureHud() || touchLayoutKey() !== layoutKey ||
     tlState.tlVersion !== layoutVersion ||
     touchPort.hasWeapons() !== weaponsShown
   ) {

@@ -2,15 +2,13 @@
 // Origin: Icaro
 // Drag to look: the look area, and the turn any aiming finger makes
 
-import { touchPort } from "../../ports/touch_port.ts";
-import { touchState } from "./touch_state.ts";
+import { type TouchControl, touchState } from "./touch_state.ts";
 import {
   touch_look_accel,
   touch_look_screen,
   touch_sensitivity,
 } from "./touch_cvars.ts";
-import { findTouch, touchIsMobile } from "./touch_dom.ts";
-import { onGameTouchEnd } from "./touch_gesture.ts";
+import { touchIsMobile } from "./touch_dom.ts";
 
 // Degrees of view rotation per CSS pixel of drag at touch_sensitivity 1
 // (the same speed as before touch_sensitivity existed)
@@ -76,49 +74,31 @@ export function addLook(dx: number, dy: number, dt: number): void {
   touchState.lookPitch += dy * k;
 }
 
-export function onLookTouchStart(e: TouchEvent): void {
-  e.preventDefault();
-  touchPort.sUnlockAudio();
-
-  for (const touch of e.changedTouches) {
-    if (touchState.lookTouch !== null) break;
-    touchState.lookTouch = touch.identifier;
-    lastLookPos.x = touch.clientX;
-    lastLookPos.y = touch.clientY;
+/** Drag anywhere that is not a button or the stick's side to look */
+export const lookControl: TouchControl = {
+  down(e) {
+    if (touchState.lookTouch !== null) return; // one pointer at a time
+    touchState.lookTouch = e.pointerId;
+    lastLookPos.x = e.clientX;
+    lastLookPos.y = e.clientY;
     lastLookPos.t = e.timeStamp;
     touchUpdateLookScale();
-  }
-}
-
-export function onLookTouchMove(e: TouchEvent): void {
-  e.preventDefault();
-
-  const touch = touchState.lookTouch !== null ?
-    findTouch(e.changedTouches, touchState.lookTouch) :
-    null;
-  if (touch === null) return;
-
-  addLook(
-    touch.clientX - lastLookPos.x,
-    touch.clientY - lastLookPos.y,
-    (e.timeStamp - lastLookPos.t) / 1000,
-  );
-  lastLookPos.x = touch.clientX;
-  lastLookPos.y = touch.clientY;
-  lastLookPos.t = e.timeStamp;
-}
-
-export function onLookTouchEnd(e: TouchEvent): void {
-  e.preventDefault();
-
-  if (
-    touchState.lookTouch !== null &&
-    findTouch(e.changedTouches, touchState.lookTouch) !== null
-  ) {
-    touchState.lookTouch = null;
-  }
-  onGameTouchEnd(e);
-}
+  },
+  move(e) {
+    if (e.pointerId !== touchState.lookTouch) return;
+    addLook(
+      e.clientX - lastLookPos.x,
+      e.clientY - lastLookPos.y,
+      (e.timeStamp - lastLookPos.t) / 1000,
+    );
+    lastLookPos.x = e.clientX;
+    lastLookPos.y = e.clientY;
+    lastLookPos.t = e.timeStamp;
+  },
+  up(id) {
+    if (id === touchState.lookTouch) touchState.lookTouch = null;
+  },
+};
 
 /**
  * Returns the view change from drag look and gyro since the last call, in
