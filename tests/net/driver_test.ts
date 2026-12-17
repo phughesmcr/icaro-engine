@@ -3,12 +3,17 @@
 
 import { assertEqual } from "../support/assert.ts";
 import { openSocket, openSockets, useSockets } from "../support/net_sockets.ts";
-import { withStubDrivers } from "../support/net_stub_drivers.ts";
+import { clock, withStubDrivers } from "../support/net_stub_drivers.ts";
 
 const net = await import("../../src/net/socket.ts");
 const net_framing = await import("../../src/net/framing.ts");
-const { netGetMessage, netSendUnreliableMessage, netSendMessage, netShutdown } =
-  await import("../../src/net/driver.ts");
+const {
+  netGetMessage,
+  netSendMessage,
+  netSendToAll,
+  netSendUnreliableMessage,
+  netShutdown,
+} = await import("../../src/net/driver.ts");
 const { setNetTime } = await import("../../src/net/commands.ts");
 const { netInit } = await import("../../src/net/driver.ts");
 const { netPort } = await import("../../src/net/framing.ts");
@@ -140,5 +145,63 @@ Deno.test("NET_Init takes a socket more than the server's client limit, or than 
   } finally {
     netPort.svs = saved;
     netShutdown();
+  }
+});
+
+// WinQuake's NET_SendToAll loops until each client can send, pumping
+// NET_GetMessage; here nothing drains while it loops (bufferedAmount, socket
+// events and MessagePort messages need the event loop), so it sends once.
+Deno.test("netSendToAll sends once to each client, even one that is backed up, and doesn't wait", () => {
+  const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
+  const savedDriver = net.netDrivers[FAKE_DRIVER];
+  const savedSvs = netPort.svs;
+  const log = [];
+  let reads = 0;
+  net.netDrivers[FAKE_DRIVER] = {
+    initialized: true,
+    // a read takes a second on the fake clock: the old loop would spin
+    // through them until its blocktime ran out
+    qGetMessage: () => {
+      reads++;
+      clock.now += 1;
+      return 0;
+    },
+    canSendMessage: (sock) => sock.address !== "backed up",
+    qSendMessage: (sock, data) => {
+      log.push(sock.address + ":" + data.data[0]);
+      return sock.address === "dead" ? -1 : 1;
+    },
+  };
+  const restoreSockets = useSockets(5);
+  const client = (address, active = true) => ({
+    active,
+    netconnection: openSocket({ driver: FAKE_DRIVER, address }),
+  });
+  const data = new Uint8Array(4);
+  data[0] = 7;
+  const msg = { data, cursize: 1, maxsize: 4 };
+  try {
+    const dead = client("dead");
+    netPort.svs = {
+      maxclients: 5,
+      clients: [
+        client("ok"),
+        client("backed up"),
+        { active: false, netconnection: null },
+        client("gone", false),
+        dead,
+      ],
+    };
+    const start = clock.now;
+    const failed = netSendToAll(msg, 5);
+    assertEqual(log.join(), "ok:7,backed up:7,dead:7", "each once, in order");
+    assertEqual(reads, 0, "nothing read and thrown away");
+    assertEqual(clock.now, start, "no waiting");
+    assertEqual(failed, 1, "the one it couldn't send to");
+    assertEqual(dead.netconnection.lost, true, "and its connection is flagged");
+  } finally {
+    netPort.svs = savedSvs;
+    restoreSockets();
+    net.netDrivers[FAKE_DRIVER] = savedDriver;
   }
 });
