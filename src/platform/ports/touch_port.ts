@@ -71,6 +71,8 @@ export interface TouchPort {
   hasWeapons: () => boolean;
   /** Whether the DOWN button does anything now (or might, in a mod) */
   canDescend: () => boolean;
+  /** Whether the weapon wheel holds all of the running game's weapons */
+  wheelCovers: () => boolean;
   inAttack: KButtonLike;
   inDown: KButtonLike;
   inJump: KButtonLike;
@@ -94,6 +96,7 @@ export const touchDefaults: Readonly<TouchPort> = Object.freeze({
   sbarGetFootprint: () => [],
   hasWeapons: () => true,
   canDescend: () => true,
+  wheelCovers: () => false,
   inAttack: { down: [0, 0], state: 0 },
   inDown: { down: [0, 0], state: 0 },
   inJump: { down: [0, 0], state: 0 },

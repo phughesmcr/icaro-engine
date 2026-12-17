@@ -86,6 +86,7 @@ const icaroClient: GameClient = {
   autoFireRules: () => null,
   // the base's QuakeC doesn't read it; a game over the base might
   downOnlyDives: () => comModDirs().length === 0,
+  wheelCoversWeapons: () => false, // the base has no weapons: a mod's own
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,

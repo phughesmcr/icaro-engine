@@ -167,6 +167,7 @@ export function wireInput(menu: InWebMenuPort | null): void {
     hasWeapons: () =>
       gameClientState.client?.hasWeapons(cl.items, cl.stats) ?? true,
     canDescend: touchCanDescend,
+    wheelCovers: () => gameClientState.client?.wheelCoversWeapons() ?? false,
     inAttack,
     inDown,
     inJump,

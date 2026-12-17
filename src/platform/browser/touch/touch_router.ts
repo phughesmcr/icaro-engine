@@ -16,7 +16,11 @@ import {
   weaponNextButton,
 } from "./touch_controls.ts";
 import { customControl, holdControl, tapControl } from "./touch_buttons.ts";
-import { wheelControl } from "./touch_wheel.ts";
+import {
+  touchWheelLeave,
+  touchWheelTakes,
+  wheelControl,
+} from "./touch_wheel.ts";
 import { stickControl } from "./touch_stick.ts";
 import { lookControl } from "./touch_look.ts";
 import { onGameTouchEnd } from "./touch_gesture.ts";
@@ -78,6 +82,7 @@ const pauseControl: TouchControl = {
 
 /** The control under (x, y): a button, else the stick's side or the look area */
 function controlAt(x: number, y: number): TouchControl {
+  if (touchWheelTakes(x, y)) return wheelControl; // drawn over the buttons
   const boxes: HitBox[] = [];
   const controls: TouchControl[] = [];
   const add = (el: HTMLElement, round: boolean, control: TouchControl) => {
@@ -131,6 +136,7 @@ function onPointerDown(e: PointerEvent): void {
   touchReleasePointer(e.pointerId, null); // an id whose end never arrived
 
   const control = controlAt(e.clientX, e.clientY);
+  if (control !== wheelControl) touchWheelLeave(); // and the tap does its job
   pointers.set(e.pointerId, control);
   // To the overlay, so hiding the element under the finger loses nothing
   try {

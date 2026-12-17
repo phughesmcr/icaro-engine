@@ -22,6 +22,8 @@ const HINT_TEXT = [
   "Hold FIRE to shoot. Drag on it to aim",
   "Tap WPN▶ for the next weapon, or hold it to pick one",
 ];
+// The weapons one where a touch opens the wheel (TouchPort.wheelCovers)
+const WHEEL_HINT = "Tap WPN▶ to pick a weapon";
 
 const HINT_MS = 6000; // on screen this long at most
 const HINT_GAP = 8; // px between a label and its control
@@ -141,7 +143,9 @@ function place(): void {
       style.bottom = Math.round(Math.max(clear, vh - r.top + HINT_GAP)) + "px";
     }
   }
-  label.textContent = HINT_TEXT[step];
+  label.textContent = step === HINT_WEAPONS && touchPort.wheelCovers() ?
+    WHEEL_HINT :
+    HINT_TEXT[step];
   placedStep = step;
   placedWidth = vw;
   placedHeight = vh;

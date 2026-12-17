@@ -102,6 +102,15 @@ places. A game over the base needs no setting: the buttons appear once its Quake
 the player a weapon bit in `.items`, a `.weapon` or a `.weaponmodel`. Its editor offers
 them only while the player has a weapon.
 
+In Quake's own game (`id1`, LibreQuake too) touching `WPN▶` opens the weapon wheel at
+once: slide to a weapon and lift to pick it, or tap and it stays open for three seconds to
+tap one. A touch anywhere else closes it and does what it would have done; a second tap on
+`WPN▶` closes it. In the mission packs and mods the wheel may lack weapons
+(`GameClient.wheelCoversWeapons`), so there a tap on `WPN▶` cycles and a hold opens the
+wheel, as before. `◀` always cycles back. Each slot shows its ammo, weapons without ammo
+are dimmed and the one in hand has a gold rim. The ring shrinks to fit the screen at
+large button sizes.
+
 FIRE stays in the base: it moves on from the results screen, as JUMP does, and
 `touch_gyro 3` aims while it is held.
 
