@@ -241,6 +241,41 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   requests a day are far away. `setWebSocketAutoResponse` can answer keep-alive
   pings without waking the DO [docs].
 
+### A host that loses the lobby
+
+A room's code outlives its socket, so a link and a QR code survive a network
+drop or a lobby deploy.
+
+- **Ticket.** A `LOBBY_HOST` with `resume: true` gets a random 24-character
+  ticket (120 bits) in the host's record, and nowhere else. The page keeps it in
+  memory only, so a reload starts a new room.
+- **Hold.** The lobby writes `{ ticket, at, until }` under `host:<code>` in its
+  store when the room is registered (a deploy closes no socket first), and again
+  every 10 minutes from heartbeats. The hold lasts an hour from the last write.
+  In the Durable Object's storage it outlives a restart. A held code isn't given
+  to a new room.
+- **Coming back.** `LOBBY_HOST` again, with `{ room, ticket, players }`. A socket
+  the room still has is closed, and counts in neither the room cap nor the two
+  rooms per IP. It isn't tied to an IP: moving from Wi-Fi to mobile is a usual
+  cause. The host waits 1 to 2 s, then twice as long each time, up to 60 s,
+  somewhere in the upper half of each wait, so a deploy's hosts spread out.
+- **Meanwhile.** A join or renewal answers "Host reconnecting. Try again.": a
+  guest keeps retrying and keeps its renewal ticket. Connections already made
+  don't touch the lobby, and the host keeps its last ICE servers for them.
+- **Ending.** Before a host closes its room on purpose it sends
+  `LOBBY_HEARTBEAT { ended: true }`, and the hold is dropped. A host that stops
+  while it can't reach the lobby leaves the hold to expire.
+- **Limits.** Turnstile and `BLOCKED_HOSTS` apply as to a new room. Coming back
+  has its own budget (10 a minute per IP), not the 5 new rooms. A wrong ticket
+  counts as a missed join and gets the same answer as an unknown code; a right
+  one is never refused for others' misses.
+- **Someone who knows only the code** can join, as before, and learns that the
+  host is away while it is. They can't take the code, end the room, or make the
+  lobby forget it: each needs the ticket or the host's socket. Once the hold has
+  expired the code is free, but a new room gets it only by drawing it at random.
+
+Handing a room to another player could pass them the ticket.
+
 ## NAT traversal
 
 - **STUN:** `stun:stun.cloudflare.com:3478`, free and unlimited [docs]

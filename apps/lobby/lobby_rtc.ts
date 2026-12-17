@@ -4,7 +4,10 @@
 // "Signalling and the lobby". New module, with no C counterpart.
 //
 // A browser tab hosts a room by sending LOBBY_HOST on a lobby socket it keeps
-// open; the room lasts as long as that socket and its heartbeats. A joiner
+// open; the room lasts as long as that socket and its heartbeats. A host that
+// loses the socket takes the room back under the same code with the ticket its
+// LOBBY_HOST got (`resume`): for lostRoomMs the lobby holds the code under
+// "host:<code>" in its store, unless the host said the room ended. A joiner
 // sends LOBBY_JOIN with the room code and keeps its socket open while it
 // connects. Both then trade WebRTC offers, answers and ICE candidates through
 // LOBBY_SIGNAL, which the lobby relays without reading the SDP. The lobby
@@ -34,7 +37,10 @@
 //   LOBBY_HOST       { map, maxPlayers, hostName, options, public, base,
 //                    revision, turnstile }; base is the ?base= name of the
 //                    host's content, revision its ICARO_REVISION
-//   LOBBY_HEARTBEAT  { players }                 host only, every 30 s
+//                    resume: true asks for a host ticket. { room, ticket,
+//                    players } more takes that room back
+//   LOBBY_HEARTBEAT  { players }                 host only, every 30 s;
+//                    { ended: true } before a host closes its room
 //   LOBBY_SIGNAL     { to, kind, data }          kind: offer | answer | candidate
 //   LOBBY_LIST       { rtc: true }               to list public rooms hosted in
 //                                                browsers; an empty LIST doesn't
@@ -146,6 +152,8 @@ export interface RtcRoomRecord {
   iceTtl?: number;
   /** to a joiner: the ticket its LOBBY_RENEW presents */
   renew?: string;
+  /** to a host that asked (`resume`): what takes the room back */
+  ticket?: string;
 }
 
 /** A joiner's TURN session, in the store under "turn:<ticket>". */
@@ -157,6 +165,15 @@ interface RtcTurnSession {
   /** when its newest credentials were minted */
   at: number;
   /** when those credentials expire, and the record with them */
+  until: number;
+}
+
+/** A code held for its host, in the store under "host:<code>". */
+interface RtcHold {
+  ticket: string;
+  /** when it was last written */
+  at: number;
+  /** when the code is free again */
   until: number;
 }
 
@@ -238,6 +255,12 @@ export const RTC_LOBBY_LIMITS = {
   maxJoinersPerIpPerRoom: 2, // Of those, ones joining the same room
   hostsPerIpPerWindow: 5, // LOBBY_HOST per IP per window
   hostWindowMs: 60 * 1000,
+  // LOBBY_HOSTs taking a held room back, apart from hostsPerIpPerWindow: a
+  // dropped network shouldn't cost a host the rooms it may create
+  restoresPerIpPerWindow: 10,
+  restoreWindowMs: 60 * 1000,
+  lostRoomMs: 60 * 60 * 1000, // A lost room's code is held this long
+  holdRefreshMs: 10 * 60 * 1000, // Heartbeats rewrite the hold this often
   joinMissesPerIpPerWindow: 20, // JOINs for unknown room codes per IP per window
   joinMissWindowMs: 60 * 1000,
   joinsPerIpPerWindow: 10, // JOINs that found a room, per IP per window
@@ -276,6 +299,15 @@ const TURN_RENEW_MIN_FRACTION = 0.4;
 export const LOBBY_TIMED_OUT = "The lobby timed out. Try again.";
 
 const ROOM_NOT_FOUND = "Room not found. The game may have ended.";
+// A held code. It mustn't start with "Room not found": guests keep retrying,
+// and their renewal tickets are kept
+const ROOM_AWAY = "Host reconnecting. Try again.";
+// A room that can't be taken back. A host gives up on "Can't restore the room"
+// (rtc_lobby.ts RTCLOBBY_ROOM_LOST)
+const ROOM_LOST = "Can't restore the room: the lobby no longer holds it";
+const ROOM_BLOCKED =
+  "Can't restore the room: this lobby doesn't allow rooms from your network";
+const TOO_MANY_ATTEMPTS = "Too many attempts. Wait a minute and try again.";
 
 // A public room's name is its host's player name, so the error says so
 const RENEW_REFUSED = "Renewal refused. Rejoin the room.";
@@ -293,6 +325,22 @@ const TICKET_PATTERN = /^[A-HJ-NP-Z2-9]{24}$/;
 
 const _encoder = new TextEncoder();
 const _decoder = new TextDecoder();
+
+// Both TICKET_LENGTH long; every character is compared, so the time taken
+// doesn't say how much of a guess was right
+function _sameTicket(a: string, b: string): boolean {
+  let differ = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) {
+    differ |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return differ === 0;
+}
+
+// A host's player count, within its room's size
+function _setPlayers(room: RtcRoom, players: unknown): void {
+  if (typeof players !== "number" || Number.isFinite(players) === false) return;
+  room.players = Math.max(0, Math.min(room.maxPlayers, Math.trunc(players)));
+}
 
 /**
  * True if a LOBBY_LIST payload asks for rooms hosted in browsers too. A client
@@ -414,6 +462,7 @@ export class RtcLobby {
   /** ids of dropped sessions, until prune() returns them */
   expired: string[];
   hostLimiter: RateLimiter;
+  restoreLimiter: RateLimiter;
   joinMissLimiter: RateLimiter;
   joinLimiter: RateLimiter;
   turnMintLimiter: RateLimiter;
@@ -467,6 +516,12 @@ export class RtcLobby {
       "host",
       limits.hostsPerIpPerWindow,
       limits.hostWindowMs,
+    );
+    this.restoreLimiter = createStoredRateLimiter(
+      store,
+      "restore",
+      limits.restoresPerIpPerWindow,
+      limits.restoreWindowMs,
     );
     this.joinMissLimiter = createStoredRateLimiter(
       store,
@@ -637,6 +692,7 @@ export class RtcLobby {
       this.storeSweptAt = now;
       Lobby_StoreSweep(this.store, "rate:", now);
       Lobby_StoreSweep(this.store, "turn:", now);
+      Lobby_StoreSweep(this.store, "host:", now);
     }
     const gone = this.expired;
     this.expired = [];
@@ -724,11 +780,57 @@ export class RtcLobby {
         now - s.openedAt > this.limits.requestTimeoutMs;
       if (old) stale.push(s);
     }
-    for (const s of stale) {
-      s.expired = true;
-      this.close(s.sid);
-      this.expired.push(s.sid);
+    for (const s of stale) this._drop(s);
+  }
+
+  // Forget a session whose socket is still open; prune() returns its id
+  _drop(s: RtcSession): void {
+    s.expired = true;
+    this.close(s.sid);
+    this.expired.push(s.sid);
+  }
+
+  // The live hold on `code`, or null
+  _held(code: string, now: number): RtcHold | null {
+    const value = this.store.get("host:" + code);
+    if (value === null || typeof value !== "object") return null;
+    const h = value as Record<string, unknown>;
+    if (
+      typeof h.ticket !== "string" || typeof h.at !== "number" ||
+      typeof h.until !== "number" || h.until <= now
+    ) return null;
+    return { ticket: h.ticket, at: h.at, until: h.until };
+  }
+
+  _hold(code: string, ticket: string, now: number): void {
+    const until = now + this.limits.lostRoomMs;
+    this.store.put("host:" + code, { ticket, at: now, until });
+  }
+
+  // True if `ticket` is the one that holds `code`
+  _holds(code: string, ticket: unknown, now: number): boolean {
+    if (typeof ticket !== "string" || TICKET_PATTERN.test(ticket) === false) {
+      return false;
     }
+    const held = this._held(code, now);
+    return held !== null && _sameTicket(held.ticket, ticket);
+  }
+
+  // Why a LOBBY_HOST can't take `code` back, or null if it may. A wrong ticket
+  // counts as a miss, like a wrong room code
+  _restoreRefusal(
+    ip: string,
+    code: unknown,
+    ticket: unknown,
+    now: number,
+  ): string | null {
+    if (
+      typeof code === "string" && RTC_ROOM_CODE_PATTERN.test(code) &&
+      this._holds(code, ticket, now)
+    ) return null;
+    return this.joinMissLimiter.tryTake(Lobby_IpKey(ip), now) ?
+      ROOM_LOST :
+      TOO_MANY_ATTEMPTS;
   }
 
   // The host session of room `code` for client `ip`, or the LOBBY_ERROR
@@ -740,11 +842,13 @@ export class RtcLobby {
     keep: string | null,
   ): RtcSession | string {
     if (this.joinMissLimiter.canTake(Lobby_IpKey(ip), now) === false) {
-      return "Too many attempts. Wait a minute and try again.";
+      return TOO_MANY_ATTEMPTS;
     }
     this._expire(now, keep);
     const host = this.rooms.get(code);
     if (host !== undefined) return host;
+    // Not a miss: the room is real, and its host may be back in a moment
+    if (this._held(code, now) !== null) return ROOM_AWAY;
     this.joinMissLimiter.tryTake(Lobby_IpKey(ip), now);
     return ROOM_NOT_FOUND;
   }
@@ -759,10 +863,12 @@ export class RtcLobby {
     return Room_RandomCode(length, this.randomBytes(length));
   }
 
-  _newRoomCode(): string | null {
+  _newRoomCode(now: number): string | null {
     for (let attempt = 0; attempt < 10; attempt++) {
       const code = this._randomCode(RTC_ROOM_CODE_LENGTH);
-      if (this.rooms.has(code) === false) return code;
+      if (this.rooms.has(code) === false && this._held(code, now) === null) {
+        return code;
+      }
     }
     return null;
   }
@@ -839,10 +945,20 @@ export class RtcLobby {
       return [_error(s.sid, "This connection already has a room")];
     }
     // Before Turnstile, so a blocked host costs no Siteverify call
-    if (this.isBlockedHost(s.ip)) return [_error(s.sid, HOST_BLOCKED)];
+    if (this.isBlockedHost(s.ip)) {
+      const back = _parseJson(data)?.room !== undefined;
+      return [_error(s.sid, back ? ROOM_BLOCKED : HOST_BLOCKED)];
+    }
     this._expire(now, s.sid);
     const config = _parseJson(data);
     if (config === null) return [_error(s.sid, "Invalid room config")];
+    // A host taking its lost room back names it and shows its ticket
+    let back: string | null = null;
+    if (config.room !== undefined) {
+      const why = this._restoreRefusal(s.ip, config.room, config.ticket, now);
+      if (why !== null) return [_error(s.sid, why)];
+      back = config.room as string;
+    }
 
     let map = DEFAULT_MAP;
     if (config.map !== undefined && config.map !== null && config.map !== "") {
@@ -865,7 +981,7 @@ export class RtcLobby {
       ip: s.ip,
       ipKey: Lobby_IpKey(s.ip),
       now,
-      ipLimiter: this.hostLimiter,
+      ipLimiter: back === null ? this.hostLimiter : this.restoreLimiter,
       turnstile: this.turnstile,
       token: config.turnstile,
       caps: () => {
@@ -875,14 +991,22 @@ export class RtcLobby {
           return "";
         }
         if (s.role !== null) return "This connection already has a room";
-        if (this.rooms.size >= this.limits.maxRooms) {
+        // The room may have ended while Siteverify answered
+        if (back !== null && !this._holds(back, config.ticket, now)) {
+          return ROOM_LOST;
+        }
+        // The room coming back may still have its old socket: it goes, so
+        // it counts in neither cap
+        const old = back === null ? undefined : this.rooms.get(back);
+        if (old === undefined && this.rooms.size >= this.limits.maxRooms) {
           return "Room limit reached (" + this.limits.maxRooms +
             " rooms). Try again later.";
         }
         const key = Lobby_IpKey(s.ip);
         if (
-          this._count((o) => Lobby_IpKey(o.ip) === key && o.role === "host") >=
-            this.limits.maxHostsPerIp
+          this._count((o) =>
+            o !== old && o.role === "host" && Lobby_IpKey(o.ip) === key
+          ) >= this.limits.maxHostsPerIp
         ) {
           return "You already host " + this.limits.maxHostsPerIp +
             " rooms. Close one first.";
@@ -898,7 +1022,7 @@ export class RtcLobby {
           _error(s.sid, admission.error),
       ];
     }
-    const code = this._newRoomCode();
+    const code = back ?? this._newRoomCode(now);
     if (code === null) {
       return [
         _error(s.sid, "Unable to create room right now. Please try again."),
@@ -926,11 +1050,25 @@ export class RtcLobby {
     const options = Room_SanitizeGameOptions(config.options);
     if (options !== undefined) room.options = options;
 
+    if (back !== null) {
+      _setPlayers(room, config.players);
+      // The lobby may not have noticed yet that the old socket dropped
+      const old = this.rooms.get(back);
+      if (old !== undefined) this._drop(old);
+    }
+
     s.role = "host";
     s.room = room;
     this.rooms.set(code, s);
+    const record = _roomRecord(room);
+    if (back !== null || config.resume === true) {
+      record.ticket = back !== null ?
+        config.ticket as string :
+        this._randomCode(TICKET_LENGTH);
+      this._hold(code, record.ticket, now);
+    }
     return [
-      _frame(s.sid, LOBBY_ROOMS, _roomRecord(room)),
+      _frame(s.sid, LOBBY_ROOMS, record),
       await this._iceFrame(s, "host", now),
     ];
   }
@@ -1081,7 +1219,7 @@ export class RtcLobby {
     // A bad ticket counts as a miss, like a wrong room code
     const ipKey = Lobby_IpKey(s.ip);
     if (this.joinMissLimiter.canTake(ipKey, now) === false) {
-      return [_error(s.sid, "Too many attempts. Wait a minute and try again.")];
+      return [_error(s.sid, TOO_MANY_ATTEMPTS)];
     }
     const ticket = request?.renew;
     const session = this._turnSession(ticket, code, now);
@@ -1160,14 +1298,15 @@ export class RtcLobby {
     const beat = _parseJson(data);
     const room = s.room!;
     room.lastHeartbeat = now;
-    if (
-      beat !== null && typeof beat.players === "number" &&
-      Number.isFinite(beat.players)
-    ) {
-      room.players = Math.max(
-        0,
-        Math.min(room.maxPlayers, Math.trunc(beat.players)),
-      );
+    // The host is closing the room: its link is dead from now, not held
+    if (beat?.ended === true) {
+      this.store.delete("host:" + room.id);
+      return [];
+    }
+    _setPlayers(room, beat?.players);
+    const held = this._held(room.id, now);
+    if (held !== null && now - held.at >= this.limits.holdRefreshMs) {
+      this._hold(room.id, held.ticket, now);
     }
     return await this._refreshIce(s, now);
   }

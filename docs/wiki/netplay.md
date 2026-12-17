@@ -34,13 +34,19 @@ leaves.
 A host opens a room from the Multiplayer menu, and the lobby gives it an
 eight-character code. The lobby passes messages between host and joiner until
 their browsers have connected, and is then out of the way: if it goes down, the
-game goes on, but nobody new can join. Where the two can't connect directly, the
+game goes on, but nobody new can join until it is back. Where the two can't connect directly, the
 traffic goes through a relay (TURN), whose credentials the lobby renews during
 play, so without the lobby a relayed player drops when theirs run out.
 
 - A room is private unless its host lists it, and is listed with the host's name.
 - It ends when the host's page closes. A host that only loses its network
   disappears from the list after 90 seconds.
+- A host that loses the lobby (a network drop, a lobby deploy) asks for its room
+  again by itself, after 1 to 2 seconds and then up to every 60, and gets the same
+  code, so old links work. The lobby holds a lost room's code for 50 to 60 minutes;
+  until the host is back, joiners are told to try again. A room the host ends is
+  forgotten at once. With Turnstile on, the host sees the check again, over its game.
+  See [the design](../design/browser-hosted-rooms.md#a-host-that-loses-the-lobby).
 - A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
 - When a room starts, an invite screen shows its link as a QR code, and its code, and
   shares or copies the link. The Multiplayer menu opens it again, and so does a map
@@ -175,6 +181,7 @@ server can't make the client connect anywhere.
 | Invite friends with a link, a QR code or a code | Icaro | done | on a plain `http://` page, the QR code and the code only |
 | Rooms on a local network, without the internet (`deno task lan`) | Icaro | done | tried only between two Chromiums on one machine (unchecked) |
 | Up to 16 players in a room in a browser | Icaro | done | with 15 busy guests the host sent 5.4 Mbit/s; tried on one machine only (unchecked) |
+| A host that loses the lobby gets its room back | Icaro | done | needs the lobby and the page redeployed. Not tried: the deployed lobby, Turnstile, a real network drop (unchecked) |
 | Joining a room on the game data its host runs | Icaro | done | works on the public site once the lobby and the page are redeployed. Not tried: that lobby with Turnstile, a move that has to download LibreQuake, a code typed in Join Game, a phone, Safari or Firefox (unchecked) |
 | Relay-only connections, so players don't see each other's address | Icaro | missing | |
 | Reporting a host | Icaro | missing | the maintainer can block one, and there is a name filter |
@@ -266,6 +273,10 @@ Safety:
 - Of the files a server names and the client fetches, only maps, skies and alias
   models are known to have their names checked.
 - The limits of the packet readers for the lobby and WebRTC haven't been fuzzed.
+- A host notices a lost lobby when its browser closes the socket. A connection that
+  dies silently is noticed late, and the room is gone from the lobby after 90 seconds
+  until then. (unchecked)
+- The lobby of `deno task lan` keeps rooms in memory, so restarting it loses them.
 
 Not tried (unchecked):
 

@@ -1457,6 +1457,170 @@ Deno.test("the per-IP limits and tickets in a durable store outlive the lobby's 
   assertEqual([...store.list({ prefix: "" })].length, 0, "swept");
 });
 
+// A host asks for a ticket, then takes the room back with it
+function restore(lobby, sid, ip, room, ticket, now = 0, more = {}) {
+  lobby.open(sid, ip, now);
+  return lobby.handle(
+    sid,
+    LOBBY_HOST,
+    json({ resume: true, room, ticket, ...more }),
+    now,
+  );
+}
+
+const ROOM_LOST = "Can't restore the room: the lobby no longer holds it";
+const AWAY = "Host reconnecting. Try again.";
+const WRONG_TICKET = "A".repeat(24);
+
+Deno.test("a lost room's host takes it back with its ticket, under the same code, even after a lobby restart", async () => {
+  const store = createMemoryStore();
+  const options = {
+    store,
+    iceServers: () => turnList("u"),
+    iceTtlSeconds: TTL,
+    limits: { joinMissesPerIpPerWindow: 3 },
+  };
+  const first = makeLobby(options);
+  const { room } = await host(first, "h", "10.0.0.1", {
+    resume: true,
+    maxPlayers: 4,
+  });
+  const ticket = room.ticket;
+  assert(/^[A-HJ-NP-Z2-9]{24}$/.test(ticket), "a ticket: " + ticket);
+  const joined = body((await join(first, "j", "10.0.0.2", room.id))[0]);
+  assertEqual("ticket" in joined, false, "never to a joiner");
+  assertEqual(first.listRooms(0).length, 0, "private");
+
+  // The socket drops. A guest's reconnect and renewal are told to wait, and
+  // the renewal ticket is kept
+  first.close("h");
+  for (let i = 0; i < 5; i++) {
+    const away = await join(first, "a" + i, "10.0.0.3", room.id, 1000);
+    assertEqual(body(away[0]), AWAY, "held, and no miss: " + i);
+  }
+  const request = { room: room.id, renew: joined.renew };
+  const early = await renew(first, "r1", "10.0.0.2", request, TTL_MS / 2);
+  assertEqual(body(early[0]), AWAY, "renewal waits");
+
+  // Restart: only the store is left
+  const second = makeLobby(options);
+  const now = TTL_MS / 2;
+  assertEqual(
+    body((await join(second, "j2", "10.0.0.4", room.id, now))[0]),
+    AWAY,
+    "still held",
+  );
+  for (const [sid, wrong] of [["x1", WRONG_TICKET], ["x2", undefined]]) {
+    const no = await restore(second, sid, "10.0.0.5", room.id, wrong, now);
+    assertEqual(body(no[0]), ROOM_LOST, "refused: " + wrong);
+    assertEqual(second.isLongLived(sid), false, "no room");
+  }
+  const unknown = await restore(second, "x3", "10.0.0.5", "AAAAAAAA", ticket);
+  assertEqual(body(unknown[0]), ROOM_LOST, "the same for an unknown code");
+  const guessing = await restore(
+    second,
+    "x4",
+    "10.0.0.5",
+    room.id,
+    WRONG_TICKET,
+    now,
+  );
+  assert(body(guessing[0]).startsWith("Too many attempts"), "guesses count");
+
+  const back = await restore(second, "h2", "10.0.0.5", room.id, ticket, now, {
+    players: 3,
+    maxPlayers: 4,
+    map: "e1m3",
+    revision: 9,
+  });
+  assertEqual(back[0].type, LOBBY_ROOMS, "the owner isn't held up by guesses");
+  const restored = body(back[0]);
+  assertEqual(restored.id, room.id, "the same code");
+  assertEqual(restored.ticket, ticket, "the same ticket");
+  assertEqual(restored.players, 3, "the players");
+  assertEqual(restored.map, "e1m3", "the map");
+  assertEqual(restored.revision, 9, "the build");
+  assertEqual(body(back[1])[0].username, "u", "relay credentials");
+  const again = await renew(second, "r2", "10.0.0.2", request, now);
+  assertEqual(again[0].type, LOBBY_ROOMS, "the guest's ticket still renews");
+});
+
+Deno.test("taking a room back replaces the socket the lobby hasn't missed, past the host limits", async () => {
+  const lobby = makeLobby({
+    limits: { hostsPerIpPerWindow: 2, maxHostsPerIp: 2, maxRooms: 2 },
+  });
+  const ask = { resume: true };
+  const { room } = await host(lobby, "h1", "10.0.0.1", ask);
+  await host(lobby, "h2", "10.0.0.1", ask);
+  // Both caps and the creation budget are spent
+  const back = await restore(lobby, "h3", "10.0.0.1", room.id, room.ticket);
+  assertEqual(body(back[0]).id, room.id, "taken back");
+  assertEqual(lobby.sessions.has("h1"), false, "the old socket goes");
+  assert(lobby.prune(0).includes("h1"), "and is closed");
+  const answer = await signal(lobby, "h3", "p" + "A".repeat(12), "answer", {});
+  assertEqual(answer.length, 0, "the new socket is the host");
+
+  // Its own budget, and BLOCKED_HOSTS, still apply
+  for (let i = 0; i < RTC_LOBBY_LIMITS.restoresPerIpPerWindow - 1; i++) {
+    const more = await restore(
+      lobby,
+      "m" + i,
+      "10.0.0.1",
+      room.id,
+      room.ticket,
+    );
+    assertEqual(more[0].type, LOBBY_ROOMS, "restore " + i);
+  }
+  const over = await restore(lobby, "o", "10.0.0.1", room.id, room.ticket);
+  assert(body(over[0]).startsWith("Too many rooms"), "restores are limited");
+  lobby.blockedHosts.add("10.0.0.9");
+  const blocked = await restore(lobby, "b", "10.0.0.9", room.id, room.ticket);
+  assert(body(blocked[0]).startsWith("Can't restore the room"), "blocked");
+});
+
+Deno.test("a code is held for an hour after its host goes silent, and not at all once the host ends the room", async () => {
+  // Every code drawn starts over, so only the hold keeps one from reuse
+  let draws = 0;
+  const lobby = makeLobby({
+    randomBytes: (n) => new Uint8Array(n).fill(draws++ < 2 ? 0 : draws),
+  });
+  const { room } = await host(lobby, "h1", "10.0.0.1", { resume: true });
+  const beatAt = 11 * 60 * 1000;
+  lobby.sessions.get("h1").room.lastHeartbeat = beatAt;
+  await beat(lobby, "h1", beatAt); // rewrites the hold
+  lobby.close("h1");
+  const held = beatAt + RTC_LOBBY_LIMITS.lostRoomMs - 1;
+  draws = 0;
+  const { room: other } = await host(lobby, "h2", "10.0.0.2", {}, held);
+  assert(other.id !== room.id, "a held code isn't given out");
+  assertEqual(
+    body((await join(lobby, "j", "10.0.0.3", room.id, held))[0]),
+    AWAY,
+    "held from the last heartbeat",
+  );
+  const late = held + 1;
+  const gone = await restore(
+    lobby,
+    "h3",
+    "10.0.0.1",
+    room.id,
+    room.ticket,
+    late,
+  );
+  assertEqual(body(gone[0]), ROOM_LOST, "forgotten");
+
+  const { room: ended } = await host(lobby, "h4", "10.0.0.4", {
+    resume: true,
+  });
+  await lobby.handle("h4", LOBBY_HEARTBEAT, json({ ended: true }), 0);
+  lobby.close("h4");
+  assert(
+    body((await join(lobby, "j4", "10.0.0.5", ended.id))[0])
+      .startsWith("Room not found"),
+    "an ended room",
+  );
+});
+
 Deno.test("Lobby_ParseRtcJoin reads a bare code or the JSON form", () => {
   const parse = (text) => Lobby_ParseRtcJoin(encoder.encode(text));
   const bare = parse(" abcdefgh \n");

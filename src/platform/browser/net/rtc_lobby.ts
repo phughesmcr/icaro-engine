@@ -19,7 +19,9 @@
 //   - hosting: rtcLobbyHostRoom waits for the listen server the caller has
 //     started, then registers it with LOBBY_HOST and keeps that socket open
 //     for joiners' signals and the heartbeat. The room ends (its socket
-//     closes) when hostShutdownServer calls rtcLobbyServerShutdown.
+//     closes) when hostShutdownServer calls rtcLobbyServerShutdown. A socket
+//     that drops by itself is opened again, after growing random waits, and
+//     the ticket from LOBBY_HOST takes the room back under the same code.
 //
 // Lobby frames are [type:1][length:2 LE][data], one per WebSocket message,
 // as in src/platform/browser/net/websocket.ts.
@@ -65,6 +67,8 @@ interface RTCLobbyRoom {
   iceTtl?: number;
   /** to a joiner: the ticket that renews them (apps/lobby/lobby_rtc.ts) */
   renew?: string;
+  /** to a host: the ticket that takes a lost room back */
+  ticket?: unknown;
 }
 
 /** One lobby WebSocket: a host's room, or a joiner's connect */
@@ -93,6 +97,21 @@ interface RTCLobbyHostRequest {
   revision: number;
   options?: unknown;
   turnstile?: string;
+  /** ask for a host ticket */
+  resume: true;
+  /** taking a lost room back: its code, ticket and player count */
+  room?: string;
+  ticket?: string;
+  players?: number;
+}
+
+/** What taking a hosted room back needs */
+interface RTCLobbyHosted {
+  url: string;
+  /** the first LOBBY_HOST's payload */
+  request: RTCLobbyHostRequest;
+  /** hostToken at the time: a stop or a new host moves it on */
+  token: number;
 }
 
 /** A Turnstile token source: turnstileGetToken, or a test's */
@@ -114,6 +133,14 @@ export const RTCLOBBY_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 // (webrtc.ts). tests/platform/browser/net/rtc_lobby_test.ts checks it against the lobby.
 export const RTCLOBBY_ROOM_GONE = "Room not found";
 
+// How the LOBBY_ERROR for a room that can't be taken back begins
+// (apps/lobby/lobby_rtc.ts ROOM_LOST): the host stops asking
+export const RTCLOBBY_ROOM_LOST = "Can't restore the room";
+
+// A lobby that refuses, or a widget that fails, this many times after showing
+// the widget over the game is given up on
+const RTCLOBBY_MAX_REFUSED_CHECKS = 3;
+
 // STUN only, until the lobby sends its list
 const RTCLOBBY_DEFAULT_ICE_SERVERS: RTCIceServer[] = [{
   urls: ["stun:stun.cloudflare.com:3478"],
@@ -123,6 +150,11 @@ let RTCLOBBY_REQUEST_TIMEOUT_MS = 10000; // socket open, then the lobby's reply
 let RTCLOBBY_SPAWN_TIMEOUT_MS = 60000; // the host's map loading, map fetch included
 let RTCLOBBY_POLL_MS = 1000; // host: spawn, then player count
 let RTCLOBBY_HEARTBEAT_MS = 30000; // the lobby drops a host silent for 90 s
+// A host that lost the lobby waits before each try, doubling from the first to
+// the last and somewhere in the upper half of that, so rooms dropped together
+// (a lobby deploy) don't all come back at once
+let RTCLOBBY_RETRY_MS = 2000;
+let RTCLOBBY_RETRY_MAX_MS = 60000;
 // A joiner's Turnstile widget: the connect gives up after 25 s
 // (webrtc.ts RTC_CONNECT_TIMEOUT_MS), so the widget goes before then
 let RTCLOBBY_JOIN_VERIFY_MS = 20000;
@@ -136,6 +168,10 @@ let rtcLobbyRevision = 0; // ICARO_REVISION, which net/ passes down
 let hostSession: RTCLobbySession | null = null; // the hosted room's lobby session
 let hostToken = 0; // bumped to cancel a HostRoom in progress
 let hostTimer: ReturnType<typeof setInterval> | null = null;
+// The wait before the next try for a lost room
+let hostRetry:
+  | { timer: ReturnType<typeof setTimeout>; done: () => void }
+  | null = null;
 let joinSession: RTCLobbySession | null = null; // a join in progress
 let joinToken = 0; // bumped by each join, so a superseded one gives way
 let hostArmed = false; // the hosted room's map has spawned
@@ -187,12 +223,13 @@ export function rtcLobbySetTurnstileTokenSource(
 
 /** Test hook: shorter timers. */
 export function rtcLobbySetTimeouts(
-  { requestMs, spawnMs, pollMs, heartbeatMs, joinVerifyMs }: {
+  { requestMs, spawnMs, pollMs, heartbeatMs, joinVerifyMs, retryMs }: {
     requestMs?: number;
     spawnMs?: number;
     pollMs?: number;
     heartbeatMs?: number;
     joinVerifyMs?: number;
+    retryMs?: number;
   } = {},
 ): void {
   if (requestMs !== undefined) RTCLOBBY_REQUEST_TIMEOUT_MS = requestMs;
@@ -200,6 +237,10 @@ export function rtcLobbySetTimeouts(
   if (spawnMs !== undefined) RTCLOBBY_SPAWN_TIMEOUT_MS = spawnMs;
   if (pollMs !== undefined) RTCLOBBY_POLL_MS = pollMs;
   if (heartbeatMs !== undefined) RTCLOBBY_HEARTBEAT_MS = heartbeatMs;
+  if (retryMs !== undefined) {
+    RTCLOBBY_RETRY_MS = retryMs;
+    RTCLOBBY_RETRY_MAX_MS = retryMs * 4;
+  }
 }
 
 function _rtcLobbyFrame(type: number, value: unknown): Uint8Array {
@@ -658,6 +699,7 @@ export async function rtcLobbyHostRoom(
     public: config.public === true,
     base: sysPageBase(),
     revision: rtcLobbyRevision,
+    resume: true,
   };
   if (config.options !== undefined) request.options = config.options;
 
@@ -684,20 +726,13 @@ export async function rtcLobbyHostRoom(
   }
   if (token !== hostToken || (hostArmed as boolean) === false) {
     // The server stopped while the lobby answered
-    _rtcLobbyClose(session);
+    _rtcLobbyEndRoom(session);
     throw _rtcLobbyCancelled();
   }
 
   // A request resolves only once the lobby has sent the room
-  session.code = session.room!.id;
-  session.onLost = () => {
-    conPrintf(
-      "Lost the lobby: new players can't join room %s\n",
-      session.code,
-    );
-    if (hostSession === session) _rtcLobbyEndHost();
-  };
-  hostSession = session;
+  const room = session.room!;
+  _rtcLobbyAdoptHost(session, { url, request, token });
 
   // Keep the room running while this tab is hidden, hold a wake lock and
   // warn the host (host_hidden.ts), until rtcLobbyServerShutdown
@@ -708,16 +743,148 @@ export async function rtcLobbyHostRoom(
   let sentPlayers = 1;
   let sentAt = Date.now();
   hostTimer = setInterval(() => {
-    if (hostSession !== session) return;
+    // None, or a lost one while the room is being taken back
+    const current = hostSession;
+    if (current === null || current.closed === true) return;
     const players = _rtcLobbyPlayerCount();
     const now = Date.now();
     if (players === sentPlayers && now - sentAt < RTCLOBBY_HEARTBEAT_MS) return;
     sentPlayers = players;
     sentAt = now;
-    _rtcLobbySend(session, LOBBY_HEARTBEAT, { players });
+    _rtcLobbySend(current, LOBBY_HEARTBEAT, { players });
   }, RTCLOBBY_POLL_MS);
 
-  return session.room!;
+  return room;
+}
+
+/**
+ * Make `session` the hosted room's, and take the room back if its socket drops
+ * by itself. The ticket stays here, out of the room record callers get. A lost
+ * session stays hostSession: joiners' connections keep its ICE servers.
+ */
+function _rtcLobbyAdoptHost(
+  session: RTCLobbySession,
+  hosted: RTCLobbyHosted,
+): void {
+  const code = session.room!.id;
+  const ticket = session.room!.ticket;
+  delete session.room!.ticket;
+  session.code = code;
+  session.onLost = () => {
+    if (hostSession !== session) return;
+    // An older lobby gives no ticket
+    if (typeof ticket !== "string") {
+      conPrintf("Lost the lobby: new players can't join room %s\n", code);
+      _rtcLobbyEndHost();
+      return;
+    }
+    conPrintf(
+      "Lost the lobby: no one can join room %s until it's back\n",
+      code,
+    );
+    void _rtcLobbyRestoreHost(code, ticket, hosted);
+  };
+  hostSession = session;
+  if (session.closed === true) session.onLost(); // dropped already
+}
+
+function _rtcLobbyRetryWait(ms: number): Promise<void> {
+  return new Promise<void>((done) => {
+    hostRetry = { timer: setTimeout(done, ms), done };
+  });
+}
+
+/**
+ * Ask for the lost room `code` again until the lobby gives it back or says it
+ * can't, or hosting ends (hostToken moves on).
+ */
+async function _rtcLobbyRestoreHost(
+  code: string,
+  ticket: string,
+  hosted: RTCLobbyHosted,
+): Promise<void> {
+  const current = () => hosted.token === hostToken;
+  const giveUp = (reason: string) => {
+    conPrintf("Couldn't get room %s back: %s\n", code, reason);
+    conPrintf("The game goes on, but the room's link no longer works\n");
+    if (hostTimer !== null) clearInterval(hostTimer);
+    hostTimer = null;
+  };
+  let refusedChecks = 0;
+
+  for (
+    let wait = RTCLOBBY_RETRY_MS;;
+    wait = Math.min(wait * 2, RTCLOBBY_RETRY_MAX_MS)
+  ) {
+    await _rtcLobbyRetryWait(wait * (0.5 + Math.random() / 2));
+    if (current() === false) return;
+
+    const server = netPort.getServer();
+    const request: RTCLobbyHostRequest = {
+      ...hosted.request,
+      map: server !== null ? server.name : hosted.request.map,
+      maxPlayers: server !== null ?
+        server.maxClients :
+        hosted.request.maxPlayers,
+      room: code,
+      ticket,
+      players: _rtcLobbyPlayerCount(),
+    };
+    let shown = 0; // 1 once the widget has shown
+    let session: RTCLobbySession;
+    try {
+      session = await _rtcLobbyRequestVerified({
+        url: hosted.url,
+        role: "host",
+        type: LOBBY_HOST,
+        request,
+        withToken: (verified) => ({ ...request, turnstile: verified }),
+        current,
+        cancelled: _rtcLobbyCancelled,
+        setVerifying: (on) => {
+          hostVerifying = on;
+          if (on === true) shown = 1;
+        },
+        waitMs: null,
+      });
+    } catch (error) {
+      if (current() === false) return;
+      const reason = (error as Error).message;
+      refusedChecks += shown;
+      if (
+        reason.startsWith(RTCLOBBY_ROOM_LOST) ||
+        reason === "Verification cancelled" || // the host's Cancel
+        refusedChecks >= RTCLOBBY_MAX_REFUSED_CHECKS
+      ) {
+        giveUp(reason);
+        return;
+      }
+      conDPrintf("Lobby: " + reason + "\n");
+      continue;
+    }
+
+    if (current() === false) {
+      _rtcLobbyEndRoom(session);
+      return;
+    }
+    // A lobby that knows no tickets made a new room
+    if (session.room!.id !== code) {
+      _rtcLobbyEndRoom(session);
+      giveUp("this lobby can't restore rooms");
+      return;
+    }
+    conPrintf("Room %s is back: its link works again\n", code);
+    _rtcLobbyAdoptHost(session, hosted);
+    return;
+  }
+}
+
+// Close a hosted room's socket on purpose: the lobby forgets the room, so its
+// link says at once that the game has ended
+function _rtcLobbyEndRoom(session: RTCLobbySession | null): void {
+  if (session === null) return;
+  _rtcLobbySend(session, LOBBY_HEARTBEAT, { ended: true });
+  _rtcLobbyClose(session);
 }
 
 /**
@@ -822,7 +989,12 @@ function _rtcLobbyEndHost() {
     clearInterval(hostTimer);
     hostTimer = null;
   }
-  _rtcLobbyClose(hostSession);
+  if (hostRetry !== null) {
+    clearTimeout(hostRetry.timer);
+    hostRetry.done(); // the retry sees the token moved and ends
+    hostRetry = null;
+  }
+  _rtcLobbyEndRoom(hostSession);
   hostSession = null;
 }
 
