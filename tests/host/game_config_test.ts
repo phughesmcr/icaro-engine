@@ -29,6 +29,7 @@ const { quakeGame } = await import("../../src/games/quake/game.ts");
 const {
   hostAddPageListeners,
   hostQueueStartupConfigs,
+  hostShutdown,
   hostWriteConfiguration,
 } = await import("../../src/host/startup.ts");
 const { hostState } = await import("../../src/host/host_state.ts");
@@ -312,7 +313,7 @@ Deno.test("a directory over a mission pack with no default.cfg of its own keeps 
   startup({}, () => assertJson(moveBinds(), WEB, "the pack's, then web"));
 });
 
-Deno.test("hiding or leaving the page saves the config, but not before the startup configs have run", () => {
+Deno.test("hiding or leaving the page, or quitting, saves the config, but not before the startup configs have run", () => {
   const stored = 'bind "w" "impulse 7"\n';
   const win = new EventTarget();
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
@@ -333,6 +334,8 @@ Deno.test("hiding or leaving the page saves the config, but not before the start
       hostQueueStartupConfigs();
       hide();
       leave();
+      hostShutdown(); // quit
+      hostState.hostInitialized = true;
       assertJson(saved(), stored, "left alone");
       run("");
 
