@@ -14,14 +14,20 @@ import {
 import { ENTALPHA_DEFAULT, entAlphaEncode } from "../sim/limits.ts";
 import {
   DEFAULT_VIEWHEIGHT,
+  SU_AMMO2,
   SU_ARMOR,
+  SU_ARMOR2,
+  SU_CELLS2,
   SU_EXTEND1,
   SU_EXTEND2,
   SU_IDEALPITCH,
   SU_INWATER,
   SU_ITEMS,
+  SU_NAILS2,
   SU_ONGROUND,
   SU_PUNCH1,
+  SU_ROCKETS2,
+  SU_SHELLS2,
   SU_VELOCITY1,
   SU_VIEWHEIGHT,
   SU_WEAPON,
@@ -59,6 +65,14 @@ export function svUpdateEntAlpha(ent: Edict): void {
       ent._fieldAccessor.getFloat(prExtfields.alpha),
     );
   }
+}
+
+// An ammo or armour count as the wire holds it: the low byte, and the high
+// byte under an SU_*2 bit. Not in C, whose byte wraps (300 shells show as 44);
+// a count past what two bytes hold stops there.
+function statWire(v: number): number {
+  v = v | 0;
+  return v < 0 ? 0 : v > 0xFFFF ? 0xFFFF : v;
 }
 
 /**
@@ -174,6 +188,13 @@ export function svWriteClientdataToMessage(
   if ((bits & SU_WEAPON) && ent.alpha !== ENTALPHA_DEFAULT) {
     bits |= SU_WEAPONALPHA; //for now, weaponalpha = client entity alpha
   }
+  // QuakeSpasm's SU_*2 bits, which Icaro sends for its other stats too
+  if (statWire(ent.v.armorvalue) > 0xFF) bits |= SU_ARMOR2;
+  if (statWire(ent.v.currentammo) > 0xFF) bits |= SU_AMMO2;
+  if (statWire(ent.v.ammo_shells) > 0xFF) bits |= SU_SHELLS2;
+  if (statWire(ent.v.ammo_nails) > 0xFF) bits |= SU_NAILS2;
+  if (statWire(ent.v.ammo_rockets) > 0xFF) bits |= SU_ROCKETS2;
+  if (statWire(ent.v.ammo_cells) > 0xFF) bits |= SU_CELLS2;
   if (bits >= 65536) {
     bits |= SU_EXTEND1;
   }
@@ -219,7 +240,7 @@ export function svWriteClientdataToMessage(
     msgWriteByte(msg, ent.v.weaponframe);
   }
   if (bits & SU_ARMOR) {
-    msgWriteByte(msg, ent.v.armorvalue);
+    msgWriteByte(msg, statWire(ent.v.armorvalue));
   }
   // C writes a byte; PROTOCOL_ICARO a short (MAX_MODELS 4096). Ironwail
   // sends the high byte with SU_WEAPON2 instead.
@@ -228,25 +249,29 @@ export function svWriteClientdataToMessage(
   }
 
   msgWriteShort(msg, ent.v.health);
-  msgWriteByte(msg, ent.v.currentammo);
-  msgWriteByte(msg, ent.v.ammo_shells);
-  msgWriteByte(msg, ent.v.ammo_nails);
-  msgWriteByte(msg, ent.v.ammo_rockets);
-  msgWriteByte(msg, ent.v.ammo_cells);
+  msgWriteByte(msg, statWire(ent.v.currentammo));
+  msgWriteByte(msg, statWire(ent.v.ammo_shells));
+  msgWriteByte(msg, statWire(ent.v.ammo_nails));
+  msgWriteByte(msg, statWire(ent.v.ammo_rockets));
+  msgWriteByte(msg, statWire(ent.v.ammo_cells));
 
   if (comArgsState.missionPack === false) {
     msgWriteByte(msg, ent.v.weapon);
   } else {
-    // Mission pack: send weapon as bit index
-    for (let i = 0; i < 32; i++) {
-      if ((ent.v.weapon | 0) & (1 << i)) {
-        msgWriteByte(msg, i);
-        break;
-      }
-    }
+    // Mission pack: send weapon as bit index. Not in C, whose loop writes
+    // nothing for no weapon and leaves the message a byte short: 255 here,
+    // which no bit has (the client shows no weapon).
+    const weapon = ent.v.weapon | 0;
+    msgWriteByte(msg, weapon === 0 ? 255 : 31 - Math.clz32(weapon & -weapon));
   }
 
   //johnfitz -- PROTOCOL_FITZQUAKE
+  if (bits & SU_ARMOR2) msgWriteByte(msg, statWire(ent.v.armorvalue) >> 8);
+  if (bits & SU_AMMO2) msgWriteByte(msg, statWire(ent.v.currentammo) >> 8);
+  if (bits & SU_SHELLS2) msgWriteByte(msg, statWire(ent.v.ammo_shells) >> 8);
+  if (bits & SU_NAILS2) msgWriteByte(msg, statWire(ent.v.ammo_nails) >> 8);
+  if (bits & SU_ROCKETS2) msgWriteByte(msg, statWire(ent.v.ammo_rockets) >> 8);
+  if (bits & SU_CELLS2) msgWriteByte(msg, statWire(ent.v.ammo_cells) >> 8);
   if (bits & SU_WEAPONFRAME2) {
     msgWriteByte(msg, (ent.v.weaponframe | 0) >> 8);
   }

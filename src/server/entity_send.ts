@@ -8,7 +8,7 @@ import { conPrintf } from "../console/print.ts";
 import {
   msgWriteAngle16,
   msgWriteByte,
-  msgWriteCoord,
+  msgWriteFloat,
   msgWriteShort,
 } from "../net/msg_write.ts";
 import {
@@ -629,7 +629,7 @@ export function svWritePlayersToClient(
       ent.v.origin :
       svPlayerTickOrigin(cl);
     for (let i = 0; i < 3; i++) {
-      msgWriteCoord(msg, origin[i]);
+      msgWriteFloat(msg, origin[i]); // QW: a 1/8 coord; rounding shows as prediction error
     }
 
     msgWriteShort(msg, ent.v.frame); // QW: a byte (Ironwail's U_FRAME2)

@@ -6,7 +6,7 @@ import {
   msgBeginReading,
   msgReadAngle16,
   msgReadByte,
-  msgReadCoord,
+  msgReadFloat,
   msgReadShort,
 } from "../../src/net/msg_read.ts";
 import { MAX_ENT_LEAFS, prEdictToProg } from "../../src/vm/progs.ts";
@@ -25,6 +25,8 @@ import {
   PF_DEAD,
   PF_EXTEND,
   PF_MSEC,
+  PF_VELOCITY1,
+  PF_VELOCITY3,
   svc_playerinfo,
 } from "../../src/games/shared/protocol.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
@@ -51,7 +53,7 @@ function readPlayerinfo(msg) {
     const info = { svc: msgReadByte(), slot: msgReadByte() };
     info.flags = msgReadShort() & 0xFFFF;
     if ((info.flags & PF_EXTEND) !== 0) info.flags |= msgReadByte() << 16;
-    info.origin = [msgReadCoord(), msgReadCoord(), msgReadCoord()];
+    info.origin = [msgReadFloat(), msgReadFloat(), msgReadFloat()];
     info.frame = msgReadShort();
     info.msec = (info.flags & PF_MSEC) !== 0 ? msgReadByte() : null;
     if ((info.flags & PF_COMMAND) !== 0) {
@@ -65,6 +67,12 @@ function readPlayerinfo(msg) {
       if ((bits & CM_SIDE) !== 0) info.cmd.sidemove = msgReadShort();
       if ((bits & CM_UP) !== 0) info.cmd.upmove = msgReadShort();
       if ((bits & CM_BUTTONS) !== 0) info.cmd.buttons = msgReadByte();
+    }
+    info.velocity = [0, 0, 0];
+    for (let i = 0; i < 3; i++) {
+      if ((info.flags & (PF_VELOCITY1 << i)) !== 0) {
+        info.velocity[i] = msgReadShort();
+      }
     }
     assertEqual(msgState.msgBadRead, false, "the message ends cleanly");
     return info;
@@ -151,6 +159,68 @@ Deno.test("SV_WritePlayersToClient keeps sending the body of a client that left 
         assertEqual(write().cursize, 0, label + "a slot without a model");
         body.v.modelindex = 1;
       }
+    })
+  );
+});
+
+Deno.test("SV_WritePlayersToClient sends a player's origin as floats, not rounded to an eighth", () => {
+  withSavedServer(() =>
+    withStrings(() => {
+      const edicts = prAllocEdicts(5, 105);
+      sv.modelPrecache = ["", "progs/player.mdl"];
+      sv.time = 1;
+      svs.maxclients = 2;
+      svs.clients = [
+        { active: false, spawned: false, edict: edicts[1], localtime: 0 },
+        {
+          active: true,
+          spawned: true,
+          edict: edicts[2],
+          localtime: 0,
+          moveAge: 0,
+          lastcmd: {
+            forwardmove: 0,
+            sidemove: 0,
+            upmove: 0,
+            angles: [0, 0, 0],
+          },
+        },
+      ];
+      const body = edicts[2];
+      body.v.modelindex = 1;
+      body.v.model = 0;
+      body.v.health = 100;
+      // not on a multiple of 1/8, nor a whole velocity
+      body.v.origin[0] = 100.0625;
+      body.v.origin[1] = -50.3;
+      body.v.origin[2] = 24.01;
+      body.v.velocity[0] = 319.6;
+      body.v.velocity[2] = -12.25;
+      body.numLeafs = 1;
+      body.leafnums[0] = 0;
+      const msg = makeMsg(1024);
+      svWritePlayersToClient(
+        svs.clients[0],
+        edicts[3],
+        new Uint8Array([1]),
+        msg,
+      );
+      const info = readPlayerinfo(msg);
+      assertEqual(
+        info.origin.join(),
+        [100.0625, -50.3, 24.01].map(Math.fround).join(),
+        "the origin, to the float",
+      );
+      assertEqual(
+        info.velocity.join(),
+        "319,0,-12",
+        "the velocity, in whole units",
+      );
+      assert(
+        (info.flags & (PF_VELOCITY1 | PF_VELOCITY3)) ===
+          (PF_VELOCITY1 | PF_VELOCITY3),
+        "only the axes that move are sent",
+      );
     })
   );
 });

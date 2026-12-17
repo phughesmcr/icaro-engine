@@ -83,8 +83,10 @@ const {
   PE_SCALE,
   momentToWire,
   SU_ARMOR,
+  SU_ARMOR2,
   SU_EXTEND1,
   SU_EXTEND2,
+  SU_SHELLS2,
   SU_WEAPONALPHA,
   SU_WEAPONFRAME2,
   SU_ONGROUND,
@@ -549,7 +551,7 @@ function snapshot(time, players, entities, before = () => {}) {
         (ext !== 0 ? PF_EXTEND : 0),
     );
     if (ext !== 0) w.byte(ext >> 16);
-    for (const c of p.origin) w.coord(c);
+    for (const c of p.origin) w.float(c);
     w.short(p.frame);
     w.byte(CM_ANGLE1 | CM_ANGLE2);
     w.short(Math.round(p.cmdangles[0] * 65536 / 360));
@@ -829,6 +831,51 @@ Deno.test("svc_clientdata is FitzQuake's layout of what was parsed", () => {
   );
   assertEqual(d.activeweapon, 8, "active weapon");
   assertEqual(d.onground, true, "on ground");
+});
+
+Deno.test("svc_clientdata with 300 shells records as what 999 holds: its high byte, and 65535 at most", () => {
+  const demo = withRecording(() => {
+    const send = (time, ...build) => {
+      const w = writer();
+      w.byte(protocol.svc_time);
+      w.float(time);
+      w.byte(protocol.svc_serversequence);
+      w.long(++sequence);
+      for (const b of build) b(w);
+      w.byte(protocol.svc_packetentities);
+      w.short(0);
+      parse(w.b);
+    };
+    const bits = SU_ARMOR | SU_EXTEND1 | SU_ARMOR2 | SU_SHELLS2;
+    const clientdata = (w) => {
+      w.byte(protocol.svc_clientdata);
+      w.short(bits & 0xffff);
+      w.byte(bits >> 16);
+      w.long(0);
+      w.byte(250); // armor
+      w.short(100); // health
+      w.byte(0); // ammo
+      w.byte(44); // shells, low byte of 300
+      w.byte(0);
+      w.byte(0);
+      w.byte(0);
+      w.byte(0); // active weapon
+      w.byte(0); // armor, high byte
+      w.byte(1); // shells, high byte
+    };
+    send(3, clientdata);
+    // a stat the progs set past 16 bits, as svc_updatestat can
+    send(4, clientdata, (w) => {
+      w.byte(protocol.svc_updatestat);
+      w.byte(6); // STAT_SHELLS
+      w.long(70000);
+    });
+  });
+  const all = readDemo(demo.data).filter((m) => m.clientdata);
+  const d = all[all.length - 1].clientdata;
+  assertEqual(all[0].clientdata.shells, 300, "300 shells");
+  assertEqual(all[0].clientdata.armor, 250, "250 armor");
+  assertEqual(d.shells, 65535, "70000 shells stop at what 999 holds");
 });
 
 Deno.test("svc_clientdata with a weapon frame past 255 and a weapon alpha reads in step", () => {
