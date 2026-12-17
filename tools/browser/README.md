@@ -152,6 +152,9 @@ pictures of it.
 | `high-end` | 1440×900               | 2 (`PERF_DPR`), `?dpr=native` | as is             |
 | `low-end`  | 915×412, mobile, touch | 1, `?dpr=1`                   | 4× throttle (CDP) |
 
+`vid_viewlimit` still applies: high-end draws the 3D view at about 2430×1520 on
+its 2880×1800 canvas, and at all of it on builds from before that cvar.
+
 | Path     | What it does                                                                                                                                                                                                                                                                                                                           |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `spin`   | At the map's spawn point (`god`, `notarget`) the camera turns one yaw revolution every 480 frames (`PERF_FRAMES`). A static view: no combat, no dynamic lights, no particles.                                                                                                                                                          |
