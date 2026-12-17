@@ -64,7 +64,10 @@ and with hard pixels under `r_scale`. CSQC's render targets keep their own size.
 A browser can drop a page's graphics context at any time, and Three.js can't
 restore one. Icaro throws the renderer away and makes a new one; client QuakeC
 is asked to draw its pictures again (`CSQC_RendererRestarted`), and a VR session
-ends. The device is lost for good if that fails, or if three in a row are each
+ends. Most textures are uploaded again from the page's copies. The light maps'
+style planes have none: `lightmap.ts` releases them once the card has them, and
+they are filled again from the map's light data after a loss, or while
+`r_stains` is on. The device is lost for good if that fails, or if three in a row are each
 lost within 5 seconds of being made. In the first 10 seconds that reloads the
 page once by itself, because Safari on an iPhone can lose its graphics process
 while a page loads.

@@ -9,6 +9,10 @@
 // Style planes and lightmap arrays: Ironwail Quake/r_brush.c
 // GL_FillSurfaceLightmap.
 //
+// The style planes' bytes are released once the card has them: only stains
+// write them after the load. A lost device or context, and stains turned on,
+// have the front-end fill them again from the map's light data.
+//
 // Split out of world_surfaces.ts. SceneResources.loadWorld (world_load.ts)
 // builds the pages' textures over the WorldDesc's planes (rBuildLightmapPlanes)
 // and clearWorld disposes them (rDisposeLightmapAtlas).
@@ -37,6 +41,7 @@ import {
   BLOCK_HEIGHT,
   BLOCK_WIDTH,
   LM_DLIGHT,
+  type StylePlaneSource,
   type WorldDesc,
 } from "../platform/ports/scene_port.ts";
 import { rSceneSizeLightmaps, threeTables } from "./scene_tables.ts";
@@ -63,6 +68,14 @@ let _pages = 0;
 let _monoLight = true;
 let _stylePlanes = 0;
 const _planeData: (Uint8Array | null)[] = [null, null, null, null];
+
+// the style planes (0 to 2): their front-end side, whether their bytes are
+// released, and whether to release them after the next uploads
+let _styleSource: StylePlaneSource | null = null;
+let _stylesReleased = false;
+let _stylesToRelease = false;
+// by page, once released: 1 where the card has the style block textures
+const _blocksOnCard: number[] = [];
 
 /** The loaded world's lightmap pages (WorldDesc numPages). */
 export function rLightmapPages(): number {
@@ -227,6 +240,7 @@ export function rUploadLightmapRect(
  * bump each texture's version so the whole image is sent as a fresh texture.
  */
 export function rLightmapsContextRestored(): void {
+  rRestoreStylePlanes();
   lightmapChangesMarkAll(threeTables.lightmaps, _pages);
   for (let i = 0; i < _pages; i++) {
     for (const textures of _planeTextures) {
@@ -260,6 +274,14 @@ export function rBlendLightmaps(): void {
   // lightmap uniforms and uploads the planes the front-end marked: the
   // dynamic lights', and the style planes of a stain.
 
+  // stains: the front-end has filled the planes again, or is about to write
+  if (
+    _stylesReleased &&
+    (_styleSource!.resident() || _styleSource!.wanted())
+  ) {
+    rRestoreStylePlanes();
+  }
+
   const changes = threeTables.lightmaps;
   for (let i = 0; i < _pages; i++) {
     // Check if this lightmap was modified (by world or brush entity surfaces)
@@ -280,6 +302,93 @@ export function rBlendLightmaps(): void {
     // Lightmap polys are blended via material in Three.js path
     // No need for explicit GL blend state
   }
+
+  const r = vidState.renderer;
+  if (
+    _stylesToRelease && r !== null && r.initTexture !== undefined &&
+    !_styleSource!.wanted()
+  ) {
+    rReleaseStylePlanes(r);
+  }
+}
+
+/**
+ * Drops the style planes' bytes, here and in the front-end, once the card has
+ * the arrays and the block textures something samples (initTexture uploads
+ * the ones it is still to).
+ */
+function rReleaseStylePlanes(r: RendererLike): void {
+  for (let p = 0; p < _stylePlanes; p++) {
+    // forEach skips the arrays no batch made
+    _lightmapArrays[p].forEach((array) => {
+      r.initTexture!(array!);
+      rSetImageData(array!, null);
+    });
+    for (let i = 0; i < _pages; i++) {
+      const tex = _planeTextures[p][i];
+      if (lightmapGpuUsed[i] === 1) r.initTexture!(tex);
+      rSetImageData(tex, null);
+    }
+    _planeData[p] = null;
+  }
+  for (let i = 0; i < _pages; i++) {
+    _blocksOnCard[i] = lightmapGpuUsed[i] === 1 ? 1 : 0;
+  }
+  _styleSource!.release();
+  _stylesReleased = true;
+  _stylesToRelease = false;
+}
+
+/** Fills the released style planes again, under the same textures. */
+function rRestoreStylePlanes(): void {
+  if (!_stylesReleased) return;
+  const planes = _styleSource!.fill();
+  for (let p = 0; p < _stylePlanes; p++) {
+    const data = _planeData[p] = planes[p];
+    for (let i = 0; i < _pages; i++) {
+      rSetImageData(
+        _planeTextures[p][i],
+        data.subarray(i * BLOCK_BYTES, (i + 1) * BLOCK_BYTES),
+      );
+    }
+    _lightmapArrays[p].forEach((array, n) => {
+      const first = n * WORLD_ARRAY_MAX_LAYERS * BLOCK_BYTES;
+      const length = array!.image.depth! * BLOCK_BYTES;
+      rSetImageData(array!, data.subarray(first, first + length));
+    });
+  }
+  _stylesReleased = false;
+  _stylesToRelease = true;
+}
+
+/** Changes a texture's bytes without uploading them. */
+function rSetImageData(tex: THREE.Texture, data: Uint8Array | null): void {
+  (tex.image as { data: Uint8Array | null }).data = data;
+}
+
+/**
+ * Something is about to sample block n's own textures. With the style planes
+ * released and the block not on the card, its surfaces are written again and
+ * uploaded now, as they would be at the draw. A brush entity's first draw
+ * does this once a page.
+ */
+export function rNeedLightmapBlock(n: number): void {
+  const r = vidState.renderer;
+  if (!_stylesReleased || _blocksOnCard[n] === 1) return;
+  if (r === null || r.initTexture === undefined) return;
+  const blocks: Uint8Array[] = [];
+  for (let p = 0; p < _stylePlanes; p++) {
+    blocks.push(new Uint8Array(BLOCK_BYTES));
+  }
+  _styleSource!.fillBlock(n, blocks);
+  for (let p = 0; p < _stylePlanes; p++) {
+    const tex = _planeTextures[p][n];
+    rSetImageData(tex, blocks[p]);
+    tex.needsUpdate = true;
+    r.initTexture(tex);
+    rSetImageData(tex, null);
+  }
+  _blocksOnCard[n] = 1;
 }
 
 // rBlendLightmaps' copy of a page's rectangle (Golden Rule #4)
@@ -336,6 +445,7 @@ function rSetLightmapSampling(tex: THREE.Texture): void {
 export function rBlockLightmap(n: number): LightmapTextures | null {
   const first = lightmapTextures[n];
   if (first == null) return null;
+  rNeedLightmapBlock(n);
   const styles: THREE.Texture[] = [first];
   for (let p = 1; p < _stylePlanes; p++) styles.push(_planeTextures[p][n]);
   return {
@@ -370,6 +480,7 @@ export function rLightmapArray(
 ): THREE.DataArrayTexture | null {
   const made = _lightmapArrays[plane][n];
   if (made !== undefined) return made;
+  if (plane !== LM_DLIGHT) rRestoreStylePlanes();
   const first = n * WORLD_ARRAY_MAX_LAYERS;
   const layers = Math.min(_pages - first, WORLD_ARRAY_MAX_LAYERS);
   const shared = _planeData[plane];
@@ -401,6 +512,10 @@ export function rDisposeLightmapAtlas(): void {
   }
   for (const fresh of _lightmapArrayFresh) fresh.length = 0;
   lightmapGpuUsed.length = 0;
+  _blocksOnCard.length = 0;
+  _styleSource = null;
+  _stylesReleased = false;
+  _stylesToRelease = false;
   _pages = 0;
   _stylePlanes = 0;
   _planeData.fill(null);
@@ -421,6 +536,9 @@ export function rBuildLightmapPlanes(world: WorldDesc): void {
     _planeData[p] = p < _stylePlanes ? world.stylePlanes[p] : null;
   }
   _planeData[LM_DLIGHT] = count > 0 ? world.dlightPlane : null;
+  _styleSource = count > 0 ? world.styleSource : null;
+  _stylesReleased = false;
+  _stylesToRelease = count > 0;
   for (let i = 0; i < count; i++) {
     for (let p = 0; p < _planeTextures.length; p++) {
       const shared = _planeData[p];

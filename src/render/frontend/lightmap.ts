@@ -4,7 +4,9 @@
 // rFillLightmapPlanes writes the samples into the planes' bytes (Ironwail
 // GL_FillSurfaceLightmap), rUpdateSurfaceLightmap writes the dynamic lights
 // (R_AddDynamicLights, R_BuildLightMap) and marks the changed rectangle, and
-// the stains darken both (FTEQW Surf_StoreLightmap_RGB). gl_overbright:
+// the stains darken both (FTEQW Surf_StoreLightmap_RGB). The backend drops
+// the style planes' bytes once the card has them (rStylePlaneSource), and
+// rEnsureStylePlanes fills them again from the models' light data. gl_overbright:
 // QuakeSpasm Quake/r_brush.c R_BuildLightMap. No three.js: the backend
 // (render/lightmap.ts) makes the textures over these bytes and uploads the
 // changed rectangles.
@@ -24,7 +26,7 @@ import {
   SURF_DRAWTURB,
   type SurfaceTable,
 } from "../../sim/model/types.ts";
-import { stainChangedSurfaces, stainMaps } from "../../fx/stain.ts";
+import { r_stains, stainChangedSurfaces, stainMaps } from "../../fx/stain.ts";
 import {
   BLOCK_BYTES,
   BLOCK_HEIGHT,
@@ -32,6 +34,7 @@ import {
   type LightmapChanges,
   LM_DLIGHT,
   MAX_SANITY_LIGHTMAPS,
+  type StylePlaneSource,
   type ViewRecord,
 } from "../../platform/ports/scene_port.ts";
 import { r_dynamic, r_litwater } from "./refdef.ts";
@@ -389,7 +392,8 @@ export function rStyleCount(surfaces: SurfaceTable, surf: number): number {
 }
 
 /**
- * Writes the surface's samples into the style planes of its block, in the
+ * Writes the surface's samples into the style planes of its block (`planes`,
+ * whose first byte is byte `origin` of the whole planes'), in the
  * layouts materials.ts documents (Ironwail r_brush.c
  * GL_FillSurfaceLightmap). A surface without samples stays dark. A map with
  * RGB samples adds a surface's mono samples to all three channels, as
@@ -397,7 +401,12 @@ export function rStyleCount(surfaces: SurfaceTable, surf: number): number {
  * with only mono planes (r_stains was 0 as it loaded) takes the stain's mean,
  * where FTE's lightmaps have colour unless r_dynamic is 0 too.
  */
-function rFillSurfaceLightmap(model: Model, surf: number): void {
+function rFillSurfaceLightmap(
+  model: Model,
+  surf: number,
+  planes: readonly (Uint8Array | null)[] = lightmapShared,
+  origin = 0,
+): void {
   const surfaces = model.surfaces!;
   const samples = model.lightdata;
   const offset = surfaces.sampleOffset[surf];
@@ -408,7 +417,7 @@ function rFillSurfaceLightmap(model: Model, surf: number): void {
   const size = smax * tmax;
   const styles = rStyleCount(surfaces, surf);
 
-  const first = surfaces.lightmaptexturenum[surf] * BLOCK_BYTES +
+  const first = surfaces.lightmaptexturenum[surf] * BLOCK_BYTES - origin +
     (surfaces.lightT[surf] * BLOCK_WIDTH + surfaces.lightS[surf]) * 4;
   const stain = rSurfaceStain(surfaces, surf);
   for (let i = 0; i < size; i++) {
@@ -417,7 +426,7 @@ function rFillSurfaceLightmap(model: Model, surf: number): void {
     for (let m = 0; m < styles; m++) {
       const sample = offset + m * size + i;
       if (lightmapBytes === 1) {
-        lightmapShared[0]![d + m] = stain === null ? samples[sample] : rStain(
+        planes[0]![d + m] = stain === null ? samples[sample] : rStain(
           samples[sample],
           ((stain[i * 3] + stain[i * 3 + 1] + stain[i * 3 + 2]) / 3) | 0,
         );
@@ -428,8 +437,8 @@ function rFillSurfaceLightmap(model: Model, surf: number): void {
           samples[offset + (m * size + i) * 3 + c] :
           samples[sample];
         if (stain !== null) value = rStain(value, stain[i * 3 + c]);
-        if (styles <= 2) lightmapShared[m]![d + c] = value;
-        else lightmapShared[c]![d + m] = value;
+        if (styles <= 2) planes[m]![d + c] = value;
+        else planes[c]![d + m] = value;
       }
     }
   }
@@ -443,6 +452,7 @@ function rFillSurfaceLightmap(model: Model, surf: number): void {
 export function rFillStains(world: Model | null): void {
   const changed = stainChangedSurfaces;
   if (changed.length === 0 || world === null) return;
+  rEnsureStylePlanes(); // r_stains turned on since the backend released them
   const surfaces = world.surfaces!; // they are its
   for (let n = 0; n < changed.length; n++) {
     const surf = changed[n];
@@ -548,7 +558,8 @@ export function glCreateSurfaceLightmap(
 
 export let lightmapPlanes = 1;
 // by plane: the data every block texture and array views, one RGBA block a
-// layer; null for a plane the map doesn't have
+// layer; null for a plane the map doesn't have, and for a style plane the
+// backend has released
 export const lightmapShared: (Uint8Array | null)[] = [null, null, null, null];
 
 /**
@@ -594,24 +605,71 @@ export function rFillLightmapPlanes(
 
   // each plane's data is one buffer, which its lightmap arrays share
   const count = lightmapState.count;
-  for (let p = 0; p < lightmapShared.length; p++) {
-    if (count > 0 && (p < lightmapPlanes || p === LM_DLIGHT)) {
-      lightmapShared[p] = new Uint8Array(BLOCK_BYTES * count);
-    }
+  lightmapShared.fill(null);
+  if (count > 0) {
+    lightmapShared[LM_DLIGHT] = new Uint8Array(BLOCK_BYTES * count);
   }
 
-  // the samples of every surface glCreateSurfaceLightmap placed
+  // the models whose surfaces glCreateSurfaceLightmap placed
+  _placedModels.length = 0;
   for (let j = 1; count > 0 && j < MAX_MODELS; j++) {
     const m = clRef.modelPrecache ? clRef.modelPrecache[j] : null;
     if (!m) break;
     if (m.surfaces == null || (m.name && m.name.charAt(0) === "*")) continue;
+    _placedModels.push(m);
+  }
+
+  rEnsureStylePlanes();
+}
+
+// the models rEnsureStylePlanes and rFillLightmapBlock take the samples from
+const _placedModels: Model[] = [];
+
+/**
+ * Makes the style planes and writes every placed surface's samples into them,
+ * stained as they are now, unless the planes are there already.
+ */
+function rEnsureStylePlanes(): void {
+  const count = lightmapState.count;
+  if (count === 0 || lightmapShared[0] !== null) return;
+  for (let p = 0; p < lightmapPlanes; p++) {
+    lightmapShared[p] = new Uint8Array(BLOCK_BYTES * count);
+  }
+  rFillPlacedSurfaces(lightmapShared, -1);
+}
+
+/** Writes page `page`'s surfaces (every page's for -1) into `planes`. */
+function rFillPlacedSurfaces(
+  planes: readonly (Uint8Array | null)[],
+  page: number,
+): void {
+  const origin = page < 0 ? 0 : page * BLOCK_BYTES;
+  for (let j = 0; j < _placedModels.length; j++) {
+    const m = _placedModels[j];
+    const surfaces = m.surfaces!; // rFillLightmapPlanes took only those
     for (let i = 0; i < m.numsurfaces; i++) {
-      const flags = m.surfaces.flags[i];
+      const flags = surfaces.flags[i];
       if ((flags & (SURF_DRAWSKY | SURF_DRAWTILED)) !== 0) continue;
-      rFillSurfaceLightmap(m, i);
+      if (page >= 0 && surfaces.lightmaptexturenum[i] !== page) continue;
+      rFillSurfaceLightmap(m, i, planes, origin);
     }
   }
 }
+
+/** The loaded map's style planes, as the backend releases and refills them. */
+export const rStylePlaneSource: StylePlaneSource = {
+  resident: () => lightmapShared[0] !== null,
+  // stains rewrite the planes in play: keep them while there can be one
+  wanted: () => r_stains.value > 0 || stainChangedSurfaces.length > 0,
+  fill: () => {
+    rEnsureStylePlanes();
+    return lightmapShared.slice(0, lightmapPlanes) as Uint8Array[];
+  },
+  fillBlock: (page, blocks) => rFillPlacedSurfaces(blocks, page),
+  release: () => {
+    lightmapShared.fill(null, 0, LM_DLIGHT);
+  },
+};
 
 /**
  * buildLightmaps, once SceneResources.loadWorld has sized the scene's
@@ -629,6 +687,7 @@ export function rLightmapChangesLoad(changes: LightmapChanges): void {
  */
 export function rResetLightmapBlocks(): void {
   for (let p = 0; p < lightmapShared.length; p++) lightmapShared[p] = null;
+  _placedModels.length = 0;
   dlightWriteFrame = -1;
 
   // clear allocation (QuakeSpasm: blocks are added again by AllocBlock)
