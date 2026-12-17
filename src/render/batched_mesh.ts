@@ -8,12 +8,16 @@
  * `WebGLRenderer`), and the fields it writes, which `WebGPUBackend.draw` and
  * `WebGLBackend._draw` read.
  *
+ * rClearBatchUpdateRanges and rDropBatchBounds let go of what a built batch
+ * keeps for each of its geometries; the second writes `_geometryInfo`.
+ *
  * rSetBatchDrawUpdate swaps a batch's `_updateDrawParameters` for one that
  * builds the draw list with a DrawRangesKernel (world_batch.ts merges
  * neighbouring instances with it). rCheckBatchInternals probes a throwaway
  * batch once, at rInit: if a three.js upgrade renamed or reshaped a member, it
- * warns once and rSetBatchDrawUpdate leaves every batch to three.js's own
- * draw list, which draws the same picture in more draw calls. The member names
+ * warns once, rSetBatchDrawUpdate leaves every batch to three.js's own draw
+ * list, which draws the same picture in more draw calls, and rDropBatchBounds
+ * keeps the bounds. The member names
  * live only here, so an upgrade checks this file and its test
  * (tests/render/batched_mesh_test.ts).
  *
@@ -34,6 +38,12 @@ export interface BatchInstanceInfo {
 export interface BatchGeometryRange {
   start: number;
   count: number;
+}
+
+/** The bounds `_geometryInfo` caches beside the range, filled on first use. */
+interface BatchGeometryInfo extends BatchGeometryRange {
+  boundingBox: THREE.Box3 | null;
+  boundingSphere: THREE.Sphere | null;
 }
 
 /**
@@ -58,7 +68,7 @@ type DrawRangesKernel = (
 interface BatchInternals {
   _visibilityChanged: boolean;
   _instanceInfo: BatchInstanceInfo[];
-  _geometryInfo: BatchGeometryRange[];
+  _geometryInfo: BatchGeometryInfo[];
   _indirectTexture: { image: { data: Uint32Array }; needsUpdate: boolean };
   _multiDrawStarts: Int32Array;
   _multiDrawCounts: Int32Array;
@@ -209,6 +219,24 @@ function probeBatch(
     "_indirectTexture has no Uint32Array image.data or needsUpdate",
   );
 
+  // rDropBatchBounds: the batch's sphere fills each geometry's bounds, and a
+  // dropped one is rebuilt from the vertices
+  const info = probe._geometryInfo[0];
+  probe.computeBoundingSphere();
+  expect(
+    info.boundingBox instanceof THREE.Box3 &&
+      info.boundingSphere instanceof THREE.Sphere,
+    "computeBoundingSphere no longer fills _geometryInfo's bounds",
+  );
+  info.boundingBox = null;
+  info.boundingSphere = null;
+  probe.getBoundingSphereAt(0, new THREE.Sphere());
+  expect(
+    (info.boundingBox as unknown) instanceof THREE.Box3 &&
+      (info.boundingSphere as unknown) instanceof THREE.Sphere,
+    "getBoundingSphereAt no longer rebuilds _geometryInfo's bounds",
+  );
+
   // three.js's own update must write the draw list where rBatchDrawUpdate does
   const camera = new THREE.PerspectiveCamera();
   const material = new THREE.MeshBasicMaterial();
@@ -282,7 +310,8 @@ export function rCheckBatchInternals(): boolean {
     if (problem !== null) {
       console.warn(
         `three.js r${THREE.REVISION}: BatchedMesh internals differ from ` +
-          `r187 (${problem}); world batches draw unmerged ` +
+          `r187 (${problem}); world batches draw unmerged and keep their ` +
+          "bounds " +
           "(src/render/batched_mesh.ts)",
       );
     }
@@ -302,4 +331,35 @@ export function rSetBatchDrawUpdate(
   if (!rCheckBatchInternals()) return false;
   batchInternals(batch)._updateDrawParameters = update;
   return true;
+}
+
+/**
+ * Empties the update ranges `addGeometry` leaves on a batch's attributes, one
+ * per geometry each. The first upload writes each whole array and never clears
+ * them, and an attribute with no range is written whole too (a later
+ * `needsUpdate`, or a new renderer after a lost context). Call it once the
+ * batch's geometries are all added, before its first draw.
+ */
+export function rClearBatchUpdateRanges(batch: THREE.BatchedMesh): void {
+  const geometry = batch.geometry;
+  for (const name in geometry.attributes) {
+    (geometry.attributes[name] as THREE.BufferAttribute).clearUpdateRanges();
+  }
+  if (geometry.index !== null) geometry.index.clearUpdateRanges();
+}
+
+/**
+ * Computes a built batch's bounding sphere, which its frustum test reads, then
+ * drops the box and sphere three.js cached for each geometry on the way. Only
+ * for a batch that neither sorts nor tests its instances: three.js rebuilds a
+ * dropped pair from the vertices when asked, which for those is each frame's
+ * draw list. Call it once, after the batch's instances and matrices are set.
+ */
+export function rDropBatchBounds(batch: THREE.BatchedMesh): void {
+  if (!rCheckBatchInternals()) return;
+  batch.computeBoundingSphere();
+  for (const info of batchInternals(batch)._geometryInfo) {
+    info.boundingBox = null;
+    info.boundingSphere = null;
+  }
 }

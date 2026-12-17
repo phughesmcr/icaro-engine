@@ -215,8 +215,9 @@ export function boxOnPlaneSide(
   emaxs: Vec3Read,
   p: PlaneLike,
 ): number {
-  let dist1: number;
-  let dist2: number;
+  // start both as numbers: left unset, V8 boxes them on every call (32 bytes)
+  let dist1 = 0;
+  let dist2 = 0;
   let sides: number;
 
   // fast axial cases

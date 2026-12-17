@@ -40,6 +40,17 @@ layers` enforces the split, so another backend could replace Three.js.
   one list of quads that `src/render/draw2d_pass.ts` draws over the 3D view.
 - `src/platform/browser/context_loss.ts`: see below.
 
+### From the 3D view to the canvas
+
+The 3D view is drawn into a half-float target of its own, which has the only
+depth buffer, and `gamma.ts` draws it to the canvas in one pass: gamma, contrast,
+`r_softemu` and the underwater ripple. `draw2d_pass.ts` then draws the 2D layer
+over it. `video.ts` sets Three.js to write the canvas's values as they are,
+because otherwise Three.js draws into a full-size target of its own and copies it
+to the canvas after every pass. VR keeps that path.
+
+A target is freed at the end of a frame that has no view of its size.
+
 ### When the browser takes the graphics card away
 
 A browser can drop a page's graphics context at any time, and Three.js can't

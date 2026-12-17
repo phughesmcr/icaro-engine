@@ -20,6 +20,7 @@ import {
   type XRDriver,
   type XRHudSource,
 } from "../vid_state.ts";
+import { vidSetCanvasOutput } from "./video.ts";
 
 // Floor to eye height of a standing Quake player: hull mins[2] (-24) to the
 // default view height (+22). With a 'local-floor' reference space the XR
@@ -38,7 +39,16 @@ const _aimForward = new THREE.Vector3();
 const _eyeWorld = new Float32Array(16); // xrSetupFrusta: eye → world (meters)
 
 /** What webxr.ts uses of the renderer video.ts creates. */
-type XRRenderer = Pick<RendererLike, "xr" | "render" | "initTexture">;
+type XRRenderer = Pick<
+  RendererLike,
+  | "xr"
+  | "render"
+  | "initTexture"
+  | "depth"
+  | "outputColorSpace"
+  | "toneMapping"
+  | "toneMappingExposure"
+>;
 
 // The XR slot of the port's RendererLike, in three's types (the port can't
 // name them): what WebGPURenderer.xr is.
@@ -280,6 +290,7 @@ function _bindRenderer(): void {
 
   R().xr.addEventListener("sessionend", function () {
     xrSessionActive = false;
+    vidSetCanvasOutput(R(), false);
     xrHeadValid = false;
 
     // Restore scene scale for non-XR rendering
@@ -910,6 +921,8 @@ async function _onSessionStarted(session: XRSession): Promise<void> {
     R().xr.setReferenceSpaceType(floor ? "local-floor" : "local");
     // set: sessions are only offered once xrInit has made the rig
     xrOffset!.position.set(0, floor ? -XR_FLOOR_TO_EYE / XR_SCALE : 0, 0);
+    // before setSession: three makes the headset's buffers from it
+    vidSetCanvasOutput(R(), true);
     await R().xr.setSession(session);
   } catch (err) {
     console.log(
@@ -917,7 +930,10 @@ async function _onSessionStarted(session: XRSession): Promise<void> {
       err instanceof Error ? err.message : String(err),
     );
     session.end().catch(function () {});
-    if (!xrSessionActive) _offerSession();
+    if (!xrSessionActive) {
+      vidSetCanvasOutput(R(), false);
+      _offerSession();
+    }
   } finally {
     _sessionStarting = false;
   }
