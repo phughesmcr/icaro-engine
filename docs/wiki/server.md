@@ -107,7 +107,7 @@ own progs and maps). The Load menu, `load`, quick load, the autosaves,
 files are named `<slot>@<directory>.sav`, with `+` for the `/` after a base
 (`s0@librequake+hipnotic.sav`), and import back into that directory. A plain
 `s0.sav` goes to the mod folder named with it, else to the running game's; a
-rerelease save goes to the game it names.
+rerelease save goes to the game it names, over the running base.
 
 ## Features
 

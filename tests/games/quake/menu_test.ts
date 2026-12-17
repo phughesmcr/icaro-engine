@@ -15,6 +15,9 @@ import {
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
+const { saveSetGameDir } = await import(
+  "../../../src/platform/save_names.ts"
+);
 const cmd = await import("../../../src/console/cmd.ts");
 const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
@@ -690,7 +693,14 @@ Deno.test("load menu discovers and opens browser save slots, rerelease ones by t
     menu_dispatch.mKeydown(keyCodes.K_ENTER);
     cmd.cbufExecute();
     assertEqual(loadedSlot, null, "another directory's save listed");
+    // in that directory the same row is its own
+    saveSetGameDir("hipnotic");
+    cmd.cmdExecuteString("menu_load");
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    cmd.cbufExecute();
+    assertEqual(loadedSlot, "s1", "the running directory's save");
   } finally {
+    saveSetGameDir(null);
     if (oldStorageDescriptor === undefined) {
       delete globalThis.localStorage;
     } else {
