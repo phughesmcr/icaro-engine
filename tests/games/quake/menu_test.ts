@@ -306,17 +306,17 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     // A list too long to show at once: "More" scrolls it, and so does the
     // cursor; rows keep their index
     const count = menu_dispatch.mMenuRows().length;
-    assertEqual(count, 10, "with Quake's Touch HUD");
+    assertEqual(count, 12, "with Quake's Touch HUD");
     const first = menu_dispatch.mMenuRowAt(160, top + 4);
     assertEqual(first, 0, "scrolled to the top");
     finger(160, top + 6 * rowH + 12);
-    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 4, "the rest");
-    assertEqual(cursor(), 4, "the cursor comes along");
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 6, "the rest");
+    assertEqual(cursor(), 6, "the cursor comes along");
     finger(160, top + 6 * rowH + 12);
     assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 0, "back to the top");
     menu_dispatch.mKeydown(keyCodes.K_UPARROW);
     assertEqual(cursor(), count - 1, "up wraps to the last row");
-    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 4, "and shows it");
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 6, "and shows it");
 
     const screenOn = menu_touch.mTouchShowRow("touch_look_screen");
     finger(100, screenOn);

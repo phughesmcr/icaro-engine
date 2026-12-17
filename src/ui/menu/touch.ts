@@ -197,6 +197,13 @@ const advancedItems: readonly TouchItem[] = [
     step: 0.25,
   },
   {
+    kind: "choice",
+    label: "Move Stick",
+    cvar: "touch_stick",
+    names: ["floating", "trailing", "fixed"],
+  },
+  { kind: "toggle", label: "Run Lock", cvar: "touch_runlock" },
+  {
     kind: "slider",
     label: "Button Opacity",
     cvar: "touch_opacity",
