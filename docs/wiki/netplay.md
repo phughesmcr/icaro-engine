@@ -265,9 +265,12 @@ Connecting:
   then fails with "Could not connect to the room". The local network permission
   probably does the same (unchecked). The page can't tell either from any other
   blocked route.
-- WebKit and Chromium on one machine can't join each other, because neither
-  resolves the other's `.local` name. Safari across networks may need the relay.
-  (unchecked)
+- Playwright's WebKit 27.2 on a Mac joins no room on that Mac, hosting or
+  joining, even with itself: two of its pages can't connect without the engine
+  either, and do once the `.local` names they offer are replaced with the
+  machine's address. Chromium and Firefox builds (Playwright 1.66.0) host and
+  join each other there through a local lobby. Safari hasn't been tried, and
+  across networks it may need the relay. (unchecked)
 - Nobody knows how often players need the relay, or what it will cost: the
   bandwidth figures are estimates. Its alerts
   are Icaro's own, because Cloudflare has none for its relay's use, and go only to

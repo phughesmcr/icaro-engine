@@ -1,8 +1,9 @@
 # Browser smoke test and performance harness
 
-Playwright drives Chromium: the smoke test first against the built client with
-Icaro's own base, then, like the performance harness, against the Vite dev
-server with LibreQuake. Both scripts run under Deno. Playwright and Vite are
+Playwright drives the browser. The smoke test plays first against the built
+client with Icaro's own base, then, like the performance harness, against the
+Vite dev server with LibreQuake. Both use Chromium; the smoke test can also run
+in Playwright's Firefox and WebKit ([other browsers](#firefox-and-webkit)). Both scripts run under Deno. Playwright and Vite are
 `npm:` packages.
 
 The developer tools' browser sessions (`tools/dev/browser_backend.js`,
@@ -116,9 +117,48 @@ LibreQuake or the base doesn't have:
 | `/static/icaro/id1/pak1.pak`      | `comAddPakSequence`: the base is one pak (offline, `sw.js` gives this 404)                     |
 | `/static/icaro/id1/PAK1.PAK`      | `comAddPakSequence`: its upper-case retry                                                      |
 
-Options: `SMOKE_RENDERERS=webgl` (comma-separated), `HEADED=1` (show the
-window), `CHANNEL=chrome` (the installed Google Chrome instead of Playwright's
-Chromium), `SWIFTSHADER=1` (software Vulkan, for machines without a GPU).
+Options: `SMOKE_RENDERERS=webgl` and `SMOKE_BROWSERS=webkit` (both
+comma-separated), `HEADED=1` (show the window), `CHANNEL=chrome` (the installed
+Google Chrome instead of Playwright's Chromium), `SWIFTSHADER=1` (software
+Vulkan, for machines without a GPU; Chromium only).
+
+### Firefox and WebKit
+
+`SMOKE_BROWSERS` takes `chromium` (the default), `firefox` and `webkit`, and
+runs every step above in each. Install the other two once:
+
+```bash
+deno run -A playwright install firefox webkit
+```
+
+```bash
+SMOKE_BROWSERS=firefox,webkit deno task smoke
+```
+
+These are Playwright's own builds. Its Firefox is a Nightly-branded build, and
+its WebKit on a Mac is neither Safari nor anything like an iPhone's, so say
+"Playwright's Firefox" and "Playwright's WebKit" when reporting a run.
+
+Their steps are named `firefox webgl: base boot`. A renderer the browser has no
+device for is not run: it prints `SKIP`, and the last line lists every skip
+after `SKIPPED`. Chromium is never skipped, so one that loses WebGPU fails. A
+browser with no renderer left to run fails.
+
+On an M4 Pro Mac (macOS 27.3, Playwright 1.66.0):
+
+| Browser     | Headless                       | `HEADED=1`        |
+| ----------- | ------------------------------ | ----------------- |
+| WebKit 27.2 | WebGPU and WebGL2              | WebGPU and WebGL2 |
+| Firefox 162 | WebGL2 only, no WebGPU adapter | WebGPU and WebGL2 |
+
+What the run does differently for them:
+
+- On macOS, Firefox gets a temporary home folder, since it exits with "Could
+  not find profile folder" where macOS won't let it create its own
+  (`lib.js` `launchFirefox`).
+- Two Firefox console or request reports are not failures: its note that a
+  "compatibility" adapter isn't supported, and `NS_ERROR_PARSED_DATA_CACHED` on
+  a media element's load (`lib.js` `openPage`).
 
 **In CI** (`browser-smoke` job in `.github/workflows/runtime.yml`, run on a pull
 request only when it changes a file the browser build, dev server or smoke test

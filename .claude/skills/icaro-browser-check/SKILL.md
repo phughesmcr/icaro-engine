@@ -32,8 +32,10 @@ attract demo, `lqdm2`, fog on and off, and two map changes on LibreQuake
 (skipped, and said so, when LibreQuake isn't fetched). It fails on console
 errors, page errors, unexpected 404s and WebGPU validation errors
 (`tools/browser/README.md`). The first time on a machine:
-`npx playwright install chromium`. `SMOKE_RENDERERS=webgl` narrows it. If it
-fails, that is the first finding; read `tools/browser/out/`.
+`npx playwright install chromium`. `SMOKE_RENDERERS=webgl` narrows it, and
+`SMOKE_BROWSERS=firefox,webkit` runs it in Playwright's builds of those
+(`tools/browser/README.md`). If it fails, that is the first finding; read
+`tools/browser/out/`.
 
 ## 3. Scripted checks
 

@@ -18,7 +18,7 @@
 // ?base= is offered Icaro's base there (which starts its start map), so name
 // base=librequake.
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -38,7 +38,7 @@ import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 
 /** `deno run` of this checkout's Vite. The version is deno.json's `vite`
  * import. */
@@ -416,12 +416,24 @@ export function sleep(ms) {
 }
 
 /**
+ * The browsers the smoke test can drive: Playwright's own builds of each, which
+ * are not the Firefox and Safari people install.
+ */
+export const BROWSERS = ["chromium", "firefox", "webkit"];
+
+/**
  * Chromium flags. `channel: "chromium"` is Chromium's new headless mode (the
  * full browser), which gets a real GPU adapter for WebGPU on macOS; the
  * default headless shell has none. On Linux without a GPU, SWIFTSHADER=1 asks
  * for SwiftShader's software Vulkan for WebGPU and WebGL.
+ *
+ * `browser: "firefox"` or `"webkit"` launches that one instead, without flags.
  */
-export async function launchBrowser({ headless = true, extraArgs = [] } = {}) {
+export async function launchBrowser(
+  { headless = true, extraArgs = [], browser = "chromium" } = {},
+) {
+  if (browser === "firefox") return await launchFirefox(headless);
+  if (browser === "webkit") return await webkit.launch({ headless });
   const args = [
     "--enable-unsafe-webgpu",
     "--ignore-gpu-blocklist",
@@ -440,6 +452,60 @@ export async function launchBrowser({ headless = true, extraArgs = [] } = {}) {
   // CHANNEL=chrome tests the installed Google Chrome instead
   const channel = process.env.CHANNEL ?? "chromium";
   return await chromium.launch({ channel, headless, args });
+}
+
+/**
+ * On macOS, Playwright's Firefox gets a home folder of its own. It exits with
+ * "Could not find profile folder" when macOS refuses it
+ * ~/Library/Application Support/Firefox ("Operation not permitted", seen on
+ * macOS 27.3 from a shell that couldn't create that folder either), and
+ * CFFIXED_USER_HOME moves that folder.
+ */
+async function launchFirefox(headless) {
+  if (process.platform !== "darwin") return await firefox.launch({ headless });
+  const home = mkdtempSync(join(tmpdir(), "icaro-firefox-"));
+  const launched = await firefox.launch({
+    headless,
+    env: { ...process.env, CFFIXED_USER_HOME: home },
+  });
+  // after close() and not on "disconnected", which comes while a Firefox that
+  // ran only briefly still writes there
+  const close = launched.close.bind(launched);
+  launched.close = async () => {
+    await close();
+    // macOS gives the folders it makes there an ACL that denies deleting them
+    spawnSync("chmod", ["-RN", home]);
+    rmSync(home, { recursive: true, force: true });
+  };
+  return launched;
+}
+
+/**
+ * Why pages of `context` get no WebGPU device, or null when they get one. Asks
+ * on a blank page of the server's origin (WebGPU needs a secure context).
+ */
+export async function webgpuMissing(context) {
+  const page = await context.newPage();
+  const url = ORIGIN + "/__webgpu_probe";
+  await page.route(
+    url,
+    (route) =>
+      route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+  );
+  await page.goto(url);
+  const missing = await page.evaluate(async () => {
+    if (navigator.gpu === undefined) return "no navigator.gpu";
+    try {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter === null) return "requestAdapter() gave no adapter";
+      await adapter.requestDevice();
+      return null;
+    } catch (e) {
+      return String(e);
+    }
+  });
+  await page.close();
+  return missing;
 }
 
 // Runs in the page before its scripts: records every uncaptured WebGPU error
@@ -534,7 +600,10 @@ export async function openPage(
       const url = msg.location()?.url ?? "";
       if (/^Failed to load resource/.test(text) && allowed(url)) return;
       problems.push(`console.error: ${text}${url !== "" ? ` (${url})` : ""}`);
-    } else if (type === "warning" && isGpuWarning(text)) {
+    } else if (
+      type === "warning" && isGpuWarning(text) &&
+      FIREFOX_ADAPTER_NOTE.test(text) === false
+    ) {
       problems.push(`console.warning: ${text}`);
     }
   });
@@ -556,6 +625,11 @@ export async function openPage(
       failure === "net::ERR_ABORTED" &&
       (closing.has(page) || request.resourceType() === "media")
     ) return;
+    // Firefox reports the media element's case as this, while the track plays
+    if (
+      failure === "NS_ERROR_PARSED_DATA_CACHED" &&
+      request.resourceType() === "media"
+    ) return;
     problems.push(
       `request failed: ${request.url()} ${failure} ` +
         `(${request.resourceType()})`,
@@ -563,6 +637,13 @@ export async function openPage(
   });
   return page;
 }
+
+/**
+ * Firefox's answer to three.js asking for a "compatibility" adapter: it gives a
+ * "core" one, which is what WebGPU says a browser without the other does.
+ */
+const FIREFOX_ADAPTER_NOTE =
+  /User requested a WebGPU adapter with `featureLevel: "compatibility"`/;
 
 /** Pages closePage is closing: their aborted loads are expected. */
 const closing = new WeakSet();

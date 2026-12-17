@@ -138,10 +138,16 @@ after changing its sources.
   leaves the loading screen: no script of the page runs to report it.
 - The deployed site's Content Security Policy refuses a lobby at a `ws://` address.
   `deno task lan` and the dev server send no policy, so a local lobby works there.
-- WebKit logs "Game data: The operation failed for an unknown transient reason"
+- WebKit, Playwright's included, logs "Game data: The operation failed for an unknown transient reason"
   when OPFS won't open, though the IndexedDB fallback works.
-- Firefox and Safari on a Mac haven't been tried, and Playwright's Firefox
-  wouldn't start. Safari on an iPhone 11 plays. (unchecked)
+- Safari on a Mac and Mozilla's Firefox haven't been tried. Safari on an iPhone
+  11 plays. (unchecked)
+- The smoke test passes in Playwright's Firefox 162 and WebKit 27.2 builds on an
+  M4 Pro Mac (17 December 2026), which are not Firefox and Safari as installed:
+  WebKit on WebGPU and WebGL2, headless and in a window, Firefox on WebGL2
+  headless and on both in a window. It isn't run there in CI. Gamepads, touch, sound, pointer lock, the
+  reload into WebGL2 after a graphics crash and saving imported game data were
+  not tried in either ([browser tools](../../tools/browser/README.md)).
 - The deployed site's policy, compression and CDN caching haven't been checked, nor
   LibreQuake's download from it since 27 November 2026, nor offline play on a
   device since the libraries were bundled. (unchecked)
