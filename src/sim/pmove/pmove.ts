@@ -88,6 +88,8 @@ const _pmMoveMaxs = new Float32Array(3);
 const _pmMoveOffset = new Float32Array(3);
 const _pmMoveStartL = new Float32Array(3);
 const _pmMoveEndL = new Float32Array(3);
+const _pmUnstickOrigin = new Float32Array(3);
+const _pmUnstickDest = new Float32Array(3);
 const _pmFrictionStart = new Float32Array(3);
 const _pmFrictionStop = new Float32Array(3);
 const _pmWatermoveWishvel = new Float32Array(3);
@@ -1432,6 +1434,54 @@ function pmStepOrFlyMove() {
   pmFlyMove();
 }
 
+/** SV_TryUnstick's pushes, in x and y */
+const PM_UNSTICK_DIRS = [
+  2, 0, 0, 2, -2, 0, 0, -2, 2, 2, -2, 2, 2, -2, -2, -2,
+];
+
+/**
+ * A player who has come to a dead stop is pushed 2 units in each of eight
+ * directions, and takes the first from which the move goes on (more than 4
+ * units on an axis in 0.1 s); otherwise stays where it was, stopped.
+ * Returns whether it freed the player.
+ * @see WinQuake/sv_phys.c SV_TryUnstick
+ */
+function pmTryUnstick(oldvel: Vec3Read): boolean {
+  const oldorg = _pmUnstickOrigin;
+  const dest = _pmUnstickDest;
+  vectorCopy(pmove.origin, oldorg);
+  const savedFrametime = frametime;
+
+  for (let i = 0; i < 8; i++) {
+    // try pushing a little in an axial direction (SV_PushEntity)
+    dest[0] = oldorg[0] + PM_UNSTICK_DIRS[i * 2];
+    dest[1] = oldorg[1] + PM_UNSTICK_DIRS[i * 2 + 1];
+    dest[2] = oldorg[2];
+    vectorCopy(tracePlayerMove(oldorg, dest).endpos, pmove.origin);
+
+    // retry the original move
+    pmove.velocity[0] = oldvel[0];
+    pmove.velocity[1] = oldvel[1];
+    pmove.velocity[2] = 0;
+    frametime = 0.1;
+    pmFlyMove();
+    frametime = savedFrametime;
+
+    if (
+      Math.abs(oldorg[1] - pmove.origin[1]) > 4 ||
+      Math.abs(oldorg[0] - pmove.origin[0]) > 4
+    ) {
+      return true; // unstuck
+    }
+
+    // go back to the original pos and try again
+    vectorCopy(oldorg, pmove.origin);
+  }
+
+  pmove.velocity.fill(0); // still not moving
+  return false;
+}
+
 /**
  * Player is on ground, with no upwards velocity.
  * Deviation from NetQuake, as QW: a walk blocked dead (the slide and the
@@ -1494,11 +1544,29 @@ function pmGroundMove() {
   }
 
   // slide move
-  pmFlyMove();
+  const clip = pmFlyMove();
+  let unstuck = false;
 
-  // press down the stepheight
+  // Deviation: QW's retry with nudges is a comment with no code; this is
+  // NetQuake's. A step up that made no progress is stuck, possibly on the
+  // limited precision of the hull's planes.
+  if (
+    clip !== 0 &&
+    Math.abs(original[0] - pmove.origin[0]) < DIST_EPSILON &&
+    Math.abs(original[1] - pmove.origin[1]) < DIST_EPSILON
+  ) {
+    unstuck = pmTryUnstick(originalvel);
+  }
+
+  // press down the stepheight. After an unstick, NetQuake's pushes down by
+  // gravity's velocity as well (oldvel[2] * host_frametime), which reaches a
+  // floor the player stands 1/32 above; without it the push finds nothing
+  // and the walk without the step is used.
   vectorCopy(pmove.origin, dest);
   dest[2] -= STEPSIZE;
+  if (unstuck) {
+    dest[2] -= movevars.entgravity * movevars.gravity * frametime;
+  }
   trace = tracePlayerMove(pmove.origin, dest);
   if (trace.plane.normal[2] < 0.7) {
     // use down move

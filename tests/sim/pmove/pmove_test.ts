@@ -748,6 +748,18 @@ Deno.test("a walk 0.001 into a wall's corner starts from the wire's origin, clea
   assert(state.origin[1] < 1190, "walked on: y " + state.origin[1]);
 });
 
+Deno.test("a player overlapping a wall's corner by up to 2 units walks straight at the wall's face and goes on, as SV_TryUnstick frees them", () => {
+  // lq_e1m2 by door 12: x 1598 to 1599.9, walking -y into the face at y 1200
+  for (const x of [1599.9, 1599.5, 1599, 1598.5, 1598]) {
+    const state = worldMove(cornerWorld(), [x, 1240, -7.969], 320, 0);
+    state.angles.set([0, 270, 0]);
+    state.cmd.angles.set([0, 270, 0]);
+    const vars = createMovevars();
+    for (let i = 0; i < 40; i++) playerMove(state, vars);
+    assert(state.origin[1] < 1100, `x ${x}: stopped at y ${state.origin[1]}`);
+  }
+});
+
 Deno.test("a player held into a wall isn't snapped flush against it or onto the floor", () => {
   // each step starts still (the clip zeroes the velocity into the wall) and
   // its walk is blocked; the snap doesn't free it, so it isn't kept. Wall face
