@@ -68,15 +68,18 @@ function assertRgb(mod, message) {
   assertEqual(mod.lightdata[70 * 3], 10, message + ": red");
   assertEqual(mod.lightdata[70 * 3 + 1], 20, message + ": green");
   assertEqual(mod.lightdata[70 * 3 + 2], 70, message + ": blue");
-  assertEqual(mod.surfaces[1].sampleOffset, 64 * 3, message + ": lightofs*3");
-  assertEqual(mod.surfaces[1].rgbsamples, true, message + ": rgbsamples");
+  assertEqual(mod.surfaces.sampleOffset[1], 64 * 3, message + ": lightofs*3");
 }
 
-function assertMono(mod, message) {
+function assertMono(mod, message, lightofs = [64]) {
   assertEqual(mod.litfile, false, message + ": litfile");
   assertEqual(mod.lightdata.length, LIGHT_LEN, message + ": mono length");
   assertEqual(mod.lightdata[70], 70, message + ": mono sample");
-  assertEqual(mod.surfaces[1].sampleOffset, 64, message + ": lightofs");
+  assertEqual(
+    mod.surfaces.sampleOffset.slice(1, 2).join(),
+    lightofs.join(),
+    message + ": lightofs",
+  );
 }
 
 Deno.test("RGBLIGHTING is used as RGB lightdata when there is no .lit", () => {
@@ -136,7 +139,7 @@ function assertHdr(mod, message) {
     "128,64,1",
     message + ": decoded",
   );
-  assertEqual(mod.surfaces[1].sampleOffset, 64 * 3, message + ": lightofs*3");
+  assertEqual(mod.surfaces.sampleOffset[1], 64 * 3, message + ": lightofs*3");
 }
 
 Deno.test("LIGHTING_E5BGR9 is the lighting before RGBLIGHTING", () => {
@@ -250,6 +253,7 @@ Deno.test("a dedicated server does not read RGBLIGHTING", () => {
     assertMono(
       loadBytes(mapWith([["RGBLIGHTING", rgbLighting(LIGHT_LEN)]])),
       "dedicated",
+      [],
     );
   });
 });

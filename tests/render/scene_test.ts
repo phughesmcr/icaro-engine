@@ -3,8 +3,7 @@
 import { assertEquals } from "@std/assert";
 import * as THREE from "three";
 import { vidState } from "../../src/platform/vid_state.ts";
-import type { WorldDesc } from "../../src/platform/ports/scene_port.ts";
-import type { Model } from "../../src/sim/model/types.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../src/render/world_surfaces.ts");
@@ -15,20 +14,8 @@ const { worldDescBuild } = await import(
   "../../src/render/frontend/world_desc.ts"
 );
 
-function emptyWorld(): WorldDesc {
-  return worldDescBuild(
-    {
-      numsurfaces: 0,
-      surfaces: [],
-      numleafs: 0,
-      leafs: [null],
-      numsubmodels: 0,
-      submodels: null,
-      numtextures: 0,
-      textures: [],
-    } as unknown as Model,
-  );
-}
+const emptyWorld = () =>
+  worldDescBuild(makeBrushModel({ surfaces: [], leafs: [null] }));
 
 Deno.test("the warm-up compiles the loaded map's, in the view record's fog", async () => {
   const { view } = backendScene.tables;

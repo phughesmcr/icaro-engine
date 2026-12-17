@@ -9,7 +9,7 @@ import { sysError } from "../platform/sys.ts";
 import { conDPrintf } from "../console/print.ts";
 import { clearLink, insertLinkBefore, Link, removeLink } from "./link.ts";
 import {
-  boxOnPlaneSide,
+  boxOnNodeSide,
   vectorAdd,
   vectorCopy,
   vectorSubtract,
@@ -42,9 +42,9 @@ import type { Edict } from "../vm/progs.ts";
 import {
   Hull,
   HullTree,
-  type MLeaf,
-  type MNode,
+  type LeafTable,
   type Model,
+  type NodeTable,
 } from "./model/types.ts";
 import { vec3Origin } from "./mathlib.ts";
 import type { Vec3Read, Vec3Write } from "./mathlib.ts";
@@ -493,218 +493,34 @@ export function svTouchLinks(world: World, ent: Edict): void {
   }
 }
 
-/** @see WinQuake/world.c SV_FindTouchedLeafs */
+/**
+ * Lists the leafs below `node` that the box `absmin`-`absmax` touches in
+ * `ent.leafnums`, which a solid leaf never joins.
+ * @see WinQuake/world.c SV_FindTouchedLeafs
+ */
 export function svFindTouchedLeafs(
   ent: Edict,
-  node: MNode | MLeaf | null,
-): void {
-  svFindTouchedLeafsR(ent, node, ent.v.absmin, ent.v.absmax);
-}
-
-// svLeafTree
-//
-// A flat copy of a world model's BSP tree: the plane of each node as doubles
-// holding the values the plane objects hold ( normal x y z and dist, four per
-// node ), its type and signbits, its two children ( a node number, or
-// ~leafIndex for a leaf ), and which leaves are solid. Walking it with the
-// same arithmetic as the object tree gives the same answers without
-// chasing node, plane and children objects. Not in C. Built on first use for
-// each model, and null when the model's root is a leaf.
-class LeafTree {
-  declare plane: Float64Array;
-  declare type: Int32Array;
-  declare signbits: Int32Array;
-  declare child: Int32Array;
-  declare solid: Uint8Array;
-
-  constructor(nodecount: number) {
-    this.plane = new Float64Array(nodecount * 4);
-    this.type = new Int32Array(nodecount);
-    this.signbits = new Int32Array(nodecount);
-    this.child = new Int32Array(nodecount * 2);
-    this.solid = new Uint8Array(0); // by leaf index
-  }
-}
-
-export type { LeafTree };
-
-let leaftreeModel: Model | null = null;
-let leaftreeRoot: MNode | null = null;
-let leaftree: LeafTree | null = null;
-
-export function svLeafTree(model: Model): LeafTree | null {
-  const root = model.nodes![0];
-  if (model === leaftreeModel && root === leaftreeRoot) {
-    return leaftree;
-  }
-
-  leaftreeModel = model;
-  leaftreeRoot = root;
-  leaftree = null;
-  if (root.contents < 0) {
-    return null;
-  }
-
-  const nodes: MNode[] = [root];
-  const ids = new Map<MNode | MLeaf, number>([[root, 0]]);
-  const leafs: MLeaf[] = [];
-
-  // number the nodes breadth first
-  for (let i = 0; i < nodes.length; i++) {
-    for (let side = 0; side < 2; side++) {
-      const c = nodes[i].children[side]!;
-      if (c.contents >= 0 && !ids.has(c)) {
-        ids.set(c, nodes.length);
-        nodes.push(c as MNode); // contents >= 0: a node
-      }
-    }
-  }
-
-  const tree = new LeafTree(nodes.length);
-  let maxleaf = -1;
-  for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i];
-    const plane = node.plane!;
-    tree.plane[i * 4] = plane.normal[0];
-    tree.plane[i * 4 + 1] = plane.normal[1];
-    tree.plane[i * 4 + 2] = plane.normal[2];
-    tree.plane[i * 4 + 3] = plane.dist;
-    tree.type[i] = plane.type;
-    tree.signbits[i] = plane.signbits;
-
-    for (let side = 0; side < 2; side++) {
-      const c = node.children[side]!;
-      if (c.contents < 0) {
-        // contents < 0: a leaf
-        tree.child[i * 2 + side] = ~(c as MLeaf)._leafIndex;
-        leafs.push(c as MLeaf);
-        if ((c as MLeaf)._leafIndex > maxleaf) {
-          maxleaf = (c as MLeaf)._leafIndex;
-        }
-      } else {
-        tree.child[i * 2 + side] = ids.get(c)!;
-      }
-    }
-  }
-
-  tree.solid = new Uint8Array(maxleaf + 1);
-  for (const leaf of leafs) {
-    tree.solid[leaf._leafIndex] = leaf.contents === CONTENTS_SOLID ? 1 : 0;
-  }
-
-  leaftree = tree;
-  return tree;
-}
-
-// svFindTouchedLeafs( ent, sv.worldmodel.nodes[ 0 ] ) over the flat tree.
-// node is a node number from svLeafTree; boxOnPlaneSide is open coded.
-export function svFindTouchedLeafsFlat(
-  ent: Edict,
-  tree: LeafTree,
+  nodes: NodeTable,
+  leafs: LeafTable,
   node: number,
   absmin: Vec3Read,
   absmax: Vec3Read,
 ): void {
-  const o = node << 2;
-  const type = tree.type[node];
-  const pdist = tree.plane[o + 3];
-  let sides: number;
-
-  if (type < 3) {
-    // fast axial cases
-    if (pdist <= absmin[type]) {
-      sides = 1;
-    } else if (pdist >= absmax[type]) {
-      sides = 2;
-    } else {
-      sides = 3;
-    }
-  } else {
-    // general case: the far corner for dist1 and the near one for dist2
-    // are picked per axis by the sign of the normal, as boxOnPlaneSide's
-    // signbits cases do
-    const s = tree.signbits[node];
-    const nx = tree.plane[o], ny = tree.plane[o + 1], nz = tree.plane[o + 2];
-    const dist1 = nx * ((s & 1) ? absmin[0] : absmax[0]) +
-      ny * ((s & 2) ? absmin[1] : absmax[1]) +
-      nz * ((s & 4) ? absmin[2] : absmax[2]);
-    const dist2 = nx * ((s & 1) ? absmax[0] : absmin[0]) +
-      ny * ((s & 2) ? absmax[1] : absmin[1]) +
-      nz * ((s & 4) ? absmax[2] : absmin[2]);
-    sides = 0;
-    if (dist1 >= pdist) {
-      sides = 1;
-    }
-    if (dist2 < pdist) {
-      sides |= 2;
-    }
-  }
-
   // recurse down the contacted sides
+  const sides = boxOnNodeSide(absmin, absmax, nodes, node);
   for (let side = 0; side < 2; side++) {
-    if (!(sides & (1 << side))) {
-      continue;
-    }
+    if ((sides & (1 << side)) === 0) continue;
 
-    const c = tree.child[(node << 1) + side];
-    if (c >= 0) {
-      svFindTouchedLeafsFlat(ent, tree, c, absmin, absmax);
-    } else {
-      const leafIndex = ~c;
-      if (tree.solid[leafIndex] === 1 || ent.numLeafs === 16) { // MAX_ENT_LEAFS
-        continue;
-      }
-
-      // C: leafnum = leaf - sv.worldmodel->leafs - 1
-      ent.leafnums[ent.numLeafs] = leafIndex - 1;
+    const child = nodes.children[node * 2 + side];
+    if (child >= 0) {
+      svFindTouchedLeafs(ent, nodes, leafs, child, absmin, absmax);
+    } else if (
+      leafs.contents[~child] !== CONTENTS_SOLID && ent.numLeafs !== 16 // MAX_ENT_LEAFS
+    ) {
+      // leaf 0 is the solid leaf, and bit 0 of a PVS row is leaf 1
+      ent.leafnums[ent.numLeafs] = ~child - 1;
       ent.numLeafs++;
     }
-  }
-}
-
-function svFindTouchedLeafsR(
-  ent: Edict,
-  node: MNode | MLeaf | null,
-  absmin: Vec3Read,
-  absmax: Vec3Read,
-): void {
-  if (node === null) {
-    return;
-  }
-
-  if (node.contents === CONTENTS_SOLID) {
-    return;
-  }
-
-  // add an efrag if the node is a leaf
-  if (node.contents < 0) {
-    if (ent.numLeafs === 16) { // MAX_ENT_LEAFS
-      return;
-    }
-
-    // leaf = (mleaf_t *)node
-    // C: leafnum = leaf - sv.worldmodel->leafs - 1
-    // The -1 is because leafs[0] is the solid leaf and PVS bit 0 = leafs[1]
-    const leafnum = ((node as MLeaf)._leafIndex !== undefined ?
-      (node as MLeaf)._leafIndex :
-      0) - 1;
-
-    ent.leafnums[ent.numLeafs] = leafnum;
-    ent.numLeafs++;
-    return;
-  }
-
-  // NODE_MIXED
-  const splitplane = (node as MNode).plane!;
-  const sides = boxOnPlaneSide(absmin, absmax, splitplane);
-
-  // recurse down the contacted sides
-  if (sides & 1) {
-    svFindTouchedLeafsR(ent, (node as MNode).children[0], absmin, absmax);
-  }
-
-  if (sides & 2) {
-    svFindTouchedLeafsR(ent, (node as MNode).children[1], absmin, absmax);
   }
 }
 
@@ -750,13 +566,17 @@ export function svLinkEdict(
   // link to PVS leafs
   ent.numLeafs = 0;
   const worldmodel = world.source.worldmodel;
-  if (ent.v.modelindex && worldmodel && worldmodel.nodes) {
-    const tree = svLeafTree(worldmodel);
-    if (tree !== null) {
-      svFindTouchedLeafsFlat(ent, tree, 0, ent.v.absmin, ent.v.absmax);
-    } else {
-      svFindTouchedLeafs(ent, worldmodel.nodes[0]);
-    }
+  if (
+    ent.v.modelindex && worldmodel && worldmodel.nodes && worldmodel.leafs
+  ) {
+    svFindTouchedLeafs(
+      ent,
+      worldmodel.nodes,
+      worldmodel.leafs,
+      0,
+      ent.v.absmin,
+      ent.v.absmax,
+    );
   }
 
   if (ent.v.solid === SOLID_NOT) {

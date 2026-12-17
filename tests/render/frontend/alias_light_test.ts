@@ -6,6 +6,11 @@
 import { assertEquals } from "@std/assert";
 import { assertEqual, assertNear } from "../../support/assert.ts";
 import {
+  makeBrushModel,
+  type NodeFixture,
+  type SurfaceFixture,
+} from "../../support/brush_model.ts";
+import {
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,
   INSTANCE_SKELETAL,
@@ -37,7 +42,11 @@ import {
   parseLightGrid,
 } from "../../../src/sim/model/bsp_lightgrid.ts";
 import { vectorLength, vectorSubtract } from "../../../src/sim/mathlib.ts";
-import { AliasHdr, mod_alias } from "../../../src/sim/model/types.ts";
+import {
+  AliasHdr,
+  mod_alias,
+  type Model,
+} from "../../../src/sim/model/types.ts";
 
 // R_AliasLightPoint: Ironwail's retry from half the model's height when the
 // first rLightPoint trace from an alias model's origin is pitch black.
@@ -45,31 +54,36 @@ import { AliasHdr, mod_alias } from "../../../src/sim/model/types.ts";
 const LEAF = { contents: -1 };
 
 // One lightmapped floor at height `dist`, 128x128 units around the origin,
-// every luxel `value` in light style 0.
-function floorAt(dist: number, value: number): any {
-  const plane = { type: 2, normal: new Float32Array([0, 0, 1]), dist: dist };
-  const surface = {
-    flags: 0,
-    plane: plane,
+// every luxel `rgb` in light style 0.
+function floorSurface(dist: number, ...rgb: number[]): SurfaceFixture {
+  return {
+    plane: { type: 2, normal: [0, 0, 1], dist },
     texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
     texturemins: [-64, -64],
-    lmshift: 4,
     extents: [128, 128],
-    samples: new Uint8Array(9 * 9).fill(value),
-    sampleOffset: 0,
+    samples: Array(9 * 9).fill(rgb).flat(),
     styles: [0, 255, 255, 255],
   };
-  const node = {
-    contents: 0,
-    plane: plane,
-    children: [LEAF, LEAF],
-    firstsurface: 0,
-    numsurfaces: 1,
-  };
-  return { lightdata: new Uint8Array(1), nodes: [node], surfaces: [surface] };
 }
 
-function withWorld(worldmodel: any, fn: () => void): void {
+const floorAt = (dist: number, value: number): Model =>
+  worldOf([floorSurface(dist, value)]);
+
+// A world of the floors, the highest first.
+function worldOf(surfaces: SurfaceFixture[]): Model {
+  const root = surfaces.reduceRight<NodeFixture | typeof LEAF>(
+    (below, { plane }, i) => ({
+      plane: plane!,
+      children: [LEAF, below],
+      firstsurface: i,
+      numsurfaces: 1,
+    }),
+    LEAF,
+  );
+  return makeBrushModel({ root, surfaces });
+}
+
+function withWorld(worldmodel: Model, fn: () => void): void {
   const oldWorld = cl.worldmodel;
   const oldStyle = dLightStyleValue[0];
   try {
@@ -107,15 +121,7 @@ Deno.test("R_AliasLightPoint retries from half the model height when the origin 
 Deno.test("R_AliasLightPoint keeps the first sample when it is lit", () => {
   // floors at 0 (60) and 14 (90). From the origin at 10 the trace hits the
   // floor at 0; a retry from 18 would hit the one at 14 instead.
-  const world = floorAt(0, 60);
-  const upper = floorAt(14, 90);
-  upper.nodes[0].children[1] = world.nodes[0];
-  world.nodes[0].firstsurface = 1;
-  withWorld({
-    lightdata: world.lightdata,
-    nodes: [upper.nodes[0], world.nodes[0]],
-    surfaces: [upper.surfaces[0], world.surfaces[0]],
-  }, () => {
+  withWorld(worldOf([floorSurface(14, 90), floorSurface(0, 60)]), () => {
     assertEqual(
       lightPoint(10),
       60,
@@ -143,31 +149,10 @@ Deno.test("R_AliasLightPoint stays black when the retry finds nothing either", (
 
 // One lightmapped floor at height 0, 128x128 units around the origin, every
 // luxel `rgb` in light style 0. A single value gives a mono map.
-function floor(rgb: number[]): any {
-  const plane = { type: 2, normal: new Float32Array([0, 0, 1]), dist: 0 };
-  const lit = rgb.length === 3;
-  const samples = new Uint8Array(9 * 9 * rgb.length);
-  for (let i = 0; i < samples.length; i++) samples[i] = rgb[i % rgb.length];
-  const surface = {
-    flags: 0,
-    plane: plane,
-    texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
-    texturemins: [-64, -64],
-    lmshift: 4,
-    extents: [128, 128],
-    samples: samples,
-    rgbsamples: lit,
-    sampleOffset: 0,
-    styles: [0, 255, 255, 255],
-  };
-  const node = {
-    contents: 0,
-    plane: plane,
-    children: [LEAF, LEAF],
-    firstsurface: 0,
-    numsurfaces: 1,
-  };
-  return { lightdata: new Uint8Array(1), nodes: [node], surfaces: [surface] };
+function floor(rgb: number[]): Model {
+  return Object.assign(worldOf([floorSurface(0, ...rgb)]), {
+    litfile: rgb.length === 3,
+  });
 }
 
 function aliasEntityAliasTint(name = "progs/test.mdl"): any {
@@ -614,7 +599,7 @@ Deno.test("a row a CSQC program lit has its light, and the spot of the row befor
 // QSS leaves lightspot stale there; Icaro's shadow is drawn at it
 Deno.test("a light-grid map lights a row from the grid, and r_shadows still finds its floor", () => {
   const value = r_shadows.value;
-  const world = { ...floorAt(4, 30), lightgrid: gridOf(90) };
+  const world = Object.assign(floorAt(4, 30), { lightgrid: gridOf(90) });
   withClient({ world }, () => {
     try {
       r_shadows.value = 1;

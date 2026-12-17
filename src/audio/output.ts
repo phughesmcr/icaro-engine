@@ -673,11 +673,12 @@ function sUpdateAmbientSounds(): void {
   }
 
   const leaf = modPointInLeaf(listenerOrigin, listener.worldmodel);
+  const leafs = listener.worldmodel.leafs!; // it has the leaf
   // Ironwail: cl.forceunderwater (//v_water) filters in any leaf
   sSetUnderwaterIntensity(
     listener.forceunderwater ?
       1 :
-      sUnderwaterIntensityForContents(leaf.contents),
+      sUnderwaterIntensityForContents(leafs.contents[leaf]),
   );
   if (ambient_level.value === 0) {
     // Clear all ambient channels. The C mixer skips a channel without sfx;
@@ -703,7 +704,8 @@ function sUpdateAmbientSounds(): void {
       continue;
     }
 
-    let vol = ambient_level.value * leaf.ambientSoundLevel[i];
+    let vol = ambient_level.value *
+      leafs.ambientSoundLevel[leaf * NUM_AMBIENTS + i];
     if (vol < 8) {
       vol = 0;
     }

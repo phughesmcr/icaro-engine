@@ -13,7 +13,7 @@ import { conWarning } from "../../console/print.ts";
 import { ComParser } from "../../util/tokenize.ts";
 import { type BspLoadContext, findBspxLump } from "./bsp_bspx.ts";
 import { MAXLIGHTMAPS } from "./bspfile.ts";
-import { MAX_LIGHTMAP_SAMPLES, type MSurface } from "./types.ts";
+import { MAX_LIGHTMAP_SAMPLES } from "./types.ts";
 
 /**
  * Non-zero loads a map without its BSPX lightmap scale lumps and its
@@ -156,6 +156,26 @@ export function parseFaceLightmaps(
 }
 
 /**
+ * The light layout of the face `loadFaces` is reading, checked here before it
+ * goes to the `SurfaceTable` fields of the same names, which a server's map
+ * doesn't have.
+ */
+export class FaceLight {
+  /** Light styles (`255` = unused). */
+  styles: Uint8Array = new Uint8Array(MAXLIGHTMAPS);
+  /** log2 of the lightmap texels a sample covers. */
+  lmshift: number = VANILLA_LMSHIFT;
+  /** Minimum S and T texture coordinates. */
+  texturemins: Int32Array = new Int32Array(2);
+  /** S and T extents in lightmap texels. */
+  extents: Int32Array = new Int32Array(2);
+  /** The face's own S and T lightmap vectors, if it is `decoupled`. */
+  lmvecs: Float32Array = new Float32Array(8);
+  /** Whether `DECOUPLED_LM` gave the face `lmvecs` and its size. */
+  decoupled = false;
+}
+
+/**
  * Applies the lumps to one face, before `calcSurfaceExtents`: its sample size,
  * styles and, with `DECOUPLED_LM`, its own lightmap vectors and size. Returns
  * the face's light offset (`lightofs` unless a lump replaces it).
@@ -164,15 +184,15 @@ export function applyFaceLightmaps(
   ctx: BspLoadContext,
   lumps: FaceLightmaps,
   surfnum: number,
-  s: MSurface,
+  face: FaceLight,
   lightofs: number,
 ): number {
   const view = ctx.view;
-  s.lmshift = lumps.shifts !== null ?
+  face.lmshift = lumps.shifts !== null ?
     lumps.shifts[surfnum] :
     lumps.defaultShift;
   // Deliberate deviation: the C shifts by whatever the byte says
-  if (s.lmshift > 15) s.lmshift = 15;
+  if (face.lmshift > 15) face.lmshift = 15;
 
   if (lumps.styles !== null) {
     // Deliberate deviation: Quakespasm-Spiked mixes up to 16 styles a face;
@@ -192,7 +212,7 @@ export function applyFaceLightmaps(
           else if (style > 254) style = 254;
         }
       }
-      s.styles[i] = style;
+      face.styles[i] = style;
     }
   }
 
@@ -205,14 +225,11 @@ export function applyFaceLightmaps(
   // Quakespasm-Spiked's lmvecs map a point to samples; ours map it to
   // lightmap texels, 16 a sample, so the vectors are scaled to match.
   const o = lumps.decoupled + surfnum * SIZEOF_DECOUPLED_LM;
-  const vecs = [new Float32Array(4), new Float32Array(4)];
-  for (let i = 0; i < 2; i++) {
-    for (let j = 0; j < 4; j++) {
-      vecs[i][j] = view.getFloat32(o + 8 + (i * 4 + j) * 4, true) * 16;
-    }
+  for (let i = 0; i < 8; i++) {
+    face.lmvecs[i] = view.getFloat32(o + 8 + i * 4, true) * 16;
   }
-  s.lmvecs = vecs;
-  s.lmshift = VANILLA_LMSHIFT;
+  face.decoupled = true;
+  face.lmshift = VANILLA_LMSHIFT;
   let samplesS = view.getUint16(o, true);
   let samplesT = view.getUint16(o + 2, true);
   const offset = view.getInt32(o + 4, true);
@@ -221,21 +238,21 @@ export function applyFaceLightmaps(
   if (bad) {
     samplesS = samplesT = 1;
   }
-  s.texturemins[0] = s.texturemins[1] = 0;
-  s.extents[0] = (samplesS - 1) << VANILLA_LMSHIFT;
-  s.extents[1] = (samplesT - 1) << VANILLA_LMSHIFT;
+  face.texturemins[0] = face.texturemins[1] = 0;
+  face.extents[0] = (samplesS - 1) << VANILLA_LMSHIFT;
+  face.extents[1] = (samplesT - 1) << VANILLA_LMSHIFT;
   return bad ? -1 : offset;
 }
 
 /** Whether the face's samples, all its styles', lie inside the light data. */
 export function faceSamplesFit(
-  s: MSurface,
+  face: FaceLight,
   lightofs: number,
   numsamples: number,
 ): boolean {
   let styles = 0;
-  while (styles < MAXLIGHTMAPS && s.styles[styles] !== 255) styles++;
-  const size = ((s.extents[0] >> s.lmshift) + 1) *
-    ((s.extents[1] >> s.lmshift) + 1);
+  while (styles < MAXLIGHTMAPS && face.styles[styles] !== 255) styles++;
+  const size = ((face.extents[0] >> face.lmshift) + 1) *
+    ((face.extents[1] >> face.lmshift) + 1);
   return lightofs >= 0 && lightofs + styles * size <= numsamples;
 }

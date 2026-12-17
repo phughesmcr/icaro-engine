@@ -20,6 +20,7 @@ import {
   BSP2VERSION_BSP2,
   BSPVERSION,
   BSPVERSION_QUAKE64,
+  CONTENTS_EMPTY,
   CONTENTS_LAVA,
   CONTENTS_SLIME,
   CONTENTS_WATER,
@@ -47,9 +48,6 @@ import { conDPrintf } from "../../console/print.ts";
 import { vectorCopy, vectorLength } from "../mathlib.ts";
 import {
   HullTree,
-  isLeafNode,
-  type MLeaf,
-  type MNode,
   mod_brush,
   type Model,
   SURF_DRAWLAVA,
@@ -99,44 +97,31 @@ const SURF_DRAWLIQUIDS = SURF_DRAWWATER | SURF_DRAWTELE | SURF_DRAWSLIME |
 const radiusCorner = new Float32Array(3);
 
 /**
- * Duplicates the BSP drawing tree (`mod.nodes`) as point-collision `hulls[0]`.
+ * Makes the BSP drawing tree (`mod.nodes`) point-collision `hulls[0]`, which
+ * shares the nodes' planes: only the children differ, a leaf's being its
+ * contents.
  * @see WinQuake/gl_model.c Mod_MakeHull0
  */
 function modMakeHull0(mod: Model): void {
-  const hull = mod.hulls[0];
-  const nodes = mod.nodes;
-  if (nodes === null || mod.planes === null) {
+  const { nodes, leafs } = mod;
+  if (nodes === null || leafs === null) {
     return;
   }
 
-  const count = mod.numnodes;
-  const tree = new HullTree(count);
-
+  const count = nodes.length;
+  const tree = new HullTree(count, nodes);
+  const hull = mod.hulls[0];
   hull.tree = tree;
   hull.firstclipnode = 0;
   hull.lastclipnode = count - 1;
 
-  // C gets these indices by pointer subtraction (child - nodes). indexOf per
-  // node is quadratic, which a map near the raised limits makes slow, so look
-  // them up from a map built once.
-  const nodenums = new Map<MNode | MLeaf, number>();
+  // a damaged map's leaf with contents that aren't negative is empty space, so
+  // that it can't send a trace to a node
+  const childnum = (child: number): number =>
+    child < 0 ? Math.min(leafs.contents[~child], CONTENTS_EMPTY) : child;
   for (let i = 0; i < count; i++) {
-    nodenums.set(nodes[i], i);
-  }
-  const childnum = (child: MNode | MLeaf | null): number => {
-    if (child === null) return -1;
-    if (isLeafNode(child)) return child.contents;
-    return nodenums.get(child) ?? -1;
-  };
-
-  for (let i = 0; i < count; i++) {
-    const node = nodes[i];
-    tree.setNode(
-      i,
-      node.plane!, // loadNodes gives every node one
-      childnum(node.children[0]),
-      childnum(node.children[1]),
-    );
+    tree.child0[i] = childnum(nodes.children[i * 2]);
+    tree.child1[i] = childnum(nodes.children[i * 2 + 1]);
   }
 }
 
@@ -163,8 +148,8 @@ function modCheckWaterVis(mod: Model): void {
     return;
   }
 
-  const leafs = mod.leafs;
-  if (leafs === null) {
+  const { leafs, surfaces, marksurfaces } = mod;
+  if (leafs === null || surfaces === null || marksurfaces === null) {
     mod.contentstransparent = SURF_DRAWLIQUIDS;
     return;
   }
@@ -172,36 +157,34 @@ function modCheckWaterVis(mod: Model): void {
   // pvs is 1-based. leaf 0 sees all (the solid leaf).
   // leaf 0 has no pvs, and does not appear in other leafs either.
   for (let i = 0; i < numclusters; i++) {
-    const leaf = leafs[i + 1];
+    const leaf = i + 1;
+    const contents = leafs.contents[leaf];
     let contenttype = 0;
-    if (leaf.contents < 0) {
-      hascontents |= 1 << -leaf.contents;
+    if (contents < 0) {
+      hascontents |= 1 << -contents;
     }
-    if (leaf.contents === CONTENTS_WATER) {
+    if (contents === CONTENTS_WATER) {
       if (
         (contenttransparent & (SURF_DRAWWATER | SURF_DRAWTELE)) ===
           (SURF_DRAWWATER | SURF_DRAWTELE)
       ) {
         continue;
       }
-      // loadLeafs gave every leaf its slice, so this always passes
-      if (leaf.firstmarksurface !== 0) {
-        for (let j = 0; j < leaf.nummarksurfaces; j++) {
-          const surf = leaf.firstmarksurface[j];
-          if ((surf.flags & (SURF_DRAWWATER | SURF_DRAWTELE)) !== 0) {
-            contenttype = surf.flags & (SURF_DRAWWATER | SURF_DRAWTELE);
-            break;
-          }
-        }
+      const first = leafs.firstmarksurface[leaf];
+      const last = first + leafs.nummarksurfaces[leaf];
+      for (let j = first; j < last; j++) {
+        contenttype = surfaces.flags[marksurfaces[j]] &
+          (SURF_DRAWWATER | SURF_DRAWTELE);
+        if (contenttype !== 0) break;
       }
 
       // it's possible that this leaf has no surfaces in it, turb or otherwise
       if (contenttype === 0) {
         continue;
       }
-    } else if (leaf.contents === CONTENTS_SLIME) {
+    } else if (contents === CONTENTS_SLIME) {
       contenttype = SURF_DRAWSLIME;
-    } else if (leaf.contents === CONTENTS_LAVA) {
+    } else if (contents === CONTENTS_LAVA) {
       contenttype = SURF_DRAWLAVA;
     } else {
       continue;
@@ -218,8 +201,8 @@ function modCheckWaterVis(mod: Model): void {
     // Size the row from the vis clusters, as modLeafPVS later does. The
     // bytes read below are the same either way.
     const vis = modDecompressVis(
-      leaf.compressedVis,
-      leaf.compressedVisOffset,
+      leafs.visofs[leaf] < 0 ? null : mod.visdata,
+      leafs.visofs[leaf],
       mod,
       numclusters,
     );
@@ -227,8 +210,8 @@ function modCheckWaterVis(mod: Model): void {
       if (vis[j] === 0) continue;
       for (let k = 0; k < 8; k++) {
         if ((vis[j] & (1 << k)) === 0) continue;
-        const other = leafs[(j << 3) + k + 1];
-        if (other !== undefined && leaf.contents !== other.contents) {
+        const other = (j << 3) + k + 1;
+        if (other < leafs.length && contents !== leafs.contents[other]) {
           contenttransparent |= contenttype;
           break search;
         }
@@ -331,8 +314,7 @@ export function modLoadBrushModel(mod: Model, buffer: ArrayBuffer): void {
   const ctx: BspLoadContext = { mod, bytes, view, format, lumps, bspxLumps };
 
   // Keep modelState.loadmodel synchronized for model_upload.ts hooks
-  // (glLoadTexture, modInitSkyHook, modSubdivideSurfaceHook,
-  // modPolyForUnlitSurfaceHook, external textures).
+  // (glLoadTexture, modInitSkyHook, external textures).
   const prevLoadModel = modelState.loadmodel;
   modelState.loadmodel = mod;
   try {

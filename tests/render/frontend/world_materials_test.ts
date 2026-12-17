@@ -26,6 +26,7 @@ import {
   r_wateralpha,
 } from "../../../src/render/frontend/refdef.ts";
 import { newViewRecord } from "../../../src/render/shared/tables.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 
 /** A `+` cycle of `n` frames, handles from `first` on; [frames]. */
 function cycle(name: string, n: number, first: number): Texture[] {
@@ -53,25 +54,15 @@ function still(name: string, glTexture: number): Texture {
 }
 
 function mapOf(textures: Texture[], flags: number[] = []): Model {
-  const surfaces = textures.map((texture, i) => ({
-    flags: flags[i] ?? 0,
-    polys: null,
-    texinfo: { texture, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]], flags: 0 },
-  }));
-  return {
-    name: "maps/anim.bsp",
-    numsurfaces: surfaces.length,
-    surfaces,
-    firstmodelsurface: 0,
-    nummodelsurfaces: surfaces.length,
-    numleafs: 0,
-    leafs: [],
-    numsubmodels: 0,
-    submodels: null,
-    entities: null,
+  return makeBrushModel({
+    surfaces: textures.map((texture, i) => ({
+      flags: flags[i],
+      texinfo: { texture },
+    })),
+    leafs: [null],
     contentstransparent: -1, // every liquid is see-through
     haslitwater: true,
-  } as unknown as Model;
+  });
 }
 
 Deno.test("the material frames: every material at load, the animated ones each view", () => {

@@ -43,6 +43,9 @@ const { TR_BindClient, TR_BuildLightmaps } = await import(
 const { rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
+const { glSubdivideSurface } = await import(
+  "../../src/render/frontend/warp.ts"
+);
 await import("../support/model_bind.ts");
 TR_BindClient();
 
@@ -125,9 +128,11 @@ function liquidMeshes(entity) {
 function liquidTriangles(model) {
   let tris = 0;
   for (let i = 0; i < model.nummodelsurfaces; i++) {
-    const surf = model.surfaces[model.firstmodelsurface + i];
-    if ((surf.flags & SURF_DRAWTURB) === 0) continue;
-    for (let p = surf.polys; p; p = p.next) tris += p.numverts - 2;
+    const surf = model.firstmodelsurface + i;
+    if ((model.surfaces.flags[surf] & SURF_DRAWTURB) === 0) continue;
+    for (let p = glSubdivideSurface(model, surf); p; p = p.next) {
+      tris += p.numverts - 2;
+    }
   }
   return tris;
 }

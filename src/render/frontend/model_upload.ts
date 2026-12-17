@@ -14,7 +14,7 @@ import { d8to24table, vid } from "../../platform/vid_state.ts";
 import { BSPVERSION_QUAKE64 } from "../../sim/model/bspfile.ts";
 import { modRegisterUploader } from "../../sim/model/load.ts";
 import { modelState } from "../../sim/model/model_state.ts";
-import type { MSurface, Texture } from "../../sim/model/types.ts";
+import type { Texture } from "../../sim/model/types.ts";
 import { aliasMakeDisplayLists } from "./alias_mesh.ts";
 import { glLoadSkelModel, modLoadMD5MeshModel } from "./md5_mesh.ts";
 import {
@@ -23,12 +23,7 @@ import {
   r_noshadow_list,
   r_novis,
 } from "./refdef.ts";
-import {
-  glPolyForUnlitSurface,
-  glSubdivideSurface,
-  glWarpSetLoadmodel,
-  rInitSky,
-} from "./warp.ts";
+import { rInitSky } from "./warp.ts";
 
 let _resources: SceneResources | null = null;
 
@@ -214,14 +209,6 @@ export const glModelUploader: ModelUploader = {
   loadExternalTexture: (handle, base, glow, mask) =>
     bound().loadExternalTexture(handle, base, glow, mask),
   loadExternalSkin: (handle, name) => bound().loadExternalSkin(handle, name),
-  subdivideSurface: (s: MSurface) => {
-    glWarpSetLoadmodel(modelState.loadmodel);
-    glSubdivideSurface(s);
-  },
-  polyForUnlitSurface: (s: MSurface) => {
-    glWarpSetLoadmodel(modelState.loadmodel);
-    glPolyForUnlitSurface(s);
-  },
   // the front-end meshes an .mdl and gives the backend its streams
   makeAliasModelDisplayLists: (mod, hdr) =>
     aliasMakeDisplayLists(bound(), mod, hdr),

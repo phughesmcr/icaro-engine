@@ -8,6 +8,7 @@ import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
 import { makeHull } from "../../support/hull.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 
 await import("../../support/server_calls.ts");
 await import("../../support/client_calls.ts");
@@ -192,7 +193,7 @@ Deno.test("chase_right moves the chase camera to the player's right", () => {
 
 Deno.test("efrags are allocated on demand once the pool is used up", () => {
   const saved = { free: cl.freeEfrags, worldmodel: cl.worldmodel };
-  const leaf = { contents: CONTENTS_EMPTY, efrags: null };
+  const worldmodel = makeBrushModel({ root: { contents: CONTENTS_EMPTY } });
   const ent = new engine_defs.Entity();
   ent.model = {
     mins: new Float32Array([-8, -8, -8]),
@@ -201,7 +202,7 @@ Deno.test("efrags are allocated on demand once the pool is used up", () => {
 
   try {
     rEfragInit(cl);
-    cl.worldmodel = { nodes: [leaf] };
+    cl.worldmodel = worldmodel;
     cl.freeEfrags = null;
 
     rAddEfrags(ent);
@@ -211,7 +212,7 @@ Deno.test("efrags are allocated on demand once the pool is used up", () => {
       true,
       "entity efrag",
     );
-    assertEqual(leaf.efrags, ent.efrag, "leaf efrag");
+    assertEqual(worldmodel.leafs.efrags[1], ent.efrag, "leaf efrag");
     let free = 0;
     for (let ef = cl.freeEfrags; ef !== null; ef = ef.entnext) {
       free++;

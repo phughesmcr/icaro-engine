@@ -44,57 +44,15 @@ function loadBsp(bytes) {
   return model_mod.modForName(name, true);
 }
 
-// Indexes of a loaded model's objects, for comparing two loads
+// The tables of a loaded model, for comparing two loads
 function describe(mod) {
-  const planeIdx = new Map(mod.planes.map((p, i) => [p, i]));
-  const nodeIdx = new Map(mod.nodes.map((n, i) => [n, i]));
-  const leafIdx = new Map(mod.leafs.map((l, i) => [l, i]));
-  const surfIdx = new Map(mod.surfaces.map((s, i) => [s, i]));
-  const ref = (n) =>
-    n === null ?
-      null :
-      (nodeIdx.has(n) ? "n" + nodeIdx.get(n) : "l" + leafIdx.get(n));
-  return JSON.stringify({
-    edges: Array.from(mod.edges),
-    surfaces: mod.surfaces.map((
-      s,
-    ) => [
-      s.firstedge,
-      s.numedges,
-      s.flags,
-      planeIdx.get(s.plane),
-      mod.texinfo.indexOf(s.texinfo),
-      Array.from(s.styles),
-      s.samples === null ? null : s.sampleOffset,
-      Array.from(s.texturemins),
-      Array.from(s.extents),
-    ]),
-    marksurfaces: mod.marksurfaces.map((s) => surfIdx.get(s)),
-    leafs: mod.leafs.map((
-      l,
-    ) => [
-      l.contents,
-      ref(l.parent),
-      Array.from(l.minmaxs),
-      l.nummarksurfaces,
-      l.firstmarksurface.map((s) => surfIdx.get(s)),
-      Array.from(l.ambientSoundLevel),
-    ]),
-    nodes: mod.nodes.map((
-      n,
-    ) => [
-      planeIdx.get(n.plane),
-      ref(n.children[0]),
-      ref(n.children[1]),
-      ref(n.parent),
-      Array.from(n.minmaxs),
-      n.firstsurface,
-      n.numsurfaces,
-    ]),
-    hulls: [0, 1, 2].map((h) =>
-      Object.values(mod.hulls[h].tree).map((field) => Array.from(field))
+  const { planes, surfaces, nodes, leafs, marksurfaces, edges } = mod;
+  const tables = [planes, surfaces, nodes, leafs, { marksurfaces, edges }];
+  return JSON.stringify(
+    [...tables, ...mod.hulls.slice(0, 3).map((h) => h.tree)].map((table) =>
+      Object.values(table).filter(ArrayBuffer.isView).map((a) => Array.from(a))
     ),
-  });
+  );
 }
 
 // Tests
@@ -131,12 +89,12 @@ Deno.test("2PSB reads int children with short bounds, and has no leaf limit", ()
   map.nodes[1].children[1] = -1 - 80000; // bad: maps to the solid leaf
   const mod = loadBsp(writeMap("2psb", map));
   assertEqual(mod.leafs.length, 70000, "no leaf limit");
-  assertEqual(mod.nodes[1].children[0], mod.leafs[69999], "leaf past 16 bits");
-  assertEqual(mod.nodes[1].children[1], mod.leafs[0], "bad child");
-  assertEqual(mod.nodes[0].minmaxs[0], -30000, "short node mins");
-  assertEqual(mod.nodes[0].minmaxs[3], 30000, "short node maxs");
-  assertEqual(mod.leafs[69999].minmaxs[2], -3, "short leaf mins");
-  assertEqual(mod.leafs[69999].minmaxs[5], 6, "short leaf maxs");
+  assertEqual(mod.nodes.children[2], ~69999, "leaf past 16 bits");
+  assertEqual(mod.nodes.children[3], ~0, "bad child");
+  assertEqual(mod.nodes.minmaxs[0], -30000, "short node mins");
+  assertEqual(mod.nodes.minmaxs[3], 30000, "short node maxs");
+  assertEqual(mod.leafs.minmaxs[69999 * 6 + 2], -3, "short leaf mins");
+  assertEqual(mod.leafs.minmaxs[69999 * 6 + 5], 6, "short leaf maxs");
 });
 
 Deno.test("2PSB lump sizes are checked against the 2PSB structs", () => {
@@ -188,34 +146,36 @@ Deno.test("a hull's nodes hold their planes' values and their children", () => {
 });
 
 Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
-  const da = describe(loadBsp(writeMap(false, smallMap())));
-  const psb = loadBsp(writeMap("2psb", smallMap()));
+  const map = { ...smallMap(), lighting: new Uint8Array(128) };
+  const da = describe(loadBsp(writeMap(false, map)));
+  const psb = loadBsp(writeMap("2psb", map));
   assertEqual(describe(psb), da, "2PSB loaded structures");
-  assertEqual(psb.leafs[2].ambientSoundLevel[3], 7, "2PSB ambient level");
-  assertEqual(psb.nodes[1].children[1], psb.leafs[0], "2PSB leaf 0 child");
+  assertEqual(psb.leafs.ambientSoundLevel[2 * 4 + 3], 7, "2PSB ambient level");
+  assertEqual(psb.nodes.children[3], ~0, "2PSB leaf 0 child");
 
-  const b = loadBsp(writeMap(true, smallMap()));
+  const b = loadBsp(writeMap(true, map));
   assertEqual(describe(b), da, "BSP2 loaded structures");
 
   // and the BSP2 load has the values the map describes
   assertEqual(b.numsurfaces, 2, "faces");
   assertEqual(
-    b.surfaces[1].flags & types_mod.SURF_PLANEBACK,
+    b.surfaces.flags[1] & types_mod.SURF_PLANEBACK,
     types_mod.SURF_PLANEBACK,
     "side 1",
   );
-  assertEqual(b.surfaces[1].styles[0], 5, "styles");
-  assertEqual(b.surfaces[1].sampleOffset, 64, "lightofs");
-  assertEqual(b.surfaces[0].numedges, 4, "numedges");
-  assertEqual(b.leafs[2].ambientSoundLevel[3], 7, "ambient level");
-  assertEqual(b.leafs[2].firstmarksurface[0], b.surfaces[1], "marksurface");
+  assertEqual(b.surfaces.styles[4], 5, "styles");
+  assertEqual(b.surfaces.sampleOffset[1], 64, "lightofs");
+  assertEqual(b.surfaces.numedges[0], 4, "numedges");
+  assertEqual(b.leafs.ambientSoundLevel[2 * 4 + 3], 7, "ambient level");
+  const mark = b.marksurfaces[b.leafs.firstmarksurface[2]];
+  assertEqual(mark, 1, "marksurface");
   assertEqual(
-    b.surfaces[1].flags & types_mod.SURF_UNDERWATER,
+    b.surfaces.flags[1] & types_mod.SURF_UNDERWATER,
     types_mod.SURF_UNDERWATER,
     "underwater from the water leaf",
   );
-  assertEqual(b.nodes[0].children[0], b.nodes[1], "node child");
-  assertEqual(b.nodes[1].children[1], b.leafs[0], "leaf 0 child");
+  assertEqual(b.nodes.children[0], 1, "node child");
+  assertEqual(b.nodes.children[3], ~0, "leaf 0 child");
   assertEqual(
     b.hulls[1].tree.child0[1],
     bspfile.CONTENTS_WATER,
@@ -230,10 +190,10 @@ Deno.test("BSP2 reads node bounds as floats past the short range", () => {
   map.leafs[1].mins = [-50000, -64, -32];
   map.leafs[1].maxs = [0, 70000, 32];
   const mod = loadBsp(writeMap(true, map));
-  assertEqual(mod.nodes[0].minmaxs[0], -40000.5, "node mins");
-  assertEqual(mod.nodes[0].minmaxs[3], 40000.25, "node maxs");
-  assertEqual(mod.leafs[1].minmaxs[0], -50000, "leaf mins");
-  assertEqual(mod.leafs[1].minmaxs[4], 70000, "leaf maxs");
+  assertEqual(mod.nodes.minmaxs[0], -40000.5, "node mins");
+  assertEqual(mod.nodes.minmaxs[3], 40000.25, "node maxs");
+  assertEqual(mod.leafs.minmaxs[6], -50000, "leaf mins");
+  assertEqual(mod.leafs.minmaxs[6 + 4], 70000, "leaf maxs");
 });
 
 Deno.test("a surface's corners follow its surfedges, and 0 names either end", () => {
@@ -244,11 +204,13 @@ Deno.test("a surface's corners follow its surfedges, and 0 names either end", ()
   for (const format of [false, true, "2psb"]) {
     const mod = loadBsp(writeMap(format, map));
     const corners = (surf, zeroEnd) =>
-      JSON.stringify(Array.from({ length: surf.numedges }, (_, n) => {
-        const v = types_mod.surfaceVertex(mod, surf, n, zeroEnd);
-        return Array.from(mod.vertexes.subarray(v, v + 3));
-      }));
-    const [square, triangle] = mod.surfaces;
+      JSON.stringify(
+        Array.from({ length: mod.surfaces.numedges[surf] }, (_, n) => {
+          const v = types_mod.surfaceVertex(mod, surf, n, zeroEnd);
+          return Array.from(mod.vertexes.subarray(v, v + 3));
+        }),
+      );
+    const square = 0, triangle = 1;
     assertEqual(corners(square), points([4, 1, 2, 3]), "edge 0's start");
     assertEqual(corners(square, 1), points([1, 1, 2, 3]), "edge 0's end");
     assertEqual(corners(triangle), points([3, 2, 4]), "a reversed edge");
@@ -276,33 +238,18 @@ Deno.test("BSP2 node children past 16 bits, and bad children map to the solid le
   map.nodes[1] = { ...filler, children: [0, count] };
 
   const mod = loadBsp(writeMap(true, map));
+  const { children, parent } = mod.nodes;
+  assertEqual(children[0], count - 1, "node index past 65535");
+  assertEqual(children[1], ~1, "leaf 1");
+  assertEqual(children[(count - 1) * 2], ~2, "leaf 2");
   assertEqual(
-    mod.nodes[0].children[0],
-    mod.nodes[count - 1],
-    "node index past 65535",
-  );
-  assertEqual(mod.nodes[0].children[1], mod.leafs[1], "leaf 1");
-  assertEqual(mod.nodes[count - 1].children[0], mod.leafs[2], "leaf 2");
-  assertEqual(
-    mod.nodes[count - 1].children[1],
-    mod.leafs[0],
+    children[(count - 1) * 2 + 1],
+    ~0,
     "leaf index past the leafs",
   );
-  assertEqual(
-    mod.nodes[count - 1].parent,
-    mod.nodes[0],
-    "parent set through the far child",
-  );
-  assertEqual(
-    mod.nodes[1].children[0],
-    mod.leafs[0],
-    "child 0 is the solid leaf",
-  );
-  assertEqual(
-    mod.nodes[1].children[1],
-    mod.leafs[0],
-    "child past the nodes is a bad leaf",
-  );
+  assertEqual(parent[count - 1], 0, "parent set through the far child");
+  assertEqual(children[2], ~0, "child 0 is the solid leaf");
+  assertEqual(children[3], ~0, "child past the nodes is a bad leaf");
 
   // hull 0 keeps the node index
   assertEqual(mod.hulls[0].tree.child0[0], count - 1, "hull 0 child");
@@ -380,17 +327,14 @@ Deno.test("BSP2 edge vertex numbers and marksurfaces past 16 bits", () => {
   const mod = loadBsp(writeMap(true, map));
   assertEqual(mod.edges[7 * 2 + 1], far, "edge vertex past 65535");
   assertEqual(
-    mod.leafs[1].firstmarksurface[2],
-    mod.surfaces[far],
+    mod.marksurfaces[mod.leafs.firstmarksurface[1] + 2],
+    far,
     "marksurface past 65535",
   );
   // CalcSurfaceExtents went through the far vertex: x runs 64..128
-  assertEqual(
-    mod.surfaces[far].texturemins[0],
-    64,
-    "texturemins from the far vertex",
-  );
-  assertEqual(mod.surfaces[far].extents[0], 64, "extents from the far vertex");
+  const { texturemins, extents } = mod.surfaces;
+  assertEqual(texturemins[far * 2], 64, "texturemins from the far vertex");
+  assertEqual(extents[far * 2], 64, "extents from the far vertex");
 });
 
 Deno.test("a scaled texture that fits its face adds no lightmap sample", () => {
@@ -409,9 +353,13 @@ Deno.test("a scaled texture that fits its face adds no lightmap sample", () => {
     miptex: 0,
     flags: 0,
   }];
-  const face = loadBsp(writeMap(false, map)).surfaces[0];
-  assertEqual(Array.from(face.texturemins).join(), "768,-320", "texturemins");
-  assertEqual(Array.from(face.extents).join(), "64,64", "extents");
+  const { surfaces } = loadBsp(writeMap(false, map));
+  assertEqual(
+    surfaces.texturemins.slice(0, 2).join(),
+    "768,-320",
+    "texturemins",
+  );
+  assertEqual(surfaces.extents.slice(0, 2).join(), "64,64", "extents");
 });
 
 Deno.test("a leaf whose marksurfaces run past the lump is a Host_Error", () => {
@@ -554,7 +502,7 @@ Deno.test("BSP2 has no leaf limit, BSP29 keeps MAX_MAP_LEAFS", () => {
 
   const mod = loadBsp(writeMap(true, map));
   assertEqual(mod.leafs.length, count, "leafs");
-  assertEqual(mod.nodes[1].children[0], mod.leafs[far], "leaf past 32767");
+  assertEqual(mod.nodes.children[2], ~far, "leaf past 32767");
 
   // an edict touching that leaf keeps its number (Edict.leafnums is int)
   const ent = new Edict(1, 0);
@@ -562,7 +510,14 @@ Deno.test("BSP2 has no leaf limit, BSP29 keeps MAX_MAP_LEAFS", () => {
     absmin: new Float32Array([8, 16, -8]),
     absmax: new Float32Array([12, 20, 8]),
   };
-  svFindTouchedLeafs(ent, mod.nodes[0]);
+  svFindTouchedLeafs(
+    ent,
+    mod.nodes,
+    mod.leafs,
+    0,
+    ent.v.absmin,
+    ent.v.absmax,
+  );
   assertEqual(ent.numLeafs, 1, "one leaf touched");
   assertEqual(ent.leafnums[0], far - 1, "leaf number past 32767");
 });
@@ -609,11 +564,12 @@ Deno.test("BSP2 faces far out keep their texturemins and extents (Ironwail int t
     });
 
     const mod = loadBsp(writeMap(true, map));
-    const s = mod.surfaces[map.faces.length - 1];
-    assertEqual(s.texturemins[0], x, x + ": texturemins[0]");
-    assertEqual(s.texturemins[1], y, x + ": texturemins[1]");
-    assertEqual(s.extents[0], 64, x + ": extents[0]");
-    assertEqual(s.extents[1], 64, x + ": extents[1]");
+    const s = (map.faces.length - 1) * 2;
+    const { texturemins, extents } = mod.surfaces;
+    assertEqual(texturemins[s], x, x + ": texturemins[0]");
+    assertEqual(texturemins[s + 1], y, x + ": texturemins[1]");
+    assertEqual(extents[s], 64, x + ": extents[0]");
+    assertEqual(extents[s + 1], 64, x + ": extents[1]");
   }
 });
 
@@ -803,8 +759,8 @@ Deno.test('a "Q64 " map loads its shifted miptex and 16-bit lightmaps', () => {
     [0b10101000, 0b10100000 + 0b110, 0b01010100].join(),
     "RRRRRGGG GGBBBBBB",
   );
-  assertEqual(mod.surfaces[0].samples, null, "an unlit face stays unlit");
-  assertEqual(mod.surfaces[1].sampleOffset, 96, "offset 64 is sample 32");
+  assertEqual(mod.surfaces.sampleOffset[0], -1, "an unlit face stays unlit");
+  assertEqual(mod.surfaces.sampleOffset[1], 96, "offset 64 is sample 32");
 });
 
 Deno.test("a Quake 64 sky is its top half over its bottom half", () => {

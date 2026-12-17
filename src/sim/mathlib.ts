@@ -9,6 +9,7 @@
 
 import { PITCH, ROLL, YAW } from "./limits.ts";
 import { sysError } from "../platform/sys.ts";
+import type { NodeTable } from "./model/types.ts";
 
 /** Read-only 3-component vector view. */
 export type Vec3Read = ArrayLike<number>;
@@ -294,6 +295,37 @@ export function boxOnPlaneSide(
   }
 
   return sides;
+}
+
+/**
+ * `boxOnPlaneSide` for the plane of node `node`.
+ * @see WinQuake/mathlib.c BoxOnPlaneSide
+ */
+export function boxOnNodeSide(
+  emins: Vec3Read,
+  emaxs: Vec3Read,
+  nodes: NodeTable,
+  node: number,
+): number {
+  const type = nodes.type[node];
+  const dist = nodes.dist[node];
+  if (type < 3) {
+    return dist <= emins[type] ? 1 : dist >= emaxs[type] ? 2 : 3;
+  }
+
+  // the C's signbits cases: the far corner for dist1 and the near one for
+  // dist2, picked per axis by the sign of the normal
+  const signs = nodes.signbits[node];
+  const nx = nodes.normal[node * 3];
+  const ny = nodes.normal[node * 3 + 1];
+  const nz = nodes.normal[node * 3 + 2];
+  const dist1 = nx * ((signs & 1) !== 0 ? emins[0] : emaxs[0]) +
+    ny * ((signs & 2) !== 0 ? emins[1] : emaxs[1]) +
+    nz * ((signs & 4) !== 0 ? emins[2] : emaxs[2]);
+  const dist2 = nx * ((signs & 1) !== 0 ? emaxs[0] : emins[0]) +
+    ny * ((signs & 2) !== 0 ? emaxs[1] : emins[1]) +
+    nz * ((signs & 4) !== 0 ? emaxs[2] : emins[2]);
+  return (dist1 >= dist ? 1 : 0) | (dist2 < dist ? 2 : 0);
 }
 
 /**

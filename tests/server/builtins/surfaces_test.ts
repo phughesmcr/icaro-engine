@@ -26,6 +26,7 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 
 // A model of two faces: a 64x64 floor at z = 0 facing up (surface 0), and the
@@ -46,10 +47,10 @@ function twoSquares() {
     firstedge,
     numedges: 4,
     flags,
-    plane: { normal: new Float32Array([0, 0, 1]), dist },
+    plane: { normal: [0, 0, 1], dist },
     texinfo: { texture: { name } },
   });
-  return {
+  return makeBrushModel({
     type: mod_brush,
     vertexes,
     edges,
@@ -58,9 +59,7 @@ function twoSquares() {
       face(0, 0, 0, "floor"),
       face(4, 100, SURF_PLANEBACK, "sky1"),
     ],
-    firstmodelsurface: 0,
-    nummodelsurfaces: 2,
-  };
+  });
 }
 
 function setup() {

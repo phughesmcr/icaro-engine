@@ -4,10 +4,10 @@
 
 import { assertEquals, assertStrictEquals } from "@std/assert";
 import * as THREE from "three";
-import { VERTEXSIZE } from "../../src/sim/model/types.ts";
-import type { Model } from "../../src/sim/model/types.ts";
 import { SURF_DRAWSKY } from "../../src/sim/model/types.ts";
 import { worldDescBuild } from "../../src/render/frontend/world_desc.ts";
+import { glPolyForUnlitSurface } from "../../src/render/frontend/warp.ts";
+import { makeBrushModel, square } from "../support/brush_model.ts";
 import { skyPolyTriangles } from "../support/gl_polys.ts";
 
 await import("../../src/render/world_surfaces.ts");
@@ -17,56 +17,39 @@ const { rTexture, rTextureDispose } = await import(
 );
 const { threeResources } = await import("../../src/render/model_upload.ts");
 
-function poly(n: number, base: number) {
-  const verts = new Float32Array(n * VERTEXSIZE);
-  for (let i = 0; i < verts.length; i++) verts[i] = base + i * 0.25;
-  return { numverts: n, verts, next: null, flags: 0, chain: null };
-}
-
-// deno-lint-ignore no-explicit-any
-function skySurface(polys: any) {
-  return {
-    flags: SURF_DRAWSKY,
-    polys,
-    texinfo: { texture: { name: "sky1" } },
-    lightmaptexturenum: -1,
-    styles: new Uint8Array([0, 255, 255, 255]),
-  };
+function skySurface(verts: number[][], flags = SURF_DRAWSKY) {
+  const texture = { name: "sky1", width: 128, height: 128 };
+  return { flags, verts, texinfo: { texture }, lightmaptexturenum: -1 };
 }
 
 Deno.test("a world sky's geometry from the WorldDesc has its polygons' triangles", () => {
-  const made = () => [
-    skySurface({ ...poly(5, 0), next: poly(3, 40) }),
-    skySurface(poly(4, 90)),
-    skySurface(poly(4, 120)), // in no leaf: a brush model's, its entities' to draw
-    { ...skySurface(poly(4, 150)), flags: 0 }, // a wall, in the world batches
+  const surfaces = [
+    skySurface([...square(200), [100, -50, 0]]),
+    skySurface(square(16, 90)),
+    skySurface(square(16, 120)), // in no leaf: a brush model's, its entities' to draw
+    skySurface(square(16, 150), 0), // a wall, in the world batches
   ];
-  const surfaces = made();
-  const leaf = {
-    contents: -1,
-    firstmarksurface: [surfaces[0], surfaces[1], surfaces[3]],
-    nummarksurfaces: 3,
-  };
-  const worldmodel = {
-    numsurfaces: 4,
+  const worldmodel = makeBrushModel({
     surfaces,
-    numleafs: 1,
-    leafs: [null, leaf],
-  } as unknown as Model;
+    leafs: [null, {
+      contents: -1,
+      surfaces: [surfaces[0], surfaces[1], surfaces[3]],
+    }],
+  });
   sky.rBuildWorldSky(worldDescBuild(worldmodel));
 
-  const fresh = made();
   for (let k = 0; k < 2; k++) {
     // deno-lint-ignore no-explicit-any
     const built = sky.worldSky[k] as any;
     for (const layer of [0, 1]) {
       const cache = layer === 0 ? built._skyGeoCache : built._skyGeoCache2;
-      const want = skyPolyTriangles(fresh[k]);
+      const want = skyPolyTriangles(glPolyForUnlitSurface(worldmodel, k));
       assertEquals(
         Array.from(cache.geometry.attributes.position.array),
         want,
         `surface ${k} layer ${layer}`,
       );
+      assertEquals(want.length, [27, 18][k]);
       assertEquals(cache.geometry.attributes.uv.count, want.length / 3);
     }
     assertEquals(

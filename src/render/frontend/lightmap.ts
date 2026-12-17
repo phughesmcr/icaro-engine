@@ -17,14 +17,14 @@ import type {
 import { MAX_DLIGHTS, MAX_MODELS } from "../../sim/limits.ts";
 import { MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
 import {
+  DLIGHT_WORDS,
   type Model,
-  type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
+  type SurfaceTable,
 } from "../../sim/model/types.ts";
-import { dotProduct } from "../../sim/mathlib.ts";
-import { stainChangedSurfaces } from "../../fx/stain.ts";
+import { stainChangedSurfaces, stainMaps } from "../../fx/stain.ts";
 import {
   BLOCK_BYTES,
   BLOCK_HEIGHT,
@@ -123,38 +123,49 @@ let lastLightmapAllocated = 0;
  * page's rectangle to hold the surface's luxels.
  * @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps lightmap_modified
  */
-function rMarkLightmapRect(fa: MSurface, planes: number): void {
-  const page = fa.lightmaptexturenum;
+function rMarkLightmapRect(
+  surfaces: SurfaceTable,
+  surf: number,
+  planes: number,
+): void {
+  const page = surfaces.lightmaptexturenum[surf];
   _changes.dirty[page] |= planes;
-  rGrowRect(_changes.rects, page * 4, fa);
+  rGrowRect(_changes.rects, page * 4, surfaces, surf);
 }
 
 /**
  * Grows the rectangle at rects[o] (l, t, w, h) to hold the surface's luxels.
  * @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps theRect
  */
-function rGrowRect(rects: Int32Array, o: number, fa: MSurface): void {
-  if (fa.lightT < rects[o + 1]) {
+function rGrowRect(
+  rects: Int32Array,
+  o: number,
+  surfaces: SurfaceTable,
+  surf: number,
+): void {
+  const lightS = surfaces.lightS[surf], lightT = surfaces.lightT[surf];
+  if (lightT < rects[o + 1]) {
     if (rects[o + 3]) {
-      rects[o + 3] += rects[o + 1] - fa.lightT;
+      rects[o + 3] += rects[o + 1] - lightT;
     }
-    rects[o + 1] = fa.lightT;
+    rects[o + 1] = lightT;
   }
 
-  if (fa.lightS < rects[o]) {
+  if (lightS < rects[o]) {
     if (rects[o + 2]) {
-      rects[o + 2] += rects[o] - fa.lightS;
+      rects[o + 2] += rects[o] - lightS;
     }
-    rects[o] = fa.lightS;
+    rects[o] = lightS;
   }
 
-  const smax = (fa.extents[0] >> fa.lmshift) + 1;
-  const tmax = (fa.extents[1] >> fa.lmshift) + 1;
-  if ((rects[o + 2] + rects[o]) < (fa.lightS + smax)) {
-    rects[o + 2] = (fa.lightS - rects[o]) + smax;
+  const shift = surfaces.lmshift[surf];
+  const smax = (surfaces.extents[surf * 2] >> shift) + 1;
+  const tmax = (surfaces.extents[surf * 2 + 1] >> shift) + 1;
+  if ((rects[o + 2] + rects[o]) < (lightS + smax)) {
+    rects[o + 2] = (lightS - rects[o]) + smax;
   }
-  if ((rects[o + 3] + rects[o + 1]) < (fa.lightT + tmax)) {
-    rects[o + 3] = (fa.lightT - rects[o + 1]) + tmax;
+  if ((rects[o + 3] + rects[o + 1]) < (lightT + tmax)) {
+    rects[o + 3] = (lightT - rects[o + 1]) + tmax;
   }
 }
 
@@ -162,8 +173,8 @@ function rGrowRect(rects: Int32Array, o: number, fa: MSurface): void {
  * A liquid face with a lightmap: SURF_DRAWTURB without SURF_DRAWTILED
  * (bsp_geometry.ts loadFaces, from QuakeSpasm/Ironwail)
  */
-export function rIsLitTurb(s: MSurface): boolean {
-  return (s.flags & (SURF_DRAWTURB | SURF_DRAWTILED)) === SURF_DRAWTURB;
+export function rIsLitTurb(flags: number): boolean {
+  return (flags & (SURF_DRAWTURB | SURF_DRAWTILED)) === SURF_DRAWTURB;
 }
 
 /** QuakeSpasm/Ironwail R_DrawBrushModels_Water's choice of program */
@@ -180,41 +191,52 @@ export function rLitWaterActive(worldmodel: Model | null | undefined): boolean {
  * @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps
  */
 export function rUpdateSurfaceLightmap(
-  fa: MSurface,
+  model: Model,
+  surf: number,
   frame: RenderFrame | null,
   frameCount: number,
 ): void {
-  if (fa.dlightframe !== frameCount && !fa.cachedDlight) return;
+  const surfaces = model.surfaces!;
+  if (
+    surfaces.dlightframe[surf] !== frameCount &&
+    surfaces.cachedDlight[surf] === 0
+  ) return;
   if (!r_dynamic.value) return;
-  rMarkLightmapRect(fa, 1 << LM_DLIGHT);
-  rBuildDynamicLightmap(fa, frame, frameCount);
+  rMarkLightmapRect(surfaces, surf, 1 << LM_DLIGHT);
+  rBuildDynamicLightmap(model, surf, frame, frameCount);
 }
 
 // rAddDynamicLights
 
 /** @see WinQuake/gl_rsurf.c R_AddDynamicLights */
 export function rAddDynamicLights(
-  surf: MSurface,
+  model: Model,
+  surf: number,
   frame: RenderFrame | null,
 ): void {
   const clDlights = frame !== null ? frame.dlights : null;
   if (!clDlights) return;
 
-  const smax = (surf.extents[0] >> surf.lmshift) + 1;
-  const tmax = (surf.extents[1] >> surf.lmshift) + 1;
-  // C reads surf->texinfo and surf->plane unchecked: R_MarkLights only
-  // marks faces, which have both
-  const tex = surf.texinfo ?? null;
-  if (tex === null) return;
+  const surfaces = model.surfaces!; // and the rest, as it has the surface
+  const shift = surfaces.lmshift[surf];
+  const smax = (surfaces.extents[surf * 2] >> shift) + 1;
+  const tmax = (surfaces.extents[surf * 2 + 1] >> shift) + 1;
+  const plane = surfaces.plane[surf];
+  const n = model.planes!.normal, planeDist = model.planes!.dist[plane];
+  const decoupled = surfaces.lmvecs !== null;
+  const lmvecs = surfaces.lmvecs ?? model.texinfo!.vecs;
+  const u = (decoupled ? surf : surfaces.texinfo[surf]) * 8, v = u + 4;
 
   for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
-    if (!(surf.dlightbits[lnum >> 5] & (1 << (lnum & 31)))) {
+    const bits = surfaces.dlightbits[surf * DLIGHT_WORDS + (lnum >> 5)];
+    if ((bits & (1 << (lnum & 31))) === 0) {
       continue; // not lit by this light
     }
 
     const dl = clDlights[lnum];
     let rad = dl.radius;
-    let dist = dotProduct(dl.origin, surf.plane!.normal) - surf.plane!.dist;
+    let dist = dl.origin[0] * n[plane * 3] + dl.origin[1] * n[plane * 3 + 1] +
+      dl.origin[2] * n[plane * 3 + 2] - planeDist;
     rad -= Math.abs(dist);
     let minlight = dl.minlight;
     if (rad < minlight) {
@@ -225,27 +247,28 @@ export function rAddDynamicLights(
     // Use cached buffers to avoid per-call allocations (Golden Rule #4)
     const impact = _dlightImpact;
     for (let i = 0; i < 3; i++) {
-      impact[i] = dl.origin[i] - surf.plane!.normal[i] * dist;
+      impact[i] = dl.origin[i] - n[plane * 3 + i] * dist;
     }
 
     const local = _dlightLocal;
-    const lmvecs = surf.lmvecs ?? tex.vecs;
-    local[0] = dotProduct(impact, lmvecs[0]) + lmvecs[0][3];
-    local[1] = dotProduct(impact, lmvecs[1]) + lmvecs[1][3];
+    local[0] = impact[0] * lmvecs[u] + impact[1] * lmvecs[u + 1] +
+      impact[2] * lmvecs[u + 2] + lmvecs[u + 3];
+    local[1] = impact[0] * lmvecs[v] + impact[1] * lmvecs[v + 1] +
+      impact[2] * lmvecs[v + 2] + lmvecs[v + 3];
 
-    local[0] -= surf.texturemins[0];
-    local[1] -= surf.texturemins[1];
+    local[0] -= surfaces.texturemins[surf * 2];
+    local[1] -= surfaces.texturemins[surf * 2 + 1];
 
     // texels a sample, and world units a texel. QSS measures every face
     // without DECOUPLED_LM in texture texels (mod_lightscale_broken, as
     // vanilla), but takes a sample for 16 of them even when LMSHIFT says
     // otherwise; this measures the texels the face has.
-    const step = 1 << surf.lmshift;
+    const step = 1 << shift;
     let sunits = 1;
     let tunits = 1;
-    if (surf.lmvecs != null) {
-      sunits = 1 / Math.hypot(lmvecs[0][0], lmvecs[0][1], lmvecs[0][2]);
-      tunits = 1 / Math.hypot(lmvecs[1][0], lmvecs[1][1], lmvecs[1][2]);
+    if (decoupled) {
+      sunits = 1 / Math.hypot(lmvecs[u], lmvecs[u + 1], lmvecs[u + 2]);
+      tunits = 1 / Math.hypot(lmvecs[v], lmvecs[v + 1], lmvecs[v + 2]);
     }
 
     for (let t = 0; t < tmax; t++) {
@@ -292,27 +315,31 @@ export function rAddDynamicLights(
  * dynamic light is on it this frame.
  */
 export function rBuildDynamicLightmap(
-  surf: MSurface,
+  model: Model,
+  surf: number,
   frame: RenderFrame | null,
   frameCount: number,
 ): void {
-  const lit = surf.dlightframe === frameCount;
-  surf.cachedDlight = lit;
+  const surfaces = model.surfaces!;
+  const lit = surfaces.dlightframe[surf] === frameCount;
+  surfaces.cachedDlight[surf] = lit ? 1 : 0;
   const dest = lightmapShared[LM_DLIGHT];
   if (dest === null) return;
 
-  const smax = (surf.extents[0] >> surf.lmshift) + 1;
-  const tmax = (surf.extents[1] >> surf.lmshift) + 1;
+  const shift = surfaces.lmshift[surf];
+  const smax = (surfaces.extents[surf * 2] >> shift) + 1;
+  const tmax = (surfaces.extents[surf * 2 + 1] >> shift) + 1;
   const channels = lightmapBytes === 4 ? 3 : 1;
   if (lit) {
     blocklights.fill(0, 0, smax * tmax * channels);
-    rAddDynamicLights(surf, frame);
+    rAddDynamicLights(model, surf, frame);
     dlightWriteFrame = frameCount;
   }
 
   const overbright = gl_overbright.value !== 0;
-  let di = surf.lightmaptexturenum * BLOCK_BYTES +
-    (surf.lightT * BLOCK_WIDTH + surf.lightS) * 4;
+  let di = surfaces.lightmaptexturenum[surf] * BLOCK_BYTES +
+    (surfaces.lightT[surf] * BLOCK_WIDTH + surfaces.lightS[surf]) * 4;
+  const stain = rSurfaceStain(surfaces, surf);
   let bl = 0; // index into blocklights
   for (let t = 0; t < tmax; t++, di += (BLOCK_WIDTH - smax) * 4) {
     for (let s = 0; s < smax; s++, di += 4) {
@@ -330,11 +357,11 @@ export function rBuildDynamicLightmap(
         dest[di + 2] = r;
       }
       bl += channels;
-      if (surf.stain !== null && surf.stained) {
+      if (stain !== null) {
         const i = (t * smax + s) * 3;
-        dest[di] = rStain(dest[di], surf.stain[i]);
-        dest[di + 1] = rStain(dest[di + 1], surf.stain[i + 1]);
-        dest[di + 2] = rStain(dest[di + 2], surf.stain[i + 2]);
+        dest[di] = rStain(dest[di], stain[i]);
+        dest[di + 1] = rStain(dest[di + 1], stain[i + 1]);
+        dest[di + 2] = rStain(dest[di + 2], stain[i + 2]);
       }
     }
   }
@@ -345,10 +372,19 @@ function rStain(light: number, stain: number): number {
   return (127 + light * stain) >> 8;
 }
 
+/** The surface's stain while it darkens anything; only the world's have one. */
+function rSurfaceStain(
+  surfaces: SurfaceTable,
+  surf: number,
+): Uint8Array | null {
+  return surfaces.stained[surf] !== 0 ? stainMaps.get(surf) ?? null : null;
+}
+
 /** The surface's lightmaps: its styles up to the first 255. */
-export function rStyleCount(surf: MSurface): number {
+export function rStyleCount(surfaces: SurfaceTable, surf: number): number {
+  const styles = surfaces.styles, first = surf * MAXLIGHTMAPS;
   let count = 0;
-  while (count < MAXLIGHTMAPS && surf.styles[count] !== 255) count++;
+  while (count < MAXLIGHTMAPS && styles[first + count] !== 255) count++;
   return count;
 }
 
@@ -361,18 +397,20 @@ export function rStyleCount(surf: MSurface): number {
  * with only mono planes (r_stains was 0 as it loaded) takes the stain's mean,
  * where FTE's lightmaps have colour unless r_dynamic is 0 too.
  */
-function rFillSurfaceLightmap(surf: MSurface): void {
-  const samples = surf.samples;
-  if (samples == null) return;
-  const smax = (surf.extents[0] >> surf.lmshift) + 1;
-  const tmax = (surf.extents[1] >> surf.lmshift) + 1;
+function rFillSurfaceLightmap(model: Model, surf: number): void {
+  const surfaces = model.surfaces!;
+  const samples = model.lightdata;
+  const offset = surfaces.sampleOffset[surf];
+  if (samples === null || offset < 0) return;
+  const shift = surfaces.lmshift[surf];
+  const smax = (surfaces.extents[surf * 2] >> shift) + 1;
+  const tmax = (surfaces.extents[surf * 2 + 1] >> shift) + 1;
   const size = smax * tmax;
-  const offset = surf.sampleOffset || 0;
-  const styles = rStyleCount(surf);
+  const styles = rStyleCount(surfaces, surf);
 
-  const first = surf.lightmaptexturenum * BLOCK_BYTES +
-    (surf.lightT * BLOCK_WIDTH + surf.lightS) * 4;
-  const stain = surf.stained ? surf.stain : null;
+  const first = surfaces.lightmaptexturenum[surf] * BLOCK_BYTES +
+    (surfaces.lightT[surf] * BLOCK_WIDTH + surfaces.lightS[surf]) * 4;
+  const stain = rSurfaceStain(surfaces, surf);
   for (let i = 0; i < size; i++) {
     const d = first +
       (((i / smax) | 0) * BLOCK_WIDTH + i % smax) * 4;
@@ -386,7 +424,7 @@ function rFillSurfaceLightmap(surf: MSurface): void {
         continue;
       }
       for (let c = 0; c < 3; c++) {
-        let value = surf.rgbsamples === true ?
+        let value = model.litfile === true ?
           samples[offset + (m * size + i) * 3 + c] :
           samples[sample];
         if (stain !== null) value = rStain(value, stain[i * 3 + c]);
@@ -402,14 +440,15 @@ function rFillSurfaceLightmap(surf: MSurface): void {
  * plane takes its stain as it is built), and marks the style planes of their
  * pages changed. The backend's rBlendLightmaps uploads them.
  */
-export function rFillStains(): void {
+export function rFillStains(world: Model | null): void {
   const changed = stainChangedSurfaces;
-  if (changed.length === 0) return;
+  if (changed.length === 0 || world === null) return;
+  const surfaces = world.surfaces!; // they are its
   for (let n = 0; n < changed.length; n++) {
     const surf = changed[n];
-    surf.stainChanged = false;
-    rFillSurfaceLightmap(surf);
-    rMarkLightmapRect(surf, (1 << lightmapPlanes) - 1);
+    surfaces.stainChanged[surf] = 0;
+    rFillSurfaceLightmap(world, surf);
+    rMarkLightmapRect(surfaces, surf, (1 << lightmapPlanes) - 1);
   }
   changed.length = 0;
 }
@@ -484,23 +523,27 @@ function allocBlock(
 // glCreateSurfaceLightmap
 
 /** @see WinQuake/gl_rsurf.c GL_CreateSurfaceLightmap */
-export function glCreateSurfaceLightmap(surf: MSurface): void {
+export function glCreateSurfaceLightmap(
+  surfaces: SurfaceTable,
+  surf: number,
+): void {
   // QuakeSpasm/Ironwail: SURF_DRAWTILED (sky, TEX_SPECIAL liquids); a lit
   // liquid gets a lightmap (rIsLitTurb)
-  if (surf.flags & (SURF_DRAWSKY | SURF_DRAWTILED)) {
+  if ((surfaces.flags[surf] & (SURF_DRAWSKY | SURF_DRAWTILED)) !== 0) {
     return;
   }
 
-  const smax = (surf.extents[0] >> surf.lmshift) + 1;
-  const tmax = (surf.extents[1] >> surf.lmshift) + 1;
+  const shift = surfaces.lmshift[surf];
+  const smax = (surfaces.extents[surf * 2] >> shift) + 1;
+  const tmax = (surfaces.extents[surf * 2 + 1] >> shift) + 1;
 
   const outX = { value: 0 };
   const outY = { value: 0 };
-  surf.lightmaptexturenum = allocBlock(smax, tmax, outX, outY);
-  surf.lightS = outX.value;
-  surf.lightT = outY.value;
+  surfaces.lightmaptexturenum[surf] = allocBlock(smax, tmax, outX, outY);
+  surfaces.lightS[surf] = outX.value;
+  surfaces.lightT[surf] = outY.value;
   // rFillSurfaceLightmap writes it once every block is allocated
-  surf.cachedDlight = false;
+  surfaces.cachedDlight[surf] = 0;
 }
 
 export let lightmapPlanes = 1;
@@ -542,9 +585,9 @@ export function rFillLightmapPlanes(
     if (!m) break;
     if (m.surfaces == null || (m.name && m.name.charAt(0) === "*")) continue;
     for (let i = 0; i < m.numsurfaces; i++) {
-      const surf = m.surfaces[i];
-      if (surf.flags & (SURF_DRAWSKY | SURF_DRAWTILED)) continue;
-      styles = Math.max(styles, rStyleCount(surf));
+      const flags = m.surfaces.flags[i];
+      if ((flags & (SURF_DRAWSKY | SURF_DRAWTILED)) !== 0) continue;
+      styles = Math.max(styles, rStyleCount(m.surfaces, i));
     }
   }
   lightmapPlanes = Math.min(styles, 3);
@@ -563,9 +606,9 @@ export function rFillLightmapPlanes(
     if (!m) break;
     if (m.surfaces == null || (m.name && m.name.charAt(0) === "*")) continue;
     for (let i = 0; i < m.numsurfaces; i++) {
-      const surf = m.surfaces[i];
-      if (surf.flags & (SURF_DRAWSKY | SURF_DRAWTILED)) continue;
-      rFillSurfaceLightmap(surf);
+      const flags = m.surfaces.flags[i];
+      if ((flags & (SURF_DRAWSKY | SURF_DRAWTILED)) !== 0) continue;
+      rFillSurfaceLightmap(m, i);
     }
   }
 }

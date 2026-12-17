@@ -9,9 +9,7 @@ import { Cvar } from "../console/cvar_registry.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import { d8to24table } from "../platform/vid_state.ts";
 import {
-  type MNode,
   type Model,
-  type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
@@ -205,15 +203,16 @@ function addTriangle(
  * Cuts one surface to the mark's box
  * @see Quakespasm-Spiked Quake/r_part_fte.c Q1BSP_Fragment_Surface
  */
-function markSurface(model: Model, surf: MSurface): void {
+function markSurface(model: Model, surf: number): void {
+  const { flags, numedges, plane } = model.surfaces!; // it has the surface
   // water and sky take no decals
-  if ((surf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) !== 0) return;
-  let count = surf.numedges;
+  if ((flags[surf] & (SURF_DRAWSKY | SURF_DRAWTURB)) !== 0) return;
+  let count = numedges[surf];
   if (count < 3 || count > MAX_FRAGMENT_VERTS) return;
   if (r_decal_noperpendicular.value !== 0) {
-    const side = (surf.flags & SURF_PLANEBACK) !== 0 ? -1 : 1;
-    const p = surf.plane!.normal, m = _mark.normal;
-    if (side * (p[0] * m[0] + p[1] * m[1] + p[2] * m[2]) > -0.5) return;
+    const side = (flags[surf] & SURF_PLANEBACK) !== 0 ? -1 : 1;
+    const n = model.planes!.normal, p = plane[surf] * 3, m = _mark.normal;
+    if (side * (n[p] * m[0] + n[p + 1] * m[1] + n[p + 2] * m[2]) > -0.5) return;
   }
   let input = _polys[0], output = _polys[1];
   const vertexes = model.vertexes!;
@@ -237,21 +236,25 @@ function markSurface(model: Model, surf: MSurface): void {
   }
 }
 
-/** @see Quakespasm-Spiked Quake/r_part_fte.c Q1BSP_ClipDecalToNodes */
-function markNode(model: Model, node: MNode): void {
-  if (node.contents < 0) return;
-  const plane = node.plane!;
+/**
+ * Marks the surfaces at or below `node` (a child number: a leaf when negative)
+ * @see Quakespasm-Spiked Quake/r_part_fte.c Q1BSP_ClipDecalToNodes
+ */
+function markNode(model: Model, node: number): void {
+  if (node < 0) return;
+  const nodes = model.nodes!; // pscriptClipDecal checked
+  const n = nodes.normal;
   const c = _mark.center;
-  const dist = c[0] * plane.normal[0] + c[1] * plane.normal[1] +
-    c[2] * plane.normal[2] - plane.dist;
+  const dist = c[0] * n[node * 3] + c[1] * n[node * 3 + 1] +
+    c[2] * n[node * 3 + 2] - nodes.dist[node];
   const near = dist <= _mark.radius && dist >= -_mark.radius;
   if (near) {
-    for (let i = 0; i < node.numsurfaces; i++) {
-      markSurface(model, model.surfaces![node.firstsurface + i]);
-    }
+    const first = nodes.firstsurface[node];
+    const end = first + nodes.numsurfaces[node];
+    for (let i = first; i < end; i++) markSurface(model, i);
   }
-  if (near || dist > 0) markNode(model, node.children[0] as MNode);
-  if (near || dist < 0) markNode(model, node.children[1] as MNode);
+  if (near || dist > 0) markNode(model, nodes.children[node * 2]);
+  if (near || dist < 0) markNode(model, nodes.children[node * 2 + 1]);
 }
 
 /**
@@ -299,7 +302,7 @@ export function pscriptClipDecal(
     _mark.bias1 += t.texStride * Math.floor(Math.random() * t.texCount);
   }
   _mark.time = time;
-  markNode(model, model.nodes[model.hulls[0].firstclipnode]);
+  markNode(model, model.hulls[0].firstclipnode);
 }
 
 function remove(n: number): void {

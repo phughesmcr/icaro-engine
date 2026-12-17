@@ -141,7 +141,7 @@ Deno.test("an alias model loads what the server reads in both modes, and drawing
 });
 
 // A real map with water: the data's level map (GD_MAPS.level)
-Deno.test("a brush model keeps its hulls and extents in both modes, and warp polygons only for a client", async () => {
+Deno.test("a brush model keeps its hulls in both modes, and what only a renderer reads for a client", async () => {
   await TD_Mount();
   const name = "maps/" + GD_MAPS.level + ".bsp";
   if (await comEnsureFile(name) !== true) throw new Error(name + " missing");
@@ -156,13 +156,7 @@ Deno.test("a brush model keeps its hulls and extents in both modes, and warp pol
         data: bytes.buffer,
       });
       const mod = model_mod.modForName(name, true);
-      let polys = 0, extents = 0;
-      for (const s of mod.surfaces) {
-        if (s.polys != null) polys++;
-        extents += s.extents[0] + s.extents[1] + s.texturemins[0];
-      }
-
-      results.push({ mod, polys, extents });
+      results.push({ mod });
     };
     if (dedicated) TR_AsDedicated(load);
     else load();
@@ -171,7 +165,6 @@ Deno.test("a brush model keeps its hulls and extents in both modes, and warp pol
   const [ded, cl] = results;
   assertEqual(ded.mod.numsurfaces > 0, true, "has surfaces");
   assertEqual(ded.mod.numsurfaces, cl.mod.numsurfaces, "numsurfaces");
-  assertEqual(ded.extents, cl.extents, "extents and texturemins");
   assertEqual(
     ded.mod.hulls[1].lastclipnode,
     cl.mod.hulls[1].lastclipnode,
@@ -192,6 +185,13 @@ Deno.test("a brush model keeps its hulls and extents in both modes, and warp pol
   assertEqual(names(ded.mod), names(cl.mod), "texture names");
   assertEqual(!pixels(ded.mod), true, "dedicated: no texture pixels");
   assertEqual(!pixels(cl.mod), false, "client: texture pixels");
-  assertEqual(ded.polys, 0, "dedicated: no warp polygons");
-  assertEqual(cl.polys > 0, true, "client: warp polygons");
+  const drawn = ({ mod: { surfaces, nodes, leafs } }) =>
+    [surfaces.extents, nodes.minmaxs, leafs.visframe].map((a) => a.length);
+  assertEqual(drawn(ded).join(), "0,0,0", "dedicated: no draw-only fields");
+  const { numsurfaces, numnodes, leafs } = cl.mod;
+  assertEqual(
+    drawn(cl).join(),
+    [numsurfaces * 2, numnodes * 6, leafs.length].join(),
+    "client: draw-only fields",
+  );
 });

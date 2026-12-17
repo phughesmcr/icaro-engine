@@ -3,6 +3,7 @@
 // each call asks of the Scene under it.
 
 import { assertEquals } from "@std/assert";
+import { makeBrushModel } from "../../support/brush_model.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -180,21 +181,13 @@ function recorder() {
 
 /** A world of one leaf, with no surfaces or textures. */
 function tinyWorld(entities = "") {
-  const leaf = { efrags: null, contents: -1 };
-  return {
+  return makeBrushModel({
     name: "maps/tiny.bsp",
-    numleafs: 1,
-    leafs: [leaf, leaf],
-    nodes: [leaf],
-    numtextures: 0,
-    textures: [],
-    firstmodelsurface: 0,
-    nummodelsurfaces: 0,
-    numsurfaces: 0,
+    root: { contents: -1 },
     surfaces: [],
+    textures: [],
     entities,
-    // deno-lint-ignore no-explicit-any
-  } as any;
+  });
 }
 
 /** Runs `fn` with no world: every view is refused, but still passed on. */
@@ -455,10 +448,10 @@ Deno.test("beginView finds the view's leaf in the bound world", () => {
   const { port } = recorder();
   port.bind(clFrame, clWorld);
   inTinyWorld((world) => {
-    world.nodes[0].contents = -3;
-    frontState.rViewLeaf = null;
+    world.leafs!.contents[1] = -3;
+    frontState.rViewLeaf = -1;
     assertEquals(port.beginView(new Float32Array([1, 2, 3])), -3);
-    assertEquals(frontState.rViewLeaf === world.nodes[0], true);
+    assertEquals(frontState.rViewLeaf, 1);
     assertEquals([...port.feedback.rOrigin], [1, 2, 3]);
   });
 });

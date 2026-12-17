@@ -4,13 +4,11 @@
 import { CONTENTS_SOLID } from "../../sim/model/bspfile.ts";
 import { entScaleDecode } from "../../sim/limits.ts";
 import { Efrag, type Entity } from "../../sim/entity_types.ts";
-import { boxOnPlaneSide } from "../../sim/mathlib.ts";
-import type { MLeaf, MNode, Model } from "../../sim/model/types.ts";
+import { boxOnNodeSide } from "../../sim/mathlib.ts";
+import type { Model } from "../../sim/model/types.ts";
 
 // ENTITY FRAGMENT FUNCTIONS
 
-/** @see WinQuake/gl_refrag.c r_pefragtopnode */
-let rPefragtopnode: MNode | null = null;
 let lastlink: Efrag | null = null;
 const rEmins = new Float32Array(3);
 const rEmaxs = new Float32Array(3);
@@ -39,10 +37,8 @@ export function rClearLeafEfrags(
   worldmodel: Model | null | undefined,
 ): void {
   if (worldmodel === null || worldmodel === undefined) return;
-  if (worldmodel.leafs === null || worldmodel.leafs === undefined) return;
-  for (let i = 0; i < worldmodel.numleafs; i++) {
-    worldmodel.leafs[i].efrags = null;
-  }
+  if (worldmodel.leafs === null) return;
+  worldmodel.leafs.efrags = null;
 }
 
 /**
@@ -52,16 +48,20 @@ export function rClearLeafEfrags(
 export function rRemoveEfrags(ent: Entity): void {
   if (_cl == null) return;
 
+  const world = _cl.worldmodel;
+  const heads = world === null || world === undefined || world.leafs === null ?
+    null :
+    world.leafs.efrags;
   let ef = ent.efrag;
 
   while (ef != null) {
     // Remove from leaf's efrag list
     const leaf = ef.leaf;
-    if (leaf != null && leaf.efrags != null) {
-      if (leaf.efrags === ef) {
-        leaf.efrags = ef.leafnext;
+    if (leaf >= 0 && heads !== null) {
+      if (heads[leaf] === ef) {
+        heads[leaf] = ef.leafnext;
       } else {
-        let prev: Efrag | null = leaf.efrags;
+        let prev = heads[leaf];
         while (prev != null && prev.leafnext !== ef) {
           prev = prev.leafnext;
         }
@@ -108,23 +108,28 @@ function rGetEfrag(cl: EfragClientState): Efrag {
   return ef;
 }
 
-// C's r_addent global is the ent parameter here, and the client state rides along
-/** @see WinQuake/gl_refrag.c R_SplitEntityOnNode */
+/**
+ * Links `ent` to the leafs its box touches at or below `node` (a child number:
+ * `~leaf` when negative). C's r_addent global is the ent parameter.
+ *
+ * Not kept: the C's r_pefragtopnode, the first node that splits the entity,
+ * which only its software renderer reads.
+ * @see WinQuake/gl_refrag.c R_SplitEntityOnNode
+ */
 function rSplitEntityOnNode(
-  node: MNode | MLeaf | null,
+  world: Model,
+  node: number,
   ent: Entity,
   cl: EfragClientState,
 ): void {
-  if (node == null) return;
-  if (node.contents === CONTENTS_SOLID) return;
+  // rAddEfrags checked that the world has both
+  const nodes = world.nodes!;
+  const leafs = world.leafs!;
 
   // Add an efrag if the node is a leaf
-  if (node.contents < 0) {
-    if (rPefragtopnode == null) {
-      rPefragtopnode = node as MNode; // C stores the leaf as an mnode_t *
-    }
-
-    const leaf = node as MLeaf; // contents < 0: a leaf (C casts too)
+  if (node < 0) {
+    const leaf = ~node;
+    if (leafs.contents[leaf] === CONTENTS_SOLID) return;
 
     // Grab an efrag off the free list
     const ef = rGetEfrag(cl);
@@ -142,31 +147,23 @@ function rSplitEntityOnNode(
     ef.entnext = null;
 
     // Set the leaf links
+    if (leafs.efrags === null) {
+      leafs.efrags = new Array<Efrag | null>(leafs.length).fill(null);
+    }
     ef.leaf = leaf;
-    ef.leafnext = leaf.efrags;
-    leaf.efrags = ef;
+    ef.leafnext = leafs.efrags[leaf];
+    leafs.efrags[leaf] = ef;
 
     return;
   }
 
   // NODE_MIXED - recurse down the contacted sides
-  const splitplane = (node as MNode).plane!; // a node has a plane
-  const sides = boxOnPlaneSide(rEmins, rEmaxs, splitplane);
-
-  if (sides === 3) {
-    // Split on this plane
-    if (rPefragtopnode == null) {
-      rPefragtopnode = node as MNode;
-    }
+  const sides = boxOnNodeSide(rEmins, rEmaxs, nodes, node);
+  if ((sides & 1) !== 0) {
+    rSplitEntityOnNode(world, nodes.children[node * 2], ent, cl);
   }
-
-  // Recurse down the contacted sides
-  if (sides & 1) {
-    rSplitEntityOnNode((node as MNode).children[0], ent, cl);
-  }
-
-  if (sides & 2) {
-    rSplitEntityOnNode((node as MNode).children[1], ent, cl);
+  if ((sides & 2) !== 0) {
+    rSplitEntityOnNode(world, nodes.children[node * 2 + 1], ent, cl);
   }
 }
 
@@ -179,7 +176,6 @@ export function rAddEfrags(ent: Entity): void {
 
   // Initialize the entity's efrag chain
   lastlink = null;
-  rPefragtopnode = null;
 
   const entmodel = ent.model;
 
@@ -193,12 +189,11 @@ export function rAddEfrags(ent: Entity): void {
   // undefined too: cl.modelPrecache[1] when the server sent no models
   const worldmodel = cl.worldmodel;
   if (
-    worldmodel !== null && worldmodel !== undefined && worldmodel.nodes !== null
+    worldmodel !== null && worldmodel !== undefined &&
+    worldmodel.nodes !== null && worldmodel.leafs !== null
   ) {
-    rSplitEntityOnNode(worldmodel.nodes[0], ent, cl);
+    rSplitEntityOnNode(worldmodel, 0, ent, cl);
   }
-
-  ent.topnode = rPefragtopnode;
 }
 
 /**

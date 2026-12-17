@@ -8,11 +8,9 @@ import {
 } from "../../../src/platform/vid_state.ts";
 import {
   AliasHdr,
-  type MLeaf,
   mod_alias,
   mod_brush,
   type Model,
-  type MSurface,
   SURF_DRAWSKY,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
@@ -57,7 +55,7 @@ import { rLightmapChangesLoad } from "../../../src/render/frontend/lightmap.ts";
 import { stainChangedSurfaces } from "../../../src/fx/stain.ts";
 import { instancesNewMap } from "../../../src/render/frontend/instances.ts";
 import { MAX_DLIGHTS } from "../../../src/sim/limits.ts";
-import { DLight, Entity } from "../../../src/sim/entity_types.ts";
+import { DLight, Efrag, Entity } from "../../../src/sim/entity_types.ts";
 import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";
 import { cl, clDlights, clEntities } from "../../../src/client/session.ts";
 import {
@@ -82,6 +80,7 @@ import {
 } from "../../../src/render/frontend/refdef.ts";
 import { r_mirroralpha } from "../../../src/render/shared/cvars.ts";
 import { skyroom, skyroomPass } from "../../../src/render/frontend/sky_room.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 
 interface Drawn {
   pass: ScenePass;
@@ -116,81 +115,44 @@ const UNSTEPPED = 999;
 // The plane x = 0, the skyroom in front and the view behind; neither leaf's PVS
 // sees the other. On the plane, a sky and a wall in each leaf; under water, so
 // that they show from both sides.
-const minmaxs = new Float32Array([-4096, -4096, -4096, 4096, 4096, 4096]);
-const surface = (flags: number, name: string) => ({
-  flags: flags | SURF_UNDERWATER,
-  styles: [255],
-  visframe: -1,
-  lightmaptexturenum: -1,
-  dlightframe: -1,
+const plane = { normal: [1, 0, 0], type: 0 };
+const names = ["room sky", "room wall", "main sky", "main wall"];
+const wallSurfaces = names.map((name, i) => ({
+  flags: (i % 2 === 0 ? SURF_DRAWSKY : 0) | SURF_UNDERWATER,
+  styles: [255, 255, 255, 255],
   texinfo: { texture: { name, animTotal: 0 } },
-  plane: { normal: new Float32Array([1, 0, 0]), dist: 0, type: 0, signbits: 0 },
-});
-const surfaces = [
-  surface(SURF_DRAWSKY, "room sky"),
-  surface(0, "room wall"),
-  surface(SURF_DRAWSKY, "main sky"),
-  surface(0, "main wall"),
+  plane,
+}));
+// the leafs' numbers; WALL, in no node, is a solid one that main sees
+const ROOM = 1, MAIN = 2, WALL = 3;
+const leafs = [
+  { contents: CONTENTS_EMPTY, visofs: 0, surfaces: wallSurfaces.slice(0, 2) },
+  { contents: CONTENTS_WATER, visofs: 1, surfaces: wallSurfaces.slice(2) },
 ];
-const makeLeaf = (name: string, contents: number, bit: number) => ({
-  name,
-  contents,
-  minmaxs,
-  visframe: 0,
-  compressedVis: Uint8Array.of(1 << bit),
-  compressedVisOffset: 0,
-  firstmarksurface: surfaces.slice(bit * 2, bit * 2 + 2),
-  nummarksurfaces: 2,
-  parent: null as unknown,
-  efrags: null as unknown,
-});
-const room = makeLeaf("room", CONTENTS_EMPTY, 0);
-const main = makeLeaf("main", CONTENTS_WATER, 1);
-const solid = { name: "solid", contents: CONTENTS_SOLID, minmaxs };
-const node = {
-  contents: 0,
-  minmaxs,
-  visframe: 0,
-  parent: null,
-  plane: { normal: [1, 0, 0], dist: 0, type: 0 },
-  children: [room, main],
-  firstsurface: 0,
-  numsurfaces: surfaces.length,
-};
-room.parent = node;
-main.parent = node;
-const worldmodel = {
+const worldmodel = makeBrushModel({
   name: "maps/passes.bsp",
   type: mod_brush,
-  entities: "",
-  nodes: [node],
+  root: { plane, children: [leafs[0], leafs[1]], numsurfaces: names.length },
+  leafs: [null, ...leafs, { contents: CONTENTS_SOLID, visofs: 1 }],
   numleafs: 2,
-  leafs: [solid, room, main],
-  surfaces,
-  numsurfaces: surfaces.length,
-  firstmodelsurface: 0,
-  nummodelsurfaces: surfaces.length,
+  visdata: Uint8Array.of(0b01, 0b10),
+  surfaces: wallSurfaces,
   textures: [],
-} as unknown as Model;
+});
+const surfaces = worldmodel.surfaces!;
+const textureOf = (surf: number) =>
+  worldmodel.texinfo!.texture[surfaces.texinfo[surf]]!;
 const world = { worldmodel } as unknown as RenderWorld;
 
 // a brush entity's model: one face, turned to -x
-const brushFace = {
-  flags: SURF_PLANEBACK,
-  styles: [255],
-  lightmaptexturenum: -1,
-  dlightframe: -1,
-  plane: { normal: [1, 0, 0], dist: 0 },
-};
-const brushModel = {
+const brushModel = makeBrushModel({
   type: mod_brush,
-  mins: [-8, -8, -8],
-  maxs: [8, 8, 8],
+  mins: Float32Array.of(-8, -8, -8),
+  maxs: Float32Array.of(8, 8, 8),
   radius: 14,
-  firstmodelsurface: 0,
-  nummodelsurfaces: 1,
-  surfaces: [brushFace],
-} as unknown as Model;
+  surfaces: [{ flags: SURF_PLANEBACK, styles: [255, 255, 255, 255], plane }],
+});
+const brushFlags = brushModel.surfaces!.flags;
 const aliasModel = {
   type: mod_alias,
   name: "progs/a.mdl",
@@ -212,8 +174,6 @@ function entity(model: Model, origin: number[]): Entity {
   e.origin.set(origin);
   return e;
 }
-
-const asLeaf = (leaf: unknown) => leaf as MLeaf;
 
 const OLD_FLASHBLEND = gl_flashblend.value;
 const OLD_ENHANCED = r_enhancedmodels.value;
@@ -237,22 +197,23 @@ function draw(): Drawn[] {
 
 function setUp(): void {
   gl_flashblend.value = 0;
-  brushFace.flags = SURF_PLANEBACK;
+  brushFlags[0] = SURF_PLANEBACK;
   worldmodel.textures = [];
   worldmodel.entities = "";
   r_mirroralpha.value = 1;
   r_drawentities.value = 1;
   r_drawviewmodel.value = 1;
   r_enhancedmodels.value = 0;
-  surfaces[2].flags |= SURF_DRAWSKY;
+  surfaces.flags[2] |= SURF_DRAWSKY;
   drawn = [];
-  for (const s of surfaces) s.visframe = -1;
+  surfaces.visframe.fill(-1);
+  worldmodel.leafs!.visframe.fill(0);
   state = {
     rWorldEntity: { model: worldmodel } as PassesState["rWorldEntity"],
     rFrameCount: 10,
     rVisFrameCount: 20,
-    rViewLeaf: asLeaf(main),
-    rOldViewLeaf: null,
+    rViewLeaf: MAIN,
+    rOldViewLeaf: -1,
     mirrortexturenum: -1,
     cBrushPolys: 99,
   };
@@ -274,17 +235,15 @@ function setUp(): void {
     sv_gravity: 800,
   } as unknown as RenderFrame;
   // a static entity in each leaf
-  for (const leaf of [room, main]) {
-    leaf.visframe = 0;
-    leaf.efrags = {
-      entity: { visframe: -1, model: { type: -1 } },
-      leafnext: null,
-    };
-  }
+  worldmodel.leafs!.efrags = [ROOM, MAIN].reduce((heads, leaf) => {
+    heads[leaf] = new Efrag();
+    heads[leaf].entity = entity({ type: -1 } as unknown as Model, [0, 0, 0]);
+    return heads;
+  }, [] as Efrag[]);
   const record = newViewRecord();
-  const list = () => ({ index: new Int32Array(surfaces.length), count: 0 });
+  const list = () => ({ index: new Int32Array(names.length), count: 0 });
   const table = {
-    surfaceVisible: new Uint8Array(surfaces.length),
+    surfaceVisible: new Uint8Array(names.length),
     visibleChanged: false,
     sky: list(),
     mirror: list(),
@@ -326,9 +285,8 @@ function setUp(): void {
         yaw: Math.round(record.angles[1]),
         faces: Math.round(Math.atan2(vpn[1], vpn[0]) * 180 / Math.PI),
         eye: [...rOrigin],
-        leaf: (state.rViewLeaf as unknown as { name: string }).name,
-        shown: surfaces.filter((_s, i) => table.surfaceVisible[i] !== 0)
-          .map((s) => s.texinfo.texture.name),
+        leaf: ["", "room", "main"][state.rViewLeaf],
+        shown: names.filter((_, i) => table.surfaceVisible[i] !== 0),
         sky: [...table.sky.index.subarray(0, table.sky.count)],
         visedicts: frame.numvisedicts,
         polys: pass === "view" ? view().brushPolys : state.cBrushPolys,
@@ -458,8 +416,8 @@ it("puts the view's camera back when the skyroom's pass throws", () => {
   assertEquals([...view().origin], [-32, 8, 24]);
   assertEquals(Math.round(view().angles[1]), 30);
   assertEquals([...rOrigin], [-31, 8, 24]);
-  assertEquals(state.rViewLeaf === asLeaf(main), true);
-  assertEquals(state.rOldViewLeaf, null, "its leaves are marked again");
+  assertEquals(state.rViewLeaf, MAIN);
+  assertEquals(state.rOldViewLeaf, -1, "its leaves are marked again");
   assertEquals(frame.numvisedicts, 3);
 });
 
@@ -504,7 +462,7 @@ it("lists and marks nothing for a view without the world", () => {
 });
 
 it("keeps the surfaces' change until the renderer has shown it", () => {
-  surfaces[2].flags &= ~SURF_DRAWSKY; // no skyroom: each view is from one leaf
+  surfaces.flags[2] &= ~SURF_DRAWSKY; // no skyroom: each view is from one leaf
   draw();
   const { world: table } = scene.tables;
   for (const changed of [false, true]) {
@@ -583,14 +541,14 @@ it("clears the last view's sky mask", () => {
 });
 
 it("notes the sky of the view alone, from outside a solid leaf", () => {
-  surfaces[2].flags &= ~SURF_DRAWSKY;
+  surfaces.flags[2] &= ~SURF_DRAWSKY;
   draw(); // the room's own sky doesn't count
   assertEquals(skyroomPass.visible, false);
 
-  surfaces[2].flags |= SURF_DRAWSKY;
+  surfaces.flags[2] |= SURF_DRAWSKY;
   // an eye in the wall, whose leaf's PVS has the view's leaf
-  state.rViewLeaf = asLeaf({ ...main, contents: CONTENTS_SOLID });
-  brushFace.flags |= SURF_DRAWSKY;
+  state.rViewLeaf = WALL;
+  brushFlags[0] |= SURF_DRAWSKY;
   frame.visedicts[0] = entity(brushModel, [64, 62, 24]);
   const [, view] = [...draw(), ...draw()];
   assertEquals(view.sky, [2], "the sky is drawn");
@@ -598,8 +556,8 @@ it("notes the sky of the view alone, from outside a solid leaf", () => {
 });
 
 it("notes a brush entity's sky, the view's alone", () => {
-  surfaces[2].flags &= ~SURF_DRAWSKY;
-  brushFace.flags |= SURF_DRAWSKY;
+  surfaces.flags[2] &= ~SURF_DRAWSKY;
+  brushFlags[0] |= SURF_DRAWSKY;
   // ahead of the view's eye, then of the skyroom's and above the view
   frame.visedicts[0] = entity(brushModel, [64, 62, 24]);
   draw();
@@ -623,13 +581,13 @@ it("notes the world's sky though the view's draw throws", () => {
 
 it("doesn't take what a view into a target saw for the screen's", () => {
   view().viewtarget = 4;
-  surfaces[2].flags &= ~SURF_DRAWSKY;
+  surfaces.flags[2] &= ~SURF_DRAWSKY;
   draw();
   assertEquals(skyroomPass.visible, true, "no sky there");
 
-  surfaces[2].flags |= SURF_DRAWSKY;
+  surfaces.flags[2] |= SURF_DRAWSKY;
   skyroomPass.visible = false;
-  brushFace.flags |= SURF_DRAWSKY;
+  brushFlags[0] |= SURF_DRAWSKY;
   frame.visedicts[0] = entity(brushModel, [64, 62, 24]);
   draw();
   assertEquals(skyroomPass.visible, false, "sky there");
@@ -669,7 +627,7 @@ it("lists each pass's entities, the weapon and the mirror's body in the view's",
   view().viewtarget = -1;
 
   // a mirror in the view's leaf
-  worldmodel.textures = [surfaces[3].texinfo.texture] as Model["textures"];
+  worldmodel.textures = [textureOf(3)];
   (state as { mirrortexturenum: number }).mirrortexturenum = 0;
   r_mirroralpha.value = 0.5;
   assertEquals(rows(), [
@@ -745,7 +703,7 @@ it("lights each pass's alias rows, the weapon's and the mirror body's too", () =
   frame.visedicts[0].angles[1] = 90;
   frame.visedicts[1] = entity(brushModel, [3000, 1800, 0]);
   (frame as { drawviewmodel: boolean }).drawviewmodel = true;
-  worldmodel.textures = [surfaces[3].texinfo.texture] as Model["textures"];
+  worldmodel.textures = [textureOf(3)];
   lit.textures = worldmodel.textures;
   (state as { mirrortexturenum: number }).mirrortexturenum = 0;
   r_mirroralpha.value = 0.5;
@@ -757,9 +715,9 @@ it("lights each pass's alias rows, the weapon's and the mirror body's too", () =
 });
 
 // Makes one of the world's walls a ceiling around (x, 0, 128) that drips
-function ceiling(wall: typeof surfaces[0], at: number): void {
+function ceiling(wall: number, at: number): void {
   const corners = [[-64, -64], [64, -64], [64, 64], [-64, 64]];
-  const { texture } = wall.texinfo;
+  const texture = textureOf(wall);
   Object.assign(worldmodel, {
     entities: `{\n"_texpart_${texture.name}" "drip"\n}\n`,
     textures: [texture],
@@ -767,7 +725,8 @@ function ceiling(wall: typeof surfaces[0], at: number): void {
     edges: new Uint32Array([0, 1, 1, 2, 2, 3, 3, 0]),
     vertexes: new Float32Array(corners.flatMap(([x, y]) => [at + x, y, 128])),
   });
-  Object.assign(wall, { firstedge: 0, numedges: 4 });
+  surfaces.firstedge[wall] = 0;
+  surfaces.numedges[wall] = 4;
 }
 
 // Runs fn with the ceiling's drops of this kind falling in `map`
@@ -801,7 +760,7 @@ function withRain(drop: string, fn: () => void, map = worldmodel): void {
 
 it("rains from a surface only the skyroom saw, by its camera", () => {
   // the room's wall, far from the view, over the room's camera
-  ceiling(surfaces[1], 3000);
+  ceiling(1, 3000);
   withRain("die 5", () => {
     const drops = () => {
       scripted.count = 0;
@@ -820,7 +779,7 @@ it("rains from a surface only the skyroom saw, by its camera", () => {
 });
 
 it("lights the view's rows by a light the particles' step starts, in the same frame", () => {
-  ceiling(surfaces[3], 0);
+  ceiling(3, 0);
   const lit = { ...worldmodel, lightdata: new Uint8Array(1), visdata: null };
   const litWorld = { worldmodel: lit } as unknown as RenderWorld;
   frame.visedicts[0] = entity(aliasModel, [0, 0, 100]);
@@ -879,29 +838,19 @@ it("prints r_pos' line after a view on the screen only", () => {
 it("fills the light and the stains before each pass is drawn", () => {
   const old = [r_fullbright.value, gl_overbright.value];
   gl_overbright.value = 0; // full light is 1, not the half that 1 doubles
-  const stained = {
-    ...surfaces[0],
-    samples: null,
-    extents: [0, 0],
-    lmshift: 4,
-    lightS: 0,
-    lightT: 0,
-    stainChanged: true,
-    lightmaptexturenum: 0,
-  } as unknown as MSurface;
   rLightmapChangesLoad({ rects: new Int32Array(4), dirty: new Uint8Array(1) });
   try {
     for (const value of [1, 0]) {
       r_fullbright.value = value;
       worldmodel.lightdata = new Uint8Array(1);
       lightsDrawn = [];
-      stainChangedSurfaces.push(stained);
+      stainChangedSurfaces.push(0);
       draw();
       assertEquals(lightsDrawn, [[value, 0], [value, 0]]);
     }
     skyroom.enabled = false;
     lightsDrawn = [];
-    stainChangedSurfaces.push(stained);
+    stainChangedSurfaces.push(0);
     draw();
     assertEquals(lightsDrawn, [[0, 0]], "the view alone");
   } finally {

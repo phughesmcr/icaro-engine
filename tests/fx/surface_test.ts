@@ -17,6 +17,7 @@ import {
 import { Entity } from "../../src/sim/entity_types.ts";
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
 import { mod_brush, SURF_PLANEBACK } from "../../src/sim/model/types.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
 
 const CONFIG = `
 r_part tex_sky1
@@ -35,30 +36,22 @@ r_part snow
 
 /** A ceiling 128 units square at height 128, facing down, in the open */
 function ceiling(texture, entities = "") {
-  const corners = [[-64, -64], [64, -64], [64, 64], [-64, 64]];
   const sky = { name: texture };
-  const plane = { normal: new Float32Array([0, 0, 1]), dist: 128 };
-  return {
+  return makeBrushModel({
     name: "maps/rain.bsp",
     type: mod_brush,
     entities,
     textures: [sky],
     // a point is in one empty leaf
-    nodes: [{ contents: CONTENTS_EMPTY }],
+    root: { contents: CONTENTS_EMPTY },
     surfaces: [{
       flags: SURF_PLANEBACK,
-      plane,
-      firstedge: 0,
-      numedges: 4,
+      plane: { normal: [0, 0, 1], dist: 128 },
+      verts: [[-64, -64, 128], [64, -64, 128], [64, 64, 128], [-64, 64, 128]],
       texinfo: { texture: sky },
       visframe: 7,
     }],
-    firstmodelsurface: 0,
-    nummodelsurfaces: 1,
-    surfedges: new Int32Array([0, 1, 2, 3]),
-    edges: new Uint32Array([0, 1, 1, 2, 2, 3, 3, 0]),
-    vertexes: new Float32Array(corners.flatMap(([x, y]) => [x, y, 128])),
-  };
+  });
 }
 
 /** Runs `fn` with `world` as the level and the CONFIG effects loaded */

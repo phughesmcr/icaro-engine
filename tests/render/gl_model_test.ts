@@ -3,6 +3,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../support/assert.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
 import { glTexFilter } from "../../src/render/shared/texture_filter.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -293,38 +294,18 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
   }
 });
 
-function makeModel() {
-  return {
-    // deno-fmt-ignore
-    vertexes: new Float32Array([
-      0, 0, 0,
-      -96, -96, 0,
-      96, -96, 0,
-      96, 96, 0,
-      -96, 96, 0,
-    ]),
-    edges: new Uint32Array([0, 0, 1, 2, 2, 3, 3, 4, 4, 1]),
-    surfedges: new Int32Array([1, 2, 3, 4]),
-  };
-}
+/** A 192 unit square of liquid or sky */
+const square = () =>
+  makeBrushModel({
+    surfaces: [{
+      verts: [[-96, -96, 0], [96, -96, 0], [96, 96, 0], [-96, 96, 0]],
+      texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+    }],
+  });
 
-function makeSurface() {
-  return {
-    firstedge: 0,
-    numedges: 4,
-    polys: null,
-    texinfo: {
-      vecs: [
-        new Float32Array([1, 0, 0, 0]),
-        new Float32Array([0, 1, 0, 0]),
-      ],
-    },
-  };
-}
-
-function countPolys(surface) {
+function countPolys(polys) {
   let count = 0;
-  for (let poly = surface.polys; poly != null; poly = poly.next) count++;
+  for (let poly = polys; poly !== null; poly = poly.next) count++;
   return count;
 }
 
@@ -348,15 +329,13 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
       "subdivision archive flag",
     );
 
-    gl_warp.glWarpSetLoadmodel(makeModel());
+    const model = square();
     cmdExecuteString('gl_subdivide_size "128"', srcCommand);
-    const coarse = makeSurface();
-    gl_warp.glSubdivideSurface(coarse);
+    const coarse = gl_warp.glSubdivideSurface(model, 0);
     assertEqual(countPolys(coarse), 4, "128-unit subdivision count");
 
     cmdExecuteString('gl_subdivide_size "64"', srcCommand);
-    const fine = makeSurface();
-    gl_warp.glSubdivideSurface(fine);
+    const fine = gl_warp.glSubdivideSurface(model, 0);
     assertEqual(countPolys(fine), 16, "64-unit subdivision count");
     assertEqual(
       gl_subdivide_size.value,
@@ -368,28 +347,24 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
     }
   } finally {
     cvarSet("gl_subdivide_size", oldString);
-    gl_warp.glWarpSetLoadmodel(null);
   }
 });
 
 Deno.test("a sky face gets one polygon however small gl_subdivide_size is", () => {
   const oldString = gl_subdivide_size.string;
   try {
-    gl_warp.glWarpSetLoadmodel(makeModel());
+    const model = square();
     cmdExecuteString('gl_subdivide_size "64"', srcCommand);
-    const water = makeSurface();
-    gl_warp.glSubdivideSurface(water);
+    const water = gl_warp.glSubdivideSurface(model, 0);
     assertEqual(countPolys(water), 16, "a liquid face is cut");
 
-    const sky = makeSurface();
-    gl_warp.glPolyForUnlitSurface(sky);
+    const sky = gl_warp.glPolyForUnlitSurface(model, 0);
     assertEqual(countPolys(sky), 1, "a sky face is not");
-    assertEqual(sky.polys.numverts, 4, "with the face's own vertices");
-    assertEqual(sky.polys.verts[2][0], 96, "in edge order");
-    assertEqual(sky.polys.verts[2][3], 96, "and the texinfo's s");
+    assertEqual(sky.numverts, 4, "with the face's own vertices");
+    assertEqual(sky.verts[2 * 7], 96, "in edge order");
+    assertEqual(sky.verts[2 * 7 + 3], 96, "and the texinfo's s");
   } finally {
     cvarSet("gl_subdivide_size", oldString);
-    gl_warp.glWarpSetLoadmodel(null);
   }
 });
 
@@ -767,20 +742,20 @@ Deno.test("PVS rows fit maps with more than 8192 leafs", () => {
   assertEqual(mod.numleafs, numleafs - 1, "visleafs");
   const bytes = (mod.numleafs + 7) >> 3;
 
-  const novis = shared_mod.modLeafPVS(mod.leafs[0], mod);
+  const novis = shared_mod.modLeafPVS(0, mod);
   if (novis.length < bytes) {
     throw new Error(`mod_novis holds ${novis.length} bytes, needs ${bytes}`);
   }
   assertEqual(novis[bytes - 1], 0xff, "mod_novis last byte");
 
-  const pvs = shared_mod.modLeafPVS(mod.leafs[numleafs - 1], mod);
+  const pvs = shared_mod.modLeafPVS(numleafs - 1, mod);
   if (pvs.length < bytes) {
     throw new Error(`decompressed holds ${pvs.length} bytes, needs ${bytes}`);
   }
   assertEqual(pvs[bytes - 1], 0xff, "no-vis leaf: last byte visible");
 
   // the same row object is reused: no allocation per call
-  assertEqual(shared_mod.modLeafPVS(mod.leafs[1], mod), pvs, "row reused");
+  assertEqual(shared_mod.modLeafPVS(1, mod), pvs, "row reused");
 });
 
 Deno.test("Mod_LoadLeafs rejects more than MAX_MAP_LEAFS leafs", () => {
@@ -806,23 +781,16 @@ Deno.test("node children are read unsigned", () => {
   lumps[bspfile.LUMP_NODES] = nodesLump(nodes);
 
   const mod = loadBsp(buildBsp(lumps));
+  const { children, parent } = mod.nodes;
+  assertEqual(children[0], 32769, "node index past 32767");
+  assertEqual(children[1], ~1, "leaf 1");
+  assertEqual(children[32769 * 2], ~2, "leaf 2");
   assertEqual(
-    mod.nodes[0].children[0],
-    mod.nodes[32769],
-    "node index past 32767",
-  );
-  assertEqual(mod.nodes[0].children[1], mod.leafs[1], "leaf 1");
-  assertEqual(mod.nodes[32769].children[0], mod.leafs[2], "leaf 2");
-  assertEqual(
-    mod.nodes[32769].children[1],
-    mod.leafs[0],
+    children[32769 * 2 + 1],
+    ~0,
     "bad leaf index maps to the solid leaf",
   );
-  assertEqual(
-    mod.nodes[32769].parent,
-    mod.nodes[0],
-    "parent set through the far child",
-  );
+  assertEqual(parent[32769], 0, "parent set through the far child");
 
   // hull 0 keeps the node index rather than wrapping it
   assertEqual(mod.hulls[0].tree.child0[0], 32769, "hull 0 child");
@@ -1018,7 +986,7 @@ Deno.test("ModelCache loads a model again after a failed load or when needload i
   assertEqual(loads, 3, "needload loads it again");
 });
 
-Deno.test("ModelCache.pointInLeaf traverses BSP nodes via isLeafNode", () => {
+Deno.test("ModelCache.pointInLeaf walks the BSP nodes to a leaf's number", () => {
   const cache = new ModelCache();
   assertThrows(
     () => cache.pointInLeaf([0, 0, 0], null),
@@ -1026,57 +994,34 @@ Deno.test("ModelCache.pointInLeaf traverses BSP nodes via isLeafNode", () => {
     "null model throws",
   );
 
-  const mod = new types_mod.Model();
   assertThrows(
-    () => cache.pointInLeaf([0, 0, 0], mod),
+    () => cache.pointInLeaf([0, 0, 0], new types_mod.Model()),
     /Mod_PointInLeaf: bad model/,
     "model without nodes throws",
   );
 
-  // Two-level tree:
-  // root splits on x = 10 -> front: leafFront, back: subNode
-  // subNode splits on y = 0 -> front: leafBackPosY, back: leafBackNegY
-  const leafFront = new types_mod.MLeaf();
-  leafFront.contents = bspfile.CONTENTS_EMPTY;
-  leafFront._leafIndex = 1;
+  const mod = makeBrushModel({
+    root: {
+      plane: { normal: [1, 0, 0], dist: 10 },
+      children: [{ contents: bspfile.CONTENTS_EMPTY }, {
+        plane: { normal: [0, 1, 0] },
+        children: [
+          { contents: bspfile.CONTENTS_WATER },
+          { contents: bspfile.CONTENTS_SOLID },
+        ],
+      }],
+    },
+  });
 
-  const leafBackPosY = new types_mod.MLeaf();
-  leafBackPosY.contents = bspfile.CONTENTS_WATER;
-  leafBackPosY._leafIndex = 2;
-
-  const leafBackNegY = new types_mod.MLeaf();
-  leafBackNegY.contents = bspfile.CONTENTS_SOLID;
-  leafBackNegY._leafIndex = 3;
-
-  const planeX = new types_mod.MPlane();
-  planeX.normal.set([1, 0, 0]);
-  planeX.dist = 10;
-
-  const planeY = new types_mod.MPlane();
-  planeY.normal.set([0, 1, 0]);
-  planeY.dist = 0;
-
-  const subNode = new types_mod.MNode();
-  subNode.contents = 0;
-  subNode.plane = planeY;
-  subNode.children = [leafBackPosY, leafBackNegY];
-
-  const root = new types_mod.MNode();
-  root.contents = 0;
-  root.plane = planeX;
-  root.children = [leafFront, subNode];
-
-  mod.nodes = [root, subNode];
-
-  assertEqual(cache.pointInLeaf([15, 0, 0], mod), leafFront, "x > 10 -> front");
+  assertEqual(cache.pointInLeaf([15, 0, 0], mod), 1, "x > 10 -> front");
   assertEqual(
     cache.pointInLeaf([10, 5, 0], mod),
-    leafBackPosY,
+    2,
     "x == 10 goes back, y > 0 -> backPosY",
   );
   assertEqual(
     cache.pointInLeaf([-5, -1, 42], mod),
-    leafBackNegY,
+    3,
     "x < 10, y < 0 -> backNegY",
   );
 });
@@ -1114,7 +1059,7 @@ Deno.test("ModelCache.loadModel rejects truncated buffers, and readString stays 
   assertEqual(readString(bytes, 100, 10), "", "offset past end returns empty");
 });
 
-Deno.test("ModelCache.decompressVis guards negative inOffset and BSP loadLeafs treats visofs < 0 as null", () => {
+Deno.test("ModelCache.decompressVis guards negative inOffset and BSP loadLeafs treats visofs < 0 as none", () => {
   const warnings = [];
   const cache = new ModelCache({ printf: (msg) => warnings.push(msg) });
   const model = new types_mod.Model();
@@ -1130,12 +1075,11 @@ Deno.test("ModelCache.decompressVis guards negative inOffset and BSP loadLeafs t
   assertEqual(model.viswarn, true, "negative inOffset warned once");
   assertEqual(warnings.length, 1, "single warning emitted");
 
-  // BSP leaf with negative visofs < -1 treats compressedVis as null
+  // BSP leaf with negative visofs < -1 has no row
   const lumps = minimalLumps(2);
   const leafView = new DataView(lumps[bspfile.LUMP_LEAFS].buffer);
   leafView.setInt32(28 + 4, -42, true); // leaf 1 visofs = -42
   lumps[bspfile.LUMP_VISIBILITY] = new Uint8Array([0xff]);
   const bsp = loadBsp(buildBsp(lumps));
-  assertEqual(bsp.leafs[1].compressedVis, null, "visofs < 0 -> null vis");
-  assertEqual(bsp.leafs[1].compressedVisOffset, 0, "visofs < 0 -> offset 0");
+  assertEqual(bsp.leafs.visofs[1], -1, "visofs < 0 -> no vis");
 });

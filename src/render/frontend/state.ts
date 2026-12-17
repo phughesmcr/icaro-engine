@@ -9,7 +9,6 @@
 // fill a view take it as an argument, typed by what they use of it.
 
 import type { Entity } from "../../sim/entity_types.ts";
-import type { MLeaf } from "../../sim/model/types.ts";
 
 interface FrontState {
   /**
@@ -29,10 +28,16 @@ interface FrontState {
   rFrameCount: number;
   /** @see WinQuake/gl_rmain.c c_brush_polys */
   cBrushPolys: number;
-  /** @see WinQuake/gl_rmain.c r_viewleaf */
-  rViewLeaf: MLeaf | null;
-  /** @see WinQuake/gl_rmain.c r_oldviewleaf */
-  rOldViewLeaf: MLeaf | null;
+  /**
+   * The world's leaf the view is in, -1 for none.
+   * @see WinQuake/gl_rmain.c r_viewleaf
+   */
+  rViewLeaf: number;
+  /**
+   * The leaf the world's surfaces were last marked from, -1 for none.
+   * @see WinQuake/gl_rmain.c r_oldviewleaf
+   */
+  rOldViewLeaf: number;
   /**
    * index in cl.loadmodel, not a gl texture object
    * @see WinQuake/gl_rsurf.c skytexturenum
@@ -50,8 +55,8 @@ export const frontState: FrontState = {
   rVisFrameCount: 0,
   rFrameCount: 0,
   cBrushPolys: 0,
-  rViewLeaf: null,
-  rOldViewLeaf: null,
+  rViewLeaf: -1,
+  rOldViewLeaf: -1,
   skytexturenum: -1,
   mirrortexturenum: -1,
 };

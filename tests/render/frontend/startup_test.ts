@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 import { clState } from "../../../src/client/client_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -123,16 +124,11 @@ Deno.test("map teardown disposes every render key's draw cache", () => {
   const brushGroup = mesh("brush group", null);
   brushGroup.children = []; // its geometry is its model's (brush_meshes.ts)
   const brushSkyGeometry = disposable("brush sky geometry");
-  const worldmodel = {
-    numleafs: 1,
-    leafs: [{ efrags: null }],
-    numtextures: 0,
-    textures: [],
-    firstmodelsurface: 0,
-    nummodelsurfaces: 0,
-    numsurfaces: 0,
+  const worldmodel = makeBrushModel({
     surfaces: [],
-  };
+    root: { contents: -1 },
+    textures: [],
+  });
 
   try {
     const key = instanceKey(entity);
@@ -218,16 +214,11 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     syncbase: 0,
     model: { type: mod_sprite, cache: { data: sprite } },
   };
-  const worldmodel = {
-    numleafs: 1,
-    leafs: [{ efrags: null }],
-    numtextures: 0,
-    textures: [],
-    firstmodelsurface: 0,
-    nummodelsurfaces: 0,
-    numsurfaces: 0,
+  const worldmodel = makeBrushModel({
     surfaces: [],
-  };
+    root: { contents: -1 },
+    textures: [],
+  });
   let geometryDisposals = 0;
 
   try {
@@ -277,53 +268,16 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
   const oldFrame = frontState.rFrameCount;
   const oldBrushPolys = frontState.cBrushPolys;
   const oldModels = cl.modelPrecache.slice();
-  const poly = {
-    numverts: 3,
-    verts: new Float32Array([
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0,
-      0,
-      1,
-      0,
-      1,
-      0,
-      0,
-      1,
-      0,
-      0,
-      1,
-      0,
-      1,
-    ]),
-  };
-  const surface = {
-    flags: 0,
-    styles: new Uint8Array([255, 255, 255, 255]),
-    dlightframe: -1,
-    dlightbits: new Uint32Array(2),
-    cachedDlight: false,
-    polys: poly,
-    lightmaptexturenum: 0,
-    plane: { normal: new Float32Array([0, 0, 1]) },
-    texinfo: {
-      texture: { animTotal: 0, alternateAnims: null, glTexture: null },
-    },
-  };
-  const model = {
+  const model = makeBrushModel({
     mins: new Float32Array([-1, -1, -1]),
     maxs: new Float32Array([1, 1, 1]),
     radius: 2,
-    firstmodelsurface: 0,
-    nummodelsurfaces: 1,
-    surfaces: [surface],
-  };
+    surfaces: [{
+      verts: [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+      styles: [255, 255, 255, 255],
+      texinfo: { texture: { name: "wall", animTotal: 0 } },
+    }],
+  });
   const entity = {
     origin: new Float32Array(3),
     angles: new Float32Array([0, 1, 0]),

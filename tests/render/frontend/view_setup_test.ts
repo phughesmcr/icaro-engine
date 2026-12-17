@@ -3,7 +3,7 @@
 // driver; the passes' order is in view_passes_test.ts.
 
 import { assertAlmostEquals, assertEquals } from "@std/assert";
-import type { MLeaf, Model } from "../../../src/sim/model/types.ts";
+import type { Texture } from "../../../src/sim/model/types.ts";
 import type { Scene } from "../../../src/platform/ports/scene_port.ts";
 import type {
   RenderFrame,
@@ -46,20 +46,22 @@ import {
   vup,
 } from "../../../src/render/frontend/refdef.ts";
 import { r_fullbright, r_waterwarp } from "../../../src/render/shared/cvars.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 
-const worldmodel = {} as unknown as Model;
+// leafs 1 (the root), 2 and 3
+const EMPTY = 1, WATER = 2;
+const worldmodel = makeBrushModel({
+  root: { contents: CONTENTS_EMPTY },
+  leafs: [null, { contents: CONTENTS_EMPTY }, { contents: CONTENTS_WATER }],
+});
 const world = { worldmodel } as unknown as RenderWorld;
-
-function leaf(contents: number): MLeaf {
-  return { contents } as unknown as MLeaf;
-}
 
 function newState(): ViewState {
   return {
     rWorldEntity: { model: worldmodel } as ViewState["rWorldEntity"],
     rFrameCount: 10,
-    rViewLeaf: leaf(CONTENTS_EMPTY),
-    rOldViewLeaf: null,
+    rViewLeaf: EMPTY,
+    rOldViewLeaf: -1,
   };
 }
 
@@ -98,14 +100,15 @@ Deno.test("viewRefused: r_norefresh, or no world model", () => {
 
 Deno.test("viewBegin finds the eye's leaf and keeps the last view's", () => {
   const state = newState();
-  const last = state.rViewLeaf;
-  const here = leaf(CONTENTS_LAVA); // a map of one leaf
-  const map = { worldmodel: { nodes: [here] } } as unknown as RenderWorld;
+  state.rViewLeaf = 7;
+  const lava = makeBrushModel({ root: { contents: CONTENTS_LAVA } });
+  state.rWorldEntity!.model = lava; // as newMap leaves it
+  const map = { worldmodel: lava } as unknown as RenderWorld;
   try {
     assertEquals(viewBegin(state, [1, 2, 3], map), CONTENTS_LAVA);
     assertEquals([...rOrigin], [1, 2, 3]);
-    assertEquals(state.rViewLeaf === here, true);
-    assertEquals(state.rOldViewLeaf === last, true, "the leaves to mark again");
+    assertEquals(state.rViewLeaf, 1);
+    assertEquals(state.rOldViewLeaf, 7, "the leaves to mark again");
   } finally {
     rOrigin.fill(0);
   }
@@ -118,7 +121,7 @@ Deno.test("viewSetup wobbles the FOV with r_waterwarp 2 in a liquid and resets i
   const state = newState();
   try {
     r_waterwarp.value = 2;
-    state.rViewLeaf = leaf(CONTENTS_WATER);
+    state.rViewLeaf = WATER;
     viewSetup(scene, state, newFrame());
     const swing = Math.sin(0.5 * 1.5) * 0.03;
     assertAlmostEquals(view.fovScaleX, 0.97 + swing, 1e-12);
@@ -126,7 +129,7 @@ Deno.test("viewSetup wobbles the FOV with r_waterwarp 2 in a liquid and resets i
 
     // the pass's own leaf counts, not what the view's eye is in
     view.inLiquid = true;
-    state.rViewLeaf = leaf(CONTENTS_EMPTY);
+    state.rViewLeaf = EMPTY;
     viewSetup(scene, state, newFrame());
     assertEquals([view.fovScaleX, view.fovScaleY], [1, 1], "out of it");
 
@@ -134,11 +137,11 @@ Deno.test("viewSetup wobbles the FOV with r_waterwarp 2 in a liquid and resets i
     viewSetup(scene, state, newFrame());
     assertEquals(view.fovScaleX !== 1, true, "forced underwater in air");
 
-    state.rViewLeaf = null;
+    state.rViewLeaf = -1;
     viewSetup(scene, state, newFrame());
     assertEquals(view.fovScaleX, 1, "no leaf yet");
 
-    state.rViewLeaf = leaf(CONTENTS_WATER);
+    state.rViewLeaf = WATER;
     r_waterwarp.value = 1;
     viewSetup(scene, state, newFrame());
     assertEquals(view.fovScaleX, 1, "r_waterwarp 1 is the screen warp");
@@ -161,8 +164,8 @@ Deno.test("viewSetup builds the pass's vectors and frustum, wobble and all", () 
     const up = new Float32Array(3);
     angleVectors(view.angles, forward, right, up);
 
-    for (const contents of [CONTENTS_EMPTY, CONTENTS_WATER]) {
-      state.rViewLeaf = leaf(contents);
+    for (const leaf of [EMPTY, WATER]) {
+      state.rViewLeaf = leaf;
       viewSetup(scene, state, newFrame());
       assertEquals([...vpn], [...forward]);
       assertEquals([...vright], [...right]);
@@ -220,25 +223,11 @@ Deno.test("viewSetup picks the world materials' frames for the view's time", () 
   }));
   lava[0].animNext = lava[1];
   lava[1].animNext = lava[0];
-  worldDescBuild({
+  worldDescBuild(makeBrushModel({
     name: "maps/anim.bsp",
-    numsurfaces: 1,
-    surfaces: [{
-      flags: 0,
-      polys: null,
-      texinfo: {
-        texture: lava[0],
-        vecs: [[1, 0, 0, 0], [0, 1, 0, 0]],
-        flags: 0,
-      },
-    }],
-    firstmodelsurface: 0,
-    nummodelsurfaces: 1,
-    numleafs: 0,
-    leafs: [],
-    numsubmodels: 0,
-    submodels: null,
-  } as unknown as Model);
+    surfaces: [{ texinfo: { texture: lava[0] as unknown as Texture } }],
+    leafs: [null],
+  }));
   const scene = newScene();
   const texture = new Int32Array(1);
   const materials = { texture, alternate: new Int32Array(1) };

@@ -5,8 +5,7 @@
  * `loadSubmodels`), plus shared lump-bounds validation (`validateLumpBounds`).
  *
  * Every parser takes an explicit `BspLoadContext`, validates lump bounds before
- * reading, switches exhaustively on `ctx.format`, and preserves all slab-packed
- * BSP struct layouts and V8 hidden classes verbatim.
+ * reading, and switches exhaustively on `ctx.format`.
  *
  * Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c; Quakespasm-Spiked Quake/gl_model.c
  *
@@ -17,6 +16,7 @@ import {
   CONTENTS_EMPTY,
   MAX_MAP_HULLS,
   MAX_MAP_LEAFS,
+  NUM_AMBIENTS,
   SIZEOF_DLEAF,
 } from "./bspfile.ts";
 import { sysError } from "../../platform/sys.ts";
@@ -25,14 +25,13 @@ import { conPrintf } from "../../console/print.ts";
 import {
   DModel,
   HullTree,
-  isLeafNode,
-  MLeaf,
-  MLEAF_SLAB_BYTES,
-  MNode,
-  MPlane,
+  LeafTable,
+  NodeTable,
+  PlaneTable,
+  SURF_DRAWTURB,
   SURF_UNDERWATER,
 } from "./types.ts";
-import { modAllocVisBuffers } from "./known.ts";
+import { modAllocVisBuffers, modHasUploader } from "./known.ts";
 import { readString } from "./cache.ts";
 import {
   assertNeverFormat,
@@ -81,8 +80,8 @@ export function validateLumpBounds(
 }
 
 /**
- * Decodes `LUMP_PLANES` (`Mod_LoadPlanes`), allocating `count * 2` slab-packed
- * `mplane_t` entries to match WinQuake's over-allocation.
+ * Decodes `LUMP_PLANES` (`Mod_LoadPlanes`). The C allocates twice the planes
+ * and never uses the second half.
  */
 export function loadPlanes(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
@@ -96,34 +95,18 @@ export function loadPlanes(ctx: BspLoadContext, lump: Lump): void {
 
   const count = filelen / SIZEOF_DPLANE;
   const view = ctx.view;
-  const out = new Array<MPlane>(count * 2); // allocate 2x like C code
+  const out = new PlaneTable(count);
 
   loadmodel.planes = out;
   loadmodel.numplanes = count;
 
-  const slab = new ArrayBuffer(count * 2 * 12);
   for (let i = 0; i < count; i++) {
-    const p = new MPlane(slab, i * 12);
     const base = fileofs + i * SIZEOF_DPLANE;
-    let bits = 0;
-
     for (let j = 0; j < 3; j++) {
-      p.normal[j] = view.getFloat32(base + j * 4, true);
-      if (p.normal[j] < 0) {
-        bits |= 1 << j;
-      }
+      out.normal[i * 3 + j] = view.getFloat32(base + j * 4, true);
     }
-
-    p.dist = view.getFloat32(base + 12, true);
-    p.type = view.getInt32(base + 16, true);
-    p.signbits = bits;
-
-    out[i] = p;
-  }
-
-  // Fill remaining slots (C allocates count*2)
-  for (let i = count; i < count * 2; i++) {
-    out[i] = new MPlane(slab, i * 12);
+    out.dist[i] = view.getFloat32(base + 12, true);
+    out.type[i] = view.getInt32(base + 16, true);
   }
 }
 
@@ -145,8 +128,7 @@ export function loadVisibility(ctx: BspLoadContext, lump: Lump): void {
 
 /**
  * Decodes `LUMP_LEAFS` (or external `.vis` BSP29 leafs passed via `source`)
- * into slab-packed `mleaf_t` entries (`Mod_LoadLeafs` / Ironwail `_S`, `_L1`,
- * `_L2`), sizes the reusable PVS buffers, and flags underwater surfaces.
+ * (`Mod_LoadLeafs` / Ironwail `_S`, `_L1`, `_L2`), sizes the reusable PVS buffers, and flags underwater surfaces.
  */
 export function loadLeafs(
   ctx: BspLoadContext,
@@ -197,7 +179,8 @@ export function loadLeafs(
   const view = source === ctx.bytes ?
     ctx.view :
     new DataView(source.buffer, source.byteOffset, source.byteLength);
-  const out = new Array<MLeaf>(count);
+  const out = new LeafTable(count, modHasUploader());
+  const minmaxs = out.minmaxs;
 
   loadmodel.leafs = out;
   loadmodel.numleafs = count;
@@ -207,123 +190,107 @@ export function loadLeafs(
 
   const marksurfaces = loadmodel.marksurfaces;
   const nummarksurfaces = marksurfaces !== null ? marksurfaces.length : 0;
-  const slabBytes = MLEAF_SLAB_BYTES();
-  const slab = new ArrayBuffer(count * slabBytes);
+  const surfflags = loadmodel.surfaces !== null ?
+    loadmodel.surfaces.flags :
+    null;
 
   for (let i = 0; i < count; i++) {
-    const leaf = new MLeaf(slab, i * slabBytes);
-    leaf._leafIndex = i; // store index for PVS checks (C uses pointer arithmetic: leaf - sv.worldmodel->leafs)
     const base = fileofs + i * size;
 
-    let firstmarksurfaceIdx: number;
+    let first: number;
+    let num: number;
     let ambientofs: number;
     switch (ctx.format) {
       case BSP_FORMAT_BSP2:
         for (let j = 0; j < 3; j++) {
-          leaf.minmaxs[j] = view.getFloat32(base + 8 + j * 4, true);
-          leaf.minmaxs[3 + j] = view.getFloat32(base + 20 + j * 4, true);
+          minmaxs[i * 6 + j] = view.getFloat32(base + 8 + j * 4, true);
+          minmaxs[i * 6 + 3 + j] = view.getFloat32(base + 20 + j * 4, true);
         }
-        firstmarksurfaceIdx = view.getUint32(base + 32, true);
-        leaf.nummarksurfaces = view.getUint32(base + 36, true);
+        first = view.getUint32(base + 32, true);
+        num = view.getUint32(base + 36, true);
         ambientofs = 40;
         break;
       case BSP_FORMAT_2PSB:
         for (let j = 0; j < 3; j++) {
-          leaf.minmaxs[j] = view.getInt16(base + 8 + j * 2, true);
-          leaf.minmaxs[3 + j] = view.getInt16(base + 14 + j * 2, true);
+          minmaxs[i * 6 + j] = view.getInt16(base + 8 + j * 2, true);
+          minmaxs[i * 6 + 3 + j] = view.getInt16(base + 14 + j * 2, true);
         }
-        firstmarksurfaceIdx = view.getUint32(base + 20, true);
-        leaf.nummarksurfaces = view.getUint32(base + 24, true);
+        first = view.getUint32(base + 20, true);
+        num = view.getUint32(base + 24, true);
         ambientofs = 28;
         break;
       case BSP_FORMAT_29:
         for (let j = 0; j < 3; j++) {
-          leaf.minmaxs[j] = view.getInt16(base + 8 + j * 2, true);
-          leaf.minmaxs[3 + j] = view.getInt16(base + 14 + j * 2, true);
+          minmaxs[i * 6 + j] = view.getInt16(base + 8 + j * 2, true);
+          minmaxs[i * 6 + 3 + j] = view.getInt16(base + 14 + j * 2, true);
         }
-        firstmarksurfaceIdx = view.getUint16(base + 20, true);
-        leaf.nummarksurfaces = view.getUint16(base + 22, true);
+        first = view.getUint16(base + 20, true);
+        num = view.getUint16(base + 22, true);
         ambientofs = 24;
         break;
       default:
         return assertNeverFormat(ctx.format);
     }
 
-    leaf.contents = view.getInt32(base, true);
+    const contents = view.getInt32(base, true);
+    out.contents[i] = contents;
 
     // Deliberate deviation: QuakeSpasm and Ironwail don't check the range and
     // read past the marksurfaces; a 32-bit BSP2/2PSB count would spin the
     // render loops for billions of iterations
-    if (firstmarksurfaceIdx + leaf.nummarksurfaces > nummarksurfaces) {
+    if (first + num > nummarksurfaces) {
       comHostError(
         "Mod_LoadLeafs: leaf " + i + " has bad marksurfaces in " +
           loadmodel.name,
       );
     }
-
-    // In C: leaf->firstmarksurface = loadmodel->marksurfaces + firstmarksurface;
-    // This is a pointer into the marksurfaces array (which is an array of MSurface*)
-    // In JS we store the sub-array so leaf.firstmarksurface[j] works like C
-    const slice = marksurfaces !== null ?
-      marksurfaces.slice(
-        firstmarksurfaceIdx,
-        firstmarksurfaceIdx + leaf.nummarksurfaces,
-      ) :
-      [];
-    leaf.firstmarksurface = slice;
+    out.firstmarksurface[i] = first;
+    out.nummarksurfaces[i] = num;
 
     const visofs = view.getInt32(base + 4, true);
-    if (visofs < 0) {
-      leaf.compressedVis = null;
-      leaf.compressedVisOffset = 0;
-    } else {
-      leaf.compressedVis = loadmodel.visdata;
-      leaf.compressedVisOffset = visofs;
+    if (visofs >= 0 && loadmodel.visdata !== null) {
+      out.visofs[i] = visofs;
     }
 
-    leaf.efrags = null;
-
-    for (let j = 0; j < 4; j++) {
-      leaf.ambientSoundLevel[j] = source[base + ambientofs + j];
+    for (let j = 0; j < NUM_AMBIENTS; j++) {
+      out.ambientSoundLevel[i * NUM_AMBIENTS + j] =
+        source[base + ambientofs + j];
     }
 
-    // gl underwater warp
-    if (leaf.contents !== CONTENTS_EMPTY) {
-      for (let j = 0; j < leaf.nummarksurfaces; j++) {
-        slice[j].flags |= SURF_UNDERWATER;
-      }
+    if (marksurfaces === null || surfflags === null) continue;
+    for (let j = first; j < first + num; j++) {
+      const surf = marksurfaces[j];
+      // gl underwater warp
+      if (contents !== CONTENTS_EMPTY) surfflags[surf] |= SURF_UNDERWATER;
+      if ((surfflags[surf] & SURF_DRAWTURB) !== 0) out.liquid[i] = 1;
     }
-
-    out[i] = leaf;
   }
 }
 
 /**
- * Recursively links each BSP node and leaf's `parent` pointer starting from
- * `node` (`Mod_SetParent`). Uses `isLeafNode` narrowing with zero type casts.
+ * Links each node and leaf below `node` (a child number: `~leaf` when
+ * negative) to its parent (`Mod_SetParent`). Run for a server too, where it
+ * stores nothing: a damaged map's loop of nodes overflows the stack here, at
+ * the load, instead of hanging the first walk down the tree.
  */
 function setParent(
-  node: MNode | MLeaf,
-  parent: MNode | null,
+  nodes: NodeTable,
+  leafs: LeafTable,
+  node: number,
+  parent: number,
 ): void {
-  node.parent = parent;
-  if (isLeafNode(node)) {
+  if (node < 0) {
+    leafs.parent[~node] = parent;
     return;
   }
-  const child0 = node.children[0];
-  if (child0 !== null) {
-    setParent(child0, node);
-  }
-  const child1 = node.children[1];
-  if (child1 !== null) {
-    setParent(child1, node);
-  }
+  nodes.parent[node] = parent;
+  setParent(nodes, leafs, nodes.children[node * 2], node);
+  setParent(nodes, leafs, nodes.children[node * 2 + 1], node);
 }
 
 /**
- * Decodes `LUMP_NODES` (`Mod_LoadNodes` / Ironwail `_S`, `_L1`, `_L2`) into
- * slab-packed `MNode` entries, resolves child node/leaf references without
- * mutating hidden classes, and links parent pointers via `setParent`.
+ * Decodes `LUMP_NODES` (`Mod_LoadNodes` / Ironwail `_S`, `_L1`, `_L2`) and
+ * links the parents via `setParent`.
  */
 export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
@@ -357,7 +324,8 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
 
   const count = filelen / size;
   const view = ctx.view;
-  const out = new Array<MNode>(count);
+  const out = new NodeTable(count, modHasUploader());
+  const { minmaxs, children } = out;
 
   loadmodel.nodes = out;
   loadmodel.numnodes = count;
@@ -368,16 +336,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
     sysError("Mod_LoadNodes: missing planes or leafs in " + loadmodel.name);
   }
 
-  // Child numbers, resolved once every node and leaf exists: nodeChild[ 2 * i + j ]
-  // is the node index, or -1 for a leaf, whose index is in leafChild[ 2 * i + j ].
-  // (A property added then deleted per node would put every node in slow
-  // dictionary mode, which the BSP walks in physics and rendering pay for.)
-  const nodeChild = new Int32Array(count * 2);
-  const leafChild = new Int32Array(count * 2);
-  const slab = new ArrayBuffer(count * 24);
-
   for (let i = 0; i < count; i++) {
-    const node = new MNode(slab, i * 24);
     const base = fileofs + i * size;
 
     const planenum = view.getInt32(base, true);
@@ -387,26 +346,29 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
       if (planenum < 0 || planenum >= loadmodel.numplanes) {
         comHostError("Mod_LoadNodes: planenum out of bounds");
       }
-      node.plane = planes[planenum];
+      out.setPlane(i, planes, planenum);
     }
+
+    let firstsurface: number;
+    let numsurfaces: number;
 
     switch (ctx.format) {
       case BSP_FORMAT_BSP2:
       case BSP_FORMAT_2PSB: {
         if (ctx.format === BSP_FORMAT_BSP2) {
           for (let j = 0; j < 3; j++) {
-            node.minmaxs[j] = view.getFloat32(base + 12 + j * 4, true);
-            node.minmaxs[3 + j] = view.getFloat32(base + 24 + j * 4, true);
+            minmaxs[i * 6 + j] = view.getFloat32(base + 12 + j * 4, true);
+            minmaxs[i * 6 + 3 + j] = view.getFloat32(base + 24 + j * 4, true);
           }
-          node.firstsurface = view.getUint32(base + 36, true);
-          node.numsurfaces = view.getUint32(base + 40, true);
+          firstsurface = view.getUint32(base + 36, true);
+          numsurfaces = view.getUint32(base + 40, true);
         } else {
           for (let j = 0; j < 3; j++) {
-            node.minmaxs[j] = view.getInt16(base + 12 + j * 2, true);
-            node.minmaxs[3 + j] = view.getInt16(base + 18 + j * 2, true);
+            minmaxs[i * 6 + j] = view.getInt16(base + 12 + j * 2, true);
+            minmaxs[i * 6 + 3 + j] = view.getInt16(base + 18 + j * 2, true);
           }
-          node.firstsurface = view.getUint32(base + 24, true);
-          node.numsurfaces = view.getUint32(base + 28, true);
+          firstsurface = view.getUint32(base + 24, true);
+          numsurfaces = view.getUint32(base + 28, true);
         }
 
         // Ironwail: _L1 takes child 0 as a node, _L2 as leaf -1 - 0 (leaf 0)
@@ -414,7 +376,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
         for (let j = 0; j < 2; j++) {
           let c = view.getInt32(base + 4 + j * 4, true);
           if (c >= firstnode && c < count) {
-            nodeChild[i * 2 + j] = c;
+            children[i * 2 + j] = c;
           } else {
             c = -1 - c; // C: 0xffffffff - p; -1 is leaf 0
             if (c < 0 || c >= loadmodel.numleafs) {
@@ -424,19 +386,18 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
               );
               c = 0; // map it to the solid leaf
             }
-            nodeChild[i * 2 + j] = -1;
-            leafChild[i * 2 + j] = c;
+            children[i * 2 + j] = ~c;
           }
         }
         break;
       }
       case BSP_FORMAT_29: {
         for (let j = 0; j < 3; j++) {
-          node.minmaxs[j] = view.getInt16(base + 8 + j * 2, true);
-          node.minmaxs[3 + j] = view.getInt16(base + 14 + j * 2, true);
+          minmaxs[i * 6 + j] = view.getInt16(base + 8 + j * 2, true);
+          minmaxs[i * 6 + 3 + j] = view.getInt16(base + 14 + j * 2, true);
         }
-        node.firstsurface = view.getUint16(base + 20, true);
-        node.numsurfaces = view.getUint16(base + 22, true);
+        firstsurface = view.getUint16(base + 20, true);
+        numsurfaces = view.getUint16(base + 22, true);
 
         for (let j = 0; j < 2; j++) {
           // Deliberate deviation (QuakeSpasm Mod_LoadNodes_S): read the child
@@ -444,7 +405,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
           // 32767, load. The C reads a signed short.
           let p = view.getUint16(base + 4 + j * 2, true);
           if (p < count) {
-            nodeChild[i * 2 + j] = p; // resolved after all nodes are created
+            children[i * 2 + j] = p;
           } else {
             p = 65535 - p; // note this uses 65535 intentionally, -1 is leaf 0
             if (p >= loadmodel.numleafs) {
@@ -454,8 +415,7 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
               );
               p = 0; // map it to the solid leaf
             }
-            nodeChild[i * 2 + j] = -1;
-            leafChild[i * 2 + j] = p;
+            children[i * 2 + j] = ~p;
           }
         }
         break;
@@ -466,28 +426,18 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
 
     // Deliberate deviation: as loadLeafs' marksurfaces, QuakeSpasm and
     // Ironwail don't check the range, and the renderer reads past the faces
-    if (node.firstsurface + node.numsurfaces > loadmodel.numsurfaces) {
+    if (firstsurface + numsurfaces > loadmodel.numsurfaces) {
       comHostError(
         "Mod_LoadNodes: node " + i + " has bad surfaces in " + loadmodel.name,
       );
     }
 
-    out[i] = node;
+    out.firstsurface[i] = firstsurface;
+    out.numsurfaces[i] = numsurfaces;
   }
 
-  // Resolve children references now that all nodes and leafs exist
-  if (leafs !== null) {
-    for (let i = 0; i < count; i++) {
-      const node = out[i];
-      for (let j = 0; j < 2; j++) {
-        const ci = nodeChild[i * 2 + j];
-        node.children[j] = ci >= 0 ? out[ci] : leafs[leafChild[i * 2 + j]];
-      }
-    }
-  }
-
-  if (count > 0) {
-    setParent(out[0], null);
+  if (count > 0 && leafs !== null) {
+    setParent(out, leafs, 0, -1);
   }
 }
 
@@ -589,7 +539,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
         return assertNeverFormat(ctx.format);
     }
 
-    tree.setNode(i, planes![planenum], child0, child1);
+    tree.setNode(i, planes!, planenum, child0, child1);
   }
 }
 

@@ -188,18 +188,17 @@ function assertPatched(mod, message) {
   assertEqual(mod.visdata.length, VIS.length, message + ": visdata");
   assertEqual(mod.visdata[0], VIS[0], message + ": vis byte");
   assertEqual(mod.leafs.length, 3, message + ": leafs");
-  const leaf = mod.leafs[2];
-  assertEqual(leaf.contents, bspfile.CONTENTS_LAVA, message + ": contents");
-  assertEqual(leaf.ambientSoundLevel[0], 42, message + ": ambient");
-  assertEqual(leaf.compressedVis, mod.visdata, message + ": compressed_vis");
-  assertEqual(leaf.compressedVisOffset, 1, message + ": visofs");
-  assertEqual(mod.nodes[1].children[0], leaf, message + ": node child");
+  const { contents, ambientSoundLevel, visofs } = mod.leafs;
+  assertEqual(contents[2], bspfile.CONTENTS_LAVA, message + ": contents");
+  assertEqual(ambientSoundLevel[2 * 4], 42, message + ": ambient");
+  assertEqual(visofs[2], 1, message + ": visofs");
+  assertEqual(mod.nodes.children[2], ~2, message + ": node child");
 }
 
 function assertEmbedded(mod, message) {
   assertEqual(mod.visdata, null, message + ": visdata");
-  assertEqual(mod.leafs[2].contents, bspfile.CONTENTS_WATER, message);
-  assertEqual(mod.leafs[2].ambientSoundLevel[0], 9, message + ": ambient");
+  assertEqual(mod.leafs.contents[2], bspfile.CONTENTS_WATER, message);
+  assertEqual(mod.leafs.ambientSoundLevel[2 * 4], 9, message + ": ambient");
 }
 
 Deno.test("a .vis replaces the server map's visibility and leafs", () => {

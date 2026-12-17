@@ -1,6 +1,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../support/assert.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
 // rLightPoint's trace (deep BSPs, sample-less surfaces, 8192 units, the
@@ -176,21 +177,18 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
 const LEAF = { contents: -1 };
 
 function zPlane(dist) {
-  return { type: 2, normal: new Float32Array([0, 0, 1]), dist: dist };
+  return { type: 2, normal: [0, 0, 1], dist: dist };
 }
 
 // A lightmapped surface on plane, 128x128 units around the origin. With
 // samples, every luxel is `value` in light style 0.
 function surface(plane, value) {
   return {
-    flags: 0,
     plane: plane,
     texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
     texturemins: [-64, -64],
-    lmshift: 4,
     extents: [128, 128],
     samples: value === null ? null : new Uint8Array(9 * 9).fill(value),
-    sampleOffset: 0,
     styles: [0, 255, 255, 255],
   };
 }
@@ -201,7 +199,6 @@ function worldOf(nodes) {
   const out = nodes.map((n) => {
     const plane = zPlane(n.dist);
     const node = {
-      contents: 0,
       plane: plane,
       children: [LEAF, LEAF],
       firstsurface: surfaces.length,
@@ -211,7 +208,7 @@ function worldOf(nodes) {
     return node;
   });
   for (let i = 0; i + 1 < out.length; i++) out[i].children[1] = out[i + 1];
-  return { lightdata: new Uint8Array(1), nodes: out, surfaces: surfaces };
+  return makeBrushModel({ root: out[0], surfaces });
 }
 
 function withWorld(worldmodel, fn) {

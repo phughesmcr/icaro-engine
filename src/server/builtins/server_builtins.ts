@@ -105,16 +105,14 @@ import { svCheckVelocity } from "../../sim/check_velocity.ts";
 import { edFindString } from "../../vm/edict_find.ts";
 import { edPrint } from "../../vm/value_print.ts";
 import { prRunError } from "../../vm/exec.ts";
-import {
-  svLeafTree,
-  svLinkEdict,
-  svMove,
-  svPointContents,
-} from "../../sim/world.ts";
+import { svLinkEdict, svMove, svPointContents } from "../../sim/world.ts";
 import { MOVE_NORMAL, Trace } from "../../sim/trace.ts";
-import type { LeafTree } from "../../sim/world.ts";
 import { svAntilagMoveInto, svAntilagOrigin } from "../antilag.ts";
-import { mod_brush, type Model } from "../../sim/model/types.ts";
+import {
+  mod_brush,
+  type Model,
+  type NodeTable,
+} from "../../sim/model/types.ts";
 import { sysRandom } from "../../platform/sys.ts";
 import { SOLID_BSP } from "../../sim/limits.ts";
 import { svCheckBottom, svMovestep, svMoveToGoal } from "../monster_move.ts";
@@ -750,32 +748,21 @@ export function svClearBuiltinScratch(): void {
   aimTrace.ent = null;
 }
 
-// pfCheckclient's per-call leaf lookup, which modPointInLeaf spends a lot of
-// time on over the node objects ( every monster that is looking for a target
-// calls it each frame ). It walks world.ts's flat copy of the BSP tree, which
-// holds the same plane values as doubles and applies the same test, so it
-// picks the same leaf.
-
 // The last leaf found for each entity's view point, by entity number: a
 // monster standing still asks about the same point every frame. A slot holds
-// x, y, z and the leaf index; NaN never matches, so an empty slot misses.
+// x, y, z and the leaf number; NaN never matches, so an empty slot misses.
 let leafmemoKey = new Float32Array(0);
 let leafmemoLeaf = new Int32Array(0);
-let leafmemoTree: LeafTree | null = null; // the svLeafTree the memo's leaves belong to
+let leafmemoNodes: NodeTable | null = null; // of the map the memo's leafs are in
 
-// modPointInLeaf( p, model )._leafIndex, remembering the answer for entnum
+/** `modPointInLeaf( p, model )`, remembering the answer for entnum */
 export function pfLeafIndexForPoint(
   p: ArrayLike<number>,
   model: Model,
   entnum: number,
 ): number {
-  const tree = svLeafTree(model);
-  if (tree === null) {
-    return modPointInLeaf(p, model)._leafIndex;
-  }
-
-  if (tree !== leafmemoTree) {
-    leafmemoTree = tree;
+  if (model.nodes !== leafmemoNodes) {
+    leafmemoNodes = model.nodes;
     leafmemoKey.fill(NaN);
   }
 
@@ -787,26 +774,13 @@ export function pfLeafIndexForPoint(
 
   const k = entnum * 3;
   const key = leafmemoKey;
-  if (key[k] === p[0] && key[k + 1] === p[1] && key[k + 2] === p[2]) {
-    return leafmemoLeaf[entnum];
+  if (key[k] !== p[0] || key[k + 1] !== p[1] || key[k + 2] !== p[2]) {
+    key[k] = p[0];
+    key[k + 1] = p[1];
+    key[k + 2] = p[2];
+    leafmemoLeaf[entnum] = modPointInLeaf(p, model);
   }
-
-  const plane = tree.plane;
-  const child = tree.child;
-  const x = p[0], y = p[1], z = p[2];
-  let node = 0;
-
-  do {
-    const o = node << 2;
-    const d = x * plane[o] + y * plane[o + 1] + z * plane[o + 2] - plane[o + 3];
-    node = child[(node << 1) + (d > 0 ? 0 : 1)];
-  } while (node >= 0);
-
-  key[k] = p[0];
-  key[k + 1] = p[1];
-  key[k + 2] = p[2];
-  leafmemoLeaf[entnum] = ~node;
-  return ~node;
+  return leafmemoLeaf[entnum];
 }
 
 /** @see WinQuake/pr_cmds.c PF_newcheckclient */
@@ -893,7 +867,6 @@ function pfCheckclient(): void {
     const self = prBuiltinEdict(prGlobalStruct().self);
     const view = checkclientView;
     vectorAdd(self.v.origin, self.v.view_ofs, view);
-    // get leaf index: leaf._leafIndex is set during BSP load
     const l = pfLeafIndexForPoint(view, sv.worldmodel, self.index) -
       1;
     if (l < 0 || !(checkpvs[l >> 3] & (1 << (l & 7)))) {
@@ -1457,8 +1430,9 @@ function pfMulticast(): void {
         const client = clients[i];
         if (client.active === false || client.edict === null) continue;
         if (pvs !== null) {
-          const cluster = modPointInLeaf(client.edict.v.origin, sv.worldmodel!)
-            ._leafIndex - 1;
+          const cluster =
+            modPointInLeaf(client.edict.v.origin, sv.worldmodel!) -
+            1;
           // the world's own leaf is 0, which sees everything
           if (
             cluster >= 0 && (pvs[cluster >> 3] & (1 << (cluster & 7))) === 0

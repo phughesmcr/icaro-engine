@@ -1,11 +1,11 @@
 // Origin: WinQuake/sv_main.c; Ironwail Quake/sv_main.c; Quakespasm-Spiked Quake/sv_main.c
 // The visibility a client is sent entities from, skyroom included.
 
-import type { MLeaf, MNode, Model } from "../sim/model/types.ts";
+import type { Model } from "../sim/model/types.ts";
 import { qAtof } from "../util/tokenize.ts";
 import { parseWorldspawn } from "../sim/worldspawn.ts";
 import { sv } from "./state.ts";
-import { dotProduct, type Vec3Read } from "../sim/mathlib.ts";
+import type { Vec3Read } from "../sim/mathlib.ts";
 import { modLeafPVS } from "../sim/model/known.ts";
 import { CONTENTS_SOLID } from "../sim/model/bspfile.ts";
 
@@ -36,34 +36,33 @@ export function svAllocFatPVS(worldmodel: Model): void {
 // crosses a waterline.
 
 /**
- * Recursively accumulates PVS bits from leafs within 8 units of the point.
+ * Recursively accumulates PVS bits from the leafs of `node` (a child number:
+ * `~leaf` when negative) within 8 units of the point.
  * @see WinQuake/sv_main.c SV_AddToFatPVS
  */
-function svAddToFatPVS(org: Vec3Read, node: MNode | MLeaf): void {
-  while (true) {
-    // if this is a leaf, accumulate the pvs bits
-    if (node.contents < 0) {
-      if (node.contents !== CONTENTS_SOLID) {
-        const pvs = modLeafPVS(node as MLeaf, sv.worldmodel!);
-        for (let i = 0; i < fatbytes; i++) {
-          fatpvs[i] |= pvs[i];
-        }
-      }
-
-      return;
-    }
-
-    const plane = (node as MNode).plane!;
-    const d = dotProduct(org, plane.normal) - plane.dist;
+function svAddToFatPVS(org: Vec3Read, model: Model, node: number): void {
+  const { normal, dist, children } = model.nodes!; // a world has nodes and leafs
+  while (node >= 0) {
+    const n = node * 3;
+    const d = org[0] * normal[n] + org[1] * normal[n + 1] +
+      org[2] * normal[n + 2] - dist[node];
 
     if (d > 8) {
-      node = (node as MNode).children[0]!;
+      node = children[node * 2];
     } else if (d < -8) {
-      node = (node as MNode).children[1]!;
+      node = children[node * 2 + 1];
     } else {
       // go down both sides
-      svAddToFatPVS(org, (node as MNode).children[0]!);
-      node = (node as MNode).children[1]!;
+      svAddToFatPVS(org, model, children[node * 2]);
+      node = children[node * 2 + 1];
+    }
+  }
+
+  // this is a leaf, so accumulate the pvs bits
+  if (model.leafs!.contents[~node] !== CONTENTS_SOLID) {
+    const pvs = modLeafPVS(~node, model);
+    for (let i = 0; i < fatbytes; i++) {
+      fatpvs[i] |= pvs[i];
     }
   }
 }
@@ -99,7 +98,7 @@ export function svAddSkyRoomToPVS(org: Vec3Read): void {
   const room = sv.skyroomPos;
   if (room === null) return;
   for (let i = 0; i < 3; i++) _skyroomOrg[i] = room[i] + room[3] * org[i];
-  svAddToFatPVS(_skyroomOrg, sv.worldmodel!.nodes![0]);
+  svAddToFatPVS(_skyroomOrg, sv.worldmodel!, 0);
 }
 
 /**
@@ -111,6 +110,6 @@ export function svFatPVS(org: Vec3Read): Uint8Array {
   svAllocFatPVS(sv.worldmodel!); // no-op unless the map is new and bigger
   fatbytes = (sv.worldmodel!.numleafs + 31) >> 3;
   fatpvs.fill(0, 0, fatbytes);
-  svAddToFatPVS(org, sv.worldmodel!.nodes![0]);
+  svAddToFatPVS(org, sv.worldmodel!, 0);
   return fatpvs;
 }

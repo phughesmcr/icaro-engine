@@ -6,18 +6,15 @@ import { gl_subdivide_size } from "./refdef.ts";
 import { GLPoly, surfaceVertex, VERTEXSIZE } from "../../sim/model/types.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { FLT_MAX } from "../../sim/mathlib.ts";
-import type { Model, MSurface } from "../../sim/model/types.ts";
+import type { Model } from "../../sim/model/types.ts";
 
 export const skytexturenum = 0;
 
-let warpface: MSurface | null = null; // MSurface *
-
-// external reference
-let loadmodel: Model | null = null;
-
-export function glWarpSetLoadmodel(m: Model | null): void {
-  loadmodel = m;
-}
+// the polygons made so far of the face being cut, and where in warpVecs its S
+// vector, then its T vector, start (gl_warp.c warpface)
+let warpPolys: GLPoly | null = null;
+let warpVecs: Float32Array = new Float32Array(8);
+let warpVec = 0;
 
 // speed up sin calculations - Ed
 // Ported from gl_warp_sin.h
@@ -89,7 +86,7 @@ const subdivideMaxs = new Float32Array(3);
 const subdivideDist = new Float32Array(65);
 
 /** @see WinQuake/gl_warp.c SubdividePolygon */
-export function subdividePolygon(numverts: number, verts: Float32Array): void {
+function subdividePolygon(numverts: number, verts: Float32Array): void {
   if (numverts > 60) {
     sysError("numverts = " + numverts);
   }
@@ -171,52 +168,38 @@ export function subdividePolygon(numverts: number, verts: Float32Array): void {
   warpMakePoly(numverts, verts);
 }
 
-/**
- * Adds a polygon of `verts` (numverts vec3s) to warpface, with the texture
- * coordinates of its texinfo.
- */
+/** Adds a polygon of `verts` (numverts vec3s) to warpPolys, with its s and t. */
 function warpMakePoly(numverts: number, verts: Float32Array): void {
-  // C reads warpface unchecked: GL_SubdivideSurface set it
-  const poly = new GLPoly();
-  poly.next = warpface!.polys;
-  warpface!.polys = poly;
-  poly.numverts = numverts;
-  // GLPoly starts with the one-array-per-vertex form this fills
-  const polyverts = poly.verts;
-  if (Array.isArray(polyverts) === false) {
-    sysError("SubdividePolygon: glpoly_t.verts is not per-vertex");
-  }
+  const poly = warpPolys = new GLPoly(numverts, warpPolys);
+  const vecs = warpVecs, u = warpVec, v = u + 4;
   for (let i = 0; i < numverts; i++) {
-    const vOff = i * 3;
-    const vert = new Float32Array(VERTEXSIZE);
-    vert[0] = verts[vOff];
-    vert[1] = verts[vOff + 1];
-    vert[2] = verts[vOff + 2];
-    const x = verts[vOff], y = verts[vOff + 1], z = verts[vOff + 2];
-    // texinfo is set by loadFaces before the surface is subdivided
-    const info = warpface!.texinfo ?? null;
-    if (info === null) {
-      throw new Error("SubdividePolygon: face without a texinfo");
-    }
-    const vec0 = info.vecs[0], vec1 = info.vecs[1];
-    const s = x * vec0[0] + y * vec0[1] + z * vec0[2];
-    const t = x * vec1[0] + y * vec1[1] + z * vec1[2];
-    vert[3] = s;
-    vert[4] = t;
-    polyverts.push(vert);
+    const x = verts[i * 3], y = verts[i * 3 + 1], z = verts[i * 3 + 2];
+    const o = i * VERTEXSIZE;
+    poly.verts[o] = x;
+    poly.verts[o + 1] = y;
+    poly.verts[o + 2] = z;
+    poly.verts[o + 3] = x * vecs[u] + y * vecs[u + 1] + z * vecs[u + 2];
+    poly.verts[o + 4] = x * vecs[v] + y * vecs[v + 1] + z * vecs[v + 2];
   }
 }
 
+/** The polygons made since the last call. */
+function warpTakePolys(): GLPoly | null {
+  const polys = warpPolys;
+  warpPolys = null;
+  return polys;
+}
+
 /**
- * Breaks a polygon up along axial 64 unit
+ * Breaks surface `surf` up along axial 64 unit
  * boundaries so that turbulent and sky warps
  * can be done reasonably.
  * @see WinQuake/gl_warp.c GL_SubdivideSurface
  */
-export function glSubdivideSurface(fa: MSurface): void {
-  warpface = fa;
-  const arr = warpFaceVerts(fa);
-  subdividePolygon(fa.numedges, arr);
+export function glSubdivideSurface(model: Model, surf: number): GLPoly | null {
+  const verts = warpFaceVerts(model, surf);
+  subdividePolygon(model.surfaces!.numedges[surf], verts);
+  return warpTakePolys();
 }
 
 /**
@@ -224,18 +207,29 @@ export function glSubdivideSurface(fa: MSurface): void {
  * per pixel, so the seams of gl_subdivide_size have nothing to do.
  * @see QuakeSpasm Quake/gl_model.c Mod_PolyForUnlitSurface
  */
-export function glPolyForUnlitSurface(fa: MSurface): void {
-  warpface = fa;
-  warpMakePoly(fa.numedges, warpFaceVerts(fa));
+export function glPolyForUnlitSurface(
+  model: Model,
+  surf: number,
+): GLPoly | null {
+  const verts = warpFaceVerts(model, surf);
+  warpMakePoly(model.surfaces!.numedges[surf], verts);
+  return warpTakePolys();
 }
 
-/** The face's edges as a polygon: numedges vec3s, with room for a wrap vertex. */
-function warpFaceVerts(fa: MSurface): Float32Array {
-  // C reads loadmodel and its tables unchecked: Mod_LoadFaces sets them first
-  const vertexes = loadmodel!.vertexes!;
-  const arr = new Float32Array((fa.numedges + 1) * 3);
-  for (let i = 0; i < fa.numedges; i++) {
-    const v = surfaceVertex(loadmodel!, fa, i, 1);
+/**
+ * The face's edges as a polygon, numedges vec3s with room for a wrap vertex;
+ * the next polygons take its texture vectors.
+ */
+function warpFaceVerts(model: Model, surf: number): Float32Array {
+  // C reads loadmodel and its tables unchecked: a model with surfaces has them
+  const { numedges, texinfo } = model.surfaces!;
+  const vertexes = model.vertexes!;
+  warpVecs = model.texinfo!.vecs;
+  warpVec = texinfo[surf] * 8;
+  const n = numedges[surf];
+  const arr = new Float32Array((n + 1) * 3);
+  for (let i = 0; i < n; i++) {
+    const v = surfaceVertex(model, surf, i, 1);
     for (let j = 0; j < 3; j++) arr[i * 3 + j] = vertexes[v + j];
   }
   return arr;

@@ -14,7 +14,7 @@ import {
   lightmapChangesMarkAll,
   newViewRecord,
 } from "../../../src/render/shared/tables.ts";
-import { stainChangedSurfaces } from "../../../src/fx/stain.ts";
+import { stainChangedSurfaces, stainMaps } from "../../../src/fx/stain.ts";
 import {
   BLOCK_BYTES,
   BLOCK_HEIGHT,
@@ -26,67 +26,55 @@ import type {
   RenderFrame,
   RenderWorld,
 } from "../../../src/platform/ports/view_port.ts";
-import type { Model, MSurface } from "../../../src/sim/model/types.ts";
+import { DLIGHT_WORDS, type Model } from "../../../src/sim/model/types.ts";
+import {
+  makeBrushModel,
+  type SurfaceFixture,
+} from "../../support/brush_model.ts";
 
 const W = BLOCK_WIDTH;
 const DLIGHT = 1 << LM_DLIGHT;
 
 /** A 2x2-luxel face on z = 0 with one style and the given mono samples. */
-function face(samples: number[]): MSurface {
-  return {
-    flags: 0,
-    numedges: 0,
-    firstedge: 0,
-    polys: null,
-    extents: new Int16Array([16, 16]),
-    texturemins: new Int16Array([0, 0]),
-    lmshift: 4,
-    styles: new Uint8Array([0, 255, 255, 255]),
-    cachedDlight: false,
-    dlightframe: -1,
-    dlightbits: new Uint32Array(2),
-    samples: new Uint8Array(samples),
-    sampleOffset: 0,
-    rgbsamples: false,
-    stain: null,
-    stained: false,
-    stainChanged: false,
-    plane: { normal: new Float32Array([0, 0, 1]), dist: 0 },
-    texinfo: {
-      vecs: [new Float32Array([1, 0, 0, 0]), new Float32Array([0, 1, 0, 0])],
-    },
-    lightmaptexturenum: 0,
-    lightS: 0,
-    lightT: 0,
-  } as unknown as MSurface;
-}
+const face = (samples: number[]): SurfaceFixture => ({
+  extents: [16, 16],
+  styles: [0, 255, 255, 255],
+  samples,
+  texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+});
 
 function changesFor(pages: number): LightmapChanges {
   return { rects: new Int32Array(pages * 4), dirty: new Uint8Array(pages) };
 }
 
-/** Places the faces as buildLightmaps does and fills the planes. */
-function build(faces: MSurface[], changes: LightmapChanges): void {
+/** A model of the faces, placed as buildLightmaps does, with filled planes. */
+function build(faces: SurfaceFixture[], changes: LightmapChanges): Model {
+  const model = makeBrushModel({
+    name: "maps/__fe_lightmap.bsp",
+    surfaces: faces,
+  });
   lm.rResetLightmapBlocks();
   lm.rSetLightmapFormat(false);
-  for (const f of faces) lm.glCreateSurfaceLightmap(f);
-  const world = {
-    modelPrecache: [null, {
-      name: "maps/__fe_lightmap.bsp",
-      numsurfaces: faces.length,
-      surfaces: faces,
-    }],
-  } as unknown as RenderWorld;
+  faces.forEach((_, i) => lm.glCreateSurfaceLightmap(model.surfaces!, i));
+  const world = { modelPrecache: [null, model] } as unknown as RenderWorld;
   lm.rFillLightmapPlanes(world, false);
   lm.rLightmapChangesLoad(changes);
+  return model;
+}
+
+/** Lights surface `i` by light 0 in frame `frame`. */
+function light(m: Model, i: number, frame: number): void {
+  m.surfaces!.dlightframe[i] = frame;
+  m.surfaces!.dlightbits[i * DLIGHT_WORDS] = 1;
 }
 
 /** The byte of plane p at luxel (s, t) of the face, channel c. */
-function texel(f: MSurface, s: number, t: number, p = 0, c = 0): number {
+function texel(m: Model, f: number, s: number, t: number, p = 0, c = 0) {
   const data = lm.lightmapShared[p]!;
+  const { lightmaptexturenum, lightS, lightT } = m.surfaces!;
   return data[
-    f.lightmaptexturenum * BLOCK_BYTES +
-    ((f.lightT + t) * W + f.lightS + s) * 4 + c
+    lightmaptexturenum[f] * BLOCK_BYTES +
+    ((lightT[f] + t) * W + lightS[f] + s) * 4 + c
   ];
 }
 
@@ -122,64 +110,63 @@ function withCvars(fn: () => void): void {
 
 Deno.test("glCreateSurfaceLightmap packs faces, rFillLightmapPlanes writes their samples", () => {
   withCvars(() => {
-    const a = face([10, 20, 30, 40]);
-    const b = face([50, 60, 70, 80]);
     const changes = changesFor(1);
     changes.dirty[0] = 0xff; // a stale change from a last map
-    build([a, b], changes);
+    const m = build([face([10, 20, 30, 40]), face([50, 60, 70, 80])], changes);
+    const { lightS, lightT } = m.surfaces!;
 
     assertEquals(lm.lightmapState.count, 1, "one page");
-    assertEquals([a.lightS, a.lightT, b.lightS, b.lightT], [0, 0, 2, 0]);
+    assertEquals([lightS[0], lightT[0], lightS[1], lightT[1]], [0, 0, 2, 0]);
     assertEquals(lm.lightmapPlanes, 1, "mono samples take one plane");
     assertEquals(
-      [texel(a, 0, 0), texel(a, 1, 0), texel(a, 0, 1), texel(a, 1, 1)],
+      [
+        texel(m, 0, 0, 0),
+        texel(m, 0, 1, 0),
+        texel(m, 0, 0, 1),
+        texel(m, 0, 1, 1),
+      ],
       [10, 20, 30, 40],
       "a's samples, row by row",
     );
-    assertEquals(texel(b, 1, 1), 80, "b's last sample");
+    assertEquals(texel(m, 1, 1, 1), 80, "b's last sample");
     assertEquals(changes.dirty[0], 0, "the build empties the pages' changes");
     assertEquals(rect(changes, 0), [W, BLOCK_HEIGHT, 0, 0]);
   });
 });
 
 Deno.test("rStyleCount counts the styles up to the first 255", () => {
-  const f = face([0, 0, 0, 0]);
-  assertEquals(lm.rStyleCount(f), 1);
-  f.styles.set([0, 3, 4, 255]);
-  assertEquals(lm.rStyleCount(f), 3);
-  f.styles.set([0, 3, 4, 5]);
-  assertEquals(lm.rStyleCount(f), 4, "all four");
+  const { surfaces } = makeBrushModel({
+    surfaces: [[0, 255, 255, 255], [0, 3, 4, 255], [0, 3, 4, 5]]
+      .map((styles) => ({ styles })),
+  });
+  assertEquals([0, 1, 2].map((i) => lm.rStyleCount(surfaces!, i)), [1, 3, 4]);
 });
 
 Deno.test("a dynamic light writes the dlight plane and marks the page's rectangle", () => {
   withCvars(() => {
-    const a = face([0, 0, 0, 0]);
-    const b = face([0, 0, 0, 0]);
     const changes = changesFor(1);
-    build([a, b], changes);
+    const m = build([face([0, 0, 0, 0]), face([0, 0, 0, 0])], changes);
     const frame = lightAt(100);
 
-    a.dlightframe = 5;
-    a.dlightbits[0] = 1;
-    lm.rUpdateSurfaceLightmap(a, frame, 5);
+    light(m, 0, 5);
+    lm.rUpdateSurfaceLightmap(m, 0, frame, 5);
     assertEquals(changes.dirty[0], DLIGHT, "only the dlight plane");
     assertEquals(rect(changes, 0), [0, 0, 2, 2], "a's luxels");
     assertEquals(lm.dlightWriteFrame, 5);
-    assertEquals(a.cachedDlight, true);
+    assertEquals(m.surfaces!.cachedDlight[0], 1);
     // luxel (0, 0) is at the light: 100 units, 200 after >> 7
-    assertEquals(texel(a, 0, 0, LM_DLIGHT), 200, "full radius at the light");
+    assertEquals(texel(m, 0, 0, 0, LM_DLIGHT), 200, "full radius at the light");
     // luxel (1, 0) is 16 units away: (100 - 16) * 256 >> 7
-    assertEquals(texel(a, 1, 0, LM_DLIGHT), 168, "less a luxel away");
+    assertEquals(texel(m, 0, 1, 0, LM_DLIGHT), 168, "less a luxel away");
 
-    b.dlightframe = 5;
-    b.dlightbits[0] = 1;
-    lm.rUpdateSurfaceLightmap(b, frame, 5);
+    light(m, 1, 5);
+    lm.rUpdateSurfaceLightmap(m, 1, frame, 5);
     assertEquals(rect(changes, 0), [0, 0, 4, 2], "grown over b");
 
     // a face left of the rectangle grows it leftwards
     lightmapChangeClear(changes, 0);
-    lm.rUpdateSurfaceLightmap(b, frame, 5);
-    lm.rUpdateSurfaceLightmap(a, frame, 5);
+    lm.rUpdateSurfaceLightmap(m, 1, frame, 5);
+    lm.rUpdateSurfaceLightmap(m, 0, frame, 5);
     assertEquals(rect(changes, 0), [0, 0, 4, 2], "grown left over a");
 
     lightmapChangeClear(changes, 0);
@@ -187,79 +174,74 @@ Deno.test("a dynamic light writes the dlight plane and marks the page's rectangl
     assertEquals(rect(changes, 0), [W, BLOCK_HEIGHT, 0, 0]);
 
     // the next frame the light has gone: the surface is cleared once
-    lm.rUpdateSurfaceLightmap(a, frame, 6);
+    lm.rUpdateSurfaceLightmap(m, 0, frame, 6);
     assertEquals(changes.dirty[0], DLIGHT, "marked to clear");
-    assertEquals(texel(a, 0, 0, LM_DLIGHT), 0, "cleared");
-    assertEquals(a.cachedDlight, false);
+    assertEquals(texel(m, 0, 0, 0, LM_DLIGHT), 0, "cleared");
+    assertEquals(m.surfaces!.cachedDlight[0], 0);
     lightmapChangeClear(changes, 0);
-    lm.rUpdateSurfaceLightmap(a, frame, 7);
+    lm.rUpdateSurfaceLightmap(m, 0, frame, 7);
     assertEquals(changes.dirty[0], 0, "nothing more to clear");
   });
 });
 
 Deno.test("a dynamic light reaches only its radius, and r_dynamic 0 marks nothing", () => {
   withCvars(() => {
-    const a = face([0, 0, 0, 0]);
     const changes = changesFor(1);
-    build([a], changes);
-    a.dlightframe = 2;
-    a.dlightbits[0] = 1;
+    const m = build([face([0, 0, 0, 0])], changes);
+    light(m, 0, 2);
 
     // radius 20: luxel (1, 0), 16 units away, has 4 left; (1, 1) is out
-    lm.rUpdateSurfaceLightmap(a, lightAt(20), 2);
-    assertEquals(texel(a, 1, 0, LM_DLIGHT), 8, "inside the radius");
-    assertEquals(texel(a, 1, 1, LM_DLIGHT), 0, "past the radius");
+    lm.rUpdateSurfaceLightmap(m, 0, lightAt(20), 2);
+    assertEquals(texel(m, 0, 1, 0, LM_DLIGHT), 8, "inside the radius");
+    assertEquals(texel(m, 0, 1, 1, LM_DLIGHT), 0, "past the radius");
 
     lightmapChangeClear(changes, 0);
     r_dynamic.value = 0;
-    a.dlightframe = 3;
-    lm.rUpdateSurfaceLightmap(a, lightAt(100), 3);
+    light(m, 0, 3);
+    lm.rUpdateSurfaceLightmap(m, 0, lightAt(100), 3);
     assertEquals(changes.dirty[0], 0, "r_dynamic 0");
   });
 });
 
 Deno.test("gl_overbright keeps dynamic light above 128 and clamps at 255", () => {
   withCvars(() => {
-    const a = face([0, 0, 0, 0]);
-    build([a], changesFor(1));
-    a.dlightframe = 1;
-    a.dlightbits[0] = 1;
-    lm.rUpdateSurfaceLightmap(a, lightAt(300), 1);
-    assertEquals(texel(a, 0, 0, LM_DLIGHT), 255, ">> 7 clamps 300");
+    const m = build([face([0, 0, 0, 0])], changesFor(1));
+    light(m, 0, 1);
+    lm.rUpdateSurfaceLightmap(m, 0, lightAt(300), 1);
+    assertEquals(texel(m, 0, 0, 0, LM_DLIGHT), 255, ">> 7 clamps 300");
     gl_overbright.value = 1;
-    a.dlightframe = 2;
-    lm.rUpdateSurfaceLightmap(a, lightAt(200), 2);
-    assertEquals(texel(a, 0, 0, LM_DLIGHT), 200, ">> 8 keeps 200");
+    light(m, 0, 2);
+    lm.rUpdateSurfaceLightmap(m, 0, lightAt(200), 2);
+    assertEquals(texel(m, 0, 0, 0, LM_DLIGHT), 200, ">> 8 keeps 200");
   });
 });
 
 Deno.test("a changed stain darkens the style plane and marks it", () => {
   withCvars(() => {
-    const a = face([100, 100, 200, 200]);
     const changes = changesFor(1);
-    build([a], changes);
-    a.stain = new Uint8Array(4 * 3).fill(128);
-    a.stained = true;
-    a.stainChanged = true;
-    stainChangedSurfaces.push(a);
+    const m = build([face([100, 100, 200, 200])], changes);
+    const { stained, stainChanged } = m.surfaces!;
+    stainMaps.set(0, new Uint8Array(4 * 3).fill(128));
+    stained[0] = 1;
+    stainChanged[0] = 1;
+    stainChangedSurfaces.push(0);
 
-    lm.rFillStains();
+    lm.rFillStains(m);
     assertEquals(stainChangedSurfaces.length, 0, "taken");
-    assertEquals(a.stainChanged, false);
+    assertEquals(stainChanged[0], 0);
     assertEquals(changes.dirty[0], 1, "the one style plane");
     assertEquals(rect(changes, 0), [0, 0, 2, 2]);
     // (127 + light * stain) >> 8
-    assertEquals(texel(a, 0, 0), (127 + 100 * 128) >> 8);
-    assertEquals(texel(a, 0, 1), (127 + 200 * 128) >> 8);
+    assertEquals(texel(m, 0, 0, 0), (127 + 100 * 128) >> 8);
+    assertEquals(texel(m, 0, 0, 1), (127 + 200 * 128) >> 8);
 
     // a dynamic light on the page in the same frame keeps its own plane
     lightmapChangeClear(changes, 0);
-    a.dlightframe = 4;
-    a.dlightbits[0] = 1;
-    lm.rUpdateSurfaceLightmap(a, lightAt(100), 4);
-    a.stainChanged = true;
-    stainChangedSurfaces.push(a);
-    lm.rFillStains();
+    light(m, 0, 4);
+    lm.rUpdateSurfaceLightmap(m, 0, lightAt(100), 4);
+    stainChanged[0] = 1;
+    stainChangedSurfaces.push(0);
+    lm.rFillStains(m);
     assertEquals(changes.dirty[0], DLIGHT | 1, "both planes");
   });
 });
@@ -302,12 +284,10 @@ Deno.test("the view's full light stands in for r_fullbright and a world with no 
 
 Deno.test("the view has dynamic lightmaps only in the frame that wrote them", () => {
   withCvars(() => {
-    const a = face([0, 0, 0, 0]);
-    build([a], changesFor(1));
+    const m = build([face([0, 0, 0, 0])], changesFor(1));
     const view = newViewRecord();
-    a.dlightframe = 5;
-    a.dlightbits[0] = 1;
-    lm.rUpdateSurfaceLightmap(a, lightAt(100), 5);
+    light(m, 0, 5);
+    lm.rUpdateSurfaceLightmap(m, 0, lightAt(100), 5);
     lm.lightmapViewFill(view, null, 5);
     assertEquals(view.dynamicLightmaps, true);
     lm.lightmapViewFill(view, null, 6);

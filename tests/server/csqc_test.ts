@@ -78,6 +78,7 @@ import {
 import { svParsePacket, svReadQcRequest } from "../../src/server/player.ts";
 import { QCREQUEST_UINT32 } from "../../src/net/protocol/protocol_defs.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
 
 const CRC = 5927;
 const ENTITYFIELDS = 128;
@@ -680,12 +681,7 @@ async function withSendingServer(canSend, body) {
   };
   try {
     withCsqcServer(({ client, progs, edicts }) => {
-      const leaf = {
-        contents: -1,
-        compressedVis: null,
-        compressedVisOffset: 0,
-      };
-      sv.worldmodel = { nodes: [leaf], leafs: [leaf], numleafs: 1 };
+      sv.worldmodel = makeBrushModel({ root: { contents: -1 } });
       svUser.svPlayer = client.edict;
       prSetStringsData(new Uint8Array([0, 0])); // no weapon model to index
       sv.paused = true; // no rate budget to hold a datagram back

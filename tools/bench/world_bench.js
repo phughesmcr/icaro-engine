@@ -85,16 +85,16 @@ for (const map of MAPS) {
   cl.worldmodel = world;
   rSceneSizeWorld(world.numsurfaces); // as loadWorld
 
-  // Instances like rBuildWorldMeshes: one per drawn surface with all its leaves
-  const surfaceToLeaves = new Map();
+  const { leafs, planes, surfaces } = world;
+  const { texture } = world.texinfo;
+
+  // Instances like rBuildWorldMeshes: one per surface a leaf lists
+  const drawn = new Set();
   for (let li = 1; li <= world.numleafs; li++) {
-    const leaf = world.leafs[li];
-    if (leaf.contents === -2 || !leaf.firstmarksurface) continue;
-    for (let j = 0; j < leaf.nummarksurfaces; j++) {
-      const s = leaf.firstmarksurface[j];
-      let a = surfaceToLeaves.get(s);
-      if (a === undefined) surfaceToLeaves.set(s, a = []);
-      a.push(leaf);
+    if (leafs.contents[li] === -2) continue;
+    const first = leafs.firstmarksurface[li];
+    for (let j = first; j < first + leafs.nummarksurfaces[li]; j++) {
+      drawn.add(world.marksurfaces[j]);
     }
   }
 
@@ -105,13 +105,12 @@ for (const map of MAPS) {
     },
   };
   const visInfo = [];
-  const surfaceIndex = new Map(world.surfaces.map((s, k) => [s, k]));
-  for (const [s] of surfaceToLeaves) {
+  for (const surface of drawn) {
     visInfo.push({
       batch: stub,
       batchIndex: visInfo.length % 40,
       instanceId: visInfo.length,
-      surface: surfaceIndex.get(s),
+      surface,
     });
   }
   const batches = Array.from({ length: 40 }, () => ({ visible: true }));
@@ -121,7 +120,7 @@ for (const map of MAPS) {
   const spots = [];
   const step = Math.max(1, (world.numleafs / 24) | 0);
   for (let li = 1; li <= world.numleafs && spots.length < 24; li += step) {
-    if (world.leafs[li].contents !== -2) spots.push(world.leafs[li]);
+    if (leafs.contents[li] !== -2) spots.push(li);
   }
 
   // The world's liquids as rBuildWaterBatches groups them: one draw call a
@@ -135,7 +134,7 @@ for (const map of MAPS) {
     worldMarkLeaves(world, frontState, rOrigin, false, table.surfaceVisible);
   const walkWorld = () => {
     table.sky.count = 0;
-    worldWalk(world.nodes[0], world, frontState, clFrame, table, null, false);
+    worldWalk(world, frontState, clFrame, table, null, false);
   };
 
   // open frustum so the walk is not cut by the (unset) view planes
@@ -150,7 +149,7 @@ for (const map of MAPS) {
   threeScene.tables.view.fovX = 90;
   threeScene.tables.view.fovY = 90;
   for (const leaf of spots) {
-    const mm = leaf.minmaxs;
+    const mm = leafs.minmaxs.subarray(leaf * 6, leaf * 6 + 6);
     for (let k = 0; k < 3; k++) {
       rOrigin[k] = rRefdef.vieworg[k] = (mm[k] + mm[k + 3]) / 2;
     }
@@ -159,7 +158,7 @@ for (const map of MAPS) {
       angleVectors(angles, vpn, vright, vup);
       gl_frustum.rSetFrustum(threeScene.tables.view);
       frontState.rViewLeaf = leaf;
-      frontState.rOldViewLeaf = null;
+      frontState.rOldViewLeaf = -1;
       markLeaves();
       gl_frustum.modelorg.set(rOrigin);
       ++frontState.rFrameCount;
@@ -175,16 +174,18 @@ for (const map of MAPS) {
       // leaves that face the view
       const waterTextures = new Set(), skyTextures = new Set();
       for (let i = 0; i < world.nummodelsurfaces; i++) {
-        const f = world.surfaces[i];
-        if (f.visframe !== frontState.rFrameCount) continue;
-        const behind = dotProduct(rOrigin, f.plane.normal) < f.plane.dist;
-        if (behind !== ((f.flags & 2) !== 0)) continue;
-        if ((f.flags & 4) !== 0) {
+        if (surfaces.visframe[i] !== frontState.rFrameCount) continue;
+        const flags = surfaces.flags[i];
+        const p = surfaces.plane[i];
+        const normal = planes.normal.subarray(p * 3, p * 3 + 3);
+        const behind = dotProduct(rOrigin, normal) < planes.dist[p];
+        if (behind !== ((flags & 2) !== 0)) continue;
+        if ((flags & 4) !== 0) {
           skyNow += 2;
-          skyTextures.add(f.texinfo.texture);
-        } else if ((f.flags & 0x10) !== 0) {
+          skyTextures.add(texture[surfaces.texinfo[i]]);
+        } else if ((flags & 0x10) !== 0) {
           waterNow++;
-          waterTextures.add(f.texinfo.texture);
+          waterTextures.add(texture[surfaces.texinfo[i]]);
         }
       }
       waterGroups += waterTextures.size;
@@ -196,11 +197,11 @@ for (const map of MAPS) {
   for (let run = 0; run < RUNS; run++) {
     mark.push(time((i) => {
       frontState.rViewLeaf = spots[i % spots.length];
-      frontState.rOldViewLeaf = null;
+      frontState.rOldViewLeaf = -1;
       markLeaves();
     }));
     frontState.rViewLeaf = spots[0];
-    frontState.rOldViewLeaf = null;
+    frontState.rOldViewLeaf = -1;
     markLeaves();
     vis.push(
       time(() =>
@@ -221,7 +222,7 @@ for (const map of MAPS) {
 
   let sky = 0, turb = 0;
   for (let i = 0; i < world.numsurfaces; i++) {
-    const f = world.surfaces[i].flags;
+    const f = surfaces.flags[i];
     if ((f & 4) !== 0) sky++;
     else if ((f & 0x10) !== 0) turb++;
   }

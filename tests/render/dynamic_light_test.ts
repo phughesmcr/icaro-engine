@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../support/assert.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
 import { frontState } from "../../src/render/frontend/state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -41,19 +42,57 @@ const { srcCommand } = await import("../../src/console/cmd_state.ts");
 
 // A 256x256 surface on the node plane x = planeDist, centred on the x axis, with
 // s along y and t along z: the fields rMarkLights reads.
-function nodeSurface(planeDist, fields) {
+function nodeSurface(planeDist, fields = {}) {
   return {
-    plane: { normal: new Float32Array([1, 0, 0]), dist: planeDist },
-    texinfo: {
-      vecs: [
-        new Float32Array([0, 1, 0, 0]),
-        new Float32Array([0, 0, 1, 0]),
-      ],
-    },
-    texturemins: new Int32Array([-128, -128]),
-    lmshift: 4,
-    extents: new Int16Array([256, 256]),
+    plane: { normal: [1, 0, 0], dist: planeDist },
+    texinfo: { vecs: [[0, 1, 0, 0], [0, 0, 1, 0]] },
+    texturemins: [-128, -128],
+    extents: [256, 256],
+    styles: [255, 255, 255, 255],
+    dlightframe: -1,
     ...fields,
+  };
+}
+
+// A world of surfaces on the plane of the first, all on its one node.
+function oneNodeWorld(surfaces) {
+  const leaf = { contents: -1 };
+  return makeBrushModel({
+    root: {
+      plane: surfaces[0].plane,
+      numsurfaces: surfaces.length,
+      children: [leaf, leaf],
+    },
+    surfaces,
+  });
+}
+
+// An entity at the origin whose inline model is surface 1 of its tables, a sky
+// face on x = 0 with a stale mark. Its tree has `root`'s plane.
+function brushEntity(root) {
+  const model = makeBrushModel({
+    root: { ...root, firstsurface: 1, numsurfaces: 1 },
+    surfaces: [
+      nodeSurface(0),
+      nodeSurface(0, {
+        flags: mod_types.SURF_DRAWSKY,
+        dlightframe: -7,
+        dlightbits: [0x80, 0],
+      }),
+    ],
+    mins: new Float32Array([-1, -1, -1]),
+    maxs: new Float32Array([1, 1, 1]),
+    radius: 2,
+    firstmodelsurface: 1,
+    nummodelsurfaces: 1,
+    hulls: [{ firstclipnode: 0 }],
+  });
+  return {
+    origin: new Float32Array(3),
+    angles: new Float32Array(3),
+    frame: 0,
+    scale: 16, // ENTSCALE_DEFAULT
+    model,
   };
 }
 
@@ -171,55 +210,14 @@ Deno.test("inline brush models receive dynamic light marks", () => {
   }));
 
   try {
-    const leaf0 = { contents: -1 };
-    const leaf1 = { contents: -1 };
-    const plane = {
-      normal: new Float32Array([1, 0, 0]),
-      dist: 0,
-    };
-    const worldSurface = nodeSurface(0, {
-      dlightframe: -1,
-      dlightbits: new Uint32Array(2),
+    const leaf = { contents: -1 };
+    const entity = brushEntity({
+      plane: { normal: [1, 0, 0] },
+      children: [leaf, leaf],
     });
-    const worldRoot = {
-      contents: 0,
-      plane: plane,
-      firstsurface: 0,
-      numsurfaces: 1,
-      children: [leaf0, leaf1],
-    };
-    const brushSurface = nodeSurface(0, {
-      flags: mod_types.SURF_DRAWSKY,
-      dlightframe: -7,
-      dlightbits: new Uint32Array([0x80, 0]),
-    });
-    const brushRoot = {
-      contents: 0,
-      plane: plane,
-      firstsurface: 1,
-      numsurfaces: 1,
-      children: [leaf0, leaf1],
-    };
-    const model = {
-      mins: new Float32Array([-1, -1, -1]),
-      maxs: new Float32Array([1, 1, 1]),
-      radius: 2,
-      firstmodelsurface: 1,
-      nummodelsurfaces: 1,
-      nodes: [brushRoot],
-      hulls: [{ firstclipnode: 0 }],
-      surfaces: [null, brushSurface],
-    };
-    const entity = {
-      origin: new Float32Array(3),
-      angles: new Float32Array(3),
-      frame: 0,
-      scale: 16, // ENTSCALE_DEFAULT
-      model: model,
-    };
 
     cl.time = 10;
-    cl.worldmodel = { nodes: [worldRoot], surfaces: [worldSurface] };
+    cl.worldmodel = oneNodeWorld([nodeSurface(0)]);
     gl_flashblend.value = 0;
     for (const light of clDlights) {
       light.die = 0;
@@ -238,8 +236,10 @@ Deno.test("inline brush models receive dynamic light marks", () => {
     ++frontState.rFrameCount;
     brushEntityFill(entity, clFrame, clWorld.worldmodel, frontState, rOrigin);
 
-    assertEqual(brushSurface.dlightframe, 42, "brush surface frame");
-    assertEqual(brushSurface.dlightbits[0], 1, "brush surface bits");
+    const { dlightframe, dlightbits } = entity.model.surfaces;
+    assertEqual(dlightframe[1], 42, "brush surface frame");
+    assertEqual(dlightbits[2], 1, "brush surface bits");
+    assertEqual(dlightframe[0], -1, "not another model's");
   } finally {
     frontState.rFrameCount = oldFrame;
     frontState.cBrushPolys = oldBrushPolys;
@@ -284,32 +284,24 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
 
     // root (plane x = 0) holds surface A; its front child (plane
     // x = 1000) holds surface B.
-    const surfaceA = nodeSurface(0, {
-      dlightframe: -1,
-      dlightbits: new Uint32Array(2),
-    });
-    const surfaceB = nodeSurface(1000, {
-      dlightframe: -1,
-      dlightbits: new Uint32Array(2),
-    });
+    const surfaces = [nodeSurface(0), nodeSurface(1000)];
     const leaf = { contents: -1 };
     const front = {
-      contents: 0,
-      plane: { normal: new Float32Array([1, 0, 0]), dist: 1000 },
+      plane: surfaces[1].plane,
       firstsurface: 1,
       numsurfaces: 1,
       children: [leaf, leaf],
     };
     const root = {
-      contents: 0,
-      plane: { normal: new Float32Array([1, 0, 0]), dist: 0 },
-      firstsurface: 0,
+      plane: surfaces[0].plane,
       numsurfaces: 1,
       children: [front, leaf],
     };
+    const world = makeBrushModel({ root, surfaces });
+    const { dlightframe, dlightbits } = world.surfaces; // two words a surface
 
     cl.time = 10;
-    cl.worldmodel = { nodes: [root], surfaces: [surfaceA, surfaceB] };
+    cl.worldmodel = world;
     gl_flashblend.value = 0;
     for (const light of clDlights) {
       light.die = 0;
@@ -327,10 +319,10 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
     frontState.rFrameCount = 10;
     gl_rlight_fe.rPushDlights(clFrame, clWorld, frontState.rFrameCount);
 
-    assertEqual(surfaceA.dlightbits[0], 0, "A: no alias onto light 8");
-    assertEqual(surfaceA.dlightbits[1], 1 << 8, "A: light 40 bit");
-    assertEqual(surfaceB.dlightbits[0], 1 << 3, "B: light 3 bit");
-    assertEqual(surfaceB.dlightbits[1], 0, "B: not lit by light 40");
+    assertEqual(dlightbits[0], 0, "A: no alias onto light 8");
+    assertEqual(dlightbits[1], 1 << 8, "A: light 40 bit");
+    assertEqual(dlightbits[2], 1 << 3, "B: light 3 bit");
+    assertEqual(dlightbits[3], 0, "B: not lit by light 40");
 
     // Frame 2: light 3 is gone and light 40 moves to B. B's stale
     // light 3 bit must not survive.
@@ -339,10 +331,10 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
     frontState.rFrameCount = 11;
     gl_rlight_fe.rPushDlights(clFrame, clWorld, frontState.rFrameCount);
 
-    assertEqual(surfaceB.dlightframe, 12, "B marked this frame");
-    assertEqual(surfaceB.dlightbits[0], 0, "B: stale light 3 bit cleared");
-    assertEqual(surfaceB.dlightbits[1], 1 << 8, "B: light 40 bit");
-    assertEqual(surfaceA.dlightframe, 11, "A not marked this frame");
+    assertEqual(dlightframe[1], 12, "B marked this frame");
+    assertEqual(dlightbits[2], 0, "B: stale light 3 bit cleared");
+    assertEqual(dlightbits[3], 1 << 8, "B: light 40 bit");
+    assertEqual(dlightframe[0], 11, "A not marked this frame");
   } finally {
     frontState.rFrameCount = oldFrame;
     gl_flashblend.value = oldFlashblend;
@@ -359,22 +351,10 @@ function buildDynamicBlock() {
   const oldFrame = frontState.rFrameCount;
   try {
     // the world: SceneResources.loadWorld makes the pages' textures
-    cl.worldmodel = cl.modelPrecache[1] = {
+    cl.worldmodel = cl.modelPrecache[1] = makeBrushModel({
       name: "maps/__dlight.bsp",
-      numsurfaces: 1,
-      surfaces: [nodeSurface(0, {
-        lmshift: 4,
-        extents: new Int16Array([0, 0]),
-        styles: new Uint8Array([255, 255, 255, 255]),
-        samples: null,
-        polys: null,
-        numedges: 0,
-        firstedge: 0,
-      })],
-      vertexes: [],
-      edges: [],
-      surfedges: [],
-    };
+      surfaces: [nodeSurface(0, { extents: [0, 0] })],
+    });
     TR_BuildLightmaps();
   } finally {
     cl.modelPrecache[1] = oldModel;
@@ -383,19 +363,17 @@ function buildDynamicBlock() {
   }
 }
 
-// The surface's dynamic light (red), luxel by luxel, built at the block's corner
-function dynamicLight(surface) {
-  surface.lightmaptexturenum = 0;
-  surface.lightS = 0;
-  surface.lightT = 0;
+// Surface 0's dynamic light (red), luxel by luxel, built at the block's corner
+function dynamicLight(model) {
   gl_lightmap_fe.rBuildDynamicLightmap(
-    surface,
+    model,
+    0,
     clFrame,
     frontState.rFrameCount,
   );
   const data = TL_PlaneData(0, 3);
-  const smax = (surface.extents[0] >> 4) + 1;
-  const tmax = (surface.extents[1] >> 4) + 1;
+  const smax = (model.surfaces.extents[0] >> 4) + 1;
+  const tmax = (model.surfaces.extents[1] >> 4) + 1;
   const out = [];
   for (let t = 0; t < tmax; t++) {
     for (let s = 0; s < smax; s++) {
@@ -411,23 +389,15 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
   const oldLights = saveLights();
 
   try {
-    const surface = {
-      lmshift: 4,
-      extents: new Int16Array([0, 0]),
-      texturemins: new Int16Array([0, 0]),
-      styles: new Uint8Array([255, 255, 255, 255]),
-      cachedDlight: false,
-      samples: null,
-      plane: { normal: new Float32Array([0, 0, 1]), dist: 0 },
-      texinfo: {
-        vecs: [
-          new Float32Array([1, 0, 0, 0]),
-          new Float32Array([0, 1, 0, 0]),
-        ],
-      },
-      dlightframe: 5,
-      dlightbits: new Uint32Array(2),
-    };
+    const model = makeBrushModel({
+      surfaces: [{
+        extents: [0, 0],
+        styles: [255, 255, 255, 255],
+        texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+        dlightframe: 5,
+        dlightbits: [0, 1 << 8],
+      }],
+    });
     cl.worldmodel = null;
     buildDynamicBlock();
     for (const light of clDlights) {
@@ -438,15 +408,14 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
     frontState.rFrameCount = 5;
 
     // Only light 40's bit is set. A bright light 8 must not be read.
-    surface.dlightbits[1] = 1 << 8;
     clDlights[8].radius = 200;
     clDlights[8].origin.set([0, 0, 16]);
-    assertEqual(dynamicLight(surface)[0], 0, "light 8 ignored");
+    assertEqual(dynamicLight(model)[0], 0, "light 8 ignored");
 
     // Light 40 itself lights the surface.
     clDlights[40].radius = 200;
     clDlights[40].origin.set([0, 0, 16]);
-    assertEqual(dynamicLight(surface)[0] > 0, true, "light 40 adds light");
+    assertEqual(dynamicLight(model)[0] > 0, true, "light 40 adds light");
   } finally {
     frontState.rFrameCount = oldFrame;
     cl.worldmodel = oldWorldmodel;
@@ -466,29 +435,15 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
     // four 64x64 surfaces on the plane x = 0; the light is 30 in front of it
     // at y = 0, z = 0, radius 50, so it reaches 40 across the plane
     const at = (s, t) =>
-      nodeSurface(0, {
-        texturemins: new Int32Array([s, t]),
-        lmshift: 4,
-        extents: new Int16Array([64, 64]),
-        dlightframe: -1,
-        dlightbits: new Uint32Array(2),
-      });
+      nodeSurface(0, { texturemins: [s, t], extents: [64, 64] });
     const under = at(-32, -32);
     const near = at(39, -32); // nearest edge 39 away along s
     const far = at(40, -32); // 40 along s: 30^2 + 40^2 is not under 50^2
     const corner = at(32, 32); // 32 along s and t: past 40 diagonally
-    const surfaces = [under, near, far, corner];
-    const leaf = { contents: -1 };
-    const root = {
-      contents: 0,
-      plane: { normal: new Float32Array([1, 0, 0]), dist: 0 },
-      firstsurface: 0,
-      numsurfaces: surfaces.length,
-      children: [leaf, leaf],
-    };
+    cl.worldmodel = oneNodeWorld([under, near, far, corner]);
+    const { dlightframe } = cl.worldmodel.surfaces;
 
     cl.time = 10;
-    cl.worldmodel = { nodes: [root], surfaces: surfaces };
     gl_flashblend.value = 0;
     for (const light of clDlights) {
       light.die = 0;
@@ -501,10 +456,10 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
     frontState.rFrameCount = 20;
     gl_rlight_fe.rPushDlights(clFrame, clWorld, frontState.rFrameCount);
 
-    assertEqual(under.dlightframe, 21, "surface under the light");
-    assertEqual(near.dlightframe, 21, "surface inside the radius");
-    assertEqual(far.dlightframe, -1, "surface at the radius");
-    assertEqual(corner.dlightframe, -1, "surface past the corner distance");
+    assertEqual(dlightframe[0], 21, "surface under the light");
+    assertEqual(dlightframe[1], 21, "surface inside the radius");
+    assertEqual(dlightframe[2], -1, "surface at the radius");
+    assertEqual(dlightframe[3], -1, "surface past the corner distance");
   } finally {
     frontState.rFrameCount = oldFrame;
     gl_flashblend.value = oldFlashblend;
@@ -535,36 +490,23 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
       light.minlight = 0;
     }
     const light = clDlights[0];
-    const leaf = { contents: -1 };
     let marked = 0;
     let skipped = 0;
     cl.worldmodel = null;
     buildDynamicBlock();
 
     for (let n = 0; n < 2000; n++) {
-      const surface = nodeSurface(0, {
-        texturemins: new Int32Array([
+      const world = oneNodeWorld([nodeSurface(0, {
+        texturemins: [
           16 * Math.floor(random(-20, 20)),
           16 * Math.floor(random(-20, 20)),
-        ]),
-        lmshift: 4,
-        extents: new Int16Array([
+        ],
+        extents: [
           16 * Math.floor(random(1, 17)),
           16 * Math.floor(random(1, 17)),
-        ]),
-        styles: new Uint8Array([255, 255, 255, 255]),
-        cachedDlight: false,
-        samples: null,
-        dlightframe: -1,
-        dlightbits: new Uint32Array(2),
-      });
-      const root = {
-        contents: 0,
-        plane: surface.plane,
-        firstsurface: 0,
-        numsurfaces: 1,
-        children: [leaf, leaf],
-      };
+        ],
+      })]);
+      const { dlightframe, dlightbits } = world.surfaces;
       light.die = 11;
       light.radius = random(20, 350);
       light.origin.set([
@@ -573,10 +515,10 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
         random(-500, 500),
       ]);
 
-      cl.worldmodel = { nodes: [root], surfaces: [surface] };
+      cl.worldmodel = world;
       frontState.rFrameCount = 30;
       gl_rlight_fe.rPushDlights(clFrame, clWorld, frontState.rFrameCount);
-      if (surface.dlightframe === 31) {
+      if (dlightframe[0] === 31) {
         marked++;
         continue;
       }
@@ -585,10 +527,10 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
       // build it as if it had been marked: no luxel changes by more than the
       // one step that rAddDynamicLights' integer distances allow at the rim
       cl.worldmodel = null;
-      surface.dlightframe = 30;
+      dlightframe[0] = 30;
       frontState.rFrameCount = 30;
-      surface.dlightbits[0] = 1;
-      for (const value of dynamicLight(surface)) {
+      dlightbits[0] = 1;
+      for (const value of dynamicLight(world)) {
         assertEqual(value <= 1, true, `case ${n}: skipped surface lit`);
       }
     }
@@ -730,44 +672,34 @@ Deno.test("r_dynamic defaults to 1 and keeps a saved 0", () => {
 
 // A world of two rooms split by x = 0: leaf 1 on the +x side, leaf 2 on the
 // -x side, with the PVS of leaf 1 seeing only itself. Each room has a wall
-// face on the plane (surfaces[0] faces +x, surfaces[1] faces -x).
-function twoRoomWorld(visible) {
-  const front = { normal: new Float32Array([1, 0, 0]), dist: 0 };
-  const surfaces = [0, 1].map(() =>
-    nodeSurface(0, {
-      dlightframe: -1,
-      dlightbits: new Uint32Array(2),
-      dlightpvs: 0,
-    })
-  );
-  const leaf0 = new mod_types.MLeaf();
-  leaf0.contents = -2;
-  const leafA = new mod_types.MLeaf();
-  leafA.contents = -1;
-  leafA._leafIndex = 1;
-  leafA.firstmarksurface = [surfaces[0]];
-  leafA.nummarksurfaces = 1;
-  // bit 0 is leaf 1, bit 1 is leaf 2
-  leafA.compressedVis = new Uint8Array([visible]);
-  const leafB = new mod_types.MLeaf();
-  leafB.contents = -1;
-  leafB._leafIndex = 2;
-  leafB.firstmarksurface = [surfaces[1]];
-  leafB.nummarksurfaces = 1;
-  leafB.compressedVis = new Uint8Array([0b10]);
-  const root = new mod_types.MNode();
-  root.contents = 0;
-  root.plane = front;
-  root.firstsurface = 0;
-  root.numsurfaces = 2;
-  root.children = [leafA, leafB];
-  const world = {
-    nodes: [root],
+// face on the plane (surface 0 faces +x, surface 1 faces -x). With `water`, the
+// leafs it numbers list a water surface too, and leaf 2 is water.
+function twoRoomWorld(visible, water = []) {
+  const surfaces = [0, 1].map(() => nodeSurface(0));
+  if (water.length > 0) {
+    surfaces.push(nodeSurface(0, {
+      flags: mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWWATER,
+    }));
+  }
+  const rooms = [1, 2].map((num, i) => ({
+    contents: num === 2 && water.length > 0 ? -3 : -1,
+    visofs: i,
+    surfaces: water.includes(num) ? [surfaces[i], surfaces[2]] : [surfaces[i]],
+  }));
+  return makeBrushModel({
+    root: { plane: surfaces[0].plane, numsurfaces: 2, children: rooms },
+    leafs: [null, ...rooms],
     surfaces,
-    leafs: [leaf0, leafA, leafB],
-    numleafs: 2,
-  };
-  return { world, surfaces, root };
+    // bit 0 is leaf 1, bit 1 is leaf 2
+    visdata: new Uint8Array([visible, 0b10]),
+  });
+}
+
+// Gives the root of a twoRoomWorld another plane.
+function moveRoot(world, normal, dist) {
+  world.planes.normal.set(normal);
+  world.planes.dist[0] = dist;
+  world.nodes.setPlane(0, world.planes, 0);
 }
 
 Deno.test("r_dlightpvs keeps a light off the face behind a wall", () => {
@@ -791,29 +723,29 @@ Deno.test("r_dlightpvs keeps a light off the face behind a wall", () => {
 
     for (const [pvsOn, front, back] of [[1, 21, -1], [0, 21, 21]]) {
       gl_rlight_fe.r_dlightpvs.value = pvsOn;
-      const { world, surfaces } = twoRoomWorld(0b01);
-      cl.worldmodel = world;
+      cl.worldmodel = twoRoomWorld(0b01);
+      const { dlightframe } = cl.worldmodel.surfaces;
       frontState.rFrameCount = 20;
       gl_rlight_fe.rPushDlights(clFrame, clWorld, frontState.rFrameCount);
-      assertEqual(surfaces[0].dlightframe, front, `front, pvs ${pvsOn}`);
-      assertEqual(surfaces[1].dlightframe, back, `back, pvs ${pvsOn}`);
+      assertEqual(dlightframe[0], front, `front, pvs ${pvsOn}`);
+      assertEqual(dlightframe[1], back, `back, pvs ${pvsOn}`);
     }
 
     // with the other room in the light's PVS, both faces are lit
     gl_rlight_fe.r_dlightpvs.value = 1;
     const seen = twoRoomWorld(0b11);
-    cl.worldmodel = seen.world;
+    cl.worldmodel = seen;
     frontState.rFrameCount = 20;
     gl_rlight_fe.rPushDlights(clFrame, clWorld, frontState.rFrameCount);
-    assertEqual(seen.surfaces[0].dlightframe, 21, "front, both rooms visible");
-    assertEqual(seen.surfaces[1].dlightframe, 21, "back, both rooms visible");
+    assertEqual(seen.surfaces.dlightframe[0], 21, "front, both rooms visible");
+    assertEqual(seen.surfaces.dlightframe[1], 21, "back, both rooms visible");
 
     // a light inside solid is not filtered
     clDlights[0].origin.set([20, 0, 0]);
     const solid = twoRoomWorld(0b01);
-    solid.root.children = [solid.world.leafs[0], solid.world.leafs[2]];
+    solid.nodes.children.set([~0, ~2]);
     assertEqual(
-      gl_rlight_fe.rDlightPvs(0, clDlights[0], solid.world) === null,
+      gl_rlight_fe.rDlightPvs(0, clDlights[0], solid) === null,
       true,
       "solid leaf sees everything",
     );
@@ -830,7 +762,7 @@ Deno.test("r_dlightpvs keeps a light off the face behind a wall", () => {
 Deno.test("r_dlightpvs decides which entities a light reaches", () => {
   const oldPvs = gl_rlight_fe.r_dlightpvs.value;
   try {
-    const { world } = twoRoomWorld(0b01);
+    const world = twoRoomWorld(0b01);
     const light = { origin: new Float32Array([20, 0, 0]), radius: 50 };
     const here = gl_rlight_fe.rDlightLeafBit([10, 0, 0], world);
     const there = gl_rlight_fe.rDlightLeafBit([-10, 0, 0], world);
@@ -876,7 +808,7 @@ Deno.test("r_dlightpvs is off with r_novis or a map without vis data", () => {
   try {
     gl_rlight_fe.r_dlightpvs.value = 1;
     const light = { origin: new Float32Array([20, 0, 0]), radius: 50 };
-    const { world } = twoRoomWorld(0b01);
+    const world = twoRoomWorld(0b01);
     assertEqual(
       gl_rlight_fe.rDlightPvs(2, light, world) !== null,
       true,
@@ -899,10 +831,10 @@ Deno.test("r_dlightpvs finds an entity standing on the floor plane", () => {
   const oldPvs = gl_rlight_fe.r_dlightpvs.value;
   try {
     gl_rlight_fe.r_dlightpvs.value = 1;
-    const { world, root } = twoRoomWorld(0b01);
+    const world = twoRoomWorld(0b01);
     // leaf 1 above z = 0, solid leaf 0 below it
-    root.plane = { normal: new Float32Array([0, 0, 1]), dist: 0 };
-    root.children = [world.leafs[1], world.leafs[0]];
+    moveRoot(world, [0, 0, 1], 0);
+    world.nodes.children.set([~1, ~0]);
     assertEqual(
       gl_rlight_fe.rDlightLeafBit([0, 0, 0], world),
       -1,
@@ -919,32 +851,15 @@ Deno.test("r_dlightpvs finds an entity standing on the floor plane", () => {
   }
 });
 
-// twoRoomWorld with a water surface in each room's leaf: leaf 1 (+x) is air
-// and leaf 2 (-x) is water, and neither sees the other (a map that wasn't
-// vised for transparent water).
-function waterRoomWorld() {
-  const made = twoRoomWorld(0b01);
-  const { world, surfaces } = made;
-  const water = nodeSurface(0, {
-    dlightframe: -1,
-    dlightbits: new Uint32Array(2),
-    dlightpvs: 0,
-    flags: mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWWATER,
-  });
-  for (const leaf of [world.leafs[1], world.leafs[2]]) {
-    leaf.firstmarksurface = [...leaf.firstmarksurface, water];
-    leaf.nummarksurfaces = 2;
-  }
-  world.leafs[2].contents = -3;
-  surfaces.forEach((s) => s.flags = 0);
-  return made;
-}
+// Both rooms list the water surface: leaf 1 (+x) is air and leaf 2 (-x) water,
+// and neither sees the other (a map that was not vised for transparent water).
+const waterRoomWorld = () => twoRoomWorld(0b01, [1, 2]);
 
 Deno.test("r_dlightpvs leaves a light and an entity unfiltered at a water surface", () => {
   const oldPvs = gl_rlight_fe.r_dlightpvs.value;
   try {
     gl_rlight_fe.r_dlightpvs.value = 1;
-    const { world } = waterRoomWorld();
+    const world = waterRoomWorld();
     // well over 8 units from the surface: a quad glow 16 units under it, a
     // rocket bursting 20 above
     for (const x of [40, 16, -16]) {
@@ -966,7 +881,7 @@ Deno.test("r_dlightpvs leaves a light and an entity unfiltered at a water surfac
       "entity in the air leaf",
     );
     // no water: the same rooms filter
-    const dry = twoRoomWorld(0b01).world;
+    const dry = twoRoomWorld(0b01);
     assertEqual(
       gl_rlight_fe.rDlightPvs(
         3,
@@ -985,7 +900,7 @@ Deno.test("r_dlightpvs filters a brush box only when it lies in one leaf", () =>
   const oldPvs = gl_rlight_fe.r_dlightpvs.value;
   try {
     gl_rlight_fe.r_dlightpvs.value = 1;
-    const { world } = twoRoomWorld(0b01);
+    const world = twoRoomWorld(0b01);
     const box = (x0, x1) => [[x0, -5, -5], [x1, -5 + 10, 5]];
     const [aMin, aMax] = box(10, 20);
     assertEqual(gl_rlight_fe.rDlightBoxLeafBit(aMin, aMax, world), 0, "leaf 1");
@@ -997,7 +912,7 @@ Deno.test("r_dlightpvs filters a brush box only when it lies in one leaf", () =>
       -1,
       "spans both rooms",
     );
-    const water = waterRoomWorld().world;
+    const water = waterRoomWorld();
     assertEqual(
       gl_rlight_fe.rDlightBoxLeafBit(aMin, aMax, water),
       -1,
@@ -1032,12 +947,12 @@ Deno.test("r_dlightpvs marks the far side of a water surface from a light well a
     clDlights[0].die = 11;
     clDlights[0].radius = 50;
     clDlights[0].origin.set([20, 0, 0]);
-    const { world, surfaces } = waterRoomWorld();
+    const world = waterRoomWorld();
     cl.worldmodel = world;
     frontState.rFrameCount = 20;
     gl_rlight_fe.rPushDlights(clFrame, clWorld, frontState.rFrameCount);
-    assertEqual(surfaces[0].dlightframe, 21, "air side");
-    assertEqual(surfaces[1].dlightframe, 21, "water side");
+    assertEqual(world.surfaces.dlightframe[0], 21, "air side");
+    assertEqual(world.surfaces.dlightframe[1], 21, "water side");
   } finally {
     frontState.rFrameCount = oldFrame;
     gl_flashblend.value = oldFlashblend;
@@ -1058,11 +973,7 @@ Deno.test("r_dlightpvs leaves a light unfiltered when its radius reaches a water
   try {
     gl_rlight_fe.r_dlightpvs.value = 1;
     // the water surface is only in leaf 2 (-x), which dry leaf 1 doesn't see
-    const { world, surfaces } = waterRoomWorld();
-    const dryLeaf = world.leafs[1];
-    dryLeaf.firstmarksurface = [surfaces[0]];
-    dryLeaf.nummarksurfaces = 1;
-    dryLeaf.contents = -1;
+    const world = twoRoomWorld(0b01, [2]);
     const light = { origin: new Float32Array([20, 0, 0]), radius: 10 };
     assertEqual(
       gl_rlight_fe.rDlightPvs(4, light, world) !== null,
@@ -1090,8 +1001,8 @@ Deno.test("r_dlightpvs leaves a light unfiltered when its radius reaches a water
     cl.worldmodel = world;
     frontState.rFrameCount = 20;
     gl_rlight_fe.rPushDlights(clFrame, clWorld, frontState.rFrameCount);
-    assertEqual(surfaces[0].dlightframe, 21, "dry side");
-    assertEqual(surfaces[1].dlightframe, 21, "water side");
+    assertEqual(world.surfaces.dlightframe[0], 21, "dry side");
+    assertEqual(world.surfaces.dlightframe[1], 21, "water side");
   } finally {
     frontState.rFrameCount = oldFrame;
     gl_flashblend.value = oldFlashblend;
@@ -1112,38 +1023,14 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
   const oldLights = saveLights();
 
   try {
-    const { world } = twoRoomWorld(0b01);
+    const world = twoRoomWorld(0b01);
     // the rooms split at x = 5, so the model's box (x -1 to 1) lies in leaf 2
-    world.nodes[0].plane = { normal: new Float32Array([1, 0, 0]), dist: 5 };
-    const brushSurface = nodeSurface(0, {
-      flags: mod_types.SURF_DRAWSKY,
-      dlightframe: -7,
-      dlightbits: new Uint32Array([0x80, 0]),
+    moveRoot(world, [1, 0, 0], 5);
+    const entity = brushEntity({
+      plane: { normal: [1, 0, 0], dist: 5 },
+      children: [{ contents: -1 }, { contents: -1 }],
     });
-    const brushRoot = {
-      contents: 0,
-      plane: world.nodes[0].plane,
-      firstsurface: 1,
-      numsurfaces: 1,
-      children: world.nodes[0].children,
-    };
-    const model = {
-      mins: new Float32Array([-1, -1, -1]),
-      maxs: new Float32Array([1, 1, 1]),
-      radius: 2,
-      firstmodelsurface: 1,
-      nummodelsurfaces: 1,
-      nodes: [brushRoot],
-      hulls: [{ firstclipnode: 0 }],
-      surfaces: [null, brushSurface],
-    };
-    const entity = {
-      origin: new Float32Array(3), // in leaf 2, the next room
-      angles: new Float32Array(3),
-      frame: 0,
-      scale: 16, // ENTSCALE_DEFAULT
-      model,
-    };
+    const { dlightframe } = entity.model.surfaces;
 
     cl.time = 10;
     cl.worldmodel = world;
@@ -1158,11 +1045,11 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
 
     for (const [pvsOn, frame] of [[1, -7], [0, 42]]) {
       gl_rlight_fe.r_dlightpvs.value = pvsOn;
-      brushSurface.dlightframe = -7;
+      dlightframe[1] = -7;
       frontState.rFrameCount = 41;
       gl_rlight_fe.dlightState.dlightFrameCount = 42;
       brushEntityFill(entity, clFrame, clWorld.worldmodel, frontState, rOrigin);
-      assertEqual(brushSurface.dlightframe, frame, `pvs ${pvsOn}`);
+      assertEqual(dlightframe[1], frame, `pvs ${pvsOn}`);
     }
   } finally {
     frontState.rFrameCount = oldFrame;

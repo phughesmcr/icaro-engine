@@ -73,7 +73,7 @@ import {
 } from "./stain.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import { d8to24table } from "../platform/vid_state.ts";
-import { modPointInLeaf } from "../sim/model/load.ts";
+import { modPointContents } from "../sim/model/load.ts";
 import { mod_brush, type Model } from "../sim/model/types.ts";
 import { pmRecursiveHullCheck, PmTrace } from "../sim/pmove/pmove.ts";
 import {
@@ -1374,7 +1374,7 @@ const _dir = new Float32Array(3);
  * @see Quakespasm-Spiked Quake/r_part_fte.c CL_PointContentsMask
  */
 function contentsMask(world: Model, point: Float32Array): number {
-  switch (modPointInLeaf(point, world).contents) {
+  switch (modPointContents(point, world)) {
     case CONTENTS_EMPTY:
       return FTECONTENTS_EMPTY;
     case CONTENTS_SOLID:

@@ -6,12 +6,7 @@
 // importing game code.
 
 import type { DLight, Entity } from "../../sim/entity_types.ts";
-import type {
-  AliasHdr,
-  Model,
-  MSurface,
-  Texture,
-} from "../../sim/model/types.ts";
+import type { AliasHdr, Model, Texture } from "../../sim/model/types.ts";
 import type { D2DTexture } from "./draw2d_port.ts";
 import type { ViewBuffers } from "./scene_port.ts";
 
@@ -196,10 +191,6 @@ export interface ModelUploader {
   ): void;
   /** Asynchronously replaces an alias model skin texture from an external image. */
   loadExternalSkin(handle: number, name: string): void;
-  /** Subdivides a turbulent surface into warped GL display polygons. */
-  subdivideSurface(s: MSurface): void;
-  /** Gives a sky surface its one polygon (the sky is shaded per pixel). */
-  polyForUnlitSurface(s: MSurface): void;
   /** Builds packed vertex pose streams and triangle-strip/fan command lists for an alias model. */
   makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void;
   /**

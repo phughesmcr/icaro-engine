@@ -2,6 +2,7 @@
 // tests of client/view/auto_fire.ts and aim_slow.ts.
 // @ts-nocheck: a fake world, models and snapshot
 
+import { makeBrushModel } from "./brush_model.ts";
 import { makeHull } from "./hull.ts";
 
 await import("./server_calls.ts");
@@ -45,10 +46,10 @@ const { mod_alias, mod_brush } = await import(
 
 /** A model whose space past x = `wall` is solid */
 export function brushModel(wall: number, contents = CONTENTS_EMPTY) {
-  return {
+  return makeBrushModel({
     name: "maps/test.bsp",
     type: mod_brush,
-    nodes: [{ contents }],
+    root: { contents },
     hulls: [makeHull({
       firstclipnode: 0,
       lastclipnode: 0,
@@ -58,7 +59,7 @@ export function brushModel(wall: number, contents = CONTENTS_EMPTY) {
         children: [CONTENTS_SOLID, CONTENTS_EMPTY],
       }],
     })],
-  };
+  });
 }
 
 export function aliasModel(name: string) {

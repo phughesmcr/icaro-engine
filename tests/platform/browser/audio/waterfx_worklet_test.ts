@@ -5,6 +5,7 @@
 
 import { assertEqual, assertNear } from "../../../support/assert.ts";
 import { webAudioOutput } from "../../../../src/platform/browser/audio/web_audio_device.ts";
+import { makeBrushModel } from "../../../support/brush_model.ts";
 const cmd = await import("../../../../src/console/cmd.ts");
 const cvar = await import("../../../../src/console/cvar.ts");
 const bsp = await import("../../../../src/sim/model/bspfile.ts");
@@ -28,10 +29,7 @@ cmd.cbufInit();
 cmd.cmdInit();
 
 const zero = new Float32Array(3);
-const leaf = {
-  contents: bsp.CONTENTS_EMPTY,
-  ambientSoundLevel: [0, 0, 0, 0],
-};
+const world = makeBrushModel({ root: { contents: bsp.CONTENTS_EMPTY } });
 
 // Runs fn with a listener in a one-leaf world, from a dry filter
 function withListener(fn) {
@@ -41,7 +39,7 @@ function withListener(fn) {
     right: zero,
     up: zero,
     viewentity: 0,
-    worldmodel: { nodes: [leaf] },
+    worldmodel: world,
     frametime: 1,
     forceunderwater: false,
   };
@@ -53,7 +51,7 @@ function withListener(fn) {
     listener.frametime = 1;
     snd_dma.sSetUnderwaterIntensity(0);
     snd_dma.sSetListener(null);
-    leaf.contents = bsp.CONTENTS_EMPTY;
+    world.leafs.contents[1] = bsp.CONTENTS_EMPTY;
   }
 }
 
@@ -231,17 +229,17 @@ Deno.test("S_Update filters while the listener's leaf is a liquid", async () => 
       withListener((listener) => {
         const update = () => snd_dma.sUpdate(zero, zero, zero, zero);
 
-        leaf.contents = bsp.CONTENTS_WATER;
+        world.leafs.contents[1] = bsp.CONTENTS_WATER;
         update();
         assertEqual(snd_dma.sGetUnderwaterIntensity(), 1, "under water");
 
-        leaf.contents = bsp.CONTENTS_EMPTY;
+        world.leafs.contents[1] = bsp.CONTENTS_EMPTY;
         update();
         assertEqual(snd_dma.sGetUnderwaterIntensity(), 0, "out of it");
 
         // the filter doesn't depend on the ambient sounds
         cvar.cvarSet("ambient_level", "0");
-        leaf.contents = bsp.CONTENTS_LAVA;
+        world.leafs.contents[1] = bsp.CONTENTS_LAVA;
         update();
         assertEqual(snd_dma.sGetUnderwaterIntensity(), 1, "ambient_level 0");
 

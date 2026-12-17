@@ -5,12 +5,10 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   type Model,
-  type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
-  VERTEXSIZE,
 } from "../../src/sim/model/types.ts";
 import {
   WORLD_MATERIAL_ALTERNATE,
@@ -18,7 +16,16 @@ import {
   WORLD_MATERIAL_MIRROR,
   type WorldDesc,
 } from "../../src/platform/ports/scene_port.ts";
-import { worldDescBuild } from "../../src/render/frontend/world_desc.ts";
+import {
+  buildSurfaceDisplayList,
+  worldDescBuild,
+} from "../../src/render/frontend/world_desc.ts";
+import { glPolyForUnlitSurface } from "../../src/render/frontend/warp.ts";
+import {
+  makeBrushModel,
+  square,
+  type SurfaceFixture,
+} from "../support/brush_model.ts";
 import {
   _mergeGLPolys,
   skyPolyTriangles,
@@ -32,38 +39,29 @@ import {
   rDisposeBrushModelMeshes,
 } from "../../src/render/brush_meshes.ts";
 
-function poly(n: number, base: number) {
-  const verts = new Float32Array(n * VERTEXSIZE);
-  for (let i = 0; i < verts.length; i++) verts[i] = base + i * 0.5;
-  return { numverts: n, verts, next: null, flags: 0, chain: null };
-}
+const size = { width: 64, height: 64 };
+const vecs = [[1, 0, 0, 0], [0, 1, 0, 0]];
+const tex = (name: string) => ({ texture: { name, ...size }, vecs });
+const wall = tex("wall");
+const door = tex("door");
+const water = tex("*water1");
 
-const wall = { name: "wall" };
-const door = { name: "door" };
-const water = { name: "*water1" };
-
-// deno-lint-ignore no-explicit-any
-function surface(over: Record<string, any> = {}) {
+function surface(over: SurfaceFixture = {}): SurfaceFixture {
   return {
-    flags: 0,
-    polys: poly(4, 0),
-    plane: { normal: new Float32Array([0, 0.6, 0.8]), dist: 24 },
-    texinfo: { texture: wall, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
-    texturemins: [0, 0],
-    lightS: 0,
-    lightT: 0,
-    lmshift: 4,
-    lightmaptexturenum: 0,
-    styles: new Uint8Array([0, 3, 255, 255]),
+    verts: square(16),
+    plane: { normal: [0, 0.6, 0.8], dist: 24 },
+    texinfo: wall,
+    styles: [0, 3, 255, 255],
     ...over,
   };
 }
 
-function world(surfaces: unknown[], submodels: [number, number][]): Model {
-  return {
-    numsurfaces: surfaces.length,
+function world(
+  surfaces: SurfaceFixture[],
+  submodels: [number, number][],
+): Model {
+  return makeBrushModel({
     surfaces,
-    numleafs: 0,
     leafs: [null],
     firstmodelsurface: submodels[0][0],
     nummodelsurfaces: submodels[0][1],
@@ -71,9 +69,18 @@ function world(surfaces: unknown[], submodels: [number, number][]): Model {
     submodels: submodels.map(([firstface, numfaces]) => ({
       firstface,
       numfaces,
-    })),
-  } as unknown as Model;
+    })) as Model["submodels"],
+  });
 }
+
+/** Surfaces `surfs` of `model` merged, each with its normal. */
+const merge = (model: Model, surfs: number[], normals: Float32Array[]) =>
+  _mergeGLPolys(
+    model,
+    surfs,
+    surfs.map((k) => buildSurfaceDisplayList(model, k)),
+    normals,
+  );
 
 /** The arrays of a geometry, by attribute, as strings. */
 // deno-lint-ignore no-explicit-any
@@ -95,17 +102,19 @@ const named = (desc: WorldDesc, groups: readonly BrushModelGroup[]) =>
   groups.map((g) => `${desc.materialName[g.material]}/${g.lmPage}`);
 
 Deno.test("an inline model's solid groups from the WorldDesc are its merged polygons", () => {
+  const up = { normal: [0, 0, 1] };
   const s = [
     surface(), // the world's
-    surface({ polys: poly(5, 10) }), // *1: wall, page 0
-    surface({ texinfo: { texture: door, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] } }),
-    surface({ polys: poly(3, 30), flags: SURF_PLANEBACK }), // wall, page 0
-    surface({ lightmaptexturenum: 1, plane: null }), // wall, page 1
+    surface({ verts: [...square(16, 10), [18, -8, 0]] }), // *1: wall, page 0
+    surface({ texinfo: door }),
+    surface({ verts: square(16, 30).slice(1), flags: SURF_PLANEBACK }), // wall, page 0
+    surface({ lightmaptexturenum: 1, plane: up }), // wall, page 1
     surface({ flags: SURF_DRAWSKY }), // the brush sky's
     surface({ flags: SURF_DRAWTURB }), // the brush liquids'
-    surface({ polys: poly(4, 60) }), // *2
+    surface({ verts: square(16, 60) }), // *2
   ];
-  const desc = worldDescBuild(world(s, [[0, 1], [1, 6], [7, 1]]));
+  const m = world(s, [[0, 1], [1, 6], [7, 1]]);
+  const desc = worldDescBuild(m);
   load(desc);
   try {
     const groups = rBrushModelMeshes(1)!.solid;
@@ -115,21 +124,15 @@ Deno.test("an inline model's solid groups from the WorldDesc are its merged poly
       "a group a (texture, page), first seen first",
     );
     assertEquals(groups.some((g) => g.animated), false);
-    const flipped = new Float32Array([-0, -0.6, -0.8]);
+    const front = new Float32Array([0, 0.6, 0.8]);
     const want = [
-      [[s[1], s[3]], [s[1].plane!.normal, flipped]],
-      [[s[2]], [s[2].plane!.normal]],
-      [[s[4]], [null]],
-    ] as const;
-    for (let g = 0; g < want.length; g++) {
-      const [surfs, normals] = want[g];
-      const merged = _mergeGLPolys(
-        surfs as unknown as MSurface[],
-        surfs.map((x) => x.polys) as unknown as MSurface["polys"][],
-        normals as unknown as Float32Array[],
-      );
-      assertEquals(arrays(groups[g].geometry), arrays(merged), `group ${g}`);
-    }
+      merge(m, [1, 3], [front, front.map((n) => -n)]), // 3 is PLANEBACK
+      merge(m, [2], [front]),
+      merge(m, [4], [new Float32Array(up.normal)]),
+    ];
+    want.forEach((merged, g) =>
+      assertEquals(arrays(groups[g].geometry), arrays(merged), `group ${g}`)
+    );
     assertEquals(rBrushModelMeshes(0), null, "the world is batched");
     assertEquals(rBrushModelMeshes(-1), null, "nothing to draw");
     assertEquals(rBrushModelMeshes(7)!.solid.length, 1, "*2");
@@ -140,34 +143,29 @@ Deno.test("an inline model's solid groups from the WorldDesc are its merged poly
 });
 
 Deno.test("a brush model's liquids and sky are its warp polygons and sky fans", () => {
-  const tex = (texture: unknown) => ({ ...surface().texinfo, texture });
-  const two = (base: number) => ({
-    ...poly(4, base),
-    next: poly(3, base + 50),
+  // more than 128 units wide: cut into several warp polygons
+  const pool = (x: number) => ({
+    flags: SURF_DRAWTURB,
+    texinfo: water,
+    verts: square(200, x),
   });
-  const lit = { flags: SURF_DRAWTURB, texinfo: tex(water) };
   const s = [
     surface(), // the world's
-    surface({ ...lit, polys: two(5), lightS: 3, lightT: 5 }),
-    surface({ flags: SURF_DRAWSKY, polys: two(200) }),
-    surface({ ...lit, flags: SURF_DRAWTURB | SURF_DRAWTILED, polys: two(300) }),
-    surface({
-      ...lit,
-      polys: two(400),
-      styles: new Uint8Array([2, 7, 255, 1]),
-    }),
+    surface({ ...pool(5), lightS: 3, lightT: 5 }),
+    surface({ flags: SURF_DRAWSKY, verts: square(200, 200) }),
+    surface({ ...pool(300), flags: SURF_DRAWTURB | SURF_DRAWTILED }),
+    surface({ ...pool(400), styles: [2, 7, 255, 1] }),
     surface({ flags: SURF_DRAWSKY | SURF_PLANEBACK }),
   ];
-  const desc = worldDescBuild(world(s, [[0, 1], [1, 5]]));
+  const m = world(s, [[0, 1], [1, 5]]);
+  const desc = worldDescBuild(m);
   load(desc);
   try {
     const { solid, liquids, sky } = rBrushModelMeshes(1)!;
     assertEquals(solid.length, 0, "none of them is solid");
     assertEquals(named(desc, liquids), ["*water1/0", "*water1/-1"]);
-    const oracle = (k: number, isLit: boolean) =>
-      waterSurfaceGeometry(s[k] as unknown as MSurface, isLit);
-    const a = arrays(oracle(1, true), LIT);
-    const b = arrays(oracle(4, true), LIT);
+    const a = arrays(waterSurfaceGeometry(m, 1, true), LIT);
+    const b = arrays(waterSurfaceGeometry(m, 4, true), LIT);
     assertEquals(
       arrays(liquids[0].geometry, LIT),
       a.map((x, i) => x + "," + b[i]),
@@ -175,16 +173,15 @@ Deno.test("a brush model's liquids and sky are its warp polygons and sky fans", 
     );
     assertEquals(
       arrays(liquids[1].geometry, ["position", "uv"]),
-      arrays(oracle(3, false), ["position", "uv"]),
+      arrays(waterSurfaceGeometry(m, 3, false), ["position", "uv"]),
     );
     assertEquals(liquids[1].geometry.attributes.uv1, undefined, "unlit");
 
-    const faces = [s[2], s[5]] as unknown as MSurface[];
     assertEquals(
       sky.map((f) => Array.from(f.position)),
-      faces.map((f) => skyPolyTriangles(f)),
+      [2, 5].map((k) => skyPolyTriangles(glPolyForUnlitSurface(m, k))),
     );
-    const [x, y, z] = faces[0].plane!.normal;
+    const [x, y, z] = new Float32Array([0, 0.6, 0.8]);
     assertEquals(Array.from(sky[0].plane), [x, y, z, 24]);
     assertEquals(Array.from(sky[1].plane), [-x, -y, -z, -24], "PLANEBACK");
   } finally {
@@ -195,26 +192,19 @@ Deno.test("a brush model's liquids and sky are its warp polygons and sky fans", 
 Deno.test("an external model's groups come from its rows after the world's", () => {
   const ws = [surface(), surface()];
   const m = world(ws, [[0, 1], [1, 1]]);
-  const box = surface({
-    texinfo: { ...surface().texinfo, texture: { name: "box" } },
-  });
-  const ext = {
+  const ext = makeBrushModel({
     name: "maps/b_bh25.bsp",
-    numsurfaces: 2,
-    surfaces: [box, surface({ lightmaptexturenum: 1 })],
-    firstmodelsurface: 0,
-    nummodelsurfaces: 2,
-  };
-  const desc = worldDescBuild(m, [ext as unknown as Model]);
+    surfaces: [
+      surface({ texinfo: tex("box") }),
+      surface({ lightmaptexturenum: 1 }),
+    ],
+  });
+  const desc = worldDescBuild(m, [ext]);
   load(desc);
   try {
     const groups = rBrushModelMeshes(2)!.solid;
     assertEquals(named(desc, groups), ["box/0", "wall/1"]);
-    const merged = _mergeGLPolys(
-      [box] as unknown as MSurface[],
-      [box.polys] as unknown as MSurface["polys"][],
-      [box.plane!.normal] as unknown as Float32Array[],
-    );
+    const merged = merge(ext, [0], [new Float32Array([0, 0.6, 0.8])]);
     assertEquals(arrays(groups[0].geometry), arrays(merged), "the box's rows");
     assertEquals(rBrushModelMeshes(1)!.solid.length, 1, "the inline one's");
   } finally {
@@ -233,8 +223,9 @@ Deno.test("a model without surfaces leaves its row to the next one", () => {
 });
 
 Deno.test("a row with no polygon makes no mesh", () => {
-  const bare = surface({ polys: null, lightmaptexturenum: 3 });
-  const pool = surface({ polys: null, flags: SURF_DRAWTURB });
+  const verts = square(16).slice(2); // two corners: no triangle
+  const bare = surface({ verts, lightmaptexturenum: 3 });
+  const pool = surface({ verts, flags: SURF_DRAWTURB });
   const s = [surface(), bare, pool, surface()];
   load(worldDescBuild(world(s, [[0, 1], [1, 3]])));
   try {
@@ -264,9 +255,8 @@ Deno.test("a group is animated by its material's cycle or its other state", () =
       ]),
     } as unknown as WorldDesc,
   );
-  const names = ["a", "b", "c", "d", "e"].map((name) => ({ name }));
-  const s = names.map((texture) =>
-    surface({ texinfo: { ...surface().texinfo, texture } })
+  const s = ["a", "b", "c", "d", "e"].map((name) =>
+    surface({ texinfo: tex(name) })
   );
   rBuildBrushModelMeshes(worldDescBuild(world(s, [[0, 0], [0, 5]])));
   try {

@@ -8,63 +8,38 @@ import type {
   SceneTables,
   WorldDesc,
 } from "../../../src/platform/ports/scene_port.ts";
-import {
-  type Model,
-  SURF_DRAWTURB,
-  VERTEXSIZE,
-} from "../../../src/sim/model/types.ts";
-import {
-  worldDescBuild,
-  worldDescReleasePolys,
-} from "../../../src/render/frontend/world_desc.ts";
+import { type Model, SURF_DRAWTURB } from "../../../src/sim/model/types.ts";
+import { worldDescBuild } from "../../../src/render/frontend/world_desc.ts";
 import {
   brushModelFirstRow,
   brushModelsLoad,
 } from "../../../src/render/frontend/brush_models.ts";
 import { newViewRecord } from "../../../src/render/shared/tables.ts";
+import {
+  makeBrushModel,
+  square,
+  type SurfaceFixture,
+} from "../../support/brush_model.ts";
 
-const wall = { name: "wall", glTexture: 5 };
-const box = { name: "box", glTexture: 6 };
+const texture = (name: string, glTexture: number) => ({
+  texture: { name, glTexture, width: 64, height: 64 },
+  vecs: [[1, 0, 0, 0], [0, 1, 0, 0]],
+});
+const wall = texture("wall", 5);
+const box = texture("box", 6);
 
-// deno-lint-ignore no-explicit-any
-function surface(texture: any, over: Record<string, any> = {}) {
-  const verts = new Float32Array(4 * VERTEXSIZE).map((_, i) => i * 0.5);
-  return {
-    flags: 0,
-    polys: { numverts: 4, verts, next: null, flags: 0, chain: null },
-    plane: { normal: new Float32Array([0, 0.6, 0.8]), dist: 24 },
-    texinfo: { texture, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
-    texturemins: [0, 0],
-    lightS: 0,
-    lightT: 0,
-    lmshift: 4,
-    lightmaptexturenum: 0,
-    styles: new Uint8Array([0, 255, 255, 255]),
-    ...over,
-  };
-}
+const surface = (
+  texinfo: typeof wall,
+  over: SurfaceFixture = {},
+): SurfaceFixture => ({ verts: square(16), texinfo, ...over });
 
-// deno-lint-ignore no-explicit-any
-function model(surfaces: any[], over: Partial<Model> = {}): Model {
-  return {
-    name: "maps/x.bsp",
-    numsurfaces: surfaces.length,
-    surfaces,
-    firstmodelsurface: 0,
-    nummodelsurfaces: surfaces.length,
-    numleafs: 0,
-    leafs: [null],
-    numsubmodels: 0,
-    submodels: null,
-    ...over,
-  } as unknown as Model;
-}
+const model = (surfaces: SurfaceFixture[], over: Partial<Model> = {}): Model =>
+  makeBrushModel({ surfaces, leafs: [null], ...over } as never);
 
 /** A loaded map; returns its descriptor and what loadBrushModel gets. */
 function loadMap(world: Model): [WorldDesc, BrushModelDesc[]] {
   const loaded: BrushModelDesc[] = [];
   const desc = worldDescBuild(world);
-  worldDescReleasePolys(desc);
   brushModelsLoad({
     resources: {
       loadBrushModel: (m: BrushModelDesc) => loaded.push(m),
@@ -116,27 +91,15 @@ Deno.test("a model precached during the map is loaded once, after every row", ()
   assertEquals(Array.from(second.material), [0, 1]);
   assertEquals(Array.from(second.materialTexture), [6], "the new one alone");
   assertEquals(second.position.slice(0, 18), desc.position.slice(0, 18));
-  assertEquals(later.surfaces![0].polys, null, "its polygons freed");
 });
 
-Deno.test("the world drawn as an entity gets the rows of its freed polygons again", () => {
-  const normal = new Float32Array([0, 0, 1]);
-  const solid = surface(wall, {
-    plane: { normal, dist: 0 },
-    firstedge: 0,
-    numedges: 3,
-  });
+Deno.test("the world drawn as an entity gets rows of its own", () => {
+  const solid = surface(wall, { verts: square(16).slice(1) });
   const water = surface(box, { flags: SURF_DRAWTURB });
-  const world = model([solid, water], {
-    surfedges: new Int32Array([1, 2, 3]),
-    edges: new Uint32Array([0, 0, 1, 0, 2, 0, 3, 0]),
-    vertexes: new Float32Array([0, 0, 0, 0, 0, 0, 64, 0, 0, 64, 64, 0]),
-  });
-  solid.polys = null as never;
-  const [, loaded] = loadMap(world);
+  const world = model([solid, water]);
+  const [own, loaded] = loadMap(world);
   assertEquals(brushModelFirstRow(world), 2);
   const [desc] = loaded;
-  assertEquals(Array.from(desc.vertexCount), [3, 6], "the wall's made again");
-  assertEquals(solid.polys, null, "and freed again");
-  assertEquals(water.polys !== null, true, "the liquid's stay");
+  assertEquals(Array.from(desc.vertexCount), [3, 6]);
+  assertEquals(desc.position, own.position);
 });

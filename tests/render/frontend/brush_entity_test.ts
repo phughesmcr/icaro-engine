@@ -22,29 +22,27 @@ import {
   SURF_DRAWTURB,
   SURF_PLANEBACK,
 } from "../../../src/sim/model/types.ts";
+import {
+  makeBrushModel,
+  type SurfaceFixture,
+} from "../../support/brush_model.ts";
 
 const frame = { time: 10, dlights: [], lightstyles: [] } as any;
 
-function face(flags: number, normal: number[], dist: number): any {
-  return {
-    flags,
-    styles: [255],
-    lightmaptexturenum: 0,
-    dlightframe: -1,
-    plane: { normal: Float32Array.from(normal), dist },
-  };
-}
+const face = (
+  flags: number,
+  normal: number[],
+  dist: number,
+  dlightframe = -1,
+): SurfaceFixture => ({ flags, dlightframe, plane: { normal, dist } });
 
-function brush(surfaces: any[] | null, mins = [0, 0, 0]): Model {
-  return {
+const brush = (surfaces?: SurfaceFixture[], mins = [0, 0, 0]): Model =>
+  makeBrushModel({
     mins: Float32Array.from(mins),
     maxs: new Float32Array([64, 64, 64]),
     radius: 64,
-    firstmodelsurface: 0,
-    nummodelsurfaces: surfaces === null ? 0 : surfaces.length,
     surfaces,
-  } as unknown as Model;
-}
+  });
 
 function ent(model: Model, scale = 1, angles = [0, 0, 0]): Entity {
   const e = new Entity();
@@ -124,8 +122,7 @@ Deno.test("a brush entity is culled by its box at its scale, or its radius when 
 
 Deno.test("a culled brush entity counts and lights no surface", () =>
   withFrustum((set) => {
-    const surf = face(0, [1, 0, 0], 0);
-    surf.dlightframe = 5;
+    const surf = face(0, [1, 0, 0], 0, 5);
     const state = newState();
     set([1, 0, 0], 1000);
     fill(ent(brush([surf])), [0, 0, 0], state);
@@ -165,7 +162,7 @@ Deno.test("a brush entity shows sky when a sky face is turned to the eye", () =>
     assertEquals(fill(ent(two), [9, 0, 0]), BRUSH_SHOWS_SKY);
 
     assertEquals(fill(ent(brush([up()[0]])), [0, 0, 9]), BRUSH_SHOWN, "none");
-    assertEquals(fill(ent(brush(null)), [0, 0, 9]), BRUSH_SHOWN, "no faces");
+    assertEquals(fill(ent(brush()), [0, 0, 9]), BRUSH_SHOWN, "no faces");
   }));
 
 // QuakeSpasm's R_DrawBrushModel: "e->angles[0] = -e->angles[0]; // stupid
@@ -196,15 +193,10 @@ Deno.test("a brush entity counts every surface and relights its walls and lit li
     const lit: string[] = [];
     const litWorld = { haslitwater: true } as unknown as Model;
     // rUpdateSurfaceLightmap reads the light's frame of the surfaces it's given
+    const names: string[] = [];
     const watched = (name: string, flags: number) => {
-      const surf = face(flags, [1, 0, 0], 0);
-      Object.defineProperty(surf, "dlightframe", {
-        get() {
-          lit.push(name);
-          return -1;
-        },
-      });
-      return surf;
+      names.push(name);
+      return face(flags, [1, 0, 0], 0);
     };
     const model = brush([
       watched("outside", 0),
@@ -215,6 +207,13 @@ Deno.test("a brush entity counts every surface and relights its walls and lit li
       watched("last", 0),
       watched("outside", 0),
     ]);
+    const dlightframe = new Proxy(model.surfaces!.dlightframe, {
+      get(_, surf) {
+        lit.push(names[Number(surf)]);
+        return -1;
+      },
+    });
+    Object.assign(model.surfaces!, { dlightframe });
     model.firstmodelsurface = 1;
     model.nummodelsurfaces = 5;
     (model as any).nodes = [{ contents: -1 }];

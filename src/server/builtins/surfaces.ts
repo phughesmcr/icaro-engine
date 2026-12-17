@@ -23,7 +23,6 @@ import {
 import {
   mod_brush,
   type Model,
-  type MSurface,
   SURF_PLANEBACK,
   surfaceVertex,
 } from "../../sim/model/types.ts";
@@ -36,13 +35,13 @@ function prBrushModel(): Model | null {
   return model !== null && model.type === mod_brush ? model : null;
 }
 
-// the surface the second parameter numbers in that model, or null
-function prSurface(model: Model | null): MSurface | null {
+// the surface the second parameter numbers in that model, or -1
+function prSurface(model: Model | null): number {
   const index = Math.trunc(prGlobalFloat(OFS_PARM1));
   if (model === null || index < 0 || index >= model.nummodelsurfaces) {
-    return null;
+    return -1;
   }
-  return model.surfaces![model.firstmodelsurface + index];
+  return model.firstmodelsurface + index;
 }
 
 function prReturnVector(x: number, y: number, z: number): void {
@@ -56,7 +55,12 @@ function prReturnVector(x: number, y: number, z: number): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_getsurfacenumpoints
  */
 export function pfGetsurfacenumpoints(): void {
-  prSetGlobalFloat(OFS_RETURN, prSurface(prBrushModel())?.numedges ?? 0);
+  const model = prBrushModel();
+  const surf = prSurface(model);
+  prSetGlobalFloat(
+    OFS_RETURN,
+    surf < 0 ? 0 : model!.surfaces!.numedges[surf],
+  );
 }
 
 /**
@@ -67,7 +71,7 @@ export function pfGetsurfacepoint(): void {
   const model = prBrushModel();
   const surf = prSurface(model);
   const n = Math.trunc(prGlobalFloat(OFS_PARM2));
-  if (surf === null || n < 0 || n >= surf.numedges) {
+  if (surf < 0 || n < 0 || n >= model!.surfaces!.numedges[surf]) {
     prReturnVector(0, 0, 0);
     return;
   }
@@ -81,14 +85,17 @@ export function pfGetsurfacepoint(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_getsurfacenormal
  */
 export function pfGetsurfacenormal(): void {
-  const surf = prSurface(prBrushModel());
-  if (surf === null) {
+  const model = prBrushModel();
+  const surf = prSurface(model);
+  if (surf < 0) {
     prReturnVector(0, 0, 0);
     return;
   }
-  const n = surf.plane!.normal;
-  const side = (surf.flags & SURF_PLANEBACK) !== 0 ? -1 : 1;
-  prReturnVector(side * n[0], side * n[1], side * n[2]);
+  const { plane, flags } = model!.surfaces!;
+  const normal = model!.planes!.normal;
+  const n = plane[surf] * 3;
+  const side = (flags[surf] & SURF_PLANEBACK) !== 0 ? -1 : 1;
+  prReturnVector(side * normal[n], side * normal[n + 1], side * normal[n + 2]);
 }
 
 /**
@@ -96,8 +103,11 @@ export function pfGetsurfacenormal(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_getsurfacetexture
  */
 export function pfGetsurfacetexture(): void {
-  const surf = prSurface(prBrushModel());
-  const name = surf?.texinfo?.texture?.name ?? null;
+  const model = prBrushModel();
+  const surf = prSurface(model);
+  const name = surf < 0 ?
+    null :
+    model!.texinfo!.texture[model!.surfaces!.texinfo[surf]]?.name ?? null;
   prSetGlobalInt(OFS_RETURN, name === null ? 0 : prSetTempString(name));
 }
 
@@ -110,22 +120,27 @@ const clipped = new Float32Array(3);
 // Quakespasm-Spiked pr_ext.c getsurface_clippointpoly
 function prClipPointToSurface(
   model: Model,
-  surf: MSurface,
+  surf: number,
   point: Float32Array,
   best: Float32Array,
   bestdist: number,
 ): number {
-  const normal = surf.plane!.normal;
-  const away = point[0] * normal[0] + point[1] * normal[1] +
-    point[2] * normal[2] - surf.plane!.dist;
+  const { plane, flags, firstedge, numedges } = model.surfaces!;
+  const planes = model.planes!;
+  const normal = planes.normal, n = plane[surf] * 3;
+  const nx = normal[n], ny = normal[n + 1], nz = normal[n + 2];
+  const away = point[0] * nx + point[1] * ny + point[2] * nz -
+    planes.dist[plane[surf]];
   if (away * away >= bestdist) return bestdist;
 
   const c = clipped;
-  for (let i = 0; i < 3; i++) c[i] = point[i] + away * normal[i];
-  const side = (surf.flags & SURF_PLANEBACK) !== 0 ? 1 : -1;
+  c[0] = point[0] + away * nx;
+  c[1] = point[1] + away * ny;
+  c[2] = point[2] + away * nz;
+  const side = (flags[surf] & SURF_PLANEBACK) !== 0 ? 1 : -1;
   const vertexes = model.vertexes!;
-  for (let e = surf.numedges - 1; e >= 0; e--) {
-    const edge = model.surfedges![surf.firstedge + e];
+  for (let e = numedges[surf] - 1; e >= 0; e--) {
+    const edge = model.surfedges![firstedge[surf] + e];
     // v2 is the corner, v1 the edge's other end
     const v1 = model.edges![Math.abs(edge) * 2 + (edge < 0 ? 0 : 1)] * 3;
     const v2 = surfaceVertex(model, surf, e);
@@ -134,9 +149,9 @@ function prClipPointToSurface(
     const dy = y1 - vertexes[v2 + 1];
     const dz = z1 - vertexes[v2 + 2];
     // the edge's outward normal in the plane
-    let x = side * (dy * normal[2] - dz * normal[1]);
-    let y = side * (dz * normal[0] - dx * normal[2]);
-    let z = side * (dx * normal[1] - dy * normal[0]);
+    let x = side * (dy * nz - dz * ny);
+    let y = side * (dz * nx - dx * nz);
+    let z = side * (dx * ny - dy * nx);
     const length = Math.hypot(x, y, z);
     if (length === 0) continue;
     x /= length;
@@ -172,7 +187,7 @@ export function pfGetsurfacenearpoint(): void {
   let bestdist = 256;
   let best = -1;
   for (let i = 0; i < model.nummodelsurfaces; i++) {
-    const surf = model.surfaces![model.firstmodelsurface + i];
+    const surf = model.firstmodelsurface + i;
     const dist = prClipPointToSurface(model, surf, point, found, bestdist);
     if (dist < bestdist) {
       bestdist = dist;
@@ -191,7 +206,7 @@ export function pfGetsurfaceclippedpoint(): void {
   found.set(point);
   const model = prBrushModel();
   const surf = prSurface(model);
-  if (surf !== null) {
+  if (surf >= 0) {
     prClipPointToSurface(model!, surf, point, found, 0x7fffffff);
   }
   prReturnVector(found[0], found[1], found[2]);

@@ -10,7 +10,7 @@
  * @module
  */
 
-import type { AliasHdr, MLeaf, Model, MSurface, Texture } from "./types.ts";
+import type { AliasHdr, Model, Texture } from "./types.ts";
 import { sysError } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";
@@ -103,16 +103,6 @@ export function modLoadExternalSkinHook(
   defaultModelCache.loadExternalSkin(texture, name);
 }
 
-/** Delegates to the registered renderer's `subdivideSurface` hook. */
-export function modSubdivideSurfaceHook(s: MSurface): void {
-  defaultModelCache.subdivideSurface(s);
-}
-
-/** Delegates to the registered renderer's `polyForUnlitSurface` hook. */
-export function modPolyForUnlitSurfaceHook(s: MSurface): void {
-  defaultModelCache.polyForUnlitSurface(s);
-}
-
 /** Delegates to the registered renderer's `makeAliasModelDisplayLists` hook. */
 export function modMakeAliasModelDisplayListsHook(
   mod: Model,
@@ -186,10 +176,10 @@ export function modDecompressVis(
 }
 
 /**
- * Returns the decompressed PVS row for `leaf` in `model`.
+ * Returns the decompressed PVS row for leaf number `leaf` in `model`.
  * @see WinQuake/gl_model.c Mod_LeafPVS
  */
-export function modLeafPVS(leaf: MLeaf, model: Model): Uint8Array {
+export function modLeafPVS(leaf: number, model: Model): Uint8Array {
   return defaultModelCache.leafPVS(leaf, model);
 }
 

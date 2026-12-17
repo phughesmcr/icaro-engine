@@ -30,16 +30,16 @@ export function TL_PlaneData(block, plane) {
 }
 
 /**
- * Luxel (s, t) of surf as [r, g, b] on the byte scale (0 to 255), before the
+ * Luxel (s, t) of surface `surf` as [r, g, b] on the byte scale (0 to 255), before the
  * gl_overbright scale. Not rounded: the shader works in floats.
  */
-export function TL_Light(surf, s, t) {
+export function TL_Light(surfaces, surf, s, t) {
   const full = mats.glGetFullLight();
   if (full > 0) return [full * 255, full * 255, full * 255];
 
-  const block = surf.lightmaptexturenum;
-  const p = ((surf.lightT + t) * BLOCK_WIDTH + surf.lightS + s) *
-    4;
+  const block = surfaces.lightmaptexturenum[surf];
+  const p = ((surfaces.lightT[surf] + t) * BLOCK_WIDTH +
+    surfaces.lightS[surf] + s) * 4;
   const planes = [0, 1, 2].map((k) => TL_PlaneData(block, k))
     .filter((data) => data !== null)
     .map((data) => Array.from(data.subarray(p, p + 4)));
@@ -48,8 +48,9 @@ export function TL_Light(surf, s, t) {
   const styles = [];
   let end = false;
   for (let k = 0; k < 4; k++) {
-    end = end || surf.styles[k] === 255;
-    styles.push(end ? 255 : surf.styles[k]);
+    const style = surfaces.styles[surf * 4 + k];
+    end = end || style === 255;
+    styles.push(end ? 255 : style);
   }
   const v = styles.map((style) => mats.glGetLightstyle(style));
   const dot = (a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2] + a[3] * v[3];
@@ -75,6 +76,6 @@ export function TL_Light(surf, s, t) {
 }
 
 /** TL_Light rounded, as "r,g,b". */
-export function TL_Texel(surf, s, t) {
-  return TL_Light(surf, s, t).map((x) => Math.round(x)).join(",");
+export function TL_Texel(surfaces, surf, s, t) {
+  return TL_Light(surfaces, surf, s, t).map((x) => Math.round(x)).join(",");
 }
