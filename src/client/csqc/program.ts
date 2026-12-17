@@ -2077,6 +2077,7 @@ function csqcSetHooks(): void {
  * frames are set first, as this message's svc_moveack is already read: a
  * program predicts its player from the state it reads here, so with the last
  * frame's value it would run again moves that the state includes.
+ * Quakespasm-Spiked sets only servercommandframe here, and the other at draw.
  * @see Quakespasm-Spiked Quake/cl_parse.c CLFTE_ParseEntitiesUpdate
  */
 function csqcEntUpdateHook(entnum: number): void {
