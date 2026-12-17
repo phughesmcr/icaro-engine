@@ -105,51 +105,60 @@ export function saveDecode(stored: string): string | null {
   }
 }
 
-// Deviation: browser storage holds about 5 million characters and a large map's
-// save is over 100,000 even deflated, so only one autosave/ save is kept for a
-// game directory, where Ironwail keeps one per map
-/**
- * Removes every autosave/ save of the running game directory but keep's (not
- * the "autosave" slot), and returns the names it removed.
- */
-export function savePruneAutosaves(keep: string): string[] {
-  const prefix = saveKey(AUTOSAVE_DIR);
-  const pruned: string[] = [];
-  for (const key of storageListSettingKeys()) {
-    if (key.startsWith(prefix) && key !== saveKey(keep)) {
-      storageRemoveSetting(key);
-      pruned.push(saveKeyParts(key)!.slot);
-    }
-  }
-  return pruned;
-}
+// An autosave's time, kept beside it to say which is oldest: a save has no
+// time of its own, and a settings key list has no order
+const TIME_PREFIX = "quake_savetime:";
 
 /**
  * Stores a save, already encoded, in the running game's slot name. If storage
- * is full, every game directory's autosave/ saves (but name's own) give way to
- * it; they are put back if that isn't room enough. pruned names the running
- * directory's that went.
+ * is full, autosave/ saves of every game directory (but name's own) give way
+ * to it, oldest first and no more than it needs; they are put back if that
+ * isn't room enough. pruned names the running directory's that went.
  */
 export function saveStore(name: string, stored: string): SaveStored {
   const key = saveKey(name);
-  if (storageSetSetting(key, stored)) return { stored: true, pruned: [] };
+  const autosave = name.startsWith(AUTOSAVE_DIR);
+  const stamp = (): void => {
+    if (autosave) storageSetSetting(TIME_PREFIX + key, String(Date.now()));
+  };
+  if (storageSetSetting(key, stored)) {
+    stamp();
+    return { stored: true, pruned: [] };
+  }
 
-  const before = new Map<string, string>();
-  const pruned: string[] = [];
+  const candidates: { key: string; slot: string; dir: string; at: number }[] =
+    [];
   for (const other of storageListSettingKeys()) {
     const parts = saveKeyParts(other);
     if (
       other === key || parts === null || !parts.slot.startsWith(AUTOSAVE_DIR)
     ) continue;
-    const value = storageGetSetting(other);
-    if (value === null) continue;
-    before.set(other, value);
-    storageRemoveSetting(other);
-    if (parts.dir === saveDir()) pruned.push(parts.slot);
+    const at = Number(storageGetSetting(TIME_PREFIX + other));
+    candidates.push({ key: other, ...parts, at: at > 0 ? at : 0 });
   }
-  if (before.size === 0) return { stored: false, pruned };
-  if (storageSetSetting(key, stored)) return { stored: true, pruned };
+  candidates.sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));
+
+  const before = new Map<string, string>();
+  const pruned: string[] = [];
+  for (const c of candidates) {
+    const value = storageGetSetting(c.key);
+    if (value === null) continue;
+    before.set(c.key, value);
+    storageRemoveSetting(c.key);
+    storageRemoveSetting(TIME_PREFIX + c.key);
+    if (c.dir === saveDir()) pruned.push(c.slot);
+    if (storageSetSetting(key, stored)) {
+      for (const lost of before.keys()) {
+        storageRemoveSetting(TIME_PREFIX + lost);
+      }
+      stamp();
+      return { stored: true, pruned };
+    }
+  }
 
   for (const [lost, value] of before) storageSetSetting(lost, value);
+  for (const c of candidates) {
+    if (c.at > 0) storageSetSetting(TIME_PREFIX + c.key, String(c.at));
+  }
   return { stored: false, pruned: [] };
 }

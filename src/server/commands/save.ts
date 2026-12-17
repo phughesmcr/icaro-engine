@@ -31,11 +31,7 @@ import {
   SAVEGAME_VERSION,
   saveKey,
 } from "../../platform/save_names.ts";
-import {
-  saveEncode,
-  savePruneAutosaves,
-  saveStore,
-} from "../../platform/save_store.ts";
+import { saveEncode, saveStore } from "../../platform/save_store.ts";
 import type { SaveToLoad } from "../../sim/saved_game.ts";
 import { serverCmdDeps } from "./deps.ts";
 
@@ -112,7 +108,6 @@ export function svSavegameF() {
   const name = cmdArgv(1);
   const notify = cmdArgc() < 3 || qAtof(cmdArgv(2)) !== 0;
   const print = notify ? conPrintf : conDPrintf;
-  const autosave = name.startsWith(AUTOSAVE_DIR);
 
   print("Saving game to %s...\n", name);
 
@@ -121,7 +116,6 @@ export function svSavegameF() {
     return;
   }
 
-  if (autosave) savePruneAutosaves(name);
   lastsaveBefore = sv.lastsave;
   sv.lastsave = name;
   print("done.\n");
