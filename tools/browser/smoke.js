@@ -1,4 +1,5 @@
-// Browser smoke test in headless Chromium on the WebGPU and WebGL2 backends.
+// Browser smoke test on the WebGPU and WebGL2 backends, in headless Chromium
+// by default.
 // First Icaro's own base from the built client, which needs no game data: its
 // map, the console, the menu, the status bar, the same map after a second load
 // with a save from the server Worker, and a reload of that with the web server
@@ -8,6 +9,8 @@
 //
 // Usage (from the repository root): deno task smoke
 //   SMOKE_RENDERERS=webgl   only these backends (comma-separated)
+//   SMOKE_BROWSERS=webkit   these browsers (comma-separated): chromium,
+//                           firefox, webkit (Playwright's builds)
 //   HEADED=1                show the browser window
 //   SWIFTSHADER=1           software Vulkan for WebGPU (Linux CI, lib.js)
 
@@ -16,6 +19,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   backendOf,
+  BROWSERS,
   checkGpuErrors,
   closePage,
   haveLibreQuake,
@@ -32,6 +36,7 @@ import {
   waitForEngine,
   waitForMap,
   waitFrames,
+  webgpuMissing,
 } from "./lib.js";
 import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
 import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.js";
@@ -41,12 +46,35 @@ const OUT = ROOT + "tools/browser/out/";
 const VIEWPORT = process.env.SWIFTSHADER === "1" ?
   { width: 640, height: 360 } :
   { width: 1280, height: 720 };
-const RENDERERS = (process.env.SMOKE_RENDERERS ?? "webgpu,webgl")
-  .split(",").map((r) => r.trim()).filter((r) => r !== "");
-for (const r of RENDERERS) {
-  if (r !== "webgpu" && r !== "webgl") {
-    throw new Error(`SMOKE_RENDERERS: unknown renderer "${r}"`);
+/** The comma-separated values of an option, each one of `known`. */
+function list(option, what, known, fallback) {
+  const values = (process.env[option] ?? fallback)
+    .split(",").map((v) => v.trim()).filter((v) => v !== "");
+  for (const v of values) {
+    if (known.includes(v) === false) {
+      throw new Error(`${option}: unknown ${what} "${v}"`);
+    }
   }
+  return values;
+}
+const RENDERERS = list(
+  "SMOKE_RENDERERS",
+  "renderer",
+  ["webgpu", "webgl"],
+  "webgpu,webgl",
+);
+const SELECTED = list("SMOKE_BROWSERS", "browser", BROWSERS, "chromium");
+
+/** What the last line reports beside passes: every check that didn't run. */
+const skips = [];
+function skip(what, why) {
+  skips.push(what);
+  console.log(`SKIP ${what}: ${why}`);
+}
+
+/** How output names a run: Chromium's by the renderer alone. */
+function label(browser, renderer) {
+  return browser === "chromium" ? renderer : `${browser} ${renderer}`;
 }
 
 // Waits until the console is open or closed, as the agent API reports it
@@ -163,8 +191,8 @@ async function statusBar(page) {
 const ICARO_PAKS = ["static/" + BASE_PAK_PATH, "static/" + ENGINE_PAK_PATH];
 
 /** The first visit to Icaro's base, and play in it. */
-async function playBase(page, problems, renderer) {
-  await baseStep(`${renderer}: base boot`, problems, page, async () => {
+async function playBase(page, problems, renderer, name) {
+  await baseStep(`${name}: base boot`, problems, page, async () => {
     await page.goto(`${ORIGIN}/?base=icaro&renderer=${renderer}`);
     const play = page.locator("#intro button.intro-main");
     await play.waitFor({ timeout: 60_000 });
@@ -186,16 +214,16 @@ async function playBase(page, problems, renderer) {
   });
 
   // Play alone gets here: no command is typed (engine_start.ts)
-  await baseStep(`${renderer}: base map start`, problems, page, async () => {
+  await baseStep(`${name}: base map start`, problems, page, async () => {
     await waitForMap(page, "start", 60_000);
   });
 
-  await baseStep(`${renderer}: base console`, problems, page, async () => {
+  await baseStep(`${name}: base console`, problems, page, async () => {
     await consoleCommand(page, "version");
     await waitFrames(page, 10);
   });
 
-  await baseStep(`${renderer}: base menu`, problems, page, async () => {
+  await baseStep(`${name}: base menu`, problems, page, async () => {
     await page.keyboard.press("Escape");
     await waitForUI(page, "menu:main");
     await waitFrames(page, 10);
@@ -205,7 +233,7 @@ async function playBase(page, problems, renderer) {
 
   // The player stands still in a closed room, so the bottom of the screen
   // changes only if the status bar draws the new health
-  await baseStep(`${renderer}: base HUD`, problems, page, async () => {
+  await baseStep(`${name}: base HUD`, problems, page, async () => {
     // past the notify lines and the console closing
     await waitFrames(page, 60);
     const before = await statusBar(page);
@@ -223,9 +251,7 @@ async function playBase(page, problems, renderer) {
           info.isFallbackAdapter === true ? "fallback adapter" : "",
         ].filter((x) => x).join(" ");
       }).catch(() => "unknown adapter");
-      console.log(
-        `${renderer}: the frame reads back empty (${gpu}); status bar not checked`,
-      );
+      skip(`${name}: status bar`, `the frame reads back empty (${gpu})`);
       return;
     }
     await waitFrames(page, 10);
@@ -240,7 +266,7 @@ async function playBase(page, problems, renderer) {
   });
 
   // The worker stores each of Icaro's paks as the page loads it
-  await baseStep(`${renderer}: base paks cached`, problems, page, async () => {
+  await baseStep(`${name}: base paks cached`, problems, page, async () => {
     await page.waitForFunction(
       async (paths) => {
         const cache = await caches.open("icaro-base-v1");
@@ -286,9 +312,9 @@ async function checkServerWorker(page, problems) {
  * the server Worker runs, and saves in it. The
  * offline reload after it then also needs the Worker's script precached.
  */
-async function playBaseInWorker(page, problems, renderer) {
+async function playBaseInWorker(page, problems, renderer, name) {
   await baseStep(
-    `${renderer}: base server Worker`,
+    `${name}: base server Worker`,
     problems,
     page,
     async () => {
@@ -309,9 +335,9 @@ async function playBaseInWorker(page, problems, renderer) {
 }
 
 /** The same page reloaded with the server gone: sw.js answers everything. */
-async function replayOffline(page, problems, renderer) {
+async function replayOffline(page, problems, name) {
   await baseStep(
-    `${renderer}: base offline reload`,
+    `${name}: base offline reload`,
     problems,
     page,
     async () => {
@@ -350,48 +376,49 @@ async function screenshot(page, name) {
  * backend has its own context, so its own worker and caches. Returns whether
  * every backend passed.
  */
-async function runBase(browser) {
+async function runBase(browser, renderers, browserName) {
   const stopServer = await startBuiltServer();
   const visits = [];
   let passed = true;
-  const attempt = async (renderer, page, fn) => {
+  const attempt = async (name, page, fn) => {
     try {
       await fn();
       return true;
     } catch (e) {
       passed = false;
       console.error(e.message);
-      await screenshot(page, `smoke-base-${renderer}`);
+      await screenshot(page, `smoke-base-${name.replace(" ", "-")}`);
       return false;
     }
   };
   try {
-    for (const renderer of RENDERERS) {
+    for (const renderer of renderers) {
+      const name = label(browserName, renderer);
       const context = await browser.newContext({ viewport: VIEWPORT });
       const problems = [];
       const page = await openPage(context, problems);
-      const visit = { renderer, context, page, problems };
+      const visit = { name, context, page, problems };
       visit.ok = await attempt(
-        renderer,
+        name,
         page,
         async () => {
-          await playBase(page, problems, renderer);
-          await playBaseInWorker(page, problems, renderer);
+          await playBase(page, problems, renderer, name);
+          await playBaseInWorker(page, problems, renderer, name);
         },
       );
       visits.push(visit);
     }
     // offline: nothing listens on the port any more
     await stopServer();
-    for (const { renderer, context, page, problems, ok } of visits) {
+    for (const { name, context, page, problems, ok } of visits) {
       if (ok) {
-        await attempt(renderer, page, async () => {
-          await replayOffline(page, problems, renderer);
+        await attempt(name, page, async () => {
+          await replayOffline(page, problems, name);
           await closePage(page, problems);
           if (problems.length > 0) {
-            console.log(`FAIL ${renderer}: closing the base page`);
+            console.log(`FAIL ${name}: closing the base page`);
             throw new Error(
-              `${renderer}: closing the base page:\n  ` +
+              `${name}: closing the base page:\n  ` +
                 problems.join("\n  "),
             );
           }
@@ -405,7 +432,7 @@ async function runBase(browser) {
   return passed;
 }
 
-async function runRenderer(context, renderer) {
+async function runRenderer(context, renderer, name) {
   const problems = [];
   let page = await openPage(context, problems);
   const checkBackend = (backend) => {
@@ -423,9 +450,9 @@ async function runRenderer(context, renderer) {
   const close = async (after) => {
     await closePage(page, problems);
     if (problems.length > 0) {
-      console.log(`FAIL ${renderer}: closing the page after ${after}`);
+      console.log(`FAIL ${name}: closing the page after ${after}`);
       throw new Error(
-        `${renderer}: ${after}, at close:\n  ${problems.join("\n  ")}`,
+        `${name}: ${after}, at close:\n  ${problems.join("\n  ")}`,
       );
     }
   };
@@ -434,7 +461,7 @@ async function runRenderer(context, renderer) {
     // map, lq_e1m4, sets fog in worldspawn), which is where #346's WebGPU
     // validation error showed: the warm-up compiled the scene without fog
     // and the first frame rebuilt it mid-render.
-    await step(`${renderer}: attract demo`, problems, page, async () => {
+    await step(`${name}: attract demo`, problems, page, async () => {
       // named: a first visit's plain Play starts Icaro's base
       const query = `base=librequake&renderer=${renderer}`;
       checkBackend((await loadDemo(page, query)).backend);
@@ -443,7 +470,7 @@ async function runRenderer(context, renderer) {
 
     page = await openPage(context, problems);
     await step(
-      `${renderer}: load lqdm2`,
+      `${name}: load lqdm2`,
       problems,
       page,
       () => expect("lqdm2"),
@@ -485,7 +512,7 @@ async function runRenderer(context, renderer) {
     // fog), so pipelines that the console or anything else first drawn now
     // creates are not counted as the fog's. Logged, not failed.
     await step(
-      `${renderer}: console, no fog change`,
+      `${name}: console, no fog change`,
       problems,
       page,
       async () => {
@@ -501,7 +528,7 @@ async function runRenderer(context, renderer) {
       },
     );
 
-    await step(`${renderer}: fog on`, problems, page, async () => {
+    await step(`${name}: fog on`, problems, page, async () => {
       await consoleCommand(page, "fog 0.05 0.3 0.3 0.3");
       await waitFrames(page, 30);
       const density = await fogDensity(page);
@@ -509,7 +536,7 @@ async function runRenderer(context, renderer) {
       await noNewPipelines("fog on");
     });
 
-    await step(`${renderer}: fog off`, problems, page, async () => {
+    await step(`${name}: fog off`, problems, page, async () => {
       await consoleCommand(page, "fog 0");
       await waitFrames(page, 30);
       const density = await fogDensity(page);
@@ -518,7 +545,7 @@ async function runRenderer(context, renderer) {
     });
 
     await step(
-      `${renderer}: change map to lq_e1m1`,
+      `${name}: change map to lq_e1m1`,
       problems,
       page,
       async () => {
@@ -529,19 +556,19 @@ async function runRenderer(context, renderer) {
     await close("change map to lq_e1m1");
 
     page = await openPage(context, problems);
-    await step(`${renderer}: load lq_e1m1`, problems, page, async () => {
+    await step(`${name}: load lq_e1m1`, problems, page, async () => {
       await expect("lq_e1m1");
       await waitFrames(page, 60);
     });
     await close("load lq_e1m1");
   } catch (e) {
-    await screenshot(page, `smoke-${renderer}`);
+    await screenshot(page, `smoke-${name.replace(" ", "-")}`);
     throw e;
   }
 }
 
 /** The LibreQuake run on each backend. Returns whether every one passed. */
-async function runLibreQuake(browser) {
+async function runLibreQuake(browser, renderers, browserName) {
   const stopServer = await startServer();
   let passed = true;
   try {
@@ -552,9 +579,9 @@ async function runLibreQuake(browser) {
       serviceWorkers: "block",
       viewport: VIEWPORT,
     });
-    for (const renderer of RENDERERS) {
+    for (const renderer of renderers) {
       try {
-        await runRenderer(context, renderer);
+        await runRenderer(context, renderer, label(browserName, renderer));
       } catch (e) {
         passed = false;
         console.error(e.message);
@@ -567,28 +594,76 @@ async function runLibreQuake(browser) {
   return passed;
 }
 
-const browser = await launchBrowser({ headless: process.env.HEADED !== "1" });
-let passed = true;
-let skipped = "";
-try {
-  passed = await runBase(browser);
-  // Without LibreQuake the base run stands on its own, so a checkout with no
-  // game data still has a smoke test. Not in CI, which fetches it: skipping
-  // there would pass a pull request that was never tried on it.
-  if (haveLibreQuake() || process.env.CI !== undefined) {
-    requireLibreQuake();
-    passed = await runLibreQuake(browser) && passed;
-  } else {
-    skipped = "; LibreQuake run SKIPPED";
-    console.log(
-      "SKIP LibreQuake run: not in the data folder (`deno task fetch-data`)",
-    );
+/**
+ * The renderers to run in `browser`: RENDERERS, without WebGPU where its pages
+ * get no device. Chromium is never asked, so a Chromium that loses WebGPU fails
+ * (CI relies on that).
+ */
+async function renderersIn(browser, name) {
+  if (name === "chromium" || RENDERERS.includes("webgpu") === false) {
+    return RENDERERS;
   }
-} finally {
-  await browser.close();
+  const stopServer = await startServer();
+  try {
+    const context = await browser.newContext();
+    const missing = await webgpuMissing(context);
+    await context.close();
+    if (missing === null) return RENDERERS;
+    skip(
+      `${name} webgpu`,
+      `${missing} (${process.env.HEADED === "1" ? "headed" : "headless"})`,
+    );
+    return RENDERERS.filter((r) => r !== "webgpu");
+  } finally {
+    stopServer();
+  }
 }
+
+/**
+ * Both parts in one browser. Returns whether all that ran passed; `ran` gets
+ * "browser: renderers" for the last line.
+ */
+async function runBrowser(name) {
+  const browser = await launchBrowser({
+    browser: name,
+    headless: process.env.HEADED !== "1",
+  });
+  try {
+    const renderers = await renderersIn(browser, name);
+    if (renderers.length === 0) {
+      console.log(`FAIL ${name}: no renderer to run`);
+      return false;
+    }
+    ran.push(`${name}: ${renderers.join(", ")}`);
+    let passed = await runBase(browser, renderers, name);
+    if (name !== "chromium") console.log(`${name} ${browser.version()}`);
+    // Without LibreQuake the base run stands on its own, so a checkout with no
+    // game data still has a smoke test. Not in CI, which fetches it: skipping
+    // there would pass a pull request that was never tried on it.
+    if (haveLibreQuake() || process.env.CI !== undefined) {
+      requireLibreQuake();
+      passed = await runLibreQuake(browser, renderers, name) && passed;
+    } else {
+      skip(
+        "LibreQuake run",
+        "not in the data folder (`deno task fetch-data`)",
+      );
+    }
+    return passed;
+  } finally {
+    await browser.close();
+  }
+}
+
+const ran = [];
+let passed = true;
+for (const name of SELECTED) passed = await runBrowser(name) && passed;
 if (!passed) {
   console.error("browser smoke test failed");
   process.exit(1);
 }
-console.log(`browser smoke test passed (${RENDERERS.join(", ")})${skipped}`);
+const covered = SELECTED.join() === "chromium" ?
+  RENDERERS.join(", ") :
+  ran.join("; ");
+const skipped = skips.length === 0 ? "" : `; SKIPPED ${skips.join(", ")}`;
+console.log(`browser smoke test passed (${covered})${skipped}`);
