@@ -383,6 +383,12 @@ export interface GameClient {
    * may read it for something else (a mod). Asked once a map.
    */
   downOnlyDives(): boolean;
+  /**
+   * Web-only: true where the touch weapon wheel's eight slots (impulse 1-8)
+   * are all the weapons there are, so a touch on WPN▶ may open it instead
+   * of cycling. Asked on the touch.
+   */
+  wheelCoversWeapons(): boolean;
 
   // The screen, which belongs on GameClient:
   // core's keys.ts and console.ts and host/commands/ reach it through here

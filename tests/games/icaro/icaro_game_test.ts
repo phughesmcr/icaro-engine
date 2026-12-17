@@ -190,6 +190,7 @@ Deno.test("icaro: it plays the base's maps", async () => {
   // buttons; a game over the base has them once its player does
   const client = gameClientState.client!;
   assertEqual(client.downOnlyDives(), true, "the base's QuakeC ignores DOWN");
+  assertEqual(client.wheelCoversWeapons(), false, "a game over it may add");
   assertEqual(client.hasWeapons(cl.items, cl.stats), false, "the base");
   const sigils = 0xf0000000 | 0;
   assertEqual(client.hasWeapons(sigils, cl.stats), false, "sigils");

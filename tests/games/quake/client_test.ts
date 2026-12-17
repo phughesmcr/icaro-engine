@@ -17,6 +17,8 @@ Deno.test("Quake: DOWN only dives in the game and its mission packs, not a mod",
     ) {
       defaultPakFs.gameDirName = () => dir;
       assertEqual(client.downOnlyDives(), only, dir);
+      // the wheel lacks the mission packs' weapons
+      assertEqual(client.wheelCoversWeapons(), dir === "id1", "wheel " + dir);
     }
   } finally {
     defaultPakFs.gameDirName = gameDirName;

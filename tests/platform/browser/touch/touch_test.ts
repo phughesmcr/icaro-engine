@@ -311,6 +311,7 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
     return el;
   };
   const winTarget = makeEl();
+  Object.assign(winTarget, { innerWidth: 640, innerHeight: 480 });
 
   const saved = {};
   for (const name of ["document", "window", "innerWidth", "innerHeight"]) {

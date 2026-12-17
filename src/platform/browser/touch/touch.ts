@@ -24,7 +24,12 @@ import { customButtons, holdButtons, tapButtons } from "./touch_controls.ts";
 import { onFullscreenChange, touchExitFullscreen } from "./touch_fullscreen.ts";
 import { gyroStop, gyroUpdate, touchGyroFrame } from "./touch_gyro.ts";
 import { stickCreate, stickFrame, touchResetJoystick } from "./touch_stick.ts";
-import { touchWheelClose, WHEEL_NAMES, wheelSlotEls } from "./touch_wheel.ts";
+import {
+  touchWheelClose,
+  touchWheelFrame,
+  WHEEL_NAMES,
+  wheelSlotEls,
+} from "./touch_wheel.ts";
 import { touchReleaseCustom, touchReleaseHold } from "./touch_buttons.ts";
 import {
   touchLayoutBar,
@@ -255,6 +260,7 @@ export function touchFrame(): void {
   touchGyroFrame();
   stickFrame();
   touchUpdateBar();
+  touchWheelFrame();
   hintsFrame();
   touchUpdatePortraitPrompt();
 }

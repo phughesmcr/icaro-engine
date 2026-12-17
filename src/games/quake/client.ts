@@ -124,6 +124,8 @@ const quakeClient: GameClient = {
   hasWeapons: () => true,
   autoFireRules: quakeAutoFire,
   downOnlyDives: quakeDownOnlyDives,
+  // not the mission packs': theirs add weapons the wheel lacks
+  wheelCoversWeapons: () => comGameDirName().toLowerCase() === "id1",
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,

@@ -11,12 +11,17 @@ import { pressKey, touchEls } from "./touch_dom.ts";
 import {
   barButtons,
   customButtons,
+  type HoldButton,
   holdButtons,
   tapButtons,
   weaponNextButton,
 } from "./touch_controls.ts";
 import { customControl, holdControl, tapControl } from "./touch_buttons.ts";
-import { wheelControl } from "./touch_wheel.ts";
+import {
+  touchWheelLeave,
+  touchWheelTakes,
+  wheelControl,
+} from "./touch_wheel.ts";
 import { stickControl } from "./touch_stick.ts";
 import { lookControl } from "./touch_look.ts";
 import { onGameTouchEnd } from "./touch_gesture.ts";
@@ -76,8 +81,25 @@ const pauseControl: TouchControl = {
   up: () => {},
 };
 
+/** The FIRE or JUMP drawn under (x, y), or null */
+function fireOrJumpAt(x: number, y: number): HoldButton | null {
+  for (const b of holdButtons) {
+    if (b.id === "touch-movedown" || b.el.style.display === "none") continue;
+    const r = b.el.getBoundingClientRect();
+    const dx = x - (r.left + r.width / 2);
+    const dy = y - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) <= r.width / 2) return b;
+  }
+  return null;
+}
+
 /** The control under (x, y): a button, else the stick's side or the look area */
 function controlAt(x: number, y: number): TouchControl {
+  // The weapon row is drawn over the buttons, but never takes a shot or a jump
+  if (touchWheelTakes(x, y)) {
+    const b = fireOrJumpAt(x, y);
+    return b === null ? wheelControl : holdControl(b);
+  }
   const boxes: HitBox[] = [];
   const controls: TouchControl[] = [];
   const add = (el: HTMLElement, round: boolean, control: TouchControl) => {
@@ -131,6 +153,7 @@ function onPointerDown(e: PointerEvent): void {
   touchReleasePointer(e.pointerId, null); // an id whose end never arrived
 
   const control = controlAt(e.clientX, e.clientY);
+  if (control !== wheelControl) touchWheelLeave(); // and the tap does its job
   pointers.set(e.pointerId, control);
   // To the overlay, so hiding the element under the finger loses nothing
   try {

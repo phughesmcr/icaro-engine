@@ -86,6 +86,7 @@ const stubClient = {
   hasWeapons: () => false,
   autoFireRules: () => null,
   downOnlyDives: () => true,
+  wheelCoversWeapons: () => false,
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,
