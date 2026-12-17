@@ -71,7 +71,7 @@ export interface ModelLoaders {
   loadIQM: (mod: Model, buf: ArrayBuffer) => void;
   /** Decodes a Quake `.spr` sprite model buffer into `mod`. */
   loadSprite: (mod: Model, buf: ArrayBuffer) => void;
-  /** Decodes a Quake `.bsp` brush model buffer into `mod`. */
+  /** Decodes a Quake `.bsp` brush model buffer into `mod`, which keeps no view of it: the cache frees it. */
   loadBrush: (mod: Model, buf: ArrayBuffer) => void;
 }
 
@@ -750,6 +750,8 @@ export class ModelCache {
           this.#sysError("Mod_LoadModel: no brush loader registered");
         }
         loadBrush(mod, buf);
+        // the loader copies what it keeps; freed now, not at a later collection
+        buf.transfer(0);
       }
       loaded = true;
     } finally {

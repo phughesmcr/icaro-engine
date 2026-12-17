@@ -30,6 +30,7 @@ const { comFindFile, comGetLooseFileBasePaths, comSetLooseFileBasePaths } =
   await import(
     "../../../src/fs/game_files.ts"
   );
+const { saveEncode } = await import("../../../src/platform/save_store.ts");
 const { SAVE_STORAGE_PREFIX } = await import(
   "../../../src/platform/save_names.ts"
 );
@@ -125,7 +126,7 @@ Deno.test("a map or load still fetching its map doesn't start once the player le
     const parms = new Array(16).fill("0").join("\n");
     localStorage.setItem(
       SAVE_STORAGE_PREFIX + "far",
-      ["5", "comment", parms, "1", name, "0", ""].join("\n"),
+      saveEncode(["5", "comment", parms, "1", name, "0", ""].join("\n")),
     );
     spawned.length = plaquesDown = roomsDropped = 0;
     run(command === "map" ? "map " + name : "load far");

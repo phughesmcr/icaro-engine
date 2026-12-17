@@ -9,8 +9,11 @@ import { comAddPack } from "../../src/fs/game_files.ts";
 class FakeParam {
   constructor(value) {
     this.value = value;
+    /** how many setTargetAtTime calls it has had */
+    this.writes = 0;
   }
   setTargetAtTime(value) {
+    this.writes++;
     this.value = value;
   }
 }

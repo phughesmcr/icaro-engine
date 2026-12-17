@@ -14,6 +14,7 @@ import type { Model } from "../../sim/model/types.ts";
 import { textureAnimationTenths } from "./texture_anim.ts";
 import {
   surfaceRowsBuild,
+  surfaceRowsFree,
   worldDescFirstRow,
   worldDescNumRows,
 } from "./world_desc.ts";
@@ -60,6 +61,7 @@ export function brushModelFirstRow(model: Model): number {
       row = _nextRow;
       _nextRow += desc.numSurfaces;
       _resources.loadBrushModel(desc);
+      surfaceRowsFree(desc);
     }
   }
   _rowOf.set(model, row);

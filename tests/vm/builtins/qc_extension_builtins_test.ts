@@ -52,7 +52,6 @@ import {
   prAppendString,
   prClearZoneStrings,
   prGetString,
-  prSetStatements,
   prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
@@ -61,6 +60,7 @@ import { qcvm } from "../../../src/vm/progs_state.ts";
 import { DDef } from "../../../src/vm/opcodes.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
+import { statementCode } from "../../support/synthetic_progs.ts";
 
 await import("../../support/server_calls.ts");
 
@@ -80,7 +80,7 @@ function setup() {
     prFunctions: qcvm.prFunctions,
     prGlobalsFloat: qcvm.prGlobalsFloat,
     prGlobalsInt: qcvm.prGlobalsInt,
-    prStatements: qcvm.prStatements,
+    prCode: qcvm.prCode,
     prStringsData: qcvm.prStringsData,
     prStringTempOfs: qcvm.prStringTempOfs,
     prArgc: qcvm.prArgc,
@@ -103,7 +103,7 @@ function setup() {
     qcvm.prFunctions = saved.prFunctions;
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
-    prSetStatements(saved.prStatements);
+    qcvm.prCode = saved.prCode;
     prSetStringsData(saved.prStringsData);
     qcvm.prStringTempOfs = saved.prStringTempOfs;
     qcvm.prArgc = saved.prArgc;
@@ -514,7 +514,7 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
       makeFunction(-unported),
       makeFunction(-last),
     ];
-    prSetStatements([{ op: OP_CALL3, a: fn, b: 0, c: 0 }, {
+    qcvm.prCode = statementCode([{ op: OP_CALL3, a: fn, b: 0, c: 0 }, {
       op: OP_DONE,
       a: OFS_RETURN,
       b: 0,
@@ -528,7 +528,7 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
     assertEqual(retF(), -3, "min through OP_CALL3");
 
     for (const target of [3, 4]) {
-      prSetStatements([{ op: OP_CALL1, a: fn, b: 0, c: 0 }, {
+      qcvm.prCode = statementCode([{ op: OP_CALL1, a: fn, b: 0, c: 0 }, {
         op: OP_DONE,
         a: OFS_RETURN,
         b: 0,
@@ -663,7 +663,7 @@ Deno.test("Re-release ex_ builtins bind by name and return 0 as in Ironwail", ()
     // function 1: return target( entity 1 ) (or ( 64, goal ) for walkpathtogoal)
     const fn = 30;
     for (let i = 0; i < names.length; i++) {
-      prSetStatements([{ op: OP_CALL3, a: fn, b: 0, c: 0 }, {
+      qcvm.prCode = statementCode([{ op: OP_CALL3, a: fn, b: 0, c: 0 }, {
         op: OP_DONE,
         a: OFS_RETURN,
         b: 0,

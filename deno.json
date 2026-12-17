@@ -22,6 +22,7 @@
     "@zip.js/zip.js": "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.1/dist/zip-core-external.min.js",
     "libopenmpt": "./vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
     "lean-qr": "npm:lean-qr@2.7.4",
+    "fflate": "npm:fflate@0.8.4",
     "playwright": "npm:playwright@1.66.0",
     "vite": "npm:vite@8.4.2"
   },
@@ -43,6 +44,7 @@
     ]
   },
   "lint": {
+    "plugins": ["./tools/lint/unhandled_async.js"],
     "include": [
       "apps/web/sw.js",
       "tools/client-build/",
@@ -62,7 +64,8 @@
       "tools/layer_graph.js",
       "apps/headless/",
       "apps/web/",
-      "tools/fetch_data.js"
+      "tools/fetch_data.js",
+      "tools/lint/"
     ],
     "exclude": [
       "apps/web/static/",
@@ -288,6 +291,7 @@
         "deno.lock",
         "node_modules/three/**",
         "node_modules/lean-qr/**",
+        "node_modules/fflate/**",
         "LICENSE"
       ],
       "output": [

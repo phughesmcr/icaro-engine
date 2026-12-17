@@ -21,6 +21,27 @@ warms up. So Icaro also measures load time, memory and the slowest frames.
 
 In the game, `scr_showfps` shows the frame rate and `r_gputime` the GPU's time.
 
+### `r_bench`
+
+`r_bench [frames] [rounds] [cvar ...]` measures what settings cost where the
+player stands; `r_bench stop` ends it. On a phone, open the console with the
+`CON` button, run it, keep still, and read the table when it says `done`.
+
+It measures the settings as they are, then each cvar at 0, then all of them at
+0, in interleaved rounds (120 frames and 2 rounds by default, after 30 frames or
+more of warm-up each). The default cvars are `r_dynamic`, `r_particles`,
+`r_shadows`, `r_waterwarp`, `gl_fullbrights` and `r_softemu`; one already at 0 is
+left out. `spread` is how far the rounds lay apart: a smaller `diff` is noise.
+
+- A frame rate cap (`host_maxfps`) or vsync hides differences in frame time.
+  Compare GPU times then, where the device has them.
+- Dynamic resolution and the adaptive particle limit stay where they were.
+- In single player an open console pauses the game, which keeps the view still.
+- Cvars are put back at the end, on `r_bench stop`, and on a disconnect or a new
+  map. The temporary values are never saved.
+
+The idea is from [QuakeShack](https://github.com/quakeshack/engine)'s `r_bench`.
+
 ## Measurements
 
 Each was true on its date and hasn't been repeated. LibreQuake's `lq_e1m1`
@@ -49,8 +70,11 @@ unless the row says otherwise.
 | 2026-12-17 | Garbage and time a server tic at 72 Hz, before and after moves reused their traces, Deno, M4 Pro | `lq_e1m1` idle 5.7 and 0.5 KB, in a fight (70 monsters woken) 6.6 and 1.0; `ad_sepulcher` 20.9 and 0.5, and 32.8 and 1.9 (515 woken); `lq_e1m1` with 8 bots 42.6 and 1.9. Time a tic fell 5 to 15% with one player and 15 to 30% with 8, on a busy machine. A room of 4 WebSocket clients on `lqdm1`, 60 Hz: 30 and 19 KB, most of the rest Deno's sockets, events and timers |
 | 2026-12-17 | All JavaScript memory with the game files in the browser's storage, measured the same way, before and after clipnodes and hull 0 became typed arrays, medians of 5 | `lq_e1m1` 196.3 and 188.6 MB: 3.2 MB less of objects in each of page and Worker, and 1.3 less of buffers in the two together. `ad_sepulcher` 1,266 and 1,203: 25 MB less of objects in each, and 13 less of buffers together. Load 1.16 and 1.17 s, 3.64 and 3.64 s. In Deno, a predicted move took 8 to 29% less time |
 | 2026-12-17 | World batches with a material each, against one for each merged key and one pair of matrix and indirect textures for all but water, medians of 5 | Materials 239 and 26 on `lq_e1m1`, 599 and 197 on `ad_sepulcher`. The page and Worker total 155.9 and 152.0 MB, 848.6 and 831.2; textures at spawn 174 and 50, 1,171 and 318; graphics memory as Three.js counts it 0.5 and 9.9 MB less. Frame time is the same. Load 1.27 and 1.23 s, 3.63 and 3.42 s |
+| 2026-12-17 | The same total, before and after the world walls' vertices got an index and smaller types, a lit one 32 bytes from 52, medians of 5 | `lq_e1m1` 115.2 and 113.1 MB, `ad_sepulcher` 645.3 and 621.4, all of it the page's buffers; `renderer.info` graphics memory 35.0 and 34.1 MB, 176.4 and 156.6. The index is about half of each saving. Load takes the same time |
 | 2026-12-17 | The same total, before and after edges and vertexes became typed arrays, medians of 5 | `lq_e1m1` 188.7 and 178.3 MB: 5.2 MB less of objects in each of page and Worker. `ad_sepulcher` 1,203 and 1,084: 59 MB less of objects in each. Buffers are the same. Load 1.24 and 1.20 s, 3.77 and 3.74 s |
+| 2026-12-17 | Peak memory of the renderer process (page and server Worker, resident size) while the first map loads, before and after a load stopped holding the map file twice, a polygon for every surface and the vertex arrays the backend had copied, WebGPU, Chromium on a Mac, medians of 4 or 8 | `lq_e1m1` 618 and 597 MB, `ad_sepulcher` 1,531 and 1,384, `ad_tears` 1,863 and 1,499, `alk_dismal` 1,650 and 1,238, `shib1` 1,616 and 1,232, mg3 `secret2` 1,094 and 954, mg1 `hub` 988 and 778. A blank tab is about 330 of each. The total after a collection and the load time are no higher |
 | 2026-12-17 | The same total, before and after each entity kept only the vector views it uses, not a slot a QuakeC field, medians of 5 | `ad_sepulcher` (1,129 fields) 848.7 and 829.5 MB: 19.2 MB less of objects in the Worker. `lq_e1m1` 155.9 and 155.7 MB. A server tic takes the same time in Deno |
+| 2026-12-17 | The same total, before and after QuakeC's statements were kept once, in the interpreter's array, not also as an object each, medians of 5 | `lq_e1m1` 115.2 and 114.5 MB, `ad_sepulcher` 645.4 and 639.6: 0.7 and 5.8 MB less of objects, nearly all in the Worker. Loading `ad_sepulcher`'s program took 16 to 20 ms in Deno, against 20 to 23 |
 | 2026-12-17 | The same total, before and after surfaces, nodes, leafs, planes and texinfo became flat tables, medians of 5 | `lq_e1m1` 178.3 and 155.9 MB: 11.8 MB less of objects in the page and 11.3 in the Worker. `ad_sepulcher` 1,084 and 848: 123 MB less in the page and 119 in the Worker. The tables add 1.3 and 13 MB to the page's buffers; the Worker's shrink by 0.6 and 7.5, because it no longer keeps what only drawing reads. Load 1.20 and 1.18 s, 3.87 and 3.65 s |
 | 2026-12-17 | The same total, before and after the page dropped its copy of the light maps' style planes, medians of 5 | `lq_e1m1` 155.8 and 149.1 MB, `ad_sepulcher` 848 and 825: all of it the page's buffers. After eight LibreQuake maps 176.6 and 169.8, after five changes between Arcane Dimensions' and id's 901 and 879 (medians of 3). Load 1.31 and 1.31 s, 4.2 and 4.0 s. Filling one page again as a brush entity first shows it takes under 1.3 ms, all of `ad_sepulcher`'s after a lost device about 20 ms (M4 Pro) |
 | 2026-12-17 | The 64 network snapshots kept per client, before and after each became one block of typed arrays (75 bytes an entity) | Page and Worker, medians of 3: `lq_e1m1` 155.9 and 155.1 MB, `ad_sepulcher` 848.5 and 843.5 (3 MB less of objects in each, 0.4 more of buffers). The snapshots of a server with 8 players, in Deno: `lq_e1m1` 8.8 and 2.3 MB, `ad_sepulcher` 51 and 6.9, `ad_tears` 95 and 11. Bytes sent are the same; encoding and parsing are no slower |
@@ -84,10 +108,7 @@ Known ways to save, which nobody has scheduled:
   - textures keep a CPU copy, 16 MB on `lq_e1m1` and 64 on `ad_sepulcher`, read
     again after a lost GPU context and by `gl_texturemode` and
     `gl_texture_anisotropy`, so dropping them needs a way to make them again. Of
-    the light maps only the dynamic lights' plane keeps one (2 and 12 MB);
-  - world vertices take 52 bytes each and have no index. 36 bytes and an index
-    would save about 2.3 MB on `lq_e1m1` and 25 on `ad_sepulcher`, in each of
-    the page and the graphics card (estimated, not built).
+    the light maps only the dynamic lights' plane keeps one (2 and 12 MB).
 - record the launcher's first paint and the game's first frame in
   `deno task perf`, which records only the engine's load.
 - share code between the page and the Worker: each downloads its own bundle of

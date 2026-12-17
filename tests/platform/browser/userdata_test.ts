@@ -4,7 +4,9 @@
 // comSetUserPaks). Paks here are built in memory: never registered data.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { assertRejects } from "@std/assert";
 import { assertEqual } from "../../support/assert.ts";
+import { makeElement, withFakeGlobals } from "../../support/fake_input_dom.ts";
 import {
   comAddPack,
   comAddPakSequence,
@@ -27,10 +29,12 @@ import {
   udClassifyPak,
   udDemoName,
   udImport,
+  udInit,
   udLauncherURL,
   udLaunchURL,
   udModName,
   udMountPaks,
+  udOpenOpfs,
   udPakKey,
   udPlayOptions,
   udReadPakNames,
@@ -39,9 +43,14 @@ import {
 } from "../../../src/platform/browser/userdata.ts";
 import * as zip from "@zip.js/zip.js";
 import {
+  storageGetSetting,
   storageGetStoreOpener,
   storageRegisterStoreOpener,
+  storageRemoveSetting,
+  storageSetSetting,
 } from "../../../src/platform/ports/storage_port.ts";
+import { saveDecode } from "../../../src/platform/save_store.ts";
+import { storagePort } from "../../../src/platform/ports/userdata_port.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
@@ -323,6 +332,31 @@ Deno.test("COM_AddPakSequence opens the player's paks in place of the server's",
   }
 });
 
+Deno.test("the OPFS store's remove passes over a missing file, not a failure", async () => {
+  let refusal = "NotFoundError";
+  const dir = {
+    removeEntry: () => Promise.reject(new DOMException("", refusal)),
+  };
+  const root = { getDirectoryHandle: () => Promise.resolve(dir) };
+  const before = globalThis.FileSystemFileHandle;
+  Object.defineProperty(navigator, "storage", {
+    configurable: true,
+    value: { getDirectory: () => Promise.resolve(root) },
+  });
+  globalThis.FileSystemFileHandle = class {
+    createWritable() {}
+  };
+  try {
+    const store = await udOpenOpfs();
+    await store.remove("demos/gone.dem");
+    refusal = "NoModificationAllowedError";
+    await assertRejects(() => store.remove("demos/held.dem"), DOMException);
+  } finally {
+    delete navigator.storage;
+    globalThis.FileSystemFileHandle = before;
+  }
+});
+
 // The store interface of udOpenStore, in memory
 function memoryStore(files) {
   const map = new Map(Object.entries(files));
@@ -539,5 +573,190 @@ Deno.test("UD_MountPaks plays stored tracks in every music format", async () => 
     comSetUserPaks(new Map());
     comSetUserFiles(new Map());
     cdAudioSetStoredTracks(new Map());
+  }
+});
+
+// The Game data panel over a page of fakes and a store whose operations
+// named in `broken` reject. press() clicks a button by its name, then lets
+// what the click started run.
+async function withPanel(files, fn) {
+  const map = new Map(Object.entries(files));
+  const broken = {};
+  const run = (op, key, result) =>
+    broken[op]?.(key) ?
+      Promise.reject(new Error(op + " refused")) :
+      Promise.resolve(result());
+  const element = (tag) =>
+    Object.assign(makeElement(tag.toUpperCase()), {
+      replaceChildren() {
+        this.children.length = 0;
+      },
+      removeAttribute(name) {
+        delete this.attributes[name];
+      },
+      querySelectorAll(name) {
+        return all(this).filter((e) => e.tagName === name.toUpperCase());
+      },
+      focus() {},
+      click() {},
+    });
+  const all = (e) => e.children.flatMap((c) => [c, ...all(c)]);
+  const document = element("document");
+  Object.assign(document, {
+    createElement: element,
+    getElementById: () => null,
+    head: element("head"),
+    body: element("body"),
+    activeElement: null,
+  });
+  // what nothing handles would end the whole file, not fail one assert
+  const leaked = [];
+  const unhandled = (e) => {
+    e.preventDefault();
+    leaked.push(e.reason.message);
+  };
+  addEventListener("unhandledrejection", unhandled);
+  const saved = storageGetStoreOpener();
+  const savedAddCommand = storagePort.cmdAddCommand;
+  const hadElement = Object.hasOwn(globalThis, "HTMLElement");
+  if (!hadElement) globalThis.HTMLElement = class {};
+  storageRegisterStoreOpener(() =>
+    Promise.resolve({
+      kind: "memory",
+      list: () =>
+        run(
+          "list",
+          "",
+          () => [...map].map(([key, b]) => ({ key, size: b.size })),
+        ),
+      get: (key) => run("get", key, () => map.get(key) ?? null),
+      put: (key, blob) => run("put", key, () => void map.set(key, blob)),
+      remove: (key) => run("remove", key, () => void map.delete(key)),
+    })
+  );
+  const commands = new Map();
+  storagePort.cmdAddCommand = (name, f) => commands.set(name, f);
+  const settle = async () => {
+    for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+  };
+  try {
+    await withFakeGlobals(
+      { document, window: element("window") },
+      async () => {
+        udInit();
+        const find = (test) => all(document.body).find(test);
+        const press = async (name) => {
+          find((e) =>
+            e.tagName === "BUTTON" &&
+            (e.attributes["aria-label"] ?? e.textContent) === name
+          ).fire("click");
+          await settle();
+        };
+        try {
+          await fn({
+            broken,
+            press,
+            open: async () => {
+              commands.get("menu_gamedata")();
+              await settle();
+            },
+            status: () => find((e) => e.id === "ud-status").textContent,
+            text: () => all(document.body).map((e) => e.textContent).join("|"),
+          });
+        } finally {
+          await press("Close");
+        }
+        assertEqual(leaked.join(), "", "every rejection was handled");
+      },
+    );
+  } finally {
+    removeEventListener("unhandledrejection", unhandled);
+    storagePort.cmdAddCommand = savedAddCommand;
+    storageRegisterStoreOpener(saved);
+    if (!hadElement) delete globalThis.HTMLElement;
+  }
+}
+
+Deno.test("the Game data panel says what storage refused, and lists what is left", async () => {
+  const files = {
+    "demos/a.dem": new Blob(["demo"]),
+    "librequake/manifest.json": new Blob(["{}"]),
+    "static/librequake/id1/maps/a.bsp": new Blob(["map"]),
+    "static/pak0.pak": new Blob(["PACK"]),
+  };
+  await withPanel(files, async ({ broken, open, press, status, text }) => {
+    await open();
+
+    // cut short after the manifest
+    broken.remove = (key) => key !== "librequake/manifest.json";
+    await press("Remove LibreQuake");
+    assertEqual(status(), "Could not remove LibreQuake.", "LibreQuake");
+    assertEqual(text().includes("Part downloaded"), true, "what is left");
+
+    // a mod's removal begins with a write
+    broken.put = () => true;
+    await press("Remove pak0.pak");
+    assertEqual(status(), "Could not remove pak0.pak.", "a pak");
+    assertEqual(text().includes("pak0.pak ("), true, "still listed");
+
+    broken.get = () => true;
+    await press("Export a.dem");
+    assertEqual(status(), "Could not export a.dem.", "export");
+
+    await press("Remove a.dem");
+    assertEqual(status(), "Could not remove a.dem.", "a demo");
+    delete broken.remove;
+    await press("Remove a.dem");
+    assertEqual(status(), "Removed a.dem.", "no stale failure");
+  });
+});
+
+Deno.test("the Game data panel says when it can't read what is stored", async () => {
+  const unread = "Could not read the stored files.";
+  const files = { "demos/a.dem": new Blob(["demo"]) };
+  await withPanel(files, async ({ broken, open, status, text }) => {
+    broken.list = () => true;
+    await open();
+    assertEqual(status(), unread, "on opening");
+    assertEqual(text().includes("None yet. Record"), false, "not empty");
+  });
+  await withPanel(files, async ({ broken, open, press, status }) => {
+    await open();
+    broken.remove = () => true;
+    broken.list = () => true;
+    await press("Remove a.dem");
+    assertEqual(
+      status(),
+      "Could not remove a.dem.\n" + unread,
+      "both are said",
+    );
+  });
+});
+
+Deno.test("a .sav file is stored compressed in a slot, and Export gives it back", async () => {
+  const text = "5\nkills\n100\n" + "{\n}\n".repeat(100);
+  const createObjectURL = URL.createObjectURL;
+  let exported = new Blob([]);
+  URL.createObjectURL = (blob) => {
+    exported = blob as Blob;
+    return "blob:test";
+  };
+  try {
+    await importInto([new File([text], "s3.sav")]);
+    const stored = storageGetSetting("quake_save_s3")!;
+    assertEqual(saveDecode(stored), text, "the slot");
+    assertEqual(stored.length < text.length, true, "compressed");
+    await withPanel({}, async ({ open, press, status }) => {
+      await open();
+      await press("Export s3.sav");
+      assertEqual(status(), "s3.sav downloaded", "the export");
+      storageSetSetting("quake_save_s3", "5\nkills\n100\n");
+      await press("Export s3.sav");
+      assertEqual(status(), "s3.sav couldn't be read", "a damaged slot");
+    });
+    assertEqual(await exported.text(), text, "the exported file");
+  } finally {
+    URL.createObjectURL = createObjectURL;
+    storageRemoveSetting("quake_save_s3");
   }
 });

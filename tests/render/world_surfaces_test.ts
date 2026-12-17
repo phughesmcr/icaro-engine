@@ -1,6 +1,6 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertNear } from "../support/assert.ts";
+import { assert, assertEqual, assertNear } from "../support/assert.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { rState } from "../../src/render/render_state.ts";
 import { frontState } from "../../src/render/frontend/state.ts";
@@ -767,8 +767,8 @@ Deno.test("R_WaterWarpTime wraps realtime without changing the sines", () => {
 });
 
 // rBuildWorldMeshes feeds BatchedMesh a reused scratch geometry per
-// triangle count instead of a drawGLPoly geometry per surface; the vertices
-// must stay the same, with SURF_PLANEBACK flipping the normal.
+// triangle count instead of a drawGLPoly geometry per surface; the triangles
+// its index draws must stay the same.
 Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
   const surf = {
     verts: [...square(16), [8, -8, 0]],
@@ -778,25 +778,44 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
   };
   const p = buildSurfaceDisplayList(worldOf([surf]), 0);
   assertEqual(p.numverts, 5);
-  const pn = new Float32Array(surf.plane.normal);
-  for (const flags of [0, mod_types.SURF_PLANEBACK]) {
-    const flipped = flags !== 0 ? pn.map((n) => -n) : pn;
-    const want = gl_polys.drawGLPoly(p, flipped);
-    const got = surfaceGeometry({ ...surf, flags });
-    for (const name of ["position", "normal", "uv", "uv1"]) {
-      const a = got.getAttribute(name).array;
-      const b = want.getAttribute(name).array;
-      assertEqual(a.length, b.length, `${name} length (flags ${flags})`);
-      for (let i = 0; i < a.length; i++) {
-        assertEqual(a[i], b[i], `${name}[${i}] (flags ${flags})`);
-      }
-    }
-    // the surface's styles on every vertex, 255 from the first 255 on
-    const lm = got.getAttribute("lmStyles").array;
-    assertEqual(lm.length, got.getAttribute("position").count * 4, "lmStyles");
-    for (let i = 0; i < lm.length; i++) {
-      assertEqual(lm[i], [0, 5, 255, 255][i % 4], `lmStyles[${i}]`);
-    }
+  const want = gl_polys.drawGLPoly(p, new Float32Array(surf.plane.normal));
+  const got = surfaceGeometry(surf).toNonIndexed();
+  for (const name of ["position", "uv"]) {
+    const a = got.getAttribute(name).array;
+    const b = want.getAttribute(name).array;
+    assertEqual(a.length, b.length, `${name} length`);
+    for (let i = 0; i < a.length; i++) assertEqual(a[i], b[i], `${name}[${i}]`);
+  }
+  // three.js warns at each batched shader without one
+  assertEqual(got.getAttribute("normal").count, got.getAttribute("uv").count);
+  // unorm16, within a lightmap block
+  const lm = got.getAttribute("uv1");
+  const wantLm = want.getAttribute("uv1");
+  assertEqual(lm.count, wantLm.count, "uv1 count");
+  for (let i = 0; i < lm.count * 2; i++) {
+    const [v, c] = [i >> 1, i & 1];
+    const value = Math.min(1, Math.max(0, wantLm.getComponent(v, c)));
+    assert(
+      Math.abs(lm.getComponent(v, c) - value) <= 0.5 / 65535 + 1e-9,
+      `uv1[${i}]`,
+    );
+  }
+  // the surface's styles on every vertex, 255 from the first 255 on
+  const styles = got.getAttribute("lmStyles").array;
+  assertEqual(styles.length, got.getAttribute("position").count * 4, "styles");
+  for (let i = 0; i < styles.length; i++) {
+    assertEqual(styles[i], [0, 5, 255, 255][i % 4], `lmStyles[${i}]`);
+  }
+  // the largest layer, block layer and animation slot of an array come back
+  for (const [layer, page] of [[255, 255], [-256, 0]]) {
+    const { layerPage } = gl_world_meshes.rWorldSurfaceGeometry(
+      worldDescBuild(worldOf([surf])),
+      0,
+      layer,
+      page,
+    ).attributes;
+    assertEqual(Math.round(layerPage.getX(0) * 32767), layer, "layer");
+    assertEqual(Math.round(layerPage.getY(0) * 32767), page, "page");
   }
 
   assertEqual(

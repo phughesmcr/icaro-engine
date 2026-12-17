@@ -222,6 +222,11 @@ const DECODED_EXTENSIONS: readonly string[] = [
 
 const decoding = new WeakSet<Sfx>();
 
+/** Whether `s` is being read or decoded, so sLoadSound's null isn't final. */
+export function sSoundLoading(s: Sfx): boolean {
+  return decoding.has(s);
+}
+
 /** What decodes those, or null for a host with no sound output */
 let decoder: AudioOutput | null = null;
 
@@ -258,8 +263,8 @@ function cacheDecoded(channels: readonly Float32Array[]): SfxCache {
  * Fills s.cache once the browser has decoded the file.
  *
  * Deliberate deviation: C decodes before S_LoadSound returns. The browser
- * decodes asynchronously, so a sound started before it's done is skipped;
- * precaching (sPrecacheSound) decodes ahead.
+ * decodes asynchronously, so a sound started before it's done is skipped (a
+ * static one waits: sStaticSound); precaching (sPrecacheSound) decodes ahead.
  */
 async function decodeSfx(
   output: AudioOutput,
@@ -277,7 +282,8 @@ async function decodeSfx(
 }
 
 // A sound first wanted outside a map's precache: skipped, as one still
-// decoding is, until its file is read. A failed read isn't tried again.
+// decoding is, until its file is read. A failed read isn't tried again, and
+// leaves the sound as loading.
 async function fetchSfx(s: Sfx, path: string): Promise<void> {
   decoding.add(s);
   if (await comEnsureFile(path) === false) return;

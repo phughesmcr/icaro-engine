@@ -98,6 +98,7 @@ Known limits of prediction:
 | `PlayerPostThink` once for each message from a client, after its moves | QW | done | |
 | `sv_waterfriction` (1.333) | QW | done | apart from `sv_friction`, which no longer changes swimming. QuakeWorld's 4 would be three times NetQuake's |
 | Autosave, and loading it on death | IW | done | one is kept, and it gives way to any other save when storage is full |
+| Saves in browser storage | — | done | deflated after the first three lines (`src/platform/save_store.ts`): an Arcane Dimensions `ad_tears` save is 3.3 million characters as a file and under 200,000 stored; export and import use plain `.sav` text |
 | Saves from the 2021 rerelease (version 6) | IW | done | `load <name> kex`; a save from another game says how to switch to it, where Ironwail switches |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, contents from a model's skin | QSS, FTE | done | |
 | Fixes for old physics bugs, off by default | Icaro, QSS, DP | done | see Decisions |
@@ -121,7 +122,7 @@ Known limits of prediction:
   the save that `sv_autoload` picks.
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and the
   version 6 test uses a file written by hand, not by the rerelease. (unchecked)
-- Saves in a browser's storage haven't been tried. (unchecked)
+- Browser saves are tried in Chromium only; Safari and Firefox are not. (unchecked)
 - NetQuake's movement functions, `svMovestep`, and the `kill`, `pause`, `status`
   and `color` commands were compared with the C from memory, not its source.
 - `sv_nostep` and the water-jump fix weren't compared with the reference engines.

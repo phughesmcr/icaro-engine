@@ -352,25 +352,6 @@ export const OPX_STOREP_V = 301;
 /** One past the last opcode the interpreter runs */
 export const OPX_COUNT = 302;
 
-// DStatement - bytecode statement
-/** @see WinQuake/pr_comp.h dstatement_t */
-export class DStatement {
-  // declare: typed fields without emitted class fields (5T0)
-  declare op: number;
-  declare a: number;
-  declare b: number;
-  declare c: number;
-
-  constructor() {
-    this.op = 0; // unsigned short
-    // unsigned short global offsets; a branch offset (OP_GOTO's a, OP_IF and
-    // OP_IFNOT's b) is a short
-    this.a = 0;
-    this.b = 0;
-    this.c = 0;
-  }
-}
-
 // DEF_SAVEGLOBAL flag
 export const DEF_SAVEGLOBAL = 1 << 15;
 

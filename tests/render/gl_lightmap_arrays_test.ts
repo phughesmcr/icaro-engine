@@ -101,8 +101,12 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     const batches = rState.scene.children
       .find((c) => c.name === "quake_world").children;
     const layers = batches.map((b) => {
-      const pages = b.geometry.attributes.lmPage.array;
-      return [...new Set(pages)].sort((a, c) => a - c);
+      const { layerPage } = b.geometry.attributes;
+      const pages = new Set();
+      for (let i = 0; i < layerPage.count; i++) {
+        pages.add(Math.round(layerPage.getY(i) * 32767));
+      }
+      return [...pages].sort((a, c) => a - c);
     }).sort((a, c) => c.length - a.length);
     assertEqual(layers.length, 2, "one batch per lightmap array");
     assertEqual(layers[0].length, max, "layers of the first");

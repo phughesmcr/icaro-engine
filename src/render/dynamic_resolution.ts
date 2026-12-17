@@ -87,6 +87,12 @@ export function vidDynResFrame(
     rScaleDivisor(r_scale.value, vidMaxScale(vidPhysicalHeight())),
   );
 
+  // r_bench measures at the step the player was on
+  if (vidState.holdAdaptive) {
+    dynresState.last = 0;
+    return;
+  }
+
   if (vid_dynres.value === 0 || hold === true) {
     if (dynresState.level !== 0) {
       dynresState.level = 0;

@@ -31,7 +31,11 @@ import {
   SAVE_STORAGE_PREFIX,
   SAVEGAME_VERSION,
 } from "../../platform/save_names.ts";
-import { savePruneAutosaves, saveStore } from "../../platform/save_store.ts";
+import {
+  saveEncode,
+  savePruneAutosaves,
+  saveStore,
+} from "../../platform/save_store.ts";
 import type { SaveToLoad } from "../../sim/saved_game.ts";
 import { serverCmdDeps } from "./deps.ts";
 
@@ -197,7 +201,7 @@ function hostWriteSave(name: string): boolean {
   // Store in persistent settings
   const saveData = lines.join("\n") + "\n";
 
-  return saveStore(name, saveData).stored;
+  return saveStore(name, saveEncode(saveData)).stored;
 }
 
 // the moment the autosave slot holds: which game (svs.spawncount, as a loaded

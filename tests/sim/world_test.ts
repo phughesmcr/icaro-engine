@@ -22,7 +22,6 @@ import { Trace } from "../../src/sim/trace.ts";
 import { World } from "../../src/sim/world_state.ts";
 import { OP_CALL0, OP_DONE } from "../../src/vm/opcodes.ts";
 import { edFree, prAllocEdicts } from "../../src/vm/edict.ts";
-import { prSetStatements } from "../../src/vm/progs.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
@@ -37,6 +36,7 @@ import { MOVETYPE_NONE, MOVETYPE_PUSH } from "../../src/sim/edict_constants.ts";
 import { serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { hullNode, makeHull } from "../support/hull.ts";
+import { statementCode } from "../support/synthetic_progs.ts";
 await import("../support/server_calls.ts");
 
 Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", () => {
@@ -416,7 +416,7 @@ function setBox(ent, origin, size) {
 // function i is "builtin_i(); done", function n + i is builtin #i.
 function withTouchFunctions(callbacks, fn) {
   const oldFunctions = qcvm.prFunctions;
-  const oldStatements = qcvm.prStatements;
+  const oldCode = qcvm.prCode;
   const oldGlobalStruct = qcvm.prGlobalStruct;
   const oldGlobalsFloat = qcvm.prGlobalsFloat;
   const oldGlobalsInt = qcvm.prGlobalsInt;
@@ -463,7 +463,7 @@ function withTouchFunctions(callbacks, fn) {
 
   try {
     qcvm.prFunctions = functions;
-    prSetStatements(statements);
+    qcvm.prCode = statementCode(statements);
     qcvm.prGlobalStruct = { self: 0, other: 0, time: 0 };
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = globalsInt;
@@ -472,7 +472,7 @@ function withTouchFunctions(callbacks, fn) {
     fn();
   } finally {
     qcvm.prFunctions = oldFunctions;
-    prSetStatements(oldStatements);
+    qcvm.prCode = oldCode;
     qcvm.prGlobalStruct = oldGlobalStruct;
     qcvm.prGlobalsFloat = oldGlobalsFloat;
     qcvm.prGlobalsInt = oldGlobalsInt;

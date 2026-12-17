@@ -108,7 +108,9 @@ const { createRenderer } = await import(
   "../../../src/render/frontend/renderer.ts"
 );
 const { cvarFindVar, cvarSet } = await import("../../../src/console/cvar.ts");
-const { cmdExecuteString } = await import("../../../src/console/cmd.ts");
+const { cmdExecuteString, cmdServerMayRun } = await import(
+  "../../../src/console/cmd.ts"
+);
 const { cmdState, srcCommand } = await import(
   "../../../src/console/cmd_state.ts"
 );
@@ -266,6 +268,8 @@ Deno.test("init gives model loading its uploader and registers the cvars and the
     assertEquals(cvarFindVar(name) !== null, true, name);
   }
   assertEquals(cmdState.cmdFunctions.has("pointfile"), true);
+  assertEquals(cmdState.cmdFunctions.has("r_bench"), true);
+  assertEquals(cmdServerMayRun("r_bench"), false, "not by stuffcmd");
 
   // timerefresh draws through this scene, what is bound now
   calls.length = 0;

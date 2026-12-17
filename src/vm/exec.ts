@@ -27,7 +27,7 @@ import {
   OP_STORE_FNC,
   OPX_COUNT,
 } from "./opcodes.ts";
-import type { DFunction, DStatement } from "./opcodes.ts";
+import type { DFunction } from "./opcodes.ts";
 import type { Qcvm } from "./progs_state.ts";
 import { prExecExt } from "./exec_ext.ts";
 import { PRPointerError, prPtrEdict } from "./pointer.ts";
@@ -115,33 +115,42 @@ const prOpnames = [
   "BITOR",
 ];
 
-/** @see WinQuake/pr_exec.c PR_PrintStatement */
-function prPrintStatement(s: DStatement): void {
+/**
+ * Prints statement s, or nothing for a number outside the program.
+ * @see WinQuake/pr_exec.c PR_PrintStatement
+ */
+function prPrintStatement(s: number): void {
+  const code = qcvm.prCode;
+  const o = s * 4;
+  // Not in C, which reads past the statements: a program that ran off their
+  // end has no statement to print (FTEQW's printer checks the index)
+  if (o < 0 || o >= code.length) return;
+  const op = code[o], a = code[o + 1], b = code[o + 2], c = code[o + 3];
   let line = "";
 
-  if (s.op < prOpnames.length) {
-    line += prOpnames[s.op];
+  if (op < prOpnames.length) {
+    line += prOpnames[op];
     while (line.length < 10) {
       line += " ";
     }
   }
 
-  if (s.op === OP_IF || s.op === OP_IFNOT) {
-    line += prGlobalString(s.a) + "branch " + s.b;
-  } else if (s.op === OP_GOTO) {
-    line += "branch " + s.a;
-  } else if (s.op >= OP_STORE_F && s.op <= OP_STORE_FNC) {
-    line += prGlobalString(s.a);
-    line += prGlobalStringNoContents(s.b);
+  if (op === OP_IF || op === OP_IFNOT) {
+    line += prGlobalString(a) + "branch " + b;
+  } else if (op === OP_GOTO) {
+    line += "branch " + a;
+  } else if (op >= OP_STORE_F && op <= OP_STORE_FNC) {
+    line += prGlobalString(a);
+    line += prGlobalStringNoContents(b);
   } else {
-    if (s.a !== 0) {
-      line += prGlobalString(s.a);
+    if (a !== 0) {
+      line += prGlobalString(a);
     }
-    if (s.b !== 0) {
-      line += prGlobalString(s.b);
+    if (b !== 0) {
+      line += prGlobalString(b);
     }
-    if (s.c !== 0) {
-      line += prGlobalStringNoContents(s.c);
+    if (c !== 0) {
+      line += prGlobalStringNoContents(c);
     }
   }
 
@@ -174,12 +183,7 @@ function prStackTrace(): void {
  * @see WinQuake/pr_exec.c PR_RunError
  */
 export function prRunError(message: string): never {
-  // Not in C, which reads past the statements: a program that ran off their
-  // end has no statement to print (FTEQW's printer checks the index)
-  const st = qcvm.prStatements[qcvm.prXstatement];
-  if (st !== undefined) {
-    prPrintStatement(st);
-  }
+  prPrintStatement(qcvm.prXstatement);
   prStackTrace();
   conPrintf("%s\n", message);
 
@@ -265,13 +269,15 @@ function prLeaveFunction(): number {
  * Any other TypeError (from a builtin, say) is left for the caller to rethrow.
  */
 function prCheckBadEdict(): void {
-  const st = qcvm.prStatements[qcvm.prXstatement];
-  if (st === undefined) {
+  const code = qcvm.prCode;
+  const o = qcvm.prXstatement * 4;
+  if (o < 0 || o >= code.length) {
     return;
   }
 
+  const op = code[o];
   let n: number;
-  switch (st.op) {
+  switch (op) {
     case 30: // OP_ADDRESS
     case 126: // OP_LOAD_I (FTE), which shares OP_LOAD_F's case
     case 153: // OP_LOAD_P (FTE)
@@ -281,7 +287,7 @@ function prCheckBadEdict(): void {
     case 27: // OP_LOAD_ENT
     case 26: // OP_LOAD_S
     case 29: // OP_LOAD_FNC
-      n = qcvm.prGlobalsInt[st.a];
+      n = qcvm.prGlobalsInt[code[o + 1]];
       break;
 
     case 37: // OP_STOREP_F
@@ -290,7 +296,7 @@ function prCheckBadEdict(): void {
     case 41: // OP_STOREP_FLD
     case 39: // OP_STOREP_S
     case 42: // OP_STOREP_FNC
-      n = (qcvm.prGlobalsInt[st.b] >> 16) & 0xFFFF;
+      n = (qcvm.prGlobalsInt[code[o + 2]] >> 16) & 0xFFFF;
       break;
 
     case 60: // OP_STATE
@@ -497,9 +503,7 @@ export function prRun(
       if (trace) {
         vm.prXstatement = s;
         // past the end, the default case's prRunError reports it
-        if (s < vm.prStatements.length) {
-          prPrintStatement(vm.prStatements[s]);
-        }
+        prPrintStatement(s);
       }
 
       // The case labels are integer literals, not the OP_ constants, so V8

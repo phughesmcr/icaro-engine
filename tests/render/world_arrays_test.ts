@@ -333,14 +333,22 @@ const { rMergeBatchDraws } = await import(
   "../../src/render/world_batch.ts"
 );
 
-/** A batch of n one-triangle instances, ids 0..n-1, in vertex order. */
-function triangleBatch(n, sortObjects) {
-  const batch = new THREE.BatchedMesh(n, n * 3, 0);
+/**
+ * A batch of n one-triangle instances, ids 0..n-1, in vertex order; indexed
+ * when it has room for `indexedVerts` vertices.
+ */
+function triangleBatch(n, sortObjects, indexedVerts = 0) {
+  const batch = new THREE.BatchedMesh(
+    n,
+    indexedVerts || n * 3,
+    indexedVerts > 0 ? n * 3 : 0,
+  );
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     "position",
     new THREE.BufferAttribute(new Float32Array(9), 3),
   );
+  if (indexedVerts > 0) geometry.setIndex([0, 1, 2]);
   for (let i = 0; i < n; i++) {
     const id = batch.addInstance(batch.addGeometry(geometry));
     batch.setMatrixAt(id, new THREE.Matrix4());
@@ -396,6 +404,23 @@ Deno.test("R_MergeBatchDraws joins neighbouring visible instances into one draw"
     assertEqual(drawsOf(batch, format), `0+24@0${x}`, format + " all");
     for (let i = 0; i < 8; i++) batch.setVisibleAt(i, false);
     assertEqual(drawsOf(batch, format), "", format + " none");
+  }
+});
+
+Deno.test("R_MergeBatchDraws gives an indexed batch's starts in bytes", () => {
+  // three.js takes a 32-bit index past 65535 vertices
+  for (const [verts, b] of [[24, 2], [65536, 4]]) {
+    for (const format of ["merged", "multiDraw"]) {
+      const x = format === "merged" ? "x1" : "";
+      const batch = triangleBatch(8, false, verts);
+      assertEqual(batch.geometry.index.array.BYTES_PER_ELEMENT, b);
+      for (const hidden of [3, 5]) batch.setVisibleAt(hidden, false);
+      assertEqual(
+        drawsOf(batch, format),
+        `0+9@0${x} ${12 * b}+3@4${x} ${18 * b}+6@6${x}`,
+        `${format} runs, ${b} bytes an index`,
+      );
+    }
   }
 });
 
