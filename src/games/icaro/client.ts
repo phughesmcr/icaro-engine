@@ -83,6 +83,7 @@ const icaroClient: GameClient = {
   hidesViewModel: () => false,
   hasWeapons,
   // the base has no weapons, and a game over it names none
+  weaponImpulseUsable: () => false,
   autoFireRules: () => null,
   // the base's QuakeC doesn't read it; a game over the base might
   downOnlyDives: () => comModDirs().length === 0,

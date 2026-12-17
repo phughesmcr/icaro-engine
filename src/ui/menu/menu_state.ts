@@ -317,6 +317,8 @@ export interface BigRows {
   title?: () => string;
   /** the plaque at the left, which the rows then keep clear of */
   plaque?: boolean;
+  /** false for a row that takes no cursor, tap or click (a gap); without it all do */
+  selectable?: (row: number) => boolean;
   /** where the arrow at the cursor row goes; without it, Quake's turning dot */
   cursorX?: number;
   /** what goes under the rows, and the height it needs */

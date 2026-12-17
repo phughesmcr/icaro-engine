@@ -12,7 +12,8 @@ import {
   msgWriteShort,
 } from "../net/msg_write.ts";
 import { qAtoi } from "../util/tokenize.ts";
-import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
+import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
+import { gameClientState } from "../host/game_client.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import {
@@ -358,9 +359,27 @@ function inJumpUp() {
   keyUp(inJump);
 }
 
-/** @see WinQuake/cl_input.c IN_Impulse */
+/**
+ * With several numbers, the first listed that the game says is a weapon the
+ * player has ammo for is sent; with none, the first number is, as one number
+ * is. The weapons are the game's (GameClient.weaponImpulseUsable).
+ * @see WinQuake/cl_input.c IN_Impulse
+ * @see Quakespasm-Spiked Quake/cl_input.c IN_Impulse
+ */
 function inImpulse() {
   inImpulseNum = qAtoi(cmdArgv(1));
+
+  const argc = cmdArgc();
+  const client = gameClientState.client;
+  if (argc <= 2 || client === null) return;
+
+  let best = 0;
+  // last to first, so the first listed wins
+  for (let i = argc - 1; i > 0; i--) {
+    const imp = qAtoi(cmdArgv(i));
+    if (client.weaponImpulseUsable(imp, cl.items, cl.stats)) best = imp;
+  }
+  if (best !== 0) inImpulseNum = best;
 }
 
 /**
