@@ -7,6 +7,7 @@
 import { assert, assertThrows } from "../../../tests/support/assert.ts";
 import { Client_BaseProducts } from "../../../tools/client-build/build.js";
 import {
+  BUNDLED_PACKAGES,
   CLIENT_BUNDLE,
   Client_Headers,
   Client_IndexAssets,
@@ -42,9 +43,11 @@ import {
   CLIENT_BASE_PAK,
   Client_CheckDist,
   Client_DenyReason,
+  CLIENT_DIRS,
   Client_DistPath,
   CLIENT_ENGINE_PAK,
   CLIENT_FILES,
+  CLIENT_PAK_DIRS,
   CLIENT_PAKS,
   Client_SelectFiles,
 } from "../../../tools/client-build/policy.js";
@@ -170,6 +173,25 @@ Deno.test("client build: a tracked bad file fails the build", () => {
 Deno.test("client build: missing root files are reported", () => {
   const { missing } = Client_SelectFiles(["src/host.js"]);
   assert(missing.length === CLIENT_FILES.length, `missing: ${missing}`);
+});
+
+Deno.test("client build: the cached task's files name every client file, so a change to one builds again", async () => {
+  const config = JSON.parse(
+    await Deno.readTextFile(new URL("deno.json", root)),
+  );
+  const files = config.tasks["client-build-cached"].files;
+  const inputs = [
+    ...CLIENT_FILES,
+    ...[...CLIENT_DIRS, ...CLIENT_PAK_DIRS].map((dir) => dir + "**"),
+    ...BUNDLED_PACKAGES.map((name) => `node_modules/${name}/**`),
+  ];
+  for (const input of inputs) {
+    const covered = files.some((entry) =>
+      entry === input ||
+      (entry.endsWith("/**") && input.startsWith(entry.slice(0, -2)))
+    );
+    assert(covered, `deno.json: client-build-cached's files lack ${input}`);
+  }
 });
 
 Deno.test("client build: sw.js precache list and index.html links are deployable", async () => {
