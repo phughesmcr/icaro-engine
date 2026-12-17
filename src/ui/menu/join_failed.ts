@@ -72,7 +72,7 @@ const STEP_TEXT: Record<JoinStep, readonly string[]> = {
   ],
   data: [
     "The game data doesn't fit the room.",
-    "Add the host's in the launcher:",
+    "Add the host's files in the launcher.",
   ],
 };
 
