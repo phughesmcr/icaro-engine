@@ -17,7 +17,11 @@ import { BSPVERSION_QUAKE64, MAX_MAP_LEAFS, SIZEOF_DLEAF } from "./bspfile.ts";
 import { imageFindExternal } from "../../fs/image.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { comSkipPath, comStripExtension } from "../../fs/path.ts";
-import { comFindFile, comGameDirName } from "../../fs/game_files.ts";
+import {
+  comFileExists,
+  comFindFile,
+  comGameDirName,
+} from "../../fs/game_files.ts";
 import { comEntFileCRCName } from "../../fs/pak_format.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import type { Texture } from "./types.ts";
@@ -81,8 +85,9 @@ function fromLowerGameDir(
   filename: string,
   pathId: number,
 ): boolean {
-  const map = comFindFile(ctx.mod.name);
-  if (map === null || pathId >= map.pathId) return false;
+  // not comFindFile, which would read the whole map again
+  const mapPathId = comFileExists(ctx.mod.name);
+  if (pathId >= mapPathId) return false;
   conDPrintf("ignored %s from a gamedir with lower priority\n", filename);
   return true;
 }

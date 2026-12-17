@@ -61,13 +61,18 @@ let nColinElim = 0;
 // polygon is only a step to it.
 
 /** @see WinQuake/gl_rsurf.c BuildSurfaceDisplayList */
-export function buildSurfaceDisplayList(model: Model, surf: number): GLPoly {
+export function buildSurfaceDisplayList(
+  model: Model,
+  surf: number,
+  into: GLPoly | null = null,
+): GLPoly {
   // the model, which C reads from currentmodel and r_pcurrentvertbase, is a
   // loaded brush model; loadFaces gives every face a texinfo with a texture
   const surfaces = model.surfaces!;
   const vertexes = model.vertexes!;
   const lnumverts = surfaces.numedges[surf];
-  const poly = new GLPoly(lnumverts);
+  const poly = into ?? new GLPoly(lnumverts);
+  poly.numverts = lnumverts;
   const verts = poly.verts;
 
   if (lnumverts > 0) {
@@ -281,14 +286,40 @@ export interface SurfaceSpan {
   count: number;
 }
 
-/** The polygons of a surface, made from its edges; null with no texture. */
-function surfacePolys(model: Model, surf: number): GLPoly | null {
+/**
+ * Frees the vertex arrays of rows the backend has loaded. It holds copies, and
+ * the arrays are the largest thing left to collect while the load still grows.
+ */
+export function surfaceRowsFree(rows: SurfaceRows): void {
+  for (
+    const array of [
+      rows.position,
+      rows.normal,
+      rows.uv,
+      rows.lmUv,
+      rows.lmStyles,
+    ]
+  ) {
+    (array.buffer as ArrayBuffer).transfer(0);
+  }
+}
+
+/** Whether surface `surf`'s vertex count is bounded by its edges: not a liquid. */
+function rowBounded(model: Model, surf: number): boolean {
   const surfaces = model.surfaces!;
-  if (model.texinfo!.texture[surfaces.texinfo[surf]] === null) return null;
-  const flags = surfaces.flags[surf];
-  if ((flags & SURF_DRAWSKY) !== 0) return glPolyForUnlitSurface(model, surf);
-  if ((flags & SURF_DRAWTURB) !== 0) return glSubdivideSurface(model, surf);
-  return buildSurfaceDisplayList(model, surf);
+  if (model.texinfo!.texture[surfaces.texinfo[surf]] === null) return false;
+  return (surfaces.flags[surf] & (SURF_DRAWSKY | SURF_DRAWTURB)) !==
+    SURF_DRAWTURB;
+}
+
+/** `array`'s buffer at `length` elements, the old one freed at once. */
+function rResize(
+  array: Float32Array | Uint8Array,
+  length: number,
+): ArrayBuffer {
+  return (array.buffer as ArrayBuffer).transfer(
+    length * array.BYTES_PER_ELEMENT,
+  );
 }
 
 /**
@@ -311,17 +342,36 @@ export function surfaceRowsBuild(
   const lmPage = new Int32Array(numSurfaces);
   const flags = new Uint8Array(numSurfaces);
   const plane = new Float32Array(numSurfaces * 4);
-  // only until the rows hold their vertices
-  const polys: (GLPoly | null)[] = [];
+  // Sized first for the walls and the sky, then grown for the liquids' warp
+  // polygons as they are cut. No surface's polygons are kept: all of a big map's
+  // at once take as much as its vertices do, at the load's peak.
+  let solidLeft = 0; // the most the walls and sky still to come can take
+  let maxEdges = 0;
+  for (const { model, first, count } of spans) {
+    const surfaces = model.surfaces!; // a brush model has all of these
+    for (let surf = first; surf < first + count; surf++) {
+      if (!rowBounded(model, surf)) continue;
+      const edges = surfaces.numedges[surf];
+      solidLeft += Math.max(edges - 2, 0) * 3;
+      if (edges > maxEdges) maxEdges = edges;
+    }
+  }
 
-  // the vertices: drawGLPoly's triangle list of each solid surface
+  let capacity = solidLeft;
+  let position = new Float32Array(capacity * 3);
+  let normal = new Float32Array(capacity * 3);
+  let uv = new Float32Array(capacity * 2);
+  let lmUv = new Float32Array(capacity * 2);
+  let lmStyles = new Uint8Array(capacity * 4);
+  const scratch = new GLPoly(maxEdges);
   let numVerts = 0;
   let k = 0;
   for (const { model, first, count } of spans) {
-    const surfaces = model.surfaces!; // a brush model has all of these
+    const surfaces = model.surfaces!;
     const planes = model.planes!;
     for (let surf = first; surf < first + count; surf++, k++) {
-      firstVertex[k] = numVerts;
+      const v = numVerts;
+      firstVertex[k] = v;
       lmPage[k] = surfaces.lightmaptexturenum[surf];
       const surfflags = surfaces.flags[surf];
       let f = 0;
@@ -341,30 +391,34 @@ export function surfaceRowsBuild(
       }
       plane[k * 4 + 3] = back ? -planes.dist[p] : planes.dist[p];
 
-      const poly = surfacePolys(model, surf);
-      polys.push(poly);
-      vertexCount[k] = rPolysVertexCount(poly);
-      numVerts += vertexCount[k];
-    }
-  }
-
-  const position = new Float32Array(numVerts * 3);
-  const normal = new Float32Array(numVerts * 3);
-  const uv = new Float32Array(numVerts * 2);
-  const lmUv = new Float32Array(numVerts * 2);
-  const lmStyles = new Uint8Array(numVerts * 4);
-  k = 0;
-  for (const { model, first, count } of spans) {
-    for (let surf = first; surf < first + count; surf++, k++) {
-      const poly = polys[k];
-      if (poly === null || vertexCount[k] === 0) continue;
-      const v = firstVertex[k];
-      rFillLightStyles(model.surfaces!, surf, lmStyles, v, vertexCount[k]);
-      if ((flags[k] & WORLD_SURF_SKY) !== 0) {
-        rFillSkyArrays(poly, position.subarray(v * 3));
-        continue;
+      if (model.texinfo!.texture[surfaces.texinfo[surf]] === null) continue;
+      const sky = (surfflags & SURF_DRAWSKY) !== 0;
+      const water = !sky && (surfflags & SURF_DRAWTURB) !== 0;
+      // drawGLPoly's may drop colinear corners, so its bound can be slack
+      if (rowBounded(model, surf)) {
+        solidLeft -= Math.max(surfaces.numedges[surf] - 2, 0) * 3;
       }
-      if ((flags[k] & WORLD_SURF_WATER) !== 0) {
+      const poly = sky ?
+        glPolyForUnlitSurface(model, surf) :
+        water ?
+        glSubdivideSurface(model, surf) :
+        buildSurfaceDisplayList(model, surf, scratch);
+      const n = rPolysVertexCount(poly);
+      if (poly === null || n === 0) continue;
+      if (numVerts + n + solidLeft > capacity) {
+        capacity = Math.max(numVerts + n + solidLeft, capacity * 1.25 | 0);
+        position = new Float32Array(rResize(position, capacity * 3));
+        normal = new Float32Array(rResize(normal, capacity * 3));
+        uv = new Float32Array(rResize(uv, capacity * 2));
+        lmUv = new Float32Array(rResize(lmUv, capacity * 2));
+        lmStyles = new Uint8Array(rResize(lmStyles, capacity * 4));
+      }
+      vertexCount[k] = n;
+      numVerts += n;
+      rFillLightStyles(surfaces, surf, lmStyles, v, n);
+      if (sky) {
+        rFillSkyArrays(poly, position.subarray(v * 3));
+      } else if (water) {
         rFillWarpArrays(
           model,
           surf,
@@ -373,18 +427,18 @@ export function surfaceRowsBuild(
           uv.subarray(v * 2),
           lmUv.subarray(v * 2),
         );
-        continue;
+      } else {
+        rFillPolyArrays(
+          poly,
+          plane[k * 4],
+          plane[k * 4 + 1],
+          plane[k * 4 + 2],
+          position.subarray(v * 3),
+          normal.subarray(v * 3),
+          uv.subarray(v * 2),
+          lmUv.subarray(v * 2),
+        );
       }
-      rFillPolyArrays(
-        poly,
-        plane[k * 4],
-        plane[k * 4 + 1],
-        plane[k * 4 + 2],
-        position.subarray(v * 3),
-        normal.subarray(v * 3),
-        uv.subarray(v * 2),
-        lmUv.subarray(v * 2),
-      );
     }
   }
 
@@ -393,11 +447,11 @@ export function surfaceRowsBuild(
   return {
     numVerts,
     numSurfaces,
-    position,
-    normal,
-    uv,
-    lmUv,
-    lmStyles,
+    position: position.subarray(0, numVerts * 3),
+    normal: normal.subarray(0, numVerts * 3),
+    uv: uv.subarray(0, numVerts * 2),
+    lmUv: lmUv.subarray(0, numVerts * 2),
+    lmStyles: lmStyles.subarray(0, numVerts * 4),
     firstVertex,
     vertexCount,
     lmPage,

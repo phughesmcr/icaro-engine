@@ -42,7 +42,8 @@ function loadMap(world: Model): [WorldDesc, BrushModelDesc[]] {
   const desc = worldDescBuild(world);
   brushModelsLoad({
     resources: {
-      loadBrushModel: (m: BrushModelDesc) => loaded.push(m),
+      // a backend's own copy: the front-end frees the arrays after the call
+      loadBrushModel: (m: BrushModelDesc) => loaded.push(structuredClone(m)),
     } as unknown as SceneResources,
     tables: { view: newViewRecord() } as unknown as SceneTables,
   });
@@ -102,4 +103,19 @@ Deno.test("the world drawn as an entity gets rows of its own", () => {
   const [desc] = loaded;
   assertEquals(Array.from(desc.vertexCount), [3, 6]);
   assertEquals(desc.position, own.position);
+});
+
+Deno.test("a loaded model's vertex arrays are freed once the backend has them", () => {
+  const given: BrushModelDesc[] = [];
+  brushModelsLoad({
+    resources: {
+      loadBrushModel: (m: BrushModelDesc) => given.push(m),
+    } as unknown as SceneResources,
+    tables: { view: newViewRecord() } as unknown as SceneTables,
+  });
+  worldDescBuild(model([surface(wall)]));
+  brushModelFirstRow(model([surface(box)]));
+  assertEquals(given[0].numVerts, 6);
+  assertEquals(given[0].position.length, 0);
+  assertEquals(given[0].lmStyles.length, 0);
 });
