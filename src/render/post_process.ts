@@ -28,14 +28,14 @@ const targets: ViewTarget[] = [];
 // The target of this frame's view while it isn't on the canvas yet
 let source: RenderTarget | null = null;
 
-// scaled: sampled with Nearest, so a view drawn below the canvas's size
-// (r_scale, ?scale=, vid_dynres) is stretched back with hard pixel edges
+// hard: sampled with Nearest, so a view drawn below the canvas's size is
+// stretched back with hard pixel edges (vid_state.ts vidViewHardPixels)
 function _createTarget(
   width: number,
   height: number,
-  scaled: boolean,
+  hard: boolean,
 ): RenderTarget {
-  const filter = scaled ? THREE.NearestFilter : THREE.LinearFilter;
+  const filter = hard ? THREE.NearestFilter : THREE.LinearFilter;
   return new RenderTarget(width, height, {
     type: THREE.HalfFloatType,
     format: THREE.RGBAFormat,
@@ -51,9 +51,9 @@ function _createTarget(
 function _viewTarget(
   width: number,
   height: number,
-  scaled: boolean,
+  hard: boolean,
 ): RenderTarget {
-  const filter = scaled ? THREE.NearestFilter : THREE.LinearFilter;
+  const filter = hard ? THREE.NearestFilter : THREE.LinearFilter;
   for (let i = 0; i < targets.length; i++) {
     const { target } = targets[i];
     if (
@@ -64,7 +64,7 @@ function _viewTarget(
       return target;
     }
   }
-  const target = _createTarget(width, height, scaled);
+  const target = _createTarget(width, height, hard);
   targets.push({ target, used: true });
   return target;
 }
@@ -86,21 +86,21 @@ export function rPostprocessWarmupTarget(): RenderTarget {
  * Called by the view pass before rClear. When wanted, binds a target of the
  * view's size in pixels (the canvas's rectangle for the view, times the
  * render scale), so the view (and rPolyBlend) draws into it with a full-target
- * viewport; rPostprocessEndView unbinds it. scaled: the target is smaller than
- * its rectangle on the canvas, so it is stretched back with Nearest.
+ * viewport; rPostprocessEndView unbinds it. hard: the target is stretched back
+ * to its rectangle on the canvas with Nearest, and not smoothly.
  */
 export function rPostprocessBeginView(
   r: RendererLike | null,
   wanted: boolean,
   width: number,
   height: number,
-  scaled = false,
+  hard = false,
 ): void {
   source = null;
   if (r === null || wanted === false || width <= 0 || height <= 0) {
     return;
   }
-  source = _viewTarget(width, height, scaled);
+  source = _viewTarget(width, height, hard);
   r.setRenderTarget(source);
 }
 

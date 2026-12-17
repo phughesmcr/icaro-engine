@@ -14,7 +14,6 @@ import { vidStopFrameLoop } from "./vsync.ts";
 import {
   type RendererLike,
   vid,
-  vid_dprcap,
   VID_GRADES,
   type VidDriver,
   vidSetPalette,
@@ -40,6 +39,7 @@ let canvas: HTMLCanvasElement | null = null;
 // and thermal cost. ?dpr=<number> sets it explicitly (clamped to 0.5..4) and
 // ?dpr=native removes the cap on any device. Taps are mapped in CSS pixels,
 // so they are unaffected. Desktop is not capped; DPR 2 displays are common.
+// vid_viewlimit limits the 3D view alone, below this (vid_state.ts vidViewScale).
 
 export const VID_TOUCH_DPR_CAP = 2;
 
@@ -63,20 +63,15 @@ export function vidParsePixelRatio(search: string): number | "native" | null {
   return urlCfgPixelRatio(new URLSearchParams(search));
 }
 
-let _appliedDprCap = 0;
-
-// Pure part of vidGetPixelRatio. override is vidParsePixelRatio's result;
-// cap is vid_dprcap's value (0 = none).
+// Pure part of vidGetPixelRatio. override is vidParsePixelRatio's result.
 export function vidComputePixelRatio(
   dpr: number,
   override: number | "native" | null,
   touchPrimary: boolean,
-  cap = 0,
 ): number {
   if (typeof override === "number") return override;
   if (!(dpr > 0)) dpr = 1;
   if (override === "native") return dpr;
-  if (cap > 0) return Math.min(dpr, Math.max(cap, 0.5));
   return touchPrimary === true ? Math.min(dpr, VID_TOUCH_DPR_CAP) : dpr;
 }
 
@@ -91,13 +86,11 @@ function vidWindowDiffers(): boolean {
   return window.innerWidth !== vid.width || window.innerHeight !== vid.height;
 }
 
-// Applies a changed vid_dprcap or window size: a 'resize' event reaches
-// vidResize, gl_draw's screen size and the touch controls, which re-read
-// vidGetPixelRatio and the window. Called once a frame; it only compares
-// numbers.
-export function vidCheckPixelRatio(): void {
-  if (vid_dprcap.value === _appliedDprCap && !vidWindowDiffers()) return;
-  _appliedDprCap = vid_dprcap.value;
+// Applies a changed window size: a 'resize' event reaches vidResize, gl_draw's
+// screen size and the touch controls, which re-read vidGetPixelRatio and the
+// window. Called once a frame; it only compares numbers.
+export function vidCheckSize(): void {
+  if (!vidWindowDiffers()) return;
   if (
     typeof window !== "undefined" &&
     typeof window.dispatchEvent === "function" && typeof Event === "function"
@@ -127,7 +120,6 @@ export function vidGetPixelRatio(): number {
     window.devicePixelRatio,
     _dprOverride,
     _dprTouchPrimary,
-    vid_dprcap.value,
   );
 }
 
@@ -146,26 +138,24 @@ export function vidResetPixelRatio(): void {
 // pixels, for weak GPUs such as smart-TV browsers. Clamped to 0.25..1;
 // missing or invalid values give 1 (full resolution).
 
-// The 3D view's pixels per canvas pixel: ?scale= (set once by vidInit) times
-// the dynamic resolution step (vidSetDynamicScale), divided by r_scale
-// (vidSetScaleDivisor). post_process.ts sizes the view's target by it. It is
-// vidState.vidRenderScale.
-let vidBaseScale = 1; // ?scale=
-let vidDynScale = 1; // vid_dynres step
-let vidScaleDiv = 1; // r_scale
+// ?scale=, set once by vidInit. Times the dynamic resolution step
+// (vidSetDynamicScale) and divided by r_scale (vidSetScaleDivisor) it is
+// vidState.vidRenderScale, which vidViewScale sizes the view's target by.
+let vidBaseScale = 1;
 
 /** Tests only: a stub renderer and ?scale=, without vidInit. */
 export function vidSetTestRenderer(r: RendererLike, basescale: number): void {
   vidState.renderer = r;
   vidBaseScale = basescale;
-  vidDynScale = 1;
-  vidScaleDiv = 1;
+  vidState.vidDynScale = 1;
+  vidState.vidScaleDiv = 1;
   vidState.vidRenderScale = basescale;
 }
 
 // Recomputes vidRenderScale. The canvas and the 2D drawing keep their size.
 function vidApplyRenderScale() {
-  vidState.vidRenderScale = vidBaseScale * vidDynScale / vidScaleDiv;
+  vidState.vidRenderScale = vidBaseScale * vidState.vidDynScale /
+    vidState.vidScaleDiv;
   if (vidState.renderer === null) return;
   if (
     vidState.renderer.xr != null && vidState.renderer.xr.isPresenting === true
@@ -180,7 +170,7 @@ function vidApplyRenderScale() {
  * dynamic_resolution.ts), a fraction of ?scale= and r_scale.
  */
 export function vidSetDynamicScale(scale: number): void {
-  vidDynScale = scale;
+  vidState.vidDynScale = scale;
   vidApplyRenderScale();
 }
 
@@ -193,8 +183,8 @@ export function vidSetDynamicScale(scale: number): void {
  * ?scale= and vid_dynres rather than replacing them.
  */
 export function vidSetScaleDivisor(divisor: number): void {
-  if (divisor === vidScaleDiv) return;
-  vidScaleDiv = divisor;
+  if (divisor === vidState.vidScaleDiv) return;
+  vidState.vidScaleDiv = divisor;
   vidApplyRenderScale();
 }
 
@@ -233,8 +223,6 @@ export async function vidInit(
   } = {},
 ): Promise<void> {
   sysPrintf("VID_Init");
-
-  _appliedDprCap = vid_dprcap.value;
 
   // default video dimensions
   vid.width = 640; // was 320 in software Quake
@@ -292,7 +280,8 @@ export async function vidInit(
   // vidParseRenderScale), into a smaller target (post_process.ts). The
   // canvas keeps vidGetPixelRatio, so menus and the HUD stay sharp.
   vidBaseScale = vidParseRenderScale(search);
-  vidState.vidRenderScale = vidBaseScale * vidDynScale / vidScaleDiv;
+  vidState.vidRenderScale = vidBaseScale * vidState.vidDynScale /
+    vidState.vidScaleDiv;
 
   vidState.renderer = await vidCreateRenderer(canvas, useWebGL);
 
@@ -588,7 +577,7 @@ export function checkGamma(
 
 export const videoDriver: VidDriver = {
   getPixelRatio: vidGetPixelRatio,
-  checkPixelRatio: vidCheckPixelRatio,
+  checkSize: vidCheckSize,
   setDynamicScale: vidSetDynamicScale,
   setScaleDivisor: vidSetScaleDivisor,
 };
