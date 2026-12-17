@@ -28,7 +28,11 @@ import { rReadFrameClock } from "./surface_anim.ts";
 import { type BrushSkyFace, rBrushModelMeshes } from "./brush_meshes.ts";
 import { BACKFACE_EPSILON } from "./shared/tables.ts";
 import { _skySurfaces, rSetStatic } from "./surface_state.ts";
-import { lightmapGpuUsed, lightmapTextures } from "./lightmap.ts";
+import {
+  lightmapGpuUsed,
+  lightmapTextures,
+  rNeedLightmapBlock,
+} from "./lightmap.ts";
 import {
   createQuakeLightmapMaterial,
   rSurfaceAlphaTest,
@@ -117,7 +121,10 @@ export function rDrawBrushModel(
         const group = groups[g];
         const geom = group.geometry;
         const lmTex = lightmapTextures[group.lmPage];
-        if (lmTex != null) lightmapGpuUsed[group.lmPage] = 1;
+        if (lmTex != null) {
+          lightmapGpuUsed[group.lmPage] = 1;
+          rNeedLightmapBlock(group.lmPage);
+        }
 
         const diffuse = rBrushGroupFrame(group.material, frame);
 

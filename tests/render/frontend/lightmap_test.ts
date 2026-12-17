@@ -294,3 +294,35 @@ Deno.test("the view has dynamic lightmaps only in the frame that wrote them", ()
     assertEquals(view.dynamicLightmaps, false);
   });
 });
+
+Deno.test("released style planes fill again with the same bytes, stains included", () => {
+  withCvars(() => {
+    const m = build([face([100, 100, 200, 200])], changesFor(1));
+    stainMaps.set(0, new Uint8Array(4 * 3).fill(128));
+    m.surfaces!.stained[0] = 1;
+    const source = lm.rStylePlaneSource;
+    assertEquals(source.wanted(), false, "r_stains 0 and no stain to write");
+
+    source.release();
+    assertEquals([source.resident(), lm.lightmapShared[0]], [false, null]);
+    const [plane] = source.fill();
+    assertEquals(plane, lm.lightmapShared[0]);
+    assertEquals(texel(m, 0, 0, 1), (127 + 200 * 128) >> 8);
+
+    // one page's block, filled with the planes still released
+    source.release();
+    const block = new Uint8Array(BLOCK_BYTES);
+    source.fillBlock(0, [block]);
+    assertEquals([block, source.resident()], [plane, false]);
+
+    // a stain that changes while they are released fills them itself
+    source.release();
+    stainMaps.get(0)!.fill(255);
+    m.surfaces!.stainChanged[0] = 1;
+    stainChangedSurfaces.push(0);
+    assertEquals(source.wanted(), true);
+    lm.rFillStains(m);
+    assertEquals(texel(m, 0, 0, 1), (127 + 200 * 255) >> 8);
+    stainMaps.clear();
+  });
+});
