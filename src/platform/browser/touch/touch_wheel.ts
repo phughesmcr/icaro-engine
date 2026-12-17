@@ -5,9 +5,14 @@
 import { HINT_WEAPONS, hintDid } from "./touch_hints.ts";
 import type { TouchControl } from "./touch_state.ts";
 import { touchArea, touchPort } from "../../ports/touch_port.ts";
-import { touch_size } from "./touch_cvars.ts";
+import { touch_size, touchLayoutScale, touchUpright } from "./touch_cvars.ts";
 import { haptic, touchEls } from "./touch_dom.ts";
-import { touchButtonById, weaponNextButton } from "./touch_controls.ts";
+import {
+  customButtons,
+  holdButtons,
+  touchButtonById,
+  weaponNextButton,
+} from "./touch_controls.ts";
 
 const WHEEL_HOLD_MS = 300; // a press shorter than this is a tap
 const WHEEL_SHOW_MS = 120; // a still finger sees the ring after this
@@ -52,6 +57,7 @@ let onRow = false; // this press began on a slot of the row
 let held = false; // this press has outlasted a tap
 let slid = false; // this press has moved far enough to pick
 let wheelScale = 1;
+let shownUpright = false; // the screen, as the slots went up
 const wheelCentre = { x: 0, y: 0 };
 const downAt = { x: 0, y: 0 };
 const wpnDrawn = { x: 0, y: 0, r: 0 }; // WPN▶'s circle, as the ring opened
@@ -67,8 +73,8 @@ const shownActive: (boolean | null)[] = new Array(8).fill(null);
 // Web-only: the C has no on-screen weapon picker. Where the wheel holds all the
 // game's weapons (GameClient.wheelCoversWeapons), a finger on WPN▶ gets a
 // ring of the ones the player has: sliding to a slot and lifting picks it. A
-// tap leaves them in a row above the crosshair instead, to tap one, clear of
-// FIRE and JUMP. Elsewhere a tap on WPN▶ sends impulse 10 (cycle) and holding
+// tap leaves them in a row instead (touchWheelRow), to tap one, clear of FIRE
+// and JUMP. Elsewhere a tap on WPN▶ sends impulse 10 (cycle) and holding
 // it opens the ring, so weapons the ring lacks are no harder to reach. A slot
 // sends impulse 1-8 (the C weapon impulses).
 
@@ -203,51 +209,85 @@ function touchWheelRing(): void {
   }
 }
 
+// The top of the button el, or top if that is higher or el isn't shown
+function higher(el: HTMLElement | undefined, top: number): number {
+  if (el === undefined || el.style.display === "none") return top;
+  return Math.min(top, el.getBoundingClientRect().top);
+}
+
+// The top of the highest button by the thumbs (the bar's are along the top)
+function buttonsTop(): number {
+  let top = window.innerHeight;
+  for (const b of holdButtons) top = higher(b.el, top);
+  for (const b of customButtons) top = higher(b.el, top);
+  top = higher(weaponNextButton.el, top);
+  return higher(touchButtonById("touch-weapon-prev")?.el, top);
+}
+
 /**
- * Lays the owned slots (a bit each in owns) out in a row from beside WPN▶
- * inwards: below the HUD, above the crosshair and ◀.
+ * Lays the owned slots (a bit each in owns) out in a row, below the HUD.
+ * Upright: on top of the buttons, by the thumb, where that is below the
+ * crosshair. Else from beside WPN▶ inwards, above the crosshair and ◀.
  */
 function touchWheelRow(owns: number): void {
   const vw = window.innerWidth;
+  const middle = window.innerHeight / 2; // the crosshair
   const { insetTop, insetRight, insetLeft, leftHanded } = touchArea;
   let n = 0;
   for (let i = 0; i < 8; i++) if ((owns & (1 << i)) !== 0) n++;
   row.owned = owns;
   if (n === 0) return;
 
-  const size = WHEEL_ROW_SLOT *
-    Math.min(Math.max(touch_size.value || 1, 0.5), 2);
+  const size = WHEEL_ROW_SLOT * touchLayoutScale();
   const gaps = (n - 1) * WHEEL_ROW_GAP;
-  const wpn = weaponNextButton.el.getBoundingClientRect();
-  // Inward of WPN▶; the whole width where a custom place leaves no room there
-  let room = leftHanded ?
-    vw - insetRight - wpn.left - wpn.width - WHEEL_ROW_GAP :
-    wpn.left - WHEEL_ROW_GAP - insetLeft;
-  if (room < n * WHEEL_ROW_MIN + gaps) room = vw - insetLeft - insetRight;
-  row.width = Math.min(size, (room - gaps) / n);
-  const total = n * row.width + gaps;
+  const across = vw - insetLeft - insetRight;
 
-  let left = leftHanded ?
-    wpn.left + wpn.width + WHEEL_ROW_GAP :
-    wpn.left - WHEEL_ROW_GAP - total;
-  left = Math.max(insetLeft, Math.min(left, vw - insetRight - total));
-
-  // Clear of the crosshair, and of ◀ where that leaves room
-  let bottom = window.innerHeight / 2 - WHEEL_ROW_CLEAR;
-  const prev = touchButtonById("touch-weapon-prev")?.el;
-  if (prev !== undefined && prev.style.display !== "none") {
-    const r = prev.getBoundingClientRect();
-    const above = r.top - WHEEL_ROW_GAP;
-    if (
-      r.left < left + total && r.left + r.width > left &&
-      above - WHEEL_ROW_MIN >= insetTop
-    ) {
-      bottom = Math.min(bottom, above);
-    }
+  let thumbBottom = 0;
+  let thumbHeight = 0;
+  if (touchUpright()) {
+    thumbBottom = buttonsTop() - WHEEL_ROW_GAP;
+    thumbHeight = Math.min(size, thumbBottom - middle - WHEEL_ROW_CLEAR);
   }
-  const hud = Math.max(insetTop, touchPort.hudBottom());
-  row.height = Math.max(WHEEL_ROW_MIN, Math.min(size, bottom - hud));
-  row.top = bottom - row.height;
+
+  let left: number;
+  if (thumbHeight >= WHEEL_ROW_MIN) {
+    row.width = Math.min(size, (across - 2 * WHEEL_ROW_GAP - gaps) / n);
+    left = leftHanded ?
+      insetLeft + WHEEL_ROW_GAP :
+      vw - insetRight - WHEEL_ROW_GAP - n * row.width - gaps;
+    row.height = thumbHeight;
+    row.top = thumbBottom - thumbHeight;
+  } else {
+    const wpn = weaponNextButton.el.getBoundingClientRect();
+    // Inward of WPN▶; the whole width where a custom place leaves no room there
+    let room = leftHanded ?
+      vw - insetRight - wpn.left - wpn.width - WHEEL_ROW_GAP :
+      wpn.left - WHEEL_ROW_GAP - insetLeft;
+    if (room < n * WHEEL_ROW_MIN + gaps) room = across;
+    row.width = Math.min(size, (room - gaps) / n);
+    const total = n * row.width + gaps;
+    left = leftHanded ?
+      wpn.left + wpn.width + WHEEL_ROW_GAP :
+      wpn.left - WHEEL_ROW_GAP - total;
+    left = Math.max(insetLeft, Math.min(left, vw - insetRight - total));
+
+    // Clear of the crosshair, and of ◀ where that leaves room
+    let bottom = middle - WHEEL_ROW_CLEAR;
+    const prev = touchButtonById("touch-weapon-prev")?.el;
+    if (prev !== undefined && prev.style.display !== "none") {
+      const r = prev.getBoundingClientRect();
+      const above = r.top - WHEEL_ROW_GAP;
+      if (
+        r.left < left + total && r.left + r.width > left &&
+        above - WHEEL_ROW_MIN >= insetTop
+      ) {
+        bottom = Math.min(bottom, above);
+      }
+    }
+    const hud = Math.max(insetTop, touchPort.hudBottom());
+    row.height = Math.max(WHEEL_ROW_MIN, Math.min(size, bottom - hud));
+    row.top = bottom - row.height;
+  }
 
   const font = Math.floor(Math.min(row.height, row.width, size) * 0.34);
   for (let i = 0; i < 8; i++) {
@@ -270,6 +310,7 @@ function touchWheelShow(as: "ring" | "row"): void {
   clearTimeout(showTimer);
   showTimer = 0;
   view = as;
+  shownUpright = touchUpright();
   for (let i = 0; i < 8; i++) {
     const style = wheelSlotEls[i].style;
     style.lineHeight = "1.15";
@@ -350,8 +391,11 @@ export function touchWheelLeave(): void {
 export function touchWheelFrame(): void {
   if (view === "none") return;
   const cl = touchPort.cl;
-  // dead (STAT_HEALTH), or the level is over
-  if (cl !== null && (cl.stats[0] <= 0 || cl.intermission !== 0)) {
+  // dead (STAT_HEALTH), the level is over, or a turned screen moved WPN▶
+  if (
+    touchUpright() !== shownUpright ||
+    (cl !== null && (cl.stats[0] <= 0 || cl.intermission !== 0))
+  ) {
     touchWheelClose();
     return;
   }

@@ -119,8 +119,10 @@ them only while the player has a weapon.
 
 In Quake's own game (`id1`, LibreQuake too) a finger on `WPN▶` gets the weapon wheel:
 slide to a weapon and lift to pick it. The ring appears once the finger has slid or rested
-a moment. A tap lays the weapons out instead in a row beside `WPN▶`, below the HUD and
-above the crosshair, for three seconds: tap one to pick it. FIRE and JUMP always win over
+a moment. A tap lays the weapons out instead in a row below the HUD for three seconds: tap one to pick
+it. In landscape the row runs from beside `WPN▶`, above the crosshair; upright it sits on
+top of the action buttons, by the thumb, or above the crosshair where there is no room
+below it (320x568, many custom buttons). Turning the screen closes it. FIRE and JUMP always win over
 a slot, so a custom layout that puts one under the row still shoots. A touch anywhere else
 closes the row and does what it would have done; a second tap on `WPN▶` closes it. In the
 mission packs and mods the wheel may lack weapons (`GameClient.wheelCoversWeapons`), so
