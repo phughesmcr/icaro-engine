@@ -11,15 +11,15 @@ starts at once. The base is a floor, not a game: no weapons and no monsters.
 It comes as two paks, both built from sources in this repository:
 
 - the **base pak** (`icaro/id1/pak0.pak`) is what a first visit plays. It may be at most
-  2 MiB, and was 1,357 KB on 16 December 2026;
+  2 MiB, and was 1,541 KB on 16 December 2026;
 - the **engine pak** (`icaro/engine.pak`) has what Icaro's own menus need and Quake's data lacks,
   today one picture, and is there under every game.
 
 ## In the code
 
 - `content/base/`: the sources: letters drawn as text (`fonts/`), sounds and rooms
-  described in JSON (`sound/`, `maps/`), the server's QuakeC (`qc/`) and the HUD's
-  (`csqc/`).
+  described in JSON (`sound/`, `maps/`), the rain (`particles/`), the server's QuakeC
+  (`qc/`) and the HUD's (`csqc/`).
 - `content/base/gen/`: the generators that turn them into Quake's formats.
   `tools/formats/` writes the files.
 - `src/games/icaro/`: the game module that the pak's `icaro-module.txt` names.
@@ -59,6 +59,7 @@ the new hashes in `content/base/tests/launcher_art_test.js`, which its failure p
 | Console, menus, sounds and QuakeC | done | standard Quake's pictures, not the mission packs' |
 | A HUD drawn by client QuakeC, along the top of the screen | done | health, the clock and coins of a map that has them, the list of players, and the results; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
 | The start map: a course for one player or several, with two doors, a button, pads, a lift, a train and coins | done | `start`, made in TrenchBroom, and an example to copy ([trenchbroom](trenchbroom.md#a-course-with-checkpoints-and-a-finish)) |
+| Day and night, with rain and thunder now and then, over the start map's yard | done | a day is 5 minutes. For other maps too: `env_day` and `env_weather` ([trenchbroom](trenchbroom.md#day-night-and-weather)) |
 | A second room, `next` | done | a flat box for the tests. Nothing in the game leads to it, and its exit leads to `start` |
 | Doors, buttons, lifts, trains, triggers, teleporters, switchable and animated lights, and their sounds, for maps made for the base | done | Quake's names and keys, and how they differ: [README](../../content/base/qc/README.md#the-map-entities). Not tried with two players in a browser (unchecked) |
 | Checkpoints, a clock, a finish with results, pickups, and pads that players stand on together, for maps made for the base | done | Icaro's own entities ([trenchbroom](trenchbroom.md#a-course-with-checkpoints-and-a-finish)) |
@@ -82,6 +83,8 @@ the new hashes in `content/base/tests/launcher_art_test.js`, which its failure p
   `trigger_changelevel` changes the level at once, with no results: those are for a
   `trigger_finish`.
 - No laps, best times or teams.
+- The suns of `env_day` fade into each other and don't move, so shadows don't either, and
+  the sky keeps its stars by day. There is no snow.
 
 ## Decisions
 

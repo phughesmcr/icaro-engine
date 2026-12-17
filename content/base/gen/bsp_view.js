@@ -17,6 +17,13 @@ const LUMP_MODELS = 14;
 
 const FAR = 8192;
 
+/**
+ * How bright each light style is drawn, the others being dark: the lamps, and
+ * the sun at its height (content/base/qc/sky.qc, STYLE_NOON)
+ */
+const STYLES = new Map([[0, 1], [20, 2]]);
+const NO_STYLE = 255;
+
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** bytes: a .bsp. Returns what Bsp_View reads of it. */
@@ -88,7 +95,16 @@ export function Bsp_Parse(bytes) {
         const min = Math.floor(Math.min(...at) / 16);
         return { min, samples: Math.ceil(Math.max(...at) / 16) - min + 1 };
       });
-      face.light = { size, data: bytes.subarray(lighting + offset) };
+      const samples = size[0].samples * size[1].samples;
+      const data = new Float64Array(samples);
+      for (let i = 0; i < 4 && bytes[p + 12 + i] !== NO_STYLE; i++) {
+        const bright = STYLES.get(bytes[p + 12 + i]) ?? 0;
+        const start = lighting + offset + i * samples;
+        for (let j = 0; j < samples; j++) {
+          data[j] = Math.min(255, data[j] + bytes[start + j] * bright);
+        }
+      }
+      face.light = { size, data };
     }
     return face;
   });
