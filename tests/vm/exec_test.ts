@@ -4,7 +4,7 @@
 import { assert } from "../support/assert.ts";
 import { prExecuteProgram, prRunError } from "../../src/vm/exec.ts";
 import { serverState } from "../support/server_state.ts";
-import { prSetStatements, prSetStringsData } from "../../src/vm/progs.ts";
+import { prSetStringsData } from "../../src/vm/progs.ts";
 import { prGlobalStruct, qcvm } from "../../src/vm/progs_state.ts";
 import {
   ev_function,
@@ -50,7 +50,7 @@ import { ss_active, ss_loading } from "../../src/sim/edict_constants.ts";
 import * as common from "../../src/console/print.ts";
 import { prLoadProgs } from "../../src/vm/edict.ts";
 import { prProfile } from "../../src/vm/progs.ts";
-import { ProgsWriter } from "../support/synthetic_progs.ts";
+import { ProgsWriter, statementCode } from "../support/synthetic_progs.ts";
 import {
   pfMemalloc,
   pfMemcpy,
@@ -105,11 +105,11 @@ function expectHostError(action, expectedMessage) {
 
 Deno.test("QuakeC runtime failures use Host_Error", () => {
   const oldGlobalStruct = qcvm.prGlobalStruct;
-  const oldStatements = qcvm.prStatements;
+  const oldCode = qcvm.prCode;
   const oldXStatement = qcvm.prXstatement;
 
   try {
-    prSetStatements([{ op: 0, a: 0, b: 0, c: 0 }]);
+    qcvm.prCode = statementCode([{ op: 0, a: 0, b: 0, c: 0 }]);
     qcvm.prXstatement = 0;
     expectHostError(
       () => prRunError("bad opcode 99"),
@@ -123,7 +123,7 @@ Deno.test("QuakeC runtime failures use Host_Error", () => {
     );
   } finally {
     qcvm.prGlobalStruct = oldGlobalStruct;
-    prSetStatements(oldStatements);
+    qcvm.prCode = oldCode;
     qcvm.prXstatement = oldXStatement;
   }
 });
@@ -208,41 +208,13 @@ Deno.test("the interpreter's case labels match the OP_ constants in pr_comp.ts",
   }
 });
 
-Deno.test("PR_SetStatements keeps pr_code in step with pr_statements", () => {
-  const old = qcvm.prStatements;
-  try {
-    prSetStatements([{ op: 5, a: -3, b: 7, c: 9 }, {
-      op: OP_DONE,
-      a: 1,
-      b: 2,
-      c: 3,
-    }]);
-    const want = [5, -3, 7, 9, OP_DONE, 1, 2, 3];
-    if (
-      qcvm.prCode.length !== want.length ||
-      want.some((v, i) => qcvm.prCode[i] !== v)
-    ) {
-      throw new Error(
-        "pr_code does not mirror the statements: " + Array.from(qcvm.prCode),
-      );
-    }
-
-    prSetStatements([]);
-    if (qcvm.prCode.length !== 0) {
-      throw new Error("pr_code should be empty when the statements are");
-    }
-  } finally {
-    prSetStatements(old);
-  }
-});
-
 // OP_EQ_S and OP_NE_S compare the table bytes. strcmp over prGetString
 // gives the reference result for every pair, including offsets outside the table.
 Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
   const saved = {
     prFunctions: qcvm.prFunctions,
     prStringsData: qcvm.prStringsData,
-    prStatements: qcvm.prStatements,
+    prCode: qcvm.prCode,
     prGlobalsFloat: qcvm.prGlobalsFloat,
     prGlobalsInt: qcvm.prGlobalsInt,
     prTrace: qcvm.prTrace,
@@ -285,7 +257,7 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
     qcvm.prGlobalsFloat = gf;
     qcvm.prGlobalsInt = gi;
     qcvm.prTrace = false;
-    prSetStatements([
+    qcvm.prCode = statementCode([
       { op: OP_EQ_S, a: 30, b: 31, c: 32 },
       { op: OP_NE_S, a: 30, b: 31, c: 33 },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
@@ -327,7 +299,7 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
   } finally {
     qcvm.prFunctions = saved.prFunctions;
     prSetStringsData(saved.prStringsData);
-    prSetStatements(saved.prStatements);
+    qcvm.prCode = saved.prCode;
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
     qcvm.prTrace = saved.prTrace;
@@ -339,7 +311,7 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
 Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   const oldFunctions = qcvm.prFunctions;
   const oldStringsData = qcvm.prStringsData;
-  const oldStatements = qcvm.prStatements;
+  const oldCode = qcvm.prCode;
   const oldGlobalsFloat = qcvm.prGlobalsFloat;
   const oldGlobalsInt = qcvm.prGlobalsInt;
   const oldTrace = qcvm.prTrace;
@@ -373,7 +345,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   try {
     qcvm.prFunctions = [null, testFunction];
     prSetStringsData(new Uint8Array([0]));
-    prSetStatements([
+    qcvm.prCode = statementCode([
       { op: OP_ADDRESS, a: entityGlobal, b: fieldGlobal, c: addressGlobal },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
     ]);
@@ -425,7 +397,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   } finally {
     qcvm.prFunctions = oldFunctions;
     prSetStringsData(oldStringsData);
-    prSetStatements(oldStatements);
+    qcvm.prCode = oldCode;
     qcvm.prGlobalsFloat = oldGlobalsFloat;
     qcvm.prGlobalsInt = oldGlobalsInt;
     qcvm.prTrace = oldTrace;
@@ -444,7 +416,7 @@ function withProgs(p, body, options = {}) {
   const saved = {
     crc: prProfile.headerCrc,
     functions: qcvm.prFunctions,
-    statements: qcvm.prStatements,
+    code: qcvm.prCode,
     xstatement: qcvm.prXstatement,
     sv: serverState.sv,
   };
@@ -462,7 +434,7 @@ function withProgs(p, body, options = {}) {
     common.conSetPrintFunctions(null, null);
     prProfile.headerCrc = saved.crc;
     qcvm.prFunctions = saved.functions;
-    prSetStatements(saved.statements);
+    qcvm.prCode = saved.code;
     qcvm.prXstatement = saved.xstatement;
     serverState.sv = saved.sv;
   }
@@ -657,7 +629,8 @@ Deno.test("a version 7 progs the VM can't run is refused when it loads", () => {
   );
 
   // an opcode the VM has no meaning for, past the one it runs or refused
-  for (const op of [OP_POP, 282, 5000]) {
+  // a 32-bit opcode is unsigned
+  for (const op of [OP_POP, 282, 5000, 0x80000000]) {
     const p = new ProgsWriter();
     p.function("f", {}, () => [[op], [OP_DONE]]);
     refuse(

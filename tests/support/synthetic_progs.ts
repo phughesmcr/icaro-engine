@@ -229,3 +229,12 @@ export class ProgsWriter {
 export function parm(i) {
   return OFS_PARM0 + i * 3;
 }
+
+/** qcvm.prCode for a test's statements, after those of `before` */
+export function statementCode(statements, before = []) {
+  const added = statements.flatMap(({ op, a, b, c }) => [op, a, b, c]);
+  const code = new Int32Array(before.length + added.length);
+  code.set(before);
+  code.set(added, before.length);
+  return code;
+}

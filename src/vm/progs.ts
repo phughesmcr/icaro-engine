@@ -12,7 +12,6 @@ import { Link } from "../sim/link.ts";
 import { sysError } from "../platform/sys.ts";
 import { EntityState } from "../sim/entity_types.ts";
 import { OFS_RETURN } from "./opcodes.ts";
-import type { DStatement } from "./opcodes.ts";
 import type { ProgsProfile } from "../game-api/game_module.ts";
 import { EntVars } from "./progdefs.ts";
 import { comHostError } from "../net/sizebuf.ts";
@@ -233,25 +232,6 @@ export const typeSize = [1, 1, 1, 3, 1, 1, 1, 1];
 export function prSetStringsData(d: Uint8Array): void {
   qcvm.prStringsData = d;
   qcvm.prStringsSize = d.length;
-}
-
-/**
- * Sets prStatements and builds prCode, the flat copy of it the interpreter
- * reads, so the two always match.
- */
-export function prSetStatements(s: DStatement[]): void {
-  qcvm.prStatements = s;
-
-  const code = new Int32Array(s.length * 4);
-  for (let i = 0; i < s.length; i++) {
-    const st = s[i];
-    code[i * 4] = st.op;
-    code[i * 4 + 1] = st.a;
-    code[i * 4 + 2] = st.b;
-    code[i * 4 + 3] = st.c;
-  }
-
-  qcvm.prCode = code;
 }
 
 // The VM raises hostError through progsDeps. Kept in progs.ts so prEdictNum

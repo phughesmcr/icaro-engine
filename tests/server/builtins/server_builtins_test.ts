@@ -673,7 +673,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
   const saved = {
     crc: progs.prProfile.headerCrc,
     functions: qcvm.prFunctions,
-    statements: qcvm.prStatements,
+    code: qcvm.prCode,
     sv: serverState.sv,
     svs: serverState.svs,
     svFields: Object.assign({}, sv),
@@ -742,7 +742,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     comArgsState.comModified = wasModified;
     progs.prProfile.headerCrc = saved.crc;
     qcvm.prFunctions = saved.functions;
-    progs.prSetStatements(saved.statements);
+    qcvm.prCode = saved.code;
     Object.assign(sv, saved.svFields);
     serverState.sv = saved.sv;
     serverState.svs = saved.svs;

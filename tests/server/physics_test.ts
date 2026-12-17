@@ -2,11 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
-import {
-  Edict,
-  prSetStatements,
-  prSetStringsData,
-} from "../../src/vm/progs.ts";
+import { Edict, prSetStringsData } from "../../src/vm/progs.ts";
 import {
   svAddGravity,
   svCheckWater,
@@ -96,6 +92,7 @@ import {
   sv_gameplayfix_tosssplash,
 } from "../../src/sim/server_cvars.ts";
 import { makeHull } from "../support/hull.ts";
+import { statementCode } from "../support/synthetic_progs.ts";
 
 await import("../support/server_calls.ts");
 
@@ -189,7 +186,7 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
     prFunctions: qcvm.prFunctions,
     prGlobalsFloat: qcvm.prGlobalsFloat,
     prGlobalsInt: qcvm.prGlobalsInt,
-    prStatements: qcvm.prStatements,
+    prCode: qcvm.prCode,
     progs_sv: serverState.sv,
     progs_svs: serverState.svs,
     cvar: [sv_freezenonclients.string, sv_freezenonclients.value],
@@ -235,7 +232,7 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
       parmSize: [],
     });
     qcvm.prFunctions = [null, fn(0), fn(-1)];
-    prSetStatements([
+    qcvm.prCode = statementCode([
       { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
@@ -275,7 +272,7 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
     qcvm.prFunctions = saved.prFunctions;
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
-    prSetStatements(saved.prStatements);
+    qcvm.prCode = saved.prCode;
     serverState.sv = saved.progs_sv;
     serverState.svs = saved.progs_svs;
     restore();
@@ -470,7 +467,7 @@ function thinkTimes(step, seconds) {
     prFunctions: qcvm.prFunctions,
     prGlobalsFloat: qcvm.prGlobalsFloat,
     prGlobalsInt: qcvm.prGlobalsInt,
-    prStatements: qcvm.prStatements,
+    prCode: qcvm.prCode,
     progs_sv: serverState.sv,
     progs_svs: serverState.svs,
   };
@@ -512,7 +509,7 @@ function thinkTimes(step, seconds) {
       parmSize: [],
     });
     qcvm.prFunctions = [null, fn(0), fn(-1), fn(1)];
-    prSetStatements([
+    qcvm.prCode = statementCode([
       { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
@@ -530,7 +527,7 @@ function thinkTimes(step, seconds) {
     qcvm.prFunctions = saved.prFunctions;
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
-    prSetStatements(saved.prStatements);
+    qcvm.prCode = saved.prCode;
     serverState.sv = saved.progs_sv;
     serverState.svs = saved.progs_svs;
     restore();
@@ -573,7 +570,7 @@ function withServer(fn) {
     prFunctions: qcvm.prFunctions,
     prGlobalsFloat: qcvm.prGlobalsFloat,
     prGlobalsInt: qcvm.prGlobalsInt,
-    prStatements: qcvm.prStatements,
+    prCode: qcvm.prCode,
   };
   const rd = sv.reliableDatagram;
   const savedRd = { data: rd.data, maxsize: rd.maxsize, cursize: rd.cursize };
@@ -629,7 +626,7 @@ function withServer(fn) {
       parmSize: [],
     });
     qcvm.prFunctions = [null, func(0), func(2), func(-1), func(-2)];
-    prSetStatements([
+    qcvm.prCode = statementCode([
       { op: OP_CALL0, a: G_PRETHINK, b: 0, c: 0 },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
       { op: OP_CALL0, a: G_POSTTHINK, b: 0, c: 0 },
@@ -656,7 +653,7 @@ function withServer(fn) {
     fn({ client, player, frame, flush });
   } finally {
     Object.assign(qcvm, saved);
-    prSetStatements(saved.prStatements);
+    qcvm.prCode = saved.prCode;
     rd.data = savedRd.data;
     rd.maxsize = savedRd.maxsize;
     rd.cursize = savedRd.cursize;
