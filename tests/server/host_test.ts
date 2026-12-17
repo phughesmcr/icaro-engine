@@ -14,7 +14,7 @@ Deno.test("Host_ShutdownServer disconnects the host's own client, with the serve
     sv.active = true;
     svs.maxclients = 0;
     svs.clients = [];
-    svShutdownServer(false, true, () => activeAtCall.push(sv.active));
+    svShutdownServer(false, () => activeAtCall.push(sv.active));
     assertEqual(activeAtCall.join(), "false", "one call, after sv.active");
   } finally {
     console.log = log;

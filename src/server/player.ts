@@ -1068,9 +1068,6 @@ const MAX_RELIABLE_PER_CLIENT = 10;
 // Moves: the transports' MAX_UNRELIABLE_RUN_SERVER (channel.ts)
 const MAX_UNRELIABLE_PER_CLIENT = 32;
 
-let _msgLoopCount = 0;
-const MAX_MSG_LOOP_WARN = 100;
-
 /**
  * Not in C: ICARO_EXT_PACKET, the client program's sendpacket. The server
  * progs' SV_ParseConnectionlessPacket(sender, body) gets it with self the
@@ -1155,22 +1152,10 @@ export function svReadClientMessage(client: Client): boolean {
   let ret;
   let reliableProcessed = 0;
   let unreliableProcessed = 0;
-  _msgLoopCount = 0;
 
   // C's `goto nextmsg` reads on until NET_GetMessage returns 0, whatever the
   // last message's type
   for (;;) {
-    _msgLoopCount++;
-    if (_msgLoopCount > MAX_MSG_LOOP_WARN) {
-      // Force abort
-      return svReadFailed(
-        client,
-        "too many messages at once",
-        "RUNAWAY loop count " + _msgLoopCount + " (msgProcessed=" +
-          (reliableProcessed + unreliableProcessed) + ", ret=" + ret + ")",
-      );
-    }
-
     // Hard limit to prevent infinite loops and spam attacks
     if (
       reliableProcessed >= MAX_RELIABLE_PER_CLIENT ||
@@ -1197,8 +1182,13 @@ export function svReadClientMessage(client: Client): boolean {
     // Mark message time so PF_MSEC reflects how old this client's move is.
     client.localtime = sv.time;
 
-    // Reset deltaSequence — no delta unless client requests it
-    client.deltaSequence = -1;
+    // Reset deltaSequence — no delta unless client requests it. Deviation:
+    // QW's SV_ExecuteClientMessage does this once per packet, which holds a
+    // move and the reliable data. Icaro sends them as separate messages
+    // (clSendCmd), and clc_delta goes only in the unreliable one (clSendMove),
+    // so a reliable message (chat, a name, a command) mustn't clear what the
+    // move just asked for.
+    if (ret === 2) client.deltaSequence = -1;
 
     let nextmsg = false;
     while (true) {
@@ -1227,11 +1217,18 @@ export function svReadClientMessage(client: Client): boolean {
         case clc_nop:
           break;
 
-        case clc_delta:
-          client.deltaSequence = msgReadByte();
-          svAntilagNoteAck(client, client.deltaSequence);
-          svCsqcAck(client, client.deltaSequence);
+        case clc_delta: {
+          const sequence = msgReadByte();
+          // Not in C: a move of the last level can arrive after the begin, and
+          // its snapshots are not a base for this one (the client refuses a
+          // delta from them)
+          const age = ((client.outgoingSequence & 255) - sequence) & 255;
+          if (client.outgoingSequence - age < client.levelSequence) break;
+          client.deltaSequence = sequence;
+          svAntilagNoteAck(client, sequence);
+          svCsqcAck(client, sequence);
           break;
+        }
 
         case clc_icaro_ext: {
           // Not in C: an Icaro extension (protocol.ts). Revision 1 defines

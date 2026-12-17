@@ -65,10 +65,6 @@ function _netConnect(
 ): NetSocket | null | Promise<NetSocket | null> {
   setNetTime();
 
-  if (host && host.length === 0) {
-    host = null;
-  }
-
   if (host) {
     if (host.toLowerCase() === "local") {
       // only use loopback driver

@@ -59,15 +59,6 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 - The tests play one recorded demo to its end, a protocol 999 one from
   Quakespasm-Spiked, and read the messages of two of LibreQuake's (15 and 999). No
   recorded 666 demo has been tried, nor one that scales entities. (unchecked)
-- A reliable message (chat, a name, a forwarded command) that the server reads after a
-  move in the same frame clears the snapshot the client asked to be sent changes from
-  (`deltaSequence`, `src/server/player.ts`), so the next one is sent whole.
-  QuakeWorld puts both in one packet, so it clears it once.
-- `netSendToAll` waits up to 5 seconds in a loop, at a level change and when the server
-  stops. In a browser nothing can drain while it loops, so one player whose connection is
-  backed up should freeze the host for all of it. (unchecked in a browser)
-- A server queues up to 1,024 messages from a client, each up to 64,000 bytes,
-  with no limit on their total size.
 - `playdemo` can't open a loose `.dem` that has yet to be fetched: it says
   "couldn't open". Demos in paks play. (unchecked)
 - `connect.ts` has been compared with only part of FTEQW's connecting code.

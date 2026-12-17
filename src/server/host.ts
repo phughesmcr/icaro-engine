@@ -2,7 +2,6 @@
 // Server. The server's halves of the host's startup and shutdown, which
 // host/ reaches through host/server_port.ts.
 
-import { sysFloatTime } from "../platform/sys.ts";
 import { szClear } from "../net/sizebuf.ts";
 import { conPrintf } from "../console/print.ts";
 import { cvarSetServerBroadcast } from "../console/cvar.ts";
@@ -11,7 +10,6 @@ import { svc_disconnect } from "../net/protocol/protocol_defs.ts";
 import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import {
   netCanSendMessage,
-  netGetMessage,
   netSendMessage,
   netSendToAll,
 } from "../net/driver.ts";
@@ -60,13 +58,11 @@ const _shutdownMsg = {
 };
 
 /**
- * Ends the active server, telling its clients. With noWait each send is tried
- * once (host/abort.ts says when).
+ * Ends the active server, telling its clients.
  * @see WinQuake/host.c Host_ShutdownServer
  */
 export function svShutdownServer(
   crash: boolean,
-  noWait: boolean,
   disconnectLocal: () => void,
 ): void {
   sv.active = false;
@@ -77,33 +73,29 @@ export function svShutdownServer(
   disconnectLocal();
 
   // flush any pending messages - like the score!!!
-  const start = sysFloatTime();
+  // Deviation: the C waits up to 3 s for a client that can't send yet,
+  // reading its messages meanwhile. Nothing drains while this runs, so each
+  // gets its message once: a driver that is backed up queues it (see
+  // netSendToAll), and only a local pair that still holds an unread reliable
+  // message is skipped, as its queue has room for one more message only.
   const clients = svs.clients;
-  let count;
-  do {
-    count = 0;
-    for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
-      const client = clients[i];
-      if (client.active && client.message.cursize > 0) {
-        if (netCanSendMessage(client.netconnection)) {
-          netSendMessage(client.netconnection, client.message);
-          szClear(client.message);
-        } else {
-          netGetMessage(client.netconnection);
-          count++;
-        }
+  for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
+    const client = clients[i];
+    if (client.active && client.message.cursize > 0) {
+      if (
+        client.netconnection!.driver !== 0 ||
+        netCanSendMessage(client.netconnection)
+      ) {
+        netSendMessage(client.netconnection, client.message);
+        szClear(client.message);
       }
     }
-
-    if ((sysFloatTime() - start) > (noWait ? 0 : 3.0)) {
-      break;
-    }
-  } while (count > 0);
+  }
 
   // make sure all the clients know we're disconnecting
   _shutdownMsg.cursize = 0;
   msgWriteByte(_shutdownMsg, svc_disconnect);
-  count = netSendToAll(_shutdownMsg, noWait ? 0 : 5);
+  const count = netSendToAll(_shutdownMsg);
   if (count > 0) {
     conPrintf(
       "Host_ShutdownServer: NET_SendToAll failed for " + count + " clients\n",
