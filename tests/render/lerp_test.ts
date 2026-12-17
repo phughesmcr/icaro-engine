@@ -18,7 +18,9 @@ const rSetupAliasFrame = (e, hdr, f, ld) =>
   aliasSetupFrame(e, hdr, f, cl.time, ld);
 const rSetupEntityTransform = (e, ld) =>
   aliasSetupTransform(e, cl.time, e === cl.viewent, ld);
-const { Entity } = await import("../../src/sim/entity_types.ts");
+const { Entity, EntityState } = await import(
+  "../../src/sim/entity_types.ts"
+);
 const { sv } = await import("../../src/server/state.ts");
 const { PS_NOLERP, PS_BOX } = await import(
   "../../src/games/shared/protocol.ts"
@@ -369,7 +371,7 @@ function sendPacket(seq, x, effects) {
   const pak = clGetEntityFrame(seq).packetEntities;
   pak.numEntities = 2;
   for (let i = 0; i < 2; i++) {
-    const s = pak.state(i);
+    const s = new EntityState();
     s.number = 2 + i;
     s.modelindex = 1;
     s.origin[0] = x;
@@ -377,6 +379,7 @@ function sendPacket(seq, x, effects) {
     s.effects = effects;
     // entity 2 is a walking monster, entity 3 isn't
     s.solid = i === 0 ? PS_BOX | PS_NOLERP : PS_BOX;
+    pak.store(i, s);
   }
 }
 

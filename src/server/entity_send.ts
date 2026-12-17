@@ -89,6 +89,7 @@ import {
 } from "./entity_delta.ts";
 import { svUpdateEntAlpha } from "./client_data.ts";
 import { svPlayerModel } from "./server_init.ts";
+import { EntityState } from "../sim/entity_types.ts";
 
 /**
  * Whether the fields that name a client keep an entity from this one.
@@ -135,6 +136,9 @@ function svWireEffects(value: number): number {
   }
   return effects;
 }
+
+// The state of the entity going into the snapshot
+const _state = new EntityState();
 
 /**
  * Encodes the current state of the world as a svc_packetentities message.
@@ -214,9 +218,7 @@ export function svWriteEntitiesToClient(
       continue; // all full
     }
 
-    const state = pack.state(pack.numEntities);
-    pack.numEntities++;
-
+    const state = _state;
     state.number = e;
     state.flags = 0;
     svSetStateSolid(state, ent, clent);
@@ -232,6 +234,7 @@ export function svWriteEntitiesToClient(
     state.skin = ent.v.skin;
     state.effects = effects;
     state.alpha = ent.alpha;
+    pack.store(pack.numEntities++, state);
 
     // QuakeSpasm sv_main.c: ent->scale from the "scale" field
     if (prExtfields.scale >= 0) {

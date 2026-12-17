@@ -32,6 +32,7 @@ import {
   B_LARGEMODEL,
   B_SCALE,
   MAX_PACKET_ENTITIES,
+  PacketEntities,
   PE_ALPHA,
   PE_ANGLE1,
   PE_ANGLE2,
@@ -201,6 +202,11 @@ function clParseDelta(
   }
 }
 
+// The state a delta starts from and the one it makes, when an end of it is in a
+// snapshot's arrays
+const _from = new EntityState();
+const _to = new EntityState();
+
 // flushEntityPacket
 //
 // Read and discard all entity data in the packet (on parse error).
@@ -341,7 +347,7 @@ export function clParsePacketEntities(delta: boolean) {
           return;
         }
 
-        newp.state(newindex).copyFrom(oldp.entities[oldindex]);
+        newp.copy(newindex, oldp, oldindex);
         newindex++;
         oldindex++;
       }
@@ -352,7 +358,7 @@ export function clParsePacketEntities(delta: boolean) {
     const newnum = word & PE_ENT_MASK;
     let oldnum = oldindex >= oldp.numEntities ?
       PE_NUM_END :
-      oldp.entities[oldindex].number;
+      oldp.number[oldindex];
 
     // copy unchanged old entities that sort before this new entry
     while (newnum > oldnum) {
@@ -370,12 +376,12 @@ export function clParsePacketEntities(delta: boolean) {
         return;
       }
 
-      newp.state(newindex).copyFrom(oldp.entities[oldindex]);
+      newp.copy(newindex, oldp, oldindex);
       newindex++;
       oldindex++;
       oldnum = oldindex >= oldp.numEntities ?
         PE_NUM_END :
-        oldp.entities[oldindex].number;
+        oldp.number[oldindex];
     }
 
     if (newnum < oldnum) {
@@ -398,7 +404,8 @@ export function clParsePacketEntities(delta: boolean) {
         return;
       }
 
-      clParseDelta(clEntityBaseline(newnum), newp.state(newindex), word);
+      clParseDelta(clEntityBaseline(newnum), _to, word);
+      newp.store(newindex, _to);
       newindex++;
       continue;
     }
@@ -422,7 +429,8 @@ export function clParsePacketEntities(delta: boolean) {
         return;
       }
 
-      clParseDelta(oldp.entities[oldindex], newp.state(newindex), word);
+      clParseDelta(oldp.load(oldindex, _from), _to, word);
+      newp.store(newindex, _to);
       newindex++;
       oldindex++;
     }
@@ -453,7 +461,7 @@ function clEntityBaseline(num: number) {
 }
 
 // Empty packet for full updates (no old data)
-const _emptyPacket = { numEntities: 0, entities: [] };
+const _emptyPacket = new PacketEntities();
 
 // clParseUpdate
 //

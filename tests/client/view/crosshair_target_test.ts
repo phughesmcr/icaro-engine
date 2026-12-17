@@ -4,6 +4,7 @@
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
 import { makeHull } from "../../support/hull.ts";
+import { EntityState } from "../../../src/sim/entity_types.ts";
 
 await import("../../support/server_calls.ts");
 await import("../../support/client_calls.ts");
@@ -50,12 +51,13 @@ Deno.test("the crosshair target says how far and how many degrees off", () => {
     frame.invalid = false;
     frame.packetEntities.numEntities = 2;
     [[300, 0], [100, 100]].forEach(([x, y], i) => {
-      const state = frame.packetEntities.state(i);
+      const state = new EntityState();
       state.number = 3 + i;
       state.modelindex = 1;
       state.solid = PS_BOX;
       state.mins.set([-16, -16, -16]);
       state.maxs.set([16, 16, 16]);
+      frame.packetEntities.store(i, state);
       clEntities[3 + i].origin.set([x, y, 0]);
     });
     const out = crosshairTargetNone();
