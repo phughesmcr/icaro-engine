@@ -162,23 +162,48 @@ export function createRangeReader(
   return { read, readSync: null };
 }
 
+// In a browser's Workers only, and not in the DOM library's types
+interface BlobSyncReader {
+  readAsArrayBuffer(blob: Blob): ArrayBuffer;
+}
+
+function blobSyncReader(): (new () => BlobSyncReader) | undefined {
+  return (globalThis as { FileReaderSync?: new () => BlobSyncReader })
+    .FileReaderSync;
+}
+
+/** Whether this thread can read a `Blob` at once: a browser's Worker. */
+export function canReadBlobSync(): boolean {
+  return blobSyncReader() !== undefined;
+}
+
+/** Reads a whole `Blob` at once, where `canReadBlobSync`. */
+export function readBlobSync(blob: Blob): Uint8Array {
+  const Reader = blobSyncReader()!;
+  return new Uint8Array(new Reader().readAsArrayBuffer(blob));
+}
+
 /**
  * Creates a `PakReader` over a browser `Blob` (such as a stored user pak),
- * slicing only the requested byte range on each read.
+ * slicing only the requested byte range on each read. It reads synchronously
+ * too where `canReadBlobSync`.
  */
 export function createBlobReader(blob: Blob): PakReader {
-  const read = async (pos: number, len: number): Promise<Uint8Array> => {
-    if (len === 0) return new Uint8Array(0);
-    const data = new Uint8Array(
-      await blob.slice(pos, pos + len).arrayBuffer(),
-    );
+  const whole = (data: Uint8Array, len: number): Uint8Array => {
     if (data.length !== len) {
       throw new PakError("short_read", "short read");
     }
     return data;
   };
+  const read = async (pos: number, len: number): Promise<Uint8Array> => {
+    if (len === 0) return new Uint8Array(0);
+    const part = blob.slice(pos, pos + len);
+    return whole(new Uint8Array(await part.arrayBuffer()), len);
+  };
+  const readSync = (pos: number, len: number): Uint8Array =>
+    whole(readBlobSync(blob.slice(pos, pos + len)), len);
 
-  return { read, readSync: null };
+  return { read, readSync: canReadBlobSync() ? readSync : null };
 }
 
 /** Options accepted by `openLazyPack`. */
@@ -294,7 +319,8 @@ interface OpenBlobPakOptions extends OpenLazyPackOptions {
 
 /**
  * Not in id's `common.c`. Opens a `.pak` stored in a `Blob` (whole when its
- * size is at most `lazyPakSize`, otherwise lazily through `createBlobReader`).
+ * size is at most `lazyPakSize` and it can't be read synchronously, otherwise
+ * lazily through `createBlobReader`).
  * Returns `null` after logging via `options.conPrintf` when the Blob is not a
  * valid packfile or cannot be read.
  */
@@ -317,7 +343,7 @@ export async function openBlobPak(
       return null;
     }
 
-    if (blob.size > lazyPakSize) {
+    if (reader.readSync !== null || blob.size > lazyPakSize) {
       return await openLazyPack(
         filename,
         filename,
