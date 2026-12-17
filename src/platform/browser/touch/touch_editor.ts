@@ -16,7 +16,7 @@
 // otherwise switch the page out of touch mode, and keys typed into a label
 // would reach the game.
 
-import { touchArea, touchPort } from "../../ports/touch_port.ts";
+import { touchPort } from "../../ports/touch_port.ts";
 import {
   TL_HIDE_ONLY,
   TL_MAX_COMMAND,
@@ -193,19 +193,29 @@ const SIDE_WIDTH = 304;
 
 // Puts the toolbar clear of the top bar's buttons, which could not be picked
 // under it: below them upright, beside them on a screen on its side, where
-// there is no height to spare above the custom buttons
+// there is no height to spare above the custom buttons. Measures the buttons
+// itself: touchArea's bar is empty while the player uses a mouse or gamepad
 function tePlaceToolbar(): void {
+  let left = window.innerWidth;
+  let right = 0;
+  let bottom = 0;
+  for (const t of touchEditTargets(targets)) {
+    if (!TL_HIDE_ONLY.some((b) => b.id === t.id)) continue;
+    const r = t.el.getBoundingClientRect();
+    left = Math.min(left, r.left);
+    right = Math.max(right, r.right);
+    bottom = Math.max(bottom, r.bottom);
+  }
+
   const style = toolbar.style;
   if (upright) {
-    style.top = touchArea.barBottom + 8 + "px";
+    style.top = bottom + 8 + "px";
     style.left = style.right = "8px";
     style.width = "fit-content";
     return;
   }
   const mirrored = touchLayoutMirrored();
-  const barEnd = mirrored ?
-    window.innerWidth - touchArea.barLeft :
-    touchArea.barRight;
+  const barEnd = mirrored ? window.innerWidth - left : right;
   const start = Math.min(barEnd + 8, window.innerWidth - SIDE_WIDTH - 8);
   style.top = "calc(env(safe-area-inset-top, 0px) + 8px)";
   style.left = mirrored ? "auto" : start + "px";
