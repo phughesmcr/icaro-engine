@@ -646,17 +646,15 @@ Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () 
   }
 });
 
-// U_LERPFINISH under PROTOCOL_ICARO (ICARO_EXT_LERPFINISH): the real server
+// U_LERPFINISH under PROTOCOL_ICARO (PE_LERPFINISH, PF_LERPFINISH): the real server
 // physics and datagram writers, then the client parser and relink.
 
 // Runs one svPhysics frame over thinking entities, writes the datagram the
-// server would send, and has the client parse and link it, once for each
-// entry of `optionals` (the hello's optional capability words). plans[num] is
+// server would send, and has the client parse and link it. plans[num] is
 // that entity's think: { interval, movetype }. Calls check(bytes) with the
-// client state of each. staleFlags is the lerpflags the entities start with.
+// client state. staleFlags is the lerpflags the entities start with.
 async function lerpFinishRoundTrip(
   plans,
-  optionals,
   check,
   staleFlags = 0,
 ) {
@@ -676,7 +674,6 @@ async function lerpFinishRoundTrip(
   const { clParseServerMessage, clSetProtocol } = await import(
     "../../src/client/net/parse/message.ts"
   );
-  const { clIcaro } = await import("../../src/client/net/parse/state.ts");
   const { clState } = await import("../../src/client/client_state.ts");
   const sizebuf = await import("../../src/net/sizebuf.ts");
   const msgIo = await import("../../src/net/msg_write.ts");
@@ -704,7 +701,6 @@ async function lerpFinishRoundTrip(
     msgMax: net_framing.netMessage.maxsize,
     msgSize: net_framing.netMessage.cursize,
     common: msgState.netMessage,
-    optional: [...clIcaro.optional],
     protocol: cl.protocol,
     signon: cls.signon,
     viewent: cl.viewent.lerpflags,
@@ -838,7 +834,7 @@ async function lerpFinishRoundTrip(
     clSetProtocol(protocol.PROTOCOL_ICARO, 0);
     clState.clPlayerindex = 1; // progs/player.mdl, as the model list sets
 
-    for (const optional of optionals) {
+    {
       clResetPrediction();
       cl.numEntities = count;
       for (let num = 1; num < count; num++) {
@@ -847,8 +843,6 @@ async function lerpFinishRoundTrip(
         clEntities[num]._lastPESeq = 0;
       }
       cl.mtime[0] = sv.time - 0.0125;
-      clIcaro.optional.length = 0;
-      clIcaro.optional.push(...optional);
       sizebuf.szClear(net_framing.netMessage);
       sizebuf.szWrite(net_framing.netMessage, bytes, bytes.length);
       clParseServerMessage();
@@ -859,7 +853,7 @@ async function lerpFinishRoundTrip(
       );
       cl.time = cl.mtime[0];
       clRelinkEntities();
-      check(bytes, optional, protocol);
+      check(bytes);
     }
   } finally {
     qcvm.prBuiltins = saved.builtins;
@@ -877,8 +871,6 @@ async function lerpFinishRoundTrip(
     net_framing.netMessage.maxsize = saved.msgMax;
     net_framing.netMessage.cursize = saved.msgSize;
     msgState.netMessage = saved.common;
-    clIcaro.optional.length = 0;
-    clIcaro.optional.push(...saved.optional);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;
     cl.viewent.lerpflags = saved.viewent;
@@ -888,20 +880,9 @@ async function lerpFinishRoundTrip(
   }
 }
 
-// Whether the datagram has an svc_icaro_ext header for ICARO_EXT_LERPFINISH
-function hasLerpFinishExt(bytes, protocol) {
-  return bytes.some((b, i) =>
-    b === protocol.svc_icaro_ext &&
-    bytes[i + 1] === protocol.ICARO_EXT_LERPFINISH && bytes[i + 2] === 0
-  );
-}
-
 const MOVETYPE_STEP = 4;
 
-Deno.test("a 0.2 s think reaches the client as lerpfinish, if it has the capability", async () => {
-  const { ICAP_OPT_ENTSCALE, ICAP_OPT_LERPFINISH } = await import(
-    "../../src/games/shared/protocol.ts"
-  );
+Deno.test("a 0.2 s think reaches the client as lerpfinish", async () => {
   // 1: the player; 2: a walking monster; 3: an animating MOVETYPE_NONE
   const plans = {
     1: { interval: 0.2 },
@@ -909,52 +890,33 @@ Deno.test("a 0.2 s think reaches the client as lerpfinish, if it has the capabil
     3: { interval: 0.5 },
   };
   let runs = 0;
-  await lerpFinishRoundTrip(
-    plans,
-    [[ICAP_OPT_LERPFINISH], [], [ICAP_OPT_ENTSCALE]],
-    (bytes, optional, protocol) => {
-      runs++;
+  await lerpFinishRoundTrip(plans, () => {
+    runs++;
+    for (const num of [1, 2, 3]) {
+      const ent = clEntities[num];
       assertEqual(
-        hasLerpFinishExt(bytes, protocol),
+        (ent.lerpflags & LERP_FINISH) !== 0,
         true,
-        "the escape is sent",
+        `entity ${num} LERP_FINISH`,
       );
-      const known = ((optional[0] ?? 0) & ICAP_OPT_LERPFINISH) !== 0;
-      for (const num of [1, 2, 3]) {
-        const ent = clEntities[num];
-        assertEqual(
-          (ent.lerpflags & LERP_FINISH) !== 0,
-          known,
-          `entity ${num} LERP_FINISH`,
-        );
-        if (!known) {
-          assertEqual(ent.lerpfinish, 0, `entity ${num} lerpfinish untouched`);
-          continue;
-        }
-        // thought at time 10, so the next one is due at 10 + interval;
-        // the byte is in 1/255 s
-        const error = Math.abs(ent.lerpfinish - (10 + plans[num].interval));
-        assertEqual(error <= 0.5 / 255 + 1e-4, true, `entity ${num} time`);
-      }
-    },
-  );
-  assertEqual(runs, 3, "each client checked");
+      // thought at time 10, so the next one is due at 10 + interval; the
+      // moment is in milliseconds
+      const error = Math.abs(ent.lerpfinish - (10 + plans[num].interval));
+      assertEqual(error <= 0.5e-3 + 1e-4, true, `entity ${num} time`);
+    }
+  });
+  assertEqual(runs, 1, "checked");
 });
 
 Deno.test("a 0.1 s think sends nothing", async () => {
-  const { ICAP_OPT_LERPFINISH } = await import(
-    "../../src/games/shared/protocol.ts"
-  );
   await lerpFinishRoundTrip(
     {
       1: { interval: 0.1 },
       2: { interval: 0.1, movetype: MOVETYPE_STEP },
       3: { interval: 0.1 },
-      4: { interval: 2 }, // too long for the byte
+      4: { interval: 2 }, // too long to send
     },
-    [[ICAP_OPT_LERPFINISH]],
-    (bytes, _optional, protocol) => {
-      assertEqual(hasLerpFinishExt(bytes, protocol), false, "no escape");
+    () => {
       for (const num of [1, 2, 3, 4]) {
         assertEqual(
           clEntities[num].lerpflags & LERP_FINISH,
@@ -967,19 +929,14 @@ Deno.test("a 0.1 s think sends nothing", async () => {
 });
 
 Deno.test("an entity whose think interval returns to 0.1 s loses LERP_FINISH", async () => {
-  const { ICAP_OPT_LERPFINISH } = await import(
-    "../../src/games/shared/protocol.ts"
-  );
   await lerpFinishRoundTrip(
     { 1: { interval: 0.1 }, 2: { interval: 0.2 } },
-    [[ICAP_OPT_LERPFINISH]],
     () => {
       assertEqual(clEntities[2].lerpflags & LERP_FINISH, LERP_FINISH, "set");
     },
   );
   await lerpFinishRoundTrip(
     { 1: { interval: 0.1 }, 2: { interval: 0.1 } },
-    [[ICAP_OPT_LERPFINISH]],
     () => {
       assertEqual(clEntities[2].lerpflags & LERP_FINISH, 0, "cleared");
     },
@@ -1003,9 +960,6 @@ Deno.test("R_SetupAliasFrame blends over the time to lerpfinish", () =>
 // QuakeSpasm view.c V_CalcRefdef: the gun takes the player's LERP_FINISH and
 // lerpfinish, so its frames blend over the player's think interval.
 Deno.test("the view weapon blends over the time to the player's lerpfinish", async () => {
-  const { ICAP_OPT_LERPFINISH } = await import(
-    "../../src/games/shared/protocol.ts"
-  );
   const { vCalcRefdef } = await import("../../src/client/view/view.ts");
   const { rRefdef } = await import("../../src/render/frontend/refdef.ts");
   const { STAT_WEAPON, STAT_WEAPONFRAME } = await import(
@@ -1015,11 +969,9 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
   let runs = 0;
   await lerpFinishRoundTrip(
     { 1: { interval: 0.2 } },
-    [[ICAP_OPT_LERPFINISH], []],
-    (_bytes, optional) =>
+    () =>
       withLerp(1, 1, () => {
         runs++;
-        const known = optional.length !== 0;
         const old = {
           viewent: cl.viewent,
           weapon: cl.stats[STAT_WEAPON],
@@ -1039,16 +991,14 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           vCalcRefdef();
           assertEqual(
             view.lerpflags,
-            known ? LERP_FINISH | LERP_RESETANIM2 : LERP_RESETANIM2,
+            LERP_FINISH | LERP_RESETANIM2,
             "gun lerpflags",
           );
-          if (known) {
-            assertEqual(
-              view.lerpfinish,
-              clEntities[1].lerpfinish,
-              "lerpfinish",
-            );
-          }
+          assertEqual(
+            view.lerpfinish,
+            clEntities[1].lerpfinish,
+            "lerpfinish",
+          );
 
           view.lerpflags &= ~LERP_RESETANIM2;
           view.lerpflags |= LERP_RESETANIM;
@@ -1062,12 +1012,12 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           // 0.19 s of the 0.2 s are left; without lerpfinish it is 0.1 s.
           assertNear(
             ld.blend,
-            known ? 0.1 / (clEntities[1].lerpfinish - t0) : 1,
+            0.1 / (clEntities[1].lerpfinish - t0),
             1e-4,
             "gun blend 0.1 s after the frame change",
           );
           assertEqual(
-            known && ld.blend > 0.6,
+            ld.blend > 0.6,
             false,
             "slower than 0.1 s frames",
           );
@@ -1080,7 +1030,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
         }
       }),
   );
-  assertEqual(runs, 2, "both clients checked");
+  assertEqual(runs, 1, "checked");
 });
 
 Deno.test("R_SetupAliasFrame with LERP_EXPLICIT takes its poses and blend from the entity", () =>

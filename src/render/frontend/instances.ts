@@ -246,7 +246,7 @@ export function aliasSetupFrame(
 // a MOVETYPE_STEP entity (LERP_MOVESTEP) slides from its last position to
 // the new one over 0.1 s instead of jumping at each think. As in QS, the
 // slide ends at lerpfinish instead when the server sends one (LERP_FINISH:
-// a think interval other than 0.1 s; ICARO_EXT_LERPFINISH, or U_LERPFINISH
+// a think interval other than 0.1 s; PE_LERPFINISH, or U_LERPFINISH
 // in 666 and 999 demos). `gun` is e === cl.viewent, which never slides.
 /** @see QuakeSpasm Quake/r_alias.c R_SetupEntityTransform */
 export function aliasSetupTransform(

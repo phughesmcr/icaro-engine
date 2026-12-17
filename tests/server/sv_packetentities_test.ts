@@ -22,16 +22,23 @@ import {
   PE_ANGLE3,
   PE_COLORMAP,
   PE_EFFECTS,
+  PE_EMITEFFECT,
   PE_ENT_MASK,
+  PE_EXTEND2,
   PE_FRAME,
+  PE_FRAME2,
+  PE_LERPFINISH,
   PE_MODEL,
   PE_MOREBITS,
   PE_ORIGIN1,
   PE_ORIGIN2,
   PE_ORIGIN3,
+  PE_PUSHSTOP,
   PE_REMOVE,
+  PE_SCALE,
   PE_SKIN,
   PE_SOLID,
+  PE_TRAILEFFECT,
   PF_MODEL,
   PF_TELEPORT,
   PS_BOX,
@@ -86,7 +93,7 @@ function statesOf(p) {
 }
 
 // fill a packet with fully changed entities numbered by `numbers`
-function fillPacket(p, numbers, seed) {
+function fillPacket(p, numbers, seed, ext = false) {
   p.numEntities = numbers.length;
   for (let i = 0; i < numbers.length; i++) {
     const s = new EntityState();
@@ -103,6 +110,14 @@ function fillPacket(p, numbers, seed) {
     s.colormap = 1 + (seed % 7);
     s.skin = 1 + (seed % 3);
     s.effects = 1 + (seed % 5);
+    // every fifth entity has the extension fields, and the rest the defaults
+    if (ext && (seed + i) % 5 === 0) {
+      s.scale = 32 + seed;
+      s.lerpFinish = 500 + seed;
+      s.trailEffect = 3 + i;
+      s.emitEffect = 9 + seed;
+      s.pushStop = 1000 + seed + i;
+    }
     p.store(i, s);
   }
 }
@@ -145,8 +160,9 @@ function decode(msg, oldp, baselines) {
     let bits = byte();
     if (bits & PE_MOREBITS) {
       bits |= byte() << 8;
+      if (bits & PE_EXTEND2) bits |= byte() << 16;
     }
-    to.flags = bits;
+    to.flags = bits & 0xFFFF;
     if (bits & PE_MODEL) to.modelindex = short();
     if (bits & PE_FRAME) to.frame = byte();
     if (bits & PE_COLORMAP) to.colormap = byte();
@@ -166,6 +182,12 @@ function decode(msg, oldp, baselines) {
       }
     }
     if (bits & PE_ALPHA) to.alpha = byte();
+    if (bits & PE_FRAME2) to.frame |= byte() << 8;
+    if (bits & PE_SCALE) to.scale = byte();
+    if (bits & PE_LERPFINISH) to.lerpFinish = short();
+    if (bits & PE_TRAILEFFECT) to.trailEffect = short();
+    if (bits & PE_EMITEFFECT) to.emitEffect = short();
+    if (bits & PE_PUSHSTOP) to.pushStop = short();
 
     return to;
   };
@@ -229,9 +251,9 @@ function withServer(fn) {
 function checkDeltaInStep(size, peCursor) {
   withServer((baselines) => {
     const old = makePacket();
-    fillPacket(old, range(100, 40), 1);
+    fillPacket(old, range(100, 40), 1, true);
     const to = makePacket();
-    fillPacket(to, range(90, 64), 7); // 10 new, 40 changed, 14 new after
+    fillPacket(to, range(90, 64), 7, true); // 10 new, 40 changed, 14 new after
     const frames = [];
     for (let i = 0; i < 64; i++) frames.push({ entities: makePacket() });
     frames[5].entities = old;
@@ -251,7 +273,10 @@ function checkDeltaInStep(size, peCursor) {
       assert(
         a.number === b.number && a.modelindex === b.modelindex &&
           a.frame === b.frame &&
-          a.origin[0] === b.origin[0] && a.origin[2] === b.origin[2],
+          a.origin[0] === b.origin[0] && a.origin[2] === b.origin[2] &&
+          a.scale === b.scale && a.lerpFinish === b.lerpFinish &&
+          a.trailEffect === b.trailEffect && a.emitEffect === b.emitEffect &&
+          a.pushStop === b.pushStop,
         `entry ${i} differs: client ${a.number}, server ${b.number}`,
       );
     }
@@ -261,6 +286,78 @@ function checkDeltaInStep(size, peCursor) {
 Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client", () => {
   checkDeltaInStep(400, 0); // overflows
   checkDeltaInStep(4096, 95); // a sweep's next frame: defers new 90 to 94, sends new 95 to 99
+});
+
+Deno.test("a delta carries an extension field only when it changed, in a third flag byte", () => {
+  withServer((baselines) => {
+    const numbers = range(100, 10);
+    const emit = (mutate) => {
+      const old = makePacket();
+      fillPacket(old, numbers, 1, true);
+      const to = makePacket();
+      fillPacket(to, numbers, 1, true);
+      mutate?.(to);
+      const frames = [];
+      for (let i = 0; i < 64; i++) frames.push({ entities: makePacket() });
+      frames[5].entities = old;
+      const client = {
+        deltaSequence: 5,
+        outgoingSequence: 6,
+        frames,
+        peCursor: 0,
+      };
+      const msg = makeMsg(1024);
+      svEmitPacketEntities(client, to, msg);
+      const got = decode(msg, old, baselines);
+      for (let i = 0; i < got.length; i++) {
+        const b = to.load(i, new EntityState());
+        assert(
+          got[i].scale === b.scale && got[i].lerpFinish === b.lerpFinish &&
+            got[i].trailEffect === b.trailEffect &&
+            got[i].emitEffect === b.emitEffect &&
+            got[i].pushStop === b.pushStop,
+          `entity ${b.number} differs`,
+        );
+      }
+      return msg.cursize;
+    };
+    const change = (field, value) => (to) => {
+      const s = to.load(0, new EntityState());
+      s[field] = value;
+      to.store(0, s);
+    };
+    // the header (2) and the end of the list (2): nothing else moved
+    assert(emit(null) === 4, "values that didn't change cost nothing");
+    // word 2, low and second flag bytes 2, the third byte 1, the value
+    assert(emit(change("scale", 7)) === 4 + 6, "a scale is a byte");
+    assert(
+      emit(change("lerpFinish", 7)) === 4 + 7,
+      "a think moment is a short",
+    );
+    assert(emit(change("trailEffect", 7)) === 4 + 7, "a trail is a short");
+    assert(
+      emit(change("emitEffect", 7)) === 4 + 7,
+      "an emit effect is a short",
+    );
+    assert(emit(change("pushStop", 7)) === 4 + 7, "a pusher stop is a short");
+    // fields share the one third byte
+    assert(
+      emit((to) => {
+        change("scale", 7)(to);
+        change("pushStop", 7)(to);
+      }) === 4 + 8,
+      "two fields share the flag bytes",
+    );
+    // a change in a first-byte field alone doesn't send a third byte
+    assert(
+      emit((to) => {
+        const s = to.load(0, new EntityState());
+        s.frame++;
+        to.store(0, s);
+      }) === 4 + 4,
+      "no third byte without one of its fields",
+    );
+  });
 });
 
 // deltaSequence age check (QW SV_EmitPacketEntities)
@@ -808,7 +905,7 @@ Deno.test("MAX_EDICTS fits the packet entities protocol", () => {
 });
 
 Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can't predict, and it reads back from the short", async () => {
-  const { PF_NOPREDICT } = await import(
+  const { PF_EXTEND, PF_NOPREDICT } = await import(
     "../../src/net/protocol/protocol_defs.ts"
   );
   const { MOVETYPE_FLY, MOVETYPE_NOCLIP, MOVETYPE_TOSS, MOVETYPE_WALK } =
@@ -840,7 +937,7 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
       localtime: 0,
     };
     svs.clients = [client];
-    /** PF_NOPREDICT as the client's msgReadShort reads the flags */
+    /** PF_NOPREDICT as the client reads the flags */
     const noPredict = () => {
       const msg = makeMsg(200);
       svWritePlayersToClient(client, ent, new Uint8Array([1]), msg);
@@ -850,7 +947,10 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
       read.msgBeginReading();
       read.msgReadByte(); // svc_playerinfo
       read.msgReadByte(); // the player
-      return (read.msgReadShort() & PF_NOPREDICT) !== 0;
+      // the short, then PF_EXTEND's byte
+      let flags = read.msgReadShort() & 0xFFFF;
+      if (flags & PF_EXTEND) flags |= read.msgReadByte() << 16;
+      return (flags & PF_NOPREDICT) !== 0;
     };
 
     assert(!noPredict(), "a WALK player moved by pmove");

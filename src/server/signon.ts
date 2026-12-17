@@ -23,10 +23,6 @@ import {
 import {
   GAME_COOP,
   GAME_DEATHMATCH,
-  ICAP_OPT_ENTEFFECTS,
-  ICAP_OPT_ENTSCALE,
-  ICAP_OPT_LERPFINISH,
-  ICAP_OPT_PUSHSTOP,
   ICARO_HELLO_MARKER,
   ICARO_REVISION,
   PROTOCOL_ICARO,
@@ -61,7 +57,6 @@ import { prExecuteProgram } from "../vm/exec.ts";
 import { prParmKey } from "../vm/progdefs.ts";
 
 import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
-import { svEntScaleInUse } from "./entity_send.ts";
 import { svGame } from "./server_init.ts";
 import {
   pm_bunnyspeedcap,
@@ -111,15 +106,6 @@ export function svSendServerinfo(client: Client): void {
   // engine names no game, and a client expects "" only when it has none too.
   const game = svGame.module;
   msgWriteString(client.message, game !== null ? game.manifest.protocolId : "");
-  msgWriteByte(client.message, 0); // required capability words: none in use
-  // optional capability words: ICAP_OPT_LERPFINISH, ICAP_OPT_ENTEFFECTS and
-  // ICAP_OPT_PUSHSTOP always, and ICAP_OPT_ENTSCALE when the progs has "scale"
-  msgWriteByte(client.message, 1);
-  msgWriteLong(
-    client.message,
-    ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS | ICAP_OPT_PUSHSTOP |
-      (svEntScaleInUse() ? ICAP_OPT_ENTSCALE : 0),
-  );
   // the csprogs.dat this level was spawned with: hash, then size
   msgWriteLong(client.message, sv.csprogsHash);
   msgWriteLong(client.message, sv.csprogsSize);

@@ -1,11 +1,12 @@
 // Entity scale (QuakeSpasm's U_SCALE and B_SCALE): the ENTSCALE_* encoding,
-// field defaults, and the PROTOCOL_ICARO extension that carries it
-// (ICAP_OPT_ENTSCALE, ICARO_EXT_ENTSCALE and ICARO_EXT_STATICSCALE in
-// protocol.ts), written by the server and read back by the real client
-// parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.ts.
+// field defaults, and PROTOCOL_ICARO's fields that carry it and the think
+// moment, particle effects and pusher stop (PE_SCALE and the rest, PF_EXTEND,
+// B_SCALE and B_EMITEFFECT in protocol.ts), written by the server and read
+// back by the real client parser. The 666/999 U_SCALE and B_SCALE reads are in
+// protocol_icaro_test.ts.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../support/assert.ts";
+import { assert, assertEqual } from "../support/assert.ts";
 import { serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { msgState } from "../../src/net/msg_state.ts";
@@ -23,17 +24,9 @@ const {
   entScaleDecode,
   ENTSCALE_DEFAULT,
   entScaleEncode,
-  ICAP_OPT_ENTSCALE,
-  ICAP_OPT_LERPFINISH,
-  ICARO_EXT_ENTSCALE,
-  ICARO_BASELINE_BITS,
-  ICARO_EXT_STATICSCALE,
   PROTOCOL_ICARO,
-  svc_icaro_ext,
   svc_packetentities,
   svc_serversequence,
-  svc_spawnstatic2,
-  svc_updatestat,
   svc_version,
 } = await import("../../src/games/shared/protocol.ts");
 const client = await import("../../src/client/session.ts");
@@ -48,8 +41,7 @@ const { clParseServerMessage, clSetProtocol } = await import(
 const { clEntityScale } = await import(
   "../../src/client/net/parse/entity_ext.ts"
 );
-const { clIcaro } = await import("../../src/client/net/parse/state.ts");
-const { clGetEntityFrame, clResetPrediction } = await import(
+const { clResetPrediction } = await import(
   "../../src/client/predict/prediction.ts"
 );
 const { prAllocEdicts, prExtfields } = await import(
@@ -62,20 +54,17 @@ const {
   svNotePusherThink,
   svWriteEntitiesToClient,
   svWritePlayersToClient,
-  svWriteStaticEffects,
-  svWriteStaticScale,
 } = await import("../../src/server/entity_send.ts");
-const { svSendServerinfo } = await import("../../src/server/signon.ts");
-const { ICAP_OPT_ENTEFFECTS, ICAP_OPT_PUSHSTOP } = await import(
-  "../../src/net/protocol/protocol_defs.ts"
+const { pfMakestatic } = await import(
+  "../../src/server/builtins/server_builtins.ts"
 );
-const { clPusherStopTime } = await import(
+const { OFS_PARM0 } = await import("../../src/vm/opcodes.ts");
+const { clPusherStopTime, clEntityLerpFinish } = await import(
   "../../src/client/net/parse/entity_ext.ts"
 );
 const { clEntityEmitEffect, clEntityTrailEffect } = await import(
   "../../src/client/slots.ts"
 );
-const { quakeGame } = await import("../../src/games/quake/game.ts");
 
 function makeMsg(size) {
   const msg = new sizebuf.SizeBuf();
@@ -117,10 +106,11 @@ function setEffects(ed, trail, emit) {
   ed._fieldAccessor.setFloat(SCALE_OFS + 2, emit);
 }
 
-// Run the client parser over one PROTOCOL_ICARO message (svc_version, then
-// whatever `write` puts in) with the optional capability words `optional`.
-// Restores the client state it touches.
-function clientParse(optional, write, check) {
+// Runs fn with the client set up for PROTOCOL_ICARO, and its state
+// restored after. fn calls feed(write) for each message the client reads
+// (svc_version, then whatever `write` puts in), so a sequence of datagrams
+// reaches one client, which keeps the frames the deltas are from.
+function withClient(fn) {
   const saved = {
     data: net_framing.netMessage.data,
     maxsize: net_framing.netMessage.maxsize,
@@ -129,17 +119,10 @@ function clientParse(optional, write, check) {
     protocol: cl.protocol,
     signon: cls.signon,
     numStatics: cl.numStatics,
-    optional: clIcaro.optional.slice(),
   };
-
-  try {
+  const feed = (write) => {
     msgState.netMessage = net_framing.netMessage;
-    net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
-    net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
     sizebuf.szClear(net_framing.netMessage);
-    clSetProtocol(PROTOCOL_ICARO, 0);
-    clIcaro.optional.length = 0;
-    clIcaro.optional.push(...optional);
     msgIo.msgWriteByte(net_framing.netMessage, svc_version);
     msgIo.msgWriteLong(net_framing.netMessage, PROTOCOL_ICARO);
     write(net_framing.netMessage);
@@ -149,7 +132,13 @@ function clientParse(optional, write, check) {
       net_framing.netMessage.cursize,
       "client read the whole message",
     );
-    check();
+  };
+  try {
+    net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+    net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
+    clSetProtocol(PROTOCOL_ICARO, 0);
+    clResetPrediction();
+    fn(feed);
   } finally {
     net_framing.netMessage.data = saved.data;
     net_framing.netMessage.maxsize = saved.maxsize;
@@ -159,21 +148,16 @@ function clientParse(optional, write, check) {
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;
     cl.numStatics = saved.numStatics;
-    clIcaro.optional.length = 0;
-    clIcaro.optional.push(...saved.optional);
     clResetPrediction();
   }
 }
 
-// An ICARO_EXT_ENTSCALE message from [entnum, scale] pairs
-function writeEntScale(m, pairs) {
-  msgIo.msgWriteByte(m, svc_icaro_ext);
-  msgIo.msgWriteShort(m, ICARO_EXT_ENTSCALE);
-  msgIo.msgWriteShort(m, pairs.length * 3);
-  for (const [num, scale] of pairs) {
-    msgIo.msgWriteShort(m, num);
-    msgIo.msgWriteByte(m, scale);
-  }
+// One message, checked after it
+function clientParse(write, check) {
+  withClient((feed) => {
+    feed(write);
+    check();
+  });
 }
 
 // An empty full svc_packetentities for sequence `seq`
@@ -238,66 +222,6 @@ Deno.test("SV_EntScale reads the scale field only when the progs has one", () =>
   });
 });
 
-// docs/design/protocol-design.md, "The hello": the optional word list
-Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => {
-  const saved = {
-    maxclients: svs.maxclients,
-    clients: svs.clients,
-    edicts: sv.edicts,
-    models: sv.modelPrecache,
-    sounds: sv.soundPrecache,
-    game: serverState.game,
-  };
-  // the optional word count, and the word if there is one
-  const hello = () => {
-    const c = new Client();
-    c.message.data = c.msgbuf;
-    c.message.maxsize = MAX_MSGLEN;
-    svs.clients = [c];
-    svSendServerinfo(c);
-    const m = c.message.data;
-    const game = m.indexOf(0x71, m.indexOf(0, 1)); // "quake"
-    const o = m.indexOf(0, game) + 2; // past the string and required count
-    return [
-      m[o],
-      new DataView(m.buffer).getInt32(o + 1, true),
-    ];
-  };
-  try {
-    serverState.game = quakeGame; // the hello's "quake" profile
-    svs.maxclients = 4;
-    sv.edicts = [{ v: { message: -1, sounds: 0 } }];
-    sv.modelPrecache = [null, "maps/x.bsp"];
-    sv.soundPrecache = [null];
-    withScaleField(-1, () => {
-      const [n, word] = hello();
-      assertEqual(n, 1, "one optional word");
-      assertEqual(
-        word,
-        ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS | ICAP_OPT_PUSHSTOP,
-        "no ICAP_OPT_ENTSCALE",
-      );
-    });
-    withScaleField(SCALE_OFS, () => {
-      const [n, word] = hello();
-      assertEqual(n, 1, "one optional word");
-      assertEqual(
-        word,
-        ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS |
-          ICAP_OPT_PUSHSTOP,
-        "ICAP_OPT_ENTSCALE",
-      );
-    });
-  } finally {
-    svs.maxclients = saved.maxclients;
-    svs.clients = saved.clients;
-    sv.edicts = saved.edicts;
-    sv.modelPrecache = saved.models;
-    sv.soundPrecache = saved.sounds;
-    serverState.game = saved.game;
-  }
-});
-
 // Save and restore the server state SV_Write*ToClient reads
 function withServer(fn) {
   const saved = Object.assign({}, sv);
@@ -318,9 +242,16 @@ function withServer(fn) {
   }
 }
 
-// One server datagram's entities: a player (edict 1) and edicts 2-4 with
-// the given scale field values, all visible
-function writeEntities(scales, playerScale, setup) {
+// The progs fields the entity values are read from: scale, and the two effects
+function withFields(fn) {
+  return withEffectFields(() => withScaleField(SCALE_OFS, fn));
+}
+
+// A server with a player (edict 1, entity 1) and edicts 2 to 7 with
+// the given scale field values, all visible, and a client of it: `send(seq)`
+// writes a datagram of sequence seq as a delta from the sequence the client
+// has acknowledged (`client.deltaSequence`, -1 for a full update)
+function makeWorld(scales, playerScale, setup) {
   const edicts = prAllocEdicts(8, 105);
   serverState.sv = { maxEdicts: 8, numEdicts: 8, edicts };
   sv.numEdicts = 8;
@@ -345,347 +276,301 @@ function writeEntities(scales, playerScale, setup) {
   }
   setup?.(edicts);
   const pvs = new Uint8Array([1]);
-  const msg = makeMsg(MAX_MSGLEN);
-  svWritePlayersToClient(c, edicts[1], pvs, msg);
-  svWriteEntitiesToClient(c, edicts[1], pvs, msg);
-  return msg;
+  const send = (seq) => {
+    c.outgoingSequence = seq;
+    const msg = makeMsg(MAX_MSGLEN);
+    svWritePlayersToClient(c, edicts[1], pvs, msg);
+    const players = msg.cursize;
+    svWriteEntitiesToClient(c, edicts[1], pvs, msg);
+    msg.players = players;
+    return msg;
+  };
+  return { edicts, client: c, send };
 }
 
-Deno.test("ICARO_EXT_ENTSCALE carries entity and player scale before the packet entities", () => {
-  withServer(() => {
-    const msg = withScaleField(
-      SCALE_OFS,
-      () => writeEntities([2, 0, 0.5], 1.5),
-    );
-    const ext = msg.data.indexOf(svc_icaro_ext);
-    const pe = msg.data.indexOf(svc_packetentities, ext);
-    if (ext < 0 || pe < 0) {
-      throw new Error(`escape at ${ext}, packet entities at ${pe}`);
-    }
+// What the client reads as a datagram of sequence `seq` made of `msg`
+const datagram = (seq, msg) => (m) => {
+  cls.signon = SIGNONS;
+  cl.maxclients = 1;
+  msgIo.msgWriteByte(m, svc_serversequence);
+  msgIo.msgWriteLong(m, seq);
+  copyInto(m, msg);
+};
 
-    clientParse([ICAP_OPT_ENTSCALE], (m) => {
-      cls.signon = SIGNONS;
-      cl.maxclients = 1;
-      msgIo.msgWriteByte(m, svc_serversequence);
-      msgIo.msgWriteLong(m, 5);
-      copyInto(m, msg);
-    }, () => {
-      assertEqual(
-        clGetEntityFrame(5).packetEntities.numEntities,
-        3,
-        "packet entities parsed after the escape",
-      );
+Deno.test("scale, think moment and effects reach the client with an entity and a player", () => {
+  withServer(() => {
+    const msg = withFields(() =>
+      makeWorld([2, 0, 0.5], 1.5, (edicts) => {
+        setEffects(edicts[1], 6, 7);
+        setEffects(edicts[2], 3, 4);
+        setEffects(edicts[4], 5, 0);
+        // a 0.2 s think the client can't assume, and a 0.1 s one
+        edicts[2].v.nextthink = 1.2;
+        edicts[2].sendinterval = true;
+        edicts[3].v.nextthink = 1.1;
+        edicts[3].sendinterval = false;
+        edicts[1].v.nextthink = 1.25;
+        edicts[1].sendinterval = true;
+      }).send(5)
+    );
+    clientParse(datagram(5, msg), () => {
+      const effects = () =>
+        [1, 2, 3, 4].map((e) =>
+          `${clEntityTrailEffect(e)}/${clEntityEmitEffect(e)}`
+        ).join(" ");
+      assertEqual(effects(), "6/7 3/4 0/0 5/0", "trail and emit by entity");
       assertEqual(clEntityScale(1), 24, "player scale 1.5");
       assertEqual(clEntityScale(2), 32, "scale 2");
-      assertEqual(clEntityScale(3), ENTSCALE_DEFAULT, "scale 0");
+      assertEqual(clEntityScale(3), ENTSCALE_DEFAULT, "scale 0 means 1");
       assertEqual(clEntityScale(4), 8, "scale 0.5");
+      // a moment within a millisecond of the think
+      const near = (e, time) => {
+        const got = clEntityLerpFinish(e);
+        if (Math.abs(got - time) > 0.0011) {
+          throw new Error(`entity ${e} finishes at ${got}, not ${time}`);
+        }
+      };
+      near(2, 1.2);
+      near(1, 1.25);
+      assertEqual(clEntityLerpFinish(3), 0, "a 0.1 s think is not sent");
+      assertEqual(clEntityLerpFinish(4), 0, "nor one with no think");
     });
 
-    // the next datagram has no escape: every entity is back to the default
-    clientParse([ICAP_OPT_ENTSCALE], (m) => {
+    // a datagram that has none of them: every entity is back to the default
+    clientParse((m) => {
       cls.signon = SIGNONS;
       writeEmptyPacket(m, 6);
     }, () => {
-      for (let e = 1; e <= 4; e++) {
+      for (let e = 2; e <= 4; e++) {
         assertEqual(clEntityScale(e), ENTSCALE_DEFAULT, `entity ${e} reset`);
+        assertEqual(clEntityTrailEffect(e), 0, `entity ${e} trail`);
+        assertEqual(clEntityEmitEffect(e), 0, `entity ${e} emit`);
+        assertEqual(clEntityLerpFinish(e), 0, `entity ${e} think`);
       }
     });
   });
 });
 
-Deno.test("a progs without scale sends no escape", () => {
+Deno.test("a progs without scale sends no scale", () => {
   withServer(() => {
-    const msg = withScaleField(-1, () => writeEntities([2, 0, 0.5], 1.5));
-    assertEqual(
-      msg.data.subarray(0, msg.cursize).indexOf(svc_icaro_ext),
+    const noScale = withScaleField(
       -1,
-      "no svc_icaro_ext",
+      () => makeWorld([2, 0, 0.5], 1.5).send(5),
     );
-  });
-});
-
-Deno.test("ICARO_EXT_ENTSCALE is skipped without ICAP_OPT_ENTSCALE", () => {
-  clientParse([], (m) => {
-    cls.signon = SIGNONS;
-    writeEntScale(m, [[2, 32]]);
-    writeEmptyPacket(m, 7);
-  }, () => {
-    assertEqual(clEntityScale(2), ENTSCALE_DEFAULT, "ignored");
-  });
-
-  // a later datagram's list replaces the whole state
-  clientParse([ICAP_OPT_ENTSCALE], (m) => {
-    cls.signon = SIGNONS;
-    writeEntScale(m, [[2, 32], [3, 48]]);
-    writeEmptyPacket(m, 8);
-    writeEntScale(m, [[3, 8]]);
-    writeEmptyPacket(m, 9);
-  }, () => {
-    assertEqual(clEntityScale(2), ENTSCALE_DEFAULT, "dropped from the list");
-    assertEqual(clEntityScale(3), 8, "replaced");
-  });
-});
-
-Deno.test("ICARO_EXT_STATICSCALE follows a makestatic and scales that static", () => {
-  withServer(() => {
-    const signon = makeMsg(1024);
-    sv.signon = signon;
-    sv.signonBuffers = [signon];
-    sv.numSignonBuffers = 1;
-    const ed = prAllocEdicts(2, 105)[1];
-    withScaleField(SCALE_OFS, () => {
-      ed._fieldAccessor.setFloat(SCALE_OFS, 1);
-      svWriteStaticScale(ed);
-      assertEqual(sv.signon.cursize, 0, "nothing for the default scale");
-      ed._fieldAccessor.setFloat(SCALE_OFS, 3);
-      svWriteStaticScale(ed);
-    });
-    const ext = sv.signon;
-    assertEqual(ext.cursize, 6, "header and one byte");
-    assertEqual(ext.data[0], svc_icaro_ext, "svc_icaro_ext");
-    assertEqual(ext.data[1] | (ext.data[2] << 8), ICARO_EXT_STATICSCALE, "id");
-    assertEqual(ext.data[5], 48, "scale 3");
-
-    // pfMakestatic's layout, then the escape
-    const spawnstatic = (m) => {
-      msgIo.msgWriteByte(m, svc_spawnstatic2);
-      msgIo.msgWriteByte(m, ICARO_BASELINE_BITS);
-      msgIo.msgWriteShort(m, 2);
-      msgIo.msgWriteShort(m, 0);
-      msgIo.msgWriteByte(m, 0);
-      msgIo.msgWriteByte(m, 0);
-      for (let i = 0; i < 3; i++) {
-        msgIo.msgWriteCoord(m, 64);
-        msgIo.msgWriteAngle(m, 0);
+    const scale = withScaleField(
+      SCALE_OFS,
+      () => makeWorld([2, 0, 0.5], 1.5).send(5),
+    );
+    assert(scale.cursize > noScale.cursize, "only a progs with the field pays");
+    clientParse(datagram(5, noScale), () => {
+      for (let e = 1; e <= 4; e++) {
+        assertEqual(clEntityScale(e), ENTSCALE_DEFAULT, `entity ${e}`);
       }
-      msgIo.msgWriteByte(m, 0);
-    };
-    clientParse([ICAP_OPT_ENTSCALE], (m) => {
-      spawnstatic(m);
-      copyInto(m, ext);
-      spawnstatic(m);
-    }, () => {
-      const a = clStaticEntities[cl.numStatics - 2];
-      const b = clStaticEntities[cl.numStatics - 1];
-      assertEqual(a.scale, 48, "scaled static");
-      assertEqual(a.baseline.scale, 48, "scaled static baseline");
-      assertEqual(b.scale, ENTSCALE_DEFAULT, "the next static");
-    });
-    clientParse([], (m) => {
-      spawnstatic(m);
-      copyInto(m, ext);
-    }, () => {
-      const a = clStaticEntities[cl.numStatics - 1];
-      assertEqual(a.scale, ENTSCALE_DEFAULT, "skipped without the cap");
     });
   });
 });
 
-Deno.test("particle effect fields reach the client with the entities", () => {
+Deno.test("an unchanged value is not sent again, and a lost snapshot loses nothing", () => {
   withServer(() => {
-    const msg = withEffectFields(() =>
-      writeEntities([0, 0, 0], 0, (edicts) => {
-        setEffects(edicts[1], 0, 7);
-        setEffects(edicts[2], 3, 4);
-        setEffects(edicts[3], 0, 0);
-        setEffects(edicts[4], 5, -1);
-      })
-    );
-    const datagram = (seq) => (m) => {
-      cls.signon = SIGNONS;
-      cl.maxclients = 1;
-      msgIo.msgWriteByte(m, svc_serversequence);
-      msgIo.msgWriteLong(m, seq);
-      copyInto(m, msg);
-    };
-    const effects = () =>
-      [1, 2, 3, 4].map((e) =>
-        `${clEntityTrailEffect(e)}/${clEntityEmitEffect(e)}`
-      ).join(" ");
+    withScaleField(SCALE_OFS, () => {
+      const world = makeWorld([2, 0, 0.5], 0);
+      const edicts = world.edicts;
+      withClient((feed) => {
+        const parse = (seq, msg) => feed(datagram(seq, msg));
+        parse(5, world.send(5));
+        assertEqual(clEntityScale(2), 32, "full update");
+        assertEqual(clEntityScale(4), 8, "full update");
 
-    clientParse([ICAP_OPT_ENTEFFECTS], datagram(5), () => {
-      assertEqual(effects(), "0/7 3/4 0/0 5/0", "trail/emit by entity");
-    });
-    // a datagram without the message: nothing has an effect
-    clientParse([ICAP_OPT_ENTEFFECTS], (m) => {
-      cls.signon = SIGNONS;
-      writeEmptyPacket(m, 6);
-    }, () => assertEqual(effects(), "0/0 0/0 0/0 0/0", "reset"));
-    // without the capability it is skipped over
-    clientParse([], datagram(7), () => {
-      assertEqual(effects(), "0/0 0/0 0/0 0/0", "skipped");
+        // acknowledged: the same values cost nothing, only the header and the
+        // end of the list
+        world.client.deltaSequence = 5;
+        const same = world.send(6);
+        assertEqual(same.cursize - same.players, 2 + 2, "nothing resent");
+        parse(6, same);
+        assertEqual(clEntityScale(2), 32, "still 2");
+
+        // 7 is lost, and 8 is a delta from 5 still, with the change 7 had
+        edicts[2]._fieldAccessor.setFloat(SCALE_OFS, 3);
+        world.send(7);
+        edicts[4]._fieldAccessor.setFloat(SCALE_OFS, 0.25);
+        parse(8, world.send(8));
+        assertEqual(clEntityScale(2), 48, "the change, from an old base");
+        assertEqual(clEntityScale(4), 4, "another");
+        assertEqual(clEntityScale(3), ENTSCALE_DEFAULT, "a third, untouched");
+
+        // back to what the base (5) had: not sent, the client reads it from
+        // the base
+        edicts[2]._fieldAccessor.setFloat(SCALE_OFS, 2);
+        parse(9, world.send(9));
+        assertEqual(clEntityScale(2), 32, "back to the base's value");
+        assertEqual(clEntityScale(4), 4, "kept");
+      });
     });
   });
 });
 
-Deno.test("ICARO_EXT_PUSHSTOP sends each moving pusher's time to its think, and the client stops it there", () => {
+Deno.test("a pusher's stop is sent once while it holds, again when it moves, and starts over with a reused edict", () => {
   withServer(() => {
     const MOVETYPE_PUSH = 7;
-    let bobber = null;
-    const msg = writeEntities([0, 0, 0, 0, 0, 0], 0, (edicts) => {
+    const dt = 1 / 72; // not a whole number of milliseconds
+    const world = makeWorld([0, 0, 0, 0], 0, (edicts) => {
       // a lift 250 ms from the top
       edicts[2].v.movetype = MOVETYPE_PUSH;
       edicts[2].v.velocity.set([0, 0, 100]);
       edicts[2].v.ltime = 5;
       edicts[2].v.nextthink = 5.25;
-      // one that has stopped, with its think ahead
-      edicts[3].v.movetype = MOVETYPE_PUSH;
-      edicts[3].v.ltime = 5;
-      edicts[3].v.nextthink = 8;
-      // one with velocity and no think ahead, which SV_Physics_Pusher
-      // doesn't move
-      edicts[4].v.movetype = MOVETYPE_PUSH;
-      edicts[4].v.velocity.set([100, 0, 0]);
-      edicts[4].v.ltime = 5;
-      edicts[4].v.nextthink = 4;
-      // a moving entity that isn't a pusher
-      edicts[5].v.velocity.set([100, 0, 0]);
-      edicts[5].v.ltime = 5;
-      edicts[5].v.nextthink = 6;
-      // a bobber whose last think kept it moving: uncapped
-      edicts[6].v.movetype = MOVETYPE_PUSH;
-      edicts[6].v.velocity.set([0, 0, 40]);
-      edicts[6].v.ltime = 5;
-      edicts[6].v.nextthink = 5.05;
-      svNotePusherThink(edicts[6], true);
-      bobber = edicts[6];
-      // a train that started from still at its think: its stop is kept
-      edicts[7].v.movetype = MOVETYPE_PUSH;
-      edicts[7].v.velocity.set([100, 0, 0]);
-      edicts[7].v.ltime = 5;
-      edicts[7].v.nextthink = 5.5;
-      svNotePusherThink(edicts[7], false);
     });
-    const datagram = (seq) => (m) => {
-      cls.signon = SIGNONS;
-      cl.maxclients = 1;
-      msgIo.msgWriteByte(m, svc_serversequence);
-      msgIo.msgWriteLong(m, seq);
-      copyInto(m, msg);
+    const lift = world.edicts[2];
+    const stopLeft = () => {
+      const stop = clPusherStopTime(2);
+      return stop === Infinity ?
+        "on" :
+        stop < 0 ?
+        "-" :
+        Math.round((stop - cl.mtime[0]) * 1000);
     };
-    const left = () =>
-      [2, 3, 4, 5, 6, 7].map((e) => {
-        const stop = clPusherStopTime(e);
-        if (stop === Infinity) return "on";
-        return stop < 0 ? "-" : Math.round((stop - cl.mtime[0]) * 1000);
-      }).join(" ");
+    withClient((feed) => {
+      let seq = 5;
+      const send = () => {
+        const msg = world.send(seq);
+        feed(datagram(seq, msg));
+        world.client.deltaSequence = seq;
+        seq++;
+        return msg.cursize - msg.players;
+      };
+      sv.time = 1;
+      send();
+      // the client's time is the one the datagram would carry
+      assert(stopLeft() !== "-", "a moving pusher is known");
 
-    // only the pushers listed are known; the rest aren't told about
-    clientParse([ICAP_OPT_PUSHSTOP], datagram(5), () => {
-      assertEqual(left(), "250 - - - on 500", "msec to the stop, by entity");
+      // frames later, ltime and sv.time both moved: the moment is the same,
+      // so nothing is sent
+      let sent = 0;
+      for (let i = 0; i < 12; i++) {
+        sv.time += dt;
+        lift.v.ltime = Math.fround(lift.v.ltime + dt);
+        sent += send();
+      }
+      assertEqual(sent, 12 * 4, "header and end of the list only");
+
+      // blocked for a frame: sv.time moves and ltime doesn't, so the stop moves
+      sv.time += dt;
+      assert(send() > 4, "the new moment is sent");
+
+      // it stops: still
+      lift.v.velocity.set([0, 0, 0]);
+      lift.v.nextthink = 0;
+      send();
+      assertEqual(clPusherStopTime(2) >= 0, true, "known");
+      assertEqual(clPusherStopTime(2), cl.mtime[0], "still: stopped now");
+
+      // freed, and the number reused by a brush that was never moved by
+      // velocity
+      lift.free = true;
+      lift.reset();
+      lift.free = false;
+      lift.v.movetype = MOVETYPE_PUSH;
+      lift.v.modelindex = 2;
+      lift.v.model = 0;
+      lift.numLeafs = 1;
+      lift.leafnums[0] = 0;
+      send();
+      assertEqual(stopLeft(), "-", "extrapolated: never seen moving");
     });
-    // a datagram without the message: the known pushers don't move
-    clientParse([ICAP_OPT_PUSHSTOP], datagram(5), () => {});
-    clientParse([ICAP_OPT_PUSHSTOP], (m) => {
-      cls.signon = SIGNONS;
-      writeEmptyPacket(m, 6);
-    }, () => assertEqual(left(), "0 - - - 0 0", "reset"));
-    // without the capability it is skipped over, and nothing is known
-    clientParse([], datagram(7), () => {
-      assertEqual(left(), "- - - - - -", "skipped");
-    });
-    svNotePusherThink(bobber, false); // unmark it for the other tests
   });
 });
 
-// the optional word of a client or server from before ICAP_OPT_ENTEFFECTS
-const OLD_OPTIONAL = ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH;
-
-Deno.test("without the effects capability the messages are skipped and the rest is read", () => {
+Deno.test("a pusher that keeps moving through its think is uncapped, and a datagram that overflows keeps the base", () => {
   withServer(() => {
-    const signon = makeMsg(1024);
-    sv.signon = signon;
-    sv.signonBuffers = [signon];
-    sv.numSignonBuffers = 1;
-    const ed = prAllocEdicts(2, 105)[1];
-    const datagram = withEffectFields(() => {
-      setEffects(ed, 0, 9);
-      svWriteStaticEffects(ed);
-      return writeEntities([0, 0, 0], 0, (edicts) => {
-        setEffects(edicts[1], 3, 4);
-      });
+    const MOVETYPE_PUSH = 7;
+    const world = makeWorld([0, 0, 0, 0], 0, (edicts) => {
+      edicts[3].v.movetype = MOVETYPE_PUSH;
+      edicts[3].v.velocity.set([0, 0, 40]);
+      edicts[3].v.ltime = 5;
+      edicts[3].v.nextthink = 5.05;
+      svNotePusherThink(edicts[3], true);
     });
-    const spawnstatic = (m) => {
-      msgIo.msgWriteByte(m, svc_spawnstatic2);
-      msgIo.msgWriteByte(m, ICARO_BASELINE_BITS);
-      msgIo.msgWriteShort(m, 2);
-      msgIo.msgWriteShort(m, 0);
-      msgIo.msgWriteByte(m, 0);
-      msgIo.msgWriteByte(m, 0);
-      for (let i = 0; i < 3; i++) {
-        msgIo.msgWriteCoord(m, 64);
-        msgIo.msgWriteAngle(m, 0);
-      }
-      msgIo.msgWriteByte(m, 0);
-    };
-    const statics = cl.numStatics;
-    const stat = cl.stats[31];
     try {
-      clientParse([OLD_OPTIONAL], (m) => {
-        cls.signon = SIGNONS;
-        cl.maxclients = 1;
-        spawnstatic(m);
-        copyInto(m, sv.signon);
-        spawnstatic(m);
-        msgIo.msgWriteByte(m, svc_serversequence);
-        msgIo.msgWriteLong(m, 8);
-        copyInto(m, datagram);
-        msgIo.msgWriteByte(m, svc_updatestat);
-        msgIo.msgWriteByte(m, 31);
-        msgIo.msgWriteLong(m, 1234);
-      }, () => {
-        assertEqual(cl.numStatics - statics, 2, "both statics");
+      withClient((feed) => {
+        feed(datagram(5, world.send(5)));
+        assertEqual(clPusherStopTime(3), Infinity, "uncapped");
+
+        // it stops, but the datagram has room for the header only: the
+        // entity is deferred, and the client keeps what it has
+        world.client.deltaSequence = 5;
+        world.edicts[3].v.velocity.set([0, 0, 0]);
+        world.edicts[3].v.nextthink = 0;
+        world.client.outgoingSequence = 6;
+        const small = makeMsg(5);
+        small.maxsize = 5;
+        const pvs = new Uint8Array([1]);
+        const log = console.log;
+        console.log = () => {};
+        try {
+          svWriteEntitiesToClient(world.client, world.edicts[1], pvs, small);
+        } finally {
+          console.log = log;
+        }
+        const kept = world.client.frames[6 & 63].entities;
+        let pushStop = -1;
+        for (let i = 0; i < kept.numEntities; i++) {
+          if (kept.number[i] === 3) pushStop = kept.pushStop[i];
+        }
         assertEqual(
-          clStaticEntities[cl.numStatics - 2].emiteffectnum,
-          0,
-          "no emitter",
+          pushStop,
+          2,
+          "the deferred entity keeps the stop the client has (uncapped)",
         );
-        assertEqual(clEntityTrailEffect(1), 0, "no trail");
-        assertEqual(clEntityEmitEffect(1), 0, "no effect");
-        assertEqual(cl.stats[31], 1234, "the message after");
       });
     } finally {
-      cl.stats[31] = stat;
+      svNotePusherThink(world.edicts[3], false);
     }
   });
 });
 
-Deno.test("a static entity keeps its emit effect", () => {
+Deno.test("a static carries its scale and emit effect after the alpha", () => {
   withServer(() => {
     const signon = makeMsg(1024);
+    const edicts = prAllocEdicts(5, 105);
+    serverState.sv = { maxEdicts: 5, numEdicts: 5, edicts, signon };
     sv.signon = signon;
     sv.signonBuffers = [signon];
     sv.numSignonBuffers = 1;
-    const ed = prAllocEdicts(2, 105)[1];
-    withEffectFields(() => {
-      setEffects(ed, 3, 0);
-      svWriteStaticEffects(ed);
-      assertEqual(sv.signon.cursize, 0, "a static has no trail");
-      setEffects(ed, 3, 9);
-      svWriteStaticEffects(ed);
-    });
-    const spawnstatic = (m) => {
-      msgIo.msgWriteByte(m, svc_spawnstatic2);
-      msgIo.msgWriteByte(m, ICARO_BASELINE_BITS);
-      msgIo.msgWriteShort(m, 2);
-      msgIo.msgWriteShort(m, 0);
-      msgIo.msgWriteByte(m, 0);
-      msgIo.msgWriteByte(m, 0);
-      for (let i = 0; i < 3; i++) {
-        msgIo.msgWriteCoord(m, 64);
-        msgIo.msgWriteAngle(m, 0);
+    const sizes = [];
+    const globals = qcvm.prGlobalsInt;
+    qcvm.prGlobalsInt = new Int32Array(64);
+    withFields(() => {
+      const cases = [[0, 0], [3, 0], [0, 9], [3, 9]];
+      for (let i = 0; i < cases.length; i++) {
+        const ed = edicts[1 + i];
+        ed.v.modelindex = 2;
+        ed._fieldAccessor.setFloat(SCALE_OFS, cases[i][0]);
+        setEffects(ed, 3, cases[i][1]);
+        qcvm.prGlobalsInt[OFS_PARM0] = 1 + i;
+        const before = signon.cursize;
+        pfMakestatic();
+        sizes.push(signon.cursize - before);
       }
-      msgIo.msgWriteByte(m, 0);
-    };
-    clientParse([ICAP_OPT_ENTEFFECTS], (m) => {
-      spawnstatic(m);
-      copyInto(m, sv.signon);
-      spawnstatic(m);
-    }, () => {
-      const a = clStaticEntities[cl.numStatics - 2];
-      const b = clStaticEntities[cl.numStatics - 1];
-      assertEqual(a.emiteffectnum, 9, "emitting static");
-      assertEqual(b.emiteffectnum, 0, "the next static");
+    });
+    qcvm.prGlobalsInt = globals;
+    // a plain static, then a byte for a scale, a short for an emit effect
+    assertEqual(sizes[1] - sizes[0], 1, "scale is a byte");
+    assertEqual(sizes[2] - sizes[0], 2, "an emit effect is a short");
+    assertEqual(sizes[3] - sizes[0], 3, "both");
+
+    clientParse((m) => copyInto(m, signon), () => {
+      const n = cl.numStatics;
+      const [plain, scaled, emitting, both] = [4, 3, 2, 1].map((k) =>
+        clStaticEntities[n - k]
+      );
+      assertEqual(plain.scale, ENTSCALE_DEFAULT, "plain scale");
+      assertEqual(plain.emiteffectnum, 0, "plain effect");
+      assertEqual(scaled.scale, 48, "scaled");
+      assertEqual(scaled.emiteffectnum, 0, "scaled effect");
+      assertEqual(emitting.scale, ENTSCALE_DEFAULT, "emitting scale");
+      assertEqual(emitting.emiteffectnum, 9, "emitting");
+      assertEqual(both.scale, 48, "both scale");
+      assertEqual(both.emiteffectnum, 9, "both effect");
     });
   });
 });

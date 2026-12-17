@@ -1185,7 +1185,7 @@ export function svPhysicsPusher(ent: Edict): void {
     if (ent.free) {
       return;
     }
-    // Icaro (no reference): for ICARO_EXT_PUSHSTOP, whether it moves on
+    // Icaro (no reference): for PE_PUSHSTOP, whether it moves on
     svNotePusherThink(ent, movedBefore);
   }
 }
@@ -1782,7 +1782,7 @@ export function svPhysicsToss(ent: Edict): void {
  * whose time to nextthink the client should be told for lerp timing, because
  * the interval isn't the 0.1 s the client assumes. The interval is measured
  * in 1/255 s; 25 and 26 are close enough to 0.1 not to send. entity_send.ts sends
- * it (ICARO_EXT_LERPFINISH).
+ * it (PE_LERPFINISH).
  */
 function svSetSendInterval(ent: Edict): void {
   ent.sendinterval = false;

@@ -114,6 +114,14 @@ export class Edict {
   declare sendforcewater: boolean;
   /** johnfitz -- send time until nextthink to client for better lerp timing */
   declare sendinterval: boolean;
+  /**
+   * Not in C: a MOVETYPE_PUSH entity that has been seen moving by its velocity
+   * since it was spawned, which the client tells from one moved by setorigin
+   * (svPushStopWire, entity_send.ts)
+   */
+  declare pushSeen: boolean;
+  /** The pusher's stop moment last sent, in ms, 0 for none (svPushStopWire) */
+  declare pushMoment: number;
   /** v.frame and the think time before the last think (physics.ts) */
   declare oldframe: number;
   declare oldthinktime: number;
@@ -156,6 +164,8 @@ export class Edict {
     this.forcewater = false; // Ironwail edict_t
     this.sendforcewater = false;
     this.sendinterval = false; // QuakeSpasm progs.h edict_t
+    this.pushSeen = false;
+    this.pushMoment = 0;
     this.oldframe = 0.0;
     this.oldthinktime = 0.0;
 
@@ -203,6 +213,8 @@ export class Edict {
     this.forcewater = false;
     this.sendforcewater = false;
     this.sendinterval = false;
+    this.pushSeen = false;
+    this.pushMoment = 0;
     this.oldframe = 0.0;
     this.oldthinktime = 0.0;
     this.clearFields();

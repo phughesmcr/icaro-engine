@@ -1250,7 +1250,7 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
   });
 });
 
-// ICARO_EXT_PUSHSTOP: a pusher whose think leaves it moving on is sent
+// PE_PUSHSTOP: a pusher whose think leaves it moving on is sent
 // uncapped; one that stops, or starts from still, at its think keeps its stop
 Deno.test("a pusher's think marks it moving on only if it moved before and after", async () => {
   const { svPusherMovesOn } = await import(

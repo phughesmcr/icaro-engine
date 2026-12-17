@@ -23,6 +23,7 @@ import {
 import {
   PF_COMMAND,
   PF_DEAD,
+  PF_EXTEND,
   PF_MSEC,
   svc_playerinfo,
 } from "../../src/games/shared/protocol.ts";
@@ -48,7 +49,8 @@ function readPlayerinfo(msg) {
   msgBeginReading();
   try {
     const info = { svc: msgReadByte(), slot: msgReadByte() };
-    info.flags = msgReadShort();
+    info.flags = msgReadShort() & 0xFFFF;
+    if ((info.flags & PF_EXTEND) !== 0) info.flags |= msgReadByte() << 16;
     info.origin = [msgReadCoord(), msgReadCoord(), msgReadCoord()];
     info.frame = msgReadShort();
     info.msec = (info.flags & PF_MSEC) !== 0 ? msgReadByte() : null;

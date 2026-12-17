@@ -3,6 +3,7 @@
 
 import {
   ENTALPHA_DEFAULT,
+  ENTSCALE_DEFAULT,
   LERP_RESETANIM,
   STAT_ACTIVEWEAPON,
   STAT_AMMO,
@@ -39,10 +40,15 @@ import {
   PF_ALPHA,
   PF_COMMAND,
   PF_EFFECTS,
+  PF_EMITEFFECT,
+  PF_EXTEND,
+  PF_LERPFINISH,
   PF_MODEL,
   PF_MSEC,
+  PF_SCALE,
   PF_SKINNUM,
   PF_TELEPORT,
+  PF_TRAILEFFECT,
   PF_VELOCITY1,
   PF_VELOCITY2,
   PF_VELOCITY3,
@@ -83,6 +89,7 @@ import { clState } from "../../client_state.ts";
 import { netDiagSetLatency } from "../../../net/diagnostics.ts";
 import { comArgsState } from "../../../console/args_state.ts";
 import { VERSION_ICARO, VERSION_NETQUAKE } from "./entities.ts";
+import { clSetPlayerExt } from "./entity_ext.ts";
 
 // Cached buffers for clParsePlayerInfo (Golden Rule #4)
 const _playerinfoOrigin = new Float32Array(3);
@@ -296,7 +303,11 @@ export function clParseClientdata(
  */
 export function clParsePlayerInfo() {
   const playernum = msgReadByte();
-  const flags = msgReadShort();
+  // a short, and PF_EXTEND's byte for the bits above it
+  let flags = msgReadShort() & 0xFFFF;
+  if (flags & PF_EXTEND) {
+    flags |= msgReadByte() << 16;
+  }
 
   // Always read origin and frame
   const origin = _playerinfoOrigin;
@@ -401,6 +412,19 @@ export function clParsePlayerInfo() {
   if (flags & PF_ALPHA) {
     alpha = msgReadByte();
   }
+
+  // PF_EXTEND's fields, last in the message
+  const scale = (flags & PF_SCALE) !== 0 ? msgReadByte() : ENTSCALE_DEFAULT;
+  const lerpFinish = (flags & PF_LERPFINISH) !== 0 ?
+    msgReadShort() & 0xFFFF :
+    0;
+  const trailEffect = (flags & PF_TRAILEFFECT) !== 0 ?
+    msgReadShort() & 0xFFFF :
+    0;
+  const emitEffect = (flags & PF_EMITEFFECT) !== 0 ?
+    msgReadShort() & 0xFFFF :
+    0;
+  clSetPlayerExt(playernum + 1, scale, lerpFinish, trailEffect, emitEffect);
 
   // Store the player info for prediction and rendering
   clSetPlayerInfo(

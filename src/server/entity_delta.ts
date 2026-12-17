@@ -21,17 +21,23 @@ import {
   PE_ANGLE3,
   PE_COLORMAP,
   PE_EFFECTS,
+  PE_EMITEFFECT,
   PE_ENT_MASK,
+  PE_EXTEND2,
   PE_FRAME,
   PE_FRAME2,
+  PE_LERPFINISH,
   PE_MODEL,
   PE_MOREBITS,
   PE_ORIGIN1,
   PE_ORIGIN2,
   PE_ORIGIN3,
+  PE_PUSHSTOP,
   PE_REMOVE,
+  PE_SCALE,
   PE_SKIN,
   PE_SOLID,
+  PE_TRAILEFFECT,
   PE_UPDATE_BACKUP,
   PE_UPDATE_MASK,
   PS_BOX,
@@ -113,7 +119,29 @@ function svWriteDelta(
     bits |= PE_FRAME2;
   }
 
-  // Check if the second byte of bits is needed
+  // Not in QW: the fields that used to ride in svc_icaro_ext lists, each only
+  // when it differs from the state being delta'd from
+  if (to.scale !== from.scale) {
+    bits |= PE_SCALE;
+  }
+  if (to.lerpFinish !== from.lerpFinish) {
+    bits |= PE_LERPFINISH;
+  }
+  if (to.trailEffect !== from.trailEffect) {
+    bits |= PE_TRAILEFFECT;
+  }
+  if (to.emitEffect !== from.emitEffect) {
+    bits |= PE_EMITEFFECT;
+  }
+  if (to.pushStop !== from.pushStop) {
+    bits |= PE_PUSHSTOP;
+  }
+
+  // The third byte, and with it the second: each byte is sent only when it or
+  // a later one has bits
+  if (bits & 0xFF0000) {
+    bits |= PE_EXTEND2;
+  }
   if (bits & 0xFF00) {
     bits |= PE_MOREBITS;
   }
@@ -134,7 +162,10 @@ function svWriteDelta(
   msgWriteShort(msg, to.number);
   msgWriteByte(msg, bits & 0xFF);
   if (bits & PE_MOREBITS) {
-    msgWriteByte(msg, bits >> 8);
+    msgWriteByte(msg, (bits >> 8) & 0xFF);
+    if (bits & PE_EXTEND2) {
+      msgWriteByte(msg, bits >> 16);
+    }
   }
 
   if (bits & PE_MODEL) {
@@ -186,6 +217,21 @@ function svWriteDelta(
   }
   if (bits & PE_FRAME2) {
     msgWriteByte(msg, (to.frame | 0) >> 8);
+  }
+  if (bits & PE_SCALE) {
+    msgWriteByte(msg, to.scale);
+  }
+  if (bits & PE_LERPFINISH) {
+    msgWriteShort(msg, to.lerpFinish);
+  }
+  if (bits & PE_TRAILEFFECT) {
+    msgWriteShort(msg, to.trailEffect);
+  }
+  if (bits & PE_EMITEFFECT) {
+    msgWriteShort(msg, to.emitEffect);
+  }
+  if (bits & PE_PUSHSTOP) {
+    msgWriteShort(msg, to.pushStop);
   }
 }
 
@@ -243,15 +289,17 @@ export function svSetStateSolid(
 // Largest single entry svWriteDelta can write: entity number short + 2
 // bytes of bits + model short + frame, colormap, skin, effects + 3 coords
 // (4 bytes each, msgWriteCoord) + 3 angles + PE_SOLID byte and box
-// (6 coords) + alpha + frame high byte (PE_FRAME2)
-const MAX_PACKETENTITY_BYTES = 2 + 2 + 2 + 4 + 3 * 4 + 3 + 1 + 6 * 4 + 1 + 1;
+// (6 coords) + alpha + frame high byte (PE_FRAME2) + the third byte of bits,
+// scale and four shorts (PE_EXTEND2)
+const MAX_PACKETENTITY_BYTES = 2 + 2 + 2 + 4 + 3 * 4 + 3 + 1 + 6 * 4 + 1 + 1 +
+  1 + 1 + 4 * 2;
 
 // Largest svc_playerinfo svWritePlayersToClient can write: svc + num + flags
 // + origin + frame short + msec + usercmd (bits, 3 angle16, 3 moves, buttons,
 // impulse) + velocity + model short + weaponframe short + skin, effects,
-// teleport time, alpha
+// teleport time, alpha + PF_EXTEND's byte, scale and three shorts
 export const MAX_PLAYERINFO_BYTES = 1 + 1 + 2 + 3 * 4 + 2 + 1 +
-  (1 + 3 * 2 + 3 * 2 + 1 + 1) + 3 * 2 + 2 + 2 + 4;
+  (1 + 3 * 2 + 3 * 2 + 1 + 1) + 3 * 2 + 2 + 2 + 4 + 1 + 1 + 3 * 2;
 
 // An empty packetentities: svc_deltapacketentities + sequence + terminator
 export const MIN_PACKETENTITIES_BYTES = 2 + 2;

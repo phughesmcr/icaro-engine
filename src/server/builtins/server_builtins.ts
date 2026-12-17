@@ -47,6 +47,7 @@ import {
 } from "../../sim/mathlib.ts";
 import {
   ENTALPHA_ZERO,
+  ENTSCALE_DEFAULT,
   MAX_CL_STATS,
   MAX_LIGHTSTYLES,
   MAX_MODELS,
@@ -99,6 +100,7 @@ import {
   pfParticleeffectnum,
   pfPointparticles,
   pfTrailparticles,
+  svEmitEffect,
 } from "./particles.ts";
 import { sv_gravity, sv_maxvelocity } from "../../sim/phys_cvars.ts";
 import { svCheckVelocity } from "../../sim/check_velocity.ts";
@@ -117,7 +119,7 @@ import { sysRandom } from "../../platform/sys.ts";
 import { SOLID_BSP } from "../../sim/limits.ts";
 import { svCheckBottom, svMovestep, svMoveToGoal } from "../monster_move.ts";
 
-import { svWriteStaticEffects, svWriteStaticScale } from "../entity_send.ts";
+import { svEntScale } from "../entity_send.ts";
 import { svModelIndex } from "../precache.ts";
 import { pfRunstandardplayerphysics } from "../qc_overrides.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
@@ -159,6 +161,8 @@ import {
 import { modForName, modPointInLeaf } from "../../sim/model/load.ts";
 import { modLeafPVS } from "../../sim/model/known.ts";
 import {
+  B_EMITEFFECT,
+  B_SCALE,
   ICARO_BASELINE_BITS,
   svc_centerprint,
   svc_lightstyle,
@@ -1523,7 +1527,7 @@ function pfWriteEntity(): void {
 }
 
 /** @see WinQuake/pr_cmds.c PF_makestatic */
-function pfMakestatic(): void {
+export function pfMakestatic(): void {
   const ent = prGlobalEdict(OFS_PARM0);
 
   //johnfitz -- don't send invisible static entities
@@ -1534,12 +1538,20 @@ function pfMakestatic(): void {
   //johnfitz
 
   // svc_spawnstatic2 with a short model index, a short frame and an alpha
-  // byte (ICARO_BASELINE_BITS), and PROTOCOL_ICARO's 4-byte coords
-  svReserveSignonSpace(1 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
+  // byte (ICARO_BASELINE_BITS), PROTOCOL_ICARO's 4-byte coords, and when the
+  // entity has them QuakeSpasm's scale (B_SCALE) and an emit effect
+  // (B_EMITEFFECT), which come after the alpha
+  const scale = svEntScale(ent);
+  const emit = svEmitEffect(ent);
+  svReserveSignonSpace(1 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1 + 1 + 2);
 
   const signon = pfSignon();
   msgWriteByte(signon, svc_spawnstatic2);
-  msgWriteByte(signon, ICARO_BASELINE_BITS);
+  msgWriteByte(
+    signon,
+    ICARO_BASELINE_BITS | (scale !== ENTSCALE_DEFAULT ? B_SCALE : 0) |
+      (emit !== 0 ? B_EMITEFFECT : 0),
+  );
   msgWriteShort(signon, ent.v.modelindex | 0);
   msgWriteShort(signon, ent.v.frame | 0);
   msgWriteByte(signon, ent.v.colormap | 0);
@@ -1549,8 +1561,8 @@ function pfMakestatic(): void {
     msgWriteAngle(signon, ent.v.angles[i]);
   }
   msgWriteByte(signon, ent.alpha); //johnfitz -- alpha
-  svWriteStaticScale(ent); // QuakeSpasm B_SCALE, as an Icaro extension
-  svWriteStaticEffects(ent);
+  if (scale !== ENTSCALE_DEFAULT) msgWriteByte(signon, scale);
+  if (emit !== 0) msgWriteShort(signon, emit);
 
   // throw the entity away now
   edFree(ent);

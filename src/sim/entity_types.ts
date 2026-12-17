@@ -53,6 +53,17 @@ export class EntityState {
   alpha = 0;
   /** `ENTSCALE_*` scale byte (`16` = `1.0`). */
   scale: number = ENTSCALE_DEFAULT;
+  /**
+   * The moment of the next think as `momentToWire` writes it (PE_LERPFINISH),
+   * 0 for none: the think interval is the 0.1 s the client assumes.
+   */
+  lerpFinish = 0;
+  /** `.traileffectnum` (PE_TRAILEFFECT), 0 for none. */
+  trailEffect = 0;
+  /** `.emiteffectnum` (PE_EMITEFFECT), 0 for none. */
+  emitEffect = 0;
+  /** PE_PUSHSTOP's value: a `PUSHSTOP_*` or the moment a pusher stops at. */
+  pushStop = 0;
 
   /** Allocates the four vec3 fields over one shared `ArrayBuffer`. */
   constructor() {
@@ -87,6 +98,10 @@ export class EntityState {
     this.maxs[2] = other.maxs[2];
     this.alpha = other.alpha;
     this.scale = other.scale;
+    this.lerpFinish = other.lerpFinish;
+    this.trailEffect = other.trailEffect;
+    this.emitEffect = other.emitEffect;
+    this.pushStop = other.pushStop;
   }
 }
 

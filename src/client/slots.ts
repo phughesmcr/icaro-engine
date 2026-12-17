@@ -102,13 +102,11 @@ export function clTranslatePlayerSkin(slot: number): void {
 }
 
 // Particle effects: each entity number's trail and emit effect for the latest
-// datagram, kept as entity scale is. entity_ext.ts fills it from PROTOCOL_ICARO
-// (ICARO_EXT_ENTEFFECTS), fte.ts from FTE deltas, and clLinkPacketEntities
-// draws them (connection.ts).
+// datagram. entity_ext.ts fills it from PROTOCOL_ICARO (PE_TRAILEFFECT and
+// PE_EMITEFFECT, PF_TRAILEFFECT and PF_EMITEFFECT), fte.ts from FTE deltas,
+// and clLinkPacketEntities draws them (connection.ts).
 const clTrailnum = new Uint16Array(MAX_EDICTS);
 const clEmitnum = new Uint16Array(MAX_EDICTS);
-const clEffectsNums = new Uint16Array(MAX_EDICTS);
-let clEffectsCount = 0;
 /** @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.traileffectnum */
 export function clEntityTrailEffect(num: number): number {
   return num < MAX_EDICTS ? clTrailnum[num] : 0;
@@ -121,30 +119,14 @@ export function clEntityEmitEffect(num: number): number {
 
 /** Forgets every entity's effects. */
 export function clResetEntEffects(): void {
-  for (let i = 0; i < clEffectsCount; i++) {
-    clTrailnum[clEffectsNums[i]] = 0;
-    clEmitnum[clEffectsNums[i]] = 0;
-  }
-  clEffectsCount = 0;
+  clTrailnum.fill(0);
+  clEmitnum.fill(0);
 }
 
 /**
- * One entity's effects, appended unchecked: for a list that follows
- * clResetEntEffects. `num` is below MAX_EDICTS.
- */
-export function clAddEntityEffects(
-  num: number,
-  trail: number,
-  emit: number,
-): void {
-  clEffectsNums[clEffectsCount++] = num;
-  clTrailnum[num] = trail;
-  clEmitnum[num] = emit;
-}
-
-/**
- * One entity's particle effects from an FTE delta (fte.ts), which keeps
- * them in netstate. clResetEntEffects forgets them at the next serverinfo.
+ * One entity's particle effects, from an FTE delta (fte.ts), which keeps
+ * them in netstate, or a PROTOCOL_ICARO snapshot (entity_ext.ts).
+ * clResetEntEffects forgets them at the next serverinfo.
  */
 export function clSetEntityEffects(
   num: number,
@@ -152,10 +134,6 @@ export function clSetEntityEffects(
   emit: number,
 ): void {
   if (num >= MAX_EDICTS) return;
-  if (clTrailnum[num] === 0 && clEmitnum[num] === 0) {
-    if (trail === 0 && emit === 0) return;
-    clEffectsNums[clEffectsCount++] = num;
-  }
   clTrailnum[num] = trail;
   clEmitnum[num] = emit;
 }

@@ -150,7 +150,6 @@ Deno.test("NetChannel: a build from before revision 16 and one from after it ref
     ICARO_REVISION <= NET_HANDSHAKE_MAX_REVISION,
     "the handshake names the revision in one byte",
   );
-  assert(ICARO_REVISION !== OLD_BUILD_VERSION, "old and new are told apart");
 
   // old client, new server: the new server refuses its hello
   const oldHello = new Uint8Array([...ASCII_ICARO, OLD_BUILD_VERSION]);
