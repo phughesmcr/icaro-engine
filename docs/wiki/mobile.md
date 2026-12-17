@@ -19,7 +19,7 @@ opened on one.
   `touch_editor.ts`.
 - `src/platform/browser/`: `autosave.ts`, `context_loss.ts`, `wake_lock.ts` and
   `webxr.ts`.
-- `src/ui/menu/touch.ts`: the Touch Controls page.
+- `src/ui/menu/touch.ts`: the Touch Controls page and its Advanced page.
 
 Comments in the code cite features by "mobile roadmap" item numbers; the roadmap is
 [in git](../README.md#deleted-documents).
@@ -40,6 +40,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Look speed that grows with the screen (`touch_look_screen`) or the drag (`touch_look_accel`) | done | the first only on screens over 430 pixels on their short side |
 | Aim assist (`touch_aimassist`) | partial | up and down only; see Decisions |
 | Auto-fire (`touch_autofire`) | done | off by default; see [Auto-fire](#auto-fire) |
+| Finger-sized Touch Controls rows, with Simple, Standard and Gyro presets | done | a tap acts at once; other menus still take two taps on their small rows; a sideways drag adjusts the selected row, wherever it starts; tried only on emulated phones (unchecked) |
 | Vibration | done | |
 | Sound comes back after a call or other interruption on iOS | done | |
 | Hiding the page opens the menu in single player, and saves the game | done | the launcher then offers to continue |
@@ -65,9 +66,10 @@ FIRE stays in the base: it moves on from the results screen, as JUMP does, and
 
 ## Auto-fire
 
-With `touch_autofire 1` (archived, off by default, not yet on the Touch Controls page)
-the game holds attack for a touch player while a live enemy is under the crosshair with
-a clear line to it, and for a tenth of a second after. FIRE works as always. A gamepad,
+With `touch_autofire 1` (archived, off by default, in no preset) the game holds attack for
+a touch player while a live enemy is under the crosshair with a clear line to it, and for
+a tenth of a second after. The Touch Controls page has its Auto-Fire row where the game
+has weapon rules for it. FIRE works as always. A gamepad,
 a mouse, a menu, the console, a demo, the results screen and death stop it.
 
 - It runs on the player's own device and sends the same attack button FIRE does, so a

@@ -4,6 +4,7 @@
 import { assertEqual } from "../../support/assert.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
+import { sv_aim } from "../../../src/sim/server_cvars.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import {
   TC_BindClient,
@@ -151,7 +152,22 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
-  const changed = ["touch_sensitivity", "volume", "viewsize", "sensitivity"];
+  const pageCvars = [
+    "touch_sensitivity",
+    "touch_gyro",
+    "touch_aimassist",
+    "touch_size",
+    "touch_lefthanded",
+    "touch_look_screen",
+    "touch_look_accel",
+  ];
+  const changed = [
+    ...pageCvars,
+    "sv_aim",
+    "volume",
+    "viewsize",
+    "sensitivity",
+  ];
   let saved = [];
   try {
     cmd.cbufInit();
@@ -173,6 +189,12 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
         });
       }
     }
+    if (cvar.cvarFindVar("sv_aim") === null) {
+      cvar.cvarRegisterVariable(sv_aim);
+    }
+    if (cvar.cvarFindVar("touch_hud") === null) {
+      cvar.cvarRegisterVariable({ name: "touch_hud", string: "1", value: 1 });
+    }
     saved = changed.map((name) => [name, cvar.cvarVariableString(name)]);
 
     // Tap at a point in the 320x200 menu space
@@ -180,6 +202,15 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     const h = drawGetVirtualHeight();
     const tap = (vx, vy) =>
       menu_dispatch.mTouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
+    const finger = (vx, vy) =>
+      menu_dispatch.mTouchInput(
+        vx + (w - 320) / 2,
+        vy + (h - 200) / 2,
+        w,
+        h,
+        true,
+      );
+    const cursor = () => menu_dispatch.mAgentState().cursor;
     const near = (a, b, m) =>
       assertEqual(
         Math.abs(a - b) < 1e-6,
@@ -195,64 +226,107 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
       menu_state_ns.m_touch,
       "Touch controls row opens the page",
     );
+    for (const name of pageCvars) cvar.cvarReset(name);
 
-    // Look Speed slider (row 0, y 48): ends of the slider and the middle, snapped to 0.25
-    tap(300, 52);
+    // Its rows are big: a finger acts on the first tap, on any row
+    const top = menu_touch.TOUCH_TOP;
+    const rowH = menu_draw.M_BIG_ROW;
+    const lefty = menu_touch.mTouchShowRow("touch_lefthanded");
+    menu_touch.mTouchShowRow("touch_sensitivity"); // the cursor is elsewhere
+    finger(100, lefty);
+    assertEqual(touch.touch_lefthanded.value, 1, "one tap toggles");
+
+    // Look Speed: ends of the slider and the middle, snapped to 0.25
+    const look = menu_touch.mTouchShowRow("touch_sensitivity");
+    finger(300, look);
     near(touch.touch_sensitivity.value, 3, "right end is the maximum");
-    tap(210, 52);
+    finger(210, look);
     near(touch.touch_sensitivity.value, 0.25, "left cap is the minimum");
-    tap(256, 52);
+    finger(256, look);
     near(touch.touch_sensitivity.value, 1.75, "middle snaps to a step");
     // the port's row has the slider's ends, left then right
-    const look = menu_dispatch.mMenuRows().find((r) =>
-      r.id === "touch.sensitivity"
-    );
+    const row = (id) => menu_dispatch.mMenuRows().find((r) => r.id === id);
+    const speed = row("touch.sensitivity");
     assertEqual(
-      [look.kind, look.value, look.min, look.max].join(" "),
+      [speed.kind, speed.value, speed.min, speed.max].join(" "),
       "slider 1.75 0.25 3",
       "Look Speed row",
     );
-
-    // Gyro Aiming (row 1) is a choice: a tap steps it, wrapping, and
-    // left from off wraps to the last
-    const gyro = touch.touch_gyro.value;
-    try {
-      cvar.cvarSetValue("touch_gyro", 2);
-      tap(100, 48 + 8 + 4);
-      assertEqual(touch.touch_gyro.value, 3, "tap steps the choice");
-      tap(100, 48 + 8 + 4);
-      assertEqual(touch.touch_gyro.value, 0, "and wraps to off");
-      menu_dispatch.mKeydown(keyCodes.K_LEFTARROW);
-      assertEqual(touch.touch_gyro.value, 3, "left from off wraps");
-    } finally {
-      cvar.cvarSetValue("touch_gyro", gyro);
-    }
-
-    // Tapping a label steps a slider up and flips a toggle
-    tap(100, 52);
+    // Tapping a slider's label steps it up
+    finger(100, look);
     near(touch.touch_sensitivity.value, 2, "label tap steps up");
-    const lefty = touch.touch_lefthanded.value;
-    tap(100, 48 + 6 * 8 + 4);
-    assertEqual(
-      touch.touch_lefthanded.value,
-      lefty ? 0 : 1,
-      "Left-Handed toggles",
-    );
-    tap(100, 48 + 6 * 8 + 4);
 
-    // Look Screen-Size toggles; Look Acceleration slides
-    const screenOn = touch.touch_look_screen.value;
-    const accel = touch.touch_look_accel.value;
-    try {
-      cvar.cvarSetValue("touch_look_screen", 1);
-      tap(100, 48 + menu_touch.mTouchRow("touch_look_screen") * 8 + 4);
-      assertEqual(touch.touch_look_screen.value, 0, "Look Screen-Size toggles");
-      tap(300, 48 + menu_touch.mTouchRow("touch_look_accel") * 8 + 4);
-      near(touch.touch_look_accel.value, 2, "Look Acceleration maximum");
-    } finally {
-      cvar.cvarSetValue("touch_look_screen", screenOn);
-      cvar.cvarSetValue("touch_look_accel", accel);
+    // Presets: a tap on a name sets it; anything else in its values is Custom
+    const preset = () => row("touch.preset").value;
+    const presetY = top + rowH / 2;
+    assertEqual(preset(), "Custom", "after the changes above");
+    finger(130, presetY);
+    assertEqual(preset(), "Simple", "first name");
+    near(touch.touch_size.value, 1.3, "Simple has larger buttons");
+    near(cvar.cvarFindVar("sv_aim").value, 0.93, "and writes sv_aim");
+    finger(270, presetY);
+    assertEqual(preset(), "Gyro", "third name");
+    assertEqual(touch.touch_gyro.value, 2, "gyro while aiming");
+    near(cvar.cvarFindVar("sv_aim").value, 1, "aim assist off again");
+    finger(200, presetY);
+    assertEqual(preset(), "Standard", "second name");
+    for (const name of Object.keys(menu_touch.TOUCH_PRESETS)) {
+      const v = cvar.cvarFindVar(name);
+      assertEqual(v.string, v.defaultString, name + " at its default");
     }
+    finger(60, presetY);
+    assertEqual(preset(), "Standard", "the label changes nothing");
+    menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);
+    assertEqual(preset(), "Gyro", "right steps the preset");
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    assertEqual(preset(), "Simple", "Enter wraps to the first");
+    cvar.cvarSet("sv_aim", "1"); // set elsewhere: the value in use counts
+    assertEqual(preset(), "Custom", "aim assist no longer matches");
+    menu_dispatch.mKeydown(keyCodes.K_LEFTARROW);
+    assertEqual(preset(), "Gyro", "left from Custom takes the last");
+
+    // Seven rows fit: no "More" button, and Advanced is the last row
+    assertEqual(menu_dispatch.mMenuRows().length, 7, "first page");
+    finger(100, top + 6 * rowH + rowH / 2);
+    assertEqual(row("touch.sensitivity"), undefined, "Advanced page");
+    assertEqual(menuState.mState, menu_state_ns.m_touch, "same menu");
+    assertEqual(cursor(), 0, "from its first row");
+
+    // Gyro Aiming is a choice: a tap steps it, wrapping
+    cvar.cvarSetValue("touch_gyro", 2);
+    const gyro = menu_touch.mTouchShowRow("touch_gyro");
+    finger(100, gyro);
+    assertEqual(touch.touch_gyro.value, 3, "tap steps the choice");
+    finger(100, gyro);
+    assertEqual(touch.touch_gyro.value, 0, "and wraps to off");
+    menu_dispatch.mKeydown(keyCodes.K_LEFTARROW);
+    assertEqual(touch.touch_gyro.value, 3, "left from off wraps");
+
+    // A list too long to show at once: "More" scrolls it, and so does the
+    // cursor; rows keep their index
+    const count = menu_dispatch.mMenuRows().length;
+    assertEqual(count, 10, "with Quake's Touch HUD");
+    const first = menu_dispatch.mMenuRowAt(160, top + 4);
+    assertEqual(first, 0, "scrolled to the top");
+    finger(160, top + 6 * rowH + 12);
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 4, "the rest");
+    assertEqual(cursor(), 4, "the cursor comes along");
+    finger(160, top + 6 * rowH + 12);
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 0, "back to the top");
+    menu_dispatch.mKeydown(keyCodes.K_UPARROW);
+    assertEqual(cursor(), count - 1, "up wraps to the last row");
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 4, "and shows it");
+
+    const screenOn = menu_touch.mTouchShowRow("touch_look_screen");
+    finger(100, screenOn);
+    assertEqual(touch.touch_look_screen.value, 0, "Look Screen-Size toggles");
+    finger(300, menu_touch.mTouchShowRow("touch_look_accel"));
+    near(touch.touch_look_accel.value, 2, "Look Acceleration maximum");
+
+    // Escape goes back to the first page, on the row that opened this one
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+    assertEqual(menuState.mState, menu_state_ns.m_touch, "first page");
+    assertEqual(cursor(), 6, "on Advanced");
 
     // Escape goes back to Options; a tap on the Sound Volume slider (row 8) sets it
     menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
@@ -1143,15 +1217,16 @@ Deno.test("Game Options' rows follow its cursor and show what it draws", async (
     cmd.cmdExecuteString("menu_gameoptions");
     const rows = portRows("gameoptions");
     assertEqual(
-      rows.slice(0, 11).map((r) => r.id.replace("gameoptions.", "")).join(
+      rows.slice(0, 9).map((r) => r.id.replace("gameoptions.", "")).join(
         " ",
       ),
+      // no lobby here, so no Listed row (menu_room_list_test.ts)
       "begin maxplayers game_type teamplay skill fraglimit timelimit " +
-        "episode level listed",
+        "episode level",
       "ids in cursor order",
     );
     cursorTo("gameoptions.begin");
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 9; i++) {
       assertEqual(menu_dispatch.mAgentState().cursor, i, "cursor " + i);
       menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }

@@ -110,8 +110,8 @@ let source: () => Promise<HostSource> | null = () => {
   if (netMultiplayerAvailable() === false) return null;
   const lobby = netLobbyServer();
   if (lobby === null) return null;
-  return netQueryRooms(lobby).then((reply) => ({
-    reply,
+  return netQueryRooms(lobby).then(({ rooms }) => ({
+    reply: rooms,
     join: (id: string) => netLobbyJoinURL(lobby, id),
   }));
 };

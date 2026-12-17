@@ -190,6 +190,7 @@ function initMenu() {
         new URLSearchParams(globalThis.location.search).get("server"),
       ),
     netCanHostInBrowser: () => canHost,
+    netQueryRooms: () => Promise.resolve({ publicRooms: true, rooms: [] }),
     netHostRoom: (config) => {
       hosted.push(config);
       return hostReply();
@@ -226,6 +227,7 @@ async function beginGame(
     try {
       setLocalServerLink(localServer(), link);
       cmd.cmdExecuteString("menu_gameoptions");
+      await settle(); // the lobby says it has a list: Listed is shown
       menu_dispatch.mKeydown(keyCodes.K_DOWNARROW); // Max players
       for (let i = 0; i < 20; i++) {
         menu_dispatch.mKeydown(keyCodes.K_RIGHTARROW);

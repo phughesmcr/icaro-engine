@@ -203,8 +203,7 @@ const gyroState: GyroFilter = { x: 0, y: 0, outX: 0, outY: 0 }; // gyroFilter st
 // Layout inputs last applied (re-laid out when a cvar changes)
 let layoutKey = "";
 let layoutVersion = -1; // touch_layout.ts's tlVersion last applied
-let stickScale = -1; // touch_size and opacity the stick was built for
-let stickOpacity = -1;
+let stickScale = -1; // touch_size the stick was built for
 let stickMirror = false; // touch_lefthanded the stick was built for
 let editing = false; // touch_editor.ts is open: show every button, take no input
 /** A button's centre, size and hidden flag (tlButton's out) */
@@ -538,7 +537,9 @@ function touchCreateUI(container: HTMLElement): void {
 	`,
   );
 
-  // Move stick zone (the stick appears where the thumb lands)
+  // Move stick zone (the stick appears where the thumb lands). Its z-index
+  // keeps the stick, which nipplejs puts at 999, under the buttons at any
+  // touch_opacity
   moveZone = makeDiv(
     "touch-move",
     `
@@ -548,6 +549,7 @@ function touchCreateUI(container: HTMLElement): void {
 		height: 100%;
 		pointer-events: auto;
 		touch-action: none;
+		z-index: 0;
 	`,
   );
 
@@ -659,6 +661,8 @@ function touchLayout() {
 
   moveZone.style[far] = "0";
   moveZone.style[near] = "";
+  // nipplejs shows a held stick at opacity 1: fade its zone instead
+  moveZone.style.opacity = String(opacity);
   lookArea.style[near] = "0";
   lookArea.style[far] = "";
 
@@ -809,7 +813,7 @@ function touchLayout() {
   // was mirrored: rebuild it when either changes
   if (
     stickManager !== null &&
-    (scale !== stickScale || opacity !== stickOpacity || mirror !== stickMirror)
+    (scale !== stickScale || mirror !== stickMirror)
   ) {
     stickDestroy();
     stickCreate();
@@ -1824,18 +1828,17 @@ function stickCreate(): void {
   if (nipplejs === null || moveZone === null || stickManager !== null) return;
 
   const scale = Math.min(Math.max(touch_size.value || 1, 0.5), 2);
-  const opacity = Math.min(Math.max(touch_opacity.value, 0.1), 1);
   stickScale = scale;
-  stickOpacity = opacity;
   stickMirror = touch_lefthanded.value !== 0;
   stickManager = nipplejs.create({
     zone: moveZone,
     mode: "dynamic",
     size: Math.round(JOYSTICK_SIZE * scale),
-    color: "white",
+    // A see-through base, so it doesn't hide the game, under a solid knob
+    // (nipplejs draws the knob at half opacity)
+    color: { front: "white", back: "rgba(255, 255, 255, 0.25)" },
     fadeTime: 120,
     multitouch: false,
-    restOpacity: opacity,
   });
 
   // nipplejs 1.x passes one event object; 0.x passed ( event, data )
@@ -1914,8 +1917,10 @@ export function touchReleaseButtons(): void {
 // GYRO AIMING
 //
 // devicemotion rotationRate is angular velocity in degrees per second about the
-// device axes (beta: x, short edge; gamma: y, long edge; alpha: z, out of the
-// screen). It is rotated into screen axes for the current orientation, then
+// device axes (alpha: x, short edge; beta: y, long edge; gamma: z, out of the
+// screen). That is the order Chromium and WebKit fill in and the spec's getters
+// describe, though one worked example in the spec still shows the order of
+// deviceorientation's angles. It is rotated into screen axes for the current orientation, then
 // integrated over the time between events: rotation about the screen's
 // vertical axis turns, about its horizontal axis pitches. Rotation about the
 // screen normal (roll) is added to yaw ("local space" gyro), so turning while
@@ -1949,9 +1954,9 @@ function onDeviceMotion(e: DeviceMotionEvent): void {
   const s = Math.sin(angle);
 
   // Device axes to screen axes (x right, y up, z towards the viewer)
-  const wx = r.beta * c - r.gamma * s;
-  const wy = r.beta * s + r.gamma * c;
-  const wz = r.alpha;
+  const wx = r.alpha * c - r.beta * s;
+  const wy = r.alpha * s + r.beta * c;
+  const wz = r.gamma;
 
   if (
     !gyroModeActive(

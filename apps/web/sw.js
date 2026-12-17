@@ -102,6 +102,7 @@ const GAME_PAKS = [];
 const SHELL = [
   "./",
   "index.html",
+  "privacy/",
   "src/main.ts",
   "manifest.webmanifest",
   "static/icon.svg",

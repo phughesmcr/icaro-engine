@@ -59,6 +59,8 @@ interface RTCLobbyRoom {
   id: string;
   /** the ?base= name of the content the room runs */
   base?: unknown;
+  /** the host's ICARO_REVISION; an older host or lobby gives none */
+  revision?: unknown;
   /** to a joiner: how long its ICE servers last, in seconds */
   iceTtl?: number;
   /** to a joiner: the ticket that renews them (apps/lobby/lobby_rtc.ts) */
@@ -87,6 +89,8 @@ interface RTCLobbyHostRequest {
   public: boolean;
   /** the host page's sysPageBase */
   base: string | null;
+  /** ICARO_REVISION, so a joiner on another build hears before connecting */
+  revision: number;
   options?: unknown;
   turnstile?: string;
 }
@@ -128,6 +132,7 @@ const _decoder = new TextDecoder();
 
 let rtcLobbyUrl: (() => string | null) | null = null; // () => the lobby's WebSocket URL, or null
 let rtcLobbyListening: (() => boolean) | null = null; // () => true while the server accepts players
+let rtcLobbyRevision = 0; // ICARO_REVISION, which net/ passes down
 let hostSession: RTCLobbySession | null = null; // the hosted room's lobby session
 let hostToken = 0; // bumped to cancel a HostRoom in progress
 let hostTimer: ReturnType<typeof setInterval> | null = null;
@@ -140,6 +145,35 @@ let joinVerifying = false; // a join is waiting on the Turnstile widget
 // The newest join's room and renewal ticket, kept after leave(): renewIce
 // and a reconnect to that room send it
 let joinTicket: { code: string; ticket: string } | null = null;
+
+// Offers to reload this page at url, for a room on a newer build; the app sets
+// it (rtcLobbySetReloadOffer). Offered once a room, so retries don't repeat it
+let rtcLobbyReloadOffer: ((url: string) => void) | null = null;
+let reloadOfferedFor: string | null = null;
+
+export function rtcLobbySetReloadOffer(
+  offer: ((url: string) => void) | null,
+): void {
+  rtcLobbyReloadOffer = offer;
+  reloadOfferedFor = null;
+}
+
+// Throws if the room's host runs another protocol revision, saying whose page
+// is the old one. No revision (an older host or lobby) passes: the server's
+// hello still checks it (src/client/net/parse/signon.ts)
+function _rtcLobbyCheckRevision(code: string): void {
+  const theirs = joinSession?.room?.revision;
+  if (typeof theirs !== "number" || theirs === rtcLobbyRevision) return;
+  if (theirs < rtcLobbyRevision) {
+    // At most 26 letters, the room the menu has
+    throw _rtcLobbyError("Host must reload the page");
+  }
+  if (rtcLobbyReloadOffer !== null && reloadOfferedFor !== code) {
+    reloadOfferedFor = code;
+    rtcLobbyReloadOffer(sysPageURL(code));
+  }
+  throw _rtcLobbyError("Reload the page to join");
+}
 
 // Where a host gets a Turnstile token (src/platform/browser/turnstile.ts);
 // tests replace it
@@ -472,11 +506,13 @@ const rtcLobbySignaller: RTCSignaller = {
     return session;
   },
 
-  // Throws if the joined room runs other content than this page: a map of the
+  // Throws if the joined room runs another build (_rtcLobbyCheckRevision) or
+  // other content than this page: a map of the
   // same name would load in the host's place. The page first starts again on
   // the room's content if any player can have it. The lobby's word reaches
   // the address only as one of those names; an older lobby says nothing.
   checkContent(code: string) {
+    _rtcLobbyCheckRevision(code);
     const base = joinSession?.room?.base;
     const own = sysPageBase();
     if (typeof base !== "string" || own === null || base === own) return;
@@ -514,9 +550,11 @@ const rtcLobbySignaller: RTCSignaller = {
 export function rtcLobbyInit(
   lobbyUrl: () => string | null,
   listening: () => boolean,
+  revision: number,
 ): void {
   rtcLobbyUrl = lobbyUrl;
   rtcLobbyListening = listening;
+  rtcLobbyRevision = revision;
   rtcSetSignaller(rtcLobbySignaller);
 
   // A joiner's lobby socket goes with the page; a host's room ends through
@@ -619,6 +657,7 @@ export async function rtcLobbyHostRoom(
     hostName: config.hostName,
     public: config.public === true,
     base: sysPageBase(),
+    revision: rtcLobbyRevision,
   };
   if (config.options !== undefined) request.options = config.options;
 
