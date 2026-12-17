@@ -255,11 +255,6 @@ Deno.test("sw: routes each kind of request", () => {
     [SCOPE + "static/librequake/id1/maps/lqdm1.bsp", undefined, "passthrough"],
     // the vendored libraries are this origin's files
     [
-      SCOPE + "static/vendor/nipplejs-1.0.4/index.mjs",
-      undefined,
-      "network",
-    ],
-    [
       SCOPE + "static/vendor/zip.js-2.25.1/zip-module.wasm",
       undefined,
       "network",
