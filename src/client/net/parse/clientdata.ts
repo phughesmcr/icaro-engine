@@ -24,7 +24,7 @@ import {
   msgReadAngle16,
   msgReadByte,
   msgReadChar,
-  msgReadCoord,
+  msgReadFloat,
   msgReadLong,
   msgReadShort,
 } from "../../../net/msg_read.ts";
@@ -222,8 +222,10 @@ export function clParseClientdata(
       cl.stats[STAT_ACTIVEWEAPON] = i;
     }
   } else {
-    if (cl.stats[STAT_ACTIVEWEAPON] !== (1 << i)) {
-      cl.stats[STAT_ACTIVEWEAPON] = 1 << i;
+    // Not in C: 255 is no weapon (the server sends it for weapon 0)
+    const weapon = i < 32 ? 1 << i : 0;
+    if (cl.stats[STAT_ACTIVEWEAPON] !== weapon) {
+      cl.stats[STAT_ACTIVEWEAPON] = weapon;
     }
   }
 
@@ -320,9 +322,9 @@ export function clParsePlayerInfo() {
 
   // Always read origin and frame
   const origin = _playerinfoOrigin;
-  origin[0] = msgReadCoord();
-  origin[1] = msgReadCoord();
-  origin[2] = msgReadCoord();
+  origin[0] = msgReadFloat(); // QW: 1/8 coords
+  origin[1] = msgReadFloat();
+  origin[2] = msgReadFloat();
 
   const frame = msgReadShort() & 0xFFFF; // QW: a byte (protocol.ts)
 

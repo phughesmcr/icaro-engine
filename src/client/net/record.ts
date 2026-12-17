@@ -937,6 +937,11 @@ function writeEntity(
   if (bits & U_LERPFINISH) wb(lerp);
 }
 
+// 999's stats are two bytes (SU_*2): a bigger count stops at 65535, not wraps
+function recStat(i: number): number {
+  return Math.max(0, Math.min(0xFFFF, cl.stats[i]));
+}
+
 /**
  * svc_clientdata in FitzQuake's layout, from the values the client parsed.
  * @see Ironwail Quake/sv_main.c SV_WriteClientdataToMessage
@@ -955,15 +960,15 @@ function writeClientdata(): void {
   }
   const weaponframe = stats[STAT_WEAPONFRAME];
   if (weaponframe !== 0) bits |= SU_WEAPONFRAME;
-  if (stats[STAT_ARMOR] !== 0) bits |= SU_ARMOR;
+  if (recStat(STAT_ARMOR) !== 0) bits |= SU_ARMOR;
   bits |= SU_WEAPON; // always, as the server does
-  if ((stats[STAT_WEAPON] & 0xff00) !== 0) bits |= SU_WEAPON2;
-  if ((stats[STAT_ARMOR] & 0xff00) !== 0) bits |= SU_ARMOR2;
-  if ((stats[STAT_AMMO] & 0xff00) !== 0) bits |= SU_AMMO2;
-  if ((stats[STAT_SHELLS] & 0xff00) !== 0) bits |= SU_SHELLS2;
-  if ((stats[STAT_NAILS] & 0xff00) !== 0) bits |= SU_NAILS2;
-  if ((stats[STAT_ROCKETS] & 0xff00) !== 0) bits |= SU_ROCKETS2;
-  if ((stats[STAT_CELLS] & 0xff00) !== 0) bits |= SU_CELLS2;
+  if ((recStat(STAT_WEAPON) & 0xff00) !== 0) bits |= SU_WEAPON2;
+  if ((recStat(STAT_ARMOR) & 0xff00) !== 0) bits |= SU_ARMOR2;
+  if ((recStat(STAT_AMMO) & 0xff00) !== 0) bits |= SU_AMMO2;
+  if ((recStat(STAT_SHELLS) & 0xff00) !== 0) bits |= SU_SHELLS2;
+  if ((recStat(STAT_NAILS) & 0xff00) !== 0) bits |= SU_NAILS2;
+  if ((recStat(STAT_ROCKETS) & 0xff00) !== 0) bits |= SU_ROCKETS2;
+  if ((recStat(STAT_CELLS) & 0xff00) !== 0) bits |= SU_CELLS2;
   if ((weaponframe & 0xff00) !== 0) bits |= SU_WEAPONFRAME2;
   if (cl.viewent.alpha !== ENTALPHA_DEFAULT) bits |= SU_WEAPONALPHA;
   // the bytes above the first two follow only when named, as the server does
@@ -985,14 +990,14 @@ function writeClientdata(): void {
   }
   wl(cl.items);
   if (bits & SU_WEAPONFRAME) wb(weaponframe);
-  if (bits & SU_ARMOR) wb(stats[STAT_ARMOR]);
-  wb(stats[STAT_WEAPON]);
+  if (bits & SU_ARMOR) wb(recStat(STAT_ARMOR));
+  wb(recStat(STAT_WEAPON));
   ws(stats[STAT_HEALTH]);
-  wb(stats[STAT_AMMO]);
-  wb(stats[STAT_SHELLS]);
-  wb(stats[STAT_NAILS]);
-  wb(stats[STAT_ROCKETS]);
-  wb(stats[STAT_CELLS]);
+  wb(recStat(STAT_AMMO));
+  wb(recStat(STAT_SHELLS));
+  wb(recStat(STAT_NAILS));
+  wb(recStat(STAT_ROCKETS));
+  wb(recStat(STAT_CELLS));
   const active = stats[STAT_ACTIVEWEAPON];
   // a mission pack's stat is a bit, and the message carries its number
   wb(
@@ -1000,13 +1005,13 @@ function writeClientdata(): void {
       active :
       31 - Math.clz32(active),
   );
-  if (bits & SU_WEAPON2) wb(stats[STAT_WEAPON] >> 8);
-  if (bits & SU_ARMOR2) wb(stats[STAT_ARMOR] >> 8);
-  if (bits & SU_AMMO2) wb(stats[STAT_AMMO] >> 8);
-  if (bits & SU_SHELLS2) wb(stats[STAT_SHELLS] >> 8);
-  if (bits & SU_NAILS2) wb(stats[STAT_NAILS] >> 8);
-  if (bits & SU_ROCKETS2) wb(stats[STAT_ROCKETS] >> 8);
-  if (bits & SU_CELLS2) wb(stats[STAT_CELLS] >> 8);
+  if (bits & SU_WEAPON2) wb(recStat(STAT_WEAPON) >> 8);
+  if (bits & SU_ARMOR2) wb(recStat(STAT_ARMOR) >> 8);
+  if (bits & SU_AMMO2) wb(recStat(STAT_AMMO) >> 8);
+  if (bits & SU_SHELLS2) wb(recStat(STAT_SHELLS) >> 8);
+  if (bits & SU_NAILS2) wb(recStat(STAT_NAILS) >> 8);
+  if (bits & SU_ROCKETS2) wb(recStat(STAT_ROCKETS) >> 8);
+  if (bits & SU_CELLS2) wb(recStat(STAT_CELLS) >> 8);
   if (bits & SU_WEAPONFRAME2) wb(weaponframe >> 8);
   if (bits & SU_WEAPONALPHA) wb(cl.viewent.alpha);
 }

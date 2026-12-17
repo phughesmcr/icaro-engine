@@ -2,11 +2,27 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
+import {
+  msgBeginReading,
+  msgReadByte,
+  msgReadLong,
+  msgReadShort,
+} from "../../src/net/msg_read.ts";
+import { msgState } from "../../src/net/msg_state.ts";
+import { comArgsState } from "../../src/console/args_state.ts";
 import { SizeBuf, szAlloc } from "../../src/net/sizebuf.ts";
 import { Edict, progsDeps } from "../../src/vm/progs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
+  SU_AMMO2,
+  SU_ARMOR,
+  SU_ARMOR2,
+  SU_CELLS2,
+  SU_EXTEND1,
   SU_ITEMS,
+  SU_NAILS2,
+  SU_ROCKETS2,
+  SU_SHELLS2,
   SU_WEAPON,
   svc_clientdata,
 } from "../../src/games/shared/protocol.ts";
@@ -100,4 +116,101 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     svUser.svPlayer = oldPlayer;
   }
   assertEqual(errors[0], "bad dmg_inflictor edict number 1048576", "error");
+});
+
+// Reads the svc_clientdata of an entity with no view height, punch or velocity
+// as the client does (FitzQuake's layout, Icaro's short weapon model), and
+// the end of the message; returns the stats the way clParseClientdata sums them
+function readClientdata(ent) {
+  const msg = new SizeBuf();
+  szAlloc(msg, 64);
+  svUser.svPlayer = ent;
+  svWriteClientdataToMessage(ent, msg);
+  const old = msgState.netMessage;
+  msgState.netMessage = msg;
+  try {
+    msgBeginReading();
+    assertEqual(msgReadByte(), svc_clientdata, "clientdata opcode");
+    let bits = msgReadShort() & 0xFFFF;
+    if (bits & SU_EXTEND1) bits |= msgReadByte() << 16;
+    const d = {};
+    msgReadLong(); // items
+    d.armor = bits & SU_ARMOR ? msgReadByte() : 0;
+    msgReadShort(); // weapon model
+    msgReadShort(); // health
+    d.ammo = msgReadByte();
+    d.shells = msgReadByte();
+    d.nails = msgReadByte();
+    d.rockets = msgReadByte();
+    d.cells = msgReadByte();
+    d.weapon = msgReadByte();
+    if (bits & SU_ARMOR2) d.armor |= msgReadByte() << 8;
+    if (bits & SU_AMMO2) d.ammo |= msgReadByte() << 8;
+    if (bits & SU_SHELLS2) d.shells |= msgReadByte() << 8;
+    if (bits & SU_NAILS2) d.nails |= msgReadByte() << 8;
+    if (bits & SU_ROCKETS2) d.rockets |= msgReadByte() << 8;
+    if (bits & SU_CELLS2) d.cells |= msgReadByte() << 8;
+    assertEqual(msgState.msgBadRead, false, "no read past the end");
+    assertEqual(
+      msg.cursize,
+      msgState.msgReadCount,
+      "the message is read to its end",
+    );
+    return d;
+  } finally {
+    msgState.netMessage = old;
+  }
+}
+
+Deno.test("SV_WriteClientdataToMessage carries ammo and armour above 255, in FitzQuake's high bytes", () => {
+  const ent = new Edict(1, 105);
+  const oldPlayer = svUser.svPlayer;
+  const oldMission = comArgsState.missionPack;
+  try {
+    comArgsState.missionPack = false;
+    ent.v.view_ofs[2] = DEFAULT_VIEWHEIGHT;
+    ent.v.armorvalue = 250;
+    ent.v.currentammo = 70000; // more than a short holds
+    ent.v.ammo_shells = 300;
+    ent.v.ammo_nails = 255;
+    ent.v.ammo_rockets = 256;
+    ent.v.ammo_cells = -4;
+    ent.v.weapon = 4;
+    const d = readClientdata(ent);
+    assertEqual(d.armor, 250, "armour");
+    assertEqual(d.ammo, 65535, "ammo past 65535 stops there");
+    assertEqual(d.shells, 300, "shells");
+    assertEqual(d.nails, 255, "nails");
+    assertEqual(d.rockets, 256, "rockets");
+    assertEqual(d.cells, 0, "negative cells");
+    assertEqual(d.weapon, 4, "weapon");
+    ent.v.armorvalue = 0;
+    ent.v.ammo_shells = 20;
+    assertEqual(readClientdata(ent).shells, 20, "a small count");
+  } finally {
+    comArgsState.missionPack = oldMission;
+    svUser.svPlayer = oldPlayer;
+  }
+});
+
+Deno.test("SV_WriteClientdataToMessage always sends a mission pack's weapon byte", () => {
+  const ent = new Edict(1, 105);
+  const oldPlayer = svUser.svPlayer;
+  const oldMission = comArgsState.missionPack;
+  try {
+    comArgsState.missionPack = true;
+    ent.v.view_ofs[2] = DEFAULT_VIEWHEIGHT;
+    ent.v.ammo_shells = 7;
+    ent.v.ammo_cells = 9;
+    ent.v.weapon = 4096; // a bit: its number goes
+    assertEqual(readClientdata(ent).weapon, 12, "the bit's number");
+    ent.v.weapon = 0; // none: a byte still goes, and the shells follow it
+    const d = readClientdata(ent);
+    assertEqual(d.weapon, 255, "no weapon");
+    assertEqual(d.shells, 7, "shells, not shifted");
+    assertEqual(d.cells, 9, "cells, not shifted");
+  } finally {
+    comArgsState.missionPack = oldMission;
+    svUser.svPlayer = oldPlayer;
+  }
 });

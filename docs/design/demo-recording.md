@@ -41,7 +41,7 @@ packet. The entity messages of 1015 can then change without changing recordings.
 | Entities | the parsed snapshot, against each entity's baseline, as `U_*` fast updates |
 | Players | their `svc_playerinfo`, as entities 1 to `maxclients` |
 | The local player | the origin the server sent, never the predicted one |
-| `svc_clientdata` | the parsed values, in FitzQuake's layout (`SU_WEAPON2` for a model above 255) |
+| `svc_clientdata` | the parsed values, in FitzQuake's layout (`SU_WEAPON2` for a model above 255, `SU_ARMOR2` to `SU_CELLS2` for a count above 255, stopping at 65535) |
 | Scale, alpha and lerp finish | `U_SCALE`, `U_ALPHA` and `U_LERPFINISH` |
 | Other messages that both protocols have | their own bytes, with the coordinates doubled |
 
