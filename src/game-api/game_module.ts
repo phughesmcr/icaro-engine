@@ -371,6 +371,11 @@ export interface GameClient {
    * then. Called every frame.
    */
   hasWeapons(items: number, stats: ArrayLike<number>): boolean;
+  /**
+   * Web-only: what touch_autofire may shoot at and with which weapons, or
+   * null for a game it must never fire in. Asked once a map.
+   */
+  autoFireRules(): Readonly<AutoFireRules> | null;
 
   // The screen, which belongs on GameClient:
   // core's keys.ts and console.ts and host/commands/ reach it through here
@@ -383,6 +388,27 @@ export interface GameClient {
   endLoadingPlaque(): void;
   /** scrModalMessage */
   modalMessage(text: string, callback: (yes: boolean) => void): void;
+}
+
+/** What a live enemy is drawn with, by model name (crosshair_target.ts) */
+export interface TargetRules {
+  readonly monsterModels: ReadonlySet<string>;
+  /** Another player's; one drawn with any other isn't aimed at */
+  readonly playerModel: string;
+}
+
+/** A weapon that may fire by itself (touch_autofire) */
+export interface AutoFireWeapon {
+  /** The farthest it fires at, in units */
+  readonly range: number;
+  /** It kills its owner in water (Quake's lightning gun) */
+  readonly discharges?: boolean;
+}
+
+/** GameClient.autoFireRules */
+export interface AutoFireRules extends TargetRules {
+  /** By view model name */
+  readonly weapons: ReadonlyMap<string, AutoFireWeapon>;
 }
 
 /**
