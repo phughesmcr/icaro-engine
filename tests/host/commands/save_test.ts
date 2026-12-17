@@ -40,13 +40,13 @@ if (cvar.cvarFindVar("nomonsters") === null) {
   cvar.cvarRegisterVariable(pr_edict.nomonsters);
 }
 
-// A hand-written 2021 rerelease (version 6) save of start: the game directory
-// on the line after the version, a rerelease-only field (fired_weapon), a $
-// string and a } inside a quoted value. Named .txt: .gitignore drops *.sav.
 /** Puts a .sav file's text in a slot */
 const putSave = (slot: string, text: string) =>
   localStorage.setItem("quake_save_" + slot, saveEncode(text));
 
+// A hand-written 2021 rerelease (version 6) save of start: the game directory
+// on the line after the version, a rerelease-only field (fired_weapon), a $
+// string and a } inside a quoted value. Named .txt: .gitignore drops *.sav.
 const KEX_SAVE = Deno.readTextFileSync(
   new URL("./fixtures/kex_v6_start_sav.txt", import.meta.url),
 );
@@ -195,6 +195,16 @@ Deno.test("load refuses a save whose missing map has an unsafe name, before any 
     assertEqual(out.includes("Fetching"), false, "no fetch: " + out);
   } finally {
     localStorage.removeItem("quake_save_evil");
+  }
+});
+
+Deno.test("load says it couldn't open a slot that doesn't decode", () => {
+  try {
+    localStorage.setItem("quake_save_bent", "5\ncomment\n0\n\u7fff\u7fff");
+    const out = exec("load bent\n");
+    assertEqual(out.includes("ERROR: couldn't open."), true, out);
+  } finally {
+    localStorage.removeItem("quake_save_bent");
   }
 });
 

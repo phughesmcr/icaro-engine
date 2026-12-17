@@ -47,6 +47,7 @@ import {
   storageGetStoreOpener,
   storageRegisterStoreOpener,
   storageRemoveSetting,
+  storageSetSetting,
 } from "../../../src/platform/ports/storage_port.ts";
 import { saveDecode } from "../../../src/platform/save_store.ts";
 import { storagePort } from "../../../src/platform/ports/userdata_port.ts";
@@ -749,6 +750,9 @@ Deno.test("a .sav file is stored compressed in a slot, and Export gives it back"
       await open();
       await press("Export s3.sav");
       assertEqual(status(), "s3.sav downloaded", "the export");
+      storageSetSetting("quake_save_s3", "5\nkills\n100\n");
+      await press("Export s3.sav");
+      assertEqual(status(), "s3.sav couldn't be read", "a damaged slot");
     });
     assertEqual(await exported.text(), text, "the exported file");
   } finally {

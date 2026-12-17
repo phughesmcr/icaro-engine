@@ -89,7 +89,10 @@ export function saveEncode(text: string): string {
   return text.slice(0, at) + savePack(rest);
 }
 
-/** A save slot's .sav text, or null if it is damaged */
+/**
+ * A save slot's .sav text, or null if it can't be inflated. Deflate has no
+ * checksum, so not all damage is caught.
+ */
 export function saveDecode(stored: string): string | null {
   const at = saveRestStart(stored);
   if (at === -1) return stored;
