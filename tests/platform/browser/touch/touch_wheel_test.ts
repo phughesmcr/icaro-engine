@@ -348,7 +348,7 @@ Deno.test("wheel: FIRE and JUMP with the row open work and pick nothing", async 
       tapRow();
       const slot = box("touch-wheel-4");
       const x = slot.left + slot.width / 2, y = slot.top + slot.height / 2;
-      tl.tlMoveButton("touch-fire", left ? x : width - x, height - y);
+      tl.tlMoveButton("touch-fire", false, left ? x : width - x, height - y);
       touch.touchFrame();
       touched.down(3, x, y);
       assert(touchFiring(), "FIRE over a slot " + at);
@@ -356,8 +356,8 @@ Deno.test("wheel: FIRE and JUMP with the row open work and pick nothing", async 
       touched.up(3);
       assertEqual(sent.length, 0, "picked nothing " + at);
 
-      tl.tlResetButtons();
-      tl.tlMoveButton("touch-jump", left ? x : width - x, height - y);
+      tl.tlResetButtons(false);
+      tl.tlMoveButton("touch-jump", false, left ? x : width - x, height - y);
       touch.touchFrame();
       tapRow();
       touched.down(4, x, y);

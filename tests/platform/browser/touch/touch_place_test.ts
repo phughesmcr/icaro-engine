@@ -34,7 +34,7 @@ Deno.test("place: DOWN shows only while it does something, and lets go when it h
 
 Deno.test("place: DOWN hidden in the layout stays hidden in water", () =>
   withTouchControls({}, ({ body, touch, tl }) => {
-    tl.tlSetButton("touch-movedown", 176, 100, 44, true);
+    tl.tlHideButton("touch-movedown", true);
     touch.touchFrame();
     assertEqual(byId(body, "touch-movedown").style.display, "none");
     touch.touchSetEditing(true);
@@ -84,14 +84,7 @@ Deno.test("upright, the controls keep on screen, apart and under the crosshair",
           const oldW = window.innerWidth;
           const oldH = window.innerHeight;
           try {
-            tl.tlSetButton(
-              "touch-fire2",
-              undefined,
-              undefined,
-              undefined,
-              false,
-              true,
-            );
+            tl.tlHideButton("touch-fire2", false);
             tl.tlAddCustom("USE", "impulse 1");
             tl.tlAddCustom("GO", "impulse 2");
             for (const [w, h] of [[375, 812], [360, 740], [320, 568]]) {
@@ -143,7 +136,7 @@ Deno.test("upright, the controls keep on screen, apart and under the crosshair",
               touchPort.sbarGetFootprint = sbarGetFootprint;
             }
             // a button the player moved keeps their place, on screen
-            tl.tlMoveButton("touch-fire", 600, 112);
+            tl.tlMoveButton("touch-fire", true, 600, 112);
             touch.touchFrame();
             const r = styleBox(byId(page.body, "touch-fire"), 320, 568);
             assert(

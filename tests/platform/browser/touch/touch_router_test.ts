@@ -93,7 +93,7 @@ Deno.test("the second FIRE is hidden until shown, then fires on its own", () =>
     const fire2 = byId(body, "touch-fire2");
     assertEqual(fire2.style.display, "none", "hidden at first");
 
-    tl.tlSetButton("touch-fire2", undefined, undefined, undefined, false);
+    tl.tlHideButton("touch-fire2", false);
     touch.touchFrame();
     assertEqual(fire2.style.display, "flex", "shown");
     for (const first of [1, 2]) {
