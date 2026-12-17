@@ -300,7 +300,7 @@ export function comReleaseDecoded(): void {
 }
 
 /** See `PakFileSystem.keepModels`. */
-export function comKeepModels(): Promise<void> {
+export function comKeepModels(): Promise<void> | null {
   return defaultPakFs.keepModels();
 }
 

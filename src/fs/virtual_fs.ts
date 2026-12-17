@@ -256,16 +256,16 @@ function isDiskPath(url: string): boolean {
   return typeof Deno !== "undefined" && !/^https?:/.test(url);
 }
 
-/**
- * A loose file read only on request: what a lazily opened pak defers, and
- * demos.
- */
 // The map a file of maps/ goes with: maps/<name>@<crc>.ent too
 // (comEntFileCRCName)
 function mapOf(name: string): string {
   return name.replace(/@[0-9a-f]{4}\.ent$|\.[^./]*$/, ".bsp");
 }
 
+/**
+ * A loose file read only on request: what a lazily opened pak defers, and
+ * demos.
+ */
 function isLooseDeferred(name: string, size: number): boolean {
   return isPakEntryDeferred(name, size) ||
     LOOSE_DEFERRED_EXTENSIONS.some((ext) => name.endsWith(ext));
@@ -304,6 +304,7 @@ function parseLooseListing(text: string): [string, number][] | null {
  */
 export class PakFileSystem {
   #onDemandBlobs = false;
+  #keepingModels: Promise<void> | null = null;
   readonly #searchpaths: SearchPathEntry[] = [];
   readonly #gamedirs: GameDirEntry[] = [];
   #lastPathId = 0;
@@ -1287,15 +1288,35 @@ export class PakFileSystem {
 
   /**
    * Fetches every on-demand model and keeps it: a CSQC program precaches
-   * models the server never listed, and reads them at once.
+   * models the server never listed, and reads them at once. Returns null when
+   * there is none left to wait for.
    */
-  async keepModels(): Promise<void> {
+  keepModels(): Promise<void> | null {
+    if (this.#keepingModels !== null) return this.#keepingModels;
+    const wanted: [PakReader, Packfile[]][] = [];
     for (const { pack } of this.#searchpaths) {
       if (pack === null) continue;
       const models = pack.files.filter((f) => f.onDemand && isPakModel(f.name));
       if (models.length === 0) continue;
-      await fetchPakEntries(pack.reader!, models, true);
+      // before the reads: a level's releaseDecoded leaves them alone, and a
+      // pak that can't be read is not tried again
       for (const file of models) file.onDemand = false;
+      wanted.push([pack.reader!, models]);
+    }
+    if (wanted.length === 0) return null;
+    this.#keepingModels = this.#readKeptModels(wanted);
+    return this.#keepingModels;
+  }
+
+  async #readKeptModels(wanted: [PakReader, Packfile[]][]): Promise<void> {
+    try {
+      for (const [reader, models] of wanted) {
+        await fetchPakEntries(reader, models, true);
+      }
+    } catch (e) {
+      this.#conPrintf("Couldn't read the models: %s\n", comErrorMessage(e));
+    } finally {
+      this.#keepingModels = null;
     }
   }
 
