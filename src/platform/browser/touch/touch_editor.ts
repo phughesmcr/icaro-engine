@@ -16,7 +16,7 @@
 // otherwise switch the page out of touch mode, and keys typed into a label
 // would reach the game.
 
-import { touchPort } from "../../ports/touch_port.ts";
+import { touchArea, touchPort } from "../../ports/touch_port.ts";
 import {
   TL_HIDE_ONLY,
   TL_MAX_COMMAND,
@@ -164,7 +164,7 @@ export function teOpen(): void {
       passive: false,
     });
   }
-  window.addEventListener("resize", teTurn);
+  window.addEventListener("resize", teResize);
   teRefresh();
 }
 
@@ -182,6 +182,37 @@ function teTurn(): void {
   teRefresh();
 }
 
+function teResize(): void {
+  teTurn();
+  tePlaceToolbar();
+}
+
+// The toolbar's width (px) beside the top bar, on a screen on its side. From
+// the bar's end on a 740 px wide phone it stops short of the ◀ button's centre
+const SIDE_WIDTH = 304;
+
+// Puts the toolbar clear of the top bar's buttons, which could not be picked
+// under it: below them upright, beside them on a screen on its side, where
+// there is no height to spare above the custom buttons
+function tePlaceToolbar(): void {
+  const style = toolbar.style;
+  if (upright) {
+    style.top = touchArea.barBottom + 8 + "px";
+    style.left = style.right = "8px";
+    style.width = "fit-content";
+    return;
+  }
+  const mirrored = touchLayoutMirrored();
+  const barEnd = mirrored ?
+    window.innerWidth - touchArea.barLeft :
+    touchArea.barRight;
+  const start = Math.min(barEnd + 8, window.innerWidth - SIDE_WIDTH - 8);
+  style.top = "calc(env(safe-area-inset-top, 0px) + 8px)";
+  style.left = mirrored ? "auto" : start + "px";
+  style.right = mirrored ? start + "px" : "auto";
+  style.width = SIDE_WIDTH + "px";
+}
+
 /** Closes the editor and saves */
 export function teClose(): void {
   if (!open) return;
@@ -190,7 +221,7 @@ export function teClose(): void {
   for (const type of CAPTURED) {
     window.removeEventListener(type, teOnEvent, { capture: true });
   }
-  window.removeEventListener("resize", teTurn);
+  window.removeEventListener("resize", teResize);
   const active = document.activeElement as HTMLElement | null; // (an HTML document's)
   if (active !== null && layer.contains(active)) active.blur();
   layer.style.display = "none";
@@ -365,12 +396,17 @@ function teButton(
   return el;
 }
 
+// A text field: at least width, and more where its row has room
 function teInput(
   parent: HTMLElement,
   maxLength: number,
   width: string,
 ): HTMLInputElement {
-  const el = teElement("input", CONTROL_CSS + `width: ${width};`, parent);
+  const el = teElement(
+    "input",
+    CONTROL_CSS + `width: ${width}; flex-grow: 1;`,
+    parent,
+  );
   el.type = "text";
   el.maxLength = maxLength;
   el.autocomplete = "off";
@@ -413,10 +449,7 @@ function teBuild(): void {
     "div",
     `
 		position: absolute;
-		top: calc(env(safe-area-inset-top, 0px) + 8px);
-		left: 50%;
-		transform: translateX(-50%);
-		max-width: calc(100vw - 16px);
+		margin: 0 auto;
 		box-sizing: border-box;
 		display: flex;
 		flex-direction: column;
@@ -434,13 +467,13 @@ function teBuild(): void {
   );
 
   const profiles = teRow(toolbar);
-  profileSelect = teElement("select", CONTROL_CSS, profiles);
+  profileSelect = teElement("select", CONTROL_CSS + "width: 7em;", profiles);
   profileSelect.setAttribute("aria-label", "Layout");
   profileSelect.addEventListener("change", () => {
     tlSetActive(profileSelect.value);
     teDeselect();
   });
-  nameInput = teInput(profiles, TL_MAX_NAME, "9em");
+  nameInput = teInput(profiles, TL_MAX_NAME, "6em");
   nameInput.setAttribute("aria-label", "Layout name");
   nameInput.addEventListener("change", () => {
     nameInput.value = tlRenameActive(nameInput.value);
@@ -514,7 +547,7 @@ function teBuild(): void {
     tlSetCustom(selCustom, { label: labelInput.value });
     touchRelayout();
   });
-  commandInput = teInput(customRow, TL_MAX_COMMAND, "12em");
+  commandInput = teInput(customRow, TL_MAX_COMMAND, "8em");
   commandInput.placeholder = "Command";
   commandInput.setAttribute("aria-label", "Command");
   commandInput.addEventListener("input", () => {
@@ -577,6 +610,7 @@ function teDeselect(): void {
 /** Shows the toolbar for the current profile and picked button */
 function teRefresh(): void {
   if (layer === null) return;
+  tePlaceToolbar();
   const s = tlStore();
   wayLabel.textContent = upright ? "Upright: " : "On its side: ";
 
