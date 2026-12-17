@@ -172,8 +172,9 @@ server can't make the client connect anywhere.
 In a browser-hosted room, `kick` keeps the player out until the room ends: the
 host answers their next join with "The host removed you", and their
 client stops retrying. Level changes keep this; `map`, `load`, `disconnect` and
-reloading the host's page end it. A WebSocket room server only drops the player,
-as Quake does.
+reloading the host's page end it, including the reload that follows a lost
+graphics device ([renderer](renderer.md)), which keeps the room's code. A
+WebSocket room server only drops the player, as Quake does.
 
 The host also has a menu for it: Multiplayer, then Remove a player
 (`src/ui/menu/players.ts`). It lists the other players with their slot numbers,

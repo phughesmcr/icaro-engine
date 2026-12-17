@@ -249,7 +249,9 @@ drop or a lobby deploy.
 
 - **Ticket.** A `LOBBY_HOST` with `resume: true` gets a random 24-character
   ticket (120 bits) in the host's record, and nowhere else. The page keeps it in
-  memory only, so a reload starts a new room.
+  memory, so a player's reload starts a new room. Only the reload for a lost
+  graphics device ([renderer](../wiki/renderer.md)) carries it over, in
+  `sessionStorage`, and drops it once the new page has started.
 - **Hold.** The lobby writes `{ ticket, at, until }` under `host:<code>` in its
   store when the room is registered (a deploy closes no socket first), and again
   every 10 minutes from heartbeats. The hold lasts an hour from the last write.

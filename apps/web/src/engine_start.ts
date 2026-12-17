@@ -66,9 +66,11 @@ import { scrSetA11yHook } from "../../../src/ui/screen/center_print.ts";
 import { scrModalMessage } from "../../../src/ui/screen/modal.ts";
 import { rtcLobbySetReloadOffer } from "../../../src/platform/browser/net/rtc_lobby.ts";
 import {
+  glAwaitWebGL2,
   glContextLossOnLeave,
+  glDropLossResume,
+  glReadLossResume,
   glResumeCommands,
-  glTakeLossResume,
 } from "../../../src/platform/browser/context_loss.ts";
 import { hostSkipContinueOffer } from "../../../src/host/commands/save_page.ts";
 import { lossHostAgain, lossLeave } from "./loss_resume.ts";
@@ -347,6 +349,17 @@ function agentAPI() {
   });
 }
 
+// Added to the loading screen while the reloaded page waits for WebGL2
+function engineWaitingNotice(overlay: HTMLElement | null): void {
+  if (overlay === null) return;
+  const line = document.createElement("p");
+  line.className = "loading-line";
+  line.setAttribute("role", "status");
+  line.textContent = "The graphics device was lost. Waiting for the browser " +
+    "to give it back: this can take two minutes.";
+  overlay.appendChild(line);
+}
+
 /**
  * urlCfgParse for the page. main.ts gets it from this chunk, so it can only
  * parse once composePagePorts, above, has added the menu's cvars to the ?cfg.
@@ -371,7 +384,7 @@ export async function engineStart(
   comInitArgv(parms.argv);
 
   // a lost WebGPU device reloaded the page: what it carries on with
-  const resume = glTakeLossResume();
+  const resume = glReadLossResume();
   const resumesGame = resume !== null && resume.kind !== "none";
   if (resumesGame) hostSkipContinueOffer();
   glContextLossOnLeave(lossLeave);
@@ -512,8 +525,16 @@ export async function engineStart(
     location.assign(urlCfgGameSwitchSearch(location.search, base, dirs));
   });
 
+  // the reloaded page may have to wait for the browser to give WebGL2 back
+  if (
+    resume !== null &&
+    await glAwaitWebGL2(() => engineWaitingNotice(loadingOverlay)) === false
+  ) {
+    sysError("The browser won't give the page WebGL2 yet.");
+  }
   perfMark("host-init-start");
   await hostInit(parms, game, clhost);
+  glDropLossResume();
   if (typeof serverWorker !== "string") serverWorker.afterHostInit();
   else serverWorkerPrintNotStarted(serverWorker);
   // quake.rc ends in startdemos. As with C's +map, a player's ?map= link starts

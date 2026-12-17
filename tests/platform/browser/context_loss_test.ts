@@ -575,11 +575,18 @@ Deno.test("a WebGPU device lost for good reloads into WebGL2, marking the game t
     assertEqual(rig.fallbacks, 1, "WebGL2 from now on");
     assertEqual(rig.reloads, 2, "reloaded into it");
     assertEqual(rig.errors.length, 0, "the player isn't asked to");
-    assertEqual(
-      JSON.stringify(loss.glTakeLossResume(rig.page)),
-      JSON.stringify(game),
-    );
-    assertEqual(loss.glTakeLossResume(rig.page), null, "taken once");
+    const read = () => JSON.stringify(loss.glReadLossResume(rig.page));
+    assertEqual(read(), JSON.stringify(game));
+    assertEqual(read(), JSON.stringify(game), "kept while the page starts");
+    const realNow = Date.now;
+    Date.now = () => realNow() + 60 * 60 * 1000;
+    try {
+      assertEqual(read(), "null", "too old to revive");
+    } finally {
+      Date.now = realNow;
+    }
+    loss.glDropLossResume(rig.page);
+    assertEqual(read(), "null", "spent once the engine is up");
   });
 });
 
@@ -592,7 +599,7 @@ Deno.test("a WebGPU device that keeps being lost falls back too, even when savin
     assertEqual(rig.fallbacks, 1);
     assertEqual(rig.reloads, 1, "the reload matters more than the save");
     assertEqual(rig.errors.length, 0);
-    assertEqual(loss.glTakeLossResume(rig.page), null);
+    assertEqual(loss.glReadLossResume(rig.page), null);
   });
 });
 
@@ -659,4 +666,24 @@ Deno.test("the reloaded page's commands bring back a save, a level or a room", (
     threw = true;
   }
   assert(threw, "a name can't end its quotes");
+});
+
+Deno.test("the reloaded page waits for a browser that refuses WebGL2 for a while", async () => {
+  let notices = 0;
+  let asked = 0;
+  const after = (n) => () => ++asked > n;
+  const pause = () => Promise.resolve();
+  const notice = () => notices++;
+
+  assert(await loss.glAwaitWebGL2(notice, after(0), pause), "there at once");
+  assertEqual(notices, 0, "nothing to say");
+  asked = 0;
+  assert(await loss.glAwaitWebGL2(notice, after(20), pause), "there later");
+  assertEqual(notices, 1, "said once");
+  asked = 0;
+  assertEqual(
+    await loss.glAwaitWebGL2(notice, after(Infinity), pause),
+    false,
+    "gives up",
+  );
 });

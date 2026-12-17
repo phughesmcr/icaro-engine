@@ -101,6 +101,8 @@ export type LossResume =
   };
 
 const RESUME_KEY = "icaro_gpu_resume"; // set over the fallback's reload only
+// a mark left by a page that never started: not worth reviving a game later
+const RESUME_MAX_AGE_MS = 10 * 60 * 1000;
 // saving and marking take this long at most: the reload matters more
 const LEAVE_MS = 5_000;
 
@@ -113,18 +115,57 @@ export function glContextLossOnLeave(
   leave = fn;
 }
 
-/** The mark the reloaded page takes, once; null when it wasn't reloaded. */
-export function glTakeLossResume(
+/**
+ * The mark of the page the fallback loaded, null in any other. It stays until
+ * glDropLossResume, so a reload by hand before the engine is up still has it.
+ */
+export function glReadLossResume(
   lossPage: LossPage = browserPage,
 ): LossResume | null {
   try {
     const text = lossPage.storage.getItem(RESUME_KEY);
     if (text === null) return null;
-    lossPage.storage.removeItem(RESUME_KEY);
-    return JSON.parse(text) as LossResume;
+    const { at, resume } = JSON.parse(text) as {
+      at: number;
+      resume: LossResume;
+    };
+    return Date.now() - at < RESUME_MAX_AGE_MS ? resume : null;
   } catch {
     return null;
   }
+}
+
+/** The engine is up and carrying on: the mark is spent. */
+export function glDropLossResume(lossPage: LossPage = browserPage): void {
+  try {
+    lossPage.storage.removeItem(RESUME_KEY);
+  } catch {
+    // none could have been written either
+  }
+}
+
+// Chromium refuses an origin WebGL2 and WebGPU for about two minutes after its
+// GPU process has crashed, through the page's own reloads (and a click that
+// calls location.reload(); only the browser's reload button or a new tab lifts
+// it sooner)
+const WEBGL2_POLL_MS = 5_000;
+const WEBGL2_WAIT_MS = 180_000;
+
+/**
+ * Waits until a canvas gives a WebGL2 context, calling waiting once if that
+ * takes a while. false if it never does.
+ */
+export async function glAwaitWebGL2(
+  waiting: () => void,
+  probe = () => document.createElement("canvas").getContext("webgl2") !== null,
+  pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms)),
+): Promise<boolean> {
+  for (let waited = 0; !probe(); waited += WEBGL2_POLL_MS) {
+    if (waited >= WEBGL2_WAIT_MS) return false;
+    if (waited === 0) waiting();
+    await pause(WEBGL2_POLL_MS);
+  }
+  return true;
 }
 
 // A name that goes into a quoted console argument
@@ -319,7 +360,8 @@ async function glLeaveAndReload(): Promise<void> {
           timer = setTimeout(reject, LEAVE_MS, new Error("save timed out"));
         }),
       ]);
-      page.storage.setItem(RESUME_KEY, JSON.stringify(resume));
+      const mark = JSON.stringify({ at: Date.now(), resume });
+      page.storage.setItem(RESUME_KEY, mark);
     }
   } catch (err) {
     console.warn(err);
