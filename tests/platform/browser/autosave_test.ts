@@ -5,6 +5,7 @@
 // tests/server/autosave_test.ts.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { saveDecode } from "../../../src/platform/save_store.ts";
 import { assert } from "../../support/assert.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import {
@@ -234,7 +235,8 @@ Deno.test("autosave: hiding a running game writes the reserved slot only", async
     localStorage.getItem("quake_save_s0") === "player save",
     "slot s0 touched",
   );
-  const text = localStorage.getItem(SLOT_KEY);
+  const stored = localStorage.getItem(SLOT_KEY);
+  const text = stored === null ? null : saveDecode(stored);
   assert(text !== null && text.split("\n").length > 100, "no save in the slot");
   assert(
     text.split("\n")[0] === "5",

@@ -43,9 +43,13 @@ import {
 } from "../../../src/platform/browser/userdata.ts";
 import * as zip from "@zip.js/zip.js";
 import {
+  storageGetSetting,
   storageGetStoreOpener,
   storageRegisterStoreOpener,
+  storageRemoveSetting,
+  storageSetSetting,
 } from "../../../src/platform/ports/storage_port.ts";
+import { saveDecode } from "../../../src/platform/save_store.ts";
 import { storagePort } from "../../../src/platform/ports/userdata_port.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
@@ -594,6 +598,7 @@ async function withPanel(files, fn) {
         return all(this).filter((e) => e.tagName === name.toUpperCase());
       },
       focus() {},
+      click() {},
     });
   const all = (e) => e.children.flatMap((c) => [c, ...all(c)]);
   const document = element("document");
@@ -726,4 +731,32 @@ Deno.test("the Game data panel says when it can't read what is stored", async ()
       "both are said",
     );
   });
+});
+
+Deno.test("a .sav file is stored compressed in a slot, and Export gives it back", async () => {
+  const text = "5\nkills\n100\n" + "{\n}\n".repeat(100);
+  const createObjectURL = URL.createObjectURL;
+  let exported = new Blob([]);
+  URL.createObjectURL = (blob) => {
+    exported = blob as Blob;
+    return "blob:test";
+  };
+  try {
+    await importInto([new File([text], "s3.sav")]);
+    const stored = storageGetSetting("quake_save_s3")!;
+    assertEqual(saveDecode(stored), text, "the slot");
+    assertEqual(stored.length < text.length, true, "compressed");
+    await withPanel({}, async ({ open, press, status }) => {
+      await open();
+      await press("Export s3.sav");
+      assertEqual(status(), "s3.sav downloaded", "the export");
+      storageSetSetting("quake_save_s3", "5\nkills\n100\n");
+      await press("Export s3.sav");
+      assertEqual(status(), "s3.sav couldn't be read", "a damaged slot");
+    });
+    assertEqual(await exported.text(), text, "the exported file");
+  } finally {
+    URL.createObjectURL = createObjectURL;
+    storageRemoveSetting("quake_save_s3");
+  }
 });

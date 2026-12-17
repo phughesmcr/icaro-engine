@@ -57,6 +57,7 @@ import {
   SAVEGAME_VERSION,
   SAVEGAME_VERSION_KEX,
 } from "../save_names.ts";
+import { saveDecode, saveEncode } from "../save_store.ts";
 
 const comAddVirtualFile = (name: string, data: Uint8Array) =>
   storagePort.comAddVirtualFile(name, data);
@@ -666,7 +667,8 @@ export async function udImport(
           lines.push(file.name + ": not a Quake save");
           continue;
         }
-        if (storageSetSetting(SAVE_STORAGE_PREFIX + slot, text) === false) {
+        const key = SAVE_STORAGE_PREFIX + slot;
+        if (storageSetSetting(key, saveEncode(text)) === false) {
           throw new Error("storage unavailable or full");
         }
         lines.push(file.name + ": saved to slot " + slot);
@@ -1117,8 +1119,12 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
     udEl("span", slot + ".sav", row);
     // deno-lint-ignore icaro/unhandled-async -- udExport does not reject
     udRowButton("Export", slot + ".sav", row, async () => {
-      const text = storageGetSetting(k);
-      if (text === null) return;
+      const stored = storageGetSetting(k);
+      const text = stored === null ? null : saveDecode(stored);
+      if (text === null) {
+        status.textContent = slot + ".sav couldn't be read";
+        return;
+      }
       status.textContent = slot + ".sav " +
         await udExport(slot + ".sav", text);
     });

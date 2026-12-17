@@ -3,6 +3,7 @@
 
 import { assert } from "@std/assert";
 import { assertEqual } from "../../support/assert.ts";
+import { saveEncode } from "../../../src/platform/save_store.ts";
 import { useSockets } from "../../support/net_sockets.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -885,7 +886,9 @@ Deno.test("starting a local game ends the automatic reconnect", async () => {
   for (const map of ["rc_here", "rc_fetched"]) {
     localStorage.setItem(
       SAVE_STORAGE_PREFIX + map,
-      [SAVEGAME_VERSION, "", ...Array(16).fill(0), 1, map, 1, ""].join("\n"),
+      saveEncode(
+        [SAVEGAME_VERSION, "", ...Array(16).fill(0), 1, map, 1, ""].join("\n"),
+      ),
     );
     for (const start of ["map ", "load "]) {
       for (const inFlight of [false, true]) {
