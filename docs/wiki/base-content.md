@@ -25,15 +25,6 @@ It comes as two paks, both built from sources in this repository:
 - `src/games/icaro/`: the game module that the pak's `icaro-module.txt` names.
 - `content/base/tests/`.
 
-## Licence
-
-Icaro's own content is CC0-1.0 OR GPL-2.0-or-later, so it can be copied into a game with
-no conditions. [content/LICENSE.md](../../content/LICENSE.md) lists what that covers, and
-what it doesn't: the QuakeC that shares or follows id's, `progs.dat`, the palette, the
-colormap, pictures of the Icaro mark and two of TrenchBroom's `.cfg` files. A new content
-file is covered only once it is listed there, and only if nothing in it is someone
-else's. The generators are engine code, under the GPL.
-
 ## How it's built
 
 `deno task base-build` writes the paks to the data folder, and the development server

@@ -1,5 +1,5 @@
 // Icaro's base game: pads that players open a way with together
-// (CC0-1.0 OR GPL-2.0-or-later, written for Icaro).
+// (GPL-2.0-or-later, written for Icaro).
 
 /*
 func_pad: a brush to stand on. The pads with the same "target" work together:

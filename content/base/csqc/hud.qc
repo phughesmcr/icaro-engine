@@ -1,6 +1,5 @@
-// Icaro's base game: the HUD
-// (CC0-1.0 OR GPL-2.0-or-later, written for Icaro). Copy it to start your own;
-// docs/wiki/quakec.md says how to compile one and where it goes.
+// Icaro's base game: the HUD (GPL-2.0-or-later, written for Icaro). Copy it to
+// start your own; docs/wiki/quakec.md says how to compile one and where it goes.
 //
 // The engine calls CSQC_DrawHud every frame, then CSQC_DrawScores, which also
 // draws the screens after a level. Having these and no CSQC_UpdateView makes

@@ -1,7 +1,6 @@
 // Icaro's base game: the player (GPL-2.0-or-later).
 // Written for Icaro, but parts follow id Software's QuakeC (GPL-2.0-or-later,
-// Copyright (C) 1996-1997 Id Software, Inc.), so this file stays on that
-// licence (content/LICENSE.md).
+// Copyright (C) 1996-1997 Id Software, Inc.).
 //
 // A player who can walk, jump and change map. The engine does the walking
 // (MOVETYPE_WALK, SV_WalkMove) and the view angles, and the server does the

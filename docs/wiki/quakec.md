@@ -29,8 +29,7 @@ much less than those engines do.
   hooks.
 - `src/client/csqc/`: the client's. `program.ts` loads the program and calls it, and
   each other file is one subject, such as `view.ts`, `entities.ts` or `font.ts`.
-- `content/base/csqc/`: the HUD of Icaro's base, the program to copy. It is CC0-1.0 OR
-  GPL-2.0-or-later.
+- `content/base/csqc/`: the HUD of Icaro's base, the program to copy.
 
 ## How it works
 
@@ -82,10 +81,6 @@ ammo, keys or a score.
 
 To change the base game's own HUD, edit it in place and run `deno task base-qc`
 ([README](../../content/base/qc/README.md)).
-
-The HUD can be copied with no conditions. Some of the server's QuakeC in
-`content/base/qc/` follows id's and stays under the GPL
-([content/LICENSE.md](../../content/LICENSE.md)).
 
 The engine calls, if the program has them:
 

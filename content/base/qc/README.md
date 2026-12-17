@@ -8,11 +8,8 @@ and no weapons and no monsters. `defs.qc` follows the order of id's `defs.qc` fo
 the system globals and fields, because the engine reads them by offset
 (`src/vm/progdefs.ts`, header CRC 5927).
 
-`world.qc`, `run.qc`, `pads.qc` and `sky.qc` are CC0-1.0 OR GPL-2.0-or-later.
-`defs.qc`, `client.qc`, `targets.qc`, `movers.qc` and `triggers.qc` share or
-follow parts of id's QuakeC, so they, and `progs.dat`, stay GPL-2.0-or-later
-([content/LICENSE.md](../../LICENSE.md)). Code taken from them or from id's into
-one of the first four moves that file to the GPL.
+It is GPL-2.0-or-later. `defs.qc`, `client.qc`, `targets.qc`, `movers.qc` and
+`triggers.qc` share or follow parts of id's QuakeC (`THIRD_PARTY.md`).
 
 The client's program, the HUD, is in `../csqc/` and is compiled, committed and
 checked in the same way, as `csprogs.dat` and `csprogs.sha256`, by the same compiler;

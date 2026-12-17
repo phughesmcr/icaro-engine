@@ -65,23 +65,9 @@ that two branches adding entries rarely touch the same lines:
 
 - **id Software's QuakeC.** `content/base/qc/defs.qc` shares its declarations,
   and `client.qc`, `targets.qc`, `movers.qc` and `triggers.qc` follow parts of
-  it. Compiled into the base's
-  `progs.dat`, which the client ships. Copyright id Software. Licence:
-  [GPL-2.0-or-later](LICENSE). Source:
+  it. Compiled into the base's `progs.dat`, which the client ships. Copyright id
+  Software. Licence: [GPL-2.0-or-later](LICENSE). Source:
   [id-Software/Quake-Tools](https://github.com/id-Software/Quake-Tools/tree/master/qcc/v101qc).
-- **TrenchBroom's Quake game files.**
-  `content/trenchbroom/Icaro/GameConfig.cfg` shares its file system and material
-  settings and some of its tags, and `CompilationProfiles.cfg` most of its
-  lines. Licence:
-  [GPL-3.0](https://github.com/TrenchBroom/TrenchBroom/blob/master/LICENSE.txt).
-  **Not confirmed:** whether the files were copied from them. Source:
-  [TrenchBroom/TrenchBroom](https://github.com/TrenchBroom/TrenchBroom).
-
-- **FTE's particle configurations.** `content/base/particles/weather.cfg`, the
-  rain of the base's start map, shares the effect names and some settings with
-  FTE's `high.cfg`. Licence: [GPL-2.0](LICENSE). **Not confirmed:** whether it
-  was adapted from it. Source:
-  [fte-team/fteqw](https://github.com/fte-team/fteqw/blob/master/engine/partcfgs/high.cfg).
 
 ## Images, icons and fonts
 
@@ -90,8 +76,7 @@ Software's art.
 
 - **The Icaro mark: `apps/web/static/icon.svg`.** The page icon, a sun above two raised
   wings. Drawn for Icaro; Icaro's own, under the repository's licence
-  ([LICENSE](LICENSE)). Pictures of it are left out of the content's choice of
-  CC0 ([content/LICENSE.md](content/LICENSE.md)).
+  ([LICENSE](LICENSE)).
 - **Other icons, launch images and the launcher's backdrops:**
   `static/icon.png`, `static/icon-192.png`, `static/icon-maskable-512.png`,
   `static/apple-touch-icon.png`, `static/splash/*.png` and
@@ -105,17 +90,14 @@ Software's art.
 - **Menu label: `content/base/engine/menu/continue.txt`.** The main menu's Continue row,
   which Icaro adds above Quake's rows while in a game, in plain block letters
   drawn for Icaro as a text bitmap and built into the engine pak
-  (`content/base/gen/engine_pak.js`). Icaro's own, CC0-1.0 OR GPL-2.0-or-later
-  ([content/LICENSE.md](content/LICENSE.md)). The
+  (`content/base/gen/engine_pak.js`). Icaro's own, under the repository's licence. The
   other menu rows and graphics come from the loaded game data.
 - **The base pak's console art: `content/base/fonts/small.glyphs`, `content/base/gen/`.**
   Icaro's own 8x8 console font (printable ASCII, drawn as text bitmaps for this
   repository, not traced from or copied from id's, LibreQuake's or any other
   font) and the code that draws `conchars`' other glyphs, `conback`, `backtile`,
   `disc`, `net` and `turtle` ([docs/base-content.md](docs/base-content.md)).
-  The code is under the repository's licence ([LICENSE](LICENSE)); the font and
-  the pictures, but for those of the Icaro mark, are CC0-1.0 OR
-  GPL-2.0-or-later ([content/LICENSE.md](content/LICENSE.md)).
+  Icaro's own, under the repository's licence ([LICENSE](LICENSE)).
 - **Fonts:** no third-party font is shipped or loaded. The page's own text uses
   the browser's fonts, and the game's lettering comes from the loaded game data
   or, in the base pak, from Icaro's own console font (see above).

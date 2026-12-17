@@ -1,6 +1,5 @@
-// Icaro's base game, the client program: definitions
-// (CC0-1.0 OR GPL-2.0-or-later, written for Icaro). hud.qc is the
-// HUD itself; start there.
+// Icaro's base game, the client program: definitions (GPL-2.0-or-later, written
+// for Icaro). hud.qc is the HUD itself; start there.
 //
 // A client program (csprogs.dat) runs on each player's own screen, not on the
 // server. It can't see the server's entities or globals: it asks the engine for

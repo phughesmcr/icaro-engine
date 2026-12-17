@@ -121,9 +121,7 @@ open a copy of `content/base/maps/start.map` to see how it's made.
 
 ## Textures
 
-`icaro.wad` has Icaro's own, drawn by `content/base/gen/maptex.js`. They are CC0-1.0 OR
-GPL-2.0-or-later ([content/LICENSE.md](../../content/LICENSE.md)), so a map compiled with
-them needs no credit or licence for them:
+`icaro.wad` has Icaro's own, drawn by `content/base/gen/maptex.js`:
 
 | Texture | For |
 | --- | --- |
