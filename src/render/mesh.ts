@@ -282,17 +282,21 @@ const SKEL_SCALE_ORIGIN = [0, 0, 0];
 // The port keeps fovY = CalcFov( fov, 4, 3 ) (screen/view_size.ts scrCalcRefdef),
 // so tan( basefov / 2 ) = tan( fovY / 2 ) * 4 / 3, and basefov > 90 exactly
 // when that is above 1.
+// An upright view's fov_y is wider again (scrViewWiden): that is taken out
+// first, then the whole gun scaled by it, so it looks as before the widening.
 export function rGunFovScale(): number {
+  const widen = threeTables.view.viewWiden;
   if (cl_gun_fovscale.value === 0) {
-    return 1;
+    return widen;
   }
 
-  const fovscale = Math.tan(threeTables.view.fovY * (Math.PI / 360)) * (4 / 3);
+  const fovscale = Math.tan(threeTables.view.fovY * (Math.PI / 360)) * (4 / 3) /
+    widen;
   if (fovscale <= 1) {
-    return 1;
+    return widen;
   }
 
-  return 1 + (fovscale - 1) * cl_gun_fovscale.value;
+  return (1 + (fovscale - 1) * cl_gun_fovscale.value) * widen;
 }
 
 /**

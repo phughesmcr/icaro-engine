@@ -63,6 +63,8 @@ interface TLMovable {
   cx: number;
   cy: number;
   size: number;
+  /** the centre instead on an upright screen (tlUpright) */
+  up: readonly [cx: number, cy: number];
   /** cx is from the stick's side, not the action side */
   stickSide?: boolean;
   /** starts hidden */
@@ -149,14 +151,14 @@ export const TL_CUSTOM_KEY_BASE = 1000;
  */
 // deno-fmt-ignore -- a table reads better in rows
 export const TL_MOVABLE: TLMovable[] = [
-  { id: "touch-fire",        label: "FIRE", cx: 100, cy: 112, size: 88 },
+  { id: "touch-fire",        label: "FIRE", cx: 100, cy: 112, size: 88, up: [60, 140] },
   // A second FIRE above the stick, measured from the stick side; inward of
-  // where the run lock target shows over the fixed stick
-  { id: "touch-fire2",       label: "FIRE", cx: 180, cy: 240, size: 64, stickSide: true, hidden: true },
-  { id: "touch-jump",        label: "JUMP", cx: 48,  cy: 48,  size: 64 },
-  { id: "touch-weapon-next", label: "WPN▶", cx: 96,  cy: 206, size: 56 },
-  { id: "touch-weapon-prev", label: "◀",    cx: 168, cy: 176, size: 44 },
-  { id: "touch-movedown",    label: "DOWN", cx: 176, cy: 100, size: 44 }, // beside FIRE, over the status bar (was 148, 40: on it)
+  // where the run lock target shows over the fixed stick (upright: over it)
+  { id: "touch-fire2",       label: "FIRE", cx: 180, cy: 240, size: 64, up: [48, 308], stickSide: true, hidden: true },
+  { id: "touch-jump",        label: "JUMP", cx: 48,  cy: 48,  size: 64, up: [48, 48] },
+  { id: "touch-weapon-next", label: "WPN▶", cx: 96,  cy: 206, size: 56, up: [48, 220] },
+  { id: "touch-weapon-prev", label: "◀",    cx: 168, cy: 176, size: 44, up: [116, 210] },
+  { id: "touch-movedown",    label: "DOWN", cx: 176, cy: 100, size: 44, up: [136, 60] }, // beside FIRE, over the status bar (was 148, 40: on it)
 ];
 
 /**
@@ -187,6 +189,12 @@ function tlHiddenByDefault(id: string): boolean {
 const CUSTOM_CX = 240;
 const CUSTOM_CY = 110;
 const CUSTOM_SIZE = 52;
+// tlAddCustom puts each new one CUSTOM_STEP further on; upright they go two
+// abreast over the action buttons instead
+const CUSTOM_STEP = 24;
+const CUSTOM_UP_CX = 48;
+const CUSTOM_UP_CY = 292;
+const CUSTOM_UP_GAP = 60;
 
 let store: TLStore | null = null;
 
@@ -413,6 +421,35 @@ export function tlButton(id: string, out: TLButtonOut): TLButtonOut {
   return out;
 }
 
+/**
+ * On an upright screen, moves a button still at its default centre to its
+ * upright one (id: a built-in's, or null for a custom button). The profile
+ * keeps one position for both ways up: a button the player moved stays where
+ * they put it, and touchLayout keeps every one on screen. Returns out.
+ */
+export function tlUpright(id: string | null, out: TLButtonOut): TLButtonOut {
+  const d = id !== null ? tlDefault(id) : null;
+  if (d !== null) {
+    if (out.cx === d.cx && out.cy === d.cy) {
+      out.cx = d.up[0];
+      out.cy = d.up[1];
+    }
+  } else if (id === null) {
+    // which of tlAddCustom's places it is still in, if any
+    const column = (out.cx - CUSTOM_CX) / CUSTOM_STEP;
+    const row = (out.cy - CUSTOM_CY) / CUSTOM_STEP;
+    if (
+      Number.isInteger(column) && column >= 0 && column < 4 &&
+      Number.isInteger(row) && row >= 0 && row < TL_MAX_CUSTOM / 4
+    ) {
+      const n = row * 4 + column;
+      out.cx = CUSTOM_UP_CX + CUSTOM_UP_GAP * (n % 2);
+      out.cy = CUSTOM_UP_CY + CUSTOM_UP_GAP * Math.floor(n / 2);
+    }
+  }
+  return out;
+}
+
 /** Is button id hidden in the active profile */
 export function tlHidden(id: string): boolean {
   const o = tlActive().buttons[id];
@@ -475,7 +512,8 @@ export function tlHudOverlap(
   const dx = Math.max(e.near - x, 0, x - e.far);
   const dy = Math.max(e.bottom - y, 0, y - e.top);
   const reach = size / 2 + margin;
-  return dx * dx + dy * dy < reach * reach;
+  // (less a hair: a button lifted to exactly the margin must not round into it)
+  return dx * dx + dy * dy < reach * reach - 1e-6;
 }
 
 // Is HUD rectangle e along the bottom edge: nearer it than half its own
@@ -646,8 +684,8 @@ export function tlAddCustom(label: string, command: string): number {
   p.custom.push(tlCheckCustom({
     label,
     command,
-    cx: CUSTOM_CX + 24 * (n % 4),
-    cy: CUSTOM_CY + 24 * Math.floor(n / 4),
+    cx: CUSTOM_CX + CUSTOM_STEP * (n % 4),
+    cy: CUSTOM_CY + CUSTOM_STEP * Math.floor(n / 4),
     size: CUSTOM_SIZE,
   }));
   tlChanged();

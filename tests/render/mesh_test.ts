@@ -262,6 +262,21 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
 
     threeTables.view.fovY = fovYFor(75);
     assertNear(rGunFovScale(), 1, 1e-6, "fov below 90");
+
+    // An upright view's widening scales the whole gun, and isn't read as fov
+    const wide = (fov: number) =>
+      Math.atan(Math.tan(fovYFor(fov) * Math.PI / 360) * 1.6) * 360 / Math.PI;
+    threeTables.view.viewWiden = 1.6;
+    threeTables.view.fovY = wide(90);
+    assertNear(rGunFovScale(), 1.6, 1e-6, "widened, fov 90");
+    threeTables.view.fovY = wide(120);
+    assertNear(
+      rGunFovScale(),
+      Math.tan(Math.PI / 3) * 1.6,
+      1e-6,
+      "widened, fov 120",
+    );
+    threeTables.view.viewWiden = 1;
   } finally {
     cl_gun_fovscale.string = oldString;
     cl_gun_fovscale.value = oldValue;
