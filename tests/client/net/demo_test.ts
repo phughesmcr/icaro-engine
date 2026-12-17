@@ -14,7 +14,7 @@ const demo = await import("../../../src/client/net/demo.ts");
 const net = await import("../../../src/net/socket.ts");
 const net_framing = await import("../../../src/net/framing.ts");
 const { cl, cls } = await import("../../../src/client/session.ts");
-const { ca_connected, ca_disconnected } = await import(
+const { ca_connected } = await import(
   "../../../src/host/client_port.ts"
 );
 const {
@@ -75,6 +75,7 @@ await import("../../../src/fs/game_files.ts");
 await import("../../../src/server/physics.ts");
 const cl_main = await import("../../../src/client/connection.ts");
 await import("../../support/client_calls.ts");
+cmd.cmdAddCommand("disconnect", cl_main.clDisconnectF); // clInit's, for record
 TC_BindClientHost({
   clDisconnect: cl_main.clDisconnect,
   clEstablishConnection: cl_main.clEstablishConnection,
@@ -91,6 +92,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   const oldNetMaxsize = net_framing.netMessage.maxsize;
   const oldNetCursize = net_framing.netMessage.cursize;
   const oldState = cls.state;
+  const oldMessage = { ...cls.message };
   const oldNetcon = cls.netcon;
   const oldPlayback = cls.demoplayback;
   const oldRecording = cls.demorecording;
@@ -128,13 +130,11 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   try {
     sizebuf.szAlloc(net_framing.netMessage, 256);
     msgState.netMessage = net_framing.netMessage;
-    cls.state = ca_disconnected;
+    sizebuf.szAlloc(cls.message, 64);
+    cls.state = ca_connected; // in a game
     cls.demoplayback = false;
-    cls.netcon = {
-      driver: 7,
-      disconnected: false,
-      lastMessageTime: 0,
-    };
+    // closed already, so leaving it sends nothing
+    cls.netcon = { driver: 7, disconnected: true };
     cl.viewangles.set([12.5, -90.25, 3.75]);
     driver.qGetMessage = () => {
       sizebuf.szClear(net_framing.netMessage);
@@ -153,9 +153,14 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
       return 1;
     };
 
-    cmd.cmdTokenizeString("record capture");
+    // `map` returns at once here, as it does while it fetches the map's file;
+    // it disconnects when it runs again, then connects to the new server
+    cmd.cmdTokenizeString("record capture start");
     demo.clRecordF({ source: 1, client: null });
     recordingStarted = true;
+    cl_main.clDisconnect();
+    cls.state = ca_connected;
+    cls.netcon = { driver: 7, disconnected: false, lastMessageTime: 0 };
     assertEqual(demo.clGetMessage(), 2, "unreliable network message result");
     cl.viewangles.set([-1.5, 2.25, 180]);
     assertEqual(demo.clGetMessage(), 1, "reliable network message result");
@@ -208,6 +213,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     net_framing.netMessage.cursize = oldNetCursize;
     msgState.netMessage = oldCommonNetMessage;
     cls.state = oldState;
+    Object.assign(cls.message, oldMessage);
     cls.netcon = oldNetcon;
     cls.demoplayback = oldPlayback;
     cls.demorecording = oldRecording;

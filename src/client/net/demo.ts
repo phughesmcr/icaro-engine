@@ -564,7 +564,12 @@ export function clRecordF(ctx: CmdExecutionContext): void {
 
   // start the map up
   if (c > 2) {
-    cmdExecuteString("map " + cmdArgv(2), srcCommand);
+    const map = cmdArgv(2); // the next command replaces argv
+    // Deviation: in WinQuake, Host_Map_f has disconnected by the time the
+    // recording starts. Here `map` may fetch its file first and disconnect
+    // only when it runs again, which would end the recording: leave now.
+    cmdExecuteString("disconnect", srcCommand);
+    cmdExecuteString("map " + map, srcCommand);
   }
 
   conPrintf("recording to %s.\n", name);
