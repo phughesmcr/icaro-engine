@@ -32,6 +32,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | |
 | Finger-sized menus, and a prompt to turn the phone sideways | done | |
 | Icaro's HUD along the top, clear of the touch buttons and the notch | done | a game's own HUD is told where they are ([quakec](quakec.md#making-a-hud)); tried only on emulated phones (unchecked) |
+| Quake's HUD along the top while playing by touch (`touch_hud`) | done | on by default, in place of `hudstyle`'s; a client program's own HUD still wins; tried only on emulated phones (unchecked) |
 | Sharing a room with the phone's share sheet or a QR code | done | see [netplay](netplay.md); tried only on emulated phones (unchecked) |
 | Moving, resizing and hiding the buttons | partial | the stick's area and the menu button can't move, and the bar's buttons only hide |
 | Up to 8 buttons of your own, and 8 named layouts | done | a button runs any command; `touch_layout <name>` switches |
@@ -89,6 +90,9 @@ Only a Galaxy S25 Ultra and an iPhone 11 in Safari have been tried. Not tried (u
   a smaller picture is no faster.
 - Messages at the top of the screen start below the touch buttons, and below a client
   program's HUD.
+- Quake's touch HUD (`status_bar_touch.ts`) follows Icaro's for the same reason, and
+  draws what the status bar does. A gamepad brings `hudstyle`'s back. No reference has
+  one.
 - Icaro's HUD is along the top, at the end away from the buttons, because thumbs cover the
   lower corners.
 

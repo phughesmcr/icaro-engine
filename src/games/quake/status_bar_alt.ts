@@ -162,6 +162,91 @@ function sbar2FlashFrame(time: number, active: boolean) {
   return (flashon % 5) + 2;
 }
 
+// Where the weapon column goes, for sbar2DrawColumnWeapon
+let columnX = 0;
+let columnY = 0;
+
+function sbar2DrawColumnWeapon(row: number, pic: ClientPic, active: boolean) {
+  sbar2DrawPic(columnX - (active ? 24 : 18), columnY - 16 * row, pic);
+}
+
+/**
+ * The weapons the player has, as Sbar_DrawInventory2 picks them: draw gets
+ * each one's row (0 to 6 the shotgun to the lightning gun, 7 and 8 hipnotic's
+ * laser cannon and Mjolnir), its picture for this moment and whether it is the
+ * one in hand.
+ * @see Ironwail Quake/sbar.c Sbar_DrawInventory2
+ */
+export function sbarEachWeapon(
+  draw: (row: number, pic: ClientPic, active: boolean) => void,
+): void {
+  for (let i = 0; i < 7; i++) {
+    if ((cl.items & (IT_SHOTGUN << i)) === 0) continue;
+    let active = cl.stats[STAT_ACTIVEWEAPON] === (IT_SHOTGUN << i);
+    const flashon = sbar2FlashFrame(cl.itemGettime[i], active);
+    let pic;
+    if (
+      quakeArgsState.rogue && i >= 2 &&
+      cl.stats[STAT_ACTIVEWEAPON] === (RIT_LAVA_NAILGUN << (i - 2))
+    ) {
+      pic = rsbWeapons[i - 2]; // powered up weapon
+      active = true;
+    } else {
+      pic = sbWeapons[flashon][i];
+    }
+    draw(i, pic, active);
+    if (flashon > 1) sbarState.sbUpdates = 0; // force update to remove flash
+  }
+
+  if (!quakeArgsState.hipnotic) return;
+  let grenadeflashing = false;
+  for (let i = 0; i < 4; i++) {
+    if ((cl.items & (1 << hipweapons[i])) === 0) continue;
+    const active = cl.stats[STAT_ACTIVEWEAPON] === (1 << hipweapons[i]);
+    const flashon = sbar2FlashFrame(cl.itemGettime[hipweapons[i]], active);
+    if (i === 2) {
+      // check grenade launcher
+      if ((cl.items & HIT_PROXIMITY_GUN) !== 0 && flashon !== 0) {
+        grenadeflashing = true;
+        draw(4, hsbWeapons[flashon][2], active);
+      }
+    } else if (i === 3) {
+      if ((cl.items & (IT_SHOTGUN << 4)) !== 0) {
+        if (!grenadeflashing) {
+          draw(4, hsbWeapons[flashon !== 0 ? flashon : 0][3], active);
+        }
+      } else {
+        draw(4, hsbWeapons[flashon][4], active);
+      }
+    } else {
+      draw(i + 7, hsbWeapons[flashon][i], active);
+    }
+    if (flashon > 1) sbarState.sbUpdates = 0; // force update to remove flash
+  }
+}
+
+/**
+ * The four ammo counts in a row, 192 by 10, its top left at (x, y)
+ * @see Ironwail Quake/sbar.c Sbar_DrawInventory2
+ */
+export function sbar2DrawAmmoStrip(x: number, y: number): void {
+  sbar2DrawSubPic(
+    x,
+    y,
+    192,
+    10,
+    sbarInventoryBarPic(),
+    0,
+    0,
+    192 / 320,
+    10 / 24,
+    scr_sbaralpha.value,
+  );
+  for (let i = 0; i < 4; i++) {
+    sbar2DrawSmallNum(x + 10 + 48 * i, y - 24, cl.stats[STAT_SHELLS + i]);
+  }
+}
+
 /**
  * Ironwail Sbar_DrawInventory2
  * @see Ironwail Quake/sbar.c Sbar_DrawInventory2
@@ -173,63 +258,11 @@ function sbar2DrawInventory(style: number) {
 
   // weapons
   if (full) {
-    const ROW_HEIGHT = 16;
-    const x = right + 1;
-    let y = Math.floor((bottom - 148) * 0.5 + ROW_HEIGHT * 7 * 0.5 + 0.5);
+    let y = Math.floor((bottom - 148) * 0.5 + 16 * 7 * 0.5 + 0.5);
     if (quakeArgsState.hipnotic) y += 12; // move down a bit to accomodate the extra weapons
-
-    for (let i = 0; i < 7; i++) {
-      if ((cl.items & (IT_SHOTGUN << i)) === 0) continue;
-      let active = cl.stats[STAT_ACTIVEWEAPON] === (IT_SHOTGUN << i);
-      const flashon = sbar2FlashFrame(cl.itemGettime[i], active);
-      let pic;
-      if (
-        quakeArgsState.rogue && i >= 2 &&
-        cl.stats[STAT_ACTIVEWEAPON] === (RIT_LAVA_NAILGUN << (i - 2))
-      ) {
-        pic = rsbWeapons[i - 2]; // powered up weapon
-        active = true;
-      } else {
-        pic = sbWeapons[flashon][i];
-      }
-      sbar2DrawPic(x - (active ? 24 : 18), y - ROW_HEIGHT * i, pic);
-      if (flashon > 1) sbarState.sbUpdates = 0; // force update to remove flash
-    }
-
-    if (quakeArgsState.hipnotic) {
-      let grenadeflashing = false;
-      for (let i = 0; i < 4; i++) {
-        if ((cl.items & (1 << hipweapons[i])) === 0) continue;
-        const active = cl.stats[STAT_ACTIVEWEAPON] === (1 << hipweapons[i]);
-        const flashon = sbar2FlashFrame(
-          cl.itemGettime[hipweapons[i]],
-          active,
-        );
-        const wx = x - (active ? 24 : 18);
-        if (i === 2) {
-          // check grenade launcher
-          if ((cl.items & HIT_PROXIMITY_GUN) !== 0 && flashon !== 0) {
-            grenadeflashing = true;
-            sbar2DrawPic(wx, y - ROW_HEIGHT * 4, hsbWeapons[flashon][2]);
-          }
-        } else if (i === 3) {
-          if ((cl.items & (IT_SHOTGUN << 4)) !== 0) {
-            if (!grenadeflashing) {
-              sbar2DrawPic(
-                wx,
-                y - ROW_HEIGHT * 4,
-                hsbWeapons[flashon !== 0 ? flashon : 0][3],
-              );
-            }
-          } else {
-            sbar2DrawPic(wx, y - ROW_HEIGHT * 4, hsbWeapons[flashon][4]);
-          }
-        } else {
-          sbar2DrawPic(wx, y - ROW_HEIGHT * (i + 7), hsbWeapons[flashon][i]);
-        }
-        if (flashon > 1) sbarState.sbUpdates = 0; // force update to remove flash
-      }
-    }
+    columnX = right + 1;
+    columnY = y;
+    sbarEachWeapon(sbar2DrawColumnWeapon);
   }
 
   // ammo counts
@@ -263,23 +296,7 @@ function sbar2DrawInventory(style: number) {
       }
     } else {
       // bottom center, 4x1
-      const x = Math.floor(right * 0.5 + 0.5) - 96;
-      const y = bottom - 9;
-      sbar2DrawSubPic(
-        x,
-        y,
-        192,
-        10,
-        pic,
-        0,
-        0,
-        192 / 320,
-        10 / 24,
-        scr_sbaralpha.value,
-      );
-      for (let i = 0; i < 4; i++) {
-        sbar2DrawSmallNum(x + 10 + 48 * i, y - 24, cl.stats[STAT_SHELLS + i]);
-      }
+      sbar2DrawAmmoStrip(Math.floor(right * 0.5 + 0.5) - 96, bottom - 9);
     }
   }
 
@@ -354,7 +371,7 @@ function sbar2DrawInventory(style: number) {
  * Ironwail Sbar_DrawFrags2: the frag list down the left side
  * @see Ironwail Quake/sbar.c Sbar_DrawFrags2
  */
-function sbar2DrawFrags() {
+export function sbar2DrawFrags(): void {
   if (cl.scores.length === 0) return;
   sbarSortFrags();
 

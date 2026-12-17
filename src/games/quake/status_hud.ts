@@ -19,9 +19,11 @@ import { drawTileClear } from "../../ui/primitives.ts";
 import { GAME_DEATHMATCH } from "../../net/protocol/protocol_defs.ts";
 import { sbarDraw } from "./status_bar.ts";
 import {
+  sbarTouchHud,
   scr_hudstyle,
   scr_sbaralpha,
   scrModernHud,
+  touch_hud,
 } from "./status_bar_common.ts";
 import { scr_sbarscale } from "../shared/hud_cvars.ts";
 import { sbarState } from "./status_bar_state.ts";
@@ -31,6 +33,7 @@ let oldsbaralpha = 1;
 let oldsbarscale = 0;
 let oldhudstyle = 0;
 let oldcsqchud = false;
+let oldtouchhud = false;
 
 // scrHudLines' last result: the status bar's rows that the view leaves
 // free, in the default canvas's units (C's sb_lines)
@@ -44,6 +47,7 @@ export function scrInitHud(): void {
   cvarRegisterVariable(scr_sbaralpha);
   cvarRegisterVariable(scr_sbarscale);
   cvarRegisterVariable(scr_hudstyle);
+  cvarRegisterVariable(touch_hud);
 }
 
 /**
@@ -77,6 +81,13 @@ export function scrHudLayoutChanged(): boolean {
     changed = true;
   }
 
+  // Icaro: the touch HUD came or went
+  const touchhud = sbarTouchHud();
+  if (oldtouchhud !== touchhud) {
+    oldtouchhud = touchhud;
+    changed = true;
+  }
+
   return changed;
 }
 
@@ -104,8 +115,9 @@ export function scrHudLines(size: number, vrectScale: number): number {
   if (scr_sbaralpha.value < 1) {
     sbLines = 0;
   }
-  // Ironwail SCR_CalcRefdef: the modern HUD is drawn over the view
-  if (scrModernHud()) {
+  // Ironwail SCR_CalcRefdef: the modern HUD is drawn over the view, and so is
+  // Icaro's touch HUD
+  if (scrModernHud() || sbarTouchHud()) {
     sbLines = 0;
   }
 

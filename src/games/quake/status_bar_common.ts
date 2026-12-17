@@ -6,6 +6,7 @@
 
 import { drawGetVirtualHeight, drawGetVirtualWidth } from "../../ui/canvas.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
+import { touchArea } from "../../platform/ports/touch_port.ts";
 import {
   HIT_LASER_CANNON_BIT,
   HIT_MJOLNIR_BIT,
@@ -72,6 +73,20 @@ export const scr_hudstyle = {
   value: 0,
   archive: true,
 };
+// Icaro: a HUD along the top for touch screens (status_bar_touch.ts), in place
+// of hudstyle's while the player plays by touch. No reference has one.
+export const touch_hud = {
+  name: "touch_hud",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
+/** Whether the touch HUD draws instead of hudstyle's */
+export function sbarTouchHud(): boolean {
+  return touchArea.active && touch_hud.value !== 0;
+}
+
 export const HUD_CLASSIC = 0;
 export const HUD_MODERN_CENTERAMMO = 1;
 export const HUD_MODERN_SIDEAMMO = 2;
