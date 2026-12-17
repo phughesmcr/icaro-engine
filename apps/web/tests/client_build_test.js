@@ -1,5 +1,5 @@
 // The client's build (tools/client-build/: build.js, policy.js, game_ship.js,
-// bundle.js): what the allowlist takes, what the deny check refuses, and that everything the page loads by
+// bundle.js, join.js): what the allowlist takes, what the deny check refuses, and that everything the page loads by
 // name is on the allowlist, and that no pak is deployed but Icaro's own, built
 // from content/base/, and a fork's game directory's, checked. Vite itself isn't run
 // here (that needs --allow-run=node); what the build does around it is.
@@ -8,7 +8,6 @@ import { assert, assertThrows } from "../../../tests/support/assert.ts";
 import { Client_BaseProducts } from "../../../tools/client-build/build.js";
 import {
   CLIENT_BUNDLE,
-  Client_GamePage,
   Client_Headers,
   Client_IndexAssets,
   Client_InlineScripts,
@@ -32,6 +31,7 @@ import {
   Client_PakEntries,
   Client_ReadGame,
 } from "../../../tools/client-build/game_ship.js";
+import { Client_JoinGame } from "../../../tools/client-build/join.js";
 import {
   Client_LibraryLicences,
   CLIENT_LICENCES_FILE,
@@ -633,57 +633,96 @@ Deno.test("client build: a pak's directory is read, and a bad one refused", () =
   assertThrows(() => Client_PakEntries(cut), /not a pak/, "a cut pak");
 });
 
-Deno.test("client build: a game's build names it in index.html, sw.js and _headers", async () => {
-  const page = "<html><head><title>x</title></head><body></body></html>";
-  const built = Client_GamePage(page, "mygame");
-  assert(
-    built.includes('<meta name="icaro-game" content="mygame">\n</head>'),
-    built,
-  );
-  assertThrows(() => Client_GamePage(page, "id1"), /not a deployable/, "id1");
-  assertThrows(
-    () => Client_GamePage(page, 'x" onload="y'),
-    /not a deployable/,
-    "markup",
-  );
-
+Deno.test("client build: a game joins a finished engine build, which then names it", async () => {
   const sw = await Deno.readTextFile(new URL("apps/web/sw.js", root));
-  const game = [0, 1].map((i) => Client_GamePakPath("mygame", i));
+  const page =
+    '<html><head><script type="module" src="./assets/index-abcdefgh.js">' +
+    "</script></head><body></body></html>";
   const assets = ["assets/index-abcdefgh.js"];
-  const withGame = Client_ServiceWorker(sw, assets, "b1", game);
-  assert(
-    withGame.includes(
-      'const GAME_PAKS = ["static/icaro/mygame/pak0.pak", ' +
-        '"static/icaro/mygame/pak1.pak"];',
-    ),
-    "GAME_PAKS not filled in",
-  );
-  assertThrows(
-    () => Client_ServiceWorker(sw, assets, "b1", ['x"];evil();["']),
-    /not a game pak path/,
-    "a pak path with code in it",
-  );
-  // a build without a game is as before
-  assert(
-    Client_ServiceWorker(sw, assets, "b1") ===
-        Client_ServiceWorker(sw, assets, "b1", []) &&
-      Client_ServiceWorker(sw, assets, "b1").includes(
-        "const GAME_PAKS = [];",
-      ),
-    "a build without a game changed",
-  );
+  const engineFiles = new Map([
+    ["index.html", page],
+    ["assets/index-abcdefgh.js", "code"],
+    ["sw.js", Client_ServiceWorker(sw, assets, "e1")],
+    ["_headers", await Client_Headers(page)],
+    ["static/other.txt", "left alone"],
+  ]);
+  const paks = [0, 1].map((i) => ({
+    path: Client_GamePakPath("mygame", i),
+    bytes: new Uint8Array([i, 2, 3]),
+  }));
+  const dir = await Deno.makeTempDir();
+  const dist = new URL("file://" + dir + "/");
+  const read = (path) => Deno.readTextFile(new URL(path, dist));
+  try {
+    for (const [path, text] of engineFiles) {
+      await Deno.mkdir(new URL(".", new URL(path, dist)), { recursive: true });
+      await Deno.writeTextFile(new URL(path, dist), text);
+    }
 
-  const headers = await Client_Headers(built, [...CLIENT_PAKS, ...game]);
-  for (const path of [...CLIENT_PAKS, ...game]) {
+    // a bad name, or a pak path with code in it, changes nothing
+    for (
+      const [game, gamePaks] of [
+        ["id1", paks],
+        ['x" onload="y', paks],
+        ["mygame", [{ path: 'x"];evil();["', bytes: paks[0].bytes }]],
+      ]
+    ) {
+      const error = await Client_JoinGame(dist, game, gamePaks)
+        .then(() => null, (e) => e);
+      assert(error !== null, game + " joined");
+      for (const [path, text] of engineFiles) {
+        assert(await read(path) === text, path + " changed for " + game);
+      }
+    }
+
+    const { added, buildId } = await Client_JoinGame(dist, "mygame", paks);
+    const listing = "static/icaro/mygame/icaro-files.json";
     assert(
-      headers.includes("/" + path + "\n  Content-Type: " + CLIENT_PAK_TYPE),
-      `${path} has no pak Content-Type`,
+      added.join() === [...paks.map((p) => p.path), listing].join(),
+      "added " + added.join(),
     );
+    for (const pak of paks) {
+      const bytes = await Deno.readFile(new URL(pak.path, dist));
+      assert(bytes.join() === pak.bytes.join(), pak.path + "'s bytes");
+    }
+    assert(await read(listing) === '{"files":[]}\n', "the listing");
+    assert(
+      (await read("index.html")).includes(
+        '<meta name="icaro-game" content="mygame">\n</head>',
+      ),
+      "index.html doesn't name the game",
+    );
+    const gameSw = await read("sw.js");
+    assert(
+      gameSw.includes(
+        'const GAME_PAKS = ["static/icaro/mygame/pak0.pak", ' +
+          '"static/icaro/mygame/pak1.pak"];',
+      ),
+      "GAME_PAKS not filled in",
+    );
+    // its own cache, so a player with the engine build's page gets this one
+    assert(
+      buildId !== "e1" && gameSw.includes("-" + buildId + '";') &&
+        gameSw.includes("-e1") === false,
+      "the engine build's id is still in CACHE_NAME",
+    );
+    const headers = await read("_headers");
+    for (const path of [...CLIENT_PAKS, ...paks.map((p) => p.path)]) {
+      assert(
+        headers.includes(
+          "\n\n/" + path + "\n  Content-Type: " + CLIENT_PAK_TYPE + "\n",
+        ),
+        `${path} has no pak Content-Type`,
+      );
+    }
+    assert(await read("static/other.txt") === "left alone", "another file");
+
+    const again = await Client_JoinGame(dist, "other", paks)
+      .then(() => null, (e) => e);
+    assert(again !== null, "a second game joined the same build");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
   }
-  assert(
-    await Client_Headers(page) === await Client_Headers(page, CLIENT_PAKS),
-    "a build without a game changed _headers",
-  );
 });
 
 Deno.test("client build: the base pak, engine pak and launcher's art are built from tracked sources only", async () => {

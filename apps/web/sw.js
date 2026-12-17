@@ -92,7 +92,7 @@ const BASE_PAK = "static/icaro/id1/pak0.pak";
 // and its engine pak (content/base/gen/engine_pak.js ENGINE_PAK_PATH), kept with it
 const ENGINE_PAK = "static/icaro/engine.pak";
 // A game directory's paks under the scope, as a build for one names them
-// (tools/client-build/bundle.js Client_ServiceWorker), kept with Icaro's. A pak
+// (tools/client-build/join.js Client_GameServiceWorker), kept with Icaro's. A pak
 // the build didn't name (the engine's probe for the next one) isn't kept.
 const GAME_PAKS = [];
 

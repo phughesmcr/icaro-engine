@@ -338,21 +338,19 @@ copy, then reload the page, which takes 0.7 s.
 
 Each is useful to forks and to Icaro's own site, even if the package is never published.
 
-1. **Split the build in two**: make an engine build, then join a game to it.
-   `client-build-game` becomes the two in a row, with the same result.
-2. **`icaro.json`, the page's half**: title, description, address, share card, icons and
+1. **`icaro.json`, the page's half**: title, description, address, share card, icons and
    contact, in `client-build-game`.
-3. **`icaro.json`, the engine's half**: name, first map, players, the room menu and the
+2. **`icaro.json`, the engine's half**: name, first map, players, the room menu and the
    lobby.
-4. **Saves kept by game**, before 1.0 promises that saves last.
-5. **A lobby a maker can deploy** without this repository, with its relay.
-6. **Touch buttons from settings.** Taps for client QuakeC are a design of their own.
-7. **The `icaro` command**, with a version number, as a release file. The proof game
+3. **Saves kept by game**, before 1.0 promises that saves last.
+4. **A lobby a maker can deploy** without this repository, with its relay.
+5. **Touch buttons from settings.** Taps for client QuakeC are a design of their own.
+6. **The `icaro` command**, with a version number, as a release file. The proof game
    moves to it here.
 
 After the proof game ships: the template, the npm and JSR packages, and the guide.
 
-The proof game can start after the first, with "Icaro" still showing in places.
+The proof game can start before any of these, with "Icaro" still showing in places.
 
 ## What this changes in the wiki
 
