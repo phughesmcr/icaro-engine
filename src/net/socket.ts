@@ -137,6 +137,12 @@ export interface NetDriver {
   canSendUnreliableMessage: (sock: NetSocket) => boolean;
   /** @see WinQuake/net.h net_driver_t.Close */
   close: (sock: NetSocket) => void;
+  /**
+   * Web addition: keeps this peer's browser out until forgetRefused, where the
+   * driver can know it again
+   */
+  refuse?: (sock: NetSocket) => void;
+  forgetRefused?: () => void;
   /** @see WinQuake/net.h net_driver_t.Shutdown */
   shutdown: () => void;
 }

@@ -13,6 +13,9 @@ await import("../../../../src/render/world_surfaces.ts");
 
 const { watchConnectFailure } = await import("../../../support/net_failure.ts");
 const rtc = await import("../../../../src/platform/browser/net/webrtc.ts");
+const { rtcForgetRoomCertificatesForTest } = await import(
+  "../../../../src/platform/browser/net/room_certificate.ts"
+);
 const netMain = await import("../../../../src/net/dial.ts");
 const net_qsocket = await import("../../../../src/net/socket_pool.ts");
 const { netRegisterBrowserTransports } = await import(
@@ -1601,6 +1604,63 @@ Deno.test("RTC: a NET_MAXMESSAGE (64000-byte) reliable message fits one data-cha
     );
     assertEqual(result, -1, "host refuses NET_MAXMESSAGE + 1");
   } finally {
+    await teardown();
+  }
+});
+
+// As svDropClient leaves a client of the helper above
+function drop(sock) {
+  rtc.rtcClose(sock);
+  net_qsocket.netFreeQSocket(sock);
+  svs.clients[0].active = false;
+  netState.netActiveConnections--;
+}
+
+// What `kick` does (svKickF, netRefuse)
+Deno.test("RTC: a refused joiner stays out until the room ends; another browser gets in", async () => {
+  const teardown = setup({ maxclients: 1 });
+  const { netPort } = net_framing;
+  const giveUp = netPort.giveUpReconnect;
+  const gaveUp = [];
+  netPort.giveUpReconnect = (reason) => gaveUp.push(reason) > 0;
+  const rejoin = () => captureOutput(() => rtc.rtcConnect("rtc:" + ROOM));
+  try {
+    const { serverSock } = await connect();
+    rtc.rtcRefuse(serverSock);
+
+    // its slot is still taken: "removed" comes before "Server is full",
+    // which a joiner would retry
+    rtc.rtcSetSignaller(makeLobby());
+    const typed = await rejoin();
+    assertEqual(typed.result, null, "refused");
+    assert(typed.output.includes("removed from this room"), typed.output);
+    assertEqual(gaveUp.length, 0, "a typed code has no retry to end");
+    drop(serverSock);
+
+    const watch = watchConnectFailure(true);
+    try {
+      assertEqual((await rejoin()).result, null, "refused again");
+    } finally {
+      watch.restore();
+    }
+    assertEqual(
+      gaveUp.join(),
+      "You were removed from this room",
+      "retries end",
+    );
+
+    // a reload keeps the certificate in IndexedDB; without it, as in a
+    // private window, the joiner is someone new
+    rtcForgetRoomCertificatesForTest();
+    const other = await connect();
+    assert(other.serverSock !== null, "another browser gets in");
+
+    rtc.rtcRefuse(other.serverSock);
+    drop(other.serverSock);
+    rtc.rtcForgetRefused();
+    await connect();
+  } finally {
+    netPort.giveUpReconnect = giveUp;
     await teardown();
   }
 });

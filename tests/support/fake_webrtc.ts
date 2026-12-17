@@ -127,6 +127,10 @@ export class FakeRTCDataChannel {
   }
 }
 
+function fakeFingerprint(n) {
+  return n.toString(16).padStart(64, "0").match(/../g).join(":").toUpperCase();
+}
+
 export class FakeRTCPeerConnection {
   constructor(config = {}) {
     this.id = nextId++;
@@ -151,7 +155,27 @@ export class FakeRTCPeerConnection {
     this.restarts++;
   }
 
+  // Its certificate's, else its own, as a browser makes one per connection
+  _fingerprint() {
+    return this.config.certificates?.[0]?.fingerprint ??
+      fakeFingerprint(this.id);
+  }
+
+  static generateCertificate({ expires = 30 * 24 * 60 * 60 * 1000 } = {}) {
+    return Promise.resolve({
+      expires: Date.now() + expires,
+      fingerprint: fakeFingerprint(nextId++),
+    });
+  }
+
   setConfiguration(config) {
+    // As a browser: the certificates may not change, or be left out
+    if (
+      this.config.certificates !== undefined &&
+      config.certificates?.[0] !== this.config.certificates[0]
+    ) {
+      throw new Error("InvalidModificationError: certificates");
+    }
     this.config = config;
     this.configurations.push(config);
   }
@@ -170,7 +194,8 @@ export class FakeRTCPeerConnection {
   createOffer() {
     return Promise.resolve({
       type: "offer",
-      sdp: "v=0 fake-offer-" + this.id + this._generation(),
+      sdp: "v=0 fake-offer-" + this.id + this._generation() +
+        "\na=fingerprint:sha-256 " + this._fingerprint() + "\n",
     });
   }
 

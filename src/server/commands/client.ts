@@ -19,6 +19,7 @@ import { cmdArgc, cmdArgs, cmdArgv } from "../../console/cmd.ts";
 import { svDropClient } from "../client_drop.ts";
 import { type Client, NUM_PING_TIMES, sv, svs, svUser } from "../state.ts";
 import { netIsLocalServerSocket } from "../../net/transports.ts";
+import { netRefuse } from "../../net/driver.ts";
 import { svBroadcastPrintf, svClientPrintf } from "../messages.ts";
 import { prGlobalStruct } from "../../vm/progs_state.ts";
 import {
@@ -337,6 +338,8 @@ export function svKickF(
       svClientPrintf(target!, "%s", "Kicked by " + who + "\n");
     }
 
+    // Web addition: C's kick only drops
+    netRefuse(target!.netconnection);
     svDropClient(target!, false, "kicked");
   }
 }

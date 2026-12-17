@@ -435,3 +435,19 @@ Deno.test("relay: a joiner adopted while the server isn't listening is closed on
     await t.teardown();
   }
 });
+
+Deno.test("relay: the server behind the relay keeps a refused joiner out", async () => {
+  const t = setup();
+  try {
+    const { serverSock } = await connect("joiner1");
+    rtc.rtcRefuse(serverSock);
+    rtc.rtcSetSignaller(makeLobby("joiner2")); // the same browser, rejoining
+    const { result, output } = await captureOutput(() =>
+      rtc.rtcConnect("rtc:" + ROOM)
+    );
+    assertEqual(result, null, "refused");
+    assert(output.includes("removed from this room"), output);
+  } finally {
+    await t.teardown();
+  }
+});

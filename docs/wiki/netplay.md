@@ -155,6 +155,22 @@ game stops the retries. In a local game, `reconnect` is on [server](server.md). 
 `reconnect` that a remote server sends at a level change only waits for the level: a
 server can't make the client connect anywhere.
 
+## Kicking
+
+In a browser-hosted room, `kick` keeps the player out until the room ends: the
+host answers their next join with "You were removed from this room", and their
+client stops retrying. Level changes keep this; `map`, `load`, `disconnect` and
+reloading the host's page end it. A WebSocket room server only drops the player,
+as Quake does.
+
+A guest joins each room with its own DTLS certificate, kept in the browser for a
+day (IndexedDB `icaro-room-certificates`, by room code), and the host knows it by
+the fingerprint in the offer. The lobby relays that offer. Another room gets
+another certificate, and nothing new is sent on the wire. It doesn't stop a
+private window, another browser or device, cleared site data, a browser that
+won't store the certificate, after a reload, or a modified client. In a room open
+for more than a day, the certificate expires and the player gets back in.
+
 ## Features
 
 | Feature | From | Status | Notes |

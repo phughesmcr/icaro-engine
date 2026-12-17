@@ -129,6 +129,22 @@ function netHasFreeClientSlot(): boolean {
   return false;
 }
 
+/**
+ * Web addition: a kicked player stays out until the server shuts down, where
+ * their driver can know them again (WebRTC).
+ */
+export function netRefuse(sock: NetSocket | null): void {
+  if (sock === null || sock.disconnected) return;
+  netDrivers[sock.driver].refuse?.(sock);
+}
+
+/** Web addition: the server shut down, and its room with it. */
+export function netForgetRefused(): void {
+  for (let d = 0; d < netState.netNumDrivers; d++) {
+    netDrivers[d].forgetRefused?.();
+  }
+}
+
 /** @see WinQuake/net_main.c NET_Close */
 export function netClose(sock: NetSocket | null): void {
   if (sock === null) {
