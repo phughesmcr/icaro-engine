@@ -18,8 +18,9 @@ Ironwail's additions, including Ironwail's modern HUD and its menus.
 
 ## In the code
 
-- `src/client/`: `connection.ts`, `input.ts`, `view/` (the view and the chase
-  camera), `predict/prediction.ts` and `demo/readers.ts` (old demos).
+- `src/client/`: `session.ts` (Quake's `cl` and `cls`), `connection.ts`,
+  `input.ts`, `view/` (the view and the chase camera), `predict/prediction.ts`,
+  `lerp.ts` (drawing others between snapshots) and `demo/readers.ts` (old demos).
 - `src/client/net/`: recording and playing demos, downloads, and `parse/`, which
   reads the server's messages.
 - `src/sim/pmove/pmove.ts`: QuakeWorld's movement, which the server runs too.
@@ -35,19 +36,34 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | Feature | From | Status | Notes |
 | --- | --- | --- | --- |
 | Prediction of your own movement | QW | done | see Decisions and [netplay](netplay.md) |
-| Drawing every frame on fast displays (`host_maxfps` 250) | QS, IW | done | id stops at 72 frames a second |
-| Modern HUD (`hudstyle` 1 and 2) | IW | done | |
+| Drawing every frame on fast displays (`host_maxfps`) | QS, IW | done | 250, as in Ironwail; QuakeSpasm has 72, where id stops |
+| Modern HUD (`hudstyle` 1 and 2) | IW | done | console only: no menu has a row for it; 3, the QuakeWorld layout, draws id's bar |
 | Zoom (`+zoom`, on `z`) and `freelook` | IW | done | |
-| Chase camera that stops at walls | IW | done | |
-| Gun offsets (`cl_gun_x`, `_y`, `_z`) and `tracepos` | IW | done | |
+| Chase camera that stops at walls, and `tracepos` | QS, IW | done | |
+| Gun offsets (`cl_gun_x`, `_y`, `_z`) | IW | done | |
 | 20 save slots in the menus | QS, IW | done | |
 | Pausing a demo, and `record` while connected | QS, IW | done | |
-| The same key names, D-pad keys and Alt bindings | QS, IW | done | |
+| The same key names, and D-pad keys | QS, IW | done | |
+| A gamepad button that gives the others a second binding (`+altmodifier`) | IW | done | |
 | Menu cvars | IW | partial | only `ui_mouse`; no `ui_live_preview`, `ui_mouse_sound`, `ui_sound_throttle` or `ui_search_timeout` |
-| Demo speed and rewind (`demospeed`) | IW | missing | demos play forward at normal speed |
+| Demo speed, rewind and the progress bar | IW | missing | Ironwail uses the arrow keys; there is no cvar. Rewinding Icaro's own demos needs saved states to replay from, as each snapshot holds only changes |
 | `fov_adapt` | QS, IW | missing | the view always widens with the screen |
+| Crosshair shapes | IW | missing | always a `+`; Ironwail has a dot at 2, and any character |
+| Level time while the scores show | IW | missing | only with `scr_clock 1` |
+| Speed meter (`scr_showspeed`) | IW | missing | |
+| Choosing a skill with a map | IW | missing | a map starts at the current skill |
+| Left stick and held buttons in menus | QS, IW | missing | the stick works only in VR, and a held button doesn't repeat |
+| Chat lines over 31 characters | QS, IW | missing | id's limit; theirs is 255 |
+| More rows in the key bindings menu: quick save and load, scores, chat, screenshot, and the load, save, maps and options menus | IW | missing | Ironwail also has a page for gamepad buttons, a search, and three keys for an action where Icaro has two |
+| A mod's own rows in that menu (`bindlist.lst`) | IW, QSS | missing | |
+| `impulse` with a list, which takes the best weapon you have ammo for (`impulse 8 7 5`) | QSS | missing | only the first number is used |
+| `bf` with a colour | QSS | missing | always id's gold flash |
+| Codes at the start of a centre print (`/P`, `/W`, `/F`, `/I`) | QSS, FTE | missing | they show as text |
+| Entities attached to another by the server (`setattachment`) | QSS, FTE | missing | done for client QuakeC's own entities |
+| `EF_ADDITIVE`, `EF_FULLBRIGHT`, `EF_NOSHADOW`, `EF_GREEN` and `EF_NOMODELFLAGS` on an entity | QSS | missing | all but the first need more than the one byte that effects are sent in |
+| Menu QuakeC (`menu.dat`), and `in_bind` | QSS, FTE | missing | client QuakeC can set and switch sets of bindings itself |
 | Reduced motion, captions and colour-blind aids in the game | Icaro | missing | only the intro page follows the reduced-motion setting |
-| Spectators, and their cameras (`cl_cam.c`) | QW | planned | the movement for flying through a level is there, and QuakeC can use it, but the client never asks for it |
+| Spectators, and their cameras (`cl_cam.c`) | QW | planned | the movement for flying through a level is there and a server's QuakeC can use it; joining without a player, following one and being sent what they see are not |
 
 ## Open issues
 
@@ -56,9 +72,35 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 - In VR, the cost of uploading the HUD is unmeasured, and the gun hasn't been
   looked at without a tracked controller. (unchecked)
 - Playing a demo recorded in a browser hasn't been tried. (unchecked)
-- No one has compared these with their C source: the mission packs' HUDs, most of
-  `cl_pred.c` and `menu.c`, gamma, pitch drift, and the view angles at
-  intermission.
+- Drawing entities (`connection.ts`):
+  - On a frame with no new snapshot, an entity with a baseline is linked twice:
+    `clRelinkEntities` and then `clLinkPacketEntities` both add it. A translucent
+    one blends twice, and trails and particles come out twice.
+  - A sprite with a random phase gets a new one with every snapshot.
+  - Lights and muzzle flashes sit at an entity's newest position, ahead of its
+    model, which is drawn a little in the past.
+  - Players don't lean when they strafe: the server works out the roll, but
+    `svc_playerinfo` doesn't carry it, and the client draws 0. QuakeWorld's client
+    works it out again.
+  - Your own lightning starts where the server last had you, not at the predicted
+    position that the view uses. QuakeWorld uses the predicted one.
+  - In the chase camera your model is a frame behind the view.
+- Demos:
+  - In Icaro's own, other players move once a snapshot instead of smoothly.
+  - Tab opens the menu instead of the scores.
+  - `cl_nolerp 1` plays one message a frame, so a fast display plays a demo too
+    fast.
+  - `timedemo` with a missing file leaves timing on until the next connection.
+- The HUD cuts numbers from the left, as id's did: 1234 kills show as 234 at the
+  end of a level, and 1005 health as 005. QuakeSpasm and Ironwail don't.
+- The quad, suit and ring tints stay on the screen at the end of a level, as id's
+  did; QuakeSpasm and Ironwail drop them.
+- A connection lost while you type a chat line leaves the keys going to it until
+  Escape. (unchecked)
+- Every game directory shares one set of save slots (`quake_save_s0` and so on),
+  where id's are files in each game's own directory. Saving in one mod overwrites
+  another's slot, and the Load menu lists saves the running game can't use.
+- Most of the comparison with the C was read side by side, not run.
 
 ## Decisions
 
@@ -68,12 +110,19 @@ Different from QuakeSpasm or Ironwail, to keep id's behaviour:
   `cl_maxpitch`); both references allow 90.
 - `r_viewmodel_quake` is 1 (both have 0) and `v_gunkick` 1 (Ironwail has 2), so
   the gun looks as it did.
-- `cl_alwaysrun` is 0, as in QuakeSpasm; Ironwail has 1.
+- `cl_alwaysrun` is 0, as in QuakeSpasm; Ironwail has 1. In a browser a new player
+  runs anyway, because `cl_forwardspeed` and `cl_backspeed` start at 400, as id's
+  Always Run sets them. That is over the server's limit of 320, so Shift can't make
+  them walk, as it does with `cl_alwaysrun 1`.
+- `con_logcenterprint` is 0, so messages in the middle of the screen aren't copied
+  to the console; both have 1.
+- Other defaults are on [cvars](cvars.md), and the gamepad's on
+  [platform](platform.md).
 
 Different from id:
 
 - `cl_bobcycle 0` turns bobbing off, sky brushes don't tint the view, and stair
-  steps aren't smoothed in noclip.
+  steps aren't smoothed in noclip, as in QuakeSpasm and Ironwail.
 - A positive `chase_right` moves the chase camera right, as in QuakeSpasm and
   Ironwail; id's moves it left.
 - `svc_cdtrack 0` stops the music.
