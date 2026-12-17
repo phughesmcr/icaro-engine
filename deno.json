@@ -279,10 +279,15 @@
         "apps/web/index.html",
         "apps/web/sw.js",
         "apps/web/manifest.webmanifest",
+        "apps/web/privacy/index.html",
         "apps/web/static/**",
         "content/base/**",
         "tools/formats/**",
+        "vendor/**",
         "deno.json",
+        "deno.lock",
+        "node_modules/three/**",
+        "node_modules/lean-qr/**",
         "LICENSE"
       ],
       "output": [
