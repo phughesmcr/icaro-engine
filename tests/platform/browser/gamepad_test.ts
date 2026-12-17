@@ -135,6 +135,12 @@ Deno.test("gamepad cvars are registered with Ironwail's names and defaults", () 
     }
     if (v.archive !== true) throw new Error(`${name} not archived`);
   }
+  // The port's own look scales, on the menu beside them, are saved too
+  for (const name of ["gp_look_yaw", "gp_look_pitch"]) {
+    const v = cvar.cvarFindVar(name);
+    if (v === null) throw new Error(`${name} not registered`);
+    if (v.archive !== true) throw new Error(`${name} not archived`);
+  }
 });
 
 Deno.test("the pinned deadzone gives the per-axis response on a single axis", () => {
