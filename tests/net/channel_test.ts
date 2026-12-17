@@ -378,7 +378,7 @@ Deno.test("maxPendingBytes stays right when unreliables replace or are dropped",
   assertEqual(wrapped.pendingBytes, 0, "every one shifted is given back");
 });
 
-Deno.test("a server queue is capped at MAX_PENDING_BYTES_SERVER, 1 KiB reliables and moves aside", () => {
+Deno.test("a server queue is capped at MAX_PENDING_BYTES_SERVER, over what a frame reads", () => {
   // the biggest message a client writes is cls.message (1024 bytes) and the
   // header is 9, so the cap is far above what the server reads per frame
   assert(
