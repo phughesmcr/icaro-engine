@@ -2,7 +2,7 @@
 // status bar (Ironwail scr_sbarscale).
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual } from "../../support/assert.ts";
 await import("../../../src/render/world_surfaces.ts");
 globalThis.window = { devicePixelRatio: 1 }; // canvas.ts sizes the virtual screen from it
 
@@ -65,5 +65,71 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
     sbar_common.scr_sbaralpha.value = savedAlpha;
     restoreRefdef();
     restoreCl();
+  }
+});
+
+const { scrViewWiden, scrFovScale } = await import(
+  "../../../src/ui/screen/view_size.ts"
+);
+const { touchArea } = await import("../../../src/platform/ports/touch_port.ts");
+const { scr_fov } = await import("../../../src/ui/screen/cvars.ts");
+
+// The angles a width x height view shows, as scrCalcRefdef makes them
+function angles(width: number, height: number) {
+  const tanY = Math.tan(scr_fov.value * Math.PI / 360) * 3 / 4 *
+    scrViewWiden(width, height);
+  return {
+    across: Math.atan(tanY * width / height) * 360 / Math.PI,
+    up: Math.atan(tanY) * 360 / Math.PI,
+  };
+}
+
+Deno.test("an upright view played by touch is widened; others are the reference's", () => {
+  const active = touchArea.active;
+  const fov = scr_fov.value;
+  try {
+    scr_fov.value = 90;
+    touchArea.active = false;
+    assertEqual(scrViewWiden(375, 812), 1, "with a mouse, upright");
+
+    touchArea.active = true;
+    for (const [w, h] of [[812, 375], [740, 360], [600, 600], [780, 1000]]) {
+      assertEqual(scrViewWiden(w, h), 1, `${w}x${h} is left alone`);
+    }
+    // it grows smoothly as the window narrows
+    let last = 1;
+    for (let w = 1000; w >= 400; w -= 2) {
+      const widen = scrViewWiden(w, 1000);
+      assert(widen >= last && widen - last < 0.01, "no jump at " + w);
+      last = widen;
+    }
+    for (const [w, h] of [[375, 812], [360, 740], [320, 568]]) {
+      const a = angles(w, h);
+      assert(Math.abs(a.across - 60) < 0.01, `${w}x${h} across ${a.across}`);
+      assert(a.up <= 105, `${w}x${h} up ${a.up}`);
+    }
+    const narrow = angles(300, 900);
+    assert(Math.abs(narrow.up - 105) < 0.01, "no further up and down than 105");
+
+    scr_fov.value = 70;
+    const low = angles(375, 812);
+    assert(low.across < 50 && low.across > 40, "a low fov stays narrower");
+    scr_fov.value = 150;
+    assertEqual(scrViewWiden(375, 812), 1, "a huge fov is never narrowed");
+
+    // +zoom doesn't change the widening, so it magnifies as scrFovScale says
+    scr_fov.value = 90;
+    const restore = TC_Set(cl, { zoom: 0 });
+    try {
+      const unzoomed = scrViewWiden(375, 812);
+      cl.zoom = 1;
+      assertEqual(scrViewWiden(375, 812), unzoomed, "zoomed");
+      assert(scrFovScale() < 1, "look speed still slows");
+    } finally {
+      restore();
+    }
+  } finally {
+    touchArea.active = active;
+    scr_fov.value = fov;
   }
 });

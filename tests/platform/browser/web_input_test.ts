@@ -2335,7 +2335,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   }
 });
 
-Deno.test("touch: portrait prompt shows in game only, and a tap dismisses it for the session", () => {
+Deno.test("touch: the upright note shows in game only, and a tap dismisses it for the session", () => {
   const oldW = windowTarget.innerWidth;
   const oldH = windowTarget.innerHeight;
 
@@ -2355,13 +2355,13 @@ Deno.test("touch: portrait prompt shows in game only, and a tap dismisses it for
       dom.window.innerWidth = 400;
       dom.window.innerHeight = 800;
       dom.window.fire("resize", {});
-      assertEqual(prompt.style.display, "flex", "portrait in game shows it");
+      assertEqual(prompt.style.display, "block", "portrait in game shows it");
 
       // Menus (touch controls disabled) hide it
       touch.touchDisable();
       assertEqual(prompt.style.display, "none", "menu hides it");
       touch.touchEnable();
-      assertEqual(prompt.style.display, "flex", "back in game shows it");
+      assertEqual(prompt.style.display, "block", "back in game shows it");
 
       // Rotating back hides it
       dom.window.innerWidth = 800;

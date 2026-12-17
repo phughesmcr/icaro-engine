@@ -135,6 +135,8 @@ export class RefDef {
   declare viewangles: Float32Array;
   declare fovX: number;
   declare fovY: number;
+  /** How much fovY was widened for an upright view (scrViewWiden), else 1 */
+  declare viewWiden: number;
   declare ambientlight: number;
 
   constructor() {
@@ -166,6 +168,7 @@ export class RefDef {
 
     this.fovX = 0;
     this.fovY = 0;
+    this.viewWiden = 1;
 
     this.ambientlight = 0;
   }

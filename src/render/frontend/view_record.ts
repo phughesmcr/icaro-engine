@@ -82,6 +82,7 @@ export function viewRecordRefdef(view: ViewRecord, refdef: RefDef): void {
   }
   view.fovX = refdef.fovX;
   view.fovY = refdef.fovY;
+  view.viewWiden = refdef.viewWiden;
 }
 
 /**

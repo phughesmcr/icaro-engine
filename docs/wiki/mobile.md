@@ -19,7 +19,7 @@ opened on one.
   what the rest of the engine imports. Beside it, one `touch_*.ts` per job: the
   pointers (`touch_router.ts`, which gives each finger to one control), move stick,
   run lock, drag look, gyro, buttons, weapon wheel, button bar, menus and
-  keyboard, portrait card, fullscreen, aim assist and placement
+  keyboard, upright note, fullscreen, aim assist and placement
   (`touch_place.ts`). `touch_controls.ts` defines the buttons, `touch_dom.ts` the
   elements and `touch_state.ts` what several modules write. `touch_layout.ts`
   holds the layout profiles and `touch_editor.ts` edits them.
@@ -93,6 +93,21 @@ With `touch_runlock 1` (off by default), holding the stick fully forward for hal
 second shows a target above it. Lifting on the target keeps the player running until the
 stick is touched again; a menu, death, a level change or lost focus also ends it.
 
+## Upright
+
+Shared links usually open with the phone upright, and an iPhone can't be made to turn, so
+the game plays that way too:
+
+- While played by touch, a window narrower than about 0.77 wide to tall widens the view to
+  60 degrees across at `fov 90` (Hor+ alone leaves about 38), up to 105 up and down; other
+  `fov`s in proportion. The gun looks as it did before. Landscape, a mouse, a gamepad and
+  a mod's own CSQC view are left as they were (`scrViewWiden`).
+- Buttons still at their default place stack narrower, the stick moves towards its corner,
+  and `touch_size` is capped where the two sides would meet. A layout has one position per
+  button for both ways up: a moved button keeps its own, held on screen.
+- A small note says turning the phone widens the view. A tap or five seconds puts it away,
+  for the session.
+
 ## Weapon buttons
 
 The weapon buttons (`WPN▶`, `◀`) show only while the player has weapons
@@ -144,8 +159,7 @@ how far and how many degrees off; `client/view/auto_fire.ts` decides.
   loads needed that, and all recovered.
 - VR sets no foveation or resolution scale.
 - With `touch_size 2` on a phone on its side, in a game over Icaro's base that has
-  weapons, the WPN button clips the edge of the Icaro HUD's health. On an upright phone, messages are only 8 pixels high, and the prompt to
-  turn the phone covers the pause button, which is the way back to the invite screen.
+  weapons, the WPN button clips the edge of the Icaro HUD's health. On an upright phone, messages are only 8 pixels high.
 - On some tablets a button covers part of the modern HUD's weapon column. (unchecked)
 
 Only a Galaxy S25 Ultra and an iPhone 11 in Safari have been tried. Not tried (unchecked):

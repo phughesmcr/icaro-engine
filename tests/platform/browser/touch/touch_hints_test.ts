@@ -212,3 +212,35 @@ Deno.test("hints: each is wholly above or below the crosshair, on either hand", 
     }
   }
 });
+
+Deno.test("hints: upright, each sits on its controls, or above the crosshair without room", async () => {
+  for (const [width, height] of [[375, 812], [320, 568]]) {
+    await withHints(({ run, label, body, window, touch }) => {
+      try {
+        window.innerWidth = width;
+        window.innerHeight = height;
+        label.offsetHeight = 50;
+        touch.touchFrame(); // lays the controls out
+        fingers(body, width, height).centre("touch-fire"); // boxes this size
+        for (let step = 0; step < 4; step++) {
+          touch.touchFrame();
+          const at = `${width}x${height} step ${step}`;
+          assert(label.style.display !== "none", at + " shows");
+          const bottom = parseFloat(label.style.bottom);
+          const top = bottom + 50; // from the screen's bottom
+          assert(
+            bottom > height / 2 || top < height / 2,
+            `${at}: ${bottom} is off the crosshair`,
+          );
+          const fire = styleBox(byId(body, "touch-weapon-next"), width, height);
+          if (step >= 2) assert(bottom >= height - fire.top, at + " over WPN");
+          run(6200);
+        }
+      } finally {
+        delete label.offsetHeight;
+        window.innerWidth = 640;
+        window.innerHeight = 480;
+      }
+    });
+  }
+});

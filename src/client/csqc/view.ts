@@ -392,6 +392,7 @@ export function csqcViewComputeRefdef(): void {
   rRefdef.vieworg.set(v.origin);
   rRefdef.viewangles.set(v.angles);
   rRefdef.vrectScale = 1;
+  rRefdef.viewWiden = 1; // a program's view is as it asks
   rRefdef.vrect.x = Math.trunc(v.minX * s);
   rRefdef.vrect.y = Math.trunc(v.minY * s);
   rRefdef.vrect.width = Math.trunc(v.sizeX * s);

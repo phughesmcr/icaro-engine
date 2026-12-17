@@ -39,6 +39,7 @@ import {
   tlSetButton,
   tlSetCustom,
   tlStickSide,
+  tlUpright,
   tlStore,
 } from "./touch_layout.ts";
 import {
@@ -52,6 +53,7 @@ import {
   touchSetEditing,
   touchShownButton,
 } from "./touch.ts";
+import { touchUpright } from "./touch_cvars.ts";
 
 const cmdAddCommand = (name: string, fn: () => void) =>
   touchPort.cmdAddCommand(name, fn);
@@ -300,6 +302,7 @@ function teCurrent(out: ButtonState): ButtonState {
     out.cy = c.cy;
     out.size = c.size;
     out.hidden = c.hidden;
+    if (touchUpright()) tlUpright(null, out); // as shown
     return out;
   }
   return touchShownButton(selId, out); // lifted off the status bar, as shown

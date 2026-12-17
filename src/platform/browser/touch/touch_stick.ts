@@ -8,6 +8,7 @@ import {
   touch_opacity,
   touch_stick,
   touchLayoutScale,
+  touchUpright,
 } from "./touch_cvars.ts";
 import { makeDiv, touchEls } from "./touch_dom.ts";
 import { touchArea } from "../../ports/touch_port.ts";
@@ -30,6 +31,7 @@ const STICK_FIXED = 2; // one place in the stick area
 
 // The fixed base's gap from the stick-side and bottom edges (over the status bar)
 const FIXED_SIDE = 48;
+const UPRIGHT_SIDE = 16; // the narrower gap upright
 const FIXED_BOTTOM = 72;
 
 // Accumulated values for inMove
@@ -102,7 +104,7 @@ function placeFixed(): void {
   const mirror = touch_lefthanded.value !== 0;
   const scale = touchLayoutScale();
   const vw = window.innerWidth;
-  const side = FIXED_SIDE * scale + radius +
+  const side = (touchUpright() ? UPRIGHT_SIDE : FIXED_SIDE) * scale + radius +
     (mirror ? touchArea.insetRight : touchArea.insetLeft);
   centreX = mirror ? vw - side : side;
   centreY = Math.max(

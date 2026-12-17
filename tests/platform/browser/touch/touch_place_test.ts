@@ -1,6 +1,10 @@
 // @ts-nocheck: the fake page is untyped
-import { assertEqual } from "../../../support/assert.ts";
-import { byId, withTouchControls } from "../../../support/touch_input.ts";
+import { assert, assertEqual } from "../../../support/assert.ts";
+import {
+  byId,
+  styleBox,
+  withTouchControls,
+} from "../../../support/touch_input.ts";
 import { inDown } from "../../../../src/client/input.ts";
 import { touchPort } from "../../../../src/platform/ports/touch_port.ts";
 
@@ -37,3 +41,87 @@ Deno.test("place: DOWN hidden in the layout stays hidden in water", () =>
     touch.touchSetEditing(false);
     assertEqual(byId(body, "touch-movedown").style.display, "none");
   }));
+
+// The controls on an upright phone as circles, the stick as its resting base
+function uprightCircles(page, w, h) {
+  const circles = [];
+  for (
+    const id of [
+      "touch-fire",
+      "touch-fire2",
+      "touch-jump",
+      "touch-weapon-next",
+      "touch-weapon-prev",
+      "touch-movedown",
+      "touch-custom-1",
+      "touch-custom-2",
+    ]
+  ) {
+    const el = byId(page.body, id);
+    assert(el !== null && el.style.display !== "none", id + " is shown");
+    const r = styleBox(el, w, h);
+    circles.push({
+      id,
+      x: r.left + r.width / 2,
+      y: r.top + r.height / 2,
+      r: r.width / 2,
+    });
+  }
+  const stick = byId(page.body, "touch-stick");
+  const [x, y] = stick.style.transform.match(/-?[\d.]+/g).map(Number);
+  const radius = parseFloat(stick.style.width) / 2;
+  circles.push({ id: "stick", x: x + radius, y: y + radius, r: radius });
+  return circles;
+}
+
+Deno.test("upright, the controls keep on screen, apart and under the crosshair", async () => {
+  for (const size of ["1", "1.3"]) {
+    for (const lefthanded of ["0", "1"]) {
+      await withTouchControls(
+        { touch_size: size, touch_lefthanded: lefthanded },
+        (page) => {
+          const { window, tl, touch } = page;
+          const oldW = window.innerWidth;
+          const oldH = window.innerHeight;
+          try {
+            tl.tlSetButton("touch-fire2", undefined, undefined, undefined, false, true);
+            tl.tlAddCustom("USE", "impulse 1");
+            tl.tlAddCustom("GO", "impulse 2");
+            for (const [w, h] of [[375, 812], [360, 740], [320, 568]]) {
+              window.innerWidth = w;
+              window.innerHeight = h;
+              touch.touchFrame();
+              const at = `${w}x${h} size ${size} left ${lefthanded}`;
+              const circles = uprightCircles(page, w, h);
+              for (const [i, a] of circles.entries()) {
+                assert(
+                  a.x - a.r >= 0 && a.x + a.r <= w && a.y - a.r >= 0 &&
+                    a.y + a.r <= h,
+                  `${a.id} is on screen, ${at}`,
+                );
+                assert(
+                  Math.hypot(a.x - w / 2, a.y - h / 2) > a.r + 8,
+                  `${a.id} is off the crosshair, ${at}`,
+                );
+                for (const b of circles.slice(i + 1)) {
+                  assert(
+                    Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r,
+                    `${a.id} and ${b.id} are apart, ${at}`,
+                  );
+                }
+              }
+            }
+            // a button the player moved keeps their place, on screen
+            tl.tlMoveButton("touch-fire", 600, 112);
+            touch.touchFrame();
+            const r = styleBox(byId(page.body, "touch-fire"), 320, 568);
+            assert(r.left >= 0 && r.right <= 320, "a moved button is on screen");
+          } finally {
+            window.innerWidth = oldW;
+            window.innerHeight = oldH;
+          }
+        },
+      );
+    }
+  }
+});

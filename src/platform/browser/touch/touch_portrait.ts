@@ -1,95 +1,68 @@
 /// <reference lib="dom" />
 // Origin: Icaro
-// The "Rotate your device" card
+// The note on an upright screen that turning it widens the view
 
 import { touchState } from "./touch_state.ts";
-import {
-  keepPressFromGame,
-  makeDiv,
-  NO_EL,
-  SYS_BUTTON_CSS,
-} from "./touch_dom.ts";
+import { keepPressFromGame, NO_EL } from "./touch_dom.ts";
+import { touchUpright } from "./touch_cvars.ts";
 
-// "Rotate your device" prompt (portrait, in game). Dismissed for the session.
-let portraitPrompt: HTMLElement = NO_EL;
-let portraitDismissed = false;
+const NOTE_MS = 5000; // on screen this long at most
 
-/**
- * A full-screen "Rotate your device" card for portrait. The view keeps the
- * vertical FOV of the 4:3 default (fov 90 at 4:3 is about 74 degrees
- * vertically), so a portrait screen shows only about 38 degrees across. Tap to
- * dismiss; it stays dismissed for the session, since foldables and tablets
- * near square may never leave "portrait" by the innerHeight > innerWidth test.
- */
+// Below the HUD and the hints, above the crosshair. Shown once a session: a
+// tap or NOTE_MS puts it away.
+let note: HTMLElement = NO_EL;
+let noteDone = false;
+let noteTimer: ReturnType<typeof setTimeout> | 0 = 0;
+
+/** Builds the note (touchCreateUI) */
 export function touchCreatePortraitPrompt(container: HTMLElement): void {
-  portraitPrompt = makeDiv(
-    "touch-portrait",
-    `
+  note = document.createElement("button");
+  note.id = "touch-portrait";
+  (note as HTMLButtonElement).type = "button";
+  note.textContent = "Turn your phone for a wider view";
+  note.style.cssText = `
 		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
 		display: none;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		box-sizing: border-box;
-		padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-		background: rgba(0, 0, 0, 0.8);
-		color: rgba(255, 255, 255, 0.9);
-		font-family: sans-serif;
-		text-align: center;
+		top: calc(env(safe-area-inset-top, 0px) + 130px);
+		left: 50%;
+		transform: translateX(-50%);
+		width: max-content;
+		max-width: 90%;
+		padding: 8px 12px;
+		border-radius: 8px;
+		background: rgba(0, 0, 0, 0.7);
+		border: 1px solid rgba(255, 255, 255, 0.35);
+		color: white;
+		font: 14px/1.3 sans-serif;
 		z-index: 202;
 		pointer-events: auto;
 		touch-action: manipulation;
 		user-select: none;
 		-webkit-user-select: none;
 		cursor: pointer;
-	`,
-  );
+	`;
 
-  const icon = makeDiv(null, "font-size: 56px; line-height: 1.2;");
-  icon.textContent = "\u21BB";
-  const title = makeDiv(
-    null,
-    "font-size: 22px; font-weight: bold; margin: 8px 16px;",
-  );
-  title.textContent = "Rotate your device";
-  const hint = makeDiv(null, "font-size: 14px; opacity: 0.7; margin: 0 16px;");
-  hint.textContent = "Landscape gives a wider view. Tap to continue.";
-  portraitPrompt.appendChild(icon);
-  portraitPrompt.appendChild(title);
-  portraitPrompt.appendChild(hint);
-  // its click reaches the card's listener; this is for keys and screen readers
-  const proceed = document.createElement("button");
-  proceed.type = "button";
-  proceed.textContent = "Continue";
-  proceed.style.cssText = SYS_BUTTON_CSS + "margin-top: 16px;";
-  portraitPrompt.appendChild(proceed);
+  keepPressFromGame(note);
+  note.addEventListener("click", touchDismissPortraitPrompt);
+  container.appendChild(note);
+}
 
-  keepPressFromGame(portraitPrompt);
-  portraitPrompt.addEventListener("click", () => {
-    portraitDismissed = true;
-    touchUpdatePortraitPrompt();
-  });
-
-  container.appendChild(portraitPrompt);
+function touchDismissPortraitPrompt(): void {
+  noteDone = true;
+  if (noteTimer !== 0) clearTimeout(noteTimer);
+  noteTimer = 0;
+  touchUpdatePortraitPrompt();
 }
 
 /**
- * Show the prompt while the game controls are up (touch mode, in game),
- * the window is portrait and it has not been dismissed. Menus, the console
- * and landscape hide it. Called on enable, disable, resize and rotation.
+ * Show the note while the game controls are up (touch mode, in game), the
+ * window is upright and it has not had its turn. Menus, the console and
+ * landscape hide it. Called on enable, disable, resize and rotation.
  */
 export function touchUpdatePortraitPrompt() {
-  if (portraitPrompt === null) return;
-
-  const portrait = typeof window !== "undefined" &&
-    window.innerHeight > window.innerWidth;
-  portraitPrompt.style.display =
-    (touchState.enabled === true && portrait === true &&
-        portraitDismissed === false) ?
-      "flex" :
-      "none";
+  const show = touchState.enabled === true && !noteDone && touchUpright();
+  note.style.display = show ? "block" : "none";
+  if (show && noteTimer === 0) {
+    noteTimer = setTimeout(touchDismissPortraitPrompt, NOTE_MS);
+  }
 }

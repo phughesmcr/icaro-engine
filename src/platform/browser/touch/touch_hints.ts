@@ -7,7 +7,7 @@
 import { touchArea, touchPort } from "../../ports/touch_port.ts";
 import { ca_connected } from "../../key_codes.ts";
 import { touchButtonById } from "./touch_controls.ts";
-import { touch_hints } from "./touch_cvars.ts";
+import { touch_hints, touchUpright } from "./touch_cvars.ts";
 import { makeDiv, touchEls } from "./touch_dom.ts";
 import { touchState } from "./touch_state.ts";
 
@@ -82,8 +82,7 @@ function playing(): boolean {
   return touchState.enabled && !touchState.editing && !touchArea.gamepad &&
     cl !== null && cls !== null && cls.state === ca_connected &&
     cls.demoplayback === false && cl.intermission === 0 &&
-    cl.stats[0] > 0 && // STAT_HEALTH: the level has started
-    window.innerWidth >= window.innerHeight; // else the portrait card
+    cl.stats[0] > 0; // STAT_HEALTH: the level has started
 }
 
 // The control hint `which` is about, null when the layout hides it
@@ -96,6 +95,43 @@ function anchor(which: number): HTMLElement | null {
     if (el !== undefined && el.style.display !== "none") return el;
     if (id === second) return null;
   }
+}
+
+// The controls an upright label goes over
+const UPRIGHT_MOVE = ["touch-fire2"];
+const UPRIGHT_ACTION = [
+  "touch-fire",
+  "touch-weapon-next",
+  "touch-weapon-prev",
+  "touch-custom-1",
+  "touch-custom-2",
+];
+
+// Upright, the controls fill the bottom: a label sits on top of those on its
+// side, or above the crosshair where there's no room under it
+function placeUpright(vw: number, vh: number): void {
+  const style = label!.style;
+  style.maxWidth = Math.round(Math.min(220, vw * 0.6)) + "px";
+  const above = vh / 2 + 3 * HINT_GAP; // past the middle, from the bottom
+  if (step === HINT_LOOK) { // looking has no control of its own
+    style.left = "50%";
+    style.transform = "translateX(-50%)";
+    style.bottom = Math.round(above) + "px";
+    return;
+  }
+  const own = anchor(step);
+  let top = own !== null ? own.getBoundingClientRect().top : vh;
+  for (const id of step === HINT_MOVE ? UPRIGHT_MOVE : UPRIGHT_ACTION) {
+    const el = touchButtonById(id)?.el;
+    if (el === undefined || el.style.display === "none") continue;
+    top = Math.min(top, el.getBoundingClientRect().top);
+  }
+  const onRight = (step === HINT_MOVE) === touchArea.leftHanded;
+  if (onRight) style.right = HINT_GAP + "px";
+  else style.left = HINT_GAP + "px";
+  const bottom = vh - top + HINT_GAP;
+  const fits = bottom + label!.offsetHeight <= vh / 2 - 3 * HINT_GAP;
+  style.bottom = Math.round(fits ? bottom : above) + "px";
 }
 
 // Every label is wholly above or wholly below the middle of the screen, so
@@ -113,6 +149,11 @@ function place(): void {
     style.transform =
       "";
   style.display = "block";
+  label.textContent = HINT_TEXT[step];
+  placedStep = step;
+  placedWidth = vw;
+  placedHeight = vh;
+  if (touchUpright()) return placeUpright(vw, vh);
   style.maxWidth = Math.round(Math.min(200, vw * 0.32)) + "px";
   const r = step === HINT_LOOK ?
     undefined :
@@ -141,10 +182,6 @@ function place(): void {
       style.bottom = Math.round(Math.max(clear, vh - r.top + HINT_GAP)) + "px";
     }
   }
-  label.textContent = HINT_TEXT[step];
-  placedStep = step;
-  placedWidth = vw;
-  placedHeight = vh;
 }
 
 /** Every frame: shows the next hint, and drops one done or seen long enough */

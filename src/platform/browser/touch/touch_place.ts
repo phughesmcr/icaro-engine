@@ -12,6 +12,7 @@ import {
   tlHudLift,
   tlState,
   tlStickSide,
+  tlUpright,
 } from "./touch_layout.ts";
 import { touchState } from "./touch_state.ts";
 import {
@@ -20,6 +21,7 @@ import {
   touch_size,
   touch_stick,
   touchLayoutScale,
+  touchUpright,
 } from "./touch_cvars.ts";
 import { touchEls } from "./touch_dom.ts";
 import {
@@ -73,18 +75,20 @@ let weaponsShown = true;
 // The cvars the layout is made from
 function touchLayoutKey(): string {
   return touch_size.string + "|" + touch_opacity.string + "|" +
-    touch_lefthanded.string + "|" + touch_stick.string;
+    touch_lefthanded.string + "|" + touch_stick.string + "|" + touchUpright();
 }
 
 /**
  * Size and place the game controls from touch_size, touch_opacity and
  * touch_lefthanded. Positions keep clear of notches and the home indicator
- * (safe-area insets) and sit where the thumbs rest in landscape.
+ * (safe-area insets) and sit where the thumbs rest; upright, the defaults
+ * stack narrower (tlUpright).
  */
 export function touchLayout() {
   if (touchEls.overlay === null) return;
 
-  const scale = Math.min(Math.max(touch_size.value || 1, 0.5), 2);
+  const scale = touchLayoutScale();
+  const upright = touchUpright();
   const opacity = Math.min(Math.max(touch_opacity.value, 0.1), 1);
   const mirror = touch_lefthanded.value !== 0;
   layoutKey = touchLayoutKey();
@@ -135,6 +139,7 @@ export function touchLayout() {
     tlButton(d.id, _tlButton);
     if (_tlButton.hidden) continue;
     if (!tlAtDefault(d.id, _tlButton.cx, _tlButton.cy)) continue;
+    if (upright) tlUpright(d.id, _tlButton);
     const b = liftButtons[n++];
     b.x = insetNear + _tlButton.cx * scale;
     b.y = touchArea.insetBottom + _tlButton.cy * scale;
@@ -196,15 +201,17 @@ export function touchLayout() {
     const b = touchButtonById(d.id);
     if (b === null) continue;
     tlButton(d.id, _tlButton);
+    const lift = !d.stickSide && tlAtDefault(d.id, _tlButton.cx, _tlButton.cy) ?
+      defaultLift :
+      0;
+    if (upright) tlUpright(d.id, _tlButton);
     place(
       b.el,
       _tlButton.cx,
       _tlButton.cy,
       _tlButton.size,
       _tlButton.hidden,
-      !d.stickSide && tlAtDefault(d.id, _tlButton.cx, _tlButton.cy) ?
-        defaultLift :
-        0,
+      lift,
       d.stickSide ? far : near,
     );
     // A game without weapons has no weapon buttons, in the layout editor
@@ -234,7 +241,10 @@ export function touchLayout() {
     const c = custom[i];
     b.el.style.border = "2px solid rgba(255, 210, 110, 0.7)";
     if (b.touches.size === 0) b.el.style.background = "rgba(0, 0, 0, 0.25)";
-    place(b.el, c.cx, c.cy, c.size, c.hidden, 0);
+    _tlButton.cx = c.cx;
+    _tlButton.cy = c.cy;
+    if (upright) tlUpright(null, _tlButton);
+    place(b.el, _tlButton.cx, _tlButton.cy, c.size, c.hidden, 0);
     // A button hidden while held lets go
     if (c.hidden && !touchState.editing) touchReleaseCustom(b);
   }
@@ -322,9 +332,9 @@ export function touchShownButton(
   out: ButtonState,
 ): ButtonState {
   tlButton(id, out);
-  if (!tlStickSide(id) && tlAtDefault(id, out.cx, out.cy)) {
-    out.cy += defaultLift / touchLayoutScale();
-  }
+  const lifted = !tlStickSide(id) && tlAtDefault(id, out.cx, out.cy);
+  if (touchUpright()) tlUpright(id, out);
+  if (lifted) out.cy += defaultLift / touchLayoutScale();
   return out;
 }
 
