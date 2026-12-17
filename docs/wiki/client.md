@@ -68,6 +68,13 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 - In VR, the cost of uploading the HUD is unmeasured, and the gun hasn't been
   looked at without a tracked controller. (unchecked)
 - Playing a demo recorded in a browser hasn't been tried. (unchecked)
+- Drawing entities:
+  - During an intermission on a remote server, with the chase camera on and a
+    mod that leaves the player's modelindex set, the camera uses the frozen
+    predicted origin rather than the server's.
+  - Client QuakeC's `getentity` returns nothing for a missile or gib whose slot
+    is at or above `cl.numEntities`, which packet parsing doesn't raise
+    (`csqc/delta.ts`).
 - Demos:
   - In Icaro's own, other players move once a snapshot instead of smoothly.
   - Tab opens the menu instead of the scores.
