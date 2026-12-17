@@ -248,10 +248,11 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
   glquake.glRegisterTexture(flat);
 
   try {
-    assertEqual(cvar.string, "1", "default");
+    assertEqual(cvar.string, "8", "default, as in Ironwail");
 
     // No renderer (Deno), so the driver maximum is 1: TexMgr_Anisotropy_f
-    // clamps the cvar back and re-filters the mipmapped textures.
+    // clamps the cvar back and re-filters the mipmapped textures, as a
+    // device without the extension does to the default.
     cvarSet(cvar.name, "8");
     glCheckAnisotropy();
     assertEqual(cvar.value, 1, "clamped to the driver maximum");

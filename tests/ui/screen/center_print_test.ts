@@ -9,6 +9,8 @@ await import("../../../src/render/world_surfaces.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const con = await import("../../../src/console/console.ts");
 const { con_logcenterprint } = await import("../../../src/ui/screen/cvars.ts");
+// The default, which every test restores
+const DEFAULT_LOG = con_logcenterprint.value;
 const { conClearLastCenterString, conLogCenterPrint, conQuakebar } =
   await import("../../../src/ui/screen/center_print.ts");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
@@ -73,12 +75,16 @@ const W = Math.min(40, conState.conLineWidth);
 const BAR = "\x1d" + "\x1e".repeat(W - 2) + "\x1f";
 
 stateTest("con_logcenterprint 0 keeps id behaviour: nothing is logged", () => {
-  con_logcenterprint.value = 0;
-  conClearLastCenterString();
-  con.conClearF();
-  conLogCenterPrint("The Silver Key");
-  if (consoleText().includes("The Silver Key")) {
-    throw new Error("centerprint logged with con_logcenterprint 0");
+  try {
+    con_logcenterprint.value = 0;
+    conClearLastCenterString();
+    con.conClearF();
+    conLogCenterPrint("The Silver Key");
+    if (consoleText().includes("The Silver Key")) {
+      throw new Error("centerprint logged with con_logcenterprint 0");
+    }
+  } finally {
+    con_logcenterprint.value = DEFAULT_LOG;
   }
 });
 
@@ -117,7 +123,7 @@ stateTest(
         throw new Error("not logged after reset");
       }
     } finally {
-      con_logcenterprint.value = 0;
+      con_logcenterprint.value = DEFAULT_LOG;
     }
   },
 );
@@ -140,7 +146,7 @@ stateTest("con_logcenterprint skips deathmatch unless set to 2", () => {
       throw new Error("not logged in deathmatch with 2");
     }
   } finally {
-    con_logcenterprint.value = 0;
+    con_logcenterprint.value = DEFAULT_LOG;
     cl.gametype = 0;
   }
 });
@@ -188,7 +194,7 @@ stateTest(
         throw new Error(`trailing newline not handled:\n${text}`);
       }
     } finally {
-      con_logcenterprint.value = 0;
+      con_logcenterprint.value = DEFAULT_LOG;
     }
   },
 );
@@ -207,7 +213,7 @@ stateTest("con_logcenterprint 0 still records the last string", () => {
       throw new Error("string seen with 0 was not treated as a duplicate");
     }
   } finally {
-    con_logcenterprint.value = 0;
+    con_logcenterprint.value = DEFAULT_LOG;
   }
 });
 
@@ -231,11 +237,12 @@ stateTest("logging clears the notify lines", () => {
     conLogCenterPrint("Cleared");
     if (notified() !== 0) throw new Error("notify lines left after logging");
   } finally {
-    con_logcenterprint.value = 0;
+    con_logcenterprint.value = DEFAULT_LOG;
     realtime = 0;
   }
 });
 
+// At the default, 1, as in QuakeSpasm and Ironwail
 stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
   const saved = {
     data: net_framing.netMessage.data,
@@ -245,7 +252,6 @@ stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
   const savedCommon = msgState.netMessage;
   const savedIntermission = client_cl.intermission;
   try {
-    con_logcenterprint.value = 1;
     cl.gametype = 0;
     conClearLastCenterString();
     con.conClearF();
@@ -269,7 +275,7 @@ stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
       if (!text.includes(s)) throw new Error(`${s} not logged:\n${text}`);
     }
   } finally {
-    con_logcenterprint.value = 0;
+    con_logcenterprint.value = DEFAULT_LOG;
     client_cl.intermission = savedIntermission;
     net_framing.netMessage.data = saved.data;
     net_framing.netMessage.maxsize = saved.maxsize;

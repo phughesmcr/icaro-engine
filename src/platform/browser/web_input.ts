@@ -1093,12 +1093,14 @@ const gp_look_yaw = {
   name: "gp_look_yaw",
   string: "1",
   value: 1,
+  archive: true,
   flags: URL_SAFE,
 };
 const gp_look_pitch = {
   name: "gp_look_pitch",
   string: "1",
   value: 1,
+  archive: true,
   flags: URL_SAFE,
 };
 // Stick deadzones and response curve, named and defaulted as in Ironwail's
