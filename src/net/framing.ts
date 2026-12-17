@@ -79,6 +79,29 @@ interface NetServerLike {
   readonly activeClients: number;
 }
 
+/**
+ * The step a join failed at: reaching the lobby, the lobby's own refusal, its
+ * robot check, the host not answering, the direct connection, the game data
+ */
+export type JoinStep =
+  | "lobby"
+  | "refused"
+  | "check"
+  | "host"
+  | "direct"
+  | "data";
+
+/**
+ * A join that failed, for the screen that offers what to do next: ended, the
+ * room is gone; away, its host may be back; failed, at `step`
+ */
+export interface JoinFailure {
+  /** the address that was joined, to connect to again */
+  host: string;
+  kind: "ended" | "away" | "failed";
+  step?: JoinStep;
+}
+
 export interface NetPort {
   /** the local server (server/state.ts), or null without one */
   sv: Server | null;
@@ -97,7 +120,7 @@ export interface NetPort {
   getServer: () => NetServerLike | null;
   setKeyDestMenu: () => void;
   clearReturnOnError: () => void;
-  connectionError: (msg: string, opts?: unknown) => void;
+  connectionError: (msg: string, failure?: JoinFailure) => void;
   openMainMenu: () => void;
   giveUpReconnect: (reason: string) => void;
 }
@@ -274,7 +297,7 @@ export const netDefaults: Readonly<NetPort> = Object.freeze({
   getServer: () => null,
   setKeyDestMenu: () => {},
   clearReturnOnError: () => {},
-  connectionError: (_msg: string, _opts?: unknown) => {},
+  connectionError: (_msg: string, _failure?: JoinFailure) => {},
   openMainMenu: () => {},
   giveUpReconnect: (_reason: string) => {},
 });

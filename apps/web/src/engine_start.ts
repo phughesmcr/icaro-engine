@@ -28,6 +28,8 @@ import {
   urlCfgMapCommands,
   urlCfgParse,
 } from "../../../src/platform/browser/url_config.ts";
+import { cl_name } from "../../../src/client/connection.ts";
+import { playerNameRandom } from "../../../src/console/player_args.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import type { ClientPic } from "../../../src/game-api/game_module.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
@@ -533,6 +535,10 @@ export async function engineStart(
     sysError("The browser won't give the page WebGL2 yet.");
   }
   perfMark("host-init-start");
+  // A new player's name: the value the cvar registers with, so a stored or
+  // saved one replaces it, and the config then keeps it. The dev harness
+  // (?agent) keeps "player"
+  if (urlCfg.agent === null) cl_name.string = playerNameRandom();
   await hostInit(parms, game, clhost);
   // a host's mark stays until its room is back (loss_resume.ts)
   if (resume?.kind !== "host") glDropLossResume();

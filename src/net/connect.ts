@@ -6,7 +6,7 @@
 // deadline, the return to the menu on failure and the wait for closing
 // connections are here. It sits beside framing.ts.
 
-import { netPort } from "./framing.ts";
+import { type JoinFailure, netPort } from "./framing.ts";
 import { sysPageURL } from "../platform/sys.ts";
 
 /** Resolves to timeoutValue if promise has not settled within timeoutMs. */
@@ -145,13 +145,14 @@ export function netFailConnect(
   reason: string,
   quiet: boolean,
   clearRoom: boolean,
+  failure?: JoinFailure,
 ): null {
   // Web-only: a silent reconnect attempt (reconnect.ts) reports for itself
   if (quiet === true) return null;
 
   if (clearRoom === true) _netClearRoomFromUrl();
   netPort.setKeyDestMenu();
-  netPort.connectionError(reason);
+  netPort.connectionError(reason, failure);
   return null;
 }
 

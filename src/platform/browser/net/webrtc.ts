@@ -65,6 +65,7 @@
 // of the accept from the reply it relays, and keeps the in-band restart
 // signals that follow it.
 
+import type { JoinStep } from "../../../net/framing.ts";
 import {
   ConnectTimeoutError,
   NetClosingSet,
@@ -123,14 +124,17 @@ export interface RTCSignaller {
 
 /**
  * An Error a signaller rejects with. lobby: its message is for the player;
- * roomGone: the room no longer exists. The lobby (rtc_lobby.ts) also sets
- * turnstile and cancelled for its own callers.
+ * roomGone: the room no longer exists; roomAway: its code is held for a host
+ * that may be back. The lobby (rtc_lobby.ts) also sets turnstile and cancelled for its own callers.
  */
 export interface RTCLobbyError extends Error {
   lobby?: boolean;
   roomGone?: boolean;
+  roomAway?: boolean;
   cancelled?: boolean;
   turnstile?: { sitekey: string; action: string };
+  /** where a join failed; none on an error with its own remedy */
+  step?: JoinStep;
 }
 
 /**
@@ -355,6 +359,8 @@ class RTCConnection {
   declare earlyCandidates: RTCIceCandidateInit[];
   declare candidateCount: number;
   declare accepted: boolean;
+  /** client: the host's answer has arrived */
+  declare answered: boolean;
   declare answerWaiter: {
     resolve: () => void;
     reject: (error: Error) => void;
@@ -424,6 +430,7 @@ class RTCConnection {
 
     // Handshake
     this.accepted = false; // hello and reply done
+    this.answered = false;
     this.answerWaiter = null; // client: waiting for the host's answer
     this.openWaiter = null; // client: waiting for the reliable channel
     this.replyResolve = null; // client: waiting for the handshake reply
@@ -1571,6 +1578,8 @@ export function rtcCheckNewConnections(): QSocket | null {
 // The deadline only rejects what the connect is waiting on: the attempt tracks
 // no pipe, and _rtcConnectAttempt closes the peer connection when it throws.
 class RTCConnectAttempt extends NetConnectAttempt<RTCPeerConnection> {
+  /** where the connect has got to, for a failure's report */
+  step: JoinStep = "lobby";
   declare conn: RTCConnection | null;
   /** the signaller's join( code ), if it has one */
   declare lobbyJoin: Promise<unknown> | null;
@@ -1619,7 +1628,11 @@ export async function rtcConnect(
 
   if (rtcSignaller === null) {
     conPrintf("WebRTC: no lobby to reach room " + code + "\n");
-    return netFailConnect("Not connected to the lobby", quiet, false);
+    return netFailConnect("Not connected to the lobby", quiet, false, {
+      host,
+      kind: "failed",
+      step: "lobby",
+    });
   }
 
   // clEstablishConnection has just closed the previous connection.
@@ -1724,15 +1737,19 @@ async function _rtcConnectAttempt(
     const answered = new Promise<void>((resolve, reject) => {
       conn.answerWaiter = { resolve, reject, received: false };
     });
+    attempt.step = "host";
     _rtcSignal(code, "offer", {
       type: offer.type,
       sdp: offer.sdp,
     });
 
     await attempt.wait(answered);
+    attempt.step = "direct";
     await attempt.wait(_rtcWaitOpen(conn));
 
     conPrintf("WebRTC connection established\n");
+    attempt.step = "host"; // the handshake's reply is the host's
+    conn.answered = false;
 
     // Connect handshake: the host assigns a client slot or says why not
     const { promise: replyPromise, resolve: replyResolve } = Promise
@@ -1806,6 +1823,8 @@ async function _rtcConnectAttempt(
     // An Error: the attempt's own, a WebRTC call's, or the signaller's
     // (RTCLobbyError)
     const error = caught as RTCLobbyError;
+    // An answer that came but failed to apply is past the host's part
+    if (conn.answered === true) attempt.step = "direct";
     _rtcFinishClose(conn);
 
     // A newer rtcConnect or rtcAbortConnect took over: skip this driver's
@@ -1825,7 +1844,23 @@ async function _rtcConnectAttempt(
         clrGiveUp("The host has left the room");
         return null;
       }
-      return netFailConnect(error.message, attempt.quiet, false);
+      if (error.roomGone === true) {
+        // its code is dead: a reload must not join it again
+        return netFailConnect(error.message, attempt.quiet, true, {
+          host,
+          kind: "ended",
+        });
+      }
+      return netFailConnect(
+        error.message,
+        attempt.quiet,
+        false,
+        error.roomAway === true ?
+          { host, kind: "away" } :
+          error.step !== undefined ?
+          { host, kind: "failed", step: error.step } :
+          undefined,
+      );
     }
 
     if (attempt.aborted === true && error instanceof ConnectTimeoutError) {
@@ -1837,6 +1872,7 @@ async function _rtcConnectAttempt(
         "Connection timed out - the host may have left",
         attempt.quiet,
         false,
+        { host, kind: "failed", step: attempt.step },
       );
     }
 
@@ -1845,6 +1881,7 @@ async function _rtcConnectAttempt(
       "Could not connect to the room",
       attempt.quiet,
       false,
+      { host, kind: "failed", step: attempt.step },
     );
   }
 }
@@ -1856,6 +1893,7 @@ function _rtcOnAnswer(conn: RTCConnection, data: RTCSignalData) {
   }
   if (_rtcValidDescription(data, "answer") === false) return;
   waiter.received = true;
+  conn.answered = true;
   // The answer waiter is set after the peer connection is made
   conn.pc!.setRemoteDescription({ type: data.type, sdp: data.sdp }).then(() => {
     if (conn.closing === true) return;

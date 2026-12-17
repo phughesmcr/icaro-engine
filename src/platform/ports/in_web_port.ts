@@ -66,7 +66,6 @@ export interface InWebPort {
     y: number,
     w: number,
     h: number,
-    fromTouch?: boolean,
   ) => void;
   vStopPitchDrift: () => void;
   /**
@@ -140,7 +139,6 @@ export const inWebDefaults: Readonly<InWebPort> = Object.freeze({
     _y: number,
     _w: number,
     _h: number,
-    _fromTouch?: boolean,
   ) => {},
   vStopPitchDrift: () => {},
   csqcMouse: () => false,

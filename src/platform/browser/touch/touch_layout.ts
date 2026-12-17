@@ -10,7 +10,8 @@
 // Positions use touch.ts's layout units: px at touch_size 1, the centre
 // measured from the bottom edge and from the action-side edge (the right, or
 // the left when touch_lefthanded mirrors the layout). touch_size and the
-// mirror still apply on top.
+// mirror still apply on top. Each button has one place for an upright screen
+// and one for a screen on its side, so moving it one way up leaves the other.
 
 import {
   storageGetSetting,
@@ -27,22 +28,34 @@ export const tlState: TLState = {
   tlVersion: 0,
 };
 
-/** A built-in button's override in a profile (fields absent for hide-only ones) */
-interface TLButtonState {
-  hidden: boolean;
+/**
+ * Where the player put a button one way up: cx and cy are set together, and a
+ * field left out is at its default
+ */
+interface TLPlace {
   cx?: number;
   cy?: number;
   size?: number;
 }
 
+/** A button's places: on an upright screen, and on one on its side */
+interface TLPlaces {
+  up: TLPlace;
+  side: TLPlace;
+}
+
+/** A built-in button's override in a profile; hidden counts both ways up */
+interface TLButtonState extends TLPlaces {
+  hidden: boolean;
+}
+
 /** A player-made command button */
-interface TLCustomButton {
+interface TLCustomButton extends TLPlaces {
   label: string;
   command: string;
-  cx: number;
-  cy: number;
-  size: number;
   hidden: boolean;
+  /** which of the default places for custom buttons it has (tlCustomDefault) */
+  slot: number;
 }
 
 interface TLProfile {
@@ -63,7 +76,7 @@ interface TLMovable {
   cx: number;
   cy: number;
   size: number;
-  /** the centre instead on an upright screen (tlUpright) */
+  /** the centre instead on an upright screen */
   up: readonly [cx: number, cy: number];
   /** cx is from the stick's side, not the action side */
   stickSide?: boolean;
@@ -71,12 +84,17 @@ interface TLMovable {
   hidden?: boolean;
 }
 
-/** A button as tlButton reports it */
-interface TLButtonOut {
+/** A button as tlButton and tlCustom report it */
+export interface TLButtonOut {
   cx: number;
   cy: number;
   size: number;
   hidden: boolean;
+  /**
+   * its centre is the default one, which touchLayout lifts clear of the
+   * status bar: a centre the player dragged stays where they put it
+   */
+  atDefault: boolean;
 }
 
 /** A HUD footprint rectangle from the top left of the screen (Sbar footprint) */
@@ -106,9 +124,6 @@ interface TLHudButton {
 interface TLCustomFields {
   label?: string;
   command?: string;
-  cx?: number;
-  cy?: number;
-  size?: number;
   hidden?: boolean;
 }
 
@@ -189,8 +204,8 @@ function tlHiddenByDefault(id: string): boolean {
 const CUSTOM_CX = 240;
 const CUSTOM_CY = 110;
 const CUSTOM_SIZE = 52;
-// tlAddCustom puts each new one CUSTOM_STEP further on; upright they go two
-// abreast over the action buttons instead
+// Each further slot is CUSTOM_STEP on; upright they go two abreast over the
+// action buttons instead
 const CUSTOM_STEP = 24;
 const CUSTOM_UP_CX = 48;
 const CUSTOM_UP_CY = 292;
@@ -198,13 +213,7 @@ const CUSTOM_UP_GAP = 60;
 
 let store: TLStore | null = null;
 
-function tlClamp(
-  v: unknown,
-  lo: number,
-  hi: number,
-  fallback: number,
-): number {
-  if (typeof v !== "number" || !Number.isFinite(v)) return fallback;
+function tlClamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : (v > hi ? hi : v);
 }
 
@@ -230,30 +239,53 @@ function tlDefault(id: string): TLMovable | null {
   return null;
 }
 
-function tlCheckButton(id: string, o: TLUntrusted | null): TLButtonState {
-  const d = tlDefault(id);
-  const out: TLButtonState = {
-    hidden: o !== null && typeof o === "object" && o.hidden === true,
-  };
-  if (d !== null && o !== null && typeof o === "object") {
-    out.cx = tlClamp(o.cx, 0, TL_MAX_POS, d.cx);
-    out.cy = tlClamp(o.cy, 0, TL_MAX_POS, d.cy);
-    out.size = tlClamp(o.size, TL_MIN_SIZE, TL_MAX_SIZE, d.size);
+function tlCheckPlace(o: TLUntrusted | null | undefined): TLPlace {
+  const out: TLPlace = {};
+  if (o === null || typeof o !== "object") return out;
+  if (Number.isFinite(o.cx) && Number.isFinite(o.cy)) {
+    out.cx = tlClamp(o.cx, 0, TL_MAX_POS);
+    out.cy = tlClamp(o.cy, 0, TL_MAX_POS);
+  }
+  if (Number.isFinite(o.size)) {
+    out.size = tlClamp(o.size, TL_MIN_SIZE, TL_MAX_SIZE);
   }
   return out;
 }
 
-function tlCheckCustom(o: TLUntrusted): TLCustomButton;
-function tlCheckCustom(o: TLUntrusted | null): TLCustomButton | null;
-function tlCheckCustom(o: TLUntrusted | null): TLCustomButton | null {
+function tlCheckButton(id: string, o: TLUntrusted | null): TLButtonState {
+  const checked = o !== null && typeof o === "object" ? o : {};
+  const movable = tlDefault(id) !== null;
+  return {
+    hidden: typeof checked.hidden === "boolean" ?
+      checked.hidden :
+      tlHiddenByDefault(id),
+    up: movable ? tlCheckPlace(checked.up) : {},
+    side: movable ? tlCheckPlace(checked.side) : {},
+  };
+}
+
+// The first slot none of buttons has (there are as many as buttons allowed)
+function tlFreeSlot(buttons: TLCustomButton[]): number {
+  let slot = 0;
+  while (buttons.some((c) => c.slot === slot)) slot++;
+  return slot;
+}
+
+// others: the profile's custom buttons read so far
+function tlCheckCustom(
+  o: TLUntrusted | null,
+  others: TLCustomButton[],
+): TLCustomButton | null {
   if (o === null || typeof o !== "object") return null;
+  const free = Number.isInteger(o.slot) && o.slot >= 0 &&
+    o.slot < TL_MAX_CUSTOM && !others.some((c) => c.slot === o.slot);
   return {
     label: tlText(o.label, TL_MAX_LABEL),
     command: tlText(o.command, TL_MAX_COMMAND),
-    cx: tlClamp(o.cx, 0, TL_MAX_POS, CUSTOM_CX),
-    cy: tlClamp(o.cy, 0, TL_MAX_POS, CUSTOM_CY),
-    size: tlClamp(o.size, TL_MIN_SIZE, TL_MAX_SIZE, CUSTOM_SIZE),
     hidden: o.hidden === true,
+    slot: free ? o.slot : tlFreeSlot(others),
+    up: tlCheckPlace(o.up),
+    side: tlCheckPlace(o.side),
   };
 }
 
@@ -277,7 +309,7 @@ function tlCheckProfile(
   if (Array.isArray(p.custom)) {
     for (const c of p.custom) {
       if (out.custom.length >= TL_MAX_CUSTOM) break;
-      const checked = tlCheckCustom(c);
+      const checked = tlCheckCustom(c, out.custom);
       if (checked !== null) out.custom.push(checked);
     }
   }
@@ -401,69 +433,59 @@ export function tlActive(): TLProfile {
   return s.profiles[0];
 }
 
-/**
- * Fills out with button id's centre, size and hidden flag in the active
- * profile (its defaults where the profile doesn't move it). Returns out.
- */
-export function tlButton(id: string, out: TLButtonOut): TLButtonOut {
-  const d = tlDefault(id);
-  const o = tlActive().buttons[id];
-  out.cx = d !== null ? d.cx : 0;
-  out.cy = d !== null ? d.cy : 0;
-  out.size = d !== null ? d.size : 0;
-  out.hidden = tlHiddenByDefault(id);
-  if (o !== undefined) {
-    if (o.cx !== undefined) out.cx = o.cx;
-    if (o.cy !== undefined) out.cy = o.cy;
-    if (o.size !== undefined) out.size = o.size;
-    out.hidden = o.hidden;
-  }
-  return out;
+// Puts the player's place over the default in out
+function tlOver(place: TLPlace, out: TLButtonOut): void {
+  out.atDefault = place.cx === undefined || place.cy === undefined;
+  if (place.cx !== undefined) out.cx = place.cx;
+  if (place.cy !== undefined) out.cy = place.cy;
+  if (place.size !== undefined) out.size = place.size;
 }
 
 /**
- * On an upright screen, moves a button still at its default centre to its
- * upright one (id: a built-in's, or null for a custom button). The profile
- * keeps one position for both ways up: a button the player moved stays where
- * they put it, and touchLayout keeps every one on screen. Returns out.
+ * Fills out with button id's centre, size and hidden flag in the active
+ * profile (its defaults where the profile doesn't move it), on an upright
+ * screen or on one on its side. Returns out.
  */
-export function tlUpright(id: string | null, out: TLButtonOut): TLButtonOut {
-  const d = id !== null ? tlDefault(id) : null;
-  if (d !== null) {
-    if (out.cx === d.cx && out.cy === d.cy) {
-      out.cx = d.up[0];
-      out.cy = d.up[1];
-    }
-  } else if (id === null) {
-    // which of tlAddCustom's places it is still in, if any
-    const column = (out.cx - CUSTOM_CX) / CUSTOM_STEP;
-    const row = (out.cy - CUSTOM_CY) / CUSTOM_STEP;
-    if (
-      Number.isInteger(column) && column >= 0 && column < 4 &&
-      Number.isInteger(row) && row >= 0 && row < TL_MAX_CUSTOM / 4
-    ) {
-      const n = row * 4 + column;
-      out.cx = CUSTOM_UP_CX + CUSTOM_UP_GAP * (n % 2);
-      out.cy = CUSTOM_UP_CY + CUSTOM_UP_GAP * Math.floor(n / 2);
-    }
+export function tlButton(
+  id: string,
+  upright: boolean,
+  out: TLButtonOut,
+): TLButtonOut {
+  const d = tlDefault(id);
+  const o = tlActive().buttons[id];
+  out.cx = d !== null ? (upright ? d.up[0] : d.cx) : 0;
+  out.cy = d !== null ? (upright ? d.up[1] : d.cy) : 0;
+  out.size = d !== null ? d.size : 0;
+  out.hidden = tlHidden(id);
+  out.atDefault = true;
+  if (o !== undefined) tlOver(upright ? o.up : o.side, out);
+  return out;
+}
+
+/** tlButton for custom button i of the active profile, which must have it */
+export function tlCustom(
+  i: number,
+  upright: boolean,
+  out: TLButtonOut,
+): TLButtonOut {
+  const c = tlActive().custom[i];
+  if (upright) {
+    out.cx = CUSTOM_UP_CX + CUSTOM_UP_GAP * (c.slot % 2);
+    out.cy = CUSTOM_UP_CY + CUSTOM_UP_GAP * Math.floor(c.slot / 2);
+  } else {
+    out.cx = CUSTOM_CX + CUSTOM_STEP * (c.slot % 4);
+    out.cy = CUSTOM_CY + CUSTOM_STEP * Math.floor(c.slot / 4);
   }
+  out.size = CUSTOM_SIZE;
+  out.hidden = c.hidden;
+  tlOver(upright ? c.up : c.side, out);
   return out;
 }
 
 /** Is button id hidden in the active profile */
 export function tlHidden(id: string): boolean {
   const o = tlActive().buttons[id];
-  return o !== undefined ? o.hidden === true : tlHiddenByDefault(id);
-}
-
-/**
- * Is (cx, cy) button id's default centre. touchLayout lifts only these
- * clear of the status bar: a centre the player dragged stays where they put
- * it. A hide or resize stores the default centre too, so it still counts.
- */
-export function tlAtDefault(id: string, cx: number, cy: number): boolean {
-  const d = tlDefault(id);
-  return d !== null && cx === d.cx && cy === d.cy;
+  return o !== undefined ? o.hidden : tlHiddenByDefault(id);
 }
 
 // The HUD
@@ -594,102 +616,97 @@ export function tlHudLift(
   return lift < 0 ? 0 : lift;
 }
 
-/**
- * Moves, resizes or hides a built-in button in the active profile. Fields
- * left undefined keep their value. save: write storage now (false while
- * dragging; the editor saves on release).
- */
-export function tlSetButton(
-  id: string,
-  cx: number | undefined,
-  cy: number | undefined,
-  size: number | undefined,
-  hidden: boolean | undefined,
-  save: boolean,
-): void {
+// Button id's override in the active profile, made if it has none
+function tlOverride(id: string): TLButtonState {
+  const buttons = tlActive().buttons;
+  return buttons[id] ??= tlCheckButton(id, null);
+}
+
+/** Hides a built-in button or shows it again, both ways up */
+export function tlHideButton(id: string, hidden: boolean): void {
   if (!tlValidId(id)) return;
-  const p = tlActive();
-  const cur = tlButton(id, { cx: 0, cy: 0, size: 0, hidden: false });
-  const o: TLButtonState = {
-    hidden: hidden !== undefined ? hidden === true : cur.hidden,
-  };
-  if (tlDefault(id) !== null) {
-    o.cx = tlClamp(cx !== undefined ? cx : cur.cx, 0, TL_MAX_POS, cur.cx);
-    o.cy = tlClamp(cy !== undefined ? cy : cur.cy, 0, TL_MAX_POS, cur.cy);
-    o.size = tlClamp(
-      size !== undefined ? size : cur.size,
-      TL_MIN_SIZE,
-      TL_MAX_SIZE,
-      cur.size,
-    );
-  }
-  p.buttons[id] = o;
-  if (save === false) tlState.tlVersion++;
-  else tlChanged();
+  tlOverride(id).hidden = hidden;
+  tlChanged();
 }
 
-/**
- * Moves a built-in button during a drag, in place: no allocation once the
- * button has an override. Not saved; tlSave does that when the drag ends.
- */
-export function tlMoveButton(id: string, cx: number, cy: number): void {
-  if (tlDefault(id) === null) return;
-  const o = tlActive().buttons[id];
-  if (o === undefined || o.cx === undefined) {
-    tlSetButton(id, cx, cy, undefined, undefined, false);
-    return;
-  }
-  o.cx = tlClamp(cx, 0, TL_MAX_POS, o.cx);
-  o.cy = tlClamp(cy, 0, TL_MAX_POS, o.cy!); // set together with cx
+// Changes one way up of a button. Not saved, for a drag or the size slider;
+// tlSave does that when it ends.
+function tlMove(
+  o: TLPlaces,
+  upright: boolean,
+  cx: number,
+  cy: number,
+): void {
+  const place = upright ? o.up : o.side;
+  place.cx = tlClamp(cx, 0, TL_MAX_POS);
+  place.cy = tlClamp(cy, 0, TL_MAX_POS);
   tlState.tlVersion++;
 }
 
-/** Moves custom button i during a drag, in place; not saved */
-export function tlMoveCustom(i: number, cx: number, cy: number): void {
+function tlSize(o: TLPlaces, upright: boolean, size: number): void {
+  const place = upright ? o.up : o.side;
+  place.size = tlClamp(size, TL_MIN_SIZE, TL_MAX_SIZE);
+  tlState.tlVersion++;
+}
+
+/** Moves a built-in button on an upright screen or one on its side; not saved */
+export function tlMoveButton(
+  id: string,
+  upright: boolean,
+  cx: number,
+  cy: number,
+): void {
+  if (tlDefault(id) !== null) tlMove(tlOverride(id), upright, cx, cy);
+}
+
+/** Resizes a built-in button one way up; not saved */
+export function tlSizeButton(id: string, upright: boolean, size: number): void {
+  if (tlDefault(id) !== null) tlSize(tlOverride(id), upright, size);
+}
+
+/** Moves custom button i one way up; not saved */
+export function tlMoveCustom(
+  i: number,
+  upright: boolean,
+  cx: number,
+  cy: number,
+): void {
   const c = tlActive().custom[i];
-  if (c === undefined) return;
-  c.cx = tlClamp(cx, 0, TL_MAX_POS, c.cx);
-  c.cy = tlClamp(cy, 0, TL_MAX_POS, c.cy);
-  tlState.tlVersion++;
+  if (c !== undefined) tlMove(c, upright, cx, cy);
+}
+
+/** Resizes custom button i one way up; not saved */
+export function tlSizeCustom(i: number, upright: boolean, size: number): void {
+  const c = tlActive().custom[i];
+  if (c !== undefined) tlSize(c, upright, size);
 }
 
 /** Changes custom button i of the active profile; undefined fields stay */
-export function tlSetCustom(
-  i: number,
-  fields: TLCustomFields,
-  save: boolean,
-): void {
-  const p = tlActive();
-  const c = p.custom[i];
+export function tlSetCustom(i: number, fields: TLCustomFields): void {
+  const c = tlActive().custom[i];
   if (c === undefined) return;
-  const next = tlCheckCustom({
-    label: fields.label !== undefined ? fields.label : c.label,
-    command: fields.command !== undefined ? fields.command : c.command,
-    cx: fields.cx !== undefined ? fields.cx : c.cx,
-    cy: fields.cy !== undefined ? fields.cy : c.cy,
-    size: fields.size !== undefined ? fields.size : c.size,
-    hidden: fields.hidden !== undefined ? fields.hidden : c.hidden,
-  });
-  p.custom[i] = next;
-  if (save === false) tlState.tlVersion++;
-  else tlChanged();
+  if (fields.label !== undefined) c.label = tlText(fields.label, TL_MAX_LABEL);
+  if (fields.command !== undefined) {
+    c.command = tlText(fields.command, TL_MAX_COMMAND);
+  }
+  if (fields.hidden !== undefined) c.hidden = fields.hidden;
+  tlChanged();
 }
 
 /** Adds a custom button to the active profile; its index, or -1 when full */
 export function tlAddCustom(label: string, command: string): number {
-  const p = tlActive();
-  if (p.custom.length >= TL_MAX_CUSTOM) return -1;
-  // Each new one a little further in, so they don't stack exactly
-  const n = p.custom.length;
-  p.custom.push(tlCheckCustom({
-    label,
-    command,
-    cx: CUSTOM_CX + CUSTOM_STEP * (n % 4),
-    cy: CUSTOM_CY + CUSTOM_STEP * Math.floor(n / 4),
-    size: CUSTOM_SIZE,
-  }));
+  const custom = tlActive().custom;
+  if (custom.length >= TL_MAX_CUSTOM) return -1;
+  custom.push({
+    label: tlText(label, TL_MAX_LABEL),
+    command: tlText(command, TL_MAX_COMMAND),
+    hidden: false,
+    slot: tlFreeSlot(custom),
+    up: {},
+    side: {},
+  });
   tlChanged();
-  return n;
+  return custom.length - 1;
 }
 
 export function tlRemoveCustom(i: number): void {
@@ -699,9 +716,16 @@ export function tlRemoveCustom(i: number): void {
   tlChanged();
 }
 
-/** Puts the built-in buttons back where they started; custom ones stay */
-export function tlResetButtons(): void {
-  tlActive().buttons = {};
+/**
+ * Puts the built-in buttons back where they started, at their first size, one
+ * way up. Custom ones stay, and so does what is hidden: that counts the other
+ * way up too.
+ */
+export function tlResetButtons(upright: boolean): void {
+  for (const o of Object.values(tlActive().buttons)) {
+    if (upright) o.up = {};
+    else o.side = {};
+  }
   tlChanged();
 }
 

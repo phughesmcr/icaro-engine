@@ -40,8 +40,10 @@ import {
   touchCreateMenuUI,
   touchCreateSysBar,
   touchHideSysBar,
+  touchKeyboardShown,
   touchMenuRelease,
   touchMenuShown,
+  touchShowKeyboard,
 } from "./touch_menu.ts";
 import {
   touchCreatePortraitPrompt,
@@ -72,7 +74,7 @@ export {
   touchRegisterCvars,
 } from "./touch_cvars.ts";
 export { touchIsMobile, touchIsTouchCapable } from "./touch_dom.ts";
-export type { ButtonState, EditTarget } from "./touch_controls.ts";
+export type { EditTarget } from "./touch_controls.ts";
 export {
   LOOK_ACCEL_MAX,
   LOOK_ACCEL_SPEED,
@@ -379,8 +381,13 @@ export function touchSetEditing(on: boolean): void {
 
 export const touchDriver: Pick<
   InputDriver,
-  "touchExitFullscreen" | "touchMenuShown"
+  | "touchExitFullscreen"
+  | "touchKeyboardShown"
+  | "touchMenuShown"
+  | "touchShowKeyboard"
 > = {
   touchExitFullscreen,
+  touchKeyboardShown,
   touchMenuShown,
+  touchShowKeyboard,
 };
