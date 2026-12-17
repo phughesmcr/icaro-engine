@@ -827,6 +827,61 @@ Deno.test("a SOLID_BSPTRIGGER is touched only inside its brushes and blocks noth
   });
 });
 
+// id's SV_ClipToLinks lets a box that starts inside an entity replace the hit
+// it already has, so a corpse caught in a door forgot the floor; DarkPlaces'
+// Collision_CombineTraces keeps the nearer hit and ORs the flags
+Deno.test("a trace that starts inside an entity keeps a nearer hit, whichever is clipped first", () => {
+  withSavedServer(() => {
+    for (const doorFirst of [true, false]) {
+      const edicts = setupWorld(8);
+      edicts[0].v.modelindex = 1;
+      edicts[0].v.solid = SOLID_BSP;
+      const mover = edicts[1];
+      setBox(mover, [0, 0, 0], 8);
+      mover.v.solid = SOLID_SLIDEBOX;
+      const door = edicts[2];
+      const floor = edicts[3];
+      setBox(door, [4, 0, 0], 4);
+      setBox(floor, [100, 0, 0], 8);
+      for (const e of [door, floor]) e.v.solid = SOLID_BBOX;
+      for (const e of doorFirst ? [door, floor] : [floor, door]) {
+        svLinkEdict(sv.world, e, false);
+      }
+      const name = doorFirst ? "door linked first" : "floor linked first";
+      const start = new Float32Array(3);
+      const end = new Float32Array([200, 0, 0]);
+      const trace = svMove(
+        sv.world,
+        start,
+        mover.v.mins,
+        mover.v.maxs,
+        end,
+        0,
+        mover,
+      );
+      assert(trace.ent === floor, `${name}: the floor`);
+      assertNear(trace.fraction, 0.42, 0.002, `${name}: fraction`);
+      assertNear(trace.endpos[0], 84, 0.1, `${name}: endpos`);
+      assertEqual(trace.plane.normal[0], -1, `${name}: the floor's plane`);
+      assert(trace.startsolid, `${name}: still starts inside the door`);
+
+      // and out of the door and away from the floor, nothing stops it
+      const away = svMove(
+        sv.world,
+        start,
+        mover.v.mins,
+        mover.v.maxs,
+        new Float32Array([-50, 0, 0]),
+        0,
+        mover,
+      );
+      assertEqual(away.fraction, 1, `${name}: free to leave`);
+      assert(away.ent === door, `${name}: the door, as it starts inside it`);
+      assert(away.startsolid, `${name}: startsolid`);
+    }
+  });
+});
+
 Deno.test("two worlds link their own edicts: a trace in one never meets the other's", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);

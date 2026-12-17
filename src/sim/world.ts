@@ -1139,6 +1139,8 @@ function traceCopy(src: Trace, dst: Trace): void {
  * svClipToLinks' exact clip of one edict, at origin, and its keeping the
  * nearer trace. Not in C as a function: antilag.ts's rewound players are
  * clipped by it too (svClipToLagged).
+ * @see WinQuake/world.c SV_ClipToLinks
+ * @see DarkPlaces collision.c Collision_CombineTraces
  */
 function svClipToTouch(
   touch: Edict,
@@ -1170,22 +1172,23 @@ function svClipToTouch(
     );
   }
 
+  const inside = trace.allsolid || trace.startsolid;
   if (
-    trace.allsolid || trace.startsolid || trace.fraction < clip.trace.fraction
+    trace.fraction < clip.trace.fraction ||
+    (inside && clip.trace.fraction === 1)
   ) {
     trace.ent = touch;
     // C assigns the struct by value; copy out of the scratch trace
-    if (clip.trace.startsolid) {
-      traceCopy(trace, clip.trace);
-      clip.trace.startsolid = true;
-    } else {
-      traceCopy(trace, clip.trace);
-    }
-
-    // Unreachable, as in world.c SV_ClipToLinks; kept to mirror the C.
-    // deno-lint-ignore no-dupe-else-if
-  } else if (trace.startsolid) {
+    const startsolid = clip.trace.startsolid;
+    traceCopy(trace, clip.trace);
+    if (startsolid) clip.trace.startsolid = true;
+  } else if (inside) {
+    // Deviation: id's replaces the trace with this one, whatever it has hit
+    // already, so a corpse caught in a door forgot the floor and fell out of
+    // the map. As DarkPlaces (collision.c Collision_CombineTraces), keep the
+    // nearer hit, its ent and plane, and take only the flags.
     clip.trace.startsolid = true;
+    if (trace.allsolid) clip.trace.allsolid = true;
   }
 }
 
