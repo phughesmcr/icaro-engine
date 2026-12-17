@@ -768,7 +768,8 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
   for (const flags of [0, mod_types.SURF_PLANEBACK]) {
     const flipped = flags !== 0 ? pn.map((n) => -n) : pn;
     const want = gl_polys.drawGLPoly(p, flipped);
-    const got = surfaceGeometry({ ...surf, flags });
+    // the triangles its index draws
+    const got = surfaceGeometry({ ...surf, flags }).toNonIndexed();
     for (const name of ["position", "normal", "uv", "uv1"]) {
       const a = got.getAttribute(name).array;
       const b = want.getAttribute(name).array;

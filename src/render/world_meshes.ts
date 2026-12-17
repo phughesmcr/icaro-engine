@@ -199,7 +199,7 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
     const batchedMesh = new THREE.BatchedMesh(
       m.totalGeoms,
       m.totalVerts,
-      0, // no indices (non-indexed geometry)
+      rFanIndexCount(m),
       material,
     );
     rNameWorldBatch(
@@ -241,7 +241,7 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
     const batchedMesh = new THREE.BatchedMesh(
       group.totalGeoms,
       group.totalVerts,
-      0, // no indices (non-indexed geometry)
+      rFanIndexCount(group),
       material,
     );
 
@@ -452,7 +452,7 @@ export function rMergeWorldBatchGroups(
         regions.set(cell, m);
         merged.push(m);
       }
-      m.totalVerts += desc.vertexCount[sd.surface];
+      m.totalVerts += rFanVertexCount(desc.vertexCount[sd.surface]);
       m.totalGeoms++;
       m.items.push({ sd, ref, texture });
     }
@@ -587,7 +587,7 @@ export function rCollectWorldBatchGroups(
       batchGroups.set(texKey, group);
     }
 
-    group.totalVerts += vertCount;
+    group.totalVerts += rFanVertexCount(vertCount);
     group.totalGeoms++;
     group.surfaceData.push({
       surface: k,
@@ -597,6 +597,40 @@ export function rCollectWorldBatchGroups(
   }
 
   return batchGroups;
+}
+
+// A polygon's vertices in the descriptor are rFillPolyArrays' triangle list:
+// triangle i is vertices 0, i + 2, i + 1. A world batch holds each vertex once
+// and draws the same triangles through an index.
+
+/** The distinct vertices of a polygon whose triangle list has `count`. */
+function rFanVertexCount(count: number): number {
+  return count / 3 + 2;
+}
+
+/** The indices of `totalGeoms` polygons of `totalVerts` distinct vertices. */
+function rFanIndexCount(
+  { totalVerts, totalGeoms }: { totalVerts: number; totalGeoms: number },
+): number {
+  return (totalVerts - 2 * totalGeoms) * 3;
+}
+
+/**
+ * Copies the distinct vertices of the polygon at list vertex `first` of `data`,
+ * `size` values each, into `out`, in the polygon's order.
+ */
+function rCopyFanVertices(
+  data: Float32Array | Uint8Array,
+  first: number,
+  size: number,
+  out: Float32Array | Uint8Array,
+): void {
+  const n = out.length / size;
+  for (let j = 0; j < n; j++) {
+    // the list vertex that is polygon vertex j
+    const v = first + (j === 0 ? 0 : j === 1 ? 2 : 3 * j - 5);
+    for (let c = 0; c < size; c++) out[j * size + c] = data[v * size + c];
+  }
 }
 
 // Scratch BufferGeometry per triangle count for rWorldSurfaceGeometry; kept
@@ -627,8 +661,14 @@ export function rWorldSurfaceGeometry(
     _worldScratchGeoms;
   let geometry = scratch.get(numTriangles);
   if (geometry === undefined) {
-    const n = numTriangles * 3;
+    const n = rFanVertexCount(count);
     geometry = new THREE.BufferGeometry();
+    const index = new Uint32Array(count);
+    for (let i = 0; i < numTriangles; i++) {
+      index[i * 3 + 1] = i + 2;
+      index[i * 3 + 2] = i + 1;
+    }
+    geometry.setIndex(new THREE.BufferAttribute(index, 1));
     geometry.setAttribute(
       "position",
       new THREE.BufferAttribute(new Float32Array(n * 3), 3),
@@ -667,19 +707,20 @@ export function rWorldSurfaceGeometry(
   }
 
   const attrs = geometry.attributes;
-  const end = first + count;
-  (attrs.position.array as Float32Array).set(
-    desc.position.subarray(first * 3, end * 3),
+  rCopyFanVertices(
+    desc.position,
+    first,
+    3,
+    attrs.position.array as Float32Array,
   );
-  (attrs.normal.array as Float32Array).set(
-    desc.normal.subarray(first * 3, end * 3),
-  );
-  (attrs.uv.array as Float32Array).set(desc.uv.subarray(first * 2, end * 2));
-  (attrs.uv1.array as Float32Array).set(
-    desc.lmUv.subarray(first * 2, end * 2),
-  );
-  (attrs.lmStyles.array as Uint8Array).set(
-    desc.lmStyles.subarray(first * 4, end * 4),
+  rCopyFanVertices(desc.normal, first, 3, attrs.normal.array as Float32Array);
+  rCopyFanVertices(desc.uv, first, 2, attrs.uv.array as Float32Array);
+  rCopyFanVertices(desc.lmUv, first, 2, attrs.uv1.array as Float32Array);
+  rCopyFanVertices(
+    desc.lmStyles,
+    first,
+    4,
+    attrs.lmStyles.array as Uint8Array,
   );
   return geometry;
 }
