@@ -35,7 +35,7 @@ so that old recordings still play.
 
 ## Features
 
-Recording, pausing and rewinding demos are on [client](client.md).
+Pausing a demo, and its speed and rewind, are on [client](client.md).
 
 | Feature | From | Status | Notes |
 | --- | --- | --- | --- |
@@ -75,6 +75,7 @@ Recording, pausing and rewinding demos are on [client](client.md).
   with no limit on their total size.
 - `playdemo` can't open a loose `.dem` that has yet to be fetched: it says
   "couldn't open". Demos in paks play. (unchecked)
+- `connect.ts` has been compared with only part of FTEQW's connecting code.
 
 ## Decisions
 
