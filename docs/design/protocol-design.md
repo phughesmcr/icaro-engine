@@ -264,6 +264,11 @@ or clientdata bit or an escape id is a new revision, whatever its size.
   and baseline extension room". The transport handshake's version byte is
   `ICARO_REVISION`, so a client of another revision is refused before any game
   data, on WebSocket and WebRTC alike (see Transports).
+- **Revision 17 sends a player's origin as floats and the whole of the ammo and
+  armour counts.** `svc_playerinfo`'s origin is three floats, which cost what the
+  1/8 coordinates did and remove their rounding from prediction. `svc_clientdata`
+  sends a count over 255 in FitzQuake's `SU_ARMOR2` to `SU_CELLS2` bytes, as
+  QuakeSpasm-Spiked does, and a mission pack's weapon byte is 255 for no weapon.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha.
