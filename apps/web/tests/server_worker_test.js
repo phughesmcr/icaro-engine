@@ -30,12 +30,15 @@ import { hostState } from "../../../src/host/host_state.ts";
 import { storageListSettingKeys } from "../../../src/platform/ports/storage_port.ts";
 import { TD_BasePakBytes } from "../../../tests/support/test_data.ts";
 import {
-  AUTOSAVE_META_KEY,
+  autosaveMetaKey,
   autosaveParseMeta,
 } from "../../../src/platform/browser/autosave.ts";
 import { sv } from "../../../src/server/state.ts";
 import { r_showbboxes } from "../../../src/render/frontend/debug_view.ts";
-import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
+import {
+  storageGetSetting,
+  storageSetSetting,
+} from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
 
@@ -122,6 +125,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
   await TD_WithBasePak((pak) =>
     headlessInit(contentGame, {
       pak,
+      pakSequence: true, // as a page mounts id1, so the game directory is one
       gameDirs: [gameDir],
       serverWorker: true,
       menuPorts: null,
@@ -178,13 +182,21 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     }
 
     // save: the Worker writes the slot, the page keeps it
+    // id1's save of the same slot is another game directory's
+    storageSetSetting("quake_save_sw_test", "id1's");
+    // (the Worker's and the page's hostInit name it from their mounts)
+    const dir = gameDir.split(/[\\/]/).pop().toLowerCase();
+    const slot = "quake_save:" + dir + ":sw_test";
     cbufAddText("save sw_test\n");
     await framesUntil(
-      () => storageGetSetting("quake_save_sw_test") !== null,
+      () =>
+        storageGetSetting(slot) !== null ||
+        storageGetSetting("quake_save_sw_test") !== "id1's",
       2000,
       "no save",
     );
-    const saved = storageGetSetting("quake_save_sw_test");
+    assertEqual(storageGetSetting("quake_save_sw_test"), "id1's", "id1's slot");
+    const saved = storageGetSetting(slot);
     assert(
       saveDecode(saved).includes("\n" + GD_BASE_MAPS.next + "\n"),
       "the save's map",
@@ -229,7 +241,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
 
     // the page's hide autosave: the Worker saves, the page keeps the record
     assertEqual(
-      storageGetSetting(AUTOSAVE_META_KEY),
+      storageGetSetting(autosaveMetaKey()),
       null,
       "a record already",
     );
@@ -240,14 +252,14 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       () => {
         if (frame++ % 20 === 0 && cls.signon === SIGNONS) hostAutoSave();
         // the event's own record may name an older save until the slot's comes
-        const record = storageGetSetting(AUTOSAVE_META_KEY);
+        const record = storageGetSetting(autosaveMetaKey());
         return autosaveParseMeta(record, Date.now())?.slot === "autosave";
       },
       1000,
       "no autosave record",
     );
     assert(
-      storageGetSetting("quake_save_autosave") !== null,
+      storageGetSetting("quake_save:" + dir + ":autosave") !== null,
       "no autosave slot",
     );
 

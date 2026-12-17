@@ -52,7 +52,7 @@ import {
   svSaveNotStored,
   svSavesPruned,
 } from "../../../src/server/commands/save.ts";
-import { SAVE_STORAGE_PREFIX } from "../../../src/platform/save_names.ts";
+import { saveKey, saveSetContent } from "../../../src/platform/save_names.ts";
 import { hostSetChangelevelFetch } from "../../../src/server/commands/level.ts";
 import { hostSetAskPage } from "../../../src/host/ask_load.ts";
 import {
@@ -223,6 +223,7 @@ async function start(init: SWInit): Promise<void> {
   comInitArgv(argv);
   comSetUserPaks(new Map(init.userPaks));
   comSetUserFiles(new Map(init.userFiles));
+  saveSetContent(init.basedir);
   comSetDeferSounds(true); // the page plays them
   for (const [url, bytes] of init.paks) pakHold(url, bytes);
   for (const step of init.mounts) await mount(step);
@@ -586,7 +587,7 @@ function onControl(data: unknown): void {
       // What the page's full storage did with a save: the copy here follows,
       // without the store, which would send it back
       case "unsaved": {
-        const key = SAVE_STORAGE_PREFIX + message.name;
+        const key = saveKey(message.name);
         if (message.kept === null) saveMap?.delete(key);
         else saveMap?.set(key, message.kept);
         svSaveNotStored(message.name);
@@ -597,7 +598,7 @@ function onControl(data: unknown): void {
         return;
       case "pruned":
         for (const name of message.names) {
-          saveMap?.delete(SAVE_STORAGE_PREFIX + name);
+          saveMap?.delete(saveKey(name));
         }
         svSavesPruned(message.names, message.by);
         return;

@@ -12,7 +12,7 @@
  */
 
 import { USER_FILE_PREFIX } from "../console/console_host.ts";
-import { SAVE_STORAGE_PREFIX } from "../platform/save_names.ts";
+import { saveKeyParts } from "../platform/save_names.ts";
 import type { RTCRelayMessage } from "../platform/browser/net/rtc_relay.ts";
 
 /**
@@ -21,7 +21,7 @@ import type { RTCRelayMessage } from "../platform/browser/net/rtc_relay.ts";
  * write comes back as `storage`.
  */
 export function swIsServerKey(key: string): boolean {
-  return key.startsWith(SAVE_STORAGE_PREFIX) ||
+  return saveKeyParts(key) !== null ||
     (key.startsWith(USER_FILE_PREFIX) && key.includes("data/"));
 }
 
@@ -56,7 +56,9 @@ export interface SWInit {
   readonly userFiles: ReadonlyMap<string, Blob>;
   /** comSetLooseFileBasePaths */
   readonly looseDirs: readonly string[];
-  /** The page's save slots (SAVE_STORAGE_PREFIX keys) */
+  /** saveSetContent's base directory: the Worker's saves are over it too */
+  readonly basedir: string;
+  /** The page's save slots, every game directory's (saveKey) */
   readonly saves: readonly (readonly [string, string])[];
 }
 

@@ -13,10 +13,7 @@ import { localServer, localServerLink } from "../local_server.ts";
 import { keyState } from "../../console/keys/key_state.ts";
 import { gameClientState } from "../game_client.ts";
 import { skill } from "../../sim/rules_cvars.ts";
-import {
-  AUTOSAVE_SLOT,
-  SAVE_STORAGE_PREFIX,
-} from "../../platform/save_names.ts";
+import { AUTOSAVE_SLOT, saveKey } from "../../platform/save_names.ts";
 import {
   hostClientConnected,
   hostDedicated,
@@ -61,7 +58,7 @@ export function hostAutoSave(): void {
   const slot = link.lastSave;
   if (
     slot !== null && server.active && server.maxClients === 1 &&
-    storageGetSetting(SAVE_STORAGE_PREFIX + slot) !== null
+    storageGetSetting(saveKey(slot)) !== null
   ) hostAutoSaveRecord(server.name, slot);
 
   link.autosave((map) => {
@@ -127,7 +124,7 @@ export async function hostSaveForReload(
   const last = link.lastSave;
   const slot = saved ?
     AUTOSAVE_SLOT :
-    last !== null && storageGetSetting(SAVE_STORAGE_PREFIX + last) !== null ?
+    last !== null && storageGetSetting(saveKey(last)) !== null ?
     last :
     null;
   return { map, skill: skill.value, slot };
@@ -163,7 +160,7 @@ export function hostMaybeOfferContinue() {
   }
 
   const slot = autosave.autosaveReadSlot(Date.now());
-  const saveExists = storageGetSetting(SAVE_STORAGE_PREFIX + slot) !== null;
+  const saveExists = storageGetSetting(saveKey(slot)) !== null;
 
   const decision = autosave.autosaveOfferDecision({
     search: typeof location !== "undefined" && location !== null ?

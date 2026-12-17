@@ -61,6 +61,20 @@ Deno.test("a save takes the room of the autosave/ saves only", () => {
   });
 });
 
+Deno.test("another game directory's autosave/ save gives way only to a full store", () => {
+  const theirs = "quake_save:hipnotic:autosave/e1m1";
+  withRoom(10, () => {
+    storageSetSetting(theirs, "1234");
+    storageSetSetting("quake_save_autosave/e1m1", "12");
+    // the periodic autosave's own pruning is its directory's
+    assertEquals(savePruneAutosaves("autosave/e1m2"), ["autosave/e1m1"]);
+    assertEquals(storageGetSetting(theirs), "1234");
+    // a full store takes it, and names none of this directory's
+    assertEquals(saveStore("s1", "1234567890"), { stored: true, pruned: [] });
+    assertEquals(storageGetSetting(theirs), null);
+  });
+});
+
 Deno.test("a save with no room even so leaves every save as it was", () => {
   withRoom(10, () => {
     storageSetSetting("quake_save_s1", "12");

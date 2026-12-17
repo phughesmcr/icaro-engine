@@ -18,7 +18,7 @@ const { AUTOSAVE_SLOT, autosaveConsume, autosaveWriteMeta } = await import(
 const { storageRemoveSetting, storageSetSetting } = await import(
   "../../../src/platform/ports/storage_port.ts"
 );
-const { SAVE_STORAGE_PREFIX } = await import(
+const { saveKey } = await import(
   "../../../src/platform/save_names.ts"
 );
 const { storagePort, userdataDriverRecord } = await import(
@@ -90,7 +90,7 @@ Deno.test("the start map waits for the Continue answer, and yields to any other 
   const view = { active: false };
   setLocalServerLink(view, link);
   const demonum = cls.demonum;
-  const slot = SAVE_STORAGE_PREFIX + AUTOSAVE_SLOT;
+  const slot = saveKey(AUTOSAVE_SLOT);
   try {
     assertEquals(engineStartMapStep(), "start");
 
