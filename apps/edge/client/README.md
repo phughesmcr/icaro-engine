@@ -16,13 +16,14 @@ per file and 20,000 files per version.
 
 - `tools/client-build/build.js`: fills `apps/web/dist/` from an allowlist and bundles the engine
   (`deno task client-build`, or `deno task client-build-game <game>` for a
-  fork's game directory). It runs the steps; the rules are in four modules
+  fork's game directory). It runs the steps; the rest is in five modules
   that `apps/web/tests/client_build_test.js` drives:
   - `policy.js`: what may be deployed (the allowlist, the deny check, the
     `dist/` check);
   - `game_ship.js`: whether a fork's game directory may ship, and its paks;
-  - `bundle.js`: Vite's inputs and output, source maps, `sw.js`, the page's
-    game and `_headers`;
+  - `bundle.js`: Vite's inputs and output, source maps, `sw.js` and
+    `_headers`;
+  - `join.js`: adds a game to a finished engine build;
   - `licences.js`: the file of licence texts.
 - `wrangler.jsonc`: the Worker, its assets folder (`apps/web/dist/`) and the Custom
   Domain.
@@ -30,8 +31,8 @@ per file and 20,000 files per version.
   policy. It lives outside `dist/`, so it is never served.
 - `apps/web/dist/`: build output, gitignored. Never edit it by hand.
 
-Below, `dist/` is `apps/web/dist/`, and `build.js`, `policy.js`, `game_ship.js` and
-`bundle.js` are in `tools/client-build/`.
+Below, `dist/` is `apps/web/dist/`, and `build.js`, `policy.js`, `game_ship.js`,
+`bundle.js` and `join.js` are in `tools/client-build/`.
 
 ## What gets deployed
 
@@ -71,7 +72,9 @@ with:
 deno task client-build-game <game>
 ```
 
-It builds what `client-build` does, plus:
+It makes the engine build that `client-build` makes, then joins the game to it
+(`join.js`). The second step needs only the finished folder and the game's paks, and
+adds:
 
 - **The game's paks**, from the data folder (`$ICARO_DATA`, else `~/.quake`),
   never from git: `<data>/icaro/<game>/pak0.pak`, `pak1.pak`, ... go to

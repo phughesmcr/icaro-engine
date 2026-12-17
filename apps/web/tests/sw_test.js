@@ -9,6 +9,7 @@ import {
   PAK_ENGINE_URL,
 } from "../../../src/platform/pak_prefetch.ts";
 import { Client_ServiceWorker } from "../../../tools/client-build/bundle.js";
+import { Client_GameServiceWorker } from "../../../tools/client-build/join.js";
 
 const SW_SOURCE = await Deno.readTextFile(
   new URL("../sw.js", import.meta.url),
@@ -557,9 +558,8 @@ const GAME_PAKS = [
   "static/icaro/mygame/pak0.pak",
   "static/icaro/mygame/pak1.pak",
 ];
-const GAME_SW_SOURCE = Client_ServiceWorker(
-  SW_SOURCE,
-  ["assets/index-abcdefgh.js"],
+const GAME_SW_SOURCE = Client_GameServiceWorker(
+  Client_ServiceWorker(SW_SOURCE, ["assets/index-abcdefgh.js"], "engine"),
   "test",
   GAME_PAKS,
 );
