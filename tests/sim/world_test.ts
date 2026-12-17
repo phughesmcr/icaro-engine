@@ -17,6 +17,7 @@ import {
   svLinkEdict,
   svMove,
   svRecursiveHullCheck,
+  svTestEntityPosition,
 } from "../../src/sim/world.ts";
 import { Trace } from "../../src/sim/trace.ts";
 import { World } from "../../src/sim/world_state.ts";
@@ -824,6 +825,33 @@ Deno.test("a SOLID_BSPTRIGGER is touched only inside its brushes and blocks noth
     player.v.solid = SOLID_NOT; // or the trace stops at the player
     svLinkEdict(sv.world, player, false);
     assertEqual(traceAlongX().ent, null, "not clipped against");
+  });
+});
+
+Deno.test("svTestEntityPosition: an item or a corpse is not stuck in a player or a monster, a monster is", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    edicts[0].v.modelindex = 1;
+    edicts[0].v.solid = SOLID_BSP;
+    const player = edicts[1];
+    const other = edicts[2];
+    setBox(player, [0, 0, 0], 16);
+    player.v.solid = SOLID_SLIDEBOX;
+    svLinkEdict(sv.world, player, false);
+    setBox(other, [4, 0, 0], 8);
+    svLinkEdict(sv.world, other, false);
+
+    for (
+      const [solid, name, stuck] of [
+        [SOLID_SLIDEBOX, "SOLID_SLIDEBOX", true],
+        [SOLID_BBOX, "SOLID_BBOX", true],
+        [SOLID_TRIGGER, "SOLID_TRIGGER", false],
+        [SOLID_NOT, "SOLID_NOT", false],
+      ]
+    ) {
+      other.v.solid = solid;
+      assertEqual(svTestEntityPosition(sv.world, other) !== null, stuck, name);
+    }
   });
 });
 

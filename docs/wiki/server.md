@@ -141,11 +141,6 @@ Known limits of prediction:
   units. NetQuake's jump, in QuakeC, finds both; so does Quakespasm-Spiked's `pmove`.
 - A walking player in a 135-degree corner still falls very slowly: `pmove` has the bug
   that `sv_gameplayfix_creasevelocity` fixes, and doesn't read the cvar.
-- Something that isn't a player and is left behind by the lift or train it rode can
-  hang in the air, because it keeps `FL_ONGROUND`. Quakespasm-Spiked's rule, which
-  id's doesn't have.
-- An item on a lift with a player in it can have its box shrunk to a point, as in
-  id's; only Quakespasm-Spiked leaves players out of that test.
 - A corpse caught inside a door or lift falls out of the map: a trace that starts
   inside an entity forgets the floor it had already hit (`svClipToTouch`). id's bug,
   which DarkPlaces fixes.
@@ -231,6 +226,14 @@ Other differences:
   whichever joined first. id's pushes each entity once, in the order of the entity
   list, and held the train for good if the one behind came first. A rotating
   brush (`svPushRotate`) still does.
+- Something that isn't a player and rides a door, lift or train (a grenade, an item)
+  keeps `FL_ONGROUND` while the push carries it, so it doesn't fall and land again
+  every frame, as in Quakespasm-Spiked. It loses it if a wall stops it while the
+  mover goes on; Quakespasm-Spiked keeps it, and the thing hangs in the air. id
+  clears it for every rider.
+- An item or a corpse (`SOLID_TRIGGER`, `SOLID_NOT`) is tested against brush entities
+  only for being stuck, as in Quakespasm-Spiked, so a player standing on the lift with
+  it doesn't shrink its box to a point; id and Ironwail test it against everything.
 - A trace to a position that isn't a finite number stops at its start; in id's it
   can loop for ever.
 - `load` clears each entity before reading it, the world too, as Ironwail does; id

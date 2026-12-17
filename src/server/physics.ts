@@ -164,6 +164,8 @@ const _pushmoveMovedFrom: Float32Array[] = [];
 // the edicts that another one stopped, and whether each rides the pusher
 const _pushmoveWaiting: (Edict | null)[] = new Array(MAX_EDICTS);
 const _pushmoveWaitingRides = new Uint8Array(MAX_EDICTS);
+// by moved slot: 1 if the push cleared FL_ONGROUND of a rider it left behind
+const _pushmoveGroundLost = new Uint8Array(MAX_EDICTS);
 
 // moved_from[ i ], allocated on first use
 function _movedFrom(movedFrom: Float32Array[], i: number): Float32Array {
@@ -895,14 +897,10 @@ export function svPushMove(pusher: Edict, movetime: number): void {
       }
     }
 
-    // remove the onground flag for non-players. Not in id's, which does so
-    // for riders too: as QSS, unless pr_checkextension is 0, whatever already
-    // stands on the pusher keeps it, so it doesn't fall again every frame.
-    // @see Quakespasm-Spiked Quake/sv_phys.c SV_PushMove
+    // remove the onground flag for non-players, except from a rider, which
+    // keeps it while the push carries it (see pushKeepsGround and pushEdict)
     if (
-      check.v.movetype !== MOVETYPE_WALK &&
-      (pr_checkextension.value === 0 ||
-        prProgToEdict(check.v.groundentity) !== pusher)
+      check.v.movetype !== MOVETYPE_WALK && !(riding && pushKeepsGround(check))
     ) {
       check.v.flags = (check.v.flags | 0) & ~FL_ONGROUND;
     }
@@ -956,6 +954,20 @@ export function svPushMove(pusher: Edict, movetime: number): void {
   clearPushMove(numMoved);
 }
 
+/**
+ * Whether a rider that a pusher carries keeps FL_ONGROUND, so that a grenade
+ * or an item on a lift doesn't fall and land again every frame. Not in id's,
+ * which clears it for riders too: as Quakespasm-Spiked, unless
+ * pr_checkextension is 0. Deviation: Quakespasm-Spiked keeps it whatever
+ * becomes of the rider, so one that a wall stops while the pusher goes on
+ * hangs in the air for good; here the flag goes if the push didn't carry it
+ * the whole way.
+ * @see Quakespasm-Spiked Quake/sv_phys.c SV_PushMove
+ */
+function pushKeepsGround(check: Edict): boolean {
+  return check.v.movetype !== MOVETYPE_WALK && pr_checkextension.value !== 0;
+}
+
 // What became of an edict that pushEdict pushed
 const PUSH_MOVED = 0;
 const PUSH_STUCK = 1;
@@ -975,6 +987,7 @@ function pushEdict(
   const from = _movedFrom(_pushmoveMovedFrom, slot);
   vectorCopy(check.v.origin, from);
   _pushmoveMovedEdict[slot] = check;
+  _pushmoveGroundLost[slot] = 0;
 
   // try moving the contacted entity
   // C forces the pusher back to SOLID_BSP afterwards, so a non-solid
@@ -984,13 +997,16 @@ function pushEdict(
   const solidBackup = pusher.v.solid;
   let block: Edict | null = null;
   let stopper: Edict | null = null;
+  let carried = false;
   if (
     solidBackup === SOLID_BSP ||
     solidBackup === SOLID_BBOX ||
     solidBackup === SOLID_SLIDEBOX
   ) {
     pusher.v.solid = SOLID_NOT;
-    stopper = svPushEntity(check, _pushmoveMove).ent;
+    const trace = svPushEntity(check, _pushmoveMove);
+    stopper = trace.ent;
+    carried = trace.fraction === 1;
     // if it is still inside the pusher, block. A contents volume (water) is
     // tested while not solid, so only something else can block it
     if (pusher.v.skin < 0) {
@@ -1004,6 +1020,12 @@ function pushEdict(
     block = svTestEntityPosition(sv.world, check);
   }
   if (!block) {
+    if (riding && !carried && pushKeepsGround(check)) {
+      // left behind: it kept FL_ONGROUND for the push, and loses it now.
+      // failPushMove gives it back if the push is undone
+      check.v.flags = (check.v.flags | 0) & ~FL_ONGROUND;
+      _pushmoveGroundLost[slot] = 1;
+    }
     return PUSH_MOVED;
   }
 
@@ -1078,6 +1100,9 @@ function failPushMove(
   // move back any entities we already moved
   for (let i = 0; i <= numMoved; i++) {
     vectorCopy(movedFrom[i], movedEdict[i]!.v.origin);
+    if (i < numMoved && _pushmoveGroundLost[i] !== 0) {
+      movedEdict[i]!.v.flags = (movedEdict[i]!.v.flags | 0) | FL_ONGROUND;
+    }
     svLinkEdict(sv.world, movedEdict[i]!, false);
   }
   clearPushMove(numMoved + 1);
