@@ -302,7 +302,10 @@ export function sbarInventoryBarPic(): ClientPic {
   return sbPics.sbIbar;
 }
 
-/** sbarDrawNum through drawPic (the classic or the modern HUD's) */
+/**
+ * sbarDrawNum through drawPic (the classic or the modern HUD's)
+ * @see Ironwail Quake/sbar.c Sbar_DrawNum
+ */
 export function sbarDrawNumWith(
   drawPic: (x: number, y: number, pic: ClientPic) => void,
   x: number,
@@ -311,8 +314,11 @@ export function sbarDrawNumWith(
   digits: number,
   color: number,
 ): void {
+  // Deviation (QuakeSpasm/Ironwail): cap high values at 999 instead of
+  // truncating to the rightmost digits as id does. Negatives are not
+  // clamped there either, so -1250 still shows its rightmost digits.
   // Sbar_itoa: integer to decimal, with a leading '-' for negatives
-  const str = String(Math.trunc(num));
+  const str = String(Math.min(999, Math.trunc(num)));
   const l = str.length;
   let ptr = 0;
 

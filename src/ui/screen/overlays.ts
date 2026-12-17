@@ -19,7 +19,8 @@ import { Cvar } from "../../console/cvar_registry.ts";
 import { cl, cls } from "../../client/session.ts";
 import { clState } from "../../client/client_state.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
-import { scr_clock, scr_showfps, scr_showpause } from "./cvars.ts";
+import { STAT_HEALTH } from "../../sim/limits.ts";
+import { scr_clock, scr_showfps, scr_showpause, scrScores } from "./cvars.ts";
 import { _vid, sbLines } from "./view_size.ts";
 
 /** QW/client/gl_rmain.c r_netgraph */
@@ -206,7 +207,7 @@ export function scrDrawFPS() {
       fpsString = scrFormatFPS(fpsLastfps);
     }
 
-    scrDrawBottomRight(fpsString, scr_clock.value !== 0 ? 1 : 0); // make room for clock
+    scrDrawBottomRight(fpsString, scrIsClockVisible() ? 1 : 0); // make room for clock
   }
 }
 
@@ -259,7 +260,7 @@ export function scrDrawGPU() {
   }
   scrDrawBottomRight(
     gpuString,
-    (scr_showfps.value !== 0 ? 1 : 0) + (scr_clock.value !== 0 ? 1 : 0),
+    (scr_showfps.value !== 0 ? 1 : 0) + (scrIsClockVisible() ? 1 : 0),
   );
 }
 
@@ -269,9 +270,26 @@ export function scrDrawGPU() {
 let clockString = "";
 let clockSeconds = -1;
 
-/** @see QuakeSpasm Quake/gl_screen.c SCR_DrawClock */
+/**
+ * Whether the clock shows: scr_clock is on, or the scores are up (+showscores
+ * held, or dead). Icaro's clock keeps its place at the bottom right; Ironwail's
+ * is at the top right.
+ * @see Ironwail Quake/gl_screen.c SCR_IsClockVisible
+ * @see Ironwail Quake/sbar.c Sbar_ShowingScores
+ */
+export function scrIsClockVisible(): boolean {
+  return scr_clock.value !== 0 || scrScores.held ||
+    cl.stats[STAT_HEALTH] <= 0;
+}
+
+/**
+ * Deviation: id and QuakeSpasm draw the clock only for scr_clock 1; Ironwail's
+ * shows it for any non-zero value and while the scores are up (it has no Time
+ * field in its scoreboard).
+ * @see Ironwail Quake/gl_screen.c SCR_DrawClock
+ */
 export function scrDrawClock() {
-  if (scr_clock.value !== 1) {
+  if (!scrIsClockVisible()) {
     return;
   }
 

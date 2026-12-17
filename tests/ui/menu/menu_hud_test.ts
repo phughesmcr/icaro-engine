@@ -18,9 +18,13 @@ const menu_state_ns = await import(
 const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
   "../../../src/ui/canvas.ts"
 );
-const { scrFormatClock, scrFormatFPS } = await import(
+const { scrFormatClock, scrFormatFPS, scrIsClockVisible } = await import(
   "../../../src/ui/screen/overlays.ts"
 );
+const { scr_clock, scrScores } = await import(
+  "../../../src/ui/screen/cvars.ts"
+);
+const { cl } = await import("../../../src/client/session.ts");
 
 // Runs fn with the menu set up and a window stub for gl_draw's virtual size
 function withMenu(fn) {
@@ -367,4 +371,27 @@ Deno.test("scr_showfps and scr_clock format as QuakeSpasm does", () => {
   assertEqual(scrFormatClock(0), "0:00", "start of the level");
   assertEqual(scrFormatClock(65.9), "1:05", "seconds are truncated");
   assertEqual(scrFormatClock(3600), "60:00", "minutes keep counting");
+});
+
+Deno.test("the clock shows with scr_clock, or while the scores are up", () => {
+  const savedClock = scr_clock.value;
+  const savedHealth = cl.stats[0];
+  try {
+    cl.stats[0] = 100;
+    scr_clock.value = 0;
+    scrScores.held = false;
+    assertEqual(scrIsClockVisible(), false, "off");
+    scrScores.held = true;
+    assertEqual(scrIsClockVisible(), true, "+showscores held");
+    scrScores.held = false;
+    cl.stats[0] = 0;
+    assertEqual(scrIsClockVisible(), true, "dead: the scores show");
+    cl.stats[0] = 100;
+    scr_clock.value = 2;
+    assertEqual(scrIsClockVisible(), true, "any non-zero scr_clock");
+  } finally {
+    scr_clock.value = savedClock;
+    cl.stats[0] = savedHealth;
+    scrScores.held = false;
+  }
 });
