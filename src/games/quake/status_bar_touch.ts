@@ -64,6 +64,8 @@ export interface TouchHudPlace {
   edge: number;
   /** whether edge is their left side, not their right */
   alignLeft: boolean;
+  /** whether health comes before armour, to be nearest the left corner */
+  healthFirst: boolean;
 }
 
 const place: TouchHudPlace = {
@@ -72,14 +74,15 @@ const place: TouchHudPlace = {
   ammoX: 0,
   edge: 0,
   alignLeft: false,
+  healthFirst: false,
 };
 
 /**
  * Lays the HUD across the top of a screen `screenW` wide: armour and health
  * beside the touch buttons, and ammo with its rows (`rows` wide) in the other
  * corner. Where the two don't fit, they are one block in that corner, under
- * the buttons if it has to be. Buttons on the right (touch_lefthanded) mirror
- * it, and with none (barLeft and barRight 0) the armour is in the left corner.
+ * the buttons if it has to be. `mirrored` is touch_lefthanded, whose buttons
+ * are on the right; barLeft and barRight are both 0 while there are none.
  * Everything is in the canvas's units. Returns a reused object.
  */
 export function sbarTouchPlace(
@@ -88,15 +91,15 @@ export function sbarTouchPlace(
   safeLeft: number,
   safeTop: number,
   safeRight: number,
+  mirrored: boolean,
   barLeft: number,
   barRight: number,
   barBottom: number,
 ): TouchHudPlace {
-  const mirrored = barLeft + barRight > screenW;
   const near = safeLeft + MARGIN;
   const far = screenW - safeRight - MARGIN;
   const statsX = mirrored ?
-    Math.min(far, barLeft - MARGIN) - STATS :
+    (barRight > 0 ? Math.min(far, barLeft - MARGIN) : far) - STATS :
     Math.max(near, barRight + MARGIN);
   const split = mirrored ?
     near + rows + MARGIN <= statsX :
@@ -108,12 +111,13 @@ export function sbarTouchPlace(
     place.statsX = statsX;
     place.edge = mirrored ? near : far;
     place.ammoX = mirrored ? near : far - GROUP;
+    place.healthFirst = !mirrored;
     return place;
   }
 
   const left = mirrored ? near : far - TOUCH_HUD_WIDTH;
   const under = mirrored ?
-    left + TOUCH_HUD_WIDTH + MARGIN > barLeft :
+    barRight > 0 && left + TOUCH_HUD_WIDTH + MARGIN > barLeft :
     left - MARGIN < barRight;
   if (under && barBottom > 0) {
     place.top = Math.max(place.top, barBottom + MARGIN / 2);
@@ -121,6 +125,7 @@ export function sbarTouchPlace(
   place.statsX = left;
   place.ammoX = left + STATS + GAP;
   place.edge = mirrored ? left : far;
+  place.healthFirst = mirrored;
   return place;
 }
 
@@ -142,7 +147,7 @@ let weaponY = 0;
 
 // As the status bar lays them out: 24 apart, hipnotic's two after the lightning gun
 function drawWeapon(row: number, pic: ClientPic) {
-  if (pic === null) return;
+  if (pic == null) return;
   const x = row < 7 ? row * 24 : 176 + (row - 7) * 24;
   qcServices.drawPic(weaponX + x, weaponY, pic);
 }
@@ -151,7 +156,7 @@ let itemX = 0;
 let itemY = 0;
 
 function drawItem(bit: number, pic: ClientPic | null, width: number) {
-  if ((cl.items & (1 << bit)) === 0 || pic === null) return;
+  if ((cl.items & (1 << bit)) === 0 || pic == null) return;
   qcServices.drawPic(itemX, itemY, pic);
   itemX += width;
 }
@@ -187,12 +192,13 @@ function drawItems(y: number) {
 }
 
 function drawPic(x: number, y: number, pic: ClientPic) {
+  if (pic == null) return; // as sbarDrawPic: data may lack one
   qcServices.drawPic(x, y, pic);
 }
 
 // A picture and its number; nothing for a picture the data doesn't have
 function drawGroup(x: number, y: number, pic: ClientPic | null, n: number) {
-  if (pic !== null) qcServices.drawPic(x, y, pic);
+  if (pic != null) qcServices.drawPic(x, y, pic);
   sbarDrawNumWith(drawPic, x + 24, y, n, 3, n <= 25 ? 1 : 0);
 }
 
@@ -215,25 +221,27 @@ export function sbarDrawTouch(ping: string | null): void {
     Math.ceil(touchArea.insetLeft * unit),
     Math.ceil(touchArea.insetTop * unit),
     Math.ceil(touchArea.insetRight * unit),
+    touchArea.leftHanded,
     Math.floor(touchArea.barLeft * unit),
     Math.ceil(touchArea.barRight * unit),
     Math.ceil(touchArea.barBottom * unit),
   );
   const top = Math.floor(place.top);
   const statsX = Math.floor(place.statsX);
-  const healthX = statsX + GROUP + GAP;
+  const armorX = place.healthFirst ? statsX + GROUP + GAP : statsX;
+  const healthX = place.healthFirst ? statsX : statsX + GROUP + GAP;
 
   // a number turns red when low, and invulnerability's armour always is
   const invuln = (cl.items & IT_INVULNERABILITY) !== 0;
   const armor = invuln ? 666 : cl.stats[STAT_ARMOR];
   const armorPic = invuln ? sbPics.sbDisc : armor > 0 ? sbarArmorPic() : null;
-  const plateX = armorPic !== null ? statsX : healthX;
-  drawPlate(plateX, top, statsX + STATS - plateX);
+  if (armorPic === null) drawPlate(healthX, top, GROUP);
+  else drawPlate(statsX, top, STATS);
   if (armorPic !== null) {
-    qcServices.drawPic(statsX, top, armorPic);
+    qcServices.drawPic(armorX, top, armorPic);
     sbarDrawNumWith(
       drawPic,
-      statsX + 24,
+      armorX + 24,
       top,
       armor,
       3,
@@ -272,6 +280,6 @@ export function sbarDrawTouch(ping: string | null): void {
   }
   if (_vid.height > 0) conState.conHudTop = y * vid.height / _vid.height;
 
-  if (cl.maxclients !== 1) sbar2DrawFrags();
+  if (cl.maxclients !== 1) sbar2DrawFrags(Math.ceil(y));
   drawSetCanvasScale(scr_sbarscale.value); // back to CANVAS_SBAR
 }

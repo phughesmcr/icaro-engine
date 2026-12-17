@@ -371,14 +371,14 @@ function sbar2DrawInventory(style: number) {
  * Ironwail Sbar_DrawFrags2: the frag list down the left side
  * @see Ironwail Quake/sbar.c Sbar_DrawFrags2
  */
-export function sbar2DrawFrags(): void {
+export function sbar2DrawFrags(minY = 40): void {
   if (cl.scores.length === 0) return;
   sbarSortFrags();
 
   const x = 0;
   let y = Math.floor(_vid.height * 0.25);
   y -= (scoreboardlines >> 2) << 3;
-  if (y < 40) y = 40;
+  if (y < minY) y = minY; // Icaro: below the touch HUD (status_bar_touch.ts)
 
   for (let i = 0; i < scoreboardlines; i++, y += 8) {
     const s = cl.scores[fragsort[i]];

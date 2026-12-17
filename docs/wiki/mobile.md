@@ -89,7 +89,7 @@ Only a Galaxy S25 Ultra and an iPhone 11 in Safari have been tried. Not tried (u
   about 2 seconds of faster frames before it believes them, and goes back to full size if
   a smaller picture is no faster.
 - Messages at the top of the screen start below the touch buttons, and below a client
-  program's HUD.
+  program's HUD or Quake's touch HUD, at its lowest part.
 - Quake's touch HUD (`status_bar_touch.ts`) is along the top for the same reason, and
   draws what the status bar does: armour and health beside the buttons and ammo in the
   other corner, or one block where the screen is too narrow. A gamepad brings `hudstyle`'s back. No reference has

@@ -31,10 +31,12 @@ export interface FootprintRect {
  * the safe area's, from each edge. The bar is the row of small buttons along
  * the top, measured from the top left: all 0 while the controls are away.
  * `active` is whether the player is playing by touch, in menus too: false once
- * a gamepad takes over (web_input.ts writes it).
+ * a gamepad takes over, and `leftHanded` is touch_lefthanded, which the bar
+ * can't say while it is away (web_input.ts writes both).
  */
 export const touchArea = {
   active: false,
+  leftHanded: false,
   insetTop: 0,
   insetRight: 0,
   insetBottom: 0,

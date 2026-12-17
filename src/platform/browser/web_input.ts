@@ -77,6 +77,7 @@ import {
 import { audioPort } from "../ports/audio_port.ts";
 import { type CvarDesc, vidState } from "../vid_state.ts";
 import {
+  touch_lefthanded,
   touchAimAssistFrame,
   touchDisable,
   touchEnable,
@@ -2525,6 +2526,7 @@ export function inUpdateTouch(): void {
   const cls = inWebPort.cls;
   if (cls === null || cls.state !== ca_connected) gamepadHidTouch = false;
   touchArea.active = !gamepadHidTouch;
+  touchArea.leftHanded = touch_lefthanded.value !== 0;
 
   if (_keyDest() === key_menu || keyModalActive()) {
     // In menu, or a yes/no prompt over the game (sv_autoload 1), which is
