@@ -54,7 +54,6 @@ let first = 0;
 let pickSlot = -1;
 let pickDepartures = 0;
 let pickEntry: Scoreboard | null = null;
-let pickName = "";
 let status = "";
 let goBack = (): void => {};
 
@@ -80,27 +79,32 @@ function mPick(slot: number): void {
   pickSlot = slot;
   pickDepartures = clSlotDepartures[slot];
   pickEntry = cl.scores[slot];
-  pickName = pickEntry.name;
+}
+
+/**
+ * Whether slot still holds who it held when departures and entry were read. A
+ * level change makes new entries, and the server may clear the news of a leave
+ * while it sends them, so nothing is taken on trust after one.
+ */
+function mSamePlayer(
+  slot: number,
+  departures: number,
+  entry: Scoreboard | null,
+): boolean {
+  return cl.scores[slot] === entry && entry.name !== "" &&
+    clSlotDepartures[slot] === departures;
 }
 
 /**
  * The cursor's row among the count in slots, or -1. It follows its player
- * through a rename and a level change, and is dropped when they leave.
+ * through a rename and is dropped when they leave.
  */
 function mCursorRow(count: number): number {
   if (pickSlot < 0) return -1;
   for (let row = 0; row < count; row++) {
-    const slot = slots[row];
-    if (slot !== pickSlot) continue;
-    const entry = cl.scores[slot];
-    // a level change makes new entries: then the name has to match as well
-    if (
-      clSlotDepartures[slot] !== pickDepartures ||
-      (entry !== pickEntry && entry.name !== pickName)
-    ) break;
-    pickEntry = entry;
-    pickName = entry.name;
-    return row;
+    if (slots[row] !== pickSlot) continue;
+    if (mSamePlayer(pickSlot, pickDepartures, pickEntry)) return row;
+    break;
   }
   pickSlot = -1;
   return -1;
@@ -149,13 +153,11 @@ function mConfirm(): void {
   menuState.mModalTime = hostTiming.realtime;
   scrModalMessage(
     "Remove this player from the room?\n" +
-      mLabel(slot, mPlainName(pickName)) + "\n",
+      mLabel(slot, mPlainName(cl.scores[slot].name)) + "\n",
     (yes) => {
       if (yes === false) return;
-      // new entries (a level change) are refused too: choose again
       if (
-        mPlayersHost() === false || cl.scores[slot] !== entry ||
-        entry.name === "" || clSlotDepartures[slot] !== departures
+        mPlayersHost() === false || !mSamePlayer(slot, departures, entry)
       ) {
         status = "That player has left";
         return;
