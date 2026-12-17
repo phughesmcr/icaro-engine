@@ -6,7 +6,9 @@
 // with touch_editlayout, or Edit Layout on the Touch Controls page) where the
 // player drags buttons to move them, picks one to resize, hide or bring it
 // back, adds buttons that run any console command, and keeps several layouts
-// as named profiles (touch_layout.ts). touch_layout <name> switches profile
+// as named profiles (touch_layout.ts). Where a button sits and how big it is
+// changes only for the way up the screen is held, which the hint line names;
+// turning it shows the other arrangement. touch_layout <name> switches profile
 // from the console or a config.
 //
 // While it is open it takes every pointer and key event in the capture phase
@@ -29,6 +31,7 @@ import {
   tlAddCustom,
   tlAddProfile,
   tlDeleteActive,
+  tlHideButton,
   tlMoveButton,
   tlMoveCustom,
   tlRemoveCustom,
@@ -36,13 +39,13 @@ import {
   tlResetButtons,
   tlSave,
   tlSetActive,
-  tlSetButton,
   tlSetCustom,
+  tlSizeButton,
+  tlSizeCustom,
   tlStickSide,
   tlStore,
 } from "./touch_layout.ts";
 import {
-  type ButtonState,
   type EditTarget,
   touchEditTargets,
   touchIsInitialized,
@@ -53,7 +56,6 @@ import {
   touchShownButton,
 } from "./touch.ts";
 import { touchUpright } from "./touch_cvars.ts";
-import { touchUprightCustom } from "./touch_place.ts";
 
 const cmdAddCommand = (name: string, fn: () => void) =>
   touchPort.cmdAddCommand(name, fn);
@@ -80,6 +82,7 @@ let customRow: HTMLElement = null!;
 let labelInput: HTMLInputElement = null!;
 let commandInput: HTMLInputElement = null!;
 let hintLine: HTMLElement = null!;
+let wayLabel: HTMLElement = null!;
 
 // The picked button: its element id and custom index (-1: built-in), or ""
 let selId = "";
@@ -90,7 +93,9 @@ let selCustom = -1;
 let dragPointer = -1;
 const dragStart = { x: 0, y: 0, cx: 0, cy: 0, size: 0 };
 const targets: EditTarget[] = [];
-const _btn: ButtonState = { cx: 0, cy: 0, size: 0, hidden: false };
+
+// The way up the editor last showed the buttons for
+let upright = false;
 
 // A second tap on Delete or Reset within this time confirms it
 const CONFIRM_MS = 3000;
@@ -148,6 +153,7 @@ export function teOpen(): void {
   selCustom = -1;
   dragPointer = -1;
   confirmWhat = "";
+  upright = touchUpright();
   layer.style.display = "block";
   teHint(HINT);
   touchSetEditing(true);
@@ -158,6 +164,21 @@ export function teOpen(): void {
       passive: false,
     });
   }
+  window.addEventListener("resize", teTurn);
+  teRefresh();
+}
+
+// The screen turned: shows the other way up's buttons. What was changed stays
+// on the way up it was changed on, so a drag ends where it was and a Reset
+// must be confirmed anew.
+function teTurn(): void {
+  if (touchUpright() === upright) return;
+  upright = !upright;
+  dragPointer = -1;
+  confirmWhat = "";
+  tlSave();
+  teHint(HINT);
+  touchRelayout();
   teRefresh();
 }
 
@@ -169,6 +190,7 @@ export function teClose(): void {
   for (const type of CAPTURED) {
     window.removeEventListener(type, teOnEvent, { capture: true });
   }
+  window.removeEventListener("resize", teTurn);
   const active = document.activeElement as HTMLElement | null; // (an HTML document's)
   if (active !== null && layer.contains(active)) active.blur();
   layer.style.display = "none";
@@ -191,6 +213,7 @@ const CAPTURED = [
 function teOnEvent(e: Event): void {
   if (!open) return;
   e.stopPropagation();
+  teTurn(); // an event can come between the turn and its resize event
 
   // e.type says which of these it is
   const ke = e as KeyboardEvent;
@@ -251,13 +274,13 @@ function tePointerDown(e: PointerEvent): void {
   teRefresh();
 
   if (!teMovable()) return;
-  teCurrent(_btn);
+  const b = touchShownButton(selId, selCustom);
   dragPointer = e.pointerId;
   dragStart.x = e.clientX;
   dragStart.y = e.clientY;
-  dragStart.cx = _btn.cx;
-  dragStart.cy = _btn.cy;
-  dragStart.size = _btn.size;
+  dragStart.cx = b.cx;
+  dragStart.cy = b.cy;
+  dragStart.size = b.size;
 }
 
 function tePointerMove(e: PointerEvent): void {
@@ -282,8 +305,8 @@ function tePointerMove(e: PointerEvent): void {
   cx = Math.min(Math.max(cx, half), Math.max(w - half, half));
   cy = Math.min(Math.max(cy, half), Math.max(h - half, half));
 
-  if (selCustom >= 0) tlMoveCustom(selCustom, cx, cy);
-  else tlMoveButton(selId, cx, cy);
+  if (selCustom >= 0) tlMoveCustom(selCustom, upright, cx, cy);
+  else tlMoveButton(selId, upright, cx, cy);
   touchRelayout();
 }
 
@@ -292,23 +315,6 @@ function teMovable(): boolean {
   if (selCustom >= 0) return true;
   for (const d of TL_MOVABLE) if (d.id === selId) return true;
   return false;
-}
-
-// The picked button's centre, size and hidden flag
-function teCurrent(out: ButtonState): ButtonState {
-  if (selCustom >= 0) {
-    const c = tlActive().custom[selCustom];
-    out.cx = c.cx;
-    out.cy = c.cy;
-    out.size = c.size;
-    out.hidden = c.hidden;
-    // as shown
-    if (touchUpright()) {
-      out.cy += touchUprightCustom(out) / touchLayoutScale();
-    }
-    return out;
-  }
-  return touchShownButton(selId, out); // lifted off the status bar, as shown
 }
 
 function teLabel(id: string): string {
@@ -457,7 +463,7 @@ function teBuild(): void {
   });
   resetButton = teButton("Reset", profiles, () => {
     if (!teConfirm("reset")) return;
-    tlResetButtons();
+    tlResetButtons(upright);
     teDeselect();
     teHint(HINT);
   });
@@ -486,17 +492,15 @@ function teBuild(): void {
   sizeInput.step = "2";
   sizeInput.addEventListener("input", () => {
     const size = Number(sizeInput.value);
-    if (selCustom >= 0) tlSetCustom(selCustom, { size }, false);
-    else tlSetButton(selId, undefined, undefined, size, undefined, false);
+    if (selCustom >= 0) tlSizeCustom(selCustom, upright, size);
+    else tlSizeButton(selId, upright, size);
     touchRelayout();
   });
   sizeInput.addEventListener("change", () => tlSave());
   hideButton = teButton("Hide", selRow, () => {
-    const hidden = !teCurrent(_btn).hidden;
-    if (selCustom >= 0) tlSetCustom(selCustom, { hidden }, true);
-    else {
-      tlSetButton(selId, undefined, undefined, undefined, hidden, true);
-    }
+    const hidden = !touchShownButton(selId, selCustom).hidden;
+    if (selCustom >= 0) tlSetCustom(selCustom, { hidden });
+    else tlHideButton(selId, hidden);
     touchRelayout();
     teRefresh();
   });
@@ -507,7 +511,7 @@ function teBuild(): void {
   labelInput.setAttribute("aria-label", "Button label");
   labelInput.addEventListener("input", () => {
     if (selCustom < 0) return;
-    tlSetCustom(selCustom, { label: labelInput.value }, true);
+    tlSetCustom(selCustom, { label: labelInput.value });
     touchRelayout();
   });
   commandInput = teInput(customRow, TL_MAX_COMMAND, "12em");
@@ -515,7 +519,7 @@ function teBuild(): void {
   commandInput.setAttribute("aria-label", "Command");
   commandInput.addEventListener("input", () => {
     if (selCustom < 0) return;
-    tlSetCustom(selCustom, { command: commandInput.value }, true);
+    tlSetCustom(selCustom, { command: commandInput.value });
     touchRelayout();
   });
   teButton("Remove", customRow, () => {
@@ -524,12 +528,14 @@ function teBuild(): void {
     teDeselect();
   });
 
-  hintLine = teElement(
+  const status = teElement(
     "div",
     "text-align: center; opacity: 0.8; font-size: 13px;",
     toolbar,
   );
-  hintLine.setAttribute("role", "status");
+  status.setAttribute("role", "status");
+  wayLabel = teElement("b", "", status);
+  hintLine = teElement("span", "", status);
 
   // hover and pressed, which the inline styles can't say
   const style = teElement("style", "", layer);
@@ -550,7 +556,7 @@ function teConfirm(what: "delete" | "reset"): boolean {
   teHint(
     what === "delete" ?
       "Tap Delete again to delete this layout" :
-      "Tap Reset again to put the built-in buttons back",
+      "Tap Reset again to put the built-in buttons back, this way up",
   );
   return false;
 }
@@ -572,6 +578,7 @@ function teDeselect(): void {
 function teRefresh(): void {
   if (layer === null) return;
   const s = tlStore();
+  wayLabel.textContent = upright ? "Upright: " : "On its side: ";
 
   profileSelect.textContent = "";
   for (const p of s.profiles) {
@@ -598,14 +605,14 @@ function teRefresh(): void {
     return;
   }
 
-  teCurrent(_btn);
+  const b = touchShownButton(selId, selCustom);
   selRow.style.display = "flex";
   selName.textContent = selCustom >= 0 ?
     "Button " + (selCustom + 1) :
     teLabel(selId);
   sizeInput.disabled = !teMovable();
-  if (teMovable()) sizeInput.value = String(Math.round(_btn.size));
-  hideButton.textContent = _btn.hidden ? "Show" : "Hide";
+  if (teMovable()) sizeInput.value = String(Math.round(b.size));
+  hideButton.textContent = b.hidden ? "Show" : "Hide";
 
   if (selCustom >= 0) {
     const c = tlActive().custom[selCustom];

@@ -5,14 +5,6 @@
 import { type KButtonLike, touchPort } from "../../ports/touch_port.ts";
 import { NO_EL } from "./touch_dom.ts";
 
-/** A button's centre, size and hidden flag (tlButton's out) */
-export interface ButtonState {
-  cx: number;
-  cy: number;
-  size: number;
-  hidden: boolean;
-}
-
 /** A button the layout editor can pick (touchEditTargets) */
 export interface EditTarget {
   id: string;
