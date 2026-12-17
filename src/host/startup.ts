@@ -12,11 +12,7 @@
 // fields, and the timing globals hostTiming's (sim/frame_clock.ts). C's
 // host_client is the client of the command context (cmd_state.ts).
 
-import {
-  saveBase,
-  saveDirOver,
-  saveSetGameDir,
-} from "../platform/save_names.ts";
+import { saveBase, saveSetGameDir } from "../platform/save_names.ts";
 import { sysPrintf } from "../platform/sys.ts";
 import {
   storageGetSetting,
@@ -232,31 +228,33 @@ let hostSavedconfigDone = false;
 // directory has its own, and one without reads that of a directory below it,
 // down to id1's. Here they are settings-store keys, named by the ?base=
 // content as well (saveBase), since each base is a game of its own: one base
-// never reads another's. id's data's id1 carries no suffix; another base's id1
-// is named as a game directory called by the base's name would be (Icaro's
-// quake_config_icaro), and a game directory over it as base/dir, as its saves
-// are (save_names.ts).
+// never reads another's. id's data's are quake_config and quake_config_<dir>,
+// another base's <base>_config and <base>_config_<dir> (icaro_config).
+// writeconfig's files: id's data's icaro_file_<name> and
+// icaro_file_<dir>/<name>, another base's <base>_files_<name> and
+// <base>_files_<dir>/<name>; "files", as <base>_file_ is id's prefix for Icaro.
+// No key of one base is another's: no base is named quake, and no base's name
+// has an underscore, so each prefix ends where the base's name does.
 
-const CONFIG_STORAGE_KEY = "quake_config";
-
-/** A directory's name in its settings keys, "" for id's data's id1 */
-function hostStoreDir(dir: string | null): string {
+/** The key prefix of the running base's configs, or of its files */
+function hostStorePrefix(kind: "config" | "file"): string {
   const base = saveBase();
-  return dir === null || dir === "id1" ? base : saveDirOver(base, dir);
+  if (base === "") return kind === "config" ? "quake_config" : USER_FILE_PREFIX;
+  return base + (kind === "config" ? "_config" : "_files_");
 }
 
 /** The settings key of a directory's config.cfg; null is the base's id1 */
 function hostConfigKeyFor(dir: string | null): string {
-  const name = hostStoreDir(dir);
-  return name === "" ? CONFIG_STORAGE_KEY : CONFIG_STORAGE_KEY + "_" + name;
+  const prefix = hostStorePrefix("config");
+  return dir === null || dir === "id1" ? prefix : prefix + "_" + dir;
 }
 
 /** The settings key of a directory's file from writeconfig; null is the base's id1 */
 function hostUserFileKeyFor(dir: string | null, name: string): string {
-  const store = hostStoreDir(dir);
-  return store === "" ?
-    USER_FILE_PREFIX + name :
-    USER_FILE_PREFIX + store + "/" + name;
+  const prefix = hostStorePrefix("file");
+  return dir === null || dir === "id1" ?
+    prefix + name :
+    prefix + dir + "/" + name;
 }
 
 /** The settings key the running game's config is saved under */
