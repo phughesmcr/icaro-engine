@@ -88,6 +88,9 @@ const _pmMoveMaxs = new Float32Array(3);
 const _pmMoveOffset = new Float32Array(3);
 const _pmMoveStartL = new Float32Array(3);
 const _pmMoveEndL = new Float32Array(3);
+const _pmUnstickOrigin = new Float32Array(3);
+const _pmUnstickDest = new Float32Array(3);
+const _pmUnstickAhead = new Float32Array(3);
 const _pmFrictionStart = new Float32Array(3);
 const _pmFrictionStop = new Float32Array(3);
 const _pmWatermoveWishvel = new Float32Array(3);
@@ -105,10 +108,9 @@ const _pmAirmoveWishdir = new Float32Array(3);
 const _pmCatposPoint = new Float32Array(3);
 const _pmWaterjumpFlatforward = new Float32Array(3);
 const _pmWaterjumpSpot = new Float32Array(3);
+const _pmWaterjumpSpot2 = new Float32Array(3);
 const _pmNudgeBase = new Float32Array(3);
 const _pmNudged = new Float32Array(3);
-const _pmWishEnd = new Float32Array(3);
-const _pmWishDir = new Float32Array(2);
 const _pmNudgeSign = [0, -1, 1];
 
 // pmUnroundOrigin's steps along each axis, within half a wire step (1/16)
@@ -423,6 +425,8 @@ let waterlevel = 0;
 let watertype = CONTENTS_EMPTY;
 let onladder = false;
 let frametime = 0;
+/** A walking jump that waits for the move's friction and acceleration */
+let jumpPending = false;
 
 /** Stores the bound state's work, then binds state and vars and loads it */
 function pmBind(state: PlayerMove, vars: Movevars): void {
@@ -1188,6 +1192,10 @@ function pmFlyMove() {
       }
       const dir = _pmFlymoveDir;
       crossProduct(planes[0], planes[1], dir);
+      // Deviation: QW doesn't normalise it, so a crease at 135 degrees halves
+      // the velocity along it each frame and a player hangs there, as with
+      // sv_gameplayfix_creasevelocity. DarkPlaces' SV_FlyMove normalises.
+      vectorNormalize(dir);
       const d = dotProduct(dir, pmove.velocity);
       vectorScale(dir, d, pmove.velocity);
     }
@@ -1230,8 +1238,13 @@ function pmFriction() {
 
   let friction = movevars.friction;
 
-  // if the leading edge is over a dropoff, increase friction
-  if (onground !== -1) {
+  // if the leading edge is over a dropoff, increase friction. Deviation: QW
+  // traces the player's box, which starts below the floor of its own hull
+  // and so almost never finds a ledge, and doubles friction whatever
+  // edgefriction says. This is NetQuake's SV_UserFriction (a point trace, the
+  // cvar's value) with Quakespasm-Spiked's rule that a trace starting inside
+  // solid isn't a ledge; NetQuake looks at the fraction alone.
+  if (onground !== -1 && movevars.edgefriction !== 1) {
     const start = _pmFrictionStart;
     const stop = _pmFrictionStop;
     start[0] = stop[0] = pmove.origin[0] + vel[0] / speed * 16;
@@ -1239,10 +1252,10 @@ function pmFriction() {
     start[2] = pmove.origin[2] + playerMins[2];
     stop[2] = start[2] - 34;
 
-    const trace = tracePlayerMove(start, stop);
+    const trace = nqTraceMove(start, stop, true);
 
-    if (trace.fraction === 1) {
-      friction *= 2;
+    if (trace.fraction === 1 && !trace.startsolid) {
+      friction *= movevars.edgefriction;
     }
   }
 
@@ -1421,16 +1434,106 @@ function pmStepOrFlyMove() {
   pmFlyMove();
 }
 
+/** SV_TryUnstick's pushes, in x and y */
+const PM_UNSTICK_DIRS = [
+  2,
+  0,
+  0,
+  2,
+  -2,
+  0,
+  0,
+  -2,
+  2,
+  2,
+  -2,
+  2,
+  2,
+  -2,
+  -2,
+  -2,
+];
+
+/**
+ * A player who has come to a dead stop is pushed 2 units in each of eight
+ * directions, and takes the first from which the move goes on; otherwise stays
+ * where it was, stopped. Returns whether it freed the player.
+ * Deviation: NetQuake's test for going on is more than 4 units on an axis from
+ * where the player was, in 0.1 s, which needs a velocity over 40 units a
+ * second; a player starting from rest has one step's acceleration, which is
+ * less on a short step or a half-tilted stick, and stayed stuck. Here the
+ * retry has to end half of the move asked for ahead of where the player was
+ * (|velocity| * 0.1, along the original direction), up to NetQuake's 4 units,
+ * so a push away from the wall doesn't count and the test is the same at a
+ * walk's speed.
+ * @see WinQuake/sv_phys.c SV_TryUnstick
+ */
+function pmTryUnstick(oldvel: Vec3Read): boolean {
+  const oldorg = _pmUnstickOrigin;
+  const dest = _pmUnstickDest;
+  vectorCopy(pmove.origin, oldorg);
+  const savedFrametime = frametime;
+  const speed = Math.sqrt(oldvel[0] * oldvel[0] + oldvel[1] * oldvel[1]);
+  const dirx = oldvel[0] / speed;
+  const diry = oldvel[1] / speed;
+  const reach = Math.min(4, speed * 0.05);
+
+  const ahead = _pmUnstickAhead;
+  for (let i = 0; i < 8; i++) {
+    // try pushing a little in an axial direction (SV_PushEntity)
+    dest[0] = oldorg[0] + PM_UNSTICK_DIRS[i * 2];
+    dest[1] = oldorg[1] + PM_UNSTICK_DIRS[i * 2 + 1];
+    dest[2] = oldorg[2];
+
+    // Deviation: one straight trace of the retry's length from the pushed
+    // spot tells whether the retry could get anywhere; the push and the
+    // slide of a full move are run only for a spot that passes. NetQuake runs
+    // all eight, which cost a blocked step about three times what it did
+    // before the unstick.
+    ahead[0] = dest[0] + oldvel[0] * 0.1;
+    ahead[1] = dest[1] + oldvel[1] * 0.1;
+    ahead[2] = dest[2];
+    const t = tracePlayerMove(dest, ahead);
+    if (
+      t.startsolid || t.allsolid ||
+      (t.endpos[0] - oldorg[0]) * dirx + (t.endpos[1] - oldorg[1]) * diry <=
+        reach
+    ) {
+      continue;
+    }
+
+    vectorCopy(tracePlayerMove(oldorg, dest).endpos, pmove.origin);
+
+    // retry the original move
+    pmove.velocity[0] = oldvel[0];
+    pmove.velocity[1] = oldvel[1];
+    pmove.velocity[2] = 0;
+    frametime = 0.1;
+    pmFlyMove();
+    frametime = savedFrametime;
+
+    if (
+      (pmove.origin[0] - oldorg[0]) * dirx +
+          (pmove.origin[1] - oldorg[1]) * diry > reach
+    ) {
+      return true; // unstuck
+    }
+
+    // go back to the original pos and try again
+    vectorCopy(oldorg, pmove.origin);
+  }
+
+  pmove.velocity.fill(0); // still not moving
+  return false;
+}
+
 /**
  * Player is on ground, with no upwards velocity.
- * Deviation from NetQuake, as QW: a walk blocked dead (the slide and the
- * step up both go nowhere) stays stopped. NetQuake's SV_WalkMove then tries
- * SV_TryUnstick's eight 2-unit nudges; QW's "retry the move with nudges" is a
- * comment with no code. So a player who overlaps a wall's corner by 1/16 to 2
- * units and walks straight into the wall's face stops there (lq_e1m2 by door
- * 12, x 1598 to 1599.9 walking -y), where NetQuake's walked on.
- * nudgePosition's snap frees only an overlap under 1/16. An approach two
- * degrees or more off the face's normal slides along it or past the corner.
+ * Deviation from QW, as NetQuake: a walk blocked dead (the slide and the step
+ * up both go nowhere) tries SV_TryUnstick's eight 2-unit nudges (pmTryUnstick),
+ * where QW's "retry the move with nudges" is a comment with no code. So a
+ * player who overlaps a wall's corner by up to 2 units and walks straight into
+ * the wall's face (lq_e1m2 by door 12, x 1598 to 1599.9 walking -y) walks on.
  * @see QW/client/pmove.c PM_GroundMove
  * @see WinQuake/sv_phys.c SV_TryUnstick
  */
@@ -1483,11 +1586,29 @@ function pmGroundMove() {
   }
 
   // slide move
-  pmFlyMove();
+  const clip = pmFlyMove();
+  let unstuck = false;
 
-  // press down the stepheight
+  // Deviation: QW's retry with nudges is a comment with no code; this is
+  // NetQuake's. A step up that made no progress is stuck, possibly on the
+  // limited precision of the hull's planes.
+  if (
+    clip !== 0 &&
+    Math.abs(original[0] - pmove.origin[0]) < DIST_EPSILON &&
+    Math.abs(original[1] - pmove.origin[1]) < DIST_EPSILON
+  ) {
+    unstuck = pmTryUnstick(originalvel);
+  }
+
+  // press down the stepheight. After an unstick, NetQuake's pushes down by
+  // gravity's velocity as well (oldvel[2] * host_frametime), which reaches a
+  // floor the player stands 1/32 above; without it the push finds nothing
+  // and the walk without the step is used.
   vectorCopy(pmove.origin, dest);
   dest[2] -= STEPSIZE;
+  if (unstuck) {
+    dest[2] -= movevars.entgravity * movevars.gravity * frametime;
+  }
   trace = tracePlayerMove(pmove.origin, dest);
   if (trace.plane.normal[2] < 0.7) {
     // use down move
@@ -1683,8 +1804,18 @@ function pmAirMove() {
   if (onground !== -1) {
     pmove.velocity[2] = 0;
     pmAccelerate(wishdir, wishspeed, movevars.accelerate);
+    if (jumpPending) {
+      // every test in jumpButton held when jumpPending was set
+      jumpPending = false;
+      jumpButton();
+      checkVelocity();
+    }
     pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime;
-    pmGroundMove();
+    if (onground === -1) {
+      pmFlyMove();
+    } else {
+      pmGroundMove();
+    }
   } else {
     // not on ground, so little effect on velocity
     pmAirAccelerate(wishdir, wishspeed, movevars.accelerate);
@@ -1842,17 +1973,24 @@ function checkWaterJump() {
   flatforward[2] = 0;
   vectorNormalize(flatforward);
 
+  // Deviation: QW tests two points with pointContents, which skips solid
+  // brush entities and misses a ledge thinner than 8 units. As id1's
+  // CheckWaterJump (client.qc) and Quakespasm-Spiked's PM_CheckWaterJump, two
+  // lines through the brushes of any entity: a wall at the waist, open at the
+  // eyes. (QSS tries the waist again 2 units up, to cover NetQuake's order of
+  // checks and water level; this code has one order.)
   const spot = _pmWaterjumpSpot;
-  vectorMA(pmove.origin, 24, flatforward, spot);
+  const spot2 = _pmWaterjumpSpot2;
+  vectorCopy(pmove.origin, spot);
   spot[2] += 8;
-  let cont = pointContents(spot);
-  if (cont !== CONTENTS_SOLID) {
+  vectorMA(spot, 24, flatforward, spot2);
+  if (nqTraceMove(spot, spot2, true).fraction === 1) {
     return;
   }
 
   spot[2] += 24;
-  cont = pointContents(spot);
-  if (cont !== CONTENTS_EMPTY) {
+  spot2[2] += 24;
+  if (nqTraceMove(spot, spot2, true).fraction !== 1) {
     return;
   }
 
@@ -1870,15 +2008,15 @@ function checkWaterJump() {
  * the nearest 1/8 unit (msgWriteCoord's rounding), as Quakespasm-Spiked's
  * PM_NudgePosition does for 1/8-unit coordinates (Icaro's wire).
  * Deviation: QW's snap is overwritten before it is tested, so QW moves from
- * the origin as it was, and a player that moves drifted a fraction into a
- * wall's corner, then walks into the wall, stays stopped there. pmove's own
- * arm snaps a step that starts still and stuck (stillAndStuck), which frees
- * it, keeping a blocked step's snap only if its walk gets further from there
- * than from where it stood (wishReach), and rounding the height up (snapUp);
- * Quakespasm-Spiked snaps every step, which loses a step's motion under 1/16
- * unit on an axis (a slight heading, a slow walk), and snapping every still
- * step left a player flush against a wall they had stood by, to stick walking
- * along it. Its further axial and step-up tries are not ported.
+ * the origin as it was. pmove's own arm snaps a step that starts still and in
+ * a solid (stillAndStuck: the wire rounded a player into a plat's floor),
+ * rounding the height up (snapUp) so that it never sets the player flush on a
+ * floor it was above. Quakespasm-Spiked snaps every step, which loses a
+ * step's motion under 1/16 unit on an axis (a slight heading, a slow walk),
+ * and snapping every still step left a player flush against a wall they had
+ * stood by, to stick walking along it. A player clear of solid but held by a
+ * corner's rounding is freed by pmTryUnstick in pmGroundMove instead. Its
+ * further axial and step-up tries are not ported.
  * @see QW/client/pmove.c NudgePosition
  * @see Quakespasm-Spiked Quake/pmove.c PM_NudgePosition
  */
@@ -1892,57 +2030,13 @@ export function pmWireCoord(f: number): number {
   return Math.trunc(x > 0 ? x + 0.5 : x - 0.5) / 8;
 }
 
-/**
- * Whether a walk along the command's level wish direction is blocked where the
- * player stands: a trace of one unit from the origin gets nowhere. False with
- * no move asked for.
- */
-function wishBlocked(): boolean {
-  const fmove = pmove.cmd.forwardmove;
-  const smove = pmove.cmd.sidemove;
-  if (fmove === 0 && smove === 0) {
-    return false;
-  }
-  // forward (c, s) and right (s, -c) at no pitch or roll
-  const yaw = pmove.cmd.angles[YAW] * (Math.PI / 180);
-  const c = Math.cos(yaw);
-  const s = Math.sin(yaw);
-  const x = c * fmove + s * smove;
-  const y = s * fmove - c * smove;
-  const len = Math.hypot(x, y);
-  _pmWishDir[0] = x / len;
-  _pmWishDir[1] = y / len;
-  return wishReach(pmove.origin) === 0;
-}
-
-/**
- * How far along the wish direction wishBlocked last found (_pmWishDir) a trace
- * of one unit from the origin ends, measured from `from`
- */
-function wishReach(from: Vec3Read): number {
-  const o = pmove.origin;
-  const d = _pmWishDir;
-  const end = _pmWishEnd;
-  end[0] = o[0] + d[0];
-  end[1] = o[1] + d[1];
-  end[2] = o[2];
-  const tr = tracePlayerMove(o, end);
-  if (tr.fraction === 0) {
-    return (o[0] - from[0]) * d[0] + (o[1] - from[1]) * d[1];
-  }
-  const e = tr.endpos;
-  return (e[0] - from[0]) * d[0] + (e[1] - from[1]) * d[1];
-}
-
 const STUCK_NONE = 0;
 const STUCK_SOLID = 1; // in a solid: the wire rounded it into a plat's floor
-const STUCK_BLOCKED = 2; // clear, but its walk is blocked (wishBlocked)
 
 /**
- * How a step that starts still is stuck where it stands, for nudgePosition's
- * snap. Icaro's own test: snapping every still step set a player who had
- * stood by a wall flush against it and the floor, and they stuck walking
- * along it.
+ * Whether a step that starts still is in a solid, for nudgePosition's snap.
+ * Icaro's own test: snapping every still step set a player who had stood by
+ * a wall flush against it and the floor, and they stuck walking along it.
  */
 function stillAndStuck(): number {
   const v = pmove.velocity;
@@ -1952,7 +2046,7 @@ function stillAndStuck(): number {
   if (!testPlayerPosition(pmove.origin)) {
     return STUCK_SOLID;
   }
-  return wishBlocked() ? STUCK_BLOCKED : STUCK_NONE;
+  return STUCK_NONE;
 }
 
 /**
@@ -2686,15 +2780,10 @@ function runPlayerMove(): void {
     return;
   }
 
-  // a step that starts still and stuck moves from the wire's origin, or a
-  // blocked one does if its walk gets further from there than the player
-  // stood (more than the 1/16 the rounding can move it): a walk into a plain
-  // wall isn't snapped, nor moved along it
+  // a step that starts still and in a solid moves from the wire's origin
+  // (a plat's push rounded the player into its floor)
   const stuck = stillAndStuck();
   nudgePosition(stuck !== STUCK_NONE);
-  if (stuck === STUCK_BLOCKED && wishReach(_pmNudgeBase) <= 1 / 16) {
-    vectorCopy(_pmNudgeBase, pmove.origin);
-  }
 
   // take angles directly from command
   vectorCopy(pmove.cmd.angles, pmove.angles);
@@ -2733,10 +2822,21 @@ function runPlayerMove(): void {
     pmove.waterjumptime = 0;
   }
 
+  jumpPending = false;
   if (fly) {
     // no jump
   } else if (pmove.cmd.buttons & BUTTON_JUMP) {
-    jumpButton();
+    // Deviation: a jump from the ground waits for the move's friction and
+    // acceleration, as NetQuake's SV_ClientThink runs them before
+    // PlayerPreThink's jump, so a bunny hop loses its speed to friction on
+    // the landing frame. QW jumps first. Swimming, ladders and water jumps
+    // keep QW's order.
+    jumpPending = !pmove.dead && !(pmove.waterjumptime > 0) &&
+      waterlevel < 2 && onground !== -1 && !onladder &&
+      !(pmove.oldbuttons & BUTTON_JUMP);
+    if (!jumpPending) {
+      jumpButton();
+    }
   } else {
     pmove.oldbuttons &= ~BUTTON_JUMP;
   }

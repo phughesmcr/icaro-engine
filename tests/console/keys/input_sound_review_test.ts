@@ -20,7 +20,7 @@ const sound = await import("../../../src/audio/channels.ts");
 const snd_dma = await import("../../../src/audio/output.ts");
 const snd_mem = await import("../../../src/audio/sample_cache.ts");
 
-const { K_DOWNARROW, K_UPARROW, K_ENTER, K_ESCAPE } = await import(
+const { K_DOWNARROW, K_ENTER, K_ESCAPE, K_TAB, K_UPARROW } = await import(
   "../../../src/platform/key_codes.ts"
 );
 
@@ -87,6 +87,34 @@ stateTest("keyEvent drops key-ups for keys that were never down", () => {
     assertEqual(runBuffer(), "", "a second key-up is stray too");
   } finally {
     keybindings.splice(0, keybindings.length, ...oldBindings);
+    keys.keyClearStates();
+  }
+});
+
+stateTest("in a demo most keys open the menu but Tab shows the scores", () => {
+  const oldBindings = keybindings.slice();
+
+  try {
+    keys.keyClearStates();
+    keyState.keyDest = keyCodes.key_game;
+    cls.demoplayback = true;
+    keys.keySetBinding(K_TAB, "+showscores");
+    runBuffer();
+
+    keys.keyEvent(K_TAB, true);
+    keys.keyEvent(K_TAB, false);
+    assertEqual(
+      keyState.keyDest,
+      keyCodes.key_game,
+      "Tab leaves the menu shut",
+    );
+
+    keys.keyEvent(120, true); // 'x'
+    keys.keyEvent(120, false);
+    assertEqual(keyState.keyDest, keyCodes.key_menu, "another key opens it");
+  } finally {
+    keybindings.splice(0, keybindings.length, ...oldBindings);
+    keyState.keyDest = keyCodes.key_game;
     keys.keyClearStates();
   }
 });

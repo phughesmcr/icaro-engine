@@ -42,8 +42,6 @@ interface NetState {
   /** entries of hostcache filled by the last slist */
   hostCacheCount: number;
   slistInProgress: boolean;
-  slistSilent: boolean;
-  slistLocal: boolean;
   /**
    * net_main.c's static: whether this host accepts remote connections
    * ("listen", -listen, a dedicated server)
@@ -62,7 +60,5 @@ export const netState: NetState = {
   netActiveConnections: 0,
   hostCacheCount: 0,
   slistInProgress: false,
-  slistSilent: false,
-  slistLocal: true,
   listening: false,
 };

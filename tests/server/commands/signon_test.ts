@@ -11,6 +11,8 @@ import { svStartSignon } from "../../../src/server/signon.ts";
 import { svDropClient } from "../../../src/server/client_drop.ts";
 import { SOLID_NOT } from "../../../src/sim/limits.ts";
 import {
+  clc_delta,
+  clc_move,
   clc_stringcmd,
   svc_print,
   svc_setpause,
@@ -205,4 +207,46 @@ Deno.test("a player who is signing on again to the level it is in gets a ClientD
   svStartSignon(client, true);
   svDropClient(client, true);
   assertEquals(client.edict!.v.solid, SOLID_NOT);
+});
+
+/** One clc_move of one move (revision 9), then a clc_delta for snapshot seq */
+function moveWithDelta(sequence: number, seq: number): Uint8Array {
+  const bytes = [clc_move, 0, 0, 0, 0, 1, sequence & 0xff, sequence >> 8];
+  bytes.push(...new Uint8Array(new Float32Array([0]).buffer)); // msec
+  bytes.push(...new Array(6).fill(0)); // angles
+  bytes.push(...new Array(6).fill(0)); // movement
+  bytes.push(0, 0); // buttons, impulse
+  bytes.push(...new Uint8Array(new Float32Array([-1]).buffer)); // view time
+  bytes.push(0, clc_delta, seq & 0xff);
+  return Uint8Array.from(bytes);
+}
+
+Deno.test("a last move of the level before, with a clc_delta, leaves no delta base for the new one", () => {
+  peer.queue.length = 0;
+  peer.reliable.length = 0;
+  peer.connect(false);
+  peer.client.spawned = false;
+  signOn();
+  step(5);
+  const old = peer.client.outgoingSequence - 1; // a snapshot of this level
+  assert(peer.client.spawned, "in the game");
+
+  // it arrives after the serverinfo, before the answers
+  changeLevel(GD_BASE_MAPS.next);
+  peer.queue.push(moveWithDelta(1, old));
+  step(1);
+  assertEquals(peer.client.deltaSequence, -1, "not before the begin");
+  signOn();
+  assert(peer.client.spawned, "in the new level");
+  assertEquals(peer.client.deltaSequence, -1, "nor after it");
+
+  // or after the begin, the move having been the slower of the two lanes
+  peer.queue.push(moveWithDelta(2, old));
+  step(1);
+  assertEquals(peer.client.deltaSequence, -1, "a snapshot of the old level");
+
+  // a snapshot of the new one is a base
+  peer.queue.push(moveWithDelta(3, peer.client.outgoingSequence - 1));
+  step(1);
+  assert(peer.client.deltaSequence !== -1, "a new snapshot is a base");
 });

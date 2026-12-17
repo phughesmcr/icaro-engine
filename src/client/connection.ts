@@ -114,10 +114,12 @@ import {
   MAX_VISEDICTS,
 } from "../sim/limits.ts";
 import { DLight, Entity, EntityState } from "../sim/entity_types.ts";
+import { vCalcRoll } from "../sim/view_roll.ts";
 import {
   anglemod,
   angleVectors,
   type Vec3Read,
+  vectorAdd,
   vectorCopy,
   vectorMA,
 } from "../sim/mathlib.ts";
@@ -173,6 +175,8 @@ import {
   clResetPrediction,
   clServerInStep,
   clSetUpPlayerPrediction,
+  clSimorg,
+  clSimsmooth,
   clSimvel,
 } from "./predict/prediction.ts";
 import { clientHostCalls } from "./host_calls.ts";
@@ -807,7 +811,7 @@ export function clLerpPoint(): number {
   // Deliberate deviation from QuakeSpasm/Ironwail: the local server is in a
   // Worker and doesn't tick inside this frame, so its entities lerp as a
   // remote one's do.
-  if (f === 0 || cl_nolerp.value !== 0 || cls.timedemo) {
+  if (f === 0 || cls.timedemo) {
     cl.time = cl.mtime[0];
     return 1;
   }
@@ -832,6 +836,13 @@ export function clLerpPoint(): number {
     }
 
     frac = 1;
+  }
+
+  // Ironwail, QuakeSpasm (johnfitz -- better nolerp behavior): cl_nolerp
+  // only turns off the interpolation. WinQuake returned before the clock
+  // was kept near mtime[0], so a demo then read one message a frame.
+  if (cl_nolerp.value !== 0) {
+    return 1;
   }
 
   return frac;
@@ -1053,19 +1064,49 @@ function clLerpPacket(seq: number): PacketEntities | null {
   return eframe.packetEntities;
 }
 
+/** The highest slot holding a model after the last sweep, and in this link */
+let _peHigh = 0;
+let _peLinkHigh = 0;
+
+/**
+ * The QW path's half of CL_RelinkEntities' loop over the slots above the
+ * players: empty the slots whose entity was not in the newest packet, which
+ * clLinkPacketEntities has just linked the others from.
+ * @see WinQuake/cl_main.c CL_RelinkEntities
+ */
+function clEmptyGoneEntities(): void {
+  // Packet parsing doesn't raise cl.numEntities for missiles and gibs, so go
+  // as far as the highest slot that holds, or has just been given, a model
+  let last = Math.max(cl.numEntities - 1, _peHigh, _peLinkHigh);
+  if (last >= clEntities.length) last = clEntities.length - 1;
+  _peHigh = 0;
+  for (let i = cl.maxclients + 1; i <= last; i++) {
+    const ent = clEntities[i];
+    if (ent.model == null) {
+      if (ent.forcelink) rRemoveEfrags(ent); // just became empty
+    } else if (ent.msgtime !== cl.mtime[0]) {
+      // a slot that comes back resets its lerp in clLinkPacketEntities
+      ent.model = null;
+    } else {
+      _peHigh = i;
+    }
+  }
+}
+
 /** @see QW/client/cl_ents.c CL_LinkPacketEntities */
-function clLinkPacketEntities(frac: number): void {
+function clLinkPacketEntities(frac: number): boolean {
   const seq = clGetServerSequence();
   if (clGetValidSequence() === 0) {
-    return;
+    return false;
   }
 
   const eframe = clGetEntityFrame(seq);
   if (eframe.invalid) {
-    return;
+    return false;
   }
 
   const pack = eframe.packetEntities;
+  _peLinkHigh = 0;
   const autorotate = anglemod(100 * cl.time);
 
   // remember which packet came before this one (for clLinkPacketEntities'
@@ -1100,51 +1141,6 @@ function clLinkPacketEntities(frac: number): void {
         clFindPacketEntity(fromPack, s1.number, _peFrom);
     }
 
-    // spawn light flashes, even ones coming from invisible objects
-    if (s1.effects & 0x0001) { // EF_BRIGHTFIELD
-      // Need entity origin — use clEntities entry which has previous frame's origin
-      const bfEnt = clEntities[s1.number];
-      clParticles.entityParticles(bfEnt);
-    }
-
-    if (s1.effects & 0x0004) { // EF_BRIGHTLIGHT
-      const dl = clAllocDlight(s1.number);
-      dl.origin[0] = s1.origin[0];
-      dl.origin[1] = s1.origin[1];
-      dl.origin[2] = s1.origin[2] + 16;
-      dl.radius = 400 + (Math.random() * 32 | 0);
-      dl.die = cl.time + 0.001;
-    }
-
-    if (s1.effects & 0x0008) { // EF_DIMLIGHT
-      const dl = clAllocDlight(s1.number);
-      dl.origin[0] = s1.origin[0];
-      dl.origin[1] = s1.origin[1];
-      dl.origin[2] = s1.origin[2];
-      dl.radius = 200 + (Math.random() * 32 | 0);
-      dl.die = cl.time + 0.001;
-    }
-
-    if (s1.effects & 0x0002) { // EF_MUZZLEFLASH
-      const dl = clAllocDlight(s1.number);
-      dl.origin[0] = s1.origin[0];
-      dl.origin[1] = s1.origin[1];
-      dl.origin[2] = s1.origin[2] + 16;
-      angleVectors(s1.angles, _peFv, _peRv, _peUv);
-      vectorMA(dl.origin, 18, _peFv, dl.origin);
-      dl.radius = 200 + (Math.random() * 32 | 0);
-      dl.minlight = 32;
-      dl.die = cl.time + 0.1;
-
-      //johnfitz -- assume muzzle flash accompanied by muzzle flare, which looks bad when lerped
-      if (r_lerpmodels.value !== 2) {
-        clNoLerpMuzzleFlash(s1.number);
-      }
-    }
-
-    // after the muzzle flash, which would take the slot (Ironwail's order)
-    clColorEffectLights(s1.effects, s1.number, s1.origin);
-
     // create a new entity
     if (clState.clNumvisedicts >= MAX_VISEDICTS) {
       break; // object list is full
@@ -1153,10 +1149,15 @@ function clLinkPacketEntities(frac: number): void {
     // Use the clEntities entry directly for rendering (it has the Three.js mesh cache)
     const ent = clEntities[s1.number];
 
+    if (s1.number > _peLinkHigh) _peLinkHigh = s1.number;
+
     // Update entity fields from packet entity state
     const model = cl.modelPrecache[s1.modelindex];
 
     if (model !== ent.model) {
+      // QS sets LERP_RESETANIM at a model change. A slot that was empty
+      // or absent from the last packet resets below.
+      if (ent.model !== null) ent.lerpflags |= LERP_RESETANIM;
       ent.model = model;
       if (model != null) {
         if (model.synctype === 1) { // ST_RAND
@@ -1165,11 +1166,6 @@ function clLinkPacketEntities(frac: number): void {
           ent.syncbase = 0.0;
         }
       }
-
-      // No LERP_RESETANIM here (QS sets it at a model change): the
-      // loop in clRelinkEntities clears ent.model whenever a packet
-      // arrives, so this runs for every packet. mesh.ts
-      // rSetupAliasFrame resets the lerp when the model really changes.
     }
 
     ent.frame = s1.frame;
@@ -1195,6 +1191,7 @@ function clLinkPacketEntities(frac: number): void {
     // from (cl_parse.c CL_ParseUpdate: ent->msgtime != cl.mtime[1] means
     // forcelink), so snap it: this covers slots re-entering the PVS and
     // slots reused by a new entity.
+    let snapped = false;
     if (
       ent._lastPESeq !== seq &&
       (ent._lastPESeq === 0 || ent._lastPESeq !== _pePrevSeq)
@@ -1206,8 +1203,9 @@ function clLinkPacketEntities(frac: number): void {
       vectorCopy(s1.angles, ent.msgAngles[1]);
       ent._lastPESeq = seq;
 
-      // no trail from the stale position either
-      vectorCopy(s1.origin, _peOldorg);
+      // no trail from the stale position either: from where it is first
+      // drawn, once the origin is lerped below
+      snapped = true;
 
       // nor a lerp (QS cl_main.c CL_RelinkEntities: an entity that
       // leaves the packet gets LERP_RESETMOVE|LERP_RESETANIM)
@@ -1294,8 +1292,54 @@ function clLinkPacketEntities(frac: number): void {
       }
     }
 
+    if (snapped) vectorCopy(ent.origin, _peOldorg);
+
     // Mark as updated this frame
     ent.msgtime = cl.mtime[0];
+
+    // spawn light flashes at the origin the model is drawn at (lerped to the
+    // render time, not the newest snapshot's), whether or not it has a model
+    if (s1.effects & 0x0001) { // EF_BRIGHTFIELD
+      clParticles.entityParticles(ent);
+    }
+
+    if (s1.effects & 0x0004) { // EF_BRIGHTLIGHT
+      const dl = clAllocDlight(s1.number);
+      dl.origin[0] = ent.origin[0];
+      dl.origin[1] = ent.origin[1];
+      dl.origin[2] = ent.origin[2] + 16;
+      dl.radius = 400 + (Math.random() * 32 | 0);
+      dl.die = cl.time + 0.001;
+    }
+
+    if (s1.effects & 0x0008) { // EF_DIMLIGHT
+      const dl = clAllocDlight(s1.number);
+      dl.origin[0] = ent.origin[0];
+      dl.origin[1] = ent.origin[1];
+      dl.origin[2] = ent.origin[2];
+      dl.radius = 200 + (Math.random() * 32 | 0);
+      dl.die = cl.time + 0.001;
+    }
+
+    if (s1.effects & 0x0002) { // EF_MUZZLEFLASH
+      const dl = clAllocDlight(s1.number);
+      dl.origin[0] = ent.origin[0];
+      dl.origin[1] = ent.origin[1];
+      dl.origin[2] = ent.origin[2] + 16;
+      angleVectors(s1.angles, _peFv, _peRv, _peUv);
+      vectorMA(dl.origin, 18, _peFv, dl.origin);
+      dl.radius = 200 + (Math.random() * 32 | 0);
+      dl.minlight = 32;
+      dl.die = cl.time + 0.1;
+
+      //johnfitz -- assume muzzle flash accompanied by muzzle flare, which looks bad when lerped
+      if (r_lerpmodels.value !== 2) {
+        clNoLerpMuzzleFlash(s1.number);
+      }
+    }
+
+    // after the muzzle flash, which would take the slot (Ironwail's order)
+    clColorEffectLights(s1.effects, s1.number, ent.origin);
 
     // the program's deltalisten listener draws it instead (delta.ts)
     if (
@@ -1360,9 +1404,18 @@ function clLinkPacketEntities(frac: number): void {
       else if (modelEmit(s1.number, ent)) continue;
     }
 
+    // the camera's own entity, which svc_setview may point at a packet entity
+    // (cl_main.c CL_RelinkEntities: i == cl.viewentity && !chase_active)
+    if (
+      s1.number === cl.viewentity && cvarVariableValue("chase_active") === 0
+    ) {
+      continue;
+    }
+
     clVisedicts[clState.clNumvisedicts] = ent;
     clState.clNumvisedicts++;
   }
+  return true;
 }
 
 // clLinkPlayers
@@ -1418,6 +1471,25 @@ function clLerpViewOrigin(ent: Entity, frac: number): void {
   }
 }
 
+/**
+ * The roll of a view entity that has no player state to take it from: from the
+ * server's velocity as the view itself takes it (view.ts vCalcRefdef) when it
+ * is the local player (`follow`), else none.
+ * @see QW/client/cl_ents.c CL_LinkPlayers
+ */
+function clViewEntityRoll(ent: Entity, follow: boolean): void {
+  // a camera on another player who has nothing to lean with: level, not the
+  // last lean, which vCalcViewRoll reads with the local player's velocity
+  if (follow === false) {
+    ent.angles[2] = 0;
+    return;
+  }
+  _lpAngles[0] = -cl.viewangles[0] / 3;
+  _lpAngles[1] = cl.viewangles[1];
+  _lpAngles[2] = 0;
+  ent.angles[2] = vCalcRoll(_lpAngles, cl.velocity) * 4;
+}
+
 /** @see QW/client/cl_ents.c CL_LinkPlayers */
 function clLinkPlayers(frac: number): void {
   const usePrediction = vUsePrediction();
@@ -1435,6 +1507,8 @@ function clLinkPlayers(frac: number): void {
     if (pplayer == null) {
       if (isView) {
         ent.model = null; // nothing for rMirror to draw
+        // a player QuakeC has given no model (an observer) still leans
+        clViewEntityRoll(ent, isLocal && usePrediction === false);
       }
       ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz -- reset the lerp when it comes back
       continue;
@@ -1452,7 +1526,7 @@ function clLinkPlayers(frac: number): void {
       ent.origin :
       pplayer.origin;
 
-    // entity angles, as the NQ server sends them for players
+    // entity angles, as the NQ server works them out for players
     // (svClientThink: pitch is 1/3 of the view pitch).
     // The local player's command is never sent back, so use the view angles.
     if (isLocal) {
@@ -1464,6 +1538,10 @@ function clLinkPlayers(frac: number): void {
       _lpAngles[1] = pplayer.angles[1];
       _lpAngles[2] = 0;
     }
+    // lean into a strafe (the NQ server's roll isn't in svc_playerinfo). As
+    // QW's CL_LinkPlayers does, also for a dead player: WinQuake's server
+    // leaves the roll at 0 at health <= 0, QW's client doesn't.
+    _lpAngles[2] = vCalcRoll(_lpAngles, pplayer.velocity) * 4;
 
     // spawn light flashes, even ones coming from invisible objects
     // (WinQuake cl_main.c CL_RelinkEntities, which does this for every
@@ -1507,6 +1585,7 @@ function clLinkPlayers(frac: number): void {
     if (pplayer.modelindex <= 0) {
       if (isView) {
         ent.model = null;
+        clViewEntityRoll(ent, isLocal && usePrediction === false);
       }
       ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz
       continue;
@@ -1547,6 +1626,8 @@ function clLinkPlayers(frac: number): void {
     // The view entity's angles are set by V_CalcRefdef, as in WinQuake.
     if (isView === false) {
       vectorCopy(_lpAngles, ent.angles);
+    } else {
+      ent.angles[2] = _lpAngles[2]; // the rest is vCalcRefdef's
     }
 
     // Mark as updated
@@ -1645,10 +1726,12 @@ export function clRelinkEntities(): void {
     clLinkPlayers(frac);
   }
 
-  // For QW path, skip player entity slots (they're handled above).
-  // For NQ path, process all entities including players.
-  const firstRelinkEntity = usePacketEntities ? cl.maxclients + 1 : 1;
-  for (let i = firstRelinkEntity; i < cl.numEntities; i++) {
+  // The NQ path links every entity. On the QW path clLinkPlayers and
+  // clLinkPacketEntities do, so the loop would link a packet entity a
+  // second time on a frame without a new snapshot; clEmptyGoneEntities
+  // empties the slots there instead.
+  const lastRelinkEntity = usePacketEntities ? 1 : cl.numEntities;
+  for (let i = 1; i < lastRelinkEntity; i++) {
     const ent = clEntities[i];
     if (ent.model == null) {
       // empty slot
@@ -1663,13 +1746,8 @@ export function clRelinkEntities(): void {
     if (ent.msgtime !== cl.mtime[0]) {
       ent.model = null;
       // johnfitz -- next time this entity slot is reused, the lerp
-      // will need to be reset. Not on the QW path: there this runs for
-      // every packet entity each time a packet arrives (msgtime is the
-      // last packet's) and clLinkPacketEntities links it again, so it
-      // would reset every lerp; that path resets its own.
-      if (usePacketEntities === false) {
-        ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM;
-      }
+      // will need to be reset
+      ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM;
       continue;
     }
 
@@ -1815,10 +1893,41 @@ export function clRelinkEntities(): void {
 
   // Link non-player entities from QW-style packetEntities
   if (usePacketEntities) {
-    clLinkPacketEntities(frac);
+    if (clLinkPacketEntities(frac)) clEmptyGoneEntities();
   }
   if (clState.csqcDeltaEnd !== null) clState.csqcDeltaEnd();
   clEmitStatics();
+}
+
+const _localOrg = new Float32Array(3);
+const _localAngles = new Float32Array(3);
+
+/**
+ * Where the view is this frame while it uses prediction (view.ts
+ * vCalcRefdef: clSimorg and the smoothing of a correction); null otherwise.
+ */
+function clLocalPredictedOrigin(): Vec3Read | null {
+  if (vUsePrediction() === false) return null;
+  vectorAdd(clSimorg, clSimsmooth, _localOrg);
+  return _localOrg;
+}
+
+/**
+ * clPredictMove runs after clLinkPlayers, which had last frame's prediction
+ * for the local player. In the chase camera, where the model is drawn, put it
+ * where the view is now, leaning with the velocity of this frame.
+ * @see QW/client/cl_ents.c CL_LinkPlayers
+ */
+function clPlaceLocalPlayer(): void {
+  const org = clLocalPredictedOrigin();
+  if (org === null || cvarVariableValue("chase_active") === 0) return;
+  const ent = clEntities[cl.playerentity];
+  if (ent.model == null) return;
+  vectorCopy(org, ent.origin);
+  _localAngles[0] = -cl.viewangles[0] / 3;
+  _localAngles[1] = cl.viewangles[1];
+  _localAngles[2] = 0;
+  ent.angles[2] = vCalcRoll(_localAngles, clSimvel) * 4;
 }
 
 /**
@@ -1870,7 +1979,6 @@ export function clReadFromServer(): number {
   }
 
   clRelinkEntities();
-  clUpdateTEnts();
 
   // Client-side prediction (QuakeWorld style)
   // Predicts local player position for responsive movement with low server tick rates
@@ -1885,6 +1993,13 @@ export function clReadFromServer(): number {
     vectorCopy(cl.velocity, clSimvel);
     clState.clSimonground = cl.onground ? 0 : -1;
   }
+
+  // Not before clPredictMove, as QW's cl_main.c does (it predicts, then
+  // links): the prediction reads the entities clRelinkEntities has just
+  // linked, so it has to follow them. What it works out for this frame is
+  // put on the local player afterwards instead.
+  clPlaceLocalPlayer();
+  clUpdateTEnts(clLocalPredictedOrigin());
 
   return 0;
 }
@@ -2087,9 +2202,9 @@ function clInitTEnts() {
  * cl_tent.c CL_UpdateTEnts
  * @see WinQuake/cl_tent.c CL_UpdateTEnts
  */
-function clUpdateTEnts() {
+function clUpdateTEnts(localOrigin: Vec3Read | null) {
   const te = gameClientState.tempEntities;
-  if (te !== null) te.update();
+  if (te !== null) te.update(localOrigin);
 }
 
 /** Web-only join.ts mShouldReturnOnError */
