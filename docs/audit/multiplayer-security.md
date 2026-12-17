@@ -60,6 +60,11 @@ is on (the check fails closed), room codes are 8 characters, and the lobby holds
 at most 500 rooms and 1000 open sockets (`RTC_LOBBY_LIMITS`; the per-IP limits
 are in `apps/lobby/worker/README.md`, "Abuse limits").
 
+A lost room's code is held for its host (browser-hosted-rooms, "A host that
+loses the lobby"): taking it back needs the 120-bit ticket only the host's
+socket was sent, compared without stopping early. The code alone can't take,
+end or drop a held room.
+
 ### S7 (Medium) Join links trust `?server=` and the host-supplied map name
 
 - A crafted link `?server=wss://evil/mp/lobby&room=X` points the player at an
@@ -89,7 +94,7 @@ fuzzed.
 | Actor                        | Can do today                                     | Gate                               |
 | ---------------------------- | ------------------------------------------------ | ---------------------------------- |
 | Anonymous web client         | Open 16 sockets per IP, list rooms, join by code | Turnstile on join, Origin (can be forged), rate limits |
-| Room creator                 | Create 2 rooms per IP                            | Turnstile                          |
+| Room creator                 | Create 2 rooms per IP; take its own back         | Turnstile, host ticket             |
 | Joiner (guest)               | Chat; coop cheats with `sv_guestcheats 1` (S4)   | No `kick` or `pause`; flood limits |
 | Malicious host               | Listed `stuffcmd`s, grief (S1)                   | `SERVER_OK` allowlist              |
 | Network observer             | See IPs through ICE; DTLS protects payload       | WebRTC DTLS; `relay` option absent |

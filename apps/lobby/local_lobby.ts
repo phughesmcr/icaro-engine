@@ -1,7 +1,9 @@
 // The Cloudflare lobby's own logic (worker/src/lobby_core.js) behind a Deno
-// WebSocket, with memory for its storage: for development and the netplay
-// browser check on 127.0.0.1, and for a local network through lan.ts. No
-// TURN, no Turnstile and no Origin check, so never open it to the internet.
+// WebSocket: for development and the netplay browser check on 127.0.0.1, and
+// for a local network through lan.ts. `deno task lobby` keeps its storage on
+// disk, as the Worker does, so hosts get their rooms back after a restart;
+// other callers keep it in memory. No TURN, no Turnstile and no Origin check,
+// so never open it to the internet.
 //
 //   deno task lobby
 
@@ -11,6 +13,37 @@ const HOST = "127.0.0.1";
 const PORT = 4433; // where a page on localhost looks (wsDefaultServer)
 
 type IceServers = () => readonly unknown[];
+
+/**
+ * A Durable Object's ctx.storage.kv over localStorage, which Deno keeps on disk
+ * for this project
+ */
+export function localStorageKv(prefix = "icaro-lobby:") {
+  const keys = () =>
+    Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!);
+  return {
+    get(key: string): unknown {
+      const text = localStorage.getItem(prefix + key);
+      return text === null ? undefined : JSON.parse(text);
+    },
+    put(key: string, value: unknown): void {
+      localStorage.setItem(prefix + key, JSON.stringify(value));
+    },
+    delete(key: string): boolean {
+      const had = localStorage.getItem(prefix + key) !== null;
+      localStorage.removeItem(prefix + key);
+      return had;
+    },
+    *list(options: { prefix: string }): Iterable<[string, unknown]> {
+      for (const key of keys()) {
+        if (key.startsWith(prefix + options.prefix)) {
+          const name = key.slice(prefix.length);
+          yield [name, this.get(name)];
+        }
+      }
+    },
+  };
+}
 
 /** A Durable Object's side of a WebSocket: the session kept on the socket */
 class LobbySocket {
@@ -40,15 +73,20 @@ class LobbySocket {
 
 /**
  * A lobby: accept answers a WebSocket upgrade from the address ip, and close
- * stops its timer. iceServers replaces the default STUN servers.
+ * stops its timer. iceServers replaces the default STUN servers; kv outlives
+ * the lobby (null: memory).
  */
-export function createLocalLobby(iceServers: IceServers | null = null) {
+export function createLocalLobby(
+  iceServers: IceServers | null = null,
+  kv: ReturnType<typeof localStorageKv> | null = null,
+) {
   let alarm: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const core = new LobbyCore({
     getWebSockets: () => [],
     acceptWebSocket: () => {},
     storage: {
+      kv,
       getAlarm: () => Promise.resolve(alarm),
       setAlarm: (at: number) => {
         alarm = at;
@@ -88,8 +126,9 @@ export function createLocalLobby(iceServers: IceServers | null = null) {
 export function serveLocalLobby(
   port: number = PORT,
   iceServers: IceServers | null = null,
+  kv: ReturnType<typeof localStorageKv> | null = null,
 ): Deno.HttpServer<Deno.NetAddr> {
-  const lobby = createLocalLobby(iceServers);
+  const lobby = createLocalLobby(iceServers, kv);
   const server = Deno.serve({
     hostname: HOST,
     port,
@@ -108,4 +147,4 @@ export function serveLocalLobby(
   return server;
 }
 
-if (import.meta.main) serveLocalLobby();
+if (import.meta.main) serveLocalLobby(PORT, null, localStorageKv());

@@ -168,10 +168,12 @@ filters. Three layers, from the edge in:
    (`maxHostsPerIp`) and 8 joiners still signalling (`maxJoinersPerIp`), 2 of
    them for one room (`maxJoinersPerIpPerRoom`); per IP
    per minute, 5 rooms created (`hostsPerIpPerWindow`), 10 joins
-   (`joinsPerIpPerWindow`) and 20 missed joins (`joinMissesPerIpPerWindow`);
+   (`joinsPerIpPerWindow`), 20 missed joins (`joinMissesPerIpPerWindow`) and
+   10 lost rooms taken back (`restoresPerIpPerWindow`);
    and 400 frames per socket per 10 s (`messagesPerSessionPerWindow`).
    Requests over 4 KB are refused (a `LOBBY_SIGNAL`, over 16 KB). The
-   per-minute and hourly limits, and joiners' renewal tickets, are kept in the
+   per-minute and hourly limits, joiners' renewal tickets and hosts' held codes
+   (one row a room, and six an hour from its heartbeats) are kept in the
    object's storage (`ctx.storage.kv`), so they hold exactly however often it
    hibernates; each counted request is a row written, against the Free plan's
    100,000 a day. If storage refuses a write, the lobby keeps that count in

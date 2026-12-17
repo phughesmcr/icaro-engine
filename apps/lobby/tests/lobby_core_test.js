@@ -228,6 +228,30 @@ Deno.test("Cloudflare lobby: host, join and relay survive hibernation", async ()
   assertEqual(second.lobby.hasRoom(room.id), false, "room gone");
 });
 
+Deno.test("Cloudflare lobby: after a deploy drops every socket, the host takes its room back from storage", async () => {
+  const ctx = fakeCtx();
+  const env = {};
+  const first = new LobbyCore(ctx, env, { now: () => 0 });
+  const hostWs = await connect(first, "10.0.0.1");
+  await first.message(hostWs, frame(LOBBY_HOST, { resume: true }));
+  const room = hostWs.sent[0].body;
+  assertEqual(
+    hostWs.attachment.includes(room.ticket),
+    false,
+    "the ticket is in storage, not the socket",
+  );
+
+  ctx.sockets.length = 0; // no close event reaches the next object
+  const second = new LobbyCore(ctx, env, { now: () => 1000 });
+  const backWs = await connect(second, "10.0.0.1");
+  await second.message(
+    backWs,
+    frame(LOBBY_HOST, { resume: true, room: room.id, ticket: room.ticket }),
+  );
+  assertEqual(backWs.sent[0].body.id, room.id, "the same code");
+  assertEqual(backWs.closed, null, "hosting");
+});
+
 Deno.test("Cloudflare lobby: on waking, a socket that can't be restored is closed", async () => {
   const ctx = fakeCtx();
   const clock = { t: 0 };

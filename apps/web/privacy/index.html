@@ -54,10 +54,13 @@
 		other. It receives:</p>
 	<ul>
 		<li>your network address, which it uses to limit how often one address
-			can create or join rooms, guess codes and ask for the relay;</li>
+			can create, join or take back rooms, guess codes and ask for the
+			relay;</li>
 		<li>if you host: your player name, the map, the number of players and the
-			most allowed, the game's settings (such as skill and frag limit) and
-			which game data you run;</li>
+			most allowed, the game's settings (such as skill and frag limit), which
+			game data you run and which version of the game's network protocol. A
+			host getting a lost room back sends these again, with the room code and
+			its ticket;</li>
 		<li>if you join: the room code;</li>
 		<li>the messages two browsers need to connect, which contain their network
 			addresses. It passes these on and doesn't store them.</li>
@@ -75,6 +78,11 @@
 		<li>So that a relayed player can stay connected or reconnect, a random
 			ticket with the room code and times, without name or address: until the
 			relay access it goes with expires, then deleted in the same way.</li>
+		<li>So that a host who loses the lobby can get the room back under the same
+			code, a random ticket with the room code and times, without name or
+			address: while the room is open and for up to an hour after the lobby
+			loses the host, then deleted in the same way. A host that ends the room
+			while it can reach the lobby has this deleted at once.</li>
 	</ul>
 	<p>The lobby's own code writes no names or addresses to logs. The site's
 		operator can block an address from hosting rooms; a blocked address stays
