@@ -37,7 +37,7 @@ let lastTime = 0;
 let placedStep = -1; // what the label was placed for
 let placedWidth = 0;
 let placedHeight = 0;
-let wasOff = false; // turning touch_hints on again starts over
+let lastValue = 1; // touch_hints: set back to 1, the hints start over
 
 /** Builds the label (touchCreateUI) */
 export function hintsCreate(moveStick: HTMLElement): void {
@@ -153,14 +153,13 @@ export function hintsFrame(): void {
   // A gap (a menu, a hidden page) doesn't count against the hint
   const dt = Math.min(now - lastTime, 100);
   lastTime = now;
-  if (touch_hints.value === 0) {
-    wasOff = true;
+  const value = touch_hints.value;
+  // this module only writes 0 and WEAPONS_OWED, so 1 again is the player's
+  if (value === 1 && lastValue !== 1) step = done = shownMs = 0;
+  lastValue = value;
+  if (value === 0) {
     if (placedStep !== -1) hide();
     return;
-  }
-  if (wasOff) {
-    wasOff = false;
-    step = done = shownMs = 0;
   }
   if (!playing()) {
     if (placedStep !== -1) hide();
