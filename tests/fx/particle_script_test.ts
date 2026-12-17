@@ -7,8 +7,12 @@ import {
 } from "../../src/fx/particle_type.ts";
 import { cmdExecuteString } from "../../src/console/cmd.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
-import { r_bloodstains, r_stains, wipeStains } from "../../src/fx/stain.ts";
-import { MSurface } from "../../src/sim/model/types.ts";
+import {
+  r_bloodstains,
+  r_stains,
+  stainMaps,
+  wipeStains,
+} from "../../src/fx/stain.ts";
 import { addFakePack, makeWav, withSound } from "../support/fake_audio.ts";
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
 import {
@@ -51,6 +55,7 @@ import {
 } from "../../src/sim/model/bspfile.ts";
 import { d8to24table } from "../../src/platform/vid_state.ts";
 import { makeHull } from "../support/hull.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
 
 // Rain and its splash, as Arcane Dimensions' particles/fte_weather.cfg
 const RAIN = `// a comment
@@ -87,8 +92,8 @@ const floorPlane = {
 };
 
 /** A world whose hull 0 is solid below z = 0 */
-function floorWorld() {
-  return {
+function floorWorld(geometry = {}) {
+  return makeBrushModel({
     name: "maps/floor.bsp",
     hulls: [makeHull({
       clipnodes: [{ planenum: 0, children: [CONTENTS_EMPTY, CONTENTS_SOLID] }],
@@ -98,7 +103,8 @@ function floorWorld() {
       clipMins: new Float32Array(3),
       clipMaxs: new Float32Array(3),
     })],
-  };
+    ...geometry,
+  });
 }
 
 /** Rain from one point, `speed` units a second downwards */
@@ -367,11 +373,9 @@ Deno.test("underwater and notunderwater look for the contents they name", () => 
       spark("rain", "notunderwater water") +
       spark("both", "underwater", "notunderwater"),
     (world, run) => {
-      const leaf = { contents: CONTENTS_EMPTY };
-      const plane = floorPlane;
-      world.nodes = [{ contents: 0, plane, children: [leaf, leaf] }];
+      Object.assign(world, floorWorld({ root: { contents: CONTENTS_EMPTY } }));
       const at = (contents) => {
-        leaf.contents = contents;
+        world.leafs.contents[1] = contents;
         particles.count = 0;
         for (const name of ["wet", "dry", "hot", "rain", "both"]) run(name, 1);
         return typeNames();
@@ -383,7 +387,7 @@ Deno.test("underwater and notunderwater look for the contents they name", () => 
 
       // only at the spawn, as QSS checks it
       at(CONTENTS_EMPTY);
-      leaf.contents = CONTENTS_WATER;
+      world.leafs.contents[1] = CONTENTS_WATER;
       pscriptUpdateParticles(world, 0.01, 1.01);
       assertEqual(typeNames(), "both,dry,rain", "they live on in water");
     },
@@ -705,9 +709,7 @@ Deno.test("inwater starts the effect from the type it names, in a liquid", () =>
       spark("wake", "assoc ring") + spark("ring", "inwater foam") +
       spark("tail", "inwater eel") + spark("eel", "assoc tail"),
     (world, run) => {
-      const leaf = { contents: CONTENTS_EMPTY };
-      const plane = floorPlane;
-      world.nodes = [{ contents: 0, plane, children: [leaf, leaf] }];
+      Object.assign(world, floorWorld({ root: { contents: CONTENTS_EMPTY } }));
       const names = (name) => {
         particles.count = 0;
         run(name, 8);
@@ -724,7 +726,7 @@ Deno.test("inwater starts the effect from the type it names, in a liquid", () =>
       assertEqual(names("splash"), "splash", "in air");
       assertEqual(trail("wake"), "ring,wake", "a trail in air");
       try {
-        leaf.contents = CONTENTS_WATER;
+        world.leafs.contents[1] = CONTENTS_WATER;
         assertEqual(names("splash"), "bubbles", "switched once");
         assertEqual(names("mute"), "", "a name nothing defines");
         assertEqual(trail("splash"), "bubbles", "a trail switches too");
@@ -900,21 +902,16 @@ r_part quirk
 
 Deno.test("DarkPlaces blood that hits the world stays as a decal", () => {
   // floorWorld's floor, with a surface to mark
-  const world = floorWorld();
-  const plane = floorPlane;
-  const corners = [[-64, -64], [-64, 64], [64, 64], [64, -64]];
-  Object.assign(world, {
-    nodes: [{
-      contents: 0,
-      plane,
-      firstsurface: 0,
+  const world = floorWorld({
+    root: {
+      plane: floorPlane,
       numsurfaces: 1,
       children: [{ contents: -1 }, { contents: -2 }],
+    },
+    surfaces: [{
+      plane: floorPlane,
+      verts: [[-64, -64, 0], [-64, 64, 0], [64, 64, 0], [64, -64, 0]],
     }],
-    surfaces: [{ flags: 0, plane, firstedge: 0, numedges: 4 }],
-    surfedges: new Int32Array([0, 1, 2, 3]),
-    edges: new Uint32Array([0, 1, 1, 2, 2, 3, 3, 0]),
-    vertexes: new Float32Array(corners.flatMap(([x, y]) => [x, y, 0])),
   });
   const desc = r_particledesc.string;
   const facing = r_decal_noperpendicular.value;
@@ -1422,25 +1419,15 @@ Deno.test("syncfield spawns around the model normals", () => {
 
 /** floorWorld with a lit surface, 64x64 at the origin, to stain */
 function stainableWorld() {
-  const world = floorWorld();
-  const plane = floorPlane;
-  const surf = Object.assign(new MSurface(), {
-    plane,
-    texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
-    extents: [64, 64],
-    texturemins: [0, 0],
-    lmshift: 4,
-  });
   const leaf = { contents: -1 };
-  world.nodes = [{
-    contents: 0,
-    plane,
-    children: [leaf, leaf],
-    firstsurface: 0,
-    numsurfaces: 1,
-  }];
-  world.surfaces = [surf];
-  return { world, surf };
+  return floorWorld({
+    root: { plane: floorPlane, children: [leaf, leaf], numsurfaces: 1 },
+    surfaces: [{
+      plane: floorPlane,
+      texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+      extents: [64, 64],
+    }],
+  });
 }
 
 const STAINS = `r_part spray
@@ -1470,14 +1457,14 @@ r_part pool
 
 function withStains(fn) {
   const saved = r_stains.value;
-  const { world, surf } = stainableWorld();
+  const world = stainableWorld();
   try {
     r_stains.value = 1;
     wipeStains();
     withConfig(world, () => {
       pscriptParseParticleEffectFile("test", STAINS);
       particles.count = 0;
-      fn(world, surf, (name) =>
+      fn(world, (name) =>
         pscriptRunEffect(
           world,
           name,
@@ -1494,30 +1481,32 @@ function withStains(fn) {
 }
 
 Deno.test("spawnstain stains where an effect starts", () => {
-  withStains((_world, surf, run) => {
+  withStains((world, run) => {
     run("pool");
-    assert(surf.stained);
+    assertEqual(world.surfaces.stained[0], 1);
     // 30 less the 20 above the floor, times -1
-    assertEqual(surf.stain[(2 * 5 + 2) * 3 + 1], 245);
-    assertEqual(surf.stain[(2 * 5 + 2) * 3], 255);
+    assertEqual(stainMaps.get(0)[(2 * 5 + 2) * 3 + 1], 245);
+    assertEqual(stainMaps.get(0)[(2 * 5 + 2) * 3], 255);
   });
 });
 
 Deno.test("a stains particle ends in its stain, or bounces off it", () => {
-  withStains((world, surf, run) => {
+  withStains((world, run) => {
     run("spray");
     pscriptUpdateParticles(world, 0.06, 1.06);
-    assert(surf.stained, "stained where it hit");
+    assertEqual(world.surfaces.stained[0], 1, "stained where it hit");
     assertEqual(particles.count, 0, "and is gone");
     // a red particle takes the green and blue out of the light
     const middle = (2 * 5 + 2) * 3;
-    assertEqual(surf.stain[middle], 255);
-    assert(surf.stain[middle + 1] < 255 && surf.stain[middle + 2] < 255);
+    assertEqual(stainMaps.get(0)[middle], 255);
+    assert(
+      stainMaps.get(0)[middle + 1] < 255 && stainMaps.get(0)[middle + 2] < 255,
+    );
 
     wipeStains();
     run("bounce");
     pscriptUpdateParticles(world, 0.06, 1.06);
-    assert(surf.stained);
+    assertEqual(world.surfaces.stained[0], 1);
     assertEqual(particles.count, 1, "a clipped one goes on");
   });
 });
@@ -1526,10 +1515,10 @@ Deno.test("r_bloodstains 0 leaves a stains particle to fly on", () => {
   const saved = r_bloodstains.value;
   try {
     r_bloodstains.value = 0;
-    withStains((world, surf, run) => {
+    withStains((world, run) => {
       run("spray");
       pscriptUpdateParticles(world, 0.06, 1.06);
-      assertEqual(surf.stain, null);
+      assertEqual(stainMaps.size, 0);
       assertEqual(particles.count, 1);
     });
   } finally {
@@ -1538,11 +1527,11 @@ Deno.test("r_bloodstains 0 leaves a stains particle to fly on", () => {
 });
 
 Deno.test("r_stains 0 leaves a stains particle to fly on, as QSS does", () => {
-  withStains((world, surf, run) => {
+  withStains((world, run) => {
     r_stains.value = 0;
     run("spray");
     pscriptUpdateParticles(world, 0.06, 1.06);
-    assertEqual(surf.stain, null);
+    assertEqual(stainMaps.size, 0);
     assertEqual(particles.count, 1);
   });
 });

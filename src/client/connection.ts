@@ -292,7 +292,7 @@ export function clClearState(): void {
 
   // clear other arrays
   for (let i = 0; i < MAX_EFRAGS; i++) {
-    clEfrags[i].leaf = null;
+    clEfrags[i].leaf = -1;
     clEfrags[i].leafnext = null;
     clEfrags[i].entity = null;
     clEfrags[i].entnext = null;
@@ -302,7 +302,7 @@ export function clClearState(): void {
   // and grows again on demand (client.ts clEnsureEntities)
   clEntities.length = 0;
   clEnsureEntities(CL_INITIAL_ENTITIES);
-  // not in C: an old one's topnode would keep the last map in memory
+  // not in C: an old one's model would keep the last map in memory
   clStaticEntities.length = 0;
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {

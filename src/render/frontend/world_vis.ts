@@ -8,7 +8,6 @@
 // calls both for each pass.
 import type { RenderFrame } from "../../platform/ports/view_port.ts";
 import { MAX_VISEDICTS } from "../../sim/limits.ts";
-import { dotProduct } from "../../sim/mathlib.ts";
 import {
   CONTENTS_SOLID,
   PLANE_X,
@@ -17,10 +16,7 @@ import {
 } from "../../sim/model/bspfile.ts";
 import { modLeafPVS } from "../../sim/model/known.ts";
 import {
-  type MLeaf,
-  type MNode,
   type Model,
-  type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
@@ -37,65 +33,11 @@ import { modelorg, rCullBox } from "./view_frustum.ts";
 
 /** The view state the marking reads and advances (the backend's rState). */
 export interface WorldVisState {
-  rViewLeaf: MLeaf | null;
-  rOldViewLeaf: MLeaf | null;
+  /** Leaf numbers, -1 for none. */
+  rViewLeaf: number;
+  rOldViewLeaf: number;
   rVisFrameCount: number;
   rFrameCount: number;
-}
-
-// ---------------------------------------------------------------------------
-// Per map: each open leaf's surfaces, as indexes into the world's surfaces
-
-let _visWorld: Model | null = null;
-let _leafSurfFirst = new Int32Array(0); // per leaf + 1, into _leafSurfIndex
-let _leafSurfIndex = new Int32Array(0);
-
-/**
- * Lists each open leaf's surfaces by index, for the PVS's surface bytes.
- * Called when a map's world is built; the marking calls it for a world it
- * hasn't seen.
- */
-export function worldVisLoad(worldmodel: Model): void {
-  _visWorld = worldmodel;
-  const surfaces = worldmodel.surfaces;
-  const leafs = worldmodel.leafs;
-  const numleafs = worldmodel.numleafs;
-  _leafSurfFirst = new Int32Array(numleafs + 2);
-  if (
-    surfaces === null || surfaces === undefined || leafs === null ||
-    leafs === undefined
-  ) {
-    _leafSurfIndex = new Int32Array(0);
-    return;
-  }
-
-  const index = new Map<MSurface, number>();
-  for (let i = 0; i < surfaces.length; i++) index.set(surfaces[i], i);
-
-  let total = 0;
-  for (let i = 1; i <= numleafs; i++) {
-    if (rLeafHoldsSurfaces(leafs[i])) total += leafs[i].nummarksurfaces;
-  }
-
-  _leafSurfIndex = new Int32Array(total);
-  let n = 0;
-  for (let i = 1; i <= numleafs; i++) {
-    _leafSurfFirst[i] = n;
-    const leaf = leafs[i];
-    if (!rLeafHoldsSurfaces(leaf)) continue;
-    const marks = leaf.firstmarksurface as MSurface[]; // checked above
-    for (let j = 0; j < leaf.nummarksurfaces; j++) {
-      const k = index.get(marks[j]);
-      if (k !== undefined) _leafSurfIndex[n++] = k;
-    }
-  }
-  _leafSurfFirst[numleafs + 1] = n;
-}
-
-/** An open leaf with surfaces (firstmarksurface is 0 for none). */
-function rLeafHoldsSurfaces(leaf: MLeaf | undefined): boolean {
-  return leaf !== undefined && leaf.contents !== CONTENTS_SOLID &&
-    leaf.firstmarksurface !== 0 && leaf.nummarksurfaces > 0;
 }
 
 /**
@@ -110,12 +52,13 @@ function worldSurfaceVisibility(
 ): void {
   surfaceVisible.fill(0, 0, worldmodel.numsurfaces);
   const leafs = worldmodel.leafs!; // a loaded map has leafs
+  const marks = worldmodel.marksurfaces!;
   for (let i = 1; i <= worldmodel.numleafs; i++) {
-    if (leafs[i].visframe !== visframecount) continue;
-    const end = _leafSurfFirst[i + 1];
-    for (let j = _leafSurfFirst[i]; j < end; j++) {
-      surfaceVisible[_leafSurfIndex[j]] = 1;
-    }
+    if (leafs.visframe[i] !== visframecount) continue;
+    if (leafs.contents[i] === CONTENTS_SOLID) continue;
+    const first = leafs.firstmarksurface[i];
+    const end = first + leafs.nummarksurfaces[i];
+    for (let j = first; j < end; j++) surfaceVisible[marks[j]] = 1;
   }
 }
 
@@ -129,31 +72,6 @@ function worldSurfaceVisibility(
 // list #127). QuakeSpasm and Ironwail (r_world.c R_MarkSurfaces) use the fat
 // PVS of the view origin when the view leaf has a liquid surface
 // ("nearwaterportal"); GLQuake's R_MarkLeaves, which this ported, never did.
-let _portalLeaf: MLeaf | null = null;
-let _portalResult = false;
-
-/**
- * Whether the leaf holds a liquid surface (a water portal). Cached for the
- * last leaf asked about.
- * @see QuakeSpasm Quake/r_world.c R_MarkSurfaces nearwaterportal
- */
-function rLeafNearWaterPortal(leaf: MLeaf): boolean {
-  if (leaf === _portalLeaf) return _portalResult;
-  let portal = false;
-  const marks = leaf.firstmarksurface;
-  if (marks !== 0) {
-    for (let i = 0; i < leaf.nummarksurfaces; i++) {
-      if ((marks[i].flags & SURF_DRAWTURB) !== 0) {
-        portal = true;
-        break;
-      }
-    }
-  }
-  _portalLeaf = leaf;
-  _portalResult = portal;
-  return portal;
-}
-
 let _fatpvs = new Uint8Array(4096);
 let _fatbytes = 0;
 // the fat PVS the leaves were last marked from, to skip marking again
@@ -166,28 +84,27 @@ let _markleavesSolid = new Uint8Array(0);
  */
 function rAddToFatPVS(
   org: Float32Array,
-  node: MNode | MLeaf,
+  node: number,
   worldmodel: Model,
 ): void {
-  while (true) {
-    if (node.contents < 0) {
-      if (node.contents !== CONTENTS_SOLID) {
-        const pvs = modLeafPVS(node as MLeaf, worldmodel);
-        for (let i = 0; i < _fatbytes; i++) _fatpvs[i] |= pvs[i];
-      }
-      return;
-    }
-
-    const plane = (node as MNode).plane!;
-    const d = dotProduct(org, plane.normal) - plane.dist;
+  const nodes = worldmodel.nodes!; // a loaded map has both
+  while (node >= 0) {
+    const n = nodes.normal;
+    const d = org[0] * n[node * 3] + org[1] * n[node * 3 + 1] +
+      org[2] * n[node * 3 + 2] - nodes.dist[node];
     if (d > 8) {
-      node = (node as MNode).children[0]!;
+      node = nodes.children[node * 2];
     } else if (d < -8) {
-      node = (node as MNode).children[1]!;
+      node = nodes.children[node * 2 + 1];
     } else {
-      rAddToFatPVS(org, (node as MNode).children[0]!, worldmodel);
-      node = (node as MNode).children[1]!;
+      rAddToFatPVS(org, nodes.children[node * 2], worldmodel);
+      node = nodes.children[node * 2 + 1];
     }
+  }
+
+  if (worldmodel.leafs!.contents[~node] !== CONTENTS_SOLID) {
+    const pvs = modLeafPVS(~node, worldmodel);
+    for (let i = 0; i < _fatbytes; i++) _fatpvs[i] |= pvs[i];
   }
 }
 
@@ -204,7 +121,7 @@ function rFatPVS(org: Float32Array, worldmodel: Model): void {
     _lastfat = new Uint8Array(_fatbytes);
   }
   _fatpvs.fill(0, 0, _fatbytes);
-  rAddToFatPVS(org, worldmodel.nodes![0], worldmodel);
+  rAddToFatPVS(org, 0, worldmodel);
 }
 
 /**
@@ -220,13 +137,15 @@ export function worldMarkLeaves(
   novis: boolean,
   surfaceVisible: Uint8Array,
 ): boolean {
-  if (worldmodel !== _visWorld) worldVisLoad(worldmodel);
+  const nodes = worldmodel.nodes!; // a loaded map has both
+  const leafs = worldmodel.leafs!;
 
   // The view origin's fat PVS depends on the origin, not only the leaf, so a
   // leaf with a liquid surface works it out every frame (a tree walk and an
   // or of a few PVSs) and marks again only when it changed.
-  const portal = novis === false && st.rViewLeaf !== null &&
-    rLeafNearWaterPortal(st.rViewLeaf);
+  // @see QuakeSpasm Quake/r_world.c R_MarkSurfaces nearwaterportal
+  const portal = novis === false && st.rViewLeaf >= 0 &&
+    leafs.liquid[st.rViewLeaf] !== 0;
   if (st.rOldViewLeaf === st.rViewLeaf && novis === false && !portal) {
     return false;
   }
@@ -252,8 +171,8 @@ export function worldMarkLeaves(
   let vis;
   if (portal) {
     vis = _fatpvs;
-  } else if (novis || st.rViewLeaf === null) {
-    // mark everything visible (also when rViewLeaf is null - player outside map)
+  } else if (novis || st.rViewLeaf < 0) {
+    // mark everything visible (also with no view leaf - player outside map)
     const numBytes = (worldmodel.numleafs + 7) >> 3;
     if (_markleavesSolid.length < numBytes) {
       _markleavesSolid = new Uint8Array(numBytes);
@@ -267,16 +186,13 @@ export function worldMarkLeaves(
 
   for (let i = 0; i < worldmodel.numleafs; i++) {
     if (vis[i >> 3] & (1 << (i & 7))) {
-      // a loaded map has leafs
-      let node: MNode | MLeaf | null = worldmodel.leafs![i + 1];
-      if (node === null || node === undefined) continue;
-
-      while (node) {
-        if (node.visframe === visframecount) {
-          break;
-        }
-        node.visframe = visframecount;
-        node = node.parent;
+      const leaf = i + 1;
+      if (leafs.visframe[leaf] === visframecount) continue;
+      leafs.visframe[leaf] = visframecount;
+      let node = leafs.parent[leaf];
+      while (node >= 0 && nodes.visframe[node] !== visframecount) {
+        nodes.visframe[node] = visframecount;
+        node = nodes.parent[node];
       }
     }
   }
@@ -299,11 +215,23 @@ let _walkSky: SurfaceList = { index: new Int32Array(0), count: 0 };
 let _walkMirror: SurfaceList = _walkSky;
 let _walkPolys = 0;
 
-// Pre-allocated scratch for the cull box's maxs
+// Pre-allocated scratch for the cull box
+const _cullBoxMins = new Float32Array(3);
 const _cullBoxMaxs = new Float32Array(3);
 
+/** Whether the box at `minmaxs[o]` is outside the view. */
+function walkCullBox(minmaxs: Float32Array, o: number): boolean {
+  _cullBoxMins[0] = minmaxs[o];
+  _cullBoxMins[1] = minmaxs[o + 1];
+  _cullBoxMins[2] = minmaxs[o + 2];
+  _cullBoxMaxs[0] = minmaxs[o + 3];
+  _cullBoxMaxs[1] = minmaxs[o + 4];
+  _cullBoxMaxs[2] = minmaxs[o + 5];
+  return rCullBox(_cullBoxMins, _cullBoxMaxs);
+}
+
 /**
- * Walks the world from node, front to back from modelorg, with the view's
+ * Walks the world from its root, front to back from modelorg, with the view's
  * frustum (view_frustum.ts). It marks each reached leaf's surfaces with the
  * frame count and adds its static entities to frame's visedicts. Of the
  * world's surfaces that face the view, in walk order, the sky goes to lists'
@@ -312,7 +240,6 @@ const _cullBoxMaxs = new Float32Array(3);
  * to date (the liquids' only with litWater) and are counted: returns how many.
  */
 export function worldWalk(
-  node: MNode | MLeaf | null,
   worldmodel: Model,
   st: WorldVisState,
   frame: RenderFrame | null,
@@ -329,12 +256,48 @@ export function worldWalk(
   _walkMirrorTexture = mirrorTexture;
   _walkLitWater = litWater;
   _walkPolys = 0;
-  walkNode(node);
+  if (worldmodel.nodes !== null) walkNode(0);
   _walkFrame = null;
   return _walkPolys;
 }
 
 /**
+ * Marks a visible leaf's surfaces with the frame count and stores its static
+ * entities.
+ * @see WinQuake/gl_rsurf.c R_RecursiveWorldNode "if a leaf node, draw stuff"
+ */
+function walkLeaf(leaf: number): void {
+  const worldmodel = _walkWorld!; // set by worldWalk
+  const leafs = worldmodel.leafs!;
+  if (leafs.contents[leaf] === CONTENTS_SOLID) return;
+  if (leafs.visframe[leaf] !== _walkVisframe) return;
+  if (walkCullBox(leafs.minmaxs, leaf * 6)) return;
+
+  const framecount = _walkFramecount;
+  const marks = worldmodel.marksurfaces!;
+  const visframe = worldmodel.surfaces!.visframe;
+  const first = leafs.firstmarksurface[leaf];
+  const end = first + leafs.nummarksurfaces[leaf];
+  for (let c = first; c < end; c++) visframe[marks[c]] = framecount;
+
+  // deal with model fragments in this leaf
+  const cl = _walkFrame;
+  if (leafs.efrags === null || cl === null) return;
+  const efrags = leafs.efrags[leaf];
+  if (efrags !== null) {
+    cl.numvisedicts = rStoreEfrags(
+      efrags,
+      cl.visedicts,
+      cl.numvisedicts,
+      MAX_VISEDICTS,
+      framecount,
+    );
+  }
+}
+
+/**
+ * Walks `node`, a child number: `~leaf` when negative.
+ *
  * What GLQuake did with a surface later, from its chains, is what is left of
  * it here: the surfaces are in batches.
  * @see WinQuake/gl_rsurf.c R_RecursiveWorldNode
@@ -342,133 +305,105 @@ export function worldWalk(
  * @see WinQuake/gl_rsurf.c R_RenderBrushPoly
  * @see WinQuake/gl_rsurf.c R_DrawSequentialPoly
  */
-function walkNode(node: MNode | MLeaf | null): void {
-  if (node === null) return;
-
-  if (node.contents === CONTENTS_SOLID) {
+function walkNode(node: number): void {
+  if (node < 0) {
+    walkLeaf(~node);
     return;
   }
 
-  if (node.visframe !== _walkVisframe) {
-    return;
-  }
-
-  _cullBoxMaxs[0] = node.minmaxs[3];
-  _cullBoxMaxs[1] = node.minmaxs[4];
-  _cullBoxMaxs[2] = node.minmaxs[5];
-  if (rCullBox(node.minmaxs, _cullBoxMaxs)) {
-    return;
-  }
-
-  // if a leaf node, draw stuff
-  if (node.contents < 0) {
-    const pleaf = node as MLeaf; // C: pleaf = (mleaf_t *)node
-
-    const framecount = _walkFramecount;
-    if (pleaf.firstmarksurface && pleaf.nummarksurfaces) {
-      for (let c = 0; c < pleaf.nummarksurfaces; c++) {
-        pleaf.firstmarksurface[c].visframe = framecount;
-      }
-    }
-
-    // deal with model fragments in this leaf
-    const cl = _walkFrame;
-    if (pleaf.efrags && cl !== null) {
-      cl.numvisedicts = rStoreEfrags(
-        pleaf.efrags,
-        cl.visedicts,
-        cl.numvisedicts,
-        MAX_VISEDICTS,
-        framecount,
-      );
-    }
-
-    return;
-  }
+  const worldmodel = _walkWorld!; // set by worldWalk
+  const nodes = worldmodel.nodes!;
+  if (nodes.visframe[node] !== _walkVisframe) return;
+  if (walkCullBox(nodes.minmaxs, node * 6)) return;
 
   // node is just a decision point, so go down the appropriate sides
 
   // find which side of the node we are on
-  // not a leaf (C reads node->plane unchecked)
-  const plane = (node as MNode).plane!;
+  const dist = nodes.dist[node];
   let dot;
 
-  switch (plane.type) {
+  switch (nodes.type[node]) {
     case PLANE_X:
-      dot = modelorg[0] - plane.dist;
+      dot = modelorg[0] - dist;
       break;
     case PLANE_Y:
-      dot = modelorg[1] - plane.dist;
+      dot = modelorg[1] - dist;
       break;
     case PLANE_Z:
-      dot = modelorg[2] - plane.dist;
+      dot = modelorg[2] - dist;
       break;
-    default:
-      dot = dotProduct(modelorg, plane.normal) - plane.dist;
+    default: {
+      const n = nodes.normal;
+      dot = modelorg[0] * n[node * 3] + modelorg[1] * n[node * 3 + 1] +
+        modelorg[2] * n[node * 3 + 2] - dist;
       break;
+    }
   }
 
   const side = dot >= 0 ? 0 : 1;
 
   // recurse down the children, front side first
-  walkNode((node as MNode).children[side]);
+  walkNode(nodes.children[node * 2 + side]);
 
   // draw stuff
-  const c = (node as MNode).numsurfaces;
-  const worldmodel = _walkWorld!; // set by worldWalk
-
-  if (c && worldmodel.surfaces) {
-    // Only render surfaces within the world model's surface range.
-    // Submodel surfaces (triggers, doors, etc.) share the global
-    // surfaces array but must not be drawn during world traversal.
-    const worldSurfEnd = worldmodel.firstmodelsurface +
-      worldmodel.nummodelsurfaces;
-    const framecount = _walkFramecount;
-
-    for (let ci = 0; ci < c; ci++) {
-      const surfIdx = (node as MNode).firstsurface + ci;
-      if (surfIdx < worldmodel.firstmodelsurface || surfIdx >= worldSurfEnd) {
-        continue;
-      }
-
-      const surf = worldmodel.surfaces[surfIdx];
-      if (surf === undefined) continue;
-
-      if (surf.visframe !== framecount) {
-        continue;
-      }
-
-      // don't backface underwater surfaces, because they warp
-      if (
-        !(surf.flags & SURF_UNDERWATER) &&
-        ((dot < 0) !== !!(surf.flags & SURF_PLANEBACK))
-      ) {
-        continue; // wrong side
-      }
-
-      // a world face has a texture (loadTexinfo)
-      const surfTexture = surf.texinfo?.texture ?? null;
-      if (surfTexture === null) continue;
-
-      if (surf.flags & SURF_DRAWSKY) {
-        _walkSky.index[_walkSky.count++] = surfIdx;
-        continue;
-      }
-      if (surfTexture === _walkMirrorTexture) {
-        _walkMirror.index[_walkMirror.count++] = surfIdx;
-        continue;
-      }
-
-      _walkPolys++;
-      if (
-        (surf.flags & SURF_DRAWTURB) === 0 ||
-        (_walkLitWater && rIsLitTurb(surf))
-      ) {
-        rUpdateSurfaceLightmap(surf, _walkFrame, framecount);
-      }
-    }
-  }
+  const c = nodes.numsurfaces[node];
+  if (c !== 0) walkSurfaces(worldmodel, nodes.firstsurface[node], c, dot < 0);
 
   // recurse down the back side
-  walkNode((node as MNode).children[side ? 0 : 1]);
+  walkNode(nodes.children[node * 2 + 1 - side]);
+}
+
+/**
+ * Lists or lights the `count` surfaces from `first`, a node's, that the walk
+ * has marked and that face the view; `behind` is whether the view is behind the
+ * node's plane.
+ */
+function walkSurfaces(
+  worldmodel: Model,
+  first: number,
+  count: number,
+  behind: boolean,
+): void {
+  // Only render surfaces within the world model's surface range.
+  // Submodel surfaces (triggers, doors, etc.) share the global
+  // surfaces array but must not be drawn during world traversal.
+  const worldSurfEnd = worldmodel.firstmodelsurface +
+    worldmodel.nummodelsurfaces;
+  const framecount = _walkFramecount;
+  const surfaces = worldmodel.surfaces!;
+  const textures = worldmodel.texinfo!.texture;
+
+  for (let surf = first; surf < first + count; surf++) {
+    if (surf < worldmodel.firstmodelsurface || surf >= worldSurfEnd) continue;
+    if (surfaces.visframe[surf] !== framecount) continue;
+
+    // don't backface underwater surfaces, because they warp
+    const flags = surfaces.flags[surf];
+    if (
+      (flags & SURF_UNDERWATER) === 0 &&
+      behind !== ((flags & SURF_PLANEBACK) !== 0)
+    ) {
+      continue; // wrong side
+    }
+
+    const texture = textures[surfaces.texinfo[surf]];
+    if (texture === null) continue;
+
+    if ((flags & SURF_DRAWSKY) !== 0) {
+      _walkSky.index[_walkSky.count++] = surf;
+      continue;
+    }
+    if (texture === _walkMirrorTexture) {
+      _walkMirror.index[_walkMirror.count++] = surf;
+      continue;
+    }
+
+    _walkPolys++;
+    if (
+      (flags & SURF_DRAWTURB) === 0 ||
+      (_walkLitWater && rIsLitTurb(flags))
+    ) {
+      rUpdateSurfaceLightmap(worldmodel, surf, _walkFrame, framecount);
+    }
+  }
 }

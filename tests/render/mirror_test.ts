@@ -23,6 +23,7 @@ const { mirrorGate, worldFill } = await import(
 );
 const { frustum } = await import("../../src/render/frontend/view_frustum.ts");
 const { clFrame, TR_BindClient } = await import("../support/render_bind.ts");
+const { makeBrushModel } = await import("../support/brush_model.ts");
 TR_BindClient();
 
 function norm(v) {
@@ -253,17 +254,13 @@ Deno.test("R_ObliqueProjection with 0..1 depth puts the near plane on the mirror
  * the second on another plane, and a wall; a solid leaf behind.
  */
 function mirrorWorld() {
-  const minmaxs = [-512, -512, -512, 512, 512, 512];
-  const facing = { normal: [1, 0, 0], dist: 0, type: 0 };
   const plane = { normal: [0, 1, 0], dist: 10 };
   const glass = { name: "window02_1", animTotal: 0 };
   const wall = { name: "wall", animTotal: 0 };
-  const face = (texture, p) => ({
-    flags: 0,
-    plane: p,
+  const face = (texture, plane) => ({
+    plane,
     styles: [255],
     dlightframe: -1,
-    cachedDlight: false,
     lightmaptexturenum: -1,
     texinfo: { texture },
   });
@@ -273,33 +270,16 @@ function mirrorWorld() {
     face(wall, plane),
     face(glass, plane),
   ];
-  const leaf = {
-    contents: -1,
-    minmaxs,
-    firstmarksurface: surfaces,
-    nummarksurfaces: surfaces.length,
-  };
-  const solid = { contents: -2, minmaxs };
-  const node = {
-    contents: 0,
-    minmaxs,
-    plane: facing,
-    children: [leaf, solid],
-    firstsurface: 0,
-    numsurfaces: surfaces.length,
-  };
-  leaf.parent = node;
-  return {
-    nodes: [node],
-    numleafs: 1,
-    leafs: [solid, leaf],
+  return makeBrushModel({
+    root: {
+      plane: { normal: [1, 0, 0], dist: 0, type: 0 },
+      children: [{ contents: -1, surfaces }, { contents: -2 }],
+      numsurfaces: surfaces.length,
+    },
     surfaces,
-    numsurfaces: surfaces.length,
-    firstmodelsurface: 0,
-    nummodelsurfaces: surfaces.length,
     textures: [wall, glass],
     numtextures: 2,
-  };
+  });
 }
 
 /** Runs worldFill on mirrorWorld from x = 64, its mirror's items made. */
@@ -316,8 +296,8 @@ function withWorld(alpha, texsort, fn) {
   frontState.rWorldEntity = { model: null, frame: 0 };
   frontState.mirrortexturenum = 1;
   frontState.cBrushPolys = 0;
-  frontState.rViewLeaf = null; // marks every leaf
-  frontState.rOldViewLeaf = {};
+  frontState.rViewLeaf = -1; // marks every leaf
+  frontState.rOldViewLeaf = 0;
   threeTables.view.mirrorPlane.fill(0);
   threeTables.view.origin.set([64, 0, 0]);
   threeTables.view.drawworld = true;

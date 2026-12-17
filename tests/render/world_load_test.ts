@@ -18,26 +18,23 @@ import {
 import { threeTables } from "../../src/render/scene_tables.ts";
 import { rState } from "../../src/render/render_state.ts";
 import { worldDescBuild } from "../../src/render/frontend/world_desc.ts";
-import type { Model } from "../../src/sim/model/types.ts";
+import type { Texture } from "../../src/sim/model/types.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
 
 Deno.test("loadWorld sizes the world's surfaces and keeps the warm-up's textures until clearWorld", () => {
-  const surfaces = new Array(threeTables.world.surfaceVisible.length + 3)
-    .fill(null);
-  const desc = worldDescBuild(
-    {
-      numsurfaces: surfaces.length,
-      surfaces,
-      numleafs: 0,
-      leafs: [null],
-      numsubmodels: 0,
-      submodels: null,
-      numtextures: 2,
-      textures: [{ name: "*water1", glTexture: 0 }, {
-        name: "sky1",
-        glTexture: -1,
-      }],
-    } as unknown as Model,
+  const surfaces = Array.from(
+    { length: threeTables.world.surfaceVisible.length + 3 },
+    () => ({}),
   );
+  const desc = worldDescBuild(makeBrushModel({
+    surfaces,
+    leafs: [null],
+    numtextures: 2,
+    textures: [
+      { name: "*water1", glTexture: 0 },
+      { name: "sky1", glTexture: -1 },
+    ] as Texture[],
+  }));
   const oldScene = rState.scene;
   const { view } = threeTables;
   const { fullLight, dynamicLightmaps } = view;

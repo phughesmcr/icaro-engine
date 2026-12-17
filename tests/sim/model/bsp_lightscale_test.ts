@@ -62,18 +62,18 @@ function decoupled(faces) {
 }
 
 const lit = (mod, i) =>
-  mod.surfaces[i].samples === null ? null : mod.surfaces[i].sampleOffset;
+  mod.surfaces.sampleOffset[i] === -1 ? null : mod.surfaces.sampleOffset[i];
 
 Deno.test("LMSHIFT and LMOFFSET give a face smaller samples at its own offset", () => {
   const mod = load([
     ["LMSHIFT", new Uint8Array([3, 5])],
     ["LMOFFSET", ints([0, 200])],
   ]);
-  const [square, triangle] = mod.surfaces;
-  assertEqual(square.lmshift, 3, "8 texels a sample");
-  assertEqual(Array.from(square.extents).join(), "64,64", "64 texel square");
+  const { lmshift, extents } = mod.surfaces;
+  assertEqual(lmshift[0], 3, "8 texels a sample");
+  assertEqual(extents.slice(0, 2).join(), "64,64", "64 texel square");
   assertEqual(lit(mod, 0), 0, "LMOFFSET replaces lightofs -1");
-  assertEqual(triangle.lmshift, 5, "32 texels a sample");
+  assertEqual(lmshift[1], 5, "32 texels a sample");
   assertEqual(lit(mod, 1), 200, "second offset");
 });
 
@@ -86,11 +86,11 @@ Deno.test("a face whose samples would end outside the light data is unlit", () =
 Deno.test("worldspawn lightmap_scale sets the sample size, with or without _", () => {
   for (const key of ["lightmap_scale", "_lightmap_scale"]) {
     const mod = load([], { entities: worldspawn(key, "8") });
-    assertEqual(mod.surfaces[0].lmshift, 3, key);
+    assertEqual(mod.surfaces.lmshift[0], 3, key);
   }
   for (const value of ["", "0", "eight", "-8"]) {
     const mod = load([], { entities: worldspawn("lightmap_scale", value) });
-    assertEqual(mod.surfaces[0].lmshift, 4, "default for " + value);
+    assertEqual(mod.surfaces.lmshift[0], 4, "default for " + value);
   }
   assertEqual(worldspawnKey('{ "a" "}" "b" "2" }', "b"), "2", "quoted brace");
 });
@@ -105,12 +105,12 @@ Deno.test("DECOUPLED_LM gives a face its own vectors and size, over LMSHIFT", ()
     ["DECOUPLED_LM", decoupled([face, { ...face, offset: -1 }])],
     ["LMSHIFT", new Uint8Array([3, 3])],
   ], { entities: worldspawn("lightmap_scale", "8") });
-  const s = mod.surfaces[0];
-  assertEqual(s.lmshift, 4, "texels are 16 a sample");
-  assertEqual(Array.from(s.texturemins).join(), "0,0", "no texture minimum");
-  assertEqual(Array.from(s.extents).join(), "32,64", "3 by 5 samples");
-  assertEqual(Array.from(s.lmvecs[0]).join(), "0.5,0,0,16", "s vector");
-  assertEqual(Array.from(s.lmvecs[1]).join(), "0,1,0,32", "t vector");
+  const s = mod.surfaces;
+  assertEqual(s.lmshift[0], 4, "texels are 16 a sample");
+  assertEqual(s.texturemins.slice(0, 2).join(), "0,0", "no texture minimum");
+  assertEqual(s.extents.slice(0, 2).join(), "32,64", "3 by 5 samples");
+  assertEqual(s.lmvecs.slice(0, 4).join(), "0.5,0,0,16", "s vector");
+  assertEqual(s.lmvecs.slice(4, 8).join(), "0,1,0,32", "t vector");
   assertEqual(lit(mod, 0), 8, "its offset");
   assertEqual(lit(mod, 1), null, "no samples");
 });
@@ -120,18 +120,18 @@ Deno.test("LMSTYLE16, else LMSTYLE, replaces a face's styles", () => {
     ["LMSTYLE16", shorts([3, 0xffff, 300, 2])],
     ["LMSTYLE", new Uint8Array([9, 9])],
   ]);
-  assertEqual(Array.from(wide.surfaces[0].styles).join(), "3,255,255,255");
-  assertEqual(Array.from(wide.surfaces[1].styles).join(), "254,2,255,255");
+  assertEqual(wide.surfaces.styles.slice(0, 4).join(), "3,255,255,255");
+  assertEqual(wide.surfaces.styles.slice(4, 8).join(), "254,2,255,255");
 
   const narrow = load([
     ["LMSTYLE", new Uint8Array([1, 2, 3, 4, 5, 6, 7, 255, 255, 255, 255, 255])],
   ]);
   assertEqual(
-    Array.from(narrow.surfaces[0].styles).join(),
+    narrow.surfaces.styles.slice(0, 4).join(),
     "1,2,3,4",
     "four of the six",
   );
-  assertEqual(Array.from(narrow.surfaces[1].styles).join(), "7,255,255,255");
+  assertEqual(narrow.surfaces.styles.slice(4, 8).join(), "7,255,255,255");
 });
 
 Deno.test("mod_ignorelmscale loads the map as vanilla would", () => {
@@ -141,8 +141,8 @@ Deno.test("mod_ignorelmscale loads the map as vanilla would", () => {
     const mod = load([["LMSHIFT", new Uint8Array([3, 3])]], {
       entities: worldspawn("lightmap_scale", "8"),
     });
-    assertEqual(mod.surfaces[0].lmshift, 4);
-    assertEqual(mod.surfaces[1].lmshift, 4);
+    assertEqual(mod.surfaces.lmshift[0], 4);
+    assertEqual(mod.surfaces.lmshift[1], 4);
   } finally {
     mod_ignorelmscale.value = old;
   }

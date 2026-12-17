@@ -11,7 +11,7 @@ import type {
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { Cvar } from "../../console/cvar_registry.ts";
 import { STAT_WEAPON } from "../../sim/limits.ts";
-import { modPointInLeaf } from "../../sim/model/load.ts";
+import { modPointContents } from "../../sim/model/load.ts";
 import type { Model } from "../../sim/model/types.ts";
 import { CONTENTS_SKY, CONTENTS_WATER } from "../../sim/model/bspfile.ts";
 import { cl } from "../session.ts";
@@ -39,7 +39,7 @@ function inLiquid(origin: Float32Array): boolean {
   _feet[0] = origin[0];
   _feet[1] = origin[1];
   _feet[2] = origin[2] - 23;
-  const contents = modPointInLeaf(_feet, cl.worldmodel).contents;
+  const contents = modPointContents(_feet, cl.worldmodel);
   return contents <= CONTENTS_WATER && contents > CONTENTS_SKY;
 }
 

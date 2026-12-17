@@ -5,6 +5,7 @@
 
 import { assertEquals } from "@std/assert";
 import { assertEqual, assertNear } from "../../support/assert.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 import {
   INSTANCE_ALIAS,
   INSTANCE_BRUSH,
@@ -75,7 +76,6 @@ import {
   SPR_VP_PARALLEL_UPRIGHT,
   SURF_DRAWTURB,
 } from "../../../src/sim/model/types.ts";
-import type { MSurface } from "../../../src/sim/model/types.ts";
 import { worldDescBuild } from "../../../src/render/frontend/world_desc.ts";
 import { brushModelsLoad } from "../../../src/render/frontend/brush_models.ts";
 import { r_enhancedmodels } from "../../../src/sim/model/alias.ts";
@@ -501,20 +501,20 @@ Deno.test("the shadow flag follows r_shadows and MOD_NOSHADOW, and the gun casts
 Deno.test("a brush row holds the model's surfaces and the entity's transform", () =>
   withCvars([[r_drawentities, 1]], () => {
     const t = newInstanceTable(4);
-    const box = brushModel(100, 6);
-    box.surfaces = [];
     // the world's 3 rows, then the box file's
-    const world = brushModel(0, 3);
-    world.surfaces = [null, null, null] as unknown as MSurface[];
-    world.numsurfaces = 3;
+    const world = makeBrushModel({ surfaces: [{}, {}, {}], leafs: [null] });
+    const water = { flags: SURF_DRAWTURB };
+    const box = makeBrushModel({
+      type: mod_brush,
+      surfaces: new Array(106).fill(water),
+      firstmodelsurface: 100,
+      nummodelsurfaces: 6,
+    });
     worldDescBuild(world, [box]);
     brushModelsLoad({
       resources: {} as SceneResources, // loads nothing more
       tables: { view: newViewRecord() } as unknown as SceneTables,
     });
-    // put in after, where the descriptor would have read more of them
-    const water = { flags: SURF_DRAWTURB } as MSurface;
-    for (let i = 0; i < 106; i++) box.surfaces.push(water);
     const b = ent(box, [4, 5, 6]);
     b.angles.set([0, 90, 0]);
     const late = brushModel(0, 1);

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import {
   type GLPoly,
-  type MSurface,
+  type Model,
   VERTEXSIZE,
 } from "../../src/sim/model/types.ts";
 import type { Vec3Read } from "../../src/sim/mathlib.ts";
@@ -13,8 +13,8 @@ import {
   rFillLightStyles,
   rFillPolyArrays,
   rFillWarpArrays,
-  rWarpVertexCount,
 } from "../../src/render/frontend/world_desc.ts";
+import { glSubdivideSurface } from "../../src/render/frontend/warp.ts";
 import { rLightStylesAttribute } from "../../src/render/lightmap.ts";
 
 // drawGLPoly
@@ -66,7 +66,8 @@ export function drawGLPoly(
 // brush entity surfaces that share the same material into one draw call.
 
 export function _mergeGLPolys(
-  surfaces: MSurface[],
+  model: Model,
+  surfaces: number[],
   polys: (GLPoly | null)[],
   planeNormals: (Vec3Read | null)[],
 ): THREE.BufferGeometry | null {
@@ -154,7 +155,13 @@ export function _mergeGLPolys(
       lmUvs[uvBase + 5] = verts[i2 * VERTEXSIZE + 6];
     }
 
-    rFillLightStyles(surfaces[p], lmStyles, triOffset * 3, numTriangles * 3);
+    rFillLightStyles(
+      model.surfaces!,
+      surfaces[p],
+      lmStyles,
+      triOffset * 3,
+      numTriangles * 3,
+    );
     triOffset += numTriangles;
   }
 
@@ -170,20 +177,25 @@ export function _mergeGLPolys(
 
 /** A liquid's warp polygons: position, the unwarped s/t and, lit, uv1. */
 export function waterSurfaceGeometry(
-  surf: MSurface,
+  model: Model,
+  surf: number,
   lit: boolean,
 ): THREE.BufferGeometry {
-  const count = rWarpVertexCount(surf);
+  const polys = glSubdivideSurface(model, surf)!;
+  let count = 0;
+  for (let p: GLPoly | null = polys; p !== null; p = p.next) {
+    count += (p.numverts - 2) * 3;
+  }
   const position = new Float32Array(count * 3);
   const uv = new Float32Array(count * 2);
   const lmUv = new Float32Array(count * 2);
-  rFillWarpArrays(surf, position, uv, lit ? lmUv : null);
+  rFillWarpArrays(model, surf, polys, position, uv, lmUv);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
   geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   if (lit) {
     const styles = new Uint8Array(count * 4);
-    rFillLightStyles(surf, styles, 0, count);
+    rFillLightStyles(model.surfaces!, surf, styles, 0, count);
     geometry.setAttribute("uv1", new THREE.BufferAttribute(lmUv, 2));
     geometry.setAttribute("lmStyles", rLightStylesAttribute(styles));
   }
@@ -191,15 +203,12 @@ export function waterSurfaceGeometry(
 }
 
 /** The positions EmitSkyPolys draws, each polygon a fan, as a triangle list. */
-export function skyPolyTriangles(surf: { polys: GLPoly | null }): number[] {
+export function skyPolyTriangles(polys: GLPoly | null): number[] {
   const out: number[] = [];
   const vertex = (p: GLPoly, i: number) => {
-    const v = p.verts instanceof Float32Array ?
-      p.verts.subarray(i * VERTEXSIZE, i * VERTEXSIZE + 3) :
-      p.verts[i];
-    out.push(v[0], v[1], v[2]);
+    out.push(...p.verts.subarray(i * VERTEXSIZE, i * VERTEXSIZE + 3));
   };
-  for (let p = surf.polys; p !== null; p = p.next) {
+  for (let p = polys; p !== null; p = p.next) {
     for (let i = 2; i < p.numverts; i++) {
       vertex(p, 0);
       vertex(p, i - 1);

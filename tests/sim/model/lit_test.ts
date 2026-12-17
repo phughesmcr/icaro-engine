@@ -5,6 +5,7 @@ import { assertEqual } from "../../support/assert.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import * as THREE from "three";
+import { makeBrushModel } from "../../support/brush_model.ts";
 
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
 const { BLOCK_HEIGHT, BLOCK_WIDTH } = await import(
@@ -111,12 +112,15 @@ function loadMap(lit, litFirst = false) {
   return model_mod.modForName(name + ".bsp", true);
 }
 
-function assertMono(mod, message) {
+function assertMono(mod, message, lightofs = [64]) {
   assertEqual(mod.litfile, false, message + ": litfile");
   assertEqual(mod.lightdata.length, LIGHT_LEN, message + ": mono lightdata");
   assertEqual(mod.lightdata[70], 70, message + ": mono sample");
-  assertEqual(mod.surfaces[1].sampleOffset, 64, message + ": lightofs");
-  assertEqual(mod.surfaces[1].rgbsamples, false, message + ": rgbsamples");
+  assertEqual(
+    mod.surfaces.sampleOffset.slice(1, 2).join(),
+    lightofs.join(),
+    message + ": lightofs",
+  );
 }
 
 Deno.test("Mod_LoadLighting uses a good .lit as RGB lightdata", () => {
@@ -126,10 +130,8 @@ Deno.test("Mod_LoadLighting uses a good .lit as RGB lightdata", () => {
   assertEqual(mod.lightdata[70 * 3], 200, "red");
   assertEqual(mod.lightdata[70 * 3 + 1], 100, "green");
   assertEqual(mod.lightdata[70 * 3 + 2], 70, "blue");
-  assertEqual(mod.surfaces[1].samples, mod.lightdata, "samples");
-  assertEqual(mod.surfaces[1].sampleOffset, 64 * 3, "lightofs * 3");
-  assertEqual(mod.surfaces[1].rgbsamples, true, "rgbsamples");
-  assertEqual(mod.surfaces[0].samples, null, "lightofs -1 has no samples");
+  assertEqual(mod.surfaces.sampleOffset[1], 64 * 3, "lightofs * 3");
+  assertEqual(mod.surfaces.sampleOffset[0], -1, "lightofs -1 has no samples");
 });
 
 Deno.test("Mod_LoadLighting falls back to the mono data for a missing or bad .lit", () => {
@@ -148,7 +150,7 @@ Deno.test("Mod_LoadLighting ignores a .lit from a lower search path than its map
 Deno.test("a dedicated server does not read the .lit", () => {
   // game_server.ts: modSetLoadClientAssets(false), no uploader
   TR_AsDedicated(() => {
-    assertMono(loadMap(makeLit(LIGHT_LEN)), "dedicated");
+    assertMono(loadMap(makeLit(LIGHT_LEN)), "dedicated", []);
   });
 });
 
@@ -310,46 +312,30 @@ Deno.test("COM_EnsureFile on a loose map also fetches a loose .lit", async () =>
 // Lightmap build and upload
 
 // A 2x2-luxel surface with light style 0. samples: the luxel values, one a
-// luxel (mono) or three (rgb).
-function makeSurface(samples, rgb) {
-  return {
-    flags: 0,
-    numedges: 0,
-    firstedge: 0,
-    polys: null,
-    extents: new Int16Array([16, 16]),
-    texturemins: new Int16Array([0, 0]),
-    lmshift: 4,
-    styles: new Uint8Array([0, 255, 255, 255]),
-    cachedDlight: false,
-    dlightframe: -1,
-    dlightbits: new Uint32Array(2),
-    samples: samples,
-    sampleOffset: 0,
-    rgbsamples: rgb,
-    plane: { normal: new Float32Array([0, 0, 1]), dist: 0 },
-    texinfo: {
-      vecs: [new Float32Array([1, 0, 0, 0]), new Float32Array([0, 1, 0, 0])],
-    },
-    lightmaptexturenum: 0,
-    lightS: 0,
-    lightT: 0,
-  };
-}
+// luxel (mono) or three (rgb). withLightmaps adds its model and number.
+const makeSurface = (samples, rgb) => ({
+  extents: [16, 16],
+  styles: [0, 255, 255, 255],
+  dlightframe: -1,
+  samples,
+  rgb,
+  texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+});
 
 // Luxel (s, t) of the surface as the world shader lights it, "r,g,b"
-const texel = TL_Texel;
+const texel = (surf, s, t) => TL_Texel(surf.model.surfaces, surf.num, s, t);
 
 // The dlight plane's four bytes at luxel (s, t) of the surface
 function dlightTexel(surf, s, t) {
-  const data = TL_PlaneData(surf.lightmaptexturenum, 3);
-  const p = ((surf.lightT + t) * BLOCK_WIDTH + surf.lightS + s) *
-    4;
+  const { lightmaptexturenum, lightS, lightT } = surf.model.surfaces;
+  const data = TL_PlaneData(lightmaptexturenum[surf.num], 3);
+  const p = ((lightT[surf.num] + t) * BLOCK_WIDTH + lightS[surf.num] + s) * 4;
   return Array.from(data.subarray(p, p + 4)).join(",");
 }
 
-// Runs fn after buildLightmaps on a world of the given surfaces, then
-// restores the client's models and the renderer.
+// Runs fn after buildLightmaps on a world of the given surfaces, the mono ones
+// of a lit world in a model of their own file, then restores the client's
+// models and the renderer.
 function withLightmaps(litfile, surfaces, fn) {
   const oldFrame = frontState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
@@ -362,19 +348,16 @@ function withLightmaps(litfile, surfaces, fn) {
     dLightStyleValue[0] = 256;
     // GLQuake's >> 7; the gl_overbright tests below set it to 1
     gl_overbright.value = 0;
-    const world = {
-      name: "maps/__lit_world.bsp",
-      litfile: litfile,
-      lightdata: new Uint8Array(1),
-      numsurfaces: surfaces.length,
-      surfaces: surfaces,
-      vertexes: [],
-      edges: [],
-      surfedges: [],
+    const load = (name, rgb) => {
+      const list = surfaces.filter((s) => s.rgb === rgb);
+      const model = makeBrushModel({ name, litfile: rgb, surfaces: list });
+      list.forEach((s, num) => Object.assign(s, { model, num }));
+      return model;
     };
+    const world = load("maps/__lit_world.bsp", litfile);
     cl.worldmodel = world;
     cl.modelPrecache[1] = world;
-    cl.modelPrecache[2] = null;
+    cl.modelPrecache[2] = litfile ? load("maps/b_mono.bsp", false) : null;
     TR_BuildLightmaps();
     fn();
   } finally {
@@ -426,13 +409,15 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       }
 
       frontState.rFrameCount = 9;
-      rgb.dlightframe = 9;
-      rgb.dlightbits[0] = 1;
+      const { surfaces } = rgb.model;
+      surfaces.dlightframe[0] = 9;
+      surfaces.dlightbits[0] = 1;
       clDlights[0].radius = 100;
       clDlights[0].origin.set([0, 0, 0]);
 
       gl_lightmap_fe.rBuildDynamicLightmap(
-        rgb,
+        rgb.model,
+        0,
         clFrame,
         frontState.rFrameCount,
       );
@@ -448,7 +433,8 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       // a coloured dlight (the 2021 quad glow) scales each channel
       clDlights[0].color.set([0.25, 0.25, 1]);
       gl_lightmap_fe.rBuildDynamicLightmap(
-        rgb,
+        rgb.model,
+        0,
         clFrame,
         frontState.rFrameCount,
       );
@@ -458,9 +444,9 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       // (dlightTexel made the plane array, which the upload then marks)
       const array = gl_lightmap.rLightmapArray(0, 3);
       const version = array.version;
-      gl_lightmap.rUploadLightmapRect(rgb.lightmaptexturenum, {
+      gl_lightmap.rUploadLightmapRect(surfaces.lightmaptexturenum[0], {
         l: 0,
-        t: rgb.lightT,
+        t: surfaces.lightT[0],
         w: 2,
         h: 2,
       }, null);
@@ -480,29 +466,21 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
 // rLightPoint
 
 // One node at z = 0 holding one 128x128 surface around the origin (9x9 luxels)
-function lightPointWorld(samples, rgb) {
-  const plane = { type: 2, normal: new Float32Array([0, 0, 1]), dist: 0 };
-  const surf = {
-    flags: 0,
-    plane: plane,
-    texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
-    texturemins: [-64, -64],
-    lmshift: 4,
-    extents: [128, 128],
-    samples: samples,
-    sampleOffset: 0,
-    rgbsamples: rgb,
-    styles: [0, 255, 255, 255],
-  };
-  const leaf = { contents: -1 };
-  const node = {
-    contents: 0,
-    plane: plane,
-    children: [leaf, leaf],
-    firstsurface: 0,
-    numsurfaces: 1,
-  };
-  return { lightdata: new Uint8Array(1), nodes: [node], surfaces: [surf] };
+function lightPointWorld(samples, rgb, surface = {}) {
+  const plane = { type: 2, normal: [0, 0, 1] }, leaf = { contents: -1 };
+  return makeBrushModel({
+    litfile: rgb,
+    root: { plane, children: [leaf, leaf], numsurfaces: 1 },
+    surfaces: [{
+      plane,
+      texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+      texturemins: [-64, -64],
+      extents: [128, 128],
+      samples,
+      styles: [0, 255, 255, 255],
+      ...surface,
+    }],
+  });
 }
 
 function lightPoint(world) {
@@ -737,17 +715,19 @@ Deno.test("r_fullbright with gl_overbright lights at half so the shader shows x1
 
 Deno.test("R_LightPoint samples a scaled face and a DECOUPLED_LM face", () => {
   // 8 texels a sample: (0, 0) is sample 8 of a row of 17
-  const shifted = lightPointWorld(new Uint8Array(17 * 17), false);
-  shifted.surfaces[0].lmshift = 3;
-  shifted.surfaces[0].samples[8 * 17 + 8] = 40;
+  const samples = new Uint8Array(17 * 17);
+  samples[8 * 17 + 8] = 40;
+  const shifted = lightPointWorld(samples, false, { lmshift: 3 });
   assertEqual(lightPoint(shifted), "40 40,40,40", "LMSHIFT 3");
 
   // its own vectors: (0, 0) is texel (16, 32), sample (1, 2) of a row of 3
-  const own = lightPointWorld(new Uint8Array(3 * 3), false);
-  own.surfaces[0].lmvecs = [[1, 0, 0, 16], [0, 1, 0, 32]];
-  own.surfaces[0].texturemins = [0, 0];
-  own.surfaces[0].extents = [32, 32];
-  own.surfaces[0].samples[2 * 3 + 1] = 90;
+  const ownSamples = new Uint8Array(3 * 3);
+  ownSamples[2 * 3 + 1] = 90;
+  const own = lightPointWorld(ownSamples, false, {
+    lmvecs: [[1, 0, 0, 16], [0, 1, 0, 32]],
+    texturemins: [0, 0],
+    extents: [32, 32],
+  });
   assertEqual(lightPoint(own), "90 90,90,90", "DECOUPLED_LM");
 });
 
@@ -802,34 +782,33 @@ Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
   const mod = loadMapWater(liquidMap());
   assertEqual(mod.haslitwater, true, "haslitwater");
 
-  const water = mod.surfaces[0];
+  const { flags, extents, texturemins } = mod.surfaces;
+  const [water, slime] = flags;
   assertEqual(
-    water.flags & types_mod.SURF_DRAWTURB,
+    water & types_mod.SURF_DRAWTURB,
     types_mod.SURF_DRAWTURB,
     "turb",
   );
-  assertEqual(water.flags & types_mod.SURF_DRAWTILED, 0, "not tiled");
+  assertEqual(water & types_mod.SURF_DRAWTILED, 0, "not tiled");
   assertEqual(
-    water.flags & types_mod.SURF_DRAWWATER,
+    water & types_mod.SURF_DRAWWATER,
     types_mod.SURF_DRAWWATER,
     "water flag",
   );
-  assertEqual(water.extents[0], 80, "real s extent");
-  assertEqual(water.extents[1], 80, "real t extent");
-  assertEqual(water.texturemins[0], 16, "real s texturemin (offset 24)");
+  assertEqual(extents[0], 80, "real s extent");
+  assertEqual(extents[1], 80, "real t extent");
+  assertEqual(texturemins[0], 16, "real s texturemin (offset 24)");
   assertEqual(gl_lightmap_fe.rIsLitTurb(water), true, "R_IsLitTurb");
-  if (water.polys === null) throw new Error("lit water is still subdivided");
 
-  const slime = mod.surfaces[1];
   assertEqual(
-    slime.flags & types_mod.SURF_DRAWTILED,
+    slime & types_mod.SURF_DRAWTILED,
     types_mod.SURF_DRAWTILED,
     "TEX_SPECIAL is tiled",
   );
-  assertEqual(slime.extents[0], 16384, "tiled s extent");
-  assertEqual(slime.texturemins[1], -8192, "tiled t texturemin");
+  assertEqual(extents[2], 16384, "tiled s extent");
+  assertEqual(texturemins[3], -8192, "tiled t texturemin");
   assertEqual(
-    slime.flags & types_mod.SURF_DRAWSLIME,
+    slime & types_mod.SURF_DRAWSLIME,
     types_mod.SURF_DRAWSLIME,
     "slime flag",
   );
@@ -845,7 +824,11 @@ Deno.test("only a non-TEX_SPECIAL liquid with samples marks the map", () => {
   const unlit = loadMapWater(liquidMap({ waterLightofs: -1 }));
   assertEqual(unlit.haslitwater, false, "no samples");
   // QuakeSpasm/Ironwail: still not tiled; its lightmap is black
-  assertEqual(gl_lightmap_fe.rIsLitTurb(unlit.surfaces[0]), true, "not tiled");
+  assertEqual(
+    gl_lightmap_fe.rIsLitTurb(unlit.surfaces.flags[0]),
+    true,
+    "not tiled",
+  );
 
   const nolight = loadMapWater(liquidMap({ lighting: false }));
   assertEqual(nolight.haslitwater, false, "no lighting lump");
@@ -857,8 +840,8 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
   const oldLitWater = r_litwater.value;
   const oldFrame = frontState.rFrameCount;
   const mod = loadMapWater(liquidMap());
-  const water = mod.surfaces[0];
-  const slime = mod.surfaces[1];
+  const { flags, lightmaptexturenum, texturemins, lightS, lightT } =
+    mod.surfaces; // 0 is water, 1 slime
 
   try {
     cl.worldmodel = mod;
@@ -866,8 +849,8 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     cl.modelPrecache[1] = mod;
     TR_BuildLightmaps();
 
-    assertEqual(water.lightmaptexturenum >= 0, true, "lit water lightmap");
-    assertEqual(gl_lightmap_fe.rIsLitTurb(slime), false, "slime");
+    assertEqual(lightmaptexturenum[0] >= 0, true, "lit water lightmap");
+    assertEqual(gl_lightmap_fe.rIsLitTurb(flags[1]), false, "slime");
 
     // the world's liquids are drawn by one batch per (texture, lit lightmap)
     const batches = gl_water.rWaterBatchMeshes();
@@ -901,13 +884,13 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     if (uv1 === undefined) throw new Error("lit water geometry has no uv1");
     // buildSurfaceDisplayList's formula, with s = x + 24 and t = y - 40:
     // (s - texturemins + lightS*16 + 8) / (BLOCK_WIDTH*16)
-    assertEqual(water.texturemins[0], 16, "texturemins with the offset");
+    assertEqual(texturemins[0], 16, "texturemins with the offset");
     const pos = waterBatch.geometry.attributes.position;
     for (let i = 0; i < uv1.array.length / 2; i++) {
-      const s = (pos.array[i * 3] + 24 - water.texturemins[0] +
-        water.lightS * 16 + 8) / (BLOCK_WIDTH * 16);
-      const t = (pos.array[i * 3 + 1] - 40 - water.texturemins[1] +
-        water.lightT * 16 + 8) / (BLOCK_HEIGHT * 16);
+      const s = (pos.array[i * 3] + 24 - texturemins[0] +
+        lightS[0] * 16 + 8) / (BLOCK_WIDTH * 16);
+      const t = (pos.array[i * 3 + 1] - 40 - texturemins[1] +
+        lightT[0] * 16 + 8) / (BLOCK_HEIGHT * 16);
       if (
         Math.abs(uv1.array[i * 2] - s) > 1e-6 ||
         Math.abs(uv1.array[i * 2 + 1] - t) > 1e-6

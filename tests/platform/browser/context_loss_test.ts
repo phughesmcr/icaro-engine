@@ -14,6 +14,7 @@ const { scrInit, scrUpdateScreen } = await import(
 );
 const { vidState } = await import("../../../src/platform/vid_state.ts");
 import { TC_Set } from "../../support/client_bind.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 const console_ = await import("../../../src/console/console.ts");
 const cmd = await import("../../../src/console/cmd.ts");
 const { TR_BindClient, TR_BlendLightmaps, TR_BuildLightmaps } = await import(
@@ -84,32 +85,6 @@ function makeCanvas() {
   };
 }
 
-function makeSurface() {
-  return {
-    flags: 0,
-    numedges: 0,
-    firstedge: 0,
-    polys: null,
-    lmshift: 4,
-    extents: new Int16Array([16, 16]),
-    texturemins: new Int16Array([0, 0]),
-    styles: new Uint8Array([0, 255, 255, 255]),
-    cachedDlight: false,
-    dlightframe: -1,
-    dlightbits: new Uint32Array(2),
-    samples: new Uint8Array([30, 0, 0, 0]),
-    sampleOffset: 0,
-    rgbsamples: false,
-    plane: { normal: new Float32Array([0, 0, 1]), dist: 0 },
-    texinfo: {
-      vecs: [new Float32Array([1, 0, 0, 0]), new Float32Array([0, 1, 0, 0])],
-    },
-    lightmaptexturenum: 0,
-    lightS: 0,
-    lightT: 0,
-  };
-}
-
 Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
   const warn = console.warn;
   const oldFrame = frontState.rFrameCount;
@@ -119,16 +94,15 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
   console.warn = () => {};
 
   try {
-    const world = {
+    const world = makeBrushModel({
       name: "maps/__ctxloss_world.bsp",
-      litfile: false,
-      lightdata: new Uint8Array(1),
-      numsurfaces: 1,
-      surfaces: [makeSurface()],
-      vertexes: [],
-      edges: [],
-      surfedges: [],
-    };
+      surfaces: [{
+        extents: [16, 16],
+        styles: [0, 255, 255, 255],
+        samples: [30, 0, 0, 0],
+        texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+      }],
+    });
     cl.worldmodel = world;
     cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;

@@ -13,11 +13,10 @@ import { conDPrintf } from "../console/print.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import { angleVectors } from "../sim/mathlib.ts";
 import { CONTENTS_SOLID } from "../sim/model/bspfile.ts";
-import { modPointInLeaf } from "../sim/model/load.ts";
+import { modPointContents } from "../sim/model/load.ts";
 import {
   mod_brush,
   type Model,
-  type MSurface,
   SURF_PLANEBACK,
   surfaceVertex,
 } from "../sim/model/types.ts";
@@ -45,7 +44,8 @@ interface Emitters {
   readonly corners: Float32Array;
   /** twice the triangle's, as QSS counts it */
   readonly area: Float32Array;
-  readonly surfaces: readonly MSurface[];
+  /** numbers in the model's surfaces */
+  readonly surfaces: Int32Array;
   readonly types: readonly ParticleType[];
   /** when each next emits, by the model's clock */
   readonly next: Float64Array;
@@ -97,23 +97,24 @@ function modelEmitters(model: Model): Emitters | null {
 
   const corners: number[] = [];
   const area: number[] = [];
-  const surfaces: MSurface[] = [];
+  const surfaces: number[] = [];
   const types: ParticleType[] = [];
   const end = model.firstmodelsurface + model.nummodelsurfaces;
   for (let i = model.firstmodelsurface; i < end; i++) {
-    const surface = model.surfaces![i];
-    const name = surface.texinfo?.texture?.name.toLowerCase();
+    const texinfo = model.surfaces!.texinfo[i];
+    const name = model.texinfo!.texture[texinfo]?.name.toLowerCase();
     const type = name === undefined ? undefined : byTexture.get(name);
     if (type === undefined) continue;
-    if (surface.numedges >= MAX_SURFACE_VERTS) {
+    const numedges = model.surfaces!.numedges[i];
+    if (numedges >= MAX_SURFACE_VERTS) {
       conDPrintf("Too many verts on sky surface\n");
       continue;
     }
     const verts = model.vertexes!;
-    for (let v = 2; v < surface.numedges; v++) {
-      const o = surfaceVertex(model, surface, 0);
-      const a = surfaceVertex(model, surface, v - 1);
-      const b = surfaceVertex(model, surface, v);
+    for (let v = 2; v < numedges; v++) {
+      const o = surfaceVertex(model, i, 0);
+      const a = surfaceVertex(model, i, v - 1);
+      const b = surfaceVertex(model, i, v);
       const ox = verts[o], oy = verts[o + 1], oz = verts[o + 2];
       const ax = verts[a] - ox, ay = verts[a + 1] - oy, az = verts[a + 2] - oz;
       const bx = verts[b] - ox, by = verts[b + 1] - oy, bz = verts[b + 2] - oz;
@@ -125,7 +126,7 @@ function modelEmitters(model: Model): Emitters | null {
       if (!(size > 0)) continue;
       corners.push(ox, oy, oz, ax, ay, az, bx, by, bz);
       area.push(size);
-      surfaces.push(surface);
+      surfaces.push(i);
       types.push(type);
     }
   }
@@ -133,7 +134,7 @@ function modelEmitters(model: Model): Emitters | null {
   return {
     corners: new Float32Array(corners),
     area: new Float32Array(area),
-    surfaces,
+    surfaces: new Int32Array(surfaces),
     types,
     next: new Float64Array(area.length),
     time: 0,
@@ -196,12 +197,16 @@ function drop(
   if (skyorg !== null) far = Math.min(far, distance(_org, skyorg));
   if (far > (1024 + 512) * Math.random()) return;
 
+  const model = ent.model!; // the one `from` was made for
   const surface = from.surfaces[k];
-  const side = (surface.flags & SURF_PLANEBACK) !== 0 ? -1 : 1;
-  for (let j = 0; j < 3; j++) _local[j] = side * surface.plane!.normal[j];
+  const side = (model.surfaces!.flags[surface] & SURF_PLANEBACK) !== 0 ? -1 : 1;
+  const plane = model.surfaces!.plane[surface];
+  for (let j = 0; j < 3; j++) {
+    _local[j] = side * model.planes!.normal[plane * 3 + j];
+  }
   turn(_local, _dir);
   for (let j = 0; j < 3; j++) _org[j] += 0.5 * _dir[j];
-  if (modPointInLeaf(_org, world).contents === CONTENTS_SOLID) return;
+  if (modPointContents(_org, world) === CONTENTS_SOLID) return;
   pscriptRunType(_org, _dir, 1, from.types[k], time);
 }
 
@@ -241,7 +246,7 @@ export function runSurfaceEmitters(
     from.time += frametime;
     for (let k = 0; k < from.next.length; k++) {
       // no surface but the world's is ever marked as seen
-      const { visframe } = from.surfaces[k];
+      const visframe = world.surfaces!.visframe[from.surfaces[k]];
       if (i === 0 && visframe !== framecount && visframe !== skyframecount) {
         from.next[k] = from.time;
         continue;

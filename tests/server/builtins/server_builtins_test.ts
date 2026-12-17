@@ -8,6 +8,7 @@ import {
   assertNear,
   assertThrows,
 } from "../../support/assert.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 import { CONTENTS_EMPTY } from "../../../src/sim/model/bspfile.ts";
 import { mod_alias, mod_brush } from "../../../src/sim/model/types.ts";
 import {
@@ -55,8 +56,6 @@ import {
 import {
   svClearWorld,
   svFindTouchedLeafs,
-  svFindTouchedLeafsFlat,
-  svLeafTree,
   svLinkEdict,
 } from "../../../src/sim/world.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
@@ -225,9 +224,7 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
   }
 });
 
-// A random BSP of the shape modPointInLeaf walks: node objects with a plane
-// and two children, leaf objects with negative contents and a _leafIndex.
-// About a third of the planes are axial ( type 0-2 ), the rest general with
+// A random BSP, as the tables and as the objects they are made from. About a third of the planes are axial ( type 0-2 ), the rest general with
 // every signbits value; leaf 0 is solid, as in a real map, and so are a few more.
 // A seeded generator in [0, 1), so a failure names the seed that reproduces it
 function seeded_random(seed) {
@@ -237,7 +234,7 @@ function seeded_random(seed) {
 
 function make_model(seed, depth) {
   const rnd = seeded_random(seed);
-  let leafs = 0;
+  const leafs = [];
 
   function make_plane() {
     const dist = (rnd() - 0.5) * 1000;
@@ -245,47 +242,37 @@ function make_model(seed, depth) {
       const type = Math.floor(rnd() * 3);
       const normal = new Float32Array(3);
       normal[type] = 1;
-      return { normal, dist, type, signbits: 0 };
+      return { normal, dist, type };
     }
 
     const normal = new Float32Array([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]);
-    let signbits = 0;
-    for (let i = 0; i < 3; i++) {
-      if (normal[i] < 0) signbits |= 1 << i;
-    }
-    return { normal, dist, type: 3, signbits };
+    return { normal, dist, type: 3 };
   }
 
   function build(d) {
     if (d === 0 || (d < depth - 1 && rnd() < 0.15)) {
-      const index = leafs++;
-      return {
-        contents: index === 0 || rnd() < 0.1 ? -2 : -1,
-        _leafIndex: index,
-      };
+      const leaf = { contents: leafs.length === 0 || rnd() < 0.1 ? -2 : -1 };
+      leafs.push(leaf);
+      return leaf;
     }
 
-    return {
-      contents: 0,
-      plane: make_plane(),
-      children: [build(d - 1), build(d - 1)],
-    };
+    return { plane: make_plane(), children: [build(d - 1), build(d - 1)] };
   }
 
   const root = build(depth);
-  return { nodes: [root], numleafs: leafs };
+  return { root, leafs, model: makeBrushModel({ root, leafs }) };
 }
 
 Deno.test("PF_LeafIndexForPoint picks the leaf Mod_PointInLeaf picks", () => {
   for (let seed = 1; seed <= 6; seed++) {
-    const model = make_model(seed, 10);
+    const { model } = make_model(seed, 10);
     const random = seeded_random(seed + 1000);
     const p = new Float32Array(3);
     for (let i = 0; i < 4000; i++) {
       p[0] = (random() - 0.5) * 2000;
       p[1] = (random() - 0.5) * 2000;
       p[2] = (random() - 0.5) * 2000;
-      const want = modPointInLeaf(p, model)._leafIndex;
+      const want = modPointInLeaf(p, model);
       const got = pfLeafIndexForPoint(p, model, i & 7);
       if (got !== want) {
         throw new Error(`seed ${seed}: leaf ${got}, want ${want}`);
@@ -295,8 +282,8 @@ Deno.test("PF_LeafIndexForPoint picks the leaf Mod_PointInLeaf picks", () => {
 });
 
 Deno.test("PF_LeafIndexForPoint remembers a point per entity, not across entities or models", () => {
-  const a = make_model(11, 8);
-  const b = make_model(12, 8);
+  const { model: a } = make_model(11, 8);
+  const { model: b } = make_model(12, 8);
   const p = new Float32Array([10, 20, 30]);
   const q = new Float32Array([-400, 300, -50]);
 
@@ -304,7 +291,7 @@ Deno.test("PF_LeafIndexForPoint remembers a point per entity, not across entitie
     for (const model of [a, b]) {
       for (const ent of [1, 2, 300]) {
         for (const point of [p, q, p]) {
-          const want = modPointInLeaf(point, model)._leafIndex;
+          const want = modPointInLeaf(point, model);
           const got = pfLeafIndexForPoint(point, model, ent);
           if (got !== want) {
             throw new Error(
@@ -317,42 +304,48 @@ Deno.test("PF_LeafIndexForPoint remembers a point per entity, not across entitie
   }
 });
 
-// svLinkEdict's flat walk collects the same leaves, in the same order, as the
-// object-tree svFindTouchedLeafs, including the cap of 16 leaves per entity.
-Deno.test("SV_FindTouchedLeafs_flat matches the object-tree walk", () => {
-  const make_ent = () => ({
-    numLeafs: 0,
-    leafnums: new Int32Array(16),
-    v: { absmin: new Float32Array(3), absmax: new Float32Array(3) },
-  });
+// The leaves id's walk collects, in its order, with its cap of 16 an entity,
+// over the fixture's objects.
+Deno.test("SV_FindTouchedLeafs collects the leaves the C's walk does", () => {
+  const reference = (node, leafs, mins, maxs, out) => {
+    if ("contents" in node) {
+      if (node.contents !== -2 && out.length < 16) {
+        out.push(leafs.indexOf(node) - 1);
+      }
+      return;
+    }
+    const { normal, dist } = node.plane;
+    let near = 0, far = 0;
+    for (let i = 0; i < 3; i++) {
+      far += normal[i] * (normal[i] < 0 ? mins[i] : maxs[i]);
+      near += normal[i] * (normal[i] < 0 ? maxs[i] : mins[i]);
+    }
+    const front = far >= Math.fround(dist), back = near < Math.fround(dist);
+    if (front) reference(node.children[0], leafs, mins, maxs, out);
+    if (back) reference(node.children[1], leafs, mins, maxs, out);
+  };
 
   for (let seed = 21; seed <= 26; seed++) {
-    const model = make_model(seed, 9);
+    const { root, leafs, model } = make_model(seed, 9);
     const random = seeded_random(seed + 1000);
-    const tree = svLeafTree(model);
+    const ent = { leafnums: new Int32Array(16) };
+    const mins = new Float32Array(3), maxs = new Float32Array(3);
     let capped = 0;
     for (let i = 0; i < 3000; i++) {
-      const a = make_ent();
-      const b = make_ent();
       const size = i % 3 === 0 ? 3000 : 1 + random() * 300; // some boxes touch many leaves
       for (let k = 0; k < 3; k++) {
-        const lo = (random() - 0.5) * 2000;
-        a.v.absmin[k] = b.v.absmin[k] = lo;
-        a.v.absmax[k] = b.v.absmax[k] = lo + size;
+        mins[k] = (random() - 0.5) * 2000;
+        maxs[k] = mins[k] + size;
       }
 
-      svFindTouchedLeafs(a, model.nodes[0]);
-      svFindTouchedLeafsFlat(b, tree, 0, b.v.absmin, b.v.absmax);
-      if (a.numLeafs === 16) capped++;
-      if (
-        a.numLeafs !== b.numLeafs ||
-        a.leafnums.some((v, j) => v !== b.leafnums[j])
-      ) {
-        throw new Error(
-          `seed ${seed} box ${i}: ${Array.from(b.leafnums)} vs ${
-            Array.from(a.leafnums)
-          }`,
-        );
+      const want = [];
+      reference(root, leafs, mins, maxs, want);
+      ent.numLeafs = 0;
+      svFindTouchedLeafs(ent, model.nodes, model.leafs, 0, mins, maxs);
+      if (ent.numLeafs === 16) capped++;
+      const got = Array.from(ent.leafnums.subarray(0, ent.numLeafs));
+      if (got.join() !== want.join()) {
+        throw new Error(`seed ${seed} box ${i}: ${got} vs ${want}`);
       }
     }
 
@@ -1319,14 +1312,13 @@ Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdict
   const oldXFunction = qcvm.prXfunction;
 
   // one leaf, which sees everything: checkclient gets as far as self's view
-  const leaf = { contents: CONTENTS_EMPTY };
 
   try {
     sv.edicts = prAllocEdicts(2, 105);
     sv.numEdicts = 2;
     sv.maxEdicts = 2;
     sv.edicts[1].v.health = 100;
-    sv.worldmodel = { nodes: [leaf], leafs: [leaf], numleafs: 1 };
+    sv.worldmodel = makeBrushModel({ root: { contents: CONTENTS_EMPTY } });
     sv.time = 1;
     sv.lastcheck = 1;
     sv.lastchecktime = 0;

@@ -10,7 +10,6 @@ import { entScaleDecode, MAX_DLIGHTS } from "../../sim/limits.ts";
 import { angleVectors, dotProduct, vectorMA } from "../../sim/mathlib.ts";
 import {
   type Model,
-  type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
@@ -75,8 +74,7 @@ function inView(e: Entity, model: Model): boolean {
  */
 function markLights(model: Model, frame: RenderFrame, world: Model | null) {
   if (model.firstmodelsurface === 0 || gl_flashblend.value !== 0) return;
-  // a brush model has nodes and surfaces (modLoadBrushModel)
-  const root = model.nodes![model.hulls[0].firstclipnode];
+  const root = model.hulls[0].firstclipnode;
   // r_dlightpvs (dynamic_light.ts): the world leaf the model's box lies in (-1
   // when it spans several), found at the first light (-2 until then)
   let leafBit = -2;
@@ -86,7 +84,7 @@ function markLights(model: Model, frame: RenderFrame, world: Model | null) {
     if (light.die < time || light.radius === 0) continue;
     if (leafBit === -2) leafBit = rDlightBoxLeafBit(_mins, _maxs, world);
     if (rDlightSeesLeaf(k, light, world, leafBit) === false) continue;
-    rMarkLights(light, k, root, model.surfaces!);
+    rMarkLights(light, k, model, root);
   }
 }
 
@@ -102,14 +100,16 @@ function turnEye(e: Entity, eye: Float32Array): void {
 }
 
 /**
- * Whether a face of an entity of scale `scale` is turned to the viewer, whom
+ * Whether surface `surf` of an entity of scale `scale` is turned to the viewer, whom
  * turnEye has put in the entity's axes: in world units, so the plane's
  * distance is scaled instead.
  */
-function facesEye(surf: MSurface, scale: number): boolean {
-  const plane = surf.plane!; // loadFaces sets every surface's plane
-  const dot = dotProduct(_eye, plane.normal) - plane.dist * scale;
-  return (surf.flags & SURF_PLANEBACK) !== 0 ?
+function facesEye(model: Model, surf: number, scale: number): boolean {
+  const surfaces = model.surfaces!; // it has the surface, so planes too
+  const plane = surfaces.plane[surf], n = model.planes!.normal;
+  const dot = _eye[0] * n[plane * 3] + _eye[1] * n[plane * 3 + 1] +
+    _eye[2] * n[plane * 3 + 2] - model.planes!.dist[plane] * scale;
+  return (surfaces.flags[surf] & SURF_PLANEBACK) !== 0 ?
     dot < -BACKFACE_EPSILON :
     dot > BACKFACE_EPSILON;
 }
@@ -143,21 +143,21 @@ export function brushEntityFill(
   let eyeTurned = false;
   const first = model.firstmodelsurface;
   const end = first + model.nummodelsurfaces;
-  for (let i = first; i < end; i++) {
-    const surf = surfaces[i];
+  for (let surf = first; surf < end; surf++) {
+    const flags = surfaces.flags[surf];
     state.cBrushPolys++;
-    if ((surf.flags & SURF_DRAWSKY) !== 0) {
+    if ((flags & SURF_DRAWSKY) !== 0) {
       if (sky === false) {
         if (eyeTurned === false) turnEye(e, eye);
         eyeTurned = true;
-        sky = facesEye(surf, entScaleDecode(e.scale));
+        sky = facesEye(model, surf, entScaleDecode(e.scale));
       }
     } else if (
-      (surf.flags & SURF_DRAWTURB) === 0 ||
+      (flags & SURF_DRAWTURB) === 0 ||
       // a lit liquid samples its page while r_litwater is on
-      (litWater && rIsLitTurb(surf) && surf.polys !== null)
+      (litWater && rIsLitTurb(flags))
     ) {
-      rUpdateSurfaceLightmap(surf, frame, state.rFrameCount);
+      rUpdateSurfaceLightmap(model, surf, frame, state.rFrameCount);
     }
   }
   return sky ? BRUSH_SHOWS_SKY : BRUSH_SHOWN;

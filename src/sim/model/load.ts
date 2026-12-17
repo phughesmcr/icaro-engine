@@ -13,7 +13,7 @@
 import type { ModelLoaders } from "./cache.ts";
 import { gl_texture_anisotropy } from "../../platform/vid_state.ts";
 import { r_lavaalpha, r_slimealpha, r_telealpha } from "./types.ts";
-import type { MLeaf, Model, ModelCacheData, Texture } from "./types.ts";
+import type { Model, ModelCacheData, Texture } from "./types.ts";
 import { comLoadFile } from "../../fs/game_files.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { modLoadBrushModel } from "./brush.ts";
@@ -79,14 +79,19 @@ export function modExtradata(
 }
 
 /**
- * Walks `model`'s BSP tree to return the leaf containing point `p`.
+ * Walks `model`'s BSP tree to return the number of the leaf containing `p`.
  * @see WinQuake/gl_model.c Mod_PointInLeaf
  */
 export function modPointInLeaf(
   p: ArrayLike<number>,
   model: Model | null,
-): MLeaf {
+): number {
   return defaultModelCache.pointInLeaf(p, model);
+}
+
+/** The contents of the leaf `modPointInLeaf` finds (`CONTENTS_*`). */
+export function modPointContents(p: ArrayLike<number>, model: Model): number {
+  return model.leafs!.contents[modPointInLeaf(p, model)]; // it has the leaf
 }
 
 /**

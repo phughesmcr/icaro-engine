@@ -1,15 +1,10 @@
 // Origin: WinQuake/gl_rmisc.c; WinQuake/gl_rmain.c; WinQuake/gl_rsurf.c
 // A new map (R_NewMap): the renderer's state starts again, the world's
-// lightmaps and polygons are built, and the backend gets its WorldDesc
+// lightmaps and geometry are built, and the backend gets its WorldDesc
 // (platform/ports/scene_port.ts SceneResources.loadWorld).
 
 import { MAX_MODELS } from "../../sim/limits.ts";
 import { Entity } from "../../sim/entity_types.ts";
-import {
-  type MLeaf,
-  SURF_DRAWSKY,
-  SURF_DRAWTURB,
-} from "../../sim/model/types.ts";
 import { rClearParticles } from "../../fx/particles.ts";
 import { r_stains, wipeStains } from "../../fx/stain.ts";
 import { xrResetHeadOrigin } from "../../platform/vid_state.ts";
@@ -33,19 +28,13 @@ import {
 import { liquidAlphaLoad } from "./liquid_alpha.ts";
 import { textureAnimationTenths } from "./texture_anim.ts";
 import { viewRecordClock } from "./view_record.ts";
-import {
-  buildSurfaceDisplayList,
-  worldDescBuild,
-  worldDescExternals,
-  worldDescReleasePolys,
-} from "./world_desc.ts";
-import { worldVisLoad } from "./world_vis.ts";
+import { worldDescBuild, worldDescExternals } from "./world_desc.ts";
 
 /** What a new map starts again of the renderer's state (rState). */
 export interface NewMapState {
   rWorldEntity: Entity | null;
-  rViewLeaf: MLeaf | null;
-  rOldViewLeaf: MLeaf | null;
+  rViewLeaf: number;
+  rOldViewLeaf: number;
   rFrameCount: number;
   rVisFrameCount: number;
   skytexturenum: number;
@@ -74,8 +63,8 @@ export function newMap(
   xrResetHeadOrigin(); // web-only: the old map's head position is meaningless
 
   // clear old data
-  state.rViewLeaf = null;
-  state.rOldViewLeaf = null;
+  state.rViewLeaf = -1;
+  state.rOldViewLeaf = -1;
   resetWorldEntity(state).model = worldmodel;
   state.rFrameCount = 1;
   state.rVisFrameCount = 0;
@@ -113,7 +102,7 @@ function resetWorldEntity(state: Pick<NewMapState, "rWorldEntity">): Entity {
 }
 
 /**
- * Builds the lightmaps and polygons of the world and its external brush
+ * Builds the lightmaps and geometry of the world and its external brush
  * models, and hands them to the backend in place of the last map's.
  * @see WinQuake/gl_rsurf.c GL_BuildLightmaps
  */
@@ -168,19 +157,10 @@ export function buildLightmaps(
     if (m.surfaces) {
       // Iterate ALL surfaces (m->numsurfaces), not just the world model's
       // own range. The world model's surfaces array includes submodel
-      // surfaces (doors, platforms, buttons) which also need polys built.
+      // surfaces (doors, platforms, buttons) which need lightmaps too.
       // This matches the original C: for (i=0; i<m->numsurfaces; i++)
       for (let i = 0; i < m.numsurfaces; i++) {
-        glCreateSurfaceLightmap(m.surfaces[i]);
-
-        if (m.surfaces[i].flags & SURF_DRAWTURB) {
-          continue;
-        }
-        if (m.surfaces[i].flags & SURF_DRAWSKY) {
-          continue;
-        }
-
-        buildSurfaceDisplayList(m.surfaces[i], m);
+        glCreateSurfaceLightmap(m.surfaces, i);
       }
     }
   }
@@ -190,9 +170,6 @@ export function buildLightmaps(
   const { view } = scene.tables;
   lightmapViewFill(view, worldmodel, state.rFrameCount);
   if (worldmodel === null) return;
-
-  // The per-leaf surface lists
-  worldVisLoad(worldmodel);
 
   // the world's rows, then the external brush models' (an ammo box)
   const externals = worldDescExternals(precache ?? [], worldmodel);
@@ -208,7 +185,5 @@ export function buildLightmaps(
   scene.resources.loadWorld(desc);
   // loadWorld sized the changes for the pages: mark them from now on
   rLightmapChangesLoad(scene.tables.lightmaps);
-  // the batches and brush models hold these surfaces' vertices now
-  worldDescReleasePolys(desc);
   brushModelsLoad(scene);
 }

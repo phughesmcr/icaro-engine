@@ -173,40 +173,14 @@ Deno.test("WorldArrays: a full array starts another", () => {
 const { worldDescBuild } = await import(
   "../../src/render/frontend/world_desc.ts"
 );
+const { makeBrushModel } = await import("../support/brush_model.ts");
 
-function makeSurf(texture, x, flags) {
+function makeSurf(texture, x) {
   return {
-    flags: flags ?? 0,
-    plane: { normal: new Float32Array([0, 0, 1]) },
     texinfo: { texture },
     lightmaptexturenum: -1,
-    styles: new Uint8Array([0, 255, 255, 255]),
-    polys: {
-      numverts: 3,
-      verts: new Float32Array([
-        x,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        x + 8,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
-        x,
-        8,
-        0,
-        1,
-        1,
-        0,
-        0,
-      ]),
-    },
+    styles: [0, 255, 255, 255],
+    verts: [[x, 0, 0], [x + 8, 0, 0], [x, 8, 0]],
   };
 }
 
@@ -216,25 +190,12 @@ function makeSurf(texture, x, flags) {
  * (default: leaf 1 for all).
  */
 function groupsOf(surfs, leafOf = surfs.map(() => 1)) {
-  const numleafs = Math.max(...leafOf);
   const leafs = [null];
-  for (let i = 1; i <= numleafs; i++) {
-    const marks = surfs.filter((_, k) => leafOf[k] === i);
-    leafs.push({
-      contents: -1,
-      firstmarksurface: marks,
-      nummarksurfaces: marks.length,
-    });
+  for (let i = 1; i <= Math.max(...leafOf); i++) {
+    const surfaces = surfs.filter((_, k) => leafOf[k] === i);
+    leafs.push({ contents: -1, surfaces });
   }
-  const model = {
-    firstmodelsurface: 0,
-    nummodelsurfaces: surfs.length,
-    numsurfaces: surfs.length,
-    numleafs,
-    leafs,
-    surfaces: surfs,
-  };
-  const desc = worldDescBuild(model);
+  const desc = worldDescBuild(makeBrushModel({ surfaces: surfs, leafs }));
   return [gl_world_meshes.rCollectWorldBatchGroups(desc), desc];
 }
 

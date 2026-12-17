@@ -48,7 +48,7 @@ import {
 } from "../../../src/sim/world.ts";
 import { Trace } from "../../../src/sim/trace.ts";
 import { STEPSIZE } from "../../../src/sim/limits.ts";
-import type { Hull, Model, MSurface } from "../../../src/sim/model/types.ts";
+import type { Hull, Model } from "../../../src/sim/model/types.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import { playerMaxs, playerMins } from "../../../src/sim/pmove/pmove.ts";
 import {
@@ -498,11 +498,11 @@ const NAV_CLASSES = new Set([
 // Vertices of surface s in the xy plane, into xs/ys; returns the count
 function surfacePolygon(
   model: Model,
-  s: MSurface,
+  s: number,
   xs: Float64Array,
   ys: Float64Array,
 ): number {
-  const n = s.numedges;
+  const n = model.surfaces!.numedges[s];
   for (let i = 0; i < n; i++) {
     const v = surfaceVertex(model, s, i, 1);
     xs[i] = model.vertexes![v];
@@ -757,16 +757,20 @@ export function navBuild(
     pclip: number[] = [];
   const xs = new Float64Array(64), ys = new Float64Array(64);
 
-  function sampleSurface(s: MSurface, clip: NavClip | null): void {
-    const plane = s.plane!; // every loaded surface has one
-    let nz = plane.normal[2];
-    if ((s.flags & SURF_PLANEBACK) !== 0) {
+  const surfaces = worldmodel.surfaces!, planes = worldmodel.planes!;
+
+  function sampleSurface(s: number, clip: NavClip | null): void {
+    const plane = surfaces.plane[s], flags = surfaces.flags[s];
+    const nx = planes.normal[plane * 3], ny = planes.normal[plane * 3 + 1];
+    let nz = planes.normal[plane * 3 + 2];
+    const slope = nz;
+    if ((flags & SURF_PLANEBACK) !== 0) {
       nz = -nz;
     }
-    if (nz <= FLOOR_Z || (s.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) !== 0) {
+    if (nz <= FLOOR_Z || (flags & (SURF_DRAWSKY | SURF_DRAWTURB)) !== 0) {
       return;
     }
-    if (s.numedges > xs.length) {
+    if (surfaces.numedges[s] > xs.length) {
       return;
     }
 
@@ -779,7 +783,7 @@ export function navBuild(
       if (ys[i] > y1) y1 = ys[i];
     }
 
-    const pn = plane.normal, pd = plane.dist;
+    const pd = planes.dist[plane];
     const dz = clip !== null ? clip.offset[2] : 0;
     for (let gx = Math.ceil(x0 / G); gx * G <= x1; gx++) {
       for (let gy = Math.ceil(y0 / G); gy * G <= y1; gy++) {
@@ -788,7 +792,7 @@ export function navBuild(
           continue;
         }
         const cell = (gx - gx0) + (gy - gy0) * gw;
-        const fz = (pd - pn[0] * x - pn[1] * y) / pn[2] + dz;
+        const fz = (pd - nx * x - ny * y) / slope + dz;
 
         let list = cells.get(cell);
         if (list !== undefined) {
@@ -803,7 +807,7 @@ export function navBuild(
 
         for (let k = 0; k < NUDGES.length; k += 2) {
           const sx = x + NUDGES[k], sy = y + NUDGES[k + 1];
-          const sz = (pd - pn[0] * sx - pn[1] * sy) / pn[2] + dz + 24;
+          const sz = (pd - nx * sx - ny * sy) / slope + dz + 24;
           // The box rests up to a step above the face where it
           // overlaps a ledge, so start a step up; under a low
           // ceiling, start just above the face instead
@@ -867,10 +871,7 @@ export function navBuild(
   }
 
   for (let i = 0; i < worldmodel.nummodelsurfaces; i++) {
-    sampleSurface(
-      worldmodel.surfaces![worldmodel.firstmodelsurface + i],
-      null,
-    );
+    sampleSurface(worldmodel.firstmodelsurface + i, null);
   }
 
   for (const c of bClips) {
@@ -879,7 +880,7 @@ export function navBuild(
     }
     const sm = worldmodel.submodels![ents[c.ent].model];
     for (let i = 0; i < sm.numfaces; i++) {
-      sampleSurface(worldmodel.surfaces![sm.firstface + i], c);
+      sampleSurface(sm.firstface + i, c);
     }
   }
 

@@ -33,15 +33,34 @@ const gl_surf_anim = await import("../../src/render/surface_anim.ts");
 const gl_polys = await import("../support/gl_polys.ts");
 const gl_water = await import("../../src/render/water.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
-const { worldDescBuild } = await import(
+const { buildSurfaceDisplayList, worldDescBuild } = await import(
   "../../src/render/frontend/world_desc.ts"
 );
+const { makeBrushModel, square } = await import("../support/brush_model.ts");
+
+/**
+ * A map of `surfaces`, with a leaf for each of `lists`, which holds the
+ * surfaces the leaf lists.
+ */
+const worldOf = (surfaces, lists = [surfaces], fields = {}) =>
+  makeBrushModel({
+    surfaces,
+    leafs: [null, ...lists.map((l) => ({ contents: -1, surfaces: l }))],
+    ...fields,
+  });
+
+const texture = (name, id) => ({
+  name,
+  width: 64,
+  height: 64,
+  animTotal: 0,
+  glTexture: rTextureAdd({ id }),
+});
+const VECS = [[1, 0, 0, 0], [0, 1, 0, 0]];
+
 /** rWorldSurfaceGeometry of a lone surface, through the front-end's WorldDesc. */
-function surfaceGeometry(surf) {
-  surf.texinfo ??= { texture: {} };
-  const model = { numsurfaces: 1, surfaces: [surf], numleafs: 0, leafs: null };
-  return gl_world_meshes.rWorldSurfaceGeometry(worldDescBuild(model), 0);
-}
+const surfaceGeometry = (surf) =>
+  gl_world_meshes.rWorldSurfaceGeometry(worldDescBuild(worldOf([surf])), 0);
 
 const { r_wateralpha } = await import("../../src/render/frontend/refdef.ts");
 const { cl } = await import("../../src/client/session.ts");
@@ -349,20 +368,9 @@ Deno.test("lightmap upload on WebGPUBackend uses needsUpdate instead of copyText
 const FULL_LUXELS = BLOCK_WIDTH - 5;
 function makeBlockSizedSurface() {
   return {
-    flags: 0,
-    numedges: 0,
-    firstedge: 0,
-    polys: null,
-    lmshift: 4,
-    extents: new Int16Array([(FULL_LUXELS - 1) * 16, (FULL_LUXELS - 1) * 16]),
-    styles: new Uint8Array([255, 255, 255, 255]),
-    cachedDlight: false,
+    extents: [(FULL_LUXELS - 1) * 16, (FULL_LUXELS - 1) * 16],
+    styles: [255, 255, 255, 255],
     dlightframe: -1,
-    dlightbits: new Uint32Array(2),
-    samples: null,
-    lightmaptexturenum: 0,
-    lightS: 0,
-    lightT: 0,
   };
 }
 
@@ -378,22 +386,22 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
   const oldWorldmodel = cl.worldmodel;
 
   try {
-    const surf = makeBlockSizedSurface();
     // the world: SceneResources.loadWorld makes the pages' textures
-    cl.worldmodel = cl.modelPrecache[1] = {
-      name: "maps/styles.bsp",
-      numsurfaces: 1,
-      surfaces: [surf],
-      vertexes: [],
-      edges: [],
-      surfedges: [],
-    };
+    cl.worldmodel = cl.modelPrecache[1] = worldOf(
+      [makeBlockSizedSurface()],
+      [],
+      {
+        name: "maps/styles.bsp",
+      },
+    );
     cl.modelPrecache[2] = null;
     TR_BuildLightmaps();
     gl_texsort.value = 0;
     gl_texsort.string = "0";
 
-    const tex = gl_lightmap.lightmapDlightTextures[surf.lightmaptexturenum];
+    const { surfaces } = cl.worldmodel;
+    const tex = gl_lightmap
+      .lightmapDlightTextures[surfaces.lightmaptexturenum[0]];
     TR_BlendLightmaps(); // flush anything the build left marked
     tex.image.data.fill(7);
     let version = tex.version;
@@ -401,9 +409,10 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
     assertEqual(tex.version, version, "nothing to upload yet");
 
     // a dynamic light is on the surface this frame
-    surf.dlightframe = frontState.rFrameCount;
+    surfaces.dlightframe[0] = frontState.rFrameCount;
     gl_lightmap_fe.rUpdateSurfaceLightmap(
-      surf,
+      cl.worldmodel,
+      0,
       clFrame,
       frontState.rFrameCount,
     );
@@ -433,35 +442,32 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
-  const { stainChangedSurfaces } = mod_stain;
+  const { stainChangedSurfaces, stainMaps } = mod_stain;
 
   try {
     const surf = Object.assign(makeBlockSizedSurface(), {
-      styles: new Uint8Array([0, 255, 255, 255]),
+      styles: [0, 255, 255, 255],
       texinfo: { texture: { name: "wall", animTotal: 0 } },
     });
     // the world: SceneResources.loadWorld makes the pages' textures
-    cl.worldmodel = cl.modelPrecache[1] = {
+    cl.worldmodel = cl.modelPrecache[1] = worldOf([surf], [], {
       name: "maps/stains.bsp",
-      numsurfaces: 1,
-      surfaces: [surf],
-      vertexes: [],
-      edges: [],
-      surfedges: [],
-    };
+    });
     cl.modelPrecache[2] = null;
     TR_BuildLightmaps();
 
-    const i = surf.lightmaptexturenum;
+    const { surfaces } = cl.worldmodel;
+    const i = surfaces.lightmaptexturenum[0];
     const style = gl_lightmap.lightmapTextures[i];
     const dlight = gl_lightmap.lightmapDlightTextures[i];
     TR_BlendLightmaps(); // flush anything the build left marked
     let styleVersion = style.version;
     let dlightVersion = dlight.version;
 
-    surf.dlightframe = frontState.rFrameCount;
+    surfaces.dlightframe[0] = frontState.rFrameCount;
     gl_lightmap_fe.rUpdateSurfaceLightmap(
-      surf,
+      cl.worldmodel,
+      0,
       clFrame,
       frontState.rFrameCount,
     );
@@ -471,7 +477,8 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
 
     frontState.rFrameCount++; // the light has gone
     gl_lightmap_fe.rUpdateSurfaceLightmap(
-      surf,
+      cl.worldmodel,
+      0,
       clFrame,
       frontState.rFrameCount,
     );
@@ -479,16 +486,17 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
     dlightVersion = dlight.version;
     styleVersion = style.version;
 
-    surf.stain = new Uint8Array(FULL_LUXELS * FULL_LUXELS * 3).fill(128);
-    surf.stained = true;
-    surf.stainChanged = true;
-    stainChangedSurfaces.push(surf);
+    stainMaps.set(0, new Uint8Array(FULL_LUXELS * FULL_LUXELS * 3).fill(128));
+    surfaces.stained[0] = 1;
+    surfaces.stainChanged[0] = 1;
+    stainChangedSurfaces.push(0);
     TR_BlendLightmaps();
     assertEqual(style.version > styleVersion, true, "style plane uploaded");
     assertEqual(dlight.version, dlightVersion, "dlight plane left alone");
     const changes = gl_scene_tables.threeTables.lightmaps;
     assertEqual(changes.dirty[i], 0, "the upload empties the page's change");
   } finally {
+    stainMaps.clear();
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
@@ -506,22 +514,17 @@ Deno.test("loadWorld's page textures share the front-end's planes, which it mark
   try {
     // two styles of coloured light: two style planes
     const surf = Object.assign(makeBlockSizedSurface(), {
-      styles: new Uint8Array([0, 1, 255, 255]),
+      styles: [0, 1, 255, 255],
     });
     // the world: SceneResources.loadWorld makes the pages' textures
-    cl.worldmodel = cl.modelPrecache[1] = {
+    cl.worldmodel = cl.modelPrecache[1] = worldOf([surf], [], {
       name: "maps/planes.bsp",
       litfile: true,
-      numsurfaces: 1,
-      surfaces: [surf],
-      vertexes: [],
-      edges: [],
-      surfedges: [],
-    };
+    });
     cl.modelPrecache[2] = null;
     TR_BuildLightmaps();
 
-    const i = surf.lightmaptexturenum;
+    const i = cl.worldmodel.surfaces.lightmaptexturenum[0];
     const block = gl_lightmap.rBlockLightmap(i);
     assertEqual(gl_lightmap_fe.lightmapPlanes, 2, "the map's style planes");
     assertEqual(block.styles.length, 2, "a texture a style plane");
@@ -563,14 +566,9 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     surfaces[count - 1].samples = new Uint8Array(FULL_LUXELS * FULL_LUXELS)
       .fill(200);
     // the world: SceneResources.loadWorld makes the pages' textures
-    cl.worldmodel = cl.modelPrecache[1] = {
+    cl.worldmodel = cl.modelPrecache[1] = worldOf(surfaces, [], {
       name: "maps/big.bsp",
-      numsurfaces: count,
-      surfaces: surfaces,
-      vertexes: [],
-      edges: [],
-      surfedges: [],
-    };
+    });
     cl.modelPrecache[2] = null;
 
     TR_BuildLightmaps();
@@ -581,10 +579,11 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
       count,
       "one texture per block",
     );
-    const last = surfaces[count - 1];
-    assertEqual(last.lightmaptexturenum, count - 1, "last surface block");
-    assertEqual(last.lightS, 0, "last surface s");
-    assertEqual(last.lightT, 0, "last surface t");
+    const { lightmaptexturenum, lightS, lightT } = cl.worldmodel.surfaces;
+    const last = count - 1;
+    assertEqual(lightmaptexturenum[last], last, "last surface block");
+    assertEqual(lightS[last], 0, "last surface s");
+    assertEqual(lightT[last], 0, "last surface t");
 
     // The surface's samples are in its own rect of the first style
     // plane; texels outside it stay cleared.
@@ -600,8 +599,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     assertEqual(data[(FULL_LUXELS * BW) * 4], 0, "texel below the surface");
 
     // The next map starts again from block 0 and reuses the grown blocks.
-    cl.modelPrecache[1].numsurfaces = 1;
-    cl.modelPrecache[1].surfaces = [makeBlockSizedSurface()];
+    cl.worldmodel = cl.modelPrecache[1] = worldOf([makeBlockSizedSurface()]);
     TR_BuildLightmaps();
     assertEqual(
       gl_lightmap_fe.lightmapState.count,
@@ -653,14 +651,9 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
     const surfaces = [];
     for (let i = 0; i < count; i++) surfaces.push(makeBlockSizedSurface());
     // the world: SceneResources.loadWorld makes the pages' textures
-    cl.worldmodel = cl.modelPrecache[1] = {
+    cl.worldmodel = cl.modelPrecache[1] = worldOf(surfaces, [], {
       name: "maps/big.bsp",
-      numsurfaces: count,
-      surfaces: surfaces,
-      vertexes: [],
-      edges: [],
-      surfedges: [],
-    };
+    });
     cl.modelPrecache[2] = null;
 
     TR_BuildLightmaps();
@@ -763,17 +756,19 @@ Deno.test("R_WaterWarpTime wraps realtime without changing the sines", () => {
 // triangle count instead of a drawGLPoly geometry per surface; the vertices
 // must stay the same, with SURF_PLANEBACK flipping the normal.
 Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
-  const verts = new Float32Array(5 * 7);
-  for (let i = 0; i < verts.length; i++) verts[i] = i * 0.25 - 3;
-  const p = { numverts: 5, verts: verts };
-  const pn = new Float32Array([0.6, -0.8, 0]);
-  const plane = { normal: pn };
-  const styles = new Uint8Array([0, 5, 255, 3]);
+  const surf = {
+    verts: [...square(16), [8, -8, 0]],
+    plane: { normal: [0.6, -0.8, 0] },
+    texinfo: { texture: texture("wall", 1), vecs: VECS },
+    styles: [0, 5, 255, 3],
+  };
+  const p = buildSurfaceDisplayList(worldOf([surf]), 0);
+  assertEqual(p.numverts, 5);
+  const pn = new Float32Array(surf.plane.normal);
   for (const flags of [0, mod_types.SURF_PLANEBACK]) {
-    const surf = { flags, polys: p, plane, styles };
-    const flipped = flags !== 0 ? [-pn[0], -pn[1], -pn[2]] : pn;
+    const flipped = flags !== 0 ? pn.map((n) => -n) : pn;
     const want = gl_polys.drawGLPoly(p, flipped);
-    const got = surfaceGeometry(surf);
+    const got = surfaceGeometry({ ...surf, flags });
     for (const name of ["position", "normal", "uv", "uv1"]) {
       const a = got.getAttribute(name).array;
       const b = want.getAttribute(name).array;
@@ -790,10 +785,11 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
     }
   }
 
-  const noPlane = surfaceGeometry({ flags: 0, polys: p, plane: null, styles });
-  assertEqual(noPlane.getAttribute("normal").array[2], 1, "default normal z");
-  const again = surfaceGeometry({ flags: 0, polys: p, plane, styles });
-  assertEqual(again, noPlane, "one scratch geometry per triangle count");
+  assertEqual(
+    surfaceGeometry(surf),
+    surfaceGeometry({ ...surf, flags: mod_types.SURF_PLANEBACK }),
+    "one scratch geometry per triangle count",
+  );
 });
 
 // gl_rsurf.c DrawGLWaterPoly reads realtime each frame; R_DrawWorld feeds it
@@ -817,17 +813,7 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
       );
     }
 
-    cl.worldmodel = {
-      nodes: [{ contents: -2 }], // CONTENTS_SOLID: nothing to recurse into
-      numleafs: 0,
-      leafs: [],
-      firstmodelsurface: 0,
-      nummodelsurfaces: 0,
-      numsurfaces: 0,
-      surfaces: [],
-      numtextures: 0,
-      textures: [],
-    };
+    cl.worldmodel = worldOf([], []); // solid: nothing to recurse into
     TR_FillView(); // the record's clock, from realtime
     gl_rsurf.rDrawWorld();
     assertEqual(
@@ -847,8 +833,7 @@ Deno.test("R_DrawWorld shows the batches once for each change of the marks", () 
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   try {
-    cl.worldmodel = waterBatchWorld(2, () =>
-      SURF_DRAWTURB | mod_types.SURF_DRAWTILED).worldmodel;
+    cl.worldmodel = worldOf(waterSurfaces(2, () => TILED));
     cl.modelPrecache.fill(null);
     TR_BuildLightmaps();
     const { surfaceVisible } = gl_scene_tables.threeTables.world;
@@ -886,17 +871,7 @@ Deno.test("the world's fill walks from the view record's origin", async () => {
   const oldOrigin = Float32Array.from(view.origin);
   try {
     frontState.rWorldEntity = { model: null, frame: 0 }; // frontInit's Entity
-    cl.worldmodel = {
-      nodes: [{ contents: -2 }], // CONTENTS_SOLID: nothing to recurse into
-      numleafs: 0,
-      leafs: [],
-      firstmodelsurface: 0,
-      nummodelsurfaces: 0,
-      numsurfaces: 0,
-      surfaces: [],
-      numtextures: 0,
-      textures: [],
-    };
+    cl.worldmodel = worldOf([], []); // solid: nothing to recurse into
     view.origin.set([96, -48, 24]);
     worldFill(
       { tables: gl_scene_tables.threeTables },
@@ -915,33 +890,13 @@ Deno.test("the world's fill walks from the view record's origin", async () => {
 // A mirror surface keeps a geometry of its own (mirror_chain.ts), built from
 // the WorldDesc: drawGLPoly's, with its plane's normal flipped for PLANEBACK.
 Deno.test("a world mirror's geometry matches drawGLPoly", () => {
-  const verts = new Float32Array(4 * 7);
-  for (let i = 0; i < verts.length; i++) verts[i] = (i * 7) % 13 + i * 0.25;
-  const p = { numverts: 4, verts, next: null, chain: null };
-  const plane = { normal: new Float32Array([0, 0.6, 0.8]) };
-  const surf = {
+  const worldmodel = worldOf([{
     flags: mod_types.SURF_PLANEBACK,
-    polys: p,
-    plane,
-    texinfo: {
-      texture: {
-        name: "window02_1",
-        animTotal: 0,
-        glTexture: rTextureAdd({ id: 1 }),
-      },
-    },
-    lightmaptexturenum: 0,
-    styles: new Uint8Array([0, 255, 255, 255]),
-  };
-  const leaf = { contents: -1, firstmarksurface: [surf], nummarksurfaces: 1 };
-  const worldmodel = {
-    firstmodelsurface: 0,
-    nummodelsurfaces: 1,
-    numsurfaces: 1,
-    surfaces: [surf],
-    numleafs: 1,
-    leafs: [null, leaf],
-  };
+    verts: square(100, 7),
+    plane: { normal: [0, 0.6, 0.8] },
+    texinfo: { texture: texture("window02_1", 1), vecs: VECS },
+  }]);
+  const p = buildSurfaceDisplayList(worldmodel, 0);
   const [group] = gl_world_meshes.rCollectWorldBatchGroups(
     worldDescBuild(worldmodel),
   ).values();
@@ -959,81 +914,26 @@ Deno.test("a world mirror's geometry matches drawGLPoly", () => {
 // gl_rsurf.c R_RenderBrushPoly: only SURF_UNDERWATER surfaces take
 // drawGLWaterPoly, so they need batches of their own with the warping material.
 Deno.test("underwater surfaces get their own unculled world batches", () => {
-  const p = {
-    numverts: 3,
-    verts: new Float32Array([
-      0,
-      0,
-      0,
-      0,
-      0,
-      0.1,
-      0.1,
-      64,
-      0,
-      0,
-      1,
-      0,
-      0.9,
-      0.1,
-      64,
-      64,
-      0,
-      1,
-      1,
-      0.9,
-      0.9,
-    ]),
-  };
-  const texture = {
-    name: "wbrick1_5",
-    animTotal: 0,
-    glTexture: rTextureAdd({ id: 1 }),
-  };
-  const plane = { normal: new Float32Array([0, 0, 1]) };
-  const makeSurf = (flags) => ({
-    flags: flags,
-    polys: p,
-    plane: plane,
-    texinfo: { texture: texture },
+  const brick = texture("wbrick1_5", 1);
+  const makeSurf = (flags, tex = brick) => ({
+    flags,
+    verts: square(64).slice(1),
+    texinfo: { texture: tex, vecs: VECS },
     lightmaptexturenum: 3,
-    styles: new Uint8Array([0, 255, 255, 255]),
   });
   const dry = makeSurf(0);
   const wet = makeSurf(mod_types.SURF_UNDERWATER);
   const wet2 = makeSurf(mod_types.SURF_UNDERWATER);
   // in no leaf (a brush model's), a sky and a liquid: none is world-batched
   const loose = makeSurf(0);
-  const sky = {
-    ...makeSurf(mod_types.SURF_DRAWSKY),
-    polys: { ...p, next: null },
-  };
-  const lava = {
-    ...makeSurf(mod_types.SURF_DRAWTURB),
-    polys: { ...p, next: null },
-    texinfo: { texture: texture, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
-    texturemins: [0, 0],
-    lightS: 0,
-    lightT: 0,
-  };
+  const sky = makeSurf(mod_types.SURF_DRAWSKY);
+  const lava = makeSurf(mod_types.SURF_DRAWTURB);
   // a texture with no GPU texture behind its handle: nothing to draw with
-  const unloaded = {
-    ...makeSurf(0),
-    texinfo: { texture: { name: "gone", animTotal: 0, glTexture: -1 } },
-  };
-  const leaf = {
-    contents: -3,
-    firstmarksurface: [dry, wet, wet2, sky, lava, unloaded],
-    nummarksurfaces: 6,
-  };
-  const worldmodel = {
-    firstmodelsurface: 0,
-    nummodelsurfaces: 7,
-    numsurfaces: 7,
-    surfaces: [dry, wet, wet2, loose, sky, lava, unloaded],
-    numleafs: 1,
-    leafs: [null, leaf],
-  };
+  const unloaded = makeSurf(0, { ...brick, name: "gone", glTexture: -1 });
+  const worldmodel = worldOf(
+    [dry, wet, wet2, loose, sky, lava, unloaded],
+    [[dry, wet, wet2, sky, lava, unloaded]],
+  );
 
   const groups = [
     ...gl_world_meshes.rCollectWorldBatchGroups(worldDescBuild(worldmodel))
@@ -1142,14 +1042,7 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
   const surface = { _skyGeoCache: layer(), _skyGeoCache2: layer() };
 
   try {
-    cl.worldmodel = {
-      numleafs: 0,
-      leafs: [],
-      firstmodelsurface: 0,
-      nummodelsurfaces: 0,
-      numsurfaces: 0,
-      surfaces: [],
-    };
+    cl.worldmodel = worldOf([], []);
     cl.modelPrecache.fill(null);
     TR_BuildLightmaps();
 
@@ -1178,60 +1071,25 @@ Deno.test("rebuilding lightmaps disposes sky geometry no longer in the scene", a
 });
 
 // 6.5: the world's liquids are batched by texture, not one Mesh per surface.
-function waterBatchWorld(count, flagsOf) {
-  const texture = (name, id) => ({
-    name: name,
-    animTotal: 0,
-    glTexture: rTextureAdd({ id: id }),
-  });
+const TILED = SURF_DRAWTURB | mod_types.SURF_DRAWTILED;
+
+/** Liquid quads one above the other, of *water1 and *lava1 by turns. */
+function waterSurfaces(count, flagsOf) {
   const textures = [texture("*water1", 880001), texture("*lava1", 880002)];
-  const leaf = { contents: -1, visframe: 0 };
-  const surfaces = [];
-  for (let i = 0; i < count; i++) {
-    const tex = textures[i % 2];
-    surfaces.push({
-      flags: flagsOf(i),
-      polys: {
-        numverts: 4,
-        next: null,
-        verts: [
-          [0, 0, i, 0, 0],
-          [64, 0, i, 64, 0],
-          [64, 64, i, 64, 64],
-          [0, 64, i, 0, 64],
-        ],
-      },
-      texinfo: { texture: tex, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
-      texturemins: [0, 0],
-      lightS: 0,
-      lightT: 0,
-      lightmaptexturenum: 0,
-      styles: new Uint8Array([0, 255, 255, 255]),
-    });
-  }
-  leaf.firstmarksurface = surfaces;
-  leaf.nummarksurfaces = count;
-  const worldmodel = {
-    firstmodelsurface: 0,
-    nummodelsurfaces: count,
-    numsurfaces: count,
-    surfaces: surfaces,
-    numleafs: 1,
-    leafs: [null, leaf],
-  };
-  return { worldmodel, surfaces, leaf };
+  return Array.from({ length: count }, (_, i) => ({
+    flags: flagsOf(i),
+    verts: [[0, 0, i], [64, 0, i], [64, 64, i], [0, 64, i]],
+    texinfo: { texture: textures[i % 2], vecs: VECS },
+    styles: [0, 255, 255, 255],
+  }));
 }
 
 Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the rest", () => {
-  const { worldmodel, surfaces } = waterBatchWorld(
-    6,
-    (i) => i === 5 ? 0 : mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
-  );
+  const surfaces = waterSurfaces(6, (i) => i === 5 ? 0 : TILED);
   // surface 4 is in no leaf (a brush model's): the PVS never shows it
-  const leaf = worldmodel.leafs[1];
-  leaf.firstmarksurface = surfaces.filter((_, i) => i !== 4);
-  leaf.nummarksurfaces = 5;
-  let desc = worldDescBuild(worldmodel);
+  let desc = worldDescBuild(
+    worldOf(surfaces, [surfaces.filter((_, i) => i !== 4)]),
+  );
   const materialName = (g) => desc.materialName[g.material];
   const groups = [...gl_water.rCollectWaterBatchGroups(desc).values()];
   assertEqual(groups.length, 2, "one group a liquid texture");
@@ -1252,17 +1110,9 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
 
   // a group's surfaces in the order of the first leaf that lists them,
   // then by number (WorldSurfaceData.order)
-  const ordered = waterBatchWorld(
-    6,
-    () => mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
-  );
-  const [s0, , s2, , s4] = ordered.surfaces;
-  const leaf2 = { contents: -1, firstmarksurface: [s0], nummarksurfaces: 1 };
-  ordered.worldmodel.leafs[1].firstmarksurface = [s4, s2];
-  ordered.worldmodel.leafs[1].nummarksurfaces = 2;
-  ordered.worldmodel.leafs.push(leaf2);
-  ordered.worldmodel.numleafs = 2;
-  desc = worldDescBuild(ordered.worldmodel);
+  const ordered = waterSurfaces(6, () => TILED);
+  const [s0, , s2, , s4] = ordered;
+  desc = worldDescBuild(worldOf(ordered, [[s4, s2], [s0]]));
   const orderedWater = [
     ...gl_water.rCollectWaterBatchGroups(desc).values(),
   ].find((g) => materialName(g) === "*water1");
@@ -1271,14 +1121,13 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
     "2,4,0",
     "leaf 1's (2, 4) before leaf 2's (0)",
   );
-  assertEqual(surfaces[5].polys !== null, true, "sanity");
 
   // lit liquids split by lightmap block
-  const lit = waterBatchWorld(4, () => mod_types.SURF_DRAWTURB);
-  lit.surfaces[2].lightmaptexturenum = 1;
-  lit.surfaces[3].lightmaptexturenum = 1;
+  const lit = waterSurfaces(4, () => SURF_DRAWTURB);
+  lit[2].lightmaptexturenum = 1;
+  lit[3].lightmaptexturenum = 1;
   const litGroups = gl_water.rCollectWaterBatchGroups(
-    worldDescBuild(lit.worldmodel),
+    worldDescBuild(worldOf(lit)),
   );
   assertEqual(litGroups.size, 4, "two textures by two lightmap blocks");
   for (const g of litGroups.values()) {
@@ -1287,12 +1136,8 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
 });
 
 Deno.test("a world liquid's geometry uses DrawGLPoly's winding and the unwarped s/t", () => {
-  const { worldmodel } = waterBatchWorld(
-    1,
-    () => mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
-  );
   const g = gl_water.rWorldWaterGeometry(
-    worldDescBuild(worldmodel),
+    worldDescBuild(worldOf(waterSurfaces(1, () => TILED))),
     0,
     false,
   );
@@ -1317,16 +1162,11 @@ Deno.test("a world liquid's geometry uses DrawGLPoly's winding and the unwarped 
 });
 
 Deno.test("a world liquid's geometry from the WorldDesc is its warp polygons'", () => {
-  for (
-    const flags of [
-      mod_types.SURF_DRAWTURB,
-      mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
-    ]
-  ) {
-    const { worldmodel, surfaces } = waterBatchWorld(2, () => flags);
-    surfaces[1].lightS = 3;
-    surfaces[1].lightT = 5;
-    surfaces[1].styles = new Uint8Array([2, 7, 255, 255]);
+  for (const flags of [SURF_DRAWTURB, TILED]) {
+    const surfaces = waterSurfaces(2, () => flags);
+    const placed = { lightS: 3, lightT: 5, styles: [2, 7, 255, 255] };
+    Object.assign(surfaces[1], placed);
+    const worldmodel = worldOf(surfaces);
     const lit = (flags & mod_types.SURF_DRAWTILED) === 0;
     const desc = worldDescBuild(worldmodel);
     const names = lit ?
@@ -1336,7 +1176,7 @@ Deno.test("a world liquid's geometry from the WorldDesc is its warp polygons'", 
     const got = names.map((n) =>
       Array.from(fromDesc.attributes[n].array).join()
     );
-    const fromPolys = gl_polys.waterSurfaceGeometry(surfaces[1], lit);
+    const fromPolys = gl_polys.waterSurfaceGeometry(worldmodel, 1, lit);
     const want = names.map((n) =>
       Array.from(fromPolys.attributes[n].array).join()
     );
@@ -1352,18 +1192,13 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
   const oldWaterAlpha = r_wateralpha.value;
   const oldLavaAlpha = mod_types.r_lavaalpha.value;
   const oldFrame = frontState.rFrameCount;
-  const { worldmodel, surfaces, leaf } = waterBatchWorld(
+  const surfaces = waterSurfaces(
     4,
-    (i) =>
-      SURF_DRAWTURB | mod_types.SURF_DRAWTILED |
-      (i % 2 === 0 ? SURF_DRAWWATER : mod_types.SURF_DRAWLAVA),
+    (i) => TILED | (i % 2 === 0 ? SURF_DRAWWATER : mod_types.SURF_DRAWLAVA),
   );
-  leaf.firstmarksurface = surfaces;
-  leaf.nummarksurfaces = surfaces.length;
-  worldmodel.numleafs = 1;
-  worldmodel.leafs = [null, leaf];
   // water- and lava-vised, so the alpha cvars apply
-  worldmodel.contentstransparent = SURF_DRAWWATER | mod_types.SURF_DRAWLAVA;
+  const contentstransparent = SURF_DRAWWATER | mod_types.SURF_DRAWLAVA;
+  const worldmodel = worldOf(surfaces, undefined, { contentstransparent });
 
   try {
     cl.worldmodel = worldmodel;
@@ -1415,11 +1250,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
 // QuakeSpasm gl_rmain.c R_RotateForEntity, as r_brush.c R_DrawBrushModel calls
 // it. What the scale does to culling is in frontend/brush_entity_test.ts.
 Deno.test("a brush entity is posed with its scale", () => {
-  const model = {
-    firstmodelsurface: 0,
-    nummodelsurfaces: 0,
-    surfaces: [],
-  };
+  const model = worldOf([]);
   const entity = {
     origin: new Float32Array(3),
     angles: new Float32Array(3),
@@ -1459,7 +1290,7 @@ Deno.test("rDrawBrushModel poses the group by the row", () => {
     frame: 0,
     alpha: ENTALPHA_DEFAULT,
     scale: ENTSCALE_DEFAULT,
-    model: { firstmodelsurface: 0, nummodelsurfaces: 0, surfaces: [] },
+    model: worldOf([]),
   };
   const oldScene = rState.scene;
   try {
@@ -1489,54 +1320,27 @@ Deno.test("rDrawBrushModel poses the group by the row", () => {
 
 Deno.test("an inline model's entities share its loadWorld geometry, freed only at clearWorld", async () => {
   const brushMeshes = await import("../../src/render/brush_meshes.ts");
-  const texture = {
-    name: "door",
-    animTotal: 0,
-    glTexture: rTextureAdd({ id: 880101 }),
-    alternateAnims: {
-      name: "+adoor",
-      animTotal: 0,
-      glTexture: rTextureAdd({ id: 880102 }),
-    },
+  const door = {
+    ...texture("door", 880101),
+    alternateAnims: texture("+adoor", 880102),
   };
-  const poly = (base) => {
-    const verts = new Float32Array(4 * mod_types.VERTEXSIZE);
-    for (let i = 0; i < verts.length; i++) verts[i] = base + i;
-    return { numverts: 4, verts, next: null, flags: 0, chain: null };
-  };
-  const surf = (page, base) => ({
-    flags: 0,
-    polys: poly(base),
-    plane: { normal: new Float32Array([0, 0, 1]) },
-    texinfo: { texture, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
-    texturemins: [0, 0],
-    extents: [0, 0],
-    lightS: 0,
-    lightT: 0,
-    lightmaptexturenum: page,
-    styles: new Uint8Array([0, 255, 255, 255]),
-    cached_light: new Float32Array(4),
-    dlightframe: 0,
-    dlightbits: new Uint32Array(4),
+  const surf = (lightmaptexturenum, x) => ({
+    verts: square(16, x),
+    texinfo: { texture: door, vecs: VECS },
+    lightmaptexturenum,
+    styles: [0, 255, 255, 255],
   });
-  const surfaces = [surf(0, 0), surf(0, 10), surf(1, 20)];
-  const worldmodel = {
-    numsurfaces: 3,
-    surfaces,
-    numleafs: 0,
-    leafs: [null],
+  const worldmodel = worldOf([surf(0, 0), surf(0, 10), surf(1, 20)], [], {
     numsubmodels: 2,
     submodels: [{ firstface: 0, numfaces: 1 }, { firstface: 1, numfaces: 2 }],
-  };
+  });
   const model = {
+    ...worldmodel,
     mins: new Float32Array([0, 0, 0]),
     maxs: new Float32Array([64, 64, 64]),
     radius: 64,
     firstmodelsurface: 1,
     nummodelsurfaces: 2,
-    surfaces,
-    nodes: [{}],
-    hulls: [{ firstclipnode: 0 }],
   };
   const makeEntity = () => ({
     origin: new Float32Array(3),
@@ -1652,11 +1456,6 @@ Deno.test("buildLightmaps loads an external brush model's rows after the world's
       worldDescFirstRow(box),
     )?.solid ?? [];
     assertEqual(groups.length > 0, true, "its geometry");
-    assertEqual(
-      box.surfaces.slice(0, box.numsurfaces).every((s) => s.polys === null),
-      true,
-      "its polygons freed",
-    );
 
     // one first drawn during the map: its materials go after the map's
     const late = load("maps/__ext_b_late.bsp");
@@ -1694,40 +1493,27 @@ Deno.test("buildLightmaps loads an external brush model's rows after the world's
 
 Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid surface", async () => {
   const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
-  const { MLeaf, MNode, MPlane } = mod_types;
   const bsp = await import("../../src/sim/model/bspfile.ts");
 
   // a plane at z = 0, water below (leaf 1, its PVS sees itself) and air above
   // (leaf 2, sees itself): neither leaf's PVS sees the other, as in a map not
   // vised for transparent water
-  const water = new MLeaf();
-  water.contents = bsp.CONTENTS_WATER;
-  water.compressedVis = new Uint8Array([0x01]);
-  water.compressedVisOffset = 0;
-  water.firstmarksurface = [{ flags: SURF_DRAWTURB }];
-  water.nummarksurfaces = 1;
-  const air = new MLeaf();
-  air.contents = bsp.CONTENTS_EMPTY;
-  air.compressedVis = new Uint8Array([0x02]);
-  air.compressedVisOffset = 0;
-  const solid = new MLeaf();
-  solid.contents = bsp.CONTENTS_SOLID;
-  const plane = new MPlane();
-  plane.normal[2] = 1;
-  plane.dist = 0;
-  const node = new MNode();
-  node.plane = plane;
-  node.contents = 0;
-  node.children = [air, water];
-  water.parent = node;
-  air.parent = node;
-  const world = {
-    numleafs: 2,
-    leafs: [solid, water, air],
-    nodes: [node],
-    surfaces: water.firstmarksurface,
-    numsurfaces: 1,
-  };
+  const water = 1, air = 2; // the leafs' numbers
+  const surfaces = [{ flags: SURF_DRAWTURB }];
+  const leafs = [
+    null,
+    { contents: bsp.CONTENTS_WATER, visofs: 0, surfaces },
+    { contents: bsp.CONTENTS_EMPTY, visofs: 1 },
+  ];
+  const world = makeBrushModel({
+    root: {
+      plane: { normal: [0, 0, 1] },
+      children: [leafs[air], leafs[water]],
+    },
+    leafs,
+    surfaces,
+    visdata: new Uint8Array([0x01, 0x02]),
+  });
   const visible = new Uint8Array(1);
   const mark = () =>
     worldMarkLeaves(world, frontState, rOrigin, false, visible);
@@ -1735,10 +1521,11 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
   const oldLeaf = frontState.rViewLeaf;
   const oldOld = frontState.rOldViewLeaf;
   const oldOrigin = Array.from(rOrigin);
-  const marked = (leaf) => leaf.visframe === frontState.rVisFrameCount;
+  const marked = (leaf) =>
+    world.leafs.visframe[leaf] === frontState.rVisFrameCount;
   try {
     frontState.rViewLeaf = water;
-    frontState.rOldViewLeaf = null;
+    frontState.rOldViewLeaf = -1;
 
     // 3 units under the surface: the air above is within 8 units
     rOrigin.set([0, 0, -3]);
@@ -1774,14 +1561,8 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
     assertEqual(marked(air), true, "and sees the air");
 
     // a leaf with no liquid surface keeps its own PVS, whatever the origin
-    const plain = new MLeaf();
-    plain.contents = bsp.CONTENTS_WATER;
-    plain.compressedVis = water.compressedVis;
-    plain.compressedVisOffset = 0;
-    plain.parent = node;
-    world.leafs[1] = plain;
-    frontState.rViewLeaf = plain;
-    frontState.rOldViewLeaf = null;
+    world.leafs.liquid[water] = 0;
+    frontState.rOldViewLeaf = -1;
     rOrigin.set([0, 0, -3]);
     mark();
     assertEqual(marked(air), false, "the leaf's own PVS");
@@ -1908,8 +1689,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", () => {
   };
 
   try {
-    cl.worldmodel = waterBatchWorld(2, () =>
-      SURF_DRAWTURB | mod_types.SURF_DRAWTILED).worldmodel;
+    cl.worldmodel = worldOf(waterSurfaces(2, () => TILED));
     cl.modelPrecache.fill(null);
     TR_BuildLightmaps();
 

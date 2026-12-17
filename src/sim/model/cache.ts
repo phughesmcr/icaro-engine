@@ -17,17 +17,12 @@ import {
   type AliasHdr,
   IDPOLYHEADER,
   IDSPRITEHEADER,
-  isLeafNode,
-  type MLeaf,
-  type MNode,
   mod_alias,
   mod_brush,
   mod_ext_invalid,
   mod_sprite,
   Model,
   type ModelCacheData,
-  type MPlane,
-  type MSurface,
   Texture,
 } from "./types.ts";
 import { createModelState, type ModelState } from "./model_state.ts";
@@ -350,18 +345,6 @@ export class ModelCache {
     this.state.uploader.loadExternalSkin(texture, name);
   }
 
-  /** Delegates to the bound uploader's `subdivideSurface` (`modSubdivideSurfaceHook`). */
-  subdivideSurface(s: MSurface): void {
-    if (this.state.uploader === null) return;
-    this.state.uploader.subdivideSurface(s);
-  }
-
-  /** Delegates to the bound uploader's `polyForUnlitSurface` (`modPolyForUnlitSurfaceHook`). */
-  polyForUnlitSurface(s: MSurface): void {
-    if (this.state.uploader === null) return;
-    this.state.uploader.polyForUnlitSurface(s);
-  }
-
   /** Delegates to the bound uploader's `makeAliasModelDisplayLists`. */
   makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void {
     if (this.state.uploader === null) return;
@@ -517,23 +500,21 @@ export class ModelCache {
   }
 
   /**
-   * Returns the decompressed PVS row for `leaf` in `model` (`modLeafPVS`),
-   * returning `#novis` for solid leaf 0. Performs zero allocations once sized.
+   * Returns the decompressed PVS row for leaf number `leaf` in `model`
+   * (`modLeafPVS`), returning `#novis` for solid leaf 0. Performs zero
+   * allocations once sized.
    */
-  leafPVS(leaf: MLeaf, model: Model): Uint8Array {
-    if (
-      model.leafs !== null &&
-      model.leafs.length > 0 &&
-      leaf === model.leafs[0]
-    ) {
+  leafPVS(leaf: number, model: Model): Uint8Array {
+    if (leaf === 0) {
       if (((model.numleafs + 7) >> 3) > this.#novis.length) {
         this.allocVisBuffers(model.numleafs); // model built without loadLeafs
       }
       return this.#novis;
     }
+    const visofs = model.leafs!.visofs[leaf]; // the caller has a leaf of it
     return this.decompressVis(
-      leaf.compressedVis,
-      leaf.compressedVisOffset,
+      visofs < 0 ? null : model.visdata,
+      visofs,
       model,
     );
   }
@@ -568,41 +549,25 @@ export class ModelCache {
   }
 
   /**
-   * Walks the BSP tree of `model` from root node `0` to the leaf containing
-   * point `p` (`modPointInLeaf`). Performs zero per-call allocations.
+   * Walks the BSP tree of `model` from its root to the leaf containing point
+   * `p` (`modPointInLeaf`), and returns the leaf's number. Performs zero
+   * per-call allocations.
    */
-  pointInLeaf(p: ArrayLike<number>, model: Model | null): MLeaf {
-    if (
-      model === null ||
-      model === undefined ||
-      model.nodes === null ||
-      model.nodes === undefined ||
-      model.nodes.length === 0
-    ) {
+  pointInLeaf(p: ArrayLike<number>, model: Model | null): number {
+    const nodes = model === null ? null : model.nodes;
+    if (nodes === null || nodes.length === 0) {
       return this.#sysError("Mod_PointInLeaf: bad model");
     }
 
-    let node: MNode | MLeaf = model.nodes[0];
-
-    while (true) {
-      if (isLeafNode(node)) {
-        return node;
-      }
-
-      const plane: MPlane | null = node.plane;
-      if (plane === null) {
-        return this.#sysError("Mod_PointInLeaf: node without plane");
-      }
-      const n: Float32Array = plane.normal;
-      const d: number = p[0] * n[0] + p[1] * n[1] + p[2] * n[2] - plane.dist;
-      const next: MNode | MLeaf | null = d > 0 ?
-        node.children[0] :
-        node.children[1];
-      if (next === null) {
-        return this.#sysError("Mod_PointInLeaf: null child");
-      }
-      node = next;
+    const { normal, dist, children } = nodes;
+    let node = 0;
+    while (node >= 0) {
+      const n = node * 3;
+      const d = p[0] * normal[n] + p[1] * normal[n + 1] +
+        p[2] * normal[n + 2] - dist[node];
+      node = children[node * 2 + (d > 0 ? 0 : 1)];
     }
+    return ~node;
   }
 
   /**

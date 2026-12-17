@@ -38,6 +38,7 @@ import {
 } from "./sky_room.ts";
 import {
   contentsLiquid,
+  viewLeafContents,
   viewRefused,
   viewSetup,
   type ViewState,
@@ -88,7 +89,7 @@ function drawSkyRoom(
   }
   vectorCopy(view.origin, rOrigin);
   state.rViewLeaf = modPointInLeaf(rOrigin, world.worldmodel!);
-  state.rOldViewLeaf = null; // mark its leaves
+  state.rOldViewLeaf = -1; // mark its leaves
 
   try {
     viewSetup(scene, state, frame);
@@ -96,7 +97,7 @@ function drawSkyRoom(
     const { instances } = scene.tables;
     instancesFillEntities(instances, frame, world.worldmodel, state);
     aliasLightFill(instances, frame, world);
-    rFillStains();
+    rFillStains(world.worldmodel);
     lightmapViewFill(view, world.worldmodel, state.rFrameCount);
     scene.draw("skyroom");
     skyroomPass.frame = state.rFrameCount;
@@ -107,7 +108,7 @@ function drawSkyRoom(
     vectorCopy(_savedAngles, view.angles);
     vectorCopy(_savedEye, rOrigin);
     state.rViewLeaf = viewleaf;
-    state.rOldViewLeaf = null; // and the view's again
+    state.rOldViewLeaf = -1; // and the view's again
     // static entities are added by each world walk
     frame.numvisedicts = numvisedicts;
   }
@@ -133,8 +134,7 @@ export function viewPassesDraw(
   view.skyMask = false;
   // before the skyroom's leaf goes in: the backend warps the view before this
   // one, and picks this one's target, in the first pass
-  view.inLiquid = state.rViewLeaf !== null &&
-    contentsLiquid(state.rViewLeaf.contents);
+  view.inLiquid = contentsLiquid(viewLeafContents(state));
   view.refused = viewRefused(state, world);
   if (view.refused) {
     scene.draw("view");
@@ -175,7 +175,7 @@ export function viewPassesDraw(
   // inside a wall any sky seen is not the view's
   if (view.viewtarget === -1) {
     skyroomPass.visible = (scene.tables.world.sky.count > 0 || brushSky) &&
-      state.rViewLeaf?.contents !== CONTENTS_SOLID;
+      viewLeafContents(state) !== CONTENTS_SOLID;
   }
 
   // Once a frame, at its first view on the screen. Deviation:
@@ -196,7 +196,7 @@ export function viewPassesDraw(
   }
   // after the step: an effect it runs may start a light
   aliasLightFill(instances, frame, world);
-  rFillStains();
+  rFillStains(worldmodel);
   lightmapViewFill(view, worldmodel, state.rFrameCount);
   view.brushPolys = state.cBrushPolys;
   scene.draw("view");

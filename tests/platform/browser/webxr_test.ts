@@ -3,6 +3,7 @@
 
 import { assertAlmostEquals } from "@std/assert";
 import { assert, assertEqual } from "../../support/assert.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 import { withInputDom } from "../../support/fake_input_dom.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
@@ -920,15 +921,14 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
 
   // One plane at x = 64 + S / 2: the body (x = 64) is behind it in an
   // empty leaf, the head (x = 64 + S) is in front of it in water.
-  const emptyLeaf = { contents: -1 };
-  const waterLeaf = { contents: -3 };
-  const worldmodel = {
-    nodes: [{
-      contents: 0,
-      plane: { normal: new Float32Array([1, 0, 0]), dist: 64 + S / 2 },
-      children: [waterLeaf, emptyLeaf],
-    }],
-  };
+  const WATER = 1, EMPTY = 2; // the leafs' numbers
+  const worldmodel = makeBrushModel({
+    root: {
+      plane: { normal: [1, 0, 0], dist: 64 + S / 2 },
+      children: [{ contents: -3 }, { contents: -1 }],
+    },
+    surfaces: [],
+  });
 
   const savedModel = cl.worldmodel;
   const savedWorldEntity = frontState.rWorldEntity;
@@ -958,7 +958,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
       "desktop r_origin is vieworg",
     );
     assert(
-      frontState.rViewLeaf === emptyLeaf,
+      frontState.rViewLeaf === EMPTY,
       "desktop view leaf is the body's",
     );
 
@@ -976,7 +976,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     // Presenting but no pose yet: still the body
     begin();
     assert(render.rOrigin[0] === 64, "no pose yet: r_origin is vieworg");
-    assert(frontState.rViewLeaf === emptyLeaf, "no pose yet: body leaf");
+    assert(frontState.rViewLeaf === EMPTY, "no pose yet: body leaf");
 
     // the rig is posed and the eyes are known
     gl_frustum.viewSetupXRFrusta(threeScene);
@@ -992,7 +992,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
         Math.abs(render.rOrigin[2]) < 1e-3,
       "head y and z",
     );
-    assert(frontState.rViewLeaf === waterLeaf, "view leaf is the head's");
+    assert(frontState.rViewLeaf === WATER, "view leaf is the head's");
 
     // A teleport (view origin jump) drops the stale head for that frame
     render.rRefdef.vieworg.set([64 + 1000, 32, 0]);
@@ -1019,7 +1019,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     begin();
     assert(render.rOrigin[0] === 64, "after the session r_origin is vieworg");
     assert(
-      frontState.rViewLeaf === emptyLeaf,
+      frontState.rViewLeaf === EMPTY,
       "after the session the body leaf",
     );
     fire("sessionstart");

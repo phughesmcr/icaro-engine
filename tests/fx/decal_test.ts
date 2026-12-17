@@ -10,27 +10,26 @@ import {
   r_part_maxdecals,
 } from "../../src/fx/decal.ts";
 import { ParticleType } from "../../src/fx/particle_type.ts";
-import { SURF_DRAWTURB } from "../../src/sim/model/types.ts";
+import { SURF_DRAWTURB, SURF_PLANEBACK } from "../../src/sim/model/types.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
+
+const UP = { normal: [0, 0, 1] };
 
 /** A floor 128 units square at height 0, facing up */
 function floor(flags = 0) {
-  const corners = [[-64, -64], [-64, 64], [64, 64], [64, -64]];
-  const plane = { normal: new Float32Array([0, 0, 1]), dist: 0 };
-  const node = {
-    contents: 0,
-    plane,
-    firstsurface: 0,
-    numsurfaces: 1,
-    children: [{ contents: -1 }, { contents: -2 }],
-  };
-  return {
-    nodes: [node],
+  return makeBrushModel({
+    root: {
+      plane: UP,
+      numsurfaces: 1,
+      children: [{ contents: -1 }, { contents: -2 }],
+    },
     hulls: [{ firstclipnode: 0 }],
-    surfaces: [{ flags, plane, firstedge: 0, numedges: 4 }],
-    surfedges: new Int32Array([0, 1, 2, 3]),
-    edges: new Uint32Array([0, 1, 1, 2, 2, 3, 3, 0]),
-    vertexes: new Float32Array(corners.flatMap(([x, y]) => [x, y, 0])),
-  };
+    surfaces: [{
+      flags,
+      plane: UP,
+      verts: [[-64, -64, 0], [-64, 64, 0], [64, 64, 0], [64, -64, 0]],
+    }],
+  });
 }
 
 function decalType() {
@@ -104,9 +103,7 @@ Deno.test("water takes no decals, nor a surface facing away", () => {
   pscriptClearDecals();
   mark(floor(SURF_DRAWTURB), 8);
   assertEqual(decals.count, 0);
-  const back = floor();
-  back.surfaces[0].flags = 2; // SURF_PLANEBACK: it faces down
-  mark(back, 8);
+  mark(floor(SURF_PLANEBACK), 8);
   assertEqual(decals.count, 0);
 });
 

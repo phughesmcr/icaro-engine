@@ -14,14 +14,11 @@ import {
   WORLD_MATERIAL_CYCLE,
   WORLD_MATERIAL_MIRROR,
 } from "../../platform/ports/scene_port.ts";
-import {
-  type MSurface,
-  SURF_DRAWTURB,
-  type Texture,
-} from "../../sim/model/types.ts";
+import { SURF_DRAWTURB, type Texture } from "../../sim/model/types.ts";
 import { rLitWaterActive } from "./lightmap.ts";
 import { liquidAlpha, liquidAlphaUpdate, liquidWorld } from "./liquid_alpha.ts";
 import { textureAnimation } from "./texture_anim.ts";
+import type { SurfaceSpan } from "./world_desc.ts";
 
 // the table's textures, their numbers, and the surface flags that pick a
 // liquid's alpha (the texture's name sets them, so any of its surfaces' do)
@@ -47,34 +44,40 @@ export function worldMaterialsClear(): void {
 }
 
 /**
- * Writes each surface's material into `material` (-1 without a texture) and
- * numbers the textures the table doesn't have yet. Returns those, with their
- * frames at `tenths` (textureAnimationTenths). Allocates, at a load.
+ * Writes the material of each surface of `spans` into `material` (-1 without a
+ * texture) and numbers the textures the table doesn't have yet. Returns those,
+ * with their frames at `tenths` (textureAnimationTenths). Allocates, at a load.
  */
 export function worldMaterialsAdd(
-  surfaces: readonly (MSurface | null)[],
+  spans: readonly SurfaceSpan[],
   material: Int32Array,
   tenths: number,
 ): MaterialRows {
-  const first = _textures.length;
-  for (let k = 0; k < surfaces.length; k++) {
-    const surf = surfaces[k];
-    const texture = surf?.texinfo?.texture ?? null;
-    if (surf === null || texture === null) {
-      material[k] = -1;
-      continue;
+  const firstMaterial = _textures.length;
+  let k = 0;
+  for (const { model, first, count } of spans) {
+    const { flags, texinfo } = model.surfaces!; // a brush model has both
+    const textures = model.texinfo!.texture;
+    for (let surf = first; surf < first + count; surf++, k++) {
+      const texture = textures[texinfo[surf]];
+      if (texture === null) {
+        material[k] = -1;
+        continue;
+      }
+      let m = _numberOf.get(texture);
+      if (m === undefined) {
+        m = _textures.length;
+        _textures.push(texture);
+        _liquidFlags.push(
+          (flags[surf] & SURF_DRAWTURB) !== 0 ? flags[surf] : 0,
+        );
+        _numberOf.set(texture, m);
+      }
+      material[k] = m;
     }
-    let m = _numberOf.get(texture);
-    if (m === undefined) {
-      m = _textures.length;
-      _textures.push(texture);
-      _liquidFlags.push((surf.flags & SURF_DRAWTURB) !== 0 ? surf.flags : 0);
-      _numberOf.set(texture, m);
-    }
-    material[k] = m;
   }
 
-  const numMaterials = _textures.length - first;
+  const numMaterials = _textures.length - firstMaterial;
   const materialTexture = new Int32Array(numMaterials);
   const materialFlags = new Uint8Array(numMaterials);
   const materialName: string[] = [];
@@ -85,7 +88,7 @@ export function worldMaterialsAdd(
     alpha: new Float64Array(numMaterials).fill(1),
   };
   for (let i = 0; i < numMaterials; i++) {
-    const t = _textures[first + i];
+    const t = _textures[firstMaterial + i];
     materialTexture[i] = t.glTexture;
     let flags = 0;
     if (t.animTotal > 0) flags |= WORLD_MATERIAL_CYCLE;
@@ -96,7 +99,7 @@ export function worldMaterialsAdd(
     materialCycle.push(textureCycle(t));
     materialFrames.texture[i] = textureAnimation(t, 0, tenths).glTexture;
     materialFrames.alternate[i] = textureAnimation(t, 1, tenths).glTexture;
-    const liquid = _liquidFlags[first + i];
+    const liquid = _liquidFlags[firstMaterial + i];
     // a map's own are set by its first view, which parses its worldspawn
     if (liquid !== 0) materialFrames.alpha[i] = liquidAlpha(liquid);
   }

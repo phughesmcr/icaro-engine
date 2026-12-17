@@ -6,7 +6,6 @@
 // camera. Core: nothing here imports three.
 
 import type { Entity } from "../../sim/entity_types.ts";
-import type { MLeaf } from "../../sim/model/types.ts";
 import type { Vec3Read } from "../../sim/mathlib.ts";
 import type { Scene } from "../../platform/ports/scene_port.ts";
 import type {
@@ -37,8 +36,8 @@ import { rSetFrustum, viewSetupXRFrusta } from "./view_frustum.ts";
 export interface ViewState {
   readonly rWorldEntity: Entity | null;
   rFrameCount: number;
-  rViewLeaf: MLeaf | null;
-  rOldViewLeaf: MLeaf | null;
+  rViewLeaf: number;
+  rOldViewLeaf: number;
 }
 
 const _xrLastViewOrg = new Float32Array(3); // vieworg of the last XR frame
@@ -106,7 +105,17 @@ export function viewBegin(
 
   // R_SetupFrame passed 0 with no leaf, which vSetContentsColor treats as
   // empty; CONTENTS_EMPTY keeps 0 free to mean "won't draw".
-  return state.rViewLeaf !== null ? state.rViewLeaf.contents : CONTENTS_EMPTY;
+  return viewLeafContents(state);
+}
+
+/** The contents of the view leaf, CONTENTS_EMPTY with none. */
+export function viewLeafContents(
+  state: Pick<ViewState, "rWorldEntity" | "rViewLeaf">,
+): number {
+  const leafs = state.rWorldEntity?.model?.leafs ?? null;
+  return leafs !== null && state.rViewLeaf >= 0 ?
+    leafs.contents[state.rViewLeaf] :
+    CONTENTS_EMPTY;
 }
 
 /**
@@ -136,10 +145,10 @@ export function viewSetup(
   view.fovScaleX = 1;
   view.fovScaleY = 1;
   if (
-    state.rViewLeaf !== null &&
+    state.rViewLeaf >= 0 &&
     waterWarpFovActive(
       r_waterwarp.value,
-      state.rViewLeaf.contents,
+      viewLeafContents(state),
       view.forceunderwater,
     )
   ) {

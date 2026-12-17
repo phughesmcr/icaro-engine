@@ -8,7 +8,7 @@ import {
 } from "../../../src/render/frontend/new_map.ts";
 import { newInstanceTable } from "../../../src/render/shared/tables.ts";
 import { instanceKey } from "../../../src/render/frontend/instances.ts";
-import { Entity } from "../../../src/sim/entity_types.ts";
+import { Efrag, Entity } from "../../../src/sim/entity_types.ts";
 import {
   partInitParticles,
   partState,
@@ -23,8 +23,9 @@ import type {
   RenderFrame,
   RenderWorld,
 } from "../../../src/platform/ports/view_port.ts";
-import { stainChangedSurfaces } from "../../../src/fx/stain.ts";
-import type { Model, MSurface } from "../../../src/sim/model/types.ts";
+import { stainChangedSurfaces, stainMaps } from "../../../src/fx/stain.ts";
+import type { Model, Texture } from "../../../src/sim/model/types.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 
 /** A scene that records what it is asked. */
 function fakeScene() {
@@ -57,10 +58,8 @@ function fakeScene() {
 function newState(): NewMapState {
   return {
     rWorldEntity: null,
-    // deno-lint-ignore no-explicit-any
-    rViewLeaf: {} as any,
-    // deno-lint-ignore no-explicit-any
-    rOldViewLeaf: {} as any,
+    rViewLeaf: 5,
+    rOldViewLeaf: 6,
     rFrameCount: 99,
     rVisFrameCount: 12,
     skytexturenum: 40,
@@ -69,18 +68,15 @@ function newState(): NewMapState {
 }
 
 function worldOf(names: (string | null)[]): RenderWorld {
-  const worldmodel = {
-    numsurfaces: 0,
+  const worldmodel = makeBrushModel({
     surfaces: [],
-    numleafs: 1,
-    leafs: [{ efrags: {} }, { contents: -1, nummarksurfaces: 0 }],
-    numsubmodels: 0,
-    submodels: null,
+    root: { contents: -1 },
     numtextures: names.length,
     textures: names.map((name) =>
-      name === null ? null : { name, glTexture: -1 }
+      name === null ? null : { name, glTexture: -1 } as Texture
     ),
-  } as unknown as Model;
+  });
+  worldmodel.leafs!.efrags = [new Efrag()];
   return {
     worldmodel,
     modelPrecache: [null, worldmodel],
@@ -128,7 +124,7 @@ Deno.test("a new map starts the renderer's state and the render keys again", () 
   const state = newState();
   const first = worldOf([]);
   newMap(scene, state, first, frame);
-  assertEquals([state.rViewLeaf, state.rOldViewLeaf], [null, null]);
+  assertEquals([state.rViewLeaf, state.rOldViewLeaf], [-1, -1]);
   assertEquals([state.rFrameCount, state.rVisFrameCount], [1, 0]);
 
   const entity = state.rWorldEntity!;
@@ -145,7 +141,7 @@ Deno.test("a new map starts the renderer's state and the render keys again", () 
   assertEquals(other.renderKey, 0);
   assertEquals(instanceKey(other), 1, "from 1, whatever it was: " + key);
   assertEquals(tables.instances.bones[0], null);
-  assertEquals(second.worldmodel!.leafs![0].efrags, null);
+  assertEquals(second.worldmodel!.leafs!.efrags, null);
 });
 
 Deno.test("a new map finds its last sky and mirror textures", () => {
@@ -174,10 +170,10 @@ Deno.test("a new map clears the last one's particles", () => {
 
 Deno.test("a new map takes the last one's stains away", () => {
   const { scene } = fakeScene();
-  const surf = { stainChanged: true } as MSurface;
-  stainChangedSurfaces.push(surf);
+  stainMaps.set(3, new Uint8Array(12));
+  stainChangedSurfaces.push(3);
   newMap(scene, newState(), worldOf([]), frame);
-  assertEquals([surf.stainChanged, stainChangedSurfaces.length], [false, 0]);
+  assertEquals([stainMaps.size, stainChangedSurfaces.length], [0, 0]);
 });
 
 // its surfaces are the world's, built with them

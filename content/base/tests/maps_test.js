@@ -76,6 +76,7 @@ import {
   modClearAll,
   modForName,
   modInit,
+  modRegisterUploader,
   rInitTextures,
 } from "../../../src/sim/model/load.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
@@ -556,10 +557,10 @@ for (const name of descs.keys()) {
     // the leafs a vis row has bits for (dmodel_t.visleafs), not leaf 0
     assertEqual(w.numleafs, 1, "visleafs");
     assertEqual(w.leafs.length, 2, "leafs");
-    assertEqual(w.leafs[0].contents, bspfile.CONTENTS_SOLID, "leaf 0");
-    assertEqual(w.leafs[1].contents, bspfile.CONTENTS_EMPTY, "leaf 1");
-    assertEqual(w.leafs[1].nummarksurfaces, w.numsurfaces, "marksurfaces");
-    assertEqual(w.leafs[1].compressedVis, null, "no vis");
+    assertEqual(w.leafs.contents[0], bspfile.CONTENTS_SOLID, "leaf 0");
+    assertEqual(w.leafs.contents[1], bspfile.CONTENTS_EMPTY, "leaf 1");
+    assertEqual(w.leafs.nummarksurfaces[1], w.numsurfaces, "marksurfaces");
+    assertEqual(w.leafs.visofs[1], -1, "no vis");
     assertEqual(w.visdata, null, "no visdata");
 
     // the faces: each wall is cut into ROOM_TILE tiles
@@ -569,15 +570,6 @@ for (const name of descs.keys()) {
       2 * (tiles(D, H) + tiles(W, H) + tiles(W, D)),
       "faces",
     );
-    // the lighting lump is exactly the faces' lightmaps, one after another,
-    // each (extents / 16 + 1) squared (CalcSurfaceExtents' numbers)
-    let expected = 0;
-    for (const s of w.surfaces) {
-      assertEqual(s.sampleOffset, expected, "a face's lightofs");
-      assert(s.extents[0] <= ROOM_TILE && s.extents[1] <= ROOM_TILE, "extents");
-      expected += ((s.extents[0] >> 4) + 1) * ((s.extents[1] >> 4) + 1);
-    }
-    assertEqual(w.lightdata.length, expected, "lighting lump");
     assert(
       w.lightdata.every((v) => v >= desc.light[0] && v <= desc.light[1]),
       "lightmap range",
@@ -587,18 +579,20 @@ for (const name of descs.keys()) {
     // the room is on its front: its normal is the plane's, negated for a
     // back-facing plane (SURF_PLANEBACK), and the centre is on that side
     const centre = [W / 2, D / 2, H / 2];
-    for (const [i, s] of w.surfaces.entries()) {
-      const sign = (s.flags & SURF_PLANEBACK) !== 0 ? -1 : 1;
-      const n = s.plane.normal;
+    const { surfaces, planes } = w;
+    for (let i = 0; i < w.numsurfaces; i++) {
+      const sign = (surfaces.flags[i] & SURF_PLANEBACK) !== 0 ? -1 : 1;
+      const p = surfaces.plane[i];
+      const n = planes.normal.subarray(p * 3, p * 3 + 3);
       let side = 0;
       for (let k = 0; k < 3; k++) side += centre[k] * n[k];
       assert(
-        (side - s.plane.dist) * sign > 0,
+        (side - planes.dist[p]) * sign > 0,
         "face " + i + " does not face the room",
       );
       const pts = [];
-      for (let k = 0; k < s.numedges; k++) {
-        const v = surfaceVertex(w, s, k);
+      for (let k = 0; k < surfaces.numedges[i]; k++) {
+        const v = surfaceVertex(w, i, k);
         pts.push(w.vertexes.subarray(v, v + 3));
       }
       const area = [0, 0, 0]; // Newell's sum: counter-clockwise is positive
@@ -615,11 +609,13 @@ for (const name of descs.keys()) {
     }
 
     // two textures, 64x64, four mip levels each, none a special one. A server
-    // keeps no pixels, so load the map as a client does.
+    // keeps no pixels, so load the map as a client with a renderer does.
     assertEqual(w.numtextures, 2, "textures");
     modClearAll();
     modSetLoadClientAssets(true);
+    modRegisterUploader(new Proxy({}, { get: () => () => -1 }));
     const drawn = modForName(w.name, true);
+    modRegisterUploader(null);
     modSetLoadClientAssets(false);
     for (const [i, texname] of [MAPTEX_FLOOR, MAPTEX_WALL].entries()) {
       const tx = drawn.textures[i];
@@ -632,11 +628,23 @@ for (const name of descs.keys()) {
         texname + " has a fullbright index",
       );
     }
+    // the lighting lump is exactly the faces' lightmaps, one after another,
+    // each (extents / 16 + 1) squared (CalcSurfaceExtents' numbers)
+    let expected = 0;
+    const { sampleOffset, extents } = drawn.surfaces;
+    for (let i = 0; i < drawn.numsurfaces; i++) {
+      const x = extents[i * 2], y = extents[i * 2 + 1];
+      assertEqual(sampleOffset[i], expected, "a face's lightofs");
+      assert(x <= ROOM_TILE && y <= ROOM_TILE, "extents");
+      expected += ((x >> 4) + 1) * ((y >> 4) + 1);
+    }
+    assertEqual(drawn.lightdata.length, expected, "lighting lump");
+
     // every face has a real texture, not r_notexture_mip
-    for (const s of w.surfaces) {
+    for (const t of surfaces.texinfo) {
+      const texture = w.texinfo.texture[t];
       assert(
-        s.texinfo.texture === w.textures[0] ||
-          s.texinfo.texture === w.textures[1],
+        texture === w.textures[0] || texture === w.textures[1],
         "texinfo",
       );
     }

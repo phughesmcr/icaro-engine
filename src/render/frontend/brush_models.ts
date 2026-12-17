@@ -10,15 +10,9 @@ import type {
   SceneResources,
   ViewRecord,
 } from "../../platform/ports/scene_port.ts";
-import {
-  type Model,
-  type MSurface,
-  SURF_DRAWSKY,
-  SURF_DRAWTURB,
-} from "../../sim/model/types.ts";
+import type { Model } from "../../sim/model/types.ts";
 import { textureAnimationTenths } from "./texture_anim.ts";
 import {
-  buildSurfaceDisplayList,
   surfaceRowsBuild,
   worldDescFirstRow,
   worldDescNumRows,
@@ -72,32 +66,14 @@ export function brushModelFirstRow(model: Model): number {
   return row;
 }
 
-/**
- * The descriptor of `model`'s surfaces, from row `firstSurface`. A solid
- * surface without its polygon (the world's go at loadWorld) gets it for the
- * copy. Allocates.
- */
+/** The descriptor of `model`'s surfaces, from row `firstSurface`. Allocates. */
 export function brushModelDescBuild(
   model: Model,
   firstSurface: number,
   tenths: number,
 ): BrushModelDesc {
-  const own = model.surfaces!; // the caller's
-  const surfaces: (MSurface | null)[] = [];
-  for (let i = 0; i < model.nummodelsurfaces; i++) {
-    const surf = own[model.firstmodelsurface + i] ?? null;
-    surfaces.push(surf);
-    if (surf === null || surf.polys !== null) continue;
-    if ((surf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) !== 0) continue;
-    buildSurfaceDisplayList(surf, model);
-  }
   const firstMaterial = worldMaterialsCount();
-  const rows = surfaceRowsBuild(surfaces, tenths);
-  for (let i = 0; i < surfaces.length; i++) {
-    const surf = surfaces[i];
-    if (surf === null) continue;
-    if ((surf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) !== 0) continue;
-    surf.polys = null; // the rows hold its vertices now
-  }
+  const { firstmodelsurface: first, nummodelsurfaces: count } = model;
+  const rows = surfaceRowsBuild([{ model, first, count }], tenths);
   return { ...rows, firstSurface, firstMaterial };
 }

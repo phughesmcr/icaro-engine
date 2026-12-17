@@ -1,23 +1,22 @@
 // Origin: FTEQW engine/client/r_surf.c; FTEQW engine/common/q1bsp.c
 // Lightmap stains: marks that darken a surface's light and fade away. QSS
 // compiles them out, so this follows FTE. A stain is an RGB multiplier a luxel
-// (255 leaves the light alone), kept on the surface from its first one. The
-// renderer multiplies its lightmaps by it and takes the surfaces that changed
-// from `stainChangedSurfaces`.
+// (255 leaves the light alone), kept in `stainMaps` from the surface's first
+// one. The renderer multiplies its lightmaps by it and takes the surfaces that
+// changed from `stainChangedSurfaces`.
 
 import { Cvar } from "../console/cvar_registry.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
-import { angleVectors, dotProduct } from "../sim/mathlib.ts";
+import { angleVectors } from "../sim/mathlib.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import {
-  type MNode,
   type Model,
-  type MSurface,
   SURF_DRAWBACKGROUND,
   SURF_DRAWSKY,
   SURF_DRAWSPRITE,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
+  type SurfaceTable,
 } from "../sim/model/types.ts";
 
 /** How dark a stain gets, 0 (none at all) to 1. @see FTEQW engine/client/renderer.c r_stains */
@@ -29,10 +28,14 @@ export const r_stainfadeammount = new Cvar("r_stainfadeammount", "1");
 /** Whether, and how widely, blood particles stain. @see FTEQW engine/client/renderer.c r_bloodstains */
 export const r_bloodstains = new Cvar("r_bloodstains", "1", true);
 
+/** The map the stains are on: the surface numbers below are its */
+let surfaces: SurfaceTable | null = null;
+/** The stain of each surface that has had one */
+export const stainMaps: Map<number, Uint8Array> = new Map();
 /** Surfaces with a stain still fading */
-const stained: MSurface[] = [];
+const stained: number[] = [];
 /** Surfaces whose stains the renderer has yet to put in its lightmaps */
-export const stainChangedSurfaces: MSurface[] = [];
+export const stainChangedSurfaces: number[] = [];
 let fadeClock = 0;
 
 export function stainRegisterCvars(): void {
@@ -42,9 +45,9 @@ export function stainRegisterCvars(): void {
   cvarRegisterVariable(r_bloodstains);
 }
 
-function markChanged(surf: MSurface): void {
-  if (surf.stainChanged) return;
-  surf.stainChanged = true;
+function markChanged(table: SurfaceTable, surf: number): void {
+  if (table.stainChanged[surf] !== 0) return;
+  table.stainChanged[surf] = 1;
   stainChangedSurfaces.push(surf);
 }
 
@@ -55,50 +58,55 @@ const at = new Float32Array(3);
 const tint = new Float32Array(3);
 
 /** @see FTEQW engine/client/r_surf.c Surf_StainSurf */
-function stainSurface(surf: MSurface): void {
-  const tex = surf.texinfo;
-  const plane = surf.plane;
-  if (tex === null || plane === null) return;
-  let dist = dotProduct(at, plane.normal) - plane.dist;
+function stainSurface(world: Model, table: SurfaceTable, surf: number): void {
+  const normal = world.planes!.normal; // a map with surfaces has both
+  const texinfo = world.texinfo!.vecs;
+  const n = table.plane[surf] * 3;
+  const nx = normal[n], ny = normal[n + 1], nz = normal[n + 2];
+  let dist = at[0] * nx + at[1] * ny + at[2] * nz -
+    world.planes!.dist[table.plane[surf]];
   const rad = radius - Math.abs(dist);
   if (rad < 0) return;
 
-  const n = plane.normal;
-  const x = at[0] - n[0] * dist;
-  const y = at[1] - n[1] * dist;
-  const z = at[2] - n[2] * dist;
-  const vecs = surf.lmvecs ?? tex.vecs;
-  const u = vecs[0];
-  const v = vecs[1];
-  const localS = x * u[0] + y * u[1] + z * u[2] + u[3] - surf.texturemins[0];
-  const localT = x * v[0] + y * v[1] + z * v[2] + v[3] - surf.texturemins[1];
+  const x = at[0] - nx * dist;
+  const y = at[1] - ny * dist;
+  const z = at[2] - nz * dist;
+  const vecs = table.lmvecs ?? texinfo;
+  const u = (table.lmvecs !== null ? surf : table.texinfo[surf]) * 8;
+  const v = u + 4;
+  const localS = x * vecs[u] + y * vecs[u + 1] + z * vecs[u + 2] + vecs[u + 3] -
+    table.texturemins[surf * 2];
+  const localT = x * vecs[v] + y * vecs[v + 1] + z * vecs[v + 2] + vecs[v + 3] -
+    table.texturemins[surf * 2 + 1];
   // world units a texel, as FTE has them (mod_lightscale_broken 0)
-  const sunits = 1 / Math.hypot(u[0], u[1], u[2]);
-  const tunits = 1 / Math.hypot(v[0], v[1], v[2]);
+  const sunits = 1 / Math.hypot(vecs[u], vecs[u + 1], vecs[u + 2]);
+  const tunits = 1 / Math.hypot(vecs[v], vecs[v + 1], vecs[v + 2]);
 
-  const smax = (surf.extents[0] >> surf.lmshift) + 1;
-  const tmax = (surf.extents[1] >> surf.lmshift) + 1;
-  const step = 1 << surf.lmshift;
-  let map = surf.stain;
+  const shift = table.lmshift[surf];
+  const smax = (table.extents[surf * 2] >> shift) + 1;
+  const tmax = (table.extents[surf * 2 + 1] >> shift) + 1;
+  const step = 1 << shift;
+  let map = stainMaps.get(surf);
   for (let t = 0, i = 0; t < tmax; t++) {
     const td = Math.abs((localT - t * step) * tunits) | 0;
     for (let s = 0; s < smax; s++, i += 3) {
       const sd = Math.abs((localS - s * step) * sunits) | 0;
       dist = sd > td ? sd + (td >> 1) : td + (sd >> 1);
       if (dist >= rad) continue;
-      if (map === null) {
-        map = surf.stain = new Uint8Array(smax * tmax * 3).fill(255);
+      if (map === undefined) {
+        map = new Uint8Array(smax * tmax * 3).fill(255);
+        stainMaps.set(surf, map);
       }
       const amount = rad - dist;
       for (let c = 0; c < 3; c++) {
         const value = map[i + c] + amount * tint[c];
         map[i + c] = value < floor ? floor : value > 255 ? 255 : value;
       }
-      if (!surf.stained) {
-        surf.stained = true;
+      if (table.stained[surf] === 0) {
+        table.stained[surf] = 1;
         stained.push(surf);
       }
-      markChanged(surf);
+      markChanged(table, surf);
     }
   }
 }
@@ -107,25 +115,31 @@ function stainSurface(surf: MSurface): void {
 const UNSTAINABLE = SURF_DRAWSKY | SURF_DRAWSPRITE | SURF_DRAWTURB |
   SURF_DRAWTILED | SURF_DRAWBACKGROUND;
 
-/** @see FTEQW engine/common/q1bsp.c Q1BSP_StainNode_r */
-function stainNode(world: Model, node: MNode): void {
-  if (node.contents < 0) return;
-  const plane = node.plane!;
-  const dist = dotProduct(at, plane.normal) - plane.dist;
+/**
+ * Stains the surfaces at or below `node` (a child number: a leaf when negative)
+ * @see FTEQW engine/common/q1bsp.c Q1BSP_StainNode_r
+ */
+function stainNode(world: Model, table: SurfaceTable, node: number): void {
+  if (node < 0) return;
+  const nodes = world.nodes!; // addStain checked
+  const n = nodes.normal;
+  const dist = at[0] * n[node * 3] + at[1] * n[node * 3 + 1] +
+    at[2] * n[node * 3 + 2] - nodes.dist[node];
   if (dist > radius) {
-    stainNode(world, node.children[0] as MNode);
+    stainNode(world, table, nodes.children[node * 2]);
     return;
   }
   if (dist < -radius) {
-    stainNode(world, node.children[1] as MNode);
+    stainNode(world, table, nodes.children[node * 2 + 1]);
     return;
   }
-  for (let i = 0; i < node.numsurfaces; i++) {
-    const surf = world.surfaces![node.firstsurface + i];
-    if ((surf.flags & UNSTAINABLE) === 0) stainSurface(surf);
+  const first = nodes.firstsurface[node];
+  const end = first + nodes.numsurfaces[node];
+  for (let i = first; i < end; i++) {
+    if ((table.flags[i] & UNSTAINABLE) === 0) stainSurface(world, table, i);
   }
-  stainNode(world, node.children[0] as MNode);
-  stainNode(world, node.children[1] as MNode);
+  stainNode(world, table, nodes.children[node * 2]);
+  stainNode(world, table, nodes.children[node * 2 + 1]);
 }
 
 const _forward = new Float32Array(3);
@@ -149,7 +163,12 @@ export function addStain(
   brushCount: number,
 ): void {
   const strength = Math.min(r_stains.value, 1);
-  if (!(strength > 0) || world.nodes === null) return;
+  const table = world.surfaces;
+  if (!(strength > 0) || world.nodes === null || table === null) return;
+  if (table !== surfaces) {
+    wipeStains();
+    surfaces = table;
+  }
   radius = rad;
   floor = 255 - strength * 255;
   tint[0] = red;
@@ -158,12 +177,12 @@ export function addStain(
   at[0] = org[0];
   at[1] = org[1];
   at[2] = org[2];
-  stainNode(world, world.nodes[0]);
+  stainNode(world, table, 0);
 
   for (let i = 0; i < brushCount; i++) {
     const ent = brushes[i];
     const model = ent.model;
-    if (model == null || model.surfaces !== world.surfaces) continue;
+    if (model == null || model.surfaces !== table) continue;
     const x = org[0] - ent.origin[0];
     const y = org[1] - ent.origin[1];
     const z = org[2] - ent.origin[2];
@@ -176,7 +195,7 @@ export function addStain(
       at[1] = -(x * _right[0] + y * _right[1] + z * _right[2]);
       at[2] = x * _up[0] + y * _up[1] + z * _up[2];
     }
-    stainNode(world, model.nodes![model.hulls[0].firstclipnode]);
+    stainNode(world, table, model.hulls[0].firstclipnode);
   }
 }
 
@@ -186,7 +205,7 @@ export function addStain(
  * @see FTEQW engine/client/r_surf.c Surf_LessenStains
  */
 export function lessenStains(frametime: number): void {
-  if (stained.length === 0) return;
+  if (stained.length === 0 || surfaces === null) return;
   const off = !(r_stains.value > 0);
   let amount = 255;
   if (!off) {
@@ -200,7 +219,7 @@ export function lessenStains(frametime: number): void {
   let kept = 0;
   for (let n = 0; n < stained.length; n++) {
     const surf = stained[n];
-    const map = surf.stain!;
+    const map = stainMaps.get(surf)!;
     let left = false;
     for (let i = 0; i < map.length; i++) {
       if (map[i] < limit) {
@@ -210,9 +229,9 @@ export function lessenStains(frametime: number): void {
         map[i] = 255;
       }
     }
-    surf.stained = left;
+    surfaces.stained[surf] = left ? 1 : 0;
     if (left) stained[kept++] = surf;
-    markChanged(surf);
+    markChanged(surfaces, surf);
   }
   stained.length = kept;
 }
@@ -222,13 +241,12 @@ export function lessenStains(frametime: number): void {
  * @see FTEQW engine/client/r_surf.c Surf_WipeStains
  */
 export function wipeStains(): void {
-  for (let n = 0; n < stained.length; n++) {
-    stained[n].stain!.fill(255);
-    stained[n].stained = false;
+  if (surfaces !== null) {
+    surfaces.stained.fill(0);
+    surfaces.stainChanged.fill(0);
+    surfaces = null;
   }
-  for (let n = 0; n < stainChangedSurfaces.length; n++) {
-    stainChangedSurfaces[n].stainChanged = false;
-  }
+  stainMaps.clear();
   stained.length = 0;
   stainChangedSurfaces.length = 0;
   fadeClock = 0;

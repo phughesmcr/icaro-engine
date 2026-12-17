@@ -3,7 +3,7 @@
 // Imports no renderer or game module, so core and dedicated servers can
 // import it.
 
-import type { AliasHdr, MLeaf, MNode, Model } from "./model/types.ts";
+import type { AliasHdr, Model } from "./model/types.ts";
 import { ENTSCALE_DEFAULT, LERP_RESETANIM, LERP_RESETMOVE } from "./limits.ts";
 
 // The vectors of EntityState and Entity are views of one ArrayBuffer per
@@ -106,8 +106,8 @@ export class DLight {
  * @see WinQuake/render.h efrag_t
  */
 export class Efrag {
-  /** BSP leaf containing this entity fragment. */
-  leaf: MLeaf | null = null;
+  /** Number of the BSP leaf containing this entity fragment, -1 for none. */
+  leaf = -1;
   /** Next entity fragment in the same leaf. */
   leafnext: Efrag | null = null;
   /** Owning static entity. */
@@ -196,8 +196,6 @@ export class Entity {
    * @see WinQuake/render.h entity_t.trivial_accept
    */
   trivialAccept = 0;
-  /** For brush models, first world BSP node splitting the bmodel (or `null`). */
-  topnode: MNode | null = null;
 
   /** Last server sequence that updated this entity from packet entities. */
   _lastPESeq = 0;

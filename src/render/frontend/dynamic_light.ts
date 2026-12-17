@@ -12,8 +12,13 @@ import {
 } from "../../sim/model/bsp_lightgrid.ts";
 import { modLeafPVS } from "../../sim/model/known.ts";
 import { modPointInLeaf } from "../../sim/model/load.ts";
-import { SURF_DRAWTILED, SURF_DRAWTURB } from "../../sim/model/types.ts";
-import { dotProduct, type Vec3Read, vectorCopy } from "../../sim/mathlib.ts";
+import {
+  DLIGHT_WORDS,
+  type Model,
+  type NodeTable,
+  SURF_DRAWTILED,
+} from "../../sim/model/types.ts";
+import { type Vec3Read, vectorCopy } from "../../sim/mathlib.ts";
 import { MAX_DLIGHTS } from "../../sim/limits.ts";
 import { DLight } from "../../sim/entity_types.ts";
 import { gl_flashblend, mod_lightgrid, r_dynamic, r_novis } from "./refdef.ts";
@@ -26,13 +31,6 @@ import {
 } from "../../sim/model/bspfile.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import type {
-  MLeaf,
-  MNode,
-  Model,
-  MPlane,
-  MSurface,
-} from "../../sim/model/types.ts";
-import type {
   LightStyle,
   RenderFrame,
   RenderWorld,
@@ -41,16 +39,11 @@ import type {
 /**
  * The dynamic light marks' state, which was on rState: the stamp of the
  * current mark (a surface whose dlightframe equals it is lit this frame,
- * rMarkLights; the coronas set it too) and the plane rLightPoint's trace
- * last hit (glquake.h lightplane).
+ * rMarkLights; the coronas set it too).
  * @see WinQuake/gl_rlight.c r_dlightframecount
  */
-export const dlightState: {
-  dlightFrameCount: number;
-  lightplane: MPlane | null;
-} = {
+export const dlightState: { dlightFrameCount: number } = {
   dlightFrameCount: 0,
-  lightplane: null,
 };
 
 // Plane types for axial optimization
@@ -201,11 +194,11 @@ export const r_dlightpvs: CvarDesc = {
 };
 
 // Each light slot's PVS row (a copy: the decompressed row is shared), with
-// the light origin and world it was taken for. Rebuilt only when the light
+// the light origin and world (its nodes) it was taken for. Rebuilt only when the light
 // moves, so a static flash costs one decompress and a rocket one per frame.
 const _pvsRows: Uint8Array[] = [];
 const _pvsOrigin: Float32Array[] = [];
-const _pvsWorld: (Model | null)[] = [];
+const _pvsWorld: (NodeTable | null)[] = [];
 // The radius the slot's answer was taken at: a light that grows is judged
 // again (its box may reach a water leaf now), one that shrinks keeps it.
 const _pvsRadius = new Float64Array(MAX_DLIGHTS);
@@ -220,61 +213,39 @@ for (let i = 0; i < MAX_DLIGHTS; i++) {
 // need no clearing between lights or frames.
 let _pvsStamp = 0;
 
-// Whether each leaf holds a liquid surface, for leafHasWater.
-const _waterLeafs = new WeakMap<MLeaf, boolean>();
-
 /**
- * Whether `leaf` holds a liquid surface (a water portal, as the view's
- * world_surfaces.ts rLeafNearWaterPortal), whatever `contentstransparent` says: on a
- * map not vised for transparent water (id1) the PVS doesn't connect the water
- * and the air on either side of the surface, so a light or an entity there
- * can't be judged by it. A light in such a leaf, or an entity in one, is
- * unfiltered, which is what QuakeSpasm and Ironwail do everywhere.
+ * Whether a light at `origin` with `radius` reaches a leaf at or below `node`
+ * (a child number: `~leaf` when negative) that holds a liquid surface (a water
+ * portal, as worldMarkLeaves'), whatever `contentstransparent` says: on a map
+ * not vised for transparent water (id1) the PVS doesn't connect the water and
+ * the air on either side of the surface, so a light or an entity there can't
+ * be judged by it. A light in such a leaf, or an entity in one, is unfiltered,
+ * which is what QuakeSpasm and Ironwail do everywhere. Walks the nodes as
+ * rMarkLights does, so the leaves tried are the ones the light could mark.
+ * Stops at the first.
  * @see QuakeSpasm Quake/r_world.c R_MarkSurfaces nearwaterportal
  */
-function leafHasWater(leaf: MLeaf): boolean {
-  let water = _waterLeafs.get(leaf);
-  if (water === undefined) {
-    water = false;
-    const marks = leaf.firstmarksurface;
-    if (marks !== 0) {
-      for (let i = 0; i < leaf.nummarksurfaces; i++) {
-        if ((marks[i].flags & SURF_DRAWTURB) !== 0) {
-          water = true;
-          break;
-        }
-      }
-    }
-    _waterLeafs.set(leaf, water);
-  }
-  return water;
-}
-
-/**
- * Whether a light at `origin` with `radius` reaches a leaf below `node` that
- * holds a liquid surface (leafHasWater). Walks the nodes as rMarkLights does,
- * so the leaves tried are the ones the light could mark. Stops at the first.
- */
 function dlightReachesWater(
-  node: MNode | MLeaf,
+  world: Model,
+  node: number,
   origin: ArrayLike<number>,
   radius: number,
 ): boolean {
-  while (node.contents >= 0) {
-    const plane = (node as MNode).plane!;
-    const n = plane.normal;
-    const dist = origin[0] * n[0] + origin[1] * n[1] + origin[2] * n[2] -
-      plane.dist;
-    if (dist > radius) node = (node as MNode).children[0]!;
-    else if (dist < -radius) node = (node as MNode).children[1]!;
+  const nodes = world.nodes!; // dlightPvsApplies
+  const n = nodes.normal;
+  while (node >= 0) {
+    const dist = origin[0] * n[node * 3] + origin[1] * n[node * 3 + 1] +
+      origin[2] * n[node * 3 + 2] - nodes.dist[node];
+    if (dist > radius) node = nodes.children[node * 2];
+    else if (dist < -radius) node = nodes.children[node * 2 + 1];
     else {
-      if (dlightReachesWater((node as MNode).children[0]!, origin, radius)) {
+      if (dlightReachesWater(world, nodes.children[node * 2], origin, radius)) {
         return true;
       }
-      node = (node as MNode).children[1]!;
+      node = nodes.children[node * 2 + 1];
     }
   }
-  return leafHasWater(node as MLeaf);
+  return world.leafs!.liquid[~node] !== 0;
 }
 
 /**
@@ -295,8 +266,8 @@ function dlightPvsApplies(world: Model | null): world is Model {
  * Mod_LeafPVS). A light in a leaf with a liquid surface is unfiltered too: the
  * PVS of a map not vised for transparent water doesn't cross the surface, so a
  * quad glow on a waist-deep player or a rocket bursting over a pool would light
- * only one side (leafHasWater). So is a light whose radius reaches a leaf with
- * a liquid surface from a dry one (dlightReachesWater), or the surface and
+ * only one side (dlightReachesWater). So is a light whose radius reaches a leaf with
+ * a liquid surface from a dry one, or the surface and
  * what lies beyond it would stay dark from the light's side.
  */
 export function rDlightPvs(
@@ -308,15 +279,15 @@ export function rDlightPvs(
   const origin = light.origin;
   const cached = _pvsOrigin[slot];
   if (
-    _pvsWorld[slot] !== world || cached[0] !== origin[0] ||
+    _pvsWorld[slot] !== world.nodes || cached[0] !== origin[0] ||
     cached[1] !== origin[1] || cached[2] !== origin[2] ||
     light.radius > _pvsRadius[slot]
   ) {
     const leaf = modPointInLeaf(origin, world);
     const bytes = (world.numleafs + 7) >> 3;
     if (
-      leaf === world.leafs![0] || leafHasWater(leaf) ||
-      dlightReachesWater(world.nodes![0], origin, light.radius)
+      leaf === 0 || world.leafs!.liquid[leaf] !== 0 ||
+      dlightReachesWater(world, 0, origin, light.radius)
     ) {
       _pvsFilters[slot] = 0;
     } else {
@@ -330,7 +301,7 @@ export function rDlightPvs(
     cached[1] = origin[1];
     cached[2] = origin[2];
     _pvsRadius[slot] = light.radius;
-    _pvsWorld[slot] = world;
+    _pvsWorld[slot] = world.nodes;
   }
   return _pvsFilters[slot] !== 0 ? _pvsRows[slot] : null;
 }
@@ -341,7 +312,7 @@ const _leafProbe = new Float32Array(3);
  * The PVS bit number of the leaf holding `origin` in `world`, for
  * rDlightSeesLeaf; -1 when nothing is filtered (r_dlightpvs 0, r_novis 1,
  * `origin` is inside solid, or its leaf holds a liquid surface: a light on
- * the other side of it would be rejected, leafHasWater). `lift` is how far
+ * the other side of it would be rejected, dlightReachesWater). `lift` is how far
  * above `origin` to try again when it is in solid leaf 0, which an entity
  * standing on a floor plane is (pointInLeaf sends a point on a plane to the
  * back): half the model's height, as rAliasLightPoint.
@@ -353,14 +324,14 @@ export function rDlightLeafBit(
 ): number {
   if (!dlightPvsApplies(world)) return -1;
   let leaf = modPointInLeaf(origin, world);
-  if (leaf === world.leafs![0] && lift > 0) {
+  if (leaf === 0 && lift > 0) {
     _leafProbe[0] = origin[0];
     _leafProbe[1] = origin[1];
     _leafProbe[2] = origin[2] + lift;
     leaf = modPointInLeaf(_leafProbe, world);
   }
-  if (leaf._leafIndex === 0 || leafHasWater(leaf)) return -1;
-  return leaf._leafIndex - 1;
+  // leaf 0 is solid and has no bit
+  return world.leafs!.liquid[leaf] !== 0 ? -1 : leaf - 1;
 }
 
 /**
@@ -381,19 +352,19 @@ export function rDlightBoxLeafBit(
   const ex = (maxs[0] - mins[0]) * 0.5;
   const ey = (maxs[1] - mins[1]) * 0.5;
   const ez = (maxs[2] - mins[2]) * 0.5;
-  let node: MNode | MLeaf = world.nodes![0];
-  while (node.contents >= 0) {
-    const plane = (node as MNode).plane!;
-    const n = plane.normal;
-    const dist = cx * n[0] + cy * n[1] + cz * n[2] - plane.dist;
-    const r = ex * Math.abs(n[0]) + ey * Math.abs(n[1]) + ez * Math.abs(n[2]);
-    if (dist > r) node = (node as MNode).children[0]!;
-    else if (dist < -r) node = (node as MNode).children[1]!;
+  const nodes = world.nodes!; // dlightPvsApplies
+  const n = nodes.normal;
+  let node = 0;
+  while (node >= 0) {
+    const nx = n[node * 3], ny = n[node * 3 + 1], nz = n[node * 3 + 2];
+    const dist = cx * nx + cy * ny + cz * nz - nodes.dist[node];
+    const r = ex * Math.abs(nx) + ey * Math.abs(ny) + ez * Math.abs(nz);
+    if (dist > r) node = nodes.children[node * 2];
+    else if (dist < -r) node = nodes.children[node * 2 + 1];
     else return -1;
   }
-  const leaf = node as MLeaf;
-  if (leaf._leafIndex === 0 || leafHasWater(leaf)) return -1;
-  return leaf._leafIndex - 1;
+  const leaf = ~node;
+  return world.leafs!.liquid[leaf] !== 0 ? -1 : leaf - 1;
 }
 
 /**
@@ -427,98 +398,110 @@ export function rDlightSeesLeaf(
  * reach a face on the far side of a wall. The leaves stamp their surfaces
  * with `stamp` first, and the nodes mark them after their children, which
  * leaves the marks the same as before without `pvs`.
+ *
+ * `node` is a child number, `~leaf` when negative: the C passes leaves as
+ * mnode_t * too.
  * @see WinQuake/gl_rlight.c R_MarkLights
  */
 export function rMarkLights(
   light: DLight,
   num: number,
-  node: MNode | MLeaf,
-  surfaces: MSurface[],
+  model: Model,
+  node: number,
   pvs: Uint8Array | null = null,
   stamp = 0,
 ): void {
-  if (node.contents < 0) {
-    if (pvs !== null) {
-      const leaf = node as MLeaf;
-      const bit = leaf._leafIndex - 1; // leaf 0 is solid and has no bit
-      const marks = leaf.firstmarksurface;
-      if (bit >= 0 && marks !== 0 && (pvs[bit >> 3] & (1 << (bit & 7))) !== 0) {
-        for (let i = 0; i < leaf.nummarksurfaces; i++) {
-          marks[i].dlightpvs = stamp;
-        }
-      }
-    }
+  if (node < 0) {
+    if (pvs !== null) stampLeafSurfaces(model, ~node, pvs, stamp);
     return;
   }
 
-  // contents >= 0: a node, with a plane (C passes leaves as mnode_t * too)
-  const splitplane = (node as MNode).plane!;
-  const dist = dotProduct(light.origin, splitplane.normal) - splitplane.dist;
+  const nodes = model.nodes!; // rPushDlights checked
+  const n = nodes.normal, origin = light.origin;
+  const dist = origin[0] * n[node * 3] + origin[1] * n[node * 3 + 1] +
+    origin[2] * n[node * 3 + 2] - nodes.dist[node];
 
-  // a node's children are never NULL (loadNodes)
   if (dist > light.radius) {
-    rMarkLights(light, num, (node as MNode).children[0]!, surfaces, pvs, stamp);
+    rMarkLights(light, num, model, nodes.children[node * 2], pvs, stamp);
     return;
   }
 
   if (dist < -light.radius) {
-    rMarkLights(light, num, (node as MNode).children[1]!, surfaces, pvs, stamp);
+    rMarkLights(light, num, model, nodes.children[node * 2 + 1], pvs, stamp);
     return;
   }
 
-  rMarkLights(light, num, (node as MNode).children[0]!, surfaces, pvs, stamp);
-  rMarkLights(light, num, (node as MNode).children[1]!, surfaces, pvs, stamp);
+  rMarkLights(light, num, model, nodes.children[node * 2], pvs, stamp);
+  rMarkLights(light, num, model, nodes.children[node * 2 + 1], pvs, stamp);
 
   const maxdist = light.radius * light.radius;
   // mark the polygons
   const word = num >> 5;
   const bit = 1 << (num & 31);
-  const surfStart = (node as MNode).firstsurface;
+  const surfaces = model.surfaces!; // a model with nodes has surfaces
+  const { plane, texinfo, texturemins, extents, dlightbits } = surfaces;
+  const normals = model.planes!.normal;
+  const decoupled = surfaces.lmvecs !== null;
+  const lmvecs = surfaces.lmvecs ?? model.texinfo!.vecs;
+  const first = nodes.firstsurface[node];
+  const end = first + nodes.numsurfaces[node];
   const dlightframecount = dlightState.dlightFrameCount;
-  for (let i = 0; i < (node as MNode).numsurfaces; i++) {
-    const surf = surfaces[surfStart + i];
-    if (surf === undefined) continue;
-    if (pvs !== null && surf.dlightpvs !== stamp) continue;
-    const info = surf.texinfo ?? null;
-    if (info === null) continue; // every BSP face has one (loadFaces)
+  for (let surf = first; surf < end; surf++) {
+    if (pvs !== null && surfaces.dlightpvs[surf] !== stamp) continue;
 
     // clamp center of light to corner and check brightness
-    const normal = surf.plane!.normal; // every BSP face has a plane
-    const ix = light.origin[0] - normal[0] * dist;
-    const iy = light.origin[1] - normal[1] * dist;
-    const iz = light.origin[2] - normal[2] * dist;
-    const lmvecs = surf.lmvecs ?? info.vecs;
-    const sv = lmvecs[0];
-    const tv = lmvecs[1];
+    const p = plane[surf] * 3;
+    const ix = origin[0] - normals[p] * dist;
+    const iy = origin[1] - normals[p + 1] * dist;
+    const iz = origin[2] - normals[p + 2] * dist;
+    const u = (decoupled ? surf : texinfo[surf]) * 8, v = u + 4;
     // C's s and t are ints, so both assignments truncate (`| 0`)
-    let l = ix * sv[0] + iy * sv[1] + iz * sv[2] + sv[3] -
-      surf.texturemins[0];
+    let l = ix * lmvecs[u] + iy * lmvecs[u + 1] + iz * lmvecs[u + 2] +
+      lmvecs[u + 3] - texturemins[surf * 2];
     let s = (l + 0.5) | 0;
     if (s < 0) s = 0;
-    else if (s > surf.extents[0]) s = surf.extents[0];
+    else if (s > extents[surf * 2]) s = extents[surf * 2];
     s = (l - s) | 0;
-    l = ix * tv[0] + iy * tv[1] + iz * tv[2] + tv[3] - surf.texturemins[1];
+    l = ix * lmvecs[v] + iy * lmvecs[v + 1] + iz * lmvecs[v + 2] +
+      lmvecs[v + 3] - texturemins[surf * 2 + 1];
     let t = (l + 0.5) | 0;
     if (t < 0) t = 0;
-    else if (t > surf.extents[1]) t = surf.extents[1];
+    else if (t > extents[surf * 2 + 1]) t = extents[surf * 2 + 1];
     t = (l - t) | 0;
     // a DECOUPLED_LM face's texels are not world units
-    if (surf.lmvecs != null) {
-      s /= Math.hypot(sv[0], sv[1], sv[2]);
-      t /= Math.hypot(tv[0], tv[1], tv[2]);
+    if (decoupled) {
+      s /= Math.hypot(lmvecs[u], lmvecs[u + 1], lmvecs[u + 2]);
+      t /= Math.hypot(lmvecs[v], lmvecs[v + 1], lmvecs[v + 2]);
     }
     // compare to minimum light
     if (s * s + t * t + dist * dist >= maxdist) continue;
 
-    if (surf.dlightframe !== dlightframecount) {
+    const bits = surf * DLIGHT_WORDS;
+    if (surfaces.dlightframe[surf] !== dlightframecount) {
       // QuakeSpasm only sets the light's own word here, which leaves
       // last frame's bits in the other words; clear them all.
-      surf.dlightbits.fill(0);
-      surf.dlightframe = dlightframecount;
+      for (let i = 0; i < DLIGHT_WORDS; i++) dlightbits[bits + i] = 0;
+      surfaces.dlightframe[surf] = dlightframecount;
     }
 
-    surf.dlightbits[word] |= bit;
+    dlightbits[bits + word] |= bit;
   }
+}
+
+/** Stamps the surfaces of `leaf` if `pvs` sees it (rMarkLights). */
+function stampLeafSurfaces(
+  model: Model,
+  leaf: number,
+  pvs: Uint8Array,
+  stamp: number,
+): void {
+  const bit = leaf - 1; // leaf 0 is solid and has no bit
+  if (bit < 0 || (pvs[bit >> 3] & (1 << (bit & 7))) === 0) return;
+  const leafs = model.leafs!, marks = model.marksurfaces!; // it has nodes
+  const dlightpvs = model.surfaces!.dlightpvs;
+  const first = leafs.firstmarksurface[leaf];
+  const end = first + leafs.nummarksurfaces[leaf];
+  for (let i = first; i < end; i++) dlightpvs[marks[i]] = stamp;
 }
 
 /**
@@ -554,13 +537,12 @@ export function rPushDlights(
     if (l.die < time || !l.radius) {
       continue;
     }
-    // a world with nodes has surfaces (modLoadBrushModel)
     const pvs = rDlightPvs(i, l, worldmodel);
     rMarkLights(
       l,
       i,
-      worldmodel.nodes[0],
-      worldmodel.surfaces!,
+      worldmodel,
+      0,
       pvs,
       pvs !== null ? ++_pvsStamp : 0,
     );
@@ -576,50 +558,52 @@ export const lightspot = new Float32Array(3);
 // Not exported: it reads the trace state that only rLightPoint resets.
 /** @see WinQuake/gl_rlight.c RecursiveLightPoint */
 function recursiveLightPoint(
-  node: MNode | MLeaf | null,
+  model: Model,
+  node: number,
   start: Vec3Read,
   end: Vec3Read,
-  surfaces: MSurface[],
   depth = 0,
 ): number {
-  if (node === null || node.contents < 0) {
+  if (node < 0) {
     return -1; // didn't hit anything
   }
 
   // calculate mid point
-  // contents >= 0: a node (C reads node->plane unchecked)
-  const plane = (node as MNode).plane;
-  if (plane === null) return -1;
+  const nodes = model.nodes!; // rLightPoint's world has them
+  const planeDist = nodes.dist[node];
 
   // Optimize for axial planes (very common in Quake maps)
   let front, back;
-  switch (plane.type) {
+  switch (nodes.type[node]) {
     case PLANE_X:
-      front = start[0] - plane.dist;
-      back = end[0] - plane.dist;
+      front = start[0] - planeDist;
+      back = end[0] - planeDist;
       break;
     case PLANE_Y:
-      front = start[1] - plane.dist;
-      back = end[1] - plane.dist;
+      front = start[1] - planeDist;
+      back = end[1] - planeDist;
       break;
     case PLANE_Z:
-      front = start[2] - plane.dist;
-      back = end[2] - plane.dist;
+      front = start[2] - planeDist;
+      back = end[2] - planeDist;
       break;
-    default:
-      front = dotProduct(start, plane.normal) - plane.dist;
-      back = dotProduct(end, plane.normal) - plane.dist;
+    default: {
+      const n = nodes.normal;
+      const nx = n[node * 3], ny = n[node * 3 + 1], nz = n[node * 3 + 2];
+      front = start[0] * nx + start[1] * ny + start[2] * nz - planeDist;
+      back = end[0] * nx + end[1] * ny + end[2] * nz - planeDist;
       break;
+    }
   }
 
   const side = front < 0 ? 1 : 0;
 
   if ((back < 0) === (front < 0)) {
     return recursiveLightPoint(
-      (node as MNode).children[side],
+      model,
+      nodes.children[node * 2 + side],
       start,
       end,
-      surfaces,
       depth,
     );
   }
@@ -632,11 +616,11 @@ function recursiveLightPoint(
   mid[2] = start[2] + (end[2] - start[2]) * frac;
 
   // go down front side
-  let r: number = recursiveLightPoint(
-    (node as MNode).children[side],
+  const r = recursiveLightPoint(
+    model,
+    nodes.children[node * 2 + side],
     start,
     mid,
-    surfaces,
     depth + 1,
   );
   if (r >= 0) {
@@ -649,124 +633,132 @@ function recursiveLightPoint(
 
   // check for impact on this node
   vectorCopy(mid, lightspot);
-  dlightState.lightplane = plane;
 
-  const surfStart = (node as MNode).firstsurface;
-  for (let i = 0; i < (node as MNode).numsurfaces; i++) {
-    const surf = surfaces[surfStart + i];
-    if (surf === undefined) continue;
-
-    if (surf.flags & SURF_DRAWTILED) {
-      continue; // no lightmaps
-    }
-
-    const tex = surf.texinfo ?? null;
-    if (tex === null) continue; // every BSP face has one (loadFaces)
-
-    // r_light.c RecursiveLightPoint declares s, t, ds and dt as int, so the
-    // assignment truncates toward zero (`| 0`), as Ironwail's (int) casts do.
-    const lmvecs = surf.lmvecs ?? tex.vecs;
-    const s = (dotProduct(mid, lmvecs[0]) + lmvecs[0][3]) | 0;
-    const t = (dotProduct(mid, lmvecs[1]) + lmvecs[1][3]) | 0;
-
-    if (s < surf.texturemins[0] || t < surf.texturemins[1]) {
-      continue;
-    }
-
-    const ds = s - surf.texturemins[0];
-    const dt = t - surf.texturemins[1];
-
-    if (ds > surf.extents[0] || dt > surf.extents[1]) {
-      continue;
-    }
-
-    // Deliberate deviation (QuakeSpasm/Ironwail RecursiveLightPoint): id
-    // returns black at the first lightmapped surface without samples.
-    // Overlapping surfaces with mixed lighting data made models pitch
-    // black in lit areas, so look on for a lit surface within 8 units.
-    const sp = surf.plane!; // and a plane (loadFaces)
-    const sfront = dotProduct(_lightRayOrg, sp.normal) - sp.dist;
-    const sback = dotProduct(end, sp.normal) - sp.dist;
-    const dx = end[0] - _lightRayOrg[0];
-    const dy = end[1] - _lightRayOrg[1];
-    const dz = end[2] - _lightRayOrg[2];
-    const dist = sfront / (sfront - sback) *
-      Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-    if (surf.samples === null) {
-      _lightMaxDist = Math.min(_lightMaxDist, dist + 8);
-      continue;
-    }
-
-    if (dist >= _lightMaxDist) {
-      return 0;
-    }
-
-    const shift = surf.lmshift;
-    const ds4 = ds >> shift;
-    const dt4 = dt >> shift;
-
-    const lightmap = surf.samples;
-    r = 0;
-    if (lightmap && surf.rgbsamples === true) {
-      // QuakeSpasm (lit support via lordhavoc): *3 for colour. id's
-      // point sample, not QuakeSpasm's bilinear filter, as for mono.
-      let lightmapOffset = (surf.sampleOffset || 0) +
-        (dt4 * ((surf.extents[0] >> shift) + 1) + ds4) * 3;
-      let g = 0;
-      let b = 0;
-
-      for (
-        let maps = 0;
-        maps < MAXLIGHTMAPS && surf.styles[maps] !== 255;
-        maps++
-      ) {
-        const scale = dLightStyleValue[surf.styles[maps]];
-        r += lightmap[lightmapOffset] * scale;
-        g += lightmap[lightmapOffset + 1] * scale;
-        b += lightmap[lightmapOffset + 2] * scale;
-        lightmapOffset += ((surf.extents[0] >> shift) + 1) *
-          ((surf.extents[1] >> shift) + 1) * 3;
-      }
-
-      r >>= 8;
-      g >>= 8;
-      b >>= 8;
-      lightcolor[0] = r;
-      lightcolor[1] = g;
-      lightcolor[2] = b;
-      // QuakeSpasm R_LightPoint returns the mean of the three
-      return ((r + g + b) / 3) | 0;
-    } else if (lightmap) {
-      let lightmapOffset = (surf.sampleOffset || 0) +
-        dt4 * ((surf.extents[0] >> shift) + 1) + ds4;
-
-      for (
-        let maps = 0;
-        maps < MAXLIGHTMAPS && surf.styles[maps] !== 255;
-        maps++
-      ) {
-        const scale = dLightStyleValue[surf.styles[maps]];
-        r += lightmap[lightmapOffset] * scale;
-        lightmapOffset += ((surf.extents[0] >> shift) + 1) *
-          ((surf.extents[1] >> shift) + 1);
-      }
-
-      r >>= 8;
-    }
-
-    lightcolor[0] = lightcolor[1] = lightcolor[2] = r;
-    return r;
+  const first = nodes.firstsurface[node];
+  const last = first + nodes.numsurfaces[node];
+  for (let surf = first; surf < last; surf++) {
+    const light = surfaceLightPoint(model, surf, mid, end);
+    if (light >= 0) return light;
   }
 
   // go down back side
   return recursiveLightPoint(
-    (node as MNode).children[side ? 0 : 1],
+    model,
+    nodes.children[node * 2 + 1 - side],
     mid,
     end,
-    surfaces,
     depth + 1,
   );
+}
+
+/**
+ * The light of `surf` where the trace to `end` crosses its plane at `mid`
+ * (and in lightcolor), or -1 when it isn't there or has none: look on.
+ * @see WinQuake/gl_rlight.c RecursiveLightPoint "check for impact on this node"
+ */
+function surfaceLightPoint(
+  model: Model,
+  surf: number,
+  mid: Vec3Read,
+  end: Vec3Read,
+): number {
+  const surfaces = model.surfaces!; // and the rest, as it has the surface
+  if ((surfaces.flags[surf] & SURF_DRAWTILED) !== 0) {
+    return -1; // no lightmaps
+  }
+
+  // r_light.c RecursiveLightPoint declares s, t, ds and dt as int, so the
+  // assignment truncates toward zero (`| 0`), as Ironwail's (int) casts do.
+  const lmvecs = surfaces.lmvecs ?? model.texinfo!.vecs;
+  const u = (surfaces.lmvecs !== null ? surf : surfaces.texinfo[surf]) * 8;
+  const v = u + 4;
+  const s = (mid[0] * lmvecs[u] + mid[1] * lmvecs[u + 1] +
+    mid[2] * lmvecs[u + 2] + lmvecs[u + 3]) | 0;
+  const t = (mid[0] * lmvecs[v] + mid[1] * lmvecs[v + 1] +
+    mid[2] * lmvecs[v + 2] + lmvecs[v + 3]) | 0;
+
+  const ds = s - surfaces.texturemins[surf * 2];
+  const dt = t - surfaces.texturemins[surf * 2 + 1];
+  const sextent = surfaces.extents[surf * 2];
+  const textent = surfaces.extents[surf * 2 + 1];
+  if (ds < 0 || dt < 0 || ds > sextent || dt > textent) return -1;
+
+  // Deliberate deviation (QuakeSpasm/Ironwail RecursiveLightPoint): id
+  // returns black at the first lightmapped surface without samples.
+  // Overlapping surfaces with mixed lighting data made models pitch
+  // black in lit areas, so look on for a lit surface within 8 units.
+  const plane = surfaces.plane[surf];
+  const n = model.planes!.normal, planeDist = model.planes!.dist[plane];
+  const nx = n[plane * 3], ny = n[plane * 3 + 1], nz = n[plane * 3 + 2];
+  const org = _lightRayOrg;
+  const sfront = org[0] * nx + org[1] * ny + org[2] * nz - planeDist;
+  const sback = end[0] * nx + end[1] * ny + end[2] * nz - planeDist;
+  const dx = end[0] - org[0];
+  const dy = end[1] - org[1];
+  const dz = end[2] - org[2];
+  const dist = sfront / (sfront - sback) *
+    Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+  const samples = model.lightdata!; // rLightPoint checked
+  let offset = surfaces.sampleOffset[surf];
+  if (offset < 0) {
+    _lightMaxDist = Math.min(_lightMaxDist, dist + 8);
+    return -1;
+  }
+
+  if (dist >= _lightMaxDist) {
+    return 0;
+  }
+
+  const shift = surfaces.lmshift[surf];
+  const smax = (sextent >> shift) + 1;
+  const size = smax * ((textent >> shift) + 1);
+  const luxel = (dt >> shift) * smax + (ds >> shift);
+  const styles = surfaces.styles, first = surf * MAXLIGHTMAPS;
+
+  let r = 0;
+  if (model.litfile === true) {
+    // QuakeSpasm (lit support via lordhavoc): *3 for colour. id's
+    // point sample, not QuakeSpasm's bilinear filter, as for mono.
+    offset += luxel * 3;
+    let g = 0;
+    let b = 0;
+
+    for (
+      let maps = 0;
+      maps < MAXLIGHTMAPS && styles[first + maps] !== 255;
+      maps++
+    ) {
+      const scale = dLightStyleValue[styles[first + maps]];
+      r += samples[offset] * scale;
+      g += samples[offset + 1] * scale;
+      b += samples[offset + 2] * scale;
+      offset += size * 3;
+    }
+
+    r >>= 8;
+    g >>= 8;
+    b >>= 8;
+    lightcolor[0] = r;
+    lightcolor[1] = g;
+    lightcolor[2] = b;
+    // QuakeSpasm R_LightPoint returns the mean of the three
+    return ((r + g + b) / 3) | 0;
+  }
+
+  offset += luxel;
+  for (
+    let maps = 0;
+    maps < MAXLIGHTMAPS && styles[first + maps] !== 255;
+    maps++
+  ) {
+    r += samples[offset] * dLightStyleValue[styles[first + maps]];
+    offset += size;
+  }
+
+  r >>= 8;
+  lightcolor[0] = lightcolor[1] = lightcolor[2] = r;
+  return r;
 }
 
 // rLightPoint
@@ -813,13 +805,8 @@ export function rLightPoint(
   _lightRayOrg = start;
   _lightMaxDist = LIGHTPOINT_MAXDIST;
 
-  let r = recursiveLightPoint(
-    // a world with lightdata is a loaded brush model: nodes and surfaces
-    cl.worldmodel.nodes![0],
-    start,
-    end,
-    cl.worldmodel.surfaces!,
-  );
+  // a world with lightdata is a loaded brush model: nodes and surfaces
+  let r = recursiveLightPoint(cl.worldmodel, 0, start, end);
 
   if (r === -1) {
     r = 0;

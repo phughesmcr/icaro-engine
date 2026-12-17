@@ -10,17 +10,14 @@ import {
 } from "../../src/server/pvs.ts";
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
 import { withSavedServer } from "../support/sv_client_fixtures.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
 await import("../support/server_calls.ts");
 
 Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", () => {
   withSavedServer(() => {
-    const leaf = {
-      contents: CONTENTS_EMPTY,
-      compressedVis: null,
-      compressedVisOffset: 0,
-    };
     for (const numleafs of [8192, 20000]) {
-      sv.worldmodel = { numleafs, leafs: [{}], nodes: [leaf] };
+      sv.worldmodel = makeBrushModel({ root: { contents: CONTENTS_EMPTY } });
+      sv.worldmodel.numleafs = numleafs;
       const pvs = svFatPVS(new Float32Array(3));
       const fatbytes = (numleafs + 31) >> 3;
       // The bits come from modLeafPVS, whose buffer known.ts still
@@ -44,18 +41,17 @@ Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
   assert(room !== null && room[0] === 100 && room[3] === 0.5, "x and paralax");
 
   withSavedServer(() => {
-    const leaf = (bits) => ({
-      contents: CONTENTS_EMPTY,
-      compressedVis: new Uint8Array([bits]),
-      compressedVisOffset: 0,
-    });
     // x > 50 is the room, which sees leaf 2; the viewer's side sees leaf 1
-    const node = {
-      contents: 0,
-      plane: { normal: new Float32Array([1, 0, 0]), dist: 50 },
-      children: [leaf(2), leaf(1)],
-    };
-    sv.worldmodel = { numleafs: 8, leafs: [{}], nodes: [node] };
+    sv.worldmodel = makeBrushModel({
+      root: {
+        plane: { normal: [1, 0, 0], dist: 50 },
+        children: [
+          { contents: CONTENTS_EMPTY, visofs: 1 },
+          { contents: CONTENTS_EMPTY, visofs: 0 },
+        ],
+      },
+      visdata: new Uint8Array([1, 2]),
+    });
     const org = new Float32Array(3);
 
     sv.skyroomPos = null;

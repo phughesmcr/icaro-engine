@@ -51,7 +51,7 @@ export function TR_FillView() {
  * then the draw's uploads and uniforms.
  */
 export function TR_BlendLightmaps() {
-  rFillStains();
+  rFillStains(clWorld.worldmodel);
   lightmapViewFill(
     threeTables.view,
     clWorld.worldmodel,

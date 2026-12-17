@@ -48,15 +48,16 @@ function mirrorPlaneFill(
 ): void {
   const surfaces = worldmodel.surfaces!; // the walk listed some
   const index = mirror.index;
-  const plane = surfaces[index[mirror.count - 1]].plane!; // a loaded surface
-  out[0] = plane.normal[0];
-  out[1] = plane.normal[1];
-  out[2] = plane.normal[2];
-  out[3] = plane.dist; // a float32 in the file
+  const planes = worldmodel.planes!;
+  const plane = surfaces.plane[index[mirror.count - 1]];
+  out[0] = planes.normal[plane * 3];
+  out[1] = planes.normal[plane * 3 + 1];
+  out[2] = planes.normal[plane * 3 + 2];
+  out[3] = planes.dist[plane];
 
   let kept = 0;
   for (let i = 0; i < mirror.count; i++) {
-    if (surfaces[index[i]].plane === plane) index[kept++] = index[i];
+    if (surfaces.plane[index[i]] === plane) index[kept++] = index[i];
   }
   mirror.count = kept;
 }
@@ -101,7 +102,6 @@ export function worldFill(
     mirrorGate(r_mirroralpha.value, isXRActive());
   const textures = worldmodel.textures;
   state.cBrushPolys += worldWalk(
-    worldmodel.nodes![0], // a loaded map has nodes
     worldmodel,
     state,
     frame,

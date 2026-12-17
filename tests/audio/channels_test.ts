@@ -7,6 +7,7 @@ import { addFakePack, makeWav, withSound } from "../support/fake_audio.ts";
 const cmd = await import("../../src/console/cmd.ts");
 const cvar = await import("../../src/console/cvar.ts");
 import { soundState } from "../../src/audio/output.ts";
+import { makeBrushModel } from "../support/brush_model.ts";
 const sound = await import("../../src/audio/channels.ts");
 const { AMBIENT_WATER, NUM_AMBIENTS } = await import(
   "../../src/sim/model/bspfile.ts"
@@ -101,10 +102,6 @@ Deno.test("channel limits: 128 dynamic channels and 1024 in all, as in QuakeSpas
 
 Deno.test("ambient_level 0 stops the ambient loops, and they come back at their old level", () => {
   const oldLevel = cvar.cvarVariableString("ambient_level");
-  const leaf = {
-    contents: -1,
-    ambientSoundLevel: new Uint8Array([255, 0, 0, 0]),
-  };
   const v = new Float32Array(3);
   // the client's SoundListener (frame.ts), with a one-leaf world
   snd_dma.sSetListener({
@@ -113,7 +110,9 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
     right: v,
     up: v,
     viewentity: 0,
-    worldmodel: { nodes: [leaf] },
+    worldmodel: makeBrushModel({
+      root: { contents: -1, ambientSoundLevel: [255, 0, 0, 0] },
+    }),
     frametime: 1,
   });
 

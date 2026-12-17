@@ -60,6 +60,7 @@ import {
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { DDef } from "../../../src/vm/opcodes.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
+import { makeBrushModel } from "../../support/brush_model.ts";
 
 await import("../../support/server_calls.ts");
 
@@ -1052,35 +1053,13 @@ Deno.test("multicast's PVS forms reach only the clients whose leaf the origin's 
   const buf = () => new sizebuf.SizeBuf({ size: 64, allowoverflow: true });
   const bytes = (b) => Array.from(b.data.subarray(0, b.cursize)).join();
   // x > 0 is leaf 1 (it sees only itself), x < 0 is leaf 2; leaf 0 is solid
-  const leafs = [
-    {
-      contents: -2,
-      _leafIndex: 0,
-      compressedVis: null,
-      compressedVisOffset: 0,
+  const worldmodel = makeBrushModel({
+    root: {
+      plane: { normal: [1, 0, 0] },
+      children: [{ contents: -1, visofs: 0 }, { contents: -1, visofs: 1 }],
     },
-    {
-      contents: -1,
-      _leafIndex: 1,
-      compressedVis: new Uint8Array([0b01]),
-      compressedVisOffset: 0,
-    },
-    {
-      contents: -1,
-      _leafIndex: 2,
-      compressedVis: new Uint8Array([0b10]),
-      compressedVisOffset: 0,
-    },
-  ];
-  const worldmodel = {
-    nodes: [{
-      contents: 0,
-      plane: { normal: new Float32Array([1, 0, 0]), dist: 0 },
-      children: [leafs[1], leafs[2]],
-    }],
-    leafs,
-    numleafs: 3,
-  };
+    visdata: new Uint8Array([0b01, 0b10]),
+  });
   const at = (x) => ({
     active: true,
     edict: { v: { origin: new Float32Array([x, 0, 0]) } },

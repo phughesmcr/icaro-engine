@@ -24,6 +24,7 @@ const { TR_BindClient, TR_BuildLightmaps } = await import(
 const { rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
+const { makeBrushModel } = await import("../support/brush_model.ts");
 TR_BindClient();
 
 /** A world of count triangles, each with a lightmap block to itself. */
@@ -39,54 +40,28 @@ function bigWorld(count) {
     glTexture: rTextureAdd(glTexture),
   };
   const texinfo = {
-    vecs: [new Float32Array([1, 0, 0, 0]), new Float32Array([0, 1, 0, 0])],
+    vecs: [[1, 0, 0, 0], [0, 1, 0, 0]],
     texture,
-    flags: 0,
   };
   const surfaces = [];
   for (let i = 0; i < count; i++) {
     surfaces.push({
-      flags: 0,
-      numedges: 3,
-      firstedge: 0,
-      polys: null,
-      plane: { normal: new Float32Array([0, 0, 1]) },
+      numedges: 3, // the one triangle
       texinfo,
-      texturemins: [0, 0],
       // a lightmap of the block's size less 5 luxels: no room for a second
       // one in the block (real extents stop at 2000, 126 luxels)
-      lmshift: 4,
-      extents: new Int16Array([
-        (BLOCK_WIDTH - 6) * 16,
-        (BLOCK_WIDTH - 6) * 16,
-      ]),
-      styles: new Uint8Array([255, 255, 255, 255]),
-      cachedDlight: false,
-      dlightframe: -1,
-      dlightbits: new Uint32Array(2),
-      samples: null,
-      lightmaptexturenum: 0,
-      lightS: 0,
-      lightT: 0,
+      extents: [(BLOCK_WIDTH - 6) * 16, (BLOCK_WIDTH - 6) * 16],
+      styles: [255, 255, 255, 255],
     });
   }
-  const leaf = {
-    contents: -1,
-    firstmarksurface: surfaces,
-    nummarksurfaces: count,
-  };
-  return {
+  return makeBrushModel({
     name: "maps/many_blocks.bsp",
     vertexes: new Float32Array([0, 0, 0, 8, 0, 0, 0, 8, 0]),
     edges: new Uint32Array([0, 0, 0, 1, 1, 2, 2, 0]),
-    surfedges: [1, 2, 3],
+    surfedges: new Int32Array([1, 2, 3]),
     surfaces,
-    numsurfaces: count,
-    firstmodelsurface: 0,
-    nummodelsurfaces: count,
-    numleafs: 1,
-    leafs: [null, leaf],
-  };
+    leafs: [null, { contents: -1, surfaces }],
+  });
 }
 
 Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
