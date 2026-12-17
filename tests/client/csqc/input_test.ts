@@ -64,6 +64,7 @@ import {
   prSetGlobalInt,
 } from "../../../src/vm/progs.ts";
 import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
+import { EntityState } from "../../../src/sim/entity_types.ts";
 
 await TD_WithBasePak((pak) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
@@ -422,7 +423,7 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
     const [count, invalid] = [pak.numEntities, frame.invalid];
     frame.invalid = false;
     try {
-      const ladder = pak.state(pak.numEntities++);
+      const ladder = new EntityState();
       ladder.number = 999;
       ladder.modelindex = 0;
       ladder.solid = PS_BOX;
@@ -430,8 +431,9 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
       ladder.origin.set(ed.v.origin);
       ladder.mins.set([-64, -64, -64]);
       ladder.maxs.set([64, 64, 64]);
+      pak.store(pak.numEntities++, ladder);
       // and a wall 24 units ahead, which pmove's ladder needs
-      const wall = pak.state(pak.numEntities++);
+      const wall = new EntityState();
       wall.number = 998;
       wall.modelindex = 0;
       wall.solid = PS_BOX;
@@ -440,6 +442,7 @@ Deno.test("runstandardplayerphysics writes back the ground entity, the water jum
       wall.origin[0] += 28;
       wall.mins.set([-8, -64, -64]);
       wall.maxs.set([8, 64, 64]);
+      pak.store(pak.numEntities++, wall);
       ed._floatView[PMOVE_FLAGS] = 0;
       program.setInput([200, 0, 0], 0, [0, 0, 0], 0.05);
       run();

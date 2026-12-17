@@ -11,7 +11,7 @@ import {
   msgWriteShort,
 } from "../net/msg_write.ts";
 import { MAX_EDICTS } from "../sim/limits.ts";
-import { type EntityState } from "../sim/entity_types.ts";
+import { EntityState } from "../sim/entity_types.ts";
 import {
   MAX_PACKET_ENTITIES,
   type PacketEntities,
@@ -256,6 +256,10 @@ export const MAX_PLAYERINFO_BYTES = 1 + 1 + 2 + 3 * 4 + 2 + 1 +
 // An empty packetentities: svc_deltapacketentities + sequence + terminator
 export const MIN_PACKETENTITIES_BYTES = 2 + 2;
 
+// The two ends of the delta svEmitPacketEntities is writing
+const _from = new EntityState();
+const _to = new EntityState();
+
 // Past the last entity number, for the merges in svEmitPacketEntities
 // (QW uses 9999, below MAX_EDICTS here)
 const PE_NUM_END = MAX_EDICTS;
@@ -328,27 +332,23 @@ export function svEmitPacketEntities(
       break;
     }
 
-    const newnum = newindex >= newcount ?
-      PE_NUM_END :
-      to.entities[newindex].number;
-    const oldnum = oldindex >= oldmax ?
-      PE_NUM_END :
-      from!.entities[oldindex].number;
+    const newnum = newindex >= newcount ? PE_NUM_END : to.number[newindex];
+    const oldnum = oldindex >= oldmax ? PE_NUM_END : from!.number[oldindex];
 
     if (newnum === oldnum) {
       if (newnum < cursor) {
         // deferred: the client keeps what it has
-        to.state(outindex++).copyFrom(from!.entities[oldindex]);
+        to.copy(outindex++, from!, oldindex);
       } else {
         // delta update from old position
         svWriteDelta(
-          from!.entities[oldindex],
-          to.entities[newindex],
+          from!.load(oldindex, _from),
+          to.load(newindex, _to),
           msg,
           false,
         );
         if (outindex !== newindex) {
-          to.state(outindex).copyFrom(to.entities[newindex]);
+          to.copy(outindex, to, newindex);
         }
         outindex++;
       }
@@ -359,9 +359,9 @@ export function svEmitPacketEntities(
       // this is a new entity, send it from the baseline
       if (newnum >= cursor) {
         const ent = prEdictNum(newnum);
-        svWriteDelta(ent.baseline, to.entities[newindex], msg, true);
+        svWriteDelta(ent.baseline, to.load(newindex, _to), msg, true);
         if (outindex !== newindex) {
-          to.state(outindex).copyFrom(to.entities[newindex]);
+          to.copy(outindex, to, newindex);
         }
         outindex++;
       }
@@ -378,8 +378,8 @@ export function svEmitPacketEntities(
       safeout = outindex;
       safeold = oldindex;
       safenum = Math.min(
-        newindex >= newcount ? PE_NUM_END : to.entities[newindex].number,
-        oldindex >= oldmax ? PE_NUM_END : from!.entities[oldindex].number,
+        newindex >= newcount ? PE_NUM_END : to.number[newindex],
+        oldindex >= oldmax ? PE_NUM_END : from!.number[oldindex],
       );
     }
   }
@@ -395,7 +395,7 @@ export function svEmitPacketEntities(
     msg.cursize = safesize;
     let n = safeout;
     for (let j = safeold; j < oldmax; j++, n++) {
-      to.state(n).copyFrom(from!.entities[j]);
+      to.copy(n, from!, j);
     }
     to.numEntities = n;
     client.peCursor = safenum < PE_NUM_END ? safenum : 0;
