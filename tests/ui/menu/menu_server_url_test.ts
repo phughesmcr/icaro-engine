@@ -584,6 +584,10 @@ Deno.test("the players screen's cursor stays on its player, or on none", async (
     press(keyCodes.K_ENTER);
     press(121); // 'y'
     assertEqual(queued(), "", "so nobody to remove");
+
+    press(keyCodes.K_DOWNARROW);
+    cl.scores = cl.scores.map((s) => Object.assign(new Scoreboard(), s));
+    assertEqual(cursorLabel(), null, "a level change: choose again");
   });
 });
 
