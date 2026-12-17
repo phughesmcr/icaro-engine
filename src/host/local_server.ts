@@ -129,7 +129,7 @@ export interface LocalServerLink {
   shutdown(crash: boolean): void;
   /**
    * hostAutoSave's server half there. done(map) with the map whose game the
-   * autosave slot now holds, or done(null) when the server refused.
+   * autosave slot now holds, or done(null) when the server refused or stopped.
    */
   autosave(done: (map: string | null) => void): void;
   /**
@@ -139,7 +139,8 @@ export interface LocalServerLink {
   readonly lastSave: string | null;
   /**
    * svViewthingFrame there: done(thing) with the viewthing's model and
-   * frame, or done(null) with none on the map.
+   * frame, or done(null) with none on the map or if the server stops before it
+   * answers. Not called when it had already stopped.
    */
   viewthing(
     step: boolean,

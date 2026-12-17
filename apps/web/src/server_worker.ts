@@ -98,6 +98,7 @@ import {
   type SWStatus,
   type SWWorkerMessage,
 } from "../../../src/host/server_worker_protocol.ts";
+import { PendingCalls } from "../../../src/host/pending_calls.ts";
 import { serverProbeRun } from "../../../src/host/server_probes.ts";
 import { composeWorker } from "./compose_worker.ts";
 
@@ -335,19 +336,21 @@ function roomWake(): void {
   roomTimer = setTimeout(roomWake, delay);
 }
 
-/** The page's answers to `fetch`, by id. */
-const fetches = new Map<number, (ok: boolean) => void>();
-let nextFetchId = 1;
+/**
+ * What the page is asked. Never ended: the page terminates this Worker, and
+ * what waits here goes with it.
+ */
+const calls = new PendingCalls<
+  Extract<SWPageMessage, { t: "fetched" | "askloaded" }>
+>();
 
 // sv_autoload 1's prompts, asked on the page (host/ask_load.ts). One the page
 // drops, a restart's again while its first is up, is never answered; its
 // callback, svAutoLoad's, does nothing once the game moves on.
-const asks = new Map<number, (yes: boolean) => void>();
-let nextAskId = 1;
 hostSetAskPage((answer) => {
-  const id = nextAskId++;
-  asks.set(id, answer);
-  post({ t: "askload", id });
+  calls.send("askloaded", (id) => post({ t: "askload", id }), (reply) => {
+    if (reply !== null) answer(reply.yes);
+  });
 });
 
 /**
@@ -356,9 +359,13 @@ hostSetAskPage((answer) => {
  * leave to fetch it, ending this game (parse/message.ts).
  */
 function changelevelFetch(filename: string): Promise<boolean> {
-  const id = nextFetchId++;
-  const page = new Promise<boolean>((resolve) => fetches.set(id, resolve));
-  post({ t: "fetch", id, file: filename });
+  const page = new Promise<boolean>((resolve) => {
+    calls.send(
+      "fetched",
+      (id) => post({ t: "fetch", id, file: filename }),
+      (reply) => resolve(reply !== null && reply.ok),
+    );
+  });
   return Promise.all([comEnsureFile(filename), page]).then(([here, there]) =>
     here === true && there === true
   );
@@ -576,14 +583,10 @@ function onControl(data: unknown): void {
         hostShutdownServer(message.crash);
         sendStatus(true);
         return;
-      case "askloaded": {
-        const done = asks.get(message.id);
-        if (done !== undefined) {
-          asks.delete(message.id);
-          done(message.yes);
-        }
+      case "askloaded":
+      case "fetched":
+        calls.settle(message);
         return;
-      }
       // What the page's full storage did with a save: the copy here follows,
       // without the store, which would send it back
       case "unsaved": {
@@ -599,14 +602,6 @@ function onControl(data: unknown): void {
         }
         svSavesPruned(message.names, message.by);
         return;
-      case "fetched": {
-        const done = fetches.get(message.id);
-        if (done !== undefined) {
-          fetches.delete(message.id);
-          done(message.ok);
-        }
-        return;
-      }
       case "autosave": {
         const saved = hostAutoSaveServer();
         post({
