@@ -36,6 +36,8 @@ import {
   hostAutoSave,
   hostAutosaveVisible,
   hostMaybeOfferContinue,
+  hostSaveForReload,
+  hostSkipContinueOffer,
 } from "../../../src/host/commands/save_page.ts";
 import { keyEvent, keyModalActive } from "../../../src/console/keys/keys.ts";
 import {
@@ -491,6 +493,60 @@ Deno.test("autosave: only this page's own single-player game records a save", as
     hostAutosaveVisible();
     localStorage.removeItem("quake_save_s0");
   }
+});
+
+/** hostSaveForReload, with the frames that carry the Worker's answer */
+async function saveForReload() {
+  let saved;
+  hostSaveForReload().then((game) => saved = game);
+  await framesUntil(() => saved !== undefined, 500, "no answer");
+  return saved;
+}
+
+Deno.test("autosave: a reload into another renderer saves the game, whatever web_autosave says", async () => {
+  await startMap();
+  localStorage.removeItem(SLOT_KEY);
+  await cbufRun("web_autosave 0");
+  try {
+    const game = await saveForReload();
+    assert(game.slot === "autosave", "slot: " + game.slot);
+    assert(game.map === MAP, "map: " + game.map);
+    assert(localStorage.getItem(SLOT_KEY) !== null, "nothing stored");
+  } finally {
+    await cbufRun("web_autosave 1");
+  }
+
+  // a level still loading has nothing to save: the last save stands in
+  const { signon } = cls;
+  cls.signon = 0;
+  try {
+    const loading = await saveForReload();
+    assert(loading.map === MAP, "map while loading: " + loading.map);
+    assert(loading.slot === "autosave", "slot while loading: " + loading.slot);
+  } finally {
+    cls.signon = signon;
+  }
+
+  // the page it loads brings the game back itself: nothing is offered
+  hostSkipContinueOffer();
+  try {
+    assert(hostMaybeOfferContinue() === true, "offer pending");
+    assert(keyModalActive() === false, "prompted");
+  } finally {
+    hostSkipContinueOffer(false);
+  }
+
+  // a game the Worker won't save: the newest save stored, never a new one
+  await onServer(async (load) => {
+    (await load("src/server/state.ts")).svs.clients[0].edict.v.health = 0;
+  });
+  const dead = await saveForReload();
+  const last = localServerLink().lastSave;
+  assert(dead.slot === last, "slot: " + dead.slot + ", last: " + last);
+
+  await cbufRun("disconnect");
+  await framesUntil(() => !localServer().active, 500, "server still active");
+  assert(await saveForReload() === null, "no game, nothing to save");
 });
 
 Deno.test("autosave: refusals match save, without printing", async () => {

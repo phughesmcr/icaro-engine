@@ -29,6 +29,9 @@ const gameoptions = await import(
 
 cmd.cbufInit();
 
+const { vidRendererSetting, vidSetRendererSetting } = await import(
+  "../../../src/platform/vid_state.ts"
+);
 const opened = [];
 const pics = new Set();
 const pic = { width: 100, height: 20 };
@@ -36,6 +39,7 @@ const pic = { width: 100, height: 20 };
 const game = {
   screens: {
     [state.m_options]: options.optionsScreen,
+    [state.m_video]: options.videoScreen,
     [state.m_keys]: menuKeys.keysScreen,
     [state.m_load]: save.loadScreen,
     [state.m_multiplayer]: multiplayer.multiplayerScreen,
@@ -108,6 +112,30 @@ Deno.test("shared menus draw the game's pictures and go back to its menus", () =
     multiplayer.mMenuMultiPlayerF();
     assertEqual(drawn(), "my/plaque,my/multiplayer,my/rows", "multiplayer");
   } finally {
+    tearDown();
+  }
+});
+
+Deno.test("Options > Video chooses the renderer, which undoes a fallback to WebGL2", () => {
+  setUp();
+  try {
+    vidSetRendererSetting("webgl"); // as a lost WebGPU device leaves it
+    options.mMenuOptionsF();
+    // the row above Credits, the last
+    dispatch.mKeydown(keyCodes.K_UPARROW);
+    dispatch.mKeydown(keyCodes.K_UPARROW);
+    dispatch.mKeydown(keyCodes.K_ENTER);
+    assertEqual(state.menuState.mState, state.m_video);
+    assertEqual(dispatch.mMenuRows()[0].value, "WebGL2");
+
+    dispatch.mKeydown(keyCodes.K_RIGHTARROW);
+    assertEqual(vidRendererSetting(), "auto");
+    dispatch.mKeydown(keyCodes.K_RIGHTARROW);
+    assertEqual(vidRendererSetting(), "webgpu");
+    dispatch.mKeydown(keyCodes.K_ESCAPE);
+    assertEqual(state.menuState.mState, state.m_options);
+  } finally {
+    vidSetRendererSetting("auto");
     tearDown();
   }
 });

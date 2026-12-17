@@ -22,6 +22,13 @@ import {
   K_UPARROW,
   key_menu,
 } from "../../platform/key_codes.ts";
+import {
+  VID_RENDERERS,
+  type VidRenderer,
+  vidRendererSetting,
+  vidSetRendererSetting,
+  vidState,
+} from "../../platform/vid_state.ts";
 import { mMenuAdvancedF } from "./advanced.ts";
 import {
   mDrawCheckbox,
@@ -242,6 +249,8 @@ const optionsRows: readonly OptionsRow[] = [
   // player adds
   // their own registered or mission-pack paks and moves saves and demos
   { id: "options.game_data", label: "             Game data" },
+  // C's "Video Options": here the renderer (see VIDEO MENU)
+  { id: "options.video", label: "                 Video" },
   // Port addition: the main menu's Help row is C's Help again, so the
   // credits screen (attribution and source link) is reached from here,
   // which mouse and touch players can use without the console.
@@ -317,6 +326,9 @@ function mOptionsKey(key: number) {
           cbufAddText("menu_gamedata\n");
           break;
         case 17:
+          mMenuVideoF();
+          break;
+        case 18:
           menuGame.mMenuCreditsF();
           break;
         case 2:
@@ -418,7 +430,18 @@ export const optionsScreen: MenuScreen = mScreen({
   rows: () => optionsRows.map(mOptionsRow),
 });
 
-// VIDEO MENU (stub)
+// VIDEO MENU
+//
+// C lists video modes here. A canvas fills its window, so the one choice is
+// what draws it (web-only, vid_state.ts vidRendererSetting): automatic and
+// WebGPU both take WebGPU where there is one. A lost WebGPU device sets WebGL2
+// by itself (platform/browser/context_loss.ts), and this undoes it.
+
+const VIDEO_RENDERER_NAMES: Record<VidRenderer, string> = {
+  auto: "automatic",
+  webgpu: "WebGPU",
+  webgl: "WebGL2",
+};
 
 /** @see WinQuake/menu.c M_Menu_Video_f */
 export function mMenuVideoF(): void {
@@ -427,22 +450,72 @@ export function mMenuVideoF(): void {
   menuState.mEntersound = true;
 }
 
-const VIDEO_NOTE = "Video settings not available in browser";
+function mVideoNow(): string {
+  return vidState.renderer?.backend?.isWebGPUBackend === true ?
+    "WebGPU" :
+    "WebGL2";
+}
+
+function mVideoStep(dir: number): void {
+  qcServices.sLocalSound("misc/menu3.wav");
+  const n = VID_RENDERERS.length;
+  const i = VID_RENDERERS.indexOf(vidRendererSetting());
+  vidSetRendererSetting(VID_RENDERERS[(i + dir + n) % n]);
+}
+
+function mVideoDrawRow(_row: number, y: number) {
+  mPrint(16, y, "              Renderer");
+  mPrint(220, y, VIDEO_RENDERER_NAMES[vidRendererSetting()]);
+}
+
+function mVideoDrawNotes(y: number) {
+  mPrint(16, y, `Now drawing with ${mVideoNow()}.`);
+  mPrint(16, y + 8, "A change applies after a reload.");
+}
 
 /** @see WinQuake/menu.c M_Video_Draw */
 function mVideoDraw() {
-  mPrint(16, 32, VIDEO_NOTE);
+  mVideoDrawRow(0, 32);
+  mDrawCursor(200, 32);
+  mVideoDrawNotes(56);
 }
 
 /** @see WinQuake/menu.c M_Video_Key */
 function mVideoKey(key: number) {
-  if (key === K_ESCAPE) {
-    mMenuOptionsF();
+  switch (key) {
+    case K_ESCAPE:
+      mMenuOptionsF();
+      break;
+    case K_LEFTARROW:
+      mVideoStep(-1);
+      break;
+    case K_RIGHTARROW:
+    case K_ENTER:
+      mVideoStep(1);
+      break;
   }
 }
 
 export const videoScreen: MenuScreen = mScreen({
   draw: mVideoDraw,
   key: mVideoKey,
-  rows: () => [mRow("video.note", VIDEO_NOTE)],
+  big: {
+    title: () => "Video",
+    count: () => 1,
+    drawRow: mVideoDrawRow,
+    cursorX: 200,
+    drawFooter: mVideoDrawNotes,
+    footerHeight: 16,
+  },
+  rowAt: (vy) => mRowAt(vy, 32, 8, 1),
+  click: () => mVideoStep(1),
+  cursor: () => 0,
+  rows: () => [
+    mRow(
+      "video.renderer",
+      "Renderer",
+      "choice",
+      VIDEO_RENDERER_NAMES[vidRendererSetting()],
+    ),
+  ],
 });

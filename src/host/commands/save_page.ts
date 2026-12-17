@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 // Origin: Ironwail Quake/host_cmd.c
-// Page. The autosave request and notice, and the continue offer.
+// Page. The autosave request and notice, the save before a reload, and the
+// continue offer.
 
 import { key_game } from "../../platform/key_codes.ts";
 import { storageGetSetting } from "../../platform/ports/storage_port.ts";
@@ -11,6 +12,7 @@ import { keyModalActive } from "../../console/keys/keys.ts";
 import { localServer, localServerLink } from "../local_server.ts";
 import { keyState } from "../../console/keys/key_state.ts";
 import { gameClientState } from "../game_client.ts";
+import { skill } from "../../sim/rules_cvars.ts";
 import {
   AUTOSAVE_SLOT,
   SAVE_STORAGE_PREFIX,
@@ -88,6 +90,56 @@ export function hostAutosaveVisible() {
   autosaveLastName = "";
 }
 
+// hostSaveForReload
+//
+// Web-only. The page is about to reload into another renderer
+// (platform/browser/context_loss.ts): saves a single-player game in progress
+// into the autosave slot, and waits for the Worker's answer. slot names the
+// save that holds the game: that one, else the newest one stored (the Worker
+// refuses a dead player's or an intermission's), null when there is none. null
+// altogether when no single-player game is running. web_autosave doesn't
+// matter: the player asked for no reload.
+
+const RELOAD_SAVE_MS = 3_000; // a Worker that answers no more
+
+export async function hostSaveForReload(
+  waitMs = RELOAD_SAVE_MS,
+): Promise<{ map: string; skill: number; slot: string | null } | null> {
+  const clhost = clientHostState.host;
+  const link = localServerLink();
+  const server = localServer();
+  if (
+    clhost === null || link === null || clhost.cls.demoplayback ||
+    !server.active || server.maxClients !== 1
+  ) return null;
+
+  const map = server.name;
+  // a level still loading or changing has nothing to save yet
+  const playing = clhost.cls.state === ca_connected &&
+    clhost.cls.signon === SIGNONS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const saved = playing && await new Promise<boolean>((resolve) => {
+    timer = setTimeout(resolve, waitMs, false);
+    link.autosave((name) => resolve(name !== null));
+  });
+  clearTimeout(timer);
+
+  const last = link.lastSave;
+  const slot = saved ?
+    AUTOSAVE_SLOT :
+    last !== null && storageGetSetting(SAVE_STORAGE_PREFIX + last) !== null ?
+    last :
+    null;
+  return { map, skill: skill.value, slot };
+}
+
+let offerSkipped = false;
+
+/** Web-only: the page's load already brings a game back, so none is offered. */
+export function hostSkipContinueOffer(skip = true): void {
+  offerSkipped = skip;
+}
+
 // hostMaybeOfferContinue
 //
 // Web-only. Called once per frame by hostFrame until it returns true. On the
@@ -98,6 +150,7 @@ export function hostAutosaveVisible() {
 let offerFrames = 0;
 
 export function hostMaybeOfferContinue() {
+  if (offerSkipped) return true;
   offerFrames++;
 
   if (web_autosave.value === 0) return true; // autosave is off: offer nothing

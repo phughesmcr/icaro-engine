@@ -907,7 +907,8 @@ Deno.test("every options row has a stable id and the label it draws", async () =
       rows.map((r) => r.id.replace("options.", "")).join(" "),
       "controls console reset texture_filtering screen_size brightness " +
         "mouse_speed music_volume sound_volume always_run invert_mouse " +
-        "lookspring lookstrafe crosshair touch advanced game_data credits",
+        "lookspring lookstrafe crosshair touch advanced game_data video " +
+        "credits",
       "ids",
     );
     assertEqual(

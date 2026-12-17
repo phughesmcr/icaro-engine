@@ -1,6 +1,6 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual } from "../../support/assert.ts";
 import { frontState } from "../../../src/render/frontend/state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -350,6 +350,9 @@ function webgpuRig() {
     fail: false,
     errors: [],
     reloads: 0,
+    keeps: false, // whether the browser keeps the WebGL2 choice
+    address: "/?room=ABC",
+    fallbacks: 0,
     marks: new Map(), // sessionStorage, which outlives the page
     page: {
       storage: {
@@ -358,6 +361,11 @@ function webgpuRig() {
         removeItem: (k) => rig.marks.delete(k),
       },
       reload: () => rig.reloads++,
+      fallBack() {
+        if (rig.keeps) rig.fallbacks++;
+        return rig.keeps;
+      },
+      address: () => rig.address,
     },
     // the next page of the tab, with a device that will be lost for good
     nextPage() {
@@ -545,4 +553,155 @@ Deno.test("no reload where its mark can't be kept, or a new device was had", asy
     assertEqual(rig.reloads, 0, "it could go round for ever");
     assertEqual(rig.errors.length, 1, "the player is asked");
   });
+});
+
+// The leave and the reload run after the loss is handled
+const left = () => new Promise((done) => setTimeout(done, 0));
+
+Deno.test("a WebGPU device lost for good reloads into WebGL2, marking the game to carry on", async () => {
+  await withWebGPU(async (rig) => {
+    const game = { kind: "single", map: "e1m1", skill: 2, slot: "autosave" };
+    loss.glContextLossOnLeave(() => Promise.resolve(game));
+    rig.fail = true;
+    rig.keeps = true;
+
+    // while the page loads, the same backend is tried again first
+    await rig.lose(rig.all[0]);
+    assertEqual(rig.reloads, 1, "reloaded");
+    assertEqual(rig.fallbacks, 0, "with WebGPU still");
+
+    const next = rig.nextPage();
+    loss.glContextLossOnLeave(() => Promise.resolve(game));
+    await rig.lose(next);
+    await left();
+    assertEqual(rig.fallbacks, 1, "WebGL2 from now on");
+    assertEqual(rig.reloads, 2, "reloaded into it");
+    assertEqual(rig.errors.length, 0, "the player isn't asked to");
+    const read = () => JSON.stringify(loss.glReadLossResume(rig.page));
+    assertEqual(read(), JSON.stringify(game));
+    assertEqual(read(), JSON.stringify(game), "kept while the page starts");
+    const realNow = Date.now;
+    Date.now = () => realNow() + 60 * 60 * 1000;
+    try {
+      assertEqual(read(), "null", "too old to revive");
+    } finally {
+      Date.now = realNow;
+    }
+    assertEqual(rig.marks.size, 0, "and removed");
+    const mark = () =>
+      rig.marks.set(
+        "icaro_gpu_resume",
+        JSON.stringify({
+          at: realNow(),
+          address: rig.address,
+          resume: game,
+        }),
+      );
+    mark();
+    rig.address = "/?room=OTHER";
+    assertEqual(read(), "null", "another link isn't this page's to carry on");
+    assertEqual(rig.marks.size, 0);
+    rig.address = "/?room=ABC";
+    mark();
+    loss.glDropLossResume(rig.page);
+    assertEqual(read(), "null", "spent once carried on");
+  });
+});
+
+Deno.test("a WebGPU device that keeps being lost falls back too, even when saving fails", async () => {
+  await withWebGPU(async (rig) => {
+    loss.glContextLossOnLeave(() => Promise.reject(new Error("no Worker")));
+    rig.keeps = true;
+    for (let i = 0; i < 4; i++) await rig.lose(rig.all[i]);
+    await left();
+    assertEqual(rig.fallbacks, 1);
+    assertEqual(rig.reloads, 1, "the reload matters more than the save");
+    assertEqual(rig.errors.length, 0);
+    assertEqual(loss.glReadLossResume(rig.page), null);
+  });
+});
+
+Deno.test("a WebGL2 renderer that can't be made again asks for a reload, and never takes one", async () => {
+  const { warn, error } = console;
+  const display = sysErrorDisplayHook();
+  console.warn = console.error = () => {};
+  try {
+    const canvas = makeCanvas();
+    const errors = [];
+    let reloads = 0;
+    sysSetErrorDisplay((message) => errors.push(message));
+    loss.glContextLossReset();
+    loss.glContextLossInit(
+      { domElement: canvas, backend: { isWebGLBackend: true } },
+      {
+        release: () => {},
+        recreate: () => Promise.reject(new Error("no context")),
+      },
+      {
+        storage: { getItem: () => null, setItem() {}, removeItem() {} },
+        reload: () => reloads++,
+        fallBack: () => true,
+      },
+    );
+    canvas.fire("webglcontextlost");
+    canvas.fire("webglcontextrestored");
+    await left();
+    assertEqual(reloads, 0, "there is nothing left to fall back to");
+    assertEqual(errors.length, 1, "the player is asked");
+  } finally {
+    console.warn = warn;
+    console.error = error;
+    sysSetErrorDisplay(display);
+    loss.glContextLossReset();
+  }
+});
+
+Deno.test("the reloaded page's commands bring back a save, a level or a room", () => {
+  const single = { kind: "single", map: "e1m1", skill: 2 };
+  assertEqual(
+    loss.glResumeCommands({ ...single, slot: "autosave/e1m1" }),
+    'load "autosave/e1m1"\n',
+  );
+  assertEqual(
+    loss.glResumeCommands({ ...single, slot: null }),
+    'skill 2\nmap "e1m1"\n',
+    "nothing saved: the level starts again",
+  );
+  assertEqual(
+    loss.glResumeCommands({
+      kind: "host",
+      map: "e1m2",
+      maxPlayers: 4,
+      cvars: { coop: "1" },
+    }),
+    'maxplayers 4\nlisten 1\ncoop "1"\nmap "e1m2"\n',
+  );
+  assertEqual(loss.glResumeCommands({ kind: "none" }), "");
+  let threw = false;
+  try {
+    loss.glResumeCommands({ ...single, slot: 'a";quit' });
+  } catch {
+    threw = true;
+  }
+  assert(threw, "a name can't end its quotes");
+});
+
+Deno.test("the reloaded page waits for a browser that refuses WebGL2 for a while", async () => {
+  let notices = 0;
+  let asked = 0;
+  const after = (n) => () => ++asked > n;
+  const pause = () => Promise.resolve();
+  const notice = () => notices++;
+
+  assert(await loss.glAwaitWebGL2(notice, after(0), pause), "there at once");
+  assertEqual(notices, 0, "nothing to say");
+  asked = 0;
+  assert(await loss.glAwaitWebGL2(notice, after(20), pause), "there later");
+  assertEqual(notices, 1, "said once");
+  asked = 0;
+  assertEqual(
+    await loss.glAwaitWebGL2(notice, after(Infinity), pause),
+    false,
+    "gives up",
+  );
 });

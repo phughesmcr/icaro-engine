@@ -166,6 +166,8 @@ the client when it can't predict. Prediction errors of up to 64 units fade out
 When a connection is lost, the client tries to join again by itself. It doesn't
 after a kick, or after the server ended its game. A host that closes its page says
 no goodbye, so guests retry until the lobby tells them that the room has gone.
+A server gets six tries over about half a minute. A browser-hosted room is tried
+for at least four minutes, long enough for a host whose page is reloading.
 
 `reconnect` in the console joins the last server again, also after a failed
 connect or a kick (a browser-hosted room refuses a kicked player, below); id's
@@ -179,8 +181,9 @@ server can't make the client connect anywhere.
 In a browser-hosted room, `kick` keeps the player out until the room ends: the
 host answers their next join with "The host removed you", and their
 client stops retrying. Level changes keep this; `map`, `load`, `disconnect` and
-reloading the host's page end it. A WebSocket room server only drops the player,
-as Quake does.
+reloading the host's page end it, including the reload that follows a lost
+graphics device ([renderer](renderer.md)), which keeps the room's code. A
+WebSocket room server only drops the player, as Quake does.
 
 The host also has a menu for it: Multiplayer, then Remove a player
 (`src/ui/menu/players.ts`). It lists the other players with their slot numbers,

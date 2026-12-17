@@ -115,6 +115,18 @@ interface RTCLobbyHosted {
   token: number;
 }
 
+/**
+ * A hosted room that outlives its page's reload (context_loss.ts): the code and
+ * the ticket that takes it back, and what it was listed as.
+ */
+export interface RTCLobbyRoomClaim {
+  code: string;
+  ticket: string;
+  hostName: unknown;
+  public: boolean;
+  options: unknown;
+}
+
 /** A Turnstile token source: turnstileGetToken, or a test's */
 type RTCLobbyTokenSource = (
   sitekey: string,
@@ -179,6 +191,7 @@ let hostRetry:
   | null = null;
 let joinSession: RTCLobbySession | null = null; // a join in progress
 let joinToken = 0; // bumped by each join, so a superseded one gives way
+let hostClaim: RTCLobbyRoomClaim | null = null; // of the room with a ticket
 let hostArmed = false; // the hosted room's map has spawned
 let rulesSet = false; // the hosted room set noexit/samelevel
 let hostVerifying = false; // the host is waiting on the Turnstile widget
@@ -652,6 +665,7 @@ export async function rtcLobbyHostRoom(
   config: Record<string, unknown>,
   spawnCount: number,
   exitRules: boolean,
+  claim: { code: string; ticket: string } | null = null,
 ): Promise<RTCLobbyRoom> {
   const token = ++hostToken;
   _rtcLobbyEndHost();
@@ -717,14 +731,19 @@ export async function rtcLobbyHostRoom(
   };
   if (config.options !== undefined) request.options = config.options;
 
+  // a room kept over a reload is asked for as a lost one is, check included
+  const first = claim === null ?
+    request :
+    { ...request, room: claim.code, ticket: claim.ticket, players: 1 };
+
   let session;
   try {
     session = await _rtcLobbyRequestVerified({
       url,
       role: "host",
       type: LOBBY_HOST,
-      request,
-      withToken: (verified) => ({ ...request, turnstile: verified }),
+      request: first,
+      withToken: (verified) => ({ ...first, turnstile: verified }),
       // The awaits can clear hostArmed; the cast reads it afresh
       current: () => token === hostToken && (hostArmed as boolean) === true,
       cancelled: _rtcLobbyCancelled,
@@ -784,6 +803,13 @@ function _rtcLobbyAdoptHost(
   const ticket = session.room!.ticket;
   delete session.room!.ticket;
   session.code = code;
+  hostClaim = typeof ticket !== "string" ? null : {
+    code,
+    ticket,
+    hostName: hosted.request.hostName,
+    public: hosted.request.public,
+    options: hosted.request.options,
+  };
   session.onLost = () => {
     if (hostSession !== session) return;
     // An older lobby gives no ticket
@@ -1013,6 +1039,24 @@ function _rtcLobbyEndHost() {
   }
   _rtcLobbyEndRoom(hostSession);
   hostSession = null;
+  hostClaim = null;
+}
+
+/**
+ * Leaves the hosted room to the page's next load: its socket closes without
+ * ending the room, so the lobby holds the code for the ticket, and the server's
+ * shutdown as the page goes has no room left to end. null when there is no
+ * room that can be taken back.
+ */
+export function rtcLobbyHandOverRoom(): RTCLobbyRoomClaim | null {
+  const claim = hostClaim;
+  if (claim === null) return null;
+  _rtcLobbyClose(hostSession);
+  hostSession = null;
+  hostArmed = false;
+  hostToken++;
+  _rtcLobbyEndHost();
+  return claim;
 }
 
 /**

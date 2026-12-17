@@ -33,6 +33,10 @@ export const CLR_BACKOFF_MAX_MS = 8000;
 // a full set of attempts. A shorter one (the server accepts us and drops us
 // again) keeps counting, so a flapping server can't hold the client in a loop.
 export const CLR_STABLE_MS = 15000;
+// A browser-hosted room is tried for at least this long: its host's page may be
+// reloading (platform/browser/context_loss.ts waits up to 3 minutes for
+// WebGL2), and the lobby says when the room is gone for good (clrGiveUp)
+export const CLR_ROOM_MS = 4 * 60 * 1000;
 
 /** Delay before attempt number n (0-based): 1 s, 2 s, 4 s, then 8 s. */
 export function clrBackoffMs(n: number): number {
@@ -109,6 +113,7 @@ let attempts = 0;
 let timer: ClrTimer | null = null;
 let epoch = 0; // bumped by cancel, so a stale connect result is ignored
 let connectedAt = 0;
+let lostAt = 0; // the first of the attempts that are being counted
 let listenersInstalled = false;
 let stallTimer: ClrTimer | null = null;
 let stallShown = false;
@@ -167,11 +172,19 @@ function _stallSchedule() {
   }, CLR_STALL_POLL_MS);
 }
 
+function _isRoom(): boolean {
+  return session !== null && session.host.slice(0, 4).toLowerCase() === "rtc:";
+}
+
 // "host" for a browser-hosted room, whose host may have hidden its tab
 function _stallWho() {
-  return session !== null && session.host.slice(0, 4).toLowerCase() === "rtc:" ?
-    "host" :
-    "server";
+  return _isRoom() ? "host" : "server";
+}
+
+// no more attempts for this loss
+function _spent(): boolean {
+  if (attempts < CLR_MAX_ATTEMPTS) return false;
+  return !_isRoom() || clrDeps().now() - lostAt >= CLR_ROOM_MS;
 }
 
 /**
@@ -301,7 +314,7 @@ export function clrConnectionLost(): boolean {
   // clrCanReconnect returned true: deps and session are set
   const d = clrDeps();
   if (d.now() - connectedAt >= CLR_STABLE_MS) attempts = 0;
-  if (attempts >= CLR_MAX_ATTEMPTS) {
+  if (_spent()) {
     // A server that keeps accepting and dropping us: stop
     clrCancel();
     d.giveUp(CLR_LOST_FAILURE);
@@ -335,13 +348,13 @@ async function _attempt() {
 
   const myEpoch = epoch;
   const host = session.host;
+  if (attempts === 0) lostAt = d.now();
   attempts++;
   phase = "connecting";
-  d.print(
-    "Reconnecting to " + host + " (" + attempts + "/" + CLR_MAX_ATTEMPTS +
-      ")...\n",
-  );
-  d.notify("Reconnecting... (" + attempts + "/" + CLR_MAX_ATTEMPTS + ")");
+  // a room's attempts are bounded by time, so there is no total to show
+  const count = _isRoom() ? `${attempts}` : `${attempts}/${CLR_MAX_ATTEMPTS}`;
+  d.print(`Reconnecting to ${host} (${count})...\n`);
+  d.notify(`Reconnecting... (${count})`);
 
   let ok = false;
   try {
@@ -359,7 +372,7 @@ async function _attempt() {
     return;
   }
 
-  if (attempts >= CLR_MAX_ATTEMPTS) {
+  if (_spent()) {
     clrCancel();
     d.notify("");
     d.giveUp(CLR_LOST_FAILURE);

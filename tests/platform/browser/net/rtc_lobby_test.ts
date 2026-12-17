@@ -30,6 +30,7 @@ const {
   rtcLobbyCanHost,
   rtcLobbyHostRoom,
   rtcLobbyServerShutdown,
+  rtcLobbyHandOverRoom,
   rtcLobbySetTimeouts,
   rtcLobbyGetStateForTest,
   rtcLobbySetTurnstileTokenSource,
@@ -910,6 +911,42 @@ Deno.test("RTC lobby: a host that loses the lobby gets its room back under the s
     assert(output.includes("is back"), "told again: " + output);
   } finally {
     rtcLobbyServerShutdown();
+    await teardown();
+  }
+});
+
+Deno.test("RTC lobby: a room handed over for a page reload is held, and its ticket takes it back after the check", async () => {
+  const calls = [];
+  const { teardown } = setup({ turnstile: fakeTurnstile(calls) });
+  try {
+    rtcLobbySetTurnstileTokenSource(() => Promise.resolve("good"));
+    const host = (claim) => {
+      const hosting = rtcLobbyHostRoom(
+        { hostName: "Tester", public: true },
+        svs.spawncount,
+        false,
+        claim,
+      );
+      spawn("e1m2");
+      return hosting;
+    };
+    const room = await host(null);
+
+    const claim = rtcLobbyHandOverRoom();
+    assertEqual(claim.code, room.id);
+    assertEqual(claim.hostName, "Tester");
+    assertEqual(claim.public, true);
+    assertEqual(rtcLobbyHandOverRoom(), null, "handed over once");
+    rtcLobbyServerShutdown(); // the server's, as the page goes: no room to end
+    await delay(30);
+
+    calls.length = 0;
+    const back = await host(claim);
+    assertEqual(back.id, room.id, "the same code, so it wasn't ended");
+    assertEqual(calls.join(","), ",good", "checked again");
+    rtcLobbyServerShutdown();
+  } finally {
+    rtcLobbySetTurnstileTokenSource(null);
     await teardown();
   }
 });
