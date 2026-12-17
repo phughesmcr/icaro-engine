@@ -423,6 +423,64 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
   }
 });
 
+// Its texinfo is the model's second, whose number is the other face's
+Deno.test("a DECOUPLED_LM face is marked and lit by its own vectors", () => {
+  const oldFrame = frontState.rFrameCount;
+  const oldFlashblend = gl_flashblend.value;
+  const oldTime = cl.time;
+  const oldWorldmodel = cl.worldmodel;
+  const oldLights = saveLights();
+
+  try {
+    const plane = { normal: [1, 0, 0] };
+    const unused = {}, texinfo = {};
+    const leaf = { contents: -1 };
+    const face = (offset) => ({
+      plane,
+      texinfo,
+      texturemins: [0, 0],
+      extents: [16, 16],
+      styles: [255, 255, 255, 255],
+      dlightframe: -1,
+      lmvecs: [[0, 1, 0, offset], [0, 0, 1, offset]],
+    });
+    const model = makeBrushModel({
+      root: { plane, numsurfaces: 2, children: [leaf, leaf] },
+      texinfo: [unused, texinfo],
+      surfaces: [face(0), face(5000)],
+    });
+    assertEqual(model.surfaces.texinfo[0], 1, "the second texinfo");
+    buildDynamicBlock();
+    cl.worldmodel = model;
+
+    cl.time = 10;
+    gl_flashblend.value = 0;
+    for (const light of clDlights) {
+      light.die = 0;
+      light.radius = 0;
+      light.minlight = 0;
+    }
+    clDlights[0].die = 11;
+    clDlights[0].radius = 200;
+    clDlights[0].origin.set([16, 0, 0]);
+
+    frontState.rFrameCount = 20;
+    gl_rlight_fe.rPushDlights(clFrame, clWorld, frontState.rFrameCount);
+    assertEqual(model.surfaces.dlightframe[0], 21, "the face at the light");
+    assertEqual(model.surfaces.dlightframe[1], -1, "the face 5000 away");
+
+    frontState.rFrameCount = 21;
+    const [near, , , far] = dynamicLight(model);
+    assertEqual(near > far && far > 0, true, `light falls off: ${near} ${far}`);
+  } finally {
+    frontState.rFrameCount = oldFrame;
+    gl_flashblend.value = oldFlashblend;
+    cl.time = oldTime;
+    cl.worldmodel = oldWorldmodel;
+    restoreLights(oldLights);
+  }
+});
+
 // QuakeSpasm R_MarkLights (LordHavoc's speedup)
 Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => {
   const oldFrame = frontState.rFrameCount;
