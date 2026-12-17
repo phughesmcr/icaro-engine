@@ -21,10 +21,20 @@ const spawn = await import("../../../src/server/spawn.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const server = await import("../../../src/server/state.ts");
 const client = await import("../../../src/client/session.ts");
+const { clDisconnectF } = await import("../../../src/client/connection.ts");
 const client_host = await import("../../../src/host/client_port.ts");
 const { localServer, setLocalServerLink } = await import(
   "../../../src/host/local_server.ts"
 );
+const { comFindFile, comGetLooseFileBasePaths, comSetLooseFileBasePaths } =
+  await import(
+    "../../../src/fs/game_files.ts"
+  );
+const { SAVE_STORAGE_PREFIX } = await import(
+  "../../../src/platform/save_names.ts"
+);
+
+cmd.cmdAddCommand("disconnect", clDisconnectF); // as clInit does
 
 Deno.test("map with no argument prints usage instead of starting a server (Ironwail)", () => {
   const oldState = client.cls.state;
@@ -92,6 +102,84 @@ Deno.test("map and load on a client without its server Worker say there is no lo
     cvar.cvarSet("deathmatch", "0");
     gameClientState.client = oldClient;
     client.cls.state = oldState;
+  }
+});
+
+Deno.test("a map or load still fetching its map doesn't start once the player leaves or starts another", async () => {
+  const oldState = client.cls.state;
+  const oldClient = gameClientState.client;
+  const { onServerShutdown } = client_host.clientHostState.host;
+  const oldBases = comGetLooseFileBasePaths();
+  const dir = await Deno.makeTempDir({ prefix: "icaro-level-test-" });
+  const spawned = [];
+  let plaquesDown = 0;
+  let roomsDropped = 0;
+  let maps = 0;
+  const run = (line) =>
+    output(() => cmd.cmdExecuteString(line, cmd_state.srcCommand));
+  /** Runs map or load of a map to fetch, then `then`, and waits for the map. */
+  const fetching = async (command, then) => {
+    const name = "far" + maps++;
+    const file = "maps/" + name + ".bsp";
+    await Deno.writeFile(dir + "/" + file, new Uint8Array(100));
+    const parms = new Array(16).fill("0").join("\n");
+    localStorage.setItem(
+      SAVE_STORAGE_PREFIX + "far",
+      ["5", "comment", parms, "1", name, "0", ""].join("\n"),
+    );
+    spawned.length = plaquesDown = roomsDropped = 0;
+    run(command === "map" ? "map " + name : "load far");
+    if (then !== "") run(then);
+    await waitFor(() => comFindFile(file) !== null, 10000, "the fetch");
+    // the files beside the map come after it
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    output(() => cmd.cbufExecute());
+    return file;
+  };
+  try {
+    await TD_MountBase();
+    await Deno.mkdir(dir + "/maps");
+    comSetLooseFileBasePaths([dir + "/"]);
+    client.cls.state = client_host.ca_disconnected;
+    gameClientState.client = {
+      beginLoadingPlaque: () => {},
+      endLoadingPlaque: () => plaquesDown++,
+    };
+    client_host.clientHostState.host.onServerShutdown = (dropped) => {
+      if (dropped === true) roomsDropped++;
+    };
+    setLocalServerLink(localServer(), {
+      spawn: (_text, map) => spawned.push(map),
+    });
+    for (const command of ["map", "load"]) {
+      const file = await fetching(command, "");
+      await waitFor(
+        () => {
+          output(() => cmd.cbufExecute());
+          return spawned.length > 0;
+        },
+        10000,
+        command,
+      );
+      assertEqual(spawned.join(), file, command + " runs once it is here");
+      for (const leave of ["disconnect", 'connect "wts://nowhere.test/x"']) {
+        await fetching(command, leave);
+        assertEqual(spawned.join(), "", command + ", then " + leave);
+        assertEqual(plaquesDown > 0, true, "the plaque is down");
+        assertEqual(roomsDropped, 1, "a room waiting for the map ends");
+      }
+      await fetching(command, "map start");
+      assertEqual(spawned.join(), "maps/start.bsp", command + ", then a map");
+      assertEqual(roomsDropped, 0, "a room waiting for that map doesn't end");
+    }
+  } finally {
+    setLocalServerLink(null, null);
+    comSetLooseFileBasePaths(oldBases);
+    localStorage.removeItem(SAVE_STORAGE_PREFIX + "far");
+    client_host.clientHostState.host.onServerShutdown = onServerShutdown;
+    gameClientState.client = oldClient;
+    client.cls.state = oldState;
+    await Deno.remove(dir, { recursive: true });
   }
 });
 
