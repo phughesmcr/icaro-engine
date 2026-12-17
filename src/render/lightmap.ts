@@ -50,6 +50,12 @@ import {
   lightmapChangesMarkAll,
 } from "./shared/tables.ts";
 
+/** three's WebGPUBackend, whose device rUploadLightmapRect writes with. */
+interface WebGPULightmapBackend extends RendererBackendLike {
+  get(texture: THREE.Texture): { texture: GPUTexture };
+  device: GPUDevice;
+}
+
 /** three's WebGLBackend, whose copyTextureToTexture rUploadLightmapRect calls. */
 interface WebGLLightmapBackend extends RendererBackendLike {
   copyTextureToTexture(
@@ -119,22 +125,22 @@ export function rUpdateLightmapUniforms(): void {
 
 // rUploadLightmapRect
 //
-// The upload half of R_BlendLightmaps for lightmap block i. GLQuake sends only
-// the changed rows:
+// The upload half of R_BlendLightmaps for lightmap block i. GLQuake sends the
+// rows from the first changed one to the last:
 // 	glTexSubImage2D (GL_TEXTURE_2D, 0, 0, theRect->t, BLOCK_WIDTH, theRect->h, ...)
-// Only the dlight plane changes after the map loads. Three.js has no sub-image
-// upload on the texture itself, so on WebGL2 hand those rows of the block to the backend's copyTextureToTexture, which sends CPU data with one
-// texSubImage2D (rUploadLightmapRows); on WebGPU, or without a renderer
-// (tests, server), re-upload the block.
+// Here each run of changed rows is sent on its own (rBlendLightmaps): the
+// surfaces a light touches are spread over the block. Only the dlight plane
+// changes after the map loads, and the style planes of a stain. Three.js has no
+// sub-image upload on the texture itself and no row range for an array layer,
+// so WebGL2 hands the rows to the backend's copyTextureToTexture, which sends
+// CPU data with one texSubImage (rUploadLightmapRows), and WebGPU writes them
+// with queue.writeTexture (rWriteLightmapRows). Without a renderer (tests,
+// server) the whole texture is marked.
 //
 // The world's batches sample the lightmap arrays (rBuildWorldMeshes), whose
 // layers share the block textures' data, so the same rows serve both. A block's own texture is then uploaded only if something else samples
 // it (lightmapGpuUsed: a brush entity, lit water, a world batch that kept a
 // texture of its own): a block the array alone shows is sent once, not twice.
-// WebGL2 sends the rect's rows into the array's layer. Three.js has no row
-// range for an array layer on WebGPU: addLayerUpdate re-sends the whole layer,
-// 64 KB, which is what the block texture's re-upload sends too, so WebGPU is
-// not slower than before for a block it shows only through the array.
 let _lightmapUploadSrc: THREE.DataTexture | null = null; // shares the block's image
 const _lightmapSrcRegion = {
   min: { x: 0, y: 0 },
@@ -184,6 +190,43 @@ function rUploadLightmapRows(
   );
 }
 
+// rWriteLightmapRows' arguments (Golden Rule #4)
+const _texelDst = {
+  texture: null as unknown as GPUTexture,
+  origin: { x: 0, y: 0, z: 0 },
+};
+const _texelLayout = { offset: 0, bytesPerRow: BLOCK_WIDTH * 4 };
+const _texelSize = { width: BLOCK_WIDTH, height: 0 };
+
+/**
+ * Writes rows t to t + h of block tex's image into dst (layer z of a lightmap
+ * array, or the block's own texture at z 0) with WebGPU's queue.writeTexture,
+ * after the renderer has uploaded dst if it is still pending. The write is on
+ * the queue before the frame's commands, and leaves dst's version as it is, so
+ * the renderer doesn't send it again.
+ */
+function rWriteLightmapRows(
+  tex: THREE.DataTexture,
+  dst: THREE.Texture,
+  z: number,
+  theRect: GLRect,
+  r: RendererLike,
+): void {
+  r.initTexture!(dst);
+  const backend = r.backend as WebGPULightmapBackend;
+  _texelDst.texture = backend.get(dst).texture;
+  _texelDst.origin.y = theRect.t;
+  _texelDst.origin.z = z;
+  _texelLayout.offset = theRect.t * _texelLayout.bytesPerRow;
+  _texelSize.height = theRect.h;
+  backend.device.queue.writeTexture(
+    _texelDst,
+    tex.image.data as Uint8Array<ArrayBuffer>,
+    _texelLayout,
+    _texelSize,
+  );
+}
+
 export function rUploadLightmapRect(
   i: number,
   theRect: GLRect,
@@ -199,38 +242,19 @@ export function rUploadLightmapRect(
   }
 
   const webgl = r !== null && r.backend?.isWebGLBackend === true;
-  const n = Math.floor(i / WORLD_ARRAY_MAX_LAYERS);
-  const array = _lightmapArrays[plane][n];
+  const webgpu = r !== null && r.backend?.isWebGPUBackend === true;
+  const array = _lightmapArrays[plane][Math.floor(i / WORLD_ARRAY_MAX_LAYERS)];
   if (array !== undefined) {
     const layer = i % WORLD_ARRAY_MAX_LAYERS;
-    if (r === null) {
-      array.needsUpdate = true;
-    } else if (webgl) {
-      rUploadLightmapRows(tex, array, layer, theRect, r);
-    } else if (_lightmapArrayFresh[plane][n]) {
-      // not yet sent whole by us (a layer update would send only that layer).
-      // The renderer may have drawn it already, and initTexture alone skips a
-      // texture whose version it has.
-      array.needsUpdate = true;
-      r.initTexture!(array);
-      _lightmapArrayFresh[plane][n] = false;
-    } else {
-      array.addLayerUpdate(layer);
-      array.needsUpdate = true;
-    }
+    if (webgl) rUploadLightmapRows(tex, array, layer, theRect, r);
+    else if (webgpu) rWriteLightmapRows(tex, array, layer, theRect, r);
+    else array.needsUpdate = true;
     if (lightmapGpuUsed[i] !== 1) return;
   }
 
-  // WebGPUBackend.copyTextureToTexture is a GPU-to-GPU
-  // GPUCommandEncoder.copyTextureToTexture, which fails validation for a
-  // CPU-only DataTexture backed by a 1x1 placeholder GPUTexture, so WebGPU
-  // sends the 256x256 RGBA block via needsUpdate (device.queue.writeTexture).
-  if (r == null || !webgl) {
-    tex.needsUpdate = true;
-    return;
-  }
-
-  rUploadLightmapRows(tex, tex, 0, theRect, r);
+  if (webgl) rUploadLightmapRows(tex, tex, 0, theRect, r);
+  else if (webgpu) rWriteLightmapRows(tex, tex, 0, theRect, r);
+  else tex.needsUpdate = true;
 }
 
 /**
@@ -252,9 +276,6 @@ export function rLightmapsContextRestored(): void {
   for (const arrays of _lightmapArrays) {
     arrays.forEach((array) => array!.needsUpdate = true);
   }
-  _lightmapArrays.forEach((arrays, p) =>
-    arrays.forEach((_, n) => _lightmapArrayFresh[p][n] = true)
-  );
 }
 
 /** @see WinQuake/gl_rsurf.c R_BlendLightmaps */
@@ -287,15 +308,22 @@ export function rBlendLightmaps(): void {
     // Check if this lightmap was modified (by world or brush entity surfaces)
     const planes = changes.dirty[i];
     if (planes === 0) continue;
-    const o = i * 4;
-    _uploadRect.l = changes.rects[o];
-    _uploadRect.t = changes.rects[o + 1];
-    _uploadRect.w = changes.rects[o + 2];
-    _uploadRect.h = changes.rects[o + 3];
-    for (let p = 0; p < _planeTextures.length; p++) {
-      if ((planes & (1 << p)) !== 0) {
-        rUploadLightmapRect(i, _uploadRect, vidState.renderer, p);
+    // each run of changed rows, with gaps up to LIGHTMAP_ROW_GAP taken along
+    const first = i * BLOCK_HEIGHT;
+    for (let t = 0; t < BLOCK_HEIGHT; t++) {
+      if (changes.rows[first + t] === 0) continue;
+      let end = t + 1;
+      for (let y = end; y < BLOCK_HEIGHT && y - end <= LIGHTMAP_ROW_GAP; y++) {
+        if (changes.rows[first + y] !== 0) end = y + 1;
       }
+      _uploadRect.t = t;
+      _uploadRect.h = end - t;
+      for (let p = 0; p < _planeTextures.length; p++) {
+        if ((planes & (1 << p)) !== 0) {
+          rUploadLightmapRect(i, _uploadRect, vidState.renderer, p);
+        }
+      }
+      t = end - 1;
     }
     lightmapChangeClear(changes, i);
 
@@ -391,8 +419,12 @@ export function rNeedLightmapBlock(n: number): void {
   _blocksOnCard[n] = 1;
 }
 
-// rBlendLightmaps' copy of a page's rectangle (Golden Rule #4)
+// rBlendLightmaps' rows of a page to upload, the block's width (Golden Rule #4)
 const _uploadRect = new GLRect();
+_uploadRect.w = BLOCK_WIDTH;
+// Unchanged rows this many between two runs are sent with them: one upload of
+// a few rows more costs less than two
+const LIGHTMAP_ROW_GAP = 4;
 
 // The lightmap pages (buildLightmaps, frontend/new_map.ts)
 //
@@ -423,9 +455,6 @@ const _lightmapArrays: (THREE.DataArrayTexture | undefined)[][] = [
   [],
   [],
 ];
-// by plane and array: not yet uploaded whole by us (a layer update would send
-// only one layer of it)
-const _lightmapArrayFresh: boolean[][] = [[], [], [], []];
 // 1 for a block something other than the array samples (rUploadLightmapRect)
 export const lightmapGpuUsed: number[] = [];
 
@@ -493,7 +522,6 @@ export function rLightmapArray(
   );
   arr.name = plane === LM_DLIGHT ? "world_dlightmaps" : "world_lightmaps";
   rSetLightmapSampling(arr);
-  _lightmapArrayFresh[plane][n] = true;
   _lightmapArrays[plane][n] = arr;
   return arr;
 }
@@ -510,7 +538,6 @@ export function rDisposeLightmapAtlas(): void {
     _lightmapArrays[p].forEach((array) => array!.dispose());
     _lightmapArrays[p].length = 0;
   }
-  for (const fresh of _lightmapArrayFresh) fresh.length = 0;
   lightmapGpuUsed.length = 0;
   _blocksOnCard.length = 0;
   _styleSource = null;

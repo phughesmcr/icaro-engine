@@ -111,7 +111,7 @@ const _dlightLocal = new Float32Array(2);
 // at map load (rFillLightmapPlanes takes them), uploads what they mark, and
 // empties each page with lightmapChangeClear.
 let _changes: LightmapChanges = {
-  rects: new Int32Array(0),
+  rows: new Uint8Array(0),
   dirty: new Uint8Array(0),
 };
 
@@ -122,54 +122,20 @@ const allocated = new Int32Array(BLOCK_WIDTH);
 let lastLightmapAllocated = 0;
 
 /**
- * Marks planes (a bit a plane) of the surface's page changed, and grows the
- * page's rectangle to hold the surface's luxels.
- * @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps lightmap_modified
+ * Marks planes (a bit a plane) of the surface's page changed, and the rows the
+ * surface's luxels are in.
+ * @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps lightmap_modified, theRect
  */
-function rMarkLightmapRect(
+function rMarkLightmapRows(
   surfaces: SurfaceTable,
   surf: number,
   planes: number,
 ): void {
   const page = surfaces.lightmaptexturenum[surf];
   _changes.dirty[page] |= planes;
-  rGrowRect(_changes.rects, page * 4, surfaces, surf);
-}
-
-/**
- * Grows the rectangle at rects[o] (l, t, w, h) to hold the surface's luxels.
- * @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps theRect
- */
-function rGrowRect(
-  rects: Int32Array,
-  o: number,
-  surfaces: SurfaceTable,
-  surf: number,
-): void {
-  const lightS = surfaces.lightS[surf], lightT = surfaces.lightT[surf];
-  if (lightT < rects[o + 1]) {
-    if (rects[o + 3]) {
-      rects[o + 3] += rects[o + 1] - lightT;
-    }
-    rects[o + 1] = lightT;
-  }
-
-  if (lightS < rects[o]) {
-    if (rects[o + 2]) {
-      rects[o + 2] += rects[o] - lightS;
-    }
-    rects[o] = lightS;
-  }
-
-  const shift = surfaces.lmshift[surf];
-  const smax = (surfaces.extents[surf * 2] >> shift) + 1;
-  const tmax = (surfaces.extents[surf * 2 + 1] >> shift) + 1;
-  if ((rects[o + 2] + rects[o]) < (lightS + smax)) {
-    rects[o + 2] = (lightS - rects[o]) + smax;
-  }
-  if ((rects[o + 3] + rects[o + 1]) < (lightT + tmax)) {
-    rects[o + 3] = (lightT - rects[o + 1]) + tmax;
-  }
+  const t = page * BLOCK_HEIGHT + surfaces.lightT[surf];
+  const tmax = (surfaces.extents[surf * 2 + 1] >> surfaces.lmshift[surf]) + 1;
+  _changes.rows.fill(1, t, t + tmax);
 }
 
 /**
@@ -205,7 +171,7 @@ export function rUpdateSurfaceLightmap(
     surfaces.cachedDlight[surf] === 0
   ) return;
   if (!r_dynamic.value) return;
-  rMarkLightmapRect(surfaces, surf, 1 << LM_DLIGHT);
+  rMarkLightmapRows(surfaces, surf, 1 << LM_DLIGHT);
   rBuildDynamicLightmap(model, surf, frame, frameCount);
 }
 
@@ -458,7 +424,7 @@ export function rFillStains(world: Model | null): void {
     const surf = changed[n];
     surfaces.stainChanged[surf] = 0;
     rFillSurfaceLightmap(world, surf);
-    rMarkLightmapRect(surfaces, surf, (1 << lightmapPlanes) - 1);
+    rMarkLightmapRows(surfaces, surf, (1 << lightmapPlanes) - 1);
   }
   changed.length = 0;
 }

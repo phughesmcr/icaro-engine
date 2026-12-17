@@ -534,35 +534,34 @@ Deno.test("the lightmap array shares the blocks' data and WebGL2 sends it rows",
   });
 });
 
-Deno.test("WebGPU: the first array upload carries no layer update, later ones do", () => {
+Deno.test("WebGPU: a changed block's rows are written, not marked for upload", () => {
   withWorld(() => {
     const arr = gl_lightmap.rLightmapArray(0, 3);
+    const block = gl_lightmap.lightmapDlightTextures[0];
     const inits = [];
+    const writes = [];
     const r = {
-      backend: { isWebGPUBackend: true },
+      backend: {
+        isWebGPUBackend: true,
+        get: (texture) => ({ texture }),
+        device: {
+          queue: {
+            writeTexture(dst, _data, _layout, size) {
+              writes.push([dst.texture, dst.origin.y, size.height]);
+            },
+          },
+        },
+      },
       initTexture(t) {
         inits.push(t);
       },
     };
-    // as after the renderer has drawn it: only a new version is sent
-    const drawn = arr.version;
-    const block = gl_lightmap.lightmapDlightTextures[0];
-    const blockBefore = block.version;
+    const versions = [arr.version, block.version].join();
     gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
-    assertEqual(arr.version > drawn, true, "a new version to send");
-    assertEqual(block.version, blockBefore, "the array alone shows the block");
-    assertEqual(inits[0], arr, "the first upload initialises the array");
-    assertEqual(arr.layerUpdates.size, 0, "with no layer update");
-    gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
-    assertEqual(arr.layerUpdates.has(0), true, "the next one updates layer 0");
-
-    gl_lightmap.rLightmapsContextRestored();
-    arr.clearLayerUpdates();
-    gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
-    assertEqual(
-      arr.layerUpdates.size,
-      0,
-      "after a context restore the array is sent whole again",
-    );
+    assertEqual(writes.length, 1, "the array alone shows the block");
+    assertEqual(writes[0][0], arr, "written into the array");
+    assertEqual(writes[0].slice(1).join(), "4,2", "rows 4 and 5");
+    assertEqual(inits[0], arr, "which the renderer has uploaded first");
+    assertEqual([arr.version, block.version].join(), versions, "no re-upload");
   });
 });

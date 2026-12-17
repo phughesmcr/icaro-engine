@@ -5,7 +5,6 @@
 
 import {
   BLOCK_HEIGHT,
-  BLOCK_WIDTH,
   type CoronaList,
   type InstanceTable,
   type LightmapChanges,
@@ -140,14 +139,10 @@ export const scenePolyList: ScenePolyList = {
 /** A face this near the viewer's plane is on neither side (glquake.h). */
 export const BACKFACE_EPSILON = 0.01;
 
-/** Empties page i's change: no planes, and an empty rectangle. */
+/** Empties page i's change: no planes and no rows. */
 export function lightmapChangeClear(changes: LightmapChanges, i: number): void {
-  const o = i * 4;
   changes.dirty[i] = 0;
-  changes.rects[o] = BLOCK_WIDTH;
-  changes.rects[o + 1] = BLOCK_HEIGHT;
-  changes.rects[o + 2] = 0;
-  changes.rects[o + 3] = 0;
+  changes.rows.fill(0, i * BLOCK_HEIGHT, (i + 1) * BLOCK_HEIGHT);
 }
 
 /** Marks the first `pages` pages' dynamic light plane changed, whole. */
@@ -155,12 +150,6 @@ export function lightmapChangesMarkAll(
   changes: LightmapChanges,
   pages: number,
 ): void {
-  for (let i = 0; i < pages; i++) {
-    const o = i * 4;
-    changes.dirty[i] |= 1 << LM_DLIGHT;
-    changes.rects[o] = 0;
-    changes.rects[o + 1] = 0;
-    changes.rects[o + 2] = BLOCK_WIDTH;
-    changes.rects[o + 3] = BLOCK_HEIGHT;
-  }
+  for (let i = 0; i < pages; i++) changes.dirty[i] |= 1 << LM_DLIGHT;
+  changes.rows.fill(1, 0, pages * BLOCK_HEIGHT);
 }

@@ -8,11 +8,18 @@
 // pak0.pak, pak1.pak, ... in order, never a symlink; and
 // Client_CommercialMatches refuses a pak holding a file of id's or commercial
 // data found in the same data folder (CLIENT_COMMERCIAL_DIRS). Loose files in
-// the game directory don't ship.
+// the game directory don't ship, but for what its icaro.json asks of the page
+// (game_settings.js): the icon and share picture it names.
 //
 // The pak reader here is the build's own, a pure function: src/fs/game_files.ts
 // COM_LoadPackDirectory writes comModified, prints and records the pack.
 
+import {
+  Client_CheckIcon,
+  Client_GameSettings,
+  Client_PngSize,
+  CLIENT_SETTINGS_FILE,
+} from "./game_settings.js";
 import { quakeProducts } from "../../src/games/quake/products.ts";
 import { comGameDirIsValid } from "../../src/platform/sys.ts";
 import { CLIENT_DATA_DIRS, CLIENT_MAX_FILE_BYTES } from "./policy.js";
@@ -356,15 +363,67 @@ async function commercialPak(path) {
   }
 }
 
+// The bytes of the file called name in dir, or null if there is none. Throws
+// on anything but a plain file under the asset limit
+async function readPlainFile(dir, name) {
+  const path = dir + "/" + name;
+  let info;
+  try {
+    info = await Deno.lstat(path);
+  } catch (e) {
+    if (e instanceof Deno.errors.NotFound) return null;
+    throw e;
+  }
+  if (info.isSymlink) throw new Error(path + " is a symlink");
+  if (info.isFile === false) throw new Error(path + " is not a file");
+  if (info.size > CLIENT_MAX_FILE_BYTES) {
+    throw new Error(path + " is over the 25 MiB asset limit");
+  }
+  return await Deno.readFile(path);
+}
+
+// What gameDir's icaro.json asks of the page: { settings, icon, shareImage },
+// the last two the files' bytes or null. Null without an icaro.json
+async function readSettings(gameDir, game) {
+  const bytes = await readPlainFile(gameDir, CLIENT_SETTINGS_FILE);
+  if (bytes === null) return null;
+  const path = gameDir + "/" + CLIENT_SETTINGS_FILE;
+  let settings;
+  try {
+    settings = Client_GameSettings(new TextDecoder().decode(bytes), game);
+  } catch (e) {
+    throw new Error(path + ": " + e.message);
+  }
+  const image = async (name, check) => {
+    if (name === undefined) return null;
+    const file = await readPlainFile(gameDir, name);
+    if (file === null) {
+      throw new Error(path + " names " + name + ", which isn't there");
+    }
+    try {
+      check(file);
+    } catch (e) {
+      throw new Error(gameDir + "/" + name + ": " + e.message);
+    }
+    return file;
+  };
+  return {
+    settings,
+    icon: await image(settings.icon, Client_CheckIcon),
+    shareImage: await image(settings.shareImage, Client_PngSize),
+  };
+}
+
 /**
  * A game directory's paks from <dataDir>/icaro/<game>/ (dataDir ending in
  * "/"), checked: the name (Client_GameDenyReason), the listing
  * (Client_GamePaks), no symlink on the way, each a pak under the asset limit,
  * and none repeating a file of id's or commercial data in the same data folder
- * (Client_CommercialMatches; own are Icaro's own paks). Resolves to { paks,
- * skipped, compared }: paks [{ path, from, bytes }] with path in dist/,
- * skipped the names left out, compared how many commercial paks were read.
- * Throws on a problem. Needs --allow-read for the data folder.
+ * (Client_CommercialMatches; own are Icaro's own paks). Its icaro.json, if it
+ * has one, is checked with the files it names (game_settings.js). Resolves to
+ * { paks, skipped, compared, page }: paks [{ path, from, bytes }] with path in
+ * dist/, skipped the names left out, compared how many commercial paks were
+ * read, page { settings, icon, shareImage } or null. Throws on a problem. Needs --allow-read for the data folder.
  */
 export async function Client_ReadGame(dataDir, game, own) {
   const reason = Client_GameDenyReason(game);
@@ -397,6 +456,11 @@ export async function Client_ReadGame(dataDir, game, own) {
     await Array.fromAsync(Deno.readDir(gameDir)),
   );
   if (error !== null) throw new Error(gameDir + "/: " + error);
+
+  const page = await readSettings(gameDir, game);
+  const used = page === null ?
+    [] :
+    [CLIENT_SETTINGS_FILE, page.settings.icon, page.settings.shareImage];
 
   const paks = [];
   for (let i = 0; i < names.length; i++) {
@@ -434,5 +498,10 @@ export async function Client_ReadGame(dataDir, game, own) {
   } finally {
     for (const pak of commercial) pak.file.close();
   }
-  return { paks, skipped, compared: commercial.length };
+  return {
+    paks,
+    skipped: skipped.filter((name) => used.includes(name) === false),
+    compared: commercial.length,
+    page,
+  };
 }

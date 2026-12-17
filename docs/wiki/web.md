@@ -34,7 +34,9 @@ from a link, so this part has no Quake counterpart, and three rules shape it:
 The launcher links a privacy page, `apps/web/privacy/index.html`, which the
 service worker keeps for offline use. It states what the code does, so a change
 to what the browser stores, what the lobby receives or keeps, or which other
-companies are involved changes that page too.
+companies are involved changes that page too. A game's build puts the game's
+name wherever the page says "Icaro", and its contact in the Contact section
+(`tools/client-build/game_settings.js`).
 
 Beside it the launcher links the source code and `static/licences.txt`: the GPL
 and the licence of every library the build bundles, with the address of the

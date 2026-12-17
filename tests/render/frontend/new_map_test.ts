@@ -37,7 +37,7 @@ function fakeScene() {
     instances: newInstanceTable(4),
     world: { visibleChanged: false },
     view: { time: 0, waterTime: 0, litWater: true, fullLight: 0 },
-    lightmaps: { rects: new Int32Array(0), dirty: new Uint8Array(0) },
+    lightmaps: { rows: new Uint8Array(0), dirty: new Uint8Array(0) },
   };
   const resources = {
     clearWorld: () => calls.push("clear"),

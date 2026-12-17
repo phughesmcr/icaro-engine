@@ -3,13 +3,14 @@
 // Scene so that the tables' readers (lightmap.ts, the particles) don't import
 // the resources, which load the world (world_load.ts).
 
-import type {
-  LightmapChanges,
-  LineList,
-  MaterialFrames,
-  ParticlePools,
-  SceneTables,
-  WorldVisibility,
+import {
+  BLOCK_HEIGHT,
+  type LightmapChanges,
+  type LineList,
+  type MaterialFrames,
+  type ParticlePools,
+  type SceneTables,
+  type WorldVisibility,
 } from "../platform/ports/scene_port.ts";
 import {
   dLightStyleValue,
@@ -41,7 +42,7 @@ export const threeTables: Tables = {
   particles: newParticlePools(0),
   world: newWorldVisibility(0),
   instances: newInstanceTable(INSTANCE_CAPACITY),
-  lightmaps: { rects: new Int32Array(0), dirty: new Uint8Array(0) },
+  lightmaps: { rows: new Uint8Array(0), dirty: new Uint8Array(0) },
   materials: newMaterialFrames(0),
   styles: dLightStyleValue,
   coronas: newCoronaList(),
@@ -103,7 +104,7 @@ export function rSceneSizeWorld(numsurfaces: number): void {
 export function rSceneSizeLightmaps(pages: number): void {
   if (threeTables.lightmaps.dirty.length >= pages) return;
   threeTables.lightmaps = {
-    rects: new Int32Array(pages * 4),
+    rows: new Uint8Array(pages * BLOCK_HEIGHT),
     dirty: new Uint8Array(pages),
   };
 }

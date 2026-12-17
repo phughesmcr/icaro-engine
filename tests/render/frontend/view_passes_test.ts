@@ -838,7 +838,7 @@ it("prints r_pos' line after a view on the screen only", () => {
 it("fills the light and the stains before each pass is drawn", () => {
   const old = [r_fullbright.value, gl_overbright.value];
   gl_overbright.value = 0; // full light is 1, not the half that 1 doubles
-  rLightmapChangesLoad({ rects: new Int32Array(4), dirty: new Uint8Array(1) });
+  rLightmapChangesLoad({ rows: new Uint8Array(256), dirty: new Uint8Array(1) });
   try {
     for (const value of [1, 0]) {
       r_fullbright.value = value;

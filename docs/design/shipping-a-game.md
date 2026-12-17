@@ -1,6 +1,7 @@
 # Shipping a game on Icaro (design)
 
-**Accepted by the owner on 17 December 2026. None of it is built yet.** It answers how
+**Accepted by the owner on 17 December 2026.** The [games wiki page](../wiki/games.md#features)
+says what is built. It answers how
 someone outside this repository builds and ships their own game, and it ends with
 [what the owner decided](#what-the-owner-decided).
 
@@ -195,7 +196,9 @@ writes from it), `GameManifest` (code) or `icaro-module.txt` (which names a game
 | `touch` | engine | up to 8 more buttons, the number a player's own layout may add. Each sends an impulse, not a console command |
 
 `id`, `name`, `description` and `url` are required. An unknown setting is an error, so
-that a typing mistake shows.
+that a typing mistake shows. Until there is an `icaro` command, `client-build-game`
+reads the file and the pictures it names from the game's folder, beside its paks.
+`icon` and `shareImage` are PNG file names in that folder, not paths.
 
 - **Where it ends up.** The build writes the page's values into `index.html` and the
   manifest, and puts the file in the game's pak for the engine, so a dedicated server
