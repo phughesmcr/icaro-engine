@@ -149,6 +149,31 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       "the server's time stopped with the page's frames",
     );
 
+    // The tick is sys_ticrate, whatever host_maxfps says: with 0.05 the
+    // server's time only ever moves in whole 50 ms steps
+    cbufAddText("host_maxfps 72\nsys_ticrate 0.05\n");
+    await delay(100);
+    for (let i = 0; i < 5; i++) {
+      headlessFrame();
+      await delay(10);
+    }
+    let seen = cl.mtime[0];
+    let steps = 0;
+    for (let i = 0; i < 100 && steps < 4; i++) {
+      headlessFrame();
+      await delay(10);
+      if (cl.mtime[0] === seen) continue;
+      const ticks = (cl.mtime[0] - seen) / 0.05;
+      assert(
+        Math.abs(ticks - Math.round(ticks)) < 0.02,
+        "the server's time moved " + (cl.mtime[0] - seen) + " s, not by 0.05",
+      );
+      seen = cl.mtime[0];
+      steps++;
+    }
+    assert(steps >= 4, "the server's time didn't move: " + steps);
+    cbufAddText("sys_ticrate 0.016666666666666666\n");
+
     // A joiner: the page answers its offer, the Worker's server its hello
     const first = await join("joiner1");
     const sock = first.result;
