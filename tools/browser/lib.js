@@ -468,11 +468,15 @@ async function launchFirefox(headless) {
     headless,
     env: { ...process.env, CFFIXED_USER_HOME: home },
   });
-  launched.on("disconnected", () => {
+  // after close() and not on "disconnected", which comes while a Firefox that
+  // ran only briefly still writes there
+  const close = launched.close.bind(launched);
+  launched.close = async () => {
+    await close();
     // macOS gives the folders it makes there an ACL that denies deleting them
     spawnSync("chmod", ["-RN", home]);
     rmSync(home, { recursive: true, force: true });
-  });
+  };
   return launched;
 }
 

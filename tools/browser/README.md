@@ -144,11 +144,11 @@ device for is not run: it prints `SKIP`, and the last line lists every skip
 after `SKIPPED`. Chromium is never skipped, so one that loses WebGPU fails. A
 browser with no renderer left to run fails.
 
-On an M1 Mac (macOS 27.3, Playwright 1.66.0):
+On an M4 Pro Mac (macOS 27.3, Playwright 1.66.0):
 
 | Browser     | Headless                       | `HEADED=1`        |
 | ----------- | ------------------------------ | ----------------- |
-| WebKit 27.2 | WebGPU and WebGL2              | not tried         |
+| WebKit 27.2 | WebGPU and WebGL2              | WebGPU and WebGL2 |
 | Firefox 162 | WebGL2 only, no WebGPU adapter | WebGPU and WebGL2 |
 
 What the run does differently for them:
