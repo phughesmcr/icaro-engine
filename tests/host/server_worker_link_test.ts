@@ -283,5 +283,20 @@ Deno.test("a Worker that doesn't start is ended, and the page has no local serve
       server.stop();
     }
   }
+
+  // stop() ends what is still out, as a Worker that stops does
+  const server = serverWorkerStart(() => ({
+    postMessage() {},
+    terminate() {},
+  }));
+  server.install(mounted);
+  const link = localServerLink();
+  let autosaved: string | null = "pending";
+  link.autosave((map) => autosaved = map);
+  let thing: unknown = "pending";
+  link.viewthing(false, 0, [], (answer) => thing = answer);
+  server.stop();
+  assertEqual(autosaved, null, "the autosave still out");
+  assertEqual(thing, null, "the viewthing still out");
   setLocalServerLink(...saved);
 });

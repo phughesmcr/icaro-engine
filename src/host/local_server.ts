@@ -139,7 +139,8 @@ export interface LocalServerLink {
   readonly lastSave: string | null;
   /**
    * svViewthingFrame there: done(thing) with the viewthing's model and
-   * frame, or done(null) with none on the map or once the server stops.
+   * frame, or done(null) with none on the map or if the server stops before it
+   * answers. Not called when it had already stopped.
    */
   viewthing(
     step: boolean,
