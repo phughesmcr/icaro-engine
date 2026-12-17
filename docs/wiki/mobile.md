@@ -26,6 +26,9 @@ opened on one.
 - `src/platform/browser/`: `autosave.ts`, `context_loss.ts`, `wake_lock.ts` and
   `webxr.ts`.
 - `src/ui/menu/touch.ts`: the Touch Controls page and its Advanced page.
+- `src/ui/menu/big_rows.ts`: the menus' finger-sized rows. A menu screen gets them by
+  giving a `big` (`BigRows` in `menu_state.ts`); one without keeps its own rows, where a
+  tap acts as a click does.
 
 Comments in the code cite features by "mobile roadmap" item numbers; the roadmap is
 [in git](../README.md#deleted-documents).
@@ -37,7 +40,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | see Touch controls below |
 | A choice of move stick (`touch_stick`) and a run lock (`touch_runlock`) | done | tried only on emulated phones (unchecked) |
 | Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | saving, loading and the console start hidden (the menu has them); the layout editor brings them back |
-| Finger-sized menus, and a prompt to turn the phone sideways | done | a menu fills the screen while playing by touch, whatever Menu size (`scr_menuscale`) says; with a mouse it follows the setting |
+| Finger-sized menus, and a prompt to turn the phone sideways | done | a menu fills the screen while playing by touch, whatever Menu size (`scr_menuscale`) says, with rows about 44 CSS pixels tall (35 or more where that avoids a second page); see [Menus by touch](#menus-by-touch); with a mouse it follows the setting; tried only on emulated phones (unchecked) |
 | Icaro's HUD along the top, clear of the touch buttons and the notch | done | a game's own HUD is told where they are ([quakec](quakec.md#making-a-hud)); tried only on emulated phones (unchecked) |
 | Quake's HUD across the top while playing by touch (`touch_hud`) | done | on by default, in place of `hudstyle`'s; a client program's own HUD still wins; tried only on emulated phones (unchecked) |
 | Sharing a room with the phone's share sheet or a QR code | done | see [netplay](netplay.md); tried only on emulated phones (unchecked) |
@@ -49,7 +52,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Aim assist (`touch_aimassist`) | partial | up and down only; see Decisions |
 | Auto-fire (`touch_autofire`) | done | off by default; see [Auto-fire](#auto-fire) |
 | Aim slowdown (`touch_aimslow`) | done | off by default; see [Aim slowdown](#aim-slowdown); not tried on a phone (unchecked) |
-| Finger-sized Touch Controls rows, with Simple, Standard and Gyro presets | done | a tap acts at once; other menus still take two taps on their small rows; a sideways drag adjusts the selected row, wherever it starts; tried only on emulated phones (unchecked) |
+| Finger-sized Touch Controls rows, with Simple, Standard and Gyro presets | done | a sideways drag adjusts the selected row, wherever it starts; tried only on emulated phones (unchecked) |
 | Vibration | done | |
 | Sound comes back after a call or other interruption on iOS | done | |
 | Hiding the page opens the menu in single player, and saves the game | done | the launcher then offers to continue |
@@ -138,6 +141,21 @@ rim. Ring and row shrink to fit the screen.
 FIRE stays in the base: it moves on from the results screen, as JUMP does, and
 `touch_gyro 3` aims while it is held.
 
+## Menus by touch
+
+One tap on a row acts. A list that doesn't fit has a "More" button under it, or in Levels
+and Mods a scrollbar; held upright, a phone shows a list taller than Quake's 320x200 menu.
+Going by touch, the game asks first where one tap could lose something: saving over a used
+slot, resetting an Advanced page, and loading a game, starting New Game or a level,
+switching mods, hosting or joining while in a game (joining with the on-screen keyboard's
+Enter too). Other keys and a gamepad don't get those questions, nor does a mouse while the
+menu isn't taking taps.
+
+The room code and the player's name open the on-screen keyboard when tapped. Under
+Customize controls, a tap anywhere or a drag while a key is awaited cancels, and a full row keeps its two
+keys until the new one is pressed. Join Game ignores taps for half a second after rooms
+arrive, since they push the room code's row down.
+
 ## Auto-fire
 
 With `touch_autofire 1` (archived, off by default, in no preset) the game holds attack for
@@ -182,13 +200,16 @@ over 4 degrees from the edge of the enemy's box, and over about a tenth of a sec
 
 ## In flight and planned
 
-- Planned: better performance, multiplayer and menus on phones.
+- Planned: better performance and multiplayer on phones.
 - Planned: apps for the phone stores. They need the maintainer's store accounts.
 - An idea, not scheduled: help with moves that are hard by touch, such as bunny hopping
   and rocket jumping, for those who turn it on.
 
 ## Open issues
 
+- In a menu, a drag moves the cursor instead of scrolling the list with the finger, and a
+  tap beside the menu goes back. Questions keep the interface's scale, so their text is
+  small on a phone held upright, though YES and NO take taps well around them.
 - On an iPhone 11, WebGPU was lost for good twice in play, after 17 and 80 seconds, and
   the player had to reload. In the first 10 seconds the page reloads itself: 10 of 134
   loads needed that, and all recovered.

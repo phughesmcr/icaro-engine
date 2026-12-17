@@ -17,10 +17,12 @@ import {
 import {
   mBuildTranslationTable,
   mDrawCharacter,
+  mDrawCursor,
   mDrawPic,
   mDrawTextBox,
   mDrawTransPic,
   mDrawTransPicTranslate,
+  mFill,
   mPrint,
   mTableRowAt,
 } from "./draw.ts";
@@ -35,6 +37,7 @@ import {
   setKeyDest,
 } from "./menu_state.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
+import { touchShowKeyboard } from "../../platform/ports/input_port.ts";
 
 // SETUP MENU
 
@@ -58,6 +61,12 @@ let setupBottom = 0;
 // hostname cvar never leaves this browser. So the row is left out, and the
 // cursor table, Accept and the mouse hit-test use 4 rows.
 const NUM_SETUP_CMDS = 4;
+const SETUP_LABELS = [
+  "Your name",
+  "Shirt color",
+  "Pants color",
+  "Accept Changes",
+];
 
 /** @see WinQuake/menu.c M_Menu_Setup_f */
 export function mMenuSetupF(): void {
@@ -87,26 +96,39 @@ function mSetupDraw() {
   mDrawTextBox(64, 116, 14, 1);
   mPrint(72, 124, "Accept Changes");
 
-  // Draw player color preview (bigbox + menuplyr with color translation)
+  mSetupDrawPlayer(160, 48);
+  mDrawCursor(56, setupCursorTable[setupCursor]);
+  mSetupDrawCaret(setupCursorTable[0]);
+}
+
+// The player color preview (bigbox + menuplyr with color translation)
+function mSetupDrawPlayer(x: number, y: number) {
   const bigbox = qcServices.drawCachePic("gfx/bigbox.lmp");
-  mDrawTransPic(160, 48, bigbox);
+  mDrawTransPic(x, y, bigbox);
   const menuplyr = qcServices.drawCachePic(menuGame.pics.player);
   mBuildTranslationTable(setupTop * 16, setupBottom * 16);
-  mDrawTransPicTranslate(172, 56, menuplyr);
+  mDrawTransPicTranslate(x + 12, y + 8, menuplyr);
+}
 
+// The blinking cursor on the name
+function mSetupDrawCaret(y: number) {
+  if (setupCursor !== 0) return;
   mDrawCharacter(
-    56,
-    setupCursorTable[setupCursor],
-    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
+    168 + 8 * setupMyname.length,
+    y,
+    10 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
+}
 
-  // Draw blinking cursor on text field
-  if (setupCursor === 0) {
-    mDrawCharacter(
-      168 + 8 * setupMyname.length,
-      setupCursorTable[setupCursor],
-      10 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-    );
+// For a finger: the colors are swatches, and the player goes under the rows
+function mSetupDrawRow(i: number, y: number) {
+  mPrint(64, y, SETUP_LABELS[i]);
+  if (i === 0) {
+    mPrint(168, y, setupMyname);
+    mSetupDrawCaret(y);
+  } else if (i < 3) {
+    const color = i === 1 ? setupTop : setupBottom;
+    mFill(168, y - 4, 48, 16, color * 16 + 8);
   }
 }
 
@@ -225,14 +247,23 @@ function mSetupKey(key: number) {
 export const setupScreen: MenuScreen = mScreen({
   draw: mSetupDraw,
   key: mSetupKey,
+  big: {
+    plaque: true,
+    pic: () => menuGame.pics.multiplayer,
+    count: () => NUM_SETUP_CMDS,
+    drawRow: mSetupDrawRow,
+    cursorX: 56,
+    footerHeight: 72,
+    drawFooter: (y) => mSetupDrawPlayer(146, y),
+  },
   rowAt: (vy) => mTableRowAt(vy, setupCursorTable, NUM_SETUP_CMDS),
   hover: (row) => {
     setupCursor = row;
   },
-  // The name row only takes the cursor: type with the on-screen keyboard
-  // button
+  // The name row takes the cursor, and by touch opens the on-screen keyboard
   click: (row) => {
     setupCursor = row;
+    if (row === 0) touchShowKeyboard();
     mSetupKey(K_ENTER);
   },
   cursor: () => setupCursor,

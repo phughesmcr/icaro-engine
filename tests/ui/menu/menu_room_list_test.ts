@@ -21,11 +21,19 @@ const menu_state_ns = await import(
   "../../../src/ui/menu/menu_state.ts"
 );
 const { cl_name } = await import("../../../src/client/connection.ts");
+import { cls } from "../../../src/client/session.ts";
+import {
+  inputDriverInstall,
+  inputDriverRecord,
+} from "../../../src/platform/ports/input_port.ts";
 const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
+import { mMenuCanvasScale } from "../../../src/ui/menu/draw.ts";
+import { pagedRows } from "../../support/menu_pages.ts";
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
-const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
-  "../../../src/ui/canvas.ts"
-);
+const { drawGetVirtualHeight, drawGetVirtualWidth, drawSetExternals } =
+  await import(
+    "../../../src/ui/canvas.ts"
+  );
 
 // Replace a global for the length of fn, then put it back.
 async function withGlobals(globals, fn) {
@@ -238,40 +246,143 @@ stateTest(
 
 // Room list: cursor and bad entries
 
-// Tap row i of the room list (rows start at menu y 52, 12 apart).
-function tapRoom(i) {
+// Tap row i of the list, which the touch overlay makes finger-sized
+function tapRow(i) {
+  menu_dispatch.mDraw();
+  let y = 0;
+  while (menu_dispatch.mMenuRowAt(160, y) !== i) {
+    if (++y > 200) throw new Error("no row " + i);
+  }
   const w = drawGetVirtualWidth();
   const h = drawGetVirtualHeight();
   const x = 160 + (w - 320) / 2;
-  const y = 58 + i * 12 + (h - 200) / 2;
-  menu_dispatch.mTouchInput(x, y, w, h, true);
+  menu_dispatch.mTouchInput(x, y + 12 + (h - 200) / 2, w, h);
   cmd.cbufExecute();
 }
 
 stateTest(
-  "a tap selects a room first, but joins at once in a list that scrolls",
+  "by touch: a failed join's choices are finger-sized and act on one tap",
   async () => {
-    await withGlobals(joinGlobals(), async () => {
-      try {
+    const driver = { ...inputDriverRecord() };
+    inputDriverInstall({ ...driver, touchMenuShown: () => true });
+    drawSetExternals({ vid: { width: 375, height: 812 } });
+    try {
+      await withGlobals(joinGlobals(), () => {
+        reset();
+        menu_join.mConnectionError("Could not connect to the room", {
+          host: "rtc:ABCDEFGH",
+          kind: "failed",
+          step: "direct",
+        });
+        menu_dispatch.mDraw();
+        let units = 0;
+        for (let y = 0; y < 300; y++) {
+          if (menu_dispatch.mMenuRowAt(160, y) === 0) units++;
+        }
+        const px = units * mMenuCanvasScale();
+        assertEqual(px > 42, true, px + " pixels");
+        tapRow(0); // Try again
+        assertEqual(executed.connect.length, 1, "joins again");
+        tapRow(1);
+        assertEqual(menuState.mState, menu_state_ns.m_gameoptions, "hosting");
+      });
+    } finally {
+      drawSetExternals({ vid: { width: 640, height: 480 } });
+      inputDriverInstall(driver);
+      keyState.keyDest = keyCodes.key_game;
+    }
+  },
+);
+
+stateTest(
+  "by touch: one tap joins a room, types a code or asks for the list again",
+  async () => {
+    const driver = { ...inputDriverRecord() };
+    let keyboards = 0;
+    let keyboardShown = false;
+    inputDriverInstall({
+      ...driver,
+      touchKeyboardShown: () => keyboardShown,
+      touchMenuShown: () => true,
+      touchShowKeyboard: () => keyboards++,
+    });
+    const state = cls.state;
+    const open = async (...ids) => {
+      reset();
+      cmd.cmdExecuteString("menu_lanconfig");
+      queryCalls[0].d.resolve(rooms(...ids));
+      await settle();
+      hostTiming.realtime += 1;
+    };
+    try {
+      await withGlobals(joinGlobals(), async () => {
+        // the rooms push the code's row down: a tap meant for it joins nothing
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[0].d.resolve(rooms("A", "B"));
         await settle();
-        tapRoom(1);
-        assertEqual(executed.connect.length, 0, "first tap only selects");
-        tapRoom(1);
-        assertEqual(executed.connect.length, 1, "second tap joins");
+        tapRow(0);
+        assertEqual(executed.connect.length, 0, "not as the list arrives");
+        hostTiming.realtime += 1;
+        tapRow(1);
+        assertEqual(executed.connect.length, 1, "joined");
 
-        reset();
-        cmd.cmdExecuteString("menu_lanconfig");
-        queryCalls[0].d.resolve(rooms(..."ABCDEFGHI"));
+        // under the rooms: the code, then Refresh
+        await open("A", "B");
+        tapRow(2);
+        assertEqual(keyboards, 1, "the keyboard opens");
+        tapRow(3);
+        assertEqual(queryCalls.length, 2, "asked again");
+        queryCalls[1].d.resolve(rooms("A", "B"));
         await settle();
-        tapRoom(1);
-        assertEqual(executed.connect.length, 1, "nine rooms: one tap joins");
-      } finally {
-        keyState.keyDest = keyCodes.key_game;
-      }
-    });
+        hostTiming.realtime += 1;
+        for (const c of "ABCDEFGH") menu_dispatch.mKeydown(c.charCodeAt(0));
+        tapRow(2);
+        assertEqual(executed.connect.length, 1, "joined by its code");
+        assertEqual(keyboards, 1, "with nothing left to type");
+
+        // More reaches the code and Refresh where two rows or fewer fit
+        drawSetExternals({ vid: { width: 568, height: 232 } });
+        for (const count of [4, 6, 20]) {
+          await open(...Array.from({ length: count }, (_, i) => "R" + i));
+          const pages = new Set();
+          for (let i = 0; i < count + 2; i++) {
+            for (const row of pagedRows()) pages.add(row);
+          }
+          assertEqual(pages.size, count + 2, "every row of " + count);
+        }
+        drawSetExternals({ vid: { width: 640, height: 480 } });
+
+        // joining would end a game, so it asks
+        cls.state = 2;
+        const asks = (what) => {
+          assertEqual(keys.keyModalActive(), true, what + " asks first");
+          assertEqual(executed.connect.length, 0, "not yet");
+          keys.keyEvent("n".charCodeAt(0), true);
+          keys.keyEvent("n".charCodeAt(0), false);
+          cmd.cbufExecute();
+          assertEqual(executed.connect.length, 0, "stayed");
+        };
+        await open("A", "B");
+        tapRow(0);
+        asks("a room");
+
+        // Enter too, on the on-screen keyboard but not on a real one
+        for (const c of "ABCDEFGH") menu_dispatch.mKeydown(c.charCodeAt(0));
+        keyboardShown = true;
+        menu_dispatch.mKeydown(keyCodes.K_ENTER);
+        asks("Enter");
+        keyboardShown = false;
+        menu_dispatch.mKeydown(keyCodes.K_ENTER);
+        cmd.cbufExecute();
+        assertEqual(executed.connect.length, 1, "joined at once");
+      });
+    } finally {
+      drawSetExternals({ vid: { width: 640, height: 480 } });
+      Object.assign(cls, { state });
+      inputDriverInstall(driver);
+      keyState.keyDest = keyCodes.key_game;
+    }
   },
 );
 

@@ -17,12 +17,12 @@ import { hostTiming } from "../../sim/frame_clock.ts";
 import type { JoinFailure, JoinStep } from "../../net/framing.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import {
-  M_BIG_ROW,
-  mBigRowAt,
-  mDrawBigRow,
   mDrawCharacter,
+  menuRoom,
+  mFill,
   mPrint,
   mPrintWhite,
+  mRowAt,
 } from "./draw.ts";
 import { menuGame } from "./game.ts";
 import { mMenuGameOptionsF } from "./gameoptions.ts";
@@ -204,14 +204,17 @@ function mJoinFailedDraw(): void {
   }
 
   const choices = mChoices();
+  const height = menuRoom.row;
+  menuRoom.bottom = Math.max(200, CHOICES_Y + choices.length * height);
   for (let row = 0; row < choices.length; row++) {
-    const top = CHOICES_Y + row * M_BIG_ROW;
-    mDrawBigRow(top);
-    mPrintWhite(80, top + 8, choices[row]);
+    const top = CHOICES_Y + row * height;
+    const text = top + ((height - 8) >> 1);
+    mFill(52, top + 1, 260, height - 2, 0);
+    mPrintWhite(80, text, choices[row]);
     if (row === cursor) {
       mDrawCharacter(
         64,
-        top + 8,
+        text,
         12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
       );
     }
@@ -221,7 +224,7 @@ function mJoinFailedDraw(): void {
 export const joinFailedScreen: MenuScreen = mScreen({
   draw: mJoinFailedDraw,
   key: mJoinFailedKey,
-  rowAt: (vy) => mBigRowAt(vy, CHOICES_Y, 0, mChoices().length),
+  rowAt: (vy) => mRowAt(vy, CHOICES_Y, menuRoom.row, mChoices().length),
   hover: (row) => {
     cursor = row;
   },

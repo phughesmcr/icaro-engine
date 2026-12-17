@@ -18,7 +18,6 @@ import {
   cvarSetValue,
   cvarVariableValue,
 } from "../../console/cvar.ts";
-import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import { gameClientState } from "../../host/game_client.ts";
 import {
@@ -33,18 +32,8 @@ import {
 } from "./menu_state.ts";
 import { menuGame } from "./game.ts";
 import {
-  M_BIG_ROW,
-  mBigMoreAt,
-  mBigRowAt,
-  mBigRowsFirst,
-  mBigRowsNext,
-  mBigRowsShown,
-  mDrawBigMore,
-  mDrawBigRow,
-  mDrawCharacter,
   mDrawCheckbox,
   mDrawSlider,
-  mDrawTransPic,
   mFill,
   mPrint,
   mPrintWhite,
@@ -56,6 +45,7 @@ import {
   touchAimAssistCone,
   touchAimAssistLevelOfCone,
 } from "../../platform/ports/aim_assist.ts";
+import { mBigTop } from "./big_rows.ts";
 
 // TOUCH CONTROLS MENU
 
@@ -317,8 +307,6 @@ function mTouchStepPreset(dir: number) {
 
 // PAGES
 
-/** The menu y of the first row */
-export const TOUCH_TOP = 26;
 // The preset names: x of the text, and of the left edge of what a tap takes
 const PRESET_X = [120, 180, 256];
 const PRESET_LEFT = [112, 174, 250];
@@ -326,12 +314,11 @@ const PRESET_LEFT = [112, 174, 250];
 let mTouchPage = mainItems; // mainItems or advancedItems
 let mTouchItems = mainItems; // the page's rows in this game
 let mTouchCursor = 1; // not the presets, which a stray sideways drag would set
-let mTouchFirst = 0; // the first row on screen
 let mTouchMainCursor = 1; // the first page's, while on Advanced
 
 function mTouchShowPage(items: readonly TouchItem[]) {
   if (mTouchPage === mainItems) mTouchMainCursor = mTouchCursor;
-  mTouchFirst = 0;
+  mBigTop();
   mTouchPage = items;
   mTouchItems = items.filter((item) =>
     (item.kind !== "toggle" || item.optional !== true ||
@@ -344,20 +331,11 @@ function mTouchShowPage(items: readonly TouchItem[]) {
     0;
 }
 
-function mTouchScroll() {
-  mTouchFirst = mBigRowsFirst(mTouchFirst, mTouchCursor, mTouchItems.length);
-}
-
-/**
- * Puts the cursor on the row that sets cvar, on its page and scrolled into
- * view, and returns the menu y of the row's middle (for tests).
- */
-export function mTouchShowRow(cvar: string): number {
+/** Puts the cursor on the row that sets cvar, on its page (for tests) */
+export function mTouchShowRow(cvar: string): void {
   const has = (item: TouchItem) => "cvar" in item && item.cvar === cvar;
   mTouchShowPage(mainItems.some(has) ? mainItems : advancedItems);
   mTouchCursor = mTouchItems.findIndex(has);
-  mTouchScroll();
-  return TOUCH_TOP + (mTouchCursor - mTouchFirst + 0.5) * M_BIG_ROW;
 }
 
 export function mMenuTouchF(): void {
@@ -446,42 +424,20 @@ function mTouchDrawPresets(label: string, y: number) {
   }
 }
 
-function mTouchDraw() {
-  mDrawTransPic(16, 4, qcServices.drawCachePic(menuGame.pics.plaque));
-  const title = mTouchPage === mainItems ? "Touch Controls" : "Touch: Advanced";
-  mPrintWhite((320 - title.length * 8) >> 1, 10, title);
-
-  mTouchScroll();
-  const count = mTouchItems.length;
-  const end = mTouchFirst + mBigRowsShown(count);
-  for (let i = mTouchFirst; i < end; i++) {
-    const item = mTouchItems[i];
-    const top = TOUCH_TOP + (i - mTouchFirst) * M_BIG_ROW;
-    const y = top + 8;
-    mDrawBigRow(top);
-
-    if (item.kind === "preset") {
-      mTouchDrawPresets(item.label, y);
-    } else {
-      mPrint(192 - item.label.length * 8, y, item.label);
-      if (item.kind === "slider") {
-        mDrawSlider(220, y, mTouchItemFraction(item));
-      } else if (item.kind === "choice") {
-        mPrint(220, y, mTouchChoiceName(item));
-      } else if (item.kind !== "link") {
-        mDrawCheckbox(220, y, mTouchItemOn(item));
-      }
-    }
-
-    if (i === mTouchCursor) {
-      mDrawCharacter(
-        item.kind === "preset" ? 106 : 200,
-        y,
-        12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-      );
-    }
+function mTouchDrawRow(i: number, y: number) {
+  const item = mTouchItems[i];
+  if (item.kind === "preset") {
+    mTouchDrawPresets(item.label, y);
+    return;
   }
-  mDrawBigMore(TOUCH_TOP, mTouchFirst, count);
+  mPrint(192 - item.label.length * 8, y, item.label);
+  if (item.kind === "slider") {
+    mDrawSlider(220, y, mTouchItemFraction(item));
+  } else if (item.kind === "choice") {
+    mPrint(220, y, mTouchChoiceName(item));
+  } else if (item.kind !== "link") {
+    mDrawCheckbox(220, y, mTouchItemOn(item));
+  }
 }
 
 function mTouchKey(key: number) {
@@ -538,16 +494,6 @@ function mTouchTouch(vx: number, i: number) {
   }
 }
 
-// The "More" button
-function mTouchClickMore(_vx: number, vy: number): boolean {
-  const count = mTouchItems.length;
-  if (!mBigMoreAt(vy, TOUCH_TOP, count)) return false;
-  qcServices.sLocalSound("misc/menu1.wav");
-  mTouchFirst = mBigRowsNext(mTouchFirst, count);
-  mTouchCursor = mTouchFirst;
-  return true;
-}
-
 function mTouchMenuRow(item: TouchItem): MenuRow {
   const name = item.kind === "link" || item.kind === "setting" ?
     item.id :
@@ -581,20 +527,24 @@ function mTouchMenuRow(item: TouchItem): MenuRow {
   }
 }
 
-// The Touch Controls menu in menuScreens. Its rows are big enough that a tap
-// acts at once (no dense).
+// The Touch Controls menu in menuScreens
 export const touchScreen = mScreen({
-  draw: mTouchDraw,
   key: mTouchKey,
-  rowAt: (vy) => {
-    mTouchScroll();
-    return mBigRowAt(vy, TOUCH_TOP, mTouchFirst, mTouchItems.length);
+  big: {
+    plaque: true,
+    title: () =>
+      mTouchPage === mainItems ? "Touch Controls" : "Touch: Advanced",
+    count: () => mTouchItems.length,
+    drawRow: mTouchDrawRow,
+    get cursorX() {
+      return mTouchItems[mTouchCursor].kind === "preset" ? 106 : 200;
+    },
+    always: true,
   },
   hover: (row) => {
     mTouchCursor = row;
   },
   click: (row, vx) => mTouchTouch(vx, row),
-  clickScroll: mTouchClickMore,
   cursor: () => mTouchCursor,
   rows: () => mTouchItems.map(mTouchMenuRow),
 });

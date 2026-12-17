@@ -40,8 +40,10 @@ import {
   touchCreateMenuUI,
   touchCreateSysBar,
   touchHideSysBar,
+  touchKeyboardShown,
   touchMenuRelease,
   touchMenuShown,
+  touchShowKeyboard,
 } from "./touch_menu.ts";
 import {
   touchCreatePortraitPrompt,
@@ -379,8 +381,13 @@ export function touchSetEditing(on: boolean): void {
 
 export const touchDriver: Pick<
   InputDriver,
-  "touchExitFullscreen" | "touchMenuShown"
+  | "touchExitFullscreen"
+  | "touchKeyboardShown"
+  | "touchMenuShown"
+  | "touchShowKeyboard"
 > = {
   touchExitFullscreen,
+  touchKeyboardShown,
   touchMenuShown,
+  touchShowKeyboard,
 };
