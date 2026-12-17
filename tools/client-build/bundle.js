@@ -3,7 +3,7 @@
 // name repository paths, the service worker's precache and build id, and the
 // _headers file with its CSP hashes and caching rules.
 
-import { Client_GameDenyReason } from "./game_ship.js";
+import { Client_Sha256 } from "./game_ship.js";
 import { Client_DenyReason, CLIENT_PAKS, CLIENT_WEB } from "./policy.js";
 
 /**
@@ -23,27 +23,6 @@ export const CLIENT_PAK_TYPE = "application/x-protobuf";
 
 const VITE_ASSET = /^assets\/[^/]+\.(js|js\.map|css|css\.map|wasm)$/;
 const CACHE_NAME_RE = /(const CACHE_NAME = "icaro-v\d+)(";)/;
-
-/**
- * The built index.html naming game as the one the page plays when its URL
- * names no content (src/platform/browser/url_config.ts
- * urlCfgDefaultGameSearch). game must have passed Client_GameDenyReason, so
- * it needs no escaping.
- */
-export function Client_GamePage(page, game) {
-  if (Client_GameDenyReason(game) !== null) {
-    throw new Error("not a deployable game: " + String(game));
-  }
-  return replaceOnce(
-    page,
-    "</head>",
-    '<meta name="' + CLIENT_GAME_META + '" content="' + game + '">\n</head>',
-    "index.html has no single </head>",
-  );
-}
-
-/** The <meta> name the page reads its game from (apps/web/src/main.ts). */
-export const CLIENT_GAME_META = "icaro-game";
 
 /**
  * Whether a selected file is consumed by Vite (or replaced by its output)
@@ -189,11 +168,8 @@ export function Client_IndexAssets(indexHtml) {
   return assets;
 }
 
-// sw.js's list of a game's paks, empty until a build fills it
-const GAME_PAKS_DECL = "const GAME_PAKS = [];";
-
 /** text with its one occurrence of find replaced. */
-function replaceOnce(text, find, replacement, what) {
+export function Client_ReplaceOnce(text, find, replacement, what) {
   const parts = text.split(find);
   if (parts.length !== 2) throw new Error(what);
   return parts.join(replacement);
@@ -201,28 +177,10 @@ function replaceOnce(text, find, replacement, what) {
 
 /**
  * sw.js updated for a production build: replaces CLIENT_BUNDLE in SHELL with the
- * content-hashed entry/preload assets, appends buildId to CACHE_NAME so
- * stale deploy caches are purged automatically on activate, and lists a
- * game's paks (gamePaks, Client_GamePakPath paths) in GAME_PAKS, which the
- * worker keeps as it does Icaro's own.
+ * content-hashed entry/preload assets, and appends buildId to CACHE_NAME so
+ * stale deploy caches are purged automatically on activate.
  */
-export function Client_ServiceWorker(sw, assets, buildId, gamePaks = []) {
-  if (gamePaks.length > 0) {
-    if (
-      gamePaks.some((path) =>
-        /^static\/icaro\/[A-Za-z0-9_-]+\/pak[0-9]+\.pak$/.test(path) === false
-      )
-    ) {
-      throw new Error("not a game pak path: " + gamePaks.join(", "));
-    }
-    sw = replaceOnce(
-      sw,
-      GAME_PAKS_DECL,
-      "const GAME_PAKS = [" +
-        gamePaks.map((path) => '"' + path + '"').join(", ") + "];",
-      "sw.js doesn't declare an empty GAME_PAKS once",
-    );
-  }
+export function Client_ServiceWorker(sw, assets, buildId) {
   if (Array.isArray(assets) === false || assets.length === 0) {
     throw new Error("sw.js needs at least one built asset to precache");
   }
@@ -232,7 +190,7 @@ export function Client_ServiceWorker(sw, assets, buildId, gamePaks = []) {
   const replacement = "\n" +
     assets.map((url) => '  "' + url + '",').join("\n") +
     "\n";
-  const withShell = replaceOnce(
+  const withShell = Client_ReplaceOnce(
     sw,
     '\n  "' + CLIENT_BUNDLE.slice(CLIENT_WEB.length) + '",\n',
     replacement,
@@ -242,6 +200,15 @@ export function Client_ServiceWorker(sw, assets, buildId, gamePaks = []) {
     throw new Error("sw.js has no CACHE_NAME declaration");
   }
   return withShell.replace(CACHE_NAME_RE, "$1-" + buildId + "$2");
+}
+
+/**
+ * The id in CACHE_NAME: a hash of the built page and the names of the files
+ * Vite emitted (paths in dist/, in any order).
+ */
+export async function Client_BuildId(page, viteFiles) {
+  const text = page + "\n" + [...viteFiles].sort().join("\n");
+  return (await Client_Sha256(new TextEncoder().encode(text))).slice(0, 12);
 }
 
 /** The headers file Workers static assets read from the assets folder. */
@@ -276,14 +243,23 @@ export async function Client_ScriptHash(text) {
   return "'sha256-" + btoa(String.fromCharCode(...digest)) + "'";
 }
 
+/** The _headers rules that give paks (paths in dist/) CLIENT_PAK_TYPE. */
+export function Client_PakHeaders(paks) {
+  return paks.flatMap((path) => [
+    "/" + path,
+    "  Content-Type: " + CLIENT_PAK_TYPE,
+    "",
+  ]).join("\n");
+}
+
 /**
  * The _headers file for dist/: security headers on every response (with a
  * Content-Security-Policy whose script-src hashes any inline script in
  * indexHtml — none in the Vite production output), immutable caching for
  * content-hashed Vite bundles under /assets/*, and a compressible
- * Content-Type for the paks (CLIENT_PAK_TYPE): paks, CLIENT_PAKS and a game's.
+ * Content-Type for Icaro's two paks.
  */
-export async function Client_Headers(indexHtml, paks = CLIENT_PAKS) {
+export async function Client_Headers(indexHtml) {
   const hashes = [];
   for (const script of Client_InlineScripts(indexHtml)) {
     hashes.push(await Client_ScriptHash(script));
@@ -318,10 +294,6 @@ export async function Client_Headers(indexHtml, paks = CLIENT_PAKS) {
     "/assets/*",
     "  Cache-Control: public, max-age=31536000, immutable",
     "",
-    ...paks.flatMap((path) => [
-      "/" + path,
-      "  Content-Type: " + CLIENT_PAK_TYPE,
-      "",
-    ]),
+    Client_PakHeaders(CLIENT_PAKS),
   ].join("\n");
 }

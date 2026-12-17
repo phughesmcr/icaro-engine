@@ -5,6 +5,7 @@
 
 import { BASE_PAK_PATH } from "../../content/base/gen/build.js";
 import { ENGINE_PAK_PATH } from "../../content/base/gen/engine_pak.js";
+import { LOOSE_LISTING_FILE } from "../../src/fs/pak_format.ts";
 
 /**
  * The folder that holds what the site serves at its root: a file at
@@ -38,6 +39,15 @@ export const CLIENT_DIRS = [
 export const CLIENT_BASE_PAK = "static/" + BASE_PAK_PATH;
 export const CLIENT_ENGINE_PAK = "static/" + ENGINE_PAK_PATH;
 export const CLIENT_PAKS = [CLIENT_BASE_PAK, CLIENT_ENGINE_PAK];
+
+/** The listing of loose files beside a pak (a path in dist/). */
+export function Client_ListingPath(pak) {
+  return pak.slice(0, pak.lastIndexOf("/") + 1) + LOOSE_LISTING_FILE;
+}
+
+/** What it holds: no loose files ship, so the engine asks for none
+ * (src/fs/virtual_fs.ts). */
+export const CLIENT_EMPTY_LISTING = '{"files":[]}\n';
 
 /** What the paks are built from: their sources and their builders. */
 export const CLIENT_PAK_DIRS = ["content/base/", "tools/formats/"];

@@ -2,7 +2,7 @@
 // (build.js --game <game>), and its paks if so: the paks of
 // <data>/icaro/<game>/, the one thing ever copied from the data folder, to
 // static/icaro/<game>/pakN.pak (Client_GamePakPath), and the game named in
-// dist/index.html so the page plays it by default (bundle.js Client_GamePage).
+// dist/index.html so the page plays it by default (join.js Client_GamePage).
 // Client_GameDenyReason refuses the names of id's, commercial and
 // LibreQuake's folders and the reserved ones; Client_GamePaks takes only
 // pak0.pak, pak1.pak, ... in order, never a symlink; and
