@@ -22,7 +22,15 @@ import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import { scrCenterPrint } from "../screen/center_print.ts";
 import { mMainContinue } from "./main.ts";
-import { mDrawCharacter, mFill, mPrint, mPrintWhite, mRowAt } from "./draw.ts";
+import { touchMenuShown } from "../../platform/ports/input_port.ts";
+import {
+  mDrawCharacter,
+  menuRoom,
+  mFill,
+  mPrint,
+  mPrintWhite,
+  mRowAt,
+} from "./draw.ts";
 import {
   getKeyDest,
   m_invite,
@@ -166,7 +174,10 @@ function mInviteKey(key: number): void {
 export const inviteScreen: MenuScreen = mScreen({
   draw: mInviteDraw,
   key: mInviteKey,
-  rowAt: (vy) => mRowAt(vy, SHARE_TOP - 4, 16, 1),
+  rowAt: (vy) => {
+    const height = touchMenuShown() ? menuRoom.row : 16;
+    return mRowAt(vy, SHARE_TOP + 4 - height / 2, height, 1);
+  },
   click: () => mInviteKey(K_ENTER),
   cursor: () => 0,
   rows: () => {

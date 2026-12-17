@@ -1,6 +1,6 @@
 // The menus' finger-sized rows: their size on phones held either way, one tap
 // to act, "More", and what asks first.
-// @ts-nocheck: converted from JavaScript, not typed yet
+// @ts-nocheck: its fake menus and driver are partial
 
 import { assertEqual } from "../../support/assert.ts";
 import { TC_BindClient } from "../../support/client_bind.ts";

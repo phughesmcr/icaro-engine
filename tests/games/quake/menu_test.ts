@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
+import { pagedRows } from "../../support/menu_pages.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
 import { sv_aim } from "../../../src/sim/server_cvars.ts";
@@ -483,6 +484,29 @@ Deno.test("with the touch overlay up, Options has finger-sized rows that act on 
         name + "'s rows are tall",
       );
     }
+
+    // and the long ones page through every row
+    const pages = (name) => {
+      const count = menu_dispatch.mMenuRows().length;
+      assertEqual(
+        pagedRows().join(),
+        Array.from({ length: count }, (_, i) => i).join(),
+        name,
+      );
+      // the menus keep their cursors, and later tests start from the first row
+      cursorTo(menu_dispatch.mMenuRows()[0].id);
+    };
+    for (const name of ["load", "keys", "gameoptions"]) {
+      cmd.cmdExecuteString("menu_" + name);
+      pages(name);
+    }
+    cmd.cmdExecuteString("menu_options");
+    page(12);
+    tap(100, rowMiddle(15));
+    pages("advanced");
+    tap(100, rowMiddle(0));
+    assertEqual(menu_dispatch.mAgentState().name, "advanced_page", "opened");
+    pages("advanced page");
   } finally {
     inputDriverInstall(driver);
     menuState.mState = menu_state_ns.m_none;
@@ -745,6 +769,23 @@ function modalYesNo() {
   }
   return { yes, no };
 }
+
+Deno.test("YES and NO take taps further around them than clicks", () => {
+  const driver = { ...inputDriverRecord() };
+  const height = () => {
+    const { yes } = modalYesNo();
+    let y = yes[1];
+    while (scrModalYesNoAt(yes[0], y) === 1) y++;
+    return y - yes[1];
+  };
+  try {
+    assertEqual(height(), 24, "for a mouse");
+    inputDriverInstall({ ...driver, touchMenuShown: () => true });
+    assertEqual(height(), 48, "for a finger");
+  } finally {
+    inputDriverInstall(driver);
+  }
+});
 
 // audio_ui_test.ts covers the dialog's keys, the touch delay and the quit menu
 Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic scale", () => {

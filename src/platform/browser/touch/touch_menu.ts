@@ -256,6 +256,7 @@ function onMenuPointerDown(e: PointerEvent): void {
 
   // Unlock audio on first user gesture
   touchPort.sUnlockAudio();
+  keyboardWanted = false;
 
   // (a primary pointer is the only one down: an older one's end was lost)
   if (menuTouch !== null && !e.isPrimary) return;

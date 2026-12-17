@@ -143,7 +143,8 @@ One tap on a row acts. A list that doesn't fit has a "More" button under it, or 
 and Mods a scrollbar; held upright, a phone shows a list taller than Quake's 320x200 menu.
 Going by touch, the game asks first where one tap could lose something: saving over a used
 slot, resetting an Advanced page, and loading a game, starting a level, switching mods,
-hosting or joining while in a game. Keys, a gamepad and a mouse don't get those questions.
+hosting or joining while in a game. Keys and a gamepad don't get those questions, nor
+does a mouse while the menu isn't taking taps.
 
 The room code and the player's name open the on-screen keyboard when tapped. Under
 Customize controls, a tap while a key is awaited cancels, and a full row keeps its two
@@ -200,6 +201,9 @@ over 4 degrees from the edge of the enemy's box, and over about a tenth of a sec
 
 ## Open issues
 
+- In a menu, a drag moves the cursor instead of scrolling the list with the finger, and a
+  tap beside the menu goes back. Questions keep the interface's scale, so their text is
+  small on a phone held upright, though YES and NO take taps well around them.
 - On an iPhone 11, WebGPU was lost for good twice in play, after 17 and 80 seconds, and
   the player had to reload. In the first 10 seconds the page reloads itself: 10 of 134
   loads needed that, and all recovered.

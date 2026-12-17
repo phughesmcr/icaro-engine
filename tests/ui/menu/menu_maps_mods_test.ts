@@ -22,9 +22,10 @@ await import("../../../src/host/commands/register.ts");
 const { hostSetGameSwitcher } = await import(
   "../../../src/host/commands/game_switch.ts"
 );
-const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
-  "../../../src/ui/canvas.ts"
-);
+const { drawGetVirtualHeight, drawGetVirtualWidth, drawSetExternals } =
+  await import(
+    "../../../src/ui/canvas.ts"
+  );
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
   "../../../src/ui/menu/dispatch.ts"
@@ -33,6 +34,7 @@ const menu_state_ns = await import(
   "../../../src/ui/menu/menu_state.ts"
 );
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
+import { mMenuCanvasScale } from "../../../src/ui/menu/draw.ts";
 import { mMapsSetGame } from "../../../src/ui/menu/maps.ts";
 import { quakeMapsMenu } from "../../../src/games/quake/menu_levels.ts";
 import { cls } from "../../../src/client/session.ts";
@@ -676,6 +678,32 @@ menuTest("touch: the list menus' rows are finger-sized", async () => {
       assertEqual(sent().includes("map "), true, ran.join("; "));
     } finally {
       Object.assign(cls, { state });
+    }
+  });
+});
+
+menuTest("touch, a phone held upright: Levels fills the screen", async () => {
+  await mount();
+  await withTouchMenu(() => {
+    drawSetExternals({ vid: { width: 375, height: 812 } });
+    try {
+      cmd.cmdExecuteString("menu_maps");
+      menu_dispatch.mDraw();
+      const scale = mMenuCanvasScale();
+      const rows = new Map();
+      for (let y = -400; y < 600; y++) {
+        const row = menu_dispatch.mMenuRowAt(100, y);
+        if (row >= 0) rows.set(row, [...(rows.get(row) ?? []), y]);
+      }
+      const last = [...rows.values()].at(-1);
+      assertEqual(rows.size > 12, true, rows.size + " rows");
+      assertEqual(last.length * scale > 42, true, "tall");
+      assertEqual(last[0] > 200, true, "past Quake's menu");
+      const y = last[last.length >> 1];
+      menu_dispatch.mTouchInput(150, (y - 100) * scale + 406, 375, 812);
+      assertEqual(sent().includes("map "), true, "and a tap there acts");
+    } finally {
+      drawSetExternals({ vid: { width: 640, height: 480 } });
     }
   });
 });
