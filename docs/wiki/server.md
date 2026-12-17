@@ -53,7 +53,7 @@ unavailable.
 The Worker reads the player's own files from the browser's storage as it needs them,
 and lets go of them once a map has loaded. Replacing or removing the running game's
 files therefore stops the server at its next map or restart, until the page is
-reloaded.
+reloaded. The Deno hosts let go of the files of paks over 64 MB the same way.
 
 In single player the page is a client like any other, and predicts. `reconnect`
 there joins the running level again (`svReconnect`); in the reference engines it
