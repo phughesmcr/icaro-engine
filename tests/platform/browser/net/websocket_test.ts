@@ -961,19 +961,19 @@ Deno.test("WS: protocol errors from the server disconnect the client", async () 
 
 Deno.test("WS: room list over the lobby socket", async () => {
   let request = null;
+  const room = {
+    id: "R1",
+    name: "x",
+    map: "e1m1",
+    playerCount: 1,
+    maxPlayers: 4,
+  };
+  let answer: unknown = [room]; // an older lobby's bare array
   socketFactory = (url) => {
     const pair = createFakeWebSocketPair(url);
     pair.server.onmessage = (event) => {
       request = { url, bytes: new Uint8Array(event.data) };
-      const body = new TextEncoder().encode(
-        JSON.stringify([{
-          id: "R1",
-          name: "x",
-          map: "e1m1",
-          playerCount: 1,
-          maxPlayers: 4,
-        }]),
-      );
+      const body = new TextEncoder().encode(JSON.stringify(answer));
       const reply = new Uint8Array(3 + body.length);
       reply[0] = 0x81;
       reply[1] = body.length & 0xff;
@@ -985,14 +985,23 @@ Deno.test("WS: room list over the lobby socket", async () => {
     return pair.client;
   };
 
-  const { result: rooms } = await captureOutput(() =>
-    client.wsQueryRooms("wss://quake.example/mp")
-  );
+  const query = () =>
+    captureOutput(() => client.wsQueryRooms("wss://quake.example/mp"));
+  const { result: old } = await query();
   assertEqual(request.url, "wss://quake.example/mp/lobby", "lobby URL");
   assertEqual(request.bytes[0], 0x01, "LOBBY_LIST");
-  assertEqual(request.bytes.length, 3, "empty body");
-  assertEqual(rooms.length, 1, "one room");
-  assertEqual(rooms[0].id, "R1", "room id");
+  assertEqual(
+    JSON.parse(new TextDecoder().decode(request.bytes.subarray(3))).info,
+    true,
+    "asks whether the lobby has a list",
+  );
+  assertEqual(old.publicRooms, true, "an array is a list");
+  assertEqual(old.rooms[0].id, "R1", "room id");
+
+  answer = { publicRooms: false, rooms: [] };
+  const { result: none } = await query();
+  assertEqual(none.publicRooms, false, "no list");
+  assertEqual(none.rooms.length, 0, "no rooms");
 });
 
 Deno.test("WS: a lobby that never answers a LIST fails as a timeout", async () => {
