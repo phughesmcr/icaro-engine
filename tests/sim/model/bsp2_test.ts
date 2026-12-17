@@ -3,7 +3,11 @@
 // synthetic: commercial BSP2 data must never be committed.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertThrows } from "../../support/assert.ts";
+import {
+  assertEqual,
+  assertEquals,
+  assertThrows,
+} from "../../support/assert.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -145,6 +149,42 @@ Deno.test("2PSB lump sizes are checked against the 2PSB structs", () => {
     /Mod_ProcessLeafs: funny lump size/,
     "leafs",
   );
+});
+
+Deno.test("a hull's nodes hold their planes' values and their children", () => {
+  const map = smallMap();
+  map.planes = [
+    { normal: [0.25, -0.5, 0.75], dist: -12.625, type: 5 },
+    { normal: [-0.75, 0.125, 0.5], dist: 100.375, type: 3 },
+    { normal: [0, 0, 1], dist: 0, type: 2 }, // a face's
+  ];
+  // not in the order of the planes, so a node's number can't pass for one
+  map.clipnodes = [
+    [1, 1, bspfile.CONTENTS_EMPTY],
+    [0, bspfile.CONTENTS_WATER, bspfile.CONTENTS_SOLID],
+  ];
+  for (const format of [false, "2psb", true]) {
+    const { hulls } = loadBsp(writeMap(format, map));
+    const fields = (hull) =>
+      Object.fromEntries(
+        Object.entries(hull.tree).map(([k, v]) => [k, Array.from(v)]),
+      );
+    assertEquals(fields(hulls[0]), {
+      child0: [1, bspfile.CONTENTS_WATER],
+      child1: [bspfile.CONTENTS_EMPTY, bspfile.CONTENTS_SOLID],
+      type: [5, 3],
+      normal: [0.25, -0.5, 0.75, -0.75, 0.125, 0.5],
+      dist: [-12.625, 100.375],
+    }, "hull 0");
+    assertEquals(fields(hulls[1]), {
+      child0: [1, bspfile.CONTENTS_WATER],
+      child1: [bspfile.CONTENTS_EMPTY, bspfile.CONTENTS_SOLID],
+      type: [3, 5],
+      normal: [-0.75, 0.125, 0.5, 0.25, -0.5, 0.75],
+      dist: [100.375, -12.625],
+    }, "hull 1");
+    assertEqual(hulls[2].tree, hulls[1].tree, "hull 2 shares hull 1's nodes");
+  }
 });
 
 Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {

@@ -336,14 +336,14 @@ function compareTraces(hull, rand, count, span, label) {
   }
 }
 
-Deno.test("SV_RecursiveHullCheck matches the object-tree walk on random hulls", () => {
+Deno.test("SV_RecursiveHullCheck matches the C's walk on random hulls", () => {
   const rand = makeRandom(7);
   for (let h = 0; h < 20; h++) {
     compareTraces(makeRandomHull(rand, 63), rand, 500, 300, `hull ${h}`);
   }
 });
 
-Deno.test("SV_HullForBox traces match the object-tree walk for each box", () => {
+Deno.test("SV_HullForBox traces match the C's walk for each box", () => {
   svInitBoxHull();
   const rand = makeRandom(23);
   const mins = new Float32Array(3), maxs = new Float32Array(3);

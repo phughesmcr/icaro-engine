@@ -1,6 +1,6 @@
 // PM_* player movement and hull traces (pmove.ts, from QW's pmove.c and
 // pmovetst.c). The random-hull tests check the flat clipnode walk against the
-// object-tree walk it replaced, and against the server's svRecursiveHullCheck
+// walk as the C has it, and against the server's svRecursiveHullCheck
 // (world.ts): chase.ts uses the PM walk where chase.c used the SV one. The
 // random hulls only have in-range nodes, so the one known difference (SV
 // Sys_Errors on a bad node, PM logs and goes on) is not exercised.
@@ -189,7 +189,7 @@ function make_hull(rnd) {
   });
 }
 
-Deno.test("PM_HullPointContents matches the object-tree walk on random hulls", () => {
+Deno.test("PM_HullPointContents matches the C's walk on random hulls", () => {
   let seed = 12345;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const p = new Float32Array(3);
