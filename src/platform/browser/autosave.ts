@@ -12,19 +12,21 @@
 // writes over the other's slot.
 //
 // Rules:
-// - The save goes into the slot "autosave" (localStorage "quake_save_autosave"),
+// - The save goes into the slot "autosave" (saveKey("autosave")),
 //   which the Save/Load menus (s0-s19) never show or overwrite.
 // - The server's Worker writes that save after the event, so a page that is
 //   closed outright is gone before it lands. The event itself records the
 //   newest save the page already holds of the same game (the periodic
 //   autosave, or one the player made or loaded), and the autosave's own
 //   record replaces that once it has landed.
-// - A small record in AUTOSAVE_META_KEY names the slot that holds a game worth
+// - A small record (autosaveMetaKey) names the slot that holds a game worth
 //   offering. It is cleared ("consumed") when the player declines the offer,
 //   when a game has spawned (the accepted offer's, or any other `map` or
 //   `load`), or when the player comes back to the same page (visible again:
 //   the game is still in memory, so there is nothing to recover). A record
 //   older than AUTOSAVE_MAX_AGE_MS is stale and ignored.
+// - Each save directory (save_names.ts) has its own slot and record, so a
+//   page is only offered a game it can load.
 // - The offer is skipped when the page was opened with ?room=, ?map= or
 //   ?agent= (those start their own game or are driven by an agent).
 
@@ -33,13 +35,19 @@ import {
   storageRemoveSetting,
   storageSetSetting,
 } from "../ports/storage_port.ts";
-import { AUTOSAVE_SLOT } from "../save_names.ts";
+import { AUTOSAVE_SLOT, saveDir } from "../save_names.ts";
 
 export { AUTOSAVE_SLOT };
 export const AUTOSAVE_META_KEY = "quake_autosave_meta";
+
+/** The running save directory's record; id1's has no suffix */
+export function autosaveMetaKey(): string {
+  const dir = saveDir();
+  return dir === "id1" ? AUTOSAVE_META_KEY : AUTOSAVE_META_KEY + ":" + dir;
+}
 export const AUTOSAVE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** A parsed AUTOSAVE_META_KEY record */
+/** A parsed autosaveMetaKey record */
 interface AutosaveMeta {
   /** when it was written */
   t: number;
@@ -124,7 +132,7 @@ export function autosaveOfferDecision(
 }
 
 export function autosaveReadMeta(): string | null {
-  return storageGetSetting(AUTOSAVE_META_KEY);
+  return storageGetSetting(autosaveMetaKey());
 }
 
 /** The slot the record offers: the autosave slot with no usable record */
@@ -138,14 +146,14 @@ export function autosaveWriteMeta(
   slot: string = AUTOSAVE_SLOT,
 ): boolean {
   return storageSetSetting(
-    AUTOSAVE_META_KEY,
+    autosaveMetaKey(),
     autosaveEncodeMeta(now, mapname, slot),
   );
 }
 
 // Mark the autosave consumed: nothing is offered until the next one is written
 export function autosaveConsume(): void {
-  storageRemoveSetting(AUTOSAVE_META_KEY);
+  storageRemoveSetting(autosaveMetaKey());
 }
 
 /** What both hosts pass to clHostRegister. */

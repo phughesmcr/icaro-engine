@@ -28,7 +28,7 @@ import {
   mMenuLoadF,
   saveScreen,
 } from "../../../src/ui/menu/save.ts";
-import { SAVE_STORAGE_PREFIX } from "../../../src/platform/save_names.ts";
+import { saveKey } from "../../../src/platform/save_names.ts";
 
 const ran = [];
 const acted = [];
@@ -269,7 +269,7 @@ bigTest(
 bigTest(
   "tapping a used slot asks before saving over it, or leaving a game",
   (touch) => {
-    storageSetSetting(SAVE_STORAGE_PREFIX + "s1", "5\nthe_slipgate\n");
+    storageSetSetting(saveKey("s1"), "5\nthe_slipgate\n");
     cls.state = 2;
     mMenuLoadF(); // reads the slots
     open(state.m_save);

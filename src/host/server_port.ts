@@ -23,7 +23,6 @@ export interface HostServer {
    */
   shutdown(
     crash: boolean,
-    noWait: boolean,
     disconnectLocal: () => void,
   ): void;
 }

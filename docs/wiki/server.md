@@ -97,6 +97,18 @@ Known limits of prediction:
 - `runstandardplayerphysics` in client QuakeC doesn't know about the moment after a
   teleport when a player can't walk backwards, as in Quakespasm-Spiked.
 
+## Saves
+
+A browser has no `com_gamedir` to write into, so a save's storage key names one
+(`src/platform/save_names.ts`): the game directory, under the `?base=` content
+when that isn't id's data (`librequake`, `icaro`, `rerelease`, which have their
+own progs and maps). The Load menu, `load`, quick load, the autosaves,
+`sv_autoload` and the Continue offer see only the running directory's. Exported
+files are named `<slot>@<directory>.sav`, with `+` for the `/` after a base
+(`s0@librequake+hipnotic.sav`), and import back into that directory. A plain
+`s0.sav` goes to the mod folder named with it, else to the running game's; a
+rerelease save goes to the game it names, over the running base.
+
 ## Features
 
 | Feature | From | Status | Notes |
@@ -106,7 +118,7 @@ Known limits of prediction:
 | A mod's own player physics | QSS, FTE | done | flies with a fixed friction of 4, and one hull for any box |
 | `PlayerPostThink` once for each message from a client that moves it, after its moves | QW | done | |
 | `sv_waterfriction` (1.333) | QW | done | for players moved by `pmove`, whose swimming `sv_friction` no longer changes. The drag grows with depth, so it is NetQuake's under water and two thirds of it at the surface; QuakeWorld's 4 would be three times and twice |
-| Autosave (`sv_autosave`), and loading the newest save on death (`sv_autoload`) | IW | done | one timed autosave is kept, where Ironwail keeps one a map, and it gives way to any other save when storage is full. The page's own, made when it is hidden, is a separate slot and doesn't |
+| Autosave (`sv_autosave`), and loading the newest save on death (`sv_autoload`) | IW | done | one timed autosave is kept for each game directory, where Ironwail keeps one a map, and they give way to any other save when storage is full. The page's own, made when it is hidden, is a separate slot and doesn't |
 | Saves in browser storage | — | done | deflated after the first three lines (`src/platform/save_store.ts`): an Arcane Dimensions `ad_tears` save is 3.3 million characters as a file and under 200,000 stored; export and import use plain `.sav` text |
 | Saves from the 2021 rerelease (version 6) | IW | done | `load <name> kex` takes no other version; a save from another game says how to switch to it, where Ironwail switches |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, contents from a model's skin | QSS, FTE | done | |
@@ -121,7 +133,7 @@ Known limits of prediction:
 | `map_checks` | IW | missing | |
 | Level titles in `maps`, `maps <gamedir>`, `maps_mod` | IW, QS | missing | the Maps menu has titles |
 | `sv_nqplayerphysics`: NetQuake's movement for walking players | QSS, FTE | missing | Quakespasm-Spiked's default |
-| `pm_bunnyfriction`: a moment of friction before a jump, as in NetQuake | QSS | missing | on by default there, with `pmove`; see Decisions |
+| `pm_bunnyfriction`: a moment of friction before a jump, as in NetQuake | QSS | done | always on, no cvar. A jump from the ground waits for the move's friction and acceleration, as in NetQuake; QSS does it by jumping after the move, which is later |
 | `pm_slidefix`, `pm_airstep` and QuakeWorld's other `pm_*` settings | QSS, FTE | missing | `pm_bunnyspeedcap` is done |
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
 | `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
@@ -135,12 +147,6 @@ Known limits of prediction:
 - With a mission pack or Quoth, a player whose `.weapon` is 0 gets a `svc_clientdata`
   one byte short, and the client misreads the rest of the message. id and Ironwail have
   this bug; QuakeSpasm doesn't.
-- A swimmer can't climb out onto a door, a lift or any other brush entity, only onto
-  the world: `checkWaterJump` in `src/sim/pmove/pmove.ts` looks for the ledge with
-  `pointContents`, which skips solid entities, and misses a ledge thinner than about 8
-  units. NetQuake's jump, in QuakeC, finds both; so does Quakespasm-Spiked's `pmove`.
-- A walking player in a 135-degree corner still falls very slowly: `pmove` has the bug
-  that `sv_gameplayfix_creasevelocity` fixes, and doesn't read the cvar.
 - A flying or swimming monster that starts inside a wall moves through solid, as in
   id's.
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and the
@@ -176,31 +182,25 @@ predicts all but the last:
   flight makes no splash, because the water is checked only after a bounce.
 
 The second and third act only on NetQuake's physics. `pmove` counts any entity as
-ground whatever the cvar says, and has the third bug (see Open issues).
+ground whatever the cvar says, and always normalises the crease, as DarkPlaces does.
 
 What walking players lost when they moved to `pmove`. Each could be ported back:
 
-- the friction of the moment between landing and jumping again: `pmove` jumps first,
-  so bunny-hopping keeps more speed than in NetQuake;
-- `edgefriction`: `pmove` doubles friction at a ledge whatever it is set to, and
-  looks for the ledge with the player's whole box, so it rarely acts. The Local game
-  menu still has the slider;
 - `sv_nostep`;
-- `SV_TryUnstick`: a player who overlaps a corner by up to 2 units and walks straight
-  at the wall stops, where NetQuake's walked on;
 - looking up or down slows walking (`SV_ClientThink`), and kicks and rolls of
   the view turn it;
 - `SV_WallFriction`, the drag of facing a wall;
 - `SV_AirAccelerate`'s rounding of the wished direction;
 - `SV_CheckStuck`'s return to the last good position (`pmove` nudges the player
-  out instead);
-- id1's own test for a jump out of water (`pmove` has its own).
+  out instead).
 
 Positions travel in eighths of a unit, so a player can be a hair inside a wall on
 one side and not on the other (a float would take the same 4 bytes: see
-[netplay](netplay.md#open-issues)). A step that starts still and stuck therefore
-starts from the rounded position, as Quakespasm-Spiked's `PM_NudgePosition`
-does. Rounding every step, as it does, was tried and dropped: slow drift across
+[netplay](netplay.md#open-issues)). A step that starts still and inside a
+solid therefore starts from the rounded position, as Quakespasm-Spiked's
+`PM_NudgePosition` does. A player held by a corner's rounding but clear of it is
+freed by NetQuake's `SV_TryUnstick`, which `pmGroundMove` runs when the slide and
+the step up both go nowhere. Rounding every step, as it does, was tried and dropped: slow drift across
 an axis was lost, and players who had stood by a wall stopped dead when they
 walked along it. The comments in `src/sim/pmove/pmove.ts` have the cases.
 

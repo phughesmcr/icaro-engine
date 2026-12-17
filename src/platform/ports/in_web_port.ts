@@ -14,6 +14,8 @@ interface CvarValueRef {
 /** The slice of ClientState the browser input modules read and write */
 export interface InputClientLike {
   viewangles: Float32Array;
+  /** svc_setpause's byte: the game is paused */
+  paused: number;
   items: number;
   stats: ArrayLike<number>;
   intermission: number;
@@ -36,7 +38,7 @@ export interface InputServerLike {
 }
 
 export interface InWebPort {
-  keyEvent: (key: number, down: boolean) => void;
+  keyEvent: (key: number, down: boolean, text?: number) => void;
   keyClearStates: () => void;
   keyModalActive: () => boolean;
   /** True while the keys menu waits for the key to bind. */
@@ -91,9 +93,11 @@ export interface InWebPort {
   cl_forwardspeed: CvarValueRef;
   cl_movespeedkey: CvarValueRef;
   cl_sidespeed: CvarValueRef;
+  cl_alwaysrun: CvarValueRef;
   clClampPitch: () => void;
   inMlook: { state: number };
   inStrafe: { state: number };
+  inSpeed: { state: number };
   /** The view player is in noclip (C's `noclip_anglehack`) */
   noclipAngleHack: () => boolean;
   freelook: CvarValueRef;
@@ -112,7 +116,7 @@ export type InWebMenuPort = Pick<
 >;
 
 export const inWebDefaults: Readonly<InWebPort> = Object.freeze({
-  keyEvent: (_key: number, _down: boolean) => {},
+  keyEvent: (_key: number, _down: boolean, _text?: number) => {},
   keyClearStates: () => {},
   keyModalActive: () => false,
   menuBindGrab: () => false,
@@ -150,9 +154,11 @@ export const inWebDefaults: Readonly<InWebPort> = Object.freeze({
   cl_forwardspeed: { value: 200 },
   cl_movespeedkey: { value: 2.0 },
   cl_sidespeed: { value: 350 },
+  cl_alwaysrun: { value: 0 },
   clClampPitch: () => {},
   inMlook: { state: 0 },
   inStrafe: { state: 0 },
+  inSpeed: { state: 0 },
   noclipAngleHack: () => false,
   freelook: { value: 1 },
   lookstrafe: { value: 0 },

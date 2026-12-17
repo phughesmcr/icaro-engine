@@ -212,8 +212,8 @@ export function keyInit(): void {
  * Processes a key-down or key-up event on the default key system.
  * @see WinQuake/keys.c Key_Event
  */
-export function keyEvent(key: number, down: boolean): void {
-  defaultKeySystem.keyEvent(key, down);
+export function keyEvent(key: number, down: boolean, text?: number): void {
+  defaultKeySystem.keyEvent(key, down, text);
 }
 
 /**

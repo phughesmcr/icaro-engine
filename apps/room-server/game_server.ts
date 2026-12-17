@@ -16,8 +16,10 @@ import {
   comAddPakSequence,
   comEnsureFile,
   comGameDirPathExists,
+  comModDirs,
   comSetLooseFileBasePaths,
 } from "../../src/fs/game_files.ts";
+import { saveSetGameDir } from "../../src/platform/save_names.ts";
 import {
   comGameDirArgs,
   comInitArgv,
@@ -355,6 +357,8 @@ async function Host_Init_Server() {
       throw new Error("The game directory " + dir + " was not found");
     }
   }
+
+  saveSetGameDir(comModDirs()[0]?.name ?? null); // as hostInit does
 
   // The game the paks name, with no client (server_games.ts)
   const chosen = serverGame(null);

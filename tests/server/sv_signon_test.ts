@@ -401,7 +401,9 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
     sv.edicts = [{ v: { message: -1, sounds: 0 } }];
     sv.modelPrecache = [null, "maps/x.bsp"];
     sv.soundPrecache = [null];
+    client.deltaSequence = 5;
     svSendServerinfo(client);
+    assert(client.deltaSequence === -1, "no delta base from the last level");
 
     const m = client.message.data;
     const view = new DataView(m.buffer, 0, client.message.cursize);
