@@ -264,10 +264,12 @@ export function svAutoloading(): boolean {
 }
 
 /**
- * Ironwail host_cmd.c Host_InvalidateSave
+ * Ironwail host_cmd.c Host_InvalidateSave. The save refused a load or was
+ * deleted: the next hide writes the autosave slot again.
  * @see Ironwail Quake/host_cmd.c Host_InvalidateSave
  */
 export function svInvalidateSave(name: string): void {
+  if (name === AUTOSAVE_SLOT) autosaveSavedTime = -1;
   if (sv.lastsave === name) sv.lastsave = "";
 }
 

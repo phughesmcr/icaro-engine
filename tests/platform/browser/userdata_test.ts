@@ -46,11 +46,17 @@ import * as zip from "@zip.js/zip.js";
 import {
   storageGetSetting,
   storageGetStoreOpener,
+  storageRegisterSettings,
   storageRegisterStoreOpener,
   storageRemoveSetting,
   storageSetSetting,
 } from "../../../src/platform/ports/storage_port.ts";
 import { saveDecode } from "../../../src/platform/save_store.ts";
+import {
+  autosaveEncodeMeta,
+  autosaveMetaKey,
+} from "../../../src/platform/browser/autosave.ts";
+import { sv } from "../../../src/server/state.ts";
 import { storagePort } from "../../../src/platform/ports/userdata_port.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
@@ -781,6 +787,55 @@ Deno.test("a .sav file is stored compressed in a slot, and Export gives it back"
   } finally {
     URL.createObjectURL = createObjectURL;
     storageRemoveSetting("quake_save_s3");
+  }
+});
+
+Deno.test("Remove deletes a save and what would load it again", async () => {
+  const keys = ["quake_save_s0", "quake_save:hipnotic:s0"];
+  const metas = [autosaveMetaKey("id1"), autosaveMetaKey("hipnotic")];
+  const record = autosaveEncodeMeta(Date.now(), "start", "s0");
+  for (const key of keys) storageSetSetting(key, "5\nkills\n100\n");
+  for (const key of metas) storageSetSetting(key, record);
+  // the running game's (id1's) last save, which autoload loads
+  const lastsave = sv.lastsave;
+  sv.lastsave = "s0";
+  try {
+    await withPanel({}, async ({ open, press, status, text }) => {
+      await open();
+      await press("Remove s0@hipnotic.sav");
+      assertEqual(status(), "Removed s0@hipnotic.sav.", "removed");
+      assertEqual(storageGetSetting(keys[1]), null, "its slot");
+      assertEqual(storageGetSetting(metas[1]), null, "its record");
+      assertEqual(text().includes("s0@hipnotic.sav|"), false, "not listed");
+      assertEqual(storageGetSetting(metas[0]), record, "id1's record");
+      assertEqual(sv.lastsave, "s0", "another game's slot of that name");
+
+      // storage that keeps what it is told to remove
+      storageRegisterSettings({
+        get: (key) => localStorage.getItem(key),
+        set: (key, value) => localStorage.setItem(key, value),
+        remove: () => {},
+        keys: () =>
+          Array.from(
+            { length: localStorage.length },
+            (_, i) => localStorage.key(i)!,
+          ),
+      });
+      await press("Remove s0@id1.sav");
+      assertEqual(status(), "Could not remove s0@id1.sav.", "refused");
+      assertEqual(storageGetSetting(metas[0]), record, "still offered");
+      assertEqual(sv.lastsave, "s0", "still the last save");
+      storageRegisterSettings(null);
+
+      await press("Remove s0@id1.sav");
+      assertEqual(storageGetSetting(keys[0]), null, "the slot");
+      assertEqual(storageGetSetting(metas[0]), null, "the record");
+      assertEqual(sv.lastsave, "", "no last save");
+    });
+  } finally {
+    storageRegisterSettings(null);
+    sv.lastsave = lastsave;
+    for (const key of [...keys, ...metas]) storageRemoveSetting(key);
   }
 });
 

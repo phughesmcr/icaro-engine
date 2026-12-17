@@ -22,6 +22,8 @@ export interface StoragePort {
   configKey: () => string;
   /** The game directories' names, first searched first (host.ts) */
   gameDirs: () => string[];
+  /** Forgets slot as the running server's last save, which autoload loads */
+  invalidateSave: (slot: string) => void;
 }
 
 export interface UserdataDriver {
@@ -43,6 +45,7 @@ export const storageDefaults: Readonly<StoragePort> = Object.freeze({
   cvarWriteVariables: () => "",
   configKey: () => "quake_config",
   gameDirs: () => [],
+  invalidateSave: (_slot: string) => {},
 });
 
 export const storagePort: StoragePort = { ...storageDefaults };

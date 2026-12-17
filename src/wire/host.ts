@@ -4,7 +4,7 @@
 // module imports nothing from server/.
 
 import { modLoaders } from "../sim/model/load.ts";
-import { hostCmdInstall } from "../host/commands/deps.ts";
+import { hostCmdInstall, hostServerCmds } from "../host/commands/deps.ts";
 
 import { defaultModelCache } from "../sim/model/known.ts";
 import { cbufAddText, cmdAddCommand } from "../console/cmd.ts";
@@ -142,6 +142,7 @@ export function wireHostPorts(
     cvarWriteVariables,
     configKey: hostConfigKey,
     gameDirs: hostGameDirs,
+    invalidateSave: (slot) => hostServerCmds.invalidateSave(slot),
   });
   userdataInstall(client.userdata);
   hostHiddenInstall({

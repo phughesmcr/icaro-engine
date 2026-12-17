@@ -32,7 +32,9 @@ import {
   storageGetSetting,
   storageGetStoreOpener,
   storageGetStoreOpenerVersion,
+  storageHasSetting,
   storageListSettingKeys,
+  storageRemoveSetting,
   storageSetSetting,
   type StorageStore,
   type StorageStoreItem,
@@ -61,6 +63,7 @@ import {
   saveKey,
   saveKeyParts,
 } from "../save_names.ts";
+import { autosaveForget } from "./autosave.ts";
 import { saveDecode, saveEncode } from "../save_store.ts";
 
 const comAddVirtualFile = (name: string, data: Uint8Array) =>
@@ -988,6 +991,19 @@ async function udRemove(
   await udRefill(body, status, section);
 }
 
+// Removes the save at key, dir's slot, and what would load it again
+function udRemoveSave(key: string, dir: string, slot: string): Promise<void> {
+  storageRemoveSetting(key);
+  // the port passes over a refusal
+  if (storageHasSetting(key)) {
+    return Promise.reject(new Error("storage kept " + key));
+  }
+  autosaveForget(dir, slot, Date.now());
+  // the last save is a slot of the running game's
+  if (dir === saveDir()) storagePort.invalidateSave(slot);
+  return Promise.resolve();
+}
+
 // A Remove button goes with its row: the focus moves to the section's heading
 async function udRefill(
   body: HTMLElement,
@@ -1176,6 +1192,15 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
       }
       status.textContent = name + " " + await udExport(name, text);
     });
+    udRowButton("Remove", name, row, () =>
+      udRemove(
+        body,
+        status,
+        "Saves",
+        name,
+        () => udRemoveSave(k, dir, slot),
+        "Removed " + name + ".",
+      ));
   }
 
   udEl("h3", "Config", body);

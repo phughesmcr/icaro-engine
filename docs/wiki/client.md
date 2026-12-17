@@ -91,9 +91,6 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
   did; QuakeSpasm and Ironwail drop them.
 - A connection lost while you type a chat line leaves the keys going to it until
   Escape. (unchecked)
-- Every game directory shares one set of save slots (`quake_save_s0` and so on),
-  where id's are files in each game's own directory. Saving in one mod overwrites
-  another's slot, and the Load menu lists saves the running game can't use.
 - Most of the comparison with the C was read side by side, not run.
 
 ## Decisions
