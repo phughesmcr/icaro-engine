@@ -2,6 +2,7 @@
 // Origin: Icaro
 // Drag to look: the look area, and the turn any aiming finger makes
 
+import { HINT_LOOK, hintDid } from "./touch_hints.ts";
 import { type TouchControl, touchState } from "./touch_state.ts";
 import {
   touch_look_accel,
@@ -9,6 +10,7 @@ import {
   touch_sensitivity,
 } from "./touch_cvars.ts";
 import { touchIsMobile } from "./touch_dom.ts";
+import { touchArea } from "../../ports/touch_port.ts";
 
 // Degrees of view rotation per CSS pixel of drag at touch_sensitivity 1
 // (the same speed as before touch_sensitivity existed)
@@ -69,6 +71,7 @@ export function addLook(dx: number, dy: number, dt: number): void {
   dx *= lookScale;
   dy *= lookScale;
   const k = LOOK_DEGREES_PER_PX * touch_sensitivity.value *
+    touchArea.dragLookScale *
     touchLookGain(dx, dy, dt, touch_look_accel.value);
   touchState.lookYaw -= dx * k;
   touchState.lookPitch += dy * k;
@@ -86,6 +89,7 @@ export const lookControl: TouchControl = {
   },
   move(e) {
     if (e.pointerId !== touchState.lookTouch) return;
+    hintDid(HINT_LOOK);
     addLook(
       e.clientX - lastLookPos.x,
       e.clientY - lastLookPos.y,

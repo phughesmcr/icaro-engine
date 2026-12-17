@@ -12,6 +12,7 @@ import {
   key_menu,
 } from "../../platform/key_codes.ts";
 import { m_pitch } from "../../client/connection.ts";
+import { AIM_SLOW_MAX } from "../../client/view/aim_slow.ts";
 import {
   cvarFindVar,
   cvarSetValue,
@@ -73,6 +74,8 @@ type TouchItem =
     read?: () => number;
     /** What else a change does */
     write?: (v: number) => void;
+    /** false hides the row in the running game */
+    shown?: () => boolean;
   }
   /** the cvar steps through the names, wrapping */
   | {
@@ -105,6 +108,10 @@ type TouchItem =
 
 type TouchSlider = Extract<TouchItem, { kind: "slider" }>;
 
+/** Whether the running game says what an enemy is (client/view/touch_aim.ts) */
+const mTouchHasEnemies = () =>
+  (gameClientState.client?.autoFireRules() ?? null) !== null;
+
 // The first page: what most players change
 const mainItems: readonly TouchItem[] = [
   { kind: "preset", label: "Preset" },
@@ -134,7 +141,7 @@ const mainItems: readonly TouchItem[] = [
     label: "Auto-Fire",
     cvar: "touch_autofire",
     optional: true,
-    shown: () => (gameClientState.client?.autoFireRules() ?? null) !== null,
+    shown: mTouchHasEnemies,
   },
   {
     kind: "slider",
@@ -160,6 +167,16 @@ const mainItems: readonly TouchItem[] = [
 ];
 
 const advancedItems: readonly TouchItem[] = [
+  // How much slower a drag turns on an enemy (client/view/aim_slow.ts)
+  {
+    kind: "slider",
+    label: "Aim Slowdown",
+    cvar: "touch_aimslow",
+    min: 0,
+    max: AIM_SLOW_MAX,
+    step: 0.1,
+    shown: mTouchHasEnemies,
+  },
   { kind: "toggle", label: "Left-Handed", cvar: "touch_lefthanded" },
   {
     kind: "choice",
@@ -223,6 +240,19 @@ const advancedItems: readonly TouchItem[] = [
     step: 0.1,
   },
   { kind: "toggle", label: "Vibration", cvar: "touch_haptics" },
+  // Turning it on shows all the first-run hints again, also while only the
+  // weapons one is still owed (touch_hints 2)
+  {
+    kind: "setting",
+    id: "show_hints",
+    label: "Show Hints",
+    get: () => cvarVariableValue("touch_hints") === 1,
+    set: () =>
+      cvarSetValue(
+        "touch_hints",
+        cvarVariableValue("touch_hints") === 1 ? 0 : 1,
+      ),
+  },
   // The HUD along the top (Quake)
   { kind: "toggle", label: "Touch HUD", cvar: "touch_hud", optional: true },
 ];
@@ -304,9 +334,9 @@ function mTouchShowPage(items: readonly TouchItem[]) {
   mTouchFirst = 0;
   mTouchPage = items;
   mTouchItems = items.filter((item) =>
-    item.kind !== "toggle" ||
-    (item.optional !== true || cvarFindVar(item.cvar) !== null) &&
-      (item.shown === undefined || item.shown())
+    (item.kind !== "toggle" || item.optional !== true ||
+      cvarFindVar(item.cvar) !== null) &&
+    (!("shown" in item) || item.shown?.() !== false)
   );
   // another game may show fewer rows than the last time
   mTouchCursor = items === mainItems ?

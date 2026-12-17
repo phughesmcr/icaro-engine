@@ -33,12 +33,17 @@ export interface FootprintRect {
  * `active` is whether the player is playing by touch, in menus too: false once
  * a gamepad takes over, and `leftHanded` is touch_lefthanded, which the bar
  * can't say while it is away; `editingLayout` is that the layout editor is over
- * the game (web_input.ts writes all three).
+ * the game (web_input.ts writes all three). `dragLookScale` is the part of a
+ * finger drag's turn that is left: under 1 near an enemy (client/view/
+ * aim_slow.ts writes it).
  */
 export const touchArea = {
   active: false,
   leftHanded: false,
   editingLayout: false,
+  dragLookScale: 1,
+  /** A gamepad is connected and enabled */
+  gamepad: false,
   insetTop: 0,
   insetRight: 0,
   insetBottom: 0,
@@ -67,6 +72,8 @@ export interface TouchPort {
   sbarGetFootprint: () => FootprintRect[];
   /** GameClient.hasWeapons of the running game */
   hasWeapons: () => boolean;
+  /** Whether the DOWN button does anything now (or might, in a mod) */
+  canDescend: () => boolean;
   inAttack: KButtonLike;
   inDown: KButtonLike;
   inJump: KButtonLike;
@@ -89,6 +96,7 @@ export const touchDefaults: Readonly<TouchPort> = Object.freeze({
   server: null,
   sbarGetFootprint: () => [],
   hasWeapons: () => true,
+  canDescend: () => true,
   inAttack: { down: [0, 0], state: 0 },
   inDown: { down: [0, 0], state: 0 },
   inJump: { down: [0, 0], state: 0 },

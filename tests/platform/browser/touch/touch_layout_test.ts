@@ -486,12 +486,14 @@ Deno.test("touch_layout switches profiles", () => {
     profiles: [{ name: "One" }, { name: "Two Thumbs" }],
   })));
   try {
-    registerTestCommands();
-    if (!cmd.cmdExists("touch_layout")) editor.teInit();
-    cmd.cmdExecuteString("touch_layout Two Thumbs");
-    assertEqual(tl.tlStore().active, "Two Thumbs", "switched");
-    cmd.cmdExecuteString("touch_layout nope");
-    assertEqual(tl.tlStore().active, "Two Thumbs", "unknown name ignored");
+    withFakeGlobals(makeInputDom(), () => { // switching lays the controls out
+      registerTestCommands();
+      if (!cmd.cmdExists("touch_layout")) editor.teInit();
+      cmd.cmdExecuteString("touch_layout Two Thumbs");
+      assertEqual(tl.tlStore().active, "Two Thumbs", "switched");
+      cmd.cmdExecuteString("touch_layout nope");
+      assertEqual(tl.tlStore().active, "Two Thumbs", "unknown name ignored");
+    });
   } finally {
     tl.tlSetStore(tl.tlParse(null));
   }

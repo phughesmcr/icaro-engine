@@ -46,6 +46,9 @@ export const touch_gyro_smooth = makeCvarDesc("touch_gyro_smooth", "0", true);
 export const touch_stick = makeCvarDesc("touch_stick", "1", true);
 // Lift on a target above a fully forward stick to keep running
 export const touch_runlock = makeCvarDesc("touch_runlock", "0", true);
+// The first-run hints (touch_hints.ts): 1 show them, 2 only the weapons one
+// is left, 0 seen
+export const touch_hints = makeCvarDesc("touch_hints", "1", true);
 export const touch_size = makeCvarDesc("touch_size", "1", true); // button scale
 export const touch_opacity = makeCvarDesc("touch_opacity", "0.6", true);
 export const touch_lefthanded = makeCvarDesc("touch_lefthanded", "0", true); // mirror the layout
@@ -65,6 +68,7 @@ export function touchRegisterCvars(): void {
   touchPort.cvarRegisterVariable(touch_gyro_smooth);
   touchPort.cvarRegisterVariable(touch_stick);
   touchPort.cvarRegisterVariable(touch_runlock);
+  touchPort.cvarRegisterVariable(touch_hints);
   touchPort.cvarRegisterVariable(touch_size);
   touchPort.cvarRegisterVariable(touch_opacity);
   touchPort.cvarRegisterVariable(touch_lefthanded);

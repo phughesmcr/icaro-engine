@@ -2,6 +2,7 @@
 // Origin: Icaro
 // The weapon wheel on WPN▶
 
+import { HINT_WEAPONS, hintDid } from "./touch_hints.ts";
 import type { TouchControl } from "./touch_state.ts";
 import { touchPort } from "../../ports/touch_port.ts";
 import { touch_size } from "./touch_cvars.ts";
@@ -200,6 +201,7 @@ export const wheelControl: TouchControl = {
     if (id !== wheelTouch) return;
 
     if (e !== null) { // cancelled sends nothing
+      hintDid(HINT_WEAPONS);
       if (!wheelOpen) {
         touchPort.cbufAddText(weaponNextButton.command); // a quick tap cycles
       } else if (wheelSelected !== null) {

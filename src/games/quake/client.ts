@@ -4,6 +4,7 @@
 // powerup colour shifts. In C, the client calls menu.c, sbar.c and
 // view.c's item checks directly.
 
+import { comGameDirName } from "../../fs/game_files.ts";
 import {
   IT_INVISIBILITY,
   IT_INVULNERABILITY,
@@ -92,6 +93,12 @@ function vHidesViewModel(items: number) {
  * Quake's GameClient. Every member is a module function bound here once, so
  * the frame loop's calls allocate nothing.
  */
+// The mission packs move as Quake does; any other mod may read +movedown
+const DIVE_GAMES = ["id1", "hipnotic", "rogue"];
+function quakeDownOnlyDives(): boolean {
+  return DIVE_GAMES.includes(comGameDirName().toLowerCase());
+}
+
 const quakeClient: GameClient = {
   initMenus: mInit,
   initScreen: scrInitHud,
@@ -116,6 +123,7 @@ const quakeClient: GameClient = {
   // a Quake player always has weapons; mods may not say so in items or stats
   hasWeapons: () => true,
   autoFireRules: quakeAutoFire,
+  downOnlyDives: quakeDownOnlyDives,
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,
