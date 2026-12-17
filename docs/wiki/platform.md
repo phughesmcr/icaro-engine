@@ -82,10 +82,9 @@ of its loose files that Icaro's servers and `deno task client-build` write.
 - A key is known by its place on the keyboard (`event.code`, as SDL scancodes do in
   QuakeSpasm), so binds and saved key names don't change with Shift or the layout. What
   a press types into the console, chat and menu fields is the character the browser
-  reports (`event.key`), passed to `keyEvent` as `text`. Ctrl, Alt and Cmd chords and
+  reports (`event.key`), passed to `keyEvent` as `text`. Ctrl, Alt (but not Option on a Mac) and Cmd chords and
   named keys carry none, and the on-screen keyboard has none, so the US shift table
-  makes it. On a Mac, Option characters don't type, because the browser doesn't say
-  Option is AltGr.
+  makes it.
 - A game directory needs no `pak0.pak`.
 - File names in paks ignore case; in id's and QuakeSpasm's they don't.
 - A pak entry that points outside its pak is skipped with a warning, and the rest

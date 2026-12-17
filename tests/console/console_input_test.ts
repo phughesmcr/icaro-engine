@@ -1381,3 +1381,24 @@ Deno.test("console and chat type the character the browser reports, binds go by 
   assertEqual(runs, 1, "bound key runs");
   keys.keySetBinding(113, "");
 });
+
+Deno.test("a yes/no prompt is answered by the character typed, else by the key's place", () => {
+  const sys = new KeySystem();
+  sys.init();
+  const ask = (key, text) => {
+    let answer = null;
+    sys.beginModal((yes) => answer = yes);
+    sys.keyEvent(key, true, text);
+    sys.keyEvent(key, false);
+    return answer;
+  };
+  assertEqual(ask(121, 121), true, "y");
+  assertEqual(
+    ask(122, 121),
+    true,
+    "QWERTZ: the key marked Y sits at the z place",
+  );
+  assertEqual(ask(121, 122), null, "QWERTZ: the key marked Z is not an answer");
+  assertEqual(ask(110, 0), false, "no Latin letters: place n");
+  assertEqual(ask(110, undefined), false, "on-screen keyboard: place n");
+});

@@ -1303,6 +1303,15 @@ function mapBrowserKeyToQuake(event: KeyboardEvent): number {
   return 0;
 }
 
+// No platform API of its own is reliable: navigator.platform is deprecated but
+// still set everywhere, so it goes first.
+function inIsMac(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const nav = navigator as { platform?: string; userAgent?: string };
+  return /^Mac/i.test(nav.platform ?? "") ||
+    (nav.platform === undefined && /Macintosh/.test(nav.userAgent ?? ""));
+}
+
 /**
  * The character a key press types into a text field, apart from the key's
  * place: the layout's own character (event.key), as QuakeSpasm's Char_Event
@@ -1310,7 +1319,7 @@ function mapBrowserKeyToQuake(event: KeyboardEvent): number {
  * nothing (a character outside ASCII, a dead key); undefined when the browser
  * says nothing useful (a named key, or a Ctrl, Alt or Cmd chord), which leaves
  * KeySystem to build it from the key and Shift. AltGr (Ctrl+Alt on Windows)
- * types. While the Keys menu waits for a key, the place is bound, so the
+ * types, and so does Option on a Mac. While the Keys menu waits for a key, the place is bound, so the
  * character is the place.
  */
 function typedChar(event: KeyboardEvent, qkey: number): number | undefined {
@@ -1319,7 +1328,9 @@ function typedChar(event: KeyboardEvent, qkey: number): number | undefined {
   if (event.metaKey) return undefined;
   const altGr = typeof event.getModifierState === "function" &&
     event.getModifierState("AltGraph");
-  if ((event.ctrlKey || event.altKey) && !altGr) return undefined;
+  // On a Mac Option makes characters (@ [ ] { } | \\ ~ on a German keyboard)
+  const option = event.altKey && !event.ctrlKey && inIsMac();
+  if ((event.ctrlKey || event.altKey) && !altGr && !option) return undefined;
   const k = event.key;
   if (typeof k !== "string") return undefined;
   if (k.length === 1) {

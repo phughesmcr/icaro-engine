@@ -212,11 +212,10 @@ Deno.test("a key press carries the character the layout typed, apart from its pl
       });
       // Ctrl, Alt and Cmd chords, and named keys, leave it to the key
       press({ code: "KeyV", key: "v", ctrlKey: true });
-      press({ code: "KeyV", key: "v", altKey: true });
       press({ code: "ArrowUp", key: "ArrowUp" });
       assertEqual(
         JSON.stringify(seen.splice(0)),
-        JSON.stringify([[113, 64], [118, null], [118, null], [128, null]]),
+        JSON.stringify([[113, 64], [118, null], [128, null]]),
         "AltGr types, chords and named keys do not",
       );
 
@@ -2794,4 +2793,50 @@ Deno.test("force_centerview levels the view", async () => {
   } finally {
     cl.viewangles[0] = old;
   }
+});
+
+Deno.test("Option on a Mac types its ASCII character, Alt elsewhere stays a chord", () => {
+  withFakeDom((dom) => {
+    unbindAll();
+    const saved = inWebPort.keyEvent;
+    const seen = [];
+    inWebPort.keyEvent = (key, down, text) => {
+      if (down) seen.push([key, text]);
+    };
+    const old = Object.getOwnPropertyDescriptor(navigator, "platform");
+    const press = (props) => {
+      dom.document.fire("keydown", makeEvent(props));
+      dom.document.fire("keyup", makeEvent({ code: props.code }));
+    };
+    try {
+      Object.defineProperty(navigator, "platform", {
+        value: "MacIntel",
+        configurable: true,
+      });
+      press({ code: "KeyL", key: "@", altKey: true });
+      press({ code: "KeyL", key: "¬", altKey: true });
+      press({ code: "KeyN", key: "Dead", altKey: true });
+      press({ code: "KeyL", key: "l", altKey: true, ctrlKey: true });
+      assertEqual(
+        JSON.stringify(seen.splice(0)),
+        JSON.stringify([[108, 64], [108, 0], [110, 0], [108, null]]),
+        "Mac",
+      );
+
+      Object.defineProperty(navigator, "platform", {
+        value: "Win32",
+        configurable: true,
+      });
+      press({ code: "KeyL", key: "l", altKey: true });
+      assertEqual(
+        JSON.stringify(seen.splice(0)),
+        JSON.stringify([[108, null]]),
+        "Windows",
+      );
+    } finally {
+      inWebPort.keyEvent = saved;
+      if (old) Object.defineProperty(navigator, "platform", old);
+      else delete navigator.platform;
+    }
+  });
 });

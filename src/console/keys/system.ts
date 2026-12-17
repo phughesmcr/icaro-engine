@@ -563,12 +563,17 @@ export class KeySystem {
         // Only a fresh press moves or takes the choice: not key-up, not autorepeat.
         const press = down && !wasDown;
 
+        // The character typed answers; with none (a layout without Latin
+        // letters, the on-screen keyboard) the key's place does.
+        let answer = this.state.keyLastPress;
+        if (text !== undefined && text !== 0) answer = text | 32;
+
+        // Only a press answers: the release has no character, and would
+        // answer by place after a press typed something else.
         if (
-          this.state.keyLastPress === 121 ||
-          this.state.keyLastPress === 110 ||
-          this.state.keyLastPress === K_ESCAPE
+          down && (answer === 121 || answer === 110 || answer === K_ESCAPE)
         ) { // 'y', 'n'
-          this.#endModal(this.state.keyLastPress === 121);
+          this.#endModal(answer === 121);
         } else if (press && key === K_ENTER) {
           this.#endModal(this.#modalYes);
         } else if (
