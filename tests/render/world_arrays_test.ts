@@ -8,8 +8,14 @@ import { assert, assertEqual } from "../support/assert.ts";
 const gl_lightmap = await import("../../src/render/lightmap.ts");
 const gl_world_meshes = await import("../../src/render/world_meshes.ts");
 await import("../../src/render/scene_passes.ts");
+const { worldBatchedMeshes } = await import(
+  "../../src/render/surface_state.ts"
+);
 const arrays = await import("../../src/render/world_arrays.ts");
 const THREE = await import("three");
+const { rShareBatchTextures } = await import(
+  "../../src/render/batched_mesh.ts"
+);
 const { rTexture, rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -245,6 +251,56 @@ Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, an
     "the same input gives the same batches",
   );
   arrays.worldarraysReset();
+});
+
+Deno.test("R_BuildWorldMeshes shares a material across a key's regions and one texture pair across the batches", () => {
+  arrays.worldarraysReset();
+  const a = makeTexture("brick", 8, 8, 10);
+  const far = gl_world_meshes.WORLD_REGION_MIN_EDGE * 4;
+  const [, desc] = groupsOf([
+    makeSurf(a, 0),
+    makeSurf(a, 16),
+    makeSurf(a, far),
+  ]);
+  gl_world_meshes.rBuildWorldMeshes(desc);
+  try {
+    const [near, away] = worldBatchedMeshes;
+    assertEqual(worldBatchedMeshes.length, 2, "one batch a region");
+    assert(near.material === away.material, "one material");
+    assert(
+      near._matricesTexture === away._matricesTexture,
+      "one matrix texture",
+    );
+    assert(
+      near._indirectTexture === away._indirectTexture,
+      "one indirect texture",
+    );
+    rShareBatchTextures(worldBatchedMeshes);
+    assert(
+      near._matricesTexture.image.data!.length > 0,
+      "sharing again keeps the pair",
+    );
+    for (const batch of worldBatchedMeshes) {
+      for (let i = 0; i < batch.instanceCount; i++) {
+        assert(
+          batch.getMatrixAt(i, new THREE.Matrix4()).equals(new THREE.Matrix4()),
+          "every instance reads the identity",
+        );
+      }
+    }
+    const { version } = near._indirectTexture;
+    near.setVisibleAt(0, false);
+    near._updateDrawParameters(
+      new THREE.PerspectiveCamera(),
+      near.geometry,
+      near.material,
+      "merged",
+    );
+    assertEqual(near._mergedDrawCount, 1, "the draw list is rebuilt");
+    assertEqual(near._indirectTexture.version, version, "nothing to re-upload");
+  } finally {
+    gl_world_meshes.rDisposeWorldBatches();
+  }
 });
 
 Deno.test("R_MergeWorldBatchGroups orders a batch's surfaces by leaf, then surface", () => {
