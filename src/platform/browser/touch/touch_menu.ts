@@ -25,13 +25,12 @@ import { gyroRequestPermission } from "./touch_gyro.ts";
 
 let menuOverlay: HTMLElement = NO_EL;
 let menuShown = false; // the menu overlay takes taps (touchShowMenu)
-/** (x, y, surface width, surface height, fromTouch) */
+/** (x, y, surface width, surface height) */
 type MenuTouchCallback = (
   x: number,
   y: number,
   w: number,
   h: number,
-  fromTouch: boolean,
 ) => void;
 let menuTouchCallback: MenuTouchCallback | null = null;
 let menuSurfaceGetter: (() => HTMLElement | null) | null = null; // returns the element the menu is drawn into
@@ -76,6 +75,7 @@ export function touchCreateMenuUI(container: HTMLElement): void {
   // touchend is a user activation: if the tap just switched gyro aiming on,
   // iOS can show its motion permission prompt now
   menuOverlay.addEventListener("touchend", gyroRequestPermission);
+  menuOverlay.addEventListener("touchend", onMenuTouchEnd);
   container.appendChild(menuOverlay);
 }
 
@@ -219,6 +219,22 @@ function touchToggleKeyboard() {
   }
 }
 
+// iOS opens the keyboard for a focus() in touchend, which follows the tap's
+// pointerup
+let keyboardWanted = false;
+
+/** For a menu row that takes typing: opens the keyboard as the finger lifts */
+export function touchShowKeyboard(): void {
+  keyboardWanted = menuShown;
+}
+
+function onMenuTouchEnd(): void {
+  if (!keyboardWanted) return;
+  keyboardWanted = false;
+  keyboardInput.value = "";
+  keyboardInput.focus();
+}
+
 function touchHideKeyboard() {
   if (
     keyboardInput !== null && typeof document !== "undefined" &&
@@ -310,7 +326,6 @@ function onMenuPointerUp(touch: PointerEvent): void {
       touch.clientY - rect.top,
       rect.width,
       rect.height,
-      true,
     );
   } else {
     menuTouchCallback(
@@ -318,7 +333,6 @@ function onMenuPointerUp(touch: PointerEvent): void {
       touch.clientY,
       window.innerWidth,
       window.innerHeight,
-      true,
     );
   }
 }

@@ -166,7 +166,7 @@ function mInviteKey(key: number): void {
 export const inviteScreen: MenuScreen = mScreen({
   draw: mInviteDraw,
   key: mInviteKey,
-  rowAt: (vy, slack) => mRowAt(vy, SHARE_TOP - 4, 16, 1, slack),
+  rowAt: (vy) => mRowAt(vy, SHARE_TOP - 4, 16, 1),
   click: () => mInviteKey(K_ENTER),
   cursor: () => 0,
   rows: () => {

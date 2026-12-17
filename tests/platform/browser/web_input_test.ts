@@ -482,7 +482,7 @@ Deno.test("touchscreen laptop starts with the mouse and switches per pointer", (
 });
 
 // The menu needs the surface size to map a point to its 320x200 space. The
-// web_input.ts shims once dropped it (and the finger flag), so the menu got
+// web_input.ts shims once dropped it, so the menu got
 // y / undefined = NaN and the main-menu cursor broke on any hover or click.
 Deno.test("menu mouse and touch positions reach the menu with the surface size", () => {
   const calls = [];
@@ -525,8 +525,8 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
       overlay.fire("pointerup", pointerEvent("pointerup", 1, 110, 70));
       assertEqual(
         JSON.stringify(calls),
-        '[["tap",110,70,640,480,true]]',
-        "a menu tap carries the surface size and the finger flag",
+        '[["tap",110,70,640,480]]',
+        "a menu tap carries the surface size",
       );
       touch.touchHideMenu();
       dom.document.fire("pointermove", {
@@ -1626,8 +1626,8 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
     fire("pointerup", 1, 110, 70);
     assertEqual(
       JSON.stringify(taps),
-      "[[100,50,300,200,true]]",
-      "tap relative to the surface rect, marked as a finger",
+      "[[100,50,300,200]]",
+      "tap relative to the surface rect",
     );
     menu.fire("touchstart", { preventDefault });
     assertEqual(prevented, 2, "pointerdown and touchstart prevented");
@@ -1682,7 +1682,7 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
     fire("pointerup", 8, 5, 6);
     assertEqual(
       JSON.stringify(taps[3]),
-      "[5,6,640,480,true]",
+      "[5,6,640,480]",
       "window-relative fallback",
     );
 

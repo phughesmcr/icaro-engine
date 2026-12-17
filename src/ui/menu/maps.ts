@@ -55,16 +55,18 @@ import {
   type MState,
   setKeyDest,
 } from "./menu_state.ts";
-import { mEndLocalGame, mKeydown, mUpdateHover } from "./dispatch.ts";
+import { mEndLocalGame, mInGame, mKeydown, mUpdateHover } from "./dispatch.ts";
 import { menuGame } from "./game.ts";
 import {
   mDrawCharacter,
   mDrawEllipsisBar,
   mDrawTextBox,
+  menuRoom,
   mPrint,
   mPrintWhite,
   mRowAt,
 } from "./draw.ts";
+import { mTapConfirm } from "./big_rows.ts";
 
 // LEVELS AND MODS MENUS
 //
@@ -136,11 +138,7 @@ const LIST_OFS = 32; // pixels from the top of the box to the first row
 const LIST_COLS = 38;
 const LIST_X = (320 - LIST_COLS * 8) / 2;
 const QBAR = "\x1d\x1e\x1f";
-const LIST_HEIGHT = 200 - LIST_OFS - 16; // pixels the rows can take
 const LIST_ROW = 8;
-// For a finger: 24 CSS pixels or more on a landscape phone 300 or more tall.
-// A portrait phone's width limits the menu's scale to about 1, so 16 there
-const LIST_TOUCH_ROW = 16;
 
 function mListMenuNew(title: string, namecols: number): ListMenu {
   const menu: ListMenu = {
@@ -222,15 +220,16 @@ function mListMenuStart(menu: ListMenu, cursor: number) {
 // Sizes the box for how it is being used, which can change while it is up
 // (the touch overlay appears a frame after a command opens the menu)
 function mListMenuLayout(menu: ListMenu) {
-  const rowheight = touchMenuShown() ? LIST_TOUCH_ROW : LIST_ROW;
-  if (rowheight === menu.rowheight) return;
-
   const list = menu.list;
-  menu.rowheight = rowheight;
-  list.viewsize = Math.min(
+  const rowheight = touchMenuShown() ? menuRoom.row : LIST_ROW;
+  const viewsize = Math.min(
     list.numitems,
-    Math.floor(LIST_HEIGHT / rowheight),
+    Math.floor((menuRoom.height - LIST_OFS - 16) / rowheight),
   );
+  if (rowheight === menu.rowheight && viewsize === list.viewsize) return;
+
+  menu.rowheight = rowheight;
+  list.viewsize = viewsize;
   mListCenterCursor(list);
 }
 
@@ -245,7 +244,7 @@ function mListMenuTop(menu: ListMenu) {
   return ((200 - height) >> 1) & ~7;
 }
 
-function mListMenuRowAt(vy: number, slack: number) {
+function mListMenuRowAt(vy: number) {
   const menu = mListMenu();
   const list = menu.list;
   mListMenuLayout(menu);
@@ -254,7 +253,6 @@ function mListMenuRowAt(vy: number, slack: number) {
     mListMenuTop(menu) + LIST_OFS,
     menu.rowheight,
     Math.min(list.viewsize, list.numitems - list.scroll),
-    slack,
   );
   if (row < 0 || !menu.items[list.scroll + row].selectable) return -1;
   return list.scroll + row;
@@ -338,6 +336,8 @@ function mListMenuDraw() {
   const top = mListMenuTop(menu);
   const y = top + LIST_OFS;
   const bottom = y + list.viewsize * rowheight;
+  menuRoom.top = Math.min(0, top);
+  menuRoom.bottom = Math.max(200, bottom + 16);
   const match = list.search.toLowerCase();
 
   mPrintWhite(LIST_X, top + 8, menu.title);
@@ -729,11 +729,17 @@ const listMenuMembers: Partial<MenuScreen> = {
     mListMenu().list.cursor = row;
   },
   click: (row) => {
-    mListMenu().list.cursor = row;
-    mKeydown(K_ENTER);
+    const menu = mListMenu();
+    const item = menu.items[row];
+    menu.list.cursor = row;
+    // choosing the running mod does nothing
+    const leaves = mInGame() && !(menu === modsmenu && item.active);
+    mTapConfirm(
+      leaves ? "Leave this game for\n" + item.name + "?\n" : null,
+      () => mKeydown(K_ENTER),
+    );
   },
   cursor: () => mListMenu().list.cursor,
-  dense: true,
   rows: mListMenuRows,
   rowCursor: mListMenuRowCursor,
 };

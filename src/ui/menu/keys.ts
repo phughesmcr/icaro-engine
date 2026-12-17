@@ -2,7 +2,6 @@
 // the Customize controls menu
 
 import { cbufAddText } from "../../console/cmd.ts";
-import { hostTiming } from "../../sim/frame_clock.ts";
 import { keyIsDown, keySetBinding } from "../../console/keys/keys.ts";
 import { keybindings, keyKeynumToString } from "../../console/keys/tables.ts";
 import {
@@ -22,6 +21,7 @@ import {
 import { mUpdateHover } from "./dispatch.ts";
 import {
   mDrawCharacter,
+  mDrawCursor,
   mDrawEllipsisBar,
   mDrawPic,
   mPrint,
@@ -37,11 +37,13 @@ import {
   setKeyDest,
 } from "./menu_state.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
+import { touchMenuShown } from "../../platform/ports/input_port.ts";
 
 // KEYS MENU (key binding)
 
 let mKeysCursor = 0;
 let mKeysScrollTop = 0; // first row shown
+let mGrabUnbinds = false; // the key being waited for replaces the bound ones
 
 /** The rows of bindnames that any game with Quake's controls has */
 export const moveBindnames: readonly MenuBind[] = [
@@ -207,24 +209,7 @@ function mKeysDraw() {
     row < KEYS_VIEWSIZE && mKeysScrollTop + row < menuGame.bindnames.length;
     row++
   ) {
-    const i = mKeysScrollTop + row;
-    const y = KEYS_TOP + 8 * row;
-    mPrint(16, y, menuGame.bindnames[i][1]);
-
-    // Find keys bound to this command
-    const keys = mFindKeysForCommand(menuGame.bindnames[i][0]);
-
-    if (keys[0] === -1) {
-      mPrint(140, y, "???");
-    } else {
-      const name = keyKeynumToString(keys[0]);
-      mPrint(140, y, name);
-      const x = name.length * 8;
-      if (keys[1] !== -1) {
-        mPrint(140 + x + 8, y, "or");
-        mPrint(140 + x + 32, y, keyKeynumToString(keys[1]));
-      }
-    }
+    mKeysDrawRow(mKeysScrollTop + row, KEYS_TOP + 8 * row);
   }
 
   // cursor
@@ -232,11 +217,26 @@ function mKeysDraw() {
   if (menuState.bindGrab) {
     mDrawCharacter(130, cursorY, 61); // '='
   } else {
-    mDrawCharacter(
-      130,
-      cursorY,
-      12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-    );
+    mDrawCursor(130, cursorY);
+  }
+}
+
+function mKeysDrawRow(i: number, y: number) {
+  mPrint(16, y, menuGame.bindnames[i][1]);
+
+  // Find keys bound to this command
+  const keys = mFindKeysForCommand(menuGame.bindnames[i][0]);
+
+  if (keys[0] === -1) {
+    mPrint(140, y, "???");
+  } else {
+    const name = keyKeynumToString(keys[0]);
+    mPrint(140, y, name);
+    const x = name.length * 8;
+    if (keys[1] !== -1) {
+      mPrint(140 + x + 8, y, "or");
+      mPrint(140 + x + 32, y, keyKeynumToString(keys[1]));
+    }
   }
 }
 
@@ -266,12 +266,18 @@ function mKeysGrab(command: string, key: number): number {
 function mKeysKey(key: number) {
   if (menuState.bindGrab) {
     // Grabbed a key
+    const unbind = mGrabUnbinds;
+    mGrabUnbinds = false;
     menuState.bindGrabKey = key;
     qcServices.sLocalSound("misc/menu1.wav");
     if (key !== K_ESCAPE && key !== 96) { // '`'
       const command = menuGame.bindnames[mKeysCursor][0];
       const bound = mKeysGrab(command, key);
-      if (bound === 0) return;
+      if (bound === 0) {
+        mGrabUnbinds = unbind;
+        return;
+      }
+      if (unbind) mUnbindCommand(command);
       // Set the binding via Cbuf
       cbufAddText(
         'bind "' + keyKeynumToString(bound) + '" "' + command + '"\n',
@@ -314,7 +320,9 @@ function mKeysKey(key: number) {
       const keys = mFindKeysForCommand(menuGame.bindnames[mKeysCursor][0]);
       qcServices.sLocalSound("misc/menu2.wav");
       if (keys[1] !== -1) {
-        mUnbindCommand(menuGame.bindnames[mKeysCursor][0]);
+        // a tap may be a slip, so there the keys go when a new one comes
+        if (touchMenuShown()) mGrabUnbinds = true;
+        else mUnbindCommand(menuGame.bindnames[mKeysCursor][0]);
       }
       menuState.bindGrab = true;
       break;
@@ -344,13 +352,19 @@ export const keysScreen: MenuScreen = mScreen({
   key: mKeysKey,
   clickScroll: mKeysClickScroll,
   wheel: "keys",
-  rowAt: (vy, slack) => {
+  big: {
+    title: () =>
+      menuState.bindGrab ? "Press a key, or tap to cancel" : "Customize",
+    count: () => menuGame.bindnames.length,
+    drawRow: mKeysDrawRow,
+    cursorX: 130,
+  },
+  rowAt: (vy) => {
     const row = mRowAt(
       vy,
       KEYS_TOP,
       8,
       Math.min(KEYS_VIEWSIZE, menuGame.bindnames.length - mKeysScrollTop),
-      slack,
     );
     return row < 0 ? -1 : mKeysScrollTop + row;
   },
@@ -358,10 +372,13 @@ export const keysScreen: MenuScreen = mScreen({
     mKeysCursor = row;
   },
   click: (row) => {
+    if (menuState.bindGrab && touchMenuShown()) {
+      mKeysKey(K_ESCAPE);
+      return;
+    }
     mKeysCursor = row;
     mKeysKey(K_ENTER);
   },
   cursor: () => mKeysCursor,
-  dense: true,
   rows: () => menuGame.bindnames.map(mKeysRow),
 });

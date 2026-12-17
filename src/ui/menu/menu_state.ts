@@ -298,15 +298,39 @@ export function mRowSlug(text: string): string {
 // M_Keydown and M_Draw switches, and the port's mouse, touch and agent ones) do for it. A
 // state without a member does nothing there.
 
+/**
+ * A menu as rows tall enough for a finger (big_rows.ts), shown while the menu
+ * takes taps. Keys and clicks still go to the screen's own members, and a tap on
+ * a row acts at once.
+ */
+export interface BigRows {
+  /** the rows, in cursor order; those past the cursor's take taps only */
+  count: () => number;
+  /** draws a row's text, y being the top of a line in its middle */
+  drawRow: (row: number, y: number) => void;
+  /** the title's picture, a pak path */
+  pic?: () => string;
+  /** the title as text, without a picture */
+  title?: () => string;
+  /** the plaque at the left, which the rows then keep clear of */
+  plaque?: boolean;
+  /** where the arrow at the cursor row goes; without it, Quake's turning dot */
+  cursorX?: number;
+  /** what goes under the rows, and the height it needs */
+  drawFooter?: (y: number) => void;
+  footerHeight?: number;
+  /** for a mouse too */
+  always?: boolean;
+}
+
 export interface MenuScreen {
   draw?: () => void;
   key?: (key: number) => void;
   /** the cursor row at menu y, or -1 */
-  rowAt: (vy: number, slack: number) => number;
-  /**
-   * the row under the mouse takes the cursor; mTouchSelectFirst uses it too,
-   * and relies on cursor() to tell whether it did
-   */
+  rowAt: (vy: number) => number;
+  /** its rows for a finger, which stand in for draw, rowAt and clickScroll */
+  big?: BigRows;
+  /** the row under the mouse takes the cursor */
   hover?: (row: number) => void;
   /** a tap or click on a row */
   click?: (row: number, vx: number) => void;
@@ -325,8 +349,6 @@ export interface MenuScreen {
    */
   wheel?: "keys" | "off";
   cursor?: () => number;
-  /** rows under 20 units apart: a tap on another row only selects it */
-  dense?: boolean;
   /** the rows as text (mMenuRows), in cursor order */
   rows?: () => MenuRow[];
   /**

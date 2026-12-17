@@ -24,7 +24,6 @@ import {
 } from "./cvars.ts";
 import { localServer } from "../../host/local_server.ts";
 import { cl, cls } from "../../client/session.ts";
-import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import {
   m_advanced,
@@ -37,7 +36,7 @@ import {
 import { mUpdateHover } from "./dispatch.ts";
 import { menuGame } from "./game.ts";
 import {
-  mDrawCharacter,
+  mDrawCursor,
   mDrawEllipsisBar,
   mDrawPic,
   mDrawSlider,
@@ -48,6 +47,7 @@ import {
   mSliderTapFraction,
   SLIDER_TAP_LEFT,
 } from "./draw.ts";
+import { mTapConfirm } from "./big_rows.ts";
 
 // ADVANCED MENU
 //
@@ -140,16 +140,13 @@ function mAdvancedDrawHeader(title: string, plaque: boolean) {
 function mAdvancedDraw() {
   mAdvancedDrawHeader("Advanced", true);
 
-  for (let i = 0; i < advPageCount; i++) {
-    const title = advancedPages[advPageList[i]].title;
-    mPrint(ADV_LABEL_RIGHT - title.length * 8, ADV_TOP + i * 8, title);
-  }
+  for (let i = 0; i < advPageCount; i++) mAdvancedDrawRow(i, ADV_TOP + i * 8);
+  mDrawCursor(ADV_CURSOR_X, ADV_TOP + mAdvancedCursor * 8);
+}
 
-  mDrawCharacter(
-    ADV_CURSOR_X,
-    ADV_TOP + mAdvancedCursor * 8,
-    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-  );
+function mAdvancedDrawRow(i: number, y: number) {
+  const title = advancedPages[advPageList[i]].title;
+  mPrint(ADV_LABEL_RIGHT - title.length * 8, y, title);
 }
 
 function mAdvancedKey(key: number) {
@@ -264,45 +261,45 @@ function mAdvPageDraw() {
   }
 
   for (let row = 0; row < ADV_VIEWSIZE && advScroll + row < advCount; row++) {
-    const i = advScroll + row;
-    const y = ADV_TOP + row * 8;
-    const item = advItems[i];
-
-    if (item === null) {
-      mPrint(ADV_LABEL_RIGHT - ADV_RESET_LABEL.length * 8, y, ADV_RESET_LABEL);
-      continue;
-    }
-
-    mPrint(ADV_LABEL_RIGHT - item.label.length * 8, y, item.label);
-
-    const value = advVars[i]!.value; // a row with an item has its cvar
-    if (advShownValue[i] !== value) {
-      advShownValue[i] = value;
-      advShownText[i] = mCvarItemFormat(item, value);
-    }
-
-    mPrintWhite(ADV_VALUE_X, y, advShownText[i]);
-
-    if (mCvarItemIsSlider(item)) {
-      mDrawSlider(220, y, mCvarItemFraction(item, value));
-    }
+    mAdvPageDrawRow(advScroll + row, ADV_TOP + row * 8);
   }
 
-  mDrawCharacter(
-    ADV_CURSOR_X,
-    ADV_TOP + (advCursor - advScroll) * 8,
-    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-  );
+  mDrawCursor(ADV_CURSOR_X, ADV_TOP + (advCursor - advScroll) * 8);
+  mAdvPageDrawName(ADV_TOP + (ADV_VIEWSIZE + 1) * 8);
+}
 
-  // The cursor row's console name, for players who also use the console
+function mAdvPageDrawRow(i: number, y: number) {
+  const item = advItems[i];
+  if (item === null) {
+    mPrint(ADV_LABEL_RIGHT - ADV_RESET_LABEL.length * 8, y, ADV_RESET_LABEL);
+    return;
+  }
+
+  mPrint(ADV_LABEL_RIGHT - item.label.length * 8, y, item.label);
+
+  const value = advVars[i]!.value; // a row with an item has its cvar
+  if (advShownValue[i] !== value) {
+    advShownValue[i] = value;
+    advShownText[i] = mCvarItemFormat(item, value);
+  }
+
+  mPrintWhite(ADV_VALUE_X, y, advShownText[i]);
+
+  if (mCvarItemIsSlider(item)) {
+    mDrawSlider(220, y, mCvarItemFraction(item, value));
+  }
+}
+
+// The cursor row's console name, for players who also use the console
+function mAdvPageDrawName(y: number) {
   const v = advVars[advCursor];
-  if (v !== null) {
-    mPrint(
-      (320 - v.name.length * 8) >> 1,
-      ADV_TOP + (ADV_VIEWSIZE + 1) * 8,
-      v.name,
-    );
-  }
+  if (v !== null) mPrint((320 - v.name.length * 8) >> 1, y, v.name);
+}
+
+function mAdvPageDrawFooter(y: number) {
+  const note = advancedPages[advPage].note;
+  if (note !== undefined) mPrint((320 - note.length * 8) >> 1, y, note);
+  mAdvPageDrawName(note !== undefined ? y + 8 : y);
 }
 
 function mAdvPageAdjust(dir: number) {
@@ -374,7 +371,10 @@ function mAdvPageTouch(vx: number, i: number) {
       mCvarItemFromFraction(item, mSliderTapFraction(vx)),
     );
   } else {
-    mAdvPageKey(K_ENTER);
+    mTapConfirm(
+      item === null ? "Reset this page's settings\nto their defaults?\n" : null,
+      () => mAdvPageKey(K_ENTER),
+    );
   }
 }
 
@@ -416,7 +416,13 @@ function mAdvPageRows() {
 export const advancedScreen = mScreen({
   draw: mAdvancedDraw,
   key: mAdvancedKey,
-  rowAt: (vy, slack) => mRowAt(vy, ADV_TOP, 8, advPageCount, slack),
+  big: {
+    title: () => "Advanced",
+    count: () => advPageCount,
+    drawRow: mAdvancedDrawRow,
+    cursorX: ADV_CURSOR_X,
+  },
+  rowAt: (vy) => mRowAt(vy, ADV_TOP, 8, advPageCount),
   hover: (row) => {
     mAdvancedCursor = row;
   },
@@ -425,7 +431,6 @@ export const advancedScreen = mScreen({
     mAdvancedKey(K_ENTER);
   },
   cursor: () => mAdvancedCursor,
-  dense: true,
   rows: mAdvancedRows,
 });
 
@@ -433,13 +438,20 @@ export const advPageScreen = mScreen({
   draw: mAdvPageDraw,
   key: mAdvPageKey,
   clickScroll: mAdvPageClickScroll,
-  rowAt: (vy, slack) => {
+  big: {
+    title: () => advancedPages[advPage].title,
+    count: () => advCount,
+    drawRow: mAdvPageDrawRow,
+    cursorX: ADV_CURSOR_X,
+    footerHeight: 18,
+    drawFooter: mAdvPageDrawFooter,
+  },
+  rowAt: (vy) => {
     const row = mRowAt(
       vy,
       ADV_TOP,
       8,
       Math.min(ADV_VIEWSIZE, advCount - advScroll),
-      slack,
     );
     return row < 0 ? -1 : advScroll + row;
   },
@@ -448,6 +460,5 @@ export const advPageScreen = mScreen({
   },
   click: (row, vx) => mAdvPageTouch(vx, row),
   cursor: () => advCursor,
-  dense: true,
   rows: mAdvPageRows,
 });

@@ -5,7 +5,6 @@
 
 import { cmdAddCommand, cmdExists } from "../../console/cmd.ts";
 import type { ClientPic } from "../../game-api/game_module.ts";
-import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -19,8 +18,9 @@ import { localServer } from "../../host/local_server.ts";
 import { advancedScreen, advPageScreen } from "../../ui/menu/advanced.ts";
 import { mInGame, mInitMenus, mToggleMenuF } from "../../ui/menu/dispatch.ts";
 import {
+  mDrawDot,
   mDrawPic,
-  mDrawSubPic,
+  mDrawPicRow,
   mDrawTextBox,
   mDrawTransPic,
   mPrint,
@@ -193,20 +193,14 @@ function mMainDraw() {
 
   const count = mMainCount();
   for (let i = 0; i < count; i++) {
-    const y = ROWS_TOP + i * ROW_HEIGHT;
-    if (mMainRowsPic !== null) {
-      mDrawSubPic(72, y, mMainRowsPic, shown[i] * ROW_HEIGHT, ROW_HEIGHT);
-    } else {
-      mPrint(74, y + 6, mainRows[shown[i]].label);
-    }
+    mMainDrawRow(i, ROWS_TOP + i * ROW_HEIGHT + 6);
   }
 
-  const f = Math.floor(hostTiming.hostTime * 10) % 6;
-  mDrawTransPic(
-    54,
-    ROWS_TOP + mMainCursor * ROW_HEIGHT,
-    qcServices.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
-  );
+  mDrawDot(ROWS_TOP + mMainCursor * ROW_HEIGHT + 6);
+}
+
+function mMainDrawRow(i: number, y: number) {
+  mDrawPicRow(y, mMainRowsPic, shown[i], mainRows[shown[i]].label);
 }
 
 /** @see WinQuake/menu.c M_Main_Key */
@@ -236,9 +230,15 @@ function mMainKey(key: number) {
 }
 
 const mainScreen = mScreen({
+  big: {
+    plaque: true,
+    pic: () => TITLE_PIC,
+    count: mMainCount,
+    drawRow: mMainDrawRow,
+  },
   draw: mMainDraw,
   key: mMainKey,
-  rowAt: (vy, slack) => mRowAt(vy, ROWS_TOP, ROW_HEIGHT, mMainCount(), slack),
+  rowAt: (vy) => mRowAt(vy, ROWS_TOP, ROW_HEIGHT, mMainCount()),
   hover: (row) => {
     mMainCursor = row;
   },

@@ -138,8 +138,7 @@ const mTouchInput = (
   y: number,
   w: number,
   h: number,
-  fromTouch?: boolean,
-): void => inWebPort.mTouchInput(x, y, w, h, fromTouch);
+): void => inWebPort.mTouchInput(x, y, w, h);
 const sBlockSound = () => inWebPort.sBlockSound();
 const sGetHiFreqLevel = () => audioPort.getHiFreqLevel();
 const sGetLoFreqLevel = () => audioPort.getLoFreqLevel();

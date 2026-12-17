@@ -24,8 +24,8 @@ import {
 } from "../../platform/key_codes.ts";
 import { mMenuAdvancedF } from "./advanced.ts";
 import {
-  mDrawCharacter,
   mDrawCheckbox,
+  mDrawCursor,
   mDrawPic,
   mDrawSlider,
   mDrawTransPic,
@@ -263,20 +263,16 @@ function mOptionsDraw() {
   const p = qcServices.drawCachePic(menuGame.pics.options);
   mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
-  for (let i = 0; i < OPTIONS_ITEMS; i++) {
-    const row = optionsRows[i];
-    const y = 32 + i * 8;
-    mPrint(16, y, row.label);
-    if (row.slider !== undefined) mDrawSlider(220, y, row.slider());
-    else if (row.on !== undefined) mDrawCheckbox(220, y, row.on());
-  }
+  for (let i = 0; i < OPTIONS_ITEMS; i++) mOptionsDrawRow(i, 32 + i * 8);
 
-  // cursor
-  mDrawCharacter(
-    200,
-    32 + mOptionsCursor * 8,
-    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-  );
+  mDrawCursor(200, 32 + mOptionsCursor * 8);
+}
+
+function mOptionsDrawRow(i: number, y: number) {
+  const row = optionsRows[i];
+  mPrint(16, y, row.label);
+  if (row.slider !== undefined) mDrawSlider(220, y, row.slider());
+  else if (row.on !== undefined) mDrawCheckbox(220, y, row.on());
 }
 
 // QuakeSpasm menu.c OPT_DEFAULTS: asks, then resets the archived cvars and
@@ -397,7 +393,13 @@ function mOptionsRow(row: OptionsRow) {
 export const optionsScreen: MenuScreen = mScreen({
   draw: mOptionsDraw,
   key: mOptionsKey,
-  rowAt: (vy, slack) => mRowAt(vy, 32, 8, OPTIONS_ITEMS, slack),
+  big: {
+    pic: () => menuGame.pics.options,
+    count: () => OPTIONS_ITEMS,
+    drawRow: mOptionsDrawRow,
+    cursorX: 200,
+  },
+  rowAt: (vy) => mRowAt(vy, 32, 8, OPTIONS_ITEMS),
   hover: (row) => {
     mOptionsCursor = row;
   },
@@ -413,7 +415,6 @@ export const optionsScreen: MenuScreen = mScreen({
     mOptionsKey(K_ENTER);
   },
   cursor: () => mOptionsCursor,
-  dense: true,
   rows: () => optionsRows.map(mOptionsRow),
 });
 

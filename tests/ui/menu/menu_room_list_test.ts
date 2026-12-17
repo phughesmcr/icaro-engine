@@ -21,6 +21,11 @@ const menu_state_ns = await import(
   "../../../src/ui/menu/menu_state.ts"
 );
 const { cl_name } = await import("../../../src/client/connection.ts");
+import { cls } from "../../../src/client/session.ts";
+import {
+  inputDriverInstall,
+  inputDriverRecord,
+} from "../../../src/platform/ports/input_port.ts";
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
 const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
   "../../../src/ui/canvas.ts"
@@ -237,40 +242,75 @@ stateTest(
 
 // Room list: cursor and bad entries
 
-// Tap row i of the room list (rows start at menu y 52, 12 apart).
-function tapRoom(i) {
+// Tap row i of the list, which the touch overlay makes finger-sized
+function tapRow(i) {
+  menu_dispatch.mDraw();
+  let y = 0;
+  while (menu_dispatch.mMenuRowAt(160, y) !== i) {
+    if (++y > 200) throw new Error("no row " + i);
+  }
   const w = drawGetVirtualWidth();
   const h = drawGetVirtualHeight();
   const x = 160 + (w - 320) / 2;
-  const y = 58 + i * 12 + (h - 200) / 2;
-  menu_dispatch.mTouchInput(x, y, w, h, true);
+  menu_dispatch.mTouchInput(x, y + 12 + (h - 200) / 2, w, h);
   cmd.cbufExecute();
 }
 
 stateTest(
-  "a tap selects a room first, but joins at once in a list that scrolls",
+  "by touch: one tap joins a room, types a code or asks for the list again",
   async () => {
-    await withGlobals(joinGlobals(), async () => {
-      try {
+    const driver = { ...inputDriverRecord() };
+    let keyboards = 0;
+    inputDriverInstall({
+      ...driver,
+      touchMenuShown: () => true,
+      touchShowKeyboard: () => keyboards++,
+    });
+    const state = cls.state;
+    try {
+      await withGlobals(joinGlobals(), async () => {
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[0].d.resolve(rooms("A", "B"));
         await settle();
-        tapRoom(1);
-        assertEqual(executed.connect.length, 0, "first tap only selects");
-        tapRoom(1);
-        assertEqual(executed.connect.length, 1, "second tap joins");
+        tapRow(1);
+        assertEqual(executed.connect.length, 1, "joined");
 
+        // under the rooms: the code, then Refresh
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
-        queryCalls[0].d.resolve(rooms(..."ABCDEFGHI"));
+        queryCalls[0].d.resolve(rooms("A", "B"));
         await settle();
-        tapRoom(1);
-        assertEqual(executed.connect.length, 1, "nine rooms: one tap joins");
-      } finally {
-        keyState.keyDest = keyCodes.key_game;
-      }
-    });
+        tapRow(2);
+        assertEqual(keyboards, 1, "the keyboard opens");
+        tapRow(3);
+        assertEqual(queryCalls.length, 2, "asked again");
+        queryCalls[1].d.resolve(rooms("A", "B"));
+        await settle();
+        for (const c of "ABCDEFGH") menu_dispatch.mKeydown(c.charCodeAt(0));
+        tapRow(2);
+        assertEqual(executed.connect.length, 1, "joined by its code");
+        assertEqual(keyboards, 1, "with nothing left to type");
+
+        // joining would end a game, so it asks
+        reset();
+        cls.state = 2;
+        cmd.cmdExecuteString("menu_lanconfig");
+        queryCalls[0].d.resolve(rooms("A", "B"));
+        await settle();
+        tapRow(0);
+        assertEqual(keys.keyModalActive(), true, "asks first");
+        assertEqual(executed.connect.length, 0, "not yet");
+        keys.keyEvent("n".charCodeAt(0), true);
+        keys.keyEvent("n".charCodeAt(0), false);
+        cmd.cbufExecute();
+        assertEqual(executed.connect.length, 0, "stayed");
+      });
+    } finally {
+      Object.assign(cls, { state });
+      inputDriverInstall(driver);
+      keyState.keyDest = keyCodes.key_game;
+    }
   },
 );
 
