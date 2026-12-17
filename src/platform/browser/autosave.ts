@@ -40,9 +40,8 @@ import { AUTOSAVE_SLOT, saveDir } from "../save_names.ts";
 export { AUTOSAVE_SLOT };
 export const AUTOSAVE_META_KEY = "quake_autosave_meta";
 
-/** The running save directory's record; id1's has no suffix */
-export function autosaveMetaKey(): string {
-  const dir = saveDir();
+/** A save directory's record, by default the running one's; id1's has no suffix */
+export function autosaveMetaKey(dir: string = saveDir()): string {
   return dir === "id1" ? AUTOSAVE_META_KEY : AUTOSAVE_META_KEY + ":" + dir;
 }
 export const AUTOSAVE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -154,6 +153,14 @@ export function autosaveWriteMeta(
 // Mark the autosave consumed: nothing is offered until the next one is written
 export function autosaveConsume(): void {
   storageRemoveSetting(autosaveMetaKey());
+}
+
+/** Drops dir's record if it offers slot, whose save is deleted */
+export function autosaveForget(dir: string, slot: string, now: number): void {
+  const key = autosaveMetaKey(dir);
+  if (autosaveParseMeta(storageGetSetting(key), now)?.slot === slot) {
+    storageRemoveSetting(key);
+  }
 }
 
 /** What both hosts pass to clHostRegister. */

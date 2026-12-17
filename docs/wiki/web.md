@@ -119,7 +119,7 @@ after changing its sources.
 | Feature | Status | Notes |
 | --- | --- | --- |
 | Launcher, and LibreQuake full or lite | done | |
-| Your own paks, mods, saves, configs and demos: add, import and export | done | on the launcher or in Options, Game data |
+| Your own paks, mods, saves, configs and demos: add, import and export | done | on the launcher or in Options, Game data; paks, mods, saves and demos can be removed there |
 | Maps and mods as a `.zip` or loose files in those pickers | done | mods need the registered Quake, maps alone don't; folders can't be picked or dropped |
 | Offline play and fast repeat launches | done | |
 | Install as an app, with icons and splash screens | done | relaunching the open app from a link is Chromium only; the manifest has no screenshots |

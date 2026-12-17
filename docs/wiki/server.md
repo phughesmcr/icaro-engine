@@ -58,9 +58,10 @@ files therefore stops the server at its next map or restart, until the page is
 reloaded. The Deno hosts let go of the files of paks over 64 MB the same way.
 
 In single player the page says when each frame runs. A room keeps its own clock, so
-it runs on when the page doesn't: equal ticks, 72 a second in a browser (fewer if
-`host_maxfps` is lower) and `sys_ticrate` in Deno. One that falls more than 0.1 s
-behind drops the time, so an overloaded room slows down rather than catching up.
+it runs on when the page doesn't: equal ticks of `sys_ticrate` seconds, in a browser
+and in Deno alike (`host_maxfps` paces the page's frames, not a room). One that falls
+more than 0.1 s behind drops the time, so an overloaded room slows down rather than
+catching up.
 
 In single player the page is a client like any other, and predicts. `reconnect`
 there joins the running level again (`svReconnect`); in the reference engines it
@@ -118,7 +119,7 @@ rerelease save goes to the game it names, over the running base.
 | A mod's own player physics | QSS, FTE | done | flies with a fixed friction of 4, and one hull for any box |
 | `PlayerPostThink` once for each message from a client that moves it, after its moves | QW | done | |
 | `sv_waterfriction` (1.333) | QW | done | for players moved by `pmove`, whose swimming `sv_friction` no longer changes. The drag grows with depth, so it is NetQuake's under water and two thirds of it at the surface; QuakeWorld's 4 would be three times and twice |
-| Autosave (`sv_autosave`), and loading the newest save on death (`sv_autoload`) | IW | done | one timed autosave is kept for each game directory, where Ironwail keeps one a map, and they give way to any other save when storage is full. The page's own, made when it is hidden, is a separate slot and doesn't |
+| Autosave (`sv_autosave`), and loading the newest save on death (`sv_autoload`) | IW | done | one timed autosave is kept for each map, as Ironwail does, and when storage is full the oldest give way to any other save, only as many as it needs (the time is kept beside each, `quake_savetime:`; an imported one has none and goes first). The page's own, made when it is hidden, is a separate slot and doesn't |
 | Saves in browser storage | — | done | deflated after the first three lines (`src/platform/save_store.ts`): an Arcane Dimensions `ad_tears` save is 3.3 million characters as a file and under 200,000 stored; export and import use plain `.sav` text |
 | Saves from the 2021 rerelease (version 6) | IW | done | `load <name> kex` takes no other version; a save from another game says how to switch to it, where Ironwail switches |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, contents from a model's skin | QSS, FTE | done | |
@@ -161,7 +162,7 @@ rerelease save goes to the game it names, over the running base.
 Defaults:
 
 - `sys_ticrate` is 1/60 for smoother multiplayer; id, QuakeSpasm and Ironwail
-  use 0.05. Only the game server uses it.
+  use 0.05. Rooms use it, in a browser (the page's value) and in Deno.
 - `sv_aim` is 1, which turns vertical autoaim off, as in QuakeSpasm and Ironwail.
   id's is 0.93.
 - `sv_altnoclip` is 0; QuakeSpasm and Ironwail use 1.
