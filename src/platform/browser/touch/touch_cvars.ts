@@ -79,7 +79,19 @@ export function touchRegisterCvars(): void {
 
 /** touch_size as touchLayout uses it, and whether the layout is mirrored */
 export function touchLayoutScale(): number {
-  return Math.min(Math.max(touch_size.value || 1, 0.5), 2);
+  const scale = Math.min(Math.max(touch_size.value || 1, 0.5), 2);
+  if (!touchUpright()) return scale;
+  // no larger than leaves the two thumbs' controls side by side
+  return Math.min(scale, Math.max(window.innerWidth / UPRIGHT_WIDTH, 0.5));
+}
+
+// What the upright layout needs across, px at touch_size 1
+const UPRIGHT_WIDTH = 300;
+
+/** Is the screen taller than it is wide */
+export function touchUpright(): boolean {
+  return typeof window !== "undefined" &&
+    window.innerHeight > window.innerWidth;
 }
 
 export function touchLayoutMirrored(): boolean {

@@ -2335,63 +2335,6 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   }
 });
 
-Deno.test("touch: portrait prompt shows in game only, and a tap dismisses it for the session", () => {
-  const oldW = windowTarget.innerWidth;
-  const oldH = windowTarget.innerHeight;
-
-  try {
-    withFakeDom((dom) => {
-      touch.touchInit(document.body);
-      const prompt = byId("touch-portrait");
-      assertEqual(prompt !== null, true, "prompt exists");
-
-      // Landscape, in game: hidden
-      dom.window.innerWidth = 800;
-      dom.window.innerHeight = 400;
-      touch.touchEnable();
-      assertEqual(prompt.style.display, "none", "landscape hides it");
-
-      // Rotate to portrait
-      dom.window.innerWidth = 400;
-      dom.window.innerHeight = 800;
-      dom.window.fire("resize", {});
-      assertEqual(prompt.style.display, "flex", "portrait in game shows it");
-
-      // Menus (touch controls disabled) hide it
-      touch.touchDisable();
-      assertEqual(prompt.style.display, "none", "menu hides it");
-      touch.touchEnable();
-      assertEqual(prompt.style.display, "flex", "back in game shows it");
-
-      // Rotating back hides it
-      dom.window.innerWidth = 800;
-      dom.window.innerHeight = 400;
-      dom.window.fire("orientationchange", {});
-      assertEqual(
-        prompt.style.display,
-        "none",
-        "orientationchange to landscape hides it",
-      );
-
-      // A tap dismisses it for the session
-      dom.window.innerWidth = 400;
-      dom.window.innerHeight = 800;
-      dom.window.fire("resize", {});
-      prompt.fire("click", {});
-      assertEqual(prompt.style.display, "none", "tap dismisses");
-      touch.touchDisable();
-      touch.touchEnable();
-      dom.window.fire("resize", {});
-      assertEqual(prompt.style.display, "none", "stays dismissed");
-
-      touch.touchDisable();
-    });
-  } finally {
-    windowTarget.innerWidth = oldW;
-    windowTarget.innerHeight = oldH;
-  }
-});
-
 Deno.test("audio is unlocked when a finger lifts, which browsers count as a gesture", () => {
   withFakeDom((dom) => {
     // earlier tests can leave sound blocked, which skips the callback

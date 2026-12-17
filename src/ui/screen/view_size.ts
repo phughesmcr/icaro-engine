@@ -9,6 +9,7 @@ import {
 } from "../canvas.ts";
 import { cvarSet, cvarSetValue } from "../../console/cvar.ts";
 import { vid } from "../../platform/vid_state.ts";
+import { touchArea } from "../../platform/ports/touch_port.ts";
 import { rRefdef as _rRefdef } from "../../render/frontend/refdef.ts";
 import { cl } from "../../client/session.ts";
 import { gameClientState } from "../../host/game_client.ts";
@@ -67,6 +68,29 @@ function calcFovX(fovY: number, width: number, height: number) {
   let a = Math.atan(width / y);
   a = a * 360 / Math.PI;
   return a;
+}
+
+// The least angle across a view played by touch, at fov 90, and the most up
+// and down that reaching it may take
+const UPRIGHT_FOV_X = 60;
+const UPRIGHT_MAX_FOV_Y = 105;
+
+/**
+ * Deliberate deviation from the reference's view: Hor+ on an upright phone
+ * leaves about 38 degrees across, so while playing by touch a narrow view
+ * grows, both ways, until it is UPRIGHT_FOV_X across at fov 90 (other fovs in
+ * proportion), or UPRIGHT_MAX_FOV_Y up and down. Returns how much to scale
+ * tan(fov_y / 2) by: 1, the reference's view, for a width / height of about
+ * 0.77 and up, so every landscape view, and it grows smoothly below that.
+ * Taken from the fov cvar, not the zoom's, so +zoom magnifies as it did.
+ */
+export function scrViewWiden(width: number, height: number): number {
+  if (!touchArea.active || height <= 0 || width <= 0) return 1;
+  const half = Math.PI / 360;
+  const tanY = Math.tan(scr_fov.value * half) * 3 / 4;
+  const wanted = Math.tan(UPRIGHT_FOV_X * half) / (3 / 4) * height / width;
+  const most = Math.tan(UPRIGHT_MAX_FOV_Y * half) / tanY;
+  return Math.max(Math.min(wanted, most), 1);
 }
 
 /**
@@ -219,6 +243,14 @@ export function scrCalcRefdef(): void {
   // by +zoom) gives at 4:3, then expand horizontal FOV for the actual aspect
   // ratio.
   _rRefdef.fovY = calcFov(scrBaseFov(), 4, 3);
+  // ...but for an upright phone's (scrViewWiden)
+  const widen = scrViewWiden(_rRefdef.vrect.width, _rRefdef.vrect.height);
+  if (widen !== 1) {
+    _rRefdef.fovY = Math.atan(Math.tan(_rRefdef.fovY * Math.PI / 360) * widen) *
+      360 /
+      Math.PI;
+  }
+  _rRefdef.viewWiden = widen;
   _rRefdef.fovX = calcFovX(
     _rRefdef.fovY,
     _rRefdef.vrect.width,

@@ -101,9 +101,9 @@ export const SYS_BUTTON_CSS = `
 // Hover and pressed for the DOM buttons, which inline styles can't say
 export const TOUCH_STYLE = `
 @media (hover: hover) {
-  #touch-sysbar button:hover, #touch-portrait button:hover {
+  #touch-sysbar button:hover {
   box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.12); } }
-#touch-sysbar button:active, #touch-portrait button:active {
+#touch-sysbar button:active {
   box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.25); }
 `;
 

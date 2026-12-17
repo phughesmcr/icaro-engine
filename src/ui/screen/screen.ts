@@ -10,6 +10,7 @@
 // HUD's half of gl_screen.c in status_hud.ts).
 
 import { SERVER_OK } from "../../platform/trust.ts";
+import { touchArea } from "../../platform/ports/touch_port.ts";
 import {
   conClearNotify,
   conPrintf,
@@ -111,6 +112,7 @@ import {
 
 let oldfov = 0;
 let oldbasefov = 0;
+let oldtouch = false;
 let oldscreensize = 0;
 let oldconscale = 0; // console canvas scale scrConCurrent was last measured in
 
@@ -389,6 +391,12 @@ export function scrUpdateScreen(): void {
   const basefov = scrBaseFov();
   if (oldbasefov !== basefov) {
     oldbasefov = basefov;
+    _vid.recalcRefdef = true;
+  }
+
+  // a finger or a mouse taking over widens the view or not (scrViewWiden)
+  if (oldtouch !== touchArea.active) {
+    oldtouch = touchArea.active;
     _vid.recalcRefdef = true;
   }
 

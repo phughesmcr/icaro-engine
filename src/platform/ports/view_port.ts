@@ -23,6 +23,7 @@ export interface RefDef {
   readonly viewangles: Float32Array; // [3]
   fovX: number;
   fovY: number;
+  viewWiden: number;
 }
 
 /** Structural view of the client's `LightStyle` (client.ts). */

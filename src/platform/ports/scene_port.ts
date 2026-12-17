@@ -220,6 +220,8 @@ export interface ViewRecord {
    */
   fovX: number;
   fovY: number;
+  /** r_refdef.viewWiden: how much an upright view widened them, else 1 */
+  viewWiden: number;
   /**
    * How much r_waterwarp 2 scales tan(fov / 2), across and up, in this pass
    * (mathlib.ts scaleFov): 1 and 1 when the view isn't warped.

@@ -86,6 +86,7 @@ export function newViewRecord(): ViewRecord {
     angles: new Float32Array(3),
     fovX: 0,
     fovY: 0,
+    viewWiden: 1,
     fovScaleX: 1,
     fovScaleY: 1,
     eye: new Float32Array(3),
