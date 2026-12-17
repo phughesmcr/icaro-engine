@@ -684,15 +684,17 @@ export interface SceneResources {
    * batches, the liquids' and sky's geometry and the inline brush models'
    * from them, and the lightmap pages' textures over its planes. Of `world`
    * it keeps only `stylePlanes` and `dlightPlane`, which the front-end goes on
-   * writing. It sizes `tables.world` and `tables.lightmaps` for the map, so
-   * take those from `tables` again after it.
+   * writing: the front-end frees the vertex arrays as soon as it returns. It
+   * sizes `tables.world` and `tables.lightmaps` for the map, so take those from
+   * `tables` again after it.
    */
   loadWorld(world: WorldDesc): void;
   /**
    * A brush model the loaded world's descriptor doesn't have
    * (frontend/brush_models.ts), the first time one of its entities is drawn.
    * The backend builds its shared geometry and adds its materials to the
-   * table; clearWorld frees them. It keeps nothing of `model`.
+   * table; clearWorld frees them. It keeps nothing of `model`, whose vertex
+   * arrays are freed as soon as it returns.
    */
   loadBrushModel(model: BrushModelDesc): void;
   /**

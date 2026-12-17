@@ -14,7 +14,7 @@ import type { ModelLoaders } from "./cache.ts";
 import { gl_texture_anisotropy } from "../../platform/vid_state.ts";
 import { r_lavaalpha, r_slimealpha, r_telealpha } from "./types.ts";
 import type { Model, ModelCacheData, Texture } from "./types.ts";
-import { comLoadFile } from "../../fs/game_files.ts";
+import { comLoadFile, comTakeFile } from "../../fs/game_files.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { modLoadBrushModel } from "./brush.ts";
 import { external_ents, external_vis } from "./bsp_external.ts";
@@ -28,7 +28,9 @@ import { defaultModelCache } from "./known.ts";
 // Wire the format loaders onto defaultModelCache once load.ts loads.
 /** The file reader and format decoders the model cache loads through. */
 export const modLoaders: ModelLoaders = {
-  loadFile: comLoadFile,
+  // a map's bytes are the cache's to free; the other formats keep views
+  loadFile: (name) =>
+    name.endsWith(".bsp") ? comTakeFile(name) : comLoadFile(name),
   loadAlias: modLoadAliasModel,
   loadIQM: modLoadIQMModel,
   loadSprite: modLoadSpriteModel,

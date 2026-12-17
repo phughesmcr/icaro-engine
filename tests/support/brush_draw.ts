@@ -28,7 +28,7 @@ export function loadBrushModels(): BrushModelDesc[] {
   const loaded: BrushModelDesc[] = [];
   const resources = {
     loadBrushModel(model: BrushModelDesc) {
-      loaded.push(model);
+      loaded.push(structuredClone(model)); // the front-end frees the arrays
       rLoadBrushModel(model);
     },
   } as Partial<SceneResources> as SceneResources;

@@ -1899,6 +1899,16 @@ Deno.test("a page's stored pak holds no sound, model or map between loads", asyn
   }
   assertEqual(pakfs.findFile("progs.dat").size, 1, "the rest stays");
 
+  // the model cache takes a map's bytes, which it frees once they are read
+  await pakfs.ensureFile("maps/a.bsp");
+  const held = pakfs.findFile("maps/a.bsp").data.buffer;
+  assertEqual(pakfs.takeFile("maps/a.bsp"), held, "handed over, not copied");
+  assertEqual(pakfs.isUnfetched("maps/a.bsp"), true, "and fetched again");
+  await pakfs.ensureFile("maps/a.lit");
+  const kept = pakfs.takeFile("progs.dat");
+  new Uint8Array(kept)[0] = 0;
+  assertEqual(pakfs.findFile("progs.dat").data[0], 7, "the rest is copied");
+
   await pakfs.keepModels();
   pakfs.releaseDecoded();
   assertEqual(pakfs.findFile("progs/a.mdl") !== null, true, "model kept");
