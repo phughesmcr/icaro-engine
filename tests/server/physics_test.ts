@@ -1518,6 +1518,28 @@ Deno.test("svCheckVelocity clears each NaN and names it, velocity before origin 
   }
 });
 
+Deno.test("svCheckVelocity zeroes an infinite velocity or origin as id's IS_NAN does, with either clamp", () => {
+  const ent = new Edict(1, 106);
+  const saved = sv_gameplayfix_maxvelocitylength.value;
+  const printed = [];
+  conSetPrintFunctions((fmt) => printed.push(String(fmt)), null);
+  try {
+    for (const cvar of [0, 1]) {
+      sv_gameplayfix_maxvelocitylength.value = cvar;
+      printed.length = 0;
+      ent.v.velocity.set([Infinity, -Infinity, 10]);
+      ent.v.origin.set([0, Infinity, -Infinity]);
+      svCheckVelocity(ent);
+      assertEqual(Array.from(ent.v.velocity).join(), "0,0,10", `velocity ${cvar}`);
+      assertEqual(Array.from(ent.v.origin).join(), "0,0,0", `origin ${cvar}`);
+      assertEqual(printed.length, 4, `warned ${cvar}`);
+    }
+  } finally {
+    sv_gameplayfix_maxvelocitylength.value = saved;
+    conSetPrintFunctions(null, null);
+  }
+});
+
 Deno.test("sv_gameplayfix_entityground grounds a player on a monster or box, not only on a SOLID_BSP", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);
