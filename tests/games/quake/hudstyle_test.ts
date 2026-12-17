@@ -45,7 +45,17 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
   });
   const restoreRefdef = TC_Set(rRefdef, { vrectScale: 1 });
   const old = cvar.string;
+  const oldStyle = sbar_common.scr_hudstyle.string;
   try {
+    assertEqual(
+      cvarFindVar("hudstyle")?.defaultString,
+      "2",
+      "hudstyle default",
+    );
+    cvarSet("scr_sbaralpha", "1");
+    scrCalcRefdef();
+    assertEqual(rRefdef.vrect.height, 240, "the modern HUD takes no lines");
+    cvarSet("hudstyle", "0");
     cvarSet("scr_sbaralpha", "0.75");
     scrCalcRefdef();
     assertEqual(rRefdef.vrect.height, 240, "the view under the bar");
@@ -53,6 +63,7 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
     scrCalcRefdef();
     assertEqual(rRefdef.vrect.height, 240 - 48, "scr_sbaralpha 1");
   } finally {
+    cvarSet("hudstyle", oldStyle);
     cvarSet("scr_sbaralpha", old);
     restoreRefdef();
     restoreCl();
