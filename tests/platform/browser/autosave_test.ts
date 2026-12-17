@@ -566,7 +566,7 @@ Deno.test("autosave: refusals match save, without printing", async () => {
   assert(localStorage.getItem(SLOT_KEY) === null, "demo playback: wrote");
 });
 
-Deno.test("autosave: the offer loads the autosave on yes and consumes it", async () => {
+Deno.test("autosave: the offer loads the autosave on yes, and its game consumes it", async () => {
   await startMap();
   localStorage.removeItem(SLOT_KEY);
   await hide();
@@ -594,18 +594,36 @@ Deno.test("autosave: the offer loads the autosave on yes and consumes it", async
     "no prompt over the title demo",
   );
 
+  // a Worker that fails before the game has spawned: a reload offers it again
   const spawnCount = localServer().spawnCount;
-  keyEvent("y".charCodeAt(0), true);
-  keyEvent("y".charCodeAt(0), false);
-  assert(keyModalActive() === false, "prompt still up");
-  assert(localStorage.getItem(AUTOSAVE_META_KEY) === null, "not consumed");
+  const own = [localServer(), localServerLink()];
+  let asked = "";
+  setLocalServerLink(own[0], {
+    ...own[1],
+    spawn(text, _mapfile, _save, done) {
+      asked = text;
+      done(false);
+    },
+  });
+  try {
+    keyEvent("y".charCodeAt(0), true);
+    keyEvent("y".charCodeAt(0), false);
+    assert(keyModalActive() === false, "prompt still up");
+    await frames(2);
+  } finally {
+    setLocalServerLink(...own);
+  }
+  assert(asked === '"load" "autosave"', "asked the Worker for: " + asked);
+  assert(recorded() === "autosave", "consumed by a game that didn't start");
 
+  cbufAddText(asked + "\n");
   await framesUntilSpawn(spawnCount);
   await headlessWaitSignon();
   assert(
     localServer().active && localServer().name === MAP,
     "autosave not loaded: " + localServer().name,
   );
+  assert(recorded() === null, "not consumed");
 });
 
 Deno.test("autosave: no on declines and map consumes", async () => {
@@ -635,12 +653,12 @@ Deno.test("autosave: no on declines and map consumes", async () => {
   );
   const spawnCount = localServer().spawnCount;
   await cbufRun("map " + MAP);
+  await framesUntilSpawn(spawnCount);
+  await headlessWaitSignon();
   assert(
     localStorage.getItem(AUTOSAVE_META_KEY) === null,
     "map did not consume",
   );
-  await framesUntilSpawn(spawnCount);
-  await headlessWaitSignon();
 });
 
 Deno.test("sv_autoload 1: the Worker asks on the page; yes loads, no restarts", async () => {

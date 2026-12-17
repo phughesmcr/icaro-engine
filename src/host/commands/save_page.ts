@@ -93,7 +93,8 @@ export function hostAutosaveVisible() {
 // Web-only. Called once per frame by hostFrame until it returns true. On the
 // first page load after an autosave it asks, with the engine's YES/NO prompt
 // (scrModalMessage, which takes touch taps), whether to continue. Yes loads
-// the autosave; either answer consumes it. Rules: autosave.ts.
+// the autosave, which consumes it once the game has spawned; no consumes it.
+// Rules: autosave.ts.
 let offerFrames = 0;
 
 export function hostMaybeOfferContinue() {
@@ -130,8 +131,10 @@ export function hostMaybeOfferContinue() {
   const client = gameClientState.client;
   if (client === null) return true;
   client.modalMessage("Continue your last game?\n", function (yes) {
-    autosave.autosaveConsume();
-    if (yes !== true) return;
+    if (yes !== true) {
+      autosave.autosaveConsume();
+      return;
+    }
 
     keyState.keyDest = key_game;
     scrBeginLoadingPlaque();

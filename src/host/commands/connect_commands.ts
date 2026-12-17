@@ -90,6 +90,13 @@ export function hostConnectF() {
     return;
   }
 
+  // web-only: a local game that a Worker is still loading would pull the
+  // player back from here
+  const link = localServerLink();
+  if (name !== "local" && link !== null && link.spawning === true) {
+    link.shutdown(false);
+  }
+
   // clEstablishConnection is async (the transport's handshake), so the loading
   // plaque of C's Host_Reconnect_f goes up when it settles, and only if it
   // connected: in C a failed connect is a Host_Error, which never returns here.

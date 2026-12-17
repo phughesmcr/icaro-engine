@@ -32,7 +32,7 @@ import { pakHold } from "../../../src/platform/pak_prefetch.ts";
 import { comInitArgv, comSetContent } from "../../../src/console/args.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { sprintf } from "../../../src/console/sprintf.ts";
-import { cbufAddText } from "../../../src/console/cmd.ts";
+import { cbufAddText, cbufInit } from "../../../src/console/cmd.ts";
 import {
   cvarCreate,
   cvarFindVar,
@@ -556,6 +556,8 @@ function onControl(data: unknown): void {
         return;
       case "shutdown":
         requestId = message.id;
+        // its map or load is queued for the next frame
+        if (spawnPending !== null) cbufInit();
         spawnPending = null;
         hostShutdownServer(message.crash);
         sendStatus(true);

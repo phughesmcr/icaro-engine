@@ -395,6 +395,7 @@ function createServerWorker(worker: Worker): ServerWorker {
     shutdown(crash) {
       if (stopped === true) return;
       const id = ++requestId;
+      const pending = spawnDone;
       spawnDone = null;
       // at once: the client reads this before the Worker answers
       workerServer.active = false;
@@ -402,6 +403,7 @@ function createServerWorker(worker: Worker): ServerWorker {
       workerServer.activeClients = 0;
       post({ t: "shutdown", id, crash });
       roomEnded();
+      if (pending !== null) pending.done(false);
     },
     autosave(done) {
       if (stopped === true) {

@@ -122,7 +122,7 @@ export interface LocalServerLink {
   ): void;
   /** Whether a spawn's done hasn't been called yet: a local game is starting. */
   readonly spawning: boolean;
-  /** hostShutdownServer there. */
+  /** hostShutdownServer there; a game still spawning doesn't start. */
   shutdown(crash: boolean): void;
   /**
    * hostAutoSave's server half there. done(map) with the map whose game the

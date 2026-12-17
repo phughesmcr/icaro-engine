@@ -425,9 +425,8 @@ export function clDisconnect(retry = false): void {
 export function clDisconnectF(): void {
   clDisconnect();
   clrCancel(); // web-only: also covers a retry waiting after a lost connection
-  if (localServer().active) {
-    clientHostCalls.hostShutdownServer(false);
-  }
+  // without C's sv.active check, which it makes itself: one may be spawning
+  clientHostCalls.hostShutdownServer(false);
 
   sysLeaveGameURL();
 }
