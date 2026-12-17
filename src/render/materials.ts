@@ -601,7 +601,7 @@ interface WorldArrayMaterialOptions {
    * no texture of the batch's array is animated.
    */
   layerMap: UniformArrayNode<"float"> | null;
-  /** lightmap blocks as layers; a vertex names its block's layer (lmPage) */
+  /** lightmap blocks as layers; a vertex names its block's layer (layerPage) */
   lightmapArray?: LightmapTextures | null;
   underwater?: boolean;
   alphaTest?: number;
@@ -609,11 +609,10 @@ interface WorldArrayMaterialOptions {
 
 /**
  * glCreateWorldMaterial for a batch drawing surfaces of many textures (a
- * texture array) and many lightmap blocks (a lightmap array). Each vertex
- * carries texLayer (the diffuse layer, or -1 - slot for a texture animation:
- * layerMap[slot], see world_arrays.ts) and lmPage (the lightmap block's
- * layer of lightmapArray). Both
- * are resolved in the vertex stage and reach the fragment shader as flat
+ * texture array) and many lightmap blocks (a lightmap array). Each vertex's
+ * layerPage holds texLayer (the diffuse layer, or -1 - slot for a texture
+ * animation: layerMap[slot], see world_arrays.ts) and the lightmap block's
+ * layer of lightmapArray. Both are resolved in the vertex stage and reach the fragment shader as flat
  * integer varyings, so the fragment shader does no uniform array lookup. The
  * blend is glCreateWorldMaterial's lit branch (an unlit batch has no
  * lightmapArray and takes its diffuse texel as is).
@@ -631,7 +630,9 @@ export function glCreateWorldArrayMaterial(
   // see glCreateWorldMaterial: no built-in lighting
   material.lights = false;
 
-  const texLayer = attribute("texLayer", "float");
+  // snorm16 (rWorldSurfaceGeometry): back to the integers
+  const layerPage = attribute("layerPage", "vec2").mul(32767);
+  const texLayer = layerPage.x;
   const staticLayer = int(texLayer.add(0.5));
   let layerNode: Node<"int"> = staticLayer;
   if (options.layerMap !== null) {
@@ -650,7 +651,7 @@ export function glCreateWorldArrayMaterial(
   const diffuseAlpha = diffuseTexNode.a;
 
   if (lightmapArray !== null) {
-    const page = varying(int(attribute("lmPage", "float").add(0.5)));
+    const page = varying(int(layerPage.y.add(0.5)));
     const quakeLight = _quakeLightNode(lightmapArray, page).light;
     let texel = diffuseRgb;
     let fbEncoded: Vec3Node = vec3(0.0);
