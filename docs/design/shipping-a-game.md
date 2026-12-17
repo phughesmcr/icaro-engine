@@ -151,7 +151,8 @@ on phones before the proof game depends on them:
 
 - **Monsters in view of a guest.** An update to a guest holds 1,400 bytes, and a monster
   takes up to 52, so in the worst case about 26 fit; the rest wait for a later update
-  [code]. Swarm was run with 4.
+  [code]. That is every field of every monster changing at once: with 64 monsters in view
+  of 8 players, an update averaged 501 bytes, on one Mac with no deaths or debris [run].
 - **The host's phone.** A phone that hosts stops the game for everyone when its screen
   locks, as the menu says.
 
@@ -343,14 +344,20 @@ Each is useful to forks and to Icaro's own site, even if the package is never pu
 2. **`icaro.json`, the engine's half**: name, first map, players, the room menu and the
    lobby.
 3. **Saves kept by game**, before 1.0 promises that saves last.
-4. **A lobby a maker can deploy** without this repository, with its relay.
+4. **A lobby a maker can deploy** without this repository, with its relay, and with a
+   limit the maker can raise on how many join from one address.
 5. **Touch buttons from settings.** Taps for client QuakeC are a design of their own.
 6. **The `icaro` command**, with a version number, as a release file. The proof game
    moves to it here.
+7. **A queue for joining from one address**, before 1.0. The lobby lets two people from one
+   address join a room at the same moment and turns the rest away
+   (`maxJoinersPerIpPerRoom` [code]), so friends on one Wi-Fi who scan a code together meet
+   it. They should wait and be let in.
 
 After the proof game ships: the template, the npm and JSR packages, and the guide.
 
-The proof game can start before any of these, with "Icaro" still showing in places.
+The proof game, a multiplayer horde party game, has started in its own repository, which
+holds its design. "Icaro" still shows in places until the first two are done.
 
 ## What this changes in the wiki
 

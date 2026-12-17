@@ -119,8 +119,10 @@ data folder. It reads the whole disk (`--allow-read`), since the data folder can
 be anywhere, and is never skipped as cached.
 
 A plain `deno task client-build` empties `dist/` first, so nothing of a game
-stays in it. It then runs its cached step, `client-build-cached`: when no input
-changed, Deno puts the last build's files back instead of building. Don't run
+stays in it. It then runs its cached step, `client-build-cached`: when no input has
+changed and there is no new commit, Deno puts the last build's files back instead
+of building. (The build takes only files git tracks and names the commit in
+`static/licences.txt`, so the first build after a commit runs in full.) Don't run
 that step by itself: Deno removes nothing when it puts files back.
 
 `apps/web/src/main.ts` and `src/` aren't copied. The build bundles them (see "The bundle"
