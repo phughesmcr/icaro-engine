@@ -5,7 +5,8 @@
 // "Live" is the server's word: a snapshot entity carries a box (PS_BOX) only
 // while it is SOLID_BBOX or SOLID_SLIDEBOX, so corpses, downed zombies and
 // pickups never show up here, and a player has PF_DEAD. A dying monster stays
-// solid for its first death frames, which the frame's name catches.
+// solid for its first death frames: id1's frame names catch those, but not
+// LibreQuake's, which are numbered.
 
 import type { TargetRules } from "../../game-api/game_module.ts";
 import {

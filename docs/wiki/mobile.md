@@ -77,7 +77,9 @@ a mouse, a menu, the console, a demo, the results screen and death stop it.
   rocket launcher, never the lightning gun in water, the axe only within reach.
 - Monsters are id1's, by model name. Chthon and Shub-Niggurath are left out. With a mod or
   mission pack mounted, and over Icaro's base, it never fires.
-- A dead monster is no longer solid, which is how it is told from a live one.
+- A dead monster is no longer solid, which is how it is told from a live one. A dying one
+  stays solid for its first death frames. id1's frame names give those away, LibreQuake's
+  (`frame1`, `frame2`) don't, so there a shot or so can follow a kill.
 - In deathmatch a player with your pants colour counts as a teammate, because the client
   isn't told `teamplay`: two players who never chose a colour don't auto-fire at each
   other. In coop it never fires at players, nor at one the ring has made invisible.

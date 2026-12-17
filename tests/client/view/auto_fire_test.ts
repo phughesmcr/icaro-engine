@@ -327,6 +327,9 @@ Deno.test("auto-fire lingers briefly, and lets go on everything else", () =>
       ["pad or mouse", () => touchArea.active = false, () => {
         touchArea.active = true;
       }],
+      ["layout editor", () => touchArea.editingLayout = true, () => {
+        touchArea.editingLayout = false;
+      }],
       ["dead", () => cl.stats[STAT_HEALTH] = 0, () => {
         cl.stats[STAT_HEALTH] = 100;
       }],

@@ -63,7 +63,8 @@ export function autoFireFrame(
 ): boolean {
   if (touch_autofire.value === 0) return release();
   if (
-    !inGame || !touchArea.active || client === null ||
+    !inGame || !touchArea.active || touchArea.editingLayout ||
+    client === null ||
     cls.state !== ca_connected || cls.signon !== SIGNONS || cls.demoplayback ||
     cl.intermission !== 0 || cl.paused !== 0 || cl.stats[STAT_HEALTH] <= 0 ||
     // a camera (svc_setview) is not the player's view
