@@ -1102,6 +1102,42 @@ Deno.test("Tab lists matches in Ironwail's columns, limited by con_maxcols", () 
   );
 });
 
+Deno.test("a long chat line draws its end and the cursor on the screen", () => {
+  const glyphs = [];
+  con.conSetExternals({
+    drawCharacter: (x, y, c) => glyphs.push({ x, y, c }),
+    drawSetAlpha: () => {},
+    getRealtime: () => 0,
+  });
+  const oldDest = keyState.keyDest;
+  const oldChat = keyState.chatBuffer;
+  try {
+    con.conClearNotify();
+    keyState.keyDest = keyCodes.key_message;
+    keyState.chatBuffer = "x".repeat(255);
+    con.conDrawNotify();
+    const screenCols = conState.conLineWidth + 2;
+    assertEqual(
+      glyphs.length,
+      screenCols - 5,
+      "the end of the line and a cursor",
+    );
+    assertEqual(
+      Math.max(...glyphs.map((g) => g.x >> 3)),
+      screenCols - 1,
+      "none past the last column",
+    );
+  } finally {
+    keyState.keyDest = oldDest;
+    keyState.chatBuffer = oldChat;
+    con.conSetExternals({
+      drawCharacter: () => {},
+      drawSetAlpha: () => {},
+      getRealtime: () => 0,
+    });
+  }
+});
+
 Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
   const glyphs = [];
   const alphas = [];
@@ -1187,7 +1223,7 @@ Deno.test("KeySystem: history wraparound and chat prompt (K_BACKSPACE=127)", () 
     "oldest surviving command matches 31-entry ring capacity",
   );
 
-  // Chat message prompt: printable ASCII, K_BACKSPACE (127), 31-char cap, Enter & Escape
+  // Chat message prompt: printable ASCII, K_BACKSPACE (127), 255-char cap, Enter & Escape
   cbuf.length = 0;
   sys.state.keyDest = keyCodes.key_message;
   sys.state.teamMessage = true;
@@ -1209,11 +1245,11 @@ Deno.test("KeySystem: history wraparound and chat prompt (K_BACKSPACE=127)", () 
 
   sys.state.keyDest = keyCodes.key_message;
   sys.state.teamMessage = false;
-  typeText("a".repeat(40));
+  typeText("a".repeat(300));
   assertEqual(
     sys.state.chatBuffer.length,
-    31,
-    "chat_buffer capped at 31 chars",
+    255,
+    "chat_buffer capped at 255 chars",
   );
   pressKey(keyCodes.K_ESCAPE);
   assertEqual(sys.state.keyDest, keyCodes.key_game, "Escape exits chat mode");

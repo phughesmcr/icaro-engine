@@ -62,7 +62,7 @@ const ADV_TOP = 48;
 const ADV_VIEWSIZE = 17; // rows 48 to 183; the "more" row below is at 184
 const ADV_LABEL_RIGHT = 136; // labels are right-aligned to here
 const ADV_CURSOR_X = 144;
-const ADV_VALUE_X = 156; // up to 6 characters, clear of the slider at 212
+const ADV_VALUE_X = 156; // up to 6 characters, 8 on a choice row; the slider is at 220
 const ADV_RESET_LABEL = "Reset defaults";
 
 // The pages that apply now (mCvarWhenApplies), as indexes into

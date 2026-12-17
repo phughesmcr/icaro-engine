@@ -35,8 +35,12 @@ import { CMDLINES, keyLineString, MAXCMDLINE } from "./tables.ts";
 /** Storage key used when persisting console command history in browser storage. */
 export const HISTORY_STORAGE_KEY = "quake_history";
 
-/** Maximum character length of the in-game chat prompt (`WinQuake/keys.c` `Key_Message`). */
-const CHAT_BUFFER_MAX = 31;
+/**
+ * Maximum character length of the in-game chat prompt. Deviation:
+ * `WinQuake/keys.c` `Key_Message` stops at 31; this is `MAXCMDLINE - 1`, the
+ * length the server's say keeps of a line, name included.
+ */
+const CHAT_BUFFER_MAX = 255;
 
 /** Prompt character (`']'`) placed in column 0 of every console edit line. */
 const CONSOLE_PROMPT_CHAR = 93;
@@ -664,7 +668,7 @@ export class KeyEditor {
     this.handleMessageChar(key);
   }
 
-  /** Appends a single printable ASCII character to `chatBuffer` up to 31 chars. */
+  /** Appends a single printable ASCII character to `chatBuffer` up to `CHAT_BUFFER_MAX` chars. */
   handleMessageChar(key: number): void {
     if (key < 32 || key > 126) {
       return;

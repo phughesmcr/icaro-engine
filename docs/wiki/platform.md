@@ -62,7 +62,7 @@ of its loose files that Icaro's servers and `deno task client-build` write.
 | `vid_vsync` | QS, IW | done | |
 | Raw mouse input (`in_rawmouse`) | Icaro | done | where the browser allows it |
 | A Mouse Look menu entry | IW | missing | `freelook` is a cvar only |
-| Gamepad sticks, deadzones and response curve | QS, IW | done | `joy_sensitivity_yaw` and `_pitch` set the turning speed, `joy_invert` and `joy_swapmovelook` the sticks |
+| Gamepad sticks, deadzones and response curve | QS, IW | done | defaults are Ironwail's; `joy_sensitivity_yaw` and `_pitch` set the turning speed, `joy_invert` and `joy_swapmovelook` the sticks |
 | Pad buttons bound in the Keys menu | QS, IW | done | |
 | Rumble (`joy_rumble`) | IW | done | |
 | `joy_flick*`, `joy_device`, aiming by a gamepad's gyro | IW | missing | touch has its own gyro aiming |
@@ -85,8 +85,8 @@ of its loose files that Icaro's servers and `deno task client-build` write.
   and sticks turn it in a paused game. QuakeSpasm stops all of these; Ironwail lets
   only the mouse turn it when paused.
 - The left stick moves at `cl_forwardspeed` and `cl_sidespeed`, which differ, and
-  ignores `+speed` and `cl_alwaysrun`. QuakeSpasm and Ironwail use one speed both
-  ways.
+  ignores `+speed` and `cl_alwaysrun`, so with the default `cl_forwardspeed` of 200 it
+  tops out at walking pace. QuakeSpasm and Ironwail use one speed both ways.
 - `force_centerview` does nothing; id's levels the view. Neither reference has it.
 
 ## Decisions

@@ -342,6 +342,8 @@ function drawSbar(game, clState) {
   // an opaque bar: the translucent default draws through the overlay canvas
   const oldAlpha = sbar_common.scr_sbaralpha.value;
   sbar_common.scr_sbaralpha.value = 1;
+  const oldStyle = sbar_common.scr_hudstyle.value;
+  sbar_common.scr_hudstyle.value = 0; // these draw the classic bar
   const restoreCl = TC_Set(client_cl, cl);
   const restoreArgs = TC_Set(quakeArgsState, {
     hipnotic: game === "hipnotic",
@@ -372,6 +374,7 @@ function drawSbar(game, clState) {
   } finally {
     if (!hadWindow) delete globalThis.window;
     sbar_common.scr_sbaralpha.value = oldAlpha;
+    sbar_common.scr_hudstyle.value = oldStyle;
     restoreArgs();
     restoreCl();
     TC_BindClient();
