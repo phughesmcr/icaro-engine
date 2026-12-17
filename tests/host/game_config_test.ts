@@ -279,6 +279,27 @@ Deno.test("a mission pack's binds don't reach id1", () => {
     quake_config: id1,
     quake_config_hipnotic: 'bind "w" "impulse 2"\n',
   }, () => assertJson(bind("w"), "impulse 2", "its own over id1's"));
+
+  // over another base: its id1's, never id's data's
+  try {
+    saveSetContent("static/librequake");
+    const stored = {
+      quake_config: id1,
+      quake_config_hipnotic: 'bind "w" "impulse 2"\n',
+    };
+    startup(stored, () => {
+      assertJson(
+        storagePort.configKey(),
+        "quake_config_librequake/hipnotic",
+        "key over librequake",
+      );
+      assertJson(bind("w"), "+forward", "no other base's");
+    });
+    stored.quake_config_librequake = 'bind "w" "impulse 5"\n';
+    startup(stored, () => assertJson(bind("w"), "impulse 5", "its base's id1"));
+  } finally {
+    saveSetContent("static");
+  }
 });
 
 Deno.test("exec runs the game directory's writeconfig file, else id1's", () => {
