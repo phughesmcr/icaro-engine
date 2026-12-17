@@ -1,0 +1,284 @@
+// Origin: Icaro
+// Which live enemy is under or near the crosshair, from what the client knows.
+// It decides nothing about what to do with one (auto_fire.ts).
+//
+// "Live" is the server's word: a snapshot entity carries a box (PS_BOX) only
+// while it is SOLID_BBOX or SOLID_SLIDEBOX, so corpses, downed zombies and
+// pickups never show up here, and a player has PF_DEAD. A dying monster stays
+// solid for its first death frames: id1's frame names catch those, but not
+// LibreQuake's, which are numbered.
+
+import type { TargetRules } from "../../game-api/game_module.ts";
+import {
+  GAME_DEATHMATCH,
+  PF_DEAD,
+  PF_GIB,
+  PS_BOX,
+  PS_BSP,
+} from "../../net/protocol/protocol_defs.ts";
+import {
+  angleVectors,
+  M_PI,
+  type Vec3Read,
+  vectorCopy,
+} from "../../sim/mathlib.ts";
+import { type AliasHdr, mod_alias, type Model } from "../../sim/model/types.ts";
+import {
+  playerMaxs,
+  playerMins,
+  pmRecursiveHullCheck,
+  PmTrace,
+} from "../../sim/pmove/pmove.ts";
+import {
+  clGetEntityFrame,
+  clGetPredictedPlayer,
+  clGetServerSequence,
+  clGetValidSequence,
+} from "../predict/prediction.ts";
+import { cl, clEntities } from "../session.ts";
+
+export interface CrosshairTarget {
+  /** clEntities index of the live enemy, 0 for none */
+  entity: number;
+  /** The ray along the view goes through its box */
+  under: boolean;
+  /** From the eye: to the box along the view, else to its centre */
+  distance: number;
+  /** 0 when under, else degrees from the view to the box's centre */
+  degreesOff: number;
+  /** A teammate is on the ray, nearer than any enemy under it */
+  friendly: boolean;
+}
+
+/** A target with none found, to pass to clCrosshairTarget */
+export function crosshairTargetNone(): CrosshairTarget {
+  return {
+    entity: 0,
+    under: false,
+    distance: 0,
+    degreesOff: 180,
+    friendly: false,
+  };
+}
+
+const _forward = new Float32Array(3);
+const _right = new Float32Array(3);
+const _up = new Float32Array(3);
+const _centre = new Float32Array(3);
+const _point = new Float32Array(3);
+const _from = new Float32Array(3);
+const _to = new Float32Array(3);
+const _trace = new PmTrace();
+
+// The nearest enemy under the ray, the nearest thing in its way, and the
+// enemy nearest to it in angle, during one clCrosshairTarget
+let _eye: Vec3Read = _from;
+let _underEnt = 0;
+let _underDist = 0;
+let _blockDist = 0;
+let _blockFriend = false;
+let _nearEnt = 0;
+let _nearDist = 0;
+let _nearDegrees = 0;
+
+/** Distance along the unit ray to the box, 0 from inside it, -1 for a miss */
+function rayBox(
+  eye: Vec3Read,
+  dir: Vec3Read,
+  origin: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+): number {
+  let near = 0;
+  let far = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const lo = origin[i] + mins[i] - eye[i];
+    const hi = origin[i] + maxs[i] - eye[i];
+    if (dir[i] === 0) {
+      if (lo > 0 || hi < 0) return -1;
+      continue;
+    }
+    const a = lo / dir[i];
+    const b = hi / dir[i];
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+  }
+  return near <= far ? near : -1;
+}
+
+/** Whether walls, or a door or other brush entity, leave a line to `to` */
+function clearLine(eye: Vec3Read, to: Float32Array): boolean {
+  const world = cl.worldmodel;
+  if (world === null || world.hulls === null) return false;
+  if (!hullClear(world, eye, to)) return false;
+
+  const pak = clGetEntityFrame(clGetValidSequence()).packetEntities;
+  for (let i = 0; i < pak.numEntities; i++) {
+    const state = pak.entities[i];
+    // a negative skin is a water or ladder volume, which shots pass through
+    if ((state.solid & PS_BSP) === 0 || state.skin < 0) continue;
+    const model = cl.modelPrecache[state.modelindex];
+    if (model === null || model === undefined || model.hulls === null) continue;
+    const origin = clEntities[state.number].origin;
+    for (let j = 0; j < 3; j++) {
+      _from[j] = eye[j] - origin[j];
+      _point[j] = to[j] - origin[j];
+    }
+    if (!hullClear(model, _from, _point)) return false;
+  }
+  return true;
+}
+
+function hullClear(model: Model, start: Vec3Read, end: Vec3Read): boolean {
+  const hull = model.hulls[0];
+  _trace.allsolid = false;
+  _trace.startsolid = false;
+  _trace.fraction = 1;
+  vectorCopy(end, _trace.endpos);
+  pmRecursiveHullCheck(hull, hull.firstclipnode, 0, 1, start, end, _trace);
+  return _trace.fraction === 1 && !_trace.startsolid;
+}
+
+function isDying(model: Model, frame: number): boolean {
+  if (model.type !== mod_alias) return false;
+  const hdr = model.cache.data as AliasHdr | null;
+  const desc = hdr?.frames[frame];
+  return desc !== undefined && desc.name.includes("death");
+}
+
+/** A live enemy's box, against the ray and in angle from it */
+function consider(
+  entity: number,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  onRay: number,
+): void {
+  const origin = clEntities[entity].origin;
+
+  if (onRay >= 0 && (_underEnt === 0 || onRay < _underDist)) {
+    for (let i = 0; i < 3; i++) _point[i] = _eye[i] + _forward[i] * onRay;
+    vectorCopy(_point, _to);
+    if (clearLine(_eye, _to)) {
+      _underEnt = entity;
+      _underDist = onRay;
+    }
+  }
+
+  let dot = 0;
+  let length = 0;
+  for (let i = 0; i < 3; i++) {
+    _centre[i] = origin[i] + (mins[i] + maxs[i]) / 2;
+    const d = _centre[i] - _eye[i];
+    dot += d * _forward[i];
+    length += d * d;
+  }
+  length = Math.sqrt(length);
+  if (dot <= 0) return;
+  const degrees = Math.acos(Math.min(1, dot / length)) * 180 / M_PI;
+  if (degrees >= _nearDegrees || !clearLine(_eye, _centre)) return;
+  _nearEnt = entity;
+  _nearDist = length;
+  _nearDegrees = degrees;
+}
+
+function block(distance: number, friend: boolean): void {
+  if (distance < 0 || distance >= _blockDist) return;
+  _blockDist = distance;
+  _blockFriend = friend;
+}
+
+/** The monsters, and anything else solid that stands in the way */
+function scanEntities(rules: TargetRules): void {
+  const pak = clGetEntityFrame(clGetValidSequence()).packetEntities;
+  for (let i = 0; i < pak.numEntities; i++) {
+    const state = pak.entities[i];
+    if ((state.solid & PS_BOX) === 0) continue;
+    const model = cl.modelPrecache[state.modelindex];
+    if (model === null || model === undefined) continue;
+    const onRay = rayBox(
+      _eye,
+      _forward,
+      clEntities[state.number].origin,
+      state.mins,
+      state.maxs,
+    );
+    if (
+      rules.monsterModels.has(model.name) && !isDying(model, state.frame)
+    ) {
+      consider(state.number, state.mins, state.maxs, onRay);
+    } else {
+      block(onRay, false);
+    }
+  }
+}
+
+/**
+ * The other players. In deathmatch one of another pants colour is an enemy;
+ * the client isn't told teamplay, so the same colour counts as a teammate.
+ * An enemy drawn as something else (the ring's eyes) is left out altogether.
+ */
+function scanPlayers(rules: TargetRules): void {
+  const local = cl.playerentity - 1;
+  const team = (cl.scores[local]?.colors ?? 0) & 15;
+  for (let j = 0; j < cl.maxclients; j++) {
+    if (j === local) continue;
+    const player = clGetPredictedPlayer(j);
+    if (
+      player === null || player.serverSequence !== clGetServerSequence() ||
+      player.modelindex <= 0 || (player.flags & (PF_DEAD | PF_GIB)) !== 0
+    ) {
+      continue;
+    }
+    const onRay = rayBox(
+      _eye,
+      _forward,
+      clEntities[j + 1].origin,
+      playerMins,
+      playerMaxs,
+    );
+    const enemy = cl.gametype === GAME_DEATHMATCH &&
+      ((cl.scores[j]?.colors ?? 0) & 15) !== team;
+    if (!enemy) {
+      block(onRay, true);
+    } else if (
+      cl.modelPrecache[player.modelindex]?.name === rules.playerModel
+    ) {
+      consider(j + 1, playerMins, playerMaxs, onRay);
+    }
+  }
+}
+
+/**
+ * Fills `out` with the live enemy under the view's ray from `eye`, the nearest
+ * if more than one, else the one with a clear line nearest to it in angle.
+ * `rules` is the game's word on what an enemy is. Allocates nothing.
+ */
+export function clCrosshairTarget(
+  eye: Vec3Read,
+  angles: Float32Array,
+  rules: TargetRules,
+  out: CrosshairTarget,
+): void {
+  _eye = eye;
+  _underEnt = 0;
+  _underDist = 0;
+  _blockDist = Infinity;
+  _blockFriend = false;
+  _nearEnt = 0;
+  _nearDist = 0;
+  _nearDegrees = 180;
+
+  const seq = clGetValidSequence();
+  if (seq !== 0 && !clGetEntityFrame(seq).invalid) {
+    angleVectors(angles, _forward, _right, _up);
+    scanEntities(rules);
+    scanPlayers(rules);
+  }
+
+  const under = _underEnt !== 0 && _underDist < _blockDist;
+  out.under = under;
+  out.entity = under ? _underEnt : _nearEnt;
+  out.distance = under ? _underDist : _nearDist;
+  out.degreesOff = under ? 0 : _nearDegrees;
+  out.friendly = _blockFriend && (_underEnt === 0 || _blockDist < _underDist);
+}

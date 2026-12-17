@@ -36,6 +36,8 @@ interface ClState {
    * predicted onground, -1 in the air, >= 0 on the ground
    */
   clSimonground: number;
+  /** Not in C: touch_autofire is holding attack for this move (auto_fire.ts) */
+  clAutoFire: boolean;
   /** Not in C: true once CL_PredictMove has produced valid output */
   clPredictionActive: boolean;
   /**
@@ -174,6 +176,7 @@ export const clState: ClState = {
   clNumvisedicts: 0,
   clPlayerindex: -1,
   clSimonground: -1,
+  clAutoFire: false,
   clPredictionActive: false,
   clRenderer: null,
   clParticleSink: null,

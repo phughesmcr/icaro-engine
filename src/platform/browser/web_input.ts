@@ -98,7 +98,7 @@ import {
   touchShowMenu,
   touchShowSysBar,
 } from "./touch/touch.ts";
-import { teInit } from "./touch/touch_editor.ts";
+import { teInit, teIsOpen } from "./touch/touch_editor.ts";
 import {
   isXRActive,
   xrInput,
@@ -2527,6 +2527,7 @@ export function inUpdateTouch(): void {
   if (cls === null || cls.state !== ca_connected) gamepadHidTouch = false;
   touchArea.active = !gamepadHidTouch;
   touchArea.leftHanded = touch_lefthanded.value !== 0;
+  touchArea.editingLayout = teIsOpen();
 
   if (_keyDest() === key_menu || keyModalActive()) {
     // In menu, or a yes/no prompt over the game (sv_autoload 1), which is
