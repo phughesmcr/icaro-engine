@@ -21,6 +21,17 @@ import {
   clShutdownCSProgs,
 } from "../../../src/client/csqc/program.ts";
 import { clSendMove } from "../../../src/client/input.ts";
+import { cmdExecuteString } from "../../../src/console/cmd.ts";
+import { gameClientState } from "../../../src/host/game_client.ts";
+import { quakeWeaponImpulseUsable } from "../../../src/games/quake/weapon_impulse.ts";
+import {
+  IT_NAILGUN,
+  IT_ROCKET_LAUNCHER,
+  IT_SHOTGUN,
+  STAT_NAILS,
+  STAT_ROCKETS,
+  STAT_SHELLS,
+} from "../../../src/games/quake/constants.ts";
 import {
   clGetEntityFrame,
   clGetFrame,
@@ -524,3 +535,56 @@ Deno.test("runstandardplayerphysics moves against the program's own solids and s
     for (let i = 0; i < 20; i++) run();
     assert(ed.v.origin[0] - x > stop + 1, "the wall stopped it");
   }));
+
+Deno.test("impulse with several numbers sends the first listed weapon that is owned and has ammo", () => {
+  const client = gameClientState.client;
+  const items = cl.items;
+  const stats = Array.from(cl.stats);
+  const sent = (line) => {
+    let impulse = -1;
+    withSendMove(() => {
+      cmdExecuteString(line);
+      const seq = clGetOutgoingSequence();
+      clSendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      impulse = clGetFrame(seq).impulse;
+    });
+    return impulse;
+  };
+  try {
+    gameClientState.client = {
+      ...client,
+      weaponImpulseUsable: quakeWeaponImpulseUsable,
+    };
+    // a shotgun with shells, a nailgun with no nails, a rocket launcher with rockets
+    cl.items = IT_SHOTGUN | IT_NAILGUN | IT_ROCKET_LAUNCHER;
+    cl.stats[STAT_SHELLS] = 10;
+    cl.stats[STAT_NAILS] = 0;
+    cl.stats[STAT_ROCKETS] = 5;
+    assertEqual(
+      sent("impulse 8 7 5"),
+      7,
+      "no cells, no super nailgun: rockets",
+    );
+    assertEqual(sent("impulse 4 7 2"), 7, "the nailgun has no nails");
+    assertEqual(sent("impulse 2 7"), 2, "the first listed wins");
+    assertEqual(sent("impulse 7 2"), 7, "in the order given");
+    assertEqual(sent("impulse 3 5 8"), 3, "none fits: the first number");
+    assertEqual(
+      sent("impulse 9 3"),
+      9,
+      "none fits: the first number, as typed",
+    );
+    assertEqual(sent("impulse 4"), 4, "one number is sent as it is");
+    assertEqual(sent("impulse 7"), 7, "one number is sent as it is");
+    cl.stats[STAT_NAILS] = 3;
+    assertEqual(
+      sent("impulse 5 4"),
+      4,
+      "the super nailgun needs two nails and is not owned",
+    );
+  } finally {
+    gameClientState.client = client;
+    cl.items = items;
+    for (let i = 0; i < stats.length; i++) cl.stats[i] = stats[i];
+  }
+});

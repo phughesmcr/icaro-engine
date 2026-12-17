@@ -1039,8 +1039,13 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
   withFakeDom(() => {
     setup();
     tl.tlSetStore(tl.tlParse(null));
+    if (cvar.cvarFindVar("hudstyle") === null) {
+      cvar.cvarRegisterVariable(sbar_common.scr_hudstyle);
+    }
     const oldLines = sbarState.sbLines;
+    const oldStyle = sbar_common.scr_hudstyle.string;
     try {
+      cvar.cvarSet("hudstyle", "0"); // the classic bar's 48 lines are measured
       touch.touchEnable();
       // The fake screen is 640x480 at ratio 1: UI scale 2, so the bar fills
       // the bottom edge, 96 px tall
@@ -1097,6 +1102,7 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
       );
     } finally {
       editor.teClose();
+      cvar.cvarSet("hudstyle", oldStyle);
       sbarState.sbLines = oldLines;
       tl.tlSetStore(tl.tlParse(null));
       touch.touchFrame();

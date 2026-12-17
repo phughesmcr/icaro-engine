@@ -32,7 +32,9 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
 
   const saved = hud_cvars.scr_sbarscale.value;
   const savedAlpha = sbar_common.scr_sbaralpha.value;
+  const savedStyle = sbar_common.scr_hudstyle.value;
   try {
+    sbar_common.scr_hudstyle.value = 0; // the classic bar's 48 lines
     sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
     // viewsize 100: a 48-line status bar, in 2x UI units
     for (
@@ -63,6 +65,7 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
   } finally {
     hud_cvars.scr_sbarscale.value = saved;
     sbar_common.scr_sbaralpha.value = savedAlpha;
+    sbar_common.scr_hudstyle.value = savedStyle;
     restoreRefdef();
     restoreCl();
   }

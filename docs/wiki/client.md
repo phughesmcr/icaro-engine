@@ -41,7 +41,7 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | --- | --- | --- | --- |
 | Prediction of your own movement | QW | done | see Decisions and [netplay](netplay.md) |
 | Drawing every frame on fast displays (`host_maxfps`) | QS, IW | done | 250, as in Ironwail; QuakeSpasm has 72, where id stops |
-| Modern HUD (`hudstyle` 1 and 2) | IW | done | console only: no menu has a row for it; 3, the QuakeWorld layout, draws id's bar |
+| Modern HUD (`hudstyle` 1 and 2) | IW | done | 2 is the default, as in Ironwail; Options > Advanced > Display & HUD has a row; 3, the QuakeWorld layout, draws id's bar |
 | Zoom (`+zoom`, on `z`) and `freelook` | IW | done | |
 | Chase camera that stops at walls, and `tracepos` | QS, IW | done | |
 | Gun offsets (`cl_gun_x`, `_y`, `_z`) | IW | done | |
@@ -57,10 +57,10 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | Speed meter (`scr_showspeed`) | IW | missing | |
 | Choosing a skill with a map | IW | missing | a map starts at the current skill |
 | Left stick and held buttons in menus | QS, IW | missing | the stick works only in VR, and a held button doesn't repeat |
-| Chat lines over 31 characters | QS, IW | missing | id's limit; theirs is 255 |
-| More rows in the key bindings menu: quick save and load, scores, chat, screenshot, and the load, save, maps and options menus | IW | missing | Ironwail also has a page for gamepad buttons, a search, and three keys for an action where Icaro has two |
-| A mod's own rows in that menu (`bindlist.lst`) | IW, QSS | missing | |
-| `impulse` with a list, which takes the best weapon you have ammo for (`impulse 8 7 5`) | QSS | missing | only the first number is used |
+| Chat lines up to 255 characters | QS, IW | done | id's limit is 31; the server keeps 254 characters of the line with the name in front, so a long line loses its end |
+| More rows in the key bindings menu: quick save and load, scores, chat, screenshot, and the load, save, maps and options menus | IW | done | rows whose command the game lacks are left out (no maps menu in the base). Ironwail also has a page for gamepad buttons, a search, and three keys for an action where Icaro has two |
+| A mod's own rows in that menu (`bindlist.lst`) | IW, QSS | done | read when the menu opens; a list missing a required row (Ironwail's, `+voip` too) is ignored with a warning. Icaro adds limits for an untrusted list (64 KiB, 128 rows, no quote or control character in a command), and the rows are bound directly, not through `bind`. Rows are checked for existing commands only for the mod's and the menu's own |
+| `impulse` with a list, which takes the best weapon you have ammo for (`impulse 8 7 5`) | QSS | done | the weapon table is the game's (`GameClient.weaponImpulseUsable`); the base has none, so there the first number is sent |
 | `bf` with a colour | QSS | missing | always id's gold flash |
 | Codes at the start of a centre print (`/P`, `/W`, `/F`, `/I`) | QSS, FTE | missing | they show as text |
 | Entities attached to another by the server (`setattachment`) | QSS, FTE | missing | done for client QuakeC's own entities |
@@ -98,18 +98,17 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 
 Different from QuakeSpasm or Ironwail, to keep id's behaviour:
 
-- Looking up and down stops at 70 and 80 degrees (`cl_minpitch`,
-  `cl_maxpitch`); both references allow 90.
-- `r_viewmodel_quake` is 1 (both have 0) and `v_gunkick` 1 (Ironwail has 2), so
-  the gun looks as it did.
-- `cl_alwaysrun` is 0, as in QuakeSpasm; Ironwail has 1. In a browser a new player
-  runs anyway, because `cl_forwardspeed` and `cl_backspeed` start at 400, as id's
-  Always Run sets them. That is over the server's limit of 320, so Shift can't make
-  them walk, as it does with `cl_alwaysrun 1`.
+- `r_viewmodel_quake` is 1; both have 0. The gun looks as it did.
 - `con_logcenterprint` is 0, so messages in the middle of the screen aren't copied
   to the console; both have 1.
 - Other defaults are on [cvars](cvars.md), and the gamepad's on
   [platform](platform.md).
+
+The same as QuakeSpasm and Ironwail, and not as id: `cl_minpitch` and `cl_maxpitch`
+are -90 and 90 (id stops at -70 and 80), `cl_alwaysrun` is 1 (Ironwail's; QuakeSpasm has
+0) with `cl_forwardspeed` and `cl_backspeed` at id's 200, so forward and back run and
+Shift walks, `v_gunkick` is 2 (Ironwail's), and the gamepad has Ironwail's `joy_*`
+defaults ([platform](platform.md)).
 
 Different from id:
 
@@ -126,7 +125,7 @@ Different from id:
 - A new player in a browser gets a two-word name (`player_args.ts`
   `playerNameRandom`), saved with the config; the Setup menu changes it. Dedicated
   servers, headless runs and `?agent` pages keep `player`.
-- `cl_crossx` and `cl_crossy` exist and do nothing, as in GLQuake.
+- There is no `cl_crossx` or `cl_crossy`; GLQuake registers them and does nothing with them.
 
 Prediction:
 

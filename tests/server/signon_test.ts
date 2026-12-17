@@ -6,13 +6,15 @@ import { SizeBuf, szClear } from "../../src/net/sizebuf.ts";
 import { svc_stufftext } from "../../src/games/shared/protocol.ts";
 import { sv } from "../../src/server/state.ts";
 
-import { sv_maxvelocity } from "../../src/sim/phys_cvars.ts";
+import {
+  sv_gameplayfix_maxvelocitylength,
+  sv_maxvelocity,
+} from "../../src/sim/phys_cvars.ts";
 
 import { svCheckMovevars } from "../../src/server/signon.ts";
 import {
   sv_altnoclip,
   sv_edgefriction,
-  sv_gameplayfix_entityground,
   sv_waterfriction,
 } from "../../src/sim/server_cvars.ts";
 await import("../support/server_calls.ts");
@@ -38,29 +40,26 @@ const MOVEVARS_ARGS = [
 Deno.test("SV_CheckMovevars re-sends when a sv_gameplayfix_* movement option changes", () => {
   const msg = sv.reliableDatagram;
   const oldData = msg.data, oldMax = msg.maxsize;
-  const old = sv_gameplayfix_entityground.value;
+  const old = sv_gameplayfix_maxvelocitylength.value;
   try {
     msg.data = new Uint8Array(1024);
     msg.maxsize = 1024;
     svCheckMovevars();
     szClear(msg);
 
-    sv_gameplayfix_entityground.value = 1;
+    sv_gameplayfix_maxvelocitylength.value = 1;
     svCheckMovevars();
     const args = stufftextOf(msg).trim().split(" ");
     assertEqual(args.length, 16, "the mask and pm_bunnyspeedcap are 14 and 15");
-    assertEqual(args[14], "2", "NQFIX_ENTITY_GROUND");
+    assertEqual(args[14], "1", "NQFIX_MAXVELOCITY_LENGTH");
     szClear(msg);
 
-    sv_gameplayfix_entityground.value = 0;
+    sv_gameplayfix_maxvelocitylength.value = 0;
     svCheckMovevars();
-    assertEqual(
-      stufftextOf(msg).trim().split(" ").length,
-      14,
-      "off again: the original 13 arguments",
-    );
+    const off = stufftextOf(msg).trim().split(" ");
+    assertEqual(off.length, 14, "off again: the original 13 arguments");
   } finally {
-    sv_gameplayfix_entityground.value = old;
+    sv_gameplayfix_maxvelocitylength.value = old;
     svCheckMovevars();
     szClear(msg);
     msg.data = oldData;
@@ -126,7 +125,7 @@ Deno.test("_movevars sends the water drag clients predict as arg 16, and svCheck
 
     sv_predict_waterdrag.value = 0;
     svCheckMovevars();
-    assertEqual(sent().length, 14, "never: the original 13 arguments");
+    assertEqual(sent().length, 14, "never: the drag is left off");
 
     svPmoveLevel.waterdrag = false;
     sv_predict_waterdrag.value = 1;

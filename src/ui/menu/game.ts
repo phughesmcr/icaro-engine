@@ -54,8 +54,12 @@ interface MenuPics {
   player: string;
 }
 
-/** A row of the keys menu: the command it binds, and its label */
-export type MenuBind = readonly [command: string, label: string];
+/**
+ * A row of the keys menu: the command it binds, its label, and the id it has in
+ * the agent text interface (made from the command without). A command of ""
+ * is a gap, and one of "*" is where the rows of a mod's bindlist.lst go.
+ */
+export type MenuBind = readonly [command: string, label: string, id?: string];
 
 export interface MenuGame {
   /** The game's screens, its own and the shared ones. A state without does nothing */
@@ -71,7 +75,7 @@ export interface MenuGame {
   /** Options' Credits row opens it */
   mMenuCreditsF(): void;
   pics: Readonly<MenuPics>;
-  /** menu.c bindnames */
+  /** menu.c bindnames: the rows the keys menu starts from (keysBindnames) */
   bindnames: readonly MenuBind[];
   rooms: RoomMenuGame;
 }

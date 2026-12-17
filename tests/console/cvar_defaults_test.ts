@@ -42,11 +42,10 @@ const TABLE: [
 ][] = [
   [volume, "volume", "0.7", SAVED],
   [freelook, "freelook", "1", SAVED],
-  [cl_maxpitch, "cl_maxpitch", "80", SAVED],
-  [cl_minpitch, "cl_minpitch", "-70", SAVED],
+  [cl_maxpitch, "cl_maxpitch", "90", SAVED],
+  [cl_minpitch, "cl_minpitch", "-90", SAVED],
   [v_contrast, "contrast", "1", SAVED],
-  // Ironwail's is 2 (modern); Icaro keeps the classic status bar
-  [scr_hudstyle, "hudstyle", "0", SAVED],
+  [scr_hudstyle, "hudstyle", "2", SAVED],
   [touch_hud, "touch_hud", "1", SAVED],
   [r_scale, "r_scale", "1", SAVED],
   [r_softemu, "r_softemu", "0", SAVED],

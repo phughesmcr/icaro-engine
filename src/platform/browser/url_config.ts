@@ -160,6 +160,7 @@ const MENU_CVARS = [
   "scr_sbarscale",
   "scr_conscale",
   "scr_menuscale",
+  "hudstyle",
   "scr_sbaralpha",
   "scr_showfps",
   "scr_clock",

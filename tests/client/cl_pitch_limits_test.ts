@@ -1,6 +1,6 @@
 // Tests for cl_maxpitch / cl_minpitch (FitzQuake variable pitch clamping):
 // keyboard look (clAdjustAngles) and gamepad look (web_input.ts) both clamp
-// to them, and the defaults keep id's 80 / -70.
+// to them, and the defaults are 90 / -90 as in QuakeSpasm and Ironwail.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
@@ -45,12 +45,14 @@ Deno.test("CL_AdjustAngles clamps pitch to cl_maxpitch / cl_minpitch", () => {
   withPitchLimits("80", "-70", () => {
     cl.viewangles[PITCH] = 85;
     cl_input.clAdjustAngles();
-    assertEqual(cl.viewangles[PITCH], 80, "default max");
+    assertEqual(cl.viewangles[PITCH], 80, "max 80");
     cl.viewangles[PITCH] = -75;
     cl_input.clAdjustAngles();
-    assertEqual(cl.viewangles[PITCH], -70, "default min");
+    assertEqual(cl.viewangles[PITCH], -70, "min -70");
   });
 
+  assertEqual(cl_input.cl_maxpitch.defaultString, "90", "default max");
+  assertEqual(cl_input.cl_minpitch.defaultString, "-90", "default min");
   withPitchLimits("90", "-90", () => {
     cl.viewangles[PITCH] = 85;
     cl_input.clAdjustAngles();
@@ -94,5 +96,34 @@ Deno.test("gamepad look clamps pitch to cl_maxpitch", () => {
     if (hadGetGamepads) {
       Object.defineProperty(navigator, "getGamepads", hadGetGamepads);
     } else delete navigator.getGamepads;
+  }
+});
+
+Deno.test("straight up and down is safe: 16-bit angles and the move vectors", async () => {
+  const { msgWriteAngle16 } = await import("../../src/net/msg_write.ts");
+  const { msgReadAngle16, msgBeginReading } = await import(
+    "../../src/net/msg_read.ts"
+  );
+  const { msgState } = await import("../../src/net/msg_state.ts");
+  const { angleVectors, vectorNormalize } = await import(
+    "../../src/sim/mathlib.ts"
+  );
+  for (const pitch of [90, -90]) {
+    const buf = { data: new Uint8Array(4), cursize: 0, maxsize: 4 };
+    msgWriteAngle16(buf, pitch);
+    msgState.netMessage = buf;
+    msgBeginReading();
+    assertEqual(msgReadAngle16(), pitch, "the wire keeps " + pitch);
+
+    // the flattened walking direction (SV_AirMove) stays a unit vector
+    const f = new Float32Array(3);
+    angleVectors([pitch, 30, 0], f, new Float32Array(3), new Float32Array(3));
+    f[2] = 0;
+    vectorNormalize(f);
+    assertEqual(
+      Math.abs(Math.hypot(f[0], f[1]) - 1) < 1e-6,
+      true,
+      "forward at pitch " + pitch,
+    );
   }
 });

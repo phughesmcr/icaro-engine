@@ -99,7 +99,8 @@ export function mBigRowAt(
 ): number {
   mBigFit(screen, big);
   const row = mRowAt(vy, top, height, shown);
-  return row < 0 ? -1 : first + row;
+  if (row < 0 || big.selectable?.(first + row) === false) return -1;
+  return first + row;
 }
 
 /** A tap at menu y: on "More" it shows the next rows, or the first again */

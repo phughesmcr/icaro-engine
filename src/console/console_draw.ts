@@ -199,9 +199,14 @@ export function conDrawNotify(
   if (keyState.keyDest === key_message) {
     if (ext.drawString !== null) ext.drawString(8, notifyY, "say:");
 
+    // Ironwail Con_DrawNotify: a line longer than the screen shows its end,
+    // leaving a column for the cursor (the screen is conLineWidth + 2 wide)
+    const chat = keyState.chatBuffer;
+    const shown = Math.max(1, linewidth + 2 - 6);
+    const first = Math.max(0, chat.length - shown);
     let x = 0;
-    for (; x < keyState.chatBuffer.length; x++) {
-      drawChar((x + 5) << 3, notifyY, keyState.chatBuffer.charCodeAt(x));
+    for (; x < chat.length - first; x++) {
+      drawChar((x + 5) << 3, notifyY, chat.charCodeAt(first + x));
     }
 
     drawChar(

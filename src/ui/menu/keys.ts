@@ -1,7 +1,10 @@
 // Origin: WinQuake/menu.c; Ironwail Quake/menu.c
 // the Customize controls menu
 
-import { cbufAddText } from "../../console/cmd.ts";
+import { cmdAliasExists, cmdExists } from "../../console/cmd.ts";
+import { CommandLine } from "../../console/cmd_args.ts";
+import { conDPrintf, conWarning } from "../../console/print.ts";
+import { comLoadFileAsString } from "../../fs/game_files.ts";
 import { keyIsDown, keySetBinding } from "../../console/keys/keys.ts";
 import { keybindings, keyKeynumToString } from "../../console/keys/tables.ts";
 import {
@@ -72,6 +75,262 @@ export const moveBindnames: readonly MenuBind[] = [
   ["+movedown", "swim down"],
 ];
 
+/** The quick save command, as default.cfg binds it: the menu compares whole bindings */
+export const QUICKSAVE = "echo Quicksaving...; wait; save quick";
+/** The quick load command, as default.cfg binds it */
+export const QUICKLOAD = "echo Quickloading...; wait; load quick";
+
+/**
+ * Ironwail's last section of default_keybinds. Rows whose command the game
+ * doesn't have (menu_maps in the base, say) are left out when the menu opens.
+ */
+const miscBindnames: readonly MenuBind[] = [
+  [QUICKSAVE, "quick save", "quicksave"],
+  [QUICKLOAD, "quick load", "quickload"],
+  ["menu_load", "load menu"],
+  ["menu_save", "save menu"],
+  ["menu_maps", "maps menu"],
+  ["menu_options", "options menu"],
+  ["screenshot", "screenshot"],
+  ["+showscores", "show scores"],
+  ["messagemode", "text chat"],
+];
+
+const MISC_COMMANDS: ReadonlySet<string> = new Set(
+  miscBindnames.map(([command]) => command),
+);
+
+/**
+ * The rows the keys menu starts from, for a game whose weapon rows are
+ * `weapons`: a "*" is where a mod's bindlist.lst rows go (the first one) and
+ * where the rows its list may not repeat end and begin (Ironwail's default
+ * rows are movement, weapons, then the rest; Icaro keeps its order of weapons
+ * first).
+ * @see Ironwail Quake/menu.c default_keybinds
+ */
+export function keysBindnames(
+  weapons: readonly MenuBind[],
+): readonly MenuBind[] {
+  return [
+    ["*", ""],
+    ["", ""], // a mod's rows end here; dropped when it has none
+    ...weapons,
+    ["", ""],
+    ["*", ""],
+    ...moveBindnames,
+    ["", ""],
+    ...miscBindnames,
+  ];
+}
+
+/**
+ * The commands a bindlist.lst must list, or it is ignored: Ironwail's required
+ * rows. Deviation: Ironwail asks for the ones of the active device only
+ * (keyboard and mouse, or gamepad); Icaro has one list for both, and
+ * none of these is for the gamepad only. "+voip" is Icaro's no command, but
+ * lists made for Quakespasm-Spiked and FTE have it, and one without it was
+ * written for another engine.
+ * @see Ironwail Quake/menu.c default_keybinds MBF_REQUIRED
+ */
+const REQUIRED_BINDS: readonly string[] = [
+  "+forward",
+  "+back",
+  "+moveleft",
+  "+moveright",
+  "+jump",
+  "+moveup",
+  "+movedown",
+  "+speed",
+  "+strafe",
+  "+left",
+  "+right",
+  "+lookup",
+  "+lookdown",
+  "centerview",
+  "messagemode",
+  "+voip",
+];
+
+// bindlist.lst comes from a mod: bounded in size, rows and text
+const BINDLIST_FILE = "bindlist.lst";
+const BINDLIST_MAX_BYTES = 65536;
+const BINDLIST_MAX_LINES = 2048;
+const BINDLIST_MAX_ROWS = 128;
+const BINDLIST_MAX_COMMAND = 96;
+const BINDLIST_MAX_LABEL = 48;
+const BINDLIST_ID_MAX = 40;
+// what is shown of a label: the rows are 320 wide and the keys start at 130
+const KEYS_LABEL_MAX = 14;
+
+// The rows shown, from menuGame.bindnames and the mod's list; set when the menu opens
+let mKeysList: readonly MenuBind[] = [];
+const mKeysLine = new CommandLine();
+
+/** A gap between groups of rows, which takes no cursor */
+function mKeysIsGap(i: number): boolean {
+  return mKeysRows()[i]?.[0] === "";
+}
+
+/** Whether a row's command is one the game has (Cmd_Exists, Cmd_AliasExists of its first word) */
+function mKeysCommandExists(command: string): boolean {
+  const word = command.trimStart().split(/\s/, 1)[0];
+  return cmdExists(word) || cmdAliasExists(word);
+}
+
+// a control character, or a quote if `quotes`: neither goes into a binding
+function mKeysUnsafe(text: string, quotes: boolean): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 32 || c === 127 || (quotes && c === 34)) return true;
+  }
+  return false;
+}
+
+/**
+ * Adds one row of bindlist.lst to `custom`: "-" is a gap, +klook and +mlook
+ * are skipped as deprecated, and a command the movement or the last rows
+ * already list is skipped. Deviation: a command with a quote or a control
+ * character in it is skipped, and the list holds at most BINDLIST_MAX_ROWS.
+ * @see Ironwail Quake/menu.c M_Keys_AddCustomEntry
+ */
+function mKeysAddCustomEntry(custom: MenuBind[], cmd: string, desc: string) {
+  if (cmd === "-") cmd = "";
+  if (cmd !== "") {
+    if (
+      cmd.length > BINDLIST_MAX_COMMAND || mKeysUnsafe(cmd, true)
+    ) {
+      conDPrintf('Skipping unusable key binding: "%s"\n', cmd);
+      return;
+    }
+    if (cmd === "+klook" || cmd === "+mlook") {
+      conDPrintf('Skipping deprecated key binding: "%s"\n', cmd);
+      return;
+    }
+    // the rows between the "*"s are the weapons, which a list may replace
+    let filter = true;
+    for (const [command] of menuGame.bindnames) {
+      if (command === "") continue;
+      if (command === "*") {
+        filter = !filter;
+        continue;
+      }
+      if (filter && command === cmd) return;
+    }
+  }
+  if (custom.length >= BINDLIST_MAX_ROWS) return;
+  desc = Array.from(desc).filter((ch) => !mKeysUnsafe(ch, false)).join("")
+    .slice(0, BINDLIST_MAX_LABEL);
+  custom.push([cmd, desc !== "" ? desc : cmd]);
+}
+
+/**
+ * The rows of the mod's bindlist.lst, or none when it has none or is
+ * incomplete.
+ * @see Ironwail Quake/menu.c M_Keys_LoadBindList
+ */
+function mKeysLoadBindList(): MenuBind[] {
+  const custom: MenuBind[] = [];
+  const text = comLoadFileAsString(BINDLIST_FILE);
+  if (text === null) return custom;
+  if (text.length > BINDLIST_MAX_BYTES) {
+    conWarning("ignoring %s: it is too long\n", BINDLIST_FILE);
+    return custom;
+  }
+
+  const missing = new Set(REQUIRED_BINDS);
+  const lines = text.split("\n", BINDLIST_MAX_LINES);
+  for (const line of lines) {
+    mKeysLine.tokenize(line);
+    const cmd = mKeysLine.argv(0);
+    // blank and comment-only lines are skipped; a gap is "-"
+    if (cmd === "") continue;
+    if (cmd[0] !== "-") missing.delete(cmd);
+    mKeysAddCustomEntry(custom, cmd, mKeysLine.argv(1));
+  }
+
+  if (missing.size !== 0) {
+    custom.length = 0;
+    conWarning(
+      "ignoring incomplete %s\n(use developer 1 for more details)\n",
+      BINDLIST_FILE,
+    );
+    conDPrintf(
+      "%s is missing %d required %s:\n",
+      BINDLIST_FILE,
+      missing.size,
+      missing.size === 1 ? "entry" : "entries",
+    );
+    for (const command of missing) conDPrintf('"%s"\n', command);
+  }
+  return custom;
+}
+
+/**
+ * Fills the list shown: the game's rows with the mod's where the first "*" is,
+ * those whose command doesn't exist or that an earlier row has left out, and
+ * no more than one gap in a row, or one at either end (Ironwail leaves those).
+ * @see Ironwail Quake/menu.c M_Keys_Populate
+ */
+function mKeysPopulate(custom: readonly MenuBind[]): void {
+  const list: MenuBind[] = [];
+  const commands = new Set<string>();
+  const ids = new Set<string>();
+  const add = (item: MenuBind, mod = false) => {
+    const command = item[0];
+    if (command === "") {
+      // no gap first, or after a gap
+      if (list.length === 0 || list[list.length - 1][0] === "") return;
+      list.push(item);
+      return;
+    }
+    // The movement and weapon rows are the engine's and the game's own, and
+    // listed as they are. Deviation: Ironwail checks every row.
+    if (
+      (mod || MISC_COMMANDS.has(command)) && !mKeysCommandExists(command)
+    ) return;
+    if (commands.has(command)) return;
+    commands.add(command);
+    // "+attack" is keys.attack, "impulse 10" keys.impulse_10
+    let id = item[2] ??
+      command.toLowerCase().replace(/^\+/, "").replace(/[^a-z0-9]+/g, "_")
+        .slice(0, BINDLIST_ID_MAX);
+    while (ids.has(id)) id += "_";
+    ids.add(id);
+    list.push([command, item[1], id]);
+  };
+
+  let addedCustom = false;
+  for (const item of menuGame.bindnames) {
+    if (item[0] === "*") {
+      if (!addedCustom) {
+        addedCustom = true;
+        for (const item of custom) add(item, true);
+      }
+      continue;
+    }
+    add(item);
+  }
+  if (list.length !== 0 && list[list.length - 1][0] === "") list.pop();
+  mKeysList = list;
+}
+
+/** The rows shown now */
+function mKeysRows(): readonly MenuBind[] {
+  if (mKeysList.length === 0) mKeysPopulate([]);
+  return mKeysList;
+}
+
+// the row at or after `from` that takes the cursor (before it, if none after)
+function mKeysSelectable(from: number, step: 1 | -1): number {
+  const n = mKeysRows().length;
+  for (const dir of [step, -step]) {
+    for (let i = from; i >= 0 && i < n; i += dir) {
+      if (!mKeysIsGap(i)) return i;
+    }
+  }
+  return 0;
+}
+
 // Rows from y 48 to 192 fit the 320x200 menu, with room for the "more"
 // rows above (y 40) and below (y 192) the list. Ironwail sizes its list to
 // the screen; the port keeps the menu inside 320x200 like the other menus.
@@ -123,12 +382,11 @@ function mUnbindCommand(command: string) {
 
 /** @see WinQuake/menu.c M_Menu_Keys_f */
 export function mMenuKeysF(): void {
-  // a game's rows can change with its game directories, as Ironwail's
-  // M_Keys_Populate refills them on entry: keep the cursor on one
-  if (mKeysCursor >= menuGame.bindnames.length) {
-    mKeysCursor = menuGame.bindnames.length - 1;
-    mKeysAutoScroll();
-  }
+  // a game's rows can change with its game directories and its bindlist.lst,
+  // so they are made again on entry, as Ironwail's M_Menu_Keys_f does
+  mKeysPopulate(mKeysLoadBindList());
+  mKeysCursor = mKeysSelectable(0, 1);
+  mKeysScrollTop = 0;
   setKeyDest(key_menu);
   menuState.mState = m_keys;
   menuState.mEntersound = true;
@@ -148,13 +406,13 @@ function mKeysAutoScroll() {
 function mKeysScroll(rows: number) {
   mKeysScrollTop = Math.min(
     Math.max(mKeysScrollTop + rows, 0),
-    Math.max(menuGame.bindnames.length - KEYS_VIEWSIZE, 0),
+    Math.max(mKeysRows().length - KEYS_VIEWSIZE, 0),
   );
   mUpdateHover();
   if (mKeysCursor < mKeysScrollTop) {
-    mKeysCursor = mKeysScrollTop;
+    mKeysCursor = mKeysSelectable(mKeysScrollTop, 1);
   } else if (mKeysCursor >= mKeysScrollTop + KEYS_VIEWSIZE) {
-    mKeysCursor = mKeysScrollTop + KEYS_VIEWSIZE - 1;
+    mKeysCursor = mKeysSelectable(mKeysScrollTop + KEYS_VIEWSIZE - 1, -1);
   }
 }
 
@@ -169,7 +427,7 @@ function mKeysClickScroll(_vx: number, vy: number) {
   const bottom = KEYS_TOP + KEYS_VIEWSIZE * 8;
   if (
     vy >= bottom && vy < bottom + 8 &&
-    mKeysScrollTop + KEYS_VIEWSIZE < menuGame.bindnames.length
+    mKeysScrollTop + KEYS_VIEWSIZE < mKeysRows().length
   ) {
     mKeysScroll(KEYS_VIEWSIZE);
     return true;
@@ -188,7 +446,7 @@ function mKeysDraw() {
     mPrint(
       12,
       32,
-      menuGame.bindnames[mKeysCursor][0] === "+altmodifier" ?
+      mKeysRows()[mKeysCursor][0] === "+altmodifier" ?
         "Press a pad button, or Escape" :
         "Press a key or button for this action",
     );
@@ -200,13 +458,13 @@ function mKeysDraw() {
   if (mKeysScrollTop > 0) {
     mDrawEllipsisBar(0, KEYS_TOP - 8, 40);
   }
-  if (mKeysScrollTop + KEYS_VIEWSIZE < menuGame.bindnames.length) {
+  if (mKeysScrollTop + KEYS_VIEWSIZE < mKeysRows().length) {
     mDrawEllipsisBar(0, KEYS_TOP + KEYS_VIEWSIZE * 8, 40);
   }
 
   for (
     let row = 0;
-    row < KEYS_VIEWSIZE && mKeysScrollTop + row < menuGame.bindnames.length;
+    row < KEYS_VIEWSIZE && mKeysScrollTop + row < mKeysRows().length;
     row++
   ) {
     mKeysDrawRow(mKeysScrollTop + row, KEYS_TOP + 8 * row);
@@ -222,10 +480,11 @@ function mKeysDraw() {
 }
 
 function mKeysDrawRow(i: number, y: number) {
-  mPrint(16, y, menuGame.bindnames[i][1]);
+  if (mKeysIsGap(i)) return;
+  mPrint(16, y, mKeysRows()[i][1].slice(0, KEYS_LABEL_MAX));
 
   // Find keys bound to this command
-  const keys = mFindKeysForCommand(menuGame.bindnames[i][0]);
+  const keys = mFindKeysForCommand(mKeysRows()[i][0]);
 
   if (keys[0] === -1) {
     mPrint(140, y, "???");
@@ -262,8 +521,20 @@ function mKeysGrab(command: string, key: number): number {
   return altKey !== 0 && mAltModifierHeld() ? altKey : key;
 }
 
+// The cursor to the next row that takes it, around the list
+function mKeysMove(step: 1 | -1) {
+  const n = mKeysRows().length;
+  for (let i = 0; i < n; i++) {
+    mKeysCursor = (mKeysCursor + step + n) % n;
+    if (!mKeysIsGap(mKeysCursor)) break;
+  }
+  mKeysAutoScroll();
+}
+
 /** @see WinQuake/menu.c M_Keys_Key */
 function mKeysKey(key: number) {
+  // a game with no row to bind, or none that exists
+  if (mKeysRows().length === 0 && key !== K_ESCAPE) return;
   if (menuState.bindGrab) {
     // Grabbed a key
     const unbind = mGrabUnbinds;
@@ -271,17 +542,17 @@ function mKeysKey(key: number) {
     menuState.bindGrabKey = key;
     qcServices.sLocalSound("misc/menu1.wav");
     if (key !== K_ESCAPE && key !== 96) { // '`'
-      const command = menuGame.bindnames[mKeysCursor][0];
+      const command = mKeysRows()[mKeysCursor][0];
       const bound = mKeysGrab(command, key);
       if (bound === 0) {
         mGrabUnbinds = unbind;
         return;
       }
       if (unbind) mUnbindCommand(command);
-      // Set the binding via Cbuf
-      cbufAddText(
-        'bind "' + keyKeynumToString(bound) + '" "' + command + '"\n',
-      );
+      // Deviation: Ironwail binds through the command buffer, as a quoted
+      // `bind`, where a command from a mod's bindlist.lst could end its quote.
+      // Setting it directly keeps a ";" in it (quick save) in one binding.
+      keySetBinding(bound, command);
     }
 
     menuState.bindGrab = false;
@@ -295,20 +566,12 @@ function mKeysKey(key: number) {
     case K_LEFTARROW:
     case K_UPARROW:
       qcServices.sLocalSound("misc/menu1.wav");
-      mKeysCursor--;
-      if (mKeysCursor < 0) {
-        mKeysCursor = menuGame.bindnames.length - 1;
-      }
-      mKeysAutoScroll();
+      mKeysMove(-1);
       break;
     case K_DOWNARROW:
     case K_RIGHTARROW:
       qcServices.sLocalSound("misc/menu1.wav");
-      mKeysCursor++;
-      if (mKeysCursor >= menuGame.bindnames.length) {
-        mKeysCursor = 0;
-      }
-      mKeysAutoScroll();
+      mKeysMove(1);
       break;
     case K_MWHEELUP:
       mKeysScroll(-3);
@@ -317,12 +580,12 @@ function mKeysKey(key: number) {
       mKeysScroll(3);
       break;
     case K_ENTER: {
-      const keys = mFindKeysForCommand(menuGame.bindnames[mKeysCursor][0]);
+      const keys = mFindKeysForCommand(mKeysRows()[mKeysCursor][0]);
       qcServices.sLocalSound("misc/menu2.wav");
       if (keys[1] !== -1) {
         // a tap may be a slip, so there the keys go when a new one comes
         if (touchMenuShown()) mGrabUnbinds = true;
-        else mUnbindCommand(menuGame.bindnames[mKeysCursor][0]);
+        else mUnbindCommand(mKeysRows()[mKeysCursor][0]);
       }
       menuState.bindGrab = true;
       break;
@@ -330,21 +593,19 @@ function mKeysKey(key: number) {
     case K_BACKSPACE:
     case K_DEL:
       qcServices.sLocalSound("misc/menu2.wav");
-      mUnbindCommand(menuGame.bindnames[mKeysCursor][0]);
+      mUnbindCommand(mKeysRows()[mKeysCursor][0]);
       break;
   }
 }
 
-function mKeysRow([command, label]: MenuBind) {
+function mKeysRow([command, label, id]: MenuBind) {
   const keys = mFindKeysForCommand(command);
   let value = "???";
   if (keys[0] !== -1) {
     value = keyKeynumToString(keys[0]);
     if (keys[1] !== -1) value += " or " + keyKeynumToString(keys[1]);
   }
-  // "+attack" is keys.attack, "impulse 10" keys.impulse_10
-  const id = "keys." + command.replace(/^\+/, "").replaceAll(" ", "_");
-  return mRow(id, label, "binding", value);
+  return mRow("keys." + id, label, "binding", value);
 }
 
 export const keysScreen: MenuScreen = mScreen({
@@ -355,8 +616,9 @@ export const keysScreen: MenuScreen = mScreen({
   big: {
     title: () =>
       menuState.bindGrab ? "Press a key, or tap to cancel" : "Customize",
-    count: () => menuGame.bindnames.length,
+    count: () => mKeysRows().length,
     drawRow: mKeysDrawRow,
+    selectable: (row) => !mKeysIsGap(row),
     cursorX: 130,
   },
   rowAt: (vy) => {
@@ -364,20 +626,29 @@ export const keysScreen: MenuScreen = mScreen({
       vy,
       KEYS_TOP,
       8,
-      Math.min(KEYS_VIEWSIZE, menuGame.bindnames.length - mKeysScrollTop),
+      Math.min(KEYS_VIEWSIZE, mKeysRows().length - mKeysScrollTop),
     );
-    return row < 0 ? -1 : mKeysScrollTop + row;
+    return row < 0 || mKeysIsGap(mKeysScrollTop + row) ?
+      -1 :
+      mKeysScrollTop + row;
   },
   // (a big row can be off the small list's page)
   hover: (row) => {
-    mKeysCursor = row;
+    mKeysCursor = mKeysSelectable(row, 1);
     mKeysAutoScroll();
   },
   click: (row) => {
+    if (mKeysIsGap(row)) return;
     mKeysCursor = row;
     mKeysAutoScroll();
     mKeysKey(K_ENTER);
   },
   cursor: () => mKeysCursor,
-  rows: () => menuGame.bindnames.map(mKeysRow),
+  // the gaps are no rows to the agent text interface
+  rows: () => mKeysRows().filter(([command]) => command !== "").map(mKeysRow),
+  rowCursor: () => {
+    let at = 0;
+    for (let i = 0; i < mKeysCursor; i++) if (!mKeysIsGap(i)) at++;
+    return at;
+  },
 });

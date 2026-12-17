@@ -232,7 +232,7 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
   }
 
   try {
-    assertEqual(cl_input.cl_alwaysrun.string, "0", "QuakeSpasm's default");
+    assertEqual(cl_input.cl_alwaysrun.string, "1", "Ironwail's default");
     cls.signon = 4; // SIGNONS
     cvar.cvarSet("cl_forwardspeed", "200");
     cl_input.inForward.state = 1;
@@ -240,17 +240,22 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
 
     cl_input.inSpeed.state = 0;
     cl_input.clBaseMove(cmdv);
-    assertEqual(cmdv.forwardmove, 200, "walk by default");
-
-    cvar.cvarSet("cl_alwaysrun", "1");
-    cl_input.clBaseMove(cmdv);
-    assertEqual(cmdv.forwardmove, 200 * speedkey, "always run");
+    assertEqual(cmdv.forwardmove, 200 * speedkey, "runs by default");
 
     cl_input.inSpeed.state = 1;
     cl_input.clBaseMove(cmdv);
     assertEqual(cmdv.forwardmove, 200, "+speed walks");
-  } finally {
+
     cvar.cvarSet("cl_alwaysrun", "0");
+    cl_input.inSpeed.state = 0;
+    cl_input.clBaseMove(cmdv);
+    assertEqual(cmdv.forwardmove, 200, "walks with it off");
+
+    cl_input.inSpeed.state = 1;
+    cl_input.clBaseMove(cmdv);
+    assertEqual(cmdv.forwardmove, 200 * speedkey, "+speed runs with it off");
+  } finally {
+    cvar.cvarSet("cl_alwaysrun", "1");
     cvar.cvarSet("cl_forwardspeed", oldFs);
     cl_input.inForward.state = oldForward;
     cl_input.inSpeed.state = oldSpeed;
