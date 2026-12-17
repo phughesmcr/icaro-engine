@@ -135,8 +135,8 @@ asks once a move, for `auto_fire.ts` and `aim_slow.ts`.
 ## Aim slowdown
 
 While the crosshair is on a live enemy a finger's drag turns the view more slowly, by
-`touch_aimslow` (0 to 1, archived, 0.4 by default: the part of the speed taken away, so 1
-stops the drag there). It eases off over 4 degrees from the edge of the enemy's box, and
+`touch_aimslow` (0 to 0.8, archived, 0.4 by default: the part of the speed taken away;
+never all of it, so a drag can always leave an enemy). It eases off over 4 degrees from the edge of the enemy's box, and
 over about a tenth of a second. The Aim Slowdown slider is on the Advanced page.
 
 - It only scales the player's own drag, on the look area or on FIRE and JUMP. It never

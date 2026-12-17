@@ -12,6 +12,7 @@ import {
   key_menu,
 } from "../../platform/key_codes.ts";
 import { m_pitch } from "../../client/connection.ts";
+import { AIM_SLOW_MAX } from "../../client/view/aim_slow.ts";
 import {
   cvarFindVar,
   cvarSetValue,
@@ -172,7 +173,7 @@ const advancedItems: readonly TouchItem[] = [
     label: "Aim Slowdown",
     cvar: "touch_aimslow",
     min: 0,
-    max: 1,
+    max: AIM_SLOW_MAX,
     step: 0.1,
     shown: mTouchHasEnemies,
   },

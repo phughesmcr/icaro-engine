@@ -157,10 +157,10 @@ Deno.test("aim slowdown and auto-fire share a move", () =>
     assertNear(touchArea.dragLookScale, 0.6, 1e-6);
   }));
 
-Deno.test("touch_aimslow is held to 0 to 1", () => {
+Deno.test("touch_aimslow is held to 0 to 0.8", () => {
   const value = touch_aimslow.value;
   try {
-    for (const [set, amount] of [[1, 1], [5, 1], [-1, 0], [NaN, 0]]) {
+    for (const [set, amount] of [[1, 0.8], [5, 0.8], [-1, 0], [NaN, 0]]) {
       touch_aimslow.value = set;
       assertEqual(aimSlowAmount(), amount, String(set));
     }

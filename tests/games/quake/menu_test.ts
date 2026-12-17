@@ -326,7 +326,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     assertEqual(cursor(), 0, "from its first row");
     assertEqual(rowIds()[0], "touch.aimslow", "Aim Slowdown on top");
     finger(300, menu_touch.mTouchShowRow("touch_aimslow"));
-    near(touch_aimslow.value, 1, "Aim Slowdown maximum");
+    near(touch_aimslow.value, 0.8, "Aim Slowdown maximum");
 
     // Gyro Aiming is a choice: a tap steps it, wrapping
     cvar.cvarSetValue("touch_gyro", 2);
