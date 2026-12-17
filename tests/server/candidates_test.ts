@@ -2,7 +2,6 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../support/assert.ts";
-import { prSetStatements } from "../../src/vm/progs.ts";
 import { OP_DONE } from "../../src/vm/opcodes.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import { prAllocEdicts, prExtfields } from "../../src/vm/edict.ts";
@@ -14,6 +13,7 @@ import {
   withSavedServer,
   withStrings,
 } from "../support/sv_client_fixtures.ts";
+import { statementCode } from "../support/synthetic_progs.ts";
 await import("../support/server_calls.ts");
 
 Deno.test("customizeentityforclient hides an entity by returning 0, with self and other put back", () => {
@@ -28,7 +28,7 @@ Deno.test("customizeentityforclient hides an entity by returning 0, with self an
       prGlobalStruct: qcvm.prGlobalStruct,
       prGlobalsFloat: qcvm.prGlobalsFloat,
       prGlobalsInt: qcvm.prGlobalsInt,
-      prStatements: qcvm.prStatements,
+      prCode: qcvm.prCode,
     };
     const buffer = new ArrayBuffer(64 * 4);
     const result = 40; // the global the function returns
@@ -46,7 +46,7 @@ Deno.test("customizeentityforclient hides an entity by returning 0, with self an
         numparms: 0,
         parmSize: [],
       }];
-      prSetStatements([{ op: OP_DONE, a: result, b: 0, c: 0 }]);
+      qcvm.prCode = statementCode([{ op: OP_DONE, a: result, b: 0, c: 0 }]);
       prExtfields.customizeentityforclient = 105;
       edicts[2].v.modelindex = 1;
       edicts[2].numLeafs = 1;
@@ -71,9 +71,7 @@ Deno.test("customizeentityforclient hides an entity by returning 0, with self an
       assert(qcvm.prGlobalStruct.other === 8, "other put back");
     } finally {
       prExtfields.customizeentityforclient = savedField;
-      const { prStatements, ...rest } = saved;
-      Object.assign(qcvm, rest);
-      prSetStatements(prStatements ?? []);
+      Object.assign(qcvm, saved);
     }
   });
 });

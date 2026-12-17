@@ -5,7 +5,7 @@ import { assert, assertEqual } from "../support/assert.ts";
 import { Client, sv, svs, svUser } from "../../src/server/state.ts";
 import { svSetIdealPitch } from "../../src/server/player.ts";
 import { edFindFieldOffset, prExtfields } from "../../src/vm/edict.ts";
-import { prGetString, prSetStatements } from "../../src/vm/progs.ts";
+import { prGetString } from "../../src/vm/progs.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import {
   OFS_PARM5,
@@ -32,6 +32,7 @@ import {
   netDrivers,
   NetSocket,
 } from "../../src/net/socket.ts";
+import { statementCode } from "../support/synthetic_progs.ts";
 await import("../support/server_calls.ts");
 
 const FAKE_DRIVER = MAX_NET_DRIVERS - 1;
@@ -198,13 +199,12 @@ Deno.test("a customizer that changes sv_player is seen by the next client's idea
   const IDEALPITCH = 73, SELF = 28, FUNC_FIELD = edFindFieldOffset("noise3");
   qcvm.prGlobalsInt[FIELD] = IDEALPITCH;
   qcvm.prGlobalsFloat[VALUE] = 7;
-  const first = qcvm.prStatements.length;
-  prSetStatements([
-    ...qcvm.prStatements,
+  const first = qcvm.prCode.length / 4;
+  qcvm.prCode = statementCode([
     { op: OP_ADDRESS, a: SELF, b: FIELD, c: TMP },
     { op: OP_STOREP_F, a: VALUE, b: TMP, c: 0 },
     { op: OP_DONE, a: 0, b: 0, c: 0 },
-  ]);
+  ], qcvm.prCode);
   qcvm.prFunctions.push({
     ...qcvm.prFunctions[1],
     firstStatement: first,

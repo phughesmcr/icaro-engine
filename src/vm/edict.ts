@@ -54,7 +54,6 @@ import {
   prGetString,
   prHostError,
   prProfile,
-  prSetStatements,
   prSetStringsData,
   prUnzoneString,
   prZoneString,
@@ -897,7 +896,7 @@ function prInstallProgs(
   prSetStringsData(stringsData);
   qcvm.prStringTempOfs = header.numstrings;
   prClearZoneStrings();
-  prSetStatements(file.statements);
+  qcvm.prCode = file.code;
   qcvm.prFunctions = file.functions;
   qcvm.prGlobaldefs = file.globaldefs;
   qcvm.prFielddefs = file.fielddefs;
