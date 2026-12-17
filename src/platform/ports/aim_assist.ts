@@ -1,6 +1,6 @@
 // Origin: Icaro
 // The touch aim assist's levels, shared by the Touch Controls slider and
-// platform/browser/touch/touch.ts.
+// platform/browser/touch/touch_aim_assist.ts.
 
 // sv_aim for each level, about 0, 14, 22, 30 and 37 degrees each side;
 // level 2 is id's default (0.93). sv_aim itself defaults to 1, autoaim off,
