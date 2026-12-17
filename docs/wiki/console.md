@@ -17,44 +17,84 @@ link.
 ## In the code
 
 - `src/console/`: `cbuf.ts` and `cmd*.ts` (commands), `cvar*.ts`, `console*.ts`
-  (the console and its drawing), `tab_complete.ts`.
-- `src/console/keys/`: the input line and key bindings.
-- `src/platform/trust.ts`: what a server or a link may run and set.
+  (the console and its drawing), `buffer.ts` (the scrollback), `tab_complete.ts`.
+- `src/console/keys/`: the input line, its history and key bindings.
+- `src/console/args*.ts`: the command line (`-game`, `-safe`, the mission-pack
+  flags); `player_args.ts` reads name, colour and rate.
+- `src/console/loc*.ts`: the rerelease's `$key` strings and the `language` cvar.
+- `src/host/startup.ts`: the startup configs, the saved config and `writeconfig`.
+- `src/platform/trust.ts`: what a server, a client or a link may run and set.
+  `src/client/net/parse/stufftext.ts` marks a server's text, and
+  `src/platform/browser/url_config.ts` reads a link's settings.
+
+## Trust
+
+Each command and cvar says who other than the player may use it, with a flag
+declared beside it: `SERVER_OK` (a remote server's `stuffcmd`), `CLIENT_OK` (a
+remote client's command) and `URL_SAFE` (a link's `?cfg.<name>=`). The player,
+their configs and their own local server may use everything.
+
+Text from a remote server, from a demo being played and from a remote server's
+client QuakeC (`localcmd`) runs only the flagged commands and sets only the
+flagged cvars. It never runs an alias. A cvar a server sets isn't saved, and goes
+back to the player's value on disconnect. A blocked line prints a message only
+when `developer` is on.
+
+A link's settings last for that page load and are never saved.
 
 ## Features
 
 | Feature | From | Status | Notes |
 | --- | --- | --- | --- |
-| `cvarlist`, `cmdlist`, `apropos`, `toggle`, `cycle`, `inc`, `reset*` | QS, IW | done | |
-| `set` and `seta` | QSS, FTE | done | |
+| `cvarlist`, `cmdlist`, `apropos` (`find`), `toggle`, `cycle`, `cycleback`, `inc`, `reset*` | QS, IW | done | |
+| `set` and `seta` | QSS, FTE | done | as in QSS, a third argument is refused |
 | Listing aliases, `unaliasall` | QS, IW | done | |
-| `maps`, `mods`, `game`, `randmap` | QS, IW | done | in a browser, `game` reloads the page |
-| `setpos`, `viewpos`, `condump`, `bindlist`, `writeconfig` | QS, IW | done | `writeconfig` leaves out Ironwail's `vid_restart` and `+mlook` lines |
-| A saved config for each game directory | id | done | |
-| Centred, fading notify lines (`con_notifycenter`, `con_notifyfade`) | IW | done | |
+| `maps`, `mods` (`games`), `game`, `randmap` | QS, IW | done | in a browser, `game` reloads the page |
+| `setpos`, `viewpos`, `condump`, `bindlist` | QS, IW | done | |
+| `writeconfig` | IW | done | leaves out Ironwail's `vid_restart` and `+mlook` lines |
+| A saved config for each game directory | id | done | archived cvars are also saved to browser storage when they change |
+| Command history kept between visits | QS | done | 32 lines, id's size; QS and IW keep 64 |
+| Paste (Ctrl+V, Shift+Ins), Ctrl+C to drop the line | QS, IW | done | |
+| Centred, fading notify lines (`con_notifycenter`, `con_notifyfade`, `con_notifyfadetime`) | IW | done | |
 | Completion lists in columns (`con_maxcols`) | IW | done | |
-| Tab completion of a command's arguments | QS, IW | partial | none for `game`, `load`, `save` or `sky` |
+| Tab completion of a command's arguments | QS, IW | partial | `map`, `changelevel`, `record`, `playdemo`, `timedemo`, `bind` and `unbind`. Not `game`, `load`, `save` or `sky` (IW has them), nor `exec`, `unalias`, or a cvar name after `toggle`, `reset` and the like |
+| Tab completion of a cvar's value | IW | missing | IW completes `language`, `gl_texturemode` and the video modes |
+| Scrollback | id | partial | 16 KB, id's size: about 200 lines at 80 columns, fewer in a wide console. QS and IW keep 1 MB |
+| Keeping the reader's place when new text arrives | QS, IW | missing | any new line jumps the scrollback to the bottom |
+| Selecting text with the mouse, copying it, links in the console | IW | missing | |
+| Suggestions for an unknown command | IW | missing | Icaro prints `Unknown command` |
+| Shift+Esc opens the console | QS, IW | missing | the way back in when the console key is unbound |
+| `unbindall` at the top of the saved config (`cfg_unbindall`) | QS, IW | missing | see Open issues |
+| `wait` lasts until the next move is sent | IW | missing | it lasts one frame, as in id and QS; see Open issues |
+| `in_bind`, `in_unbind`, `in_bindmap` | QSS, DP | missing | the bind maps exist for client QuakeC; configs can't set them |
+| Cvar descriptions in `apropos`, completion and queries | FTE, DP | missing | |
 | `-condebug`, which logs to `qconsole.log` | id, QS | done | on the game server, in its game directory. A browser keeps no log and says so; `condump` saves the console |
-| `vid_fullscreen`, `vid_windowed` | id | done | a browser may refuse them from a config, because it wants a click |
+| `vid_fullscreen`, `vid_windowed` | id | done | commands, as in id; QS and IW have a `vid_fullscreen` cvar, so a QS or IW config's `vid_fullscreen "0"` asks for full screen. A browser may refuse them from a config, because it wants a click |
 | `sv_protocol` | QS, IW | partial | accepted, and changes nothing ([net](net.md)) |
 | `scr_conwidth` | QS, IW | missing | use `scr_conscale` |
+| Keypad key names (`KP_*`) | QS, IW | not planned | the keypad acts as the arrow and editing keys, as in WinQuake; a QS or IW config's `bind KP_ENTER` is refused |
 | `if` | FTE | not planned | needs FTE's expression parser. LibreQuake uses it once, to ask whether the engine is FTE |
 
 ### Commands Icaro doesn't have
 
 From comparing names, in December 2026, with the
 [quakewiki list](https://quakewiki.org/wiki/List_of_console_commands) and the
-commands that Ironwail, QuakeSpasm and FTEQW register.
+commands that Ironwail, QuakeSpasm, Quakespasm-Spiked, FTEQW and DarkPlaces
+register.
 
 | Command | From | Status | Why |
 | --- | --- | --- | --- |
 | `envmap` | id | missing | takes the six pictures of a skybox |
-| `vid_restart` | IW | missing | nobody has checked how each video cvar is applied |
+| `vid_restart` | QS, IW | missing | nobody has checked how each video cvar is applied |
 | `gl_info`, `hunk_print`, `gl_describetexturemodes` | QS, IW | missing | reports on the renderer and memory |
-| `skies`, `skywind*`, `r_showbboxes_filter*`, `menu_gamepad` | IW | missing | |
-| `serverinfo`, `setinfo`, `fullinfo`, `localinfo`, `cprint` | QW, FTE | missing | no content is known to need them |
+| `skies`, `skywind_*`, `r_showbboxes_filter*`, `menu_gamepad`, `+gyroaction` | IW | missing | |
+| `saveconfig`, `unset`, `defer`, `cvar_resettodefaults_*` | DP, FTE | missing | |
+| Alias arguments and `$` macros (`$1`, `$cvar`), `vstr` | DP, FTE | missing | neither QS, IW nor QSS has them; only content made for DP or FTE uses them |
+| `setfl` | QSS | missing | |
+| `serverinfo`, `setinfo`, `fullinfo`, `localinfo`, `cprint` | QW, FTE | missing | no content is known to need them. `cprint` is a client QuakeC builtin |
 | `cd` | id | not planned | no CD drive; `music` and its commands play the soundtrack |
-| `vid_describe*`, `vid_nummodes`, `vid_testmode`, `vid_forcemode`, `vid_unlock` | id, IW | not planned | a browser has no video modes |
+| `vid_describe*`, `vid_nummodes`, `vid_forcemode` | id | not planned | a browser has no video modes |
+| `vid_test`, `vid_unlock`, `vid_describecurrentmode` | QS, IW | not planned | a browser has no video modes |
 | `joyadvancedupdate`, `test`, `test2` | id | not planned | Windows joysticks, and debugging |
 | `imagelist`, `imagedump` | QS, IW | not planned | |
 | `ban` | id | not planned | |
@@ -63,13 +103,27 @@ commands that Ironwail, QuakeSpasm and FTEQW register.
 
 ## Open issues
 
+- A key that `default.cfg` binds and the player unbinds is bound again on the
+  next visit: the saved config writes only `bind` lines, and runs after
+  `default.cfg`. QS and IW start it with `unbindall` (`cfg_unbindall`).
+- `wait` lasts one frame. With `host_maxfps` above 72 the renderer and the
+  network run apart, so several frames can pass between moves sent, and
+  `impulse 7; wait; impulse 2` can lose the first impulse. IW ties `wait` to the
+  move it sends (`Cbuf_Waited`).
+- `messagemode` and `messagemode2` open the chat line when not connected and in a
+  demo; QS and IW refuse.
+- Commands that start with `__` (`__startupconfigs`, `__configsloaded`) show in
+  `cmdlist`, `apropos` and completion, and a player can type them. IW hides its
+  own.
 - The rows of the Maps and Mods menus are small to tap when a phone is upright,
   about 16 to 20 pixels high. (unchecked)
 
 ## Decisions
 
-- Text that a remote server sends runs only the commands and cvars marked for it,
-  and none of it is saved. The player's own local server is trusted.
+- Text that a remote server sends runs only the commands and cvars marked for it
+  (see Trust), and none of it is saved. The player's own local server is trusted.
+  Quake, QS, QSS, DP and QW trust a server's text fully. FTE runs it at a
+  restricted level and fences sensitive commands and cvars instead.
 - `//` starts a comment only outside quotes and at the start of a word, so
   `connect wss://host/x; cmd` is still two commands. A `;` in a comment doesn't
   end it, as in Ironwail.
