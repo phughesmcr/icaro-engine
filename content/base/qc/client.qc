@@ -10,6 +10,8 @@ void() RunLeave;
 void() RunFrame;
 void() ResultsFrame;
 void() Respawn;
+void() DayFrame; // sky.qc
+.float sky_told; // the player has been sent the sky
 float results_at; // the results have been up since this time, or 0
 
 /*
@@ -298,6 +300,7 @@ void() PutClientInServer =
 {
 	SpawnPlayer(SelectSpawnPoint());
 	RunEnter();
+	self.sky_told = FALSE;
 };
 
 /*
@@ -321,6 +324,7 @@ one, so holding it doesn't bounce (id's PlayerJump, without water).
 */
 void() PlayerPreThink =
 {
+	DayFrame();
 	if (results_at)
 	{
 		ResultsFrame();
