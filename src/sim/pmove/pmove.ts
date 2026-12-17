@@ -1232,8 +1232,12 @@ function pmFriction() {
 
   let friction = movevars.friction;
 
-  // if the leading edge is over a dropoff, increase friction
-  if (onground !== -1) {
+  // if the leading edge is over a dropoff, increase friction. Deviation: QW
+  // traces the player's box, which starts below the floor of its own hull
+  // and so almost never finds a ledge, and doubles friction whatever
+  // edgefriction says. As NetQuake's SV_UserFriction and Quakespasm-Spiked,
+  // this is a point trace and the cvar's value.
+  if (onground !== -1 && movevars.edgefriction !== 1) {
     const start = _pmFrictionStart;
     const stop = _pmFrictionStop;
     start[0] = stop[0] = pmove.origin[0] + vel[0] / speed * 16;
@@ -1241,10 +1245,10 @@ function pmFriction() {
     start[2] = pmove.origin[2] + playerMins[2];
     stop[2] = start[2] - 34;
 
-    const trace = tracePlayerMove(start, stop);
+    const trace = nqTraceMove(start, stop, true);
 
-    if (trace.fraction === 1) {
-      friction *= 2;
+    if (trace.fraction === 1 && !trace.startsolid) {
+      friction *= movevars.edgefriction;
     }
   }
 

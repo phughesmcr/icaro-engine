@@ -203,9 +203,6 @@ ground whatever the cvar says, and has the third bug (see Open issues).
 
 What walking players lost when they moved to `pmove`. Each could be ported back:
 
-- `edgefriction`: `pmove` doubles friction at a ledge whatever it is set to, and
-  looks for the ledge with the player's whole box, so it rarely acts. The Local game
-  menu still has the slider;
 - `sv_nostep`;
 - `SV_TryUnstick`: a player who overlaps a corner by up to 2 units and walks straight
   at the wall stops, where NetQuake's walked on;

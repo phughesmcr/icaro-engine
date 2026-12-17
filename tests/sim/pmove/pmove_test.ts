@@ -1019,3 +1019,56 @@ Deno.test("a jump takes the landing frame's ground friction and acceleration fir
     assertNear(got, nq, 1e-2, `${vx} at ${fwd}: ${got} vs NetQuake ${nq}`);
   }
 });
+
+/**
+ * A floor whose surface is z -32 under hull 0 (a point) and z -8 under hull 1
+ * (the player), ending at a ledge: x 100 for the point, 116 for the player,
+ * whose hull the map's compiler grows 16 units
+ */
+function ledgeWorld() {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const hull = (edge, floor) =>
+    makeHull({
+      firstclipnode: 0,
+      lastclipnode: 1,
+      clipnodes: [
+        { planenum: 0, children: new Int16Array([CONTENTS_EMPTY, 1]) },
+        {
+          planenum: 1,
+          children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+        },
+      ],
+      planes: [plane(0, edge), plane(2, floor)],
+    });
+  return { hulls: [hull(100, -32), hull(116, -8)] };
+}
+
+Deno.test("friction over a ledge is the edgefriction cvar's, from a point trace ahead of the player", () => {
+  const slide = (x, edgefriction) => {
+    const state = worldMove(ledgeWorld(), [x, 0, -7.969], 0, 0);
+    state.velocity.set([320, 0, 0]);
+    const vars = createMovevars();
+    vars.edgefriction = edgefriction;
+    playerMove(state, vars);
+    const expected = new Float32Array([320, 0, 0]);
+    nqFriction(
+      expected,
+      320,
+      x > 84,
+      vars.friction,
+      edgefriction,
+      vars.stopspeed,
+      0.02,
+    );
+    return [state.velocity[0], expected[0]];
+  };
+  // the probe is 16 ahead: past the point hull's ledge from x 84 on
+  for (const [x, edge] of [[90, 4], [90, 0.5], [50, 4], [50, 0.5]]) {
+    const [got, nq] = slide(x, edge);
+    assertNear(got, nq, 1e-2, `x ${x}, edgefriction ${edge}: ${got} vs ${nq}`);
+  }
+});
