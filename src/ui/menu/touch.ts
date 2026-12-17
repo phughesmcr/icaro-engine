@@ -21,6 +21,7 @@ import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import {
   m_touch,
+  type MenuRow,
   menuState,
   mOnOff,
   mRow,
@@ -30,14 +31,21 @@ import {
 } from "./menu_state.ts";
 import { menuGame } from "./game.ts";
 import {
+  M_BIG_ROW,
+  mBigMoreAt,
+  mBigRowAt,
+  mBigRowsFirst,
+  mBigRowsNext,
+  mBigRowsShown,
+  mDrawBigMore,
+  mDrawBigRow,
   mDrawCharacter,
   mDrawCheckbox,
-  mDrawPic,
   mDrawSlider,
   mDrawTransPic,
+  mFill,
   mPrint,
   mPrintWhite,
-  mRowAt,
   mSliderTapFraction,
   SLIDER_TAP_LEFT,
 } from "./draw.ts";
@@ -49,156 +57,66 @@ import {
 
 // TOUCH CONTROLS MENU
 
-/** A Touch Controls slider: cvar, range and step */
-interface TouchSlider {
-  id?: undefined;
-  label: string;
-  cvar: string;
-  min: number;
-  max: number;
-  step: number;
-  /** The value shown, when it isn't the cvar's own */
-  read?: () => number;
-  /** What else a change does */
-  write?: (v: number) => void;
-  names?: undefined;
-  get?: undefined;
-  set?: undefined;
-  link?: undefined;
-}
-
-/** A Touch Controls choice: the cvar steps through the names, wrapping */
-interface TouchChoice {
-  id?: undefined;
-  label: string;
-  cvar: string;
-  names: readonly string[];
-  min?: undefined;
-  get?: undefined;
-  set?: undefined;
-  link?: undefined;
-}
-
-/** A Touch Controls toggle: the cvar flips between 0 and 1 */
-interface TouchToggle {
-  id?: undefined;
-  label: string;
-  cvar: string;
-  min?: undefined;
-  names?: undefined;
-  get?: undefined;
-  set?: undefined;
-  link?: undefined;
-}
-
-/** A Touch Controls toggle stored another way than a cvar */
-interface TouchSetting {
-  /** the row's mMenuRows id, there being no cvar to name it by */
-  id: string;
-  label: string;
-  cvar?: undefined;
-  min?: undefined;
-  names?: undefined;
-  get: () => boolean;
-  set: () => void;
-  link?: undefined;
-}
-
-/** A Touch Controls row that opens something: no value */
-interface TouchLink {
-  id: string;
-  label: string;
-  cvar?: undefined;
-  min?: undefined;
-  names?: undefined;
-  get?: undefined;
-  set: () => void;
-  link: true;
-}
-
+/** A row of either page */
 type TouchItem =
-  | TouchSlider
-  | TouchChoice
-  | TouchToggle
-  | TouchSetting
-  | TouchLink;
+  /** the three presets side by side */
+  | { kind: "preset"; label: string }
+  | {
+    kind: "slider";
+    label: string;
+    cvar: string;
+    min: number;
+    max: number;
+    step: number;
+    /** The value shown, when it isn't the cvar's own */
+    read?: () => number;
+    /** What else a change does */
+    write?: (v: number) => void;
+  }
+  /** the cvar steps through the names, wrapping */
+  | {
+    kind: "choice";
+    label: string;
+    cvar: string;
+    names: readonly string[];
+  }
+  /** the cvar flips between 0 and 1 */
+  | {
+    kind: "toggle";
+    label: string;
+    cvar: string;
+    /** shown only in a game that has the cvar */
+    optional?: true;
+  }
+  /** a toggle stored another way than a cvar */
+  | {
+    kind: "setting";
+    /** the row's mMenuRows id, there being no cvar to name it by */
+    id: string;
+    label: string;
+    get: () => boolean;
+    set: () => void;
+  }
+  /** opens something: no value */
+  | { kind: "link"; id: string; label: string; open: () => void };
 
-// Sliders: cvar, range and step. Toggles: cvar flipped between 0 and 1, or
-// get/set for settings stored another way.
-const touchItems = [
+type TouchSlider = Extract<TouchItem, { kind: "slider" }>;
+
+// The first page: what most players change
+const mainItems: readonly TouchItem[] = [
+  { kind: "preset", label: "Preset" },
   {
-    label: "            Look Speed",
+    kind: "slider",
+    label: "Look Speed",
     cvar: "touch_sensitivity",
     min: 0.25,
     max: 3,
     step: 0.25,
   },
-  {
-    label: "           Gyro Aiming",
-    cvar: "touch_gyro",
-    names: ["off", "always", "touching", "firing"],
-  },
-  {
-    label: "            Gyro Speed",
-    cvar: "touch_gyro_sensitivity",
-    min: 0.25,
-    max: 3,
-    step: 0.25,
-  },
-  {
-    label: "        Gyro Dead Zone",
-    cvar: "touch_gyro_deadzone",
-    min: 0,
-    max: 5,
-    step: 0.5,
-  },
-  {
-    label: "        Gyro Smoothing",
-    cvar: "touch_gyro_smooth",
-    min: 0,
-    max: 0.1,
-    step: 0.02,
-  },
-  {
-    id: "invert_look",
-    label: "           Invert Look",
-    get: () => m_pitch.value < 0,
-    set: () => cvarSetValue("m_pitch", -m_pitch.value),
-  },
-  { label: "           Left-Handed", cvar: "touch_lefthanded" },
-  { label: "      Look Screen-Size", cvar: "touch_look_screen" },
-  {
-    label: "     Look Acceleration",
-    cvar: "touch_look_accel",
-    min: 0,
-    max: 2,
-    step: 0.25,
-  },
-  {
-    label: "           Button Size",
-    cvar: "touch_size",
-    min: 0.6,
-    max: 2,
-    step: 0.1,
-  },
-  {
-    label: "        Button Opacity",
-    cvar: "touch_opacity",
-    min: 0.2,
-    max: 1,
-    step: 0.1,
-  },
-  // Web-only: opens the layout editor (touch_editor.ts)
-  {
-    id: "edit_layout",
-    label: "           Edit Layout",
-    set: () => cbufAddText("touch_editlayout\n"),
-    link: true,
-  },
-  { label: "             Vibration", cvar: "touch_haptics" },
   // Web-only: the autoaim cone of this browser's own server (touch.ts)
   {
-    label: "            Aim Assist",
+    kind: "slider",
+    label: "Aim Assist",
     cvar: "touch_aimassist",
     min: 0,
     max: AIM_ASSIST_MAX,
@@ -207,30 +125,198 @@ const touchItems = [
     read: () => touchAimAssistLevelOfCone(cvarVariableValue("sv_aim")),
     write: (v) => cvarSetValue("sv_aim", touchAimAssistCone(v)),
   },
-  // Last, and only for a game with the cvar (Quake): the HUD along the top
-  { label: "             Touch HUD", cvar: "touch_hud" },
-] satisfies TouchItem[];
+  {
+    kind: "slider",
+    label: "Button Size",
+    cvar: "touch_size",
+    min: 0.6,
+    max: 2,
+    step: 0.1,
+  },
+  { kind: "toggle", label: "Left-Handed", cvar: "touch_lefthanded" },
+  // Web-only: opens the layout editor (touch_editor.ts)
+  {
+    kind: "link",
+    id: "edit_layout",
+    label: "Edit Layout",
+    open: () => cbufAddText("touch_editlayout\n"),
+  },
+  {
+    kind: "link",
+    id: "advanced",
+    label: "Advanced",
+    open: () => mTouchShowPage(advancedItems),
+  },
+];
 
-// The rows this game shows: all but the last where it has no touch HUD
-function mTouchCount(): number {
-  return touchItems.length - (cvarFindVar("touch_hud") === null ? 1 : 0);
+const advancedItems: readonly TouchItem[] = [
+  {
+    kind: "choice",
+    label: "Gyro Aiming",
+    cvar: "touch_gyro",
+    names: ["off", "always", "touching", "firing"],
+  },
+  {
+    kind: "slider",
+    label: "Gyro Speed",
+    cvar: "touch_gyro_sensitivity",
+    min: 0.25,
+    max: 3,
+    step: 0.25,
+  },
+  {
+    kind: "slider",
+    label: "Gyro Dead Zone",
+    cvar: "touch_gyro_deadzone",
+    min: 0,
+    max: 5,
+    step: 0.5,
+  },
+  {
+    kind: "slider",
+    label: "Gyro Smoothing",
+    cvar: "touch_gyro_smooth",
+    min: 0,
+    max: 0.1,
+    step: 0.02,
+  },
+  {
+    kind: "setting",
+    id: "invert_look",
+    label: "Invert Look",
+    get: () => m_pitch.value < 0,
+    set: () => cvarSetValue("m_pitch", -m_pitch.value),
+  },
+  { kind: "toggle", label: "Look Screen-Size", cvar: "touch_look_screen" },
+  {
+    kind: "slider",
+    label: "Look Acceleration",
+    cvar: "touch_look_accel",
+    min: 0,
+    max: 2,
+    step: 0.25,
+  },
+  {
+    kind: "slider",
+    label: "Button Opacity",
+    cvar: "touch_opacity",
+    min: 0.2,
+    max: 1,
+    step: 0.1,
+  },
+  { kind: "toggle", label: "Vibration", cvar: "touch_haptics" },
+  // The HUD along the top (Quake)
+  { kind: "toggle", label: "Touch HUD", cvar: "touch_hud", optional: true },
+];
+
+// PRESETS
+
+export const TOUCH_PRESET_NAMES = ["Simple", "Standard", "Gyro"] as const;
+
+// One line per cvar: its value in each preset, in TOUCH_PRESET_NAMES order.
+// null is the cvar's default.
+export const TOUCH_PRESETS: Readonly<
+  Record<string, readonly [number | null, number | null, number | null]>
+> = {
+  touch_gyro: [0, null, 2], // 2: while a finger aims
+  touch_aimassist: [2, null, null],
+  touch_size: [1.3, null, null],
+  touch_sensitivity: [null, null, 0.75], // the gyro does the fine aiming
+};
+const presetCvars = Object.keys(TOUCH_PRESETS);
+
+// A preset cvar's row, for the read and write that go with it
+function mTouchSliderOf(cvar: string): TouchSlider | null {
+  for (const items of [mainItems, advancedItems]) {
+    for (const item of items) {
+      if (item.kind === "slider" && item.cvar === cvar) return item;
+    }
+  }
+  return null;
 }
 
-/** The Touch Controls row that sets cvar, or -1 (for tests). */
-export function mTouchRow(cvar: string): number {
-  return touchItems.findIndex((item) => item.cvar === cvar);
+function mTouchPresetValue(cvar: string, preset: number): number {
+  return TOUCH_PRESETS[cvar][preset] ??
+    Number(cvarFindVar(cvar)?.defaultString ?? 0);
 }
-const TOUCH_TOP = 48;
-let mTouchCursor = 0;
+
+/** The preset whose values are all in use, or -1 (Custom) */
+export function mTouchPreset(): number {
+  for (let p = 0; p < TOUCH_PRESET_NAMES.length; p++) {
+    let match = true;
+    for (let i = 0; match && i < presetCvars.length; i++) {
+      const cvar = presetCvars[i];
+      const value = mTouchSliderOf(cvar)?.read?.() ?? cvarVariableValue(cvar);
+      match = Math.abs(value - mTouchPresetValue(cvar, p)) < 1e-3;
+    }
+    if (match) return p;
+  }
+  return -1;
+}
+
+// Sets the cvars at once, not through the command buffer: iOS only takes the
+// gyro's permission request from inside the tap
+function mTouchSetPreset(preset: number) {
+  for (const cvar of presetCvars) {
+    const value = mTouchPresetValue(cvar, preset);
+    cvarSetValue(cvar, value);
+    mTouchSliderOf(cvar)?.write?.(value);
+  }
+}
+
+// From Custom, forward starts at the first preset and back at the last
+function mTouchStepPreset(dir: number) {
+  const n = TOUCH_PRESET_NAMES.length;
+  const now = mTouchPreset();
+  mTouchSetPreset(now < 0 ? (dir > 0 ? 0 : n - 1) : (now + dir + n) % n);
+}
+
+// PAGES
+
+/** The menu y of the first row */
+export const TOUCH_TOP = 26;
+// The preset names: x of the text, and of the left edge of what a tap takes
+const PRESET_X = [120, 180, 256];
+const PRESET_LEFT = [112, 174, 250];
+
+let mTouchPage = mainItems; // mainItems or advancedItems
+let mTouchItems = mainItems; // the page's rows in this game
+let mTouchCursor = 1; // not the presets, which a stray sideways drag would set
+let mTouchFirst = 0; // the first row on screen
+let mTouchMainCursor = 1; // the first page's, while on Advanced
+
+function mTouchShowPage(items: readonly TouchItem[]) {
+  if (mTouchPage === mainItems) mTouchMainCursor = mTouchCursor;
+  mTouchCursor = items === mainItems ? mTouchMainCursor : 0;
+  mTouchFirst = 0;
+  mTouchPage = items;
+  mTouchItems = items.filter((item) =>
+    item.kind !== "toggle" || item.optional !== true ||
+    cvarFindVar(item.cvar) !== null
+  );
+}
+
+function mTouchScroll() {
+  mTouchFirst = mBigRowsFirst(mTouchFirst, mTouchCursor, mTouchItems.length);
+}
+
+/**
+ * Puts the cursor on the row that sets cvar, on its page and scrolled into
+ * view, and returns the menu y of the row's middle (for tests).
+ */
+export function mTouchShowRow(cvar: string): number {
+  const has = (item: TouchItem) => "cvar" in item && item.cvar === cvar;
+  mTouchShowPage(mainItems.some(has) ? mainItems : advancedItems);
+  mTouchCursor = mTouchItems.findIndex(has);
+  mTouchScroll();
+  return TOUCH_TOP + (mTouchCursor - mTouchFirst + 0.5) * M_BIG_ROW;
+}
 
 export function mMenuTouchF(): void {
   setKeyDest(key_menu);
   menuState.mState = m_touch;
   menuState.mEntersound = true;
-}
-
-function mTouchItemIsSlider(item: TouchItem): item is TouchSlider {
-  return item.min !== undefined;
+  if (mTouchPage !== mainItems) mTouchShowPage(mainItems);
 }
 
 function mTouchItemValue(item: TouchSlider): number {
@@ -254,93 +340,149 @@ function mTouchItemSetFraction(item: TouchSlider, r: number) {
 function mTouchItemAdjust(item: TouchItem, dir: number) {
   qcServices.sLocalSound("misc/menu3.wav");
 
-  if (mTouchItemIsSlider(item)) {
-    const v = mTouchItemValue(item) + dir * item.step;
-    mTouchItemSetFraction(item, (v - item.min) / (item.max - item.min));
-  } else if (item.set !== undefined) {
-    item.set();
-  } else if (item.names !== undefined) {
-    // a choice: step through the names, wrapping
-    const n = item.names.length;
-    const v = Math.trunc(cvarVariableValue(item.cvar));
-    cvarSetValue(item.cvar, (((v + dir) % n) + n) % n);
-  } else {
-    cvarSetValue(item.cvar, cvarVariableValue(item.cvar) !== 0 ? 0 : 1);
+  switch (item.kind) {
+    case "preset":
+      mTouchStepPreset(dir);
+      break;
+    case "slider": {
+      const v = mTouchItemValue(item) + dir * item.step;
+      mTouchItemSetFraction(item, (v - item.min) / (item.max - item.min));
+      break;
+    }
+    case "choice": {
+      const n = item.names.length;
+      const v = Math.trunc(cvarVariableValue(item.cvar));
+      cvarSetValue(item.cvar, (((v + dir) % n) + n) % n);
+      break;
+    }
+    case "toggle":
+      cvarSetValue(item.cvar, cvarVariableValue(item.cvar) !== 0 ? 0 : 1);
+      break;
+    case "setting":
+      item.set();
+      break;
+    case "link":
+      item.open();
+      break;
+  }
+}
+
+function mTouchItemOn(
+  item: Extract<TouchItem, { kind: "toggle" | "setting" }>,
+): boolean {
+  return item.kind === "setting" ?
+    item.get() :
+    cvarVariableValue(item.cvar) !== 0;
+}
+
+function mTouchChoiceName(
+  item: Extract<TouchItem, { kind: "choice" }>,
+): string {
+  const v = Math.trunc(cvarVariableValue(item.cvar));
+  return item.names[v] ?? String(v);
+}
+
+function mTouchDrawPresets(y: number) {
+  const now = mTouchPreset();
+  for (let p = 0; p < TOUCH_PRESET_NAMES.length; p++) {
+    const name = TOUCH_PRESET_NAMES[p];
+    if (p === now) {
+      mFill(PRESET_X[p] - 4, y - 4, name.length * 8 + 8, 16, 73);
+      mPrintWhite(PRESET_X[p], y, name);
+    } else {
+      mPrint(PRESET_X[p], y, name);
+    }
   }
 }
 
 function mTouchDraw() {
   mDrawTransPic(16, 4, qcServices.drawCachePic(menuGame.pics.plaque));
-  const p = qcServices.drawCachePic(menuGame.pics.options);
-  mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
+  const title = mTouchPage === mainItems ? "Touch Controls" : "Touch: Advanced";
+  mPrintWhite((320 - title.length * 8) >> 1, 10, title);
 
-  mPrintWhite(112, 32, "Touch Controls");
+  mTouchScroll();
+  const count = mTouchItems.length;
+  const end = mTouchFirst + mBigRowsShown(count);
+  for (let i = mTouchFirst; i < end; i++) {
+    const item = mTouchItems[i];
+    const top = TOUCH_TOP + (i - mTouchFirst) * M_BIG_ROW;
+    const y = top + 8;
+    mDrawBigRow(top);
 
-  const count = mTouchCount();
-  for (let i = 0; i < count; i++) {
-    const item = touchItems[i];
-    const y = TOUCH_TOP + i * 8;
-    mPrint(16, y, item.label);
-
-    if (mTouchItemIsSlider(item)) {
-      mDrawSlider(220, y, mTouchItemFraction(item));
-    } else if (item.names !== undefined) {
-      const v = Math.trunc(cvarVariableValue(item.cvar));
-      mPrint(220, y, item.names[v] !== undefined ? item.names[v] : String(v));
+    if (item.kind === "preset") {
+      const custom = mTouchPreset() < 0;
+      mPrint(56, custom ? y - 4 : y, item.label);
+      if (custom) mPrintWhite(56, y + 5, "Custom");
+      mTouchDrawPresets(y);
     } else {
-      if (item.link === true) continue; // opens something: no value
-      mDrawCheckbox(
-        220,
+      mPrint(192 - item.label.length * 8, y, item.label);
+      if (item.kind === "slider") {
+        mDrawSlider(220, y, mTouchItemFraction(item));
+      } else if (item.kind === "choice") {
+        mPrint(220, y, mTouchChoiceName(item));
+      } else if (item.kind !== "link") {
+        mDrawCheckbox(220, y, mTouchItemOn(item));
+      }
+    }
+
+    if (i === mTouchCursor) {
+      mDrawCharacter(
+        item.kind === "preset" ? 106 : 200,
         y,
-        item.get !== undefined ?
-          item.get() :
-          cvarVariableValue(item.cvar) !== 0,
+        12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
       );
     }
   }
-
-  mDrawCharacter(
-    200,
-    TOUCH_TOP + mTouchCursor * 8,
-    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-  );
+  mDrawBigMore(TOUCH_TOP, mTouchFirst, count);
 }
 
 function mTouchKey(key: number) {
+  const item = mTouchItems[mTouchCursor];
+  const count = mTouchItems.length;
+
   switch (key) {
     case K_ESCAPE:
-      menuGame.mMenuOptionsF();
+      if (mTouchPage === mainItems) {
+        menuGame.mMenuOptionsF();
+      } else {
+        menuState.mEntersound = true;
+        mTouchShowPage(mainItems);
+      }
       break;
     case K_ENTER:
       menuState.mEntersound = true;
-      mTouchItemAdjust(touchItems[mTouchCursor], 1);
+      mTouchItemAdjust(item, 1);
       break;
     case K_UPARROW:
       qcServices.sLocalSound("misc/menu1.wav");
-      mTouchCursor = (mTouchCursor + mTouchCount() - 1) % mTouchCount();
+      mTouchCursor = (mTouchCursor + count - 1) % count;
       break;
     case K_DOWNARROW:
       qcServices.sLocalSound("misc/menu1.wav");
-      mTouchCursor = (mTouchCursor + 1) % mTouchCount();
+      mTouchCursor = (mTouchCursor + 1) % count;
       break;
     case K_LEFTARROW:
       // Arrows don't open a link row; Enter does (as in mOptionsKey)
-      if (touchItems[mTouchCursor].link === true) break;
-      mTouchItemAdjust(touchItems[mTouchCursor], -1);
+      if (item.kind !== "link") mTouchItemAdjust(item, -1);
       break;
     case K_RIGHTARROW:
-      if (touchItems[mTouchCursor].link === true) break;
-      mTouchItemAdjust(touchItems[mTouchCursor], 1);
+      if (item.kind !== "link") mTouchItemAdjust(item, 1);
       break;
   }
 }
 
 // Touch Controls menu: tap or click on row i
 function mTouchTouch(vx: number, i: number) {
-  const item = touchItems[i];
+  const item = mTouchItems[i];
   mTouchCursor = i;
 
-  if (mTouchItemIsSlider(item) && vx >= SLIDER_TAP_LEFT) {
+  if (item.kind === "preset") {
+    // a name picks that preset; the label only takes the cursor
+    let p = PRESET_LEFT.length - 1;
+    while (p >= 0 && vx < PRESET_LEFT[p]) p--;
+    qcServices.sLocalSound("misc/menu3.wav");
+    if (p >= 0) mTouchSetPreset(p);
+  } else if (item.kind === "slider" && vx >= SLIDER_TAP_LEFT) {
     qcServices.sLocalSound("misc/menu3.wav");
     mTouchItemSetFraction(item, mSliderTapFraction(vx));
   } else {
@@ -348,38 +490,63 @@ function mTouchTouch(vx: number, i: number) {
   }
 }
 
-function mTouchMenuRow(item: TouchItem) {
-  const id = "touch." + (item.id ?? item.cvar.replace(/^touch_/, ""));
-  if (mTouchItemIsSlider(item)) {
-    return mSliderRow(
-      id,
-      item.label,
-      mTouchItemFraction(item),
-      item.min,
-      item.max,
-    );
-  }
-  if (item.names !== undefined) {
-    const v = Math.trunc(cvarVariableValue(item.cvar));
-    return mRow(id, item.label, "choice", item.names[v] ?? String(v));
-  }
-  if (item.link === true) return mRow(id, item.label);
-  const on = item.get !== undefined ?
-    item.get() :
-    cvarVariableValue(item.cvar) !== 0;
-  return mRow(id, item.label, "toggle", mOnOff(on));
+// The "More" button
+function mTouchClickMore(_vx: number, vy: number): boolean {
+  const count = mTouchItems.length;
+  if (!mBigMoreAt(vy, TOUCH_TOP, count)) return false;
+  qcServices.sLocalSound("misc/menu1.wav");
+  mTouchFirst = mBigRowsNext(mTouchFirst, count);
+  mTouchCursor = mTouchFirst;
+  return true;
 }
 
-// The Touch Controls menu in menuScreens
+function mTouchMenuRow(item: TouchItem): MenuRow {
+  const name = item.kind === "link" || item.kind === "setting" ?
+    item.id :
+    item.kind === "preset" ?
+    "preset" :
+    item.cvar.replace(/^touch_/, "");
+  const id = "touch." + name;
+
+  switch (item.kind) {
+    case "preset":
+      return mRow(
+        id,
+        item.label,
+        "choice",
+        TOUCH_PRESET_NAMES[mTouchPreset()] ?? "Custom",
+      );
+    case "slider":
+      return mSliderRow(
+        id,
+        item.label,
+        mTouchItemFraction(item),
+        item.min,
+        item.max,
+      );
+    case "choice":
+      return mRow(id, item.label, "choice", mTouchChoiceName(item));
+    case "link":
+      return mRow(id, item.label);
+    default:
+      return mRow(id, item.label, "toggle", mOnOff(mTouchItemOn(item)));
+  }
+}
+
+// The Touch Controls menu in menuScreens. Its rows are big enough that a tap
+// acts at once (no dense).
 export const touchScreen = mScreen({
   draw: mTouchDraw,
   key: mTouchKey,
-  rowAt: (vy, slack) => mRowAt(vy, TOUCH_TOP, 8, mTouchCount(), slack),
+  rowAt: (vy) => {
+    mTouchScroll();
+    return mBigRowAt(vy, TOUCH_TOP, mTouchFirst, mTouchItems.length);
+  },
   hover: (row) => {
     mTouchCursor = row;
   },
   click: (row, vx) => mTouchTouch(vx, row),
+  clickScroll: mTouchClickMore,
   cursor: () => mTouchCursor,
-  dense: true,
-  rows: () => touchItems.slice(0, mTouchCount()).map(mTouchMenuRow),
+  rows: () => mTouchItems.map(mTouchMenuRow),
 });

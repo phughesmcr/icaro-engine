@@ -322,6 +322,72 @@ export function mRowAt(
   return Math.floor((vy - top) / height);
 }
 
+// BIG ROWS
+//
+// Web-only: a list with rows tall enough for a finger. A list too long for the
+// screen scrolls with its cursor and gets a "More" button under it.
+
+/** A big row's height in menu units: 43 CSS px on a 740x360 phone */
+export const M_BIG_ROW = 24;
+const BIG_ROWS_FIT = 7; // under a title, with no "More" button
+const BIG_X = 52; // clear of the plaque
+const BIG_W = 260;
+
+/** How many of count big rows show at once */
+export function mBigRowsShown(count: number): number {
+  return count <= BIG_ROWS_FIT ? count : BIG_ROWS_FIT - 1;
+}
+
+/** The first row shown: first, moved no further than it takes to show cursor */
+export function mBigRowsFirst(
+  first: number,
+  cursor: number,
+  count: number,
+): number {
+  const shown = mBigRowsShown(count);
+  if (cursor < first) first = cursor;
+  else if (cursor >= first + shown) first = cursor - shown + 1;
+  return Math.max(0, Math.min(first, count - shown));
+}
+
+/** The first row after a tap on "More": the next lot, or the top again */
+export function mBigRowsNext(first: number, count: number): number {
+  const shown = mBigRowsShown(count);
+  return first + shown >= count ? 0 : Math.min(first + shown, count - shown);
+}
+
+/** The row (of count, scrolled to first) under menu y, or -1 */
+export function mBigRowAt(
+  vy: number,
+  top: number,
+  first: number,
+  count: number,
+): number {
+  const row = mRowAt(vy, top, M_BIG_ROW, mBigRowsShown(count));
+  return row < 0 ? -1 : first + row;
+}
+
+/** The block behind one big row, whose text goes 8 units under y */
+export function mDrawBigRow(y: number): void {
+  mFill(BIG_X, y + 1, BIG_W, M_BIG_ROW - 2, 0);
+}
+
+/** Whether menu y is on the "More" button of a list that has one */
+export function mBigMoreAt(vy: number, top: number, count: number): boolean {
+  const shown = mBigRowsShown(count);
+  return shown < count && vy >= top + shown * M_BIG_ROW;
+}
+
+/** The "More" button under a list too long to show at once */
+export function mDrawBigMore(top: number, first: number, count: number): void {
+  const shown = mBigRowsShown(count);
+  if (shown >= count) return;
+  const y = top + shown * M_BIG_ROW;
+  const label = first + shown >= count ? "Back to the top" : "More...";
+  mDrawBigRow(y);
+  mPrintWhite(BIG_X + ((BIG_W - label.length * 8) >> 1), y + 8, label);
+}
+
 // Row of a cursor table (setup, game options) under menu y, or -1
 export function mTableRowAt(
   vy: number,
