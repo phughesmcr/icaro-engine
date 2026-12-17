@@ -149,6 +149,8 @@ Deno.test("an effect the server numbers and sends is drawn by the client", () =>
   assertEqual(cl.particlePrecache[2], "weather.te_rain", "named too");
 
   pointparticles(puff, [1, 2, 3], [10, 0, 0], 4);
+  // by number, not constant: DarkPlaces' 61 is the point with velocity
+  assertEqual(sv.datagram.data[0], 61, "svcdp_pointparticles");
   particles.count = 0;
   parse(sv.datagram);
   assertEqual(particles.count, 4, "count");
@@ -158,6 +160,7 @@ Deno.test("an effect the server numbers and sends is drawn by the client", () =>
   szClear(sv.datagram);
   pointparticles(puff, [1, 2, 3]);
   assertEqual(sv.datagram.cursize < 16, true, "the short form");
+  assertEqual(sv.datagram.data[0], 62, "svcdp_pointparticles1");
   particles.count = 0;
   parse(sv.datagram);
   assertEqual(particles.count, 1, "one, standing still");
@@ -273,6 +276,7 @@ Deno.test("trailparticles draws along the line, in either argument order", () =>
     f.set([0, 0, 0], OFS_PARM2);
     f.set([100, 0, 0], OFS_PARM3);
     pfTrailparticles();
+    assertEqual(sv.datagram.data[0], 60, "svcdp_trailparticles");
     particles.count = 0;
     cl.time += 1;
     parse(sv.datagram);

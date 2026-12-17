@@ -132,28 +132,9 @@ Known limits of prediction:
 
 ## Open issues
 
-- An infinite velocity or position isn't caught: `clampVelocity`
-  (`src/sim/check_velocity.ts`) tests for NaN only, where id's `IS_NAN` is true of
-  infinity too, sets the axis to 0 and warns.
 - With a mission pack or Quoth, a player whose `.weapon` is 0 gets a `svc_clientdata`
   one byte short, and the client misreads the rest of the message. id and Ironwail have
   this bug; QuakeSpasm doesn't.
-- `load` doesn't set `svs.serverflags`, so a `restart` before the next level gives the
-  runes of whatever ran before. id, QuakeSpasm and Ironwail have this bug;
-  Quakespasm-Spiked doesn't.
-- A player who joins a paused room isn't told that it is paused, as in NetQuake;
-  QuakeWorld tells them.
-- A player lost between `spawn` and `begin` leaves a solid body, because
-  `svDropClient` runs `ClientDisconnect` only for one who has begun. The reference
-  engines do the same; DarkPlaces doesn't.
-- Something that isn't a player and is left behind by the lift or train it rode can
-  hang in the air, because it keeps `FL_ONGROUND`. Quakespasm-Spiked's rule, which
-  id's doesn't have.
-- An item on a lift with a player in it can have its box shrunk to a point, as in
-  id's; only Quakespasm-Spiked leaves players out of that test.
-- A corpse caught inside a door or lift falls out of the map: a trace that starts
-  inside an entity forgets the floor it had already hit (`svClipToTouch`). id's bug,
-  which DarkPlaces fixes.
 - A flying or swimming monster that starts inside a wall moves through solid, as in
   id's.
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and the
@@ -230,6 +211,20 @@ Other differences:
   whichever joined first. id's pushes each entity once, in the order of the entity
   list, and held the train for good if the one behind came first. A rotating
   brush (`svPushRotate`) still does.
+- A trace that starts inside a brush entity (a corpse in a door) keeps the nearer
+  thing it has hit, and only sets `trace_startsolid`, as DarkPlaces does. id's lets
+  the door replace the hit, so the corpse forgot the floor and fell out of the map,
+  and a shot from inside a door went through walls. A box entity (a monster, a
+  player) still replaces it, as in id's: a rocket fired point-blank starts inside
+  the monster's expanded box, and naming the monster is what makes a direct hit.
+- Something that isn't a player and rides a door, lift or train (a grenade, an item)
+  keeps `FL_ONGROUND` while the push carries it, so it doesn't fall and land again
+  every frame, as in Quakespasm-Spiked. It loses it if a wall stops it while the
+  mover goes on; Quakespasm-Spiked keeps it, and the thing hangs in the air. id
+  clears it for every rider.
+- An item or a corpse (`SOLID_TRIGGER`, `SOLID_NOT`) is tested against brush entities
+  only for being stuck, as in Quakespasm-Spiked, so a player standing on the lift with
+  it doesn't shrink its box to a point; id and Ironwail test it against everything.
 - A trace to a position that isn't a finite number stops at its start; in id's it
   can loop for ever.
 - `load` clears each entity before reading it, the world too, as Ironwail does; id
