@@ -655,8 +655,14 @@ export function clTEntRand(): number {
 const _beamDist = new Float32Array(3);
 const _beamOrg = new Float32Array(3);
 
-/** @see WinQuake/cl_tent.c CL_UpdateTEnts */
-export function clUpdateTEnts(): void {
+/**
+ * `localOrigin`: where the local player's beams start (the predicted origin,
+ * which clPredictMove has only just worked out); null: the view entity's.
+ * @see WinQuake/cl_tent.c CL_UpdateTEnts
+ */
+export function clUpdateTEnts(
+  localOrigin: ArrayLike<number> | null = null,
+): void {
   numTempEntities = 0;
 
   clTEntSRand(Math.floor(cl.time * 1000)); //johnfitz -- freeze beams when paused
@@ -674,7 +680,10 @@ export function clUpdateTEnts(): void {
 
     // if coming from the player, update the start position
     if (b.entity === cl.viewentity) {
-      vectorCopy(clEntities[cl.viewentity].origin, b.start);
+      vectorCopy(
+        localOrigin !== null ? localOrigin : clEntities[cl.viewentity].origin,
+        b.start,
+      );
     }
 
     // a scripted trail is drawn in place of the models; each beam has its own,

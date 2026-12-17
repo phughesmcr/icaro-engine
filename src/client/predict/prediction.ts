@@ -721,7 +721,8 @@ const MAX_PRED_MSEC = 1000;
  *
  * Not in QW: unless cl_predict_players is set, other players are not
  * extrapolated but put `frac` (clLerpPoint's) of the way from the previous
- * snapshot to the newest. dopred = false gives the newest (demo playback).
+ * snapshot to the newest, and so does dopred = false (demo playback, which
+ * does not extrapolate).
  * @see QW/client/cl_ents.c CL_SetUpPlayerPrediction
  */
 export function clSetUpPlayerPrediction(
@@ -773,11 +774,9 @@ export function clSetUpPlayerPrediction(
     vectorCopy(pplayer.stateVelocity, pplayer.velocity);
     vectorCopy(pplayer.cmd.angles, pplayer.angles);
 
-    if (dopred === false) {
-      continue;
-    }
-
-    if (cl_predict_players.value === 0) {
+    // Demos hold every frame the server sent, so nothing is extrapolated,
+    // but the players are still put between the snapshots.
+    if (dopred === false || cl_predict_players.value === 0) {
       // at the render time (lerp.ts); not in its snapshot yet, the newest
       if (clLerpFromSequence() < 0) {
         clInterpolatePlayer(pplayer, frac);

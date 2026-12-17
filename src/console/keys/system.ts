@@ -680,10 +680,12 @@ export class KeySystem {
       return;
     }
 
-    // During demo playback, most keys bring up the main menu.
+    // During demo playback, most keys bring up the main menu. Tab does not,
+    // so the scores can be shown (QuakeSpasm, Ironwail; WinQuake has no
+    // exemption).
     if (
       this.#cls.demoplayback && this.#consoleKeys[key] === 1 &&
-      this.state.keyDest === key_game
+      this.state.keyDest === key_game && key !== K_TAB
     ) {
       this.#menuHooks.toggleMenu();
       return;
