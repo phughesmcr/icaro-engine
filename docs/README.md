@@ -34,6 +34,8 @@ Code cites these.
   agents.
 - [shipping-a-game.md](design/shipping-a-game.md): how someone else builds and
   ships a game on Icaro. Accepted, not built.
+- [horde-game.md](design/horde-game.md): the proof game, a multiplayer horde party
+  game. Waits for the owner's approval; moves to the game's own repository.
 
 ## Reviews and measurements
 
