@@ -54,9 +54,9 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 | Choosing a skill with a map | IW | missing | a map starts at the current skill |
 | Left stick and held buttons in menus | QS, IW | missing | the stick works only in VR, and a held button doesn't repeat |
 | Chat lines over 31 characters | QS, IW | missing | id's limit; theirs is 255 |
-| More rows in the key bindings menu: quick save and load, scores, chat, screenshot, and the load, save, maps and options menus | IW | missing | Ironwail also has a page for gamepad buttons, a search, and three keys for an action where Icaro has two |
-| A mod's own rows in that menu (`bindlist.lst`) | IW, QSS | missing | |
-| `impulse` with a list, which takes the best weapon you have ammo for (`impulse 8 7 5`) | QSS | missing | only the first number is used |
+| More rows in the key bindings menu: quick save and load, scores, chat, screenshot, and the load, save, maps and options menus | IW | done | rows whose command the game lacks are left out (no maps menu in the base). Ironwail also has a page for gamepad buttons, a search, and three keys for an action where Icaro has two |
+| A mod's own rows in that menu (`bindlist.lst`) | IW, QSS | done | read when the menu opens; a list missing a required row (Ironwail's, `+voip` too) is ignored with a warning. Icaro adds limits for an untrusted list (64 KiB, 128 rows, no quote or control character in a command), and the rows are bound directly, not through `bind`. Rows are checked for existing commands only for the mod's and the menu's own |
+| `impulse` with a list, which takes the best weapon you have ammo for (`impulse 8 7 5`) | QSS | done | the weapon table is the game's (`GameClient.weaponImpulseUsable`); the base has none, so there the first number is sent |
 | `bf` with a colour | QSS | missing | always id's gold flash |
 | Codes at the start of a centre print (`/P`, `/W`, `/F`, `/I`) | QSS, FTE | missing | they show as text |
 | Entities attached to another by the server (`setattachment`) | QSS, FTE | missing | done for client QuakeC's own entities |

@@ -176,6 +176,15 @@ function mKeysCommandExists(command: string): boolean {
   return cmdExists(word) || cmdAliasExists(word);
 }
 
+// a control character, or a quote if `quotes`: neither goes into a binding
+function mKeysUnsafe(text: string, quotes: boolean): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 32 || c === 127 || (quotes && c === 34)) return true;
+  }
+  return false;
+}
+
 /**
  * Adds one row of bindlist.lst to `custom`: "-" is a gap, +klook and +mlook
  * are skipped as deprecated, and a command the movement or the last rows
@@ -187,7 +196,7 @@ function mKeysAddCustomEntry(custom: MenuBind[], cmd: string, desc: string) {
   if (cmd === "-") cmd = "";
   if (cmd !== "") {
     if (
-      cmd.length > BINDLIST_MAX_COMMAND || /[\x00-\x1f\x7f"]/.test(cmd)
+      cmd.length > BINDLIST_MAX_COMMAND || mKeysUnsafe(cmd, true)
     ) {
       conDPrintf('Skipping unusable key binding: "%s"\n', cmd);
       return;
@@ -208,7 +217,8 @@ function mKeysAddCustomEntry(custom: MenuBind[], cmd: string, desc: string) {
     }
   }
   if (custom.length >= BINDLIST_MAX_ROWS) return;
-  desc = desc.replace(/[\x00-\x1f\x7f]/g, "").slice(0, BINDLIST_MAX_LABEL);
+  desc = Array.from(desc).filter((ch) => !mKeysUnsafe(ch, false)).join("")
+    .slice(0, BINDLIST_MAX_LABEL);
   custom.push([cmd, desc !== "" ? desc : cmd]);
 }
 
