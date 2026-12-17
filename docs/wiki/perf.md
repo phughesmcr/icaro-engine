@@ -45,6 +45,7 @@ unless the row says otherwise.
 | 2026-12-17 | All JavaScript memory, page and server Worker, objects and buffers after a collection, on the first map loaded, WebGPU, Chromium on a Mac | `lq_e1m1` 246 MB on 16 December, before the memory fixes, and 215 after: the page's 48 of objects and 95 of buffers, the Worker's 30 and 42. `ad_sepulcher` about 1,610 and 1,480 from the dev server; 1,440 from the built client. The base's `start` 75 |
 | 2026-12-17 | The same total with the game files in the browser's storage, as players have them, before and after the Worker read them only when needed | LibreQuake's `lq_e1m1` 214 and 195 MB; id's `e1m1` 196 and 146; `ad_sepulcher` 1,456 and 1,267, with the page's process 1,630 and 1,440 and its load 3.5 and 3.7 s (medians of 3) |
 | 2026-12-17 | The 3D view limited to 1440 lines (`vid_viewlimit`) against no limit, `ad_sepulcher`, M4 Pro, Chromium | 2880x1800: the view's buffers 59 MB without and 42 with, median GPU time 4.4 and 3.6 ms on WebGPU, 5.2 and 4.5 on WebGL2. 3840x2160: 95 and 42 MB, 5.8 and 3.8 ms, 7.0 and 4.8 |
+| 2026-12-17 | All JavaScript memory with the game files in the browser's storage, measured the same way, before and after clipnodes and hull 0 became typed arrays, medians of 5 | `lq_e1m1` 196 and 189 MB: 3.2 MB less of objects in each of page and Worker, and 1.3 less of buffers in the two together. `ad_sepulcher` 1,266 and 1,203: 25 MB less of objects in each, and 13 less of buffers together. Load 1.16 and 1.17 s, 3.64 and 3.64 s. In Deno, a predicted move took 8 to 29% less time |
 
 ### How entities are stored
 
@@ -72,9 +73,9 @@ Known ways to save, which nobody has scheduled:
     and 250 for Arcane Dimensions. It can't read a stored file synchronously, as
     the Worker does;
   - the map's geometry is an object and several typed-array views for each
-    surface, edge and node. The views alone take 19 MB on the page and 15 in the
-    Worker on `lq_e1m1`. Flat arrays would save about 17 MB in each there, and
-    180 on `ad_sepulcher` (estimated);
+    surface, edge, vertex, node, leaf and plane. Flat arrays would save about
+    13 MB in each of page and Worker on `lq_e1m1`, and 150 on `ad_sepulcher`
+    (estimated). Clipnodes and hull 0 are flat already;
   - textures keep a CPU copy, 15 MB on `lq_e1m1`, and light maps 9. The textures'
     are read again after a lost GPU context and by `gl_picmip`;
   - each network snapshot holds an object an entity: 3.6 MB in each of page and
