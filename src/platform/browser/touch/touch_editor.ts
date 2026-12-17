@@ -39,8 +39,8 @@ import {
   tlSetButton,
   tlSetCustom,
   tlStickSide,
-  tlUpright,
   tlStore,
+  tlUpright,
 } from "./touch_layout.ts";
 import {
   type ButtonState,

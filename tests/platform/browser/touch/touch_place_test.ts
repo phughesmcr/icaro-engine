@@ -84,7 +84,14 @@ Deno.test("upright, the controls keep on screen, apart and under the crosshair",
           const oldW = window.innerWidth;
           const oldH = window.innerHeight;
           try {
-            tl.tlSetButton("touch-fire2", undefined, undefined, undefined, false, true);
+            tl.tlSetButton(
+              "touch-fire2",
+              undefined,
+              undefined,
+              undefined,
+              false,
+              true,
+            );
             tl.tlAddCustom("USE", "impulse 1");
             tl.tlAddCustom("GO", "impulse 2");
             for (const [w, h] of [[375, 812], [360, 740], [320, 568]]) {
@@ -115,7 +122,10 @@ Deno.test("upright, the controls keep on screen, apart and under the crosshair",
             tl.tlMoveButton("touch-fire", 600, 112);
             touch.touchFrame();
             const r = styleBox(byId(page.body, "touch-fire"), 320, 568);
-            assert(r.left >= 0 && r.right <= 320, "a moved button is on screen");
+            assert(
+              r.left >= 0 && r.right <= 320,
+              "a moved button is on screen",
+            );
           } finally {
             window.innerWidth = oldW;
             window.innerHeight = oldH;

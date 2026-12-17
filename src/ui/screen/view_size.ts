@@ -246,8 +246,8 @@ export function scrCalcRefdef(): void {
   // ...but for an upright phone's (scrViewWiden)
   const widen = scrViewWiden(_rRefdef.vrect.width, _rRefdef.vrect.height);
   if (widen !== 1) {
-    _rRefdef.fovY =
-      Math.atan(Math.tan(_rRefdef.fovY * Math.PI / 360) * widen) * 360 /
+    _rRefdef.fovY = Math.atan(Math.tan(_rRefdef.fovY * Math.PI / 360) * widen) *
+      360 /
       Math.PI;
   }
   _rRefdef.viewWiden = widen;
