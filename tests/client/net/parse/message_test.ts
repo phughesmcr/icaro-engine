@@ -66,6 +66,7 @@ const { szClear } = sizebuf;
 const { msgWriteByte, msgWriteLong, msgWriteString } = msgIo;
 const { msgWriteShort } = msgIo;
 await import("../../../support/model_bind.ts");
+const { comArgsState } = await import("../../../../src/console/args_state.ts");
 const {
   comAddPack,
   comFileUnfetched,
@@ -204,11 +205,14 @@ async function addStoredPak(entries) {
     view.setInt32(entry + 60, body.length, true);
     pos += body.length;
   });
+  const wasModified = comArgsState.comModified;
   comSetOnDemandBlobs(true);
   try {
-    comAddPack(await comOpenBlobPak(new Blob([bytes]), "stored.pak"));
+    // path id 0: a fresh search path would make this the base, for later tests
+    comAddPack(await comOpenBlobPak(new Blob([bytes]), "stored.pak"), 0);
   } finally {
     comSetOnDemandBlobs(false);
+    comArgsState.comModified = wasModified; // not the original pak0
   }
 }
 
