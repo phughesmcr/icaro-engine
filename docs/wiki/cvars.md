@@ -45,7 +45,7 @@ variables, about 150 of which Icaro has.
 Defaults that differ from QuakeSpasm or Ironwail. This isn't every one; each area's
 page has its own:
 
-- `hudstyle` is 0, Quake's status bar; Ironwail's is 2, its modern HUD.
+- `hudstyle` is 2, Ironwail's default, its modern HUD; 0 is Quake's status bar. The touch HUD (`touch_hud`) replaces it on touch.
 - `vid_vsync` is 1; both use 0.
 - `gl_texture_anisotropy` is 1, as in QuakeSpasm; Ironwail has 8.
 - `r_particles` is 1 (round) and `scr_conspeed` 500, as in QuakeSpasm; Ironwail has 2

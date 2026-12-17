@@ -19,6 +19,7 @@ import { host_maxfps } from "../../src/sim/rules_cvars.ts";
 import { HOST_NETINTERVAL, hostTiming } from "../../src/sim/frame_clock.ts";
 import { hostWorkerFrame } from "../../src/server/server_frame.ts";
 import {
+  cl_alwaysrun,
   cl_yawspeed,
   clAccumulateCmd,
   inMlook,
@@ -297,6 +298,7 @@ function turnFor(mlook) {
   const oldRight = inRight.state;
   const oldMlook = inMlook.state;
   const oldFreelook = freelook.value;
+  const oldAlwaysrun = cl_alwaysrun.value;
   // _Host_NetFrame sends and accumulates commands through the ClientHost
   const unbind = TC_BindClientHost({
     sendCmd: clSendCmd,
@@ -308,6 +310,7 @@ function turnFor(mlook) {
     inRight.state = 1;
     inMlook.state = mlook ? 1 : 0;
     freelook.value = mlook ? 1 : 0;
+    cl_alwaysrun.value = 0; // running turns faster (cl_anglespeedkey)
     cl.viewangles[1] = 0;
     let turned = 0;
     let elapsed = 0;
@@ -333,6 +336,7 @@ function turnFor(mlook) {
     inRight.state = oldRight;
     inMlook.state = oldMlook;
     freelook.value = oldFreelook;
+    cl_alwaysrun.value = oldAlwaysrun;
     unbind();
   }
 }

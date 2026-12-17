@@ -183,7 +183,11 @@ Deno.test("a first run in hipnotic keeps WASD over its default.cfg", async () =>
   startup({}, () => {
     assertJson(moveBinds(), WEB, "web defaults after hipnotic's");
     assertJson(bind("t"), "messagemode", "hipnotic's other binds");
-    assertJson(cvar.cvarVariableString("cl_forwardspeed"), "400", "run");
+    assertJson(
+      cvar.cvarVariableString("cl_forwardspeed"),
+      "200",
+      "no speed set",
+    );
   });
 });
 
@@ -305,8 +309,7 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
   const changes = [
     ["gamma", "0.5", "1"],
     ["volume", "0.1", "0.7"],
-    // resetcfg first, then the web defaults' value
-    ["cl_forwardspeed", "300", "400"],
+    ["cl_forwardspeed", "300", "200"],
     ["test_reset_saved", "9", "3"],
   ];
   const values = () => changes.map(([name]) => cvar.cvarVariableString(name));

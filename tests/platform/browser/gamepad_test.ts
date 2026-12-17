@@ -34,7 +34,12 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
+// The response the tests below measure: each test starts from these, not
+// from the defaults (IRONWAIL_JOY_DEFAULTS), so a change of default doesn't
+// change every expected number
 const JOY_CVARS = {
+  joy_sensitivity_yaw: "140",
+  joy_sensitivity_pitch: "150",
   joy_deadzone_look: "0.12",
   joy_deadzone_move: "0.15",
   joy_outer_threshold_look: "0",
@@ -64,6 +69,8 @@ function poll(axes) {
   };
 }
 
+const { cl_alwaysrun } = await import("../../../src/client/input.ts");
+
 function withPad(settings, fn) {
   const hadGetGamepads = Object.getOwnPropertyDescriptor(
     navigator,
@@ -77,6 +84,7 @@ function withPad(settings, fn) {
   const oldDest = keyState.keyDest;
   const oldYaw = cl.viewangles[YAW];
   const saved = {};
+  let alwaysrun = null;
 
   try {
     keyState.keyDest = keyCodes.key_game;
@@ -85,10 +93,14 @@ function withPad(settings, fn) {
       saved[name] = cvar.cvarFindVar(name).string;
       cvar.cvarSet(name, settings[name] ?? JOY_CVARS[name]);
     }
+    // the stick walks at cl_forwardspeed: these test its shape, not running
+    alwaysrun = cl_alwaysrun.value;
+    cl_alwaysrun.value = 0;
 
     fn();
   } finally {
     for (const name of Object.keys(saved)) cvar.cvarSet(name, saved[name]);
+    if (alwaysrun !== null) cl_alwaysrun.value = alwaysrun;
     hostTiming.hostFrametime = oldFrametime;
     keyState.keyDest = oldDest;
     cl.viewangles[YAW] = oldYaw;
@@ -101,8 +113,21 @@ function withPad(settings, fn) {
 // inInit registers web_input.ts's cvars
 withInputDom(input, () => {});
 
-Deno.test("gamepad cvars are registered with Ironwail's names and the old feel as default", () => {
-  for (const [name, value] of Object.entries(JOY_CVARS)) {
+// Ironwail in_sdl.c's defaults
+const IRONWAIL_JOY_DEFAULTS = {
+  joy_deadzone_look: "0.175",
+  joy_deadzone_move: "0.175",
+  joy_outer_threshold_look: "0.02",
+  joy_outer_threshold_move: "0.02",
+  joy_exponent: "2",
+  joy_exponent_move: "2",
+  joy_sensitivity_yaw: "240",
+  joy_sensitivity_pitch: "130",
+  joy_deadzone_trigger: "0.2",
+};
+
+Deno.test("gamepad cvars are registered with Ironwail's names and defaults", () => {
+  for (const [name, value] of Object.entries(IRONWAIL_JOY_DEFAULTS)) {
     const v = cvar.cvarFindVar(name);
     if (v === null) throw new Error(`${name} not registered`);
     if (v.string !== value) {
@@ -112,7 +137,7 @@ Deno.test("gamepad cvars are registered with Ironwail's names and the old feel a
   }
 });
 
-Deno.test("the default deadzone matches the old per-axis response on a single axis", () => {
+Deno.test("the pinned deadzone gives the per-axis response on a single axis", () => {
   withPad({}, () => {
     assertNear(
       poll([0, -0.1, 0, 0]).forward,
@@ -120,7 +145,7 @@ Deno.test("the default deadzone matches the old per-axis response on a single ax
       1e-4,
       "inside the move deadzone",
     );
-    // old: ( 0.5 - 0.15 ) / 0.85 of cl_forwardspeed 200
+    // linear: ( 0.5 - 0.15 ) / 0.85 of cl_forwardspeed 200
     assertNear(
       poll([0, -0.5, 0, 0]).forward,
       200 * 0.35 / 0.85,
@@ -721,7 +746,7 @@ Deno.test("joy_sensitivity_yaw sets the look speed, joy_swapmovelook swaps the s
   const sens = cvar.cvarFindVar("joy_sensitivity_yaw");
   const swap = cvar.cvarFindVar("joy_swapmovelook");
   if (sens === null || swap === null) throw new Error("cvars not registered");
-  assertEqual(sens.string, "140", "default keeps the old look speed");
+  assertEqual(sens.string, "240", "Ironwail's look speed");
   assertEqual(swap.string, "0", "default sticks");
 
   const oldSens = sens.string;
@@ -731,7 +756,7 @@ Deno.test("joy_sensitivity_yaw sets the look speed, joy_swapmovelook swaps the s
       cvar.cvarSet("joy_sensitivity_yaw", "240");
       assertNear(poll([0, 0, 1, 0]).yaw, -240, 1e-4, "joy_sensitivity_yaw 240");
 
-      cvar.cvarSet("joy_sensitivity_yaw", oldSens);
+      cvar.cvarSet("joy_sensitivity_yaw", "140");
       cvar.cvarSet("joy_swapmovelook", "1");
       assertNear(poll([0, 0, 0, -1]).forward, 200, 1e-4, "right stick moves");
       assertNear(poll([1, 0, 0, 0]).yaw, -140, 1e-4, "left stick looks");

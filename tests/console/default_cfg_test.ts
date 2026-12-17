@@ -240,8 +240,9 @@ Deno.test("startup: a first run on the base keeps WASD over id's default.cfg", (
     assertEqual(bind("t"), "messagemode", "the base's other binds");
     assertEqual(bind("MOUSE2"), "+forward", "the base's other binds");
     assertEqual(bind("z"), "+zoom", "zoom key");
-    assertEqual(cvar.cvarVariableString("cl_forwardspeed"), "400", "forward");
-    assertEqual(cvar.cvarVariableString("cl_backspeed"), "400", "back");
+    // the web defaults set no speed: forward and back stay at id's 200
+    assertEqual(cvar.cvarVariableString("cl_forwardspeed"), "200", "forward");
+    assertEqual(cvar.cvarVariableString("cl_backspeed"), "200", "back");
   });
 });
 
@@ -249,11 +250,19 @@ const source = (name) => cvar.cvarFindVar(name).source;
 
 Deno.test("startup: a cvar's source names the config that set it last", () => {
   startup(null, () => {
-    assertEqual(source("cl_forwardspeed"), "default.cfg", "web defaults");
+    assertEqual(
+      source("cl_forwardspeed") === "default.cfg",
+      false,
+      "the web defaults set no speed",
+    );
   });
   startup('cl_forwardspeed "250"\n', () => {
     assertEqual(source("cl_forwardspeed"), "config.cfg", "saved config");
-    assertEqual(source("cl_backspeed"), "default.cfg", "not in the save");
+    assertEqual(
+      source("cl_backspeed") === "config.cfg",
+      false,
+      "not in the save",
+    );
   });
 });
 
@@ -289,7 +298,11 @@ Deno.test("startup: a quake.rc without exec default.cfg or config.cfg still gets
   // inserted by host.ts, not read by exec
   startup('cl_forwardspeed "250"\n', () => {
     assertEqual(source("cl_forwardspeed"), "config.cfg", "saved config");
-    assertEqual(source("cl_backspeed"), "default.cfg", "web defaults");
+    assertEqual(
+      source("cl_backspeed") === "config.cfg",
+      false,
+      "not in the save",
+    );
   });
 
   addPak("rc.pak", { "quake.rc": QUAKE_RC });
@@ -320,7 +333,7 @@ Deno.test("startup: a mod's default.cfg wins over the web defaults and loses to 
     assertEqual(bind("w"), "impulse 21", "the mod's bind");
     assertEqual(bind("a"), "+moveleft", "web default the mod leaves alone");
     assertEqual(cvar.cvarVariableString("cl_backspeed"), "150", "the cvar");
-    assertEqual(cvar.cvarVariableString("cl_forwardspeed"), "400", "web");
+    assertEqual(cvar.cvarVariableString("cl_forwardspeed"), "200", "the other");
   });
 
   startup('bind "w" "+jump"\ncl_backspeed "250"\n', () => {

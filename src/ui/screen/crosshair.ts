@@ -14,9 +14,9 @@ import { scrVrect } from "./view_size.ts";
 /**
  * The crosshair draw from gl_screen.c SCR_UpdateScreen, split out under
  * FitzQuake's name. GLQuake draws '+' at the centre of scr_vrect, during demo
- * playback too. cl_crossx and cl_crossy are registered but, as in GLQuake,
- * not read: only the software renderer's view.c V_RenderView (#ifndef
- * GLQUAKE) offsets the crosshair by them.
+ * playback too. Icaro has no cl_crossx or cl_crossy: GLQuake
+ * registers them but reads neither, only the software renderer's view.c
+ * V_RenderView (#ifndef GLQUAKE) offsets the crosshair by them.
  *
  * Deviations, both from FitzQuake/Ironwail SCR_DrawCrosshair:
  * - The glyph is centred (- 4). id's C puts its top-left corner at the
