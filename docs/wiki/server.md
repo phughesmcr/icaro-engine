@@ -138,11 +138,6 @@ Known limits of prediction:
 - With a mission pack or Quoth, a player whose `.weapon` is 0 gets a `svc_clientdata`
   one byte short, and the client misreads the rest of the message. id and Ironwail have
   this bug; QuakeSpasm doesn't.
-- A player who joins a paused room isn't told that it is paused, as in NetQuake;
-  QuakeWorld tells them.
-- A player lost between `spawn` and `begin` leaves a solid body, because
-  `svDropClient` runs `ClientDisconnect` only for one who has begun. The reference
-  engines do the same; DarkPlaces doesn't.
 - A swimmer can't climb out onto a door, a lift or any other brush entity, only onto
   the world: `checkWaterJump` in `src/sim/pmove/pmove.ts` looks for the ledge with
   `pointContents`, which skips solid entities, and misses a ledge thinner than about 8
