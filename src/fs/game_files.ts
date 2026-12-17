@@ -88,6 +88,21 @@ export function comAddEnginePak(url: string): Promise<boolean> {
   return defaultPakFs.addEnginePak(url);
 }
 
+/**
+ * The mounted paks fetched whole, by URL: what a server Worker is given rather
+ * than fetch them again. The player's own go to it as Blobs (`comUserPaks`).
+ */
+export function comFetchedPaks(): Map<string, ArrayBuffer> {
+  const paks = new Map<string, ArrayBuffer>();
+  const own = comUserPaks();
+  for (const { pack, path } of comMounts().packs) {
+    if (path === null || own.has(path.toLowerCase())) continue;
+    // loadPackFile's buffer is the response's, never a SharedArrayBuffer
+    if (pack.data !== null) paks.set(path, pack.data as ArrayBuffer);
+  }
+  return paks;
+}
+
 /** Adds a loaded `Pack` to the front of the default search path. */
 export function comAddPack(
   pack: Pack,

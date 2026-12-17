@@ -16,7 +16,12 @@ import {
 } from "../../../src/platform/browser/url_config.ts";
 import { introGate } from "./intro.ts";
 import { pwaInitLaunchQueue } from "./pwa_launch.ts";
-import { pakOnPrefetched } from "../../../src/platform/pak_prefetch.ts";
+import {
+  PAK_BASE_URL,
+  PAK_ENGINE_URL,
+  pakOnPrefetched,
+  pakPrefetch,
+} from "../../../src/platform/pak_prefetch.ts";
 import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
@@ -114,6 +119,10 @@ async function main() {
     // No game starts, and neither LibreQuake nor a player's data is fetched,
     // before a person presses Play on the intro page
     const base = await introGate(urlParams);
+    // Icaro's own paks arrive beside the engine's code, not after it (the
+    // launcher has asked for them already if it was up for a moment)
+    pakPrefetch(PAK_ENGINE_URL);
+    if (base === "icaro") pakPrefetch(PAK_BASE_URL);
 
     // Every URL parameter is checked in url_config.ts; the messages say
     // what it ignored. The engine chunk parses them (engineParseURL), as the

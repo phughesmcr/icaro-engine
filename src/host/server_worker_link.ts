@@ -1,12 +1,11 @@
 // Origin: Icaro
 /**
  * The page's side of a server in a Worker:
- * starts server_worker.ts over the page's mounts and, once it is ready,
+ * starts server_worker.ts over the page's mounts,
  * puts a MessagePort driver in loopback's place, installs the localServer()
  * view and link the client and the host commands use, ticks the Worker's
  * clock from hostFrame, mirrors cvars both ways, prints the Worker's
- * console text and keeps the save slots it writes. A Worker that doesn't
- * start leaves the page to run the server itself.
+ * console text and keeps the save slots it writes.
  *
  * Touches no DOM, so the headless host (host.ts) and its tests run
  * it too.
@@ -37,10 +36,7 @@ import type { DebugServerView } from "../platform/ports/view_port.ts";
 import { netSetLocalDriver } from "../net/transports.ts";
 import { comEnsureFile } from "../fs/game_files.ts";
 import { urlCfgMapPathIsSafe } from "../platform/sys.ts";
-import {
-  createMsgPortDriver,
-  type MsgPortDriver,
-} from "../net/message_port.ts";
+import { createMsgPortDriver } from "../net/message_port.ts";
 import { clientHostState } from "./client_port.ts";
 import { rtcSetHostRelay } from "../platform/browser/net/webrtc.ts";
 import { rtcRelayPage } from "../platform/browser/net/rtc_relay.ts";
@@ -54,7 +50,6 @@ import {
 import { AUTOSAVE_SLOT, SAVE_STORAGE_PREFIX } from "../platform/save_names.ts";
 import { saveStore } from "../platform/save_store.ts";
 import {
-  SW_READY_TIMEOUT_MS,
   type SWInit,
   swIsServerKey,
   type SWMount,
@@ -74,6 +69,7 @@ interface ServerWorkerMounts {
    */
   readonly game: string;
   readonly mounts: readonly SWMount[];
+  readonly paks: ReadonlyMap<string, ArrayBuffer>;
   readonly userPaks: ReadonlyMap<string, Blob>;
   readonly userFiles: ReadonlyMap<string, Blob>;
   readonly looseDirs: readonly string[];
@@ -81,18 +77,23 @@ interface ServerWorkerMounts {
 
 /**
  * How long a tick may go unanswered, in seconds of page frames, before the
- * Worker counts as hung; and while it loads a map, as long as gl_screen.c
- * SCR_UpdateScreen keeps a loading plaque up.
+ * Worker counts as hung; and while it starts or loads a map, as long as
+ * gl_screen.c SCR_UpdateScreen keeps a loading plaque up.
  */
 const SW_HUNG_S = 5;
 const SW_LOADING_HUNG_S = 60;
 
-/** A started Worker, ready for the page's hostInit. */
+/** The page's side of its server Worker. */
 export interface ServerWorker {
   /** What the renderer draws r_showbboxes from. */
   readonly debugView: DebugServerView;
-  /** Before hostInit: the driver, the view and link, the ticker. */
-  install(): void;
+  /**
+   * For a harness, which unlike the page waits for it: resolves with null once
+   * it is ready, or with why it didn't start.
+   */
+  started(): Promise<string | null>;
+  /** Before hostInit: the mounts, the driver, the view and link, the ticker. */
+  install(mounted: ServerWorkerMounts): void;
   /** After hostInit: sends every cvar, and each change from then on. */
   afterHostInit(): void;
   /**
@@ -118,103 +119,48 @@ const workerServer: { -readonly [K in keyof LocalServer]: LocalServer[K] } = {
 };
 
 /**
- * Starts the server Worker and resolves once it is ready, or with why it
- * can't start (no Worker, a CSP refusal, an error or no answer within
- * SW_READY_TIMEOUT_MS). Runs before hostInit, whose console would drop a
- * print, so the caller says why once it can.
+ * Starts the server Worker, which loads its code while the page fetches its
+ * paks, or returns why it can't (no Worker, a CSP refusal). The page doesn't
+ * wait for it: what install and the game send is kept there until it is ready.
+ * One that fails to start leaves the page with no local server.
  */
-export async function serverWorkerStart(
-  mounted: ServerWorkerMounts,
+export function serverWorkerStart(
   create?: () => Worker,
-): Promise<ServerWorker | string> {
-  let worker: Worker;
+): ServerWorker | string {
   try {
     // The literal URL is what the builds find; `create` is a harness's own,
     // whose entry imports server_worker.ts and adds its probes
-    worker = create !== undefined ? create() : new Worker(
-      new URL("../../apps/web/src/server_worker.ts", import.meta.url),
-      { type: "module" },
+    return createServerWorker(
+      create !== undefined ? create() : new Worker(
+        new URL("../../apps/web/src/server_worker.ts", import.meta.url),
+        { type: "module" },
+      ),
     );
   } catch (e) {
     return errorText(e);
   }
+}
 
-  const channel = new MessageChannel();
-  let onWorkerMessage: (message: SWWorkerMessage) => void = () => {};
-  const driver = createMsgPortDriver({
-    side: "client",
-    port: channel.port1,
-    onControl: (data) => onWorkerMessage(data as SWWorkerMessage),
-  });
-
-  const saves: [string, string][] = [];
-  for (const key of storageListSettingKeys()) {
-    if (swIsServerKey(key) === false) continue;
-    const value = storageGetSetting(key);
-    if (value !== null) saves.push([key, value]);
-  }
-
-  const init: SWInit = {
-    t: "init",
-    port: channel.port2,
-    baseURL: mounted.baseURL,
-    argv: mounted.argv,
-    game: mounted.game,
-    mounts: mounted.mounts,
-    userPaks: mounted.userPaks,
-    userFiles: mounted.userFiles,
-    looseDirs: mounted.looseDirs,
-    saves,
-  };
-
-  const failure = await new Promise<string | null>((resolve) => {
-    const timer = setTimeout(
-      () => resolve("no answer in " + SW_READY_TIMEOUT_MS / 1000 + " s"),
-      SW_READY_TIMEOUT_MS,
-    );
-    const settle = (why: string | null) => {
-      clearTimeout(timer);
-      worker.onerror = null;
-      resolve(why);
-    };
-    worker.onerror = (event) => {
-      event.preventDefault();
-      settle(event.message !== "" ? event.message : "it failed to load");
-    };
-    // The driver listens from the page's netInit, which replaces this
-    channel.port1.onmessage = (event: MessageEvent) => {
-      const message = event.data as SWWorkerMessage;
-      if (message.t === "ready") settle(null);
-      else if (message.t === "failed") settle(message.message);
-    };
-    try {
-      worker.postMessage(init, [channel.port2]);
-    } catch (e) {
-      settle(errorText(e));
-    }
-  });
-
-  if (failure !== null) {
-    worker.terminate();
-    channel.port1.close();
-    return failure;
-  }
-
-  return createServerWorker(worker, driver, channel.port1, (handler) => {
-    onWorkerMessage = handler;
-  });
+/** Says why there is no local server; the console prints only from hostInit on. */
+export function serverWorkerPrintNotStarted(why: string): void {
+  conPrintf(
+    "Single player and hosting are unavailable: the server's Worker didn't start (%s)\n",
+    why,
+  );
 }
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-function createServerWorker(
-  worker: Worker,
-  driver: MsgPortDriver,
-  port: MessagePort,
-  listen: (handler: (message: SWWorkerMessage) => void) => void,
-): ServerWorker {
+function createServerWorker(worker: Worker): ServerWorker {
+  const { port1: port, port2: workerPort } = new MessageChannel();
+  // listens from the page's netInit
+  const driver = createMsgPortDriver({
+    side: "client",
+    port,
+    onControl: (data) => onMessage(data as SWWorkerMessage),
+  });
   // spawn and shutdown requests, counted: a status follows one of them
   let requestId = 0;
   let spawnDone: { id: number; done: (spawned: boolean) => void } | null = null;
@@ -228,8 +174,13 @@ function createServerWorker(
     number,
     (thing: { modelindex: number; frame: number } | null) => void
   >();
-  // the Worker stopped after it started: nothing more runs there
+  // it stopped, or didn't start, and why: nothing more runs there
   let stopped = false;
+  let stoppedWhy = "";
+  let ready = false;
+  let hostUp = false; // afterHostInit ran, so the console prints
+  let startDone: (why: string | null) => void = () => {};
+  const start = new Promise<string | null>((resolve) => startDone = resolve);
   // while a change from the Worker is applied: not sent back
   let mirroring = false;
 
@@ -251,8 +202,8 @@ function createServerWorker(
       reject: (why: Error) => void;
     }
   >();
-  // a map loads there: its answer takes longer
-  let loading = false;
+  // it starts, or a map loads there: its answer takes longer
+  let loading = true;
   const tickClient = {
     inGame: false,
     signedOn: false,
@@ -324,8 +275,6 @@ function createServerWorker(
     silent += frametime > 0.1 ? 0.1 : frametime;
     const limit = loading === true ? SW_LOADING_HUNG_S : SW_HUNG_S;
     if (silent >= limit) {
-      // one that woke later mustn't write saves or bring the server back
-      worker.terminate();
       serverStopped("no answer for " + limit + " s");
     }
   };
@@ -340,10 +289,10 @@ function createServerWorker(
   // No page frames count the Worker hung while a harness waits on it, so a
   // timer does
   const hungTimer = (): ReturnType<typeof setTimeout> =>
-    setTimeout(() => {
-      worker.terminate();
-      serverStopped("no answer for " + SW_LOADING_HUNG_S + " s");
-    }, SW_LOADING_HUNG_S * 1000);
+    setTimeout(
+      () => serverStopped("no answer for " + SW_LOADING_HUNG_S + " s"),
+      SW_LOADING_HUNG_S * 1000,
+    );
 
   const nextTock = (): Promise<void> =>
     new Promise((resolve) => {
@@ -387,11 +336,22 @@ function createServerWorker(
     probeDone.clear();
   };
 
+  const printStopped = (): void => {
+    if (ready === false) serverWorkerPrintNotStarted(stoppedWhy);
+    else {
+      conPrintf("The server Worker stopped (%s); reload to play\n", stoppedWhy);
+    }
+  };
+
   const serverStopped = (why: string): void => {
     if (stopped === true) return;
     stopped = true;
+    stoppedWhy = why;
+    // one that woke later mustn't write saves or bring the server back
+    worker.terminate();
+    startDone(why);
     endHarnessCalls();
-    conPrintf("The server Worker stopped (%s); reload to play\n", why);
+    if (hostUp === true) printStopped();
     const wasActive = workerServer.active;
     workerServer.active = false;
     workerServer.name = "";
@@ -403,6 +363,8 @@ function createServerWorker(
     const pending = spawnDone;
     spawnDone = null;
     if (pending !== null) pending.done(false);
+    // never had one: nothing is offered or left for a game there
+    if (ready === false) setLocalServerLink(null, null);
   };
 
   const link: LocalServerLink = {
@@ -593,6 +555,8 @@ function createServerWorker(
         serverStopped(message.message);
         return;
       case "ready":
+        ready = true;
+        startDone(null);
         return;
       default: {
         const _exhaustive: never = message;
@@ -607,23 +571,46 @@ function createServerWorker(
     }
   };
 
+  worker.onerror = (event) => {
+    event.preventDefault();
+    // a script that failed to load is an Event with no message
+    serverStopped(event.message ?? "it failed to load");
+  };
+
   return {
     debugView: boxes,
-    install() {
+    async started() {
+      const timer = hungTimer();
+      const why = await start;
+      clearTimeout(timer);
+      return why;
+    },
+    install(mounted) {
+      if (stopped === true) return;
+      const saves: [string, string][] = [];
+      for (const key of storageListSettingKeys()) {
+        if (swIsServerKey(key) === false) continue;
+        const value = storageGetSetting(key);
+        if (value !== null) saves.push([key, value]);
+      }
+      const init: SWInit = { t: "init", port: workerPort, saves, ...mounted };
+      try {
+        worker.postMessage(init, [workerPort]);
+      } catch (e) {
+        serverStopped(errorText(e));
+        return;
+      }
       netSetLocalDriver(driver);
       setLocalServerLink(workerServer, link);
       hostSetWorkerTicker(ticker);
       rtcSetHostRelay(relay.relay);
       hostHiddenPort.tellJoiners = tellJoiners;
-      worker.onerror = (event) => {
-        event.preventDefault();
-        serverStopped(event.message !== "" ? event.message : "an error");
-      };
-      listen(onMessage);
     },
     step,
     probe,
     afterHostInit() {
+      hostUp = true;
+      if (stopped === true) return printStopped();
       const list: [string, string][] = [];
       for (const variable of cvarSortedList()) {
         list.push([variable.name, variable.string]);
