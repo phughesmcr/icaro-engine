@@ -94,6 +94,7 @@ import {
   sv_gameplayfix_spawnbeforethinks,
   sv_gameplayfix_tosssplash,
 } from "../../src/sim/server_cvars.ts";
+import { makeHull } from "../support/hull.ts";
 
 await import("../support/server_calls.ts");
 
@@ -784,13 +785,13 @@ function withSavedServer(fn) {
 
 // A world with no brushes, big enough to split into area nodes
 function setupWorld(numEdicts) {
-  const emptyHull = {
+  const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
     clipMins: new Float32Array(3),
-  };
+  });
   const worldmodel = {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],
@@ -1349,13 +1350,13 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
 
 // A brush entity solid throughout its box, with the contents of skin
 function brushVolume(ent, origin, mins, maxs, skin) {
-  const hull = {
+  const hull = makeHull({
     firstclipnode: CONTENTS_SOLID,
     lastclipnode: CONTENTS_SOLID,
     clipnodes: [],
     planes: [],
     clipMins: new Float32Array(3),
-  };
+  });
   sv.models[2] = { type: 0, hulls: [hull, hull, hull] };
   ent.v.origin.set(origin);
   ent.v.mins.set(mins);
@@ -1398,16 +1399,19 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
         const wall = edicts[3];
         sv.models[3] = {
           type: 0,
-          hulls: [null, {
-            firstclipnode: 0,
-            lastclipnode: 0,
-            clipnodes: [{
-              planenum: 0,
-              children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
-            }],
-            planes: [{ type: 0, dist: -10, normal: [1, 0, 0], signbits: 0 }],
-            clipMins: new Float32Array([-16, -16, -24]),
-          }],
+          hulls: [
+            null,
+            makeHull({
+              firstclipnode: 0,
+              lastclipnode: 0,
+              clipnodes: [{
+                planenum: 0,
+                children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+              }],
+              planes: [{ type: 0, dist: -10, normal: [1, 0, 0], signbits: 0 }],
+              clipMins: new Float32Array([-16, -16, -24]),
+            }),
+          ],
         };
         wall.v.origin.set([30, 0, 0]);
         wall.v.mins.set([-10, -64, -64]);

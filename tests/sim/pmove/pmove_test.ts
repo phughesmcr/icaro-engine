@@ -1,6 +1,6 @@
 // PM_* player movement and hull traces (pmove.ts, from QW's pmove.c and
 // pmovetst.c). The random-hull tests check the flat clipnode walk against the
-// object-tree walk it replaced, and against the server's svRecursiveHullCheck
+// walk as the C has it, and against the server's svRecursiveHullCheck
 // (world.ts): chase.ts uses the PM walk where chase.c used the SV one. The
 // random hulls only have in-range nodes, so the one known difference (SV
 // Sys_Errors on a bad node, PM logs and goes on) is not exercised.
@@ -35,6 +35,7 @@ import {
   pmUnroundOrigin,
   pmWireCoord,
 } from "../../../src/sim/pmove/pmove.ts";
+import { hullNode, makeHull } from "../../support/hull.ts";
 
 // The move state these tests trace through, as one side would own it
 const pmove = createPlayerMove();
@@ -47,9 +48,9 @@ Deno.test("the box hull is built at load, before pmoveInit", () => {
   // unbuilt, each child is node 0, and a trace against a box loops for ever
   const box = pmHullForBox([-16, -16, -24], [16, 16, 32]);
   for (let i = 0; i < 6; i++) {
-    assertEqual(box.clipnodes[i].children[i & 1], CONTENTS_EMPTY, `node ${i}`);
+    assertEqual(hullNode(box, i).children[i & 1], CONTENTS_EMPTY, `node ${i}`);
     assertEqual(
-      box.clipnodes[i].children[(i & 1) ^ 1],
+      hullNode(box, i).children[(i & 1) ^ 1],
       i < 5 ? i + 1 : CONTENTS_SOLID,
       `node ${i}`,
     );
@@ -59,7 +60,7 @@ Deno.test("the box hull is built at load, before pmoveInit", () => {
 Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
   // The root divides on X. Each child then collides at a slightly different
   // Y plane, forcing the recursive trace to back its impact point out of solid.
-  const hull = {
+  const hull = makeHull({
     firstclipnode: 0,
     lastclipnode: 2,
     clipnodes: [
@@ -90,7 +91,7 @@ Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
         normal: new Float32Array([0, 1, 0]),
       },
     ],
-  };
+  });
 
   const pe = pmove.physents[0];
   const oldNumPhysent = pmove.numphysent;
@@ -140,11 +141,11 @@ Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
   }
 });
 
-// the object-tree walk pmHullPointContents flattened
+// the walk as the C has it, a node object at a time
 function ref_contents(hull, num, p) {
   while (num >= 0) {
-    const node = hull.clipnodes[num];
-    const plane = hull.planes[node.planenum];
+    const node = hullNode(hull, num);
+    const plane = node.plane;
     let d;
     if (plane.type < 3) {
       d = p[plane.type] - plane.dist;
@@ -180,10 +181,15 @@ function make_hull(rnd) {
       children: new Int16Array([kid(), kid()]),
     });
   }
-  return { firstclipnode: 0, lastclipnode: count - 1, clipnodes, planes };
+  return makeHull({
+    firstclipnode: 0,
+    lastclipnode: count - 1,
+    clipnodes,
+    planes,
+  });
 }
 
-Deno.test("PM_HullPointContents matches the object-tree walk on random hulls", () => {
+Deno.test("PM_HullPointContents matches the C's walk on random hulls", () => {
   let seed = 12345;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const p = new Float32Array(3);
@@ -196,20 +202,6 @@ Deno.test("PM_HullPointContents matches the object-tree walk on random hulls", (
       const b = ref_contents(hull, 0, p);
       if (a !== b) {
         throw new Error(`hull ${h} point ${n}: expected ${b}, got ${a}`);
-      }
-    }
-
-    // a changed plane set for the same clipnodes must be seen
-    const planes = hull.planes.map((q) => ({
-      normal: q.normal,
-      dist: q.dist + 37,
-      type: q.type,
-    }));
-    const moved = { ...hull, planes };
-    for (let n = 0; n < 100; n++) {
-      for (let k = 0; k < 3; k++) p[k] = (rnd() - 0.5) * 600;
-      if (pmHullPointContents(moved, 0, p) !== ref_contents(moved, 0, p)) {
-        throw new Error(`moved hull ${h} point ${n} differs`);
       }
     }
   }
@@ -269,7 +261,7 @@ function ref_box(mins, maxs) {
       dist: (i & 1) === 0 ? maxs[i >> 1] : mins[i >> 1],
     });
   }
-  return { firstclipnode: 0, lastclipnode: 5, clipnodes, planes };
+  return makeHull({ firstclipnode: 0, lastclipnode: 5, clipnodes, planes });
 }
 
 Deno.test("PM_HullForBox traces match SV_RecursiveHullCheck on a freshly built box after the bounds change", () => {
@@ -361,7 +353,7 @@ Deno.test("PM_RecursiveHullCheck matches SV_RecursiveHullCheck on random hulls",
  * front child at every node, so a NaN mid point is always solid here.
  */
 function nanTrapHull() {
-  return {
+  return makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
     clipnodes: [
@@ -371,7 +363,7 @@ function nanTrapHull() {
       },
     ],
     planes: [{ type: 0, dist: 0, normal: new Float32Array([1, 0, 0]) }],
-  };
+  });
 }
 
 Deno.test("PM_RecursiveHullCheck stops at the start for a NaN end instead of hanging", () => {
@@ -400,7 +392,7 @@ Deno.test("PM_RecursiveHullCheck stops at the start for a NaN end instead of han
 Deno.test("a rounded origin against an angled wall is moved clear of it", () => {
   // solid where x + y < 0
   const side = Math.SQRT1_2;
-  const hull = {
+  const hull = makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
     clipnodes: [
@@ -410,7 +402,7 @@ Deno.test("a rounded origin against an angled wall is moved clear of it", () => 
       },
     ],
     planes: [{ type: 3, dist: 0, normal: new Float32Array([side, side, 0]) }],
-  };
+  });
   const pe = pmove.physents[0];
   const oldNumPhysent = pmove.numphysent;
   const oldModel = pe.model;
@@ -455,7 +447,7 @@ function waterWorld() {
     normal[type] = 1;
     return { type, dist, normal };
   };
-  const points = {
+  const points = makeHull({
     firstclipnode: 0,
     lastclipnode: 1,
     clipnodes: [
@@ -466,8 +458,8 @@ function waterWorld() {
       },
     ],
     planes: [plane(2, 0), plane(0, 0)],
-  };
-  const player = {
+  });
+  const player = makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
     clipnodes: [
@@ -477,7 +469,7 @@ function waterWorld() {
       },
     ],
     planes: [plane(2, 24)],
-  };
+  });
   return { hulls: [points, player] };
 }
 
@@ -594,18 +586,19 @@ function ladderWorld(state) {
     normal[type] = 1;
     return { type, dist, normal };
   };
-  const hull = (floor, wall) => ({
-    firstclipnode: 0,
-    lastclipnode: 1,
-    clipnodes: [
-      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
-      {
-        planenum: 1,
-        children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
-      },
-    ],
-    planes: [plane(2, floor), plane(0, wall)],
-  });
+  const hull = (floor, wall) =>
+    makeHull({
+      firstclipnode: 0,
+      lastclipnode: 1,
+      clipnodes: [
+        { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+        {
+          planenum: 1,
+          children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+        },
+      ],
+      planes: [plane(2, floor), plane(0, wall)],
+    });
   state.numphysent = 2;
   state.physents[0].model = { hulls: [hull(0, 0), hull(24, -16)] };
   const ladder = state.physents[1];
@@ -626,7 +619,7 @@ function cornerWorld() {
     normal[type] = 1;
     return { type, dist, normal };
   };
-  const hull = {
+  const hull = makeHull({
     firstclipnode: 0,
     lastclipnode: 2,
     clipnodes: [
@@ -638,7 +631,7 @@ function cornerWorld() {
       },
     ],
     planes: [plane(2, -8), plane(1, 1200), plane(0, 1600)],
-  };
+  });
   return { hulls: [hull, hull] };
 }
 
@@ -652,7 +645,7 @@ function northWallWorld() {
     normal[type] = 1;
     return { type, dist, normal };
   };
-  const hull = {
+  const hull = makeHull({
     firstclipnode: 0,
     lastclipnode: 1,
     clipnodes: [
@@ -663,7 +656,7 @@ function northWallWorld() {
       },
     ],
     planes: [plane(2, -8), plane(1, 1200)],
-  };
+  });
   return { hulls: [hull, hull] };
 }
 
@@ -677,7 +670,7 @@ function stepWorld() {
     normal[type] = 1;
     return { type, dist, normal };
   };
-  const hull = {
+  const hull = makeHull({
     firstclipnode: 0,
     lastclipnode: 2,
     clipnodes: [
@@ -689,7 +682,7 @@ function stepWorld() {
       },
     ],
     planes: [plane(2, -8), plane(0, 100), plane(2, 8)],
-  };
+  });
   return { hulls: [hull, hull] };
 }
 
@@ -879,7 +872,7 @@ Deno.test("pmWireCoord rounds as msgWriteCoord does", () => {
 
 /** A brush whose volume is everything below z 300 */
 function ladderWater() {
-  return {
+  return makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
     clipnodes: [
@@ -889,7 +882,7 @@ function ladderWater() {
       },
     ],
     planes: [{ type: 2, dist: 300, normal: new Float32Array([0, 0, 1]) }],
-  };
+  });
 }
 
 /** A player in the air at the ladder, facing the wall, after one move */

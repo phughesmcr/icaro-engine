@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
+import { hullNode } from "../support/hull.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { svProtocolF } from "../../src/server/server_init.ts";
 await import("../support/server_calls.ts");
@@ -51,9 +52,10 @@ Deno.test("svInit builds pmove's box hull", async () => {
   const hull = pmHullForBox([-16, -16, -24], [16, 16, 32]);
   for (let i = 0; i < 6; i++) {
     const side = i & 1;
-    assertEqual(hull.clipnodes[i].children[side], CONTENTS_EMPTY, "out " + i);
+    const { children } = hullNode(hull, i);
+    assertEqual(children[side], CONTENTS_EMPTY, "out " + i);
     assertEqual(
-      hull.clipnodes[i].children[side ^ 1],
+      children[side ^ 1],
       i !== 5 ? i + 1 : CONTENTS_SOLID,
       "in " + i,
     );

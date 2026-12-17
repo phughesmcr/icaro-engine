@@ -7,6 +7,7 @@ import { assertEqual, assertNear } from "../../support/assert.ts";
 import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
 import { msgState } from "../../../src/net/msg_state.ts";
+import { makeHull } from "../../support/hull.ts";
 
 await import("../../support/server_calls.ts");
 await import("../../support/client_calls.ts");
@@ -112,7 +113,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
 
 // One plane at x = wallx: empty in front (x > wallx), solid behind.
 function wallHull(wallx) {
-  return {
+  return makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
     clipnodes: [{
@@ -120,7 +121,7 @@ function wallHull(wallx) {
       children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
     }],
     planes: [{ type: 0, dist: wallx, normal: new Float32Array([1, 0, 0]) }],
-  };
+  });
 }
 
 Deno.test("Chase_Update stops the camera at a wall", () => {

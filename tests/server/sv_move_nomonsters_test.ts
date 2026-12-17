@@ -24,6 +24,7 @@ import { svClientThink } from "../../src/server/player.ts";
 import { serverState } from "../support/server_state.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { monsterMoveDeps } from "../../src/server/monster_move.ts";
+import { makeHull } from "../support/hull.ts";
 
 function axisPlane(type, dist) {
   const normal = new Float32Array(3);
@@ -35,7 +36,7 @@ function axisPlane(type, dist) {
 // floor's top is z = 0 and its edge is the plane x = 0. Every probe here is a
 // point trace, so hull 0 is the only one used; the others are the same tree.
 function ledgeHull() {
-  return {
+  return makeHull({
     clipnodes: [
       { planenum: 0, children: [CONTENTS_EMPTY, 1] },
       { planenum: 1, children: [CONTENTS_EMPTY, CONTENTS_SOLID] },
@@ -45,7 +46,7 @@ function ledgeHull() {
     lastclipnode: 1,
     clipMins: new Float32Array(3),
     clipMaxs: new Float32Array(3),
-  };
+  });
 }
 
 const MONSTER_MINS = [-16, -16, -24];

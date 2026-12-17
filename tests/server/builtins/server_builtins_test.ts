@@ -77,6 +77,7 @@ import "../../../src/server/physics.ts";
 import "../../../src/host/startup.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
 import { sv_aim } from "../../../src/sim/server_cvars.ts";
+import { makeHull } from "../../support/hull.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -141,13 +142,13 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     v_forward: new Float32Array([1, 0, 0]),
     teamplay: 0,
   };
-  const emptyHull = {
+  const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
     clipMins: new Float32Array(3),
-  };
+  });
   const worldmodel = {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],
@@ -866,13 +867,13 @@ Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
   const oldModels = sv.models;
   const oldWorldmodel = sv.worldmodel;
 
-  const emptyHull = {
+  const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
     clipMins: new Float32Array(3),
-  };
+  });
   const worldmodel = {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],
@@ -1127,13 +1128,13 @@ function setmodel(name, models) {
   const oldPrecache = sv.modelPrecache;
   const oldWorldmodel = sv.worldmodel;
 
-  const emptyHull = {
+  const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
     clipMins: new Float32Array(3),
-  };
+  });
   const worldmodel = {
     type: mod_brush,
     hulls: [emptyHull, emptyHull, emptyHull],
@@ -1502,13 +1503,13 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
   const oldModels = sv.models;
   const oldWorldmodel = sv.worldmodel;
 
-  const emptyHull = {
+  const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
     clipMins: new Float32Array(3),
-  };
+  });
   const worldmodel = {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],

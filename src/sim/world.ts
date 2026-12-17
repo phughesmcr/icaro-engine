@@ -39,7 +39,13 @@ import type { prExecuteProgram } from "../vm/exec.ts";
 import type { prEdictToProg, prGetString, prProgToEdict } from "../vm/progs.ts";
 import type { prGlobalStruct } from "../vm/progs_state.ts";
 import type { Edict } from "../vm/progs.ts";
-import type { MLeaf, MNode, Model } from "./model/types.ts";
+import {
+  Hull,
+  HullTree,
+  type MLeaf,
+  type MNode,
+  type Model,
+} from "./model/types.ts";
 import { vec3Origin } from "./mathlib.ts";
 import type { Vec3Read, Vec3Write } from "./mathlib.ts";
 import { MOVE_MISSILE, MOVE_NOMONSTERS, Trace } from "./trace.ts";
@@ -142,66 +148,10 @@ class MoveClip {
 
 // HULL BOXES
 
-/** a clipnode as the box hull's objects and types.ts DClipNode hold it */
-interface ClipNodeLike {
-  planenum: number;
-  children: ArrayLike<number>;
-}
-
-/** a plane as the box hull's objects and types.ts MPlane hold it */
-interface PlaneLike {
-  normal: ArrayLike<number>;
-  dist: number;
-  type: number;
-}
-
-/**
- * Hull as svHullForEntity returns it: a loaded model's Hull, or the box
- * hull, whose clipnodes and planes are plain objects.
- */
-interface HullLike {
-  clipnodes: ClipNodeLike[] | null;
-  planes: PlaneLike[] | null;
-  firstclipnode: number;
-  lastclipnode: number;
-  /** @see WinQuake/model.h hull_t.clip_mins */
-  clipMins: Float32Array;
-  /** @see WinQuake/model.h hull_t.clip_maxs */
-  clipMaxs: Float32Array;
-}
-
-// boxHull and supporting structures for svHullForBox
+// boxHull and its tree for svHullForBox
 /** @see WinQuake/world.c box_hull */
-const boxHull: HullLike = {
-  clipnodes: null,
-  planes: null,
-  firstclipnode: 0,
-  lastclipnode: 5,
-  clipMins: new Float32Array(3),
-  clipMaxs: new Float32Array(3),
-};
-
-/** @see WinQuake/world.c box_clipnodes */
-const boxClipnodes: { planenum: number; children: number[] }[] = new Array(
-  6,
-);
-for (let i = 0; i < 6; i++) {
-  boxClipnodes[i] = {
-    planenum: 0,
-    children: [0, 0],
-  };
-}
-
-/** @see WinQuake/world.c box_planes */
-const boxPlanes: { normal: Float32Array; dist: number; type: number }[] =
-  new Array(6);
-for (let i = 0; i < 6; i++) {
-  boxPlanes[i] = {
-    normal: new Float32Array(3),
-    dist: 0,
-    type: 0,
-  };
-}
+const boxHull = new Hull();
+const boxTree = new HullTree(6);
 
 /**
  * Set up the planes and clipnodes so that the six floats of a bounding box
@@ -209,31 +159,10 @@ for (let i = 0; i < 6; i++) {
  * @see WinQuake/world.c SV_InitBoxHull
  */
 export function svInitBoxHull(): void {
-  boxHull.clipnodes = boxClipnodes;
-  boxHull.planes = boxPlanes;
+  boxTree.setBox();
+  boxHull.tree = boxTree;
   boxHull.firstclipnode = 0;
   boxHull.lastclipnode = 5;
-
-  for (let i = 0; i < 6; i++) {
-    boxClipnodes[i].planenum = i;
-
-    const side = i & 1;
-
-    boxClipnodes[i].children[side] = CONTENTS_EMPTY;
-    if (i !== 5) {
-      boxClipnodes[i].children[side ^ 1] = i + 1;
-    } else {
-      boxClipnodes[i].children[side ^ 1] = CONTENTS_SOLID;
-    }
-
-    boxPlanes[i].type = i >> 1;
-    boxPlanes[i].normal[0] = 0;
-    boxPlanes[i].normal[1] = 0;
-    boxPlanes[i].normal[2] = 0;
-    boxPlanes[i].normal[i >> 1] = 1;
-
-    hullFlatFill(boxFlat, boxHull, i, boxClipnodes[i]);
-  }
 }
 
 /**
@@ -244,20 +173,13 @@ export function svInitBoxHull(): void {
 export function svHullForBox(
   mins: Vec3Read,
   maxs: Vec3Read,
-): HullLike {
-  boxPlanes[0].dist = maxs[0];
-  boxPlanes[1].dist = mins[0];
-  boxPlanes[2].dist = maxs[1];
-  boxPlanes[3].dist = mins[1];
-  boxPlanes[4].dist = maxs[2];
-  boxPlanes[5].dist = mins[2];
-
-  boxFlat.dist[0] = maxs[0];
-  boxFlat.dist[1] = mins[0];
-  boxFlat.dist[2] = maxs[1];
-  boxFlat.dist[3] = mins[1];
-  boxFlat.dist[4] = maxs[2];
-  boxFlat.dist[5] = mins[2];
+): Hull {
+  boxTree.dist[0] = maxs[0];
+  boxTree.dist[1] = mins[0];
+  boxTree.dist[2] = maxs[1];
+  boxTree.dist[3] = mins[1];
+  boxTree.dist[4] = maxs[2];
+  boxTree.dist[5] = mins[2];
 
   return boxHull;
 }
@@ -270,7 +192,7 @@ export function svHullForBox(
 // testing object's origin to get a point to use with the returned hull.
 
 // Scratch vectors for svHullForEntity (Golden Rule #4). svHullForBox
-// copies the bounds into boxPlanes, so reusing them across calls is safe.
+// copies the bounds into boxTree, so reusing them across calls is safe.
 const hullSize = new Float32Array(3);
 const hullHullmins = new Float32Array(3);
 const hullHullmaxs = new Float32Array(3);
@@ -283,8 +205,8 @@ export function svHullForEntity(
   maxs: Vec3Read,
   offset: Vec3Write,
   origin: Vec3Read = ent.v.origin, // not in C: antilag.ts's rewound one
-): HullLike {
-  let hull: HullLike;
+): Hull {
+  let hull: Hull;
 
   // decide which clipping hull to use, based on the size
   // id's C calls Sys_Error for a SOLID_BSP that isn't MOVETYPE_PUSH or has no
@@ -873,91 +795,16 @@ export function svLinkEdict(
 
 // POINT TESTING IN HULLS
 
-// Flattened hulls
-//
-// hull.clipnodes is an array of {planenum, children} objects and hull.planes an
-// array of {normal, dist, type} objects. Walking them chases two pointers per
-// node. The first time a hull is traced through, its tree is copied into typed
-// arrays indexed by node number, with the plane resolved. The values are the
-// same ones, so every distance comes out bit for bit as before. Brush models'
-// clipnodes and planes are not changed once loaded. The box hull is the exception:
-// svHullForBox writes its distances into boxFlat.dist directly.
-class HullFlat {
-  declare planes: PlaneLike[] | null;
-  declare child0: Int32Array;
-  declare child1: Int32Array;
-  declare type: Int8Array;
-  declare normal: Float32Array;
-  declare dist: Float64Array;
-
-  constructor(count: number) {
-    this.planes = null;
-    this.child0 = new Int32Array(count);
-    this.child1 = new Int32Array(count);
-    this.type = new Int8Array(count);
-    this.normal = new Float32Array(count * 3);
-    this.dist = new Float64Array(count);
-  }
-}
-
-const hullFlats = new WeakMap<ClipNodeLike[], HullFlat>(); // clipnodes array -> HullFlat
-const boxFlat = new HullFlat(6);
-
-function hullFlatFill(
-  f: HullFlat,
-  hull: HullLike,
-  i: number,
-  node: ClipNodeLike,
-): void {
-  const plane = hull.planes![node.planenum];
-  f.child0[i] = node.children[0];
-  f.child1[i] = node.children[1];
-  f.type[i] = plane.type;
-  f.normal[i * 3] = plane.normal[0];
-  f.normal[i * 3 + 1] = plane.normal[1];
-  f.normal[i * 3 + 2] = plane.normal[2];
-  f.dist[i] = plane.dist;
-}
-
-function hullFlat(hull: HullLike): HullFlat {
-  const clipnodes = hull.clipnodes!;
-  if (clipnodes === boxClipnodes) {
-    return boxFlat;
-  }
-
-  let f = hullFlats.get(clipnodes);
-  if (
-    f !== undefined && f.planes === hull.planes &&
-    f.child0.length === clipnodes.length
-  ) {
-    return f;
-  }
-
-  const count = clipnodes.length;
-  f = new HullFlat(count);
-  f.planes = hull.planes;
-  for (let i = 0; i < count; i++) {
-    const node = clipnodes[i];
-    if (node === undefined || node === null) {
-      continue; // not a node (unfilled slot); the bounds check rejects it
-    }
-    hullFlatFill(f, hull, i, node);
-  }
-
-  hullFlats.set(clipnodes, f);
-  return f;
-}
-
 // svHullPointContents
 function hullPointContents(
-  f: HullFlat,
+  tree: HullTree,
   firstclipnode: number,
   lastclipnode: number,
   num: number,
   p: Vec3Read,
 ): number {
   const p0 = p[0], p1 = p[1], p2 = p[2];
-  const type = f.type, dist = f.dist, normal = f.normal;
+  const type = tree.type, dist = tree.dist, normal = tree.normal;
 
   while (num >= 0) {
     if (num < firstclipnode || num > lastclipnode) {
@@ -977,9 +824,9 @@ function hullPointContents(
         normal[num * 3 + 2] * p2 - dist[num];
     }
     if (d < 0) {
-      num = f.child1[num];
+      num = tree.child1[num];
     } else {
-      num = f.child0[num];
+      num = tree.child0[num];
     }
   }
 
@@ -988,12 +835,12 @@ function hullPointContents(
 
 /** @see WinQuake/world.c SV_HullPointContents */
 export function svHullPointContents(
-  hull: HullLike,
+  hull: Hull,
   num: number,
   p: Vec3Read,
 ): number {
   return hullPointContents(
-    hullFlat(hull),
+    hull.tree!,
     hull.firstclipnode,
     hull.lastclipnode,
     num,
@@ -1174,7 +1021,7 @@ export const DIST_EPSILON = 0.03125;
 // The C recurses for every branch; the cases that end in a tail call (both
 // points on one side, passing the node) loop here instead.
 function hullRecursiveCheck(
-  f: HullFlat,
+  tree: HullTree,
   firstclipnode: number,
   lastclipnode: number,
   num: number,
@@ -1185,7 +1032,7 @@ function hullRecursiveCheck(
   trace: Trace,
   depth: number,
 ): boolean {
-  const type = f.type, dist = f.dist, normal = f.normal;
+  const type = tree.type, dist = tree.dist, normal = tree.normal;
 
   while (true) {
     // check for empty
@@ -1224,12 +1071,12 @@ function hullRecursiveCheck(
     }
 
     if (t1 >= 0 && t2 >= 0) {
-      num = f.child0[num];
+      num = tree.child0[num];
       continue;
     }
 
     if (t1 < 0 && t2 < 0) {
-      num = f.child1[num];
+      num = tree.child1[num];
       continue;
     }
 
@@ -1259,13 +1106,13 @@ function hullRecursiveCheck(
     mid[2] = p1[2] + frac * (p2[2] - p1[2]);
 
     const side = (t1 < 0) ? 1 : 0;
-    const near = side === 0 ? f.child0[num] : f.child1[num];
-    const far = side === 0 ? f.child1[num] : f.child0[num];
+    const near = side === 0 ? tree.child0[num] : tree.child1[num];
+    const far = side === 0 ? tree.child1[num] : tree.child0[num];
 
     // move up to the node
     if (
       !hullRecursiveCheck(
-        f,
+        tree,
         firstclipnode,
         lastclipnode,
         near,
@@ -1281,7 +1128,7 @@ function hullRecursiveCheck(
     }
 
     if (
-      hullPointContents(f, firstclipnode, lastclipnode, far, mid) !==
+      hullPointContents(tree, firstclipnode, lastclipnode, far, mid) !==
         CONTENTS_SOLID
     ) {
       // go past the node
@@ -1312,7 +1159,7 @@ function hullRecursiveCheck(
 
     while (
       hullPointContents(
-        f,
+        tree,
         firstclipnode,
         lastclipnode,
         firstclipnode,
@@ -1352,7 +1199,7 @@ function hullRecursiveCheck(
 
 /** @see WinQuake/world.c SV_RecursiveHullCheck */
 export function svRecursiveHullCheck(
-  hull: HullLike,
+  hull: Hull,
   num: number,
   p1f: number,
   p2f: number,
@@ -1362,7 +1209,7 @@ export function svRecursiveHullCheck(
   depth = 0,
 ): boolean {
   return hullRecursiveCheck(
-    hullFlat(hull),
+    hull.tree!,
     hull.firstclipnode,
     hull.lastclipnode,
     num,

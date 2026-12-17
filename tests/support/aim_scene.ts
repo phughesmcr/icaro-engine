@@ -2,6 +2,8 @@
 // tests of client/view/auto_fire.ts and aim_slow.ts.
 // @ts-nocheck: a fake world, models and snapshot
 
+import { makeHull } from "./hull.ts";
+
 await import("./server_calls.ts");
 await import("./client_calls.ts");
 
@@ -47,7 +49,7 @@ export function brushModel(wall: number, contents = CONTENTS_EMPTY) {
     name: "maps/test.bsp",
     type: mod_brush,
     nodes: [{ contents }],
-    hulls: [{
+    hulls: [makeHull({
       firstclipnode: 0,
       lastclipnode: 0,
       planes: [{ type: 0, normal: new Float32Array([1, 0, 0]), dist: wall }],
@@ -55,7 +57,7 @@ export function brushModel(wall: number, contents = CONTENTS_EMPTY) {
         planenum: 0,
         children: [CONTENTS_SOLID, CONTENTS_EMPTY],
       }],
-    }],
+    })],
   };
 }
 

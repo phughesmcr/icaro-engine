@@ -835,7 +835,7 @@ Deno.test("node children are read unsigned", () => {
   );
 
   // hull 0 keeps the node index rather than wrapping it
-  assertEqual(mod.hulls[0].clipnodes[0].children[0], 32769, "hull 0 child");
+  assertEqual(mod.hulls[0].tree.child0[0], 32769, "hull 0 child");
 });
 
 Deno.test("clipnode children are read unsigned", () => {
@@ -847,11 +847,11 @@ Deno.test("clipnode children are read unsigned", () => {
   lumps[bspfile.LUMP_CLIPNODES] = clipnodesLump(clipnodes);
 
   const mod = loadBsp(buildBsp(lumps));
-  const cn = mod.hulls[1].clipnodes;
-  assertEqual(cn[0].children[0], 32770, "clipnode index past 32767");
-  assertEqual(cn[0].children[1], -14, "contents stay negative");
-  assertEqual(cn[1].children[0], -1, "CONTENTS_EMPTY");
-  assertEqual(cn[1].children[1], -2, "CONTENTS_SOLID");
+  const { child0, child1 } = mod.hulls[1].tree;
+  assertEqual(child0[0], 32770, "clipnode index past 32767");
+  assertEqual(child1[0], -14, "contents stay negative");
+  assertEqual(child0[1], -1, "CONTENTS_EMPTY");
+  assertEqual(child1[1], -2, "CONTENTS_SOLID");
 });
 
 Deno.test("clipnode planenum is bounds checked", () => {

@@ -3,7 +3,11 @@
 // synthetic: commercial BSP2 data must never be committed.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertThrows } from "../../support/assert.ts";
+import {
+  assertEqual,
+  assertEquals,
+  assertThrows,
+} from "../../support/assert.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -88,9 +92,7 @@ function describe(mod) {
       n.numsurfaces,
     ]),
     hulls: [0, 1, 2].map((h) =>
-      mod.hulls[h].clipnodes.map((
-        c,
-      ) => [c.planenum, c.children[0], c.children[1]])
+      Object.values(mod.hulls[h].tree).map((field) => Array.from(field))
     ),
   });
 }
@@ -149,6 +151,42 @@ Deno.test("2PSB lump sizes are checked against the 2PSB structs", () => {
   );
 });
 
+Deno.test("a hull's nodes hold their planes' values and their children", () => {
+  const map = smallMap();
+  map.planes = [
+    { normal: [0.25, -0.5, 0.75], dist: -12.625, type: 5 },
+    { normal: [-0.75, 0.125, 0.5], dist: 100.375, type: 3 },
+    { normal: [0, 0, 1], dist: 0, type: 2 }, // a face's
+  ];
+  // not in the order of the planes, so a node's number can't pass for one
+  map.clipnodes = [
+    [1, 1, bspfile.CONTENTS_EMPTY],
+    [0, bspfile.CONTENTS_WATER, bspfile.CONTENTS_SOLID],
+  ];
+  for (const format of [false, "2psb", true]) {
+    const { hulls } = loadBsp(writeMap(format, map));
+    const fields = (hull) =>
+      Object.fromEntries(
+        Object.entries(hull.tree).map(([k, v]) => [k, Array.from(v)]),
+      );
+    assertEquals(fields(hulls[0]), {
+      child0: [1, bspfile.CONTENTS_WATER],
+      child1: [bspfile.CONTENTS_EMPTY, bspfile.CONTENTS_SOLID],
+      type: [5, 3],
+      normal: [0.25, -0.5, 0.75, -0.75, 0.125, 0.5],
+      dist: [-12.625, 100.375],
+    }, "hull 0");
+    assertEquals(fields(hulls[1]), {
+      child0: [1, bspfile.CONTENTS_WATER],
+      child1: [bspfile.CONTENTS_EMPTY, bspfile.CONTENTS_SOLID],
+      type: [3, 5],
+      normal: [-0.75, 0.125, 0.5, 0.25, -0.5, 0.75],
+      dist: [100.375, -12.625],
+    }, "hull 1");
+    assertEqual(hulls[2].tree, hulls[1].tree, "hull 2 shares hull 1's nodes");
+  }
+});
+
 Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
   const da = describe(loadBsp(writeMap(false, smallMap())));
   const psb = loadBsp(writeMap("2psb", smallMap()));
@@ -179,7 +217,7 @@ Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
   assertEqual(b.nodes[0].children[0], b.nodes[1], "node child");
   assertEqual(b.nodes[1].children[1], b.leafs[0], "leaf 0 child");
   assertEqual(
-    b.hulls[1].clipnodes[1].children[0],
+    b.hulls[1].tree.child0[1],
     bspfile.CONTENTS_WATER,
     "clipnode contents",
   );
@@ -247,7 +285,7 @@ Deno.test("BSP2 node children past 16 bits, and bad children map to the solid le
   );
 
   // hull 0 keeps the node index
-  assertEqual(mod.hulls[0].clipnodes[0].children[0], count - 1, "hull 0 child");
+  assertEqual(mod.hulls[0].tree.child0[0], count - 1, "hull 0 child");
 });
 
 Deno.test("BSP2 clipnode children past 16 bits work in world.ts and pmove.ts", () => {
@@ -270,7 +308,7 @@ Deno.test("BSP2 clipnode children past 16 bits work in world.ts and pmove.ts", (
   const mod = loadBsp(writeMap(true, map));
   const hull = mod.hulls[1];
   assertEqual(
-    hull.clipnodes[0].children[0],
+    hull.tree.child0[0],
     count - 1,
     "clipnode index past 65535",
   );

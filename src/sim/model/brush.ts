@@ -46,13 +46,12 @@ import { comHostError } from "../../net/sizebuf.ts";
 import { conDPrintf } from "../../console/print.ts";
 import { vectorCopy, vectorLength } from "../mathlib.ts";
 import {
-  DClipNode,
+  HullTree,
   isLeafNode,
   type MLeaf,
   type MNode,
   mod_brush,
   type Model,
-  type MPlane,
   SURF_DRAWLAVA,
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
@@ -100,60 +99,44 @@ const SURF_DRAWLIQUIDS = SURF_DRAWWATER | SURF_DRAWTELE | SURF_DRAWSLIME |
 const radiusCorner = new Float32Array(3);
 
 /**
- * Duplicates the BSP drawing tree (`mod.nodes`) as point-collision `hulls[0]`
- * . Uses pre-built index maps instead of
- * quadratic `indexOf` scans.
+ * Duplicates the BSP drawing tree (`mod.nodes`) as point-collision `hulls[0]`.
  * @see WinQuake/gl_model.c Mod_MakeHull0
  */
 function modMakeHull0(mod: Model): void {
   const hull = mod.hulls[0];
   const nodes = mod.nodes;
-  const planes = mod.planes;
-  if (nodes === null || planes === null) {
+  if (nodes === null || mod.planes === null) {
     return;
   }
 
   const count = mod.numnodes;
-  const out = new Array<DClipNode>(count);
+  const tree = new HullTree(count);
 
-  hull.clipnodes = out;
+  hull.tree = tree;
   hull.firstclipnode = 0;
   hull.lastclipnode = count - 1;
-  hull.planes = planes;
 
-  // C gets these indices by pointer subtraction (in->plane - planes,
-  // child - nodes). indexOf per node is quadratic, which a map near the
-  // raised limits makes slow, so look them up from maps built once.
-  const planenums = new Map<MPlane | null, number>();
-  for (let i = 0; i < planes.length; i++) {
-    planenums.set(planes[i], i);
-  }
+  // C gets these indices by pointer subtraction (child - nodes). indexOf per
+  // node is quadratic, which a map near the raised limits makes slow, so look
+  // them up from a map built once.
   const nodenums = new Map<MNode | MLeaf, number>();
   for (let i = 0; i < count; i++) {
     nodenums.set(nodes[i], i);
   }
+  const childnum = (child: MNode | MLeaf | null): number => {
+    if (child === null) return -1;
+    if (isLeafNode(child)) return child.contents;
+    return nodenums.get(child) ?? -1;
+  };
 
-  const slab = new ArrayBuffer(count * 8);
   for (let i = 0; i < count; i++) {
-    const cn = new DClipNode(slab, i * 8);
     const node = nodes[i];
-
-    const planenum = planenums.get(node.plane);
-    cn.planenum = planenum !== undefined ? planenum : -1;
-
-    for (let j = 0; j < 2; j++) {
-      const child = node.children[j];
-      if (child === null) {
-        cn.children[j] = -1;
-      } else if (isLeafNode(child)) {
-        cn.children[j] = child.contents;
-      } else {
-        const nodenum = nodenums.get(child);
-        cn.children[j] = nodenum !== undefined ? nodenum : -1;
-      }
-    }
-
-    out[i] = cn;
+    tree.setNode(
+      i,
+      node.plane!, // loadNodes gives every node one
+      childnum(node.children[0]),
+      childnum(node.children[1]),
+    );
   }
 }
 
@@ -472,12 +455,10 @@ export function modLoadBrushModel(mod: Model, buffer: ArrayBuffer): void {
           nextmodel.numsurfedges = current.numsurfedges;
           nextmodel.surfedges = current.surfedges;
           nextmodel.numclipnodes = current.numclipnodes;
-          nextmodel.clipnodes = current.clipnodes;
           nextmodel.nummarksurfaces = current.nummarksurfaces;
           nextmodel.marksurfaces = current.marksurfaces;
           for (let h = 0; h < MAX_MAP_HULLS; h++) {
-            nextmodel.hulls[h].clipnodes = current.hulls[h].clipnodes;
-            nextmodel.hulls[h].planes = current.hulls[h].planes;
+            nextmodel.hulls[h].tree = current.hulls[h].tree;
             nextmodel.hulls[h].firstclipnode = current.hulls[h].firstclipnode;
             nextmodel.hulls[h].lastclipnode = current.hulls[h].lastclipnode;
             vectorCopy(
