@@ -11,19 +11,19 @@ const { sbarTouchPlace } = await import(
   "../../../src/games/quake/status_bar_touch.ts"
 );
 
-Deno.test("the touch HUD takes the top corner away from the touch buttons", () => {
+Deno.test("the touch HUD spreads across the top where it fits", () => {
   const at = (...args: Parameters<typeof sbarTouchPlace>) => {
     const p = sbarTouchPlace(...args);
-    return [p.left, p.top, p.onLeft];
+    return [p.statsX, p.ammoX, p.top, p.edge, p.alignLeft];
   };
-  // screen, HUD width, safe left, top, right, bar left, right, bottom
-  // no buttons: the top right corner
-  assertEquals(at(640, 296, 0, 0, 0, 0, 0, 0), [336, 8, false]);
-  // beside the buttons, clear of a notch
-  assertEquals(at(640, 296, 20, 10, 20, 30, 200, 40), [316, 18, false]);
-  // under them where it doesn't fit beside them
-  assertEquals(at(480, 296, 0, 0, 0, 10, 200, 40), [176, 44, false]);
-  // left-handed: the buttons are on the right
-  assertEquals(at(640, 296, 20, 0, 0, 440, 630, 40), [28, 8, true]);
-  assertEquals(at(480, 296, 0, 0, 0, 280, 470, 40), [8, 44, true]);
+  // screen, rows width, safe left, top, right, bar left, right, bottom
+  // armour and health beside the pause button, ammo in the other corner
+  assertEquals(at(560, 192, 20, 0, 0, 30, 60, 40), [68, 456, 8, 552, false]);
+  // left-handed: mirrored
+  assertEquals(at(560, 192, 0, 0, 0, 500, 530, 40), [296, 8, 8, 8, true]);
+  // too narrow: one block, under the button it would cover
+  assertEquals(at(320, 192, 0, 0, 0, 10, 40, 40), [16, 216, 44, 312, false]);
+  assertEquals(at(320, 192, 0, 0, 0, 280, 310, 40), [8, 208, 44, 8, true]);
+  // one block beside the buttons, where only that fits
+  assertEquals(at(400, 192, 0, 0, 0, 10, 80, 40), [96, 296, 8, 392, false]);
 });

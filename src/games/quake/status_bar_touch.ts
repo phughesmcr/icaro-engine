@@ -1,8 +1,8 @@
 // Origin: Icaro
-// The touch HUD (touch_hud): Quake's status bar as rows in a top corner, where
-// thumbs don't cover it, at the far end of the row of touch buttons. Icaro's
-// own base game does the same (content/base/csqc/hud.qc HUD_Layout). The
-// pictures and what each means are the status bar's.
+// The touch HUD (touch_hud): Quake's status bar along the top, where thumbs
+// don't cover it, clear of the touch buttons, as Icaro's own base game's HUD is
+// (content/base/csqc/hud.qc HUD_Layout). The pictures and what each means are
+// the status bar's.
 
 import {
   drawGetAlpha,
@@ -49,25 +49,42 @@ const GAP = 4;
 export const TOUCH_HUD_WIDTH = GROUP * 3 + GAP * 2;
 const MARGIN = 8;
 
-/** A HUD's row of numbers, and the rows under it (sbarTouchPlace) */
+// Armour and health, as one group
+const STATS = GROUP * 2 + GAP;
+
+/** Where the HUD's parts go (sbarTouchPlace) */
 export interface TouchHudPlace {
-  left: number;
+  /** the top of both groups */
   top: number;
-  /** whether the HUD is in the left corner (touch_lefthanded's buttons) */
-  onLeft: boolean;
+  /** the left of armour and health */
+  statsX: number;
+  /** the left of the ammo number */
+  ammoX: number;
+  /** what the rows under the ammo are flush with */
+  edge: number;
+  /** whether edge is their left side, not their right */
+  alignLeft: boolean;
 }
 
-const place: TouchHudPlace = { left: 0, top: 0, onLeft: false };
+const place: TouchHudPlace = {
+  top: 0,
+  statsX: 0,
+  ammoX: 0,
+  edge: 0,
+  alignLeft: false,
+};
 
 /**
- * Where a HUD `width` wide goes on a screen `screenW` wide: the top corner away
- * from the touch buttons, or under them where it doesn't fit beside them. With
- * no buttons (barLeft and barRight 0) it is the top right corner. Everything is
- * in the canvas's units. Returns a reused object.
+ * Lays the HUD across the top of a screen `screenW` wide: armour and health
+ * beside the touch buttons, and ammo with its rows (`rows` wide) in the other
+ * corner. Where the two don't fit, they are one block in that corner, under
+ * the buttons if it has to be. Buttons on the right (touch_lefthanded) mirror
+ * it, and with none (barLeft and barRight 0) the armour is in the left corner.
+ * Everything is in the canvas's units. Returns a reused object.
  */
 export function sbarTouchPlace(
   screenW: number,
-  width: number,
+  rows: number,
   safeLeft: number,
   safeTop: number,
   safeRight: number,
@@ -75,24 +92,49 @@ export function sbarTouchPlace(
   barRight: number,
   barBottom: number,
 ): TouchHudPlace {
-  const onLeft = barLeft + barRight > screenW;
-  const left = onLeft ?
-    safeLeft + MARGIN :
-    screenW - safeRight - MARGIN - width;
-  const under = onLeft ?
-    left + width + MARGIN > barLeft :
+  const mirrored = barLeft + barRight > screenW;
+  const near = safeLeft + MARGIN;
+  const far = screenW - safeRight - MARGIN;
+  const statsX = mirrored ?
+    Math.min(far, barLeft - MARGIN) - STATS :
+    Math.max(near, barRight + MARGIN);
+  const split = mirrored ?
+    near + rows + MARGIN <= statsX :
+    statsX + STATS + MARGIN <= far - rows;
+
+  place.top = safeTop + MARGIN;
+  place.alignLeft = mirrored;
+  if (split) {
+    place.statsX = statsX;
+    place.edge = mirrored ? near : far;
+    place.ammoX = mirrored ? near : far - GROUP;
+    return place;
+  }
+
+  const left = mirrored ? near : far - TOUCH_HUD_WIDTH;
+  const under = mirrored ?
+    left + TOUCH_HUD_WIDTH + MARGIN > barLeft :
     left - MARGIN < barRight;
-  let top = safeTop + MARGIN;
-  if (under && barBottom > 0) top = Math.max(top, barBottom + MARGIN / 2);
-  place.left = left;
-  place.top = top;
-  place.onLeft = onLeft;
+  if (under && barBottom > 0) {
+    place.top = Math.max(place.top, barBottom + MARGIN / 2);
+  }
+  place.statsX = left;
+  place.ammoX = left + STATS + GAP;
+  place.edge = mirrored ? left : far;
   return place;
 }
 
-// Where a row `width` wide starts: flush with the HUD's own corner
+// Where a row `width` wide starts
 function rowX(width: number): number {
-  return place.onLeft ? place.left : place.left + TOUCH_HUD_WIDTH - width;
+  return place.alignLeft ? place.edge : place.edge - width;
+}
+
+// A dark plate behind numbers, to read them against a bright sky
+function drawPlate(x: number, y: number, width: number) {
+  const alpha = drawGetAlpha();
+  drawSetAlpha(0.4);
+  qcServices.drawFill(x - 2, y - 2, width + 4, 28, 0);
+  drawSetAlpha(alpha);
 }
 
 let weaponX = 0;
@@ -169,55 +211,41 @@ export function sbarDrawTouch(ping: string | null): void {
   const unit = vid.width > 0 ? screenW / vid.width : 1; // units in a CSS pixel
   sbarTouchPlace(
     screenW,
-    TOUCH_HUD_WIDTH,
+    quakeArgsState.hipnotic ? 224 : 192,
     Math.ceil(touchArea.insetLeft * unit),
     Math.ceil(touchArea.insetTop * unit),
     Math.ceil(touchArea.insetRight * unit),
-    touchArea.barLeft * unit,
-    touchArea.barRight * unit,
-    touchArea.barBottom * unit,
+    Math.floor(touchArea.barLeft * unit),
+    Math.ceil(touchArea.barRight * unit),
+    Math.ceil(touchArea.barBottom * unit),
   );
-  const left = Math.floor(place.left);
   const top = Math.floor(place.top);
+  const statsX = Math.floor(place.statsX);
+  const healthX = statsX + GROUP + GAP;
 
-  // armour, health, ammo: the status bar's order; a number turns red when low
+  // a number turns red when low, and invulnerability's armour always is
   const invuln = (cl.items & IT_INVULNERABILITY) !== 0;
   const armor = invuln ? 666 : cl.stats[STAT_ARMOR];
   const armorPic = invuln ? sbPics.sbDisc : armor > 0 ? sbarArmorPic() : null;
-  // a dark plate, to read the numbers against a bright sky
-  const plate = armorPic !== null ? left : left + GROUP + GAP;
-  const alpha = drawGetAlpha();
-  drawSetAlpha(0.4);
-  qcServices.drawFill(
-    plate - 2,
-    top - 2,
-    left + TOUCH_HUD_WIDTH - plate + 4,
-    28,
-    0,
-  );
-  drawSetAlpha(alpha);
-
+  const plateX = armorPic !== null ? statsX : healthX;
+  drawPlate(plateX, top, statsX + STATS - plateX);
   if (armorPic !== null) {
-    qcServices.drawPic(left, top, armorPic);
+    qcServices.drawPic(statsX, top, armorPic);
     sbarDrawNumWith(
       drawPic,
-      left + 24,
+      statsX + 24,
       top,
       armor,
       3,
       invuln || armor <= 25 ? 1 : 0,
     );
   }
-  drawGroup(
-    left + GROUP + GAP,
-    top,
-    sbarFacePic(),
-    cl.stats[STAT_HEALTH],
-  );
+  drawGroup(healthX, top, sbarFacePic(), cl.stats[STAT_HEALTH]);
   const ammoPic = sbarAmmoPic();
   if (ammoPic !== null) {
     const n = cl.stats[STAT_AMMO];
-    const x = left + (GROUP + GAP) * 2;
+    const x = Math.floor(place.ammoX);
+    drawPlate(x, top, GROUP);
     qcServices.drawPic(x, top, ammoPic);
     sbarDrawNumWith(drawPic, x + 24, top, n, 3, n <= 10 ? 1 : 0);
   }
