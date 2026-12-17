@@ -232,6 +232,7 @@ export function mConnectionError(
   if (failure !== undefined) {
     mMenuJoinFailedF(
       failure,
+      menuState.mReturnReason,
       menuState.mReturnOnerror ? menuState.mReturnState : m_multiplayer,
     );
     menuState.mReturnOnerror = false;

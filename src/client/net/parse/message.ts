@@ -22,6 +22,8 @@ import {
   comFindFile,
   comReleaseOtherMaps,
 } from "../../../fs/game_files.ts";
+import { netPort } from "../../../net/framing.ts";
+import { clrLastHost } from "../reconnect.ts";
 import { urlCfgMapPathIsSafe } from "../../../platform/sys.ts";
 import {
   clc_nop,
@@ -500,6 +502,17 @@ export function clParseServerInfo(): void {
   clLoadPrecache(modelPrecache, soundPrecache);
 }
 
+// Not in C: ends a join whose game data doesn't fit the server's, showing the
+// join's failure screen over the console that hostError leaves
+function clDataFailed(why: string): void {
+  const host = clrLastHost();
+  if (host !== null && host !== "local" && cls.demoplayback !== true) {
+    netPort.setKeyDestMenu();
+    netPort.connectionError(why, { host, kind: "failed", step: "data" });
+  }
+  clientHostCalls.hostError(why);
+}
+
 /**
  * The rest of clParseServerInfo, once the world's BSP is here: loads the
  * precached models and sounds and sets up the level.
@@ -513,7 +526,7 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
     if (cl.modelPrecache[i] === null) {
       // QS: was Con_Printf + return. Not in C: what to make of it, as a room's
       // host may run a mod the joiner lacks
-      clientHostCalls.hostError(
+      clDataFailed(
         "Model " + modelPrecache[i] +
           " not found. The server may run a mod you don't have.",
       );
@@ -530,7 +543,7 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
         cls.demoplayback !== true && last > 0 &&
         modelPrecache[1 + last] !== "*" + last
       ) {
-        clientHostCalls.hostError(
+        clDataFailed(
           "The server has another " + modelPrecache[1] +
             ". It may run a mod you don't have.",
         );
