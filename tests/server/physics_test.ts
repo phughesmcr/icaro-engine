@@ -59,6 +59,7 @@ import {
   FL_WATERJUMP,
   MOVETYPE_BOUNCE,
   MOVETYPE_BOUNCEMISSILE,
+  MOVETYPE_FLY,
   MOVETYPE_FLYMISSILE,
   MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
@@ -1675,6 +1676,7 @@ Deno.test("a player is grounded by a monster or box, not only by a SOLID_BSP; a 
     const box = edicts[2];
     box.v.solid = SOLID_SLIDEBOX;
     player.v.movetype = MOVETYPE_WALK;
+    svs.maxclients = 1; // edict 1 is a client
     let free = false;
     const restore = SV_TestState({
       globals: { self: 0, other: 0, time: 0 },
@@ -1710,6 +1712,16 @@ Deno.test("a player is grounded by a monster or box, not only by a SOLID_BSP; a 
         svFlyMove(player, 0.1);
         assert((player.v.flags & FL_ONGROUND) !== 0, `solid ${solid}`);
       }
+
+      // a client is grounded whatever its movetype, as pmove's NetQuake arm
+      // predicts it (a flying player)
+      player.v.movetype = MOVETYPE_FLY;
+      box.v.solid = SOLID_SLIDEBOX;
+      setBox(player, [0, 0, 0], 8);
+      player.v.flags = 0;
+      player.v.velocity.set([0, 0, -100]);
+      svFlyMove(player, 0.1);
+      assert((player.v.flags & FL_ONGROUND) !== 0, "a MOVETYPE_FLY client");
 
       // id's and QuakeWorld's servers ground a monster only on a brush: one
       // grounded on a player would hang there when the player walked off

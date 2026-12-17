@@ -925,6 +925,24 @@ Deno.test("a WALK player takes pmove's arm with nqphysics set; only NOCLIP and F
   assertEqual(fall(PM_MOVETYPE_FLY), 0, "FLY doesn't");
 });
 
+Deno.test("NetQuake's fly arm grounds a player on a box physent, as the server does a client", () => {
+  const state = worldMove(cornerWorld(), [2000, 1500, 500], 0, 0);
+  state.nqphysics = true;
+  state.movetype = PM_MOVETYPE_FLY;
+  state.cmd.msec = 100;
+  state.velocity.set([0, 0, -1000]);
+  state.numphysent = 2;
+  const box = state.physents[1];
+  box.model = null;
+  box.origin.set([2000, 1500, 430]);
+  box.mins.set([-32, -32, -20]);
+  box.maxs.set([32, 32, 20]);
+  box.contents = CONTENTS_SOLID;
+  playerMove(state, createMovevars());
+  assertNear(state.origin[2], 474, 1, "it stopped on the box's top");
+  assert(pmGetOnGround(state) !== -1, "on the ground");
+});
+
 Deno.test("pmWireCoord rounds as msgWriteCoord does", () => {
   const sb = new SizeBuf({ size: 4 });
   for (

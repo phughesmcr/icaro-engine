@@ -2574,9 +2574,9 @@ const PM_NQ_MOVER: NqMover<null, PmTrace> = {
     return pmNQPushEntity(push);
   },
   hit(_self, trace) {
-    // any physent is ground, as in QW: this arm moves only the player (the
-    // client has no monsters to predict), so the server's players-only rule
-    // for entity ground (svMover.hit) holds here too
+    // any physent is ground, as in QW: this arm moves only the player (a
+    // non-WALK movetype, the client has no monsters), and the server grounds
+    // a client on any solid entity whatever its movetype (svMover.hit)
     if (trace.plane.normal[2] > 0.7 && trace.ent >= 0) {
       pmove.onground = true;
     }

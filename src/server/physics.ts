@@ -237,8 +237,8 @@ export function svPredictedWaterdrag(): number {
 // pmove.ts's NetQuake prediction agrees.
 
 /**
- * The movement fixes that are on, as the NQFIX_* mask _movevars sends: the
- * always-on ones and sv_gameplayfix_maxvelocitylength if set
+ * The movement fixes that are on, as the NQFIX_* mask _movevars sends:
+ * sv_gameplayfix_maxvelocitylength if set
  */
 export function svMovefixMask(): number {
   return sv_gameplayfix_maxvelocitylength.value !== 0 ?
@@ -503,12 +503,14 @@ const SV_MOVER: NqMover<Edict, Trace> = {
     }
 
     // Not in id's: bug #73 grounds a player on any solid entity, as
-    // QuakeWorld does, not only a SOLID_BSP one. Not a monster: SV_Physics_Step
+    // QuakeWorld does, not only a SOLID_BSP one. Only a client, whatever its movetype (pmove predicts it
+    // the same). Not a monster: SV_Physics_Step
     // adds no gravity to one with FL_ONGROUND, so it would hang in the air
     // when what it landed on walked off or died.
     if (
       trace.plane.normal[2] > 0.7 &&
-      (trace.ent.v.solid === SOLID_BSP || ent.v.movetype === MOVETYPE_WALK)
+      (trace.ent.v.solid === SOLID_BSP ||
+        (ent.index > 0 && ent.index <= svs.maxclients))
     ) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
       ent.v.groundentity = prEdictToProg(trace.ent);
