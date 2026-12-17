@@ -150,4 +150,6 @@ Not tested:
 
 ## Design notes
 
-[rerelease-bots-nav](../design/rerelease-bots-nav.md).
+[rerelease-bots-nav](../design/rerelease-bots-nav.md), and
+[shipping-a-game](../design/shipping-a-game.md), which is proposed and not
+accepted.
