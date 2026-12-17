@@ -144,9 +144,6 @@ rerelease save goes to the game it names.
 
 ## Open issues
 
-- An infinite velocity or position isn't caught: `clampVelocity`
-  (`src/sim/check_velocity.ts`) tests for NaN only, where id's `IS_NAN` is true of
-  infinity too, sets the axis to 0 and warns.
 - With a mission pack or Quoth, a player whose `.weapon` is 0 gets a `svc_clientdata`
   one byte short, and the client misreads the rest of the message. id and Ironwail have
   this bug; QuakeSpasm doesn't.
