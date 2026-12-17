@@ -43,8 +43,8 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 | Protocol 666 and 999 demos | QS, IW | done | |
 | Demos with FTE extensions, Quakespasm-Spiked's default | QSS | done | one with an extension Icaro can't read is refused |
 | Nehahra's, FTE's and DarkPlaces' temporary entities | QSS | done | |
-| DarkPlaces' particle messages (60 to 62) | QSS, DP | partial | under the wrong numbers; see Open issues |
-| FitzQuake's fog, skybox and `bf` messages and Nehahra's pictures, sent by a mod in play | QS, QSS | missing | read in demos only; see Open issues |
+| DarkPlaces' particle messages (60 to 62) | QSS, DP | done | |
+| FitzQuake's fog, skybox and `bf` messages and Nehahra's pictures, sent by a mod in play | QS, QSS | done | Nehahra's pictures (35 and 36) are read and not drawn |
 | Agreeing on FTE extensions with a server (`cmd pext`, `cl_nopext`) | QSS | missing | Icaro's own protocol has client QuakeC's entities and messages built in |
 | Demos in protocols BJP3 and DP7 | QSS | missing | refused |
 | Demos with `PEXT_CHUNKEDDOWNLOADS`, `PEXT_SHOWPIC` or `PEXT_CUSTOMTEMPEFFECTS` | FTE | missing | refused, as in Quakespasm-Spiked |
@@ -56,14 +56,6 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 - The tests play one recorded demo to its end, a protocol 999 one from
   Quakespasm-Spiked, and read the messages of two of LibreQuake's (15 and 999). No
   recorded 666 demo has been tried, nor one that scales entities. (unchecked)
-- A mod that writes FitzQuake's `svc_skybox` (37), `svc_bf` (40) or `svc_fog` (41), or
-  Nehahra's picture messages (35 and 36), ends the game with "Illegible server
-  message": Icaro's own reader has none of them. Nehahra writes 35 to 37.
-- DarkPlaces' particle messages have the wrong numbers. It, FTE and
-  Quakespasm-Spiked use 60 for a trail, 61 for a point and 62 for a point with no
-  velocity; Icaro has 60 and 61 for the points and 62 for the trail. A demo from one
-  of them shows the wrong effect or ends with an error, and so does a mod that
-  writes the bytes itself.
 - A reliable message (chat, a name, a forwarded command) that the server reads after a
   move in the same frame clears the snapshot the client asked to be sent changes from
   (`deltaSequence`, `src/server/player.ts`), so the next one is sent whole.

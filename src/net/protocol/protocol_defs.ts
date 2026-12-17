@@ -78,7 +78,11 @@ export const PROTOCOL_ICARO = 1015;
 // Revision 14 adds PF_NOPREDICT on svc_playerinfo and _movevars argument 16
 // (the water drag to predict): the server moves players by pmove, and the
 // client predicts with it unless told not to (stage 5 PR 6).
-export const ICARO_REVISION = 14;
+// Revision 15 corrects the numbers of svcdp_trailparticles (60),
+// svcdp_pointparticles (61) and svcdp_pointparticles1 (62), which were 62, 60
+// and 61 until then, and reads svc_skybox, svc_bf, svc_fog and Nehahra's
+// svcdp_showpic and svcdp_hidepic (35, 36, 37, 40, 41) under PROTOCOL_ICARO.
+export const ICARO_REVISION = 15;
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;
@@ -265,11 +269,13 @@ export const svcdp_showpic = 35; // [string] slot [string] pic [byte] x [byte] y
 export const svcdp_hidepic = 36; // [string] slot
 // [short] kind << 14 | index [string] name; kind 0 model, 1 particle, 2 sound
 export const svcdp_precache = 54;
-// DP particle effects; [short] effect, then org, and for 60 vel and [short]
-// count. 62 starts with a [short] entity and has start and end points.
-export const svcdp_pointparticles = 60;
-export const svcdp_pointparticles1 = 61;
-export const svcdp_trailparticles = 62;
+// DP particle effects (DarkPlaces protocol.h, FTE and Quakespasm-Spiked alike):
+// 60 starts with a [short] entity, then a [short] effect, start and end points;
+// 61 is a [short] effect, org, vel and a [short] count; 62 is a [short] effect
+// and org, as 61 with no velocity and a count of 1.
+export const svcdp_trailparticles = 60;
+export const svcdp_pointparticles = 61;
+export const svcdp_pointparticles1 = 62;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new server messages (Ironwail
 // protocol.h). The client reads them under 15, 666 and 999, not under
 // PROTOCOL_ICARO.
