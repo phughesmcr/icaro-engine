@@ -345,7 +345,7 @@ Deno.test("sv_autosave: the server frame checks, and the save command runs", () 
   assert(localStorage.getItem(LEVEL_KEY) !== null, "no autosave from a frame");
 });
 
-Deno.test("sv_autosave: only one autosave/ save is kept in storage", () => {
+Deno.test("sv_autosave: an autosave keeps the other maps' in storage", () => {
   newGame();
   localStorage.setItem(AUTOSAVE_PREFIX + "other", "old");
   localStorage.setItem(SLOT_KEY, "web slot");
@@ -353,8 +353,8 @@ Deno.test("sv_autosave: only one autosave/ save is kept in storage", () => {
   calm(30);
   assert(checkSaves() === true, "no save");
   assert(
-    localStorage.getItem(AUTOSAVE_PREFIX + "other") === null,
-    "the other map's autosave stayed",
+    localStorage.getItem(AUTOSAVE_PREFIX + "other") === "old",
+    "the other map's autosave was removed",
   );
   assert(localStorage.getItem(SLOT_KEY) === "web slot", "web slot removed");
   assert(localStorage.getItem("quake_save_s0") === "player save", "s0");

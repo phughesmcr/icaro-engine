@@ -2,7 +2,6 @@
 
 import { assert, assertEquals } from "@std/assert";
 import {
-  type SettingsStore,
   storageGetSetting,
   storageRegisterSettings,
   storageSetSetting,
@@ -10,7 +9,6 @@ import {
 import {
   saveDecode,
   saveEncode,
-  savePruneAutosaves,
   saveStore,
 } from "../../src/platform/save_store.ts";
 
@@ -45,65 +43,95 @@ function withRoom(room: number, fn: () => void): void {
   }
 }
 
-Deno.test("a save takes the room of the autosave/ saves only", () => {
-  withRoom(10, () => {
+const T = "quake_savetime:"; // an autosave's time, beside its key
+
+Deno.test("an autosave replaces only its own map's, and stores its time", () => {
+  withRoom(100, () => {
+    storageSetSetting("quake_save_autosave/e1m1", "1234");
+    assertEquals(saveStore("autosave/e1m2", "12"), {
+      stored: true,
+      pruned: [],
+    });
+    assertEquals(storageGetSetting("quake_save_autosave/e1m1"), "1234");
+    assertEquals(storageGetSetting("quake_save_autosave/e1m2"), "12");
+    assert(storageGetSetting(T + "quake_save_autosave/e1m2") !== null, "time");
+    assertEquals(saveStore("autosave/e1m1", "9"), { stored: true, pruned: [] });
+    assertEquals(storageGetSetting("quake_save_autosave/e1m1"), "9");
+    assertEquals(storageGetSetting("quake_save_autosave/e1m2"), "12");
+  });
+});
+
+Deno.test("a full store drops the oldest autosaves, only as many as it needs", () => {
+  withRoom(30, () => {
     storageSetSetting("quake_save_s0", "1234");
     storageSetSetting("quake_save_autosave", "12");
+    storageSetSetting("quake_save_autosave/e1m2", "1234");
+    storageSetSetting(T + "quake_save_autosave/e1m2", "20");
     storageSetSetting("quake_save_autosave/e1m1", "1234");
-    assertEquals(saveStore("s1", "1234"), {
+    storageSetSetting(T + "quake_save_autosave/e1m1", "10");
+    storageSetSetting("quake_save_autosave/e1m3", "1234");
+    storageSetSetting(T + "quake_save_autosave/e1m3", "30");
+    // 24 used: 12 more is over, and 6 less is room
+    assertEquals(saveStore("s1", "123456789012"), {
       stored: true,
       pruned: ["autosave/e1m1"],
     });
     assertEquals(storageGetSetting("quake_save_autosave/e1m1"), null);
+    assertEquals(storageGetSetting(T + "quake_save_autosave/e1m1"), null);
+    assertEquals(storageGetSetting("quake_save_autosave/e1m2"), "1234");
+    assertEquals(storageGetSetting("quake_save_autosave/e1m3"), "1234");
     assertEquals(storageGetSetting("quake_save_s0"), "1234");
     assertEquals(storageGetSetting("quake_save_autosave"), "12");
-    assertEquals(storageGetSetting("quake_save_s1"), "1234");
   });
 });
 
-Deno.test("another game directory's autosave/ save gives way only to a full store", () => {
+Deno.test("more room needed takes the next oldest, other game directories' too", () => {
   const theirs = "quake_save:hipnotic:autosave/e1m1";
-  withRoom(10, () => {
+  withRoom(30, () => {
     storageSetSetting(theirs, "1234");
-    storageSetSetting("quake_save_autosave/e1m1", "12");
-    // the periodic autosave's own pruning is its directory's
-    assertEquals(savePruneAutosaves("autosave/e1m2"), ["autosave/e1m1"]);
-    assertEquals(storageGetSetting(theirs), "1234");
-    // a full store takes it, and names none of this directory's
-    assertEquals(saveStore("s1", "1234567890"), { stored: true, pruned: [] });
+    storageSetSetting(T + theirs, "5");
+    storageSetSetting("quake_save_autosave/e1m1", "1234");
+    storageSetSetting(T + "quake_save_autosave/e1m1", "10");
+    storageSetSetting("quake_save_autosave/e1m2", "1234");
+    storageSetSetting(T + "quake_save_autosave/e1m2", "20");
+    // theirs is oldest, goes first and names nothing of this directory's
+    assertEquals(saveStore("s1", "123456789012345678901"), {
+      stored: true,
+      pruned: ["autosave/e1m1"],
+    });
     assertEquals(storageGetSetting(theirs), null);
+    assertEquals(storageGetSetting("quake_save_autosave/e1m2"), "1234");
   });
 });
 
 Deno.test("a save with no room even so leaves every save as it was", () => {
-  withRoom(10, () => {
+  withRoom(20, () => {
     storageSetSetting("quake_save_s1", "12");
     storageSetSetting("quake_save_autosave/e1m1", "1234");
-    assertEquals(saveStore("s1", "12345678901"), { stored: false, pruned: [] });
+    storageSetSetting(T + "quake_save_autosave/e1m1", "10");
+    storageSetSetting("quake_save_autosave/e1m2", "1234");
+    storageSetSetting(T + "quake_save_autosave/e1m2", "20");
+    assertEquals(saveStore("s1", "123456789012345678901"), {
+      stored: false,
+      pruned: [],
+    });
     assertEquals(storageGetSetting("quake_save_s1"), "12");
     assertEquals(storageGetSetting("quake_save_autosave/e1m1"), "1234");
+    assertEquals(storageGetSetting(T + "quake_save_autosave/e1m1"), "10");
+    assertEquals(storageGetSetting("quake_save_autosave/e1m2"), "1234");
   });
 });
 
-Deno.test("pruning the autosave/ saves keeps the one named", () => {
-  const map = new Map([
-    ["quake_save_autosave/e1m1", "a"],
-    ["quake_save_autosave/e1m2", "b"],
-    ["quake_save_autosave", "c"],
-  ]);
-  const store: SettingsStore = {
-    get: (key) => map.get(key) ?? null,
-    set: (key, value) => map.set(key, value),
-    remove: (key) => map.delete(key),
-    keys: () => [...map.keys()],
-  };
-  storageRegisterSettings(store);
-  try {
-    assertEquals(savePruneAutosaves("autosave/e1m2"), ["autosave/e1m1"]);
-    assertEquals([...map.values()], ["b", "c"]);
-  } finally {
-    storageRegisterSettings(null);
-  }
+Deno.test("an autosave with no stored time is the oldest", () => {
+  withRoom(20, () => {
+    storageSetSetting("quake_save_autosave/e1m1", "1234");
+    storageSetSetting("quake_save_autosave/e1m2", "1234");
+    storageSetSetting(T + "quake_save_autosave/e1m2", "5");
+    assertEquals(saveStore("s1", "123456789012"), {
+      stored: true,
+      pruned: ["autosave/e1m1"],
+    });
+  });
 });
 
 Deno.test("an encoded save decodes to the same text", () => {
