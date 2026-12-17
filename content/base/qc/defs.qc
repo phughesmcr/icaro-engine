@@ -1,13 +1,13 @@
-// Icaro's base game: definitions (GPL-2.0-or-later, written for Icaro).
+// Icaro's base game: definitions (GPL-2.0-or-later).
+// Much of it is the interface the engine requires, declared as in id Software's
+// defs.qc (GPL-2.0-or-later, Copyright (C) 1996-1997 Id Software, Inc.).
 //
 // The system globals and fields below, up to end_sys_globals and
 // end_sys_fields, keep the names, types and order of id Software's QuakeC
-// defs.qc (Quake's progdefs.h). That is needed for compatibility, not
-// borrowed text: the engine reads these by offset, and the compiler hashes
-// them into the progs.dat header CRC the engine checks
-// (src/vm/progdefs.ts, PROGHEADER_CRC). Everything after them is Icaro's own.
-// The builtin numbers are the engine's
-// (src/server/builtins/server_builtins.ts).
+// defs.qc (Quake's progdefs.h). That is needed for compatibility: the engine
+// reads these by offset, and the compiler hashes them into the progs.dat header
+// CRC the engine checks (src/vm/progdefs.ts, PROGHEADER_CRC). The builtin
+// numbers are the engine's (src/server/builtins/server_builtins.ts).
 
 //
 // system globals
