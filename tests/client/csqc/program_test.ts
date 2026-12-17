@@ -150,6 +150,7 @@ import {
   svReadQcRequest,
 } from "../../../src/server/player.ts";
 import { serverState } from "../../support/server_state.ts";
+import { addStoredPak } from "../../support/stored_pak.ts";
 import {
   prAllocEdicts,
   prExtfields,
@@ -160,12 +161,9 @@ import { prInitBuiltins } from "../../../src/server/builtins/server_builtins.ts"
 import { progsDeps, progsInstall } from "../../../src/vm/progs.ts";
 import { prProfile, prSetStringsData } from "../../../src/vm/progs.ts";
 import {
-  comAddPack,
   comAddVirtualFile,
   comFindFile,
   comLoadFile,
-  comOpenBlobPak,
-  comSetOnDemandBlobs,
 } from "../../../src/fs/game_files.ts";
 import {
   pr_checkextension,
@@ -1114,25 +1112,6 @@ Deno.test("csqc identity: a server hashes the csprogs.dat its map spawned with",
   assertEqual(hash, comBlockChecksum(file), "hash");
 });
 
-// A pak of one stored file, opened as the page opens one
-async function addStoredModel(name) {
-  const bytes = new Uint8Array(13 + 64);
-  const view = new DataView(bytes.buffer);
-  bytes.set([0x50, 0x41, 0x43, 0x4B]); // 'PACK'
-  view.setInt32(4, 13, true);
-  view.setInt32(8, 64, true);
-  bytes.set(new TextEncoder().encode(name), 13);
-  view.setInt32(13 + 56, 12, true);
-  view.setInt32(13 + 60, 1, true);
-  comSetOnDemandBlobs(true);
-  try {
-    // path id 0: never the base
-    comAddPack(await comOpenBlobPak(new Blob([bytes]), "model.pak"), 0);
-  } finally {
-    comSetOnDemandBlobs(false);
-  }
-}
-
 Deno.test("csqc download: a client with none of the server's program gets it over the connection and runs it as the server's code", async () => {
   // the virtual csprogs.dat above is the server's: the hello names it
   await headlessMap(GD_BASE_MAPS.hub);
@@ -1165,7 +1144,7 @@ Deno.test("csqc download: a client with none of the server's program gets it ove
     assertEqual(csdlPhase(), "ready", "the program never came");
     assert(!csqcIsDownloaded(), "loaded with no renderer");
     // a page's stored pak, whose model the program may precache at once
-    await addStoredModel("progs/__csdl.mdl");
+    await addStoredPak([["progs/__csdl.mdl", new Uint8Array(1)]]);
     clState.clRenderer = {};
     clCsprogsDownloadFrame();
     assert(!csqcIsDownloaded(), "loaded before the models came");
