@@ -341,6 +341,9 @@ const downButton = makeHoldButton(
   "110, 220, 200",
 );
 
+// The menu button's side in px at touch_size 1
+const PAUSE_SIZE = 32;
+
 // Small buttons in a row beside the menu button. They are shown only when
 // touchButtonsVisible says so. The commands are the C ones (save, load,
 // toggleconsole, messagemode); the buttons are a web-only addition.
@@ -775,7 +778,7 @@ function touchLayout() {
   touchLayoutBar();
 
   // Menu button: top corner on the stick side, small
-  const p = 40 * scale;
+  const p = PAUSE_SIZE * scale;
   pauseButton.style.width = p + "px";
   pauseButton.style.height = p + "px";
   pauseButton.style[far] = `calc(${inset(far)} + 12px)`;
@@ -870,7 +873,7 @@ function touchLayoutBar() {
   const size = Math.min(Math.max(touch_size.value || 1, 0.5), 2);
   const opacity = Math.min(Math.max(touch_opacity.value, 0.1), 1);
   const far = touch_lefthanded.value !== 0 ? "right" : "left";
-  let x = 12 + 40 * size + 8; // past the menu button
+  let x = 12 + PAUSE_SIZE * size + 8; // past the menu button
   let shown = 0;
   for (const b of barButtons) if (touchBarShown(b)) shown++;
   const width =

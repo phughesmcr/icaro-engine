@@ -137,6 +137,13 @@ Deno.test("layouts: buttons, custom buttons and profiles", () => {
   assertEqual(tlState.tlVersion > v, true, "a change bumps the version");
   tl.tlButton("touch-jump", b);
   assertEqual(b.cx + "," + b.cy + "," + b.size, "70,48,80", "JUMP moved");
+  // SAVE, LOAD and CON start hidden, to leave the top to the HUD
+  for (const id of ["touch-quicksave", "touch-quickload", "touch-console"]) {
+    assertEqual(tl.tlHidden(id), true, id);
+  }
+  assertEqual(tl.tlHidden("touch-chat"), false, "CHAT shown");
+  tl.tlSetButton("touch-console", undefined, undefined, undefined, false);
+  assertEqual(tl.tlHidden("touch-console"), false, "CON shown");
   tl.tlSetButton("touch-console", 1, 2, 3, true);
   assertEqual(tl.tlHidden("touch-console"), true, "CON hidden");
   tl.tlSetButton("touch-pause", 1, 2, 3, true);
