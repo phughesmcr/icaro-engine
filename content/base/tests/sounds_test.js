@@ -59,6 +59,7 @@ Deno.test("base sounds: every sound the engine or the progs name is in the pak",
       "src/games/shared/temp_entities.ts",
       "content/base/qc/movers.qc",
       "content/base/qc/run.qc",
+      "content/base/qc/sky.qc",
       "content/base/qc/targets.qc",
       "content/base/qc/triggers.qc",
       "content/base/qc/world.qc",
@@ -103,7 +104,7 @@ Deno.test("base sounds: GetWavinfo reads every clip, and the loops loop", () => 
     }
     const seconds = info.samples / info.rate;
     assertEqual(
-      seconds >= 0.05 && seconds <= 1.5,
+      seconds >= 0.05 && seconds <= 3,
       true,
       name + " is " + seconds + " s",
     );
@@ -174,7 +175,7 @@ Deno.test("base sounds: a loop's end joins its start like the rest of the clip",
 Deno.test("base sounds: the sounds are small", () => {
   let total = 0;
   for (const name of BASE_SOUND_NAMES) total += packFile(name).length;
-  assertEqual(total < 96 * 1024, true, "the sounds total " + total + " bytes");
+  assertEqual(total < 160 * 1024, true, "the sounds total " + total + " bytes");
 });
 
 Deno.test("base sounds: building twice gives the same bytes", () => {
@@ -193,7 +194,8 @@ Deno.test("base sounds: building twice gives the same bytes", () => {
   const files = Render_Sounds(sources);
   assertEqual(
     Object.keys(files).join(),
-    "ambience_water1.wav,ambience_wind2.wav,hknight_hit.wav,misc_menu1.wav," +
+    "ambience_rain1.wav,ambience_thunder1.wav," +
+      "ambience_water1.wav,ambience_wind2.wav,hknight_hit.wav,misc_menu1.wav," +
       "misc_menu2.wav,misc_menu3.wav,misc_talk.wav,items_pickup.wav," +
       "movers_button.wav,movers_move.wav,movers_stop.wav," +
       "weapons_r_exp3.wav," +
