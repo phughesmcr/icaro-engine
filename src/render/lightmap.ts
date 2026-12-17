@@ -304,7 +304,10 @@ export function rBlendLightmaps(): void {
   }
 
   const r = vidState.renderer;
-  if (_stylesToRelease && r?.initTexture && !_styleSource!.wanted()) {
+  if (
+    _stylesToRelease && r !== null && r.initTexture !== undefined &&
+    !_styleSource!.wanted()
+  ) {
     rReleaseStylePlanes(r);
   }
 }
@@ -371,7 +374,8 @@ function rSetImageData(tex: THREE.Texture, data: Uint8Array | null): void {
  */
 export function rNeedLightmapBlock(n: number): void {
   const r = vidState.renderer;
-  if (!_stylesReleased || _blocksOnCard[n] === 1 || !r?.initTexture) return;
+  if (!_stylesReleased || _blocksOnCard[n] === 1) return;
+  if (r === null || r.initTexture === undefined) return;
   const blocks: Uint8Array[] = [];
   for (let p = 0; p < _stylePlanes; p++) {
     blocks.push(new Uint8Array(BLOCK_BYTES));

@@ -75,7 +75,7 @@ Known ways to save, which nobody has scheduled:
   - the page holds the paks' bytes: about 33 MB for LibreQuake, 50 for id's game
     and 250 for Arcane Dimensions. It can't read a stored file synchronously, as
     the Worker does;
-  - textures keep a CPU copy, 16 MB on `lq_e1m1` and 63 on `ad_sepulcher`, read
+  - textures keep a CPU copy, 16 MB on `lq_e1m1` and 64 on `ad_sepulcher`, read
     again after a lost GPU context and by `gl_texturemode` and
     `gl_texture_anisotropy`, so dropping them needs a way to make them again. Of
     the light maps only the dynamic lights' plane keeps one (2 and 12 MB);
