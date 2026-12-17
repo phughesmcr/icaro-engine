@@ -158,7 +158,7 @@ function install() {
     Deno.addSignalListener("SIGUSR1", begin);
     Deno.addSignalListener("SIGUSR2", end);
     exitWithHarness();
-    setCvars(); // before any client joins
+    void setCvars(); // before any client joins; a failure ends the room
     initMs = Math.round(performance.now() - loaded);
     init = memory();
     setInterval(memory, 1000);

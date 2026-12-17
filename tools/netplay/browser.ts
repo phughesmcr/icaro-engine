@@ -480,6 +480,7 @@ async function startLobby() {
     "lobby",
     String(port),
   ], { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });
+  // deno-lint-ignore icaro/unhandled-async -- cleanup() catches it
   cleanups.push(async () => {
     child.kill("SIGKILL");
     await exited(child);
@@ -536,6 +537,7 @@ async function launchHostBrowser() {
     "--window-size=640,360",
     "about:blank",
   ], { stdio: "ignore" });
+  // deno-lint-ignore icaro/unhandled-async -- cleanup() catches it
   cleanups.push(async () => {
     child.kill("SIGTERM");
     await exited(child);

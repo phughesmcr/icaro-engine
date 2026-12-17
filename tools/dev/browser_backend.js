@@ -636,7 +636,7 @@ function main() {
     const { id, op, args } = JSON.parse(line);
     // not queued: a request that hangs must not keep this process alive
     if (op === "close") {
-      shutdown(id);
+      void shutdown(id);
       return;
     }
     queue = queue.then(async () => {
