@@ -72,7 +72,22 @@ rest is drag look.
 
 `touch_stick` sets where the stick's base goes: 0 stays where the thumb landed, 1 (the
 default) follows the thumb once it passes the rim, so a reversal answers at once, and 2
-is fixed at one place and shows faintly there.
+is fixed at one place. With no thumb on it, a faint stick shows at that place for all
+three; only the fixed one has to be touched there.
+
+DOWN shows only while it does something: in water, flying, in noclip or on a ladder, and
+for a second after. A mod's QuakeC may read `+movedown` for anything, so a game directory
+other than `id1`, `hipnotic` or `rogue` (or any game over Icaro's base) always shows it.
+The layout editor always shows it too, and hiding it there hides it everywhere. The ladder
+signal comes from movement prediction, so without prediction DOWN may stay away on a
+ladder; looking down and pushing forward still climbs down.
+
+The first game played by touch shows short hints one at a time: move, look, fire (and that
+dragging on FIRE aims), then the weapon buttons. Each goes once the player does it or
+after six seconds; in a game without weapons yet, the weapons hint waits for the first.
+None shows in a demo, the layout editor or with a gamepad connected. `touch_hints` (0
+seen, 1 show, 2 only weapons left) remembers it; Show Hints on the Advanced page brings
+them back.
 
 With `touch_runlock 1` (off by default), holding the stick fully forward for half a
 second shows a target above it. Lifting on the target keeps the player running until the

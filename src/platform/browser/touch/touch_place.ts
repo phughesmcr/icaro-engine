@@ -65,6 +65,8 @@ for (let i = 0; i < TL_MOVABLE.length; i++) {
 let defaultLift = 0;
 const _hudRect = { x: 0, y: 0, w: 0, h: 0 }; // a footprint rectangle
 
+// Whether the last layout showed DOWN (touchPort.canDescend)
+let downShown = true;
 // Whether the last layout showed the weapon buttons (touchPort.hasWeapons)
 let weaponsShown = true;
 
@@ -126,6 +128,7 @@ export function touchLayout() {
   let n = 0;
   let highest = 0; // the top of the highest default button
   weaponsShown = touchPort.hasWeapons();
+  downShown = touchPort.canDescend();
   for (const d of TL_MOVABLE) {
     if (!weaponsShown && touchIsWeaponButton(d.id)) continue;
     if (d.stickSide) continue; // the HUD lift is the action side's
@@ -208,6 +211,12 @@ export function touchLayout() {
     // either (it picks only buttons on screen); the profile keeps their place
     if (!weaponsShown && touchIsWeaponButton(d.id)) {
       b.el.style.display = "none";
+    }
+    // Nor DOWN out of the water, though the editor always has it; held as it
+    // goes, it lets go
+    if (d.id === "touch-movedown" && !downShown && !touchState.editing) {
+      b.el.style.display = "none";
+      if (b.touches !== undefined && b.touches.size > 0) touchReleaseHold(b);
     }
     // A hold button hidden while held lets go (the pointer on it stays, holding nothing)
     if (
@@ -341,7 +350,8 @@ export function touchLayoutFrame(): void {
   if (
     touchMeasureHud() || touchLayoutKey() !== layoutKey ||
     tlState.tlVersion !== layoutVersion ||
-    touchPort.hasWeapons() !== weaponsShown
+    touchPort.hasWeapons() !== weaponsShown ||
+    touchPort.canDescend() !== downShown
   ) {
     touchLayout();
   }

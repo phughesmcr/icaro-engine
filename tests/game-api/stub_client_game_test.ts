@@ -85,6 +85,7 @@ const stubClient = {
   hidesViewModel: () => false,
   hasWeapons: () => false,
   autoFireRules: () => null,
+  downOnlyDives: () => true,
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,

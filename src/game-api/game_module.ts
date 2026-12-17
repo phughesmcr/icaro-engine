@@ -376,6 +376,12 @@ export interface GameClient {
    * null for a game it must never fire in. Asked once a map.
    */
   autoFireRules(): Readonly<AutoFireRules> | null;
+  /**
+   * Web-only: true where +movedown only swims or flies down, so the touch
+   * controls may hide DOWN out of the water. False for a game whose QuakeC
+   * may read it for something else (a mod). Asked once a map.
+   */
+  downOnlyDives(): boolean;
 
   // The screen, which belongs on GameClient:
   // core's keys.ts and console.ts and host/commands/ reach it through here
