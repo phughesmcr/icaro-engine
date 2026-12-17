@@ -102,8 +102,8 @@ Why not 16, the engine's limit: with more than 8 on one floor, nobody can follow
 phone [guess]. At most 40 monsters are out at once [guess], well inside what was measured.
 
 **A party on one Wi-Fi meets a limit first.** The lobby lets 2 people from one address
-join a room at the same moment, 10 a minute, and turns the rest away [code]. Six friends
-who scan the code on the host's screen together will hit it (section 7).
+join a room at the same moment, 10 a minute, and turns the rest away [code]. Joining takes
+seconds, so six friends who scan the host's screen together may well hit it (section 7).
 
 **Who should host:** a computer, if there is one. A phone can, but the room stops when its
 screen locks [wiki].
@@ -114,28 +114,20 @@ screen locks [wiki].
 jumps, a coin, doors, lifts, pads, triggers, teleporters, a clock, a results screen, day
 and night, a HUD and 19 sounds. Everything below must be made.
 
-**Monsters**, each with one plain idea that shows at phone size:
+**Monsters**, each with one plain idea that shows at phone size. First version:
 
-| Monster | What it does | Version |
-| --- | --- | --- |
-| Crasher | walks at you and shoves | first |
-| Balloon | drifts over walls, slow; popping it throws everything near | first |
-| Wind-up | small and fast, runs in lines, in packs | second |
-| Cake thrower | keeps its distance and throws slow cakes | second |
-| Bad present | a box that looks nearly like a friend's | second |
-| The boss | a huge cake; each tier shot off lets out crashers | second |
+- **Crasher:** walks at you and shoves.
+- **Balloon:** drifts slowly over furniture; popping it throws everything near.
 
-**Weapons.** You always have the **popper**: never empty, a wide spread. You can carry
-**one** found weapon besides, with limited shots, and it is gone when they are. So there
-is no ammunition to collect and no weapon list to work through with a thumb. The only other
-pickup is a slice of cake, for health.
+Later: the **wind-up** (small, fast, in packs), the **cake thrower** (keeps away, throws slow
+cakes), the **bad present** (looks nearly like a boxed friend) and the **boss**, a huge cake
+that lets out crashers as each tier is shot off.
 
-| Weapon | What it does | Version |
-| --- | --- | --- |
-| Popper | wide, short confetti burst | first |
-| Cake launcher | an explosion that throws friends | first |
-| Streamer gun | fast, holds a stream on one target | second |
-| Leaf blower | no damage, pushes monsters and friends | second |
+**Weapons.** You always have the **popper**: never empty, a short, wide burst of confetti.
+You can carry **one** found weapon besides, with limited shots, and it is gone when they
+are. So there is no ammunition to collect and no weapon list to work through with a thumb.
+The first is the **cake launcher**, whose explosion throws friends. Later: a fast **streamer
+gun**, and a **leaf blower** that only pushes. The only other pickup is cake, for health.
 
 **Art and sound** are generated, as the base's are. LibreQuake's licence would allow its
 monsters (BSD, with GPL QuakeC [wiki]), but they would make this look like a Quake mod.
@@ -165,10 +157,12 @@ and aim slowdown) is off by default and never works in a game on the base [code]
 - **Choices are places, not menus.** Start, twists and unwrapping are all done by standing
   somewhere. Client QuakeC gets no taps today [code], and this needs none.
 - **Upright works** [wiki], and shared links open that way, so the HUD is designed for it
-  first: health, wave, monsters left, and arrows to boxed friends.
+  first: health, wave, monsters left. A tall light
+  stands over each boxed friend.
 
 **Low-end.** With a 4 times slower processor, the same arena took a median 0.7 ms a frame
 with no monsters, 0.8 with 16 and 1.4 with 64 on WebGPU; 0.5, 0.7 and 1.0 on WebGL2 [run].
+The view turned in a circle, so about a third of them were in it at a time.
 So monsters cost the page little. That test doesn't slow the graphics chip, which is what a
 cheap phone lacks, or the room's server. The two phones tried so far hold 60 frames a
 second, and **no low-end device has ever been measured** [wiki].
@@ -179,15 +173,15 @@ second by default [wiki]; the game's settings script turns smoothing on (not tri
 
 ## 7. What it needs from the engine
 
-**The first version needs no engine change to play, only a lobby.** PR numbers are
-from [shipping-a-game](shipping-a-game.md#the-first-pull-requests).
+**The first version should need no engine change, only a lobby.** PR numbers are from
+[shipping-a-game](shipping-a-game.md#the-first-pull-requests).
 
 | Need | State |
 | --- | --- |
-| Waves, damage, scoring, awards; monsters that walk and chase | the game's QuakeC; walking and chasing [run], the rest [code] |
+| Waves, damage, scoring, awards; monsters that walk and chase | the game's QuakeC; walking and chasing [run], the rest in an earlier prototype [wiki] |
 | Standing on pads to start and to choose | works today for doors (`func_pad`) [code]; counting a vote is the game's QuakeC |
 | Low gravity, throwing friends, bigger and smaller monsters | the game's QuakeC; the engine has the fields [code] |
-| The gift box: hopping, and no walking | the game's QuakeC, not tried. There is no speed setting for one player [code], so the box moves only by hops. **Try this first** |
+| The gift box: hopping, and no walking | the game's QuakeC, not tried. The server can move a player as a thrown object, and tells that player's page not to predict it [code]. So hops will show late on a slow connection. **Try this first** |
 | Aim help, marker points, late joining, scores given back, the HUD and awards | the game's QuakeC, server and client |
 | Link, code, QR code, kicking; a site that opens on the game (`client-build-game`) | works today [wiki] |
 | The game's name, icon and share card | engine change: PR 1 |
@@ -198,7 +192,8 @@ from [shipping-a-game](shipping-a-game.md#the-first-pull-requests).
 **Missing from that list:**
 
 1. **A queue for joining from one Wi-Fi.** A guest who is turned away should wait and be
-   let in, not go back to the menu. **Recommended, before the first playtest in one room.**
+   let in, not go back to the menu. The smaller fix is a higher limit in the game's own
+   lobby (PR 4). **Recommended: the higher limit now, the queue before 1.0.**
 2. **Auto-fire and aim slowdown for other games**, as a setting. Wait for the first
    playtest: the cone may be enough.
 3. **Keeping the room when the host reloads the page.** Useful, not needed.
@@ -215,10 +210,10 @@ the cake launcher, four waves with no boss, gift boxes, and late joining. One tw
 
 1. **The box.** Two players, one box: hop, get thrown, be opened, on a phone and over a
    delayed connection. If this isn't funny, change the design here.
-2. **The smallest version**, played by two on one Wi-Fi, from Icaro's local-network server
-   (not yet tried with a game of its own).
+2. **The smallest version**, played by two on one Wi-Fi. Whether Icaro's local-network
+   server (`deno task lan`) can serve another game wasn't checked.
 3. **A playtest with three to five friends**, over the internet. It needs a lobby, set up
-   by hand or from PR 4, and the Wi-Fi queue if they share a room.
+   by hand or from PR 4, with the higher Wi-Fi limit.
 4. **Fix what they didn't understand, and play again.** Add nothing new until a group asks
    for another round.
 5. **The rest:** other monsters, the boss, weapons, twists, awards, two more maps.
@@ -255,9 +250,11 @@ If the box or the throwing doesn't do this by step 4, change the idea, not the n
 4. **Up to 8 players, made for 3 to 5?** Recommended: yes.
 5. **All models and sounds made for this game, none from LibreQuake?** Recommended: yes.
 6. **Aim help for everyone, done by the weapons?** Recommended: yes.
-7. **Add the queue for joining from one Wi-Fi to the engine's list?** Recommended: yes.
-8. **A lobby for the playtests, on your Cloudflare account?** Recommended: yes, set up by
-   hand if PR 4 isn't ready. Icaro's own lobby stays closed to it, as you decided.
+7. **Friends on one Wi-Fi: raise the game's own lobby limit now, and add a joining queue to
+   the engine's list for later?** Recommended: yes to both.
+8. **A playtest site and lobby on your Cloudflare account, at an address only friends are
+   given?** Recommended: yes. You decided that nothing is published until the game ships,
+   so say whether this counts.
 9. **Create the game's repository now, private until it ships?** Recommended: yes, with
    GPL code. Friends with a playtest link must be able to get the source, so the test page
    offers it as a download.
