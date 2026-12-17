@@ -142,7 +142,7 @@ export function wireHostPorts(
     cvarWriteVariables,
     configKey: hostConfigKey,
     gameDirs: hostGameDirs,
-    // wire/page.ts or wire/server.ts fills hostServerCmds after this
+    // late-bound: wire/server.ts fills hostServerCmds after this
     invalidateSave: (slot) => hostServerCmds.invalidateSave(slot),
   });
   userdataInstall(client.userdata);

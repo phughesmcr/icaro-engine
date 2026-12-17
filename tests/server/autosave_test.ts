@@ -24,7 +24,10 @@ import { cbufAddText, cbufExecute } from "../../src/console/cmd.ts";
 import { cvarFindVar, cvarSetValue } from "../../src/console/cvar.ts";
 import { hostCheckAutosave } from "../../src/server/autosave.ts";
 import { svReconnect } from "../../src/server/commands/level.ts";
-import { hostAutoSaveServer } from "../../src/server/commands/save.ts";
+import {
+  hostAutoSaveServer,
+  svInvalidateSave,
+} from "../../src/server/commands/save.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { setLocalClient } from "../../src/host/local_player.ts";
@@ -511,6 +514,10 @@ Deno.test("a hide autosave is the same moment only in the same game", () => {
   newGame();
   assert(hostAutoSaveServer() === "written", "not saved");
   assert(hostAutoSaveServer() === "same", "one moment saved twice");
+  // deleted from the Game data panel: the slot no longer holds it
+  localStorage.removeItem(SLOT_KEY);
+  svInvalidateSave("autosave");
+  assert(hostAutoSaveServer() === "written", "a deleted save taken as held");
   const time = sv.time;
   // a loaded save or a restart can reach the time the last one was saved at
   newGame();
