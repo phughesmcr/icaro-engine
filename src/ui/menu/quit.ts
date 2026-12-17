@@ -14,7 +14,7 @@ import {
   K_UPARROW,
   key_menu,
 } from "../../platform/key_codes.ts";
-import { localServer } from "../../host/local_server.ts";
+import { localServer, localServerDropSpawn } from "../../host/local_server.ts";
 import { _vid, mDrawTextBox, mPrint } from "./draw.ts";
 import { menuGame } from "./game.ts";
 import {
@@ -81,8 +81,9 @@ function mQuitDraw() {
 /**
  * C's M_Quit_Key runs Host_Quit_f, which shuts the engine down. A page can't
  * quit, so this is a deliberate deviation: leave the game (disconnect, which
- * also shuts down a local server) and go back to the main menu. The title
- * screen's demo loop is not a game, so it keeps playing.
+ * also shuts down a local server, or drop one still starting) and go back to
+ * the main menu. The title screen's demo loop is not a game, so it keeps
+ * playing.
  */
 function mQuitYes() {
   if (mQuitLauncher) {
@@ -91,6 +92,7 @@ function mQuitYes() {
     menuGame.mMenuMainF();
     return;
   }
+  localServerDropSpawn();
   if (localServer().active || (cls.state === 2 && cls.demoplayback === false)) { // ca_connected
     cbufAddText("disconnect\n");
   }
