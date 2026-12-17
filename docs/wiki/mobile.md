@@ -17,7 +17,8 @@ opened on one.
 
 - `src/platform/browser/touch/`: `touch.ts` starts and stops the controls and is
   what the rest of the engine imports. Beside it, one `touch_*.ts` per job: the
-  move stick, drag look, gyro, buttons, weapon wheel, button bar, menus and
+  pointers (`touch_router.ts`, which gives each finger to one control), move stick,
+  run lock, drag look, gyro, buttons, weapon wheel, button bar, menus and
   keyboard, portrait card, fullscreen, aim assist and placement
   (`touch_place.ts`). `touch_controls.ts` defines the buttons, `touch_dom.ts` the
   elements and `touch_state.ts` what several modules write. `touch_layout.ts`
@@ -33,13 +34,15 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | |
+| A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | see Touch controls below |
+| A choice of move stick (`touch_stick`) and a run lock (`touch_runlock`) | done | tried only on emulated phones (unchecked) |
 | Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | saving, loading and the console start hidden (the menu has them); the layout editor brings them back |
 | Finger-sized menus, and a prompt to turn the phone sideways | done | a menu fills the screen while playing by touch, whatever Menu size (`scr_menuscale`) says; with a mouse it follows the setting |
 | Icaro's HUD along the top, clear of the touch buttons and the notch | done | a game's own HUD is told where they are ([quakec](quakec.md#making-a-hud)); tried only on emulated phones (unchecked) |
 | Quake's HUD across the top while playing by touch (`touch_hud`) | done | on by default, in place of `hudstyle`'s; a client program's own HUD still wins; tried only on emulated phones (unchecked) |
 | Sharing a room with the phone's share sheet or a QR code | done | see [netplay](netplay.md); tried only on emulated phones (unchecked) |
 | Moving, resizing and hiding the buttons | partial | the stick's area and the menu button can't move, and the bar's buttons only hide |
+| A second FIRE above the stick | done | starts hidden; the layout editor brings it back |
 | Up to 8 buttons of your own, and 8 named layouts | done | a button runs any command; `touch_layout <name>` switches |
 | Aiming by tilting the phone (`touch_gyro`) | done | off by default; always (1), only while a finger aims (2), or only while firing (3) |
 | Look speed that grows with the screen (`touch_look_screen`) or the drag (`touch_look_accel`) | done | the first only on screens over 430 pixels on their short side |
@@ -55,6 +58,24 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Shaders compiled while the level loads | done | |
 | VR headsets, with snap turning | done | never run on a real one (unchecked) |
 | Reduced motion, captions and colour-blind aids | missing | see [client](client.md) |
+
+## Touch controls
+
+Every control takes pointer events, and each finger belongs to the control it landed on
+until it lifts or is cancelled; leaving the page or opening a menu lets go of all. Game
+surfaces also cancel `touchstart`, which iOS needs against double-tap zoom, the loupe and
+the back-swipe. A button takes touches past its drawn edge, at least 44 CSS pixels across
+at `touch_size 1`; a finger on a drawn face gets that button, and between two margins
+the nearer centre wins. Anywhere else, the stick's side of the screen is the stick and the
+rest is drag look.
+
+`touch_stick` sets where the stick's base goes: 0 stays where the thumb landed, 1 (the
+default) follows the thumb once it passes the rim, so a reversal answers at once, and 2
+is fixed at one place and shows faintly there.
+
+With `touch_runlock 1` (off by default), holding the stick fully forward for half a
+second shows a target above it. Lifting on the target keeps the player running until the
+stick is touched again; a menu, death, a level change or lost focus also ends it.
 
 ## Weapon buttons
 
