@@ -66,8 +66,7 @@ export interface NqMover<M, T extends NqTrace> {
    */
   canStep(self: M): boolean;
   /**
-   * Bug #10 (sv_gameplayfix_creasevelocity, an opt-in deviation): SV_FlyMove
-   * slides along the crease of two planes with their cross product, which is
+   * Bug #10 (a deviation from id's): SV_FlyMove slides along the crease of two planes with their cross product, which is
    * not a unit vector, so the velocity shrinks by sin squared of the angle
    * between them each time (halved in a 135 degree corner), and a falling
    * player barely falls. True normalises it, as DarkPlaces does.

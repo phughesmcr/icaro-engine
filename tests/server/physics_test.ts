@@ -87,9 +87,7 @@ import {
   sv_freezenonclients,
   sv_gameplayfix_bouncedownslopes,
   sv_gameplayfix_elevators,
-  sv_gameplayfix_entityground,
   sv_gameplayfix_spawnbeforethinks,
-  sv_gameplayfix_tosssplash,
 } from "../../src/sim/server_cvars.ts";
 import { makeHull } from "../support/hull.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
@@ -1659,7 +1657,7 @@ Deno.test("svCheckVelocity clears each NaN and names it, velocity before origin 
   }
 });
 
-Deno.test("sv_gameplayfix_entityground grounds a player on a monster or box, not only on a SOLID_BSP", () => {
+Deno.test("a player is grounded by a monster or box, not only by a SOLID_BSP", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);
     const player = edicts[1];
@@ -1679,36 +1677,63 @@ Deno.test("sv_gameplayfix_entityground grounds a player on a monster or box, not
         svLinkEdict: () => {},
       },
     });
-    const saved = sv_gameplayfix_entityground.value;
     try {
-      for (const [cvar, grounded] of [[0, false], [1, true]]) {
-        sv_gameplayfix_entityground.value = cvar;
+      for (const solid of [SOLID_SLIDEBOX, SOLID_BBOX, SOLID_BSP]) {
+        box.v.solid = solid;
         setBox(player, [0, 0, 0], 8);
         player.v.flags = 0;
         player.v.velocity.set([0, 0, -100]);
         svFlyMove(player, 0.1);
-        assertEqual(
-          (player.v.flags & FL_ONGROUND) !== 0,
-          grounded,
-          `${cvar}`,
-        );
+        assert((player.v.flags & FL_ONGROUND) !== 0, `solid ${solid}`);
       }
-
-      // a SOLID_BSP floor grounds it either way
-      box.v.solid = SOLID_BSP;
-      sv_gameplayfix_entityground.value = 0;
-      player.v.flags = 0;
-      player.v.velocity.set([0, 0, -100]);
-      svFlyMove(player, 0.1);
-      assert((player.v.flags & FL_ONGROUND) !== 0, "brush floor");
     } finally {
-      sv_gameplayfix_entityground.value = saved;
       restore();
     }
   });
 });
 
-Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterline in flight", () => {
+// The crease of two planes: SV_FlyMove slides along their cross product, and
+// DarkPlaces normalises it where id's doesn't (a 135 degree corner halved the
+// speed, so a walking player barely fell)
+Deno.test("SV_FlyMove keeps its speed sliding along the crease of two planes", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const player = edicts[1];
+    const box = edicts[2];
+    box.v.solid = SOLID_BSP;
+    const normals = [[0, 0, 1], [Math.SQRT1_2, 0, Math.SQRT1_2]];
+    let calls = 0;
+    const restore = SV_TestState({
+      globals: { self: 0, other: 0, time: 0 },
+      frametime: 0.1,
+      phys: {
+        svMoveInto: (_world, start) => {
+          const normal = normals[calls++];
+          return {
+            allsolid: false,
+            startsolid: false,
+            // the second plane is met at once, with the floor still under it
+            fraction: normal === undefined ? 1 : calls === 1 ? 0.5 : 0,
+            endpos: start,
+            plane: { normal: normal ?? [0, 0, 0] },
+            ent: normal === undefined ? null : box,
+          };
+        },
+        svLinkEdict: () => {},
+      },
+    });
+    try {
+      setBox(player, [0, 0, 0], 8);
+      player.v.velocity.set([-50, 50, -100]);
+      svFlyMove(player, 0.1);
+      assertNear(player.v.velocity[1], 50, 0.01, "the crease speed along y");
+    } finally {
+      restore();
+    }
+  });
+});
+
+Deno.test("a grenade splashes when it crosses the waterline in flight", () => {
   withSavedServer(() => {
     const ent = setupWorld(2)[1];
     const oldFrametime = hostTiming.hostFrametime;
@@ -1728,7 +1753,6 @@ Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterli
         ent: null,
       }),
     });
-    const saved = sv_gameplayfix_tosssplash.value;
     // a grenade falls in, then rises out again, without touching anything
     const flight = () => {
       hostTiming.hostFrametime = 0.1;
@@ -1745,10 +1769,7 @@ Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterli
       svPhysicsToss(ent); // out
     };
     try {
-      for (const [cvar, sounds] of [[0, ""], [1, "2,2"]]) {
-        sv_gameplayfix_tosssplash.value = cvar;
-        assertEqual(soundsOf(quakeGame, flight), sounds, `${cvar}`);
-      }
+      assertEqual(soundsOf(quakeGame, flight), "2,2", "in and out");
       // a rocket or a nail never splashed
       const rocket = () => {
         flight();
@@ -1757,10 +1778,8 @@ Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterli
         contents = CONTENTS_WATER;
         svPhysicsToss(ent);
       };
-      sv_gameplayfix_tosssplash.value = 1;
       assertEqual(soundsOf(quakeGame, rocket), "2,2", "flight, then a rocket");
     } finally {
-      sv_gameplayfix_tosssplash.value = saved;
       hostTiming.hostFrametime = oldFrametime;
       svPhysTestHooks(prev);
     }

@@ -118,8 +118,6 @@ import { msgState } from "../../../src/net/msg_state.ts";
 import {
   pm_bunnyspeedcap,
   sv_altnoclip,
-  sv_gameplayfix_creasevelocity,
-  sv_gameplayfix_entityground,
 } from "../../../src/sim/server_cvars.ts";
 import { makeHull } from "../../support/hull.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
@@ -2243,9 +2241,9 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
   init();
   const cvars = [
     [sv_gameplayfix_maxvelocitylength, NQFIX_MAXVELOCITY_LENGTH],
-    [sv_gameplayfix_entityground, NQFIX_ENTITY_GROUND],
-    [sv_gameplayfix_creasevelocity, NQFIX_CREASE_VELOCITY],
   ];
+  // always on, and sent with the rest so that pmove.ts's prediction has them
+  const always = NQFIX_ENTITY_GROUND | NQFIX_CREASE_VELOCITY;
   const oldCvars = cvars.map(([cvar]) => cvar.value);
   const oldMask = clientMovevars.gameplayfix;
   const oldCap = [pm_bunnyspeedcap.value, clientMovevars.bunnyspeedcap];
@@ -2262,26 +2260,28 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
     cvars.forEach(([cvar]) => cvar.value = 0);
     clientMovevars.gameplayfix = 7;
     clientMovevars.bunnyspeedcap = 3;
-    assert(send().length === 14, "all at default: no 14th argument");
-    assert(clientMovevars.gameplayfix === 0, "all at default");
+    assert(send().length === 16, "all at default: the mask is sent");
+    assert(clientMovevars.gameplayfix === always, "all at default");
 
     for (const [cvar, bit] of cvars) {
       cvar.value = 1;
       const args = send();
-      assert(args[14] === String(bit), cvar.name + " sent");
-      assert(clientMovevars.gameplayfix === bit, cvar.name + " read");
+      assert(args[14] === String(bit | always), cvar.name + " sent");
+      assert(
+        clientMovevars.gameplayfix === (bit | always),
+        cvar.name + " read",
+      );
       cvar.value = 0;
     }
-
-    cvars.forEach(([cvar]) => cvar.value = 1);
-    send();
-    assert(clientMovevars.gameplayfix === 7, "all on");
 
     cvars.forEach(([cvar]) => cvar.value = 0);
     pm_bunnyspeedcap.value = 1.5;
     const args = send();
     assert(args.length === 16, "pm_bunnyspeedcap alone sends both");
-    assert(args[14] === "0" && args[15] === "1.5", args.slice(14).join());
+    assert(
+      args[14] === String(always) && args[15] === "1.5",
+      args.slice(14).join(),
+    );
     assert(clientMovevars.bunnyspeedcap === 1.5, "client read");
     pm_bunnyspeedcap.value = 0;
     send();

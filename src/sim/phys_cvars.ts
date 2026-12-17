@@ -15,16 +15,15 @@ export const sv_gameplayfix_maxvelocitylength = new Cvar(
 );
 
 /**
- * Opt-in player-movement fixes. Each is a server cvar (physics.ts) that
- * defaults to Quake's own behaviour; _movevars carries the enabled ones to
- * the client as a mask (and pm_bunnyspeedcap as a number), so its NetQuake
- * prediction (pmove.ts) matches. Deliberate, opt-in deviations from id's
- * physics, for bugs on Quake Info Pool's list. DarkPlaces fixes the first
- * three always; none of the references has a cvar for them.
+ * Player-movement fixes, for bugs on Quake Info Pool's list. _movevars carries
+ * the ones that are on to the client as a mask (and pm_bunnyspeedcap as a
+ * number), so its NetQuake prediction (pmove.ts) matches. The server always
+ * sets the entity-ground and crease bits (the fixes have no cvar); pmove.ts
+ * still reads them.
  */
 /** sv_gameplayfix_maxvelocitylength: sv_maxvelocity bounds the vector's length */
 export const NQFIX_MAXVELOCITY_LENGTH = 1;
-/** sv_gameplayfix_entityground: any solid entity is ground, as in QW */
+/** any solid entity is ground, as in QW (always on) */
 export const NQFIX_ENTITY_GROUND = 2;
-/** sv_gameplayfix_creasevelocity: sliding along a crease keeps its speed */
+/** sliding along a crease keeps its speed (always on) */
 export const NQFIX_CREASE_VELOCITY = 4;

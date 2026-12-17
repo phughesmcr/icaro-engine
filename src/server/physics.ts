@@ -120,11 +120,8 @@ import {
   sv_freezenonclients,
   sv_friction,
   sv_gameplayfix_bouncedownslopes,
-  sv_gameplayfix_creasevelocity,
   sv_gameplayfix_elevators,
-  sv_gameplayfix_entityground,
   sv_gameplayfix_spawnbeforethinks,
-  sv_gameplayfix_tosssplash,
   sv_maxspeed,
   sv_nostep,
   sv_predict_waterdrag,
@@ -235,19 +232,23 @@ export function svPredictedWaterdrag(): number {
   if (set < 0) return svPmoveLevel.waterdrag ? WATERDRAG : 0;
   return set !== 0 ? WATERDRAG : 0;
 }
-// Opt-in fixes for bugs on Quake Info Pool's list (quake-info-pool.net/q1/
-// bugs.htm). Each defaults to 0, Quake's own behaviour: not in id's engine or
-// any reference engine, so Quake content plays as ever unless a server turns
-// one on. The ones that change player movement are also in _movevars (the
-// mask svMovefixMask builds), so pmove.ts's NetQuake prediction agrees.
+// Fixes for bugs on Quake Info Pool's list (quake-info-pool.net/q1/bugs.htm).
+// The ones that old content doesn't depend on are always on: a player on a
+// monster or box is grounded, a crease keeps the speed of a slide, and a toss
+// that crosses the waterline splashes. The ones that change fast launches or
+// strafe-jumping are cvars, off by default. The ones that change player
+// movement are also in _movevars (the mask svMovefixMask builds), so
+// pmove.ts's NetQuake prediction agrees.
 
-/** The movement fixes that are on, as the NQFIX_* mask _movevars sends */
+/**
+ * The movement fixes that are on, as the NQFIX_* mask _movevars sends: the
+ * always-on ones and sv_gameplayfix_maxvelocitylength if set
+ */
 export function svMovefixMask(): number {
-  return (sv_gameplayfix_maxvelocitylength.value !== 0 ?
-    NQFIX_MAXVELOCITY_LENGTH :
-    0) |
-    (sv_gameplayfix_entityground.value !== 0 ? NQFIX_ENTITY_GROUND : 0) |
-    (sv_gameplayfix_creasevelocity.value !== 0 ? NQFIX_CREASE_VELOCITY : 0);
+  return NQFIX_ENTITY_GROUND | NQFIX_CREASE_VELOCITY |
+    (sv_gameplayfix_maxvelocitylength.value !== 0 ?
+      NQFIX_MAXVELOCITY_LENGTH :
+      0);
 }
 
 /**
@@ -506,13 +507,9 @@ const SV_MOVER: NqMover<Edict, Trace> = {
       sysError("SV_FlyMove: !trace.ent");
     }
 
-    // Not in id's: bug #73 (sv_gameplayfix_entityground) grounds a player on
-    // any solid entity, as QuakeWorld does, not only a SOLID_BSP one
-    if (
-      trace.plane.normal[2] > 0.7 &&
-      (trace.ent.v.solid === SOLID_BSP ||
-        sv_gameplayfix_entityground.value !== 0)
-    ) {
+    // Not in id's: bug #73 grounds a player on any solid entity, as
+    // QuakeWorld does, not only a SOLID_BSP one
+    if (trace.plane.normal[2] > 0.7) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
       ent.v.groundentity = prEdictToProg(trace.ent);
     }
@@ -548,7 +545,7 @@ const SV_MOVER: NqMover<Edict, Trace> = {
     return ((ent.v.flags | 0) & FL_WATERJUMP) === 0;
   },
   creaseVelocity() {
-    return sv_gameplayfix_creasevelocity.value !== 0;
+    return true;
   },
   land(ent, trace) {
     // C tests the walker's own solid, which a player's never is
@@ -1730,12 +1727,12 @@ export function svPhysicsToss(ent: Edict): void {
   vectorScale(ent.v.velocity, hostTiming.hostFrametime, move);
   const trace = svPushEntity(ent, move);
   if (trace.fraction === 1) {
-    // Not in id's: bug #2 (sv_gameplayfix_tosssplash). id checks the water
+    // Not in id's: bug #2. id checks the water
     // only after a bounce, so a grenade that crosses the waterline in flight
     // makes no splash until it next hits a surface. Not for MOVETYPE_FLY and
     // MOVETYPE_FLYMISSILE (rockets, nails), which never splashed.
     if (
-      !ent.free && sv_gameplayfix_tosssplash.value !== 0 &&
+      !ent.free &&
       ent.v.movetype !== MOVETYPE_FLY && ent.v.movetype !== MOVETYPE_FLYMISSILE
     ) {
       svCheckWaterTransition(ent);
