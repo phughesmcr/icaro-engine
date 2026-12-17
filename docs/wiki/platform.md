@@ -90,9 +90,6 @@ of its loose files that Icaro's servers and `deno task client-build` write.
 - A pak entry that points outside its pak is skipped with a warning, and the rest
   still load.
 - `vid_vsync` is 1; QuakeSpasm and Ironwail use 0.
-- The sticks keep Icaro's older feel, not Ironwail's: deadzones of 0.15 (move) and
-  0.12 (look), a straight response, turning at 140 and 150 degrees a second, and
-  triggers that fire half-way.
 - There are no `KP_*` keys: the number pad shares its keys with the arrows, as in
   WinQuake.
 - The built-in `default.cfg` leaves out three of Ironwail's lines:

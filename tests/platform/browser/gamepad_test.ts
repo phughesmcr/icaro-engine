@@ -69,6 +69,8 @@ function poll(axes) {
   };
 }
 
+const { cl_alwaysrun } = await import("../../../src/client/input.ts");
+
 function withPad(settings, fn) {
   const hadGetGamepads = Object.getOwnPropertyDescriptor(
     navigator,
@@ -82,6 +84,7 @@ function withPad(settings, fn) {
   const oldDest = keyState.keyDest;
   const oldYaw = cl.viewangles[YAW];
   const saved = {};
+  let alwaysrun = null;
 
   try {
     keyState.keyDest = keyCodes.key_game;
@@ -90,10 +93,14 @@ function withPad(settings, fn) {
       saved[name] = cvar.cvarFindVar(name).string;
       cvar.cvarSet(name, settings[name] ?? JOY_CVARS[name]);
     }
+    // the stick walks at cl_forwardspeed: these test its shape, not running
+    alwaysrun = cl_alwaysrun.value;
+    cl_alwaysrun.value = 0;
 
     fn();
   } finally {
     for (const name of Object.keys(saved)) cvar.cvarSet(name, saved[name]);
+    if (alwaysrun !== null) cl_alwaysrun.value = alwaysrun;
     hostTiming.hostFrametime = oldFrametime;
     keyState.keyDest = oldDest;
     cl.viewangles[YAW] = oldYaw;
