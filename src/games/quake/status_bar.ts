@@ -19,6 +19,8 @@ import { mMenuCanvasScale } from "../../ui/menu/draw.ts";
 import { comSkipPath, comStripExtension } from "../../fs/path.ts";
 import { scr_viewsize } from "../../client/cvars.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
+import { conState } from "../../console/console_state.ts";
+import { sbarDrawTouch } from "./status_bar_touch.ts";
 import { touchSetFootprint } from "../../platform/ports/touch_port.ts";
 import { key_menu } from "../../platform/key_codes.ts";
 import { clGetDisplayPing } from "../../client/predict/prediction.ts";
@@ -77,6 +79,7 @@ import {
   sbarFacePic,
   sbArmor,
   sbarSortFrags,
+  sbarTouchHud,
   sbFaces,
   sbItems,
   sbNums,
@@ -908,20 +911,23 @@ export function sbarGetFootprint(): SbarRect[] {
   const modern = style === HUD_MODERN_CENTERAMMO ||
     style === HUD_MODERN_SIDEAMMO;
   const scores = sbarState.sbShowscores || cl.stats[STAT_HEALTH] <= 0;
+  // Icaro's touch HUD is at the top, where no button needs to move for it
+  const touch = sbarTouchHud();
 
   if (
     cl.intermission !== 0 || scr_viewsize.value >= 120 ||
-    (!modern && sbarState.sbLines === 0)
+    (touch && !scores) ||
+    (!modern && !touch && sbarState.sbLines === 0)
   ) {
     return sbarFootprintEnd(0);
   }
 
-  if (!modern || scores) {
+  if (!modern || touch || scores) {
     // the classic canvas (CANVAS_SBAR)
     const scale = drawGetCanvasScale(scr_sbarscale.value);
     const w = Math.ceil(physW / scale);
     const h = Math.ceil(physH / scale);
-    const lines = modern || sbarState.sbShowscores ?
+    const lines = modern || touch || sbarState.sbShowscores ?
       SBAR_HEIGHT :
       sbarState.sbLines;
     const x = cl.gametype === GAME_DEATHMATCH ? 0 : (w - 320) >> 1;
@@ -974,6 +980,7 @@ function sbarFootprintEnd(n: number) {
 export function sbarDraw(): void {
   // Force redraw every frame: the 2D list is rebuilt each frame
   sbarState.sbUpdates = 0;
+  conState.conHudTop = 0; // the touch HUD, or CSQC, sets it again below
 
   // Ironwail: a client program's CSQC_DrawHud replaces all of this, drawn on
   // this canvas; at a cutscene too, being before the intermission test
@@ -999,17 +1006,27 @@ export function sbarDraw(): void {
   }
 
   // Ironwail: hudstyle 1 and 2 draw the modern HUD instead of the bar
+  // Icaro: by touch, the HUD is along the top instead of either
   const style = scrHudStyle();
-  if (style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO) {
-    if (sbarState.sbShowscores || cl.stats[STAT_HEALTH] <= 0) {
+  const touch = sbarTouchHud();
+  if (
+    touch || style === HUD_MODERN_CENTERAMMO ||
+    style === HUD_MODERN_SIDEAMMO
+  ) {
+    const scores = sbarState.sbShowscores || cl.stats[STAT_HEALTH] <= 0;
+    const deathmatch = cl.gametype === GAME_DEATHMATCH;
+    if (scores) {
       sbarDrawPicAlpha(0, 0, sbScorebar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
       sbarDrawScoreboard();
       sbarState.sbUpdates = 0;
     } else if (scr_viewsize.value < 120) {
-      sbar2Draw(style);
+      if (touch) sbarDrawTouch(deathmatch ? sbarPingText() : null);
+      else sbar2Draw(style);
     }
-    sbarDrawSigils(style);
-    if (cl.gametype === GAME_DEATHMATCH) sbarDrawPing();
+    // the touch HUD has the runes in its own rows
+    if (!touch || scores) sbarDrawSigils(style);
+    // and the ping under them
+    if (deathmatch && (!touch || scores)) sbarDrawPing();
     return;
   }
 
@@ -1100,12 +1117,16 @@ export function sbarDraw(): void {
  * network round trip by the wait for the server tick and for the client frame
  * that reads the reply: about 12 ms at a 72 Hz send rate and 60 fps.
  */
-function sbarDrawPing() {
+function sbarPingText(): string {
   let pingMs = clGetDisplayPing(hostTiming.realtime);
   if (pingMs === -1) {
     pingMs = cl.serverPing;
   }
-  const str = pingMs + "ms";
+  return pingMs + "ms";
+}
+
+function sbarDrawPing() {
+  const str = sbarPingText();
 
   // Draw in top-right corner
   const x = _vid.width - str.length * 8 - 8;
@@ -1321,6 +1342,7 @@ function sbarIntermissionNumber(
 
 /** @see WinQuake/sbar.c Sbar_IntermissionOverlay */
 export function sbarIntermissionOverlay(): void {
+  conState.conHudTop = 0; // no HUD for the finale's text to stay below
   // Ironwail: a client program's CSQC_DrawScores, on its own canvas
   if (clCanDrawCSQCScores()) {
     drawSetCanvasScale(scr_sbarscale.value);
@@ -1412,6 +1434,7 @@ export function sbarIntermissionOverlay(): void {
 
 /** @see WinQuake/sbar.c Sbar_FinaleOverlay */
 export function sbarFinaleOverlay(): void {
+  conState.conHudTop = 0;
   const pic = qcServices.drawCachePic("gfx/finale.lmp");
   if (pic !== null) {
     qcServices.drawTransPic((_vid.width - pic.width) / 2, 16, pic);

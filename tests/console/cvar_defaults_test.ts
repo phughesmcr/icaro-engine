@@ -6,7 +6,10 @@ import { volume } from "../../src/audio/channels.ts";
 import { freelook } from "../../src/client/cvars.ts";
 import { cl_maxpitch, cl_minpitch } from "../../src/client/input.ts";
 import { v_contrast } from "../../src/client/view/view.ts";
-import { scr_hudstyle } from "../../src/games/quake/status_bar_common.ts";
+import {
+  scr_hudstyle,
+  touch_hud,
+} from "../../src/games/quake/status_bar_common.ts";
 import { r_scale } from "../../src/render/dynamic_resolution.ts";
 import {
   r_showbboxes,
@@ -44,6 +47,7 @@ const TABLE: [
   [v_contrast, "contrast", "1", SAVED],
   // Ironwail's is 2 (modern); Icaro keeps the classic status bar
   [scr_hudstyle, "hudstyle", "0", SAVED],
+  [touch_hud, "touch_hud", "1", SAVED],
   [r_scale, "r_scale", "1", SAVED],
   [r_softemu, "r_softemu", "0", SAVED],
   [r_softemu_metric, "r_softemu_metric", "-1", SAVED],
