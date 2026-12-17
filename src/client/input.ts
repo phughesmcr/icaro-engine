@@ -766,9 +766,7 @@ export function clSendMove(cmd: Usercmd): void {
     let frameDiff = (serverseq & 255) - (validseq & 255);
     if (frameDiff < 0) frameDiff += 256;
     const read = clTakeAckedSequences();
-    if (
-      validseq !== 0 && !cls.demowaiting && frameDiff < PE_UPDATE_BACKUP - 1
-    ) {
+    if (validseq !== 0 && frameDiff < PE_UPDATE_BACKUP - 1) {
       // Not in C: each snapshot read since the last move, oldest first, as
       // the newest alone makes the server count the others lost (the last
       // clc_delta is the one it deltas from)

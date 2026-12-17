@@ -63,7 +63,22 @@ interface MsgState {
   msgCoordMode: MsgCoordMode;
   /** Active angle encoding mode (`MSG_ANGLE_*`). */
   msgAngleMode: MsgAngleMode;
+  /**
+   * Not in C: while true, `msgReadCoord` and `msgReadAngle` note where each
+   * value began (`msgNotePos`, with `MSG_NOTE_*` in `msgNoteKind`), for the demo
+   * recorder to rewrite them (client/net/record.ts).
+   */
+  msgNoteOn: boolean;
+  msgNoteCount: number;
+  msgNotePos: Int32Array;
+  msgNoteKind: Uint8Array;
 }
+
+/** `msgNoteKind`: a coordinate, and an angle of one byte */
+export const MSG_NOTE_COORD = 0 as const;
+export const MSG_NOTE_ANGLE8 = 1 as const;
+/** The most values one message's `msgNotePos` holds */
+export const MSG_NOTE_MAX = 64;
 
 /**
  * Creates a fresh `MsgState` initialised for reading from `netMessage`
@@ -84,6 +99,10 @@ export function createMsgState(
     netMessage,
     msgCoordMode: MSG_COORD_INT32_8,
     msgAngleMode: MSG_ANGLE_8,
+    msgNoteOn: false,
+    msgNoteCount: 0,
+    msgNotePos: new Int32Array(MSG_NOTE_MAX),
+    msgNoteKind: new Uint8Array(MSG_NOTE_MAX),
   };
 }
 

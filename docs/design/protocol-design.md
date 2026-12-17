@@ -43,8 +43,8 @@ as Hexen II and custom Icaro games.
   legacy 1015 stream from a versioned one by the same byte.
 - The capabilities are the server's statement about its stream. The client
   doesn't reply. Signon buffers are shared by all clients and recorded in demos,
-  so features that shape them can't differ per client, and demos replay what the
-  server declared. A client reply is left as an open question.
+  so features that shape them can't differ per client, and a server's stream
+  replays what the server declared. A client reply is left as an open question.
 - Required capabilities may change layouts. A client that lacks one refuses to
   connect and names it. Optional capabilities only add escape messages, which a
   client skips by length.
@@ -137,8 +137,9 @@ string  sounds[]...   then a 0 byte
   failure, not a misparse. Over the network they never get that far, because
   `NET_HANDSHAKE_VERSION` is bumped in the same change (see Transports).
 - **Legacy demos.** The client refuses a stream with no
-  hello, or of another revision. Icaro is pre-release, so older 1015 demos
-  don't play.
+  hello, or of another revision. Icaro no longer records 1015 demos (recordings
+  are protocol 999, see [demo-recording](demo-recording.md)), and `playdemo` of
+  a 1015 one says it is an old Icaro recording.
 - **Game id.** The id names the message set, not the game directory. `rogue`,
   `hipnotic`, `mg1` and the other mods all use `"quake"`. A profile id is never
   reused for a different set.
@@ -217,8 +218,8 @@ string  sounds[]...   then a 0 byte
   in its search path when the map spawned, or zeroes. The client hashes the
   program it loads and runs it as the full CSQC only when both match (a
   15, 666 or 999 demo, which has no hello, runs it full as QuakeSpasm-Spiked
-  does); else the HUD set only. Demos record the hello, so an Icaro demo keeps
-  the identity it was made with.
+  does); else the HUD set only. A recording is protocol 999 and has no hello, so
+  it plays the same way.
 - **Revision 11 sends the program's own entities.** A client whose program
   takes them says so with `enablecsqc`; the server then sends it each
   `SendEntity` edict as an update instead of a packet entity

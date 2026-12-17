@@ -39,15 +39,22 @@ so that old recordings still play.
 | Demos with FTE extensions, Quakespasm-Spiked's default | QSS | done | one with an extension Icaro can't read is refused |
 | Nehahra's, FTE's and DarkPlaces' temporary entities; DarkPlaces' particles | QSS | done | |
 | Agreeing on FTE extensions with a server (`cmd pext`, `cl_nopext`) | QSS | missing | Icaro's own protocol has client QuakeC's entities and messages built in |
+| Recording demos in protocol 999 (`record`, `src/client/net/record.ts`) | QS, IW | done | built from what the client parsed; other engines should play them, but none has been tried (see Open issues) |
 | Protocols BJP3 and DP7 | QSS | missing | |
 | `PEXT_CHUNKEDDOWNLOADS`, `PEXT_SHOWPIC`, `PEXT_CUSTOMTEMPEFFECTS` | FTE | missing | |
 | QuakeWorld's packets and demos | QW | not planned | its packet format; its ideas are in Icaro's own protocol ([netplay](netplay.md)), and its limit on how fast a client is sent data is ported |
 
 ## Open issues
 
-- Recordings are in Icaro's own protocol, so other engines can't play them, and
-  Icaro can't after its revision changes. [demo-recording](../design/demo-recording.md)
-  is the accepted design for recording in protocol 999.
+- Recordings are protocol 999, written for QuakeSpasm and Ironwail, but nobody has
+  played one in either yet; the tests read them with a reader written from
+  QuakeSpasm's source, not with the engines. (unchecked)
+  [demo-recording](../design/demo-recording.md) is the design. What a recording
+  leaves out: effect bits above the eighth, Icaro's own extension messages
+  (static entity scale, entity effects and trails), messages other engines stop
+  at, and a game of more than 16 players (`record` refuses it). Stats from 32 up
+  and float and string stats go as `//st` and `//sts` comment lines, which
+  Icaro's reader applies. An old 1015 recording is refused with a message.
 - The tests play one recorded demo to its end, a protocol 999 one from
   Quakespasm-Spiked, and read the messages of two of LibreQuake's (15 and 999). No
   recorded 666 demo has been tried, nor one that scales entities. (unchecked)

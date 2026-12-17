@@ -1,6 +1,6 @@
 # Recording demos that play in other engines
 
-Accepted on 17 December 2026, not built. Status and open work: [net](../wiki/net.md).
+Accepted on 17 December 2026. Step 1 is built (`src/client/net/record.ts`). Status and open work: [net](../wiki/net.md).
 
 Icaro saves the messages it receives, so a recording is in its own protocol,
 1015. No other engine reads that, and Icaro itself refuses the recording after the
@@ -64,12 +64,13 @@ don't know, so one that isn't on the list is left out.
   stuffs, which other engines skip as comments. Higher light styles are left out.
   A game with more than 16 players can't be recorded; `record` says so.
 - **Temporary entities.** id's, 0 to 13, are written. DarkPlaces' and FTE's are left
-  out, or written as id's nearest where there is one (`TEFTE_GUNSHOT_COUNT`).
+  out. Nothing is mapped to the nearest id's one (`TEFTE_GUNSHOT_COUNT` is not).
 - **`record` in the middle of a game.** The signon is kept in 999 as it arrives, in
   place of today's copy of the 1015 messages. Then come names, frags, colours,
   light styles, stats and the view as now, and fog and skybox, which today's
   recording loses. The parsed snapshot is already whole, so the request for a full
-  update (`cls.demowaiting`) can go.
+  update (`cls.demowaiting`) is gone. Fog and the sky are the last ones the client
+  saw, written first. The signon is kept only while `cls.signon` is below 2.
 
 ## What is lost
 
@@ -77,14 +78,26 @@ don't know, so one that isn't on the list is left out.
 - Entities and events that a client program (`csprogs.dat`) draws itself.
 - The moves in `svc_playerinfo`: playback already doesn't predict.
 - Nehahra's pictures, which Icaro doesn't draw either.
+- Effect bits above the eighth: effects are one byte in 999, so the higher bits
+  are cut (`effects & 255`), and so are Icaro's trails and emitters.
+- A static entity's scale (`ICARO_EXT_STATICSCALE`), and entities numbered 8192
+  and up, which QuakeSpasm's default `max_edicts` can't hold.
+- Stufftext other than comments and the commands `bf`, `v_cshift` and
+  `v_idealroll`; a recording that ran a server's other commands could do harm
+  when played.
+- Messages that both engines read but Icaro's recorder doesn't write (anything
+  not in `REC_WRITES`).
 
 Float and string stats survive, so Run's HUD still has its numbers: its QuakeC
 sends them with `clientstat`.
 
 ## Verification
 
-- A test records a game, plays it through Icaro's 999 reader, and compares
-  entities, players, stats and effects with the live client at the same times.
+- `tests/client/net/record_test.ts` feeds the client messages, records them and
+  reads the result with a decoder written from QuakeSpasm's `CL_ParseUpdate`, with
+  entities, players, `svc_clientdata`, temporary entities, a mid-game start and a
+  level change. `apps/headless/tests/headless_record_test.js` records a real game
+  and plays it back in Icaro.
 - A test runs each recorded message through a list of the messages QuakeSpasm and
   Ironwail know.
 - Those show only that Icaro agrees with itself. Before this is called done,

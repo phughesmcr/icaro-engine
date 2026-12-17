@@ -12,14 +12,13 @@ import {
   headlessWaitSignon,
 } from "../host.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
-import { cl, cls } from "../../../src/client/session.ts";
+import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { cbufAddText, cbufExecute } from "../../../src/console/cmd.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
 import { localServer } from "../../../src/host/local_server.ts";
 import {
   frames,
-  framesUntil,
   framesUntilSpawn,
 } from "../../../tests/support/worker_frames.ts";
 
@@ -71,7 +70,9 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   await frames(36);
   const viewentity = cl.viewentity;
   const models = cl.modelPrecache.length;
-  assert(cl.validsequence !== 0, "no packet entities yet");
+  const liveEntities = clEntities.slice(cl.maxclients + 1, cl.numEntities)
+    .filter((e) => e.model !== null).length;
+  assert(liveEntities > 0, "no entities yet");
 
   // stats past 31 are sent only when they change
   cl.stats[40] = cl.statsf[40] = 7;
@@ -82,14 +83,8 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   cbufAddText("record headless_midgame\n");
   cbufExecute();
   assert(cls.demorecording === true, "not recording");
-  assert(cls.demowaiting === true, "not waiting for a full update");
-  // the full update comes from the Worker, some frames later
-  await framesUntil(
-    () => cls.demowaiting === false,
-    500,
-    "no full update arrived",
-  );
-  assert(cls.demowaiting === false, "no full update arrived");
+  // the next snapshot is the first with entities
+  await frames(24);
 
   cbufAddText("stop\n");
   headlessFrame();
@@ -103,7 +98,9 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   assertEqual(cl.worldmodel.name, "maps/" + GD_BASE_MAPS.hub + ".bsp");
   assertEqual(cl.viewentity, viewentity);
   assertEqual(cl.modelPrecache.length, models);
-  assert(cl.validsequence !== 0, "the entities were not decoded");
+  const playedEntities = clEntities.slice(cl.maxclients + 1, cl.numEntities)
+    .filter((e) => e.model !== null).length;
+  assert(playedEntities > 0, "the entities were not decoded");
   assertEqual(cl.stats[40], 7);
   assertEqual(cl.statsf[41], 1.5);
   assertEqual(cl.statss[42], "a 'quoted' name");

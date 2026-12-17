@@ -27,6 +27,13 @@ import {
 } from "../../../fs/game_files.ts";
 import { netPort } from "../../../net/framing.ts";
 import { clrLastHost } from "../reconnect.ts";
+import {
+  recBeginCmd,
+  recBeginMessage,
+  recEndCmd,
+  recEndMessage,
+  recServerInfo,
+} from "../record.ts";
 import { urlCfgMapPathIsSafe } from "../../../platform/sys.ts";
 import {
   clc_nop,
@@ -65,6 +72,7 @@ import {
   svc_deltapacketentities,
   svc_disconnect,
   svc_finale,
+  svc_fog,
   svc_foundsecret,
   svc_icaro_ext,
   svc_icaro_teleport,
@@ -85,6 +93,7 @@ import {
   svc_setpause,
   svc_setview,
   svc_signonnum,
+  svc_skybox,
   svc_sound,
   svc_spawnbaseline,
   svc_spawnbaseline2,
@@ -353,7 +362,9 @@ export function clParseServerInfo(): void {
   const reader = clStreamReader(i);
   if (reader === null || (pext2 !== 0 && reader.fteHandlers === undefined)) {
     clientHostCalls.hostError(
-      "Server returned version " + i + ", not " + clStreamProtocols(),
+      i === PROTOCOL_ICARO && cls.demoplayback === true ?
+        CL_OLD_RECORDING :
+        "Server returned version " + i + ", not " + clStreamProtocols(),
     );
   }
 
@@ -462,6 +473,8 @@ export function clParseServerInfo(): void {
 
     soundPrecache[numsounds] = s;
   }
+
+  recServerInfo(cl.maxclients, cl.gametype, str, modelPrecache, soundPrecache);
 
   // now we try to load everything else until a cache allocation fails
 
@@ -628,6 +641,9 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
 
 function clParseSvcVersion(_cmd: number) {
   const i = msgReadLong();
+  if (i === PROTOCOL_ICARO && cls.demoplayback === true) {
+    clientHostCalls.hostError(CL_OLD_RECORDING);
+  }
   // Ironwail: accept any supported protocol and switch to it. Only a demo
   // gets here: a server's stream is on Icaro's reader, whose svc_version
   // names 1015 alone (clParseSvcVersionIcaro, clStreamReader)
@@ -742,9 +758,18 @@ const clReaderIcaro: ClReader = {
   ], clParseIllegible),
 };
 
+/**
+ * What `playdemo` says of a recording of protocol 1015. Icaro recorded the
+ * messages it received until demos were written in 999 (record.ts), and plays
+ * only 15, 666 and 999 since.
+ */
+const CL_OLD_RECORDING =
+  "This is an old Icaro recording (protocol 1015), which can't be played any " +
+  "more. Record the game again.";
+
 /** The protocols clFindReader knows, for a demo's error messages */
 const CL_SUPPORTED_PROTOCOLS = PROTOCOL_VERSION + ", " + PROTOCOL_FITZQUAKE +
-  ", " + PROTOCOL_RMQ + " or " + PROTOCOL_ICARO;
+  " or " + PROTOCOL_RMQ;
 
 // The FTE bits a stream may have (Quakespasm-Spiked protocol.h
 // PEXT1_ACCEPTED_CLIENT and PEXT2_ACCEPTED_CLIENT)
@@ -775,13 +800,16 @@ function clFindReader(protocol: number): ClReader | null {
 
 /**
  * The reader for the protocol a stream's svc_serverinfo names, or null. A
- * server's stream carries only PROTOCOL_ICARO: the readers for NetQuake's 15
- * and FitzQuake's 666 and 999 are for demos, so id's attract demos and old
- * recordings still play.
+ * server's stream carries only PROTOCOL_ICARO. A demo carries NetQuake's 15 or
+ * FitzQuake's 666 or 999, which is what Icaro records (record.ts), and never
+ * 1015: the recordings of older builds hold the messages of the connection and
+ * are refused.
  * Deviation: QuakeSpasm and Ironwail take their protocols from a server too.
  */
 function clStreamReader(protocol: number): ClReader | null {
-  if (protocol !== PROTOCOL_ICARO && cls.demoplayback !== true) return null;
+  if ((protocol === PROTOCOL_ICARO) === (cls.demoplayback === true)) {
+    return null;
+  }
   return clFindReader(protocol);
 }
 
@@ -838,6 +866,7 @@ export function clParseServerMessage(): void {
 
   // parse the message
   msgBeginReading();
+  const recording = recBeginMessage();
 
   while (true) {
     if (msgState.msgBadRead) {
@@ -860,6 +889,7 @@ export function clParseServerMessage(): void {
 
       if (clFte.pext2 !== 0) fteSyncItems();
 
+      if (recording) recEndMessage();
       return; // end of message
     }
 
@@ -873,6 +903,18 @@ export function clParseServerMessage(): void {
     }
 
     // svc_serverinfo and svc_version can change the reader mid-message
-    clHandlers[cmd](cmd);
+    if (recording) {
+      const start = msgState.msgReadCount - 1;
+      recBeginCmd(cmd);
+      clHandlers[cmd](cmd);
+      recEndCmd(cmd, start, msgState.msgReadCount);
+    } else {
+      const start = msgState.msgReadCount - 1;
+      clHandlers[cmd](cmd);
+      // the last fog and sky, for a recording that starts later
+      if (cmd === svc_fog || cmd === svc_skybox) {
+        recEndCmd(cmd, start, msgState.msgReadCount);
+      }
+    }
   }
 }

@@ -91,6 +91,11 @@ export function clEntityLerpFinish(num: number): number {
   return clLerpfinishMsgtime + clLerpfinish[num] / 255;
 }
 
+/** The ICARO_EXT_LERPFINISH byte of an entity number (0 for none) */
+export function clEntityLerpFinishByte(num: number): number {
+  return num < MAX_EDICTS ? clLerpfinish[num] : 0;
+}
+
 export function clResetLerpFinish() {
   for (let i = 0; i < clLerpfinishCount; i++) {
     clLerpfinish[clLerpfinishNums[i]] = 0;
