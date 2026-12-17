@@ -492,7 +492,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
 
     // Snap: a finger just outside the Options list takes its nearest row
     menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
-    const listEnd = 32 + 18 * 8; // OPTIONS_ITEMS rows of 8 units
+    const listEnd = 32 + 19 * 8; // OPTIONS_ITEMS rows of 8 units
     assertEqual(
       menu_dispatch.mMenuRowAt(100, 1000),
       -1,
@@ -505,7 +505,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     );
     assertEqual(
       menu_dispatch.mMenuRowAt(100, listEnd + 3, 4),
-      17,
+      18,
       "just below the list snaps to the last row",
     );
     assertEqual(
@@ -521,7 +521,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     finger(100, listEnd + 3);
     assertEqual(
       cursor(),
-      17,
+      18,
       "a finger just below the list selects the last row",
     );
 
@@ -897,7 +897,8 @@ Deno.test("every options row has a stable id and the label it draws", async () =
       rows.map((r) => r.id.replace("options.", "")).join(" "),
       "controls console reset texture_filtering screen_size brightness " +
         "mouse_speed music_volume sound_volume always_run invert_mouse " +
-        "lookspring lookstrafe crosshair touch advanced game_data credits",
+        "lookspring lookstrafe crosshair touch advanced game_data video " +
+        "credits",
       "ids",
     );
     assertEqual(

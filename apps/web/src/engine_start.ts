@@ -65,6 +65,13 @@ import type { SWMount } from "../../../src/host/server_worker_protocol.ts";
 import { scrSetA11yHook } from "../../../src/ui/screen/center_print.ts";
 import { scrModalMessage } from "../../../src/ui/screen/modal.ts";
 import { rtcLobbySetReloadOffer } from "../../../src/platform/browser/net/rtc_lobby.ts";
+import {
+  glContextLossOnLeave,
+  glResumeCommands,
+  glTakeLossResume,
+} from "../../../src/platform/browser/context_loss.ts";
+import { hostSkipContinueOffer } from "../../../src/host/commands/save_page.ts";
+import { lossHostAgain, lossLeave } from "./loss_resume.ts";
 import { clSetPrintHook } from "../../../src/client/net/parse/svc.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { keyModalActive } from "../../../src/console/keys/keys.ts";
@@ -363,6 +370,12 @@ export async function engineStart(
   comSetContent(contentGame.content);
   comInitArgv(parms.argv);
 
+  // a lost WebGPU device reloaded the page: what it carries on with
+  const resume = glTakeLossResume();
+  const resumesGame = resume !== null && resume.kind !== "none";
+  if (resumesGame) hostSkipContinueOffer();
+  glContextLossOnLeave(lossLeave);
+
   // ?cfg.<cvar>= settings (transient, never saved) run once quake.rc and the
   // saved config have finished.
   if (urlCfg.cvars.length > 0) {
@@ -511,7 +524,7 @@ export async function engineStart(
   const playerMap = urlCfg.agent === null && linkJoins === false ?
     urlCfg.map :
     null;
-  if (playerMap !== null) cls.demonum = -1;
+  if (playerMap !== null || resumesGame) cls.demonum = -1;
   perfMeasure("host-init", "host-init-start");
   udInit();
   csqcFontSetBackend(fontCanvasBackend); // CSQC's loadfont
@@ -526,6 +539,11 @@ export async function engineStart(
 
   // Check URL parameters for auto-join
   const autoJoin = (): void => {
+    // this page's own room, whose address it has
+    if (resume?.kind === "host") {
+      lossHostAgain(resume);
+      return;
+    }
     if (!roomId) {
       if (gameServer !== null) joinGameServer(gameServer);
       return;
@@ -592,7 +610,15 @@ export async function engineStart(
   window.icaro = agentAPI();
   a11yStart();
   if (urlCfg.agent !== null) agentAttach(urlCfg.agent);
-  if (urlCfg.map !== null && linkJoins === false) {
+  if (resume !== null) {
+    conPrintf(
+      "The graphics device was lost: now drawing with WebGL2.\n" +
+        "Options, Video changes it back.\n",
+    );
+  }
+  if (resume?.kind === "single") {
+    cbufAddText(glResumeCommands(resume));
+  } else if (resume?.kind !== "host" && urlCfg.map !== null && !linkJoins) {
     // agentNewGame attaches the agent API, and a game an agent drives neither
     // autosaves nor pauses when the page is hidden: a player's link starts
     // its map from the console instead

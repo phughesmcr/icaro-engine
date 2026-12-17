@@ -12,9 +12,12 @@
 // and a new one is made, which uploads everything again from the CPU copies.
 // WebGL2 disposes on loss, while the GL calls are still silent no-ops, and
 // makes the new one on webglcontextrestored. A WebGPU device has no restore
-// event, so both happen at once; if no new device can be had, or losses keep
-// coming, an error asks for a reload (a canvas that held a WebGPU context
-// gives no WebGL2 one, so there is nothing to fall back to).
+// event, so both happen at once. If no new device can be had, or losses keep
+// coming, this page can't draw again (a canvas that held a WebGPU context
+// gives no WebGL2 one), so the page saves what it can, marks what to carry on
+// with (LossResume) and reloads into WebGL2, which the browser then remembers
+// (vid_state.ts vidRendererSetting). A loss on WebGL2 that can't be repaired
+// asks for a reload, so this never goes round.
 //
 // Safari can lose its GPU process while a page loads, and then that page gets
 // no adapter again, though the next page does (iPhone 11, iOS 27). So a device
@@ -33,6 +36,7 @@ import {
   type RendererDeviceLostInfo,
   type RendererLike,
   vidNotifyContextRestored,
+  vidSetRendererSetting,
   vidState,
 } from "../vid_state.ts";
 import { sysErrorDisplayHook } from "../sys.ts";
@@ -54,6 +58,8 @@ export interface LossPage {
   /** sessionStorage; reading it may throw. */
   readonly storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   reload(): void;
+  /** Makes the next load draw with WebGL2; false if that can't be kept. */
+  fallBack(): boolean;
 }
 
 const browserPage: LossPage = {
@@ -63,7 +69,84 @@ const browserPage: LossPage = {
   reload() {
     location.reload();
   },
+  fallBack() {
+    if (!vidSetRendererSetting("webgl")) return false;
+    // ?renderer= would beat the setting on the reload
+    const url = new URL(location.href);
+    if (url.searchParams.has("renderer")) {
+      url.searchParams.delete("renderer");
+      history.replaceState(history.state, "", url);
+    }
+    return true;
+  },
 };
+
+/** What the page reloaded into WebGL2 carries on with. */
+export type LossResume =
+  /** the page's address says it all: a room's guest, or no game */
+  | { kind: "none" }
+  /** slot: the save that holds the game, null when it couldn't be saved */
+  | { kind: "single"; map: string; skill: number; slot: string | null }
+  /** a browser-hosted room, taken back with its ticket (rtc_lobby.ts) */
+  | {
+    kind: "host";
+    code: string;
+    ticket: string;
+    map: string;
+    maxPlayers: number;
+    hostName: unknown;
+    public: boolean;
+    options: unknown;
+    cvars: Record<string, string>;
+  };
+
+const RESUME_KEY = "icaro_gpu_resume"; // set over the fallback's reload only
+// saving and marking take this long at most: the reload matters more
+const LEAVE_MS = 5_000;
+
+let leave: (() => Promise<LossResume>) | null = null;
+
+/** What saves the game and says what to carry on with, before the reload. */
+export function glContextLossOnLeave(
+  fn: (() => Promise<LossResume>) | null,
+): void {
+  leave = fn;
+}
+
+/** The mark the reloaded page takes, once; null when it wasn't reloaded. */
+export function glTakeLossResume(
+  lossPage: LossPage = browserPage,
+): LossResume | null {
+  try {
+    const text = lossPage.storage.getItem(RESUME_KEY);
+    if (text === null) return null;
+    lossPage.storage.removeItem(RESUME_KEY);
+    return JSON.parse(text) as LossResume;
+  } catch {
+    return null;
+  }
+}
+
+// A name that goes into a quoted console argument
+function glResumeName(name: string): string {
+  if (/["\n\r;]/.test(name)) throw new Error("bad name: " + name);
+  return `"${name}"`;
+}
+
+/** The console commands that bring resume's game back. */
+export function glResumeCommands(resume: LossResume): string {
+  if (resume.kind === "none") return "";
+  if (resume.kind === "single") {
+    return resume.slot !== null ?
+      `load ${glResumeName(resume.slot)}\n` :
+      `skill ${Number(resume.skill)}\nmap ${glResumeName(resume.map)}\n`;
+  }
+  let text = `maxplayers ${Number(resume.maxPlayers)}\nlisten 1\n`;
+  for (const [name, value] of Object.entries(resume.cvars)) {
+    text += `${name} ${glResumeName(value)}\n`;
+  }
+  return text + `map ${glResumeName(resume.map)}\n`;
+}
 
 function glDispose(r: RendererLike): Promise<void> {
   vidHoldFrameLoop(); // disposing stops the renderer's own loop
@@ -226,8 +309,34 @@ function glReloadOnce(): boolean {
   return true;
 }
 
+async function glLeaveAndReload(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    if (leave !== null) {
+      const resume = await Promise.race([
+        leave(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(reject, LEAVE_MS, new Error("save timed out"));
+        }),
+      ]);
+      page.storage.setItem(RESUME_KEY, JSON.stringify(resume));
+    }
+  } catch (err) {
+    console.warn(err);
+  }
+  clearTimeout(timer);
+  page.reload();
+}
+
+// Drawing can't come back in this page
 function glGiveUp(why: string): void {
   console.error(why);
+  // only WebGPU has something to fall back to: a WebGL2 page never reloads
+  if (current?.backend?.isWebGPUBackend === true && page.fallBack()) {
+    console.warn("Reloading the page to draw with WebGL2");
+    void glLeaveAndReload();
+    return;
+  }
   sysErrorDisplayHook()?.(`${why} Reload the page to carry on.`);
 }
 
@@ -338,6 +447,7 @@ export function glContextLossReset(): void {
   startedAt = -Infinity;
   page = browserPage;
   reloaded = false;
+  leave = null;
 }
 
 export const contextLossDriver: ContextLossDriver = {
