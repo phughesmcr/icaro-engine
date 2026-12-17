@@ -15,8 +15,13 @@ opened on one.
 
 ## In the code
 
-- `src/platform/browser/touch/`: `touch.ts` (the controls), `touch_layout.ts` and
-  `touch_editor.ts`.
+- `src/platform/browser/touch/`: `touch.ts` starts and stops the controls and is
+  what the rest of the engine imports. Beside it, one `touch_*.ts` per job: the
+  move stick, drag look, gyro, buttons, weapon wheel, button bar, menus and
+  keyboard, portrait card, fullscreen, aim assist and placement
+  (`touch_place.ts`). `touch_controls.ts` defines the buttons, `touch_dom.ts` the
+  elements and `touch_state.ts` what several modules write. `touch_layout.ts`
+  holds the layout profiles and `touch_editor.ts` edits them.
 - `src/platform/browser/`: `autosave.ts`, `context_loss.ts`, `wake_lock.ts` and
   `webxr.ts`.
 - `src/ui/menu/touch.ts`: the Touch Controls page and its Advanced page.
@@ -30,7 +35,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | --- | --- | --- |
 | A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | |
 | Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | saving, loading and the console start hidden (the menu has them); the layout editor brings them back |
-| Finger-sized menus, and a prompt to turn the phone sideways | done | |
+| Finger-sized menus, and a prompt to turn the phone sideways | done | a menu fills the screen while playing by touch, whatever Menu size (`scr_menuscale`) says; with a mouse it follows the setting |
 | Icaro's HUD along the top, clear of the touch buttons and the notch | done | a game's own HUD is told where they are ([quakec](quakec.md#making-a-hud)); tried only on emulated phones (unchecked) |
 | Quake's HUD across the top while playing by touch (`touch_hud`) | done | on by default, in place of `hudstyle`'s; a client program's own HUD still wins; tried only on emulated phones (unchecked) |
 | Sharing a room with the phone's share sheet or a QR code | done | see [netplay](netplay.md); tried only on emulated phones (unchecked) |

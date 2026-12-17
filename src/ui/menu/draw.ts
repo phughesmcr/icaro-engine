@@ -38,14 +38,15 @@ export const scr_menuscale = {
  * Ironwail GL_SetCanvas( CANVAS_MENU ): CLAMP( 1, scr_menuscale, the most
  * that fits 320x200 ), for drawSetCanvasScale. 0 is the automatic scale.
  *
- * Deviation (web-only): while the menu takes
- * taps (touchMenuShown), the automatic scale is the most that fits rather
- * than the whole-number UI scale. A 740x360 phone at DPR 2 gets 3.6
- * instead of 3, so menu rows are a fifth taller under the finger.
+ * Deviation (web-only): while the menu takes taps (touchMenuShown), the scale
+ * is the most that fits, whatever scr_menuscale says: a smaller menu only
+ * shrinks what a finger taps, and a game's config may set a size meant for a
+ * desktop (LibreQuake sets 3). A 740x360 phone at DPR 2 gets 3.6, not the
+ * whole-number UI scale's 3.
  */
 export function mMenuCanvasScale(): number {
-  const touchFit = !(scr_menuscale.value > 0);
-  if (touchFit && !touchMenuShown()) {
+  const touchFit = touchMenuShown();
+  if (!touchFit && !(scr_menuscale.value > 0)) {
     return 0;
   }
 
