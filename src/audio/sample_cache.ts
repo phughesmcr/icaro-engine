@@ -7,7 +7,12 @@
  */
 
 import { conPrintf } from "../console/console.ts";
-import { comLoadFile } from "../fs/game_files.ts";
+import {
+  comEnsureFile,
+  comFileUnfetched,
+  comLoadFile,
+  comReleaseFile,
+} from "../fs/game_files.ts";
 import type { AudioOutput } from "../platform/ports/audio_device.ts";
 import {
   loadas8bit,
@@ -271,6 +276,16 @@ async function decodeSfx(
   }
 }
 
+// A sound first wanted outside a map's precache: skipped, as one still
+// decoding is, until its file is read. A failed read isn't tried again.
+async function fetchSfx(s: Sfx, path: string): Promise<void> {
+  decoding.add(s);
+  if (await comEnsureFile(path) === false) return;
+  decoding.delete(s);
+  sLoadSound(s);
+  comReleaseFile(path);
+}
+
 /**
  * Loads a sound, unless it already is. Null if it's missing or unreadable.
  * @see WinQuake/snd_mem.c S_LoadSound
@@ -285,8 +300,18 @@ export function sLoadSound(s: Sfx): SfxCache | null {
 
   const namebuffer = "sound/" + s.name;
   // Quakespasm-Spiked: then the name as it stands, from the game's root
-  const file = comLoadFile(namebuffer) ?? comLoadFile(s.name);
+  const file = comLoadFile(namebuffer) ??
+    (comFileUnfetched(namebuffer) ? null : comLoadFile(s.name));
   if (file === null) {
+    const late = comFileUnfetched(namebuffer) ?
+      namebuffer :
+      comFileUnfetched(s.name) ?
+      s.name :
+      null;
+    if (late !== null) {
+      void fetchSfx(s, late);
+      return null;
+    }
     conPrintf("Couldn't load %s\n", namebuffer);
     return null;
   }

@@ -97,6 +97,25 @@ export function isPakEntryDeferred(name: string, filelen: number): boolean {
   return false;
 }
 
+// Asked for by name during play, with no precache to wait for them
+const RESIDENT = /^(sound\/misc\/|progs\/(bolt[23]?|beam)\.mdl$)/;
+
+/** Whether `name` is a model's file, not counting brush models. */
+export function isPakModel(name: string): boolean {
+  return /\.(mdl|spr|iqm|md3)$/.test(name);
+}
+
+/**
+ * Whether a page can do without an entry's bytes outside loading: sounds,
+ * models and maps, which the client fetches with a map's precache list and
+ * drops once decoded.
+ */
+function isPakEntryReleasable(name: string, filelen: number): boolean {
+  if (RESIDENT.test(name)) return false;
+  if (/\.(wav|ogg|opus|mp3|flac)$/.test(name) || isPakModel(name)) return true;
+  return name.endsWith(".bsp") && isPakEntryDeferred(name, filelen);
+}
+
 /**
  * Creates a `PakSyncReader` over a file on disk under Deno. Each read
  * opens and closes the handle so no file descriptor stays open between reads.
@@ -216,6 +235,10 @@ interface OpenLazyPackOptions extends LoadPackOptions {
   paksize?: number;
   /** Leave sounds and demos unfetched too: the host plays neither. */
   deferSounds?: boolean;
+  /** Leave sounds, models and maps unfetched and hold no bytes between them. */
+  onDemand?: boolean;
+  /** With `onDemand`, fetch everything else, as for a pak read whole. */
+  keepRest?: boolean;
 }
 
 /** Whether a host that plays no sounds or demos can leave `name` unfetched. */
@@ -256,9 +279,15 @@ export async function openLazyPack(
   }
 
   const deferSounds = options !== undefined && options.deferSounds === true;
+  const onDemand = options !== undefined && options.onDemand === true;
+  const keepRest = onDemand && options!.keepRest === true;
   const files: Packfile[] = [];
   for (const f of pack.files) {
-    if (isPakEntryDeferred(f.name, f.filelen)) continue;
+    if (onDemand && isPakEntryReleasable(f.name, f.filelen)) {
+      f.onDemand = true;
+      continue;
+    }
+    if (!keepRest && isPakEntryDeferred(f.name, f.filelen)) continue;
     if (deferSounds && isSoundOrDemo(f.name)) continue;
     if (f.filelen === 0) f.data = new Uint8Array(0);
     else files.push(f);
@@ -285,10 +314,11 @@ export async function openLazyPack(
     requests++;
     for (let k = i; k < j; k++) {
       const f = files[k];
-      f.data = chunk.subarray(
-        f.filepos - start,
-        f.filepos - start + f.filelen,
-      );
+      const at = f.filepos - start;
+      // a view would hold the whole chunk, with what lies between
+      f.data = onDemand ?
+        chunk.slice(at, at + f.filelen) :
+        chunk.subarray(at, at + f.filelen);
       done += f.filelen;
     }
 
@@ -319,8 +349,8 @@ interface OpenBlobPakOptions extends OpenLazyPackOptions {
 
 /**
  * Not in id's `common.c`. Opens a `.pak` stored in a `Blob` (whole when its
- * size is at most `lazyPakSize` and it can't be read synchronously, otherwise
- * lazily through `createBlobReader`).
+ * size is at most `lazyPakSize`, it can't be read synchronously and
+ * `onDemand` isn't set, otherwise lazily through `createBlobReader`).
  * Returns `null` after logging via `options.conPrintf` when the Blob is not a
  * valid packfile or cannot be read.
  */
@@ -343,14 +373,15 @@ export async function openBlobPak(
       return null;
     }
 
-    if (reader.readSync !== null || blob.size > lazyPakSize) {
-      return await openLazyPack(
-        filename,
-        filename,
-        reader,
-        header,
-        { ...options, paksize: blob.size },
-      );
+    const onDemand = options !== undefined && options.onDemand === true &&
+      reader.readSync === null;
+    if (reader.readSync !== null || blob.size > lazyPakSize || onDemand) {
+      return await openLazyPack(filename, filename, reader, header, {
+        ...options,
+        onDemand,
+        keepRest: blob.size <= lazyPakSize,
+        paksize: blob.size,
+      });
     }
 
     const buffer = await blob.arrayBuffer();

@@ -329,17 +329,20 @@ export function clGetMessage(): number {
 
 /**
  * Web-only (the lazy map fetch in clParseServerInfo): holds demo playback at
- * the message being parsed until filename has been fetched, then reads that
+ * the message being parsed until the files have been fetched, then reads that
  * message again. A failed fetch ends playback and the demo loop, as id's
  * Host_Error does for a model that isn't there.
  */
-export function clDemoFetchFile(filename: string): void {
+export function clDemoFetchFile(filenames: string[]): void {
   cls.demopos = demoMsgstart;
   demoHolding = true;
   const id = ++demoHoldid;
-  comEnsureFile(filename).catch(() => false).then((success) => {
+  Promise.all(
+    filenames.map((name) => comEnsureFile(name).catch(() => false)),
+  ).then((found) => {
+    const success = !found.includes(false);
     if (success !== true) {
-      conPrintf("Couldn't fetch %s\n", filename);
+      conPrintf("Couldn't fetch %s\n", filenames[found.indexOf(false)]);
     }
     if (id !== demoHoldid) {
       return; // playback stopped or restarted meanwhile

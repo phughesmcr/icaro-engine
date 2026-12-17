@@ -32,6 +32,7 @@ Deno.test("gl_picmip shrinks a custom skin's image and lets its file go", async 
       filepos: 0,
       filelen: file.length,
       data: null,
+      onDemand: false,
     }],
     data: null,
     reader: { read: () => Promise.resolve(file), readSync: null },

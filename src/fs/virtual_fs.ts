@@ -258,6 +258,12 @@ function isDiskPath(url: string): boolean {
  * A loose file read only on request: what a lazily opened pak defers, and
  * demos.
  */
+// The map a file of maps/ goes with: maps/<name>@<crc>.ent too
+// (comEntFileCRCName)
+function mapOf(name: string): string {
+  return name.replace(/@[0-9a-f]{4}\.ent$|\.[^./]*$/, ".bsp");
+}
+
 function isLooseDeferred(name: string, size: number): boolean {
   return isPakEntryDeferred(name, size) ||
     LOOSE_DEFERRED_EXTENSIONS.some((ext) => name.endsWith(ext));
@@ -295,6 +301,7 @@ function parseLooseListing(text: string): [string, number][] | null {
  * directory lookup maps, loose-file overrides, and lazy pak readers.
  */
 export class PakFileSystem {
+  #onDemandBlobs = false;
   readonly #searchpaths: SearchPathEntry[] = [];
   readonly #gamedirs: GameDirEntry[] = [];
   #lastPathId = 0;
@@ -696,7 +703,7 @@ export class PakFileSystem {
       // Browser: entry is in the directory but not fetched yet; do not fall
       // through to a lower-priority copy.
       if (
-        !isPakEntryDeferred(file.name, file.filelen) &&
+        !file.onDemand && !isPakEntryDeferred(file.name, file.filelen) &&
         !this.#warnedUnfetched.has(search)
       ) {
         this.#warnedUnfetched.add(search);
@@ -1236,6 +1243,67 @@ export class PakFileSystem {
     this.#userPaks = paks;
   }
 
+  /**
+   * For a page that can't read a `Blob` synchronously and whose server runs
+   * elsewhere: paks stored as Blobs, opened from now on, keep no sound, model
+   * or map that `ensureFile` wasn't asked for, and `releaseDecoded` drops them.
+   */
+  setOnDemandBlobs(on: boolean): void {
+    this.#onDemandBlobs = on;
+  }
+
+  /** Whether `filename` is in a pak whose bytes `ensureFile` has yet to read. */
+  isUnfetched(filename: string): boolean {
+    const found = this.#locate(filename.toLowerCase(), filename);
+    if (found === null || "gamedir" in found) return false;
+    const { pack, file } = found;
+    const reader = pack.reader;
+    return reader !== null && reader !== undefined &&
+      (reader.readSync === null || reader.readSync === undefined) &&
+      (file.data === null || file.data === undefined);
+  }
+
+  /** Drops the bytes of on-demand sounds, models and maps, and map sidecars. */
+  releaseDecoded(): void {
+    for (const { pack } of this.#searchpaths) {
+      if (pack === null) continue;
+      for (const file of pack.files) {
+        if (file.data === null) continue;
+        if (file.onDemand) {
+          file.data = null;
+          continue;
+        }
+        const map = file.name.startsWith("maps/") ? mapOf(file.name) : null;
+        if (map === null) continue;
+        const found = this.#locate(map, map);
+        if (found !== null && !("gamedir" in found) && found.file.onDemand) {
+          file.data = null;
+        }
+      }
+    }
+  }
+
+  /**
+   * Fetches every on-demand sound and model and keeps them: a CSQC program
+   * precaches what the server never listed, and reads it at once.
+   */
+  async keepSoundsAndModels(): Promise<void> {
+    const reads: Promise<void>[] = [];
+    for (const { pack } of this.#searchpaths) {
+      if (pack === null) continue;
+      for (const file of pack.files) {
+        if (!file.onDemand || file.name.endsWith(".bsp")) continue;
+        reads.push(
+          pack.reader!.read(file.filepos, file.filelen).then((data) => {
+            file.data = data;
+            file.onDemand = false;
+          }),
+        );
+      }
+    }
+    await Promise.all(reads);
+  }
+
   /** Sets the player's stored loose files map (lower-case URL to `Blob`). */
   setUserFiles(files: Map<string, Blob>): void {
     this.#userFiles = files;
@@ -1275,7 +1343,7 @@ export class PakFileSystem {
     }
     const { pack, file } = found;
     return pack.reader !== null && pack.reader !== undefined &&
-        isPakEntryDeferred(file.name, file.filelen) ?
+        (file.onDemand || isPakEntryDeferred(file.name, file.filelen)) ?
       file :
       null;
   }
@@ -1291,8 +1359,7 @@ export class PakFileSystem {
     const loaded = filename.toLowerCase();
     const release = (name: string, entry: Packfile | LooseEntry) => {
       if (entry.data === null || !name.startsWith("maps/")) return;
-      // maps/<name>@<crc>.ent too (comEntFileCRCName)
-      const map = name.replace(/@[0-9a-f]{4}\.ent$|\.[^./]*$/, ".bsp");
+      const map = mapOf(name);
       if (map !== loaded && this.#fetchedOnDemand(map) !== null) {
         this.releaseFile(name);
       }
@@ -1781,6 +1848,7 @@ export class PakFileSystem {
       ...this.#packOptions,
       lazyPakSize: this.#lazyPakSize,
       deferSounds: this.#deferSounds,
+      onDemand: this.#onDemandBlobs,
       onProgress,
       sysPrintf: this.#sysPrintf,
     });

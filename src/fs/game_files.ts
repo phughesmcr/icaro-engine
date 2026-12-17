@@ -284,6 +284,26 @@ export function comReleaseOtherMaps(filename: string): void {
   defaultPakFs.releaseOtherMaps(filename);
 }
 
+/** See `PakFileSystem.setOnDemandBlobs`: before the paks are mounted. */
+export function comSetOnDemandBlobs(on: boolean): void {
+  defaultPakFs.setOnDemandBlobs(on);
+}
+
+/** Whether `filename` is in a pak that `comEnsureFile` has yet to read it from. */
+export function comFileUnfetched(filename: string): boolean {
+  return defaultPakFs.isUnfetched(filename);
+}
+
+/** Drops what a map's precache fetched, once it is all decoded. */
+export function comReleaseDecoded(): void {
+  defaultPakFs.releaseDecoded();
+}
+
+/** See `PakFileSystem.keepSoundsAndModels`. */
+export function comKeepSoundsAndModels(): Promise<void> {
+  return defaultPakFs.keepSoundsAndModels();
+}
+
 /** Registers an in-memory loose file outside any game directory, searched after all paks (`pathId: 0`). */
 export function comAddVirtualFile(filename: string, data: Uint8Array): void {
   defaultPakFs.addVirtualFile(filename, data);

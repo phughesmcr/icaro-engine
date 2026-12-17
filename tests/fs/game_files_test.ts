@@ -1867,3 +1867,40 @@ Deno.test("comAllFiles lists the files of the search path, and comFileOrigin say
   );
   assertEqual(comFileOrigin("probe/nothing.txt"), null);
 });
+
+Deno.test("a page's stored pak holds no sound, model or map between loads", async () => {
+  const pakfs = new PakFileSystem();
+  pakfs.setOnDemandBlobs(true);
+  const map = new Uint8Array(MAP_SIZE).fill(1);
+  const names = ["progs/a.mdl", "sound/a.wav", "maps/a.bsp", "maps/a.lit"];
+  const resident = ["progs.dat", "progs/bolt.mdl", "sound/misc/menu1.wav"];
+  const pak = makePakLazy([
+    ...names.map((name) => [name, name === "maps/a.bsp" ? map : map.slice(9)]),
+    ...resident.map((name) => [name, new Uint8Array([7])]),
+  ]);
+  pakfs.addPack(await pakfs.openBlobPak(new Blob([pak]), "pak0.pak"));
+
+  for (const name of resident) {
+    assertEqual(pakfs.findFile(name).size, 1, name + " held");
+  }
+  for (const name of names.slice(0, 3)) {
+    assertEqual(pakfs.findFile(name), null, name + " not held");
+    assertEqual(pakfs.isUnfetched(name), true, name);
+    assertEqual(await pakfs.ensureFile(name), true, name + " fetched");
+  }
+  // a map a mod precaches as a model
+  pakfs.releaseOtherMaps("maps/other.bsp");
+  assertEqual(pakfs.findFile("maps/a.bsp"), null, "another map's let go");
+
+  await pakfs.ensureFile("maps/a.bsp");
+  pakfs.releaseDecoded();
+  for (const name of names) {
+    assertEqual(pakfs.findFile(name), null, name + " let go");
+  }
+  assertEqual(pakfs.findFile("progs.dat").size, 1, "the rest stays");
+
+  await pakfs.keepSoundsAndModels();
+  pakfs.releaseDecoded();
+  assertEqual(pakfs.findFile("progs/a.mdl") !== null, true, "model kept");
+  assertEqual(pakfs.isUnfetched("maps/a.bsp"), true, "but no map");
+});

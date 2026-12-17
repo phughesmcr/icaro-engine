@@ -52,6 +52,11 @@ import { vectorCopy } from "../../../sim/mathlib.ts";
 import { vParseDamage } from "../../view/view.ts";
 import { modForName } from "../../../sim/model/load.ts";
 import {
+  comEnsureFile,
+  comFileUnfetched,
+  comReleaseFile,
+} from "../../../fs/game_files.ts";
+import {
   clSetServerSequence,
   clTeleportNote,
 } from "../../predict/prediction.ts";
@@ -619,7 +624,17 @@ export function clParseSvcdpPrecache(_cmd: number) {
   const kind = code >> 14;
   if (index === 0) return;
   if (kind === 0 && index < MAX_MODELS) {
-    cl.modelPrecache[index] = modForName(name, false);
+    if (comFileUnfetched(name)) {
+      // unset until the file is read; the level may be gone by then
+      const world = cl.modelPrecache[1];
+      comEnsureFile(name).then((found) => {
+        if (!found || cl.modelPrecache[1] !== world) return;
+        cl.modelPrecache[index] = modForName(name, false);
+        comReleaseFile(name);
+      });
+    } else {
+      cl.modelPrecache[index] = modForName(name, false);
+    }
   } else if (kind === 1 && index < MAX_PARTICLETYPES) {
     cl.particlePrecache[index] = name.toLowerCase();
     clientEffects.pscriptPrecacheEffect(name);

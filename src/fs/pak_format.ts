@@ -125,6 +125,8 @@ export class Packfile {
   declare filelen: number;
   /** Entry bytes once fetched from a lazily opened pak, or `null`. */
   declare data: Uint8Array | null;
+  /** Left for `ensureFile` by a page that opened the pak to hold little. */
+  declare onDemand: boolean;
 
   /** Creates an empty directory entry record. */
   constructor() {
@@ -132,6 +134,7 @@ export class Packfile {
     this.filepos = 0;
     this.filelen = 0;
     this.data = null;
+    this.onDemand = false;
   }
 }
 

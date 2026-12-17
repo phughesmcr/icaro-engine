@@ -19,7 +19,10 @@ import {
 } from "../../../net/msg_state.ts";
 import {
   comEnsureFile,
+  comFileExists,
+  comFileUnfetched,
   comFindFile,
+  comReleaseDecoded,
   comReleaseOtherMaps,
 } from "../../../fs/game_files.ts";
 import { netPort } from "../../../net/framing.ts";
@@ -107,6 +110,7 @@ import {
 } from "../../../net/protocol/protocol_defs.ts";
 import { cl, clEntities, cls, Scoreboard } from "../../session.ts";
 import { modForName } from "../../../sim/model/load.ts";
+import { modFindName } from "../../../sim/model/known.ts";
 import { clientHostCalls } from "../../host_calls.ts";
 import { clientScreen } from "../../screen_calls.ts";
 import { vid } from "../../../platform/vid_state.ts";
@@ -118,7 +122,7 @@ import { clDemoFetchFile } from "../demo.ts";
 import { cl_shownet } from "../../cvars.ts";
 import { gameClientState } from "../../../host/game_client.ts";
 import { fogFillFrame, fogNewMap } from "../../../render/frontend/fog.ts";
-import { sPrecacheSound } from "../../../audio/output.ts";
+import { sPrecacheSound, sSoundCached } from "../../../audio/output.ts";
 import { hostState } from "../../../host/host_state.ts";
 import { hostTiming } from "../../../sim/frame_clock.ts";
 import { perfMark, perfMeasure } from "../../../platform/perf_marks.ts";
@@ -461,20 +465,28 @@ export function clParseServerInfo(): void {
 
   // now we try to load everything else until a cache allocation fails
 
-  // Lazy-load (web-only): if the world BSP isn't cached yet, fetch it on
-  // demand and go on when it is here (clMapWait)
+  // Lazy-load (web-only): fetch what the lists name and the page doesn't
+  // hold, and go on when it is here (clMapWait)
+  const fetch = clUnfetched(modelPrecache, soundPrecache);
   if (nummodels > 1 && comFindFile(modelPrecache[1]) === null) {
-    // The server names the file: fetch only a plain maps/*.bsp path
-    if (!urlCfgMapPathIsSafe(modelPrecache[1])) {
+    // The server names the file: fetch only a plain maps/*.bsp path, unless
+    // a pak already lists it
+    if (
+      !comFileUnfetched(modelPrecache[1]) &&
+      !urlCfgMapPathIsSafe(modelPrecache[1])
+    ) {
       clientHostCalls.hostError("Bad map name");
     }
     conPrintf("Fetching %s...\n", modelPrecache[1]);
+    fetch.unshift(modelPrecache[1]);
+  }
 
-    // A demo waits at this message for the map, then reads it again. The
+  if (fetch.length > 0) {
+    // A demo waits at this message for the files, then reads it again. The
     // rest of the message (svc_signonnum, sounds) is discarded: parsed now,
     // it would run against a client with no world.
     if (cls.demoplayback === true) {
-      clDemoFetchFile(modelPrecache[1]);
+      clDemoFetchFile(fetch);
       msgState.netMessage.cursize = 0;
       return;
     }
@@ -493,13 +505,35 @@ export function clParseServerInfo(): void {
     };
     clPendingMap = wait;
     msgState.netMessage.cursize = 0;
-    comEnsureFile(wait.name).catch(() => false).then((success) => {
-      wait.arrived = success === true;
+    Promise.all(
+      fetch.map((name) => comEnsureFile(name).catch(() => false)),
+    ).then((found) => {
+      wait.arrived = !found.includes(false);
     });
     return;
   }
 
   clLoadPrecache(modelPrecache, soundPrecache);
+}
+
+// Not in C: the precached files a pak has yet to be read for, but for those
+// already decoded
+function clUnfetched(models: string[], sounds: string[]): string[] {
+  const names: string[] = [];
+  // the world (model 1) is the caller's
+  for (let i = 2; i < models.length; i++) {
+    const name = models[i];
+    if (name.startsWith("*") || !comFileUnfetched(name)) continue;
+    if (modFindName(name).needload === false) continue;
+    names.push(name);
+  }
+  for (let i = 1; i < sounds.length; i++) {
+    if (sSoundCached(sounds[i])) continue;
+    const path = "sound/" + sounds[i];
+    const name = comFileExists(path) !== -1 ? path : sounds[i];
+    if (comFileUnfetched(name)) names.push(name);
+  }
+  return names;
 }
 
 // Not in C: ends a join whose game data doesn't fit the server's, showing the
@@ -536,7 +570,6 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
     // the world is model 1: its BSP load apart from the other models'
     if (i === 1) {
       perfMeasure("map-bsp", "map-models-start");
-      comReleaseOtherMaps(modelPrecache[1]);
       // Not in C: the server lists each submodel of its map after it
       // (svSpawnServer), so one it leaves out means another map of this name
       const last = cl.modelPrecache[1]!.numsubmodels - 1;
@@ -553,6 +586,9 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
     clKeepaliveMessage();
   }
   perfMeasure("map-models", "map-models-start");
+  // after the models, a map among which (a mod's) would be dropped before
+  // it loaded
+  if (modelPrecache.length > 1) comReleaseOtherMaps(modelPrecache[1]);
 
   perfMark("map-sounds-start");
   conDPrintf("Sound precache list:\n");
@@ -562,6 +598,7 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
     clKeepaliveMessage();
   }
   perfMeasure("map-sounds", "map-sounds-start");
+  comReleaseDecoded();
 
   // local state
   clEntities[0].model = cl.worldmodel = cl.modelPrecache[1];
