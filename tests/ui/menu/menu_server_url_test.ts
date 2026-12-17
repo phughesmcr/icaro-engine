@@ -1,6 +1,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
+import { pagedRows } from "../../support/menu_pages.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts"; // The web multiplayer menus and the page's ?server= link: the lobby address
 // is checked before it reaches the command buffer, it is kept in the page
 // URL, and Start Game sends one room request at a time.
@@ -161,6 +162,27 @@ Deno.test("Sys_PageURL names the content the page runs, keeps a valid server=, a
       sys.sysPageURL(null),
       "https://example.test/play/",
       "nothing kept",
+    );
+  });
+});
+
+Deno.test("Sys_LeaveGameURL takes room= off the address, except once when it is kept", async () => {
+  const replaced: unknown[] = [];
+  await withGlobals({
+    location: fakeLocation("?room=AB12"),
+    history: {
+      replaceState: (_data: unknown, _unused: string, url: unknown) =>
+        replaced.push(url),
+    },
+  }, () => {
+    sys.sysKeepGameURL(true);
+    sys.sysLeaveGameURL();
+    assertEqual(replaced.length, 0, "a room being brought back stays");
+    sys.sysLeaveGameURL();
+    assertEqual(
+      replaced.join(),
+      "https://example.test/play/",
+      "the next game leaves the room",
     );
   });
 });
@@ -565,6 +587,17 @@ Deno.test("the host removes the chosen guest by slot, after a yes", async () => 
     press(keyCodes.K_ENTER);
     press(121); // 'y'
     assertEqual(queued(), "kick # 4", "the slot, never the name");
+  });
+});
+
+Deno.test("the players screen pages through a full room", async () => {
+  const names = Array.from({ length: 15 }, (_, i) => "P" + i);
+  await playersScreen(names, () => {
+    assertEqual(
+      pagedRows().join(),
+      names.map((_, i) => i).join(),
+      "every guest",
+    );
   });
 });
 

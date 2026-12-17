@@ -8,6 +8,7 @@ import {
   withInputDom,
 } from "../../support/fake_input_dom.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
+import { touchPort } from "../../../src/platform/ports/touch_port.ts";
 import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import {
   K_ABUTTON,
@@ -482,7 +483,7 @@ Deno.test("touchscreen laptop starts with the mouse and switches per pointer", (
 });
 
 // The menu needs the surface size to map a point to its 320x200 space. The
-// web_input.ts shims once dropped it (and the finger flag), so the menu got
+// web_input.ts shims once dropped it, so the menu got
 // y / undefined = NaN and the main-menu cursor broke on any hover or click.
 Deno.test("menu mouse and touch positions reach the menu with the surface size", () => {
   const calls = [];
@@ -525,9 +526,27 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
       overlay.fire("pointerup", pointerEvent("pointerup", 1, 110, 70));
       assertEqual(
         JSON.stringify(calls),
-        '[["tap",110,70,640,480,true]]',
-        "a menu tap carries the surface size and the finger flag",
+        '[["tap",110,70,640,480]]',
+        "a menu tap carries the surface size",
       );
+
+      // A drag sends arrow keys, except while a key is awaited: it ends that
+      const { keyEvent, menuBindGrab } = { ...inWebPort };
+      const pressed = [];
+      const touchKeys = { ...touchPort };
+      Object.assign(inWebPort, { menuBindGrab: () => true });
+      Object.assign(touchPort, {
+        keyEvent: (key, down) => down && pressed.push(key),
+      });
+      try {
+        overlay.fire("pointerdown", pointerEvent("pointerdown", 2, 110, 70));
+        overlay.fire("pointermove", pointerEvent("pointermove", 2, 110, 270));
+        overlay.fire("pointerup", pointerEvent("pointerup", 2, 110, 270));
+      } finally {
+        Object.assign(inWebPort, { keyEvent, menuBindGrab });
+        Object.assign(touchPort, touchKeys);
+      }
+      assertEqual(pressed.join(), String(keyCodes.K_ESCAPE), "only Escape");
       touch.touchHideMenu();
       dom.document.fire("pointermove", {
         pointerType: "mouse",
@@ -1626,8 +1645,8 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
     fire("pointerup", 1, 110, 70);
     assertEqual(
       JSON.stringify(taps),
-      "[[100,50,300,200,true]]",
-      "tap relative to the surface rect, marked as a finger",
+      "[[100,50,300,200]]",
+      "tap relative to the surface rect",
     );
     menu.fire("touchstart", { preventDefault });
     assertEqual(prevented, 2, "pointerdown and touchstart prevented");
@@ -1682,7 +1701,7 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
     fire("pointerup", 8, 5, 6);
     assertEqual(
       JSON.stringify(taps[3]),
-      "[5,6,640,480,true]",
+      "[5,6,640,480]",
       "window-relative fallback",
     );
 

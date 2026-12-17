@@ -10,6 +10,7 @@ import {
   icaroGameDataPlugin,
   icaroHtmlPlugin,
   icaroHtmlRestorePlugin,
+  icaroLicencesPlugin,
   rootDir,
 } from "./tools/vite/plugins.ts";
 
@@ -30,6 +31,7 @@ export default defineConfig({
     icaroHtmlRestorePlugin(),
     icaroEnginePreloadPlugin(),
     icaroAudioWorkletPlugin(),
+    icaroLicencesPlugin(),
     // before the data folder, whose pak may be an older build
     icaroBasePakPlugin(),
     // before the data folder, which a loose file of the same name is in

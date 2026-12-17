@@ -8,7 +8,6 @@ import { scrBeginLoadingPlaque } from "../screen/screen.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { conPrintf } from "../../console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
-import { hostTiming } from "../../sim/frame_clock.ts";
 import { MAX_SERVER_CLIENTS } from "../../sim/limits.ts";
 import { coop, skill, teamplay } from "../../sim/rules_cvars.ts";
 import { localServer, localServerLink } from "../../host/local_server.ts";
@@ -25,7 +24,7 @@ import {
 } from "../../platform/key_codes.ts";
 import { sysPageURL } from "../../platform/sys.ts";
 import {
-  mDrawCharacter,
+  mDrawCursor,
   mDrawPic,
   mDrawTextBox,
   mDrawTransPic,
@@ -33,7 +32,7 @@ import {
   mPrintWhite,
   mTableRowAt,
 } from "./draw.ts";
-import { mEndLocalGame } from "./dispatch.ts";
+import { mEndLocalGame, mInGame } from "./dispatch.ts";
 import { menuGame } from "./game.ts";
 import {
   M_BAD_LOBBY_REASON,
@@ -54,6 +53,7 @@ import {
 } from "./menu_state.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import { roomExitRuleValues } from "../../games/shared/room_rules.ts";
+import { mTapConfirm } from "./big_rows.ts";
 
 // GAME OPTIONS MENU (New Game)
 
@@ -180,67 +180,86 @@ function mGameOptionsDraw() {
   mDrawTextBox(152, 32, 10, 1);
   mPrint(160, 40, "begin game");
 
-  // Max players
-  mPrint(0, 56, "      Max players");
-  mPrint(160, 56, String(maxplayers));
-
-  // Game type
-  mPrint(0, 64, "        Game Type");
-  mPrint(160, 64, mGameTypeName());
-
-  // Teamplay
-  mPrint(0, 72, "         Teamplay");
-  mPrint(160, 72, mTeamplayName());
-
-  // Skill
-  mPrint(0, 80, "            Skill");
-  mPrint(160, 80, mSkillName());
-
-  // Frag limit and time limit. The engine reads these cvars only here;
-  // QuakeC reads them with cvar(). Like Game Type, Teamplay and Skill, they
-  // set the cvars the room's server runs with.
-  mPrint(0, 88, "       Frag Limit");
-  mPrint(160, 88, mFragLimitText());
-
-  mPrint(0, 96, "       Time Limit");
-  mPrint(160, 96, mTimeLimitText());
-
-  // Episode
-  mPrint(0, 112, "         Episode");
-  mPrint(160, 112, menuGame.rooms.episodes()[startepisode].description);
-
-  // Level
-  mPrint(0, 120, "           Level");
-  const level = mStartLevel();
-  mPrint(160, 120, level.description);
-  mPrint(160, 128, level.name);
-
-  // Web addition: whether the lobby lists the room
-  if (mLobbyListsRooms()) {
-    mPrint(0, 136, "           Listed");
-    mPrint(160, 136, mListedText());
-  } else if (mCanHostInBrowser()) {
+  for (let i = 1; i < mNumGameOptions(); i++) {
+    mGameOptionsDrawRow(i, gameoptionsCursorTable[i]);
+  }
+  if (!mLobbyListsRooms() && mCanHostInBrowser()) {
     mPrint(0, 136, INVITE_NOTE);
   }
 
   // Why Start Game failed
   if (menuState.mReturnReason.length !== 0) {
-    const lines = menuState.mReturnReason.match(/.{1,40}(?: |$)|.{40}/g) ?? [];
-    for (let i = 0; i < lines.length; i++) {
-      mPrintWhite(0, 160 + i * 8, lines[i]);
-    }
+    mGameOptionsDrawReason(160);
   } else if (mCanHostInBrowser()) {
     // Web addition: a locked phone stops the room
     mPrint(0, 160, HOST_NOTE[0]);
     mPrint(0, 168, HOST_NOTE[1]);
   }
 
-  // Cursor
-  mDrawCharacter(
-    144,
-    gameoptionsCursorTable[gameoptionsCursor],
-    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-  );
+  mDrawCursor(144, gameoptionsCursorTable[gameoptionsCursor]);
+}
+
+const GAMEOPTIONS_LABELS = [
+  "",
+  "      Max players",
+  "        Game Type",
+  "         Teamplay",
+  "            Skill",
+  "       Frag Limit",
+  "       Time Limit",
+  "         Episode",
+  "           Level",
+  "           Listed", // web addition: whether the lobby lists the room
+];
+
+// The engine reads the two limits' cvars only here; QuakeC reads them with
+// cvar(). Like Game Type, Teamplay and Skill, they set the cvars the room's
+// server runs with.
+function mGameOptionsValue(i: number): string {
+  switch (i) {
+    case 1:
+      return String(maxplayers);
+    case 2:
+      return mGameTypeName();
+    case 3:
+      return mTeamplayName();
+    case 4:
+      return mSkillName();
+    case 5:
+      return mFragLimitText();
+    case 6:
+      return mTimeLimitText();
+    case 7:
+      return menuGame.rooms.episodes()[startepisode].description;
+    case 8:
+      return mStartLevel().description;
+    case 9:
+      return mListedText();
+    default:
+      return "begin game";
+  }
+}
+
+// The level's row has its map's name on a second line
+function mGameOptionsDrawRow(i: number, y: number) {
+  mPrint(0, y, GAMEOPTIONS_LABELS[i]);
+  mPrint(160, y, mGameOptionsValue(i));
+  if (i === 8) mPrint(160, y + 8, mStartLevel().name);
+}
+
+function mGameOptionsDrawReason(y: number) {
+  const lines = menuState.mReturnReason.match(/.{1,40}(?: |$)|.{40}/g) ?? [];
+  for (let i = 0; i < lines.length; i++) mPrintWhite(0, y + i * 8, lines[i]);
+}
+
+function mGameOptionsDrawFooter(y: number) {
+  if (menuState.mReturnReason.length !== 0) {
+    mGameOptionsDrawReason(y);
+  } else if (mCanHostInBrowser()) {
+    mPrint(0, y, HOST_NOTE[0]);
+    mPrint(0, y + 8, HOST_NOTE[1]);
+    if (!mLobbyListsRooms()) mPrint(0, y + 16, INVITE_NOTE);
+  }
 }
 
 /** @see WinQuake/menu.c M_NetStart_Change */
@@ -546,13 +565,24 @@ function mGameOptionsRows() {
 export const gameOptionsScreen: MenuScreen = mScreen({
   draw: mGameOptionsDraw,
   key: mGameOptionsKey,
+  big: {
+    title: () => "New Game",
+    count: mNumGameOptions,
+    drawRow: (i, y) => mGameOptionsDrawRow(i, i === 8 ? y - 4 : y),
+    cursorX: 144,
+    footerHeight: 26,
+    drawFooter: mGameOptionsDrawFooter,
+  },
   rowAt: (vy) => mTableRowAt(vy, gameoptionsCursorTable, mNumGameOptions()),
   hover: (row) => {
     gameoptionsCursor = row;
   },
   click: (row) => {
     gameoptionsCursor = row;
-    mGameOptionsKey(K_ENTER);
+    mTapConfirm(
+      row === 0 && mInGame() ? "Leave this game\nto begin a new one?\n" : null,
+      () => mGameOptionsKey(K_ENTER),
+    );
   },
   cursor: () => gameoptionsCursor,
   rows: mGameOptionsRows,

@@ -4,6 +4,7 @@
 import { drawCharacter } from "../text.ts";
 import { keyBeginModal, keyModalYes } from "../../console/keys/keys.ts";
 import { cls } from "../../client/session.ts";
+import { touchMenuShown } from "../../platform/ports/input_port.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { scrA11yHook } from "./center_print.ts";
 import { _vid } from "./view_size.ts";
@@ -142,7 +143,8 @@ export function scrYesNoHit(
   rowx: number,
   rowy: number,
 ): 1 | 0 | -1 {
-  if (y < rowy - 8 || y >= rowy + 16) {
+  const above = touchMenuShown() ? 20 : 8; // a finger needs more
+  if (y < rowy - above || y >= rowy + 8 + above) {
     return -1;
   }
   if (x >= rowx - YESNO_HIT_WIDTH && x < rowx) {

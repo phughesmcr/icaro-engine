@@ -49,7 +49,7 @@ play, so without the lobby a relayed player drops when theirs run out.
 - A host that loses the lobby (a network drop, a lobby deploy) asks for its room
   again by itself, after 1 to 2 seconds and then up to every 60, and gets the same
   code, so old links work. The lobby holds a lost room's code for 50 to 60 minutes;
-  until the host is back, joiners are told to try again. A room the host ends is
+  until the host is back, a joiner waits and joins again by itself. A room the host ends is
   forgotten at once. With Turnstile on, the host sees the check again, over its game.
   See [the design](../design/browser-hosted-rooms.md#a-host-that-loses-the-lobby).
 - A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
@@ -63,6 +63,13 @@ play, so without the lobby a relayed player drops when theirs run out.
   or Icaro's base, and refuses any other with the reason.
 - A room carries its host's protocol revision. A joiner on another one is told before
   connecting who must reload: the host, or the joiner, who is offered the reload.
+- A join by link or code of a room that isn't there shows its own screen (`join_failed.ts`),
+  with _Host a new room_ and _Back to the launcher_. While the lobby holds the code
+  for its host, the screen joins again every 5 seconds.
+- A join that fails shows the same screen with the step that failed (reaching the
+  lobby, the lobby's refusal, the robot check, the host not answering, the direct
+  connection, the game data) and one thing to try. A kick, another build and a
+  host's refusal keep their own messages. Nothing is counted or sent.
 - A guest can't pause the game or act as the host, cheats only with
   `sv_guestcheats 1`, and never sees another player's address in `status`.
 - The lobby limits how fast one address can open rooms, join or guess codes, and
@@ -159,6 +166,8 @@ the client when it can't predict. Prediction errors of up to 64 units fade out
 When a connection is lost, the client tries to join again by itself. It doesn't
 after a kick, or after the server ended its game. A host that closes its page says
 no goodbye, so guests retry until the lobby tells them that the room has gone.
+A server gets six tries over about half a minute. A browser-hosted room is tried
+for at least four minutes, long enough for a host whose page is reloading.
 
 `reconnect` in the console joins the last server again, also after a failed
 connect or a kick (a browser-hosted room refuses a kicked player, below); id's
@@ -172,8 +181,9 @@ server can't make the client connect anywhere.
 In a browser-hosted room, `kick` keeps the player out until the room ends: the
 host answers their next join with "The host removed you", and their
 client stops retrying. Level changes keep this; `map`, `load`, `disconnect` and
-reloading the host's page end it. A WebSocket room server only drops the player,
-as Quake does.
+reloading the host's page end it, including the reload that follows a lost
+graphics device ([renderer](renderer.md)), which keeps the room's code. A
+WebSocket room server only drops the player, as Quake does.
 
 The host also has a menu for it: Multiplayer, then Remove a player
 (`src/ui/menu/players.ts`). It lists the other players with their slot numbers,
@@ -214,6 +224,7 @@ day, the certificate expires and the player gets back in.
 | Up to 16 players in a room in a browser | Icaro | done | with 15 busy guests the host sent 5.4 Mbit/s; tried on one machine only (unchecked) |
 | A host that loses the lobby gets its room back | Icaro | done | needs the lobby and the page redeployed. Not tried: the deployed lobby, Turnstile, a real network drop (unchecked) |
 | Joining a room on the game data its host runs | Icaro | done | works on the public site once the lobby and the page are redeployed. Not tried: that lobby with Turnstile, a move that has to download LibreQuake, a code typed in Join Game, a phone, Safari or Firefox (unchecked) |
+| A failed join says which step failed, with one thing to try | Icaro | done | the robot check and a lobby refusal not tried in a browser; no phone (unchecked) |
 | Relay-only connections, so players don't see each other's address | Icaro | missing | |
 | Reporting a host | Icaro | missing | the maintainer can block one, and there is a name filter |
 | More than one lobby server | Icaro | missing | one Cloudflare Durable Object holds every room |

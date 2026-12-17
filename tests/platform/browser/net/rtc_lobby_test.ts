@@ -30,6 +30,7 @@ const {
   rtcLobbyCanHost,
   rtcLobbyHostRoom,
   rtcLobbyServerShutdown,
+  rtcLobbyHandOverRoom,
   rtcLobbySetTimeouts,
   rtcLobbyGetStateForTest,
   rtcLobbySetTurnstileTokenSource,
@@ -47,6 +48,8 @@ const { Lobby_DecodeFrame, Lobby_EncodeFrame, LOBBY_HOST } = await import(
   "../../../../src/net/protocol/lobby.ts"
 );
 const clr = await import("../../../../src/client/net/reconnect.ts");
+const { watchConnectFailure } = await import("../../../support/net_failure.ts");
+const { netPort } = await import("../../../../src/net/framing.ts");
 const keyCodes = await import("../../../../src/platform/key_codes.ts");
 // keys.ts registers the input port, which sets the key destination
 await import("../../../../src/console/keys/keys.ts");
@@ -484,11 +487,15 @@ Deno.test("RTC lobby: a joiner renews its TURN credentials through the lobby and
 
 Deno.test("RTC lobby: a lobby error ends the join and closes its socket", async () => {
   const { lobbyServer, teardown } = setup();
+  const failures = [];
+  const savedConnectionError = netPort.connectionError;
+  netPort.connectionError = (_reason, failure) => failures.push(failure);
   try {
     const { result, output } = await captureOutput(() =>
       rtc.rtcConnect("rtc:ABCDEFGH")
     );
     assertEqual(result, null, "connect failed");
+    assertEqual(failures[0]?.kind, "ended", "offered as an ended room");
     assert(
       output.includes("Room not found"),
       "the lobby's reason shown: " + output,
@@ -504,7 +511,19 @@ Deno.test("RTC lobby: a lobby error ends the join and closes its socket", async 
       "the joiner's socket closed",
     );
     assertEqual(rtcLobbyGetStateForTest().join, null, "no join session");
+
+    // a code held for its host is not an ended room
+    let code = "";
+    await captureOutput(async () => {
+      const { room } = await hostThenDrop(lobbyServer);
+      code = room.id;
+      await rtc.rtcConnect("rtc:" + code);
+    });
+    assertEqual(failures[1]?.kind, "away", "offered as a host that is away");
+    assertEqual(failures[1].host, "rtc:" + code, "what to join again");
   } finally {
+    netPort.connectionError = savedConnectionError;
+    rtcLobbyServerShutdown();
     await teardown();
   }
 });
@@ -558,7 +577,14 @@ Deno.test("RTC lobby: joining a room that runs other content restarts the page o
         ["elsewhere", "Room needs other game data"],
       ]
     ) {
-      const { result, output } = await join(base);
+      const watch = watchConnectFailure();
+      let result, output;
+      try {
+        ({ result, output } = await join(base));
+      } finally {
+        watch.restore();
+      }
+      assertEqual(watch.calls.at(-1), "error: " + why + " [data]", base);
       assertEqual(result, null, base + ": not joined");
       assertEqual(opened.length, 0, base + ": the page stays");
       assert(output.includes(why), output);
@@ -885,6 +911,42 @@ Deno.test("RTC lobby: a host that loses the lobby gets its room back under the s
     assert(output.includes("is back"), "told again: " + output);
   } finally {
     rtcLobbyServerShutdown();
+    await teardown();
+  }
+});
+
+Deno.test("RTC lobby: a room handed over for a page reload is held, and its ticket takes it back after the check", async () => {
+  const calls = [];
+  const { teardown } = setup({ turnstile: fakeTurnstile(calls) });
+  try {
+    rtcLobbySetTurnstileTokenSource(() => Promise.resolve("good"));
+    const host = (claim) => {
+      const hosting = rtcLobbyHostRoom(
+        { hostName: "Tester", public: true },
+        svs.spawncount,
+        false,
+        claim,
+      );
+      spawn("e1m2");
+      return hosting;
+    };
+    const room = await host(null);
+
+    const claim = rtcLobbyHandOverRoom();
+    assertEqual(claim.code, room.id);
+    assertEqual(claim.hostName, "Tester");
+    assertEqual(claim.public, true);
+    assertEqual(rtcLobbyHandOverRoom(), null, "handed over once");
+    rtcLobbyServerShutdown(); // the server's, as the page goes: no room to end
+    await delay(30);
+
+    calls.length = 0;
+    const back = await host(claim);
+    assertEqual(back.id, room.id, "the same code, so it wasn't ended");
+    assertEqual(calls.join(","), ",good", "checked again");
+    rtcLobbyServerShutdown();
+  } finally {
+    rtcLobbySetTurnstileTokenSource(null);
     await teardown();
   }
 });
@@ -1454,10 +1516,17 @@ Deno.test("RTC lobby: a join's widget that takes too long fails the connect", as
     );
     spawn();
     const room = await hosting;
-    const { result, output } = await captureOutput(() =>
-      rtc.rtcConnect("rtc:" + room.id)
-    );
+    const watch = watchConnectFailure();
+    let result, output;
+    try {
+      ({ result, output } = await captureOutput(() =>
+        rtc.rtcConnect("rtc:" + room.id)
+      ));
+    } finally {
+      watch.restore();
+    }
     assertEqual(result, null, "no connection");
+    assert(watch.calls.at(-1).endsWith("[check]"), watch.calls.join());
     assert(
       output.includes("Verification timed out"),
       "the reason shown: " + output,

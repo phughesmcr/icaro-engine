@@ -975,10 +975,21 @@ Deno.test("RTC: an answer that fails to apply ends the connect at once", async (
     rtc.rtcSetSignaller(lobby);
 
     const start = performance.now();
-    const { result, output } = await captureOutput(() =>
-      rtc.rtcConnect("rtc:" + ROOM)
-    );
+    const watch = watchConnectFailure();
+    let result, output;
+    try {
+      ({ result, output } = await captureOutput(() =>
+        rtc.rtcConnect("rtc:" + ROOM)
+      ));
+    } finally {
+      watch.restore();
+    }
     assertEqual(result, null, "connect failed");
+    assertEqual(
+      watch.calls.at(-1),
+      "error: Could not connect to the room [direct]",
+      "the step that failed",
+    );
     assert(output.includes("bad answer"), "logged: " + output);
     assert(output.includes("timed out") === false, "not a timeout: " + output);
     assert(
@@ -1438,7 +1449,7 @@ Deno.test("RTC: the connect deadline gives up when no answer comes", async () =>
     // A room address is not in the page URL: the failure leaves it alone
     assertEqual(
       watch.calls.join(),
-      "key_menu,error: Connection timed out - the host may have left",
+      "key_menu,error: Connection timed out - the host may have left [host]",
       "menu only",
     );
     assertEqual(result, null, "connect failed");

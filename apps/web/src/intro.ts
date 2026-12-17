@@ -38,6 +38,7 @@ import {
   pakPrefetch,
 } from "../../../src/platform/pak_prefetch.ts";
 import { productsGet } from "../../../src/platform/ports/products_port.ts";
+import { ICARO_SOURCE_URL } from "../../../src/platform/source_url.ts";
 import {
   storageGetSetting,
   storageSetSetting,
@@ -1401,6 +1402,11 @@ function introShow(
       box,
     );
     introEl(doc, "a", "Privacy", foot).href = "privacy/";
+    introEl(doc, "span", " · ", foot);
+    // written by tools/client-build/licences.js
+    introEl(doc, "a", "Licences", foot).href = "static/licences.txt";
+    introEl(doc, "span", " · ", foot);
+    introEl(doc, "a", "Source code", foot).href = ICARO_SOURCE_URL;
 
     setMain(wanted ?? buttons[0], false);
 

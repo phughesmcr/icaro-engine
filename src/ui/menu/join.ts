@@ -23,8 +23,10 @@ import {
   mPrintWhite,
   mRowAt,
 } from "./draw.ts";
-import { mMouseButton, mMousemove, mTouchInput } from "./dispatch.ts";
+import { mInGame, mMouseButton, mMousemove, mTouchInput } from "./dispatch.ts";
 import { menuGame } from "./game.ts";
+import { mMenuJoinFailedF } from "./join_failed.ts";
+import type { JoinFailure } from "../../net/framing.ts";
 import {
   m_keys,
   m_lanconfig,
@@ -42,6 +44,12 @@ import { qcServices } from "../../games/shared/qc_services.ts";
 import { ROOM_CODE_ALPHABET } from "../../games/shared/room_config.ts";
 import type { OfficialServer } from "../../net/official_servers.ts";
 import type { LobbyRooms } from "../../net/transports.ts";
+import {
+  touchKeyboardShown,
+  touchMenuShown,
+  touchShowKeyboard,
+} from "../../platform/ports/input_port.ts";
+import { mBigShow, mBigTop, mTapConfirm } from "./big_rows.ts";
 
 // LAN CONFIG MENU (Join Game)
 
@@ -65,6 +73,9 @@ let slistRooms: MenuRoom[] = [];
 let slistCursor = 0;
 let slistFetching = false;
 let slistError = "";
+/** Seconds after rooms arrive in which taps do nothing, and when they end */
+const LIST_SETTLE = 0.5;
+let slistSettled = 0;
 // Bumped by each fetch; a reply from an older fetch is dropped, so a slow
 // early reply can't replace a newer list or end "Searching..." early.
 let slistGeneration = 0;
@@ -168,6 +179,10 @@ async function mFetchRooms() {
     conPrintf("Room fetch error: %s\n", slistError);
   } else if (reply !== null && reply.publicRooms) {
     slistRooms = mValidRooms(reply.rooms);
+    if (slistRooms.length > 0) {
+      slistSettled = hostTiming.realtime + LIST_SETTLE;
+      if (touchKeyboardShown()) mBigShow(mListLength()); // the code's row
+    }
   }
 
   // The list may be shorter than the one the cursor was on.
@@ -221,10 +236,20 @@ function mValidRooms(rooms: readonly unknown[]): MenuRoom[] {
  * If mReturnOnerror is set, returns to the saved menu state with error message.
  * Otherwise falls back to the Multiplayer menu (e.g., for URL-based joins).
  */
-export function mConnectionError(reason: string): void {
+export function mConnectionError(
+  reason: string,
+  failure?: JoinFailure,
+): void {
   menuState.mReturnReason = reason || "Connection failed";
 
-  if (menuState.mReturnOnerror) {
+  if (failure !== undefined) {
+    mMenuJoinFailedF(
+      failure,
+      menuState.mReturnReason,
+      menuState.mReturnOnerror ? menuState.mReturnState : m_multiplayer,
+    );
+    menuState.mReturnOnerror = false;
+  } else if (menuState.mReturnOnerror) {
     // Return to the menu we came from
     menuState.mState = menuState.mReturnState;
     menuState.mReturnOnerror = false;
@@ -276,6 +301,7 @@ export function mMenuLanConfigF(): void {
   menuState.mEntersound = true;
 
   slistCursor = 0;
+  mBigTop();
   slistCode = "";
   menuState.mReturnOnerror = false;
   menuState.mReturnReason = "";
@@ -293,7 +319,6 @@ function mLanConfigDraw() {
 
   mPrint(basex, 32, "Join Game");
 
-  const servers = mServers();
   const length = mListLength();
   const maxVisible = mListVisible();
 
@@ -324,20 +349,7 @@ function mLanConfigDraw() {
     const startIdx = Math.max(0, slistCursor - maxVisible + 1);
 
     for (let i = 0; i < maxVisible && (startIdx + i) < length; i++) {
-      const y = 52 + i * 12;
-      if (startIdx + i < servers.length) {
-        mPrintWhite(basex, y, servers[startIdx + i].name);
-        continue;
-      }
-      const room = slistRooms[startIdx + i - servers.length];
-
-      // Room name and map
-      const info = room.map + " (" + room.playerCount + "/" + room.maxPlayers +
-        ")";
-      mPrint(basex, y, info);
-
-      // Room ID
-      mPrintWhite(basex + 180, y, room.id);
+      mLanConfigDrawRoom(startIdx + i, basex, 52 + i * 12);
     }
 
     // Draw cursor
@@ -350,20 +362,95 @@ function mLanConfigDraw() {
   }
 
   // Web addition: join by code
-  mPrint(basex, codeY, "Room code:");
-  mPrintWhite(basex + 88, codeY, slistCode);
-  if (slistCode.length < SLIST_CODE_MAX) {
-    mDrawCharacter(
-      basex + 88 + slistCode.length * 8,
-      codeY,
-      10 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-    );
-  }
+  mLanConfigDrawCode(basex, codeY);
 
   // Error message from connection attempt
   if (menuState.mReturnReason.length !== 0) {
     mPrintWhite(basex, 170, menuState.mReturnReason);
   }
+}
+
+// Row i of the list: an official server, or a room
+function mLanConfigDrawRoom(i: number, x: number, y: number) {
+  const servers = mServers();
+  if (i < servers.length) {
+    mPrintWhite(x, y, servers[i].name);
+    return;
+  }
+  const room = slistRooms[i - servers.length];
+
+  // Room name and map
+  const info = room.map + " (" + room.playerCount + "/" + room.maxPlayers +
+    ")";
+  mPrint(x, y, info);
+
+  // Room ID
+  mPrintWhite(x + 180, y, room.id);
+}
+
+function mLanConfigDrawCode(x: number, y: number) {
+  mPrint(x, y, "Room code:");
+  mPrintWhite(x + 88, y, slistCode);
+  if (slistCode.length < SLIST_CODE_MAX) {
+    mDrawCharacter(
+      x + 88 + slistCode.length * 8,
+      y,
+      10 + ((Math.floor(hostTiming.realtime * 4)) & 1),
+    );
+  }
+}
+
+// For a finger, two rows follow the list: the code, and Refresh when there is a
+// list to ask for again
+function mLanConfigDrawRow(i: number, y: number) {
+  const code = mListLength();
+  if (i < code) {
+    mLanConfigDrawRoom(i, 24, y);
+  } else if (i > code) {
+    mPrint(24, y, "Refresh");
+  } else {
+    mLanConfigDrawCode(24, y);
+    const ready = slistCode.length === SLIST_CODE_MAX;
+    mPrintWhite(224, y, ready ? "Tap to join" : "Tap to type");
+  }
+}
+
+function mLanConfigDrawFooter(y: number) {
+  mPrintWhite(24, y + 18, menuState.mReturnReason);
+  if (slistRooms.length !== 0) return;
+  if (slistError.length !== 0) {
+    mPrint(24, y, "Error: " + slistError.substring(0, 30));
+  } else if (!mLobbyListsRooms()) {
+    mPrint(24, y, "Type a friend's room code,");
+    mPrint(24, y + 8, "or open their invite link.");
+  } else {
+    mPrint(24, y, slistFetching ? "Searching for games..." : "No games found");
+  }
+}
+
+function mLanConfigClick(row: number) {
+  // the tap may have been meant for what the rooms have just pushed down
+  if (touchMenuShown() && hostTiming.realtime < slistSettled) return;
+  const code = mListLength();
+  if (row > code) {
+    qcServices.sLocalSound("misc/menu2.wav");
+    mFetchRooms();
+    mBigShow(slistCursor);
+    return;
+  }
+  if (row === code && slistCode.length < SLIST_CODE_MAX) {
+    touchShowKeyboard();
+    return;
+  }
+  if (row < code) slistCursor = row;
+  mLanConfigTapJoin(row === code);
+}
+
+function mLanConfigTapJoin(byCode: boolean) {
+  mTapConfirm(
+    mInGame() ? "Leave this game\nto join another?\n" : null,
+    byCode ? mLanConfigJoinCode : mLanConfigJoinSelected,
+  );
 }
 
 /** @see WinQuake/menu.c M_LanConfig_Key */
@@ -396,12 +483,10 @@ function mLanConfigKey(key: number) {
       break;
 
     case K_ENTER:
-      if (slistCode.length > 0) {
-        mLanConfigJoinCode();
-        break;
-      }
-
-      mLanConfigJoinSelected();
+      // the on-screen keyboard's Enter is as easy to press as a row
+      if (touchKeyboardShown()) mLanConfigTapJoin(slistCode.length > 0);
+      else if (slistCode.length > 0) mLanConfigJoinCode();
+      else mLanConfigJoinSelected();
       break;
 
     case K_BACKSPACE:
@@ -421,6 +506,7 @@ function mLanConfigKey(key: number) {
         /^[0-9A-Za-z]$/.test(String.fromCharCode(key))
       ) {
         slistCode += String.fromCharCode(key).toUpperCase();
+        mBigShow(mListLength()); // the code's row
       }
       break;
   }
@@ -561,7 +647,16 @@ function mLanConfigCursor() {
 export const lanConfigScreen: MenuScreen = mScreen({
   draw: mLanConfigDraw,
   key: mLanConfigKey,
-  rowAt: (vy, slack) => {
+  big: {
+    title: () => "Join Game",
+    count: () =>
+      mListLength() + (mLobbyListsRooms() || slistError.length !== 0 ? 2 : 1),
+    drawRow: mLanConfigDrawRow,
+    cursorX: 12,
+    footerHeight: 28,
+    drawFooter: mLanConfigDrawFooter,
+  },
+  rowAt: (vy) => {
     // Room list at y 52, 12px apart, scrolled as mLanConfigDraw does
     const visible = mListVisible();
     const start = Math.max(0, slistCursor - visible + 1);
@@ -570,21 +665,17 @@ export const lanConfigScreen: MenuScreen = mScreen({
       52,
       12,
       Math.min(visible, mListLength() - start),
-      slack,
     );
     return row < 0 ? -1 : start + row;
   },
-  // The list scrolls with the cursor, so hovering a scrolled list would
+  // The small list scrolls with the cursor, so hovering a scrolled one would
   // move it under the mouse; clicks still select
   hover: (row) => {
-    if (mListLength() <= mListVisible()) slistCursor = row;
+    if (row >= mListLength()) return;
+    if (touchMenuShown() || mListLength() <= mListVisible()) slistCursor = row;
   },
-  click: (row) => {
-    slistCursor = row;
-    mLanConfigJoinSelected();
-  },
+  click: mLanConfigClick,
   cursor: () => slistCursor,
-  dense: true,
   rows: mLanConfigRows,
   rowCursor: mLanConfigCursor,
 });

@@ -16,6 +16,7 @@ import {
   vid,
   VID_GRADES,
   type VidDriver,
+  vidRendererSetting,
   vidSetPalette,
   vidState,
 } from "../vid_state.ts";
@@ -210,8 +211,8 @@ export function vidParseRenderer(search: string): string | null {
 // so it must be copied off if the video driver will need it again.
 //
 // For browser: creates a canvas and initializes Three.js WebGPURenderer
-// (automatically falling back to WebGL2 when WebGPU is unavailable or when
-// ?renderer=webgl is requested).
+// (automatically falling back to WebGL2 when WebGPU is unavailable, or when
+// ?renderer=webgl or else Options > Video asks for it).
 
 /** @see WinQuake/gl_vidnt.c VID_Init */
 export async function vidInit(
@@ -274,7 +275,7 @@ export async function vidInit(
   const preferredRenderer = vidParseRenderer(search);
   const useWebGL = forceWebGL !== null ?
     forceWebGL === true :
-    preferredRenderer === "webgl";
+    (preferredRenderer ?? vidRendererSetting()) === "webgl";
 
   // Web-only: ?scale= renders the 3D view below screen resolution (see
   // vidParseRenderScale), into a smaller target (post_process.ts). The

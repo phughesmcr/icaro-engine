@@ -28,6 +28,8 @@ import {
   urlCfgMapCommands,
   urlCfgParse,
 } from "../../../src/platform/browser/url_config.ts";
+import { cl_name } from "../../../src/client/connection.ts";
+import { playerNameRandom } from "../../../src/console/player_args.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import type { ClientPic } from "../../../src/game-api/game_module.ts";
 import { contentGame } from "../../../src/games/client_registry.ts";
@@ -65,6 +67,15 @@ import type { SWMount } from "../../../src/host/server_worker_protocol.ts";
 import { scrSetA11yHook } from "../../../src/ui/screen/center_print.ts";
 import { scrModalMessage } from "../../../src/ui/screen/modal.ts";
 import { rtcLobbySetReloadOffer } from "../../../src/platform/browser/net/rtc_lobby.ts";
+import {
+  glAwaitWebGL2,
+  glContextLossOnLeave,
+  glDropLossResume,
+  glReadLossResume,
+  glResumeCommands,
+} from "../../../src/platform/browser/context_loss.ts";
+import { hostSkipContinueOffer } from "../../../src/host/commands/save_page.ts";
+import { lossHostAgain, lossLeave } from "./loss_resume.ts";
 import { clSetPrintHook } from "../../../src/client/net/parse/svc.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { keyModalActive } from "../../../src/console/keys/keys.ts";
@@ -340,6 +351,17 @@ function agentAPI() {
   });
 }
 
+// Added to the loading screen while the reloaded page waits for WebGL2
+function engineWaitingNotice(overlay: HTMLElement | null): void {
+  if (overlay === null) return;
+  const line = document.createElement("p");
+  line.className = "loading-line";
+  line.setAttribute("role", "status");
+  line.textContent = "The graphics device was lost. Waiting for the browser " +
+    "to give it back: this can take two minutes.";
+  overlay.appendChild(line);
+}
+
 /**
  * urlCfgParse for the page. main.ts gets it from this chunk, so it can only
  * parse once composePagePorts, above, has added the menu's cvars to the ?cfg.
@@ -362,6 +384,12 @@ export async function engineStart(
   parms.argc = parms.argv.length;
   comSetContent(contentGame.content);
   comInitArgv(parms.argv);
+
+  // a lost WebGPU device reloaded the page: what it carries on with
+  const resume = glReadLossResume();
+  const resumesGame = resume !== null && resume.kind !== "none";
+  if (resumesGame) hostSkipContinueOffer();
+  glContextLossOnLeave(lossLeave);
 
   // ?cfg.<cvar>= settings (transient, never saved) run once quake.rc and the
   // saved config have finished.
@@ -499,8 +527,21 @@ export async function engineStart(
     location.assign(urlCfgGameSwitchSearch(location.search, base, dirs));
   });
 
+  // the reloaded page may have to wait for the browser to give WebGL2 back
+  if (
+    resume !== null &&
+    await glAwaitWebGL2(() => engineWaitingNotice(loadingOverlay)) === false
+  ) {
+    sysError("The browser won't give the page WebGL2 yet.");
+  }
   perfMark("host-init-start");
+  // A new player's name: the value the cvar registers with, so a stored or
+  // saved one replaces it, and the config then keeps it. The dev harness
+  // (?agent) keeps "player"
+  if (urlCfg.agent === null) cl_name.string = playerNameRandom();
   await hostInit(parms, game, clhost);
+  // a host's mark stays until its room is back (loss_resume.ts)
+  if (resume?.kind !== "host") glDropLossResume();
   if (typeof serverWorker !== "string") serverWorker.afterHostInit();
   else serverWorkerPrintNotStarted(serverWorker);
   // quake.rc ends in startdemos. As with C's +map, a player's ?map= link starts
@@ -511,7 +552,7 @@ export async function engineStart(
   const playerMap = urlCfg.agent === null && linkJoins === false ?
     urlCfg.map :
     null;
-  if (playerMap !== null) cls.demonum = -1;
+  if (playerMap !== null || resumesGame) cls.demonum = -1;
   perfMeasure("host-init", "host-init-start");
   udInit();
   csqcFontSetBackend(fontCanvasBackend); // CSQC's loadfont
@@ -526,6 +567,11 @@ export async function engineStart(
 
   // Check URL parameters for auto-join
   const autoJoin = (): void => {
+    // this page's own room, whose address it has
+    if (resume?.kind === "host") {
+      lossHostAgain(resume);
+      return;
+    }
     if (!roomId) {
       if (gameServer !== null) joinGameServer(gameServer);
       return;
@@ -592,7 +638,15 @@ export async function engineStart(
   window.icaro = agentAPI();
   a11yStart();
   if (urlCfg.agent !== null) agentAttach(urlCfg.agent);
-  if (urlCfg.map !== null && linkJoins === false) {
+  if (resume !== null) {
+    conPrintf(
+      "The graphics device was lost: now drawing with WebGL2.\n" +
+        "Options, Video changes it back.\n",
+    );
+  }
+  if (resume?.kind === "single") {
+    cbufAddText(glResumeCommands(resume));
+  } else if (resume?.kind !== "host" && urlCfg.map !== null && !linkJoins) {
     // agentNewGame attaches the agent API, and a game an agent drives neither
     // autosaves nor pauses when the page is hidden: a player's link starts
     // its map from the console instead

@@ -16,13 +16,14 @@ per file and 20,000 files per version.
 
 - `tools/client-build/build.js`: fills `apps/web/dist/` from an allowlist and bundles the engine
   (`deno task client-build`, or `deno task client-build-game <game>` for a
-  fork's game directory). It runs the steps; the rules are in three modules
+  fork's game directory). It runs the steps; the rules are in four modules
   that `apps/web/tests/client_build_test.js` drives:
   - `policy.js`: what may be deployed (the allowlist, the deny check, the
     `dist/` check);
   - `game_ship.js`: whether a fork's game directory may ship, and its paks;
   - `bundle.js`: Vite's inputs and output, source maps, `sw.js`, the page's
-    game and `_headers`.
+    game and `_headers`;
+  - `licences.js`: the file of licence texts.
 - `wrangler.jsonc`: the Worker, its assets folder (`apps/web/dist/`) and the Custom
   Domain.
 - `src/worker.js` and `src/nonce.js`: the script that adds a nonce to the page's
@@ -44,6 +45,10 @@ is a pak (no game data is copied), sits in a registered-data or music folder
 checks what landed in `dist/` against the same rules. It refuses to run while a
 client file, `content/base/` or `tools/formats/` has uncommitted changes, so a deploy is
 what `HEAD` holds; `--allow-dirty` overrides that for a test deploy.
+It writes `static/licences.txt`, which the launcher links (`licences.js`), and fails
+if a vendored or npm library has no licence file. A fork that changes the engine names
+its own repository in `src/platform/source_url.ts`, which the launcher, the credits and
+that file link.
 `apps/web/tests/client_build_test.js` covers the rules and checks that every file `sw.js`
 precaches and `index.html` links is on the allowlist. `apps/web/static/llms.txt` (the
 play surface, for agents on the page) is copied as it is, and the build fails

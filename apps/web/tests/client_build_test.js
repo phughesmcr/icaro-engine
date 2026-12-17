@@ -33,6 +33,11 @@ import {
   Client_ReadGame,
 } from "../../../tools/client-build/game_ship.js";
 import {
+  Client_LibraryLicences,
+  CLIENT_LICENCES_FILE,
+  Client_LicencesText,
+} from "../../../tools/client-build/licences.js";
+import {
   Client_Allowed,
   CLIENT_BASE_PAK,
   Client_CheckDist,
@@ -181,9 +186,9 @@ Deno.test("client build: sw.js precache list and index.html links are deployable
     .filter((ref) => /^[a-z]+:|^\/\/|^#/i.test(ref) === false);
   assert(linked.length > 0, "no local links in index.html");
 
-  // tracked files, or the art that client-build draws. A site path is
-  // apps/web/<path> in the repository
-  const art = new Set(LauncherArt_Paths());
+  // tracked files, or the art and licence texts that client-build writes. A
+  // site path is apps/web/<path> in the repository
+  const built = new Set([...LauncherArt_Paths(), CLIENT_LICENCES_FILE]);
   for (const url of [...precached, ...linked]) {
     // a folder's URL serves its index.html
     const path = url.endsWith("/") ? url + "index.html" : url;
@@ -195,7 +200,7 @@ Deno.test("client build: sw.js precache list and index.html links are deployable
     assert(Client_Allowed(repo), `${repo} is not on the allowlist`);
     const reason = Client_DenyReason(repo);
     assert(reason === null, `${repo} denied: ${reason}`);
-    if (art.has(path) === false) await Deno.stat(new URL(repo, root));
+    if (built.has(path) === false) await Deno.stat(new URL(repo, root));
   }
 });
 
@@ -1028,4 +1033,49 @@ Deno.test("client build: static/llms.txt ships as it is, and index.html links it
   for (const call of ["window.icaro", "icaro.help()", "icaro.use("]) {
     assert(text.includes(call), "llms.txt doesn't mention " + call);
   }
+});
+
+Deno.test("client build: the licence texts hold the GPL and every bundled library's", async () => {
+  const read = (path) => Deno.readTextFile(new URL(path, root));
+  const vendored = [];
+  for (const dir of Deno.readDirSync(new URL("vendor/", root))) {
+    if (dir.isDirectory === false) continue;
+    const folder = "vendor/" + dir.name + "/";
+    for (const file of Deno.readDirSync(new URL(folder, root))) {
+      vendored.push(folder + file.name);
+    }
+  }
+  const licences = await Client_LibraryLicences(
+    ["LICENSE", "src/main.ts", "vendor/README.md", ...vendored],
+    read,
+  );
+  const text = Client_LicencesText(await read("LICENSE"), licences, "abc123");
+  for (
+    const phrase of [
+      "GNU GENERAL PUBLIC LICENSE",
+      "three.js authors",
+      "David Evans",
+      "Gildas Lormeau",
+      "OpenMPT Project Developers",
+      "/tree/abc123\n",
+    ]
+  ) {
+    assert(text.includes(phrase), "no " + phrase);
+  }
+
+  // a build that no commit holds says so rather than naming one
+  const dirty = Client_LicencesText("GPL", [], null);
+  assert(dirty.includes("/tree/") === false, "names a commit");
+  assert(dirty.includes("no commit"), "doesn't say it has changes");
+});
+
+Deno.test("client build: a vendored library without a licence fails the build", async () => {
+  const read = (path) =>
+    Promise.resolve(path.endsWith(".json") ? '{"version":"1"}' : "text");
+  const error = await Client_LibraryLicences(["vendor/lib-1/lib.js"], read)
+    .then(() => null, (e) => e);
+  assert(
+    error !== null && error.message.includes("vendor/lib-1/"),
+    "a library with no LICENSE file passes",
+  );
 });

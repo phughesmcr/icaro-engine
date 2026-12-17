@@ -4,11 +4,14 @@
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import { touchMenuShown } from "../../platform/ports/input_port.ts";
+import { touchArea } from "../../platform/ports/touch_port.ts";
+import { vidGetPixelRatio } from "../../platform/vid_state.ts";
 import {
   drawGetVirtualHeight,
   drawGetVirtualWidth,
   drawSetCanvasScale,
 } from "../canvas.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import type { ClientPic } from "../../game-api/game_module.ts";
 import { BOTTOM_RANGE, TOP_RANGE } from "../../render/frontend/refdef.ts";
@@ -60,6 +63,34 @@ export function mMenuCanvasScale(): number {
 
   const s = touchFit ? max : scr_menuscale.value;
   return s < 1 ? 1 : (s > max ? max : s);
+}
+
+/** A big row's height in menu units: 43 CSS px on a 740x360 phone */
+export const M_BIG_ROW = 24;
+const FINGER = 44; // CSS px
+const SYS_BAR = 60; // CSS px down to the bottom of the Back / keyboard bar
+
+/**
+ * What a menu can use, in menu units. A tap outside top to bottom goes back;
+ * an upright phone has room above and below the 320x200 box.
+ */
+export const menuRoom = { row: M_BIG_ROW, height: 200, top: 0, bottom: 200 };
+
+/** mMenuCanvasScale, for a menu about to be drawn or hit: sizes menuRoom too */
+export function mMeasureMenu(): number {
+  const scale = mMenuCanvasScale();
+  menuRoom.row = M_BIG_ROW;
+  menuRoom.height = 200;
+  if (touchMenuShown()) {
+    const css = scale / vidGetPixelRatio(); // CSS px in a menu unit
+    const edge = SYS_BAR + Math.max(touchArea.insetTop, touchArea.insetBottom);
+    drawSetCanvasScale(scale);
+    const height = Math.floor(drawGetVirtualHeight() - 2 * edge / css);
+    drawSetCanvasScale(0);
+    menuRoom.row = Math.max(M_BIG_ROW, Math.floor(FINGER / css));
+    menuRoom.height = Math.max(200, height);
+  }
+  return scale;
 }
 
 // DRAWING HELPERS
@@ -136,6 +167,41 @@ export function mDrawSubPic(
       srcH,
     );
   }
+}
+
+const PIC_ROW = 20; // pixels from one row of a picture of rows to the next
+
+/**
+ * Draws one row of a picture that holds a menu's rows (gfx/mainmenu.lmp), with
+ * a line of text at y in its middle; the text when the picture has no such row.
+ */
+export function mDrawPicRow(
+  y: number,
+  pic: ClientPic,
+  row: number,
+  text: string,
+): void {
+  const top = row * PIC_ROW;
+  if (pic === null || pic.height < top + PIC_ROW) {
+    mPrint(74, y, text);
+    return;
+  }
+  mDrawSubPic(72, y - 6, pic, top, PIC_ROW);
+}
+
+/** The menu cursor at a row of text */
+export function mDrawCursor(x: number, y: number): void {
+  mDrawCharacter(x, y, 12 + ((Math.floor(hostTiming.realtime * 4)) & 1));
+}
+
+/** The menu cursor at a row of pictures, whose middle line of text is at y */
+export function mDrawDot(y: number): void {
+  const f = Math.floor(hostTiming.hostTime * 10) % 6;
+  mDrawTransPic(
+    54,
+    y - 6,
+    qcServices.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
+  );
 }
 
 /** @see WinQuake/menu.c M_DrawPic */
@@ -301,92 +367,17 @@ export function mDrawEllipsisBar(x: number, y: number, cols: number): void {
   }
 }
 
-// Row of an evenly spaced list under menu y, or -1. Within slack units
-// above or below the list, the nearest end row.
+// Row of an evenly spaced list under menu y, or -1
 export function mRowAt(
   vy: number,
   top: number,
   height: number,
   count: number,
-  slack = 0,
 ): number {
-  if (count <= 0) {
+  if (vy < top || vy >= top + count * height) {
     return -1;
   }
-  const bottom = top + count * height;
-  if (vy < top) {
-    return vy >= top - slack ? 0 : -1;
-  }
-  if (vy >= bottom) {
-    return vy < bottom + slack ? count - 1 : -1;
-  }
   return Math.floor((vy - top) / height);
-}
-
-// BIG ROWS
-//
-// Web-only: a list with rows tall enough for a finger. A list too long for the
-// screen scrolls with its cursor and gets a "More" button under it.
-
-/** A big row's height in menu units: 43 CSS px on a 740x360 phone */
-export const M_BIG_ROW = 24;
-const BIG_ROWS_FIT = 7; // under a title, with no "More" button
-const BIG_X = 52; // clear of the plaque
-const BIG_W = 260;
-
-/** How many of count big rows show at once */
-export function mBigRowsShown(count: number): number {
-  return count <= BIG_ROWS_FIT ? count : BIG_ROWS_FIT - 1;
-}
-
-/** The first row shown: first, moved no further than it takes to show cursor */
-export function mBigRowsFirst(
-  first: number,
-  cursor: number,
-  count: number,
-): number {
-  const shown = mBigRowsShown(count);
-  if (cursor < first) first = cursor;
-  else if (cursor >= first + shown) first = cursor - shown + 1;
-  return Math.max(0, Math.min(first, count - shown));
-}
-
-/** The first row after a tap on "More": the next lot, or the top again */
-export function mBigRowsNext(first: number, count: number): number {
-  const shown = mBigRowsShown(count);
-  return first + shown >= count ? 0 : Math.min(first + shown, count - shown);
-}
-
-/** The row (of count, scrolled to first) under menu y, or -1 */
-export function mBigRowAt(
-  vy: number,
-  top: number,
-  first: number,
-  count: number,
-): number {
-  const row = mRowAt(vy, top, M_BIG_ROW, mBigRowsShown(count));
-  return row < 0 ? -1 : first + row;
-}
-
-/** The block behind one big row, whose text goes 8 units under y */
-export function mDrawBigRow(y: number): void {
-  mFill(BIG_X, y + 1, BIG_W, M_BIG_ROW - 2, 0);
-}
-
-/** Whether menu y is on the "More" button of a list that has one */
-export function mBigMoreAt(vy: number, top: number, count: number): boolean {
-  const shown = mBigRowsShown(count);
-  return shown < count && vy >= top + shown * M_BIG_ROW;
-}
-
-/** The "More" button under a list too long to show at once */
-export function mDrawBigMore(top: number, first: number, count: number): void {
-  const shown = mBigRowsShown(count);
-  if (shown >= count) return;
-  const y = top + shown * M_BIG_ROW;
-  const label = first + shown >= count ? "Back to the top" : "More...";
-  mDrawBigRow(y);
-  mPrintWhite(BIG_X + ((BIG_W - label.length * 8) >> 1), y + 8, label);
 }
 
 // Row of a cursor table (setup, game options) under menu y, or -1

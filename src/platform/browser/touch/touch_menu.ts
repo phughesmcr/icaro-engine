@@ -2,6 +2,7 @@
 // Origin: Icaro
 // Menus and the console: taps and drags, and the Back / keyboard bar
 
+import { inWebPort } from "../../ports/in_web_port.ts";
 import { touchPort } from "../../ports/touch_port.ts";
 import {
   K_BACKSPACE,
@@ -25,13 +26,12 @@ import { gyroRequestPermission } from "./touch_gyro.ts";
 
 let menuOverlay: HTMLElement = NO_EL;
 let menuShown = false; // the menu overlay takes taps (touchShowMenu)
-/** (x, y, surface width, surface height, fromTouch) */
+/** (x, y, surface width, surface height) */
 type MenuTouchCallback = (
   x: number,
   y: number,
   w: number,
   h: number,
-  fromTouch: boolean,
 ) => void;
 let menuTouchCallback: MenuTouchCallback | null = null;
 let menuSurfaceGetter: (() => HTMLElement | null) | null = null; // returns the element the menu is drawn into
@@ -76,6 +76,7 @@ export function touchCreateMenuUI(container: HTMLElement): void {
   // touchend is a user activation: if the tap just switched gyro aiming on,
   // iOS can show its motion permission prompt now
   menuOverlay.addEventListener("touchend", gyroRequestPermission);
+  menuOverlay.addEventListener("touchend", onMenuTouchEnd);
   container.appendChild(menuOverlay);
 }
 
@@ -209,9 +210,7 @@ function touchToggleKeyboard() {
   if (keyboardInput === null) return;
   touchPort.sUnlockAudio();
 
-  if (
-    typeof document !== "undefined" && document.activeElement === keyboardInput
-  ) {
+  if (touchKeyboardShown()) {
     keyboardInput.blur();
   } else {
     keyboardInput.value = "";
@@ -219,11 +218,30 @@ function touchToggleKeyboard() {
   }
 }
 
+// iOS opens the keyboard for a focus() in touchend, which follows the tap's
+// pointerup
+let keyboardWanted = false;
+
+/** For a menu row that takes typing: opens the keyboard as the finger lifts */
+export function touchShowKeyboard(): void {
+  keyboardWanted = menuShown;
+}
+
+function onMenuTouchEnd(): void {
+  if (!keyboardWanted) return;
+  keyboardWanted = false;
+  keyboardInput.value = "";
+  keyboardInput.focus();
+}
+
+/** Whether typing, Enter included, comes from the on-screen keyboard */
+export function touchKeyboardShown(): boolean {
+  return keyboardInput !== null && typeof document !== "undefined" &&
+    document.activeElement === keyboardInput;
+}
+
 function touchHideKeyboard() {
-  if (
-    keyboardInput !== null && typeof document !== "undefined" &&
-    document.activeElement === keyboardInput
-  ) keyboardInput.blur();
+  if (touchKeyboardShown()) keyboardInput.blur();
 }
 
 // Menu touch handlers
@@ -240,6 +258,7 @@ function onMenuPointerDown(e: PointerEvent): void {
 
   // Unlock audio on first user gesture
   touchPort.sUnlockAudio();
+  keyboardWanted = false;
 
   // (a primary pointer is the only one down: an older one's end was lost)
   if (menuTouch !== null && !e.isPrimary) return;
@@ -262,6 +281,12 @@ function onMenuPointerMove(touch: PointerEvent): void {
     if (dx < MENU_DRAG_STEP && dy < MENU_DRAG_STEP) return;
     menuDragAxis = dx >= dy ? 1 : 2;
     menuDragging = true;
+    // the arrow keys would be bound: a drag ends the wait for a key, as a tap
+    if (inWebPort.menuBindGrab()) {
+      menuTouch = null;
+      pressKey(K_ESCAPE);
+      return;
+    }
   }
 
   if (menuDragAxis === 1) {
@@ -310,7 +335,6 @@ function onMenuPointerUp(touch: PointerEvent): void {
       touch.clientY - rect.top,
       rect.width,
       rect.height,
-      true,
     );
   } else {
     menuTouchCallback(
@@ -318,7 +342,6 @@ function onMenuPointerUp(touch: PointerEvent): void {
       touch.clientY,
       window.innerWidth,
       window.innerHeight,
-      true,
     );
   }
 }
@@ -364,9 +387,8 @@ export function touchHideSysBar(): void {
 
 /**
  * Set the callback function for menu touch events
- * Callback receives (touchX, touchY, surfaceWidth, surfaceHeight, true),
- * relative to the element returned by getSurface (the canvas the menu is drawn
- * into); the last argument says the tap came from a finger
+ * Callback receives (touchX, touchY, surfaceWidth, surfaceHeight), relative to
+ * the element returned by getSurface (the canvas the menu is drawn into)
  */
 export function touchSetMenuCallback(
   callback: MenuTouchCallback | null,

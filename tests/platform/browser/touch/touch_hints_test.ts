@@ -204,7 +204,7 @@ Deno.test("hints: upright, each sits on its controls, or above the crosshair wit
 
 Deno.test("hints: none for a button the layout hides", () =>
   withHints(({ text, run, tl, touched }) => {
-    tl.tlSetButton("touch-fire", 100, 112, 88, true);
+    tl.tlHideButton("touch-fire", true);
     run();
     touched.down(1, 150, 300);
     touched.move(1, 150, 220);

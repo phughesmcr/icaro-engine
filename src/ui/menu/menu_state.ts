@@ -45,6 +45,7 @@ export const m_maps = 23; // Ironwail's Levels menu
 export const m_mods = 24; // Ironwail's Mods menu
 export const m_invite = 25; // web-only: the room's link to share
 export const m_players = 26; // web-only: the host removes a player
+export const m_joinfailed = 27; // web-only: a room join failed, what next
 
 // The agent's names for the menus. A state with none is reported as its number.
 const MENU_NAMES: Record<number, string | undefined> = {
@@ -73,6 +74,7 @@ const MENU_NAMES: Record<number, string | undefined> = {
   [m_mods]: "mods",
   [m_invite]: "invite",
   [m_players]: "players",
+  [m_joinfailed]: "joinfailed",
 };
 
 /** The agent's name for a menu state (mAgentState). */
@@ -108,7 +110,8 @@ export type MState =
   | typeof m_maps
   | typeof m_mods
   | typeof m_invite
-  | typeof m_players;
+  | typeof m_players
+  | typeof m_joinfailed;
 
 interface MenuState {
   /**
@@ -298,15 +301,39 @@ export function mRowSlug(text: string): string {
 // M_Keydown and M_Draw switches, and the port's mouse, touch and agent ones) do for it. A
 // state without a member does nothing there.
 
+/**
+ * A menu as rows tall enough for a finger (big_rows.ts), shown while the menu
+ * takes taps. Keys and clicks still go to the screen's own members, and a tap on
+ * a row acts at once.
+ */
+export interface BigRows {
+  /** the rows, in cursor order; those past the cursor's take taps only */
+  count: () => number;
+  /** draws a row's text, y being the top of a line in its middle */
+  drawRow: (row: number, y: number) => void;
+  /** the title's picture, a pak path */
+  pic?: () => string;
+  /** the title as text, without a picture */
+  title?: () => string;
+  /** the plaque at the left, which the rows then keep clear of */
+  plaque?: boolean;
+  /** where the arrow at the cursor row goes; without it, Quake's turning dot */
+  cursorX?: number;
+  /** what goes under the rows, and the height it needs */
+  drawFooter?: (y: number) => void;
+  footerHeight?: number;
+  /** for a mouse too */
+  always?: boolean;
+}
+
 export interface MenuScreen {
   draw?: () => void;
   key?: (key: number) => void;
   /** the cursor row at menu y, or -1 */
-  rowAt: (vy: number, slack: number) => number;
-  /**
-   * the row under the mouse takes the cursor; mTouchSelectFirst uses it too,
-   * and relies on cursor() to tell whether it did
-   */
+  rowAt: (vy: number) => number;
+  /** its rows for a finger, which stand in for draw, rowAt and clickScroll */
+  big?: BigRows;
+  /** the row under the mouse takes the cursor */
   hover?: (row: number) => void;
   /** a tap or click on a row */
   click?: (row: number, vx: number) => void;
@@ -325,8 +352,6 @@ export interface MenuScreen {
    */
   wheel?: "keys" | "off";
   cursor?: () => number;
-  /** rows under 20 units apart: a tap on another row only selects it */
-  dense?: boolean;
   /** the rows as text (mMenuRows), in cursor order */
   rows?: () => MenuRow[];
   /**

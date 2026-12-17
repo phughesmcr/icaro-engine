@@ -33,9 +33,12 @@ import {
   key_menu,
 } from "../../platform/key_codes.ts";
 import { cbufAddText } from "../../console/cmd.ts";
-import { _vid, mMenuCanvasScale, scr_menuscale } from "./draw.ts";
+import { touchMenuShown } from "../../platform/ports/input_port.ts";
+import { mBigClickMore, mBigDraw, mBigRowAt, mBigShow } from "./big_rows.ts";
+import { _vid, menuRoom, mMeasureMenu, scr_menuscale } from "./draw.ts";
 import { type MenuGame, menuGame, setMenuGame } from "./game.ts";
 import {
+  type BigRows,
   getKeyDest,
   m_keys,
   m_main,
@@ -67,6 +70,14 @@ export function mInitMenus(game: MenuGame): void {
 }
 
 const noScreen = mScreen();
+
+/** A screen's finger-sized rows, when it shows them now; else null */
+function mBigRows(screen: MenuScreen): BigRows | null {
+  const big = screen.big;
+  return big !== undefined && (big.always === true || touchMenuShown()) ?
+    big :
+    null;
+}
 
 /** The open menu's screen; one that does nothing if the game has none for it */
 function mCurrentScreen(): MenuScreen {
@@ -150,7 +161,8 @@ export function mKeydown(key: number): void {
   }
 
   // Ironwail's list menus scroll with the wheel themselves
-  const wheel = mCurrentScreen().wheel;
+  const screen = mCurrentScreen();
+  const wheel = mBigRows(screen) === null ? screen.wheel : undefined;
 
   if (menuState.bindGrab === false) {
     switch (key) {
@@ -197,7 +209,9 @@ export function mDraw(): void {
     mRecursiveDraw = false;
   }
 
-  drawSetCanvasScale(mMenuCanvasScale()); // GL_SetCanvas( CANVAS_MENU )
+  menuRoom.top = 0;
+  menuRoom.bottom = 200;
+  drawSetCanvasScale(mMeasureMenu()); // GL_SetCanvas( CANVAS_MENU )
   try {
     mDrawState();
   } finally {
@@ -212,7 +226,10 @@ export function mDraw(): void {
 
 // mDraw's dispatch, drawn on the menu canvas
 function mDrawState() {
-  mCurrentScreen().draw?.();
+  const screen = mCurrentScreen();
+  const big = mBigRows(screen);
+  if (big !== null) mBigDraw(screen, big);
+  else screen.draw?.();
 }
 
 // MENU MOUSE AND TOUCH
@@ -262,7 +279,7 @@ function mToMenuSpace(x: number, y: number, w: number, h: number) {
   mSx = (x / w) * _vid.width;
   mSy = (y / h) * _vid.height;
 
-  drawSetCanvasScale(mMenuCanvasScale());
+  drawSetCanvasScale(mMeasureMenu());
   try {
     mVx = (x / w) * _vid.width - (_vid.width - 320) / 2;
     mVy = (y / h) * _vid.height - (_vid.height - 200) / 2;
@@ -275,16 +292,17 @@ function mToMenuSpace(x: number, y: number, w: number, h: number) {
 
 /**
  * The cursor row of the current menu under a point in menu space, or -1.
- * Rows are the values the menu's cursor takes. slack (menu units) lets a tap
- * just above or below an evenly spaced list take its end row.
+ * Rows are the values the menu's cursor takes.
  */
-export function mMenuRowAt(vx: number, vy: number, slack = 0): number {
+export function mMenuRowAt(vx: number, vy: number): number {
   // NaN fails every comparison below, so it would come back as a NaN row
   if (!Number.isFinite(vx) || !Number.isFinite(vy) || vx < 0 || vx > 320) {
     return -1;
   }
 
-  return mCurrentScreen().rowAt(vy, slack);
+  const screen = mCurrentScreen();
+  const big = mBigRows(screen);
+  return big !== null ? mBigRowAt(screen, big, vy) : screen.rowAt(vy);
 }
 
 /** Ironwail M_<menu>_Mousemove: the row under the mouse takes the cursor */
@@ -355,14 +373,12 @@ export function mMouseButton(
 /**
  * Touch tap (or, while scrModalMessage is up, mouse click) on the menu.
  * Converts element coordinates to the 320x200 menu space and selects there.
- * fromTouch is true when touch.ts passes a finger tap (see mMenuClick).
  */
 export function mTouchInput(
   touchX: number,
   touchY: number,
   screenWidth: number,
   screenHeight: number,
-  fromTouch = false,
 ): void {
   // If no menu is shown (e.g. during demo playback), show the menu
   if (menuState.mState === m_none) {
@@ -396,69 +412,42 @@ export function mTouchInput(
     return;
   }
 
-  mMenuClick(vx, vy, fromTouch === true);
+  // A finger has no key to bind: wherever it taps, the wait for one ends
+  if (menuState.bindGrab) {
+    mKeydown(K_ESCAPE);
+    return;
+  }
+
+  mMenuClick(vx, vy);
 }
 
-/** A tap or MOUSE1 at a point in menu space. touch is true for a finger tap. */
-function mMenuClick(vx: number, vy: number, touch = false) {
+/** A tap or MOUSE1 at a point in menu space */
+function mMenuClick(vx: number, vy: number) {
   // Click outside menu area acts like pressing escape (go back)
-  if (vx < 0 || vx > 320 || vy < 0 || vy > 200) {
+  if (vx < 0 || vx > 320 || vy < menuRoom.top || vy > menuRoom.bottom) {
     mKeydown(K_ESCAPE);
     return;
   }
 
   const screen = mCurrentScreen();
-  // The long lists' "more" rows, scrollbar and rows of dots
-  if (screen.clickScroll?.(vx, vy) === true) {
-    return;
-  }
-
-  const row = mMenuRowAt(
-    vx,
-    vy,
-    touch && mIsDenseList() ? TOUCH_ROW_SLACK : 0,
-  );
-
-  // Deviation (web-only): the dense lists' rows
-  // are 8 to 12 menu units apart, about as wide as a fingertip on a phone,
-  // so a tap that lands on the neighbour must not act on it. A tap on
-  // another row only moves the cursor there; a tap on the cursor row acts.
-  if (touch && row >= 0 && mTouchSelectFirst(row)) {
-    qcServices.sLocalSound("misc/menu1.wav");
+  const big = mBigRows(screen);
+  // What scrolls the list: "More", or the long lists' scrollbar and dots
+  if (
+    big !== null ?
+      mBigClickMore(screen, big, vy) :
+      screen.clickScroll?.(vx, vy) === true
+  ) {
     return;
   }
 
   if (screen.clickPage !== undefined) {
     screen.clickPage(vx, vy);
-  } else if (row >= 0) {
-    screen.click?.(row, vx);
+    return;
   }
-}
-
-// Menu units a tap may land above or below a list and still take its end row
-const TOUCH_ROW_SLACK = 4;
-
-// Menus whose rows are under 20 units apart
-function mIsDenseList() {
-  return mCurrentScreen().dense === true;
-}
-
-// For a tap on row of a dense list: if row is not the cursor row, move the
-// cursor there and return true (the tap is used up). Other menus, and taps
-// on the cursor row, return false. Not while the keys menu waits for a key
-// to bind, and not in a room list long enough to scroll: the list follows
-// the cursor, so the second tap would land on another room.
-function mTouchSelectFirst(row: number) {
-  const screen = mCurrentScreen();
-  if (
-    menuState.bindGrab || screen.dense !== true || row === screen.cursor?.()
-  ) {
-    return false;
-  }
-
-  screen.hover?.(row);
-  // a scrolled room list doesn't take a hover, so the tap isn't used up
-  return screen.cursor?.() === row;
+  const row = mMenuRowAt(vx, vy);
+  if (row < 0) return;
+  if (big !== null) mBigShow(row);
+  screen.click?.(row, vx);
 }
 
 // MENU ROWS (menu_state.ts)

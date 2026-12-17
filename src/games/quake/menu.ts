@@ -4,9 +4,9 @@
 // (src/games/shared/menu_*.ts) take from Quake (quakeMenus). Its levels are in
 // menu_levels.ts.
 
+import { ICARO_SOURCE_URL } from "../../platform/source_url.ts";
 import { cmdAddCommand, cmdExists } from "../../console/cmd.ts";
 import { type ClientPic } from "../../game-api/game_module.ts";
-import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -21,7 +21,9 @@ import { comFindFile } from "../../fs/game_files.ts";
 import { advancedScreen, advPageScreen } from "../../ui/menu/advanced.ts";
 import { mInGame, mInitMenus, mToggleMenuF } from "../../ui/menu/dispatch.ts";
 import {
+  mDrawDot,
   mDrawPic,
+  mDrawPicRow,
   mDrawSubPic,
   mDrawTextBox,
   mDrawTransPic,
@@ -29,6 +31,7 @@ import {
   mPrintWhite,
   mRowAt,
 } from "../../ui/menu/draw.ts";
+import { mTapConfirm } from "../../ui/menu/big_rows.ts";
 import { type MenuBind, type MenuGame } from "../../ui/menu/game.ts";
 import {
   gameOptionsScreen,
@@ -36,6 +39,7 @@ import {
   mMenuGameOptionsF,
 } from "../../ui/menu/gameoptions.ts";
 import { inviteScreen, mMenuInviteCommandF } from "../../ui/menu/invite.ts";
+import { joinFailedScreen } from "../../ui/menu/join_failed.ts";
 import { playersScreen } from "../../ui/menu/players.ts";
 import {
   lanConfigScreen,
@@ -50,6 +54,7 @@ import {
   mMainOpen,
   mMainQuit,
   mNewGame,
+  mNewGameQuestion,
 } from "../../ui/menu/main.ts";
 import {
   mapsScreen,
@@ -88,6 +93,7 @@ import {
   m_gameoptions,
   m_help,
   m_invite,
+  m_joinfailed,
   m_keys,
   m_lanconfig,
   m_load,
@@ -129,12 +135,24 @@ import { quakeMapsMenu, quakeRoomMenu } from "./menu_levels.ts";
 let mMainCursor = 0;
 // Ironwail's order, with Mods between Options and Help
 const MAIN_ITEMS = 6;
+// for content without mainmenu.lmp
+const MAIN_NAMES = [
+  "SINGLE PLAYER",
+  "MULTIPLAYER",
+  "OPTIONS",
+  "MODS",
+  "HELP",
+  "QUIT",
+];
 // mainmenu.lmp's rows above the Mods row, in pixels
 const MAIN_SPLIT = 60;
 
 // The main menu's rows below Continue
 function mMainCount() {
   return cmdExists(LAUNCHER_COMMAND) ? MAIN_ITEMS + 1 : MAIN_ITEMS;
+}
+function mMainRowCount() {
+  return mMainCount() + (mInGame() ? 1 : 0);
 }
 // Whether the content has the two rows Ironwail adds (M_CheckMods)
 let mMainModsgfx = false;
@@ -238,12 +256,25 @@ function mMainDraw() {
     mPrint(74, (inGame ? 52 : 32) + MAIN_ITEMS * 20 + 6, "LAUNCHER");
   }
 
-  const f = Math.floor(hostTiming.hostTime * 10) % 6;
-  mDrawTransPic(
-    54,
-    32 + mMainCursor * 20,
-    qcServices.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
-  );
+  mDrawDot(38 + mMainCursor * 20);
+}
+
+// One of mMainRows, for a finger
+function mMainDrawRow(i: number, y: number) {
+  const row = mInGame() ? i - 1 : i; // -1: Continue
+  if (row === 3) {
+    const mods = mMainModsgfx ?
+      qcServices.drawCachePic("gfx/menumods.lmp") :
+      null;
+    mDrawPicRow(y, mods, 0, "MODS");
+  } else if (row < 0) {
+    mDrawPicRow(y, mContinuePic, 0, "CONTINUE");
+  } else if (row < MAIN_ITEMS) {
+    const p = qcServices.drawCachePic("gfx/mainmenu.lmp");
+    mDrawPicRow(y, p, row < 3 ? row : row - 1, MAIN_NAMES[row]);
+  } else {
+    mPrint(74, y, "LAUNCHER");
+  }
 }
 
 /** @see WinQuake/menu.c M_Main_Key */
@@ -315,6 +346,7 @@ function mMainKey(key: number) {
 /** @see WinQuake/menu.c m_singleplayer_cursor */
 let mSingleplayerCursor = 0;
 const SINGLEPLAYER_ITEMS = 4; // Ironwail: the fourth is Maps
+const SINGLEPLAYER_NAMES = ["NEW GAME", "LOAD", "SAVE"];
 
 /** @see WinQuake/menu.c M_Menu_SinglePlayer_f */
 function mMenuSinglePlayerF() {
@@ -339,12 +371,20 @@ function mSinglePlayerDraw() {
     mPrint(74, 98, "MAPS");
   }
 
-  const f = Math.floor(hostTiming.hostTime * 10) % 6;
-  mDrawTransPic(
-    54,
-    32 + mSingleplayerCursor * 20,
-    qcServices.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
-  );
+  mDrawDot(38 + mSingleplayerCursor * 20);
+}
+
+// One of the rows, for a finger
+function mSinglePlayerDrawRow(i: number, y: number) {
+  if (i < 3) {
+    const p = qcServices.drawCachePic("gfx/sp_menu.lmp");
+    mDrawPicRow(y, p, i, SINGLEPLAYER_NAMES[i]);
+    return;
+  }
+  const maps = mSingleplayerMapsgfx ?
+    qcServices.drawCachePic("gfx/sp_maps.lmp") :
+    null;
+  mDrawPicRow(y, maps, 0, "MAPS");
 }
 
 /** @see WinQuake/menu.c M_SinglePlayer_Key */
@@ -466,11 +506,9 @@ function mHelpKey(key: number) {
 
 // CREDITS MENU
 
-const CREDITS_SOURCE_URL = "https://github.com/phughesmcr/icaro-engine";
-
 function mOpenCreditsSource() {
   if (typeof window !== "undefined") {
-    window.open(CREDITS_SOURCE_URL, "_blank");
+    window.open(ICARO_SOURCE_URL, "_blank");
   }
 }
 
@@ -499,7 +537,7 @@ const QUAKE_CREDITS_LINES: readonly (readonly [number, boolean, string])[] = [
   [148, true, "Icaro Engine\n"],
   [156, false, " Based on three-quake by mrdoob\n"],
   [172, true, "Source code\n"],
-  [180, false, " github.com/phughesmcr/icaro-engine\n"],
+  [180, false, " " + ICARO_SOURCE_URL.replace("https://", "") + "\n"],
 ];
 
 function mCreditsDraw() {
@@ -577,8 +615,13 @@ const menuScreens: Record<MState, MenuScreen> = {
   [m_main]: mScreen({
     draw: mMainDraw,
     key: mMainKey,
-    rowAt: (vy, slack) =>
-      mRowAt(vy, 32, 20, mMainCount() + (mInGame() ? 1 : 0), slack),
+    big: {
+      plaque: true,
+      pic: () => "gfx/ttl_main.lmp",
+      count: mMainRowCount,
+      drawRow: mMainDrawRow,
+    },
+    rowAt: (vy) => mRowAt(vy, 32, 20, mMainRowCount()),
     hover: (row) => {
       mMainCursor = row;
     },
@@ -592,13 +635,22 @@ const menuScreens: Record<MState, MenuScreen> = {
   [m_singleplayer]: mScreen({
     draw: mSinglePlayerDraw,
     key: mSinglePlayerKey,
-    rowAt: (vy, slack) => mRowAt(vy, 32, 20, SINGLEPLAYER_ITEMS, slack),
+    big: {
+      plaque: true,
+      pic: () => "gfx/ttl_sgl.lmp",
+      count: () => SINGLEPLAYER_ITEMS,
+      drawRow: mSinglePlayerDrawRow,
+    },
+    rowAt: (vy) => mRowAt(vy, 32, 20, SINGLEPLAYER_ITEMS),
     hover: (row) => {
       mSingleplayerCursor = row;
     },
     click: (row) => {
       mSingleplayerCursor = row;
-      mSinglePlayerKey(K_ENTER);
+      mTapConfirm(
+        row === 0 ? mNewGameQuestion() : null,
+        () => mSinglePlayerKey(K_ENTER),
+      );
     },
     cursor: () => mSingleplayerCursor,
     rows: () => [
@@ -632,6 +684,7 @@ const menuScreens: Record<MState, MenuScreen> = {
   [m_gameoptions]: gameOptionsScreen,
   [m_invite]: inviteScreen,
   [m_players]: playersScreen,
+  [m_joinfailed]: joinFailedScreen,
   [m_search]: mScreen(),
   [m_slist]: slistScreen,
   [m_credits]: mScreen({

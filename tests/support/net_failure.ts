@@ -26,7 +26,11 @@ export function watchConnectFailure(quiet = false) {
       value,
     });
 
-  netPort.connectionError = (reason) => calls.push("error: " + reason);
+  netPort.connectionError = (reason, failure) =>
+    calls.push(
+      "error: " + reason +
+        (failure?.step !== undefined ? " [" + failure.step + "]" : ""),
+    );
   netPort.openMainMenu = () => calls.push("main menu");
   netPort.setKeyDestMenu = () => calls.push("key_menu");
   netPort.quietConnect = () => quiet;

@@ -63,7 +63,9 @@ are in `apps/lobby/worker/README.md`, "Abuse limits").
 A lost room's code is held for its host (browser-hosted-rooms, "A host that
 loses the lobby"): taking it back needs the 120-bit ticket only the host's
 socket was sent, compared without stopping early. The code alone can't take,
-end or drop a held room.
+end or drop a held room. A host page that reloads for a lost graphics device
+keeps the ticket in `sessionStorage`, for that address only, until the room is
+back.
 
 ### S7 (Medium) Join links trust `?server=` and the host-supplied map name
 

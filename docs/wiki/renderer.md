@@ -64,10 +64,32 @@ and with hard pixels under `r_scale`. CSQC's render targets keep their own size.
 A browser can drop a page's graphics context at any time, and Three.js can't
 restore one. Icaro throws the renderer away and makes a new one; client QuakeC
 is asked to draw its pictures again (`CSQC_RendererRestarted`), and a VR session
-ends. If that fails, or three in a row are each lost within 5 seconds of being
-made, the page asks the player to reload. A device lost for good in the first
-10 seconds reloads the page once by itself, because Safari on an iPhone can lose
-its graphics process while a page loads.
+ends. The device is lost for good if that fails, or if three in a row are each
+lost within 5 seconds of being made. In the first 10 seconds that reloads the
+page once by itself, because Safari on an iPhone can lose its graphics process
+while a page loads.
+
+After that, a WebGPU device lost for good moves the page to WebGL2. It remembers
+the choice in this browser, reloads without `?renderer=`, and carries on
+(`apps/web/src/loss_resume.ts`):
+
+- **Single player:** saves into the autosave slot and loads it, whatever
+  `web_autosave` says. Where no save can be made (a dead player, an
+  intermission), it loads the last one, or starts the map again without one.
+- **Guest:** the address names the room, so the new page joins it again.
+- **Host of a browser-hosted room:** gets the room back under the same code with
+  its host ticket, passing Turnstile again. The map starts again, and the list
+  of removed players is empty. A hidden tab does this once it is shown. If the
+  lobby doesn't give the room back, a reload within 10 minutes asks again.
+
+The browser may refuse WebGL2 for a while: Chromium does, for about two minutes,
+after its GPU process has crashed twice. The new page says so and waits up to 3
+minutes. A loss on WebGL2 that can't be repaired asks for a reload, so the page
+never goes round.
+
+Options, Video has the **Renderer** choice: automatic, WebGPU or WebGL2
+(`icaro_renderer` in the browser's storage; `?renderer=` wins over it). A change
+applies after a reload. Automatic and WebGPU start the same way today.
 
 ## Features
 

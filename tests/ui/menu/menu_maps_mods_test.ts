@@ -15,15 +15,17 @@ common.comSetContent(
 const cvar_registry = await import(
   "../../../src/console/cvar_registry.ts"
 );
+const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
 const pak = await import("../../../src/fs/game_files.ts");
 await import("../../../src/host/commands/register.ts");
 const { hostSetGameSwitcher } = await import(
   "../../../src/host/commands/game_switch.ts"
 );
-const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
-  "../../../src/ui/canvas.ts"
-);
+const { drawGetVirtualHeight, drawGetVirtualWidth, drawSetExternals } =
+  await import(
+    "../../../src/ui/canvas.ts"
+  );
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
   "../../../src/ui/menu/dispatch.ts"
@@ -32,8 +34,10 @@ const menu_state_ns = await import(
   "../../../src/ui/menu/menu_state.ts"
 );
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
+import { mMenuCanvasScale } from "../../../src/ui/menu/draw.ts";
 import { mMapsSetGame } from "../../../src/ui/menu/maps.ts";
 import { quakeMapsMenu } from "../../../src/games/quake/menu_levels.ts";
+import { cls } from "../../../src/client/session.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
@@ -133,7 +137,7 @@ function pointer(fn, vx, vy) {
 
 const move = (vx, vy) => pointer(menu_dispatch.mMousemove, vx, vy);
 const tap = (vx, vy) =>
-  pointer((x, y, w, h) => menu_dispatch.mTouchInput(x, y, w, h, true), vx, vy);
+  pointer((x, y, w, h) => menu_dispatch.mTouchInput(x, y, w, h), vx, vy);
 function click(vx, vy) {
   pointer(menu_dispatch.mMouseButton, vx, vy);
   menu_dispatch.mKeydown(keyCodes.K_MOUSE1);
@@ -514,16 +518,9 @@ menuTest("Levels by mouse and touch", async () => {
     "scrolled to the start",
   );
 
-  // touch: a tap on an unselected row selects it, a second one chooses it
+  // touch: a tap on an unselected row chooses it
   tap(100, rowY(5));
-  assertEqual(
-    menuState.mState,
-    menu_state_ns.m_maps,
-    "first tap only selects",
-  );
-  assertEqual(selected(), "m05", "selected");
-  tap(100, rowY(5));
-  assertEqual(menuState.mState, menu_state_ns.m_none, "second tap starts it");
+  assertEqual(menuState.mState, menu_state_ns.m_none, "a tap starts it");
   assertEqual(sent().endsWith("map m05"), true, ran.join("; "));
 
   cmd.cmdExecuteString("menu_maps");
@@ -561,8 +558,7 @@ menuTest(
 
     cmd.cmdExecuteString("menu_mods");
     tap(100, shortRowY(2));
-    tap(100, shortRowY(2));
-    assertEqual(sent(), "game other", "two taps");
+    assertEqual(sent(), "game other", "one tap");
   },
 );
 
@@ -596,16 +592,22 @@ async function withTouchMenu(fn) {
   }
 }
 
-// With the touch menu up: nine rows, 16 pixels each
-const TOUCH_ROWS = 9;
-const touchY = (row) => LIST_TOP + row * 16 + 8;
+// With the touch menu up: six rows, 24 pixels each
+const TOUCH_ROWS = 6;
+const touchY = (row) => listTop() + row * 24 + 12;
+// the list is centred, and its height depends on the rows
+function listTop() {
+  let y = 0;
+  while (menu_dispatch.mMenuRowAt(100, y) < 0) y++;
+  return y;
+}
 const visibleRows = () =>
   Array.from(
     { length: TOUCH_ROWS },
     (_, i) => menu_dispatch.mMenuRowAt(100, touchY(i)),
   );
 
-menuTest("touch: the list menus' rows are twice as tall", async () => {
+menuTest("touch: the list menus' rows are finger-sized", async () => {
   await mount();
   await withTouchMenu((setTouch) => {
     // opened before the overlay is up, as from the console
@@ -617,55 +619,105 @@ menuTest("touch: the list menus' rows are twice as tall", async () => {
 
     press(keyCodes.K_HOME);
     const rows = frame();
+    const top = listTop();
     assertEqual(
-      menu_dispatch.mMenuRowAt(100, LIST_TOP + 15),
+      menu_dispatch.mMenuRowAt(100, top + 23),
       0,
-      "row 0 is 16 tall",
+      "row 0 is 24 tall",
     );
     assertEqual(
-      menu_dispatch.mMenuRowAt(100, LIST_TOP + 16 * TOUCH_ROWS),
+      menu_dispatch.mMenuRowAt(100, top + 24 * TOUCH_ROWS),
       -1,
       "end",
     );
     assertEqual(selected(), "mystart", "text drawn in its row");
-    assertEqual(rows.get(LIST_TOP + 4)?.startsWith("mystart"), true, "centred");
+    assertEqual(rows.get(top + 8)?.startsWith("mystart"), true, "centred");
     assertEqual(
-      /^Levels {2}1-\d+ of \d+$/.test(rows.get(8)),
+      /^Levels {2}1-\d+ of \d+$/.test(rows.get(top - 24)),
       true,
-      "the counter follows the title: " + rows.get(8),
+      "the counter follows the title: " + rows.get(top - 24),
     );
 
     // the Back button covers the menu from about x 247 on small phones
     screen.clear();
     menu_dispatch.mDraw();
-    const right = Math.max(...screen.get(originY() + 8).keys()) - originX() + 8;
+    const right = Math.max(...screen.get(originY() + top - 24).keys()) -
+      originX() + 8;
     assertEqual(right <= 240, true, "counter ends at " + right);
 
     // the bands above and below the rows page
     const before = visibleRows().find((row) => row >= 0);
-    tap(100, LIST_TOP + 16 * TOUCH_ROWS + 12);
+    tap(100, top + 24 * TOUCH_ROWS + 12);
     const after = visibleRows().find((row) => row >= 0);
     assertEqual(after > before, true, "paged down");
-    tap(100, LIST_TOP - 12);
+    tap(100, top - 12);
     assertEqual(visibleRows().find((row) => row >= 0), before, "and up");
 
     // the scrollbar spans the taller rows
-    tap(308, LIST_TOP + 16 * TOUCH_ROWS - 1);
+    tap(308, top + 24 * TOUCH_ROWS - 1);
     const last = visibleRows()[TOUCH_ROWS - 1];
     press(keyCodes.K_END);
     assertEqual(visibleRows()[TOUCH_ROWS - 1], last, "its foot: the end");
 
-    // the first tap selects, the second starts the level
+    // one tap starts the level, after a question when that ends a game
     press(keyCodes.K_HOME);
     tap(100, touchY(2));
-    const name = selected();
-    assertEqual(
-      menuState.mState,
-      menu_state_ns.m_maps,
-      "first tap only selects",
-    );
-    tap(100, touchY(2));
-    assertEqual(sent().endsWith("map " + name), true, ran.join("; "));
+    assertEqual(sent().endsWith("map m02"), true, ran.join("; "));
+
+    ran.length = 0;
+    const state = cls.state;
+    try {
+      cls.state = 2;
+      cmd.cmdExecuteString("menu_maps");
+      frame();
+      tap(100, touchY(2));
+      assertEqual(keys.keyModalActive(), true, "asks first");
+      assertEqual(sent(), "", "nothing yet");
+      keys.keyEvent("y".charCodeAt(0), true);
+      keys.keyEvent("y".charCodeAt(0), false);
+      assertEqual(sent().includes("map "), true, ran.join("; "));
+    } finally {
+      Object.assign(cls, { state });
+    }
+  });
+});
+
+menuTest("touch, a phone held upright: Levels fills the screen", async () => {
+  await mount();
+  await withTouchMenu(() => {
+    drawSetExternals({ vid: { width: 375, height: 812 } });
+    try {
+      cmd.cmdExecuteString("menu_maps");
+      menu_dispatch.mDraw();
+      const scale = mMenuCanvasScale();
+      const rows = new Map();
+      for (let y = -400; y < 600; y++) {
+        const row = menu_dispatch.mMenuRowAt(100, y);
+        if (row >= 0) rows.set(row, [...(rows.get(row) ?? []), y]);
+      }
+      const last = [...rows.values()].at(-1);
+      assertEqual(rows.size > 12, true, rows.size + " rows");
+      assertEqual(last.length * scale > 42, true, "tall");
+      assertEqual(last[0] > 200, true, "past Quake's menu");
+
+      // the whole of the bands that page takes taps
+      const firstRow = [...rows.values()][0];
+      const at = (y) =>
+        menu_dispatch.mTouchInput(150, (y - 100) * scale + 406, 375, 812);
+      const shows = () => menu_dispatch.mMenuRowAt(100, firstRow[0]);
+      const before = shows();
+      at(last.at(-1) + last.length - 2);
+      assertEqual(menuState.mState, menu_state_ns.m_maps, "still open");
+      assertEqual(shows() > before, true, "paged down");
+      at(firstRow[0] - firstRow.length + 2);
+      assertEqual(menuState.mState, menu_state_ns.m_maps, "and still");
+      assertEqual(shows(), before, "paged up");
+      const y = last[last.length >> 1];
+      menu_dispatch.mTouchInput(150, (y - 100) * scale + 406, 375, 812);
+      assertEqual(sent().includes("map "), true, "and a tap there acts");
+    } finally {
+      drawSetExternals({ vid: { width: 640, height: 480 } });
+    }
   });
 });
 

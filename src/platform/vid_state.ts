@@ -6,6 +6,11 @@
 // files directly.
 
 import type { ArrayCamera, ColorRepresentation, Group } from "three";
+import {
+  storageGetSetting,
+  storageRemoveSetting,
+  storageSetSetting,
+} from "./ports/storage_port.ts";
 import { type TrustFlags, URL_SAFE } from "./trust.ts";
 
 /** Plain cvar descriptor accepted by `cvarRegisterVariable` when platform modules cannot import `cvar_t`. */
@@ -458,6 +463,25 @@ export function vidSetXRHudGetter(fn: () => XRHudSource | null): void {
 /** The 2D layer for the headset quad, or null before the pass has drawn it */
 export function vidGetXRHud(): XRHudSource | null {
   return _getXRHud();
+}
+
+// The renderer the player asked for (web-only, Options > Video). A setting of
+// this browser and no cvar: the renderer is made before any config runs, and
+// no server or link may set it. ?renderer= overrides it (video.ts vidInit).
+export const VID_RENDERERS = ["auto", "webgpu", "webgl"] as const;
+export type VidRenderer = typeof VID_RENDERERS[number];
+const VID_RENDERER_KEY = "icaro_renderer";
+
+export function vidRendererSetting(): VidRenderer {
+  const value = storageGetSetting(VID_RENDERER_KEY);
+  return value === "webgpu" || value === "webgl" ? value : "auto";
+}
+
+/** false if the browser didn't keep it */
+export function vidSetRendererSetting(value: VidRenderer): boolean {
+  if (value === "auto") storageRemoveSetting(VID_RENDERER_KEY);
+  else storageSetSetting(VID_RENDERER_KEY, value);
+  return vidRendererSetting() === value;
 }
 
 // WebGL/WebGPU context-loss driver (context_loss.ts), and restore

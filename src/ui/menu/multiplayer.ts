@@ -1,7 +1,6 @@
 // Origin: WinQuake/menu.c
 // the Multiplayer menu: join a room, start one, or set up the player
 
-import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -11,7 +10,9 @@ import {
 } from "../../platform/key_codes.ts";
 import { mInGame } from "./dispatch.ts";
 import {
+  mDrawDot,
   mDrawPic,
+  mDrawPicRow,
   mDrawTransPic,
   mPrint,
   mPrintWhite,
@@ -72,12 +73,7 @@ function mMultiPlayerDraw() {
   if (items > 3) mPrint(74, 98, "Invite friends");
   if (items > 4) mPrint(74, 118, "Remove a player");
 
-  const f = Math.floor(hostTiming.hostTime * 10) % 6;
-  mDrawTransPic(
-    54,
-    32 + mMultiplayerCursor * 20,
-    qcServices.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
-  );
+  mDrawDot(38 + mMultiplayerCursor * 20);
 
   // Error message from connection attempt
   if (menuState.mReturnReason.length !== 0) {
@@ -129,10 +125,32 @@ function mMultiPlayerKey(key: number) {
   }
 }
 
+const rowNames = [
+  "Join a Game",
+  "New Game",
+  "Setup",
+  "Invite friends",
+  "Remove a player",
+];
+
+function mMultiPlayerDrawRow(i: number, y: number) {
+  const pic = qcServices.drawCachePic(menuGame.pics.multiplayerRows);
+  if (i < 3) mDrawPicRow(y, pic, i, rowNames[i]);
+  else mPrint(74, y, rowNames[i]);
+}
+
 export const multiplayerScreen: MenuScreen = mScreen({
+  big: {
+    plaque: true,
+    pic: () => menuGame.pics.multiplayer,
+    count: mMultiplayerItems,
+    drawRow: mMultiPlayerDrawRow,
+    footerHeight: 10,
+    drawFooter: (y) => mPrintWhite(56, y, menuState.mReturnReason),
+  },
   draw: mMultiPlayerDraw,
   key: mMultiPlayerKey,
-  rowAt: (vy, slack) => mRowAt(vy, 32, 20, mMultiplayerItems(), slack),
+  rowAt: (vy) => mRowAt(vy, 32, 20, mMultiplayerItems()),
   hover: (row) => {
     mMultiplayerCursor = row;
   },
@@ -143,10 +161,10 @@ export const multiplayerScreen: MenuScreen = mScreen({
   cursor: () => mMultiplayerCursor,
   rows: () =>
     [
-      mRow("multiplayer.join", "Join a Game"),
-      mRow("multiplayer.new_game", "New Game"),
-      mRow("multiplayer.setup", "Setup"),
-      mRow("multiplayer.invite", "Invite friends"),
-      mRow("multiplayer.players", "Remove a player"),
+      mRow("multiplayer.join", rowNames[0]),
+      mRow("multiplayer.new_game", rowNames[1]),
+      mRow("multiplayer.setup", rowNames[2]),
+      mRow("multiplayer.invite", rowNames[3]),
+      mRow("multiplayer.players", rowNames[4]),
     ].slice(0, mMultiplayerItems()),
 });

@@ -5,7 +5,6 @@ import { cl } from "../../client/session.ts";
 import { scrBeginLoadingPlaque } from "../screen/screen.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { SAVEGAME_COMMENT_LENGTH } from "../../sim/limits.ts";
-import { hostTiming } from "../../sim/frame_clock.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -18,7 +17,7 @@ import {
 } from "../../platform/key_codes.ts";
 import { localServer } from "../../host/local_server.ts";
 import { storageGetSetting } from "../../platform/ports/storage_port.ts";
-import { mDrawCharacter, mDrawPic, mPrint, mRowAt } from "./draw.ts";
+import { mDrawCursor, mDrawPic, mPrint, mRowAt } from "./draw.ts";
 import { menuGame } from "./game.ts";
 import {
   m_load,
@@ -35,6 +34,8 @@ import {
   SAVE_STORAGE_PREFIX,
   SAVEGAME_VERSION_KEX,
 } from "../../platform/save_names.ts";
+import { mTapConfirm } from "./big_rows.ts";
+import { mInGame } from "./dispatch.ts";
 
 // LOAD/SAVE MENU
 
@@ -104,21 +105,21 @@ export function mMenuSaveF(): void {
   mScanSaves();
 }
 
+function mDrawSlot(i: number, y: number) {
+  mPrint(16, y, mFilenames[i]);
+}
+
+function mDrawSlots() {
+  for (let i = 0; i < MAX_SAVEGAMES; i++) mDrawSlot(i, 32 + 8 * i);
+  mDrawCursor(8, 32 + loadCursor * 8);
+}
+
 /** @see WinQuake/menu.c M_Load_Draw */
 function mLoadDraw() {
   const p = qcServices.drawCachePic(menuGame.pics.load);
   mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
-  for (let i = 0; i < MAX_SAVEGAMES; i++) {
-    mPrint(16, 32 + 8 * i, mFilenames[i]);
-  }
-
-  // line cursor
-  mDrawCharacter(
-    8,
-    32 + loadCursor * 8,
-    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-  );
+  mDrawSlots();
 }
 
 /** @see WinQuake/menu.c M_Save_Draw */
@@ -126,15 +127,7 @@ function mSaveDraw() {
   const p = qcServices.drawCachePic(menuGame.pics.save);
   mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
-  for (let i = 0; i < MAX_SAVEGAMES; i++) {
-    mPrint(16, 32 + 8 * i, mFilenames[i]);
-  }
-
-  mDrawCharacter(
-    8,
-    32 + loadCursor * 8,
-    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
-  );
+  mDrawSlots();
 }
 
 /** @see WinQuake/menu.c M_Load_Key */
@@ -214,34 +207,49 @@ function mSaveRows(prefix: string) {
   return rows;
 }
 
+const slotRows = {
+  count: () => MAX_SAVEGAMES,
+  drawRow: mDrawSlot,
+  cursorX: 8,
+};
+
 // Load and Save share a cursor and a layout
 const savegameMembers: Partial<MenuScreen> = {
-  rowAt: (vy, slack) => mRowAt(vy, 32, 8, MAX_SAVEGAMES, slack),
+  rowAt: (vy) => mRowAt(vy, 32, 8, MAX_SAVEGAMES),
   hover: (row) => {
     loadCursor = row;
   },
   cursor: () => loadCursor,
-  dense: true,
 };
 
 export const loadScreen: MenuScreen = mScreen({
   ...savegameMembers,
+  big: { pic: () => menuGame.pics.load, ...slotRows },
   draw: mLoadDraw,
   key: mLoadKey,
   click: (row) => {
     loadCursor = row;
-    mLoadKey(K_ENTER);
+    mTapConfirm(
+      loadable[row] && mInGame() ?
+        "Leave this game and\nload the saved one?\n" :
+        null,
+      () => mLoadKey(K_ENTER),
+    );
   },
   rows: () => mSaveRows("load"),
 });
 
 export const saveScreen: MenuScreen = mScreen({
   ...savegameMembers,
+  big: { pic: () => menuGame.pics.save, ...slotRows },
   draw: mSaveDraw,
   key: mSaveKey,
   click: (row) => {
     loadCursor = row;
-    mSaveKey(K_ENTER);
+    mTapConfirm(
+      loadable[row] ? "Save over this game?\n" + mFilenames[row] + "\n" : null,
+      () => mSaveKey(K_ENTER),
+    );
   },
   rows: () => mSaveRows("save"),
 });

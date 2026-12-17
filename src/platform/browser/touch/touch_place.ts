@@ -5,14 +5,13 @@
 import { touchArea, touchPort } from "../../ports/touch_port.ts";
 import {
   TL_MOVABLE,
-  tlActive,
-  tlAtDefault,
   tlButton,
+  type TLButtonOut,
+  tlCustom,
   tlHudEdges,
   tlHudLift,
   tlState,
   tlStickSide,
-  tlUpright,
 } from "./touch_layout.ts";
 import { touchState } from "./touch_state.ts";
 import {
@@ -26,7 +25,6 @@ import {
 import { touchEls } from "./touch_dom.ts";
 import {
   barButtons,
-  type ButtonState,
   customButtons,
   type EditTarget,
   holdButtons,
@@ -48,7 +46,14 @@ import { touchLayoutBar, touchUpdateNotifyTop } from "./touch_bar.ts";
 let layoutKey = "";
 let layoutVersion = -1; // touch_layout.ts's tlVersion last applied
 
-const _tlButton: ButtonState = { cx: 0, cy: 0, size: 0, hidden: false }; // tlButton's out
+// tlButton's out
+const _tlButton: TLButtonOut = {
+  cx: 0,
+  cy: 0,
+  size: 0,
+  hidden: false,
+  atDefault: true,
+};
 
 // The HUD the layout was fitted to (touchMeasureHud): the screen size and
 // sbarGetFootprint's rectangles, as numbers to compare each frame
@@ -82,7 +87,7 @@ function touchLayoutKey(): string {
  * Size and place the game controls from touch_size, touch_opacity and
  * touch_lefthanded. Positions keep clear of notches and the home indicator
  * (safe-area insets) and sit where the thumbs rest; upright, the defaults
- * stack narrower (tlUpright).
+ * stack narrower.
  */
 export function touchLayout() {
   if (touchEls.overlay === null) return;
@@ -136,10 +141,8 @@ export function touchLayout() {
   for (const d of TL_MOVABLE) {
     if (!weaponsShown && touchIsWeaponButton(d.id)) continue;
     if (d.stickSide) continue; // the HUD lift is the action side's
-    tlButton(d.id, _tlButton);
-    if (_tlButton.hidden) continue;
-    if (!tlAtDefault(d.id, _tlButton.cx, _tlButton.cy)) continue;
-    if (upright) tlUpright(d.id, _tlButton);
+    tlButton(d.id, upright, _tlButton);
+    if (_tlButton.hidden || !_tlButton.atDefault) continue;
     const b = liftButtons[n++];
     b.x = insetNear + _tlButton.cx * scale;
     b.y = touchArea.insetBottom + _tlButton.cy * scale;
@@ -200,18 +203,14 @@ export function touchLayout() {
   for (const d of TL_MOVABLE) {
     const b = touchButtonById(d.id);
     if (b === null) continue;
-    tlButton(d.id, _tlButton);
-    const lift = !d.stickSide && tlAtDefault(d.id, _tlButton.cx, _tlButton.cy) ?
-      defaultLift :
-      0;
-    if (upright) tlUpright(d.id, _tlButton);
+    tlButton(d.id, upright, _tlButton);
     place(
       b.el,
       _tlButton.cx,
       _tlButton.cy,
       _tlButton.size,
       _tlButton.hidden,
-      lift,
+      touchLift(d.id),
       d.stickSide ? far : near,
     );
     // A game without weapons has no weapon buttons, in the layout editor
@@ -235,18 +234,21 @@ export function touchLayout() {
   }
 
   touchSyncCustom();
-  const custom = tlActive().custom;
   for (let i = 0; i < customButtons.length; i++) {
     const b = customButtons[i];
-    const c = custom[i];
     b.el.style.border = "2px solid rgba(255, 210, 110, 0.7)";
     if (b.touches.size === 0) b.el.style.background = "rgba(0, 0, 0, 0.25)";
-    _tlButton.cx = c.cx;
-    _tlButton.cy = c.cy;
-    const lift = upright ? touchUprightCustom(_tlButton) : 0;
-    place(b.el, _tlButton.cx, _tlButton.cy, c.size, c.hidden, lift);
+    tlCustom(i, upright, _tlButton);
+    place(
+      b.el,
+      _tlButton.cx,
+      _tlButton.cy,
+      _tlButton.size,
+      _tlButton.hidden,
+      touchLift(null),
+    );
     // A button hidden while held lets go
-    if (c.hidden && !touchState.editing) touchReleaseCustom(b);
+    if (_tlButton.hidden && !touchState.editing) touchReleaseCustom(b);
   }
 
   touchLayoutBar();
@@ -321,32 +323,30 @@ export function touchRelayout(): void {
   touchLayout();
 }
 
-/**
- * Fills out with built-in button id's centre, size and hidden flag as it is
- * shown: tlButton's, with touchLayout's lift off the status bar added to
- * cy. The layout editor drags from here, so a lifted button doesn't jump
- * down when picked up. Returns out.
- */
-export function touchShownButton(
-  id: string,
-  out: ButtonState,
-): ButtonState {
-  tlButton(id, out);
-  const lifted = !tlStickSide(id) && tlAtDefault(id, out.cx, out.cy);
-  if (touchUpright()) tlUpright(id, out);
-  if (lifted) out.cy += defaultLift / touchLayoutScale();
-  return out;
+// How far touchLayout lifts the button in _tlButton off the HUD (id: a
+// built-in's, or null for a custom one): those at their default place on the
+// action side. On its side, custom ones start inside the others, so stay put.
+function touchLift(id: string | null): number {
+  if (!_tlButton.atDefault) return 0;
+  const lifts = id !== null ? !tlStickSide(id) : touchUpright();
+  return lifts ? defaultLift : 0;
 }
 
 /**
- * Moves a custom button's centre to its upright place (tlUpright) and returns
- * how far to lift it: those still where tlAddCustom put them go over the
- * action buttons, so rise with them off the HUD.
+ * A button's centre, size and hidden flag as it is shown (id: a built-in's;
+ * custom: the index of a custom one, or -1): its place for the way up the
+ * screen is, with touchLayout's lift off the status bar added to cy. The
+ * layout editor drags from here, so a lifted button doesn't jump down when
+ * picked up. The result is good until the next call.
  */
-export function touchUprightCustom(at: ButtonState): number {
-  const { cx, cy } = at;
-  tlUpright(null, at);
-  return at.cx !== cx || at.cy !== cy ? defaultLift : 0;
+export function touchShownButton(
+  id: string,
+  custom: number,
+): Readonly<TLButtonOut> {
+  if (custom >= 0) tlCustom(custom, touchUpright(), _tlButton);
+  else tlButton(id, touchUpright(), _tlButton);
+  _tlButton.cy += touchLift(custom >= 0 ? null : id) / touchLayoutScale();
+  return _tlButton;
 }
 
 /**

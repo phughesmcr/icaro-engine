@@ -2,7 +2,7 @@
 // a thin defineConfig. Paths are from the repository root, not this folder.
 
 import { createReadStream } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, extname, posix, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +28,11 @@ import {
   LauncherArt_Paths,
 } from "../../content/base/gen/launcher_art.js";
 import { Base_ReadSources } from "../../content/base/gen/sources.js";
+import {
+  Client_LibraryLicences,
+  CLIENT_LICENCES_FILE,
+  Client_LicencesText,
+} from "../client-build/licences.js";
 
 export const rootDir = fileURLToPath(new URL("../../", import.meta.url));
 export const distAssetsDir = resolve(rootDir, "apps/web/dist/assets");
@@ -210,6 +215,42 @@ function sendRanged(
     return;
   }
   send(start, end);
+}
+
+/**
+ * The licence texts in the dev server, which the launcher links;
+ * tools/client-build/build.js writes them into dist/.
+ */
+export function icaroLicencesPlugin(): Plugin {
+  return {
+    name: "icaro-licences",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/" + CLIENT_LICENCES_FILE, async (_req, res) => {
+        try {
+          const vendored = await readdir(fromRoot("./vendor"), {
+            recursive: true,
+          });
+          const read = (path: string) =>
+            readFile(fromRoot("./" + path), "utf8");
+          const text = Client_LicencesText(
+            await read("LICENSE"),
+            await Client_LibraryLicences(
+              vendored.map((path) => "vendor/" + path.replaceAll("\\", "/")),
+              read,
+            ),
+            null,
+          );
+          res.setHeader("content-type", "text/plain; charset=utf-8");
+          res.end(text);
+        } catch (e) {
+          server.config.logger.error("icaro-licences: " + (e as Error).message);
+          res.statusCode = 500;
+          res.end();
+        }
+      });
+    },
+  };
 }
 
 /**
