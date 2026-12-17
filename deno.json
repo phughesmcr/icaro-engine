@@ -291,6 +291,7 @@
         "deno.lock",
         "node_modules/three/**",
         "node_modules/lean-qr/**",
+        "node_modules/fflate/**",
         "LICENSE"
       ],
       "output": [
