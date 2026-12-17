@@ -70,7 +70,11 @@ import { svPlayerTickOrigin } from "./player.ts";
 import { svAntilagRecordPlayer, svAntilagRecordTick } from "./antilag.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { svAddSkyRoomToPVS, svFatPVS } from "./pvs.ts";
-import { svBuildEntityCandidates, svSetEcValid } from "./candidates.ts";
+import {
+  svBuildEntityCandidates,
+  svEcValid,
+  svSetEcValid,
+} from "./candidates.ts";
 import {
   svWriteEntitiesToClient,
   svWritePlayersToClient,
@@ -106,8 +110,15 @@ function svRecordPlayers(): void {
   }
 }
 
+// svSetIdealPitch traces six times, and every datagram of a send asks it about
+// the same edict (sv_player). Only QuakeC can change what it reads between
+// them: SendEntity, or what clears svEcValid (a disconnect or a customizer).
+let _idealPitchSet = false;
+
 /** @see WinQuake/sv_main.c SV_SendClientMessages */
 export function svSendClientMessages() {
+  _idealPitchSet = false;
+
   // update frags, names, etc
   svUpdateToReliableMessages();
 
@@ -436,7 +447,12 @@ function svSendClientDatagram(client: Client): boolean {
     client.chokecount = 0;
   }
 
-  svWriteClientdataToMessage(client.edict!, _scdMsg);
+  svWriteClientdataToMessage(
+    client.edict!,
+    _scdMsg,
+    !_idealPitchSet || !svEcValid,
+  );
+  _idealPitchSet = true;
 
   // Send ping stat (average of recent ping samples, in milliseconds)
   if (client.numPings > 0) {
@@ -466,6 +482,7 @@ function svSendClientDatagram(client: Client): boolean {
   if (svCsqcActive(client)) {
     svCsqcSnapshot(client, client.edict!, pvs);
     svCsqcWriteEntities(client, _scdMsg);
+    _idealPitchSet = false;
   }
 
   // QW-style delta-compressed entity updates

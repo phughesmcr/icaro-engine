@@ -46,6 +46,7 @@ unless the row says otherwise.
 | 2026-12-17 | The same total with the game files in the browser's storage, as players have them, before and after the Worker read them only when needed | LibreQuake's `lq_e1m1` 214 and 195 MB; id's `e1m1` 196 and 146; `ad_sepulcher` 1,456 and 1,267, with the page's process 1,630 and 1,440 and its load 3.5 and 3.7 s (medians of 3) |
 | 2026-12-17 | The same total, before and after the page stopped holding a stored pak's sounds, models and maps, medians of 3 (load times of 8, `ad_sepulcher` 18, over three batches) | `lq_e1m1` 155.9 and 126.9 MB, id's `e1m1` 135.6 and 87.3, `ad_sepulcher` 849 and 711; after several map changes 176.6 and 147.6, 156.4 and 108, 901 and 763. Peak resident memory of the page's process while loading 440 and 426 MB, 351 and 319, 1,477 and 1,184. Load 1.45 and 1.49 s, 1.23 and 1.21, 3.77 and 3.82 |
 | 2026-12-17 | The 3D view limited to 1440 lines (`vid_viewlimit`) against no limit, `ad_sepulcher`, M4 Pro, Chromium | 2880x1800: the view's buffers 59 MB without and 42 with, median GPU time 4.4 and 3.6 ms on WebGPU, 5.2 and 4.5 on WebGL2. 3840x2160: 95 and 42 MB, 5.8 and 3.8 ms, 7.0 and 4.8 |
+| 2026-12-17 | Garbage and time a server tic at 72 Hz, before and after moves reused their traces, Deno, M4 Pro | `lq_e1m1` idle 5.7 and 0.5 KB, in a fight (70 monsters woken) 6.6 and 1.0; `ad_sepulcher` 20.9 and 0.5, and 32.8 and 1.9 (515 woken); `lq_e1m1` with 8 bots 42.6 and 1.9. Time a tic fell 5 to 15% with one player and 15 to 30% with 8, on a busy machine. A room of 4 WebSocket clients on `lqdm1`, 60 Hz: 30 and 19 KB, most of the rest Deno's sockets, events and timers |
 | 2026-12-17 | All JavaScript memory with the game files in the browser's storage, measured the same way, before and after clipnodes and hull 0 became typed arrays, medians of 5 | `lq_e1m1` 196.3 and 188.6 MB: 3.2 MB less of objects in each of page and Worker, and 1.3 less of buffers in the two together. `ad_sepulcher` 1,266 and 1,203: 25 MB less of objects in each, and 13 less of buffers together. Load 1.16 and 1.17 s, 3.64 and 3.64 s. In Deno, a predicted move took 8 to 29% less time |
 | 2026-12-17 | World batches with a material each, against one for each merged key and one pair of matrix and indirect textures for all but water, medians of 5 | Materials 239 and 26 on `lq_e1m1`, 599 and 197 on `ad_sepulcher`. The page and Worker total 155.9 and 152.0 MB, 848.6 and 831.2; textures at spawn 174 and 50, 1,171 and 318; graphics memory as Three.js counts it 0.5 and 9.9 MB less. Frame time is the same. Load 1.27 and 1.23 s, 3.63 and 3.42 s |
 | 2026-12-17 | The same total, before and after edges and vertexes became typed arrays, medians of 5 | `lq_e1m1` 188.7 and 178.3 MB: 5.2 MB less of objects in each of page and Worker. `ad_sepulcher` 1,203 and 1,084: 59 MB less of objects in each. Buffers are the same. Load 1.24 and 1.20 s, 3.77 and 3.74 s |
@@ -86,9 +87,6 @@ Known ways to save, which nobody has scheduled:
   - world vertices take 52 bytes each and have no index. 36 bytes and an index
     would save about 2.3 MB on `lq_e1m1` and 25 on `ad_sepulcher`, in each of
     the page and the graphics card (estimated, not built).
-- make less garbage on the server: reusing trace results would take a tic from
-  3.2 to 1.7 KB on `lq_e1m1`, and from 28 to 2 on `ad_sepulcher` (measured in
-  Deno).
 - record the launcher's first paint and the game's first frame in
   `deno task perf`, which records only the engine's load.
 - share code between the page and the Worker: each downloads its own bundle of
@@ -106,8 +104,8 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
   - QuakeC's entity block reserves 12 MB in the Worker on `lq_e1m1`, with room
     for 16,384 entities. The unused part took almost no real memory in Deno;
   - WebGPU uploads a whole lightmap block when a light moves over part of it;
-  - many traces on the server allocate, and each client's datagram looks up its
-    weapon's model by name;
+  - each client's datagram looks up its weapon's model by name (0.2 µs, no
+    garbage);
   - underwater surfaces are drawn even when they are out of view.
 - Water is drawn with one batch a texture, and lit water one a lightmap block
   too. The world's walls need fewer.

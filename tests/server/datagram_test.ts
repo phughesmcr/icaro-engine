@@ -2,19 +2,39 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
-import { Client, sv } from "../../src/server/state.ts";
+import { Client, sv, svs, svUser } from "../../src/server/state.ts";
+import { svSetIdealPitch } from "../../src/server/player.ts";
+import { edFindFieldOffset, prExtfields } from "../../src/vm/edict.ts";
+import { prGetString, prSetStatements } from "../../src/vm/progs.ts";
+import { qcvm } from "../../src/vm/progs_state.ts";
+import {
+  OFS_PARM5,
+  OFS_PARM6,
+  OFS_PARM7,
+  OP_ADDRESS,
+  OP_DONE,
+  OP_STOREP_F,
+} from "../../src/vm/opcodes.ts";
+import { FL_ONGROUND } from "../../src/sim/edict_constants.ts";
 import {
   svClientDatagramSize,
   svRateCanPacket,
   svRateCharge,
+  svSendClientMessages,
 } from "../../src/server/datagram.ts";
 import {
   DATAGRAM_MTU,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
 } from "../../src/games/quake/constants.ts";
-import { NetSocket } from "../../src/net/socket.ts";
+import {
+  MAX_NET_DRIVERS,
+  netDrivers,
+  NetSocket,
+} from "../../src/net/socket.ts";
 await import("../support/server_calls.ts");
+
+const FAKE_DRIVER = MAX_NET_DRIVERS - 1;
 
 /** Snapshots of `size` bytes a client takes from a 20 Hz server */
 function paced(rate, size, seconds) {
@@ -136,4 +156,64 @@ Deno.test("loopback has no budget, and a paused server owes nothing", () => {
     sv.paused = paused;
   }
   assertEqual(client.cleartime, 101, "paused");
+});
+
+Deno.test("a customizer that changes sv_player is seen by the next client's ideal pitch", async () => {
+  const { serverRealm } = await import("../support/server_realm.ts");
+  await serverRealm({ argv: ["-listen", "4"], map: "next" });
+  const [p1, p2] = [sv.edicts[1], sv.edicts[2]];
+  const start = sv.edicts.find((e) =>
+    !e.free && prGetString(e.v.classname) === "info_player_start"
+  );
+  for (const client of svs.clients.slice(0, 2)) {
+    client.active = client.spawned = true;
+    client.message.data = client.msgbuf;
+    client.message.maxsize = client.msgbuf.length;
+    client.netconnection = { driver: FAKE_DRIVER, disconnected: false };
+  }
+  netDrivers[FAKE_DRIVER] = {
+    initialized: true,
+    canSendMessage: () => true,
+    canSendUnreliableMessage: () => true,
+    qSendMessage: () => 1,
+    sendUnreliableMessage: () => 1,
+  };
+  for (const ent of [p1, p2]) {
+    ent.v.origin.set(start.v.origin);
+    ent.v.view_ofs[2] = 22;
+    ent.v.flags = FL_ONGROUND;
+  }
+  svUser.svPlayer = p2;
+  // a way to face with level floor ahead, where the pitch comes out 0
+  const level = [0, 90, 180, 270].some((yaw) => {
+    p2.v.angles[1] = yaw;
+    p2.v.idealpitch = 5;
+    svSetIdealPitch(p2);
+    return p2.v.idealpitch === 0;
+  });
+  assert(level, "no level floor at the start");
+
+  // self.idealpitch = 7, as the customizer of player 2
+  const [TMP, FIELD, VALUE] = [OFS_PARM5, OFS_PARM6, OFS_PARM7];
+  const IDEALPITCH = 73, SELF = 28, FUNC_FIELD = edFindFieldOffset("noise3");
+  qcvm.prGlobalsInt[FIELD] = IDEALPITCH;
+  qcvm.prGlobalsFloat[VALUE] = 7;
+  const first = qcvm.prStatements.length;
+  prSetStatements([
+    ...qcvm.prStatements,
+    { op: OP_ADDRESS, a: SELF, b: FIELD, c: TMP },
+    { op: OP_STOREP_F, a: VALUE, b: TMP, c: 0 },
+    { op: OP_DONE, a: 0, b: 0, c: 0 },
+  ]);
+  qcvm.prFunctions.push({
+    ...qcvm.prFunctions[1],
+    firstStatement: first,
+    locals: 0,
+    numparms: 0,
+  });
+  p2._fieldAccessor.setInt32(FUNC_FIELD, qcvm.prFunctions.length - 1);
+  prExtfields.customizeentityforclient = FUNC_FIELD;
+
+  svSendClientMessages();
+  assertEqual(p2.v.idealpitch, 0);
 });

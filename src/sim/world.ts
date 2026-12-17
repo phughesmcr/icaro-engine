@@ -312,6 +312,7 @@ export function svClearWorld(world: World): void {
   touchHullTrace.ent = null;
   contentsTrace.ent = null;
   clipTouchTrace.ent = null;
+  testPositionTrace.ent = null;
   svMoveClip.trace.ent = null;
   svMoveClip.passedict = null;
 
@@ -807,6 +808,9 @@ export function inLadder(world: World, ent: Edict): boolean {
   ) !== null;
 }
 
+// read before svTestEntityPosition returns
+const testPositionTrace = new Trace();
+
 /**
  * This could be a lot more efficient... Returns the entity that has `ent`
  * stuck (the world when a trace names none), as Ironwail does, not always the
@@ -814,7 +818,7 @@ export function inLadder(world: World, ent: Edict): boolean {
  * @see Ironwail Quake/world.c SV_TestEntityPosition
  */
 export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
-  const trace = svMove(
+  const trace = svMoveInto(
     world,
     ent.v.origin,
     ent.v.mins,
@@ -822,6 +826,7 @@ export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
     ent.v.origin,
     ent.v.solid === SOLID_BSPTRIGGER ? MOVE_NOMONSTERS : 0,
     ent,
+    testPositionTrace,
   );
 
   if (trace.startsolid) {
@@ -840,19 +845,24 @@ export const DIST_EPSILON = 0.03125;
 //
 // The C recurses for every branch; the cases that end in a tail call (both
 // points on one side, passing the node) loop here instead.
+//
+// p1f and p2f come in hullFracs, two to a depth: as arguments of a call that
+// isn't inlined, V8 allocates a number on the heap for each.
+let hullFracs = new Float64Array(256);
+
 function hullRecursiveCheck(
   tree: HullTree,
   firstclipnode: number,
   lastclipnode: number,
   num: number,
-  p1f: number,
-  p2f: number,
   p1: Vec3Read,
   p2: Vec3Read,
   trace: Trace,
   depth: number,
 ): boolean {
   const type = tree.type, dist = tree.dist, normal = tree.normal;
+  let p1f = hullFracs[depth * 2];
+  const p2f = hullFracs[depth * 2 + 1];
 
   while (true) {
     // check for empty
@@ -930,14 +940,13 @@ function hullRecursiveCheck(
     const far = side === 0 ? tree.child1[num] : tree.child0[num];
 
     // move up to the node
+    hullSetFracs(depth + 1, p1f, midf);
     if (
       !hullRecursiveCheck(
         tree,
         firstclipnode,
         lastclipnode,
         near,
-        p1f,
-        midf,
         p1,
         mid,
         trace,
@@ -1017,6 +1026,14 @@ function hullRecursiveCheck(
   }
 }
 
+// Growing drops the values: every caller up the stack has read its own
+function hullSetFracs(depth: number, p1f: number, p2f: number): void {
+  const i = depth * 2;
+  if (i >= hullFracs.length) hullFracs = new Float64Array(i * 2);
+  hullFracs[i] = p1f;
+  hullFracs[i + 1] = p2f;
+}
+
 /** @see WinQuake/world.c SV_RecursiveHullCheck */
 export function svRecursiveHullCheck(
   hull: Hull,
@@ -1028,13 +1045,12 @@ export function svRecursiveHullCheck(
   trace: Trace,
   depth = 0,
 ): boolean {
+  hullSetFracs(depth, p1f, p2f);
   return hullRecursiveCheck(
     hull.tree!,
     hull.firstclipnode,
     hull.lastclipnode,
     num,
-    p1f,
-    p2f,
     p1,
     p2,
     trace,

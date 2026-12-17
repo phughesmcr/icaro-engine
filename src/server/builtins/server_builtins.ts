@@ -105,7 +105,7 @@ import { svCheckVelocity } from "../../sim/check_velocity.ts";
 import { edFindString } from "../../vm/edict_find.ts";
 import { edPrint } from "../../vm/value_print.ts";
 import { prRunError } from "../../vm/exec.ts";
-import { svLinkEdict, svMove, svPointContents } from "../../sim/world.ts";
+import { svLinkEdict, svMoveInto, svPointContents } from "../../sim/world.ts";
 import { MOVE_NORMAL, Trace } from "../../sim/trace.ts";
 import { svAntilagMoveInto, svAntilagOrigin } from "../antilag.ts";
 import {
@@ -689,12 +689,12 @@ function pfTracetoss(): void {
   const end = new Float32Array(3);
   svCheckVelocity(ent);
 
-  let trace!: Trace;
+  const trace = tossTrace;
   for (let i = 0; i < 200; i++) {
     velocity[2] -= gravity;
     vectorScale(velocity, 0.05, move);
     vectorAdd(origin, move, end);
-    trace = svMove(
+    svMoveInto(
       svServer().world,
       origin,
       ent.v.mins,
@@ -702,6 +702,7 @@ function pfTracetoss(): void {
       end,
       MOVE_NORMAL,
       ent,
+      trace,
     );
     vectorCopy(trace.endpos, origin);
     if (trace.fraction < 1 && trace.ent !== null && trace.ent !== ignore) break;
@@ -737,6 +738,9 @@ const aimEnd = new Float32Array(3);
 const aimBestdir = new Float32Array(3);
 // pfAim's traces: each is read before the next and no QuakeC runs between
 const aimTrace = new Trace();
+// read before the builtin returns, with no QuakeC in between
+const tossTrace = new Trace();
+const droptofloorTrace = new Trace();
 
 /**
  * Drops this module's scratch edicts for a new map. Not in C, whose traces are
@@ -746,6 +750,8 @@ const aimTrace = new Trace();
 export function svClearBuiltinScratch(): void {
   if (tracelineTrace !== null) tracelineTrace.ent = null;
   aimTrace.ent = null;
+  tossTrace.ent = null;
+  droptofloorTrace.ent = null;
 }
 
 // The last leaf found for each entity's view point, by entity number: a
@@ -1095,7 +1101,7 @@ function pfDroptofloor(): void {
   vectorCopy(ent.v.origin, end);
   end[2] -= 256;
 
-  const trace = svMove(
+  const trace = svMoveInto(
     svServer().world,
     ent.v.origin,
     ent.v.mins,
@@ -1103,6 +1109,7 @@ function pfDroptofloor(): void {
     end,
     MOVE_NORMAL,
     ent,
+    droptofloorTrace,
   );
 
   if (trace.fraction === 1 || trace.allsolid) {

@@ -19,6 +19,7 @@ import {
   svPhysicsStep,
   svPhysicsToss,
   svPhysTestHooks,
+  svPushEntity,
   svPushMove,
   svPushRotate,
   svWalkMove,
@@ -303,7 +304,7 @@ Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope
       globals: { self: 0, other: 0, time: 0 },
       frametime: 0,
       phys: {
-        svMove: (_world, start) => ({
+        svMoveInto: (_world, start) => ({
           fraction: 0.5,
           endpos: start,
           plane: { normal: [0.6, 0, 0.8] },
@@ -366,7 +367,7 @@ Deno.test("movetype 11 bounces off walls, but is tossed for the rerelease's prog
       globals: { self: 0, other: 0, time: 0 },
       frametime: 0.1,
       phys: {
-        svMove: (_world, start) => ({
+        svMoveInto: (_world, start) => ({
           fraction: 0.5,
           endpos: start,
           plane: { normal: [-1, 0, 0] },
@@ -443,7 +444,7 @@ Deno.test("an entity's .customphysics runs instead of its movetype", () => {
 Deno.test("a MOVETYPE_WALK non-client thinks, falls and moves", () => {
   const ends = [];
   const hooks = svPhysTestHooks({
-    svMove: (_world, _start, _mins, _maxs, end) => {
+    svMoveInto: (_world, _start, _mins, _maxs, end) => {
       ends.push(end[2]);
       return { fraction: 1, allsolid: false, endpos: end, ent: null };
     },
@@ -727,7 +728,7 @@ Deno.test("sv_gameplayfix_spawnbeforethinks holds PreThink until the spawn", () 
 Deno.test("a player with movetype 11 is tossed, as in Ironwail", () => {
   withServer(({ player, frame }) => {
     const hooks = svPhysTestHooks({
-      svMove: (_world, _start, _mins, _maxs, end) => ({
+      svMoveInto: (_world, _start, _mins, _maxs, end) => ({
         fraction: 1,
         endpos: end,
         ent: null,
@@ -1242,7 +1243,7 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
       svPointContents: () => contents,
       svLinkEdict: () => {},
       // a floor under the entity
-      svMove: (_world, start) => ({
+      svMoveInto: (_world, start) => ({
         allsolid: false,
         startsolid: false,
         inopen: true,
@@ -1530,7 +1531,7 @@ Deno.test("sv_gameplayfix_entityground grounds a player on a monster or box, not
       globals: { self: 0, other: 0, time: 0 },
       frametime: 0.1,
       phys: {
-        svMove: (_world, start) => ({
+        svMoveInto: (_world, start) => ({
           allsolid: false,
           fraction: 0.5,
           endpos: start,
@@ -1578,7 +1579,7 @@ Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterli
       svPointContents: () => contents,
       svLinkEdict: () => {},
       // nothing in the way
-      svMove: (_world, _start, _mins, _maxs, end) => ({
+      svMoveInto: (_world, _start, _mins, _maxs, end) => ({
         allsolid: false,
         startsolid: false,
         inopen: true,
@@ -1654,4 +1655,43 @@ Deno.test("sv_gravity, sv_friction and sv_maxspeed are server cvars and announce
     cvar.cvarSetServerBroadcast(null);
     vars.forEach((v, i) => cvar.cvarSet(v.name, old[i]));
   }
+});
+
+Deno.test("a push inside another's touch leaves the outer push its own trace", () => {
+  withSavedServer(() => {
+    const [, mover, wall, other, otherWall] = setupWorld(5);
+    for (const [ent, x, y] of [[wall, 100, 0], [otherWall, 40, 500]]) {
+      setBox(ent, [x, y, 0], 8);
+      ent.v.solid = SOLID_BBOX;
+      svLinkEdict(sv.world, ent, false);
+    }
+    for (const [ent, y] of [[mover, 0], [other, 500]]) {
+      setBox(ent, [0, y, 0], 8);
+      ent.v.solid = SOLID_BBOX;
+      svLinkEdict(sv.world, ent, false);
+    }
+    let inner = null;
+    const restore = SV_TestState({
+      globals: { self: 0, other: 0, time: 0 },
+      phys: {
+        // where a trigger's touch function runs, and could push something
+        svLinkEdict: (world, ent, touchTriggers) => {
+          svLinkEdict(world, ent, false);
+          if (ent === mover && touchTriggers) {
+            inner = svPushEntity(other, new Float32Array([200, 0, 0]));
+          }
+        },
+      },
+    });
+    try {
+      const outer = svPushEntity(mover, new Float32Array([200, 0, 0]));
+      assert(outer !== inner, "shared trace");
+      assert(outer.ent === wall, "outer hit");
+      assert(inner.ent === otherWall, "inner hit");
+      assertNear(outer.endpos[0], 100 - 16, 0.1);
+      assertNear(inner.endpos[0], 40 - 16, 0.1);
+    } finally {
+      restore();
+    }
+  });
 });
