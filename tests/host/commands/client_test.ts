@@ -28,6 +28,10 @@ const { SV_RATE_DEFAULT } = await import(
   "../../../src/net/protocol/protocol_defs.ts"
 );
 const local_server = await import("../../../src/host/local_server.ts");
+const { netDrivers } = await import("../../../src/net/socket.ts");
+const { openSocket, useSockets } = await import(
+  "../../support/net_sockets.ts"
+);
 
 Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
   const client = new server.Client();
@@ -90,6 +94,33 @@ Deno.test("the host can still kick a guest from the console", async () => {
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
   } finally {
+    guestClient.netconnection = guestSocket; // svDropClient cleared it
+    reset();
+  }
+});
+
+Deno.test("a kick refuses the player's connection before dropping it", async () => {
+  await setup();
+  reset();
+  const saved = netDrivers[guestSocket.driver];
+  const calls = [];
+  netDrivers[guestSocket.driver] = {
+    initialized: true,
+    canSendMessage: () => false,
+    refuse: (sock) => calls.push("refuse " + sock.address),
+    close: (sock) => calls.push("close " + sock.address),
+  };
+  const restoreSockets = useSockets(1);
+  guestClient.netconnection = openSocket({
+    driver: guestSocket.driver,
+    address: guestSocket.address,
+  });
+  try {
+    cmd.cmdExecuteString("kick Guest", cmd_state.srcCommand);
+    assertEqual(calls.join(), "refuse rtc:GUEST,close rtc:GUEST", "order");
+  } finally {
+    netDrivers[guestSocket.driver] = saved;
+    restoreSockets();
     guestClient.netconnection = guestSocket; // svDropClient cleared it
     reset();
   }

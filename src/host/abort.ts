@@ -14,6 +14,7 @@ import {
   svQcvm,
 } from "../vm/progs_state.ts";
 import { localServer, localServerLink } from "./local_server.ts";
+import { netForgetRefused } from "../net/driver.ts";
 
 // The vsprintf of Host_Error and Host_EndGame. Deviation from C: a message
 // with no arguments is left as it is, because callers join map, model and
@@ -132,6 +133,7 @@ export function hostShutdownServer(crash: boolean): void {
   }
 
   server.shutdown(crash, hostShutdownNoWait(), hostDisconnectLocalClient);
+  netForgetRefused();
 
   // Web addition: a room hosted in this browser ends with its server
   const clhost = clientHostState.host;
