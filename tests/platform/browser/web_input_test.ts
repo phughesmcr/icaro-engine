@@ -123,21 +123,115 @@ function unbindAll() {
   for (let i = 0; i < 256; i++) keys.keySetBinding(i, "");
 }
 
-Deno.test("keyup releases the Quake key pressed on keydown (shifted punctuation)", () => {
+Deno.test("punctuation binds go by the key's place, with or without Shift", () => {
   withFakeDom((dom) => {
     unbindAll();
-    bind(":", "+ta");
+    bind(",", "+ta");
     bind(";", "+tb");
+    bind("/", "+tc");
+
+    // Shift+, makes '<' and Shift+; makes ':' but the keys stay ',' and ';'
+    dom.document.fire(
+      "keydown",
+      makeEvent({ code: "Comma", key: "<", shiftKey: true }),
+    );
+    // the key comes up after Shift did
+    dom.document.fire("keyup", makeEvent({ code: "Comma", key: "," }));
+    assertEqual(run().join(","), "+ta,-ta", "Shift+, is ,");
 
     dom.document.fire(
       "keydown",
       makeEvent({ code: "Semicolon", key: ":", shiftKey: true }),
     );
     dom.document.fire("keyup", makeEvent({ code: "Semicolon", key: ";" }));
-    const out = run();
-    assertEqual(out.join(","), "+ta,-ta", "press and release the shifted key");
+    assertEqual(run().join(","), "+tb,-tb", "Shift+; is ;");
+
+    // Another layout: '/' sits on Shift+7 of a German one, but the key is Slash
+    dom.document.fire(
+      "keydown",
+      makeEvent({ code: "Slash", key: "_", shiftKey: true }),
+    );
+    dom.document.fire("keyup", makeEvent({ code: "Slash", key: "-" }));
+    assertEqual(run().join(","), "+tc,-tc", "Slash by place");
+
+    // QuakeSpasm: NONUSBACKSLASH is '\\'
+    unbindAll();
+    bind("\\", "+ta");
+    dom.document.fire(
+      "keydown",
+      makeEvent({ code: "IntlBackslash", key: "<" }),
+    );
+    dom.document.fire("keyup", makeEvent({ code: "IntlBackslash", key: "<" }));
+    assertEqual(run().join(","), "+ta,-ta", "IntlBackslash");
 
     unbindAll();
+  });
+});
+
+Deno.test("a key press carries the character the layout typed, apart from its place", () => {
+  withFakeDom((dom) => {
+    unbindAll();
+    const saved = inWebPort.keyEvent;
+    const menuBindGrab = inWebPort.menuBindGrab;
+    const seen = [];
+    inWebPort.keyEvent = (key, down, text) => {
+      if (down) seen.push([key, text]);
+    };
+    const press = (props) => {
+      dom.document.fire("keydown", makeEvent(props));
+      dom.document.fire("keyup", makeEvent({ code: props.code }));
+    };
+    try {
+      // AZERTY: the key in the Q place types 'a'; Shift+Digit0 types '0'
+      press({ code: "KeyQ", key: "a" });
+      press({ code: "Digit0", key: "0", shiftKey: true });
+      press({ code: "KeyA", key: "A", shiftKey: true });
+      assertEqual(
+        JSON.stringify(seen.splice(0)),
+        JSON.stringify([[113, 97], [48, 48], [97, 65]]),
+        "layout characters",
+      );
+
+      // Dvorak: the comma place types 'w'; a character outside ASCII types nothing
+      press({ code: "Comma", key: "w" });
+      press({ code: "Digit2", key: "é" });
+      press({ code: "BracketLeft", key: "Dead" });
+      assertEqual(
+        JSON.stringify(seen.splice(0)),
+        JSON.stringify([[44, 119], [50, 0], [91, 0]]),
+        "other layouts",
+      );
+
+      // AltGr (Ctrl+Alt on Windows) types '@' on a German layout
+      press({
+        code: "KeyQ",
+        key: "@",
+        ctrlKey: true,
+        altKey: true,
+        getModifierState: (m) => m === "AltGraph",
+      });
+      // Ctrl, Alt and Cmd chords, and named keys, leave it to the key
+      press({ code: "KeyV", key: "v", ctrlKey: true });
+      press({ code: "KeyV", key: "v", altKey: true });
+      press({ code: "ArrowUp", key: "ArrowUp" });
+      assertEqual(
+        JSON.stringify(seen.splice(0)),
+        JSON.stringify([[113, 64], [118, null], [118, null], [128, null]]),
+        "AltGr types, chords and named keys do not",
+      );
+
+      // Binding in the Keys menu takes the key's place
+      inWebPort.menuBindGrab = () => true;
+      press({ code: "Comma", key: "<", shiftKey: true });
+      assertEqual(
+        JSON.stringify(seen.splice(0)),
+        JSON.stringify([[44, 44]]),
+        "the key being bound",
+      );
+    } finally {
+      inWebPort.keyEvent = saved;
+      inWebPort.menuBindGrab = menuBindGrab;
+    }
   });
 });
 
@@ -2626,4 +2720,78 @@ Deno.test("vid_fullscreen asks the page for fullscreen and vid_windowed leaves i
       else delete globalThis.screen;
     }
   });
+});
+
+Deno.test("the mouse and touch turn nothing in a paused game or the console, and don't pile up", async () => {
+  const { cl } = await import("../../../src/client/session.ts");
+  const { touchState } = await import(
+    "../../../src/platform/browser/touch/touch_state.ts"
+  );
+  const oldDest = keyState.keyDest;
+  const oldPaused = cl.paused;
+  const oldYaw = cl.viewangles[1];
+  try {
+    withFakeDom((dom) => {
+      dom.document.pointerLockElement = dom.body;
+      dom.document.fire("pointerlockchange", {});
+      const mouse = (dx) =>
+        dom.body.fire("mousemove", { movementX: dx, movementY: 0 });
+
+      keyState.keyDest = keyCodes.key_game;
+      cl.paused = 0;
+      mouse(4);
+      assertEqual(input.inMouseMove().mx !== 0, true, "turns in game");
+
+      // Not while paused, in a chat line or the console, and not later either
+      for (
+        const [dest, paused] of [
+          [keyCodes.key_game, 1],
+          [keyCodes.key_message, 0],
+          [keyCodes.key_console, 0],
+        ]
+      ) {
+        keyState.keyDest = dest;
+        cl.paused = paused;
+        mouse(4);
+        assertEqual(input.inMouseMove().mx, 0, "held " + dest + "/" + paused);
+      }
+      keyState.keyDest = keyCodes.key_game;
+      cl.paused = 0;
+      assertEqual(input.inMouseMove().mx, 0, "nothing piled up");
+
+      // Touch and gyro look: the same, and drained
+      touch.touchInit(document.body);
+      touch.touchEnable();
+      cl.viewangles[1] = 0;
+      cl.paused = 1;
+      touchState.lookYaw = 5;
+      input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      assertEqual(cl.viewangles[1], 0, "paused: touch look held");
+      cl.paused = 0;
+      input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      assertEqual(cl.viewangles[1], 0, "touch look didn't pile up");
+      touchState.lookYaw = 5;
+      input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      assertEqual(cl.viewangles[1] !== 0, true, "touch look turns in game");
+      touch.touchDisable();
+    });
+  } finally {
+    keyState.keyDest = oldDest;
+    cl.paused = oldPaused;
+    cl.viewangles[1] = oldYaw;
+  }
+});
+
+Deno.test("force_centerview levels the view", async () => {
+  const { cl } = await import("../../../src/client/session.ts");
+  const old = cl.viewangles[0];
+  try {
+    withFakeDom(() => {
+      cl.viewangles[0] = 40;
+      cmd.cmdExecuteString("force_centerview");
+      assertEqual(cl.viewangles[0], 0, "pitch");
+    });
+  } finally {
+    cl.viewangles[0] = old;
+  }
 });

@@ -534,8 +534,14 @@ export class KeySystem {
   /**
    * Processes a key-down or key-up event between frames (`WinQuake/keys.c`
    * `Key_Event`, `Ironwail Quake/keys.c` `Key_EventWithKeycode`).
+   *
+   * `key` is the key's place (what binds use). `text` is the character a press
+   * types into the console, chat and menu text fields, as QuakeSpasm's
+   * `Char_Event` takes it from SDL text input: a printable ASCII code, or 0
+   * when the press types nothing. Left out, the character is made from `key` and
+   * Shift with a US table (the on-screen keyboard, scripts).
    */
-  keyEvent(key: number, down: boolean): void {
+  keyEvent(key: number, down: boolean, text?: number): void {
     // Ironwail Key_EventWithKeycode: ignore stray key-up events.
     if (!down && this.#keyDown[key] !== 1) {
       return;
@@ -645,9 +651,7 @@ export class KeySystem {
       csqcHook(
           down,
           key,
-          down && key >= 32 && key < 127 ?
-            (this.state.shiftDown ? this.#keyShift[key] : key) :
-            0,
+          down && key >= 32 && key < 127 ? this.#typedChar(key, text) : 0,
         ) === true
     ) {
       return;
@@ -701,7 +705,7 @@ export class KeySystem {
       return;
     }
 
-    const translatedKey = this.state.shiftDown ? this.#keyShift[key] : key;
+    const translatedKey = this.#typedChar(key, text);
     const dest = this.state.keyDest;
     switch (dest) {
       case key_message:
@@ -723,6 +727,12 @@ export class KeySystem {
         this.#fatalError("Bad key_dest");
       }
     }
+  }
+
+  /** The key code a press types: the browser's character, else the US table. */
+  #typedChar(key: number, text: number | undefined): number {
+    if (text !== undefined && key >= 32 && key < 127) return text;
+    return this.state.shiftDown ? this.#keyShift[key] : key;
   }
 
   /** Whether key is bound to toggleconsole, in any case */
