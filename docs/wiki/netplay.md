@@ -164,7 +164,12 @@ An entity's scale, think moment, particle effects and pusher stop are fields of
 its snapshot entry, and of `svc_playerinfo` and `svc_spawnstatic2`, so they cost
 nothing while they keep their value (see
 [protocol-design](../design/protocol-design.md)). A player's own are sent in every
-snapshot while they aren't the default, as `svc_playerinfo` isn't a delta.
+snapshot while they aren't the default, as `svc_playerinfo` isn't a delta. Its
+origin is three floats (4 bytes each, as the 1/8 coordinates were) and its velocity
+whole units in shorts. `svc_clientdata` is FitzQuake's layout: ammo and armour
+are a byte, and a count over 255 adds its high byte under `SU_SHELLS2` and its
+kin, up to 65535. A mission pack's weapon is the number of its bit, or 255 for
+none.
 
 The server runs each move as it arrives, for the time it covers, and tells
 the client when it can't predict. Prediction errors of up to 64 units fade out
@@ -333,10 +338,14 @@ Connecting:
 
 Prediction, in units, with lag as each way:
 
-- Most of the error left in plain walking is rounding: `svc_playerinfo` sends a
-  position in eighths of a unit, though in 4 bytes, and a velocity in whole units. On
-  17 December 2026, with both sent as floats in a trial, the average fell from 0.07 to
-  0.01 and the worst of three runs from 4.2 to 0.3 (`lqdm1`, 50 ms, 20 s each).
+- Rounding was most of the error in plain walking, and revision 17 removed it:
+  `svc_playerinfo` sent the position in eighths of a unit, though in 4 bytes, and
+  now sends floats. On 17 December 2026 (`lqdm1`, 50 ms, 20 s, seeds 1 to 3) the
+  average error fell from 0.07, 0.10 and 0.06 to 0.012, 0.013 and 0.016 and the
+  95th percentile from 0.12, 0.20 and 0.11 to 0.03 to 0.04, with the same bytes
+  down. A velocity as floats too gave the same error and 7 % more bytes down, so it
+  stays in whole units. A worst error of 4 to 5 units remains in two of the three
+  runs (one before; cause not looked into).
 - Riding a lift or door at speed 400 misses the target, which is an average error
   of at most 1, and at most 1.5 for 95 moves in 100. On 11 December 2026 it was 2.0 and 5.3 for a lift
   at 20 Hz with 100 ms of lag, and 0.9 and 5.6 at 72 Hz. On 16 December, at commit

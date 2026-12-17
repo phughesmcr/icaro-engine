@@ -145,9 +145,6 @@ rerelease save goes to the game it names, over the running base.
 
 ## Open issues
 
-- With a mission pack or Quoth, a player whose `.weapon` is 0 gets a `svc_clientdata`
-  one byte short, and the client misreads the rest of the message. id and Ironwail have
-  this bug; QuakeSpasm doesn't.
 - A flying or swimming monster that starts inside a wall moves through solid, as in
   id's.
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and the

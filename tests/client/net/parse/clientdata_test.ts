@@ -217,3 +217,117 @@ Deno.test("svc_playerinfo refuses a bit of PF_EXTEND's byte this revision doesn'
     clientHostCalls.hostError = saved;
   }
 });
+
+Deno.test("svc_playerinfo reads an origin as floats and a velocity as shorts", async () => {
+  const { withServerBytes } = await import(
+    "../../../support/server_messages.ts"
+  );
+  const { clParsePlayerInfo } = await import(
+    "../../../../src/client/net/parse/clientdata.ts"
+  );
+  const { clGetPredictedPlayer } = await import(
+    "../../../../src/client/predict/prediction.ts"
+  );
+  const { PROTOCOL_ICARO, PF_VELOCITY1, PF_VELOCITY3 } = protocol_defs;
+  const bytes = [];
+  const float = (v) => {
+    const d = new DataView(new ArrayBuffer(4));
+    d.setFloat32(0, v, true);
+    for (let i = 0; i < 4; i++) bytes.push(d.getUint8(i));
+  };
+  const flags = PF_VELOCITY1 | PF_VELOCITY3;
+  bytes.push(6, flags & 255, flags >> 8); // slot 6, no PF_EXTEND
+  float(100.0625);
+  float(-50.3);
+  float(24.01);
+  bytes.push(0, 0); // frame
+  bytes.push(319 & 255, 319 >> 8, -12 & 255, 255);
+  withServerBytes(PROTOCOL_ICARO, bytes, () => {
+    msg.msgBeginReading();
+    clParsePlayerInfo();
+    assertEqual(msgState.msgBadRead, false, "read to the end");
+    assertEqual(msgState.msgReadCount === bytes.length, true, "all of it");
+  });
+  const p = clGetPredictedPlayer(6);
+  assertEqual(
+    Array.from(p.stateOrigin).join(),
+    [100.0625, -50.3, 24.01].map(Math.fround).join(),
+    "the origin",
+  );
+  assertEqual(
+    Array.from(p.stateVelocity).join(),
+    "319,0,-12",
+    "the velocity",
+  );
+  p.active = false;
+});
+
+Deno.test("svc_clientdata reads ammo above 255 and a mission pack's no weapon", async () => {
+  const { comArgsState } = await import(
+    "../../../../src/console/args_state.ts"
+  );
+  const { STAT_SHELLS, STAT_ACTIVEWEAPON, STAT_ARMOR } = engine_defs;
+  const { SU_EXTEND1, SU_SHELLS2, SU_ARMOR, SU_ARMOR2 } = protocol_defs;
+  const savedMission = comArgsState.missionPack;
+  const saved = {
+    stats: Int32Array.from(cl.stats),
+    message: {
+      data: net_framing.netMessage.data,
+      maxsize: net_framing.netMessage.maxsize,
+      cursize: net_framing.netMessage.cursize,
+    },
+    commonMessage: msgState.netMessage,
+    signon: cls.signon,
+  };
+  try {
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(64);
+    net_framing.netMessage.maxsize = 64;
+    cls.signon = client_host.SIGNONS;
+    const parse = (bytes, bits) => {
+      net_framing.netMessage.data.fill(0);
+      net_framing.netMessage.data.set(bytes);
+      net_framing.netMessage.cursize = bytes.length;
+      msg.msgBeginReading();
+      clParseClientdata(bits);
+      assertEqual(msgState.msgBadRead, false, "not read past the end");
+      assertEqual(msgState.msgReadCount, bytes.length, "read to the end");
+    };
+    // extension byte, items, armor, health, ammo, shells..cells, weapon,
+    // then the high bytes of armor and shells
+    const high = (SU_SHELLS2 | SU_ARMOR2) >> 16;
+    const bytes = (weapon) => [
+      high,
+      0,
+      0,
+      0,
+      0,
+      250,
+      100,
+      0,
+      9,
+      44,
+      2,
+      3,
+      4,
+      weapon,
+      0,
+      1,
+    ];
+    comArgsState.missionPack = true;
+    parse(bytes(12), SU_EXTEND1 | SU_ARMOR);
+    assertEqual(cl.stats[STAT_SHELLS], 300, "shells, with the high byte");
+    assertEqual(cl.stats[STAT_ARMOR], 250, "armour");
+    assertEqual(cl.stats[STAT_ACTIVEWEAPON], 1 << 12, "the weapon's bit");
+    parse(bytes(255), SU_EXTEND1 | SU_ARMOR);
+    assertEqual(cl.stats[STAT_ACTIVEWEAPON], 0, "no weapon: no icon");
+  } finally {
+    comArgsState.missionPack = savedMission;
+    cl.stats.set(saved.stats);
+    cls.signon = saved.signon;
+    net_framing.netMessage.data = saved.message.data;
+    net_framing.netMessage.maxsize = saved.message.maxsize;
+    net_framing.netMessage.cursize = saved.message.cursize;
+    msgState.netMessage = saved.commonMessage;
+  }
+});
