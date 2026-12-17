@@ -122,6 +122,7 @@ import {
   sv_gameplayfix_entityground,
 } from "../../../src/sim/server_cvars.ts";
 import { makeHull } from "../../support/hull.ts";
+import { EntityState } from "../../../src/sim/entity_types.ts";
 
 await import("../../support/client_calls.ts");
 
@@ -364,11 +365,11 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
     const count = clientMove.physents.length + 10;
     pak.numEntities = count;
     for (let i = 0; i < count; i++) {
-      const s = pak.state(i);
+      const s = new EntityState();
       s.number = i + 2;
       s.modelindex = 1;
       s.solid = PS_BSP;
-      s.origin.fill(0);
+      pak.store(i, s);
     }
 
     // other players, so clSetSolidPlayers runs with the list full
@@ -475,7 +476,7 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
     const monsters = clientMove.physents.length + 5;
     pak.numEntities = 0;
     const add = (number, modelindex, solid) => {
-      const s = pak.state(pak.numEntities++);
+      const s = new EntityState();
       s.number = number;
       s.modelindex = modelindex;
       s.solid = solid;
@@ -485,7 +486,7 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
       s.mins[2] = -24;
       s.maxs.fill(32);
       s.maxs[2] = 64;
-      return s;
+      pak.store(pak.numEntities++, s);
     };
 
     add(10, 1, PS_NOLERP); // corpse: model, but not solid
@@ -1590,11 +1591,12 @@ function brushMessage(seq, time, player, brush) {
   clSetValidSequence(seq);
   const pak = clGetEntityFrame(seq).packetEntities;
   pak.numEntities = 1;
-  const state = pak.state(0);
+  const state = new EntityState();
   state.number = 2;
   state.modelindex = 1;
   state.solid = PS_BSP;
   state.origin.set(brush);
+  pak.store(0, state);
   // the client frame that reads the message predicts from it
   clPredictMove();
 }
@@ -1933,7 +1935,7 @@ Deno.test("a brush entity with a water skin is predicted as water, not a floor",
     // the brush's top is at its origin, 8 above the player's
     brushMessage(1, 1, [0, 0, 0], [0, 0, 8]);
     assertEqual(clientMove.physents[1].contents, 0, "a plain brush");
-    clGetEntityFrame(1).packetEntities.state(0).skin = 253; // water
+    clGetEntityFrame(1).packetEntities.skin[0] = 253; // water
     clPredictMove();
     assertEqual(
       clientMove.physents[1].contents,
