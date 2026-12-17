@@ -32,7 +32,8 @@
 //
 // Frames and their type bytes are in src/net/protocol/lobby.ts. JSON payloads:
 //   LOBBY_HOST       { map, maxPlayers, hostName, options, public, base,
-//                    turnstile }; base is the ?base= name of the host's content
+//                    revision, turnstile }; base is the ?base= name of the
+//                    host's content, revision its ICARO_REVISION
 //   LOBBY_HEARTBEAT  { players }                 host only, every 30 s
 //   LOBBY_SIGNAL     { to, kind, data }          kind: offer | answer | candidate
 //   LOBBY_LIST       { rtc: true, info }         to list public rooms hosted in
@@ -130,6 +131,8 @@ export interface RtcRoom {
   iceAt: number;
   /** the ?base= name of the host's content, which joiners need too */
   base?: string;
+  /** the host's ICARO_REVISION, which a joiner compares before connecting */
+  revision?: number;
   options?: GameOptions;
 }
 
@@ -143,6 +146,7 @@ export interface RtcRoomRecord {
   hostName: string;
   public: boolean;
   base?: string;
+  revision?: number;
   options?: GameOptions;
   /** to a joiner: how long its ICE servers last, in seconds */
   iceTtl?: number;
@@ -402,6 +406,7 @@ function _roomRecord(room: RtcRoom): RtcRoomRecord {
     public: room.public,
   };
   if (room.base !== undefined) record.base = room.base;
+  if (room.revision !== undefined) record.revision = room.revision;
   if (room.options !== undefined) record.options = room.options;
   return record;
 }
@@ -937,6 +942,11 @@ export class RtcLobby {
     // A base's name follows a map name's rules
     const base = Room_SanitizeMapName(config.base);
     if (base !== null) room.base = base;
+    // The hello sends it as a positive short (src/server/signon.ts)
+    const revision = config.revision as number;
+    if (Number.isInteger(revision) && revision > 0 && revision <= 0x7fff) {
+      room.revision = revision;
+    }
     const options = Room_SanitizeGameOptions(config.options);
     if (options !== undefined) room.options = options;
 

@@ -52,6 +52,8 @@ play, so without the lobby a relayed player drops when theirs run out.
   a typed code or a link, is moved to it: the host tells the lobby its `?base=` name, and
   the page starts again on that, without any `?game=` it had. It moves only to LibreQuake
   or Icaro's base, and refuses any other with the reason.
+- A room carries its host's protocol revision. A joiner on another one is told before
+  connecting who must reload: the host, or the joiner, who is offered the reload.
 - A guest can't pause the game or act as the host, cheats only with
   `sv_guestcheats 1`, and never sees another player's address in `status`.
 - The lobby limits how fast one address can open rooms, join or guess codes, and

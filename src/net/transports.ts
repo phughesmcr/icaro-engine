@@ -31,6 +31,7 @@ interface NetRtcTransport {
   initLobby: (
     lobbyUrl: () => string | null,
     listening: () => boolean,
+    revision: number,
   ) => void;
   canHost: () => boolean;
   hostRoom: (

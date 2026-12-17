@@ -111,7 +111,10 @@ export function clParseIcaroHello() {
   if (revision !== ICARO_REVISION) {
     clientHostCalls.hostError(
       "Server uses Icaro revision " + revision + ", not " + ICARO_REVISION +
-        ". Update the client.",
+        (revision > ICARO_REVISION ?
+          ". Reload the page." :
+          ". It is from an older build: a room's host must reload the page, " +
+          "a server must be updated."),
     );
   }
 
