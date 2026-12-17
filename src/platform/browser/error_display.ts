@@ -177,8 +177,9 @@ function crashDetails(message: string): string {
 /** The stack of the sysError call, which says where the game gave up. */
 function crashRaisedAt(): string {
   return (new Error().stack ?? "").split("\n", CRASH_MAX_STACK_LINES)
+    // the first lines are these two functions themselves
     .filter((l) =>
-      l !== "Error" && l.includes("sysBrowserErrorDisplay") === false
+      l !== "Error" && /crashRaisedAt|sysBrowserErrorDisplay/.test(l) === false
     )
     .join("\n");
 }
