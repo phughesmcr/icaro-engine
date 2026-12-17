@@ -51,6 +51,7 @@ import {
 import { hostWorkerFrame } from "../../../src/server/server_frame.ts";
 import {
   hostAutoSaveServer,
+  svInvalidateSave,
   svSaveNotStored,
   svSavesPruned,
 } from "../../../src/server/commands/save.ts";
@@ -596,6 +597,9 @@ function onControl(data: unknown): void {
         svSaveNotStored(message.name);
         return;
       }
+      case "invalidsave":
+        svInvalidateSave(message.name);
+        return;
       case "pruned":
         for (const name of message.names) {
           saveMap?.delete(SAVE_STORAGE_PREFIX + name);
