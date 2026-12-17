@@ -5,7 +5,7 @@ import { contentGame } from "../../src/games/client_registry.ts";
 import { cbufAddText, cbufExecute } from "../../src/console/cmd.ts";
 import { conDebugPort } from "../../src/platform/ports/condebug_port.ts";
 import { cvarFindVar } from "../../src/console/cvar.ts";
-import { SAVE_STORAGE_PREFIX } from "../../src/platform/save_names.ts";
+import { saveKey } from "../../src/platform/save_names.ts";
 import {
   storageRemoveSetting,
   storageSetSetting,
@@ -51,9 +51,9 @@ Deno.test("a page with no Worker reads as an idle single-player host", () => {
 
 Deno.test("with no local server, every command with a server half still runs", () => {
   // A save of another version reaches invalidateSave, a good one reaches load
-  storageSetSetting(SAVE_STORAGE_PREFIX + "bad", "nonsense");
+  storageSetSetting(saveKey("bad"), "nonsense");
   storageSetSetting(
-    SAVE_STORAGE_PREFIX + "good",
+    saveKey("good"),
     "5\nc\n" + "0\n".repeat(16) + "1\ne1m1\n0\n",
   );
   const lines = [
@@ -110,8 +110,8 @@ Deno.test("with no local server, every command with a server half still runs", (
       "changelevel",
     );
   } finally {
-    storageRemoveSetting(SAVE_STORAGE_PREFIX + "bad");
-    storageRemoveSetting(SAVE_STORAGE_PREFIX + "good");
+    storageRemoveSetting(saveKey("bad"));
+    storageRemoveSetting(saveKey("good"));
   }
 });
 
