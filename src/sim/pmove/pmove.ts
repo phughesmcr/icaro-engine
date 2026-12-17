@@ -28,11 +28,7 @@ import {
   nqWishVelocity,
 } from "../nq_move.ts";
 import { nqFlyMove, type NqMover } from "../nq_phys.ts";
-import {
-  NQFIX_CREASE_VELOCITY,
-  NQFIX_ENTITY_GROUND,
-  NQFIX_MAXVELOCITY_LENGTH,
-} from "../phys_cvars.ts";
+import { NQFIX_MAXVELOCITY_LENGTH } from "../phys_cvars.ts";
 import { Hull, HullTree, type Model } from "../model/types.ts";
 import {
   CONTENTS_CURRENT_0,
@@ -1193,8 +1189,8 @@ function pmFlyMove() {
       const dir = _pmFlymoveDir;
       crossProduct(planes[0], planes[1], dir);
       // Deviation: QW doesn't normalise it, so a crease at 135 degrees halves
-      // the velocity along it each frame and a player hangs there, as with
-      // sv_gameplayfix_creasevelocity. DarkPlaces' SV_FlyMove normalises.
+      // the velocity along it each frame and a player hangs there.
+      // DarkPlaces' SV_FlyMove normalises.
       vectorNormalize(dir);
       const d = dotProduct(dir, pmove.velocity);
       vectorScale(dir, d, pmove.velocity);
@@ -2578,14 +2574,10 @@ const PM_NQ_MOVER: NqMover<null, PmTrace> = {
     return pmNQPushEntity(push);
   },
   hit(_self, trace) {
-    // only SOLID_BSP ground counts: world and brush physents,
-    // not other players (SOLID_SLIDEBOX) or box physents
-    // (sv_gameplayfix_entityground: any physent grounds, as in QW)
-    if (
-      trace.plane.normal[2] > 0.7 && trace.ent >= 0 &&
-      (pmove.physents[trace.ent].model != null ||
-        (movevars.gameplayfix & NQFIX_ENTITY_GROUND) !== 0)
-    ) {
+    // any physent is ground, as in QW: this arm moves only the player (a
+    // non-WALK movetype, the client has no monsters), and the server grounds
+    // a client on any solid entity whatever its movetype (svMover.hit)
+    if (trace.plane.normal[2] > 0.7 && trace.ent >= 0) {
       pmove.onground = true;
     }
   },
@@ -2604,9 +2596,6 @@ const PM_NQ_MOVER: NqMover<null, PmTrace> = {
   canStep() {
     // only nqWalkMove asks, and a WALK player takes pmove's arm
     return false;
-  },
-  creaseVelocity() {
-    return (movevars.gameplayfix & NQFIX_CREASE_VELOCITY) !== 0;
   },
   land() {
     // only nqWalkMove's step-up calls it, which doesn't run here
