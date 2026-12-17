@@ -1633,7 +1633,7 @@ Deno.test("RTC: a refused joiner stays out until the room ends; another browser 
     rtc.rtcSetSignaller(makeLobby());
     const typed = await rejoin();
     assertEqual(typed.result, null, "refused");
-    assert(typed.output.includes("removed from this room"), typed.output);
+    assert(typed.output.includes("The host removed you"), typed.output);
     assertEqual(gaveUp.length, 0, "a typed code has no retry to end");
     drop(serverSock);
 
@@ -1645,7 +1645,7 @@ Deno.test("RTC: a refused joiner stays out until the room ends; another browser 
     }
     assertEqual(
       gaveUp.join(),
-      "You were removed from this room",
+      "The host removed you",
       "retries end",
     );
 

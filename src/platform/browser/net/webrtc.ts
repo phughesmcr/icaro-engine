@@ -328,7 +328,7 @@ export interface RTCHostRelay {
 let rtcRelay: RTCHostRelay | null = null;
 
 /** Why a joiner `kick` removed is refused, and the joiner stops retrying. */
-const RTC_REMOVED_REASON = "You were removed from this room";
+const RTC_REMOVED_REASON = "The host removed you";
 
 // Joiners this room's host kicked, by peerKey, until its server shuts down
 const rtcRefused = new Set<string>();

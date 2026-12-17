@@ -158,7 +158,7 @@ server can't make the client connect anywhere.
 ## Kicking
 
 In a browser-hosted room, `kick` keeps the player out until the room ends: the
-host answers their next join with "You were removed from this room", and their
+host answers their next join with "The host removed you", and their
 client stops retrying. Level changes keep this; `map`, `load`, `disconnect` and
 reloading the host's page end it. A WebSocket room server only drops the player,
 as Quake does.

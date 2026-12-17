@@ -446,7 +446,7 @@ Deno.test("relay: the server behind the relay keeps a refused joiner out", async
       rtc.rtcConnect("rtc:" + ROOM)
     );
     assertEqual(result, null, "refused");
-    assert(output.includes("removed from this room"), output);
+    assert(output.includes("The host removed you"), output);
   } finally {
     await t.teardown();
   }
