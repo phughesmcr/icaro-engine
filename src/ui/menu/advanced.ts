@@ -363,6 +363,7 @@ function mAdvPageKey(key: number) {
 function mAdvPageTouch(vx: number, i: number) {
   const item = advItems[i];
   advCursor = i;
+  mAdvPageAutoScroll(); // (a big row can be off the small list's page)
 
   if (item !== null && mCvarItemIsSlider(item) && vx >= SLIDER_TAP_LEFT) {
     qcServices.sLocalSound("misc/menu3.wav");
@@ -457,6 +458,7 @@ export const advPageScreen = mScreen({
   },
   hover: (row) => {
     advCursor = row;
+    mAdvPageAutoScroll();
   },
   click: (row, vx) => mAdvPageTouch(vx, row),
   cursor: () => advCursor,

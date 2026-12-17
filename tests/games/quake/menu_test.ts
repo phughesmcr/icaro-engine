@@ -500,6 +500,30 @@ Deno.test("with the touch overlay up, Options has finger-sized rows that act on 
       cmd.cmdExecuteString("menu_" + name);
       pages(name);
     }
+
+    // New Game asks a guest in a room too, but only for a tap
+    const { cls } = await import("../../../src/client/session.ts");
+    const state = cls.state;
+    try {
+      cls.state = 2;
+      cmd.cmdExecuteString("menu_singleplayer");
+      tap(160, rowMiddle(0));
+      assertEqual(keys.keyModalActive(), true, "a tap asks");
+      keys.keyEvent("n".charCodeAt(0), true);
+      keys.keyEvent("n".charCodeAt(0), false);
+      assertEqual(
+        menuState.mState,
+        menu_state_ns.m_singleplayer,
+        "and No stays",
+      );
+      menu_dispatch.mKeydown(keyCodes.K_ENTER);
+      assertEqual(keys.keyModalActive(), false, "Enter doesn't");
+      assertEqual(keyState.keyDest, keyCodes.key_game, "and starts");
+      cmd.cbufInit();
+    } finally {
+      Object.assign(cls, { state });
+    }
+
     cmd.cmdExecuteString("menu_options");
     page(12);
     tap(100, rowMiddle(15));

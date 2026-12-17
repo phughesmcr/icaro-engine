@@ -35,6 +35,7 @@ const acted = [];
 let count = 0;
 let cursor = 0;
 let footer = NaN;
+let footerHeight = 10;
 
 // A game's own screen, with big rows and without
 const list = state.mScreen({
@@ -52,7 +53,9 @@ const bigList = {
     title: () => "A list",
     count: () => count,
     drawRow: () => {},
-    footerHeight: 10,
+    get footerHeight() {
+      return footerHeight;
+    },
     drawFooter: (y) => footer = y,
   },
 };
@@ -69,7 +72,11 @@ const game = {
   mMenuSinglePlayerF: () => {},
   mMenuOptionsF: () => {},
   pics: { plaque: "plaque", keys: "keys", load: "load", save: "save" },
-  bindnames: [["+attack", "fire"], ["+jump", "jump"]],
+  bindnames: [
+    ["+attack", "fire"],
+    ["+jump", "jump"],
+    ...Array.from({ length: 28 }, (_, i) => ["impulse " + (i + 1), "i" + i]),
+  ],
 };
 
 let w = 0;
@@ -198,6 +205,26 @@ bigTest(
   },
 );
 
+bigTest("a screen too short for two rows still shows one, and More", () => {
+  count = 4;
+  footerHeight = 100;
+  setScreen(740, 200);
+  open(state.m_options);
+  try {
+    const seen = [];
+    for (let i = 0; i < 4; i++) {
+      const rows = [...shownRows()];
+      assertEqual(rows.length, 1, "one row");
+      const [row, { css, y }] = rows[0];
+      seen.push(row);
+      tap(160, y + css);
+    }
+    assertEqual(seen.join(), "0,1,2,3", "each in turn");
+  } finally {
+    footerHeight = 10;
+  }
+});
+
 bigTest(
   "a phone held upright: a list taller than the menu's box, and taps on all of it",
   () => {
@@ -279,7 +306,7 @@ bigTest(
 
 bigTest(
   "a tap while a key is awaited cancels, and leaves the old binding",
-  () => {
+  (touch) => {
     const ctrl = keyStringToKeynum("CTRL");
     const bound = () => keybindings[ctrl];
     keys.keySetBinding(ctrl, "+attack");
@@ -297,5 +324,30 @@ bigTest(
     dispatch.mKeydown(keyStringToKeynum("x"));
     cmd.cbufExecute();
     assertEqual(bound() ?? "", "", "then it goes");
+
+    // a tap on anything else cancels as well, and only that
+    keys.keySetBinding(ctrl, "+attack");
+    for (
+      const [what, tapIt] of [
+        ["More", tapMore],
+        ["the title", () => tap(160, 10)],
+        ["beside the menu", () => tap(-20, 100)],
+      ]
+    ) {
+      tapRow(0);
+      assertEqual(state.menuState.bindGrab, true, "waits again");
+      tapIt();
+      assertEqual(state.menuState.bindGrab, false, what + " cancels");
+      assertEqual(state.menuState.mState, state.m_keys, what + " stays");
+      assertEqual(keysScreen.cursor(), 0, what + " leaves the cursor");
+      assertEqual(bound(), "+attack", what + " leaves the key");
+    }
+
+    // a mouse then finds the cursor on the small list's page
+    for (let i = 0; i < 4; i++) tapMore();
+    const at = keysScreen.cursor();
+    assertEqual(at > 17, true, "paged to " + at);
+    touch(false);
+    assertEqual(shownRows().has(at), true, "the small list shows it");
   },
 );

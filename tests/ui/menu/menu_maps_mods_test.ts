@@ -699,6 +699,19 @@ menuTest("touch, a phone held upright: Levels fills the screen", async () => {
       assertEqual(rows.size > 12, true, rows.size + " rows");
       assertEqual(last.length * scale > 42, true, "tall");
       assertEqual(last[0] > 200, true, "past Quake's menu");
+
+      // the whole of the bands that page takes taps
+      const firstRow = [...rows.values()][0];
+      const at = (y) =>
+        menu_dispatch.mTouchInput(150, (y - 100) * scale + 406, 375, 812);
+      const shows = () => menu_dispatch.mMenuRowAt(100, firstRow[0]);
+      const before = shows();
+      at(last.at(-1) + last.length - 2);
+      assertEqual(menuState.mState, menu_state_ns.m_maps, "still open");
+      assertEqual(shows() > before, true, "paged down");
+      at(firstRow[0] - firstRow.length + 2);
+      assertEqual(menuState.mState, menu_state_ns.m_maps, "and still");
+      assertEqual(shows(), before, "paged up");
       const y = last[last.length >> 1];
       menu_dispatch.mTouchInput(150, (y - 100) * scale + 406, 375, 812);
       assertEqual(sent().includes("map "), true, "and a tap there acts");

@@ -30,6 +30,7 @@ import {
   mPrintWhite,
   mRowAt,
 } from "../../ui/menu/draw.ts";
+import { mTapConfirm } from "../../ui/menu/big_rows.ts";
 import { type MenuBind, type MenuGame } from "../../ui/menu/game.ts";
 import {
   gameOptionsScreen,
@@ -52,6 +53,7 @@ import {
   mMainOpen,
   mMainQuit,
   mNewGame,
+  mNewGameQuestion,
 } from "../../ui/menu/main.ts";
 import {
   mapsScreen,
@@ -646,7 +648,10 @@ const menuScreens: Record<MState, MenuScreen> = {
     },
     click: (row) => {
       mSingleplayerCursor = row;
-      mSinglePlayerKey(K_ENTER);
+      mTapConfirm(
+        row === 0 ? mNewGameQuestion() : null,
+        () => mSinglePlayerKey(K_ENTER),
+      );
     },
     cursor: () => mSingleplayerCursor,
     rows: () => [

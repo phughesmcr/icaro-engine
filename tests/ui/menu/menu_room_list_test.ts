@@ -28,6 +28,7 @@ import {
 } from "../../../src/platform/ports/input_port.ts";
 const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
 import { mMenuCanvasScale } from "../../../src/ui/menu/draw.ts";
+import { pagedRows } from "../../support/menu_pages.ts";
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
 const { drawGetVirtualHeight, drawGetVirtualWidth, drawSetExternals } =
   await import(
@@ -298,52 +299,86 @@ stateTest(
   async () => {
     const driver = { ...inputDriverRecord() };
     let keyboards = 0;
+    let keyboardShown = false;
     inputDriverInstall({
       ...driver,
+      touchKeyboardShown: () => keyboardShown,
       touchMenuShown: () => true,
       touchShowKeyboard: () => keyboards++,
     });
     const state = cls.state;
+    const open = async (...ids) => {
+      reset();
+      cmd.cmdExecuteString("menu_lanconfig");
+      queryCalls[0].d.resolve(rooms(...ids));
+      await settle();
+      hostTiming.realtime += 1;
+    };
     try {
       await withGlobals(joinGlobals(), async () => {
+        // the rooms push the code's row down: a tap meant for it joins nothing
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[0].d.resolve(rooms("A", "B"));
         await settle();
+        tapRow(0);
+        assertEqual(executed.connect.length, 0, "not as the list arrives");
+        hostTiming.realtime += 1;
         tapRow(1);
         assertEqual(executed.connect.length, 1, "joined");
 
         // under the rooms: the code, then Refresh
-        reset();
-        cmd.cmdExecuteString("menu_lanconfig");
-        queryCalls[0].d.resolve(rooms("A", "B"));
-        await settle();
+        await open("A", "B");
         tapRow(2);
         assertEqual(keyboards, 1, "the keyboard opens");
         tapRow(3);
         assertEqual(queryCalls.length, 2, "asked again");
         queryCalls[1].d.resolve(rooms("A", "B"));
         await settle();
+        hostTiming.realtime += 1;
         for (const c of "ABCDEFGH") menu_dispatch.mKeydown(c.charCodeAt(0));
         tapRow(2);
         assertEqual(executed.connect.length, 1, "joined by its code");
         assertEqual(keyboards, 1, "with nothing left to type");
 
+        // More reaches the code and Refresh where two rows or fewer fit
+        drawSetExternals({ vid: { width: 568, height: 232 } });
+        for (const count of [4, 6, 20]) {
+          await open(...Array.from({ length: count }, (_, i) => "R" + i));
+          const pages = new Set();
+          for (let i = 0; i < count + 2; i++) {
+            for (const row of pagedRows()) pages.add(row);
+          }
+          assertEqual(pages.size, count + 2, "every row of " + count);
+        }
+        drawSetExternals({ vid: { width: 640, height: 480 } });
+
         // joining would end a game, so it asks
-        reset();
         cls.state = 2;
-        cmd.cmdExecuteString("menu_lanconfig");
-        queryCalls[0].d.resolve(rooms("A", "B"));
-        await settle();
+        const asks = (what) => {
+          assertEqual(keys.keyModalActive(), true, what + " asks first");
+          assertEqual(executed.connect.length, 0, "not yet");
+          keys.keyEvent("n".charCodeAt(0), true);
+          keys.keyEvent("n".charCodeAt(0), false);
+          cmd.cbufExecute();
+          assertEqual(executed.connect.length, 0, "stayed");
+        };
+        await open("A", "B");
         tapRow(0);
-        assertEqual(keys.keyModalActive(), true, "asks first");
-        assertEqual(executed.connect.length, 0, "not yet");
-        keys.keyEvent("n".charCodeAt(0), true);
-        keys.keyEvent("n".charCodeAt(0), false);
+        asks("a room");
+
+        // Enter too, on the on-screen keyboard but not on a real one
+        for (const c of "ABCDEFGH") menu_dispatch.mKeydown(c.charCodeAt(0));
+        keyboardShown = true;
+        menu_dispatch.mKeydown(keyCodes.K_ENTER);
+        asks("Enter");
+        keyboardShown = false;
+        menu_dispatch.mKeydown(keyCodes.K_ENTER);
         cmd.cbufExecute();
-        assertEqual(executed.connect.length, 0, "stayed");
+        assertEqual(executed.connect.length, 1, "joined at once");
       });
     } finally {
+      drawSetExternals({ vid: { width: 640, height: 480 } });
       Object.assign(cls, { state });
       inputDriverInstall(driver);
       keyState.keyDest = keyCodes.key_game;

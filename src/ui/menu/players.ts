@@ -33,7 +33,6 @@ const NOBODY = "No other players yet";
 
 /** The listed players' slots, in slot order, as mList last read them */
 const slots = new Uint8Array(MAX_SCOREBOARD);
-/** The first row shown */
 // The player under the cursor, none while pickSlot is -1. A slot alone
 // doesn't say who is in it: it can change hands between two frames.
 let pickSlot = -1;

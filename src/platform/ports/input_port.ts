@@ -10,6 +10,7 @@ export interface InputDriver {
   move: (cmd: Usercmd) => void;
   setAgentDriven: (flag: boolean) => void;
   touchExitFullscreen: () => void;
+  touchKeyboardShown: () => boolean;
   touchMenuShown: () => boolean;
   touchShowKeyboard: () => void;
   turnstileCancel: () => void;
@@ -19,6 +20,7 @@ export const inputDriverDefaults: Readonly<InputDriver> = Object.freeze({
   move: (_cmd: Usercmd) => {},
   setAgentDriven: (_flag: boolean) => {},
   touchExitFullscreen: () => {},
+  touchKeyboardShown: () => false,
   touchMenuShown: () => false, // no touch driver: no menu overlay
   touchShowKeyboard: () => {},
   turnstileCancel: () => {},
@@ -51,6 +53,11 @@ export function touchExitFullscreen(): void {
 /** True while the touch menu overlay is up (draw.ts touch-fit scale). */
 export function touchMenuShown(): boolean {
   return _driver.touchMenuShown();
+}
+
+/** Whether a key pressed now was typed on the on-screen keyboard */
+export function touchKeyboardShown(): boolean {
+  return _driver.touchKeyboardShown();
 }
 
 /** Opens the on-screen keyboard for the tap being handled, if it was a finger's. */

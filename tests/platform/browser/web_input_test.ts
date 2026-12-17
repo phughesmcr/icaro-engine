@@ -8,6 +8,7 @@ import {
   withInputDom,
 } from "../../support/fake_input_dom.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
+import { touchPort } from "../../../src/platform/ports/touch_port.ts";
 import { inWebPort } from "../../../src/platform/ports/in_web_port.ts";
 import {
   K_ABUTTON,
@@ -528,6 +529,24 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
         '[["tap",110,70,640,480]]',
         "a menu tap carries the surface size",
       );
+
+      // A drag sends arrow keys, except while a key is awaited: it ends that
+      const { keyEvent, menuBindGrab } = { ...inWebPort };
+      const pressed = [];
+      const touchKeys = { ...touchPort };
+      Object.assign(inWebPort, { menuBindGrab: () => true });
+      Object.assign(touchPort, {
+        keyEvent: (key, down) => down && pressed.push(key),
+      });
+      try {
+        overlay.fire("pointerdown", pointerEvent("pointerdown", 2, 110, 70));
+        overlay.fire("pointermove", pointerEvent("pointermove", 2, 110, 270));
+        overlay.fire("pointerup", pointerEvent("pointerup", 2, 110, 270));
+      } finally {
+        Object.assign(inWebPort, { keyEvent, menuBindGrab });
+        Object.assign(touchPort, touchKeys);
+      }
+      assertEqual(pressed.join(), String(keyCodes.K_ESCAPE), "only Escape");
       touch.touchHideMenu();
       dom.document.fire("pointermove", {
         pointerType: "mouse",

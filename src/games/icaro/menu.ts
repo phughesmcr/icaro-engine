@@ -27,6 +27,7 @@ import {
   mPrintWhite,
   mRowAt,
 } from "../../ui/menu/draw.ts";
+import { mTapConfirm } from "../../ui/menu/big_rows.ts";
 import type {
   MenuEpisode,
   MenuGame,
@@ -53,6 +54,7 @@ import {
   mMainOpen,
   mMainQuit,
   mNewGame,
+  mNewGameQuestion,
 } from "../../ui/menu/main.ts";
 import {
   mMenuMultiPlayerF,
@@ -246,7 +248,10 @@ const mainScreen = mScreen({
   },
   click: (row) => {
     mMainCursor = row;
-    mMainKey(K_ENTER);
+    mTapConfirm(
+      mainRows[shown[row]].run === mNewGame ? mNewGameQuestion() : null,
+      () => mMainKey(K_ENTER),
+    );
   },
   cursor: () => mMainCursor,
   rows: () =>

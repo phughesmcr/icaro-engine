@@ -368,15 +368,14 @@ export const keysScreen: MenuScreen = mScreen({
     );
     return row < 0 ? -1 : mKeysScrollTop + row;
   },
+  // (a big row can be off the small list's page)
   hover: (row) => {
     mKeysCursor = row;
+    mKeysAutoScroll();
   },
   click: (row) => {
-    if (menuState.bindGrab && touchMenuShown()) {
-      mKeysKey(K_ESCAPE);
-      return;
-    }
     mKeysCursor = row;
+    mKeysAutoScroll();
     mKeysKey(K_ENTER);
   },
   cursor: () => mKeysCursor,

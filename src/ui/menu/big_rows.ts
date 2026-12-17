@@ -34,18 +34,29 @@ let first = 0; // the first row shown
 let shown = 0; // how many are
 let top = 0; // the first row's top
 let height = 0; // of a row
+let cursor = -1; // the screen's, as last seen
+let inView = 0; // the row to keep on the page: the cursor's, or one past it
 
-/** Scrolls the list back to its top */
+/** Scrolls the list back to its top, or as near as shows the cursor */
 export function mBigTop(): void {
-  first = 0;
+  first = inView = 0;
+  cursor = -1;
+}
+
+/**
+ * Keeps a row on the page until the cursor next moves, which a row that takes
+ * taps only needs: the cursor never goes there
+ */
+export function mBigShow(row: number): void {
+  inView = row;
 }
 
 // Sizes the list for the screen, and scrolls it no further than it takes to show
-// the cursor
+// the cursor, or the row a tap or "More" went to since it moved
 function mBigFit(screen: MenuScreen, big: BigRows): void {
   if (big !== rows) {
     rows = big;
-    first = 0;
+    mBigTop();
   }
   const header = big.pic !== undefined ? BIG_PIC : BIG_TITLE;
   const footer = big.footerHeight ?? 0;
@@ -57,7 +68,11 @@ function mBigFit(screen: MenuScreen, big: BigRows): void {
   if (count * height > room) {
     const squeezed = Math.floor(room / count);
     if (squeezed >= height * SQUEEZE) height = squeezed;
-    else shown = Math.floor(room / height) - 1;
+    else {
+      // "More" takes a row's place, beside at least one
+      shown = Math.max(1, Math.floor(room / height) - 1);
+      height = Math.min(height, Math.floor(room / (shown + 1)));
+    }
   }
 
   const list = (shown < count ? shown + 1 : count) * height;
@@ -66,9 +81,13 @@ function mBigFit(screen: MenuScreen, big: BigRows): void {
   menuRoom.bottom = Math.max(200, menuRoom.top + total);
   top = menuRoom.top + header;
 
-  const cursor = screen.cursor?.() ?? -1;
-  if (cursor >= 0 && cursor < first) first = cursor;
-  else if (cursor >= first + shown) first = cursor - shown + 1;
+  const at = screen.cursor?.() ?? -1;
+  if (at !== cursor) {
+    cursor = at;
+    if (at >= 0) inView = at;
+  }
+  if (inView < first) first = inView;
+  else if (inView >= first + shown) first = inView - shown + 1;
   first = Math.max(0, Math.min(first, count - shown));
 }
 
@@ -96,6 +115,8 @@ export function mBigClickMore(
   qcServices.sLocalSound("misc/menu1.wav");
   first = first + shown >= count ? 0 : Math.min(first + shown, count - shown);
   screen.hover?.(first);
+  cursor = screen.cursor?.() ?? -1;
+  inView = first;
   return true;
 }
 
@@ -118,7 +139,6 @@ export function mBigDraw(screen: MenuScreen, big: BigRows): void {
   const x = big.plaque === true ? 52 : 0;
   const width = big.plaque === true ? 260 : 320;
   const text = (height - 8) >> 1; // from a row's top to its line of text
-  const cursor = screen.cursor?.() ?? -1;
   for (let i = 0; i < shown; i++) {
     const rowTop = top + i * height;
     mFill(x, rowTop + 1, width, height - 2, 0);

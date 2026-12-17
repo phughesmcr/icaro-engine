@@ -336,8 +336,9 @@ function mListMenuDraw() {
   const top = mListMenuTop(menu);
   const y = top + LIST_OFS;
   const bottom = y + list.viewsize * rowheight;
-  menuRoom.top = Math.min(0, top);
-  menuRoom.bottom = Math.max(200, bottom + 16);
+  // with the bands that page (mListMenuClickScroll)
+  menuRoom.top = Math.min(0, top, y - rowheight);
+  menuRoom.bottom = Math.max(200, bottom + Math.max(16, rowheight));
   const match = list.search.toLowerCase();
 
   mPrintWhite(LIST_X, top + 8, menu.title);

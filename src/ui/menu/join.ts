@@ -45,10 +45,11 @@ import { ROOM_CODE_ALPHABET } from "../../games/shared/room_config.ts";
 import type { OfficialServer } from "../../net/official_servers.ts";
 import type { LobbyRooms } from "../../net/transports.ts";
 import {
+  touchKeyboardShown,
   touchMenuShown,
   touchShowKeyboard,
 } from "../../platform/ports/input_port.ts";
-import { mTapConfirm } from "./big_rows.ts";
+import { mBigShow, mBigTop, mTapConfirm } from "./big_rows.ts";
 
 // LAN CONFIG MENU (Join Game)
 
@@ -72,6 +73,9 @@ let slistRooms: MenuRoom[] = [];
 let slistCursor = 0;
 let slistFetching = false;
 let slistError = "";
+/** Seconds after rooms arrive in which taps do nothing, and when they end */
+const LIST_SETTLE = 0.5;
+let slistSettled = 0;
 // Bumped by each fetch; a reply from an older fetch is dropped, so a slow
 // early reply can't replace a newer list or end "Searching..." early.
 let slistGeneration = 0;
@@ -175,6 +179,10 @@ async function mFetchRooms() {
     conPrintf("Room fetch error: %s\n", slistError);
   } else if (reply !== null && reply.publicRooms) {
     slistRooms = mValidRooms(reply.rooms);
+    if (slistRooms.length > 0) {
+      slistSettled = hostTiming.realtime + LIST_SETTLE;
+      if (touchKeyboardShown()) mBigShow(mListLength()); // the code's row
+    }
   }
 
   // The list may be shorter than the one the cursor was on.
@@ -293,6 +301,7 @@ export function mMenuLanConfigF(): void {
   menuState.mEntersound = true;
 
   slistCursor = 0;
+  mBigTop();
   slistCode = "";
   menuState.mReturnOnerror = false;
   menuState.mReturnReason = "";
@@ -420,10 +429,13 @@ function mLanConfigDrawFooter(y: number) {
 }
 
 function mLanConfigClick(row: number) {
+  // the tap may have been meant for what the rooms have just pushed down
+  if (touchMenuShown() && hostTiming.realtime < slistSettled) return;
   const code = mListLength();
   if (row > code) {
     qcServices.sLocalSound("misc/menu2.wav");
     mFetchRooms();
+    mBigShow(slistCursor);
     return;
   }
   if (row === code && slistCode.length < SLIST_CODE_MAX) {
@@ -431,9 +443,13 @@ function mLanConfigClick(row: number) {
     return;
   }
   if (row < code) slistCursor = row;
+  mLanConfigTapJoin(row === code);
+}
+
+function mLanConfigTapJoin(byCode: boolean) {
   mTapConfirm(
     mInGame() ? "Leave this game\nto join another?\n" : null,
-    row < code ? mLanConfigJoinSelected : mLanConfigJoinCode,
+    byCode ? mLanConfigJoinCode : mLanConfigJoinSelected,
   );
 }
 
@@ -467,12 +483,10 @@ function mLanConfigKey(key: number) {
       break;
 
     case K_ENTER:
-      if (slistCode.length > 0) {
-        mLanConfigJoinCode();
-        break;
-      }
-
-      mLanConfigJoinSelected();
+      // the on-screen keyboard's Enter is as easy to press as a row
+      if (touchKeyboardShown()) mLanConfigTapJoin(slistCode.length > 0);
+      else if (slistCode.length > 0) mLanConfigJoinCode();
+      else mLanConfigJoinSelected();
       break;
 
     case K_BACKSPACE:
@@ -492,6 +506,7 @@ function mLanConfigKey(key: number) {
         /^[0-9A-Za-z]$/.test(String.fromCharCode(key))
       ) {
         slistCode += String.fromCharCode(key).toUpperCase();
+        mBigShow(mListLength()); // the code's row
       }
       break;
   }

@@ -146,13 +146,15 @@ FIRE stays in the base: it moves on from the results screen, as JUMP does, and
 One tap on a row acts. A list that doesn't fit has a "More" button under it, or in Levels
 and Mods a scrollbar; held upright, a phone shows a list taller than Quake's 320x200 menu.
 Going by touch, the game asks first where one tap could lose something: saving over a used
-slot, resetting an Advanced page, and loading a game, starting a level, switching mods,
-hosting or joining while in a game. Keys and a gamepad don't get those questions, nor
-does a mouse while the menu isn't taking taps.
+slot, resetting an Advanced page, and loading a game, starting New Game or a level,
+switching mods, hosting or joining while in a game (joining with the on-screen keyboard's
+Enter too). Other keys and a gamepad don't get those questions, nor does a mouse while the
+menu isn't taking taps.
 
 The room code and the player's name open the on-screen keyboard when tapped. Under
-Customize controls, a tap while a key is awaited cancels, and a full row keeps its two
-keys until the new one is pressed.
+Customize controls, a tap anywhere or a drag while a key is awaited cancels, and a full row keeps its two
+keys until the new one is pressed. Join Game ignores taps for half a second after rooms
+arrive, since they push the room code's row down.
 
 ## Auto-fire
 

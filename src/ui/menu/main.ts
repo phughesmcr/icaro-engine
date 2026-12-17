@@ -65,6 +65,13 @@ function mStartNewGame() {
   cbufAddText("map start\n");
 }
 
+/** What a tap on New Game asks (mTapConfirm) where mNewGame itself doesn't */
+export function mNewGameQuestion(): string | null {
+  return mInGame() && !localServer().active ?
+    "Leave this game\nto start a new one?\n" :
+    null;
+}
+
 /** mSinglePlayerKey's New Game: asks first if a game is running. */
 export function mNewGame(): void {
   if (localServer().active) {

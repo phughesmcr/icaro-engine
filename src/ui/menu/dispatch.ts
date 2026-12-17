@@ -34,7 +34,7 @@ import {
 } from "../../platform/key_codes.ts";
 import { cbufAddText } from "../../console/cmd.ts";
 import { touchMenuShown } from "../../platform/ports/input_port.ts";
-import { mBigClickMore, mBigDraw, mBigRowAt } from "./big_rows.ts";
+import { mBigClickMore, mBigDraw, mBigRowAt, mBigShow } from "./big_rows.ts";
 import { _vid, menuRoom, mMeasureMenu, scr_menuscale } from "./draw.ts";
 import { type MenuGame, menuGame, setMenuGame } from "./game.ts";
 import {
@@ -412,6 +412,12 @@ export function mTouchInput(
     return;
   }
 
+  // A finger has no key to bind: wherever it taps, the wait for one ends
+  if (menuState.bindGrab) {
+    mKeydown(K_ESCAPE);
+    return;
+  }
+
   mMenuClick(vx, vy);
 }
 
@@ -439,7 +445,9 @@ function mMenuClick(vx: number, vy: number) {
     return;
   }
   const row = mMenuRowAt(vx, vy);
-  if (row >= 0) screen.click?.(row, vx);
+  if (row < 0) return;
+  if (big !== null) mBigShow(row);
+  screen.click?.(row, vx);
 }
 
 // MENU ROWS (menu_state.ts)
