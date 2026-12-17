@@ -39,6 +39,7 @@ import {
 // import it (clHostRegister does)
 import { clSendCmd } from "../../src/client/connection.ts";
 import { TC_BindClientHost } from "../support/client_host_bind.ts";
+import { makeHull } from "../support/hull.ts";
 
 const I = HOST_NETINTERVAL;
 
@@ -386,7 +387,7 @@ Deno.test("CL_AccumulateCmd turns the view only while the mouse turns it", () =>
 
 // Floor with its top at z = 0 (hull 1: origin z >= 24)
 function floorHull(z) {
-  return {
+  return makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
     clipnodes: [{
@@ -399,7 +400,7 @@ function floorHull(z) {
       normal: new Float32Array([0, 0, 1]),
       signbits: 0,
     }],
-  };
+  });
 }
 
 function forwardCmd(msec) {

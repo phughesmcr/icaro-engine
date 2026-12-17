@@ -40,6 +40,7 @@ import { MOVE_NORMAL } from "../../src/sim/trace.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { svStartSound } from "../../src/server/messages.ts";
 import { progsDeps } from "../../src/vm/progs.ts";
+import { makeHull } from "../support/hull.ts";
 
 const { Room_RunFrame } = await import(
   "../../apps/room-server/game_server.ts"
@@ -94,13 +95,13 @@ function saveVM() {
 
 // A world with no brushes and numEdicts edicts
 function setupWorld(numEdicts) {
-  const emptyHull = {
+  const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
     clipMins: new Float32Array(3),
-  };
+  });
   const worldmodel = {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],

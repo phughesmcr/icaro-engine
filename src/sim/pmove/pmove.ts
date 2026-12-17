@@ -33,7 +33,7 @@ import {
   NQFIX_ENTITY_GROUND,
   NQFIX_MAXVELOCITY_LENGTH,
 } from "../phys_cvars.ts";
-import type { Model } from "../model/types.ts";
+import { Hull, HullTree, type Model } from "../model/types.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -463,52 +463,12 @@ export function pmGetOnLadder(state: PlayerMove): boolean {
   return state.work.onladder;
 }
 
-/** a clipnode as the box hull's objects and types.ts DClipNode hold it */
-interface PmClipNodeLike {
-  planenum: number;
-  children: ArrayLike<number>;
-}
-
-/** a plane as the box hull's objects and types.ts MPlane hold it */
-interface PmPlaneLike {
-  normal: ArrayLike<number>;
-  dist: number;
-  type: number;
-}
-
-/**
- * Hull as pmove traces it: a loaded model's Hull, or the box hull, whose
- * clipnodes and planes are plain objects.
- */
-interface PmHull {
-  clipnodes: PmClipNodeLike[] | null;
-  planes: PmPlaneLike[] | null;
-  firstclipnode: number;
-  lastclipnode: number;
-}
-
-/** the box hull, whose clipnodes pmInitBoxHull rewrites */
-interface PmBoxHull {
-  clipnodes: { planenum: number; children: number[] }[];
-  planes: { type: number; normal: Float32Array; dist: number }[];
-  firstclipnode: number;
-  lastclipnode: number;
-}
-
 // Box hull for non-BSP collision (other players)
 /** @see QW/client/pmovetst.c box_hull */
-const boxHull: PmBoxHull = {
-  clipnodes: [],
-  planes: [],
-  firstclipnode: 0,
-  lastclipnode: 5,
-};
-
-for (let i = 0; i < 6; i++) {
-  boxHull.clipnodes.push({ planenum: i, children: [0, 0] });
-  boxHull.planes.push({ type: i >> 1, normal: new Float32Array(3), dist: 0 });
-  boxHull.planes[i].normal[i >> 1] = 1;
-}
+const boxHull = new Hull();
+const boxTree = new HullTree(6);
+boxHull.tree = boxTree;
+boxHull.lastclipnode = 5;
 
 /**
  * Set up the planes and clipnodes so that the six floats of a bounding box
@@ -516,22 +476,7 @@ for (let i = 0; i < 6; i++) {
  * @see QW/client/pmovetst.c PM_InitBoxHull
  */
 export function pmInitBoxHull(): void {
-  for (let i = 0; i < 6; i++) {
-    boxHull.clipnodes[i].planenum = i;
-
-    const side = i & 1;
-
-    boxHull.clipnodes[i].children[side] = CONTENTS_EMPTY;
-    if (i !== 5) {
-      boxHull.clipnodes[i].children[side ^ 1] = i + 1;
-    } else {
-      boxHull.clipnodes[i].children[side ^ 1] = CONTENTS_SOLID;
-    }
-
-    boxHull.planes[i].type = i >> 1;
-    boxHull.planes[i].normal.fill(0);
-    boxHull.planes[i].normal[i >> 1] = 1;
-  }
+  boxTree.setBox();
 }
 
 // Icaro: built at load as well as by pmoveInit (QW builds it only in
@@ -544,112 +489,27 @@ pmInitBoxHull();
  * BSP trees instead of being compared directly.
  * @see QW/client/pmovetst.c PM_HullForBox
  */
-export function pmHullForBox(mins: Vec3Read, maxs: Vec3Read): PmBoxHull {
-  boxHull.planes[0].dist = maxs[0];
-  boxHull.planes[1].dist = mins[0];
-  boxHull.planes[2].dist = maxs[1];
-  boxHull.planes[3].dist = mins[1];
-  boxHull.planes[4].dist = maxs[2];
-  boxHull.planes[5].dist = mins[2];
-  boxFlat.dist[0] = maxs[0];
-  boxFlat.dist[1] = mins[0];
-  boxFlat.dist[2] = maxs[1];
-  boxFlat.dist[3] = mins[1];
-  boxFlat.dist[4] = maxs[2];
-  boxFlat.dist[5] = mins[2];
+export function pmHullForBox(mins: Vec3Read, maxs: Vec3Read): Hull {
+  boxTree.dist[0] = maxs[0];
+  boxTree.dist[1] = mins[0];
+  boxTree.dist[2] = maxs[1];
+  boxTree.dist[3] = mins[1];
+  boxTree.dist[4] = maxs[2];
+  boxTree.dist[5] = mins[2];
 
   return boxHull;
 }
 
-// Flattened hulls
-//
-// Not in QW. hull.clipnodes is an array of {planenum, children} objects and
-// hull.planes an array of {normal, dist, type} objects, so walking a hull
-// chases two pointers per node. The first time a hull is traced through, its
-// tree is copied into typed arrays indexed by node number, with the plane
-// resolved. The values are the same ones, so every distance comes out bit for
-// bit as before. Brush models' clipnodes and planes are not changed once
-// loaded; the box hull is the exception, and pmHullForBox writes its
-// distances into boxFlat directly. (world.ts does the same for the server's
-// traces; pmove.ts can't import it, as the cycle it is in with prediction.ts
-// fails with a TDZ error.)
-class PmHullFlat {
-  declare planes: PmPlaneLike[] | null;
-  declare child0: Int32Array;
-  declare child1: Int32Array;
-  declare type: Int8Array;
-  declare normal: Float32Array;
-  declare dist: Float64Array;
-
-  constructor(count: number) {
-    this.planes = null;
-    this.child0 = new Int32Array(count);
-    this.child1 = new Int32Array(count);
-    this.type = new Int8Array(count);
-    this.normal = new Float32Array(count * 3);
-    this.dist = new Float64Array(count);
-  }
-}
-
-const pmHullFlats = new WeakMap<PmClipNodeLike[], PmHullFlat>(); // clipnodes array -> PmHullFlat
-const boxFlat = new PmHullFlat(6);
-for (let i = 0; i < 6; i++) {
-  boxFlat.normal[i * 3 + (i >> 1)] = 1;
-  boxFlat.type[i] = i >> 1;
-}
-
-function pmHullFlat(hull: PmHull): PmHullFlat {
-  if (hull === boxHull) {
-    // pmInitBoxHull may have been run since: take its tree
-    for (let i = 0; i < 6; i++) {
-      boxFlat.child0[i] = boxHull.clipnodes[i].children[0];
-      boxFlat.child1[i] = boxHull.clipnodes[i].children[1];
-    }
-    return boxFlat;
-  }
-
-  // a traced hull has its clipnodes and planes loaded, as C assumes
-  const clipnodes = hull.clipnodes!;
-  let f = pmHullFlats.get(clipnodes);
-  if (
-    f !== undefined && f.planes === hull.planes &&
-    f.child0.length === clipnodes.length
-  ) {
-    return f;
-  }
-
-  const count = clipnodes.length;
-  f = new PmHullFlat(count);
-  f.planes = hull.planes;
-  for (let i = 0; i < count; i++) {
-    const node = clipnodes[i];
-    if (node === undefined || node === null) {
-      continue; // not a node (unfilled slot); the bounds check rejects it
-    }
-    const plane = hull.planes![node.planenum];
-    f.child0[i] = node.children[0];
-    f.child1[i] = node.children[1];
-    f.type[i] = plane.type;
-    f.normal[i * 3] = plane.normal[0];
-    f.normal[i * 3 + 1] = plane.normal[1];
-    f.normal[i * 3 + 2] = plane.normal[2];
-    f.dist[i] = plane.dist;
-  }
-
-  pmHullFlats.set(clipnodes, f);
-  return f;
-}
-
 // pmHullPointContents
-function pmFlatPointContents(
-  f: PmHullFlat,
+function pmTreePointContents(
+  tree: HullTree,
   firstclipnode: number,
   lastclipnode: number,
   num: number,
   p: Vec3Read,
 ): number {
   const p0 = p[0], p1 = p[1], p2 = p[2];
-  const type = f.type, dist = f.dist, normal = f.normal;
+  const type = tree.type, dist = tree.dist, normal = tree.normal;
 
   while (num >= 0) {
     if (num < firstclipnode || num > lastclipnode) {
@@ -671,9 +531,9 @@ function pmFlatPointContents(
     }
 
     if (d < 0) {
-      num = f.child1[num];
+      num = tree.child1[num];
     } else {
-      num = f.child0[num];
+      num = tree.child0[num];
     }
   }
 
@@ -682,12 +542,12 @@ function pmFlatPointContents(
 
 /** @see QW/client/pmovetst.c PM_HullPointContents */
 export function pmHullPointContents(
-  hull: PmHull,
+  hull: Hull,
   num: number,
   p: Vec3Read,
 ): number {
-  return pmFlatPointContents(
-    pmHullFlat(hull),
+  return pmTreePointContents(
+    hull.tree!,
     hull.firstclipnode,
     hull.lastclipnode,
     num,
@@ -728,8 +588,8 @@ function pointContents(p: Vec3Read): number {
 //
 // The C recurses for every branch; the cases that end in a tail call (both
 // points on one side, passing the node) loop here instead.
-function pmFlatHullCheck(
-  f: PmHullFlat,
+function pmTreeHullCheck(
+  tree: HullTree,
   firstclipnode: number,
   lastclipnode: number,
   num: number,
@@ -740,7 +600,7 @@ function pmFlatHullCheck(
   trace: PmTrace,
   depth: number,
 ): boolean {
-  const type = f.type, dist = f.dist, normal = f.normal;
+  const type = tree.type, dist = tree.dist, normal = tree.normal;
 
   while (true) {
     // check for empty
@@ -779,11 +639,11 @@ function pmFlatHullCheck(
     }
 
     if (t1 >= 0 && t2 >= 0) {
-      num = f.child0[num];
+      num = tree.child0[num];
       continue;
     }
     if (t1 < 0 && t2 < 0) {
-      num = f.child1[num];
+      num = tree.child1[num];
       continue;
     }
 
@@ -809,13 +669,13 @@ function pmFlatHullCheck(
     mid[2] = p1[2] + frac * (p2[2] - p1[2]);
 
     const side = (t1 < 0) ? 1 : 0;
-    const near = side === 0 ? f.child0[num] : f.child1[num];
-    const far = side === 0 ? f.child1[num] : f.child0[num];
+    const near = side === 0 ? tree.child0[num] : tree.child1[num];
+    const far = side === 0 ? tree.child1[num] : tree.child0[num];
 
     // move up to the node
     if (
-      !pmFlatHullCheck(
-        f,
+      !pmTreeHullCheck(
+        tree,
         firstclipnode,
         lastclipnode,
         near,
@@ -831,7 +691,7 @@ function pmFlatHullCheck(
     }
 
     if (
-      pmFlatPointContents(f, firstclipnode, lastclipnode, far, mid) !==
+      pmTreePointContents(tree, firstclipnode, lastclipnode, far, mid) !==
         CONTENTS_SOLID
     ) {
       // go past the node
@@ -861,8 +721,8 @@ function pmFlatHullCheck(
     }
 
     while (
-      pmFlatPointContents(
-        f,
+      pmTreePointContents(
+        tree,
         firstclipnode,
         lastclipnode,
         firstclipnode,
@@ -899,7 +759,7 @@ function pmFlatHullCheck(
 
 /** @see QW/client/pmovetst.c PM_RecursiveHullCheck */
 export function pmRecursiveHullCheck(
-  hull: PmHull,
+  hull: Hull,
   num: number,
   p1f: number,
   p2f: number,
@@ -907,8 +767,8 @@ export function pmRecursiveHullCheck(
   p2: Vec3Read,
   trace: PmTrace,
 ): boolean {
-  return pmFlatHullCheck(
-    pmHullFlat(hull),
+  return pmTreeHullCheck(
+    hull.tree!,
     hull.firstclipnode,
     hull.lastclipnode,
     num,

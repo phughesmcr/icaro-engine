@@ -4,6 +4,7 @@
 import { assertEqual } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { clState } from "../../../src/client/client_state.ts";
+import { makeHull } from "../../support/hull.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -243,14 +244,14 @@ function floorWorld() {
   };
   return {
     name: "maps/floor.bsp",
-    hulls: [{
+    hulls: [makeHull({
       clipnodes: [{ planenum: 0, children: [CONTENTS_EMPTY, CONTENTS_SOLID] }],
       planes: [plane],
       firstclipnode: 0,
       lastclipnode: 0,
       clip_mins: new Float32Array(3),
       clip_maxs: new Float32Array(3),
-    }],
+    })],
   };
 }
 

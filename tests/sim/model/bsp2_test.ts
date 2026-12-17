@@ -88,9 +88,7 @@ function describe(mod) {
       n.numsurfaces,
     ]),
     hulls: [0, 1, 2].map((h) =>
-      mod.hulls[h].clipnodes.map((
-        c,
-      ) => [c.planenum, c.children[0], c.children[1]])
+      Object.values(mod.hulls[h].tree).map((field) => Array.from(field))
     ),
   });
 }
@@ -179,7 +177,7 @@ Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
   assertEqual(b.nodes[0].children[0], b.nodes[1], "node child");
   assertEqual(b.nodes[1].children[1], b.leafs[0], "leaf 0 child");
   assertEqual(
-    b.hulls[1].clipnodes[1].children[0],
+    b.hulls[1].tree.child0[1],
     bspfile.CONTENTS_WATER,
     "clipnode contents",
   );
@@ -247,7 +245,7 @@ Deno.test("BSP2 node children past 16 bits, and bad children map to the solid le
   );
 
   // hull 0 keeps the node index
-  assertEqual(mod.hulls[0].clipnodes[0].children[0], count - 1, "hull 0 child");
+  assertEqual(mod.hulls[0].tree.child0[0], count - 1, "hull 0 child");
 });
 
 Deno.test("BSP2 clipnode children past 16 bits work in world.ts and pmove.ts", () => {
@@ -270,7 +268,7 @@ Deno.test("BSP2 clipnode children past 16 bits work in world.ts and pmove.ts", (
   const mod = loadBsp(writeMap(true, map));
   const hull = mod.hulls[1];
   assertEqual(
-    hull.clipnodes[0].children[0],
+    hull.tree.child0[0],
     count - 1,
     "clipnode index past 65535",
   );

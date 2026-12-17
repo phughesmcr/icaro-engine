@@ -36,6 +36,7 @@ import { sv, svs } from "../../src/server/state.ts";
 import { MOVETYPE_NONE, MOVETYPE_PUSH } from "../../src/sim/edict_constants.ts";
 import { serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
+import { hullNode, makeHull } from "../support/hull.ts";
 await import("../support/server_calls.ts");
 
 Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", () => {
@@ -58,12 +59,12 @@ Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", (
     });
   }
 
-  const hull = {
+  const hull = makeHull({
     firstclipnode: 0,
     lastclipnode: nodeCount - 1,
     clipnodes: clipnodes,
     planes: planes,
-  };
+  });
   const start = new Float32Array([100, 0, 0]);
   const end = new Float32Array([-100, 0, 0]);
   const trace = new Trace();
@@ -96,15 +97,14 @@ Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", (
   assertNear(trace.plane.dist, 27, 0.00001, "impact plane distance");
 });
 
-// Reference: the object-tree walk svRecursiveHullCheck and
-// svHullPointContents used before they read flat typed-array copies of the
-// hull. The flat walk must give bit-identical traces.
+// Reference: the walk as the C has it, a node object at a time. The walk over
+// HullTree's arrays must give bit-identical traces.
 const REF_DIST_EPSILON = 0.03125;
 
 function refPointContents(hull, num, p) {
   while (num >= 0) {
-    const node = hull.clipnodes[num];
-    const plane = hull.planes[node.planenum];
+    const node = hullNode(hull, num);
+    const plane = node.plane;
     let d;
     if (plane.type < 3) {
       d = p[plane.type] - plane.dist;
@@ -134,8 +134,8 @@ function refHullCheck(hull, num, p1f, p2f, p1, p2, trace) {
     return true;
   }
 
-  const node = hull.clipnodes[num];
-  const plane = hull.planes[node.planenum];
+  const node = hullNode(hull, num);
+  const plane = node.plane;
   let t1, t2;
   if (plane.type < 3) {
     t1 = p1[plane.type] - plane.dist;
@@ -253,7 +253,12 @@ function makeRandomHull(rand, nodeCount) {
     clipnodes.push({ planenum: i, children });
   }
 
-  return { firstclipnode: 0, lastclipnode: nodeCount - 1, clipnodes, planes };
+  return makeHull({
+    firstclipnode: 0,
+    lastclipnode: nodeCount - 1,
+    clipnodes,
+    planes,
+  });
 }
 
 function newTrace(end) {
@@ -338,28 +343,6 @@ Deno.test("SV_RecursiveHullCheck matches the object-tree walk on random hulls", 
   }
 });
 
-Deno.test("SV_RecursiveHullCheck sees new planes for the same clipnodes", () => {
-  const rand = makeRandom(11);
-  const hull = makeRandomHull(rand, 31);
-  compareTraces(hull, rand, 200, 300, "first planes");
-
-  // Same clipnodes array, new planes array: the flat copy must be rebuilt
-  hull.planes = hull.planes.map((p) => ({
-    type: p.type,
-    dist: Math.fround(p.dist + 17),
-    normal: p.normal,
-  }));
-  compareTraces(hull, rand, 200, 300, "replaced planes");
-
-  // Same clipnodes array object, grown: also rebuilt
-  const extra = makeRandomHull(rand, 63);
-  hull.clipnodes.length = 0;
-  hull.clipnodes.push(...extra.clipnodes);
-  hull.planes = extra.planes;
-  hull.lastclipnode = 62;
-  compareTraces(hull, rand, 200, 300, "grown clipnodes");
-});
-
 Deno.test("SV_HullForBox traces match the object-tree walk for each box", () => {
   svInitBoxHull();
   const rand = makeRandom(23);
@@ -395,13 +378,13 @@ function withSavedServer(fn) {
 
 // A world with no brushes, big enough to split into area nodes
 function setupWorld(numEdicts) {
-  const emptyHull = {
+  const emptyHull = makeHull({
     firstclipnode: CONTENTS_EMPTY,
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
     clipMins: new Float32Array(3),
-  };
+  });
   const worldmodel = {
     type: 0,
     hulls: [emptyHull, emptyHull, emptyHull],
@@ -615,7 +598,7 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
  * front child at every node, so a NaN mid point is always solid here.
  */
 function nanTrapHull() {
-  return {
+  return makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
     clipnodes: [
@@ -625,7 +608,7 @@ function nanTrapHull() {
       },
     ],
     planes: [{ type: 0, dist: 0, normal: new Float32Array([1, 0, 0]) }],
-  };
+  });
 }
 
 Deno.test("SV_RecursiveHullCheck stops at the start for a NaN end instead of hanging", () => {

@@ -16,6 +16,8 @@ import { URL_SAFE } from "../../platform/trust.ts";
 import { MAX_DLIGHTS } from "../limits.ts";
 import { type Efrag } from "../entity_types.ts";
 import {
+  CONTENTS_EMPTY,
+  CONTENTS_SOLID,
   MAX_MAP_HULLS,
   MAXLIGHTMAPS,
   MIPLEVELS,
@@ -743,23 +745,59 @@ export class MLeaf {
 }
 
 /**
- * Collision hull clipnode (`bspfile.h` / QuakeSpasm `mclipnode_t`).
+ * The clipnodes of a collision hull, a typed array for each field, with the
+ * splitting plane's values held beside the node instead of its number.
+ *
+ * Deliberate deviation (QuakeSpasm mclipnode_t): int children, so clipnode and
+ * hull 0 node indices past 32767 don't wrap.
  * @see WinQuake/bspfile.h dclipnode_t
  */
-export class DClipNode {
-  /** Index of the splitting plane in `hull.planes`. */
-  planenum = 0;
-  // Deliberate deviation (QuakeSpasm mclipnode_t): int children, so
-  // clipnode and hull 0 node indices past 32767 don't wrap. DClipNode
-  // holds short children.
-  /** Front/back child clipnode indices (non-negative) or `CONTENTS_*` values (negative). */
-  children: Int32Array;
+export class HullTree {
+  /** Child in front of the plane: a clipnode, or `CONTENTS_*` when negative. */
+  declare child0: Int32Array;
+  /** Child behind the plane: a clipnode, or `CONTENTS_*` when negative. */
+  declare child1: Int32Array;
+  /** The plane's type (`PLANE_X..PLANE_ANYZ`). */
+  declare type: Int8Array;
+  /** The plane's normal, three values a node. */
+  declare normal: Float32Array;
+  /** The plane's distance from the origin along its normal. */
+  declare dist: Float64Array;
 
-  /** Creates a clipnode backed by `buffer` at `byteOffset` or its own `Int32Array(2)`. */
-  constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
-    this.children = buffer !== null ?
-      new Int32Array(buffer, byteOffset, 2) :
-      new Int32Array(2);
+  /** Creates a tree of `count` clipnodes, all zero. */
+  constructor(count: number) {
+    this.child0 = new Int32Array(count);
+    this.child1 = new Int32Array(count);
+    this.type = new Int8Array(count);
+    this.normal = new Float32Array(count * 3);
+    this.dist = new Float64Array(count);
+  }
+
+  /** Fills clipnode `i`, copying the values of `plane`. */
+  setNode(i: number, plane: MPlane, child0: number, child1: number): void {
+    this.child0[i] = child0;
+    this.child1[i] = child1;
+    this.type[i] = plane.type;
+    this.normal[i * 3] = plane.normal[0];
+    this.normal[i * 3 + 1] = plane.normal[1];
+    this.normal[i * 3 + 2] = plane.normal[2];
+    this.dist[i] = plane.dist;
+  }
+
+  /**
+   * Fills the six clipnodes of a box hull, so that the six floats of a
+   * bounding box can be stored in `dist` to get a proper hull.
+   * @see WinQuake/world.c SV_InitBoxHull
+   */
+  setBox(): void {
+    this.normal.fill(0);
+    for (let i = 0; i < 6; i++) {
+      const inside = i !== 5 ? i + 1 : CONTENTS_SOLID;
+      this.child0[i] = (i & 1) === 0 ? CONTENTS_EMPTY : inside;
+      this.child1[i] = (i & 1) === 0 ? inside : CONTENTS_EMPTY;
+      this.type[i] = i >> 1;
+      this.normal[i * 3 + (i >> 1)] = 1;
+    }
   }
 }
 
@@ -768,10 +806,8 @@ export class DClipNode {
  * @see WinQuake/gl_model.h hull_t
  */
 export class Hull {
-  /** Clipnode array traversed during hull point/trace tests. */
-  clipnodes: DClipNode[] | null = null;
-  /** Planes array indexed by `clipnodes[n].planenum`. */
-  planes: MPlane[] | null = null;
+  /** The clipnodes, which submodels and hulls 1 and 2 share; null when not loaded. */
+  tree: HullTree | null = null;
   /** Root clipnode index for this hull. */
   firstclipnode = 0;
   /** Inclusive last valid clipnode index for this hull. */
@@ -1164,8 +1200,6 @@ export class Model {
 
   /** Number of BSP clipnodes. */
   numclipnodes = 0;
-  /** Array of BSP clipnodes. */
-  clipnodes: DClipNode[] | null = null;
 
   /** Number of marksurface entries. */
   nummarksurfaces = 0;

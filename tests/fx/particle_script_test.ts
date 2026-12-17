@@ -50,6 +50,7 @@ import {
   CONTENTS_WATER,
 } from "../../src/sim/model/bspfile.ts";
 import { d8to24table } from "../../src/platform/vid_state.ts";
+import { makeHull } from "../support/hull.ts";
 
 // Rain and its splash, as Arcane Dimensions' particles/fte_weather.cfg
 const RAIN = `// a comment
@@ -78,24 +79,25 @@ r_part weather.rainsplash
 }
 `;
 
+const floorPlane = {
+  normal: new Float32Array([0, 0, 1]),
+  dist: 0,
+  type: 2,
+  signbits: 0,
+};
+
 /** A world whose hull 0 is solid below z = 0 */
 function floorWorld() {
-  const plane = {
-    normal: new Float32Array([0, 0, 1]),
-    dist: 0,
-    type: 2,
-    signbits: 0,
-  };
   return {
     name: "maps/floor.bsp",
-    hulls: [{
+    hulls: [makeHull({
       clipnodes: [{ planenum: 0, children: [CONTENTS_EMPTY, CONTENTS_SOLID] }],
-      planes: [plane],
+      planes: [floorPlane],
       firstclipnode: 0,
       lastclipnode: 0,
       clipMins: new Float32Array(3),
       clipMaxs: new Float32Array(3),
-    }],
+    })],
   };
 }
 
@@ -366,7 +368,7 @@ Deno.test("underwater and notunderwater look for the contents they name", () => 
       spark("both", "underwater", "notunderwater"),
     (world, run) => {
       const leaf = { contents: CONTENTS_EMPTY };
-      const plane = world.hulls[0].planes[0];
+      const plane = floorPlane;
       world.nodes = [{ contents: 0, plane, children: [leaf, leaf] }];
       const at = (contents) => {
         leaf.contents = contents;
@@ -704,7 +706,7 @@ Deno.test("inwater starts the effect from the type it names, in a liquid", () =>
       spark("tail", "inwater eel") + spark("eel", "assoc tail"),
     (world, run) => {
       const leaf = { contents: CONTENTS_EMPTY };
-      const plane = world.hulls[0].planes[0];
+      const plane = floorPlane;
       world.nodes = [{ contents: 0, plane, children: [leaf, leaf] }];
       const names = (name) => {
         particles.count = 0;
@@ -899,7 +901,7 @@ r_part quirk
 Deno.test("DarkPlaces blood that hits the world stays as a decal", () => {
   // floorWorld's floor, with a surface to mark
   const world = floorWorld();
-  const plane = world.hulls[0].planes[0];
+  const plane = floorPlane;
   const corners = [[-64, -64], [-64, 64], [64, 64], [64, -64]];
   Object.assign(world, {
     nodes: [{
@@ -1423,7 +1425,7 @@ Deno.test("syncfield spawns around the model normals", () => {
 /** floorWorld with a lit surface, 64x64 at the origin, to stain */
 function stainableWorld() {
   const world = floorWorld();
-  const plane = world.hulls[0].planes[0];
+  const plane = floorPlane;
   const surf = Object.assign(new MSurface(), {
     plane,
     texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },

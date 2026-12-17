@@ -23,8 +23,8 @@ import { sysError } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";
 import {
-  DClipNode,
   DModel,
+  HullTree,
   isLeafNode,
   MLeaf,
   MLEAF_SLAB_BYTES,
@@ -492,9 +492,8 @@ export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
 }
 
 /**
- * Decodes `LUMP_CLIPNODES` (`Mod_LoadClipnodes`) into slab-packed
- * `DClipNode` entries and binds collision hulls 1 (player) and 2 (shambler)
- * to the shared `clipnodes` array.
+ * Decodes `LUMP_CLIPNODES` (`Mod_LoadClipnodes`) into the one
+ * `HullTree` that collision hulls 1 (player) and 2 (shambler) share.
  */
 export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
@@ -525,17 +524,16 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
 
   const count = filelen / size;
   const view = ctx.view;
-  const out = new Array<DClipNode>(count);
+  const planes = loadmodel.planes;
+  const tree = new HullTree(count);
 
-  loadmodel.clipnodes = out;
   loadmodel.numclipnodes = count;
 
   // hull 1 - player standing
   const hull1 = loadmodel.hulls[1];
-  hull1.clipnodes = out;
+  hull1.tree = tree;
   hull1.firstclipnode = 0;
   hull1.lastclipnode = count - 1;
-  hull1.planes = loadmodel.planes;
   hull1.clipMins[0] = -16;
   hull1.clipMins[1] = -16;
   hull1.clipMins[2] = -24;
@@ -545,10 +543,9 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
 
   // hull 2 - shambler
   const hull2 = loadmodel.hulls[2];
-  hull2.clipnodes = out;
+  hull2.tree = tree;
   hull2.firstclipnode = 0;
   hull2.lastclipnode = count - 1;
-  hull2.planes = loadmodel.planes;
   hull2.clipMins[0] = -32;
   hull2.clipMins[1] = -32;
   hull2.clipMins[2] = -24;
@@ -556,16 +553,15 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
   hull2.clipMaxs[1] = 32;
   hull2.clipMaxs[2] = 64;
 
-  const slab = new ArrayBuffer(count * 8);
   for (let i = 0; i < count; i++) {
-    const cn = new DClipNode(slab, i * 8);
     const base = fileofs + i * size;
-
-    cn.planenum = view.getInt32(base, true);
+    const planenum = view.getInt32(base, true);
+    let child0: number;
+    let child1: number;
 
     // Deliberate deviation (QuakeSpasm Mod_LoadClipnodes): bounds check,
     // with Host_Error as Ironwail has it
-    if (cn.planenum < 0 || cn.planenum >= loadmodel.numplanes) {
+    if (planenum < 0 || planenum >= loadmodel.numplanes) {
       comHostError("Mod_LoadClipnodes: planenum out of bounds");
     }
 
@@ -574,26 +570,26 @@ export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
         // Deliberate deviation (QuakeSpasm): read the children unsigned so
         // maps with more than 32767 clipnodes load; values at or past count
         // are contents (-1 to -15) once 65536 is taken off.
-        cn.children[0] = view.getUint16(base + 4, true);
-        cn.children[1] = view.getUint16(base + 6, true);
-        if (cn.children[0] >= count) {
-          cn.children[0] -= 65536;
+        child0 = view.getUint16(base + 4, true);
+        child1 = view.getUint16(base + 6, true);
+        if (child0 >= count) {
+          child0 -= 65536;
         }
-        if (cn.children[1] >= count) {
-          cn.children[1] -= 65536;
+        if (child1 >= count) {
+          child1 -= 65536;
         }
         break;
       case BSP_FORMAT_2PSB:
       case BSP_FORMAT_BSP2:
         // Ironwail has no bounds check here either ("Spike: FIXME")
-        cn.children[0] = view.getInt32(base + 4, true);
-        cn.children[1] = view.getInt32(base + 8, true);
+        child0 = view.getInt32(base + 4, true);
+        child1 = view.getInt32(base + 8, true);
         break;
       default:
         return assertNeverFormat(ctx.format);
     }
 
-    out[i] = cn;
+    tree.setNode(i, planes![planenum], child0, child1);
   }
 }
 

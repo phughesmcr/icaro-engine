@@ -121,13 +121,14 @@ import {
   sv_gameplayfix_creasevelocity,
   sv_gameplayfix_entityground,
 } from "../../../src/sim/server_cvars.ts";
+import { makeHull } from "../../support/hull.ts";
 
 await import("../../support/client_calls.ts");
 
 // clPredictMove / clSetUpPlayerPrediction state handling (PRED-1, -4, -5)
 // Floor with its top at z = 0 (hull 1: origin z >= 24)
 function floorHull(z) {
-  return {
+  return makeHull({
     firstclipnode: 0,
     lastclipnode: 0,
     clipnodes: [{
@@ -140,7 +141,7 @@ function floorHull(z) {
       normal: new Float32Array([0, 0, 1]),
       signbits: 0,
     }],
-  };
+  });
 }
 
 const worldmodel = {
@@ -456,9 +457,13 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
   init();
   withClient(() => {
     // an inline submodel: hull 1 has a non-zero headnode
-    const doorHull = floorHull(-1000);
-    doorHull.clipnodes.unshift(doorHull.clipnodes[0]);
-    doorHull.firstclipnode = doorHull.lastclipnode = 1;
+    const node = { planenum: 0, children: [CONTENTS_EMPTY, CONTENTS_SOLID] };
+    const doorHull = makeHull({
+      firstclipnode: 1,
+      lastclipnode: 1,
+      clipnodes: [node, node],
+      planes: [{ type: 2, dist: -1000, normal: [0, 0, 1] }],
+    });
     const door = { name: "*1", hulls: [floorHull(-1000), doorHull] };
     const monster = { name: "progs/ogre.mdl" }; // alias model: no hulls
     cl.modelPrecache[1] = monster;
@@ -1566,13 +1571,10 @@ function brushModel(axis, reach) {
   const hull = (dist) => {
     const normal = new Float32Array(3);
     normal[axis] = 1;
-    const out = floorHull(dist);
-    out.clipnodes[0].children = new Int16Array([
-      CONTENTS_EMPTY,
-      CONTENTS_SOLID,
-    ]);
-    out.planes[0] = { type: axis, dist, normal, signbits: 0 };
-    return out;
+    return makeHull({
+      clipnodes: [{ planenum: 0, children: [CONTENTS_EMPTY, CONTENTS_SOLID] }],
+      planes: [{ type: axis, dist, normal }],
+    });
   };
   return { name: "*1", clipbox: true, hulls: [hull(0), hull(reach)] };
 }
