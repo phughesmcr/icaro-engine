@@ -1338,3 +1338,67 @@ Deno.test("keyStringToKeynum and keyKeynumToString preserve printable ASCII prec
   assertEqual(keyStringToKeynum(""), -1, "empty string -> -1");
   assertEqual(keyStringToKeynum("NOPE"), -1, "unknown name -> -1");
 });
+
+Deno.test("console and chat type the character the browser reports, binds go by the key", () => {
+  reset();
+  // AZERTY: the key in the 'q' place types 'a'; Shift+Digit2 types '2', not '@'
+  keys.keyEvent(113, true, 97);
+  keys.keyEvent(113, false, 97);
+  keys.keyEvent(K_SHIFT, true);
+  keys.keyEvent(50, true, 50);
+  keys.keyEvent(50, false, 50);
+  keys.keyEvent(K_SHIFT, false);
+  // AltGr+Q on a German layout types '@'; a non-ASCII character types nothing
+  keys.keyEvent(113, true, 64);
+  keys.keyEvent(113, false, 64);
+  keys.keyEvent(101, true, 0);
+  keys.keyEvent(101, false, 0);
+  assertEqual(line(), "a2@", "typed characters");
+
+  // Left out, the US table makes it: the on-screen keyboard
+  keys.keyEvent(K_SHIFT, true);
+  press(49);
+  keys.keyEvent(K_SHIFT, false);
+  assertEqual(line(), "a2@!", "US shift table without a character");
+
+  // Chat takes it too
+  keyState.keyDest = keyCodes.key_message;
+  keyState.chatBuffer = "";
+  keys.keyEvent(113, true, 97);
+  keys.keyEvent(113, false, 97);
+  assertEqual(keyState.chatBuffer, "a", "chat");
+  keyState.keyDest = keyCodes.key_console;
+  keyState.chatBuffer = "";
+
+  // The binding goes by the key, whatever it typed
+  keyState.keyDest = keyCodes.key_game;
+  let runs = 0;
+  cmd.cmdAddCommand("place_probe", () => runs++);
+  keys.keySetBinding(113, "place_probe");
+  keys.keyEvent(113, true, 97);
+  keys.keyEvent(113, false, 97);
+  cmd.cbufExecute();
+  assertEqual(runs, 1, "bound key runs");
+  keys.keySetBinding(113, "");
+});
+
+Deno.test("a yes/no prompt is answered by the character typed, else by the key's place", () => {
+  const sys = new KeySystem();
+  sys.init();
+  const ask = (key, text) => {
+    let answer = null;
+    sys.beginModal((yes) => answer = yes);
+    sys.keyEvent(key, true, text);
+    sys.keyEvent(key, false);
+    return answer;
+  };
+  assertEqual(ask(121, 121), true, "y");
+  assertEqual(
+    ask(122, 121),
+    true,
+    "QWERTZ: the key marked Y sits at the z place",
+  );
+  assertEqual(ask(121, 122), null, "QWERTZ: the key marked Z is not an answer");
+  assertEqual(ask(110, 0), false, "no Latin letters: place n");
+  assertEqual(ask(110, undefined), false, "on-screen keyboard: place n");
+});

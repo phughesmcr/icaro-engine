@@ -986,13 +986,40 @@ function gpPollButtons(): void {
 }
 
 /**
+ * How fast a stick moves at full deflection, the same on both axes:
+ * running is (+speed held) XOR cl_alwaysrun, and runs at the server's maxspeed,
+ * otherwise cl_forwardspeed. Not knowing maxspeed (0), run at cl_forwardspeed
+ * times cl_movespeedkey, which the server clamps.
+ * @see QuakeSpasm Quake/in_sdl.c IN_JoyMove
+ */
+function inStickSpeed(): number {
+  const running = ((inWebPort.inSpeed.state & 1) !== 0) !==
+    (inWebPort.cl_alwaysrun.value !== 0);
+  if (!running) return cl_forwardspeed.value;
+  const maxspeed = inWebPort.movevars.maxspeed;
+  return maxspeed > 0 ?
+    maxspeed :
+    cl_forwardspeed.value * cl_movespeedkey.value;
+}
+
+/**
+ * True while the view takes no look or stick input: a paused game, or the
+ * console, a chat line or a menu has the keyboard.
+ * @see QuakeSpasm Quake/in_sdl.c IN_MouseMove
+ */
+function inLookHeld(): boolean {
+  const cl = inWebPort.cl;
+  return _keyDest() !== key_game || (cl !== null && cl.paused !== 0);
+}
+
+/**
  * Ironwail in_sdl.c IN_JoyMove: the sticks, from IN_Move (signed on only).
  * Not in menus or demos, nor without a cmd.
  */
 function gpPollSticks(cmd: MoveCmd | null | undefined): void {
   const cls = inWebPort.cls;
   if (
-    cmd == null || _keyDest() !== key_game || (cls !== null && cls.demoplayback)
+    cmd == null || inLookHeld() || (cls !== null && cls.demoplayback)
   ) {
     return;
   }
@@ -1037,9 +1064,10 @@ function gpPollSticks(cmd: MoveCmd | null | undefined): void {
     mouseactive = false;
   }
 
-  // Left stick → movement
-  cmd.forwardmove -= cl_forwardspeed.value * ly;
-  cmd.sidemove += cl_sidespeed.value * lx;
+  // Left stick → movement, one speed both ways
+  const speed = inStickSpeed();
+  cmd.forwardmove -= speed * ly;
+  cmd.sidemove += speed * lx;
 
   // Right stick → look (yaw + pitch), always active (no pointer lock required)
   const cl = inWebPort.cl;
@@ -1251,8 +1279,16 @@ function mapBrowserKeyToQuake(event: KeyboardEvent): number {
     return event.code.charCodeAt(5); // '0'-'9' ascii
   }
 
-  // Punctuation and other keys - use the key value, but only printable
-  // ASCII: 128-255 are Quake's special keys (arrows, F-keys, K_PAUSE...)
+  // Punctuation goes by its place on the keyboard too, as QuakeSpasm's
+  // IN_SDL2_ScancodeToQuakeKey does by scancode: Shift+, is still ','.
+  const usChar = codeToUSChar[event.code];
+  if (usChar !== undefined) {
+    return usChar.charCodeAt(0);
+  }
+
+  // A code we have no place for (empty, or one outside the tables): the
+  // character the key made, but only printable ASCII: 128-255 are Quake's
+  // special keys (arrows, F-keys, K_PAUSE...)
   if (typeof event.key === "string" && event.key.length === 1) {
     const code = event.key.charCodeAt(0);
     if (code >= 32 && code <= 126) {
@@ -1264,14 +1300,44 @@ function mapBrowserKeyToQuake(event: KeyboardEvent): number {
     }
   }
 
-  // Non-ASCII character or dead key on a punctuation key: fall back to
-  // the US character for that physical key
-  const usChar = codeToUSChar[event.code];
-  if (usChar !== undefined) {
-    return usChar.charCodeAt(0);
-  }
-
   return 0;
+}
+
+// No platform API of its own is reliable: navigator.platform is deprecated but
+// still set everywhere, so it goes first.
+function inIsMac(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const nav = navigator as { platform?: string; userAgent?: string };
+  return /^Mac/i.test(nav.platform ?? "") ||
+    (nav.platform === undefined && /Macintosh/.test(nav.userAgent ?? ""));
+}
+
+/**
+ * The character a key press types into a text field, apart from the key's
+ * place: the layout's own character (event.key), as QuakeSpasm's Char_Event
+ * takes it from SDL text input. A printable ASCII code; 0 when the press types
+ * nothing (a character outside ASCII, a dead key); undefined when the browser
+ * says nothing useful (a named key, or a Ctrl, Alt or Cmd chord), which leaves
+ * KeySystem to build it from the key and Shift. AltGr (Ctrl+Alt on Windows)
+ * types, and so does Option on a Mac. While the Keys menu waits for a key, the place is bound, so the
+ * character is the place.
+ */
+function typedChar(event: KeyboardEvent, qkey: number): number | undefined {
+  if (qkey < 32 || qkey > 126) return undefined;
+  if (inWebPort.menuBindGrab()) return qkey;
+  if (event.metaKey) return undefined;
+  const altGr = typeof event.getModifierState === "function" &&
+    event.getModifierState("AltGraph");
+  // On a Mac Option makes characters (@ [ ] { } | \\ ~ on a German keyboard)
+  const option = event.altKey && !event.ctrlKey && inIsMac();
+  if ((event.ctrlKey || event.altKey) && !altGr && !option) return undefined;
+  const k = event.key;
+  if (typeof k !== "string") return undefined;
+  if (k.length === 1) {
+    const c = k.charCodeAt(0);
+    return c >= 32 && c <= 126 ? c : 0;
+  }
+  return k === "Dead" ? 0 : undefined;
 }
 
 function isEditableTarget(
@@ -1461,7 +1527,7 @@ function handleKeyDown(event: KeyboardEvent): void {
 
   if (qkey !== 0) {
     if (qkey === K_ESCAPE && !event.repeat) lastEscapeTime = inNow();
-    keyEvent(qkey, true);
+    inWebPort.keyEvent(qkey, true, typedChar(event, qkey));
   }
 
   // Request pointer lock when transitioning into game (e.g. selecting "New Game")
@@ -2327,9 +2393,10 @@ function inXRReleaseAll(sendKeyUps: boolean = true): void {
   _xrSnapArmed = true;
 }
 
+/** @see WinQuake/in_win.c Force_CenterView_f */
 function inForceCenterView(): void {
-  // cl.viewangles[PITCH] = 0 -- set by the caller
-  // In browser, we just need to reset accumulated mouse
+  const cl = inWebPort.cl;
+  if (cl !== null) cl.viewangles[PITCH] = 0;
 }
 
 /**
@@ -2349,6 +2416,16 @@ export function inMouseMove(): { mx: number; my: number } {
 
   mxAccum = 0;
   myAccum = 0;
+
+  // Reset the totals first, so movement made while held doesn't pile up
+  // (QuakeSpasm IN_MouseMove)
+  if (inLookHeld()) {
+    oldMouseX = 0;
+    oldMouseY = 0;
+    _mouseMove.mx = 0;
+    _mouseMove.my = 0;
+    return _mouseMove;
+  }
 
   if (m_filter.value !== 0) {
     // average with last frame for smoothing
@@ -2372,6 +2449,8 @@ export function inMouseMove(): { mx: number; my: number } {
   return _mouseMove;
 }
 
+const _noTouchMove = { forward: 0, right: 0 };
+
 /**
  * Process all input movement for the current frame.
  * In the original, this called IN_MouseMove and IN_JoyMove.
@@ -2391,9 +2470,13 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
   const cl = inWebPort.cl;
   const cls = inWebPort.cls;
   if (touchIsEnabled()) {
+    // Drained even while held, so what was turned meanwhile doesn't pile up
     const touchLook = touchGetLookDelta();
+    const held = inLookHeld();
 
-    if ((touchLook.yaw !== 0 || touchLook.pitch !== 0) && cl !== null) {
+    if (
+      !held && (touchLook.yaw !== 0 || touchLook.pitch !== 0) && cl !== null
+    ) {
       // Slower while zoomed, as Ironwail scales mouse and gyro look
       // (IN_FovScale); sticks aren't scaled there either
       const fovscale = scrFovScale() * inWebPort.csqcSensitivity();
@@ -2410,7 +2493,7 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
     // capped at the server's maxspeed: the server clamps past it anyway,
     // so capping keeps the whole throw useful with Always Run (web-only;
     // the C has no touch stick).
-    const touchMove = touchGetMoveInput();
+    const touchMove = held ? _noTouchMove : touchGetMoveInput();
     const key = cl_movespeedkey.value;
     const serverMax = inWebPort.movevars.maxspeed;
     const maxspeed = serverMax > 0 ? serverMax : Infinity;
@@ -2454,7 +2537,7 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
   // XR controller movement (polled in inCommands this frame; buttons are
   // handled there). Only while actually playing.
   if (isXRActive()) {
-    if (_keyDest() === key_game && (cls === null || !cls.demoplayback)) {
+    if (!inLookHeld() && (cls === null || !cls.demoplayback)) {
       inXRMove(cmd);
     }
   } else {
@@ -2465,16 +2548,16 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
 
 function inXRMove(cmd: MoveCmd): void {
   const cl = inWebPort.cl;
-  // Left thumbstick → movement
+  // Left thumbstick → movement, at the same speed as the gamepad's
   // Apply deadzone to avoid drift
   const deadzone = 0.15;
   const stickX = Math.abs(xrInput.moveX) > deadzone ? xrInput.moveX : 0;
   const stickY = Math.abs(xrInput.moveY) > deadzone ? xrInput.moveY : 0;
 
   // Stick Y is negative when pushed forward
-  cmd.forwardmove -=
-    (stickY <= 0 ? cl_forwardspeed.value : cl_backspeed.value) * stickY;
-  cmd.sidemove += cl_sidespeed.value * stickX;
+  const speed = inStickSpeed();
+  cmd.forwardmove -= speed * stickY;
+  cmd.sidemove += speed * stickX;
 
   // Right thumbstick → horizontal look (yaw), smooth or snap
   const lookX = xrInput.lookX;
