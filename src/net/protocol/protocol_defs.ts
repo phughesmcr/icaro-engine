@@ -82,7 +82,7 @@ export const PROTOCOL_ICARO = 1015;
 // svcdp_pointparticles (61) and svcdp_pointparticles1 (62), which were 62, 60
 // and 61 until then, and reads svc_skybox, svc_bf, svc_fog and Nehahra's
 // svcdp_showpic and svcdp_hidepic (35, 36, 37, 40, 41) under PROTOCOL_ICARO.
-export const ICARO_REVISION = 15;
+export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;

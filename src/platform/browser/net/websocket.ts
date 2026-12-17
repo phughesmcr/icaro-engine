@@ -31,7 +31,6 @@ import {
   netWithTimeout,
 } from "../../../net/connect.ts";
 import {
-  NET_HANDSHAKE_VERSION,
   NET_MAXMESSAGE,
   NET_PACKET_HEADER_BYTES,
   netMessage,
@@ -569,10 +568,7 @@ async function _wsConnectDirect(
     }
 
     if (reply.versionMismatch === true) {
-      conDPrintf(
-        "Server protocol version " + reply.version + ", client " +
-          NET_HANDSHAKE_VERSION + "\n",
-      );
+      conDPrintf("Server revision " + reply.version + "\n");
     }
 
     if (reply.accepted === false) {

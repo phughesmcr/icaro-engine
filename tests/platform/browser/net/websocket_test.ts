@@ -36,6 +36,9 @@ const { hostState } = await import("../../../../src/host/host_state.ts");
 const keyCodes = await import("../../../../src/platform/key_codes.ts");
 // keys.ts registers the input port, which sets the key destination
 await import("../../../../src/console/keys/keys.ts");
+const { ICARO_REVISION } = await import(
+  "../../../../src/net/protocol/protocol_defs.ts"
+);
 const { svc_disconnect, clc_disconnect, clc_move, clc_nop } = await import(
   "../../../../src/games/shared/protocol.ts"
 );
@@ -239,8 +242,8 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     );
     assertEqual(
       net_framing.netParseHello(pair.client.sent[0]),
-      net_framing.NET_HANDSHAKE_VERSION,
-      "hello version",
+      ICARO_REVISION,
+      "hello revision",
     );
 
     // Server -> client, reliable then unreliable
@@ -513,20 +516,38 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
         "closed after reject",
       );
 
-      // A hello with another version
-      const old = openServerSession();
-      old.pair.client.readyState = OPEN;
-      const hello = net_framing.netBuildHello();
-      hello[hello.length - 1] = net_framing.NET_HANDSHAKE_VERSION + 1;
-      old.pair.client.send(hello);
-      await waitFor(
-        () => old.pair.server.sent.length === 1,
-        1000,
-        "version reply",
-      );
-      reply = net_framing.netParseHandshakeReply(old.pair.server.sent[0]);
-      assertEqual(reply.status, net_framing.HANDSHAKE_REJECT, "rejected");
-      assert(reply.reason.includes("not supported"), "reason: " + reply.reason);
+      // A hello from a build before revision 16, whose version byte was 3,
+      // and one from a newer build
+      for (
+        const [byte, side] of [[3, "older"], [ICARO_REVISION + 1, "newer"]]
+      ) {
+        const old = openServerSession();
+        old.pair.client.readyState = OPEN;
+        const hello = net_framing.netBuildHello();
+        hello[hello.length - 1] = byte;
+        old.pair.client.send(hello);
+        await waitFor(
+          () => old.pair.server.sent.length === 1,
+          1000,
+          "revision reply",
+        );
+        reply = net_framing.netParseHandshakeReply(old.pair.server.sent[0]);
+        assertEqual(reply.status, net_framing.HANDSHAKE_REJECT, "rejected");
+        assertEqual(
+          reply.version,
+          ICARO_REVISION,
+          "with the server's revision",
+        );
+        assert(
+          reply.reason.includes(side + " than this server"),
+          "reason: " + reply.reason,
+        );
+        await waitFor(
+          () => old.pair.client.readyState === CLOSED,
+          1000,
+          "closed after the refusal",
+        );
+      }
 
       // Silence until the handshake timeout
       const silent = openServerSession();
@@ -1084,6 +1105,48 @@ Deno.test("WS: a socket that fails returns to the main menu unless the connect i
   }
 });
 
+Deno.test("WS: a server from before revision 16 refuses the hello, and the client says the server is older", async () => {
+  // its reply to our hello, as its code builds it: "ICARO", its version byte
+  // (3), the refusal status and its own words
+  const text = "Protocol version " + ICARO_REVISION +
+    " not supported (server uses 3)";
+  const old = new Uint8Array([
+    0x49,
+    0x43,
+    0x41,
+    0x52,
+    0x4f,
+    3,
+    net_framing.HANDSHAKE_REJECT,
+    ...new TextEncoder().encode(text),
+  ]);
+  let pair = null;
+  socketFactory = (url) => {
+    pair = createFakeWebSocketPair(url);
+    pair.client.open();
+    pair.server.send(old);
+    return pair.client;
+  };
+  const watch = watchConnectFailure(false);
+  try {
+    const { result } = await captureOutput(() =>
+      client.wsConnect("ws://127.0.0.1:4433")
+    );
+    assertEqual(result, null, "connect result");
+  } finally {
+    watch.restore();
+  }
+  assertEqual(
+    net_framing.netParseHello(pair.client.sent[0]),
+    ICARO_REVISION,
+    "it was sent our revision",
+  );
+  assert(
+    watch.calls.some((call) => call.includes("The server is older")),
+    "told which side is older: " + watch.calls.join(),
+  );
+});
+
 Deno.test("WS: URL helpers", () => {
   assertEqual(
     client.wsToWebSocketURL("https://a.example/mp"),
@@ -1362,8 +1425,8 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
     const old = hello.slice();
     old[old.length - 1] = 1;
     await lines(() => refused("10.2.0.3", old), [
-      "Join refused: 10.2.0.3:1: wrong protocol version (client 1, server " +
-      net_framing.NET_HANDSHAKE_VERSION + ")",
+      "Join refused: 10.2.0.3:1: wrong revision (client 1, server " +
+      ICARO_REVISION + ")",
     ]);
     // The timeouts are short only for the steps that wait for them
     server.WS_SetConfig({ handshakeTimeoutMs: 30 });
