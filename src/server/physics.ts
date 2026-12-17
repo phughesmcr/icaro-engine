@@ -503,10 +503,10 @@ const SV_MOVER: NqMover<Edict, Trace> = {
     }
 
     // Not in id's: bug #73 grounds a player on any solid entity, as
-    // QuakeWorld does, not only a SOLID_BSP one. Only a client, whatever its movetype (pmove predicts it
-    // the same). Not a monster: SV_Physics_Step
-    // adds no gravity to one with FL_ONGROUND, so it would hang in the air
-    // when what it landed on walked off or died.
+    // QuakeWorld does, not only a SOLID_BSP one. A client of any movetype,
+    // which pmove predicts the same. Not a monster: SV_Physics_Step adds no
+    // gravity to one with FL_ONGROUND, so it would hang in the air when what
+    // it landed on walked off or died.
     if (
       trace.plane.normal[2] > 0.7 &&
       (trace.ent.v.solid === SOLID_BSP ||
