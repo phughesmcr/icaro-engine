@@ -615,6 +615,11 @@ function rFanIndexCount(
   return (totalVerts - 2 * totalGeoms) * 3;
 }
 
+/** The list vertex that is polygon vertex `j`. */
+function rFanVertex(j: number): number {
+  return j === 0 ? 0 : j === 1 ? 2 : 3 * j - 5;
+}
+
 /**
  * Copies the distinct vertices of the polygon at list vertex `first` of `data`,
  * `size` values each, into `out`, in the polygon's order.
@@ -627,16 +632,32 @@ function rCopyFanVertices(
 ): void {
   const n = out.length / size;
   for (let j = 0; j < n; j++) {
-    // the list vertex that is polygon vertex j
-    const v = first + (j === 0 ? 0 : j === 1 ? 2 : 3 * j - 5);
+    const v = first + rFanVertex(j);
     for (let c = 0; c < size; c++) out[j * size + c] = data[v * size + c];
+  }
+}
+
+/**
+ * rCopyFanVertices for lightmap coordinates, packed as unorm16. A lit surface's
+ * are inside its lightmap block, so in 0 to 1, and a step is 1/257 of a luxel
+ * of a BLOCK_WIDTH block; an unlit batch reads none.
+ */
+function rPackLightmapCoords(
+  data: Float32Array,
+  first: number,
+  out: Uint16Array,
+): void {
+  for (let j = 0; j < out.length / 2; j++) {
+    const v = (first + rFanVertex(j)) * 2;
+    out[j * 2] = Math.min(1, Math.max(0, data[v])) * 65535 + 0.5;
+    out[j * 2 + 1] = Math.min(1, Math.max(0, data[v + 1])) * 65535 + 0.5;
   }
 }
 
 // Scratch BufferGeometry per triangle count for rWorldSurfaceGeometry; kept
 // across map loads (world polygons have few distinct vertex counts)
 const _worldScratchGeoms = new Map<number, THREE.BufferGeometry>();
-// the same with texLayer and lmPage attributes (merged batches)
+// the same with a layerPage attribute (merged batches)
 const _worldLayerScratchGeoms = new Map<number, THREE.BufferGeometry>();
 
 /**
@@ -674,48 +695,44 @@ export function rWorldSurfaceGeometry(
       new THREE.BufferAttribute(new Float32Array(n * 3), 3),
     );
     geometry.setAttribute(
-      "normal",
-      new THREE.BufferAttribute(new Float32Array(n * 3), 3),
-    );
-    geometry.setAttribute(
       "uv",
       new THREE.BufferAttribute(new Float32Array(n * 2), 2),
     );
     geometry.setAttribute(
       "uv1",
-      new THREE.BufferAttribute(new Float32Array(n * 2), 2),
+      new THREE.BufferAttribute(new Uint16Array(n * 2), 2, true),
     );
     geometry.setAttribute(
       "lmStyles",
       rLightStylesAttribute(new Uint8Array(n * 4)),
     );
     if (texLayer !== null) {
+      // Int16 holds any layer, animation slot and block layer. Normalised,
+      // because WebGPU widens other 16-bit integers to 32.
       geometry.setAttribute(
-        "texLayer",
-        new THREE.BufferAttribute(new Float32Array(n), 1),
-      );
-      geometry.setAttribute(
-        "lmPage",
-        new THREE.BufferAttribute(new Float32Array(n), 1),
+        "layerPage",
+        new THREE.BufferAttribute(new Int16Array(n * 2), 2, true),
       );
     }
     scratch.set(numTriangles, geometry);
   }
+  const attrs = geometry.attributes;
   if (texLayer !== null) {
-    geometry.attributes.texLayer.array.fill(texLayer);
-    geometry.attributes.lmPage.array.fill(lmPage < 0 ? 0 : lmPage);
+    const layerPage = attrs.layerPage.array as Int16Array;
+    for (let i = 0; i < layerPage.length; i += 2) {
+      layerPage[i] = texLayer;
+      layerPage[i + 1] = lmPage < 0 ? 0 : lmPage;
+    }
   }
 
-  const attrs = geometry.attributes;
   rCopyFanVertices(
     desc.position,
     first,
     3,
     attrs.position.array as Float32Array,
   );
-  rCopyFanVertices(desc.normal, first, 3, attrs.normal.array as Float32Array);
   rCopyFanVertices(desc.uv, first, 2, attrs.uv.array as Float32Array);
-  rCopyFanVertices(desc.lmUv, first, 2, attrs.uv1.array as Float32Array);
+  rPackLightmapCoords(desc.lmUv, first, attrs.uv1.array as Uint16Array);
   rCopyFanVertices(
     desc.lmStyles,
     first,

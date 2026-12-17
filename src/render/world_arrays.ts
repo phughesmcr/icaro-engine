@@ -4,8 +4,8 @@
 //
 // GLQuake binds one texture per surface chain. Here every world texture of one
 // size (and mipmap setting) is a layer of one DataArrayTexture, so one
-// BatchedMesh can draw surfaces of many textures: a vertex attribute (texLayer)
-// names the layer, and the material samples the array at it.
+// BatchedMesh can draw surfaces of many textures: a vertex attribute
+// (layerPage's first value, texLayer) names the layer, and the material samples the array at it.
 //
 // A texture animation (+0name, +1name...) is a set of layers. A static texture
 // writes its layer to the vertices; an animated one writes -1 - slot, and the
