@@ -34,7 +34,10 @@ Every rerelease progs (`quakec`, `_hipnotic`, `_rogue`, `_ctf`, `_mg1`,
   falls through to `movetogoal(dist)`, as before. In the published source,
   `ai_run` calls `ai_pathtogoal` only if `USE_ADVANCED_PATHING` is defined
   (`quakec/`; no `.qc` or `progs.src` file defines it) or in horde mode (mg1,
-  mg3).
+  mg3). The shipped `progs.dat` files agree (**confirmed**, from their
+  statements): id1's never calls `ai_pathtogoal`, hipnotic's, rogue's and
+  ctf's never call the builtin, and mg1's, mg3's and dopa's call it only in
+  horde mode.
 - No shipped QC calls `bot_movetopoint` or `bot_followentity`. They are an
   API for mods to steer a bot.
 - `bots/bot.qc` (base, hipnotic, rogue, ctf; not mg1 or mg3) defines
@@ -256,7 +259,9 @@ are evidence, not a specification.
   cache is a pool indexed by edict number.
 
 Only progs that bind `ex_walkpathtogoal` reach this, and only on a map with a
-graph, so classic content is untouched. Open questions for the maintainer:
+graph, so classic content is untouched. Of the shipped progs, that means horde
+mode only (see The QuakeC), and mods that call the builtin. Open questions for
+the maintainer:
 
 - Whether a cvar should switch it off for comparisons with Ironwail.
 - How to keep large monsters off links they don't fit: the check above (with
