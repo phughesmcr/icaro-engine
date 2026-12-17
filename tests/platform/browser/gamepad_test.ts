@@ -34,7 +34,12 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
+// The response the tests below measure: each test starts from these, not
+// from the defaults (IRONWAIL_JOY_DEFAULTS), so a change of default doesn't
+// change every expected number
 const JOY_CVARS = {
+  joy_sensitivity_yaw: "140",
+  joy_sensitivity_pitch: "150",
   joy_deadzone_look: "0.12",
   joy_deadzone_move: "0.15",
   joy_outer_threshold_look: "0",
@@ -64,6 +69,8 @@ function poll(axes) {
   };
 }
 
+const { cl_alwaysrun } = await import("../../../src/client/input.ts");
+
 function withPad(settings, fn) {
   const hadGetGamepads = Object.getOwnPropertyDescriptor(
     navigator,
@@ -77,6 +84,7 @@ function withPad(settings, fn) {
   const oldDest = keyState.keyDest;
   const oldYaw = cl.viewangles[YAW];
   const saved = {};
+  let alwaysrun = null;
 
   try {
     keyState.keyDest = keyCodes.key_game;
@@ -85,10 +93,14 @@ function withPad(settings, fn) {
       saved[name] = cvar.cvarFindVar(name).string;
       cvar.cvarSet(name, settings[name] ?? JOY_CVARS[name]);
     }
+    // the stick walks at cl_forwardspeed: these test its shape, not running
+    alwaysrun = cl_alwaysrun.value;
+    cl_alwaysrun.value = 0;
 
     fn();
   } finally {
     for (const name of Object.keys(saved)) cvar.cvarSet(name, saved[name]);
+    if (alwaysrun !== null) cl_alwaysrun.value = alwaysrun;
     hostTiming.hostFrametime = oldFrametime;
     keyState.keyDest = oldDest;
     cl.viewangles[YAW] = oldYaw;
@@ -101,8 +113,21 @@ function withPad(settings, fn) {
 // inInit registers web_input.ts's cvars
 withInputDom(input, () => {});
 
-Deno.test("gamepad cvars are registered with Ironwail's names and the old feel as default", () => {
-  for (const [name, value] of Object.entries(JOY_CVARS)) {
+// Ironwail in_sdl.c's defaults
+const IRONWAIL_JOY_DEFAULTS = {
+  joy_deadzone_look: "0.175",
+  joy_deadzone_move: "0.175",
+  joy_outer_threshold_look: "0.02",
+  joy_outer_threshold_move: "0.02",
+  joy_exponent: "2",
+  joy_exponent_move: "2",
+  joy_sensitivity_yaw: "240",
+  joy_sensitivity_pitch: "130",
+  joy_deadzone_trigger: "0.2",
+};
+
+Deno.test("gamepad cvars are registered with Ironwail's names and defaults", () => {
+  for (const [name, value] of Object.entries(IRONWAIL_JOY_DEFAULTS)) {
     const v = cvar.cvarFindVar(name);
     if (v === null) throw new Error(`${name} not registered`);
     if (v.string !== value) {
@@ -112,7 +137,7 @@ Deno.test("gamepad cvars are registered with Ironwail's names and the old feel a
   }
 });
 
-Deno.test("the default deadzone matches the old per-axis response on a single axis", () => {
+Deno.test("the pinned deadzone gives the per-axis response on a single axis", () => {
   withPad({}, () => {
     assertNear(
       poll([0, -0.1, 0, 0]).forward,
@@ -120,7 +145,7 @@ Deno.test("the default deadzone matches the old per-axis response on a single ax
       1e-4,
       "inside the move deadzone",
     );
-    // old: ( 0.5 - 0.15 ) / 0.85 of cl_forwardspeed 200
+    // linear: ( 0.5 - 0.15 ) / 0.85 of cl_forwardspeed 200
     assertNear(
       poll([0, -0.5, 0, 0]).forward,
       200 * 0.35 / 0.85,
@@ -148,7 +173,8 @@ Deno.test("the deadzone is radial: a diagonal inside it is ignored, a full diago
     // a square-gate corner (1, 1) has magnitude 1.41: clamped to 1
     const corner = poll([1, -1, 0, 0]);
     assertNear(corner.forward, 200 * Math.SQRT1_2, 1e-4, "corner forward");
-    assertNear(corner.side, 350 * Math.SQRT1_2, 1e-4, "corner side");
+    // one speed both ways (QuakeSpasm IN_JoyMove), not cl_sidespeed
+    assertNear(corner.side, 200 * Math.SQRT1_2, 1e-4, "corner side");
   });
 });
 
@@ -720,7 +746,7 @@ Deno.test("joy_sensitivity_yaw sets the look speed, joy_swapmovelook swaps the s
   const sens = cvar.cvarFindVar("joy_sensitivity_yaw");
   const swap = cvar.cvarFindVar("joy_swapmovelook");
   if (sens === null || swap === null) throw new Error("cvars not registered");
-  assertEqual(sens.string, "140", "default keeps the old look speed");
+  assertEqual(sens.string, "240", "Ironwail's look speed");
   assertEqual(swap.string, "0", "default sticks");
 
   const oldSens = sens.string;
@@ -730,7 +756,7 @@ Deno.test("joy_sensitivity_yaw sets the look speed, joy_swapmovelook swaps the s
       cvar.cvarSet("joy_sensitivity_yaw", "240");
       assertNear(poll([0, 0, 1, 0]).yaw, -240, 1e-4, "joy_sensitivity_yaw 240");
 
-      cvar.cvarSet("joy_sensitivity_yaw", oldSens);
+      cvar.cvarSet("joy_sensitivity_yaw", "140");
       cvar.cvarSet("joy_swapmovelook", "1");
       assertNear(poll([0, 0, 0, -1]).forward, 200, 1e-4, "right stick moves");
       assertNear(poll([1, 0, 0, 0]).yaw, -140, 1e-4, "left stick looks");
@@ -765,4 +791,74 @@ Deno.test("joy_invert flips the look stick's pitch", async () => {
     cvar.cvarSet("joy_invert", oldInvert);
     cl.viewangles[PITCH] = oldPitch;
   }
+});
+
+Deno.test("the left stick moves at one speed: +speed XOR cl_alwaysrun runs at the server's maxspeed", async () => {
+  const { clientMovevars } = await import(
+    "../../../src/client/predict/prediction.ts"
+  );
+  const { inSpeed, cl_alwaysrun } = await import(
+    "../../../src/client/input.ts"
+  );
+  const { cl_forwardspeed } = await import("../../../src/client/cvars.ts");
+  const old = [
+    clientMovevars.maxspeed,
+    inSpeed.state,
+    cl_alwaysrun.value,
+    cl_forwardspeed.value,
+  ];
+  try {
+    withPad({}, () => {
+      clientMovevars.maxspeed = 320;
+      // Browser defaults before (400, off) and after (200, on) the change
+      for (const [fwd, always] of [[200, 0], [200, 1], [400, 0], [400, 1]]) {
+        cl_forwardspeed.value = fwd;
+        cl_alwaysrun.value = always;
+        for (const held of [0, 1]) {
+          inSpeed.state = held;
+          const running = (held === 1) !== (always === 1);
+          const want = running ? 320 : fwd;
+          const tag =
+            ` (cl_forwardspeed ${fwd}, alwaysrun ${always}, +speed ${held})`;
+          const m = poll([1, -1, 0, 0]);
+          assertNear(m.forward, want * Math.SQRT1_2, 1e-3, "forward" + tag);
+          assertNear(m.side, want * Math.SQRT1_2, 1e-3, "side" + tag);
+        }
+      }
+
+      // The server's maxspeed isn't known yet: run at the key's multiple
+      clientMovevars.maxspeed = 0;
+      cl_forwardspeed.value = 200;
+      cl_alwaysrun.value = 1;
+      inSpeed.state = 0;
+      assertNear(poll([0, -1, 0, 0]).forward, 400, 1e-3, "maxspeed 0");
+    });
+  } finally {
+    [clientMovevars.maxspeed, inSpeed.state, cl_alwaysrun.value] = old;
+    cl_forwardspeed.value = old[3];
+  }
+});
+
+Deno.test("sticks and the mouse turn nothing in a paused game or outside it", () => {
+  withPad({}, () => {
+    const oldPaused = cl.paused;
+    const oldDest = keyState.keyDest;
+    try {
+      assertNear(poll([0, 0, 1, 0]).yaw, -140, 1e-4, "turns in game");
+
+      cl.paused = 1;
+      const held = poll([1, -1, 1, 0]);
+      assertNear(held.yaw, 0, 1e-6, "paused: no turn");
+      assertNear(held.forward, 0, 1e-6, "paused: no move");
+      cl.paused = 0;
+
+      for (const dest of [keyCodes.key_message, keyCodes.key_console]) {
+        keyState.keyDest = dest;
+        assertNear(poll([0, 0, 1, 0]).yaw, 0, 1e-6, "keyDest " + dest);
+      }
+    } finally {
+      cl.paused = oldPaused;
+      keyState.keyDest = oldDest;
+    }
+  });
 });

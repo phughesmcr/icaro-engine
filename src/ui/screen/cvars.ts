@@ -71,6 +71,13 @@ export const scr_showfps = {
   archive: true,
   flags: URL_SAFE,
 };
+/**
+ * Whether +showscores is held, kept by the game's status bar (sbarState lives
+ * in the game layer, which the screen may not import). The clock shows with
+ * the scores.
+ */
+export const scrScores = { held: false };
+
 export const scr_clock = {
   name: "scr_clock",
   string: "0",

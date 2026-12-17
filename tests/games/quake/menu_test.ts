@@ -15,6 +15,9 @@ import {
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
+const { saveSetGameDir } = await import(
+  "../../../src/platform/save_names.ts"
+);
 const cmd = await import("../../../src/console/cmd.ts");
 const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
@@ -488,11 +491,8 @@ Deno.test("with the touch overlay up, Options has finger-sized rows that act on 
     // and the long ones page through every row
     const pages = (name) => {
       const count = menu_dispatch.mMenuRows().length;
-      assertEqual(
-        pagedRows().join(),
-        Array.from({ length: count }, (_, i) => i).join(),
-        name,
-      );
+      // (a list's gaps are rows to the pages but none to the agent)
+      assertEqual(pagedRows().length, count, name);
       // the menus keep their cursors, and later tests start from the first row
       cursorTo(menu_dispatch.mMenuRows()[0].id);
     };
@@ -617,6 +617,8 @@ Deno.test("load menu discovers and opens browser save slots, rerelease ones by t
   // a 2021 rerelease save, written on Windows: its comment follows the game
   saved.set("quake_save_s0", "6\r\nid1\r\n" + comment + "\r\nrest");
   saved.set("quake_save_s19", "5\n" + comment + "\nrest");
+  // another game directory's, which the list must not show
+  saved.set("quake_save:hipnotic:s1", "5\nnot_id1s\nrest");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     value: {
@@ -679,7 +681,23 @@ Deno.test("load menu discovers and opens browser save slots, rerelease ones by t
     menu_dispatch.mKeydown(keyCodes.K_ENTER);
     cmd.cbufExecute();
     assertEqual(loadedSlot, "s19", "last save slot");
+
+    // Down from s0 to s1: unused in id1, so Enter loads nothing
+    loadedSlot = null;
+    cmd.cmdExecuteString("menu_load");
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    cmd.cbufExecute();
+    assertEqual(loadedSlot, null, "another directory's save listed");
+    // in that directory the same row is its own
+    saveSetGameDir("hipnotic");
+    cmd.cmdExecuteString("menu_load");
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    cmd.cbufExecute();
+    assertEqual(loadedSlot, "s1", "the running directory's save");
   } finally {
+    saveSetGameDir(null);
     if (oldStorageDescriptor === undefined) {
       delete globalThis.localStorage;
     } else {

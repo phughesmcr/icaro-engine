@@ -16,6 +16,9 @@ import {
   MSG_COORD_FLOAT,
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
+  MSG_NOTE_ANGLE8,
+  MSG_NOTE_COORD,
+  MSG_NOTE_MAX,
   msgState,
 } from "./msg_state.ts";
 
@@ -193,10 +196,25 @@ export function msgReadString(): string {
 }
 
 /**
+ * Notes where a value begins, for the demo recorder. A read again from an
+ * earlier place (a handler that rewinds) is not noted twice.
+ */
+function msgNote(kind: typeof MSG_NOTE_COORD | typeof MSG_NOTE_ANGLE8): void {
+  const n = msgState.msgNoteCount;
+  const at = msgState.msgReadCount;
+  if (n > 0 && at <= msgState.msgNotePos[n - 1]) return;
+  if (n === MSG_NOTE_MAX) return;
+  msgState.msgNotePos[n] = at;
+  msgState.msgNoteKind[n] = kind;
+  msgState.msgNoteCount = n + 1;
+}
+
+/**
  * Reads a coordinate using `msgState.msgCoordMode`.
  * @see WinQuake/common.c MSG_ReadCoord
  */
 export function msgReadCoord(): number {
+  if (msgState.msgNoteOn) msgNote(MSG_NOTE_COORD);
   const mode = msgState.msgCoordMode;
   switch (mode) {
     case MSG_COORD_INT32_8:
@@ -223,6 +241,7 @@ export function msgReadCoord(): number {
  */
 export function msgReadAngle(): number {
   const mode = msgState.msgAngleMode;
+  if (msgState.msgNoteOn && mode === MSG_ANGLE_8) msgNote(MSG_NOTE_ANGLE8);
   switch (mode) {
     case MSG_ANGLE_8:
       return msgReadChar() * (360.0 / 256);

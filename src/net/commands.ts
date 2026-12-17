@@ -175,10 +175,8 @@ export function netSlistF(): void {
     return;
   }
 
-  if (!netState.slistSilent) {
-    conPrintf("Looking for Quake servers...\n");
-    printSlistHeader();
-  }
+  conPrintf("Looking for Quake servers...\n");
+  printSlistHeader();
 
   netState.slistInProgress = true;
   slistStartTime = sysFloatTime();
@@ -193,9 +191,6 @@ export function netSlistF(): void {
 export function slistSend() {
   const numdrivers = netState.netNumDrivers;
   for (let i = 0; i < numdrivers; i++) {
-    if (!netState.slistLocal && i === 0) {
-      continue;
-    }
     if (netDrivers[i].initialized === false) {
       continue;
     }
@@ -210,18 +205,13 @@ export function slistSend() {
 export function slistPoll() {
   const numdrivers = netState.netNumDrivers;
   for (let i = 0; i < numdrivers; i++) {
-    if (!netState.slistLocal && i === 0) {
-      continue;
-    }
     if (netDrivers[i].initialized === false) {
       continue;
     }
     netDrivers[i].searchForHosts(false);
   }
 
-  if (!netState.slistSilent) {
-    printSlist();
-  }
+  printSlist();
 
   const time = sysFloatTime();
   if (time - slistStartTime < 1.5) {
@@ -230,12 +220,8 @@ export function slistPoll() {
   }
   slistPollTime = Infinity;
 
-  if (!netState.slistSilent) {
-    printSlistTrailer();
-  }
+  printSlistTrailer();
   netState.slistInProgress = false;
-  netState.slistSilent = false;
-  netState.slistLocal = true;
 }
 
 /**

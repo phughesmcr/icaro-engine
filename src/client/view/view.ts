@@ -107,8 +107,6 @@ const v_ipitch_level = new Cvar("v_ipitch_level", "0.3", false);
 const v_idlescale = new Cvar("v_idlescale", "0", false, false, URL_SAFE);
 
 export const crosshair = new Cvar("crosshair", "0", true, false, URL_SAFE); // view.c: "0", archived
-export const cl_crossx = new Cvar("cl_crossx", "0", false);
-export const cl_crossy = new Cvar("cl_crossy", "0", false);
 
 const gl_cshiftpercent = new Cvar(
   "gl_cshiftpercent",
@@ -156,8 +154,8 @@ const cshiftpercentCvars = [
 ];
 
 // FitzQuake/Ironwail v_gunkick: 0 no kick, 1 id's kick, 2 kick lerped
-// between server updates. Ironwail defaults to 2; 1 keeps id's behaviour.
-export const v_gunkick = new Cvar("v_gunkick", "1", true, false, URL_SAFE); //johnfitz
+// between server updates. Defaults to 2, as Ironwail.
+export const v_gunkick = new Cvar("v_gunkick", "2", true, false, URL_SAFE); //johnfitz
 // QuakeSpasm/Ironwail (from MarkV): 1 keeps id's gun position fudging below.
 // Deviation: they default it to 0, which drops the fudge; 1 keeps id's view.
 export const r_viewmodel_quake = new Cvar(
@@ -620,7 +618,10 @@ function vCalcPowerupCshift() {
   }
 }
 
-/** @see WinQuake/view.c V_CalcBlend */
+/**
+ * @see WinQuake/view.c V_CalcBlend
+ * @see Ironwail Quake/view.c V_CalcBlend
+ */
 export function vCalcBlend(): void {
   let r = 0;
   let g = 0;
@@ -629,6 +630,12 @@ export function vCalcBlend(): void {
 
   for (let j = 0; j < NUM_CSHIFTS; j++) {
     if (gl_cshiftpercent.value === 0) {
+      continue;
+    }
+
+    // QuakeSpasm/Ironwail (johnfitz): only the leaf contents' colour shift
+    // during intermission, so a powerup or damage tint doesn't stay over it
+    if (cl.intermission !== 0 && j !== CSHIFT_CONTENTS) {
       continue;
     }
 
@@ -1163,8 +1170,6 @@ export function vInit(): void {
   cvarRegisterVariable(crosshair);
   cvarRegisterVariable(v_gunkick); //johnfitz
   cvarRegisterVariable(r_viewmodel_quake);
-  cvarRegisterVariable(cl_crossx);
-  cvarRegisterVariable(cl_crossy);
 
   buildGammaTable(1.0); // no gamma yet
   cvarRegisterVariable(v_gamma);

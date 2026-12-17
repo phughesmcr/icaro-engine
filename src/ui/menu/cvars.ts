@@ -76,6 +76,7 @@ export const advancedPages: MenuCvarPage[] = [
 			{ label: 'Status bar size', cvar: 'scr_sbarscale', values: SCALES, names: SCALE_NAMES },
 			{ label: 'Console size', cvar: 'scr_conscale', values: SCALES, names: SCALE_NAMES },
 			{ label: 'Menu size', cvar: 'scr_menuscale', values: SCALES, names: SCALE_NAMES },
+			{ label: 'HUD style', cvar: 'hudstyle', values: [ 0, 1, 2 ], names: [ 'classic', 'modern', 'modern 2' ] },
 			{ label: 'HUD opacity', cvar: 'scr_sbaralpha', min: 0, max: 1, step: 0.05 },
 			{ label: 'Show FPS', cvar: 'scr_showfps' },
 			{ label: 'Show clock', cvar: 'scr_clock' },
@@ -187,8 +188,8 @@ export const advancedPages: MenuCvarPage[] = [
 		items: [
 			{ label: 'Pad look yaw', cvar: 'gp_look_yaw', min: 0.25, max: 3, step: 0.25 },
 			{ label: 'Pad look pitch', cvar: 'gp_look_pitch', min: 0.25, max: 3, step: 0.25 },
-			{ label: 'Move deadzone', cvar: 'joy_deadzone_move', min: 0, max: 0.4, step: 0.01 },
-			{ label: 'Look deadzone', cvar: 'joy_deadzone_look', min: 0, max: 0.4, step: 0.01 },
+			{ label: 'Move deadzone', cvar: 'joy_deadzone_move', min: 0, max: 0.4, step: 0.025 },
+			{ label: 'Look deadzone', cvar: 'joy_deadzone_look', min: 0, max: 0.4, step: 0.025 },
 			{ label: 'Move outer zone', cvar: 'joy_outer_threshold_move', min: 0, max: 0.3, step: 0.02 },
 			{ label: 'Look outer zone', cvar: 'joy_outer_threshold_look', min: 0, max: 0.3, step: 0.02 },
 			{ label: 'Move curve', cvar: 'joy_exponent_move', min: 1, max: 4, step: 0.25 },

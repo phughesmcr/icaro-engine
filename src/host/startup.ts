@@ -12,6 +12,7 @@
 // fields, and the timing globals hostTiming's (sim/frame_clock.ts). C's
 // host_client is the client of the command context (cmd_state.ts).
 
+import { saveSetGameDir } from "../platform/save_names.ts";
 import { sysPrintf } from "../platform/sys.ts";
 import {
   storageGetSetting,
@@ -207,7 +208,7 @@ export function hostFindMaxClients() {
 // Startup configs
 
 /**
- * Web-only: WASD, space, mouse, zoom and always run, over the base's
+ * Web-only: WASD, space, mouse and zoom, over the base's
  * default.cfg. Deviation: z holds Ironwail's +zoom; Ironwail's and id's
  * F11 zoom bind is the browser's fullscreen key.
  */
@@ -217,9 +218,7 @@ const WEB_DEFAULTS = "bind w +forward\n" +
   "bind d +moveright\n" +
   "bind SPACE +jump\n" +
   "bind MOUSE1 +attack\n" +
-  "bind z +zoom\n" +
-  "cl_forwardspeed 400\n" +
-  "cl_backspeed 400\n";
+  "bind z +zoom\n";
 
 let hostWebdefaultsDone = false;
 let hostSavedconfigDone = false;
@@ -447,6 +446,8 @@ export async function hostInit(
   cmdInit(game.manifest.defaultCfg);
   if (clhost !== null) clhost.initPreLocal();
   comInit(); // registers "registered" and runs comCheckRegistered
+  // the directories are mounted: saves are this one's
+  saveSetGameDir(comModDirs()[0]?.name ?? null);
   hostInitLocal(game);
 
   conPrintf("Icaro Engine Version 1.09\n");

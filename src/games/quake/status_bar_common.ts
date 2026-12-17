@@ -64,14 +64,15 @@ export const scr_sbaralpha = {
 };
 // Ironwail gl_screen.c scr_hudstyle, named "hudstyle": 0 classic, 1 modern
 // with the ammo counts at the bottom centre, 2 modern with them at the right,
-// 3 QuakeWorld. Deviation: Ironwail defaults it to 2; 0 keeps the classic
-// status bar. 3 draws the classic bar here (the QW layout isn't ported).
+// 3 QuakeWorld. Defaults to 2, as Ironwail. 3 draws the classic bar here (the
+// QW layout isn't ported). The touch HUD (touch_hud) replaces it on touch.
 /** @see Ironwail Quake/gl_screen.c scr_hudstyle */
 export const scr_hudstyle = {
   name: "hudstyle",
-  string: "0",
-  value: 0,
+  string: "2",
+  value: 2,
   archive: true,
+  flags: URL_SAFE,
 };
 // Icaro: a HUD along the top for touch screens (status_bar_touch.ts), in place
 // of hudstyle's while the player plays by touch. No reference has one.
@@ -301,7 +302,10 @@ export function sbarInventoryBarPic(): ClientPic {
   return sbPics.sbIbar;
 }
 
-/** sbarDrawNum through drawPic (the classic or the modern HUD's) */
+/**
+ * sbarDrawNum through drawPic (the classic or the modern HUD's)
+ * @see Ironwail Quake/sbar.c Sbar_DrawNum
+ */
 export function sbarDrawNumWith(
   drawPic: (x: number, y: number, pic: ClientPic) => void,
   x: number,
@@ -310,8 +314,11 @@ export function sbarDrawNumWith(
   digits: number,
   color: number,
 ): void {
+  // Deviation (QuakeSpasm/Ironwail): cap high values at 999 instead of
+  // truncating to the rightmost digits as id does. Negatives are not
+  // clamped there either, so -1250 still shows its rightmost digits.
   // Sbar_itoa: integer to decimal, with a leading '-' for negatives
-  const str = String(Math.trunc(num));
+  const str = String(Math.min(999, Math.trunc(num)));
   const l = str.length;
   let ptr = 0;
 

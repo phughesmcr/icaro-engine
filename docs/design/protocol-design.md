@@ -44,7 +44,7 @@ as Hexen II and custom Icaro games.
   stream from a versioned one by the same byte.
 - Features are not negotiated. A client plays one revision, and the revision
   fixes every layout, so signon buffers, which are shared by all clients and
-  recorded in demos, are the same for every client.
+  replayed from a server's stream, are the same for every client.
 - Entities, players and statics carry their extension fields in the messages
   that already describe them: `PE_EXTEND2` and `PF_EXTEND` are the extend bits,
   and a field costs nothing while it keeps its value. Baselines may later move
@@ -131,8 +131,9 @@ string  sounds[]...   then a 0 byte
   failure, not a misparse. Over the network they never get that far, because
   the transport handshake carries the revision too (see Transports).
 - **Legacy demos.** The client refuses a stream with no
-  hello, or of another revision. Icaro is pre-release, so older 1015 demos
-  don't play.
+  hello, or of another revision. Icaro no longer records 1015 demos (recordings
+  are protocol 999, see [demo-recording](demo-recording.md)), and `playdemo` of
+  a 1015 one says it is an old Icaro recording.
 - **Game id.** The id names the message set, not the game directory. `rogue`,
   `hipnotic`, `mg1` and the other mods all use `"quake"`. A profile id is never
   reused for a different set.
@@ -207,8 +208,8 @@ or clientdata bit or an escape id is a new revision, whatever its size.
   in its search path when the map spawned, or zeroes. The client hashes the
   program it loads and runs it as the full CSQC only when both match (a
   15, 666 or 999 demo, which has no hello, runs it full as QuakeSpasm-Spiked
-  does); else the HUD set only. Demos record the hello, so an Icaro demo keeps
-  the identity it was made with.
+  does); else the HUD set only. A recording is protocol 999 and has no hello, so
+  it plays the same way.
 - **Revision 11 sends the program's own entities.** A client whose program
   takes them says so with `enablecsqc`; the server then sends it each
   `SendEntity` edict as an update instead of a packet entity
@@ -517,9 +518,10 @@ adds escape ids from `0x8000`, or registers its own profile id.
     have no transport handshake.
 - **Loopback and demos.** These have no transport handshake. The hello is their
   only source of truth.
-- **Unused constants.** `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT` belong to
-  NetQuake's datagram driver, which Icaro doesn't use. They can be deleted, or
-  kept to mirror `net.h`; either way they take no part in versioning.
+- **NetQuake's datagram constants.** `NET_PROTOCOL_VERSION` and the `CCREQ_*`
+  and `CCREP_*` codes belong to NetQuake's datagram driver, which Icaro doesn't
+  have. They are gone; versioning uses only the transport hello and
+  `svc_serverinfo`.
 
 ### Client dispatch and the 15, 666 and 999 readers
 

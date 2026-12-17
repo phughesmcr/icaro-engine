@@ -319,10 +319,6 @@ Prediction, in units, with lag as each way:
   predicted, so the view jumps by 70 to 230 units at 100 ms as it catches and lets
   go. QuakeWorld's does too. The cure is a wider limit on smoothing, or predicting
   the hook. (unchecked in a browser)
-- Walking exactly head-on into a wall while 1/16 to 2 units inside its corner stops the
-  player dead, as in QuakeWorld: `lq_e1m2` by door 12, `setpos 1599.5 1240 -8 0
-  270 0` and `+forward`. Two degrees to either side, they slide past. NetQuake's
-  `SV_TryUnstick` freed them.
 - A client can't see the packets it loses towards the server, or other players'
   loss. That needs a change to the protocol.
 

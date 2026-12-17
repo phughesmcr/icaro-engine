@@ -2,7 +2,7 @@
 // the Options menu, and the Video menu that stands in for C's
 
 import { cl_alwaysrun } from "../../client/input.ts";
-import { cl_forwardspeed, lookspring, lookstrafe } from "../../client/cvars.ts";
+import { lookspring, lookstrafe } from "../../client/cvars.ts";
 import { m_pitch, sensitivity } from "../../client/connection.ts";
 import { scrModalMessage } from "../screen/modal.ts";
 import { scr_viewsize } from "../../client/cvars.ts";
@@ -125,15 +125,7 @@ function mAdjustSliders(dir: number) {
       break;
 
     case 9: // always run
-      // QuakeSpasm's cl_alwaysrun also counts as on, and turning off clears it
-      if (cl_forwardspeed.value > 200 || cl_alwaysrun.value !== 0) {
-        cvarSetValue("cl_alwaysrun", 0);
-        cvarSetValue("cl_forwardspeed", 200);
-        cvarSetValue("cl_backspeed", 200);
-      } else {
-        cvarSetValue("cl_forwardspeed", 400);
-        cvarSetValue("cl_backspeed", 400);
-      }
+      cvarSetValue("cl_alwaysrun", cl_alwaysrun.value !== 0 ? 0 : 1);
 
       break;
 
@@ -219,7 +211,7 @@ const optionsRows: readonly OptionsRow[] = [
   {
     id: "options.always_run",
     label: "            Always Run",
-    on: () => cl_forwardspeed.value > 200 || cl_alwaysrun.value !== 0,
+    on: () => cl_alwaysrun.value !== 0,
   },
   {
     id: "options.invert_mouse",

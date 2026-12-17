@@ -62,7 +62,7 @@ of its loose files that Icaro's servers and `deno task client-build` write.
 | `vid_vsync` | QS, IW | done | |
 | Raw mouse input (`in_rawmouse`) | Icaro | done | where the browser allows it |
 | A Mouse Look menu entry | IW | missing | `freelook` is a cvar only |
-| Gamepad sticks, deadzones and response curve | QS, IW | done | `joy_sensitivity_yaw` and `_pitch` set the turning speed, `joy_invert` and `joy_swapmovelook` the sticks |
+| Gamepad sticks, deadzones and response curve | QS, IW | done | defaults are Ironwail's; `joy_sensitivity_yaw` and `_pitch` set the turning speed, `joy_invert` and `joy_swapmovelook` the sticks |
 | Pad buttons bound in the Keys menu | QS, IW | done | |
 | Rumble (`joy_rumble`) | IW | done | |
 | `joy_flick*`, `joy_device`, aiming by a gamepad's gyro | IW | missing | touch has its own gyro aiming |
@@ -79,14 +79,17 @@ of its loose files that Icaro's servers and `deno task client-build` write.
 
 ## Decisions
 
+- A key is known by its place on the keyboard (`event.code`, as SDL scancodes do in
+  QuakeSpasm), so binds and saved key names don't change with Shift or the layout. What
+  a press types into the console, chat and menu fields is the character the browser
+  reports (`event.key`), passed to `keyEvent` as `text`. Ctrl, Alt (but not Option on a Mac) and Cmd chords and
+  named keys carry none, and the on-screen keyboard has none, so the US shift table
+  makes it.
 - A game directory needs no `pak0.pak`.
 - File names in paks ignore case; in id's and QuakeSpasm's they don't.
 - A pak entry that points outside its pak is skipped with a warning, and the rest
   still load.
 - `vid_vsync` is 1; QuakeSpasm and Ironwail use 0.
-- The sticks keep Icaro's older feel, not Ironwail's: deadzones of 0.15 (move) and
-  0.12 (look), a straight response, turning at 140 and 150 degrees a second, and
-  triggers that fire half-way.
 - There are no `KP_*` keys: the number pad shares its keys with the arrows, as in
   WinQuake.
 - The built-in `default.cfg` leaves out three of Ironwail's lines:

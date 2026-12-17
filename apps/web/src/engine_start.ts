@@ -60,7 +60,7 @@ import {
 } from "../../../src/platform/browser/autosave.ts";
 import { web_autosave } from "../../../src/host/commands/save_page.ts";
 import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
-import { SAVE_STORAGE_PREFIX } from "../../../src/platform/save_names.ts";
+import { saveKey, saveSetContent } from "../../../src/platform/save_names.ts";
 import { pakDropPrefetched } from "../../../src/platform/pak_prefetch.ts";
 import {
   serverWorkerPrintNotStarted,
@@ -257,7 +257,7 @@ export function engineStartMapStep(): "wait" | "start" | "drop" {
   if (
     web_autosave.value !== 0 &&
     autosaveParseMeta(autosaveReadMeta(), now) !== null &&
-    storageGetSetting(SAVE_STORAGE_PREFIX + autosaveReadSlot(now)) !== null
+    storageGetSetting(saveKey(autosaveReadSlot(now))) !== null
   ) return "wait";
   return "start";
 }
@@ -406,6 +406,7 @@ export async function engineStart(
   }
 
   sysSetPageContent(base ?? "id1", comGameDirArgs(parms.argv));
+  saveSetContent(basedir);
   netSetOfficialServers(OFFICIAL_SERVERS);
 
   // The local server runs in a Worker, which loads its code meanwhile
@@ -513,6 +514,7 @@ export async function engineStart(
   if (typeof serverWorker !== "string") {
     serverWorker.install({
       baseURL: location.href,
+      basedir,
       argv: parms.argv,
       game: game.manifest.name,
       mounts,

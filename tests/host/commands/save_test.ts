@@ -23,6 +23,9 @@ const pr_edict = await import("../../../src/vm/edict.ts");
 const progs = await import("../../../src/vm/progs.ts");
 const server_init = await import("../../../src/server/server_init.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
+const { saveSetGameDir } = await import(
+  "../../../src/platform/save_names.ts"
+);
 const { comAddPack, comFindFile } = await import(
   "../../../src/fs/game_files.ts"
 );
@@ -133,6 +136,19 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
       "map name fallback",
     );
 
+    // another game directory neither sees nor overwrites id1's slot
+    const id1T1 = store.get("quake_save_t1");
+    saveSetGameDir("hipnotic");
+    const refused = output(() =>
+      cmd.cmdExecuteString("load t1", cmd_state.srcCommand)
+    );
+    assertEqual(refused.includes("couldn't open"), true, refused);
+    client.cl.levelname = "another mod";
+    output(() => cmd.cmdExecuteString("save t1", cmd_state.srcCommand));
+    assertEqual(store.get("quake_save_t1"), id1T1, "id1's slot");
+    assertEqual(store.has("quake_save:hipnotic:t1"), true, "hipnotic's slot");
+    saveSetGameDir(null);
+
     output(() => cmd.cmdExecuteString("load t1", cmd_state.srcCommand));
     assertEqual(server.sv.loadgame, true, "loaded");
     assertEqual(server.sv.numEdicts, before, "every edict loaded");
@@ -172,6 +188,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     const want = [svc_setangle, 21, 64, 0].join(","); // 30 and 90 degrees
     assertEqual(bytes.includes(want), true, "svc_setangle from v_angle");
   } finally {
+    saveSetGameDir(null);
     hostShutdownServer(false);
     client.cls.state = oldState;
     if (oldNavStorage === undefined) {

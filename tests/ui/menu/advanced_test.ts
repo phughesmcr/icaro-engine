@@ -249,7 +249,8 @@ Deno.test("advanced menu: every row is a real cvar whose default the row can rea
         );
         for (const v of item.values) {
           assertEqual(
-            mCvarItemFormat(item, v).length <= 6,
+            // a choice row has no slider, so its text may run to x 220
+            mCvarItemFormat(item, v).length <= 8,
             true,
             name + ": value text fits",
           );

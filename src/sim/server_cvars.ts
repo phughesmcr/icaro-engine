@@ -64,22 +64,6 @@ export const sv_gameplayfix_bouncedownslopes = new Cvar(
   "sv_gameplayfix_bouncedownslopes",
   "0",
 );
-/** Bug #73: a player standing on a monster, box or player is on the ground */
-export const sv_gameplayfix_entityground = new Cvar(
-  "sv_gameplayfix_entityground",
-  "0",
-);
-/**
- * Bug #10: a player sliding down a crease between two planes keeps its speed.
- * DarkPlaces always normalises the crease direction (SV_FlyMove, "slowed
- * falling in corners", thanks to taniwha of QuakeForge); id, QuakeSpasm and
- * Ironwail don't.
- * @see DarkPlaces sv_phys.c SV_FlyMove
- */
-export const sv_gameplayfix_creasevelocity = new Cvar(
-  "sv_gameplayfix_creasevelocity",
-  "0",
-);
 /**
  * Bug #5: in the air, a player's own acceleration cannot take its horizontal
  * speed above sv_maxspeed times this (strafe-jumping stops gaining); 0 is
@@ -88,11 +72,6 @@ export const sv_gameplayfix_creasevelocity = new Cvar(
  * @see Quakespasm-Spiked Quake/pr_ext.c pm_bunnyspeedcap
  */
 export const pm_bunnyspeedcap = new Cvar("pm_bunnyspeedcap", "0");
-/** Bug #2: a tossed entity splashes when it crosses the waterline in flight */
-export const sv_gameplayfix_tosssplash = new Cvar(
-  "sv_gameplayfix_tosssplash",
-  "0",
-);
 /**
  * The sound of a tossed entity entering or leaving water; empty for none. The
  * game gives the default (setPhysicsSoundDefaults).
@@ -170,10 +149,7 @@ export function registerServerCvars(sounds: PhysicsSounds | null): void {
   cvarRegisterVariable(sv_gameplayfix_bouncedownslopes);
   cvarRegisterVariable(sv_gameplayfix_maxvelocitylength);
   cvarRegisterVariable(sv_gameplayfix_elevators);
-  cvarRegisterVariable(sv_gameplayfix_entityground);
-  cvarRegisterVariable(sv_gameplayfix_creasevelocity);
   cvarRegisterVariable(pm_bunnyspeedcap);
-  cvarRegisterVariable(sv_gameplayfix_tosssplash);
   setPhysicsSoundDefaults(sounds);
   cvarRegisterVariable(sv_sound_watersplash);
   cvarRegisterVariable(sv_sound_land);

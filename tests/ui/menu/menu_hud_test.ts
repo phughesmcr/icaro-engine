@@ -18,9 +18,13 @@ const menu_state_ns = await import(
 const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
   "../../../src/ui/canvas.ts"
 );
-const { scrFormatClock, scrFormatFPS } = await import(
+const { scrFormatClock, scrFormatFPS, scrIsClockVisible } = await import(
   "../../../src/ui/screen/overlays.ts"
 );
+const { scr_clock, scrScores } = await import(
+  "../../../src/ui/screen/cvars.ts"
+);
+const { cl } = await import("../../../src/client/session.ts");
 
 // Runs fn with the menu set up and a window stub for gl_draw's virtual size
 function withMenu(fn) {
@@ -282,7 +286,8 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
 
     // Moving the cursor off the top of the view scrolls the list
     keysSelect(move, 0);
-    for (let i = 0; i < 18; i++) {
+    // (the gap after the weapons takes no step)
+    for (let i = 0; i < 17; i++) {
       menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }
     assertEqual(keysScroll(), 1, "cursor row 18 scrolls one row");
@@ -293,20 +298,32 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
     keysSelect(move, 0);
     const w = drawGetVirtualWidth();
     const h = drawGetVirtualHeight();
-    menu_dispatch.mTouchInput(
-      100 + (w - 320) / 2,
-      48 + 18 * 8 + 4 + (h - 200) / 2,
-      w,
-      h,
+    const tapBelow = () =>
+      menu_dispatch.mTouchInput(
+        100 + (w - 320) / 2,
+        48 + 18 * 8 + 4 + (h - 200) / 2,
+        w,
+        h,
+      );
+    tapBelow();
+    assertEqual(keysScroll(), 18, "tap below the list scrolls a page");
+    tapBelow();
+    assertEqual(keysScroll(), last, "and the next to the end");
+    const tapAbove = () =>
+      menu_dispatch.mTouchInput(
+        100 + (w - 320) / 2,
+        48 - 4 + (h - 200) / 2,
+        w,
+        h,
+      );
+    tapAbove();
+    assertEqual(
+      keysScroll(),
+      last - 18,
+      "tap above the list scrolls a page back",
     );
-    assertEqual(keysScroll(), last, "tap below the list scrolls to the end");
-    menu_dispatch.mTouchInput(
-      100 + (w - 320) / 2,
-      48 - 4 + (h - 200) / 2,
-      w,
-      h,
-    );
-    assertEqual(keysScroll(), 0, "tap above the list scrolls back");
+    tapAbove();
+    assertEqual(keysScroll(), 0, "and the next to the top");
 
     // Row 3 is the axe. Binding it leaves impulse 10 and 12 keys alone:
     // id's prefix match took them for impulse 1 keys and unbound them.
@@ -354,4 +371,27 @@ Deno.test("scr_showfps and scr_clock format as QuakeSpasm does", () => {
   assertEqual(scrFormatClock(0), "0:00", "start of the level");
   assertEqual(scrFormatClock(65.9), "1:05", "seconds are truncated");
   assertEqual(scrFormatClock(3600), "60:00", "minutes keep counting");
+});
+
+Deno.test("the clock shows with scr_clock, or while the scores are up", () => {
+  const savedClock = scr_clock.value;
+  const savedHealth = cl.stats[0];
+  try {
+    cl.stats[0] = 100;
+    scr_clock.value = 0;
+    scrScores.held = false;
+    assertEqual(scrIsClockVisible(), false, "off");
+    scrScores.held = true;
+    assertEqual(scrIsClockVisible(), true, "+showscores held");
+    scrScores.held = false;
+    cl.stats[0] = 0;
+    assertEqual(scrIsClockVisible(), true, "dead: the scores show");
+    cl.stats[0] = 100;
+    scr_clock.value = 2;
+    assertEqual(scrIsClockVisible(), true, "any non-zero scr_clock");
+  } finally {
+    scr_clock.value = savedClock;
+    cl.stats[0] = savedHealth;
+    scrScores.held = false;
+  }
 });

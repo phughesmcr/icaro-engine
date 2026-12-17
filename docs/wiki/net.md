@@ -48,23 +48,23 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 | Agreeing on FTE extensions with a server (`cmd pext`, `cl_nopext`) | QSS | missing | Icaro's own protocol has client QuakeC's entities and messages built in |
 | Demos in protocols BJP3 and DP7 | QSS | missing | refused |
 | Demos with `PEXT_CHUNKEDDOWNLOADS`, `PEXT_SHOWPIC` or `PEXT_CUSTOMTEMPEFFECTS` | FTE | missing | refused, as in Quakespasm-Spiked |
-| Recording a demo that other engines can play | QS, IW | missing | recordings are in Icaro's protocol, and play only in a build with the same revision |
+| Recording demos in protocol 999 (`record`, `src/client/net/record.ts`) | QS, IW | done | built from what the client parsed; other engines should play them, but none has been tried (see Open issues) |
 | QuakeWorld's packets and demos | QW | not planned | its packet format; its ideas are in Icaro's own protocol ([netplay](netplay.md)), and its limit on how fast a client is sent data is ported |
 
 ## Open issues
 
+- Recordings are protocol 999, written for QuakeSpasm and Ironwail, but nobody has
+  played one in either yet; the tests read them with a reader written from
+  QuakeSpasm's source, not with the engines. (unchecked)
+  [demo-recording](../design/demo-recording.md) is the design. What a recording
+  leaves out: effect bits above the eighth, Icaro's own extension messages
+  (entity effects and trails; a static entity's scale is kept), messages other engines stop
+  at, and a game of more than 16 players (`record` refuses it). Stats from 32 up
+  and float and string stats go as `//st` and `//sts` comment lines, which
+  Icaro's reader applies. An old 1015 recording is refused with a message.
 - The tests play one recorded demo to its end, a protocol 999 one from
   Quakespasm-Spiked, and read the messages of two of LibreQuake's (15 and 999). No
   recorded 666 demo has been tried, nor one that scales entities. (unchecked)
-- A reliable message (chat, a name, a forwarded command) that the server reads after a
-  move in the same frame clears the snapshot the client asked to be sent changes from
-  (`deltaSequence`, `src/server/player.ts`), so the next one is sent whole.
-  QuakeWorld puts both in one packet, so it clears it once.
-- `netSendToAll` waits up to 5 seconds in a loop, at a level change and when the server
-  stops. In a browser nothing can drain while it loops, so one player whose connection is
-  backed up should freeze the host for all of it. (unchecked in a browser)
-- A server queues up to 1,024 messages from a client, each up to 64,000 bytes,
-  with no limit on their total size.
 - `playdemo` can't open a loose `.dem` that has yet to be fetched: it says
   "couldn't open". Demos in paks play. (unchecked)
 - `connect.ts` has been compared with only part of FTEQW's connecting code.

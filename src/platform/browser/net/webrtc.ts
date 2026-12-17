@@ -88,6 +88,7 @@ import {
   type SizeBufLike,
 } from "../../../net/framing.ts";
 import {
+  MAX_PENDING_BYTES_SERVER,
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_PENDING_MESSAGES_SERVER,
   MAX_QUEUED_UNRELIABLE_CLIENT,
@@ -441,6 +442,8 @@ class RTCConnection {
       maxPendingMessages: role === "host" ?
         RTC_MAX_PENDING_MESSAGES_HOST :
         RTC_MAX_PENDING_MESSAGES_CLIENT,
+      // Only a host: a guest reads the server's 64 KB messages
+      maxPendingBytes: role === "host" ? MAX_PENDING_BYTES_SERVER : 0,
       // A host keeps its guest's moves; a guest every update, with its events
       maxUnreliableRun: role === "host" ? MAX_UNRELIABLE_RUN_SERVER : 0,
       maxQueuedUnreliable: role === "host" ? 0 : MAX_QUEUED_UNRELIABLE_CLIENT,
@@ -1947,7 +1950,7 @@ function _rtcProtocolError(conn: RTCConnection, reason: string) {
   conPrintf("WebRTC %s: %s, disconnecting\n", conn.address, reason);
   conn.connected = false;
   conn.error = new Error(reason);
-  conn.pendingMessages.length = 0;
+  conn.sequencer.clear();
 
   // A peer that never got a socket has nothing to report to
   if (conn.sock === null) _rtcFinishClose(conn);
@@ -2026,8 +2029,6 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
 
     szClear(netMessage);
     szWrite(netMessage, next.payload, next.payload.length);
-
-    sock.lastMessageTime = performance.now() / 1000;
 
     return next.reliable === true ? 1 : 2;
   }
@@ -2393,7 +2394,7 @@ export function rtcClose(sock: QSocket): void {
 
   conn.sock = null;
   sock.driverdata = null;
-  conn.pendingMessages.length = 0;
+  conn.sequencer.clear();
   if (rtcClient === conn) rtcClient = null;
 
   _rtcCloseConnection(conn);

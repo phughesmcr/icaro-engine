@@ -178,12 +178,25 @@ function sbarDraws(num, digits) {
   return drawn;
 }
 
-Deno.test("Sbar_DrawNum keeps the rightmost digits", () => {
-  const drawn = sbarDraws(1234, 3);
+Deno.test("Sbar_DrawNum caps high values at 999, as QuakeSpasm does", () => {
   assertEqual(
-    JSON.stringify(drawn),
-    JSON.stringify([[24, 2], [48, 3], [72, 4]]),
+    JSON.stringify(sbarDraws(1234, 3)),
+    JSON.stringify([[24, 9], [48, 9], [72, 9]]),
     "1234 in 3 digits",
+  );
+  assertEqual(
+    JSON.stringify(sbarDraws(1250, 3)),
+    JSON.stringify([[24, 9], [48, 9], [72, 9]]),
+    "1250 in 3 digits",
+  );
+});
+
+Deno.test("Sbar_DrawNum keeps the rightmost digits of a large negative", () => {
+  // QuakeSpasm caps only the top (q_min(999, num)): -1234 is "-1234"
+  assertEqual(
+    JSON.stringify(sbarDraws(-1234, 3)),
+    JSON.stringify([[24, 2], [48, 3], [72, 4]]),
+    "-1234 in 3 digits",
   );
 });
 

@@ -53,6 +53,19 @@ export function clEntityLerpFinish(num: number): number {
 }
 
 /**
+ * The 999 demo form of the same time (QuakeSpasm's U_LERPFINISH byte): the
+ * seconds from the latest message's time to the entity's lerpfinish, in
+ * 1/255 s, 1 to 255; 0 for none. A think more than a second ahead is cut to
+ * 255, which is all the byte holds.
+ */
+export function clEntityLerpFinishByte(num: number): number {
+  const finish = clEntityLerpFinish(num);
+  if (finish === 0) return 0;
+  const byte = Math.round((finish - cl.mtime[0]) * 255);
+  return byte < 1 ? 1 : byte > 255 ? 255 : byte;
+}
+
+/**
  * The server time a brush entity stops moving at, from the latest datagram:
  * that datagram's time for a pusher that isn't moving, Infinity for one whose
  * think doesn't stop it. -1 for an entity the server doesn't call a pusher

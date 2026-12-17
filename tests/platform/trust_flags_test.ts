@@ -86,9 +86,10 @@ const OLD_CLIENT_PREFIXES = Object.freeze([
 ]);
 
 // url_config.ts MENU_CVARS and the keys of OWN_CVARS, frozen
+// (hudstyle was added with its menu row)
 // deno-fmt-ignore
 const OLD_URL_CVARS = Object.freeze([
-  "scr_sbarscale", "scr_conscale", "scr_menuscale", "scr_sbaralpha",
+  "scr_sbarscale", "scr_conscale", "scr_menuscale", "hudstyle", "scr_sbaralpha",
   "scr_showfps", "scr_clock", "host_maxfps", "con_notifytime",
   "scr_centertime", "con_logcenterprint", "scr_printspeed", "scr_conspeed",
   "showpause", "showturtle", "vid_viewlimit", "vid_dynres", "gl_farclip",

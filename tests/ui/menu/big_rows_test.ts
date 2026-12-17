@@ -28,7 +28,7 @@ import {
   mMenuLoadF,
   saveScreen,
 } from "../../../src/ui/menu/save.ts";
-import { SAVE_STORAGE_PREFIX } from "../../../src/platform/save_names.ts";
+import { saveKey } from "../../../src/platform/save_names.ts";
 
 const ran = [];
 const acted = [];
@@ -269,7 +269,7 @@ bigTest(
 bigTest(
   "tapping a used slot asks before saving over it, or leaving a game",
   (touch) => {
-    storageSetSetting(SAVE_STORAGE_PREFIX + "s1", "5\nthe_slipgate\n");
+    storageSetSetting(saveKey("s1"), "5\nthe_slipgate\n");
     cls.state = 2;
     mMenuLoadF(); // reads the slots
     open(state.m_save);
@@ -303,6 +303,32 @@ bigTest(
     assertEqual(ran.length, 5, "a click");
   },
 );
+
+bigTest("a gap in the keys list takes no tap", () => {
+  const rows = game.bindnames;
+  game.bindnames = [["+attack", "fire"], ["", ""], ["+jump", "jump"]];
+  try {
+    mMenuKeysF();
+    const shown = shownRows();
+    assertEqual([...shown.keys()].join(), "0,2", "the gap is no row");
+    // the middle of the slot between the rows
+    const gapY = (shown.get(0).y + shown.get(2).y) / 2;
+    assertEqual(dispatch.mMenuRowAt(160, gapY), -1, "nothing there");
+    tap(160, gapY);
+    assertEqual(
+      state.menuState.bindGrab,
+      false,
+      "a tap on it waits for no key",
+    );
+    assertEqual(keysScreen.cursor(), 0, "or moves the cursor");
+    tapRow(2);
+    assertEqual(state.menuState.bindGrab, true, "the row after it does");
+    assertEqual(keysScreen.cursor(), 2, "and takes it");
+  } finally {
+    state.menuState.bindGrab = false;
+    game.bindnames = rows;
+  }
+});
 
 bigTest(
   "a tap while a key is awaited cancels, and leaves the old binding",
