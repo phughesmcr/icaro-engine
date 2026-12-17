@@ -232,7 +232,10 @@ async function onScreen(width, height, left, fn) {
       const slots = () =>
         [1, 2, 3, 4, 5, 6, 7, 8].map((n) => box("touch-wheel-" + n));
       const at = `${width}x${height}${left ? " left-handed" : ""}`;
-      fn({ touched, box, slots, at, sent, touch, tl, cl: touchPort.cl });
+      const wheel = byId(body, "touch-weapon-wheel");
+      const open = () => wheel.style.display === "block";
+      const cl = touchPort.cl;
+      fn({ touched, box, slots, open, at, sent, touch, tl, cl });
     } finally {
       Object.assign(touchPort, saved);
       touchArea.leftHanded = false;
@@ -272,6 +275,19 @@ Deno.test("wheel: the ring is on screen", async () => {
   }
 });
 
+Deno.test("wheel: a tap that drifts on WPN picks nothing", async () => {
+  for (const [width, height, left] of SCREENS) {
+    await onScreen(width, height, left, ({ touched, slots, at, sent }) => {
+      const [x, y] = touched.centre("touch-weapon-next");
+      // outward, where the pushed-in ring has a sector under the button
+      touched.down(1, x, y);
+      touched.up(1, x + (left ? -20 : 20), y);
+      assertEqual(sent.length, 0, at);
+      assertEqual(slots()[0].top, slots()[7].top, "the row " + at);
+    });
+  }
+});
+
 Deno.test("wheel: a tap lays the weapons in a row clear of what matters", async () => {
   for (const [width, height, left] of SCREENS) {
     await onScreen(width, height, left, ({ touched, box, slots, at }) => {
@@ -299,10 +315,10 @@ Deno.test("wheel: a tap lays the weapons in a row clear of what matters", async 
   }
 });
 
-Deno.test("wheel: FIRE with the row open fires and picks nothing", async () => {
+Deno.test("wheel: FIRE and JUMP with the row open work and pick nothing", async () => {
   for (const [width, height, left] of SCREENS) {
     await onScreen(width, height, left, (page) => {
-      const { touched, box, at, sent, touch, tl } = page;
+      const { touched, box, open, at, sent, touch, tl } = page;
       const tapRow = () => {
         touched.downOn(1, "touch-weapon-next");
         touched.up(1);
@@ -321,7 +337,17 @@ Deno.test("wheel: FIRE with the row open fires and picks nothing", async () => {
       touch.touchFrame();
       touched.down(3, x, y);
       assert(touchFiring(), "FIRE over a slot " + at);
+      assert(!open(), "closed " + at);
       touched.up(3);
+      assertEqual(sent.length, 0, "picked nothing " + at);
+
+      tl.tlResetButtons();
+      tl.tlMoveButton("touch-jump", left ? x : width - x, height - y);
+      touch.touchFrame();
+      tapRow();
+      touched.down(4, x, y);
+      assert(!open(), "JUMP over a slot " + at);
+      touched.up(4);
       assertEqual(sent.length, 0, "picked nothing " + at);
     });
   }

@@ -54,6 +54,7 @@ let slid = false; // this press has moved far enough to pick
 let wheelScale = 1;
 const wheelCentre = { x: 0, y: 0 };
 const downAt = { x: 0, y: 0 };
+const wpnDrawn = { x: 0, y: 0, r: 0 }; // WPN▶'s circle, as the ring opened
 // The row as laid out: each owned slot's left edge, and the box they share
 const rowLeft = [0, 0, 0, 0, 0, 0, 0, 0];
 const row = { top: 0, width: 0, height: 0, owned: 0 }; // owned: a bit a slot
@@ -182,6 +183,10 @@ function touchWheelRing(): void {
     vh - insetBottom - margin,
   );
 
+  wpnDrawn.x = r.left + r.width / 2;
+  wpnDrawn.y = r.top + r.height / 2;
+  wpnDrawn.r = r.width / 2;
+
   const size = WHEEL_SLOT * wheelScale;
 
   for (let i = 0; i < 8; i++) {
@@ -213,10 +218,15 @@ function touchWheelRow(owns: number): void {
   const size = WHEEL_ROW_SLOT *
     Math.min(Math.max(touch_size.value || 1, 0.5), 2);
   const gaps = (n - 1) * WHEEL_ROW_GAP;
-  row.width = Math.min(size, (vw - insetLeft - insetRight - gaps) / n);
+  const wpn = weaponNextButton.el.getBoundingClientRect();
+  // Inward of WPN▶; the whole width where a custom place leaves no room there
+  let room = leftHanded ?
+    vw - insetRight - wpn.left - wpn.width - WHEEL_ROW_GAP :
+    wpn.left - WHEEL_ROW_GAP - insetLeft;
+  if (room < n * WHEEL_ROW_MIN + gaps) room = vw - insetLeft - insetRight;
+  row.width = Math.min(size, (room - gaps) / n);
   const total = n * row.width + gaps;
 
-  const wpn = weaponNextButton.el.getBoundingClientRect();
   let left = leftHanded ?
     wpn.left + wpn.width + WHEEL_ROW_GAP :
     wpn.left - WHEEL_ROW_GAP - total;
@@ -308,6 +318,22 @@ function slotUnder(x: number, y: number): number | null {
     }
   }
   return null;
+}
+
+// Whether (x, y) is still on WPN▶ and no slot of the ring is drawn there. The
+// ring is pushed in from the screen edge, so a tap that drifts on the button
+// would otherwise be in one of its sectors.
+function onWpn(x: number, y: number): boolean {
+  if (Math.hypot(x - wpnDrawn.x, y - wpnDrawn.y) > wpnDrawn.r) return false;
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    const d = Math.hypot(
+      x - wheelCentre.x - Math.sin(a) * WHEEL_RING * wheelScale,
+      y - wheelCentre.y + Math.cos(a) * WHEEL_RING * wheelScale,
+    );
+    if (wheelWeapons[i].owned && d <= WHEEL_SLOT * wheelScale / 2) return false;
+  }
+  return true;
 }
 
 /** Whether a touch at (x, y) is on a slot of a row left open */
@@ -408,7 +434,7 @@ export const wheelControl: TouchControl = {
       if (!covered && view === "none") return; // opens only by holding
       slid = true;
       if (view !== "ring") touchWheelOpen();
-      slot = touchWheelSelect(
+      slot = onWpn(e.clientX, e.clientY) ? null : touchWheelSelect(
         e.clientX - wheelCentre.x,
         e.clientY - wheelCentre.y,
         WHEEL_INNER * wheelScale,
