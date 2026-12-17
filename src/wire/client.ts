@@ -37,6 +37,7 @@ import {
   cmdArgv,
 } from "../console/cmd.ts";
 import { conPrintf, conSetNotifyTop } from "../console/console.ts";
+import { conState } from "../console/console_state.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
@@ -168,6 +169,7 @@ export function wireInput(menu: InWebMenuPort | null): void {
       gameClientState.client?.hasWeapons(cl.items, cl.stats) ?? true,
     canDescend: touchCanDescend,
     wheelCovers: () => gameClientState.client?.wheelCoversWeapons() ?? false,
+    hudBottom: () => conState.conHudTop,
     inAttack,
     inDown,
     inJump,

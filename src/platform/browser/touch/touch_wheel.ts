@@ -1,22 +1,30 @@
 /// <reference lib="dom" />
 // Origin: Icaro
-// The weapon wheel on WPN▶
+// The weapon picker on WPN▶: a ring to slide on, a row to tap
 
 import { HINT_WEAPONS, hintDid } from "./touch_hints.ts";
 import type { TouchControl } from "./touch_state.ts";
 import { touchArea, touchPort } from "../../ports/touch_port.ts";
 import { touch_size } from "./touch_cvars.ts";
 import { haptic, touchEls } from "./touch_dom.ts";
-import { weaponNextButton } from "./touch_controls.ts";
+import { touchButtonById, weaponNextButton } from "./touch_controls.ts";
 
 const WHEEL_HOLD_MS = 300; // a press shorter than this is a tap
-const WHEEL_OPEN_MS = 3000; // a wheel a tap left open closes after this
+const WHEEL_SHOW_MS = 120; // a still finger sees the ring after this
+const WHEEL_OPEN_MS = 3000; // a row a tap left open closes after this
 const WHEEL_SLIDE_MIN = 12; // px a finger travels before it picks by sliding
 const WHEEL_RING = 92; // px from the wheel centre to a slot centre, at touch_size 1
 const WHEEL_SLOT = 54; // px, slot diameter
 const WHEEL_INNER = 30; // px, no slot selected closer to the centre than this
 const WHEEL_OUTER = 190; // px, nor farther than this
 const WHEEL_REACH = WHEEL_RING + WHEEL_SLOT / 2 + 4; // px the ring takes
+// The row, in px: its slots at touch_size 1, the least height they shrink to,
+// the gap between them and from a button, and the gap above the crosshair
+const WHEEL_ROW_SLOT = 48;
+const WHEEL_ROW_MIN = 32;
+const WHEEL_ROW_GAP = 4;
+const WHEEL_ROW_CLEAR = 12;
+const WHEEL_ROW_TOUCH = 44; // the least height a finger has to hit
 /** A weapon wheel slot: whether the player has it, and ammo for it */
 interface WheelWeapon {
   owned: boolean;
@@ -34,16 +42,21 @@ export const wheelSlotEls: HTMLElement[] = [];
 let wheelTouch = -1; // identifier of the finger on the wheel or WPN▶, or -1
 let holdTimer: ReturnType<typeof setTimeout> | 0 = 0;
 let openTimer: ReturnType<typeof setTimeout> | 0 = 0;
-let wheelOpen = false;
+let showTimer: ReturnType<typeof setTimeout> | 0 = 0;
+let view: "none" | "ring" | "row" = "none";
 let wheelSelected: number | null = null; // 1-8 or null
 let covered = false; // the wheel holds all of this game's weapons
-let latched = false; // a tap left it open, no finger on it
-let pressedOpen = false; // this press began on a wheel left open
+let latched = false; // a tap left the row open, no finger on it
+let pressedOpen = false; // this press began on a row left open
+let onRow = false; // this press began on a slot of the row
 let held = false; // this press has outlasted a tap
 let slid = false; // this press has moved far enough to pick
 let wheelScale = 1;
 const wheelCentre = { x: 0, y: 0 };
 const downAt = { x: 0, y: 0 };
+// The row as laid out: each owned slot's left edge, and the box they share
+const rowLeft = [0, 0, 0, 0, 0, 0, 0, 0];
+const row = { top: 0, width: 0, height: 0, owned: 0 }; // owned: a bit a slot
 // What each slot shows, so the page is written only when it changes
 const shownCount = [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN];
 const shownActive: (boolean | null)[] = new Array(8).fill(null);
@@ -51,11 +64,12 @@ const shownActive: (boolean | null)[] = new Array(8).fill(null);
 // WEAPON WHEEL
 //
 // Web-only: the C has no on-screen weapon picker. Where the wheel holds all the
-// game's weapons (GameClient.wheelCoversWeapons), touching WPN▶ opens a
-// ring of the ones the player has: sliding to a slot and lifting picks it, and
-// a tap leaves the ring open to tap a slot. Elsewhere a tap on WPN▶ sends
-// impulse 10 (cycle) and holding it opens the ring, so weapons the ring lacks
-// are no harder to reach. A slot sends impulse 1-8 (the C weapon impulses).
+// game's weapons (GameClient.wheelCoversWeapons), a finger on WPN▶ gets a
+// ring of the ones the player has: sliding to a slot and lifting picks it. A
+// tap leaves them in a row above the crosshair instead, to tap one, clear of
+// FIRE and JUMP. Elsewhere a tap on WPN▶ sends impulse 10 (cycle) and holding
+// it opens the ring, so weapons the ring lacks are no harder to reach. A slot
+// sends impulse 1-8 (the C weapon impulses).
 
 /**
  * dx, dy: finger position relative to the wheel centre, in px (y down).
@@ -116,6 +130,9 @@ function touchWheelDraw(): void {
   if (cl === null) return;
   touchWheelWeapons(cl.items, cl.stats, wheelWeapons);
   const active = cl.stats[10]; // STAT_ACTIVEWEAPON
+  let owns = 0;
+  for (let i = 0; i < 8; i++) if (wheelWeapons[i].owned) owns |= 1 << i;
+  if (view === "row" && owns !== row.owned) touchWheelRow(owns);
   for (let i = 0; i < 8; i++) {
     const el = wheelSlotEls[i];
     const { owned, ammo } = wheelWeapons[i];
@@ -141,9 +158,8 @@ function touchWheelDraw(): void {
   }
 }
 
-function touchWheelOpen() {
-  if (touchEls.wheel === null || weaponNextButton.el === null) return;
-
+// Lays the slots out as a ring around WPN▶
+function touchWheelRing(): void {
   // At touch_size, shrunk if the ring would not fit inside the safe area
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -177,19 +193,92 @@ function touchWheelOpen() {
       (wheelCentre.x + Math.sin(a) * WHEEL_RING * wheelScale - size / 2) + "px";
     el.style.top =
       (wheelCentre.y - Math.cos(a) * WHEEL_RING * wheelScale - size / 2) + "px";
+    el.style.borderRadius = "50%";
     el.style.fontSize = Math.round(14 * wheelScale) + "px";
-    el.style.lineHeight = "1.15";
-    el.style.textAlign = "center";
-    el.style.whiteSpace = "pre";
+  }
+}
+
+/**
+ * Lays the owned slots (a bit each in owns) out in a row from beside WPN▶
+ * inwards: below the HUD, above the crosshair and ◀.
+ */
+function touchWheelRow(owns: number): void {
+  const vw = window.innerWidth;
+  const { insetTop, insetRight, insetLeft, leftHanded } = touchArea;
+  let n = 0;
+  for (let i = 0; i < 8; i++) if ((owns & (1 << i)) !== 0) n++;
+  row.owned = owns;
+  if (n === 0) return;
+
+  const size = WHEEL_ROW_SLOT *
+    Math.min(Math.max(touch_size.value || 1, 0.5), 2);
+  const gaps = (n - 1) * WHEEL_ROW_GAP;
+  row.width = Math.min(size, (vw - insetLeft - insetRight - gaps) / n);
+  const total = n * row.width + gaps;
+
+  const wpn = weaponNextButton.el.getBoundingClientRect();
+  let left = leftHanded ?
+    wpn.left + wpn.width + WHEEL_ROW_GAP :
+    wpn.left - WHEEL_ROW_GAP - total;
+  left = Math.max(insetLeft, Math.min(left, vw - insetRight - total));
+
+  // Clear of the crosshair, and of ◀ where that leaves room
+  let bottom = window.innerHeight / 2 - WHEEL_ROW_CLEAR;
+  const prev = touchButtonById("touch-weapon-prev")?.el;
+  if (prev !== undefined && prev.style.display !== "none") {
+    const r = prev.getBoundingClientRect();
+    const above = r.top - WHEEL_ROW_GAP;
+    if (
+      r.left < left + total && r.left + r.width > left &&
+      above - WHEEL_ROW_MIN >= insetTop
+    ) {
+      bottom = Math.min(bottom, above);
+    }
+  }
+  const hud = Math.max(insetTop, touchPort.hudBottom());
+  row.height = Math.max(WHEEL_ROW_MIN, Math.min(size, bottom - hud));
+  row.top = bottom - row.height;
+
+  const font = Math.floor(Math.min(row.height, row.width, size) * 0.34);
+  for (let i = 0; i < 8; i++) {
+    if ((owns & (1 << i)) === 0) continue;
+    const el = wheelSlotEls[i];
+    rowLeft[i] = left;
+    left += row.width + WHEEL_ROW_GAP;
+    el.style.width = row.width + "px";
+    el.style.height = row.height + "px";
+    el.style.left = rowLeft[i] + "px";
+    el.style.top = row.top + "px";
+    el.style.borderRadius = "8px";
+    el.style.fontSize = font + "px";
+  }
+}
+
+// Puts the slots up as a ring or a row
+function touchWheelShow(as: "ring" | "row"): void {
+  if (touchEls.wheel === null || weaponNextButton.el === null) return;
+  clearTimeout(showTimer);
+  showTimer = 0;
+  view = as;
+  for (let i = 0; i < 8; i++) {
+    const style = wheelSlotEls[i].style;
+    style.lineHeight = "1.15";
+    style.textAlign = "center";
+    style.whiteSpace = "pre";
     shownCount[i] = NaN;
     shownActive[i] = null; // the first draw writes every slot
   }
+  if (as === "ring") touchWheelRing();
+  else row.owned = -1; // the draw lays it out
 
   touchWheelDraw();
   wheelSelected = null;
   touchWheelHighlight();
   touchEls.wheel.style.display = "block";
-  wheelOpen = true;
+}
+
+function touchWheelOpen(): void {
+  touchWheelShow("ring");
   haptic(15);
 }
 
@@ -201,33 +290,39 @@ function touchWheelHighlight() {
   }
 }
 
-// The slot drawn under (x, y) on a wheel left open, or null
+// The slot of the row at (x, y), or null. A short slot is touchable a little
+// above what is drawn, into the HUD.
 function slotUnder(x: number, y: number): number | null {
-  if (!latched) return null;
+  if (view !== "row") return null;
+  const bottom = row.top + row.height;
+  if (y > bottom || y < bottom - Math.max(row.height, WHEEL_ROW_TOUCH)) {
+    return null;
+  }
+  const half = WHEEL_ROW_GAP / 2;
   for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4;
-    const d = Math.hypot(
-      x - wheelCentre.x - Math.sin(a) * WHEEL_RING * wheelScale,
-      y - wheelCentre.y + Math.cos(a) * WHEEL_RING * wheelScale,
-    );
-    if (wheelWeapons[i].owned && d <= WHEEL_SLOT * wheelScale / 2) return i + 1;
+    if (
+      wheelWeapons[i].owned && x >= rowLeft[i] - half &&
+      x < rowLeft[i] + row.width + half
+    ) {
+      return i + 1;
+    }
   }
   return null;
 }
 
-/** Whether a touch at (x, y) is on a slot of a wheel left open */
+/** Whether a touch at (x, y) is on a slot of a row left open */
 export function touchWheelTakes(x: number, y: number): boolean {
-  return slotUnder(x, y) !== null;
+  return latched && slotUnder(x, y) !== null;
 }
 
-/** A touch somewhere else: a wheel left open closes */
+/** A touch somewhere else: a row left open closes */
 export function touchWheelLeave(): void {
   if (latched) touchWheelClose();
 }
 
 /** Every frame: an open wheel follows the player's weapons and ammo */
 export function touchWheelFrame(): void {
-  if (!wheelOpen) return;
+  if (view === "none") return;
   const cl = touchPort.cl;
   // dead (STAT_HEALTH), or the level is over
   if (cl !== null && (cl.stats[0] <= 0 || cl.intermission !== 0)) {
@@ -241,9 +336,10 @@ export function touchWheelFrame(): void {
 export function touchWheelClose() {
   clearTimeout(holdTimer);
   clearTimeout(openTimer);
-  holdTimer = openTimer = 0;
+  clearTimeout(showTimer);
+  holdTimer = openTimer = showTimer = 0;
   wheelTouch = -1;
-  wheelOpen = false;
+  view = "none";
   latched = false;
   wheelSelected = null;
   if (touchEls.wheel !== null) touchEls.wheel.style.display = "none";
@@ -252,17 +348,18 @@ export function touchWheelClose() {
   }
 }
 
-// A tap leaves the wheel open for a while
+// A tap leaves the row open for a while
 function latch(): void {
   clearTimeout(holdTimer);
   holdTimer = 0;
   wheelTouch = -1;
+  touchWheelShow("row");
   latched = true;
   openTimer = setTimeout(touchWheelClose, WHEEL_OPEN_MS);
   weaponNextButton.el.style.background = "rgba(0, 0, 0, 0.25)";
 }
 
-/** WPN▶, and the slots of a wheel left open */
+/** WPN▶, and the slots of a row left open */
 export const wheelControl: TouchControl = {
   down(e) {
     if (wheelTouch !== -1) return; // one pointer at a time
@@ -271,7 +368,7 @@ export const wheelControl: TouchControl = {
     hintDid(HINT_WEAPONS);
     downAt.x = e.clientX;
     downAt.y = e.clientY;
-    held = slid = false;
+    held = slid = onRow = false;
     pressedOpen = latched;
     if (latched) {
       const slot = slotUnder(e.clientX, e.clientY);
@@ -280,39 +377,45 @@ export const wheelControl: TouchControl = {
       openTimer = 0;
       if (slot !== null) { // lifting here, or on another, picks it
         wheelSelected = slot;
-        slid = true;
+        onRow = true;
         touchWheelHighlight();
         return;
       }
     } else {
       covered = touchPort.wheelCovers();
-      if (covered) touchWheelOpen();
+      if (covered) showTimer = setTimeout(touchWheelOpen, WHEEL_SHOW_MS);
     }
     weaponNextButton.el.style.background = "rgba(255, 255, 255, 0.3)";
     holdTimer = setTimeout(() => {
       holdTimer = 0;
       held = true;
-      if (!covered) touchWheelOpen();
+      if (view !== "ring") touchWheelOpen();
     }, WHEEL_HOLD_MS);
   },
   move(e) {
-    if (e.pointerId !== wheelTouch || wheelOpen === false) return;
-    // WPN▶ is near the middle: a tap's drift must not pick
-    if (
-      !slid &&
-      Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < WHEEL_SLIDE_MIN
-    ) {
-      return;
+    if (e.pointerId !== wheelTouch) return;
+    let slot: number | null;
+    if (onRow) {
+      slot = slotUnder(e.clientX, e.clientY);
+    } else {
+      // WPN▶ is near the middle: a tap's drift must not pick
+      if (
+        !slid &&
+        Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < WHEEL_SLIDE_MIN
+      ) {
+        return;
+      }
+      if (!covered && view === "none") return; // opens only by holding
+      slid = true;
+      if (view !== "ring") touchWheelOpen();
+      slot = touchWheelSelect(
+        e.clientX - wheelCentre.x,
+        e.clientY - wheelCentre.y,
+        WHEEL_INNER * wheelScale,
+        WHEEL_OUTER * wheelScale,
+        wheelWeapons,
+      );
     }
-    slid = true;
-
-    const slot = touchWheelSelect(
-      e.clientX - wheelCentre.x,
-      e.clientY - wheelCentre.y,
-      WHEEL_INNER * wheelScale,
-      WHEEL_OUTER * wheelScale,
-      wheelWeapons,
-    );
 
     if (slot !== wheelSelected) {
       wheelSelected = slot;
@@ -324,7 +427,9 @@ export const wheelControl: TouchControl = {
     if (id !== wheelTouch) return;
 
     if (e !== null) { // cancelled sends nothing
-      if (!wheelOpen) {
+      // a slide too quick for a pointermove
+      if (covered && !onRow && !slid) this.move(e);
+      if (!covered && view === "none") {
         touchPort.cbufAddText(weaponNextButton.command); // a quick tap cycles
       } else if (wheelSelected !== null) {
         touchPort.cbufAddText("impulse " + wheelSelected + "\n");

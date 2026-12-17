@@ -11,6 +11,8 @@ import {
   touchPort,
 } from "../../../../src/platform/ports/touch_port.ts";
 
+import { touchFiring } from "../../../../src/platform/browser/touch/touch_controls.ts";
+
 const STAT_SHELLS = 6, STAT_ACTIVEWEAPON = 10;
 const SHOTGUN = 1, AXE = 4096, NAILGUN = 4;
 
@@ -68,19 +70,19 @@ async function withWheel(covered, fn) {
   }
 }
 
-Deno.test("wheel: a touch opens it at once, and sliding to a weapon picks it", () =>
+Deno.test("wheel: sliding from WPN to a weapon picks it", () =>
   withWheel(true, ({ touched, open, slot, sent }) => {
     touched.downOn(1, "touch-weapon-next");
-    assert(open(), "open on the touch");
-    const [x, y] = touched.centre("touch-wheel-2");
-    touched.move(1, x, y);
+    const [x, y] = touched.centre("touch-weapon-next");
+    touched.move(1, x + 65, y - 65); // the ring's second slot
+    assert(open(), "open at the slide");
     touched.up(1);
     assertEqual(sent.join(), "impulse 2");
     assert(!open(), "closed");
     assertEqual(slot(2).style.display, "flex");
   }));
 
-Deno.test("wheel: a tap leaves it open for a tap on a slot, about 3 seconds", () =>
+Deno.test("wheel: a tap leaves a row open to tap a slot, about 3 seconds", () =>
   withWheel(true, ({ touched, open, tap, tick, sent }) => {
     // a few pixels of drift is still a tap
     const [x, y] = touched.centre("touch-weapon-next");
@@ -106,7 +108,7 @@ Deno.test("wheel: a tap leaves it open for a tap on a slot, about 3 seconds", ()
   }));
 
 Deno.test("wheel: a tap elsewhere closes it and still does its job", () =>
-  withWheel(true, ({ touched, open, tap, sent }) => {
+  withWheel(true, ({ touched, open, tap, slot, sent }) => {
     tap(1, "touch-weapon-next");
     tap(2, "touch-weapon-prev");
     assert(!open(), "closed");
@@ -119,7 +121,8 @@ Deno.test("wheel: a tap elsewhere closes it and still does its job", () =>
     touched.up(3);
 
     tap(1, "touch-weapon-next");
-    tap(4, "touch-wheel-7"); // a weapon the player lacks has no slot
+    assertEqual(slot(7).style.display, "none", "no slot for one not owned");
+    tap(4, "touch-fire");
     assert(!open(), "closed");
     assertEqual(sent.length, 1, "nothing picked");
   }));
@@ -181,46 +184,161 @@ Deno.test("wheel: a game it doesn't cover keeps tap to cycle and hold to open", 
     assertEqual(sent.join(), "impulse 10,impulse 2");
   }));
 
-Deno.test("wheel: the ring is on screen at 740x360, 667x375 and left-handed", async () => {
-  for (const [width, height] of [[740, 360], [667, 375]]) {
-    for (const left of [false, true]) {
-      await withTouchControls(
-        { touch_lefthanded: left ? "1" : "0" },
-        (page) => {
-          const { body, window, touch } = page;
-          const wheelCovers = touchPort.wheelCovers;
-          const cl = touchPort.cl;
-          const touched = fingers(body, width, height);
-          try {
-            window.innerWidth = width;
-            window.innerHeight = height;
-            touchArea.leftHanded = left;
-            touchPort.wheelCovers = () => true;
-            touchPort.cl = {
-              items: -1,
-              stats: new Array(32).fill(100),
-              intermission: 0,
-            };
-            touch.touchFrame();
-            touched.downOn(1, "touch-weapon-next");
-            for (let n = 1; n <= 8; n++) {
-              const b = styleBox(byId(body, "touch-wheel-" + n), width, height);
-              assert(
-                b.left >= 0 && b.top >= 0 && b.right <= width &&
-                  b.bottom <= height,
-                `slot ${n} at ${width}x${height} left ${left}`,
-              );
-            }
-            touched.cancel(1);
-          } finally {
-            touchPort.wheelCovers = wheelCovers;
-            touchPort.cl = cl;
-            touchArea.leftHanded = false;
-            window.innerWidth = 640;
-            window.innerHeight = 480;
-          }
-        },
-      );
+Deno.test("wheel: the ring waits for a slide or a still finger", () =>
+  withWheel(true, ({ touched, open, slot, tick, sent }) => {
+    const [x, y] = touched.centre("touch-weapon-next");
+    touched.down(1, x, y);
+    assert(!open(), "not at once");
+    tick(130);
+    assert(open(), "held");
+    assertEqual(slot(2).style.borderRadius, "50%", "a ring");
+    touched.cancel(1);
+
+    // straight up is the axe: the slide shows the ring and picks by it
+    touched.down(1, x, y);
+    touched.move(1, x, y - 110);
+    assert(open(), "slid");
+    touched.up(1);
+    // and one so quick that no pointermove arrives
+    touched.down(1, x, y);
+    touched.up(1, x, y - 110);
+    assertEqual(sent.join(), "impulse 1,impulse 1");
+    assert(!open(), "picked");
+  }));
+
+/**
+ * Runs fn with every weapon owned on a width x height screen, under a HUD that
+ * reaches 126 px down, as the touch HUD does at 740x360
+ */
+async function onScreen(width, height, left, fn) {
+  const hand = left ? "1" : "0";
+  await withTouchControls({ touch_lefthanded: hand }, (page) => {
+    const { body, window, touch, tl } = page;
+    const saved = { ...touchPort };
+    const touched = fingers(body, width, height);
+    const sent = [];
+    try {
+      window.innerWidth = width;
+      window.innerHeight = height;
+      touchArea.leftHanded = left;
+      Object.assign(touchPort, {
+        wheelCovers: () => true,
+        hudBottom: () => 126,
+        cbufAddText: (text) => sent.push(text.trim()),
+        cl: { items: -1, stats: new Array(32).fill(100), intermission: 0 },
+      });
+      touch.touchFrame();
+      const box = (id) => styleBox(byId(body, id), width, height);
+      const slots = () =>
+        [1, 2, 3, 4, 5, 6, 7, 8].map((n) => box("touch-wheel-" + n));
+      const at = `${width}x${height}${left ? " left-handed" : ""}`;
+      fn({ touched, box, slots, at, sent, touch, tl, cl: touchPort.cl });
+    } finally {
+      Object.assign(touchPort, saved);
+      touchArea.leftHanded = false;
+      window.innerWidth = 640;
+      window.innerHeight = 480;
     }
+  });
+}
+
+const SCREENS = [[740, 360, false], [740, 360, true], [667, 375, false], [
+  667,
+  375,
+  true,
+]];
+
+/** Does box b reach into the circle drawn in box c */
+function covers(b, c) {
+  const x = c.left + c.width / 2, y = c.top + c.height / 2;
+  const dx = Math.max(b.left - x, 0, x - b.right);
+  const dy = Math.max(b.top - y, 0, y - b.bottom);
+  return Math.hypot(dx, dy) < c.width / 2;
+}
+
+Deno.test("wheel: the ring is on screen", async () => {
+  for (const [width, height, left] of SCREENS) {
+    await onScreen(width, height, left, ({ touched, slots, at }) => {
+      const [x, y] = touched.centre("touch-weapon-next");
+      touched.down(1, x, y);
+      touched.move(1, x, y + 20);
+      for (const b of slots()) {
+        assert(
+          b.left >= 0 && b.top >= 0 && b.right <= width && b.bottom <= height,
+          at,
+        );
+      }
+    });
   }
+});
+
+Deno.test("wheel: a tap lays the weapons in a row clear of what matters", async () => {
+  for (const [width, height, left] of SCREENS) {
+    await onScreen(width, height, left, ({ touched, box, slots, at }) => {
+      touched.downOn(1, "touch-weapon-next");
+      touched.up(1);
+      const wpn = box("touch-weapon-next");
+      const row = slots();
+      for (let i = 0; i < 8; i++) {
+        const b = row[i];
+        assertEqual(b.top, row[0].top, "one row");
+        assert(b.width >= 32 && b.height >= 32, "touchable " + at);
+        assert(b.left >= 0 && b.right <= width, "on screen " + at);
+        assert(b.top >= 126, "below the HUD " + at);
+        assert(b.bottom < height / 2 - 8, "above the crosshair " + at);
+        assert(
+          left ? b.left >= wpn.right : b.right <= wpn.left,
+          "inward " + at,
+        );
+        if (i > 0) assert(b.left >= row[i - 1].right, "apart " + at);
+        for (const id of ["touch-fire", "touch-jump", "touch-weapon-prev"]) {
+          assert(!covers(b, box(id)), `${id} covered ${at}`);
+        }
+      }
+    });
+  }
+});
+
+Deno.test("wheel: FIRE with the row open fires and picks nothing", async () => {
+  for (const [width, height, left] of SCREENS) {
+    await onScreen(width, height, left, (page) => {
+      const { touched, box, at, sent, touch, tl } = page;
+      const tapRow = () => {
+        touched.downOn(1, "touch-weapon-next");
+        touched.up(1);
+      };
+      tapRow();
+      touched.downOn(2, "touch-fire");
+      assert(touchFiring(), "fired " + at);
+      touched.up(2);
+      assertEqual(sent.length, 0, "picked nothing " + at);
+
+      // a custom layout with FIRE under the row: the button still wins
+      tapRow();
+      const slot = box("touch-wheel-4");
+      const x = slot.left + slot.width / 2, y = slot.top + slot.height / 2;
+      tl.tlMoveButton("touch-fire", left ? x : width - x, height - y);
+      touch.touchFrame();
+      touched.down(3, x, y);
+      assert(touchFiring(), "FIRE over a slot " + at);
+      touched.up(3);
+      assertEqual(sent.length, 0, "picked nothing " + at);
+    });
+  }
+});
+
+Deno.test("wheel: the row takes in a weapon picked up while it is open", async () => {
+  await onScreen(740, 360, false, ({ touched, box, cl, touch, sent }) => {
+    cl.items = AXE | NAILGUN;
+    touched.downOn(1, "touch-weapon-next");
+    touched.up(1);
+    const before = box("touch-wheel-4").left;
+    cl.items |= SHOTGUN;
+    touch.touchFrame();
+    assert(box("touch-wheel-2").right < box("touch-wheel-4").left, "in order");
+    assertEqual(box("touch-wheel-4").left, before, "the row grows inward");
+    touched.downOn(2, "touch-wheel-2");
+    touched.up(2);
+    assertEqual(sent.join(), "impulse 2");
+  });
 });

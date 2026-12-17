@@ -73,6 +73,8 @@ export interface TouchPort {
   canDescend: () => boolean;
   /** Whether the weapon wheel holds all of the running game's weapons */
   wheelCovers: () => boolean;
+  /** How far down the HUD along the top reaches, in CSS pixels; 0 if none */
+  hudBottom: () => number;
   inAttack: KButtonLike;
   inDown: KButtonLike;
   inJump: KButtonLike;
@@ -97,6 +99,7 @@ export const touchDefaults: Readonly<TouchPort> = Object.freeze({
   hasWeapons: () => true,
   canDescend: () => true,
   wheelCovers: () => false,
+  hudBottom: () => 0,
   inAttack: { down: [0, 0], state: 0 },
   inDown: { down: [0, 0], state: 0 },
   inJump: { down: [0, 0], state: 0 },

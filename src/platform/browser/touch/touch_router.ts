@@ -11,6 +11,7 @@ import { pressKey, touchEls } from "./touch_dom.ts";
 import {
   barButtons,
   customButtons,
+  type HoldButton,
   holdButtons,
   tapButtons,
   weaponNextButton,
@@ -80,9 +81,25 @@ const pauseControl: TouchControl = {
   up: () => {},
 };
 
+/** The FIRE or JUMP drawn under (x, y), or null */
+function fireOrJumpAt(x: number, y: number): HoldButton | null {
+  for (const b of holdButtons) {
+    if (b.id === "touch-movedown" || b.el.style.display === "none") continue;
+    const r = b.el.getBoundingClientRect();
+    const dx = x - (r.left + r.width / 2);
+    const dy = y - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) <= r.width / 2) return b;
+  }
+  return null;
+}
+
 /** The control under (x, y): a button, else the stick's side or the look area */
 function controlAt(x: number, y: number): TouchControl {
-  if (touchWheelTakes(x, y)) return wheelControl; // drawn over the buttons
+  // The weapon row is drawn over the buttons, but never takes a shot or a jump
+  if (touchWheelTakes(x, y)) {
+    const b = fireOrJumpAt(x, y);
+    return b === null ? wheelControl : holdControl(b);
+  }
   const boxes: HitBox[] = [];
   const controls: TouchControl[] = [];
   const add = (el: HTMLElement, round: boolean, control: TouchControl) => {
