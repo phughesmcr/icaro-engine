@@ -184,7 +184,9 @@ Deno.test("client build: sw.js precache list and index.html links are deployable
   // tracked files, or the art that client-build draws. A site path is
   // apps/web/<path> in the repository
   const art = new Set(LauncherArt_Paths());
-  for (const path of [...precached, ...linked]) {
+  for (const url of [...precached, ...linked]) {
+    // a folder's URL serves its index.html
+    const path = url.endsWith("/") ? url + "index.html" : url;
     const repo = path.startsWith("../src/") ?
       path.slice("../".length) :
       path === CLIENT_BUNDLE ?
