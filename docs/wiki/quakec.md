@@ -191,8 +191,12 @@ scripts and debugger. `js_run_script` is refused.
 
 - Quoth and Copper haven't been run with the current `checkextension` answers.
   (unchecked)
-- No published program has been seen to use `CSQC_Ent_Update`; Arcane Dimensions has
-  none. So entities sent to a client program have run only in tests. (unchecked)
+- `SendEntity` and `CSQC_Ent_Update` have run one published mod, FTE's `csqctest`, in a
+  local game: its players, monsters, rockets and nails are sent, change and are removed.
+  Not run with a remote server or a second player. (unchecked)
+- A client program's `trailparticles("tr_rocket")` and `pointparticles("te_explosion")`
+  draw nothing unless `r_particledesc` names a script that has them, as in
+  Quakespasm-Spiked. This is why `csqctest`'s rockets have no trail.
 - `VF_VRBASEORIENTATION` hasn't been tried on a headset. (unchecked)
 
 ## Decisions
