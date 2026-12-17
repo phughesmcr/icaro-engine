@@ -1217,15 +1217,16 @@ Deno.test("Game Options' rows follow its cursor and show what it draws", async (
     cmd.cmdExecuteString("menu_gameoptions");
     const rows = portRows("gameoptions");
     assertEqual(
-      rows.slice(0, 11).map((r) => r.id.replace("gameoptions.", "")).join(
+      rows.slice(0, 9).map((r) => r.id.replace("gameoptions.", "")).join(
         " ",
       ),
+      // no lobby here, so no Listed row (menu_room_list_test.ts)
       "begin maxplayers game_type teamplay skill fraglimit timelimit " +
-        "episode level listed",
+        "episode level",
       "ids in cursor order",
     );
     cursorTo("gameoptions.begin");
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 9; i++) {
       assertEqual(menu_dispatch.mAgentState().cursor, i, "cursor " + i);
       menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
     }

@@ -41,6 +41,7 @@ import {
 import { qcServices } from "../../games/shared/qc_services.ts";
 import { ROOM_CODE_ALPHABET } from "../../games/shared/room_config.ts";
 import type { OfficialServer } from "../../net/official_servers.ts";
+import type { LobbyRooms } from "../../net/transports.ts";
 
 // LAN CONFIG MENU (Join Game)
 
@@ -71,6 +72,38 @@ let slistGeneration = 0;
 // selection when it isn't empty
 let slistCode = "";
 const SLIST_CODE_MAX = 8; // a room code's length
+
+// Web addition: whether the lobby lists players' rooms, which its reply to a
+// list request says (a page has one lobby); null until it has. Until then the
+// menus are those of a lobby that doesn't: a private room is right on every
+// lobby.
+let lobbyList: boolean | null = null;
+
+/** Whether the lobby has said that it lists players' rooms */
+export function mLobbyListsRooms(): boolean {
+  return lobbyList === true;
+}
+
+async function mAskLobby(): Promise<LobbyRooms> {
+  if (
+    qcServices.netQueryRooms === null || qcServices.netLobbyServer === null
+  ) {
+    throw new Error("Multiplayer not available");
+  }
+  const serverUrl = qcServices.netLobbyServer();
+  if (serverUrl === null) throw new Error(M_BAD_LOBBY_REASON);
+  const reply = await qcServices.netQueryRooms(serverUrl);
+  lobbyList = reply.publicRooms;
+  return reply;
+}
+
+/**
+ * For a menu that shows no rooms but depends on the list: asks the lobby
+ * without waiting, if it has never answered. A failure leaves it unknown.
+ */
+export function mFindLobbyList(): void {
+  if (lobbyList === null) mAskLobby().catch(() => {});
+}
 
 const NO_SERVERS: readonly OfficialServer[] = [];
 
@@ -120,19 +153,7 @@ async function mFetchRooms() {
   let error = null;
 
   try {
-    if (
-      qcServices.netQueryRooms === null ||
-      qcServices.netLobbyServer === null
-    ) {
-      throw new Error("Multiplayer not available");
-    }
-
-    const serverUrl = qcServices.netLobbyServer();
-    if (serverUrl === null) {
-      throw new Error(M_BAD_LOBBY_REASON);
-    }
-
-    reply = await qcServices.netQueryRooms(serverUrl);
+    reply = await mAskLobby();
   } catch (e) {
     error = e;
   }
@@ -145,8 +166,8 @@ async function mFetchRooms() {
       error.message :
       "Failed to fetch rooms";
     conPrintf("Room fetch error: %s\n", slistError);
-  } else {
-    slistRooms = mValidRooms(reply);
+  } else if (reply !== null && reply.publicRooms) {
+    slistRooms = mValidRooms(reply.rooms);
   }
 
   // The list may be shorter than the one the cursor was on.
@@ -158,11 +179,11 @@ async function mFetchRooms() {
 
 // Keep the room entries mLanConfigDraw and Join can use; the lobby reply is
 // parsed JSON, so anything else (null, a string, a missing field) is skipped.
-function mValidRooms(reply: unknown): MenuRoom[] {
+function mValidRooms(rooms: readonly unknown[]): MenuRoom[] {
   const valid: MenuRoom[] = [];
-  if (Array.isArray(reply) === false) return valid;
 
-  for (const room of reply) {
+  // deno-lint-ignore no-explicit-any
+  for (const room of rooms as any[]) {
     if (room === null || typeof room !== "object") continue;
     if (typeof room.id !== "string" || typeof room.map !== "string") continue;
     if (room.transport === "rtc") {
@@ -276,13 +297,23 @@ function mLanConfigDraw() {
   const length = mListLength();
   const maxVisible = mListVisible();
 
+  // Web addition: with no list of rooms, the code comes first, below any
+  // official servers, which stay where they are
+  const listed = mLobbyListsRooms();
+  const below = 52 + (length > 0 ? Math.min(maxVisible, length) * 12 + 8 : 0);
+  const codeY = listed ? 152 : below;
+
   if (slistRooms.length === 0) {
-    const y = 52 + (length > 0 ? Math.min(maxVisible, length) * 12 + 8 : 0);
-    if (slistFetching) {
-      mPrint(basex, y, "Searching for games...");
-    } else if (slistError.length !== 0) {
+    const y = listed ? below : codeY + 16;
+    if (slistError.length !== 0) {
       mPrint(basex, y, "Error: " + slistError.substring(0, 30));
       mPrint(basex, y + 16, "Press SPACE to retry");
+    } else if (!listed) {
+      // 26 characters a line: basex is 110 under a narrow title picture
+      mPrint(basex, y, "Type a friend's room code,");
+      mPrint(basex, y + 12, "or open their invite link.");
+    } else if (slistFetching) {
+      mPrint(basex, y, "Searching for games...");
     } else {
       mPrint(basex, y, "No games found");
       mPrint(basex, y + 16, "Press SPACE to refresh");
@@ -319,12 +350,12 @@ function mLanConfigDraw() {
   }
 
   // Web addition: join by code
-  mPrint(basex, 152, "Room code:");
-  mPrintWhite(basex + 88, 152, slistCode);
+  mPrint(basex, codeY, "Room code:");
+  mPrintWhite(basex + 88, codeY, slistCode);
   if (slistCode.length < SLIST_CODE_MAX) {
     mDrawCharacter(
       basex + 88 + slistCode.length * 8,
-      152,
+      codeY,
       10 + ((Math.floor(hostTiming.realtime * 4)) & 1),
     );
   }
@@ -471,12 +502,15 @@ function mLanConfigConnect(address: string) {
 
 /** What the room list says instead of rooms, as mLanConfigDraw draws it */
 function mLanConfigStatus(): string {
-  if (slistFetching) return "Searching for games...";
   if (slistError.length !== 0) {
     const error = slistError.substring(0, 30);
     return "Error: " + error + (error.endsWith(".") ? "" : ".") +
       " Press SPACE to retry";
   }
+  if (!mLobbyListsRooms()) {
+    return "Type a friend's room code, or open their invite link";
+  }
+  if (slistFetching) return "Searching for games...";
   return "No games found. Press SPACE to refresh";
 }
 

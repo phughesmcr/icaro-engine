@@ -63,6 +63,7 @@ import {
   LOBBY_LIST,
   LOBBY_ROOMS,
 } from "../../../net/protocol/lobby.ts";
+import type { LobbyRooms } from "../../../net/transports.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   netPort.conPrintf(...args);
@@ -442,18 +443,21 @@ function _wsLobbyErrorText(data: Uint8Array): string {
   return text.length > 0 ? text : "Lobby request failed";
 }
 
-/** Room list from the lobby. Resolves to an array of room objects. */
-export async function wsQueryRooms(serverUrl: string): Promise<unknown[]> {
+/** Room list from the lobby, and whether it lists players' rooms at all */
+export async function wsQueryRooms(serverUrl: string): Promise<LobbyRooms> {
   if (wsInitialized === false) throw new Error("WebSocket not initialized");
 
   conDPrintf("Querying rooms from " + wsLobbyURL(serverUrl) + "\n");
 
   try {
-    // Ask for rooms hosted in browsers too when this browser can join them
-    // (apps/lobby/lobby_rtc.ts Lobby_WantsRtcRooms)
-    const request = typeof RTCPeerConnection !== "undefined" ?
-      new TextEncoder().encode('{"rtc":true}') :
-      new Uint8Array(0);
+    // Ask for rooms hosted in browsers too when this browser can join them, and
+    // for info, so the reply says whether the lobby lists player rooms
+    // (apps/lobby/lobby_rtc.ts Lobby_WantsRtcRooms, Lobby_WantsListInfo)
+    const request = new TextEncoder().encode(
+      typeof RTCPeerConnection !== "undefined" ?
+        '{"rtc":true,"info":true}' :
+        '{"info":true}',
+    );
     const reply = await _wsLobbyRequest(serverUrl, LOBBY_LIST, request);
     if (reply.type === LOBBY_ERROR) {
       throw new Error(_wsLobbyErrorText(reply.data));
@@ -462,21 +466,29 @@ export async function wsQueryRooms(serverUrl: string): Promise<unknown[]> {
       throw new Error("Unexpected response type: " + reply.type);
     }
 
-    let rooms: unknown;
+    let body: unknown;
     try {
-      rooms = reply.data.length > 0 ?
+      body = reply.data.length > 0 ?
         JSON.parse(new TextDecoder().decode(reply.data)) :
         [];
     } catch (e) {
       throw new Error("Failed to parse room list: " + netErrorMessage(e));
     }
 
-    if (Array.isArray(rooms) === false) {
+    // A bare array is an older lobby, which lists rooms
+    const list =
+      (Array.isArray(body) ? { publicRooms: true, rooms: body } : body) as
+        | Partial<LobbyRooms>
+        | null;
+    if (
+      list === null || typeof list.publicRooms !== "boolean" ||
+      Array.isArray(list.rooms) === false
+    ) {
       throw new Error("Invalid room list response");
     }
 
-    conDPrintf("Got " + rooms.length + " rooms\n");
-    return rooms;
+    conDPrintf("Got " + list.rooms.length + " rooms\n");
+    return { publicRooms: list.publicRooms, rooms: list.rooms };
   } catch (e) {
     conPrintf("WS_QueryRooms error: " + netErrorMessage(e) + "\n");
     throw e;
