@@ -4,6 +4,7 @@
 // while the page's own sv never runs.
 
 import { assert, assertEqual } from "../../../tests/support/assert.ts";
+import { saveDecode } from "../../../src/platform/save_store.ts";
 import {
   headlessFrame,
   headlessInit,
@@ -184,7 +185,10 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       "no save",
     );
     const saved = storageGetSetting("quake_save_sw_test");
-    assert(saved.includes(GD_BASE_MAPS.next), "the save's map");
+    assert(
+      saveDecode(saved).includes("\n" + GD_BASE_MAPS.next + "\n"),
+      "the save's map",
+    );
 
     // load it back from the hub
     await headlessMap(GD_BASE_MAPS.hub, 3000);
@@ -578,7 +582,8 @@ Deno.test("pause, autosave, noclip, boxes and startdemos with the server in a Wo
       cvarSet("sv_autosave_interval", interval);
     }
     assert(
-      storageGetSetting(autosaves()[0]).includes(GD_BASE_MAPS.hub),
+      saveDecode(storageGetSetting(autosaves()[0]))
+        .includes("\n" + GD_BASE_MAPS.hub + "\n"),
       "the autosave's map",
     );
 

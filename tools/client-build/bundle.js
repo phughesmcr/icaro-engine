@@ -55,7 +55,7 @@ export function Client_ViteArgs() {
 }
 
 /** The npm packages the page bundles (deno.json, THIRD_PARTY.md) */
-export const BUNDLED_PACKAGES = ["three", "lean-qr"];
+export const BUNDLED_PACKAGES = ["three", "lean-qr", "fflate"];
 const DENO_STORE = "/node_modules/.deno/";
 
 /**

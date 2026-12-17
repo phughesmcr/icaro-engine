@@ -8,6 +8,7 @@ import { assert, assertEqual, assertThrows } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { svUser } from "../../../src/server/state.ts";
+import { saveDecode, saveEncode } from "../../../src/platform/save_store.ts";
 import "../../support/host_commands_client.ts";
 import { exec, output, printed } from "../../support/host_commands.ts";
 
@@ -42,6 +43,10 @@ if (cvar.cvarFindVar("nomonsters") === null) {
 // A hand-written 2021 rerelease (version 6) save of start: the game directory
 // on the line after the version, a rerelease-only field (fired_weapon), a $
 // string and a } inside a quoted value. Named .txt: .gitignore drops *.sav.
+/** Puts a .sav file's text in a slot */
+const putSave = (slot: string, text: string) =>
+  localStorage.setItem("quake_save_" + slot, saveEncode(text));
+
 const KEX_SAVE = Deno.readTextFileSync(
   new URL("./fixtures/kex_v6_start_sav.txt", import.meta.url),
 );
@@ -134,7 +139,9 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     // a broken file is a hostError, not a sysError
     store.set(
       "quake_save_bad",
-      store.get("quake_save_t1").replace(/\n\{\n/, "\nx\n"),
+      saveEncode(
+        saveDecode(store.get("quake_save_t1"))!.replace(/\n\{\n/, "\nx\n"),
+      ),
     );
     output(() =>
       assertThrows(
@@ -178,7 +185,7 @@ Deno.test("load refuses a save whose missing map has an unsafe name, before any 
   const parms = new Array(16).fill("0").join("\n");
   const save = (map) => ["5", "comment", parms, "1", map, "0", ""].join("\n");
   try {
-    localStorage.setItem("quake_save_evil", save("../../evil?x=1"));
+    putSave("evil", save("../../evil?x=1"));
     const out = exec("load evil\n");
     assertEqual(
       out.includes("Savegame has a bad map name: ../../evil?x=1\n"),
@@ -212,7 +219,7 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
         ["CRLF", KEX_SAVE.replaceAll("\n", "\r\n")],
       ]
     ) {
-      localStorage.setItem("quake_save_kex", text);
+      putSave("kex", text);
       server.sv.loadgame = false;
       const out = exec("load kex kex\n");
       assertEqual(out.includes("Savegame is version"), false, label + out);
@@ -250,7 +257,7 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
 Deno.test("load refuses a version 6 save of another game, and a wrong version under kex", () => {
   const kex = (game) => KEX_SAVE.replace(/^6\nid1\n/, "6\n" + game + "\n");
   try {
-    localStorage.setItem("quake_save_kex", kex("mg1"));
+    putSave("kex", kex("mg1"));
     assertEqual(
       exec("load kex\n").includes(
         'Savegame is for game "mg1": switch with "game mg1", then load it\n',
@@ -258,13 +265,13 @@ Deno.test("load refuses a version 6 save of another game, and a wrong version un
       true,
       "another game",
     );
-    localStorage.setItem("quake_save_kex", kex("../x"));
+    putSave("kex", kex("../x"));
     assertEqual(
       exec("load kex\n").includes('ERROR: mod "../x" is not installed.\n'),
       true,
       "a name that can't be a game directory",
     );
-    localStorage.setItem("quake_save_kex", kex("ID1"));
+    putSave("kex", kex("ID1"));
     assertEqual(
       exec("load kex\n").includes("Savegame is for game"),
       false,
@@ -273,7 +280,7 @@ Deno.test("load refuses a version 6 save of another game, and a wrong version un
     // Ironwail: a wrong version is a Host_Error, except while autoloading
     const load = (text) => () =>
       cmd.cmdExecuteString(text, cmd_state.srcCommand);
-    localStorage.setItem("quake_save_kex", KEX_SAVE.replace(/^6/, "7"));
+    putSave("kex", KEX_SAVE.replace(/^6/, "7"));
     output(() =>
       assertThrows(
         load("load kex"),
@@ -281,7 +288,7 @@ Deno.test("load refuses a version 6 save of another game, and a wrong version un
         "version 7",
       )
     );
-    localStorage.setItem("quake_save_kex", KEX_SAVE.replace(/^6\nid1/, "5"));
+    putSave("kex", KEX_SAVE.replace(/^6\nid1/, "5"));
     output(() =>
       assertThrows(
         load("load kex kex"),
@@ -297,7 +304,7 @@ Deno.test("load refuses a version 6 save of another game, and a wrong version un
 
 Deno.test("an autoload of a save of the wrong version prints an error and forgets the save", () => {
   try {
-    localStorage.setItem("quake_save_kex", KEX_SAVE.replace(/^6/, "7"));
+    putSave("kex", KEX_SAVE.replace(/^6/, "7"));
     server.sv.autoloading = true;
     server.sv.lastsave = "kex";
     printed.length = 0;
@@ -341,10 +348,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     assertEqual(progs.prEdictNum(0).v.solid, 4, "world solid (SOLID_BSP)");
 
     // a world that saved no solid, which only a cleared world keeps
-    localStorage.setItem(
-      "quake_save_kex",
-      KEX_SAVE.replace('"solid" "4"\n', ""),
-    );
+    putSave("kex", KEX_SAVE.replace('"solid" "4"\n', ""));
     output(() => cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand));
     assertEqual(server.sv.loadgame, true, "loaded");
     assertEqual(server.sv.numEdicts, 2, "world and player");
@@ -376,7 +380,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     assertEqual(e.sendinterval, false, "sendinterval");
 
     // an empty block is a free edict
-    localStorage.setItem("quake_save_kex", KEX_SAVE + "{\n}\n");
+    putSave("kex", KEX_SAVE + "{\n}\n");
     output(() => cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand));
     assertEqual(server.sv.numEdicts, 3, "world, player and the empty one");
     assertEqual(server.sv.edicts[2].free, true, "the empty block is free");
@@ -439,8 +443,8 @@ async function loadOverNext(count, check, { unspawnable = false } = {}) {
       if (server.sv.edicts[i].free) freed.push(i);
     }
     const extra = '{\n"classname" "info_null"\n"origin" "0 0 0"\n}\n';
-    localStorage.setItem(
-      "quake_save_kex",
+    putSave(
+      "kex",
       KEX_SAVE.replace("\nstart\n", "\nnext\n") +
         extra.repeat(count(mapEdicts) - 2),
     );
@@ -487,7 +491,7 @@ Deno.test("load takes a version 6 save of the running game directories, joined b
     KEX_SAVE.replace(/^6\nid1\n/, "6\n" + game + "\n")
       .replace("\nstart\n", "\n../evil\n");
   const passes = (game) => {
-    localStorage.setItem("quake_save_kex", save(game));
+    putSave("kex", save(game));
     const out = exec("load kex\n");
     if (out.includes("Savegame has a bad map name: ../evil\n")) return true;
     assertEqual(

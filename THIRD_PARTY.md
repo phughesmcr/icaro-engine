@@ -207,6 +207,11 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
   npm (`deno.json`) and bundled by Vite. Licence:
   [MIT](https://github.com/davidje13/lean-qr/blob/main/LICENSE). Source:
   [davidje13/lean-qr](https://github.com/davidje13/lean-qr).
+- **fflate 0.8.4** (`fflate`), by Arjun Barrett. Deflates and inflates saved
+  games (`src/platform/save_store.ts`). Installed from npm (`deno.json`) and
+  bundled by Vite. Licence:
+  [MIT](https://github.com/101arrowz/fflate/blob/master/LICENSE). Source:
+  [101arrowz/fflate](https://github.com/101arrowz/fflate).
 - **zip.js 2.25.1** (`zip-core-external.min.js`, and `zip-module.wasm` for
   browsers that can't inflate natively). Unpacks LibreQuake's download; imported
   only when a download is unpacked. Licence:

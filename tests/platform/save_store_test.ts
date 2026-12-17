@@ -1,6 +1,6 @@
-// Storing a save when browser storage is full (src/platform/save_store.ts).
+// The stored form of a save, and storing one when browser storage is full (src/platform/save_store.ts).
 
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import {
   type SettingsStore,
   storageGetSetting,
@@ -8,6 +8,8 @@ import {
   storageSetSetting,
 } from "../../src/platform/ports/storage_port.ts";
 import {
+  saveDecode,
+  saveEncode,
   savePruneAutosaves,
   saveStore,
 } from "../../src/platform/save_store.ts";
@@ -88,4 +90,35 @@ Deno.test("pruning the autosave/ saves keeps the one named", () => {
   } finally {
     storageRegisterSettings(null);
   }
+});
+
+Deno.test("an encoded save decodes to the same text", () => {
+  const head = "5\nthe_comment___\n100\n";
+  // every length of the packed tail, Quake's high characters and non-ASCII
+  for (let n = 0; n < 64; n++) {
+    const text = head + '{\n"netname" "\ufeffa\x80\xff\u4e00"\n}\n'.slice(0, n);
+    assertEquals(saveDecode(saveEncode(text)), text);
+  }
+  let seed = 1;
+  let noise = head;
+  for (let i = 0; i < 200_000; i++) {
+    seed = (seed * 48271) % 2147483647;
+    noise += String.fromCharCode(seed % 256);
+  }
+  assertEquals(saveDecode(saveEncode(noise)), noise);
+});
+
+Deno.test("an encoded save keeps its first lines readable and is far smaller", () => {
+  const edict = '{\n"classname" "monster_army"\n"health" "30"\n}\n';
+  const text = "6\nid1\nThe_Comment\r\n" + edict.repeat(5000);
+  const stored = saveEncode(text);
+  assertEquals(stored.split("\n", 3), ["6", "id1", "The_Comment\r"]);
+  assert(stored.length < text.length / 20, "stored " + stored.length);
+  // a surrogate is what a store might not keep
+  assert(!/[\ud800-\udfff]/.test(stored), "surrogate");
+});
+
+Deno.test("a damaged save decodes to null", () => {
+  assertEquals(saveDecode("5\ncomment\n100\n\u7fff\u7fff"), null);
+  assertEquals(saveDecode("5\ncomment\n100\n"), null);
 });

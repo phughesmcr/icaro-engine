@@ -23,6 +23,7 @@ import {
   SAVEGAME_VERSION,
   SAVEGAME_VERSION_KEX,
 } from "../../platform/save_names.ts";
+import { saveDecode } from "../../platform/save_store.ts";
 import {
   hostDedicated,
   hostFetchMap,
@@ -103,7 +104,8 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
 
   const stored = storageGetSetting(SAVE_STORAGE_PREFIX + name);
 
-  if (stored == null) {
+  const text = stored === null ? null : saveDecode(stored);
+  if (stored === null || text === null) {
     conPrintf("ERROR: couldn't open.\n");
     hostServerCmds.invalidateSave(name);
     return;
@@ -111,7 +113,7 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
 
   // Ironwail COM_LoadMallocFile_TextMode_OSPath: a save is read in text
   // mode, so CRLF (the rerelease on Windows writes it) becomes LF
-  const saveData = stored.replaceAll("\r\n", "\n");
+  const saveData = text.replaceAll("\r\n", "\n");
 
   // Parse the save file line by line
   const allLines = saveData.split("\n");
@@ -198,7 +200,7 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
   if (link !== null) {
     hostSpawnInWorker(link, mapfilename, {
       key: SAVE_STORAGE_PREFIX + name,
-      value: saveData,
+      value: stored,
     });
     return;
   }
