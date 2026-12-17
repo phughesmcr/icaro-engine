@@ -277,8 +277,8 @@ export const svcdp_trailparticles = 60;
 export const svcdp_pointparticles = 61;
 export const svcdp_pointparticles1 = 62;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new server messages (Ironwail
-// protocol.h). The client reads them under 15, 666 and 999, not under
-// PROTOCOL_ICARO.
+// protocol.h). The client reads them under every protocol, PROTOCOL_ICARO
+// included, for mods that write them by hand; the server sends none itself.
 export const svc_skybox = 37; // [string] name
 export const svc_bf = 40; // no data
 export const svc_fog = 41; // [byte] density [byte] red [byte] green [byte] blue [short] time (hundredths)

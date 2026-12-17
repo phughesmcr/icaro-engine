@@ -710,12 +710,11 @@ function clSetCoordModesIcaro(_flags: number) {
 
 // FitzQuake 666 and RMQ 999 (Ironwail's demos and servers), read only: id's
 // layouts plus FitzQuake's svcs 37 and 40 to 44 and its wider fast updates.
-// QuakeSpasm and Ironwail read those svcs under protocol 15 too, so the two
-// readers share them, with Nehahra's 35 and 36. Ironwail has no case for 38
-// (svc_botchat) or 45 to 51 and 53 to 55 (the rerelease's), so they stay
-// illegible.
+// QuakeSpasm and Ironwail read 37, 40 and 41 under protocol 15 too, and Icaro's
+// reader has them as well (clSharedHandlers, with Nehahra's 35 and 36), for
+// mods that write them by hand. Ironwail has no case for 38 (svc_botchat) or
+// 45 to 51 and 53 to 55 (the rerelease's), so they stay illegible.
 
-/** What protocols 15, 666 and 999 read alike */
 // The readers for the protocols only a demo carries (demo/readers.ts)
 const [clReaderNetquake, clReaderFitzquake, clReaderRmq] = clDemoReaders(
   clSharedHandlers(),
