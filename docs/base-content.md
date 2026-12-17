@@ -228,8 +228,8 @@ Decisions). The base needs a `progs.dat` that the Quake game module accepts and
 that spawns a player who can walk, jump and change map, and the basic map
 entities, nothing more.
 
-- **Source**: `content/base/qc/`, GPL-2.0-or-later and written for Icaro, not copied
-  from id's QuakeC. `defs.qc` declares the system globals and fields in the
+- **Source**: `content/base/qc/`, GPL-2.0-or-later, in parts following id's QuakeC
+  (`THIRD_PARTY.md`). `defs.qc` declares the system globals and fields in the
   order of id's `defs.qc`, because the engine reads them by offset
   (`progdefs.ts`, header CRC 5927); the rest is `world.qc` (`worldspawn`, which
   precaches `progs/player.mdl` and `misc/talk.wav` and sets the light styles, `main`, `StartFrame`),

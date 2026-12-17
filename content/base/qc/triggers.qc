@@ -1,5 +1,7 @@
-// Icaro's base game: entities placed by the maps (GPL-2.0-or-later, written
-// for Icaro).
+// Icaro's base game: entities placed by the maps
+// (GPL-2.0-or-later).
+// Written for Icaro, but parts follow id Software's QuakeC (GPL-2.0-or-later,
+// Copyright (C) 1996-1997 Id Software, Inc.).
 
 /*
 info_player_start, info_player_coop, info_player_deathmatch: where players
