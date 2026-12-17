@@ -681,10 +681,12 @@ let _clPredmovetype = PM_MOVETYPE_WALK;
 let _clProgramMove = false;
 // The view player's movetype from its last playerinfo (PF_NOCLIP / PF_FLY)
 let _clServermovetype = PM_MOVETYPE_WALK;
+// from the view player's own prediction: clientMove is shared with the others
+let _viewOnLadder = false;
 
 /** Web-only: the view player flies, is in noclip or is on a ladder */
 export function clViewFliesOrClimbs(): boolean {
-  return _clServermovetype !== PM_MOVETYPE_WALK || clientMove.onladder;
+  return _clServermovetype !== PM_MOVETYPE_WALK || _viewOnLadder;
 }
 // Seconds of the view player's teleport_time left, from its last playerinfo
 let _clServerteleport = 0;
@@ -2123,6 +2125,7 @@ export function clPredictMove(): void {
 
   // Before the view below, which shares the scratch state
   const newest = to !== null ? to.sequence : incomingSequence;
+  _viewOnLadder = (to ?? from).playerstate.onladder;
   if (i !== UPDATE_BACKUP - 1) {
     clCorrectView(newest);
   } else {
@@ -2380,6 +2383,7 @@ export function clResetPrediction(): void {
   clPredtime = 0;
   _clPredmovetype = PM_MOVETYPE_WALK;
   _clServermovetype = PM_MOVETYPE_WALK;
+  _viewOnLadder = false;
   _clServerteleport = 0;
   _clServerNoPredict = false;
   clDropView();

@@ -342,6 +342,11 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     assertEqual(cursor(), count - 1, "up wraps to the last row");
     assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 8, "and shows it");
 
+    // Only the weapons hint owed: the row brings them all back
+    cvar.cvarSetValue("touch_hints", 2);
+    finger(100, menu_touch.mTouchShowRow("touch_hud") - rowH); // the row above
+    assertEqual(cvar.cvarVariableValue("touch_hints"), 1, "all the hints");
+
     const screenOn = menu_touch.mTouchShowRow("touch_look_screen");
     finger(100, screenOn);
     assertEqual(touch.touch_look_screen.value, 0, "Look Screen-Size toggles");
