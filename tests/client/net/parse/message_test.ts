@@ -490,17 +490,20 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   if (!icaro) commands.push(svc("svc_version", long(protocol)));
   if (!icaro) {
     commands.push(
-      svc("svcdp_showpic", text("a"), text("b"), byte(1), byte(2)),
-      svc("svcdp_hidepic", text("a")),
       svc("svcdp_precache", short(0x4001), text("fuzz")),
       svc("svcdp_pointparticles", short(1), coord3, coord3, short(2)),
       svc("svcdp_pointparticles1", short(1), coord3),
       svc("svcdp_trailparticles", short(1), short(1), coord3, coord3),
-      svc("svc_skybox", text("fuzz")),
-      svc("svc_bf"),
-      svc("svc_fog", byte(20), byte(80), byte(80), byte(80), short(100)),
     );
   }
+  // every protocol reads Nehahra's pictures and FitzQuake's svcs 37, 40 and 41
+  commands.push(
+    svc("svcdp_showpic", text("a"), text("b"), byte(1), byte(2)),
+    svc("svcdp_hidepic", text("a")),
+    svc("svc_skybox", text("fuzz")),
+    svc("svc_bf"),
+    svc("svc_fog", byte(20), byte(80), byte(80), byte(80), short(100)),
+  );
   // every protocol reads the *2 messages
   commands.push(
     svc("svc_spawnbaseline2", short(6), bits, baseline2),

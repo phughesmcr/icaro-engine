@@ -10,8 +10,8 @@
 // renderer applies it (scene_passes.ts rSetupFog). fogInit binds the client's
 // clock; until then the fades run against time 0, as with no client before.
 // The rerelease QuakeC sets fog with stuffcmd, which reaches the client's
-// command buffer. svc_fog (Fog_ParseServerMessage) comes only from FitzQuake
-// 666 and RMQ 999 demos.
+// command buffer. svc_fog (Fog_ParseServerMessage) comes from a demo, or from a
+// mod's QuakeC that writes it with WriteByte; Icaro's server sends none.
 // Volumetric fog (r_vfog) is a stub in Ironwail and is left out.
 
 import { SERVER_OK } from "../../platform/trust.ts";

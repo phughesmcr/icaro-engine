@@ -63,6 +63,7 @@ import {
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
   svc_achievement,
+  svc_bf,
   svc_cdtrack,
   svc_centerprint,
   svc_chokecount,
@@ -111,9 +112,11 @@ import {
   svc_updatestat,
   svc_version,
   svcdp_csqcentities,
+  svcdp_hidepic,
   svcdp_pointparticles,
   svcdp_pointparticles1,
   svcdp_precache,
+  svcdp_showpic,
   svcdp_trailparticles,
   svcfte_cgamepacket,
 } from "../../../net/protocol/protocol_defs.ts";
@@ -154,6 +157,7 @@ import { clParseSvcMoveack, clSetMoveack } from "./clientdata.ts";
 import {
   clParseIllegible,
   clParseSvcAchievement,
+  clParseSvcBf,
   clParseSvcCdtrack,
   clParseSvcCenterprint,
   clParseSvcChokecount,
@@ -162,10 +166,13 @@ import {
   clParseSvcDamage,
   clParseSvcDeltapacketentities,
   clParseSvcDisconnect,
+  clParseSvcdpHidepic,
   clParseSvcdpPointparticles,
   clParseSvcdpPrecache,
+  clParseSvcdpShowpic,
   clParseSvcdpTrailparticles,
   clParseSvcFinale,
+  clParseSvcFog,
   clParseSvcFoundsecret,
   clParseSvcIcaroExt,
   clParseSvcIcaroTeleport,
@@ -184,6 +191,7 @@ import {
   clParseSvcSetpause,
   clParseSvcSetview,
   clParseSvcSignonnum,
+  clParseSvcSkybox,
   clParseSvcSound,
   clParseSvcSpawnbaseline,
   clParseSvcSpawnbaseline2,
@@ -698,6 +706,13 @@ function clSharedHandlers(): [number, SvcHandler][] {
     [svc_cutscene, clParseSvcCutscene],
     [svc_achievement, clParseSvcAchievement],
     [svc_localsound, clParseSvcLocalsound],
+    // Mods write these by hand (Nehahra's 35 to 37, 41), so Icaro's reader has
+    // them too; 35 and 36 are parsed and not drawn, as in Quakespasm-Spiked
+    [svcdp_showpic, clParseSvcdpShowpic],
+    [svcdp_hidepic, clParseSvcdpHidepic],
+    [svc_skybox, clParseSvcSkybox],
+    [svc_bf, clParseSvcBf],
+    [svc_fog, clParseSvcFog],
   ];
 }
 
@@ -709,12 +724,11 @@ function clSetCoordModesIcaro(_flags: number) {
 
 // FitzQuake 666 and RMQ 999 (Ironwail's demos and servers), read only: id's
 // layouts plus FitzQuake's svcs 37 and 40 to 44 and its wider fast updates.
-// QuakeSpasm and Ironwail read those svcs under protocol 15 too, so the two
-// readers share them, with Nehahra's 35 and 36. Ironwail has no case for 38
-// (svc_botchat) or 45 to 51 and 53 to 55 (the rerelease's), so they stay
-// illegible.
+// QuakeSpasm and Ironwail read 37, 40 and 41 under protocol 15 too, and Icaro's
+// reader has them as well (clSharedHandlers, with Nehahra's 35 and 36), for
+// mods that write them by hand. Ironwail has no case for 38 (svc_botchat) or
+// 45 to 51 and 53 to 55 (the rerelease's), so they stay illegible.
 
-/** What protocols 15, 666 and 999 read alike */
 // The readers for the protocols only a demo carries (demo/readers.ts)
 const [clReaderNetquake, clReaderFitzquake, clReaderRmq] = clDemoReaders(
   clSharedHandlers(),

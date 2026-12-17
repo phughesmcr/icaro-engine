@@ -8,8 +8,8 @@ Quake's network code (`net_*.c`) hides each kind of connection behind the same f
 functions: `Loopback` for single player, `Datagram` for UDP and IPX, and serial
 lines in DOS. On top runs one protocol, version 15: the server sends every client
 a message a frame with everything it can see, and a demo is those messages saved to a
-file. FitzQuake's protocol 666 and RMQ's 999 raised its limits, such as 256 models
-and 256 sounds, and QuakeSpasm reads both. Quakespasm-Spiked added FTE's
+file. FitzQuake's protocol 666 and RMQ's 999 raised its limits, from 256 models and
+256 sounds to 4,096 and 2,048 in QuakeSpasm today, which reads both. Quakespasm-Spiked added FTE's
 extensions, which the two sides agree on when they connect.
 
 Icaro keeps the layers but speaks only its own protocol on the wire, because only
@@ -20,28 +20,35 @@ so that old recordings still play.
 
 - `src/net/`: `driver.ts` (send, receive, poll), `connect.ts` and `dial.ts`
   (connecting), `transports.ts` (which kinds of connection exist), `rooms.ts`
-  (the lobby), `loopback.ts`, `msg_read.ts` and `msg_write.ts`, and
-  `fake_link.ts` (a bad connection, for testing).
+  (the lobby), `loopback.ts` and `message_port.ts` (single player, with the server
+  on the page or in a Worker), `framing.ts` and `channel.ts` (the numbers on each
+  packet), `msg_read.ts` and `msg_write.ts`, `diagnostics.ts` (`showpackets`,
+  `showdrop`, loss) and `fake_link.ts` (a bad connection, for testing).
 - `src/net/protocol/protocol_defs.ts`: every message number and flag.
 - `src/client/net/parse/`: reading the server's messages. `message.ts` is the
   loop and Icaro's own reader, `svc.ts` the handlers, `fte_dp.ts` FTE's and
   DarkPlaces' messages, `stufftext.ts` the commands a server sends and whether
   they are trusted.
+- `src/client/net/fte.ts`: the entities of a demo with FTE's extensions.
 - `src/client/demo/readers.ts`: the readers for protocols 15, 666 and 999.
 - `src/client/net/demo.ts`: recording and playing demos.
 
 ## Features
+
+Pausing a demo, and its speed and rewind, are on [client](client.md).
 
 | Feature | From | Status | Notes |
 | --- | --- | --- | --- |
 | Protocol 15 demos | id | done | with FitzQuake's and Nehahra's messages too; Nehahra's pictures aren't drawn |
 | Protocol 666 and 999 demos | QS, IW | done | |
 | Demos with FTE extensions, Quakespasm-Spiked's default | QSS | done | one with an extension Icaro can't read is refused |
-| Nehahra's, FTE's and DarkPlaces' temporary entities; DarkPlaces' particles | QSS | done | |
+| Nehahra's, FTE's and DarkPlaces' temporary entities | QSS | done | |
+| DarkPlaces' particle messages (60 to 62) | QSS, DP | done | |
+| FitzQuake's fog, skybox and `bf` messages and Nehahra's pictures, sent by a mod in play | QS, QSS | done | Nehahra's pictures (35 and 36) are read and not drawn |
 | Agreeing on FTE extensions with a server (`cmd pext`, `cl_nopext`) | QSS | missing | Icaro's own protocol has client QuakeC's entities and messages built in |
+| Demos in protocols BJP3 and DP7 | QSS | missing | refused |
+| Demos with `PEXT_CHUNKEDDOWNLOADS`, `PEXT_SHOWPIC` or `PEXT_CUSTOMTEMPEFFECTS` | FTE | missing | refused, as in Quakespasm-Spiked |
 | Recording demos in protocol 999 (`record`, `src/client/net/record.ts`) | QS, IW | done | built from what the client parsed; other engines should play them, but none has been tried (see Open issues) |
-| Protocols BJP3 and DP7 | QSS | missing | |
-| `PEXT_CHUNKEDDOWNLOADS`, `PEXT_SHOWPIC`, `PEXT_CUSTOMTEMPEFFECTS` | FTE | missing | |
 | QuakeWorld's packets and demos | QW | not planned | its packet format; its ideas are in Icaro's own protocol ([netplay](netplay.md)), and its limit on how fast a client is sent data is ported |
 
 ## Open issues
@@ -58,8 +65,9 @@ so that old recordings still play.
 - The tests play one recorded demo to its end, a protocol 999 one from
   Quakespasm-Spiked, and read the messages of two of LibreQuake's (15 and 999). No
   recorded 666 demo has been tried, nor one that scales entities. (unchecked)
-- `connect.ts`, `socket_pool.ts` and `src/games/shared/protocol.ts` were left out
-  when the network code was compared with FTEQW's.
+- `playdemo` can't open a loose `.dem` that has yet to be fetched: it says
+  "couldn't open". Demos in paks play. (unchecked)
+- `connect.ts` has been compared with only part of FTEQW's connecting code.
 
 ## Decisions
 

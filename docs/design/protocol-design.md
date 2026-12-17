@@ -68,7 +68,7 @@ as Hexen II and custom Icaro games.
 
 - **Game layer.** Numbers and payloads follow the game. In the Quake profile
   they follow NetQuake, plus the KEX numbers that Icaro reads today (52, 56) and
-  the Fitz numbers that migration step 2 adds (37, 40, 41). Icaro's wider fields
+  the Fitz numbers 37, 40 and 41, which every reader has. Icaro's wider fields
   still apply, as today: coordinates, model indexes and sound indexes.
   - A profile may give a shared number a different payload, as H2 does for
     `svc_intermission`.
@@ -195,9 +195,10 @@ string  sounds[]...   then a 0 byte
   to 44), always with `B_LARGEMODEL`, `B_LARGEFRAME` and `B_ALPHA`, as
   QuakeSpasm's new numbers do.
 - **Revision 8 adds particle effects.** `svcdp_precache` (54) numbers an effect
-  name, `svcdp_pointparticles` (60) and `svcdp_pointparticles1` (61) draw one at
-  a point, and `svcdp_trailparticles` (62) one along a line, all in
-  QuakeSpasm-Spiked's layouts. The server sends them for QuakeC's
+  name, `svcdp_pointparticles` (61) and `svcdp_pointparticles1` (62) draw one at
+  a point, and `svcdp_trailparticles` (60) one along a line, all in
+  QuakeSpasm-Spiked's layouts. They were in the wrong order, 60, 61 and 62
+  respectively, until revision 15. The server sends them for QuakeC's
   `particleeffectnum`, `pointparticles` and `trailparticles`.
 - **Revision 9 turns moves made before a turn of the view.** When the server
   sends `svc_setangle` (a teleport, a respawn, any QuakeC `fixangle`), it
@@ -257,6 +258,13 @@ string  sounds[]...   then a 0 byte
   (client to server, see the escape table) is FTE's out-of-band packet on the
   game connection: at most 1023 bytes, 10 a second with a burst of 10, for the
   server progs' `SV_ParseConnectionlessPacket` and dropped when it has none.
+- **Revision 15 corrects the particle numbers and reads mods' hand-written
+  svcs.** `svcdp_trailparticles` is 60, `svcdp_pointparticles` 61 and
+  `svcdp_pointparticles1` 62, as in DarkPlaces, FTE and Quakespasm-Spiked; the
+  payloads are as before. Icaro's own reader also reads `svc_skybox` (37),
+  `svc_bf` (40), `svc_fog` (41) and Nehahra's `svcdp_showpic` and
+  `svcdp_hidepic` (35, 36; read and not drawn), for QuakeC that writes them
+  with `WriteByte`. The server sends none of them itself.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
@@ -524,7 +532,7 @@ adds escape ids from `0x8000`, or registers its own profile id.
 | 15          | short              | NetQuake `U_*` | 35 to 37, 40 to 44, 52, 54, 56, 60 to 62      |
 | 666         | short              | Fitz `U_*`     | as 15                                         |
 | 999         | per `PRFL_*` flags | Fitz `U_*`     | as 15                                         |
-| 1015        | int32              | none           | the profile's table, engine 96 to 127         |
+| 1015        | int32              | none           | as 15, and the profile's table, engine 96 to 127 |
 
 - **Ironwail is the reference** for 666 and 999: `CL_ParseServerInfo`'s flags
   long (`ironwail/Quake/cl_parse.c:315-326`), the `U_EXTEND1`..`U_SCALE` bits
@@ -533,9 +541,9 @@ adds escape ids from `0x8000`, or registers its own profile id.
 - **Rerelease-only numbers** (38, 45 to 51, 53 to 55) end the demo as Ironwail
   does (`ironwail/Quake/cl_parse.c:1124-1128`) unless a demo is found that needs
   them.
-- **Fog, skybox and `bf`.** The 37, 40 and 41 handlers are shared by the 15,
-  666, 999 and Quake-profile tables. QuakeC that writes them by hand works on Icaro
-  too.
+- **Fog, skybox and `bf`.** The 37, 40 and 41 handlers, and Nehahra's 35 and
+  36, are shared by the 15, 666, 999 and 1015 tables (`clSharedHandlers`), from
+  revision 15. QuakeC that writes them by hand works on Icaro too.
 
 ## Migration plan
 
