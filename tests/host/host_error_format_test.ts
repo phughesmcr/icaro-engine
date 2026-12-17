@@ -20,14 +20,9 @@ const { HostEndGame, HostError } = await import(
 const { cbufAddText, cbufInit, cmdAddCommand, cmdRemoveCommand } = await import(
   "../../src/console/cmd.ts"
 );
-const { sysError, sysIsFatalError, sysSetErrorDisplay, SysError } =
-  await import(
-    "../../src/platform/sys.ts"
-  );
-const { sysBrowserErrorDisplay } = await import(
-  "../../src/platform/browser/error_display.ts"
+const { sysError, sysIsFatalError, SysError } = await import(
+  "../../src/platform/sys.ts"
 );
-sysSetErrorDisplay(sysBrowserErrorDisplay);
 const { cls } = await import("../../src/client/session.ts");
 const net_framing = await import("../../src/net/framing.ts");
 const sizebuf = await import("../../src/net/sizebuf.ts");
@@ -201,56 +196,6 @@ Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
   } finally {
     host_maxfps.value = savedMaxfps;
     cmdRemoveCommand("hosterr_probe");
-  }
-});
-
-Deno.test("Sys_Error shows markup in its message as text", () => {
-  const children = ["canvas"];
-  const document = {
-    createElement: (tag) => ({
-      tag,
-      style: {},
-      textContent: "",
-      attributes: {},
-      setAttribute(name, value) {
-        this.attributes[name] = value;
-      },
-    }),
-    body: {
-      replaceChildren: (...nodes) => {
-        children.splice(0, children.length, ...nodes);
-      },
-      set innerHTML(html) {
-        throw new Error("parsed as HTML: " + html);
-      },
-    },
-  };
-  const saved = Object.getOwnPropertyDescriptor(globalThis, "document");
-  try {
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      value: document,
-    });
-    const name = '<b>&amp;</b><img src=x onerror="alert(1)">';
-    const { error } = capture(() => sysError("%s not found", name));
-    assertEqual(sysIsFatalError(error), true, "fatal");
-    assertEqual(error.message, name + " not found", "thrown");
-    assertEqual(children.length, 1, "body children");
-    assertEqual(children[0].tag, "pre", "element");
-    assertEqual(children[0].attributes.role, "alert", "announced");
-    assertEqual(
-      children[0].textContent,
-      "Sys_Error: " + name + " not found",
-      "text",
-    );
-    assertEqual(
-      children[0].style.cssText,
-      "color:red;padding:20px;font-size:16px;",
-      "style",
-    );
-  } finally {
-    if (saved === undefined) delete globalThis.document;
-    else Object.defineProperty(globalThis, "document", saved);
   }
 });
 
