@@ -443,7 +443,7 @@ export function rDrawAliasModel(
     playerSkinTexture,
     cache,
   );
-  // the front-end writes 1 with r_lerpmodels 0
+  // 1 with r_lerpmodels 0, but for frames a CSQC program blends itself
   const blend = t.blend[row];
   const material = rGetAliasLerpMaterial(cache, baseMaterial, blend);
   // A pose a CSQC program built for the entity is one pose, in a texture of

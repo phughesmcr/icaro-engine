@@ -2072,11 +2072,19 @@ function csqcSetHooks(): void {
   keyState.csqcKeyHook = csqc.inputevent !== 0 ? csqcKeyEvent : null;
 }
 
-/** clState.csqcEntUpdate: CSQC_Ent_Update for the server's entity */
+/**
+ * clState.csqcEntUpdate: CSQC_Ent_Update for the server's entity. The command
+ * frames are set first, as this message's svc_moveack is already read: a
+ * program predicts its player from the state it reads here, so with the last
+ * frame's value it would run again moves that the state includes.
+ * Quakespasm-Spiked sets only servercommandframe here, and the other at draw.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CLFTE_ParseEntitiesUpdate
+ */
 function csqcEntUpdateHook(entnum: number): void {
   if (csqcCanHook(csqcNet.entUpdate) === false) return;
   prSwitchQCVM(clQcvm);
   try {
+    csqcSetCommandFrames();
     csqcNetEntUpdate(entnum);
   } finally {
     prSwitchQCVM(null);
