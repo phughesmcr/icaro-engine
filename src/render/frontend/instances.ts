@@ -141,7 +141,9 @@ export function aliasSetupFrame(
 
   // A pose of a frame at an animation time in seconds, for an entity a CSQC
   // program drew with explicit frames. Deviation: the second frame's group
-  // length is its own (QSS takes the first frame's).
+  // length is its own (QSS takes the first frame's). r_lerpmodels doesn't
+  // apply, as in QSS: the blend is the program's, and the second frame is
+  // usually the one it is leaving.
   if ((e.lerpflags & LERP_EXPLICIT) !== 0) {
     lerpdata.pose1 = skelExplicitPose(paliashdr, frame, e.frame1time);
     lerpdata.pose2 = skelExplicitPose(paliashdr, e.frame2, e.frame2time);
@@ -631,8 +633,7 @@ export function instancesWriteAlias(
   writeVec3(t.angles, row, _lerp.angles);
   t.pose1[row] = _lerp.pose1;
   t.pose2[row] = _lerp.pose2;
-  // r_lerpmodels 0 draws pose2 whole
-  t.blend[row] = r_lerpmodels.value !== 0 ? _lerp.blend : 1.0;
+  t.blend[row] = _lerp.blend;
   return row;
 }
 

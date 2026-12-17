@@ -40,7 +40,7 @@ registered version, which id's `common.c` does not allow for. Never put it in
 stack. In the browser they are `?game=`. A game directory's name is 1 to 32
 letters, digits, `_`, `-` and `.`, because it goes into URLs and storage keys;
 QuakeSpasm refuses only paths. `id1`, `rerelease`, `librequake`, `icaro`,
-`music`, `screenshots` and `splash` are reserved.
+`maps`, `music`, `screenshots` and `splash` are reserved.
 
 ## LibreQuake
 

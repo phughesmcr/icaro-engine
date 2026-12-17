@@ -104,6 +104,7 @@ import { prPtrGetU8 } from "../../../src/vm/pointer.ts";
 import { csqcHostcacheSetSource } from "../../../src/client/csqc/host_cache.ts";
 import { clFrame } from "../../../src/client/frame.ts";
 import {
+  clAcknowledgeMove,
   clGetFrame,
   clResetPrediction,
   clStoreCommand,
@@ -360,9 +361,9 @@ const RESULTS = 10;
  * A program with the given CSQC functions, each a list of builtin calls
  * [ name, ...args ], or { calls, returns } to return a float too. An arg is a
  * string constant, a number (an edict reference), { f } (a float), { prev }
- * (the last call's string return, or { prev: "f" } its float) or { arg: i, k,
- * f } (the function's own parm i: its string, or with f its float, k being
- * the component of a vector). Each function counts its runs in a global;
+ * (the last call's string return, or { prev: "f" } its float), { global: name }
+ * (a float global of the program) or { arg: i, k, f } (the function's own parm
+ * i: its string, or with f its float, k being the component of a vector). Each function counts its runs in a global;
  * "result" holds the last call's return.
  */
 function program(functions, { crc = PROGHEADER_CRC } = {}) {
@@ -398,6 +399,9 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
     CSQC_ConsoleLink: "n_link",
   };
   for (let i = 0; i < RESULTS; i++) ofs["r" + i] = w.global("r" + i, 2, 3);
+  for (const name of ["clientcommandframe", "servercommandframe"]) {
+    ofs[name] = w.global(name, ev_float);
+  }
   // the parms a function is called with, copied before a call overwrites them
   const incoming = w.global(null, 0, 12);
   ofs.incoming = incoming;
@@ -421,6 +425,8 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
             ]);
           } else if ("self" in arg) {
             body.push([OP_STORE_ENT, 28, parm(i)]);
+          } else if ("global" in arg) {
+            body.push([OP_STORE_F, ofs[arg.global], parm(i)]);
           } else if ("f" in arg) {
             body.push([OP_STORE_F, w.float(arg.f), parm(i)]);
           } else if ("v" in arg) {
@@ -2213,6 +2219,42 @@ Deno.test("csqc net: a sized update runs CSQC_Ent_Update with isnew and reads wh
       parseMessage(sizedList([{ num: 5, payload }]));
       assertEqual(g.isnew(), 0, "the second update is not new");
       assertEqual(g.f("n_ent"), 2, "two updates");
+    },
+  );
+});
+
+Deno.test("csqc net: CSQC_Ent_Update sees the move the server has just acknowledged", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const frame = (name) => [
+    ["ftos", { global: name }],
+    ["print", { prev: "s" }],
+    ["print", " "],
+  ];
+  const update = [
+    ...frame("servercommandframe"),
+    ...frame("clientcommandframe"),
+  ];
+  withFull(
+    { CSQC_Ent_Update: update, CSQC_Init: [], CSQC_DrawHud: [] },
+    () => {
+      const move = {
+        msec: 0,
+        angles: new Float32Array(3),
+        forwardmove: 0,
+        sidemove: 0,
+        upmove: 0,
+        buttons: 0,
+      };
+      clResetPrediction();
+      try {
+        for (let i = 0; i < 5; i++) clStoreCommand(move, 0); // moves 0 to 4
+        // no draw call between the ack and the update: both are one message's
+        clAcknowledgeMove(3, 0);
+        const out = captured(() => parseMessage(sizedList([{ num: 5 }])));
+        assert(out.includes("3 5 "), out);
+      } finally {
+        clResetPrediction();
+      }
     },
   );
 });
