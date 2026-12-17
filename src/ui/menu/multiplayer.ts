@@ -21,6 +21,7 @@ import { menuGame } from "./game.ts";
 import { mMenuGameOptionsF } from "./gameoptions.ts";
 import { mInviteCode, mMenuInviteF } from "./invite.ts";
 import { mMenuLanConfigF } from "./join.ts";
+import { mMenuPlayersF, mPlayersHost } from "./players.ts";
 import { mMenuSetupF } from "./setup.ts";
 import {
   m_multiplayer,
@@ -36,11 +37,13 @@ import { qcServices } from "../../games/shared/qc_services.ts";
 
 /** @see WinQuake/menu.c m_multiplayer_cursor */
 let mMultiplayerCursor = 0;
-// Web addition: a fourth row, Invite friends, while the page is in a room
+// Web addition: a fourth row, Invite friends, while the page is in a room, and
+// a fifth, Remove a player, while this page hosts it
 let mInRoom = false;
 
 function mMultiplayerItems() {
-  return mInRoom && mInGame() ? 4 : 3;
+  if (mInRoom === false || mInGame() === false) return 3;
+  return mPlayersHost() ? 5 : 4;
 }
 
 /** @see WinQuake/menu.c M_Menu_MultiPlayer_f */
@@ -64,8 +67,10 @@ function mMultiPlayerDraw() {
     qcServices.drawCachePic(menuGame.pics.multiplayerRows),
   );
 
-  // text, as the rows' picture has no such row
-  if (mMultiplayerItems() === 4) mPrint(74, 98, "Invite friends");
+  // text, as the rows' picture has no such rows
+  const items = mMultiplayerItems();
+  if (items > 3) mPrint(74, 98, "Invite friends");
+  if (items > 4) mPrint(74, 118, "Remove a player");
 
   const f = Math.floor(hostTiming.hostTime * 10) % 6;
   mDrawTransPic(
@@ -115,6 +120,9 @@ function mMultiPlayerKey(key: number) {
         case 3:
           mMenuInviteF(mMenuMultiPlayerF);
           break;
+        case 4:
+          mMenuPlayersF(mMenuMultiPlayerF);
+          break;
       }
 
       break;
@@ -139,5 +147,6 @@ export const multiplayerScreen: MenuScreen = mScreen({
       mRow("multiplayer.new_game", "New Game"),
       mRow("multiplayer.setup", "Setup"),
       mRow("multiplayer.invite", "Invite friends"),
+      mRow("multiplayer.players", "Remove a player"),
     ].slice(0, mMultiplayerItems()),
 });

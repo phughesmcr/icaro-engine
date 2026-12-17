@@ -175,6 +175,13 @@ client stops retrying. Level changes keep this; `map`, `load`, `disconnect` and
 reloading the host's page end it. A WebSocket room server only drops the player,
 as Quake does.
 
+The host also has a menu for it: Multiplayer, then Remove a player
+(`src/ui/menu/players.ts`). It lists the other players with their slot numbers,
+asks first, and runs `kick # <slot>`, never a command built from a name. It drops
+its cursor when the player under it leaves, and doesn't kick if the slot has
+emptied since the question was asked. A Worker server can be a message ahead of
+the page's scoreboard, and nothing checks the slot there.
+
 A guest joins each room with its own DTLS certificate, kept in the browser for a
 day (IndexedDB `icaro-room-certificates`, by room code), and the host knows it by
 the fingerprint in the offer. The lobby relays that offer. Another room gets
