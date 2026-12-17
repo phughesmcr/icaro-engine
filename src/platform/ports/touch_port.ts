@@ -33,12 +33,15 @@ export interface FootprintRect {
  * `active` is whether the player is playing by touch, in menus too: false once
  * a gamepad takes over, and `leftHanded` is touch_lefthanded, which the bar
  * can't say while it is away; `editingLayout` is that the layout editor is over
- * the game (web_input.ts writes all three).
+ * the game (web_input.ts writes all three). `dragLookScale` is the part of a
+ * finger drag's turn that is left: under 1 near an enemy (client/view/
+ * aim_slow.ts writes it).
  */
 export const touchArea = {
   active: false,
   leftHanded: false,
   editingLayout: false,
+  dragLookScale: 1,
   /** A gamepad is connected and enabled */
   gamepad: false,
   insetTop: 0,
