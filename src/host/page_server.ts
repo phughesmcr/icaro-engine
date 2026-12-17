@@ -18,7 +18,7 @@ import {
   registerServerCvars,
 } from "../sim/server_cvars.ts";
 import { type HostServerCmds, hostServerCmds } from "./commands/deps.ts";
-import { localServerForward } from "./local_server.ts";
+import { localServerForward, localServerLink } from "./local_server.ts";
 import type { HostServer } from "./server_port.ts";
 
 const NO_LOCAL_SERVER = "%s: no local server (its Worker isn't running)\n";
@@ -83,7 +83,10 @@ export const pageServerCmds: HostServerCmds = {
     conPrintf("Not playing a local game.\n");
   },
   autoloading: () => false,
-  invalidateSave() {},
+  invalidateSave(name) {
+    // the page refused it; its Worker's server keeps the autoload's pick
+    localServerLink()?.invalidateSave(name);
+  },
   load() {
     conPrintf(NO_LOCAL_SERVER, "load");
     return false;
