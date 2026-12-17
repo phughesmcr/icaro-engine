@@ -4,14 +4,9 @@
 
 import { key_game } from "../../platform/key_codes.ts";
 import { conPrintf } from "../../console/print.ts";
-import {
-  cbufAddText,
-  cmdArgc,
-  cmdArgv,
-  cmdExecuteString,
-} from "../../console/cmd.ts";
+import { cmdArgc, cmdArgv, cmdExecuteString } from "../../console/cmd.ts";
 import { ca_connected, clientHostState } from "../client_port.ts";
-import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
+import { comFindFile } from "../../fs/game_files.ts";
 import { localServerForward, localServerLink } from "../local_server.ts";
 import {
   type CmdExecutionContext,
@@ -23,6 +18,7 @@ import { hostAskLoadLastSave } from "../ask_load.ts";
 import {
   hostDedicated,
   hostDemoPlayback,
+  hostFetchMap,
   hostSpawnInWorker,
   scrBeginLoadingPlaque,
   scrEndLoadingPlaque,
@@ -80,16 +76,7 @@ export function hostMapF(ctx: CmdExecutionContext) {
 
   // If the map file isn't loaded yet, fetch it on demand
   if (comFindFile(filename) === null) {
-    conPrintf("Fetching %s...\n", filename);
-    comEnsureFile(filename).then((success) => {
-      if (success) {
-        // Re-issue the map command now that the file is cached
-        cbufAddText("map " + name + "\n");
-      } else {
-        conPrintf("Couldn't find map: %s\n", name);
-        scrEndLoadingPlaque(); // a menu began it
-      }
-    });
+    hostFetchMap(filename, name, "map " + name);
     return;
   }
 

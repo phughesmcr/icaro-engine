@@ -43,7 +43,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Hiding the page opens the menu in single player, and saves the game | done | the launcher then offers to continue |
 | Joining again after a lost connection | partial | not tried on a phone; see [netplay](netplay.md) |
 | A lost graphics context is recovered | done | see [renderer](renderer.md) |
-| Quality presets (`vid_quality`), and a limit on pixels (`vid_dprcap`) | done | |
+| Quality presets (`vid_quality`), and a limit on the 3D view's pixels (`vid_viewlimit`) | done | |
 | A 3D view that drops to half size when frames are slow (`vid_dynres`) | done | off by default; the HUD stays sharp |
 | Shaders compiled while the level loads | done | |
 | VR headsets, with snap turning | done | never run on a real one (unchecked) |

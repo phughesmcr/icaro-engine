@@ -1,14 +1,10 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
-// vid_quality presets (web-only), the vid_dprcap pixel-ratio cap, the
-// dlight bucket cap and the particle limit.
+// vid_quality presets (web-only), the dlight bucket cap and the particle limit.
 
 await import("../../../src/render/world_surfaces.ts"); // load the renderer graph first (import cycle)
-const { vidCheckPixelRatio } = await import(
-  "../../../src/platform/browser/video.ts"
-);
-const { vid_dprcap } = await import("../../../src/platform/vid_state.ts");
+const { vid_viewlimit } = await import("../../../src/platform/vid_state.ts");
 await import("../../../src/render/scene_passes.ts");
 const quality = await import("../../../src/render/frontend/quality.ts");
 const THREE = await import("three");
@@ -46,7 +42,7 @@ TR_BindClient();
 // stand-ins for host_maxfps and gl_texture_anisotropy.
 for (
   const name of [
-    "vid_dprcap",
+    "vid_viewlimit",
     "vid_quality",
     "r_particlecap",
     "gl_dlightcap",
@@ -56,7 +52,7 @@ for (
 ) {
   if (cvarFindVar(name) === null) {
     const real = {
-      vid_dprcap,
+      vid_viewlimit,
       vid_quality: quality.vid_quality,
       r_particlecap: quality.r_particlecap,
       gl_dlightcap: gl_dlightcap,
@@ -70,7 +66,7 @@ for (
 }
 
 const names = [
-  "vid_dprcap",
+  "vid_viewlimit",
   "vid_quality",
   "r_particlecap",
   "gl_dlightcap",
@@ -88,38 +84,10 @@ function withSavedCvars(fn) {
   }
 }
 
-Deno.test("VID_CheckPixelRatio fires a resize when vid_dprcap changes", () => {
-  const oldWindow = globalThis.window;
-  const oldValue = vid_dprcap.value;
-  let events = 0;
-  globalThis.window = {
-    dispatchEvent: (e) => {
-      if (e.type === "resize") events++;
-      return true;
-    },
-  };
-  try {
-    vidCheckPixelRatio();
-    const base = events;
-    vidCheckPixelRatio();
-    assertEqual(events, base, "no change, no event");
-    vid_dprcap.value = 1;
-    vidCheckPixelRatio();
-    assertEqual(events, base + 1, "changed");
-    vidCheckPixelRatio();
-    assertEqual(events, base + 1, "once per change");
-  } finally {
-    vid_dprcap.value = oldValue;
-    vidCheckPixelRatio();
-    if (oldWindow === undefined) delete globalThis.window;
-    else globalThis.window = oldWindow;
-  }
-});
-
 Deno.test("vid_quality presets write the underlying cvars", () => {
   withSavedCvars(() => {
     quality.qualityApply(0);
-    assertEqual(cvarFindVar("vid_dprcap").value, 1, "battery dprcap");
+    assertEqual(cvarFindVar("vid_viewlimit").value, 400, "battery pixels");
     assertEqual(cvarFindVar("host_maxfps").value, 30, "battery maxfps");
     assertEqual(cvarFindVar("gl_dlightcap").value, 4, "battery dlights");
     assertEqual(cvarFindVar("r_particlecap").value, 2048, "battery particles");
@@ -131,11 +99,11 @@ Deno.test("vid_quality presets write the underlying cvars", () => {
 
     quality.qualityApply(1);
     assertEqual(cvarFindVar("host_maxfps").value, 60, "balanced maxfps");
-    assertEqual(cvarFindVar("vid_dprcap").value, 1.5, "balanced dprcap");
+    assertEqual(cvarFindVar("vid_viewlimit").value, 600, "balanced pixels");
 
     quality.qualityApply(2);
     assertEqual(cvarFindVar("host_maxfps").value, 250, "high maxfps");
-    assertEqual(cvarFindVar("vid_dprcap").value, 0, "high dprcap");
+    assertEqual(cvarFindVar("vid_viewlimit").value, 0, "high pixels");
     assertEqual(cvarFindVar("gl_dlightcap").value, 64, "high dlights");
     assertEqual(cvarFindVar("r_particlecap").value, 0, "high particles");
 

@@ -2,10 +2,13 @@
 // Page. The host commands' view of the client, and of a server in a Worker.
 
 import { SV_RATE_DEFAULT } from "../../net/protocol/protocol_defs.ts";
-import { cbufAddText } from "../../console/cmd.ts";
+import { cbufAddText, cbufInsertText } from "../../console/cmd.ts";
+import { conPrintf } from "../../console/print.ts";
+import { comEnsureFile } from "../../fs/game_files.ts";
 import { ca_connected, ca_dedicated, clientHostState } from "../client_port.ts";
 import {
   localServerCommandText,
+  localServerFetch,
   type LocalServerLink,
 } from "../local_server.ts";
 import { gameClientState } from "../game_client.ts";
@@ -77,6 +80,36 @@ export function scrEndLoadingPlaque() {
 }
 
 /**
+ * Web-only: fetches the map of a map or load, then runs that command again,
+ * unless the game was dropped (localServerDropSpawn) or another replaced it
+ * meanwhile. It runs ahead of what is buffered: a disconnect there still
+ * leaves this game.
+ */
+export function hostFetchMap(
+  mapfile: string,
+  mapname: string,
+  command: string,
+): void {
+  conPrintf("Fetching %s...\n", mapfile);
+  const dropped = () => {
+    scrEndLoadingPlaque(); // a menu began it
+    const clhost = clientHostState.host;
+    if (clhost !== null) clhost.onServerShutdown(true);
+  };
+  localServerFetch.dropped = dropped;
+  comEnsureFile(mapfile).then((found) => {
+    if (localServerFetch.dropped !== dropped) return;
+    localServerFetch.dropped = null;
+    if (found) {
+      cbufInsertText(command);
+    } else {
+      conPrintf("Couldn't find map: %s\n", mapname);
+      scrEndLoadingPlaque();
+    }
+  });
+}
+
+/**
  * Web-only: on a page whose server runs in a Worker, the server half of map
  * and load runs there; once it has spawned, the client connects as it does
  * after svSpawnServer here. A server that didn't spawn takes the plaque
@@ -91,6 +124,7 @@ export function hostSpawnInWorker(
   save: { readonly key: string; readonly value: string } | null,
 ): void {
   sysLeaveGameURL();
+  localServerFetch.dropped = null; // this game replaces one being fetched
   link.spawn(localServerCommandText(), mapfile, save, (spawned) => {
     if (spawned === true) {
       const autosave = hostPageAutosave();

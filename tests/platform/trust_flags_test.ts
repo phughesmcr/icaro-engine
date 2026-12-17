@@ -91,7 +91,7 @@ const OLD_URL_CVARS = Object.freeze([
   "scr_sbarscale", "scr_conscale", "scr_menuscale", "scr_sbaralpha",
   "scr_showfps", "scr_clock", "host_maxfps", "con_notifytime",
   "scr_centertime", "con_logcenterprint", "scr_printspeed", "scr_conspeed",
-  "showpause", "showturtle", "vid_dprcap", "vid_dynres", "gl_farclip",
+  "showpause", "showturtle", "vid_viewlimit", "vid_dynres", "gl_farclip",
   "gl_texture_anisotropy", "r_wateralpha", "r_lavaalpha", "r_slimealpha",
   "r_telealpha", "r_waterwarp", "r_dynamic", "gl_flashblend", "r_lerpmodels",
   "r_lerpmove", "gl_doubleeys", "r_shadows", "r_mirroralpha",

@@ -14,7 +14,7 @@ import {
   keyModalActive,
   keySetModalYes,
 } from "../../console/keys/keys.ts";
-import { localServer } from "../../host/local_server.ts";
+import { localServer, localServerDropSpawn } from "../../host/local_server.ts";
 import {
   K_DOWNARROW,
   K_ESCAPE,
@@ -32,6 +32,7 @@ import {
   key_game,
   key_menu,
 } from "../../platform/key_codes.ts";
+import { cbufAddText } from "../../console/cmd.ts";
 import { _vid, mMenuCanvasScale, scr_menuscale } from "./draw.ts";
 import { type MenuGame, menuGame, setMenuGame } from "./game.ts";
 import {
@@ -106,6 +107,17 @@ export function mInGame(): boolean {
   }
 
   return localServer().active || cls.state === 2;
+}
+
+/**
+ * Ends the local game, running or still starting, before a menu queues the
+ * next one's commands: a running server refuses maxplayers. A starting one is
+ * dropped now, not by a queued disconnect, which would also cancel the room
+ * the menu is about to host.
+ */
+export function mEndLocalGame(): void {
+  localServerDropSpawn();
+  if (localServer().active) cbufAddText("disconnect\n");
 }
 
 /**

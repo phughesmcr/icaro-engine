@@ -908,7 +908,7 @@ Deno.test("the view before is presented with its own blend, and the later view k
   }
 });
 
-Deno.test("a frame checks the pixel ratio, times the GPU and lets targets clear again", async () => {
+Deno.test("a frame checks the window size, times the GPU and lets targets clear again", async () => {
   const { vidDriverDefaults, vidDriverInstall, vidState } = await import(
     "../../src/platform/vid_state.ts"
   );
@@ -920,7 +920,7 @@ Deno.test("a frame checks the pixel ratio, times the GPU and lets targets clear 
   const backend = { trackTimestamp: false };
   let checks = 0;
   try {
-    vidDriverInstall({ ...vidDriverDefaults, checkPixelRatio: () => checks++ });
+    vidDriverInstall({ ...vidDriverDefaults, checkSize: () => checks++ });
     vidState.renderer = {
       backend,
       hasFeature: () => true,
@@ -932,7 +932,7 @@ Deno.test("a frame checks the pixel ratio, times the GPU and lets targets clear 
     assertEqual(rTargetFirstView(), false, "its second view this frame");
 
     gl_rmain.rBeginFrame(250, true, 0);
-    assertEqual(checks, 1, "the pixel ratio");
+    assertEqual(checks, 1, "the window size");
     assertEqual(backend.trackTimestamp, true, "timing");
     gl_rmain.rEndFrame();
     assertEqual(backend.trackTimestamp, false, "timed");

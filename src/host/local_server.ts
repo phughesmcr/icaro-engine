@@ -154,10 +154,22 @@ export function localServerLink(): LocalServerLink | null {
 }
 
 /**
- * The player leaves for a room or the menu: a game that a Worker is still
- * spawning would pull them back, so it is dropped.
+ * Set while the page fetches the map of a local game (hostFetchMap): what
+ * dropping that game runs.
+ */
+export const localServerFetch: { dropped: (() => void) | null } = {
+  dropped: null,
+};
+
+/**
+ * The player leaves for a room, the menu or another game: a game whose map is
+ * still being fetched, or that a Worker is still spawning, would pull them
+ * back, so it is dropped.
  */
 export function localServerDropSpawn(): void {
+  const dropped = localServerFetch.dropped;
+  localServerFetch.dropped = null;
+  if (dropped !== null) dropped();
   const link = localServerLinkValue;
   if (link !== null && link.spawning === true) link.shutdown(false);
 }

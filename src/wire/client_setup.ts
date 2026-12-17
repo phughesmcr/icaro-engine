@@ -13,7 +13,7 @@ import { comCheckParm } from "../console/args.ts";
 import { conPrintf } from "../console/print.ts";
 import { qAtof } from "../util/tokenize.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
-import { vid_dprcap, vid_vsync } from "../platform/vid_state.ts";
+import { vid_viewlimit, vid_vsync } from "../platform/vid_state.ts";
 import { comLoadFile } from "../fs/game_files.ts";
 import { wLoadWadFile } from "../fs/wad.ts";
 import { sysError } from "../platform/sys.ts";
@@ -270,7 +270,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       const gammaval = gammaparm !== 0 ?
         qAtof(comArgsState.comArgv[gammaparm + 1] || "") :
         0;
-      cvarRegisterVariable(vid_dprcap);
+      cvarRegisterVariable(vid_viewlimit);
       cvarRegisterVariable(vid_vsync);
       await vidInit(hostBasepal, gammaval > 0 ? gammaval : null);
 
