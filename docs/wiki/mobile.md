@@ -30,7 +30,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | --- | --- | --- |
 | A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | |
 | Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | saving, loading and the console start hidden (the menu has them); the layout editor brings them back |
-| Finger-sized menus, and a prompt to turn the phone sideways | done | |
+| Finger-sized menus, and a prompt to turn the phone sideways | done | a menu fills the screen while playing by touch, whatever Menu size (`scr_menuscale`) says; with a mouse it follows the setting |
 | Icaro's HUD along the top, clear of the touch buttons and the notch | done | a game's own HUD is told where they are ([quakec](quakec.md#making-a-hud)); tried only on emulated phones (unchecked) |
 | Quake's HUD across the top while playing by touch (`touch_hud`) | done | on by default, in place of `hudstyle`'s; a client program's own HUD still wins; tried only on emulated phones (unchecked) |
 | Sharing a room with the phone's share sheet or a QR code | done | see [netplay](netplay.md); tried only on emulated phones (unchecked) |
