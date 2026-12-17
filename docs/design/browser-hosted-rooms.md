@@ -179,7 +179,9 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
 - **Protocol:** it keeps the existing `[type u8][len u16le][payload]` frames and
   `LOBBY_LIST`, `LOBBY_JOIN` and
   `LOBBY_ROOMS`/`LOBBY_ERROR` [code: `apps/lobby/lobby_protocol.ts`], and adds:
-  - `LOBBY_HOST`: the host registers a room and keeps its socket open. The room
+  - `LOBBY_HOST`: the host registers a room and keeps its socket open. It
+    carries the host's protocol revision, which a joiner compares before it
+    connects, and says who must reload if they differ. The room
     disappears when that socket closes (`webSocketClose`), or when its last
     heartbeat is more than 90 s old. `webSocketClose` doesn't always fire when a
     connection drops abruptly, and a hibernating DO can't notice a missed
@@ -204,9 +206,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `join_room`); its payload is the room code, or `{ room, turnstile, renew }`.
   Browser-hosted rooms have 8-character
   codes without 0, O, 1 or I. `LOBBY_LIST` lists them only when its payload is
-  `{ "rtc": true }`. `LOBBY_HOST` carries the host's protocol revision, and the
-  room record gives it to a joiner, which refuses another revision before
-  connecting and says who must reload. A joiner may
+  `{ "rtc": true }`. A joiner may
   signal only the room it joined, a host only that room's joiners, and failed
   joins of browser-room codes are rate limited per IP. ICE servers (and TURN
   credentials) go to a client that has just hosted or joined, again to a live
