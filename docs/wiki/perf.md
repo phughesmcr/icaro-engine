@@ -48,6 +48,7 @@ unless the row says otherwise.
 | 2026-12-17 | All JavaScript memory with the game files in the browser's storage, measured the same way, before and after clipnodes and hull 0 became typed arrays, medians of 5 | `lq_e1m1` 196.3 and 188.6 MB: 3.2 MB less of objects in each of page and Worker, and 1.3 less of buffers in the two together. `ad_sepulcher` 1,266 and 1,203: 25 MB less of objects in each, and 13 less of buffers together. Load 1.16 and 1.17 s, 3.64 and 3.64 s. In Deno, a predicted move took 8 to 29% less time |
 | 2026-12-17 | The same total, before and after edges and vertexes became typed arrays, medians of 5 | `lq_e1m1` 188.7 and 178.3 MB: 5.2 MB less of objects in each of page and Worker. `ad_sepulcher` 1,203 and 1,084: 59 MB less of objects in each. Buffers are the same. Load 1.24 and 1.20 s, 3.77 and 3.74 s |
 | 2026-12-17 | The same total, before and after surfaces, nodes, leafs, planes and texinfo became flat tables, medians of 5 | `lq_e1m1` 178.3 and 155.9 MB: 11.8 MB less of objects in the page and 11.3 in the Worker. `ad_sepulcher` 1,084 and 848: 123 MB less in the page and 119 in the Worker. The tables add 1.3 and 13 MB to the page's buffers; the Worker's shrink by 0.6 and 7.5, because it no longer keeps what only drawing reads. Load 1.20 and 1.18 s, 3.87 and 3.65 s |
+| 2026-12-17 | The same total, before and after the page dropped its copy of the light maps' style planes, medians of 5 | `lq_e1m1` 155.8 and 149.1 MB, `ad_sepulcher` 848 and 825: all of it the page's buffers. After eight LibreQuake maps 176.6 and 169.8, after five changes between Arcane Dimensions' and id's 901 and 879 (medians of 3). Load 1.31 and 1.31 s, 4.2 and 4.0 s. Filling one page again as a brush entity first shows it takes under 1.3 ms, all of `ad_sepulcher`'s after a lost device about 20 ms (M4 Pro) |
 
 ### How entities are stored
 
@@ -74,8 +75,10 @@ Known ways to save, which nobody has scheduled:
   - the page holds the paks' bytes: about 33 MB for LibreQuake, 50 for id's game
     and 250 for Arcane Dimensions. It can't read a stored file synchronously, as
     the Worker does;
-  - textures keep a CPU copy, 15 MB on `lq_e1m1`, and light maps 9. The textures'
-    are read again after a lost GPU context and by `gl_picmip`;
+  - textures keep a CPU copy, 16 MB on `lq_e1m1` and 63 on `ad_sepulcher`, read
+    again after a lost GPU context and by `gl_texturemode` and
+    `gl_texture_anisotropy`, so dropping them needs a way to make them again. Of
+    the light maps only the dynamic lights' plane keeps one (2 and 12 MB);
   - each network snapshot holds an object an entity: 3.6 MB in each of page and
     Worker on `ad_sepulcher`, and more on a host with many players.
 - make less garbage on the server: reusing trace results would take a tic from
