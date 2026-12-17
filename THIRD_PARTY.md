@@ -77,6 +77,12 @@ that two branches adding entries rarely touch the same lines:
   **Not confirmed:** whether the files were copied from them. Source:
   [TrenchBroom/TrenchBroom](https://github.com/TrenchBroom/TrenchBroom).
 
+- **FTE's particle configurations.** `content/base/particles/weather.cfg`, the
+  rain of the base's start map, shares the effect names and some settings with
+  FTE's `high.cfg`. Licence: [GPL-2.0](LICENSE). **Not confirmed:** whether it
+  was adapted from it. Source:
+  [fte-team/fteqw](https://github.com/fte-team/fteqw/blob/master/engine/partcfgs/high.cfg).
+
 ## Images, icons and fonts
 
 All shipped in the repository or built into the client. None of them is id

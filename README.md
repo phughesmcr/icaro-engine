@@ -109,10 +109,10 @@ under the GPL. For a game built on Icaro:
   run by the engine, as Quake mods are. This isn't legal advice.
 - **Icaro's starter content is free to copy:** you may take it under CC0, with
   no conditions, or under the GPL, version 2 or later. It includes the HUD, maps,
-  textures (also those compiled into your maps), sounds, the console font and the
-  QuakeC for Icaro's own entities. It isn't all of the starter: `defs.qc`, the
-  QuakeC for the player and Quake's entities, and the `progs.dat` built from them
-  stay GPL. [content/LICENSE.md](content/LICENSE.md) lists what's covered.
+  textures (also those compiled into your maps), sounds, the console font and
+  four of the server's QuakeC files: `world.qc`, `run.qc`, `pads.qc` and
+  `sky.qc`. It isn't all of the starter: `defs.qc`, `client.qc`, `targets.qc`,
+  `movers.qc`, `triggers.qc` and the `progs.dat` built from them stay GPL. [content/LICENSE.md](content/LICENSE.md) lists what's covered.
 - **LibreQuake and id's data have their own terms.** LibreQuake has BSD 3-clause
   art and maps and GPL-2 QuakeC. id's Quake data, which players add themselves,
   has id's terms, and its artwork and logo are id's art and marks. Quake's
