@@ -77,12 +77,8 @@ function bigWorld(count) {
   };
   return {
     name: "maps/many_blocks.bsp",
-    vertexes: [
-      { position: [0, 0, 0] },
-      { position: [8, 0, 0] },
-      { position: [0, 8, 0] },
-    ],
-    edges: [{ v: [0, 0] }, { v: [0, 1] }, { v: [1, 2] }, { v: [2, 0] }],
+    vertexes: new Float32Array([0, 0, 0, 8, 0, 0, 0, 8, 0]),
+    edges: new Uint32Array([0, 0, 0, 1, 1, 2, 2, 0]),
     surfedges: [1, 2, 3],
     surfaces,
     numsurfaces: count,

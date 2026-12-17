@@ -125,9 +125,9 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
       lightdata: new Uint8Array(1),
       numsurfaces: 1,
       surfaces: [makeSurface()],
-      vertexes: new Float32Array(0),
-      edges: new Uint32Array(0),
-      surfedges: new Int32Array(0),
+      vertexes: [],
+      edges: [],
+      surfedges: [],
     };
     cl.worldmodel = world;
     cl.modelPrecache[1] = world;

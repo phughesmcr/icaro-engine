@@ -294,26 +294,16 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
 });
 
 function makeModel() {
-  const points = [
-    [-96, -96, 0],
-    [96, -96, 0],
-    [96, 96, 0],
-    [-96, 96, 0],
-  ];
-  const vertexes = [{ position: new Float32Array(3) }];
-  for (const point of points) {
-    vertexes.push({ position: new Float32Array(point) });
-  }
-
   return {
-    vertexes: vertexes,
-    edges: [
-      null,
-      { v: new Uint16Array([1, 2]) },
-      { v: new Uint16Array([2, 3]) },
-      { v: new Uint16Array([3, 4]) },
-      { v: new Uint16Array([4, 1]) },
-    ],
+    // deno-fmt-ignore
+    vertexes: new Float32Array([
+      0, 0, 0,
+      -96, -96, 0,
+      96, -96, 0,
+      96, 96, 0,
+      -96, 96, 0,
+    ]),
+    edges: new Uint32Array([0, 0, 1, 2, 2, 3, 3, 4, 4, 1]),
     surfedges: new Int32Array([1, 2, 3, 4]),
   };
 }

@@ -82,7 +82,7 @@ import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
-import { SURF_PLANEBACK } from "../../../src/sim/model/types.ts";
+import { SURF_PLANEBACK, surfaceVertex } from "../../../src/sim/model/types.ts";
 import { Base_Build } from "../gen/build.js";
 import {
   BASE_COMPILED_MAP,
@@ -598,9 +598,8 @@ for (const name of descs.keys()) {
       );
       const pts = [];
       for (let k = 0; k < s.numedges; k++) {
-        const e = w.surfedges[s.firstedge + k];
-        const v = e >= 0 ? w.edges[e].v[0] : w.edges[-e].v[1];
-        pts.push(w.vertexes[v].position);
+        const v = surfaceVertex(w, s, k);
+        pts.push(w.vertexes.subarray(v, v + 3));
       }
       const area = [0, 0, 0]; // Newell's sum: counter-clockwise is positive
       for (let k = 0; k < pts.length; k++) {
