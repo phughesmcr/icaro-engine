@@ -1142,8 +1142,40 @@ Deno.test("a swimmer climbs out onto a thin ledge, in the world or a brush entit
   };
   // the ledge's top is at z 80, 12 above the water's surface at z 70
   assertEqual(swim(80, false), true, "a thin ledge in the world");
-  assertEqual(swim(80, true), true, "a thin brush entity: door, lift, func_wall");
+  assertEqual(
+    swim(80, true),
+    true,
+    "a thin brush entity: door, lift, func_wall",
+  );
   // a wall at the eyes' height isn't a ledge
   assertEqual(swim(200, false), false, "a wall: world");
   assertEqual(swim(200, true), false, "a wall: entity");
+});
+
+Deno.test("a player in air pressed into a 135-degree corner falls at gravity's pace, not half of it each frame", () => {
+  // two vertical walls, x 0 and the one through x + y = 0: their normals are
+  // 45 degrees apart, so the crease is a vertical line
+  const s = Math.SQRT1_2;
+  const hull = makeHull({
+    firstclipnode: 0,
+    lastclipnode: 1,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+      {
+        planenum: 1,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [{ normal: [1, 0, 0] }, { normal: [s, s, 0] }],
+  });
+  const state = worldMove({ hulls: [hull, hull] }, [4, 1, 1000], 0, 0);
+  const vars = createMovevars();
+  const frames = 10;
+  for (let i = 0; i < frames; i++) {
+    state.velocity[0] = -100;
+    state.velocity[1] = -30;
+    playerMove(state, vars);
+  }
+  const free = -vars.gravity * 0.02 * frames;
+  assertNear(state.velocity[2], free, 1, "vz " + state.velocity[2]);
 });

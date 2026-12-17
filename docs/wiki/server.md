@@ -150,8 +150,6 @@ Known limits of prediction:
 - A player lost between `spawn` and `begin` leaves a solid body, because
   `svDropClient` runs `ClientDisconnect` only for one who has begun. The reference
   engines do the same; DarkPlaces doesn't.
-- A walking player in a 135-degree corner still falls very slowly: `pmove` has the bug
-  that `sv_gameplayfix_creasevelocity` fixes, and doesn't read the cvar.
 - Something that isn't a player and is left behind by the lift or train it rode can
   hang in the air, because it keeps `FL_ONGROUND`. Quakespasm-Spiked's rule, which
   id's doesn't have.
@@ -195,7 +193,7 @@ predicts all but the last:
   flight makes no splash, because the water is checked only after a bounce.
 
 The second and third act only on NetQuake's physics. `pmove` counts any entity as
-ground whatever the cvar says, and has the third bug (see Open issues).
+ground whatever the cvar says, and always normalises the crease, as DarkPlaces does.
 
 What walking players lost when they moved to `pmove`. Each could be ported back:
 

@@ -1191,6 +1191,10 @@ function pmFlyMove() {
       }
       const dir = _pmFlymoveDir;
       crossProduct(planes[0], planes[1], dir);
+      // Deviation: QW doesn't normalise it, so a crease at 135 degrees halves
+      // the velocity along it each frame and a player hangs there, as with
+      // sv_gameplayfix_creasevelocity. DarkPlaces' SV_FlyMove normalises.
+      vectorNormalize(dir);
       const d = dotProduct(dir, pmove.velocity);
       vectorScale(dir, d, pmove.velocity);
     }
