@@ -1055,6 +1055,127 @@ Deno.test("a corpse caught in a door still lands on the floor", () => {
   });
 });
 
+// As Quakespasm-Spiked's SV_TestEntityPosition; id's tests an item against
+// everything, so a player on the lift with it shrank its box to a point
+Deno.test("an item on a lift with a player in it keeps its box", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const pusher = edicts[5];
+      setBox(pusher, [0, 0, 0], 32);
+      pusher.v.solid = SOLID_BBOX;
+      pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
+      pusher.v.velocity[2] = 100;
+      svLinkEdict(sv.world, pusher, false);
+      const item = edicts[1];
+      setBox(item, [0, 0, 40], 8);
+      item.v.solid = SOLID_TRIGGER;
+      item.v.movetype = MOVETYPE_TOSS;
+      const player = edicts[2];
+      setBox(player, [0, 0, 48], 16);
+      player.v.solid = SOLID_SLIDEBOX;
+      player.v.movetype = MOVETYPE_WALK;
+      for (const rider of [item, player]) {
+        rider.v.flags = FL_ONGROUND;
+        rider.v.groundentity = pusher.index;
+        svLinkEdict(sv.world, rider, false);
+      }
+
+      svPushMove(pusher, 0.1);
+
+      assertNear(pusher.v.origin[2], 10, 0.001, "the pusher moved");
+      assertNear(item.v.origin[2], 50, 0.001, "the item rode");
+      assertEqual(item.v.mins[0], -8, "its box is whole");
+      assertEqual(item.v.maxs[0], 8, "its box is whole");
+    } finally {
+      restore();
+    }
+  });
+});
+
+// A rider that a wall stops while the pusher goes on is not carried: it must
+// not stay in the air with FL_ONGROUND for good
+Deno.test("a rider that a pusher leaves behind loses FL_ONGROUND, one it carries keeps it, as does one put back", () => {
+  withSavedServer(() => {
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const rise = (setup) => {
+        const edicts = setupWorld(8);
+        const pusher = edicts[1];
+        setBox(pusher, [0, 0, 0], 8);
+        pusher.v.solid = SOLID_BBOX;
+        pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
+        pusher.v.blocked = 0;
+        svLinkEdict(sv.world, pusher, false);
+        const rider = edicts[2];
+        setBox(rider, [20, 0, 40], 8);
+        rider.v.solid = SOLID_SLIDEBOX;
+        rider.v.movetype = MOVETYPE_TOSS;
+        rider.v.flags = FL_ONGROUND;
+        rider.v.groundentity = pusher.index;
+        svLinkEdict(sv.world, rider, false);
+        setup(edicts);
+        pusher.v.velocity[0] = 100;
+        svPushMove(pusher, 0.1);
+        return rider;
+      };
+      const wall = (edicts, x, y, z) => {
+        const w = edicts[4];
+        setBox(w, [x, y, z], 1);
+        w.v.solid = SOLID_BBOX;
+        svLinkEdict(sv.world, w, false);
+      };
+      const carried = rise(() => {});
+      assertEqual(carried.v.flags & FL_ONGROUND, FL_ONGROUND, "carried");
+
+      const left = rise((edicts) => wall(edicts, 33, 0, 40));
+      assert(Math.abs(left.v.origin[0] - 30) > 1, "the wall stopped it");
+      assertEqual(left.v.flags & FL_ONGROUND, 0, "left behind");
+
+      // a stuck mover puts everything back, so the rider stands on the pusher
+      // again where it was, and must be grounded there
+      const edicts = setupWorld(8);
+      const pusher = edicts[1];
+      setBox(pusher, [0, 0, 0], 8);
+      pusher.v.solid = SOLID_BBOX;
+      pusher.v.movetype = MOVETYPE_NONE;
+      pusher.v.velocity[0] = 100;
+      pusher.v.blocked = 0;
+      svLinkEdict(sv.world, pusher, false);
+      const rider = edicts[2];
+      setBox(rider, [20, 0, 40], 8);
+      rider.v.solid = SOLID_SLIDEBOX;
+      rider.v.movetype = MOVETYPE_TOSS;
+      rider.v.flags = FL_ONGROUND;
+      rider.v.groundentity = pusher.index;
+      svLinkEdict(sv.world, rider, false);
+      const stuck = edicts[3];
+      setBox(stuck, [10, 0, 0], 8);
+      stuck.v.solid = SOLID_SLIDEBOX;
+      stuck.v.movetype = MOVETYPE_TOSS;
+      svLinkEdict(sv.world, stuck, false);
+      wall(edicts, 33, 0, 40);
+      const behind = edicts[5];
+      setBox(behind, [24, 0, 0], 4);
+      behind.v.solid = SOLID_BBOX;
+      svLinkEdict(sv.world, behind, false);
+
+      svPushMove(pusher, 0.1);
+
+      assertNear(pusher.v.origin[0], 0, 0.001, "the pusher stayed");
+      assertNear(rider.v.origin[0], 20, 0.001, "rider put back");
+      assertEqual(
+        rider.v.flags & FL_ONGROUND,
+        FL_ONGROUND,
+        "put back, grounded",
+      );
+    } finally {
+      restore();
+    }
+  });
+});
+
 // Ironwail's SV_PushMove: a rider the pusher would block by a hair is nudged up
 Deno.test("sv_gameplayfix_elevators nudges a rider that is blocked by its own pusher", () => {
   withSavedServer(() => {
@@ -1544,6 +1665,32 @@ Deno.test("svCheckVelocity clears each NaN and names it, velocity before origin 
       "x's velocity, x's origin, then y's velocity",
     );
   } finally {
+    conSetPrintFunctions(null, null);
+  }
+});
+
+Deno.test("svCheckVelocity zeroes an infinite velocity or origin as id's IS_NAN does, with either clamp", () => {
+  const ent = new Edict(1, 106);
+  const saved = sv_gameplayfix_maxvelocitylength.value;
+  const printed = [];
+  conSetPrintFunctions((fmt) => printed.push(String(fmt)), null);
+  try {
+    for (const cvar of [0, 1]) {
+      sv_gameplayfix_maxvelocitylength.value = cvar;
+      printed.length = 0;
+      ent.v.velocity.set([Infinity, -Infinity, 10]);
+      ent.v.origin.set([0, Infinity, -Infinity]);
+      svCheckVelocity(ent);
+      assertEqual(
+        Array.from(ent.v.velocity).join(),
+        "0,0,10",
+        `velocity ${cvar}`,
+      );
+      assertEqual(Array.from(ent.v.origin).join(), "0,0,0", `origin ${cvar}`);
+      assertEqual(printed.length, 4, `warned ${cvar}`);
+    }
+  } finally {
+    sv_gameplayfix_maxvelocitylength.value = saved;
     conSetPrintFunctions(null, null);
   }
 });
