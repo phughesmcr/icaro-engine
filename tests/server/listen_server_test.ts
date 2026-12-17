@@ -79,6 +79,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
   // A remote driver in slot 1 that records what it sends
   const sent = [];
   let closed = 0;
+  let forgot = 0;
   const driver = {
     initialized: true,
     canSendMessage: () => true,
@@ -89,6 +90,9 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     qGetMessage: () => 0,
     close: () => {
       closed++;
+    },
+    forgetRefused: () => {
+      forgot++;
     },
   };
 
@@ -115,6 +119,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
 
   try {
     netState.netNumDrivers = 2;
+    net.netDrivers[0] ??= { initialized: false };
     net.netDrivers[1] = driver;
 
     // Single player: the server keeps running
@@ -151,6 +156,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     );
     assertEqual(closed, 1, "connection closed");
     assertEqual(player.active, false, "player dropped");
+    assertEqual(forgot, 1, "the room's refusals end with its server");
 
     // Nothing running: nothing to do
     sent.length = 0;

@@ -160,11 +160,29 @@ When a connection is lost, the client tries to join again by itself. It doesn't
 after a kick, or after the server ended its game. A host that closes its page says
 no goodbye, so guests retry until the lobby tells them that the room has gone.
 
-`reconnect` in the console joins the last server again, also after a kick or a
-failed connect; id's hangs. The player comes back as a new one. Starting a local
+`reconnect` in the console joins the last server again, also after a failed
+connect or a kick (a browser-hosted room refuses a kicked player, below); id's
+hangs. The player comes back as a new one. Starting a local
 game stops the retries. In a local game, `reconnect` is on [server](server.md). A
 `reconnect` that a remote server sends at a level change only waits for the level: a
 server can't make the client connect anywhere.
+
+## Kicking
+
+In a browser-hosted room, `kick` keeps the player out until the room ends: the
+host answers their next join with "The host removed you", and their
+client stops retrying. Level changes keep this; `map`, `load`, `disconnect` and
+reloading the host's page end it. A WebSocket room server only drops the player,
+as Quake does.
+
+A guest joins each room with its own DTLS certificate, kept in the browser for a
+day (IndexedDB `icaro-room-certificates`, by room code), and the host knows it by
+the fingerprint in the offer. The lobby relays that offer. Another room gets
+another certificate, and nothing new is sent on the wire. It doesn't stop a
+private window, another browser or device, cleared site data, a modified client,
+or, where the browser won't store the certificate, a reload. Tabs of one browser
+share the certificate, so a kick covers them all. In a room open for more than a
+day, the certificate expires and the player gets back in.
 
 ## Features
 

@@ -101,6 +101,7 @@ import {
   netChannelValidateClientHello,
   type PendingPacket,
 } from "../../../net/channel.ts";
+import { rtcRoomCertificate } from "./room_certificate.ts";
 
 /** A signal's kind (see the header) */
 type RTCSignalKind = "offer" | "answer" | "candidate";
@@ -316,10 +317,21 @@ interface RTCRelayPeer {
 
 /** Takes the page's joiners to a server in a Worker (rtcSetHostRelay). */
 export interface RTCHostRelay {
-  join(address: string, link: RTCRelayLink): RTCRelayPeer;
+  /** `peerKey`: what rtcRefuse knows a returning browser by, or null. */
+  join(
+    address: string,
+    link: RTCRelayLink,
+    peerKey: string | null,
+  ): RTCRelayPeer;
 }
 
 let rtcRelay: RTCHostRelay | null = null;
+
+/** Why a joiner `kick` removed is refused, and the joiner stops retrying. */
+const RTC_REMOVED_REASON = "The host removed you";
+
+// Joiners this room's host kicked, by peerKey, until its server shuts down
+const rtcRefused = new Set<string>();
 
 /** A joiner a server in a Worker took from the page (rtcAdoptPeer). */
 export interface RTCAdoptedPeer {
@@ -390,9 +402,15 @@ class RTCConnection {
   declare relayPeer: RTCRelayPeer | null;
   /** host in a server Worker (rtcAdoptPeer): its channels are proxies */
   declare adopted: boolean;
+  /** host: the joiner's certificate fingerprint, from its offer */
+  declare peerKey: string | null;
+  /** joiner: this room's certificate (room_certificate.ts) */
+  declare certificate: RTCCertificate | null;
 
   constructor(role: "host" | "client", remoteId: string, address: string) {
     this.role = role; // 'host' or 'client'
+    this.peerKey = null;
+    this.certificate = null;
     this.remoteId = remoteId; // signalling id of the other end
     this.address = address;
     this.pc = null;
@@ -596,6 +614,21 @@ export function rtcShutdown(): void {
   rtcClient = null;
   rtcListening = false;
   rtcInitialized = false;
+  rtcRefused.clear();
+}
+
+/**
+ * Host: refuses this joiner's browser until the room ends. Web addition:
+ * WinQuake's kick only drops.
+ */
+export function rtcRefuse(sock: QSocket): void {
+  const conn = _rtcConnection(sock);
+  if (conn !== null && conn.peerKey !== null) rtcRefused.add(conn.peerKey);
+}
+
+/** The room ended with its server: the next one starts with nobody refused. */
+export function rtcForgetRefused(): void {
+  rtcRefused.clear();
 }
 
 /**
@@ -630,9 +663,13 @@ export function rtcSetHostRelay(relay: RTCHostRelay | null): void {
  * channels come as proxies. It needs a valid hello as any other, and isn't
  * taken while not listening. `address` is the page's name for it.
  */
-export function rtcAdoptPeer(address: string): RTCAdoptedPeer {
+export function rtcAdoptPeer(
+  address: string,
+  peerKey: string | null = null,
+): RTCAdoptedPeer {
   const conn = new RTCConnection("host", address, address);
   conn.adopted = true;
+  conn.peerKey = peerKey;
   if (rtcListening === true) {
     const old = rtcPeers.get(address);
     if (old !== undefined) {
@@ -731,6 +768,13 @@ function _rtcValidDescription(
     typeof data.sdp === "string" && data.sdp.length <= RTC_MAX_SDP_BYTES;
 }
 
+// The offer's certificate fingerprint, which DTLS then holds the joiner to:
+// what a returning browser is known by. Null (no line) refuses nobody.
+function _rtcPeerKey(offer: RTCDescription): string | null {
+  const line = /^a=fingerprint:sha-256 ([0-9A-F:]+)\s*$/im.exec(offer.sdp);
+  return line === null ? null : line[1].toUpperCase();
+}
+
 // A copy holding only the RTCIceCandidateInit fields, or null if malformed
 function _rtcValidCandidate(
   data: RTCSignalData,
@@ -825,12 +869,22 @@ function _rtcFlushCandidates(conn: RTCConnection) {
   }
 }
 
+// setConfiguration refuses one that leaves the certificate out
+function _rtcConfiguration(
+  conn: RTCConnection,
+  iceServers: RTCIceServer[],
+): RTCConfiguration {
+  return conn.certificate === null ?
+    { iceServers } :
+    { iceServers, certificates: [conn.certificate] };
+}
+
 // Peer connection wiring, both roles
 function _rtcCreatePeerConnection(
   conn: RTCConnection,
   iceServers: RTCIceServer[],
 ): RTCPeerConnection {
-  const pc = new RTCPeerConnection({ iceServers });
+  const pc = new RTCPeerConnection(_rtcConfiguration(conn, iceServers));
   conn.pc = pc;
 
   pc.onicecandidate = (event) => {
@@ -923,12 +977,12 @@ function _rtcSendControl(
 // New TURN credentials, for the next ICE restart. A STUN-only list (the
 // lobby's fallback) never replaces servers that may still work.
 function _rtcSetIceServers(
-  pc: RTCPeerConnection,
+  conn: RTCConnection,
   iceServers: RTCIceServer[],
 ): boolean {
   if (_rtcHasTurn(iceServers) === false) return false;
   try {
-    pc.setConfiguration({ iceServers });
+    conn.pc!.setConfiguration(_rtcConfiguration(conn, iceServers));
     return true;
   } catch (error) {
     conDPrintf(
@@ -997,7 +1051,7 @@ async function _rtcAnswerRestart(
   try {
     const iceServers = await _rtcIceServers();
     if (closed() === true) return;
-    _rtcSetIceServers(pc, iceServers);
+    _rtcSetIceServers(conn, iceServers);
     // Candidates arriving meanwhile queue behind this in the browser
     await pc.setRemoteDescription({ type: offer.type, sdp: offer.sdp });
     const answer = await pc.createAnswer();
@@ -1099,7 +1153,7 @@ async function _rtcRenewIce(conn: RTCConnection) {
 
   // An accepted client connection has its peer connection and lifetime
   if (
-    _rtcSetIceServers(conn.pc!, iceServers) === false ||
+    _rtcSetIceServers(conn, iceServers) === false ||
     conn.restartPending === true
   ) {
     _rtcScheduleRenew(conn, RTC_ICE_RETRY_MS);
@@ -1148,7 +1202,11 @@ function _rtcAttachRelayed(
   if (reliable) conn.reliable = channel;
   else conn.unreliable = channel;
   if (conn.relayPeer === null) {
-    conn.relayPeer = relay.join(conn.address, _rtcRelayLink(conn));
+    conn.relayPeer = relay.join(
+      conn.address,
+      _rtcRelayLink(conn),
+      conn.peerKey,
+    );
   }
   const peer = conn.relayPeer;
 
@@ -1285,6 +1343,7 @@ function _rtcOnOffer(from: string, data: RTCSignalData) {
   const conn = new RTCConnection("host", from, "rtc:peer" + (rtcNextPeer++));
   rtcPeers.set(from, conn);
 
+  conn.peerKey = _rtcPeerKey(data);
   conn.handshakeDeadline = performance.now() + RTC_HOST_HELLO_TIMEOUT_MS;
   _rtcArmHandshake(conn, RTC_HOST_HELLO_TIMEOUT_MS);
 
@@ -1410,6 +1469,13 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
   if (hello.ok === false) {
     conPrintf("Rejecting %s: %s\n", conn.address, hello.logReason);
     _rtcReject(conn, hello.rejectReason);
+    return;
+  }
+
+  // Before "Server is full", which a joiner retries
+  if (conn.peerKey !== null && rtcRefused.has(conn.peerKey)) {
+    conPrintf("Refusing %s: removed from this room\n", conn.address);
+    _rtcReject(conn, RTC_REMOVED_REASON);
     return;
   }
 
@@ -1635,6 +1701,7 @@ async function _rtcConnectAttempt(
     const iceServers = await attempt.wait(_rtcIceServers());
     // Read now: the signaller forgets them once the connect is over
     const lifetimeMs = rtcSignaller?.iceLifetimeMs?.() ?? null;
+    conn.certificate = await attempt.wait(rtcRoomCertificate(code));
 
     if (rtcClient !== null) _rtcFinishClose(rtcClient);
     rtcClient = conn;
@@ -1696,6 +1763,9 @@ async function _rtcConnectAttempt(
     if (reply.accepted === false) {
       conPrintf("Host refused connection: " + reply.reason + "\n");
       _rtcFinishClose(conn);
+      if (attempt.quiet === true && reply.reason === RTC_REMOVED_REASON) {
+        clrGiveUp(reply.reason); // no retry will get in
+      }
       return netFailConnect(reply.reason, attempt.quiet, false);
     }
 

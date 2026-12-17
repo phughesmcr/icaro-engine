@@ -36,7 +36,13 @@ import {
 /** A message between the page and the Worker about one joiner. */
 export type RTCRelayMessage =
   /** page: a joiner's peer connection opened a channel; its proxies start */
-  | { t: "rtc"; k: "join"; id: number; address: string }
+  | {
+    t: "rtc";
+    k: "join";
+    id: number;
+    address: string;
+    peerKey: string | null;
+  }
   /** page: a channel is open */
   | { t: "rtc"; k: "open"; id: number; r: boolean }
   /** page: what the joiner sent */
@@ -113,10 +119,10 @@ export function rtcRelayPage(post: RTCRelayPost): {
   };
 
   const relay: RTCHostRelay = {
-    join(address, link) {
+    join(address, link, peerKey) {
       const id = nextId++;
       links.set(id, link);
-      post({ t: "rtc", k: "join", id, address }, noTransfer);
+      post({ t: "rtc", k: "join", id, address, peerKey }, noTransfer);
       return {
         opened(r) {
           if (links.has(id)) post({ t: "rtc", k: "open", id, r }, noTransfer);
@@ -243,7 +249,10 @@ interface RelayJoiner {
 /** The Worker's half: hand it the page's messages. */
 export function rtcRelayWorker(
   post: RTCRelayPost,
-  adopt: (address: string) => RTCAdoptedPeer = rtcAdoptPeer,
+  adopt: (
+    address: string,
+    peerKey: string | null,
+  ) => RTCAdoptedPeer = rtcAdoptPeer,
 ): {
   handle(message: RTCRelayMessage): void;
   /** Joiners the page hasn't said are gone. */
@@ -290,7 +299,11 @@ export function rtcRelayWorker(
     }
   }
 
-  function join(id: number, address: string): void {
+  function join(
+    id: number,
+    address: string,
+    peerKey: string | null,
+  ): void {
     const joiner: RelayJoiner = {} as RelayJoiner;
     const send = (proxy: RTCChannelProxy, data: string | Uint8Array) => {
       out.id = id;
@@ -326,7 +339,7 @@ export function rtcRelayWorker(
     );
     joiner.closing = false;
     joiners.set(id, joiner);
-    const peer = adopt(address);
+    const peer = adopt(address, peerKey);
     peer.attach(joiner.reliable);
     peer.attach(joiner.unreliable);
   }
@@ -334,7 +347,7 @@ export function rtcRelayWorker(
   return {
     handle(message) {
       if (message.k === "join") {
-        join(message.id, message.address);
+        join(message.id, message.address, message.peerKey);
         return;
       }
       const joiner = joiners.get(message.id);
