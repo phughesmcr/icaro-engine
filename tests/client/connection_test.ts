@@ -693,6 +693,15 @@ Deno.test("the view entity leans with the velocity when there is no prediction",
     clEntities[1].angles[2] = 0;
     clRelinkEntities();
     assertEqual(clEntities[1].angles[2], 8, "without one");
+
+    // a camera on another player who has no state: level, not the last lean
+    cl.playerentity = 2;
+    cl.maxclients = 2;
+    cl.numEntities = 3;
+    clEntities[1].angles[2] = 5;
+    frame(3, 0, [0, 300, 0]);
+    clRelinkEntities();
+    assertEqual(clEntities[1].angles[2], 0, "camera without a player");
   } finally {
     clResetPrediction();
     cvarSet("chase_active", old.chase);
