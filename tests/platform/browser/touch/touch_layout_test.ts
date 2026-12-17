@@ -539,7 +539,6 @@ Deno.test("held buttons let go when hidden or when the editor opens", async () =
       editor.teClose();
 
       touch.touchEnable();
-      const fire = byId("touch-fire");
       touched.downOn(3, "touch-fire");
       assertEqual(ci.inAttack.state & 1, 1, "FIRE held");
       tl.tlSetButton("touch-fire", undefined, undefined, undefined, true);

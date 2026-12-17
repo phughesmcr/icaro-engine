@@ -23,7 +23,7 @@ const JOYSTICK_DEADZONE = 0.15; // fraction of the radius
 const JOYSTICK_FULL = 0.9; // deflection that gives full speed (the thumb rarely reaches the rim)
 
 /** touch_stick: where the base goes */
-const STICK_FLOATING = 0; // stays where the thumb landed
+// 0, floating (any other value): stays where the thumb landed
 const STICK_TRAILING = 1; // follows a thumb that passes the rim
 const STICK_FIXED = 2; // one place in the stick area
 

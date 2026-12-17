@@ -1,4 +1,4 @@
-// @ts-nocheck
+// @ts-nocheck: the fake page is untyped
 import { assertEqual, assertNear } from "../../../support/assert.ts";
 import { byId, withTouchControls } from "../../../support/touch_input.ts";
 
