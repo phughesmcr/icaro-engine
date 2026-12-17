@@ -372,8 +372,9 @@ export interface GameClient {
    */
   hasWeapons(items: number, stats: ArrayLike<number>): boolean;
   /**
-   * Web-only: what touch_autofire may shoot at and with which weapons, or
-   * null for a game it must never fire in. Asked once a map.
+   * Web-only: what touch_autofire may shoot at and with which weapons, and
+   * what touch_aimslow slows the drag on; null for a game with neither.
+   * Asked once a map.
    */
   autoFireRules(): Readonly<AutoFireRules> | null;
 
