@@ -230,9 +230,7 @@ async function buildEngine(root, dist, files, made) {
   }
 
   // after Vite, which empties dist/
-  for (
-    const [path, bytes] of made
-  ) {
+  for (const [path, bytes] of made) {
     const url = new URL(path, dist);
     await Deno.mkdir(new URL(".", url), { recursive: true });
     await Deno.writeFile(url, bytes);
