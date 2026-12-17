@@ -259,18 +259,37 @@ Deno.test("a failed removal fails only what isn't finished", async () => {
   const stuck: StorageStore = {
     ...store,
     remove: (key) =>
-      key.startsWith("install/") ?
+      key === "install/record.json" ?
         Promise.reject(new Error("held")) :
         store.remove(key),
   };
-  // the staged copy and the record stay, but every file is in place
+  // the record stays, but every file is in place
   await modInstall(stuck, files);
   assertEquals(await map.get("static/foo/a")!.text(), "new");
   await modRemove(stuck, ["static/foo/a"]);
   assertEquals(map.has("static/foo/a"), false);
 
+  // a staged copy that stays fails the install, and nothing newer is written
+  // for the next settle to put it over
+  const staged: StorageStore = {
+    ...store,
+    remove: (key) =>
+      key.startsWith("install/files/") ?
+        Promise.reject(new Error("held")) :
+        store.remove(key),
+  };
+  await assertRejects(() => modInstall(staged, files), Error, "held");
+  await assertRejects(
+    () => modInstall(staged, [part("static/foo/pak0.pak", "newer")]),
+    Error,
+    "held",
+  );
+  await modStoredItems(store);
+  await modInstall(store, [part("static/foo/pak0.pak", "newer")]);
+  await modStoredItems(store);
+  assertEquals(await map.get("static/foo/pak0.pak")!.text(), "newer");
+
   // a file that stays fails the removal, which is finished later
-  await modStoredItems(store); // the leftover record goes
   const held: StorageStore = {
     ...store,
     remove: () => Promise.reject(new Error("held")),
@@ -280,7 +299,8 @@ Deno.test("a failed removal fails only what isn't finished", async () => {
     Error,
     "held",
   );
-  assertEquals(await modStoredItems(held), []);
+  const listed = (await modStoredItems(held)).map((i) => i.key);
+  assertEquals(listed, ["static/foo/a"]);
   await modStoredItems(store);
   assertEquals(map.has("static/foo/pak0.pak"), false);
 });

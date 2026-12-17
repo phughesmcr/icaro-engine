@@ -321,8 +321,8 @@ async function modSettle(store: StorageStore): Promise<void> {
       const blob = await store.get(MOD_STAGED + key);
       if (blob === null) continue; // moved before
       await store.put(key, blob);
-      // the file is in place: a staged copy left behind is only hidden bytes
-      await store.remove(MOD_STAGED + key).catch(() => {});
+      // throws if it stays: a later settle would put it over a newer file
+      await store.remove(MOD_STAGED + key);
     }
   } else {
     // a failure here throws, so the record stays and keeps hiding what's left
