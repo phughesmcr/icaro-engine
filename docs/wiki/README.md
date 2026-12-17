@@ -19,6 +19,32 @@ that you share with a link and play together on most devices, with Quake and its
 mods as the proof that the engine works. Features that don't serve that aim are
 being cut.
 
+## Other references
+
+Other engines and sites to look things up in, besides the engines above. They are
+here for future work; being listed does not mean that Icaro took anything from one.
+
+Quake in the browser:
+
+- [netquake.io](https://www.netquake.io/): an engine and its public site, based
+  on WebQuake ([source](https://gitlab.com/joe.lukacovic/netquake.io)).
+- [QuakeShack](https://github.com/quakeshack/engine): an engine in TypeScript.
+
+Documentation and tutorials:
+
+- [The Quake Wiki](https://quakewiki.org/wiki/Main_Page): reference pages,
+  including the lists of commands and cvars that [console](console.md) and
+  [cvars](cvars.md) compare with.
+- [Quake Info Pool](https://www.quake-info-pool.net/home.htm): Maddes's lists of
+  bugs in the original engines, QuakeC and maps, with fixes. Last changed in 2006.
+- [QuakeSrc](https://web.archive.org/web/20170419051610/http://www.quake-1.com:80/docs/quakesrc.org/):
+  an archived copy of its engine and QuakeC tutorials.
+- [InsideQC](https://forums.insideqc.com/viewforum.php?f=12): the forum's
+  programming tutorials, for engines and QuakeC
+  ([archived copy](https://web.archive.org/web/20241127000158/https://forums.insideqc.com/viewforum.php?f=12)).
+- [Slipgate Sightseer](https://www.slipseer.com/index.php?articles/): articles on
+  making maps, from a community that is still active.
+
 ## Pages
 
 | Page                            | What it covers                                                                |
