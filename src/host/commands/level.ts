@@ -23,7 +23,6 @@ import { hostAskLoadLastSave } from "../ask_load.ts";
 import {
   hostDedicated,
   hostDemoPlayback,
-  hostPageAutosave,
   hostSpawnInWorker,
   scrBeginLoadingPlaque,
   scrEndLoadingPlaque,
@@ -95,9 +94,6 @@ export function hostMapF(ctx: CmdExecutionContext) {
   }
 
   if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
-
-  const autosave = hostPageAutosave();
-  if (autosave !== null) autosave.autosaveConsume(); // web-only: a new game replaces the autosave's game (autosave.ts)
 
   if (clhost !== null) clhost.clDisconnect();
   hostCmdDeps.hostShutdownServer(false);

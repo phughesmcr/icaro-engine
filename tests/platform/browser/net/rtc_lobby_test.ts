@@ -813,6 +813,22 @@ Deno.test("RTC lobby: a map that never spawns gives up and resets the rules", as
       0,
       "noexit reset with the server up",
     );
+
+    // The player left before it spawned. The menu's "disconnect" ahead of
+    // the room's map is not that
+    cvarSet("noexit", "1");
+    error = null;
+    const left = rtcLobbyHostRoom(
+      { hostName: "Tester" },
+      svs.spawncount,
+      true,
+    ).catch((e) => error = e);
+    rtcLobbyServerShutdown();
+    assertEqual(cvarFindVar("noexit").value, 1, "the old server's end");
+    rtcLobbyServerShutdown(true);
+    assertEqual(cvarFindVar("noexit").value, 0, "noexit reset on leaving");
+    await left;
+    assertEqual(error.cancelled, true, "cancelled, not failed: " + error);
   } finally {
     rtcLobbySetTimeouts({ spawnMs: 1000 });
     await teardown();

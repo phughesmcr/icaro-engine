@@ -368,6 +368,33 @@ Deno.test("reconnect joins the local game again, and a level change signs on onc
 });
 
 // runs after the test above, on the host and Worker it started
+Deno.test("a game the player leaves before it has spawned doesn't start", async () => {
+  const map = "map " + GD_BASE_MAPS.hub + "\n";
+  for (const leave of ["disconnect\n", 'connect "wts://nowhere.test/x"\n']) {
+    // in the map's own frame, and in a later one
+    for (const wait of [0, 1]) {
+      const what = leave.trim() + " after " + wait + " frames";
+      cbufAddText(map);
+      if (wait > 0) await frames(wait);
+      assert(localServer().active === false, what + ": spawned too soon");
+      cbufAddText(leave);
+      for (let i = 0; i < 100; i++) {
+        await frames(1);
+        assert(localServer().active === false, what + ": the server runs");
+        assert(cls.signon === 0, what + ": pulled back");
+      }
+    }
+  }
+  // the one asked for last does, alone
+  const spawns = localServer().spawnCount;
+  cbufAddText(map + "disconnect\n" + map + map);
+  await framesUntil(() => cls.signon === SIGNONS, 3000, "no game");
+  assertEqual(localServer().spawnCount, spawns + 1, "games spawned");
+  cbufAddText("disconnect\n");
+  await frames(2);
+});
+
+// runs after the test above, on the host and Worker it started
 Deno.test("reconnect keeps a pause, and works before the first update", async () => {
   const signOnTo = (signon) =>
     framesUntil(() => cls.signon === signon, 1000, "not at signon " + signon);

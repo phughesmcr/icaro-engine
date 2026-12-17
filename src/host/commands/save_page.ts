@@ -93,7 +93,8 @@ export function hostAutosaveVisible() {
 // Web-only. Called once per frame by hostFrame until it returns true. On the
 // first page load after an autosave it asks, with the engine's YES/NO prompt
 // (scrModalMessage, which takes touch taps), whether to continue. Yes loads
-// the autosave; either answer consumes it. Rules: autosave.ts.
+// the autosave, which consumes it once the game has spawned; no consumes it.
+// Rules: autosave.ts.
 let offerFrames = 0;
 
 export function hostMaybeOfferContinue() {
@@ -101,7 +102,8 @@ export function hostMaybeOfferContinue() {
 
   if (web_autosave.value === 0) return true; // autosave is off: offer nothing
   // no Worker, so `load` would refuse: the record waits for a page that has one
-  if (localServerLink() === null) return true;
+  const link = localServerLink();
+  if (link === null) return true;
   const autosave = hostPageAutosave();
   if (autosave === null) {
     return true;
@@ -117,7 +119,7 @@ export function hostMaybeOfferContinue() {
     now: Date.now(),
     metaText: autosave.autosaveReadMeta(),
     saveExists: saveExists,
-    connected: localServer().active ||
+    connected: localServer().active || link.spawning ||
       (hostClientConnected() && hostDemoPlayback() === false), // a title demo is not a game
     dedicated: hostDedicated(),
     modalActive: keyModalActive(),
@@ -130,8 +132,10 @@ export function hostMaybeOfferContinue() {
   const client = gameClientState.client;
   if (client === null) return true;
   client.modalMessage("Continue your last game?\n", function (yes) {
-    autosave.autosaveConsume();
-    if (yes !== true) return;
+    if (yes !== true) {
+      autosave.autosaveConsume();
+      return;
+    }
 
     keyState.keyDest = key_game;
     scrBeginLoadingPlaque();

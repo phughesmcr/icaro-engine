@@ -142,8 +142,11 @@ export interface ClientHost {
   updateAudio(): void;
   /** scrEndLoadingPlaque (hostError) */
   endLoadingPlaque(): void;
-  /** Web-only: a browser-hosted room's server shut down */
-  onServerShutdown(): void;
+  /**
+   * Web-only: a browser-hosted room's server shut down, or with spawnDropped
+   * the player left before it had spawned
+   */
+  onServerShutdown(spawnDropped?: boolean): void;
   /** hostShutdown: cdAudioShutdown, sShutdown, inShutdown, vidShutdown */
   shutdownClient(): void;
 
