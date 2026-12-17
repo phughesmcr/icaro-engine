@@ -215,7 +215,7 @@ export function touchSetJoystick(x: number, y: number): void {
   moveForward = -y * scale;
 }
 
-/** Stops moving, ends a run lock, and takes the stick off any thumb */
+/** Stops moving and ends a run lock */
 export function touchResetJoystick(): void {
   moveForward = 0;
   moveRight = 0;

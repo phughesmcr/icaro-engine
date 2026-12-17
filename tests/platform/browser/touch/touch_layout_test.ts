@@ -193,6 +193,13 @@ Deno.test("layouts: saved to and read from storage", () => {
     tl.tlSetButton("touch-fire", 200, 150, 100, false);
     const back = tl.tlParse(memoryStorage.get("icaro_touch_layouts"));
     assertEqual(back.profiles[0].buttons["touch-fire"].cx, 200, "round trip");
+    // The second FIRE starts hidden, and stays shown once brought back
+    const fire2 = () => tl.tlButton("touch-fire2", {}).hidden;
+    tl.tlSetStore(back);
+    assertEqual(fire2(), true, "hidden in a saved profile that left it");
+    tl.tlSetButton("touch-fire2", undefined, undefined, undefined, false);
+    tl.tlSetStore(tl.tlParse(memoryStorage.get("icaro_touch_layouts")));
+    assertEqual(fire2(), false, "shown after reading back");
   } finally {
     tl.tlSetStore(tl.tlParse(null));
   }
@@ -417,6 +424,59 @@ Deno.test("layout editor: shows the controls, drags a button, keeps keys from th
       editor.teClose();
       tl.tlSetStore(tl.tlParse(null));
       touch.touchRelayout();
+    }
+  });
+});
+
+Deno.test("layout editor: brings the second FIRE back, and drags it from the stick side", () => {
+  const { string, value } = touch.touch_lefthanded;
+  const labelled = (text, root = body) => {
+    if (root.textContent === text) return root;
+    for (const c of root.children) {
+      const found = labelled(text, c);
+      if (found !== null) return found;
+    }
+    return null;
+  };
+  withFakeDom(() => {
+    setup();
+    try {
+      for (const mirror of [0, 1]) {
+        tl.tlSetStore(tl.tlParse(null));
+        touch.touch_lefthanded.string = String(mirror);
+        touch.touch_lefthanded.value = mirror;
+        touch.touchFrame();
+        editor.teOpen();
+        const layer = byId("touch-layout-editor");
+        const [x, y] = fingers(body).centre("touch-fire2");
+        const toCentre = mirror === 1 ? -20 : 20;
+        windowTarget.fire("pointerdown", pointer("pointerdown", x, y, layer));
+        windowTarget.fire("pointerup", pointer("pointerup", x, y, layer));
+        labelled("Show").fire("click", {});
+        assertEqual(tl.tlButton("touch-fire2", {}).hidden, false, "shown");
+        const before = tl.tlButton("touch-fire2", {}).cx;
+        windowTarget.fire("pointerdown", pointer("pointerdown", x, y, layer));
+        windowTarget.fire(
+          "pointermove",
+          pointer("pointermove", x + toCentre, y, layer),
+        );
+        windowTarget.fire(
+          "pointerup",
+          pointer("pointerup", x + toCentre, y, layer),
+        );
+        assertEqual(
+          tl.tlButton("touch-fire2", {}).cx,
+          before + 20,
+          `further from its own edge, mirrored ${mirror}`,
+        );
+        editor.teClose();
+      }
+    } finally {
+      editor.teClose();
+      tl.tlSetStore(tl.tlParse(null));
+      touch.touch_lefthanded.string = string;
+      touch.touch_lefthanded.value = value;
+      touch.touchFrame();
     }
   });
 });

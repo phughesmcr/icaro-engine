@@ -68,23 +68,26 @@ async function inGame(cvars, fn) {
   }
 }
 
-Deno.test("run lock: the target shows after half a second, and lifting on it keeps running", () =>
-  inGame({ touch_runlock: "1", touch_stick: "0" }, (p) => {
-    p.push(400);
-    assertEqual(p.target.style.display, "none", "not yet");
-    p.touched.up(1);
-    p.push();
-    assertEqual(p.target.style.display, "flex", "shown");
-    p.touched.up(1); // not on the target
-    assertEqual(p.running(), false, "lifted elsewhere: stopped");
+// A floating stick and a trailing one, whose base follows the thumb up
+for (const stick of ["0", "1"]) {
+  Deno.test(`run lock: the target shows after half a second, and lifting on it keeps running (touch_stick ${stick})`, () =>
+    inGame({ touch_runlock: "1", touch_stick: stick }, (p) => {
+      p.push(400);
+      assertEqual(p.target.style.display, "none", "not yet");
+      p.touched.up(1);
+      p.push();
+      assertEqual(p.target.style.display, "flex", "shown");
+      p.touched.up(1); // not on the target
+      assertEqual(p.running(), false, "lifted elsewhere: stopped");
 
-    p.lock();
-    p.touch.touchFrame();
-    assertEqual(p.running(), true, "goes on running");
-    p.touched.down(2, 150, 300);
-    assertEqual(p.running(), false, "touching the stick ends it");
-    assertEqual(p.target.style.display, "none", "target gone");
-  }));
+      p.lock();
+      p.touch.touchFrame();
+      assertEqual(p.running(), true, "goes on running");
+      p.touched.down(2, 150, 300);
+      assertEqual(p.running(), false, "touching the stick ends it");
+      assertEqual(p.target.style.display, "none", "target gone");
+    }));
+}
 
 Deno.test("run lock ends with a menu, death, a level change and lost focus", () =>
   inGame({ touch_runlock: "1", touch_stick: "0" }, (p) => {
