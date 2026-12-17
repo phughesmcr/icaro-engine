@@ -107,6 +107,8 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
   const text = stored === null ? null : saveDecode(stored);
   if (stored === null || text === null) {
     conPrintf("ERROR: couldn't open.\n");
+    // a menu or the continue prompt began it, and lists a slot that won't decode
+    scrEndLoadingPlaque();
     hostServerCmds.invalidateSave(name);
     return;
   }

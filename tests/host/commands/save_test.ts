@@ -31,6 +31,7 @@ const rules = await import("../../../src/sim/rules_cvars.ts");
 const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
 const { svc_setangle } = await import("../../../src/games/shared/protocol.ts");
+const { gameClientState } = await import("../../../src/host/game_client.ts");
 
 // map and load run here as in a server realm: a client's own server is its
 // Worker (tests/host/commands/level_test.ts has that refusal)
@@ -199,11 +200,16 @@ Deno.test("load refuses a save whose missing map has an unsafe name, before any 
 });
 
 Deno.test("load says it couldn't open a slot that doesn't decode", () => {
+  const oldClient = gameClientState.client;
+  let plaquesDown = 0;
+  gameClientState.client = { endLoadingPlaque: () => plaquesDown++ };
   try {
     localStorage.setItem("quake_save_bent", "5\ncomment\n0\n\u7fff\u7fff");
     const out = exec("load bent\n");
     assertEqual(out.includes("ERROR: couldn't open."), true, out);
+    assertEqual(plaquesDown, 1, "the plaque a menu put up is down");
   } finally {
+    gameClientState.client = oldClient;
     localStorage.removeItem("quake_save_bent");
   }
 });
