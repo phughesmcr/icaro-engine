@@ -610,6 +610,19 @@ function demoDataDemoPause() {
   return data.buffer;
 }
 
+Deno.test("timedemo of a missing demo does not leave timedemo on", () => {
+  const old = cls.timedemo;
+  try {
+    cls.timedemo = false;
+    cmd.cmdAddCommand("timedemo", demo.clTimeDemoF);
+    cmd.cmdExecuteString("timedemo no_such_demo_xyz", cmd_state.srcCommand);
+    assertEqual(cls.demoplayback, false, "nothing playing");
+    assertEqual(cls.timedemo, false, "not timing");
+  } finally {
+    cls.timedemo = old;
+  }
+});
+
 Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
   const { cl, cls } = client;
   const oldMessage = msgState.netMessage;

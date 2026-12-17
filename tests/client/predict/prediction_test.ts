@@ -249,9 +249,10 @@ Deno.test("other players are drawn between the last two snapshots by default", (
         "state_origin stays the server's",
       );
 
-      // demo playback passes dopred false
+      // demo playback passes dopred false: not extrapolated, but still lerped
       clSetUpPlayerPrediction(false, 0.25);
-      assertEqual(clGetPredictedPlayer(1).origin[0], 20, "not in demos");
+      assertNear(clGetPredictedPlayer(1).origin[0], 5, 1e-5, "in demos");
+      assertNear(clGetPredictedPlayer(1).angles[1], 355, 1e-5, "demo yaw");
 
       // the same server time again (paused) keeps what it lerps from
       snapshot(1.05, 1.05, [20, 0, 500], 10);

@@ -466,8 +466,12 @@ export interface TempEntities {
    * false when the game has no such effect
    */
   spawn(name: string, args: TempEntityArgs): boolean;
-  /** clUpdateTEnts: beams into the visedicts */
-  update(): void;
+  /**
+   * clUpdateTEnts: beams into the visedicts. `localOrigin` is where the local
+   * player's own beams start, when the view is predicted; null: at the view
+   * entity's origin.
+   */
+  update(localOrigin?: ArrayLike<number> | null): void;
 }
 
 /**
