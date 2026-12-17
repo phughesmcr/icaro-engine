@@ -15,6 +15,7 @@ import {
   storageSetSetting,
 } from "../platform/ports/storage_port.ts";
 import { storagePort } from "../platform/ports/userdata_port.ts";
+import { saveBase } from "../platform/save_names.ts";
 import { conDPrintf, conPrintf } from "./print.ts";
 import { comArgsState } from "./args_state.ts";
 import { clientHostState } from "../host/client_port.ts";
@@ -161,6 +162,7 @@ const defaultCvarStorage: CvarStorageAdapter = {
   getSetting: storageGetSetting,
   setSetting: storageSetSetting,
   gameDirs: () => storagePort.gameDirs(),
+  base: saveBase,
 };
 
 /**

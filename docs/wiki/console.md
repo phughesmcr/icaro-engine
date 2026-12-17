@@ -52,7 +52,7 @@ A link's settings last for that page load and are never saved.
 | `maps`, `mods` (`games`), `game`, `randmap` | QS, IW | done | in a browser, `game` reloads the page |
 | `setpos`, `viewpos`, `condump`, `bindlist` | QS, IW | done | |
 | `writeconfig` | IW | done | leaves out Ironwail's `vid_restart` and `+mlook` lines |
-| A saved config for each base and game directory | id | done | archived cvars are also saved to browser storage when they change, by game directory but not by base, so a base's first run starts with the values another base saved |
+| A saved config for each base and game directory | id | done | archived cvars are also saved to browser storage when they change, by base and game directory too |
 | `unbindall` at the top of the saved config (`cfg_unbindall`) | QS, IW | done | so a key the player unbinds stays unbound. A game directory with no saved config of its own runs the one below it, down to its base's id1, whose `unbindall` drops the directory's `default.cfg` binds, as in QS |
 | Command history kept between visits | QS | done | 32 lines, id's size; QS and IW keep 64 |
 | Paste (Ctrl+V, Shift+Ins), Ctrl+C to drop the line | QS, IW | done | |
