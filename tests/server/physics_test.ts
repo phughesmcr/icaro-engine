@@ -1024,6 +1024,36 @@ Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0",
   });
 });
 
+Deno.test("a corpse caught in a door still lands on the floor", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      // brush entities without a model clip as their boxes
+      const brush = (ent, origin, size) => {
+        setBox(ent, origin, size);
+        ent.v.solid = SOLID_BSP;
+        ent.v.movetype = MOVETYPE_PUSH;
+        svLinkEdict(sv.world, ent, false);
+      };
+      const corpse = edicts[1];
+      setBox(corpse, [0, 0, 20], 8);
+      corpse.v.solid = SOLID_NOT;
+      corpse.v.movetype = MOVETYPE_TOSS;
+      // the floor below it, and a door that the corpse overlaps
+      brush(edicts[3], [0, 0, -4], 16);
+      brush(edicts[2], [0, 0, 24], 12);
+
+      const trace = svPushEntity(corpse, new Float32Array([0, 0, -30]));
+
+      assert(trace.ent === edicts[3], "the floor");
+      assert(corpse.v.origin[2] > 8, "stopped by the floor, not through it");
+    } finally {
+      restore();
+    }
+  });
+});
+
 // As Quakespasm-Spiked's SV_TestEntityPosition; id's tests an item against
 // everything, so a player on the lift with it shrank its box to a point
 Deno.test("an item on a lift with a player in it keeps its box", () => {

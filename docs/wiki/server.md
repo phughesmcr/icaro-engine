@@ -121,7 +121,7 @@ Known limits of prediction:
 | `map_checks` | IW | missing | |
 | Level titles in `maps`, `maps <gamedir>`, `maps_mod` | IW, QS | missing | the Maps menu has titles |
 | `sv_nqplayerphysics`: NetQuake's movement for walking players | QSS, FTE | missing | Quakespasm-Spiked's default |
-| `pm_bunnyfriction`: a moment of friction before a jump, as in NetQuake | QSS | missing | on by default there, with `pmove`; see Decisions |
+| `pm_bunnyfriction`: a moment of friction before a jump, as in NetQuake | QSS | done | always on, no cvar. A jump from the ground waits for the move's friction and acceleration, as in NetQuake; QSS does it by jumping after the move, which is later |
 | `pm_slidefix`, `pm_airstep` and QuakeWorld's other `pm_*` settings | QSS, FTE | missing | `pm_bunnyspeedcap` is done |
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
 | `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
@@ -132,21 +132,9 @@ Known limits of prediction:
 
 ## Open issues
 
-- An infinite velocity or position isn't caught: `clampVelocity`
-  (`src/sim/check_velocity.ts`) tests for NaN only, where id's `IS_NAN` is true of
-  infinity too, sets the axis to 0 and warns.
 - With a mission pack or Quoth, a player whose `.weapon` is 0 gets a `svc_clientdata`
   one byte short, and the client misreads the rest of the message. id and Ironwail have
   this bug; QuakeSpasm doesn't.
-- A swimmer can't climb out onto a door, a lift or any other brush entity, only onto
-  the world: `checkWaterJump` in `src/sim/pmove/pmove.ts` looks for the ledge with
-  `pointContents`, which skips solid entities, and misses a ledge thinner than about 8
-  units. NetQuake's jump, in QuakeC, finds both; so does Quakespasm-Spiked's `pmove`.
-- A walking player in a 135-degree corner still falls very slowly: `pmove` has the bug
-  that NetQuake's `SV_FlyMove` no longer has (see Decisions).
-- A corpse caught inside a door or lift falls out of the map: a trace that starts
-  inside an entity forgets the floor it had already hit (`svClipToTouch`). id's bug,
-  which DarkPlaces fixes.
 - A flying or swimming monster that starts inside a wall moves through solid, as in
   id's.
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and the
@@ -187,33 +175,26 @@ as it always did:
 - `pm_bunnyspeedcap` stops strafe-jumping from gaining speed and leaves rocket
   jumps alone.
 
-The first two act only on NetQuake's physics, and the client predicts them: `_movevars`
-always carries their bits. `pmove` counts any entity as ground already, and has the
-second bug (see Open issues).
+The second and third act only on NetQuake's physics. `pmove` counts any entity as
+ground whatever the cvar says, and always normalises the crease, as DarkPlaces does.
 
 What walking players lost when they moved to `pmove`. Each could be ported back:
 
-- the friction of the moment between landing and jumping again: `pmove` jumps first,
-  so bunny-hopping keeps more speed than in NetQuake;
-- `edgefriction`: `pmove` doubles friction at a ledge whatever it is set to, and
-  looks for the ledge with the player's whole box, so it rarely acts. The Local game
-  menu still has the slider;
 - `sv_nostep`;
-- `SV_TryUnstick`: a player who overlaps a corner by up to 2 units and walks straight
-  at the wall stops, where NetQuake's walked on;
 - looking up or down slows walking (`SV_ClientThink`), and kicks and rolls of
   the view turn it;
 - `SV_WallFriction`, the drag of facing a wall;
 - `SV_AirAccelerate`'s rounding of the wished direction;
 - `SV_CheckStuck`'s return to the last good position (`pmove` nudges the player
-  out instead);
-- id1's own test for a jump out of water (`pmove` has its own).
+  out instead).
 
 Positions travel in eighths of a unit, so a player can be a hair inside a wall on
 one side and not on the other (a float would take the same 4 bytes: see
-[netplay](netplay.md#open-issues)). A step that starts still and stuck therefore
-starts from the rounded position, as Quakespasm-Spiked's `PM_NudgePosition`
-does. Rounding every step, as it does, was tried and dropped: slow drift across
+[netplay](netplay.md#open-issues)). A step that starts still and inside a
+solid therefore starts from the rounded position, as Quakespasm-Spiked's
+`PM_NudgePosition` does. A player held by a corner's rounding but clear of it is
+freed by NetQuake's `SV_TryUnstick`, which `pmGroundMove` runs when the slide and
+the step up both go nowhere. Rounding every step, as it does, was tried and dropped: slow drift across
 an axis was lost, and players who had stood by a wall stopped dead when they
 walked along it. The comments in `src/sim/pmove/pmove.ts` have the cases.
 
@@ -236,6 +217,12 @@ Other differences:
   whichever joined first. id's pushes each entity once, in the order of the entity
   list, and held the train for good if the one behind came first. A rotating
   brush (`svPushRotate`) still does.
+- A trace that starts inside a brush entity (a corpse in a door) keeps the nearer
+  thing it has hit, and only sets `trace_startsolid`, as DarkPlaces does. id's lets
+  the door replace the hit, so the corpse forgot the floor and fell out of the map,
+  and a shot from inside a door went through walls. A box entity (a monster, a
+  player) still replaces it, as in id's: a rocket fired point-blank starts inside
+  the monster's expanded box, and naming the monster is what makes a direct hit.
 - Something that isn't a player and rides a door, lift or train (a grenade, an item)
   keeps `FL_ONGROUND` while the push carries it, so it doesn't fall and land again
   every frame, as in Quakespasm-Spiked. It loses it if a wall stops it while the
