@@ -224,16 +224,12 @@ export const TOUCH_PRESETS: Readonly<
   touch_sensitivity: [null, null, 0.75], // the gyro does the fine aiming
 };
 const presetCvars = Object.keys(TOUCH_PRESETS);
-
-// A preset cvar's row, for the read and write that go with it
-function mTouchSliderOf(cvar: string): TouchSlider | null {
-  for (const items of [mainItems, advancedItems]) {
-    for (const item of items) {
-      if (item.kind === "slider" && item.cvar === cvar) return item;
-    }
-  }
-  return null;
-}
+// Each one's slider row, for the read and write that go with it
+const presetSliders: (TouchSlider | undefined)[] = presetCvars.map((cvar) =>
+  [...mainItems, ...advancedItems].find((item): item is TouchSlider =>
+    item.kind === "slider" && item.cvar === cvar
+  )
+);
 
 function mTouchPresetValue(cvar: string, preset: number): number {
   return TOUCH_PRESETS[cvar][preset] ??
@@ -246,7 +242,7 @@ export function mTouchPreset(): number {
     let match = true;
     for (let i = 0; match && i < presetCvars.length; i++) {
       const cvar = presetCvars[i];
-      const value = mTouchSliderOf(cvar)?.read?.() ?? cvarVariableValue(cvar);
+      const value = presetSliders[i]?.read?.() ?? cvarVariableValue(cvar);
       match = Math.abs(value - mTouchPresetValue(cvar, p)) < 1e-3;
     }
     if (match) return p;
@@ -257,10 +253,10 @@ export function mTouchPreset(): number {
 // Sets the cvars at once, not through the command buffer: iOS only takes the
 // gyro's permission request from inside the tap
 function mTouchSetPreset(preset: number) {
-  for (const cvar of presetCvars) {
-    const value = mTouchPresetValue(cvar, preset);
-    cvarSetValue(cvar, value);
-    mTouchSliderOf(cvar)?.write?.(value);
+  for (let i = 0; i < presetCvars.length; i++) {
+    const value = mTouchPresetValue(presetCvars[i], preset);
+    cvarSetValue(presetCvars[i], value);
+    presetSliders[i]?.write?.(value);
   }
 }
 
@@ -382,8 +378,11 @@ function mTouchChoiceName(
   return item.names[v] ?? String(v);
 }
 
-function mTouchDrawPresets(y: number) {
+// The preset row: its label, "Custom" under it, and the names
+function mTouchDrawPresets(label: string, y: number) {
   const now = mTouchPreset();
+  mPrint(56, now < 0 ? y - 4 : y, label);
+  if (now < 0) mPrintWhite(56, y + 5, "Custom");
   for (let p = 0; p < TOUCH_PRESET_NAMES.length; p++) {
     const name = TOUCH_PRESET_NAMES[p];
     if (p === now) {
@@ -410,10 +409,7 @@ function mTouchDraw() {
     mDrawBigRow(top);
 
     if (item.kind === "preset") {
-      const custom = mTouchPreset() < 0;
-      mPrint(56, custom ? y - 4 : y, item.label);
-      if (custom) mPrintWhite(56, y + 5, "Custom");
-      mTouchDrawPresets(y);
+      mTouchDrawPresets(item.label, y);
     } else {
       mPrint(192 - item.label.length * 8, y, item.label);
       if (item.kind === "slider") {
