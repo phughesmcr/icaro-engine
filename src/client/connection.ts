@@ -1465,11 +1465,18 @@ function clLerpViewOrigin(ent: Entity, frac: number): void {
 }
 
 /**
- * The roll of a view entity that has no player state to take it from, from the
- * server's velocity as the view itself takes it (view.ts vCalcRefdef).
+ * The roll of a view entity that has no player state to take it from: from the
+ * server's velocity as the view itself takes it (view.ts vCalcRefdef) when it
+ * is the local player (`follow`), else none.
  * @see QW/client/cl_ents.c CL_LinkPlayers
  */
-function clViewEntityRoll(ent: Entity): void {
+function clViewEntityRoll(ent: Entity, follow: boolean): void {
+  // a camera on another player who has nothing to lean with: level, not the
+  // last lean, which vCalcViewRoll reads with the local player's velocity
+  if (follow === false) {
+    ent.angles[2] = 0;
+    return;
+  }
   _lpAngles[0] = -cl.viewangles[0] / 3;
   _lpAngles[1] = cl.viewangles[1];
   _lpAngles[2] = 0;
@@ -1494,7 +1501,7 @@ function clLinkPlayers(frac: number): void {
       if (isView) {
         ent.model = null; // nothing for rMirror to draw
         // a player QuakeC has given no model (an observer) still leans
-        if (isLocal && usePrediction === false) clViewEntityRoll(ent);
+        clViewEntityRoll(ent, isLocal && usePrediction === false);
       }
       ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz -- reset the lerp when it comes back
       continue;
@@ -1571,7 +1578,7 @@ function clLinkPlayers(frac: number): void {
     if (pplayer.modelindex <= 0) {
       if (isView) {
         ent.model = null;
-        if (isLocal && usePrediction === false) clViewEntityRoll(ent);
+        clViewEntityRoll(ent, isLocal && usePrediction === false);
       }
       ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz
       continue;
