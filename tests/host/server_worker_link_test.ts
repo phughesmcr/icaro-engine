@@ -214,9 +214,14 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
       assertEqual(thing, null, "the answer after it");
       assertEqual(spawns.join(), "false", "the dropped spawn");
 
+      // an autosave still out when the Worker stops ends with it
+      let autosaved: string | null = "pending";
+      link.autosave((map) => autosaved = map);
+
       const ran = await runFrames(worker, 30);
       assert(worker.terminated, "still waiting after " + ran + " s");
       assert(ran >= 5 && ran < 7, "ended after " + ran + " s");
+      assertEqual(autosaved, null, "the autosave it never answered");
     } finally {
       headlessServerWorker().stop();
     }

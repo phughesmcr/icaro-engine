@@ -30,6 +30,7 @@ import {
   type LocalServerLink,
   setLocalServerLink,
 } from "./local_server.ts";
+import { PendingCalls } from "./pending_calls.ts";
 import { hostState } from "./host_state.ts";
 import { DebugBoxes } from "./debug_boxes.ts";
 import type { DebugServerView } from "../platform/ports/view_port.ts";
@@ -168,16 +169,13 @@ function createServerWorker(worker: Worker): ServerWorker {
   // workerServer.spawnCount: those of games dropped before the page saw them
   let droppedId = -1;
   let droppedSpawns = 0;
-  let autosaveId = 0;
-  const autosaveDone = new Map<number, (map: string | null) => void>();
+  // autosaves, viewthings and probes out: serverStopped ends them
+  const calls = new PendingCalls<
+    Extract<SWWorkerMessage, { t: "autosaved" | "viewthing" | "probed" }>
+  >();
   // the last write of the autosave slot reached the page's storage
   let autosaveStored = true;
   let lastSave: string | null = null;
-  let viewthingId = 0;
-  const viewthingDone = new Map<
-    number,
-    (thing: { modelindex: number; frame: number } | null) => void
-  >();
   // it stopped, or didn't start, and why: nothing more runs there
   let stopped = false;
   let stoppedWhy = "";
@@ -197,15 +195,6 @@ function createServerWorker(worker: Worker): ServerWorker {
   let silent = 0;
   // step() calls waiting for the next tock
   let tockWaiting: (() => void)[] = [];
-  let probeId = 0;
-  const probeDone = new Map<
-    number,
-    {
-      timer: ReturnType<typeof setTimeout>;
-      resolve: (result: unknown) => void;
-      reject: (why: Error) => void;
-    }
-  >();
   // it starts, or a map loads there: its answer takes longer
   let loading = true;
   const tickClient = {
@@ -322,22 +311,27 @@ function createServerWorker(worker: Worker): ServerWorker {
     if (stopped === true) {
       return Promise.reject(new Error("the server Worker stopped"));
     }
-    const id = ++probeId;
     return new Promise((resolve, reject) => {
-      // throws, and so rejects, for args that can't be cloned
-      post({ t: "probe", id, name, args });
-      probeDone.set(id, { timer: hungTimer(), resolve, reject });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      calls.send(
+        "probed",
+        // throws, and so rejects, for args that can't be cloned
+        (id) => post({ t: "probe", id, name, args }),
+        (reply) => {
+          clearTimeout(timer);
+          if (reply === null) reject(new Error("the server Worker stopped"));
+          else if (reply.error === undefined) resolve(reply.result);
+          else reject(new Error(reply.error));
+        },
+      );
+      timer = hungTimer();
     });
   };
 
   // nothing more will answer
-  const endHarnessCalls = (): void => {
+  const endWaiting = (): void => {
     wakeSteps();
-    for (const waiting of probeDone.values()) {
-      clearTimeout(waiting.timer);
-      waiting.reject(new Error("the server Worker stopped"));
-    }
-    probeDone.clear();
+    calls.end();
   };
 
   const printStopped = (): void => {
@@ -354,7 +348,7 @@ function createServerWorker(worker: Worker): ServerWorker {
     // one that woke later mustn't write saves or bring the server back
     worker.terminate();
     startDone(why);
-    endHarnessCalls();
+    endWaiting();
     if (hostUp === true) printStopped();
     const wasActive = workerServer.active;
     workerServer.active = false;
@@ -417,18 +411,23 @@ function createServerWorker(worker: Worker): ServerWorker {
         done(null);
         return;
       }
-      const id = ++autosaveId;
-      autosaveDone.set(id, done);
-      post({ t: "autosave", id });
+      calls.send(
+        "autosaved",
+        (id) => post({ t: "autosave", id }),
+        // a save the page couldn't store isn't one to offer
+        (reply) => done(reply !== null && autosaveStored ? reply.map : null),
+      );
     },
     get lastSave() {
       return lastSave;
     },
     viewthing(step, value, numframes, done) {
       if (stopped === true) return;
-      const id = ++viewthingId;
-      viewthingDone.set(id, done);
-      post({ t: "viewthing", id, step, value, numframes });
+      calls.send(
+        "viewthing",
+        (id) => post({ t: "viewthing", id, step, value, numframes }),
+        (reply) => done(reply === null ? null : reply.thing),
+      );
     },
   };
 
@@ -464,15 +463,11 @@ function createServerWorker(worker: Worker): ServerWorker {
         loading = false;
         wakeSteps();
         return;
-      case "probed": {
-        const waiting = probeDone.get(message.id);
-        if (waiting === undefined) return;
-        probeDone.delete(message.id);
-        clearTimeout(waiting.timer);
-        if (message.error === undefined) waiting.resolve(message.result);
-        else waiting.reject(new Error(message.error));
+      case "autosaved":
+      case "viewthing":
+      case "probed":
+        calls.settle(message);
         return;
-      }
       case "boxes":
         boxes.take(message.buffer);
         driver.postControl({ t: "boxesback", buffer: message.buffer }, [
@@ -484,12 +479,6 @@ function createServerWorker(worker: Worker): ServerWorker {
         loading = true;
         workerServer.name = message.name;
         return;
-      case "viewthing": {
-        const done = viewthingDone.get(message.id);
-        viewthingDone.delete(message.id);
-        if (done !== undefined) done(message.thing);
-        return;
-      }
       case "print":
         conPrintf("%s", message.text);
         return;
@@ -553,14 +542,6 @@ function createServerWorker(worker: Worker): ServerWorker {
           (found) => post({ t: "fetched", id, ok: found === true }),
           () => post({ t: "fetched", id, ok: false }),
         );
-        return;
-      }
-      case "autosaved": {
-        const done = autosaveDone.get(message.id);
-        if (done === undefined) return;
-        autosaveDone.delete(message.id);
-        // a save the page couldn't store isn't one to offer
-        done(autosaveStored ? message.map : null);
         return;
       }
       case "failed":
@@ -632,7 +613,7 @@ function createServerWorker(worker: Worker): ServerWorker {
     },
     stop() {
       stopped = true;
-      endHarnessCalls();
+      endWaiting();
       cvarSetChangeListener(null);
       hostSetWorkerTicker(null);
       setLocalServerLink(null, null);
