@@ -721,6 +721,7 @@ Deno.test("client build: icaro.json takes its settings, and names what is wrong"
       [{ url: "swarm.example" }, "url"],
       [{ url: "javascript:alert(1)" }, "url"],
       [{ url: "https://swarm.example/?a=1" }, "url"],
+      [{ url: "https://swarm.example/index.html" }, "url"],
       [{ url: "https://me@swarm.example/" }, "url"],
       [{ source: "http://example.com/" }, "source"],
       [{ contact: "tel:123" }, "contact"],

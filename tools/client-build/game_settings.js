@@ -70,7 +70,13 @@ function pageAddress(v) {
   if (url.username !== "" || url.password !== "" || /[?#]/.test(url.href)) {
     throw new Error("must have no user name, ? or #");
   }
-  if (url.pathname.endsWith("/") === false) url.pathname += "/";
+  if (url.pathname.endsWith("/") === false) {
+    // /index.html would become the folder /index.html/
+    if (/\.[^/]*$/.test(url.pathname)) {
+      throw new Error("must be the folder's address, not a file's");
+    }
+    url.pathname += "/";
+  }
   return url.href;
 }
 
