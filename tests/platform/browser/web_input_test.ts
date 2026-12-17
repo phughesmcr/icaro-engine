@@ -893,7 +893,7 @@ Deno.test("touch: touch_lefthanded mirrors the layout", () => {
   });
 });
 
-Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
+Deno.test("touch: gyro turns and pitches the view with the phone, however it is held", () => {
   const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
   const savedDME = Object.getOwnPropertyDescriptor(
     globalThis,
@@ -924,57 +924,53 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
           rotationRate: { alpha, beta, gamma },
         });
 
-      // Portrait: turning about the long edge (gamma) is yaw, about the
-      // short edge (beta) is pitch. The first event only sets the clock.
-      motion(1000, 0, 0, 0);
-      motion(1100, 0, 10, 20);
-      let look = touch.touchGetLookDelta();
-      assertEqual(
-        Math.abs(look.yaw - 2) < 1e-9,
-        true,
-        "portrait yaw " + look.yaw,
-      );
-      assertEqual(
-        Math.abs(look.pitch + 1) < 1e-9,
-        true,
-        "portrait pitch " + look.pitch,
-      );
-
-      // Landscape (top edge on the left): beta is yaw, gamma is pitch
-      orientation.angle = 90;
-      motion(1200, 0, 10, 20);
-      look = touch.touchGetLookDelta();
-      assertEqual(
-        Math.abs(look.yaw - 1) < 1e-9,
-        true,
-        "landscape yaw " + look.yaw,
-      );
-      assertEqual(
-        Math.abs(look.pitch - 2) < 1e-9,
-        true,
-        "landscape pitch " + look.pitch,
-      );
-
-      // Roll (alpha, about the screen normal) also turns: the phone is
-      // usually tilted back, so turning the body rolls it too
-      motion(1300, 30, 0, 0);
-      look = touch.touchGetLookDelta();
-      assertEqual(
-        Math.abs(look.yaw - 3) < 1e-9,
-        true,
-        "roll adds to yaw " + look.yaw,
-      );
-      assertEqual(look.pitch, 0, "roll does not pitch");
+      // Each physical motion, as the rotationRate a phone reports for it: alpha,
+      // beta and gamma are the rates about the device's x (short edge), y (long
+      // edge) and z (out of the screen) axes, right-handed, however the phone
+      // is held. Turning left is about the upright axis of the screen as held,
+      // tilting its top edge back (away from the player) is about its
+      // horizontal axis, and a steering-wheel roll to the left is about z.
+      // Angle 90 holds the device's top edge on the left, 180 at the bottom, 270
+      // on the right.
+      // Degrees of view per 100 ms: yaw + is left, pitch + is down.
+      const motions = [
+        // angle, motion, [alpha, beta, gamma], yaw, pitch
+        [0, "turn left", [0, 20, 0], 2, 0], // y points up
+        [0, "tilt back", [-10, 0, 0], 0, 1], // x points right
+        [0, "roll left", [0, 0, 30], 3, 0],
+        [90, "turn left", [20, 0, 0], 2, 0], // x points up
+        [90, "tilt back", [0, 10, 0], 0, 1], // y points left
+        [90, "roll left", [0, 0, 30], 3, 0],
+        [180, "turn left", [0, -20, 0], 2, 0], // y points down
+        [180, "tilt back", [10, 0, 0], 0, 1], // x points left
+        [180, "roll left", [0, 0, 30], 3, 0],
+        [270, "turn left", [-20, 0, 0], 2, 0], // x points down
+        [270, "tilt back", [0, -10, 0], 0, 1], // y points right
+        [270, "roll left", [0, 0, 30], 3, 0],
+      ];
+      // The first event only sets the clock
+      let t = 1000;
+      motion(t, 0, 0, 0);
+      for (const [angle, name, [alpha, beta, gamma], yaw, pitch] of motions) {
+        orientation.angle = angle;
+        motion(t += 100, alpha, beta, gamma);
+        const look = touch.touchGetLookDelta();
+        assertEqual(
+          Math.abs(look.yaw - yaw) < 1e-9 &&
+            Math.abs(look.pitch - pitch) < 1e-9,
+          true,
+          `${angle} ${name}: yaw ${look.yaw}, pitch ${look.pitch}`,
+        );
+      }
 
       // A long gap is skipped rather than integrated
-      motion(5000, 0, 10, 20);
-      look = touch.touchGetLookDelta();
-      assertEqual(look.yaw, 0, "gap skipped");
+      motion(5000, 10, 20, 0);
+      assertEqual(touch.touchGetLookDelta().yaw, 0, "gap skipped");
 
       touch.touch_gyro.value = 0;
       touch.touch_gyro.string = "0";
       touch.touchFrame();
-      motion(5100, 0, 10, 20);
+      motion(5100, 10, 20, 0);
       assertEqual(
         touch.touchGetLookDelta().yaw,
         0,
@@ -1029,7 +1025,7 @@ Deno.test("touch: gyro modes turn the view always, while touching or while firin
         t += 100;
         windowTarget.fire("devicemotion", {
           timeStamp: t,
-          rotationRate: { alpha: 0, beta: 0, gamma: 20 },
+          rotationRate: { alpha: 0, beta: 20, gamma: 0 },
         });
         return touch.touchGetLookDelta().yaw;
       };
@@ -1179,7 +1175,7 @@ Deno.test("touch: iOS motion permission is asked once, from a menu tap", async (
       const motion = (t) =>
         windowTarget.fire("devicemotion", {
           timeStamp: t,
-          rotationRate: { alpha: 0, beta: 0, gamma: 20 },
+          rotationRate: { alpha: 0, beta: 20, gamma: 0 },
         });
       const setGyro = (v) => {
         touch.touch_gyro.value = v;

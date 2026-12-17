@@ -325,6 +325,7 @@ export function svSpawnServer(server: string): void {
     edLoadFromFile(sv.worldmodel.entities);
   }
   svLoadNav(); // not in C: the 2021 rerelease's graph, against the spawned entities
+  comReleaseOtherMaps(sv.modelname); // and the files of the models precached since
   perfMeasure("sv-entities", "sv-spawn-start");
 
   svPmoveNewLevel();

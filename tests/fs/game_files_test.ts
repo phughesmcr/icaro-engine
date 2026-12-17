@@ -1605,6 +1605,75 @@ Deno.test("a pak entry outside the pak is skipped with a warning and the rest mo
   );
 });
 
+Deno.test("a Worker reads the player's files when asked for, and lets go of them once a map has loaded", async () => {
+  // Deno has no FileReaderSync; this one reads a Blob that keeps its bytes
+  const reads = [];
+  let gone = false;
+  class HeldBlob extends Blob {
+    constructor(bytes) {
+      super([bytes]);
+      this.bytes = bytes;
+    }
+    slice(start, end) {
+      return new HeldBlob(this.bytes.slice(start, end));
+    }
+  }
+  globalThis.FileReaderSync = class {
+    readAsArrayBuffer(blob) {
+      if (gone) throw new Error("gone");
+      reads.push(blob.size);
+      return blob.bytes.slice().buffer;
+    }
+  };
+  try {
+    const printed = [];
+    const fs = new PakFileSystem({
+      conPrintf: (fmt, ...args) => {
+        let i = 0;
+        printed.push(String(fmt).replace(/%s/g, () => String(args[i++])));
+      },
+      fetchFn: () => Promise.resolve(new Response(null, { status: 404 })),
+    });
+    const map = new Uint8Array(MAP_SIZE).fill(7);
+    const pak = makePakLazy([
+      ["maps/a.bsp", map],
+      ["progs/m.mdl", new Uint8Array(5)],
+    ]);
+    fs.setUserPaks(new Map([["static/own/pak0.pak", new HeldBlob(pak)]]));
+    fs.setUserFiles(
+      new Map([["static/own/progs/l.mdl", new HeldBlob(new Uint8Array(6))]]),
+    );
+    assertEqual(await fs.addGameDirectory("static/own"), 1, "the pak mounts");
+    assertEqual(reads.join(), "", "nothing is read at mount");
+
+    const sizes = () =>
+      ["maps/a.bsp", "progs/m.mdl", "progs/l.mdl"].map((name) =>
+        fs.findFile(name)?.data.length ?? "none"
+      ).join();
+    const all = MAP_SIZE + ",5,6";
+    assertEqual(sizes(), all, "each is read without a fetch");
+    sizes();
+    assertEqual(reads.join(), all, "and once");
+
+    fs.releaseOtherMaps("maps/a.bsp");
+    assertEqual(sizes(), all, "readable after the release");
+    assertEqual(reads.length, 6, "which reads them again");
+
+    // the player replaced or removed them in another tab
+    fs.releaseOtherMaps("maps/a.bsp");
+    gone = true;
+    assertEqual(sizes(), "none,none,none", "a lost file isn't found");
+    assertEqual(
+      printed.includes("Couldn't read maps/a.bsp from pak0.pak: gone\n"),
+      true,
+      "and the console says why",
+    );
+    assertEqual(await fs.ensureFile("maps/a.bsp"), true, "the async read runs");
+  } finally {
+    delete globalThis.FileReaderSync;
+  }
+});
+
 Deno.test("a pak directory outside the pak is a PakError, as QuakeSpasm's COM_LoadPackFile errors", () => {
   const bytes = makePak({ "a.txt": "a" });
   const view = new DataView(bytes.buffer);
