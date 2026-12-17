@@ -70,6 +70,10 @@ export function partCapFrame(
   hold: boolean,
   now: number,
 ): void {
+  if (vidState.holdAdaptive) {
+    state.last = 0;
+    return;
+  }
   const touch = vidState.touchPrimary === true;
   const mode = r_part_adaptive.value;
   if (hold === true || mode === 0 || (mode === 1 && touch === false)) {

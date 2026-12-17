@@ -119,6 +119,21 @@ export function cvarSetTransient(varName: string, value: string): void {
   defaultConsole.cvars.setTransient(varName, value);
 }
 
+/** Web-only: a value nothing saves, until restored or written over. */
+export function cvarSetTemporary(varName: string, value: string): void {
+  defaultConsole.cvars.setTemporary(varName, value);
+}
+
+/** Web-only: puts back what cvarSetTemporary changed. */
+export function cvarRestoreTemporary(varName: string): void {
+  defaultConsole.cvars.restoreTemporary(varName);
+}
+
+/** Web-only: whether cvarSetTemporary's value is still in the cvar. */
+export function cvarHoldsTemporary(varName: string): boolean {
+  return defaultConsole.cvars.holdsTemporary(varName);
+}
+
 /**
  * Formats a numeric value cleanly (no `.0` on integers, no trailing fractional
  * zeros) and assigns it via `Cvar_Set` (QuakeSpasm / Ironwail `cvar.c`).

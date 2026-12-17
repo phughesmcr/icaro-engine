@@ -106,6 +106,7 @@ applies after a reload. Automatic and WebGPU start the same way today.
 | Scripted particles (`r_part`, `effectinfo.txt`) | QSS | done | all of `r_part_fte.c` |
 | Fewer particles while a touch device's frames are slow (`r_part_adaptive`) | Icaro | done | scripted particles only |
 | Stains on walls (`r_stains`) | FTE | done | off by default |
+| What each setting costs where you stand (`r_bench`, [perf](perf.md)) | Icaro | done | idea from QuakeShack |
 | Player colours on corpses | QSS | done | |
 | No seeing through walls at the water's surface | QS, IW | done | |
 | `.pcx` and `.jpeg` images, skybox faces in any format | QS, IW, QSS | done | |
