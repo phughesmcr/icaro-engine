@@ -8,7 +8,10 @@ import { assertEqual } from "../support/assert.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_lightmap = await import("../../src/render/lightmap.ts");
-const { BLOCK_WIDTH } = await import("../../src/platform/ports/scene_port.ts");
+const { BLOCK_BYTES, BLOCK_WIDTH, LM_DLIGHT } = await import(
+  "../../src/platform/ports/scene_port.ts"
+);
+const { threeTables } = await import("../../src/render/scene_tables.ts");
 const gl_lightmap_fe = await import("../../src/render/frontend/lightmap.ts");
 await import("../../src/render/scene_passes.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
@@ -134,30 +137,54 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     assertEqual(sent[0][0], secondDlight, "to the second array");
     assertEqual(sent[0][1], 2, "layer 2");
 
-    // WebGPU sends each array whole first, then the changed layer
+    // WebGPU writes the rows into the changed block's array and layer
     const inits = [];
+    const writes = [];
     const webgpu = {
-      backend: { isWebGPUBackend: true },
+      backend: {
+        isWebGPUBackend: true,
+        get: (texture) => ({ texture }),
+        device: {
+          queue: {
+            writeTexture(dst, data, layout, size) {
+              writes.push({
+                dst: dst.texture,
+                at: [dst.origin.y, dst.origin.z, layout.offset, size.height],
+                data,
+              });
+            },
+          },
+        },
+      },
       initTexture(t) {
         inits.push(t);
       },
     };
+    const versions = [firstDlight.version, secondDlight.version].join();
     gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
     gl_lightmap.rUploadLightmapRect(
       max + 2,
-      { l: 0, t: 0, w: 1, h: 1 },
+      { l: 0, t: 7, w: 1, h: 3 },
       webgpu,
     );
     assertEqual(inits[0], firstDlight, "the first array is initialised");
     assertEqual(inits[1], secondDlight, "and so is the second");
-    assertEqual(secondDlight.layerUpdates.size, 0, "with no layer update");
-    gl_lightmap.rUploadLightmapRect(
-      max + 2,
-      { l: 0, t: 0, w: 1, h: 1 },
-      webgpu,
+    assertEqual(writes[1].dst, secondDlight, "into the second array");
+    assertEqual(
+      writes[1].data,
+      gl_lightmap.lightmapDlightTextures[max + 2].image.data,
+      "from the block's bytes",
     );
-    assertEqual([...secondDlight.layerUpdates].join(), "2", "then layer 2");
-    assertEqual(firstDlight.layerUpdates.size, 0, "of the second array only");
+    assertEqual(
+      writes[1].at.join(),
+      "7,2," + (7 * BLOCK_BYTES / 256) + ",3",
+      "rows 7 to 9 of layer 2",
+    );
+    assertEqual(
+      [firstDlight.version, secondDlight.version].join(),
+      versions,
+      "nothing marked for the renderer to send again",
+    );
   } finally {
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
@@ -218,5 +245,60 @@ Deno.test("the style planes' bytes are dropped once uploaded and return after a 
     rState.scene = oldScene;
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
+  }
+});
+
+Deno.test("each run of changed rows is uploaded on its own, small gaps included", () => {
+  const oldFrame = frontState.rFrameCount;
+  const oldScene = rState.scene;
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.modelPrecache.slice();
+  const oldRenderer = vidState.renderer;
+  try {
+    const mod = bigWorld(1);
+    rState.scene = new THREE.Scene();
+    cl.worldmodel = mod;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = mod;
+    TR_BuildLightmaps();
+    const { rows, dirty } = threeTables.lightmaps;
+    const sent = [];
+    vidState.renderer = {
+      initTexture() {},
+      backend: {
+        isWebGPUBackend: true,
+        get: (texture) => ({ texture }),
+        device: {
+          queue: {
+            writeTexture(dst, _data, _layout, size) {
+              sent.push([dst.origin.y, size.height]);
+            },
+          },
+        },
+      },
+    };
+    gl_lightmap.rBlendLightmaps(); // what the load left
+    sent.length = 0;
+
+    // rows 0-1 and 6 (a gap of 4), 20 (a gap of 13), and the last one
+    rows.fill(1, 0, 2);
+    rows[6] = rows[20] = rows[255] = 1;
+    dirty[0] = 1 << LM_DLIGHT;
+    gl_lightmap.rBlendLightmaps();
+
+    assertEqual(sent.join(" "), "0,7 20,1 255,1");
+    assertEqual(
+      rows.subarray(0, 256).indexOf(1),
+      -1,
+      "the upload empties the page's rows",
+    );
+  } finally {
+    cl.worldmodel = oldWorldmodel;
+    for (let i = 0; i < oldModels.length; i++) {
+      cl.modelPrecache[i] = oldModels[i];
+    }
+    rState.scene = oldScene;
+    frontState.rFrameCount = oldFrame;
+    vidState.renderer = oldRenderer;
   }
 });
