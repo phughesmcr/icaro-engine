@@ -1068,7 +1068,7 @@ Deno.test("a rider that a pusher leaves behind loses FL_ONGROUND, one it carries
   withSavedServer(() => {
     const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
     try {
-      const rise = (setup, push) => {
+      const rise = (setup) => {
         const edicts = setupWorld(8);
         const pusher = edicts[1];
         setBox(pusher, [0, 0, 0], 8);
@@ -1083,8 +1083,9 @@ Deno.test("a rider that a pusher leaves behind loses FL_ONGROUND, one it carries
         rider.v.flags = FL_ONGROUND;
         rider.v.groundentity = pusher.index;
         svLinkEdict(sv.world, rider, false);
-        setup(edicts, pusher, rider);
-        push(pusher);
+        setup(edicts);
+        pusher.v.velocity[0] = 100;
+        svPushMove(pusher, 0.1);
         return rider;
       };
       const wall = (edicts, x, y, z) => {
@@ -1093,33 +1094,12 @@ Deno.test("a rider that a pusher leaves behind loses FL_ONGROUND, one it carries
         w.v.solid = SOLID_BBOX;
         svLinkEdict(sv.world, w, false);
       };
-      const slide = (pusher) => {
-        pusher.v.velocity[0] = 100;
-        svPushMove(pusher, 0.1);
-      };
-      const turn = (pusher) => {
-        pusher.v.avelocity[1] = 900;
-        svPushRotate(pusher, 0.1);
-      };
-      for (const [name, push] of [["move", slide], ["rotate", turn]]) {
-        const carried = rise(() => {}, push);
-        assertEqual(
-          carried.v.flags & FL_ONGROUND,
-          FL_ONGROUND,
-          `${name} carried`,
-        );
+      const carried = rise(() => {});
+      assertEqual(carried.v.flags & FL_ONGROUND, FL_ONGROUND, "carried");
 
-        const left = rise(
-          (edicts) =>
-            wall(edicts, push === slide ? 33 : 10, push === slide ? 0 : 10, 40),
-          push,
-        );
-        assert(
-          Math.abs(left.v.origin[0] - (push === slide ? 30 : 0)) > 1,
-          `${name}: the wall stopped it`,
-        );
-        assertEqual(left.v.flags & FL_ONGROUND, 0, `${name} left behind`);
-      }
+      const left = rise((edicts) => wall(edicts, 33, 0, 40));
+      assert(Math.abs(left.v.origin[0] - 30) > 1, "the wall stopped it");
+      assertEqual(left.v.flags & FL_ONGROUND, 0, "left behind");
 
       // a stuck mover puts everything back, so the rider stands on the pusher
       // again where it was, and must be grounded there

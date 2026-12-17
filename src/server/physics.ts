@@ -220,8 +220,6 @@ const _pushrotateRight = new Float32Array(3);
 const _pushrotateUp = new Float32Array(3);
 const _pushrotateMovedEdict: (Edict | null)[] = new Array(MAX_EDICTS);
 const _pushrotateMovedFrom: Float32Array[] = [];
-// by moved slot: 1 if the push cleared FL_ONGROUND of a rider it left behind
-const _pushrotateGroundLost = new Uint8Array(MAX_EDICTS);
 
 /** id1 WaterMove's drag per water level, for the client's pmove */
 const WATERDRAG = 0.8;
@@ -705,9 +703,10 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
     }
 
     // If the entity is standing on the pusher, it will definitely be moved
-    const riding = ((check.v.flags | 0) & FL_ONGROUND) !== 0 &&
-      prProgToEdict(check.v.groundentity) === pusher;
-    if (!riding) {
+    if (
+      !(((check.v.flags | 0) & FL_ONGROUND) &&
+        prProgToEdict(check.v.groundentity) === pusher)
+    ) {
       if (
         check.v.absmin[0] >= pusher.v.absmax[0] ||
         check.v.absmin[1] >= pusher.v.absmax[1] ||
@@ -725,17 +724,14 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
       }
     }
 
-    // Remove the onground flag for non-players, except from a rider, which
-    // keeps it while the push carries it (see pushKeepsGround)
-    const keepsGround = riding && pushKeepsGround(check);
-    if (check.v.movetype !== MOVETYPE_WALK && !keepsGround) {
+    // Remove the onground flag for non-players
+    if (check.v.movetype !== MOVETYPE_WALK) {
       check.v.flags = (check.v.flags | 0) & ~FL_ONGROUND;
     }
 
     vectorCopy(check.v.origin, entorig);
     vectorCopy(check.v.origin, _movedFrom(movedFrom, numMoved));
     movedEdict[numMoved] = check;
-    _pushrotateGroundLost[numMoved] = 0;
     numMoved++;
 
     // Calculate destination position by rotating around pusher origin, then
@@ -751,19 +747,14 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
     // SOLID_BSP afterwards; restore its own solid instead, as in
     // SV_PushMove (Ironwail has no SV_PushRotate; same fix here).
     const solidBackup = pusher.v.solid;
-    let carried = false;
     if (
       solidBackup === SOLID_BSP ||
       solidBackup === SOLID_BBOX ||
       solidBackup === SOLID_SLIDEBOX
     ) {
       pusher.v.solid = SOLID_NOT;
-      carried = svPushEntity(check, move).fraction === 1;
+      svPushEntity(check, move);
       pusher.v.solid = solidBackup;
-    }
-    if (keepsGround && !carried) {
-      check.v.flags = (check.v.flags | 0) & ~FL_ONGROUND;
-      _pushrotateGroundLost[numMoved - 1] = 1;
     }
 
     // a contents volume (water) cannot crush or block: the entity enters it
@@ -808,9 +799,6 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
       // Move back any entities we already moved
       for (let i = 0; i < numMoved; i++) {
         vectorCopy(movedFrom[i], movedEdict[i]!.v.origin);
-        if (_pushrotateGroundLost[i] !== 0) {
-          movedEdict[i]!.v.flags = (movedEdict[i]!.v.flags | 0) | FL_ONGROUND;
-        }
         vectorSubtract(
           movedEdict[i]!.v.angles,
           amove,
