@@ -227,6 +227,13 @@ const MIN_MAP_SIZE = 32 * 1024;
 
 function noopPrint(_fmt: string, ..._args: unknown[]): void {}
 
+/** The first `size` bytes of `data` in a buffer of their own. */
+function copyBytes(data: Uint8Array, size: number): ArrayBuffer {
+  const buf = new ArrayBuffer(size);
+  new Uint8Array(buf).set(data.length === size ? data : data.subarray(0, size));
+  return buf;
+}
+
 async function defaultReadBody(
   response: Response,
   onProgress?: ComProgress,
@@ -1830,16 +1837,7 @@ export class PakFileSystem {
   /** Loads `filename` from the VFS as a freshly copied `ArrayBuffer`, or `null` if missing. */
   loadFile(filename: string): ArrayBuffer | null {
     const result = this.findFile(filename);
-    if (result === null) return null;
-
-    const buf = new ArrayBuffer(result.size);
-    const dest = new Uint8Array(buf);
-    dest.set(
-      result.data.length === result.size ?
-        result.data :
-        result.data.subarray(0, result.size),
-    );
-    return buf;
+    return result === null ? null : copyBytes(result.data, result.size);
   }
 
   /**
@@ -1854,14 +1852,14 @@ export class PakFileSystem {
     const { buffer } = data;
     const owned = buffer instanceof ArrayBuffer && data.byteOffset === 0 &&
       data.byteLength === size && buffer.byteLength === size;
-    if (!owned) return this.loadFile(filename);
+    if (!owned) return copyBytes(data, size);
     const entry = this.#fetchedOnDemand(filename);
     // only where the next read needs no fetch, or ensureFile is asked anyway
     if (
       entry === null || entry.data !== data ||
       !this.#droppable(filename, entry)
     ) {
-      return this.loadFile(filename);
+      return copyBytes(data, size);
     }
     entry.data = null;
     return buffer;
