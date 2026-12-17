@@ -20,7 +20,7 @@
 // its engine pak, which the build makes
 // from the tracked files of content/base/ and writes to CLIENT_BASE_PAK and
 // CLIENT_ENGINE_PAK. Neither is ever copied from the repository or the data
-// folder.
+// folder. The licence texts go in as one file (licences.js).
 
 import { DataDir_Get } from "../../src/platform/deno/data_dir.ts";
 import { Base_Build, Base_Progs } from "../../content/base/gen/build.js";
@@ -43,6 +43,11 @@ import {
   Client_ViteArgs,
   Client_WorkerAssets,
 } from "./bundle.js";
+import {
+  Client_LibraryLicences,
+  CLIENT_LICENCES_FILE,
+  Client_LicencesText,
+} from "./licences.js";
 import { Client_GameArg, Client_ReadGame, Client_Sha256 } from "./game_ship.js";
 import {
   CLIENT_BASE_PAK,
@@ -207,26 +212,33 @@ async function main() {
   }
   if (missing.length > 0) fail("not tracked by git: " + missing.join(", "));
 
-  if (allowDirty === false) {
-    const dirty = await git(root, [
-      "status",
-      "--porcelain",
-      "--untracked-files=no",
-      "--",
-      ...CLIENT_FILES,
-      ...CLIENT_DIRS,
-      ...CLIENT_PAK_DIRS,
-    ]);
-    if (dirty.length > 0) {
-      fail(
-        "client files have uncommitted changes (commit them, or pass " +
-          "--allow-dirty):\n" + dirty,
-      );
-    }
+  const dirty = await git(root, [
+    "status",
+    "--porcelain",
+    "--untracked-files=no",
+    "--",
+    ...CLIENT_FILES,
+    ...CLIENT_DIRS,
+    ...CLIENT_PAK_DIRS,
+  ]);
+  if (dirty.length > 0 && allowDirty === false) {
+    fail(
+      "client files have uncommitted changes (commit them, or pass " +
+        "--allow-dirty):\n" + dirty,
+    );
   }
+  const commit = dirty.length > 0 ?
+    null :
+    (await git(root, ["rev-parse", "HEAD"])).trim();
 
   const read = (path) => Deno.readFile(new URL(path, root));
   const { pak, enginePak, art } = await Client_BaseProducts(tracked, read);
+  const readText = (path) => Deno.readTextFile(new URL(path, root));
+  const licences = Client_LicencesText(
+    await readText("LICENSE"),
+    await Client_LibraryLicences(files, readText),
+    commit,
+  );
 
   // a game directory's paks, checked before dist/ is touched
   let game = null;
@@ -264,6 +276,7 @@ async function main() {
     const [path, bytes] of [
       [CLIENT_BASE_PAK, pak],
       [CLIENT_ENGINE_PAK, enginePak],
+      [CLIENT_LICENCES_FILE, new TextEncoder().encode(licences)],
       ...art,
       ...gamePaks.map((p) => [p.path, p.bytes]),
     ]
@@ -335,6 +348,7 @@ async function main() {
     CLIENT_HEADERS_FILE,
     ...paks,
     ...listings,
+    CLIENT_LICENCES_FILE,
     ...LauncherArt_Paths(),
   ];
   const landed = (await listDist(dist, "", [])).sort();

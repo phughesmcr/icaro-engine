@@ -103,6 +103,8 @@ const SHELL = [
   "./",
   "index.html",
   "privacy/",
+  // every bundled library's licence (tools/client-build/licences.js)
+  "static/licences.txt",
   "src/main.ts",
   "manifest.webmanifest",
   "static/icon.svg",

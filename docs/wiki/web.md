@@ -36,6 +36,11 @@ service worker keeps for offline use. It states what the code does, so a change
 to what the browser stores, what the lobby receives or keeps, or which other
 companies are involved changes that page too.
 
+Beside it the launcher links the source code and `static/licences.txt`: the GPL
+and the licence of every library the build bundles, with the address of the
+commit it was built from. `tools/client-build/licences.js` makes it from
+`LICENSE`, `vendor/` and `node_modules/`.
+
 ## How a launch works
 
 The launcher is drawn before the engine loads. It offers Icaro's base in one

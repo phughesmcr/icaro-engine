@@ -13,6 +13,7 @@ import {
   key_menu,
 } from "../../platform/key_codes.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
+import { ICARO_SOURCE_URL } from "../../platform/source_url.ts";
 import { comFindFile, comListMaps } from "../../fs/game_files.ts";
 import { localServer } from "../../host/local_server.ts";
 import { advancedScreen, advPageScreen } from "../../ui/menu/advanced.ts";
@@ -260,11 +261,10 @@ const mainScreen = mScreen({
 
 // CREDITS
 
-const SOURCE_URL = "https://github.com/phughesmcr/icaro-engine";
 const SOURCE_TOP = 148;
 
 function mOpenSource() {
-  if (typeof window !== "undefined") window.open(SOURCE_URL, "_blank");
+  if (typeof window !== "undefined") window.open(ICARO_SOURCE_URL, "_blank");
 }
 
 function mMenuCreditsF(): void {
@@ -283,7 +283,7 @@ const ICARO_CREDITS_LINES: readonly (readonly [number, boolean, string])[] = [
   [110, true, "Colours"],
   [122, false, "Quake's palette (public domain)"],
   [SOURCE_TOP, true, "Source code"],
-  [SOURCE_TOP + 10, false, "github.com/phughesmcr/icaro-engine"],
+  [SOURCE_TOP + 10, false, ICARO_SOURCE_URL.replace("https://", "")],
 ];
 
 function mCreditsDraw() {

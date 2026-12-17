@@ -191,7 +191,9 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
 `apps/web/index.html`'s import map loads these with integrity hashes, and [sw.js](apps/web/sw.js)
 caches them in the player's browser. They are published builds copied into
 [vendor/](vendor/README.md), each beside its licence texts, so
-this repository and the client redistribute them. Under Deno, `three` is the
+this repository and the client redistribute them. The client build puts all
+their licence texts into one file, `static/licences.txt`, which the launcher
+links. Under Deno, `three` is the
 same npm package (`npm:three`), and zip.js comes from jsDelivr.
 
 - **Three.js 0.187.0** (`three`, `three/webgpu`, `three/tsl`). The renderer

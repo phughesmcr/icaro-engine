@@ -4,6 +4,7 @@
 // (src/games/shared/menu_*.ts) take from Quake (quakeMenus). Its levels are in
 // menu_levels.ts.
 
+import { ICARO_SOURCE_URL } from "../../platform/source_url.ts";
 import { cmdAddCommand, cmdExists } from "../../console/cmd.ts";
 import { type ClientPic } from "../../game-api/game_module.ts";
 import {
@@ -505,11 +506,9 @@ function mHelpKey(key: number) {
 
 // CREDITS MENU
 
-const CREDITS_SOURCE_URL = "https://github.com/phughesmcr/icaro-engine";
-
 function mOpenCreditsSource() {
   if (typeof window !== "undefined") {
-    window.open(CREDITS_SOURCE_URL, "_blank");
+    window.open(ICARO_SOURCE_URL, "_blank");
   }
 }
 
@@ -538,7 +537,7 @@ const QUAKE_CREDITS_LINES: readonly (readonly [number, boolean, string])[] = [
   [148, true, "Icaro Engine\n"],
   [156, false, " Based on three-quake by mrdoob\n"],
   [172, true, "Source code\n"],
-  [180, false, " github.com/phughesmcr/icaro-engine\n"],
+  [180, false, " " + ICARO_SOURCE_URL.replace("https://", "") + "\n"],
 ];
 
 function mCreditsDraw() {

@@ -273,8 +273,7 @@ the cautious course, so that nothing depends on the answer.
 must pass on the licence and offer the complete source for that exact version
 ([section 3](../../LICENSE)). The design's part:
 
-- the launcher of every game links the engine's licence and its source; today the source
-  link is only on the Credits screen;
+- the launcher of every game links the engine's licence and its source, as Icaro's does;
 - each release keeps its source, with the build scripts;
 - **[unsure]** whether a link to this repository is enough when the maker hosts the
   build. GPL 2 speaks of the same place, or a written offer. The FSF's
@@ -306,15 +305,10 @@ must pass on the licence and offer the complete source for that exact version
   distributor. **So the game's `source` link shows to guests too**, as they load the same
   page.
 
-**Found on the way, and true of Icaro's own site today:**
-
-- **The built site leaves out most third-party licence texts.** Three.js's, for one, is
-  only in its source map, and no file in the build lists the others. Those licences ask
-  for their text in every copy. The build should write them into one file.
-- **The engine is GPL version 2**, as `LICENSE` and the README say. It can't be called
-  "or later": `THIRD_PARTY.md` records three-quake, which Icaro was forked from, as
-  version 2 without those words. The base's QuakeC is "version 2 or later", which
-  may be combined with it, so nothing has to change.
+**Which version.** The engine is GPL version 2, as `LICENSE` and the README say. It can't
+be called "or later": `THIRD_PARTY.md` records three-quake, which Icaro was forked from, as
+version 2 without those words. The base's QuakeC is "version 2 or later", which may be
+combined with it, so nothing has to change.
 
 ## 6. From saving a file to seeing it
 
@@ -344,23 +338,21 @@ copy, then reload the page, which takes 0.7 s.
 
 Each is useful to forks and to Icaro's own site, even if the package is never published.
 
-1. **Licence texts.** The build writes every bundled library's licence into one file,
-   and the launcher links it and the source.
-2. **Split the build in two**: make an engine build, then join a game to it.
+1. **Split the build in two**: make an engine build, then join a game to it.
    `client-build-game` becomes the two in a row, with the same result.
-3. **`icaro.json`, the page's half**: title, description, address, share card, icons and
+2. **`icaro.json`, the page's half**: title, description, address, share card, icons and
    contact, in `client-build-game`.
-4. **`icaro.json`, the engine's half**: name, first map, players, the room menu and the
+3. **`icaro.json`, the engine's half**: name, first map, players, the room menu and the
    lobby.
-5. **Saves kept by game**, before 1.0 promises that saves last.
-6. **A lobby a maker can deploy** without this repository, with its relay.
-7. **Touch buttons from settings.** Taps for client QuakeC are a design of their own.
-8. **The `icaro` command**, with a version number, as a release file. The proof game
+4. **Saves kept by game**, before 1.0 promises that saves last.
+5. **A lobby a maker can deploy** without this repository, with its relay.
+6. **Touch buttons from settings.** Taps for client QuakeC are a design of their own.
+7. **The `icaro` command**, with a version number, as a release file. The proof game
    moves to it here.
 
 After the proof game ships: the template, the npm and JSR packages, and the guide.
 
-The proof game can start after the second, with "Icaro" still showing in places.
+The proof game can start after the first, with "Icaro" still showing in places.
 
 ## What this changes in the wiki
 
