@@ -133,6 +133,10 @@ export const RTCLOBBY_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 // (webrtc.ts). tests/platform/browser/net/rtc_lobby_test.ts checks it against the lobby.
 export const RTCLOBBY_ROOM_GONE = "Room not found";
 
+// How the LOBBY_ERROR for a code held for its host begins
+// (apps/lobby/lobby_rtc.ts ROOM_AWAY): the host may be back, so a join retries
+export const RTCLOBBY_ROOM_AWAY = "Host reconnecting";
+
 // How the LOBBY_ERROR for a room that can't be taken back begins
 // (apps/lobby/lobby_rtc.ts ROOM_LOST): the host stops asking
 export const RTCLOBBY_ROOM_LOST = "Can't restore the room";
@@ -351,7 +355,6 @@ function _rtcLobbyRequest(
     const fail = (
       message: string,
       turnstile?: { sitekey: string; action: string },
-      roomGone = false,
     ) => {
       if (settled === true) return;
       settled = true;
@@ -359,7 +362,10 @@ function _rtcLobbyRequest(
       _rtcLobbyClose(session);
       const error = _rtcLobbyError(message);
       if (turnstile !== undefined) error.turnstile = turnstile;
-      if (roomGone === true) error.roomGone = true;
+      if (role === "joiner") {
+        if (message.startsWith(RTCLOBBY_ROOM_GONE)) error.roomGone = true;
+        if (message.startsWith(RTCLOBBY_ROOM_AWAY)) error.roomAway = true;
+      }
       reject(error);
     };
     const timer = setTimeout(
@@ -375,11 +381,7 @@ function _rtcLobbyRequest(
 
       if (settled === false) {
         if (frame.type === LOBBY_ERROR) {
-          fail(
-            frame.value,
-            undefined,
-            role === "joiner" && frame.value.startsWith(RTCLOBBY_ROOM_GONE),
-          );
+          fail(frame.value);
         } else if (frame.type === LOBBY_VERIFY) {
           const challenge = frame.value;
           if (

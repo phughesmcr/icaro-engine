@@ -63,6 +63,9 @@ play, so without the lobby a relayed player drops when theirs run out.
   or Icaro's base, and refuses any other with the reason.
 - A room carries its host's protocol revision. A joiner on another one is told before
   connecting who must reload: the host, or the joiner, who is offered the reload.
+- A join by link or code of a room that isn't there shows its own screen (`join_failed.ts`),
+  with _Host a new room_ and _Back to the launcher_. While the lobby holds the code
+  for its host, the screen joins again every 5 seconds.
 - A guest can't pause the game or act as the host, cheats only with
   `sv_guestcheats 1`, and never sees another player's address in `status`.
 - The lobby limits how fast one address can open rooms, join or guess codes, and

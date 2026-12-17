@@ -79,6 +79,16 @@ interface NetServerLike {
   readonly activeClients: number;
 }
 
+/**
+ * A join of a room the lobby couldn't give, for the screen that offers what to
+ * do next: ended, the room is gone; away, its host may be back
+ */
+export interface JoinFailure {
+  /** the address that was joined, to connect to again */
+  host: string;
+  kind: "ended" | "away";
+}
+
 export interface NetPort {
   /** the local server (server/state.ts), or null without one */
   sv: Server | null;
@@ -97,7 +107,7 @@ export interface NetPort {
   getServer: () => NetServerLike | null;
   setKeyDestMenu: () => void;
   clearReturnOnError: () => void;
-  connectionError: (msg: string, opts?: unknown) => void;
+  connectionError: (msg: string, failure?: JoinFailure) => void;
   openMainMenu: () => void;
   giveUpReconnect: (reason: string) => void;
 }
@@ -274,7 +284,7 @@ export const netDefaults: Readonly<NetPort> = Object.freeze({
   getServer: () => null,
   setKeyDestMenu: () => {},
   clearReturnOnError: () => {},
-  connectionError: (_msg: string, _opts?: unknown) => {},
+  connectionError: (_msg: string, _failure?: JoinFailure) => {},
   openMainMenu: () => {},
   giveUpReconnect: (_reason: string) => {},
 });
