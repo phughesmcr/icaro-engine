@@ -51,6 +51,11 @@ const WATERFX_PROCESSOR_NAME = "icaro-snd-waterfx";
  */
 const WATERFX_MIX_SPEED = 44100;
 
+// Gains are written only while the context runs, and only when they change:
+// Chrome queues a suspended context's AudioParam writes, and a hidden room
+// host keeps running frames (host_hidden.ts). What wasn't written isn't
+// remembered, so the first update after a resume writes it.
+
 /** Smooth ramp time constant (10 ms) to eliminate zipper noise on live updates */
 const PARAM_TIME_CONSTANT = 0.01;
 
@@ -93,6 +98,8 @@ class WebAudioDevice implements AudioDevice {
   analyser: AnalyserNode | null = null;
   /** the master gain's target: the volume cvar */
   gain: number;
+  /** what the master gain node was last given */
+  writtenGain: number;
   /** Ironwail snd_mix.c underwater.alpha, at its mix rate */
   underwaterAlpha = 1;
   /** block() until unblock() */
@@ -111,6 +118,7 @@ class WebAudioDevice implements AudioDevice {
     this.masterGain = context.createGain();
     this.masterGain.connect(context.destination);
     this.masterGain.gain.value = gain;
+    this.writtenGain = gain;
     this.nodes = { context, masterGain: this.masterGain };
     const voices: WebAudioVoice[] = [];
     for (let i = 0; i < count; i++) voices.push(new WebAudioVoice(this));
@@ -144,7 +152,9 @@ class WebAudioDevice implements AudioDevice {
 
   setMasterGain(gain: number): void {
     this.gain = gain;
+    if (!this.running || gain === this.writtenGain) return;
     rampParam(this.masterGain.gain, gain, this.context.currentTime);
+    this.writtenGain = gain;
   }
 
   /** @see Ironwail Quake/snd_mix.c S_SetUnderwaterIntensity */
@@ -277,6 +287,9 @@ class WebAudioVoice implements AudioVoice {
   rightGain: GainNode | null = null;
   left = 0;
   right = 0;
+  /** what the gain nodes were last given */
+  writtenLeft = 0;
+  writtenRight = 0;
 
   constructor(device: WebAudioDevice) {
     this.device = device;
@@ -326,6 +339,8 @@ class WebAudioVoice implements AudioVoice {
       this.source = source;
       this.leftGain = leftGain;
       this.rightGain = rightGain;
+      this.writtenLeft = this.left;
+      this.writtenRight = this.right;
     } catch (e) {
       audioPort.conDPrintf("Web Audio playback error: %s\n", errorMessage(e));
     }
@@ -341,13 +356,20 @@ class WebAudioVoice implements AudioVoice {
     this.left = left;
     this.right = right;
     if (
-      this.source === null || this.leftGain === null || this.rightGain === null
+      this.source === null || this.leftGain === null ||
+      this.rightGain === null || !this.device.running
     ) {
       return;
     }
     const now = this.device.context.currentTime;
-    rampParam(this.leftGain.gain, left, now);
-    rampParam(this.rightGain.gain, right, now);
+    if (left !== this.writtenLeft) {
+      rampParam(this.leftGain.gain, left, now);
+      this.writtenLeft = left;
+    }
+    if (right !== this.writtenRight) {
+      rampParam(this.rightGain.gain, right, now);
+      this.writtenRight = right;
+    }
   }
 }
 
