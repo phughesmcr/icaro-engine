@@ -815,7 +815,11 @@ const testPositionTrace = new Trace();
  * This could be a lot more efficient... Returns the entity that has `ent`
  * stuck (the world when a trace names none), as Ironwail does, not always the
  * world as id's: sv_gameplayfix_elevators needs to know the pusher.
+ * Deviation: as Quakespasm-Spiked, a SOLID_NOT or SOLID_TRIGGER entity (an
+ * item) is tested against brush entities only, as a SOLID_BSPTRIGGER is, so
+ * that a player on the lift with it doesn't count as being stuck in them.
  * @see Ironwail Quake/world.c SV_TestEntityPosition
+ * @see Quakespasm-Spiked Quake/world.c SV_TestEntityPosition
  */
 export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
   const trace = svMoveInto(
@@ -824,7 +828,10 @@ export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
     ent.v.mins,
     ent.v.maxs,
     ent.v.origin,
-    ent.v.solid === SOLID_BSPTRIGGER ? MOVE_NOMONSTERS : 0,
+    ent.v.solid === SOLID_NOT || ent.v.solid === SOLID_TRIGGER ||
+      ent.v.solid === SOLID_BSPTRIGGER ?
+      MOVE_NOMONSTERS :
+      0,
     ent,
     testPositionTrace,
   );
