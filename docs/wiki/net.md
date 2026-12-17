@@ -45,6 +45,9 @@ so that old recordings still play.
 
 ## Open issues
 
+- Recordings are in Icaro's own protocol, so other engines can't play them, and
+  Icaro can't after its revision changes. [demo-recording](../design/demo-recording.md)
+  proposes recording in protocol 999; it is waiting for decisions.
 - The tests play one recorded demo to its end, a protocol 999 one from
   Quakespasm-Spiked, and read the messages of two of LibreQuake's (15 and 999). No
   recorded 666 demo has been tried, nor one that scales entities. (unchecked)
