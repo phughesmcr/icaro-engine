@@ -21,6 +21,7 @@ const menu_state_ns = await import(
   "../../../src/ui/menu/menu_state.ts"
 );
 const { cl_name } = await import("../../../src/client/connection.ts");
+const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
 const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
   "../../../src/ui/canvas.ts"
@@ -445,6 +446,49 @@ stateTest(
           menu_state_ns.m_multiplayer,
           "multiplayer menu",
         );
+      } finally {
+        keyState.keyDest = keyCodes.key_game;
+      }
+    });
+  },
+);
+
+stateTest(
+  "a join of a room that isn't there offers hosting, and waits for a host",
+  async () => {
+    reset();
+    await withGlobals(joinGlobals(), () => {
+      try {
+        const host = "rtc:ABCDEFGH";
+        menu_join.mConnectionError("Room not found.", { host, kind: "ended" });
+        assertEqual(
+          menuState.mState,
+          menu_state_ns.m_joinfailed,
+          "its own screen",
+        );
+        assertEqual(drawMenu().includes("Host a new room"), true, drawn);
+        hostTiming.realtime += 60;
+        drawMenu();
+        cmd.cbufExecute();
+        assertEqual(executed.connect.length, 0, "an ended room isn't retried");
+        menu_dispatch.mKeydown(keyCodes.K_ENTER);
+        assertEqual(menuState.mState, menu_state_ns.m_gameoptions, "hosting");
+
+        menu_join.mConnectionError("Host reconnecting.", {
+          host,
+          kind: "away",
+        });
+        drawMenu();
+        cmd.cbufExecute();
+        assertEqual(executed.connect.length, 0, "not at once");
+        hostTiming.realtime += 6;
+        drawMenu();
+        drawMenu();
+        cmd.cbufExecute();
+        assertEqual(executed.connect.length, 1, "one join at a time");
+        assertEqual(executed.connect[0].join(""), host, "the same room");
+        menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+        assertEqual(menuState.mState, menu_state_ns.m_multiplayer, "back");
       } finally {
         keyState.keyDest = keyCodes.key_game;
       }

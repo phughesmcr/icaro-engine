@@ -49,7 +49,7 @@ play, so without the lobby a relayed player drops when theirs run out.
 - A host that loses the lobby (a network drop, a lobby deploy) asks for its room
   again by itself, after 1 to 2 seconds and then up to every 60, and gets the same
   code, so old links work. The lobby holds a lost room's code for 50 to 60 minutes;
-  until the host is back, joiners are told to try again. A room the host ends is
+  until the host is back, a joiner waits and joins again by itself. A room the host ends is
   forgotten at once. With Turnstile on, the host sees the check again, over its game.
   See [the design](../design/browser-hosted-rooms.md#a-host-that-loses-the-lobby).
 - A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
@@ -63,6 +63,9 @@ play, so without the lobby a relayed player drops when theirs run out.
   or Icaro's base, and refuses any other with the reason.
 - A room carries its host's protocol revision. A joiner on another one is told before
   connecting who must reload: the host, or the joiner, who is offered the reload.
+- A join by link or code of a room that isn't there shows its own screen (`join_failed.ts`),
+  with _Host a new room_ and _Back to the launcher_. While the lobby holds the code
+  for its host, the screen joins again every 5 seconds.
 - A guest can't pause the game or act as the host, cheats only with
   `sv_guestcheats 1`, and never sees another player's address in `status`.
 - The lobby limits how fast one address can open rooms, join or guess codes, and

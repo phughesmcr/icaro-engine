@@ -14,6 +14,7 @@
 
 import type { PhysicsSounds } from "../sim/server_cvars.ts";
 import type { AgentGame } from "./agent_game.ts";
+import type { JoinFailure } from "../net/framing.ts";
 import type { Cvar } from "../console/cvar_registry.ts";
 import type { XCommand } from "../console/cmd_state.ts";
 import type { GLPic } from "../platform/ports/draw2d_port.ts";
@@ -331,7 +332,7 @@ export interface GameClient {
   /** Web-only mShouldReturnOnError: a failed connect goes back to a menu */
   shouldReturnOnError(): boolean;
   /** Web-only mConnectionError: the menu shows why the connect failed */
-  connectionError(reason: string): void;
+  connectionError(reason: string, failure?: JoinFailure): void;
 
   /**
    * gl_screen.c SCR_CalcRefdef's sb_lines: the lines the status bar takes

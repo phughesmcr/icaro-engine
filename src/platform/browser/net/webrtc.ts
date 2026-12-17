@@ -123,12 +123,13 @@ export interface RTCSignaller {
 
 /**
  * An Error a signaller rejects with. lobby: its message is for the player;
- * roomGone: the room no longer exists. The lobby (rtc_lobby.ts) also sets
- * turnstile and cancelled for its own callers.
+ * roomGone: the room no longer exists; roomAway: its code is held for a host
+ * that may be back. The lobby (rtc_lobby.ts) also sets turnstile and cancelled for its own callers.
  */
 export interface RTCLobbyError extends Error {
   lobby?: boolean;
   roomGone?: boolean;
+  roomAway?: boolean;
   cancelled?: boolean;
   turnstile?: { sitekey: string; action: string };
 }
@@ -1825,7 +1826,19 @@ async function _rtcConnectAttempt(
         clrGiveUp("The host has left the room");
         return null;
       }
-      return netFailConnect(error.message, attempt.quiet, false);
+      if (error.roomGone === true) {
+        // its code is dead: a reload must not join it again
+        return netFailConnect(error.message, attempt.quiet, true, {
+          host,
+          kind: "ended",
+        });
+      }
+      return netFailConnect(
+        error.message,
+        attempt.quiet,
+        false,
+        error.roomAway === true ? { host, kind: "away" } : undefined,
+      );
     }
 
     if (attempt.aborted === true && error instanceof ConnectTimeoutError) {
