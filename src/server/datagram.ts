@@ -106,8 +106,15 @@ function svRecordPlayers(): void {
   }
 }
 
+// svSetIdealPitch traces six times, and every datagram of a send asks it about
+// the same edict (sv_player). Only QuakeC (a disconnect or SendEntity) can
+// change what it reads between them.
+let _idealPitchSet = false;
+
 /** @see WinQuake/sv_main.c SV_SendClientMessages */
 export function svSendClientMessages() {
+  _idealPitchSet = false;
+
   // update frags, names, etc
   svUpdateToReliableMessages();
 
@@ -181,6 +188,7 @@ export function svSendClientMessages() {
     // check for an overflowed message
     if (client.message.overflowed) {
       svDropClient(client, true, "its reliable message overflowed");
+      _idealPitchSet = false;
       client.message.overflowed = false;
       continue;
     }
@@ -192,6 +200,7 @@ export function svSendClientMessages() {
 
       if (client.dropasap) {
         svDropClient(client, false); // went to another level
+        _idealPitchSet = false;
       } else {
         // Reliable bytes count against the budget but are never held back
         // (QW chokes them with the packet). The signon isn't counted, or a
@@ -199,6 +208,7 @@ export function svSendClientMessages() {
         const length = client.message.cursize;
         if (netSendMessage(client.netconnection, client.message) === -1) {
           svDropClient(client, true);
+          _idealPitchSet = false;
         } else if (client.spawned) {
           svRateCharge(client, length);
         }
@@ -436,7 +446,8 @@ function svSendClientDatagram(client: Client): boolean {
     client.chokecount = 0;
   }
 
-  svWriteClientdataToMessage(client.edict!, _scdMsg);
+  svWriteClientdataToMessage(client.edict!, _scdMsg, !_idealPitchSet);
+  _idealPitchSet = true;
 
   // Send ping stat (average of recent ping samples, in milliseconds)
   if (client.numPings > 0) {
@@ -466,6 +477,7 @@ function svSendClientDatagram(client: Client): boolean {
   if (svCsqcActive(client)) {
     svCsqcSnapshot(client, client.edict!, pvs);
     svCsqcWriteEntities(client, _scdMsg);
+    _idealPitchSet = false;
   }
 
   // QW-style delta-compressed entity updates
@@ -489,6 +501,7 @@ function svSendClientDatagram(client: Client): boolean {
       client.name,
     );
     svDropClient(client, true);
+    _idealPitchSet = false;
     return false;
   }
   svRateCharge(client, _scdMsg.cursize);
@@ -509,6 +522,7 @@ function svSendNop(client: Client): void {
 
   if (netSendUnreliableMessage(client.netconnection, _sendNopMsg) === -1) {
     svDropClient(client, true);
+    _idealPitchSet = false;
   }
   client.lastMessage = hostTiming.realtime;
 }

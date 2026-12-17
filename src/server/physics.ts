@@ -89,7 +89,7 @@ import {
   svClipMoveToEntity,
   svEntityContents,
   svLinkEdict as _svLinkEdict,
-  svMove as _svMove,
+  svMoveInto as _svMoveInto,
   svPointContents as _svPointContents,
   svTestEntityPosition as _svTestEntityPosition,
 } from "../sim/world.ts";
@@ -180,6 +180,7 @@ const _checkstuckOrg = new Float32Array(3);
 const _checkwaterPoint = new Float32Array(3);
 const _ladderAhead = new Float32Array(3);
 const _inpusherTrace = new Trace();
+const _ladderTrace = new Trace();
 
 /**
  * Drops this module's scratch edicts for a new map. Not in C, whose scratch is
@@ -189,6 +190,9 @@ const _inpusherTrace = new Trace();
  */
 export function svClearPhysicsScratch(): void {
   _inpusherTrace.ent = null;
+  _ladderTrace.ent = null;
+  for (const trace of moverTraces) trace.ent = null;
+  for (const trace of pushTraces) trace.ent = null;
   _pushmoveMovedEdict.fill(null);
   _pushmoveWaiting.fill(null);
   _pushrotateMovedEdict.fill(null);
@@ -274,17 +278,17 @@ export function svFillMovevars(vars: Movevars): Movevars {
 // to world.ts, here. They are private, so only
 // svPhysTestHooks can rebind them; physics.ts, monster_move.ts and player.ts call
 // them through the functions below, which keep the C names and arity.
-let svMoveFn: typeof _svMove = _svMove;
+let svMoveIntoFn: typeof _svMoveInto = _svMoveInto;
 let svLinkedictFn: typeof _svLinkEdict = _svLinkEdict;
 let svPointcontentsFn: typeof _svPointContents = _svPointContents;
 let svTestentitypositionFn: typeof _svTestEntityPosition =
   _svTestEntityPosition;
 
 /**
- * world.c SV_Move, through the test seam
+ * world.c SV_Move into a trace the caller owns, through the test seam
  * @see WinQuake/world.c SV_Move
  */
-export function svMove(
+export function svMoveInto(
   world: World,
   start: Vec3Read,
   mins: Vec3Read,
@@ -292,8 +296,9 @@ export function svMove(
   end: Vec3Read,
   type: number,
   passedict: Edict | null,
+  trace: Trace,
 ): Trace {
-  return svMoveFn(world, start, mins, maxs, end, type, passedict);
+  return svMoveIntoFn(world, start, mins, maxs, end, type, passedict, trace);
 }
 
 /**
@@ -326,7 +331,7 @@ export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
 
 /** The call targets svPhysTestHooks can replace */
 interface SvPhysHooks {
-  svMove?: typeof _svMove;
+  svMoveInto?: typeof _svMoveInto;
   svLinkEdict?: typeof _svLinkEdict;
   svPointContents?: typeof _svPointContents;
   svTestEntityPosition?: typeof _svTestEntityPosition;
@@ -339,9 +344,9 @@ interface SvPhysHooks {
  */
 export function svPhysTestHooks(hooks: SvPhysHooks): SvPhysHooks {
   const prev: SvPhysHooks = {};
-  if (hooks.svMove !== undefined) {
-    prev.svMove = svMoveFn;
-    svMoveFn = hooks.svMove;
+  if (hooks.svMoveInto !== undefined) {
+    prev.svMoveInto = svMoveIntoFn;
+    svMoveIntoFn = hooks.svMoveInto;
   }
   if (hooks.svLinkEdict !== undefined) {
     prev.svLinkEdict = svLinkedictFn;
@@ -464,6 +469,13 @@ export function svImpact(e1: Edict, e2: Edict): void {
   globals.other = oldOther;
 }
 
+// Traces for SV_FlyMove and SV_PushEntity (C returns a trace_t by value). Both
+// still read theirs after QuakeC has run, and a touch can move another edict,
+// so traceDepth counts those calls and a nested move takes the next trace.
+const moverTraces: Trace[] = [];
+const pushTraces: Trace[] = [];
+let traceDepth = 0;
+
 /**
  * What SV_FlyMove and SV_WalkMove (nq_phys.ts, shared with the client's
  * prediction) do with an edict: trace against the world's edicts, run touch
@@ -471,7 +483,7 @@ export function svImpact(e1: Edict, e2: Edict): void {
  */
 const SV_MOVER: NqMover<Edict, Trace> = {
   trace(ent, start, end) {
-    return svMove(
+    return svMoveInto(
       sv.world,
       start,
       ent.v.mins,
@@ -479,6 +491,7 @@ const SV_MOVER: NqMover<Edict, Trace> = {
       end,
       MOVE_NORMAL,
       ent,
+      moverTraces[traceDepth] ??= new Trace(),
     );
   },
   push(ent, push) {
@@ -501,7 +514,12 @@ const SV_MOVER: NqMover<Edict, Trace> = {
     }
   },
   impact(ent, trace) {
-    svImpact(ent, trace.ent!);
+    traceDepth++;
+    try {
+      svImpact(ent, trace.ent!);
+    } finally {
+      traceDepth--;
+    }
     return !ent.free;
   },
   onGround(ent) {
@@ -565,7 +583,8 @@ export function svAddGravity(ent: Edict): void {
 // PUSHMOVE
 
 /**
- * Does not change the entities velocity at all
+ * Does not change the entities velocity at all. The trace returned is reused:
+ * read it before the next SV_PushEntity.
  * @see WinQuake/sv_phys.c SV_PushEntity
  */
 export function svPushEntity(ent: Edict, push: Vec3Read): Trace {
@@ -574,48 +593,37 @@ export function svPushEntity(ent: Edict, push: Vec3Read): Trace {
 
   vectorAdd(ent.v.origin, push, end);
 
-  let trace;
+  let type = MOVE_NORMAL;
   if (ent.v.movetype === MOVETYPE_FLYMISSILE) {
-    trace = svMove(
-      sv.world,
-      ent.v.origin,
-      ent.v.mins,
-      ent.v.maxs,
-      end,
-      MOVE_MISSILE,
-      ent,
-    );
+    type = MOVE_MISSILE;
   } else if (
     ent.v.solid === SOLID_TRIGGER || ent.v.solid === SOLID_BSPTRIGGER ||
     ent.v.solid === SOLID_NOT
   ) {
     // only clip against bmodels
-    trace = svMove(
-      sv.world,
-      ent.v.origin,
-      ent.v.mins,
-      ent.v.maxs,
-      end,
-      MOVE_NOMONSTERS,
-      ent,
-    );
-  } else {
-    trace = svMove(
-      sv.world,
-      ent.v.origin,
-      ent.v.mins,
-      ent.v.maxs,
-      end,
-      MOVE_NORMAL,
-      ent,
-    );
+    type = MOVE_NOMONSTERS;
   }
+  const trace = svMoveInto(
+    sv.world,
+    ent.v.origin,
+    ent.v.mins,
+    ent.v.maxs,
+    end,
+    type,
+    ent,
+    pushTraces[traceDepth] ??= new Trace(),
+  );
 
   vectorCopy(trace.endpos, ent.v.origin);
-  svLinkEdict(sv.world, ent, true);
+  traceDepth++;
+  try {
+    svLinkEdict(sv.world, ent, true);
 
-  if (trace.ent) {
-    svImpact(ent, trace.ent);
+    if (trace.ent) {
+      svImpact(ent, trace.ent);
+    }
+  } finally {
+    traceDepth--;
   }
 
   return trace;
@@ -1220,7 +1228,7 @@ function ladderAhead(ent: Edict): boolean {
   vectorCopy(ent.v.origin, ahead);
   ahead[0] += 24 * Math.cos(yaw);
   ahead[1] += 24 * Math.sin(yaw);
-  return svMove(
+  return svMoveInto(
     sv.world,
     ent.v.origin,
     ent.v.mins,
@@ -1228,6 +1236,7 @@ function ladderAhead(ent: Edict): boolean {
     ahead,
     MOVE_NORMAL,
     ent,
+    _ladderTrace,
   ).fraction < 1;
 }
 

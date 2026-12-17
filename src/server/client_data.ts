@@ -61,10 +61,15 @@ export function svUpdateEntAlpha(ent: Edict): void {
   }
 }
 
-/** @see WinQuake/sv_main.c SV_WriteClientdataToMessage */
+/**
+ * setIdealPitch is false where an earlier datagram of the same send has run
+ * svSetIdealPitch and no QuakeC has since, so its answer still holds.
+ * @see WinQuake/sv_main.c SV_WriteClientdataToMessage
+ */
 export function svWriteClientdataToMessage(
   ent: Edict,
   msg: SizeBufLike,
+  setIdealPitch = true,
 ): void {
   // send a damage message
   if (ent.v.dmg_take || ent.v.dmg_save) {
@@ -89,7 +94,7 @@ export function svWriteClientdataToMessage(
 
   // send the current viewpos offset from the view entity
   // C: sv_player, the last client SV_RunClients ran, not ent
-  svSetIdealPitch(svUser.svPlayer!);
+  if (setIdealPitch) svSetIdealPitch(svUser.svPlayer!);
 
   // a fixangle might get lost in a dropped packet. Oh well.
   // Not in C: revision 9 numbers the turn and repeats it in svc_icaro_teleport

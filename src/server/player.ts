@@ -69,7 +69,11 @@ import {
   vectorMA,
 } from "../sim/mathlib.ts";
 import { ON_EPSILON, PITCH, ROLL, YAW } from "../sim/limits.ts";
-import { svMove, svPhysicsClientStep, svPlayerPostThink } from "./physics.ts";
+import {
+  svMoveInto as svMoveSeamInto,
+  svPhysicsClientStep,
+  svPlayerPostThink,
+} from "./physics.ts";
 import { moveSteps } from "../sim/pmove/move_steps.ts";
 import { svPmoveEligible } from "./pmove_driver.ts";
 import {
@@ -172,6 +176,8 @@ let wishspeed = 0;
 const _idealpitchZ = new Float32Array(MAX_FORWARD);
 const _idealpitchTop = new Float32Array(3);
 const _idealpitchBottom = new Float32Array(3);
+const _idealpitchTrace = new Trace();
+const _userfrictionTrace = new Trace();
 const _airmoveWishvel = new Float32Array(3);
 const _clientthinkVAngle = new Float32Array(3);
 const _userfrictionStart = new Float32Array(3);
@@ -392,7 +398,16 @@ export function svSetIdealPitch(ent: Edict): void {
     bottom[1] = top[1];
     bottom[2] = top[2] - 160;
 
-    const tr = svMove(sv.world, top, vec3Origin, vec3Origin, bottom, 1, ent);
+    const tr = svMoveSeamInto(
+      sv.world,
+      top,
+      vec3Origin,
+      vec3Origin,
+      bottom,
+      MOVE_NOMONSTERS,
+      ent,
+      _idealpitchTrace,
+    );
     if (tr.allsolid) {
       return; // looking at a wall, leave ideal the way is was
     }
@@ -441,7 +456,7 @@ export function svUserFriction(ent: Edict): void {
     return;
   }
 
-  const trace = svMove(
+  const trace = svMoveSeamInto(
     sv.world,
     start,
     vec3Origin,
@@ -449,6 +464,7 @@ export function svUserFriction(ent: Edict): void {
     stop,
     MOVE_NOMONSTERS,
     ent,
+    _userfrictionTrace,
   );
 
   nqFriction(
@@ -1382,6 +1398,8 @@ const _tickTrace = new Trace();
  */
 export function svClearPlayerScratch(): void {
   _tickTrace.ent = null;
+  _idealpitchTrace.ent = null;
+  _userfrictionTrace.ent = null;
 }
 
 /**
