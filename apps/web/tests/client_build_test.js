@@ -32,6 +32,15 @@ import {
   Client_PakEntries,
   Client_ReadGame,
 } from "../../../tools/client-build/game_ship.js";
+import {
+  Client_GameSettings,
+  CLIENT_ICARO_ICONS,
+  Client_PngSize,
+  Client_SettingsManifest,
+  Client_SettingsPage,
+  Client_SettingsPrivacy,
+  Client_SettingsServiceWorker,
+} from "../../../tools/client-build/game_settings.js";
 import { Client_JoinGame } from "../../../tools/client-build/join.js";
 import {
   Client_LibraryLicences,
@@ -639,6 +648,190 @@ Deno.test("client build: a game is read from the data folder, and id's data in i
   }
 });
 
+// the four settings a game must give
+const REQUIRED = {
+  id: "mygame",
+  name: "Swarm <& friends> $& 'x'",
+  description: 'Hold "out" <script>',
+  url: "https://swarm.example/play",
+};
+const settingsOf = (extra = {}) =>
+  Client_GameSettings(JSON.stringify({ ...REQUIRED, ...extra }), "mygame");
+
+// a PNG as far as its header, which is all the build reads
+function pngOf(width, height) {
+  const bytes = new Uint8Array(24);
+  bytes.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  new DataView(bytes.buffer).setUint32(16, width);
+  new DataView(bytes.buffer).setUint32(20, height);
+  return bytes;
+}
+
+Deno.test("client build: icaro.json takes its settings, and names what is wrong", () => {
+  const all = settingsOf({
+    shortName: "Swarm",
+    source: "https://example.com/swarm",
+    contact: "mailto:someone@swarm.example",
+    icon: "icon.png",
+    shareImage: "share.png",
+    firstMap: "arena",
+    players: { default: 4, max: 8 },
+    rooms: { type: "coop", hide: ["teamplay", "fraglimit", "timelimit"] },
+    lobby: "wss://swarm.example/mp/lobby",
+    touch: [{ label: "BUILD", impulse: 21 }],
+  });
+  assert(all.url === "https://swarm.example/play/", "url " + all.url);
+
+  const refused = (json, part) => {
+    let message = null;
+    try {
+      Client_GameSettings(json, "mygame");
+    } catch (e) {
+      message = e.message;
+    }
+    assert(
+      message !== null && message.includes(part),
+      json + " gave " + message,
+    );
+  };
+  refused("{", "not JSON");
+  refused("[]", "must be an object");
+  for (const key of Object.keys(REQUIRED)) {
+    refused(
+      JSON.stringify({ ...REQUIRED, [key]: undefined }),
+      key + " is required",
+    );
+  }
+  for (
+    const [extra, part] of [
+      [{ nmae: "x" }, "nmae isn't a setting"],
+      [{ constructor: "x" }, "constructor isn't a setting"],
+      [{ rooms: { hidden: [] } }, "hidden isn't a setting"],
+      [{ rooms: { hide: ["skil"] } }, "hide"],
+      [{ rooms: { type: "horde" } }, "type"],
+      [{ players: { max: 17 } }, "max"],
+      [{ players: { default: 8, max: 4 } }, "over max"],
+      [{ touch: [{ label: "BUILD" }] }, "impulse is required"],
+      [{ touch: Array(9).fill({ label: "a", impulse: 1 }) }, "at most 8"],
+      [{ firstMap: "../start" }, "firstMap"],
+      [{ name: "two\nlines" }, "name"],
+      [{ name: " " }, "name"],
+      [{ description: 1 }, "description"],
+      [{ url: "http://swarm.example/" }, "url"],
+      [{ url: "swarm.example" }, "url"],
+      [{ url: "javascript:alert(1)" }, "url"],
+      [{ url: "https://swarm.example/?a=1" }, "url"],
+      [{ url: "https://swarm.example/index.html" }, "url"],
+      [{ url: "https://me@swarm.example/" }, "url"],
+      [{ source: "http://example.com/" }, "source"],
+      [{ contact: "tel:123" }, "contact"],
+      [{ contact: "mailto:" }, "contact"],
+      [{ lobby: "https://swarm.example/" }, "lobby"],
+      [{ icon: "../icon.png" }, "icon"],
+      [{ icon: "/etc/icon.png" }, "icon"],
+      [{ icon: "art/icon.png" }, "icon"],
+      [{ shareImage: "..\\share.png" }, "shareImage"],
+      [{ shareImage: "share.jpg" }, "shareImage"],
+      [{ id: "other" }, "but the game is mygame"],
+    ]
+  ) {
+    refused(JSON.stringify({ ...REQUIRED, ...extra }), part);
+  }
+});
+
+Deno.test("client build: a game's settings replace Icaro's words, addresses and art in the web files", async () => {
+  const read = (path) => Deno.readTextFile(new URL("apps/web/" + path, root));
+  const index = await read("index.html");
+  const privacy = await read("privacy/index.html");
+  const manifest = await read("manifest.webmanifest");
+  const sw = await read("sw.js");
+  const escaped = "Swarm &lt;&amp; friends&gt; $&amp; &#39;x&#39;";
+
+  const settings = settingsOf({
+    shortName: "Swarm",
+    contact: "mailto:someone@swarm.example",
+  });
+  const page = Client_SettingsPage(index, settings, {
+    icon: true,
+    share: { width: 1200, height: 630 },
+  });
+  for (
+    const part of [
+      "<title>" + escaped + "</title>",
+      '<p class="loading-name">' + escaped + "</p>",
+      'content="Hold &quot;out&quot; &lt;script&gt;"',
+      '<link rel="canonical" href="https://swarm.example/play/">',
+      'property="og:url" content="https://swarm.example/play/"',
+      'property="og:image" content="https://swarm.example/play/static/share.png"',
+      'property="og:image:width" content="1200"',
+      'name="twitter:card" content="summary_large_image"',
+      'name="apple-mobile-web-app-title" content="Swarm"',
+      '<link rel="icon" type="image/png" href="static/icon.png">',
+      '<link rel="apple-touch-icon" href="static/icon.png">',
+      '<img class="loading-mark" src="static/icon.png" alt="">',
+    ]
+  ) {
+    assert(page.includes(part), "the page lacks " + part);
+  }
+  const about = Client_SettingsPrivacy(privacy, settings);
+  assert(
+    about.includes('<a href="mailto:someone@swarm.example"'),
+    "the game's contact",
+  );
+  assert(about.includes("<title>Privacy - " + escaped), "the privacy title");
+  for (const [what, text] of [["page", page], ["privacy page", about]]) {
+    assert(
+      /Icaro|anglezarke|static\/splash|<svg/.test(text) === false,
+      "Icaro's is left in the " + what,
+    );
+  }
+  const app = JSON.parse(
+    Client_SettingsManifest(manifest, settings, { icon: true }),
+  );
+  assert(app.name === REQUIRED.name && app.short_name === "Swarm", "names");
+  assert(app.description === REQUIRED.description, "description");
+  assert(
+    app.icons.map((i) => i.src + " " + i.purpose).join() ===
+      "static/icon.png any",
+    "icons " + JSON.stringify(app.icons),
+  );
+  const worker = Client_SettingsServiceWorker(sw, { icon: true });
+  for (const path of CLIENT_ICARO_ICONS) {
+    assert(worker.includes('"' + path + '"') === false, "sw.js keeps " + path);
+  }
+  assert(worker.includes('"static/icon.png"'), "sw.js lacks the icon");
+
+  // only the required settings: no picture or contact of Icaro's, its icons stay
+  const bare = settingsOf();
+  const barePage = Client_SettingsPage(index, bare, {
+    icon: false,
+    share: null,
+  });
+  assert(
+    /og:image|anglezarke|static\/splash/.test(barePage) === false,
+    "a picture, address or launch image of Icaro's",
+  );
+  assert(barePage.includes('href="static/icon.svg"'), "no icon at all");
+  const bareAbout = Client_SettingsPrivacy(privacy, bare);
+  assert(
+    /Contact|anglezarke/.test(bareAbout) === false,
+    "a contact section without a contact",
+  );
+  assert(
+    Client_SettingsServiceWorker(sw, { icon: false }) === sw,
+    "sw.js changed without an icon",
+  );
+  // the icon is the share picture when there is no other
+  const iconOnly = Client_SettingsPage(index, bare, {
+    icon: true,
+    share: null,
+  });
+  assert(
+    iconOnly.includes('content="https://swarm.example/play/static/icon.png"'),
+    "the icon isn't the share picture",
+  );
+});
+
 Deno.test("client build: a pak's directory is read, and a bad one refused", () => {
   const bytes = pakOf({ "a.txt": "aa", "b/c.bin": bytesOf(5, 10) });
   const entries = Client_PakEntries(bytes);
@@ -744,6 +937,149 @@ Deno.test("client build: a game joins a finished engine build, which then names 
     assert(again !== null, "a second game joined the same build");
   } finally {
     await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("client build: a game with settings joins with its own page, manifest and art", async () => {
+  const read = (path) => Deno.readTextFile(new URL("apps/web/" + path, root));
+  const page = await read("index.html");
+  const assets = ["assets/index-abcdefgh.js"];
+  const engineFiles = new Map([
+    ["index.html", page],
+    ["assets/index-abcdefgh.js", "code"],
+    ["sw.js", Client_ServiceWorker(await read("sw.js"), assets, "e1")],
+    ["_headers", await Client_Headers(page)],
+    ["manifest.webmanifest", await read("manifest.webmanifest")],
+    ["privacy/index.html", await read("privacy/index.html")],
+    ...[...CLIENT_ICARO_ICONS, "static/icon.png", "static/splash/1x2.png"]
+      .map((path) => [path, "Icaro's"]),
+  ]);
+  const paks = [{
+    path: Client_GamePakPath("mygame", 0),
+    bytes: new Uint8Array([1]),
+  }];
+  const settings = settingsOf();
+  const icon = pngOf(512, 512);
+  const shareImage = pngOf(1200, 630);
+  const dir = await Deno.makeTempDir();
+  const dist = new URL("file://" + dir + "/");
+  const exists = (path) =>
+    Deno.stat(new URL(path, dist)).then(() => true, () => false);
+  try {
+    for (const [path, text] of engineFiles) {
+      await Deno.mkdir(new URL(".", new URL(path, dist)), { recursive: true });
+      await Deno.writeTextFile(new URL(path, dist), text);
+    }
+
+    // a page that isn't as expected changes nothing
+    await Deno.writeTextFile(new URL("privacy/index.html", dist), "<p></p>");
+    const error = await Client_JoinGame(dist, "mygame", paks, {
+      settings,
+      icon,
+      shareImage,
+    }).then(() => null, (e) => e);
+    assert(error !== null, "joined a privacy page with no contact");
+    assert(await exists(paks[0].path) === false, "a pak was written");
+    assert(await exists("static/splash/1x2.png"), "a file was removed");
+    await Deno.writeTextFile(
+      new URL("privacy/index.html", dist),
+      engineFiles.get("privacy/index.html"),
+    );
+
+    const { added, removed } = await Client_JoinGame(dist, "mygame", paks, {
+      settings,
+      icon,
+      shareImage,
+    });
+    assert(added.includes("static/share.png"), "added " + added.join());
+    assert(
+      removed.sort().join() ===
+        ["static/splash/1x2.png", ...CLIENT_ICARO_ICONS].sort().join(),
+      "removed " + removed.join(),
+    );
+    for (const path of removed) {
+      assert(await exists(path) === false, path + " is still there");
+    }
+    const size = Client_PngSize(
+      await Deno.readFile(new URL("static/icon.png", dist)),
+    );
+    assert(size.width === 512, "not the game's icon");
+    const joined = await Deno.readTextFile(new URL("index.html", dist));
+    assert(
+      joined.includes('<meta name="icaro-game" content="mygame">') &&
+        joined.includes("<title>Swarm &lt;"),
+      "index.html isn't the game's",
+    );
+    const app = await Deno.readTextFile(new URL("manifest.webmanifest", dist));
+    assert(JSON.parse(app).name === REQUIRED.name, "the manifest's name");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("client build: a game's icaro.json and the files it names are read from its folder", async () => {
+  const text = (extra) =>
+    new TextEncoder().encode(
+      JSON.stringify({ ...REQUIRED, icon: "icon.png", ...extra }),
+    );
+  const pak = Pak_Write([{ name: "a.txt", data: new Uint8Array([1]) }]);
+  const game = (files, links) =>
+    dataDirOf(
+      Object.fromEntries(
+        Object.entries({ "pak0.pak": pak, ...files }).map((
+          [name, bytes],
+        ) => ["icaro/mygame/" + name, bytes]),
+      ),
+      links,
+    );
+  const dirs = [];
+  const open = async (files, links) => {
+    dirs.push(await game(files, links));
+    return dirs.at(-1);
+  };
+  try {
+    const good = await open({
+      "icaro.json": text(),
+      "icon.png": pngOf(512, 512),
+      "notes.txt": new Uint8Array([1]),
+    });
+    const { page, skipped } = await Client_ReadGame(good, "mygame", []);
+    assert(page.settings.name === REQUIRED.name, "the settings");
+    assert(page.icon.byteLength === 24 && page.shareImage === null, "art");
+    assert(skipped.join() === "notes.txt", "skipped " + skipped.join());
+
+    const none = await open({});
+    assert(
+      (await Client_ReadGame(none, "mygame", [])).page === null,
+      "settings without an icaro.json",
+    );
+
+    for (
+      const [files, links, part] of [
+        [{ "icaro.json": text({ nmae: 1 }) }, {}, "nmae isn't a setting"],
+        [{ "icaro.json": text() }, {}, "which isn't there"],
+        [
+          { "icaro.json": text(), "icon.png": pngOf(511, 512) },
+          {},
+          "512 pixels square",
+        ],
+        [
+          { "icaro.json": text(), "icon.png": new Uint8Array(30) },
+          {},
+          "not a PNG",
+        ],
+        [
+          { "icaro.json": text(), "other.png": pngOf(512, 512) },
+          { "icaro/mygame/icon.png": "other.png" },
+          "is a symlink",
+        ],
+      ]
+    ) {
+      const error = await readGameError(await open(files, links));
+      assert(error !== null && error.includes(part), part + ": " + error);
+    }
+  } finally {
+    for (const dir of dirs) await Deno.remove(dir, { recursive: true });
   }
 });
 

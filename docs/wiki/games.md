@@ -58,6 +58,7 @@ browser selects it with `?base=librequake`. How it is downloaded is on
 | 2021 rerelease and Dimension of the Machine | IW | partial | `?base=rerelease`; the gaps are below |
 | A game chosen by its content | Icaro | done | |
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
+| A game's own title, description, address, share card, icons and contact, from `icaro.json` | Icaro | done | the engine's settings are checked but not read: the launcher and room menu stay Icaro's ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |
 | The browser and game server take the game from their caller | Icaro | missing | needed to [ship a game](../design/shipping-a-game.md); the headless host already does |
 
