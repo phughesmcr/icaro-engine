@@ -7,10 +7,11 @@ import * as print from "../../src/console/print.ts";
 import * as sizebuf from "../../src/net/sizebuf.ts";
 import { ev_string, OFS_RETURN, OP_DONE } from "../../src/vm/opcodes.ts";
 import { edLoadFromFile, prAllocEdicts } from "../../src/vm/edict.ts";
-import { prSetStatements, prSetStringsData } from "../../src/vm/progs.ts";
+import { prSetStringsData } from "../../src/vm/progs.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
+import { statementCode } from "../support/synthetic_progs.ts";
 
 const dprinted = [];
 print.conSetPrintFunctions(
@@ -34,7 +35,7 @@ function loadEntities(nomonstersSet) {
     prGlobalStruct: qcvm.prGlobalStruct,
     prGlobalsFloat: qcvm.prGlobalsFloat,
     prGlobalsInt: qcvm.prGlobalsInt,
-    prStatements: qcvm.prStatements,
+    prCode: qcvm.prCode,
     prStringsData: qcvm.prStringsData,
     progs_sv: serverState.sv,
     progs_svs: serverState.svs,
@@ -81,7 +82,7 @@ function loadEntities(nomonstersSet) {
         parmSize: [],
       })),
     );
-    prSetStatements([{ op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 }]);
+    qcvm.prCode = statementCode([{ op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 }]);
 
     svs.maxclients = 1;
     sv.edicts = prAllocEdicts(16, 105, 16);
@@ -120,7 +121,7 @@ function loadEntities(nomonstersSet) {
     qcvm.prGlobalStruct = saved.prGlobalStruct;
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
-    prSetStatements(saved.prStatements);
+    qcvm.prCode = saved.prCode;
     prSetStringsData(saved.prStringsData);
     Object.assign(sv, saved.svFields);
     serverState.sv = saved.progs_sv;

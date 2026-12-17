@@ -19,13 +19,12 @@
 // loads. Hot loops read a field into a local once, where the C reads the
 // global.
 //
-// prStatements and prStringsData are written through prSetStatements and
-// prSetStringsData (progs.ts), which keep prCode and prStringsSize in step
-// with them. Every other field is written directly.
+// prStringsData is written through prSetStringsData (progs.ts), which keeps
+// prStringsSize in step with it. Every other field is written directly.
 
 import { sysError } from "../platform/sys.ts";
 import { PROTOCOL_ICARO } from "../net/protocol/protocol_defs.ts";
-import type { DDef, DFunction, DPrograms, DStatement } from "./opcodes.ts";
+import type { DDef, DFunction, DPrograms } from "./opcodes.ts";
 import type { Edict } from "./progs.ts";
 import type { PrThread } from "./thread.ts";
 import type { PrHeaderKind } from "./layout.ts";
@@ -354,12 +353,10 @@ export interface Qcvm {
   prGlobaldefs: DDef[];
   /** @see WinQuake/pr_edict.c pr_fielddefs */
   prFielddefs: DDef[];
-  /** @see WinQuake/pr_edict.c pr_statements */
-  prStatements: DStatement[];
   /**
-   * prStatements flattened to four int32 per statement (op, a, b, c) for the
-   * interpreter loop. Not in C; set only by PR_SetStatements, so it always
-   * matches prStatements.
+   * The statements, four int32 each (op, a, b, c), where C has an array of
+   * dstatement_t
+   * @see WinQuake/pr_edict.c pr_statements
    */
   prCode: Int32Array;
   /**
@@ -536,7 +533,6 @@ function prNewQCVM(edictTable: EdictTable | null): Qcvm {
     prStringsSize: 0,
     prGlobaldefs: [],
     prFielddefs: [],
-    prStatements: [],
     prCode: new Int32Array(0),
     prGlobalStruct: null,
     prGlobals,

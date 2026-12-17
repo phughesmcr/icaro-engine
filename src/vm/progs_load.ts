@@ -14,7 +14,6 @@ import {
   DEF_SAVEGLOBAL,
   DFunction,
   DPrograms,
-  DStatement,
   MAX_PARMS,
   OP_ADDRESS,
   OP_BITOR,
@@ -72,7 +71,8 @@ export interface ProgsFile {
   crc: number;
   /** a view of the file's bytes */
   strings: Uint8Array;
-  statements: DStatement[];
+  /** four int32 a statement: op, a, b, c */
+  code: Int32Array;
   functions: DFunction[];
   globaldefs: DDef[];
   fielddefs: DDef[];
@@ -246,35 +246,35 @@ function prParseStatements(
   ofs: number,
   count: number,
   bits: number,
-): DStatement[] {
-  const statements: DStatement[] = [];
+): Int32Array {
+  const code = new Int32Array(count * 4);
   const wide = bits === 32;
   const size = wide ? 16 : 8;
-  for (let i = 0; i < count; i++, ofs += size) {
-    const st = new DStatement();
+  for (let i = 0, o = 0; i < count; i++, o += 4, ofs += size) {
     if (wide) {
-      // a 32-bit offset past 2^31 can't be a global of this VM either way
-      st.op = view.getUint32(ofs, true);
-      st.a = view.getInt32(ofs + 4, true);
-      st.b = view.getInt32(ofs + 8, true);
-      st.c = view.getInt32(ofs + 12, true);
+      // an opcode past 2^31 reads back unsigned (prExtendStatements); such an
+      // offset can't be a global of this VM either way
+      code[o] = view.getUint32(ofs, true);
+      code[o + 1] = view.getInt32(ofs + 4, true);
+      code[o + 2] = view.getInt32(ofs + 8, true);
+      code[o + 3] = view.getInt32(ofs + 12, true);
     } else {
-      st.op = view.getUint16(ofs, true);
-      const signed = prSignedOperands(st.op);
-      st.a = (signed & 1) !== 0 ?
+      const op = view.getUint16(ofs, true);
+      const signed = prSignedOperands(op);
+      code[o] = op;
+      code[o + 1] = (signed & 1) !== 0 ?
         view.getInt16(ofs + 2, true) :
         view.getUint16(ofs + 2, true);
-      st.b = (signed & 2) !== 0 ?
+      code[o + 2] = (signed & 2) !== 0 ?
         view.getInt16(ofs + 4, true) :
         view.getUint16(ofs + 4, true);
-      st.c = (signed & 4) !== 0 ?
+      code[o + 3] = (signed & 4) !== 0 ?
         view.getInt16(ofs + 6, true) :
         view.getUint16(ofs + 6, true);
     }
-    statements.push(st);
   }
 
-  return statements;
+  return code;
 }
 
 /**
@@ -287,22 +287,22 @@ function prParseStatements(
  * refused at load, not when run.
  * @see FTEQW engine/qclib/pr_edict.c PR_LoadProgs
  */
-export function prExtendStatements(statements: DStatement[]): string | null {
-  for (let i = 0; i < statements.length; i++) {
-    const st = statements[i];
-    switch (st.op) {
+export function prExtendStatements(code: Int32Array): string | null {
+  for (let o = 0; o < code.length; o += 4) {
+    const op = code[o] >>> 0;
+    switch (op) {
       case OP_ADDRESS:
-        st.op = OPX_ADDRESS;
+        code[o] = OPX_ADDRESS;
         break;
       case OP_STOREP_V:
-        st.op = OPX_STOREP_V;
+        code[o] = OPX_STOREP_V;
         break;
       case OP_STOREP_F:
       case OP_STOREP_S:
       case OP_STOREP_ENT:
       case OP_STOREP_FLD:
       case OP_STOREP_FNC:
-        st.op = OP_STOREP_I;
+        code[o] = OP_STOREP_I;
         break;
       case OP_CSTATE:
       case OP_CWSTATE:
@@ -310,10 +310,10 @@ export function prExtendStatements(statements: DStatement[]): string | null {
       case OP_UNUSED:
       case OP_PUSH:
       case OP_POP:
-        return "statement " + i + ": opcode " + st.op + " is not supported";
+        return "statement " + o / 4 + ": opcode " + op + " is not supported";
       default:
-        if (st.op > OP_CONV_FU64) {
-          return "statement " + i + ": unknown opcode " + st.op;
+        if (op > OP_CONV_FU64) {
+          return "statement " + o / 4 + ": unknown opcode " + op;
         }
     }
   }
@@ -327,9 +327,9 @@ export function prExtendStatements(statements: DStatement[]): string | null {
  * which runs FTE's for a version 7 file, takes it for a number it has no case
  * for once 0x10000 is set).
  */
-function prHideExtendedOps(statements: DStatement[]): void {
-  for (const st of statements) {
-    if (st.op > OP_BITOR) st.op |= 0x10000;
+function prHideExtendedOps(code: Int32Array): void {
+  for (let o = 0; o < code.length; o += 4) {
+    if (code[o] > OP_BITOR) code[o] |= 0x10000;
   }
 }
 
@@ -403,24 +403,24 @@ export function prParseProgs(
     return "PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL";
   }
 
-  const statements = prParseStatements(
+  const code = prParseStatements(
     view,
     header.ofsStatements,
     header.numstatements,
     header.bits,
   );
   if (header.version === PROG_EXTENDEDVERSION) {
-    const error = prExtendStatements(statements);
+    const error = prExtendStatements(code);
     if (error !== null) return "progs.dat " + error;
   } else {
-    prHideExtendedOps(statements);
+    prHideExtendedOps(code);
   }
 
   return {
     header,
     crc: prFileCRC(fileData),
     strings: new Uint8Array(fileData, header.ofsStrings, header.numstrings),
-    statements,
+    code,
     functions: prParseFunctions(
       view,
       header.ofsFunctions,

@@ -31,7 +31,7 @@ import {
 } from "../../src/vm/edict.ts";
 import { edFieldAtOfs } from "../../src/vm/value_print.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
-import { prSetStatements, prSetStringsData } from "../../src/vm/progs.ts";
+import { prSetStringsData } from "../../src/vm/progs.ts";
 import { SOLID_BBOX } from "../../src/sim/limits.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { ss_active } from "../../src/sim/edict_constants.ts";
@@ -41,6 +41,7 @@ import { qcvm } from "../../src/vm/progs_state.ts";
 import { svStartSound } from "../../src/server/messages.ts";
 import { progsDeps } from "../../src/vm/progs.ts";
 import { makeHull } from "../support/hull.ts";
+import { statementCode } from "../support/synthetic_progs.ts";
 
 const { Room_RunFrame } = await import(
   "../../apps/room-server/game_server.ts"
@@ -68,7 +69,7 @@ function saveVM() {
     prGlobalStruct: qcvm.prGlobalStruct,
     prGlobalsFloat: qcvm.prGlobalsFloat,
     prGlobalsInt: qcvm.prGlobalsInt,
-    prStatements: qcvm.prStatements,
+    prCode: qcvm.prCode,
     prStringsData: qcvm.prStringsData,
     prXfunction: qcvm.prXfunction,
     prXstatement: qcvm.prXstatement,
@@ -84,7 +85,7 @@ function saveVM() {
     qcvm.prGlobalStruct = saved.prGlobalStruct;
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
-    prSetStatements(saved.prStatements);
+    qcvm.prCode = saved.prCode;
     prSetStringsData(saved.prStringsData);
     qcvm.prXfunction = saved.prXfunction;
     qcvm.prXstatement = saved.prXstatement;
@@ -296,7 +297,12 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
     ];
 
     for (const [op, a, b, c] of programs) {
-      prSetStatements([{ op, a, b, c }, { op: OP_DONE, a: 0, b: 0, c: 0 }]);
+      qcvm.prCode = statementCode([{ op, a, b, c }, {
+        op: OP_DONE,
+        a: 0,
+        b: 0,
+        c: 0,
+      }]);
       qcvm.prGlobalsInt[ENT] = op === OP_STOREP_F ? (99 << 16) | 5 : 99;
       qcvm.prGlobalsInt[FLD] = 5;
       assertEqual(
@@ -313,7 +319,7 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
       );
     }
 
-    prSetStatements([{ op: OP_STATE, a: OUT, b: 0, c: 0 }, {
+    qcvm.prCode = statementCode([{ op: OP_STATE, a: OUT, b: 0, c: 0 }, {
       op: OP_DONE,
       a: 0,
       b: 0,
@@ -333,7 +339,7 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
     qcvm.prBuiltins = builtins;
     qcvm.prNumbuiltins = 2;
     qcvm.prFunctions = [null, makeFunction(0), makeFunction(-1)];
-    prSetStatements([{ op: OP_CALL0, a: ENT, b: 0, c: 0 }, {
+    qcvm.prCode = statementCode([{ op: OP_CALL0, a: ENT, b: 0, c: 0 }, {
       op: OP_DONE,
       a: 0,
       b: 0,
@@ -371,7 +377,7 @@ Deno.test("A builtin given a bad edict number is a PR_RunError, not a TypeError"
     const PF_SETORIGIN = 2;
     qcvm.prFunctions = [null, makeFunction(0), makeFunction(-PF_SETORIGIN)];
     const FN = 40;
-    prSetStatements([{ op: OP_CALL0, a: FN, b: 0, c: 0 }, {
+    qcvm.prCode = statementCode([{ op: OP_CALL0, a: FN, b: 0, c: 0 }, {
       op: OP_DONE,
       a: 0,
       b: 0,
@@ -413,7 +419,7 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
 
     const ENT = 40, FLD = 41, OUT = 42;
     for (const op of [OP_LOAD_F, OP_LOAD_V, OP_ADDRESS]) {
-      prSetStatements([{ op, a: ENT, b: FLD, c: OUT }, {
+      qcvm.prCode = statementCode([{ op, a: ENT, b: FLD, c: OUT }, {
         op: OP_DONE,
         a: 0,
         b: 0,
@@ -461,7 +467,7 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
     }
 
     // OP_STOREP_F through an OP_ADDRESS of a grown edict writes it
-    prSetStatements([
+    qcvm.prCode = statementCode([
       { op: OP_ADDRESS, a: ENT, b: FLD, c: OUT },
       { op: OP_STOREP_F, a: 43, b: OUT, c: 0 },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
@@ -476,7 +482,7 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
     assertEqual(sv.edicts[30]._fieldAccessor.getFloat(5), 12.5, "stored");
 
     // OP_STATE on a self past the allocated edicts
-    prSetStatements([{ op: OP_STATE, a: OUT, b: FLD, c: 0 }, {
+    qcvm.prCode = statementCode([{ op: OP_STATE, a: OUT, b: FLD, c: 0 }, {
       op: OP_DONE,
       a: 0,
       b: 0,

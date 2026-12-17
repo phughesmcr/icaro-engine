@@ -664,7 +664,7 @@ async function lerpFinishRoundTrip(
     "../../src/vm/opcodes.ts"
   );
   const { prAllocEdicts } = await import("../../src/vm/edict.ts");
-  const { prSetStatements } = await import("../../src/vm/progs.ts");
+  const { statementCode } = await import("../support/synthetic_progs.ts");
   const { qcvm } = await import("../../src/vm/progs_state.ts");
   const { serverState } = await import("../support/server_state.ts");
   const { svs } = await import("../../src/server/state.ts");
@@ -697,7 +697,7 @@ async function lerpFinishRoundTrip(
     ints: qcvm.prGlobalsInt,
     strings: qcvm.prStringsData,
     stringsSize: qcvm.prStringsSize,
-    statements: qcvm.prStatements,
+    code: qcvm.prCode,
     ctxSv: serverState.sv,
     ctxSvs: serverState.svs,
     msgData: net_framing.netMessage.data,
@@ -772,7 +772,7 @@ async function lerpFinishRoundTrip(
     });
     // 1: the think; 2: its builtin; 3: does nothing
     qcvm.prFunctions = [null, fn(0), fn(-1), fn(1)];
-    prSetStatements([
+    qcvm.prCode = statementCode([
       { op: OP_CALL0, a: G_THINK, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
@@ -869,7 +869,7 @@ async function lerpFinishRoundTrip(
     qcvm.prGlobalsInt = saved.ints;
     qcvm.prStringsData = saved.strings;
     qcvm.prStringsSize = saved.stringsSize;
-    prSetStatements(saved.statements);
+    qcvm.prCode = saved.code;
     serverState.sv = saved.ctxSv;
     serverState.svs = saved.ctxSvs;
     restore();
