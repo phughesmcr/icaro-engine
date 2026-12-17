@@ -12,6 +12,7 @@ import {
 } from "../../../../src/platform/ports/touch_port.ts";
 
 import { touchFiring } from "../../../../src/platform/browser/touch/touch_controls.ts";
+import { touchSyncCustom } from "../../../../src/platform/browser/touch/touch_buttons.ts";
 
 const STAT_SHELLS = 6, STAT_ACTIVEWEAPON = 10;
 const SHOTGUN = 1, AXE = 4096, NAILGUN = 4;
@@ -288,6 +289,20 @@ Deno.test("wheel: a tap that drifts on WPN picks nothing", async () => {
   }
 });
 
+Deno.test("wheel: upright, where slots sit on WPN, a drifting tap picks nothing", async () => {
+  await onScreen(375, 812, false, ({ touched, sent }) => {
+    const [x, y] = touched.centre("touch-weapon-next");
+    for (const [dx, dy] of [[14, 0], [-14, 0], [0, 14], [0, -14]]) {
+      touched.down(1, x, y);
+      touched.move(1, x + dx, y + dy);
+      touched.up(1);
+      touched.down(2, 10, 200); // elsewhere: the row closes
+      touched.up(2);
+    }
+    assertEqual(sent.length, 0);
+  });
+});
+
 Deno.test("wheel: a tap lays the weapons in a row clear of what matters", async () => {
   for (const [width, height, left] of SCREENS) {
     await onScreen(width, height, left, ({ touched, box, slots, at }) => {
@@ -351,6 +366,61 @@ Deno.test("wheel: FIRE and JUMP with the row open work and pick nothing", async 
       assertEqual(sent.length, 0, "picked nothing " + at);
     });
   }
+});
+
+const BUTTONS = [
+  "touch-fire",
+  "touch-jump",
+  "touch-weapon-next",
+  "touch-weapon-prev",
+];
+
+Deno.test("wheel: upright, the row sits on the action buttons by the thumb", async () => {
+  for (const [width, height] of [[375, 812], [360, 740]]) {
+    for (const left of [false, true]) {
+      await onScreen(width, height, left, ({ touched, box, slots, at }) => {
+        touched.downOn(1, "touch-weapon-next");
+        touched.up(1);
+        const top = Math.min(...BUTTONS.map((id) => box(id).top));
+        for (const b of slots()) {
+          assert(b.bottom <= top && b.bottom >= top - 8, "on them " + at);
+          assert(b.top >= height / 2 + 8, "below the crosshair " + at);
+          assert(b.left >= 0 && b.right <= width, "on screen " + at);
+          assert(b.width >= 32 && b.height >= 32, "touchable " + at);
+        }
+      });
+    }
+  }
+});
+
+Deno.test("wheel: upright without room by the thumb, the row is above the crosshair", async () => {
+  const above = ({ touched, slots, at }) => {
+    touched.downOn(1, "touch-weapon-next");
+    touched.up(1);
+    for (const b of slots()) assert(b.bottom < 1000 && b.top >= 0, at);
+    return slots()[0].bottom;
+  };
+  await onScreen(320, 568, false, (page) => {
+    assert(above(page) < 568 / 2 - 8, "a short screen");
+  });
+  await onScreen(375, 812, false, (page) => {
+    for (let i = 0; i < 8; i++) page.tl.tlAddCustom("C" + i, "impulse 1");
+    touchSyncCustom();
+    page.touch.touchFrame();
+    assert(above(page) < 812 / 2 - 8, "many custom buttons");
+  });
+});
+
+Deno.test("wheel: turning the screen closes the row", async () => {
+  await onScreen(375, 812, false, ({ touched, open, touch }) => {
+    touched.downOn(1, "touch-weapon-next");
+    touched.up(1);
+    assert(open());
+    window.innerWidth = 812;
+    window.innerHeight = 375;
+    touch.touchFrame();
+    assert(!open());
+  });
 });
 
 Deno.test("wheel: the row takes in a weapon picked up while it is open", async () => {

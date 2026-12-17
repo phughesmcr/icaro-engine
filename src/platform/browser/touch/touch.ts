@@ -52,6 +52,7 @@ import {
   touchLayoutFrame,
   touchReadInsets,
 } from "./touch_place.ts";
+import { touchUpright } from "./touch_cvars.ts";
 
 export {
   touch_aimassist,
@@ -249,6 +250,8 @@ export function touchReleaseButtons(): void {
   touchMenuRelease();
 }
 
+let turnedUpright = false; // the screen, as of the last frame
+
 /**
  * Called every frame: re-lays out the controls and starts or stops the gyro
  * when the touch cvars change (from the menu or the console)
@@ -256,6 +259,11 @@ export function touchReleaseButtons(): void {
 export function touchFrame(): void {
   if (!touchState.initialized) return;
 
+  // A turned screen moves every control from under the fingers: let go of all
+  if (touchUpright() !== turnedUpright) {
+    turnedUpright = !turnedUpright;
+    touchReleaseButtons();
+  }
   touchLayoutFrame();
   touchGyroFrame();
   stickFrame();
