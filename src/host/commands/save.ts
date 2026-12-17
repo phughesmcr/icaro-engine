@@ -4,7 +4,6 @@
 import { comGameDirIsValid, urlCfgMapPathIsSafe } from "../../platform/sys.ts";
 import { storageGetSetting } from "../../platform/ports/storage_port.ts";
 import { conPrintf, conWarning } from "../../console/print.ts";
-import { progsDeps } from "../../vm/progs.ts";
 import { nomonsters } from "../../vm/edict.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
@@ -78,23 +77,7 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
   // its own storage, so only the argument is ported.
   const kexonly = cmdArgc() >= 3 && cmdArgv(2).toLowerCase() === "kex";
 
-  // Ironwail host_cmd.c Host_Loadgame_f: the loaded game should keep its
-  // monsters.
-  if (nomonsters.value !== 0) {
-    conWarning('"%s" disabled automatically.\n', nomonsters.name);
-    cvarSetValue(nomonsters.name, 0);
-  }
-
-  // id's #ifdef QUAKE2 block reset these too; QuakeSpasm and Ironwail dropped
-  // it, so a save loaded after a coop or deathmatch game kept the game mode.
-  // Saves are single-player (Host_Savegame_f needs maxclients 1), so Icaro
-  // resets all three.
-  for (const name of ["deathmatch", "coop", "teamplay"]) {
-    if (cvarVariableValue(name) !== 0) cvarSetValue(name, 0);
-  }
-
   const clhost = clientHostState.host;
-  if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 
   const name = cmdArgv(1);
 
@@ -146,21 +129,15 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
           game,
         );
       }
+      scrEndLoadingPlaque();
       return;
     }
   } else if (version !== SAVEGAME_VERSION || kexonly) {
-    // Ironwail: a Host_Error, except while autoloading (id: Con_Printf), so
-    // only an autoload's save is invalidated
+    // Deviation: Ironwail makes this a Host_Error, which ends the running
+    // game, except while autoloading (id: Con_Printf)
     const expected = kexonly ? SAVEGAME_VERSION_KEX : SAVEGAME_VERSION;
-    if (hostServerCmds.autoloading()) {
-      conPrintf("ERROR: Savegame is version %i, not %i\n", version, expected);
-    } else {
-      progsDeps.hostError(
-        "Savegame is version %i, not %i",
-        version,
-        expected,
-      );
-    }
+    scrEndLoadingPlaque();
+    conPrintf("ERROR: Savegame is version %i, not %i\n", version, expected);
     hostServerCmds.invalidateSave(name);
     return;
   }
@@ -180,19 +157,42 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
   const mapname = nextLine();
   const time = parseFloat(nextLine()) || 0;
 
+  const mapfilename = "maps/" + mapname + ".bsp";
+  const mapFound = comFindFile(mapfilename) !== null;
+  // Not in C (no fetch there): a save can be imported, so its map name is
+  // untrusted and checked as a server's would be before it reaches a URL
+  if (!mapFound && !urlCfgMapPathIsSafe(mapfilename)) {
+    scrEndLoadingPlaque();
+    conPrintf("Savegame has a bad map name: %s\n", mapname);
+    hostServerCmds.invalidateSave(name);
+    return;
+  }
+
+  // Deviation: these change only once the save is known to be usable (id,
+  // QuakeSpasm and Ironwail change them first), so a refused load leaves the
+  // game as it was.
+  // Ironwail host_cmd.c Host_Loadgame_f: the loaded game should keep its
+  // monsters.
+  if (nomonsters.value !== 0) {
+    conWarning('"%s" disabled automatically.\n', nomonsters.name);
+    cvarSetValue(nomonsters.name, 0);
+  }
+
+  // id's #ifdef QUAKE2 block reset these too; QuakeSpasm and Ironwail dropped
+  // it, so a save loaded after a coop or deathmatch game kept the game mode.
+  // Saves are single-player (Host_Savegame_f needs maxclients 1), so Icaro
+  // resets all three.
+  for (const name of ["deathmatch", "coop", "teamplay"]) {
+    if (cvarVariableValue(name) !== 0) cvarSetValue(name, 0);
+  }
+
+  if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
+
   // web-only: before the fetch, so that no retry joins a server during it
   if (clhost !== null) clhost.clCancelReconnect();
 
   // If the map file isn't loaded yet, fetch it on demand
-  const mapfilename = "maps/" + mapname + ".bsp";
-  if (comFindFile(mapfilename) === null) {
-    // Not in C (no fetch there): a save can be imported, so its map name is
-    // untrusted and checked as a server's would be before it reaches a URL
-    if (!urlCfgMapPathIsSafe(mapfilename)) {
-      conPrintf("Savegame has a bad map name: %s\n", mapname);
-      hostServerCmds.invalidateSave(name);
-      return;
-    }
+  if (!mapFound) {
     // the load parses the save again
     hostFetchMap(mapfilename, mapname, "load " + name);
     return;

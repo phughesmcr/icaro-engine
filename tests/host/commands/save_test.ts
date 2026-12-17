@@ -41,6 +41,11 @@ if (cvar.cvarFindVar("nomonsters") === null) {
   cvar.cvarRegisterVariable(pr_edict.nomonsters);
 }
 
+// A usable save of a map that isn't there: load goes on to fetch it
+const USABLE_SAVE = saveEncode(
+  ["5", "c", ...new Array(16).fill("0"), "1", "nowhere", "0", ""].join("\n"),
+);
+
 /** Puts a .sav file's text in a slot */
 const putSave = (slot: string, text: string) =>
   localStorage.setItem("quake_save_" + slot, saveEncode(text));
@@ -231,18 +236,28 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
     });
     for (
       const [label, text] of [
-        ["LF", KEX_SAVE],
-        ["CRLF", KEX_SAVE.replaceAll("\n", "\r\n")],
+        ["LF", KEX_SAVE.replace('"serverflags" "0"', '"serverflags" "3"')],
+        [
+          "CRLF",
+          KEX_SAVE.replace('"serverflags" "0"', '"serverflags" "3"')
+            .replaceAll("\n", "\r\n"),
+        ],
       ]
     ) {
       putSave("kex", text);
       server.sv.loadgame = false;
+      server.svs.serverflags = 0; // the game before's
       const out = exec("load kex kex\n");
       assertEqual(out.includes("Savegame is version"), false, label + out);
       assertEqual(server.sv.active, true, label + ": map spawned");
       assertEqual(server.sv.loadgame, true, label + ": loaded");
       assertEqual(server.sv.name, "start", label + ": map name");
       assertEqual(server.sv.time, 12.5, label + ": time");
+      assertEqual(
+        server.svs.serverflags,
+        3,
+        label + ": the runes a restart keeps",
+      );
       assertEqual(server.sv.numEdicts, 2, label + ": world and player");
       assertEqual(rules.skill.value, 2, label + ": skill");
       assertEqual(
@@ -271,6 +286,8 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
 });
 
 Deno.test("load refuses a version 6 save of another game, and a wrong version under kex", () => {
+  const oldClient = gameClientState.client;
+  gameClientState.client = { endLoadingPlaque() {} };
   const kex = (game) => KEX_SAVE.replace(/^6\nid1\n/, "6\n" + game + "\n");
   try {
     putSave("kex", kex("mg1"));
@@ -293,28 +310,76 @@ Deno.test("load refuses a version 6 save of another game, and a wrong version un
       false,
       "id1 in any case is the running game",
     );
-    // Ironwail: a wrong version is a Host_Error, except while autoloading
-    const load = (text) => () =>
-      cmd.cmdExecuteString(text, cmd_state.srcCommand);
+    // a wrong version is refused, and the running game goes on
     putSave("kex", KEX_SAVE.replace(/^6/, "7"));
-    output(() =>
-      assertThrows(
-        load("load kex"),
-        /^Host_Error: Savegame is version 7, not 5$/,
-        "version 7",
-      )
+    assertEqual(
+      exec("load kex\n").includes("ERROR: Savegame is version 7, not 5\n"),
+      true,
+      "version 7",
     );
     putSave("kex", KEX_SAVE.replace(/^6\nid1/, "5"));
-    output(() =>
-      assertThrows(
-        load("load kex kex"),
-        /^Host_Error: Savegame is version 5, not 6$/,
-        "version 5 under kex",
-      )
+    assertEqual(
+      exec("load kex kex\n").includes(
+        "ERROR: Savegame is version 5, not 6\n",
+      ),
+      true,
+      "version 5 under kex",
     );
   } finally {
+    gameClientState.client = oldClient;
     localStorage.removeItem("quake_save_kex");
     hostShutdownServer(false);
+  }
+});
+
+Deno.test("a load that is refused leaves the running game as it was, and ends the plaque", () => {
+  const oldClient = gameClientState.client;
+  const oldDemonum = client.cls.demonum;
+  const registered = [];
+  for (const v of [rules.deathmatch, rules.coop, rules.teamplay]) {
+    if (cvar.cvarFindVar(v.name) === null) {
+      cvar.cvarRegisterVariable(v);
+      registered.push(v);
+    }
+  }
+  const parms = new Array(16).fill("0").join("\n");
+  const save = (version, map) =>
+    [version, "comment", parms, "1", map, "0", ""].join("\n");
+  let plaquesDown = 0;
+  gameClientState.client = { endLoadingPlaque: () => plaquesDown++ };
+  try {
+    cvar.cvarSetValue("nomonsters", 1);
+    cvar.cvarSetValue("deathmatch", 1);
+    cvar.cvarSetValue("coop", 1);
+    cvar.cvarSetValue("teamplay", 1);
+    client.cls.demonum = 3;
+    localStorage.setItem("quake_save_bent", "5\ncomment\n0\n\u7fff\u7fff");
+    putSave("old", save(4, "start"));
+    putSave("evil", save(5, "../../evil?x=1"));
+    for (const slot of ["bent", "old", "evil", "gone"]) {
+      const out = exec("load " + slot + "\n");
+      assertEqual(out.includes("Warning"), false, slot + ": " + out);
+      assertEqual(pr_edict.nomonsters.value, 1, slot + ": nomonsters");
+      for (const name of ["deathmatch", "coop", "teamplay"]) {
+        assertEqual(cvar.cvarVariableValue(name), 1, slot + ": " + name);
+      }
+      assertEqual(client.cls.demonum, 3, slot + ": the demo loop");
+    }
+    assertEqual(plaquesDown, 4, "the plaque is down after each");
+    assertEqual(
+      exec("load old\n").includes("ERROR: Savegame is version 4, not 5\n"),
+      true,
+      "says why",
+    );
+  } finally {
+    gameClientState.client = oldClient;
+    client.cls.demonum = oldDemonum;
+    for (const name of ["nomonsters", "deathmatch", "coop", "teamplay"]) {
+      cvar.cvarSetValue(name, 0);
+    }
+    for (const slot of ["bent", "old", "evil"]) {
+      localStorage.removeItem("quake_save_" + slot);
+    }
   }
 });
 
@@ -557,11 +622,7 @@ Deno.test("load turns nomonsters off before loading", () => {
   const oldDemonum = client.cls.demonum;
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
-    value: {
-      getItem() {
-        return null;
-      },
-    },
+    value: { getItem: () => USABLE_SAVE },
   });
   try {
     cvar.cvarSetValue("nomonsters", 1);
@@ -569,9 +630,7 @@ Deno.test("load turns nomonsters off before loading", () => {
       cmd.cmdExecuteString("load missing", cmd_state.srcCommand)
     );
     assertEqual(
-      text.startsWith(
-        '\x02Warning: "nomonsters" disabled automatically.\n',
-      ),
+      text.includes('\x02Warning: "nomonsters" disabled automatically.\n'),
       true,
       "warning: " + text,
     );
@@ -608,7 +667,7 @@ Deno.test("load resets deathmatch, coop and teamplay, as a single-player game", 
   }
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
-    value: { getItem: () => null },
+    value: { getItem: () => USABLE_SAVE },
   });
   try {
     for (const name of ["deathmatch", "coop", "teamplay"]) {
