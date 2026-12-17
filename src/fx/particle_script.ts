@@ -1357,6 +1357,8 @@ export function pscriptClearParticles(): void {
   pscriptClearDecals();
   pscriptClearRunList();
   brushCount = -1;
+  brushes.length = 0; // they would keep the last map's models in memory
+  hitEntity = null;
   types.clear();
   forgetLookups();
   loadedDesc = null;
