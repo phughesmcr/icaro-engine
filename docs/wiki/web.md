@@ -24,7 +24,7 @@ from a link, so this part has no Quake counterpart, and three rules shape it:
 - `src/platform/browser/`: `librequake.ts` (download and install),
   `userdata.ts` (the player's own files), `mod_install.ts` (unpacking and
   storing maps and mods), `url_config.ts` (URL parameters),
-  `a11y_mirror.ts` (screen readers).
+  `a11y_mirror.ts` (screen readers), `error_display.ts` (the crash screen).
 - `src/platform/`: `librequake_release.ts` (the pinned release) and
   `pak_prefetch.ts`.
 - `tools/client-build/` (the client build), `apps/edge/client/` (the Worker that
@@ -58,6 +58,15 @@ Adding a mod is all or nothing. A record of the files is written first, and ones
 that replace stored files wait beside them until all are in. An install cut short
 by a closed tab is undone the next time the store is read. A zip with an absolute
 path or `..` in it, more than 20,000 files or more than 4 GB unpacked is refused.
+
+A fatal error (`sysError`, a failed start, or a GPU that stays lost) shows the
+crash screen: the message, Reload, Back to the launcher, Copy details and a link
+to the project's issues. Nothing is sent. Copy details holds the message, build,
+renderer, browser and errors seen, with addresses and room codes scrubbed by
+pattern; console lines are left out, as they mix in chat and names. An error
+nobody catches shows the screen only if `main.ts` never ran. After that, a
+frame that throws is [host_guard](../../apps/web/src/host_guard.ts)'s, and other
+errors are only noted for Copy details.
 
 URL parameters:
 
@@ -94,6 +103,8 @@ after changing its sources.
 
 ## Open issues
 
+- A module that fails to load (not to run) in the entry script's own imports
+  leaves the loading screen: no script of the page runs to report it.
 - The deployed site's Content Security Policy refuses a lobby at a `ws://` address.
   `deno task lan` and the dev server send no policy, so a local lobby works there.
 - WebKit logs "Game data: The operation failed for an unknown transient reason"
