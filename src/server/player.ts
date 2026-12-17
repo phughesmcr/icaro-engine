@@ -1232,11 +1232,18 @@ export function svReadClientMessage(client: Client): boolean {
         case clc_nop:
           break;
 
-        case clc_delta:
-          client.deltaSequence = msgReadByte();
-          svAntilagNoteAck(client, client.deltaSequence);
-          svCsqcAck(client, client.deltaSequence);
+        case clc_delta: {
+          const sequence = msgReadByte();
+          // Not in C: a move of the last level can arrive after the begin, and
+          // its snapshots are not a base for this one (the client refuses a
+          // delta from them)
+          const age = ((client.outgoingSequence & 255) - sequence) & 255;
+          if (client.outgoingSequence - age < client.levelSequence) break;
+          client.deltaSequence = sequence;
+          svAntilagNoteAck(client, sequence);
+          svCsqcAck(client, sequence);
           break;
+        }
 
         case clc_icaro_ext: {
           // Not in C: an Icaro extension (protocol.ts). Revision 1 defines

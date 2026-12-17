@@ -193,7 +193,7 @@ Deno.test("netSendToAll sends once to each client, even one that is backed up, a
       ],
     };
     const start = clock.now;
-    const failed = netSendToAll(msg, 5);
+    const failed = netSendToAll(msg);
     assertEqual(log.join(), "ok:7,backed up:7,dead:7", "each once, in order");
     assertEqual(reads, 0, "nothing read and thrown away");
     assertEqual(clock.now, start, "no waiting");

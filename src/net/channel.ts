@@ -73,17 +73,18 @@ type HandshakeReplyCheck =
 export const MAX_PENDING_MESSAGES_CLIENT = 4096;
 export const MAX_PENDING_MESSAGES_SERVER = 1024;
 /**
- * Not in C. Bytes a server queues from one client, headers included, 128 KiB
+ * Not in C. Bytes a server queues from one client, headers included, 512 KiB
  * (the count cap alone allowed 1024 messages of 64,009 bytes, about 64 MB). An
  * Icaro client's biggest message is cls.message, 1024 bytes (szAlloc in
  * clInit) plus the 9-byte header, and a move is under 128 plus the header
  * (_sendmoveBuf), so a message over 1033 bytes isn't from one. One frame of
  * svReadClientMessage reads at most 10 reliable and 32 unreliable messages
- * (about 15 KB); 128 KiB is 8 frames of that, or 0.4 s of a client sending a
- * full 1 KB message every frame at 144 Hz, which is a server stalled that
- * long. A client past it is dropped as one past the count cap is.
+ * (about 15 KB), so this is over 30 frames of that. A client sending a full
+ * 1033 bytes of reliable data every frame at 144 Hz is 149 KB a second, and
+ * this holds 3.5 s of that, so a server stalled that long drops it. A client
+ * past it is dropped as one past the count cap is.
  */
-export const MAX_PENDING_BYTES_SERVER = 128 * 1024;
+export const MAX_PENDING_BYTES_SERVER = 512 * 1024;
 /**
  * Consecutive client moves a server queues between two reads, about 0.4 s at
  * 72 a second. svReadClientMessage reads as many in one frame.
