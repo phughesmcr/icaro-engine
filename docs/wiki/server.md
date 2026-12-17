@@ -121,7 +121,7 @@ Known limits of prediction:
 | `map_checks` | IW | missing | |
 | Level titles in `maps`, `maps <gamedir>`, `maps_mod` | IW, QS | missing | the Maps menu has titles |
 | `sv_nqplayerphysics`: NetQuake's movement for walking players | QSS, FTE | missing | Quakespasm-Spiked's default |
-| `pm_bunnyfriction`: a moment of friction before a jump, as in NetQuake | QSS | missing | on by default there, with `pmove`; see Decisions |
+| `pm_bunnyfriction`: a moment of friction before a jump, as in NetQuake | QSS | done | always on, no cvar. A jump from the ground waits for the move's friction and acceleration, as in NetQuake; QSS does it by jumping after the move, which is later |
 | `pm_slidefix`, `pm_airstep` and QuakeWorld's other `pm_*` settings | QSS, FTE | missing | `pm_bunnyspeedcap` is done |
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
 | `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
@@ -203,8 +203,6 @@ ground whatever the cvar says, and has the third bug (see Open issues).
 
 What walking players lost when they moved to `pmove`. Each could be ported back:
 
-- the friction of the moment between landing and jumping again: `pmove` jumps first,
-  so bunny-hopping keeps more speed than in NetQuake;
 - `edgefriction`: `pmove` doubles friction at a ledge whatever it is set to, and
   looks for the ledge with the player's whole box, so it rarely acts. The Local game
   menu still has the slider;

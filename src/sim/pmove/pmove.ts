@@ -423,6 +423,8 @@ let waterlevel = 0;
 let watertype = CONTENTS_EMPTY;
 let onladder = false;
 let frametime = 0;
+/** A walking jump that waits for the move's friction and acceleration */
+let jumpPending = false;
 
 /** Stores the bound state's work, then binds state and vars and loads it */
 function pmBind(state: PlayerMove, vars: Movevars): void {
@@ -1683,8 +1685,19 @@ function pmAirMove() {
   if (onground !== -1) {
     pmove.velocity[2] = 0;
     pmAccelerate(wishdir, wishspeed, movevars.accelerate);
+    if (jumpPending) {
+      jumpPending = false;
+      onground = -1;
+      pmove.velocity[2] += 270;
+      pmove.oldbuttons |= BUTTON_JUMP; // don't jump again until released
+      checkVelocity();
+    }
     pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime;
-    pmGroundMove();
+    if (onground === -1) {
+      pmFlyMove();
+    } else {
+      pmGroundMove();
+    }
   } else {
     // not on ground, so little effect on velocity
     pmAirAccelerate(wishdir, wishspeed, movevars.accelerate);
@@ -2733,10 +2746,21 @@ function runPlayerMove(): void {
     pmove.waterjumptime = 0;
   }
 
+  jumpPending = false;
   if (fly) {
     // no jump
   } else if (pmove.cmd.buttons & BUTTON_JUMP) {
-    jumpButton();
+    // Deviation: a jump from the ground waits for the move's friction and
+    // acceleration, as NetQuake's SV_ClientThink runs them before
+    // PlayerPreThink's jump, so a bunny hop loses its speed to friction on
+    // the landing frame. QW jumps first. Swimming, ladders and water jumps
+    // keep QW's order.
+    jumpPending = !pmove.dead && !(pmove.waterjumptime > 0) &&
+      waterlevel < 2 && onground !== -1 && !onladder &&
+      !(pmove.oldbuttons & BUTTON_JUMP);
+    if (!jumpPending) {
+      jumpButton();
+    }
   } else {
     pmove.oldbuttons &= ~BUTTON_JUMP;
   }

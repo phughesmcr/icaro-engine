@@ -36,6 +36,7 @@ import {
   pmWireCoord,
 } from "../../../src/sim/pmove/pmove.ts";
 import { hullNode, makeHull } from "../../support/hull.ts";
+import { nqAccelerate, nqFriction } from "../../../src/sim/nq_move.ts";
 
 // The move state these tests trace through, as one side would own it
 const pmove = createPlayerMove();
@@ -978,4 +979,43 @@ Deno.test("pm_bunnyspeedcap stops air strafing from gaining speed on the QW arm,
   assertNear(air(1, 320), 320, 1e-3, "capped at sv_maxspeed");
   assert(air(1, 600) <= 600 + 1e-3, "a faster velocity isn't raised");
   assert(air(1, 600) > 590, "nor cut: " + air(1, 600));
+});
+
+/**
+ * NetQuake's landing frame with the jump held: SV_ClientThink's ground
+ * friction and acceleration, then PlayerPreThink's jump. The speed along x.
+ */
+function nqLandingJumpSpeed(vx, forwardmove, vars) {
+  const dt = 0.02;
+  const velocity = new Float32Array([vx, 0, 0]);
+  const speed = Math.abs(vx);
+  nqFriction(
+    velocity,
+    speed,
+    false,
+    vars.friction,
+    vars.edgefriction,
+    vars.stopspeed,
+    dt,
+  );
+  const wishspeed = Math.min(Math.abs(forwardmove), vars.maxspeed);
+  nqAccelerate(velocity, [1, 0, 0], wishspeed, vars.accelerate, dt);
+  return velocity[0];
+}
+
+Deno.test("a jump takes the landing frame's ground friction and acceleration first, as NetQuake does", () => {
+  const land = (vx, forwardmove) => {
+    const state = worldMove(stepWorld(), [40, 0, -7.969], forwardmove, 0);
+    state.cmd.buttons = BUTTON_JUMP;
+    state.velocity.set([vx, 0, 0]);
+    const vars = createMovevars();
+    playerMove(state, vars);
+    assertEqual(pmGetOnGround(state), -1, "jumped");
+    assertNear(state.velocity[2], 270 - 800 * 0.02, 1e-3, "jump height");
+    return [state.velocity[0], nqLandingJumpSpeed(vx, forwardmove, vars)];
+  };
+  for (const [vx, fwd] of [[320, 0], [320, 400], [600, 400], [600, 0]]) {
+    const [got, nq] = land(vx, fwd);
+    assertNear(got, nq, 1e-2, `${vx} at ${fwd}: ${got} vs NetQuake ${nq}`);
+  }
 });
