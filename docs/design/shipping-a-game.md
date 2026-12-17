@@ -1,8 +1,8 @@
 # Shipping a game on Icaro (design)
 
-**Proposed, 17 December 2026. The owner has not accepted it, and none of it is
-built.** It answers how someone outside this repository builds and ships their own
-game, and it ends with the questions that only the owner can settle.
+**Accepted by the owner on 17 December 2026. None of it is built yet.** It answers how
+someone outside this repository builds and ships their own game, and it ends with
+[what the owner decided](#what-the-owner-decided).
 
 Each claim about today's engine is marked:
 
@@ -29,8 +29,8 @@ three changes:
 
 **Publish nothing until the proof game has shipped with it.** `games.md` is right that
 the interface needs a real second game to shape it. The proof game can use an engine
-build and the command from this repository's release files. A public package comes
-after that, for 1.0.0.
+build and the command from this repository's release files. The public packages, on npm
+and JSR, come after that, for 1.0.0.
 
 The fork stays, for people who want to change the engine.
 
@@ -94,12 +94,18 @@ What each couldn't do:
 - **A small template repository**: `icaro.json`, a map, a QuakeC file and a README. It
   replaces `templates/game/`, which was deleted with the old guide.
 
-**npm rather than JSR** for the package. JSR allows 20 MB in all
-([docs](https://jsr.io/docs/quotas-and-limits)); the build is 32 MB, or 8 MB without
-source maps, so it fits only without them, and the limit leaves little room to grow.
-JSR's pages also don't say whether files that aren't code are welcome. An npm package runs under both
-`deno run npm:` and `npx`. Compressed, the build is 8.5 MB with source maps and 2.4 MB
-without; the maps can stay in the release zip.
+**On npm and JSR, with different contents:**
+
+- **npm** gets the whole package, which runs under both `deno run npm:` and `npx`.
+  Compressed, the build is 8.5 MB with source maps and 2.4 MB without; the maps can stay
+  in the release zip.
+- **JSR** gets the command alone, which downloads the engine build with its own version
+  number from that version's GitHub release, checks its hash and keeps it. JSR's rules say
+  it isn't for file hosting, or for pictures and documents that don't belong to a code
+  package ([docs](https://jsr.io/docs/usage-policy)), and the build has maps, sounds and
+  pictures. It also allows only 20 MB
+  ([docs](https://jsr.io/docs/quotas-and-limits)), and the build is 32 MB, or 8 MB without
+  source maps. This wasn't tried.
 
 ## 2. The interface
 
@@ -217,20 +223,18 @@ should have its own. itch.io allows 1,000 files and 500 MB
 ([docs](https://itch.io/docs/creators/html5)) and runs games in a frame, which wasn't
 tried.
 
-**May games share a lobby? Technically yes; by default no.**
+**May games share a lobby? No.** It would work, but:
 
-- The lobby can already allow several sites, and rooms are private, so there is no list
-  to mix up.
-- It doesn't know which game a room is. A guest who typed Swarm's code on a page without
+- The lobby doesn't know which game a room is. A guest who typed Swarm's code on a page without
   Swarm connected to the host, and ended in the console with "The server has another
-  maps/start.bsp" [run]. A room has to carry its game's `id` first.
+  maps/start.bsp" [run]. A room would have to carry its game's `id` first.
 - All games would share 500 rooms, 1,000 connections, the limits for each address and
   the 500 GB relay cut-off [code]. One popular game could stop the others, and the
   lobby's owner pays.
 
-So each maker runs their own, and Icaro's lobby admits a game only when the owner adds
-its address by hand. That suits the proof game. A lobby that a maker can deploy without
-this repository still has to be built; today's needs a Cloudflare account, a Turnstile
+So every game runs its own lobby and relay, the proof game included, and Icaro's admit
+only Icaro's own site. A lobby that a maker can deploy without this repository still has
+to be built, before the proof game ships; today's needs a Cloudflare account, a Turnstile
 widget and up to eight stored secrets.
 
 ## 4. Versions and upgrades
@@ -249,7 +253,7 @@ prints Quake's 1.09 [code].
   need notes that say so.
 - **Players in a room must run the same network revision.** It went from 2 to 14 in
   the last two weeks. This is safe while each site has its own rooms, as everyone loads
-  the same build; it is another reason against a shared lobby.
+  the same build; it is another reason against sharing a lobby.
 
 What a minor version must not break, once 1.0 is out: `icaro.json`, the QuakeC builtins
 and fields, the names of cvars and commands, map and model formats, saves and settings,
@@ -261,21 +265,23 @@ one address overwrite each other's.
 
 ## 5. What the GPL asks
 
-This is a reading of the licence and of this repository, not legal advice.
-**[lawyer]** marks what a lawyer should confirm.
+This is a reading of the licence and of this repository, not legal advice, and no lawyer
+has checked it. **[unsure]** marks where the answer isn't clear. There the design takes
+the cautious course, so that nothing depends on the answer.
 
 **Shipping an unchanged engine build.** The build is compiled code, so whoever hosts it
 must pass on the licence and offer the complete source for that exact version
 ([section 3](../../LICENSE)). The design's part:
 
-- the launcher of every game links the engine's licence and its source at that version's
-  tag; today the source link is only on the Credits screen;
+- the launcher of every game links the engine's licence and its source; today the source
+  link is only on the Credits screen;
 - each release keeps its source, with the build scripts;
-- **[lawyer]** whether a link to this repository is enough when the maker hosts the
+- **[unsure]** whether a link to this repository is enough when the maker hosts the
   build. GPL 2 speaks of the same place, or a written offer. The FSF's
   [FAQ](https://www.gnu.org/licenses/gpl-faq.html#SourceAndBinaryOnDifferentSites)
-  accepts another site, but it cites GPL 3. The safe way is for `icaro build` to put the
-  source archive in the site.
+  accepts another site, but it cites GPL 3. **So `icaro build` puts the engine's source
+  archive in the site**, and the launcher links that copy. This repository's files are
+  4.4 MB compressed; players don't download them to play.
 
 **Copying the starter content.** It is all GPL, and so is what is made from it:
 
@@ -285,25 +291,30 @@ must pass on the licence and offer the complete source for that exact version
 - The maker's own maps, models, sounds and art may have any licence, as the
   [README](../../README.md#license) says. The FSF's FAQ agrees that a game's art can be
   licensed apart from its code.
-- **[lawyer]** a map that uses `icaro.wad` has GPL textures inside its `.bsp`. Does that
-  reach the map?
-- **[lawyer]** a pak that holds GPL QuakeC beside art under another licence: is it "mere
-  aggregation"?
-- **[lawyer]** QuakeC written from nothing. The project's view is that it is a separate
-  work. The FAQ says a program that is only interpreted is data, but is stricter where
-  the interpreter gives it GPL functions to call.
-- **[lawyer]** a host's browser sends the HUD program to guests. Does that make a player
-  a distributor?
+- **[unsure]** whether the GPL textures that `icaro.wad` puts inside a `.bsp` reach the
+  rest of the map. The README says only that the textures stay GPL. **So the template
+  says:** publish the source of a map that uses them, or use your own textures if the map
+  must stay closed.
+- **[unsure]** whether a pak that holds GPL QuakeC beside art under another licence is
+  "mere aggregation". **So `icaro build` writes two paks**, one for the programs and one
+  for everything else.
+- **[unsure]** whether QuakeC written from nothing is a separate work. The project's view
+  is that it is. The FAQ says a program that is only interpreted is data, but is stricter
+  where the interpreter gives it GPL functions to call. **So the template advises**
+  publishing all of a game's QuakeC, and says why.
+- **[unsure]** whether a player whose browser sends the HUD program to guests is a
+  distributor. **So the game's `source` link shows to guests too**, as they load the same
+  page.
 
 **Found on the way, and true of Icaro's own site today:**
 
 - **The built site leaves out most third-party licence texts.** Three.js's, for one, is
   only in its source map, and no file in the build lists the others. Those licences ask
   for their text in every copy. The build should write them into one file.
-- **"GPL-2.0-or-later" isn't settled.** The owner's brief and the base's QuakeC say so.
-  `LICENSE` and the README say GPL version 2, and `THIRD_PARTY.md` records three-quake,
-  which Icaro was forked from, as version 2 with no "or later". If that is right, the
-  engine as a whole is version 2 only **[lawyer]**.
+- **The engine is GPL version 2**, as `LICENSE` and the README say. It can't be called
+  "or later": `THIRD_PARTY.md` records three-quake, which Icaro was forked from, as
+  version 2 without those words. The base's QuakeC is "version 2 or later", which
+  may be combined with it, so nothing has to change.
 
 ## 6. From saving a file to seeing it
 
@@ -342,47 +353,42 @@ Each is useful to forks and to Icaro's own site, even if the package is never pu
 4. **`icaro.json`, the engine's half**: name, first map, players, the room menu and the
    lobby.
 5. **Saves kept by game**, before 1.0 promises that saves last.
-6. **A room carries its game's `id`**, with a clear message on the wrong site. It changes
-   the protocol, so it gets a separate reviewer.
+6. **A lobby a maker can deploy** without this repository, with its relay.
 7. **Touch buttons from settings.** Taps for client QuakeC are a design of their own.
 8. **The `icaro` command**, with a version number, as a release file. The proof game
    moves to it here.
 
-After the proof game ships: the template, the ready-made lobby, the public package, and
-the guide.
+After the proof game ships: the template, the npm and JSR packages, and the guide.
 
 The proof game can start after the second, with "Icaro" still showing in places.
 
-## What this would reverse in `games.md`
+## What this changes in the wiki
 
-- **Decisions, "The engine as a package, with a stated interface and a built library, is
-  not planned".** It would be planned. Its
-  reason is kept: nothing is published until the proof game has shaped the interface.
-- **The same decision, "The guide for game makers was removed until the engine settles".** A short guide returns, with the template.
-- **Features, "A fork's game directory, built and deployed over the base".** It still
-  works, but is for people who change the engine, no longer the way to ship a game.
-- **Features, "The browser and game server take the game from their caller".** Its note
-  says it is useful to forks. It becomes needed for every game.
-- **Open issues that would close**: that a fork must edit the launcher's wording, and, in
+- **[games](../wiki/games.md), Decisions:** a package was "not planned". It is now, and the
+  page says so. Its reason is kept: nothing is published until the proof game has shaped
+  the interface.
+- **The guide for game makers** comes back as a short one, with the template.
+- **"A fork's game directory, built and deployed over the base"** still works, but is for
+  people who change the engine, no longer the way to ship a game.
+- **"The browser and game server take the game from their caller"** goes from useful to
+  forks to needed for every game.
+- **Open issues that will close**: that a fork must edit the launcher's wording, and, in
   part, the touch buttons and the room menu's episodes.
 
-[codebase](../wiki/codebase.md) says game makers are something "Icaro doesn't have yet".
-That changes too.
-
-**Not reversed:** a game stays in Quake's formats; games are written in QuakeC, and the
+**Not changed:** a game stays in Quake's formats; games are written in QuakeC, and the
 TypeScript game API stays removed; a game module stays part of the engine's build.
 
-## Questions for the owner
+## What the owner decided
 
-1. **Is a game files plus `icaro.json`, with no code but QuakeC?** Recommended: yes.
-2. **Publish only after the proof game ships?** Recommended: yes, with release files
-   until then.
-3. **npm for the public package?** Recommended: yes. It needs an account and a name; nobody
+On 17 December 2026:
+
+1. **A game is files plus `icaro.json`**, with no code but QuakeC.
+2. **Nothing is published until the proof game ships.** Until then it uses release files.
+3. **The public package goes on npm and JSR.** Both need an account and a name, and nobody
    has checked that `icaro` is free.
-4. **May other games use Icaro's lobby and relay?** Recommended: only ones you add by
-   hand, starting with the proof game. You pay for what they use.
-5. **Does 1.0's promise cover the base's files and QuakeC's builtins**, as section 4
-   lists? Recommended: yes. It means the base can gain files, but not lose or rename any.
-6. **Version 2 only, or version 2 or later?** And will you put the
-   questions marked in section 5 to a lawyer before the package is public?
-7. **Must a game show Icaro's name?** Recommended: no, only the source and licence links.
+4. **Other games may not use Icaro's lobby or relay.**
+5. **1.0's promise covers the base's files and QuakeC's builtins**, as section 4 lists. The
+   base can gain files, but not lose or rename any.
+6. **The licence is the GPL**, and there is no lawyer, so section 5 takes the cautious
+   course wherever the answer isn't clear.
+7. **A game need not show Icaro's name**, only the source and licence links.

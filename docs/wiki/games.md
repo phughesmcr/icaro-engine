@@ -59,7 +59,7 @@ browser selects it with `?base=librequake`. How it is downloaded is on
 | A game chosen by its content | Icaro | done | |
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |
-| The browser and game server take the game from their caller | Icaro | missing | useful to forks; the headless host already does |
+| The browser and game server take the game from their caller | Icaro | missing | needed to [ship a game](../design/shipping-a-game.md); the headless host already does |
 
 ### The 2021 rerelease
 
@@ -144,12 +144,14 @@ Not tested:
 - Games are written in QuakeC. A TypeScript game API was built and removed in
   December 2026.
 - A game module is part of the engine's build, not loaded from a pak.
-- The engine as a package, with a stated interface and a built library, is not
-  planned: the interface needs a real second game to shape it. The guide for
-  game makers was removed until the engine settles.
+- Someone else's game will be a folder of files and a settings file,
+  `icaro.json`, joined to a finished engine build by a command. The packages, on
+  npm and JSR, wait until a real second game has shaped the interface, and the
+  guide for game makers returns with them. Each game runs its own lobby and relay
+  ([shipping-a-game](../design/shipping-a-game.md)).
 
 ## Design notes
 
 [rerelease-bots-nav](../design/rerelease-bots-nav.md), and
-[shipping-a-game](../design/shipping-a-game.md), which is proposed and not
-accepted.
+[shipping-a-game](../design/shipping-a-game.md), which is accepted and not
+built.

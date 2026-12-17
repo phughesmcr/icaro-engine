@@ -33,7 +33,7 @@ Code cites these.
 - [agent-interface.md](design/agent-interface.md): the engine as played by LLM
   agents.
 - [shipping-a-game.md](design/shipping-a-game.md): how someone else builds and
-  ships a game on Icaro. Proposed, not accepted.
+  ships a game on Icaro. Accepted, not built.
 
 ## Reviews and measurements
 
