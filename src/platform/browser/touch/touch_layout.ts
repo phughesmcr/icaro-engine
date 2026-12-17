@@ -152,13 +152,23 @@ export const TL_MOVABLE: TLMovable[] = [
   { id: "touch-movedown",    label: "DOWN", cx: 176, cy: 100, size: 44 }, // beside FIRE, over the status bar (was 148, 40: on it)
 ];
 
-/** The top bar's buttons: these can only be hidden (the bar lays them out) */
-export const TL_HIDE_ONLY: { id: string; label: string }[] = [
-  { id: "touch-quicksave", label: "SAVE" },
-  { id: "touch-quickload", label: "LOAD" },
-  { id: "touch-console", label: "CON" },
-  { id: "touch-chat", label: "CHAT" },
+/**
+ * The top bar's buttons: these can only be hidden (the bar lays them out).
+ * Those with `hidden` start hidden, to leave the top of the screen to the HUD:
+ * the menu has what they do, and the layout editor brings them back.
+ */
+export const TL_HIDE_ONLY: { id: string; label: string; hidden: boolean }[] = [
+  { id: "touch-quicksave", label: "SAVE", hidden: true },
+  { id: "touch-quickload", label: "LOAD", hidden: true },
+  { id: "touch-console", label: "CON", hidden: true },
+  { id: "touch-chat", label: "CHAT", hidden: false },
 ];
+
+// Whether a button the player hasn't changed is hidden
+function tlHiddenByDefault(id: string): boolean {
+  for (const b of TL_HIDE_ONLY) if (b.id === id) return b.hidden;
+  return false;
+}
 
 // Where a new custom button starts: inside FIRE and DOWN, towards the middle
 const CUSTOM_CX = 240;
@@ -380,7 +390,7 @@ export function tlButton(id: string, out: TLButtonOut): TLButtonOut {
   out.cx = d !== null ? d.cx : 0;
   out.cy = d !== null ? d.cy : 0;
   out.size = d !== null ? d.size : 0;
-  out.hidden = false;
+  out.hidden = tlHiddenByDefault(id);
   if (o !== undefined) {
     if (o.cx !== undefined) out.cx = o.cx;
     if (o.cy !== undefined) out.cy = o.cy;
@@ -393,7 +403,7 @@ export function tlButton(id: string, out: TLButtonOut): TLButtonOut {
 /** Is button id hidden in the active profile */
 export function tlHidden(id: string): boolean {
   const o = tlActive().buttons[id];
-  return o !== undefined && o.hidden === true;
+  return o !== undefined ? o.hidden === true : tlHiddenByDefault(id);
 }
 
 /**

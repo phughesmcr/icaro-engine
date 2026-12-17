@@ -58,7 +58,7 @@ the new hashes in `content/base/tests/launcher_art_test.js`, which its failure p
 | --- | --- | --- |
 | Console, menus, sounds and QuakeC | done | standard Quake's pictures, not the mission packs' |
 | A HUD drawn by client QuakeC, along the top of the screen | done | health, the clock and coins of a map that has them, the list of players, and the results; made to be copied ([quakec](quakec.md#making-a-hud)). Without its program, the health is a line of text |
-| The start map: a course for one player or several, with two doors, a button, pads, a lift, a train and coins | done | `start`, made in TrenchBroom, and an example to copy ([trenchbroom](trenchbroom.md#a-course-with-checkpoints-and-a-finish)) |
+| The start map: a course for one player or several, with two doors, a button, pads, a lift, a train and coins | done | `start`, where the web page's Play begins ([web](web.md#how-a-launch-works)); made in TrenchBroom, and an example to copy ([trenchbroom](trenchbroom.md#a-course-with-checkpoints-and-a-finish)) |
 | Day and night, with rain and thunder now and then, over the start map's yard | done | a day is 5 minutes. For other maps too: `env_day` and `env_weather` ([trenchbroom](trenchbroom.md#day-night-and-weather)) |
 | A second room, `next` | done | a flat box for the tests. Nothing in the game leads to it, and its exit leads to `start` |
 | Doors, buttons, lifts, trains, triggers, teleporters, switchable and animated lights, and their sounds, for maps made for the base | done | Quake's names and keys, and how they differ: [README](../../content/base/qc/README.md#the-map-entities). Not tried with two players in a browser (unchecked) |

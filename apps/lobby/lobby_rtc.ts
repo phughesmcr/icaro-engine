@@ -36,14 +36,20 @@
 //                    host's content, revision its ICARO_REVISION
 //   LOBBY_HEARTBEAT  { players }                 host only, every 30 s
 //   LOBBY_SIGNAL     { to, kind, data }          kind: offer | answer | candidate
-//   LOBBY_LIST       { rtc: true }               to list public rooms hosted in
-//                                                browsers; an empty LIST doesn't
+//   LOBBY_LIST       { rtc: true, info }         to list public rooms hosted in
+//                                                browsers; an empty LIST doesn't.
+//                                                With info: true the reply is
+//                                                { publicRooms, rooms }, and
+//                                                publicRooms false means the
+//                                                lobby lists no player rooms
 //   LOBBY_JOIN       the room code as text, or { room, turnstile, renew }:
 //                    the code, a Turnstile token and a renewal ticket
 //   LOBBY_RENEW      { room, renew }: a connected joiner's fresh ICE
 //                    servers, answered with LOBBY_ROOMS and LOBBY_ICE
 // Replies:
-//   LOBBY_ROOMS          the room record, after LOBBY_HOST or LOBBY_JOIN; a
+//   LOBBY_ROOMS          the room list, after LOBBY_LIST; the room record,
+//                        after LOBBY_HOST or LOBBY_JOIN, where public is false
+//                        whatever the host asked if publicRooms is off; a
 //                        joiner's has iceTtl (seconds) and its renewal
 //                        ticket (renew) with TURN configured
 //   LOBBY_ICE            RTCIceServer[] for this client, after LOBBY_ROOMS;
@@ -214,6 +220,7 @@ export interface RtcLobbyOptions {
   iceTtlSeconds?: number | null;
   turnstile?: RtcTurnstile | null;
   blockedHosts?: string;
+  publicRooms?: boolean;
   store?: LobbyStore;
 }
 
@@ -303,6 +310,14 @@ export function Lobby_WantsRtcRooms(data: Uint8Array): boolean {
   if (data.length === 0) return false;
   const request = _parseJson(data);
   return request !== null && request.rtc === true;
+}
+
+/**
+ * True if a LOBBY_LIST payload asks for { publicRooms, rooms } in place of the
+ * bare array, which is all an older client reads.
+ */
+export function Lobby_WantsListInfo(data: Uint8Array): boolean {
+  return _parseJson(data)?.info === true;
 }
 
 /**
@@ -405,6 +420,8 @@ export class RtcLobby {
   limits: RtcLobbyLimits;
   /** client IPs that may not host (BLOCKED_HOSTS) */
   blockedHosts: Set<string>;
+  /** false: no room is public, whatever its host asks (PUBLIC_ROOMS) */
+  publicRooms: boolean;
   /** session id -> session */
   sessions: Map<string, RtcSession>;
   /** room code -> host session */
@@ -434,6 +451,7 @@ export class RtcLobby {
    * heartbeat mints fresh ones and sends them as LOBBY_ICE (null: never,
    * for STUN only or credentials that outlast any room).
    * blockedHosts: the BLOCKED_HOSTS setting (Lobby_ParseBlockedHosts).
+   * publicRooms: false makes every room private, so the public list is empty.
    * store: where the per-IP limits on hosting, joining and minting, and the
    * joiners' TURN sessions, are kept: memory unless the caller passes a
    * durable store (the Cloudflare lobby). Each socket's frame limit stays in
@@ -447,9 +465,11 @@ export class RtcLobby {
     limits = RTC_LOBBY_LIMITS,
     turnstile = null,
     blockedHosts = "",
+    publicRooms = true,
     store = createMemoryStore(),
   }: RtcLobbyOptions = {}) {
     this.blockedHosts = Lobby_ParseBlockedHosts(blockedHosts);
+    this.publicRooms = publicRooms;
     this.iceServers = iceServers;
     this.iceRefreshMs = iceRefreshMs;
     this.iceTtlSeconds = iceTtlSeconds;
@@ -561,7 +581,11 @@ export class RtcLobby {
       RTC_ROOM_CODE_PATTERN.test(room.id) &&
       this.rooms.has(room.id) === false
     ) {
-      session.room = { ...room };
+      // A room stored as public stays so only while the list is on
+      session.room = {
+        ...room,
+        public: room.public === true && this.publicRooms,
+      };
       this.rooms.set(session.room.id, session);
     } else if (
       session.role === "joiner" && RTC_ROOM_CODE_PATTERN.test(joined) &&
@@ -852,7 +876,7 @@ export class RtcLobby {
     }
     // Only the public list shows a name to strangers
     const hostName = Room_SanitizeHostName(config.hostName);
-    const isPublic = config.public === true;
+    const isPublic = config.public === true && this.publicRooms;
     if (isPublic && Lobby_RoomNameAllowed(hostName) === false) {
       return [_error(s.sid, NAME_NOT_ALLOWED)];
     }

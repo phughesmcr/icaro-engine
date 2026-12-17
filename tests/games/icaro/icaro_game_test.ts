@@ -30,7 +30,11 @@ import {
 import { srcCommand } from "../../../src/console/cmd_state.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { cvarFindVar, cvarSet } from "../../../src/console/cvar.ts";
-import { STAT_HEALTH } from "../../../src/sim/limits.ts";
+import {
+  STAT_ACTIVEWEAPON,
+  STAT_HEALTH,
+  STAT_WEAPON,
+} from "../../../src/sim/limits.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
 import { hostWriteConfiguration } from "../../../src/host/startup.ts";
@@ -181,6 +185,19 @@ Deno.test("icaro: it plays the base's maps", async () => {
   assertEqual(cls.signon, SIGNONS, "cls.signon");
   assertEqual(localServer().name, GD_BASE_MAPS.next, "map");
   assertEqual(cl.stats[STAT_HEALTH], 100, "health");
+
+  // the base's player has no weapons, so the touch controls show no weapon
+  // buttons; a game over the base has them once its player does
+  const client = gameClientState.client!;
+  assertEqual(client.hasWeapons(cl.items, cl.stats), false, "the base");
+  const sigils = 0xf0000000 | 0;
+  assertEqual(client.hasWeapons(sigils, cl.stats), false, "sigils");
+  assertEqual(client.hasWeapons(1, cl.stats), true, "a shotgun");
+  for (const stat of [STAT_WEAPON, STAT_ACTIVEWEAPON]) {
+    const stats = cl.stats.slice();
+    stats[stat] = 1;
+    assertEqual(client.hasWeapons(0, stats), true, "stat " + stat);
+  }
 
   const time = cl.time;
   await frames(72);

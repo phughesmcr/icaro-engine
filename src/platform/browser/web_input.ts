@@ -6,6 +6,7 @@
 import { URL_SAFE } from "../trust.ts";
 import { type InputDriver } from "../ports/input_port.ts";
 import { inWebPort } from "../ports/in_web_port.ts";
+import { touchArea } from "../ports/touch_port.ts";
 import {
   ca_connected,
   CSIE_MOUSEABS,
@@ -76,6 +77,7 @@ import {
 import { audioPort } from "../ports/audio_port.ts";
 import { type CvarDesc, vidState } from "../vid_state.ts";
 import {
+  touch_lefthanded,
   touchAimAssistFrame,
   touchDisable,
   touchEnable,
@@ -2513,13 +2515,18 @@ export function inIsMobile(): boolean {
 export function inUpdateTouch(): void {
   touchAimAssistFrame();
 
-  if (!touchMode) return;
+  if (!touchMode) {
+    touchArea.active = false;
+    return;
+  }
 
   touchFrame();
 
   // A new game starts with the touch overlay, even if a pad hid it last time
   const cls = inWebPort.cls;
   if (cls === null || cls.state !== ca_connected) gamepadHidTouch = false;
+  touchArea.active = !gamepadHidTouch;
+  touchArea.leftHanded = touch_lefthanded.value !== 0;
 
   if (_keyDest() === key_menu || keyModalActive()) {
     // In menu, or a yes/no prompt over the game (sv_autoload 1), which is

@@ -365,6 +365,12 @@ export interface GameClient {
    * hide the view model (Quake: invisibility). Called every frame.
    */
   hidesViewModel(items: number): boolean;
+  /**
+   * Web-only: whether the player has weapons, from the item bits and stats
+   * (cl.items, cl.stats). The touch controls show the weapon buttons only
+   * then. Called every frame.
+   */
+  hasWeapons(items: number, stats: ArrayLike<number>): boolean;
 
   // The screen, which belongs on GameClient:
   // core's keys.ts and console.ts and host/commands/ reach it through here

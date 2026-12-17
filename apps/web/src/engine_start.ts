@@ -46,6 +46,16 @@ import {
   comUserFiles,
   comUserPaks,
 } from "../../../src/fs/game_files.ts";
+import { BASE_PATH_ID } from "../../../src/fs/pak_format.ts";
+import {
+  autosaveParseMeta,
+  autosaveReadMeta,
+  autosaveReadSlot,
+  autosaveUrlBlocksOffer,
+} from "../../../src/platform/browser/autosave.ts";
+import { web_autosave } from "../../../src/host/commands/save_page.ts";
+import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
+import { SAVE_STORAGE_PREFIX } from "../../../src/platform/save_names.ts";
 import { pakDropPrefetched } from "../../../src/platform/pak_prefetch.ts";
 import {
   serverWorkerPrintNotStarted,
@@ -57,8 +67,13 @@ import { scrModalMessage } from "../../../src/ui/screen/modal.ts";
 import { rtcLobbySetReloadOffer } from "../../../src/platform/browser/net/rtc_lobby.ts";
 import { clSetPrintHook } from "../../../src/client/net/parse/svc.ts";
 import { keyState } from "../../../src/console/keys/key_state.ts";
+import { keyModalActive } from "../../../src/console/keys/keys.ts";
 import { key_menu } from "../../../src/platform/key_codes.ts";
-import { ca_connected, SIGNONS } from "../../../src/host/client_port.ts";
+import {
+  ca_connected,
+  ca_disconnected,
+  SIGNONS,
+} from "../../../src/host/client_port.ts";
 import {
   STAT_HEALTH,
   STAT_MONSTERS,
@@ -74,7 +89,7 @@ import {
   a11yServerPrint,
 } from "../../../src/platform/browser/a11y_mirror.ts";
 import type { A11yGame } from "../../../src/platform/browser/a11y_mirror.ts";
-import { cbufAddText } from "../../../src/console/cmd.ts";
+import { cbufAddText, cbufIsEmpty } from "../../../src/console/cmd.ts";
 import {
   netAcceptLobby,
   netLobbyJoinURL,
@@ -190,6 +205,47 @@ function engineCanvas(): HTMLCanvasElement {
 /** Whether a game (not a demo) is running: what a PWA relaunch asks. */
 export function engineIsPlaying(): boolean {
   return cls.state === ca_connected && cls.demoplayback === false;
+}
+
+/**
+ * Not in any engine. Whether this visit should start Icaro's `start` map:
+ * Icaro's base has no attract demos, so one that asks for nothing else would
+ * be left at the console. Not for a URL that says what to play (?map=, ?room=,
+ * ?connect=, ?agent=), other content, or a game directory over the base with
+ * a quake.rc of its own (quakeRcPathId, comFindFile's, is then above the
+ * base's). quake.rc can't do this: joins and links run the base's too.
+ */
+export function engineStartMapWanted(
+  base: string | null,
+  search: string,
+  quakeRcPathId: number,
+): boolean {
+  return base === "icaro" && autosaveUrlBlocksOffer(search) === false &&
+    quakeRcPathId <= BASE_PATH_ID;
+}
+
+/**
+ * What to do about a wanted `start` map, asked after each frame until it isn't
+ * "wait". "drop": something else has started or asked for a game, or none can
+ * run. "wait": a command or a question is pending, or the "Continue your last
+ * game?" offer (host/commands/save_page.ts) is still to come: a new game
+ * would cancel it and, once spawned, discard its save.
+ */
+export function engineStartMapStep(): "wait" | "start" | "drop" {
+  const link = localServerLink();
+  // map, load, connect and disconnect set demonum -1; startdemos fills demos
+  if (
+    link === null || link.spawning === true || localServer().active ||
+    cls.state !== ca_disconnected || cls.demonum === -1 || cls.demos[0] !== ""
+  ) return "drop";
+  if (keyModalActive() || cbufIsEmpty() === false) return "wait";
+  const now = Date.now();
+  if (
+    web_autosave.value !== 0 &&
+    autosaveParseMeta(autosaveReadMeta(), now) !== null &&
+    storageGetSetting(SAVE_STORAGE_PREFIX + autosaveReadSlot(now)) !== null
+  ) return "wait";
+  return "start";
 }
 
 // What the accessibility mirror (src/platform/browser/a11y_mirror.ts) reads
@@ -564,6 +620,17 @@ export async function engineStart(
     get: () => vidState.renderer,
   });
 
+  const quakeRc = comFindFile("quake.rc");
+  let startMapPending = engineStartMapWanted(
+    base,
+    location.search,
+    quakeRc !== null ? quakeRc.pathId : BASE_PATH_ID,
+  );
+  // as the menu's New Game does; ?listen= keeps the game's mode, as with ?map=
+  const startMapCommands =
+    (urlCfg.listen === null ? "maxplayers 1\ndeathmatch 0\ncoop 0\n" : "") +
+    "map start\n";
+
   let oldtime = performance.now() / 1000;
 
   // The browser's frame loop (agent lockstep runs its own tics, and its
@@ -593,7 +660,14 @@ export async function engineStart(
     // (apps/headless/agent/observe.ts agentStep)
     if (agentLockstep()) return false;
 
-    return guardedHostFrame(time);
+    const ran = guardedHostFrame(time);
+    // after a frame, so quake.rc and the saved config have run
+    if (startMapPending && ran !== false) {
+      const step = engineStartMapStep();
+      if (step === "start") cbufAddText(startMapCommands);
+      startMapPending = step === "wait";
+    }
+    return ran;
   };
   const loopFrame = hostHiddenInit(frame);
   vidStartFrameLoop(
