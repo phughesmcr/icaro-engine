@@ -199,7 +199,7 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
     const batchedMesh = new THREE.BatchedMesh(
       m.totalGeoms,
       m.totalVerts,
-      0, // no indices (non-indexed geometry)
+      rFanIndexCount(m),
       material,
     );
     rNameWorldBatch(
@@ -241,7 +241,7 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
     const batchedMesh = new THREE.BatchedMesh(
       group.totalGeoms,
       group.totalVerts,
-      0, // no indices (non-indexed geometry)
+      rFanIndexCount(group),
       material,
     );
 
@@ -452,7 +452,7 @@ export function rMergeWorldBatchGroups(
         regions.set(cell, m);
         merged.push(m);
       }
-      m.totalVerts += desc.vertexCount[sd.surface];
+      m.totalVerts += rFanVertexCount(desc.vertexCount[sd.surface]);
       m.totalGeoms++;
       m.items.push({ sd, ref, texture });
     }
@@ -587,7 +587,7 @@ export function rCollectWorldBatchGroups(
       batchGroups.set(texKey, group);
     }
 
-    group.totalVerts += vertCount;
+    group.totalVerts += rFanVertexCount(vertCount);
     group.totalGeoms++;
     group.surfaceData.push({
       surface: k,
@@ -599,10 +599,65 @@ export function rCollectWorldBatchGroups(
   return batchGroups;
 }
 
+// A polygon's vertices in the descriptor are rFillPolyArrays' triangle list:
+// triangle i is vertices 0, i + 2, i + 1. A world batch holds each vertex once
+// and draws the same triangles through an index.
+
+/** The distinct vertices of a polygon whose triangle list has `count`. */
+function rFanVertexCount(count: number): number {
+  return count / 3 + 2;
+}
+
+/** The indices of `totalGeoms` polygons of `totalVerts` distinct vertices. */
+function rFanIndexCount(
+  { totalVerts, totalGeoms }: { totalVerts: number; totalGeoms: number },
+): number {
+  return (totalVerts - 2 * totalGeoms) * 3;
+}
+
+/** The list vertex that is polygon vertex `j`. */
+function rFanVertex(j: number): number {
+  return j === 0 ? 0 : j === 1 ? 2 : 3 * j - 5;
+}
+
+/**
+ * Copies the distinct vertices of the polygon at list vertex `first` of `data`,
+ * `size` values each, into `out`, in the polygon's order.
+ */
+function rCopyFanVertices(
+  data: Float32Array | Uint8Array,
+  first: number,
+  size: number,
+  out: Float32Array | Uint8Array,
+): void {
+  const n = out.length / size;
+  for (let j = 0; j < n; j++) {
+    const v = first + rFanVertex(j);
+    for (let c = 0; c < size; c++) out[j * size + c] = data[v * size + c];
+  }
+}
+
+/**
+ * rCopyFanVertices for lightmap coordinates, packed as unorm16. A lit surface's
+ * are inside its lightmap block, so in 0 to 1, and a step is 1/257 of a luxel
+ * of a BLOCK_WIDTH block; an unlit batch reads none.
+ */
+function rPackLightmapCoords(
+  data: Float32Array,
+  first: number,
+  out: Uint16Array,
+): void {
+  for (let j = 0; j < out.length / 2; j++) {
+    const v = (first + rFanVertex(j)) * 2;
+    out[j * 2] = Math.min(1, Math.max(0, data[v])) * 65535 + 0.5;
+    out[j * 2 + 1] = Math.min(1, Math.max(0, data[v + 1])) * 65535 + 0.5;
+  }
+}
+
 // Scratch BufferGeometry per triangle count for rWorldSurfaceGeometry; kept
 // across map loads (world polygons have few distinct vertex counts)
 const _worldScratchGeoms = new Map<number, THREE.BufferGeometry>();
-// the same with texLayer and lmPage attributes (merged batches)
+// the same with a layerPage attribute (merged batches)
 const _worldLayerScratchGeoms = new Map<number, THREE.BufferGeometry>();
 
 /**
@@ -627,15 +682,23 @@ export function rWorldSurfaceGeometry(
     _worldScratchGeoms;
   let geometry = scratch.get(numTriangles);
   if (geometry === undefined) {
-    const n = numTriangles * 3;
+    const n = rFanVertexCount(count);
     geometry = new THREE.BufferGeometry();
+    const index = new Uint32Array(count);
+    for (let i = 0; i < numTriangles; i++) {
+      index[i * 3 + 1] = i + 2;
+      index[i * 3 + 2] = i + 1;
+    }
+    geometry.setIndex(new THREE.BufferAttribute(index, 1));
     geometry.setAttribute(
       "position",
       new THREE.BufferAttribute(new Float32Array(n * 3), 3),
     );
+    // three.js's batch node reads a normal in every batched shader, and warns
+    // without one; no world material draws from it, so it is 4 bytes of zeros
     geometry.setAttribute(
       "normal",
-      new THREE.BufferAttribute(new Float32Array(n * 3), 3),
+      new THREE.BufferAttribute(new Int8Array(n * 4), 4, true),
     );
     geometry.setAttribute(
       "uv",
@@ -643,43 +706,44 @@ export function rWorldSurfaceGeometry(
     );
     geometry.setAttribute(
       "uv1",
-      new THREE.BufferAttribute(new Float32Array(n * 2), 2),
+      new THREE.BufferAttribute(new Uint16Array(n * 2), 2, true),
     );
     geometry.setAttribute(
       "lmStyles",
       rLightStylesAttribute(new Uint8Array(n * 4)),
     );
     if (texLayer !== null) {
+      // Int16 holds any layer, animation slot and block layer. Normalised,
+      // because WebGPU widens other 16-bit integers to 32.
       geometry.setAttribute(
-        "texLayer",
-        new THREE.BufferAttribute(new Float32Array(n), 1),
-      );
-      geometry.setAttribute(
-        "lmPage",
-        new THREE.BufferAttribute(new Float32Array(n), 1),
+        "layerPage",
+        new THREE.BufferAttribute(new Int16Array(n * 2), 2, true),
       );
     }
     scratch.set(numTriangles, geometry);
   }
+  const attrs = geometry.attributes;
   if (texLayer !== null) {
-    geometry.attributes.texLayer.array.fill(texLayer);
-    geometry.attributes.lmPage.array.fill(lmPage < 0 ? 0 : lmPage);
+    const layerPage = attrs.layerPage.array as Int16Array;
+    for (let i = 0; i < layerPage.length; i += 2) {
+      layerPage[i] = texLayer;
+      layerPage[i + 1] = lmPage < 0 ? 0 : lmPage;
+    }
   }
 
-  const attrs = geometry.attributes;
-  const end = first + count;
-  (attrs.position.array as Float32Array).set(
-    desc.position.subarray(first * 3, end * 3),
+  rCopyFanVertices(
+    desc.position,
+    first,
+    3,
+    attrs.position.array as Float32Array,
   );
-  (attrs.normal.array as Float32Array).set(
-    desc.normal.subarray(first * 3, end * 3),
-  );
-  (attrs.uv.array as Float32Array).set(desc.uv.subarray(first * 2, end * 2));
-  (attrs.uv1.array as Float32Array).set(
-    desc.lmUv.subarray(first * 2, end * 2),
-  );
-  (attrs.lmStyles.array as Uint8Array).set(
-    desc.lmStyles.subarray(first * 4, end * 4),
+  rCopyFanVertices(desc.uv, first, 2, attrs.uv.array as Float32Array);
+  rPackLightmapCoords(desc.lmUv, first, attrs.uv1.array as Uint16Array);
+  rCopyFanVertices(
+    desc.lmStyles,
+    first,
+    4,
+    attrs.lmStyles.array as Uint8Array,
   );
   return geometry;
 }
