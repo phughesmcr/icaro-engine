@@ -39,6 +39,7 @@ import {
   SV_MOVE_FLOOD_RATE,
 } from "../../src/server/state.ts";
 import { CLIENT_OK } from "../../src/platform/trust.ts";
+import { sysSetClockOverride } from "../../src/platform/sys.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { szClear } from "../../src/net/sizebuf.ts";
 import { cmdAddCommand, cmdExecuteString } from "../../src/console/cmd.ts";
@@ -701,7 +702,7 @@ Deno.test("the flood limit holds a flooding client to its rate", () => {
 Deno.test("a move over the flood limit changes nothing", async () => {
   const { queue, edict, client, read } = await reader();
   client.moveTokens = 1;
-  client.moveTime = Infinity; // no refill
+  client.moveTime = 100; // no refill: the clock below stays here
   client.movesLimited = 0;
   client.name = "flood";
 
@@ -715,9 +716,12 @@ Deno.test("a move over the flood limit changes nothing", async () => {
   const quiet = globalThis.__ICARO_QUIET_LOGS;
   console.log = (line) => printed.push(line);
   globalThis.__ICARO_QUIET_LOGS = true;
+  // netGetMessage reads the clock before each message
+  sysSetClockOverride(() => 100);
   try {
     assert(read(), "client kept");
   } finally {
+    sysSetClockOverride(null);
     console.log = log;
     globalThis.__ICARO_QUIET_LOGS = quiet;
   }
