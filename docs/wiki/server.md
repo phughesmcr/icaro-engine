@@ -46,11 +46,11 @@ developer tools.
 
 A page always runs its server in a Worker, so a slow
 server frame doesn't hold up drawing, and a room that a player hosts runs on when
-their page is busy. It costs about one frame of latency, and memory: on `lq_e1m1`
-72 MB when last counted apart from the page's, and less since ([perf](perf.md)). The
-page starts it before fetching its own paks, gives it the ones it fetched whole, and
-doesn't wait for it: a game started meanwhile begins when it is ready. If the Worker
-can't start, single player and hosting are unavailable.
+their page is busy. It costs about one frame of latency and the memory of a second
+copy of the map ([perf](perf.md)). The page starts it before fetching its own paks,
+gives it the ones it fetched whole, and doesn't wait for it: a game started meanwhile
+begins when it is ready. If the Worker can't start, single player and hosting are
+unavailable.
 
 The Worker reads the player's own files from the browser's storage as it needs them,
 and lets go of them once a map has loaded. Replacing or removing the running game's
@@ -127,7 +127,7 @@ Known limits of prediction:
 | `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
 | Armour, ammo and shells above 255 on the HUD | QS, IW | missing | 300 shells show as 44; the client can read more |
 | Quakespasm-Spiked's additions to a save: precaches, light styles above 63 and `serverflags` | QSS | missing | particle effects are kept |
-| Spectators, a join password, choosing the next map in a browser's room | QW, FTE | missing | a room on the game server takes a list of maps |
+| A join password, and choosing the next map in a browser's room | QW, FTE | missing | a room on the game server takes a list of maps |
 | Entities from a second BSP file | FTE | missing | |
 
 ## Open issues
