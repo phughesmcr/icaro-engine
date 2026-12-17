@@ -3,7 +3,24 @@
 // snapshot calls compose.ts itself, so it can't see that call.
 import { assertEquals, assertStrictEquals } from "@std/assert";
 
-const { engineParseURL } = await import("../src/engine_start.ts");
+const { engineParseURL, engineStartMapStep, engineStartMapWanted } =
+  await import("../src/engine_start.ts");
+const { cls } = await import("../../../src/client/session.ts");
+const { setLocalServerLink } = await import(
+  "../../../src/host/local_server.ts"
+);
+const { web_autosave } = await import(
+  "../../../src/host/commands/save_page.ts"
+);
+const { AUTOSAVE_SLOT, autosaveConsume, autosaveWriteMeta } = await import(
+  "../../../src/platform/browser/autosave.ts"
+);
+const { storageRemoveSetting, storageSetSetting } = await import(
+  "../../../src/platform/ports/storage_port.ts"
+);
+const { SAVE_STORAGE_PREFIX } = await import(
+  "../../../src/platform/save_names.ts"
+);
 const { storagePort, userdataDriverRecord } = await import(
   "../../../src/platform/ports/userdata_port.ts"
 );
@@ -49,4 +66,54 @@ Deno.test("the page's URL may set a menu page's cvar, but no unknown name", () =
   assertEquals(cfg.messages, [
     'Ignoring cfg.bogus "1" (not a setting a link may change)',
   ]);
+});
+
+Deno.test("Icaro's base starts its start map when nothing else was asked for", () => {
+  const wanted = (search, base = "icaro", quakeRcPathId = 1) =>
+    engineStartMapWanted(base, search, quakeRcPathId);
+  assertEquals(wanted(""), true);
+  assertEquals(wanted("?base=icaro&game=mymod&skill=2"), true);
+  for (
+    const search of ["?map=a", "?room=ABCD", "?connect=x", "?agent=lockstep"]
+  ) {
+    assertEquals(wanted(search), false, search);
+  }
+  // other content's quake.rc runs its demo loop
+  assertEquals(wanted("", "librequake"), false);
+  assertEquals(wanted("", null), false);
+  // a game directory with a quake.rc of its own
+  assertEquals(wanted("?game=mymod", "icaro", 2), false);
+});
+
+Deno.test("the start map waits for the Continue answer, and yields to any other game", () => {
+  const link = { spawning: false };
+  const view = { active: false };
+  setLocalServerLink(view, link);
+  const demonum = cls.demonum;
+  const slot = SAVE_STORAGE_PREFIX + AUTOSAVE_SLOT;
+  try {
+    assertEquals(engineStartMapStep(), "start");
+
+    // starting a game then would discard this save
+    autosaveWriteMeta(Date.now(), "start");
+    storageSetSetting(slot, "save");
+    assertEquals(engineStartMapStep(), "wait");
+    web_autosave.value = 0; // nothing will be offered
+    assertEquals(engineStartMapStep(), "start");
+    web_autosave.value = 1;
+    autosaveConsume(); // "no"
+    assertEquals(engineStartMapStep(), "start");
+
+    link.spawning = true; // "yes", or the menu's New Game
+    assertEquals(engineStartMapStep(), "drop");
+    link.spawning = false;
+    cls.demonum = -1; // a map, load or connect command
+    assertEquals(engineStartMapStep(), "drop");
+  } finally {
+    cls.demonum = demonum;
+    web_autosave.value = 1;
+    autosaveConsume();
+    storageRemoveSetting(slot);
+    setLocalServerLink(null, null);
+  }
 });

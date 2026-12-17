@@ -31,8 +31,10 @@ What a launch starts (`introWant`):
    ([base-content.md](base-content.md): a pak built from `content/base/`, which the dev
    server and the built client serve). `icaro` downloads nothing but its pak.
 2. Otherwise `?game=` means id's data: mission packs and add-ons need it.
-   `?room=`, `?connect=` and `?map=` mean LibreQuake: lobby rooms run its maps, and agent
-   links such as `?map=lq_e1m1` name its maps.
+   `?room=` alone means Icaro's base: the lobby says what the room runs, and the
+   page moves there (`checkContent` in `rtc_lobby.ts`). `?connect=` and `?map=`
+   mean LibreQuake: a server doesn't say what it runs, and agent links such as
+   `?map=lq_e1m1` name its maps.
 3. A link that asks for id's data when none is stored says so, offers LibreQuake
    and takes the player's `.pak` files: id's, a mission pack's, the rerelease's
    or a mod's (see Your Quake data below). LibreQuake then plays without the
@@ -82,9 +84,11 @@ restored when it starts.
 ## Multiplayer
 
 The card takes a room code (8 letters and digits, typed in either case) and loads the page again at `?room=`,
-keeping `?server=`. That is a room link like any other: with
-LibreQuake here the game starts and joins, else the link's page offers the
-download first (`icaro_played` is written only in the first case). Hosting and
+keeping `?server=`. That is a room link like any other, so it starts on Icaro's
+base (with LibreQuake installed, or for someone who has played here, without
+another press; `icaro_played` is written only in the first case). A room on
+LibreQuake then loads the page again with `?base=librequake`, which offers the
+download first when it isn't here. Hosting and
 browsing rooms stay in the game's Multiplayer menu. A `?room=` link that shows
 the launcher, as on a first visit, has a Multiplayer card with its code, when it
 is a code's shape (in upper case), and no field.
