@@ -95,5 +95,5 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 - A change made for speed is judged by interleaved runs of both builds, against
   a 5% gate.
 - There is no low-end preset until a low-end device shows the need. The setting
-  that has helped most so far is the number of pixels (`vid_dprcap`, `r_scale`,
+  that has helped most so far is the number of pixels (`vid_viewlimit`, `r_scale`,
   `vid_dynres`).

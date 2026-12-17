@@ -51,6 +51,14 @@ to the canvas after every pass. VR keeps that path.
 
 A target is freed at the end of a frame that has no view of its size.
 
+The target can be smaller than the canvas, so the 2D layer stays sharp while the 3D
+view costs less. `vid_viewlimit` ("3D resolution" in the menu) caps the view at the
+number of pixels in a 16:9 picture of that many lines, whatever the canvas's shape:
+1440, the default, is 2560x1440, and 0 is no limit. `r_scale` and `?scale=` ask for a
+fraction of the canvas, and the smaller of the two wins; a `vid_dynres` step then
+shrinks it further. The view is stretched back smoothly where the limit sets its size,
+and with hard pixels under `r_scale`. CSQC's render targets keep their own size.
+
 ### When the browser takes the graphics card away
 
 A browser can drop a page's graphics context at any time, and Three.js can't
