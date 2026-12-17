@@ -173,10 +173,10 @@ A guest joins each room with its own DTLS certificate, kept in the browser for a
 day (IndexedDB `icaro-room-certificates`, by room code), and the host knows it by
 the fingerprint in the offer. The lobby relays that offer. Another room gets
 another certificate, and nothing new is sent on the wire. It doesn't stop a
-private window, a browser that
-won't store the certificate, after a reload, or a modified client. Tabs of one
-browser share the certificate, so a kick covers them all. In a room open
-for more than a day, the certificate expires and the player gets back in.
+private window, another browser or device, cleared site data, a modified client,
+or, where the browser won't store the certificate, a reload. Tabs of one browser
+share the certificate, so a kick covers them all. In a room open for more than a
+day, the certificate expires and the player gets back in.
 
 ## Features
 
