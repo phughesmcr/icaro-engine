@@ -17,7 +17,8 @@ import {
   cvarSetTemporary,
   cvarVariableValue,
 } from "../../console/cvar.ts";
-import { vidState } from "../../platform/vid_state.ts";
+import { sysFloatTime } from "../../platform/sys.ts";
+import { vidState, vidViewScale } from "../../platform/vid_state.ts";
 
 /** 0 means off for each, and it applies from the next frame. */
 const DEFAULT_CVARS = [
@@ -146,11 +147,11 @@ export function benchStop(reason: string): void {
   report(r);
 }
 
-/** Once a frame, before it is drawn; `now` in seconds. */
-export function benchFrame(gpu: BenchGpu, now: number): void {
+/** Once a frame, before it is drawn; `now` (seconds) is the tests'. */
+export function benchFrame(gpu: BenchGpu, now?: number): void {
   if (run === null) return;
   try {
-    step(run, gpu, now);
+    step(run, gpu, now ?? sysFloatTime());
   } catch (error) {
     benchStop("error");
     throw error;
@@ -226,6 +227,12 @@ function report(r: BenchRun): void {
   const api = renderer?.backend.isWebGPUBackend === true ? "WebGPU" : "WebGL2";
   const { width = 0, height = 0 } = renderer?.domElement ?? {};
   conPrintf("r_bench: %s %ix%i\n", api, width, height);
+  // r_scale and vid_viewlimit shrink the 3D view, not the canvas
+  conPrintf(
+    "3D scale %s, dynres step %s\n",
+    vidViewScale(width * height).toFixed(2),
+    vidState.vidDynScale.toFixed(2),
+  );
   conPrintf(
     "host_maxfps %i, vid_vsync %i\n",
     cvarVariableValue("host_maxfps"),
@@ -264,5 +271,9 @@ function report(r: BenchRun): void {
     });
   }
   if (bases[1] === null) conPrintf("No GPU times on this device.\n");
-  conPrintf("A diff under the spread is noise.\n");
+  conPrintf(
+    r.slot < 2 * r.variants.length ?
+      "One round: noise can't be judged.\n" :
+      "A diff under the spread is noise.\n",
+  );
 }

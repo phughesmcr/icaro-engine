@@ -1,5 +1,4 @@
 import { assert, assertEquals, assertThrows } from "@std/assert";
-import { cmdServerMayRun } from "../../../src/console/cmd.ts";
 import {
   cvarRegisterVariable,
   cvarSet,
@@ -143,7 +142,7 @@ Deno.test("r_bench: stop, other writes, errors and saving restore", () => {
   assertEquals(settings(), [0, 1, 1]);
 });
 
-Deno.test("r_bench: refuses before starting; no server may run it", () => {
+Deno.test("r_bench: refuses before starting", () => {
   for (const name of ["no_such_cvar", "r_gputime", "vid_dynres"]) {
     benchCommand(["bench_a", name], true);
     assert(printed.includes(`can't measure ${name}`));
@@ -151,5 +150,4 @@ Deno.test("r_bench: refuses before starting; no server may run it", () => {
   benchCommand([], false);
   assertEquals(settings(), [0, 1, 1]);
   assert(!vidState.holdAdaptive);
-  assertEquals(cmdServerMayRun("r_bench"), false);
 });

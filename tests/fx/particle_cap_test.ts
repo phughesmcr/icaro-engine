@@ -153,6 +153,12 @@ Deno.test("the particle limit stays full with few particles, uneven frames, a he
     run(4, 1 / 60);
     slowFor(1.2);
     assertEqual(measureLimit(), 12000, "2 is everywhere");
+    run(4, 1 / 60);
+    slowFor(1.2);
+    vidState.holdAdaptive = true; // r_bench
+    slowFor(3);
+    vidState.holdAdaptive = false;
+    assertEqual(measureLimit(), 12000, "r_bench keeps it where it was");
     run(1, 1 / 30, true);
     assertEqual(measureLimit(), full, "holding lifts it");
   });

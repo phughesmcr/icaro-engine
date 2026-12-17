@@ -86,6 +86,30 @@ Deno.test("VID_DynResFrame puts the full scale back when off or held", async () 
   });
 });
 
+Deno.test("VID_DynResFrame keeps the step while r_bench holds it", () => {
+  withRenderer(1, () => {
+    vid_dynres.value = 1;
+    Object.assign(dynresState, dynresNewState());
+    let now = 100;
+    const run = (hz: number, seconds: number) => {
+      for (let i = 0; i < hz * seconds; i++) {
+        vidDynResFrame(72, false, now += 1 / hz);
+      }
+    };
+    run(72, 5);
+    vidState.holdAdaptive = true;
+    run(30, 5);
+    const held = dynresState.level;
+    vidState.holdAdaptive = false;
+    run(30, 3);
+    const after = dynresState.level;
+    vid_dynres.value = 0;
+    vidDynResFrame(72, false, now);
+    Object.assign(dynresState, dynresNewState());
+    if (held !== 0 || after === 0) throw new Error(`${held} then ${after}`);
+  });
+});
+
 Deno.test("VID_DynResFrame caps the expected rate on touch devices", () => {
   const touch = vidState.touchPrimary;
   try {

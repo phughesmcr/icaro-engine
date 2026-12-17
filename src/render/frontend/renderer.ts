@@ -7,7 +7,6 @@
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { partCapFrame } from "../../fx/particle_cap.ts";
 import { rReadPointFileF } from "../../fx/particles.ts";
-import { sysFloatTime } from "../../platform/sys.ts";
 import { isXRActive, vid_vsync } from "../../platform/vid_state.ts";
 import type {
   DebugServerView,
@@ -134,7 +133,7 @@ export function createRenderer(scene: Scene): Renderer {
     beginFrame(maxfps, timedemo, now) {
       qualityCheck();
       scene.beginFrame(maxfps, timedemo, now);
-      benchFrame(scene, sysFloatTime());
+      benchFrame(scene);
       partCapFrame(
         maxfps,
         dynresHeld(timedemo, isXRActive(), vid_vsync.value),
