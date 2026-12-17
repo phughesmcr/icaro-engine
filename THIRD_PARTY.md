@@ -64,16 +64,17 @@ that two branches adding entries rarely touch the same lines:
   ([archived post](https://web.archive.org/web/20251111090805/https://nitter.tiekoetter.com/ID_AA_Carmack/status/1858891526996169135)).
 
 - **id Software's QuakeC.** `content/base/qc/defs.qc` shares its declarations,
-  and `client.qc` and `targets.qc` follow parts of it; `movers.qc` and
-  `triggers.qc` redo its entities and may. Compiled into the base's
+  and `client.qc`, `targets.qc`, `movers.qc` and `triggers.qc` follow parts of
+  it. Compiled into the base's
   `progs.dat`, which the client ships. Copyright id Software. Licence:
   [GPL-2.0-or-later](LICENSE). Source:
   [id-Software/Quake-Tools](https://github.com/id-Software/Quake-Tools/tree/master/qcc/v101qc).
-- **TrenchBroom's Quake game configuration.**
+- **TrenchBroom's Quake game files.**
   `content/trenchbroom/Icaro/GameConfig.cfg` shares its file system and material
-  settings and some of its tags. Licence:
+  settings and some of its tags, and `CompilationProfiles.cfg` most of its
+  lines. Licence:
   [GPL-3.0](https://github.com/TrenchBroom/TrenchBroom/blob/master/LICENSE.txt).
-  **Not confirmed:** whether the file was copied from it. Source:
+  **Not confirmed:** whether the files were copied from them. Source:
   [TrenchBroom/TrenchBroom](https://github.com/TrenchBroom/TrenchBroom).
 
 ## Images, icons and fonts

@@ -106,8 +106,7 @@ under the GPL. For a game built on Icaro:
   proprietary.** Shipping a separate work alongside the engine doesn't by itself
   bring it under the GPL ([section 2](LICENSE), "mere aggregation").
 - **QuakeC you write yourself:** the project's view is that it is a separate work
-  run by the engine, as Quake mods are. This isn't legal advice. QuakeC copied
-  from GPL sources, id's included, stays under the GPL.
+  run by the engine, as Quake mods are. This isn't legal advice.
 - **Icaro's starter content is free to copy:** you may take it under CC0, with
   no conditions, or under the GPL, version 2 or later. It includes the HUD, maps,
   textures (also those compiled into your maps), sounds, the console font and the

@@ -24,8 +24,7 @@ The files here, and what Icaro's generators make from them:
   except those below.
 - **Textures**: Icaro's map textures, in `icaro.wad` (`deno task wad`) and
   inside maps compiled with it.
-- **TrenchBroom**: `trenchbroom/Icaro/Icaro.fgd`, `CompilationProfiles.cfg` and
-  `initial.map`.
+- **TrenchBroom**: `trenchbroom/Icaro/Icaro.fgd` and `initial.map`.
 
 The code that generates the art (`base/gen/`, `tools/`) and the tests
 (`base/tests/`) are engine code, under the GPL. What the generators write is
@@ -35,11 +34,10 @@ content, as above.
 
 | What | Terms | Why |
 | --- | --- | --- |
-| `base/qc/defs.qc` | GPL-2.0-or-later | Shares id Software's `defs.qc` declarations |
-| `base/qc/client.qc`, `targets.qc` | GPL-2.0-or-later | Parts follow id's QuakeC |
-| `base/qc/movers.qc`, `triggers.qc` | GPL-2.0-or-later | Redo Quake's entities; may follow id's QuakeC |
+| `base/qc/defs.qc` | GPL-2.0-or-later | Declares the engine's interface as id Software's `defs.qc` does |
+| `base/qc/client.qc`, `targets.qc`, `movers.qc`, `triggers.qc` | GPL-2.0-or-later | Parts follow id's QuakeC |
 | `base/qc/progs.dat` | GPL-2.0-or-later | Compiled from the files above and the covered ones |
-| `trenchbroom/Icaro/GameConfig.cfg` | [LICENSE](../LICENSE) | Shares sections with TrenchBroom's Quake configuration (GPL-3.0) |
+| `trenchbroom/Icaro/GameConfig.cfg`, `CompilationProfiles.cfg` | Unchanged; origin not confirmed | Much the same as TrenchBroom's Quake files (GPL-3.0) |
 | `base/gfx/palette.lmp` | Public domain | Quake's palette ([THIRD_PARTY.md](../THIRD_PARTY.md)) |
 | `gfx/colormap.lmp` in the base pak | [LICENSE](../LICENSE) | Same bytes as LibreQuake's colormap |
 | Pictures of the Icaro mark: `gfx/conback.lmp` and `gfx/qplaque.lmp` in the base pak, `sb_sigil1` to `sb_sigil4` in its `gfx.wad`, `trenchbroom/Icaro/Icon.png` | [LICENSE](../LICENSE) | The mark is Icaro's logo |

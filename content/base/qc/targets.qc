@@ -1,7 +1,8 @@
 // Icaro's base game: what the map entities share, firing targets and moving
 // brushes (GPL-2.0-or-later).
-// Parts follow id Software's QuakeC (GPL-2.0-or-later, Copyright (C) 1996-1997
-// Id Software, Inc.), so this file stays on that licence (content/LICENSE.md).
+// Written for Icaro, but parts follow id Software's QuakeC (GPL-2.0-or-later,
+// Copyright (C) 1996-1997 Id Software, Inc.), so this file stays on that
+// licence (content/LICENSE.md).
 
 /*
 FireTargets: self has been set off by activator. After self.delay seconds it
