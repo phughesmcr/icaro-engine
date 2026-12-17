@@ -26,10 +26,13 @@ import {
   inputDriverInstall,
   inputDriverRecord,
 } from "../../../src/platform/ports/input_port.ts";
+const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
+import { mMenuCanvasScale } from "../../../src/ui/menu/draw.ts";
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.ts";
-const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
-  "../../../src/ui/canvas.ts"
-);
+const { drawGetVirtualHeight, drawGetVirtualWidth, drawSetExternals } =
+  await import(
+    "../../../src/ui/canvas.ts"
+  );
 
 // Replace a global for the length of fn, then put it back.
 async function withGlobals(globals, fn) {
@@ -255,6 +258,40 @@ function tapRow(i) {
   menu_dispatch.mTouchInput(x, y + 12 + (h - 200) / 2, w, h);
   cmd.cbufExecute();
 }
+
+stateTest(
+  "by touch: a failed join's choices are finger-sized and act on one tap",
+  async () => {
+    const driver = { ...inputDriverRecord() };
+    inputDriverInstall({ ...driver, touchMenuShown: () => true });
+    drawSetExternals({ vid: { width: 375, height: 812 } });
+    try {
+      await withGlobals(joinGlobals(), () => {
+        reset();
+        menu_join.mConnectionError("Could not connect to the room", {
+          host: "rtc:ABCDEFGH",
+          kind: "failed",
+          step: "direct",
+        });
+        menu_dispatch.mDraw();
+        let units = 0;
+        for (let y = 0; y < 300; y++) {
+          if (menu_dispatch.mMenuRowAt(160, y) === 0) units++;
+        }
+        const px = units * mMenuCanvasScale();
+        assertEqual(px > 42, true, px + " pixels");
+        tapRow(0); // Try again
+        assertEqual(executed.connect.length, 1, "joins again");
+        tapRow(1);
+        assertEqual(menuState.mState, menu_state_ns.m_gameoptions, "hosting");
+      });
+    } finally {
+      drawSetExternals({ vid: { width: 640, height: 480 } });
+      inputDriverInstall(driver);
+      keyState.keyDest = keyCodes.key_game;
+    }
+  },
+);
 
 stateTest(
   "by touch: one tap joins a room, types a code or asks for the list again",
@@ -485,6 +522,65 @@ stateTest(
           menu_state_ns.m_multiplayer,
           "multiplayer menu",
         );
+      } finally {
+        keyState.keyDest = keyCodes.key_game;
+      }
+    });
+  },
+);
+
+stateTest(
+  "a join of a room that isn't there offers hosting, and waits for a host",
+  async () => {
+    reset();
+    await withGlobals(joinGlobals(), () => {
+      try {
+        const host = "rtc:ABCDEFGH";
+        menu_join.mConnectionError("Room not found.", { host, kind: "ended" });
+        assertEqual(
+          menuState.mState,
+          menu_state_ns.m_joinfailed,
+          "its own screen",
+        );
+        assertEqual(drawMenu().includes("Host a new room"), true, drawn);
+        hostTiming.realtime += 60;
+        drawMenu();
+        cmd.cbufExecute();
+        assertEqual(executed.connect.length, 0, "an ended room isn't retried");
+        menu_dispatch.mKeydown(keyCodes.K_ENTER);
+        assertEqual(menuState.mState, menu_state_ns.m_gameoptions, "hosting");
+
+        menu_join.mConnectionError("Host reconnecting.", {
+          host,
+          kind: "away",
+        });
+        drawMenu();
+        cmd.cbufExecute();
+        assertEqual(executed.connect.length, 0, "not at once");
+        hostTiming.realtime += 6;
+        drawMenu();
+        drawMenu();
+        cmd.cbufExecute();
+        assertEqual(executed.connect.length, 1, "one join at a time");
+        assertEqual(executed.connect[0].join(""), host, "the same room");
+        menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+        assertEqual(menuState.mState, menu_state_ns.m_multiplayer, "back");
+
+        reset();
+        menu_join.mConnectionError("Could not connect to the room", {
+          host,
+          kind: "failed",
+          step: "direct",
+        });
+        assertEqual(
+          drawMenu().includes("Try another network"),
+          true,
+          "the step's one thing to try: " + drawn,
+        );
+        menu_dispatch.mKeydown(keyCodes.K_ENTER); // Try again
+        menu_dispatch.mKeydown(keyCodes.K_ENTER);
+        cmd.cbufExecute();
+        assertEqual(executed.connect.length, 1, "joins once");
       } finally {
         keyState.keyDest = keyCodes.key_game;
       }

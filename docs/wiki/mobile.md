@@ -107,8 +107,12 @@ the game plays that way too:
   `fov`s in proportion. The gun looks as it did before. Landscape, a mouse, a gamepad and
   a mod's own CSQC view are left as they were (`scrViewWiden`).
 - Buttons still at their default place stack narrower, the stick moves towards its corner,
-  and `touch_size` is capped where the two sides would meet. A layout has one position per
-  button for both ways up: a moved button keeps its own, held on screen.
+  and `touch_size` is capped where the two sides would meet.
+- A layout keeps each button's place and size separately for upright and for on its side,
+  your own buttons included. The layout editor changes the way up the screen is held, and
+  its hint line says which; turning the screen with it open shows the other. Reset puts
+  the built-in buttons back for that way up only. Hiding a button counts both ways up, and
+  Reset leaves it: it says which controls you want, not where they are in reach.
 - A small note says turning the phone widens the view. A tap or five seconds puts it away,
   for the session.
 

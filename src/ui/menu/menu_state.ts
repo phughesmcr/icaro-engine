@@ -45,6 +45,7 @@ export const m_maps = 23; // Ironwail's Levels menu
 export const m_mods = 24; // Ironwail's Mods menu
 export const m_invite = 25; // web-only: the room's link to share
 export const m_players = 26; // web-only: the host removes a player
+export const m_joinfailed = 27; // web-only: a room join failed, what next
 
 // The agent's names for the menus. A state with none is reported as its number.
 const MENU_NAMES: Record<number, string | undefined> = {
@@ -73,6 +74,7 @@ const MENU_NAMES: Record<number, string | undefined> = {
   [m_mods]: "mods",
   [m_invite]: "invite",
   [m_players]: "players",
+  [m_joinfailed]: "joinfailed",
 };
 
 /** The agent's name for a menu state (mAgentState). */
@@ -108,7 +110,8 @@ export type MState =
   | typeof m_maps
   | typeof m_mods
   | typeof m_invite
-  | typeof m_players;
+  | typeof m_players
+  | typeof m_joinfailed;
 
 interface MenuState {
   /**

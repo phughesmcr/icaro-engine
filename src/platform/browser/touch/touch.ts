@@ -73,7 +73,7 @@ export {
   touchRegisterCvars,
 } from "./touch_cvars.ts";
 export { touchIsMobile, touchIsTouchCapable } from "./touch_dom.ts";
-export type { ButtonState, EditTarget } from "./touch_controls.ts";
+export type { EditTarget } from "./touch_controls.ts";
 export {
   LOOK_ACCEL_MAX,
   LOOK_ACCEL_SPEED,

@@ -25,6 +25,8 @@ import {
 } from "./draw.ts";
 import { mInGame, mMouseButton, mMousemove, mTouchInput } from "./dispatch.ts";
 import { menuGame } from "./game.ts";
+import { mMenuJoinFailedF } from "./join_failed.ts";
+import type { JoinFailure } from "../../net/framing.ts";
 import {
   m_keys,
   m_lanconfig,
@@ -226,10 +228,20 @@ function mValidRooms(rooms: readonly unknown[]): MenuRoom[] {
  * If mReturnOnerror is set, returns to the saved menu state with error message.
  * Otherwise falls back to the Multiplayer menu (e.g., for URL-based joins).
  */
-export function mConnectionError(reason: string): void {
+export function mConnectionError(
+  reason: string,
+  failure?: JoinFailure,
+): void {
   menuState.mReturnReason = reason || "Connection failed";
 
-  if (menuState.mReturnOnerror) {
+  if (failure !== undefined) {
+    mMenuJoinFailedF(
+      failure,
+      menuState.mReturnReason,
+      menuState.mReturnOnerror ? menuState.mReturnState : m_multiplayer,
+    );
+    menuState.mReturnOnerror = false;
+  } else if (menuState.mReturnOnerror) {
     // Return to the menu we came from
     menuState.mState = menuState.mReturnState;
     menuState.mReturnOnerror = false;
