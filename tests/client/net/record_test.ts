@@ -33,21 +33,24 @@ const { msgReadByte, msgReadCoord, msgReadShort } = await import(
   "../../../src/net/msg_read.ts"
 );
 
+const teLog = [];
+
 // The game's temp entities read each one's bytes and draw nothing.
 gameClientState.tempEntities = {
   init() {},
   update() {},
   parse() {
     const type = msgReadByte();
+    const logged = [type];
     const coords = type === 5 || type === 6 || type === 9 || type === 13 ?
       6 :
       3;
     if (coords === 6) msgReadShort();
-    for (let i = 0; i < coords; i++) msgReadCoord();
+    for (let i = 0; i < coords; i++) logged.push(msgReadCoord());
     if (type === 12) {
-      msgReadByte();
-      msgReadByte();
+      logged.push(msgReadByte(), msgReadByte());
     }
+    teLog.push(logged.join(" "));
   },
 };
 
@@ -550,6 +553,7 @@ function snapshot(time, players, entities, before = () => {}) {
   }
   w.short(0);
   parse(w.b);
+  captureLive(time);
 }
 
 /** A baseline as the server writes it (svc_spawnbaseline2) */
@@ -1009,4 +1013,452 @@ Deno.test("a game of more than 16 players can't be recorded", () => {
   } finally {
     cl.maxclients = saved;
   }
+});
+
+// ---- the recording played back through Icaro's own 999 reader, against the
+// live client that parsed the same game
+
+const { clGetEntityFrame, clGetServerSequence, clGetPredictedPlayer } =
+  await import("../../../src/client/predict/prediction.ts");
+const { clEntities } = await import("../../../src/client/session.ts");
+const { clEntityScale } = await import(
+  "../../../src/client/net/parse/entity_ext.ts"
+);
+const { clSetProtocol } = await import(
+  "../../../src/client/net/parse/message.ts"
+);
+const net_framing = await import("../../../src/net/framing.ts");
+const { msgState } = await import("../../../src/net/msg_state.ts");
+const { szAlloc, szClear, szWrite } = await import(
+  "../../../src/net/sizebuf.ts"
+);
+const { EntityState } = await import("../../../src/sim/entity_types.ts");
+
+/** What the live client held after each snapshot (null: not capturing) */
+let liveCaps = null;
+let lastCapTime = null;
+
+/** What the client holds of one snapshot, as Icaro's two readers differ in */
+function captureLive(time) {
+  if (liveCaps === null || time === lastCapTime) return;
+  lastCapTime = time;
+  const pak = clGetEntityFrame(clGetServerSequence()).packetEntities;
+  const ents = new Map();
+  for (let i = 0; i < pak.numEntities; i++) {
+    const n = pak.number[i];
+    if (n <= cl.maxclients || pak.modelindex[i] === 0) continue;
+    ents.set(n, {
+      origin: Array.from(pak.origin.subarray(3 * i, 3 * i + 3)),
+      angles: Array.from(pak.angles.subarray(3 * i, 3 * i + 3)),
+      frame: pak.frame[i],
+      model: pak.modelindex[i],
+      skin: pak.skin[i],
+      effects: pak.effects[i] & 255,
+      alpha: pak.alpha[i],
+      scale: clEntityScale(n),
+    });
+  }
+  const players = [];
+  for (let slot = 0; slot < cl.maxclients; slot++) {
+    const p = clGetPredictedPlayer(slot);
+    // a player is in the snapshot only if this datagram named it (QuakeWorld's
+    // rule, and clSetUpPlayerPrediction's)
+    if (
+      p === null || p.modelindex === 0 ||
+      p.serverSequence !== clGetServerSequence()
+    ) {
+      players.push(null);
+      continue;
+    }
+    // the angles clLinkPlayers draws, from the server's command rather than
+    // the lerp of the frame: a third of the pitch, the view's for the local player
+    const local = slot + 1 === cl.playerentity;
+    players.push({
+      origin: Array.from(p.stateOrigin),
+      angles: local ?
+        [-cl.viewangles[0] / 3, cl.viewangles[1]] :
+        [-p.cmd.angles[0] / 3, p.cmd.angles[1]],
+      frame: p.frame,
+      model: p.modelindex,
+      skin: p.skin,
+      effects: p.effects & 255,
+      alpha: p.alpha,
+      colormap: slot + 1,
+    });
+  }
+  liveCaps.push({
+    time,
+    ents,
+    players,
+    stats: Array.from(cl.stats.slice(0, 64)),
+    tes: teLog.length,
+  });
+}
+
+function resetEntities() {
+  for (const e of clEntities) {
+    e.msgtime = -1;
+    e.model = null;
+    e.baseline = new EntityState();
+  }
+  cl.mtime[0] = cl.mtime[1] = 0;
+}
+
+/** The same, from what the 999 reader left in the entities */
+function capturePlayed(models) {
+  const ents = new Map();
+  const at = (e) => e.msgtime === cl.mtime[0] && e.model !== null;
+  for (let n = cl.maxclients + 1; n < cl.numEntities; n++) {
+    const e = clEntities[n];
+    if (!at(e)) continue;
+    ents.set(n, {
+      origin: Array.from(e.msgOrigins[0]),
+      angles: Array.from(e.msgAngles[0]),
+      frame: e.frame,
+      model: models.indexOf(e.model),
+      skin: e.skinnum,
+      effects: e.effects,
+      alpha: e.alpha,
+      scale: e.scale,
+    });
+  }
+  const players = [];
+  for (let slot = 0; slot < cl.maxclients; slot++) {
+    const e = clEntities[slot + 1];
+    players.push(
+      at(e) ?
+        {
+          origin: Array.from(e.msgOrigins[0]),
+          angles: Array.from(e.msgAngles[0]),
+          frame: e.frame,
+          model: models.indexOf(e.model),
+          skin: e.skinnum,
+          effects: e.effects,
+          alpha: e.alpha,
+          colormap: e.colormap,
+        } :
+        null,
+    );
+  }
+  return {
+    time: cl.mtime[0],
+    ents,
+    players,
+    stats: Array.from(cl.stats.slice(0, 64)),
+    tes: teLog.length,
+  };
+}
+
+/** Plays the recording's messages through the 999 reader, a snapshot at a time */
+function playRecording(demo, models) {
+  const bytes = demo.data;
+  const caps = [];
+  const saved = {
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
+    common: msgState.netMessage,
+    playback: cls.demoplayback,
+    models: cl.modelPrecache,
+    maxclients: cl.maxclients,
+    scores: cl.scores,
+    view: cl.viewentity,
+    message: { ...cls.message },
+    netcon: cls.netcon,
+  };
+  try {
+    // the replies of a signon go nowhere
+    szAlloc(cls.message, 1024);
+    cls.netcon = null;
+    cl.maxclients = 2;
+    cl.viewentity = 1;
+    cl.scores = Array.from(
+      { length: 2 },
+      () => ({ name: "", frags: 0, colors: 0 }),
+    );
+    cls.demoplayback = true;
+    cls.signon = 0;
+    cl.modelPrecache = models;
+    cl.stats.fill(0);
+    resetEntities();
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(65536);
+    net_framing.netMessage.maxsize = 65536;
+    // 999 with PRFL_INT32COORD | PRFL_SHORTANGLE, as the serverinfo names
+    assert(clSetProtocol(999, 0x82), "999 reader");
+    let at = bytes.indexOf(10) + 1;
+    while (at < bytes.length) {
+      const size = new DataView(bytes.buffer, bytes.byteOffset + at).getInt32(
+        0,
+        true,
+      );
+      const body = bytes.subarray(at + 16, at + 16 + size);
+      at += 16 + size;
+      if (body[0] === 11) {
+        // svc_serverinfo: a new level; the map isn't loaded here
+        resetEntities();
+        cl.stats.fill(0);
+        cls.signon = 0;
+        continue;
+      }
+      if (body[0] === 2) break; // svc_disconnect ends the demo
+      szClear(net_framing.netMessage);
+      szWrite(net_framing.netMessage, body, size);
+      const before = cl.mtime[0];
+      clParseServerMessage();
+      assertEqual(
+        msgState.msgReadCount,
+        net_framing.netMessage.cursize,
+        "the 999 reader read the whole message",
+      );
+      if (body.includes(7) && cl.mtime[0] !== before || body[0] === 7) {
+        caps.push(capturePlayed(models));
+      }
+    }
+  } finally {
+    net_framing.netMessage.data = saved.data;
+    net_framing.netMessage.maxsize = saved.maxsize;
+    net_framing.netMessage.cursize = saved.cursize;
+    msgState.netMessage = saved.common;
+    cls.demoplayback = saved.playback;
+    cl.modelPrecache = saved.models;
+    cl.maxclients = saved.maxclients;
+    cl.scores = saved.scores;
+    cl.viewentity = saved.view;
+    Object.assign(cls.message, saved.message);
+    cls.netcon = saved.netcon;
+    clSetProtocol(PROTOCOL_ICARO, 0);
+    resetEntities();
+  }
+  return caps;
+}
+
+const near = (a, b) => Math.abs(a - b) < 1e-3;
+// a short angle holds 360 / 65536 of a turn
+const sameAngle = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180) < 0.006;
+
+function compareCaps(live, played, label) {
+  assertEqual(played.length, live.length, label + ": snapshots played");
+  for (let k = 0; k < live.length; k++) {
+    const l = live[k];
+    const p = played[k];
+    const at = label + " at " + l.time + ": ";
+    assert(near(p.time, l.time), at + "time");
+    assertEqual(
+      [...p.ents.keys()].join(),
+      [...l.ents.keys()].join(),
+      at + "entities present",
+    );
+    const same = (a, b, what) => {
+      for (const f of ["frame", "model", "skin", "effects", "alpha"]) {
+        assertEqual(a[f], b[f], at + what + " " + f);
+      }
+      for (let i = 0; i < 3; i++) {
+        assert(near(a.origin[i], b.origin[i]), at + what + " origin " + i);
+      }
+      for (let i = 0; i < (a.angles.length < 3 ? 2 : 3); i++) {
+        assert(
+          sameAngle(a.angles[i], b.angles[i]),
+          at + what + " angle " + i + ": " + a.angles[i] + " and " +
+            b.angles[i],
+        );
+      }
+    };
+    for (const [n, e] of l.ents) {
+      same(e, p.ents.get(n), "entity " + n);
+      assertEqual(p.ents.get(n).scale, e.scale, at + "entity " + n + " scale");
+    }
+    for (let i = 0; i < l.players.length; i++) {
+      assertEqual(p.players[i] === null, l.players[i] === null, at + "player");
+      if (l.players[i] === null) continue;
+      same(l.players[i], p.players[i], "player " + i);
+      assertEqual(p.players[i].colormap, i + 1, at + "player colour");
+    }
+    assertEqual(p.stats.join(), l.stats.join(), at + "stats");
+  }
+}
+
+function fakeModels() {
+  return Array.from({ length: 400 }, (_, i) => ({ idx: i, synctype: 0 }));
+}
+
+function roundTrip(run, pre = null) {
+  const models = fakeModels();
+  const savedModels = cl.modelPrecache;
+  cl.modelPrecache = models;
+  teLog.length = 0;
+  cl.stats.fill(0);
+  resetEntities();
+  liveCaps = null;
+  lastCapTime = null;
+  let demo;
+  try {
+    demo = withRecording(() => {
+      liveCaps = [];
+      run();
+    }, pre === null ? null : () => pre());
+  } finally {
+    cl.modelPrecache = savedModels;
+  }
+  const live = liveCaps;
+  liveCaps = null;
+  const liveTes = teLog.slice();
+  teLog.length = 0;
+  const played = playRecording(demo, models);
+  const playedTes = teLog.slice();
+  teLog.length = 0;
+  return { live, played, liveTes, playedTes };
+}
+
+const ent5 = (w) => {
+  w.byte(PE_FRAME | PE_ORIGIN1 | PE_MOREBITS);
+  w.byte((PE_MODEL | PE_SKIN | PE_EFFECTS | PE_ALPHA) >> 8);
+  w.short(300);
+  w.byte(3);
+  w.byte(1);
+  w.byte(0x24);
+  w.coord(12.5);
+  w.byte(77);
+};
+
+const player0 = (extra = {}) => ({
+  slot: 0,
+  origin: [100, 200, 300.125],
+  frame: 7,
+  cmdangles: [0, 0, 0],
+  model: 9,
+  skin: 1,
+  effects: 4,
+  alpha: 0,
+  ...extra,
+});
+const player1 = (extra = {}) => ({
+  slot: 1,
+  origin: [-50, 60, 70],
+  frame: 300,
+  cmdangles: [-45, 270, 0],
+  model: 9,
+  skin: 2,
+  effects: 4,
+  alpha: 128,
+  ...extra,
+});
+
+function sendTe(type, coords = 3, extra = 0) {
+  const w = writer();
+  w.byte(protocol.svc_temp_entity);
+  w.byte(type);
+  if (coords === 6) w.short(1);
+  for (let i = 0; i < coords; i++) w.coord(i * 3 + 0.5);
+  if (extra) {
+    w.byte(1);
+    w.byte(2);
+  }
+  parse(w.b);
+}
+
+function sendStat(index, value) {
+  const w = writer();
+  w.byte(protocol.svc_updatestat);
+  w.byte(index);
+  w.long(value);
+  parse(w.b);
+}
+
+const BASE5 = {
+  model: 3,
+  frame: 1,
+  colormap: 0,
+  skin: 0,
+  origin: [8, 16, 24],
+  angles: [0, 90, 0],
+  alpha: 0,
+};
+
+Deno.test("a recording played back in Icaro matches the live client, across a level change", () => {
+  const { live, played, liveTes, playedTes } = roundTrip(() => {
+    baseline(5, BASE5);
+    baseline(300, { ...BASE5, model: 4, origin: [-8, 0, 40] });
+    sendStat(14, 55);
+    sendStat(40, 7);
+    snapshot(1, [player0(), player1()], [
+      { num: 5, write: ent5 },
+      {
+        num: 300,
+        write: (w) => {
+          w.byte(PE_MOREBITS);
+          w.byte(0);
+        },
+      },
+    ], (w) => {
+      w.byte(protocol.svc_icaro_ext);
+      w.short(ICARO_EXT_ENTSCALE);
+      w.short(3);
+      w.short(5);
+      w.byte(32);
+    });
+    sendTe(3);
+    sendTe(5, 6);
+    sendTe(12, 3, 1);
+    snapshot(1, [], []); // the same time: not recorded
+    snapshot(2, [player0({ origin: [101, 200, 300], frame: 8 })], [
+      { num: 5, write: ent5 },
+    ]);
+    sendTe(0);
+    // a level change: a new serverinfo, the entities of the old one gone
+    rec.recServerInfo(2, 1, "second", ["maps/b.bsp"], ["b.wav"]);
+    rec.recEndMessage();
+    clResetPrediction();
+    resetEntities();
+    cl.stats.fill(0);
+    lastCapTime = null;
+    baseline(7, { ...BASE5, model: 5, origin: [1, 2, 3] });
+    snapshot(0.5, [player0({ origin: [-1, -2, -3] })], [
+      {
+        num: 7,
+        write: (w) => {
+          w.byte(PE_MOREBITS | PE_ORIGIN1);
+          w.byte(0);
+          w.coord(9);
+        },
+      },
+    ]);
+    sendTe(13, 6);
+    snapshot(0.6, [player0(), player1()], [{
+      num: 7,
+      write: (w) => {
+        w.byte(PE_MOREBITS);
+        w.byte(0);
+      },
+    }]);
+  });
+  assertEqual(live.length, 4, "live snapshots");
+  assertEqual(live[0].stats[14], 55, "a stat the live client holds");
+  assertEqual(live[0].stats[40], 7, "a stat past 31");
+  compareCaps(live, played, "level change");
+  assertEqual(playedTes.join("|"), liveTes.join("|"), "temporary entities");
+});
+
+Deno.test("a recording begun in the middle of a game plays back as the live client sees it", () => {
+  const { live, played } = roundTrip(() => {
+    snapshot(3, [player0(), player1()], [{ num: 5, write: ent5 }]);
+    snapshot(3.1, [player0({ origin: [102, 200, 300] })], [
+      { num: 5, write: ent5 },
+    ]);
+  }, () => {
+    cls.signon = 0; // the signon, as a client connecting sees it
+    rec.recServerInfo(2, 1, "first", ["maps/a.bsp"], ["a.wav"]);
+    rec.recEndMessage();
+    baseline(5, BASE5);
+    cls.signon = SIGNONS;
+    cl.scores = [
+      { name: "Ranger", frags: 12, colors: 0x12 },
+      { name: "Bot", frags: -3, colors: 0x34 },
+    ];
+    cl.stats[40] = cl.statsf[40] = 7;
+    cl.stats[14] = 55;
+  });
+  assertEqual(live.length, 2, "live snapshots");
+  compareCaps(live, played, "mid-game");
+  assertEqual(played[0].stats[40], 7, "a stat past 31 carried to the start");
 });

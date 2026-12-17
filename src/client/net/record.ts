@@ -946,6 +946,7 @@ export function recBegin(
     recording.data[recording.len++] = line.charCodeAt(i);
   }
   recOn = true;
+  lastTime = -1;
   if (connected) {
     recording.append(head.data, 0, head.len);
     writeConnectedState();
