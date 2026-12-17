@@ -21,6 +21,8 @@ import {
   cmdExecuteString,
 } from "../../src/console/cmd.ts";
 import { srcCommand } from "../../src/console/cmd_state.ts";
+import { playerNameRandom } from "../../src/console/player_args.ts";
+import { Lobby_RoomNameAllowed } from "../../apps/lobby/lobby_protocol.ts";
 import { conSetAgentHook } from "../../src/console/console.ts";
 import { cl, clEntities, cls } from "../../src/client/session.ts";
 import { clDisconnect } from "../../src/client/connection.ts";
@@ -196,6 +198,18 @@ Deno.test("name keeps Quake's high characters and drops control ones", async () 
     }
   });
   assertJson(name, "\xd0la\xa0\x8d", "name");
+});
+
+Deno.test("a generated player name fits what name keeps", () => {
+  // the two ends of the word lists, and the longest pair between them
+  for (let i = 0; i < 1; i += 1 / 64) {
+    for (let j = 0; j < 1; j += 1 / 64) {
+      const rolls = [i, j];
+      const name = playerNameRandom(() => rolls.shift()!);
+      assert(/^[A-Za-z]+ [A-Za-z]+$/.test(name) && name.length <= 15, name);
+      assert(Lobby_RoomNameAllowed(name), "the room list takes " + name);
+    }
+  }
 });
 
 Deno.test("setpos follows the cheat commands' deathmatch rule", async () => {

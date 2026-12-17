@@ -36,6 +36,7 @@ import {
   mMenuGameOptionsF,
 } from "../../ui/menu/gameoptions.ts";
 import { inviteScreen, mMenuInviteCommandF } from "../../ui/menu/invite.ts";
+import { joinFailedScreen } from "../../ui/menu/join_failed.ts";
 import { playersScreen } from "../../ui/menu/players.ts";
 import {
   lanConfigScreen,
@@ -88,6 +89,7 @@ import {
   m_gameoptions,
   m_help,
   m_invite,
+  m_joinfailed,
   m_keys,
   m_lanconfig,
   m_load,
@@ -632,6 +634,7 @@ const menuScreens: Record<MState, MenuScreen> = {
   [m_gameoptions]: gameOptionsScreen,
   [m_invite]: inviteScreen,
   [m_players]: playersScreen,
+  [m_joinfailed]: joinFailedScreen,
   [m_search]: mScreen(),
   [m_slist]: slistScreen,
   [m_credits]: mScreen({
