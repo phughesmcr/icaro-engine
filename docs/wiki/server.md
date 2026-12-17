@@ -161,9 +161,6 @@ Known limits of prediction:
   id's doesn't have.
 - An item on a lift with a player in it can have its box shrunk to a point, as in
   id's; only Quakespasm-Spiked leaves players out of that test.
-- A corpse caught inside a door or lift falls out of the map: a trace that starts
-  inside an entity forgets the floor it had already hit (`svClipToTouch`). id's bug,
-  which DarkPlaces fixes.
 - A flying or swimming monster that starts inside a wall moves through solid, as in
   id's.
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and the
@@ -246,6 +243,10 @@ Other differences:
   whichever joined first. id's pushes each entity once, in the order of the entity
   list, and held the train for good if the one behind came first. A rotating
   brush (`svPushRotate`) still does.
+- A trace that starts inside an entity (a corpse in a door) keeps the nearer thing it
+  has hit, and only sets `trace_startsolid` and `trace_allsolid`, as DarkPlaces does.
+  id's lets the entity replace the hit, so the corpse forgot the floor and fell out
+  of the map, and a shot from inside a door went through walls.
 - A trace to a position that isn't a finite number stops at its start; in id's it
   can loop for ever.
 - `load` clears each entity before reading it, the world too, as Ironwail does; id
