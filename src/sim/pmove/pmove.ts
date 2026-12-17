@@ -105,6 +105,7 @@ const _pmAirmoveWishdir = new Float32Array(3);
 const _pmCatposPoint = new Float32Array(3);
 const _pmWaterjumpFlatforward = new Float32Array(3);
 const _pmWaterjumpSpot = new Float32Array(3);
+const _pmWaterjumpSpot2 = new Float32Array(3);
 const _pmNudgeBase = new Float32Array(3);
 const _pmNudged = new Float32Array(3);
 const _pmWishEnd = new Float32Array(3);
@@ -1859,17 +1860,24 @@ function checkWaterJump() {
   flatforward[2] = 0;
   vectorNormalize(flatforward);
 
+  // Deviation: QW tests two points with pointContents, which skips solid
+  // brush entities and misses a ledge thinner than 8 units. As id1's
+  // CheckWaterJump (client.qc) and Quakespasm-Spiked's PM_CheckWaterJump, two
+  // lines through the brushes of any entity: a wall at the waist, open at the
+  // eyes. (QSS tries the waist again 2 units up, to cover NetQuake's order of
+  // checks and water level; this code has one order.)
   const spot = _pmWaterjumpSpot;
-  vectorMA(pmove.origin, 24, flatforward, spot);
+  const spot2 = _pmWaterjumpSpot2;
+  vectorCopy(pmove.origin, spot);
   spot[2] += 8;
-  let cont = pointContents(spot);
-  if (cont !== CONTENTS_SOLID) {
+  vectorMA(spot, 24, flatforward, spot2);
+  if (nqTraceMove(spot, spot2, true).fraction === 1) {
     return;
   }
 
   spot[2] += 24;
-  cont = pointContents(spot);
-  if (cont !== CONTENTS_EMPTY) {
+  spot2[2] += 24;
+  if (nqTraceMove(spot, spot2, true).fraction !== 1) {
     return;
   }
 

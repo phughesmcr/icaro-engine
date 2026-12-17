@@ -1072,3 +1072,78 @@ Deno.test("friction over a ledge is the edgefriction cvar's, from a point trace 
     assertNear(got, nq, 1e-2, `x ${x}, edgefriction ${edge}: ${got} vs ${nq}`);
   }
 });
+
+/**
+ * Water up to z 70 over the whole world, and a slab of a ledge 4 units thick
+ * (x 10 to 14) below z `top`, in the world or as a brush entity
+ */
+function ledgeWaterWorld(top, asEntity) {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const world = makeHull({
+    firstclipnode: 0,
+    lastclipnode: 3,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, 2]) },
+      {
+        planenum: 1,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_WATER]),
+      },
+      { planenum: 2, children: new Int16Array([3, 1]) },
+      { planenum: 3, children: new Int16Array([1, CONTENTS_SOLID]) },
+    ],
+    planes: [plane(0, 14), plane(2, 70), plane(0, 10), plane(2, top)],
+  });
+  const waterOnly = makeHull({
+    firstclipnode: 0,
+    lastclipnode: 0,
+    clipnodes: [
+      {
+        planenum: 0,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_WATER]),
+      },
+    ],
+    planes: [plane(2, 70)],
+  });
+  const slab = makeHull({
+    firstclipnode: 0,
+    lastclipnode: 2,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([CONTENTS_EMPTY, 1]) },
+      { planenum: 1, children: new Int16Array([2, CONTENTS_EMPTY]) },
+      {
+        planenum: 2,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [plane(0, 14), plane(0, 10), plane(2, top)],
+  });
+  return asEntity ?
+    { world: { hulls: [waterOnly, waterOnly] }, ent: { hulls: [slab, slab] } } :
+    { world: { hulls: [world, world] }, ent: null };
+}
+
+Deno.test("a swimmer climbs out onto a thin ledge, in the world or a brush entity", () => {
+  const swim = (top, asEntity) => {
+    const { world, ent } = ledgeWaterWorld(top, asEntity);
+    const state = worldMove(world, [0, 0, 60], 320, 0);
+    if (ent !== null) {
+      state.numphysent = 2;
+      const pe = state.physents[1];
+      pe.model = ent;
+      pe.origin.fill(0);
+      pe.contents = 0;
+    }
+    playerMove(state, createMovevars());
+    return state.waterjumptime > 0;
+  };
+  // the ledge's top is at z 80, 12 above the water's surface at z 70
+  assertEqual(swim(80, false), true, "a thin ledge in the world");
+  assertEqual(swim(80, true), true, "a thin brush entity: door, lift, func_wall");
+  // a wall at the eyes' height isn't a ledge
+  assertEqual(swim(200, false), false, "a wall: world");
+  assertEqual(swim(200, true), false, "a wall: entity");
+});

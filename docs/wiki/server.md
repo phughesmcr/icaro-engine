@@ -150,10 +150,6 @@ Known limits of prediction:
 - A player lost between `spawn` and `begin` leaves a solid body, because
   `svDropClient` runs `ClientDisconnect` only for one who has begun. The reference
   engines do the same; DarkPlaces doesn't.
-- A swimmer can't climb out onto a door, a lift or any other brush entity, only onto
-  the world: `checkWaterJump` in `src/sim/pmove/pmove.ts` looks for the ledge with
-  `pointContents`, which skips solid entities, and misses a ledge thinner than about 8
-  units. NetQuake's jump, in QuakeC, finds both; so does Quakespasm-Spiked's `pmove`.
 - A walking player in a 135-degree corner still falls very slowly: `pmove` has the bug
   that `sv_gameplayfix_creasevelocity` fixes, and doesn't read the cvar.
 - Something that isn't a player and is left behind by the lift or train it rode can
@@ -211,8 +207,7 @@ What walking players lost when they moved to `pmove`. Each could be ported back:
 - `SV_WallFriction`, the drag of facing a wall;
 - `SV_AirAccelerate`'s rounding of the wished direction;
 - `SV_CheckStuck`'s return to the last good position (`pmove` nudges the player
-  out instead);
-- id1's own test for a jump out of water (`pmove` has its own).
+  out instead).
 
 Positions travel in eighths of a unit, so a player can be a hair inside a wall on
 one side and not on the other (a float would take the same 4 bytes: see
