@@ -158,6 +158,11 @@ Deno.test("hints: without weapons the weapons hint waits for the first one", () 
     run(20000);
     assertEqual(text(), null);
     assertEqual(touch_hints.value, 2, "still owed");
+    setHints(1); // Show Hints, while only the weapons one is owed
+    run();
+    assert(/move/.test(text()), "all of them again: " + text());
+    for (let i = 0; i < 3; i++) obey(page, i);
+    assertEqual(touch_hints.value, 2, "owed again");
     setWeapons(true);
     run();
     assert(/weapon/.test(text()), text());
