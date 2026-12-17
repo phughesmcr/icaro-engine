@@ -15,8 +15,14 @@ opened on one.
 
 ## In the code
 
-- `src/platform/browser/touch/`: `touch.ts` (the controls), `touch_layout.ts` and
-  `touch_editor.ts`.
+- `src/platform/browser/touch/`: `touch.ts` starts and stops the controls and is
+  what the rest of the engine imports. Beside it, one `touch_*.ts` per job: the
+  pointers (`touch_router.ts`, which gives each finger to one control), move stick,
+  run lock, drag look, gyro, buttons, weapon wheel, button bar, menus and
+  keyboard, portrait card, fullscreen, aim assist and placement
+  (`touch_place.ts`). `touch_controls.ts` defines the buttons, `touch_dom.ts` the
+  elements and `touch_state.ts` what several modules write. `touch_layout.ts`
+  holds the layout profiles and `touch_editor.ts` edits them.
 - `src/platform/browser/`: `autosave.ts`, `context_loss.ts`, `wake_lock.ts` and
   `webxr.ts`.
 - `src/ui/menu/touch.ts`: the Touch Controls page and its Advanced page.
@@ -28,17 +34,20 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | |
+| A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | see Touch controls below |
+| A choice of move stick (`touch_stick`) and a run lock (`touch_runlock`) | done | tried only on emulated phones (unchecked) |
 | Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | saving, loading and the console start hidden (the menu has them); the layout editor brings them back |
-| Finger-sized menus, and a prompt to turn the phone sideways | done | |
+| Finger-sized menus, and a prompt to turn the phone sideways | done | a menu fills the screen while playing by touch, whatever Menu size (`scr_menuscale`) says; with a mouse it follows the setting |
 | Icaro's HUD along the top, clear of the touch buttons and the notch | done | a game's own HUD is told where they are ([quakec](quakec.md#making-a-hud)); tried only on emulated phones (unchecked) |
 | Quake's HUD across the top while playing by touch (`touch_hud`) | done | on by default, in place of `hudstyle`'s; a client program's own HUD still wins; tried only on emulated phones (unchecked) |
 | Sharing a room with the phone's share sheet or a QR code | done | see [netplay](netplay.md); tried only on emulated phones (unchecked) |
 | Moving, resizing and hiding the buttons | partial | the stick's area and the menu button can't move, and the bar's buttons only hide |
+| A second FIRE above the stick | done | starts hidden; the layout editor brings it back |
 | Up to 8 buttons of your own, and 8 named layouts | done | a button runs any command; `touch_layout <name>` switches |
 | Aiming by tilting the phone (`touch_gyro`) | done | off by default; always (1), only while a finger aims (2), or only while firing (3) |
 | Look speed that grows with the screen (`touch_look_screen`) or the drag (`touch_look_accel`) | done | the first only on screens over 430 pixels on their short side |
 | Aim assist (`touch_aimassist`) | partial | up and down only; see Decisions |
+| Auto-fire (`touch_autofire`) | done | off by default; see [Auto-fire](#auto-fire) |
 | Finger-sized Touch Controls rows, with Simple, Standard and Gyro presets | done | a tap acts at once; other menus still take two taps on their small rows; a sideways drag adjusts the selected row, wherever it starts; tried only on emulated phones (unchecked) |
 | Vibration | done | |
 | Sound comes back after a call or other interruption on iOS | done | |
@@ -51,6 +60,24 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | VR headsets, with snap turning | done | never run on a real one (unchecked) |
 | Reduced motion, captions and colour-blind aids | missing | see [client](client.md) |
 
+## Touch controls
+
+Every control takes pointer events, and each finger belongs to the control it landed on
+until it lifts or is cancelled; leaving the page or opening a menu lets go of all. Game
+surfaces also cancel `touchstart`, which iOS needs against double-tap zoom, the loupe and
+the back-swipe. A button takes touches past its drawn edge, at least 44 CSS pixels across
+at `touch_size 1`; a finger on a drawn face gets that button, and between two margins
+the nearer centre wins. Anywhere else, the stick's side of the screen is the stick and the
+rest is drag look.
+
+`touch_stick` sets where the stick's base goes: 0 stays where the thumb landed, 1 (the
+default) follows the thumb once it passes the rim, so a reversal answers at once, and 2
+is fixed at one place and shows faintly there.
+
+With `touch_runlock 1` (off by default), holding the stick fully forward for half a
+second shows a target above it. Lifting on the target keeps the player running until the
+stick is touched again; a menu, death, a level change or lost focus also ends it.
+
 ## Weapon buttons
 
 The weapon buttons (`WPN▶`, `◀`) show only while the player has weapons
@@ -62,6 +89,31 @@ them only while the player has a weapon.
 
 FIRE stays in the base: it moves on from the results screen, as JUMP does, and
 `touch_gyro 3` aims while it is held.
+
+## Auto-fire
+
+With `touch_autofire 1` (archived, off by default, in no preset) the game holds attack for
+a touch player while a live enemy is under the crosshair with a clear line to it, and for
+a tenth of a second after. The Touch Controls page has its Auto-Fire row where the game
+has weapon rules for it. FIRE works as always. A gamepad,
+a mouse, a menu, the console, a demo, the results screen and death stop it.
+
+- It runs on the player's own device and sends the same attack button FIRE does, so a
+  server can't tell and a host can't turn it off. In a shared room it helps whoever turns
+  it on, against monsters and other players.
+- Weapons and ranges are a table in `games/quake/auto_fire_rules.ts`: never the grenade or
+  rocket launcher, never the lightning gun in water, the axe only within reach.
+- Monsters are id1's, by model name. Chthon and Shub-Niggurath are left out. With a mod or
+  mission pack mounted, and over Icaro's base, it never fires.
+- A dead monster is no longer solid, which is how it is told from a live one. A dying one
+  stays solid for its first death frames. id1's frame names give those away, LibreQuake's
+  (`frame1`, `frame2`) don't, so there a shot or so can follow a kill.
+- In deathmatch a player with your pants colour counts as a teammate, because the client
+  isn't told `teamplay`: two players who never chose a colour don't auto-fire at each
+  other. In coop it never fires at players, nor at one the ring has made invisible.
+
+`client/view/crosshair_target.ts` answers which enemy is under or nearest the crosshair,
+how far and how many degrees off; `client/view/auto_fire.ts` decides.
 
 ## In flight and planned
 

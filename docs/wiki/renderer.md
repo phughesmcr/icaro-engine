@@ -174,5 +174,6 @@ Other:
 
 - Three.js sorts see-through surfaces; there is no `r_oit` or `r_alphasort`.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` are 0, which fits them to
-  the screen.
+  the screen. A menu that takes taps fills the screen whatever `scr_menuscale`
+  says.
 - `^` colour codes are drawn as written, as in Ironwail.

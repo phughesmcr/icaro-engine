@@ -81,6 +81,8 @@ const icaroClient: GameClient = {
   },
   hidesViewModel: () => false,
   hasWeapons,
+  // the base has no weapons, and a game over it names none
+  autoFireRules: () => null,
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,

@@ -644,7 +644,7 @@ export function clSendMove(cmd: Usercmd): void {
   // send button bits
   let bits = 0;
 
-  if (inAttack.state & 3) {
+  if ((inAttack.state & 3) || clState.clAutoFire) {
     bits |= 1;
   }
   inAttack.state &= ~2;

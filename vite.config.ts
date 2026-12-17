@@ -45,10 +45,6 @@ export default defineConfig({
         replacement: fromRoot("./node_modules/three/build/three.webgpu.js"),
       },
       {
-        find: "nipplejs",
-        replacement: fromRoot("./vendor/nipplejs-1.0.4/index.mjs"),
-      },
-      {
         find: "@zip.js/zip.js",
         replacement: fromRoot(
           "./vendor/zip.js-2.25.1/zip-core-external.min.js",

@@ -32,6 +32,7 @@ const { keyStringToKeynum } = await import(
 );
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
+const { fingers, pointerEvent } = await import("../../support/touch_input.ts");
 const sound = await import("../../../src/audio/output.ts");
 const { noClientPorts, wireServerPorts } = await import(
   "../../../src/wire/server.ts"
@@ -520,8 +521,8 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
       dom.document.fire("pointerdown", { pointerType: "touch" });
       touch.touchShowMenu();
       const overlay = byId("touch-menu-controls");
-      overlay.fire("touchstart", touchEvent("touchstart", 1, 110, 70));
-      overlay.fire("touchend", touchEvent("touchend", 1, 110, 70));
+      overlay.fire("pointerdown", pointerEvent("pointerdown", 1, 110, 70));
+      overlay.fire("pointerup", pointerEvent("pointerup", 1, 110, 70));
       assertEqual(
         JSON.stringify(calls),
         '[["tap",110,70,640,480,true]]',
@@ -619,30 +620,20 @@ function byId(id, root = body) {
   return null;
 }
 
-const touchEvent = (type, id, x, y, extra) =>
-  Object.assign({
-    type,
-    changedTouches: [{ identifier: id, clientX: x, clientY: y }],
-    targetTouches: [],
-    preventDefault() {},
-  }, extra);
-
 Deno.test("Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold", () => {
   withFakeDom(() => {
     touch.touchInit(document.body);
     touch.touchEnable();
 
-    const fireButton = byId("touch-fire");
-    const jumpButton = byId("touch-jump");
-
+    const touched = fingers(body);
     cl_input.inAttack.state = 0;
     cl_input.inJump.state = 0;
-    fireButton.fire("touchstart", touchEvent("touchstart", 1, 0, 0));
-    jumpButton.fire("touchstart", touchEvent("touchstart", 2, 0, 0));
+    touched.downOn(1, "touch-fire");
+    touched.downOn(2, "touch-jump");
     assertEqual(cl_input.inAttack.state & 1, 1, "FIRE held");
     assertEqual(cl_input.inJump.state & 1, 1, "JUMP held");
 
-    // Stick (nipplejs reports the knob offset as a fraction of the radius)
+    // The stick's knob offset, as a fraction of the radius
     touch.touchSetJoystick(0, -0.1);
     let move = touch.touchGetMoveInput();
     assertEqual(move.forward, 0, "deadzone forward");
@@ -719,16 +710,10 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
       touch.touchInit(document.body);
       touch.touchEnable();
       touch.touchGetLookDelta();
-      const look = byId("touch-look");
+      const touched = fingers(body, 1024, 768);
       const sens = touch.touch_sensitivity.value;
-      look.fire(
-        "touchstart",
-        touchEvent("touchstart", 1, 300, 100, { timeStamp: 1000 }),
-      );
-      look.fire(
-        "touchmove",
-        touchEvent("touchmove", 1, 310, 100, { timeStamp: 1020 }),
-      );
+      touched.down(1, 700, 100, { timeStamp: 1000 });
+      touched.move(1, 710, 100, { timeStamp: 1020 });
       const scale = 768 / touch.LOOK_SCREEN_REF;
       const gain = 1 + (10 * scale / 0.02) / touch.LOOK_ACCEL_SPEED;
       near(
@@ -736,38 +721,26 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
         -10 * scale * 0.4 * sens * gain,
         "scaled and accelerated",
       );
-      look.fire("touchend", touchEvent("touchend", 1, 310, 100));
+      touched.up(1, 710, 100);
 
       // A drag from FIRE accelerates the same way
-      const fire = byId("touch-fire");
-      fire.fire(
-        "touchstart",
-        touchEvent("touchstart", 2, 100, 100, { timeStamp: 2000 }),
-      );
-      fire.fire(
-        "touchmove",
-        touchEvent("touchmove", 2, 110, 100, { timeStamp: 2020 }),
-      );
+      const [fx, fy] = touched.centre("touch-fire");
+      touched.down(2, fx, fy, { timeStamp: 2000 });
+      touched.move(2, fx + 10, fy, { timeStamp: 2020 });
       near(
         touch.touchGetLookDelta().yaw,
         -10 * scale * 0.4 * sens * gain,
         "FIRE drag scaled and accelerated",
       );
-      fire.fire("touchend", touchEvent("touchend", 2, 110, 100));
+      touched.up(2, fx + 10, fy);
 
       // touch_look_screen 0, accel 0: per pixel, as before
       touch.touch_look_screen.value = 0;
       touch.touch_look_accel.value = 0;
-      look.fire(
-        "touchstart",
-        touchEvent("touchstart", 3, 300, 100, { timeStamp: 3000 }),
-      );
-      look.fire(
-        "touchmove",
-        touchEvent("touchmove", 3, 310, 100, { timeStamp: 3020 }),
-      );
+      touched.down(3, 700, 100, { timeStamp: 3000 });
+      touched.move(3, 710, 100, { timeStamp: 3020 });
       near(touch.touchGetLookDelta().yaw, -10 * 0.4 * sens, "per pixel");
-      look.fire("touchend", touchEvent("touchend", 3, 310, 100));
+      touched.up(3, 710, 100);
 
       // A desktop touchscreen (a fine pointer too) isn't scaled
       touch.touch_look_screen.value = 1;
@@ -775,16 +748,10 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
         configurable: true,
         value: desktopMatch,
       });
-      look.fire(
-        "touchstart",
-        touchEvent("touchstart", 4, 300, 100, { timeStamp: 4000 }),
-      );
-      look.fire(
-        "touchmove",
-        touchEvent("touchmove", 4, 310, 100, { timeStamp: 4020 }),
-      );
+      touched.down(4, 700, 100, { timeStamp: 4000 });
+      touched.move(4, 710, 100, { timeStamp: 4020 });
       near(touch.touchGetLookDelta().yaw, -10 * 0.4 * sens, "desktop");
-      look.fire("touchend", touchEvent("touchend", 4, 310, 100));
+      touched.up(4, 710, 100);
       touch.touchDisable();
     } finally {
       Object.defineProperty(globalThis, "matchMedia", {
@@ -805,12 +772,13 @@ Deno.test("touch: dragging from FIRE aims while it stays held; a second finger k
     touch.touchEnable();
     touch.touchGetLookDelta();
 
-    const fireButton = byId("touch-fire");
+    const touched = fingers(body);
+    const [x, y] = touched.centre("touch-fire");
     const sens = touch.touch_sensitivity.value;
 
     cl_input.inAttack.state = 0;
-    fireButton.fire("touchstart", touchEvent("touchstart", 1, 100, 100));
-    fireButton.fire("touchmove", touchEvent("touchmove", 1, 110, 95));
+    touched.down(1, x, y);
+    touched.move(1, x + 10, y - 5);
     const look = touch.touchGetLookDelta();
     assertEqual(
       Math.abs(look.yaw - (-10 * 0.4 * sens)) < 1e-9,
@@ -825,13 +793,10 @@ Deno.test("touch: dragging from FIRE aims while it stays held; a second finger k
     assertEqual(cl_input.inAttack.state & 1, 1, "still firing while aiming");
 
     // Second finger on FIRE, first lifts: still held
-    fireButton.fire("touchstart", touchEvent("touchstart", 2, 100, 100));
-    fireButton.fire(
-      "touchend",
-      touchEvent("touchend", 1, 110, 95, { type: "touchcancel" }),
-    );
+    touched.down(2, x, y);
+    touched.cancel(1);
     assertEqual(cl_input.inAttack.state & 1, 1, "held by the second finger");
-    fireButton.fire("touchend", touchEvent("touchcancel", 2, 100, 100));
+    touched.up(2);
     assertEqual(
       cl_input.inAttack.state & 1,
       0,
@@ -851,15 +816,10 @@ Deno.test("touch: weapon buttons queue impulse 10 / 12", () => {
     cmd.cmdAddCommand("impulse", () => impulses.push(cmd.cmdArgv(1)));
 
     // WPN▶ cycles on release (a longer hold opens the weapon wheel)
-    byId("touch-weapon-next").fire(
-      "touchstart",
-      touchEvent("touchstart", 1, 0, 0),
-    );
-    byId("touch-weapon-next").fire("touchend", touchEvent("touchend", 1, 0, 0));
-    byId("touch-weapon-prev").fire(
-      "touchstart",
-      touchEvent("touchstart", 2, 0, 0),
-    );
+    const touched = fingers(body);
+    touched.downOn(1, "touch-weapon-next");
+    touched.up(1);
+    touched.downOn(2, "touch-weapon-prev");
     run();
     assertEqual(impulses.join(","), "10,12", "next then previous weapon");
 
@@ -1035,25 +995,23 @@ Deno.test("touch: gyro modes turn the view always, while touching or while firin
 
       // 2, touching: only while a finger is on the look area or a hold button
       near(turn(), 0, "touching mode, no finger");
-      const look = byId("touch-look");
-      look.fire("touchstart", touchEvent("touchstart", 1, 300, 100));
+      const touched = fingers(body);
+      touched.down(1, 300, 100); // the look area
       near(turn(), 2, "touching mode, finger on the look area");
-      look.fire("touchend", touchEvent("touchend", 1, 300, 100));
+      touched.up(1);
       near(turn(), 0, "touching mode, finger lifted");
-      const jump = byId("touch-jump");
-      jump.fire("touchstart", touchEvent("touchstart", 2, 0, 0));
+      touched.downOn(2, "touch-jump");
       near(turn(), 2, "touching mode, finger on JUMP");
-      jump.fire("touchend", touchEvent("touchend", 2, 0, 0));
+      touched.up(2);
 
       // 3, firing: only while FIRE is held
       setGyro(3);
-      look.fire("touchstart", touchEvent("touchstart", 3, 300, 100));
+      touched.down(3, 300, 100);
       near(turn(), 0, "firing mode, finger on the look area");
-      look.fire("touchend", touchEvent("touchend", 3, 300, 100));
-      const fire = byId("touch-fire");
-      fire.fire("touchstart", touchEvent("touchstart", 4, 0, 0));
+      touched.up(3);
+      touched.downOn(4, "touch-fire");
       near(turn(), 2, "firing mode, FIRE held");
-      fire.fire("touchend", touchEvent("touchend", 4, 0, 0));
+      touched.up(4);
       near(turn(), 0, "firing mode, FIRE released");
 
       // 1, always
@@ -1163,14 +1121,13 @@ Deno.test("touch: iOS motion permission is asked once, from a menu tap", async (
     await withFakeDom(async () => {
       touch.touchInit(document.body);
       const menu = byId("touch-menu-controls");
-      const tap = (id, type = "touchend") => {
-        const ev = (t) => ({
-          type: t,
-          changedTouches: [{ identifier: id, clientX: 50, clientY: 50 }],
-          preventDefault() {},
-        });
-        menu.fire("touchstart", ev("touchstart"));
-        menu.fire(type, ev(type));
+      // A finger's pointer events, then the touch event that activates
+      const tap = (id, cancelled = false) => {
+        const fire = (type) =>
+          menu.fire(type, pointerEvent(type, id, 50, 50, { isPrimary: true }));
+        fire("pointerdown");
+        fire(cancelled ? "pointercancel" : "pointerup");
+        fire(cancelled ? "touchcancel" : "touchend");
       };
       const motion = (t) =>
         windowTarget.fire("devicemotion", {
@@ -1200,7 +1157,7 @@ Deno.test("touch: iOS motion permission is asked once, from a menu tap", async (
       touch.touchShowMenu();
 
       // A cancelled touch is not a user activation
-      tap(2, "touchcancel");
+      tap(2, true);
       assertEqual(asked, 0, "not asked on touchcancel");
 
       // The tap that turns gyro aiming on asks, once; later taps do not
@@ -1432,17 +1389,8 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
 
     // A finger lands on JUMP before the lock change arrives
     touch.touchEnable();
-    const overlay = document.body.children.find((c) =>
-      c.id === "touch-controls"
-    );
-    const jumpButton = overlay.children[3];
     cl_input.inJump.state = 0;
-    jumpButton.fire("touchstart", {
-      currentTarget: jumpButton,
-      type: "touchstart",
-      changedTouches: [{ identifier: 7, clientX: 0, clientY: 0 }],
-      preventDefault() {},
-    });
+    fingers(document.body).downOn(7, "touch-jump");
 
     dom.document.pointerLockElement = null;
     dom.document.fire("pointerlockchange", {});
@@ -1661,77 +1609,77 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
     touch.touchSetMenuCallback((...args) => taps.push(args), () => surface);
 
     let prevented = 0;
-    const ev = (type, touches) => ({
-      type,
-      changedTouches: touches.map(([id, x, y]) => ({
-        identifier: id,
-        clientX: x,
-        clientY: y,
-      })),
-      preventDefault() {
-        prevented++;
-      },
-    });
+    const preventDefault = () => prevented++;
+    // Finger 4 lands while another is down
+    const fire = (type, id, x, y) =>
+      menu.fire(
+        type,
+        pointerEvent(type, id, x, y, {
+          isPrimary: id !== 4,
+          preventDefault,
+        }),
+      );
 
-    // Tap: coordinates relative to the surface, on touchend
-    menu.fire("touchstart", ev("touchstart", [[1, 110, 70]]));
-    assertEqual(taps.length, 0, "nothing on touchstart");
-    menu.fire("touchend", ev("touchend", [[1, 110, 70]]));
+    // Tap: coordinates relative to the surface, on release
+    fire("pointerdown", 1, 110, 70);
+    assertEqual(taps.length, 0, "nothing on pointerdown");
+    fire("pointerup", 1, 110, 70);
     assertEqual(
       JSON.stringify(taps),
       "[[100,50,300,200,true]]",
       "tap relative to the surface rect, marked as a finger",
     );
-    assertEqual(prevented, 2, "default prevented");
+    menu.fire("touchstart", { preventDefault });
+    assertEqual(prevented, 2, "pointerdown and touchstart prevented");
 
     // A small wobble is still a tap
-    menu.fire("touchstart", ev("touchstart", [[2, 50, 50]]));
-    menu.fire("touchmove", ev("touchmove", [[2, 60, 55]]));
-    menu.fire("touchend", ev("touchend", [[2, 60, 55]]));
+    fire("pointerdown", 2, 50, 50);
+    fire("pointermove", 2, 60, 55);
+    fire("pointerup", 2, 60, 55);
     assertEqual(taps.length, 2, "wobble under the drag step taps");
 
     // Second finger and foreign ids are ignored
-    menu.fire("touchstart", ev("touchstart", [[3, 0, 0]]));
-    menu.fire("touchstart", ev("touchstart", [[4, 200, 200]]));
-    menu.fire("touchend", ev("touchend", [[4, 200, 200]]));
+    fire("pointerdown", 3, 0, 0);
+    fire("pointerdown", 4, 200, 200);
+    fire("pointerup", 4, 200, 200);
     assertEqual(taps.length, 2, "other finger does not tap");
-    menu.fire("touchend", ev("touchend", [[3, 0, 0]]));
+    fire("pointerup", 3, 0, 0);
     assertEqual(taps.length, 3, "first finger taps");
 
     // Cancel does not tap
-    menu.fire("touchstart", ev("touchstart", [[5, 0, 0]]));
-    menu.fire("touchcancel", ev("touchcancel", [[5, 0, 0]]));
+    fire("pointerdown", 5, 0, 0);
+    fire("pointercancel", 5, 0, 0);
     assertEqual(taps.length, 3, "cancel does not tap");
 
     run();
 
     // Horizontal drag: one key per 24 px, locked to the first axis
-    menu.fire("touchstart", ev("touchstart", [[6, 0, 0]]));
-    menu.fire("touchmove", ev("touchmove", [[6, 30, 2]]));
+    fire("pointerdown", 6, 0, 0);
+    fire("pointermove", 6, 30, 2);
     assertEqual(run().join(","), "+ta,-ta", "drag right: one key");
-    menu.fire("touchmove", ev("touchmove", [[6, 30, 90]]));
+    fire("pointermove", 6, 30, 90);
     assertEqual(
       run().join(","),
       "",
       "vertical movement ignored once horizontal",
     );
-    menu.fire("touchmove", ev("touchmove", [[6, -30, 90]]));
+    fire("pointermove", 6, -30, 90);
     assertEqual(run().join(","), "+tb,-tb,+tb,-tb", "drag back left: two keys");
-    menu.fire("touchend", ev("touchend", [[6, -30, 90]]));
+    fire("pointerup", 6, -30, 90);
     assertEqual(taps.length, 3, "a drag does not tap");
 
     // Vertical drag
-    menu.fire("touchstart", ev("touchstart", [[7, 0, 0]]));
-    menu.fire("touchmove", ev("touchmove", [[7, 3, 50]]));
+    fire("pointerdown", 7, 0, 0);
+    fire("pointermove", 7, 3, 50);
     assertEqual(run().join(","), "+tc,-tc,+tc,-tc", "drag down: two keys");
-    menu.fire("touchmove", ev("touchmove", [[7, 3, 0]]));
+    fire("pointermove", 7, 3, 0);
     assertEqual(run().join(","), "+ta,-ta,+ta,-ta", "drag up: two keys");
-    menu.fire("touchend", ev("touchend", [[7, 3, 0]]));
+    fire("pointerup", 7, 3, 0);
 
     // Without a surface the window size is used
     touch.touchSetMenuCallback((...args) => taps.push(args));
-    menu.fire("touchstart", ev("touchstart", [[8, 5, 6]]));
-    menu.fire("touchend", ev("touchend", [[8, 5, 6]]));
+    fire("pointerdown", 8, 5, 6);
+    fire("pointerup", 8, 5, 6);
     assertEqual(
       JSON.stringify(taps[3]),
       "[5,6,640,480,true]",
@@ -1739,8 +1687,8 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
     );
 
     touch.touchSetMenuCallback(null);
-    menu.fire("touchstart", ev("touchstart", [[9, 5, 6]]));
-    menu.fire("touchend", ev("touchend", [[9, 5, 6]]));
+    fire("pointerdown", 9, 5, 6);
+    fire("pointerup", 9, 5, 6);
     assertEqual(taps.length, 4, "no callback, no tap");
 
     touch.touchHideMenu();

@@ -42,9 +42,10 @@ const { scrModalYesNoAt } = await import("../../../src/ui/screen/modal.ts");
 const { wireInput } = await import("../../../src/wire/client.ts");
 wireInput(null);
 // The drivers this file loads, as a root's compose installs them
-const { inputDriverDefaults, inputDriverInstall } = await import(
-  "../../../src/platform/ports/input_port.ts"
-);
+const { inputDriverDefaults, inputDriverInstall, inputDriverRecord } =
+  await import(
+    "../../../src/platform/ports/input_port.ts"
+  );
 const { touchDriver } = await import(
   "../../../src/platform/browser/touch/touch.ts"
 );
@@ -146,6 +147,10 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
   const cvar = await import("../../../src/console/cvar.ts");
   const touch = await import("../../../src/platform/browser/touch/touch.ts");
   const sound = await import("../../../src/audio/channels.ts");
+  const { touch_autofire } = await import(
+    "../../../src/client/view/auto_fire.ts"
+  );
+  const { gameClientState } = await import("../../../src/host/game_client.ts");
   const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
     "../../../src/ui/canvas.ts"
   );
@@ -160,6 +165,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     "touch_lefthanded",
     "touch_look_screen",
     "touch_look_accel",
+    "touch_autofire",
   ];
   const changed = [
     ...pageCvars,
@@ -169,6 +175,10 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     "sensitivity",
   ];
   let saved = [];
+  const client = gameClientState.client;
+  // a game has auto-fire rules, or (null) has none
+  const gameRules = (rules) =>
+    gameClientState.client = { autoFireRules: () => rules };
   try {
     cmd.cbufInit();
     cmd.cmdInit();
@@ -195,6 +205,9 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     if (cvar.cvarFindVar("touch_hud") === null) {
       cvar.cvarRegisterVariable({ name: "touch_hud", string: "1", value: 1 });
     }
+    if (cvar.cvarFindVar("touch_autofire") === null) {
+      cvar.cvarRegisterVariable(touch_autofire);
+    }
     saved = changed.map((name) => [name, cvar.cvarVariableString(name)]);
 
     // Tap at a point in the 320x200 menu space
@@ -218,8 +231,16 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
         m + " (" + a + " vs " + b + ")",
       );
 
-    // Options row 14 opens the Touch Controls page
+    // Options row 14 opens the Touch Controls page. A game without auto-fire
+    // rules has no Auto-Fire row
+    const rowIds = () => menu_dispatch.mMenuRows().map((r) => r.id);
+    gameRules(null);
     cmd.cmdExecuteString("menu_options");
+    tap(100, 32 + 14 * 8 + 4);
+    assertEqual(rowIds().length, 6, "no rules");
+    assertEqual(rowIds().includes("touch.autofire"), false, "no Auto-Fire");
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+    gameRules({});
     tap(100, 32 + 14 * 8 + 4);
     assertEqual(
       menuState.mState,
@@ -231,10 +252,11 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     // Its rows are big: a finger acts on the first tap, on any row
     const top = menu_touch.TOUCH_TOP;
     const rowH = menu_draw.M_BIG_ROW;
-    const lefty = menu_touch.mTouchShowRow("touch_lefthanded");
+    assertEqual(rowIds()[3], "touch.autofire", "after Aim Assist");
+    const auto = menu_touch.mTouchShowRow("touch_autofire");
     menu_touch.mTouchShowRow("touch_sensitivity"); // the cursor is elsewhere
-    finger(100, lefty);
-    assertEqual(touch.touch_lefthanded.value, 1, "one tap toggles");
+    finger(100, auto);
+    assertEqual(touch_autofire.value, 1, "one tap toggles");
 
     // Look Speed: ends of the slider and the middle, snapped to 0.25
     const look = menu_touch.mTouchShowRow("touch_sensitivity");
@@ -263,6 +285,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     finger(130, presetY);
     assertEqual(preset(), "Simple", "first name");
     near(touch.touch_size.value, 1.3, "Simple has larger buttons");
+    assertEqual(touch_autofire.value, 1, "no preset touches auto-fire");
     near(cvar.cvarFindVar("sv_aim").value, 0.93, "and writes sv_aim");
     finger(270, presetY);
     assertEqual(preset(), "Gyro", "third name");
@@ -305,17 +328,19 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     // A list too long to show at once: "More" scrolls it, and so does the
     // cursor; rows keep their index
     const count = menu_dispatch.mMenuRows().length;
-    assertEqual(count, 10, "with Quake's Touch HUD");
+    assertEqual(count, 13, "with Quake's Touch HUD");
     const first = menu_dispatch.mMenuRowAt(160, top + 4);
     assertEqual(first, 0, "scrolled to the top");
     finger(160, top + 6 * rowH + 12);
-    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 4, "the rest");
-    assertEqual(cursor(), 4, "the cursor comes along");
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 6, "the rest");
+    assertEqual(cursor(), 6, "the cursor comes along");
+    finger(160, top + 6 * rowH + 12);
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 7, "the last rows");
     finger(160, top + 6 * rowH + 12);
     assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 0, "back to the top");
     menu_dispatch.mKeydown(keyCodes.K_UPARROW);
     assertEqual(cursor(), count - 1, "up wraps to the last row");
-    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 4, "and shows it");
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 7, "and shows it");
 
     const screenOn = menu_touch.mTouchShowRow("touch_look_screen");
     finger(100, screenOn);
@@ -372,6 +397,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
       "Accept Changes leaves setup",
     );
   } finally {
+    gameClientState.client = client;
     for (const [name, value] of saved) cvar.cvarSet(name, value);
     if (!hadWindow) delete globalThis.window;
   }
@@ -681,6 +707,21 @@ function clickMain(x, y) {
   menu_dispatch.mKeydown(keyCodes.K_MOUSE1);
   return menuState.mState;
 }
+
+Deno.test("a menu that takes taps fits the screen whatever scr_menuscale says", () => {
+  const driver = { ...inputDriverRecord() }; // the record is live
+  inputDriverInstall({ ...driver, touchMenuShown: () => true });
+  try {
+    // LibreQuake's config sets 3; 1 is smaller than the fit, which is 2
+    for (const size of [0, 1, 3]) {
+      withScale(size, () => {
+        assertEqual(menu_draw.mMenuCanvasScale(), 2, `scr_menuscale ${size}`);
+      });
+    }
+  } finally {
+    inputDriverInstall(driver);
+  }
+});
 
 Deno.test("the mouse maps through the menu scale", () => {
   // Element ( 260, 202 ): menu ( 130, 81 ) at scale 2, Options (row 2)

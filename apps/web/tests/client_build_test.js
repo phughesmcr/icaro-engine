@@ -822,7 +822,7 @@ Deno.test("client build: Vite consumes the entry, index.html, src/ and static/ve
       "src/platform/sys.ts",
       "src/sim/mathlib.ts",
       "src/platform/browser/host_tick_worker.ts",
-      "vendor/nipplejs-1.0.4/index.mjs",
+      "vendor/zip.js-2.25.1/zip-core-external.min.js",
     ]
   ) {
     assert(Client_IsBundleInput(path), path + " should be a Vite input");
@@ -890,7 +890,7 @@ Deno.test("client build: source map names repository paths, selected ones only",
     "apps/web/src/main.ts",
     "src/games/quake/host.js",
     "src/platform/sys.ts",
-    "vendor/nipplejs-1.0.4/index.mjs",
+    "vendor/zip.js-2.25.1/zip-core-external.min.js",
   ];
   const map = {
     version: 3,
@@ -898,7 +898,7 @@ Deno.test("client build: source map names repository paths, selected ones only",
       "../../../src/games/quake/host.js",
       "../../../src/platform/sys.ts",
       "../../../apps/web/src/main.ts",
-      "../../../vendor/nipplejs-1.0.4/index.mjs",
+      "../../../vendor/zip.js-2.25.1/zip-core-external.min.js",
       "../../../node_modules/three/build/three.module.js",
       "../../../node_modules/.deno/three@0.187.0/node_modules/three/build/three.core.js",
       "../../../__vite-browser-external",
@@ -907,7 +907,7 @@ Deno.test("client build: source map names repository paths, selected ones only",
   const out = Client_SourceMap(map, mapURL, repo, inputs);
   assert(
     out.sources.join() ===
-      "src/games/quake/host.js,src/platform/sys.ts,apps/web/src/main.ts,vendor/nipplejs-1.0.4/index.mjs,node_modules/three/build/three.module.js,node_modules/three/build/three.core.js,__vite-browser-external",
+      "src/games/quake/host.js,src/platform/sys.ts,apps/web/src/main.ts,vendor/zip.js-2.25.1/zip-core-external.min.js,node_modules/three/build/three.module.js,node_modules/three/build/three.core.js,__vite-browser-external",
     out.sources.join(),
   );
   assert(out.version === 3, "fields lost");

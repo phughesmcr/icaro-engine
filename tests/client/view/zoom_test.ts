@@ -5,6 +5,7 @@
 
 import { assertEqual, assertNear } from "../../support/assert.ts";
 import { withInputDom } from "../../support/fake_input_dom.ts";
+import { fingers } from "../../support/touch_input.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -444,15 +445,6 @@ Deno.test("gamepad look works with freelook 0 and isn't scaled by zoom", () => {
   }
 });
 
-function find(el, id) {
-  if (el.id === id) return el;
-  for (const child of el.children) {
-    const found = find(child, id);
-    if (found !== null) return found;
-  }
-  return null;
-}
-
 Deno.test("touch drag looks with freelook 0, slower while zoomed", () => {
   withState(() => {
     cvar.cvarSet("fov", "90");
@@ -462,25 +454,15 @@ Deno.test("touch drag looks with freelook 0, slower while zoomed", () => {
       touch.touchInit(body);
       touch.touchEnable();
       try {
-        const look = find(body, "touch-look");
+        const touched = fingers(body);
         let id = 0;
         const drag = () => {
-          const at = (x) => {
-            const t = { identifier: id, clientX: x, clientY: 100 };
-            return {
-              changedTouches: [t],
-              touches: [t],
-              targetTouches: [t],
-              timeStamp: 1000 * id + x,
-              preventDefault() {},
-              stopPropagation() {},
-            };
-          };
           id++;
           touch.touchGetLookDelta();
-          look.fire("touchstart", at(300));
-          look.fire("touchmove", at(320));
-          look.fire("touchend", at(320));
+          // on the look area, right of the stick's side
+          touched.down(id, 400, 100, { timeStamp: 1000 * id + 300 });
+          touched.move(id, 420, 100, { timeStamp: 1000 * id + 320 });
+          touched.up(id);
           cl.viewangles[YAW] = 90;
           input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
           return cl.viewangles[YAW] - 90;

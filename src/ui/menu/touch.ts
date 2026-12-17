@@ -19,6 +19,7 @@ import {
 } from "../../console/cvar.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
+import { gameClientState } from "../../host/game_client.ts";
 import {
   m_touch,
   type MenuRow,
@@ -87,6 +88,8 @@ type TouchItem =
     cvar: string;
     /** shown only in a game that has the cvar */
     optional?: true;
+    /** false hides the row in the running game */
+    shown?: () => boolean;
   }
   /** a toggle stored another way than a cvar */
   | {
@@ -125,6 +128,14 @@ const mainItems: readonly TouchItem[] = [
     read: () => touchAimAssistLevelOfCone(cvarVariableValue("sv_aim")),
     write: (v) => cvarSetValue("sv_aim", touchAimAssistCone(v)),
   },
+  // Only where the game has auto-fire rules (client/view/auto_fire.ts)
+  {
+    kind: "toggle",
+    label: "Auto-Fire",
+    cvar: "touch_autofire",
+    optional: true,
+    shown: () => (gameClientState.client?.autoFireRules() ?? null) !== null,
+  },
   {
     kind: "slider",
     label: "Button Size",
@@ -133,7 +144,6 @@ const mainItems: readonly TouchItem[] = [
     max: 2,
     step: 0.1,
   },
-  { kind: "toggle", label: "Left-Handed", cvar: "touch_lefthanded" },
   // Web-only: opens the layout editor (touch_editor.ts)
   {
     kind: "link",
@@ -150,6 +160,7 @@ const mainItems: readonly TouchItem[] = [
 ];
 
 const advancedItems: readonly TouchItem[] = [
+  { kind: "toggle", label: "Left-Handed", cvar: "touch_lefthanded" },
   {
     kind: "choice",
     label: "Gyro Aiming",
@@ -196,6 +207,13 @@ const advancedItems: readonly TouchItem[] = [
     max: 2,
     step: 0.25,
   },
+  {
+    kind: "choice",
+    label: "Move Stick",
+    cvar: "touch_stick",
+    names: ["floating", "trailing", "fixed"],
+  },
+  { kind: "toggle", label: "Run Lock", cvar: "touch_runlock" },
   {
     kind: "slider",
     label: "Button Opacity",
@@ -283,13 +301,17 @@ let mTouchMainCursor = 1; // the first page's, while on Advanced
 
 function mTouchShowPage(items: readonly TouchItem[]) {
   if (mTouchPage === mainItems) mTouchMainCursor = mTouchCursor;
-  mTouchCursor = items === mainItems ? mTouchMainCursor : 0;
   mTouchFirst = 0;
   mTouchPage = items;
   mTouchItems = items.filter((item) =>
-    item.kind !== "toggle" || item.optional !== true ||
-    cvarFindVar(item.cvar) !== null
+    item.kind !== "toggle" ||
+    (item.optional !== true || cvarFindVar(item.cvar) !== null) &&
+      (item.shown === undefined || item.shown())
   );
+  // another game may show fewer rows than the last time
+  mTouchCursor = items === mainItems ?
+    Math.min(mTouchMainCursor, mTouchItems.length - 1) :
+    0;
 }
 
 function mTouchScroll() {
@@ -312,7 +334,7 @@ export function mMenuTouchF(): void {
   setKeyDest(key_menu);
   menuState.mState = m_touch;
   menuState.mEntersound = true;
-  if (mTouchPage !== mainItems) mTouchShowPage(mainItems);
+  mTouchShowPage(mainItems); // the rows depend on the running game
 }
 
 function mTouchItemValue(item: TouchSlider): number {
