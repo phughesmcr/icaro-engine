@@ -44,6 +44,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Aiming by tilting the phone (`touch_gyro`) | done | off by default; always (1), only while a finger aims (2), or only while firing (3) |
 | Look speed that grows with the screen (`touch_look_screen`) or the drag (`touch_look_accel`) | done | the first only on screens over 430 pixels on their short side |
 | Aim assist (`touch_aimassist`) | partial | up and down only; see Decisions |
+| Auto-fire (`touch_autofire`) | done | off by default; see [Auto-fire](#auto-fire) |
 | Finger-sized Touch Controls rows, with Simple, Standard and Gyro presets | done | a tap acts at once; other menus still take two taps on their small rows; a sideways drag adjusts the selected row, wherever it starts; tried only on emulated phones (unchecked) |
 | Vibration | done | |
 | Sound comes back after a call or other interruption on iOS | done | |
@@ -67,6 +68,31 @@ them only while the player has a weapon.
 
 FIRE stays in the base: it moves on from the results screen, as JUMP does, and
 `touch_gyro 3` aims while it is held.
+
+## Auto-fire
+
+With `touch_autofire 1` (archived, off by default, in no preset) the game holds attack for
+a touch player while a live enemy is under the crosshair with a clear line to it, and for
+a tenth of a second after. The Touch Controls page has its Auto-Fire row where the game
+has weapon rules for it. FIRE works as always. A gamepad,
+a mouse, a menu, the console, a demo, the results screen and death stop it.
+
+- It runs on the player's own device and sends the same attack button FIRE does, so a
+  server can't tell and a host can't turn it off. In a shared room it helps whoever turns
+  it on, against monsters and other players.
+- Weapons and ranges are a table in `games/quake/auto_fire_rules.ts`: never the grenade or
+  rocket launcher, never the lightning gun in water, the axe only within reach.
+- Monsters are id1's, by model name. Chthon and Shub-Niggurath are left out. With a mod or
+  mission pack mounted, and over Icaro's base, it never fires.
+- A dead monster is no longer solid, which is how it is told from a live one. A dying one
+  stays solid for its first death frames. id1's frame names give those away, LibreQuake's
+  (`frame1`, `frame2`) don't, so there a shot or so can follow a kill.
+- In deathmatch a player with your pants colour counts as a teammate, because the client
+  isn't told `teamplay`: two players who never chose a colour don't auto-fire at each
+  other. In coop it never fires at players, nor at one the ring has made invisible.
+
+`client/view/crosshair_target.ts` answers which enemy is under or nearest the crosshair,
+how far and how many degrees off; `client/view/auto_fire.ts` decides.
 
 ## In flight and planned
 

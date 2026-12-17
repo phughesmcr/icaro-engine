@@ -84,6 +84,7 @@ const stubClient = {
   },
   hidesViewModel: () => false,
   hasWeapons: () => false,
+  autoFireRules: () => null,
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,

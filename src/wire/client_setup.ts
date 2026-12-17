@@ -17,7 +17,9 @@ import { vid_viewlimit, vid_vsync } from "../platform/vid_state.ts";
 import { comLoadFile } from "../fs/game_files.ts";
 import { wLoadWadFile } from "../fs/wad.ts";
 import { sysError } from "../platform/sys.ts";
-import { keySetExternals } from "../console/keys/keys.ts";
+import { keyModalActive, keySetExternals } from "../console/keys/keys.ts";
+import { keyState } from "../console/keys/key_state.ts";
+import { key_game } from "../platform/key_codes.ts";
 import { conSetExternals } from "../console/console.ts";
 import {
   netCanHostInBrowser,
@@ -52,6 +54,7 @@ import { clAccumulateCmd } from "../client/input.ts";
 import { clClearSignons, clStopPlayback } from "../client/net/demo.ts";
 import { vInit } from "../client/view/view.ts";
 import { chaseInit } from "../client/view/chase.ts";
+import { autoFireFrame, autoFireInit } from "../client/view/auto_fire.ts";
 import {
   sInit,
   sLocalSound,
@@ -241,6 +244,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     initPreLocal: () => {
       vInit();
       chaseInit();
+      autoFireInit();
     },
 
     /** @see WinQuake/wad.c W_LoadWadFile */
@@ -334,6 +338,10 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     },
 
     sendCmd: () => {
+      clState.clAutoFire = autoFireFrame(
+        keyState.keyDest === key_game && !keyModalActive(),
+        gameClientState.client,
+      );
       clSendCmd();
     },
 

@@ -32,11 +32,13 @@ export interface FootprintRect {
  * the top, measured from the top left: all 0 while the controls are away.
  * `active` is whether the player is playing by touch, in menus too: false once
  * a gamepad takes over, and `leftHanded` is touch_lefthanded, which the bar
- * can't say while it is away (web_input.ts writes both).
+ * can't say while it is away; `editingLayout` is that the layout editor is over
+ * the game (web_input.ts writes all three).
  */
 export const touchArea = {
   active: false,
   leftHanded: false,
+  editingLayout: false,
   insetTop: 0,
   insetRight: 0,
   insetBottom: 0,
