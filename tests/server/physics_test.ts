@@ -59,10 +59,12 @@ import {
   FL_WATERJUMP,
   MOVETYPE_BOUNCE,
   MOVETYPE_BOUNCEMISSILE,
+  MOVETYPE_FLY,
   MOVETYPE_FLYMISSILE,
   MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
   MOVETYPE_PUSH,
+  MOVETYPE_STEP,
   MOVETYPE_TOSS,
   MOVETYPE_WALK,
   svMoveType,
@@ -87,9 +89,7 @@ import {
   sv_freezenonclients,
   sv_gameplayfix_bouncedownslopes,
   sv_gameplayfix_elevators,
-  sv_gameplayfix_entityground,
   sv_gameplayfix_spawnbeforethinks,
-  sv_gameplayfix_tosssplash,
 } from "../../src/sim/server_cvars.ts";
 import { makeHull } from "../support/hull.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
@@ -1669,82 +1669,136 @@ Deno.test("svCheckVelocity clears each NaN and names it, velocity before origin 
   }
 });
 
-Deno.test("svCheckVelocity zeroes an infinite velocity or origin as id's IS_NAN does, with either clamp", () => {
-  const ent = new Edict(1, 106);
-  const saved = sv_gameplayfix_maxvelocitylength.value;
-  const printed = [];
-  conSetPrintFunctions((fmt) => printed.push(String(fmt)), null);
-  try {
-    for (const cvar of [0, 1]) {
-      sv_gameplayfix_maxvelocitylength.value = cvar;
-      printed.length = 0;
-      ent.v.velocity.set([Infinity, -Infinity, 10]);
-      ent.v.origin.set([0, Infinity, -Infinity]);
-      svCheckVelocity(ent);
-      assertEqual(
-        Array.from(ent.v.velocity).join(),
-        "0,0,10",
-        `velocity ${cvar}`,
-      );
-      assertEqual(Array.from(ent.v.origin).join(), "0,0,0", `origin ${cvar}`);
-      assertEqual(printed.length, 4, `warned ${cvar}`);
-    }
-  } finally {
-    sv_gameplayfix_maxvelocitylength.value = saved;
-    conSetPrintFunctions(null, null);
-  }
-});
-
-Deno.test("sv_gameplayfix_entityground grounds a player on a monster or box, not only on a SOLID_BSP", () => {
+Deno.test("a player is grounded by a monster or box, not only by a SOLID_BSP; a monster only by a brush", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);
     const player = edicts[1];
     const box = edicts[2];
     box.v.solid = SOLID_SLIDEBOX;
+    player.v.movetype = MOVETYPE_WALK;
+    svs.maxclients = 1; // edict 1 is a client
+    let free = false;
     const restore = SV_TestState({
       globals: { self: 0, other: 0, time: 0 },
       frametime: 0.1,
       phys: {
-        svMoveInto: (_world, start) => ({
-          allsolid: false,
-          fraction: 0.5,
-          endpos: start,
-          plane: { normal: [0, 0, 1] },
-          ent: box,
-        }),
+        svMoveInto: (_world, start, _mins, _maxs, end) =>
+          free ?
+            {
+              allsolid: false,
+              startsolid: false,
+              fraction: 1,
+              endpos: new Float32Array(end),
+              plane: { normal: new Float32Array(3) },
+              ent: null,
+            } :
+            {
+              allsolid: false,
+              fraction: 0.5,
+              endpos: start,
+              plane: { normal: [0, 0, 1] },
+              ent: box,
+            },
         svLinkEdict: () => {},
+        svPointContents: () => CONTENTS_EMPTY,
       },
     });
-    const saved = sv_gameplayfix_entityground.value;
     try {
-      for (const [cvar, grounded] of [[0, false], [1, true]]) {
-        sv_gameplayfix_entityground.value = cvar;
+      for (const solid of [SOLID_SLIDEBOX, SOLID_BBOX, SOLID_BSP]) {
+        box.v.solid = solid;
         setBox(player, [0, 0, 0], 8);
         player.v.flags = 0;
         player.v.velocity.set([0, 0, -100]);
         svFlyMove(player, 0.1);
-        assertEqual(
-          (player.v.flags & FL_ONGROUND) !== 0,
-          grounded,
-          `${cvar}`,
-        );
+        assert((player.v.flags & FL_ONGROUND) !== 0, `solid ${solid}`);
       }
 
-      // a SOLID_BSP floor grounds it either way
-      box.v.solid = SOLID_BSP;
-      sv_gameplayfix_entityground.value = 0;
+      // a client is grounded whatever its movetype, as pmove's NetQuake arm
+      // predicts it (a flying player)
+      player.v.movetype = MOVETYPE_FLY;
+      box.v.solid = SOLID_SLIDEBOX;
+      setBox(player, [0, 0, 0], 8);
       player.v.flags = 0;
       player.v.velocity.set([0, 0, -100]);
       svFlyMove(player, 0.1);
-      assert((player.v.flags & FL_ONGROUND) !== 0, "brush floor");
+      assert((player.v.flags & FL_ONGROUND) !== 0, "a MOVETYPE_FLY client");
+
+      // id's and QuakeWorld's servers ground a monster only on a brush: one
+      // grounded on a player would hang there when the player walked off
+      const monster = edicts[3];
+      monster.v.movetype = MOVETYPE_STEP;
+      for (
+        const [solid, grounded] of [[SOLID_SLIDEBOX, false], [SOLID_BSP, true]]
+      ) {
+        box.v.solid = solid;
+        setBox(monster, [0, 0, 0], 8);
+        monster.v.flags = 0;
+        monster.v.velocity.set([0, 0, -100]);
+        svFlyMove(monster, 0.1);
+        assertEqual(
+          (monster.v.flags & FL_ONGROUND) !== 0,
+          grounded,
+          `monster on ${solid}`,
+        );
+      }
+
+      // and once the player is gone it falls
+      box.v.solid = SOLID_SLIDEBOX;
+      monster.v.flags = 0;
+      monster.v.velocity.set([0, 0, 0]);
+      svFlyMove(monster, 0.1);
+      free = true;
+      const z = monster.v.origin[2];
+      svPhysicsStep(monster);
+      assert(monster.v.origin[2] < z, "it falls");
     } finally {
-      sv_gameplayfix_entityground.value = saved;
       restore();
     }
   });
 });
 
-Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterline in flight", () => {
+// The crease of two planes: SV_FlyMove slides along their cross product, and
+// DarkPlaces normalises it where id's doesn't (a 135 degree corner halved the
+// speed, so a walking player barely fell)
+Deno.test("SV_FlyMove keeps its speed sliding along the crease of two planes", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const player = edicts[1];
+    const box = edicts[2];
+    box.v.solid = SOLID_BSP;
+    const normals = [[0, 0, 1], [Math.SQRT1_2, 0, Math.SQRT1_2]];
+    let calls = 0;
+    const restore = SV_TestState({
+      globals: { self: 0, other: 0, time: 0 },
+      frametime: 0.1,
+      phys: {
+        svMoveInto: (_world, start) => {
+          const normal = normals[calls++];
+          return {
+            allsolid: false,
+            startsolid: false,
+            // the second plane is met at once, with the floor still under it
+            fraction: normal === undefined ? 1 : calls === 1 ? 0.5 : 0,
+            endpos: start,
+            plane: { normal: normal ?? [0, 0, 0] },
+            ent: normal === undefined ? null : box,
+          };
+        },
+        svLinkEdict: () => {},
+      },
+    });
+    try {
+      setBox(player, [0, 0, 0], 8);
+      player.v.velocity.set([-50, 50, -100]);
+      svFlyMove(player, 0.1);
+      assertNear(player.v.velocity[1], 50, 0.01, "the crease speed along y");
+    } finally {
+      restore();
+    }
+  });
+});
+
+Deno.test("a grenade splashes when it crosses the waterline in flight", () => {
   withSavedServer(() => {
     const ent = setupWorld(2)[1];
     const oldFrametime = hostTiming.hostFrametime;
@@ -1764,7 +1818,6 @@ Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterli
         ent: null,
       }),
     });
-    const saved = sv_gameplayfix_tosssplash.value;
     // a grenade falls in, then rises out again, without touching anything
     const flight = () => {
       hostTiming.hostFrametime = 0.1;
@@ -1781,10 +1834,7 @@ Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterli
       svPhysicsToss(ent); // out
     };
     try {
-      for (const [cvar, sounds] of [[0, ""], [1, "2,2"]]) {
-        sv_gameplayfix_tosssplash.value = cvar;
-        assertEqual(soundsOf(quakeGame, flight), sounds, `${cvar}`);
-      }
+      assertEqual(soundsOf(quakeGame, flight), "2,2", "in and out");
       // a rocket or a nail never splashed
       const rocket = () => {
         flight();
@@ -1793,10 +1843,8 @@ Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterli
         contents = CONTENTS_WATER;
         svPhysicsToss(ent);
       };
-      sv_gameplayfix_tosssplash.value = 1;
       assertEqual(soundsOf(quakeGame, rocket), "2,2", "flight, then a rocket");
     } finally {
-      sv_gameplayfix_tosssplash.value = saved;
       hostTiming.hostFrametime = oldFrametime;
       svPhysTestHooks(prev);
     }

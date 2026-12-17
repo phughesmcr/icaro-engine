@@ -44,7 +44,7 @@ const { setLocalServerLink } = await import(
   "../../../src/host/local_server.ts"
 );
 const { comAddVirtualFile } = await import("../../../src/fs/game_files.ts");
-const { SAVE_STORAGE_PREFIX, SAVEGAME_VERSION } = await import(
+const { saveKey, SAVEGAME_VERSION } = await import(
   "../../../src/platform/save_names.ts"
 );
 const { TC_BindClientHost } = await import("../../support/client_host_bind.ts");
@@ -885,7 +885,7 @@ Deno.test("starting a local game ends the automatic reconnect", async () => {
   comAddVirtualFile("maps/rc_here.bsp", new Uint8Array(4));
   for (const map of ["rc_here", "rc_fetched"]) {
     localStorage.setItem(
-      SAVE_STORAGE_PREFIX + map,
+      saveKey(map),
       saveEncode(
         [SAVEGAME_VERSION, "", ...Array(16).fill(0), 1, map, 1, ""].join("\n"),
       ),

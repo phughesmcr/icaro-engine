@@ -18,9 +18,9 @@ import {
   srcCommand,
 } from "../../console/cmd_state.ts";
 import {
-  SAVE_STORAGE_PREFIX,
   SAVEGAME_VERSION,
   SAVEGAME_VERSION_KEX,
+  saveKey,
 } from "../../platform/save_names.ts";
 import { saveDecode } from "../../platform/save_store.ts";
 import {
@@ -85,7 +85,7 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
   const link = localServerLink();
   if (link === null) conPrintf("Loading game from %s...\n", name);
 
-  const stored = storageGetSetting(SAVE_STORAGE_PREFIX + name);
+  const stored = storageGetSetting(saveKey(name));
 
   const text = stored === null ? null : saveDecode(stored);
   if (stored === null || text === null) {
@@ -203,7 +203,7 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
 
   if (link !== null) {
     hostSpawnInWorker(link, mapfilename, {
-      key: SAVE_STORAGE_PREFIX + name,
+      key: saveKey(name),
       value: stored,
     });
     return;

@@ -38,6 +38,7 @@ import {
   udPakKey,
   udPlayOptions,
   udReadPakNames,
+  udSaveFile,
   udSaveSlot,
   userdataDriver,
 } from "../../../src/platform/browser/userdata.ts";
@@ -239,13 +240,35 @@ Deno.test("UD_PlayOptions offers the games whose paks are stored, and mods with 
 });
 
 Deno.test("UD_SaveSlot takes a version 5 save with a plain slot name", () => {
-  assertEqual(udSaveSlot("s0.sav", "5\nkills\n"), "s0", "slot s0");
-  assertEqual(udSaveSlot("S3.SAV", "5\r\nx"), "S3", "upper case, CRLF");
-  assertEqual(udSaveSlot("s1.sav", "6\r\nid1\r\n"), "s1", "rerelease");
-  assertEqual(udSaveSlot("s0.sav", "7\nid1\n"), null, "newer version");
-  assertEqual(udSaveSlot("s0.sav", "4\nold"), null, "old version");
-  assertEqual(udSaveSlot("../x.sav", "5\n"), null, "path");
-  assertEqual(udSaveSlot("s0.txt", "5\n"), null, "not .sav");
+  const slot = (name: string, text: string) =>
+    udSaveSlot(name, text)?.slot ?? null;
+  assertEqual(slot("s0.sav", "5\nkills\n"), "s0", "slot s0");
+  assertEqual(slot("S3.SAV", "5\r\nx"), "S3", "upper case, CRLF");
+  assertEqual(slot("s1.sav", "6\r\nid1\r\n"), "s1", "rerelease");
+  assertEqual(slot("s0.sav", "7\nid1\n"), null, "newer version");
+  assertEqual(slot("s0.sav", "4\nold"), null, "old version");
+  assertEqual(slot("../x.sav", "5\n"), null, "path");
+  assertEqual(slot("s0.txt", "5\n"), null, "not .sav");
+});
+
+Deno.test("UD_SaveSlot reads the save directory from the name or a rerelease save", () => {
+  const dir = (name: string, text = "5\n") => udSaveSlot(name, text)?.dir;
+  assertEqual(dir("s0.sav"), null, "none said");
+  assertEqual(dir("s0@Hipnotic.sav"), "hipnotic", "a game directory");
+  assertEqual(
+    dir("s0@librequake+id1.sav"),
+    "librequake/id1",
+    "over another base",
+  );
+  assertEqual(udSaveFile("librequake/id1", "s0"), "s0@librequake+id1.sav");
+  assertEqual(udSaveSlot("s0@nowhere+id1.sav", "5\n"), null, "not a base");
+  assertEqual(udSaveSlot("s0@a b.sav", "5\n"), null, "not a directory");
+  assertEqual(
+    dir("s0.sav", "6\r\nhipnotic;MyMod\r\n"),
+    "mymod",
+    "the last one",
+  );
+  assertEqual(dir("s0@id1.sav", "6\nhipnotic\n"), "id1", "the name wins");
 });
 
 Deno.test("UD_DemoName keeps a demo name safe to quote in playdemo", () => {
@@ -748,15 +771,50 @@ Deno.test("a .sav file is stored compressed in a slot, and Export gives it back"
     assertEqual(stored.length < text.length, true, "compressed");
     await withPanel({}, async ({ open, press, status }) => {
       await open();
-      await press("Export s3.sav");
-      assertEqual(status(), "s3.sav downloaded", "the export");
+      await press("Export s3@id1.sav");
+      assertEqual(status(), "s3@id1.sav downloaded", "the export");
       storageSetSetting("quake_save_s3", "5\nkills\n100\n");
-      await press("Export s3.sav");
-      assertEqual(status(), "s3.sav couldn't be read", "a damaged slot");
+      await press("Export s3@id1.sav");
+      assertEqual(status(), "s3@id1.sav couldn't be read", "a damaged slot");
     });
     assertEqual(await exported.text(), text, "the exported file");
   } finally {
     URL.createObjectURL = createObjectURL;
     storageRemoveSetting("quake_save_s3");
+  }
+});
+
+Deno.test("Export and import keep a save's game directory", async () => {
+  const text = "5\nkills\n100\n";
+  const createObjectURL = URL.createObjectURL;
+  let exported = new Blob([]);
+  URL.createObjectURL = (blob) => {
+    exported = blob as Blob;
+    return "blob:test";
+  };
+  try {
+    // a mod's folder name says where a plain .sav goes
+    const { lines } = await importInto(
+      [new File([text], "s3.sav")],
+      "Hipnotic",
+    );
+    assertEqual(lines[0], "s3.sav: saved to slot s3 of hipnotic", "the line");
+    assertEqual(storageGetSetting("quake_save_s3"), null, "id1's slot");
+    await withPanel({}, async ({ open, press }) => {
+      await open();
+      await press("Export s3@hipnotic.sav");
+    });
+    storageRemoveSetting("quake_save:hipnotic:s3");
+    // the exported file goes back there from any game
+    await importInto([new File([exported], "s3@hipnotic.sav")]);
+    assertEqual(
+      saveDecode(storageGetSetting("quake_save:hipnotic:s3")!),
+      text,
+      "the slot",
+    );
+    assertEqual(storageGetSetting("quake_save_s3"), null, "id1's slot");
+  } finally {
+    URL.createObjectURL = createObjectURL;
+    storageRemoveSetting("quake_save:hipnotic:s3");
   }
 });

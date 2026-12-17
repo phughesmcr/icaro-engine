@@ -475,6 +475,11 @@ export function clTimeDemoF(ctx: CmdExecutionContext): void {
   }
 
   clPlayDemoF(ctx);
+  // QuakeSpasm, Ironwail: nothing to time if the demo did not open. WinQuake
+  // set the flag anyway, which left it on.
+  if (cls.demoplayback === false) {
+    return;
+  }
 
   // cls.tdStarttime will be grabbed at the second frame of the demo, so
   // all the loading time doesn't get counted

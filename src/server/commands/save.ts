@@ -28,8 +28,8 @@ import { prGlobalStruct, serverSkill } from "../../vm/progs_state.ts";
 import {
   AUTOSAVE_DIR,
   AUTOSAVE_SLOT,
-  SAVE_STORAGE_PREFIX,
   SAVEGAME_VERSION,
+  saveKey,
 } from "../../platform/save_names.ts";
 import {
   saveEncode,
@@ -240,7 +240,7 @@ export function hostAutoSaveServer(): "written" | "same" | null {
   // if that took the room of the save death would load, load this newer one
   if (
     sv.lastsave.startsWith(AUTOSAVE_DIR) &&
-    storageGetSetting(SAVE_STORAGE_PREFIX + sv.lastsave) === null
+    storageGetSetting(saveKey(sv.lastsave)) === null
   ) sv.lastsave = AUTOSAVE_SLOT;
 
   autosaveSavedSpawn = svs.spawncount;

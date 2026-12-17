@@ -82,6 +82,44 @@ Deno.test("CL_UpdateTEnts rolls a beam the same way while cl.time stands still",
   }
 });
 
+Deno.test("CL_UpdateTEnts starts the local player's beam at the origin it is given", () => {
+  const b = client.clBeams[0];
+  const saved = {
+    model: b.model,
+    entity: b.entity,
+    endtime: b.endtime,
+    time: cl.time,
+    viewentity: cl.viewentity,
+    origin: Array.from(client.clEntities[1].origin),
+  };
+  try {
+    b.model = { name: "progs/bolt.mdl" };
+    b.entity = 1;
+    cl.viewentity = 1;
+    cl.time = 10.5;
+    b.endtime = cl.time + 1;
+    b.end.set([0, 0, 100]);
+    client.clEntities[1].origin.set([1, 2, 3]);
+
+    clState.clNumvisedicts = 0;
+    clUpdateTEnts();
+    assertEqual(Array.from(b.start).join(), "1,2,3", "the view entity's");
+    clUpdateTEnts([4, 5, 6]);
+    assertEqual(Array.from(b.start).join(), "4,5,6", "the one given");
+    b.entity = 2; // someone else's beam keeps its own start
+    clUpdateTEnts([7, 8, 9]);
+    assertEqual(Array.from(b.start).join(), "4,5,6");
+  } finally {
+    b.model = saved.model;
+    b.entity = saved.entity;
+    b.endtime = saved.endtime;
+    cl.time = saved.time;
+    cl.viewentity = saved.viewentity;
+    client.clEntities[1].origin.set(saved.origin);
+    clState.clNumvisedicts = 0;
+  }
+});
+
 Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () => {
   const c = (n) => (m) => {
     for (let i = 0; i < n; i++) msgIo.msgWriteCoord(m, 8);

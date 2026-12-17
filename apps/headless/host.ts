@@ -456,6 +456,7 @@ export async function headlessInit(
     }
     serverWorker.install({
       baseURL: "",
+      basedir: "static",
       argv,
       game: game.manifest.name,
       mounts,
