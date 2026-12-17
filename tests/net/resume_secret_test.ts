@@ -1,66 +1,100 @@
 // resume_secret.ts: the secret a client sends in its hello, one per room.
 
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { assertEquals, assertNotEquals } from "@std/assert";
 import {
   netResumeForget,
+  netResumeForgetAll,
   netResumeRoom,
   netResumeSecret,
-  RESUME_SECRET_TTL_MS,
 } from "../../src/net/resume_secret.ts";
 
 const hex = (b: Uint8Array) => Array.from(b).join();
 
+/** A sessionStorage stand-in, put in place for fn */
+function withStorage(store: unknown, fn: () => void): void {
+  const real = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: store,
+  });
+  try {
+    fn();
+  } finally {
+    if (real !== undefined) {
+      Object.defineProperty(globalThis, "sessionStorage", real);
+    } else {
+      delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+    }
+  }
+}
+
+function fakeStorage(full = false) {
+  const items = new Map<string, string>();
+  return {
+    items,
+    get length() {
+      return items.size;
+    },
+    key: (i: number) => [...items.keys()][i] ?? null,
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      if (full) throw new Error("quota");
+      items.set(k, v);
+    },
+    removeItem: (k: string) => void items.delete(k),
+  };
+}
+
 Deno.test("a room's secret is the same across retries, and not another room's", () => {
-  const a = netResumeSecret("rtc:ONE", 1000);
+  const a = netResumeSecret("rtc:ONE");
   assertEquals(a.length, 16);
-  assertEquals(hex(netResumeSecret("rtc:ONE", 2000)), hex(a), "kept");
-  assertNotEquals(hex(netResumeSecret("rtc:TWO", 2000)), hex(a), "per room");
-  netResumeForget("rtc:ONE");
-  netResumeForget("rtc:TWO");
+  assertEquals(hex(netResumeSecret("rtc:ONE")), hex(a), "kept");
+  assertNotEquals(hex(netResumeSecret("rtc:TWO")), hex(a), "per room");
+  netResumeForgetAll();
 });
 
-Deno.test("a secret leaves with a deliberate leave, and with its expiry", () => {
-  const a = netResumeSecret("rtc:LEAVE", 1000);
-  netResumeForget("rtc:LEAVE");
-  assertNotEquals(hex(netResumeSecret("rtc:LEAVE", 1500)), hex(a), "forgotten");
+Deno.test("a secret is kept in the tab's sessionStorage, so a reload finds it", async () => {
+  const store = fakeStorage();
+  const a = await new Promise<Uint8Array>((resolve) =>
+    withStorage(store, () => resolve(netResumeSecret("rtc:TAB")))
+  );
+  assertEquals(store.items.size, 1, "stored for the tab");
+  // a reload runs the module again: a copy with no memory of its own
+  const reloaded = await import("../../src/net/resume_secret.ts?reloaded");
+  withStorage(store, () => {
+    assertEquals(hex(reloaded.netResumeSecret("rtc:TAB")), hex(a));
+    reloaded.netResumeForget("rtc:TAB");
+    assertEquals(store.items.size, 0, "a deliberate leave removes it");
+  });
+  netResumeForget("rtc:TAB");
+});
 
-  const b = netResumeSecret("rtc:LATE", 1000);
-  const later = 1000 + RESUME_SECRET_TTL_MS + 1;
-  assertNotEquals(hex(netResumeSecret("rtc:LATE", later)), hex(b), "expired");
-  netResumeForget("rtc:LEAVE");
-  netResumeForget("rtc:LATE");
+Deno.test("quit forgets every room's secret", () => {
+  const store = fakeStorage();
+  withStorage(store, () => {
+    netResumeSecret("rtc:A");
+    netResumeSecret("rtc:B");
+    store.items.set("other", "kept");
+    netResumeForgetAll();
+    assertEquals([...store.items.keys()].join(), "other");
+  });
 });
 
 Deno.test("a copy can't change the kept secret, and a full store still gives one", () => {
-  const a = netResumeSecret("rtc:COPY", 1000);
+  const a = netResumeSecret("rtc:COPY");
   const before = hex(a);
   a.fill(0);
-  assertEquals(hex(netResumeSecret("rtc:COPY", 1100)), before);
+  assertEquals(hex(netResumeSecret("rtc:COPY")), before);
+  netResumeForgetAll();
 
-  const real = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: {
-      getItem: () => null,
-      setItem: () => {
-        throw new Error("quota");
-      },
-      removeItem() {},
-    },
+  withStorage(fakeStorage(true), () => {
+    const s = netResumeSecret("rtc:FULL");
+    assertEquals(hex(netResumeSecret("rtc:FULL")), hex(s), "session");
   });
-  try {
-    const s = netResumeSecret("rtc:FULL", 1000);
-    assertEquals(hex(netResumeSecret("rtc:FULL", 1100)), hex(s), "session");
-  } finally {
-    if (real !== undefined) {
-      Object.defineProperty(globalThis, "localStorage", real);
-    }
-    netResumeForget("rtc:FULL");
-    netResumeForget("rtc:COPY");
-  }
+  netResumeForgetAll();
 });
 
 Deno.test("the room is the address's, whatever its case", () => {
   assertEquals(netResumeRoom("RTC:AbC"), "rtc:AbC");
-  assert(netResumeRoom("WSS://Host:4000") === "wss://host:4000");
+  assertEquals(netResumeRoom("WSS://Host:4000"), "wss://host:4000");
 });

@@ -68,6 +68,12 @@ export const sv_gameplayfix_spawnbeforethinks = new Cvar(
  * @see FTEQW engine/server/sv_main.c zombietime
  */
 export const sv_holdtime = new Cvar("sv_holdtime", "120");
+/**
+ * Not in id's: sv_holdtime for a connection the transport closed (a page that
+ * was reloaded or closed), which is likely to come back at once; sv_holdtime
+ * is for one that went silent or failed to send. 0 holds nothing.
+ */
+export const sv_holdtime_closed = new Cvar("sv_holdtime_closed", "20");
 /** @see Quakespasm-Spiked Quake/sv_phys.c sv_gameplayfix_bouncedownslopes */
 export const sv_gameplayfix_bouncedownslopes = new Cvar(
   "sv_gameplayfix_bouncedownslopes",
@@ -159,6 +165,7 @@ export function registerServerCvars(sounds: PhysicsSounds | null): void {
   cvarRegisterVariable(sv_gameplayfix_maxvelocitylength);
   cvarRegisterVariable(sv_gameplayfix_elevators);
   cvarRegisterVariable(sv_holdtime);
+  cvarRegisterVariable(sv_holdtime_closed);
   cvarRegisterVariable(pm_bunnyspeedcap);
   setPhysicsSoundDefaults(sounds);
   cvarRegisterVariable(sv_sound_watersplash);

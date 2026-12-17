@@ -8,6 +8,10 @@ import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { svExecuteUserCommand } from "../../../src/server/player.ts";
 import { Client, sv, svs } from "../../../src/server/state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
+import { NET_LOST_TIMEOUT } from "../../../src/net/framing.ts";
+import { netNewQSocket } from "../../../src/net/socket_pool.ts";
+import { netFreeQSocket } from "../../../src/net/socket_pool.ts";
+import { svShutdownServer } from "../../../src/server/host.ts";
 import { cvarSet } from "../../../src/console/cvar.ts";
 import { svStartSignon } from "../../../src/server/signon.ts";
 import { svDropClient } from "../../../src/server/client_drop.ts";
@@ -339,14 +343,55 @@ Deno.test("a guest who returns after the hold ran out is a new player", () => {
   assert(edict.v.items !== 0x4321, "no items");
 });
 
+Deno.test("a closed connection is held for sv_holdtime_closed, a silent one for sv_holdtime", () => {
+  // the transport closed: 20 s
+  joinAs(SECRET_A);
+  lose();
+  hostTiming.realtime += 19;
+  step(1);
+  assert(peer.client.held, "held at 19 s");
+  hostTiming.realtime += 2;
+  step(1);
+  assert(!peer.client.held, "dropped after 20 s");
+
+  // gone silent (net_messagetimeout): 120 s
+  joinAs(SECRET_A);
+  peer.client.netconnection!.lostReason = NET_LOST_TIMEOUT;
+  lose();
+  hostTiming.realtime += 21;
+  step(1);
+  assert(peer.client.held, "still held at 21 s");
+  hostTiming.realtime += 90;
+  step(1);
+  assert(
+    peer.client.held,
+    "still held at 111 s",
+  );
+  hostTiming.realtime += 15;
+  step(1);
+  assert(!peer.client.held, "dropped after 120 s");
+
+  // 0 in sv_holdtime_closed holds a closed one for nothing
+  joinAs(SECRET_A);
+  cvarSet("sv_holdtime_closed", "0");
+  try {
+    lose();
+  } finally {
+    cvarSet("sv_holdtime_closed", "20");
+  }
+  assert(!peer.client.held, "not held");
+});
+
 Deno.test("sv_holdtime 0 holds nothing", () => {
   joinAs(SECRET_A);
   const edict = peer.client.edict!;
   cvarSet("sv_holdtime", "0");
+  cvarSet("sv_holdtime_closed", "0");
   try {
     lose();
   } finally {
     cvarSet("sv_holdtime", "120");
+    cvarSet("sv_holdtime_closed", "20");
   }
   assert(!peer.client.held);
   assertEquals(edict.v.solid, SOLID_NOT, "dropped at once");
@@ -449,4 +494,38 @@ Deno.test("a kicked client's secret goes with it", () => {
   svDropClient(peer.client, false, "kicked");
   assertEquals(peer.client.resumeSecret, null);
   assert(!peer.client.held);
+});
+
+Deno.test("a full room lets the guest in whose secret is a connected client's, and no one else", () => {
+  joinAs(SECRET_A);
+  const maxclients = svs.maxclients;
+  svs.maxclients = 1; // the one slot is the guest's, its connection still open
+  try {
+    const old = peer.client.netconnection;
+    const stranger = netNewQSocket(1, 0, SECRET_B);
+    assertEquals(stranger, null, "another secret is told the room is full");
+    assertEquals(netNewQSocket(1, 0, null), null, "so is no secret");
+    const back = netNewQSocket(1, 0, SECRET_A);
+    assert(back !== null, "the guest's own secret gets a socket");
+    netFreeQSocket(back!);
+
+    // and the takeover runs, though no slot is free
+    comeBack(SECRET_A);
+    assert(old!.disconnected, "the old connection is closed");
+    assert(peer.client.active && peer.client.rejoining, "it has its place");
+    assertEquals(peer.client.edict!.v.frags, 7);
+  } finally {
+    svs.maxclients = maxclients;
+  }
+});
+
+Deno.test("a held client gets the normal drop, ClientDisconnect included, when the server shuts down", () => {
+  joinAs(SECRET_A);
+  const edict = peer.client.edict!;
+  lose();
+  assert(peer.client.held && edict.v.solid !== SOLID_NOT);
+  svShutdownServer(false, () => {});
+  assert(!peer.client.held, "no longer held");
+  assertEquals(peer.client.resumeSecret, null, "the secret is gone");
+  assertEquals(edict.v.solid, SOLID_NOT, "ClientDisconnect ran");
 });

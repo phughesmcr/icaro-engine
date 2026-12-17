@@ -421,7 +421,7 @@ async function Host_Init_Server() {
   };
   netDrivers[1].initialized = netDrivers[1].init(1);
   // The driver takes its sockets from the shared pool
-  WS_SetSocketAllocator((pending) => netNewQSocket(1, pending));
+  WS_SetSocketAllocator((pending, secret) => netNewQSocket(1, pending, secret));
   WS_SetSocketFreer(netFreeQSocket);
 
   // Initialize server systems

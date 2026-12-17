@@ -253,7 +253,7 @@ Other differences:
   `svs.serverflags` from the save, as Quakespasm-Spiked does.
 - `ClientDisconnect` runs for a player whose connection is lost, too; id and
   QuakeSpasm skip it, which leaves their body solid. With `sv_holdtime` above 0 it
-  runs when the hold ends (120 s), not at the loss: see
+  runs when the hold ends (20 or 120 s), not at the loss: see
   [netplay](netplay.md#holding-a-place).
 
 Kept from the references: collision ignores an entity's `.scale`, and a map whose

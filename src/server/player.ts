@@ -148,7 +148,7 @@ export interface PlayerDeps {
     client: Client,
     crash: boolean,
     reason?: string,
-    hold?: boolean,
+    hold?: boolean | "silent",
   ): void;
   /** the local player's client, wherever it runs */
   localClient(): { readonly inGame: boolean };

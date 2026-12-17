@@ -2,21 +2,17 @@
 // The secret a client sends in its hello for one room (HELLO_SECRET_BYTES
 // random bytes), so a server that held its place while the connection was
 // down knows it when it comes back (sv_holdtime). One per room, so a host
-// can't tell a player from room to room. Kept in localStorage with an expiry,
-// or for the session only where there is none. Never logged, never in a URL.
+// can't tell a player from room to room, and one per tab: it is kept in
+// sessionStorage, which survives a reload and a discarded tab's restore but
+// isn't shared with another tab of the browser. Where there is none, or it is
+// full, it lasts for the session in memory. Never logged, never in a URL.
 
 import { HELLO_SECRET_BYTES } from "./framing.ts";
 
-/**
- * How long a secret stays after the client last used it, a little over the
- * longest hold a server is likely to give (sv_holdtime is 120 s by default).
- */
-export const RESUME_SECRET_TTL_MS = 5 * 60 * 1000;
-
 const KEY_PREFIX = "icaro.resume.";
 
-/** The secrets of this session, for where localStorage is unavailable or full */
-const _memory = new Map<string, { secret: Uint8Array; expires: number }>();
+/** The secrets of this session, for where sessionStorage is unavailable or full */
+const _memory = new Map<string, Uint8Array>();
 
 /**
  * The room a secret belongs to, from a connect address that has passed its
@@ -31,7 +27,7 @@ export function netResumeRoom(host: string): string {
 
 function _storage(): Storage | null {
   try {
-    return globalThis.localStorage ?? null;
+    return globalThis.sessionStorage ?? null;
   } catch {
     return null; // Deno without --location, or storage blocked
   }
@@ -60,26 +56,16 @@ function _unhex(text: unknown): Uint8Array | null {
 
 /**
  * The secret for room, made the first time and kept across the silent
- * retries and the typed `reconnect`. Each use renews its expiry.
+ * retries and the typed `reconnect`.
  */
-export function netResumeSecret(
-  room: string,
-  now = Date.now(),
-): Uint8Array {
+export function netResumeSecret(room: string): Uint8Array {
   const key = KEY_PREFIX + room;
-  const expires = now + RESUME_SECRET_TTL_MS;
   const store = _storage();
-  let secret: Uint8Array | null = null;
-
-  const mem = _memory.get(key);
-  if (mem !== undefined && mem.expires > now) secret = mem.secret;
+  let secret: Uint8Array | null = _memory.get(key) ?? null;
 
   if (secret === null && store !== null) {
     try {
-      const saved = JSON.parse(store.getItem(key) ?? "null");
-      if (saved !== null && typeof saved === "object" && saved.e > now) {
-        secret = _unhex(saved.s);
-      }
+      secret = _unhex(store.getItem(key));
     } catch {
       secret = null;
     }
@@ -87,12 +73,9 @@ export function netResumeSecret(
 
   if (secret === null) {
     secret = crypto.getRandomValues(new Uint8Array(HELLO_SECRET_BYTES));
-  }
-
-  _memory.set(key, { secret, expires });
-  if (store !== null) {
+    _memory.set(key, secret);
     try {
-      store.setItem(key, JSON.stringify({ s: _hex(secret), e: expires }));
+      store?.setItem(key, _hex(secret));
     } catch {
       // full or blocked: the session's copy in _memory stands
     }
@@ -106,6 +89,21 @@ export function netResumeForget(room: string): void {
   _memory.delete(key);
   try {
     _storage()?.removeItem(key);
+  } catch {
+    // nothing to remove
+  }
+}
+
+/** Forgets every room's secret: the player quit. */
+export function netResumeForgetAll(): void {
+  _memory.clear();
+  try {
+    const store = _storage();
+    if (store === null) return;
+    for (let i = store.length - 1; i >= 0; i--) {
+      const key = store.key(i);
+      if (key !== null && key.startsWith(KEY_PREFIX)) store.removeItem(key);
+    }
   } catch {
     // nothing to remove
   }

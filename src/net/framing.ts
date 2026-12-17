@@ -119,7 +119,11 @@ export interface NetPort {
   szClear: (buf: SizeBufLike) => void;
   szWrite: (buf: SizeBufLike, data: ArrayLike<number>, length: number) => void;
   /** driver: the caller's index in netDrivers, which its init was given */
-  newQSocket: (driver: number, pending?: number) => QSocket | null;
+  newQSocket: (
+    driver: number,
+    pending?: number,
+    secret?: Uint8Array | null,
+  ) => QSocket | null;
   freeQSocket: (sock: QSocket) => void;
   quietConnect: () => boolean;
   clcDisconnect: number;
@@ -204,6 +208,10 @@ function _hasHandshakeMagic(
 
   return true;
 }
+
+/** QSocket.lostReason of a connection that went silent (net_messagetimeout) */
+export const NET_LOST_TIMEOUT =
+  "timed out, nothing came for net_messagetimeout";
 
 /** Bytes of the secret a hello carries, right after the revision. */
 export const HELLO_SECRET_BYTES = 16;
@@ -336,7 +344,7 @@ export const netDefaults: Readonly<NetPort> = Object.freeze({
     }
     buf.cursize += n;
   },
-  newQSocket: (_driver: number, _pending = 0) => null,
+  newQSocket: () => null,
   freeQSocket: (_sock: QSocket) => {},
   quietConnect: () => false,
   clcDisconnect: 2,

@@ -26,6 +26,7 @@ import { netPort } from "./framing.ts";
 export function netNewQSocket(
   driver: number,
   pendingConnections = 0,
+  secret: Uint8Array | null = null,
 ): NetSocket | null {
   if (netState.netActiveSockets.size >= netState.netNumSockets) {
     return null;
@@ -34,7 +35,8 @@ export function netNewQSocket(
   const svs = netPort.svs;
   if (
     svs !== null &&
-    netState.netActiveConnections + pendingConnections >= svs.maxclients
+    netState.netActiveConnections + pendingConnections >= svs.maxclients &&
+    netHoldsPlaceFor(secret) === false
   ) {
     return null;
   }
@@ -45,6 +47,25 @@ export function netNewQSocket(
   sock.lastMessageTime = netState.netTime;
   netState.netActiveSockets.add(sock);
   return sock;
+}
+
+/**
+ * Web-only: true if secret is the hello secret of a client the server holds
+ * or still has connected (svs.clients), so a full room lets its guest in to
+ * take that place back (svCheckForNewClients). Compared in constant time.
+ */
+function netHoldsPlaceFor(secret: Uint8Array | null): boolean {
+  const svs = netPort.svs;
+  if (secret === null || svs === null) return false;
+  let found = false;
+  for (let i = 0; i < svs.maxclients; i++) {
+    const kept = svs.clients[i]?.resumeSecret ?? null;
+    if (kept === null || kept.length !== secret.length) continue;
+    let diff = 0;
+    for (let j = 0; j < kept.length; j++) diff |= kept[j] ^ secret[j];
+    if (diff === 0) found = true;
+  }
+  return found;
 }
 
 /** @see WinQuake/net_main.c NET_FreeQSocket */

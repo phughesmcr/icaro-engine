@@ -7,6 +7,7 @@ import { conPrintf } from "../console/print.ts";
 import { qAtoi } from "../util/tokenize.ts";
 import { szAlloc } from "./sizebuf.ts";
 import {
+  NET_LOST_TIMEOUT,
   NET_MAXMESSAGE,
   netMessage,
   netPort,
@@ -125,6 +126,9 @@ function netHasFreeClientSlot(): boolean {
     if (svs.clients[i] != null && !svs.clients[i].active) {
       return true;
     }
+    // a full room still takes the guest who comes back to a connected
+    // client's place (svCheckForNewClients)
+    if (svs.clients[i]?.resumeSecret != null) return true;
   }
 
   return false;
@@ -204,7 +208,7 @@ export function netGetMessage(sock: NetSocket | null): NetReceived {
   if (ret === 0 && sock.driver) {
     if (netState.netTime - sock.lastMessageTime > net_messagetimeout.value) {
       sock.lost = true;
-      sock.lostReason = "timed out, nothing came for net_messagetimeout";
+      sock.lostReason = NET_LOST_TIMEOUT;
       netClose(sock);
       return -1;
     }

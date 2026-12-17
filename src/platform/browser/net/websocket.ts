@@ -72,8 +72,11 @@ const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
 const szClear = (buf: SizeBufLike) => netPort.szClear(buf);
 const szWrite = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
   netPort.szWrite(buf, data, len);
-const netNewQSocket = (driver: number, pending?: number) =>
-  netPort.newQSocket(driver, pending);
+const netNewQSocket = (
+  driver: number,
+  pending?: number,
+  secret?: Uint8Array | null,
+) => netPort.newQSocket(driver, pending, secret);
 const netQuietConnect = () => netPort.quietConnect();
 const mClearReturnOnError = () => netPort.clearReturnOnError();
 

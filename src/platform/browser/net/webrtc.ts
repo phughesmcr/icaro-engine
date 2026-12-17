@@ -168,8 +168,11 @@ const szClear = (buf: SizeBufLike) => netPort.szClear(buf);
 const szWrite = (buf: SizeBufLike, data: Uint8Array, len: number) =>
   netPort.szWrite(buf, data, len);
 const clrGiveUp = (reason: string) => netPort.giveUpReconnect(reason);
-const netNewQSocket = (driver: number, pending?: number) =>
-  netPort.newQSocket(driver, pending);
+const netNewQSocket = (
+  driver: number,
+  pending?: number,
+  secret?: Uint8Array | null,
+) => netPort.newQSocket(driver, pending, secret);
 const netFreeQSocket = (sock: QSocket) => netPort.freeQSocket(sock);
 const netQuietConnect = () => netPort.quietConnect();
 const mClearReturnOnError = () => netPort.clearReturnOnError();
@@ -1484,7 +1487,11 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
 
   // Count the sockets still waiting to be accepted, so offers in one frame
   // can't claim more sockets than there are free client slots
-  const sock = netNewQSocket(rtcDriverlevel, rtcPending.length);
+  const sock = netNewQSocket(
+    rtcDriverlevel,
+    rtcPending.length,
+    hello.secret,
+  );
   if (sock === null) {
     conPrintf("No free client slots for %s\n", conn.address);
     _rtcReject(conn, "Server is full");

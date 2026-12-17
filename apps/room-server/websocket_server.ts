@@ -372,7 +372,7 @@ function _onHello(
 
   // The allocator counts sockets still waiting to be accepted, so it never
   // hands out more sockets than there are free client slots (NET-1).
-  const sock = accept.newSocket();
+  const sock = accept.newSocket(hello.secret);
   if (sock === null) {
     joinLog("Join refused", conn.address, "server is full");
     _rejectConnection(conn, "Server is full");

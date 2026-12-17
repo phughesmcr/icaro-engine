@@ -31,7 +31,8 @@ import { prGlobalStruct } from "../vm/progs_state.ts";
 import { svSetEcValid } from "./candidates.ts";
 import { svMainDeps } from "./server_init.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
-import { sv_holdtime } from "../sim/server_cvars.ts";
+import { sv_holdtime, sv_holdtime_closed } from "../sim/server_cvars.ts";
+import { NET_LOST_TIMEOUT } from "../net/framing.ts";
 
 // Cached buffers for svSendReconnect (avoid per-call allocations)
 const _sendReconnectBuf = new Uint8Array(128);
@@ -64,10 +65,10 @@ export function svDropClient(
   client: Client,
   crash: boolean,
   reason = "",
-  hold = false,
+  hold: boolean | "silent" = false,
 ): void {
   // A lost connection holds the place instead (svHoldClient)
-  if (hold && svHoldClient(client)) return;
+  if (hold !== false && svHoldClient(client, false, hold === "silent")) return;
 
   // Get the client index for notifications
   const clientnum = svs.clients.indexOf(client);
@@ -181,16 +182,26 @@ export function svDropClient(
  * the caller drops it.
  * @see FTEQW engine/server/sv_main.c SV_DropClient cs_zombie
  */
-export function svHoldClient(client: Client, force = false): boolean {
+export function svHoldClient(
+  client: Client,
+  force = false,
+  silent = false,
+): boolean {
   const sock = client.netconnection;
   if (
     client.active === false ||
     (client.spawned === false && client.rejoining === false) ||
     client.resumeSecret === null || client.edict === null || sock === null ||
-    sock.address === "LOCAL" || (force === false && sv_holdtime.value <= 0)
+    sock.address === "LOCAL"
   ) {
     return false;
   }
+  // a transport that closed is held for sv_holdtime_closed, one that went
+  // silent (a timeout, a send that failed) for sv_holdtime
+  const time = silent || sock.lostReason === NET_LOST_TIMEOUT ?
+    sv_holdtime.value :
+    sv_holdtime_closed.value;
+  if (force === false && time <= 0) return false;
   sysPrintf("Client %s lost; holding its place\n", client.name);
   netClose(sock);
   client.netconnection = null;
@@ -198,7 +209,7 @@ export function svHoldClient(client: Client, force = false): boolean {
   client.active = false;
   client.held = true;
   client.heldInLevel = true;
-  client.heldUntil = hostTiming.realtime + Math.max(sv_holdtime.value, 0);
+  client.heldUntil = hostTiming.realtime + Math.max(time, 0);
   client.dropasap = false;
   szClear(client.message);
   szClear(client.datagram);

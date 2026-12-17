@@ -7,7 +7,6 @@ import {
   svHoldClient,
   svSecretsEqual,
 } from "./client_drop.ts";
-import { sysError } from "../platform/sys.ts";
 import { svTeleportReset } from "./teleport.ts";
 import type { SizeBufLike } from "../net/framing.ts";
 import { createMovevars, type Movevars } from "../sim/pmove/pmove.ts";
@@ -49,7 +48,8 @@ import {
   svs,
 } from "./state.ts";
 import { coop, deathmatch } from "../sim/rules_cvars.ts";
-import { netCheckNewConnections } from "../net/driver.ts";
+import { netCheckNewConnections, netClose } from "../net/driver.ts";
+import { joinLog } from "../platform/join_log.ts";
 import { netState } from "../net/globals.ts";
 import { prEdictNum, prGetString } from "../vm/progs.ts";
 import { svCsqcReset } from "./csqc.ts";
@@ -472,7 +472,10 @@ export function svCheckForNewClients() {
     }
 
     if (i === svs.maxclients) {
-      sysError("Host_CheckForNewClients: no free clients");
+      // the room filled between the hello and now
+      joinLog("Join refused", ret.address, "server is full");
+      netClose(ret);
+      continue;
     }
 
     svs.clients[i].netconnection = ret;

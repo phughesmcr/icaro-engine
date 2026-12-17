@@ -192,9 +192,10 @@ server can't make the client connect anywhere.
 
 ### Holding a place
 
-A spawned guest whose connection is lost (a timeout, a closed transport, a
-page that was reloaded or put away) keeps its place for `sv_holdtime` seconds
-(120; 0 holds nothing). The slot stops being a client, but its player stays in
+A spawned guest whose connection is lost keeps its place: for `sv_holdtime`
+seconds (120) when it goes silent (`net_messagetimeout`, or a send fails), and for
+`sv_holdtime_closed` seconds (20, enough for a reload) when the transport closes;
+0 in either holds nothing for that case. The slot stops being a client, but its player stays in
 the level: solid, shootable, and still, as a silent client is here, since a
 player moves only by the moves it sends. `ClientDisconnect` runs when the hold
 ends, not before. FTE's `zombietime` (`cs_zombie`) only stops a slot being
@@ -203,10 +204,11 @@ holds a player.
 
 The guest is known by its hello, `[magic][revision][16 bytes]`, always exactly
 22 bytes. The 16 bytes are the client's own random secret for that room
-(`src/net/resume_secret.ts`): made at the first join, kept in localStorage under
-the room's address for five minutes after its last use (for the session only
-where there is no storage), sent again by the silent retries and the typed
-`reconnect`, and removed by the `disconnect` command. Each room has its own, so a
+(`src/net/resume_secret.ts`): made at the first join, kept in the tab's
+sessionStorage under the room's address (it survives a reload and a restored tab,
+and isn't shared with another tab; in memory where there is no storage), sent again
+by the silent retries and the typed `reconnect`, and removed by `disconnect` and
+`quit`. Each room has its own, so a
 host can't tell a player from room to room. The server keeps it with the slot
 only, compares in constant time, and never logs, lists, saves or records it (a
 999 demo records the game stream, not the hello). A secret that matches takes
@@ -224,10 +226,8 @@ missing or other secret is a new player, whatever name it says.
   normal drop; the secret goes with it.
 - A page hide no longer sends `clc_disconnect`: that says the player left, and a
   reload or a backgrounded phone didn't.
-- A room that is full, with the old connection still open, refuses the returning
-  guest at the transport (no free socket) until that connection times out.
-- Two tabs of one browser in the same room share a secret, so the second takes
-  the first's place.
+- A full room still lets in a hello whose secret is a held or connected client's,
+  so a guest whose old connection is still open can take its place back.
 
 ## Kicking
 
