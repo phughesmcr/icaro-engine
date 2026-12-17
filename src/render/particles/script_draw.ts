@@ -486,7 +486,8 @@ function spark(n: number, v: number): void {
   const half = p.scale[n] * 0.5;
 
   const vx = p.vel[o], vy = p.vel[o + 1], vz = p.vel[o + 2];
-  const speed = Math.hypot(vx, vy, vz);
+  // sqrt, not hypot, for every particle's length here: hypot allocates
+  const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
   const inv = speed > 0 ? 1 / speed : 0;
   let length = t.stretch < 0 ? -t.stretch : speed * t.stretch;
   if (length < half * t.minStretch) length = half * t.minStretch;
@@ -501,7 +502,7 @@ function spark(n: number, v: number): void {
     let cx = ey * vz - ez * vy;
     let cy = ez * vx - ex * vz;
     let cz = ex * vy - ey * vx;
-    const len = Math.hypot(cx, cy, cz);
+    const len = Math.sqrt(cx * cx + cy * cy + cz * cz);
     const k = len > 0 ? half / len : 0;
     cx *= k;
     cy *= k;
@@ -572,7 +573,7 @@ function lineSpark(n: number, v: number): void {
   let cx = ey * dz - ez * dy;
   let cy = ez * dx - ex * dz;
   let cz = ex * dy - ey * dx;
-  const len = Math.hypot(cx, cy, cz);
+  const len = Math.sqrt(cx * cx + cy * cy + cz * cz);
   const k = len > 0 ? 0.5 * pixelSize / len : 0;
   cx *= k;
   cy *= k;
@@ -614,7 +615,7 @@ function fan(n: number, v: number): void {
   let cx = ey * vz - ez * vy;
   let cy = ez * vx - ex * vz;
   let cz = ex * vy - ey * vx;
-  const len = Math.hypot(cx, cy, cz);
+  const len = Math.sqrt(cx * cx + cy * cy + cz * cz);
   const k = len > 0 ? size / len : 0;
   cx *= k;
   cy *= k;
@@ -787,7 +788,7 @@ function beamEnd(v: number, n: number, from: number, side: number): void {
   if (from >= 0) {
     const f = from * 3;
     const dx = x - p.org[f], dy = y - p.org[f + 1], dz = z - p.org[f + 2];
-    const k = 1 / (Math.hypot(dx, dy, dz) || 1);
+    const k = 1 / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1);
     p.beamDir[o] = dx * k;
     p.beamDir[o + 1] = dy * k;
     p.beamDir[o + 2] = dz * k;
@@ -797,7 +798,7 @@ function beamEnd(v: number, n: number, from: number, side: number): void {
   const cx = dy * ez - dz * ey;
   const cy = dz * ex - dx * ez;
   const cz = dx * ey - dy * ex;
-  const len = Math.hypot(cx, cy, cz);
+  const len = Math.sqrt(cx * cx + cy * cy + cz * cz);
   const k = len > 0 ? side * p.scale[n] / len : 0;
   corner(v, x + cx * k, y + cy * k, z + cz * k);
   corner(v + 1, x - cx * k, y - cy * k, z - cz * k);

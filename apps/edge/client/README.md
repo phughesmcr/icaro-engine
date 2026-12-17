@@ -139,7 +139,7 @@ three. `deno task serve` runs Vite's dev server on the unbundled modules.
   `modulepreload` links for it to `dist/index.html`: the browser fetches it with
   the entry chunk, and the service worker's precache (next item) holds it.
 - **Service worker.** `dist/sw.js` precaches the hashed entry, preload and
-  Worker assets in place of `apps/web/src/main.ts`, and its `CACHE_NAME` gets a 12-character
+  Worker assets (but not the Worker of `?agent=` pages) in place of `apps/web/src/main.ts`, and its `CACHE_NAME` gets a 12-character
   build id, so each deploy's caches replace the last one's on activate.
 - **Caching.** `_headers` marks `/assets/*` immutable: a changed file gets a new
   name.

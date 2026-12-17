@@ -29,8 +29,9 @@ import { r_shadows } from "./refdef.ts";
 
 const SHADEDOT_QUANT = 16;
 
-// Pre-allocated vector for dynamic light distance calculation (avoid per-frame allocation)
-const _dlightDist = [0, 0, 0];
+// Pre-allocated vector for dynamic light distance calculation. A Float32Array: a
+// plain array makes the shared vector helpers box their stores for every caller.
+const _dlightDist = new Float32Array(3);
 
 /**
  * Deliberate deviation (Ironwail R_SetupAliasLighting): if the trace from the

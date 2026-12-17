@@ -12,6 +12,7 @@
 
 import * as THREE from "three";
 import { type BrushLiquid, glRegisterCullMaterial } from "./definitions.ts";
+import { rClearBatchUpdateRanges } from "./batched_mesh.ts";
 import { rMergeBatchDraws } from "./world_batch.ts";
 import { glCreateTurbMaterial, glSetTurbTime } from "./materials.ts";
 import { ENTALPHA_DEFAULT, entAlphaDecode } from "../sim/limits.ts";
@@ -423,6 +424,9 @@ export function rBuildWaterBatches(desc: WorldDesc): void {
         surface: data.surface,
       });
     }
+
+    // its bounds stay: a translucent batch sorts by them (rUpdateWaterBatches)
+    rClearBatchUpdateRanges(mesh);
 
     waterGroup.add(mesh);
     worldBatchedMeshes.push(mesh);

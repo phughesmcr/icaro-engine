@@ -933,7 +933,7 @@ Deno.test("client build: every Worker and worklet is precached, and a missing on
     "assets/waterfx_worklet-c3.js",
     "assets/stream_worklet-e5.js",
     "assets/server_worker-d4.js",
-    "assets/server_worker_entry-f6.js",
+    "assets/server_worker_entry-f6.js", // ?agent's: a player never asks for it
   ];
   const found = Client_WorkerAssets(all);
   assert(
@@ -941,7 +941,7 @@ Deno.test("client build: every Worker and worklet is precached, and a missing on
       found.assets.join() ===
         "assets/host_tick_worker-a1.js,assets/bgm_tracker_worklet-b2.js," +
           "assets/waterfx_worklet-c3.js,assets/stream_worklet-e5.js," +
-          "assets/server_worker-d4.js,assets/server_worker_entry-f6.js",
+          "assets/server_worker-d4.js",
     JSON.stringify(found),
   );
   for (const name of CLIENT_WORKER_ASSETS) {

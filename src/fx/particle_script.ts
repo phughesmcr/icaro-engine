@@ -1780,7 +1780,8 @@ function sphereShape(t: ParticleType, flat: boolean): void {
   const x = Math.random() - 0.5;
   const y = Math.random() - 0.5;
   const z = flat ? 0 : Math.random() - 0.5;
-  const len = Math.hypot(x, y, z) || 1;
+  // sqrt, not hypot, for each particle's length: hypot allocates
+  const len = Math.sqrt(x * x + y * y + z * z) || 1;
   const r = t.spawnMode === CIRCLE ? 1 / len : Math.random() / len;
   setShape(t, x * r, y * r, z * r);
 }
@@ -1789,7 +1790,7 @@ function sphereShape(t: ParticleType, flat: boolean): void {
 function distBallShape(t: ParticleType, flat: boolean): void {
   const out = t.spawnParam2 - crandom() * (1 - crandom() * t.spawnParam1);
   const x = crandom(), y = crandom(), z = flat ? 0 : crandom();
-  const r = out / (Math.hypot(x, y, z) || 1);
+  const r = out / (Math.sqrt(x * x + y * y + z * z) || 1);
   setShape(t, x * r, y * r, z * r);
 }
 
@@ -1827,7 +1828,8 @@ function gridShape(t: ParticleType, i: number): void {
   }
   // 0.55752: "default weird number for tele/lavasplash used in vanilla Q1"
   const slow = t.spawnParam1 !== 0 ? t.spawnParam1 : 0.55752;
-  const speed = (1 - Math.random() * slow) / (Math.hypot(vx, vy, vz) || 1);
+  const speed = (1 - Math.random() * slow) /
+    (Math.sqrt(vx * vx + vy * vy + vz * vz) || 1);
   _shape[3] = vx * speed * t.spawnVel;
   _shape[4] = vy * speed * t.spawnVel;
   _shape[5] = vz * speed * t.spawnVelVert;
@@ -2798,7 +2800,8 @@ export function pscriptUpdateParticles(
       if (t.clipBounce !== 0) {
         for (let j = 0; j < 3; j++) _dir[j] = _normal[j] * t.clipBounce;
       } else {
-        const len = Math.hypot(p.vel[o], p.vel[o + 1], p.vel[o + 2]) || 1;
+        const vx = p.vel[o], vy = p.vel[o + 1], vz = p.vel[o + 2];
+        const len = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
         for (let j = 0; j < 3; j++) _dir[j] = p.vel[o + j] / len;
       }
       remove(n);

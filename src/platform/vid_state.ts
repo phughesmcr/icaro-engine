@@ -5,7 +5,7 @@
 // register into this module so core and game modules never import browser-only
 // files directly.
 
-import type { ArrayCamera, Group } from "three";
+import type { ArrayCamera, ColorRepresentation, Group } from "three";
 import { type TrustFlags, URL_SAFE } from "./trust.ts";
 
 /** Plain cvar descriptor accepted by `cvarRegisterVariable` when platform modules cannot import `cvar_t`. */
@@ -141,6 +141,8 @@ export interface RendererLike {
   readonly contextNode?: { needsUpdate: boolean };
   onDeviceLost: (info: RendererDeviceLostInfo) => void;
   autoClear: boolean;
+  /** whether the canvas, and three's own target for it, has a depth buffer */
+  depth: boolean;
   sortObjects: boolean;
   outputColorSpace: string;
   toneMapping: number;
@@ -157,7 +159,7 @@ export interface RendererLike {
     targetScene?: unknown,
   ): Promise<unknown>;
   clear(color?: boolean, depth?: boolean, stencil?: boolean): void;
-  setClearColor(color: number, alpha?: number): void;
+  setClearColor(color: ColorRepresentation, alpha?: number): void;
   getClearAlpha(): number;
   setSize(width: number, height: number, updateStyle?: boolean): void;
   setPixelRatio(value: number): void;
@@ -177,6 +179,8 @@ export interface RendererLike {
   getDrawingBufferSize(target: RendererSizeLike): RendererSizeLike;
   getRenderTarget(): unknown;
   setRenderTarget(target: unknown): void;
+  /** what three draws its output into in place of the canvas (warmup.ts) */
+  setOutputRenderTarget(target: unknown): void;
   copyFramebufferToTexture(texture: unknown, position?: unknown): void;
   copyTextureToTexture(
     srcTexture: unknown,

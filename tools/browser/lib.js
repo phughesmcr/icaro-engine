@@ -102,15 +102,6 @@ export const ALLOWED_404 = new Map([
     "/static/librequake/id1/PAK2.PAK",
     "COM_AddPakSequence: upper-case retry at the end of the sequence",
   ],
-  // the base is one pak, so pak1 ends its sequence
-  [
-    "/static/icaro/id1/pak1.pak",
-    "COM_AddPakSequence: end of the base's pak sequence",
-  ],
-  [
-    "/static/icaro/id1/PAK1.PAK",
-    "COM_AddPakSequence: upper-case retry at the end of the sequence",
-  ],
 ]);
 
 /** Whether LibreQuake has been fetched into the data folder. */

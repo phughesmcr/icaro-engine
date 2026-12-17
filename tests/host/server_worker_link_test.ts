@@ -11,7 +11,12 @@ import {
 } from "../../apps/headless/host.ts";
 import { contentGame } from "../../src/games/client_registry.ts";
 import { debugBoxesPack } from "../../src/host/debug_boxes.ts";
-import { localServer, localServerLink } from "../../src/host/local_server.ts";
+import {
+  localServer,
+  localServerLink,
+  setLocalServerLink,
+} from "../../src/host/local_server.ts";
+import { serverWorkerStart } from "../../src/host/server_worker_link.ts";
 import { TD_WithBasePak } from "../support/test_data.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
 
@@ -189,4 +194,44 @@ Deno.test("a Worker that stops answering is ended as one that crashed, and its a
   } finally {
     globalThis.Worker = saved;
   }
+});
+
+Deno.test("a Worker that doesn't start is ended, and the page has no local server", async () => {
+  const mounted = {
+    baseURL: "",
+    argv: [],
+    game: "",
+    mounts: [],
+    paks: new Map(),
+    userPaks: new Map(),
+  };
+  const saved = [localServer(), localServerLink()];
+  for (const installed of [false, true]) {
+    const worker = {
+      terminated: false,
+      postMessage() {},
+      terminate() {
+        this.terminated = true;
+      },
+    };
+    const server = serverWorkerStart(() => worker);
+    try {
+      let spawned = null;
+      if (installed === true) {
+        server.install(mounted);
+        localServerLink().spawn("map x", "maps/x.bsp", null, (ok) => {
+          spawned = ok;
+        });
+      }
+      worker.onerror(new Event("error", { cancelable: true }));
+      if (installed === false) server.install(mounted);
+      assertEqual(await server.started(), "it failed to load", "why");
+      assert(worker.terminated, "left running");
+      assertEqual(localServerLink(), null, "no local server");
+      assertEqual(spawned, installed ? false : null, "the game asked for");
+    } finally {
+      server.stop();
+    }
+  }
+  setLocalServerLink(...saved);
 });

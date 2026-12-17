@@ -472,7 +472,8 @@ Deno.test("autosave: only this page's own single-player game records a save", as
   hostAutosaveVisible();
   localStorage.removeItem(AUTOSAVE_META_KEY);
   localStorage.setItem("quake_save_s0", "player save");
-  const link = { ...localServerLink(), lastSave: "s0", autosave() {} };
+  const own = [localServer(), localServerLink()];
+  const link = { ...own[1], lastSave: "s0", autosave() {} };
   const view = { active: true, name: MAP, maxClients: 1 };
   const recordedWith = (over) => {
     setLocalServerLink({ ...view, ...over }, link);
@@ -486,7 +487,7 @@ Deno.test("autosave: only this page's own single-player game records a save", as
     assert(recordedWith({ maxClients: 4 }) === null, "a multiplayer game");
     assert(recordedWith({ active: false }) === null, "another host's game");
   } finally {
-    serverWorker.install();
+    setLocalServerLink(...own);
     hostAutosaveVisible();
     localStorage.removeItem("quake_save_s0");
   }
@@ -697,6 +698,7 @@ Deno.test("autosave: without the server's Worker there is no offer", async () =>
     AUTOSAVE_META_KEY,
     autosaveEncodeMeta(Date.now(), MAP),
   );
+  const own = [localServer(), localServerLink()];
   setLocalServerLink(null, null);
   try {
     assert(hostMaybeOfferContinue() === true, "asks again next frame");
@@ -706,6 +708,6 @@ Deno.test("autosave: without the server's Worker there is no offer", async () =>
       "record consumed",
     );
   } finally {
-    serverWorker.install();
+    setLocalServerLink(...own);
   }
 });
