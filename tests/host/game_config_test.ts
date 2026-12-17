@@ -65,6 +65,9 @@ for (
 }
 
 // A pack of entries { name: text }: header, bodies, then the directory
+// clInit registers it in the engine
+cvar.cvarRegisterVariable(keys.cfg_unbindall);
+
 function makePak(entries) {
   const bodies = Object.entries(entries).map((
     [name, text],
@@ -203,6 +206,39 @@ Deno.test("each base has its own saved config and writeconfig files, and reads n
     saveSetContent("static");
   }
   startup(stored, () => assertJson(bind("w"), "impulse 1", "id's data's"));
+});
+
+Deno.test("a key the player unbinds stays unbound at the next start, unless cfg_unbindall is 0", () => {
+  // t is default.cfg's, w the web defaults'
+  const save = () => {
+    let saved = "";
+    startup({}, () => {
+      run("unbind t\nunbind w\n");
+      written(hostWriteConfiguration);
+      saved = localStorage.getItem(storagePort.configKey()) ?? "";
+    });
+    return saved;
+  };
+  const next = (saved) => {
+    let binds = [];
+    startup({ [storagePort.configKey()]: saved }, () => {
+      binds = [bind("t"), bind("w"), bind("a")];
+    });
+    return binds;
+  };
+
+  const saved = save();
+  assertJson(saved.startsWith("unbindall\n"), true, "unbindall first");
+  assertJson(next(saved), ["", "", "+moveleft"], "unbound keys stay so");
+
+  try {
+    cvar.cvarSet("cfg_unbindall", "0");
+    const old = save();
+    assertJson(old.split("\n").includes("unbindall"), false, "no unbindall");
+    assertJson(next(old), ["messagemode", "+forward", "+moveleft"], "rebound");
+  } finally {
+    cvar.cvarSet("cfg_unbindall", "1");
+  }
 });
 
 Deno.test("a first run in hipnotic keeps WASD over its default.cfg", async () => {

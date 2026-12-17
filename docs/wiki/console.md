@@ -53,6 +53,7 @@ A link's settings last for that page load and are never saved.
 | `setpos`, `viewpos`, `condump`, `bindlist` | QS, IW | done | |
 | `writeconfig` | IW | done | leaves out Ironwail's `vid_restart` and `+mlook` lines |
 | A saved config for each base and game directory | id | done | archived cvars are also saved to browser storage when they change, by game directory but not by base, so a base's first run starts with the values another base saved |
+| `unbindall` at the top of the saved config (`cfg_unbindall`) | QS, IW | done | so a key the player unbinds stays unbound. A game directory with no saved config of its own runs the one below it, down to its base's id1, whose `unbindall` drops the directory's `default.cfg` binds, as in QS |
 | Command history kept between visits | QS | done | 32 lines, id's size; QS and IW keep 64 |
 | Paste (Ctrl+V, Shift+Ins), Ctrl+C to drop the line | QS, IW | done | |
 | Centred, fading notify lines (`con_notifycenter`, `con_notifyfade`, `con_notifyfadetime`) | IW | done | |
@@ -64,7 +65,6 @@ A link's settings last for that page load and are never saved.
 | Selecting text with the mouse, copying it, links in the console | IW | missing | |
 | Suggestions for an unknown command | IW | missing | Icaro prints `Unknown command` |
 | Shift+Esc opens the console | QS, IW | missing | the way back in when the console key is unbound |
-| `unbindall` at the top of the saved config (`cfg_unbindall`) | QS, IW | missing | see Open issues |
 | `wait` lasts until the next move is sent | IW | missing | it lasts one frame, as in id and QS; see Open issues |
 | `in_bind`, `in_unbind`, `in_bindmap` | QSS, DP | missing | the bind maps exist for client QuakeC; configs can't set them |
 | Cvar descriptions in `apropos`, completion and queries | FTE, DP | missing | |
@@ -103,9 +103,6 @@ register.
 
 ## Open issues
 
-- A key that `default.cfg` binds and the player unbinds is bound again on the
-  next visit: the saved config writes only `bind` lines, and runs after
-  `default.cfg`. QS and IW start it with `unbindall` (`cfg_unbindall`).
 - `wait` lasts one frame. With `host_maxfps` above 72 the renderer and the
   network run apart, so several frames can pass between moves sent, and
   `impulse 7; wait; impulse 2` can lose the first impulse. IW ties `wait` to the

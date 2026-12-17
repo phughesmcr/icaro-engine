@@ -43,7 +43,7 @@ Ironwail that Icaro lacks:
 | `gl_texturemode` | QS, IW | partial | a command, as in id, so it isn't saved and has no value to complete |
 | Screen: `scr_conwidth`, `scr_showspeed`, `scr_centerprintbg`, `scr_conbrightness`, `scr_infoscale`, `scr_menubgalpha`, `scr_menubgstyle`, `scr_pixelaspect`, `scr_demobar_timeout`, `fov_adapt`, `cl_screenshotname` | QS, IW | missing | `scr_conscale` stands in for `scr_conwidth` |
 | Ironwail's menus: `ui_*` | IW | missing | |
-| Client and host: `cfg_unbindall`, `cl_startdemos`, `cl_startmenu`, `cl_confirmquit`, `cl_mwheelpitch`, `cl_titlestats`, `devstats`, `map_checks` | QS, IW | missing | `cfg_unbindall`: see [console](console.md) |
+| Client and host: `cl_startdemos`, `cl_startmenu`, `cl_confirmquit`, `cl_mwheelpitch`, `cl_titlestats`, `devstats`, `map_checks` | QS, IW | missing | |
 | Gyro and flick stick for gamepads (`gyro_*`, `joy_flick*`), `joy_device`, `joy_always_active` | IW | missing | touch has its own `touch_gyro_*` |
 | `sv_gameplayfix_random` | IW | missing | changes how QuakeC's `random()` behaves |
 | `snd_mixspeed`, `snd_filterquality`, `sndspeed` | QS, IW | missing | |
