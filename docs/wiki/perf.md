@@ -48,6 +48,7 @@ unless the row says otherwise.
 | 2026-12-17 | All JavaScript memory with the game files in the browser's storage, measured the same way, before and after clipnodes and hull 0 became typed arrays, medians of 5 | `lq_e1m1` 196.3 and 188.6 MB: 3.2 MB less of objects in each of page and Worker, and 1.3 less of buffers in the two together. `ad_sepulcher` 1,266 and 1,203: 25 MB less of objects in each, and 13 less of buffers together. Load 1.16 and 1.17 s, 3.64 and 3.64 s. In Deno, a predicted move took 8 to 29% less time |
 | 2026-12-17 | The same total, before and after edges and vertexes became typed arrays, medians of 5 | `lq_e1m1` 188.7 and 178.3 MB: 5.2 MB less of objects in each of page and Worker. `ad_sepulcher` 1,203 and 1,084: 59 MB less of objects in each. Buffers are the same. Load 1.24 and 1.20 s, 3.77 and 3.74 s |
 | 2026-12-17 | The same total, before and after surfaces, nodes, leafs, planes and texinfo became flat tables, medians of 5 | `lq_e1m1` 178.3 and 155.9 MB: 11.8 MB less of objects in the page and 11.3 in the Worker. `ad_sepulcher` 1,084 and 848: 123 MB less in the page and 119 in the Worker. The tables add 1.3 and 13 MB to the page's buffers; the Worker's shrink by 0.6 and 7.5, because it no longer keeps what only drawing reads. Load 1.20 and 1.18 s, 3.87 and 3.65 s |
+| 2026-12-17 | World batches with a material each, against one for each merged key and one pair of matrix and indirect textures for all but water, medians of 5 | Materials 239 and 26 on `lq_e1m1`, 599 and 197 on `ad_sepulcher`. The page and Worker total 155.9 and 152.0 MB, 848.6 and 831.2; textures at spawn 174 and 50, 1,171 and 318; graphics memory as Three.js counts it 0.5 and 9.9 MB less. Frame time is the same. Load 1.27 and 1.23 s, 3.63 and 3.42 s |
 
 ### How entities are stored
 
@@ -74,6 +75,9 @@ Known ways to save, which nobody has scheduled:
   - the page holds the paks' bytes: about 33 MB for LibreQuake, 50 for id's game
     and 250 for Arcane Dimensions. It can't read a stored file synchronously, as
     the Worker does;
+  - world vertices take 52 bytes each and have no index. 36 bytes and an index
+    would save about 2.3 MB on `lq_e1m1` and 25 on `ad_sepulcher`, in each of
+    the page and the graphics card (estimated, not built);
   - textures keep a CPU copy, 15 MB on `lq_e1m1`, and light maps 9. The textures'
     are read again after a lost GPU context and by `gl_picmip`;
   - each network snapshot holds an object an entity: 3.6 MB in each of page and
@@ -106,6 +110,8 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
   - underwater surfaces are drawn even when they are out of view.
 - Water is drawn with one batch a texture, and lit water one a lightmap block
   too. The world's walls need fewer.
+- Shader warm-up at a map load draws every world batch from the last map's view,
+  so how many batches reach the graphics card varies with the maps visited.
 - `demo3`'s map once failed to load in a `timedemo`, and the cause is unknown.
   (unchecked)
 
