@@ -66,12 +66,8 @@ const { szClear } = sizebuf;
 const { msgWriteByte, msgWriteLong, msgWriteString } = msgIo;
 const { msgWriteShort } = msgIo;
 await import("../../../support/model_bind.ts");
-const {
-  comAddPack,
-  comFileUnfetched,
-  comOpenBlobPak,
-  comSetOnDemandBlobs,
-} = await import("../../../../src/fs/game_files.ts");
+const { comFileUnfetched } = await import("../../../../src/fs/game_files.ts");
+const { addStoredPak } = await import("../../../support/stored_pak.ts");
 
 /** Runs fn as during demo playback, the only stream 15, 666 and 999 come in */
 function inDemo(fn) {
@@ -185,33 +181,6 @@ Deno.test("a map of the server's name with more submodels than the server's is r
     );
   });
 });
-
-// A page's pak of stored files: no sound, model or map until a precache asks
-async function addStoredPak(entries) {
-  let dirofs = 12;
-  for (const [, body] of entries) dirofs += body.length;
-  const bytes = new Uint8Array(dirofs + 64 * entries.length);
-  const view = new DataView(bytes.buffer);
-  bytes.set([0x50, 0x41, 0x43, 0x4B]); // 'PACK'
-  view.setInt32(4, dirofs, true);
-  view.setInt32(8, 64 * entries.length, true);
-  let pos = 12;
-  entries.forEach(([name, body], n) => {
-    const entry = dirofs + n * 64;
-    bytes.set(body, pos);
-    bytes.set(new TextEncoder().encode(name), entry);
-    view.setInt32(entry + 56, pos, true);
-    view.setInt32(entry + 60, body.length, true);
-    pos += body.length;
-  });
-  comSetOnDemandBlobs(true);
-  try {
-    // path id 0: a fresh search path would make this the base, for later tests
-    comAddPack(await comOpenBlobPak(new Blob([bytes]), "stored.pak"), 0);
-  } finally {
-    comSetOnDemandBlobs(false);
-  }
-}
 
 Deno.test("a stored pak is read for what a precache names, then let go", async () => {
   // over the 32k that keeps small models held

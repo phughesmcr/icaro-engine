@@ -46,7 +46,7 @@ import {
   soundNominalClipDist,
   volume,
 } from "./channels.ts";
-import { sLoadSound, sSetDecoder } from "./sample_cache.ts";
+import { sLoadSound, sSetDecoder, sSoundLoading } from "./sample_cache.ts";
 import { vec3Origin } from "../sim/mathlib.ts";
 import { modPointInLeaf } from "../sim/model/load.ts";
 import {
@@ -775,6 +775,11 @@ export function sUpdate(
     if (ch.sfx === null) {
       continue;
     }
+    if (
+      i >= MAX_DYNAMIC_CHANNELS + NUM_AMBIENTS && !sKeepStatic(ch, ch.sfx)
+    ) {
+      continue;
+    }
     sndSpatialize(ch); // respatialize channel
     if (ch.leftvol === 0 && ch.rightvol === 0) {
       continue;
@@ -889,7 +894,11 @@ export function sLocalSound(name: string): void {
   );
 }
 
-/** @see WinQuake/snd_dma.c S_StaticSound */
+/**
+ * Deliberate deviation: C loads the sound before S_LoadSound returns. Here one
+ * still loading keeps its channel, and sUpdate starts it once it is here.
+ * @see WinQuake/snd_dma.c S_StaticSound
+ */
 export function sStaticSound(
   sfx: Sfx | null,
   origin: ArrayLike<number>,
@@ -909,11 +918,11 @@ export function sStaticSound(
   soundState.totalChannels++;
 
   const sc = sLoadSound(sfx);
-  if (sc === null) {
+  if (sc === null && !sSoundLoading(sfx)) {
     return;
   }
 
-  if (sc.loopstart < 0) {
+  if (sc !== null && sc.loopstart < 0) {
     conPrintf("Sound %s not looped\n", sfx.name);
     return;
   }
@@ -927,11 +936,29 @@ export function sStaticSound(
   ss.entnum = -1; // -1 = static world sound, not from any entity
   ss.entchannel = 0;
 
-  ss.end = soundState.paintedtime + sc.length;
+  ss.end = soundState.paintedtime + (sc !== null ? sc.length : 0);
 
   sndSpatialize(ss);
 
   // sUpdate starts it once it can be heard
+}
+
+/**
+ * Whether a static channel still has a sound to play, checked once a sound
+ * that was loading when sStaticSound placed it is here. If not, frees the
+ * channel as sStaticSound would have left it. Asks for no load: a sound that
+ * failed would be read again every frame.
+ */
+function sKeepStatic(chan: Channel, sfx: Sfx): boolean {
+  const sc = sfx.cache;
+  if (sc === null) {
+    if (sSoundLoading(sfx)) return true;
+  } else {
+    if (sc.loopstart >= 0) return true;
+    conPrintf("Sound %s not looped\n", sfx.name);
+  }
+  chan.sfx = null;
+  return false;
 }
 
 let sPlayHash = 345; // static int hash=345; in S_Play
