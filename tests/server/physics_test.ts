@@ -1530,7 +1530,11 @@ Deno.test("svCheckVelocity zeroes an infinite velocity or origin as id's IS_NAN 
       ent.v.velocity.set([Infinity, -Infinity, 10]);
       ent.v.origin.set([0, Infinity, -Infinity]);
       svCheckVelocity(ent);
-      assertEqual(Array.from(ent.v.velocity).join(), "0,0,10", `velocity ${cvar}`);
+      assertEqual(
+        Array.from(ent.v.velocity).join(),
+        "0,0,10",
+        `velocity ${cvar}`,
+      );
       assertEqual(Array.from(ent.v.origin).join(), "0,0,0", `origin ${cvar}`);
       assertEqual(printed.length, 4, `warned ${cvar}`);
     }
