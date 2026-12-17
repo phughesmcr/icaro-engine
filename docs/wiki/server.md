@@ -126,30 +126,18 @@ Known limits of prediction:
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
 | `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
 | Armour, ammo and shells above 255 on the HUD | QS, IW | missing | 300 shells show as 44; the client can read more |
-| Quakespasm-Spiked's additions to a save: precaches, light styles above 63 and `serverflags` | QSS | missing | particle effects are kept |
+| Quakespasm-Spiked's additions to a save: precaches and light styles above 63 | QSS | missing | particle effects are kept; `svs.serverflags` isn't written, but is set from the QuakeC global on load |
 | A join password, and choosing the next map in a browser's room | QW, FTE | missing | a room on the game server takes a list of maps |
 | Entities from a second BSP file | FTE | missing | |
 
 ## Open issues
 
-- When `load` on the page refuses a save (it won't decode, or has the wrong version
-  or a bad map name), the Worker isn't told (`invalidateSave` in
-  `src/host/page_server.ts` does nothing), so it stays the save that `sv_autoload`
-  picks. One that storage had no room for is reported.
 - An infinite velocity or position isn't caught: `clampVelocity`
   (`src/sim/check_velocity.ts`) tests for NaN only, where id's `IS_NAN` is true of
   infinity too, sets the axis to 0 and warns.
 - With a mission pack or Quoth, a player whose `.weapon` is 0 gets a `svc_clientdata`
   one byte short, and the client misreads the rest of the message. id and Ironwail have
   this bug; QuakeSpasm doesn't.
-- `load` doesn't set `svs.serverflags`, so a `restart` before the next level gives the
-  runes of whatever ran before. id, QuakeSpasm and Ironwail have this bug;
-  Quakespasm-Spiked doesn't.
-- A player who joins a paused room isn't told that it is paused, as in NetQuake;
-  QuakeWorld tells them.
-- A player lost between `spawn` and `begin` leaves a solid body, because
-  `svDropClient` runs `ClientDisconnect` only for one who has begun. The reference
-  engines do the same; DarkPlaces doesn't.
 - A swimmer can't climb out onto a door, a lift or any other brush entity, only onto
   the world: `checkWaterJump` in `src/sim/pmove/pmove.ts` looks for the ledge with
   `pointContents`, which skips solid entities, and misses a ledge thinner than about 8
@@ -252,8 +240,12 @@ Other differences:
 - A trace to a position that isn't a finite number stops at its start; in id's it
   can loop for ever.
 - `load` clears each entity before reading it, the world too, as Ironwail does; id
-  clears only its fields. An unknown save version ends the running game, as in
-  QuakeSpasm; id leaves it running.
+  clears only its fields. It checks the save first (it decodes, has the right
+  version, a safe map name) and prints why when it refuses, leaving the game, its
+  cvars and the demo loop as they were; the reference engines change those first,
+  and QuakeSpasm and Ironwail end the game on a wrong version. A refused save is
+  told to the Worker, which stops picking it for `sv_autoload`. It sets
+  `svs.serverflags` from the save, as Quakespasm-Spiked does.
 - `ClientDisconnect` runs for a player whose connection is lost, too; id and
   QuakeSpasm skip it, which leaves their body solid.
 
