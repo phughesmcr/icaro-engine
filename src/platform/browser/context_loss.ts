@@ -60,6 +60,8 @@ export interface LossPage {
   reload(): void;
   /** Makes the next load draw with WebGL2; false if that can't be kept. */
   fallBack(): boolean;
+  /** The page's path and query, which a reload keeps. */
+  address(): string;
 }
 
 const browserPage: LossPage = {
@@ -78,6 +80,9 @@ const browserPage: LossPage = {
       history.replaceState(history.state, "", url);
     }
     return true;
+  },
+  address() {
+    return location.pathname + location.search;
   },
 };
 
@@ -117,7 +122,8 @@ export function glContextLossOnLeave(
 
 /**
  * The mark of the page the fallback loaded, null in any other. It stays until
- * glDropLossResume, so a reload by hand before the engine is up still has it.
+ * glDropLossResume, so a reload by hand before then still has it. One left for
+ * another address, or too long ago, is removed.
  */
 export function glReadLossResume(
   lossPage: LossPage = browserPage,
@@ -125,11 +131,16 @@ export function glReadLossResume(
   try {
     const text = lossPage.storage.getItem(RESUME_KEY);
     if (text === null) return null;
-    const { at, resume } = JSON.parse(text) as {
+    const { at, address, resume } = JSON.parse(text) as {
       at: number;
+      address: string;
       resume: LossResume;
     };
-    return Date.now() - at < RESUME_MAX_AGE_MS ? resume : null;
+    if (
+      address === lossPage.address() && Date.now() - at < RESUME_MAX_AGE_MS
+    ) return resume;
+    lossPage.storage.removeItem(RESUME_KEY);
+    return null;
   } catch {
     return null;
   }
@@ -360,7 +371,11 @@ async function glLeaveAndReload(): Promise<void> {
           timer = setTimeout(reject, LEAVE_MS, new Error("save timed out"));
         }),
       ]);
-      const mark = JSON.stringify({ at: Date.now(), resume });
+      const mark = JSON.stringify({
+        at: Date.now(),
+        address: page.address(),
+        resume,
+      });
       page.storage.setItem(RESUME_KEY, mark);
     }
   } catch (err) {

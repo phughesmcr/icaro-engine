@@ -1,6 +1,7 @@
 // reconnect.ts: reconnecting, rejoining and disconnects.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { assert } from "@std/assert";
 import { assertEqual } from "../../support/assert.ts";
 import { useSockets } from "../../support/net_sockets.ts";
 
@@ -164,6 +165,17 @@ Deno.test("failed attempts back off, then give up after the maximum", async () =
   assertEqual(env.timers.length, 0, "no timer left");
   assertEqual(r.clrHasSession(), false, "session forgotten");
   assertEqual(r.clrConnectionLost(), false, "no more reconnecting");
+});
+
+Deno.test("a browser-hosted room is tried for longer: its host may be reloading", async () => {
+  const env = makeEnv();
+  r.clrConnected("rtc:ABCD");
+  r.clrConnectionLost();
+  while (env.timers.length > 0) env.time += await env.fire();
+  assert(env.connects.length > r.CLR_MAX_ATTEMPTS, "attempts");
+  assert(env.time >= r.CLR_ROOM_MS, "gave up early, after " + env.time);
+  assert(env.time < r.CLR_ROOM_MS + 2 * r.CLR_BACKOFF_MAX_MS, "never stops");
+  assertEqual(env.giveUps.length, 1, "gave up once");
 });
 
 Deno.test("a rejected connect counts as a failed attempt", async () => {

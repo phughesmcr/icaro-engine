@@ -79,7 +79,8 @@ the choice in this browser, reloads without `?renderer=`, and carries on
 - **Guest:** the address names the room, so the new page joins it again.
 - **Host of a browser-hosted room:** gets the room back under the same code with
   its host ticket, passing Turnstile again. The map starts again, and the list
-  of removed players is empty.
+  of removed players is empty. A hidden tab does this once it is shown. If the
+  lobby doesn't give the room back, a reload within 10 minutes asks again.
 
 The browser may refuse WebGL2 for a while: Chromium does, for about two minutes,
 after its GPU process has crashed twice. The new page says so and waits up to 3

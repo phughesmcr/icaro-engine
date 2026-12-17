@@ -516,6 +516,17 @@ Deno.test("autosave: a reload into another renderer saves the game, whatever web
     await cbufRun("web_autosave 1");
   }
 
+  // a level still loading has nothing to save: the last save stands in
+  const { signon } = cls;
+  cls.signon = 0;
+  try {
+    const loading = await saveForReload();
+    assert(loading.map === MAP, "map while loading: " + loading.map);
+    assert(loading.slot === "autosave", "slot while loading: " + loading.slot);
+  } finally {
+    cls.signon = signon;
+  }
+
   // the page it loads brings the game back itself: nothing is offered
   hostSkipContinueOffer();
   try {

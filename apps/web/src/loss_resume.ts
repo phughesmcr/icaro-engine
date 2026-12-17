@@ -5,6 +5,7 @@
 // the address already names the room (connection.ts).
 
 import {
+  glDropLossResume,
   glResumeCommands,
   type LossResume,
 } from "../../../src/platform/browser/context_loss.ts";
@@ -50,13 +51,23 @@ export async function lossLeave(): Promise<LossResume> {
   return game !== null ? { kind: "single", ...game } : { kind: "none" };
 }
 
+// a hidden tab draws no frames, so the map would not start
+function shown(): Promise<unknown> | null {
+  return document.visibilityState === "hidden" ?
+    new Promise((resolve) =>
+      document.addEventListener("visibilitychange", resolve, { once: true })
+    ) :
+    null;
+}
+
 /**
  * Starts the room's map again and asks the lobby for the room back, which
  * checks the host as it did the first time (rtc_lobby.ts).
  */
-export function lossHostAgain(
+export async function lossHostAgain(
   resume: Extract<LossResume, { kind: "host" }>,
-): void {
+): Promise<void> {
+  await shown();
   const spawnCount = localServer().spawnCount;
   cbufAddText(glResumeCommands(resume));
   rtcLobbyHostRoom(
@@ -70,11 +81,12 @@ export function lossHostAgain(
     true,
     resume,
   ).then((room) => {
+    glDropLossResume();
     conPrintf("Room %s is back: its link works again\n", room.id);
     history.replaceState(null, "", sysPageURL(room.id));
   }).catch((e) => {
     conPrintf(
-      "Couldn't get room %s back: %s\n",
+      "Couldn't get room %s back: %s\nReload the page to try again\n",
       resume.code,
       e instanceof Error ? e.message : String(e),
     );

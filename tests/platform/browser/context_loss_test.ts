@@ -351,6 +351,7 @@ function webgpuRig() {
     errors: [],
     reloads: 0,
     keeps: false, // whether the browser keeps the WebGL2 choice
+    address: "/?room=ABC",
     fallbacks: 0,
     marks: new Map(), // sessionStorage, which outlives the page
     page: {
@@ -364,6 +365,7 @@ function webgpuRig() {
         if (rig.keeps) rig.fallbacks++;
         return rig.keeps;
       },
+      address: () => rig.address,
     },
     // the next page of the tab, with a device that will be lost for good
     nextPage() {
@@ -585,8 +587,24 @@ Deno.test("a WebGPU device lost for good reloads into WebGL2, marking the game t
     } finally {
       Date.now = realNow;
     }
+    assertEqual(rig.marks.size, 0, "and removed");
+    const mark = () =>
+      rig.marks.set(
+        "icaro_gpu_resume",
+        JSON.stringify({
+          at: realNow(),
+          address: rig.address,
+          resume: game,
+        }),
+      );
+    mark();
+    rig.address = "/?room=OTHER";
+    assertEqual(read(), "null", "another link isn't this page's to carry on");
+    assertEqual(rig.marks.size, 0);
+    rig.address = "/?room=ABC";
+    mark();
     loss.glDropLossResume(rig.page);
-    assertEqual(read(), "null", "spent once the engine is up");
+    assertEqual(read(), "null", "spent once carried on");
   });
 });
 

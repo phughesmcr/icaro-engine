@@ -109,14 +109,16 @@ export async function hostSaveForReload(
   const link = localServerLink();
   const server = localServer();
   if (
-    clhost === null || link === null || clhost.cls.state !== ca_connected ||
-    clhost.cls.signon !== SIGNONS || clhost.cls.demoplayback ||
+    clhost === null || link === null || clhost.cls.demoplayback ||
     !server.active || server.maxClients !== 1
   ) return null;
 
   const map = server.name;
+  // a level still loading or changing has nothing to save yet
+  const playing = clhost.cls.state === ca_connected &&
+    clhost.cls.signon === SIGNONS;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const saved = await new Promise<boolean>((resolve) => {
+  const saved = playing && await new Promise<boolean>((resolve) => {
     timer = setTimeout(resolve, waitMs, false);
     link.autosave((name) => resolve(name !== null));
   });

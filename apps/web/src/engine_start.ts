@@ -534,7 +534,8 @@ export async function engineStart(
   }
   perfMark("host-init-start");
   await hostInit(parms, game, clhost);
-  glDropLossResume();
+  // a host's mark stays until its room is back (loss_resume.ts)
+  if (resume?.kind !== "host") glDropLossResume();
   if (typeof serverWorker !== "string") serverWorker.afterHostInit();
   else serverWorkerPrintNotStarted(serverWorker);
   // quake.rc ends in startdemos. As with C's +map, a player's ?map= link starts
