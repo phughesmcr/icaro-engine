@@ -48,6 +48,7 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Look speed that grows with the screen (`touch_look_screen`) or the drag (`touch_look_accel`) | done | the first only on screens over 430 pixels on their short side |
 | Aim assist (`touch_aimassist`) | partial | up and down only; see Decisions |
 | Auto-fire (`touch_autofire`) | done | off by default; see [Auto-fire](#auto-fire) |
+| Aim slowdown (`touch_aimslow`) | done | on by default; see [Aim slowdown](#aim-slowdown); not tried on a phone (unchecked) |
 | Finger-sized Touch Controls rows, with Simple, Standard and Gyro presets | done | a tap acts at once; other menus still take two taps on their small rows; a sideways drag adjusts the selected row, wherever it starts; tried only on emulated phones (unchecked) |
 | Vibration | done | |
 | Sound comes back after a call or other interruption on iOS | done | |
@@ -128,7 +129,24 @@ a mouse, a menu, the console, a demo, the results screen and death stop it.
   other. In coop it never fires at players, nor at one the ring has made invisible.
 
 `client/view/crosshair_target.ts` answers which enemy is under or nearest the crosshair,
-how far and how many degrees off; `client/view/auto_fire.ts` decides.
+how far, and how many degrees off its centre and its edge; `client/view/touch_aim.ts`
+asks once a move, for `auto_fire.ts` and `aim_slow.ts`.
+
+## Aim slowdown
+
+While the crosshair is on a live enemy a finger's drag turns the view more slowly, by
+`touch_aimslow` (0 to 0.8, archived, 0.4 by default: the part of the speed taken away;
+never all of it, so a drag can always leave an enemy). It eases off over 4 degrees from the edge of the enemy's box, and
+over about a tenth of a second. The Aim Slowdown slider is on the Advanced page.
+
+- It only scales the player's own drag, on the look area or on FIRE and JUMP. It never
+  moves the view, and leaves the gyro, mouse, gamepad and VR alone.
+- An enemy is auto-fire's (above), with any weapon in hand. So it does nothing with a mod
+  or mission pack, over Icaro's base, in a demo, a menu, on the results screen, when dead
+  or in the layout editor.
+- It runs on the player's own device, so a server can't tell and a host can't turn it off.
+- Near an edge it needs a clear line to the enemy's centre, so one mostly behind a corner
+  slows the drag only with the crosshair right on it.
 
 ## In flight and planned
 

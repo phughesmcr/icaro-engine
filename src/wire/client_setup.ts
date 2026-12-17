@@ -54,7 +54,9 @@ import { clAccumulateCmd } from "../client/input.ts";
 import { clClearSignons, clStopPlayback } from "../client/net/demo.ts";
 import { vInit } from "../client/view/view.ts";
 import { chaseInit } from "../client/view/chase.ts";
-import { autoFireFrame, autoFireInit } from "../client/view/auto_fire.ts";
+import { aimSlowInit } from "../client/view/aim_slow.ts";
+import { autoFireInit } from "../client/view/auto_fire.ts";
+import { touchAimFrame } from "../client/view/touch_aim.ts";
 import {
   sInit,
   sLocalSound,
@@ -245,6 +247,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       vInit();
       chaseInit();
       autoFireInit();
+      aimSlowInit();
     },
 
     /** @see WinQuake/wad.c W_LoadWadFile */
@@ -338,7 +341,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     },
 
     sendCmd: () => {
-      clState.clAutoFire = autoFireFrame(
+      clState.clAutoFire = touchAimFrame(
         keyState.keyDest === key_game && !keyModalActive(),
         gameClientState.client,
       );

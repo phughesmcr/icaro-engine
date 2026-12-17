@@ -46,6 +46,11 @@ export interface CrosshairTarget {
   distance: number;
   /** 0 when under, else degrees from the view to the box's centre */
   degreesOff: number;
+  /**
+   * 0 when under, else degrees from the view to the nearest edge of any live
+   * enemy's box (180: none with a clear line), which isn't always `entity`'s
+   */
+  edgeDegrees: number;
   /** A teammate is on the ray, nearer than any enemy under it */
   friendly: boolean;
 }
@@ -57,6 +62,7 @@ export function crosshairTargetNone(): CrosshairTarget {
     under: false,
     distance: 0,
     degreesOff: 180,
+    edgeDegrees: 180,
     friendly: false,
   };
 }
@@ -66,6 +72,7 @@ const _right = new Float32Array(3);
 const _up = new Float32Array(3);
 const _centre = new Float32Array(3);
 const _point = new Float32Array(3);
+const _edge = new Float32Array(3);
 const _from = new Float32Array(3);
 const _to = new Float32Array(3);
 const _trace = new PmTrace();
@@ -80,6 +87,7 @@ let _blockFriend = false;
 let _nearEnt = 0;
 let _nearDist = 0;
 let _nearDegrees = 0;
+let _edgeDegrees = 0;
 
 /** Distance along the unit ray to the box, 0 from inside it, -1 for a miss */
 function rayBox(
@@ -146,6 +154,51 @@ function isDying(model: Model, frame: number): boolean {
   return desc !== undefined && desc.name.includes("death");
 }
 
+/**
+ * The cosine of the angle from the ray to the nearest point of the segment from
+ * _edge to _edge plus `size` along `axis`, both from the eye
+ */
+function segmentCos(axis: number, size: number): number {
+  let aa = 0;
+  let af = 0;
+  for (let i = 0; i < 3; i++) {
+    aa += _edge[i] * _edge[i];
+    af += _edge[i] * _forward[i];
+  }
+  const ab = _edge[axis] * size;
+  const bb = size * size;
+  const bf = _forward[axis] * size;
+  // where the angle's derivative along the segment is zero
+  const divisor = bf * ab - af * bb;
+  let t = divisor !== 0 ? (af * ab - bf * aa) / divisor : 0;
+  t = Math.min(Math.max(t, 0), 1);
+  return Math.max(
+    af / Math.sqrt(aa),
+    (af + bf) / Math.sqrt(aa + 2 * ab + bb),
+    (af + t * bf) / Math.sqrt(aa + t * (2 * ab + t * bb)),
+  );
+}
+
+/** Degrees from a ray that misses the box to its outline: over its 12 edges */
+function degreesToBox(
+  origin: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+): number {
+  let best = -1;
+  for (let axis = 0; axis < 3; axis++) {
+    for (let corner = 0; corner < 4; corner++) {
+      // the edge's start: the low end along `axis`, a corner of the other two
+      for (let i = 0; i < 3; i++) {
+        const high = i !== axis && (corner & (i === (axis + 1) % 3 ? 1 : 2));
+        _edge[i] = origin[i] + (high ? maxs[i] : mins[i]) - _eye[i];
+      }
+      best = Math.max(best, segmentCos(axis, maxs[axis] - mins[axis]));
+    }
+  }
+  return Math.acos(Math.min(1, best)) * 180 / M_PI;
+}
+
 /** A live enemy's box, against the ray and in angle from it */
 function consider(
   entity: number,
@@ -173,9 +226,15 @@ function consider(
     length += d * d;
   }
   length = Math.sqrt(length);
-  if (dot <= 0) return;
-  const degrees = Math.acos(Math.min(1, dot / length)) * 180 / M_PI;
-  if (degrees >= _nearDegrees || !clearLine(_eye, _centre)) return;
+  const degrees = dot > 0 ?
+    Math.acos(Math.min(1, dot / length)) * 180 / M_PI :
+    180;
+  const edge = onRay >= 0 ? 0 : degreesToBox(origin, mins, maxs);
+  const nearer = degrees < _nearDegrees;
+  const closer = edge < _edgeDegrees;
+  if ((!nearer && !closer) || !clearLine(_eye, _centre)) return;
+  if (closer) _edgeDegrees = edge;
+  if (!nearer) return;
   _nearEnt = entity;
   _nearDist = length;
   _nearDegrees = degrees;
@@ -267,6 +326,7 @@ export function clCrosshairTarget(
   _nearEnt = 0;
   _nearDist = 0;
   _nearDegrees = 180;
+  _edgeDegrees = 180;
 
   const seq = clGetValidSequence();
   if (seq !== 0 && !clGetEntityFrame(seq).invalid) {
@@ -280,5 +340,6 @@ export function clCrosshairTarget(
   out.entity = under ? _underEnt : _nearEnt;
   out.distance = under ? _underDist : _nearDist;
   out.degreesOff = under ? 0 : _nearDegrees;
+  out.edgeDegrees = under ? 0 : _edgeDegrees;
   out.friendly = _blockFriend && (_underEnt === 0 || _blockDist < _underDist);
 }

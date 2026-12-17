@@ -151,6 +151,9 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     "../../../src/client/view/auto_fire.ts"
   );
   const { gameClientState } = await import("../../../src/host/game_client.ts");
+  const { touch_aimslow } = await import(
+    "../../../src/client/view/aim_slow.ts"
+  );
   const { drawGetVirtualHeight, drawGetVirtualWidth } = await import(
     "../../../src/ui/canvas.ts"
   );
@@ -166,6 +169,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     "touch_look_screen",
     "touch_look_accel",
     "touch_autofire",
+    "touch_aimslow",
   ];
   const changed = [
     ...pageCvars,
@@ -208,6 +212,9 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     if (cvar.cvarFindVar("touch_autofire") === null) {
       cvar.cvarRegisterVariable(touch_autofire);
     }
+    if (cvar.cvarFindVar("touch_aimslow") === null) {
+      cvar.cvarRegisterVariable(touch_aimslow);
+    }
     saved = changed.map((name) => [name, cvar.cvarVariableString(name)]);
 
     // Tap at a point in the 320x200 menu space
@@ -239,6 +246,9 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     tap(100, 32 + 14 * 8 + 4);
     assertEqual(rowIds().length, 6, "no rules");
     assertEqual(rowIds().includes("touch.autofire"), false, "no Auto-Fire");
+    menu_touch.mTouchShowRow("touch_gyro");
+    assertEqual(rowIds().includes("touch.aimslow"), false, "no Aim Slowdown");
+    menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
     gameRules({});
     tap(100, 32 + 14 * 8 + 4);
@@ -314,6 +324,9 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     assertEqual(row("touch.sensitivity"), undefined, "Advanced page");
     assertEqual(menuState.mState, menu_state_ns.m_touch, "same menu");
     assertEqual(cursor(), 0, "from its first row");
+    assertEqual(rowIds()[0], "touch.aimslow", "Aim Slowdown on top");
+    finger(300, menu_touch.mTouchShowRow("touch_aimslow"));
+    near(touch_aimslow.value, 0.8, "Aim Slowdown maximum");
 
     // Gyro Aiming is a choice: a tap steps it, wrapping
     cvar.cvarSetValue("touch_gyro", 2);
@@ -328,19 +341,19 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     // A list too long to show at once: "More" scrolls it, and so does the
     // cursor; rows keep their index
     const count = menu_dispatch.mMenuRows().length;
-    assertEqual(count, 14, "with Quake's Touch HUD");
+    assertEqual(count, 15, "with Quake's Touch HUD");
     const first = menu_dispatch.mMenuRowAt(160, top + 4);
     assertEqual(first, 0, "scrolled to the top");
     finger(160, top + 6 * rowH + 12);
     assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 6, "the rest");
     assertEqual(cursor(), 6, "the cursor comes along");
     finger(160, top + 6 * rowH + 12);
-    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 8, "the last rows");
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 9, "the last rows");
     finger(160, top + 6 * rowH + 12);
     assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 0, "back to the top");
     menu_dispatch.mKeydown(keyCodes.K_UPARROW);
     assertEqual(cursor(), count - 1, "up wraps to the last row");
-    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 8, "and shows it");
+    assertEqual(menu_dispatch.mMenuRowAt(160, top + 4), 9, "and shows it");
 
     // Only the weapons hint owed: the row brings them all back
     cvar.cvarSetValue("touch_hints", 2);
