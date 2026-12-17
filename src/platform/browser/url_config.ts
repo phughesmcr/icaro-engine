@@ -173,7 +173,7 @@ const MENU_CVARS = [
   "showturtle",
   // Graphics (not vid_quality: its preset sets the cvars below with
   // cvarSet, as the player's own change, so they would be saved)
-  "vid_dprcap",
+  "vid_viewlimit",
   "vid_dynres",
   "gl_farclip",
   "gl_texture_anisotropy",

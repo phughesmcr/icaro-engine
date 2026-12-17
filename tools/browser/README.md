@@ -58,7 +58,7 @@ doesn't answer with its pak, stops the whole run.
 For each backend, in a browser context of its own with the service worker on:
 
 1. **Boot** `?base=icaro`: Play is pressed once the worker controls the page.
-2. **`map start`**, typed into the console.
+2. **The `start` map**: Play alone must get there, with no command typed.
 3. **Console** opened and closed (`version`).
 4. **Menu:** Escape to the main menu and back.
 5. **HUD:** `give h 50` must change the pixels at the bottom of the screen,
@@ -66,8 +66,8 @@ For each backend, in a browser context of its own with the service worker on:
 6. The worker has stored the base pak and the engine pak.
 
 Then the server is stopped, and each backend's page is **reloaded offline**: it
-answers "no" to "Continue your last game?", and `map start` must play with both
-paks answered by the service worker. Any problem fails a base step at once.
+answers "no" to "Continue your last game?", and the `start` map must play with
+both paks answered by the service worker. Any problem fails a base step at once.
 
 ### LibreQuake
 
@@ -151,6 +151,9 @@ pictures of it.
 | ---------- | ---------------------- | ----------------------------- | ----------------- |
 | `high-end` | 1440×900               | 2 (`PERF_DPR`), `?dpr=native` | as is             |
 | `low-end`  | 915×412, mobile, touch | 1, `?dpr=1`                   | 4× throttle (CDP) |
+
+`vid_viewlimit` still applies: high-end draws the 3D view at about 2430×1520 on
+its 2880×1800 canvas, and at all of it on builds from before that cvar.
 
 | Path     | What it does                                                                                                                                                                                                                                                                                                                           |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

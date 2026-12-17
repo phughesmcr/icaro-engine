@@ -287,8 +287,9 @@ const INTRO_VIEWPORT =
 
 // A link names content needing id's data with ?game= (mission packs and
 // add-ons), read through url_config.ts as apps/web/src/main.ts reads it: a name it
-// ignores (?game=../x) asks for nothing here either. Lobby rooms (?room) and
-// links to a map (?map, as agents use) start LibreQuake, which the rooms run.
+// ignores (?game=../x) asks for nothing here either. Links to a game server
+// (?connect) and to a map (?map, as agents use) start LibreQuake. A room
+// (?room) starts on Icaro's base until the lobby says what it runs.
 
 // The pak that id's data needs first, as udPakKey takes it: id1's pak0.pak,
 // or the rerelease's own for ?base=rerelease
@@ -427,7 +428,13 @@ export function introWant(
     }
     return { base: "librequake", named: true, missing: true };
   }
-  if (introJoins(params) || params.has("map")) {
+  // What a room runs isn't known until the lobby answers: start on the base
+  // that needs no download, and rtc_lobby.ts checkContent moves the page to
+  // the room's
+  if (params.has("room") && params.has("connect") === false) {
+    return { base: "icaro", named: true, missing: false };
+  }
+  if (params.has("connect") || params.has("map")) {
     return { base: "librequake", named: true, missing: false };
   }
   if (choice === "id1" && id1) return { base: null, named: false };
@@ -719,15 +726,11 @@ function introEl<K extends keyof HTMLElementTagNameMap>(
 
 // What a link that names its content starts, and why, above its card
 function introWhy(params: URLSearchParams, want: IntroWanted): string {
-  if (params.has("base") === false && want.base === "librequake") {
-    if (params.has("room")) {
-      return "This link starts a multiplayer game, which runs LibreQuake: " +
-        "lobby rooms use its maps.";
-    }
-    if (params.has("connect")) {
+  if (want.base === "librequake") {
+    if (introJoins(params)) {
       return "This link starts a multiplayer game, which runs LibreQuake.";
     }
-    if (params.has("map")) {
+    if (params.has("base") === false && params.has("map")) {
       return "This link starts a map by name. LibreQuake runs it.";
     }
   }
@@ -1327,11 +1330,9 @@ function introShow(
       introEl(
         doc,
         "p",
-        "Join a room by its code, or host and browse rooms from the game's " +
-          "Multiplayer menu. Lobby rooms use LibreQuake" +
-          (installed ?
-            "." :
-            ", which isn't here yet: joining offers the download first."),
+        "Join a room by its code, or host one from the game's Multiplayer " +
+          "menu. You join with the room's own game data" +
+          (installed ? "." : "; a LibreQuake room asks before it downloads."),
         section,
       );
       const label = introEl(doc, "label", "Room code ", section);
@@ -1362,8 +1363,9 @@ function introShow(
           return;
         }
         started = true;
-        // without LibreQuake the next page asks for it, and a person who
-        // stops there hasn't played: their next visit still starts on Icaro
+        // without LibreQuake the next page may still ask before it starts,
+        // and a person who stops there hasn't played: their next visit still
+        // starts on Icaro
         if (installed) env.set(INTRO_PLAYED_KEY, "1");
         env.navigate("?room=" + code);
       };

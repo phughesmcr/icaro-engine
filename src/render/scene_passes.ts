@@ -10,8 +10,10 @@ import {
   d8to24table,
   isXRActive,
   vid_vsync,
-  vidCheckPixelRatio,
+  vidCheckSize,
   vidState,
+  vidViewHardPixels,
+  vidViewScale,
   XR_SCALE,
   xrGetControllerWorldPose,
   xrPolyBlend,
@@ -582,11 +584,12 @@ const _setupGLMatrix = new THREE.Matrix4();
 const _setupGLDrawingBufferSize = new THREE.Vector2();
 const _setupGLViewport = new Float64Array(4);
 const _postViewSize = new Int32Array(2);
+let _postViewHard = false;
 
 /**
  * Web-only: the size in drawing-buffer pixels of the viewport rSetupGL will
- * set, into _postViewSize, for post_process.ts's view target. Three.js
- * floors the viewport's width and height times the pixel ratio.
+ * set, into _postViewSize, for post_process.ts's view target, and whether it
+ * is stretched back with hard pixels, into _postViewHard. Three.js floors the viewport's width and height times the pixel ratio.
  */
 function rViewBufferSize(): void {
   // renderer is not null: rBeginViewPasses checks it before calling this
@@ -601,13 +604,17 @@ function rViewBufferSize(): void {
     pixelRatio,
   );
   // the view's rectangle on the canvas, times the render scale
+  const canvasPixels = _setupGLDrawingBufferSize.x *
+    _setupGLDrawingBufferSize.y;
+  const scale = vidViewScale(canvasPixels);
+  _postViewHard = vidViewHardPixels(canvasPixels);
   _postViewSize[0] = Math.max(
     1,
-    Math.floor(_setupGLViewport[2] * pixelRatio * vidState.vidRenderScale),
+    Math.floor(_setupGLViewport[2] * pixelRatio * scale),
   );
   _postViewSize[1] = Math.max(
     1,
-    Math.floor(_setupGLViewport[3] * pixelRatio * vidState.vidRenderScale),
+    Math.floor(_setupGLViewport[3] * pixelRatio * scale),
   );
 }
 
@@ -1068,7 +1075,7 @@ export function rBeginFrame(
   now: number,
 ): void {
   rGPUTimeBeginFrame();
-  vidCheckPixelRatio();
+  vidCheckSize();
   vidDynResFrame(
     maxfps,
     dynresHeld(timedemo, isXRActive(), vid_vsync.value),
@@ -1131,7 +1138,7 @@ function rBeginViewPasses(): boolean {
       true,
       _postViewSize[0],
       _postViewSize[1],
-      vidState.vidRenderScale < 1,
+      _postViewHard,
     );
   } else {
     rPostprocessBeginView(vidState.renderer, false, 0, 0);

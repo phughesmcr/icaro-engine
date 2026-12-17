@@ -29,9 +29,10 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Feature | Status | Notes |
 | --- | --- | --- |
 | A move stick, look by dragging, and buttons, which hide when a gamepad is used | done | |
-| Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | |
+| Weapon wheel; buttons for saving, loading, the console, chat and swimming | done | saving, loading and the console start hidden (the menu has them); the layout editor brings them back |
 | Finger-sized menus, and a prompt to turn the phone sideways | done | |
 | Icaro's HUD along the top, clear of the touch buttons and the notch | done | a game's own HUD is told where they are ([quakec](quakec.md#making-a-hud)); tried only on emulated phones (unchecked) |
+| Quake's HUD across the top while playing by touch (`touch_hud`) | done | on by default, in place of `hudstyle`'s; a client program's own HUD still wins; tried only on emulated phones (unchecked) |
 | Sharing a room with the phone's share sheet or a QR code | done | see [netplay](netplay.md); tried only on emulated phones (unchecked) |
 | Moving, resizing and hiding the buttons | partial | the stick's area and the menu button can't move, and the bar's buttons only hide |
 | Up to 8 buttons of your own, and 8 named layouts | done | a button runs any command; `touch_layout <name>` switches |
@@ -43,11 +44,23 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
 | Hiding the page opens the menu in single player, and saves the game | done | the launcher then offers to continue |
 | Joining again after a lost connection | partial | not tried on a phone; see [netplay](netplay.md) |
 | A lost graphics context is recovered | done | see [renderer](renderer.md) |
-| Quality presets (`vid_quality`), and a limit on pixels (`vid_dprcap`) | done | |
+| Quality presets (`vid_quality`), and a limit on the 3D view's pixels (`vid_viewlimit`) | done | |
 | A 3D view that drops to half size when frames are slow (`vid_dynres`) | done | off by default; the HUD stays sharp |
 | Shaders compiled while the level loads | done | |
 | VR headsets, with snap turning | done | never run on a real one (unchecked) |
 | Reduced motion, captions and colour-blind aids | missing | see [client](client.md) |
+
+## Weapon buttons
+
+The weapon buttons (`WPN▶`, `◀`) show only while the player has weapons
+(`GameClient.hasWeapons`). Quake and its mods always do. Icaro's base gives none, so it
+has neither button, and the layout editor doesn't offer them; saved layouts keep their
+places. A game over the base needs no setting: the buttons appear once its QuakeC gives
+the player a weapon bit in `.items`, a `.weapon` or a `.weaponmodel`. Its editor offers
+them only while the player has a weapon.
+
+FIRE stays in the base: it moves on from the results screen, as JUMP does, and
+`touch_gyro 3` aims while it is held.
 
 ## In flight and planned
 
@@ -62,8 +75,8 @@ Comments in the code cite features by "mobile roadmap" item numbers; the roadmap
   the player had to reload. In the first 10 seconds the page reloads itself: 10 of 134
   loads needed that, and all recovered.
 - VR sets no foveation or resolution scale.
-- With `touch_size 2` on a phone on its side, the WPN button clips the edge of the Icaro
-  HUD's health. On an upright phone, messages are only 8 pixels high, and the prompt to
+- With `touch_size 2` on a phone on its side, in a game over Icaro's base that has
+  weapons, the WPN button clips the edge of the Icaro HUD's health. On an upright phone, messages are only 8 pixels high, and the prompt to
   turn the phone covers the pause button, which is the way back to the invite screen.
 - On some tablets a button covers part of the modern HUD's weapon column. (unchecked)
 
@@ -88,7 +101,11 @@ Only a Galaxy S25 Ultra and an iPhone 11 in Safari have been tried. Not tried (u
   about 2 seconds of faster frames before it believes them, and goes back to full size if
   a smaller picture is no faster.
 - Messages at the top of the screen start below the touch buttons, and below a client
-  program's HUD.
+  program's HUD or Quake's touch HUD, at its lowest part.
+- Quake's touch HUD (`status_bar_touch.ts`) is along the top for the same reason, and
+  draws what the status bar does: armour and health beside the buttons and ammo in the
+  other corner, or one block where the screen is too narrow. A gamepad brings `hudstyle`'s back. No reference has
+  one.
 - Icaro's HUD is along the top, at the end away from the buttons, because thumbs cover the
   lower corners.
 

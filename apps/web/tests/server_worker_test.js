@@ -14,9 +14,9 @@ import {
 import { contentGame } from "../../../src/games/client_registry.ts";
 import { devWriteRefusal } from "../../headless/dev/guard.ts";
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
-import { SIGNONS } from "../../../src/host/client_port.ts";
+import { clientHostState, SIGNONS } from "../../../src/host/client_port.ts";
 import { clrPhase, clrRemember } from "../../../src/client/net/reconnect.ts";
-import { cbufAddText } from "../../../src/console/cmd.ts";
+import { cbufAddText, cbufExecute } from "../../../src/console/cmd.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
@@ -37,6 +37,11 @@ import { r_showbboxes } from "../../../src/render/frontend/debug_view.ts";
 import { storageGetSetting } from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { TD_WithBasePak } from "../../../tests/support/test_data.ts";
+
+import { qcServices } from "../../../src/games/shared/qc_services.ts";
+import { mNewGame } from "../../../src/ui/menu/main.ts";
+import { mKeydown } from "../../../src/ui/menu/dispatch.ts";
+import { K_ENTER } from "../../../src/platform/key_codes.ts";
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -392,6 +397,62 @@ Deno.test("a game the player leaves before it has spawned doesn't start", async 
   assertEqual(localServer().spawnCount, spawns + 1, "games spawned");
   cbufAddText("disconnect\n");
   await frames(2);
+});
+
+// runs after the test above, on the host and Worker it started
+Deno.test("a game started from a menu over one still starting has its own player count", async () => {
+  const services = { ...qcServices };
+  const client = clientHostState.host;
+  const { onServerShutdown } = client;
+  let roomCancelled = false;
+  const hostRoom = () => {
+    cbufAddText("menu_gameoptions\n");
+    cbufExecute();
+    mKeydown(K_ENTER);
+  };
+  try {
+    client.onServerShutdown = (spawnDropped) => {
+      if (spawnDropped === true) roomCancelled = true;
+    };
+    Object.assign(qcServices, {
+      netCanHostInBrowser: () => true,
+      netLobbyServer: () => "wss://lobby.test",
+      netHostRoom: () => {
+        roomCancelled = false;
+        return new Promise(() => {});
+      },
+    });
+    for (
+      const [first, start, players] of [[4, mNewGame, 1], [1, hostRoom, 4]]
+    ) {
+      // at once, and after the Worker has run the first map (the page, held
+      // here, hasn't been told)
+      for (const ms of [0, 200]) {
+        const what = players + " players over " + first + ", " + ms + " ms";
+        cbufAddText(
+          "maxplayers " + first + "\nmap " + GD_BASE_MAPS.next + "\n",
+        );
+        headlessFrame();
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+        start();
+        await framesUntil(
+          () => cls.signon === SIGNONS,
+          3000,
+          what + ": no game",
+        );
+        assertEqual(localServer().name, GD_BASE_MAPS.hub, what + ": the map");
+        assertEqual(localServer().maxClients, players, what);
+        if (start === hostRoom) assert(!roomCancelled, what + ": cancelled");
+        cbufAddText("disconnect\n");
+        await frames(5);
+      }
+    }
+  } finally {
+    Object.assign(qcServices, services);
+    client.onServerShutdown = onServerShutdown;
+    cbufAddText("maxplayers 1\n");
+    await frames(2);
+  }
 });
 
 // runs after the test above, on the host and Worker it started

@@ -26,7 +26,7 @@ export interface CvarDesc {
 
 export interface VidDriver {
   getPixelRatio: () => number;
-  checkPixelRatio: () => void;
+  checkSize: () => void;
   setDynamicScale: (scale: number) => void;
   setScaleDivisor: (divisor: number) => void;
 }
@@ -273,11 +273,16 @@ const d8to16table = new Uint16Array(256);
 /** @see WinQuake/vid.h d_8to24table */
 export const d8to24table = new Uint32Array(256);
 
-// vid_dprcap and vid_vsync cvar descriptors (registered by core/game init)
-export const vid_dprcap: CvarDesc = {
-  name: "vid_dprcap",
-  string: "0",
-  value: 0,
+// vid_viewlimit and vid_vsync cvar descriptors (registered by core/game init)
+
+/**
+ * Web-only: the most pixels the 3D view is drawn with, as the lines of a 16:9
+ * picture (1440 is 2560x1440), whatever the canvas's shape; 0 is no limit.
+ */
+export const vid_viewlimit: CvarDesc = {
+  name: "vid_viewlimit",
+  string: "1440",
+  value: 1440,
   archive: true,
   flags: URL_SAFE,
 };
@@ -306,8 +311,15 @@ export const gl_texture_anisotropy: CvarDesc = {
 interface VidState {
   /** the live renderer (video.ts creates it), or null before vidInit */
   renderer: RendererLike | null;
-  /** the canvas's render scale (video.ts vidApplyRenderScale) */
+  /**
+   * the 3D view's pixels per canvas pixel before vid_viewlimit: ?scale= times
+   * vidDynScale, divided by vidScaleDiv (video.ts vidApplyRenderScale)
+   */
   vidRenderScale: number;
+  /** the vid_dynres step (video.ts vidSetDynamicScale) */
+  vidDynScale: number;
+  /** r_scale's divisor (video.ts vidSetScaleDivisor) */
+  vidScaleDiv: number;
   /** vidIsTouchPrimary's answer (video.ts vidGetPixelRatio sets it) */
   touchPrimary: boolean;
 }
@@ -316,8 +328,37 @@ interface VidState {
 export const vidState: VidState = {
   renderer: null,
   vidRenderScale: 1,
+  vidDynScale: 1,
+  vidScaleDiv: 1,
   touchPrimary: false,
 };
+
+/**
+ * The 3D view's pixels per canvas pixel on a canvas of that many pixels.
+ * vid_viewlimit caps what ?scale= and r_scale leave, so an r_scale already
+ * below the limit looks the same with it; the vid_dynres step shrinks either.
+ */
+export function vidViewScale(canvasPixels: number): number {
+  return Math.min(vidState.vidRenderScale, vidLimitScale(canvasPixels));
+}
+
+/**
+ * Whether that view is stretched back with hard pixel edges, as Ironwail's
+ * r_scale is. Where vid_viewlimit sets the size it is stretched smoothly: the
+ * ratio is rarely a whole number, which makes hard edges uneven.
+ */
+export function vidViewHardPixels(canvasPixels: number): boolean {
+  const scale = vidState.vidRenderScale;
+  return scale < 1 &&
+    (vidState.vidScaleDiv > 1 || scale <= vidLimitScale(canvasPixels));
+}
+
+function vidLimitScale(canvasPixels: number): number {
+  const lines = vid_viewlimit.value;
+  if (!(lines > 0)) return vidState.vidDynScale;
+  const limit = Math.sqrt(lines * lines * 16 / 9 / canvasPixels);
+  return Math.min(1, limit) * vidState.vidDynScale;
+}
 
 /**
  * Called at startup and after any gamma correction.
@@ -363,7 +404,7 @@ export function vidMaxScale(physicalHeight: number): number {
 // The video driver (browser/video.ts)
 export const vidDriverDefaults: Readonly<VidDriver> = Object.freeze({
   getPixelRatio: () => 1,
-  checkPixelRatio: () => {},
+  checkSize: () => {},
   setDynamicScale: (_scale: number) => {},
   setScaleDivisor: (_divisor: number) => {},
 });
@@ -379,8 +420,8 @@ export function vidGetPixelRatio(): number {
   return _vidDriver.getPixelRatio();
 }
 
-export function vidCheckPixelRatio(): void {
-  _vidDriver.checkPixelRatio();
+export function vidCheckSize(): void {
+  _vidDriver.checkSize();
 }
 
 export function vidSetDynamicScale(scale: number): void {

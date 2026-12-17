@@ -30,7 +30,7 @@ unless the row says otherwise.
 | --- | --- | --- |
 | 2026-12-02 | Desktop, CPU slowed 4 times | median frame 2.0-6.7 ms on WebGPU, 2.2-9.2 ms on WebGL2 |
 | 2026-12-02 | Download before the first frame | 597 KB gzip; 25 KB for the launcher |
-| 2026-12-03 | Galaxy S25 Ultra | holds 60 and 120 Hz; 66 MB of JavaScript heap; loads in 2.4-2.6 s |
+| 2026-12-03 | Galaxy S25 Ultra | holds 60 and 120 Hz; 66 MB of JavaScript heap (the page's objects, without its buffers or a server Worker); loads in 2.4-2.6 s |
 | 2026-12-03 | The same phone, 5 minutes of combat | "light" heat after 3 minutes; the engine's part of a frame rose from 1.9 to 2.9 ms |
 | 2026-12-14 | The server in a Worker against on the page, desktop and S25 Ultra | one frame more latency (p95 36-38 ms against 19-22), the same frame time, about 70 MB more memory |
 | 2026-12-15 | iPhone 11, Safari | holds 60 Hz on both renderers |
@@ -41,6 +41,9 @@ unless the row says otherwise.
 | 2026-12-16 | The same, a later visit | 4G: 2.1 s before, 1.3 s after. Slow 4G: 3.0 and 1.5 s |
 | 2026-12-16 | Download before the first frame on that first visit | 1537 KB gzip before, 1329-1366 KB after; 33 KB for the launcher. three.js is 303 KB, the engine 432 KB, the base's pak 345 KB and the server's Worker 170 KB |
 | 2026-12-16 | The 3D view drawn to the canvas without Three.js's hidden copy, 2880x1800, WebGPU, Chromium on a Mac | 7 passes a frame and 79 MB of view buffers before, 4 and 60 MB after (underwater with the gamma changed, 199 MB before and 60 after). Median GPU time on `lqdm4` 1.74 ms before and 1.25 after; on WebGL2, 4.6 and 2.6 |
+| 2026-12-16 | Garbage the page makes a frame in combat, one run each, WebGPU, Chromium on a Mac | `lq_e1m1` 99 KB before four small fixes and 43 after; `ad_sepulcher` 969 and 148 |
+| 2026-12-17 | All JavaScript memory, page and server Worker, objects and buffers after a collection, on the first map loaded, WebGPU, Chromium on a Mac | `lq_e1m1` 246 MB on 16 December, before the memory fixes, and 215 after: the page's 48 of objects and 95 of buffers, the Worker's 30 and 42. `ad_sepulcher` about 1,610 and 1,480 from the dev server; 1,440 from the built client. The base's `start` 75 |
+| 2026-12-17 | The 3D view limited to 1440 lines (`vid_viewlimit`) against no limit, `ad_sepulcher`, M4 Pro, Chromium | 2880x1800: the view's buffers 59 MB without and 42 with, median GPU time 4.4 and 3.6 ms on WebGPU, 5.2 and 4.5 on WebGL2. 3840x2160: 95 and 42 MB, 5.8 and 3.8 ms, 7.0 and 4.8 |
 
 ### How entities are stored
 
@@ -63,9 +66,22 @@ Known ways to save, which nobody has scheduled:
 
 - load the agent API, the network code and touch controls only when needed. Together they were about 48 KB gzip on 2 December 2026. The agent API alone
   is 21 KB, about 0.1 s of the 8.5 s on Slow 4G.
-- make the heap smaller. The world model's typed-array views take about 11 MB,
-  and the textures' CPU copies 19 MB more. Those copies are read again after a
-  lost GPU context and by `gl_picmip`.
+- use less memory. An audit on 16 December 2026 found these, largest first:
+  - the page and the Worker each hold the paks' bytes: on the page about 33 MB
+    for LibreQuake and 250 for Arcane Dimensions, and less in the Worker, which
+    leaves out the sounds of paks over 64 MB. The Worker could read them from a
+    Blob when it needs them (`FileReaderSync`, untried);
+  - the map's geometry is an object and several typed-array views for each
+    surface, edge and node. The views alone take 19 MB on the page and 15 in the
+    Worker on `lq_e1m1`. Flat arrays would save about 17 MB in each there, and
+    180 on `ad_sepulcher` (estimated);
+  - textures keep a CPU copy, 15 MB on `lq_e1m1`, and light maps 9. The textures'
+    are read again after a lost GPU context and by `gl_picmip`;
+  - each network snapshot holds an object an entity: 3.6 MB in each of page and
+    Worker on `ad_sepulcher`, and more on a host with many players.
+- make less garbage on the server: reusing trace results would take a tic from
+  3.2 to 1.7 KB on `lq_e1m1`, and from 28 to 2 on `ad_sepulcher` (measured in
+  Deno).
 - record the launcher's first paint and the game's first frame in
   `deno task perf`, which records only the engine's load.
 - share code between the page and the Worker: each downloads its own bundle of
@@ -77,12 +93,13 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 
 - No low-end device has been measured, nor what the server Worker's second copy
   of the engine costs one in memory. (unchecked)
-- GPU memory, a phone's native memory and battery drain are unmeasured.
+- A phone's GPU and native memory and its battery drain are unmeasured.
   (unchecked)
 - Found by reading the code on 12 December 2026:
   - the Worker keeps any pak of 64 MB or less whole, sounds and all. Opening
     it lazily would leave out a map over 32 KB that a mod precaches as a model;
-  - QuakeC's entity block takes 12 MB in the Worker whatever the map;
+  - QuakeC's entity block reserves 12 MB in the Worker on `lq_e1m1`, with room
+    for 16,384 entities. The unused part took almost no real memory in Deno;
   - WebGPU uploads a whole lightmap block when a light moves over part of it;
   - many traces on the server allocate, and each client's datagram looks up its
     weapon's model by name;
@@ -95,10 +112,11 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 ## Decisions
 
 - The targets are proposed, not agreed: 16.7 ms a frame on a flagship phone (8.3
-  with touch), `lq_e1m1` in under 70 MB of heap and 3 s of loading. Low-end
-  targets wait for a low-end phone to measure.
+  with touch), `lq_e1m1` in under 70 MB of heap and 3 s of loading. The 70 MB
+  counts only the page's objects, about a quarter of what Icaro uses, so it needs
+  restating as a total. Low-end targets wait for a low-end phone to measure.
 - A change made for speed is judged by interleaved runs of both builds, against
   a 5% gate.
 - There is no low-end preset until a low-end device shows the need. The setting
-  that has helped most so far is the number of pixels (`vid_dprcap`, `r_scale`,
+  that has helped most so far is the number of pixels (`vid_viewlimit`, `r_scale`,
   `vid_dynres`).

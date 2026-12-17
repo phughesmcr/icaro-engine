@@ -83,6 +83,7 @@ const stubClient = {
     cshift.percent = 0;
   },
   hidesViewModel: () => false,
+  hasWeapons: () => false,
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,

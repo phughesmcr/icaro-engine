@@ -12,7 +12,11 @@ import {
   key_menu,
 } from "../../platform/key_codes.ts";
 import { m_pitch } from "../../client/connection.ts";
-import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
+import {
+  cvarFindVar,
+  cvarSetValue,
+  cvarVariableValue,
+} from "../../console/cvar.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { qcServices } from "../../games/shared/qc_services.ts";
 import {
@@ -203,8 +207,14 @@ const touchItems = [
     read: () => touchAimAssistLevelOfCone(cvarVariableValue("sv_aim")),
     write: (v) => cvarSetValue("sv_aim", touchAimAssistCone(v)),
   },
+  // Last, and only for a game with the cvar (Quake): the HUD along the top
+  { label: "             Touch HUD", cvar: "touch_hud" },
 ] satisfies TouchItem[];
-const TOUCH_ITEMS = touchItems.length;
+
+// The rows this game shows: all but the last where it has no touch HUD
+function mTouchCount(): number {
+  return touchItems.length - (cvarFindVar("touch_hud") === null ? 1 : 0);
+}
 
 /** The Touch Controls row that sets cvar, or -1 (for tests). */
 export function mTouchRow(cvar: string): number {
@@ -266,7 +276,8 @@ function mTouchDraw() {
 
   mPrintWhite(112, 32, "Touch Controls");
 
-  for (let i = 0; i < TOUCH_ITEMS; i++) {
+  const count = mTouchCount();
+  for (let i = 0; i < count; i++) {
     const item = touchItems[i];
     const y = TOUCH_TOP + i * 8;
     mPrint(16, y, item.label);
@@ -306,11 +317,11 @@ function mTouchKey(key: number) {
       break;
     case K_UPARROW:
       qcServices.sLocalSound("misc/menu1.wav");
-      mTouchCursor = (mTouchCursor + TOUCH_ITEMS - 1) % TOUCH_ITEMS;
+      mTouchCursor = (mTouchCursor + mTouchCount() - 1) % mTouchCount();
       break;
     case K_DOWNARROW:
       qcServices.sLocalSound("misc/menu1.wav");
-      mTouchCursor = (mTouchCursor + 1) % TOUCH_ITEMS;
+      mTouchCursor = (mTouchCursor + 1) % mTouchCount();
       break;
     case K_LEFTARROW:
       // Arrows don't open a link row; Enter does (as in mOptionsKey)
@@ -363,12 +374,12 @@ function mTouchMenuRow(item: TouchItem) {
 export const touchScreen = mScreen({
   draw: mTouchDraw,
   key: mTouchKey,
-  rowAt: (vy, slack) => mRowAt(vy, TOUCH_TOP, 8, TOUCH_ITEMS, slack),
+  rowAt: (vy, slack) => mRowAt(vy, TOUCH_TOP, 8, mTouchCount(), slack),
   hover: (row) => {
     mTouchCursor = row;
   },
   click: (row, vx) => mTouchTouch(vx, row),
   cursor: () => mTouchCursor,
   dense: true,
-  rows: () => touchItems.map(mTouchMenuRow),
+  rows: () => touchItems.slice(0, mTouchCount()).map(mTouchMenuRow),
 });

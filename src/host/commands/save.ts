@@ -7,10 +7,10 @@ import { conPrintf, conWarning } from "../../console/print.ts";
 import { progsDeps } from "../../vm/progs.ts";
 import { nomonsters } from "../../vm/edict.ts";
 import { cvarSetValue, cvarVariableValue } from "../../console/cvar.ts";
-import { cbufAddText, cmdArgc, cmdArgv } from "../../console/cmd.ts";
+import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { NUM_SPAWN_PARMS } from "../../sim/limits.ts";
 import { clientHostState } from "../client_port.ts";
-import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
+import { comFindFile } from "../../fs/game_files.ts";
 import { comGameDirArgs } from "../../console/args.ts";
 import { comArgsState } from "../../console/args_state.ts";
 import { localServerForward, localServerLink } from "../local_server.ts";
@@ -25,6 +25,7 @@ import {
 } from "../../platform/save_names.ts";
 import {
   hostDedicated,
+  hostFetchMap,
   hostSpawnInWorker,
   scrEndLoadingPlaque,
 } from "./local_view.ts";
@@ -187,15 +188,8 @@ export function hostLoadgameF(ctx: CmdExecutionContext) {
       hostServerCmds.invalidateSave(name);
       return;
     }
-    conPrintf("Fetching %s...\n", mapfilename);
-    comEnsureFile(mapfilename).then((success) => {
-      if (success) {
-        // Re-issue the load command (will re-parse save data from localStorage)
-        cbufAddText("load " + name + "\n");
-      } else {
-        conPrintf("Couldn't find map: %s\n", mapname);
-      }
-    });
+    // the load parses the save again
+    hostFetchMap(mapfilename, mapname, "load " + name);
     return;
   }
 

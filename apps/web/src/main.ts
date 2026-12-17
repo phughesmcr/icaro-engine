@@ -8,7 +8,16 @@
 // without waiting for them.
 
 import "./error_display_install.ts";
-import { sysError, sysInit, sysPrintf } from "../../../src/platform/sys.ts";
+import {
+  sysError,
+  sysInit,
+  sysIsFatalError,
+  sysPrintf,
+} from "../../../src/platform/sys.ts";
+import {
+  crashNote,
+  crashPageStarted,
+} from "../../../src/platform/browser/error_display.ts";
 import {
   urlCfgArgv,
   urlCfgBaseDirs,
@@ -111,6 +120,7 @@ function swRegister() {
 swRegister();
 
 async function main() {
+  crashPageStarted();
   try {
     sysInit();
 
@@ -148,7 +158,10 @@ async function main() {
     });
   } catch (e) {
     console.error("Icaro Engine Fatal Error:", e);
-    sysError((e as Error).message);
+    // a sysError has shown the crash screen already
+    if (sysIsFatalError(e)) return;
+    crashNote(e);
+    sysError(e instanceof Error ? e.message : String(e));
   }
 }
 

@@ -11,7 +11,7 @@ import { hostTiming } from "../../sim/frame_clock.ts";
 import { localServer } from "../../host/local_server.ts";
 import { touchExitFullscreen } from "../../platform/ports/input_port.ts";
 import { key_game, key_menu } from "../../platform/key_codes.ts";
-import { mInGame } from "./dispatch.ts";
+import { mEndLocalGame, mInGame } from "./dispatch.ts";
 import { LAUNCHER_COMMAND, mMenuQuitF, mMenuQuitToLauncherF } from "./quit.ts";
 import {
   getKeyDest,
@@ -56,9 +56,7 @@ export function mMainContinue(): void {
 function mStartNewGame() {
   setKeyDest(key_game);
   qcServices.inRequestPointerLock();
-  if (localServer().active) {
-    cbufAddText("disconnect\n");
-  }
+  mEndLocalGame();
   cbufAddText("maxplayers 1\n");
   // QuakeSpasm Quake/menu.c M_SinglePlayer_Key and Ironwail: a New Game after
   // a coop or deathmatch game is single-player again

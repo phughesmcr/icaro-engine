@@ -9,7 +9,7 @@ await import("../../../src/render/world_surfaces.ts");
 const {
   vidParsePixelRatio,
   vidComputePixelRatio,
-  vidCheckPixelRatio,
+  vidCheckSize,
   vidGetPixelRatio,
   vidResetPixelRatio,
   vidParseRenderScale,
@@ -18,7 +18,15 @@ const {
   vidSetTestCanvas,
   vidShutdown,
 } = await import("../../../src/platform/browser/video.ts");
-const { vidSetPalette, vid, vidState, d8to24table } = await import(
+const {
+  vidSetPalette,
+  vid,
+  vid_viewlimit,
+  vidState,
+  vidViewHardPixels,
+  vidViewScale,
+  d8to24table,
+} = await import(
   "../../../src/platform/vid_state.ts"
 );
 const { rVrectToViewport } = await import(
@@ -41,25 +49,19 @@ Deno.test("VID_ParsePixelRatio reads ?dpr=", () => {
   assertEqual(vidParsePixelRatio("?dpr=-2"), null, "negative");
 });
 
-Deno.test("VID_ComputePixelRatio caps touch devices at 2, and vid_dprcap caps any", () => {
+Deno.test("VID_ComputePixelRatio caps touch devices at 2", () => {
   for (
-    const [dpr, param, touch, cap, want, message] of [
-      [3, null, true, 0, 2, "phone capped"],
-      [1.5, null, true, 0, 1.5, "under the cap"],
-      [3, null, false, 0, 3, "desktop uncapped"],
-      [3, "native", true, 0, 3, "native lifts the cap"],
-      [3, 1, true, 0, 1, "explicit number"],
-      [1, 3, false, 0, 3, "explicit number above device"],
-      [undefined, null, true, 0, 1, "missing dpr"],
-      [3, null, true, 1, 1, "vid_dprcap 1 on a phone"],
-      [3, null, false, 1.5, 1.5, "vid_dprcap applies on desktop"],
-      [1, null, true, 2, 1, "vid_dprcap does not raise the ratio"],
-      [3, null, true, 3, 3, "vid_dprcap above 2 lifts the touch cap"],
-      [3, 2.5, true, 1, 2.5, "?dpr= number beats vid_dprcap"],
-      [3, "native", true, 1, 3, "?dpr=native beats vid_dprcap"],
+    const [dpr, param, touch, want, message] of [
+      [3, null, true, 2, "phone capped"],
+      [1.5, null, true, 1.5, "under the cap"],
+      [3, null, false, 3, "desktop uncapped"],
+      [3, "native", true, 3, "native lifts the cap"],
+      [3, 1, true, 1, "explicit number"],
+      [1, 3, false, 3, "explicit number above device"],
+      [undefined, null, true, 1, "missing dpr"],
     ]
   ) {
-    assertEqual(vidComputePixelRatio(dpr, param, touch, cap), want, message);
+    assertEqual(vidComputePixelRatio(dpr, param, touch), want, message);
   }
 });
 
@@ -168,6 +170,46 @@ Deno.test("VID_ParseRenderScale reads ?scale=, clamps it, and defaults to full r
 
 // id's R_SetupGL measures y from the bottom for glViewport; three.js
 // setViewport measures it from the top.
+Deno.test("vid_viewlimit caps the 3D view's pixels, under r_scale and over vid_dynres", () => {
+  const old = { ...vidState };
+  const oldLimit = vid_viewlimit.value;
+  try {
+    for (
+      const [lines, w, h, div, dyn, want, hard, message] of [
+        [1440, 2560, 1440, 1, 1, 1, false, "at the limit"],
+        [1440, 3840, 2160, 1, 1, 2 / 3, false, "4K is stretched smoothly"],
+        [1440, 2160, 3840, 1, 1, 2 / 3, false, "the same pixels, upright"],
+        [1440, 824, 1830, 1, 1, 1, false, "a phone is under it"],
+        [0, 7680, 4320, 1, 1, 1, false, "no limit"],
+        [
+          1440,
+          3840,
+          2160,
+          1,
+          0.5,
+          1 / 3,
+          false,
+          "a vid_dynres step shrinks it",
+        ],
+        [1440, 1440, 900, 1, 0.5, 0.5, true, "a step with no limit in force"],
+        [1440, 3840, 2160, 4, 1, 1 / 4, true, "r_scale is already below it"],
+        [1440, 7680, 4320, 2, 1, 1 / 3, true, "r_scale keeps hard pixels"],
+      ]
+    ) {
+      vid_viewlimit.value = lines;
+      vidState.vidScaleDiv = div;
+      vidState.vidDynScale = dyn;
+      vidState.vidRenderScale = dyn / div;
+      const scale = vidViewScale(w * h);
+      assertEqual(Math.abs(scale - want) < 1e-9, true, `${message}: ${scale}`);
+      assertEqual(vidViewHardPixels(w * h), hard, message);
+    }
+  } finally {
+    Object.assign(vidState, old);
+    vid_viewlimit.value = oldLimit;
+  }
+});
+
 Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
   // 760x473 overlay, UI scale 2, drawing buffer 1520x946 at pixel ratio 2
   const viewport = (vrect) =>
@@ -387,26 +429,25 @@ Deno.test("a window that grows after its last resize event fires one more", () =
     vidState.renderer = r;
     vidSetTestCanvas(canvas);
     vidResize(r, canvas);
-    vidCheckPixelRatio(); // any vid_dprcap left by another test
     events = 0;
-    vidCheckPixelRatio();
+    vidCheckSize();
     assertEqual(events, 0, "the size the event gave");
 
     window.innerHeight = 350; // 50 ms later, with no event
-    vidCheckPixelRatio();
+    vidCheckSize();
     assertEqual([events, vid.height, canvas.height].join(), "1,350,350");
-    vidCheckPixelRatio();
+    vidCheckSize();
     assertEqual(events, 1, "once");
 
     // a headset owns the size: sessionend resizes
     r.xr = { isPresenting: true };
     window.innerHeight = 304;
-    vidCheckPixelRatio();
+    vidCheckSize();
     assertEqual(events, 1, "presenting");
 
     // lost: there is nothing to resize until the new one is made
     vidState.renderer = null;
-    vidCheckPixelRatio();
+    vidCheckSize();
     assertEqual(events, 1, "no renderer");
   } finally {
     vidSetTestCanvas(null);

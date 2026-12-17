@@ -15,7 +15,8 @@
 // game reads it from the server by URL and nothing is downloaded into the
 // browser: a ?map= page starts at once, and the first page without one shows
 // the launcher, whose main button openGame presses. A page without ?map= or
-// ?base= is offered Icaro's base there, so name base=librequake.
+// ?base= is offered Icaro's base there (which starts its start map), so name
+// base=librequake.
 
 import { spawn } from "node:child_process";
 import {
@@ -626,8 +627,8 @@ export async function loadMap(page, query, map, { timeout = 120_000 } = {}) {
 }
 
 /**
- * Loads `/?<query>` with no map, as a player first sees the game: quake.rc
- * starts the attract demos. Waits until a demo is playing and frames are
+ * Loads `/?<query>` with no map, as a player first sees LibreQuake or id's
+ * data: quake.rc starts the attract demos. Waits until a demo is playing and frames are
  * being drawn. Returns { backend, ms, map }.
  */
 export async function loadDemo(page, query, { timeout = 120_000 } = {}) {

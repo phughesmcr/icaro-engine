@@ -203,8 +203,9 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   again, with the token, on a new socket. A `LOBBY_JOIN` needs one too (action
   `join_room`); its payload is the room code, or `{ room, turnstile, renew }`.
   Browser-hosted rooms have 8-character
-  codes without 0, O, 1 or I. `LOBBY_LIST` lists them only when its payload is
-  `{ "rtc": true }`. A joiner may
+  codes without 0, O, 1 or I. `LOBBY_LIST` lists the public ones only when its
+  payload is `{ "rtc": true }`, and with `info: true` too it replies
+  `{ publicRooms, rooms }`. With `PUBLIC_ROOMS` off no room is public. A joiner may
   signal only the room it joined, a host only that room's joiners, and failed
   joins of browser-room codes are rate limited per IP. ICE servers (and TURN
   credentials) go to a client that has just hosted or joined, again to a live
@@ -443,4 +444,6 @@ Decided by the maintainer on 2026-11-25:
 - **Snapshot rate:** joiners get the C's per-frame rate, with no 20 Hz cap.
 - **Room listing:** the host chooses. A room is private by default, joinable
   only by its code; a public one is listed with its host name, which the lobby
-  sanitizes and caps at 32 bytes.
+  sanitizes and caps at 32 bytes. The deployed lobby has the list off
+  (`PUBLIC_ROOMS`) until there is muting and reporting, so its rooms are all
+  private.

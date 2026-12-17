@@ -333,6 +333,11 @@ const weaponPrevButton: TapButton = {
 };
 tapButtons.push(weaponNextButton, weaponPrevButton);
 
+// Shown only while the game says the player has weapons
+function touchIsWeaponButton(id: string): boolean {
+  return id === weaponNextButton.id || id === weaponPrevButton.id;
+}
+
 // Swim down: +movedown / -movedown, held like JUMP
 const downButton = makeHoldButton(
   "touch-movedown",
@@ -340,6 +345,9 @@ const downButton = makeHoldButton(
   () => touchPort.inDown,
   "110, 220, 200",
 );
+
+// The menu button's side in px at touch_size 1
+const PAUSE_SIZE = 32;
 
 // Small buttons in a row beside the menu button. They are shown only when
 // touchButtonsVisible says so. The commands are the C ones (save, load,
@@ -421,6 +429,9 @@ let wheelTimer: ReturnType<typeof setTimeout> | 0 = 0;
 let wheelOpen = false;
 let wheelSelected: number | null = null; // 1-8 or null
 const wheelCentre = { x: 0, y: 0 };
+
+// Whether the last layout showed the weapon buttons (touchPort.hasWeapons)
+let weaponsShown = true;
 
 // What the quick buttons need (set by touchFrame)
 const QUICK_SAVE_KEY = "quake_save_quick"; // host/commands/save.ts: SAVE_STORAGE_PREFIX + 'quick'
@@ -679,7 +690,9 @@ function touchLayout() {
   }
   let n = 0;
   let highest = 0; // the top of the highest default button
+  weaponsShown = touchPort.hasWeapons();
   for (const d of TL_MOVABLE) {
+    if (!weaponsShown && touchIsWeaponButton(d.id)) continue;
     tlButton(d.id, _tlButton);
     if (_tlButton.hidden) continue;
     if (!tlAtDefault(d.id, _tlButton.cx, _tlButton.cy)) continue;
@@ -751,6 +764,11 @@ function touchLayout() {
       _tlButton.hidden,
       tlAtDefault(d.id, _tlButton.cx, _tlButton.cy) ? defaultLift : 0,
     );
+    // A game without weapons has no weapon buttons, in the layout editor
+    // either (it picks only buttons on screen); the profile keeps their place
+    if (!weaponsShown && touchIsWeaponButton(d.id)) {
+      b.el.style.display = "none";
+    }
     // A hold button hidden while held lets go (no touchend will come)
     if (
       _tlButton.hidden && !editing && b.touches !== undefined &&
@@ -775,7 +793,7 @@ function touchLayout() {
   touchLayoutBar();
 
   // Menu button: top corner on the stick side, small
-  const p = 40 * scale;
+  const p = PAUSE_SIZE * scale;
   pauseButton.style.width = p + "px";
   pauseButton.style.height = p + "px";
   pauseButton.style[far] = `calc(${inset(far)} + 12px)`;
@@ -870,7 +888,7 @@ function touchLayoutBar() {
   const size = Math.min(Math.max(touch_size.value || 1, 0.5), 2);
   const opacity = Math.min(Math.max(touch_opacity.value, 0.1), 1);
   const far = touch_lefthanded.value !== 0 ? "right" : "left";
-  let x = 12 + 40 * size + 8; // past the menu button
+  let x = 12 + PAUSE_SIZE * size + 8; // past the menu button
   let shown = 0;
   for (const b of barButtons) if (touchBarShown(b)) shown++;
   const width =
@@ -2119,7 +2137,8 @@ export function touchFrame(): void {
     touch_lefthanded.string;
   if (
     touchMeasureHud() || key !== layoutKey ||
-    tlState.tlVersion !== layoutVersion
+    tlState.tlVersion !== layoutVersion ||
+    touchPort.hasWeapons() !== weaponsShown
   ) {
     touchLayout();
   }

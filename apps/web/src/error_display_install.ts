@@ -3,6 +3,10 @@
 // rest of the graph evaluates.
 
 import { sysSetErrorDisplay } from "../../../src/platform/sys.ts";
-import { sysBrowserErrorDisplay } from "../../../src/platform/browser/error_display.ts";
+import {
+  crashWatchPage,
+  sysBrowserErrorDisplay,
+} from "../../../src/platform/browser/error_display.ts";
 
 sysSetErrorDisplay(sysBrowserErrorDisplay);
+crashWatchPage(globalThis);
