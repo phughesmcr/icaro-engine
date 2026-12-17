@@ -12,6 +12,7 @@ import {
   netBuildHello,
   netParseHandshakeReply,
   netParseHello,
+  netParseHelloSecret,
 } from "./framing.ts";
 
 /** Queued inbound packet awaiting delivery to qGetMessage. */
@@ -51,7 +52,7 @@ export function netChannelSetStaleHandler(handler: StalePacketHandler): void {
 
 /** Server-side validation result for a client ICARO hello payload. */
 type HelloValidation =
-  | { ok: true; version: number }
+  | { ok: true; version: number; secret: Uint8Array }
   | { ok: false; version: number; logReason: string; rejectReason: string };
 
 /** Client-side parsed result for a server ICARO handshake reply payload. */
@@ -116,9 +117,11 @@ export function netChannelInitSocketSequence(sock: SequencedSocket): void {
   sock.unreliableSkipped = 0;
 }
 
-/** Builds a client hello. */
-export function netChannelBuildHello(): Uint8Array<ArrayBuffer> {
-  return netBuildHello();
+/** Builds a client hello carrying secret (HELLO_SECRET_BYTES bytes). */
+export function netChannelBuildHello(
+  secret: Uint8Array,
+): Uint8Array<ArrayBuffer> {
+  return netBuildHello(secret);
 }
 
 /** Builds a server handshake reply. */
@@ -149,9 +152,11 @@ export function netChannelValidateClientHello(raw: unknown): HelloValidation {
   } else if (raw instanceof ArrayBuffer) {
     bytes = new Uint8Array(raw);
   }
-  const version = bytes !== null ? netParseHello(bytes) : -1;
-  if (version === ICARO_REVISION) {
-    return { ok: true, version };
+  let version = bytes !== null ? netParseHello(bytes) : -1;
+  if (version === ICARO_REVISION && bytes !== null) {
+    const secret = netParseHelloSecret(bytes);
+    if (secret !== null) return { ok: true, version, secret };
+    version = -1; // this revision's hello is exactly HELLO_BYTES long
   }
   return {
     ok: false,

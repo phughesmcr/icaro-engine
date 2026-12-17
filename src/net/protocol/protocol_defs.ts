@@ -87,6 +87,9 @@ export const PROTOCOL_ICARO = 1015;
 // after it) and of svc_playerinfo (PF_EXTEND's byte), and a static's go in
 // svc_spawnstatic2 (B_SCALE, B_EMITEFFECT). The transport handshake carries
 // this number too (framing.ts).
+// Revision 18 adds 16 bytes to the transport hello after the revision, the
+// client's secret for the room, which names its place while a server holds it
+// (sv_holdtime); a hello is exactly 22 bytes. The game stream is unchanged.
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;

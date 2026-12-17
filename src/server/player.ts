@@ -144,7 +144,12 @@ import {
 /** What a client's message handling calls out to; src/wire/server.ts installs it. */
 export interface PlayerDeps {
   /** host.c in C, client_drop.ts here: drops host_client */
-  svDropClient(client: Client, crash: boolean, reason?: string): void;
+  svDropClient(
+    client: Client,
+    crash: boolean,
+    reason?: string,
+    hold?: boolean,
+  ): void;
   /** the local player's client, wherever it runs */
   localClient(): { readonly inGame: boolean };
 }
@@ -1330,7 +1335,14 @@ export function svRunClients(): void {
     svUser.svPlayer = client.edict;
 
     if (!svReadClientMessage(client)) {
-      playerDeps.svDropClient(client, false, svReadFailure); // client misbehaved...
+      // a lost connection (no reason) holds the place; a misbehaving or
+      // leaving client doesn't
+      playerDeps.svDropClient(
+        client,
+        false,
+        svReadFailure,
+        svReadFailure === "",
+      );
       continue;
     }
 

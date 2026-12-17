@@ -203,8 +203,10 @@ async function rawJoiner(id, lobby) {
 }
 
 function helloBytes(version = ICARO_REVISION) {
-  const hello = net_framing.netBuildHello();
-  hello[hello.length - 1] = version;
+  const hello = net_framing.netBuildHello(
+    crypto.getRandomValues(new Uint8Array(16)),
+  );
+  hello[5] = version;
   return hello;
 }
 
@@ -1146,7 +1148,7 @@ Deno.test("RTC: a joiner close lets the host see the disconnect, and a reconnect
   }
 });
 
-Deno.test("RTC: page hide sends clc_disconnect and closes", async () => {
+Deno.test("RTC: page hide closes without a clc_disconnect, so the host holds the place", async () => {
   const teardown = setup();
   try {
     const { serverSock } = await connect();
@@ -1156,13 +1158,9 @@ Deno.test("RTC: page hide sends clc_disconnect and closes", async () => {
       1000,
       "host sees the close",
     );
+    // a reload is a lost transport, not a player who left on purpose
     const got = drain(serverSock);
-    assertEqual(
-      got[0].payload.join(),
-      String(clc_disconnect),
-      "disconnect delivered",
-    );
-    assertEqual(got[1], -1, "then the connection ends");
+    assertEqual(got[0], -1, "the connection ends, with no clc_disconnect");
   } finally {
     await teardown();
   }

@@ -381,6 +381,22 @@ export class Client {
   declare rejoining: boolean;
   /** Not in C: the cl.intermission it had when it did, 0 for none */
   declare rejoinIntermission: number;
+  /**
+   * Not in C: the secret of the hello this client came in with (copied from
+   * its socket), which names its place while its connection is down. Per
+   * client only: never logged, listed, saved or recorded. Cleared when the
+   * slot is freed for good.
+   */
+  declare resumeSecret: Uint8Array | null;
+  /**
+   * Not in C: the connection is lost and the place is held (svHoldClient):
+   * the slot is not active, but its player's edict stays in the level until
+   * heldUntil (hostTiming.realtime), when svDropClient frees it.
+   */
+  declare held: boolean;
+  declare heldUntil: number;
+  /** held, and the edict is still its player's in this level (not a new one) */
+  declare heldInLevel: boolean;
   declare signonidx: number;
   /** the next sv.particlePrecache entry to send while signing on */
   declare particleidx: number;
@@ -541,6 +557,10 @@ export class Client {
     this.serverinfoHeld = false;
     this.rejoining = false;
     this.rejoinIntermission = 0;
+    this.resumeSecret = null;
+    this.held = false;
+    this.heldUntil = 0;
+    this.heldInLevel = false;
     this.signonidx = 0; // next sv.signonBuffers entry to send
     this.particleidx = 1;
     this.csdownloadPos = CSDOWNLOAD_NONE;

@@ -392,6 +392,7 @@ function _onHello(
   // DATAGRAM_MTU (1400), what Ironwail's SV_SendClientDatagram (sv_main.c,
   // from FitzQuake) gives every nonlocal client.
   sock.maxdatagram = NET_MAXMESSAGE;
+  sock.resumeSecret = hello.secret;
   conn.sock = sock;
 
   _sendHandshakeReply(conn, HANDSHAKE_ACCEPT, "");

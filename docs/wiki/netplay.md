@@ -156,7 +156,7 @@ always arrives, for the level and important messages, and one that may lose
 packets, for positions. Client and server change together, so only the current
 revision is read (`ICARO_REVISION`), and demos from older builds of Icaro don't
 play. The same number is in the WebSocket and WebRTC handshake, so a client of
-another revision is refused at once, with a message that says which side is
+another revision (or a hello of the wrong length) is refused at once, with a message that says which side is
 older, and again in the hello of `svc_serverinfo`, which loopback and demos have
 instead. There are no capability lists: a revision fixes every layout.
 
@@ -180,10 +180,49 @@ for at least four minutes, long enough for a host whose page is reloading.
 
 `reconnect` in the console joins the last server again, also after a failed
 connect or a kick (a browser-hosted room refuses a kicked player, below); id's
-hangs. The player comes back as a new one. Starting a local
+hangs. Starting a local
 game stops the retries. In a local game, `reconnect` is on [server](server.md). A
 `reconnect` that a remote server sends at a level change only waits for the level: a
 server can't make the client connect anywhere.
+
+### Holding a place
+
+A spawned guest whose connection is lost (a timeout, a closed transport, a
+page that was reloaded or put away) keeps its place for `sv_holdtime` seconds
+(120; 0 holds nothing). The slot stops being a client, but its player stays in
+the level: solid, shootable, and still, as a silent client is here, since a
+player moves only by the moves it sends. `ClientDisconnect` runs when the hold
+ends, not before. FTE's `zombietime` (`cs_zombie`) only stops a slot being
+reused for 2 s and has the player already gone from the progs; no reference
+holds a player.
+
+The guest is known by its hello, `[magic][revision][16 bytes]`, always exactly
+22 bytes. The 16 bytes are the client's own random secret for that room
+(`src/net/resume_secret.ts`): made at the first join, kept in localStorage under
+the room's address for five minutes after its last use (for the session only
+where there is no storage), sent again by the silent retries and the typed
+`reconnect`, and removed by the `disconnect` command. Each room has its own, so a
+host can't tell a player from room to room. The server keeps it with the slot
+only, compares in constant time, and never logs, lists, saves or records it (a
+999 demo records the game stream, not the hello). A secret that matches takes
+the slot back, even while the old connection is still open (it can stay up for
+`net_messagetimeout`, 65 s), and the player signs on again to the same body as a
+level that stays does (`rejoining`): frags, items and health as they were. A
+missing or other secret is a new player, whatever name it says.
+
+- A held slot is given to a new joiner only when no slot is free; the hold that
+  has waited longest ends then, with the normal drop.
+- A level change while held keeps the slot and the parms
+  (`SetChangeParms`); the body isn't in the new level, so the guest joins it
+  with those parms, and `ClientDisconnect` doesn't run there.
+- The server shutting down, a kick and the clock all end a hold with the
+  normal drop; the secret goes with it.
+- A page hide no longer sends `clc_disconnect`: that says the player left, and a
+  reload or a backgrounded phone didn't.
+- A room that is full, with the old connection still open, refuses the returning
+  guest at the transport (no free socket) until that connection times out.
+- Two tabs of one browser in the same room share a secret, so the second takes
+  the first's place.
 
 ## Kicking
 

@@ -191,7 +191,11 @@ function signOn(client) {
  * level change. restore() puts back the
  * driver and the slot's connection.
  */
-export async function serverPeer(address, slot = 0) {
+export async function serverPeer(
+  address: string,
+  slot = 0,
+  secret: Uint8Array | null = null,
+) {
   const { szClear, szWrite } = await import("../../src/net/sizebuf.ts");
   const { svConnectClient } = await import("../../src/server/signon.ts");
   const { clc_move } = await import("../../src/games/shared/protocol.ts");
@@ -208,9 +212,11 @@ export async function serverPeer(address, slot = 0) {
     }
     return 1;
   };
+  let lost = false;
   net.netDrivers[driver] = {
     initialized: true,
     qGetMessage() {
+      if (lost) return -1;
       if (queue.length === 0) return 0;
       const bytes = queue.shift();
       szClear(netMessage);
@@ -237,15 +243,47 @@ export async function serverPeer(address, slot = 0) {
   return {
     queue,
     client,
+    /** the connection dies: the server's next read of it fails */
+    lose() {
+      lost = true;
+    },
     reliable,
     unreliable,
-    connect(signs = signedOn === false) {
+    /**
+     * A connection that has passed the hello and waits for
+     * svCheckForNewClients, as the room server's accept queue holds it:
+     * carrying its secret (null: none, as a local client's)
+     */
+    arrive(arrivingSecret = secret) {
+      lost = false;
+      const sock = openSocket({
+        driver,
+        address,
+        resumeSecret: arrivingSecret,
+        lastMessageTime: Infinity,
+      });
+      // netCheckNewConnections looks at the drivers below netNumDrivers, and
+      // at the others only while listening
+      for (let i = 0; i < net.MAX_NET_DRIVERS; i++) {
+        net.netDrivers[i] ??= { initialized: false };
+      }
+      netState.netNumDrivers = net.MAX_NET_DRIVERS;
+      netState.listening = true;
+      net.netDrivers[driver].checkNewConnections = () => {
+        net.netDrivers[driver].checkNewConnections = () => null;
+        return sock;
+      };
+      return sock;
+    },
+    connect(signs = signedOn === false, connSecret = secret) {
       // svDropClient closes it
       const sock = openSocket({
         driver,
         address,
+        resumeSecret: connSecret,
         lastMessageTime: Infinity, // never times out
       });
+      lost = false;
       netState.netActiveConnections++;
       client.netconnection = sock;
       svConnectClient(slot);

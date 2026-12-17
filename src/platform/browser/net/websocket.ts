@@ -48,6 +48,7 @@ import type {
   SizeBufLike,
 } from "../../../net/framing.ts";
 import type { PendingPacket } from "../../../net/channel.ts";
+import { netResumeRoom, netResumeSecret } from "../../../net/resume_secret.ts";
 import {
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_QUEUED_UNRELIABLE_CLIENT,
@@ -267,19 +268,12 @@ export function wsInit(level: number): boolean {
   return true;
 }
 
-// Reused for the page-hide clc_disconnect
-const _pageHideMessage = {
-  data: new Uint8Array([netPort.clcDisconnect]),
-  cursize: 1,
-};
-
 function _onPageHide(): void {
-  for (const [sock, conn] of wsConnections) {
+  for (const conn of wsConnections.values()) {
     try {
-      if (conn.connected === true) {
-        wsQSendMessage(sock, _pageHideMessage);
-      }
-
+      // Not a clc_disconnect, which would say the player left on purpose: a
+      // reload, or a phone putting the page away, is a lost transport to the
+      // server, which holds the place (sv_holdtime) for it to come back to.
       // The page is going away: close now. WebSocket sends the close
       // frame after the messages already queued.
       _wsCloseConnection(conn);
@@ -547,7 +541,9 @@ async function _wsConnectDirect(
     // Connect handshake: the server assigns a client slot or says why not
     const early: unknown[] = [];
     const replyPromise = _wsNextMessage(socket, early);
-    socket.send(netChannelBuildHello());
+    socket.send(
+      netChannelBuildHello(netResumeSecret(netResumeRoom(originalHost))),
+    );
     const payload = await attempt.wait(
       netWithTimeout(replyPromise, WS_HANDSHAKE_TIMEOUT_MS, undefined),
     );

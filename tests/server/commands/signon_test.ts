@@ -6,7 +6,9 @@ import { changeLevel, serverRealm, step } from "../../support/server_realm.ts";
 import { serverPeer } from "../../support/net_driver.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 import { svExecuteUserCommand } from "../../../src/server/player.ts";
-import { sv } from "../../../src/server/state.ts";
+import { Client, sv, svs } from "../../../src/server/state.ts";
+import { hostTiming } from "../../../src/sim/frame_clock.ts";
+import { cvarSet } from "../../../src/console/cvar.ts";
 import { svStartSignon } from "../../../src/server/signon.ts";
 import { svDropClient } from "../../../src/server/client_drop.ts";
 import { SOLID_NOT } from "../../../src/sim/limits.ts";
@@ -19,7 +21,7 @@ import {
   svc_signonnum,
 } from "../../../src/games/shared/protocol.ts";
 
-await serverRealm({ map: GD_BASE_MAPS.hub });
+await serverRealm({ argv: ["-listen", "4"], map: GD_BASE_MAPS.hub });
 const peer = await serverPeer("late signon");
 
 const REPLIES = ["", "prespawn", "spawn", "begin"];
@@ -43,7 +45,12 @@ function withoutSky(msg: Uint8Array): Uint8Array {
 function signonnums(): number[] {
   const nums: number[] = [];
   for (const sent of peer.reliable.splice(0) as Uint8Array[]) {
-    const msg = withoutSky(sent);
+    // the frags of players already in the room (svc_updatefrags) follow it
+    let raw = sent;
+    while (raw.length >= 4 && raw[raw.length - 4] === 14) {
+      raw = raw.subarray(0, raw.length - 4);
+    }
+    const msg = withoutSky(raw);
     if (msg.length < 2 || msg[msg.length - 2] !== svc_signonnum) continue;
     const num = msg[msg.length - 1];
     nums.push(num);
@@ -249,4 +256,197 @@ Deno.test("a last move of the level before, with a clc_delta, leaves no delta ba
   peer.queue.push(moveWithDelta(3, peer.client.outgoingSequence - 1));
   step(1);
   assert(peer.client.deltaSequence !== -1, "a new snapshot is a base");
+});
+
+// A held place (sv_holdtime): a guest whose connection is lost keeps its
+// player in the level, and the one that sends the same hello secret gets it back
+
+const SECRET_A = new Uint8Array(16).fill(0xa1);
+const SECRET_B = new Uint8Array(16).fill(0xb2);
+const HELD_SENTINEL = 7;
+
+/** A guest in slot 0, spawned, with some frags and items; the others free */
+function joinAs(secret: Uint8Array): void {
+  const { client } = peer;
+  if (client.held) svDropClient(client, true);
+  for (let i = 1; i < 4; i++) {
+    svs.clients[i].active = false;
+    svs.clients[i].held = false;
+    svs.clients[i].resumeSecret = null;
+  }
+  peer.queue.length = 0;
+  peer.reliable.length = 0;
+  peer.connect(true, secret);
+  client.edict!.v.frags = 7;
+  client.edict!.v.items = 0x4321;
+}
+
+/** The connection dies and the server notices, as a timeout does */
+function lose(): void {
+  peer.lose();
+  step(1);
+}
+
+/** The guest's connection comes in, and the server takes it */
+function comeBack(secret: Uint8Array | null): void {
+  peer.arrive(secret);
+  step(1);
+}
+
+Deno.test("a guest whose connection is lost keeps its place and its body, and ClientDisconnect waits", () => {
+  joinAs(SECRET_A);
+  const edict = peer.client.edict!;
+  assert(edict.v.solid !== SOLID_NOT, "in the level");
+  lose();
+  assert(peer.client.held, "held");
+  assert(!peer.client.active, "not an active client");
+  assertEquals(peer.client.netconnection, null, "its socket is closed");
+  assert(edict.v.solid !== SOLID_NOT, "the body stays, solid");
+  assertEquals(edict.v.frags, 7);
+});
+
+Deno.test("a guest who returns in time gets its own player back, frags and items", () => {
+  joinAs(SECRET_A);
+  const edict = peer.client.edict!;
+  lose();
+  comeBack(SECRET_A);
+  assert(peer.client.active && !peer.client.held, "back in the slot");
+  assert(peer.client.rejoining, "signing on to the level its player is in");
+  assertEquals(signOn(), [1, 2, 3]);
+  assert(peer.client.spawned, "in the game");
+  assert(peer.client.edict === edict, "its own edict");
+  assertEquals(edict.v.frags, 7, "frags");
+  assertEquals(edict.v.items, 0x4321, "items");
+  assert(edict.v.solid !== SOLID_NOT, "the body never went");
+});
+
+Deno.test("a guest who returns after the hold ran out is a new player", () => {
+  joinAs(SECRET_A);
+  const edict = peer.client.edict!;
+  lose();
+  hostTiming.realtime += 500;
+  step(1);
+  assert(!peer.client.held, "the hold ended");
+  assertEquals(
+    edict.v.solid,
+    SOLID_NOT,
+    "with the normal drop, ClientDisconnect",
+  );
+  comeBack(SECRET_A);
+  assert(!peer.client.rejoining, "a new join");
+  assertEquals(signOn(), [1, 2, 3]);
+  assertEquals(edict.v.frags, 0, "no frags");
+  assert(edict.v.items !== 0x4321, "no items");
+});
+
+Deno.test("sv_holdtime 0 holds nothing", () => {
+  joinAs(SECRET_A);
+  const edict = peer.client.edict!;
+  cvarSet("sv_holdtime", "0");
+  try {
+    lose();
+  } finally {
+    cvarSet("sv_holdtime", "120");
+  }
+  assert(!peer.client.held);
+  assertEquals(edict.v.solid, SOLID_NOT, "dropped at once");
+});
+
+Deno.test("another client can't take a held place: not by name, with no secret or another", () => {
+  joinAs(SECRET_A);
+  const heldName = peer.client.name;
+  lose();
+  for (const secret of [null, SECRET_B, new Uint8Array(16)]) {
+    const other = peer.arrive(secret);
+    step(1);
+    assert(peer.client.held, "still held");
+    assert(peer.client.netconnection === null, "no connection in it");
+    const taken = svs.clients.findIndex((c: Client) =>
+      c.netconnection === other
+    );
+    assert(taken > 0, "the newcomer got another slot");
+    // and says the held player's name, which proves nothing
+    svs.clients[taken].name = heldName;
+    svExecuteUserCommand(svs.clients[taken], "name " + heldName, false);
+    assert(peer.client.held, "still held after the name");
+    svDropClient(svs.clients[taken], true);
+  }
+});
+
+Deno.test("a client the server hasn't noticed is gone takes its place back at once", () => {
+  joinAs(SECRET_A);
+  const old = peer.client.netconnection;
+  const edict = peer.client.edict!;
+  comeBack(SECRET_A); // the old connection is still open
+  assert(old!.disconnected, "the old connection is closed");
+  assert(peer.client.active && peer.client.rejoining);
+  assert(peer.client.edict === edict, "its player");
+  assertEquals(edict.v.frags, 7);
+});
+
+Deno.test("a level change while held keeps the place, with no ClientDisconnect in the new level", () => {
+  joinAs(SECRET_A);
+  lose();
+  changeLevel(GD_BASE_MAPS.next);
+  assert(peer.client.held, "still held");
+  assert(!peer.client.heldInLevel, "its player isn't in the new level");
+  const parms = peer.client.spawnParms.slice();
+  const edict = peer.client.edict!;
+  edict.v.solid = HELD_SENTINEL; // what the new level left
+  hostTiming.realtime += 500;
+  step(1);
+  assertEquals(edict.v.solid, HELD_SENTINEL, "no ClientDisconnect");
+  assert(!peer.client.held);
+  // held again, then back in the new level with its parms
+  joinAs(SECRET_A);
+  lose();
+  changeLevel(GD_BASE_MAPS.hub);
+  const kept = peer.client.spawnParms.slice();
+  comeBack(SECRET_A);
+  assert(!peer.client.rejoining, "joins the level");
+  assertEquals(signOn(), [1, 2, 3]);
+  assertEquals(
+    Array.from(peer.client.spawnParms).join(),
+    Array.from(kept).join(),
+    "its parms",
+  );
+  assert(parms.length === kept.length);
+});
+
+Deno.test("a new joiner takes a held place only when no other slot is free", () => {
+  joinAs(SECRET_A);
+  const edict = peer.client.edict!;
+  lose();
+  // 1 to 3 are free: the newcomer doesn't touch the held place
+  const first = peer.arrive(SECRET_B);
+  step(1);
+  assert(peer.client.held, "held while a slot is free");
+  assert(svs.clients[0].netconnection !== first);
+  svDropClient(
+    svs.clients.find((c: Client) => c.netconnection === first)!,
+    true,
+  );
+
+  // the room is otherwise full: the held place goes, with the normal drop
+  // held by others, for longer
+  for (let i = 1; i < 4; i++) {
+    svs.clients[i].held = true;
+    svs.clients[i].heldUntil = Infinity;
+  }
+  const second = peer.arrive(SECRET_B);
+  step(1);
+  assert(svs.clients[0].netconnection === second, "the newcomer's slot");
+  assert(!peer.client.held);
+  assertEquals(edict.v.solid, SOLID_NOT, "ClientDisconnect ran");
+  assert(
+    peer.client.resumeSecret !== null && peer.client.resumeSecret[0] === 0xb2,
+    "the newcomer's secret, not the old",
+  );
+});
+
+Deno.test("a kicked client's secret goes with it", () => {
+  joinAs(SECRET_A);
+  svDropClient(peer.client, false, "kicked");
+  assertEquals(peer.client.resumeSecret, null);
+  assert(!peer.client.held);
 });
