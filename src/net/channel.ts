@@ -73,6 +73,19 @@ type HandshakeReplyCheck =
 export const MAX_PENDING_MESSAGES_CLIENT = 4096;
 export const MAX_PENDING_MESSAGES_SERVER = 1024;
 /**
+ * Not in C. Bytes a server queues from one client, headers included, 512 KiB
+ * (the count cap alone allowed 1024 messages of 64,009 bytes, about 64 MB). An
+ * Icaro client's biggest message is cls.message, 1024 bytes (szAlloc in
+ * clInit) plus the 9-byte header, and a move is under 128 plus the header
+ * (_sendmoveBuf), so a message over 1033 bytes isn't from one. One frame of
+ * svReadClientMessage reads at most 10 reliable and 32 unreliable messages
+ * (about 15 KB), so this is over 30 frames of that. A client sending a full
+ * 1033 bytes of reliable data every frame at 144 Hz is 149 KB a second, and
+ * this holds 3.5 s of that, so a server stalled that long drops it. A client
+ * past it is dropped as one past the count cap is.
+ */
+export const MAX_PENDING_BYTES_SERVER = 512 * 1024;
+/**
  * Consecutive client moves a server queues between two reads, about 0.4 s at
  * 72 a second. svReadClientMessage reads as many in one frame.
  */
@@ -163,6 +176,11 @@ interface SequencerOptions {
   /** Cap on queued messages (0 disables hard overflow rejection; streams pause instead). */
   maxPendingMessages?: number;
   /**
+   * Cap on the total bytes of the queued messages, 0 (the default) for none.
+   * Like maxPendingMessages, a push past it is refused.
+   */
+  maxPendingBytes?: number;
+  /**
    * Consecutive unreliables to keep, 0 for no limit. 1 (the default) keeps
    * only the newest. A server keeps more, so that every move, with its impulse
    * and buttons, reaches svReadClientMessage. Past it the new one replaces
@@ -192,10 +210,13 @@ interface NextSequencedPacket {
 export class NetChannelSequencer {
   readonly pendingMessages: PendingPacket[];
   readonly maxPendingMessages: number;
+  readonly maxPendingBytes: number;
   readonly maxUnreliableRun: number;
   readonly maxQueuedUnreliable: number;
   /** Unreliables dropped or replaced before they were read */
   unreliableDropped = 0;
+  /** Bytes of the queued messages: every path that changes the queue keeps it */
+  pendingBytes = 0;
   peerSequenced = false;
   reliableSequenceValid = false;
   unreliableSequenceValid = false;
@@ -209,9 +230,13 @@ export class NetChannelSequencer {
 
   constructor(options: SequencerOptions = {}) {
     this.maxPendingMessages = options.maxPendingMessages ?? 0;
+    this.maxPendingBytes = options.maxPendingBytes ?? 0;
     this.maxUnreliableRun = options.maxUnreliableRun ?? 1;
     this.maxQueuedUnreliable = options.maxQueuedUnreliable ?? 0;
     this.pendingMessages = options.queue ?? [];
+    for (let i = 0; i < this.pendingMessages.length; i++) {
+      this.pendingBytes += this.pendingMessages[i].data.length;
+    }
   }
 
   get pendingCount(): number {
@@ -223,7 +248,7 @@ export class NetChannelSequencer {
    * one is dropped, and past maxUnreliableRun consecutive ones the new one
    * replaces the last, so a stalled reader never grows the queue without
    * bound. Returns false if maxPendingMessages is positive and the queue is at
-   * capacity.
+   * capacity, or maxPendingBytes is positive and the queue would pass it.
    */
   push(reliable: boolean, data: Uint8Array): boolean {
     const queue = this.pendingMessages;
@@ -238,6 +263,11 @@ export class NetChannelSequencer {
       if (count >= this.maxQueuedUnreliable) {
         // Moves the rest up and reuses the dropped entry for the new one
         const entry = queue[oldest];
+        const bytes = this.pendingBytes - entry.data.length + data.length;
+        if (this.maxPendingBytes > 0 && bytes > this.maxPendingBytes) {
+          return false;
+        }
+        this.pendingBytes = bytes;
         for (let i = oldest; i < queue.length - 1; i++) {
           queue[i] = queue[i + 1];
         }
@@ -251,7 +281,13 @@ export class NetChannelSequencer {
       let run = 0;
       for (let i = queue.length - 1; i >= 0 && !queue[i].reliable; i--) {
         if (++run === this.maxUnreliableRun) {
-          queue[queue.length - 1].data = data;
+          const last = queue[queue.length - 1];
+          const bytes = this.pendingBytes - last.data.length + data.length;
+          if (this.maxPendingBytes > 0 && bytes > this.maxPendingBytes) {
+            return false;
+          }
+          this.pendingBytes = bytes;
+          last.data = data;
           this.unreliableDropped++;
           return true;
         }
@@ -262,7 +298,14 @@ export class NetChannelSequencer {
     ) {
       return false;
     }
+    if (
+      this.maxPendingBytes > 0 &&
+      this.pendingBytes + data.length > this.maxPendingBytes
+    ) {
+      return false;
+    }
     queue.push({ reliable, data });
+    this.pendingBytes += data.length;
     return true;
   }
 
@@ -275,9 +318,11 @@ export class NetChannelSequencer {
     const queue = this.pendingMessages;
     if (queue.length === 0) return null;
     let msg = queue.shift()!;
+    this.pendingBytes -= msg.data.length;
     if (!msg.reliable && this.maxUnreliableRun === 1) {
       while (queue.length > 0 && !queue[0].reliable) {
         msg = queue.shift()!;
+        this.pendingBytes -= msg.data.length;
         this.unreliableDropped++;
       }
     }
@@ -287,6 +332,7 @@ export class NetChannelSequencer {
   /** Drops all queued inbound packets. */
   clear(): void {
     this.pendingMessages.length = 0;
+    this.pendingBytes = 0;
   }
 
   /** Highest sequence received on either lane (shared ack across lanes). */

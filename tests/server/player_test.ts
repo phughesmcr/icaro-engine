@@ -43,6 +43,7 @@ import { SV_TestState } from "../support/sv_test_state.ts";
 import { szClear } from "../../src/net/sizebuf.ts";
 import { cmdAddCommand, cmdExecuteString } from "../../src/console/cmd.ts";
 import {
+  clc_delta,
   clc_move,
   clc_nop,
   clc_stringcmd,
@@ -452,6 +453,29 @@ Deno.test("a read keeps the sequence of the newest move, past the wrap", async (
   queue.push(move({ sequence: 0xfff0, impulse: 9 }));
   assert(read(), "client kept");
   assert(client.moveSequence === 1, `went back to ${client.moveSequence}`);
+});
+
+Deno.test("a reliable message read after a move keeps the delta the move asked for", async () => {
+  const { queue, client, read } = await reader();
+  const withDelta = (bytes, sequence) =>
+    Uint8Array.of(...bytes, clc_delta, sequence);
+
+  // a move with its clc_delta, then a name, as clSendCmd sends them, in
+  // separate messages (QuakeWorld has them in one packet)
+  queue.push(withDelta(move({ sequence: 1 }), 7), Uint8Array.of(clc_nop));
+  assert(read(), "client kept");
+  assertEqual(client.deltaSequence, 7, "the delta the move asked for");
+
+  // the next unreliable message that asks for none ends it
+  queue.push(move({ sequence: 2 }));
+  assert(read(), "client kept");
+  assertEqual(client.deltaSequence, -1, "no clc_delta: a full snapshot");
+
+  // a reliable message alone doesn't ask for a full one either
+  client.deltaSequence = 9;
+  queue.push(Uint8Array.of(clc_nop));
+  assert(read(), "client kept");
+  assertEqual(client.deltaSequence, 9, "kept");
 });
 
 Deno.test("a move repeated in a later clc_move is taken once", async () => {

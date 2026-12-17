@@ -104,24 +104,6 @@ export function hostEndGame(format: string, ...args: unknown[]): never {
 //
 // This only happens at the end of a game, not between levels
 
-// Web addition: set by hostPageHide. A closing tab can't wait up to 3 s for
-// a backed-up connection to drain and 5 s more in netSendToAll, so it tries
-// each send once. A server Worker always does: what the page has read only
-// arrives between its frames, so it can't wait inside one.
-let hostShutdownSkipWait = false;
-let hostShutdownAlwaysSkipWait = false;
-
-/**
- * Web-only: a server Worker's host never waits in hostShutdownServer.
- */
-export function hostSetShutdownNoWait(nowait: boolean): void {
-  hostShutdownAlwaysSkipWait = nowait;
-}
-
-function hostShutdownNoWait(): boolean {
-  return hostShutdownSkipWait === true || hostShutdownAlwaysSkipWait === true;
-}
-
 /** @see WinQuake/host.c Host_ShutdownServer */
 export function hostShutdownServer(crash: boolean): void {
   const server = hostServerState.server;
@@ -132,7 +114,7 @@ export function hostShutdownServer(crash: boolean): void {
     return;
   }
 
-  server.shutdown(crash, hostShutdownNoWait(), hostDisconnectLocalClient);
+  server.shutdown(crash, hostDisconnectLocalClient);
   netForgetRefused();
 
   // Web addition: a room hosted in this browser ends with its server
@@ -171,11 +153,6 @@ export function hostPageHide() {
     return;
   }
   if (server.active === true && server.maxClients > 1) {
-    hostShutdownSkipWait = true;
-    try {
-      hostShutdownServer(false);
-    } finally {
-      hostShutdownSkipWait = false;
-    }
+    hostShutdownServer(false);
   }
 }
