@@ -2260,8 +2260,19 @@ Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from 
     cvars.forEach(([cvar]) => cvar.value = 0);
     clientMovevars.gameplayfix = 7;
     clientMovevars.bunnyspeedcap = 3;
-    assert(send().length === 16, "all at default: the mask is sent");
+    const full = send();
+    assert(full.length === 16, "all at default: the mask is sent");
     assert(clientMovevars.gameplayfix === always, "all at default");
+
+    // a server that sends no mask leaves none
+    clientMovevars.gameplayfix = 7;
+    clientMovevars.bunnyspeedcap = 3;
+    cmdExecuteString(full.slice(0, 14).join(" ") + "\n", srcCommand);
+    assert(
+      clientMovevars.gameplayfix === 0,
+      "a _movevars without it clears it",
+    );
+    assert(clientMovevars.bunnyspeedcap === 0, "and the cap");
 
     for (const [cvar, bit] of cvars) {
       cvar.value = 1;

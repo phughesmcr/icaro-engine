@@ -213,9 +213,7 @@ export function svWriteMovevars(msg: SizeBufLike, entgravity = 1): void {
       " " + v.altnoclip +
       // the movement fix mask (never 0: some fixes are always on),
       // pm_bunnyspeedcap and the water drag the client predicts
-      (v.gameplayfix !== 0 || v.bunnyspeedcap !== 0 || v.waterdrag !== 0 ?
-        " " + v.gameplayfix + " " + v.bunnyspeedcap :
-        "") +
+      " " + v.gameplayfix + " " + v.bunnyspeedcap +
       (v.waterdrag !== 0 ? " " + v.waterdrag : "") +
       "\n",
   );

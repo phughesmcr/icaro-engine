@@ -181,7 +181,8 @@ Defaults:
 Old physics bugs that id, QuakeSpasm and Ironwail keep, from Quake Info Pool's
 list. A fix that no map or mod depends on is always on, with no cvar:
 
-- A player who stands on a monster, a box or another player is on the ground.
+- A player or a monster that lands on a monster, a box or another player is on the
+  ground, as in QuakeWorld and DarkPlaces; id's counts only a brush entity.
 - `SV_FlyMove` slides along a crease by the cross product of two planes, which isn't
   a unit vector, so a player in a 135-degree corner would lose half their speed each
   frame and hang there. Icaro normalises it, as DarkPlaces does.
