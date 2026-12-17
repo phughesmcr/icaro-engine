@@ -4,9 +4,10 @@
 // client's frame and world, and tells the backend when to draw them.
 // apps/web/src/render_browser.ts gives it the three.js backend.
 
-import { cmdAddCommand } from "../../console/cmd.ts";
+import { cmdAddCommand, cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { partCapFrame } from "../../fx/particle_cap.ts";
 import { rReadPointFileF } from "../../fx/particles.ts";
+import { sysFloatTime } from "../../platform/sys.ts";
 import { isXRActive, vid_vsync } from "../../platform/vid_state.ts";
 import type {
   DebugServerView,
@@ -38,6 +39,7 @@ import {
   viewRecordSignon,
 } from "./view_record.ts";
 import { viewBegin } from "./view_setup.ts";
+import { benchCommand, benchFrame, benchStop } from "./bench.ts";
 
 /** The renderer that draws through `scene`. One a process: its state is. */
 export function createRenderer(scene: Scene): Renderer {
@@ -56,6 +58,7 @@ export function createRenderer(scene: Scene): Renderer {
   const session: RenderSession = {
     /** @see WinQuake/gl_rmisc.c R_NewMap */
     newMap(cl) {
+      benchStop("map changed");
       newMap(scene, frontState, cl, bound);
       // Fog_NewMap (Ironwail gl_rmisc.c R_NewMap) runs client-side, before
       // newMap, so the warm-up frame already carries the map's fog (#346).
@@ -70,7 +73,11 @@ export function createRenderer(scene: Scene): Renderer {
       scene.warmup();
     },
     whenWarm: (callback) => scene.whenWarm(callback),
-    cancelWarmup: () => scene.cancelWarmup(),
+    // clDisconnect's call, before it undoes a server's cvars
+    cancelWarmup() {
+      benchStop("disconnected");
+      scene.cancelWarmup();
+    },
     translatePlayerSkin: (playernum, colors) =>
       playerSkinsTranslate(playernum, colors, world?.entities ?? null),
     loadSkyBox: skyLoadSkyBox,
@@ -110,6 +117,14 @@ export function createRenderer(scene: Scene): Renderer {
         () => timeRefresh(scene, bound, world, debugServer),
       );
       cmdAddCommand("pointfile", rReadPointFileF);
+      // no flags: a remote server's stuffcmd can't start it
+      cmdAddCommand("r_bench", () => {
+        const args = Array.from(
+          { length: cmdArgc() - 1 },
+          (_, i) => cmdArgv(i + 1),
+        );
+        benchCommand(args, world !== null && world.worldmodel !== null);
+      });
       frontInit();
     },
     models: glModelUploader,
@@ -119,6 +134,7 @@ export function createRenderer(scene: Scene): Renderer {
     beginFrame(maxfps, timedemo, now) {
       qualityCheck();
       scene.beginFrame(maxfps, timedemo, now);
+      benchFrame(scene, sysFloatTime());
       partCapFrame(
         maxfps,
         dynresHeld(timedemo, isXRActive(), vid_vsync.value),

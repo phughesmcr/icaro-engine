@@ -223,6 +223,8 @@ export class CvarRegistry {
   // Web-only: cvars a URL parameter set for this page load, each with the
   // player's value from before.
   readonly #urlSaved = new Map<string, string>();
+  /** setTemporary's: the value to put back, and the one to save meanwhile. */
+  readonly #temporary = new Map<string, { was: string; saved: string }>();
   #serverBroadcast: ((msg: string) => void) | null = null;
   #autocvarChanged: ((variable: Cvar) => void) | null = null;
   #changeListener: ((variable: Cvar) => void) | null = null;
@@ -381,7 +383,14 @@ export class CvarRegistry {
     }
     if (cvar.rom && !writeRom) return;
 
-    const changed = cvar.string !== value;
+    // any other write ends a temporary value: the player's comes back first
+    const temporary = this.#temporary.get(cvar.name);
+    let changed = cvar.string !== value;
+    if (temporary !== undefined) {
+      this.#temporary.delete(cvar.name);
+      changed ||= temporary.was !== value;
+      cvar.string = temporary.was;
+    }
 
     if (fromServer === true) {
       if (this.#serverSaved.has(cvar.name) === false) {
@@ -463,6 +472,44 @@ export class CvarRegistry {
     cvar.value = qAtof(cvar.string);
     cvar.source = "url";
     if (changed) this.#notifyChanged(cvar);
+  }
+
+  /**
+   * Web-only: sets a cvar for a while (r_bench). Nothing saves the value, and
+   * any other write ends it.
+   */
+  setTemporary(varName: string, value: string): void {
+    const cvar = this.findVar(varName);
+    if (cvar === null || cvar.rom) return;
+    if (!this.#temporary.has(cvar.name)) {
+      this.#temporary.set(cvar.name, {
+        was: cvar.string,
+        saved: this.#urlSaved.get(cvar.name) ??
+          this.#serverSaved.get(cvar.name) ?? cvar.string,
+      });
+    }
+    this.#assignTemporary(cvar, value);
+  }
+
+  /** Web-only: puts back what setTemporary changed, if it still holds. */
+  restoreTemporary(varName: string): void {
+    const temporary = this.#temporary.get(varName);
+    const cvar = this.findVar(varName);
+    if (temporary === undefined || cvar === null) return;
+    this.#temporary.delete(varName);
+    this.#assignTemporary(cvar, temporary.was);
+  }
+
+  /** Whether setTemporary's value is still in the cvar. */
+  holdsTemporary(varName: string): boolean {
+    return this.#temporary.has(varName);
+  }
+
+  #assignTemporary(cvar: Cvar, value: string): void {
+    if (cvar.string === value) return;
+    cvar.string = value;
+    cvar.value = qAtof(value);
+    this.#notifyChanged(cvar);
   }
 
   #setValueInternal(
@@ -650,7 +697,8 @@ export class CvarRegistry {
         // neither a URL's value (cvarSetTransient) nor a remote server's
         // (cvarRestoreServerChanges) is saved. The URL's map comes first: a
         // server change after it recorded the URL's value as the old one.
-        const saved = this.#urlSaved.get(cvar.name) ??
+        const saved = this.#temporary.get(cvar.name)?.saved ??
+          this.#urlSaved.get(cvar.name) ??
           this.#serverSaved.get(cvar.name);
         const string = saved === undefined ? cvar.string : saved;
         lines.push(`${prefix}${cvar.name} "${string}"\n`);
@@ -729,6 +777,7 @@ export class CvarRegistry {
   reset(options?: CvarResetOptions): void {
     this.#serverSaved.clear();
     this.#urlSaved.clear();
+    this.#temporary.clear();
     this.#serverBroadcast = null;
     this.#autocvarChanged = null;
     if (options?.clearVars === true) {

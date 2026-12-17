@@ -327,6 +327,8 @@ interface VidState {
   vidScaleDiv: number;
   /** vidIsTouchPrimary's answer (video.ts vidGetPixelRatio sets it) */
   touchPrimary: boolean;
+  /** r_bench is running: dynamic resolution and particle limit stay put */
+  holdAdaptive: boolean;
 }
 
 /** The video driver's live state; video.ts writes it, the rest read it. */
@@ -336,6 +338,7 @@ export const vidState: VidState = {
   vidDynScale: 1,
   vidScaleDiv: 1,
   touchPrimary: false,
+  holdAdaptive: false,
 };
 
 /**
