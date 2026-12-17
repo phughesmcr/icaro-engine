@@ -46,24 +46,24 @@ A link's settings last for that page load and are never saved.
 
 | Feature | From | Status | Notes |
 | --- | --- | --- | --- |
-| `cvarlist`, `cmdlist`, `apropos` (`find`), `toggle`, `cycle`, `cycleback`, `inc`, `reset*` | QS, IW | done | |
+| `cvarlist`, `cmdlist`, `apropos` (`find`), `toggle`, `cycle`, `cycleback`, `inc`, `reset*` | QS, IW | done | `cmdlist`, `apropos` and Tab leave out the engine's own `__` commands, as IW does |
 | `set` and `seta` | QSS, FTE | done | as in QSS, a third argument is refused |
 | Listing aliases, `unaliasall` | QS, IW | done | |
 | `maps`, `mods` (`games`), `game`, `randmap` | QS, IW | done | in a browser, `game` reloads the page |
 | `setpos`, `viewpos`, `condump`, `bindlist` | QS, IW | done | |
 | `writeconfig` | IW | done | leaves out Ironwail's `vid_restart` and `+mlook` lines |
 | A saved config for each game directory | id | done | archived cvars are also saved to browser storage when they change |
-| Command history kept between visits | QS | done | 32 lines, id's size; QS and IW keep 64 |
+| Command history kept between visits | QS | done | 64 lines, as QS and IW |
 | Paste (Ctrl+V, Shift+Ins), Ctrl+C to drop the line | QS, IW | done | |
 | Centred, fading notify lines (`con_notifycenter`, `con_notifyfade`, `con_notifyfadetime`) | IW | done | |
 | Completion lists in columns (`con_maxcols`) | IW | done | |
 | Tab completion of a command's arguments | QS, IW | partial | `map`, `changelevel`, `record`, `playdemo`, `timedemo`, `bind` and `unbind`. Not `game`, `load`, `save` or `sky` (IW has them), nor `exec`, `unalias`, or a cvar name after `toggle`, `reset` and the like |
 | Tab completion of a cvar's value | IW | missing | IW completes `language`, `gl_texturemode` and the video modes |
-| Scrollback | id | partial | 16 KB, id's size: about 200 lines at 80 columns, fewer in a wide console. QS and IW keep 1 MB |
-| Keeping the reader's place when new text arrives | QS, IW | missing | any new line jumps the scrollback to the bottom |
+| Scrollback | QS, IW | done | 1 MB, as QS and IW: about 13,000 lines at 80 columns. Ctrl+Home goes to the oldest text, not the empty top |
+| Keeping the reader's place when new text arrives | QS, IW | done | a row of `^` marks that newer text is below; `toggleconsole`, `clear` and Ctrl+End return to the bottom |
 | Selecting text with the mouse, copying it, links in the console | IW | missing | |
-| Suggestions for an unknown command | IW | missing | Icaro prints `Unknown command` |
-| Shift+Esc opens the console | QS, IW | missing | the way back in when the console key is unbound |
+| Suggestions for an unknown command | IW | done | a typed or bound line lists the commands and cvars that contain the word; a config's line prints `Unknown command`. IW marks the end of a config with a `__cfgmarker` command; Icaro knows each line's file |
+| Shift+Esc opens the console | QS, IW | done | the way back in when the console key is unbound |
 | `unbindall` at the top of the saved config (`cfg_unbindall`) | QS, IW | missing | see Open issues |
 | `wait` lasts until the next move is sent | IW | missing | it lasts one frame, as in id and QS; see Open issues |
 | `in_bind`, `in_unbind`, `in_bindmap` | QSS, DP | missing | the bind maps exist for client QuakeC; configs can't set them |
@@ -110,11 +110,6 @@ register.
   network run apart, so several frames can pass between moves sent, and
   `impulse 7; wait; impulse 2` can lose the first impulse. IW ties `wait` to the
   move it sends (`Cbuf_Waited`).
-- `messagemode` and `messagemode2` open the chat line when not connected and in a
-  demo; QS and IW refuse.
-- Commands that start with `__` (`__startupconfigs`, `__configsloaded`) show in
-  `cmdlist`, `apropos` and completion, and a player can type them. IW hides its
-  own.
 - The rows of the Maps and Mods menus are small to tap when a phone is upright,
   about 16 to 20 pixels high. (unchecked)
 

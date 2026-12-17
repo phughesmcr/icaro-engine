@@ -25,6 +25,7 @@ import {
   conDrawNotify,
   conNotifyBox,
   conScroll,
+  conScrollTop,
   defaultViewportHeightCss,
 } from "./console_draw.ts";
 import { Cvar, type CvarRegistry } from "./cvar_registry.ts";
@@ -46,6 +47,8 @@ interface ConClientStatic {
   state: number;
   /** Client signon stage (`SIGNONS` when fully connected and rendering). */
   signon: number;
+  /** True while a demo plays back. */
+  demoplayback: boolean;
 }
 
 /** Video dimensions in pixels. */
@@ -236,7 +239,7 @@ export class ConsoleHost {
       URL_SAFE,
     );
     const ext: ConExternalsResolved = {
-      cls: { state: 0, signon: 0 },
+      cls: { state: 0, signon: 0, demoplayback: false },
       realVid: { width: 640, height: 480 },
       drawGetVirtualWidth: (): number => ext.realVid.width,
       drawGetVirtualHeight: (): number => ext.realVid.height,
@@ -314,12 +317,14 @@ export class ConsoleHost {
 
   /**
    * Toggles the console open or closed (WinQuake / QuakeSpasm `console.c`).
-   * When closing while connected, clears the edit line and resets history and tab completion.
+   * When closing while connected, clears the edit line and resets history and
+   * tab completion. Closing it returns the scrollback to the bottom.
    */
   toggleConsole(): void {
     const client = this.#getGameClient();
     const keyState = this.keyState;
     if (keyState.keyDest === key_console) {
+      this.state.conBackscroll = 0; // johnfitz -- toggleconsole should return you to the bottom of the scrollback
       if (this.ext.cls.state === ca_connected) {
         keyState.keyDest = key_game;
 
@@ -341,6 +346,7 @@ export class ConsoleHost {
   /** Clears the console scrollback text (`clear` command, WinQuake `console.c`). */
   clear(): void {
     this.buffer.clear();
+    this.state.conBackscroll = 0; // johnfitz -- if console is empty, being scrolled up is confusing
   }
 
   /**
@@ -365,14 +371,26 @@ export class ConsoleHost {
     this.buffer.clearNotify();
   }
 
-  /** Switches keyboard input into global chat (`messagemode`, WinQuake `console.c`). */
+  /**
+   * Switches keyboard input into global chat, when connected and not playing
+   * a demo (`messagemode`).
+   * @see QuakeSpasm Quake/console.c Con_MessageMode_f
+   */
   messageMode(): void {
+    const cls = this.ext.cls;
+    if (cls.state !== ca_connected || cls.demoplayback === true) return;
     this.keyState.keyDest = key_message;
     this.keyState.teamMessage = false;
   }
 
-  /** Switches keyboard input into team chat (`messagemode2`, WinQuake `console.c`). */
+  /**
+   * Switches keyboard input into team chat, when connected and not playing a
+   * demo (`messagemode2`).
+   * @see QuakeSpasm Quake/console.c Con_MessageMode2_f
+   */
   messageMode2(): void {
+    const cls = this.ext.cls;
+    if (cls.state !== ca_connected || cls.demoplayback === true) return;
     this.keyState.keyDest = key_message;
     this.keyState.teamMessage = true;
   }
@@ -424,6 +442,7 @@ export class ConsoleHost {
       txt,
       this.ext.getRealtime,
       this.ext.sLocalSound,
+      this.ext.drawGetVirtualHeight(),
     );
   }
 
@@ -503,6 +522,11 @@ export class ConsoleHost {
   /** Scrolls the console back (`lines > 0`) or forward (QuakeSpasm `Con_Scroll`). */
   scroll(lines: number): void {
     conScroll(this.state, this.ext.drawGetVirtualHeight(), lines);
+  }
+
+  /** Scrolls back to the oldest text in the scrollback (`Ctrl+Home`). */
+  scrollTop(): void {
+    conScrollTop(this.buffer, this.state, this.ext.drawGetVirtualHeight());
   }
 
   /** Keeps notify lines below `cssPx` CSS pixels from the window top. */
