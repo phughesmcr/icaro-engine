@@ -92,9 +92,6 @@ const {
   U_MODEL2,
   U_LERPFINISH,
   U_SCALE,
-  svc_skybox,
-  svc_bf,
-  svc_fog,
   svc_spawnbaseline2,
   svc_spawnstatic2,
   svc_spawnstaticsound2,
@@ -945,53 +942,80 @@ Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfin
   }
 });
 
-Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", () => {
+Deno.test("svc_fog, svc_bf and svc_skybox under FitzQuake's and Icaro's protocols", () => {
   if (cvarFindVar("gl_cshiftpercent_damage") === null) {
     vInit(); // registers "bf"
   }
   const bonus = cl.cshifts[CSHIFT_BONUS];
   const savedPercent = bonus.percent;
   const savedRenderer = clState.clRenderer;
+  const savedAngles = [cl.viewangles[0], cl.viewangles[1], cl.viewangles[2]];
   const boxes = [];
   try {
     clState.clRenderer = {
       session: { loadSkyBox: (name) => boxes.push(name) },
     };
-    bonus.percent = 0;
-    clientParse(PROTOCOL_FITZQUAKE, (m) => {
-      msgIo.msgWriteByte(m, svc_fog);
-      msgIo.msgWriteByte(m, 51); // density
-      msgIo.msgWriteByte(m, 255);
-      msgIo.msgWriteByte(m, 0);
-      msgIo.msgWriteByte(m, 102);
-      msgIo.msgWriteShort(m, 250); // time, hundredths
-      msgIo.msgWriteByte(m, svc_bf);
-      msgIo.msgWriteByte(m, svc_skybox);
-      msgIo.msgWriteString(m, "night");
-    }, () => {
-      const fog = fogGetState();
-      assertEqual(fog.density, 51 / 255, "fog density");
-      assertEqual(fog.red, 1, "fog red");
-      assertEqual(fog.green, 0, "fog green");
-      assertEqual(fog.blue, 102 / 255, "fog blue");
-      assertEqual(fog.fadeTime, 2.5, "fog time");
-      assertEqual(bonus.percent, 50, "bf");
-      assertEqual(boxes.join(), "night", "skybox");
-    });
+    for (const protocol of [PROTOCOL_FITZQUAKE, PROTOCOL_ICARO]) {
+      bonus.percent = 0;
+      boxes.length = 0;
+      // Mods write these by hand with WriteByte: 37, 40 and 41, with
+      // coordinates and angles (whose width follows the protocol) around them
+      clientParse(protocol, (m) => {
+        msgIo.msgWriteByte(m, 10); // svc_setangle
+        for (const a of [45, 90, 135]) msgIo.msgWriteAngle(m, a);
+        msgIo.msgWriteByte(m, 41); // svc_fog
+        msgIo.msgWriteByte(m, 51); // density
+        msgIo.msgWriteByte(m, 255);
+        msgIo.msgWriteByte(m, 0);
+        msgIo.msgWriteByte(m, 102);
+        msgIo.msgWriteShort(m, 250); // time, hundredths
+        msgIo.msgWriteByte(m, 40); // svc_bf
+        msgIo.msgWriteByte(m, 37); // svc_skybox
+        msgIo.msgWriteString(m, "night");
+        msgIo.msgWriteByte(m, svc_spawnstaticsound);
+        for (let i = 0; i < 3; i++) msgIo.msgWriteCoord(m, 100 + i);
+        msgIo.msgWriteByte(m, 1);
+        msgIo.msgWriteByte(m, 255);
+        msgIo.msgWriteByte(m, 64);
+        msgIo.msgWriteByte(m, 10); // svc_setangle again, after them all
+        for (const a of [90, 135, 45]) msgIo.msgWriteAngle(m, a);
+      }, () => {
+        const fog = fogGetState();
+        assertEqual(fog.density, 51 / 255, "fog density");
+        assertEqual(fog.red, 1, "fog red");
+        assertEqual(fog.green, 0, "fog green");
+        assertEqual(fog.blue, 102 / 255, "fog blue");
+        assertEqual(fog.fadeTime, 2.5, "fog time");
+        assertEqual(bonus.percent, 50, "bf");
+        assertEqual(boxes.join(), "night", "skybox");
+        assertEqual(Math.round(cl.viewangles[0]), 90, "the angles after");
+        assertEqual(Math.round(cl.viewangles[2]), 45, "the angles after");
+      });
+    }
   } finally {
     bonus.percent = savedPercent;
     fogUpdate(0, 0.3, 0.3, 0.3, 0);
     clState.clRenderer = savedRenderer;
+    for (let i = 0; i < 3; i++) cl.viewangles[i] = savedAngles[i];
   }
 });
 
-Deno.test("FitzQuake's svcs are illegible under PROTOCOL_ICARO", () => {
-  const cases = [
-    [PROTOCOL_ICARO, [svc_skybox, svc_bf, svc_fog]],
-    [PROTOCOL_RMQ, [38, 45, 47, 48, 49]],
-  ];
-  for (const [protocol, svcs] of cases) {
-    for (const svc of svcs) {
+Deno.test("Nehahra's pictures are read, and dropped, under PROTOCOL_ICARO", () => {
+  clientParse(PROTOCOL_ICARO, (m) => {
+    msgIo.msgWriteByte(m, 35); // svcdp_showpic
+    msgIo.msgWriteString(m, "slot");
+    msgIo.msgWriteString(m, "gfx/pic");
+    msgIo.msgWriteByte(m, 1);
+    msgIo.msgWriteByte(m, 2);
+    msgIo.msgWriteByte(m, 36); // svcdp_hidepic
+    msgIo.msgWriteString(m, "slot");
+    msgIo.msgWriteByte(m, 1); // svc_nop
+  }, () => {});
+});
+
+Deno.test("svc_botchat and the rerelease's numbers are illegible under Icaro's and RMQ's protocols", () => {
+  for (const protocol of [PROTOCOL_ICARO, PROTOCOL_RMQ]) {
+    for (const svc of [38, 45, 47, 48, 49]) {
       let error = null;
       try {
         clientParse(protocol, (m) => msgIo.msgWriteByte(m, svc), () => {});
@@ -1014,35 +1038,47 @@ Deno.test("protocol 15 reads FitzQuake's svcs and Nehahra's pictures", () => {
     msgIo.msgWriteByte(m, 2);
     msgIo.msgWriteByte(m, 36); // svcdp_hidepic
     msgIo.msgWriteString(m, "slot");
-    msgIo.msgWriteByte(m, svc_fog);
+    msgIo.msgWriteByte(m, 41); // svc_fog
     for (const v of [20, 80, 80, 80]) msgIo.msgWriteByte(m, v);
     msgIo.msgWriteShort(m, 100);
     msgIo.msgWriteByte(m, 1); // svc_nop
   }, () => {});
 });
 
-Deno.test("DP's precache and particle svcs are read under 15, 666 and 999", () => {
+// The numbers are written out, not by constant, so that a wrong constant
+// shows: DarkPlaces' 60 is the trail, 61 the point with velocity and count,
+// 62 the point without
+Deno.test("DP's precache and particle svcs are read under every protocol", () => {
   for (
-    const protocol of [PROTOCOL_VERSION, PROTOCOL_FITZQUAKE, PROTOCOL_RMQ]
+    const protocol of [
+      PROTOCOL_VERSION,
+      PROTOCOL_FITZQUAKE,
+      PROTOCOL_RMQ,
+      PROTOCOL_ICARO,
+    ]
   ) {
     clientParse(protocol, (m) => {
+      // 16-bit coordinates, but under PROTOCOL_ICARO's int32 eighths
       const coords = (n) => {
-        for (let i = 0; i < n; i++) msgIo.msgWriteShort(m, 8);
+        for (let i = 0; i < n; i++) {
+          if (protocol === PROTOCOL_ICARO) msgIo.msgWriteLong(m, 64);
+          else msgIo.msgWriteShort(m, 64);
+        }
       };
       msgIo.msgWriteByte(m, 54); // svcdp_precache, a particle
       msgIo.msgWriteShort(m, 0x4001);
       msgIo.msgWriteString(m, "effectinfo.TE_SPARK");
-      msgIo.msgWriteByte(m, 60);
+      msgIo.msgWriteByte(m, 60); // trail: entity, effect, start, end
+      msgIo.msgWriteShort(m, 1);
+      msgIo.msgWriteShort(m, 1);
+      coords(6);
+      msgIo.msgWriteByte(m, 61); // point: effect, origin, velocity, count
       msgIo.msgWriteShort(m, 1);
       coords(6);
       msgIo.msgWriteShort(m, 10);
-      msgIo.msgWriteByte(m, 61);
+      msgIo.msgWriteByte(m, 62); // point1: effect, origin
       msgIo.msgWriteShort(m, 1);
       coords(3);
-      msgIo.msgWriteByte(m, 62);
-      msgIo.msgWriteShort(m, 1);
-      msgIo.msgWriteShort(m, 1);
-      coords(6);
       msgIo.msgWriteByte(m, 1); // svc_nop
     }, () => {});
   }
