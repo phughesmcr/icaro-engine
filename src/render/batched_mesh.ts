@@ -10,6 +10,8 @@
  *
  * rClearBatchUpdateRanges and rDropBatchBounds let go of what a built batch
  * keeps for each of its geometries; the second writes `_geometryInfo`.
+ * rShareBatchTextures gives the built world batches one `_matricesTexture` and
+ * one `_indirectTexture`.
  *
  * rSetBatchDrawUpdate swaps a batch's `_updateDrawParameters` for one that
  * builds the draw list with a DrawRangesKernel (world_batch.ts merges
@@ -69,7 +71,12 @@ interface BatchInternals {
   _visibilityChanged: boolean;
   _instanceInfo: BatchInstanceInfo[];
   _geometryInfo: BatchGeometryInfo[];
-  _indirectTexture: { image: { data: Uint32Array }; needsUpdate: boolean };
+  _matricesTexture: THREE.DataTexture;
+  _indirectTexture: {
+    image: { data: Uint32Array };
+    needsUpdate: boolean;
+    userData: { shared?: boolean };
+  };
   _multiDrawStarts: Int32Array;
   _multiDrawCounts: Int32Array;
   _multiDrawCount: number;
@@ -135,7 +142,11 @@ export function rBatchDrawUpdate(kernel: DrawRangesKernel): BatchDrawUpdate {
       this._indirectTexture.image.data,
     );
 
-    this._indirectTexture.needsUpdate = true;
+    // a shared texture's ids all read the identity (rShareBatchTextures), so
+    // what it was first uploaded with serves every later draw list
+    if (this._indirectTexture.userData.shared !== true) {
+      this._indirectTexture.needsUpdate = true;
+    }
     this._multiDrawCount = merged ? 0 : draws;
     this._mergedDrawCount = merged ? draws : 0;
     this._multiDrawBytesPerElement = bytesPerElement;
@@ -215,8 +226,13 @@ function probeBatch(
   );
   expect(
     probe._indirectTexture?.image?.data instanceof Uint32Array &&
-      "needsUpdate" in probe._indirectTexture,
-    "_indirectTexture has no Uint32Array image.data or needsUpdate",
+      "needsUpdate" in probe._indirectTexture &&
+      typeof probe._indirectTexture.userData === "object",
+    "_indirectTexture has no Uint32Array image.data, needsUpdate or userData",
+  );
+  expect(
+    probe._matricesTexture?.image?.data instanceof Float32Array,
+    "_matricesTexture has no Float32Array image.data",
   );
 
   // rDropBatchBounds: the batch's sphere fills each geometry's bounds, and a
@@ -361,5 +377,36 @@ export function rDropBatchBounds(batch: THREE.BatchedMesh): void {
   for (const info of batchInternals(batch)._geometryInfo) {
     info.boundingBox = null;
     info.boundingSphere = null;
+  }
+}
+
+/**
+ * Gives every batch the matrix and indirect textures of the one with the most
+ * instances. For batches whose instances all have the identity matrix, set
+ * before this call, and that neither sort nor test them: any instance id then
+ * reads the identity, so rBatchDrawUpdate stops re-uploading the indirect
+ * texture. three.js keys a batch's shader graph on its matrix texture, so
+ * batches sharing a material then share one. Call it before the first draw;
+ * disposing each batch disposes the pair, which three.js allows again.
+ */
+export function rShareBatchTextures(
+  batches: readonly THREE.BatchedMesh[],
+): void {
+  if (!rCheckBatchInternals() || batches.length < 2) return;
+  let largest = batches[0];
+  for (const batch of batches) {
+    if (batch.instanceCount > largest.instanceCount) largest = batch;
+  }
+  const { _matricesTexture, _indirectTexture } = batchInternals(largest);
+  _indirectTexture.userData.shared = true;
+  _indirectTexture.needsUpdate = true;
+  for (const batch of batches) {
+    if (batch === largest) continue;
+    const internals = batchInternals(batch);
+    // never uploaded and now unused: free the arrays without waiting for a GC
+    (internals._matricesTexture.image.data!.buffer as ArrayBuffer).transfer(0);
+    (internals._indirectTexture.image.data.buffer as ArrayBuffer).transfer(0);
+    internals._matricesTexture = _matricesTexture;
+    internals._indirectTexture = _indirectTexture;
   }
 }
