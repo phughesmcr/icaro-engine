@@ -299,9 +299,9 @@ export function comReleaseDecoded(): void {
   defaultPakFs.releaseDecoded();
 }
 
-/** See `PakFileSystem.keepSoundsAndModels`. */
-export function comKeepSoundsAndModels(): Promise<void> {
-  return defaultPakFs.keepSoundsAndModels();
+/** See `PakFileSystem.keepModels`. */
+export function comKeepModels(): Promise<void> {
+  return defaultPakFs.keepModels();
 }
 
 /** Registers an in-memory loose file outside any game directory, searched after all paks (`pathId: 0`). */

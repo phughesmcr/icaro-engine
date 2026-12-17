@@ -44,7 +44,7 @@ import {
   comFetchedPaks,
   comFindFile,
   comGameDirPathExists,
-  comKeepSoundsAndModels,
+  comKeepModels,
   comLoadCsprogs,
   comSetLooseFileBasePaths,
   comSetOnDemandBlobs,
@@ -501,8 +501,8 @@ export async function engineStart(
   const musicDirs = [...gameDirs, id1dir];
   cdAudioSetTrackURLProvider((track) => cdAudioTrackURLs(track, musicDirs));
 
-  // its CSQC precaches models and sounds the server's lists don't name
-  if (comLoadCsprogs() !== null) await comKeepSoundsAndModels();
+  // its CSQC precaches models the server's lists don't name
+  if (comLoadCsprogs() !== null) await comKeepModels();
 
   // The Worker mounts what this page did.
   const mounts: SWMount[] = [

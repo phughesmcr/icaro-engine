@@ -247,6 +247,52 @@ function isSoundOrDemo(name: string): boolean {
 }
 
 /**
+ * Fills each of `files`' `data`, coalescing entries within `RANGE_GAP` into one
+ * read. With `copy` each gets bytes of its own, so that it can be let go alone.
+ */
+export async function fetchPakEntries(
+  reader: PakReader,
+  files: Packfile[],
+  copy: boolean,
+  onProgress?: ComProgress,
+): Promise<{ bytes: number; requests: number }> {
+  files.sort((a, b) => a.filepos - b.filepos);
+
+  let total = 0;
+  for (const f of files) total += f.filelen;
+
+  let done = 0;
+  let requests = 0;
+  for (let i = 0; i < files.length;) {
+    // One coalesced group: files[i .. j), each starting within RANGE_GAP of end
+    const start = files[i].filepos;
+    let end = start + files[i].filelen;
+    let j = i + 1;
+    while (j < files.length && files[j].filepos <= end + RANGE_GAP) {
+      end = Math.max(end, files[j].filepos + files[j].filelen);
+      j++;
+    }
+
+    const chunk = await reader.read(start, end - start);
+    requests++;
+    for (let k = i; k < j; k++) {
+      const f = files[k];
+      const at = f.filepos - start;
+      // a view would hold the whole chunk, with what lies between
+      f.data = copy ?
+        chunk.slice(at, at + f.filelen) :
+        chunk.subarray(at, at + f.filelen);
+      done += f.filelen;
+    }
+
+    if (onProgress !== undefined && total > 0) onProgress(done / total);
+    i = j;
+  }
+
+  return { bytes: done, requests };
+}
+
+/**
  * Builds a `Pack` from its 12-byte `header` and directory read through
  * `reader`. When `reader.readSync` is `null` (async-only readers), eagerly
  * fetches every non-deferred entry while coalescing nearby ranges within
@@ -293,39 +339,12 @@ export async function openLazyPack(
     else files.push(f);
   }
 
-  files.sort((a, b) => a.filepos - b.filepos);
-
-  let total = 0;
-  for (const f of files) total += f.filelen;
-
-  let done = 0;
-  let requests = 0;
-  for (let i = 0; i < files.length;) {
-    // One coalesced group: files[i .. j), each starting within RANGE_GAP of end
-    const start = files[i].filepos;
-    let end = start + files[i].filelen;
-    let j = i + 1;
-    while (j < files.length && files[j].filepos <= end + RANGE_GAP) {
-      end = Math.max(end, files[j].filepos + files[j].filelen);
-      j++;
-    }
-
-    const chunk = await reader.read(start, end - start);
-    requests++;
-    for (let k = i; k < j; k++) {
-      const f = files[k];
-      const at = f.filepos - start;
-      // a view would hold the whole chunk, with what lies between
-      f.data = onDemand ?
-        chunk.slice(at, at + f.filelen) :
-        chunk.subarray(at, at + f.filelen);
-      done += f.filelen;
-    }
-
-    if (onProgress !== undefined && total > 0) onProgress(done / total);
-    i = j;
-  }
-
+  const { bytes: done, requests } = await fetchPakEntries(
+    reader,
+    files,
+    onDemand,
+    onProgress,
+  );
   if (onProgress !== undefined) onProgress(1);
 
   if (options !== undefined && options.sysPrintf !== undefined) {

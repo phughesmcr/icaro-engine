@@ -1899,7 +1899,7 @@ Deno.test("a page's stored pak holds no sound, model or map between loads", asyn
   }
   assertEqual(pakfs.findFile("progs.dat").size, 1, "the rest stays");
 
-  await pakfs.keepSoundsAndModels();
+  await pakfs.keepModels();
   pakfs.releaseDecoded();
   assertEqual(pakfs.findFile("progs/a.mdl") !== null, true, "model kept");
   assertEqual(pakfs.isUnfetched("maps/a.bsp"), true, "but no map");

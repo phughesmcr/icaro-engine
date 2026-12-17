@@ -41,7 +41,9 @@ import {
   COM_LAZY_PAK_SIZE,
   createFileReader,
   createRangeReader,
+  fetchPakEntries,
   isPakEntryDeferred,
+  isPakModel,
   openBlobPak,
   openLazyPack,
   type PakFetchFn,
@@ -1284,24 +1286,17 @@ export class PakFileSystem {
   }
 
   /**
-   * Fetches every on-demand sound and model and keeps them: a CSQC program
-   * precaches what the server never listed, and reads it at once.
+   * Fetches every on-demand model and keeps it: a CSQC program precaches
+   * models the server never listed, and reads them at once.
    */
-  async keepSoundsAndModels(): Promise<void> {
-    const reads: Promise<void>[] = [];
+  async keepModels(): Promise<void> {
     for (const { pack } of this.#searchpaths) {
       if (pack === null) continue;
-      for (const file of pack.files) {
-        if (!file.onDemand || file.name.endsWith(".bsp")) continue;
-        reads.push(
-          pack.reader!.read(file.filepos, file.filelen).then((data) => {
-            file.data = data;
-            file.onDemand = false;
-          }),
-        );
-      }
+      const models = pack.files.filter((f) => f.onDemand && isPakModel(f.name));
+      if (models.length === 0) continue;
+      await fetchPakEntries(pack.reader!, models, true);
+      for (const file of models) file.onDemand = false;
     }
-    await Promise.all(reads);
   }
 
   /** Sets the player's stored loose files map (lower-case URL to `Blob`). */
