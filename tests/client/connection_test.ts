@@ -31,9 +31,9 @@ const { sv } = await import("../../src/server/state.ts");
 const { audioDriverInstall } = await import(
   "../../src/platform/ports/audio_port.ts"
 );
-const { cls, cl, clEntities, clStaticEntities } = await import(
-  "../../src/client/session.ts"
-);
+const clientSession = await import("../../src/client/session.ts");
+const { cls, cl, clEntities, clStaticEntities } = clientSession;
+const limits = await import("../../src/sim/limits.ts");
 const { setLocalServer } = await import("../../src/host/local_server.ts");
 const { TC_BindClientHost } = await import("../support/client_host_bind.ts");
 const cmd = await import("../../src/console/cmd.ts");
@@ -345,6 +345,257 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
     cl.mtime[1] = old.m1;
     cls.demoplayback = old.demo;
     cls.timedemo = old.timedemo;
+  }
+});
+
+// Runs fn with a packet-entity client: one player slot, entities 2 and 3 in
+// the packets (sendPacket), the slots below numEntities.
+function withPacketClient(fn, { numEntities = 4, model } = {}) {
+  const old = {
+    active: sv.active,
+    maxclients: cl.maxclients,
+    num: cl.numEntities,
+    model: cl.modelPrecache[1],
+    model2: cl.modelPrecache[2],
+    time: cl.time,
+    m0: cl.mtime[0],
+    m1: cl.mtime[1],
+    demo: cls.demoplayback,
+    timedemo: cls.timedemo,
+  };
+  const saved = [2, 3].map((i) => ({
+    model: clEntities[i].model,
+    msgtime: clEntities[i]._lastPESeq,
+    flags: clEntities[i].lerpflags,
+  }));
+  try {
+    clResetPrediction();
+    sv.active = false;
+    cls.demoplayback = false;
+    cls.timedemo = false;
+    cl.maxclients = 1;
+    cl.numEntities = numEntities;
+    cl.modelPrecache[1] = model ??
+      { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
+    for (const i of [2, 3]) {
+      clEntities[i].model = null;
+      clEntities[i]._lastPESeq = 0;
+    }
+    fn();
+  } finally {
+    clResetPrediction();
+    sv.active = old.active;
+    cl.maxclients = old.maxclients;
+    cl.numEntities = old.num;
+    cl.modelPrecache[1] = old.model;
+    cl.modelPrecache[2] = old.model2;
+    cl.time = old.time;
+    cl.mtime[0] = old.m0;
+    cl.mtime[1] = old.m1;
+    cls.demoplayback = old.demo;
+    cls.timedemo = old.timedemo;
+    [2, 3].forEach((i, k) => {
+      clEntities[i].model = saved[k].model;
+      clEntities[i]._lastPESeq = saved[k].msgtime;
+      clEntities[i].lerpflags = saved[k].flags;
+    });
+  }
+}
+
+function snapshot(seq, x) {
+  cl.mtime[1] = cl.mtime[0];
+  cl.mtime[0] = 1 + seq / 10;
+  cl.time = cl.mtime[0] - 0.05;
+  sendPacket(seq, x);
+}
+
+Deno.test("a packet entity is linked once a frame, with or without a new snapshot", () => {
+  // slots 2 and 3 are below numEntities, as a baseline makes them
+  withPacketClient(() => {
+    snapshot(1, 0);
+    clRelinkEntities();
+    assertEqual(clState.clNumvisedicts, 2, "frame with a snapshot");
+    clRelinkEntities();
+    assertEqual(clState.clNumvisedicts, 2, "frame without one");
+    clRelinkEntities();
+    assertEqual(clState.clNumvisedicts, 2, "and another");
+  }, { numEntities: 3 });
+});
+
+Deno.test("a slot whose entity left the packet is emptied", () => {
+  withPacketClient(() => {
+    snapshot(1, 0);
+    clRelinkEntities();
+    assert(clEntities[3].model !== null, "linked");
+    snapshot(2, 0);
+    clGetEntityFrame(2).packetEntities.numEntities = 1; // 3 is gone
+    clRelinkEntities();
+    assertEqual(clState.clNumvisedicts, 1);
+    assertEqual(clEntities[3].model, null, "emptied");
+    assert(clEntities[2].model !== null, "the other stays");
+  });
+});
+
+Deno.test("a sprite keeps its random phase until its model changes", () => {
+  withPacketClient(() => {
+    const { LERP_RESETANIM } = limits;
+    cl.modelPrecache[2] = { name: "progs/other.mdl", flags: 0, synctype: 1 };
+    snapshot(1, 0);
+    clRelinkEntities();
+    const phase = clEntities[2].syncbase;
+    for (let n = 2; n < 8; n++) {
+      snapshot(n, 10 * n);
+      clRelinkEntities();
+      clRelinkEntities();
+    }
+    assertEqual(clEntities[2].syncbase, phase, "phase kept");
+
+    // a real change of model rolls a phase and resets the animation lerp
+    const pak = clGetEntityFrame(8).packetEntities;
+    snapshot(8, 80);
+    clEntities[2].lerpflags &= ~LERP_RESETANIM;
+    pak.modelindex[0] = 2;
+    clRelinkEntities();
+    assertEqual(clEntities[2].model, cl.modelPrecache[2]);
+    assert((clEntities[2].lerpflags & LERP_RESETANIM) !== 0, "anim reset");
+  }, { model: { name: "progs/spr.mdl", flags: 0, synctype: 1 } });
+});
+
+Deno.test("a packet entity's lights are where its model is drawn", () => {
+  withPacketClient(() => {
+    const { clDlights } = clientSession;
+    for (const effect of [0x0004, 0x0008]) {
+      clResetPrediction();
+      clEntities[3].model = null;
+      clEntities[3]._lastPESeq = 0;
+      snapshot(1, 0);
+      clRelinkEntities();
+      for (const dl of clDlights) dl.die = 0;
+      cl.mtime[1] = 1.1;
+      cl.mtime[0] = 1.2;
+      cl.time = 1.15; // halfway between the snapshots
+      sendPacket(2, 10);
+      clGetEntityFrame(2).packetEntities.effects[1] = effect;
+      clRelinkEntities();
+      const lit = clDlights.find((dl) => dl.key === 3 && dl.die >= cl.time);
+      assert(lit !== undefined, "light " + effect);
+      assertNear(lit.origin[0], clEntities[3].origin[0], 1e-3, "origin");
+      assertNear(clEntities[3].origin[0], 5, 1e-3, "lerped");
+    }
+  });
+});
+
+Deno.test("CL_LinkPlayers rolls a strafing player and the beam and model follow this frame's prediction", async () => {
+  const { clPredictMove, clSetServerState, clSimorg, clSimsmooth } =
+    await import(
+      "../../src/client/predict/prediction.ts"
+    );
+  const { cvarSet } = await import("../../src/console/cvar.ts");
+  const { gameClientState } = await import("../../src/host/game_client.ts");
+  const { quakeTempEntities } = await import(
+    "../../src/games/shared/temp_entities.ts"
+  );
+  const { STAT_HEALTH } = limits;
+  const old = {
+    maxclients: cl.maxclients,
+    num: cl.numEntities,
+    view: cl.viewentity,
+    player: cl.playerentity,
+    model: cl.modelPrecache[1],
+    m0: cl.mtime[0],
+    health: cl.stats[STAT_HEALTH],
+    chase: cvarFindVar("chase_active")?.string ?? "0",
+    te: gameClientState.tempEntities,
+    yaw: cl.viewangles[1],
+    sv: sv.active,
+  };
+  const beam = clientSession.clBeams[0];
+  const oldBeam = {
+    model: beam.model,
+    entity: beam.entity,
+    endtime: beam.endtime,
+  };
+  const zero = new Float32Array(3);
+  const players = [1, 2].map((i) => ({
+    ent: clEntities[i],
+    model: clEntities[i].model,
+  }));
+  try {
+    clResetPrediction();
+    sv.active = false;
+    cl.maxclients = 2;
+    cl.numEntities = 3;
+    cl.viewentity = 1;
+    cl.playerentity = 1;
+    cl.mtime[0] = 1.0;
+    cl.viewangles[1] = 0;
+    cl.modelPrecache[1] = { name: "progs/player.mdl", flags: 0, synctype: 0 };
+    cl.stats[STAT_HEALTH] = 0; // clPredictMove takes the server's state
+    cvarSet("chase_active", "1");
+    gameClientState.tempEntities = quakeTempEntities;
+    beam.model = { name: "progs/bolt.mdl" };
+    beam.entity = 1;
+    beam.endtime = cl.time + 100;
+    beam.end.set([0, 0, 500]);
+    cvarSet("cl_nopred", "0");
+
+    const strafe = [0, 300, 0]; // right of a player facing +x is -y
+    clSetServerSequence(1);
+    clSetValidSequence(1);
+    clGetEntityFrame(1).packetEntities.numEntities = 0;
+    for (const [num, x] of [[0, 100], [1, 200]]) {
+      clSetPlayerInfo(num, [x, 0, 0], strafe, 3, 0, 0, 0, 0, 0, null, 1, 0);
+    }
+    clSetServerState([50, 0, 0], zero, true);
+    clPredictMove();
+    assertEqual(clSimorg[0], 50);
+    // this frame the prediction moves on
+    clSetServerState([70, 0, 0], strafe, true);
+    withFakeServer([], () => {
+      clReadFromServer();
+    });
+    assertEqual(clSimorg[0], 70, "predicted this frame");
+    const expected = 70 + clSimsmooth[0];
+    assertNear(clEntities[1].origin[0], expected, 1e-3, "chase model");
+    assertNear(beam.start[0], expected, 1e-3, "beam");
+    assertNear(clEntities[1].angles[2], -8, 1e-3, "local roll");
+    assertNear(clEntities[2].angles[2], -8, 1e-3, "other player's roll");
+
+    // out of the chase camera the beam still starts at the prediction, not
+    // at the server's origin that the view entity keeps
+    cvarSet("chase_active", "0");
+    clEntities[1].origin[0] = 100; // the server's, as clSetPlayerInfo keeps it
+    clSetServerState([80, 0, 0], strafe, true);
+    withFakeServer([], () => {
+      clReadFromServer();
+    });
+    assertNear(beam.start[0], 80 + clSimsmooth[0], 1e-3, "beam, not chasing");
+    cvarSet("chase_active", "1");
+
+    // no roll standing still
+    clSetServerState([70, 0, 0], zero, true);
+    clSetPlayerInfo(1, [200, 0, 0], zero, 3, 0, 0, 0, 0, 0, null, 1, 0);
+    withFakeServer([], () => {
+      clReadFromServer();
+    });
+    assertEqual(clEntities[2].angles[2], 0, "level");
+  } finally {
+    clResetPrediction();
+    cvarSet("chase_active", old.chase);
+    gameClientState.tempEntities = old.te;
+    sv.active = old.sv;
+    cl.maxclients = old.maxclients;
+    cl.numEntities = old.num;
+    cl.viewentity = old.view;
+    cl.playerentity = old.player;
+    cl.modelPrecache[1] = old.model;
+    cl.mtime[0] = old.m0;
+    cl.stats[STAT_HEALTH] = old.health;
+    cl.viewangles[1] = old.yaw;
+    beam.model = oldBeam.model;
+    beam.entity = oldBeam.entity;
+    beam.endtime = oldBeam.endtime;
+    for (const { ent, model } of players) ent.model = model;
   }
 });
 

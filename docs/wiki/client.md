@@ -18,6 +18,10 @@ Ironwail's additions, including Ironwail's modern HUD and its menus.
 
 ## In the code
 
+- A frame links entities (`clRelinkEntities`), then predicts (`clPredictMove`), then
+  places your own beam and chase-camera model at that frame's prediction and
+  draws the beams (`clUpdateTEnts`). Prediction reads what linking has just put
+  down, so it can't go first as in QuakeWorld.
 - `src/client/`: `session.ts` (Quake's `cl` and `cls`), `connection.ts`,
   `input.ts`, `view/` (the view and the chase camera), `predict/prediction.ts`,
   `lerp.ts` (drawing others between snapshots) and `demo/readers.ts` (old demos).
@@ -64,19 +68,6 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 - In VR, the cost of uploading the HUD is unmeasured, and the gun hasn't been
   looked at without a tracked controller. (unchecked)
 - Playing a demo recorded in a browser hasn't been tried. (unchecked)
-- Drawing entities (`connection.ts`):
-  - On a frame with no new snapshot, an entity with a baseline is linked twice:
-    `clRelinkEntities` and then `clLinkPacketEntities` both add it. A translucent
-    one blends twice, and trails and particles come out twice.
-  - A sprite with a random phase gets a new one with every snapshot.
-  - Lights and muzzle flashes sit at an entity's newest position, ahead of its
-    model, which is drawn a little in the past.
-  - Players don't lean when they strafe: the server works out the roll, but
-    `svc_playerinfo` doesn't carry it, and the client draws 0. QuakeWorld's client
-    works it out again.
-  - Your own lightning starts where the server last had you, not at the predicted
-    position that the view uses. QuakeWorld uses the predicted one.
-  - In the chase camera your model is a frame behind the view.
 - Demos:
   - In Icaro's own, other players move once a snapshot instead of smoothly.
   - Tab opens the menu instead of the scores.
