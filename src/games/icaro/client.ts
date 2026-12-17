@@ -25,6 +25,7 @@ import {
   mToggleMenuF,
 } from "../../ui/menu/dispatch.ts";
 import { mConnectionError, mShouldReturnOnError } from "../../ui/menu/join.ts";
+import { STAT_ACTIVEWEAPON, STAT_WEAPON } from "../../sim/limits.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import { qcServices } from "../shared/qc_services.ts";
 import { icaroClientAssets } from "./assets.ts";
@@ -36,6 +37,20 @@ import {
   hudLines,
 } from "./hud.ts";
 import { mInit, mMenuMainF } from "./menu.ts";
+
+// quakedef.h's weapon item bits: IT_SHOTGUN to IT_SUPER_LIGHTNING, and IT_AXE.
+// Not the sigils the server puts in the top bits.
+const WEAPON_ITEMS = 0xff | 4096;
+
+/**
+ * The base gives no weapons, so this is false there. A game over the base has
+ * them once its QuakeC gives the player a weapon bit in .items, a .weapon or a
+ * .weaponmodel.
+ */
+function hasWeapons(items: number, stats: ArrayLike<number>): boolean {
+  return (items & WEAPON_ITEMS) !== 0 || stats[STAT_WEAPON] !== 0 ||
+    stats[STAT_ACTIVEWEAPON] !== 0;
+}
 
 /** Every member is bound here once, so the frame loop's calls allocate nothing. */
 const icaroClient: GameClient = {
@@ -65,6 +80,7 @@ const icaroClient: GameClient = {
     cshift.percent = 0;
   },
   hidesViewModel: () => false,
+  hasWeapons,
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,

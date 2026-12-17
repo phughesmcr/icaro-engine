@@ -333,6 +333,11 @@ const weaponPrevButton: TapButton = {
 };
 tapButtons.push(weaponNextButton, weaponPrevButton);
 
+// Shown only while the game says the player has weapons
+function touchIsWeaponButton(id: string): boolean {
+  return id === weaponNextButton.id || id === weaponPrevButton.id;
+}
+
 // Swim down: +movedown / -movedown, held like JUMP
 const downButton = makeHoldButton(
   "touch-movedown",
@@ -424,6 +429,9 @@ let wheelTimer: ReturnType<typeof setTimeout> | 0 = 0;
 let wheelOpen = false;
 let wheelSelected: number | null = null; // 1-8 or null
 const wheelCentre = { x: 0, y: 0 };
+
+// Whether the last layout showed the weapon buttons (touchPort.hasWeapons)
+let weaponsShown = true;
 
 // What the quick buttons need (set by touchFrame)
 const QUICK_SAVE_KEY = "quake_save_quick"; // host/commands/save.ts: SAVE_STORAGE_PREFIX + 'quick'
@@ -682,7 +690,9 @@ function touchLayout() {
   }
   let n = 0;
   let highest = 0; // the top of the highest default button
+  weaponsShown = touchPort.hasWeapons();
   for (const d of TL_MOVABLE) {
+    if (!weaponsShown && touchIsWeaponButton(d.id)) continue;
     tlButton(d.id, _tlButton);
     if (_tlButton.hidden) continue;
     if (!tlAtDefault(d.id, _tlButton.cx, _tlButton.cy)) continue;
@@ -754,6 +764,11 @@ function touchLayout() {
       _tlButton.hidden,
       tlAtDefault(d.id, _tlButton.cx, _tlButton.cy) ? defaultLift : 0,
     );
+    // A game without weapons has no weapon buttons, in the layout editor
+    // either (it picks only buttons on screen); the profile keeps their place
+    if (!weaponsShown && touchIsWeaponButton(d.id)) {
+      b.el.style.display = "none";
+    }
     // A hold button hidden while held lets go (no touchend will come)
     if (
       _tlButton.hidden && !editing && b.touches !== undefined &&
@@ -2122,7 +2137,8 @@ export function touchFrame(): void {
     touch_lefthanded.string;
   if (
     touchMeasureHud() || key !== layoutKey ||
-    tlState.tlVersion !== layoutVersion
+    tlState.tlVersion !== layoutVersion ||
+    touchPort.hasWeapons() !== weaponsShown
   ) {
     touchLayout();
   }

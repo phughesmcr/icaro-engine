@@ -63,6 +63,8 @@ export interface TouchPort {
   cls: InputClientStaticLike | null;
   server: InputServerLike | null;
   sbarGetFootprint: () => FootprintRect[];
+  /** GameClient.hasWeapons of the running game */
+  hasWeapons: () => boolean;
   inAttack: KButtonLike;
   inDown: KButtonLike;
   inJump: KButtonLike;
@@ -84,6 +86,7 @@ export const touchDefaults: Readonly<TouchPort> = Object.freeze({
   cls: null,
   server: null,
   sbarGetFootprint: () => [],
+  hasWeapons: () => true,
   inAttack: { down: [0, 0], state: 0 },
   inDown: { down: [0, 0], state: 0 },
   inJump: { down: [0, 0], state: 0 },
