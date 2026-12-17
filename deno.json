@@ -260,11 +260,11 @@
       "command": "deno run --quiet --allow-read=. tools/layer_graph.js"
     },
     "client-build": {
-      "description": "Build apps/web/dist/. Run wrangler only from inside a Worker's folder. With unchanged inputs, puts the last build back instead.",
-      "command": "rm -rf apps/web/dist && deno task client-build-cached"
+      "description": "Build apps/web/dist/. Run wrangler only from inside a Worker's folder. With unchanged inputs and no new commit, puts the last build back instead.",
+      "command": "rm -rf apps/web/dist && deno task client-build-cached --head=$(git rev-parse HEAD)"
     },
     "client-build-cached": {
-      "description": "client-build's cached step; run client-build instead. On a cache hit Deno restores apps/web/dist/ but removes nothing, so client-build empties it first.",
+      "description": "client-build's cached step; run client-build instead. build.js ignores --head, which only makes the first run after a commit build: which files git tracks, and the commit in licences.txt, are inputs too. On a cache hit Deno restores apps/web/dist/ but removes nothing, so client-build empties it first.",
       "command": "deno run --quiet --allow-read=. --allow-write=apps/web/dist --allow-run=git,deno tools/client-build/build.js",
       "files": [
         "tools/client-build/*.js",
