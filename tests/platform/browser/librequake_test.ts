@@ -330,6 +330,26 @@ Deno.test("LQ_Install refuses a zip whose hash differs and drops it", async () =
   assert(err instanceof LQError && err.kind === "hash", "hash kind");
   assert(store.files.size === 0, "nothing kept: " + [...store.files.keys()]);
   assert(await lqInstalled(store) === null, "not installed");
+
+  // a cleanup the store refuses doesn't replace the reason
+  const stuck = memoryStore();
+  stuck.remove = (key) =>
+    key === UD_LQ_MANIFEST ?
+      Promise.resolve() :
+      Promise.reject(new Error("no"));
+  err = null;
+  try {
+    await lqInstall(wrong, {
+      store: stuck,
+      fetch: fakeServer(bytes).fetch,
+      url: "z",
+      zip,
+      freeSpace: () => Promise.resolve(Infinity),
+    });
+  } catch (e) {
+    err = e;
+  }
+  assert(err instanceof LQError && err.kind === "hash", "still the hash");
 });
 
 Deno.test("LQ_Install refuses without downloading when storage is short", async () => {
@@ -377,4 +397,30 @@ Deno.test("LQ_Install reports storage refused part way as quota", async () => {
     "unpacked files removed",
   );
   assert(!store.files.has(UD_LQ_MANIFEST), "no manifest");
+
+  const stuck = memoryStore(bytes.length + 1024 * 1024);
+  const tried = [];
+  stuck.remove = (key) => {
+    tried.push(key);
+    return key === UD_LQ_MANIFEST ?
+      Promise.resolve() :
+      Promise.reject(new Error("no"));
+  };
+  err = null;
+  try {
+    await lqInstall(release, {
+      store: stuck,
+      fetch: fakeServer(bytes).fetch,
+      url: "z",
+      zip,
+      freeSpace: () => Promise.resolve(Infinity),
+    });
+  } catch (e) {
+    err = e;
+  }
+  assert(err instanceof LQError && err.kind === "quota", "still quota");
+  const unpacked = [...stuck.files.keys()].filter((k) =>
+    k.startsWith(UD_LQ_PREFIX)
+  );
+  assert(unpacked.every((k) => tried.includes(k)), "each file is still tried");
 });

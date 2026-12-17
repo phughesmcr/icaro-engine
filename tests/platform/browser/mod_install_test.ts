@@ -253,6 +253,38 @@ Deno.test("modInstall leaves the store as it was when it fails or is cancelled",
   assertEquals(await stopped.dump(), before);
 });
 
+Deno.test("a failed removal fails only what isn't finished", async () => {
+  const files = ["pak0.pak", "a"].map((f) => part("static/foo/" + f));
+  const { store, map } = memoryStore(["static/foo/a"]);
+  const stuck: StorageStore = {
+    ...store,
+    remove: (key) =>
+      key.startsWith("install/") ?
+        Promise.reject(new Error("held")) :
+        store.remove(key),
+  };
+  // the staged copy and the record stay, but every file is in place
+  await modInstall(stuck, files);
+  assertEquals(await map.get("static/foo/a")!.text(), "new");
+  await modRemove(stuck, ["static/foo/a"]);
+  assertEquals(map.has("static/foo/a"), false);
+
+  // a file that stays fails the removal, which is finished later
+  await modStoredItems(store); // the leftover record goes
+  const held: StorageStore = {
+    ...store,
+    remove: () => Promise.reject(new Error("held")),
+  };
+  await assertRejects(
+    () => modRemove(held, ["static/foo/pak0.pak"]),
+    Error,
+    "held",
+  );
+  assertEquals(await modStoredItems(held), []);
+  await modStoredItems(store);
+  assertEquals(map.has("static/foo/pak0.pak"), false);
+});
+
 Deno.test("modStoredItems settles an install a closed tab left", async () => {
   // Runs an install in which the tab closes before the nth store operation,
   // then opens the store again: all of the files are there, or none

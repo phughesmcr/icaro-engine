@@ -4,6 +4,7 @@
 // comSetUserPaks). Paks here are built in memory: never registered data.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { assertRejects } from "@std/assert";
 import { assertEqual } from "../../support/assert.ts";
 import {
   comAddPack,
@@ -31,6 +32,7 @@ import {
   udLaunchURL,
   udModName,
   udMountPaks,
+  udOpenOpfs,
   udPakKey,
   udPlayOptions,
   udReadPakNames,
@@ -320,6 +322,31 @@ Deno.test("COM_AddPakSequence opens the player's paks in place of the server's",
     comSetUserPaks(new Map());
     comArgsState.comModified = wasModified;
     await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("the OPFS store's remove passes over a missing file, not a failure", async () => {
+  let refusal = "NotFoundError";
+  const dir = {
+    removeEntry: () => Promise.reject(new DOMException("", refusal)),
+  };
+  const root = { getDirectoryHandle: () => Promise.resolve(dir) };
+  const before = globalThis.FileSystemFileHandle;
+  Object.defineProperty(navigator, "storage", {
+    configurable: true,
+    value: { getDirectory: () => Promise.resolve(root) },
+  });
+  globalThis.FileSystemFileHandle = class {
+    createWritable() {}
+  };
+  try {
+    const store = await udOpenOpfs();
+    await store.remove("demos/gone.dem");
+    refusal = "NoModificationAllowedError";
+    await assertRejects(() => store.remove("demos/held.dem"), DOMException);
+  } finally {
+    delete navigator.storage;
+    globalThis.FileSystemFileHandle = before;
   }
 });
 

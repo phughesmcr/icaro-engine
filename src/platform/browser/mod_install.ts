@@ -321,13 +321,16 @@ async function modSettle(store: StorageStore): Promise<void> {
       const blob = await store.get(MOD_STAGED + key);
       if (blob === null) continue; // moved before
       await store.put(key, blob);
-      await store.remove(MOD_STAGED + key);
+      // the file is in place: a staged copy left behind is only hidden bytes
+      await store.remove(MOD_STAGED + key).catch(() => {});
     }
   } else {
+    // a failure here throws, so the record stays and keeps hiding what's left
     for (const key of record.added) await store.remove(key);
     for (const key of record.replaced) await store.remove(MOD_STAGED + key);
   }
-  await store.remove(MOD_RECORD);
+  // all done: a record left behind is settled again, changing nothing
+  await store.remove(MOD_RECORD).catch(() => {});
 }
 
 /**
