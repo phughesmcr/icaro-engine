@@ -175,8 +175,6 @@ ground whatever the cvar says, and always normalises the crease, as DarkPlaces d
 What walking players lost when they moved to `pmove`. Each could be ported back:
 
 - `sv_nostep`;
-- `SV_TryUnstick`: a player who overlaps a corner by up to 2 units and walks straight
-  at the wall stops, where NetQuake's walked on;
 - looking up or down slows walking (`SV_ClientThink`), and kicks and rolls of
   the view turn it;
 - `SV_WallFriction`, the drag of facing a wall;
@@ -186,9 +184,11 @@ What walking players lost when they moved to `pmove`. Each could be ported back:
 
 Positions travel in eighths of a unit, so a player can be a hair inside a wall on
 one side and not on the other (a float would take the same 4 bytes: see
-[netplay](netplay.md#open-issues)). A step that starts still and stuck therefore
-starts from the rounded position, as Quakespasm-Spiked's `PM_NudgePosition`
-does. Rounding every step, as it does, was tried and dropped: slow drift across
+[netplay](netplay.md#open-issues)). A step that starts still and inside a
+solid therefore starts from the rounded position, as Quakespasm-Spiked's
+`PM_NudgePosition` does. A player held by a corner's rounding but clear of it is
+freed by NetQuake's `SV_TryUnstick`, which `pmGroundMove` runs when the slide and
+the step up both go nowhere. Rounding every step, as it does, was tried and dropped: slow drift across
 an axis was lost, and players who had stood by a wall stopped dead when they
 walked along it. The comments in `src/sim/pmove/pmove.ts` have the cases.
 

@@ -748,6 +748,96 @@ Deno.test("a walk 0.001 into a wall's corner starts from the wire's origin, clea
   assert(state.origin[1] < 1190, "walked on: y " + state.origin[1]);
 });
 
+Deno.test("a player overlapping a wall's corner by up to 2 units walks straight at the wall's face and goes on, as SV_TryUnstick frees them", () => {
+  // lq_e1m2 by door 12: x 1598 to 1599.9, walking -y into the face at y 1200
+  for (const x of [1599.9, 1599.5, 1599, 1598.5, 1598]) {
+    const state = worldMove(cornerWorld(), [x, 1240, -7.969], 320, 0);
+    state.angles.set([0, 270, 0]);
+    state.cmd.angles.set([0, 270, 0]);
+    const vars = createMovevars();
+    for (let i = 0; i < 40; i++) playerMove(state, vars);
+    assert(state.origin[1] < 1100, `x ${x}: stopped at y ${state.origin[1]}`);
+    assert(state.origin[2] >= -8, "z: " + state.origin[2]);
+  }
+});
+
+/** Solid where y < 1200 or x < 1600, above a floor under z -8: an inside corner */
+function insideCornerWorld() {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const hull = makeHull({
+    firstclipnode: 0,
+    lastclipnode: 2,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+      { planenum: 1, children: new Int16Array([2, CONTENTS_SOLID]) },
+      {
+        planenum: 2,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [plane(2, -8), plane(1, 1200), plane(0, 1600)],
+  });
+  return { hulls: [hull, hull] };
+}
+
+Deno.test("SV_TryUnstick frees a player from rest at any step length and wish speed, and doesn't move one held into a wall", () => {
+  const walk = (world, origin, yaw, msec, speed, seconds) => {
+    const state = worldMove(world, origin, speed, 0);
+    state.cmd.msec = msec;
+    state.angles.set([0, yaw, 0]);
+    state.cmd.angles.set([0, yaw, 0]);
+    const vars = createMovevars();
+    const trail = [];
+    for (let i = 0; i < seconds * 1000 / msec; i++) {
+      playerMove(state, vars);
+      trail.push(state.origin[0], state.origin[1]);
+    }
+    return trail;
+  };
+  for (const overlap of [0.001, 1 / 16, 1, 1.9]) {
+    for (const speed of [320, 160, 80]) {
+      for (const msec of [4, 7, 14, 20]) {
+        const at = `overlap ${overlap}, wish ${speed}, ${msec} ms`;
+        const trail = walk(
+          cornerWorld(),
+          [1600 - overlap, 1240, -7.969],
+          270,
+          msec,
+          speed,
+          3,
+        );
+        assert(trail.at(-1) < 1190, at + ": stopped at y " + trail.at(-1));
+      }
+    }
+  }
+  // held into a flat wall (y 1200, solid ahead), and into an inside corner
+  // (walked into from 1.4 away): still, not jittering, at every speed
+  for (const speed of [320, 160, 80]) {
+    for (const msec of [4, 7, 14, 20]) {
+      for (
+        const [world, origin, yaw] of [
+          [northWallWorld(), [1500, 1199.969, -7.969], 90],
+          [insideCornerWorld(), [1601, 1201, -7.969], 225],
+        ]
+      ) {
+        const trail = walk(world, origin, yaw, msec, speed, 2);
+        const end = trail.length - 2;
+        const settled = trail[end] - trail[end - 40] +
+          trail[end + 1] - trail[end - 39];
+        assertNear(settled, 0, 1e-6, `held at ${speed}, ${msec} ms: jitters`);
+        assert(
+          Math.hypot(trail[end] - origin[0], trail[end + 1] - origin[1]) < 1.5,
+          `held at ${speed}, ${msec} ms: moved`,
+        );
+      }
+    }
+  }
+});
+
 Deno.test("a player held into a wall isn't snapped flush against it or onto the floor", () => {
   // each step starts still (the clip zeroes the velocity into the wall) and
   // its walk is blocked; the snap doesn't free it, so it isn't kept. Wall face
@@ -760,18 +850,6 @@ Deno.test("a player held into a wall isn't snapped flush against it or onto the 
   assertNear(state.origin[0], 1500.376, 0.001, "x");
   assertNear(state.origin[1], 1200.031, 0.001, "y: off the wall");
   assertNear(state.origin[2], -7.969, 0.001, "z: above the floor");
-});
-
-Deno.test("the corner's snap rounds the height up, never onto the floor", () => {
-  const state = worldMove(cornerWorld(), [1599.999, 1200.031, -7.969], 320, 0);
-  state.angles.set([0, 270, 0]);
-  state.cmd.angles.set([0, 270, 0]);
-  playerMove(state, createMovevars());
-  assertNear(state.origin[0], 1600, 0.001, "x: out of the corner");
-  assert(
-    state.origin[2] > -8 + 1 / 64,
-    "z above the floor: " + state.origin[2],
-  );
 });
 
 Deno.test("a walk step moves from the origin as it was unless it starts still and stuck", () => {
