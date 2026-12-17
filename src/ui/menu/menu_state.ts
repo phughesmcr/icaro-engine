@@ -44,6 +44,7 @@ export const m_advpage = 22; // web-only: one Advanced page
 export const m_maps = 23; // Ironwail's Levels menu
 export const m_mods = 24; // Ironwail's Mods menu
 export const m_invite = 25; // web-only: the room's link to share
+export const m_players = 26; // web-only: the host removes a player
 
 // The agent's names for the menus. A state with none is reported as its number.
 const MENU_NAMES: Record<number, string | undefined> = {
@@ -71,6 +72,7 @@ const MENU_NAMES: Record<number, string | undefined> = {
   [m_maps]: "maps",
   [m_mods]: "mods",
   [m_invite]: "invite",
+  [m_players]: "players",
 };
 
 /** The agent's name for a menu state (mAgentState). */
@@ -105,7 +107,8 @@ export type MState =
   | typeof m_advpage
   | typeof m_maps
   | typeof m_mods
-  | typeof m_invite;
+  | typeof m_invite
+  | typeof m_players;
 
 interface MenuState {
   /**

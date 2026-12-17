@@ -470,3 +470,153 @@ Deno.test("Start Game that fails after the map began opens the menu again and sa
   await beginGame({ link: {} });
   assertEqual(menuState.mState, menu_state_ns.m_none, "replaced: no menu");
 });
+
+// The host's players screen
+
+const { msgState } = await import("../../../src/net/msg_state.ts");
+const { SizeBuf, szClear } = await import("../../../src/net/sizebuf.ts");
+const { msgWriteByte, msgWriteString } = await import(
+  "../../../src/net/msg_write.ts"
+);
+const { msgBeginReading } = await import("../../../src/net/msg_read.ts");
+const { clParseSvcUpdatename } = await import(
+  "../../../src/client/net/parse/svc.ts"
+);
+const { cl, Scoreboard } = await import("../../../src/client/session.ts");
+
+const nameMessage = new SizeBuf({ size: 256 });
+
+/** The server says who is in slot, "" for nobody */
+function slotSays(slot, name) {
+  szClear(nameMessage);
+  msgWriteByte(nameMessage, slot);
+  msgWriteString(nameMessage, name);
+  const saved = msgState.netMessage;
+  msgState.netMessage = nameMessage;
+  try {
+    msgBeginReading();
+    clParseSvcUpdatename(0);
+  } finally {
+    msgState.netMessage = saved;
+  }
+}
+
+const press = (key) => {
+  keys.keyEvent(key, true);
+  keys.keyEvent(key, false);
+};
+const rowLabels = () => menu_dispatch.mMenuRows().map((row) => row.label);
+const cursorLabel = () =>
+  rowLabels()[menu_dispatch.mAgentState().cursor] ?? null;
+
+/** The commands the last key queued */
+function queued() {
+  const lines = [];
+  cmd.cbufExecute((line) => lines.push(line.trim()));
+  return lines.join("; ");
+}
+
+/** fn in a room this page hosts, the players screen open on guests */
+async function playersScreen(guests, fn) {
+  const { state } = cls;
+  const { maxclients, playerentity, scores } = cl;
+  try {
+    hostReply = () => Promise.resolve({ id: "ABCD2345", public: true });
+    await beginGame({
+      link: {},
+      then: () => {
+        menu_dispatch.mKeydown(keyCodes.K_ESCAPE); // closes the invite
+        setLocalServerLink({ active: true, maxClients: 16 }, {});
+        cls.state = 2; // ca_connected
+        cl.maxclients = 16;
+        cl.playerentity = 1; // the host, in slot 0
+        cl.scores = Array.from({ length: 16 }, () => new Scoreboard());
+        ["Host", ...guests].forEach((name, slot) => slotSays(slot, name));
+        cmd.cmdExecuteString("menu_multiplayer");
+        for (let i = 0; cursorLabel() !== "Remove a player" && i < 5; i++) {
+          menu_dispatch.mKeydown(keyCodes.K_DOWNARROW);
+        }
+        menu_dispatch.mKeydown(keyCodes.K_ENTER);
+        assertEqual(menuState.mState, menu_state_ns.m_players, "players");
+        fn();
+      },
+    });
+  } finally {
+    cls.state = state;
+    Object.assign(cl, { maxclients, playerentity, scores });
+  }
+}
+
+Deno.test("the host removes the chosen guest by slot, after a yes", async () => {
+  // the second name is in gold letters, the third tries to be a command
+  await playersScreen(["Ann", "\xc1\xee\xee", 'x";quit', "Ann"], () => {
+    assertEqual(
+      rowLabels().join("|"),
+      '#2 Ann|#3 Ann|#4 x";quit|#5 Ann',
+      "the others by name, the host left out",
+    );
+    press(keyCodes.K_DOWNARROW);
+    press(keyCodes.K_DOWNARROW);
+
+    press(keyCodes.K_ENTER);
+    press(keyCodes.K_ENTER); // NO is selected
+    assertEqual(queued(), "", "not without a yes");
+
+    press(keyCodes.K_ENTER);
+    press(121); // 'y'
+    assertEqual(queued(), "kick # 4", "the slot, never the name");
+  });
+});
+
+Deno.test("the players screen's cursor stays on its player, or on none", async () => {
+  await playersScreen(["Ann", "Bob"], () => {
+    press(keyCodes.K_DOWNARROW);
+    slotSays(1, "");
+    assertEqual(cursorLabel(), "#3 Bob", "one above left");
+    slotSays(1, "Cat");
+    slotSays(2, "Robert");
+    assertEqual(cursorLabel(), "#3 Robert", "one joined, and Bob renamed");
+
+    // gone and replaced by a namesake between two reads
+    slotSays(2, "");
+    slotSays(2, "Robert");
+    assertEqual(cursorLabel(), null, "another player: no cursor");
+    press(keyCodes.K_ENTER);
+    press(121); // 'y'
+    assertEqual(queued(), "", "so nobody to remove");
+
+    press(keyCodes.K_DOWNARROW);
+    cl.scores = cl.scores.map((s) => Object.assign(new Scoreboard(), s));
+    assertEqual(cursorLabel(), null, "a level change: choose again");
+  });
+});
+
+Deno.test("a slot that changes hands before the yes is not kicked", async () => {
+  await playersScreen(["Ann"], () => {
+    press(keyCodes.K_ENTER);
+    slotSays(1, "");
+    slotSays(1, "Ann");
+    press(121); // 'y'
+    assertEqual(queued(), "", "the new Ann stays");
+    assertEqual(rowLabels().at(-1), "That player has left", "and it says so");
+  });
+});
+
+Deno.test("only the host of a room has the players screen", async () => {
+  const { state } = cls;
+  try {
+    hostReply = () => Promise.resolve({ id: "ABCD2345", public: true });
+    await beginGame({
+      link: {},
+      then: () => {
+        menu_dispatch.mKeydown(keyCodes.K_ESCAPE);
+        cls.state = 2; // ca_connected
+        setLocalServerLink({ active: false, maxClients: 1 }, {}); // a guest
+        cmd.cmdExecuteString("menu_multiplayer");
+        assertEqual(menu_dispatch.mMenuRows().length, 4, "invite, no more");
+      },
+    });
+  } finally {
+    cls.state = state;
+  }
+});
