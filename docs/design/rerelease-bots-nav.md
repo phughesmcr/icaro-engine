@@ -33,7 +33,8 @@ Every rerelease progs (`quakec`, `_hipnotic`, `_rogue`, `_ctf`, `_mg1`,
   `RANGE_NEAR` or `RANGE_MID`. Only `PATH_IN_PROGRESS` matters: anything else
   falls through to `movetogoal(dist)`, as before. In the published source,
   `ai_run` calls `ai_pathtogoal` only if `USE_ADVANCED_PATHING` is defined
-  (`quakec/`, which nothing there defines) or in horde mode (mg1, mg3).
+  (`quakec/`; no `.qc` or `progs.src` file defines it) or in horde mode (mg1,
+  mg3).
 - No shipped QC calls `bot_movetopoint` or `bot_followentity`. They are an
   API for mods to steer a bot.
 - `bots/bot.qc` (base, hipnotic, rogue, ctf; not mg1 or mg3) defines
@@ -203,7 +204,8 @@ are evidence, not a specification.
 - Otherwise, per monster (edict number), a cached path: start node, goal
   node, the node list and the goal it was planned for. It is replanned when
   the goal has moved more than 64 units from the planned one, when the
-  monster has left the path, or at most every 0.5 s of game time.
+  monster has left the path, or at most every 0.5 s of game time. (QuakeShack
+  replans at 64 units too.)
 - Start and goal nodes: the nearest node by the grid that a `MOVE_NOMONSTERS`
   trace reaches from the monster's (or goal's) origin.
 - Search: A\* by straight-line distance over walk and teleport links. Jump,
@@ -214,7 +216,7 @@ are evidence, not a specification.
 - Walk-off-ledge links are left out of monster paths at first, because a
   walking monster won't step off. `svMovestep` traces the floor only to
   `STEPSIZE` (18) below the step, and a longer drop returns false (unless
-  `FL_PARTIALGROUND`); `svCheckBottom` also refuses edges. (read in
+  `FL_PARTIALGROUND`); `svCheckBottom` also refuses edges. (**confirmed** in
   `src/server/monster_move.ts`) The path would send it back to the same edge.
   QuakeShack's small monsters on random paths arrived 37% of the time on e1m1
   with drops in the graph and 86.3% without; on e1m3, 66-68% and 85.7%.
@@ -225,7 +227,8 @@ are evidence, not a specification.
   move as players through `svRunCmd`, so they can still take ledge links.
 - Moving: each call, take the exact yaw to the next node and step with
   `svStepDirection` by `movedist`; only when that step fails, `svNewChaseDir`
-  towards the node. Against steering that keeps its old heading, as
+  towards the node (which needs a deviation from the port: it takes an enemy
+  edict and returns nothing, so it needs a point and a result). Against steering that keeps its old heading, as
   `movetogoal` mostly does, this cut QuakeShack's frames without movement from
   3.5-6.2% to 0.1-1.4% (small monsters, drop-free paths). A step that only
   turns (`svStepDirection` undoes it and returns true) is still
@@ -241,7 +244,8 @@ are evidence, not a specification.
 - No rule for charging a visible enemy. QuakeShack charges only within 256
   units (from any distance stranded up to 7% more knights), and the QC already
   takes over with `movetogoal` closer than that: it asks for a path to a
-  visible enemy only from 500 units (melee) or 1000 (mixed). (read in `ai.qc`)
+  visible enemy only from 500 units (melee) or 1000 (mixed), or 400 and 800
+  for mg1's and mg3's nearsighted monsters. (**confirmed** in each `ai.qc`)
 - Large monsters (wider than 32, so the 64-wide hull) need their own link
   check: a `.nav` graph has one set of nodes and links for every size.
   QuakeShack's 64-wide box started in solid at 47.8% of its own e1m1 nodes.
