@@ -105,6 +105,7 @@ const _pmAirmoveWishdir = new Float32Array(3);
 const _pmCatposPoint = new Float32Array(3);
 const _pmWaterjumpFlatforward = new Float32Array(3);
 const _pmWaterjumpSpot = new Float32Array(3);
+const _pmWaterjumpSpot2 = new Float32Array(3);
 const _pmNudgeBase = new Float32Array(3);
 const _pmNudged = new Float32Array(3);
 const _pmWishEnd = new Float32Array(3);
@@ -423,6 +424,8 @@ let waterlevel = 0;
 let watertype = CONTENTS_EMPTY;
 let onladder = false;
 let frametime = 0;
+/** A walking jump that waits for the move's friction and acceleration */
+let jumpPending = false;
 
 /** Stores the bound state's work, then binds state and vars and loads it */
 function pmBind(state: PlayerMove, vars: Movevars): void {
@@ -1188,6 +1191,10 @@ function pmFlyMove() {
       }
       const dir = _pmFlymoveDir;
       crossProduct(planes[0], planes[1], dir);
+      // Deviation: QW doesn't normalise it, so a crease at 135 degrees halves
+      // the velocity along it each frame and a player hangs there, as with
+      // sv_gameplayfix_creasevelocity. DarkPlaces' SV_FlyMove normalises.
+      vectorNormalize(dir);
       const d = dotProduct(dir, pmove.velocity);
       vectorScale(dir, d, pmove.velocity);
     }
@@ -1230,8 +1237,13 @@ function pmFriction() {
 
   let friction = movevars.friction;
 
-  // if the leading edge is over a dropoff, increase friction
-  if (onground !== -1) {
+  // if the leading edge is over a dropoff, increase friction. Deviation: QW
+  // traces the player's box, which starts below the floor of its own hull
+  // and so almost never finds a ledge, and doubles friction whatever
+  // edgefriction says. This is NetQuake's SV_UserFriction (a point trace, the
+  // cvar's value) with Quakespasm-Spiked's rule that a trace starting inside
+  // solid isn't a ledge; NetQuake looks at the fraction alone.
+  if (onground !== -1 && movevars.edgefriction !== 1) {
     const start = _pmFrictionStart;
     const stop = _pmFrictionStop;
     start[0] = stop[0] = pmove.origin[0] + vel[0] / speed * 16;
@@ -1239,10 +1251,10 @@ function pmFriction() {
     start[2] = pmove.origin[2] + playerMins[2];
     stop[2] = start[2] - 34;
 
-    const trace = tracePlayerMove(start, stop);
+    const trace = nqTraceMove(start, stop, true);
 
-    if (trace.fraction === 1) {
-      friction *= 2;
+    if (trace.fraction === 1 && !trace.startsolid) {
+      friction *= movevars.edgefriction;
     }
   }
 
@@ -1683,8 +1695,18 @@ function pmAirMove() {
   if (onground !== -1) {
     pmove.velocity[2] = 0;
     pmAccelerate(wishdir, wishspeed, movevars.accelerate);
+    if (jumpPending) {
+      // every test in jumpButton held when jumpPending was set
+      jumpPending = false;
+      jumpButton();
+      checkVelocity();
+    }
     pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime;
-    pmGroundMove();
+    if (onground === -1) {
+      pmFlyMove();
+    } else {
+      pmGroundMove();
+    }
   } else {
     // not on ground, so little effect on velocity
     pmAirAccelerate(wishdir, wishspeed, movevars.accelerate);
@@ -1842,17 +1864,24 @@ function checkWaterJump() {
   flatforward[2] = 0;
   vectorNormalize(flatforward);
 
+  // Deviation: QW tests two points with pointContents, which skips solid
+  // brush entities and misses a ledge thinner than 8 units. As id1's
+  // CheckWaterJump (client.qc) and Quakespasm-Spiked's PM_CheckWaterJump, two
+  // lines through the brushes of any entity: a wall at the waist, open at the
+  // eyes. (QSS tries the waist again 2 units up, to cover NetQuake's order of
+  // checks and water level; this code has one order.)
   const spot = _pmWaterjumpSpot;
-  vectorMA(pmove.origin, 24, flatforward, spot);
+  const spot2 = _pmWaterjumpSpot2;
+  vectorCopy(pmove.origin, spot);
   spot[2] += 8;
-  let cont = pointContents(spot);
-  if (cont !== CONTENTS_SOLID) {
+  vectorMA(spot, 24, flatforward, spot2);
+  if (nqTraceMove(spot, spot2, true).fraction === 1) {
     return;
   }
 
   spot[2] += 24;
-  cont = pointContents(spot);
-  if (cont !== CONTENTS_EMPTY) {
+  spot2[2] += 24;
+  if (nqTraceMove(spot, spot2, true).fraction !== 1) {
     return;
   }
 
@@ -2733,10 +2762,21 @@ function runPlayerMove(): void {
     pmove.waterjumptime = 0;
   }
 
+  jumpPending = false;
   if (fly) {
     // no jump
   } else if (pmove.cmd.buttons & BUTTON_JUMP) {
-    jumpButton();
+    // Deviation: a jump from the ground waits for the move's friction and
+    // acceleration, as NetQuake's SV_ClientThink runs them before
+    // PlayerPreThink's jump, so a bunny hop loses its speed to friction on
+    // the landing frame. QW jumps first. Swimming, ladders and water jumps
+    // keep QW's order.
+    jumpPending = !pmove.dead && !(pmove.waterjumptime > 0) &&
+      waterlevel < 2 && onground !== -1 && !onladder &&
+      !(pmove.oldbuttons & BUTTON_JUMP);
+    if (!jumpPending) {
+      jumpButton();
+    }
   } else {
     pmove.oldbuttons &= ~BUTTON_JUMP;
   }

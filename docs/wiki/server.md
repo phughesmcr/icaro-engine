@@ -121,7 +121,7 @@ Known limits of prediction:
 | `map_checks` | IW | missing | |
 | Level titles in `maps`, `maps <gamedir>`, `maps_mod` | IW, QS | missing | the Maps menu has titles |
 | `sv_nqplayerphysics`: NetQuake's movement for walking players | QSS, FTE | missing | Quakespasm-Spiked's default |
-| `pm_bunnyfriction`: a moment of friction before a jump, as in NetQuake | QSS | missing | on by default there, with `pmove`; see Decisions |
+| `pm_bunnyfriction`: a moment of friction before a jump, as in NetQuake | QSS | done | always on, no cvar. A jump from the ground waits for the move's friction and acceleration, as in NetQuake; QSS does it by jumping after the move, which is later |
 | `pm_slidefix`, `pm_airstep` and QuakeWorld's other `pm_*` settings | QSS, FTE | missing | `pm_bunnyspeedcap` is done |
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
 | `EXT_DIMENSION_*`: layers of entities that see or touch only each other | FTE | missing | |
@@ -135,12 +135,6 @@ Known limits of prediction:
 - With a mission pack or Quoth, a player whose `.weapon` is 0 gets a `svc_clientdata`
   one byte short, and the client misreads the rest of the message. id and Ironwail have
   this bug; QuakeSpasm doesn't.
-- A swimmer can't climb out onto a door, a lift or any other brush entity, only onto
-  the world: `checkWaterJump` in `src/sim/pmove/pmove.ts` looks for the ledge with
-  `pointContents`, which skips solid entities, and misses a ledge thinner than about 8
-  units. NetQuake's jump, in QuakeC, finds both; so does Quakespasm-Spiked's `pmove`.
-- A walking player in a 135-degree corner still falls very slowly: `pmove` has the bug
-  that `sv_gameplayfix_creasevelocity` fixes, and doesn't read the cvar.
 - A flying or swimming monster that starts inside a wall moves through solid, as in
   id's.
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and the
@@ -176,15 +170,10 @@ predicts all but the last:
   flight makes no splash, because the water is checked only after a bounce.
 
 The second and third act only on NetQuake's physics. `pmove` counts any entity as
-ground whatever the cvar says, and has the third bug (see Open issues).
+ground whatever the cvar says, and always normalises the crease, as DarkPlaces does.
 
 What walking players lost when they moved to `pmove`. Each could be ported back:
 
-- the friction of the moment between landing and jumping again: `pmove` jumps first,
-  so bunny-hopping keeps more speed than in NetQuake;
-- `edgefriction`: `pmove` doubles friction at a ledge whatever it is set to, and
-  looks for the ledge with the player's whole box, so it rarely acts. The Local game
-  menu still has the slider;
 - `sv_nostep`;
 - `SV_TryUnstick`: a player who overlaps a corner by up to 2 units and walks straight
   at the wall stops, where NetQuake's walked on;
@@ -193,8 +182,7 @@ What walking players lost when they moved to `pmove`. Each could be ported back:
 - `SV_WallFriction`, the drag of facing a wall;
 - `SV_AirAccelerate`'s rounding of the wished direction;
 - `SV_CheckStuck`'s return to the last good position (`pmove` nudges the player
-  out instead);
-- id1's own test for a jump out of water (`pmove` has its own).
+  out instead).
 
 Positions travel in eighths of a unit, so a player can be a hair inside a wall on
 one side and not on the other (a float would take the same 4 bytes: see

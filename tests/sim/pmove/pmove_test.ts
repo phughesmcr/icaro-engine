@@ -36,6 +36,7 @@ import {
   pmWireCoord,
 } from "../../../src/sim/pmove/pmove.ts";
 import { hullNode, makeHull } from "../../support/hull.ts";
+import { nqAccelerate, nqFriction } from "../../../src/sim/nq_move.ts";
 
 // The move state these tests trace through, as one side would own it
 const pmove = createPlayerMove();
@@ -978,4 +979,203 @@ Deno.test("pm_bunnyspeedcap stops air strafing from gaining speed on the QW arm,
   assertNear(air(1, 320), 320, 1e-3, "capped at sv_maxspeed");
   assert(air(1, 600) <= 600 + 1e-3, "a faster velocity isn't raised");
   assert(air(1, 600) > 590, "nor cut: " + air(1, 600));
+});
+
+/**
+ * NetQuake's landing frame with the jump held: SV_ClientThink's ground
+ * friction and acceleration, then PlayerPreThink's jump. The speed along x.
+ */
+function nqLandingJumpSpeed(vx, forwardmove, vars) {
+  const dt = 0.02;
+  const velocity = new Float32Array([vx, 0, 0]);
+  const speed = Math.abs(vx);
+  nqFriction(
+    velocity,
+    speed,
+    false,
+    vars.friction,
+    vars.edgefriction,
+    vars.stopspeed,
+    dt,
+  );
+  const wishspeed = Math.min(Math.abs(forwardmove), vars.maxspeed);
+  nqAccelerate(velocity, [1, 0, 0], wishspeed, vars.accelerate, dt);
+  return velocity[0];
+}
+
+Deno.test("a jump takes the landing frame's ground friction and acceleration first, as NetQuake does", () => {
+  const land = (vx, forwardmove) => {
+    const state = worldMove(stepWorld(), [40, 0, -7.969], forwardmove, 0);
+    state.cmd.buttons = BUTTON_JUMP;
+    state.velocity.set([vx, 0, 0]);
+    const vars = createMovevars();
+    playerMove(state, vars);
+    assertEqual(pmGetOnGround(state), -1, "jumped");
+    assertNear(state.velocity[2], 270 - 800 * 0.02, 1e-3, "jump height");
+    return [state.velocity[0], nqLandingJumpSpeed(vx, forwardmove, vars)];
+  };
+  for (const [vx, fwd] of [[320, 0], [320, 400], [600, 400], [600, 0]]) {
+    const [got, nq] = land(vx, fwd);
+    assertNear(got, nq, 1e-2, `${vx} at ${fwd}: ${got} vs NetQuake ${nq}`);
+  }
+});
+
+/**
+ * A floor whose surface is z -32 under hull 0 (a point) and z -8 under hull 1
+ * (the player), ending at a ledge: x 100 for the point, 116 for the player,
+ * whose hull the map's compiler grows 16 units
+ */
+function ledgeWorld() {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const hull = (edge, floor) =>
+    makeHull({
+      firstclipnode: 0,
+      lastclipnode: 1,
+      clipnodes: [
+        { planenum: 0, children: new Int16Array([CONTENTS_EMPTY, 1]) },
+        {
+          planenum: 1,
+          children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+        },
+      ],
+      planes: [plane(0, edge), plane(2, floor)],
+    });
+  return { hulls: [hull(100, -32), hull(116, -8)] };
+}
+
+Deno.test("friction over a ledge is the edgefriction cvar's, from a point trace ahead of the player", () => {
+  const slide = (x, edgefriction) => {
+    const state = worldMove(ledgeWorld(), [x, 0, -7.969], 0, 0);
+    state.velocity.set([320, 0, 0]);
+    const vars = createMovevars();
+    vars.edgefriction = edgefriction;
+    playerMove(state, vars);
+    const expected = new Float32Array([320, 0, 0]);
+    nqFriction(
+      expected,
+      320,
+      x > 84,
+      vars.friction,
+      edgefriction,
+      vars.stopspeed,
+      0.02,
+    );
+    return [state.velocity[0], expected[0]];
+  };
+  // the probe is 16 ahead: past the point hull's ledge from x 84 on
+  for (const [x, edge] of [[90, 4], [90, 0.5], [50, 4], [50, 0.5]]) {
+    const [got, nq] = slide(x, edge);
+    assertNear(got, nq, 1e-2, `x ${x}, edgefriction ${edge}: ${got} vs ${nq}`);
+  }
+});
+
+/**
+ * Water up to z 70 over the whole world, and a slab of a ledge 4 units thick
+ * (x 10 to 14) below z `top`, in the world or as a brush entity
+ */
+function ledgeWaterWorld(top, asEntity) {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const world = makeHull({
+    firstclipnode: 0,
+    lastclipnode: 3,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, 2]) },
+      {
+        planenum: 1,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_WATER]),
+      },
+      { planenum: 2, children: new Int16Array([3, 1]) },
+      { planenum: 3, children: new Int16Array([1, CONTENTS_SOLID]) },
+    ],
+    planes: [plane(0, 14), plane(2, 70), plane(0, 10), plane(2, top)],
+  });
+  const waterOnly = makeHull({
+    firstclipnode: 0,
+    lastclipnode: 0,
+    clipnodes: [
+      {
+        planenum: 0,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_WATER]),
+      },
+    ],
+    planes: [plane(2, 70)],
+  });
+  const slab = makeHull({
+    firstclipnode: 0,
+    lastclipnode: 2,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([CONTENTS_EMPTY, 1]) },
+      { planenum: 1, children: new Int16Array([2, CONTENTS_EMPTY]) },
+      {
+        planenum: 2,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [plane(0, 14), plane(0, 10), plane(2, top)],
+  });
+  return asEntity ?
+    { world: { hulls: [waterOnly, waterOnly] }, ent: { hulls: [slab, slab] } } :
+    { world: { hulls: [world, world] }, ent: null };
+}
+
+Deno.test("a swimmer climbs out onto a thin ledge, in the world or a brush entity", () => {
+  const swim = (top, asEntity) => {
+    const { world, ent } = ledgeWaterWorld(top, asEntity);
+    const state = worldMove(world, [0, 0, 60], 320, 0);
+    if (ent !== null) {
+      state.numphysent = 2;
+      const pe = state.physents[1];
+      pe.model = ent;
+      pe.origin.fill(0);
+      pe.contents = 0;
+    }
+    playerMove(state, createMovevars());
+    return state.waterjumptime > 0;
+  };
+  // the ledge's top is at z 80, 12 above the water's surface at z 70
+  assertEqual(swim(80, false), true, "a thin ledge in the world");
+  assertEqual(
+    swim(80, true),
+    true,
+    "a thin brush entity: door, lift, func_wall",
+  );
+  // a wall at the eyes' height isn't a ledge
+  assertEqual(swim(200, false), false, "a wall: world");
+  assertEqual(swim(200, true), false, "a wall: entity");
+});
+
+Deno.test("a player in air pressed into a 135-degree corner falls at gravity's pace, not half of it each frame", () => {
+  // two vertical walls, x 0 and the one through x + y = 0: their normals are
+  // 45 degrees apart, so the crease is a vertical line
+  const s = Math.SQRT1_2;
+  const hull = makeHull({
+    firstclipnode: 0,
+    lastclipnode: 1,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+      {
+        planenum: 1,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [{ normal: [1, 0, 0] }, { normal: [s, s, 0] }],
+  });
+  const state = worldMove({ hulls: [hull, hull] }, [4, 1, 1000], 0, 0);
+  const vars = createMovevars();
+  const frames = 10;
+  for (let i = 0; i < frames; i++) {
+    state.velocity[0] = -100;
+    state.velocity[1] = -30;
+    playerMove(state, vars);
+  }
+  const free = -vars.gravity * 0.02 * frames;
+  assertNear(state.velocity[2], free, 1, "vz " + state.velocity[2]);
 });
