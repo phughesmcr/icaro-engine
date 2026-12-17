@@ -6,6 +6,7 @@ import {
   MAX_DLIGHTS,
   MAX_EDICTS,
   MAX_MODELS,
+  MAX_SCOREBOARD,
   MAX_SOUNDS,
   MAX_VISEDICTS,
 } from "../sim/limits.ts";
@@ -62,6 +63,12 @@ export class LightStyle {
     this.map = "";
   }
 }
+
+/**
+ * Not in C: how often each player slot has been emptied (svc_updatename with no
+ * name), by which a menu tells that a slot changed hands. Kept across levels.
+ */
+export const clSlotDepartures = new Uint32Array(MAX_SCOREBOARD);
 
 /** @see WinQuake/client.h scoreboard_t */
 export class Scoreboard {

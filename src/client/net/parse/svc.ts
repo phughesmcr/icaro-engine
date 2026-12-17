@@ -41,7 +41,13 @@ import {
   PROTOCOL_ICARO,
   svcdp_pointparticles1,
 } from "../../../net/protocol/protocol_defs.ts";
-import { cl, clEnsureEntities, clLightstyle, cls } from "../../session.ts";
+import {
+  cl,
+  clEnsureEntities,
+  clLightstyle,
+  cls,
+  clSlotDepartures,
+} from "../../session.ts";
 import { vectorCopy } from "../../../sim/mathlib.ts";
 import { vParseDamage } from "../../view/view.ts";
 import { modForName } from "../../../sim/model/load.ts";
@@ -279,7 +285,9 @@ export function clParseSvcUpdatename(_cmd: number) {
   }
   // svc_serverinfo allocates cl.scores; C reads it unchecked. QuakeSpasm
   // q_strlcpy's into name[MAX_SCOREBOARDNAME]: at most 31 characters are kept
-  cl.scores[i].name = msgReadString().slice(0, MAX_SCOREBOARDNAME - 1);
+  const name = msgReadString().slice(0, MAX_SCOREBOARDNAME - 1);
+  cl.scores[i].name = name;
+  if (name === "") clSlotDepartures[i]++;
   if (clState.csqcPlayerInfoChanged !== null) clState.csqcPlayerInfoChanged(i);
 }
 
