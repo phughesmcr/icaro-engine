@@ -111,7 +111,10 @@ function clearStorage() {
   const stale = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (/^(quake_config|quake_cvar_|icaro_file_|[a-z]+_config|[a-z]+_files_)/.test(key)) stale.push(key);
+    if (
+      /^(quake_config|quake_cvar_|icaro_file_|[a-z]+_config|[a-z]+_files_)/
+        .test(key)
+    ) stale.push(key);
   }
   for (const key of stale) localStorage.removeItem(key);
 }
