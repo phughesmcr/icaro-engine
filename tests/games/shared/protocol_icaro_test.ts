@@ -30,6 +30,7 @@ import {
 } from "../../../src/net/msg_state.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
 import { svUser } from "../../../src/server/state.ts";
+import { EntityState } from "../../../src/sim/entity_types.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../../src/render/world_surfaces.ts");
@@ -1125,7 +1126,7 @@ const NUMBERS = [1023, 1024, 8191, 9999, MAX_EDICTS - 1];
 function fillPacket(p, alpha) {
   p.numEntities = NUMBERS.length;
   for (let i = 0; i < NUMBERS.length; i++) {
-    const s = p.state(i);
+    const s = new EntityState();
     s.number = NUMBERS[i];
     s.modelindex = 256 + i * 900;
     s.frame = 7;
@@ -1134,6 +1135,7 @@ function fillPacket(p, alpha) {
     s.origin[2] = 30000 - i * 0.125;
     s.angles[1] = 90;
     s.alpha = alpha[i];
+    p.store(i, s);
   }
 }
 
@@ -1163,8 +1165,8 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
     // entity, another is removed
     const second = new PacketEntities();
     fillPacket(second, [0, 200, ENTALPHA_ZERO, ENTALPHA_ONE, 2]);
-    second.state(2).copyFrom(second.state(3));
-    second.state(3).copyFrom(second.state(4));
+    second.copy(2, second, 3);
+    second.copy(3, second, 4);
     second.numEntities = 4; // 8191 is gone
     const frames = [];
     for (let i = 0; i < 64; i++) {
@@ -1190,7 +1192,8 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
       const a = clGetEntityFrame(10).packetEntities;
       assertEqual(a.numEntities, NUMBERS.length, "full update entity count");
       for (let i = 0; i < NUMBERS.length; i++) {
-        const s = a.entities[i], w = first.entities[i];
+        const s = a.load(i, new EntityState());
+        const w = first.load(i, new EntityState());
         assertEqual(s.number, w.number, `number ${i}`);
         assertEqual(s.modelindex, w.modelindex, `model ${i}`);
         assertEqual(s.origin[0], w.origin[0], `origin x ${i}`);
@@ -1202,14 +1205,14 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
       const b = clGetEntityFrame(11).packetEntities;
       assertEqual(b.numEntities, 4, "delta entity count");
       assertEqual(
-        [...Array(4).keys()].map((i) => b.entities[i].number).join(","),
+        [...Array(4).keys()].map((i) => b.number[i]).join(","),
         [1023, 1024, 9999, MAX_EDICTS - 1].join(","),
         "delta numbers",
       );
-      assertEqual(b.entities[1].alpha, 200, "alpha-only change");
-      assertEqual(b.entities[1].origin[0], 5001.5, "unchanged origin kept");
+      assertEqual(b.alpha[1], 200, "alpha-only change");
+      assertEqual(b.origin[3], 5001.5, "unchanged origin kept");
       assertEqual(
-        b.entities[3].modelindex,
+        b.modelindex[3],
         256 + 4 * 900,
         "unchanged model kept",
       );
@@ -1231,13 +1234,13 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
 
     const first = new PacketEntities();
     fillPacket(first, [0, 0, 0, 0, 0]);
-    for (let i = 0; i < FIRST.length; i++) first.state(i).frame = FIRST[i];
+    for (let i = 0; i < FIRST.length; i++) first.frame[i] = FIRST[i];
     const full = makeMsg(2048);
     svEmitPacketEntities({ deltaSequence: -1, frames: [] }, first, full);
 
     const second = new PacketEntities();
     fillPacket(second, [0, 0, 0, 0, 0]);
-    for (let i = 0; i < SECOND.length; i++) second.state(i).frame = SECOND[i];
+    for (let i = 0; i < SECOND.length; i++) second.frame[i] = SECOND[i];
     const frames = [];
     for (let i = 0; i < 64; i++) {
       frames.push({ entities: new PacketEntities() });
@@ -1262,10 +1265,10 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
       const a = clGetEntityFrame(20).packetEntities;
       const b = clGetEntityFrame(21).packetEntities;
       for (let i = 0; i < FIRST.length; i++) {
-        assertEqual(a.entities[i].frame, FIRST[i], `full frame ${i}`);
-        assertEqual(b.entities[i].frame, SECOND[i], `delta frame ${i}`);
+        assertEqual(a.frame[i], FIRST[i], `full frame ${i}`);
+        assertEqual(b.frame[i], SECOND[i], `delta frame ${i}`);
         assertEqual(
-          b.entities[i].origin[1],
+          b.origin[3 * i + 1],
           -12000.25,
           `origin after the frame ${i}`,
         );

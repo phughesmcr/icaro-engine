@@ -3,6 +3,7 @@
 
 import { assertEqual } from "../../../support/assert.ts";
 import { withServerBytes } from "../../../support/server_messages.ts";
+import { EntityState } from "../../../../src/sim/entity_types.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../../src/render/world_surfaces.ts");
@@ -109,7 +110,9 @@ Deno.test("a delta from a frame that never arrived or was flushed asks for a ful
 
     // frame 7 never arrived: its slot holds entities from some other frame
     const stale = clGetEntityFrame(7).packetEntities;
-    stale.state(0).number = 42;
+    const other = new EntityState();
+    other.number = 42;
+    stale.store(0, other);
     stale.numEntities = 1;
     parsePacket(8, 7);
     assertEqual(clGetValidSequence(), 0, "no delta from a missing frame");

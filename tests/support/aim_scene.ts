@@ -4,6 +4,7 @@
 
 import { makeBrushModel } from "./brush_model.ts";
 import { makeHull } from "./hull.ts";
+import { EntityState } from "../../src/sim/entity_types.ts";
 
 await import("./server_calls.ts");
 await import("./client_calls.ts");
@@ -107,7 +108,7 @@ export function snapshot(...things: Thing[]) {
   frame.invalid = false;
   frame.packetEntities.numEntities = things.length;
   things.forEach((thing, i) => {
-    const state = frame.packetEntities.state(i);
+    const state = new EntityState();
     // past the players, which are entities 1 and 2
     state.number = 3 + i;
     state.modelindex = thing.model;
@@ -116,6 +117,7 @@ export function snapshot(...things: Thing[]) {
     state.skin = 0;
     state.mins.set([-16, -16, -24]);
     state.maxs.set([16, 16, 40]);
+    frame.packetEntities.store(i, state);
     clEntities[3 + i].origin.set(
       state.solid === PS_BSP ? [0, 0, 0] : [
         thing.x,
