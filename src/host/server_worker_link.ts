@@ -405,6 +405,11 @@ function createServerWorker(worker: Worker): ServerWorker {
         pending.done(false);
       }
     },
+    invalidateSave(name) {
+      if (stopped === true) return;
+      if (lastSave === name) lastSave = null;
+      post({ t: "invalidsave", name });
+    },
     autosave(done) {
       if (stopped === true) {
         done(null);
