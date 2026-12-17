@@ -400,9 +400,9 @@ export async function engineStart(
   // id1's (each mounted with its loose files above its paks, as listed by
   // the web server), then static/ where this port has always kept custom
   // maps, below every pak
-  const looseDirs = [...gameDirs, id1dir];
-  if (id1dir !== "static") looseDirs.push("static");
-  comSetLooseFileBasePaths(looseDirs.map((dir) => dir + "/"));
+  const looseDirs = [...gameDirs, id1dir].map((dir) => dir + "/");
+  if (id1dir !== "static") looseDirs.push("static/");
+  comSetLooseFileBasePaths(looseDirs);
 
   // CD tracks play from music/trackNN.<ext> (QuakeSpasm/Ironwail
   // BGM_PlayCDtrack), looked up in the game directory first, then in

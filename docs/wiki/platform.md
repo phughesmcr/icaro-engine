@@ -55,7 +55,7 @@ of its loose files that Icaro's servers and `deno task client-build` write.
 | --- | --- | --- | --- |
 | Paks with any name, and `pak.lst` | QSS, FTE | done | |
 | Several game directories at once | IW, QSS | done | the game server takes one `-game` |
-| zip, pk3 and kpf archives | QSS, FTE | missing | zip is read only to unpack LibreQuake's download |
+| zip, pk3 and kpf archives | QSS, FTE | missing | zips are unpacked when they are added in the browser, never mounted |
 | Translated text | QS, IW | partial | from loose and pak files, not the rerelease's `QuakeEX.kpf` |
 | A built-in `default.cfg` when no pak has one | QS, IW | done | |
 | Listing and downloading add-ons | IW | missing | |

@@ -1147,32 +1147,62 @@ Deno.test("Intro_Gate: a folder name Icaro uses imports nothing", async () => {
   }
 });
 
-Deno.test("Intro_Gate: paks dropped on the page are imported", async () => {
+Deno.test("Intro_Gate: paks and zips dropped on the page are imported", async () => {
   const env = fakeEnv();
   await open("", env);
   const page = env.document.body.children[0];
   let prevented = 0;
   const event = {
     preventDefault: () => prevented++,
-    dataTransfer: { files: [{ name: "pak0.pak" }, { name: "notes.txt" }] },
+    dataTransfer: {
+      // a save needs the running game
+      files: [{ name: "pak0.pak" }, { name: "a.zip" }, { name: "s0.sav" }],
+    },
   };
   page.listeners.get("dragover")(event);
   await page.listeners.get("drop")(event);
   assert(prevented === 2, "the browser never opens a dropped file");
-  assert(env.imports.join() === "pak0.pak", env.imports.join());
+  assert(env.imports.join() === "pak0.pak,a.zip", env.imports.join());
   assert(
     env.document.focused.textContent === "Play Quake (shareware)",
     env.document.focused.textContent,
   );
 });
 
-Deno.test("Intro_Gate: a mod link takes the mod's pak, and needs pak1", async () => {
+Deno.test("Intro_Gate: an import shows how far it is and can be cancelled", async () => {
+  const env = fakeEnv();
+  let aborted = false;
+  env.importPaks = (_files, _mod, { signal, onProgress }) => {
+    onProgress("a.zip", 37, 100);
+    return new Promise((resolve) =>
+      signal.addEventListener("abort", () => {
+        aborted = true;
+        resolve({ lines: ["a.zip: cancelled"], paks: 0 });
+      })
+    );
+  };
+  await open("", env);
+  const { file } = fields(env);
+  file.files = [{ name: "a.zip" }];
+  const change = file.listeners.get("change")();
+  const status = env.document.getElementById("intro-add-status");
+  assert(status.textContent === "Adding a.zip: 30%", status.textContent);
+  const cancel = env.document.focused;
+  assert(cancel.textContent === "Cancel", cancel.textContent);
+  cancel.click();
+  await change;
+  assert(aborted && cancel.hidden, "cancelled, and the button goes");
+  assert(status.textContent === "a.zip: cancelled", status.textContent);
+  assert(env.document.focused === file, "back to the files");
+});
+
+Deno.test("Intro_Gate: a mod link takes the mod's files, and needs pak1", async () => {
   const store = stored("static/pak0.pak");
   const env = fakeEnv({ store });
   env.importPaks = async (_files, mod) => {
     const key = mod === null ?
       "static/pak1.pak" :
-      "static/" + mod + "/pak0.pak";
+      "static/" + mod + "/progs.dat";
     await store.put(key.toLowerCase(), new Blob(["PACK"]));
     return { lines: [], paks: 1 };
   };
