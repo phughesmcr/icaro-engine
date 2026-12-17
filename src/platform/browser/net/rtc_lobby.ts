@@ -791,10 +791,11 @@ function _rtcLobbyEndHost() {
  * hostShutdownServer ends the hosted room: its lobby socket closes, which
  * removes the room, and the exit rules it set go back to the C's defaults so
  * a later single-player game isn't affected. Before the room's own map has
- * spawned (the "disconnect" ahead of its "map"), this does nothing.
+ * spawned (the "disconnect" ahead of its "map"), this does nothing, unless
+ * spawnDropped: the player left, so that map isn't coming.
  */
-export function rtcLobbyServerShutdown(): void {
-  if (hostArmed === false) return;
+export function rtcLobbyServerShutdown(spawnDropped = false): void {
+  if (hostArmed === false && spawnDropped === false) return;
 
   hostArmed = false;
   if (hostSession !== null) {
