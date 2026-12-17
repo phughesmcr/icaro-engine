@@ -63,6 +63,12 @@ that two branches adding entries rarely touch the same lines:
   Licence: public domain, as John Carmack stated
   ([archived post](https://web.archive.org/web/20251111090805/https://nitter.tiekoetter.com/ID_AA_Carmack/status/1858891526996169135)).
 
+- **id Software's QuakeC.** `content/base/qc/defs.qc` shares its declarations,
+  and `client.qc`, `targets.qc`, `movers.qc` and `triggers.qc` follow parts of
+  it. Compiled into the base's `progs.dat`, which the client ships. Copyright id
+  Software. Licence: [GPL-2.0-or-later](LICENSE). Source:
+  [id-Software/Quake-Tools](https://github.com/id-Software/Quake-Tools/tree/master/qcc/v101qc).
+
 ## Images, icons and fonts
 
 All shipped in the repository or built into the client. None of them is id
