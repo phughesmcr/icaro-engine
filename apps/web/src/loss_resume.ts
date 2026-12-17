@@ -13,7 +13,7 @@ import {
   rtcLobbyHandOverRoom,
   rtcLobbyHostRoom,
 } from "../../../src/platform/browser/net/rtc_lobby.ts";
-import { sysPageURL } from "../../../src/platform/sys.ts";
+import { sysKeepGameURL, sysPageURL } from "../../../src/platform/sys.ts";
 import { cbufAddText } from "../../../src/console/cmd.ts";
 import { conPrintf } from "../../../src/console/console.ts";
 import { cvarVariableString } from "../../../src/console/cvar.ts";
@@ -69,6 +69,8 @@ export async function lossHostAgain(
 ): Promise<void> {
   await shown();
   const spawnCount = localServer().spawnCount;
+  // the map would take ?room= off the address the mark is bound to
+  sysKeepGameURL(true);
   cbufAddText(glResumeCommands(resume));
   rtcLobbyHostRoom(
     {
@@ -90,5 +92,5 @@ export async function lossHostAgain(
       resume.code,
       e instanceof Error ? e.message : String(e),
     );
-  });
+  }).finally(() => sysKeepGameURL(false));
 }

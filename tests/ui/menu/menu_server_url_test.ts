@@ -166,6 +166,27 @@ Deno.test("Sys_PageURL names the content the page runs, keeps a valid server=, a
   });
 });
 
+Deno.test("Sys_LeaveGameURL takes room= off the address, unless it is being kept", async () => {
+  const replaced: unknown[] = [];
+  await withGlobals({
+    location: fakeLocation("?room=AB12"),
+    history: {
+      replaceState: (_data: unknown, _unused: string, url: unknown) =>
+        replaced.push(url),
+    },
+  }, () => {
+    try {
+      sys.sysKeepGameURL(true);
+      sys.sysLeaveGameURL();
+      assertEqual(replaced.length, 0, "a room being brought back stays");
+    } finally {
+      sys.sysKeepGameURL(false);
+    }
+    sys.sysLeaveGameURL();
+    assertEqual(replaced.join(), "https://example.test/play/");
+  });
+});
+
 // Start Game
 
 const OPTIONS = {
