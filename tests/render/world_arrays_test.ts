@@ -13,6 +13,9 @@ const { worldBatchedMeshes } = await import(
 );
 const arrays = await import("../../src/render/world_arrays.ts");
 const THREE = await import("three");
+const { rShareBatchTextures } = await import(
+  "../../src/render/batched_mesh.ts"
+);
 const { rTexture, rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -271,6 +274,11 @@ Deno.test("R_BuildWorldMeshes shares a material across a key's regions and one t
     assert(
       near._indirectTexture === away._indirectTexture,
       "one indirect texture",
+    );
+    rShareBatchTextures(worldBatchedMeshes);
+    assert(
+      near._matricesTexture.image.data!.length > 0,
+      "sharing again keeps the pair",
     );
     for (const batch of worldBatchedMeshes) {
       for (let i = 0; i < batch.instanceCount; i++) {

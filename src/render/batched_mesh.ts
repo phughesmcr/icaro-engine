@@ -403,9 +403,14 @@ export function rShareBatchTextures(
   for (const batch of batches) {
     if (batch === largest) continue;
     const internals = batchInternals(batch);
+    // shared already: detaching would empty the pair every batch reads
+    if (internals._matricesTexture === _matricesTexture) continue;
     // never uploaded and now unused: free the arrays without waiting for a GC
-    (internals._matricesTexture.image.data!.buffer as ArrayBuffer).transfer(0);
-    (internals._indirectTexture.image.data.buffer as ArrayBuffer).transfer(0);
+    // (`?.`: Safari before 17.4 has no transfer, and leaves them to the GC)
+    (internals._matricesTexture.image.data!.buffer as ArrayBuffer).transfer?.(
+      0,
+    );
+    (internals._indirectTexture.image.data.buffer as ArrayBuffer).transfer?.(0);
     internals._matricesTexture = _matricesTexture;
     internals._indirectTexture = _indirectTexture;
   }
