@@ -338,6 +338,11 @@ export function comLoadFile(filename: string): ArrayBuffer | null {
   return defaultPakFs.loadFile(filename);
 }
 
+/** `comLoadFile` for a caller that frees the buffer; see `takeFile`. */
+export function comTakeFile(filename: string): ArrayBuffer | null {
+  return defaultPakFs.takeFile(filename);
+}
+
 /** Loads `filename` from the VFS as an exact Latin-1 string, or `null`. */
 export function comLoadFileAsString(filename: string): string | null {
   return defaultPakFs.loadFileAsString(filename);

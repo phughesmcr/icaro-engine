@@ -1843,6 +1843,47 @@ export class PakFileSystem {
   }
 
   /**
+   * `loadFile` for a caller that frees the buffer once it has read it: the
+   * bytes of a file that `ensureFile` can fetch again are handed over instead
+   * of copied, so a map isn't held twice while it loads.
+   */
+  takeFile(filename: string): ArrayBuffer | null {
+    const result = this.findFile(filename);
+    if (result === null) return null;
+    const { data, size } = result;
+    const { buffer } = data;
+    const owned = buffer instanceof ArrayBuffer && data.byteOffset === 0 &&
+      data.byteLength === size && buffer.byteLength === size;
+    if (!owned) return this.loadFile(filename);
+    const entry = this.#fetchedOnDemand(filename);
+    // only where the next read needs no fetch, or ensureFile is asked anyway
+    if (
+      entry === null || entry.data !== data ||
+      !this.#droppable(filename, entry)
+    ) {
+      return this.loadFile(filename);
+    }
+    entry.data = null;
+    return buffer;
+  }
+
+  /**
+   * Whether `entry`'s bytes can go right after a read: a later one reads them
+   * synchronously, or `releaseDecoded` would have dropped them anyway, so
+   * whoever wants them again already calls `ensureFile`.
+   */
+  #droppable(filename: string, entry: Packfile | LooseEntry): boolean {
+    const found = this.#locate(filename.toLowerCase(), filename);
+    if (found === null) return false;
+    if ("gamedir" in found) {
+      return (entry as LooseEntry).blob !== null && canReadBlobSync();
+    }
+    const readSync = found.pack.reader?.readSync;
+    return (entry as Packfile).onDemand === true ||
+      (readSync !== null && readSync !== undefined);
+  }
+
+  /**
    * Loads `filename` from the VFS as an exact Latin-1 string preserving raw
    * `0x80..0xFF` Quake charset bytes, or `null` if missing.
    */

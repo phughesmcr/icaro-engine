@@ -28,7 +28,11 @@ import {
 import { liquidAlphaLoad } from "./liquid_alpha.ts";
 import { textureAnimationTenths } from "./texture_anim.ts";
 import { viewRecordClock } from "./view_record.ts";
-import { worldDescBuild, worldDescExternals } from "./world_desc.ts";
+import {
+  surfaceRowsFree,
+  worldDescBuild,
+  worldDescExternals,
+} from "./world_desc.ts";
 
 /** What a new map starts again of the renderer's state (rState). */
 export interface NewMapState {
@@ -183,6 +187,7 @@ export function buildLightmaps(
     textureAnimationTenths(view.time),
   );
   scene.resources.loadWorld(desc);
+  surfaceRowsFree(desc);
   // loadWorld sized the changes for the pages: mark them from now on
   rLightmapChangesLoad(scene.tables.lightmaps);
   brushModelsLoad(scene);
