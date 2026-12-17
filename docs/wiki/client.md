@@ -82,6 +82,9 @@ Different from id:
   from; id quits (`Sys_Error`) for a few of them.
 - The quit prompt is a YES / NO for gamepads and touch, without id's messages.
 - The Setup menu has no Hostname row: a room takes its host's player name.
+- A new player in a browser gets a two-word name (`player_args.ts`
+  `playerNameRandom`), saved with the config; the Setup menu changes it. Dedicated
+  servers, headless runs and `?agent` pages keep `player`.
 - `cl_crossx` and `cl_crossy` exist and do nothing, as in GLQuake.
 
 Prediction:
