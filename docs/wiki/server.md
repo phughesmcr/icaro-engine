@@ -59,8 +59,9 @@ reloaded. The Deno hosts let go of the files of paks over 64 MB the same way.
 
 In single player the page says when each frame runs. A room keeps its own clock, so
 it runs on when the page doesn't: equal ticks of `sys_ticrate` seconds, in a browser
-and in Deno alike; `host_maxfps` paces the page's frames, not a room. One that falls more than 0.1 s
-behind drops the time, so an overloaded room slows down rather than catching up.
+and in Deno alike (`host_maxfps` paces the page's frames, not a room). One that falls
+more than 0.1 s behind drops the time, so an overloaded room slows down rather than
+catching up.
 
 In single player the page is a client like any other, and predicts. `reconnect`
 there joins the running level again (`svReconnect`); in the reference engines it
