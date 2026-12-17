@@ -11,8 +11,9 @@ await import("../support/server_calls.ts");
 await import("../../src/render/world_surfaces.ts");
 const common = await import("../../src/console/args.ts");
 const { hostFindMaxClients } = await import("../../src/host/startup.ts");
-const { hostPageHide, hostSetShutdownNoWait, hostShutdownServer } =
-  await import("../../src/host/abort.ts");
+const { hostPageHide, hostShutdownServer } = await import(
+  "../../src/host/abort.ts"
+);
 const server = await import("../../src/sim/rules_cvars.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const net = await import("../../src/net/socket.ts");
@@ -163,9 +164,10 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     quiet(() => hostPageHide());
     assertEqual(sent.length, 0, "no server, nothing sent");
 
-    // A backed-up connection: a closing tab tries once instead of waiting
-    // 3 s for the flush and 5 s in netSendToAll
+    // A backed-up connection gets what it is owed once, in order, and nothing
+    // waits: no loop here can drain it
     driver.canSendMessage = () => false;
+    sent.length = 0;
     closed = 0;
     svs.maxclients = 4;
     svs.clients = [
@@ -175,7 +177,8 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
       new Client(),
     ];
     const stuck = svs.clients[0];
-    stuck.message.cursize = 1; // a pending message the flush loop can't send
+    stuck.message.data[0] = 99;
+    stuck.message.cursize = 1; // a pending message, sent before the disconnect
     sv.active = true;
     const stuckStart = performance.now();
     quiet(() => hostPageHide());
@@ -184,24 +187,24 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
       true,
       "no wait on a backed-up connection",
     );
+    assertEqual(
+      sent.map((m) => m[0]).join(),
+      "99," + svc_disconnect,
+      "its pending message, then the disconnect",
+    );
     assertEqual(sv.active, false, "server shut down");
     assertEqual(closed, 1, "connection closed");
     assertEqual(stuck.active, false, "player dropped");
 
-    // A server Worker never waits either, single player included: what its
-    // page has read arrives only between its frames
+    // Nor does a server Worker: what its page has read arrives only between
+    // its frames
     closed = 0;
     svs.maxclients = 1;
     svs.clients = [remotePlayer()];
     svs.clients[0].message.cursize = 1;
     sv.active = true;
-    hostSetShutdownNoWait(true);
     const workerStart = performance.now();
-    try {
-      quiet(() => hostShutdownServer(false));
-    } finally {
-      hostSetShutdownNoWait(false);
-    }
+    quiet(() => hostShutdownServer(false));
     assertEqual(
       performance.now() - workerStart < 1000,
       true,

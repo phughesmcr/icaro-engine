@@ -77,7 +77,6 @@ export function loopSearchForHosts(_xmit: boolean): void {
   hostcache[0].map = sv.name;
   hostcache[0].users = netState.netActiveConnections;
   hostcache[0].maxusers = svs !== null ? svs.maxclients : 0;
-  hostcache[0].driver = LOOP_DRIVER;
   hostcache[0].cname = "local";
 }
 

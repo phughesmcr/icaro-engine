@@ -689,7 +689,7 @@ function _wsProtocolError(conn: WebSocketConnection, reason: string): void {
   conPrintf("WebSocket: " + reason + ", disconnecting\n");
   conn.connected = false;
   conn.error = new Error(reason);
-  conn.pendingMessages.length = 0;
+  conn.sequencer.clear();
 }
 
 /** Returns 0 = no message, 1 = reliable, 2 = unreliable, -1 = error */
@@ -730,8 +730,6 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
 
     szClear(netMessage);
     szWrite(netMessage, next.payload, next.payload.length);
-
-    sock.lastMessageTime = performance.now() / 1000;
 
     return next.reliable === true ? 1 : 2;
   }
