@@ -27,7 +27,7 @@ export interface FootprintRect {
 
 /**
  * What the touch controls know of the screen, in CSS pixels, for a HUD to keep
- * clear of: touch.ts writes it, csqc/screen_area.ts reads it. The insets are
+ * clear of: the touch controls write it, csqc/screen_area.ts reads it. The insets are
  * the safe area's, from each edge. The bar is the row of small buttons along
  * the top, measured from the top left: all 0 while the controls are away.
  * `active` is whether the player is playing by touch, in menus too: false once

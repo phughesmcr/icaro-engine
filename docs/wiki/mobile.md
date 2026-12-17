@@ -15,8 +15,13 @@ opened on one.
 
 ## In the code
 
-- `src/platform/browser/touch/`: `touch.ts` (the controls), `touch_layout.ts` and
-  `touch_editor.ts`.
+- `src/platform/browser/touch/`: `touch.ts` starts and stops the controls and is
+  what the rest of the engine imports. Beside it, one `touch_*.ts` per job: the
+  move stick, drag look, gyro, buttons, weapon wheel, button bar, menus and
+  keyboard, portrait card, fullscreen, aim assist and placement
+  (`touch_place.ts`). `touch_controls.ts` defines the buttons, `touch_dom.ts` the
+  elements and `touch_state.ts` what several modules write. `touch_layout.ts`
+  holds the layout profiles and `touch_editor.ts` edits them.
 - `src/platform/browser/`: `autosave.ts`, `context_loss.ts`, `wake_lock.ts` and
   `webxr.ts`.
 - `src/ui/menu/touch.ts`: the Touch Controls page and its Advanced page.
