@@ -44,10 +44,7 @@ import { type Cvar } from "../../../src/console/cvar_registry.ts";
 import { host_maxfps } from "../../../src/sim/rules_cvars.ts";
 import { HOST_NETINTERVAL } from "../../../src/sim/frame_clock.ts";
 import { hostInit } from "../../../src/host/startup.ts";
-import {
-  hostSetShutdownNoWait,
-  hostShutdownServer,
-} from "../../../src/host/abort.ts";
+import { hostShutdownServer } from "../../../src/host/abort.ts";
 import { hostWorkerFrame } from "../../../src/server/server_frame.ts";
 import {
   hostAutoSaveServer,
@@ -242,8 +239,6 @@ async function start(init: SWInit): Promise<void> {
   // As the dedicated server: no draw data, skins or .lit
   modSetLoadClientAssets(false);
   setLocalClient(pageClient);
-  // Acks come only between frames, so a shutdown can't wait for them
-  hostSetShutdownNoWait(true);
   hostSetChangelevelFetch(changelevelFetch);
   svSetSpawnNotice(spawnNotice);
   composeWorker();

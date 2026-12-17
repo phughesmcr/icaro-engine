@@ -266,4 +266,8 @@ export function hostBeginF(ctx: CmdExecutionContext) {
   // Not in C: moves of the level before may still arrive after serverinfo,
   // and their sequences would hold back this level's, which start again at 0
   client.moveSequence = -1;
+  // and so may their clc_delta. Reliable messages used to clear it here. From
+  // now, a delta for a snapshot sent before this one is ignored (svReadClientMessage)
+  client.deltaSequence = -1;
+  client.levelSequence = client.outgoingSequence;
 }

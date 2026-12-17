@@ -88,6 +88,11 @@ export function svSendServerinfo(client: Client): void {
 
   // the client restarts its move sequences with the level
   client.moveSequence = -1;
+  // and no snapshot of the old level is a base: it refuses a delta from one
+  client.deltaSequence = -1;
+  // and a clc_delta that was sent before this, for a snapshot sent before it,
+  // is for the old level's (svReadClientMessage)
+  client.levelSequence = client.outgoingSequence;
   // and its turns of the view
   svTeleportReset(client);
   // and its snapshots: sv.time starts again
