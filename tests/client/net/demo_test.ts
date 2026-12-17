@@ -83,7 +83,7 @@ TC_BindClientHost({
   clStopPlayback: demo.clStopPlayback,
 });
 
-Deno.test("demo recording writes each received non-keepalive message", async () => {
+Deno.test("a recording begins with the forced track and ends with a disconnect", async () => {
   const oldDriver = net.netDrivers[7];
   const driver = {};
   net.netDrivers[7] = driver;
@@ -177,31 +177,15 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
       "-1\n",
       "forced-track header",
     );
-    let offset = 3;
-    let view = new DataView(bytes.buffer, bytes.byteOffset + offset);
-    assertEqual(view.getInt32(0, true), 3, "recorded message length");
-    assertNear(view.getFloat32(4, true), 12.5, 1e-5, "recorded pitch");
-    assertNear(view.getFloat32(8, true), -90.25, 1e-5, "recorded yaw");
-    assertNear(view.getFloat32(12, true), 3.75, 1e-5, "recorded roll");
-    offset += 16;
-    assertEqual(bytes[offset++], 0x10, "recorded payload byte 0");
-    assertEqual(bytes[offset++], 0x20, "recorded payload byte 1");
-    assertEqual(bytes[offset++], 0x30, "recorded payload byte 2");
-
-    view = new DataView(bytes.buffer, bytes.byteOffset + offset);
-    assertEqual(view.getInt32(0, true), 2, "reliable message length");
-    assertNear(view.getFloat32(4, true), -1.5, 1e-5, "reliable message pitch");
-    assertNear(view.getFloat32(8, true), 2.25, 1e-5, "reliable message yaw");
-    assertNear(view.getFloat32(12, true), 180, 1e-5, "reliable message roll");
-    offset += 16;
-    assertEqual(bytes[offset++], 0x40, "reliable payload byte 0");
-    assertEqual(bytes[offset++], 0x50, "reliable payload byte 1");
-
-    view = new DataView(bytes.buffer, bytes.byteOffset + offset);
+    // what the connection received is not copied: a recording is made of the
+    // parsed state (see record_test.ts), so these bytes, which parse to
+    // nothing, are not in it, and it ends with a disconnect message
+    const end = bytes.length - 17;
+    const view = new DataView(bytes.buffer, bytes.byteOffset + end);
     assertEqual(view.getInt32(0, true), 1, "disconnect message length");
-    offset += 16;
-    assertEqual(bytes[offset++], svc_disconnect, "disconnect payload");
-    assertEqual(offset, bytes.length, "demo file end");
+    assertNear(view.getFloat32(4, true), -1.5, 1e-5, "disconnect pitch");
+    assertNear(view.getFloat32(8, true), 2.25, 1e-5, "disconnect yaw");
+    assertEqual(bytes[end + 16], svc_disconnect, "disconnect payload");
   } finally {
     if (recordingStarted === true) {
       cmd.cmdTokenizeString("stop");
@@ -751,5 +735,31 @@ Deno.test("a demo message of 64000 bytes (QuakeSpasm's MAX_MSGLEN) plays", () =>
     demo.clStopPlayback();
     cls.demonum = saved.demonum;
     cls.signon = saved.signon;
+  }
+});
+
+Deno.test("record while connected waits until the client is in the game", () => {
+  const saved = {
+    state: cls.state,
+    signon: cls.signon,
+    recording: cls.demorecording,
+    playback: cls.demoplayback,
+  };
+  try {
+    cls.state = ca_connected;
+    cls.demoplayback = false;
+    cls.demorecording = false;
+    // a signonnum 3 still to come would be written twice
+    for (const signon of [2, 3]) {
+      cls.signon = signon;
+      cmd.cmdTokenizeString("record early");
+      demo.clRecordF({ source: 1, client: null });
+      assertEqual(cls.demorecording, false, "signon " + signon);
+    }
+  } finally {
+    cls.state = saved.state;
+    cls.signon = saved.signon;
+    cls.demorecording = saved.recording;
+    cls.demoplayback = saved.playback;
   }
 });

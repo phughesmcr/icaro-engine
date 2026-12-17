@@ -152,13 +152,6 @@ export class ClientStatic {
   declare demonum: number;
   declare demos: string[];
   declare demorecording: boolean;
-  /**
-   * Recording started mid-game under PROTOCOL_ICARO: ask for no delta until a
-   * full packetentities arrives
-   *
-   * @see QW/client/client.h client_static_t.demowaiting
-   */
-  declare demowaiting: boolean;
   declare demoplayback: boolean;
   declare timedemo: boolean;
   declare demopaused: boolean;
@@ -191,7 +184,6 @@ export class ClientStatic {
     // demo recording info must be here, because record is started before
     // entering a map (and clearing ClientState)
     this.demorecording = false;
-    this.demowaiting = false;
     this.demoplayback = false;
     this.timedemo = false;
     this.demopaused = false; // Ironwail client.h: demo playback paused (demo.ts, host/commands/demo_loop.ts)
