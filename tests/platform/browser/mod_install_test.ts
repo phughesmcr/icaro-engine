@@ -253,6 +253,58 @@ Deno.test("modInstall leaves the store as it was when it fails or is cancelled",
   assertEquals(await stopped.dump(), before);
 });
 
+Deno.test("a failed removal fails only what isn't finished", async () => {
+  const files = ["pak0.pak", "a"].map((f) => part("static/foo/" + f));
+  const { store, map } = memoryStore(["static/foo/a"]);
+  const stuck: StorageStore = {
+    ...store,
+    remove: (key) =>
+      key === "install/record.json" ?
+        Promise.reject(new Error("held")) :
+        store.remove(key),
+  };
+  // the record stays, but every file is in place
+  await modInstall(stuck, files);
+  assertEquals(await map.get("static/foo/a")!.text(), "new");
+  await modRemove(stuck, ["static/foo/a"]);
+  assertEquals(map.has("static/foo/a"), false);
+
+  // a staged copy that stays fails the install, and nothing newer is written
+  // for the next settle to put it over
+  const staged: StorageStore = {
+    ...store,
+    remove: (key) =>
+      key.startsWith("install/files/") ?
+        Promise.reject(new Error("held")) :
+        store.remove(key),
+  };
+  await assertRejects(() => modInstall(staged, files), Error, "held");
+  await assertRejects(
+    () => modInstall(staged, [part("static/foo/pak0.pak", "newer")]),
+    Error,
+    "held",
+  );
+  await modStoredItems(store);
+  await modInstall(store, [part("static/foo/pak0.pak", "newer")]);
+  await modStoredItems(store);
+  assertEquals(await map.get("static/foo/pak0.pak")!.text(), "newer");
+
+  // a file that stays fails the removal, which is finished later
+  const held: StorageStore = {
+    ...store,
+    remove: () => Promise.reject(new Error("held")),
+  };
+  await assertRejects(
+    () => modRemove(held, ["static/foo/pak0.pak"]),
+    Error,
+    "held",
+  );
+  const listed = (await modStoredItems(held)).map((i) => i.key);
+  assertEquals(listed, ["static/foo/a"]);
+  await modStoredItems(store);
+  assertEquals(map.has("static/foo/pak0.pak"), false);
+});
+
 Deno.test("modStoredItems settles an install a closed tab left", async () => {
   // Runs an install in which the tab closes before the nth store operation,
   // then opens the store again: all of the files are there, or none

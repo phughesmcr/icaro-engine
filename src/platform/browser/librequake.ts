@@ -156,10 +156,16 @@ export async function lqParts(
   return { parts, stale, bytes };
 }
 
+// For cleanup: what stays behind mustn't replace the error, or the success,
+// that the cleanup follows
+function lqDiscard(store: StorageStore, key: string): Promise<void> {
+  return store.remove(key).catch(() => {});
+}
+
 /** Removes every stored part of every LibreQuake download. */
 async function lqRemoveParts(store: StorageStore): Promise<void> {
   for (const { key } of await store.list()) {
-    if (key.startsWith(UD_LQ_PARTS)) await store.remove(key);
+    if (key.startsWith(UD_LQ_PARTS)) await lqDiscard(store, key);
   }
 }
 
@@ -267,7 +273,7 @@ export async function lqDownload(
       // an overrun means the host serves another file: resuming would only
       // overrun again, so start from nothing next time
       if (e instanceof LQError && e.kind === "hash") {
-        for (const part of parts) await store.remove(part.key);
+        for (const part of parts) await lqDiscard(store, part.key);
       }
       if (lqIsQuota(e)) {
         throw new LQError(
@@ -413,8 +419,8 @@ export async function lqInstall(
 
 /** Removes LibreQuake's unpacked files and its manifest (manifest first). */
 async function lqRemoveFiles(store: StorageStore): Promise<void> {
-  await store.remove(UD_LQ_MANIFEST);
+  await lqDiscard(store, UD_LQ_MANIFEST);
   for (const { key } of await store.list()) {
-    if (key.startsWith(UD_LQ_PREFIX)) await store.remove(key);
+    if (key.startsWith(UD_LQ_PREFIX)) await lqDiscard(store, key);
   }
 }

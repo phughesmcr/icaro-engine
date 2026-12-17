@@ -372,8 +372,8 @@ export function udDemoName(filename: string): string {
   return safe.endsWith(".dem") ? safe : safe + ".dem";
 }
 
-// OPFS store, or null when this browser can't write a file from the page
-async function udOpenOpfs(): Promise<StorageStore | null> {
+/** The OPFS store, or null when this browser can't write a file from the page. */
+export async function udOpenOpfs(): Promise<StorageStore | null> {
   const storage = globalThis.navigator?.storage;
   if (typeof storage?.getDirectory !== "function") return null;
   const handle = globalThis.FileSystemFileHandle;
@@ -418,7 +418,14 @@ async function udOpenOpfs(): Promise<StorageStore | null> {
         throw e;
       }
     },
-    remove: (key: string) => dir.removeEntry(fname(key)).catch(() => {}),
+    remove: async (key: string) => {
+      try {
+        await dir.removeEntry(fname(key));
+      } catch (e) {
+        // a file already gone is removed; anything else left it there
+        if (udErrorField(e, "name") !== "NotFoundError") throw e;
+      }
+    },
   };
 }
 
