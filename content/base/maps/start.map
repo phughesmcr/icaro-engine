@@ -7,12 +7,9 @@
 "classname" "worldspawn"
 "wad" "icaro.wad"
 "message" "Icaro"
+"fog" "0.004 0.42 0.62 0.88"
+"skyfog" "0.75"
 "_minlight" "24"
-"_sunlight" "180"
-"_sunlight_mangle" "60 -65 0"
-"_sunlight_color" "255 240 210"
-"_sunlight2" "60"
-"_sunlight2_color" "170 200 255"
 // brush 0
 {
 ( -16 -16 -144 ) ( -16 -15 -144 ) ( -16 -16 -143 ) icaro_floor [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
@@ -1466,5 +1463,84 @@
 ( 160 584 96 ) ( 160 585 96 ) ( 161 584 96 ) trigger [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
 ( 160 640 0 ) ( 161 640 0 ) ( 160 640 1 ) trigger [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
 ( 256 584 0 ) ( 256 584 1 ) ( 256 585 0 ) trigger [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+}
+// entity 82
+{
+"classname" "light"
+"origin" "1100 320 352"
+"_sun" "1"
+"light" "90"
+"mangle" "60 -65 0"
+"_color" "255 240 210"
+"style" "20"
+}
+// entity 83
+{
+"classname" "light"
+"origin" "1132 320 352"
+"_sunlight2" "1"
+"light" "30"
+"_color" "170 200 255"
+"style" "20"
+}
+// entity 84
+{
+"classname" "light"
+"origin" "1164 320 352"
+"_sun" "1"
+"light" "85"
+"mangle" "200 -32 0"
+"_color" "255 170 110"
+"style" "21"
+}
+// entity 85
+{
+"classname" "light"
+"origin" "1196 320 352"
+"_sun" "1"
+"light" "85"
+"mangle" "20 -32 0"
+"_color" "255 130 70"
+"style" "22"
+}
+// entity 86
+{
+"classname" "light"
+"origin" "1228 320 352"
+"_sun" "1"
+"light" "36"
+"mangle" "110 -55 0"
+"_color" "130 160 255"
+}
+// entity 87
+{
+"classname" "light"
+"origin" "1260 320 352"
+"_sunlight2" "1"
+"light" "20"
+"_color" "100 130 255"
+}
+// entity 88
+{
+"classname" "env_day"
+"origin" "1292 320 352"
+"wait" "300"
+"count" "10"
+}
+// entity 89
+{
+"classname" "env_weather"
+"spawnflags" "1"
+"wait" "60"
+"delay" "40"
+// brush 0
+{
+( 656 0 -128 ) ( 656 1 -128 ) ( 656 0 -127 ) trigger [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 656 0 -128 ) ( 656 0 -127 ) ( 657 0 -128 ) trigger [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 656 0 -128 ) ( 657 0 -128 ) ( 656 1 -128 ) trigger [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 656 0 384 ) ( 656 1 384 ) ( 657 0 384 ) trigger [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 656 640 -128 ) ( 657 640 -128 ) ( 656 640 -127 ) trigger [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1680 0 -128 ) ( 1680 0 -127 ) ( 1680 1 -128 ) trigger [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
 }
 }

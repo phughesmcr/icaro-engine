@@ -23,13 +23,21 @@ function send(reply: string): void {
   peer.queue.push(new Uint8Array([clc_stringcmd, ...text, 0]));
 }
 
+/** A message without the hub's sky, a command at either end (sky.qc) */
+function withoutSky(msg: Uint8Array): Uint8Array {
+  const text = String.fromCharCode(...msg)
+    .replace(/^(?:\tfog [\d. ]+\n\0)+|(?:\tfog [\d. ]+\n\0)+$/g, "");
+  return Uint8Array.from(text, (c) => c.charCodeAt(0));
+}
+
 /**
  * The svc_signonnums in what the server has sent since the last call; each
  * ends its message. 1 comes with the serverinfo.
  */
 function signonnums(): number[] {
   const nums: number[] = [];
-  for (const msg of peer.reliable.splice(0) as Uint8Array[]) {
+  for (const sent of peer.reliable.splice(0) as Uint8Array[]) {
+    const msg = withoutSky(sent);
     if (msg.length < 2 || msg[msg.length - 2] !== svc_signonnum) continue;
     const num = msg[msg.length - 1];
     nums.push(num);

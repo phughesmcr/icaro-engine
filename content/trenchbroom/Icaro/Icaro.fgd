@@ -73,7 +73,37 @@
 		9 : "Slow strobe"
 		10 : "Failing fluorescent tube"
 		11 : "Slow pulse that stays lit"
+		20 : "env_day's sun at noon, and the light of its sky"
+		21 : "env_day's sun at dawn"
+		22 : "env_day's sun at dusk"
 	]
+	_sun(choices) : "A sun, that shines from the sky's brushes (light tool)" : 0 =
+	[
+		0 : "No"
+		1 : "Yes: mangle is the way it shines"
+	]
+	_sunlight2(choices) : "The light of the whole sky (light tool)" : 0 =
+	[
+		0 : "No"
+		1 : "Yes"
+	]
+	mangle(string) : "The way a sun shines: yaw pitch roll (light tool)"
+]
+
+@PointClass size(-8 -8 -8, 8 8 8) color(255 224 96) = env_day : "Day and night. Anywhere in the map; the suns are lights with the styles 20 to 22"
+[
+	wait(string) : "Seconds that a day takes" : "600"
+	count(string) : "Hour when the map starts, 0 to 24" : "10"
+]
+
+@SolidClass = env_weather : "Rain, now and then, in the open air this brush fills. One in a map"
+[
+	spawnflags(flags) =
+	[
+		1 : "Lightning and thunder" : 0
+	]
+	wait(string) : "Seconds it stays dry, about" : "90"
+	delay(string) : "Seconds it rains" : "40"
 ]
 
 @PointClass size(-8 -8 -8, 8 8 8) color(128 192 255) = ambient_water1 : "Sound of running water, nearby" []

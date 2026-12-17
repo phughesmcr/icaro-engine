@@ -140,6 +140,7 @@ Deno.test("base: the pak holds the core files", () => {
     "gfx/conback.lmp",
     "gfx/palette.lmp",
     "icaro-module.txt",
+    "particles/weather.cfg",
     "progs/pickup.mdl",
     "progs/player.mdl",
     "quake.rc",
@@ -162,7 +163,7 @@ Deno.test("base: the pak holds the core files", () => {
   }
   assertEqual(
     names.length,
-    want.length + 31 + 6 + 6 + 17 + 3,
+    want.length + 31 + 6 + 6 + 19 + 3,
     "directory size",
   );
   for (const name of BASE_COPIED_FILES) {
