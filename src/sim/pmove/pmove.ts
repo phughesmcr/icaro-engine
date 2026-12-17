@@ -1240,8 +1240,9 @@ function pmFriction() {
   // if the leading edge is over a dropoff, increase friction. Deviation: QW
   // traces the player's box, which starts below the floor of its own hull
   // and so almost never finds a ledge, and doubles friction whatever
-  // edgefriction says. As NetQuake's SV_UserFriction and Quakespasm-Spiked,
-  // this is a point trace and the cvar's value.
+  // edgefriction says. This is NetQuake's SV_UserFriction (a point trace, the
+  // cvar's value) with Quakespasm-Spiked's rule that a trace starting inside
+  // solid isn't a ledge; NetQuake looks at the fraction alone.
   if (onground !== -1 && movevars.edgefriction !== 1) {
     const start = _pmFrictionStart;
     const stop = _pmFrictionStop;
@@ -1695,10 +1696,9 @@ function pmAirMove() {
     pmove.velocity[2] = 0;
     pmAccelerate(wishdir, wishspeed, movevars.accelerate);
     if (jumpPending) {
+      // every test in jumpButton held when jumpPending was set
       jumpPending = false;
-      onground = -1;
-      pmove.velocity[2] += 270;
-      pmove.oldbuttons |= BUTTON_JUMP; // don't jump again until released
+      jumpButton();
       checkVelocity();
     }
     pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime;
