@@ -58,8 +58,8 @@ files therefore stops the server at its next map or restart, until the page is
 reloaded. The Deno hosts let go of the files of paks over 64 MB the same way.
 
 In single player the page says when each frame runs. A room keeps its own clock, so
-it runs on when the page doesn't: equal ticks, 72 a second in a browser (fewer if
-`host_maxfps` is lower) and `sys_ticrate` in Deno. One that falls more than 0.1 s
+it runs on when the page doesn't: equal ticks of `sys_ticrate` seconds, in a browser
+and in Deno alike; `host_maxfps` paces the page's frames, not a room. One that falls more than 0.1 s
 behind drops the time, so an overloaded room slows down rather than catching up.
 
 In single player the page is a client like any other, and predicts. `reconnect`
@@ -161,7 +161,7 @@ rerelease save goes to the game it names, over the running base.
 Defaults:
 
 - `sys_ticrate` is 1/60 for smoother multiplayer; id, QuakeSpasm and Ironwail
-  use 0.05. Only the game server uses it.
+  use 0.05. Rooms use it, in a browser (the page's value) and in Deno.
 - `sv_aim` is 1, which turns vertical autoaim off, as in QuakeSpasm and Ironwail.
   id's is 0.93.
 - `sv_altnoclip` is 0; QuakeSpasm and Ironwail use 1.

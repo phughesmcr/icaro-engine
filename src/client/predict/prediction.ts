@@ -106,9 +106,8 @@ export const cl_solid_players = new Cvar("cl_solid_players", "1");
  * drawn smoothly, a little in the past, between two snapshots they were sent
  * in (lerp.ts, or Ironwail cl_main.c CL_LerpPoint where that has no render
  * time). At 1 they are extrapolated from the newest, as QW's CL_LinkPlayers
- * does. A snapshot goes out each server tick: 60 a second from a dedicated
- * server (sys_ticrate), 72 from a browser-hosted room at the default
- * host_maxfps.
+ * does. A snapshot goes out each server tick: 60 a second at the default
+ * sys_ticrate, from a dedicated server or a browser-hosted room.
  */
 export const cl_predict_players = new Cvar("cl_predict_players", "0");
 
