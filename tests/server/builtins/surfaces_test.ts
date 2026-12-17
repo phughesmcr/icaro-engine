@@ -31,15 +31,15 @@ import { qcvm } from "../../../src/vm/progs_state.ts";
 // A model of two faces: a 64x64 floor at z = 0 facing up (surface 0), and the
 // same square at z = 100 facing down, on a plane that faces up (surface 1).
 function twoSquares() {
-  const vertexes = [0, 100].flatMap((z) =>
-    [[0, 0], [0, 64], [64, 64], [64, 0]].map(([x, y]) => ({
-      position: new Float32Array([x, y, z]),
-    }))
+  const vertexes = new Float32Array(
+    [0, 100].flatMap((z) =>
+      [[0, 0], [0, 64], [64, 64], [64, 0]].flatMap(([x, y]) => [x, y, z])
+    ),
   );
-  const edges = [[0, 0], [0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [
-    6,
-    7,
-  ], [7, 4]].map((v) => ({ v: new Uint32Array(v) }));
+  // deno-fmt-ignore
+  const edges = new Uint32Array([
+    0, 0, 0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4,
+  ]);
   // clockwise seen from the side a face looks from, as in a BSP
   const surfedges = new Int32Array([1, 2, 3, 4, -8, -7, -6, -5]);
   const face = (firstedge, dist, flags, name) => ({

@@ -15,6 +15,7 @@ import {
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
+  surfaceVertex,
   VERTEXSIZE,
 } from "../../sim/model/types.ts";
 import { CONTENTS_SOLID, MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
@@ -46,6 +47,8 @@ type Numbers = { [index: number]: number };
 // Cached buffers for buildSurfaceDisplayList colinear elimination (Golden Rule #4)
 const _colinearV1 = new Float32Array(3);
 const _colinearV2 = new Float32Array(3);
+/** The corner buildSurfaceDisplayList is at */
+const _corner = new Float32Array(3);
 
 // external references
 let nColinElim = 0;
@@ -59,7 +62,6 @@ let nColinElim = 0;
 export function buildSurfaceDisplayList(fa: MSurface, model: Model): void {
   // the model, which C reads from currentmodel and r_pcurrentvertbase, is a
   // loaded brush model; loadFaces gives every face a texinfo with a texture
-  const pedges = model.edges!;
   const vertexes = model.vertexes!;
   const lnumverts = fa.numedges;
   // create GLPoly equivalent
@@ -84,16 +86,9 @@ export function buildSurfaceDisplayList(fa: MSurface, model: Model): void {
     const vecT = info.vecs[1];
 
     for (let i = 0; i < lnumverts; i++) {
-      const lindex = model.surfedges![fa.firstedge + i];
-      let vec;
-
-      if (lindex > 0) {
-        const rPedge = pedges[lindex];
-        vec = vertexes[rPedge.v[0]].position;
-      } else {
-        const rPedge = pedges[-lindex];
-        vec = vertexes[rPedge.v[1]].position;
-      }
+      const v = surfaceVertex(model, fa, i, 1);
+      const vec = _corner;
+      for (let j = 0; j < 3; j++) vec[j] = vertexes[v + j];
 
       // texture coordinates
       let s = dotProduct(vec, vecS) + vecS[3];

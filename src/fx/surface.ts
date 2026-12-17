@@ -19,6 +19,7 @@ import {
   type Model,
   type MSurface,
   SURF_PLANEBACK,
+  surfaceVertex,
 } from "../sim/model/types.ts";
 import { cl, clEntities } from "../client/session.ts";
 import type { ParticleType } from "./particle_type.ts";
@@ -108,23 +109,21 @@ function modelEmitters(model: Model): Emitters | null {
       conDPrintf("Too many verts on sky surface\n");
       continue;
     }
-    const verts: Float32Array[] = [];
-    for (let v = 0; v < surface.numedges; v++) {
-      const e = model.surfedges![surface.firstedge + v];
-      const edge = model.edges![Math.abs(e)];
-      verts.push(model.vertexes![edge.v[e >= 0 ? 0 : 1]].position);
-    }
-    for (let v = 2; v < verts.length; v++) {
-      const o = verts[0], a = verts[v - 1], b = verts[v];
-      const ax = a[0] - o[0], ay = a[1] - o[1], az = a[2] - o[2];
-      const bx = b[0] - o[0], by = b[1] - o[1], bz = b[2] - o[2];
+    const verts = model.vertexes!;
+    for (let v = 2; v < surface.numedges; v++) {
+      const o = surfaceVertex(model, surface, 0);
+      const a = surfaceVertex(model, surface, v - 1);
+      const b = surfaceVertex(model, surface, v);
+      const ox = verts[o], oy = verts[o + 1], oz = verts[o + 2];
+      const ax = verts[a] - ox, ay = verts[a + 1] - oy, az = verts[a + 2] - oz;
+      const bx = verts[b] - ox, by = verts[b + 1] - oy, bz = verts[b + 2] - oz;
       const size = Math.hypot(
         ay * bz - az * by,
         az * bx - ax * bz,
         ax * by - ay * bx,
       );
       if (!(size > 0)) continue;
-      corners.push(o[0], o[1], o[2], ax, ay, az, bx, by, bz);
+      corners.push(ox, oy, oz, ax, ay, az, bx, by, bz);
       area.push(size);
       surfaces.push(surface);
       types.push(type);

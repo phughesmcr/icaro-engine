@@ -3,7 +3,7 @@
 
 import { sysError } from "../../platform/sys.ts";
 import { gl_subdivide_size } from "./refdef.ts";
-import { GLPoly, VERTEXSIZE } from "../../sim/model/types.ts";
+import { GLPoly, surfaceVertex, VERTEXSIZE } from "../../sim/model/types.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { FLT_MAX } from "../../sim/mathlib.ts";
 import type { Model, MSurface } from "../../sim/model/types.ts";
@@ -231,27 +231,13 @@ export function glPolyForUnlitSurface(fa: MSurface): void {
 
 /** The face's edges as a polygon: numedges vec3s, with room for a wrap vertex. */
 function warpFaceVerts(fa: MSurface): Float32Array {
-  // convert edges back to a normal polygon
-  const verts: number[] = [];
-  let numverts = 0;
+  // C reads loadmodel and its tables unchecked: Mod_LoadFaces sets them first
+  const vertexes = loadmodel!.vertexes!;
+  const arr = new Float32Array((fa.numedges + 1) * 3);
   for (let i = 0; i < fa.numedges; i++) {
-    // C reads loadmodel and its tables unchecked: Mod_LoadFaces sets them first
-    const lindex = loadmodel!.surfedges![fa.firstedge + i];
-
-    let vec: Float32Array;
-    if (lindex > 0) {
-      vec = loadmodel!.vertexes![loadmodel!.edges![lindex].v[0]].position;
-    } else {
-      vec = loadmodel!.vertexes![loadmodel!.edges![-lindex].v[1]].position;
-    }
-
-    verts.push(vec[0], vec[1], vec[2]);
-    numverts++;
+    const v = surfaceVertex(loadmodel!, fa, i, 1);
+    for (let j = 0; j < 3; j++) arr[i * 3 + j] = vertexes[v + j];
   }
-
-  // Allocate extra room for the wrap vertex (numverts+1) * 3
-  const arr = new Float32Array((numverts + 1) * 3);
-  for (let i = 0; i < numverts * 3; i++) arr[i] = verts[i];
   return arr;
 }
 

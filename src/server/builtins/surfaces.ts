@@ -25,6 +25,7 @@ import {
   type Model,
   type MSurface,
   SURF_PLANEBACK,
+  surfaceVertex,
 } from "../../sim/model/types.ts";
 import { progsDeps } from "../../vm/progs.ts";
 
@@ -42,17 +43,6 @@ function prSurface(model: Model | null): MSurface | null {
     return null;
   }
   return model.surfaces![model.firstmodelsurface + index];
-}
-
-// the position of a surface's vertex n (a view, not a copy)
-function prSurfaceVertex(
-  model: Model,
-  surf: MSurface,
-  n: number,
-): Float32Array {
-  const edge = model.surfedges![surf.firstedge + n];
-  const vertex = edge >= 0 ? model.edges![edge].v[0] : model.edges![-edge].v[1];
-  return model.vertexes![vertex].position;
 }
 
 function prReturnVector(x: number, y: number, z: number): void {
@@ -81,8 +71,9 @@ export function pfGetsurfacepoint(): void {
     prReturnVector(0, 0, 0);
     return;
   }
-  const p = prSurfaceVertex(model!, surf, n);
-  prReturnVector(p[0], p[1], p[2]);
+  const vertexes = model!.vertexes!;
+  const p = surfaceVertex(model!, surf, n);
+  prReturnVector(vertexes[p], vertexes[p + 1], vertexes[p + 2]);
 }
 
 /**
@@ -132,12 +123,16 @@ function prClipPointToSurface(
   const c = clipped;
   for (let i = 0; i < 3; i++) c[i] = point[i] + away * normal[i];
   const side = (surf.flags & SURF_PLANEBACK) !== 0 ? 1 : -1;
+  const vertexes = model.vertexes!;
   for (let e = surf.numedges - 1; e >= 0; e--) {
     const edge = model.surfedges![surf.firstedge + e];
-    const v = model.edges![Math.abs(edge)].v;
-    const v1 = model.vertexes![edge < 0 ? v[0] : v[1]].position;
-    const v2 = model.vertexes![edge < 0 ? v[1] : v[0]].position;
-    const dx = v1[0] - v2[0], dy = v1[1] - v2[1], dz = v1[2] - v2[2];
+    // v2 is the corner, v1 the edge's other end
+    const v1 = model.edges![Math.abs(edge) * 2 + (edge < 0 ? 0 : 1)] * 3;
+    const v2 = surfaceVertex(model, surf, e);
+    const x1 = vertexes[v1], y1 = vertexes[v1 + 1], z1 = vertexes[v1 + 2];
+    const dx = x1 - vertexes[v2];
+    const dy = y1 - vertexes[v2 + 1];
+    const dz = z1 - vertexes[v2 + 2];
     // the edge's outward normal in the plane
     let x = side * (dy * normal[2] - dz * normal[1]);
     let y = side * (dz * normal[0] - dx * normal[2]);
@@ -147,8 +142,7 @@ function prClipPointToSurface(
     x /= length;
     y /= length;
     z /= length;
-    const inside = (v1[0] - c[0]) * x + (v1[1] - c[1]) * y +
-      (v1[2] - c[2]) * z;
+    const inside = (x1 - c[0]) * x + (y1 - c[1]) * y + (z1 - c[2]) * z;
     if (inside < 0) {
       c[0] += inside * x;
       c[1] += inside * y;

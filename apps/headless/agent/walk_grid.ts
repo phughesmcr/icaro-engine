@@ -67,6 +67,7 @@ import {
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
+  surfaceVertex,
 } from "../../../src/sim/model/types.ts";
 
 // Node flags
@@ -503,13 +504,9 @@ function surfacePolygon(
 ): number {
   const n = s.numedges;
   for (let i = 0; i < n; i++) {
-    // a loaded brush model: the lumps are set
-    const lindex = model.surfedges![s.firstedge + i];
-    const v = lindex > 0 ?
-      model.vertexes![model.edges![lindex].v[0]] :
-      model.vertexes![model.edges![-lindex].v[1]];
-    xs[i] = v.position[0];
-    ys[i] = v.position[1];
+    const v = surfaceVertex(model, s, i, 1);
+    xs[i] = model.vertexes![v];
+    ys[i] = model.vertexes![v + 1];
   }
 
   return n;

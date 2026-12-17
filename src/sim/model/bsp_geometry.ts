@@ -27,11 +27,9 @@ import { FLT_MAX, vectorLength } from "../mathlib.ts";
 import {
   MAX_LIGHTMAP_SAMPLES,
   MAX_SURFACE_EXTENTS,
-  MEdge,
   MSurface,
   MSURFACE_SLAB_BYTES,
   MTexInfo,
-  MVertex,
   SURF_DRAWLAVA,
   SURF_DRAWSKY,
   SURF_DRAWSLIME,
@@ -356,7 +354,7 @@ export function loadLighting(ctx: BspLoadContext, lump: Lump): void {
   loadLightGrid(ctx);
 }
 
-/** Decodes `LUMP_VERTEXES` into slab-packed `MVertex` entries (`Mod_LoadVertexes`). */
+/** Decodes `LUMP_VERTEXES`, three floats a vertex (`Mod_LoadVertexes`). */
 export function loadVertexes(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
@@ -369,25 +367,19 @@ export function loadVertexes(ctx: BspLoadContext, lump: Lump): void {
 
   const count = filelen / SIZEOF_DVERTEX;
   const view = ctx.view;
-  const out = new Array<MVertex>(count);
+  const out = new Float32Array(count * 3);
 
   loadmodel.vertexes = out;
   loadmodel.numvertexes = count;
 
-  const slab = new ArrayBuffer(count * SIZEOF_DVERTEX);
-  for (let i = 0; i < count; i++) {
-    const v = new MVertex(slab, i * SIZEOF_DVERTEX);
-    const base = fileofs + i * SIZEOF_DVERTEX;
-    v.position[0] = view.getFloat32(base, true);
-    v.position[1] = view.getFloat32(base + 4, true);
-    v.position[2] = view.getFloat32(base + 8, true);
-    out[i] = v;
+  for (let i = 0; i < out.length; i++) {
+    out[i] = view.getFloat32(fileofs + i * 4, true);
   }
 }
 
 /**
- * Decodes `LUMP_EDGES` (`Mod_LoadEdges`) into `count + 1` slab-packed `MEdge`
- * entries (16-bit vertex indices for BSP29; 32-bit for `2PSB` / `BSP2`).
+ * Decodes `LUMP_EDGES` (`Mod_LoadEdges`), two vertex numbers an edge (16-bit in
+ * BSP29; 32-bit in `2PSB` / `BSP2`).
  */
 export function loadEdges(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
@@ -414,38 +406,26 @@ export function loadEdges(ctx: BspLoadContext, lump: Lump): void {
 
   const count = filelen / size;
   const view = ctx.view;
-  const out = new Array<MEdge>(count + 1);
+  const out = new Uint32Array((count + 1) * 2); // +1 edge (matches C allocation)
 
   loadmodel.edges = out;
   loadmodel.numedges = count;
 
-  const slab = new ArrayBuffer((count + 1) * 8);
   switch (ctx.format) {
     case BSP_FORMAT_29:
-      for (let i = 0; i < count; i++) {
-        const e = new MEdge(slab, i * 8);
-        const base = fileofs + i * SIZEOF_DEDGE;
-        e.v[0] = view.getUint16(base, true);
-        e.v[1] = view.getUint16(base + 2, true);
-        out[i] = e;
+      for (let i = 0; i < count * 2; i++) {
+        out[i] = view.getUint16(fileofs + i * 2, true);
       }
       break;
     case BSP_FORMAT_2PSB:
     case BSP_FORMAT_BSP2:
-      for (let i = 0; i < count; i++) {
-        const e = new MEdge(slab, i * 8);
-        const base = fileofs + i * SIZEOF_DLEDGE;
-        e.v[0] = view.getUint32(base, true);
-        e.v[1] = view.getUint32(base + 4, true);
-        out[i] = e;
+      for (let i = 0; i < count * 2; i++) {
+        out[i] = view.getUint32(fileofs + i * 4, true);
       }
       break;
     default:
       return assertNeverFormat(ctx.format);
   }
-
-  // +1 slot (matches C allocation)
-  out[count] = new MEdge(slab, count * 8);
 }
 
 /** Decodes `LUMP_SURFEDGES` into a signed `Int32Array` (`Mod_LoadSurfedges`). */
@@ -584,32 +564,32 @@ export function calcSurfaceExtents(
   // Deliberate deviation: the C reads past the edges and vertexes. Mod_LoadFaces
   // checked the surfedge range; these are the edge and vertex each one names,
   // the ones the renderer reads too.
-  const numedges = edges.length; // the C's count + 1
-  const numvertexes = vertexes.length;
+  const numedges = edges.length / 2; // the C's count + 1
+  const numvertexes = vertexes.length / 3;
   for (let i = 0; i < s.numedges; i++) {
     const e = surfedges[s.firstedge + i];
     const edge = e >= 0 ? e : -e;
     if (edge >= numedges) {
       comHostError("CalcSurfaceExtents: bad edge " + e);
     }
-    const vnum = e >= 0 ? edges[edge].v[0] : edges[edge].v[1];
-    // the renderer reads edge 0's v[1] (lindex > 0), so check both of its
+    const vnum = edges[edge * 2 + (e >= 0 ? 0 : 1)];
+    // the renderer reads edge 0's end (surfaceVertex), so check both of its
     if (
-      vnum >= numvertexes || (e === 0 && edges[0].v[1] >= numvertexes)
+      vnum >= numvertexes || (e === 0 && edges[1] >= numvertexes)
     ) {
       comHostError("CalcSurfaceExtents: bad vertex in edge " + e);
     }
-    const v = vertexes[vnum];
-
-    const p = v.position;
+    const x = vertexes[vnum * 3];
+    const y = vertexes[vnum * 3 + 1];
+    const z = vertexes[vnum * 3 + 2];
     // The C's float val: summed in double, then rounded, as light compilers do.
     // Unrounded, a scaled texture can end just past a sample and the face reads
     // its lightmap one sample too wide.
     const val0 = Math.fround(
-      p[0] * vec0[0] + p[1] * vec0[1] + p[2] * vec0[2] + vec0[3],
+      x * vec0[0] + y * vec0[1] + z * vec0[2] + vec0[3],
     );
     const val1 = Math.fround(
-      p[0] * vec1[0] + p[1] * vec1[1] + p[2] * vec1[2] + vec1[3],
+      x * vec1[0] + y * vec1[1] + z * vec1[2] + vec1[3],
     );
     if (val0 < mins0) mins0 = val0;
     if (val0 > maxs0) maxs0 = val0;

@@ -55,7 +55,7 @@ function describe(mod) {
       null :
       (nodeIdx.has(n) ? "n" + nodeIdx.get(n) : "l" + leafIdx.get(n));
   return JSON.stringify({
-    edges: mod.edges.map((e) => Array.from(e.v)),
+    edges: Array.from(mod.edges),
     surfaces: mod.surfaces.map((
       s,
     ) => [
@@ -236,6 +236,26 @@ Deno.test("BSP2 reads node bounds as floats past the short range", () => {
   assertEqual(mod.leafs[1].minmaxs[4], 70000, "leaf maxs");
 });
 
+Deno.test("a surface's corners follow its surfedges, and 0 names either end", () => {
+  const map = smallMap();
+  map.edges[0] = [4, 1];
+  map.surfedges[0] = 0;
+  const points = (ids) => JSON.stringify(ids.map((v) => map.vertexes[v]));
+  for (const format of [false, true, "2psb"]) {
+    const mod = loadBsp(writeMap(format, map));
+    const corners = (surf, zeroEnd) =>
+      JSON.stringify(Array.from({ length: surf.numedges }, (_, n) => {
+        const v = types_mod.surfaceVertex(mod, surf, n, zeroEnd);
+        return Array.from(mod.vertexes.subarray(v, v + 3));
+      }));
+    const [square, triangle] = mod.surfaces;
+    assertEqual(corners(square), points([4, 1, 2, 3]), "edge 0's start");
+    assertEqual(corners(square, 1), points([1, 1, 2, 3]), "edge 0's end");
+    assertEqual(corners(triangle), points([3, 2, 4]), "a reversed edge");
+    assertEqual(corners(triangle, 1), points([3, 2, 4]), "signs decide");
+  }
+});
+
 Deno.test("BSP2 node children past 16 bits, and bad children map to the solid leaf", () => {
   // 70000 nodes: the root's front child is node 69999
   const map = smallMap();
@@ -358,7 +378,7 @@ Deno.test("BSP2 edge vertex numbers and marksurfaces past 16 bits", () => {
   map.leafs[2].firstmark = 3;
 
   const mod = loadBsp(writeMap(true, map));
-  assertEqual(mod.edges[7].v[1], far, "edge vertex past 65535");
+  assertEqual(mod.edges[7 * 2 + 1], far, "edge vertex past 65535");
   assertEqual(
     mod.leafs[1].firstmarksurface[2],
     mod.surfaces[far],
