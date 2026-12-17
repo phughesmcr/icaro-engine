@@ -312,7 +312,6 @@ function createServerWorker(worker: Worker): ServerWorker {
       return Promise.reject(new Error("the server Worker stopped"));
     }
     return new Promise((resolve, reject) => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
       calls.send(
         "probed",
         // throws, and so rejects, for args that can't be cloned
@@ -324,7 +323,7 @@ function createServerWorker(worker: Worker): ServerWorker {
           else reject(new Error(reply.error));
         },
       );
-      timer = hungTimer();
+      const timer = hungTimer(); // once posted
     });
   };
 
