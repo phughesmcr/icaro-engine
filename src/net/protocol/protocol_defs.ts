@@ -277,11 +277,14 @@ export const svcdp_trailparticles = 60;
 export const svcdp_pointparticles = 61;
 export const svcdp_pointparticles1 = 62;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new server messages (Ironwail
-// protocol.h). The client reads them under every protocol, PROTOCOL_ICARO
-// included, for mods that write them by hand; the server sends none itself.
+// protocol.h). The client reads them all under every protocol, PROTOCOL_ICARO
+// included. 37, 40 and 41 are for mods that write them by hand; the server
+// sends none of them itself.
 export const svc_skybox = 37; // [string] name
 export const svc_bf = 40; // no data
 export const svc_fog = 41; // [byte] density [byte] red [byte] green [byte] blue [short] time (hundredths)
+// 42 to 44 are what Icaro's server sends for its baselines and statics
+// (revision 7)
 export const svc_spawnbaseline2 = 42; // support for large modelindex, large framenum, alpha, using flags
 export const svc_spawnstatic2 = 43; // support for large modelindex, large framenum, alpha, using flags
 export const svc_spawnstaticsound2 = 44; // [coord3] [short] samp [byte] vol [byte] aten
