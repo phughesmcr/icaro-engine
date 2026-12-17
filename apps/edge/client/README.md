@@ -16,7 +16,7 @@ per file and 20,000 files per version.
 
 - `tools/client-build/build.js`: fills `apps/web/dist/` from an allowlist and bundles the engine
   (`deno task client-build`, or `deno task client-build-game <game>` for a
-  fork's game directory). It runs the steps; the rest is in five modules
+  fork's game directory). It runs the steps; the rest is in six modules
   that `apps/web/tests/client_build_test.js` drives:
   - `policy.js`: what may be deployed (the allowlist, the deny check, the
     `dist/` check);
@@ -24,6 +24,7 @@ per file and 20,000 files per version.
   - `bundle.js`: Vite's inputs and output, source maps, `sw.js` and
     `_headers`;
   - `join.js`: adds a game to a finished engine build;
+  - `game_settings.js`: checks a game's `icaro.json` and applies it to the page;
   - `licences.js`: the file of licence texts.
 - `wrangler.jsonc`: the Worker, its assets folder (`apps/web/dist/`) and the Custom
   Domain.
@@ -32,7 +33,7 @@ per file and 20,000 files per version.
 - `apps/web/dist/`: build output, gitignored. Never edit it by hand.
 
 Below, `dist/` is `apps/web/dist/`, and `build.js`, `policy.js`, `game_ship.js`,
-`bundle.js` and `join.js` are in `tools/client-build/`.
+`bundle.js`, `join.js` and `game_settings.js` are in `tools/client-build/`.
 
 ## What gets deployed
 
@@ -73,14 +74,15 @@ deno task client-build-game <game>
 ```
 
 It makes the engine build that `client-build` makes, then joins the game to it
-(`join.js`). The second step needs only the finished folder and the game's paks, and
+(`join.js`). The second step needs only the finished folder and the game's folder, and
 adds:
 
 - **The game's paks**, from the data folder (`$ICARO_DATA`, else `~/.quake`),
   never from git: `<data>/icaro/<game>/pak0.pak`, `pak1.pak`, ... go to
   `dist/static/icaro/<game>/` under the same names, lower-cased. Nothing else in
   the folder ships (the build lists what it left out), so keep `progs.dat`,
-  maps and the rest inside the paks. Each pak must be under 25 MiB.
+  maps and the rest inside the paks. Each pak must be under 25 MiB. The game's
+  `icaro.json` and the pictures it names are the exception (below).
 - **The default game**: `dist/index.html` gets
   `<meta name="icaro-game" content="<game>">`, and a visit whose URL names
   neither `?base=` nor `?game=` (a bare visit, a `?map=` or `?room=` link)
@@ -91,6 +93,48 @@ adds:
 - **Offline play**: `sw.js`'s `GAME_PAKS` lists the game's paks, which the
   worker keeps with Icaro's own (see "Headers and caching"), and `_headers`
   gives them the paks' `Content-Type`.
+
+#### The game's own page: icaro.json
+
+Without one, the page keeps Icaro's title, address and share card. With
+`<data>/icaro/<game>/icaro.json`, the build gives the page the game's own:
+
+```json
+{
+  "id": "swarm",
+  "name": "Swarm",
+  "shortName": "Swarm",
+  "description": "Hold out with your friends, wave after wave.",
+  "url": "https://swarm.example/",
+  "contact": "mailto:someone@swarm.example",
+  "icon": "icon.png",
+  "shareImage": "share.png"
+}
+```
+
+| Setting | Changes |
+| --- | --- |
+| `id` (required) | nothing; it must be `<game>` |
+| `name` (required) | the title, share card, installed app, loading screen and privacy page |
+| `shortName` | the installed app's short name; else `name` |
+| `description` (required) | the page's description, share card, installed app and loading screen |
+| `url` (required) | the canonical address and the share card. `https:`, the folder the page is served from, with no `?` or `#` |
+| `contact` | the privacy page's Contact section (`https:` or `mailto:`); left out, the section goes |
+| `icon` | the page's, app's and loading screen's icon: a PNG, 512 pixels square. Left out, Icaro's mark stays |
+| `shareImage` | the share card's picture, a PNG. Left out, the icon; with neither, no picture |
+
+`icon` and `shareImage` name files beside `icaro.json`, not paths. Icaro's iOS
+launch images are left out, so an installed game has none. The launcher's heading
+and text are still Icaro's, and its engine source and licence links always stay.
+
+`source`, `firstMap`, `players`, `rooms`, `lobby` and `touch`
+([the design](../../../docs/design/shipping-a-game.md#the-settings-file)) are
+checked, but nothing reads them yet, and the build says so. A setting that isn't
+listed, a missing required one or a bad value stops the build.
+
+The privacy page's other words stay, with the game's name for Icaro's. They
+describe Icaro's own site: a game hosted elsewhere must check what they say about
+Cloudflare and the lobby.
 
 What it refuses, before it touches `dist/`:
 

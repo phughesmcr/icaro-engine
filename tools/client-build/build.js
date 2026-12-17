@@ -49,6 +49,10 @@ import {
   Client_LicencesText,
 } from "./licences.js";
 import { Client_GameArg, Client_ReadGame, Client_Sha256 } from "./game_ship.js";
+import {
+  CLIENT_SETTINGS_FILE,
+  CLIENT_SETTINGS_UNUSED,
+} from "./game_settings.js";
 import { Client_JoinGame } from "./join.js";
 import {
   CLIENT_BASE_PAK,
@@ -133,11 +137,11 @@ async function readGame(dataDir, game, own) {
   } catch (e) {
     fail(e instanceof Error ? e.message : String(e));
   }
-  const { paks, skipped, compared } = result;
+  const { paks, skipped, compared, page } = result;
   if (skipped.length > 0) {
     console.log(
-      "client-build: not shipped (only " + dataDir + "icaro/" + game +
-        "/'s paks are): " + skipped.join(", "),
+      "client-build: not shipped from " + dataDir + "icaro/" + game + "/: " +
+        skipped.join(", "),
     );
   }
   console.log(
@@ -145,7 +149,27 @@ async function readGame(dataDir, game, own) {
       "with " + compared + " pak(s) of id's and commercial data in " +
       dataDir + (compared === 0 ? " (none found)" : ""),
   );
-  return paks;
+  if (page !== null) reportSettings(page.settings);
+  return { paks, page };
+}
+
+// Says what a game's icaro.json changes, and what of it does nothing yet
+function reportSettings(settings) {
+  console.log(
+    "client-build: " + CLIENT_SETTINGS_FILE + ": the page is " +
+      JSON.stringify(settings.name) + " at " + settings.url +
+      (settings.icon === undefined ? ", with Icaro's icons (no icon set)" : ""),
+  );
+  const unused = CLIENT_SETTINGS_UNUSED.filter((key) =>
+    Object.hasOwn(settings, key)
+  );
+  if (unused.length > 0) {
+    console.log(
+      "client-build: " + CLIENT_SETTINGS_FILE + ": " + unused.join(", ") +
+        " checked, but nothing reads " +
+        (unused.length === 1 ? "it" : "them") + " yet",
+    );
+  }
 }
 
 /** Throws if dist/ has a file over the asset limit; returns its size. */
@@ -326,8 +350,8 @@ async function main() {
 
   // a game directory's paks, checked before dist/ is touched
   const game = Client_GameArg(Deno.args);
-  const gamePaks = game === null ?
-    [] :
+  const { paks: gamePaks, page: pageSettings } = game === null ?
+    { paks: [], page: null } :
     await readGame(DataDir_Get(), game, [pak, enginePak]);
 
   const engine = await buildEngine(root, dist, files, [
@@ -337,12 +361,14 @@ async function main() {
     ...art,
   ]);
   // the same build with a game's files added
-  const { added, buildId } = game === null ?
-    { added: [], buildId: engine.buildId } :
-    await Client_JoinGame(dist, game, gamePaks);
+  const { added, removed, buildId } = game === null ?
+    { added: [], removed: [], buildId: engine.buildId } :
+    await Client_JoinGame(dist, game, gamePaks, pageSettings);
 
   // Check what actually landed in dist/, not just what was meant to
-  const expected = [...engine.written, ...added];
+  const expected = [...engine.written, ...added].filter((path) =>
+    removed.includes(path) === false
+  );
   const landed = (await listDist(dist, "", [])).sort();
   // the listings sit beside the paks, in folders such as id1/ that the deny
   // check refuses for any other file
