@@ -1101,66 +1101,62 @@ const gp_look_pitch = {
   value: 1,
   flags: URL_SAFE,
 };
-// Stick deadzones and response curve, named as in Ironwail's in_sdl.c. The
-// defaults keep the port's old feel (per-axis deadzones of 0.15 move and
-// 0.12 look, linear response); Ironwail's are 0.175, outer 0.02 and
-// exponent 2.
+// Stick deadzones and response curve, named and defaulted as in Ironwail's
+// in_sdl.c.
 const joy_deadzone_look = {
   name: "joy_deadzone_look",
-  string: "0.12",
-  value: 0.12,
+  string: "0.175",
+  value: 0.175,
   archive: true,
   flags: URL_SAFE,
 };
 const joy_deadzone_move = {
   name: "joy_deadzone_move",
-  string: "0.15",
-  value: 0.15,
+  string: "0.175",
+  value: 0.175,
   archive: true,
   flags: URL_SAFE,
 };
 const joy_outer_threshold_look = {
   name: "joy_outer_threshold_look",
-  string: "0",
-  value: 0,
+  string: "0.02",
+  value: 0.02,
   archive: true,
   flags: URL_SAFE,
 };
 const joy_outer_threshold_move = {
   name: "joy_outer_threshold_move",
-  string: "0",
-  value: 0,
+  string: "0.02",
+  value: 0.02,
   archive: true,
   flags: URL_SAFE,
 };
 const joy_exponent = {
   name: "joy_exponent",
-  string: "1",
-  value: 1,
+  string: "2",
+  value: 2,
   archive: true,
   flags: URL_SAFE,
 };
 const joy_exponent_move = {
   name: "joy_exponent_move",
-  string: "1",
-  value: 1,
+  string: "2",
+  value: 2,
   archive: true,
   flags: URL_SAFE,
 };
 // QuakeSpasm in_sdl.c (Ironwail dropped it): 0 ignores the gamepad
 // Ironwail in_sdl.c look speed in degrees per second at full deflection.
-// Deviation: the defaults are cl_yawspeed's and cl_pitchspeed's (140, 150),
-// which the look speed used before these existed, not Ironwail's 240 and 130.
 const joy_sensitivity_yaw = {
   name: "joy_sensitivity_yaw",
-  string: "140",
-  value: 140,
+  string: "240",
+  value: 240,
   archive: true,
 };
 const joy_sensitivity_pitch = {
   name: "joy_sensitivity_pitch",
-  string: "150",
-  value: 150,
+  string: "130",
+  value: 130,
   archive: true,
 };
 // Ironwail in_sdl.c: 1 inverts the look stick's pitch
@@ -1178,11 +1174,10 @@ const joy_swapmovelook = {
   archive: true,
 };
 // Ironwail in_sdl.c: how far a trigger is pressed to count as a key press.
-// Deviation: 0.5, the threshold used before this existed, not Ironwail's 0.2.
 const joy_deadzone_trigger = {
   name: "joy_deadzone_trigger",
-  string: "0.5",
-  value: 0.5,
+  string: "0.2",
+  value: 0.2,
   archive: true,
 };
 const joy_enable = {

@@ -122,7 +122,7 @@ rerelease save goes to the game it names, over the running base.
 | Saves in browser storage | — | done | deflated after the first three lines (`src/platform/save_store.ts`): an Arcane Dimensions `ad_tears` save is 3.3 million characters as a file and under 200,000 stored; export and import use plain `.sav` text |
 | Saves from the 2021 rerelease (version 6) | IW | done | `load <name> kex` takes no other version; a save from another game says how to switch to it, where Ironwail switches |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, contents from a model's skin | QSS, FTE | done | |
-| Fixes for old physics bugs, off by default | Icaro, QSS, DP | done | see Decisions |
+| Fixes for old physics bugs | Icaro, QSS, DP | done | most always on; two cvars, off; see Decisions |
 | `sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes` | QSS | done | off by default |
 | `sv_gameplayfix_elevators`: a lift nudges a player it would catch on | IW | done | on by default (2), as in Ironwail |
 | A dropped client's body stays visible | id | done | sent as a dead player |
@@ -167,22 +167,29 @@ Defaults:
 - `sv_altnoclip` is 0; QuakeSpasm and Ironwail use 1.
 
 Old physics bugs that id, QuakeSpasm and Ironwail keep, from Quake Info Pool's
-list. Each has a cvar, all 0, so Quake plays as it always did. The client
-predicts all but the last:
+list. A fix that no map or mod depends on is always on, with no cvar:
 
-- `sv_gameplayfix_maxvelocitylength` limits a velocity's length, not each axis.
-- `sv_gameplayfix_entityground` counts a player who stands on a monster, a box or
-  another player as on the ground.
-- `sv_gameplayfix_creasevelocity`: `SV_FlyMove` slides along a crease by the
-  cross product of two planes, which isn't a unit vector, so a player in a
-  135-degree corner loses half their speed each frame and hangs there.
+- A player who lands on a monster, a box or another player is on the ground, as in
+  QuakeWorld; id's counts only a brush entity. A monster is still grounded by a brush
+  alone, as in id's and QuakeWorld: gravity isn't added to one that is on the ground,
+  so it would hang in the air when what it stood on walked off or died.
+- `SV_FlyMove` slides along a crease by the cross product of two planes, which isn't
+  a unit vector, so a player in a 135-degree corner would lose half their speed each
+  frame and hang there. Icaro normalises it, as DarkPlaces does.
+- A grenade that crosses the water's surface in flight splashes; id checks the water
+  only after a bounce.
+
+Two fixes change gameplay that players know and are cvars, both 0, so Quake plays
+as it always did:
+
+- `sv_gameplayfix_maxvelocitylength` limits a velocity's length, not each axis; it
+  changes fast launches. The client predicts it.
 - `pm_bunnyspeedcap` stops strafe-jumping from gaining speed and leaves rocket
   jumps alone.
-- `sv_gameplayfix_tosssplash`: a grenade that crosses the water's surface in
-  flight makes no splash, because the water is checked only after a bounce.
 
-The second and third act only on NetQuake's physics. `pmove` counts any entity as
-ground whatever the cvar says, and always normalises the crease, as DarkPlaces does.
+The first acts only on NetQuake's physics, and the client predicts it: `_movevars`
+carries its bit. `pmove` counts any entity as ground and normalises the crease, as
+the server does, so they need no bits.
 
 What walking players lost when they moved to `pmove`. Each could be ported back:
 

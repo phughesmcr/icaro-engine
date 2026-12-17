@@ -84,6 +84,7 @@ const stubClient = {
   },
   hidesViewModel: () => false,
   hasWeapons: () => false,
+  weaponImpulseUsable: () => false,
   autoFireRules: () => null,
   downOnlyDives: () => true,
   wheelCoversWeapons: () => false,
