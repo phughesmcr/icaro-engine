@@ -183,12 +183,7 @@ Deno.test("client build: the cached task's files name every client file, so a ch
   const inputs = [
     ...CLIENT_FILES,
     ...[...CLIENT_DIRS, ...CLIENT_PAK_DIRS].map((dir) => dir + "**"),
-    // what Client_LibraryLicences reads of each. By name: Deno skips
-    // node_modules/ when it expands a glob
-    ...BUNDLED_PACKAGES.flatMap((name) => [
-      `node_modules/${name}/package.json`,
-      `node_modules/${name}/LICENSE`,
-    ]),
+    ...BUNDLED_PACKAGES.map((name) => `node_modules/${name}/**`),
   ];
   for (const input of inputs) {
     const covered = files.some((entry) =>

@@ -286,10 +286,8 @@
         "vendor/**",
         "deno.json",
         "deno.lock",
-        "node_modules/three/package.json",
-        "node_modules/three/LICENSE",
-        "node_modules/lean-qr/package.json",
-        "node_modules/lean-qr/LICENSE",
+        "node_modules/three/**",
+        "node_modules/lean-qr/**",
         "LICENSE"
       ],
       "output": [
