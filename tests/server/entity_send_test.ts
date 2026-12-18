@@ -163,6 +163,72 @@ Deno.test("SV_WritePlayersToClient keeps sending the body of a client that left 
   );
 });
 
+Deno.test("SV_WritePlayersToClient sends a held player as a live, silent client, not as a dead one", () => {
+  withSavedServer(() =>
+    withStrings(() => {
+      const edicts = prAllocEdicts(5, 105);
+      sv.modelPrecache = ["", "progs/player.mdl"];
+      sv.time = 1;
+      svs.maxclients = 2;
+      const clientOf = (i, fields) => ({
+        active: false,
+        spawned: false,
+        edict: edicts[i],
+        localtime: 0,
+        moveAge: 0,
+        lastcmd: {
+          forwardmove: 400,
+          sidemove: 0,
+          upmove: 0,
+          angles: [9, 8, 7],
+        },
+        ...fields,
+      });
+      const body = edicts[2];
+      body.v.modelindex = 1;
+      body.v.model = 0;
+      body.v.health = 100;
+      body.v.origin[0] = 100;
+      body.numLeafs = 1;
+      body.leafnums[0] = 0;
+      const write = () => {
+        const msg = makeMsg(1024);
+        svWritePlayersToClient(
+          svs.clients[0],
+          edicts[3],
+          new Uint8Array([1]),
+          msg,
+        );
+        return msg;
+      };
+
+      // its connection is gone; its player is still in the level
+      svs.clients = [
+        clientOf(1, {}),
+        clientOf(2, { spawned: true, held: true, heldInLevel: true }),
+      ];
+      let info = readPlayerinfo(write());
+      assertEqual(info.slot, 1, "sent");
+      assertEqual(
+        info.flags & PF_DEAD,
+        0,
+        "alive: prediction collides with it",
+      );
+      assertEqual(info.cmd.forwardmove, 0, "no stale command");
+
+      body.v.health = 0; // killed while away
+      info = readPlayerinfo(write());
+      assert((info.flags & PF_DEAD) !== 0, "dead once it is");
+
+      // held for a level it isn't in yet (signing on): not its body
+      body.v.health = 100;
+      svs.clients[1] = clientOf(2, { held: true, heldInLevel: false });
+      info = readPlayerinfo(write());
+      assert((info.flags & PF_DEAD) !== 0, "a body left from before");
+    })
+  );
+});
+
 Deno.test("SV_WritePlayersToClient sends a player's origin as floats, not rounded to an eighth", () => {
   withSavedServer(() =>
     withStrings(() => {

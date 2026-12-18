@@ -19,10 +19,12 @@ const _memory = new Map<string, Uint8Array>();
  * driver's validation ("rtc:<code>", or a ws:/wss: address).
  */
 export function netResumeRoom(host: string): string {
-  const lower = host.toLowerCase();
-  return lower.startsWith("rtc:") ?
-    "rtc:" + host.slice(4) :
-    lower.slice(0, 200);
+  // the scheme and host are not case sensitive, a path is
+  if (/^rtc:/i.test(host)) return "rtc:" + host.slice(4);
+  const m = /^(wss?:\/\/[^/?#]*)(.*)$/i.exec(host);
+  return m !== null ?
+    (m[1].toLowerCase() + m[2]).slice(0, 200) :
+    host.toLowerCase().slice(0, 200);
 }
 
 function _storage(): Storage | null {
@@ -42,14 +44,13 @@ function _hex(bytes: Uint8Array): string {
 }
 
 function _unhex(text: unknown): Uint8Array | null {
-  if (typeof text !== "string" || text.length !== HELLO_SECRET_BYTES * 2) {
+  // parseInt takes "0g" as 0 and " 1" as 1: only whole hex is a secret
+  if (typeof text !== "string" || !/^[0-9a-f]{32}$/.test(text)) {
     return null;
   }
   const out = new Uint8Array(HELLO_SECRET_BYTES);
   for (let i = 0; i < out.length; i++) {
-    const byte = parseInt(text.slice(i * 2, i * 2 + 2), 16);
-    if (Number.isNaN(byte)) return null;
-    out[i] = byte;
+    out[i] = parseInt(text.slice(i * 2, i * 2 + 2), 16);
   }
   return out;
 }

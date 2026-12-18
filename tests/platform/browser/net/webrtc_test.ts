@@ -202,10 +202,11 @@ async function rawJoiner(id, lobby) {
   return { pc, reliable, unreliable, received };
 }
 
-function helloBytes(version = ICARO_REVISION) {
-  const hello = net_framing.netBuildHello(
-    crypto.getRandomValues(new Uint8Array(16)),
-  );
+function helloBytes(
+  version = ICARO_REVISION,
+  secret = crypto.getRandomValues(new Uint8Array(16)),
+) {
+  const hello = net_framing.netBuildHello(secret);
   hello[5] = version;
   return hello;
 }
@@ -680,6 +681,35 @@ Deno.test("RTC: the host keeps a slow joiner past the reply timeout", async () =
     const reply = net_framing.netParseHandshakeReply(slow.received[0]);
     assertEqual(reply.status, net_framing.HANDSHAKE_ACCEPT, "accepted");
     assertEqual(svCheckForNewClients().length, 1, "host took the joiner");
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC: two hellos with one secret in a frame, the second is refused", async () => {
+  const teardown = setup();
+  try {
+    const lobby = makeLobby({ relay: false });
+    rtc.rtcSetSignaller(lobby);
+    const secret = crypto.getRandomValues(new Uint8Array(16));
+
+    const first = await rawJoiner("first", lobby);
+    const second = await rawJoiner("second", lobby);
+    first.reliable.send(helloBytes(ICARO_REVISION, secret));
+    await waitFor(() => first.received.length === 1, 1000, "first reply");
+    second.reliable.send(helloBytes(ICARO_REVISION, secret));
+    await waitFor(() => second.received.length === 1, 1000, "second reply");
+    assertEqual(
+      net_framing.netParseHandshakeReply(first.received[0]).status,
+      net_framing.HANDSHAKE_ACCEPT,
+      "the first is accepted",
+    );
+    assert(
+      net_framing.netParseHandshakeReply(second.received[0]).status !==
+        net_framing.HANDSHAKE_ACCEPT,
+      "the second, with the secret already waiting, is not",
+    );
+    assertEqual(svCheckForNewClients().length, 1, "one joiner for the server");
   } finally {
     await teardown();
   }

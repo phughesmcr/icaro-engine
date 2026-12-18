@@ -33,12 +33,13 @@ export function netNewQSocket(
   }
 
   const svs = netPort.svs;
+  let resumes = false;
   if (
     svs !== null &&
-    netState.netActiveConnections + pendingConnections >= svs.maxclients &&
-    netHoldsPlaceFor(secret) === false
+    netState.netActiveConnections + pendingConnections >= svs.maxclients
   ) {
-    return null;
+    if (netHoldsPlaceFor(secret) === false) return null;
+    resumes = true; // a full room, and its guest coming back
   }
 
   const sock = new NetSocket();
@@ -46,6 +47,7 @@ export function netNewQSocket(
   sock.connecttime = netState.netTime;
   sock.lastMessageTime = netState.netTime;
   netState.netActiveSockets.add(sock);
+  if (resumes) netState.netResumeQueued++;
   return sock;
 }
 

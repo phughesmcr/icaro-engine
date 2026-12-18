@@ -39,6 +39,12 @@ interface NetState {
   netTime: number;
   /** @see WinQuake/net_main.c net_activeconnections */
   netActiveConnections: number;
+  /**
+   * Web addition: sockets a full room took in for a guest returning to a
+   * place (netNewQSocket), not yet handed to the server; 0 once the drivers'
+   * queues are empty (netCheckNewConnections)
+   */
+  netResumeQueued: number;
   /** entries of hostcache filled by the last slist */
   hostCacheCount: number;
   slistInProgress: boolean;
@@ -58,6 +64,7 @@ export const netState: NetState = {
   netHostPort: 26000,
   netTime: 0,
   netActiveConnections: 0,
+  netResumeQueued: 0,
   hostCacheCount: 0,
   slistInProgress: false,
   listening: false,

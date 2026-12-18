@@ -1,6 +1,6 @@
 // resume_secret.ts: the secret a client sends in its hello, one per room.
 
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import {
   netResumeForget,
   netResumeForgetAll,
@@ -97,4 +97,31 @@ Deno.test("a copy can't change the kept secret, and a full store still gives one
 Deno.test("the room is the address's, whatever its case", () => {
   assertEquals(netResumeRoom("RTC:AbC"), "rtc:AbC");
   assertEquals(netResumeRoom("WSS://Host:4000"), "wss://host:4000");
+  // a path is case sensitive: two rooms named by case are two rooms
+  assertEquals(netResumeRoom("WSS://Host:4000/Room"), "wss://host:4000/Room");
+  assertEquals(netResumeRoom("ws://H/a/B?x=Y"), "ws://h/a/B?x=Y");
+});
+
+Deno.test("a stored value that isn't a whole hex secret is replaced, not part-read", () => {
+  for (
+    const bad of ["zz".repeat(16), "0g" + "00".repeat(15), "1 ".repeat(16)]
+  ) {
+    const store = fakeStorage();
+    store.items.set("icaro.resume.rtc:BAD", bad);
+    withStorage(store, () => {
+      const secret = netResumeSecret("rtc:BAD");
+      assertEquals(secret.length, 16);
+      assertNotEquals(hex(secret), hex(new Uint8Array(16)), bad);
+      assertEquals(
+        store.items.get("icaro.resume.rtc:BAD")!.length,
+        32,
+        "a new one is stored",
+      );
+      assert(
+        /^[0-9a-f]{32}$/.test(store.items.get("icaro.resume.rtc:BAD")!),
+        "whole hex",
+      );
+      netResumeForget("rtc:BAD");
+    });
+  }
 });

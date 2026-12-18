@@ -256,7 +256,11 @@ export async function serverPeer(
      */
     arrive(arrivingSecret = secret) {
       lost = false;
-      const sock = openSocket({
+      // as a driver takes it in: a full room refuses a stranger, so one that
+      // is there was queued while a slot was free
+      const sock = netQsocket.netNewQSocket(driver, 0, arrivingSecret) ??
+        openSocket({ driver });
+      Object.assign(sock, {
         driver,
         address,
         resumeSecret: arrivingSecret,

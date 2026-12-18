@@ -90,9 +90,10 @@ const net_messagetimeout = new Cvar("net_messagetimeout", "65");
 export function netCheckNewConnections(): NetSocket | null {
   setNetTime();
 
-  // svCheckForNewClients calls sysError when it gets a connection with no
-  // free client slot. Leave connections queued in their driver until a slot
-  // frees up (the driver times out ones that wait too long).
+  // Leave connections queued in their driver while no client slot is free
+  // (the driver times out ones that wait too long), except a guest returning
+  // to a place, which a full room let in (netNewQSocket) and svCheckForNewClients
+  // gives back its own slot.
   if (netHasFreeClientSlot() === false) {
     return null;
   }
@@ -108,10 +109,14 @@ export function netCheckNewConnections(): NetSocket | null {
     const ret = netDrivers[i].checkNewConnections();
     if (ret != null) {
       netFakeForget(ret); // a pooled qsocket that was once a client's
+      if (netState.netResumeQueued > 0 && ret.resumeSecret !== null) {
+        netState.netResumeQueued--;
+      }
       return ret;
     }
   }
 
+  netState.netResumeQueued = 0; // nothing is queued
   return null;
 }
 
@@ -123,15 +128,12 @@ function netHasFreeClientSlot(): boolean {
 
   const max = Math.min(svs.maxclients, svs.clients.length);
   for (let i = 0; i < max; i++) {
-    if (svs.clients[i] != null && !svs.clients[i].active) {
+    if (!svs.clients[i].active) {
       return true;
     }
-    // a full room still takes the guest who comes back to a connected
-    // client's place (svCheckForNewClients)
-    if (svs.clients[i]?.resumeSecret != null) return true;
   }
 
-  return false;
+  return netState.netResumeQueued > 0;
 }
 
 /**

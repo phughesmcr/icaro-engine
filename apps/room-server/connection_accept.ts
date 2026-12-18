@@ -14,6 +14,7 @@ import {
 import {
   netChannelEnsureSequencer,
   type NetChannelSequencer,
+  netSecretPending,
   type PendingPacket,
 } from "../../src/net/channel.ts";
 import { createSessionSlots } from "../../src/platform/session_slots.ts";
@@ -146,7 +147,9 @@ export class ServerAccept<C extends ServerConnection> {
 
   /** A socket from the engine for a new session, or null when full. */
   newSocket(secret: Uint8Array | null = null): QSocket | null {
-    if (this.allocator === null) return null;
+    if (this.allocator === null || netSecretPending(this.pending, secret)) {
+      return null; // or a second claim on a place already waiting
+    }
     return this.allocator(this.pending.length, secret);
   }
 

@@ -144,6 +144,28 @@ export function netRevisionMismatch(theirs: number, who: string): string {
     ICARO_REVISION + "). Reload the page to update this client.";
 }
 
+/**
+ * Whether one of the sockets waiting to be accepted came with secret: a second
+ * hello with it, in the same frame, is refused, so that one place has one
+ * claimant (svCheckForNewClients takes them in order). Constant time in the
+ * secret, which is never logged.
+ */
+export function netSecretPending(
+  waiting: readonly { resumeSecret: Uint8Array | null }[],
+  secret: Uint8Array | null,
+): boolean {
+  if (secret === null) return false;
+  let found = false;
+  for (const sock of waiting) {
+    const kept = sock.resumeSecret;
+    if (kept === null || kept.length !== secret.length) continue;
+    let diff = 0;
+    for (let i = 0; i < kept.length; i++) diff |= kept[i] ^ secret[i];
+    if (diff === 0) found = true;
+  }
+  return found;
+}
+
 /** Validates an incoming client hello (Uint8Array, ArrayBuffer, or invalid input). */
 export function netChannelValidateClientHello(raw: unknown): HelloValidation {
   let bytes: Uint8Array | null = null;

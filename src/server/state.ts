@@ -394,7 +394,11 @@ export class Client {
    * heldUntil (hostTiming.realtime), when svDropClient frees it.
    */
   declare held: boolean;
+  /** has been spawned in some level of this game: its parms are worth keeping */
+  declare enteredGame: boolean;
   declare heldUntil: number;
+  /** hostTiming.realtime when the hold began: the longest held goes first */
+  declare heldSince: number;
   /** held, and the edict is still its player's in this level (not a new one) */
   declare heldInLevel: boolean;
   declare signonidx: number;
@@ -559,7 +563,9 @@ export class Client {
     this.rejoinIntermission = 0;
     this.resumeSecret = null;
     this.held = false;
+    this.enteredGame = false;
     this.heldUntil = 0;
+    this.heldSince = 0;
     this.heldInLevel = false;
     this.signonidx = 0; // next sv.signonBuffers entry to send
     this.particleidx = 1;
@@ -670,3 +676,12 @@ export const svUser: { svPlayer: Edict | null } = { svPlayer: null };
 
 // The host timing is hostTiming's (sim/frame_clock.ts). C's host_client is the
 // client of the command context a handler is given (cmd_state.ts).
+
+/**
+ * Not in C: whether a client's player runs in the level: a connected client,
+ * or a held one, which behaves as a connected client that sends no moves
+ * (QuakeC, physics and what other clients are sent); only its socket is gone.
+ */
+export function svClientPlays(client: Client): boolean {
+  return client.active || (client.held === true && client.heldInLevel === true);
+}

@@ -144,6 +144,7 @@ export function svDropClient(
   client.resumeSecret = null;
   client.held = false;
   client.heldUntil = 0;
+  client.heldSince = 0;
   client.heldInLevel = false;
 
   // send notification to all clients
@@ -190,7 +191,8 @@ export function svHoldClient(
   const sock = client.netconnection;
   if (
     client.active === false ||
-    (client.spawned === false && client.rejoining === false) ||
+    (client.spawned === false && client.rejoining === false &&
+      client.knowntoqc === false && client.enteredGame === false) ||
     client.resumeSecret === null || client.edict === null || sock === null ||
     sock.address === "LOCAL"
   ) {
@@ -198,17 +200,28 @@ export function svHoldClient(
   }
   // a transport that closed is held for sv_holdtime_closed, one that went
   // silent (a timeout, a send that failed) for sv_holdtime
-  const time = silent || sock.lostReason === NET_LOST_TIMEOUT ?
-    sv_holdtime.value :
-    sv_holdtime_closed.value;
+  // (a send that fails on a transport that closed already says so)
+  const quiet = sock.lostReason !== "" ?
+    sock.lostReason === NET_LOST_TIMEOUT :
+    silent;
+  const time = quiet ? sv_holdtime.value : sv_holdtime_closed.value;
   if (force === false && time <= 0) return false;
   sysPrintf("Client %s lost; holding its place\n", client.name);
+  if (force && netCanSendMessage(sock)) {
+    // taken over while its connection is still open (a duplicated tab, a
+    // retry): tell it to leave, so that it doesn't retry for the place
+    msgWriteByte(client.message, svc_disconnect);
+    netSendMessage(sock, client.message);
+  }
   netClose(sock);
   client.netconnection = null;
   netState.netActiveConnections--;
   client.active = false;
   client.held = true;
-  client.heldInLevel = true;
+  // signing on to a level its player was spawned in the one before: it's
+  // not in this one, and joins it with its parms
+  client.heldInLevel = client.spawned || client.rejoining || client.knowntoqc;
+  client.heldSince = hostTiming.realtime;
   client.heldUntil = hostTiming.realtime + Math.max(time, 0);
   client.dropasap = false;
   szClear(client.message);

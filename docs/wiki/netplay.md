@@ -198,7 +198,12 @@ seconds (120) when it goes silent (`net_messagetimeout`, or a send fails), and f
 0 in either holds nothing for that case. The slot stops being a client, but its player stays in
 the level: solid, shootable, and still, as a silent client is here, since a
 player moves only by the moves it sends. `ClientDisconnect` runs when the hold
-ends, not before. FTE's `zombietime` (`cs_zombie`) only stops a slot being
+ends, not before. A player who closes the tab stays in the scoreboard for
+`sv_holdtime_closed` seconds, as a lost one does; `status` marks a held place and
+`kick` ends it. A held player runs its QuakeC and physics as a connected client
+that sends no moves does (it falls, its progs think, a death goes on), is sent to
+the others as a live player, and is shown an intermission again on its return.
+When the room is full the one held longest goes first. FTE's `zombietime` (`cs_zombie`) only stops a slot being
 reused for 2 s and has the player already gone from the progs; no reference
 holds a player.
 

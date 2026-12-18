@@ -366,6 +366,7 @@ export function svConnectClient(
     netconnection.resumeSecret :
     null;
   client.active = true;
+  client.enteredGame = place !== null && place.entered;
   client.spawned = false;
   client.knowntoqc = false;
   client.edict = prEdictNum(edictnum);
@@ -394,8 +395,10 @@ export function svConnectClient(
   }
 
   // its player is still in this level: signing on again, not joining
-  if (place !== null && place.inLevel) svStartSignon(client, true);
-  else svSendServerinfo(client);
+  if (place !== null && place.inLevel) {
+    client.rejoinIntermission = place.intermission; // it is shown it again
+    svStartSignon(client, true);
+  } else svSendServerinfo(client);
 }
 
 /** What a held slot keeps for the client that comes back to it. */
@@ -404,6 +407,8 @@ interface HeldPlace {
   colors: number;
   spawnParms: Float32Array;
   inLevel: boolean;
+  entered: boolean;
+  intermission: number;
 }
 
 /**
@@ -446,6 +451,8 @@ export function svCheckForNewClients() {
         colors: held.colors,
         spawnParms: held.spawnParms.slice(),
         inLevel: held.heldInLevel,
+        entered: held.enteredGame,
+        intermission: held.rejoinIntermission,
       };
     } else {
       // init a new client structure: a free slot, else the held place that
@@ -459,7 +466,7 @@ export function svCheckForNewClients() {
           const c = svs.clients[j];
           if (
             c.held &&
-            (oldest === -1 || c.heldUntil < svs.clients[oldest].heldUntil)
+            (oldest === -1 || c.heldSince < svs.clients[oldest].heldSince)
           ) {
             oldest = j;
           }

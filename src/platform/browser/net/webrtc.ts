@@ -100,6 +100,7 @@ import {
   netChannelParseHandshakeReply,
   NetChannelSequencer,
   netChannelValidateClientHello,
+  netSecretPending,
   type PendingPacket,
 } from "../../../net/channel.ts";
 import { netResumeRoom, netResumeSecret } from "../../../net/resume_secret.ts";
@@ -1487,11 +1488,9 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
 
   // Count the sockets still waiting to be accepted, so offers in one frame
   // can't claim more sockets than there are free client slots
-  const sock = netNewQSocket(
-    rtcDriverlevel,
-    rtcPending.length,
-    hello.secret,
-  );
+  const sock = netSecretPending(rtcPending, hello.secret) ?
+    null :
+    netNewQSocket(rtcDriverlevel, rtcPending.length, hello.secret);
   if (sock === null) {
     conPrintf("No free client slots for %s\n", conn.address);
     _rtcReject(conn, "Server is full");

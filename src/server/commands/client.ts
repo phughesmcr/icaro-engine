@@ -30,6 +30,7 @@ import {
 import { sprintf } from "../../console/sprintf.ts";
 import { colorArg, nameArg, rateArg } from "../../console/player_args.ts";
 import { hostClientIsGuest, hostCtxClient } from "./permissions.ts";
+import { hostTiming } from "../../sim/frame_clock.ts";
 import { hostColorFlooded, hostNameFlooded } from "./chat.ts";
 
 /** Whether the server in this thread is running. */
@@ -62,7 +63,24 @@ export function svStatusF(ctx: CmdExecutionContext) {
 
   for (let j = 0; j < svs.maxclients; j++) {
     const client = svs.clients[j];
-    if (!client.active) {
+    if (!client.active && !client.held) {
+      continue;
+    }
+    if (client.held) {
+      // not in C: a held player has no connection; its place is kept for
+      // the seconds left (sv_holdtime)
+      const left = Math.max(
+        0,
+        Math.ceil(client.heldUntil - hostTiming.realtime),
+      );
+      hostStatusPrint(
+        "#" + String(j + 1).padEnd(2, " ") +
+          " " + client.name.substring(0, 16).padEnd(16, " ") +
+          "  " + String(client.edict!.v.frags | 0).padStart(3, " ") +
+          "  held, " + left + " s left\n",
+        asker,
+      );
+      hostStatusPrint("   held\n", asker);
       continue;
     }
 
@@ -236,6 +254,11 @@ export function svPingF(ctx: CmdExecutionContext) {
   }
 }
 
+/** A client `kick` reaches: connected, or held (not in C) */
+function svKickable(client: Client | null | undefined): boolean {
+  return client != null && (client.active || client.held);
+}
+
 /** @see WinQuake/host_cmd.c Host_Kick_f */
 export function svKickF(
   ctx: CmdExecutionContext,
@@ -266,14 +289,14 @@ export function svKickF(
   if (cmdArgc() > 2 && cmdArgv(1) === "#") {
     i = (parseFloat(cmdArgv(2)) | 0) - 1;
     if (i < 0 || i >= svs.maxclients) return;
-    if (svs.clients[i] == null || svs.clients[i].active === false) return;
+    if (!svKickable(svs.clients[i])) return;
     target = svs.clients[i];
     byNumber = true;
   } else {
     for (i = 0; i < svs.maxclients; i++) {
       target = svs.clients[i];
-      if (target == null || target.active === false) continue;
-      if (target.name.toLowerCase() === cmdArgv(1).toLowerCase()) break;
+      if (!svKickable(target)) continue;
+      if (target!.name.toLowerCase() === cmdArgv(1).toLowerCase()) break;
     }
   }
 
@@ -328,7 +351,9 @@ export function svKickF(
       message = args;
     }
 
-    if (message != null) {
+    if (target!.held) {
+      // nothing to tell: its connection is gone
+    } else if (message != null) {
       svClientPrintf(
         target!,
         "%s",
@@ -339,7 +364,7 @@ export function svKickF(
     }
 
     // Web addition: C's kick only drops
-    netRefuse(target!.netconnection);
+    netRefuse(target!.netconnection); // null for a held player: no one to tell
     svDropClient(target!, false, "kicked");
   }
 }
