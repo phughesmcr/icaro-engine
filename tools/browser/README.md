@@ -316,7 +316,7 @@ working directory; the folder is created). A report has `startedAt`, `commit`,
 | `gpu`                                                                   | The GPU's time per frame in the GPU pass; see "GPU time".                                                                                                                                                                                                                                                                                                                                                                         |
 | `main.taskMs`, `main.scriptMs`, `main.layoutMs`, `main.styleMs`         | Main-thread time per frame of the timed pass: `TaskDuration` (all tasks), `ScriptDuration`, `LayoutDuration`, `RecalcStyleDuration`. Under the CPU throttle, so scaled by it.                                                                                                                                                                                                                                                     |
 | `gc.frames`, `gc.minor`, `gc.major`, `gc.ms`, `gc.freedKBPerFrame`      | The census pass's V8 `MinorGC` (scavenge) and `MajorGC` events: counts, total time, and bytes freed per frame (a lower bound for what the page allocated, and the heap's own noise).                                                                                                                                                                                                                                              |
-| `heap.afterLoadGcMB`, `heap.afterRunGcMB`                               | JS heap in use (`JSHeapUsedSize`) after `HeapProfiler.collectGarbage`, after the load and after the passes. Excludes pak `ArrayBuffer`s and GPU memory. On the demo path the load includes the attract demo.                                                                                                                                                                                                                      |
+| `heap.afterLoadGcMB`, `heap.afterRunGcMB`                               | JS heap in use (`JSHeapUsedSize`) after `HeapProfiler.collectGarbage`, after the load and after the passes. Excludes pak `ArrayBuffer`s and GPU memory (see the census's `gpu*Bytes`). On the demo path the load includes the attract demo.                                                                                                                                                                                                                      |
 | `load.ms`, `load.requests`, `load.transferMB`                           | Navigation to "map signed on and 30 frames drawn" (demo: attract demo playing and 120 frames drawn), under the profile's throttle; the page's finished requests and their body and header bytes.                                                                                                                                                                                                                                  |
 | `load.phases`                                                           | The engine's User Timing entries (`icaro:*`, `src/platform/perf_marks.ts`) for the load: `engine-start` (time since navigation: module download and parse), `paks`, `host-init`, and for the map `map-models` (`map-bsp` is the world's share), `map-sounds`, `map-newmap` (lightmaps and world build), `map-warmup` (shader and pipeline compile). `startMs` is since navigation, `ms` a measure's duration; under the throttle. |
 | `census`                                                                | Scene census at the spawn point (spin, combat) or the first frame (demo); see below.                                                                                                                                                                                                                                                                                                                                              |
@@ -330,9 +330,21 @@ Census fields: `objects` (every object in the scene graph), `visibleObjects`,
 those `rSetWorldBatchVisibility` leaves visible), `meshes` and `visibleMeshes`
 (plain `Mesh`es: entities, water, sky), `sprites`, `lights`, `particles` (the
 live count of `points.ts`'s one `Sprite`), `entities` (`cl.numEntities`),
-`drawCalls` and `triangles` (the last frame's), `geometries` and `textures`
-(`renderer.info.memory`). "Visible" means the object and all its ancestors are.
-The census doesn't see dynamic lights (`clDlights` isn't exposed to the page).
+`drawCalls` and `triangles` (the last frame's), `geometries`, `textures`,
+`renderTargets` and the GPU memory fields below. "Visible" means the object and
+all its ancestors are. The census doesn't see dynamic lights (`clDlights` isn't
+exposed to the page).
+
+**GPU memory:** `gpuTotalBytes` and its parts (`gpuTexturesBytes`,
+`gpuAttributesBytes`, `gpuIndexAttributesBytes`, `gpuProgramsBytes`,
+`gpuUniformBuffersBytes` and the storage and read-back ones) are
+`renderer.info.memory`, on both backends. They are Three.js's estimates of what
+it holds, not the driver's figures: `gpuProgramsBytes` is the length of the
+shader source, a compressed texture counts as 1 byte, and the canvas and
+multisample buffers aren't counted. Render targets' textures are in
+`gpuTexturesBytes`, so it grows with the drawing buffer: compare runs at the
+same viewport and pixel ratio. A run's line prints the census pass's peak
+total; each `PERF_SUSTAIN` bucket has `gpuTotalBytes`.
 
 Numbers vary between runs on the same machine, and more when other work runs on
 it: on an M4 Pro the high-end medians moved by up to 1 ms between two runs. To
