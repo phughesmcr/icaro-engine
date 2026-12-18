@@ -108,7 +108,7 @@ Deno.test("dev browser: the files a base and game need", () => {
   );
   assertJson(
     Dev_ContentFiles("icaro", "mygame"),
-    [["static/icaro/id1/pak0.pak"], game("static/icaro/mygame/")],
+    [["static/icaro/icaro/pak0.pak"], game("static/icaro/mygame/")],
     "a game beside Icaro's base",
   );
   assertJson(
@@ -161,7 +161,7 @@ Deno.test("dev-run: flags are open's defaults", () => {
 
 Deno.test("dev browser: a game directory needs no pak0.pak", async () => {
   const realFetch = globalThis.fetch;
-  const have = new Set(["/static/icaro/id1/pak0.pak"]);
+  const have = new Set(["/static/icaro/icaro/pak0.pak"]);
   globalThis.fetch = (url) => {
     const ok = have.has(new URL(url).pathname);
     return Promise.resolve({ ok });
@@ -182,7 +182,7 @@ Deno.test("dev browser: a game directory needs no pak0.pak", async () => {
 });
 
 Deno.test("dev browser: the page must mount the base's pak and the game", () => {
-  const base = "static/icaro/id1/pak0.pak";
+  const base = "static/icaro/icaro/pak0.pak";
   Dev_CheckMounted([base, "static/icaro/Mygame"], "icaro", "mygame");
   Dev_CheckMounted(
     [base, "static/icaro/mygame/pak0.pak"],
@@ -194,8 +194,8 @@ Deno.test("dev browser: the page must mount the base's pak and the game", () => 
     /did not mount static\/icaro\/mygame/,
   );
   assertThrows(
-    () => Dev_CheckMounted(["static/icaro/id1"], "icaro", null),
-    /did not mount static\/icaro\/id1\/pak0\.pak/,
+    () => Dev_CheckMounted(["static/icaro/icaro"], "icaro", null),
+    /did not mount static\/icaro\/icaro\/pak0\.pak/,
   );
 });
 

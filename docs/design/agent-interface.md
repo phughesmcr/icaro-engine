@@ -83,7 +83,7 @@ commands in `macros.ts` and screenshots in
   - `-base id1|rerelease|librequake|icaro`: as the browser's `?base=`. `id1`
     mounts `<data>/id1/pak*.pak`, with game directories in `<data>/`. The others
     keep them in `<data>/<base>/` (`rerelease/id1/`, `librequake/id1/`,
-    `icaro/id1/`). `icaro` is Icaro's own base, which `deno task base-build`
+    `icaro/icaro/`, which is Icaro's in place of `id1/`). `icaro` is Icaro's own base, which `deno task base-build`
     writes there: a course, `start`, and a room, `next`, with no monsters or weapons.
   - `-rogue`, `-hipnotic`, `-quoth` and `-game <name>` (repeatable): common.c's
     game directories under the base, with their mission-pack flags. The mission

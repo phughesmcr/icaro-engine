@@ -99,6 +99,7 @@ import { cls } from "../../src/client/session.ts";
 import { ca_connected, SIGNONS } from "../../src/host/client_port.ts";
 import {
   GD_BASE_PAK,
+  GD_BaseGameDirectory,
   GD_DATA_DIR,
   GD_GameBaseDirectory,
   GD_PAK_PATH,
@@ -319,7 +320,7 @@ export function headlessSearchPaths(
   const base = opts.base !== undefined ? _trimSlash(opts.base) : null;
   const pak = opts.pak !== undefined ?
     opts.pak :
-    (base !== null ? base + "/id1/pak0.pak" : GD_PAK_PATH);
+    (base !== null ? GD_BaseGameDirectory(base) + "/pak0.pak" : GD_PAK_PATH);
   const pakSequence = opts.pakSequence !== undefined ?
     opts.pakSequence :
     (base !== null || (opts.pak === undefined && GD_PAK_SEQUENCE));
@@ -358,16 +359,20 @@ export function headlessSearchPaths(
  * choice: the game to run and its content: contentGame, which the mounted
  *   paks name, or a fixedGame (src/games/client_registry.ts).
  * opts.pak: path of the pak to mount (default src/platform/deno/game_data.ts's GD_PAK, the
- *   repository's data, or <opts.base>/id1/pak0.pak). Only that file is
+ *   repository's data, or the pak0.pak of opts.base's own game directory).
+ *   Only that file is
  *   mounted, so a local pak1.pak doesn't change what runs, unless
  *   opts.pakSequence is true (then pak1.pak, pak2.pak... next to it are
  *   mounted too, as the browser does). It defaults to GD_PAK_SEQUENCE for
  *   the default pak.
- * opts.base: a basedir holding id1/ and the game directories, such as
- *   <data>/rerelease (the 2021 rerelease's layout; apps/web/src/main.ts's ?base=) or
- *   GD_ICARO_DIR (Icaro's own base). The pak then defaults to
- *   <base>/id1/pak0.pak, with pakSequence defaulting to true. Without it, the basedir is the pak's directory, or its parent when
- *   that directory is named id1 (as game_server.ts resolves it).
+ * opts.base: a basedir holding its own game directory and the others, such
+ *   as <data>/rerelease (the 2021 rerelease's layout, id1/;
+ *   apps/web/src/main.ts's ?base=) or GD_ICARO_DIR (Icaro's own base,
+ *   icaro/). The pak then defaults to that directory's pak0.pak
+ *   (GD_BaseGameDirectory), with pakSequence defaulting to true. Without
+ *   it, the basedir is the pak's directory, or its parent when that
+ *   directory is the base's own (GD_GameBaseDirectory, as game_server.ts
+ *   resolves it).
  * opts.argv: extra command-line arguments (comArgv), e.g. ['-nomonsters'].
  *   As in common.c COM_InitFilesystem, -rogue, -hipnotic, -quoth and each
  *   -game <dir> mount <basedir>/<name>, in that order, after id1 (args.ts

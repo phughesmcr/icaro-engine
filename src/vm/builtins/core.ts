@@ -13,7 +13,7 @@
 
 import { ComParser, scanComToken } from "../../util/tokenize.ts";
 import { conDPrintf, conPrintf, conWarning } from "../../console/print.ts";
-import { comModDirs } from "../../fs/game_files.ts";
+import { comBaseGameDirName, comModDirs } from "../../fs/game_files.ts";
 import {
   locFormat,
   locGetString,
@@ -1472,7 +1472,7 @@ export function pfPrint(): void {
 
 /**
  * string(string cvarname) cvar_string = #448. "game", which is no cvar, gives
- * the game directories, as `id1;mymod`.
+ * the game directories, as `id1;mymod` (`icaro;mymod` over Icaro's base).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cvar_string
  */
 export function pfCvarString(): void {
@@ -1482,7 +1482,10 @@ export function pfCvarString(): void {
     prSetGlobalInt(OFS_RETURN, prSetTempString(variable.string));
   } else if (name === "game") {
     const dirs = comModDirs().map((dir) => dir.name).reverse();
-    prSetGlobalInt(OFS_RETURN, prSetTempString(["id1", ...dirs].join(";")));
+    prSetGlobalInt(
+      OFS_RETURN,
+      prSetTempString([comBaseGameDirName(), ...dirs].join(";")),
+    );
   } else {
     prSetGlobalInt(OFS_RETURN, 0);
   }
