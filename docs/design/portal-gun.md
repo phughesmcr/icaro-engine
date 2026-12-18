@@ -228,8 +228,8 @@ Findings that change the later stages:
   exit lies on; two portals in one floor share a plane.
 - The exit offset is moved into the exit hole.
 - A crossing sets `PlayerMove.crossedPortal` and turns `angles`; the server
-  writes them to `v_angle` unless `.fixangle` is set, as FTE does. `.oldorigin` is not set while the box is in a
-  hole.
+  writes them to `v_angle` unless `.fixangle` is set, as FTE does.
+  `.oldorigin` is not set while the box is in a hole.
 - `playerMove` and #347 do nothing when called from a running move.
 - Tests: `tests/sim/pmove/pmove_test.ts` and
   `tests/server/pmove_driver_test.ts`.

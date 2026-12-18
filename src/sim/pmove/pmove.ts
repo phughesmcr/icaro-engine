@@ -478,8 +478,8 @@ let frametime = 0;
 let jumpPending = false;
 /**
  * The bound state's first portal physent, numphysent for none. pmBind sets
- * it: only the portals after the last physent that is none count, so a side
- * must list its portals last.
+ * it: only the portals after the last physent that isn't one count, so a
+ * side must list its portals last.
  */
 let firstPortal = 0;
 /** Whether a playerMove is running (pmMoveRunning) */
@@ -1203,8 +1203,9 @@ function roundEighth(v: Float32Array): void {
 /**
  * Moves an exit origin into the hole of the portal it came out on, so the
  * box fits: inside each edge by 24 units, as the hole is cut (portal.ts).
- * That portal is the nearest physent but entry whose plane is within a unit
- * (two portals on one floor share a plane).
+ * That portal is the nearest whose plane is within a unit and whose hole is
+ * within the entry's half-size of the point (two portals on one floor share
+ * a plane); entry itself only if no other is.
  *
  * Not in FTE, whose pmove holes are all 128 square: with each hole its own
  * size, a player who enters one near its edge would not fit the other at the
@@ -1213,9 +1214,9 @@ function roundEighth(v: Float32Array): void {
 function moveIntoExitHole(o: Float32Array, entry: PhysEnt): void {
   let best = -1;
   let bestDist = Infinity;
+  let self = -1;
   for (let j = firstPortal; j < pmove.numphysent; j++) {
     const pe = pmove.physents[j];
-    if (pe === entry) continue;
     angleVectors(pe.angles, _pmPortalExitF, _pmPortalExitR, _pmPortalExitU);
     const dx = o[0] - pe.origin[0];
     const dy = o[1] - pe.origin[1];
@@ -1223,12 +1224,24 @@ function moveIntoExitHole(o: Float32Array, entry: PhysEnt): void {
     const plane = dx * _pmPortalExitF[0] + dy * _pmPortalExitF[1] +
       dz * _pmPortalExitF[2];
     if (Math.abs(plane) > 1) continue;
+    // a point a hole could have sent here: not across the map
+    const reach = (pe.size + entry.size) / 2;
+    const right = dx * _pmPortalExitR[0] + dy * _pmPortalExitR[1] +
+      dz * _pmPortalExitR[2];
+    const up = dx * _pmPortalExitU[0] + dy * _pmPortalExitU[1] +
+      dz * _pmPortalExitU[2];
+    if (!(Math.abs(right) <= reach && Math.abs(up) <= reach)) continue;
+    if (pe === entry) {
+      self = j;
+      continue;
+    }
     const d = dx * dx + dy * dy + dz * dz;
     if (d < bestDist) {
       best = j;
       bestDist = d;
     }
   }
+  if (best === -1) best = self;
   if (best === -1) return;
   const pe = pmove.physents[best];
   // a margin over the 1/8 unit the exit is rounded to
@@ -1343,8 +1356,10 @@ function tracePlayerPortals(start: Vec3Read, end: Vec3Read): PmTrace {
   vectorCopy(_pmPortalOrg, _pmPortalFrom);
   vectorAdd(_pmPortalFrom, _pmPortalMove, _pmPortalMove);
   const exit = tracePlayerMove(_pmPortalFrom, _pmPortalMove);
-  // a crossing that can't move the player isn't one
-  if (exit.startsolid || exit.allsolid) return first;
+  // Not in FTE, and defensive: the exit point fits, so the trace from it
+  // starts in solid only on a plane's edge; a crossing that can't move the
+  // player isn't one
+  if (exit.startsolid) return first;
   roundEighth(exit.endpos);
   if (!testPlayerPosition(exit.endpos)) return first;
   tookPortal = first.fraction;

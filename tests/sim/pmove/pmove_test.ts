@@ -1536,6 +1536,28 @@ Deno.test("a player falls through either of two portals in one floor to the othe
   }
 });
 
+Deno.test("a player out of a portal isn't moved into a far one on the exit's plane", () => {
+  const portals = [
+    ...floorPair(),
+    // a portal set 4 higher, on the plane the exit is put on
+    { origin: [-1200, 0, 4], angles: [-90, 0, 0], size: 128, partner: 2 },
+  ];
+  const state = portalMoveState([-256, 30, 80], [90, 0, 0], 0, portals);
+  // a transform that puts them out 4 above the exit portal's plane
+  const pair = state.portalTransform;
+  state.portalTransform = (info, org, angles, a, b, c) => {
+    pair(info, org, angles, a, b, c);
+    org[2] += 4;
+    return true;
+  };
+  state.velocity.set([0, 0, -300]);
+  let moves = 0;
+  runUntil(state, (s) => s.crossedPortal || ++moves > 50);
+  assert(state.crossedPortal, "crossed");
+  assertNear(state.origin[0], -700, 1, `out of the partner: ${state.origin}`);
+  assertNear(state.origin[1], -30, 1, "y, mirrored");
+});
+
 Deno.test("a player standing half in a wall portal stands on the floor beside the hole", () => {
   // FTE's hole, whatever .impulse says, would let them sink into the floor
   const state = portalMoveState([200, 0, 24], [0, 180, 0], 0);
