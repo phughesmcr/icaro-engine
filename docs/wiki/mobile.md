@@ -206,8 +206,10 @@ session only with the `webgpu` session feature, which the engine doesn't ask for
 So with the Renderer choice on automatic and no `?renderer=`, a page starts on
 WebGL2 wherever `isSessionSupported("immersive-vr")` answers yes within 2 seconds
 (`video.ts` `vidChooseWebGL`). That is the browser's answer, so it can also be
-true without a headset being worn, as with a PC's installed VR runtime. With
-WebGPU chosen there is no button, and the browser console says why.
+true without a headset being worn, as with a PC's installed VR runtime. Chrome on
+Android has a Cardboard backend on by default, so ordinary phones may well answer
+yes too and draw with WebGL2 (unchecked). With WebGPU chosen there is no button,
+and the browser console says why.
 
 ## In flight and planned
 
