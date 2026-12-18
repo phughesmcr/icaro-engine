@@ -262,12 +262,14 @@ Deno.test("UD_SaveSlot reads the save directory from the name or a rerelease sav
   assertEqual(dir("s0.sav"), null, "none said");
   assertEqual(dir("s0@Hipnotic.sav"), "hipnotic", "a game directory");
   assertEqual(
-    dir("s0@librequake+id1.sav"),
-    "librequake/id1",
+    dir("s0@librequake+hipnotic.sav"),
+    "librequake/hipnotic",
     "over another base",
   );
-  assertEqual(udSaveFile("librequake/id1", "s0"), "s0@librequake+id1.sav");
-  assertEqual(udSaveSlot("s0@nowhere+id1.sav", "5\n"), null, "not a base");
+  assertEqual(dir("s0@icaro.sav"), "icaro", "a base's own");
+  assertEqual(udSaveFile("icaro/npc", "s0"), "s0@icaro+npc.sav");
+  assertEqual(udSaveSlot("s0@nowhere+npc.sav", "5\n"), null, "not a base");
+  assertEqual(udSaveSlot("s0@icaro+id1.sav", "5\n"), null, "id1 over a base");
   assertEqual(udSaveSlot("s0@a b.sav", "5\n"), null, "not a directory");
   assertEqual(
     dir("s0.sav", "6\r\nhipnotic;MyMod\r\n"),
