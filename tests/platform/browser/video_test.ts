@@ -596,21 +596,31 @@ Deno.test("automatic picks WebGL2 only where there is immersive VR", async () =>
     },
   });
   const headset = xr(Promise.resolve(true));
+  const agent = (platform, end) =>
+    `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) ` +
+    `Chrome/138.0.0.0 ${end}/537.36`;
+  const quest = agent("X11; Linux x86_64; Quest 3", "VR Safari");
+  const questMobile = agent("Linux; Android 12; Quest 3", "Mobile VR Safari");
+  const phone = agent("Linux; Android 10; K", "Mobile Safari");
 
   // a choice stands, and nothing is asked
-  assertEquals(await vidChooseWebGL(null, "webgpu", headset), false);
-  assertEquals(await vidChooseWebGL(null, "webgl", headset), true);
-  assertEquals(await vidChooseWebGL("webgpu", "webgl", headset), false);
-  assertEquals(await vidChooseWebGL("webgl", "auto", headset), true);
+  assertEquals(await vidChooseWebGL(null, "webgpu", headset, quest), false);
+  assertEquals(await vidChooseWebGL(null, "webgl", headset, quest), true);
+  assertEquals(await vidChooseWebGL("webgpu", "webgl", headset, quest), false);
+  assertEquals(await vidChooseWebGL("webgl", "auto", headset, quest), true);
+  // an Android phone's yes is its Cardboard support, so it isn't asked
+  assertEquals(await vidChooseWebGL(null, "auto", headset, phone), false);
+  assertEquals(await vidChooseWebGL(null, "webgl", headset, phone), true);
   assertEquals(asked, []);
 
-  assertEquals(await vidChooseWebGL(null, "auto", headset), true);
+  assertEquals(await vidChooseWebGL(null, "auto", headset, quest), true);
   assertEquals(asked, ["immersive-vr"]);
+  assertEquals(await vidChooseWebGL(null, "auto", headset, questMobile), true);
   const no = xr(Promise.resolve(false));
-  assertEquals(await vidChooseWebGL(null, "auto", no), false);
-  assertEquals(await vidChooseWebGL(null, "auto", undefined), false);
+  assertEquals(await vidChooseWebGL(null, "auto", no, quest), false);
+  assertEquals(await vidChooseWebGL(null, "auto", undefined, quest), false);
   const refused = xr(Promise.reject(new Error("SecurityError")));
-  assertEquals(await vidChooseWebGL(null, "auto", refused), false);
+  assertEquals(await vidChooseWebGL(null, "auto", refused, quest), false);
   const silent = xr(new Promise(() => {}));
-  assertEquals(await vidChooseWebGL(null, "auto", silent, 1), false);
+  assertEquals(await vidChooseWebGL(null, "auto", silent, quest, 1), false);
 });

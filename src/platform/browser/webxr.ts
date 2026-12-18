@@ -861,7 +861,7 @@ function _explainNoVR(xr: XRSystem) {
     if (!supported) return;
     console.warn(
       "VR needs the WebGL2 renderer: set Options > Video > Renderer to " +
-        "automatic or WebGL2, remove any ?renderer=webgpu, and reload.",
+        "WebGL2, remove any ?renderer=webgpu, and reload.",
     );
   }).catch(function () {});
 }
