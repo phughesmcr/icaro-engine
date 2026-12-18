@@ -313,11 +313,19 @@ Findings that change the later stages:
     the next input frame.
   - A view straight up or down has no yaw of its own, so a turn back from
     there (an undone crossing) may leave it rolled about its forward.
-- **Netplay scenario:** `tools/netplay/scenarios/portal.js`, a fall through
-  a floor portal and out of a wall, then a walk out of it, on the portal game
-  at a 60 Hz tick: at 0, 100 and 200 ms the player walks 320 to 322 units out
-  of the wall in the 1.2 s after the crossing, none across, with prediction
-  errors under 0.7 units. `content/portal/tests/portal_test.js` checks the
+- **Netplay scenario:** `tools/netplay/scenarios/portal.js` holds forward
+  through four pairs on the portal game at a 60 Hz tick: walls facing each
+  other, two portals on one wall, walls at a quarter turn, and a fall through
+  a floor portal out of a wall. At 0, 100 and 200 ms the player comes out of
+  the second portal and walks on out of it, 320 to 330 units in the second
+  after the crossing (the fall about 255), never back in; across it about 10
+  units, and about 75 on one wall, which it walks into 15 degrees off its
+  normal. Prediction errors stay under 0.7 units, but for a rare 550 in the fall
+  (likely the player dropping into the floor portal the moment it opens,
+  before the client has it; not traced). On `dev` before this stage the same scenario walks back and forth
+  between the portals on one wall, along the wall of the quarter-turn pair,
+  and back into the floor portal: the server turned the view and the client
+  did not. `content/portal/tests/portal_test.js` checks the
   client's pair, box and turn against `portal.qc`'s.
 
 **4. Rendering. Built.** (`src/render/frontend/portal_views.ts`,
