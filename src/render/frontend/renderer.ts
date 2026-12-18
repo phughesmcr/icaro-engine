@@ -6,6 +6,7 @@
 
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { partCapFrame } from "../../fx/particle_cap.ts";
+import { portalBudgetFrame } from "./portal_views.ts";
 import { rReadPointFileF } from "../../fx/particles.ts";
 import { isXRActive, vid_vsync } from "../../platform/vid_state.ts";
 import type {
@@ -143,11 +144,9 @@ export function createRenderer(scene: Scene): Renderer {
       ) rebuildLightmaps(scene, frontState, world, bound);
       scene.beginFrame(maxfps, timedemo, now);
       benchFrame(scene);
-      partCapFrame(
-        maxfps,
-        dynresHeld(timedemo, isXRActive(), vid_vsync.value),
-        now,
-      );
+      const hold = dynresHeld(timedemo, isXRActive(), vid_vsync.value);
+      partCapFrame(maxfps, hold, now);
+      portalBudgetFrame(maxfps, hold, now);
     },
     renderView(frame) {
       // WebXR has one view, and draws no targets

@@ -69,7 +69,7 @@ import {
 import { svPlayerTickOrigin } from "./player.ts";
 import { svAntilagRecordPlayer, svAntilagRecordTick } from "./antilag.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
-import { svAddSkyRoomToPVS, svFatPVS } from "./pvs.ts";
+import { svAddPortalsToPVS, svAddSkyRoomToPVS, svFatPVS } from "./pvs.ts";
 import {
   svBuildEntityCandidates,
   svEcValid,
@@ -475,6 +475,7 @@ function svSendClientDatagram(client: Client): boolean {
   vectorAdd(client.edict!.v.origin, client.edict!.v.view_ofs, _scdOrg);
   const pvs = svFatPVS(_scdOrg);
   svAddSkyRoomToPVS(_scdOrg);
+  svAddPortalsToPVS(pvs);
   svWritePlayersToClient(client, client.edict!, pvs, _scdMsg);
 
   // the program's own entities (SendEntity), before the packet entities

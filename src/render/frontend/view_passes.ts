@@ -1,7 +1,7 @@
 // Origin: WinQuake/gl_rmain.c; Quakespasm-Spiked Quake/gl_rmain.c
 // The passes of one view:
-// the map's skyroom, when the last view saw sky, then the
-// view. The front-end puts each pass's camera in the view record and what it
+// the views behind the portals it sees (portal_views.ts), the map's skyroom,
+// when the last view saw sky, then the view. The front-end puts each pass's camera in the view record and what it
 // shows in the tables, and the backend draws it at once (Scene.draw). Core:
 // nothing here imports three.
 
@@ -29,6 +29,7 @@ import {
   instancesFillEntities,
 } from "./instances.ts";
 import { lightmapState, lightmapViewFill, rFillStains } from "./lightmap.ts";
+import { portalRowsMark, portalViewsDraw } from "./portal_views.ts";
 import { rOrigin } from "./refdef.ts";
 import {
   skyroom,
@@ -156,6 +157,9 @@ export function viewPassesDraw(
     rOrigin,
   );
 
+  // the views behind the portals, each into its own target
+  portalViewsDraw(scene, state, frame, world);
+
   skyroomPass.frame = -1;
   if (world !== null && drawsSkyRoom(scene, frame)) {
     drawSkyRoom(scene, state, frame, world);
@@ -173,6 +177,7 @@ export function viewPassesDraw(
   if (scene.tables.world.mirror.count > 0) {
     instancesAddMirrorBody(instances, frame, world?.entities ?? null);
   }
+  portalRowsMark(instances, false);
 
   // a view into a target doesn't say what the screen's view saw, and from
   // inside a wall any sky seen is not the view's

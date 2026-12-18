@@ -38,6 +38,9 @@ the like can differ between machines, and the pak must be the same everywhere.
 The compiled `progs.dat` and `csprogs.dat` are committed next to their QuakeC, so that
 nobody needs a compiler to build or test. After changing the QuakeC, run
 `deno task base-qc` and commit each program with its `.sha256`; a test compares them.
+The same task compiles the portal game's `progs.dat` (`content/portal/`, on
+[games](games.md#the-portal-game)), which is the base's QuakeC and its own, so a
+change to the base's QuakeC recompiles it too.
 
 The start map is compiled too, so `start.map`, `start.bsp` and `start.lit` are committed
 together in `content/base/maps/`. To change it:

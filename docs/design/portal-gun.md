@@ -1,6 +1,6 @@
 # Portal gun: design
 
-Accepted, not built. This design covers two linked portals that a gun places on
+Accepted. Stages 1, 2 and 4 are built; the rest is not. This design covers two linked portals that a gun places on
 world walls, floors and ceilings. Players pass through them without a cut, and their momentum is turned by the pair's rotation. Each side
 shows a live view of the other. It must work in netplay at 200 ms and on
 low-end devices.
@@ -280,27 +280,48 @@ Findings that change the later stages:
 - **Netplay scenario:** `tools/netplay/scenarios/portal.js` waits for stage 5's
   pair to follow the contract (a model, the pair key in `skin`).
 
-**4. Rendering.**
-- A third `ScenePass`, `"portal"`, that runs before the main fill, like the
-  skyroom:
-  - move the camera through `camera_transform`;
-  - refill the world, entities and lights for that origin;
-  - draw into a target sized by `vidViewScale`, so it follows dynamic
-    resolution (the mirror's target does not, so don't copy that);
-  - clip with the oblique near plane from `mirror.ts`.
-- The portal surface is an entity row with a free instance flag (bit 128). It is
-  drawn with a material that samples the target at `screenUV`.
-- **Recursion:** `r_portalrecursion` (FTE's cvar), default 1. Deeper levels
-  sample the previous frame's target, and past the limit the surface is a flat
-  fill.
-- **Player body:** visible through a portal, as `instancesAddMirrorBody` does
-  for mirrors. It trails the predicted camera by about one round trip, as the
-  mirror body does.
-- **Server PVS:** the far portal's PVS is added to the client's.
-- **WebXR:** off, as are mirrors and skyrooms.
-- **Low-end:** under a frame-time budget, the portal pass drops to half
-  resolution. Further, it updates every other frame.
-- Checked with `icaro-browser-check`. Tests cover the transform maths only.
+**4. Rendering. Built.** (`src/render/frontend/portal_views.ts`,
+`src/render/portal_pass.ts`, `src/sim/portal_pair.ts`; how it works is in
+[renderer](../wiki/renderer.md)). A `"portal"` `ScenePass` before the view's,
+into a target the view's size (`vidViewScale`) clipped by the mirror's oblique
+plane; the surface samples it at `viewportUV`. `r_portalrecursion` (FTE's
+cvar, default 1), the player's body, the server's PVS, off in WebXR, and
+`r_portaladaptive` for the low-end budget. Deviations: depth 2 and over show
+the frame before's images, so the depth isn't bounded; the server finds the
+partner by key and doesn't run `camera_transform`.
+
+**The entity contract stage 5 follows.** No wire change and no CSQC: the
+client's view (stage 4) and prediction (stage 3) find a portal and its partner
+from entity state alone.
+- **The surface is the `SOLID_PORTAL` edict**, drawn with an oriented sprite
+  (`SPR_ORIENTED`, type 3). The sprite lies in the plane of the portal's
+  `angles` and faces their forward, out of the surface, as `portalCSG` reads
+  them. `origin` is the hole's centre on the surface: pitch -90 on a floor, 90
+  on a ceiling, 0 on a wall.
+- **`skin` is the pair's key, 1 to 255:** both portals of a pair have it, and
+  no other oriented sprite does (one key per player's pair, the opener's
+  entity number say). The colour goes in `frame`. Skin 0 is an ordinary
+  sprite; with no partner the surface draws as its sprite.
+- **The transform is a half turn about the portal's up:** (f, r, u) in this
+  portal's axes comes out at (-f, -r, u) in the partner's.
+  `camera_transform` does the same, or the view and the crossing disagree.
+- **Hole:** square, its side `.impulse`, which isn't sent, so the sprite's
+  frames, all one width (the sprite's `maxwidth`), times `scale` are the side
+  exactly (128 texels at scale 1 for a side of 128). `mins`/`maxs` are the box of the hole's square in the
+  plane and 8 units behind the face, axis-aligned, which the client builds the
+  same way from `origin` and `angles` for prediction.
+- **Paired:** `SOLID_PORTAL` only while the partner is open, `SOLID_NOT`
+  alone. The client treats a portal as solid only while its partner is in the
+  same snapshot, which the server's PVS (below) sends.
+- **Texels:** opaque ones show the far side, transparent ones (palette 255)
+  the wall. Where no view is
+  drawn (no partner, past `r_portalrecursion`, WebXR, a CSQC view into a
+  target), the sprite is the flat fill.
+- **Angles travel as bytes** (1.4°): faces at multiples of 90° are exact.
+- **Server PVS:** a portal in the client's PVS adds its partner's, from
+  `PORTAL_EXIT` (2) units in front of the partner.
+- A CSQC program that adds portal entities itself keeps the model, `skin`,
+  `origin` and `angles` as above.
 
 **5. Gameplay.** In its own game directory, `content/portal/`, so the base
 stays a game with no weapons.
@@ -316,11 +337,20 @@ stays a game with no weapons.
   - `CSQC_Ent_Update` for portals, with the same `camera_transform`;
   - the rim model;
   - a crosshair that shows which portals are open.
-- A test in `content/base/tests/entities_test.js` walks a player through a
-  QuakeC-built pair.
+- A test in `content/portal/tests/portal_test.js` walks a player through a
+  QuakeC-built pair (the pair needs the portal game's QuakeC, so not in
+  `content/base/tests/entities_test.js`).
 - Compiled with `deno task base-qc`. `progs.dat`, `csprogs.dat` and their
   `.sha256` files are committed together.
 - Update the agent description in `src/games/icaro/agent_game.ts`.
+
+Partly built: the server's half. `content/portal/qc/portal.qc` fires, places
+(sliding a hole off an edge, a corner or the other portal), pairs and closes the
+portals, with `camera_transform`, and pushes a player out of a hole that closes
+or moves ([README](../../content/portal/README.md)). It is compiled with the
+base's QuakeC by `deno task base-qc`, packed by `deno task portal-build`, and
+tested in `content/portal/tests/portal_test.js`, where a player walks and falls
+through a pair. Still to do: the CSQC part, once stages 3 and 4 land.
 
 **6. Docs.** Move what is still open to the wiki pages (`server.md`,
 `netplay.md`, `renderer.md`, `quakec.md`, `base-content.md`), and delete this

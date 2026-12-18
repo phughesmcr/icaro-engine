@@ -1,0 +1,11 @@
+progs.dat
+defs.qc
+world.qc
+targets.qc
+client.qc
+triggers.qc
+sky.qc
+run.qc
+movers.qc
+pads.qc
+portal.qc

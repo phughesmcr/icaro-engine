@@ -18,7 +18,7 @@ import { svc_sound } from "../../src/net/protocol/protocol_defs.ts";
 /** What each player's keyboard and mouse are doing, and what it was told */
 export const guests = Array.from(
   { length: 16 },
-  () => ({ forward: 0, yaw: 0, buttons: 0, heard: "" }),
+  () => ({ forward: 0, yaw: 0, pitch: 0, buttons: 0, heard: "" }),
 );
 
 /** The bytes of every datagram since a test emptied it */
@@ -78,6 +78,7 @@ export function guestJoin(i: number): void {
   Object.assign(guests[i], {
     forward: 0,
     yaw: ent.v.angles[1],
+    pitch: 0,
     buttons: 0,
     heard: "",
   });
@@ -122,7 +123,7 @@ export function guestFrames(n: number): void {
       svRunCmd(client, {
         sequence: 0,
         msec: hostTiming.hostFrametime * 1000,
-        angles: Float32Array.of(0, guests[i].yaw, 0),
+        angles: Float32Array.of(guests[i].pitch, guests[i].yaw, 0),
         forwardmove: guests[i].forward,
         sidemove: 0,
         upmove: 0,

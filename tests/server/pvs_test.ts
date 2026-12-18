@@ -4,11 +4,16 @@
 import { assert } from "../support/assert.ts";
 import { sv } from "../../src/server/state.ts";
 import {
+  svAddPortalsToPVS,
   svAddSkyRoomToPVS,
   svFatPVS,
   svParseSkyRoom,
 } from "../../src/server/pvs.ts";
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
+import { SOLID_PORTAL } from "../../src/sim/limits.ts";
+import { svClearWorld, svLinkEdict } from "../../src/sim/world.ts";
+import { prAllocEdicts } from "../../src/vm/edict.ts";
+import { serverState } from "../support/server_state.ts";
 import { withSavedServer } from "../support/sv_client_fixtures.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
 await import("../support/server_calls.ts");
@@ -65,5 +70,60 @@ Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
     assert(pvs[0] === 3, `with the skyroom: ${pvs[0]}`);
     assert(org[0] === 0, "the view origin is left alone");
     sv.skyroomPos = null;
+  });
+});
+
+// FTEQW SOLID_PORTAL: what a portal in view shows is sent too
+Deno.test("a portal in the PVS adds what its partner faces", () => {
+  withSavedServer(() => {
+    sv.worldmodel = makeBrushModel({
+      root: {
+        plane: { normal: [1, 0, 0], dist: 50 },
+        children: [
+          { contents: CONTENTS_EMPTY, visofs: 1 },
+          { contents: CONTENTS_EMPTY, visofs: 0 },
+        ],
+      },
+      visdata: new Uint8Array([1, 2]),
+    });
+    sv.worldmodel.mins = new Float32Array([-4096, -4096, -4096]);
+    sv.worldmodel.maxs = new Float32Array([4096, 4096, 4096]);
+    sv.edicts = prAllocEdicts(4, 105);
+    sv.numEdicts = 4;
+    sv.maxEdicts = 4;
+    serverState.sv = sv;
+    svClearWorld(sv.world);
+    // the viewer at the origin sees leaf 1, x > 50, which sees leaf 2
+    const portal = (ent, x, yaw, skin) => {
+      ent.v.origin.set([x, 0, 0]);
+      ent.v.angles.set([0, yaw, 0]);
+      ent.v.mins.set([-1, -32, -32]);
+      ent.v.maxs.set([1, 32, 32]);
+      ent.v.modelindex = 2;
+      ent.v.solid = SOLID_PORTAL;
+      ent.v.skin = skin;
+      svLinkEdict(sv.world, ent, false);
+    };
+    const org = new Float32Array(3);
+    const near = sv.edicts[1], far = sv.edicts[2];
+    const pvsWith = () => {
+      const pvs = svFatPVS(org);
+      svAddPortalsToPVS(pvs);
+      return pvs[0];
+    };
+
+    assert(pvsWith() === 1, "no portals");
+    portal(near, 100, 180, 1);
+    assert(pvsWith() === 1, "no partner");
+    // svAddToFatPVS takes in leafs within 8 units of the partner's exit
+    portal(far, 70, 0, 2);
+    assert(pvsWith() === 1, "another pair's key");
+    far.v.skin = 1;
+    assert(pvsWith() === 3, "its partner faces leaf 1");
+    portal(far, 20, 0, 1);
+    assert(pvsWith() === 1, "its partner is on the viewer's side");
+    portal(far, 70, 0, 0);
+    portal(near, 100, 180, 0);
+    assert(pvsWith() === 1, "skin 0 pairs nothing");
   });
 });

@@ -16,6 +16,7 @@ import type { Scene } from "../../platform/ports/scene_port.ts";
 import { brushModelsLoad } from "./brush_models.ts";
 import { rClearLeafEfrags } from "./efrags.ts";
 import { instancesNewMap } from "./instances.ts";
+import { portalViewsNewMap } from "./portal_views.ts";
 import {
   glCreateSurfaceLightmap,
   lightmapState,
@@ -79,6 +80,7 @@ export function newMap(
 
   // the render keys start again; clearWorld drops the backend's records of them
   instancesNewMap(scene.tables.instances);
+  portalViewsNewMap();
   buildLightmaps(scene, state, world, frame);
 
   // identify sky texture
@@ -109,6 +111,7 @@ export function rebuildLightmaps(
 ): void {
   // the render keys start again; clearWorld drops the backend's records of them
   instancesNewMap(scene.tables.instances);
+  portalViewsNewMap();
   buildLightmaps(scene, state, world, frame, true);
 }
 

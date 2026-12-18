@@ -8,6 +8,10 @@ import { sv } from "./state.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
 import { modLeafPVS } from "../sim/model/known.ts";
 import { CONTENTS_SOLID } from "../sim/model/bspfile.ts";
+import { MAX_EDICTS, SOLID_PORTAL } from "../sim/limits.ts";
+import { portalExitPoint, portalKey } from "../sim/portal_pair.ts";
+import { type Edict, MAX_ENT_LEAFS } from "../vm/progs.ts";
+import type { Link } from "../sim/link.ts";
 
 // PVS culling state (from WinQuake/sv_main.c)
 // The PVS must include a small area around the client to allow head bobbing
@@ -112,4 +116,64 @@ export function svFatPVS(org: Vec3Read): Uint8Array {
   fatpvs.fill(0, 0, fatbytes);
   svAddToFatPVS(org, sv.worldmodel!, 0);
   return fatpvs;
+}
+
+/** Link with the edict svLinkEdict sets on it (EDICT_FROM_AREA) */
+interface AreaLink extends Link {
+  _owner?: Edict;
+}
+
+// the portals svAddPortalsToPVS found in the client's PVS, before it added any
+const _portalsSeen: (Edict | null)[] = [];
+const _portalExit = new Float32Array(3);
+
+/** Whether ent touches a leaf of pvs (svWriteEntitiesToClient's test) */
+function svTouchesPVS(ent: Edict, pvs: Uint8Array): boolean {
+  for (let i = 0; i < ent.numLeafs; i++) {
+    const leafnum = ent.leafnums[i];
+    if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) return true;
+  }
+  return ent.numLeafs === MAX_ENT_LEAFS;
+}
+
+/**
+ * Adds to the PVS svFatPVS returned what the far side of each portal in it
+ * shows: the PVS from PORTAL_EXIT units in front of its partner, as the
+ * client's portal view takes it (render/frontend/portal_views.ts), so the
+ * entities seen through it are sent. One level: a portal seen only through
+ * another adds nothing. Nothing is done while no portal is open.
+ *
+ * Deviation: FTE says `camera_transform` opens the PVS, but its server never
+ * calls it there. This finds the partner by the pair's key
+ * (sim/portal_pair.ts) and runs no QuakeC.
+ */
+export function svAddPortalsToPVS(pvs: Uint8Array): void {
+  const list = sv.world.portalEdicts;
+  if (list.next === list) return;
+  let seen = 0;
+  for (let l: AreaLink = list.next; l !== list; l = l.next) {
+    const ent = l._owner;
+    if (ent === undefined || ent.free || ent.v.solid !== SOLID_PORTAL) {
+      continue;
+    }
+    if (portalKey(ent.v.skin) === 0 || !svTouchesPVS(ent, pvs)) continue;
+    if (seen < MAX_EDICTS) _portalsSeen[seen++] = ent;
+  }
+  for (let i = 0; i < seen; i++) {
+    const ent = _portalsSeen[i]!;
+    _portalsSeen[i] = null;
+    const key = portalKey(ent.v.skin);
+    for (let l: AreaLink = list.next; l !== list; l = l.next) {
+      const other = l._owner;
+      if (
+        other === undefined || other === ent || other.free ||
+        other.v.solid !== SOLID_PORTAL || portalKey(other.v.skin) !== key
+      ) {
+        continue;
+      }
+      portalExitPoint(_portalExit, other.v.origin, other.v.angles);
+      svAddToFatPVS(_portalExit, sv.worldmodel!, 0);
+      break;
+    }
+  }
 }
