@@ -107,3 +107,33 @@ Deno.test("a built batch lets go of its update ranges and per-geometry bounds", 
     "a dropped sphere is rebuilt the same",
   );
 });
+
+Deno.test("a batch that sorts hands three.js's update the indirect texture passed in", async () => {
+  // r188 passes a nested render's own texture, which the pinned stock update
+  // ignores, so a stand-in records it. A second instance of the adapter
+  // captures the stand-in as the stock update at import
+  const proto = THREE.BatchedMesh.prototype;
+  const stock = proto._updateDrawParameters;
+  let passed;
+  let adapter;
+  try {
+    proto._updateDrawParameters = (...args) => passed = args[4];
+    adapter = await import("../../src/render/batched_mesh.ts?stock-stand-in");
+  } finally {
+    proto._updateDrawParameters = stock;
+  }
+
+  const batch = new THREE.BatchedMesh(1, 3, 0);
+  batch.sortObjects = true;
+  const nested = new THREE.DataTexture(new Uint32Array(1), 1, 1);
+  adapter.rBatchDrawUpdate(() => 0).call(
+    batch,
+    new THREE.PerspectiveCamera(),
+    batch.geometry,
+    new THREE.MeshBasicMaterial(),
+    "merged",
+    nested,
+  );
+  assert(passed === nested, "the passed texture reaches three.js's update");
+  batch.dispose();
+});
