@@ -237,21 +237,48 @@ Findings that change the later stages:
 - Moved on: the roll's easing to stage 3, which turns the client's view; the
   QuakeC-built pair test to stage 5, which writes the QuakeC.
 
-**3. Prediction and wire. Reviewer. `ICARO_REVISION` 18 → 19.**
-- The client's physents get portals, and prediction calls the client program's
-  `camera_transform` (FTE's `csqc_world`).
-- A crossing the client predicted is not turned again on arrival.
-- **Roll:** a floor-to-wall exit gives the view a roll. It eases back to level
-  over a short time, a deviation from FTE noted in the code.
-- A crossing it missed, or one undone because the portal moved or closed between
-  the acknowledged frame and now, is corrected from the snapshot.
-- Replay uses the portals of the newest snapshot, as FTE does.
-- **Wire:** the turn note carries a true rotation (a quaternion) instead of Euler
-  totals, so late moves and unacknowledged frames are turned correctly. This is
-  the deviation from FTE, which has no high-ping turn. It goes in the
-  `docs/design/protocol-design.md` tables.
-- **Netplay scenario:** `tools/netplay/scenarios/portal.js`, modelled on
-  `teleport.js`, at 0, 100 and 200 ms.
+**3. Prediction and wire. Reviewer. `ICARO_REVISION` 18 → 19. Built.**
+- The client finds the pairs in the newest snapshot (`src/client/predict/portals.ts`):
+  an oriented sprite (`SPR_ORIENTED`) with a skin of 1 to 255 is a portal, its
+  partner the other one with the same skin, its hole the sprite's width times
+  `scale` (stage 4's contract). Paired ones become physents after every other,
+  each the hole's box 8 deep behind the face. A physent listed after them
+  would switch them all off (`pmBind`), so the client's movers' own physents
+  are switched off in place instead of moved.
+- Deviation: the client turns by the contract's half turn about the portal's
+  up, not by the client program's `camera_transform` (FTE's `csqc_world`): no
+  client program has portals yet. A program's own `runplayerphysics` lists no
+  portals.
+- A command's step that crosses turns the angles for its steps after it, on
+  both sides (`svRunMoveSteps` takes the turned `v_angle`).
+- The view turns once per crossing, when the prediction first makes it
+  (`clPredictedCrossing`); replays don't turn it again, nor does the server's
+  turn for it. A crossing the prediction missed turns the view when the
+  server's turn comes. One the server never made (the portal moved or closed)
+  is turned back once the move two after it is acknowledged with no turn for
+  it (`clUndoCrossings`); the position comes from the snapshot, as for any
+  error.
+- **Roll:** the roll a turn gives the view (floor to wall) goes to the view
+  alone and eases back to level, 1/e in 0.12 s (`clPortalRoll`, added in
+  `vCalcViewRoll`); the moves keep the view's own roll. A deviation from FTE,
+  whose view keeps pmove's angles.
+- **Wire:** `svc_icaro_teleport` numbers crossings as well as `svc_setangle`'s
+  turns, each a quaternion, and each move says how many crossings its client
+  had predicted beyond the turns it had read; see revision 19 in
+  `docs/design/protocol-design.md`. The deviation from FTE, which has no
+  high-ping turn.
+- Tests: `tests/server/teleport_test.ts`, `tests/client/predict/prediction_test.ts`
+  (predicted, missed, undone, a long command's first step) and
+  `tests/server/pmove_driver_test.ts`.
+- Left out:
+  - The partial move between ticks can cross without turning the view; the
+    next tick's prediction turns it.
+  - A turn that leaves the view past `cl_minpitch`/`cl_maxpitch` is clamped by
+    the next input frame.
+  - A view straight up or down has no yaw of its own, so a turn back from
+    there (an undone crossing) may leave it rolled about its forward.
+- **Netplay scenario:** `tools/netplay/scenarios/portal.js` waits for stage 5's
+  pair to follow the contract (a model, the pair key in `skin`).
 
 **4. Rendering.**
 - A third `ScenePass`, `"portal"`, that runs before the main fill, like the

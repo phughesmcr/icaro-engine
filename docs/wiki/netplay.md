@@ -177,7 +177,13 @@ none.
 
 The server runs each move as it arrives, for the time it covers, and tells
 the client when it can't predict. Prediction errors of up to 64 units fade out
-(128 beside a moving door or lift); larger ones, such as a teleport, snap.
+(128 beside a moving door or lift); larger ones, such as a teleport, snap. A
+turn of the view, by a teleporter or a portal, is numbered and sent as a rotation
+until the client's moves have seen it, and the server turns a move made before it
+by it ([protocol-design](../design/protocol-design.md), revisions 9 and 19). A
+portal crossing the client predicted turns its view once, then; one it missed
+turns it when the server's turn comes, and one the server never made is turned
+back. The roll a floor-to-wall exit gives the view eases back to level.
 
 ## Reconnecting
 
@@ -277,6 +283,7 @@ day, the certificate expires and the player gets back in.
 | A mod's own movement predicted | QSS, FTE | partial | with `SV_RunClientCommand`; see [server](server.md) |
 | Lag compensation for guns that hit at once (`sv_antilag`) | FTE | done | a client can't claim to be further behind than it draws |
 | A player with a high ping leaves a teleporter facing forward | MVDSV | done | |
+| A player goes through a portal pair predicted, the view turned once at any ping | FTE, Icaro | partial | the client predicts the pairs stage 4's contract draws; no game sends one yet ([portal-gun](../design/portal-gun.md)) |
 | `rate`, and limits on floods of moves, names and chat | QW, Icaro | done | |
 | `r_netgraph`, `showpackets`, `showdrop` | QW | done | packets received only |
 | Fake lag and loss, and the harness | Icaro | done | |
