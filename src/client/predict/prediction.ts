@@ -2421,6 +2421,7 @@ export function clTeleportNote(
     firstSeq = outgoingSequence - ((outgoingSequence - sequences[e]) & 0xffff);
   }
   let forgot = 0;
+  let got = false;
   for (let e = count - fresh; e < count; e++) {
     const at = (newest - (count - 1 - e)) & mask;
     const kind = kinds[e];
@@ -2434,11 +2435,18 @@ export function clTeleportNote(
       _turnRotation[at * 4 + 3] = 1;
     }
     if (kind !== TURN_PORTAL) {
-      if (lost > 0 && first) forgot += clCrossingsBefore(firstSeq);
+      if (lost > 0 && first) {
+        let n = clCrossingsBefore(firstSeq);
+        // not the one the first crossing here would have matched
+        const c = clNearestCrossing(firstSeq);
+        if (!got && c >= 0 && c < n) n--;
+        forgot += n;
+      }
       _crossCount = 0;
       if (takeSet !== null) takeSet(e);
       continue;
     }
+    got = true;
     // the sequence's 16 bits, as the newest command near it
     const seq = outgoingSequence -
       ((outgoingSequence - sequences[e]) & 0xffff);

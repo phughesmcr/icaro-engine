@@ -2674,6 +2674,22 @@ Deno.test("turns lost to a long gap leave the crossings after them waiting", () 
     turnView(want, crossingTurn());
     assertLooks(clGetFrame(crossed + 6).cmd.angles, want, "a move turned");
   });
+  withPortals(() => {
+    // a set before the server's turn for the crossing predicted, a move
+    // late: that one was not lost, so no move skips a lost turn for it
+    const crossed = fallThrough();
+    for (let n = 0; n < 4; n++) fallCommand();
+    clTeleportNote(
+      10,
+      2,
+      [TURN_SET, TURN_PORTAL],
+      [0, crossed + 1],
+      [0, 0, 0, 0, ...crossingTurn()],
+      null,
+    );
+    const frame = clGetFrame(crossed + 3);
+    assertLooks(frame.cmd.angles, frame.sentAngles, "not turned");
+  });
 });
 
 Deno.test("a broken crossing from the server turns neither the view nor the moves", () => {
