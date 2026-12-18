@@ -660,6 +660,12 @@ export interface SceneResources {
   /** Replaces an alias skin from an external image. */
   loadExternalSkin(handle: number, name: string): void;
   /**
+   * Null when no replacement image's size is being read, else a promise for
+   * when they all are known: the world's texture arrays are sized by them
+   * (loadExternalTexture starts each read), so loadWorld is best called after.
+   */
+  externalSizesReady(): Promise<void> | null;
+  /**
    * A skybox's cube: six RGBA faces of `size` by `size`, top row first, in
    * the order +X, -X, +Y, -Y, +Z, -Z. A null face is black. It is always
    * mipmapped and linear, whatever gl_texturemode is.

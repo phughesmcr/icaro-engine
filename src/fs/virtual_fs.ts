@@ -1303,6 +1303,61 @@ export class PakFileSystem {
       (file.data === null || file.data === undefined);
   }
 
+  /**
+   * Not in C: the first `n` bytes of `filename` (all of it if shorter), or
+   * `null`: from the bytes already read, else one ranged read of its pak
+   * entry or loose file (a server that ignores the range sends the whole
+   * file, which is kept). The texture arrays are sized from the headers of
+   * replacement images before their pixels are fetched.
+   */
+  async readHead(filename: string, n: number): Promise<Uint8Array | null> {
+    const search = filename.toLowerCase();
+    const found = this.#locate(search, filename);
+    if (found === null) return null;
+    if (!("gamedir" in found)) {
+      // copied out: #locate's result is reused by the next lookup
+      const pack = found.pack;
+      const file = found.file;
+      const data = this.#readPackEntry(pack, file);
+      if (data !== null) return data.subarray(0, n);
+      const reader = pack.reader;
+      if (reader === null || reader === undefined) return null;
+      // all of it, if that is all there is to read
+      if (file.filelen <= n) {
+        if (!await this.#ensureOneFile(filename)) return null;
+        return this.findFile(filename)?.data.subarray(0, n) ?? null;
+      }
+      try {
+        return await reader.read(file.filepos, Math.min(n, file.filelen));
+      } catch {
+        return null;
+      }
+    }
+
+    const entry = found.entry;
+    if (entry === null) {
+      return this.#readFoundLoose(found, search)?.data.subarray(0, n) ?? null;
+    }
+    if (entry.data !== null) return entry.data.subarray(0, n);
+    try {
+      if (entry.blob !== null) {
+        return new Uint8Array(await entry.blob.slice(0, n).arrayBuffer());
+      }
+      if (n <= 0 || entry.size <= n) {
+        return (await this.#fetchLooseEntry(entry))?.subarray(0, n) ?? null;
+      }
+      const response = await this.#fetch(entry.url, {
+        headers: { Range: "bytes=0-" + (n - 1) },
+      });
+      if (!response.ok) return null;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (response.status !== 206 && entry.data === null) entry.data = bytes;
+      return bytes.subarray(0, n);
+    } catch {
+      return null;
+    }
+  }
+
   /** Drops the bytes of on-demand sounds, models and maps, and map sidecars. */
   releaseDecoded(): void {
     for (const { pack } of this.#searchpaths) {

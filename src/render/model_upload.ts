@@ -19,6 +19,7 @@ import {
   type DecodedImage,
   imageFindExternal,
   imageLoadExternal,
+  imageSizeExternal,
   texmgrAlphaEdgeFix,
 } from "../fs/image.ts";
 import {
@@ -30,6 +31,7 @@ import {
   glScaledTextureSize,
   glSetTextureFilter,
   glShrinkImage,
+  glShrunkSize,
   glUpdateTextureFiltering,
 } from "./definitions.ts";
 import type {
@@ -47,6 +49,7 @@ import {
 import { rCreateAliasMesh, rMeshDispose } from "./mesh_handles.ts";
 import { glSkelCreateMesh } from "./skeleton_draw.ts";
 import { rClearWorld, rLoadBrushModel, rLoadWorld } from "./world_load.ts";
+import { worldarraysArrive } from "./world_arrays.ts";
 import { rCreateCubeTexture, rSetSkyBox, rSetSkyLayers } from "./sky_chain.ts";
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
@@ -276,6 +279,55 @@ export function glCheckAnisotropy(maxAnisotropy = glMaxAnisotropy()): void {
 // The installs still running (glWaitExternalTextures)
 const pendingExternal = new Set<Promise<void>>();
 
+// The size reads still running (glExternalSizesReady)
+const pendingSizes = new Set<Promise<void>>();
+
+/**
+ * Not in C: null when no replacement's size is being read, else a promise that
+ * resolves once every one is (the client waits for it before the world is
+ * built, since the world's texture arrays are sized by them).
+ */
+export function glExternalSizesReady(): Promise<void> | null {
+  if (pendingSizes.size === 0) return null;
+  return Promise.all(pendingSizes).then(() => {});
+}
+
+// Reads the headers of a world texture's images and records the size they
+// will have when shrunk (QuakeTexture._extSize), as glInstallExternalTexture
+// will shrink them: the same cvars, read in the same turn.
+async function glReadExternalSize(
+  texture: QuakeTexture,
+  base: string,
+  glow: string | null,
+): Promise<void> {
+  const mip = gl_picmip.value;
+  const maxSize = gl_max_size.value;
+  texture._extSize = null;
+  try {
+    const [b, g] = await Promise.all([
+      imageSizeExternal(base),
+      glow !== null ? imageSizeExternal(glow) : null,
+    ]);
+    if (b === null) return;
+    const size = glShrunkSize(b.width, b.height, mip, maxSize);
+    if (glow !== null) {
+      // the glow is a layer of the base's array, so it must be as big
+      if (g === null) return;
+      const glowSize = glShrunkSize(g.width, g.height, mip, maxSize);
+      if (glowSize.width !== size.width || glowSize.height !== size.height) {
+        return;
+      }
+    }
+    texture._extSize = {
+      width: size.width,
+      height: size.height,
+      glow: glow !== null,
+    };
+  } catch {
+    // an unreadable header leaves the texture on a batch of its own
+  }
+}
+
 // The fullbright layer's pixel for "no fullbrights": black, with alpha 0 (an
 // alias skin's mask; a world texture's glow is never added to its base)
 const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
@@ -327,6 +379,12 @@ export function glLoadExternalTexture(
     fullbright.needsUpdate = true;
     glRegisterTexture(fullbright);
     texture._fullbright = fullbright; // the handle frees it with the base
+  }
+
+  if (mask === false) {
+    const sizes = glReadExternalSize(texture, base, glow);
+    pendingSizes.add(sizes);
+    sizes.finally(() => pendingSizes.delete(sizes));
   }
 
   const install = glInstallExternalTexture(handle, base, glow, mask);
@@ -399,13 +457,14 @@ async function glInstallExternalTexture(
     // QuakeSpasm: an external image's fullbright layer is its glow image or
     // none; the 8-bit pixels' fullbrights don't apply to it
     const fullbright = texture._fullbright;
-    if (fullbright === undefined || fullbright === null) {
-      return;
+    if (fullbright !== undefined && fullbright !== null) {
+      glSetTextureImage(
+        fullbright,
+        glowImage ?? { data: NO_GLOW, width: 1, height: 1 },
+      );
     }
-    glSetTextureImage(
-      fullbright,
-      glowImage ?? { data: NO_GLOW, width: 1, height: 1 },
-    );
+    // a world texture in a texture array takes its layers from the images
+    worldarraysArrive(texture, image, glowImage);
   } catch (e) {
     conPrintf("Couldn't load " + base + ": " + (e as Error).message + "\n");
   }
@@ -621,6 +680,7 @@ export const threeResources: SceneResources = {
       "splitFullbright" in desc ? palettedFrom(desc) : textureFrom(desc),
     ),
   loadExternalTexture: glLoadExternalTexture,
+  externalSizesReady: glExternalSizesReady,
   loadExternalSkin: glLoadExternalSkin,
   createCubeTexture: rCreateCubeTexture,
   disposeTexture: rTextureDispose,

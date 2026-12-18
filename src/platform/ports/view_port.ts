@@ -223,6 +223,12 @@ export interface RenderSession {
   /** Leaving a map or hostClearMemory (dFlushCaches). */
   clearMemory(): void;
   /**
+   * Null when no replacement image's size is being read, else a promise for
+   * when they all are known. The client waits for it before newMap, which
+   * sizes the world's texture arrays by them (SceneResources.externalSizesReady).
+   */
+  externalSizesReady(): Promise<void> | null;
+  /**
    * Compile the first frame's pipelines (rWarmupStart). `frame` holds the
    * state the first real frame will have, fog included (#346).
    */

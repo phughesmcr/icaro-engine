@@ -16,6 +16,7 @@ import {
   worldarraysAdd,
   worldarraysAnimate,
   worldarraysBuild,
+  worldarraysFlush,
   worldarraysReset,
   type WorldTextureRef,
 } from "./world_arrays.ts";
@@ -743,6 +744,7 @@ export function rCreateWorldMaterial(
 export function rUpdateWorldTextureAnimations(): void {
   rReadFrameClock();
   worldarraysAnimate(rWorldArrayFrame);
+  worldarraysFlush();
   const frames = threeTables.materials.texture;
   for (let i = 0; i < worldAnimatedMeshes.length; i++) {
     const animated = worldAnimatedMeshes[i];

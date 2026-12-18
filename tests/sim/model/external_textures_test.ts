@@ -19,6 +19,7 @@ const { glModelUploader } = await import(
 );
 const {
   imageFindExternal,
+  imageHeaderSize,
   imageLoadExternal,
   imageLoadPCX,
   imageLoadTGA,
@@ -84,6 +85,8 @@ function addFiles(entries) {
 // in the browser; returns the log of reads
 function addLazyFiles(entries) {
   const reads = [];
+  // the first bytes of an image, which the arrays are sized from
+  reads.heads = [];
   const files = [];
   let pos = 0;
   for (const [name, body] of entries) {
@@ -95,10 +98,11 @@ function addLazyFiles(entries) {
     files: files,
     data: null,
     reader: {
-      read: (filepos) => {
+      read: (filepos, length) => {
         const i = files.findIndex((f) => f.filepos === filepos);
-        reads.push(files[i].name);
-        return Promise.resolve(entries[i][1]);
+        const body = entries[i][1];
+        (length < body.length ? reads.heads : reads).push(files[i].name);
+        return Promise.resolve(body.subarray(0, length));
       },
       readSync: null,
     },
@@ -138,6 +142,34 @@ const RED = [255, 0, 0, 255];
 const GREEN = [0, 255, 0, 255];
 const BLUE = [0, 0, 255, 255];
 const GLOW = [200, 100, 50, 255];
+
+Deno.test("imageHeaderSize reads a png's or a tga's size from its first bytes, and refuses what imageLoadTGA would", () => {
+  const png = new Uint8Array(33);
+  png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+  png.set([0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0, 0, 0, 0, 128], 12);
+  const size = (head, name) => JSON.stringify(imageHeaderSize(head, name));
+  assertEqual(size(png, "a.png"), '{"width":256,"height":128}', "png");
+  assertEqual(size(png.subarray(0, 20), "a.png"), "null", "a short one");
+  assertEqual(size(png, "a.jpg"), "null", "a jpg is not read");
+  png[1] = 0;
+  assertEqual(size(png, "a.png"), "null", "not a png");
+
+  assertEqual(
+    size(tga(64, 32, RED), "a.tga"),
+    '{"width":64,"height":32}',
+    "tga",
+  );
+  const rle = tga(2, 2, RED);
+  rle[2] = 10;
+  assertEqual(size(rle, "a.tga"), '{"width":2,"height":2}', "type 10");
+  rle[16] = 16;
+  assertEqual(size(rle, "a.tga"), "null", "16 bits");
+  const flat = tga(2, 2, RED);
+  flat[12] = 0;
+  assertEqual(size(flat, "a.tga"), "null", "zero width");
+  flat[2] = 9;
+  assertEqual(size(flat, "a.tga"), "null", "type 9");
+});
 
 Deno.test("Image_FindExternal takes png, tga, jpg, then pcx (Ironwail)", () => {
   addFiles([
@@ -620,6 +652,47 @@ Deno.test("a wall draws its replacement image, whether it arrives before or afte
   });
 });
 
+Deno.test("a replacement whose size is read before the world is built shares an array, and its image arrives in it", async () => {
+  await withWorlds(async () => {
+    const { base, map } = wallMap(["__brick", "__rest"]);
+    addFiles([
+      ["textures/" + base + "/__brick.tga", tga(4, 2, RED)],
+      ["textures/" + base + "/__brick_glow.tga", tga(4, 2, GLOW)],
+    ]);
+    const mod = loadMap(base, map);
+    const brick = rTexture(textureNamed(mod, "__brick").glTexture);
+    const sizes = upload.glExternalSizesReady();
+    assertEqual(sizes !== null, true, "the client waits for the headers");
+    await sizes;
+    assertEqual(upload.glExternalSizesReady(), null, "and not twice");
+    assertEqual(
+      JSON.stringify(brick._extSize),
+      '{"width":4,"height":2,"glow":true}',
+      "the size, shrunk",
+    );
+
+    buildWorld(mod);
+    assertEqual(wallBatch("__brick"), undefined, "no batch of its own");
+    const array = _allGameTextures.find((t) => t.name === "world_4x2");
+    assertEqual(array.isDataArrayTexture, true, "an array of its size");
+
+    await upload.glWaitExternalTextures();
+    assertEqual(brick.image.data.buffer, array.image.data.buffer, "a layer");
+    assertEqual(
+      Array.from(brick.image.data.subarray(0, 4)).join(),
+      "255,0,0,255",
+    );
+    const glow = _allGameTextures.find((t) =>
+      t.name === "world_4x2_fullbright"
+    );
+    assertEqual(
+      Array.from(glow.image.data).includes(200),
+      true,
+      "glow arrived",
+    );
+  });
+});
+
 Deno.test("a fence's replacement image keeps the alpha test", async () => {
   await withWorlds(async () => {
     const { base, map } = wallMap(["{__bars"]);
@@ -655,8 +728,11 @@ Deno.test("gl_picmip keeps a fence image's see-through colour off its bars", asy
         "green only",
       );
       buildWorld(mod);
+      // its size is known by now, so it is in an array
+      assertEqual(wallBatch("{__rail"), undefined, "in an array");
+      const fence = mergedBatches().find((b) => b.material.alphaTest > 0);
       assertEqual(
-        wallBatch("{__rail").material.alphaTest,
+        fence.material.alphaTest,
         world_meshes.FENCE_ALPHATEST,
         "still alpha-tested",
       );

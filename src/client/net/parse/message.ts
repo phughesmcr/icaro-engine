@@ -263,6 +263,9 @@ interface MapWait {
   nopTime: number;
 }
 let clPendingMap: MapWait | null = null;
+// The rest of the signon that clMapWait is loading, while it loads (a load
+// that waits again hands it on, clWaitForSizes)
+let clLoadRest: Uint8Array | null = null;
 
 /** True while a signon waits for its map */
 export function clMapPending(): boolean {
@@ -302,7 +305,14 @@ export function clMapWait(): boolean {
     return true;
   }
 
-  wait.load();
+  clLoadRest = wait.rest;
+  try {
+    wait.load();
+  } finally {
+    clLoadRest = null;
+  }
+  // the load waits again, with the rest of the signon
+  if (clPendingMap !== null) return true;
   szClear(msgState.netMessage);
   msgState.netMessage.data.set(wait.rest);
   msgState.netMessage.cursize = wait.rest.length;
@@ -591,6 +601,52 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
   // it loaded
   if (modelPrecache.length > 1) comReleaseOtherMaps(modelPrecache[1]);
 
+  // Not in C: newMap sizes the world's texture arrays by the headers of the
+  // replacement images the models just asked for; wait for them if any are
+  // still being read (none, with no replacements: no await, no request). A
+  // demo doesn't wait: its world keeps those textures in batches of their own.
+  const sizes = cls.demoplayback === true ?
+    null :
+    clState.clRenderer?.session.externalSizesReady() ?? null;
+  if (sizes !== null) {
+    clWaitForSizes(
+      modelPrecache[1],
+      sizes,
+      () => clFinishPrecache(soundPrecache),
+    );
+    return;
+  }
+  clFinishPrecache(soundPrecache);
+}
+
+// Not in C: holds the signon, as for a map being fetched (MapWait), until the
+// replacement images' sizes are read, then calls load
+function clWaitForSizes(
+  name: string,
+  sizes: Promise<void>,
+  load: () => void,
+): void {
+  const wait: MapWait = {
+    name,
+    arrived: null,
+    load,
+    rest: clLoadRest ?? msgState.netMessage.data.slice(
+      msgState.msgReadCount,
+      msgState.netMessage.cursize,
+    ),
+    nopTime: hostTiming.realtime,
+  };
+  clPendingMap = wait;
+  msgState.netMessage.cursize = 0;
+  // a size that can't be read only costs that texture its array
+  sizes.then(() => {}, () => {}).then(() => {
+    wait.arrived = true;
+  });
+}
+
+/** The sounds and the level, once the models are loaded (clLoadPrecache). */
+function clFinishPrecache(soundPrecache: string[]) {
+  let i;
   perfMark("map-sounds-start");
   conDPrintf("Sound precache list:\n");
   for (i = 1; i < soundPrecache.length; i++) {

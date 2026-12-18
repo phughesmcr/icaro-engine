@@ -34,6 +34,12 @@ export type QuakeTexture = THREE.Texture & {
   _fullbright?: QuakeTexture | null;
   _cutout?: boolean;
   _external?: boolean;
+  /**
+   * The size of its external image once shrunk, with whether a glow image of
+   * that size comes too, from the images' headers (model_upload.ts); null when
+   * a header couldn't be read or the sizes disagree. Unset until read.
+   */
+  _extSize?: { width: number; height: number; glow: boolean } | null;
 };
 
 /** A texture built here, as the renderer's QuakeTexture. */
@@ -357,6 +363,22 @@ function glHalveAxis(
 }
 
 /**
+ * The size glShrinkImage makes of a width by height image: each axis halved
+ * until it is no longer than glScaledTextureSize's.
+ */
+export function glShrunkSize(
+  width: number,
+  height: number,
+  mip: number,
+  maxSize: number,
+): { width: number; height: number } {
+  const target = glScaledTextureSize(width, height, mip, maxSize);
+  while (width > target.width) width >>= 1;
+  while (height > target.height) height >>= 1;
+  return { width, height };
+}
+
+/**
  * An external image shrunk to gl_picmip and gl_max_size, or the image itself
  * when they ask for nothing. Each axis is halved until it is no longer than
  * glScaledTextureSize's, so the result tiles and lines up as the image did.
@@ -373,9 +395,9 @@ export function glShrinkImage(
   mip: number,
   maxSize: number,
 ): DecodedImage {
-  const target = glScaledTextureSize(image.width, image.height, mip, maxSize);
+  const target = glShrunkSize(image.width, image.height, mip, maxSize);
   let { width, height } = image;
-  if (width <= target.width && height <= target.height) return image;
+  if (width === target.width && height === target.height) return image;
 
   const { data } = image;
   while (width > target.width) {

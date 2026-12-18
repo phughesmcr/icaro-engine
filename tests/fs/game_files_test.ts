@@ -16,6 +16,7 @@ import {
   comLoadFileAsString,
   comLoadPackFile,
   comPakEntryIsDeferred,
+  comReadHead,
   comReleaseFile,
   comReleaseOtherMaps,
   comSetDeferSounds,
@@ -408,6 +409,36 @@ Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load
     );
     comReleaseFile("maps/lazyhttp.bsp");
     assertEqual(comFindFile("maps/lazyhttp.bsp"), null, "map let go");
+  });
+});
+
+Deno.test("COM_ReadHead reads the first bytes of a lazy pak's entry with one range, and what is read already with none", async () => {
+  await withLazyPaks(async () => {
+    const log = [];
+    const entries = testEntries("headhttp");
+    entries[1][1][0] = 42;
+    globalThis.fetch = stubFetch(
+      new Map([["http://pak.test/h/pak0.pak", makePakLazy(entries)]]),
+      true,
+      log,
+    );
+    await comAddPakSequence("http://pak.test/h/pak0.pak");
+    const before = log.length;
+
+    const head = await comReadHead("maps/headhttp.bsp", 32);
+    assertEqual(head.length, 32, "the first 32 bytes");
+    assertEqual(head[0], 42, "of the entry");
+    assertEqual(log.length, before + 1, "one request: " + log.join(", "));
+    assertEqual(comFindFile("maps/headhttp.bsp"), null, "the rest not fetched");
+
+    const small = await comReadHead("headhttp/sound/a.wav", 32);
+    assertEqual(new TextDecoder().decode(small), "wav", "a short file whole");
+    assertEqual(await comReadHead("maps/__none.bsp", 32), null, "none");
+
+    await comEnsureFile("maps/headhttp.bsp");
+    const requests = log.length;
+    assertEqual((await comReadHead("maps/headhttp.bsp", 8)).length, 8, "bytes");
+    assertEqual(log.length, requests, "none for a file in memory");
   });
 });
 

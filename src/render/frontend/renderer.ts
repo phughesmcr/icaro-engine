@@ -66,6 +66,7 @@ export function createRenderer(scene: Scene): Renderer {
     },
     /** A no-op in GLQuake too. @see WinQuake/gl_rmisc.c D_FlushCaches */
     clearMemory() {},
+    externalSizesReady: () => resources.externalSizesReady(),
     warmup(frame) {
       // the first frame's fog, as the record will have it
       viewRecordFog(scene.tables.view, frame.fog);

@@ -69,24 +69,111 @@ function add(t, material) {
   );
 }
 
-Deno.test("WorldArrays: a texture with an external image, and its animation, is in no array", () => {
+Deno.test("WorldArrays: an external image of unknown size, alone or in an animation, is in no array", () => {
   arrays.worldarraysReset();
   const plain = makeTexture("plain", 16, 16, 1);
   const replaced = makeTexture("replaced", 16, 16, 2);
   rTexture(replaced.glTexture)._external = true; // not here yet
   const frames = makeAnim("x", 16, 16, [3, 4, 5]);
   rTexture(frames[1].glTexture)._external = true;
-  // the last map's, kept: the image is in place, in an array's size
+  // the image is in place, but its header wasn't read (a .jpg)
   const arrived = makeTexture("arrived", 16, 16, 6);
   rTexture(arrived.glTexture)._external = true;
 
   const ref = add(plain, 0);
   assertEqual(add(replaced, 1), null, "a batch of its own");
   assertEqual(add(frames[0], 2), null, "one replaced frame takes the cycle");
-  assertEqual(add(arrived, 3), null, "before and after the image alike");
+  assertEqual(add(arrived, 3), null, "in place or on its way alike");
   arrays.worldarraysBuild();
   assertEqual(ref.cls.layers.length, 1, "the others keep the array");
   assertEqual(ref.cls.diffuseArray.image.depth, 1, "with no layer spare");
+  arrays.worldarraysReset();
+});
+
+function external(name, w, h, fill, glow) {
+  const t = makeTexture(name, w, h, fill);
+  const g = rTexture(t.glTexture);
+  g._external = true;
+  g._extSize = { width: 2 * w, height: 2 * h, glow: glow === true };
+  if (glow === true) g._fullbright = makeGlTexture(w, h, 0);
+  return t;
+}
+
+const image = (w, h, fill) => ({
+  data: new Uint8Array(w * h * 4).fill(fill),
+  width: w,
+  height: h,
+});
+
+Deno.test("WorldArrays: an external image has a layer in the array of its own size, the 8-bit texture resampled until it arrives", () => {
+  arrays.worldarraysReset();
+  const plain = makeTexture("plain", 16, 16, 1);
+  const replaced = external("replaced", 8, 8, 7);
+  const rp = add(plain, 0);
+  const rr = add(replaced, 1);
+  assertEqual(rr.cls, rp.cls, "with the textures that are 16x16 already");
+  const same = external("same", 8, 8, 9);
+  assertEqual(add(same, 2).cls, rr.cls, "and with other replacements");
+  arrays.worldarraysBuild();
+  const data = rr.cls.diffuseArray.image.data;
+  assertEqual(rr.cls.diffuseArray.image.width, 16, "the image's size");
+  assertEqual(data.length, 16 * 16 * 4 * 3, "a layer each");
+  assertEqual(data[0], 1, "the plain one's pixels");
+  assertEqual(data[16 * 16 * 4], 7, "the 8-bit pixels, enlarged");
+  assertEqual(data[2 * 16 * 16 * 4 - 1], 7, "to the last texel");
+  assertEqual(data[2 * 16 * 16 * 4], 9, "in each layer");
+  arrays.worldarraysReset();
+});
+
+Deno.test("WorldArrays_Arrive writes the layer, and uploads it once the array has been", () => {
+  arrays.worldarraysReset();
+  const a = external("a", 8, 8, 7);
+  const b = external("b", 8, 8, 8);
+  const ra = add(a, 1);
+  add(b, 2);
+  arrays.worldarraysBuild();
+  const arr = ra.cls.diffuseArray;
+  const early = image(16, 16, 50);
+  arrays.worldarraysArrive(rTexture(a.glTexture), early, null);
+  assertEqual(arr.image.data[0], 50, "the image is in the layer");
+  assertEqual(early.data.buffer, arr.image.data.buffer, "which it views");
+  assertEqual(arr.layerUpdates.size, 0, "the first upload takes it whole");
+
+  arr.onUpdate(arr); // the first upload
+  const later = image(16, 16, 60);
+  arrays.worldarraysArrive(rTexture(b.glTexture), later, null);
+  assertEqual(arr.image.data[16 * 16 * 4], 60, "second layer");
+  assertEqual([...arr.layerUpdates].join(), "1", "after it, a layer update");
+  const version = arr.version;
+  arrays.worldarraysFlush();
+  assert(arr.version > version, "uploaded at the next flush");
+
+  arr.dispatchEvent({ type: "dispose" });
+  arrays.worldarraysArrive(rTexture(a.glTexture), image(16, 16, 70), null);
+  assertEqual(arr.layerUpdates.size, 0, "a new GPU texture is filled whole");
+  arrays.worldarraysReset();
+});
+
+Deno.test("WorldArrays_Arrive leaves the layer alone for an image of another size, and zeroes a glow layer with no glow image", () => {
+  arrays.worldarraysReset();
+  const a = external("a", 8, 8, 7, true);
+  const ra = add(a, 1);
+  arrays.worldarraysBuild();
+  assert(ra.cls.fullbrightArray !== null, "a glow is on its way");
+  const glow = image(16, 16, 90);
+  arrays.worldarraysArrive(rTexture(a.glTexture), image(16, 16, 50), glow);
+  assertEqual(ra.cls.fullbrightArray.image.data[0], 90, "the glow layer");
+  assertEqual(
+    glow.data.buffer,
+    ra.cls.fullbrightArray.image.data.buffer,
+    "viewed",
+  );
+  const other = image(32, 32, 60);
+  arrays.worldarraysArrive(rTexture(a.glTexture), other, null);
+  assertEqual(ra.cls.diffuseArray.image.data[0], 50, "not 32x32");
+  assertEqual(ra.cls.fullbrightArray.image.data[0], 90, "nor its glow");
+  arrays.worldarraysArrive(rTexture(a.glTexture), image(16, 16, 40), null);
+  assertEqual(ra.cls.fullbrightArray.image.data[0], 0, "no glow image: none");
   arrays.worldarraysReset();
 });
 
