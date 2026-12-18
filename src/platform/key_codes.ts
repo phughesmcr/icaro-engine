@@ -1,4 +1,4 @@
-// Origin: Icaro; WinQuake/keys.h; QuakeSpasm Quake/keys.h; Ironwail Quake/keys.h
+// Origin: Icaro; WinQuake/keys.h; WinQuake/vid_win.c; QuakeSpasm Quake/keys.h; Ironwail Quake/keys.h
 // The key codes (K_*), key destinations (key_*) and CSQC input event types
 // (CSIE_*) that console/, ui/, client/ and the browser drivers share.
 // gamepadAltKey traces to Ironwail Quake/keys.c. ca_connected is here for the
@@ -270,6 +270,88 @@ export const K_YBUTTON = 250;
 export const K_LTRIGGER = 251;
 /** Key code for gamepad right trigger (`QuakeSpasm Quake/keys.h`). */
 export const K_RTRIGGER = 252;
+
+// QuakeSpasm and Ironwail keys.h's keypad, in their order. Deviation: QuakeSpasm
+// numbers them 153 to 169, where Icaro has Ironwail's lock and gamepad keys,
+// and 128 to 255 has no 16 free codes, so they follow 255 and KEY_COUNT
+// grows to hold them. Configs and client programs see names and DarkPlaces
+// codes (console/keys/qc.ts), never these numbers.
+/** KP_SLASH (`QuakeSpasm Quake/keys.h` `K_KP_SLASH`). */
+export const K_KP_SLASH = 256;
+/** KP_STAR (`QuakeSpasm Quake/keys.h` `K_KP_STAR`). */
+export const K_KP_STAR = 257;
+/** KP_MINUS (`QuakeSpasm Quake/keys.h` `K_KP_MINUS`). */
+export const K_KP_MINUS = 258;
+/** KP_HOME, keypad 7 (`QuakeSpasm Quake/keys.h` `K_KP_HOME`). */
+export const K_KP_HOME = 259;
+/** KP_UPARROW, keypad 8 (`QuakeSpasm Quake/keys.h` `K_KP_UPARROW`). */
+export const K_KP_UPARROW = 260;
+/** KP_PGUP, keypad 9 (`QuakeSpasm Quake/keys.h` `K_KP_PGUP`). */
+export const K_KP_PGUP = 261;
+/** KP_PLUS (`QuakeSpasm Quake/keys.h` `K_KP_PLUS`). */
+export const K_KP_PLUS = 262;
+/** KP_LEFTARROW, keypad 4 (`QuakeSpasm Quake/keys.h` `K_KP_LEFTARROW`). */
+export const K_KP_LEFTARROW = 263;
+/** KP_5 (`QuakeSpasm Quake/keys.h` `K_KP_5`). */
+export const K_KP_5 = 264;
+/** KP_RIGHTARROW, keypad 6 (`QuakeSpasm Quake/keys.h` `K_KP_RIGHTARROW`). */
+export const K_KP_RIGHTARROW = 265;
+/** KP_END, keypad 1 (`QuakeSpasm Quake/keys.h` `K_KP_END`). */
+export const K_KP_END = 266;
+/** KP_DOWNARROW, keypad 2 (`QuakeSpasm Quake/keys.h` `K_KP_DOWNARROW`). */
+export const K_KP_DOWNARROW = 267;
+/** KP_PGDN, keypad 3 (`QuakeSpasm Quake/keys.h` `K_KP_PGDN`). */
+export const K_KP_PGDN = 268;
+/** KP_ENTER (`QuakeSpasm Quake/keys.h` `K_KP_ENTER`). */
+export const K_KP_ENTER = 269;
+/** KP_INS, keypad 0 (`QuakeSpasm Quake/keys.h` `K_KP_INS`). */
+export const K_KP_INS = 270;
+/** KP_DEL, keypad . (`QuakeSpasm Quake/keys.h` `K_KP_DEL`). */
+export const K_KP_DEL = 271;
+
+/**
+ * Number of key slots in the binding and key-state tables: QuakeSpasm's 256
+ * (`MAX_KEYS`) and the keypad past them.
+ */
+export const KEY_COUNT = K_KP_DEL + 1;
+
+// The key each keypad key was before it had a name of its own, by
+// K_KP_* - K_KP_SLASH: WinQuake vid_win.c scantokey[] for scancodes 0x47-0x53
+// (7/8/9 Home/Up/PgUp, 4/6 Left/Right, 1/2/3 End/Down/PgDn, 0 Ins, . Del),
+// 0x4A/0x4E/0x4C as '-', '+', '5', extended 0x1C as Enter and 0x35/0x37 as
+// '/', '*'.
+const keypadPlain: readonly number[] = [
+  47, // KP_SLASH '/'
+  42, // KP_STAR '*'
+  45, // KP_MINUS '-'
+  K_HOME,
+  K_UPARROW,
+  K_PGUP,
+  43, // KP_PLUS '+'
+  K_LEFTARROW,
+  53, // KP_5 '5'
+  K_RIGHTARROW,
+  K_END,
+  K_DOWNARROW,
+  K_PGDN,
+  K_ENTER,
+  K_INS,
+  K_DEL,
+];
+
+/**
+ * The key a keypad key acts as where it has no use of its own (WinQuake's
+ * key for it), or 0 for a key that is not on the keypad. QuakeSpasm's and
+ * Ironwail's console, chat and menus take KP_ENTER as Enter, and Ironwail's
+ * menus the keypad arrows as arrows.
+ * @see WinQuake/vid_win.c scantokey
+ * @see QuakeSpasm Quake/keys.c Key_Console
+ * @see Ironwail Quake/menu.c M_List_Key
+ */
+export function keypadPlainKey(key: number): number {
+  if (key < K_KP_SLASH || key > K_KP_DEL) return 0;
+  return keypadPlain[key - K_KP_SLASH];
+}
 
 /**
  * The key a pad button sends with +altmodifier held, or 0 for a key that has

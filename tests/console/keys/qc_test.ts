@@ -12,12 +12,15 @@ import {
   K_F1,
   K_F12,
   K_JOY1,
+  K_KP_ENTER,
+  K_KP_INS,
   K_MOUSE1,
   K_MWHEELUP,
   K_RTRIGGER,
   K_SPACE,
   K_TAB,
   K_UPARROW,
+  KEY_COUNT,
 } from "../../../src/platform/key_codes.ts";
 
 Deno.test("key_qc: ASCII is as it is and named keys have DarkPlaces' codes", () => {
@@ -35,6 +38,8 @@ Deno.test("key_qc: ASCII is as it is and named keys have DarkPlaces' codes", () 
   assertEqual(keyNativeToQC(K_AUX32), 815);
   assertEqual(keyNativeToQC(K_ABUTTON), 826);
   assertEqual(keyNativeToQC(K_RTRIGGER), 831);
+  assertEqual(keyNativeToQC(K_KP_INS), 157);
+  assertEqual(keyNativeToQC(K_KP_ENTER), 172);
 });
 
 Deno.test("key_qc: a key with no code is offered as its negative, which maps back", () => {
@@ -46,7 +51,7 @@ Deno.test("key_qc: a key with no code is offered as its negative, which maps bac
 });
 
 Deno.test("key_qc: every named key makes the round trip", () => {
-  for (let native = 0; native < 256; native++) {
+  for (let native = 0; native < KEY_COUNT; native++) {
     assertEqual(keyQCToNative(keyNativeToQC(native)), native, "key " + native);
   }
 });

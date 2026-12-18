@@ -89,12 +89,38 @@ const PAD_KEYS = [
   ["LTRIGGER", K_LTRIGGER],
   ["RTRIGGER", K_RTRIGGER],
   ["PRINTSCREEN", K_PRINTSCREEN],
+  // QuakeSpasm and Ironwail's keypad
+  ...[
+    "SLASH",
+    "STAR",
+    "MINUS",
+    "HOME",
+    "UPARROW",
+    "PGUP",
+    "PLUS",
+    "LEFTARROW",
+    "5",
+    "RIGHTARROW",
+    "END",
+    "DOWNARROW",
+    "PGDN",
+    "ENTER",
+    "INS",
+    "DEL",
+  ].map((name) => ["KP_" + name, keyCodes["K_KP_" + name]]),
 ];
 
-Deno.test("QuakeSpasm's mouse and controller key names, and Ironwail's PRINTSCREEN, bind", () => {
+Deno.test("QuakeSpasm's mouse, controller and keypad key names, and Ironwail's PRINTSCREEN, bind", () => {
   const saved = PAD_KEYS.map(([, k]) => keybindings[k]);
+  const seen = new Set();
   try {
     for (const [name, k] of PAD_KEYS) {
+      assertEqual(
+        typeof k === "number" && !seen.has(k),
+        true,
+        name + " own key",
+      );
+      seen.add(k);
       assertEqual(keyStringToKeynum(name), k, name + " by name");
       assertEqual(
         keyStringToKeynum(name.toLowerCase()),
@@ -374,6 +400,11 @@ Deno.test("Ironwail's key names and QuakeSpasm's BACKQUOTE, TILDE and COMMAND bi
     seen.add(num);
     assertEqual(keyKeynumToString(num), name, name + " writes back");
   }
+  assertEqual(
+    keyStringToKeynum("KP_NUMLOCK"),
+    keyCodes.K_NUMLOCK,
+    "Ironwail's KP_NUMLOCK is NUMLOCK",
+  );
   assertEqual(keyStringToKeynum("backquote"), 96, "BACKQUOTE");
   assertEqual(keyStringToKeynum("TILDE"), 126, "TILDE");
 });
