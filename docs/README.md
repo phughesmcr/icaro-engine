@@ -34,6 +34,8 @@ Code cites these.
   agents.
 - [shipping-a-game.md](design/shipping-a-game.md): how someone else builds and
   ships a game on Icaro. Accepted, not built.
+- [portal-gun.md](design/portal-gun.md): linked portals players pass
+  through, ported from FTEQW's `SOLID_PORTAL`. Accepted, not built.
 
 ## Reviews and measurements
 
