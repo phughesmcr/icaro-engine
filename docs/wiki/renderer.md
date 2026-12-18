@@ -50,7 +50,8 @@ depth buffer, and `gamma.ts` draws it to the canvas in one pass: gamma, contrast
 `r_softemu` and the underwater ripple. `draw2d_pass.ts` then draws the 2D layer
 over it. `video.ts` sets Three.js to write the canvas's values as they are,
 because otherwise Three.js draws into a full-size target of its own and copies it
-to the canvas after every pass. VR keeps that path.
+to the canvas after every pass. VR keeps that path. Three.js r188 also makes that
+target for `renderer.dithering`, so dithering stays off.
 
 A target is freed at the end of a frame that has no view of its size.
 
@@ -64,16 +65,18 @@ and with hard pixels under `r_scale`. CSQC's render targets keep their own size.
 
 ### When the browser takes the graphics card away
 
-A browser can drop a page's graphics context at any time, and Three.js can't
-restore one. Icaro throws the renderer away and makes a new one; client QuakeC
-is asked to draw its pictures again (`CSQC_RendererRestarted`), and a VR session
-ends. Most textures are uploaded again from the page's copies. The light maps'
-style planes have none: `lightmap.ts` releases them once the card has them, and
-they are filled again from the map's light data after a loss, or while
-`r_stains` is on. The device is lost for good if that fails, or if three in a row are each
-lost within 5 seconds of being made. In the first 10 seconds that reloads the
-page once by itself, because Safari on an iPhone can lose its graphics process
-while a page loads.
+A browser can drop a page's graphics context at any time, and Three.js's
+`WebGPURenderer` can't restore one, though its classic `WebGLRenderer` can. Its
+WebGL2 backend doesn't listen for the context coming back, and once it has seen a
+loss on either backend it never draws again. So Icaro throws the renderer away and
+makes a new one; client QuakeC is asked to draw its pictures again
+(`CSQC_RendererRestarted`), and a VR session ends. Most textures are uploaded
+again from the page's copies. The light maps' style planes have none:
+`lightmap.ts` releases them once the card has them, and they are filled again
+from the map's light data after a loss, or while `r_stains` is on. The device is
+lost for good if that fails, or if three in a row are each lost within 5 seconds
+of being made. In the first 10 seconds that reloads the page once by itself,
+because Safari on an iPhone can lose its graphics process while a page loads.
 
 After that, a WebGPU device lost for good moves the page to WebGL2. It remembers
 the choice in this browser, reloads without `?renderer=`, and carries on
@@ -93,9 +96,17 @@ after its GPU process has crashed twice. The new page says so and waits up to 3
 minutes. A loss on WebGL2 that can't be repaired asks for a reload, so the page
 never goes round.
 
+`context_loss.ts` also watches the WebGPU device itself, because Three.js ignores
+a loss whose reason is `destroyed`. iOS Safari is reported to give that reason
+when it kills the graphics process
+([three.js #35903](https://github.com/mrdoob/three.js/issues/35903), closed as
+not planned).
+
 Options, Video has the **Renderer** choice: automatic, WebGPU or WebGL2
 (`icaro_renderer` in the browser's storage; `?renderer=` wins over it). A change
-applies after a reload. Automatic and WebGPU start the same way today.
+applies after a reload. Automatic takes WebGL2 where the browser reports
+immersive VR, Android phones excepted (see [mobile](mobile.md#vr)), and WebGPU
+otherwise, where there is one.
 
 ## Features
 
@@ -220,7 +231,10 @@ Replacement images:
 
 Other:
 
-- Three.js sorts see-through surfaces; there is no `r_oit` or `r_alphasort`.
+- See-through things aren't sorted by distance, and there is no `r_oit` or
+  `r_alphasort`. Three.js draws them after the solid ones, in the order Icaro has
+  them (`sortObjects` is false). The one exception is inside a see-through water
+  batch, whose pieces Three.js sorts back to front.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` are 0, which fits them to
   the screen. A menu that takes taps fills the screen whatever `scr_menuscale`
   says.

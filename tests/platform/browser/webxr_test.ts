@@ -184,8 +184,27 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     await flush();
     assert(doc.appended.length === 0, "no button without support");
 
+    // On WebGPU there is no VR to offer, only why
+    const warnings = [];
+    const oldWarn = console.warn;
+    console.warn = (message) => warnings.push(message);
     supported = true;
     offers.length = 0;
+    renderer.backend = { isWebGPUBackend: true };
+    try {
+      webxr.xrInit(null);
+      await flush();
+    } finally {
+      console.warn = oldWarn;
+      delete renderer.backend;
+    }
+    assert(doc.appended.length === 0, "no button on WebGPU");
+    assert(offers.length === 0, "no offerSession on WebGPU");
+    assert(
+      warnings.length === 1 && warnings[0].includes("WebGL2"),
+      `says VR needs WebGL2, got ${warnings}`,
+    );
+
     webxr.xrInit(null);
     await flush();
 

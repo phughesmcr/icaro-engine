@@ -175,16 +175,22 @@ function _getNoFullbrightTexture(): THREE.DataTexture {
   return _noFullbrightTex;
 }
 
-// Shared engine-wide TSL uniforms (allocated once, Golden Rule #4)
-const _uLightmapOnly: FloatUniform = uniform(0);
-const _uLightmapScale: FloatUniform = uniform(1);
-const _uWaterWarpTime: FloatUniform = uniform(0);
-const _uTurbTime: FloatUniform = uniform(0);
-const _uSkyOrigin: Vec3Uniform = uniform(new THREE.Vector3());
-const _uSolidSkySpeed: FloatUniform = uniform(0);
-const _uAlphaSkySpeed: FloatUniform = uniform(0);
-const _uSkyFog: Vec4Uniform = uniform(new THREE.Vector4(0, 0, 0, 0));
-const _uParticleUnits: FloatUniform = uniform(1);
+// Shared engine-wide TSL uniforms (allocated once, Golden Rule #4). Each is set
+// before a render() call, so all are in the render group: one buffer written
+// once a render(), not one rewritten for every object that reads it.
+const _uLightmapOnly: FloatUniform = uniform(0).setGroup(renderGroup);
+const _uLightmapScale: FloatUniform = uniform(1).setGroup(renderGroup);
+const _uWaterWarpTime: FloatUniform = uniform(0).setGroup(renderGroup);
+const _uTurbTime: FloatUniform = uniform(0).setGroup(renderGroup);
+const _uSkyOrigin: Vec3Uniform = uniform(new THREE.Vector3()).setGroup(
+  renderGroup,
+);
+const _uSolidSkySpeed: FloatUniform = uniform(0).setGroup(renderGroup);
+const _uAlphaSkySpeed: FloatUniform = uniform(0).setGroup(renderGroup);
+const _uSkyFog: Vec4Uniform = uniform(new THREE.Vector4(0, 0, 0, 0)).setGroup(
+  renderGroup,
+);
+const _uParticleUnits: FloatUniform = uniform(1).setGroup(renderGroup);
 const _uFullbrights: FloatUniform = uniform(1).setGroup(renderGroup);
 
 export function glSetLightmapOnly(value: number): void {
@@ -256,8 +262,13 @@ export function glGetSkyFog(): THREE.Vector4 {
 // conversion. Ironwail and GLQuake mix in display space, as dev's
 // WebGLRenderer did (fog_fragment after colorspace_fragment), so the mix is
 // done on sRGB-encoded values here, as the sky's r_skyfog is.
-const _uSceneFogColor: Vec3Uniform = uniform(new THREE.Vector3(0, 0, 0));
-const _uSceneFogDensity: FloatUniform = uniform(0.0);
+const _uSceneFogColor: Vec3Uniform = uniform(new THREE.Vector3(0, 0, 0))
+  .setGroup(
+    renderGroup,
+  );
+const _uSceneFogDensity: FloatUniform = uniform(0.0).setGroup(
+  renderGroup,
+);
 let _sceneFogNode: Vec4Node | null = null;
 
 /** Fog colour in sRGB [0, 1] and the FogExp2 density (per unit of depth) */
