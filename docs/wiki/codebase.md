@@ -133,6 +133,30 @@ every render pipeline, which stalls the game. So the scene keeps one fog node, w
 density 0 when fog is off, and only its values change. The warm-up before a map's
 first frame must be given that frame's fog for the same reason.
 
+### Upgrading to r188
+
+These come from reading three's dev branch before r188 was released, so check them
+again against the release.
+
+- r188 removes `trackTimestamp` and `resolveTimestampsAsync`, which
+  `src/render/gpu_time.ts` uses. `r_gputime` would get no more samples, with only a
+  one-time warning in the browser console. The replacement, `GPUTimer`, works on
+  both backends. On WebGPU it measures from the start of the first pass to the end
+  of the last, gaps included; on WebGL2 it adds up the passes.
+- `BatchedMesh._updateDrawParameters`, which `batched_mesh.ts` replaces, gains a
+  fifth argument, `indirectTexture`.
+- Bump together: the three `three` entries in `deno.json`, the `@ts-types` pragmas
+  in `src/render/materials.ts` and `view_buffers.ts`, `deno.lock`,
+  `THIRD_PARTY.md`, the version in the path in
+  `apps/web/tests/client_build_test.js`, and the r187 text in `batched_mesh.ts`,
+  `world_batch.ts`, `materials.ts` and `warmup.ts` (`rg 'r187|0\.187'` finds the
+  rest).
+- Check what makes `needsFrameBufferTarget` true ([renderer](renderer.md)); r188
+  adds dithering.
+- Check `Info.beginRender`, new in r188, which allocates on every `render()`.
+- Read the Migration Guide in three's GitHub wiki, compare its `warnOnce`
+  deprecation messages, and run `deno task smoke` on both backends.
+
 ## In flight and planned
 
 - Planned: `exactOptionalPropertyTypes`. Structs that copy optional fields across
