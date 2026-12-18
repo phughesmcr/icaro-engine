@@ -42,6 +42,22 @@ import {
   K_F9,
   K_HOME,
   K_INS,
+  K_KP_5,
+  K_KP_DEL,
+  K_KP_DOWNARROW,
+  K_KP_END,
+  K_KP_ENTER,
+  K_KP_HOME,
+  K_KP_INS,
+  K_KP_LEFTARROW,
+  K_KP_MINUS,
+  K_KP_PGDN,
+  K_KP_PGUP,
+  K_KP_PLUS,
+  K_KP_RIGHTARROW,
+  K_KP_SLASH,
+  K_KP_STAR,
+  K_KP_UPARROW,
   K_LEFTARROW,
   K_LSHOULDER,
   K_LTHUMB,
@@ -71,8 +87,10 @@ import {
   K_UPARROW,
   K_XBUTTON,
   K_YBUTTON,
+  KEY_COUNT,
   key_game,
   key_menu,
+  keypadPlainKey,
 } from "../key_codes.ts";
 import { audioPort } from "../ports/audio_port.ts";
 import { type CvarDesc, vidState } from "../vid_state.ts";
@@ -1231,7 +1249,7 @@ function inClearStates(): void {
  * the server clears them all, then clear key and mouse state.
  */
 export function inClearAllStates(): void {
-  for (let i = 0; i < 256; i++) {
+  for (let i = 0; i < KEY_COUNT; i++) {
     keyEvent(i, false);
   }
 
@@ -1478,6 +1496,28 @@ function updateKeyboardLock(): void {
   }
 }
 
+/**
+ * The key a keypad press sends: its KP_* key while the Keys menu waits for a
+ * key, and in game while that key is bound; else the key it was in WinQuake
+ * (keypadPlainKey), so the menus, the console and chat take the keypad's
+ * arrows, Enter and editing keys as those keys, as Ironwail's menus and
+ * QuakeSpasm's console take KP_ENTER. Deviation: an unbound keypad key in
+ * game sends that key too, as an unbound pad button sends its keyboard key
+ * (gpGameKey), so id1's default.cfg and saved configs, which bind no KP_*
+ * key, keep the keypad's arrows moving and 5 picking the weapon. A key's
+ * release sends what its press did (keyForCode).
+ * @see QuakeSpasm Quake/in_sdl.c IN_SDL2_ScancodeToQuakeKey
+ * @see Ironwail Quake/menu.c M_List_Key
+ */
+function inKeypadKey(qkey: number): number {
+  const plain = keypadPlainKey(qkey);
+  if (plain === 0) return qkey;
+  if (inWebPort.menuBindGrab()) return qkey;
+  if (_keyDest() !== key_game) return plain;
+  const binding = inWebPort.getKeybindings()[qkey];
+  return binding !== null && binding.length > 0 ? qkey : plain;
+}
+
 function handleKeyDown(event: KeyboardEvent): void {
   if (!inInitialized) return;
   if (isEditableTarget(event.target)) return;
@@ -1514,7 +1554,7 @@ function handleKeyDown(event: KeyboardEvent): void {
   if (held !== undefined && event.repeat) {
     qkey = held;
   } else {
-    qkey = mapBrowserKeyToQuake(event);
+    qkey = inKeypadKey(mapBrowserKeyToQuake(event));
     if (held !== undefined && held !== qkey) keyEvent(held, false);
     if (typeof event.code === "string" && event.code !== "") {
       if (qkey !== 0) keyForCode.set(event.code, qkey);
@@ -2063,27 +2103,25 @@ export function inInit(element?: HTMLElement | null): void {
     // Ironwail's PRINTSCREEN. Browsers often send no keydown for it (Windows
     // sends only the keyup), so a bind may never fire.
     PrintScreen: K_PRINTSCREEN,
-    // Numpad, exactly as WinQuake vid_win.c scantokey[] maps scancodes 0x47-0x53
-    // (7/8/9 Home/Up/PgUp, 4/6 Left/Right, 1/2/3 End/Down/PgDn, 0 Ins, . Del),
-    // 0x4A/0x4E/0x4C as '-', '+', '5', extended 0x1C as Enter, 0x35/0x37 as '/', '*'.
-    // NumLock state is ignored, as in WinQuake. keys.h has no K_KP_* codes, so
-    // the numpad shares keys and bind names with the arrows and nav cluster.
-    Numpad7: K_HOME,
-    Numpad8: K_UPARROW,
-    Numpad9: K_PGUP,
-    NumpadSubtract: 45, // '-'
-    Numpad4: K_LEFTARROW,
-    Numpad5: 53, // '5'
-    Numpad6: K_RIGHTARROW,
-    NumpadAdd: 43, // '+'
-    Numpad1: K_END,
-    Numpad2: K_DOWNARROW,
-    Numpad3: K_PGDN,
-    Numpad0: K_INS,
-    NumpadDecimal: K_DEL,
-    NumpadEnter: K_ENTER,
-    NumpadDivide: 47, // '/'
-    NumpadMultiply: 42, // '*'
+    // The keypad's own keys, by place as QuakeSpasm and Ironwail's
+    // IN_SDL2_ScancodeToQuakeKey map SDL's keypad scancodes. NumLock changes
+    // nothing, as there. inKeypadKey picks what each press sends.
+    Numpad7: K_KP_HOME,
+    Numpad8: K_KP_UPARROW,
+    Numpad9: K_KP_PGUP,
+    NumpadSubtract: K_KP_MINUS,
+    Numpad4: K_KP_LEFTARROW,
+    Numpad5: K_KP_5,
+    Numpad6: K_KP_RIGHTARROW,
+    NumpadAdd: K_KP_PLUS,
+    Numpad1: K_KP_END,
+    Numpad2: K_KP_DOWNARROW,
+    Numpad3: K_KP_PGDN,
+    Numpad0: K_KP_INS,
+    NumpadDecimal: K_KP_DEL,
+    NumpadEnter: K_KP_ENTER,
+    NumpadDivide: K_KP_SLASH,
+    NumpadMultiply: K_KP_STAR,
   };
 
   // Register cvars
