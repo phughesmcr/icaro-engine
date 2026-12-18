@@ -137,9 +137,13 @@ more.
 place can play without the internet ([how to](../../README.md#play-on-a-local-network)).
 Use it only on a network you trust.
 
-- From the data folder it serves only the files of the LibreQuake release, and only to
-  private addresses. It can't serve a fork's own game yet. Its lobby takes connections
-  only from its own page, and has no Turnstile check or relay.
+- It serves only to private addresses. From the data folder it serves only the files of the
+  LibreQuake release, and starts without them. A bare visit goes to `?base=librequake` only
+  when the data folder has LibreQuake and the page has no game of its own. Its lobby takes
+  connections only from its own page, and has no Turnstile check or relay.
+- A game made with Icaro needs only its own paks and the engine's: build the page with
+  `deno task client-build-game <game>`, then run `apps/lobby/lan.ts` with the arguments of
+  the `lan` task, which would build the engine's page over it. A bare visit plays the game.
 - It tells each browser its own address (STUN). Otherwise a browser without the internet
   offers only a `.local` name, which some networks and browsers can't resolve.
 - A browser doesn't count a plain `http://` page as secure, so it has no WebGPU (WebGL2

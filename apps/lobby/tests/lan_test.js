@@ -3,7 +3,7 @@
 
 import { dirname, join } from "node:path";
 import { assertEquals } from "@std/assert";
-import { createLanHandler, stunAnswer } from "../lan.ts";
+import { createLanHandler, lanHome, stunAnswer } from "../lan.ts";
 
 const ORIGIN = "http://192.168.1.5:8137";
 const LQ = "/static/librequake/id1/";
@@ -41,6 +41,7 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
   const handler = createLanHandler({
     dist: join(root, "dist"),
     data: join(root, "data"),
+    home: "/?base=librequake",
     lobby: (_request, ip) => {
       joined.push(ip);
       return new Response("lobby");
@@ -112,6 +113,49 @@ Deno.test("LAN server: the client, LibreQuake and the lobby, and nothing else", 
     assertEquals(joined, []);
     assertEquals((await upgrade(ORIGIN)).status, 200);
     assertEquals(joined, ["192.168.1.7"]);
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+Deno.test("LAN server: a bare visit goes to LibreQuake only on an engine build that has it", async () => {
+  const root = await Deno.makeTempDir();
+  const dist = join(root, "dist");
+  const data = join(root, "data");
+  await Deno.mkdir(dist);
+  await Deno.mkdir(join(data, "librequake/id1"), { recursive: true });
+  const page = (head) =>
+    Deno.writeTextFile(join(dist, "index.html"), `<head>${head}</head>`);
+  try {
+    // A game's own build plays its game with no LibreQuake
+    await page('<meta name="icaro-game" content="gatecrash">');
+    assertEquals(await lanHome({ dist, data }), null);
+    const handler = createLanHandler({
+      dist,
+      data,
+      home: null,
+      lobby: () => new Response("lobby"),
+    });
+    const bare = await handler(new Request(ORIGIN + "/"), "192.168.1.7");
+    assertEquals(bare.status, 200);
+    assertEquals(
+      await bare.text(),
+      await Deno.readTextFile(join(dist, "index.html")),
+    );
+    const lq = await handler(
+      new Request(ORIGIN + LQ + "pak0.pak"),
+      "192.168.1.7",
+    );
+    await lq.body?.cancel();
+    assertEquals(lq.status, 404);
+
+    await page("");
+    assertEquals(await lanHome({ dist, data }), null);
+
+    await Deno.writeTextFile(join(data, "librequake/id1/pak0.pak"), "pak");
+    assertEquals(await lanHome({ dist, data }), "/?base=librequake");
+    await page('<meta name="icaro-game" content="gatecrash">');
+    assertEquals(await lanHome({ dist, data }), null);
   } finally {
     await Deno.remove(root, { recursive: true });
   }
