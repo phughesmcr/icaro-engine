@@ -21,11 +21,7 @@ import {
   type RendererLike,
   vidState,
 } from "../platform/vid_state.ts";
-import {
-  rPolyBlendWarmupMesh,
-  rSetupFog,
-  rSpriteMaterial,
-} from "./scene_passes.ts";
+import { rSetupFog, rSpriteMaterial } from "./scene_passes.ts";
 import { rWarmupMeshes } from "./world_surfaces.ts";
 import { rGammaWarmup } from "./gamma.ts";
 import { rPostprocessWarmupTarget } from "./post_process.ts";
@@ -129,10 +125,6 @@ function rWarmupExtras(level: WorldWarmup, live: FogScene): FogScene {
     _points.frustumCulled = false;
     extrasScene.add(_points);
   }
-
-  // the view blend's material (rPolyBlend), first drawn by a liquid's tint or
-  // the first damage or pickup flash
-  extrasScene.add(rPolyBlendWarmupMesh());
 
   const meshes = rWarmupMeshes(level);
   for (let i = 0; i < meshes.length; i++) extrasScene.add(meshes[i]);

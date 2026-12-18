@@ -46,8 +46,12 @@ layers` enforces the split, so another backend could replace Three.js.
 ### From the 3D view to the canvas
 
 The 3D view is drawn into a half-float target of its own, which has the only
-depth buffer, and `gamma.ts` draws it to the canvas in one pass: gamma, contrast,
-`r_softemu` and the underwater ripple. `draw2d_pass.ts` then draws the 2D layer
+depth buffer, and `gamma.ts` draws it to the canvas in one pass: the view's tint
+(damage, powerups, water; `gl_polyblend 1`), gamma, contrast, `r_softemu` and
+the underwater ripple. The tint is a term of that shader, not a quad drawn into
+the view, which on WebGPU would be a pass more that stores the target and loads
+it back; VR still draws the quad. It is blended in linear light, where GLQuake
+and QuakeSpasm blend display values. `draw2d_pass.ts` then draws the 2D layer
 over it. `video.ts` sets Three.js to write the canvas's values as they are,
 because otherwise Three.js draws into a full-size target of its own and copies it
 to the canvas after every pass. VR keeps that path. Three.js r188 also makes that
