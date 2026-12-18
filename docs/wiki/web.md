@@ -99,7 +99,10 @@ errors are only noted for Copy details.
 
 URL parameters:
 
-- `?base=` is `icaro`, `librequake`, `id1` or `rerelease`.
+- `?base=` is `icaro`, `librequake`, `id1` or `rerelease`. Each base has its
+  own saved config (`quake_config` for id's data, `icaro_config`,
+  `librequake_config`, `rerelease_config`), `writeconfig` files and saves: one
+  never reads another's.
 - `?game=<dir>` adds a game directory; repeat it to stack several.
 - `?cfg.<cvar>=` sets a cvar that is flagged `URL_SAFE`.
 - `?room=` joins a room and `?server=` names another lobby. The page asks the

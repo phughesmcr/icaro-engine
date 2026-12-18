@@ -32,6 +32,11 @@ export function saveSetGameDir(name: string | null): void {
   runningDir = saveDirOver(content, gameDir);
 }
 
+/** The running ?base= content's name (saveSetContent), "" for id's data */
+export function saveBase(): string {
+  return content;
+}
+
 /** The save directory of game over the base base, "" for id's data */
 export function saveDirOver(base: string, game: string): string {
   return base === "" ? game : base + "/" + game;

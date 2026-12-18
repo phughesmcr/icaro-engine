@@ -240,9 +240,14 @@ export class KeyBindings {
     this.bind(keyName, command);
   }
 
-  /** Serializes all active bindings as `bind "<key>" "<value>"\n` lines (`WinQuake/keys.c` `Key_WriteBindings`). */
-  writeBindings(): string {
-    let result = "";
+  /**
+   * Serializes all active bindings as `bind "<key>" "<value>"\n` lines, after
+   * an `unbindall` line when `unbindall` is true (QuakeSpasm's `cfg_unbindall`),
+   * so a key the player unbound stays unbound over the startup configs' binds.
+   * @see QuakeSpasm Quake/keys.c Key_WriteBindings
+   */
+  writeBindings(unbindall = false): string {
+    let result = unbindall ? "unbindall\n" : "";
     for (let i = 0; i < this.bindings.length; i++) {
       const binding = this.bindings[i];
       if (binding !== null && binding !== undefined && binding.length > 0) {
