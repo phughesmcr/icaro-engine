@@ -39,6 +39,9 @@ import { Pak_Write } from "../../../tools/formats/pak.js";
 import { Room_Build, Room_Parse } from "../../base/gen/room.js";
 import { Base_ReadSources } from "../../base/gen/sources.js";
 import { Portal_Build } from "../gen/build.js";
+import { PORTAL_SPRITE_NAME, PortalSprite_Build } from "../gen/sprite.js";
+import { modExtradata } from "../../../src/sim/model/load.ts";
+import { SPR_ORIENTED } from "../../../src/sim/model/types.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -157,8 +160,20 @@ Deno.test("portal: a shot at a wall opens a portal there, upright, its hole down
   assertEqual(portals().length, 1, "one portal");
   assertEqual(p.v.solid, SOLID_NOT, "alone, it cuts no hole");
   assertEqual(p.v.impulse, 128, "a hole 128 square");
-  assertEqual(p.v.skin, 0, "the first colour");
+  assertEqual(p.v.frame, 0, "the first colour");
+  assertEqual(p.v.skin, guestEdict(0).v.colormap, "keyed by its player");
   assertEqual(p.v.owner, 0, "not owned by the player");
+  // drawn, and so sent, as the oriented sprite whose frame is the hole
+  assertEqual(prGetString(p.v.model), PORTAL_SPRITE_NAME, "its sprite");
+  const sprite = modExtradata(sv.models[p.v.modelindex]);
+  assertEqual(sprite.type, SPR_ORIENTED, "an oriented sprite");
+  assertEqual(sprite.numframes, 2, "a frame per colour");
+  for (const { frameptr: f } of sprite.frames) {
+    assertEqual(f.width, p.v.impulse, "a frame as wide as the hole");
+    assertEqual(f.height, p.v.impulse, "and as high");
+    assertEqual(f.left, -64, "centred on the origin: across");
+    assertEqual(f.up, 64, "centred on the origin: up");
+  }
   assert(ent(p, "portal_player") === guestEdict(0), "the player's");
   // aimed at z 46, slid up so the hole stands on the floor
   assertVec(p.v.origin, [1024, 512, 64], "on the wall's face");
@@ -202,6 +217,8 @@ Deno.test("portal: floor and ceiling portals face out, their up the way the play
     angleVectors(p.v.angles, f, r, u);
     assertVec(f, fwd, "pitch " + pitch + ": angles: forward");
     assertVec(u, [0, 1, 0], "pitch " + pitch + ": angles: up");
+    // the contract's pitch (docs/design/portal-gun.md, stage 4)
+    assertNear(p.v.angles[0], -90 * fwd[2], 0.01, "pitch " + pitch + ": pitch");
   }
 });
 
@@ -229,7 +246,9 @@ Deno.test("portal: a second colour pairs with the first, not over it, and traces
   assert(fire(0, 512, 512, 0, 0, true) === world(), "over the first: none");
   const b = fire(0, 512, 612, 0, 0, true);
   assert(b !== world(), "beside it: opened");
-  assertEqual(b.v.skin, 1, "the second colour");
+  assertEqual(b.v.frame, 1, "the second colour");
+  assertEqual(b.v.skin, a.v.skin, "the pair's key");
+  assert(a.v.skin >= 1 && a.v.skin <= 255, "a key");
   // slid off the first: the holes touch and don't overlap
   assertNear(b.v.origin[1] - a.v.origin[1], 128, 1.01, "beside it");
   assert(b.v.origin[1] - a.v.origin[1] >= 128, "not over it");
@@ -362,6 +381,20 @@ Deno.test("portal: another player's portal is not opened over", () => {
   const c = fire(1, 512, 420, 0, 0);
   assert(c !== world(), "beside it: opened");
   assert(a.v.origin[1] - c.v.origin[1] >= 128, "slid off it");
+  assertEqual(c.v.skin, guestEdict(1).v.colormap, "keyed by its player");
+  assert(c.v.skin !== a.v.skin, "another pair's key");
+});
+
+Deno.test("portal: the sprite is opaque, so all of the hole shows the far side", () => {
+  const bytes = PortalSprite_Build();
+  const n = 128;
+  for (let k = 0; k < 2; k++) {
+    const at = 36 + k * (20 + n * n) + 20;
+    const texels = bytes.subarray(at, at + n * n);
+    assertEqual(texels.length, n * n, "frame " + k + ": whole");
+    assertEqual(texels.indexOf(255), -1, "frame " + k + ": no transparent");
+  }
+  assertEqual(bytes.length, 36 + 2 * (20 + n * n), "two frames and no more");
 });
 
 Deno.test("portal: progs.src is the base's QuakeC, then portal.qc", () => {

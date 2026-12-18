@@ -17,8 +17,12 @@ The portal entity, for the engine and the client's program:
   origin     the hole's centre, on the surface
   angles     facing out of the surface: makevectors(angles) gives
              portal_fwd, portal_right and portal_up
-  mins/maxs  the hole, and 8 units behind it
-  skin       0 the first colour, 1 the second
+  mins/maxs  the box of the hole, and 8 units behind it, axis-aligned
+  model      PORTAL_SPRITE, an oriented sprite whose frame is the hole
+             (PORTAL_SIZE texels at scale 1): what sends it to clients
+  frame      0 the first colour, 1 the second
+  skin       its pair's key, 1 to 255: the opener's colormap, their entity
+             number. A client finds the partner by it (src/sim/portal_pair.ts)
   portal_other   its partner, or world
   portal_player  the player who opened it. Not .owner: traces skip an
                  entity's owner, so the player couldn't use it.
@@ -43,6 +47,7 @@ float PORTAL_HALF = 64;
 float PORTAL_DEPTH = 8; // how far behind the surface the box reaches
 float PORTAL_REACH = 8192; // how far a shot goes
 float PORTAL_DELAY = 0.2; // the least time between two shots
+string PORTAL_SPRITE = "progs/portal.spr"; // content/portal/gen/sprite.js
 
 // the player's
 .entity portal_first, portal_second;
@@ -470,7 +475,12 @@ void(float second) Portal_Fire =
 		p.movetype = MOVETYPE_NONE;
 		p.impulse = PORTAL_SIZE;
 		p.camera_transform = Portal_Transform;
-		p.skin = second;
+		setmodel(p, PORTAL_SPRITE); // before setsize, which it undoes
+		p.frame = second;
+		// the pair's key: a byte on the wire, 0 for none
+		p.skin = self.colormap;
+		if (p.skin > 255)
+			p.skin = 0;
 		if (second)
 			self.portal_second = p;
 		else
@@ -531,6 +541,12 @@ void() Portal_Think =
 		Portal_Fire(TRUE);
 		self.portal_ready = time + PORTAL_DELAY;
 	}
+};
+
+__wrap void() worldspawn =
+{
+	prior();
+	precache_model(PORTAL_SPRITE);
 };
 
 __wrap void() PlayerPreThink =

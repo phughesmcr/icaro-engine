@@ -8,8 +8,8 @@ weapons. It uses FTEQW's `SOLID_PORTAL` and `camera_transform`, so the engine
 side is a port ([games](../../docs/wiki/games.md)).
 
 The server moves players through (stage 2), but the client doesn't predict it
-or turn its view yet (stage 3), and nothing draws a portal until rendering and
-the client's program (stage 4 and the rest of stage 5).
+or turn its view yet (stage 3). Each portal is an oriented sprite, sent to
+clients like any entity; rendering (stage 4) draws the far side through it.
 
 | File | What it holds |
 | --- | --- |
@@ -18,7 +18,7 @@ the client's program (stage 4 and the rest of stage 5).
 | `qc/progs.dat` | The compiled QuakeC, committed; written by `deno task base-qc`, never by hand |
 | `qc/progs.sha256` | The hash of the base's QuakeC and this folder's, written by the same task |
 | `autoexec.cfg` | Binds the second portal to the right mouse button and `q` |
-| `gen/` | The pak's build (`deno task portal-build`) |
+| `gen/` | The pak's build (`deno task portal-build`) and the portal's sprite, generated (`sprite.js`) |
 | `tests/` | The QuakeC's tests |
 
 ## Playing it
@@ -58,15 +58,18 @@ Both portals close when their player dies (a kill or a fall: the base's
 moves is pushed out of the wall.
 
 The portal entity's fields, for the engine and the client's program, are listed
-at the top of `qc/portal.qc`. It is never the player's `.owner`: traces skip
+at the top of `qc/portal.qc`, and follow the contract in the design's stage 4:
+an oriented sprite, `progs/portal.spr`, whose frame is the hole (128 texels at
+scale 1, all opaque); the colour in `frame`; the pair's key, the opener's
+entity number, in `skin`. It is never the player's `.owner`: traces skip
 an entity's owner, so the player couldn't use their own portals.
 
 ## How it's built
 
 `progs.dat` is the base's QuakeC and `portal.qc`, compiled together: the
-portal's functions wrap the base's (`PlayerPreThink`, `Respawn`,
+portal's functions wrap the base's (`worldspawn`, `PlayerPreThink`, `Respawn`,
 `ClientDisconnect`, `PutClientInServer`) with FTEQCC's `__wrap`, so the base's
 QuakeC is not edited. A change to the base's QuakeC changes this program's hash
 too, and `deno task base-qc` recompiles both; commit each `progs.dat` with its
-`progs.sha256`. The pak holds `progs.dat` and `autoexec.cfg`; the rest is the
+`progs.sha256`. The pak holds `progs.dat`, `autoexec.cfg` and the sprite; the rest is the
 base's, under it in the search path, `icaro-module.txt` with it.
