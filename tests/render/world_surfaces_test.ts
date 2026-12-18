@@ -786,8 +786,8 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
     assertEqual(a.length, b.length, `${name} length`);
     for (let i = 0; i < a.length; i++) assertEqual(a[i], b[i], `${name}[${i}]`);
   }
-  // three.js warns at each batched shader without one
-  assertEqual(got.getAttribute("normal").count, got.getAttribute("uv").count);
+  // no world material reads a normal
+  assertEqual(got.getAttribute("normal"), undefined, "no normal");
   // unorm16, within a lightmap block
   const lm = got.getAttribute("uv1");
   const wantLm = want.getAttribute("uv1");
@@ -989,34 +989,17 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
   assertEqual(wetGroup.totalVerts, 6, "underwater group vertex count");
   assertEqual(wetGroup.lmNum, 3, "underwater group lightmap");
 
-  const makeBatch = () => ({
-    name: "",
-    frustumCulled: true,
-    perObjectFrustumCulled: true,
-    sortObjects: true,
-  });
-  const dryBatch = makeBatch();
-  const wetBatch = makeBatch();
+  const dryBatch = new THREE.Mesh();
+  const wetBatch = new THREE.Mesh();
   gl_world_meshes.rInitWorldBatch(dryBatch, "wbrick1_5", dryGroup);
   gl_world_meshes.rInitWorldBatch(wetBatch, "wbrick1_5", wetGroup);
   assertEqual(dryBatch.frustumCulled, true, "dry batch frustum culled");
-  assertEqual(
-    dryBatch.perObjectFrustumCulled,
-    false,
-    "dry batch per-object culled",
-  );
-  assertEqual(dryBatch.sortObjects, false, "dry batch sorted");
-  assertEqual(wetBatch.sortObjects, false, "underwater batch sorted");
   assertEqual(wetBatch.frustumCulled, false, "underwater batch frustum culled");
-  assertEqual(
-    wetBatch.perObjectFrustumCulled,
-    false,
-    "underwater batch per-object culled",
-  );
+  assertEqual(wetBatch.name, "world_wbrick1_5_lm3_underwater", "its name");
 });
 
-// Three.js still binds the program and textures of a visible BatchedMesh whose
-// instances are all hidden, so a world batch with nothing in the PVS is hidden.
+// Three.js still binds the program and textures of a visible batch that draws
+// nothing, so a world batch with nothing in the PVS is hidden.
 Deno.test("world batches with no instance in the PVS are hidden", () => {
   const makeBatch = () => ({
     visible: true,

@@ -13,9 +13,6 @@ const { worldBatchedMeshes } = await import(
 );
 const arrays = await import("../../src/render/world_arrays.ts");
 const THREE = await import("three");
-const { rShareBatchTextures } = await import(
-  "../../src/render/batched_mesh.ts"
-);
 const { rTexture, rTextureAdd } = await import(
   "../../src/render/texture_handles.ts"
 );
@@ -267,37 +264,29 @@ Deno.test("R_BuildWorldMeshes shares a material across a key's regions and one t
     const [near, away] = worldBatchedMeshes;
     assertEqual(worldBatchedMeshes.length, 2, "one batch a region");
     assert(near.material === away.material, "one material");
-    assert(
-      near._matricesTexture === away._matricesTexture,
-      "one matrix texture",
-    );
-    assert(
-      near._indirectTexture === away._indirectTexture,
-      "one indirect texture",
-    );
-    rShareBatchTextures(worldBatchedMeshes);
-    assert(
-      near._matricesTexture.image.data!.length > 0,
-      "sharing again keeps the pair",
-    );
-    for (const batch of worldBatchedMeshes) {
-      for (let i = 0; i < batch.instanceCount; i++) {
-        assert(
-          batch.getMatrixAt(i, new THREE.Matrix4()).equals(new THREE.Matrix4()),
-          "every instance reads the identity",
-        );
-      }
-    }
-    const { version } = near._indirectTexture;
+    // every surface shown: one range over the whole index
+    const index = near.geometry.index;
+    const all = index.count;
+    assertEqual(near.geometry.drawRange.count, all, "every surface is drawn");
+    const half = near.geometry.attributes.position.count / 2;
     near.setVisibleAt(0, false);
-    near._updateDrawParameters(
-      new THREE.PerspectiveCamera(),
-      near.geometry,
-      near.material,
-      "merged",
-    );
-    assertEqual(near._mergedDrawCount, 1, "the draw list is rebuilt");
-    assertEqual(near._indirectTexture.version, version, "nothing to re-upload");
+    near.onBeforeRender();
+    assertEqual(near.getVisibleAt(0), false, "the surface is hidden");
+    assertEqual(near.geometry.drawRange.count, all / 2, "one surface is left");
+    for (let i = 0; i < all / 2; i++) {
+      assert(index.array[i] >= half, "the indices are the second surface's");
+    }
+    assertEqual(index.updateRanges.length, 1, "the change is uploaded");
+    assertEqual(index.updateRanges[0].count, all / 2, "as far as it reaches");
+    // another change before the upload reuses the pending range
+    near.setVisibleAt(0, true);
+    near.onBeforeRender();
+    assertEqual(near.geometry.drawRange.count, all, "shown again");
+    assertEqual(index.updateRanges.length, 1, "one range stays pending");
+    assertEqual(index.updateRanges[0].count, all, "and covers the new draw");
+    const { version } = index;
+    near.onBeforeRender();
+    assertEqual(index.version, version, "nothing changed, nothing to upload");
   } finally {
     gl_world_meshes.rDisposeWorldBatches();
   }

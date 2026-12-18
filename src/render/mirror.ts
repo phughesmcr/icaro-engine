@@ -26,6 +26,7 @@ import {
 } from "./materials.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
 import type { MirrorItem } from "./mirror_chain.ts";
+import type { PvsBatch } from "./surface_state.ts";
 
 /** A column-major matrix, vector or plane: plain, Float32 or Float64 array. */
 type NumArray = number[] | Float32Array | Float64Array;
@@ -218,7 +219,7 @@ let _emptyGeometry: THREE.BufferGeometry | null = null;
 // Undo list for the frame in progress: mirror instances hidden in the world
 // batches, with their previous visibility. _restoreCount is -1 when there is
 // nothing to undo.
-const _restoreBatch: (THREE.BatchedMesh | null)[] = [];
+const _restoreBatch: (PvsBatch | null)[] = [];
 const _restoreId: number[] = [];
 const _restoreVisible: boolean[] = [];
 let _restoreCount = -1;

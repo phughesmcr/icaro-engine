@@ -326,7 +326,7 @@ working directory; the folder is created). A report has `startedAt`, `commit`,
 | `problems`                                                              | Console errors, page errors, failed requests and WebGPU errors, as in the smoke test. Any makes the run exit 1.                                                                                                                                                                                                                                                                                                                   |
 
 Census fields: `objects` (every object in the scene graph), `visibleObjects`,
-`batchedMeshes` and `visibleBatchedMeshes` (the world's `BatchedMesh`es, and
+`batchedMeshes` and `visibleBatchedMeshes` (the world's and the liquids' batches, `WorldBatch` or `BatchedMesh`, and
 those `rSetWorldBatchVisibility` leaves visible), `meshes` and `visibleMeshes`
 (plain `Mesh`es: entities, water, sky), `sprites`, `lights`, `particles` (the
 live count of `points.ts`'s one `Sprite`), `entities` (`cl.numEntities`),
