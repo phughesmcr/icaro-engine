@@ -32,8 +32,11 @@ Between them is `src/platform/ports/scene_port.ts`, the tables and what may be
 done with them; `src/render/shared/` has the cvars that both read. `deno task
 layers` enforces the split, so another backend could replace Three.js.
 
-- `src/render/world_batch.ts` and `lightmap.ts`: the world. Neighbouring surfaces
-  are drawn in one call, and the graphics card combines the light styles.
+- `src/render/world_batch.ts` and `lightmap.ts`: the world. A world batch is one
+  mesh whose index holds the surfaces the PVS shows, rewritten when the PVS
+  changes (QuakeSpasm's `R_BatchSurface`), so each is one draw on both backends.
+  The graphics card combines the light styles. Liquids are still `BatchedMesh`es,
+  whose neighbouring surfaces `world_batch.ts` merges into one call.
 - `src/fx/`: particles, with no Three.js. `particles.ts` is id's own,
   `particle_script.ts` the scripted ones.
 - `src/ui/draw2d.ts`: the HUD, menus, console and client QuakeC's 2D drawing, as
@@ -43,8 +46,12 @@ layers` enforces the split, so another backend could replace Three.js.
 ### From the 3D view to the canvas
 
 The 3D view is drawn into a half-float target of its own, which has the only
-depth buffer, and `gamma.ts` draws it to the canvas in one pass: gamma, contrast,
-`r_softemu` and the underwater ripple. `draw2d_pass.ts` then draws the 2D layer
+depth buffer, and `gamma.ts` draws it to the canvas in one pass: the view's tint
+(damage, powerups, water; `gl_polyblend 1`), gamma, contrast, `r_softemu` and
+the underwater ripple. The tint is a term of that shader, not a quad drawn into
+the view, which on WebGPU would be a pass more that stores the target and loads
+it back; VR still draws the quad. It is blended in linear light, where GLQuake
+and QuakeSpasm blend display values. `draw2d_pass.ts` then draws the 2D layer
 over it. `video.ts` sets Three.js to write the canvas's values as they are,
 because otherwise Three.js draws into a full-size target of its own and copies it
 to the canvas after every pass. VR keeps that path. Three.js r188 also makes that

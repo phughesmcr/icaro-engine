@@ -1,5 +1,5 @@
 // Origin: WinQuake/gl_rsurf.c; Ironwail Quake/gl_shaders.h; QuakeSpasm Quake/r_world.c
-// The world's BatchedMeshes: rBuildWorldMeshes builds them from the world
+// The world's batches: rBuildWorldMeshes builds them from the world
 // model's surfaces, rUpdateWorldTextureAnimations and
 // rUpdateWorldBatchVisibility update them each frame and rDisposeWorldBatches
 // disposes them. Split out of world_surfaces.ts.
@@ -19,12 +19,7 @@ import {
   worldarraysReset,
   type WorldTextureRef,
 } from "./world_arrays.ts";
-import {
-  rClearBatchUpdateRanges,
-  rDropBatchBounds,
-  rShareBatchTextures,
-} from "./batched_mesh.ts";
-import { rMergeBatchDraws } from "./world_batch.ts";
+import { WorldBatch } from "./world_batch.ts";
 import {
   glCreateWorldArrayMaterial,
   glCreateWorldMaterial,
@@ -37,6 +32,7 @@ import {
 } from "./surface_anim.ts";
 import {
   instanceVisInfo,
+  type PvsBatch,
   rEnsureWorldGroup,
   rSetStatic,
   worldBatchedMeshes,
@@ -51,11 +47,7 @@ import {
   rLightStylesAttribute,
 } from "./lightmap.ts";
 import { rClearMirrors, worldMirrors } from "./mirror_chain.ts";
-import {
-  rBuildWaterBatches,
-  rClearWaterBatches,
-  rIsWaterBatch,
-} from "./water.ts";
+import { rBuildWaterBatches, rClearWaterBatches } from "./water.ts";
 import { rTexture } from "./texture_handles.ts";
 import { rBuildWorldSky } from "./sky_chain.ts";
 import { rBuildBrushModelMeshes } from "./brush_meshes.ts";
@@ -142,7 +134,7 @@ let _worldBatchVisibleCount = new Uint32Array(0);
 
 // Animated materials within the cached world batches.
 const worldAnimatedMeshes: {
-  mesh: THREE.BatchedMesh;
+  mesh: WorldBatch;
   /** the WorldDesc material, and its base handle for a frame with no texture */
   material: number;
   baseHandle: number;
@@ -151,12 +143,11 @@ const worldAnimatedMeshes: {
 // rBuildWorldMeshes
 //
 // Surfaces whose textures fit a texture array (world_arrays.ts) go into one
-// BatchedMesh per (texture size, lit, underwater, fence, map region), each
-// surface an instance with its texture layer and lightmap page in vertex
-// attributes; the rest keep one BatchedMesh per (texture, lightmap) combo.
-// Visibility is toggled via setVisibleAt(). A batch's surfaces are in leaf
-// order (WorldSurfaceData.order), so the ones the PVS shows sit side by side
-// and rMergeBatchDraws (world_batch.ts) draws each run as one call.
+// WorldBatch (world_batch.ts) per (texture size, lit, underwater, fence, map
+// region), each surface with its texture layer and lightmap page in vertex
+// attributes; the rest keep one per (texture, lightmap) combo. Visibility is
+// toggled via setVisibleAt(), and a batch draws its shown surfaces as one
+// call. A batch's surfaces are in leaf order (WorldSurfaceData.order).
 
 /** The world batches of `desc`'s surfaces (loadWorld). */
 export function rBuildWorldMeshes(desc: WorldDesc): void {
@@ -170,9 +161,6 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
 
   // First pass: collect geometry data per (texture, lightmap)
   const batchGroups = rCollectWorldBatchGroups(desc);
-
-  // Identity matrix for all geometries (already in world space)
-  const identityMatrix = new THREE.Matrix4();
 
   // Second pass: the surfaces whose textures fit texture arrays go to merged
   // batches (a few dozen for a map), the rest to a batch a (texture, lightmap
@@ -196,21 +184,16 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
       }));
       materials.set(m.key, material);
     }
-    const batchedMesh = new THREE.BatchedMesh(
-      m.totalGeoms,
-      m.totalVerts,
-      rFanIndexCount(m),
-      material,
-    );
+    const batch = new WorldBatch(m.totalGeoms, m.totalVerts, material);
     rNameWorldBatch(
-      batchedMesh,
+      batch,
       "world_" + m.ref.cls.w + "x" + m.ref.cls.h + "_c" + m.ref.cls.id +
         (m.lit ? "_lit" : "_unlit") + (m.cutout ? "_fence" : "") +
         "_r" + m.cell + (m.lightmapArray > 0 ? "_lm" + m.lightmapArray : ""),
       m.underwater,
     );
     for (const item of m.items) {
-      const geoId = batchedMesh.addGeometry(
+      const slot = batch.addSurface(
         rWorldSurfaceGeometry(
           desc,
           item.sd.surface,
@@ -218,14 +201,10 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
           desc.lmPage[item.sd.surface] % WORLD_ARRAY_MAX_LAYERS,
         ),
       );
-      const instanceId = batchedMesh.addInstance(geoId);
-      batchedMesh.setMatrixAt(instanceId, identityMatrix);
-      rAddWorldInstance(batchedMesh, instanceId, item.sd, item.texture);
+      rAddWorldInstance(batch, slot, item.sd, item.texture);
     }
-    rClearBatchUpdateRanges(batchedMesh);
-    rDropBatchBounds(batchedMesh);
-    root.add(batchedMesh);
-    worldBatchedMeshes.push(batchedMesh);
+    root.add(batch);
+    worldBatchedMeshes.push(batch);
   }
 
   for (const group of merge.rest) {
@@ -237,51 +216,31 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
     if (lmTex != null) lightmapGpuUsed[group.lmNum] = 1;
     const material = rCreateWorldMaterial(diffuse, lmTex, group.underwater);
 
-    // Create BatchedMesh with capacity for all geometries in this group
-    const batchedMesh = new THREE.BatchedMesh(
-      group.totalGeoms,
-      group.totalVerts,
-      rFanIndexCount(group),
-      material,
-    );
+    const batch = new WorldBatch(group.totalGeoms, group.totalVerts, material);
 
     // Name for debugging (texture name + lightmap number); underwater
     // batches skip frustum culling
-    rInitWorldBatch(
-      batchedMesh,
-      desc.materialName[group.material],
-      group,
-    );
+    rInitWorldBatch(batch, desc.materialName[group.material], group);
 
-    // Add each surface's geometry to the batch
     for (const surfData of group.surfaceData) {
-      // Add geometry, then create an instance of it. addGeometry copies the
-      // vertices, so a scratch geometry carries them.
-      const geoId = batchedMesh.addGeometry(
+      const slot = batch.addSurface(
         rWorldSurfaceGeometry(desc, surfData.surface),
       );
-      const instanceId = batchedMesh.addInstance(geoId);
-      batchedMesh.setMatrixAt(instanceId, identityMatrix);
-      rAddWorldInstance(batchedMesh, instanceId, surfData, texture);
+      rAddWorldInstance(batch, slot, surfData, texture);
     }
-    rClearBatchUpdateRanges(batchedMesh);
-    rDropBatchBounds(batchedMesh);
 
-    root.add(batchedMesh);
-    worldBatchedMeshes.push(batchedMesh);
+    root.add(batch);
+    worldBatchedMeshes.push(batch);
     if (
       (desc.materialFlags[group.material] & WORLD_MATERIAL_CYCLE) !== 0
     ) {
       worldAnimatedMeshes.push({
-        mesh: batchedMesh,
+        mesh: batch,
         material: group.material,
         baseHandle: texture,
       });
     }
   }
-
-  // every world instance has the identity matrix, and none is sorted
-  rShareBatchTextures(worldBatchedMeshes);
 
   // The liquids (a group of their own: see waterGroup)
   rBuildWaterBatches(desc);
@@ -298,14 +257,14 @@ export function rBuildWorldMeshes(desc: WorldDesc): void {
 
 /** Registers a world instance for the PVS pass and, on a mirror, gl_rmirror. */
 function rAddWorldInstance(
-  batchedMesh: THREE.BatchedMesh,
+  batch: WorldBatch,
   instanceId: number,
   surfData: WorldSurfaceData,
   texture: number,
 ): void {
   // surfaceVisible[surface] shows it (frontend/world_vis.ts)
   instanceVisInfo.push({
-    batch: batchedMesh,
+    batch: batch,
     batchIndex: worldBatchedMeshes.length,
     instanceId: instanceId,
     surface: surfData.surface,
@@ -315,7 +274,7 @@ function rAddWorldInstance(
     worldMirrors.set(surfData.surface, {
       geom: surfData.mirrorGeom,
       texture: rTexture(texture),
-      batch: batchedMesh,
+      batch: batch,
       instanceId: instanceId,
     });
   }
@@ -458,7 +417,7 @@ export function rMergeWorldBatchGroups(
     }
   }
   // Order each batch's surfaces by leaf, so the ones the PVS shows sit side by
-  // side in its vertex buffer and WorldBatchedMesh draws them as one
+  // side in its vertex buffer, and near ones draw together
   for (const m of merged) m.items.sort((a, b) => a.sd.order - b.sd.order);
   for (const group of rest) {
     group.surfaceData.sort((a, b) => a.order - b.order);
@@ -608,13 +567,6 @@ function rFanVertexCount(count: number): number {
   return count / 3 + 2;
 }
 
-/** The indices of `totalGeoms` polygons of `totalVerts` distinct vertices. */
-function rFanIndexCount(
-  { totalVerts, totalGeoms }: { totalVerts: number; totalGeoms: number },
-): number {
-  return (totalVerts - 2 * totalGeoms) * 3;
-}
-
 /** The list vertex that is polygon vertex `j`. */
 function rFanVertex(j: number): number {
   return j === 0 ? 0 : j === 1 ? 2 : 3 * j - 5;
@@ -664,7 +616,7 @@ const _worldLayerScratchGeoms = new Map<number, THREE.BufferGeometry>();
  * Fills and returns a scratch geometry holding the vertices of `desc`'s
  * surface `surface` (drawGLPoly's, written by the front-end). Building a BufferGeometry and four BufferAttributes
  * per surface (each with an id property and a UUID) cost more than the rest of
- * the world mesh build; BatchedMesh.addGeometry copies the arrays, so one
+ * the world mesh build; WorldBatch.addSurface copies the arrays, so one
  * geometry per triangle count serves every surface.
  */
 export function rWorldSurfaceGeometry(
@@ -684,21 +636,9 @@ export function rWorldSurfaceGeometry(
   if (geometry === undefined) {
     const n = rFanVertexCount(count);
     geometry = new THREE.BufferGeometry();
-    const index = new Uint32Array(count);
-    for (let i = 0; i < numTriangles; i++) {
-      index[i * 3 + 1] = i + 2;
-      index[i * 3 + 2] = i + 1;
-    }
-    geometry.setIndex(new THREE.BufferAttribute(index, 1));
     geometry.setAttribute(
       "position",
       new THREE.BufferAttribute(new Float32Array(n * 3), 3),
-    );
-    // three.js's batch node reads a normal in every batched shader, and warns
-    // without one; no world material draws from it, so it is 4 bytes of zeros
-    geometry.setAttribute(
-      "normal",
-      new THREE.BufferAttribute(new Int8Array(n * 4), 4, true),
     );
     geometry.setAttribute(
       "uv",
@@ -749,32 +689,23 @@ export function rWorldSurfaceGeometry(
 }
 
 /**
- * Names a world batch and sets how Three.js culls and sorts it.
+ * Names a world batch and sets how Three.js culls it. C culls BSP nodes, not
+ * single surfaces, against the frustum (R_CullBox in R_RecursiveWorldNode);
+ * here the test is the whole batch's bounding sphere, and the PVS
+ * (setVisibleAt) picks its surfaces. A batch with no surface in the PVS is
+ * hidden whole by rSetWorldBatchVisibility.
  *
- * Every batch skips the per-instance work BatchedMesh does by default: sorting
- * instances by depth and testing each one against the frustum. Both run on
- * every frame for every batch while either is on, and re-upload the batch's
- * indirect texture. The world is static and the PVS (setVisibleAt) already picks
- * the surfaces, so with both off BatchedMesh does that work only when visibility
- * changes. In E1M1 this halved the frame time of a busy view (GPU included).
- * A batch with no instance in the PVS is hidden whole by
- * rSetWorldBatchVisibility. What is left shown draws as one call per run of
- * neighbouring instances (rMergeBatchDraws), not one per instance: on WebGPU
- * every instance was a draw.
- * C culls BSP nodes, not single surfaces, against the frustum (R_CullBox in
- * R_RecursiveWorldNode); the whole-batch bounding-sphere test stays on.
- *
- * An underwater group also turns that off: the warp moves vertices up to 8
+ * An underwater group skips the frustum test: the warp moves vertices up to 8
  * units past the static bounds Three.js culls with, so culling could drop a
  * surface still on screen.
  */
 export function rInitWorldBatch(
-  batchedMesh: THREE.BatchedMesh,
+  batch: THREE.Mesh,
   texName: string,
   group: Pick<WorldBatchGroup, "lmNum" | "underwater">,
 ): void {
   rNameWorldBatch(
-    batchedMesh,
+    batch,
     `world_${texName}_lm${group.lmNum}`,
     group.underwater,
   );
@@ -782,17 +713,13 @@ export function rInitWorldBatch(
 
 /** rInitWorldBatch for a batch named name. */
 function rNameWorldBatch(
-  batchedMesh: THREE.BatchedMesh,
+  batch: THREE.Mesh,
   name: string,
   underwater: boolean,
 ): void {
-  rSetStatic(batchedMesh);
-  batchedMesh.name = name + (underwater ? "_underwater" : "");
-
-  batchedMesh.sortObjects = false;
-  batchedMesh.perObjectFrustumCulled = false;
-  rMergeBatchDraws(batchedMesh);
-  if (underwater) batchedMesh.frustumCulled = false;
+  rSetStatic(batch);
+  batch.name = name + (underwater ? "_underwater" : "");
+  if (underwater) batch.frustumCulled = false;
 }
 
 export function rCreateWorldMaterial(
@@ -820,7 +747,7 @@ export function rUpdateWorldTextureAnimations(): void {
   for (let i = 0; i < worldAnimatedMeshes.length; i++) {
     const animated = worldAnimatedMeshes[i];
     rSetAnimatedMaterialDiffuse(
-      animated.mesh.material,
+      animated.mesh.material as WorldNodeMaterial,
       rTexture(frames[animated.material]) ?? rTexture(animated.baseHandle),
     );
   }
@@ -843,13 +770,13 @@ export function rUpdateWorldBatchVisibility(surfaceVisible: Uint8Array): void {
  * Sets each world instance visible when the front-end's surfaceVisible shows
  * its surface (a leaf of the PVS holds it), then hides every batch with no
  * visible instance. Three.js
- * still binds the program, uniforms and textures for a visible BatchedMesh
- * whose instances are all hidden; on big maps most batches are empty, and
+ * still binds the program, uniforms and textures for a visible batch that
+ * draws nothing; on big maps most batches are empty, and
  * that cost several milliseconds a frame. counts holds one slot per batch.
  */
 export function rSetWorldBatchVisibility(
   visInfo: WorldInstanceVis[],
-  batches: THREE.BatchedMesh[],
+  batches: PvsBatch[],
   counts: Uint32Array,
   surfaceVisible: Uint8Array,
 ): void {
@@ -873,11 +800,11 @@ export function rSetWorldBatchVisibility(
  * other meshes and the mirrors.
  */
 export function rDisposeWorldBatches(): void {
-  // Dispose old BatchedMesh objects. World batches share materials and
+  // Dispose the batches. World batches share materials and
   // textures (disposing one again does nothing). A water batch's material is
   // the water material caches' to dispose (rDisposeWaterMaterials).
   for (const batchedMesh of worldBatchedMeshes) {
-    const isWater = rIsWaterBatch(batchedMesh);
+    const isWater = !(batchedMesh instanceof WorldBatch);
     if (batchedMesh.parent) batchedMesh.parent.remove(batchedMesh);
     batchedMesh.dispose();
     if (batchedMesh.material && !isWater) batchedMesh.material.dispose();

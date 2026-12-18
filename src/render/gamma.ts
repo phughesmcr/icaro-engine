@@ -178,11 +178,26 @@ function rGammaBlends(): boolean {
 
 /**
  * Ironwail R_WarpScaleView: with r_softemu the view blend is applied to the
- * palette by this pass (GLPalette_Postprocess), not drawn by rPolyBlend.
+ * palette by this pass (GLPalette_Postprocess), where without it gl_polyblend 1
+ * has the pass blend the view's colour (rGammaPolyBlends).
  */
 export function rPostprocessOwnsBlend(): boolean {
   return rSoftEmuActive() !== 0 && isXRActive() === false;
 }
+
+/**
+ * Whether the plain gamma pass blends the view's tint in the view's own linear
+ * colour, as the quad R_PolyBlend drew into the view did: gl_polyblend 1, with
+ * no r_softemu (its pass blends the palette) and not in WebXR (xrPolyBlend).
+ * @see WinQuake/gl_rmain.c R_PolyBlend
+ */
+function rGammaPolyBlends(): boolean {
+  return _blend[3] !== 0 && gl_polyblend.value !== 0 &&
+    rPostprocessOwnsBlend() === false && isXRActive() === false;
+}
+
+// The blend's colour in linear light
+const _linearBlend = new THREE.Color();
 
 /**
  * QuakeSpasm GLSLGamma_GammaCorrect and Ironwail R_WarpScaleView. Called by
@@ -236,6 +251,21 @@ export function rGammaCorrect(time: number): void {
     );
   } else {
     gammaUniforms.uBlendColor.value.set(0, 0, 0, 0);
+  }
+
+  // gl_polyblend 1: R_PolyBlend's glColor4fv( v_blend ) as a quad drew it
+  // into the view, a colour from Quake's palette, blended in linear light
+  // (deviation: GLQuake and QuakeSpasm blend display values; see rPolyBlend)
+  if (rGammaPolyBlends()) {
+    _linearBlend.setRGB(_blend[0], _blend[1], _blend[2], THREE.SRGBColorSpace);
+    gammaUniforms.uPolyBlend.value.set(
+      _linearBlend.r,
+      _linearBlend.g,
+      _linearBlend.b,
+      _blend[3],
+    );
+  } else {
+    gammaUniforms.uPolyBlend.value.set(0, 0, 0, 0);
   }
 
   const r = vidState.renderer;

@@ -18,8 +18,8 @@ import type { ShowTrisMaterial } from "./materials.ts";
 import type { LineList } from "../platform/ports/scene_port.ts";
 import { vidState } from "../platform/vid_state.ts";
 
-// r_showtris. Three.js wireframe doesn't work for BatchedMesh (the world and
-// brush models): its line index doesn't follow the batch's draw ranges. So
+// r_showtris. Three.js wireframe doesn't work for BatchedMesh (the liquids):
+// its line index doesn't follow the batch's draw ranges. So
 // unindexed geometry draws filled with only the pixels next to an edge kept
 // (via vertexIndex barycentric edges in TSL); indexed geometry (alias models)
 // uses ordinary wireframe lines.

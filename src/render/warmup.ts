@@ -4,7 +4,7 @@
 //
 // With TSL NodeMaterials and lightmap dynamic lights (no PointLight bucket
 // recompilation), each material compiles once per level. rWarmupStart compiles
-// the real scene (world BatchedMeshes exist once newMap has run) plus
+// the real scene (world batches exist once newMap has run) plus
 // throwaway stand-in meshes for lazily created water, sky, sprite, particle and
 // screen-warp materials so first frames do not stall on pipeline compilation.
 //
@@ -21,11 +21,7 @@ import {
   type RendererLike,
   vidState,
 } from "../platform/vid_state.ts";
-import {
-  rPolyBlendWarmupMesh,
-  rSetupFog,
-  rSpriteMaterial,
-} from "./scene_passes.ts";
+import { rSetupFog, rSpriteMaterial } from "./scene_passes.ts";
 import { rWarmupMeshes } from "./world_surfaces.ts";
 import { rGammaWarmup } from "./gamma.ts";
 import { rPostprocessWarmupTarget } from "./post_process.ts";
@@ -129,10 +125,6 @@ function rWarmupExtras(level: WorldWarmup, live: FogScene): FogScene {
     _points.frustumCulled = false;
     extrasScene.add(_points);
   }
-
-  // the view blend's material (rPolyBlend), first drawn by a liquid's tint or
-  // the first damage or pickup flash
-  extrasScene.add(rPolyBlendWarmupMesh());
 
   const meshes = rWarmupMeshes(level);
   for (let i = 0; i < meshes.length; i++) extrasScene.add(meshes[i]);

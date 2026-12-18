@@ -186,7 +186,7 @@ const PACED = DEVICE === null && process.env.PERF_PACED === "1";
 // census counts the whole scene graph and, separately, what three.js visits
 // as visible (traverseVisible respects hidden parents), as the baseline did:
 // rSetWorldBatchVisibility hides the world batches the PVS doesn't need, so
-// a BatchedMesh is "visible" when it is drawn.
+// a batch (a BatchedMesh or a WorldBatch) is "visible" when it is drawn.
 function census() {
   const renderer = globalThis.renderer;
   const c = {
@@ -215,7 +215,7 @@ function census() {
   }
   globalThis.scene.traverse((o) => {
     c.objects++;
-    if (o.isBatchedMesh === true) c.batchedMeshes++;
+    if (o.isBatchedMesh === true || o.isWorldBatch === true) c.batchedMeshes++;
     else if (o.isMesh === true) c.meshes++;
     else if (o.isSprite === true) {
       c.sprites++;
@@ -225,8 +225,9 @@ function census() {
   });
   globalThis.scene.traverseVisible((o) => {
     c.visibleObjects++;
-    if (o.isBatchedMesh === true) c.visibleBatchedMeshes++;
-    else if (o.isMesh === true) c.visibleMeshes++;
+    if (o.isBatchedMesh === true || o.isWorldBatch === true) {
+      c.visibleBatchedMeshes++;
+    } else if (o.isMesh === true) c.visibleMeshes++;
   });
   return c;
 }

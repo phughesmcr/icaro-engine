@@ -9,12 +9,13 @@
 import * as THREE from "three";
 import type { SurfaceList } from "../platform/ports/scene_port.ts";
 import type { QuakeTexture } from "./definitions.ts";
+import type { PvsBatch } from "./surface_state.ts";
 
 /** A world mirror surface (rBuildWorldMeshes), drawn by mirror.ts. */
 export interface MirrorItem {
   geom: THREE.BufferGeometry;
   texture: QuakeTexture | null;
-  batch: THREE.BatchedMesh;
+  batch: PvsBatch;
   instanceId: number;
 }
 
