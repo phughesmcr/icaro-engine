@@ -209,26 +209,40 @@ Findings that change the later stages:
 - With no portal open, traces must not change in cost or allocation:
   `tools/bench` checksums stay the same.
 
-**2. Player movement. Reviewer.**
-- The `camera_transform` field in `src/vm/edict.ts` (`ExtFields`).
-- `physent.isportal` in `svBuildPhysents` and `physents.ts`.
-- `PM_PortalCSG` in `tracePlayerMove`, `nqTraceMove`, `testPlayerPosition` and
-  the unstick helpers.
-- `PM_PlayerTracePortals` and `PM_PortalTransform` in `playerMove`.
-- `playerMove` gains an output: the view rotation of a crossing this move. The
-  server applies it to `v_angle`.
-- **Allocation:** `camera_transform` runs QuakeC from inside pmove. It runs only
-  when a trace hits a portal, and must use the existing scratch globals with no
-  per-call allocation.
-- **Roll:** a floor-to-wall exit gives the view a roll. It eases back to level
-  over a short time, a deviation from FTE noted in the code.
-- Tests: `tests/sim/pmove/pmove_test.ts`, plus `content/base/tests/entities_test.js`
-  for a QuakeC-built pair.
+**2. Player movement. Reviewer. Built.**
+- `camera_transform` in `ExtFields`, read by the server's
+  `svPortalTransform` (`src/server/pmove_driver.ts`), which sets `self` to the
+  portal and restores it.
+- `pmAddPortals` (`physents.ts`) lists every portal last, however far, when
+  the move has a transform (`PlayerMove.portalTransform`). The client has none
+  yet, so it lists none.
+- pmove cuts the holes, `.impulse` square, out of the world in
+  `tracePlayerMove`, `nqTraceMove` and `testPlayerPosition`. A portal is
+  clipped by the player's origin only, so a box portal can be crossed.
+- Every committed move follows a portal: the fly move, the ground move's
+  direct move, steps and press-down, the step-slide move and the unstick
+  slide. The water step and the unstick push don't; the next move crosses.
+  The categorize, ground and unstick probes take a portal for open air
+  (FTE's categorize crosses). A move stops once it has crossed.
+- The exit portal is the nearest one whose plane the exit lies on and whose
+  hole could have sent it there; two portals in one floor share a plane. The
+  entry is the exit only if no other portal is.
+- The exit offset is moved into the exit hole.
+- A crossing sets `PlayerMove.crossedPortal` and turns `angles`; the server
+  writes them to `v_angle` unless `.fixangle` is set, as FTE does.
+  `.oldorigin` is not set while the box is in a hole.
+- `playerMove` and #347 do nothing when called from a running move.
+- Tests: `tests/sim/pmove/pmove_test.ts` and
+  `tests/server/pmove_driver_test.ts`.
+- Moved on: the roll's easing to stage 3, which turns the client's view; the
+  QuakeC-built pair test to stage 5, which writes the QuakeC.
 
 **3. Prediction and wire. Reviewer. `ICARO_REVISION` 18 → 19.**
 - The client's physents get portals, and prediction calls the client program's
   `camera_transform` (FTE's `csqc_world`).
 - A crossing the client predicted is not turned again on arrival.
+- **Roll:** a floor-to-wall exit gives the view a roll. It eases back to level
+  over a short time, a deviation from FTE noted in the code.
 - A crossing it missed, or one undone because the portal moved or closed between
   the acknowledged frame and now, is corrected from the snapshot.
 - Replay uses the portals of the newest snapshot, as FTE does.
@@ -287,6 +301,8 @@ stays a game with no weapons.
   - `CSQC_Ent_Update` for portals, with the same `camera_transform`;
   - the rim model;
   - a crosshair that shows which portals are open.
+- A test in `content/base/tests/entities_test.js` walks a player through a
+  QuakeC-built pair.
 - Compiled with `deno task base-qc`. `progs.dat`, `csprogs.dat` and their
   `.sha256` files are committed together.
 - Update the agent description in `src/games/icaro/agent_game.ts`.

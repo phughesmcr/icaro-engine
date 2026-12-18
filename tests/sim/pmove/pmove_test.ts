@@ -36,6 +36,7 @@ import {
   pmWireCoord,
 } from "../../../src/sim/pmove/pmove.ts";
 import { hullNode, makeHull } from "../../support/hull.ts";
+import { angleVectors } from "../../../src/sim/mathlib.ts";
 import { nqAccelerate, nqFriction } from "../../../src/sim/nq_move.ts";
 
 // The move state these tests trace through, as one side would own it
@@ -1274,4 +1275,312 @@ Deno.test("a player in air pressed into a 135-degree corner falls at gravity's p
   }
   const free = -vars.gravity * 0.02 * frames;
   assertNear(state.velocity[2], free, 1, "vz " + state.velocity[2]);
+});
+
+/**
+ * A floor at z 0 and a wall from x 128 to 192, with a portal in the floor at
+ * x -256 facing up and its partner on the wall's +x face, centred at z 64 so
+ * that its hole reaches the floor (FTE's SOLID_PORTAL; portal-gun.md)
+ */
+function portalWorld() {
+  const plane = (type, dist) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const hull = (floor, wallMin, wallMax) =>
+    makeHull({
+      firstclipnode: 0,
+      lastclipnode: 2,
+      clipnodes: [
+        { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+        { planenum: 1, children: new Int16Array([2, CONTENTS_EMPTY]) },
+        {
+          planenum: 2,
+          children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+        },
+      ],
+      planes: [plane(2, floor), plane(0, wallMin), plane(0, wallMax)],
+    });
+  return { hulls: [hull(0, 128, 192), hull(24, 112, 208)] };
+}
+
+/** The pair, each its hole's size square: the floor's may be smaller */
+function portalPair(floorSize = 128) {
+  return [
+    { origin: [-256, 0, 0], angles: [-90, 0, 0], size: floorSize, partner: 1 },
+    { origin: [192, 0, 64], angles: [0, 0, 0], size: 128, partner: 0 },
+  ];
+}
+
+/** Two portals in the floor, 444 apart: they share a plane */
+function floorPair() {
+  return [
+    { origin: [-256, 0, 0], angles: [-90, 0, 0], size: 128, partner: 1 },
+    { origin: [-700, 0, 0], angles: [-90, 0, 0], size: 128, partner: 0 },
+  ];
+}
+
+/**
+ * camera_transform for the pair, as portal QuakeC has it: in through one, out
+ * of the other's front, half a turn about the portals' up
+ */
+function portalPairTransform(portals) {
+  const basis = (p) => {
+    const f = new Float32Array(3), r = new Float32Array(3);
+    const u = new Float32Array(3);
+    angleVectors(new Float32Array(p.angles), f, r, u);
+    return [f, r, u];
+  };
+  return (info, org, _angles, a, b, c) => {
+    const from = portals[info], to = portals[from.partner];
+    const [ff, fr, fu] = basis(from);
+    const [tf, tr, tu] = basis(to);
+    const turn = (v, point) => {
+      const o = point ? from.origin : [0, 0, 0];
+      const d = [v[0] - o[0], v[1] - o[1], v[2] - o[2]];
+      const dot = (x) => d[0] * x[0] + d[1] * x[1] + d[2] * x[2];
+      const lf = -dot(ff), lr = -dot(fr), lu = dot(fu);
+      const t = point ? to.origin : [0, 0, 0];
+      for (let k = 0; k < 3; k++) {
+        v[k] = t[k] + lf * tf[k] + lr * tr[k] + lu * tu[k];
+      }
+    };
+    turn(org, true);
+    turn(a, false);
+    turn(b, false);
+    turn(c, false);
+    return true;
+  };
+}
+
+/**
+ * A walker in portalWorld with the pair as physents, after boxes (each
+ * [origin, mins, maxs]): portals last, as the sides add them
+ */
+function portalMoveState(
+  origin,
+  angles,
+  forwardmove,
+  portals = portalPair(),
+  boxes = [],
+) {
+  const state = worldMove(portalWorld(), origin, forwardmove, 0);
+  state.portalTransform = portalPairTransform(portals);
+  for (let i = 0; i < boxes.length; i++) {
+    const pe = state.physents[1 + i];
+    pe.model = null;
+    pe.isportal = false;
+    pe.info = 10 + i;
+    pe.contents = 0;
+    pe.origin.set(boxes[i][0]);
+    pe.mins.set(boxes[i][1]);
+    pe.maxs.set(boxes[i][2]);
+  }
+  const first = 1 + boxes.length;
+  state.numphysent = first + portals.length;
+  for (let i = 0; i < portals.length; i++) {
+    const p = portals[i];
+    const pe = state.physents[first + i];
+    const half = p.size / 2;
+    pe.model = null;
+    pe.isportal = true;
+    pe.info = i;
+    pe.contents = 0;
+    pe.size = p.size;
+    pe.origin.set(p.origin);
+    pe.angles.set(p.angles);
+    // a portal's box is thin along its normal and its hole's size across
+    if (p.angles[0] === -90) {
+      pe.mins.set([-half, -half, -8]);
+      pe.maxs.set([half, half, 0]);
+    } else {
+      pe.mins.set([-8, -half, -half]);
+      pe.maxs.set([0, half, half]);
+    }
+  }
+  state.cmd.angles.set(angles);
+  state.angles.set(angles);
+  return state;
+}
+
+/** Runs moves until done( state ) or 200 moves; the moves taken */
+function runUntil(state, done, eachMove) {
+  const vars = createMovevars();
+  for (let n = 0; n < 200; n++) {
+    playerMove(state, vars);
+    if (done(state)) return n + 1;
+    if (eachMove !== undefined) eachMove(state);
+  }
+  throw new Error(`never got there: ${Array.from(state.origin)}`);
+}
+
+/** Moves until the player stands still for 5 moves */
+function runUntilStill(state) {
+  let still = 0;
+  runUntil(state, () => still > 5, (s) => {
+    const speed = Math.abs(s.velocity[0]) + Math.abs(s.velocity[1]);
+    still = speed < 1e-3 ? still + 1 : 0;
+  });
+}
+
+Deno.test("a player falling into a floor portal leaves the wall portal moving out of it", () => {
+  // looking down, the top of the view towards the floor portal's up
+  const state = portalMoveState([-256, 0, 80], [90, 180, 0], 0);
+  state.velocity.set([0, 0, -300]);
+  runUntil(state, (s) => s.origin[0] > 0);
+  assert(state.crossedPortal, "crossed");
+  assert(state.origin[0] >= 192, `out of the wall: ${state.origin}`);
+  assertNear(state.origin[1], 0, 1 / 8, "y");
+  assertNear(state.origin[2], 64, 4, "at the portal's height");
+  assert(state.velocity[0] > 290, `moving out: ${state.velocity}`);
+  assertNear(state.velocity[1], 0, 1e-3, "no sideways speed");
+  assertNear(state.angles[0], 0, 1e-3, "level");
+  assertNear(state.angles[2], 0, 1e-3, "upright");
+  assertNear(Math.cos(state.angles[1] * Math.PI / 180), 1, 1e-6, "facing +x");
+
+  // and on out into the room, away from the wall
+  runUntil(state, (s) => s.origin[0] > 260);
+  assert(!state.crossedPortal, "one crossing");
+});
+
+Deno.test("a player walking into a wall portal comes up out of the floor portal", () => {
+  const state = portalMoveState([260, 0, 24], [0, 180, 0], 320);
+  runUntil(state, (s) => s.origin[0] < 0);
+  assert(state.crossedPortal, "crossed");
+  // 40 below the wall portal's centre is along the floor portal's down,
+  // moved into its hole (the box fits 39.75 from the centre)
+  assertNear(state.origin[0], -216.25, 1 / 8, "x");
+  assertNear(state.origin[1], 0, 1 / 8, "y");
+  assert(state.origin[2] < 30, `just out of the floor: ${state.origin}`);
+  assert(state.velocity[2] >= 200, `moving up: ${state.velocity}`);
+  assertNear(state.angles[0], -90, 1e-3, "looking up");
+});
+
+Deno.test("a slow player out of a floor portal leaves it at 200 at least", () => {
+  // walking at 100 into the wall, which turns them to the floor's up
+  const state = portalMoveState([240, 0, 24], [0, 180, 0], 100);
+  runUntil(state, (s) => s.origin[0] < 0);
+  assertNear(state.velocity[2], 200, 0.01, `up at 200: ${state.velocity}`);
+});
+
+Deno.test("a player entering a wall portal off centre comes out of the floor portal's hole", () => {
+  for (const floorSize of [128, 96]) {
+    for (const y of [30, -30]) {
+      const label = `hole ${floorSize}, y ${y}`;
+      const state = portalMoveState(
+        [260, y, 24],
+        [0, 180, 0],
+        320,
+        portalPair(floorSize),
+      );
+      runUntil(state, (s) => s.origin[0] < 0);
+      // the half turn mirrors right; a smaller hole moves them in
+      const limit = floorSize / 2 - 24;
+      const want = Math.max(-limit, Math.min(limit, -y));
+      assertNear(state.origin[1], want, 0.25, `${label}: y ${state.origin}`);
+      assert(
+        Math.abs(state.origin[0] + 256) <= limit,
+        `${label}: in the hole ${state.origin}`,
+      );
+      assert(state.velocity[2] >= 200, `${label}: moving up ${state.velocity}`);
+    }
+  }
+});
+
+Deno.test("a wall with a portal in it still stops a player beside the hole", () => {
+  // the hole reaches 40 from the centre, with the box inside it by 24
+  for (const y of [100, -100, 48]) {
+    const state = portalMoveState([260, y, 24], [0, 180, 0], 320);
+    runUntilStill(state);
+    assertNear(state.origin[0], 208, 0.1, `against the wall at y ${y}`);
+    assert(!state.crossedPortal, "no crossing");
+  }
+});
+
+Deno.test("a player stopped at a portal with no transform goes no further", () => {
+  const state = portalMoveState([260, 0, 24], [0, 180, 0], 320);
+  state.portalTransform = null;
+  runUntilStill(state);
+  // into the hole, as far as the portal itself
+  assertNear(state.origin[0], 192, 0.1, `at the portal: ${state.origin}`);
+});
+
+Deno.test("a box over the far portal keeps a player from crossing", () => {
+  // a door shut over the floor portal
+  const door = [[-256, 0, 0], [-64, -64, 0], [64, 64, 8]];
+  const state = portalMoveState(
+    [260, 0, 24],
+    [0, 180, 0],
+    320,
+    portalPair(),
+    [door],
+  );
+  runUntilStill(state);
+  // into the near hole, as far as the portal
+  assertNear(state.origin[0], 192, 0.1, `at the portal: ${state.origin}`);
+  assert(!state.crossedPortal, "no crossing");
+});
+
+Deno.test("a player falls through either of two portals in one floor to the other", () => {
+  const portals = floorPair();
+  for (const [from, to] of [[0, 1], [1, 0]]) {
+    const [x, y] = portals[from].origin;
+    const state = portalMoveState([x, y, 80], [90, 0, 0], 0, portals);
+    state.velocity.set([0, 0, -300]);
+    let moves = 0;
+    runUntil(state, (s) => s.crossedPortal || ++moves > 50);
+    assert(state.crossedPortal, `crossed from ${from}`);
+    assertNear(state.origin[0], portals[to].origin[0], 1, `out of ${to}`);
+    assert(state.velocity[2] > 250, `moving up: ${state.velocity}`);
+  }
+});
+
+Deno.test("a player out of a portal isn't moved into a far one on the exit's plane", () => {
+  const portals = [
+    ...floorPair(),
+    // a portal set 4 higher, on the plane the exit is put on
+    { origin: [-1200, 0, 4], angles: [-90, 0, 0], size: 128, partner: 2 },
+  ];
+  const state = portalMoveState([-256, 30, 80], [90, 0, 0], 0, portals);
+  // a transform that puts them out 4 above the exit portal's plane
+  const pair = state.portalTransform;
+  state.portalTransform = (info, org, angles, a, b, c) => {
+    pair(info, org, angles, a, b, c);
+    org[2] += 4;
+    return true;
+  };
+  state.velocity.set([0, 0, -300]);
+  let moves = 0;
+  runUntil(state, (s) => s.crossedPortal || ++moves > 50);
+  assert(state.crossedPortal, "crossed");
+  assertNear(state.origin[0], -700, 1, `out of the partner: ${state.origin}`);
+  assertNear(state.origin[1], -30, 1, "y, mirrored");
+});
+
+Deno.test("a player standing half in a wall portal stands on the floor beside the hole", () => {
+  // FTE's hole, whatever .impulse says, would let them sink into the floor
+  const state = portalMoveState([200, 0, 24], [0, 180, 0], 0);
+  const vars = createMovevars();
+  for (let n = 0; n < 30; n++) playerMove(state, vars);
+  assertEqual([...state.origin].join(), "200,0,24", "where they stood");
+  assert(pmGetOnGround(state) >= 0, "on the ground");
+});
+
+Deno.test("a player over a floor portal isn't on the ground", () => {
+  const vars = createMovevars();
+  const beside = portalMoveState([-100, 0, 24], [0, 0, 0], 0);
+  playerMove(beside, vars);
+  assert(pmGetOnGround(beside) >= 0, "beside the hole: on the floor");
+
+  const over = portalMoveState([-256, 0, 24], [90, 0, 0], 0);
+  playerMove(over, vars);
+  assertEqual(pmGetOnGround(over), -1, "over the hole: in the air");
+  assert(over.velocity[2] < 0, `falling: ${over.velocity}`);
+
+  // nor on the portal itself, down in its hole: they fall through
+  const inHole = portalMoveState([-256, 0, 0.5], [90, 0, 0], 0);
+  playerMove(inHole, vars);
+  assertEqual(pmGetOnGround(inHole), -1, "in the hole: in the air");
+  runUntil(inHole, (s) => s.origin[0] > 0);
 });

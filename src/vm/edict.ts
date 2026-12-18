@@ -984,6 +984,8 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   // the ladder in .pmove_flags (Quakespasm-Spiked PF_both_pmove)
   prExtfields.customphysics = edFindFieldOffset("customphysics");
   prExtfields.pmove_flags = edFindFieldOffset("pmove_flags");
+  // a SOLID_PORTAL's transform, which pmove calls to move a player through
+  prExtfields.camera_transform = edFindFieldOffset("camera_transform");
   prExtfields.nodrawtoclient = edFindFieldOffset("nodrawtoclient");
   prExtfields.drawonlytoclient = edFindFieldOffset("drawonlytoclient");
   prExtfields.viewmodelforclient = edFindFieldOffset("viewmodelforclient");
