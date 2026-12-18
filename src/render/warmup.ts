@@ -202,7 +202,11 @@ async function rWarmupRun(
 ): Promise<void> {
   // with nothing in flight the first compile starts inside rWarmupStart
   if (previous !== null) await previous;
-  if (generation !== _generation || glContextLost() === true) return;
+  // XR may have started during that wait, and its frames are not compiled here
+  if (
+    generation !== _generation || glContextLost() === true ||
+    isXRActive() === true
+  ) return;
   // rWarmupStart checked that the renderer has compileAsync
   await rWarmupCompileView(r, s, view);
   if (generation !== _generation || glContextLost() === true) return;
