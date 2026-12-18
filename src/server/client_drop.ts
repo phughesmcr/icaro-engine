@@ -21,14 +21,19 @@ import {
   netClose,
   netSendMessage,
   netSendToAll,
+  netSendUnreliableMessage,
 } from "../net/driver.ts";
 import { netState } from "../net/globals.ts";
+import { szClear } from "../net/sizebuf.ts";
 import { prEdictToProg } from "../vm/progs.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prParmKey } from "../vm/progdefs.ts";
 import { prGlobalStruct } from "../vm/progs_state.ts";
 import { svSetEcValid } from "./candidates.ts";
 import { svMainDeps } from "./server_init.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
+import { sv_holdtime, sv_holdtime_closed } from "../sim/server_cvars.ts";
+import { NET_LOST_TIMEOUT } from "../net/framing.ts";
 
 // Cached buffers for svSendReconnect (avoid per-call allocations)
 const _sendReconnectBuf = new Uint8Array(128);
@@ -61,11 +66,15 @@ export function svDropClient(
   client: Client,
   crash: boolean,
   reason = "",
+  hold: boolean | "silent" = false,
 ): void {
+  // A lost connection holds the place instead (svHoldClient)
+  if (hold !== false && svHoldClient(client, false, hold === "silent")) return;
+
   // Get the client index for notifications
   const clientnum = svs.clients.indexOf(client);
 
-  if (!crash) {
+  if (!crash && client.netconnection !== null) {
     // send any final messages (only if connection didn't crash)
     if (netCanSendMessage(client.netconnection)) {
       msgWriteByte(client.message, svc_disconnect);
@@ -99,7 +108,12 @@ export function svDropClient(
   // isn't in the game yet gets a line with its address and the reason instead
   const sock = client.netconnection;
   if (client.spawned || sock === null) {
-    sysPrintf("Client %s removed\n", client.name);
+    sysPrintf(
+      client.held ?
+        "Client %s removed (its hold ran out)\n" :
+        "Client %s removed\n",
+      client.name,
+    );
   } else {
     joinLog(
       "Join dropped",
@@ -126,8 +140,13 @@ export function svDropClient(
   client.spawned = false;
   client.knowntoqc = false;
   client.rejoining = false;
-
-  netState.netActiveConnections--;
+  // the secret goes with the slot: a kicked player can't come back with it
+  if (client.held === false) netState.netActiveConnections--;
+  client.resumeSecret = null;
+  client.held = false;
+  client.heldUntil = 0;
+  client.heldSince = 0;
+  client.heldInLevel = false;
 
   // send notification to all clients
   for (let i = 0; i < svs.maxclients; i++) {
@@ -152,6 +171,106 @@ export function svDropClient(
     // player in the slot brings their own colours, and the corpses follow:
     // a colormap names a slot, not a player.
   }
+}
+
+/**
+ * Not in id's. Holds the place of a spawned player whose connection is lost
+ * (a timeout, a closed transport), for sv_holdtime seconds: the socket is
+ * closed and the slot stops being active, but the edict stays in the level as
+ * the progs left it, solid and shootable, and ClientDisconnect runs only when
+ * svDropClient frees it. Frozen where it stood, as any silent client is here
+ * (a player moves only by the moves it sends). True if held; false when it
+ * can't be (no hold time, never spawned, no secret, the local client), and
+ * the caller drops it.
+ * @see FTEQW engine/server/sv_main.c SV_DropClient cs_zombie
+ */
+export function svHoldClient(
+  client: Client,
+  force = false,
+  silent = false,
+): boolean {
+  const sock = client.netconnection;
+  if (
+    client.active === false ||
+    (client.spawned === false && client.rejoining === false &&
+      client.knowntoqc === false && client.enteredGame === false) ||
+    client.resumeSecret === null || client.edict === null || sock === null ||
+    sock.address === "LOCAL"
+  ) {
+    return false;
+  }
+  // a transport that closed is held for sv_holdtime_closed, one that went
+  // silent (a timeout, a send that failed) for sv_holdtime
+  // (a send that fails on a transport that closed already says so)
+  const quiet = sock.lostReason !== "" ?
+    sock.lostReason === NET_LOST_TIMEOUT :
+    silent;
+  const time = quiet ? sv_holdtime.value : sv_holdtime_closed.value;
+  if (force === false && time <= 0) return false;
+  sysPrintf("Client %s lost; holding its place\n", client.name);
+  if (force) {
+    // taken over while its connection is still open (a duplicated tab, a
+    // retry): tell it to leave, so that it doesn't retry for the place. With
+    // a reliable message still in flight, an unreliable one gets it out.
+    if (netCanSendMessage(sock)) {
+      msgWriteByte(client.message, svc_disconnect);
+      netSendMessage(sock, client.message);
+    } else {
+      szClear(client.datagram);
+      msgWriteByte(client.datagram, svc_disconnect);
+      netSendUnreliableMessage(sock, client.datagram);
+    }
+  }
+  netClose(sock);
+  client.netconnection = null;
+  netState.netActiveConnections--;
+  client.active = false;
+  client.held = true;
+  // signing on to a level its player was spawned in the one before: it's
+  // not in this one, and joins it with its parms
+  client.heldInLevel = client.spawned || client.rejoining || client.knowntoqc;
+  client.heldSince = hostTiming.realtime;
+  client.heldUntil = hostTiming.realtime + Math.max(time, 0);
+  client.dropasap = false;
+  // it sends no moves now: what it was doing stops, as a client's does when
+  // svRunClients finds it unspawned
+  if (client.cmd !== null && client.cmd !== undefined) {
+    client.cmd.forwardmove = 0;
+    client.cmd.sidemove = 0;
+    client.cmd.upmove = 0;
+  }
+  if (client.lastcmd !== null && client.lastcmd !== undefined) {
+    client.lastcmd.forwardmove = 0;
+    client.lastcmd.sidemove = 0;
+    client.lastcmd.upmove = 0;
+  }
+  client.edict.v.button0 = 0;
+  client.edict.v.button2 = 0;
+  client.edict.v.impulse = 0;
+  szClear(client.message);
+  szClear(client.datagram);
+  return true;
+}
+
+/** Frees every held client whose time has run out; the normal drop. */
+export function svExpireHeldClients(): void {
+  for (let i = 0; i < svs.clients.length; i++) {
+    const client = svs.clients[i];
+    if (client.held && hostTiming.realtime >= client.heldUntil) {
+      svDropClient(client, true);
+    }
+  }
+}
+
+/** True if a and b are the same bytes, in time that doesn't depend on them. */
+export function svSecretsEqual(
+  a: Uint8Array | null,
+  b: Uint8Array | null,
+): boolean {
+  if (a === null || b === null || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
 }
 
 /**
@@ -182,7 +301,8 @@ export function svSaveSpawnparms() {
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
-    if (!client.active) {
+    // a held player keeps its parms for the new level too
+    if (!client.active && !(client.held && client.heldInLevel)) {
       continue;
     }
 

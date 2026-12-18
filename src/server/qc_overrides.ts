@@ -43,7 +43,7 @@ import { sv_gameplayfix_spawnbeforethinks } from "../sim/server_cvars.ts";
 import { svLinkEdict } from "../sim/world.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import type { Client } from "./state.ts";
-import { sv, svs } from "./state.ts";
+import { sv, svClientPlays, svs } from "./state.ts";
 import {
   svBuildPhysents,
   svMovevars,
@@ -193,7 +193,7 @@ export function svRunPlayerPhysics(client: Client): void {
  * @see FTEQW engine/server/pr_cmds.c SV_RunFullQCMovement
  */
 export function svRunClientCommandStep(client: Client, ent: Edict): boolean {
-  if (!client.active) return false;
+  if (!svClientPlays(client)) return false;
   if (
     client.knowntoqc === false && sv_gameplayfix_spawnbeforethinks.value !== 0
   ) {
@@ -210,7 +210,7 @@ export function svRunClientCommandStep(client: Client, ent: Edict): boolean {
   svPmoveDetectDrag(ent, hostTiming.hostFrametime);
   const lock = svPmoveSnapshotLock();
   const preThinkLock = ent.v.teleport_time;
-  if (!svRunThink(ent) || !client.active) return false;
+  if (!svRunThink(ent) || !svClientPlays(client)) return false;
 
   const outerEnt = _stepEnt;
   const outerLinked = _stepLinked;
@@ -223,10 +223,10 @@ export function svRunClientCommandStep(client: Client, ent: Edict): boolean {
   try {
     globals.self = prEdictToProg(ent);
     prExecuteProgram(prExtfuncs.SV_RunClientCommand);
-    if (ent.free || !client.active) return false;
+    if (ent.free || !svClientPlays(client)) return false;
     if (!_stepLinked) {
       svLinkEdict(sv.world, ent, true);
-      if (ent.free || !client.active) return false;
+      if (ent.free || !svClientPlays(client)) return false;
     }
     return true;
   } finally {
@@ -242,7 +242,7 @@ function clientOf(ent: Edict): Client | null {
   const num = prNumForEdict(ent);
   if (num < 1 || num > svs.maxclients) return null;
   const client = svs.clients[num - 1];
-  return client.active && client.edict === ent ? client : null;
+  return svClientPlays(client) && client.edict === ent ? client : null;
 }
 
 /**

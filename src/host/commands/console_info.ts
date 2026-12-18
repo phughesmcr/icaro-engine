@@ -21,9 +21,11 @@ import {
   srcCommand,
 } from "../../console/cmd_state.ts";
 import { hostCmdDeps } from "./deps.ts";
+import { netResumeForgetAll } from "../../net/resume_secret.ts";
 
 /** @see WinQuake/host_cmd.c Host_Quit_f */
 export function hostQuitF() {
+  netResumeForgetAll(); // web-only: quitting gives up the place a server holds
   hostCmdDeps.hostShutdown();
 }
 

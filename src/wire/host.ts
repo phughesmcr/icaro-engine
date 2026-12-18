@@ -28,7 +28,11 @@ import { localServer } from "../host/local_server.ts";
 import { netDefaults, netInstall, type NetPort } from "../net/framing.ts";
 import { netQuietConnect } from "../net/dial.ts";
 import { comSetHostError, szClear, szWrite } from "../net/sizebuf.ts";
-import { netFreeQSocket, netNewQSocket } from "../net/socket_pool.ts";
+import {
+  netFreeQSocket,
+  netNewQSocket,
+  netSecretRefused,
+} from "../net/socket_pool.ts";
 import {
   audioDefaults,
   type AudioDriver,
@@ -119,6 +123,7 @@ export function wireHostPorts(
     szClear,
     szWrite,
     newQSocket: netNewQSocket,
+    secretRefused: netSecretRefused,
     freeQSocket: netFreeQSocket,
     quietConnect: netQuietConnect,
     clcDisconnect: netDefaults.clcDisconnect,

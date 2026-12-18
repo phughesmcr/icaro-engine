@@ -100,8 +100,10 @@ import {
   netChannelParseHandshakeReply,
   NetChannelSequencer,
   netChannelValidateClientHello,
+  netSecretPending,
   type PendingPacket,
 } from "../../../net/channel.ts";
+import { netResumeRoom, netResumeSecret } from "../../../net/resume_secret.ts";
 import { rtcRoomCertificate } from "./room_certificate.ts";
 
 /** A signal's kind (see the header) */
@@ -167,8 +169,11 @@ const szClear = (buf: SizeBufLike) => netPort.szClear(buf);
 const szWrite = (buf: SizeBufLike, data: Uint8Array, len: number) =>
   netPort.szWrite(buf, data, len);
 const clrGiveUp = (reason: string) => netPort.giveUpReconnect(reason);
-const netNewQSocket = (driver: number, pending?: number) =>
-  netPort.newQSocket(driver, pending);
+const netNewQSocket = (
+  driver: number,
+  pending?: number,
+  secret?: Uint8Array | null,
+) => netPort.newQSocket(driver, pending, secret);
 const netFreeQSocket = (sock: QSocket) => netPort.freeQSocket(sock);
 const netQuietConnect = () => netPort.quietConnect();
 const mClearReturnOnError = () => netPort.clearReturnOnError();
@@ -580,12 +585,6 @@ export function rtcInit(level: number, peers = true): boolean {
   return true;
 }
 
-// Reused for the page-hide clc_disconnect
-const _pageHideMessage = {
-  data: new Uint8Array([netPort.clcDisconnect]),
-  cursize: 1,
-};
-
 // The client's connection only: closing the host's peers when its tab goes
 // is part of the listen-server rules.
 function _onPageHide() {
@@ -593,10 +592,9 @@ function _onPageHide() {
   if (conn === null) return;
 
   try {
-    if (conn.connected === true && conn.sock !== null) {
-      rtcQSendMessage(conn.sock, _pageHideMessage);
-    }
-
+    // No clc_disconnect, which would say the player left on purpose: a reload
+    // or a phone putting the page away is a lost transport to the server,
+    // which holds the place (sv_holdtime) for it to come back to
     _rtcFinishClose(conn);
   } catch {
     // Ignore errors during shutdown
@@ -1482,7 +1480,10 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
   }
 
   // Before "Server is full", which a joiner retries
-  if (conn.peerKey !== null && rtcRefused.has(conn.peerKey)) {
+  if (
+    (conn.peerKey !== null && rtcRefused.has(conn.peerKey)) ||
+    netPort.secretRefused(hello.secret)
+  ) {
     conPrintf("Refusing %s: removed from this room\n", conn.address);
     _rtcReject(conn, RTC_REMOVED_REASON);
     return;
@@ -1490,7 +1491,9 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
 
   // Count the sockets still waiting to be accepted, so offers in one frame
   // can't claim more sockets than there are free client slots
-  const sock = netNewQSocket(rtcDriverlevel, rtcPending.length);
+  const sock = netSecretPending(rtcPending, hello.secret) ?
+    null :
+    netNewQSocket(rtcDriverlevel, rtcPending.length, hello.secret);
   if (sock === null) {
     conPrintf("No free client slots for %s\n", conn.address);
     _rtcReject(conn, "Server is full");
@@ -1507,6 +1510,7 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
   sock.lastMessageTime = now;
   netChannelInitSocketSequence(sock);
   sock.maxdatagram = RTC_HOST_MAXDATAGRAM;
+  sock.resumeSecret = hello.secret;
   conn.sock = sock;
 
   _rtcSendHandshakeReply(conn, HANDSHAKE_ACCEPT, "");
@@ -1758,7 +1762,9 @@ async function _rtcConnectAttempt(
       .withResolvers<Uint8Array | null>();
     conn.replyResolve = replyResolve;
     // Created above, and _rtcWaitOpen saw it open
-    conn.reliable!.send(netChannelBuildHello());
+    conn.reliable!.send(
+      netChannelBuildHello(netResumeSecret(netResumeRoom(host))),
+    );
     const payload = await attempt.wait(
       netWithTimeout(replyPromise, RTC_HANDSHAKE_TIMEOUT_MS, null),
     );
