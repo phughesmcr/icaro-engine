@@ -6,6 +6,7 @@ import { conPrintf } from "../../console/print.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { r_decal_noperpendicular } from "../../fx/decal.ts";
 import { partCapInit } from "../../fx/particle_cap.ts";
+import { portalViewsInit } from "./portal_views.ts";
 import {
   r_part_beams,
   r_part_contentswitch,
@@ -177,6 +178,7 @@ export function frontInit(): void {
   cvarRegisterVariable(r_part_rain);
   cvarRegisterVariable(r_part_rain_quantity);
   partCapInit(); // web-only: r_part_adaptive
+  portalViewsInit(); // FTEQW renderer.c r_portalrecursion, r_portaladaptive
 
   // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (wire/client_setup.ts
   // initClient): fog is client state the frame carries, and the headless

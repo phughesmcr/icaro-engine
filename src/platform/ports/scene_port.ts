@@ -74,6 +74,11 @@ export const INSTANCE_DECAL = 16;
 export const INSTANCE_HOLEY = 32;
 /** Alias: a model gl_doubleeyes draws at double size (the eyes). */
 export const INSTANCE_DOUBLESIZE = 64;
+/**
+ * Sprite: a portal's surface, which shows the portal view in the target
+ * `portal` names (frontend/portal_views.ts) where its texels are opaque.
+ */
+export const INSTANCE_PORTAL = 128;
 
 /**
  * The entities a view draws, as parallel columns of MAX_VISEDICTS + 2 rows
@@ -165,6 +170,8 @@ export interface InstanceTable {
   readonly up: Float32Array; // sprite, 3 per row
   /** Sprite: the frame's left, right, up and down edges, unscaled. */
   readonly extents: Float32Array;
+  /** INSTANCE_PORTAL: the portal target its surface shows; -1 for none. */
+  readonly portal: Int8Array;
 }
 
 /**
@@ -290,6 +297,19 @@ export interface ViewRecord {
    * 1): its normal and dist. Left from the last one when it saw none.
    */
   readonly mirrorPlane: Float32Array; // 4
+  /**
+   * A "portal" pass: the target it draws into (frontend/portal_views.ts),
+   * else -1. Set by the passes, as the camera behind the portal in origin and
+   * angles.
+   */
+  portalTarget: number;
+  /**
+   * A "portal" pass: the far portal's plane (normal and dist, the open side
+   * in front), which clips what is behind it.
+   */
+  readonly portalPlane: Float32Array; // 4
+  /** A "portal" pass: its target's size, as a share of the view's. */
+  portalScale: number;
   /** Signed on to a map; written at the end of each frame too. */
   signon: boolean;
   /**
@@ -775,10 +795,10 @@ export interface ViewBuffers {
 }
 
 /**
- * One pass of a view: the skyroom behind its sky, or the view itself
- * (frontend/view_passes.ts).
+ * One pass of a view: the view behind a portal, into a target of its own;
+ * the skyroom behind its sky; or the view itself (frontend/view_passes.ts).
  */
-export type ScenePass = "skyroom" | "view";
+export type ScenePass = "portal" | "skyroom" | "view";
 
 /** Eyes Scene.readHeadPose may give: stereo and quad-view headsets. */
 export const XR_MAX_VIEWS = 4;
@@ -798,7 +818,9 @@ export interface Scene {
   /**
    * Draws the tables now, as one pass. A view's first pass presents the view
    * before it, when there is one this frame, and draws the 2D since under
-   * itself; a "view" pass over a skyroom (view.skyMask) goes on from it.
+   * itself; a "view" pass over a skyroom (view.skyMask) goes on from it. A
+   * "portal" pass draws into its own target (view.portalTarget) before them,
+   * and presents nothing.
    */
   draw(pass: ScenePass): void;
   /**

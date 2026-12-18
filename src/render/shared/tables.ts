@@ -58,6 +58,7 @@ export function newInstanceTable(rows: number): InstanceTable {
     right: new Float32Array(rows * 3),
     up: new Float32Array(rows * 3),
     extents: new Float32Array(rows * 4),
+    portal: new Int8Array(rows),
   };
 }
 
@@ -115,6 +116,9 @@ export function newViewRecord(): ViewRecord {
     viewtarget: -1,
     skyMask: false,
     mirrorPlane: new Float32Array(4),
+    portalTarget: -1,
+    portalPlane: new Float32Array(4),
+    portalScale: 1,
     unlitMap: false,
     signon: false,
     vrbaseangles: new Float32Array(3),

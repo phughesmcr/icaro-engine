@@ -8,6 +8,7 @@ import type { MeshBasicNodeMaterial } from "three/webgpu";
 import type { QuakeObject3D, QuakeTexture } from "./definitions.ts";
 import { type DrawCache, drawCaches, drawCachesClear } from "./draw_cache.ts";
 import { rReleaseBrushCache } from "./brush_draw.ts";
+import { rPortalClear } from "./portal_pass.ts";
 
 /** The entity meshes in the scene, for efficient add and remove. */
 export const entityMeshesInScene = new Set<THREE.Mesh>();
@@ -117,4 +118,5 @@ export function rDisposeEntityMeshes(): void {
 
     cache.clear();
   }
+  rPortalClear();
 }

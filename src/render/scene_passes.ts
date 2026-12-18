@@ -95,6 +95,12 @@ import {
   spriteMaterials,
 } from "./entity_meshes.ts";
 import { threeScene } from "./three_scene.ts";
+import {
+  rPortalClip,
+  rPortalMaterial,
+  rPortalRender,
+  rPortalTarget,
+} from "./portal_pass.ts";
 import { rBlendLightmaps } from "./lightmap.ts";
 import {
   INSTANCE_ALIAS,
@@ -102,6 +108,7 @@ import {
   INSTANCE_DECAL,
   INSTANCE_GUN,
   INSTANCE_MIRROR_ONLY,
+  INSTANCE_PORTAL,
   INSTANCE_SHADOW,
   INSTANCE_SKELETAL,
   INSTANCE_SPRITE,
@@ -730,7 +737,11 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
   const texture = rTexture(t.skin[row]);
   if (texture === null) return;
 
-  const material = rSpriteMaterial(
+  // a portal's surface shows its view; until it has one, its sprite
+  const portal = (t.flags[row] & INSTANCE_PORTAL) !== 0 ?
+    rPortalMaterial(texture, t.portal[row]) :
+    null;
+  const material = portal ?? rSpriteMaterial(
     texture,
     (t.flags[row] & INSTANCE_DECAL) !== 0,
   );
@@ -990,6 +1001,33 @@ function rDrawSkyRoomPass(): void {
   rCleanupSkyMeshesRsurf();
 }
 
+/**
+ * The view behind a portal (frontend/portal_views.ts), into its target
+ * (view.portalTarget) at view.portalScale of the view's size, clipped at the
+ * far portal's plane. Like the skyroom's pass, it shows the particles the
+ * view stepped and draws no coronas, weapon, mirror or blend.
+ * @see FTEQW engine/gl/gl_rmain.c GLR_DrawPortal
+ */
+function rDrawPortalPass(): void {
+  const renderer = vidState.renderer;
+  const view = threeScene.tables.view;
+  rRenderScene(true);
+  if (renderer !== null && rState.scene !== null && rState.camera !== null) {
+    rViewBufferSize();
+    const target = rPortalTarget(
+      view.portalTarget,
+      Math.max(1, Math.round(_postViewSize[0] * view.portalScale)),
+      Math.max(1, Math.round(_postViewSize[1] * view.portalScale)),
+    );
+    rPortalClip(renderer, rState.camera, view.portalPlane);
+    rState.scene.background = null;
+    rPortalRender(renderer, rState.scene, rState.camera, target);
+  }
+  // its water and sky meshes stay out of the view
+  _skyMeshesThisFrame.clear();
+  rCleanupSkyMeshesRsurf();
+}
+
 // rDrawPass
 //
 // tables.view must be filled before the first call
@@ -1103,6 +1141,11 @@ function rBeginViewPasses(): boolean {
  */
 export function rDrawPass(pass: ScenePass): void {
   const view = threeScene.tables.view;
+  // into a target of its own, before the view's first pass begins
+  if (pass === "portal") {
+    rDrawPortalPass();
+    return;
+  }
   if (view.skyMask === false && rBeginViewPasses() === false) return;
   rState.viewPasses++;
   if (pass === "skyroom") rDrawSkyRoomPass();
