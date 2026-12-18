@@ -85,7 +85,6 @@ import {
 import { netFreeQSocket, netNewQSocket } from "../../src/net/socket_pool.ts";
 import { conDebugStart } from "../../src/console/debug.ts";
 import {
-  GD_BaseGameDirectory,
   GD_DATA_DIR,
   GD_GameBaseDirectory,
   GD_MAPS,
@@ -345,7 +344,9 @@ async function Host_Init_Server() {
   // one added; the base's own, id1 or Icaro's icaro, when no other is named)
   const logDir = gameDirs.length > 0 ?
     gameDirs[gameDirs.length - 1] :
-    GD_BaseGameDirectory(GD_GameBaseDirectory(CONFIG.pakPath));
+    (GD_GameBaseDirectory(CONFIG.pakPath) !== GD_PakDirectory(CONFIG.pakPath) ?
+      GD_PakDirectory(CONFIG.pakPath) :
+      GD_GameBaseDirectory(CONFIG.pakPath) + "/id1");
   composeRoomConsoleLog(logDir);
   conDebugStart();
 

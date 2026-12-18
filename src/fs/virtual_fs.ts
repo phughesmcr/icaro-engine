@@ -308,9 +308,10 @@ function parseLooseListing(text: string): [string, number][] | null {
 
 /**
  * The name and basedir of the base's own game directory, from its path:
- * `id1` and its parent for `.../id1/`; its own name and its parent when the
- * parent has the same name (Icaro's base, `static/icaro/icaro/`); otherwise
- * `id1` and the directory itself (id's data in a browser is `static/`).
+ * `id1` and its parent for `.../id1/`; `icaro` and its parent for Icaro's
+ * base, `.../icaro/icaro/` (an `icaro` that isn't in an `icaro` is a data
+ * folder of that name); otherwise `id1` and the directory itself (id's data
+ * in a browser is `static/`).
  * Deviation: in C the bottom directory is always basedir/GAMENAME, `id1`.
  * @see WinQuake/common.c COM_InitFilesystem
  */
@@ -321,10 +322,10 @@ function baseGameDir(dir: string): { name: string; basedir: string } {
     path.slice(0, path.length - name.length - 1) :
     "";
   const lower = name.toLowerCase();
-  if (parent === "") return { name: "id1", basedir: path };
+  if (path.length === name.length) return { name: "id1", basedir: path };
   if (lower === "id1") return { name: "id1", basedir: parent };
-  if (comSkipPath(parent).toLowerCase() === lower) {
-    return { name: lower, basedir: parent };
+  if (lower === "icaro" && comSkipPath(parent).toLowerCase() === "icaro") {
+    return { name: "icaro", basedir: parent };
   }
   return { name: "id1", basedir: path };
 }

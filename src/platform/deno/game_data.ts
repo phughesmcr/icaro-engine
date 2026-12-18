@@ -83,7 +83,7 @@ export const GD_BASE_PAK = GD_ICARO_DIR + "icaro/pak0.pak";
  */
 export function GD_BaseGameDirectory(basedir: string): string {
   const dir = basedir.replace(/[\\/]$/, "");
-  return dir + "/" + (gdName(dir) === "icaro" ? "icaro" : "id1");
+  return dir + (dir + "/" === GD_ICARO_DIR ? "/icaro" : "/id1");
 }
 
 /**
@@ -131,8 +131,8 @@ export function GD_PakDirectory(path: string): string {
  * common.c's basedir for a -pak file: the directory holding it, or that
  * directory's parent when it is named id1 (as in C, and the rerelease's
  * rerelease/id1/pak0.pak; LibreQuake's <data>/librequake/id1/pak0.pak gives
- * <data>/librequake) or named as its parent is (Icaro's base,
- * <data>/icaro/icaro/pak0.pak gives <data>/icaro; src/fs/virtual_fs.ts
+ * <data>/librequake) or is Icaro's, icaro/ in an icaro/
+ * (<data>/icaro/icaro/pak0.pak gives <data>/icaro; src/fs/virtual_fs.ts
  * baseGameDir). Game directories (rogue, -game ...) are found in it.
  * The dedicated server, the lobby's --allow-read list for a room and the
  * headless host all use this, so they agree on which directories exist.
@@ -141,7 +141,7 @@ export function GD_GameBaseDirectory(pakPath: string): string {
   const dir = GD_PakDirectory(pakPath);
   const parent = GD_PakDirectory(dir);
   const name = gdName(dir);
-  return name === "id1" || (parent !== "." && gdName(parent) === name) ?
+  return name === "id1" || (name === "icaro" && gdName(parent) === "icaro") ?
     parent :
     dir;
 }

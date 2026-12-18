@@ -1298,6 +1298,7 @@ Deno.test("PakFileSystem: the base's own game directory is id1, or Icaro's icaro
     const mod = await mkDir("icaro/mymod", { "maps/mod.bsp": "mod" });
     const lq = await mkDir("librequake/id1", { "maps/start.bsp": "lq" });
     const plain = await mkDir("plain", { "maps/start.bsp": "plain" });
+    const twice = await mkDir("quake/quake", { "maps/start.bsp": "quake" });
 
     // as game_files.ts's: the base names are no mod's
     const fs = new PakFileSystem({ isValidGameDir: comGameDirIsValid });
@@ -1316,7 +1317,12 @@ Deno.test("PakFileSystem: the base's own game directory is id1, or Icaro's icaro
       "the mod only",
     );
 
-    for (const [root, basedir] of [[lq, dir + "/librequake"], [plain, plain]]) {
+    for (
+      const [root, basedir] of [[lq, dir + "/librequake"], [plain, plain], [
+        twice,
+        twice,
+      ]]
+    ) {
       const other = new PakFileSystem();
       await other.addPakSequence(root + "/pak0.pak");
       assertEqual(other.baseGameDirName(), "id1", root);
