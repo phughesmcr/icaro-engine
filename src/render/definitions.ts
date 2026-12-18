@@ -28,7 +28,8 @@ import { type DecodedImage, texmgrAlphaEdgeFix } from "../fs/image.ts";
  * rTexture). _fullbright is its fullbright layer, which the handle names
  * too; _cutout marks a fence texture world_meshes.ts alpha-tests; _external
  * marks one an external image replaces, from when it is asked for
- * (model_upload.ts glLoadExternalTexture), which world_arrays.ts leaves out.
+ * (model_upload.ts glLoadExternalTexture). world_arrays.ts leaves it out until its
+ * _extSize is known.
  */
 export type QuakeTexture = THREE.Texture & {
   _fullbright?: QuakeTexture | null;

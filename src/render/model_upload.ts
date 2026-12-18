@@ -343,8 +343,12 @@ const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
  *   files, and the browser decodes png and jpg only asynchronously), so the
  *   8-bit texture shows until they arrive. They are then written into the same
  *   texture objects, so the materials already made with them need no change.
- *   The world's texture arrays copy their textures' pixels at map load, so
- *   they leave these out (_external, world_arrays.ts worldarraysAdd).
+ *   The world's texture arrays are sized by the images' headers, which the
+ *   client waits for before the map is built (glExternalSizesReady, a ranged
+ *   read each); the image is written into its layer when it arrives
+ *   (world_arrays.ts worldarraysArrive). A texture whose size can't be
+ *   read (a .jpg or .pcx, a glow image of another size) keeps a batch of
+ *   its own.
  * - A glow image on a texture with no fullbright pixels gets a blank
  *   fullbright layer now, for the same reason.
  *
