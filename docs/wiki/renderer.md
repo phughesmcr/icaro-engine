@@ -120,6 +120,7 @@ otherwise, where there is one.
 | Fog and skyboxes | QS, IW | done | |
 | Texture filtering (`gl_texturemode`) and anisotropy (`gl_texture_anisotropy`) | QS, IW | done | Options, Texture Filtering flips Ironwail's Classic (`GL_NEAREST_MIPMAP_LINEAR`) and Smooth (`GL_LINEAR_MIPMAP_LINEAR`); the default stays GLQuake's `GL_LINEAR_MIPMAP_NEAREST`. Three.js applies anisotropy only in Smooth |
 | Skyrooms | QSS, FTE | done | not in VR |
+| Portal views (`SOLID_PORTAL`, `r_portalrecursion`) | FTE | done | not in VR; no CSQC portal entities yet; see Decisions |
 | Sky worked out for each pixel, so it has no ripples at its seams | QS, IW | done | |
 | `r_softemu`, `r_scale`, `r_showtris`, `r_showbboxes` | IW | done | `r_softemu 2` looks like 3 |
 | Scripted particles (`r_part`, `effectinfo.txt`) | QSS | done | all of `r_part_fte.c` |
@@ -283,6 +284,36 @@ Replacement images:
   `.tga` for walls and skyboxes (Ironwail), the reverse for particles
   (Quakespasm-Spiked).
 - A map's own moving sky isn't replaced.
+
+Portals:
+
+- A portal is a `SOLID_PORTAL` entity drawn as an oriented sprite whose
+  `skin` (1 to 255) pairs it with the other entity of that skin
+  (`src/sim/portal_pair.ts`; the contract is in the
+  [portal gun design](../design/portal-gun.md)). FTE's client reads the
+  pair from `tagentity`, which Icaro's entity state doesn't carry.
+- Before the view's own passes, each portal in sight (up to 2, nearest first)
+  gets a `"portal"` pass (`frontend/portal_views.ts`): the camera turned
+  through the pair's half turn, the world and entities refilled from the
+  partner's leaf, the partner left out, the player's body put in as the
+  mirror does, and the near plane clipped to the partner's face
+  (`portal_pass.ts`, `mirror.ts`'s oblique projection). It draws into a target
+  the size of the view (dynamic resolution and all); the surface's opaque
+  texels show it at their place on the screen.
+- `r_portalrecursion` 0 draws no views, 1 (the default) the portals the view
+  sees, with the portals seen through them flat. 2 or more shows those the
+  frame before's images, framed as the view saw them, each portal keeping two
+  targets in turn. That deviates from FTE, which draws each level again: the
+  depth isn't bounded, and an image trails by a frame.
+- `r_portaladaptive` 1 (Icaro's) halves the views' resolution while frames are
+  slow, then draws each every other frame (the `util/dynres.ts` controller
+  that `r_part_adaptive` uses); 0 always draws them in full, and 2 and 3 hold
+  the first and second steps. On an M-series Mac, at 1280×720, a view cost
+  about 1.8 ms of CPU and GPU on `lq_e1m1` (WebGPU; WebGL2, CPU only, about
+  the same): half resolution saved nothing there, every other frame about
+  half. Not measured on a slow GPU.
+- The server adds the partner's PVS to a client's that holds a portal
+  (`svAddPortalsToPVS`), so what is beyond it is sent.
 
 Other:
 
