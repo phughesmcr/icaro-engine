@@ -70,7 +70,7 @@ browser selects it with `?base=librequake`. How it is downloaded is on
 | Mission packs and Quoth | id, QS | done | |
 | 2021 rerelease and Dimension of the Machine | IW | partial | `?base=rerelease`; the gaps are below |
 | A game chosen by its content | Icaro | done | |
-| The portal game: two portals a player opens on walls, floors and ceilings (`content/portal/`) | FTEQW, Icaro | partial | placing, pairing and closing them, and players passing through on the server, are done; the client doesn't predict a crossing or turn its view, and nothing draws them ([design](../design/portal-gun.md), stages 3 to 5) |
+| The portal game: two portals a player opens on walls, floors and ceilings (`content/portal/`) | FTEQW, Icaro | partial | placing, pairing and closing them, and players passing through on the server, are done; the client predicts a crossing and turns its view ([design](../design/portal-gun.md)) |
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
 | A game's own title, description, address, share card, icons and contact, from `icaro.json` | Icaro | done | the engine's settings are checked but not read: the launcher and room menu stay Icaro's ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |

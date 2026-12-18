@@ -7,8 +7,8 @@ floors and ceilings, and what goes in through one comes out of the other
 weapons. It uses FTEQW's `SOLID_PORTAL` and `camera_transform`, so the engine
 side is a port ([games](../../docs/wiki/games.md)).
 
-The server moves players through (stage 2), but the client doesn't predict it
-or turn its view yet (stage 3). Each portal is an oriented sprite, sent to
+The server moves players through (stage 2), and the client predicts the
+crossing and turns its view (stage 3). Each portal is an oriented sprite, sent to
 clients like any entity; rendering (stage 4) draws the far side through it.
 
 | File | What it holds |

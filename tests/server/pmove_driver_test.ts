@@ -25,6 +25,10 @@ const { SOLID_BBOX, SOLID_BSP, SOLID_SLIDEBOX, SOLID_TRIGGER } = await import(
   "../../src/sim/limits.ts"
 );
 const { sv_maxvelocity } = await import("../../src/sim/phys_cvars.ts");
+const { svTeleportReset, svTeleportTurn } = await import(
+  "../../src/server/teleport.ts"
+);
+const { TURN_PORTAL } = await import("../../src/sim/teleport_turn.ts");
 
 /** An edict with a box of half-size 16 at origin, linked */
 function box(origin, solid = SOLID_BBOX) {
@@ -587,6 +591,8 @@ Deno.test("a player walks through a portal by its camera_transform, turned with 
     ent.v.v_angle.set([0, 0, 0]);
     client.cmd.forwardmove = 320;
     g.self = prEdictToProg(ent);
+    svTeleportReset(client);
+    client.moveSequence = 40;
     svPmoveFill(client, ent, 100, 0, 0);
     svBuildPhysents(svPmove, ent, 0.1, sv_maxvelocity.value);
     playerMove(svPmove, svMovevars);
@@ -609,14 +615,24 @@ Deno.test("a player walks through a portal by its camera_transform, turned with 
     assert(svPmove.velocity[1] > 0, `turned left: ${svPmove.velocity}`);
     assert(svPmove.origin[0] < spot[0] - 30, `out back: ${svPmove.origin}`);
     assertNear(ent.v.v_angle[1], 90, 1e-3, "v_angle turned");
+    // numbered for the client, the moves after it turned by it
+    assertEqual(client.teleports, 1, "a turn");
+    assertEqual(client.teleportKind[1], TURN_PORTAL, "a crossing's");
+    assertEqual(client.portalTurnMove, 40, "of this move");
+    assert(client.portalStepTurned, "the next step's angles");
+    const later = new Float32Array([0, 10, 0]);
+    svTeleportTurn(client, 0, 0, later);
+    assertNear(later[1], 100, 1e-3, "a late move turned with it");
 
     // not over a turn QuakeC has set this frame
     ent.v.v_angle.set([0, 45, 0]);
     ent.v.fixangle = 1;
     svPmoveWriteBack(client, ent);
     assertJson([...ent.v.v_angle], [0, 45, 0], ".fixangle: v_angle kept");
+    assertEqual(client.teleports, 1, ".fixangle: no crossing's turn");
   } finally {
     qcvm.prBuiltins[builtin] = saved;
+    svTeleportReset(client);
     svInput.msec = 0;
     prExtfields.camera_transform = field;
     edFree(portal);

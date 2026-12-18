@@ -237,21 +237,100 @@ Findings that change the later stages:
 - Moved on: the roll's easing to stage 3, which turns the client's view; the
   QuakeC-built pair test to stage 5, which writes the QuakeC.
 
-**3. Prediction and wire. Reviewer. `ICARO_REVISION` 18 → 19.**
-- The client's physents get portals, and prediction calls the client program's
-  `camera_transform` (FTE's `csqc_world`).
-- A crossing the client predicted is not turned again on arrival.
-- **Roll:** a floor-to-wall exit gives the view a roll. It eases back to level
-  over a short time, a deviation from FTE noted in the code.
-- A crossing it missed, or one undone because the portal moved or closed between
-  the acknowledged frame and now, is corrected from the snapshot.
-- Replay uses the portals of the newest snapshot, as FTE does.
-- **Wire:** the turn note carries a true rotation (a quaternion) instead of Euler
-  totals, so late moves and unacknowledged frames are turned correctly. This is
-  the deviation from FTE, which has no high-ping turn. It goes in the
-  `docs/design/protocol-design.md` tables.
-- **Netplay scenario:** `tools/netplay/scenarios/portal.js`, modelled on
-  `teleport.js`, at 0, 100 and 200 ms.
+**3. Prediction and wire. Reviewer. `ICARO_REVISION` 18 → 19. Built.**
+- The client finds the pairs in the newest snapshot (`src/client/predict/portals.ts`):
+  an oriented sprite (`SPR_ORIENTED`) with a skin of 1 to 255 is a portal, its
+  partner the other one with the same skin, its hole the sprite's width times
+  `scale` (stage 4's contract). Paired ones become physents after every other,
+  each the hole's box 8 deep behind the face. A physent listed after them
+  would switch them all off (`pmBind`), so the client's movers' own physents
+  are switched off in place instead of moved.
+- Deviation: the client turns by the contract's half turn about the portal's
+  up (`src/sim/portal_pair.ts`, as the renderer does), not by the client program's `camera_transform` (FTE's `csqc_world`): no
+  client program has portals yet. A program's own `runplayerphysics` lists no
+  portals.
+- A command's step that crosses turns the angles for its steps after it, on
+  both sides (`svRunMoveSteps` takes the turned `v_angle`).
+- The view turns once per crossing, when the prediction first makes it.
+  The crossings waiting for the server's turns are matched in order with
+  each replay's (`clReplayCrossing`), so a correction that moves one to
+  another move, or turns it otherwise, turns the view only by the
+  difference. One the replay no longer makes (the portal moved or closed) is
+  turned back at once. Acknowledged moves' crossings still waiting are
+  matched too: the server's turn comes with the acknowledgement of its move,
+  so one still waiting is one the server makes later, or never.
+  The server's turn for a crossing, matched by its move to within two, turns
+  the view only by any difference from the predicted turn. A crossing the
+  prediction missed turns the view when the server's turn comes. A set turn
+  (a teleporter) forgets the crossings waiting, and turns in a message are
+  taken in order. The moves not answered yet are turned again from their
+  sent angles after any change (`clRebuildMoves`). The position comes from
+  the snapshot, as for any error.
+- **Roll:** the roll a turn gives the view (floor to wall) goes to the view
+  alone and eases back to level, 1/e in 0.12 s (`clPortalRoll`, added in
+  `vCalcViewRoll`); the moves keep the view's own roll. A deviation from FTE,
+  whose view keeps pmove's angles.
+- **Wire:** `svc_icaro_teleport` numbers crossings as well as `svc_setangle`'s
+  turns, and each move says how many crossings its client had predicted
+  beyond the turns it had read; see revision 19 in
+  `docs/design/protocol-design.md`. The deviation from FTE, which has no
+  high-ping turn. The two kinds have different shapes, each the one that
+  turns a late move exactly:
+  - A crossing is a quaternion, with the move that crossed. It turns the view
+    about any axis, which added Euler angles can't express.
+  - A set (a teleporter, a respawn, any `fixangle`) keeps revision 9's Euler
+    delta. A client that had seen it would have the set angles plus its own
+    mouse movement, so the delta is exact. As a rotation, a move looking down
+    70 degrees with 30 of yaw since, set level and about, would come out 20
+    degrees off in yaw and rolled 28.
+- Tests: `tests/server/teleport_test.ts` (the pitch 70 set among them),
+  `tests/client/predict/prediction_test.ts` (predicted, missed, undone,
+  waiting, moved by a correction, turned otherwise, a set among crossings, a
+  long command's first step), `tests/server/pmove_driver_test.ts` and
+  `tests/server/player_test.ts` (a crossing in `SV_RunClientCommand`).
+- Left out:
+  - The partial move between ticks can cross without turning the view; the
+    next tick's prediction turns it.
+  - A move made with the turned view before the crossing a correction moved
+    later runs turned on the server too.
+  - Moves made after an undone crossing still count it as predicted, on both
+    sides, so a later crossing in them is left out of their turn.
+  - Turns are matched by count, not by crossing: a move whose client missed
+    a crossing and predicted a later one is run with the later one's turn
+    in place of the first's, on both sides, until the client catches up.
+  - More than 8 turns unseen (`TELEPORT_WRITE_MAX`): the client takes the
+    ones it never got as no turn, so its late moves can differ from the
+    server's, and forgets the crossings it predicted before the first
+    crossing's turn it got, without turning them back (their turns taken as
+    the oldest lost ones).
+    With a set turn among those it got, a crossing predicted within two
+    moves before the first one's can be counted lost when a later crossing's
+    turn would have matched it; moves sent before are then turned one
+    crossing off until acknowledged.
+  - The client's portals have byte angles, the server's exact vectors, so a
+    pair at angles off multiples of 90 degrees predicts a turn up to about
+    1.4 degrees off, which the server's turn then corrects.
+  - A crossing's turn is the same on both sides only if `Math.sin`, `cos`
+    and `atan2` round alike in the browser and in Deno; a set's is addition.
+  - In WebXR the crossing's roll doesn't ease (`vCalcViewRoll` skips it).
+  - A turn that leaves the view past `cl_minpitch`/`cl_maxpitch` is clamped by
+    the next input frame.
+  - A view straight up or down has no yaw of its own, so a turn back from
+    there (an undone crossing) may leave it rolled about its forward.
+- **Netplay scenario:** `tools/netplay/scenarios/portal.js` holds forward
+  through four pairs on the portal game at a 60 Hz tick: walls facing each
+  other, two portals on one wall, walls at a quarter turn, and a fall through
+  a floor portal out of a wall. At 0, 100 and 200 ms the player comes out of
+  the second portal and walks on out of it, 320 to 330 units in the second
+  after the crossing (the fall about 255), never back in; across it about 10
+  units, and about 75 on one wall, which it walks into 15 degrees off its
+  normal. Prediction errors stay under 0.7 units, but for a rare 550 in the fall
+  (likely the player dropping into the floor portal the moment it opens,
+  before the client has it; not traced). On `dev` before this stage the same scenario walks back and forth
+  between the portals on one wall, along the wall of the quarter-turn pair,
+  and back into the floor portal: the server turned the view and the client
+  did not. `content/portal/tests/portal_test.js` checks the
+  client's pair, box and turn against `portal.qc`'s.
 
 **4. Rendering. Built.** (`src/render/frontend/portal_views.ts`,
 `src/render/portal_pass.ts`, `src/sim/portal_pair.ts`; how it works is in
@@ -336,7 +415,8 @@ file.
   devices, and stage 4's budget has to hold.
 - **Prediction risk.** Prediction calls QuakeC inside pmove. If the client
   program's `camera_transform` differs from the server's, every crossing is
-  mispredicted. Test this in the netplay scenario.
+  mispredicted. Icaro's client turns by the contract's half turn instead, which
+  `portal.qc` follows (`content/portal/tests/portal_test.js`).
 - **Moving and closing portals.** A portal that moves or closes while a player
   straddles it must push the player out, not trap them in the wall. The portal
   is not a pusher, so the gameplay code has to handle it.

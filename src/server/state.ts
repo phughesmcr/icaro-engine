@@ -465,13 +465,26 @@ export class Client {
   declare moveSequence: number;
   /**
    * Not in C (teleport.ts): the number of the newest turn of the view, the
-   * newest one the client's moves say it has seen, the turns added up by
-   * number (TELEPORT_RING x 3) and the angles the newest one set
+   * newest one the client's moves say it has seen, and by number
+   * (TELEPORT_RING of each) each turn's kind (TURN_*), rotation (4 floats,
+   * the identity until a turn fills it), for a TURN_PORTAL the sequence of
+   * the move that crossed, and for a TURN_SET the angles it set (3)
    */
   declare teleports: number;
   declare teleportSeen: number;
-  declare teleportCum: Float32Array;
+  /** How many turns have been numbered since svTeleportReset, up to 255 */
+  declare teleportNumbered: number;
+  declare teleportKind: Uint8Array;
+  declare teleportTurn: Float32Array;
+  declare teleportMove: Uint16Array;
   declare teleportAngles: Float32Array;
+  /**
+   * The move whose portal crossing is the newest turn, while the move runs
+   * (a second crossing in its steps joins it), else -1; and whether the
+   * step just run crossed, so its move's next steps go on turned
+   */
+  declare portalTurnMove: number;
+  declare portalStepTurned: boolean;
   /**
    * Not in C: when the newest snapshot the client acknowledged was sent, or
    * -1 before one, and the mean interval between those before it
@@ -620,8 +633,14 @@ export class Client {
     this.moveSequence = -1;
     this.teleports = 0;
     this.teleportSeen = 0;
-    this.teleportCum = new Float32Array(TELEPORT_RING * 3);
-    this.teleportAngles = new Float32Array(3);
+    this.teleportNumbered = 0;
+    this.teleportKind = new Uint8Array(TELEPORT_RING);
+    this.teleportTurn = new Float32Array(TELEPORT_RING * 4);
+    for (let i = 3; i < TELEPORT_RING * 4; i += 4) this.teleportTurn[i] = 1;
+    this.teleportMove = new Uint16Array(TELEPORT_RING);
+    this.teleportAngles = new Float32Array(TELEPORT_RING * 3);
+    this.portalTurnMove = -1;
+    this.portalStepTurned = false;
     this.antilagAckTime = -1;
     this.antilagInterval = 0;
     this.runsMoves = false;

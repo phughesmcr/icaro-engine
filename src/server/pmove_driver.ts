@@ -38,6 +38,7 @@ import { prExtfields, prExtfuncs } from "../vm/edict.ts";
 import type { Client } from "./state.ts";
 import { sv, svs } from "./state.ts";
 import { pmAddWorldPhysents } from "../sim/pmove/physents.ts";
+import { svPortalTurnNote } from "./teleport.ts";
 
 /** The server's pmove state, owned here and bound for each move */
 export const svPmove: PlayerMove = createPlayerMove();
@@ -334,8 +335,8 @@ export function svPlayerGravity(ent: Edict): number {
  * hole), for svCheckStuck. A move through a portal turns .v_angle as it
  * turned the view (FTE's pmove.angles), unless .fixangle is set.
  *
- * The client's view isn't turned with it: the next move's angles are the
- * client's own again. Stage 3 of docs/design/portal-gun.md sends the turn.
+ * The turn is numbered for the client (teleport.ts svPortalTurnNote): moves
+ * it made before it turned its own view are turned by it.
  * A client's
  * water jump (FL_WATERJUMP while it runs), jump held and ladder are its own;
  * an edict with no client (a #347 bot) keeps its water jump in
@@ -366,8 +367,16 @@ export function svPmoveWriteBack(client: Client | null, ent: Edict): void {
   ent.v.waterlevel = pmGetWaterLevel(s);
   ent.v.watertype = pmGetWaterType(s);
   if (pmTestPlayerPosition(s, s.origin, true)) ent.v.oldorigin.set(s.origin);
-  // FTE: not over a turn QuakeC set (a teleport's) this frame
-  if (s.crossedPortal && ent.v.fixangle === 0) ent.v.v_angle.set(s.angles);
+  // FTE: not over a turn QuakeC set (a teleport's) this frame. Not in FTE:
+  // the turn is numbered for the client (teleport.ts), and the move's next
+  // steps go on with it (player.ts svRunMoveSteps)
+  if (s.crossedPortal && ent.v.fixangle === 0) {
+    if (client !== null) {
+      svPortalTurnNote(client, client.moveSequence, ent.v.v_angle, s.angles);
+      client.portalStepTurned = true;
+    }
+    ent.v.v_angle.set(s.angles);
+  }
 }
 
 // The edicts each running move's solid touches go to, a frame per move

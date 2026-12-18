@@ -50,6 +50,7 @@ import {
   cl_nopred,
   clGetPredictedPlayer,
   clGetValidSequence,
+  clPortalRoll,
   clServerInStep,
   clSimangles,
   clSimorg,
@@ -825,6 +826,8 @@ function vCalcViewRoll(): void {
       vCalcRoll(clSimangles, clSimvel) :
       vCalcRoll(clEntities[cl.viewentity].angles, cl.velocity);
     rRefdef.viewangles[ROLL] += side;
+    // a portal crossing's roll, easing back to level (prediction.ts)
+    rRefdef.viewangles[ROLL] += clPortalRoll(hostTiming.hostFrametime);
   }
 
   if (vDmgTime > 0) {

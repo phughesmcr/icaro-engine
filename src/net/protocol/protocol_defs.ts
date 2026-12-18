@@ -94,6 +94,14 @@ export const PROTOCOL_ICARO = 1015;
 // Revision 18 adds 16 bytes to the transport hello after the revision, the
 // client's secret for the room, which names its place while a server holds it
 // (sv_holdtime); a hello is exactly 22 bytes. The game stream is unchanged.
+// Revision 19 turns the view by portal crossings (docs/design/portal-gun.md,
+// stage 3). svc_icaro_teleport numbers crossings as well as svc_setangle's
+// turns: a crossing as a rotation, a quaternion, with the move that crossed;
+// a set still as its Euler delta, which turns a late move exactly.
+// Each move in a clc_move ends with a second byte after the turn it had seen:
+// how many portal crossings its client had predicted and turned its view by
+// that no turn it had seen stands for, which the server leaves out of the
+// move's turn (teleport.ts).
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
@@ -489,17 +497,24 @@ export const svc_moveack = 102;
 // last one it sent: QuakeWorld's svc_chokecount (QW/server/sv_send.c), under
 // an Icaro number, since 42 is FitzQuake's svc_spawnbaseline2
 export const svc_chokecount = 103;
-// Revision 9. A turn of the player's view (svc_setangle) and how far the turns
-// so far have turned it: [byte] the turn's number, [float] x 3 the turns added
-// up (degrees, 0 to 360), [angle] x 3 the view angles it set, as svc_setangle
-// writes them. Sent in every
-// datagram until the client's moves carry its number (teleport.ts).
+// Revision 9, laid out as revision 19 sends it. The turns of the player's
+// view (svc_setangle, or a portal crossing) the client hasn't seen: [byte]
+// the newest one's number, [byte] how many follow, the newest ones, and each,
+// oldest first: [byte] TURN_SET or TURN_PORTAL (sim/teleport_turn.ts), then
+// for a TURN_SET [float] x 3 its Euler delta and [angle] x 3 the view angles
+// it set, as svc_setangle writes them, and for a TURN_PORTAL [short] the
+// sequence of the move that crossed and [float] x 4 its rotation (a
+// quaternion, x y z w). Sent in
+// every datagram until the client's moves carry the newest number
+// (teleport.ts).
 export const svc_icaro_teleport = 104;
 /**
  * Turns remembered: a move more turns behind than this isn't turned, on
  * either side. A power of two that divides 256.
  */
 export const TELEPORT_RING = 64;
+/** The most turns one svc_icaro_teleport carries (revision 19) */
+export const TELEPORT_WRITE_MAX = 8;
 
 // [short id] [short length] [length bytes]: an extension. id and
 // length are unsigned. Ids 0x0000 to 0x7fff are the engine's, 0x8000 to

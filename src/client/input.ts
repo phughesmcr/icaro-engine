@@ -776,6 +776,7 @@ export function clSendMove(cmd: Usercmd): void {
     msgWriteByte(buf, frame.impulse);
     msgWriteFloat(buf, frame.viewtime);
     msgWriteByte(buf, frame.teleports); // revision 9
+    msgWriteByte(buf, frame.predicted < 255 ? frame.predicted : 255); // revision 19
   }
 
   if (USE_QW_COMMAND_EXTENSIONS === true) {

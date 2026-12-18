@@ -42,6 +42,15 @@ import { Portal_Build } from "../gen/build.js";
 import { PORTAL_SPRITE_NAME, PortalSprite_Build } from "../gen/sprite.js";
 import { modExtradata } from "../../../src/sim/model/load.ts";
 import { SPR_ORIENTED } from "../../../src/sim/model/types.ts";
+import { EntityState } from "../../../src/sim/entity_types.ts";
+import { PacketEntities } from "../../../src/net/protocol/protocol_defs.ts";
+import { createPlayerMove } from "../../../src/sim/pmove/pmove.ts";
+import { svEntScale } from "../../../src/server/entity_send.ts";
+import { cl } from "../../../src/client/session.ts";
+import {
+  clAddPortals,
+  clPortalTransform,
+} from "../../../src/client/predict/portals.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -454,4 +463,78 @@ Deno.test("portal: a player walks into one portal of a pair and out of the other
   assert(out !== null, "came out of the wall");
   assert(out.velocity[0] < -fall, "out of it, as fast as the fall");
   assertNear(out.velocity[2], 0, 0.01, "level");
+});
+
+Deno.test("portal: the client's prediction finds a pair as sent, and goes through it as camera_transform does", () => {
+  load();
+  const pair = [
+    fire(0, 512, 512, 90, 90), // the floor
+    fire(0, 512, 512, 0, 0, true), // x 1024, facing -x
+  ];
+  // the pair as svWriteEntitiesToClient sends it, angles a byte each
+  const pak = new PacketEntities();
+  pak.numEntities = pair.length;
+  const index = pair[0].v.modelindex;
+  const saved = cl.modelPrecache[index];
+  try {
+    modExtradata(sv.models[index]);
+    cl.modelPrecache[index] = sv.models[index];
+    pair.forEach((p, i) => {
+      const s = new EntityState();
+      s.number = p.index;
+      s.modelindex = p.v.modelindex;
+      s.skin = p.v.skin;
+      s.frame = p.v.frame;
+      s.scale = svEntScale(p);
+      s.origin.set(p.v.origin);
+      for (let k = 0; k < 3; k++) {
+        s.angles[k] = Math.round(p.v.angles[k] * 256 / 360) * 360 / 256;
+      }
+      pak.store(i, s);
+    });
+    const move = createPlayerMove();
+    move.numphysent = 1;
+    clAddPortals(move, pak);
+    assertEqual(move.numphysent, 3, "both, after the world");
+    for (const p of pair) {
+      const pe = move.physents.slice(1, 3).find((e) =>
+        e.origin[0] === p.v.origin[0] && e.origin[1] === p.v.origin[1] &&
+        e.origin[2] === p.v.origin[2]
+      );
+      assert(pe !== undefined && pe.isportal, "a portal physent");
+      assertEqual(pe.size, p.v.impulse, "its hole");
+      // the box as the server links it (absmin/absmax are 1 out)
+      const min = [0, 1, 2].map((k) => pe.origin[k] + pe.mins[k]);
+      const max = [0, 1, 2].map((k) => pe.origin[k] + pe.maxs[k]);
+      assertVec(min, p.v.absmin.map((v) => v + 1), "box min");
+      assertVec(max, p.v.absmax.map((v) => v - 1), "box max");
+
+      // a fall into it, looking down, as pmove hands it over
+      const at = [p.v.origin[0] + 10, p.v.origin[1] - 20, p.v.origin[2] + 30];
+      const dirs = [[30, -40, -300], [0, 1, 0], [0.6, 0, 0.8]];
+      const [org, f, r, u] = transform(p, at, ...dirs);
+      const got = [at, ...dirs].map((v) => Float32Array.from(v));
+      assert(
+        clPortalTransform(
+          pe.info,
+          got[0],
+          new Float32Array(3),
+          ...got.slice(1),
+        ),
+        "turned",
+      );
+      assertVec(got[0], org, "the origin", 0.05);
+      assertVec(got[1], f, "the velocity", 0.05);
+      assertVec(got[2], r, "right");
+      assertVec(got[3], u, "up");
+    }
+
+    // a lone portal is not one: the pair's other is in another packet
+    pak.numEntities = 1;
+    move.numphysent = 1;
+    clAddPortals(move, pak);
+    assertEqual(move.numphysent, 1, "alone: none");
+  } finally {
+    cl.modelPrecache[index] = saved;
+  }
 });

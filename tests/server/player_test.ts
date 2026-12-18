@@ -308,6 +308,7 @@ function clientCorpus({ FZ_Bytes }, msgIo, protocol, names) {
         msgWriteByte(m, 10);
         msgWriteFloat(m, 0.5); // view time
         msgWriteByte(m, 0); // turns of the view seen
+        msgWriteByte(m, 0); // portal crossings predicted since
       }
     });
   const ext = (length, payload) =>
@@ -424,9 +425,10 @@ async function reader() {
 }
 
 /**
- * One clc_move as clSendMove writes it (revision 9): the ping time, then
+ * One clc_move as clSendMove writes it (revision 19): the ping time, then
  * each of `moves`, oldest first, with no look angles and no movement but
- * forward, its view time (none by default) and the turns of the view seen
+ * forward, its view time (none by default), the turns of the view seen and
+ * the portal crossings predicted since
  */
 function move(...moves) {
   const bytes = [clc_move, 0, 0, 0, 0, moves.length];
@@ -438,7 +440,7 @@ function move(...moves) {
     bytes.push(forwardmove & 0xff, (forwardmove >> 8) & 0xff, 0, 0, 0, 0);
     bytes.push(m.buttons ?? 0, m.impulse ?? 0);
     bytes.push(...new Uint8Array(new Float32Array([viewtime]).buffer));
-    bytes.push(m.teleports ?? 0);
+    bytes.push(m.teleports ?? 0, m.predicted ?? 0);
   }
   return Uint8Array.of(...bytes);
 }
@@ -1431,6 +1433,36 @@ Deno.test("SV_RunClientCommand runs after PlayerPreThink and the think, each ste
           "command 75 0",
           "post",
         ], "the order");
+      });
+    } finally {
+      state.restore();
+    }
+  });
+});
+
+Deno.test("an SV_RunClientCommand step that crosses a portal turns the move's next steps", async () => {
+  await onStartMap("rcc-portal", async (client, queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    const seen = [];
+    try {
+      await withProgsFunctions([
+        () => {
+          seen.push([...ent.v.v_angle]);
+          if (seen.length === 1) {
+            // as a crossing in runstandardplayerphysics leaves it
+            // (pmove_driver.ts)
+            ent.v.v_angle.set([0, 90, 0]);
+            client.portalStepTurned = true;
+          }
+        },
+      ], ([fCommand]) => {
+        state.prExtfuncs.SV_RunClientCommand = fCommand;
+        // 150 ms is two steps of 75
+        queue.push(move({ sequence: 1, msec: 150 }));
+        m.svRunClients();
+        assertJson(seen, [[0, 0, 0], [0, 90, 0]], "the second step turned");
+        assertEqual(client.portalStepTurned, false, "cleared");
       });
     } finally {
       state.restore();
