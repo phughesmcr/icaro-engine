@@ -19,11 +19,14 @@ import {
 import { sysError } from "../../platform/sys.ts";
 import { cbufAddText, cmdAddCommand, cmdArgc, cmdArgv } from "../cmd.ts";
 import { conState } from "../console_state.ts";
+import { Cvar } from "../cvar_registry.ts";
 import {
   conPrintf,
   conResetTabComplete,
   conScroll,
+  conScrollTop,
   conTabComplete,
+  conToggleConsoleF,
 } from "../console.ts";
 import { gameClientState } from "../../host/game_client.ts";
 import { keyState } from "./key_state.ts";
@@ -114,6 +117,8 @@ export const defaultKeySystem: KeySystem = new KeySystem({
   },
   printf: conPrintf,
   conScroll,
+  conScrollTop,
+  toggleConsole: conToggleConsoleF,
   tabComplete: conTabComplete,
   resetTabComplete: conResetTabComplete,
   menuHooks: defaultMenuHooks,
@@ -193,11 +198,19 @@ export function keySetBinding(keynum: number, binding: string): void {
 }
 
 /**
- * Serializes all active keybindings as `bind "<key>" "<value>"\n` lines.
- * @see WinQuake/keys.c Key_WriteBindings
+ * cfg_unbindall: 1 starts the saved bindings with unbindall. Declared here, for
+ * keyWriteBindings, and registered by clInit, as C's CL_Init does.
+ * @see QuakeSpasm Quake/cl_main.c cfg_unbindall
+ */
+export const cfg_unbindall = new Cvar("cfg_unbindall", "1", true);
+
+/**
+ * Serializes all active keybindings as `bind "<key>" "<value>"\n` lines, after
+ * `unbindall` while cfg_unbindall is set.
+ * @see QuakeSpasm Quake/keys.c Key_WriteBindings
  */
 export function keyWriteBindings(): string {
-  return defaultKeySystem.bindings.writeBindings();
+  return defaultKeySystem.bindings.writeBindings(cfg_unbindall.value !== 0);
 }
 
 /**

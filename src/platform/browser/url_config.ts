@@ -91,13 +91,15 @@ export interface URLCfgConfig {
 /** urlCfgBaseDirs's result (see there) */
 interface URLCfgDirs {
   basedir: string;
+  /** the base's own game directory: id1, or Icaro's static/icaro/icaro */
   id1dir: string;
   message: string | null;
 }
 
 /**
  * Engine-owned ?base= names and their directories. ?base=icaro is Icaro's own
- * base (docs/base-content.md), static/icaro/id1/pak0.pak. Game-specific bases
+ * base (docs/base-content.md), a game directory of its own and no id1:
+ * static/icaro/icaro/pak0.pak, with its mods beside it. Game-specific bases
  * (rerelease, librequake) come from productsGet().baseDirs. Without any of
  * them (?base=id1), id1's paks are static/pak*.pak and game directories are
  * static/<game>. The intro page (apps/web/src/intro.ts) picks the base
@@ -674,7 +676,7 @@ export function urlCfgArgv(
 
 /**
  * The directories for a base the intro page settled on (introGate's result):
- * { basedir, id1dir, message } where message is null, or says an unknown base
+ * { basedir, id1dir (the base's own game directory), message } where message is null, or says an unknown base
  * was ignored (and static/ is used, as for id's data).
  */
 export function urlCfgBaseDirs(base: string | null): URLCfgDirs {
@@ -685,8 +687,9 @@ export function urlCfgBaseDirs(base: string | null): URLCfgDirs {
       return { basedir, id1dir: basedir + "/id1", message: null };
     }
     if (Object.hasOwn(URLCFG_BASE_DIRS, base)) {
+      // the engine's bases are their own game directories (virtual_fs.ts baseGameDir)
       const basedir = URLCFG_BASE_DIRS[base];
-      return { basedir, id1dir: basedir + "/id1", message: null };
+      return { basedir, id1dir: basedir + "/" + base, message: null };
     }
   }
   return {

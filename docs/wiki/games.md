@@ -37,7 +37,10 @@ registered version, which id's `common.c` does not allow for. Never put it in
 `engine.pak`, which is mounted under every game.
 
 `-hipnotic`, `-rogue`, `-quoth` and `-game <dir>` work as in QuakeSpasm, and
-stack. In the browser they are `?game=`. A game directory's name is 1 to 32
+stack. In the browser they are `?game=`. Over Quake, LibreQuake and the
+rerelease they stack on `id1`. Icaro's base has no `id1`. It is a game directory
+of its own, `icaro`, so a mod over it stacks on `icaro`, and `game icaro` (or
+`game id1`) goes back to the base. A game directory's name is 1 to 32
 letters, digits, `_`, `-` and `.`, because it goes into URLs and storage keys;
 QuakeSpasm refuses only paths. `id1`, `rerelease`, `librequake`, `icaro`,
 `maps`, `music`, `screenshots` and `splash` are reserved.

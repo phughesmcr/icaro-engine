@@ -493,6 +493,26 @@ Deno.test("a config that execs itself stops at the per-frame exec limit", () => 
   assertEqual(sys.cmds.cbuf.isEmpty(), true, "the loop ended");
 });
 
+Deno.test("an unknown command lists what contains it, unless a config ran it (Ironwail)", () => {
+  const { sys, counter } = loopConsole({ "bad.cfg": "tic\n" });
+  sys.cmds.cbuf.addText("tic\n");
+  sys.cmds.cbufExecute();
+  assertEqual(
+    counter.lines.join(""),
+    "   tick\n1 cvar/command containing 'tic'\n",
+    "typed",
+  );
+
+  counter.lines.length = 0;
+  sys.cmds.cbuf.addText("exec bad.cfg\n");
+  sys.cmds.cbufExecute();
+  assertEqual(
+    counter.lines.join(""),
+    'execing bad.cfg\nUnknown command "tic"\n',
+    "from a config",
+  );
+});
+
 Deno.test("the loop limits leave plain lines and wait loops alone", () => {
   // a config of more plain lines than the alias limit runs in full
   const { sys, counter } = loopConsole({
@@ -569,4 +589,34 @@ Deno.test("a qcinterceptable command is the QC hook's first, a client's line is 
     cmd.cmdRemoveCommand("cmdtest_plain");
     cmd.cmdRemoveCommand("cmdtest_qconly");
   }
+});
+
+Deno.test("a demo's and CSQC's blocked lines print once each, even across a demo loop's disconnects", () => {
+  const lines = [];
+  const cls = { state: 0, demoplayback: true, message: null };
+  const sys = new ConsoleSystem({
+    printf: (fmt, ...args) => lines.push(sprintf_ns.sprintf(fmt, ...args)),
+    dprintf: () => {},
+    getClientHost: () => ({ cls }),
+  });
+  sys.cmds.init();
+  const play = (mark) => {
+    lines.length = 0;
+    sys.cmds.cbuf.addMarkedText("bind x quit\n", mark);
+    sys.cmds.cbufExecute();
+    return lines.join("");
+  };
+  const notice = (who) =>
+    `${who} tried to run "bind", which Icaro doesn't allow from a server\n`;
+  assertEqual(play(cbuf.CMD_MARK_SERVER), notice("A demo"), "first loop");
+  sys.cmds.forgetBlockedServerNames(); // the next demo starts with a disconnect
+  assertEqual(play(cbuf.CMD_MARK_SERVER), "", "a later loop");
+  assertEqual(play(cbuf.CMD_MARK_CSQC), "", "CSQC's localcmd in a demo");
+  cls.demoplayback = false;
+  assertEqual(
+    play(cbuf.CMD_MARK_CSQC),
+    notice("The server"),
+    "CSQC's localcmd",
+  );
+  assertEqual(play(cbuf.CMD_MARK_SERVER), "", "same name, same connection");
 });

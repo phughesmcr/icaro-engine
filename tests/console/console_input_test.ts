@@ -44,7 +44,6 @@ keys.keyInit();
 con.conInit();
 keys.keySetExternals({
   scr_conscale: scr_conscale,
-  drawGetVirtualHeight: drawGetVirtualHeight,
   drawSetCanvasScale: drawSetCanvasScale,
 });
 con.conSetExternals({
@@ -98,7 +97,8 @@ function consoleText() {
   con.conDrawConsole(8 * 200, false);
   const rows = [...drawn.keys()].sort((a, b) => a - b);
   return rows.map((y) =>
-    String.fromCharCode(...drawn.get(y).map((c) => c ?? 32)).trimEnd()
+    String.fromCharCode(...Array.from(drawn.get(y), (c) => c ?? 32))
+      .trimEnd()
   ).join("\n");
 }
 
@@ -299,6 +299,14 @@ Deno.test("console: Enter adds the line to the command buffer", () => {
   cmd.cbufExecute();
   assertEqual(ran.join(), "ok", "ran");
   assertEqual(lineWithCursor(), "|", "new empty line");
+
+  // QuakeSpasm Key_Console: KP_ENTER is Enter, and the keypad's arrows are arrows
+  type("enter_probe kp");
+  press(keyCodes.K_KP_LEFTARROW);
+  assertEqual(lineWithCursor(), "enter_probe k|p", "keypad left");
+  press(keyCodes.K_KP_ENTER);
+  cmd.cbufExecute();
+  assertEqual(ran.join(), "ok,kp", "keypad Enter ran");
 });
 
 Deno.test("console: history is saved to storage and loaded back", () => {
@@ -735,8 +743,14 @@ function ctrlHome() {
   keys.keyEvent(K_CTRL, false);
 }
 
+// Text in every line of the scrollback
+function fillScrollback() {
+  for (let i = 0; i <= conState.conTotalLines; i++) con.conPrintf("x\n");
+}
+
 Deno.test("Ctrl+Home stops at the top on the automatic scale", () => {
   withConsole(0, () => {
+    fillScrollback();
     ctrlHome();
     assertEqual(
       conState.conBackscroll,
@@ -748,6 +762,7 @@ Deno.test("Ctrl+Home stops at the top on the automatic scale", () => {
 
 Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
   withConsole(1, () => {
+    fillScrollback();
     ctrlHome();
     assertEqual(
       conState.conBackscroll,
@@ -763,6 +778,94 @@ Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
       "PgUp clamps to the same top",
     );
   });
+});
+
+Deno.test("Ctrl+Home skips the empty lines above the oldest text, under a row of arrows (Ironwail)", () => {
+  withConsole(0, () => {
+    con.conClearF();
+    for (let i = 0; i < 10; i++) con.conPrintf(`line${i}\n`);
+    ctrlHome();
+    const rows = consoleText().split("\n");
+    assertEqual(rows.at(-2), "line0", "the oldest line at the bottom");
+    assert(rows.at(-1).startsWith("^   ^   ^"), "then arrows: " + rows.at(-1));
+
+    keys.keyEvent(K_CTRL, true);
+    press(K_END);
+    keys.keyEvent(K_CTRL, false);
+    assertEqual(conState.conBackscroll, 0, "Ctrl+End returns to the bottom");
+    assertEqual(consoleText().split("\n").at(-1), "line9", "no arrows");
+  });
+});
+
+Deno.test("a print keeps a scrolled-back reader's place; toggleconsole and clear return to the bottom (QuakeSpasm)", () => {
+  withConsole(0, () => {
+    con.conClearF();
+    for (let i = 0; i < 100; i++) con.conPrintf(`old${i}\n`);
+    con.conScroll(20);
+    const before = consoleText();
+    con.conPrintf("new0\nnew1\nnew2\n");
+    assertEqual(conState.conBackscroll, 23, "moved with the text");
+    assertEqual(consoleText(), before, "the same text on screen");
+
+    con.conScroll(-23);
+    con.conPrintf("new3\n");
+    assertEqual(conState.conBackscroll, 0, "at the bottom, it stays there");
+
+    // at the top of the buffer the place stops moving
+    con.conScroll(conState.conTotalLines);
+    const top = conState.conBackscroll;
+    con.conPrintf("new4\n");
+    assertEqual(conState.conBackscroll, top, "held at the top");
+
+    con.conToggleConsoleF(); // closes the console
+    assertEqual(conState.conBackscroll, 0, "toggleconsole");
+
+    keyState.keyDest = keyCodes.key_console;
+    con.conScroll(5);
+    con.conClearF();
+    assertEqual(conState.conBackscroll, 0, "clear");
+  });
+});
+
+Deno.test("Shift+Escape opens and closes the console before the menu sees Escape (QuakeSpasm)", () => {
+  const prevClient = gameClientState.client;
+  const prevDest = keyState.keyDest;
+  let menuToggles = 0;
+  gameClientState.client = {
+    toggleMenu: () => menuToggles++,
+    keydown: () => {},
+    keyRepeats: () => false,
+    menuMain: () => {},
+    endLoadingPlaque: () => {},
+    updateScreen: () => {},
+  };
+  con.conSetExternals({ cls: { state: 2, signon: 0, demoplayback: false } });
+  const shiftEscape = () => {
+    keys.keyEvent(K_SHIFT, true);
+    press(keyCodes.K_ESCAPE);
+    keys.keyEvent(K_SHIFT, false);
+  };
+  try {
+    for (const from of [keyCodes.key_game, keyCodes.key_menu]) {
+      keyState.keyDest = from;
+      shiftEscape();
+      assertEqual(
+        keyState.keyDest,
+        keyCodes.key_console,
+        `opened from ${from}`,
+      );
+    }
+    shiftEscape();
+    assertEqual(keyState.keyDest, keyCodes.key_game, "closed");
+    assertEqual(menuToggles, 0, "the menu never saw it");
+
+    press(keyCodes.K_ESCAPE);
+    assertEqual(menuToggles, 1, "Escape alone toggles the menu");
+  } finally {
+    gameClientState.client = prevClient;
+    keyState.keyDest = prevDest;
+    con.conSetExternals({ cls: { state: 0, signon: 0, demoplayback: false } });
+  }
 });
 
 Deno.test("Con_CheckResize preserves lines across width shrinks and grows", () => {
@@ -1044,7 +1147,11 @@ Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and
 Deno.test("Tab completion sorts cvars, commands and aliases together, lists a name once and ignores case in what was typed", () => {
   const completer = new TabCompleter({
     cvars: () => [{ name: "sv_gravity" }, { name: "sv_aim" }],
-    commands: () => [{ name: "sv_cmd" }, { name: "sv_aim" }], // duplicate name
+    commands: () => [
+      { name: "sv_cmd" },
+      { name: "sv_aim" }, // duplicate name
+      { name: "__sv_reserved" },
+    ],
     aliases: () => [{ name: "sv_beta" }, { name: "sv_alpha" }],
   });
 
@@ -1057,6 +1164,10 @@ Deno.test("Tab completion sorts cvars, commands and aliases together, lists a na
     "sorted, and the cvar of two same names",
   );
   assertEqual(completer.bashPartial, "sv_", "common prefix");
+
+  // Ironwail: a reserved __ command is never offered
+  completer.buildList("__");
+  assertEqual(completer.tablist.length, 0, "no reserved commands");
 });
 
 Deno.test("Tab lists matches in Ironwail's columns, limited by con_maxcols", () => {
@@ -1202,7 +1313,7 @@ Deno.test("KeySystem: history wraparound and chat prompt (K_BACKSPACE=127)", () 
   const currentLine = () =>
     keyLineString(sys.tables.keyLines[sys.state.editLine], 1);
 
-  // Wrap past CMDLINES (32) history slots
+  // Wrap past CMDLINES (64) history slots
   for (let i = 0; i < CMDLINES + 5; i++) {
     typeText(`cmd_${i}`);
     pressKey(K_ENTER);

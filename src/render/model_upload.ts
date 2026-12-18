@@ -215,7 +215,7 @@ export function glLoadTexture(
 // gl_texture_anisotropy
 //
 // Deliberate deviation, from QuakeSpasm (gl_texmgr.c): anisotropic filtering
-// for mipmapped textures. The default, 1, is off, as in GLQuake. QS clamps the
+// for mipmapped textures (1 is off, as in GLQuake). QS clamps the
 // cvar to [1, the driver's maximum] in a callback (TexMgr_Anisotropy_f) and
 // re-filters every mipmapped texture; this port's cvars have no callbacks,
 // so glCheckAnisotropy does it when the value changes (world_surfaces.ts

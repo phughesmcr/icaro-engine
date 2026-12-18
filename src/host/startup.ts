@@ -12,7 +12,7 @@
 // fields, and the timing globals hostTiming's (sim/frame_clock.ts). C's
 // host_client is the client of the command context (cmd_state.ts).
 
-import { saveSetGameDir } from "../platform/save_names.ts";
+import { saveBase, saveSetGameDir } from "../platform/save_names.ts";
 import { sysPrintf } from "../platform/sys.ts";
 import {
   storageGetSetting,
@@ -226,23 +226,36 @@ let hostSavedconfigDone = false;
 // Saved configs. QuakeSpasm writes config.cfg, and writeconfig's files, into
 // com_gamedir, and exec reads the first one on the search path, so each game
 // directory has its own, and one without reads that of a directory below it,
-// down to id1's. Here they are settings-store keys: id1's carry no directory
-// suffix. Every ?base= content is id1.
+// down to the base's own (id1, or Icaro's icaro, whose keys have no
+// directory: comModDirs leaves it out). Here they are settings-store keys, named by the ?base=
+// content as well (saveBase), since each base is a game of its own: one base
+// never reads another's. id's data's are quake_config and quake_config_<dir>,
+// another base's <base>_config and <base>_config_<dir> (icaro_config).
+// writeconfig's files: id's data's icaro_file_<name> and
+// icaro_file_<dir>/<name>, another base's <base>_files_<name> and
+// <base>_files_<dir>/<name>; "files", as <base>_file_ is id's prefix for Icaro.
+// No key of one base is another's: no base is named quake, and no base's name
+// has an underscore, so each prefix ends where the base's name does.
 
-const CONFIG_STORAGE_KEY = "quake_config";
-
-/** The settings key of a directory's config.cfg; null is id1 */
-function hostConfigKeyFor(dir: string | null): string {
-  return dir === null || dir === "id1" ?
-    CONFIG_STORAGE_KEY :
-    CONFIG_STORAGE_KEY + "_" + dir;
+/** The key prefix of the running base's configs, or of its files */
+function hostStorePrefix(kind: "config" | "file"): string {
+  const base = saveBase();
+  if (base === "") return kind === "config" ? "quake_config" : USER_FILE_PREFIX;
+  return base + (kind === "config" ? "_config" : "_files_");
 }
 
-/** The settings key of a directory's file from writeconfig; null is id1 */
+/** The settings key of a directory's config.cfg; null is the base's own (id1 or icaro) */
+function hostConfigKeyFor(dir: string | null): string {
+  const prefix = hostStorePrefix("config");
+  return dir === null || dir === "id1" ? prefix : prefix + "_" + dir;
+}
+
+/** The settings key of a directory's file from writeconfig; null is the base's own (id1 or icaro) */
 function hostUserFileKeyFor(dir: string | null, name: string): string {
+  const prefix = hostStorePrefix("file");
   return dir === null || dir === "id1" ?
-    USER_FILE_PREFIX + name :
-    USER_FILE_PREFIX + dir + "/" + name;
+    prefix + name :
+    prefix + dir + "/" + name;
 }
 
 /** The settings key the running game's config is saved under */
@@ -257,8 +270,9 @@ export function hostGameDirs(): string[] {
 
 /**
  * A saved config without the lines for cvars that don't exist here, which would
- * each print "Unknown command". Not C: every base shares id1's config, and the
- * game modules don't register the same cvars (Quake's hudstyle). The module that
+ * each print "Unknown command". Not C: a game directory with no config of its
+ * own reads the one below's, whose game module may not register the same cvars
+ * (Quake's hudstyle). The module that
  * has one still finds its value, which cvar.ts keeps under a key of its own.
  */
 function hostDropUnknownCvars(config: string): string {
@@ -577,7 +591,10 @@ export function hostShutdown() {
     return;
   }
 
-  hostWriteConfiguration();
+  // Web-only: not before the startup configs have run, as on hiding the page.
+  // The bindings aren't the player's yet, and with cfg_unbindall the saved
+  // config would leave every key unbound. C instead skips a dedicated server.
+  if (hostConfigsLoaded === true) hostWriteConfiguration();
 
   hostState.hostInitialized = false;
 

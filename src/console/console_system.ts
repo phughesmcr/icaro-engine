@@ -15,6 +15,7 @@ import {
   storageSetSetting,
 } from "../platform/ports/storage_port.ts";
 import { storagePort } from "../platform/ports/userdata_port.ts";
+import { saveBase } from "../platform/save_names.ts";
 import { conDPrintf, conPrintf } from "./print.ts";
 import { comArgsState } from "./args_state.ts";
 import { clientHostState } from "../host/client_port.ts";
@@ -94,6 +95,10 @@ export class ConsoleSystem {
       ((fmt: string, ...args: unknown[]): void => {
         this.con.printf(fmt, ...args);
       });
+    const safePrintf = options.printf ??
+      ((fmt: string, ...args: unknown[]): void => {
+        this.con.safePrintf(fmt, ...args);
+      });
     const dprintf = options.dprintf ??
       ((fmt: string, ...args: unknown[]): void => {
         this.con.dprintf(fmt, ...args);
@@ -108,6 +113,7 @@ export class ConsoleSystem {
     this.cmds = new CommandSystem(this.cvars, {
       state: options.cmdState ?? createCmdState(),
       printf,
+      safePrintf,
       dprintf,
       loadFileAsString: options.loadFileAsString,
       getClientHost: options.getClientHost,
@@ -161,6 +167,7 @@ const defaultCvarStorage: CvarStorageAdapter = {
   getSetting: storageGetSetting,
   setSetting: storageSetSetting,
   gameDirs: () => storagePort.gameDirs(),
+  base: saveBase,
 };
 
 /**

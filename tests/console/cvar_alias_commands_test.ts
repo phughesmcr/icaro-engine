@@ -205,8 +205,10 @@ Deno.test("cvarlist lists matching cvars, sorted, with flags", () => {
   );
 });
 
-Deno.test("cmdlist lists matching commands, sorted", () => {
+Deno.test("cmdlist lists matching commands, sorted, but no reserved __ command", () => {
+  cmd.cmdAddCommand("__cac_reserved", () => {});
   assert(/\n\d+ commands\n$/.test(run("cmdlist")), "no argument");
+  assert(!run("cmdlist").includes("__cac_reserved"), "reserved hidden");
   assertEqual(
     run("cmdlist unal"),
     '   unalias\n   unaliasall\n2 commands beginning with "unal"\n',
@@ -228,6 +230,13 @@ Deno.test("apropos and find search commands and cvars, ignoring case", () => {
     "none",
   );
   assert(run("apropos").startsWith("apropos <substring>"), "usage");
+  // Ironwail: a reserved __ command is the engine's own
+  cmd.cmdAddCommand("__cac_hidden", () => {});
+  assertEqual(
+    run("apropos cac_hidden"),
+    "no cvars/commands contain 'cac_hidden'\n",
+    "reserved hidden",
+  );
 });
 
 Deno.test("alias with one argument prints it; unalias and unaliasall remove aliases", () => {
@@ -646,6 +655,37 @@ Deno.test("remote server stuffcmd cvar.source parity for cvar commands, blocked 
     cvar.cvarRestoreServerChanges();
     assertEqual(v.string, "5", "restored player value");
     assertEqual(v.source, "config.cfg", "restored player source");
+
+    // 5) A blocked command or cvar prints its name once per connection, and
+    // never the rest of the line
+    const serverLines = (text) => {
+      printed.length = 0;
+      cmd.cbufAddServerText(text);
+      cmd.cbufExecute();
+      return printed.join("");
+    };
+    const blocked = `"toggle", which Icaro doesn't allow from a server\n`;
+    const once = serverLines("toggle test_cac_srv_src secret\n");
+    assertEqual(once, `The server tried to run ${blocked}`, "first notice");
+    assert(!once.includes("secret"), "only the name is printed");
+    assertEqual(serverLines("TOGGLE x; toggle y\n"), "", "once per name");
+    assertEqual(
+      serverLines("test_cac_num 7\n"),
+      `The server tried to run "test_cac_num", which Icaro doesn't allow from a server\n`,
+      "a cvar without SERVER_OK",
+    );
+    assertEqual(t_num.string, "1", "blocked cvar unchanged");
+    assertEqual(
+      serverLines(`"tog\x01gle" x\n${"z".repeat(64)}\n`),
+      "",
+      "a name with control bytes, or too long to be one, prints nothing",
+    );
+    cvar.cvarRestoreServerChanges(); // the player disconnects
+    assertEqual(
+      serverLines("toggle test_cac_srv_src\n"),
+      `The server tried to run ${blocked}`,
+      "the next connection prints it again",
+    );
   } finally {
     cvar.cvarRestoreServerChanges();
     cvar.cvarSet("test_cac_srv_src", "1");

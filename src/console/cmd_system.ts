@@ -20,6 +20,7 @@ import {
   type CmdAlias,
   type CmdExecutionContext,
   type CmdFunction,
+  cmdIsReservedName,
   type CmdSource,
   type CmdState,
   createCmdState,
@@ -54,6 +55,11 @@ const MAX_ALIAS_NAME = 32;
 export const CMD_MAX_ALIAS_EXPANSIONS = 0x4000;
 /** See CMD_MAX_ALIAS_EXPANSIONS: each self-exec reloads and prints its file. */
 export const CMD_MAX_EXECS = 256;
+// Web-only: how many names a blocked server line prints once each (per
+// connection, or per page load for demos) before the rest go unprinted
+const CMD_MAX_BLOCKED_NOTICES = 64;
+// The longest command or cvar name a blocked notice prints
+const BLOCKED_NAME_MAX = 32;
 
 // What a remote server may run is the SERVER_OK flag (platform/trust.ts),
 // declared where each command or cvar is defined with the stuffcmd that needs
@@ -162,6 +168,8 @@ interface CommandSystemOptions {
   state?: CmdState;
   /** Output sink for command output and diagnostics (defaults to a no-op). */
   printf?: (fmt: string, ...args: unknown[]) => void;
+  /** Output sink that never redraws the screen, for long lists (defaults to `printf`). */
+  safePrintf?: (fmt: string, ...args: unknown[]) => void;
   /** Developer output sink for rejected remote/client commands (defaults to a no-op). */
   dprintf?: (fmt: string, ...args: unknown[]) => void;
   /** Loads a script file for `exec` (defaults to returning `null`). */
@@ -209,7 +217,13 @@ export class CommandSystem {
   #gameDefaultCfg: string | null = null;
   #execFilter: CmdExecFilter | null = null;
   #qcConsoleHook: ((text: string) => boolean) | null = null;
+  // Web-only: lowercased names whose blocked server or demo line has printed
+  // its notice, so each prints once (forgetBlockedServerNames clears the
+  // server's on disconnect; a looping demo's stay until the page reloads)
+  readonly #blockedServerNames = new Set<string>();
+  readonly #blockedDemoNames = new Set<string>();
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
+  readonly #safePrintf: (fmt: string, ...args: unknown[]) => void;
   readonly #dprintf: (fmt: string, ...args: unknown[]) => void;
   readonly #loadFileAsString: (path: string) => string | null;
   readonly #getClientHost: () => CmdClientHost | null;
@@ -243,6 +257,7 @@ export class CommandSystem {
     this.#cvars = cvars;
     this.state = options.state ?? createCmdState();
     this.#printf = options.printf ?? NOOP_PRINTF;
+    this.#safePrintf = options.safePrintf ?? this.#printf;
     this.#dprintf = options.dprintf ?? NOOP_PRINTF;
     this.#loadFileAsString = options.loadFileAsString ?? (() => null);
     this.#getClientHost = options.getClientHost ?? (() => null);
@@ -501,6 +516,7 @@ export class CommandSystem {
         this.serverMayRun(this.line.argv(0)) === false &&
         (csqcUntrusted === false || lower !== "cmd")
       ) {
+        this.#noteBlockedServerLine(this.line.argv(0), lower);
         this.#dprintf("Server tried to %s\n", text);
         return;
       }
@@ -560,7 +576,15 @@ export class CommandSystem {
 
       // check cvars
       if (this.#cvars.command(this.#execCtx) === false) {
-        this.#printf(`Unknown command "${this.line.argv(0)}"\n`);
+        // Ironwail: a line the player typed (or bound, or an alias of theirs
+        // ran) lists what contains the word. Ironwail tells a config's lines
+        // by a marker command after them; a line here carries the file exec
+        // read it from (textSource), which is "console" for everything else.
+        if (textSource !== "console" || fromServer === true) {
+          this.#printf(`Unknown command "${this.line.argv(0)}"\n`);
+        } else {
+          this.#listAllContaining(this.line.argv(0));
+        }
       }
     } finally {
       this.state.cmdServerText = prevServerText;
@@ -586,6 +610,37 @@ export class CommandSystem {
   /** Web-only: registers a filter (`host.ts`) that injects web defaults and saved configs into `exec`. */
   setExecFilter(filter: CmdExecFilter | null): void {
     this.#execFilter = filter;
+  }
+
+  /**
+   * Web-only: forgets which blocked server names have printed (on disconnect,
+   * from `cvarRestoreServerChanges`), so the next server's print again. A
+   * demo's are kept: each demo in a loop starts with a disconnect.
+   */
+  forgetBlockedServerNames(): void {
+    this.#blockedServerNames.clear();
+  }
+
+  // Web-only: tells the player, once per name, that a server or demo line was
+  // blocked. Only the name is printed, and only if it looks like one, so a
+  // server's long text or control bytes never reach the console.
+  #noteBlockedServerLine(name: string, lower: string): void {
+    if (name.length > BLOCKED_NAME_MAX) return;
+    for (let i = 0; i < name.length; i++) {
+      const c = name.charCodeAt(i);
+      if (c <= 0x20 || c >= 0x7f) return;
+    }
+    const demo = this.#getClientHost()?.cls.demoplayback === true;
+    const seen = demo === true ?
+      this.#blockedDemoNames :
+      this.#blockedServerNames;
+    if (seen.has(lower) || seen.size >= CMD_MAX_BLOCKED_NOTICES) return;
+    seen.add(lower);
+    this.#printf(
+      '%s tried to run "%s", which Icaro doesn\'t allow from a server\n',
+      demo === true ? "A demo" : "The server",
+      name,
+    );
   }
 
   /** Sends the entire command line over to the server (`cmdForwardToServer`). */
@@ -646,6 +701,8 @@ export class CommandSystem {
       this.#cmdIndex.clear();
       this.#aliasIndex.clear();
       this.#clientNames.length = 0;
+      this.#blockedServerNames.clear();
+      this.#blockedDemoNames.clear();
     }
   }
 
@@ -781,6 +838,7 @@ export class CommandSystem {
 
     const names: string[] = [];
     for (const name of this.state.cmdFunctions.keys()) {
+      if (cmdIsReservedName(name)) continue;
       if (partial === null || name.startsWith(partial)) {
         names.push(name);
       }
@@ -802,6 +860,7 @@ export class CommandSystem {
 
     const names: string[] = [];
     for (const name of this.state.cmdFunctions.keys()) {
+      if (cmdIsReservedName(name)) continue;
       if (name.toLowerCase().includes(needle)) {
         names.push(name);
       }
@@ -809,7 +868,7 @@ export class CommandSystem {
     names.sort();
     for (const name of names) {
       hits++;
-      this.#printf(`   ${name}\n`);
+      this.#safePrintf(`   ${name}\n`);
     }
 
     const vars = [];
@@ -821,14 +880,14 @@ export class CommandSystem {
     vars.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const cvar of vars) {
       hits++;
-      this.#printf(`   ${cvar.name} (current value: "${cvar.string}")\n`);
+      this.#safePrintf(`   ${cvar.name} (current value: "${cvar.string}")\n`);
     }
 
     const plural = hits === 1 ? "" : "s";
     if (hits === 0) {
-      this.#printf(`no cvars/commands contain '${substr}'\n`);
+      this.#safePrintf(`no cvars/commands contain '${substr}'\n`);
     } else {
-      this.#printf(
+      this.#safePrintf(
         `${hits} cvar${plural}/command${plural} containing '${substr}'\n`,
       );
     }

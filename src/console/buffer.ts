@@ -9,8 +9,11 @@
 
 import type { ConState } from "./console_state.ts";
 
-/** Size of the console character scrollback buffer in bytes (WinQuake `console.c`). */
-export const CON_TEXTSIZE = 16384;
+/**
+ * Size of the console character scrollback buffer in bytes.
+ * @see Ironwail Quake/console.c CON_TEXTSIZE
+ */
+export const CON_TEXTSIZE = 1024 * 1024;
 
 /** Number of recent lines tracked for the transparent top-of-screen notify overlay. */
 export const NUM_CON_TIMES = 4;
@@ -30,10 +33,14 @@ export class ConsoleBuffer {
   x = 0;
   /** True when a `\r` is pending so the next character overwrites the current line. */
   cr = false;
+  // Not in C: lines fed since the scrollback was last emptied (at most
+  // conTotalLines), so `resize` copies the text there is, not the whole buffer
+  #filled = 0;
 
   /** Fills the scrollback buffer with spaces (`conClearF`). */
   clear(): void {
     this.text.fill(32); // ' '
+    this.#filled = 0;
   }
 
   /** Clears all notify overlay timestamps (`conClearNotify`). */
@@ -41,8 +48,22 @@ export class ConsoleBuffer {
     this.times.fill(0);
   }
 
-  /** Advances to the next line in the ring buffer and clears it (`Con_Linefeed`). */
-  linefeed(state: ConState): void {
+  /**
+   * Advances to the next line in the ring buffer and clears it. A reader
+   * scrolled back stays on the same text, up to the top of the buffer.
+   * @see QuakeSpasm Quake/console.c Con_Linefeed
+   */
+  linefeed(state: ConState, virtualHeight: number): void {
+    // johnfitz -- improved scrolling
+    if (state.conBackscroll !== 0) {
+      const maxscroll = state.conTotalLines - (virtualHeight >> 3) - 1;
+      state.conBackscroll = Math.max(
+        0,
+        Math.min(state.conBackscroll + 1, maxscroll),
+      );
+    }
+
+    if (this.#filled < state.conTotalLines) this.#filled++;
     this.x = 0;
     this.current++;
 
@@ -66,7 +87,7 @@ export class ConsoleBuffer {
       state.conTotalLines = Math.floor(
         CON_TEXTSIZE / state.conLineWidth,
       );
-      this.text.fill(32); // ' '
+      this.clear();
     } else {
       const oldwidth = state.conLineWidth;
       state.conLineWidth = width;
@@ -74,7 +95,9 @@ export class ConsoleBuffer {
       state.conTotalLines = Math.floor(
         CON_TEXTSIZE / state.conLineWidth,
       );
-      let numlines = oldtotallines;
+      // Not in C: only the lines fed since the last clear, and the current
+      // one, can hold text
+      let numlines = Math.min(oldtotallines, this.#filled + 1);
 
       if (state.conTotalLines < numlines) {
         numlines = state.conTotalLines;
@@ -87,18 +110,25 @@ export class ConsoleBuffer {
       }
 
       if (numlines > 0 && numchars > 0) {
-        const oldText = this.text.slice();
-        this.text.fill(32); // ' '
-
+        // Not a per-frame path: it runs when the console's width changes
+        const oldText = new Uint8Array(numlines * numchars);
         for (let i = 0; i < numlines; i++) {
           const row = ((this.current - i) % oldtotallines + oldtotallines) %
             oldtotallines;
           const src = row * oldwidth;
-          const dst = (state.conTotalLines - 1 - i) * state.conLineWidth;
-          this.text.set(oldText.subarray(src, src + numchars), dst);
+          oldText.set(this.text.subarray(src, src + numchars), i * numchars);
         }
-      } else {
         this.text.fill(32); // ' '
+        for (let i = 0; i < numlines; i++) {
+          const dst = (state.conTotalLines - 1 - i) * state.conLineWidth;
+          this.text.set(
+            oldText.subarray(i * numchars, (i + 1) * numchars),
+            dst,
+          );
+        }
+        this.#filled = numlines - 1;
+      } else {
+        this.clear();
       }
 
       this.clearNotify();
@@ -111,14 +141,17 @@ export class ConsoleBuffer {
   /**
    * Appends text into the scrollback buffer with WinQuake word wrapping,
    * color prefix bytes (`\x01`/`\x02`), carriage returns, and notify timestamps.
+   * `virtualHeight` is the screen's height in 2D pixels, which bounds how far
+   * back a reader's place can move.
    */
   print(
     state: ConState,
     txt: string,
     getRealtime: () => number,
     playSound: ((name: string) => void) | null,
+    virtualHeight = 0,
   ): void {
-    state.conBackscroll = 0;
+    // johnfitz -- better console scrolling: a print keeps the reader's place
 
     // Nothing this loop calls (linefeed, getRealtime) resizes the console
     const linewidth = state.conLineWidth;
@@ -173,7 +206,7 @@ export class ConsoleBuffer {
       }
 
       if (this.x === 0) {
-        this.linefeed(state);
+        this.linefeed(state, virtualHeight);
         // mark time for transparent overlay
         if (this.current >= 0) {
           const rt = getRealtime();

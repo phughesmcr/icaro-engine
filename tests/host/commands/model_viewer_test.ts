@@ -16,10 +16,11 @@ const shared_mod = await import("../../../src/sim/model/known.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.ts");
 
 Deno.test("vibrate with or without arguments prints nothing", () => {
-  // Control: the capture sees an unregistered command's error
+  // Control: the capture sees an unregistered command's error (Ironwail's
+  // suggestions, as typed)
   assertEqual(
     exec("vibrate_not_a_command\n"),
-    'Unknown command "vibrate_not_a_command"\n',
+    "no cvars/commands contain 'vibrate_not_a_command'\n",
     "control",
   );
 

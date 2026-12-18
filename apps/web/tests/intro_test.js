@@ -811,7 +811,7 @@ Deno.test("a page built for a game directory starts it unless the URL names othe
 });
 
 const ENGINE = "static/icaro/engine.pak";
-const BASE = "static/icaro/id1/pak0.pak";
+const BASE = "static/icaro/icaro/pak0.pak";
 
 // What a launch of query fetches once the launcher is painted
 async function fetchedAfterPaint(query, options) {

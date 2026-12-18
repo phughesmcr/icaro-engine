@@ -98,8 +98,6 @@ own a `PlayerMove` and a `Movevars` (the speeds and frictions) and pass them in.
 Different from QuakeSpasm or Ironwail, to keep id's behaviour:
 
 - `r_viewmodel_quake` is 1; both have 0. The gun looks as it did.
-- `con_logcenterprint` is 0, so messages in the middle of the screen aren't copied
-  to the console; both have 1.
 - Other defaults are on [cvars](cvars.md), and the gamepad's on
   [platform](platform.md).
 

@@ -251,7 +251,7 @@ Deno.test("client build: the dist/ check catches strays and denied files", () =>
 });
 
 Deno.test("client build: dist/ may hold the base pak, by its exact path only", () => {
-  assert(CLIENT_BASE_PAK === "static/icaro/id1/pak0.pak", CLIENT_BASE_PAK);
+  assert(CLIENT_BASE_PAK === "static/icaro/icaro/pak0.pak", CLIENT_BASE_PAK);
   const files = ["index.html", CLIENT_BASE_PAK];
   const strays = Client_CheckDist(files, files);
   assert(strays.length === 0, `base pak refused: ${strays}`);
@@ -262,12 +262,12 @@ Deno.test("client build: dist/ may hold the base pak, by its exact path only", (
   );
   for (
     const path of [
-      "static/icaro/id1/pak1.pak",
-      "static/icaro/id1/PAK0.PAK",
+      "static/icaro/icaro/pak1.pak",
+      "static/icaro/icaro/PAK0.PAK",
       "static/icaro/pak0.pak",
       "static/Icaro/id1/pak0.pak",
-      "assets/static/icaro/id1/pak0.pak",
-      "static/icaro/id1/progs.dat",
+      "assets/static/icaro/icaro/pak0.pak",
+      "static/icaro/id1/pak0.pak",
       "static/id1/pak0.pak",
     ]
   ) {
@@ -429,7 +429,7 @@ Deno.test("client build: dist/ may hold a game's paks, by their exact paths only
       "static/icaro/mygame/pak2.pak",
       "static/icaro/other/pak0.pak",
       "static/mygame/pak0.pak",
-      "static/icaro/id1/pak1.pak",
+      "static/icaro/icaro/pak1.pak",
     ]
   ) {
     assert(
@@ -1184,7 +1184,7 @@ Deno.test("client build: _headers hashes inline scripts and sets immutable cachi
   // application/octet-stream is not compressed by Cloudflare
   assert(
     builtHeaders.includes(
-      "/static/icaro/id1/pak0.pak\n  Content-Type: application/x-protobuf",
+      "/static/icaro/icaro/pak0.pak\n  Content-Type: application/x-protobuf",
     ),
     "compressible Content-Type for the base pak",
   );

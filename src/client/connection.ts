@@ -2145,6 +2145,7 @@ export function clInit(): void {
   cvarRegisterVariable(cl_rate);
   cvarRegisterVariable(cl_nocsqc); // host.c's
   cvarRegisterVariable(cl_download_csprogs); // FTEQW's
+  cvarRegisterVariable(cfg_unbindall);
   cvarRegisterVariable(pr_enable_uriget); // FTEQW's
   cmdAddCommand("csqc_uri_allow", csqcUriAllowF);
   // Deviation: QS registers these in gl_rmisc.c R_Init. CL_RelinkEntities
@@ -2244,3 +2245,4 @@ import { inMove } from "../platform/ports/input_port.ts";
 import { key_menu } from "../platform/key_codes.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { keyState } from "../console/keys/key_state.ts";
+import { cfg_unbindall } from "../console/keys/keys.ts";

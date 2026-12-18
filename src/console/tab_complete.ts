@@ -11,6 +11,7 @@
 
 import {
   createKeyTables,
+  KEY_COUNT,
   keyKeynumToString,
   keyLineString,
   type KeyTables,
@@ -18,7 +19,11 @@ import {
 } from "./keys/tables.ts";
 import { createKeyState, type KeyState } from "./keys/key_state.ts";
 import { CommandLine } from "./cmd_args.ts";
-import type { CmdAlias, CmdFunction } from "./cmd_state.ts";
+import {
+  type CmdAlias,
+  type CmdFunction,
+  cmdIsReservedName,
+} from "./cmd_state.ts";
 import type { Cvar } from "./cvar_registry.ts";
 
 /**
@@ -277,7 +282,7 @@ export class TabCompleter {
     }
 
     const bindings = this.#sources.keyBindings;
-    for (let i = 0; i < 256; i++) {
+    for (let i = 0; i < KEY_COUNT; i++) {
       const name = keyKeynumToString(i);
       if (name !== "<UNKNOWN KEYNUM>") {
         const binding = bindings[i];
@@ -299,7 +304,7 @@ export class TabCompleter {
     }
 
     const bindings = this.#sources.keyBindings;
-    for (let i = 0; i < 256; i++) {
+    for (let i = 0; i < KEY_COUNT; i++) {
       const binding = bindings[i];
       if (binding !== null && binding.length > 0) {
         const name = keyKeynumToString(i);
@@ -370,6 +375,7 @@ export class TabCompleter {
     }
 
     for (const cmd of this.#sources.commands()) {
+      if (cmdIsReservedName(cmd.name)) continue;
       this.#addWithLower(cmd.name, partialLower, "command");
     }
 

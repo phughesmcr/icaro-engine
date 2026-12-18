@@ -3,9 +3,6 @@
 // Every command it names is the engine's or this game's
 // (tests/games/icaro/icaro_game_test.ts). F11 is left alone: it is the browser's
 // fullscreen key.
-//
-// Every base shares one saved config (host.ts), so what this sets is what
-// Quake's module then starts with: F10 and viewsize are Quake's.
 
 export const defaultCfg = `unbindall
 bind w +forward

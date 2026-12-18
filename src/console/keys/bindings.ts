@@ -27,7 +27,7 @@ export interface KeyBindingCommandArgs {
 
 /** Construction options for `KeyBindings`. */
 interface KeyBindingsOptions {
-  /** Backing 256-slot binding table (defaults to a fresh null-filled array). */
+  /** Backing `KEY_COUNT`-slot binding table (defaults to a fresh null-filled array). */
   bindings?: (string | null)[];
   /** Console output sink for command diagnostics (defaults to a no-op). */
   printf?: (fmt: string, ...args: unknown[]) => void;
@@ -49,7 +49,7 @@ const emptyCmdArgs: KeyBindingCommandArgs = {
  * `QuakeSpasm Quake/keys.c` binding commands and serialization.
  */
 export class KeyBindings {
-  /** Backing 256-entry binding array (`null` or `""` when unbound). */
+  /** Backing `KEY_COUNT`-entry binding array (`null` or `""` when unbound). */
   readonly bindings: (string | null)[];
   /**
    * The client program's own binds, one table per bind map: never written to
@@ -240,9 +240,14 @@ export class KeyBindings {
     this.bind(keyName, command);
   }
 
-  /** Serializes all active bindings as `bind "<key>" "<value>"\n` lines (`WinQuake/keys.c` `Key_WriteBindings`). */
-  writeBindings(): string {
-    let result = "";
+  /**
+   * Serializes all active bindings as `bind "<key>" "<value>"\n` lines, after
+   * an `unbindall` line when `unbindall` is true (QuakeSpasm's `cfg_unbindall`),
+   * so a key the player unbound stays unbound over the startup configs' binds.
+   * @see QuakeSpasm Quake/keys.c Key_WriteBindings
+   */
+  writeBindings(unbindall = false): string {
+    let result = unbindall ? "unbindall\n" : "";
     for (let i = 0; i < this.bindings.length; i++) {
       const binding = this.bindings[i];
       if (binding !== null && binding !== undefined && binding.length > 0) {
