@@ -1,5 +1,5 @@
 // scene_passes.ts: rInit, the view model's chase cvar, the instance rows'
-// draws, dlight coronas and sprite materials.
+// draws, dlight coronas, sprite materials and the world scene's matrices.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../support/assert.ts";
@@ -978,4 +978,23 @@ Deno.test("each pass gives the GPU the changed lightmaps and light styles", asyn
     cl.worldmodel = oldWorld;
     frontState.rWorldEntity = oldEntity;
   }
+});
+
+Deno.test("the world scene's static objects follow XR's scale, and back", async () => {
+  const { rSetStatic, rSyncSceneMatrix } = await import(
+    "../../src/render/surface_state.ts"
+  );
+  const scene = rSetStatic(new THREE.Scene());
+  const world = rSetStatic(new THREE.Group());
+  scene.add(world);
+  const frame = () => {
+    rSyncSceneMatrix(scene);
+    scene.updateMatrixWorld(); // what render() does
+    return world.matrixWorld.elements[0];
+  };
+  assertEqual(frame(), 1, "unscaled");
+  scene.scale.setScalar(0.5);
+  assertEqual(frame(), 0.5, "in a session");
+  scene.scale.setScalar(1);
+  assertEqual(frame(), 1, "after it");
 });

@@ -76,7 +76,11 @@ import {
 import { dynresHeld } from "../util/dynres.ts";
 import { rSetSkyMask } from "./sky_chain.ts";
 import { rDrawScenePolys } from "./scene_poly_draw.ts";
-import { _skyMeshesThisFrame } from "./surface_state.ts";
+import {
+  _skyMeshesThisFrame,
+  rSetStatic,
+  rSyncSceneMatrix,
+} from "./surface_state.ts";
 import {
   glDrawAliasShadow,
   rDrawAliasModel as rDrawAliasModelMesh,
@@ -976,6 +980,7 @@ function rRenderScene(inSkyRoom = false): void {
 
   rSetupGL();
 
+  if (rState.scene !== null) rSyncSceneMatrix(rState.scene);
   rSetupFog(rState.scene, threeScene.tables.view); // johnfitz (Ironwail R_SetupView)
 
   // rDrawBrushModel and the world's legacy chains read it
@@ -1363,7 +1368,7 @@ export function rInit(): void {
   rCheckBatchInternals(); // web-only: three.js BatchedMesh's private members
 
   // create the Three.js scene
-  rState.scene = new THREE.Scene();
+  rState.scene = rSetStatic(new THREE.Scene());
 
   rInitParticles();
   rSetParticleScene(rState.scene);
