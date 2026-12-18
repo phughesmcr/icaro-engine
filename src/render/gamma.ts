@@ -14,7 +14,11 @@
 
 import * as THREE from "three";
 import type { NodeMaterial } from "three/webgpu";
-import { isXRActive, vidState } from "../platform/vid_state.ts";
+import {
+  isXRActive,
+  vidRenderToScreen,
+  vidState,
+} from "../platform/vid_state.ts";
 import { gl_polyblend } from "./definitions.ts";
 import {
   type GammaKind,
@@ -237,7 +241,7 @@ export function rGammaCorrect(time: number): void {
   const r = vidState.renderer;
   const autoClear = r.autoClear;
   r.autoClear = false;
-  r.render(pass.scene, pass.camera);
+  vidRenderToScreen(pass.scene, pass.camera);
   r.autoClear = autoClear;
   rPostprocessPresented();
 }

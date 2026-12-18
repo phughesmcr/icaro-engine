@@ -44,6 +44,8 @@ import type { D2DTexture } from "../platform/ports/draw2d_port.ts";
 import {
   isXRActive,
   type RendererLike,
+  vidClearScreen,
+  vidRenderToScreen,
   vidState,
   type XRHudSource,
 } from "../platform/vid_state.ts";
@@ -308,6 +310,8 @@ let _target: RenderTarget | null = null;
 
 /** Renders the group's meshes, in one call, under the group's clip */
 function flushGroup(r: RendererLike, p: Draw2DPass, ratio: number): void {
+  // WebGL2 clears no further than the scissor, which a clipped group sets
+  if (_target === null && _groupClip) vidClearScreen();
   if (_groupClip) {
     if (_target !== null) {
       // a target's scissor is in its pixels, from its top left
@@ -331,7 +335,8 @@ function flushGroup(r: RendererLike, p: Draw2DPass, ratio: number): void {
     }
     _scissored = false;
   }
-  r.render(p.scene, p.camera);
+  if (_target === null) vidRenderToScreen(p.scene, p.camera);
+  else r.render(p.scene, p.camera);
   for (let k = 0; k < _groupCount; k++) p.meshes[k].visible = false;
   _groupCount = 0;
 }
