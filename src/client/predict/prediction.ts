@@ -2411,8 +2411,16 @@ export function clTeleportNote(
     _turnRotation.fill(0, at * 4, at * 4 + 3);
     _turnRotation[at * 4 + 3] = 1;
   }
-  let firstSeq = 0;
+  // the first crossing's move here: the crossings waiting from before it
+  // had their turns among those lost
   let first = false;
+  let firstSeq = 0;
+  for (let e = count - fresh; e < count && !first; e++) {
+    if (kinds[e] !== TURN_PORTAL) continue;
+    first = true;
+    firstSeq = outgoingSequence - ((outgoingSequence - sequences[e]) & 0xffff);
+  }
+  let forgot = 0;
   for (let e = count - fresh; e < count; e++) {
     const at = (newest - (count - 1 - e)) & mask;
     const kind = kinds[e];
@@ -2426,6 +2434,7 @@ export function clTeleportNote(
       _turnRotation[at * 4 + 3] = 1;
     }
     if (kind !== TURN_PORTAL) {
+      if (lost > 0 && first) forgot += clCrossingsBefore(firstSeq);
       _crossCount = 0;
       if (takeSet !== null) takeSet(e);
       continue;
@@ -2433,10 +2442,6 @@ export function clTeleportNote(
     // the sequence's 16 bits, as the newest command near it
     const seq = outgoingSequence -
       ((outgoingSequence - sequences[e]) & 0xffff);
-    if (!first) {
-      first = true;
-      firstSeq = seq;
-    }
     // as kept: a broken one is none, for the view as for the moves
     for (let i = 0; i < 4; i++) _crossBack[i] = _turnRotation[at * 4 + i];
     const c = clNearestCrossing(seq);
@@ -2458,12 +2463,12 @@ export function clTeleportNote(
   // oldest lost turns crossings with no turn, as the moves that counted
   // them skip them on the server
   if (lost > 0 && first) {
-    let forgot = 0;
-    while (_crossCount > 0 && _crossSeq[0] < firstSeq) {
-      clForgetCrossing(0);
-      forgot++;
-    }
-    const filled = lost < TELEPORT_RING ? lost : TELEPORT_RING;
+    const before = clCrossingsBefore(firstSeq);
+    for (let n = before; n > 0; n--) clForgetCrossing(0);
+    forgot += before;
+    // the lost slots the ring still holds, not wrapping onto those here
+    const room = TELEPORT_RING - fresh;
+    const filled = lost < room ? lost : room;
     for (let n = filled; n > 0 && forgot > 0; n--, forgot--) {
       _turnKind[(newest - fresh - n + 1) & mask] = TURN_PORTAL;
     }
@@ -2572,6 +2577,13 @@ export function clPortalRoll(frametime: number): number {
   _portalRoll *= Math.exp(-(frametime > 0 ? frametime : 0) / PORTAL_ROLL_TIME);
   if (Math.abs(_portalRoll) < 0.05) _portalRoll = 0;
   return _portalRoll;
+}
+
+/** How many of the crossings waiting were made before move seq */
+function clCrossingsBefore(seq: number): number {
+  let n = 0;
+  while (n < _crossCount && _crossSeq[n] < seq) n++;
+  return n;
 }
 
 /** Whether the 4 numbers of q at `at` are a finite rotation, not zero */

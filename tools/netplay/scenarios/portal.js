@@ -6,7 +6,9 @@
 // the second still going forward, facing out of it. Each case is a pair:
 //
 // - opposite: walls facing each other (x 1024 and x 0): no turn
-// - same: two portals on the x 1024 wall, both facing -x: half a turn
+// - same: two portals on the x 1024 wall, both facing -x: half a turn. It
+//   walks in 15 degrees off the wall's normal, so it comes out 15 degrees
+//   off the other way, about 85 across by the time it is measured
 // - square: the x 1024 wall and the y 1024 wall: a quarter turn
 // - floor: the x 1024 wall, then the floor underfoot (+lookdown), falling in
 //   and out of the wall: the view turns from down to level, then walks on
@@ -82,7 +84,7 @@ const CASES = [
       { at: 1.0, cmd: "+use" },
       { at: 1.1, cmd: "-use" },
       { at: 1.3, cmd: "+left" },
-      { at: 1.3 + turn(15), cmd: "-left" },
+      { at: 1.3 + turn(30), cmd: "-left" },
       { at: 1.7, cmd: "+forward" },
     ],
     seconds: 5.8,
