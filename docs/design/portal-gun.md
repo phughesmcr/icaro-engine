@@ -310,11 +310,20 @@ stays a game with no weapons.
   - `CSQC_Ent_Update` for portals, with the same `camera_transform`;
   - the rim model;
   - a crosshair that shows which portals are open.
-- A test in `content/base/tests/entities_test.js` walks a player through a
-  QuakeC-built pair.
+- A test in `content/portal/tests/portal_test.js` walks a player through a
+  QuakeC-built pair (the pair needs the portal game's QuakeC, so not in
+  `content/base/tests/entities_test.js`).
 - Compiled with `deno task base-qc`. `progs.dat`, `csprogs.dat` and their
   `.sha256` files are committed together.
 - Update the agent description in `src/games/icaro/agent_game.ts`.
+
+Partly built: the server's half. `content/portal/qc/portal.qc` fires, places
+(sliding a hole off an edge, a corner or the other portal), pairs and closes the
+portals, with `camera_transform`, and pushes a player out of a hole that closes
+or moves ([README](../../content/portal/README.md)). It is compiled with the
+base's QuakeC by `deno task base-qc`, packed by `deno task portal-build`, and
+tested in `content/portal/tests/portal_test.js`, where a player walks and falls
+through a pair. Still to do: the CSQC part, once stages 3 and 4 land.
 
 **6. Docs.** Move what is still open to the wiki pages (`server.md`,
 `netplay.md`, `renderer.md`, `quakec.md`, `base-content.md`), and delete this

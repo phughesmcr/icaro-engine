@@ -35,6 +35,7 @@
     "include": [
       "tests/",
       "content/base/tests/",
+      "content/portal/tests/",
       "apps/edge/librequake/tests/",
       "tests/platform/deno/",
       "apps/lobby/tests/",
@@ -56,6 +57,7 @@
       "tests/",
       "apps/edge/librequake/",
       "content/base/",
+      "content/portal/",
       "src/platform/deno/",
       "apps/lobby/",
       "tools/formats/",
@@ -216,7 +218,7 @@
     },
     "check": {
       "description": "Type-check the engine, servers, tools and typed tests.",
-      "command": "deno check --quiet apps/headless/*.ts apps/headless/agent/*.ts apps/headless/dev/*.ts apps/lobby/*.ts apps/room-server/*.ts apps/web/src/intro.ts apps/web/src/main.ts apps/web/src/pwa_launch.ts apps/web/src/server_worker.ts content/base/gen/main.js content/base/gen/qc_main.js content/base/gen/render.js content/base/gen/texture_wad.js src/audio/*.ts src/client/*.ts src/client/csqc/*.ts src/client/net/*.ts src/client/predict/prediction.ts src/client/view/*.ts src/console/*.ts src/console/keys/*.ts src/fs/*.ts src/fs/nav/kex_nav.ts src/fx/*.ts src/game-api/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/games/shared/*.ts src/host/abort.ts src/host/client_port.ts src/host/commands/*.ts src/host/content_check.ts src/host/frame.ts src/host/frame_cvars.ts src/host/game_client.ts src/host/host_state.ts src/host/local_player.ts src/host/local_server.ts src/host/startup.ts src/net/*.ts src/net/protocol/*.ts src/platform/*.ts src/platform/browser/*.ts src/platform/browser/audio/*.ts src/platform/browser/net/*.ts src/platform/browser/touch/*.ts src/platform/deno/*.ts src/platform/ports/*.ts src/render/*.ts src/render/frontend/*.ts src/render/particles/*.ts src/server/*.ts src/server/builtins/*.ts src/server/commands/*.ts src/sim/*.ts src/sim/model/*.ts src/sim/pmove/*.ts src/ui/*.ts src/ui/menu/*.ts src/util/*.ts src/vm/*.ts src/vm/builtins/*.ts src/wire/*.ts tests/**/*.ts tools/*.js tools/client-build/build.js tools/dev/*.ts tools/netplay/*.ts tools/vite/plugins.ts vite.config.ts"
+      "command": "deno check --quiet apps/headless/*.ts apps/headless/agent/*.ts apps/headless/dev/*.ts apps/lobby/*.ts apps/room-server/*.ts apps/web/src/intro.ts apps/web/src/main.ts apps/web/src/pwa_launch.ts apps/web/src/server_worker.ts content/base/gen/main.js content/base/gen/qc_main.js content/base/gen/render.js content/base/gen/texture_wad.js content/portal/gen/main.js src/audio/*.ts src/client/*.ts src/client/csqc/*.ts src/client/net/*.ts src/client/predict/prediction.ts src/client/view/*.ts src/console/*.ts src/console/keys/*.ts src/fs/*.ts src/fs/nav/kex_nav.ts src/fx/*.ts src/game-api/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/games/shared/*.ts src/host/abort.ts src/host/client_port.ts src/host/commands/*.ts src/host/content_check.ts src/host/frame.ts src/host/frame_cvars.ts src/host/game_client.ts src/host/host_state.ts src/host/local_player.ts src/host/local_server.ts src/host/startup.ts src/net/*.ts src/net/protocol/*.ts src/platform/*.ts src/platform/browser/*.ts src/platform/browser/audio/*.ts src/platform/browser/net/*.ts src/platform/browser/touch/*.ts src/platform/deno/*.ts src/platform/ports/*.ts src/render/*.ts src/render/frontend/*.ts src/render/particles/*.ts src/server/*.ts src/server/builtins/*.ts src/server/commands/*.ts src/sim/*.ts src/sim/model/*.ts src/sim/pmove/*.ts src/ui/*.ts src/ui/menu/*.ts src/util/*.ts src/vm/*.ts src/vm/builtins/*.ts src/wire/*.ts tests/**/*.ts tools/*.js tools/client-build/build.js tools/dev/*.ts tools/netplay/*.ts tools/vite/plugins.ts vite.config.ts"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",
@@ -240,8 +242,12 @@
       "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE content/base/gen/main.js"
     },
     "base-qc": {
-      "description": "Recompile content/base/qc/ and csqc/ where their sources changed ($FTEQCC or <data>/fteqcc). After a QuakeC change, commit the .dat and .sha256 together.",
+      "description": "Recompile content/base/qc/, csqc/ and content/portal/qc/ where their sources changed ($FTEQCC or <data>/fteqcc). After a QuakeC change, commit the .dat and .sha256 together.",
       "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=FTEQCC,ICARO_DATA,HOME,USERPROFILE --allow-run content/base/gen/qc_main.js"
+    },
+    "portal-build": {
+      "description": "Build the portal game's pak (content/portal/) into <data>/icaro/portal/pak0.pak; play it over the base with ?base=icaro&game=portal.",
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE content/portal/gen/main.js"
     },
     "base-render": {
       "description": "PNG and WAV previews of the base, written into the given folder. Never commit them.",

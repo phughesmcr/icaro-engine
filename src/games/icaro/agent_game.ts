@@ -1,14 +1,17 @@
 // Origin: Icaro
 // What the agent knows of Icaro's own game: health and messages, and no
 // weapons, ammo, armour or keys. Doors and exits stay the agent's: both
-// games use the same QuakeC profile.
+// games use the same QuakeC profile. The portal game (content/portal/) plays
+// with this module too, so the impulse line says how its portals open.
 
 import type { AgentGame, AgentText } from "../../game-api/agent_game.ts";
 import { NO_KINDS } from "../../game-api/agent_game.ts";
 
 const TEXT: AgentText = {
   title: "",
-  impulse: "This game has no weapons to select.",
+  impulse: "This game has no weapons to select. In the portal game " +
+    "(?game=portal), buttons attack and use open a portal each, where you " +
+    "aim: the first and the second.",
   use: "Walk into a button or door, or shoot one that is shot (see icaro.use).",
   attackHow: "killed, gone, out of sight, died...",
   playerFacts: "ground, water, dead, hp, ",
