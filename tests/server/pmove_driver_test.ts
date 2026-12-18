@@ -461,3 +461,194 @@ Deno.test("svPmoveFill moves by the command and the player's own gravity", () =>
     client.waterJumpTime = 0;
   }
 });
+
+const { SOLID_PORTAL } = await import("../../src/sim/limits.ts");
+const { playerMove, pmTestPlayerPosition } = await import(
+  "../../src/sim/pmove/pmove.ts"
+);
+const { svMove } = await import("../../src/sim/world.ts");
+const { svInput, svRunStandardPlayerPhysics } = await import(
+  "../../src/server/qc_overrides.ts"
+);
+const { prGlobalStruct } = await import("../../src/vm/progs_state.ts");
+const { prGlobalVector } = await import("../../src/vm/progs.ts");
+const { OFS_PARM0, OFS_PARM1, OFS_RETURN } = await import(
+  "../../src/vm/opcodes.ts"
+);
+
+/** A SOLID_PORTAL edict, its hole size square, its box thin along x */
+function portalEdict(origin, angles, size = 128) {
+  const ent = edAlloc();
+  const half = size / 2;
+  ent.v.solid = SOLID_PORTAL;
+  ent.v.mins.set([0, -half, -half]);
+  ent.v.maxs.set([8, half, half]);
+  ent.v.size.set([8, size, size]);
+  ent.v.impulse = size;
+  ent.v.origin.set(origin);
+  ent.v.angles.set(angles);
+  svLinkEdict(sv.world, ent, false);
+  return ent;
+}
+
+Deno.test("svBuildPhysents adds every portal last, however far, but the player's own", () => {
+  const player = walker();
+  player.v.solid = SOLID_SLIDEBOX;
+  player.v.size.set([32, 32, 56]);
+  player.v.health = 100;
+  player.v.origin.set([0, 0, 0]);
+  svLinkEdict(sv.world, player, false);
+  const made = [];
+  try {
+    const near = box([100, 0, 0]);
+    const far = portalEdict([5000, 0, 0], [0, 90, 0]);
+    const other = portalEdict([-3000, 0, 0], [-90, 0, 0], 96);
+    const owned = portalEdict([0, 200, 0], [0, 0, 0]);
+    owned.v.owner = prEdictToProg(player);
+    const point = portalEdict([0, -200, 0], [0, 0, 0]);
+    point.v.size.set([0, 0, 0]);
+    made.push(near, far, other, owned, point);
+
+    svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
+    const got = infos();
+    assertJson(got.slice(-2), [far.index, other.index], "the portals, last");
+    assert(got.includes(near.index), "the box");
+    const pe = svPmove.physents[svPmove.numphysent - 1];
+    assert(pe.isportal, "a portal");
+    assertEqual(pe.size, 96, "its hole's size, .impulse");
+    assertJson([...pe.angles], [-90, 0, 0], "its angles");
+    assertEqual(pe.model, null, "a box");
+    for (let i = 0; i < svPmove.numphysent - 2; i++) {
+      assert(!svPmove.physents[i].isportal, `${i} is no portal`);
+    }
+
+    // with no transform to take a player through, none
+    const transform = svPmove.portalTransform;
+    try {
+      svPmove.portalTransform = null;
+      svBuildPhysents(svPmove, player, 0.1, sv_maxvelocity.value);
+      assert(!infos().includes(far.index), "no transform: no portals");
+    } finally {
+      svPmove.portalTransform = transform;
+    }
+  } finally {
+    for (const ent of made) edFree(ent);
+    player.v.solid = 0;
+    svLinkEdict(sv.world, player, false);
+  }
+});
+
+Deno.test("a player walks through a portal by its camera_transform, turned with it", () => {
+  const ent = walker();
+  const client = svs.clients[0];
+  const start = [...ent.v.origin];
+  const field = prExtfields.camera_transform;
+  // a function bound to a builtin stands in for the portal's QuakeC
+  const fnum = qcvm.prFunctions.findIndex((f, i) =>
+    i > 0 && f.firstStatement < 0
+  );
+  const builtin = -qcvm.prFunctions[fnum].firstStatement;
+  const saved = qcvm.prBuiltins[builtin];
+  const spot = spawnSpot();
+  // facing the player, 24 ahead of their origin
+  const portal = portalEdict([spot[0] + 24, spot[1], spot[2]], [0, 180, 0]);
+  const g = prGlobalStruct();
+  const calls = [];
+  try {
+    prExtfields.camera_transform = edFindFieldOffset("think");
+    portal.v.think = fnum;
+    qcvm.prBuiltins[builtin] = () => {
+      const pmOrigin = [...svPmove.origin];
+      calls.push({
+        self: g.self,
+        org: [...prGlobalVector(OFS_PARM0)],
+        angles: [...prGlobalVector(OFS_PARM1)],
+        forward: [...g.v_forward],
+        right: [...g.v_right],
+        up: [...g.v_up],
+      });
+      // runstandardplayerphysics in it moves no one
+      svRunStandardPlayerPhysics(ent);
+      assertJson([...svPmove.origin], pmOrigin, "#347 inside left pmove");
+      g.self = 0;
+      // out 64 back, turned a quarter to the left
+      const o = prGlobalVector(OFS_PARM0);
+      prGlobalVector(OFS_RETURN).set([o[0] - 64, o[1], o[2]]);
+      const turn = (v) => [-v[1], v[0], v[2]];
+      g.v_forward = turn(g.v_forward);
+      g.v_right = turn(g.v_right);
+      g.v_up = turn(g.v_up);
+    };
+
+    ent.v.health = 100;
+    svInput.msec = 100; // a step's command, which #347 would run
+    ent.v.origin.set(spot);
+    ent.v.velocity.set([320, 0, 0]);
+    ent.v.v_angle.set([0, 0, 0]);
+    client.cmd.forwardmove = 320;
+    g.self = prEdictToProg(ent);
+    svPmoveFill(client, ent, 100, 0, 0);
+    svBuildPhysents(svPmove, ent, 0.1, sv_maxvelocity.value);
+    playerMove(svPmove, svMovevars);
+    assertEqual(g.self, prEdictToProg(ent), "self restored");
+    svPmoveWriteBack(client, ent);
+
+    assertEqual(calls.length, 2, "the move, then the view");
+    const [move, view] = calls;
+    assertEqual(move.self, prEdictToProg(portal), "self is the portal");
+    assertNear(move.org[0], spot[0] + 24, 0.1, "parm0: where they hit it");
+    assertJson(move.angles, [0, 0, 0], "parm1: the view");
+    assert(move.forward[0] > 0, `v_forward: the velocity ${move.forward}`);
+    assert(move.right[0] > 0, `v_right: the rest ${move.right}`);
+    assertJson(move.up, [0, 0, -1], "v_up: gravity's direction");
+    assertJson(view.forward.map(Math.round), [1, 0, 0], "the view's forward");
+    assertJson(view.up.map(Math.round), [0, 0, 1], "the view's up");
+
+    assert(svPmove.crossedPortal, "crossed");
+    assertNear(svPmove.velocity[0], 0, 1e-3, "no speed along x");
+    assert(svPmove.velocity[1] > 0, `turned left: ${svPmove.velocity}`);
+    assert(svPmove.origin[0] < spot[0] - 30, `out back: ${svPmove.origin}`);
+    assertNear(ent.v.v_angle[1], 90, 1e-3, "v_angle turned");
+  } finally {
+    qcvm.prBuiltins[builtin] = saved;
+    svInput.msec = 0;
+    prExtfields.camera_transform = field;
+    edFree(portal);
+    ent.v.origin.set(start);
+    ent.v.velocity.set([0, 0, 0]);
+    ent.v.v_angle.set([0, 0, 0]);
+    ent.v.flags = 0;
+    client.cmd.forwardmove = 0;
+  }
+});
+
+Deno.test("svPmoveWriteBack keeps .oldorigin out of a portal's hole", () => {
+  const ent = walker();
+  const client = svs.clients[0];
+  const start = [...ent.v.origin];
+  const spot = spawnSpot();
+  const down = [spot[0], spot[1], spot[2] - 256];
+  const floor = svMove(sv.world, spot, ent.v.mins, ent.v.maxs, down, 0, ent);
+  assert(floor.fraction < 1, "a floor under the spawn");
+  // a portal in the floor, facing up, its box's top on the floor
+  const portal = portalEdict(
+    [spot[0], spot[1], floor.endpos[2] - 24],
+    [-90, 0, 0],
+  );
+  portal.v.mins.set([-64, -64, -8]);
+  portal.v.maxs.set([64, 64, 0]);
+  svLinkEdict(sv.world, portal, false);
+  try {
+    svBuildPhysents(svPmove, ent, 0.1, sv_maxvelocity.value);
+    // half into the floor, through the hole
+    svPmove.origin.set([spot[0], spot[1], floor.endpos[2] - 16]);
+    assert(pmTestPlayerPosition(svPmove, svPmove.origin), "fits the hole");
+    ent.v.oldorigin.set([1, 2, 3]);
+    svPmoveWriteBack(client, ent);
+    assertJson([...ent.v.oldorigin], [1, 2, 3], "in the hole: kept");
+  } finally {
+    edFree(portal);
+    ent.v.origin.set(start);
+    ent.v.flags = 0;
+  }
+});

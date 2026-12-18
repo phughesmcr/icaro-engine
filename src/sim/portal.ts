@@ -1,4 +1,4 @@
-// Origin: FTEQW engine/server/world.c
+// Origin: FTEQW engine/server/world.c; FTEQW engine/common/pmovetst.c
 /**
  * The hole a `SOLID_PORTAL` entity cuts in the world. A portal sits flush
  * with a surface, so the world behind it would stop a trace before it ever
@@ -10,6 +10,10 @@
  * reads it), facing along the portal's `angles`. It reaches from just behind
  * the plane to as far in front as the trace's box reaches behind its origin.
  * A box fits it only while its origin is 24 units inside each edge.
+ *
+ * The server's traces (world.ts) and player movement (pmove/pmove.ts) both cut
+ * it; pmove's version stops a trace that leaves the hole 1/32 short of the
+ * edge (`backoff`), as FTE's does.
  *
  * @module
  */
@@ -44,10 +48,15 @@ const planeDot = (p: Vec3Read, pl: Float64Array) =>
 
 /**
  * If `trace` (start to end, with the box mins..maxs) was clipped inside the
- * hole of the portal at `origin`, carry it on to the hole's edge. True when
- * the trace now ends just behind the portal's plane, where the portal is
- * what it hit.
+ * hole of the portal at `origin`, carry it on to the hole's edge, stopping
+ * `backoff` units short of it. True when the trace now ends just behind the
+ * portal's plane, where the portal is what it hit.
+ *
+ * Deviation: FTE's pmove version also moves `endpos` (not `fraction`) when the
+ * trace crosses the hole's front, which leaves the two disagreeing; here
+ * neither changes.
  * @see FTEQW engine/server/world.c World_PortalCSG
+ * @see FTEQW engine/common/pmovetst.c PM_PortalCSG
  */
 export function portalCSG(
   origin: Vec3Read,
@@ -58,6 +67,7 @@ export function portalCSG(
   start: Vec3Read,
   end: Vec3Read,
   trace: PortalCSGTrace,
+  backoff = 0,
 ): boolean {
   // only when the move hit something, the portal's parent surface
   if (trace.fraction === 1 && !trace.startsolid) return false;
@@ -108,7 +118,7 @@ export function portalCSG(
     const ds = planeDot(start, plane) - plane[3];
     const de = planeDot(end, plane) - plane[3];
     if (ds >= 0 && de < 0) {
-      let frac = ds / (ds - de);
+      let frac = (ds - backoff) / (ds - de);
       if (frac < bestfrac) {
         if (frac < 0) frac = 0;
         bestfrac = frac;

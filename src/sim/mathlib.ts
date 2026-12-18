@@ -2,7 +2,7 @@
  * Vector, matrix, plane, and integer math primitives (`dotProduct`,
  * `angleVectors`, `boxOnPlaneSide`, `rotatePointAroundVector`, etc.).
  *
- * Origin: WinQuake/mathlib.c; Ironwail Quake/gl_rmain.c
+ * Origin: WinQuake/mathlib.c; Ironwail Quake/gl_rmain.c; Quakespasm-Spiked Quake/mathlib.c
  *
  * @module
  */
@@ -359,6 +359,35 @@ export function angleVectors(
   up[0] = cr * sp * cy + -sr * -sy;
   up[1] = cr * sp * sy + -sr * cy;
   up[2] = cr * cp;
+}
+
+/**
+ * View angles (pitch down positive) that face `forward` with `up` overhead,
+ * into `angles`: angleVectors' inverse.
+ * @see Quakespasm-Spiked Quake/mathlib.c VectorAngles
+ */
+export function vectorAngles(
+  forward: Vec3Read,
+  up: Vec3Read,
+  angles: Vec3Write,
+): void {
+  const toDegrees = 180 / Math.PI;
+  if (forward[0] === 0 && forward[1] === 0) {
+    const sign = forward[2] > 0 ? -1 : 1;
+    angles[0] = sign * 90;
+    angles[1] = Math.atan2(sign * up[1], sign * up[0]) * toDegrees;
+    angles[2] = 0;
+    return;
+  }
+  const pitch = -Math.atan2(forward[2], Math.hypot(forward[0], forward[1]));
+  const yaw = Math.atan2(forward[1], forward[0]);
+  const sp = Math.sin(pitch), cp = Math.cos(pitch);
+  const sy = Math.sin(yaw), cy = Math.cos(yaw);
+  const left = -up[0] * sy + up[1] * cy;
+  const level = up[0] * sp * cy + up[1] * sp * sy + up[2] * cp;
+  angles[0] = pitch * toDegrees;
+  angles[1] = yaw * toDegrees;
+  angles[2] = -Math.atan2(left, level) * toDegrees;
 }
 
 /**

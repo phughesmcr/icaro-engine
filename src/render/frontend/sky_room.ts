@@ -1,4 +1,4 @@
-// Origin: Quakespasm-Spiked Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_rmain.c; Quakespasm-Spiked Quake/mathlib.c
+// Origin: Quakespasm-Spiked Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_rmain.c
 // Skyrooms (Quakespasm-Spiked): the settings, the `skyroom` command, the
 // camera, and what the passes keep between views (view_passes.ts draws the
 // room behind the sky surfaces).
@@ -8,6 +8,7 @@ import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import {
   angleVectors,
   rotatePointAroundVector,
+  vectorAngles,
   vectorNormalize,
 } from "../../sim/mathlib.ts";
 import { qAtof } from "../../util/tokenize.ts";
@@ -125,30 +126,5 @@ export function skyTurnView(
   angleVectors(viewangles, _skyForward, _skyRight, _skyUp);
   rotatePointAroundVector(_skyTurnedForward, _skyAxis, _skyForward, degrees);
   rotatePointAroundVector(_skyTurnedUp, _skyAxis, _skyUp, degrees);
-  skyVectorAngles(_skyTurnedForward, _skyTurnedUp, viewangles);
-}
-
-/** @see Quakespasm-Spiked Quake/mathlib.c VectorAngles */
-function skyVectorAngles(
-  forward: Float32Array,
-  up: Float32Array,
-  angles: Float32Array,
-): void {
-  const toDegrees = 180 / Math.PI;
-  if (forward[0] === 0 && forward[1] === 0) {
-    const sign = forward[2] > 0 ? -1 : 1;
-    angles[0] = sign * 90;
-    angles[1] = Math.atan2(sign * up[1], sign * up[0]) * toDegrees;
-    angles[2] = 0;
-    return;
-  }
-  const pitch = -Math.atan2(forward[2], Math.hypot(forward[0], forward[1]));
-  const yaw = Math.atan2(forward[1], forward[0]);
-  const sp = Math.sin(pitch), cp = Math.cos(pitch);
-  const sy = Math.sin(yaw), cy = Math.cos(yaw);
-  const left = -up[0] * sy + up[1] * cy;
-  const level = up[0] * sp * cy + up[1] * sp * sy + up[2] * cp;
-  angles[0] = pitch * toDegrees;
-  angles[1] = yaw * toDegrees;
-  angles[2] = -Math.atan2(left, level) * toDegrees;
+  vectorAngles(_skyTurnedForward, _skyTurnedUp, viewangles);
 }
