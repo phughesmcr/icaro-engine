@@ -32,6 +32,7 @@ const {
   hostWriteConfiguration,
 } = await import("../../src/host/startup.ts");
 const { hostState } = await import("../../src/host/host_state.ts");
+const { saveSetContent } = await import("../../src/platform/save_names.ts");
 const { storagePort } = await import(
   "../../src/platform/ports/userdata_port.ts"
 );
@@ -110,7 +111,10 @@ function clearStorage() {
   const stale = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (/^(quake_config|quake_cvar_|icaro_file_)/.test(key)) stale.push(key);
+    if (
+      /^(quake_config|quake_cvar_|icaro_file_|[a-z]+_config|[a-z]+_files_)/
+        .test(key)
+    ) stale.push(key);
   }
   for (const key of stale) localStorage.removeItem(key);
 }
@@ -177,6 +181,33 @@ Deno.test("id1 keeps the one saved config there was, and reads no other", () => 
   });
 });
 
+Deno.test("each base has its own saved config and writeconfig files, and reads no other's", () => {
+  const stored = {
+    quake_config: 'bind "w" "impulse 1"\n',
+    icaro_config: 'bind "w" "impulse 2"\n',
+    "icaro_file_keys.cfg": 'bind "a" "impulse 3"\n',
+    "icaro_files_keys.cfg": 'bind "a" "impulse 4"\n',
+  };
+  try {
+    // icaro_files_, as id's data's writeconfig files are icaro_file_
+    saveSetContent("static/icaro");
+    startup(stored, () => {
+      assertJson(storagePort.configKey(), "icaro_config", "key");
+      assertJson(bind("w"), "impulse 2", "its own config");
+      run("exec keys.cfg\n");
+      assertJson(bind("a"), "impulse 4", "its own writeconfig file");
+    });
+    saveSetContent("static/librequake");
+    startup(stored, () => {
+      assertJson(storagePort.configKey(), "librequake_config", "key");
+      assertJson(bind("w"), "+forward", "none of id's or Icaro's");
+    });
+  } finally {
+    saveSetContent("static");
+  }
+  startup(stored, () => assertJson(bind("w"), "impulse 1", "id's data's"));
+});
+
 Deno.test("a first run in hipnotic keeps WASD over its default.cfg", async () => {
   await mount("hipnotic", { "default.cfg": STOCK_CFG });
 
@@ -214,6 +245,27 @@ Deno.test("a mission pack's binds don't reach id1", () => {
     quake_config: id1,
     quake_config_hipnotic: 'bind "w" "impulse 2"\n',
   }, () => assertJson(bind("w"), "impulse 2", "its own over id1's"));
+
+  // over another base: its id1's, never id's data's
+  try {
+    saveSetContent("static/librequake");
+    const stored = {
+      quake_config: id1,
+      quake_config_hipnotic: 'bind "w" "impulse 2"\n',
+    };
+    startup(stored, () => {
+      assertJson(
+        storagePort.configKey(),
+        "librequake_config_hipnotic",
+        "key over librequake",
+      );
+      assertJson(bind("w"), "+forward", "no other base's");
+    });
+    stored.librequake_config = 'bind "w" "impulse 5"\n';
+    startup(stored, () => assertJson(bind("w"), "impulse 5", "its base's id1"));
+  } finally {
+    saveSetContent("static");
+  }
 });
 
 Deno.test("exec runs the game directory's writeconfig file, else id1's", () => {

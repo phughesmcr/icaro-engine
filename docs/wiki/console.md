@@ -52,7 +52,7 @@ A link's settings last for that page load and are never saved.
 | `maps`, `mods` (`games`), `game`, `randmap` | QS, IW | done | in a browser, `game` reloads the page |
 | `setpos`, `viewpos`, `condump`, `bindlist` | QS, IW | done | |
 | `writeconfig` | IW | done | leaves out Ironwail's `vid_restart` and `+mlook` lines |
-| A saved config for each game directory | id | done | archived cvars are also saved to browser storage when they change |
+| A saved config for each base and game directory | id | done | archived cvars are also saved to browser storage when they change, by game directory but not by base, so a base's first run starts with the values another base saved |
 | Command history kept between visits | QS | done | 64 lines, as QS and IW |
 | Paste (Ctrl+V, Shift+Ins), Ctrl+C to drop the line | QS, IW | done | |
 | Centred, fading notify lines (`con_notifycenter`, `con_notifyfade`, `con_notifyfadetime`) | IW | done | |
