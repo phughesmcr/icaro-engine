@@ -6,7 +6,11 @@ import { CommandLine } from "../../console/cmd_args.ts";
 import { conDPrintf, conWarning } from "../../console/print.ts";
 import { comLoadFileAsString } from "../../fs/game_files.ts";
 import { keyIsDown, keySetBinding } from "../../console/keys/keys.ts";
-import { keybindings, keyKeynumToString } from "../../console/keys/tables.ts";
+import {
+  KEY_COUNT,
+  keybindings,
+  keyKeynumToString,
+} from "../../console/keys/tables.ts";
 import {
   gamepadAltKey,
   K_BACKSPACE,
@@ -347,7 +351,7 @@ function mFindKeysForCommand(command: string) {
   const twokeys = [-1, -1];
   let count = 0;
 
-  for (let j = 0; j < 256; j++) {
+  for (let j = 0; j < KEY_COUNT; j++) {
     const b = keybindings[j];
     if (b == null) {
       continue;
@@ -369,7 +373,7 @@ function mFindKeysForCommand(command: string) {
  * @see WinQuake/menu.c M_UnbindCommand
  */
 function mUnbindCommand(command: string) {
-  for (let j = 0; j < 256; j++) {
+  for (let j = 0; j < KEY_COUNT; j++) {
     const b = keybindings[j];
     if (b == null) {
       continue;
@@ -501,7 +505,7 @@ function mKeysDrawRow(i: number, y: number) {
 
 // A key is held that is bound to +altmodifier
 function mAltModifierHeld(): boolean {
-  for (let key = 0; key < 256; key++) {
+  for (let key = 0; key < KEY_COUNT; key++) {
     if (keybindings[key] === "+altmodifier" && keyIsDown(key)) return true;
   }
   return false;
