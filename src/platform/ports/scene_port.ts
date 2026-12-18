@@ -336,21 +336,21 @@ export interface CoronaList {
 }
 
 /**
- * The dynamic lights the world's shader lights per pixel, by light slot (a
- * `data` entry per slot, MAX_DLIGHTS of them), and the clusters of the view's
- * frustum they reach (shared/dlight_clusters.ts).
+ * The dynamic lights the world's shader lights per pixel, packed one after the
+ * other (a `data` entry per light, MAX_DLIGHTS at most), and the clusters of
+ * the view's frustum they reach (shared/dlight_clusters.ts).
  */
 export interface DlightList {
-  /** The highest lit slot + 1; 0 when no light is lit (r_dynamic 0, flashblend). */
+  /** The number of lights listed; 0 when none is lit (r_dynamic 0, flashblend). */
   count: number;
   /**
-   * 8 floats a slot: origin, radius, then colour and minlight. A slot that is
-   * not lit has radius 0.
+   * 8 floats a light: origin, radius, then colour and minlight. The places
+   * from `count` on have radius 0.
    */
   readonly data: Float32Array;
   /**
    * 32 * 16 * 32 clusters (x fastest), two words each: bit n of word w is
-   * light slot w * 32 + n. Empty until a view's clusters are first built
+   * the light at place w * 32 + n of `data`. Empty until a view's clusters are first built
    * (r_dlightpixel off never makes it).
    */
   clusters: Uint32Array;

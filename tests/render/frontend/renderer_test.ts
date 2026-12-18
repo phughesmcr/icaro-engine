@@ -531,7 +531,9 @@ Deno.test("a changed r_dlightpixel builds the map again for the other way, and n
 
     cvarSet("r_dlightpixel", "1");
     calls.length = 0;
+    frontState.rFrameCount = 77; // the live models' stamps are in it
     port.beginFrame(72, false, 2);
+    assertEquals(frontState.rFrameCount, 77, "the frame count is kept");
     assertEquals(calls.filter((c) => c === "clearWorld").length, 1, "rebuilt");
     assertEquals(
       calls.some((c) => c.startsWith("skybox")),

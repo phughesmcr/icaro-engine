@@ -184,8 +184,12 @@ export const lightcolor = new Float32Array(3);
  * from Ironwail's clustered lights (shared/dlight_clusters.ts), not per
  * lightmap luxel on the CPU as in WinQuake. 0, the default, is the old way
  * exactly: no grid is built, and nothing of the per-pixel path is made or
- * compiled. Changing it builds the map's lightmaps and materials again, as at a
- * map's load (stains are lost). Icaro's: no reference engine has a switch,
+ * compiled, until it is first turned on; after that its grid, light uniforms
+ * and shader stay for the session (about 128 KB). Changing it builds the map's
+ * lightmaps and materials again (stains are lost, and the first frame after
+ * compiles the pipelines: a hitch). The per-pixel path caps the light at full
+ * (1 - the lightmap's), as GLQuake and Ironwail do; the old way can stack
+ * dynamic light over a bright wall. Icaro's: no reference engine has a switch,
  * Ironwail clusters always. Registered in startup.ts.
  */
 export const r_dlightpixel: CvarDesc = {

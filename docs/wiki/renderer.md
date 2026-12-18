@@ -187,9 +187,14 @@ Light and colour:
   every light that reaches it, in an `RG32UI` 3D texture; a pixel visits only the
   lights of its cell (`shared/dlight_clusters.ts`; Ironwail builds the grid in a
   compute shader, which WebGL2 lacks). Off, none of that is made: no grid, no 3D
-  texture, no uniforms, no shader variant. Changing the cvar builds the world's
-  lightmaps and materials again, as a map load does, so the stains are lost;
-  particles, sky and `r_bench` carry on. The live lights are packed, one after the
+  texture, no uniforms, no shader variant. Once it has been on, the grid (about
+  128 KB), the light uniforms and the shader stay for the session. Changing the
+  cvar builds the world's lightmaps and materials again, as a map load does, so
+  the stains are lost and, with no warm-up, the first frame after compiles the
+  pipelines (expect a hitch); particles, sky, `r_bench` and the frame count carry
+  on. The per-pixel path caps the light at full light, as GLQuake and Ironwail
+  do, where the default can stack dynamic light over a bright wall: a visible
+  difference with strong lights on bright walls. The live lights are packed, one after the
   other, as Ironwail packs them (not culled by the view's frustum, which a mirror
   would see past). In the per-pixel path, from WinQuake (Ironwail has these too):
   light is per pixel, not per lightmap luxel, and uses true distance, not
