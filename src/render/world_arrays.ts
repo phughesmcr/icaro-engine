@@ -30,7 +30,7 @@
 // repointed too.
 
 import * as THREE from "three";
-import { uniformArray } from "three/tsl";
+import { renderGroup, uniformArray } from "three/tsl";
 import { conPrintf } from "../console/print.ts";
 import type { UniformArrayNode } from "three/webgpu";
 import type { DecodedImage } from "../fs/image.ts";
@@ -284,7 +284,10 @@ export function worldarraysBuild(): void {
       );
     }
     cls.layerMap = cls.anims.length > 0 ?
-      uniformArray<"float">(new Array(cls.anims.length).fill(0), "float") :
+      // set once a frame (worldarraysAnimate): in the render group, one buffer
+      // written once a render, not one for every batch that reads it
+      uniformArray<"float">(new Array(cls.anims.length).fill(0), "float")
+        .setGroup(renderGroup) :
       null;
   }
 }

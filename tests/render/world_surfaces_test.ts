@@ -1416,8 +1416,9 @@ Deno.test("an inline model's entities share its loadWorld geometry, freed only a
 
     gl_brush.rReleaseBrushCache(brushCache(a));
     const shown = () =>
-      brushCache(b).brushGroup.children[0].material.userData.quakeWorld
-        .diffuseTexNode.value.id;
+      gl_materials.glWorldMaterialDiffuse(
+        brushCache(b).brushGroup.children[0].material,
+      ).id;
     assertEqual(shown(), 880101, "frame 0 shows the texture itself");
     b.frame = 1; // rebuilds b's group
     drawBrush(b, brushCache(b));
@@ -1672,7 +1673,9 @@ Deno.test("an animated world batch of its own takes the view's material frame", 
     frames[0] = rTextureAdd(shown);
     gl_world_meshes.rUpdateWorldTextureAnimations();
     assertEqual(
-      worldBatchedMeshes.every((b) => b.material.map === shown),
+      worldBatchedMeshes.every((b) =>
+        gl_materials.glWorldMaterialDiffuse(b.material) === shown
+      ),
       true,
       "each batch shows the table's frame",
     );

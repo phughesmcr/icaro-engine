@@ -7,7 +7,7 @@
 // web-only (warmup.ts).
 
 import * as THREE from "three";
-import { glSetWaterWarpTime } from "./materials.ts";
+import { glCreateAliasMaterial, glSetWaterWarpTime } from "./materials.ts";
 // gl_rmain.c globals from their owners, not scene_passes.ts, which imports this
 // module: the cvars and glquake.h constants from definitions.ts, frustum culling
 // and modelorg from frustum.ts
@@ -148,8 +148,40 @@ function rWarmupMesh(
   return mesh;
 }
 
+// Alias materials of one kind share one node build, so one stand-in per kind
+// builds it, and as long as a stand-in is held no model dying takes the build
+// with it (NodeManager drops a build when its last user is gone): a monster
+// spawning mid-game builds nothing. Their geometries have the attributes of
+// mesh.ts' (a pose pair, or a skeleton's bone indices and weights), and one
+// material is made for the opaque skins and one for the holey (alphaTest).
+let _warmAliasMeshes: THREE.Mesh[] | null = null;
+
+function rWarmupAliasMeshes(): THREE.Mesh[] {
+  if (_warmAliasMeshes !== null) return _warmAliasMeshes;
+  const attribute = (size: number) =>
+    new THREE.BufferAttribute(new Float32Array(3 * size), size);
+  const posed = new THREE.BufferGeometry();
+  for (const name of ["position", "pose1", "normal", "normal1"]) {
+    posed.setAttribute(name, attribute(3));
+  }
+  posed.setAttribute("uv", attribute(2));
+  const skinned = new THREE.BufferGeometry();
+  skinned.setAttribute("position", attribute(3));
+  skinned.setAttribute("normal", attribute(3));
+  skinned.setAttribute("uv", attribute(2));
+  skinned.setAttribute("boneIdx", attribute(4));
+  skinned.setAttribute("boneWt", attribute(4));
+  _warmAliasMeshes = [
+    rWarmupMesh(posed, glCreateAliasMaterial({})),
+    rWarmupMesh(posed, glCreateAliasMaterial({ alphaTest: 0.5 })),
+    rWarmupMesh(skinned, glCreateAliasMaterial({ skinned: true })),
+  ];
+  return _warmAliasMeshes;
+}
+
 export function rWarmupMeshes(level: WorldWarmup): THREE.Mesh[] {
   _warmMeshes.length = 0;
+  _warmMeshes.push(...rWarmupAliasMeshes());
   const water = level.waterTexture;
   const { hasSky } = level;
 

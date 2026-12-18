@@ -38,6 +38,7 @@ const { TR_BindClient, TR_BuildLightmaps } = await import(
 );
 const { cl } = await import("../../../src/client/session.ts");
 const world_meshes = await import("../../../src/render/world_meshes.ts");
+const gl_materials = await import("../../../src/render/materials.ts");
 const { worldBatchedMeshes } = await import(
   "../../../src/render/surface_state.ts"
 );
@@ -636,10 +637,10 @@ Deno.test("a wall draws its replacement image, whether it arrives before or afte
       const version = material.version;
       await upload.glWaitExternalTextures();
 
-      const shown = material.userData.quakeWorld.diffuseTexNode.value;
+      const { diffuse: shown, fullbright: glow } = gl_materials
+        .glBindWorldMaterial(material);
       assertEqual(shown.image.width, 4, "the image's size, early " + early);
       assertEqual(shown.image.data[0], 255, "the image's red");
-      const glow = material.userData.quakeWorld.fullbrightTexNode.value;
       assertEqual(glow.image.width, 2, "its glow, in a size of its own");
       assertEqual(glow.image.data[0], GLOW[0], "the glow's red");
       assertEqual(material.version, version, "no recompile");
@@ -704,7 +705,11 @@ Deno.test("a fence's replacement image keeps the alpha test", async () => {
     await upload.glWaitExternalTextures();
     const material = wallBatch("{__bars").material;
     assertEqual(material.alphaTest, world_meshes.FENCE_ALPHATEST, "alphaTest");
-    assertEqual(material.map.image.data[3], 0, "the image's alpha");
+    assertEqual(
+      gl_materials.glWorldMaterialDiffuse(material).image.data[3],
+      0,
+      "the image's alpha",
+    );
   });
 });
 
@@ -751,18 +756,19 @@ Deno.test("an animated wall draws the frames that have an image and the ones tha
     buildWorld(mod);
     await upload.glWaitExternalTextures();
     const { material } = wallBatch("+0__slip");
-    const state = material.userData.quakeWorld;
     const frames = threeTables.materials.texture;
     const m = frames.indexOf(textureNamed(mod, "+0__slip").glTexture);
     frames[m] = textureNamed(mod, "+1__slip").glTexture;
     world_meshes.rUpdateWorldTextureAnimations();
-    assertEqual(state.diffuseTexNode.value.image.width, 4, "the image");
-    assertEqual(state.fullbrightTexNode.value.image.width, 2, "its _luma");
-    assertEqual(state.uHasFullbright.value, 1, "lit by it");
+    let bound = gl_materials.glBindWorldMaterial(material);
+    assertEqual(bound.diffuse.image.width, 4, "the image");
+    assertEqual(bound.fullbright.image.width, 2, "its _luma");
+    assertEqual(bound.hasFullbright, 1, "lit by it");
     frames[m] = textureNamed(mod, "+0__slip").glTexture;
     world_meshes.rUpdateWorldTextureAnimations();
-    assertEqual(state.diffuseTexNode.value.image.width, 16, "the 8-bit frame");
-    assertEqual(state.uHasFullbright.value, 0, "with no glow");
+    bound = gl_materials.glBindWorldMaterial(material);
+    assertEqual(bound.diffuse.image.width, 16, "the 8-bit frame");
+    assertEqual(bound.hasFullbright, 0, "with no glow");
   });
 });
 
@@ -774,7 +780,9 @@ Deno.test("an image that arrives after a map change touches nothing on the new m
     ]);
     const second = wallMap(["__late"]); // the same name, no image
     buildWorld(loadMap(first.base, first.map));
-    const old = wallBatch("__late").material.map;
+    const old = gl_materials.glWorldMaterialDiffuse(
+      wallBatch("__late").material,
+    );
     model_mod.modClearAll();
     buildWorld(loadMap(second.base, second.map));
     const registered = _allGameTextures.length;
