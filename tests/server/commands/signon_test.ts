@@ -288,6 +288,7 @@ function joinAs(secret: Uint8Array): void {
     svs.clients[i].resumeSecret = null;
   }
   peer.queue.length = 0;
+  peer.waiting.length = 0;
   peer.reliable.length = 0;
   peer.connect(true, secret);
   // the harness's sockets and count, as the server holds them
@@ -612,6 +613,7 @@ Deno.test("a full room lets the guest in whose secret is a connected client's, a
     peer.arrive(SECRET_B);
     assertEquals(netCheckNewConnections(), null, "left queued");
     netState.netResumeQueued = 0;
+    peer.waiting.length = 0;
 
     // and the takeover runs, though no slot is free
     comeBack(SECRET_A);
@@ -648,7 +650,14 @@ Deno.test("status marks a held player, and kick from the console ends the hold a
   assert(status.includes("held"), "marked as held: " + status);
 
   const edict = peer.client.edict!;
+  const secret = Array.from(peer.client.resumeSecret!).join();
+  peer.refusedSecrets.length = 0;
   consoleOutput("kick wanderer");
+  assertEquals(
+    peer.refusedSecrets.map((s: Uint8Array) => Array.from(s).join()),
+    [secret],
+    "its secret is kept out by the driver, as a kicked address is",
+  );
   assert(!peer.client.held, "the hold ended");
   assertEquals(peer.client.resumeSecret, null, "its secret is forgotten");
   assertEquals(edict.v.solid, SOLID_NOT, "ClientDisconnect ran");
@@ -714,6 +723,68 @@ function signOnSeen(): Uint8Array[] {
   }
   return seen;
 }
+
+Deno.test("a held player who was moving stops: its last move isn't repeated", () => {
+  joinAs(SECRET_A);
+  const client = peer.client;
+  const edict = client.edict!;
+  // strafing and running with the jump and fire buttons down when it drops
+  client.cmd = { forwardmove: 400, sidemove: 400, upmove: 0 };
+  edict.v.button0 = 1;
+  edict.v.button2 = 1;
+  edict.v.impulse = 5;
+  lose();
+  assert(client.held);
+  assertEquals(client.cmd!.forwardmove, 0, "no forward move");
+  assertEquals(client.cmd!.sidemove, 0, "no side move");
+  assertEquals(edict.v.button0, 0, "no fire");
+  assertEquals(edict.v.button2, 0, "no jump");
+  assertEquals(edict.v.impulse, 0, "no impulse");
+
+  const x = edict.v.origin[0];
+  const y = edict.v.origin[1];
+  step(60);
+  const moved = Math.hypot(edict.v.origin[0] - x, edict.v.origin[1] - y);
+  assert(moved < 5, "it stood still, not " + moved + " units off");
+});
+
+Deno.test("a joiner queued before the room filled doesn't use up the allowance of a returning guest", () => {
+  joinAs(SECRET_A);
+  const maxclients = svs.maxclients;
+  svs.maxclients = 1; // the guest's slot is the only one
+  try {
+    netState.netResumeQueued = 0;
+    const joiner = peer.arrive(SECRET_B); // queued while a slot was free
+    const returning = peer.arrive(SECRET_A); // the full room lets it in
+    assertEquals(netCheckNewConnections(), joiner, "the joiner is first");
+    assertEquals(
+      netCheckNewConnections(),
+      returning,
+      "the returning guest is still let through",
+    );
+  } finally {
+    svs.maxclients = maxclients;
+    netState.netResumeQueued = 0;
+  }
+});
+
+Deno.test("a takeover tells the old connection to leave even with a reliable message in flight", () => {
+  joinAs(SECRET_A);
+  peer.reliable.length = 0;
+  peer.unreliable.length = 0;
+  peer.setCanSend(false);
+  try {
+    comeBack(SECRET_A);
+  } finally {
+    peer.setCanSend(true);
+  }
+  assert(
+    (peer.unreliable as Uint8Array[]).some((m) =>
+      m[m.length - 1] === svc_disconnect
+    ),
+    "svc_disconnect went out without waiting for the reliable one",
+  );
+});
 
 Deno.test("a held client gets the normal drop, ClientDisconnect included, when the server shuts down", () => {
   joinAs(SECRET_A);

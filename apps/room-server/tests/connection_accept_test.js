@@ -19,6 +19,16 @@ Deno.test("a second socket for a secret already waiting is refused", () => {
     "another secret is not held back",
   );
   assert(accept.newSocket(null) !== null, "no secret is not held back");
+  // one whose transport has died doesn't keep the place from a quick retry
+  first.lost = true;
+  assert(accept.newSocket(secret) !== null, "a dead one is skipped");
+  first.lost = false;
+  first.disconnected = true;
+  assert(accept.newSocket(secret) !== null, "a closed one is skipped");
+  first.disconnected = false;
+  first.driverdata = { dead: true };
+  assert(accept.newSocket(secret) !== null, "a dead connection is skipped");
+  first.driverdata = null;
   accept.pending.length = 0;
   assert(
     accept.newSocket(secret) !== null,

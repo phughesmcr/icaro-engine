@@ -21,6 +21,7 @@ import {
   netClose,
   netSendMessage,
   netSendToAll,
+  netSendUnreliableMessage,
 } from "../net/driver.ts";
 import { netState } from "../net/globals.ts";
 import { szClear } from "../net/sizebuf.ts";
@@ -207,11 +208,18 @@ export function svHoldClient(
   const time = quiet ? sv_holdtime.value : sv_holdtime_closed.value;
   if (force === false && time <= 0) return false;
   sysPrintf("Client %s lost; holding its place\n", client.name);
-  if (force && netCanSendMessage(sock)) {
+  if (force) {
     // taken over while its connection is still open (a duplicated tab, a
-    // retry): tell it to leave, so that it doesn't retry for the place
-    msgWriteByte(client.message, svc_disconnect);
-    netSendMessage(sock, client.message);
+    // retry): tell it to leave, so that it doesn't retry for the place. With
+    // a reliable message still in flight, an unreliable one gets it out.
+    if (netCanSendMessage(sock)) {
+      msgWriteByte(client.message, svc_disconnect);
+      netSendMessage(sock, client.message);
+    } else {
+      szClear(client.datagram);
+      msgWriteByte(client.datagram, svc_disconnect);
+      netSendUnreliableMessage(sock, client.datagram);
+    }
   }
   netClose(sock);
   client.netconnection = null;
@@ -224,6 +232,21 @@ export function svHoldClient(
   client.heldSince = hostTiming.realtime;
   client.heldUntil = hostTiming.realtime + Math.max(time, 0);
   client.dropasap = false;
+  // it sends no moves now: what it was doing stops, as a client's does when
+  // svRunClients finds it unspawned
+  if (client.cmd != null) {
+    client.cmd.forwardmove = 0;
+    client.cmd.sidemove = 0;
+    client.cmd.upmove = 0;
+  }
+  if (client.lastcmd != null) {
+    client.lastcmd.forwardmove = 0;
+    client.lastcmd.sidemove = 0;
+    client.lastcmd.upmove = 0;
+  }
+  client.edict.v.button0 = 0;
+  client.edict.v.button2 = 0;
+  client.edict.v.impulse = 0;
   szClear(client.message);
   szClear(client.datagram);
   return true;

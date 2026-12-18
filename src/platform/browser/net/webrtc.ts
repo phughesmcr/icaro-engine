@@ -341,6 +341,8 @@ const RTC_REMOVED_REASON = "The host removed you";
 
 // Joiners this room's host kicked, by peerKey, until its server shuts down
 const rtcRefused = new Set<string>();
+/** Secrets of kicked players who had no connection (kept per room, never logged) */
+let rtcRefusedSecrets: Uint8Array[] = [];
 
 /** A joiner a server in a Worker took from the page (rtcAdoptPeer). */
 export interface RTCAdoptedPeer {
@@ -622,6 +624,7 @@ export function rtcShutdown(): void {
   rtcListening = false;
   rtcInitialized = false;
   rtcRefused.clear();
+  rtcRefusedSecrets = [];
 }
 
 /**
@@ -636,6 +639,12 @@ export function rtcRefuse(sock: QSocket): void {
 /** The room ended with its server: the next one starts with nobody refused. */
 export function rtcForgetRefused(): void {
   rtcRefused.clear();
+  rtcRefusedSecrets = [];
+}
+
+/** Host: refuses the browser that holds secret (a kicked held player). */
+export function rtcRefuseSecret(secret: Uint8Array): void {
+  rtcRefusedSecrets.push(secret.slice());
 }
 
 /**
@@ -1480,7 +1489,13 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
   }
 
   // Before "Server is full", which a joiner retries
-  if (conn.peerKey !== null && rtcRefused.has(conn.peerKey)) {
+  if (
+    (conn.peerKey !== null && rtcRefused.has(conn.peerKey)) ||
+    netSecretPending(
+      rtcRefusedSecrets.map((s) => ({ resumeSecret: s })),
+      hello.secret,
+    )
+  ) {
     conPrintf("Refusing %s: removed from this room\n", conn.address);
     _rtcReject(conn, RTC_REMOVED_REASON);
     return;

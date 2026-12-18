@@ -40,6 +40,8 @@ export interface QSocket {
    * saved.
    */
   resumeSecret: Uint8Array | null;
+  /** web-only: a full room let it in for a returning guest (netResumeQueued) */
+  resumeAdmitted: boolean;
   canSend: boolean;
   driver: number;
   /** the driver's own connection state (C: void *driverdata) */

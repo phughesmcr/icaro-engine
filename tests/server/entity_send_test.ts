@@ -220,6 +220,16 @@ Deno.test("SV_WritePlayersToClient sends a held player as a live, silent client,
       info = readPlayerinfo(write());
       assert((info.flags & PF_DEAD) !== 0, "dead once it is");
 
+      // held between its spawn and its begin: its body is solid too
+      body.v.health = 100;
+      svs.clients[1] = clientOf(2, {
+        held: true,
+        heldInLevel: true,
+        spawned: false,
+      });
+      info = readPlayerinfo(write());
+      assertEqual(info.flags & PF_DEAD, 0, "alive though not yet begun");
+
       // held for a level it isn't in yet (signing on): not its body
       body.v.health = 100;
       svs.clients[1] = clientOf(2, { held: true, heldInLevel: false });

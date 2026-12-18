@@ -715,6 +715,43 @@ Deno.test("RTC: two hellos with one secret in a frame, the second is refused", a
   }
 });
 
+Deno.test("RTC: a refused secret is turned away until the room ends, another is not", async () => {
+  const teardown = setup();
+  try {
+    const lobby = makeLobby({ relay: false });
+    rtc.rtcSetSignaller(lobby);
+    const secret = crypto.getRandomValues(new Uint8Array(16));
+    rtc.rtcRefuseSecret(secret);
+
+    const kicked = await rawJoiner("kicked", lobby);
+    kicked.reliable.send(helloBytes(ICARO_REVISION, secret));
+    await waitFor(() => kicked.received.length === 1, 1000, "reply");
+    const reply = net_framing.netParseHandshakeReply(kicked.received[0]);
+    assertEqual(reply.status, net_framing.HANDSHAKE_REJECT, "refused");
+    assertEqual(reply.reason, "The host removed you");
+
+    const other = await rawJoiner("other", lobby);
+    other.reliable.send(helloBytes());
+    await waitFor(() => other.received.length === 1, 1000, "reply");
+    assertEqual(
+      net_framing.netParseHandshakeReply(other.received[0]).status,
+      net_framing.HANDSHAKE_ACCEPT,
+    );
+
+    rtc.rtcForgetRefused();
+    const again = await rawJoiner("again", lobby);
+    again.reliable.send(helloBytes(ICARO_REVISION, secret));
+    await waitFor(() => again.received.length === 1, 1000, "reply");
+    assertEqual(
+      net_framing.netParseHandshakeReply(again.received[0]).status,
+      net_framing.HANDSHAKE_ACCEPT,
+      "the next room starts with nobody refused",
+    );
+  } finally {
+    await teardown();
+  }
+});
+
 Deno.test("RTC: a hello the server never accepts is freed after the pending timeout", async () => {
   const teardown = setup();
   try {

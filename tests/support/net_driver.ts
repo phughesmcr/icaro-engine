@@ -202,6 +202,8 @@ export async function serverPeer(
   const { openSocket } = await import("./net_sockets.ts");
 
   const queue = [];
+  const waiting = [];
+  const refusedSecrets = [];
   const reliable = [];
   const unreliable = [];
   const driver = net.MAX_NET_DRIVERS - 1;
@@ -213,6 +215,7 @@ export async function serverPeer(
     return 1;
   };
   let lost = false;
+  let canSend = true;
   net.netDrivers[driver] = {
     initialized: true,
     qGetMessage() {
@@ -225,7 +228,8 @@ export async function serverPeer(
     },
     qSendMessage: keep(reliable),
     sendUnreliableMessage: keep(unreliable),
-    canSendMessage: () => true,
+    refuseSecret: (secret) => refusedSecrets.push(secret),
+    canSendMessage: () => canSend,
     canSendUnreliableMessage: () => true,
     // its one socket is opened by connect()
     checkNewConnections: () => null,
@@ -242,6 +246,12 @@ export async function serverPeer(
   let signedOn = false;
   return {
     queue,
+    waiting,
+    refusedSecrets,
+    /** whether the connection takes a reliable message now */
+    setCanSend(can) {
+      canSend = can;
+    },
     client,
     /** the connection dies: the server's next read of it fails */
     lose() {
@@ -273,10 +283,9 @@ export async function serverPeer(
       }
       netState.netNumDrivers = net.MAX_NET_DRIVERS;
       netState.listening = true;
-      net.netDrivers[driver].checkNewConnections = () => {
-        net.netDrivers[driver].checkNewConnections = () => null;
-        return sock;
-      };
+      waiting.push(sock);
+      net.netDrivers[driver].checkNewConnections = () =>
+        waiting.shift() ?? null;
       return sock;
     },
     connect(signs = signedOn === false, connSecret = secret) {

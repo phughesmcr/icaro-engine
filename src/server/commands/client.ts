@@ -19,7 +19,7 @@ import { cmdArgc, cmdArgs, cmdArgv } from "../../console/cmd.ts";
 import { svDropClient } from "../client_drop.ts";
 import { type Client, NUM_PING_TIMES, sv, svs, svUser } from "../state.ts";
 import { netIsLocalServerSocket } from "../../net/transports.ts";
-import { netRefuse } from "../../net/driver.ts";
+import { netRefuse, netRefuseSecret } from "../../net/driver.ts";
 import { svBroadcastPrintf, svClientPrintf } from "../messages.ts";
 import { prGlobalStruct } from "../../vm/progs_state.ts";
 import {
@@ -365,6 +365,8 @@ export function svKickF(
 
     // Web addition: C's kick only drops
     netRefuse(target!.netconnection); // null for a held player: no one to tell
+    // a held player has no connection to refuse: keep out its secret
+    if (target!.held) netRefuseSecret(target!.resumeSecret);
     svDropClient(target!, false, "kicked");
   }
 }

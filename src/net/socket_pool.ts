@@ -47,7 +47,10 @@ export function netNewQSocket(
   sock.connecttime = netState.netTime;
   sock.lastMessageTime = netState.netTime;
   netState.netActiveSockets.add(sock);
-  if (resumes) netState.netResumeQueued++;
+  if (resumes) {
+    sock.resumeAdmitted = true;
+    netState.netResumeQueued++;
+  }
   return sock;
 }
 

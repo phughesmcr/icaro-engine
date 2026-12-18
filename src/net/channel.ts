@@ -147,17 +147,26 @@ export function netRevisionMismatch(theirs: number, who: string): string {
 /**
  * Whether one of the sockets waiting to be accepted came with secret: a second
  * hello with it, in the same frame, is refused, so that one place has one
- * claimant (svCheckForNewClients takes them in order). Constant time in the
+ * claimant (svCheckForNewClients takes them in order); one whose transport
+ * has died doesn't count. Constant time in the
  * secret, which is never logged.
  */
 export function netSecretPending(
-  waiting: readonly { resumeSecret: Uint8Array | null }[],
+  waiting: readonly {
+    resumeSecret: Uint8Array | null;
+    lost?: boolean;
+    disconnected?: boolean;
+    driverdata?: unknown;
+  }[],
   secret: Uint8Array | null,
 ): boolean {
   if (secret === null) return false;
   let found = false;
   for (const sock of waiting) {
     const kept = sock.resumeSecret;
+    // a socket whose transport has died claims nothing: a quick retry is let in
+    if (sock.lost === true || sock.disconnected === true) continue;
+    if ((sock.driverdata as { dead?: boolean } | null)?.dead === true) continue;
     if (kept === null || kept.length !== secret.length) continue;
     let diff = 0;
     for (let i = 0; i < kept.length; i++) diff |= kept[i] ^ secret[i];

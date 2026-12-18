@@ -508,10 +508,8 @@ export function svWritePlayersToClient(
     // state, not the leaver's last move.
     // A held player (its connection lost, its place kept) is a silent client:
     // alive and solid to prediction, with no live command
-    const held = cl.held === true && cl.heldInLevel === true &&
-      cl.spawned === true;
-    const gone = (cl.active === false && held === false) ||
-      cl.spawned === false;
+    const held = cl.held === true && cl.heldInLevel === true;
+    const gone = held ? false : cl.active === false || cl.spawned === false;
     const still = gone || held; // no moves: not aged, no stale command
     if (gone && (ent.free || svHasNoModel(ent))) {
       continue;

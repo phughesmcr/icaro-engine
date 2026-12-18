@@ -32,6 +32,8 @@ export class NetSocket implements QSocket {
   lostReason = "";
   /** the secret of the client's hello, or null (QSocket.resumeSecret) */
   resumeSecret: Uint8Array | null = null;
+  /** web-only: a full room let it in for a returning guest (netResumeQueued) */
+  resumeAdmitted = false;
   canSend = true;
   /** its driver's index in netDrivers */
   driver = 0;
@@ -112,6 +114,11 @@ export interface NetDriver {
    * driver can know it again
    */
   refuse?: (sock: NetSocket) => void;
+  /**
+   * Web addition: keeps out the browser that holds this secret (a kicked
+   * player whose connection was already gone) until forgetRefused
+   */
+  refuseSecret?: (secret: Uint8Array) => void;
   forgetRefused?: () => void;
   /** @see WinQuake/net.h net_driver_t.Shutdown */
   shutdown: () => void;

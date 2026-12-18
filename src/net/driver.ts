@@ -109,7 +109,7 @@ export function netCheckNewConnections(): NetSocket | null {
     const ret = netDrivers[i].checkNewConnections();
     if (ret != null) {
       netFakeForget(ret); // a pooled qsocket that was once a client's
-      if (netState.netResumeQueued > 0 && ret.resumeSecret !== null) {
+      if (netState.netResumeQueued > 0 && ret.resumeAdmitted) {
         netState.netResumeQueued--;
       }
       return ret;
@@ -143,6 +143,17 @@ function netHasFreeClientSlot(): boolean {
 export function netRefuse(sock: NetSocket | null): void {
   if (sock === null || sock.disconnected) return;
   netDrivers[sock.driver].refuse?.(sock);
+}
+
+/**
+ * Web addition: `kick` of a held player, who has no connection to refuse: its
+ * secret stays out as a kicked connection's address would.
+ */
+export function netRefuseSecret(secret: Uint8Array | null): void {
+  if (secret === null) return;
+  for (let d = 0; d < netState.netNumDrivers; d++) {
+    netDrivers[d].refuseSecret?.(secret);
+  }
 }
 
 /** Web addition: the server shut down, and its room with it. */
