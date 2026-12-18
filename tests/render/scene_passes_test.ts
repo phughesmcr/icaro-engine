@@ -1,5 +1,5 @@
 // scene_passes.ts: rInit, the view model's chase cvar, the instance rows'
-// draws, dlight coronas and sprite materials.
+// draws, dlight coronas, sprite materials and the world scene's matrices.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertNear } from "../support/assert.ts";
@@ -977,5 +977,32 @@ Deno.test("each pass gives the GPU the changed lightmaps and light styles", asyn
     clFrame.numvisedicts = oldVisedicts;
     cl.worldmodel = oldWorld;
     frontState.rWorldEntity = oldEntity;
+  }
+});
+
+Deno.test("the world scene's static objects follow XR's scale, and back", async () => {
+  const { rSetStatic } = await import("../../src/render/surface_state.ts");
+  const t = threeScene.tables.instances;
+  const oldCount = t.count;
+  const oldScene = rState.scene;
+  try {
+    gl_rmain.rInit(); // makes the scene
+    TR_BindClient();
+    t.count = 0;
+    const world = rSetStatic(new THREE.Group());
+    rState.scene.add(world);
+    const frame = () => {
+      gl_rmain.rDrawPass("view");
+      rState.scene.updateMatrixWorld(); // what render() does
+      return world.matrixWorld.elements[0];
+    };
+    assertEqual(frame(), 1, "unscaled");
+    rState.scene.scale.setScalar(0.5);
+    assertEqual(frame(), 0.5, "in a session");
+    rState.scene.scale.setScalar(1);
+    assertEqual(frame(), 1, "after it");
+  } finally {
+    rState.scene = oldScene;
+    t.count = oldCount;
   }
 });
