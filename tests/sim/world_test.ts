@@ -1129,3 +1129,80 @@ Deno.test("a portal's brushes are clipped by a box trace's origin only", () => {
     }
   });
 });
+
+Deno.test("an entity in a portal's hole still blocks a trace", () => {
+  withSavedServer(() => {
+    const { box } = setupPortalWall();
+    const block = sv.edicts[3];
+    block.v.origin.set([112, 50, 0]);
+    block.v.mins.set([-8, -8, -8]);
+    block.v.maxs.set([8, 8, 8]);
+    block.v.solid = SOLID_BBOX;
+    svLinkEdict(sv.world, block, false);
+    box.v.mins.set([-16, -16, -24]);
+    box.v.maxs.set([16, 16, 32]);
+    box.v.solid = SOLID_SLIDEBOX;
+    // from inside the wall, in the hole, sideways into the block
+    for (const x of [111.9, 120]) {
+      box.v.origin.set([x, 0, 0]);
+      svLinkEdict(sv.world, box, false);
+      const trace = svMove(
+        sv.world,
+        box.v.origin,
+        box.v.mins,
+        box.v.maxs,
+        new Float32Array([x, 40, 0]),
+        MOVE_NORMAL,
+        box,
+      );
+      assert(trace.ent === block, `x ${x}: the block (${trace.ent?.index})`);
+      assertNear(trace.endpos[1], 26, 0.1, `x ${x}: at the block`);
+    }
+  });
+});
+
+Deno.test("a point trace crosses a portal's plane, or ends in its hole", () => {
+  withSavedServer(() => {
+    const { portal } = setupPortalWall();
+    portal.v.mins.fill(0);
+    portal.v.maxs.fill(0);
+    svLinkEdict(sv.world, portal, false);
+    const crossing = traceAt(0, MOVE_NORMAL);
+    assert(crossing.ent === portal, "crossing: the portal");
+    assertNear(crossing.endpos[0], 128.125, 0.01, "crossing: just behind");
+
+    // into the hole, short of the plane: nothing stops it
+    const zero = new Float32Array(3);
+    const short = svMove(
+      sv.world,
+      new Float32Array([0, 0, 0]),
+      zero,
+      zero,
+      new Float32Array([128.1, 0, 0]),
+      MOVE_NORMAL,
+      null,
+    );
+    assertEqual(short.fraction, 1, "short: the whole way");
+    assert(short.ent === null, `short: hits nothing (${short.ent?.index})`);
+  });
+});
+
+Deno.test("a box in a portal's hole stops at its side", () => {
+  withSavedServer(() => {
+    const { world } = setupPortalWall();
+    const trace = svMove(
+      sv.world,
+      new Float32Array([120, 0, 0]),
+      new Float32Array([-16, -16, -24]),
+      new Float32Array([16, 16, 32]),
+      new Float32Array([120, 100, 0]),
+      MOVE_NORMAL,
+      null,
+    );
+    // the hole's side, 24 in from its edge, is the box's 16 and 8 to spare
+    assert(trace.ent === world, "the wall");
+    assert(!trace.startsolid && !trace.allsolid, "not stuck");
+    assertNear(trace.endpos[1], 40, 0.01, "at the side");
+    assertNear(trace.plane.normal[1], -1, 1e-6, "facing back");
+  });
+});

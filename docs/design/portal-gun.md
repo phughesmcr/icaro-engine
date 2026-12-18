@@ -194,9 +194,10 @@ Findings that change the later stages:
 **1. Server collision. Reviewer.**
 - `SOLID_PORTAL` (`src/sim/limits.ts`) and FTE's `World_PortalCSG`
   (`src/sim/portal.ts`), whose hole is `.impulse` units square.
-- Portals linked in their own list (`World.portalEdicts`) and clipped after
-  every other entity in `svMoveInto`, so `svTestEntityPosition` cuts the hole
-  too. A portal's brushes are clipped by a trace's origin only, and a portal
+- Portals linked in their own list (`World.portalEdicts`). `svMoveInto` cuts
+  their holes out of the world's trace before clipping any entity, so a
+  monster or door in a hole still blocks (FTE cuts after, a deviation), and
+  clips the portals last. `svTestEntityPosition` cuts the hole too. A portal's brushes are clipped by a trace's origin only, and a portal
   never leaves a trace starting in solid.
 - Left out:
   - The `camera_transform` field moves to stage 2, its first reader.

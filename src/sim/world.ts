@@ -590,8 +590,9 @@ export function svLinkEdict(
     return;
   }
 
-  // a portal is linked apart, and clipped after everything else
+  // We use _owner on the link to reference back to the edict (EDICT_FROM_AREA)
   (ent.area as AreaLink)._owner = ent;
+  // a portal is linked apart, and clipped after everything else
   if (ent.v.solid === SOLID_PORTAL) {
     insertLinkBefore(ent.area, world.portalEdicts);
     if (touchTriggers) svTouchLinks(world, ent);
@@ -614,8 +615,6 @@ export function svLinkEdict(
   }
 
   // link it in
-  // We use _owner on the link to reference back to the edict (EDICT_FROM_AREA)
-  (ent.area as AreaLink)._owner = ent;
   if (ent.v.solid === SOLID_TRIGGER || ent.v.solid === SOLID_BSPTRIGGER) {
     insertLinkBefore(ent.area, node.triggerEdicts);
   } else {
@@ -1166,12 +1165,17 @@ function portalHasModel(world: World, ent: Edict): boolean {
 }
 
 /**
- * svClipToLinks for the portals, after every other entity: each portal cuts
- * its hole out of the trace so far, then is clipped itself
+ * svClipToLinks for the portals. With `cut`, each portal cuts its hole out of
+ * the world's trace; without, each is clipped as an entity.
+ *
+ * Deviation: FTE clips each portal after every other entity, and cuts its
+ * hole out of the trace so far, which lets a trace pass through a monster or
+ * door standing in the hole. svMoveInto cuts the holes out of the world's
+ * trace before any entity instead, and clips the portals after them all.
  * @see FTEQW engine/server/world.c World_ClipToLinks
  * @see FTEQW engine/server/world.c World_Move
  */
-function svClipToPortals(world: World, clip: MoveClip): void {
+function svClipToPortals(world: World, clip: MoveClip, cut: boolean): void {
   const list = world.portalEdicts;
   const passedict = clip.passedict;
   const boxmins = clip.boxmins;
@@ -1195,10 +1199,10 @@ function svClipToPortals(world: World, clip: MoveClip): void {
     ) {
       continue;
     }
-    if (passedict && passedict._floatView[EV_SIZE] && !tf[EV_SIZE]) {
+    if (passedict !== null && passedict._floatView[EV_SIZE] && !tf[EV_SIZE]) {
       continue; // points never interact
     }
-    if (passedict) {
+    if (passedict !== null) {
       // don't clip against own missiles, or the owner (svClipToLinks)
       if (worldDeps.prProgToEdict(touch._intView[EV_OWNER]) === passedict) {
         continue;
@@ -1207,6 +1211,11 @@ function svClipToPortals(world: World, clip: MoveClip): void {
       if (passOwner !== 0 && worldDeps.prProgToEdict(passOwner) === touch) {
         continue;
       }
+    }
+
+    if (!cut) {
+      svClipToTouch(touch, clip, touch.v.origin);
+      continue;
     }
 
     // don't let the world stop the trace inside the portal's hole
@@ -1223,9 +1232,11 @@ function svClipToPortals(world: World, clip: MoveClip): void {
       )
     ) {
       clip.trace.ent = touch;
+    } else if (clip.trace.fraction === 1 && !clip.trace.startsolid) {
+      // Deviation: a trace the hole lets through hits nothing; FTE keeps
+      // naming the world, and svPushEntity would call an impact with it
+      clip.trace.ent = null;
     }
-
-    svClipToTouch(touch, clip, touch.v.origin);
   }
 }
 
@@ -1540,11 +1551,11 @@ export function svMoveInto(
   // create the bounding box of the entire move
   svMoveBounds(start, clip.mins2, clip.maxs2, end, clip.boxmins, clip.boxmaxs);
 
-  // clip to entities
+  // clip to entities, the portals' holes cut out of the world first
+  const portals = world.portalEdicts.next !== world.portalEdicts;
+  if (portals) svClipToPortals(world, clip, true);
   svClipToLinks(world.areanodes[0], clip);
-  if (world.portalEdicts.next !== world.portalEdicts) {
-    svClipToPortals(world, clip);
-  }
+  if (portals) svClipToPortals(world, clip, false);
 
   return clip.trace;
 }
