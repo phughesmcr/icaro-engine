@@ -119,6 +119,7 @@ import {
   sv,
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
+  svClientPlays,
   svs,
   svUser,
 } from "./state.ts";
@@ -144,7 +145,12 @@ import {
 /** What a client's message handling calls out to; src/wire/server.ts installs it. */
 export interface PlayerDeps {
   /** host.c in C, client_drop.ts here: drops host_client */
-  svDropClient(client: Client, crash: boolean, reason?: string): void;
+  svDropClient(
+    client: Client,
+    crash: boolean,
+    reason?: string,
+    hold?: boolean | "silent",
+  ): void;
   /** the local player's client, wherever it runs */
   localClient(): { readonly inGame: boolean };
 }
@@ -860,7 +866,7 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
     // revision 6: its shots find the others where its frame drew them
     const viewtime = svAntilagClampViewtime(client, m.viewtime);
     svAntilagBegin(client.edict!, viewtime);
-    for (let i = 0; i < steps && client.active; i++) {
+    for (let i = 0; i < steps && svClientPlays(client); i++) {
       const impulse = i === 0 ? m.impulse : 0;
       svApplyMove(client, m, impulse);
       svInputStep(step, m.buttons, impulse, m.sequence);
@@ -915,7 +921,7 @@ function svRunPostThink(client: Client): void {
   if (_postClient !== client) return;
   _postClient = null;
   const ent = client.edict;
-  if (!client.active || ent === null || ent.free) return;
+  if (!svClientPlays(client) || ent === null || ent.free) return;
   const frametime = hostTiming.hostFrametime;
   const globals = qcvm.prGlobalStruct;
   const qcframetime = globals !== null ? globals.frametime : 0;
@@ -1323,14 +1329,22 @@ export function svRunClients(): void {
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
 
-    if (!client.active) {
+    if (!svClientPlays(client)) {
       continue;
     }
 
     svUser.svPlayer = client.edict;
 
-    if (!svReadClientMessage(client)) {
-      playerDeps.svDropClient(client, false, svReadFailure); // client misbehaved...
+    // a held client has no connection to read: it sends no moves
+    if (client.active && !svReadClientMessage(client)) {
+      // a lost connection (no reason) holds the place; a misbehaving or
+      // leaving client doesn't
+      playerDeps.svDropClient(
+        client,
+        false,
+        svReadFailure,
+        svReadFailure === "",
+      );
       continue;
     }
 

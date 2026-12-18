@@ -372,7 +372,7 @@ function _onHello(
 
   // The allocator counts sockets still waiting to be accepted, so it never
   // hands out more sockets than there are free client slots (NET-1).
-  const sock = accept.newSocket();
+  const sock = accept.newSocket(hello.secret);
   if (sock === null) {
     joinLog("Join refused", conn.address, "server is full");
     _rejectConnection(conn, "Server is full");
@@ -392,6 +392,7 @@ function _onHello(
   // DATAGRAM_MTU (1400), what Ironwail's SV_SendClientDatagram (sv_main.c,
   // from FitzQuake) gives every nonlocal client.
   sock.maxdatagram = NET_MAXMESSAGE;
+  sock.resumeSecret = hello.secret;
   conn.sock = sock;
 
   _sendHandshakeReply(conn, HANDSHAKE_ACCEPT, "");
