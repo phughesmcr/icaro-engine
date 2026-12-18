@@ -287,6 +287,20 @@ Deno.test("R_BuildWorldMeshes shares a material across a key's regions and one t
     const { version } = index;
     near.onBeforeRender();
     assertEqual(index.version, version, "nothing changed, nothing to upload");
+    const before = index.array.slice();
+    // nothing visible: an empty draw
+    for (let i = 0; i < 2; i++) near.setVisibleAt(i, false);
+    near.onBeforeRender();
+    assertEqual(near.geometry.drawRange.count, 0, "no surface, no draw");
+    // hide-all then show-all comes back to the full draw, same indices
+    for (let i = 0; i < 2; i++) near.setVisibleAt(i, true);
+    near.onBeforeRender();
+    assertEqual(near.geometry.drawRange.count, all, "all shown again");
+    assertEqual(
+      index.array.every((v, i) => v === before[i]),
+      true,
+      "the same index as before",
+    );
   } finally {
     gl_world_meshes.rDisposeWorldBatches();
   }

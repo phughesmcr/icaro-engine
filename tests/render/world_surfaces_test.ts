@@ -65,6 +65,7 @@ const surfaceGeometry = (surf) =>
 const { r_wateralpha } = await import("../../src/render/frontend/refdef.ts");
 const { cl } = await import("../../src/client/session.ts");
 const gl_materials = await import("../../src/render/materials.ts");
+const gl_world_batch = await import("../../src/render/world_batch.ts");
 const THREE = await import("three");
 const { SURF_DRAWWATER } = await import(
   "../../src/sim/model/types.ts"
@@ -766,9 +767,9 @@ Deno.test("R_WaterWarpTime wraps realtime without changing the sines", () => {
   }
 });
 
-// rBuildWorldMeshes feeds BatchedMesh a reused scratch geometry per
-// triangle count instead of a drawGLPoly geometry per surface; the triangles
-// its index draws must stay the same.
+// rBuildWorldMeshes copies a reused scratch geometry per triangle count into a
+// WorldBatch instead of building a drawGLPoly geometry per surface; the
+// triangles the batch's index draws must stay the same.
 Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
   const surf = {
     verts: [...square(16), [8, -8, 0]],
@@ -779,7 +780,15 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
   const p = buildSurfaceDisplayList(worldOf([surf]), 0);
   assertEqual(p.numverts, 5);
   const want = gl_polys.drawGLPoly(p, new Float32Array(surf.plane.normal));
-  const got = surfaceGeometry(surf).toNonIndexed();
+  const scratch = surfaceGeometry(surf);
+  const batch = new gl_world_batch.WorldBatch(
+    1,
+    scratch.getAttribute("position").count,
+    new THREE.MeshBasicMaterial(),
+  );
+  batch.addSurface(scratch);
+  const got = batch.geometry.toNonIndexed();
+  batch.dispose();
   for (const name of ["position", "uv"]) {
     const a = got.getAttribute(name).array;
     const b = want.getAttribute(name).array;

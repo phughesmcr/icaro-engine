@@ -636,12 +636,6 @@ export function rWorldSurfaceGeometry(
   if (geometry === undefined) {
     const n = rFanVertexCount(count);
     geometry = new THREE.BufferGeometry();
-    const index = new Uint32Array(count);
-    for (let i = 0; i < numTriangles; i++) {
-      index[i * 3 + 1] = i + 2;
-      index[i * 3 + 2] = i + 1;
-    }
-    geometry.setIndex(new THREE.BufferAttribute(index, 1));
     geometry.setAttribute(
       "position",
       new THREE.BufferAttribute(new Float32Array(n * 3), 3),
