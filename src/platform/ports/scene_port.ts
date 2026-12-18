@@ -172,6 +172,12 @@ export interface InstanceTable {
   readonly extents: Float32Array;
   /** INSTANCE_PORTAL: the portal target its surface shows; -1 for none. */
   readonly portal: Int8Array;
+  /**
+   * INSTANCE_PORTAL: how far behind its plane the surface reaches, a box
+   * (render/shared/portal_box.ts), while the view's eye is in its hole; 0 for
+   * the flat quad.
+   */
+  readonly portalDepth: Float32Array;
 }
 
 /**

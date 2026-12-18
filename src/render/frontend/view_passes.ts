@@ -177,7 +177,7 @@ export function viewPassesDraw(
   if (scene.tables.world.mirror.count > 0) {
     instancesAddMirrorBody(instances, frame, world?.entities ?? null);
   }
-  portalRowsMark(instances, false);
+  portalRowsMark(instances, false, view);
 
   // a view into a target doesn't say what the screen's view saw, and from
   // inside a wall any sky seen is not the view's

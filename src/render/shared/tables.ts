@@ -59,6 +59,7 @@ export function newInstanceTable(rows: number): InstanceTable {
     up: new Float32Array(rows * 3),
     extents: new Float32Array(rows * 4),
     portal: new Int8Array(rows),
+    portalDepth: new Float32Array(rows),
   };
 }
 
