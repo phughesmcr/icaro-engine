@@ -504,9 +504,13 @@ export function clParseSvcIcaroTeleport(_cmd: number) {
     const e = n < skip ? 0 : n - skip;
     const kind = msgReadByte();
     _turnKinds[e] = kind;
-    if (kind === TURN_PORTAL) _turnSequences[e] = msgReadShort() & 0xffff;
-    for (let i = 0; i < 4; i++) _turnRotations[e * 4 + i] = msgReadFloat();
-    if (kind === TURN_SET) {
+    if (kind === TURN_PORTAL) {
+      _turnSequences[e] = msgReadShort() & 0xffff;
+      for (let i = 0; i < 4; i++) _turnRotations[e * 4 + i] = msgReadFloat();
+    } else {
+      // a set's Euler delta, and the angles it set
+      for (let i = 0; i < 3; i++) _turnRotations[e * 4 + i] = msgReadFloat();
+      _turnRotations[e * 4 + 3] = 0;
       for (let i = 0; i < 3; i++) _turnAngles[e * 3 + i] = msgReadAngle();
     }
   }

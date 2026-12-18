@@ -97,7 +97,7 @@ directions.
 | `svc_icaro_static`        | (new)      | 101            | Delta-from-null static, planned       |
 | `svc_moveack`             | (new)      | 102            | Revision 3: the newest move read      |
 | `svc_chokecount`          | (new)      | 103            | Revision 4: snapshots held back       |
-| `svc_icaro_teleport`      | (new)      | 104            | Revisions 9, 19: turns of the view    |
+| `svc_icaro_teleport`      | (new)      | 104            | Revisions 9, 19: turns of the view; a set's as Euler deltas, a portal crossing's as a rotation |
 | (reserved)                |            | 105 to 126     | Allocated here, one row per message   |
 | `svc_icaro_ext`           | (new)      | 127            | Length-prefixed escape                |
 | `svc_achievement`         | 52         | 52             | Quake profile, KEX number             |
@@ -276,9 +276,19 @@ or clientdata bit or an escape id is a new revision, whatever its size.
 - **Revision 19 turns the view by portal crossings, as rotations.** A player
   who goes through a `SOLID_PORTAL` pair has the view turned by the pair
   (docs/design/portal-gun.md), and the server numbers that turn as it numbers
-  a `svc_setangle`'s. Every turn is now a rotation, not Euler totals: added
-  Euler angles are wrong for any turn that isn't about the vertical alone,
-  such as a floor portal's exit from a wall. `svc_icaro_teleport` (104):
+  a `svc_setangle`'s. The two kinds of turn have different shapes, because
+  each is what turns a late move exactly. A set (`TURN_SET`: a teleport, a
+  respawn, any `fixangle`) is the Euler delta from the view it replaced to
+  the one it set, as in revision 9: a client that had seen it would have the
+  set angles plus its own mouse movement since, so adding the delta is
+  exact. As a rotation it would not be: a move looking down 70 degrees, 30
+  degrees of yaw after the view it replaced, set level and about, would come
+  out 20 degrees off in yaw and rolled 28. A crossing (`TURN_PORTAL`) is a
+  rotation, a quaternion: it turns the view about any axis and rolls it, such
+  as a floor portal's exit from a wall, which added Euler angles can't
+  express. A move's turns are applied one by one, in order.
+  `svc_icaro_teleport` (104) now has a turn's kind, the crossing's move and
+  each kind's own turn:
 
   ```
   byte    104           svc_icaro_teleport
@@ -286,8 +296,12 @@ or clientdata bit or an escape id is a new revision, whatever its size.
   byte    count         the turns that follow, at most 8 (TELEPORT_WRITE_MAX)
   count times, oldest first:
     byte  kind          0 a svc_setangle's turn (TURN_SET), 1 a portal crossing (TURN_PORTAL)
-    float x, y, z, w    the turn, a quaternion: the view after it is q * the view before
-    3 angle             (TURN_SET only) the angles set, as svc_setangle writes them
+    TURN_SET:
+      float x 3         the Euler delta, added to a late move's angles
+      3 angle           the angles set, as svc_setangle writes them
+    TURN_PORTAL:
+      short sequence    the move (its clc_move sequence) whose steps crossed
+      float x, y, z, w  the turn, a quaternion: the view after it is q * the view before
   ```
 
   Each move in a `clc_move` ends with two bytes: the newest turn its client
@@ -296,10 +310,13 @@ or clientdata bit or an escape id is a new revision, whatever its size.
   server turns a late move by the turns after the one it had read, in order,
   leaving out that many crossings, the first ones: those the client had
   turned it by already. Several crossings in the steps of one move are one
-  turn. The client turns its view when it predicts a crossing, not again when
-  the server's turn for it comes; a crossing it missed turns the view when the
-  turn comes, and one the server never made (the portal moved or closed) is
-  turned back two acknowledged moves after it (`src/server/teleport.ts`,
+  turn. The client turns its view when it predicts a crossing. The server's
+  turn for it, matched by its move to within two, turns the view again only
+  by any difference between the two turns. A crossing the client missed turns
+  the view when the turn comes. One the client's replay no longer makes is
+  turned back at once, and one the server has run but sent no turn for is
+  turned back two acknowledged moves after it. A set forgets the crossings
+  still waiting (`src/server/teleport.ts`,
   `src/client/predict/prediction.ts`, `src/sim/teleport_turn.ts`).
   A deviation from FTEQW, which has no high-ping turn: its client corrects a
   late move's crossing by the snapshot alone.

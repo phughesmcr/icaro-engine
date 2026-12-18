@@ -4,11 +4,15 @@
  * (prediction.ts) share for turning a move made before a turn of the view
  * (svc_icaro_teleport), so both get the same float32 angles.
  *
- * Since revision 19 a turn is a rotation, a unit quaternion (x, y, z, w) kept
- * as the float32 numbers the wire carries, not three Euler totals: a portal
- * crossing (portal-gun.md, stage 3) turns the view about any axis and rolls
- * it, which adding angles one axis at a time can't express. A rotation
- * turns the view's axes (forward, left, up) in the world's frame.
+ * A turn QuakeC set (TURN_SET) is the Euler delta from the view it replaced
+ * to the one it set, added to a late move's angles, as in revision 9: a
+ * client that had seen it would have the set angles and then its own mouse
+ * movement, so that is the exact turn. A portal crossing (TURN_PORTAL,
+ * revision 19, portal-gun.md stage 3) turns the view about any axis and
+ * rolls it, which adding angles one axis at a time can't express: it is a
+ * rotation, a unit quaternion (x, y, z, w), that turns the view's axes
+ * (forward, left, up) in the world's frame. Each is kept as the float32
+ * numbers the wire carries, and a move's turns are applied one by one.
  *
  * @module
  */
@@ -27,7 +31,6 @@ const _u = new Float64Array(3);
 const _a = new Float64Array(3);
 const _qa = new Float64Array(4);
 const _qb = new Float64Array(4);
-const _turn = new Float64Array(4);
 
 /** out = the rotation that takes the world's axes onto the view's at angles */
 export function quatOfAngles(
@@ -140,15 +143,31 @@ export function turnView(
 }
 
 /**
- * Composes into q, which holds `count` turns already, the turns after `seen`
- * up to `now`, in order, leaving out the first skip[0] crossings
- * (TURN_PORTAL); skip[0] is left with those it didn't meet. `kinds` (TURN_*)
- * and `rotations` (4 a turn) are a ring of mask + 1 turns by number. Returns
- * the count of turns in q.
+ * Turns angles by one turn: a TURN_SET by adding its Euler delta (r[0..2]),
+ * any other kind by turnView of its rotation (r[0..3])
  */
-export function composeTurns(
-  q: Float64Array,
-  count: number,
+export function applyTurn(
+  angles: Float32Array | Float64Array,
+  kind: number,
+  r: ArrayLike<number>,
+): void {
+  if (kind === TURN_SET) {
+    angles[0] += r[0];
+    angles[1] += r[1];
+    angles[2] += r[2];
+  } else {
+    turnView(angles, r);
+  }
+}
+
+/**
+ * Turns angles by the turns after `seen` up to `now`, in order (applyTurn),
+ * leaving out the first skip[0] crossings (TURN_PORTAL); skip[0] is left with
+ * those it didn't meet. `kinds` (TURN_*) and `rotations` (4 a turn) are a
+ * ring of mask + 1 turns by number. Returns how many turned it.
+ */
+export function applyTurns(
+  angles: Float32Array | Float64Array,
   skip: Int32Array,
   now: number,
   seen: number,
@@ -157,30 +176,19 @@ export function composeTurns(
   mask: number,
 ): number {
   const behind = (now - seen) & 255;
+  let count = 0;
   for (let n = 1; n <= behind; n++) {
     const at = (seen + n) & mask;
-    if (kinds[at] === TURN_PORTAL && skip[0] > 0) {
+    const kind = kinds[at];
+    if (kind === TURN_PORTAL && skip[0] > 0) {
       skip[0]--;
       continue;
     }
     for (let i = 0; i < 4; i++) _qb[i] = rotations[at * 4 + i];
-    count = composeTurn(q, count, _qb);
+    applyTurn(angles, kind, _qb);
+    count++;
   }
   return count;
-}
-
-/** Composes the turn r after the `count` in q; returns the count in q */
-export function composeTurn(
-  q: Float64Array,
-  count: number,
-  r: ArrayLike<number>,
-): number {
-  if (count > 0) {
-    quatThen(q, r, q);
-  } else {
-    for (let i = 0; i < 4; i++) q[i] = r[i];
-  }
-  return count + 1;
 }
 
 /**
@@ -198,7 +206,7 @@ const _skip = new Int32Array(1);
  * Turns the angles of a move whose client had seen turn `seen` when it made
  * it, and had turned its view by `predicted` crossings of its own that no
  * turn up to `seen` stands for (its prediction's), by the turns after seen up
- * to `now`, in order (composeTurns): every one but the first `predicted`
+ * to `now`, in order (applyTurns): every one but the first `predicted`
  * crossings, which the move's angles have already. A move as far behind as
  * the ring, or one with nothing to turn, is left as it is. True if it turned.
  */
@@ -213,16 +221,5 @@ export function turnMove(
 ): boolean {
   if (!turnsBehind(now, seen, mask)) return false;
   _skip[0] = predicted;
-  const count = composeTurns(
-    _turn,
-    0,
-    _skip,
-    now,
-    seen,
-    kinds,
-    rotations,
-    mask,
-  );
-  if (count > 0) turnView(angles, _turn);
-  return count > 0;
+  return applyTurns(angles, _skip, now, seen, kinds, rotations, mask) > 0;
 }

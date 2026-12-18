@@ -95,8 +95,9 @@ export const PROTOCOL_ICARO = 1015;
 // client's secret for the room, which names its place while a server holds it
 // (sv_holdtime); a hello is exactly 22 bytes. The game stream is unchanged.
 // Revision 19 turns the view by portal crossings (docs/design/portal-gun.md,
-// stage 3). svc_icaro_teleport carries each turn as a rotation, a quaternion,
-// not Euler totals, and numbers crossings as well as svc_setangle's turns.
+// stage 3). svc_icaro_teleport numbers crossings as well as svc_setangle's
+// turns: a crossing as a rotation, a quaternion, with the move that crossed;
+// a set still as its Euler delta, which turns a late move exactly.
 // Each move in a clc_move ends with a second byte after the turn it had seen:
 // how many portal crossings its client had predicted and turned its view by
 // that no turn it had seen stands for, which the server leaves out of the
@@ -499,9 +500,11 @@ export const svc_chokecount = 103;
 // Revision 9, laid out as revision 19 sends it. The turns of the player's
 // view (svc_setangle, or a portal crossing) the client hasn't seen: [byte]
 // the newest one's number, [byte] how many follow, the newest ones, and each,
-// oldest first: [byte] TURN_SET or TURN_PORTAL (sim/teleport_turn.ts),
-// [float] x 4 its rotation (a quaternion, x y z w), and for a TURN_SET
-// [angle] x 3 the view angles it set, as svc_setangle writes them. Sent in
+// oldest first: [byte] TURN_SET or TURN_PORTAL (sim/teleport_turn.ts), then
+// for a TURN_SET [float] x 3 its Euler delta and [angle] x 3 the view angles
+// it set, as svc_setangle writes them, and for a TURN_PORTAL [short] the
+// sequence of the move that crossed and [float] x 4 its rotation (a
+// quaternion, x y z w). Sent in
 // every datagram until the client's moves carry the newest number
 // (teleport.ts).
 export const svc_icaro_teleport = 104;

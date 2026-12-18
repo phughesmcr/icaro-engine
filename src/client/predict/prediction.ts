@@ -50,8 +50,7 @@ import {
   TELEPORT_RING,
 } from "../../net/protocol/protocol_defs.ts";
 import {
-  composeTurn,
-  composeTurns,
+  applyTurns,
   quatThen,
   TURN_PORTAL,
   TURN_SET,
@@ -2467,7 +2466,6 @@ function clCrossingInverse(c: number, out: Float64Array): void {
   out[2] = -_crossTurn[at + 2];
   out[3] = _crossTurn[at + 3];
 }
-const _rebuildTurn = new Float64Array(4);
 const _rebuildSkip = new Int32Array(1);
 
 /**
@@ -2484,13 +2482,13 @@ function clRebuildMoves(): void {
   for (let s = first; s < outgoingSequence; s++) {
     const frame = frames[s & UPDATE_MASK];
     if (frame.sequence !== s) continue;
-    vectorCopy(frame.sentAngles, frame.cmd.angles);
+    const angles = frame.cmd.angles;
+    vectorCopy(frame.sentAngles, angles);
     const behind = (_teleports - frame.teleports) & 255;
     if (behind > mask) continue;
     _rebuildSkip[0] = frame.predicted;
-    let count = composeTurns(
-      _rebuildTurn,
-      0,
+    applyTurns(
+      angles,
       _rebuildSkip,
       _teleports,
       frame.teleports,
@@ -2504,9 +2502,8 @@ function clRebuildMoves(): void {
         continue;
       }
       for (let i = 0; i < 4; i++) _crossBack[i] = _crossTurn[c * 4 + i];
-      count = composeTurn(_rebuildTurn, count, _crossBack);
+      turnView(angles, _crossBack);
     }
-    if (count > 0) turnView(frame.cmd.angles, _rebuildTurn);
   }
 }
 /**

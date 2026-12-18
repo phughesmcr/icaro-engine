@@ -3055,10 +3055,10 @@ Deno.test("csqc info: a teleport turns the moves once, even for a program that s
     buttons: 0,
   });
   const teleport = (count) => {
-    // one turn, a TURN_SET: yaw 90, a quarter turn about z
+    // one turn, a TURN_SET: yaw 90
     const m = [svc_icaro_teleport, count, 1, 0];
     const f = new DataView(new ArrayBuffer(4));
-    for (const q of [0, 0, Math.SQRT1_2, Math.SQRT1_2]) {
+    for (const q of [0, 90, 0]) {
       f.setFloat32(0, q, true);
       m.push(...new Uint8Array(f.buffer));
     }

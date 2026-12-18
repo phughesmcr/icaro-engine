@@ -251,28 +251,49 @@ Findings that change the later stages:
   portals.
 - A command's step that crosses turns the angles for its steps after it, on
   both sides (`svRunMoveSteps` takes the turned `v_angle`).
-- The view turns once per crossing, when the prediction first makes it
-  (`clPredictedCrossing`); replays don't turn it again, nor does the server's
-  turn for it. A crossing the prediction missed turns the view when the
-  server's turn comes. One the server never made (the portal moved or closed)
-  is turned back once the move two after it is acknowledged with no turn for
-  it (`clUndoCrossings`); the position comes from the snapshot, as for any
-  error.
+- The view turns once per crossing, when the prediction first makes it.
+  The crossings waiting for the server's turns are matched in order with
+  each replay's (`clReplayCrossing`), so a correction that moves one to
+  another move, or turns it otherwise, turns the view only by the
+  difference. One the replay no longer makes (the portal moved or closed) is
+  turned back at once. One the server has run is turned back if no turn has
+  come for it once the move two after it is acknowledged (`clReplayBegin`).
+  The server's turn for a crossing, matched by its move to within two, turns
+  the view only by any difference from the predicted turn. A crossing the
+  prediction missed turns the view when the server's turn comes. A set turn
+  (a teleporter) forgets the crossings waiting, and turns in a message are
+  taken in order. The moves not answered yet are turned again from their
+  sent angles after any change (`clRebuildMoves`). The position comes from
+  the snapshot, as for any error.
 - **Roll:** the roll a turn gives the view (floor to wall) goes to the view
   alone and eases back to level, 1/e in 0.12 s (`clPortalRoll`, added in
   `vCalcViewRoll`); the moves keep the view's own roll. A deviation from FTE,
   whose view keeps pmove's angles.
 - **Wire:** `svc_icaro_teleport` numbers crossings as well as `svc_setangle`'s
-  turns, each a quaternion, and each move says how many crossings its client
-  had predicted beyond the turns it had read; see revision 19 in
+  turns, and each move says how many crossings its client had predicted
+  beyond the turns it had read; see revision 19 in
   `docs/design/protocol-design.md`. The deviation from FTE, which has no
-  high-ping turn.
-- Tests: `tests/server/teleport_test.ts`, `tests/client/predict/prediction_test.ts`
-  (predicted, missed, undone, a long command's first step) and
-  `tests/server/pmove_driver_test.ts`.
+  high-ping turn. The two kinds have different shapes, each the one that
+  turns a late move exactly:
+  - A crossing is a quaternion, with the move that crossed. It turns the view
+    about any axis, which added Euler angles can't express.
+  - A set (a teleporter, a respawn, any `fixangle`) keeps revision 9's Euler
+    delta. A client that had seen it would have the set angles plus its own
+    mouse movement, so the delta is exact. As a rotation, a move looking down
+    70 degrees with 30 of yaw since, set level and about, would come out 20
+    degrees off in yaw and rolled 28.
+- Tests: `tests/server/teleport_test.ts` (the pitch 70 set among them),
+  `tests/client/predict/prediction_test.ts` (predicted, missed, undone,
+  waiting, moved by a correction, turned otherwise, a set among crossings, a
+  long command's first step), `tests/server/pmove_driver_test.ts` and
+  `tests/server/player_test.ts` (a crossing in `SV_RunClientCommand`).
 - Left out:
   - The partial move between ticks can cross without turning the view; the
     next tick's prediction turns it.
+  - A move made with the turned view before the crossing a correction moved
+    later runs turned on the server too.
+  - Moves made after an undone crossing still count it as predicted, on both
+    sides, so a later crossing in them is left out of their turn.
   - A turn that leaves the view past `cl_minpitch`/`cl_maxpitch` is clamped by
     the next input frame.
   - A view straight up or down has no yaw of its own, so a turn back from

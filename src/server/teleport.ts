@@ -6,7 +6,8 @@
  * snapshot that turns it arrives, a round trip later. NetQuake runs those
  * moves as they are, so a player leaving a teleporter at high ping is pushed
  * the way it came (tools/netplay/scenarios/teleport.js). Here each turn is
- * numbered and kept as a rotation (revision 19, teleport_turn.ts), and every
+ * numbered and kept as the Euler delta it set (a portal crossing as a
+ * rotation, revision 19, teleport_turn.ts), and every
  * move carries the number of the last turn its client had seen. A move made
  * before the newest turn is turned by the turns since, as if the client had
  * already seen them. The client turns its own unacknowledged moves the same
@@ -83,10 +84,14 @@ function svNewTurn(client: Client, kind: number): number {
 
 /**
  * Numbers a turn of ent's view to ent.v.angles (sent with svc_setangle): the
- * rotation from the angles of the last move run
+ * Euler delta from the angles of the last move run, as revision 9 added them
  */
 export function svTeleportNote(client: Client, ent: Edict): void {
-  viewTurn(ent.v.v_angle, ent.v.angles, _turn);
+  for (let i = 0; i < 3; i++) {
+    const delta = Math.fround(ent.v.angles[i]) - ent.v.v_angle[i];
+    _turn[i] = ((delta % 360) + 360) % 360;
+  }
+  _turn[3] = 0;
   const at = svNewTurn(client, TURN_SET);
   for (let i = 0; i < 3; i++) {
     client.teleportAngles[at * 3 + i] = ent.v.angles[i];
@@ -122,9 +127,10 @@ export function svPortalTurnNote(
  * svc_icaro_teleport, in every message until the client's moves say it has
  * seen the newest turn: [byte] its number, [byte] how many turns follow (the
  * newest ones the client hasn't seen, at most TELEPORT_WRITE_MAX), and each,
- * oldest first: [byte] its kind (TURN_*), for a TURN_PORTAL [short] the
- * sequence of the move that crossed, [float] x 4 its rotation, and for a
- * TURN_SET [angle] x 3 the view angles it set, as svc_setangle writes them
+ * oldest first: [byte] its kind (TURN_*), then for a TURN_SET [float] x 3
+ * its Euler delta and [angle] x 3 the view angles it set, as svc_setangle
+ * writes them; for a TURN_PORTAL [short] the sequence of the move that
+ * crossed and [float] x 4 its rotation
  */
 export function svTeleportWrite(client: Client, msg: SizeBufLike): void {
   let count = (client.teleports - client.teleportSeen) & 255;
@@ -137,11 +143,15 @@ export function svTeleportWrite(client: Client, msg: SizeBufLike): void {
     const at = (client.teleports - n) & RING_MASK;
     const kind = client.teleportKind[at];
     msgWriteByte(msg, kind);
-    if (kind === TURN_PORTAL) msgWriteShort(msg, client.teleportMove[at]);
-    for (let i = 0; i < 4; i++) {
-      msgWriteFloat(msg, client.teleportTurn[at * 4 + i]);
-    }
-    if (kind === TURN_SET) {
+    if (kind === TURN_PORTAL) {
+      msgWriteShort(msg, client.teleportMove[at]);
+      for (let i = 0; i < 4; i++) {
+        msgWriteFloat(msg, client.teleportTurn[at * 4 + i]);
+      }
+    } else {
+      for (let i = 0; i < 3; i++) {
+        msgWriteFloat(msg, client.teleportTurn[at * 4 + i]);
+      }
       for (let i = 0; i < 3; i++) {
         msgWriteAngle(msg, client.teleportAngles[at * 3 + i]);
       }
