@@ -359,22 +359,31 @@ export function udLauncherURL(pathname: string, search: string): string {
 /**
  * A save's file name, <slot>@<directory>.sav: the name says which save
  * directory (save_names.ts) udImport puts it back in, "+" for the "/" after a
- * base (s0@librequake+id1.sav).
+ * base (s0@librequake.sav, s0@icaro+npc.sav).
  */
 export function udSaveFile(dir: string, slot: string): string {
   return slot + "@" + dir.replace("/", "+") + ".sav";
 }
 
-/** Whether udSaveFile's directory part names a save directory */
+/** Whether a name is a ?base= content's (save_names.ts saveDirOver) */
+function udSaveIsBase(name: string): boolean {
+  const basedir = "static/" + name;
+  return Object.values(URLCFG_BASE_DIRS).includes(basedir) ||
+    Object.values(productsGet().baseDirs).includes(basedir);
+}
+
+/**
+ * Whether udSaveFile's directory part names a save directory: id1, a game,
+ * a base, or a game over a base (save_names.ts saveDirOver)
+ */
 function udSaveDirIsValid(dir: string): boolean {
   const parts = dir.split("/");
   if (parts.length > 2) return false;
   const game = parts[parts.length - 1];
-  if (game !== "id1" && !comGameDirIsValid(game)) return false;
-  if (parts.length === 1) return true;
-  const basedir = "static/" + parts[0];
-  return Object.values(URLCFG_BASE_DIRS).includes(basedir) ||
-    Object.values(productsGet().baseDirs).includes(basedir);
+  if (parts.length === 1) {
+    return game === "id1" || comGameDirIsValid(game) || udSaveIsBase(game);
+  }
+  return comGameDirIsValid(game) && udSaveIsBase(parts[0]);
 }
 
 /**
