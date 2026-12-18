@@ -7,7 +7,7 @@
 // edges, the glow fading inward), so open portals keep a border in their
 // colour; RIM and GLOW are that band's widths. Its rings are
 // the same under either flip, so the sprite's right and up can't turn it.
-// The contract is in docs/design/portal-gun.md, stage 4.
+// The contract is in docs/wiki/quakec.md#portals.
 
 /** The sprite's name in the pak, as portal.qc precaches it */
 export const PORTAL_SPRITE_NAME = "progs/portal.spr";

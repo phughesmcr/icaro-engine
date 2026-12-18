@@ -275,7 +275,7 @@ or clientdata bit or an escape id is a new revision, whatever its size.
   unchanged.
 - **Revision 19 turns the view by portal crossings, as rotations.** A player
   who goes through a `SOLID_PORTAL` pair has the view turned by the pair
-  (docs/design/portal-gun.md), and the server numbers that turn as it numbers
+  ([QuakeC](../wiki/quakec.md#portals)), and the server numbers that turn as it numbers
   a `svc_setangle`'s. The two kinds of turn have different shapes, because
   each is what turns a late move exactly. A set (`TURN_SET`: a teleport, a
   respawn, any `fixangle`) is the Euler delta from the view it replaced to

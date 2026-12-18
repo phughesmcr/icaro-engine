@@ -14,7 +14,7 @@
  * way when it learns of a turn (prediction.ts `clTeleportNote`), so prediction
  * agrees.
  *
- * Revision 19 numbers a portal crossing too (portal-gun.md, stage 3), which
+ * Revision 19 numbers a portal crossing too (docs/wiki/netplay.md), which
  * turns the view with no svc_setangle. A client that predicted the crossing
  * has turned its own view already: each move also says how many crossings
  * its view has that no turn it has seen stands for, and that many crossings

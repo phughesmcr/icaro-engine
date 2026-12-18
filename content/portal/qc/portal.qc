@@ -1,5 +1,5 @@
 /*
-portal.qc: the portal gun (docs/design/portal-gun.md, stage 5). Compiled after
+portal.qc: the portal gun (docs/wiki/games.md#the-portal-game). Compiled after
 the base's QuakeC, whose functions it wraps (FTEQCC's __wrap) rather than
 edits, so the base stays a game with no weapons.
 

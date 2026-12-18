@@ -63,7 +63,7 @@ export function hullNode(
  * A floor at z 0 and a wall from x 128 to 192, hulls 0 and 1, for portal
  * tests: a portal in the floor at x -256 facing up, and its partner on the
  * wall's +x face centred at z 64, reaches the floor (FTE's SOLID_PORTAL;
- * portal-gun.md)
+ * docs/wiki/quakec.md#portals)
  */
 export function portalWorld(): { hulls: Hull[] } {
   const plane = (type: number, dist: number) => {

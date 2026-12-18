@@ -98,10 +98,10 @@ Known limits of prediction:
 - `runstandardplayerphysics` in client QuakeC doesn't know about the moment after a
   teleport when a player can't walk backwards, as in Quakespasm-Spiked.
 - A walk through a `SOLID_PORTAL` is predicted only for a pair the client can
-  see as stage 4 draws it (an oriented sprite, the pair's key in `skin`), and
-  by the half turn that contract fixes, not by a client program's
-  `camera_transform`; see [netplay](netplay.md). A portal's `camera_transform` that calls `runstandardplayerphysics`
-  moves nothing.
+  see as the renderer draws it (an oriented sprite, the pair's key in `skin`;
+  [QuakeC](quakec.md#portals)), and by the half turn that contract fixes, not by
+  a client program's `camera_transform`; see [netplay](netplay.md). A portal's
+  `camera_transform` that calls `runstandardplayerphysics` moves nothing.
 
 ## Saves
 
@@ -128,7 +128,7 @@ rerelease save goes to the game it names, over the running base.
 | Saves in browser storage | — | done | deflated after the first three lines (`src/platform/save_store.ts`): an Arcane Dimensions `ad_tears` save is 3.3 million characters as a file and under 200,000 stored; export and import use plain `.sav` text |
 | Saves from the 2021 rerelease (version 6) | IW | done | `load <name> kex` takes no other version; a save from another game says how to switch to it, where Ironwail switches |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, contents from a model's skin | QSS, FTE | done | |
-| `SOLID_PORTAL` (21): a portal's hole through the world | FTE | partial | Server traces (QuakeC `traceline`, objects' moves, stuck tests) go into the hole (`.impulse` units square, facing `.angles`) and stop at the portal. Players moved by `pmove` go through to the other side by the portal's QuakeC `camera_transform` (FTE's), which turns their `v_angle`; the client predicts it for a pair it can see ([netplay](netplay.md)), and objects don't go through; see [the design](../design/portal-gun.md) |
+| `SOLID_PORTAL` (21): a portal's hole through the world | FTE | partial | Server traces (QuakeC `traceline`, objects' moves, stuck tests) go into the hole (`.impulse` units square, facing `.angles`) and stop at the portal. Players moved by `pmove` go through to the other side by the portal's QuakeC `camera_transform` (FTE's), which turns their `v_angle`; the client predicts it for a pair it can see ([netplay](netplay.md)), and objects don't go through; see Open issues and [QuakeC](quakec.md#portals) |
 | Fixes for old physics bugs | Icaro, QSS, DP | done | most always on; two cvars, off; see Decisions |
 | `sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes` | QSS | done | off by default |
 | `sv_gameplayfix_elevators`: a lift nudges a player it would catch on | IW | done | on by default (2), as in Ironwail |
@@ -159,6 +159,23 @@ rerelease save goes to the game it names, over the running base.
   loading a save, and a large one, are tried in Chromium only. (unchecked)
 - Collision is worked out in doubles, where C uses floats, so a trace that only
   just touches may differ. Nobody has measured how often.
+
+Portals (`SOLID_PORTAL`, `src/sim/portal.ts`, `src/sim/pmove/`):
+
+- Only players moved by `pmove` go through. Objects stop at a portal: FTE's
+  `WPhys_PortalTransform` in `SV_PushEntity` and `SV_FlyMove`
+  (`svPushEntity`, `svFlyMove`) isn't ported.
+- A portal's box isn't rotated by its angles, as FTE's is: a portal with no
+  brush model at an angle off the axes is clipped by its axis-aligned
+  `mins`/`maxs`.
+- The server's traces (`svClipMoveToEntity`) grow a portal with no brush model
+  by the trace's box, as for any box; `pmove` clips portals by the origin only.
+- The water step and the unstick push don't follow a portal; the next move
+  crosses.
+- Not tested: a pitched (floor or ceiling) portal in the server's traces, a
+  trace's return out of a portal's front, `MOVE_MISSILE`'s larger box, a portal
+  linked with touch triggers, and a crossing in the ground move's step-up or
+  press-down, the unstick slide, or a refused exit. (unchecked)
 
 ## Decisions
 

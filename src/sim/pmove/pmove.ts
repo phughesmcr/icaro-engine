@@ -1386,7 +1386,7 @@ function tracePlayerPortals(start: Vec3Read, end: Vec3Read): PmTrace {
  * Portals are svMoveInto's: their holes, the trace's own box square, are cut
  * out of the world's trace before any other physent, and they are clipped
  * last (as they come), whatever nomonsters says. Nothing moves through
- * them: the server moves objects through no portal yet (portal-gun.md).
+ * them: the server moves objects through no portal yet (docs/wiki/server.md).
  */
 function nqTraceMove(
   start: Vec3Read,

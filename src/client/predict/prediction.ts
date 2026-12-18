@@ -447,7 +447,7 @@ const _turnRotation = new Float32Array(TELEPORT_RING * 4);
 // the identity, until a turn fills a slot (teleport.ts svTeleportReset)
 for (let i = 3; i < TELEPORT_RING * 4; i += 4) _turnRotation[i] = 1;
 
-// Portal crossings (portal-gun.md, stage 3). The view is turned once by each
+// Portal crossings (docs/wiki/netplay.md). The view is turned once by each
 // crossing the prediction makes: they wait, oldest first, for the turn the
 // server numbers for the same crossing. One the server hasn't made by the
 // time the move after next is acknowledged was undone (the portal moved or

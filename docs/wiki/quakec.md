@@ -136,6 +136,7 @@ empty cell means that it doesn't apply there.
 | `forceinfokey`, `findradius_list`, `isbackbuffered` | QSS, FTE | missing | missing |
 | `addprogs` and `extern*`, which join several programs | FTE | missing | missing |
 | `shaderforname`, `stuffcmdflags`, `pointcontentsmask`, a coloured `lightstyle` | FTE | missing | missing |
+| `SOLID_PORTAL` and `camera_transform` ([Portals](#portals)) | FTE | done | partial |
 
 Also missing from the server:
 
@@ -152,6 +153,48 @@ client QuakeC.
 to many that mostly work, such as `DP_QC_TOKENIZE_CONSOLE`. More of the client's names
 (`FTE_CSQC_*`, `DP_CSQC_*`) wait for someone to check each one's whole promise.
 `FTE_INFOBLOBS` would need an addition to the protocol.
+
+### Portals
+
+FTEQW's `SOLID_PORTAL` (21) and `.vector(vector org, vector ang) camera_transform`
+make a pair of portals that players walk through and see through
+([server](server.md), [netplay](netplay.md), [renderer](renderer.md)); the portal
+game's `content/portal/qc/portal.qc` uses them ([games](games.md#the-portal-game)).
+FTE names no extension for them, so `checkextension` has no entry. The server
+calls `camera_transform` with `self` the portal, as FTE does. The client never
+calls a client program's: it finds a pair, and turns by it, from entity state
+alone, so a portal entity follows this contract (`src/sim/portal_pair.ts`,
+`src/client/predict/portals.ts`):
+
+- **The surface is the `SOLID_PORTAL` edict**, drawn with an oriented sprite
+  (`SPR_ORIENTED`, type 3) in the plane of its `angles` and facing their forward,
+  out of the surface. `origin` is the hole's centre on the surface: pitch -90 on a
+  floor, 90 on a ceiling, 0 on a wall.
+- **`skin` is the pair's key, 1 to 255:** both portals of a pair have it and no
+  other oriented sprite does (the portal game uses the opener's entity number).
+  The colour goes in `frame`. Skin 0 is an ordinary sprite; a portal with no
+  partner draws as its sprite.
+- **The transform is a half turn about the portal's up:** (f, r, u) in this
+  portal's axes comes out at (-f, -r, u) in the partner's. `camera_transform`
+  must do the same, or the view and the crossing disagree.
+- **The hole** is square, its side `.impulse`, which isn't sent, so the sprite's
+  frames, all one width (its `maxwidth`), times `scale` are the side exactly (128
+  texels at scale 1 for 128). `mins`/`maxs` are the hole's square in the plane and
+  8 units behind the face, axis-aligned; the client builds the same box from
+  `origin` and `angles`. The hole must lie wholly on its surface: it cuts away all
+  of the world in front of it, so one that ran past a wall's edge would cut what is
+  there too.
+- **Paired:** `SOLID_PORTAL` only while the partner is open, `SOLID_NOT` alone. The
+  client treats a portal as solid only while its partner is in the same snapshot,
+  which the server's PVS sends (a portal in the client's PVS adds its partner's,
+  from 2 units in front of it).
+- **Texels:** opaque ones show the far side, transparent ones (palette 255) the
+  wall. Where no view is drawn the sprite is the flat fill.
+- **Angles travel as bytes** (1.4°): faces at multiples of 90° are exact.
+- **Never the player's `.owner`:** traces skip an entity's owner and what it owns,
+  so the player couldn't use their own portals.
+- A client program that adds portal entities itself keeps the model, `skin`,
+  `origin` and `angles` as above.
 
 ## Client QuakeC
 
@@ -198,6 +241,12 @@ scripts and debugger. `js_run_script` is refused.
   draw nothing unless `r_particledesc` names a script that has them, as in
   Quakespasm-Spiked. This is why `csqctest`'s rockets have no trail.
 - `VF_VRBASEORIENTATION` hasn't been tried on a headset. (unchecked)
+- Portals in client QuakeC: the client turns a crossing by the [contract](#portals)'s
+  half turn, never by a client program's `camera_transform` (FTE's `csqc_world`
+  calls it), and a program's own `runplayerphysics` lists no portals, so it predicts
+  no crossing. No client program has added portal entities itself
+  (`CSQC_Ent_Update`). The portal game has no client program of its own, so no
+  crosshair shows which portals are open.
 
 ## Decisions
 

@@ -226,7 +226,7 @@ Deno.test("portal: floor and ceiling portals face out, their up the way the play
     angleVectors(p.v.angles, f, r, u);
     assertVec(f, fwd, "pitch " + pitch + ": angles: forward");
     assertVec(u, [0, 1, 0], "pitch " + pitch + ": angles: up");
-    // the contract's pitch (docs/design/portal-gun.md, stage 4), and a yaw
+    // the contract's pitch (docs/wiki/quakec.md#portals), and a yaw
     // the wire's bytes hold
     assertNear(p.v.angles[0], -90 * fwd[2], 0.01, "pitch " + pitch + ": pitch");
   }

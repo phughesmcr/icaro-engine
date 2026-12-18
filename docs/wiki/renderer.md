@@ -174,6 +174,30 @@ otherwise, where there is one.
   an empty picture, as does a screenshot of the page. The smoke test skips its
   status bar check there.
 
+Portals:
+
+- A thin black line shows where a pool's wall meets the water in the view
+  through a portal. It is there with `r_novis 1` too; not looked into.
+- The box drawn while the eye is in a hole takes the quad's edge texels on its
+  sides, so they are in the rim's colour. A player in the hole is at least 24
+  units from its edges and the box is about 7 deep, so a ray reaching a side is
+  outside a 90° view; a field of view over about 130° could see a sliver. The
+  sides could take the far side's image instead.
+- With `r_portalrecursion 0`, or before a portal has an image, the surface is a
+  flat sprite, and an eye within 4 units of it still shows the clear colour.
+- A mod's portal sprite with a transparent edge shows no rim, and leaves the
+  box's sides unseen.
+- Depth 2 and over reuse the frame before's images, so the depth isn't bounded
+  and an image trails by a frame. Where and which way up that image sits on a
+  nested surface hasn't been checked: a wrong y flip would look the same in the
+  shot taken. (unchecked)
+- Not tried: a low-end device or a slow GPU (the perf harness opens no
+  portals; `r_portaladaptive 1` was tried only through its forced levels), a
+  ceiling portal with the eye close below it, a map not vised for transparent
+  water (id1), where the exit leaf's fat PVS can't reach across the surface as
+  in the reference engines, `r_waterwarp 2` through a portal, and phones,
+  Safari, Firefox and headsets. WebXR draws the flat sprite. (unchecked)
+
 ## Decisions
 
 Light and colour:
@@ -289,8 +313,8 @@ Portals:
 
 - A portal is a `SOLID_PORTAL` entity drawn as an oriented sprite whose
   `skin` (1 to 255) pairs it with the other entity of that skin
-  (`src/sim/portal_pair.ts`; the contract is in the
-  [portal gun design](../design/portal-gun.md)). FTE's client reads the
+  (`src/sim/portal_pair.ts`; the contract is in
+  [QuakeC](quakec.md#portals)). FTE's client reads the
   pair from `tagentity`, which Icaro's entity state doesn't carry.
 - Before the view's own passes, each portal in sight (up to 2, nearest first)
   gets a `"portal"` pass (`frontend/portal_views.ts`): the camera turned

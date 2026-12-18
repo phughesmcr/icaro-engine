@@ -284,7 +284,7 @@ day, the certificate expires and the player gets back in.
 | A mod's own movement predicted | QSS, FTE | partial | with `SV_RunClientCommand`; see [server](server.md) |
 | Lag compensation for guns that hit at once (`sv_antilag`) | FTE | done | a client can't claim to be further behind than it draws |
 | A player with a high ping leaves a teleporter facing forward | MVDSV | done | |
-| A player goes through a portal pair predicted, the view turned once at any ping | FTE, Icaro | done | pairs sent as the [portal-gun](../design/portal-gun.md) contract has them, by its half turn, not a client program's `camera_transform`; `tools/netplay/scenarios/portal.js` |
+| A player goes through a portal pair predicted, the view turned once at any ping | FTE, Icaro | done | pairs sent as the [portal contract](quakec.md#portals) has them, by its half turn, not a client program's `camera_transform`; `tools/netplay/scenarios/portal.js`; see Open issues |
 | `rate`, and limits on floods of moves, names and chat | QW, Icaro | done | |
 | `r_netgraph`, `showpackets`, `showdrop` | QW | done | packets received only |
 | Fake lag and loss, and the harness | Icaro | done | |
@@ -386,6 +386,49 @@ Prediction, in units, with lag as each way:
   the hook. (unchecked in a browser)
 - A client can't see the packets it loses towards the server, or other players'
   loss. That needs a change to the protocol.
+
+Portal crossings (`src/client/predict/portals.ts`, `clReplayCrossing` in
+`prediction.ts`, revision 19's `svc_icaro_teleport`):
+
+- The wire has no bit for `SOLID_PORTAL`, so the client takes any two oriented
+  sprites sharing a nonzero `skin` for a pair: content that gives two such
+  sprites one skin would draw and predict as portals. Quake's sprites have no
+  skins, so content rarely sets one. A `PS_` bit would close it.
+- `tools/netplay/scenarios/portal.js` keeps prediction errors under 0.7 units,
+  but for a rare one of about 550 when falling through a floor portal out of a
+  wall. It may be the player dropping into the portal the moment it opens,
+  before the client has it; not traced.
+- With more than 8 turns unseen (`TELEPORT_WRITE_MAX`), the client takes the
+  ones it never got as no turn, so its late moves can differ from the server's,
+  and forgets the crossings it predicted before the first one whose turn it got,
+  without turning them back. With a set turn among those it got, a crossing
+  predicted within two moves before the first one's can be counted lost when a
+  later crossing's turn would have matched it; the moves already sent are then
+  turned one crossing off until acknowledged.
+- Turns are matched by count, not by crossing: a move whose client missed a
+  crossing and predicted a later one is run with the later one's turn in place
+  of the first's, on both sides, until the client catches up.
+- Moves made after an undone crossing still count it, on both sides, so a later
+  crossing in them is left out of their turn. A move made with the turned view
+  before a crossing that a correction moved later runs turned on the server
+  too.
+- The partial move between ticks can cross without turning the view; the next
+  tick's prediction turns it.
+- The client's portals have byte angles, the server's their exact vectors, so a
+  pair at angles off multiples of 90° predicts a turn up to about 1.4° off,
+  which the server's turn then corrects. The portal game rounds a floor or
+  ceiling portal's yaw to a byte, but a wall's forward is its face's normal.
+- A crossing's turn is the same on both sides only if `Math.sin`, `cos` and
+  `atan2` round alike in browsers and in Deno; nobody has checked. A set turn's
+  is addition.
+- The roll a floor-to-wall crossing gives the view doesn't ease back in WebXR:
+  `vCalcViewRoll` adds neither it nor `cl_rollangle`'s there. Outside WebXR the
+  crossing's frame has about 2° of roll for one frame, then 0: `cl_rollangle`'s
+  full value, as if velocity and view were 90° apart while the predicted turn
+  lands a frame from the move.
+- A turn that leaves the view past `cl_minpitch`/`cl_maxpitch` is clamped by the
+  next input frame. A view straight up or down has no yaw of its own, so turning
+  back from there (an undone crossing) may leave it rolled about its forward.
 
 Safety:
 
