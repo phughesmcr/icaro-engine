@@ -173,9 +173,14 @@ export function comListFiles(
   return defaultPakFs.listFiles(dir, ext, minsize);
 }
 
-/** Returns the active game directory's name, or `"id1"` when no mod is mounted. */
+/** Returns the active game directory's name, or the base's (comBaseGameDirName) when no mod is mounted. */
 export function comGameDirName(): string {
   return defaultPakFs.gameDirName();
+}
+
+/** The base's own game directory's name: `"id1"`, or `"icaro"` for Icaro's base */
+export function comBaseGameDirName(): string {
+  return defaultPakFs.baseGameDirName();
 }
 
 /** Returns mounted non-base game directories, highest priority first. */

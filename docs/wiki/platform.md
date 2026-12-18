@@ -39,7 +39,12 @@ Loose files outside a game directory come after every pak.
 
 On a computer the game files are in `$ICARO_DATA`, or else `~/.quake`, laid out as
 Quake installs them: `id1/`, `rogue/`, `rerelease/`, `librequake/id1/`, and
-Icaro's own paks in `icaro/`. Under WSL, point it at the copy on Windows. Code
+Icaro's own paks in `icaro/`. Each of `rerelease/`, `librequake/` and `icaro/` is
+a basedir with its game directories in it. At the bottom of the search path is
+`id1/`, except in Icaro's base, which is its own game directory with no `id1`:
+`icaro/icaro/pak0.pak`, so a mod over it is `icaro/<mod>/` on `icaro/icaro/`, and
+`game` and `com_gamedir` say `icaro`. `icaro/engine.pak` sits beside it, in
+no game directory. Under WSL, point it at the copy on Windows. Code
 gets paths from `src/platform/deno/game_data.ts` and needs
 `--allow-env=ICARO_DATA,HOME,USERPROFILE`. `deno task fetch-data` downloads
 LibreQuake, which the tests use.
@@ -86,6 +91,9 @@ of its loose files that Icaro's servers and `deno task client-build` write.
   named keys carry none, and the on-screen keyboard has none, so the US shift table
   makes it.
 - A game directory needs no `pak0.pak`.
+- The bottom game directory is `id1` in C. Icaro's base has its own, named after
+  it (`icaro/icaro/`). The file system knows one by its parent having the same
+  name (`virtual_fs.ts` `baseGameDir`).
 - File names in paks ignore case; in id's and QuakeSpasm's they don't.
 - A pak entry that points outside its pak is skipped with a warning, and the rest
   still load.

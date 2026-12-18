@@ -243,7 +243,7 @@ Deno.test("URLCfg_BaseDirs", () => {
   assertJson(urlCfgBaseDirs("rerelease").basedir, "static/rerelease", "rr");
   assertJson(
     urlCfgBaseDirs("icaro"),
-    { basedir: "static/icaro", id1dir: "static/icaro/id1", message: null },
+    { basedir: "static/icaro", id1dir: "static/icaro/icaro", message: null },
     "Icaro's base",
   );
   const bad = urlCfgBaseDirs("../x");

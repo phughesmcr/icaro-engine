@@ -14,6 +14,7 @@ import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import { memoryInit } from "../../src/console/flush_command.ts";
 import {
   GD_BASE_DIR,
+  GD_BaseGameDirectory,
   GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
@@ -24,7 +25,7 @@ import {
  * of the data folder (src/platform/deno/data_dir.ts), else the repository's data is used;
  * -rogue, -hipnotic and -game <dir> mount game directories on top. setup runs
  * after cbufInit, before any pak is added: cmdInit, modInit and whatever
- * else the benchmark needs. Returns id1's pak0.pak.
+ * else the benchmark needs. Returns the base's own pak0.pak (id1's, or icaro's).
  */
 export async function bench_mount(args, setup) {
   const value = (name) => {
@@ -34,8 +35,10 @@ export async function bench_mount(args, setup) {
   const base = value("-base");
   const game = value("-game");
   const basedir = base !== null ? GD_DATA_DIR + base + "/" : GD_BASE_DIR;
-  const pak0 = base !== null ? basedir + "id1/pak0.pak" : GD_PAK_PATH;
-  const id1dir = base !== null ? basedir + "id1/" : GD_ID1_DIR;
+  const id1dir = base !== null ?
+    GD_BaseGameDirectory(basedir) + "/" :
+    GD_ID1_DIR;
+  const pak0 = base !== null ? id1dir + "pak0.pak" : GD_PAK_PATH;
   // id1's loose files, which static/ itself was in the browser's layout
   const looseRoot = GD_DATA_DIR + "id1/";
   const flags = [];

@@ -71,8 +71,20 @@ export const GD_BASE_DIR = GD_DATA_DIR + "librequake/";
  */
 export const GD_ICARO_DIR = GD_DATA_DIR + "icaro/";
 
-/** The base's one pak, headless_init's and the servers' -pak */
-export const GD_BASE_PAK = GD_ICARO_DIR + "id1/pak0.pak";
+/**
+ * The base's one pak, headless_init's and the servers' -pak. The base is a
+ * game directory of its own, icaro/icaro/, with no id1 below it.
+ */
+export const GD_BASE_PAK = GD_ICARO_DIR + "icaro/pak0.pak";
+
+/**
+ * A basedir's own game directory, a file system path without a slash:
+ * <basedir>/icaro for Icaro's base (GD_ICARO_DIR), else <basedir>/id1.
+ */
+export function GD_BaseGameDirectory(basedir: string): string {
+  const dir = basedir.replace(/[\\/]$/, "");
+  return dir + "/" + (gdName(dir) === "icaro" ? "icaro" : "id1");
+}
 
 /**
  * The base's maps by role (see GD_MAPS): it has no level with monsters.
@@ -119,14 +131,23 @@ export function GD_PakDirectory(path: string): string {
  * common.c's basedir for a -pak file: the directory holding it, or that
  * directory's parent when it is named id1 (as in C, and the rerelease's
  * rerelease/id1/pak0.pak; LibreQuake's <data>/librequake/id1/pak0.pak gives
- * <data>/librequake). Game directories (rogue, -game ...) are found in it.
+ * <data>/librequake) or named as its parent is (Icaro's base,
+ * <data>/icaro/icaro/pak0.pak gives <data>/icaro; src/fs/virtual_fs.ts
+ * baseGameDir). Game directories (rogue, -game ...) are found in it.
  * The dedicated server, the lobby's --allow-read list for a room and the
  * headless host all use this, so they agree on which directories exist.
  */
 export function GD_GameBaseDirectory(pakPath: string): string {
   const dir = GD_PakDirectory(pakPath);
-  const name = dir.slice(
-    Math.max(dir.lastIndexOf("/"), dir.lastIndexOf("\\")) + 1,
-  );
-  return name.toLowerCase() === "id1" ? GD_PakDirectory(dir) : dir;
+  const parent = GD_PakDirectory(dir);
+  const name = gdName(dir);
+  return name === "id1" || (parent !== "." && gdName(parent) === name) ?
+    parent :
+    dir;
+}
+
+// A path's last part in lower case, after either separator
+function gdName(path: string): string {
+  return path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1)
+    .toLowerCase();
 }

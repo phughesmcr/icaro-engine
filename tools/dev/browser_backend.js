@@ -142,9 +142,12 @@ export function Dev_BrowserOptions(options) {
  * file. A game directory needs no pak0.pak (virtual_fs.ts gameDirPathExists).
  */
 export function Dev_ContentFiles(base, game) {
-  // url_config.ts urlCfgBaseDirs: id's data is static/ itself
+  // url_config.ts urlCfgBaseDirs: id's data is static/ itself, and Icaro's
+  // base is its own game directory, static/icaro/icaro
   const basedir = base === "id1" ? "static" : "static/" + base;
-  const id1dir = base === "id1" ? "static" : basedir + "/id1";
+  const id1dir = base === "id1" ?
+    "static" :
+    basedir + (base === "icaro" ? "/icaro" : "/id1");
   const needed = [[id1dir + "/pak0.pak"]];
   if (game !== null) {
     const dir = basedir + "/" + game + "/";

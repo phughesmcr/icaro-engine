@@ -307,6 +307,29 @@ function parseLooseListing(text: string): [string, number][] | null {
 }
 
 /**
+ * The name and basedir of the base's own game directory, from its path:
+ * `id1` and its parent for `.../id1/`; its own name and its parent when the
+ * parent has the same name (Icaro's base, `static/icaro/icaro/`); otherwise
+ * `id1` and the directory itself (id's data in a browser is `static/`).
+ * Deviation: in C the bottom directory is always basedir/GAMENAME, `id1`.
+ * @see WinQuake/common.c COM_InitFilesystem
+ */
+function baseGameDir(dir: string): { name: string; basedir: string } {
+  const path = dir.replace(/\/$/, "");
+  const name = comSkipPath(path);
+  const parent = path.length > name.length ?
+    path.slice(0, path.length - name.length - 1) :
+    "";
+  const lower = name.toLowerCase();
+  if (parent === "") return { name: "id1", basedir: path };
+  if (lower === "id1") return { name: "id1", basedir: parent };
+  if (comSkipPath(parent).toLowerCase() === lower) {
+    return { name: lower, basedir: parent };
+  }
+  return { name: "id1", basedir: path };
+}
+
+/**
  * Self-contained virtual filesystem owning search paths, O(1) per-pack
  * directory lookup maps, loose-file overrides, and lazy pak readers.
  */
@@ -881,11 +904,17 @@ export class PakFileSystem {
     return [...names].sort();
   }
 
-  /** Returns the active game directory's basename, or `"id1"` when no mod is mounted. */
+  /** Returns the active game directory's basename, or the base's (baseGameDirName) when no mod is mounted. */
   gameDirName(): string {
-    if (this.#gamedirs.length <= 1) return "id1";
+    if (this.#gamedirs.length <= 1) return this.baseGameDirName();
     const dir = this.#gamedirs[this.#gamedirs.length - 1].dir;
     return comSkipPath(dir.replace(/\/$/, ""));
+  }
+
+  /** The base's own game directory's name: `"id1"`, or `"icaro"` for Icaro's base (baseGameDir) */
+  baseGameDirName(): string {
+    if (this.#gamedirs.length === 0) return "id1";
+    return baseGameDir(this.#gamedirs[0].dir).name;
   }
 
   /** Returns mounted non-base game directories, highest priority first. */
@@ -1082,8 +1111,7 @@ export class PakFileSystem {
   /** Returns `com_basedir` without a trailing slash, or `null` if no pak sequence was mounted. */
   baseDirectory(): string | null {
     if (this.#gamedirs.length === 0) return null;
-    const dir = this.#gamedirs[0].dir.replace(/\/$/, "");
-    return dir.replace(/\/id1$/i, "");
+    return baseGameDir(this.#gamedirs[0].dir).basedir;
   }
 
   /** Lists available game directories beside the base directory (`Modlist_Init`). */

@@ -42,6 +42,7 @@ import {
   openBlobPak,
 } from "../../src/fs/readers.ts";
 import { PakFileSystem } from "../../src/fs/virtual_fs.ts";
+import { comGameDirIsValid } from "../../src/platform/sys.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import { comInit } from "../../src/host/content_check.ts";
 import { comInitArgv, comSetContent } from "../../src/console/args.ts";
@@ -902,7 +903,7 @@ Deno.test("COM_AddPakSequence finds upper-case PAK0.PAK and PAK1.PAK, as copied 
 
 Deno.test("COM_AddPakSequence does not ask for Icaro's base pak in upper case", async () => {
   await withLazyPaks(async () => {
-    const dir = "http://pak.test/static/icaro/id1/";
+    const dir = "http://pak.test/static/icaro/icaro/";
     const asked = [];
     // as a case-insensitive disk would answer, with an older build
     const stub = stubFetch(
@@ -1278,6 +1279,54 @@ Deno.test("PakFileSystem: a game directory's loose files of any name come before
       fs.loadFileAsString("progs.dat"),
       "base-loose-progs",
       "the directories below still answer",
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("PakFileSystem: the base's own game directory is id1, or Icaro's icaro/icaro", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "pak_fs_base_dir_" });
+  try {
+    const mkDir = async (name, packed) => {
+      const p = dir + "/" + name;
+      await Deno.mkdir(p, { recursive: true });
+      if (packed) await Deno.writeFile(p + "/pak0.pak", makePak(packed));
+      return p;
+    };
+    const icaro = await mkDir("icaro/icaro", { "maps/start.bsp": "base" });
+    const mod = await mkDir("icaro/mymod", { "maps/mod.bsp": "mod" });
+    const lq = await mkDir("librequake/id1", { "maps/start.bsp": "lq" });
+    const plain = await mkDir("plain", { "maps/start.bsp": "plain" });
+
+    // as game_files.ts's: the base names are no mod's
+    const fs = new PakFileSystem({ isValidGameDir: comGameDirIsValid });
+    await fs.addPakSequence(icaro + "/pak0.pak");
+    assertEqual(fs.baseGameDirName(), "icaro", "Icaro's base");
+    assertEqual(fs.gameDirName(), "icaro", "com_gamedir with no mod");
+    assertEqual(fs.baseDirectory(), dir + "/icaro", "its basedir");
+    assertEqual(fs.listGameDirs().join(), "mymod", "its mods, not itself");
+    assertEqual(await fs.gameDirExists("mymod"), true, "a mod beside it");
+    await fs.addGameDirectory(mod);
+    assertEqual(fs.gameDirName(), "mymod", "com_gamedir with a mod");
+    assertEqual(fs.baseGameDirName(), "icaro", "the base's stays");
+    assertEqual(
+      fs.modDirs().map((d) => d.name).join(),
+      "mymod",
+      "the mod only",
+    );
+
+    for (const [root, basedir] of [[lq, dir + "/librequake"], [plain, plain]]) {
+      const other = new PakFileSystem();
+      await other.addPakSequence(root + "/pak0.pak");
+      assertEqual(other.baseGameDirName(), "id1", root);
+      assertEqual(other.gameDirName(), "id1", root + " com_gamedir");
+      assertEqual(other.baseDirectory(), basedir, root + " basedir");
+    }
+    assertEqual(
+      new PakFileSystem().baseGameDirName(),
+      "id1",
+      "nothing mounted",
     );
   } finally {
     await Deno.remove(dir, { recursive: true });
