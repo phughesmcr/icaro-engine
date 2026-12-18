@@ -300,8 +300,9 @@ Findings that change the later stages:
     in place of the first's, on both sides, until the client catches up.
   - More than 8 turns unseen (`TELEPORT_WRITE_MAX`): the client takes the
     ones it never got as no turn, so its late moves can differ from the
-    server's, and forgets the crossings it predicted before the first turn
-    it got without turning them back.
+    server's, and forgets the crossings it predicted before the first
+    crossing's turn it got, without turning them back (their turns taken as
+    the oldest lost ones).
   - The client's portals have byte angles, the server's exact vectors, so a
     pair at angles off multiples of 90 degrees predicts a turn up to about
     1.4 degrees off, which the server's turn then corrects.

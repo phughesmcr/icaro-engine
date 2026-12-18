@@ -2454,10 +2454,18 @@ export function clTeleportNote(
     }
   }
   // the crossings waiting whose turns were among those lost, made before
-  // the first one here: forgotten as they are, not turned back
+  // the first one here: forgotten as they are, not turned back, and the
+  // oldest lost turns crossings with no turn, as the moves that counted
+  // them skip them on the server
   if (lost > 0 && first) {
-    while (_crossCount > 0 && _crossSeq[0] < firstSeq - CROSS_SLACK) {
+    let forgot = 0;
+    while (_crossCount > 0 && _crossSeq[0] < firstSeq) {
       clForgetCrossing(0);
+      forgot++;
+    }
+    const filled = lost < TELEPORT_RING ? lost : TELEPORT_RING;
+    for (let n = filled; n > 0 && forgot > 0; n--, forgot--) {
+      _turnKind[(newest - fresh - n + 1) & mask] = TURN_PORTAL;
     }
   }
   _teleports = newest;

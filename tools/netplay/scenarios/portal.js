@@ -24,7 +24,7 @@
 //     --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno \
 //     tools/netplay/scenarios/portal.js [--only=<regexp>]
 //
-// 60 runs of up to 6 s each, at a 60 Hz tick. It prints a table, mean (min
+// 60 runs of up to 8 s each, at a 60 Hz tick. It prints a table, mean (min
 // to max) over the runs.
 
 import { fileURLToPath } from "node:url";
@@ -66,7 +66,7 @@ const CASES = [
       { at: 2.1 + turn(180), cmd: "-right" },
       { at: 3.6, cmd: "+forward" },
     ],
-    seconds: 6.6,
+    seconds: 7.6,
   },
   {
     id: "same",
@@ -82,10 +82,10 @@ const CASES = [
       { at: 1.0, cmd: "+use" },
       { at: 1.1, cmd: "-use" },
       { at: 1.3, cmd: "+left" },
-      { at: 1.3 + turn(30), cmd: "-left" },
+      { at: 1.3 + turn(15), cmd: "-left" },
       { at: 1.7, cmd: "+forward" },
     ],
-    seconds: 4.8,
+    seconds: 5.8,
   },
   {
     id: "square",
@@ -102,7 +102,7 @@ const CASES = [
       { at: 1.3 + turn(90), cmd: "-right" },
       { at: 2.0, cmd: "+forward" },
     ],
-    seconds: 5.0,
+    seconds: 6.0,
   },
   {
     id: "floor",
