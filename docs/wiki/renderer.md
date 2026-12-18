@@ -300,6 +300,12 @@ Portals:
   (`portal_pass.ts`, `mirror.ts`'s oblique projection). It draws into a target
   the size of the view (dynamic resolution and all); the surface's opaque
   texels show it at their place on the screen.
+- The surface keeps a border in its colour: the sprite's own texels in a band
+  6/128 of the frame in from each edge, then a glow of them fading into the
+  image over the next 8/128 (`portal_pass.ts`; a few instructions a texel, no
+  texture or pass more). Icaro's sprite paints the same rim and glow, so a
+  portal with no image yet, or no partner, shows the same border. A mod's
+  sprite gets the band too, in its own edge texels.
 - The pass's leaf, and the fat PVS of a leaf by a liquid surface, are found 2
   units in front of the partner, never at the camera, which is behind the
   partner's wall. `r_waterwarp 2`'s wobble is the view's, not the far side's,

@@ -60,7 +60,8 @@ moves is pushed out of the wall.
 The portal entity's fields, for the engine and the client's program, are listed
 at the top of `qc/portal.qc`, and follow the contract in the design's stage 4:
 an oriented sprite, `progs/portal.spr`, whose frame is the hole (128 texels at
-scale 1, all opaque); the colour in `frame`; the pair's key, the opener's
+scale 1, all opaque, its edge a rim in the portal's colour that the renderer
+keeps over the far side); the colour in `frame`; the pair's key, the opener's
 entity number, in `skin`. It is never the player's `.owner`: traces skip
 an entity's owner, so the player couldn't use their own portals.
 

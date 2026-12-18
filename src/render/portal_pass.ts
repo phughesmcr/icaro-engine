@@ -12,7 +12,11 @@
 import * as THREE from "three";
 import { MeshBasicNodeMaterial, type RenderTarget } from "three/webgpu";
 import {
+  float,
+  min,
+  mix,
   positionWorld,
+  smoothstep,
   texture,
   uniform,
   uv,
@@ -112,6 +116,18 @@ export function rPortalRender(
   r.setRenderTarget(prev);
 }
 
+/**
+ * The surface's rim, as fractions of its frame inward from each edge: the
+ * sprite's own texels in the first band, then a glow of them fading into the
+ * far side's image over the second. Icaro's portal sprite paints its rim and
+ * glow there (content/portal/gen/sprite.js), so a portal with no image yet
+ * shows the same border.
+ */
+const PORTAL_RIM = 6 / 128;
+const PORTAL_GLOW = 8 / 128;
+/** How much of the sprite's glow is on the image at the rim's inner edge */
+const PORTAL_GLOW_MIX = 0.6;
+
 type PortalMaterial = MeshBasicNodeMaterial & {
   userData: { portalTexNode: ReturnType<typeof texture> };
 };
@@ -138,7 +154,8 @@ export function rPortalNoteView(camera: THREE.Camera): void {
 
 /**
  * The material of a portal surface drawn from target i: its sprite's opaque
- * texels show the target where they are on the screen, flush with the wall
+ * texels show the target where they are on the screen, inside the sprite's
+ * rim (PORTAL_RIM, PORTAL_GLOW), flush with the wall
  * as an oriented sprite (a decal) is. No fog: the far view has it already,
  * from the camera behind the far portal, as far as the eye is from this one.
  * In a portal view (`nested`) the image is the frame before's, which that
@@ -169,7 +186,22 @@ export function rPortalMaterial(
       at = vec2(ndc.x.mul(0.5).add(0.5), ndc.y.mul(-0.5).add(0.5));
     }
     const portalTexNode = texture(image, at);
-    const shape = texture(map, uv());
+    const st = uv();
+    const shape = texture(map, st);
+    // how far in from the frame's nearest edge
+    const edge = min(
+      min(st.x, st.y),
+      min(float(1).sub(st.x), float(1).sub(st.y)),
+    );
+    const rim = float(1).sub(
+      smoothstep(PORTAL_RIM, PORTAL_RIM + PORTAL_GLOW, edge),
+    ).mul(PORTAL_GLOW_MIX).max(
+      float(1).sub(smoothstep(
+        PORTAL_RIM - 1 / 256,
+        PORTAL_RIM,
+        edge,
+      )),
+    );
     const m = new MeshBasicNodeMaterial({
       alphaTest: 0.5,
       // the sprite's quad winds either way (glCreateSpriteMaterial)
@@ -178,7 +210,7 @@ export function rPortalMaterial(
       toneMapped: false,
     }) as PortalMaterial;
     m.lights = false;
-    m.colorNode = vec4(portalTexNode.rgb, shape.a);
+    m.colorNode = vec4(mix(portalTexNode.rgb, shape.rgb, rim), shape.a);
     m.polygonOffset = true;
     m.polygonOffsetFactor = -1;
     m.polygonOffsetUnits = -1;

@@ -413,6 +413,18 @@ Deno.test("portal: the sprite is opaque, so all of the hole shows the far side",
     const texels = bytes.subarray(at, at + n * n);
     assertEqual(texels.length, n * n, "frame " + k + ": whole");
     assertEqual(texels.indexOf(255), -1, "frame " + k + ": no transparent");
+    // a border in the frame's colour, 6 texels of rim (render/portal_pass.ts
+    // draws them over the far side), a glow inside it, then the fill
+    const row = texels.subarray(64 * n, 64 * n + n);
+    const fill = row[64];
+    for (let x = 0; x < 6; x++) {
+      assert(
+        row[x] !== fill && row[n - 1 - x] !== fill,
+        "frame " + k + ": rim at " + x,
+      );
+    }
+    assert(row[6] !== fill && row[6] !== row[5], "frame " + k + ": a glow");
+    assertEqual(row[14], fill, "frame " + k + ": the fill inside");
   }
   assertEqual(bytes.length, 36 + 2 * (20 + n * n), "two frames and no more");
 });

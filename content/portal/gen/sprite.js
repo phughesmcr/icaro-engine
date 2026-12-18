@@ -2,7 +2,10 @@
 // colour, each a square PORTAL_SPRITE_SIZE texels across, so that at scale 1
 // it is the hole of a portal's .impulse (portal.qc's PORTAL_SIZE). The
 // renderer draws the far side over its opaque texels; where it draws none,
-// the sprite shows as it is: a bright rim round a darker fill. Its rings are
+// the sprite shows as it is: a bright rim round a darker fill. The rim is drawn
+// over the far side too (render/portal_pass.ts reads its band from the frame's
+// edges, the glow fading inward), so open portals keep a border in their
+// colour; RIM and GLOW are that band's widths. Its rings are
 // the same under either flip, so the sprite's right and up can't turn it.
 // The contract is in docs/design/portal-gun.md, stage 4.
 
@@ -16,13 +19,15 @@ const SPR_ORIENTED = 3;
 const SPRITE_VERSION = 1;
 const SPR_SINGLE = 0;
 const ST_SYNC = 0;
-const RIM = 6; // texels of rim
+const CORE = 2; // texels of the rim's bright outer line
+const RIM = 6; // texels of rim, the core included
+const GLOW = 8; // texels of glow inside the rim
 
 // palette indices (content/base/gfx/palette.lmp), none 255, which is
 // transparent: the first colour yellow, the second violet
 const COLOURS = [
-  { rim: 243, fill: 241 },
-  { rim: 144, fill: 147 },
+  { core: 252, rim: 243, glow: 242, fill: 241 },
+  { core: 144, rim: 145, glow: 146, fill: 147 },
 ];
 
 /** Returns the sprite's bytes */
@@ -44,7 +49,7 @@ export function PortalSprite_Build() {
   view.setFloat32(28, 0, true); // beamlength
   view.setInt32(32, ST_SYNC, true);
   let pos = 36;
-  for (const { rim, fill } of COLOURS) {
+  for (const { core, rim, glow, fill } of COLOURS) {
     view.setInt32(pos, SPR_SINGLE, true);
     // its origin: the frame's top left, so the sprite's centre is the hole's
     view.setInt32(pos + 4, -n / 2, true);
@@ -55,7 +60,13 @@ export function PortalSprite_Build() {
     for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
         const edge = Math.min(x, y, n - 1 - x, n - 1 - y);
-        bytes[pos++] = edge < RIM ? rim : fill;
+        bytes[pos++] = edge < CORE ?
+          core :
+          edge < RIM ?
+          rim :
+          edge < RIM + GLOW / 2 ?
+          glow :
+          fill;
       }
     }
   }

@@ -387,7 +387,8 @@ stays a game with no weapons.
   - close both portals on death or map change.
 - CSQC:
   - `CSQC_Ent_Update` for portals, with the same `camera_transform`;
-  - the rim model;
+  - the rim model (done without one: the surface draws its sprite's rim over
+    the far side, `src/render/portal_pass.ts`);
   - a crosshair that shows which portals are open.
 - A test in `content/portal/tests/portal_test.js` walks a player through a
   QuakeC-built pair (the pair needs the portal game's QuakeC, so not in
