@@ -301,13 +301,14 @@ Deno.test("bindlist lists every binding and counts them (QS Key_Bindlist_f)", as
     assertJson(await run("bindlist"), "0 bindings\n", "none");
     await run('bind F11 "echo hi"');
     await run("bind a +left");
+    await run("bind KP_ENTER +jump");
     assertJson(
       await run("bindlist"),
-      '   a "+left"\n   F11 "echo hi"\n2 bindings\n',
-      "two",
+      '   a "+left"\n   F11 "echo hi"\n   KP_ENTER "+jump"\n3 bindings\n',
+      "three, the keypad's past 255",
     );
   } finally {
-    for (let i = 0; i < 256; i++) keybindings[i] = saved[i];
+    for (let i = 0; i < saved.length; i++) keybindings[i] = saved[i];
   }
 });
 
