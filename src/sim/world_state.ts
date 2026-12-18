@@ -65,6 +65,11 @@ export class World {
   declare areanodes: AreaNode[];
   /** @see WinQuake/world.c sv_numareanodes */
   declare numAreanodes: number;
+  /**
+   * The SOLID_PORTAL entities, linked here and not in the area nodes
+   * @see FTEQW engine/server/world.c world_t.portallist
+   */
+  declare portalEdicts: Link;
   declare readonly source: WorldSource;
 
   constructor(source: WorldSource) {
@@ -74,5 +79,6 @@ export class World {
       this.areanodes[i] = new AreaNode();
     }
     this.numAreanodes = 0;
+    this.portalEdicts = new Link();
   }
 }

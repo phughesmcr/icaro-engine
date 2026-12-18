@@ -159,11 +159,13 @@ Findings that change the later stages:
   - So placement (stage 5) and the hole's size (stage 2) must keep the hole on
     its surface. The spike's second world trace (`pmPortalFront`, in
     `7b11edf`) isn't needed and stage 2 drops it.
-- **The hole's size is fixed in FTE.**
-  - FTE's hole is always 128 square, and the box's origin must stay within 40
-    units of its centre. A 64-wide oval portal would still cut 128 square.
-  - Stage 2 takes the hole from the portal's own box, less the player box's
-    extent on each side (a deviation).
+- **FTE's pmove fixes the hole's size.**
+  - FTE's pmove always cuts a hole 128 square, and the box's origin must stay
+    within 40 units of its centre. A 64-wide oval portal would still cut 128
+    square.
+  - FTE's server sizes the hole by the portal's `.impulse` instead
+    (`World_PortalCSG`), and stage 1 follows it. Stage 2 gives pmove the same
+    size, so both sides agree (a deviation from FTE's pmove).
   - That makes the exit fit matter: the box is 32 wide and 56 tall. A player
     who enters a floor portal near its edge may not fit the wall portal's
     hole at the same offset, and FTE then refuses the crossing.
@@ -190,19 +192,24 @@ Findings that change the later stages:
   A ground check above a floor portal already falls through it, as it should.
 
 **1. Server collision. Reviewer.**
-- `SOLID_PORTAL` and the `camera_transform` field in `src/vm/edict.ts`
-  (`ExtFields`).
-- A portal list in `svLinkEdict`, and `World_ClipMoveToEntity`'s point trace.
-- The world cut-out in `svMoveInto` and `svTestEntityPosition`, with the matching
-  point-contents tests.
-- Objects passing through (`WPhys_PortalTransform` in `svPushEntity` and
-  `svFlyMove`) are left out of the first version: players only.
-- A `checkextension` entry if FTE names one.
-- Tests in `tests/sim/world_test.ts` and the server physics tests.
+- `SOLID_PORTAL` (`src/sim/limits.ts`) and FTE's `World_PortalCSG`
+  (`src/sim/portal.ts`), whose hole is `.impulse` units square.
+- Portals linked in their own list (`World.portalEdicts`) and clipped after
+  every other entity in `svMoveInto`, so `svTestEntityPosition` cuts the hole
+  too. A portal's brushes are clipped by a trace's origin only, and a portal
+  never leaves a trace starting in solid.
+- Left out:
+  - The `camera_transform` field moves to stage 2, its first reader.
+  - Objects passing through (`WPhys_PortalTransform` in `svPushEntity` and
+    `svFlyMove`) are left out of the first version: players only.
+  - FTE names no extension for `SOLID_PORTAL`, so `checkextension` gets no
+    entry.
+- Tests in `tests/sim/world_test.ts`.
 - With no portal open, traces must not change in cost or allocation:
   `tools/bench` checksums stay the same.
 
 **2. Player movement. Reviewer.**
+- The `camera_transform` field in `src/vm/edict.ts` (`ExtFields`).
 - `physent.isportal` in `svBuildPhysents` and `physents.ts`.
 - `PM_PortalCSG` in `tracePlayerMove`, `nqTraceMove`, `testPlayerPosition` and
   the unstick helpers.
