@@ -525,11 +525,6 @@ export function rUpdateWaterBatches(): void {
   }
 }
 
-/** Whether mesh is one of the world's water batches. */
-export function rIsWaterBatch(mesh: THREE.BatchedMesh): boolean {
-  return mesh.parent === waterGroup && waterGroup !== null;
-}
-
 /** Forgets the world's water batches (rDisposeWorldBatches disposes them). */
 export function rClearWaterBatches(): void {
   _waterBatches.length = 0;

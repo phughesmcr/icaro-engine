@@ -86,6 +86,17 @@ function hashBuild() {
     h = hashBytes(h, enc.encode(b.name));
     const attrNames = Object.keys(b.geometry.attributes).sort();
     const indexArr = b.geometry.index !== null ? b.geometry.index.array : null;
+    if (b.isBatchedMesh !== true) {
+      // a world batch (WorldBatch) keeps no per-geometry ranges: its whole
+      // vertex arrays and its index, which a built batch draws in full
+      for (const name of attrNames) {
+        h = hashBytes(h, enc.encode(name));
+        h = hashArray(h, b.geometry.attributes[name].array);
+      }
+      h = hashArray(h, indexArr);
+      verts += b.geometry.attributes.position.count;
+      continue;
+    }
     for (const info of b._geometryInfo) {
       for (const name of attrNames) {
         const attr = b.geometry.attributes[name];
