@@ -41,7 +41,10 @@ import { Pak_Write } from "../../../tools/formats/pak.js";
 import { Room_Build, Room_Parse } from "../../base/gen/room.js";
 import { Base_ReadSources } from "../../base/gen/sources.js";
 import { Portal_Build } from "../gen/build.js";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
+const PORTAL_DIR = fileURLToPath(new URL("../", import.meta.url));
 const FLOOR = 24; // a standing player's origin
 
 // walls standing 16 out of the room's sides: one at y 0, a gap of 84 between
@@ -58,7 +61,7 @@ await serverRealm({ argv: ["-listen", "4"] });
 comAddPack(
   await comOpenBlobPak(
     new Blob([
-      Portal_Build(Base_ReadSources(new URL("../", import.meta.url).pathname)),
+      Portal_Build(Base_ReadSources(PORTAL_DIR)),
     ]),
     "pak1.pak",
   ),
@@ -177,7 +180,14 @@ Deno.test("portal: a shot at a wall opens a portal there, upright, its hole down
 });
 
 Deno.test("portal: floor and ceiling portals face out, their up the way the player looked", () => {
-  for (const [pitch, fwd, z] of [[89, [0, 0, 1], 0], [-89, [0, 0, -1], 256]]) {
+  for (
+    const [pitch, fwd, z] of [
+      [89, [0, 0, 1], 0],
+      [90, [0, 0, 1], 0],
+      [-89, [0, 0, -1], 256],
+      [-90, [0, 0, -1], 256],
+    ]
+  ) {
     load();
     const p = fire(0, 512, 512, 90, pitch);
     assert(p !== world(), "pitch " + pitch + ": opened");
@@ -354,4 +364,14 @@ Deno.test("portal: another player's portal is not opened over", () => {
   const c = fire(1, 512, 420, 0, 0);
   assert(c !== world(), "beside it: opened");
   assert(a.v.origin[1] - c.v.origin[1] >= 128, "slid off it");
+});
+
+Deno.test("portal: progs.src is the base's QuakeC, then portal.qc", () => {
+  const lines = (url) =>
+    readFileSync(new URL(url, import.meta.url), "utf8").trim().split("\n");
+  assertEqual(
+    lines("../qc/progs.src").join(" "),
+    [...lines("../../base/qc/progs.src"), "portal.qc"].join(" "),
+    "the base's files in its order",
+  );
 });

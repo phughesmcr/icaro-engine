@@ -30,6 +30,7 @@ float SOLID_PORTAL = 21;
 .vector(vector org, vector ang) camera_transform;
 .float button3; // DP_INPUTBUTTONS: +button3, which is +use
 
+float CONTENTS_SOLID = -2;
 float CONTENTS_SKY = -6;
 
 vector(vector v) normalize = #9;
@@ -292,11 +293,13 @@ float(vector a) Portal_SlideAlong =
 	return TRUE;
 };
 
-// is all of the hole at place_org on the surface? Points a quarter apart, a
-// unit inside its edges
+// is all of the hole at place_org on the surface, with the world solid for
+// PORTAL_DEPTH behind it, where its box is? Points a quarter apart, a unit
+// inside its edges
 float() Portal_Covered =
 {
 	local float i, j, k;
+	local vector p;
 
 	k = PORTAL_HALF - 1;
 	i = -1;
@@ -305,7 +308,10 @@ float() Portal_Covered =
 		j = -1;
 		while (j <= 1)
 		{
-			if (!Portal_OnSurface(place_org + place_right * (i * k) + place_up * (j * k)))
+			p = place_org + place_right * (i * k) + place_up * (j * k);
+			if (!Portal_OnSurface(p))
+				return FALSE;
+			if (pointcontents(p - place_fwd * PORTAL_DEPTH) != CONTENTS_SOLID)
 				return FALSE;
 			j = j + 0.5;
 		}
@@ -349,8 +355,8 @@ globals. FALSE when it can't: not the world, the sky, too small a surface, no
 room for a player in front, or over another portal.
 
 A wall's portal stands upright. On a floor or a ceiling, its up is the way
-the player looked: falling in looking down, or coming out of a floor looking
-up, keeps the view upright through a wall's portal.
+the player faced (their yaw): falling in looking down, or coming out of a
+floor looking up, keeps the view upright through a wall's portal.
 */
 float() Portal_Place =
 {
@@ -369,7 +375,10 @@ float() Portal_Place =
 	if (fabs(place_fwd_z) < 0.7)
 		dir = '0 0 1';
 	else
+	{
+		makevectors('0 1 0' * self.v_angle_y);
 		dir = v_forward;
+	}
 	dir = dir - place_fwd * (dir * place_fwd);
 	if (vlen(dir) < 0.01)
 		return FALSE;
