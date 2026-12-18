@@ -865,3 +865,31 @@ function canvasCases() {
   }
   return cases;
 }
+
+Deno.test("gl_materials: under a scene's overrideMaterial (r_showtris) a model draws with its own pose", () => {
+  const monster = (lerp) => {
+    const material = glCreateAliasMaterial({});
+    material.lerpBlend = lerp;
+    return new THREE.Mesh(new THREE.BufferGeometry(), material);
+  };
+  const [a, b] = [monster(0.25), monster(0.75)];
+  // three draws the override with the source's positionNode, and holds the
+  // source as the renderer's _currentSourceMaterial while it does
+  const override = new THREE.MeshBasicMaterial();
+  override.positionNode = a.material.positionNode;
+  const lerpDrawn = (mesh) => {
+    const renderer = { _currentSourceMaterial: mesh.material };
+    const values = [];
+    override.positionNode.traverse((node) => {
+      if (node.updateType === "object") {
+        node.update({ material: override, object: mesh, renderer });
+      }
+      if (node.isUniformNode === true && typeof node.value === "number") {
+        values.push(node.value);
+      }
+    });
+    return values;
+  };
+  assert(lerpDrawn(a).includes(0.25), "the first model's pose");
+  assert(lerpDrawn(b).includes(0.75), "the second model's pose");
+});

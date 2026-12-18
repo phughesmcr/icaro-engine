@@ -193,6 +193,28 @@ function _stateSource(material: THREE.Material | null): THREE.Material | null {
   return source ?? material;
 }
 
+/** The slice of three's NodeFrame the update hooks read. */
+interface DrawFrame {
+  material: THREE.Material | null;
+  renderer: unknown;
+}
+
+/**
+ * The material whose state the draw being updated takes its values from. Under
+ * a scene's overrideMaterial (r_showtris, debug_view.ts) three draws the
+ * override with the source's positionNode, so the frame's material is the
+ * override: the source is the renderer's private `_currentSourceMaterial`
+ * (three 0.187 Renderer.js, set at 3930 before the object is drawn, put back
+ * at 4016; RenderObject.js:332 keeps it too). Else a stand-in
+ * (view_buffers.ts) names its source in userData.
+ */
+function _drawnMaterial(frame: DrawFrame): THREE.Material | null {
+  const source = (frame.renderer as {
+    _currentSourceMaterial?: THREE.Material | null;
+  } | null)?._currentSourceMaterial;
+  return _stateSource(source ?? frame.material);
+}
+
 /**
  * Makes `standin`, a material that draws with nodes borrowed from `source`, take
  * its per-material values from `source` as well.
@@ -702,8 +724,8 @@ function _worldShape(
   };
   const made = shape;
   // one update binds the shape's nodes: any node of the graph would do
-  diffuse.onObjectUpdate(({ material }) => {
-    const state = (_stateSource(material) as Partial<WorldNodeMaterial>)
+  diffuse.onObjectUpdate((frame) => {
+    const state = (_drawnMaterial(frame) as Partial<WorldNodeMaterial>)
       .userData?.quakeWorld;
     if (state !== undefined) _bindWorldShape(made, state);
   });
@@ -1380,8 +1402,8 @@ function _aliasShape(skinned: boolean): AliasShape {
   };
   // one update binds the shape's nodes: any node of the graph would do, and a
   // stand-in that borrows only the vertex nodes (view_buffers.ts) has `lerp`
-  lerp.onObjectUpdate(({ material }) => {
-    const source = _stateSource(material) as AliasMaterial | null;
+  lerp.onObjectUpdate((frame) => {
+    const source = _drawnMaterial(frame) as AliasMaterial | null;
     if (source?.isAliasMaterial === true) _bindAliasShape(shape, source._state);
   });
   _aliasShapes[skinned ? 1 : 0] = shape;
