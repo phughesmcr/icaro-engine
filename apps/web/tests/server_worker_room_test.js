@@ -95,7 +95,7 @@ async function rawHello(joinerId) {
   await waitFor(() => answers.length > 0, 1000, "answer to " + joinerId);
   await pc.setRemoteDescription(answers[0]);
   await waitFor(() => reliable.readyState === "open", 1000, "channel open");
-  reliable.send(netBuildHello());
+  reliable.send(netBuildHello(crypto.getRandomValues(new Uint8Array(16))));
   await waitFor(() => received.length > 0, 2000, "reply to " + joinerId);
   return received[0];
 }

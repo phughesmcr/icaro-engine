@@ -43,7 +43,7 @@ import { prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prThreadsRun } from "../vm/thread.ts";
 import { qcvm } from "../vm/progs_state.ts";
-import { type Client, sv, svs } from "./state.ts";
+import { type Client, sv, svClientPlays, svs } from "./state.ts";
 import { BUTTON_JUMP, type Movevars, playerMove } from "../sim/pmove/pmove.ts";
 import {
   svBuildPhysents,
@@ -1377,12 +1377,12 @@ export function svPmoveTouch(
     if (link) svLinkEdict(sv.world, ent, true);
     const n = svPmoveTouchCount(frame);
     for (let i = 0; i < n; i++) {
-      if (ent.free || (client !== null && !client.active)) return false;
+      if (ent.free || (client !== null && !svClientPlays(client))) return false;
       const other = prEdictNum(svPmoveTouched(frame, i));
       if (other.free) continue;
       svImpact(ent, other);
     }
-    return !ent.free && (client === null || client.active);
+    return !ent.free && (client === null || svClientPlays(client));
   } finally {
     svPmovePopTouches(frame);
   }
@@ -1417,7 +1417,7 @@ export function svPhysicsClientStep(
   buttons = -1,
 ): boolean {
   const client = svs.clients[num - 1];
-  if (!client.active) {
+  if (!svClientPlays(client)) {
     return false; // unconnected slot
   }
   // Not in id's: as QSS, no PlayerPreThink before PutClientInServer when
