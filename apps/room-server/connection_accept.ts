@@ -14,6 +14,7 @@ import {
 import {
   netChannelEnsureSequencer,
   type NetChannelSequencer,
+  netSecretPending,
   type PendingPacket,
 } from "../../src/net/channel.ts";
 import { createSessionSlots } from "../../src/platform/session_slots.ts";
@@ -36,7 +37,10 @@ export interface ServerConnection {
  * server hasn't accepted, so it never hands out more than there are free client
  * slots (NET-1).
  */
-export type SocketAllocator = (pendingConnections: number) => QSocket | null;
+export type SocketAllocator = (
+  pendingConnections: number,
+  secret: Uint8Array | null,
+) => QSocket | null;
 
 /** netFreeQSocket for a driver (game_server.ts injects it). */
 export type SocketFreer = (sock: QSocket) => void;
@@ -142,9 +146,11 @@ export class ServerAccept<C extends ServerConnection> {
   }
 
   /** A socket from the engine for a new session, or null when full. */
-  newSocket(): QSocket | null {
-    if (this.allocator === null) return null;
-    return this.allocator(this.pending.length);
+  newSocket(secret: Uint8Array | null = null): QSocket | null {
+    if (this.allocator === null || netSecretPending(this.pending, secret)) {
+      return null; // or a second claim on a place already waiting
+    }
+    return this.allocator(this.pending.length, secret);
   }
 
   /** Give sock back to the engine. */

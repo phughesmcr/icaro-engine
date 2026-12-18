@@ -7,6 +7,7 @@ import { conPrintf } from "../console/print.ts";
 import { qAtoi } from "../util/tokenize.ts";
 import { szAlloc } from "./sizebuf.ts";
 import {
+  NET_LOST_TIMEOUT,
   NET_MAXMESSAGE,
   netMessage,
   netPort,
@@ -89,9 +90,10 @@ const net_messagetimeout = new Cvar("net_messagetimeout", "65");
 export function netCheckNewConnections(): NetSocket | null {
   setNetTime();
 
-  // svCheckForNewClients calls sysError when it gets a connection with no
-  // free client slot. Leave connections queued in their driver until a slot
-  // frees up (the driver times out ones that wait too long).
+  // Leave connections queued in their driver while no client slot is free
+  // (the driver times out ones that wait too long), except a guest returning
+  // to a place, which a full room let in (netNewQSocket) and svCheckForNewClients
+  // gives back its own slot.
   if (netHasFreeClientSlot() === false) {
     return null;
   }
@@ -107,10 +109,14 @@ export function netCheckNewConnections(): NetSocket | null {
     const ret = netDrivers[i].checkNewConnections();
     if (ret != null) {
       netFakeForget(ret); // a pooled qsocket that was once a client's
+      if (netState.netResumeQueued > 0 && ret.resumeAdmitted) {
+        netState.netResumeQueued--;
+      }
       return ret;
     }
   }
 
+  netState.netResumeQueued = 0; // nothing is queued
   return null;
 }
 
@@ -122,12 +128,12 @@ function netHasFreeClientSlot(): boolean {
 
   const max = Math.min(svs.maxclients, svs.clients.length);
   for (let i = 0; i < max; i++) {
-    if (svs.clients[i] != null && !svs.clients[i].active) {
+    if (!svs.clients[i].active) {
       return true;
     }
   }
 
-  return false;
+  return netState.netResumeQueued > 0;
 }
 
 /**
@@ -139,8 +145,17 @@ export function netRefuse(sock: NetSocket | null): void {
   netDrivers[sock.driver].refuse?.(sock);
 }
 
+/**
+ * Web addition: `kick` of a held player, who has no connection to refuse: its
+ * secret stays out as a kicked connection's address would.
+ */
+export function netRefuseSecret(secret: Uint8Array | null): void {
+  if (secret !== null) netState.netRefusedSecrets.push(secret.slice());
+}
+
 /** Web addition: the server shut down, and its room with it. */
 export function netForgetRefused(): void {
+  netState.netRefusedSecrets.length = 0;
   for (let d = 0; d < netState.netNumDrivers; d++) {
     netDrivers[d].forgetRefused?.();
   }
@@ -204,7 +219,7 @@ export function netGetMessage(sock: NetSocket | null): NetReceived {
   if (ret === 0 && sock.driver) {
     if (netState.netTime - sock.lastMessageTime > net_messagetimeout.value) {
       sock.lost = true;
-      sock.lostReason = "timed out, nothing came for net_messagetimeout";
+      sock.lostReason = NET_LOST_TIMEOUT;
       netClose(sock);
       return -1;
     }

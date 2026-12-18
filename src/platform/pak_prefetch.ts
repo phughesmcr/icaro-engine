@@ -6,7 +6,7 @@
 // nothing. Which paks may be fetched, and when, is the launcher's to decide.
 
 /** Icaro's base pak as the browser asks for it (?base=icaro's pak0.pak) */
-export const PAK_BASE_URL = "static/icaro/id1/pak0.pak";
+export const PAK_BASE_URL = "static/icaro/icaro/pak0.pak";
 /** Icaro's engine pak as the browser asks for it */
 export const PAK_ENGINE_URL = "static/icaro/engine.pak";
 

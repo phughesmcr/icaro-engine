@@ -91,6 +91,9 @@ export const PROTOCOL_ICARO = 1015;
 // 1/8 coordinates, and svc_clientdata's ammo and armour past 255 in FitzQuake's
 // SU_*2 high bytes (they wrapped). A mission pack's weapon byte is 255 for no
 // weapon, where it was missing.
+// Revision 18 adds 16 bytes to the transport hello after the revision, the
+// client's secret for the room, which names its place while a server holds it
+// (sv_holdtime); a hello is exactly 22 bytes. The game stream is unchanged.
 export { ICARO_REVISION } from "../framing.ts";
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;

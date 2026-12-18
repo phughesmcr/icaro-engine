@@ -226,7 +226,8 @@ let hostSavedconfigDone = false;
 // Saved configs. QuakeSpasm writes config.cfg, and writeconfig's files, into
 // com_gamedir, and exec reads the first one on the search path, so each game
 // directory has its own, and one without reads that of a directory below it,
-// down to id1's. Here they are settings-store keys, named by the ?base=
+// down to the base's own (id1, or Icaro's icaro, whose keys have no
+// directory: comModDirs leaves it out). Here they are settings-store keys, named by the ?base=
 // content as well (saveBase), since each base is a game of its own: one base
 // never reads another's. id's data's are quake_config and quake_config_<dir>,
 // another base's <base>_config and <base>_config_<dir> (icaro_config).
@@ -243,13 +244,13 @@ function hostStorePrefix(kind: "config" | "file"): string {
   return base + (kind === "config" ? "_config" : "_files_");
 }
 
-/** The settings key of a directory's config.cfg; null is the base's id1 */
+/** The settings key of a directory's config.cfg; null is the base's own (id1 or icaro) */
 function hostConfigKeyFor(dir: string | null): string {
   const prefix = hostStorePrefix("config");
   return dir === null || dir === "id1" ? prefix : prefix + "_" + dir;
 }
 
-/** The settings key of a directory's file from writeconfig; null is the base's id1 */
+/** The settings key of a directory's file from writeconfig; null is the base's own (id1 or icaro) */
 function hostUserFileKeyFor(dir: string | null, name: string): string {
   const prefix = hostStorePrefix("file");
   return dir === null || dir === "id1" ?

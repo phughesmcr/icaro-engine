@@ -334,6 +334,8 @@ interface VidState {
   touchPrimary: boolean;
   /** r_bench is running: dynamic resolution and particle limit stay put */
   holdAdaptive: boolean;
+  /** the canvas is still to be cleared this frame (vidRenderToScreen) */
+  screenClear: boolean;
 }
 
 /** The video driver's live state; video.ts writes it, the rest read it. */
@@ -344,7 +346,32 @@ export const vidState: VidState = {
   vidScaleDiv: 1,
   touchPrimary: false,
   holdAdaptive: false,
+  screenClear: false,
 };
+
+/**
+ * A render into the canvas, cleared by its load op when it is the frame's
+ * first: three's clear() is a pass of its own on WebGPU. The caller has
+ * autoClear off, as video.ts sets it.
+ */
+export function vidRenderToScreen(scene: unknown, camera: unknown): void {
+  const r = vidState.renderer!; // the callers check it
+  if (vidState.screenClear === false) {
+    r.render(scene, camera);
+    return;
+  }
+  vidState.screenClear = false;
+  r.autoClear = true;
+  r.render(scene, camera);
+  r.autoClear = false;
+}
+
+/** Clears the canvas now, if no render has: in a pass of its own. */
+export function vidClearScreen(): void {
+  if (vidState.screenClear === false || vidState.renderer === null) return;
+  vidState.screenClear = false;
+  vidState.renderer.clear(true, false, false);
+}
 
 /**
  * The 3D view's pixels per canvas pixel on a canvas of that many pixels.

@@ -37,8 +37,10 @@ their configs and their own local server may use everything.
 Text from a remote server, from a demo being played and from a remote server's
 client QuakeC (`localcmd`) runs only the flagged commands and sets only the
 flagged cvars. It never runs an alias. A cvar a server sets isn't saved, and goes
-back to the player's value on disconnect. A blocked line prints a message only
-when `developer` is on.
+back to the player's value on disconnect. A blocked line prints the command or
+cvar it named, never the rest of the line: once per name per connection, and
+for a demo once per name until the page reloads, so a demo loop doesn't repeat
+it. `developer` also prints each blocked line in full.
 
 A link's settings last for that page load and are never saved.
 
@@ -52,7 +54,7 @@ A link's settings last for that page load and are never saved.
 | `maps`, `mods` (`games`), `game`, `randmap` | QS, IW | done | in a browser, `game` reloads the page |
 | `setpos`, `viewpos`, `condump`, `bindlist` | QS, IW | done | |
 | `writeconfig` | IW | done | leaves out Ironwail's `vid_restart` and `+mlook` lines |
-| A saved config for each base and game directory | id | done | archived cvars are also saved to browser storage when they change, by game directory but not by base, so a base's first run starts with the values another base saved |
+| A saved config for each base and game directory | id | done | archived cvars are also saved to browser storage when they change, by base and game directory too |
 | `unbindall` at the top of the saved config (`cfg_unbindall`) | QS, IW | done | so a key the player unbinds stays unbound. A game directory with no saved config of its own runs the one below it, down to its base's id1, whose `unbindall` drops the directory's `default.cfg` binds, as in QS |
 | Command history kept between visits | QS | done | 64 lines, as QS and IW |
 | Paste (Ctrl+V, Shift+Ins), Ctrl+C to drop the line | QS, IW | done | |
@@ -72,7 +74,7 @@ A link's settings last for that page load and are never saved.
 | `vid_fullscreen`, `vid_windowed` | id | done | commands, as in id; QS and IW have a `vid_fullscreen` cvar, so a QS or IW config's `vid_fullscreen "0"` asks for full screen. A browser may refuse them from a config, because it wants a click |
 | `sv_protocol` | QS, IW | partial | accepted, and changes nothing ([net](net.md)) |
 | `scr_conwidth` | QS, IW | missing | use `scr_conscale` |
-| Keypad key names (`KP_*`) | QS, IW | not planned | the keypad acts as the arrow and editing keys, as in WinQuake; a QS or IW config's `bind KP_ENTER` is refused |
+| Keypad key names (`KP_*`) | QS, IW | done | QS's 16 names and IW's `KP_NUMLOCK` (written back as `NUMLOCK`); NumLock changes nothing. In the menus, the console and chat the keypad is the arrows, Enter, Ins, Del and `+ - * / 5`, as before; a menu binding a key gets the `KP_*` key. In game an unbound keypad key still sends its old key, so `default.cfg`'s arrow binds still move the player |
 | `if` | FTE | not planned | needs FTE's expression parser. LibreQuake uses it once, to ask whether the engine is FTE |
 
 ### Commands Icaro doesn't have

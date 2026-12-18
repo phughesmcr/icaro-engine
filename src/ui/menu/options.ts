@@ -66,11 +66,14 @@ function mAdjustSliders(dir: number) {
 
   switch (mOptionsCursor) {
     case 3: // texture filtering (port addition): flips the gl_texturemode
-      // command between GLQuake's default and a nearest-texel mode
+      // command between Ironwail's two menu modes, "Classic" (nearest texels,
+      // linear mipmaps) and "Smooth" (trilinear, the only mode in which
+      // Three.js applies gl_texture_anisotropy). GLQuake's default,
+      // GL_LINEAR_MIPMAP_NEAREST, stays the default and shows as on.
       cbufAddText(
         glTexFilter.glFilterMax === GL_LINEAR ?
           "gl_texturemode GL_NEAREST_MIPMAP_LINEAR\n" :
-          "gl_texturemode GL_LINEAR_MIPMAP_NEAREST\n",
+          "gl_texturemode GL_LINEAR_MIPMAP_LINEAR\n",
       );
       break;
 
@@ -425,9 +428,10 @@ export const optionsScreen: MenuScreen = mScreen({
 // VIDEO MENU
 //
 // C lists video modes here. A canvas fills its window, so the one choice is
-// what draws it (web-only, vid_state.ts vidRendererSetting): automatic and
-// WebGPU both take WebGPU where there is one. A lost WebGPU device sets WebGL2
-// by itself (platform/browser/context_loss.ts), and this undoes it.
+// what draws it (web-only, vid_state.ts vidRendererSetting): WebGPU takes
+// WebGPU where there is one, and so does automatic except where there is
+// immersive VR (platform/browser/video.ts vidChooseWebGL). A lost WebGPU device
+// sets WebGL2 by itself (platform/browser/context_loss.ts), and this undoes it.
 
 const VIDEO_RENDERER_NAMES: Record<VidRenderer, string> = {
   auto: "automatic",

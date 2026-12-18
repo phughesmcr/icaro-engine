@@ -39,6 +39,8 @@ import { keySetExternals } from "../../console/keys/keys.ts";
 import {
   glContextLossInit,
   glContextLost,
+  isXRActive,
+  vidClearScreen,
   vidState,
 } from "../../platform/vid_state.ts";
 import { rRefdef as _rRefdef } from "../../render/frontend/refdef.ts";
@@ -373,9 +375,10 @@ export function scrUpdateScreen(): void {
   }
 
   // GL_BeginRendering (gl_vidnt.c): clear the colour buffer so no earlier
-  // frame shows through
-  const device = vidState.renderer;
-  if (device !== null) device.clear(true, false, false);
+  // frame shows through, with the first render into it. WebXR draws the view
+  // straight into its framebuffer, so clears it here.
+  vidState.screenClear = vidState.renderer !== null;
+  if (isXRActive()) vidClearScreen();
 
   // Clear 2D overlay
   drawBeginFrame();
@@ -493,6 +496,7 @@ export function scrUpdateScreen(): void {
 
   // The 2D drawing above is a command list: draw it over the finished view
   if (clState.clRenderer !== null) clState.clRenderer.draw2D();
+  vidClearScreen(); // a frame with nothing on the canvas
 
   // GL_EndRendering: three.js presents at the end of the frame
 

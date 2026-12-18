@@ -326,8 +326,7 @@ async function playBaseInWorker(page, problems, renderer, name) {
       await checkServerWorker(page, problems);
       await consoleCommand(page, "save smoke_worker");
       await page.waitForFunction(
-        () =>
-          localStorage.getItem("quake_save:icaro/id1:smoke_worker") !== null,
+        () => localStorage.getItem("icaro_save_smoke_worker") !== null,
         null,
         { timeout: 10_000, polling: 100 },
       );

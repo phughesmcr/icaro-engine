@@ -21,16 +21,26 @@ export interface WorldInstanceVis {
 export let worldGroup: THREE.Group | null = null; // world BSP
 
 /**
- * Marks an object whose local transform is the identity for good (the world
- * group, its batches and its water and sky meshes; a brush entity's child
- * meshes, which only follow their group). three.js then skips updateMatrix
- * for it each frame (1000+ objects on lq_e1m1). matrixWorld still follows the
- * parent through the scene's force flag, so XR's scene.scale keeps working.
+ * Marks an object whose local transform is the identity for good (the scene
+ * outside XR, the world group, its batches and its water and sky meshes; a
+ * brush entity's child meshes, which only follow their group). three.js then
+ * skips updateMatrix for it, and, as nothing forces the tree, leaves its
+ * matrixWorld alone until a posed parent moves. A mesh under a static parent
+ * must not be re-parented from a posed one.
  * Never use it on an object that is posed (brush entity groups, the camera).
  */
 export function rSetStatic<T extends THREE.Object3D>(object: T): T {
   object.matrixAutoUpdate = false;
   return object;
+}
+
+/**
+ * XR scales the world scene (webxr.ts). From the first scaled frame the scene
+ * updates as three.js's default does, forcing every matrixWorld under it, so
+ * the static objects follow the scale, and follow it back after the session.
+ */
+export function rSyncSceneMatrix(scene: THREE.Scene): void {
+  if (scene.scale.x !== 1) scene.matrixAutoUpdate = true;
 }
 
 /** The world BSP's group, made and added to the scene on first use. */

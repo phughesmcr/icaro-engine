@@ -125,7 +125,8 @@ export const AGENT_MCP_USAGE = `arguments: [-base ${
  * -base <name>: the data, as the browser's ?base=. id1 is id's own data,
  *   <data>/id1/, with game directories in <data>. rerelease and librequake are
  *   <data>/<name>, holding id1/ and the game directories, and so is icaro
- *   (Icaro's own base, `deno task base-build`). Without -base, the
+ *   (Icaro's own base, `deno task base-build`), whose own game directory is
+ *   icaro/ in place of id1/. Without -base, the
  *   repository's data (src/platform/deno/game_data.ts).
  * -rogue, -hipnotic, -quoth, -game <name>: common.c COM_InitFilesystem's game
  *   directories, <basedir>/<name>, with their mission-pack flags.

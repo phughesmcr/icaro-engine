@@ -49,13 +49,37 @@ function buildPacket(
 }
 
 Deno.test("NetChannel handshake builders and validators preserve exact wire bytes", () => {
-  const hello = netChannelBuildHello();
-  assertEqual(hello.length, 6, "hello length");
+  const hello = netChannelBuildHello(
+    crypto.getRandomValues(new Uint8Array(16)),
+  );
+  assertEqual(hello.length, 22, "hello length: magic, revision, 16 bytes");
   assertEqual(hello[5], ICARO_REVISION, "hello revision byte");
 
   const valid = netChannelValidateClientHello(hello);
   assert(valid.ok, "valid Uint8Array hello accepted");
   assertEqual(valid.version, ICARO_REVISION, "validated revision");
+  if (!valid.ok) throw new Error("not ok");
+  assertEqual(valid.secret.length, 16, "the hello's secret comes with it");
+  assertEqual(
+    Array.from(valid.secret).join(),
+    Array.from(hello.slice(6)).join(),
+    "the secret is the bytes after the revision",
+  );
+
+  // this revision's hello is exactly 22 bytes: no longer, no shorter
+  for (const length of [6, 21, 23]) {
+    const sized = new Uint8Array(length);
+    sized.set(hello.subarray(0, Math.min(length, hello.length)));
+    const bad = netChannelValidateClientHello(sized);
+    assert(!bad.ok, "a hello of " + length + " bytes is refused");
+    if (!bad.ok) {
+      assertEqual(
+        bad.rejectReason,
+        "Protocol mismatch: update your client",
+        "the same reason as a hello that isn't one",
+      );
+    }
+  }
 
   const abCopy = hello.slice().buffer;
   const validAb = netChannelValidateClientHello(abCopy);

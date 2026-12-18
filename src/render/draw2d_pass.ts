@@ -44,6 +44,8 @@ import type { D2DTexture } from "../platform/ports/draw2d_port.ts";
 import {
   isXRActive,
   type RendererLike,
+  vidClearScreen,
+  vidRenderToScreen,
   vidState,
   type XRHudSource,
 } from "../platform/vid_state.ts";
@@ -205,15 +207,31 @@ const gpuTargets = new WeakMap<D2DTexture, RenderTarget>();
 // The target a scene is being drawn into, null for the canvas
 let _boundTarget: D2DTexture | null = null;
 
+// WebGL2 without OES_texture_float_linear (common on phones) reads a float
+// texture that is filtered linearly as black. WebGPU needs no such test: three
+// reads it unfiltered there. hasFeature has no name for the extension.
+function floatLinearReadsBlack(r: RendererLike): boolean {
+  if (r.backend.isWebGLBackend !== true) return false;
+  const gl = r.backend as typeof r.backend & {
+    extensions: { has(name: string): boolean };
+  };
+  return gl.extensions.has("OES_texture_float_linear") === false;
+}
+
 /**
- * The GPU render target of a target page, made the first time.
+ * The GPU render target of a target page, made the first time. A float target
+ * that the device cannot filter is sampled Nearest. Deviation: FTEQW sets the
+ * filter the program asked for, whatever the device.
  */
 export function rTargetFor(page: D2DTexture): RenderTarget {
   let rt = gpuTargets.get(page);
   if (rt === undefined) {
     // target is not null: the caller has a target page
     const info = page.target!;
-    const filter = info.nearest ? THREE.NearestFilter : THREE.LinearFilter;
+    const r = vidState.renderer;
+    const nearest = info.nearest ||
+      (info.format === 3 && r !== null && floatLinearReadsBlack(r));
+    const filter = nearest ? THREE.NearestFilter : THREE.LinearFilter;
     rt = new RenderTarget(page.width, page.height, {
       type: info.format === 3 ?
         THREE.FloatType :
@@ -308,6 +326,8 @@ let _target: RenderTarget | null = null;
 
 /** Renders the group's meshes, in one call, under the group's clip */
 function flushGroup(r: RendererLike, p: Draw2DPass, ratio: number): void {
+  // WebGL2 clears no further than the scissor, which a clipped group sets
+  if (_target === null && _groupClip) vidClearScreen();
   if (_groupClip) {
     if (_target !== null) {
       // a target's scissor is in its pixels, from its top left
@@ -331,7 +351,8 @@ function flushGroup(r: RendererLike, p: Draw2DPass, ratio: number): void {
     }
     _scissored = false;
   }
-  r.render(p.scene, p.camera);
+  if (_target === null) vidRenderToScreen(p.scene, p.camera);
+  else r.render(p.scene, p.camera);
   for (let k = 0; k < _groupCount; k++) p.meshes[k].visible = false;
   _groupCount = 0;
 }

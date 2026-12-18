@@ -290,9 +290,10 @@ export function gameArgv(config: GameServerConfig): string[] {
 /**
  * common.c COM_InitFilesystem: <basedir>/<name> for each name, after id1, in
  * comGameDirArgs order (rogue, hipnotic, quoth, then -game). When the -pak file is in a directory named
- * id1 (as in C, and the rerelease's rerelease/id1/pak0.pak), basedir is its
- * parent (LibreQuake's <data>/librequake/id1/pak0.pak gives
- * <data>/librequake/); otherwise it is the directory holding the -pak file.
+ * id1 (as in C, and the rerelease's rerelease/id1/pak0.pak), or named as its
+ * parent is (Icaro's <data>/icaro/icaro/pak0.pak), basedir is its parent
+ * (LibreQuake's <data>/librequake/id1/pak0.pak gives <data>/librequake/);
+ * otherwise it is the directory holding the -pak file.
  * Either separator is accepted so a Windows-style path works too.
  */
 export function gameDirectories(
@@ -340,10 +341,12 @@ async function Host_Init_Server() {
     comGameDirArgs(comArgsState.comArgv),
   );
   // -condebug: <the game directory>/qconsole.log (C's com_gamedir, the last
-  // one added; id1 when no other is named)
+  // one added; the base's own, id1 or Icaro's icaro, when no other is named)
   const logDir = gameDirs.length > 0 ?
     gameDirs[gameDirs.length - 1] :
-    GD_GameBaseDirectory(CONFIG.pakPath) + "/id1";
+    (GD_GameBaseDirectory(CONFIG.pakPath) !== GD_PakDirectory(CONFIG.pakPath) ?
+      GD_PakDirectory(CONFIG.pakPath) :
+      GD_GameBaseDirectory(CONFIG.pakPath) + "/id1");
   composeRoomConsoleLog(logDir);
   conDebugStart();
 
@@ -421,7 +424,7 @@ async function Host_Init_Server() {
   };
   netDrivers[1].initialized = netDrivers[1].init(1);
   // The driver takes its sockets from the shared pool
-  WS_SetSocketAllocator((pending) => netNewQSocket(1, pending));
+  WS_SetSocketAllocator((pending, secret) => netNewQSocket(1, pending, secret));
   WS_SetSocketFreer(netFreeQSocket);
 
   // Initialize server systems

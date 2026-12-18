@@ -6,8 +6,10 @@
 // moves from Wi-Fi to cellular. This module remembers the address of the
 // remote server the client joined and, when the connection is lost (not when
 // the player or the server ended it), runs the connect again with bounded,
-// backing-off retries. The player gets a fresh slot: NetQuake has no identity
-// to resume, so score and inventory start over.
+// backing-off retries. Each retry sends the room's secret
+// (resume_secret.ts), so a server that held the lost place (sv_holdtime) gives
+// the player their own back, frags and inventory included; after the hold, or
+// on a server that holds none, they join as a new player.
 //
 // Browser-hosted WebRTC rooms ("rtc:<code>") are retried the same way: each
 // attempt joins the room by code through the lobby again and offers the host a
