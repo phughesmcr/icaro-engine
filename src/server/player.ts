@@ -881,7 +881,9 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
         // function (qc_overrides.ts). Deviation: the preamble writes .angles
         // from v_angle; Quakespasm-Spiked's path leaves them to the progs
         svClientThink(client, false);
-        if (svRunClientCommandStep(client, client.edict!)) {
+        const ran = svRunClientCommandStep(client, client.edict!);
+        svPortalStepTurn(client, m);
+        if (ran) {
           _postClient = client;
           _postFrametime = hostTiming.hostFrametime;
           _postViewtime = viewtime;
@@ -904,12 +906,7 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
         pmove ? step : 0,
         m.buttons,
       );
-      // a portal crossing turned the view: the move's next steps go on
-      // turned, as the client's prediction runs them (pmove_driver.ts)
-      if (client.portalStepTurned) {
-        client.portalStepTurned = false;
-        if (client.edict !== null) vectorCopy(client.edict.v.v_angle, m.angles);
-      }
+      svPortalStepTurn(client, m);
       if (stepped) {
         _postClient = client;
         _postFrametime = hostTiming.hostFrametime;
@@ -923,8 +920,20 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
     hostTiming.hostFrametime = frametime;
     if (globals !== null) globals.frametime = qcframetime;
     client.portalTurnMove = -1;
+    client.portalStepTurned = false;
   }
   return msec;
+}
+
+/**
+ * After a step: if it crossed a portal, which turned the view, the move's
+ * next steps go on turned, as the client's prediction runs them
+ * (pmove_driver.ts svPmoveWriteBack)
+ */
+function svPortalStepTurn(client: Client, m: SvMove): void {
+  if (client.portalStepTurned === false) return;
+  client.portalStepTurned = false;
+  if (client.edict !== null) vectorCopy(client.edict.v.v_angle, m.angles);
 }
 
 /**

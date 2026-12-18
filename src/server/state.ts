@@ -466,13 +466,17 @@ export class Client {
   /**
    * Not in C (teleport.ts): the number of the newest turn of the view, the
    * newest one the client's moves say it has seen, and by number
-   * (TELEPORT_RING of each) each turn's kind (TURN_*), rotation (4 floats)
-   * and, for a TURN_SET, the angles it set (3)
+   * (TELEPORT_RING of each) each turn's kind (TURN_*), rotation (4 floats,
+   * the identity until a turn fills it), for a TURN_PORTAL the sequence of
+   * the move that crossed, and for a TURN_SET the angles it set (3)
    */
   declare teleports: number;
   declare teleportSeen: number;
+  /** How many turns have been numbered since svTeleportReset, up to 255 */
+  declare teleportNumbered: number;
   declare teleportKind: Uint8Array;
   declare teleportTurn: Float32Array;
+  declare teleportMove: Uint16Array;
   declare teleportAngles: Float32Array;
   /**
    * The move whose portal crossing is the newest turn, while the move runs
@@ -629,8 +633,11 @@ export class Client {
     this.moveSequence = -1;
     this.teleports = 0;
     this.teleportSeen = 0;
+    this.teleportNumbered = 0;
     this.teleportKind = new Uint8Array(TELEPORT_RING);
     this.teleportTurn = new Float32Array(TELEPORT_RING * 4);
+    for (let i = 3; i < TELEPORT_RING * 4; i += 4) this.teleportTurn[i] = 1;
+    this.teleportMove = new Uint16Array(TELEPORT_RING);
     this.teleportAngles = new Float32Array(TELEPORT_RING * 3);
     this.portalTurnMove = -1;
     this.portalStepTurned = false;

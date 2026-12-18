@@ -32,7 +32,7 @@ import {
   svcdp_pointparticles1,
   TELEPORT_WRITE_MAX,
 } from "../../../net/protocol/protocol_defs.ts";
-import { TURN_SET } from "../../../sim/teleport_turn.ts";
+import { TURN_PORTAL, TURN_SET } from "../../../sim/teleport_turn.ts";
 import {
   cl,
   clEnsureEntities,
@@ -485,12 +485,13 @@ export function clParseSvcChokecount(_cmd: number) {
 
 // Not in C (revision 9, laid out as revision 19 sends it): the turns of the
 // view the moves haven't said were seen, repeated until they do
-// (teleport.ts). The first time, a turn svc_setangle set gives the view its
-// angles, as svc_setangle sets them (and with its precision), in case that
-// was lost; a portal crossing the prediction missed turns it
+// (teleport.ts). The first time, in order, a turn svc_setangle set gives the
+// view its angles, as svc_setangle sets them (and with its precision), in
+// case that was lost; a portal crossing the prediction missed turns it
 // (prediction.ts clTeleportNote); and the moves made before them are turned
 // for prediction.
 const _turnKinds = new Uint8Array(TELEPORT_WRITE_MAX);
+const _turnSequences = new Uint16Array(TELEPORT_WRITE_MAX);
 const _turnRotations = new Float32Array(TELEPORT_WRITE_MAX * 4);
 const _turnAngles = new Float32Array(TELEPORT_WRITE_MAX * 3);
 const _teleportAngles = new Float32Array(3);
@@ -503,6 +504,7 @@ export function clParseSvcIcaroTeleport(_cmd: number) {
     const e = n < skip ? 0 : n - skip;
     const kind = msgReadByte();
     _turnKinds[e] = kind;
+    if (kind === TURN_PORTAL) _turnSequences[e] = msgReadShort() & 0xffff;
     for (let i = 0; i < 4; i++) _turnRotations[e * 4 + i] = msgReadFloat();
     if (kind === TURN_SET) {
       for (let i = 0; i < 3; i++) _turnAngles[e * 3 + i] = msgReadAngle();
@@ -511,21 +513,26 @@ export function clParseSvcIcaroTeleport(_cmd: number) {
   if (cls.demoplayback || msgState.msgBadRead) return;
   // The moves are turned whatever the program makes of the turn
   // (CSQC_Parse_SetAngles); the view is only set here if it did not set it
-  const set = clTeleportNote(
+  clTeleportNote(
     newest,
     count - skip,
     _turnKinds,
+    _turnSequences,
     _turnRotations,
+    clTeleportSet,
   );
-  if (set >= 0 && _setAnglesHandled === false) {
-    for (let i = 0; i < 3; i++) _teleportAngles[i] = _turnAngles[set * 3 + i];
-    // the turn this stands in for (svc_setangle) was lost, so the program is
-    // told of it now
-    const hook = clState.csqcParseSetAngles;
-    if (hook !== null && hook(_teleportAngles, false)) return;
-    vectorCopy(_teleportAngles, cl.viewangles);
-    vectorCopy(cl.viewangles, cl.setangles); // as svc_setangle does
-  }
+}
+
+/** A new TURN_SET of clParseSvcIcaroTeleport's, at index e */
+function clTeleportSet(e: number): void {
+  if (_setAnglesHandled) return;
+  for (let i = 0; i < 3; i++) _teleportAngles[i] = _turnAngles[e * 3 + i];
+  // the turn this stands in for (svc_setangle) was lost, so the program is
+  // told of it now
+  const hook = clState.csqcParseSetAngles;
+  if (hook !== null && hook(_teleportAngles, false)) return;
+  vectorCopy(_teleportAngles, cl.viewangles);
+  vectorCopy(cl.viewangles, cl.setangles); // as svc_setangle does
 }
 
 export function clParseSvcPacketentities(_cmd: number) {

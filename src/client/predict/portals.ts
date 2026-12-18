@@ -64,16 +64,18 @@ const _r = new Float32Array(3);
 const _u = new Float32Array(3);
 
 /**
- * The hole's side for a packet entity that is a portal, or 0: an oriented
+ * The sprite of a packet entity that is a portal, or null: an oriented
  * sprite with a pair key in its skin (portal_pair.ts portalKey)
  */
-function portalSize(state: EntityState): number {
-  if (portalKey(state.skin) === 0) return 0;
-  const model = cl.modelPrecache[state.modelindex];
-  if (model == null || model.type !== mod_sprite) return 0;
-  const sprite = model.cache.data as MSprite | null;
-  if (sprite == null || sprite.type !== SPR_ORIENTED) return 0;
-  return sprite.maxwidth * state.scale / 16; // ENTSCALE_DEFAULT is 16
+function portalSprite(modelindex: number, skin: number): MSprite | null {
+  if (portalKey(skin) === 0) return null;
+  const model = cl.modelPrecache[modelindex];
+  if (model === undefined || model === null || model.type !== mod_sprite) {
+    return null;
+  }
+  const sprite = model.cache.data as MSprite | null | undefined;
+  if (sprite === undefined || sprite === null) return null;
+  return sprite.type === SPR_ORIENTED ? sprite : null;
 }
 
 /**
@@ -87,8 +89,10 @@ export function clAddPortals(state: PlayerMove, pak: PacketEntities): void {
   _count = 0;
   for (let i = 0; i < pak.numEntities && _count < MAX_PORTALS; i++) {
     if (pak.modelindex[i] === 0) continue;
+    const sprite = portalSprite(pak.modelindex[i], pak.skin[i]);
+    if (sprite === null) continue;
     const s = pak.load(i, _state);
-    const size = portalSize(s);
+    const size = sprite.maxwidth * s.scale / 16; // ENTSCALE_DEFAULT is 16
     if (!(size > 0)) continue;
     const at = _count++;
     _key[at] = portalKey(s.skin);

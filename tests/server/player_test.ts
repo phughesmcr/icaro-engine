@@ -1440,6 +1440,36 @@ Deno.test("SV_RunClientCommand runs after PlayerPreThink and the think, each ste
   });
 });
 
+Deno.test("an SV_RunClientCommand step that crosses a portal turns the move's next steps", async () => {
+  await onStartMap("rcc-portal", async (client, queue, m) => {
+    const ent = client.edict;
+    const state = await overrideState(client);
+    const seen = [];
+    try {
+      await withProgsFunctions([
+        () => {
+          seen.push([...ent.v.v_angle]);
+          if (seen.length === 1) {
+            // as a crossing in runstandardplayerphysics leaves it
+            // (pmove_driver.ts)
+            ent.v.v_angle.set([0, 90, 0]);
+            client.portalStepTurned = true;
+          }
+        },
+      ], ([fCommand]) => {
+        state.prExtfuncs.SV_RunClientCommand = fCommand;
+        // 150 ms is two steps of 75
+        queue.push(move({ sequence: 1, msec: 150 }));
+        m.svRunClients();
+        assertJson(seen, [[0, 0, 0], [0, 90, 0]], "the second step turned");
+        assertEqual(client.portalStepTurned, false, "cleared");
+      });
+    } finally {
+      state.restore();
+    }
+  });
+});
+
 Deno.test("an SV_RunClientCommand step fires a trigger once, with and without #347", async () => {
   const { svRunStandardPlayerPhysics } = await import(
     "../../src/server/qc_overrides.ts"

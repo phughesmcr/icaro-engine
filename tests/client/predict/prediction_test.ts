@@ -123,7 +123,13 @@ import {
 import { makeHull, portalWorld } from "../../support/hull.ts";
 import { clTeleportNote } from "../../../src/client/predict/prediction.ts";
 import { clAddPortals } from "../../../src/client/predict/portals.ts";
-import { TURN_PORTAL, viewTurn } from "../../../src/sim/teleport_turn.ts";
+import {
+  quatThen,
+  TURN_PORTAL,
+  TURN_SET,
+  turnView,
+  viewTurn,
+} from "../../../src/sim/teleport_turn.ts";
 import { mod_sprite, SPR_ORIENTED } from "../../../src/sim/model/types.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
 
@@ -2497,11 +2503,9 @@ Deno.test("a predicted crossing turns the view once, and the server's turn for i
     const at = clGetFrame(crossed).playerstate;
     clAcknowledgeCommand(crossed);
     clSetServerState(at.origin, at.velocity, false);
-    assertEqual(
-      clTeleportNote(1, 1, [TURN_PORTAL], crossingTurn()),
-      -1,
-      "no set",
-    );
+    clTeleportNote(1, 1, [TURN_PORTAL], [crossed], crossingTurn(), () => {
+      throw new Error("no set");
+    });
     clPredictMove();
     assertLooks(cl.viewangles, LOOK_OUT, "not turned again");
     // the moves made after it are run as sent, as the server runs them
@@ -2520,7 +2524,14 @@ Deno.test("a crossing the prediction missed turns the view when the server's tur
     pak.numEntities = 0; // not in the packet yet
     for (let n = 0; n < 5; n++) fallCommand();
     assertLooks(cl.viewangles, LOOK_DOWN, "nothing crossed");
-    clTeleportNote(1, 1, [TURN_PORTAL], crossingTurn());
+    clTeleportNote(
+      1,
+      1,
+      [TURN_PORTAL],
+      [clGetOutgoingSequence() - 2],
+      crossingTurn(),
+      null,
+    );
     assertLooks(cl.viewangles, LOOK_OUT, "turned by the server's crossing");
     // the unanswered moves are turned with it
     const frame = clGetFrame(clGetOutgoingSequence() - 1);
@@ -2530,21 +2541,11 @@ Deno.test("a crossing the prediction missed turns the view when the server's tur
 
 Deno.test("a predicted crossing the server never made is turned back", () => {
   withPortals((pak) => {
-    const crossed = fallThrough();
+    fallThrough();
     assertLooks(cl.viewangles, LOOK_OUT, "turned");
-    // the portal closed first: the server's player is still above the floor
+    // the portal closed first, so the server will not cross: nor does the
+    // replay any more
     pak.numEntities = 0;
-    fallCommand();
-    fallCommand();
-    clAcknowledgeCommand(crossed);
-    clSetServerState(
-      new Float32Array([-256, 0, 60]),
-      new Float32Array(3),
-      false,
-    );
-    clPredictMove();
-    assertLooks(cl.viewangles, LOOK_OUT, "not yet: the turn may be on its way");
-    clAcknowledgeCommand(crossed + 2);
     clPredictMove();
     assertLooks(cl.viewangles, LOOK_DOWN, "turned back");
     assertEqual(
@@ -2552,6 +2553,98 @@ Deno.test("a predicted crossing the server never made is turned back", () => {
       0,
       "none left to stand for",
     );
+  });
+});
+
+Deno.test("a crossing the server has run waits a while for its turn", () => {
+  withPortals(() => {
+    const crossed = fallThrough();
+    for (let n = 0; n < 3; n++) fallCommand();
+    // the server ran it, and is through: the replay crosses no more
+    const at = clGetFrame(crossed).playerstate;
+    clAcknowledgeCommand(crossed);
+    clSetServerState(at.origin, at.velocity, false);
+    clPredictMove();
+    assertLooks(cl.viewangles, LOOK_OUT, "not yet: the turn may be on its way");
+    clAcknowledgeCommand(crossed + 2);
+    clPredictMove();
+    assertLooks(cl.viewangles, LOOK_DOWN, "turned back");
+  });
+});
+
+Deno.test("a crossing a correction moves to a later move turns the view once", () => {
+  withPortals(() => {
+    const crossed = fallThrough();
+    for (let n = 0; n < 2; n++) fallCommand();
+    // the server's player was higher: the replay crosses a few moves later
+    const before = clGetFrame(crossed - 1).playerstate;
+    const higher = Float32Array.from(before.origin);
+    higher[2] += 30;
+    clAcknowledgeCommand(crossed - 1);
+    clSetServerState(higher, before.velocity, false);
+    let later = -1;
+    for (let n = 0; n < 10 && later < 0; n++) {
+      const s = fallCommand();
+      for (let t = crossed; t <= s; t++) {
+        if (clGetFrame(t).playerstate.crossed) later = t;
+      }
+    }
+    assert(later > crossed, `crossed later: ${later} after ${crossed}`);
+    assertLooks(cl.viewangles, LOOK_OUT, "turned once");
+    // the server's turn for it is that crossing
+    clTeleportNote(1, 1, [TURN_PORTAL], [later], crossingTurn(), null);
+    assertLooks(cl.viewangles, LOOK_OUT, "not turned again");
+    assertEqual(clGetFrame(fallCommand()).predicted, 0, "none waiting");
+  });
+});
+
+Deno.test("a crossing the server turns otherwise than the prediction takes the server's turn", () => {
+  withPortals(() => {
+    const crossed = fallThrough();
+    // the exit moved: the server's turn is 20 degrees more about up
+    const server = new Float64Array(4);
+    const yaw = new Float64Array(4);
+    viewTurn(new Float32Array(3), new Float32Array([0, 20, 0]), yaw);
+    quatThen(crossingTurn(), yaw, server);
+    clTeleportNote(1, 1, [TURN_PORTAL], [crossed], server, null);
+    const expect = Float32Array.from(LOOK_DOWN);
+    turnView(expect, server);
+    assertLooks(cl.viewangles, expect, "the server's turn");
+  });
+});
+
+Deno.test("a set turn forgets the crossings waiting, and comes in order with a crossing", () => {
+  withPortals(() => {
+    const crossed = fallThrough();
+    const identity = [0, 0, 0, 1];
+    // a teleporter right after the crossing, which the server never made
+    const set = () => cl.viewangles.set([0, 45, 0]);
+    clTeleportNote(1, 1, [TURN_SET], [0], identity, set);
+    assertLooks(cl.viewangles, [0, 45, 0], "set");
+    // the server's player through (past the portal, so the replay crosses
+    // no more), and no turn for the crossing
+    const at = clGetFrame(crossed).playerstate;
+    clAcknowledgeCommand(crossed);
+    clSetServerState(at.origin, at.velocity, false);
+    for (let n = 0; n < 3; n++) {
+      assertEqual(clGetFrame(fallCommand()).predicted, 0, "none waiting");
+    }
+    clAcknowledgeCommand(crossed + 3);
+    clPredictMove();
+    assertLooks(cl.viewangles, [0, 45, 0], "not turned back");
+
+    // a set and then a crossing the prediction missed, in one message: the
+    // view is set, then turned
+    const look = () => cl.viewangles.set(LOOK_DOWN);
+    clTeleportNote(
+      3,
+      2,
+      [TURN_SET, TURN_PORTAL],
+      [0, clGetOutgoingSequence() - 1],
+      [...identity, ...crossingTurn()],
+      look,
+    );
+    assertLooks(cl.viewangles, LOOK_OUT, "set, then turned");
   });
 });
 

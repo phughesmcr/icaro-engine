@@ -50,10 +50,11 @@ import {
   TELEPORT_RING,
 } from "../../net/protocol/protocol_defs.ts";
 import {
+  composeTurn,
+  composeTurns,
   quatThen,
   TURN_PORTAL,
   TURN_SET,
-  turnMove,
   turnView,
   viewTurn,
 } from "../../sim/teleport_turn.ts";
@@ -444,6 +445,8 @@ let _acksequence = -1; // -1 = no comparison pending
 let _teleports = 0;
 const _turnKind = new Uint8Array(TELEPORT_RING);
 const _turnRotation = new Float32Array(TELEPORT_RING * 4);
+// the identity, until a turn fills a slot (teleport.ts svTeleportReset)
+for (let i = 3; i < TELEPORT_RING * 4; i += 4) _turnRotation[i] = 1;
 
 // Portal crossings (portal-gun.md, stage 3). The view is turned once by each
 // crossing the prediction makes: they wait, oldest first, for the turn the
@@ -454,11 +457,9 @@ const CROSS_MAX = 8;
 const CROSS_SLACK = 2;
 const _crossSeq = new Int32Array(CROSS_MAX);
 const _crossTurn = new Float64Array(CROSS_MAX * 4);
-let _crossFirst = 0;
 let _crossCount = 0;
-// the newest command whose crossing turned the view: a replay that crosses
-// in it or the next (a correction moved it a move) is that one again
-let _crossLast = -2;
+// the waiting crossings the replay has matched, or run past, so far
+let _crossMatched = 0;
 const _crossBack = new Float64Array(4);
 // the roll a crossing's turn gave the view, which eases back to level
 let _portalRoll = 0;
@@ -2168,6 +2169,9 @@ export function clPredictMove(): void {
     clState.clSimonground = from.playerstate.onground ? 0 : -1;
     clState.clPredictionActive = true;
     clDropView();
+    // no replay to match the crossings waiting for their turns with: those
+    // the server has not turned the view for are undone all the same
+    if (clReplayBegin()) clRebuildMoves();
     return;
   }
 
@@ -2187,7 +2191,7 @@ export function clPredictMove(): void {
   clSetSolidPlayers(cl.playerentity - 1);
   // last: a physent after them would switch them off (pmove.ts pmBind)
   clAddPortalsOfPacket();
-  clUndoCrossings();
+  const undone = clReplayBegin();
 
   // The server sends the view player's movetype with its playerinfo
   _clPredmovetype = _clServermovetype;
@@ -2205,7 +2209,7 @@ export function clPredictMove(): void {
     to = frames[(incomingSequence + i) & UPDATE_MASK];
     clPredictUsercmd(lastFrom.playerstate, to.playerstate, to.cmd, false);
     _predictedSequence[(incomingSequence + i) & UPDATE_MASK] = to.sequence;
-    if (to.playerstate.crossed) clPredictedCrossing(to);
+    if (to.playerstate.crossed) clReplayCrossing(to);
 
     if (to.senttime >= clPredtime) {
       break;
@@ -2216,6 +2220,7 @@ export function clPredictMove(): void {
 
   // Before the view below, which shares the scratch state
   const newest = to !== null ? to.sequence : incomingSequence;
+  clReplayEnd(newest, undone);
   _viewOnLadder = (to ?? from).playerstate.onladder;
   if (i !== UPDATE_BACKUP - 1) {
     clCorrectView(newest);
@@ -2365,33 +2370,41 @@ export function clTeleportCount(): number {
 
 /**
  * The turns of the view in an svc_icaro_teleport: the newest one's number,
- * and the last `count` turns up to it, oldest first, each its kind (TURN_*)
- * and rotation (4 floats). The new ones are kept by number. A portal crossing
- * stands for the oldest crossing the prediction turned the view by, or else
- * (the prediction missed it) turns the view now. Then the commands are turned
- * by the turns since they were made, as the server turns them (teleport.ts
- * svTeleportTurn), so their replay goes the way the server runs them.
- * Returns the index of the newest new TURN_SET, whose angles the view takes if
- * its svc_setangle was lost, or -1.
+ * and the last `count` turns up to it, oldest first, each its kind (TURN_*),
+ * for a crossing the sequence of the move that made it, and its rotation (4
+ * floats). The new ones are kept by number, and taken in order:
+ * - a TURN_SET (svc_setangle's) sets the view, by `takeSet` with its index,
+ *   and the crossings waiting for their turns are forgotten: the view is set
+ *   whatever they did;
+ * - a crossing stands for the oldest waiting crossing the prediction turned
+ *   the view by, if that one is no more than CROSS_SLACK moves after it, and
+ *   the view is turned by the difference between the two turns (none, unless
+ *   the portal moved); else the prediction missed it and the view is turned
+ *   by it.
+ * Then the commands are turned for the turns since they were made, as the
+ * server will turn them (clRebuildMoves), so their replay goes the way the
+ * server runs them.
  */
 export function clTeleportNote(
   newest: number,
   count: number,
   kinds: ArrayLike<number>,
+  sequences: ArrayLike<number>,
   rotations: ArrayLike<number>,
-): number {
+  takeSet: ((index: number) => void) | null,
+): void {
   const behind = (newest - _teleports) & 255;
-  if (behind === 0) return -1;
+  if (behind === 0) return;
   const mask = TELEPORT_RING - 1;
   const fresh = behind < count ? behind : count;
   // turns the client never got (more than a message carries): none
-  for (let n = behind - fresh; n > 0 && n < TELEPORT_RING; n--) {
+  const lost = behind - fresh;
+  for (let n = lost < TELEPORT_RING ? lost : TELEPORT_RING; n > 0; n--) {
     const at = (newest - fresh - n + 1) & mask;
     _turnKind[at] = TURN_SET;
     _turnRotation.fill(0, at * 4, at * 4 + 3);
     _turnRotation[at * 4 + 3] = 1;
   }
-  let set = -1;
   for (let e = count - fresh; e < count; e++) {
     const at = (newest - (count - 1 - e)) & mask;
     const kind = kinds[e];
@@ -2400,36 +2413,102 @@ export function clTeleportNote(
       _turnRotation[at * 4 + i] = rotations[e * 4 + i];
     }
     if (kind !== TURN_PORTAL) {
-      set = e;
-    } else if (_crossCount > 0) {
-      // the crossing the prediction made, and turned the view by
-      _crossFirst = (_crossFirst + 1) % CROSS_MAX;
-      _crossCount--;
+      _crossCount = 0;
+      if (takeSet !== null) takeSet(e);
+      continue;
+    }
+    // the sequence's 16 bits, as the newest command near it
+    const seq = outgoingSequence -
+      ((outgoingSequence - sequences[e]) & 0xffff);
+    for (let i = 0; i < 4; i++) _crossBack[i] = rotations[e * 4 + i];
+    const c = clNearestCrossing(seq);
+    if (c >= 0) {
+      // the crossing the prediction made: the view keeps its turn, and
+      // takes the server's instead where they differ
+      clCrossingInverse(c, _crossInverse);
+      quatThen(_crossInverse, _crossBack, _crossBack);
+      if (Math.abs(_crossBack[3]) < TURN_SAME) clTurnView(_crossBack);
+      clForgetCrossing(c);
     } else {
       // one the prediction missed
-      for (let i = 0; i < 4; i++) _crossBack[i] = rotations[e * 4 + i];
       clTurnView(_crossBack);
     }
   }
   _teleports = newest;
+  clRebuildMoves();
+}
+
+// cos of half the angle under which two turns are taken for one (0.01 deg)
+const TURN_SAME = Math.cos(0.01 * Math.PI / 360);
+const _crossInverse = new Float64Array(4);
+
+/**
+ * The waiting crossing nearest command seq, no more than CROSS_SLACK from
+ * it (the oldest of two as near), or -1
+ */
+function clNearestCrossing(seq: number): number {
+  let best = -1;
+  let bestOff = CROSS_SLACK + 1;
+  for (let c = 0; c < _crossCount; c++) {
+    const off = Math.abs(_crossSeq[c] - seq);
+    if (off < bestOff) {
+      best = c;
+      bestOff = off;
+    }
+  }
+  return best;
+}
+
+/** out = the inverse of waiting crossing c's turn */
+function clCrossingInverse(c: number, out: Float64Array): void {
+  const at = c * 4;
+  out[0] = -_crossTurn[at];
+  out[1] = -_crossTurn[at + 1];
+  out[2] = -_crossTurn[at + 2];
+  out[3] = _crossTurn[at + 3];
+}
+const _rebuildTurn = new Float64Array(4);
+const _rebuildSkip = new Int32Array(1);
+
+/**
+ * Turns each command the server has not answered from its angles as sent,
+ * as the server will turn it (teleport.ts svTeleportTurn): by the turns
+ * numbered since the turn it had seen, then the crossings still waiting for
+ * theirs that were made before it, leaving out the first `predicted`
+ * crossings among them, which its angles have already.
+ */
+function clRebuildMoves(): void {
+  const mask = TELEPORT_RING - 1;
   let first = outgoingSequence - UPDATE_BACKUP + 1;
   if (first < 0) first = 0;
   for (let s = first; s < outgoingSequence; s++) {
     const frame = frames[s & UPDATE_MASK];
+    if (frame.sequence !== s) continue;
     vectorCopy(frame.sentAngles, frame.cmd.angles);
-    turnMove(
-      frame.cmd.angles,
-      newest,
+    const behind = (_teleports - frame.teleports) & 255;
+    if (behind > mask) continue;
+    _rebuildSkip[0] = frame.predicted;
+    let count = composeTurns(
+      _rebuildTurn,
+      0,
+      _rebuildSkip,
+      _teleports,
       frame.teleports,
-      frame.predicted,
       _turnKind,
       _turnRotation,
       mask,
     );
+    for (let c = 0; c < _crossCount && _crossSeq[c] < s; c++) {
+      if (_rebuildSkip[0] > 0) {
+        _rebuildSkip[0]--;
+        continue;
+      }
+      for (let i = 0; i < 4; i++) _crossBack[i] = _crossTurn[c * 4 + i];
+      count = composeTurn(_rebuildTurn, count, _crossBack);
+    }
+    if (count > 0) turnView(frame.cmd.angles, _rebuildTurn);
   }
-  return set;
 }
-
 /**
  * The view turned by the rotation q (teleport_turn.ts), as a crossing turns
  * it: what it is looking at now, not where it looked when the move was made.
@@ -2463,46 +2542,90 @@ export function clPortalRoll(frametime: number): number {
 }
 
 /**
- * A replay crossed a portal in frame's command: the first time (not the
- * command nor the next of the newest crossing already turned), the view is
- * turned by it, and so are the commands made after it, which the server
- * turns by its turn (their predicted count leaves it out); the crossing then
- * waits for the server's turn (clTeleportNote).
+ * The replay's crossings, in order, are the crossings waiting for the
+ * server's turns, in order: none of them has been acknowledged, so the replay
+ * from the acknowledged frame runs each again. clReplayCrossing matches the
+ * next with frame's: one in another command (a correction moved it) or with
+ * another turn (a portal moved) is updated, the view taking the difference;
+ * one past those waiting is new, and turns the view. clReplayEnd turns back
+ * those the replay, up to its last command, made no more: the portal moved or
+ * closed. Each change turns the commands made since as the server will
+ * (clRebuildMoves).
  */
-function clPredictedCrossing(frame: Frame): void {
-  const seq = frame.sequence;
-  if (seq <= _crossLast + 1 || _crossCount === CROSS_MAX) return;
-  _crossLast = seq;
+function clReplayCrossing(frame: Frame): void {
   const turn = frame.playerstate.crossTurn;
-  clTurnView(turn);
-  for (let s = seq + 1; s < outgoingSequence; s++) {
-    turnView(frames[s & UPDATE_MASK].cmd.angles, turn);
+  const e = _crossMatched;
+  if (e < _crossCount) {
+    _crossMatched++;
+    const at = e * 4;
+    // the difference: the new turn after the old one's inverse
+    clCrossingInverse(e, _crossBack);
+    quatThen(_crossBack, turn, _crossBack);
+    const turned = Math.abs(_crossBack[3]) < TURN_SAME;
+    if (turned) {
+      clTurnView(_crossBack);
+      for (let i = 0; i < 4; i++) _crossTurn[at + i] = turn[i];
+    }
+    if (turned || _crossSeq[e] !== frame.sequence) {
+      _crossSeq[e] = frame.sequence;
+      clRebuildMoves();
+    }
+    return;
   }
-  const at = (_crossFirst + _crossCount) % CROSS_MAX;
-  _crossSeq[at] = seq;
-  for (let i = 0; i < 4; i++) _crossTurn[at * 4 + i] = turn[i];
+  if (_crossCount === CROSS_MAX) return; // the server's turn will come
+  _crossMatched++;
+  clTurnView(turn);
+  _crossSeq[_crossCount] = frame.sequence;
+  for (let i = 0; i < 4; i++) _crossTurn[_crossCount * 4 + i] = turn[i];
   _crossCount++;
+  clRebuildMoves();
 }
 
 /**
- * The crossings the prediction made that the server hasn't, by the time the
- * move CROSS_SLACK after each is acknowledged (with every turn the server
- * numbered by then read): the portal moved or closed first. The view turns
- * back. The moves made since keep their turn, as the server runs them.
+ * Before a replay: the crossings the server has not turned the view for by
+ * CROSS_SLACK moves after it ran theirs were undone, and are turned back.
+ * Those it has run, which the replay doesn't, wait for their turns as they
+ * are; the replay's crossings are matched with the rest. True if any was
+ * turned back.
  */
-function clUndoCrossings(): void {
-  while (
-    _crossCount > 0 && _crossSeq[_crossFirst] + CROSS_SLACK <= incomingSequence
-  ) {
-    const at = _crossFirst * 4;
-    _crossBack[0] = -_crossTurn[at];
-    _crossBack[1] = -_crossTurn[at + 1];
-    _crossBack[2] = -_crossTurn[at + 2];
-    _crossBack[3] = _crossTurn[at + 3];
+function clReplayBegin(): boolean {
+  let changed = false;
+  while (_crossCount > 0 && _crossSeq[0] + CROSS_SLACK <= incomingSequence) {
+    clCrossingInverse(0, _crossBack);
     clTurnView(_crossBack);
-    _crossFirst = (_crossFirst + 1) % CROSS_MAX;
-    _crossCount--;
+    clForgetCrossing(0);
+    changed = true;
   }
+  _crossMatched = 0;
+  while (
+    _crossMatched < _crossCount && _crossSeq[_crossMatched] <= incomingSequence
+  ) _crossMatched++;
+  return changed;
+}
+
+/**
+ * After a replay up to command `last`, with clReplayBegin's result: the
+ * waiting crossings up to it that the replay made no more are turned back
+ */
+function clReplayEnd(last: number, changed: boolean): void {
+  while (_crossMatched < _crossCount && _crossSeq[_crossMatched] <= last) {
+    clCrossingInverse(_crossMatched, _crossBack);
+    clTurnView(_crossBack);
+    clForgetCrossing(_crossMatched);
+    changed = true;
+  }
+  if (changed) clRebuildMoves();
+}
+
+/** Drops waiting crossing e, the rest moving up */
+function clForgetCrossing(e: number): void {
+  for (let c = e + 1; c < _crossCount; c++) {
+    _crossSeq[c - 1] = _crossSeq[c];
+    for (let i = 0; i < 4; i++) {
+      _crossTurn[(c - 1) * 4 + i] = _crossTurn[c * 4 + i];
+    }
+  }
+  _crossCount--;
 }
 
 /** The packet's portals, after every other physent (portals.ts) */
@@ -2588,9 +2711,9 @@ export function clResetPrediction(): void {
   _teleports = 0;
   _turnKind.fill(TURN_SET);
   _turnRotation.fill(0);
-  _crossFirst = 0;
+  for (let i = 3; i < TELEPORT_RING * 4; i += 4) _turnRotation[i] = 1;
   _crossCount = 0;
-  _crossLast = -2;
+  _crossMatched = 0;
   _portalRoll = 0;
   outgoingSequence = 0;
   incomingSequence = 0;

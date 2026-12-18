@@ -49,13 +49,14 @@ function writeBuf() {
 
 /** The last count turns of client, oldest first, as svTeleportWrite sends them */
 function turnsOf(client, count) {
-  const kinds = [], rotations = [];
+  const kinds = [], sequences = [], rotations = [];
   for (let n = count - 1; n >= 0; n--) {
     const at = (client.teleports - n) & (TELEPORT_RING - 1);
     kinds.push(client.teleportKind[at]);
+    sequences.push(client.teleportMove[at]);
     rotations.push(...client.teleportTurn.subarray(at * 4, at * 4 + 4));
   }
-  return [kinds, rotations];
+  return [kinds, sequences, rotations];
 }
 
 Deno.test("a move made before a turn of the view is turned by it, one made after is not", () => {
@@ -164,8 +165,12 @@ Deno.test("svc_icaro_teleport is written until the moves have seen the turn", ()
   svTeleportNote(client, player([0, 0, 0], [0, 180, 0]));
   svPortalTurnNote(client, 2, [0, 0, 0], [0, 90, 0]);
   svTeleportWrite(client, msg);
-  // header, then the set (kind, quaternion, angles) and the crossing
-  assert(msg.cursize === 3 + (1 + 16 + 3) + (1 + 16), `size ${msg.cursize}`);
+  // header, then the set (kind, quaternion, angles) and the crossing (kind,
+  // its move, quaternion)
+  assert(
+    msg.cursize === 3 + (1 + 16 + 3) + (1 + 2 + 16),
+    `size ${msg.cursize}`,
+  );
   assert(msg.data[0] === svc_icaro_teleport, "svc");
   assert(msg.data[1] === 2 && msg.data[2] === 2, "newest and count");
   assert(msg.data[3] === TURN_SET, "first kind");
@@ -174,6 +179,7 @@ Deno.test("svc_icaro_teleport is written until the moves have seen the turn", ()
   assertNear(Math.abs(view.getFloat32(4 + 8, true)), 1, 1e-6, "rotation");
   assert(msg.data[4 + 16 + 1] === 128, "angles set");
   assert(msg.data[4 + 16 + 3] === TURN_PORTAL, "second kind");
+  assert(view.getUint16(4 + 16 + 4, true) === 2, "the crossing's move");
 
   svTeleportTurn(client, 2, 0, new Float32Array(3));
   msg.cursize = 0;
@@ -210,12 +216,21 @@ Deno.test("prediction turns unacknowledged moves exactly as the server turns the
     // a teleporter and a crossing, both missed by the prediction
     svTeleportNote(client, player([-7.3, 34.2, 0], [0, 211.7, 0]));
     svPortalTurnNote(client, 99, [0, 212, 0], [15, 3.3, 0]);
-    const [kinds, rotations] = turnsOf(client, 2);
-    assert(clTeleportNote(client.teleports, 2, kinds, rotations) === 0, "set");
-    assert(
-      clTeleportNote(client.teleports, 2, kinds, rotations) === -1,
-      "noted twice",
-    );
+    const [kinds, sequences, rotations] = turnsOf(client, 2);
+    const sets = [];
+    const note = () =>
+      clTeleportNote(
+        client.teleports,
+        2,
+        kinds,
+        sequences,
+        rotations,
+        (e) => sets.push(e),
+      );
+    note();
+    assert(sets.join() === "0", `set ${sets}`);
+    note();
+    assert(sets.join() === "0", `noted twice: ${sets}`);
     assert(clTeleportCount() === 2, `count ${clTeleportCount()}`);
 
     const last = clGetOutgoingSequence();
@@ -243,6 +258,27 @@ Deno.test("prediction turns unacknowledged moves exactly as the server turns the
   } finally {
     clResetPrediction();
   }
+});
+
+Deno.test("a move that says it saw a turn not numbered yet is not turned", () => {
+  // a new level's ring, and a client still counting the level before's
+  const client = new Client();
+  svTeleportReset(client);
+  svTeleportNote(client, player([0, 0, 0], [0, 90, 0]));
+  const angles = new Float32Array([12, 34, 0]);
+  svTeleportTurn(client, 254, 0, angles);
+  assert(
+    angles.every(Number.isFinite) && angles[0] === 12 && angles[1] === 34,
+    `turned to ${angles}`,
+  );
+  // the ring is the identity where no turn has filled it, whatever reads it
+  const fresh = new Client();
+  for (let i = 0; i < 3; i++) {
+    svPortalTurnNote(fresh, 1 + i, [0, 0, 0], [0, 0, 0]);
+  }
+  const look = new Float32Array([12, 34, 0]);
+  svTeleportTurn(fresh, 200, 0, look);
+  assert(look.every(Number.isFinite), `turned to ${look}`);
 });
 
 Deno.test("turnView of a quaternion matches the turn between two views", () => {

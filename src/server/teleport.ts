@@ -33,6 +33,7 @@ import {
   msgWriteAngle,
   msgWriteByte,
   msgWriteFloat,
+  msgWriteShort,
 } from "../net/msg_write.ts";
 import type { SizeBufLike } from "../net/framing.ts";
 import {
@@ -58,8 +59,12 @@ const _first = new Float64Array(4);
 export function svTeleportReset(client: Client): void {
   client.teleports = 0;
   client.teleportSeen = 0;
+  client.teleportNumbered = 0;
   client.teleportKind.fill(TURN_SET);
   client.teleportTurn.fill(0);
+  // the identity, where no turn has filled a slot
+  for (let i = 3; i < TELEPORT_RING * 4; i += 4) client.teleportTurn[i] = 1;
+  client.teleportMove.fill(0);
   client.teleportAngles.fill(0);
   client.portalTurnMove = -1;
   client.portalStepTurned = false;
@@ -68,6 +73,7 @@ export function svTeleportReset(client: Client): void {
 /** Numbers a new turn of kind, by _turn; returns its ring slot */
 function svNewTurn(client: Client, kind: number): number {
   client.teleports = (client.teleports + 1) & 255;
+  if (client.teleportNumbered < 255) client.teleportNumbered++;
   const at = client.teleports & RING_MASK;
   client.teleportKind[at] = kind;
   for (let i = 0; i < 4; i++) client.teleportTurn[at * 4 + i] = _turn[i];
@@ -107,7 +113,8 @@ export function svPortalTurnNote(
     return;
   }
   viewTurn(from, to, _turn);
-  svNewTurn(client, TURN_PORTAL);
+  const at = svNewTurn(client, TURN_PORTAL);
+  client.teleportMove[at] = sequence & 0xffff;
   client.portalTurnMove = sequence;
 }
 
@@ -115,7 +122,8 @@ export function svPortalTurnNote(
  * svc_icaro_teleport, in every message until the client's moves say it has
  * seen the newest turn: [byte] its number, [byte] how many turns follow (the
  * newest ones the client hasn't seen, at most TELEPORT_WRITE_MAX), and each,
- * oldest first: [byte] its kind (TURN_*), [float] x 4 its rotation, and for a
+ * oldest first: [byte] its kind (TURN_*), for a TURN_PORTAL [short] the
+ * sequence of the move that crossed, [float] x 4 its rotation, and for a
  * TURN_SET [angle] x 3 the view angles it set, as svc_setangle writes them
  */
 export function svTeleportWrite(client: Client, msg: SizeBufLike): void {
@@ -129,6 +137,7 @@ export function svTeleportWrite(client: Client, msg: SizeBufLike): void {
     const at = (client.teleports - n) & RING_MASK;
     const kind = client.teleportKind[at];
     msgWriteByte(msg, kind);
+    if (kind === TURN_PORTAL) msgWriteShort(msg, client.teleportMove[at]);
     for (let i = 0; i < 4; i++) {
       msgWriteFloat(msg, client.teleportTurn[at * 4 + i]);
     }
@@ -151,6 +160,8 @@ export function svTeleportTurn(
   predicted: number,
   angles: Float32Array,
 ): void {
+  // a turn not numbered yet: a move from the level before, or a lie
+  if (((client.teleports - seen) & 255) > client.teleportNumbered) return;
   client.teleportSeen = seen;
   turnMove(
     angles,

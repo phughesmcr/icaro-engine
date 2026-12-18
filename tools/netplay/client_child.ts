@@ -275,12 +275,13 @@ function face(target: number): void {
 function flood_message(count: number): SizeBuf | null {
   if (count === 0) return null;
   const buf = new SizeBuf();
-  szAlloc(buf, count * 30);
+  szAlloc(buf, count * 32);
   for (let i = 0; i < count; i++) {
     msgWriteByte(buf, clc_move);
     for (let j = 0; j < 4; j++) msgWriteByte(buf, 0); // ping time
     msgWriteByte(buf, 1); // one move
-    for (let j = 0; j < 24; j++) msgWriteByte(buf, 0);
+    // its 26 bytes (revision 19, input.ts clSendMove)
+    for (let j = 0; j < 26; j++) msgWriteByte(buf, 0);
   }
   return buf;
 }

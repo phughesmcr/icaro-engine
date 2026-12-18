@@ -85,6 +85,14 @@ export function quatThen(
   const z = bw * az + bx * ay - by * ax + bz * aw;
   const w = bw * aw - bx * ax - by * ay - bz * az;
   const len = Math.sqrt(x * x + y * y + z * z + w * w);
+  if (!(len > 0) || len === Infinity) {
+    // no rotation (a ring slot no turn has filled, or a bad one): none
+    out[0] = 0;
+    out[1] = 0;
+    out[2] = 0;
+    out[3] = 1;
+    return;
+  }
   out[0] = x / len;
   out[1] = y / len;
   out[2] = z / len;
@@ -132,13 +140,67 @@ export function turnView(
 }
 
 /**
+ * Composes into q, which holds `count` turns already, the turns after `seen`
+ * up to `now`, in order, leaving out the first skip[0] crossings
+ * (TURN_PORTAL); skip[0] is left with those it didn't meet. `kinds` (TURN_*)
+ * and `rotations` (4 a turn) are a ring of mask + 1 turns by number. Returns
+ * the count of turns in q.
+ */
+export function composeTurns(
+  q: Float64Array,
+  count: number,
+  skip: Int32Array,
+  now: number,
+  seen: number,
+  kinds: Uint8Array,
+  rotations: Float32Array,
+  mask: number,
+): number {
+  const behind = (now - seen) & 255;
+  for (let n = 1; n <= behind; n++) {
+    const at = (seen + n) & mask;
+    if (kinds[at] === TURN_PORTAL && skip[0] > 0) {
+      skip[0]--;
+      continue;
+    }
+    for (let i = 0; i < 4; i++) _qb[i] = rotations[at * 4 + i];
+    count = composeTurn(q, count, _qb);
+  }
+  return count;
+}
+
+/** Composes the turn r after the `count` in q; returns the count in q */
+export function composeTurn(
+  q: Float64Array,
+  count: number,
+  r: ArrayLike<number>,
+): number {
+  if (count > 0) {
+    quatThen(q, r, q);
+  } else {
+    for (let i = 0; i < 4; i++) q[i] = r[i];
+  }
+  return count + 1;
+}
+
+/**
+ * Whether a move whose client had seen turn `seen` is one turnMove turns by
+ * the turns up to `now`: behind them, and by less than the ring's mask + 1
+ */
+export function turnsBehind(now: number, seen: number, mask: number): boolean {
+  const behind = (now - seen) & 255;
+  return behind !== 0 && behind <= mask;
+}
+
+const _skip = new Int32Array(1);
+
+/**
  * Turns the angles of a move whose client had seen turn `seen` when it made
  * it, and had turned its view by `predicted` crossings of its own that no
  * turn up to `seen` stands for (its prediction's), by the turns after seen up
- * to `now`, in order: every one but the first `predicted` crossings, which
- * the move's angles have already. `kinds` (TURN_*) and `rotations` (4 a
- * turn) are a ring of mask + 1 turns by number. A move as far behind as the
- * ring, or one with nothing to turn, is left as it is. True if it turned.
+ * to `now`, in order (composeTurns): every one but the first `predicted`
+ * crossings, which the move's angles have already. A move as far behind as
+ * the ring, or one with nothing to turn, is left as it is. True if it turned.
  */
 export function turnMove(
   angles: Float32Array,
@@ -149,24 +211,18 @@ export function turnMove(
   rotations: Float32Array,
   mask: number,
 ): boolean {
-  const behind = (now - seen) & 255;
-  if (behind === 0 || behind > mask) return false;
-  let skip = predicted;
-  let turned = false;
-  for (let n = 1; n <= behind; n++) {
-    const at = (seen + n) & mask;
-    if (kinds[at] === TURN_PORTAL && skip > 0) {
-      skip--;
-      continue;
-    }
-    for (let i = 0; i < 4; i++) _qb[i] = rotations[at * 4 + i];
-    if (turned) {
-      quatThen(_turn, _qb, _turn);
-    } else {
-      _turn.set(_qb);
-      turned = true;
-    }
-  }
-  if (turned) turnView(angles, _turn);
-  return turned;
+  if (!turnsBehind(now, seen, mask)) return false;
+  _skip[0] = predicted;
+  const count = composeTurns(
+    _turn,
+    0,
+    _skip,
+    now,
+    seen,
+    kinds,
+    rotations,
+    mask,
+  );
+  if (count > 0) turnView(angles, _turn);
+  return count > 0;
 }
