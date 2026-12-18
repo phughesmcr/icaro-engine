@@ -99,7 +99,10 @@ errors are only noted for Copy details.
 
 URL parameters:
 
-- `?base=` is `icaro`, `librequake`, `id1` or `rerelease`. Each base has its
+- `?base=` is `icaro`, `librequake`, `id1` or `rerelease`. LibreQuake and the
+  rerelease are `static/<base>/id1/` and id's data is `static/`. Icaro's base is
+  `static/icaro/icaro/`, a game directory of its own, and its mods are
+  `static/icaro/<mod>/`. Each base has its
   own saved config (`quake_config` for id's data, `icaro_config`,
   `librequake_config`, `rerelease_config`), saved cvars, `writeconfig` files and
   saves: one never reads another's.

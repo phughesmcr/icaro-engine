@@ -254,7 +254,7 @@ export function icaroLicencesPlugin(): Plugin {
 }
 
 /**
- * Icaro's own two paks in the dev server: answers /static/icaro/id1/pak0.pak
+ * Icaro's own two paks in the dev server: answers /static/icaro/icaro/pak0.pak
  * (?base=icaro) and /static/icaro/engine.pak with builds of content/base/ held in
  * memory (content/base/gen/dev_pak.js), each made on the first request and again
  * after content/base/ changes, so no task has to run first. progs.dat is the committed

@@ -169,7 +169,7 @@ Deno.test("base: the pak holds the core files", () => {
   for (const name of BASE_COPIED_FILES) {
     assertEqual(names.includes(name), true, name);
   }
-  assertEqual(BASE_PAK_PATH, "icaro/id1/pak0.pak", "BASE_PAK_PATH");
+  assertEqual(BASE_PAK_PATH, "icaro/icaro/pak0.pak", "BASE_PAK_PATH");
 
   const pack = comLoadPackFile("base.pak", pak.buffer.slice(0));
   const sizes = new Map(pack.files.map((f) => [f.name, f.filelen]));

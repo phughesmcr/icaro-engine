@@ -47,7 +47,7 @@ function same(actual, expected, what) {
 
 Deno.test("base wiring: the servers and the builder name one pak", () => {
   same(GD_BASE_PAK, GD_DATA_DIR + BASE_PAK_PATH, "GD_BASE_PAK");
-  same(GD_ICARO_DIR + "id1/pak0.pak", GD_BASE_PAK, "GD_ICARO_DIR");
+  same(GD_ICARO_DIR + "icaro/pak0.pak", GD_BASE_PAK, "GD_ICARO_DIR");
   same(
     [GD_BASE_MAPS.hub, GD_BASE_MAPS.next].map((m) => "maps/" + m + ".bsp"),
     BASE_MAP_NAMES,
@@ -65,7 +65,7 @@ Deno.test("base wiring: headless_init's opts.base finds the base", async () => {
   const paths = headlessSearchPaths(agent_mcp_headless_options(content));
   same(paths.pak, GD_BASE_PAK, "pak");
   same(paths.pakSequence, true, "sequence");
-  same(paths.looseDirs[0], GD_ICARO_DIR + "id1/", "loose files");
+  same(paths.looseDirs[0], GD_ICARO_DIR + "icaro/", "loose files");
 });
 
 Deno.test("base wiring: TD_MountBase mounts the base, which names its module", async () => {

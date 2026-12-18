@@ -26,13 +26,13 @@ import {
 
 /**
  * Where the pak goes, under the data folder. The base is a basedir like
- * librequake/ and rerelease/, and keeps Quake's id1 inside it so that
- * -game <mod> stacks on it as on LibreQuake. The name and layout were decided
- * on 2026-12-03 (docs/base-content.md, Decisions). src/platform/deno/game_data.ts
+ * librequake/ and rerelease/, whose own game directory is icaro/ instead of
+ * Quake's id1, so -game <mod> stacks icaro/<mod> on icaro/icaro/ (decided
+ * 2026-12-18; docs/base-content.md, Decisions). src/platform/deno/game_data.ts
  * (GD_BASE_PAK) and url_config.ts (?base=icaro) repeat them, because neither can
  * import tools/; content/base/tests/wiring_test.js checks that they agree.
  */
-export const BASE_PAK_PATH = "icaro/id1/pak0.pak";
+export const BASE_PAK_PATH = "icaro/icaro/pak0.pak";
 
 /** The pak's budget: 2 MiB uncompressed (docs/base-content.md, Decisions) */
 export const BASE_PAK_BUDGET = 2 * 1024 * 1024;

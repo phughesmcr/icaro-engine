@@ -13,7 +13,7 @@ instead; the site serves no id pak.
 
 `apps/web/src/main.ts` waits on `introGate` before it loads any game data. Once the launcher
 is painted, the page fetches Icaro's own paks: the engine pak
-(`static/icaro/engine.pak`), and the base pak (`static/icaro/id1/pak0.pak`) when
+(`static/icaro/engine.pak`), and the base pak (`static/icaro/icaro/pak0.pak`) when
 the base's Play is on the page. It fetches neither when the browser reports
 Save-Data, or after a button has been pressed. LibreQuake and a player's own
 data are never fetched before a person presses a button, so crawlers, link

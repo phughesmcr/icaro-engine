@@ -1,5 +1,5 @@
 // deno task base-build: builds Icaro's base pak and engine pak from content/base/ and
-// writes them to <data folder>/icaro/id1/pak0.pak and
+// writes them to <data folder>/icaro/icaro/pak0.pak and
 // <data folder>/icaro/engine.pak (the data folder is src/platform/deno/data_dir.ts's:
 // $ICARO_DATA, else ~/.quake). No network and no compiler: progs.dat is the
 // committed content/base/qc/progs.dat (deno task base-qc recompiles it). Prints the
