@@ -1232,7 +1232,10 @@ function svClipToPortals(world: World, clip: MoveClip, cut: boolean): void {
       )
     ) {
       clip.trace.ent = touch;
-    } else if (clip.trace.fraction === 1 && !clip.trace.startsolid) {
+    } else if (
+      clip.trace.fraction === 1 && !clip.trace.startsolid &&
+      clip.trace.ent === world.source.edicts![0]
+    ) {
       // Deviation: a trace the hole lets through hits nothing; FTE keeps
       // naming the world, and svPushEntity would call an impact with it
       clip.trace.ent = null;

@@ -267,7 +267,9 @@ stays a game with no weapons.
   - fire two colours from `PlayerPreThink`;
   - trace to a surface and check placement: a flat face, room behind it, and
     not overlapping the other portal;
-  - spawn or move the `SOLID_PORTAL` entity with `camera_transform`;
+  - spawn or move the `SOLID_PORTAL` entity with `camera_transform`. Don't
+    set its `.owner` to the player: traces skip an entity's owner and its
+    owned entities, so the player couldn't use their own portals;
   - close both portals on death or map change.
 - CSQC:
   - `CSQC_Ent_Update` for portals, with the same `camera_transform`;
