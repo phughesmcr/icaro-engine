@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { RenderTarget, WebGPURenderer } from "three/webgpu";
 import { uniform, uniformArray } from "three/tsl";
 import {
+  glBindWorldMaterial,
   glCreateAliasMaterial,
   glCreateDlightCoronaMaterial,
   glCreateDraw2DMaterial,
@@ -32,6 +33,7 @@ import {
   glGetSceneFogNode,
   glSetLightstyles,
   glUpdateWorldMaterialTextures,
+  glWorldMaterialDiffuse,
 } from "../../src/render/materials.ts";
 import {
   glContextLossInit,
@@ -57,11 +59,10 @@ Deno.test("gl_materials: a world material without its maps is compiled to sample
     diffuseMap: null,
     lightmap: { mono: true, styles: [makeTex()], dlight: null },
   });
-  const { diffuseTexNode, fullbrightTexNode } = material.userData.quakeWorld;
+  const bound = glBindWorldMaterial(material);
   // an animation can put a map there later: WebGPU keeps the wrap, and no
   // sampler for nearest both ways, of the texture the shader was compiled with
-  for (const node of [diffuseTexNode, fullbrightTexNode]) {
-    const tex = node.value;
+  for (const tex of [bound.diffuse, bound.fullbright!]) {
     assertEqual(tex.wrapS, THREE.RepeatWrapping, "wrapS");
     assertEqual(tex.wrapT, THREE.RepeatWrapping, "wrapT");
     assertEqual(
@@ -71,15 +72,21 @@ Deno.test("gl_materials: a world material without its maps is compiled to sample
       "read with a sampler",
     );
   }
-  assertEqual(diffuseTexNode.value.image.data.join(), "255,255,255,255");
-  assertEqual(fullbrightTexNode.value.image.data.join(), "0,0,0,0");
+  assertEqual(bound.diffuse.image.data.join(), "255,255,255,255");
+  assertEqual(bound.fullbright!.image.data.join(), "0,0,0,0");
+  assertEqual(bound.hasDiffuse, 0, "no diffuse");
 
   const glow = makeTex();
   glUpdateWorldMaterialTextures(material, makeTex(), glow);
-  assertEqual(fullbrightTexNode.value, glow, "the frame's glow");
+  assertEqual(
+    glBindWorldMaterial(material).fullbright,
+    glow,
+    "the frame's glow",
+  );
   glUpdateWorldMaterialTextures(material, null, null);
-  assertEqual(diffuseTexNode.value.wrapS, THREE.RepeatWrapping, "put back");
-  assertEqual(fullbrightTexNode.value.wrapS, THREE.RepeatWrapping, "put back");
+  const back = glBindWorldMaterial(material);
+  assertEqual(back.diffuse.wrapS, THREE.RepeatWrapping, "put back");
+  assertEqual(back.fullbright!.wrapS, THREE.RepeatWrapping, "put back");
 });
 
 Deno.test("a world material's texture swap needs no recompile", () => {
@@ -90,22 +97,16 @@ Deno.test("a world material's texture swap needs no recompile", () => {
   });
   const diffuse2 = makeTex();
   const v0 = lit.version;
+  assertEqual(glBindWorldMaterial(lit).hasFullbright, 1, "a glow to start");
   assertEqual(
     glUpdateWorldMaterialTextures(lit, diffuse2, null),
     true,
     "changed",
   );
-  assertEqual(lit.map, diffuse2, "map updated");
-  assertEqual(
-    lit.userData.quakeWorld.fullbrightMap,
-    null,
-    "fullbright cleared",
-  );
-  assertEqual(
-    lit.userData.quakeWorld.uHasFullbright.value,
-    0,
-    "uHasFullbright",
-  );
+  assertEqual(glWorldMaterialDiffuse(lit), diffuse2, "diffuse updated");
+  const bound = glBindWorldMaterial(lit);
+  assertEqual(bound.diffuse, diffuse2, "the node's texture");
+  assertEqual(bound.hasFullbright, 0, "fullbright cleared");
   assertEqual(lit.version, v0, "no recompile on texture swap");
   assertEqual(
     glUpdateWorldMaterialTextures(lit, diffuse2, null),
@@ -276,41 +277,58 @@ Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {
 // Chrome's Tint, reads the shaders.
 const adapter = await navigator.gpu?.requestAdapter() ?? null;
 
+/**
+ * Runs fn(renderer, errors) on a WebGPU renderer made as the app makes it
+ * (platform/browser/video.ts), on the machine's device; errors collects what
+ * three logs.
+ */
+async function withWebGPU(fn) {
+  const errors = [];
+  const consoleError = console.error;
+  const consoleWarn = console.warn;
+  console.error = console.warn = (...args) => errors.push(args.join(" "));
+  // three runs its animation loop from init to dispose, and compileAsync
+  // yields between materials through requestAnimationFrame
+  const raf = globalThis.requestAnimationFrame;
+  const caf = globalThis.cancelAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) =>
+    setTimeout(() => callback(performance.now()), 4);
+  globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+  let renderer = null;
+  try {
+    const canvas = {
+      width: 1,
+      height: 1,
+      style: {},
+      addEventListener() {},
+      removeEventListener() {},
+      getContext: () => null,
+      getRootNode: () => null,
+    };
+    renderer = new WebGPURenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      depth: false,
+      stencil: false,
+    });
+    await renderer.init();
+    await fn(renderer, errors);
+  } finally {
+    await renderer?.dispose();
+    renderer?.backend.device?.destroy();
+    console.error = consoleError;
+    console.warn = consoleWarn;
+    globalThis.requestAnimationFrame = raf;
+    globalThis.cancelAnimationFrame = caf;
+  }
+}
+
 Deno.test({
   name: "gl_materials: every material compiles on a WebGPU device",
   ignore: adapter === null,
-  fn: async () => {
-    const errors = [];
-    const consoleError = console.error;
-    const consoleWarn = console.warn;
-    console.error = console.warn = (...args) => errors.push(args.join(" "));
-    // three runs its animation loop from init to dispose, and compileAsync
-    // yields between materials through requestAnimationFrame
-    const raf = globalThis.requestAnimationFrame;
-    const caf = globalThis.cancelAnimationFrame;
-    globalThis.requestAnimationFrame = (callback) =>
-      setTimeout(() => callback(performance.now()), 4);
-    globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
-    let renderer = null;
-    try {
-      const canvas = {
-        width: 1,
-        height: 1,
-        style: {},
-        addEventListener() {},
-        removeEventListener() {},
-        getContext: () => null,
-        getRootNode: () => null,
-      };
-      // the app's options (platform/browser/video.ts)
-      renderer = new WebGPURenderer({
-        canvas,
-        antialias: false,
-        alpha: false,
-        depth: false,
-        stencil: false,
-      });
-      await renderer.init();
+  fn: () =>
+    withWebGPU(async (renderer, errors) => {
       const device = renderer.backend.device;
       // three logs a failed pipeline and carries on, and draws nothing with it
       const pipelines = [];
@@ -353,15 +371,147 @@ Deno.test({
       }
       assertEqual(errors.join("\n"), "", "console");
       canvasTarget.dispose();
-    } finally {
-      await renderer?.dispose();
-      renderer?.backend.device?.destroy();
-      console.error = consoleError;
-      console.warn = consoleWarn;
-      globalThis.requestAnimationFrame = raf;
-      globalThis.cancelAnimationFrame = caf;
+    }),
+});
+
+// Draws `meshes` side by side in a row of pixels, each over its own, and reads
+// them back (RGBA bytes a mesh). three builds a program from a material's
+// node graph the first time it draws, and `builds` counts the builds.
+async function drawRow(renderer, meshes, builds) {
+  const target = new RenderTarget(meshes.length, 1, { depthBuffer: false });
+  const camera = new THREE.OrthographicCamera(0, meshes.length, 1, 0, -1, 1);
+  const scene = new THREE.Scene();
+  meshes.forEach((m, i) => {
+    m.position.x = i;
+    m.frustumCulled = false;
+    scene.add(m);
+  });
+  renderer.debug.onNodeBuilderCreated = () => builds.count++;
+  renderer.setRenderTarget(target);
+  await renderer.compileAsync(scene, camera);
+  renderer.render(scene, camera);
+  const pixels = await renderer.readRenderTargetPixelsAsync(
+    target,
+    0,
+    0,
+    meshes.length,
+    1,
+  );
+  renderer.debug.onNodeBuilderCreated = null;
+  target.dispose();
+  return Array.from(pixels);
+}
+
+/** A unit square (two triangles) with the attributes of a world or alias mesh. */
+function square(attributes) {
+  const geo = new THREE.BufferGeometry();
+  const corners = [0, 0, 1, 0, 1, 1, 0, 1];
+  for (const [name, [size, fill]] of Object.entries(attributes)) {
+    const data = new Float32Array(4 * size);
+    for (let v = 0; v < 4; v++) {
+      for (let c = 0; c < size; c++) {
+        data[v * size + c] = fill ?? (c < 2 ? corners[v * 2 + c] : 0);
+      }
     }
-  },
+    geo.setAttribute(name, new THREE.BufferAttribute(data, size));
+  }
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  return geo;
+}
+
+// A texture of one colour
+function colour(r, g, b) {
+  const t = new THREE.DataTexture(
+    new Uint8Array([r, g, b, 255]),
+    1,
+    1,
+    THREE.RGBAFormat,
+  );
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.minFilter = THREE.NearestMipmapNearestFilter;
+  t.magFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+Deno.test({
+  name: "materials of one kind draw their own textures from one node build",
+  ignore: adapter === null,
+  fn: () =>
+    withWebGPU(async (renderer, errors) => {
+      const builds = { count: 0 };
+      const red = colour(255, 0, 0);
+      const green = colour(0, 255, 0);
+      const blue = colour(0, 0, 255);
+      const alias = square({
+        position: [3, null],
+        normal: [3, 0],
+        uv: [2, null],
+        pose1: [3, null],
+        normal1: [3, 0],
+      });
+      const aliasMesh = (map, hasLighting = true) => {
+        const material = glCreateAliasMaterial({ map, hasLighting });
+        // light of 1, so the skin's own colour is what is drawn
+        material.setLighting(1, 1, 1, 0, 0, 0, hasLighting);
+        material.side = THREE.DoubleSide;
+        return new THREE.Mesh(alias, material);
+      };
+      // different skins, one lit and one not, one with a fullbright: one kind
+      const skins = [
+        aliasMesh(red),
+        aliasMesh(green, false),
+        aliasMesh(blue),
+      ];
+      skins[2].material.fullbrightMap = null;
+      builds.count = 0;
+      const first = await drawRow(renderer, skins, builds);
+      assertEqual(
+        [first.slice(0, 3), first.slice(4, 7), first.slice(8, 11)]
+          .map((c) => c.map((v) => v >> 6).join()).join(" "),
+        "3,0,0 0,3,0 0,0,3",
+        "each skin is drawn",
+      );
+      assertEqual(builds.count, 1, "builds for three alias materials");
+
+      // an entity not seen before: no build, as monsters spawn during play
+      builds.count = 0;
+      await drawRow(renderer, [aliasMesh(blue), aliasMesh(red)], builds);
+      assertEqual(builds.count, 0, "builds for a new entity's material");
+
+      // the same for world materials, and brush entities' lightmaps
+      const surface = square({
+        position: [3, null],
+        normal: [3, 0],
+        uv: [2, null],
+        uv1: [2, null],
+      });
+      const lmStyles = new THREE.BufferAttribute(
+        new Float32Array(16).fill(0),
+        4,
+      );
+      surface.setAttribute("lmStyles", lmStyles);
+      const worldMesh = (diffuse, lightmapColour) =>
+        new THREE.Mesh(
+          surface,
+          glCreateWorldMaterial({
+            diffuseMap: diffuse,
+            lightmap: {
+              mono: true,
+              styles: [lightmapColour],
+              dlight: null,
+            },
+          }),
+        );
+      const lit = [worldMesh(red, green), worldMesh(blue, green)];
+      builds.count = 0;
+      await drawRow(renderer, lit, builds);
+      assertEqual(builds.count, 1, "builds for two world materials");
+      builds.count = 0;
+      await drawRow(renderer, [worldMesh(green, blue)], builds);
+      assertEqual(builds.count, 0, "builds for a brush entity's new pair");
+      assertEqual(errors.join("\n"), "", "console");
+    }),
 });
 
 /** A geometry of one triangle with attributes of [array type, size, normalized]. */
