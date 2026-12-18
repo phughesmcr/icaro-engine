@@ -121,9 +121,7 @@ import {
   sv_altnoclip,
 } from "../../../src/sim/server_cvars.ts";
 import { makeHull, portalWorld } from "../../support/hull.ts";
-import {
-  clTeleportNote,
-} from "../../../src/client/predict/prediction.ts";
+import { clTeleportNote } from "../../../src/client/predict/prediction.ts";
 import { clAddPortals } from "../../../src/client/predict/portals.ts";
 import { TURN_PORTAL, viewTurn } from "../../../src/sim/teleport_turn.ts";
 import { mod_sprite, SPR_ORIENTED } from "../../../src/sim/model/types.ts";
@@ -2489,19 +2487,31 @@ Deno.test("a predicted crossing turns the view once, and the server's turn for i
     assertLooks(cl.viewangles, LOOK_OUT, "turned once");
     const made = fallCommand();
     assertEqual(clGetFrame(made).predicted, 1, "a move knows it predicted it");
-    assertEqual(clGetFrame(crossed).predicted, 0, "the crossing's own does not");
+    assertEqual(
+      clGetFrame(crossed).predicted,
+      0,
+      "the crossing's own does not",
+    );
 
     // the server's answer to the crossing, and its turn
     const at = clGetFrame(crossed).playerstate;
     clAcknowledgeCommand(crossed);
     clSetServerState(at.origin, at.velocity, false);
-    assertEqual(clTeleportNote(1, 1, [TURN_PORTAL], crossingTurn()), -1, "no set");
+    assertEqual(
+      clTeleportNote(1, 1, [TURN_PORTAL], crossingTurn()),
+      -1,
+      "no set",
+    );
     clPredictMove();
     assertLooks(cl.viewangles, LOOK_OUT, "not turned again");
     // the moves made after it are run as sent, as the server runs them
     const frame = clGetFrame(made);
     assertJson([...frame.cmd.angles], [...frame.sentAngles], "not turned");
-    assertEqual(clGetFrame(fallCommand()).predicted, 0, "none left to stand for");
+    assertEqual(
+      clGetFrame(fallCommand()).predicted,
+      0,
+      "none left to stand for",
+    );
   });
 });
 
@@ -2527,13 +2537,21 @@ Deno.test("a predicted crossing the server never made is turned back", () => {
     fallCommand();
     fallCommand();
     clAcknowledgeCommand(crossed);
-    clSetServerState(new Float32Array([-256, 0, 60]), new Float32Array(3), false);
+    clSetServerState(
+      new Float32Array([-256, 0, 60]),
+      new Float32Array(3),
+      false,
+    );
     clPredictMove();
     assertLooks(cl.viewangles, LOOK_OUT, "not yet: the turn may be on its way");
     clAcknowledgeCommand(crossed + 2);
     clPredictMove();
     assertLooks(cl.viewangles, LOOK_DOWN, "turned back");
-    assertEqual(clGetFrame(fallCommand()).predicted, 0, "none left to stand for");
+    assertEqual(
+      clGetFrame(fallCommand()).predicted,
+      0,
+      "none left to stand for",
+    );
   });
 });
 

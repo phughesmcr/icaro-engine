@@ -163,6 +163,7 @@ function turn(v: Float32Array, from: number, far: number): void {
   const r = x * _axes[from + 3] + y * _axes[from + 4] + z * _axes[from + 5];
   const u = x * _axes[from + 6] + y * _axes[from + 7] + z * _axes[from + 8];
   for (let i = 0; i < 3; i++) {
-    v[i] = -f * _axes[far + i] - r * _axes[far + 3 + i] + u * _axes[far + 6 + i];
+    v[i] = -f * _axes[far + i] - r * _axes[far + 3 + i] +
+      u * _axes[far + 6 + i];
   }
 }

@@ -129,7 +129,9 @@ export function svTeleportWrite(client: Client, msg: SizeBufLike): void {
     const at = (client.teleports - n) & RING_MASK;
     const kind = client.teleportKind[at];
     msgWriteByte(msg, kind);
-    for (let i = 0; i < 4; i++) msgWriteFloat(msg, client.teleportTurn[at * 4 + i]);
+    for (let i = 0; i < 4; i++) {
+      msgWriteFloat(msg, client.teleportTurn[at * 4 + i]);
+    }
     if (kind === TURN_SET) {
       for (let i = 0; i < 3; i++) {
         msgWriteAngle(msg, client.teleportAngles[at * 3 + i]);

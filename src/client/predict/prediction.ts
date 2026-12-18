@@ -2396,7 +2396,9 @@ export function clTeleportNote(
     const at = (newest - (count - 1 - e)) & mask;
     const kind = kinds[e];
     _turnKind[at] = kind;
-    for (let i = 0; i < 4; i++) _turnRotation[at * 4 + i] = rotations[e * 4 + i];
+    for (let i = 0; i < 4; i++) {
+      _turnRotation[at * 4 + i] = rotations[e * 4 + i];
+    }
     if (kind !== TURN_PORTAL) {
       set = e;
     } else if (_crossCount > 0) {
