@@ -20,7 +20,7 @@
  * @module
  */
 
-import { angleVectors, M_PI } from "./mathlib.ts";
+import { angleVectors, vectorAngles } from "./mathlib.ts";
 import type { Vec3Read, Vec3Write } from "./mathlib.ts";
 
 /** Units in front of a portal that its view, and its PVS, are taken from. */
@@ -109,7 +109,6 @@ export function portalTransformDir(
 const _vf = new Float64Array(3);
 const _vr = new Float64Array(3);
 const _vu = new Float64Array(3);
-const RAD_TO_DEG = 180 / M_PI;
 
 /**
  * Into out (which may be angles), view angles (pitch down positive, yaw,
@@ -124,21 +123,8 @@ export function portalTransformAngles(
 ): Vec3Write {
   angleVectors(angles, _vf, _vr, _vu);
   portalTransformDir(_vf, m, _vf);
-  portalTransformDir(_vr, m, _vr);
   portalTransformDir(_vu, m, _vu);
-  // angleVectors: forward (cp cy, cp sy, -sp), right z = -sr cp, up z = cr cp
-  const sp = Math.max(-1, Math.min(1, -_vf[2]));
-  const cp = Math.sqrt(_vf[0] * _vf[0] + _vf[1] * _vf[1]);
-  out[0] = Math.asin(sp) * RAD_TO_DEG;
-  if (cp > 1e-6) {
-    out[1] = Math.atan2(_vf[1], _vf[0]) * RAD_TO_DEG;
-    out[2] = Math.atan2(-_vr[2], _vu[2]) * RAD_TO_DEG;
-  } else {
-    // straight up or down: the yaw takes all of the turn, from right
-    // (sy, -cy, 0) with no roll
-    out[1] = Math.atan2(_vr[0], -_vr[1]) * RAD_TO_DEG;
-    out[2] = 0;
-  }
+  vectorAngles(_vf, _vu, out);
   return out;
 }
 
