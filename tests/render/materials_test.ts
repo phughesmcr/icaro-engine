@@ -8,6 +8,11 @@ import * as THREE from "three";
 import { RenderTarget, WebGPURenderer } from "three/webgpu";
 import { uniform, uniformArray } from "three/tsl";
 import {
+  GL_NEAREST,
+  glTexFilter,
+} from "../../src/render/shared/texture_filter.ts";
+import {
+  glBindWorldMaterial,
   glCreateAliasMaterial,
   glCreateDlightCoronaMaterial,
   glCreateDraw2DMaterial,
@@ -32,6 +37,7 @@ import {
   glGetSceneFogNode,
   glSetLightstyles,
   glUpdateWorldMaterialTextures,
+  glWorldMaterialDiffuse,
 } from "../../src/render/materials.ts";
 import {
   glContextLossInit,
@@ -58,11 +64,10 @@ Deno.test("gl_materials: a world material without its maps is compiled to sample
     diffuseMap: null,
     lightmap: { mono: true, styles: [makeTex()], dlight: null },
   });
-  const { diffuseTexNode, fullbrightTexNode } = material.userData.quakeWorld;
+  const bound = glBindWorldMaterial(material);
   // an animation can put a map there later: WebGPU keeps the wrap, and no
   // sampler for nearest both ways, of the texture the shader was compiled with
-  for (const node of [diffuseTexNode, fullbrightTexNode]) {
-    const tex = node.value;
+  for (const tex of [bound.diffuse, bound.fullbright!]) {
     assertEqual(tex.wrapS, THREE.RepeatWrapping, "wrapS");
     assertEqual(tex.wrapT, THREE.RepeatWrapping, "wrapT");
     assertEqual(
@@ -72,15 +77,21 @@ Deno.test("gl_materials: a world material without its maps is compiled to sample
       "read with a sampler",
     );
   }
-  assertEqual(diffuseTexNode.value.image.data.join(), "255,255,255,255");
-  assertEqual(fullbrightTexNode.value.image.data.join(), "0,0,0,0");
+  assertEqual(bound.diffuse.image.data.join(), "255,255,255,255");
+  assertEqual(bound.fullbright!.image.data.join(), "0,0,0,0");
+  assertEqual(bound.hasDiffuse, 0, "no diffuse");
 
   const glow = makeTex();
   glUpdateWorldMaterialTextures(material, makeTex(), glow);
-  assertEqual(fullbrightTexNode.value, glow, "the frame's glow");
+  assertEqual(
+    glBindWorldMaterial(material).fullbright,
+    glow,
+    "the frame's glow",
+  );
   glUpdateWorldMaterialTextures(material, null, null);
-  assertEqual(diffuseTexNode.value.wrapS, THREE.RepeatWrapping, "put back");
-  assertEqual(fullbrightTexNode.value.wrapS, THREE.RepeatWrapping, "put back");
+  const back = glBindWorldMaterial(material);
+  assertEqual(back.diffuse.wrapS, THREE.RepeatWrapping, "put back");
+  assertEqual(back.fullbright!.wrapS, THREE.RepeatWrapping, "put back");
 });
 
 Deno.test("a world material's texture swap needs no recompile", () => {
@@ -91,22 +102,16 @@ Deno.test("a world material's texture swap needs no recompile", () => {
   });
   const diffuse2 = makeTex();
   const v0 = lit.version;
+  assertEqual(glBindWorldMaterial(lit).hasFullbright, 1, "a glow to start");
   assertEqual(
     glUpdateWorldMaterialTextures(lit, diffuse2, null),
     true,
     "changed",
   );
-  assertEqual(lit.map, diffuse2, "map updated");
-  assertEqual(
-    lit.userData.quakeWorld.fullbrightMap,
-    null,
-    "fullbright cleared",
-  );
-  assertEqual(
-    lit.userData.quakeWorld.uHasFullbright.value,
-    0,
-    "uHasFullbright",
-  );
+  assertEqual(glWorldMaterialDiffuse(lit), diffuse2, "diffuse updated");
+  const bound = glBindWorldMaterial(lit);
+  assertEqual(bound.diffuse, diffuse2, "the node's texture");
+  assertEqual(bound.hasFullbright, 0, "fullbright cleared");
   assertEqual(lit.version, v0, "no recompile on texture swap");
   assertEqual(
     glUpdateWorldMaterialTextures(lit, diffuse2, null),
@@ -297,10 +302,11 @@ Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {
 const adapter = await navigator.gpu?.requestAdapter() ?? null;
 
 /**
- * Runs fn(renderer, errors) on a WebGPURenderer with the app's options, and
- * frees it. `errors` collects what three logs.
+ * Runs fn(renderer, errors) on a WebGPU renderer made as the app makes it
+ * (platform/browser/video.ts), on the machine's device; errors collects what
+ * three logs.
  */
-async function withRenderer(fn) {
+async function withWebGPU(fn) {
   const errors = [];
   const consoleError = console.error;
   const consoleWarn = console.warn;
@@ -323,7 +329,6 @@ async function withRenderer(fn) {
       getContext: () => null,
       getRootNode: () => null,
     };
-    // the app's options (platform/browser/video.ts)
     renderer = new WebGPURenderer({
       canvas,
       antialias: false,
@@ -347,7 +352,7 @@ Deno.test({
   name: "gl_materials: every material compiles on a WebGPU device",
   ignore: adapter === null,
   fn: () =>
-    withRenderer(async (renderer, errors) => {
+    withWebGPU(async (renderer, errors) => {
       const device = renderer.backend.device;
       // three logs a failed pipeline and carries on, and draws nothing with it
       const pipelines = [];
@@ -393,60 +398,373 @@ Deno.test({
     }),
 });
 
+// Draws `meshes` side by side in a row of pixels, each over its own, and reads
+// them back (RGBA bytes a mesh). three builds a program from a material's
+// node graph the first time it draws, and `builds` counts the builds.
+async function drawRow(renderer, meshes, builds) {
+  const target = new RenderTarget(meshes.length, 1, { depthBuffer: false });
+  const camera = new THREE.OrthographicCamera(0, meshes.length, 1, 0, -1, 1);
+  const scene = new THREE.Scene();
+  meshes.forEach((m, i) => {
+    m.position.x = i;
+    m.frustumCulled = false;
+    scene.add(m);
+  });
+  renderer.debug.onNodeBuilderCreated = () => builds.count++;
+  renderer.setRenderTarget(target);
+  await renderer.compileAsync(scene, camera);
+  renderer.render(scene, camera);
+  const pixels = await renderer.readRenderTargetPixelsAsync(
+    target,
+    0,
+    0,
+    meshes.length,
+    1,
+  );
+  renderer.debug.onNodeBuilderCreated = null;
+  target.dispose();
+  return Array.from(pixels);
+}
+
+/** A unit square (two triangles) with the attributes of a world or alias mesh. */
+function square(attributes) {
+  const geo = new THREE.BufferGeometry();
+  const corners = [0, 0, 1, 0, 1, 1, 0, 1];
+  for (const [name, [size, fill]] of Object.entries(attributes)) {
+    const data = new Float32Array(4 * size);
+    for (let v = 0; v < 4; v++) {
+      for (let c = 0; c < size; c++) {
+        data[v * size + c] = fill ?? (c < 2 ? corners[v * 2 + c] : 0);
+      }
+    }
+    geo.setAttribute(name, new THREE.BufferAttribute(data, size));
+  }
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  return geo;
+}
+
+// A texture of one colour
+function colour(r, g, b) {
+  const t = new THREE.DataTexture(
+    new Uint8Array([r, g, b, 255]),
+    1,
+    1,
+    THREE.RGBAFormat,
+  );
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.minFilter = THREE.NearestMipmapNearestFilter;
+  t.magFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 Deno.test({
-  name:
-    "gl_materials: refracting water shows what is behind it, and a copy of a half-float view",
+  name: "materials of one kind draw their own textures from one node build",
   ignore: adapter === null,
   fn: () =>
-    withRenderer(async (renderer, errors) => {
+    withWebGPU(async (renderer, errors) => {
+      const builds = { count: 0 };
+      const red = colour(255, 0, 0);
+      const green = colour(0, 255, 0);
+      const blue = colour(0, 0, 255);
+      const alias = square({
+        position: [3, null],
+        normal: [3, 0],
+        uv: [2, null],
+        pose1: [3, null],
+        normal1: [3, 0],
+      });
+      const aliasMesh = (map, hasLighting = true) => {
+        const material = glCreateAliasMaterial({ map, hasLighting });
+        // light of 1, so the skin's own colour is what is drawn
+        material.setLighting(1, 1, 1, 0, 0, 0, hasLighting);
+        material.side = THREE.DoubleSide;
+        return new THREE.Mesh(alias, material);
+      };
+      // different skins, one lit and one not, one with a fullbright: one kind
+      const skins = [
+        aliasMesh(red),
+        aliasMesh(green, false),
+        aliasMesh(blue),
+      ];
+      skins[2].material.fullbrightMap = null;
+      builds.count = 0;
+      const first = await drawRow(renderer, skins, builds);
+      assertEqual(
+        [first.slice(0, 3), first.slice(4, 7), first.slice(8, 11)]
+          .map((c) => c.map((v) => v >> 6).join()).join(" "),
+        "3,0,0 0,3,0 0,0,3",
+        "each skin is drawn",
+      );
+      assertEqual(builds.count, 1, "builds for three alias materials");
+
+      // an entity not seen before: no build, as monsters spawn during play
+      builds.count = 0;
+      await drawRow(renderer, [aliasMesh(blue), aliasMesh(red)], builds);
+      assertEqual(builds.count, 0, "builds for a new entity's material");
+
+      // the same for world materials, and brush entities' lightmaps
+      const surface = square({
+        position: [3, null],
+        normal: [3, 0],
+        uv: [2, null],
+        uv1: [2, null],
+      });
+      const lmStyles = new THREE.BufferAttribute(
+        new Float32Array(16).fill(0),
+        4,
+      );
+      surface.setAttribute("lmStyles", lmStyles);
+      const worldMesh = (diffuse, lightmapColour) =>
+        new THREE.Mesh(
+          surface,
+          glCreateWorldMaterial({
+            diffuseMap: diffuse,
+            lightmap: {
+              mono: true,
+              styles: [lightmapColour],
+              dlight: null,
+            },
+          }),
+        );
+      // a lightmap of 0.5 grey: the diffuse colour shows, and only it
+      const grey = colour(128, 128, 128);
+      const hues = (row) =>
+        [row.slice(0, 3), row.slice(4, 7), row.slice(8, 11)]
+          .map((c) => c.map((v) => v >> 6).join()).join(" ");
+      const lit = [worldMesh(red, grey), worldMesh(blue, grey)];
+      builds.count = 0;
+      const wall = await drawRow(renderer, lit, builds);
+      assertEqual(builds.count, 1, "builds for two world materials");
+      assert(wall[0] > 0 && wall[1] === 0 && wall[2] === 0, "red wall " + wall);
+      assert(
+        wall[4] === 0 && wall[5] === 0 && wall[6] > 0,
+        "blue wall " + wall,
+      );
+      builds.count = 0;
+      const pair = await drawRow(renderer, [worldMesh(green, grey)], builds);
+      assertEqual(builds.count, 0, "builds for a brush entity's new pair");
+      assert(pair[0] === 0 && pair[1] > 0 && pair[2] === 0, "green " + pair);
+
+      // a fullbright layer adds its colour to the surface's own
+      const dark = colour(0, 0, 0);
+      const glowing = worldMesh(red, dark);
+      glUpdateWorldMaterialTextures(glowing.material, red, blue);
+      builds.count = 0;
+      const glow = await drawRow(
+        renderer,
+        [glowing, worldMesh(red, dark)],
+        builds,
+      );
+      assertEqual(builds.count, 0, "builds for a material with a fullbright");
+      assertEqual(hues(glow), "3,0,3 3,0,0 ", "fullbright added, and none");
+
+      // an animation frame: the same material, another texture, no build
+      const animated = worldMesh(red, grey);
+      await drawRow(renderer, [animated], builds);
+      glUpdateWorldMaterialTextures(animated.material, blue, null);
+      builds.count = 0;
+      const frame = await drawRow(renderer, [animated], builds);
+      assertEqual(builds.count, 0, "builds for an animation frame");
+      assert(
+        frame[0] === 0 && frame[2] > 0,
+        "the next frame is drawn " + frame,
+      );
+      assertEqual(errors.join("\n"), "", "console");
+    }),
+});
+
+// A texture of two texels, red and blue. Drawn over one pixel, a texture read
+// with its filter is the mean of them, and one read at level 0 without a
+// sampler (three's isUnfilterable: nearest both ways) is one of them.
+function twoTexels(min, mag) {
+  const t = new THREE.DataTexture(
+    new Uint8Array([255, 0, 0, 255, 0, 0, 255, 255]),
+    2,
+    1,
+    THREE.RGBAFormat,
+  );
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.minFilter = min;
+  t.magFilter = mag;
+  t.needsUpdate = true;
+  return t;
+}
+
+const modelOf = (alias, map) => {
+  const material = glCreateAliasMaterial({ map, hasLighting: false });
+  material.side = THREE.DoubleSide;
+  return new THREE.Mesh(alias, material);
+};
+
+const aliasSquare = () =>
+  square({
+    position: [3, null],
+    normal: [3, 0],
+    uv: [2, null],
+    pose1: [3, null],
+    normal1: [3, 0],
+  });
+
+// one shape's build is the same whichever texture the node held when it was
+// made, and whichever texture the one drawn before it was
+Deno.test({
+  name:
+    "materials of one kind are filtered as their own texture is, after a nearest one",
+  ignore: adapter === null,
+  fn: async () => {
+    const alias = aliasSquare();
+    const nearest = twoTexels(THREE.NearestFilter, THREE.NearestFilter);
+    // the missing-texture checkerboard is nearest both ways, and is bound last
+    await withWebGPU(async (renderer) => {
+      await drawRow(renderer, [modelOf(alias, nearest)], { count: 0 });
+    });
+    await withWebGPU(async (renderer, errors) => {
+      const linear = twoTexels(
+        THREE.LinearMipmapLinearFilter,
+        THREE.LinearFilter,
+      );
+      linear.generateMipmaps = true;
+      const [r, g, b] = await drawRow(
+        renderer,
+        [modelOf(alias, linear)],
+        { count: 0 },
+      );
+      assert(r > 32 && b > 32 && g === 0, "a blend of the texels " + [r, g, b]);
+      assertEqual(errors.join("\n"), "", "console");
+    });
+  },
+});
+
+Deno.test({
+  name:
+    "materials of one kind are read at level 0 when gl_texturemode is GL_NEAREST",
+  ignore: adapter === null,
+  fn: async () => {
+    const { glFilterMin, glFilterMax } = glTexFilter;
+    glTexFilter.glFilterMin = GL_NEAREST;
+    glTexFilter.glFilterMax = GL_NEAREST;
+    try {
+      await withWebGPU(async (renderer, errors) => {
+        const alias = aliasSquare();
+        const nearest = twoTexels(THREE.NearestFilter, THREE.NearestFilter);
+        const [r, g, b] = await drawRow(
+          renderer,
+          [modelOf(alias, nearest)],
+          { count: 0 },
+        );
+        assert(g === 0 && (r === 0) !== (b === 0), "one texel " + [r, g, b]);
+        assertEqual(errors.join("\n"), "", "console");
+      });
+    } finally {
+      glTexFilter.glFilterMin = glFilterMin;
+      glTexFilter.glFilterMax = glFilterMax;
+    }
+  },
+});
+
+Deno.test({
+  name:
+    "gl_materials: refracting water shows what is behind it, not what is nearer, and filters the copy",
+  ignore: adapter === null,
+  fn: () =>
+    withWebGPU(async (renderer, errors) => {
+      const W = 512;
+      const H = 64;
       // as the view's target (post_process.ts): half-float, with depth
-      const target = new RenderTarget(4, 4, {
+      const target = new RenderTarget(W, H, {
         type: THREE.HalfFloatType,
         depthBuffer: true,
       });
       const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
       camera.position.z = 5;
-      const quad = (material, z) => {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+      const quad = (material, z, x0 = -1, x1 = 1, uvScale = 1) => {
+        const geo = new THREE.PlaneGeometry(x1 - x0, 2, 1, H);
+        geo.translate((x0 + x1) / 2, 0, 0);
+        // the waves are worked out at the vertices, a row of pixels apart, and
+        // go through a period every 50 or so of v
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) {
+          uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
+        }
+        const m = new THREE.Mesh(geo, material);
         m.position.z = z;
         m.frustumCulled = false;
         return m;
       };
       const scene = new THREE.Scene();
+      // far to near: red, the water, then green over the left half
       scene.add(quad(new THREE.MeshBasicMaterial({ color: 0xff0000 }), 0));
+      scene.add(
+        quad(new THREE.MeshBasicMaterial({ color: 0x00ff00 }), 2, -1, 0),
+      );
+      const draw = async () => {
+        renderer.setRenderTarget(target);
+        renderer.setClearColor(0x000000, 1);
+        // the app builds a material's shader before its first draw
+        // (rWarmup), when it still holds no copy
+        await renderer.compileAsync(scene, camera);
+        renderer.render(scene, camera);
+        return await renderer.readRenderTargetPixelsAsync(target, 0, 0, W, H);
+      };
+
       // water that doesn't refract makes no copy of the view
       viewCopyRelease();
       const plain = quad(
         glCreateTurbMaterial({ diffuseMap: makeTex(), opacity: 0.5 }),
         1,
+        -1,
+        1,
+        512,
       );
       scene.add(plain);
-      renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
+      await draw();
       assertEqual(viewCopyCount(), 0, "no copy without refraction");
       scene.remove(plain);
 
       // see-through: all of what is behind, none of the water
-      const water = glCreateTurbMaterial({
-        diffuseMap: makeTex(),
-        opacity: 0,
-        refract: true,
-      });
-      scene.add(quad(water, 1));
-      renderer.setRenderTarget(target);
-      renderer.setClearColor(0x000000, 1);
-      renderer.render(scene, camera);
-      const pixels = await renderer.readRenderTargetPixelsAsync(
-        target,
-        0,
-        0,
-        4,
-        4,
+      const builders = [];
+      renderer.debug.onNodeBuilderCreated = (b) => builders.push(b);
+      const water = quad(
+        glCreateTurbMaterial({
+          diffuseMap: makeTex(),
+          opacity: 0,
+          refract: true,
+        }),
+        1,
+        -1,
+        1,
+        512,
       );
-      // half floats: red is 1.0 (0x3c00) at texel 0, and the rest is 0
+      scene.add(water);
+      const pixels = await draw();
+      renderer.debug.onNodeBuilderCreated = null;
       assertEqual(viewCopyCount(), 2, "one copy of colour and one of depth");
-      assertEqual(pixels[0] > 0x3000, true, "the red behind the water");
-      assertEqual(pixels[1] < 0x1000, true, "and no green");
+
+      // half floats: 0x3c00 is 1.0. Right of the middle is the water over the
+      // red, but a position bent up to 6 pixels may fall on the green, which
+      // is nearer than the water and must not show through. The filter lets a
+      // little of it into a pixel whose position is at its edge, never most.
+      const at = (x, y, channel) => pixels[(y * W + x) * 4 + channel];
+      let bent = 0;
+      for (let y = 0; y < H; y++) {
+        assertEqual(at(W / 4, y, 1) > 0x3000, true, "the green over the water");
+        for (let x = W / 2; x < W / 2 + 12; x++) {
+          assertEqual(at(x, y, 0) > 0x3000, true, "red behind the water");
+          assertEqual(at(x, y, 1) < 0x3a00, true, "no green smeared into it");
+          bent++;
+        }
+      }
+      assertEqual(bent, H * 12, "the pixels beside the green");
+
+      // the copy is read through a sampler, not texel by texel: the only
+      // texture here that is, as the water's own is nearest
+      const shaders = builders.map((b) => b.fragmentShader ?? "").join("\n");
+      assertEqual(
+        shaders.includes("textureSample("),
+        true,
+        "the colour copy is filtered",
+      );
       assertEqual(errors.join("\n"), "", "console");
       target.dispose();
     }),
@@ -545,7 +863,7 @@ function viewCases() {
     makeTex(),
     1,
     new THREE.InstancedBufferAttribute(new Float32Array(3), 3),
-    new THREE.InstancedBufferAttribute(new Float32Array(3), 3),
+    new THREE.InstancedBufferAttribute(new Uint8Array(4), 4, true),
   ));
   particle.count = 1;
   const script = (source, blend) =>
@@ -683,3 +1001,31 @@ function canvasCases() {
   }
   return cases;
 }
+
+Deno.test("gl_materials: under a scene's overrideMaterial (r_showtris) a model draws with its own pose", () => {
+  const monster = (lerp) => {
+    const material = glCreateAliasMaterial({});
+    material.lerpBlend = lerp;
+    return new THREE.Mesh(new THREE.BufferGeometry(), material);
+  };
+  const [a, b] = [monster(0.25), monster(0.75)];
+  // three draws the override with the source's positionNode, and holds the
+  // source as the renderer's _currentSourceMaterial while it does
+  const override = new THREE.MeshBasicMaterial();
+  override.positionNode = a.material.positionNode;
+  const lerpDrawn = (mesh) => {
+    const renderer = { _currentSourceMaterial: mesh.material };
+    const values = [];
+    override.positionNode.traverse((node) => {
+      if (node.updateType === "object") {
+        node.update({ material: override, object: mesh, renderer });
+      }
+      if (node.isUniformNode === true && typeof node.value === "number") {
+        values.push(node.value);
+      }
+    });
+    return values;
+  };
+  assert(lerpDrawn(a).includes(0.25), "the first model's pose");
+  assert(lerpDrawn(b).includes(0.75), "the second model's pose");
+});

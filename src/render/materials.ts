@@ -84,6 +84,7 @@ import {
   viewZToPerspectiveDepth,
 } from "three/tsl";
 import type { ParticleBlend } from "../fx/particle_type.ts";
+import { GL_NEAREST, glTexFilter } from "./shared/texture_filter.ts";
 import { viewColourCopy, viewDepthCopy } from "./view_copy.ts";
 
 type FloatUniform = UniformNode<"float", number>;
@@ -142,8 +143,19 @@ function _getBlackTexture(): THREE.DataTexture {
 }
 
 // What a world material samples while it has no diffuse or fullbright map
-let _noDiffuseTex: THREE.DataTexture | null = null;
-let _noFullbrightTex: THREE.DataTexture | null = null;
+const _noDiffuseTex: (THREE.DataTexture | null)[] = [null, null];
+const _noFullbrightTex: (THREE.DataTexture | null)[] = [null, null];
+
+/** Whether game textures are nearest both ways: gl_texturemode GL_NEAREST. */
+function _nearestMode(): boolean {
+  return glTexFilter.glFilterMin === GL_NEAREST &&
+    glTexFilter.glFilterMax === GL_NEAREST;
+}
+
+function _nearestBothWays(tex: THREE.Texture): boolean {
+  return tex.minFilter === THREE.NearestFilter &&
+    tex.magFilter === THREE.NearestFilter;
+}
 
 /**
  * One texel for a map a world material doesn't have yet, wrapped and filtered
@@ -154,7 +166,10 @@ let _noFullbrightTex: THREE.DataTexture | null = null;
  * after a clamped one the real map would show on its first repeat only. With
  * one level the mipmap filter changes nothing else.
  */
-function _worldPlaceholder(value: number): THREE.DataTexture {
+function _worldPlaceholder(
+  value: number,
+  unfilterable: boolean,
+): THREE.DataTexture {
   const tex = new THREE.DataTexture(
     new Uint8Array(4).fill(value),
     1,
@@ -163,20 +178,99 @@ function _worldPlaceholder(value: number): THREE.DataTexture {
   );
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.minFilter = THREE.NearestMipmapNearestFilter;
+  tex.minFilter = unfilterable ?
+    THREE.NearestFilter :
+    THREE.NearestMipmapNearestFilter;
+  tex.magFilter = unfilterable ? THREE.NearestFilter : THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
 }
 
-function _getNoDiffuseTexture(): THREE.DataTexture {
-  if (_noDiffuseTex === null) _noDiffuseTex = _worldPlaceholder(255);
-  return _noDiffuseTex;
+/**
+ * The material whose state a draw takes its values from: the material itself,
+ * or the one a stand-in draws for (view_buffers.ts rStandInMaterial), which
+ * borrows its nodes but has no state of its own.
+ */
+function _stateSource(material: THREE.Material | null): THREE.Material | null {
+  const source = material?.userData?.quakeSource as THREE.Material | undefined;
+  return source ?? material;
 }
 
-function _getNoFullbrightTexture(): THREE.DataTexture {
-  if (_noFullbrightTex === null) _noFullbrightTex = _worldPlaceholder(0);
-  return _noFullbrightTex;
+/** The slice of three's NodeFrame the update hooks read. */
+interface DrawFrame {
+  material: THREE.Material | null;
+  renderer: unknown;
+}
+
+/**
+ * The material whose state the draw being updated takes its values from. Under
+ * a scene's overrideMaterial (r_showtris, debug_view.ts) three draws the
+ * override with the source's positionNode, so the frame's material is the
+ * override: the source is the renderer's private `_currentSourceMaterial`
+ * (three 0.187 Renderer.js, set at 3930 before the object is drawn, put back
+ * at 4016; RenderObject.js:332 keeps it too). Else a stand-in
+ * (view_buffers.ts) names its source in userData.
+ */
+function _drawnMaterial(frame: DrawFrame): THREE.Material | null {
+  const source = (frame.renderer as {
+    _currentSourceMaterial?: THREE.Material | null;
+  } | null)?._currentSourceMaterial;
+  return _stateSource(source ?? frame.material);
+}
+
+/**
+ * Makes `standin`, a material that draws with nodes borrowed from `source`, take
+ * its per-material values from `source` as well.
+ */
+export function glBorrowMaterialState(
+  standin: THREE.Material,
+  source: THREE.Material,
+): void {
+  standin.userData.quakeSource = source;
+}
+
+/**
+ * A texture node of a shared shape, holding a placeholder from `placeholder`
+ * until a material binds its own. three keys a build on the node's current
+ * texture's type and filters, which is the last material's, not the one about
+ * to draw, so the key here holds what the shader depends on instead: whether
+ * WebGPU reads the texture without a sampler (WGSLNodeBuilder.isUnfilterable;
+ * nearest both ways). For a game texture that is gl_texturemode being
+ * GL_NEAREST (glCreateRGBA, and definitions.ts glUpdateTextureFiltering, which
+ * rebuilds the shaders when it changes). A build is made with the texture the
+ * node holds, so the key swaps in a placeholder when the node holds a texture
+ * the key doesn't describe (the last material's, or the missing-texture
+ * checkerboard, which is nearest both ways in any mode).
+ */
+function _sharedTexNode(
+  placeholder: (unfilterable: boolean) => THREE.Texture,
+): TexNode {
+  const node: TexNode = texture(placeholder(_nearestMode()), uv());
+  node.customCacheKey = function (this: TexNode): number {
+    const unfilterable = _nearestMode();
+    if (_nearestBothWays(this.value) !== unfilterable) {
+      this.value = placeholder(unfilterable);
+    }
+    return this.id * 2 + (unfilterable ? 1 : 0);
+  };
+  return node;
+}
+
+// Filtered as the game's textures are now (_nearestMode), which is how a
+// shared node's build, made while it holds one, is keyed (_sharedTexNode)
+function _getNoDiffuseTexture(
+  unfilterable: boolean = _nearestMode(),
+): THREE.DataTexture {
+  const i = unfilterable ? 1 : 0;
+  return _noDiffuseTex[i] ??= _worldPlaceholder(255, unfilterable);
+}
+
+function _getNoFullbrightTexture(
+  unfilterable: boolean = _nearestMode(),
+): THREE.DataTexture {
+  const i = unfilterable ? 1 : 0;
+  return _noFullbrightTex[i] ??= _worldPlaceholder(0, unfilterable);
 }
 
 // Shared engine-wide TSL uniforms (allocated once, Golden Rule #4). Each is set
@@ -196,9 +290,20 @@ const _uSkyFog: Vec4Uniform = uniform(new THREE.Vector4(0, 0, 0, 0)).setGroup(
 );
 const _uParticleUnits: FloatUniform = uniform(1).setGroup(renderGroup);
 const _uFullbrights: FloatUniform = uniform(1).setGroup(renderGroup);
+// gl_overbright_models: the alias lighting's scale, 2 or 1
+const _uOverbrightModels: FloatUniform = uniform(1).setGroup(renderGroup);
 
 export function glSetLightmapOnly(value: number): void {
   _uLightmapOnly.value = value;
+}
+
+/** gl_overbright_models: the alias shading is doubled (mesh.ts) */
+export function glSetOverbrightModels(on: boolean): void {
+  _uOverbrightModels.value = on ? 2 : 1;
+}
+
+export function glGetOverbrightModels(): boolean {
+  return _uOverbrightModels.value === 2;
 }
 
 /** gl_fullbrights, 0 or 1 */
@@ -387,7 +492,7 @@ export function glGetDynamicLightmaps(): boolean {
 function _quakeLightNode(
   lightmap: LightmapTextures,
   layer: Node<"int"> | null,
-): { light: Vec3Node; base: TexNode } {
+): { light: Vec3Node; planes: TexNode[]; dlight: TexNode | null } {
   const lmUv = uv(1);
   const planes = lightmap.styles.map((t) => {
     const node: TexNode = texture(t, lmUv);
@@ -459,7 +564,7 @@ function _quakeLightNode(
     );
   })();
 
-  return { light: light.mul(_uLightmapScale), base: planes[0] };
+  return { light: light.mul(_uLightmapScale), planes, dlight };
 }
 
 // 1. World & Brush BSP Surfaces
@@ -472,14 +577,25 @@ interface WorldMaterialOptions {
   alphaTest?: number;
 }
 
+/**
+ * The textures a world material draws with. They are not nodes of its graph:
+ * the graph is the shape's, shared with every material of the shape, and
+ * each draw of the material points the shape's texture nodes here
+ * (WorldShape.bind).
+ */
 interface WorldMaterialState {
-  diffuseTexNode: TexNode;
-  uHasDiffuse: FloatUniform;
-  fullbrightTexNode: TexNode | null;
-  uHasFullbright: FloatUniform | null;
-  lightmapTexNode: TexNode | null;
+  shape: WorldShape;
+  /** null: the surface has no diffuse map (a placeholder texel is sampled) */
+  diffuse: THREE.Texture | null;
+  /** null: no fullbright layer; always null for an unlit material */
+  fullbright: THREE.Texture | null;
+  lightmap: LightmapTextures | null;
   underwater: boolean;
-  fullbrightMap: THREE.Texture | null;
+  /**
+   * Material.copy JSON-clones userData (a clone for an entity's alpha,
+   * entity_alpha.ts, then shares the base's state): leave out the graph.
+   */
+  toJSON(): undefined;
 }
 
 export type WorldNodeMaterial = MeshBasicNodeMaterial & {
@@ -488,6 +604,138 @@ export type WorldNodeMaterial = MeshBasicNodeMaterial & {
     quakeWorld: WorldMaterialState;
   };
 };
+
+/**
+ * The node graph of every world material of one kind. three builds a
+ * program from a material's graph on its first draw, and keys the build by
+ * the graph's node ids, so materials with graphs of their own build one
+ * each, though their programs are the same text. Materials of a shape share
+ * one graph and draw with their own textures and flags, which `bind` puts
+ * in the graph's nodes before each draw (a node's onObjectUpdate), as three's
+ * own materials do for a map. A shape is the part of a material the program
+ * differs by: the lightmap's layout (a mono lightmap, the style planes, a
+ * dlight plane) and the underwater warp.
+ */
+interface WorldShape {
+  colorNode: Vec4Node;
+  positionNode: Vec3Node | null;
+  diffuse: TexNode;
+  hasDiffuse: FloatUniform;
+  /** the nodes of a lit shape, else null */
+  lit: {
+    fullbright: TexNode;
+    hasFullbright: FloatUniform;
+    planes: TexNode[];
+    dlight: TexNode | null;
+  } | null;
+}
+
+const _worldShapes = new Map<string, WorldShape>();
+
+/** What a placeholder sampled as a lightmap plane has: see rSetLightmapSampling */
+function _lightmapPlaceholder(): THREE.DataTexture {
+  const tex = new THREE.DataTexture(
+    new Uint8Array(4),
+    1,
+    1,
+    THREE.RGBAFormat,
+  );
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** The key of the shape of a material with this lightmap. */
+function _worldShapeKey(
+  lightmap: LightmapTextures | null,
+  underwater: boolean,
+): string {
+  const lit = lightmap === null ?
+    "unlit" :
+    (lightmap.mono ? "mono" : "rgb") + lightmap.styles.length +
+    (lightmap.dlight !== null ? "d" : "");
+  return underwater ? lit + "_underwater" : lit;
+}
+
+function _bindWorldShape(shape: WorldShape, state: WorldMaterialState): void {
+  shape.diffuse.value = state.diffuse ?? _getNoDiffuseTexture();
+  shape.hasDiffuse.value = state.diffuse !== null ? 1 : 0;
+  const lit = shape.lit;
+  if (lit === null) return;
+  lit.fullbright.value = state.fullbright ?? _getNoFullbrightTexture();
+  lit.hasFullbright.value = state.fullbright !== null ? 1 : 0;
+  const { styles, dlight } = state.lightmap!;
+  for (let i = 0; i < lit.planes.length; i++) lit.planes[i].value = styles[i];
+  if (lit.dlight !== null) lit.dlight.value = dlight!;
+}
+
+function _worldShape(
+  lightmap: LightmapTextures | null,
+  underwater: boolean,
+): WorldShape {
+  const key = _worldShapeKey(lightmap, underwater);
+  let shape = _worldShapes.get(key);
+  if (shape !== undefined) return shape;
+
+  // Each texture node starts with a texture of its own: nodes holding the
+  // same texture are one uniform to the builder.
+  const diffuse: TexNode = _sharedTexNode(_getNoDiffuseTexture);
+  const hasDiffuse: FloatUniform = uniform(0);
+  const diffuseRgb = mix(vec3(1.0), diffuse.rgb, hasDiffuse);
+  const diffuseAlpha = mix(float(1.0), diffuse.a, hasDiffuse);
+
+  let colorNode: Vec4Node;
+  let lit: WorldShape["lit"] = null;
+  if (lightmap !== null) {
+    const { light: quakeLight, planes, dlight } = _quakeLightNode(
+      {
+        mono: lightmap.mono,
+        styles: lightmap.styles.map(_lightmapPlaceholder),
+        dlight: lightmap.dlight !== null ? _lightmapPlaceholder() : null,
+      },
+      null,
+    );
+    const fullbright: TexNode = _sharedTexNode(_getNoFullbrightTexture);
+    const hasFullbright: FloatUniform = uniform(0);
+    lit = { fullbright, hasFullbright, planes, dlight };
+
+    const encodedTexel = mix(
+      _toSRGB(_worldTexel(diffuseRgb, fullbright)),
+      vec3(1.0),
+      _uLightmapOnly,
+    );
+    const fbEncoded = _toSRGB(fullbright.rgb)
+      .mul(hasFullbright)
+      .mul(_uFullbrights)
+      .mul(float(1.0).sub(_uLightmapOnly));
+    const combined = min(
+      encodedTexel.mul(quakeLight).add(fbEncoded),
+      vec3(1.0),
+    );
+    colorNode = vec4(_fromSRGB(combined), diffuseAlpha);
+  } else {
+    colorNode = vec4(diffuseRgb, diffuseAlpha);
+  }
+
+  shape = {
+    colorNode,
+    positionNode: underwater ? _buildUnderwaterPositionNode() : null,
+    diffuse,
+    hasDiffuse,
+    lit,
+  };
+  const made = shape;
+  // one update binds the shape's nodes: any node of the graph would do
+  diffuse.onObjectUpdate((frame) => {
+    const state = (_drawnMaterial(frame) as Partial<WorldNodeMaterial>)
+      .userData?.quakeWorld;
+    if (state !== undefined) _bindWorldShape(made, state);
+  });
+  _worldShapes.set(key, shape);
+  return shape;
+}
 
 /**
  * Builds the SURF_UNDERWATER vertex displacement node (WinQuake/gl_rsurf.c
@@ -519,89 +767,43 @@ function _buildUnderwaterPositionNode() {
  * - Optional fence ('{') alpha cutout (alphaTest)
  * - Optional SURF_UNDERWATER sinusoidal vertex warp
  * - Native Three.js scene.fog support
+ *
+ * Its graph is its shape's (WorldShape): a material makes no nodes, and its
+ * first draw builds no program when a material of its shape has been drawn.
+ * Its textures are not properties of the material (three's cache key would
+ * tell textures apart): glWorldMaterialDiffuse and
+ * glUpdateWorldMaterialTextures read and change them.
  */
 export function glCreateWorldMaterial(
   options: WorldMaterialOptions,
 ): WorldNodeMaterial {
-  const diffuseMap = options.diffuseMap ?? null;
+  const diffuse = options.diffuseMap ?? null;
   const lightmap = options.lightmap ?? null;
-  const lightmapTex = lightmap !== null ? lightmap.styles[0] : null;
-  const fullbrightMap = options.fullbrightMap ?? null;
+  const fullbright = lightmap !== null ? options.fullbrightMap ?? null : null;
   const underwater = options.underwater === true;
-  const alphaTest = options.alphaTest ?? 0;
 
-  if (lightmapTex !== null) {
-    lightmapTex.channel = 1;
-  }
+  if (lightmap !== null) lightmap.styles[0].channel = 1;
 
+  const shape = _worldShape(lightmap, underwater);
   const material = new MeshBasicNodeMaterial({
-    map: diffuseMap,
-    lightMap: lightmapTex,
-    alphaTest,
+    alphaTest: options.alphaTest ?? 0,
     fog: true,
   }) as WorldNodeMaterial;
   // Disable built-in lighting so Three.js never applies BasicLightMapNode or
   // scene lights on top of our explicit Quake display-space lightmap combine.
   material.lights = false;
-
-  const diffuseTexNode: TexNode = texture(
-    diffuseMap ?? _getNoDiffuseTexture(),
-    uv(),
-  );
-  const uHasDiffuse: FloatUniform = uniform(diffuseMap !== null ? 1 : 0);
-
-  let lightmapTexNode: TexNode | null = null;
-  let fullbrightTexNode: TexNode | null = null;
-  let uHasFullbright: FloatUniform | null = null;
-
-  if (lightmap !== null) {
-    const { light: quakeLight, base } = _quakeLightNode(lightmap, null);
-    lightmapTexNode = base;
-    fullbrightTexNode = texture(
-      fullbrightMap ?? _getNoFullbrightTexture(),
-      uv(),
-    );
-    uHasFullbright = uniform(fullbrightMap !== null ? 1 : 0);
-
-    const diffuseRgb = mix(vec3(1.0), diffuseTexNode.rgb, uHasDiffuse);
-    const diffuseAlpha = mix(float(1.0), diffuseTexNode.a, uHasDiffuse);
-
-    const encodedTexel = mix(
-      _toSRGB(
-        _worldTexel(diffuseRgb, fullbrightTexNode),
-      ),
-      vec3(1.0),
-      _uLightmapOnly,
-    );
-    const fbEncoded = _toSRGB(fullbrightTexNode.rgb)
-      .mul(uHasFullbright)
-      .mul(_uFullbrights)
-      .mul(float(1.0).sub(_uLightmapOnly));
-    const combined = min(
-      encodedTexel.mul(quakeLight).add(fbEncoded),
-      vec3(1.0),
-    );
-    material.colorNode = vec4(_fromSRGB(combined), diffuseAlpha);
-  } else {
-    const diffuseRgb = mix(vec3(1.0), diffuseTexNode.rgb, uHasDiffuse);
-    const diffuseAlpha = mix(float(1.0), diffuseTexNode.a, uHasDiffuse);
-    material.colorNode = vec4(diffuseRgb, diffuseAlpha);
-  }
-
-  if (underwater) {
-    material.positionNode = _buildUnderwaterPositionNode();
-  }
+  material.colorNode = shape.colorNode;
+  if (shape.positionNode !== null) material.positionNode = shape.positionNode;
 
   material.userData = {
     quakeKind: "world",
     quakeWorld: {
-      diffuseTexNode,
-      uHasDiffuse,
-      fullbrightTexNode,
-      uHasFullbright,
-      lightmapTexNode,
+      shape,
+      diffuse,
+      fullbright,
+      lightmap,
       underwater,
-      fullbrightMap,
+      toJSON: () => undefined,
     },
   };
 
@@ -696,6 +898,36 @@ export function glCreateWorldArrayMaterial(
 }
 
 /**
+ * Sets the nodes of a world material's shape to its textures, as before a
+ * draw, and returns what they hold (what a test reads, without a renderer).
+ */
+export function glBindWorldMaterial(material: WorldNodeMaterial): {
+  diffuse: THREE.Texture;
+  hasDiffuse: number;
+  fullbright: THREE.Texture | null;
+  hasFullbright: number | null;
+} {
+  const { shape } = material.userData.quakeWorld;
+  _bindWorldShape(shape, material.userData.quakeWorld);
+  return {
+    diffuse: shape.diffuse.value,
+    hasDiffuse: shape.hasDiffuse.value,
+    fullbright: shape.lit?.fullbright.value ?? null,
+    hasFullbright: shape.lit?.hasFullbright.value ?? null,
+  };
+}
+
+/** The diffuse texture of a world material, or null without one. */
+export function glWorldMaterialDiffuse(
+  material: THREE.Material,
+): THREE.Texture | null {
+  const state = (material as Partial<WorldNodeMaterial>).userData?.quakeWorld;
+  return state !== undefined ?
+    state.diffuse :
+    (material as THREE.MeshBasicMaterial).map;
+}
+
+/**
  * Updates diffuse and fullbright textures on an animated world material in
  * place without triggering a shader recompile. Returns true when changed.
  */
@@ -704,8 +936,7 @@ export function glUpdateWorldMaterialTextures(
   diffuse: THREE.Texture | null,
   fullbright: THREE.Texture | null,
 ): boolean {
-  const mat = material as Partial<WorldNodeMaterial>;
-  const state = mat.userData?.quakeWorld;
+  const state = (material as Partial<WorldNodeMaterial>).userData?.quakeWorld;
   if (state === undefined) {
     const basic = material as THREE.MeshBasicMaterial;
     if (basic.map === diffuse) return false;
@@ -714,21 +945,12 @@ export function glUpdateWorldMaterialTextures(
     return true;
   }
 
-  const nextFb = state.fullbrightTexNode !== null ? fullbright : null;
-  if (mat.map === diffuse && state.fullbrightMap === nextFb) {
-    return false;
-  }
+  // an unlit material has no fullbright layer
+  const nextFb = state.shape.lit !== null ? fullbright : null;
+  if (state.diffuse === diffuse && state.fullbright === nextFb) return false;
 
-  mat.map = diffuse;
-  state.diffuseTexNode.value = diffuse ?? _getNoDiffuseTexture();
-  state.uHasDiffuse.value = diffuse !== null ? 1 : 0;
-
-  if (state.fullbrightTexNode !== null && state.uHasFullbright !== null) {
-    state.fullbrightMap = nextFb;
-    state.fullbrightTexNode.value = nextFb ?? _getNoFullbrightTexture();
-    state.uHasFullbright.value = nextFb !== null ? 1 : 0;
-  }
-
+  state.diffuse = diffuse;
+  state.fullbright = nextFb;
   return true;
 }
 
@@ -1114,6 +1336,201 @@ function _skinAliasVertex(
   return { position, normal };
 }
 
+// What an AliasMaterial draws with: not nodes of its graph but values the
+// shape's nodes take before each draw (AliasShape).
+interface AliasState {
+  skin: THREE.Texture | null;
+  fullbright: THREE.Texture | null;
+  lit: boolean;
+  baseColor: THREE.Color;
+  shadeColor: THREE.Vector3;
+  shadeVector: THREE.Vector3;
+  /** the pose blend: of the second pose, or of the current over the previous */
+  lerp: number;
+  /** skinned materials: the bone texture, and the first texel of each pose */
+  bones: THREE.Texture | null;
+  pose1: number;
+  pose2: number;
+}
+
+/**
+ * The node graph of every AliasMaterial of one kind (an .mdl's or a skinned
+ * model's): see WorldShape. Materials differ by entity, a few thousand draws
+ * a frame at most, so a graph of each would be a program build of each.
+ */
+interface AliasShape {
+  colorNode: Vec4Node;
+  positionNode: Vec3Node;
+  diffuse: TexNode;
+  fullbright: TexNode;
+  hasMap: FloatUniform;
+  hasFullbright: FloatUniform;
+  baseColor: ColorUniform;
+  shadeColor: Vec3Uniform;
+  shadeVector: Vec3Uniform;
+  lit: FloatUniform;
+  lerp: FloatUniform;
+  bones: TexNode | null;
+  pose1: FloatUniform | null;
+  pose2: FloatUniform | null;
+}
+
+const _aliasShapes: [AliasShape | null, AliasShape | null] = [null, null];
+
+function _bindAliasShape(shape: AliasShape, state: AliasState): void {
+  shape.diffuse.value = state.skin ?? _getNoDiffuseTexture();
+  shape.fullbright.value = state.fullbright ?? _getNoFullbrightTexture();
+  shape.hasMap.value = state.skin !== null ? 1 : 0;
+  shape.hasFullbright.value = state.fullbright !== null ? 1 : 0;
+  shape.baseColor.value = state.baseColor;
+  shape.shadeColor.value = state.shadeColor;
+  shape.shadeVector.value = state.shadeVector;
+  shape.lit.value = state.lit ? 1 : 0;
+  shape.lerp.value = state.lerp;
+  if (shape.bones !== null) {
+    shape.bones.value = state.bones ?? _getBoneDummyTexture();
+    shape.pose1!.value = state.pose1;
+    shape.pose2!.value = state.pose2;
+  }
+}
+
+function _aliasShape(skinned: boolean): AliasShape {
+  const cached = _aliasShapes[skinned ? 1 : 0];
+  if (cached !== null) return cached;
+
+  // Each texture node starts with a texture of its own: nodes holding the
+  // same texture are one uniform to the builder.
+  const diffuse: TexNode = _sharedTexNode(_getNoDiffuseTexture);
+  const fullbright: TexNode = _sharedTexNode(_getNoFullbrightTexture);
+  const hasMap: FloatUniform = uniform(0);
+  const hasFullbright: FloatUniform = uniform(0);
+  const baseColor: ColorUniform = uniform(new THREE.Color());
+  const shadeColor: Vec3Uniform = uniform(new THREE.Vector3(1, 1, 1));
+  const shadeVector: Vec3Uniform = uniform(new THREE.Vector3(0, 0, 1));
+  const lit: FloatUniform = uniform(1);
+  const lerp: FloatUniform = uniform(1);
+
+  let bones: TexNode | null = null;
+  let pose1: FloatUniform | null = null;
+  let pose2: FloatUniform | null = null;
+  let positionNode: Vec3Node;
+  let shade: FloatNode;
+  if (skinned) {
+    bones = texture(_getBoneDummyTexture(), uv());
+    pose1 = uniform(0);
+    pose2 = uniform(0);
+    const skin = _skinAliasVertex(bones, pose1, pose2, lerp);
+    positionNode = skin.position;
+    shade = _aliasShadeDot(skin.normal, shadeVector);
+  } else {
+    // GPU vertex pose lerp: pose1 (previous pose) -> positionLocal (current pose)
+    const pose1Pos = vec3(attribute("pose1", "vec3"));
+    positionNode = mix(pose1Pos, positionLocal, lerp);
+
+    // GPU directional alias vertex lighting (lerped across pose1/pose2 normals)
+    const dot1 = _aliasShadeDot(
+      vec3(attribute("normal1", "vec3")),
+      shadeVector,
+    );
+    const dot2 = _aliasShadeDot(normalLocal, shadeVector);
+    shade = mix(dot1, dot2, lerp);
+  }
+  const litShade = clamp(shadeColor.mul(shade), 0.0, 1.0).mul(
+    _uOverbrightModels,
+  );
+  const vertexShade = mix(vec3(1.0), litShade, lit);
+  const vAliasShade = varying(vertexShade, "vAliasShade");
+
+  // Fragment: display-space GL_MODULATE + clamp to 1 + fullbright mask overlay
+  const baseRgb = vec3(baseColor.r, baseColor.g, baseColor.b);
+  const texRgb = mix(baseRgb, diffuse.rgb, hasMap);
+  const texAlpha = mix(float(1.0), diffuse.a, hasMap);
+  const encodedTex = _toSRGB(texRgb);
+  const modulated = min(encodedTex.mul(vAliasShade), vec3(1.0));
+  const fbAlpha = fullbright.a.mul(hasFullbright).mul(_uFullbrights);
+  const finalEncoded = mix(modulated, encodedTex, fbAlpha);
+
+  const shape: AliasShape = {
+    colorNode: vec4(_fromSRGB(finalEncoded), texAlpha),
+    positionNode,
+    diffuse,
+    fullbright,
+    hasMap,
+    hasFullbright,
+    baseColor,
+    shadeColor,
+    shadeVector,
+    lit,
+    lerp,
+    bones,
+    pose1,
+    pose2,
+  };
+  // one update binds the shape's nodes: any node of the graph would do, and a
+  // stand-in that borrows only the vertex nodes (view_buffers.ts) has `lerp`
+  lerp.onObjectUpdate((frame) => {
+    const source = _drawnMaterial(frame) as AliasMaterial | null;
+    if (source?.isAliasMaterial === true) _bindAliasShape(shape, source._state);
+  });
+  _aliasShapes[skinned ? 1 : 0] = shape;
+  return shape;
+}
+
+// The properties of an AliasMaterial that hold what it draws with. They are
+// accessors of each material, not of the class, and not enumerable: three keys
+// a program build by a material's enumerable properties and its class's
+// accessors, so a material with a skin and one without, or a lit one and an
+// unlit one, or one blending and one not, would each build.
+const _aliasAccessors: PropertyDescriptorMap & ThisType<AliasMaterial> = {
+  map: {
+    get() {
+      return this._state.skin;
+    },
+    set(skin: THREE.Texture | null) {
+      this._state.skin = skin;
+    },
+    configurable: true,
+    enumerable: false,
+  },
+  fullbrightMap: {
+    get() {
+      return this._state.fullbright;
+    },
+    set(tex: THREE.Texture | null) {
+      this._state.fullbright = tex;
+    },
+    configurable: true,
+    enumerable: false,
+  },
+  hasLighting: {
+    get() {
+      return this._state.lit;
+    },
+    set(enabled: boolean) {
+      this._state.lit = enabled;
+    },
+    configurable: true,
+    enumerable: false,
+  },
+  lerpBlend: {
+    get() {
+      return this._state.lerp;
+    },
+    set(blend: number) {
+      this._state.lerp = blend;
+    },
+    configurable: true,
+    enumerable: false,
+  },
+  boneTexture: {
+    get() {
+      return this._state.bones;
+    },
+    configurable: true,
+    enumerable: false,
+  },
+};
+
 /**
  * TSL MeshBasicNodeMaterial for Quake MDL alias models and Ironwail MD5
  * replacements:
@@ -1124,163 +1541,64 @@ function _skinAliasVertex(
  *   color loops and per-frame DynamicDrawUsage VBO uploads.
  * - Display-space GL_MODULATE, gl_overbright_models 2x scaling, fullbright skin
  *   mask, MF_HOLEY alphaTest, entity alpha (opacity), and native scene.fog.
+ *
+ * Its node graph is its kind's (AliasShape), shared by every material of the
+ * kind, so an entity's first draw builds no program when an entity of the
+ * kind has been drawn.
  */
 export class AliasMaterial extends MeshBasicNodeMaterial {
   readonly isAliasMaterial = true;
-  private _diffuseTexNode: TexNode;
-  private _fullbrightTexNode: TexNode;
-  private _uHasMap: FloatUniform;
-  private _uHasFullbright: FloatUniform;
-  private _uBaseColor: ColorUniform;
-  private _uShadeColor: Vec3Uniform;
-  private _uShadeVector: Vec3Uniform;
-  private _uOverbrightModels: FloatUniform;
-  private _uLitEnabled: FloatUniform;
-  private _uLerp: FloatUniform;
-  private _fullbrightMap: THREE.Texture | null = null;
-  private _hasLighting = true;
+  /** @internal what the material draws with; a clone shares its base's */
+  _state: AliasState;
   private _viewmodelDepth = false;
-  // GPU skinning (options.skinned): the bone texture and the first texel of
-  // the two poses the bones are blended between
   private _skinned = false;
-  private _boneTexNode: TexNode | null = null;
-  private _uBasePose1: FloatUniform | null = null;
-  private _uBasePose2: FloatUniform | null = null;
+
+  // Accessors of the instance (_aliasAccessors)
+  declare map: THREE.Texture | null;
+  declare fullbrightMap: THREE.Texture | null;
+  declare hasLighting: boolean;
+  declare lerpBlend: number;
+  declare readonly boneTexture: THREE.Texture | null;
 
   constructor(options: AliasMaterialOptions = {}) {
-    const skinMap = options.map ?? null;
     const baseColor = options.color !== undefined ?
       new THREE.Color(options.color) :
       new THREE.Color(0xffffff);
-    const hasLighting = options.hasLighting !== false;
 
     super({
-      map: skinMap,
       color: baseColor,
       alphaTest: options.alphaTest ?? 0,
       fog: true,
     });
     this.lights = false;
-    this._hasLighting = hasLighting;
-
-    this._diffuseTexNode = texture(skinMap ?? _getWhiteTexture(), uv());
-    this._fullbrightTexNode = texture(
-      options.fullbrightMap ?? _getBlackTexture(),
-      uv(),
-    );
-    this._fullbrightMap = options.fullbrightMap ?? null;
-    this._uHasMap = uniform(skinMap !== null ? 1 : 0);
-    this._uHasFullbright = uniform(this._fullbrightMap !== null ? 1 : 0);
-    this._uBaseColor = uniform(baseColor.clone());
-    this._uShadeColor = uniform(new THREE.Vector3(1, 1, 1));
-    this._uShadeVector = uniform(new THREE.Vector3(0, 0, 1));
-    this._uOverbrightModels = uniform(1);
-    this._uLitEnabled = uniform(hasLighting ? 1 : 0);
-    this._uLerp = uniform(1);
-
-    let shade: FloatNode;
-    if (options.skinned === true) {
-      this._skinned = true;
-      this._boneTexNode = texture(_getBoneDummyTexture(), uv());
-      this._uBasePose1 = uniform(0);
-      this._uBasePose2 = uniform(0);
-      const skin = _skinAliasVertex(
-        this._boneTexNode,
-        this._uBasePose1,
-        this._uBasePose2,
-        this._uLerp,
-      );
-      this.positionNode = skin.position;
-      shade = _aliasShadeDot(skin.normal, this._uShadeVector);
-    } else {
-      // GPU vertex pose lerp: pose1 (previous pose) -> positionLocal (current pose)
-      const pose1Pos = vec3(attribute("pose1", "vec3"));
-      this.positionNode = mix(pose1Pos, positionLocal, this._uLerp);
-
-      // GPU directional alias vertex lighting (lerped across pose1/pose2 normals)
-      const dot1 = _aliasShadeDot(
-        vec3(attribute("normal1", "vec3")),
-        this._uShadeVector,
-      );
-      const dot2 = _aliasShadeDot(normalLocal, this._uShadeVector);
-      shade = mix(dot1, dot2, this._uLerp);
-    }
-    const litShade = clamp(this._uShadeColor.mul(shade), 0.0, 1.0).mul(
-      this._uOverbrightModels,
-    );
-    const vertexShade = mix(vec3(1.0), litShade, this._uLitEnabled);
-    const vAliasShade = varying(vertexShade, "vAliasShade");
-
-    // Fragment: display-space GL_MODULATE + clamp to 1 + fullbright mask overlay
-    const baseRgb = vec3(
-      this._uBaseColor.r,
-      this._uBaseColor.g,
-      this._uBaseColor.b,
-    );
-    const texRgb = mix(baseRgb, this._diffuseTexNode.rgb, this._uHasMap);
-    const texAlpha = mix(float(1.0), this._diffuseTexNode.a, this._uHasMap);
-    const encodedTex = _toSRGB(texRgb);
-    const modulated = min(encodedTex.mul(vAliasShade), vec3(1.0));
-    const fbAlpha = this._fullbrightTexNode.a.mul(this._uHasFullbright)
-      .mul(_uFullbrights);
-    const finalEncoded = mix(modulated, encodedTex, fbAlpha);
-    this.colorNode = vec4(_fromSRGB(finalEncoded), texAlpha);
-
-    this.userData = {
-      quakeKind: "alias",
-      aliasUniforms: {
-        uShadeColor: this._uShadeColor,
-        uShadeVector: this._uShadeVector,
-        uOverbrightModels: this._uOverbrightModels,
-        uLitEnabled: this._uLitEnabled,
-        uLerp: this._uLerp,
-        uHasMap: this._uHasMap,
-        uHasFullbright: this._uHasFullbright,
-      },
+    this._skinned = options.skinned === true;
+    this._state = {
+      skin: options.map ?? null,
+      fullbright: options.fullbrightMap ?? null,
+      lit: options.hasLighting !== false,
+      baseColor: baseColor.clone(),
+      shadeColor: new THREE.Vector3(1, 1, 1),
+      shadeVector: new THREE.Vector3(0, 0, 1),
+      lerp: 1,
+      bones: this._skinned ? _getBoneDummyTexture() : null,
+      pose1: 0,
+      pose2: 0,
     };
-  }
+    Object.defineProperties(this, _aliasAccessors);
 
-  get fullbrightMap(): THREE.Texture | null {
-    return this._fullbrightMap;
-  }
+    const shape = _aliasShape(this._skinned);
+    this.colorNode = shape.colorNode;
+    this.positionNode = shape.positionNode;
 
-  set fullbrightMap(tex: THREE.Texture | null) {
-    this._fullbrightMap = tex;
-    this._fullbrightTexNode.value = tex ?? _getBlackTexture();
-    this._uHasFullbright.value = tex !== null ? 1 : 0;
-  }
-
-  get hasLighting(): boolean {
-    return this._hasLighting;
-  }
-
-  set hasLighting(enabled: boolean) {
-    this._hasLighting = enabled;
-    this._uLitEnabled.value = enabled ? 1 : 0;
-  }
-
-  get lerpBlend(): number {
-    return this._uLerp.value;
-  }
-
-  set lerpBlend(blend: number) {
-    this._uLerp.value = blend;
+    this.userData = { quakeKind: "alias" };
   }
 
   get shadeColor(): THREE.Vector3 {
-    return this._uShadeColor.value;
+    return this._state.shadeColor;
   }
 
   get shadeVector(): THREE.Vector3 {
-    return this._uShadeVector.value;
-  }
-
-  get overbrightModels(): number {
-    return this._uOverbrightModels.value;
-  }
-
-  set overbrightModels(scale: number) {
-    this._uOverbrightModels.value = scale;
+    return this._state.shadeVector;
   }
 
   get viewmodelDepth(): boolean {
@@ -1298,14 +1616,13 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     hasLighting: boolean,
     baseColor?: THREE.Color,
   ): void {
-    this.map = skinMap;
-    this._diffuseTexNode.value = skinMap ?? _getWhiteTexture();
-    this._uHasMap.value = skinMap !== null ? 1 : 0;
-    this.fullbrightMap = fullbright;
-    this.hasLighting = hasLighting;
+    const state = this._state;
+    state.skin = skinMap;
+    state.fullbright = fullbright;
+    state.lit = hasLighting;
     if (baseColor !== undefined) {
       this.color.copy(baseColor);
-      this._uBaseColor.value.copy(baseColor);
+      state.baseColor.copy(baseColor);
     }
     if (this.alphaTest !== alphaTest) {
       const hadCutout = this.alphaTest > 0;
@@ -1325,24 +1642,17 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     sx: number,
     sy: number,
     sz: number,
-    overbright: boolean,
     enabled: boolean,
   ): void {
-    this._uShadeColor.value.set(r, g, b);
-    this._uShadeVector.value.set(sx, sy, sz);
-    this._uOverbrightModels.value = overbright ? 2.0 : 1.0;
-    this._uLitEnabled.value = enabled ? 1.0 : 0.0;
-    this._hasLighting = enabled;
+    const state = this._state;
+    state.shadeColor.set(r, g, b);
+    state.shadeVector.set(sx, sy, sz);
+    state.lit = enabled;
   }
 
   /** Whether this material skins its vertices from a bone texture. */
   get skinned(): boolean {
     return this._skinned;
-  }
-
-  /** The bone texture the vertices are skinned from (skinned materials). */
-  get boneTexture(): THREE.Texture | null {
-    return this._boneTexNode !== null ? this._boneTexNode.value : null;
   }
 
   /**
@@ -1357,10 +1667,11 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     pose2: number,
     blend: number,
   ): void {
-    this._boneTexNode!.value = boneTexture;
-    this._uBasePose1!.value = pose1 * numjoints * 3;
-    this._uBasePose2!.value = pose2 * numjoints * 3;
-    this._uLerp.value = blend;
+    const state = this._state;
+    state.bones = boneTexture;
+    state.pose1 = pose1 * numjoints * 3;
+    state.pose2 = pose2 * numjoints * 3;
+    state.lerp = blend;
   }
 
   /** Enables or disables the viewmodel 0..0.3 depth compression. */
@@ -1378,36 +1689,35 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
   override copy(source: THREE.Material): this {
     super.copy(source);
     if (source instanceof AliasMaterial) {
-      // Share the source's uniform/texture nodes so transparent clones
-      // (entity_alpha.ts) automatically observe per-frame pose lerp, skin
-      // animation, and GPU lighting updates made on the entity's material.
-      this._diffuseTexNode = source._diffuseTexNode;
-      this._fullbrightTexNode = source._fullbrightTexNode;
-      this._uHasMap = source._uHasMap;
-      this._uHasFullbright = source._uHasFullbright;
-      this._uBaseColor = source._uBaseColor;
-      this._uShadeColor = source._uShadeColor;
-      this._uShadeVector = source._uShadeVector;
-      this._uOverbrightModels = source._uOverbrightModels;
-      this._uLitEnabled = source._uLitEnabled;
-      this._uLerp = source._uLerp;
-      this._fullbrightMap = source._fullbrightMap;
-      this._hasLighting = source._hasLighting;
+      // Share the source's state so transparent clones (entity_alpha.ts)
+      // automatically observe per-frame pose lerp, skin animation, and GPU
+      // lighting updates made on the entity's material.
+      this._state = source._state;
       this._viewmodelDepth = source._viewmodelDepth;
       this._skinned = source._skinned;
-      this._boneTexNode = source._boneTexNode;
-      this._uBasePose1 = source._uBasePose1;
-      this._uBasePose2 = source._uBasePose2;
       this.depthNode = source.depthNode;
       this.positionNode = source.positionNode;
       this.colorNode = source.colorNode;
-      this.userData = {
-        quakeKind: "alias",
-        aliasUniforms: source.userData.aliasUniforms,
-      };
+      this.userData = { quakeKind: "alias" };
     }
     return this;
   }
+}
+
+/**
+ * The nodes of the shape an alias material is drawn with, set to the
+ * material's values as before a draw (what a test reads, without a renderer).
+ */
+export function glBindAliasMaterial(material: AliasMaterial): {
+  hasMap: number;
+  hasFullbright: number;
+} {
+  const shape = _aliasShape(material.skinned);
+  _bindAliasShape(shape, material._state);
+  return {
+    hasMap: shape.hasMap.value,
+    hasFullbright: shape.hasFullbright.value,
+  };
 }
 
 export function glCreateAliasMaterial(

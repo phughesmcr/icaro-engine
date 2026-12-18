@@ -32,6 +32,9 @@ const handle0 = rTextureAdd(skin);
 await import("../../src/render/world_surfaces.ts");
 const glquake = await import("../../src/render/definitions.ts");
 const { aliasMaterial } = await import("../support/alias_row.ts");
+const { glWorldMaterialDiffuse } = await import(
+  "../../src/render/materials.ts"
+);
 const { DrawCache } = await import("../../src/render/draw_cache.ts");
 const { rSetAnimatedMaterialDiffuse } = await import(
   "../../src/render/surface_anim.ts"
@@ -376,8 +379,9 @@ function withBrushMap(
 // deno-lint-ignore no-explicit-any
 function brushMaps(e: any): unknown[] {
   const children = brushCache(e).brushGroup!.children as THREE.Mesh[];
-  // deno-lint-ignore no-explicit-any
-  return children.map((child) => (child.material as any).map);
+  return children.map((child) =>
+    glWorldMaterialDiffuse(child.material as THREE.Material)
+  );
 }
 
 Deno.test("a brush entity draws a texture at handle 0", () => {
@@ -420,10 +424,16 @@ Deno.test("a brush entity's animation reaches a frame at handle 0", () => {
   });
 });
 
+// the models' stand-ins are in every warm-up, whatever the level
+function isAliasStandIn(mesh: THREE.Mesh): boolean {
+  return (mesh.material as THREE.Material).userData.quakeKind === "alias";
+}
+
 Deno.test("the world's warm-up takes a water texture at handle 0", () => {
   const meshes = rWarmupMeshes({ waterTexture: 0, hasSky: false });
   assertNotEquals(meshes.length, 0, "water warmed up");
   for (const mesh of meshes) {
+    if (isAliasStandIn(mesh)) continue;
     // deno-lint-ignore no-explicit-any
     assertEquals((mesh.material as any).map, skin, "handle 0's water");
   }
@@ -433,10 +443,16 @@ Deno.test("the world's warm-up takes both sky layers of a map with a sky", () =>
   sky.rDisposeSkyMaterials();
   sky.rSetSkyLayers(0, 0);
   try {
-    const without = rWarmupMeshes({ waterTexture: -1, hasSky: false });
+    // the models' stand-ins are always there
+    const aliasOnly = (meshes: THREE.Mesh[]) =>
+      meshes.filter((mesh) => !isAliasStandIn(mesh));
+    const without = aliasOnly(
+      rWarmupMeshes({ waterTexture: -1, hasSky: false }),
+    );
     assertEquals(without.length, 0);
-    const materials = rWarmupMeshes({ waterTexture: -1, hasSky: true })
-      .map((mesh) => mesh.material);
+    const materials = aliasOnly(
+      rWarmupMeshes({ waterTexture: -1, hasSky: true }),
+    ).map((mesh) => mesh.material);
     assertEquals(materials.length, 2);
     assertEquals(materials[0] === sky.solidSkyMaterial, true);
     assertEquals(materials[1] === sky.alphaSkyMaterial, true);

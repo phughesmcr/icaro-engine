@@ -1037,7 +1037,7 @@ Deno.test("an entity with a pose from its program is skinned from a texture of i
     "an ordinary one is culled",
   );
   assertEqual(
-    cacheOf(a).aliasLerpMaterial!._uBasePose1.value,
+    cacheOf(a).aliasLerpMaterial!._state.pose1,
     0,
     "from the texture's one pose",
   );

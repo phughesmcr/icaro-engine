@@ -25,6 +25,9 @@ const { INSTANCE_DOUBLESIZE, INSTANCE_GUN, INSTANCE_VIEWMODEL } = await import(
   "../../src/platform/ports/scene_port.ts"
 );
 const glquake = await import("../../src/render/definitions.ts");
+const { glGetOverbrightModels } = await import(
+  "../../src/render/materials.ts"
+);
 const { gl_overbright_models } = await import(
   "../../src/render/shared/cvars.ts"
 );
@@ -118,7 +121,7 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     assertNear(mat.shadeColor.x, 0.5, 1e-6, "mono shade r");
     assertNear(mat.shadeColor.y, 0.5, 1e-6, "mono shade g");
     assertNear(mat.shadeColor.z, 0.5, 1e-6, "mono shade b");
-    assertEqual(mat.overbrightModels, 1, "overbright off");
+    assertEqual(glGetOverbrightModels(), false, "overbright off");
 
     // .lit tinted shade updates RGB uniforms in O(1)
     shade.set([0.8, 0.4, 0.2]);
@@ -131,10 +134,10 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     assertNear(mat.shadeVector.y, 1, 1e-6, "shadeVector y");
     assertNear(mat.shadeVector.z, 0, 1e-6, "shadeVector z");
 
-    // gl_overbright_models toggles uOverbrightModels between 1 and 2
+    // gl_overbright_models switches the shading's overbright
     gl_overbright_models.value = 1;
     drawAlias(entity, paliashdr, dots, shade, sv);
-    assertEqual(mat.overbrightModels, 2, "overbright on");
+    assertEqual(glGetOverbrightModels(), true, "overbright on");
 
     // Unlit draw disables GPU lighting via uLitEnabled
     drawAlias(entity, paliashdr, null, undefined);

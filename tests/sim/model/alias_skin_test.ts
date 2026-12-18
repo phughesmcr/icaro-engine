@@ -159,7 +159,7 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
     "fullbright map",
   );
   assertEqual(
-    material.userData.aliasUniforms.uHasFullbright.value,
+    gl_materials.glBindAliasMaterial(material).hasFullbright,
     1,
     "uHasFullbright enabled",
   );
@@ -173,9 +173,9 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
   );
   assertEqual(cloned.fullbrightMap, material.fullbrightMap, "cloned mask");
   assertEqual(
-    cloned.userData.aliasUniforms,
-    material.userData.aliasUniforms,
-    "cloned shares uniform nodes",
+    cloned.shadeColor,
+    material.shadeColor,
+    "cloned shares the material's lighting",
   );
 
   // no mask: uHasFullbright is 0
@@ -187,7 +187,7 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
   const plainMaterial = aliasMaterial(plainHdr, 0, true, null, _noCache);
   assertEqual(plainMaterial.fullbrightMap, null, "no fullbright map");
   assertEqual(
-    plainMaterial.userData.aliasUniforms.uHasFullbright.value,
+    gl_materials.glBindAliasMaterial(plainMaterial).hasFullbright,
     0,
     "uHasFullbright disabled",
   );
@@ -201,7 +201,7 @@ Deno.test("a new fullbright map updates the TSL uniform without recompile", () =
   const v0 = material.version;
   material.fullbrightMap = a;
   assertEqual(
-    material.userData.aliasUniforms.uHasFullbright.value,
+    gl_materials.glBindAliasMaterial(material).hasFullbright,
     1,
     "enabled",
   );
@@ -209,7 +209,7 @@ Deno.test("a new fullbright map updates the TSL uniform without recompile", () =
   assertEqual(material.fullbrightMap, b, "updated to b");
   material.fullbrightMap = null;
   assertEqual(
-    material.userData.aliasUniforms.uHasFullbright.value,
+    gl_materials.glBindAliasMaterial(material).hasFullbright,
     0,
     "disabled",
   );
@@ -304,7 +304,7 @@ Deno.test("player skins and per-entity lerp materials carry the model skin mask"
   gl_mesh.rGetAliasLerpMaterial(l, plainBase, 0.5);
   assertEqual(lerp.fullbrightMap, null, "mask dropped");
   assertEqual(
-    lerp.userData.aliasUniforms.uHasFullbright.value,
+    gl_materials.glBindAliasMaterial(lerp).hasFullbright,
     0,
     "plain lerp fullbright off",
   );

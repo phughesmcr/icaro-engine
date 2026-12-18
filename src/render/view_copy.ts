@@ -27,16 +27,12 @@ interface Copy<T extends THREE.Texture> {
   space: string;
   width: number;
   height: number;
-  /** When it was last asked for, for dropping the oldest */
-  used: number;
+  /** Asked for since the last endFrame */
+  used: boolean;
 }
-
-/** More than this many sizes and kinds in use at once is a resize in progress */
-const MAX_COPIES = 6;
 
 const colourCopies: Copy<THREE.FramebufferTexture>[] = [];
 const depthCopies: Copy<THREE.DepthTexture>[] = [];
-let tick = 0;
 const _size = new THREE.Vector2();
 
 // What the once-a-render check goes by: all of one kind are a single node
@@ -47,6 +43,7 @@ interface TargetLike {
   texture?: THREE.Texture;
   width?: number;
   height?: number;
+  stencilBuffer?: boolean;
   getDrawingBufferSize?(size: THREE.Vector2): THREE.Vector2;
 }
 
@@ -56,15 +53,6 @@ function sizeOf(reference: TargetLike | null): void {
   else if (reference.getDrawingBufferSize !== undefined) {
     reference.getDrawingBufferSize(_size);
   } else _size.set(reference.width ?? 1, reference.height ?? 1);
-}
-
-function dropOldest(copies: Copy<THREE.Texture>[]): void {
-  let oldest = 0;
-  for (let i = 1; i < copies.length; i++) {
-    if (copies[i].used < copies[oldest].used) oldest = i;
-  }
-  copies[oldest].texture.dispose();
-  copies.splice(oldest, 1);
 }
 
 // No allocation unless a new size or kind of target turns up
@@ -82,7 +70,7 @@ function colourFor(reference: TargetLike | null): THREE.FramebufferTexture {
       c.type === type && c.format === format && c.space === space &&
       c.width === width && c.height === height
     ) {
-      c.used = ++tick;
+      c.used = true;
       return c.texture;
     }
   }
@@ -93,7 +81,6 @@ function colourFor(reference: TargetLike | null): THREE.FramebufferTexture {
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = false;
-  if (colourCopies.length >= MAX_COPIES) dropOldest(colourCopies);
   colourCopies.push({
     texture,
     type,
@@ -101,44 +88,68 @@ function colourFor(reference: TargetLike | null): THREE.FramebufferTexture {
     space,
     width,
     height,
-    used: ++tick,
+    used: true,
   });
   return texture;
 }
 
 function depthFor(reference: TargetLike | null): THREE.DepthTexture {
+  // a target with a stencil has a depth-stencil buffer, which a depth-only
+  // copy can't take
+  const stencil = reference?.stencilBuffer === true;
+  const format = stencil ? THREE.DepthStencilFormat : THREE.DepthFormat;
   sizeOf(reference);
   const width = _size.x;
   const height = _size.y;
   for (let i = 0; i < depthCopies.length; i++) {
     const c = depthCopies[i];
-    if (c.width === width && c.height === height) {
-      c.used = ++tick;
+    if (c.format === format && c.width === width && c.height === height) {
+      c.used = true;
       return c.texture;
     }
   }
   const texture = new THREE.DepthTexture(1, 1);
+  texture.format = format;
+  texture.type = stencil ? THREE.UnsignedInt248Type : THREE.UnsignedIntType;
   texture.minFilter = THREE.NearestFilter;
   texture.magFilter = THREE.NearestFilter;
-  if (depthCopies.length >= MAX_COPIES) dropOldest(depthCopies);
   depthCopies.push({
     texture,
-    type: 0,
-    format: 0,
+    type: texture.type,
+    format,
     space: "",
     width,
     height,
-    used: ++tick,
+    used: true,
   });
   return texture;
 }
 
+function dropUnused(copies: Copy<THREE.Texture>[]): void {
+  for (let i = copies.length - 1; i >= 0; i--) {
+    if (copies[i].used) {
+      copies[i].used = false;
+    } else {
+      copies[i].texture.dispose();
+      copies.splice(i, 1);
+    }
+  }
+}
+
 /**
- * Frees the copies, when no refracting liquid is in view (r_waterstyle 1, a
- * map change). The next one to be drawn makes them again.
+ * Once a frame, after the last render: frees the copies that no draw asked for
+ * this frame, as rPostprocessEndFrame frees the view's targets. That is the
+ * sizes a dynamic resolution has left, and all of them once no refracting
+ * liquid is drawn (r_waterstyle 1, or none in view); the next one to be drawn
+ * makes them again.
  */
+export function viewCopyEndFrame(): void {
+  dropUnused(colourCopies);
+  dropUnused(depthCopies);
+}
+
+/** Frees all the copies now (a map change) */
 export function viewCopyRelease(): void {
-  if (colourCopies.length === 0 && depthCopies.length === 0) return;
   for (const c of colourCopies) c.texture.dispose();
   for (const c of depthCopies) c.texture.dispose();
   colourCopies.length = 0;
@@ -151,13 +162,28 @@ export function viewCopyCount(): number {
 }
 
 // What a node holds until it is first drawn, when updateReference gives it the
-// copy of the target
+// copy of the target. The node graph is built once, with this texture, and the
+// WebGPU shader it makes reads the texture by what its filters were then (a
+// nearest one by textureLoad, with no interpolation): so it has the copy's.
 let colourPlaceholder: THREE.FramebufferTexture | null = null;
 let depthPlaceholder: THREE.DepthTexture | null = null;
 
 function placeholder(depth: boolean): THREE.Texture {
-  if (depth) return depthPlaceholder ??= new THREE.DepthTexture(1, 1);
-  return colourPlaceholder ??= new THREE.FramebufferTexture(1, 1);
+  if (depth) {
+    if (depthPlaceholder === null) {
+      depthPlaceholder = new THREE.DepthTexture(1, 1);
+      depthPlaceholder.minFilter = THREE.NearestFilter;
+      depthPlaceholder.magFilter = THREE.NearestFilter;
+    }
+    return depthPlaceholder;
+  }
+  if (colourPlaceholder === null) {
+    colourPlaceholder = new THREE.FramebufferTexture(1, 1);
+    colourPlaceholder.minFilter = THREE.LinearFilter;
+    colourPlaceholder.magFilter = THREE.LinearFilter;
+    colourPlaceholder.generateMipmaps = false;
+  }
+  return colourPlaceholder;
 }
 
 // ViewportTextureNode's types leave out what a subclass changes

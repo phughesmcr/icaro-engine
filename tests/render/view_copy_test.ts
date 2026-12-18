@@ -6,6 +6,7 @@ import * as THREE from "three";
 import {
   viewColourCopy,
   viewCopyCount,
+  viewCopyEndFrame,
   viewCopyRelease,
   viewDepthCopy,
 } from "../../src/render/view_copy.ts";
@@ -24,7 +25,7 @@ const frameOf = (reference) => ({
   },
 });
 
-Deno.test("view copies: one for each size and kind of target, freed together", () => {
+Deno.test("view copies: one for each size and kind of target, and a frame's unused ones are freed", () => {
   viewCopyRelease();
   const colour = viewColourCopy();
   const depth = viewDepthCopy();
@@ -46,15 +47,39 @@ Deno.test("view copies: one for each size and kind of target, freed together", (
       a,
     "another type",
   );
+  const d = depth.getTextureForReference(view);
+  assert(
+    depth.getTextureForReference({ ...view, stencilBuffer: true }) !== d,
+    "a depth-stencil target needs a depth-stencil copy",
+  );
+  assertEqual(viewCopyCount(), 5, "three of colour, two of depth");
+
+  // a frame later, with only the full-size view drawn: the rest go
+  viewCopyEndFrame();
+  assertEqual(viewCopyCount(), 5, "all were used in the frame that ended");
+  colour.getTextureForReference(view);
   depth.getTextureForReference(view);
-  assertEqual(viewCopyCount(), 4, "three of colour, one of depth");
+  viewCopyEndFrame();
+  assertEqual(viewCopyCount(), 2, "one of colour and one of depth");
+  assertEqual(colour.getTextureForReference(view), a, "the same copy");
 
-  // sizes that come and go, as a dynamic resolution's, don't pile up
-  for (let w = 100; w < 120; w++) colour.getTextureForReference(target(w, 90));
-  assert(viewCopyCount() <= 12, "the oldest are dropped");
+  // and none when no refracting liquid is drawn
+  viewCopyEndFrame();
+  viewCopyEndFrame();
+  assertEqual(viewCopyCount(), 0, "none");
+});
 
+Deno.test("view copies: the colour copy is filtered, and so is what a node holds before its first draw", () => {
   viewCopyRelease();
-  assertEqual(viewCopyCount(), 0, "released");
+  const node = viewColourCopy();
+  for (
+    const texture of [node.value, node.getTextureForReference(target(8, 8))]
+  ) {
+    assertEqual(texture.minFilter, THREE.LinearFilter, "min");
+    assertEqual(texture.magFilter, THREE.LinearFilter, "mag");
+  }
+  assertEqual(viewDepthCopy().value.isDepthTexture, true, "depth");
+  viewCopyRelease();
 });
 
 Deno.test("view copies: every node of a kind shares one once-a-render key, and a clone keeps its kind", () => {

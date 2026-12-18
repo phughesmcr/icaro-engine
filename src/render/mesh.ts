@@ -18,6 +18,7 @@ import {
   AliasMaterial,
   glCreateAliasMaterial,
   glCreateShadowMaterial,
+  glSetOverbrightModels,
 } from "./materials.ts";
 import { rAvertexNormals } from "./shared/tables.ts";
 import {
@@ -215,10 +216,10 @@ export function rGetAliasMaterial(
 type LerpMaterial = AliasMaterial & { _lerpbase?: AliasMaterial | null };
 
 /**
- * Per-entity TSL AliasMaterial synced to `base` with its own per-entity
- * GPU uniforms (pose lerp blend, directional lighting, overbright).
- * Because every AliasMaterial shares the same TSL node graph, WebGPURenderer
- * shares a single compiled GPU pipeline across all alias models.
+ * Per-entity AliasMaterial synced to `base` with its own per-entity values
+ * (pose lerp blend, directional lighting). Every AliasMaterial of a kind shares
+ * one TSL node graph and one node build, and takes its own values as the
+ * graph's nodes are updated for each draw, so a new entity builds nothing.
  */
 export function rGetAliasLerpMaterial(
   cache: DrawCache,
@@ -429,7 +430,8 @@ export function rDrawAliasModel(
   const shadeR = hasLighting ? t.shade[o3] : 1;
   const shadeG = hasLighting ? t.shade[o3 + 1] : 1;
   const shadeB = hasLighting ? t.shade[o3 + 2] : 1;
-  const overbright = gl_overbright_models.value !== 0;
+  // one value for every model drawn (a render group uniform of the materials)
+  glSetOverbrightModels(gl_overbright_models.value !== 0);
 
   // The player's or the CSQC program's colours, as the front-end chose them
   // (frontend/player_skin.ts), then a program's image over either once it
@@ -481,7 +483,6 @@ export function rDrawAliasModel(
     t.shadeVector[o3],
     t.shadeVector[o3 + 1],
     t.shadeVector[o3 + 2],
-    overbright,
     hasLighting,
   );
 
