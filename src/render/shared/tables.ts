@@ -6,6 +6,7 @@
 import {
   BLOCK_HEIGHT,
   type CoronaList,
+  type DlightList,
   type InstanceTable,
   type LightmapChanges,
   LM_DLIGHT,
@@ -15,6 +16,7 @@ import {
   type ViewRecord,
 } from "../../platform/ports/scene_port.ts";
 import { MAX_DLIGHTS, MAX_VISEDICTS } from "../../sim/limits.ts";
+import { DLIGHT_CLUSTERS } from "./dlight_clusters.ts";
 
 /** An .mdl's normals: the backend decodes its poses with them. */
 export { rAvertexNormals } from "../../sim/model/normals.ts";
@@ -67,6 +69,15 @@ export function newCoronaList(): CoronaList {
     radius: new Float32Array(MAX_DLIGHTS),
     color: new Float32Array(MAX_DLIGHTS * 3),
     count: 0,
+  };
+}
+
+/** A list with no light lit. */
+export function newDlightList(): DlightList {
+  return {
+    count: 0,
+    data: new Float32Array(MAX_DLIGHTS * 8),
+    clusters: new Uint32Array(DLIGHT_CLUSTERS * 2),
   };
 }
 

@@ -22,6 +22,8 @@ import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
 import {
   glCreateMirrorMaterial,
+  glDlightGrid,
+  glSetDlightGrid,
   type MirrorNodeMaterial,
 } from "./materials.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
@@ -373,7 +375,11 @@ export function rMirrorPass(
   // a pass of its own, and the next one then loads the whole target back
   const autoClear = renderer.autoClear;
   renderer.autoClear = true;
+  // the view's light clusters are for its own camera
+  const grid = glDlightGrid();
+  glSetDlightGrid(false);
   renderer.render(scene, vc);
+  glSetDlightGrid(grid);
   renderer.autoClear = autoClear;
   renderer.setRenderTarget(prevTarget);
 

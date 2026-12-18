@@ -37,6 +37,7 @@ import { r_showbboxes } from "../../../src/render/frontend/debug_view.ts";
 import {
   INSTANCE_CAPACITY,
   newCoronaList,
+  newDlightList,
   newInstanceTable,
   newViewRecord,
 } from "../../../src/render/shared/tables.ts";
@@ -267,6 +268,7 @@ function setUp(): void {
       instances,
       particles,
       coronas: newCoronaList(),
+      dlights: newDlightList(),
       lines: {
         count: 0,
         color: new Uint32Array(64),

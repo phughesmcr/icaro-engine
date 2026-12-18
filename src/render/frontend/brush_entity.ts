@@ -157,7 +157,7 @@ export function brushEntityFill(
       // a lit liquid samples its page while r_litwater is on
       (litWater && rIsLitTurb(flags))
     ) {
-      rUpdateSurfaceLightmap(model, surf, frame, state.rFrameCount);
+      rUpdateSurfaceLightmap(model, surf, state.rFrameCount);
     }
   }
   return sky ? BRUSH_SHOWS_SKY : BRUSH_SHOWN;

@@ -22,10 +22,7 @@ import {
   type LightmapChanges,
   LM_DLIGHT,
 } from "../../../src/platform/ports/scene_port.ts";
-import type {
-  RenderFrame,
-  RenderWorld,
-} from "../../../src/platform/ports/view_port.ts";
+import type { RenderWorld } from "../../../src/platform/ports/view_port.ts";
 import { DLIGHT_WORDS, type Model } from "../../../src/sim/model/types.ts";
 import {
   makeBrushModel,
@@ -90,18 +87,6 @@ function rows(changes: LightmapChanges, page: number): number[] {
   return out;
 }
 
-/** A frame with one white dynamic light of the given radius at the origin. */
-function lightAt(radius: number): RenderFrame {
-  return {
-    dlights: [{
-      radius,
-      minlight: 0,
-      origin: new Float32Array([0, 0, 0]),
-      color: new Float32Array([1, 1, 1]),
-    }],
-  } as unknown as RenderFrame;
-}
-
 function withCvars(fn: () => void): void {
   const dynamic = r_dynamic.value;
   const overbright = gl_overbright.value;
@@ -154,27 +139,26 @@ Deno.test("a dynamic light writes the dlight plane and marks the page's rectangl
   withCvars(() => {
     const changes = changesFor(1);
     const m = build([face([0, 0, 0, 0]), face([0, 0, 0, 0])], changes);
-    const frame = lightAt(100);
 
     light(m, 0, 5);
-    lm.rUpdateSurfaceLightmap(m, 0, frame, 5);
+    lm.rUpdateSurfaceLightmap(m, 0, 5);
     assertEquals(changes.dirty[0], DLIGHT, "only the dlight plane");
     assertEquals(rows(changes, 0), [0, 1], "a's rows");
     assertEquals(lm.dlightWriteFrame, 5);
     assertEquals(m.surfaces!.cachedDlight[0], 1);
-    // luxel (0, 0) is at the light: 100 units, 200 after >> 7
-    assertEquals(texel(m, 0, 0, 0, LM_DLIGHT), 200, "full radius at the light");
-    // luxel (1, 0) is 16 units away: (100 - 16) * 256 >> 7
-    assertEquals(texel(m, 0, 1, 0, LM_DLIGHT), 168, "less a luxel away");
+    // every luxel of the face carries the mask: light 0's bit
+    assertEquals(texel(m, 0, 0, 0, LM_DLIGHT), 1, "light 0 reaches the face");
+    assertEquals(texel(m, 0, 1, 1, LM_DLIGHT), 1, "all of it");
+    assertEquals(texel(m, 1, 0, 0, LM_DLIGHT), 0, "and not the face beside");
 
     light(m, 1, 5);
-    lm.rUpdateSurfaceLightmap(m, 1, frame, 5);
+    lm.rUpdateSurfaceLightmap(m, 1, 5);
     assertEquals(rows(changes, 0), [0, 1], "and b's, the same");
 
     // a face left of the rectangle grows it leftwards
     lightmapChangeClear(changes, 0);
-    lm.rUpdateSurfaceLightmap(m, 1, frame, 5);
-    lm.rUpdateSurfaceLightmap(m, 0, frame, 5);
+    lm.rUpdateSurfaceLightmap(m, 1, 5);
+    lm.rUpdateSurfaceLightmap(m, 0, 5);
     assertEquals(rows(changes, 0), [0, 1], "b then a");
 
     lightmapChangeClear(changes, 0);
@@ -182,45 +166,33 @@ Deno.test("a dynamic light writes the dlight plane and marks the page's rectangl
     assertEquals(rows(changes, 0), []);
 
     // the next frame the light has gone: the surface is cleared once
-    lm.rUpdateSurfaceLightmap(m, 0, frame, 6);
+    lm.rUpdateSurfaceLightmap(m, 0, 6);
     assertEquals(changes.dirty[0], DLIGHT, "marked to clear");
     assertEquals(texel(m, 0, 0, 0, LM_DLIGHT), 0, "cleared");
     assertEquals(m.surfaces!.cachedDlight[0], 0);
     lightmapChangeClear(changes, 0);
-    lm.rUpdateSurfaceLightmap(m, 0, frame, 7);
+    lm.rUpdateSurfaceLightmap(m, 0, 7);
     assertEquals(changes.dirty[0], 0, "nothing more to clear");
   });
 });
 
-Deno.test("a dynamic light reaches only its radius, and r_dynamic 0 marks nothing", () => {
+Deno.test("a surface's mask has the bits of its lights, slots 32 and up on bits 0 to 31, and r_dynamic 0 marks nothing", () => {
   withCvars(() => {
     const changes = changesFor(1);
     const m = build([face([0, 0, 0, 0])], changes);
-    light(m, 0, 2);
-
-    // radius 20: luxel (1, 0), 16 units away, has 4 left; (1, 1) is out
-    lm.rUpdateSurfaceLightmap(m, 0, lightAt(20), 2);
-    assertEquals(texel(m, 0, 1, 0, LM_DLIGHT), 8, "inside the radius");
-    assertEquals(texel(m, 0, 1, 1, LM_DLIGHT), 0, "past the radius");
+    const bits = m.surfaces!.dlightbits;
+    m.surfaces!.dlightframe[0] = 2;
+    bits[0] = 0x80000001; // lights 0 and 31
+    bits[1] = 0x00000102; // lights 33 and 40
+    lm.rUpdateSurfaceLightmap(m, 0, 2);
+    const mask = [0, 1, 2, 3].map((c) => texel(m, 0, 1, 1, LM_DLIGHT, c));
+    assertEquals(mask, [0x03, 0x01, 0x00, 0x80], "one word of bytes");
 
     lightmapChangeClear(changes, 0);
     r_dynamic.value = 0;
     light(m, 0, 3);
-    lm.rUpdateSurfaceLightmap(m, 0, lightAt(100), 3);
+    lm.rUpdateSurfaceLightmap(m, 0, 3);
     assertEquals(changes.dirty[0], 0, "r_dynamic 0");
-  });
-});
-
-Deno.test("gl_overbright keeps dynamic light above 128 and clamps at 255", () => {
-  withCvars(() => {
-    const m = build([face([0, 0, 0, 0])], changesFor(1));
-    light(m, 0, 1);
-    lm.rUpdateSurfaceLightmap(m, 0, lightAt(300), 1);
-    assertEquals(texel(m, 0, 0, 0, LM_DLIGHT), 255, ">> 7 clamps 300");
-    gl_overbright.value = 1;
-    light(m, 0, 2);
-    lm.rUpdateSurfaceLightmap(m, 0, lightAt(200), 2);
-    assertEquals(texel(m, 0, 0, 0, LM_DLIGHT), 200, ">> 8 keeps 200");
   });
 });
 
@@ -246,7 +218,7 @@ Deno.test("a changed stain darkens the style plane and marks it", () => {
     // a dynamic light on the page in the same frame keeps its own plane
     lightmapChangeClear(changes, 0);
     light(m, 0, 4);
-    lm.rUpdateSurfaceLightmap(m, 0, lightAt(100), 4);
+    lm.rUpdateSurfaceLightmap(m, 0, 4);
     stainChanged[0] = 1;
     stainChangedSurfaces.push(0);
     lm.rFillStains(m);
@@ -295,7 +267,7 @@ Deno.test("the view has dynamic lightmaps only in the frame that wrote them", ()
     const m = build([face([0, 0, 0, 0])], changesFor(1));
     const view = newViewRecord();
     light(m, 0, 5);
-    lm.rUpdateSurfaceLightmap(m, 0, lightAt(100), 5);
+    lm.rUpdateSurfaceLightmap(m, 0, 5);
     lm.lightmapViewFill(view, null, 5);
     assertEquals(view.dynamicLightmaps, true);
     lm.lightmapViewFill(view, null, 6);

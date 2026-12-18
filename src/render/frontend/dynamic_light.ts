@@ -30,6 +30,7 @@ import {
   PLANE_Z,
 } from "../../sim/model/bspfile.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { DlightList } from "../../platform/ports/scene_port.ts";
 import type {
   LightStyle,
   RenderFrame,
@@ -546,6 +547,45 @@ export function rPushDlights(
       pvs,
       pvs !== null ? ++_pvsStamp : 0,
     );
+  }
+}
+
+/**
+ * Puts the lit dynamic lights in `list` for the world's shader, which lights
+ * every pixel of the world and of the brush models with them
+ * (materials.ts glSetDynamicLights): none with r_dynamic 0 or gl_flashblend.
+ * `list.data` is by light slot, as the surface marks (rMarkLights) are.
+ *
+ * Deliberate deviation: GLQuake adds the lights to the lightmap's luxels on
+ * the CPU (R_AddDynamicLights); Ironwail adds them per pixel from a grid of
+ * clusters, and so does this (shared/dlight_clusters.ts).
+ * @see Ironwail Quake/gl_rlight.c R_PushDlights
+ */
+export function dlightsFill(list: DlightList, frame: RenderFrame): void {
+  list.count = 0;
+  if (r_dynamic.value === 0 || gl_flashblend.value !== 0) return;
+  const clDlights = frame.dlights;
+  const time = frame.time; // a getter: one read, not one per light
+  const data = list.data;
+  for (let i = 0; i < MAX_DLIGHTS; i++) {
+    const l = clDlights[i];
+    const at = i * 8;
+    if (
+      l === undefined || l.die < time || !(l.radius > 0) ||
+      l.radius - l.minlight <= 0
+    ) {
+      data[at + 3] = 0;
+      continue;
+    }
+    data[at] = l.origin[0];
+    data[at + 1] = l.origin[1];
+    data[at + 2] = l.origin[2];
+    data[at + 3] = l.radius;
+    data[at + 4] = l.color[0];
+    data[at + 5] = l.color[1];
+    data[at + 6] = l.color[2];
+    data[at + 7] = l.minlight;
+    list.count = i + 1;
   }
 }
 

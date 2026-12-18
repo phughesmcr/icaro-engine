@@ -55,7 +55,7 @@ import { d2dGetTexture } from "../ui/draw2d.ts";
 import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import type { FogScene, QuakeTexture } from "./definitions.ts";
-import { rRenderDlights } from "./dynamic_light.ts";
+import { rRenderDlights, rSetDynamicLights } from "./dynamic_light.ts";
 import {
   rDraw2DFlush,
   rTargetBind,
@@ -928,6 +928,13 @@ function rRenderScene(inSkyRoom = false): void {
   rDrawEntitiesOnList();
   // after the entities: a brush one drawn for the first time samples its page
   rBlendLightmaps();
+  if (rState.camera !== null) {
+    rSetDynamicLights(
+      threeScene.tables.dlights,
+      rState.camera,
+      isXRActive() === false,
+    );
+  }
 
   // Remove entity meshes that were in the scene last frame but not this frame
   for (const mesh of entityMeshesInScene) {

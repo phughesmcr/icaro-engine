@@ -1,6 +1,6 @@
 // What the world shader computes for a luxel, in JS, for headless tests: the
 // formula of materials.ts _quakeLightNode over the planes' data and the
-// current uniforms. rBlendLightmaps sets those, as in a frame.
+// current uniforms (without the dynamic lights, which it adds per pixel).
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 await import("../../src/render/world_surfaces.ts");
@@ -15,7 +15,6 @@ const { WORLD_ARRAY_MAX_LAYERS } = await import(
 );
 
 const GL_LUMINANCE = 0x1909;
-const DLIGHT_PLANE = 3;
 
 /** The data of block's plane, or null when the map has no such plane. */
 export function TL_PlaneData(block, plane) {
@@ -68,10 +67,7 @@ export function TL_Light(surfaces, surf, s, t) {
     sum = planes.map(dot);
   }
 
-  if (mats.glGetDynamicLightmaps()) {
-    const dlight = TL_PlaneData(block, DLIGHT_PLANE);
-    sum = sum.map((x, c) => x + dlight[p + c]);
-  }
+  // the dlight plane holds a mask of lights; the shader adds them per pixel
   return sum.map((x) => Math.min(x, 255));
 }
 

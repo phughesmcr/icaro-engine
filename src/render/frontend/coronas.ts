@@ -118,7 +118,7 @@ export function coronasFill(
 
   for (let i = 0; i < MAX_DLIGHTS && shown < cap; i++) {
     const l = clDlights[i];
-    // rAddDynamicLights stops where rad - dist falls to minlight
+    // the shader (and id's R_AddDynamicLights) stops where rad - dist falls to minlight
     if (
       l === undefined || l.die < time || l.radius <= 0 ||
       l.radius - l.minlight <= 0

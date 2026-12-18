@@ -428,7 +428,6 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
     gl_lightmap_fe.rUpdateSurfaceLightmap(
       cl.worldmodel,
       0,
-      clFrame,
       frontState.rFrameCount,
     );
     TR_BlendLightmaps();
@@ -483,7 +482,6 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
     gl_lightmap_fe.rUpdateSurfaceLightmap(
       cl.worldmodel,
       0,
-      clFrame,
       frontState.rFrameCount,
     );
     TR_BlendLightmaps();
@@ -494,7 +492,6 @@ Deno.test("a dynamic light uploads the dlight plane; a stain uploads the style p
     gl_lightmap_fe.rUpdateSurfaceLightmap(
       cl.worldmodel,
       0,
-      clFrame,
       frontState.rFrameCount,
     );
     TR_BlendLightmaps();

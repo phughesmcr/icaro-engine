@@ -35,6 +35,11 @@ import {
   glCreateWorldMaterial,
   glGetLightstyle,
   glGetSceneFogNode,
+  glSetDlightGrid,
+  glSetDynamicLightmaps,
+  glSetDynamicLights,
+  glSetFullLight,
+  glSetLightmapScale,
   glSetLightstyles,
   glUpdateWorldMaterialTextures,
   glWorldMaterialDiffuse,
@@ -49,6 +54,12 @@ import {
   urlCfgParse,
   urlCfgRenderer,
 } from "../../src/platform/browser/url_config.ts";
+import {
+  rBuildLightClusters,
+  rClusterZBias,
+  rClusterZScale,
+} from "../../src/render/shared/dlight_clusters.ts";
+import { newDlightList } from "../../src/render/shared/tables.ts";
 import { rPostprocessWarmupTarget } from "../../src/render/post_process.ts";
 import { vidParseRenderer } from "../../src/platform/browser/video.ts";
 
@@ -641,6 +652,143 @@ Deno.test({
       glTexFilter.glFilterMax = glFilterMax;
     }
   },
+});
+
+// The world's dynamic lights, per pixel: a light at the middle of a wall lights
+// the middle more than the corner, only where its cluster and the surface's
+// mask say it may, and as much with gl_overbright 0 as with it.
+Deno.test({
+  name: "the world shader adds a dynamic light per pixel through its clusters",
+  ignore: adapter === null,
+  fn: () =>
+    withWebGPU(async (renderer, errors) => {
+      const size = 16;
+      const camera = new THREE.PerspectiveCamera(90, 1, 4, 1000);
+      camera.updateMatrixWorld();
+      const wall = new THREE.BufferGeometry();
+      const corners = [-100, -100, 100, -100, 100, 100, -100, 100];
+      const position = new Float32Array(12);
+      for (let v = 0; v < 4; v++) {
+        position.set([corners[v * 2], corners[v * 2 + 1], -100], v * 3);
+      }
+      wall.setAttribute("position", new THREE.BufferAttribute(position, 3));
+      wall.setAttribute(
+        "uv",
+        new THREE.BufferAttribute(new Float32Array(8), 2),
+      );
+      wall.setAttribute(
+        "uv1",
+        new THREE.BufferAttribute(new Float32Array(8).fill(0.5), 2),
+      );
+      // style 0 only (the byte 0 over 255)
+      wall.setAttribute(
+        "lmStyles",
+        new THREE.BufferAttribute(new Uint8Array(16), 4, true),
+      );
+      wall.setIndex([0, 1, 2, 0, 2, 3]);
+      const dark = new THREE.DataTexture(
+        new Uint8Array(4),
+        1,
+        1,
+        THREE.RGBAFormat,
+      );
+      dark.needsUpdate = true;
+      const maskTexture = (bits) => {
+        const t = new THREE.DataTexture(
+          new Uint8Array([bits & 255, (bits >> 8) & 255, 0, 0]),
+          1,
+          1,
+          THREE.RGBAFormat,
+        );
+        t.minFilter = THREE.NearestFilter;
+        t.magFilter = THREE.NearestFilter;
+        t.needsUpdate = true;
+        return t;
+      };
+      const wallWith = (bits) =>
+        new THREE.Mesh(
+          wall,
+          glCreateWorldMaterial({
+            diffuseMap: null,
+            lightmap: { mono: true, styles: [dark], dlight: maskTexture(bits) },
+          }),
+        );
+      const light = (list, x) => {
+        list.data.fill(0);
+        list.data.set([x, 0, -90, 120, 1, 1, 1, 0], 0);
+        list.count = 1;
+      };
+      const lit = newDlightList();
+      const away = newDlightList();
+      light(lit, 0);
+      light(away, 5000); // off to the side: no cluster of the view has it
+      const proj = camera.projectionMatrix.elements;
+      const view = camera.matrixWorldInverse.elements;
+      const grid = (list) => {
+        rBuildLightClusters(list, view, proj[0], proj[5], 4, 1000);
+        return list.clusters;
+      };
+      const draw = async (mesh, clusters, scale = 2) => {
+        glSetDynamicLights(
+          lit.data,
+          clusters,
+          proj[0],
+          proj[5],
+          rClusterZScale(4, 1000),
+          rClusterZBias(4, 1000),
+        );
+        glSetLightmapScale(scale);
+        const target = new RenderTarget(size, size, { depthBuffer: false });
+        const scene = new THREE.Scene();
+        mesh.frustumCulled = false;
+        mesh.material.side = THREE.DoubleSide;
+        scene.add(mesh);
+        renderer.setRenderTarget(target);
+        await renderer.compileAsync(scene, camera);
+        renderer.render(scene, camera);
+        const px = await renderer.readRenderTargetPixelsAsync(
+          target,
+          0,
+          0,
+          size,
+          size,
+        );
+        target.dispose();
+        const at = (x, y) => px[(y * size + x) * 4];
+        return { centre: at(size / 2, size / 2), corner: at(3, size / 2) };
+      };
+      glSetFullLight(0);
+      glSetDynamicLightmaps(true);
+      try {
+        const noGrid = await draw(wallWith(1), null);
+        assert(noGrid.centre > 100, "lit at the middle " + noGrid.centre);
+        assert(
+          noGrid.corner > 0 && noGrid.corner < noGrid.centre,
+          "less towards the edge " + [noGrid.corner, noGrid.centre],
+        );
+        const clustered = await draw(wallWith(1), grid(lit));
+        assertEqual(clustered.centre, noGrid.centre, "its cluster has it");
+        assertEqual(clustered.corner, noGrid.corner, "and further out");
+        const single = await draw(wallWith(1), grid(lit), 1);
+        assertEqual(
+          single.centre,
+          noGrid.centre,
+          "gl_overbright 0 is as bright",
+        );
+        const elsewhere = await draw(wallWith(1), grid(away));
+        assertEqual(elsewhere.centre, 0, "no cluster of the view has it");
+        const masked = await draw(wallWith(2), grid(lit));
+        assertEqual(masked.centre, 0, "the surface's mask has not its bit");
+        const paired = await draw(wallWith(1 << 8), null);
+        assertEqual(paired.centre, 0, "bit 8 is slot 8, not slot 0");
+        assertEqual(errors.join("\n"), "", "console");
+      } finally {
+        glSetDynamicLightmaps(false);
+        glSetDlightGrid(false);
+        glSetLightmapScale(1);
+        renderer.setRenderTarget(null);
+      }
+    }),
 });
 
 /** A geometry of one triangle with attributes of [array type, size, normalized]. */

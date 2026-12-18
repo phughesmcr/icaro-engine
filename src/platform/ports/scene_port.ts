@@ -324,6 +324,26 @@ export interface CoronaList {
 }
 
 /**
+ * The dynamic lights the world's shader lights per pixel, by light slot (a
+ * `data` entry per slot, MAX_DLIGHTS of them), and the clusters of the view's
+ * frustum they reach (shared/dlight_clusters.ts).
+ */
+export interface DlightList {
+  /** The highest lit slot + 1; 0 when no light is lit (r_dynamic 0, flashblend). */
+  count: number;
+  /**
+   * 8 floats a slot: origin, radius, then colour and minlight. A slot that is
+   * not lit has radius 0.
+   */
+  readonly data: Float32Array;
+  /**
+   * 32 * 16 * 32 clusters (x fastest), two words each: bit n of word w is
+   * light slot w * 32 + n.
+   */
+  readonly clusters: Uint32Array;
+}
+
+/**
  * Debug line segments, drawn over the view with no depth test. The arrays
  * grow only when a debug view asks for more.
  */
@@ -383,6 +403,8 @@ export interface SceneTables {
   readonly styles: Int32Array;
   /** gl_flashblend's, filled by the front-end (render/frontend/coronas.ts). */
   readonly coronas: CoronaList;
+  /** The lit dynamic lights (render/frontend/dynamic_light.ts dlightsFill). */
+  readonly dlights: DlightList;
   /** Core's one list (render/frontend/scene_poly.ts), which the CSQC builtins fill. */
   readonly polys: ScenePolyList;
   /** r_showbboxes' boxes (render/frontend/debug_view.ts); empty while it is off. */

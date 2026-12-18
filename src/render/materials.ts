@@ -25,13 +25,17 @@ import {
   bitAnd,
   bitOr,
   bitXor,
+  Break,
   cameraFar,
   cameraNear,
   clamp,
   color,
   convertColorSpace,
+  cross,
   cubeTexture,
   densityFogFactor,
+  dFdx,
+  dFdy,
   Discard,
   dot,
   float,
@@ -45,17 +49,20 @@ import {
   ivec2,
   ivec3,
   length,
+  log2,
   Loop,
   max,
   min,
   mix,
   modelViewMatrix,
   modelViewProjection,
+  normalize,
   normalLocal,
   output,
   PI,
   positionLocal,
   positionView,
+  positionWorld,
   pow,
   renderGroup,
   select,
@@ -66,6 +73,7 @@ import {
   sRGBTransferEOTF,
   sRGBTransferOETF,
   texture,
+  texture3D,
   textureLoad,
   trunc,
   uint,
@@ -81,6 +89,13 @@ import {
   viewZToPerspectiveDepth,
 } from "three/tsl";
 import type { ParticleBlend } from "../fx/particle_type.ts";
+import { MAX_DLIGHTS } from "../sim/limits.ts";
+import {
+  CLUSTER_X,
+  CLUSTER_Y,
+  CLUSTER_Z,
+  DLIGHT_CLUSTERS,
+} from "./shared/dlight_clusters.ts";
 import { GL_NEAREST, glTexFilter } from "./shared/texture_filter.ts";
 
 type FloatUniform = UniformNode<"float", number>;
@@ -415,7 +430,9 @@ export function glSetParticleUnits(value: number): void {
 // shader combines them with the styles' current values, so an animated or
 // interpolated lightstyle rebuilds and uploads nothing (Ironwail gl_shaders.h
 // world shader at 3fa96fe; r_brush.c GL_FillSurfaceLightmap). Dynamic lights
-// are still added on the CPU, into a plane of their own (lightmap.ts).
+// are added per pixel in the same shader, from the lights listed in
+// _uDlights and the clusters (dlight_clusters.ts); the plane of their own only
+// holds, as 32 bits a luxel, which lights may reach the surface (lightmap.ts).
 //
 // Planes are RGBA textures (or texture arrays) of the same layout:
 // - mono lighting: one plane, r g b a the samples of the surface's styles[0..3]
@@ -434,7 +451,7 @@ export interface LightmapTextures {
   mono: boolean;
   /** the style planes: 1 when mono, else 1 to 3 */
   styles: THREE.Texture[];
-  /** the dynamic lights' plane, already scaled to light; null without one */
+  /** the dynamic lights' plane, a mask of the lights that may reach each luxel's surface; null without one */
   dlight: THREE.Texture | null;
 }
 
@@ -476,6 +493,158 @@ export function glSetDynamicLightmaps(active: boolean): void {
 
 export function glGetDynamicLightmaps(): boolean {
   return _uDynamicLightmaps.value > 0;
+}
+
+// Dynamic lights, per pixel, as Ironwail's world fragment shader adds them
+// (Quake/gl_shaders.h at d5979e2; its lights are in a buffer, here a uniform
+// array: two vec4 a light slot, origin and radius, then colour and minlight).
+// The frustum's clusters say which slots may reach a pixel (an RG32UI 3D
+// texture, shared/dlight_clusters.ts); the surface's own bits in the dlight
+// plane say which may reach its surface (rMarkLights, with r_dlightpvs).
+const _dlightValues: THREE.Vector4[] = [];
+for (let i = 0; i < MAX_DLIGHTS * 2; i++) {
+  _dlightValues.push(new THREE.Vector4());
+}
+const _uDlights = uniformArray<"vec4">(_dlightValues, "vec4")
+  .setGroup(renderGroup);
+const _dlightClusters = new THREE.Data3DTexture(
+  new Uint32Array(DLIGHT_CLUSTERS * 2),
+  CLUSTER_X,
+  CLUSTER_Y,
+  CLUSTER_Z,
+);
+_dlightClusters.format = THREE.RGIntegerFormat;
+_dlightClusters.type = THREE.UnsignedIntType;
+_dlightClusters.minFilter = THREE.NearestFilter;
+_dlightClusters.magFilter = THREE.NearestFilter;
+_dlightClusters.generateMipmaps = false;
+_dlightClusters.unpackAlignment = 1;
+_dlightClusters.needsUpdate = true;
+// > 0: the clusters are for this view; else every light is tried at every pixel
+const _uClusterOn: FloatUniform = uniform(0).setGroup(renderGroup);
+// the view's projection x and y scales
+const _uClusterProj = uniform(new THREE.Vector2(1, 1)).setGroup(renderGroup);
+// the depth slices: log2(depth) * scale + bias
+const _uClusterZ = uniform(new THREE.Vector2(1, 0)).setGroup(renderGroup);
+
+/**
+ * Sets the lights the world's shaders add (`data`, shared/dlight_clusters.ts
+ * DlightList) before a view is drawn, with the clusters of its frustum when
+ * the view's projection is the plain perspective one `projX` and `projY`
+ * give, else `clusters` is null and every light is tried at every pixel.
+ */
+export function glSetDynamicLights(
+  data: Float32Array,
+  clusters: Uint32Array | null,
+  projX: number,
+  projY: number,
+  zScale: number,
+  zBias: number,
+): void {
+  for (let i = 0; i < MAX_DLIGHTS * 2; i++) {
+    _dlightValues[i].fromArray(data, i * 4);
+  }
+  if (clusters === null) {
+    _uClusterOn.value = 0;
+    return;
+  }
+  (_dlightClusters.image.data as Uint32Array).set(clusters);
+  _dlightClusters.needsUpdate = true;
+  _uClusterProj.value.set(projX, projY);
+  _uClusterZ.value.set(zScale, zBias);
+  _uClusterOn.value = 1;
+}
+
+/**
+ * Whether the next draw reads the clusters (glSetDynamicLights). A pass from
+ * another camera than the view's (a mirror's) turns them off while it draws.
+ */
+export function glDlightGrid(): boolean {
+  return _uClusterOn.value > 0;
+}
+
+export function glSetDlightGrid(on: boolean): void {
+  _uClusterOn.value = on ? 1 : 0;
+}
+
+/** The texel of the clusters texture at x, y, z: the two words of its mask. */
+function _clusterWords(
+  x: Node<"int">,
+  y: Node<"int">,
+  z: Node<"int">,
+): { x: Node<"uint">; y: Node<"uint"> } {
+  // an integer texture: the node's type is uvec4, whatever TSL's types say
+  return texture3D(_dlightClusters, ivec3(x, y, z)).setSampler(false)
+    .level(int(0)) as unknown as { x: Node<"uint">; y: Node<"uint"> };
+}
+
+/**
+ * The light the dynamic lights add at a pixel of the world: Ironwail's loop
+ * over the lights of the pixel's cluster, each as R_AddDynamicLights adds it
+ * to a luxel. `plane` is the surface's plane from the derivatives of its
+ * position, taken before any branch (WGSL allows no derivatives in one).
+ * `surface` is the 32-bit mask of lights that may reach the surface.
+ * @see Ironwail Quake/gl_shaders.h (world fragment shader, light clusters)
+ */
+function _dynamicLightNode(
+  plane: Node<"vec4">,
+  surface: Node<"uint">,
+): Node<"vec3"> {
+  const total = vec3(0.0).toVar();
+  const pos = positionWorld;
+  const normal = plane.xyz;
+
+  // the cluster: x and y from the pixel's place on screen (the same
+  // projection the builder used), z from its depth
+  const depth = positionView.z.negate();
+  const ndc = vec2(
+    _uClusterProj.x.mul(positionView.x),
+    _uClusterProj.y.mul(positionView.y),
+  ).div(depth);
+  const tile = floor(ndc.mul(0.5).add(0.5).mul(vec2(CLUSTER_X, CLUSTER_Y)));
+  const slice = floor(log2(depth).mul(_uClusterZ.x).add(_uClusterZ.y));
+  const words = _clusterWords(
+    int(clamp(tile.x, 0.0, CLUSTER_X - 1)),
+    int(clamp(tile.y, 0.0, CLUSTER_Y - 1)),
+    int(clamp(slice, 0.0, CLUSTER_Z - 1)),
+  );
+  const every = uint(0xffffffff);
+  const word = (n: 0 | 1) =>
+    bitAnd(
+      select(_uClusterOn.greaterThan(0.0), n === 0 ? words.x : words.y, every),
+      surface,
+    )
+      .toVar();
+
+  const visit = (mask: Node<"uint">, first: number) => {
+    Loop(32, ({ i }) => {
+      If(mask.equal(uint(0)), () => {
+        Break();
+      });
+      If(bitAnd(mask, uint(1)).equal(uint(1)), () => {
+        const at = int(i).add(first).mul(2);
+        const a = _uDlights.element(at), b = _uDlights.element(at.add(1));
+        const dist = dot(a.xyz, normal).sub(plane.w);
+        const rad = a.w.sub(abs(dist)).toVar();
+        // R_AddDynamicLights: a light the surface is too far from, or that
+        // is brighter than minlight everywhere, adds nothing
+        If(rad.greaterThanEqual(b.w), () => {
+          const local = a.xyz.sub(normal.mul(dist));
+          const fade = rad.sub(b.w);
+          const d = length(pos.sub(local));
+          total.addAssign(
+            clamp(fade.sub(d).div(16.0), 0.0, 1.0)
+              .mul(max(rad.sub(d), 0.0).div(256.0))
+              .mul(b.xyz),
+          );
+        });
+      });
+      mask.assign(shiftRight(mask, uint(1)));
+    });
+  };
+  visit(word(0), 0);
+  visit(word(1), 32);
+  return total;
 }
 
 /**
@@ -549,8 +718,26 @@ function _quakeLightNode(
       }
     }
     if (dlight !== null) {
+      // before the branch: a derivative needs every pixel of the quad
+      const dx = dFdx(positionWorld).toVar(), dy = dFdy(positionWorld).toVar();
+      const normal = normalize(cross(dx, dy)).toVar();
+      const plane = vec4(normal, dot(positionWorld, normal)).toVar();
       If(_uDynamicLightmaps.greaterThan(0.0), () => {
-        sum.addAssign(sample(dlight).rgb);
+        // the plane's four bytes are a 32-bit mask, little-endian
+        const bytes = sample(dlight).mul(255.0).add(0.5);
+        const byte = (c: FloatNode, shift: number) =>
+          shiftLeft(uint(floor(c)), uint(shift));
+        const surface = bitOr(
+          bitOr(byte(bytes.x, 0), byte(bytes.y, 8)),
+          bitOr(byte(bytes.z, 16), byte(bytes.w, 24)),
+        );
+        // the lights are in 1/256 units of the lightmap's 8.8 light, and
+        // gl_overbright 0 has no doubling after the clamp
+        sum.addAssign(
+          _dynamicLightNode(plane, surface).mul(
+            float(2.0).div(_uLightmapScale),
+          ),
+        );
       });
     }
     return select(
@@ -643,6 +830,14 @@ function _lightmapPlaceholder(): THREE.DataTexture {
   return tex;
 }
 
+/** The same for the dlight plane, whose bytes are read unfiltered. */
+function _dlightPlaceholder(): THREE.DataTexture {
+  const tex = _lightmapPlaceholder();
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  return tex;
+}
+
 /** The key of the shape of a material with this lightmap. */
 function _worldShapeKey(
   lightmap: LightmapTextures | null,
@@ -689,7 +884,7 @@ function _worldShape(
       {
         mono: lightmap.mono,
         styles: lightmap.styles.map(_lightmapPlaceholder),
-        dlight: lightmap.dlight !== null ? _lightmapPlaceholder() : null,
+        dlight: lightmap.dlight !== null ? _dlightPlaceholder() : null,
       },
       null,
     );

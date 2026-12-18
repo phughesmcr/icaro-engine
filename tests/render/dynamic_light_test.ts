@@ -23,6 +23,10 @@ const engine_defs = await import("../../src/sim/limits.ts");
 await import("../../src/client/frame.ts");
 const THREE = await import("three");
 const { cl, clDlights } = await import("../../src/client/session.ts");
+const { dlightsFill } = await import(
+  "../../src/render/frontend/dynamic_light.ts"
+);
+const { newDlightList } = await import("../../src/render/shared/tables.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
 const { brushEntityFill } = await import(
   "../../src/render/frontend/brush_entity.ts"
@@ -363,12 +367,12 @@ function buildDynamicBlock() {
   }
 }
 
-// Surface 0's dynamic light (red), luxel by luxel, built at the block's corner
+// Surface 0's dlight mask, luxel by luxel, built at the block's corner: the
+// four bytes of a luxel as one number
 function dynamicLight(model) {
   gl_lightmap_fe.rBuildDynamicLightmap(
     model,
     0,
-    clFrame,
     frontState.rFrameCount,
   );
   const data = TL_PlaneData(0, 3);
@@ -377,49 +381,45 @@ function dynamicLight(model) {
   const out = [];
   for (let t = 0; t < tmax; t++) {
     for (let s = 0; s < smax; s++) {
-      out.push(data[(t * BLOCK_WIDTH + s) * 4]);
+      const at = (t * BLOCK_WIDTH + s) * 4;
+      out.push(
+        (data[at] | data[at + 1] << 8 | data[at + 2] << 16 |
+          data[at + 3] << 24) >>>
+          0,
+      );
     }
   }
   return out;
 }
 
-Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
+Deno.test("a surface's dlight mask folds light 40 onto bit 8, and has no bit for an unmarked light", () => {
   const oldFrame = frontState.rFrameCount;
   const oldWorldmodel = cl.worldmodel;
-  const oldLights = saveLights();
 
   try {
-    const model = makeBrushModel({
-      surfaces: [{
-        extents: [0, 0],
-        styles: [255, 255, 255, 255],
-        texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
-        dlightframe: 5,
-        dlightbits: [0, 1 << 8],
-      }],
+    const surface = (dlightframe, dlightbits) => ({
+      extents: [0, 0],
+      styles: [255, 255, 255, 255],
+      texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+      dlightframe,
+      dlightbits,
     });
     cl.worldmodel = null;
     buildDynamicBlock();
-    for (const light of clDlights) {
-      light.radius = 0;
-      light.minlight = 0;
-    }
-
     frontState.rFrameCount = 5;
 
-    // Only light 40's bit is set. A bright light 8 must not be read.
-    clDlights[8].radius = 200;
-    clDlights[8].origin.set([0, 0, 16]);
-    assertEqual(dynamicLight(model)[0], 0, "light 8 ignored");
+    // Only light 40's bit is set (the second word's bit 8)
+    const marked = makeBrushModel({ surfaces: [surface(5, [0, 1 << 8])] });
+    assertEqual(dynamicLight(marked)[0], 1 << 8, "light 40 is bit 8");
+    const both = makeBrushModel({ surfaces: [surface(5, [1, 1 << 8])] });
+    assertEqual(dynamicLight(both)[0], 0x101, "with light 0");
 
-    // Light 40 itself lights the surface.
-    clDlights[40].radius = 200;
-    clDlights[40].origin.set([0, 0, 16]);
-    assertEqual(dynamicLight(model)[0] > 0, true, "light 40 adds light");
+    // not marked this frame: no light
+    const old = makeBrushModel({ surfaces: [surface(4, [1, 1])] });
+    assertEqual(dynamicLight(old)[0], 0, "last frame's marks");
   } finally {
     frontState.rFrameCount = oldFrame;
     cl.worldmodel = oldWorldmodel;
-    restoreLights(oldLights);
   }
 });
 
@@ -470,8 +470,7 @@ Deno.test("a DECOUPLED_LM face is marked and lit by its own vectors", () => {
     assertEqual(model.surfaces.dlightframe[1], -1, "the face 5000 away");
 
     frontState.rFrameCount = 21;
-    const [near, , , far] = dynamicLight(model);
-    assertEqual(near > far && far > 0, true, `light falls off: ${near} ${far}`);
+    assertEqual(dynamicLight(model)[0], 1, "the face at the light has its bit");
   } finally {
     frontState.rFrameCount = oldFrame;
     gl_flashblend.value = oldFlashblend;
@@ -527,7 +526,7 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
   }
 });
 
-Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
+Deno.test("surfaces R_PushDlights skips are out of the light's reach", () => {
   const oldFrame = frontState.rFrameCount;
   const oldFlashblend = gl_flashblend.value;
   const oldTime = cl.time;
@@ -564,7 +563,7 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
           16 * Math.floor(random(1, 17)),
         ],
       })]);
-      const { dlightframe, dlightbits } = world.surfaces;
+      const { dlightframe } = world.surfaces;
       light.die = 11;
       light.radius = random(20, 350);
       light.origin.set([
@@ -582,15 +581,21 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
       }
       skipped++;
 
-      // build it as if it had been marked: no luxel changes by more than the
-      // one step that rAddDynamicLights' integer distances allow at the rim
-      cl.worldmodel = null;
-      dlightframe[0] = 30;
-      frontState.rFrameCount = 30;
-      dlightbits[0] = 1;
-      for (const value of dynamicLight(world)) {
-        assertEqual(value <= 1, true, `case ${n}: skipped surface lit`);
-      }
+      // the shader lights a point of the surface by its distance to the light
+      // (Ironwail's), which reaches no further than R_AddDynamicLights did:
+      // a surface skipped is further than the radius from every luxel, but
+      // for the integer step the C marks with
+      const [ts, tt] = world.surfaces.texturemins;
+      const [es, et] = world.surfaces.extents;
+      const [lx, ly, lz] = light.origin;
+      const ds = Math.max(ts - ly, 0, ly - (ts + es));
+      const dt = Math.max(tt - lz, 0, lz - (tt + et));
+      const reach = Math.hypot(lx, ds, dt);
+      assertEqual(
+        reach >= light.radius - 1,
+        true,
+        `case ${n}: skipped surface in reach`,
+      );
     }
 
     assertEqual(marked > 100, true, "cases that are marked");
@@ -1116,6 +1121,64 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
     gl_rlight_fe.r_dlightpvs.value = oldPvs;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
+    restoreLights(oldLights);
+  }
+});
+
+// Ironwail R_PushDlights: the lights the shader loops over
+Deno.test("dlightsFill lists the live lights by slot, and none with r_dynamic 0 or gl_flashblend", () => {
+  const oldFlashblend = gl_flashblend.value;
+  const oldDynamic = r_dynamic.value;
+  const oldTime = cl.time;
+  const oldLights = saveLights();
+  try {
+    cl.time = 10;
+    gl_flashblend.value = 0;
+    r_dynamic.value = 1;
+    for (const light of clDlights) {
+      light.die = 0;
+      light.radius = 0;
+      light.minlight = 0;
+    }
+    clDlights[2].die = 11;
+    clDlights[2].radius = 100;
+    clDlights[2].minlight = 20;
+    clDlights[2].origin.set([1, 2, 3]);
+    clDlights[2].color.set([0.5, 0.25, 1]);
+    clDlights[5].die = 11;
+    clDlights[5].radius = 50;
+    clDlights[5].minlight = 50; // nothing left over the minimum
+    clDlights[7].die = 9; // burnt out
+    clDlights[7].radius = 50;
+
+    const list = newDlightList();
+    dlightsFill(list, clFrame);
+    assertEqual(list.count, 3, "up to the last live slot");
+    assertEqual(
+      list.data.subarray(16, 24).join(),
+      "1,2,3,100,0.5,0.25,1,20",
+      "slot 2: origin, radius, colour, minlight",
+    );
+    assertEqual(list.data[5 * 8 + 3], 0, "no radius for a slot with no light");
+    assertEqual(list.data[7 * 8 + 3], 0, "or a burnt out one");
+
+    clDlights[2].die = 9;
+    dlightsFill(list, clFrame);
+    assertEqual(list.count, 0, "none live");
+    assertEqual(list.data[2 * 8 + 3], 0, "the slot is cleared");
+
+    clDlights[2].die = 11;
+    r_dynamic.value = 0;
+    dlightsFill(list, clFrame);
+    assertEqual(list.count, 0, "r_dynamic 0");
+    r_dynamic.value = 1;
+    gl_flashblend.value = 1;
+    dlightsFill(list, clFrame);
+    assertEqual(list.count, 0, "gl_flashblend draws coronas instead");
+  } finally {
+    gl_flashblend.value = oldFlashblend;
+    r_dynamic.value = oldDynamic;
+    cl.time = oldTime;
     restoreLights(oldLights);
   }
 });

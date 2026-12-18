@@ -22,7 +22,7 @@ import { aliasLightFill } from "./alias_light.ts";
 import type { BrushFillState } from "./brush_entity.ts";
 import { coronasFill } from "./coronas.ts";
 import { debugViewFill } from "./debug_view.ts";
-import { rPushDlights } from "./dynamic_light.ts";
+import { dlightsFill, rPushDlights } from "./dynamic_light.ts";
 import {
   instancesAddMirrorBody,
   instancesAddViewModels,
@@ -144,6 +144,7 @@ export function viewPassesDraw(
   // r_speeds counts the skyroom's polygons with the view's
   state.cBrushPolys = 0;
 
+  dlightsFill(scene.tables.dlights, frame);
   // before the skyroom: the first pass reads the view's blend
   coronasFill(
     scene.tables.coronas,

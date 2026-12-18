@@ -110,7 +110,7 @@ Known ways to save, which nobody has scheduled:
   - textures keep a CPU copy, 16 MB on `lq_e1m1` and 64 on `ad_sepulcher`, read
     again after a lost GPU context and by `gl_texturemode` and
     `gl_texture_anisotropy`, so dropping them needs a way to make them again. Of
-    the light maps only the dynamic lights' plane keeps one (2 and 12 MB).
+    the light maps only the dynamic lights' mask plane keeps one (2 and 12 MB).
 - record the launcher's first paint and the game's first frame in
   `deno task perf`, which records only the engine's load.
 - share code between the page and the Worker: each downloads its own bundle of
