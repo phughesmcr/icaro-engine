@@ -590,3 +590,33 @@ Deno.test("a qcinterceptable command is the QC hook's first, a client's line is 
     cmd.cmdRemoveCommand("cmdtest_qconly");
   }
 });
+
+Deno.test("a demo's and CSQC's blocked lines print once each, even across a demo loop's disconnects", () => {
+  const lines = [];
+  const cls = { state: 0, demoplayback: true, message: null };
+  const sys = new ConsoleSystem({
+    printf: (fmt, ...args) => lines.push(sprintf_ns.sprintf(fmt, ...args)),
+    dprintf: () => {},
+    getClientHost: () => ({ cls }),
+  });
+  sys.cmds.init();
+  const play = (mark) => {
+    lines.length = 0;
+    sys.cmds.cbuf.addMarkedText("bind x quit\n", mark);
+    sys.cmds.cbufExecute();
+    return lines.join("");
+  };
+  const notice = (who) =>
+    `${who} tried to run "bind", which Icaro doesn't allow from a server\n`;
+  assertEqual(play(cbuf.CMD_MARK_SERVER), notice("A demo"), "first loop");
+  sys.cmds.forgetBlockedServerNames(); // the next demo starts with a disconnect
+  assertEqual(play(cbuf.CMD_MARK_SERVER), "", "a later loop");
+  assertEqual(play(cbuf.CMD_MARK_CSQC), "", "CSQC's localcmd in a demo");
+  cls.demoplayback = false;
+  assertEqual(
+    play(cbuf.CMD_MARK_CSQC),
+    notice("The server"),
+    "CSQC's localcmd",
+  );
+  assertEqual(play(cbuf.CMD_MARK_SERVER), "", "same name, same connection");
+});

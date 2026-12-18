@@ -66,11 +66,14 @@ function mAdjustSliders(dir: number) {
 
   switch (mOptionsCursor) {
     case 3: // texture filtering (port addition): flips the gl_texturemode
-      // command between GLQuake's default and a nearest-texel mode
+      // command between Ironwail's two menu modes, "Classic" (nearest texels,
+      // linear mipmaps) and "Smooth" (trilinear, the only mode in which
+      // Three.js applies gl_texture_anisotropy). GLQuake's default,
+      // GL_LINEAR_MIPMAP_NEAREST, stays the default and shows as on.
       cbufAddText(
         glTexFilter.glFilterMax === GL_LINEAR ?
           "gl_texturemode GL_NEAREST_MIPMAP_LINEAR\n" :
-          "gl_texturemode GL_LINEAR_MIPMAP_NEAREST\n",
+          "gl_texturemode GL_LINEAR_MIPMAP_LINEAR\n",
       );
       break;
 
