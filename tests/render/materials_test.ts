@@ -33,10 +33,13 @@ import {
   glCreateTurbMaterial,
   glCreateWorldArrayMaterial,
   glCreateWorldMaterial,
+  glDlightGrid,
+  glGetDynamicLightMode,
   glGetLightstyle,
   glGetSceneFogNode,
   glSetDlightGrid,
   glSetDynamicLightmaps,
+  glSetDynamicLightMode,
   glSetDynamicLights,
   glSetFullLight,
   glSetLightmapScale,
@@ -129,6 +132,32 @@ Deno.test("a world material's texture swap needs no recompile", () => {
     false,
     "no-op on identical textures",
   );
+});
+
+Deno.test("r_dlightpixel gives world materials a shape of their own", () => {
+  const make = () =>
+    glCreateWorldMaterial({
+      diffuseMap: makeTex(),
+      lightmap: { mono: true, styles: [makeTex()], dlight: makeTex() },
+    });
+  const shape = (m: ReturnType<typeof make>) => m.userData.quakeWorld.shape;
+  try {
+    glSetDynamicLightMode(false);
+    const luxel = make();
+    assertEqual(shape(make()), shape(luxel), "the old way's shape is shared");
+    assertEqual(glGetDynamicLightMode(), false);
+    glSetDlightGrid(true); // a no-op while nothing per-pixel was ever made
+    assertEqual(glDlightGrid(), false, "the old way made none of its state");
+
+    glSetDynamicLightMode(true);
+    const pixel = make();
+    assertEqual(shape(pixel) !== shape(luxel), true, "per pixel: another");
+    assertEqual(shape(make()), shape(pixel), "and shared too");
+    glSetDynamicLightMode(false);
+    assertEqual(shape(make()), shape(luxel), "off again: the first");
+  } finally {
+    glSetDynamicLightMode(false);
+  }
 });
 
 // A target drawn over something else keeps its alpha where the light falls
@@ -725,12 +754,16 @@ Deno.test({
         t.needsUpdate = true;
         return t;
       };
-      const wallWith = (bits) =>
+      const wallWith = (bits, styleLight = dark) =>
         new THREE.Mesh(
           wall,
           glCreateWorldMaterial({
             diffuseMap: null,
-            lightmap: { mono: true, styles: [dark], dlight: maskTexture(bits) },
+            lightmap: {
+              mono: true,
+              styles: [styleLight],
+              dlight: maskTexture(bits),
+            },
           }),
         );
       const light = (list, x) => {
@@ -748,7 +781,17 @@ Deno.test({
         rBuildLightClusters(list, view, proj[0], proj[5], 4, 1000);
         return list.clusters;
       };
-      const draw = async (mesh, clusters, scale = 2, list = lit) => {
+      // `units`: Quake units to a unit of the scene, XR_SCALE in a headset's
+      // metres, where the lights are still in Quake units
+      const draw = async (
+        mesh,
+        clusters,
+        scale = 2,
+        list = lit,
+        units = 1,
+        view = camera,
+        told = units, // what the shader is told the scene's unit is
+      ) => {
         glSetDynamicLights(
           list.data,
           clusters,
@@ -756,7 +799,9 @@ Deno.test({
           proj[5],
           rClusterZScale(4, 1000),
           rClusterZBias(4, 1000),
+          told,
         );
+        mesh.scale.setScalar(1 / units);
         glSetLightmapScale(scale);
         const target = new RenderTarget(size, size, { depthBuffer: false });
         const scene = new THREE.Scene();
@@ -764,8 +809,8 @@ Deno.test({
         mesh.material.side = THREE.DoubleSide;
         scene.add(mesh);
         renderer.setRenderTarget(target);
-        await renderer.compileAsync(scene, camera);
-        renderer.render(scene, camera);
+        await renderer.compileAsync(scene, view);
+        renderer.render(scene, view);
         const px = await renderer.readRenderTargetPixelsAsync(
           target,
           0,
@@ -779,6 +824,7 @@ Deno.test({
       };
       glSetFullLight(0);
       glSetDynamicLightmaps(true);
+      glSetDynamicLightMode(true); // r_dlightpixel: the materials made now
       try {
         const noGrid = await draw(wallWith(1), null);
         assert(noGrid.centre > 100, "lit at the middle " + noGrid.centre);
@@ -811,9 +857,44 @@ Deno.test({
         assertEqual(bare.centre, noGrid.centre, "and with no grid");
         const wrong = await draw(wallWith(1), grid(high), 2, high);
         assertEqual(wrong.centre, 0, "slot 33 is not slot 0");
+        // XR: the scene is in metres, the lights still in Quake units
+        const metres = new THREE.PerspectiveCamera(90, 1, 0.1, 100);
+        metres.updateMatrixWorld();
+        const xr = await draw(wallWith(1), null, 2, lit, 30, metres);
+        assertEqual(
+          Math.abs(xr.centre - noGrid.centre) <= 2 &&
+            Math.abs(xr.corner - noGrid.corner) <= 2,
+          true,
+          "XR_SCALE: the same light " + [xr.centre, xr.corner],
+        );
+        const unscaled = await draw(wallWith(1), null, 2, lit, 30, metres, 1);
+        assertEqual(
+          Math.abs(unscaled.centre - noGrid.centre) > 20,
+          true,
+          "a scene in metres without the scale is lit wrongly",
+        );
+        // a negative colour (QuakeC) adds no darkness to the lightmap's light
+        const grey = new THREE.DataTexture(
+          new Uint8Array([100, 100, 100, 255]),
+          1,
+          1,
+          THREE.RGBAFormat,
+        );
+        grey.needsUpdate = true;
+        const none = newDlightList();
+        light(none, 0);
+        none.data[3] = 0; // no radius
+        const darkness = newDlightList();
+        light(darkness, 0);
+        darkness.data.set([-1, -1, -1], 4);
+        const base = await draw(wallWith(1, grey), null, 2, none);
+        assert(base.centre > 20, "the lightmap's own light " + base.centre);
+        const taken = await draw(wallWith(1, grey), null, 2, darkness);
+        assertEqual(taken.centre, base.centre, "a dark light takes none away");
         assertEqual(errors.join("\n"), "", "console");
       } finally {
         glSetDynamicLightmaps(false);
+        glSetDynamicLightMode(false);
         glSetDlightGrid(false);
         glSetLightmapScale(1);
         renderer.setRenderTarget(null);

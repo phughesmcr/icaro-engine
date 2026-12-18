@@ -16,7 +16,6 @@ import {
   type ViewRecord,
 } from "../../platform/ports/scene_port.ts";
 import { MAX_DLIGHTS, MAX_VISEDICTS } from "../../sim/limits.ts";
-import { DLIGHT_CLUSTERS } from "./dlight_clusters.ts";
 
 /** An .mdl's normals: the backend decodes its poses with them. */
 export { rAvertexNormals } from "../../sim/model/normals.ts";
@@ -77,7 +76,7 @@ export function newDlightList(): DlightList {
   return {
     count: 0,
     data: new Float32Array(MAX_DLIGHTS * 8),
-    clusters: new Uint32Array(DLIGHT_CLUSTERS * 2),
+    clusters: new Uint32Array(0),
   };
 }
 
@@ -110,6 +109,7 @@ export function newViewRecord(): ViewRecord {
     refused: false,
     fullLight: 0,
     dynamicLightmaps: false,
+    dlightPixel: false,
     drawworld: true,
     viewsdrawn: 0,
     viewtarget: -1,

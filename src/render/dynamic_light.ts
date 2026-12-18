@@ -8,6 +8,7 @@ import {
   glCreateDlightCoronaMaterial,
   glSetDynamicLights,
 } from "./materials.ts";
+import { XR_SCALE } from "../platform/vid_state.ts";
 import type { CoronaList, DlightList } from "../platform/ports/scene_port.ts";
 import {
   rBuildLightClusters,
@@ -32,8 +33,9 @@ function _getDlightCorona(index: number): THREE.Sprite {
  * Gives the world's shaders the view's dynamic lights, with the clusters of
  * the camera's frustum: the lights the front-end listed (dlightsFill), which
  * the shaders add per pixel. `plain` is false for a view whose projection is
- * not the perspective one the clusters assume (the headset's eyes): every
- * light is then tried at every pixel.
+ * not the perspective one the clusters assume (the headset's eyes, whose
+ * scene is in metres, XR_SCALE Quake units a metre): every light is then tried
+ * at every pixel.
  * @see Ironwail Quake/gl_rlight.c R_PushDlights
  */
 export function rSetDynamicLights(
@@ -44,7 +46,7 @@ export function rSetDynamicLights(
   // nothing lit: the shaders skip the lights (rUpdateLightmapUniforms)
   if (list.count === 0) return;
   if (plain === false) {
-    glSetDynamicLights(list.data, null, 1, 1, 0, 0);
+    glSetDynamicLights(list.data, null, 1, 1, 0, 0, XR_SCALE);
     return;
   }
   const proj = camera.projectionMatrix.elements;

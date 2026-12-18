@@ -178,24 +178,38 @@ otherwise, where there is one.
 Light and colour:
 
 - A dynamic light brightens the walls around it (`gl_flashblend 0`), as in
-  WinQuake. GLQuake draws a glowing ball. The world's shader adds each light per
-  pixel, as Ironwail's does: the CPU lists the live lights (up to 64) and sets, for
-  each cell of a 32 × 16 × 32 grid over the view (depth slices evenly spaced in
-  log2), a bit for every light that reaches it, in an `RG32UI` 3D texture; a pixel
-  visits only the lights of its cell (`shared/dlight_clusters.ts`; Ironwail builds the
-  grid in a compute shader, which WebGL2 lacks). Deliberate differences from
-  WinQuake and Ironwail: light is per pixel, not per lightmap luxel, and uses true
-  distance, not WinQuake's approximation; mono maps get coloured light; a rotated
-  brush model is lit in world space; stains darken only the style light; and the
-  grid marks the box of cells a light reaches, not the exact sphere test. Mirrors and
-  XR try every light at every pixel (no grid). Alias models are still lit on the CPU,
-  per entity, as in Ironwail.
+  WinQuake. GLQuake draws a glowing ball. By default the CPU adds each light into
+  a lightmap plane of its own, per luxel, as WinQuake does (`r_dlightpixel 0`).
+  With `r_dlightpixel 1` (Icaro's name; no reference engine has a switch, Ironwail
+  always does this) the world's shader adds each light per pixel, as Ironwail's
+  does: the CPU lists the live lights (up to 64) and sets, for each cell of a
+  32 × 16 × 32 grid over the view (depth slices evenly spaced in log2), a bit for
+  every light that reaches it, in an `RG32UI` 3D texture; a pixel visits only the
+  lights of its cell (`shared/dlight_clusters.ts`; Ironwail builds the grid in a
+  compute shader, which WebGL2 lacks). Off, none of that is made: no grid, no 3D
+  texture, no uniforms, no shader variant. Changing the cvar builds the world's
+  lightmaps and materials again, as a map load does, so the stains are lost;
+  particles, sky and `r_bench` carry on. The live lights are packed, one after the
+  other, as Ironwail packs them (not culled by the view's frustum, which a mirror
+  would see past). In the per-pixel path, from WinQuake (Ironwail has these too):
+  light is per pixel, not per lightmap luxel, and uses true distance, not
+  WinQuake's approximation; a light has a 16-unit soft edge (Ironwail's addition);
+  mono maps get coloured light; a rotated brush model is lit in world space; stains
+  darken only the style light; and a face with a texture scale (or a decoupled
+  lightmap) is lit by a light of its size in world units, where WinQuake measured
+  texels. From Ironwail: the grid marks the box of cells a light reaches, not the
+  exact sphere test. Mirrors and XR try every light at every pixel (no grid; in XR
+  the shader is told the scene's scale, which is in metres). Alias models are lit
+  on the CPU, per entity, in both, as in Ironwail. The per-pixel path costs the CPU
+  less and the GPU more (`perf.md`), so it is off until it wins on a device.
 - In Quake a dynamic light shines through a wall into the next room.
-  `r_dlightpvs 1`, the default, stops that; 0 is QuakeSpasm's behaviour (the
-  surface's 32-bit mask of lights, in the dlight plane, is ANDed with the pixel's
-  cell, and a surface lit by slot n + 32 shares the bit of slot n). Lights near
-  water aren't limited, because id's maps say that nothing is visible across its
-  surface, nor is any light with `r_novis 1` or on a map without visibility data.
+  `r_dlightpvs 1`, the default, stops that; 0 is QuakeSpasm's behaviour. With
+  `r_dlightpixel 1` the surface's 32-bit mask of lights, in the dlight plane, is
+  ANDed with the pixel's cell. The mask has 32 bits, so with more than 32 live
+  lights the one at place n + 32 of the list shares the bit of the one at n (a
+  surface keeps one out only when it keeps both out). Lights near water aren't limited, because id's maps say that nothing is
+  visible across its surface, nor is any light with `r_novis 1` or on a map without
+  visibility data.
 - Shadow maps are parked. The lightmap already holds the world's shadows, and
   `r_shadows` draws Quake's simple ones under models. If they return, off by default:
   1. One sun map (1024², about 4 reads a pixel, a limited distance), cast only by

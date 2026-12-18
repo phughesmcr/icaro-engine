@@ -107,6 +107,9 @@ export function rBuildLightClusters(
   near: number,
   far: number,
 ): void {
+  if (list.clusters.length !== DLIGHT_CLUSTERS * 2) {
+    list.clusters = new Uint32Array(DLIGHT_CLUSTERS * 2);
+  }
   const clusters = list.clusters;
   clusters.fill(0);
   if (list.count === 0) return;

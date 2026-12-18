@@ -2,9 +2,11 @@
 // The lightmap blocks' Quake side:
 // allocBlock and glCreateSurfaceLightmap place each surface,
 // rFillLightmapPlanes writes the samples into the planes' bytes (Ironwail
-// GL_FillSurfaceLightmap), rUpdateSurfaceLightmap writes which dynamic lights
-// reach each surface (the shader adds them per pixel) and marks the changed
-// rectangle, and the stains darken the samples (FTEQW Surf_StoreLightmap_RGB). The backend drops
+// GL_FillSurfaceLightmap), rUpdateSurfaceLightmap writes the dynamic lights
+// (R_AddDynamicLights, R_BuildLightMap; with r_dlightpixel the mask of the
+// lights that may reach the surface, which the shader adds per pixel) and marks
+// the changed rectangle, and
+// the stains darken both (FTEQW Surf_StoreLightmap_RGB). The backend drops
 // the style planes' bytes once the card has them (rStylePlaneSource), and
 // rEnsureStylePlanes fills them again from the models' light data. gl_overbright:
 // QuakeSpasm Quake/r_brush.c R_BuildLightMap. No three.js: the backend
@@ -12,8 +14,11 @@
 // changed rectangles.
 
 import { sysError } from "../../platform/sys.ts";
-import type { RenderWorld } from "../../platform/ports/view_port.ts";
-import { MAX_MODELS } from "../../sim/limits.ts";
+import type {
+  RenderFrame,
+  RenderWorld,
+} from "../../platform/ports/view_port.ts";
+import { MAX_DLIGHTS, MAX_MODELS } from "../../sim/limits.ts";
 import { MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
 import {
   DLIGHT_WORDS,
@@ -54,9 +59,26 @@ const GL_RGBA = 0x1908;
  * The blocks in use and their format: gl_rsurf.c's lightmap_count and
  * gl_lightmap_format (were rState.lightmapCount and glLightmapFormat).
  */
-export const lightmapState: { count: number; format: number } = {
+export const lightmapState: {
+  count: number;
+  format: number;
+  /**
+   * Whether the map was built with r_dlightpixel on: the dlight plane holds a
+   * mask of lights (the shader adds them per pixel) and not their light, and
+   * the world's materials were made to read it so. Set by buildLightmaps; the
+   * cvar changing makes the front-end build the map again.
+   */
+  pixel: boolean;
+  /**
+   * With pixel: a light slot's place in the list the shader reads
+   * (dlightsFill packs the live lights), or -1 for a light not listed
+   */
+  dlightIndex: Int8Array;
+} = {
   count: 0,
   format: GL_LUMINANCE,
+  pixel: false,
+  dlightIndex: new Int8Array(0), // dlightsFill makes it
 };
 
 // 1 (GL_LUMINANCE), or 4 (GL_RGBA) when a model has .lit coloured lighting
@@ -88,6 +110,18 @@ export function rLightmapByte(t: number, overbright: boolean): number {
   t >>= overbright === true ? 8 : 7;
   return t > 255 ? 255 : t;
 }
+
+// Deliberate deviation: GLQuake's 18*18 only fits 256-unit extents (WinQuake's
+// limit), not GLQuake's own 512, and writes past it were dropped. Size it for
+// one whole lightmap block as QuakeSpasm does: 2000-unit extents (types.ts
+// MAX_SURFACE_EXTENTS) give at most 126x126 (the block now holds more of them) luxels. Only the dynamic lights
+// are summed here. buildLightmaps makes
+// it three times bigger (r, g, b a luxel) the first time a map has a .lit.
+let blocklights = new Uint32Array(BLOCK_WIDTH * BLOCK_HEIGHT);
+
+// Cached buffers for rAddDynamicLights (Golden Rule #4)
+const _dlightImpact = new Float32Array(3);
+const _dlightLocal = new Float32Array(2);
 
 // The pages' changes (Scene.tables.lightmaps): by page, the rectangle that
 // changed, l, t, w and h (w and h 0 for none), and the planes to upload, a bit
@@ -147,6 +181,7 @@ export function rLitWaterActive(worldmodel: Model | null | undefined): boolean {
 export function rUpdateSurfaceLightmap(
   model: Model,
   surf: number,
+  frame: RenderFrame | null,
   frameCount: number,
 ): void {
   const surfaces = model.surfaces!;
@@ -155,32 +190,195 @@ export function rUpdateSurfaceLightmap(
     surfaces.cachedDlight[surf] === 0
   ) return;
   if (!r_dynamic.value) return;
+  if (lightmapState.pixel) {
+    // the plane is uploaded only when the mask changed
+    if (rBuildDynamicMask(model, surf, frameCount)) {
+      rMarkLightmapRows(surfaces, surf, 1 << LM_DLIGHT);
+    }
+    return;
+  }
   rMarkLightmapRows(surfaces, surf, 1 << LM_DLIGHT);
-  rBuildDynamicLightmap(model, surf, frameCount);
+  rBuildDynamicLightmap(model, surf, frame, frameCount);
+}
+
+// rAddDynamicLights
+
+/** @see WinQuake/gl_rsurf.c R_AddDynamicLights */
+export function rAddDynamicLights(
+  model: Model,
+  surf: number,
+  frame: RenderFrame | null,
+): void {
+  const clDlights = frame !== null ? frame.dlights : null;
+  if (!clDlights) return;
+
+  const surfaces = model.surfaces!; // and the rest, as it has the surface
+  const shift = surfaces.lmshift[surf];
+  const smax = (surfaces.extents[surf * 2] >> shift) + 1;
+  const tmax = (surfaces.extents[surf * 2 + 1] >> shift) + 1;
+  const plane = surfaces.plane[surf];
+  const n = model.planes!.normal, planeDist = model.planes!.dist[plane];
+  const decoupled = surfaces.lmvecs !== null;
+  const lmvecs = surfaces.lmvecs ?? model.texinfo!.vecs;
+  const u = (decoupled ? surf : surfaces.texinfo[surf]) * 8, v = u + 4;
+
+  for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
+    const bits = surfaces.dlightbits[surf * DLIGHT_WORDS + (lnum >> 5)];
+    if ((bits & (1 << (lnum & 31))) === 0) {
+      continue; // not lit by this light
+    }
+
+    const dl = clDlights[lnum];
+    let rad = dl.radius;
+    let dist = dl.origin[0] * n[plane * 3] + dl.origin[1] * n[plane * 3 + 1] +
+      dl.origin[2] * n[plane * 3 + 2] - planeDist;
+    rad -= Math.abs(dist);
+    let minlight = dl.minlight;
+    if (rad < minlight) {
+      continue;
+    }
+    minlight = rad - minlight;
+
+    // Use cached buffers to avoid per-call allocations (Golden Rule #4)
+    const impact = _dlightImpact;
+    for (let i = 0; i < 3; i++) {
+      impact[i] = dl.origin[i] - n[plane * 3 + i] * dist;
+    }
+
+    const local = _dlightLocal;
+    local[0] = impact[0] * lmvecs[u] + impact[1] * lmvecs[u + 1] +
+      impact[2] * lmvecs[u + 2] + lmvecs[u + 3];
+    local[1] = impact[0] * lmvecs[v] + impact[1] * lmvecs[v + 1] +
+      impact[2] * lmvecs[v + 2] + lmvecs[v + 3];
+
+    local[0] -= surfaces.texturemins[surf * 2];
+    local[1] -= surfaces.texturemins[surf * 2 + 1];
+
+    // texels a sample, and world units a texel. QSS measures every face
+    // without DECOUPLED_LM in texture texels (mod_lightscale_broken, as
+    // vanilla), but takes a sample for 16 of them even when LMSHIFT says
+    // otherwise; this measures the texels the face has.
+    const step = 1 << shift;
+    let sunits = 1;
+    let tunits = 1;
+    if (decoupled) {
+      sunits = 1 / Math.hypot(lmvecs[u], lmvecs[u + 1], lmvecs[u + 2]);
+      tunits = 1 / Math.hypot(lmvecs[v], lmvecs[v + 1], lmvecs[v + 2]);
+    }
+
+    for (let t = 0; t < tmax; t++) {
+      // gl_rsurf.c R_AddDynamicLights: sd and td are int, so the float
+      // difference truncates toward zero.
+      let td = ((local[1] - t * step) * tunits) | 0;
+      if (td < 0) td = -td;
+
+      for (let s = 0; s < smax; s++) {
+        let sd = ((local[0] - s * step) * sunits) | 0;
+        if (sd < 0) sd = -sd;
+
+        if (sd > td) {
+          dist = sd + (td >> 1);
+        } else {
+          dist = td + (sd >> 1);
+        }
+
+        if (dist < minlight) {
+          if (lightmapBytes === 4) {
+            // QuakeSpasm (lit support via lordhavoc): each channel
+            // scaled by the dlight's colour (cred, cgreen, cblue)
+            const bl = (t * smax + s) * 3;
+            blocklights[bl] += ((rad - dist) * dl.color[0] * 256) | 0;
+            blocklights[bl + 1] += ((rad - dist) * dl.color[1] * 256) | 0;
+            blocklights[bl + 2] += ((rad - dist) * dl.color[2] * 256) | 0;
+          } else {
+            blocklights[t * smax + s] += ((rad - dist) * 256) | 0;
+          }
+        }
+      }
+    }
+  }
 }
 
 // R_BuildLightMap
 //
 // The style half of id's is in the world shader (materials.ts) over the
-// samples rFillSurfaceLightmap lays out. The dynamic light half is there
-// too, per pixel (R_AddDynamicLights, from Ironwail's clustered lights): all
-// this keeps of it is which lights may reach a surface, so that r_dlightpvs
-// still holds.
+// samples rFillSurfaceLightmap lays out; the dynamic light half is here.
 
 /**
- * Writes which lights may light the surface into its part of the dlight
- * plane (rMarkLights' bits, the PVS filter's too, as a 32-bit mask a luxel;
- * light slot n and n + 32 share bit n, so the other slots of a busy frame
- * are kept out of a surface only when neither of the pair is), or clears
- * it when no dynamic light is on it this frame.
+ * r_dlightpixel: writes which dynamic lights may reach the surface into its
+ * part of the dlight plane (rMarkLights' bits, the PVS filter's too, as a
+ * 32-bit mask a luxel, by the lights' places in the shader's list: light n and
+ * n + 32 of that list share bit n, so with more than 32 lights one is kept out
+ * of a surface only when neither of the pair is), or clears it when no dynamic
+ * light is on it this frame. The light itself is the shader's, per pixel
+ * (materials.ts, from Ironwail's clustered lights). Returns whether the plane
+ * changed, which is when it needs uploading.
  *
  * Deviation: R_BuildLightMap stained the dynamic light on a stained surface;
  * the light is not in the lightmap now, so only the style light is stained.
  * @see WinQuake/gl_rsurf.c R_BuildLightMap
  */
+export function rBuildDynamicMask(
+  model: Model,
+  surf: number,
+  frameCount: number,
+): boolean {
+  const surfaces = model.surfaces!;
+  const lit = surfaces.dlightframe[surf] === frameCount;
+  surfaces.cachedDlight[surf] = lit ? 1 : 0;
+  const dest = lightmapShared[LM_DLIGHT];
+  if (dest === null) return false;
+
+  const shift = surfaces.lmshift[surf];
+  const smax = (surfaces.extents[surf * 2] >> shift) + 1;
+  const tmax = (surfaces.extents[surf * 2 + 1] >> shift) + 1;
+  let mask = 0;
+  if (lit) {
+    dlightWriteFrame = frameCount;
+    const index = lightmapState.dlightIndex;
+    for (let w = 0; w < DLIGHT_WORDS; w++) {
+      let bits = surfaces.dlightbits[surf * DLIGHT_WORDS + w];
+      while (bits !== 0) {
+        const lowest = bits & -bits;
+        bits ^= lowest;
+        const slot = (w << 5) + 31 - Math.clz32(lowest);
+        const at = slot < index.length ? index[slot] : -1;
+        if (at >= 0) mask |= 1 << (at & 31);
+      }
+    }
+  }
+  const b0 = mask & 255,
+    b1 = (mask >>> 8) & 255,
+    b2 = (mask >>> 16) & 255,
+    b3 = mask >>> 24;
+
+  let di = surfaces.lightmaptexturenum[surf] * BLOCK_BYTES +
+    (surfaces.lightT[surf] * BLOCK_WIDTH + surfaces.lightS[surf]) * 4;
+  // every luxel of the surface holds the same four bytes: the first says
+  if (
+    dest[di] === b0 && dest[di + 1] === b1 && dest[di + 2] === b2 &&
+    dest[di + 3] === b3
+  ) return false;
+  for (let t = 0; t < tmax; t++, di += (BLOCK_WIDTH - smax) * 4) {
+    for (let s = 0; s < smax; s++, di += 4) {
+      dest[di] = b0;
+      dest[di + 1] = b1;
+      dest[di + 2] = b2;
+      dest[di + 3] = b3;
+    }
+  }
+  return true;
+}
+
+/**
+ * Writes the surface's dynamic light into the dlight plane, scaled and bounded
+ * as R_BuildLightMap does (RGB when a model has a .lit), or clears it when no
+ * dynamic light is on it this frame.
+ */
 export function rBuildDynamicLightmap(
   model: Model,
   surf: number,
+  frame: RenderFrame | null,
   frameCount: number,
 ): void {
   const surfaces = model.surfaces!;
@@ -192,25 +390,40 @@ export function rBuildDynamicLightmap(
   const shift = surfaces.lmshift[surf];
   const smax = (surfaces.extents[surf * 2] >> shift) + 1;
   const tmax = (surfaces.extents[surf * 2 + 1] >> shift) + 1;
-  let mask = 0;
+  const channels = lightmapBytes === 4 ? 3 : 1;
   if (lit) {
-    mask = surfaces.dlightbits[surf * DLIGHT_WORDS] |
-      surfaces.dlightbits[surf * DLIGHT_WORDS + 1];
+    blocklights.fill(0, 0, smax * tmax * channels);
+    rAddDynamicLights(model, surf, frame);
     dlightWriteFrame = frameCount;
   }
-  const b0 = mask & 255,
-    b1 = (mask >>> 8) & 255,
-    b2 = (mask >>> 16) & 255,
-    b3 = mask >>> 24;
 
+  const overbright = gl_overbright.value !== 0;
   let di = surfaces.lightmaptexturenum[surf] * BLOCK_BYTES +
     (surfaces.lightT[surf] * BLOCK_WIDTH + surfaces.lightS[surf]) * 4;
+  const stain = rSurfaceStain(surfaces, surf);
+  let bl = 0; // index into blocklights
   for (let t = 0; t < tmax; t++, di += (BLOCK_WIDTH - smax) * 4) {
     for (let s = 0; s < smax; s++, di += 4) {
-      dest[di] = b0;
-      dest[di + 1] = b1;
-      dest[di + 2] = b2;
-      dest[di + 3] = b3;
+      if (!lit) {
+        dest[di] = dest[di + 1] = dest[di + 2] = 0;
+        continue;
+      }
+      const r = rLightmapByte(blocklights[bl], overbright);
+      dest[di] = r;
+      if (channels === 3) {
+        dest[di + 1] = rLightmapByte(blocklights[bl + 1], overbright);
+        dest[di + 2] = rLightmapByte(blocklights[bl + 2], overbright);
+      } else {
+        dest[di + 1] = r;
+        dest[di + 2] = r;
+      }
+      bl += channels;
+      if (stain !== null) {
+        const i = (t * smax + s) * 3;
+        dest[di] = rStain(dest[di], stain[i]);
+        dest[di + 1] = rStain(dest[di + 1], stain[i + 1]);
+        dest[di + 2] = rStain(dest[di + 2], stain[i + 2]);
+      }
     }
   }
 }
@@ -414,6 +627,9 @@ export function rSetLightmapFormat(litfile: boolean): void {
   if (litfile) {
     lightmapState.format = GL_RGBA;
     lightmapBytes = 4;
+    if (blocklights.length < BLOCK_WIDTH * BLOCK_HEIGHT * 3) {
+      blocklights = new Uint32Array(BLOCK_WIDTH * BLOCK_HEIGHT * 3);
+    }
   } else {
     lightmapState.format = GL_LUMINANCE;
     lightmapBytes = 1;
@@ -557,4 +773,5 @@ export function lightmapViewFill(
     rLightmapByte(rFullLight(overbright), overbright) / 255 :
     0;
   view.dynamicLightmaps = dlightWriteFrame === frameCount;
+  view.dlightPixel = lightmapState.pixel;
 }

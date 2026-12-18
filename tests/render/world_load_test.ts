@@ -44,7 +44,6 @@ Deno.test("loadWorld sizes the world's surfaces and keeps the warm-up's textures
     glSetDynamicLightmaps(false);
     view.fullLight = 1;
     view.dynamicLightmaps = true;
-    threeTables.dlights.count = 1; // the plane is sampled with a light listed
     rLoadWorld(desc);
     const { world } = threeTables;
     assertEquals(world.surfaceVisible.length, surfaces.length);
@@ -61,7 +60,6 @@ Deno.test("loadWorld sizes the world's surfaces and keeps the warm-up's textures
     assertEquals(rWorldWarmup(), null);
   } finally {
     rClearWorld();
-    threeTables.dlights.count = 0;
     rState.scene = oldScene;
     view.fullLight = fullLight;
     view.dynamicLightmaps = dynamicLightmaps;

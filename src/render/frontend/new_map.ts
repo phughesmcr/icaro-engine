@@ -18,6 +18,7 @@ import { rClearLeafEfrags } from "./efrags.ts";
 import { instancesNewMap } from "./instances.ts";
 import {
   glCreateSurfaceLightmap,
+  lightmapState,
   lightmapViewFill,
   rFillLightmapPlanes,
   rLightmapChangesLoad,
@@ -25,6 +26,7 @@ import {
   rResetLightmapBlocks,
   rSetLightmapFormat,
 } from "./lightmap.ts";
+import { r_dlightpixel } from "./dynamic_light.ts";
 import { liquidAlphaLoad } from "./liquid_alpha.ts";
 import { textureAnimationTenths } from "./texture_anim.ts";
 import { viewRecordClock } from "./view_record.ts";
@@ -92,6 +94,22 @@ export function newMap(
   }
 }
 
+/**
+ * Builds the world's lightmaps and materials again for the current map, as a
+ * map load does, and nothing else of R_NewMap: the particles, the sky and the
+ * view's leaf stay. The stains are lost. For a change of r_dlightpixel.
+ */
+export function rebuildLightmaps(
+  scene: MapScene,
+  state: Pick<NewMapState, "rFrameCount">,
+  world: RenderWorld,
+  frame: RenderFrame | null,
+): void {
+  // the render keys start again; clearWorld drops the backend's records of them
+  instancesNewMap(scene.tables.instances);
+  buildLightmaps(scene, state, world, frame);
+}
+
 // WinQuake memsets one static entity, so the object stays the same one
 function resetWorldEntity(state: Pick<NewMapState, "rWorldEntity">): Entity {
   const entity = new Entity();
@@ -117,6 +135,9 @@ export function buildLightmaps(
   frame: RenderFrame | null,
 ): void {
   const worldmodel = world.worldmodel ?? null;
+  // r_dlightpixel as the map is built: what the dlight plane holds and which
+  // shader the materials get
+  lightmapState.pixel = r_dlightpixel.value !== 0;
   // a new map: reparse its worldspawn's liquid alpha (QS R_NewMap)
   liquidAlphaLoad(worldmodel);
   brushModelsLoad(null);

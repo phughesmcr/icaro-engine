@@ -29,10 +29,6 @@ const { gl_overbright, r_fullbright } = await import(
 );
 const { gl_texsort } = await import("../../src/render/frontend/refdef.ts");
 const mats = await import("../../src/render/materials.ts");
-const { dlightsFill } = await import(
-  "../../src/render/frontend/dynamic_light.ts"
-);
-const { threeTables } = await import("../../src/render/scene_tables.ts");
 const { frontState } = await import("../../src/render/frontend/state.ts");
 const { cl, clDlights, clLightstyle } = await import(
   "../../src/client/session.ts"
@@ -78,10 +74,10 @@ function makeSurface(styles, rgb, seed) {
   };
 }
 
-// QuakeSpasm r_brush.c R_BuildLightMap without its dynamic lights (the shader
-// adds them per pixel): the light of every channel of every luxel (C stores
-// 255 - light).
-function referenceLightmap(surf, lit) {
+// QuakeSpasm r_brush.c R_BuildLightMap, with id's R_AddDynamicLights for a
+// surface on z = 0 whose s and t are x and y: the light of every channel of
+// every luxel (C stores 255 - light).
+function referenceLightmap(surf, lit, dlight) {
   const channels = lit ? 3 : 1;
   const blocklights = new Array(SIZE * channels).fill(0);
   let offset = 0;
@@ -98,6 +94,26 @@ function referenceLightmap(surf, lit) {
     offset += SIZE * (surf.rgb ? 3 : 1);
   }
 
+  if (dlight !== null) {
+    const dist = dlight.origin[2];
+    const rad = dlight.radius - Math.abs(dist);
+    const minlight = rad - dlight.minlight;
+    for (let t = 0; t < TMAX; t++) {
+      let td = (dlight.origin[1] - t * 16) | 0;
+      if (td < 0) td = -td;
+      for (let s = 0; s < SMAX; s++) {
+        let sd = (dlight.origin[0] - s * 16) | 0;
+        if (sd < 0) sd = -sd;
+        const d = sd > td ? sd + (td >> 1) : td + (sd >> 1);
+        if (d >= minlight) continue;
+        for (let c = 0; c < channels; c++) {
+          blocklights[(t * SMAX + s) * channels + c] +=
+            ((rad - d) * (lit ? dlight.color[c] : 1) * 256) | 0;
+        }
+      }
+    }
+  }
+
   const shift = gl_overbright.value !== 0 ? 8 : 7;
   return blocklights.map((t) => Math.min(t >> shift, 255));
 }
@@ -105,8 +121,8 @@ function referenceLightmap(surf, lit) {
 // Throws where the shader's light and the reference's differ by a level. The
 // reference floors each channel's sum once; the shader keeps the fraction (and
 // the dlight plane floors its own part), so they differ by less than one level.
-function compare(surf, lit, label) {
-  const want = referenceLightmap(surf, lit);
+function compare(surf, lit, dlight, label) {
+  const want = referenceLightmap(surf, lit, dlight);
   const { surfaces, num } = surf; // where withWorld put it
   for (let t = 0; t < TMAX; t++) {
     for (let s = 0; s < SMAX; s++) {
@@ -208,7 +224,7 @@ function drawFrame(world, time) {
   frontState.rFrameCount++;
   gl_rlight_fe.rAnimateLight({ time }, clLightstyle);
   for (let k = 0; k < world.numsurfaces; k++) {
-    rUpdateSurfaceLightmap(world, k, frontState.rFrameCount);
+    rUpdateSurfaceLightmap(world, k, clFrame, frontState.rFrameCount);
   }
   TR_BlendLightmaps();
 }
@@ -230,7 +246,7 @@ function checkParity(litfile, surfaces, planes) {
           surfaces.forEach((surf, i) => {
             const label =
               `surface ${i} lerp ${lerp} ob ${overbright} t ${time}`;
-            compare(surf, litfile, label);
+            compare(surf, litfile, null, label);
           });
         }
       }
@@ -298,40 +314,34 @@ Deno.test("the styles' values interpolate and an animated style rebuilds nothing
   });
 });
 
-Deno.test("a surface's lights go into the dlight plane and leave it", () => {
+Deno.test("dynamic lights go into the dlight plane and leave it", () => {
   for (const litfile of [true, false]) {
     const surf = makeSurface([1], litfile, 41);
     withWorld(litfile, [surf], (world) => {
       const light = clDlights[0];
       light.radius = 90;
       light.minlight = 8;
-      light.die = cl.time + 10;
       light.origin.set([20, 10, 6]);
       light.color.set([1, 0.5, 0.25]);
       for (const overbright of [1, 0]) {
         gl_overbright.value = overbright;
         world.surfaces.dlightframe[0] = frontState.rFrameCount + 1;
         world.surfaces.dlightbits[0] = 1;
-        dlightsFill(threeTables.dlights, clFrame);
         drawFrame(world, 0.33);
         assertEqual(mats.glGetDynamicLightmaps(), true, "plane sampled");
-        const mask = TL_PlaneData(0, 3);
-        assertEqual(mask[0], 1, "light 0's bit on the surface");
-        // the light itself is the shader's: the lightmap is as without it
-        compare(surf, litfile, `dlight ob ${overbright}`);
+        compare(surf, litfile, light, `dlight ob ${overbright}`);
 
-        // the light has gone: the surface is cleared
-        light.die = 0;
-        dlightsFill(threeTables.dlights, clFrame);
+        // the light has gone: its luxels are cleared
         drawFrame(world, 0.33);
         assertEqual(mats.glGetDynamicLightmaps(), false, "plane not sampled");
         assertEqual(world.surfaces.cachedDlight[0], 0, "no longer cached");
+        const plane = TL_PlaneData(0, 3);
         assertEqual(
-          TL_PlaneData(0, 3).every((v) => v === 0),
+          plane.every((v, i) => i % 4 === 3 || v === 0),
           true,
           "dlight plane cleared",
         );
-        compare(surf, litfile, `after dlight ob ${overbright}`);
+        compare(surf, litfile, null, `after dlight ob ${overbright}`);
       }
     });
   }

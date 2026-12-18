@@ -35,6 +35,7 @@ import { dLightStyleValue } from "../shared/tables.ts";
 import { gl_dlightcap } from "./coronas.ts";
 import { r_showbboxes, r_showtris } from "./debug_view.ts";
 import {
+  r_dlightpixel,
   r_dlightpvs,
   r_flatlightstyles,
   r_lerplightstyles,
@@ -147,6 +148,7 @@ export function frontInit(): void {
   cvarRegisterVariable(r_flatlightstyles); // Ironwail gl_rmisc.c R_Init
   cvarRegisterVariable(r_lerplightstyles);
   cvarRegisterVariable(r_dlightpvs); // Icaro: DarkPlaces-style dlight PVS
+  cvarRegisterVariable(r_dlightpixel); // Icaro: Ironwail-style clustered dlights
   cvarRegisterVariable(r_novis);
   cvarRegisterVariable(r_pos);
   cvarRegisterVariable(gl_texsort);

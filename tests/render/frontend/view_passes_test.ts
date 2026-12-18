@@ -52,7 +52,10 @@ import {
   viewPassesDraw,
 } from "../../../src/render/frontend/view_passes.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
-import { rLightmapChangesLoad } from "../../../src/render/frontend/lightmap.ts";
+import {
+  lightmapState,
+  rLightmapChangesLoad,
+} from "../../../src/render/frontend/lightmap.ts";
 import { stainChangedSurfaces } from "../../../src/fx/stain.ts";
 import { instancesNewMap } from "../../../src/render/frontend/instances.ts";
 import { MAX_DLIGHTS } from "../../../src/sim/limits.ts";
@@ -494,6 +497,29 @@ it("fills the view's coronas and blend before the skyroom, by the view's eye", (
     assertEquals(frame.vBlend[3], 0.5, "the client's is left");
   } finally {
     gl_flashblend.value = 0;
+  }
+});
+
+it("lists the dynamic lights only for a map built for r_dlightpixel", () => {
+  const light = new DLight();
+  light.origin.set([-31, 8, 24]);
+  light.radius = 100;
+  light.die = 11;
+  (frame as unknown as { dlights: DLight[] }).dlights = [light];
+  const lights = () => scene.tables.dlights;
+  try {
+    lightmapState.pixel = false;
+    lights().count = 5;
+    draw();
+    assertEquals(lights().count, 0, "the old way: none are listed");
+
+    lightmapState.pixel = true;
+    draw();
+    assertEquals(lights().count, 1, "per pixel: the live one");
+    assertEquals(lights().data[3], 100, "with its radius");
+  } finally {
+    lightmapState.pixel = false;
+    lights().count = 0;
   }
 });
 

@@ -367,12 +367,12 @@ function buildDynamicBlock() {
   }
 }
 
-// Surface 0's dlight mask, luxel by luxel, built at the block's corner: the
-// four bytes of a luxel as one number
+// Surface 0's dynamic light (red), luxel by luxel, built at the block's corner
 function dynamicLight(model) {
   gl_lightmap_fe.rBuildDynamicLightmap(
     model,
     0,
+    clFrame,
     frontState.rFrameCount,
   );
   const data = TL_PlaneData(0, 3);
@@ -381,45 +381,49 @@ function dynamicLight(model) {
   const out = [];
   for (let t = 0; t < tmax; t++) {
     for (let s = 0; s < smax; s++) {
-      const at = (t * BLOCK_WIDTH + s) * 4;
-      out.push(
-        (data[at] | data[at + 1] << 8 | data[at + 2] << 16 |
-          data[at + 3] << 24) >>>
-          0,
-      );
+      out.push(data[(t * BLOCK_WIDTH + s) * 4]);
     }
   }
   return out;
 }
 
-Deno.test("a surface's dlight mask folds light 40 onto bit 8, and has no bit for an unmarked light", () => {
+Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
   const oldFrame = frontState.rFrameCount;
   const oldWorldmodel = cl.worldmodel;
+  const oldLights = saveLights();
 
   try {
-    const surface = (dlightframe, dlightbits) => ({
-      extents: [0, 0],
-      styles: [255, 255, 255, 255],
-      texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
-      dlightframe,
-      dlightbits,
+    const model = makeBrushModel({
+      surfaces: [{
+        extents: [0, 0],
+        styles: [255, 255, 255, 255],
+        texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+        dlightframe: 5,
+        dlightbits: [0, 1 << 8],
+      }],
     });
     cl.worldmodel = null;
     buildDynamicBlock();
+    for (const light of clDlights) {
+      light.radius = 0;
+      light.minlight = 0;
+    }
+
     frontState.rFrameCount = 5;
 
-    // Only light 40's bit is set (the second word's bit 8)
-    const marked = makeBrushModel({ surfaces: [surface(5, [0, 1 << 8])] });
-    assertEqual(dynamicLight(marked)[0], 1 << 8, "light 40 is bit 8");
-    const both = makeBrushModel({ surfaces: [surface(5, [1, 1 << 8])] });
-    assertEqual(dynamicLight(both)[0], 0x101, "with light 0");
+    // Only light 40's bit is set. A bright light 8 must not be read.
+    clDlights[8].radius = 200;
+    clDlights[8].origin.set([0, 0, 16]);
+    assertEqual(dynamicLight(model)[0], 0, "light 8 ignored");
 
-    // not marked this frame: no light
-    const old = makeBrushModel({ surfaces: [surface(4, [1, 1])] });
-    assertEqual(dynamicLight(old)[0], 0, "last frame's marks");
+    // Light 40 itself lights the surface.
+    clDlights[40].radius = 200;
+    clDlights[40].origin.set([0, 0, 16]);
+    assertEqual(dynamicLight(model)[0] > 0, true, "light 40 adds light");
   } finally {
     frontState.rFrameCount = oldFrame;
     cl.worldmodel = oldWorldmodel;
+    restoreLights(oldLights);
   }
 });
 
@@ -470,7 +474,8 @@ Deno.test("a DECOUPLED_LM face is marked and lit by its own vectors", () => {
     assertEqual(model.surfaces.dlightframe[1], -1, "the face 5000 away");
 
     frontState.rFrameCount = 21;
-    assertEqual(dynamicLight(model)[0], 1, "the face at the light has its bit");
+    const [near, , , far] = dynamicLight(model);
+    assertEqual(near > far && far > 0, true, `light falls off: ${near} ${far}`);
   } finally {
     frontState.rFrameCount = oldFrame;
     gl_flashblend.value = oldFlashblend;
@@ -526,7 +531,7 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
   }
 });
 
-Deno.test("surfaces R_PushDlights skips are out of the light's reach", () => {
+Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
   const oldFrame = frontState.rFrameCount;
   const oldFlashblend = gl_flashblend.value;
   const oldTime = cl.time;
@@ -563,7 +568,7 @@ Deno.test("surfaces R_PushDlights skips are out of the light's reach", () => {
           16 * Math.floor(random(1, 17)),
         ],
       })]);
-      const { dlightframe } = world.surfaces;
+      const { dlightframe, dlightbits } = world.surfaces;
       light.die = 11;
       light.radius = random(20, 350);
       light.origin.set([
@@ -581,21 +586,15 @@ Deno.test("surfaces R_PushDlights skips are out of the light's reach", () => {
       }
       skipped++;
 
-      // the shader lights a point of the surface by its distance to the light
-      // (Ironwail's), which reaches no further than R_AddDynamicLights did:
-      // a surface skipped is further than the radius from every luxel, but
-      // for the integer step the C marks with
-      const [ts, tt] = world.surfaces.texturemins;
-      const [es, et] = world.surfaces.extents;
-      const [lx, ly, lz] = light.origin;
-      const ds = Math.max(ts - ly, 0, ly - (ts + es));
-      const dt = Math.max(tt - lz, 0, lz - (tt + et));
-      const reach = Math.hypot(lx, ds, dt);
-      assertEqual(
-        reach >= light.radius - 1,
-        true,
-        `case ${n}: skipped surface in reach`,
-      );
+      // build it as if it had been marked: no luxel changes by more than the
+      // one step that rAddDynamicLights' integer distances allow at the rim
+      cl.worldmodel = null;
+      dlightframe[0] = 30;
+      frontState.rFrameCount = 30;
+      dlightbits[0] = 1;
+      for (const value of dynamicLight(world)) {
+        assertEqual(value <= 1, true, `case ${n}: skipped surface lit`);
+      }
     }
 
     assertEqual(marked > 100, true, "cases that are marked");
@@ -1125,8 +1124,8 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
   }
 });
 
-// Ironwail R_PushDlights: the lights the shader loops over
-Deno.test("dlightsFill lists the live lights by slot, and none with r_dynamic 0 or gl_flashblend", () => {
+// Ironwail R_PushDlights: the lights the shader loops over (r_dlightpixel)
+Deno.test("dlightsFill packs the live lights, and none with r_dynamic 0 or gl_flashblend", () => {
   const oldFlashblend = gl_flashblend.value;
   const oldDynamic = r_dynamic.value;
   const oldTime = cl.time;
@@ -1150,22 +1149,32 @@ Deno.test("dlightsFill lists the live lights by slot, and none with r_dynamic 0 
     clDlights[5].minlight = 50; // nothing left over the minimum
     clDlights[7].die = 9; // burnt out
     clDlights[7].radius = 50;
+    clDlights[63].die = 11; // a lone light in the last slot
+    clDlights[63].radius = 70;
+    clDlights[63].origin.set([4, 5, 6]);
 
     const list = newDlightList();
     dlightsFill(list, clFrame);
-    assertEqual(list.count, 3, "up to the last live slot");
+    assertEqual(list.count, 2, "two lights, not 64 slots");
     assertEqual(
-      list.data.subarray(16, 24).join(),
+      list.data.subarray(0, 8).join(),
       "1,2,3,100,0.5,0.25,1,20",
-      "slot 2: origin, radius, colour, minlight",
+      "slot 2 first: origin, radius, colour, minlight",
     );
-    assertEqual(list.data[5 * 8 + 3], 0, "no radius for a slot with no light");
-    assertEqual(list.data[7 * 8 + 3], 0, "or a burnt out one");
+    assertEqual(list.data.subarray(8, 12).join(), "4,5,6,70", "then slot 63");
+    assertEqual(list.data[2 * 8 + 3], 0, "the places after reach nothing");
+    const index = gl_lightmap_fe.lightmapState.dlightIndex;
+    assertEqual(
+      [index[2], index[63], index[5], index[7]].join(),
+      "0,1,-1,-1",
+      "the place of each slot's light, for the surface marks",
+    );
 
     clDlights[2].die = 9;
+    clDlights[63].die = 9;
     dlightsFill(list, clFrame);
     assertEqual(list.count, 0, "none live");
-    assertEqual(list.data[2 * 8 + 3], 0, "the slot is cleared");
+    assertEqual(list.data[3], 0, "the place is cleared");
 
     clDlights[2].die = 11;
     r_dynamic.value = 0;
@@ -1181,4 +1190,24 @@ Deno.test("dlightsFill lists the live lights by slot, and none with r_dynamic 0 
     cl.time = oldTime;
     restoreLights(oldLights);
   }
+});
+
+Deno.test("with no light listed (r_dlightpixel 0) the view's clusters are not built or sent", async () => {
+  const { rSetDynamicLights } = await import(
+    "../../src/render/dynamic_light.ts"
+  );
+  const { glDlightGrid } = await import("../../src/render/materials.ts");
+  const list = newDlightList();
+  const camera = new THREE.PerspectiveCamera(90, 1, 4, 4096);
+  camera.updateMatrixWorld();
+  rSetDynamicLights(list, camera, true);
+  assertEqual(list.clusters.length, 0, "no grid made");
+  assertEqual(glDlightGrid(), false, "none sent");
+
+  list.count = 1;
+  list.data[3] = 100;
+  rSetDynamicLights(list, camera, true);
+  assertEqual(list.clusters.length > 0, true, "a light: the grid is made");
+  assertEqual(glDlightGrid(), true, "and sent");
+  list.count = 0;
 });

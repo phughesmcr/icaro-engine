@@ -21,6 +21,7 @@ import * as THREE from "three";
 import { WORLD_ARRAY_MAX_LAYERS } from "./world_arrays.ts";
 import {
   glSetDynamicLightmaps,
+  glSetDynamicLightMode,
   glSetFullbrights,
   glSetFullLight,
   glSetLightmapOnly,
@@ -120,8 +121,14 @@ export function rUpdateLightmapUniforms(): void {
 
   const { view } = threeTables;
   glSetFullLight(view.fullLight);
-  // the shader reads the lights the front-end listed (dlightsFill)
-  glSetDynamicLightmaps(view.dynamicLightmaps && threeTables.dlights.count > 0);
+  // first: the materials a load makes are for this
+  glSetDynamicLightMode(view.dlightPixel);
+  // with r_dlightpixel the shader reads the lights the front-end listed
+  // (dlightsFill)
+  glSetDynamicLightmaps(
+    view.dynamicLightmaps &&
+      (view.dlightPixel === false || threeTables.dlights.count > 0),
+  );
 }
 
 // rUploadLightmapRect
@@ -460,12 +467,14 @@ const _lightmapArrays: (THREE.DataArrayTexture | undefined)[][] = [
 export const lightmapGpuUsed: number[] = [];
 
 /**
- * The raw bytes, filtered: no mipmaps, no color space. The dlight plane's
- * bytes are a mask of lights, which the shader reads as they are, so a texel
- * of it is never blended with its neighbours.
+ * The raw bytes, filtered: no mipmaps, no color space. With r_dlightpixel the
+ * dlight plane's bytes are a mask of lights, which the shader reads as they
+ * are, so a texel of it is never blended with its neighbours.
  */
 function rSetLightmapSampling(tex: THREE.Texture, plane: number): void {
-  const filter = plane === LM_DLIGHT ? THREE.NearestFilter : THREE.LinearFilter;
+  const filter = plane === LM_DLIGHT && threeTables.view.dlightPixel ?
+    THREE.NearestFilter :
+    THREE.LinearFilter;
   tex.format = THREE.RGBAFormat;
   tex.type = THREE.UnsignedByteType;
   tex.minFilter = filter;

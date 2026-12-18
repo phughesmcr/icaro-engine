@@ -28,7 +28,7 @@ import {
   instancesAddViewModels,
   instancesFillEntities,
 } from "./instances.ts";
-import { lightmapViewFill, rFillStains } from "./lightmap.ts";
+import { lightmapState, lightmapViewFill, rFillStains } from "./lightmap.ts";
 import { rOrigin } from "./refdef.ts";
 import {
   skyroom,
@@ -144,7 +144,9 @@ export function viewPassesDraw(
   // r_speeds counts the skyroom's polygons with the view's
   state.cBrushPolys = 0;
 
-  dlightsFill(scene.tables.dlights, frame);
+  // only for r_dlightpixel: its clusters and shader read them
+  if (lightmapState.pixel) dlightsFill(scene.tables.dlights, frame);
+  else scene.tables.dlights.count = 0;
   // before the skyroom: the first pass reads the view's blend
   coronasFill(
     scene.tables.coronas,

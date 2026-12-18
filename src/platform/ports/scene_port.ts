@@ -270,6 +270,11 @@ export interface ViewRecord {
   fullLight: number;
   /** This view's dynamic lights are in the lightmaps' dlight plane. */
   dynamicLightmaps: boolean;
+  /**
+   * r_dlightpixel: the map was built for dynamic lights per pixel, so the
+   * dlight plane holds a mask of lights and the world's shader adds them.
+   */
+  dlightPixel: boolean;
   /** Screen views already drawn this frame. 0 clears colour. */
   viewsdrawn: number;
   /** A 2D target page id (VF_RT_DESTCOLOUR0), or -1 for the screen. */
@@ -345,9 +350,10 @@ export interface DlightList {
   readonly data: Float32Array;
   /**
    * 32 * 16 * 32 clusters (x fastest), two words each: bit n of word w is
-   * light slot w * 32 + n.
+   * light slot w * 32 + n. Empty until a view's clusters are first built
+   * (r_dlightpixel off never makes it).
    */
-  readonly clusters: Uint32Array;
+  clusters: Uint32Array;
 }
 
 /**

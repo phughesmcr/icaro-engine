@@ -30,7 +30,7 @@ const { gl_overbright, r_fullbright } = await import(
   "../../../src/render/shared/cvars.ts"
 );
 const { gl_texsort } = await import("../../../src/render/frontend/refdef.ts");
-const { cl } = await import("../../../src/client/session.ts");
+const { cl, clDlights } = await import("../../../src/client/session.ts");
 const {
   comAddPack,
   comAddPakSequence,
@@ -50,6 +50,7 @@ const {
   TR_BindClient,
   TR_BlendLightmaps,
   TR_BuildLightmaps,
+  clFrame,
 } = await import(
   "../../support/render_bind.ts"
 );
@@ -395,37 +396,71 @@ Deno.test("a map without a .lit has one mono plane", () => {
   });
 });
 
-Deno.test("a surface's dlight mask fills each luxel of its rectangle, and nothing else", () => {
+Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
+  const saved = clDlights.map((
+    l,
+  ) => [l.radius, l.minlight, Array.from(l.origin)]);
   const rgb = makeSurface(new Uint8Array(12), true);
-  withLightmaps(true, [rgb], () => {
-    frontState.rFrameCount = 9;
-    const { surfaces } = rgb.model;
-    surfaces.dlightframe[0] = 9;
-    surfaces.dlightbits[0] = 0x0201;
-    surfaces.dlightbits[1] = 0x0400;
+  try {
+    withLightmaps(true, [rgb], () => {
+      for (const light of clDlights) {
+        light.radius = 0;
+        light.minlight = 0;
+      }
 
-    gl_lightmap_fe.rBuildDynamicLightmap(rgb.model, 0, 9);
-    // lights 0, 9 and 10 (slot 42 shares bit 10): bytes 0x01, 0x06, 0, 0
-    assertEqual(dlightTexel(rgb, 0, 0), "1,6,0,0", "the mask, byte by byte");
-    assertEqual(dlightTexel(rgb, 1, 1), "1,6,0,0", "every luxel of it");
+      frontState.rFrameCount = 9;
+      const { surfaces } = rgb.model;
+      surfaces.dlightframe[0] = 9;
+      surfaces.dlightbits[0] = 1;
+      clDlights[0].radius = 100;
+      clDlights[0].origin.set([0, 0, 0]);
 
-    // the row upload leaves the plane's data as it is
-    // (dlightTexel made the plane array, which the upload then marks)
-    const array = gl_lightmap.rLightmapArray(0, 3);
-    const version = array.version;
-    gl_lightmap.rUploadLightmapRect(surfaces.lightmaptexturenum[0], {
-      l: 0,
-      t: surfaces.lightT[0],
-      w: 2,
-      h: 2,
-    }, null);
-    assertEqual(array.version, version + 1, "uploaded");
-    assertEqual(dlightTexel(rgb, 0, 0), "1,6,0,0", "uploaded mask");
+      gl_lightmap_fe.rBuildDynamicLightmap(
+        rgb.model,
+        0,
+        clFrame,
+        frontState.rFrameCount,
+      );
+      // luxel (0, 0) is at the light: 100 units, 200 after >> 7
+      assertEqual(
+        dlightTexel(rgb, 0, 0),
+        "200,200,200,0",
+        "white dlight, alpha byte untouched",
+      );
+      const [r, g, b] = dlightTexel(rgb, 1, 0).split(",");
+      assertEqual(r === g && g === b, true, "second luxel grey");
 
-    // not lit this frame: cleared
-    gl_lightmap_fe.rBuildDynamicLightmap(rgb.model, 0, 10);
-    assertEqual(dlightTexel(rgb, 0, 0), "0,0,0,0", "cleared");
-  });
+      // a coloured dlight (the 2021 quad glow) scales each channel
+      clDlights[0].color.set([0.25, 0.25, 1]);
+      gl_lightmap_fe.rBuildDynamicLightmap(
+        rgb.model,
+        0,
+        clFrame,
+        frontState.rFrameCount,
+      );
+      assertEqual(dlightTexel(rgb, 0, 0), "50,50,200,0", "blue dlight");
+
+      // the row upload leaves the plane's data as it is
+      // (dlightTexel made the plane array, which the upload then marks)
+      const array = gl_lightmap.rLightmapArray(0, 3);
+      const version = array.version;
+      gl_lightmap.rUploadLightmapRect(surfaces.lightmaptexturenum[0], {
+        l: 0,
+        t: surfaces.lightT[0],
+        w: 2,
+        h: 2,
+      }, null);
+      assertEqual(array.version, version + 1, "uploaded");
+      assertEqual(dlightTexel(rgb, 0, 0), "50,50,200,0", "uploaded rgb luxel");
+    });
+  } finally {
+    clDlights.forEach((l, i) => {
+      l.radius = saved[i][0];
+      l.minlight = saved[i][1];
+      l.origin.set(saved[i][2]);
+      l.color.fill(1);
+    });
+  }
 });
 
 // rLightPoint

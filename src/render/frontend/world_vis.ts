@@ -403,7 +403,7 @@ function walkSurfaces(
       (flags & SURF_DRAWTURB) === 0 ||
       (_walkLitWater && rIsLitTurb(flags))
     ) {
-      rUpdateSurfaceLightmap(worldmodel, surf, framecount);
+      rUpdateSurfaceLightmap(worldmodel, surf, _walkFrame, framecount);
     }
   }
 }
