@@ -396,8 +396,11 @@ function drawPortalView(
   view.portalScale = scale;
 
   try {
-    viewSetup(scene, state, frame);
-    worldFill(scene, state, frame, world);
+    // r_waterwarp 2: the view's wobble, as the image is sampled where the
+    // view sees the hole
+    viewSetup(scene, state, frame, viewleaf);
+    // the fat PVS of a leaf by a liquid from there too, not from the camera
+    worldFill(scene, state, frame, world, _exit);
     const { instances } = scene.tables;
     instancesFillEntities(
       instances,

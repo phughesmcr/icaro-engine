@@ -300,6 +300,10 @@ Portals:
   (`portal_pass.ts`, `mirror.ts`'s oblique projection). It draws into a target
   the size of the view (dynamic resolution and all); the surface's opaque
   texels show it at their place on the screen.
+- The pass's leaf, and the fat PVS of a leaf by a liquid surface, are found 2
+  units in front of the partner, never at the camera, which is behind the
+  partner's wall. `r_waterwarp 2`'s wobble is the view's, not the far side's,
+  as the image is sampled where the view sees the hole.
 - `r_portalrecursion` 0 draws no views, 1 (the default) the portals the view
   sees, with the portals seen through them flat. 2 or more shows those the
   frame before's images, framed as the view saw them, each portal keeping two
