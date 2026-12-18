@@ -7,10 +7,14 @@
 import * as THREE from "three";
 import { rState } from "./render_state.ts";
 import type { SkySurface } from "./definitions.ts";
+import type { WorldBatch } from "./world_batch.ts";
+
+/** A batch whose surfaces the PVS shows: a world wall batch or a liquid's. */
+export type PvsBatch = WorldBatch | THREE.BatchedMesh;
 
 /** A world batch instance and the surface whose visibility shows it. */
 export interface WorldInstanceVis {
-  batch: THREE.BatchedMesh;
+  batch: PvsBatch;
   batchIndex: number;
   instanceId: number;
   /** The surface's index in the world model: its byte in surfaceVisible. */
@@ -53,13 +57,13 @@ export function rEnsureWorldGroup(): THREE.Group {
   return worldGroup;
 }
 
-// PVS visibility using BatchedMesh for efficient rendering
+// PVS visibility: each surface is an instance of a batch
 // instanceVisInfo: one per instance, with its surface's index; the
 // front-end's surfaceVisible shows it (frontend/world_vis.ts)
 export const instanceVisInfo: WorldInstanceVis[] = [];
 
-// All BatchedMesh objects for the world (one per texture/lightmap combo)
-export const worldBatchedMeshes: THREE.BatchedMesh[] = [];
+// All batches of the world and its liquids (a wall batch a texture array, size class and region)
+export const worldBatchedMeshes: PvsBatch[] = [];
 
 // Water/sky mesh tracking: Set-based approach to add/remove from scene
 // without creating/disposing meshes every frame
