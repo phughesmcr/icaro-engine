@@ -18,7 +18,8 @@ import { type CvarCommandOps, cvarRegisterCommands } from "./cvar_cmds.ts";
 
 const NOOP_PRINTF = (): void => {};
 
-// localStorage key prefix for saved cvars
+// localStorage key prefix for id's data's saved cvars; another base's is
+// <base>_cvar_, as its config is <base>_config (host.ts)
 const CVAR_STORAGE_PREFIX = "quake_cvar_";
 const TRAILING_ZEROS = /(\.\d+?)0+$/;
 
@@ -36,16 +37,24 @@ export type CvarSource =
 
 // Deviation (web-only): an archived cvar is also saved as it changes, so it is
 // there at registration, and without a config (a page can close and never write
-// one). The saved config runs later and wins for the cvars it lists. Each game
-// directory has its own, as it has its own config
-// (host.ts): one without a value reads the directory below's, down to id1's,
-// whose keys carry no directory.
+// one). The saved config runs later and wins for the cvars it lists. Each base
+// and game directory has its own, as it has its own config (host.ts): one
+// without a value reads the directory below's, down to its base's id1, whose
+// keys carry no directory, and never another base's.
 
-/** The settings key of a directory's saved cvar; null is id1. */
-export function cvarStorageKey(dir: string | null, name: string): string {
+/**
+ * The settings key of a directory's saved cvar; null is id1. base is the
+ * ?base= content (saveBase), "" for id's data.
+ */
+export function cvarStorageKey(
+  dir: string | null,
+  name: string,
+  base = "",
+): string {
+  const prefix = base === "" ? CVAR_STORAGE_PREFIX : base + "_cvar_";
   return dir === null || dir === "id1" ?
-    `${CVAR_STORAGE_PREFIX}${name}` :
-    `${CVAR_STORAGE_PREFIX}${dir}/${name}`;
+    `${prefix}${name}` :
+    `${prefix}${dir}/${name}`;
 }
 
 /**
@@ -165,6 +174,8 @@ export interface CvarStorageAdapter {
   setSetting(key: string, value: string): boolean;
   /** Returns the active game directory search order (highest priority first). */
   gameDirs(): readonly string[];
+  /** Returns the running ?base= content's name, "" for id's data. */
+  base(): string;
 }
 
 /** Construction options for `CvarRegistry`. */
@@ -289,7 +300,11 @@ export class CvarRegistry {
     const storage = this.#storage;
     if (storage === null || storage.hasSettings() === false) return;
 
-    const key = cvarStorageKey(storage.gameDirs()[0] ?? null, cvar.name);
+    const key = cvarStorageKey(
+      storage.gameDirs()[0] ?? null,
+      cvar.name,
+      storage.base(),
+    );
     if (storage.setSetting(key, cvar.string) === false) {
       // storage might be full or disabled
       this.#printf(
@@ -301,11 +316,12 @@ export class CvarRegistry {
   #loadFromStorage(name: string): string | null {
     const storage = this.#storage;
     if (storage === null || storage.hasSettings() === false) return null;
+    const base = storage.base();
     for (const dir of storage.gameDirs()) {
-      const saved = storage.getSetting(cvarStorageKey(dir, name));
+      const saved = storage.getSetting(cvarStorageKey(dir, name, base));
       if (saved !== null) return saved;
     }
-    return storage.getSetting(cvarStorageKey(null, name));
+    return storage.getSetting(cvarStorageKey(null, name, base));
   }
 
   /** Finds a registered cvar by exact name, or returns null (WinQuake `cvar.c`). */

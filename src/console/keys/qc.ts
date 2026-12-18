@@ -27,6 +27,22 @@ import {
   K_INS,
   K_JOY1,
   K_JOY4,
+  K_KP_5,
+  K_KP_DEL,
+  K_KP_DOWNARROW,
+  K_KP_END,
+  K_KP_ENTER,
+  K_KP_HOME,
+  K_KP_INS,
+  K_KP_LEFTARROW,
+  K_KP_MINUS,
+  K_KP_PGDN,
+  K_KP_PGUP,
+  K_KP_PLUS,
+  K_KP_RIGHTARROW,
+  K_KP_SLASH,
+  K_KP_STAR,
+  K_KP_UPARROW,
   K_LEFTARROW,
   K_LSHOULDER,
   K_LTHUMB,
@@ -54,6 +70,7 @@ import {
   K_UPARROW,
   K_XBUTTON,
   K_YBUTTON,
+  KEY_COUNT,
 } from "../../platform/key_codes.ts";
 
 /** Native keys of Icaro with a code of their own, by that code */
@@ -88,6 +105,22 @@ pair(K_PAUSE, 153);
 pair(K_NUMLOCK, 154); // Quakespasm-Spiked's K_KP_NUMLOCK
 pair(K_CAPSLOCK, 155);
 pair(K_SCROLLLOCK, 156);
+pair(K_KP_INS, 157);
+pair(K_KP_END, 158);
+pair(K_KP_DOWNARROW, 159);
+pair(K_KP_PGDN, 160);
+pair(K_KP_LEFTARROW, 161);
+pair(K_KP_5, 162);
+pair(K_KP_RIGHTARROW, 163);
+pair(K_KP_HOME, 164);
+pair(K_KP_UPARROW, 165);
+pair(K_KP_PGUP, 166);
+pair(K_KP_DEL, 167);
+pair(K_KP_SLASH, 168);
+pair(K_KP_STAR, 169);
+pair(K_KP_MINUS, 170);
+pair(K_KP_PLUS, 171);
+pair(K_KP_ENTER, 172);
 pair(K_PRINTSCREEN, 174);
 pair(K_MOUSE1, 512);
 pair(K_MOUSE2, 513);
@@ -131,6 +164,6 @@ export function keyQCToNative(code: number): number {
   if (native !== undefined) return native;
   if (code >= 0 && code < 127) return code;
   // a negative number is a native key the program had no code for
-  if (code < 0 && -code < 256) return -code;
+  if (code < 0 && -code < KEY_COUNT) return -code;
   return -1;
 }

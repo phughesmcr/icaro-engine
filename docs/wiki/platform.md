@@ -98,8 +98,9 @@ of its loose files that Icaro's servers and `deno task client-build` write.
 - A pak entry that points outside its pak is skipped with a warning, and the rest
   still load.
 - `vid_vsync` is 1; QuakeSpasm and Ironwail use 0.
-- There are no `KP_*` keys: the number pad shares its keys with the arrows, as in
-  WinQuake.
+- The number pad has QuakeSpasm's `KP_*` keys. While one is unbound, and always
+  outside the game, it sends the key WinQuake gave it (the arrows, Enter, Ins,
+  Del, `+ - * / 5`), as unbound pad buttons send keyboard keys.
 - The built-in `default.cfg` leaves out three of Ironwail's lines:
   `scr_autoscale`, `contrast 1.2`, and `bind F11 zoom_in`, because F11 is the
   browser's fullscreen key.

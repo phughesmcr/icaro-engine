@@ -104,8 +104,8 @@ URL parameters:
   `static/icaro/icaro/`, a game directory of its own, and its mods are
   `static/icaro/<mod>/`. Each base has its
   own saved config (`quake_config` for id's data, `icaro_config`,
-  `librequake_config`, `rerelease_config`), `writeconfig` files and saves: one
-  never reads another's.
+  `librequake_config`, `rerelease_config`), saved cvars, `writeconfig` files and
+  saves: one never reads another's.
 - `?game=<dir>` adds a game directory; repeat it to stack several.
 - `?cfg.<cvar>=` sets a cvar that is flagged `URL_SAFE`.
 - `?room=` joins a room and `?server=` names another lobby. The page asks the
