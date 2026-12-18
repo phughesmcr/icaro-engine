@@ -125,6 +125,15 @@ export interface CmdState {
   cmdTextSource: string;
 }
 
+/**
+ * Whether `name` is reserved for the engine's own use (it starts with two
+ * underscores): `cmdlist`, `apropos` and Tab completion leave it out.
+ * @see Ironwail Quake/cmd.c Cmd_IsReservedName
+ */
+export function cmdIsReservedName(name: string): boolean {
+  return name.charCodeAt(0) === 95 && name.charCodeAt(1) === 95; // '_'
+}
+
 /** Creates a fresh, empty `CmdState` instance for isolated console systems. */
 export function createCmdState(): CmdState {
   return {

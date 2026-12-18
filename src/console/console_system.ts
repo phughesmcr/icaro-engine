@@ -94,6 +94,10 @@ export class ConsoleSystem {
       ((fmt: string, ...args: unknown[]): void => {
         this.con.printf(fmt, ...args);
       });
+    const safePrintf = options.printf ??
+      ((fmt: string, ...args: unknown[]): void => {
+        this.con.safePrintf(fmt, ...args);
+      });
     const dprintf = options.dprintf ??
       ((fmt: string, ...args: unknown[]): void => {
         this.con.dprintf(fmt, ...args);
@@ -108,6 +112,7 @@ export class ConsoleSystem {
     this.cmds = new CommandSystem(this.cvars, {
       state: options.cmdState ?? createCmdState(),
       printf,
+      safePrintf,
       dprintf,
       loadFileAsString: options.loadFileAsString,
       getClientHost: options.getClientHost,

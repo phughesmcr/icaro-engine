@@ -117,6 +117,37 @@ export function conScroll(
   state.conBackscroll = backscroll;
 }
 
+/**
+ * Scrolls back to the oldest text (`Ctrl+Home`): the first line that isn't
+ * blank shows at the bottom. Deviation: C subtracts that line's ring index
+ * (`i % con_totallines`), which overshoots once the buffer has wrapped; this
+ * subtracts the line number, so the clamp to the top does the same work.
+ * @see Ironwail Quake/keys.c Key_Console
+ */
+export function conScrollTop(
+  buf: ConsoleBuffer,
+  state: ConState,
+  virtualHeight: number,
+): void {
+  const total = state.conTotalLines;
+  const width = state.conLineWidth;
+  if (total <= 0 || width <= 0) return;
+
+  // skip initial empty lines
+  const text = buf.text;
+  let i = Math.max(0, buf.current - total + 1);
+  for (; i <= buf.current; i++) {
+    const start = (i % total) * width;
+    let x = 0;
+    while (x < width && text[start + x] === 32) x++;
+    if (x !== width) break;
+  }
+  state.conBackscroll = Math.max(
+    0,
+    Math.min(buf.current - i - 2, total - (virtualHeight >> 3) - 1),
+  );
+}
+
 /** Draws the last few lines of output transparently over the game top */
 export function conDrawNotify(
   buf: ConsoleBuffer,
@@ -255,9 +286,12 @@ export function conDrawConsole(
   const text = buf.text;
 
   if (drawChar !== null) {
+    // QuakeSpasm: scrolled back, the last two rows are a blank and a row of
+    // arrows, so the reader knows newer text is below
+    const sb = backscroll !== 0 ? 2 : 0;
     for (
       let i = buf.current - rows + 1;
-      i <= buf.current;
+      i <= buf.current - sb;
       i++, y += 8
     ) {
       let j = i - backscroll;
@@ -269,6 +303,14 @@ export function conDrawConsole(
 
       for (let x = 0; x < linewidth; x++) {
         drawChar((x + 1) << 3, y, text[textStart + x]);
+      }
+    }
+
+    // draw scrollback arrows
+    if (sb !== 0) {
+      y += 8; // blank line
+      for (let x = 0; x < linewidth; x += 4) {
+        drawChar((x + 1) << 3, y, 94); // '^'
       }
     }
   }

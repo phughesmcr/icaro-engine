@@ -81,7 +81,7 @@ Deno.test("LibreQuake's style and dev cvars are known commands", () => {
     );
     cmd.cbufExecute();
     const out = printed.join("");
-    if (out.includes("Unknown command")) throw new Error(out);
+    if (/Unknown command|commands? contain/.test(out)) throw new Error(out);
     assertEqual(cvarFindVar("r_softemu").value, 3, "r_softemu set");
     assertEqual(cvarFindVar("r_scale").value, 4, "r_scale set");
     assertEqual(cvarFindVar("r_showbboxes").value, 1, "r_showbboxes on");

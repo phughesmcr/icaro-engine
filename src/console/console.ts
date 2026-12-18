@@ -146,6 +146,14 @@ export function conScroll(lines: number): void {
   defaultConsole.con.scroll(lines);
 }
 
+/**
+ * Scrolls the console back to its oldest text (`Ctrl+Home`).
+ * @see Ironwail Quake/keys.c Key_Console
+ */
+export function conScrollTop(): void {
+  defaultConsole.con.scrollTop();
+}
+
 /** Keep the notify lines below `cssPx` CSS pixels from the window top. */
 export function conSetNotifyTop(cssPx: number): void {
   defaultConsole.con.setNotifyTop(cssPx);

@@ -24,7 +24,9 @@ import {
   conPrintf,
   conResetTabComplete,
   conScroll,
+  conScrollTop,
   conTabComplete,
+  conToggleConsoleF,
 } from "../console.ts";
 import { gameClientState } from "../../host/game_client.ts";
 import { keyState } from "./key_state.ts";
@@ -115,6 +117,8 @@ export const defaultKeySystem: KeySystem = new KeySystem({
   },
   printf: conPrintf,
   conScroll,
+  conScrollTop,
+  toggleConsole: conToggleConsoleF,
   tabComplete: conTabComplete,
   resetTabComplete: conResetTabComplete,
   menuHooks: defaultMenuHooks,

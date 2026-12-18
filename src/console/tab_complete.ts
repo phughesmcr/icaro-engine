@@ -18,7 +18,11 @@ import {
 } from "./keys/tables.ts";
 import { createKeyState, type KeyState } from "./keys/key_state.ts";
 import { CommandLine } from "./cmd_args.ts";
-import type { CmdAlias, CmdFunction } from "./cmd_state.ts";
+import {
+  type CmdAlias,
+  type CmdFunction,
+  cmdIsReservedName,
+} from "./cmd_state.ts";
 import type { Cvar } from "./cvar_registry.ts";
 
 /**
@@ -370,6 +374,7 @@ export class TabCompleter {
     }
 
     for (const cmd of this.#sources.commands()) {
+      if (cmdIsReservedName(cmd.name)) continue;
       this.#addWithLower(cmd.name, partialLower, "command");
     }
 

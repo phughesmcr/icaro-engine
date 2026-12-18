@@ -135,8 +135,11 @@ import {
 /** Maximum length (in bytes, including prompt and NUL terminator) of a console line. */
 export const MAXCMDLINE = 256;
 
-/** Number of ring-buffer rows in `keyLines` (must be a power of two). */
-export const CMDLINES = 32;
+/**
+ * Number of ring-buffer rows in `keyLines` (must be a power of two).
+ * @see QuakeSpasm Quake/keys.h CMDLINES
+ */
+export const CMDLINES = 64;
 
 /** Number of key slots in keybinding and key-state lookup tables (`0..255`). */
 export const KEY_COUNT = 256;
