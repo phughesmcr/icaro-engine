@@ -244,6 +244,8 @@ export interface ViewRecord {
   inLiquid: boolean;
   /** The map has lit liquids and r_litwater is on: they take their lightmaps. */
   litWater: boolean;
+  /** r_waterstyle is 2 or more: see-through liquids bend what is behind them. */
+  refractWater: boolean;
   /** VF_DRAWWORLD: false for a CSQC view that draws only its entities. */
   drawworld: boolean;
   /**

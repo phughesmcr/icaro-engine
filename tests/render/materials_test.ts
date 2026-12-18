@@ -190,6 +190,25 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
   assert(fallback.colorNode?.isNode === true, "fallback colorNode");
 });
 
+Deno.test("gl_materials: a refractive turb material is opaque, takes no scene fog and draws what is behind it", () => {
+  const diffuse = makeTex();
+  const plain = glCreateTurbMaterial({ diffuseMap: diffuse, opacity: 0.5 });
+  const refracting = glCreateTurbMaterial({
+    diffuseMap: diffuse,
+    opacity: 0.5,
+    refract: true,
+  });
+  assertEqual(plain.blending, THREE.NormalBlending, "plain water blends");
+  assertEqual(
+    refracting.blending,
+    THREE.NoBlending,
+    "refracting water replaces",
+  );
+  assertEqual(refracting.fog, false, "its fog is mixed into the water alone");
+  assertEqual(plain.fog, true, "plain water keeps the scene fog");
+  assert(refracting.colorNode?.isNode === true, "colorNode");
+});
+
 Deno.test("gl_materials: a skinned alias material reads its bones from a texture, and its clone shares them", () => {
   const skin = makeTex();
   const plain = glCreateAliasMaterial({ map: skin, hasLighting: true });

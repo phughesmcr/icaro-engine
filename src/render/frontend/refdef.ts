@@ -257,6 +257,20 @@ export const r_litwater: CvarDesc = {
 };
 
 /**
+ * How liquids are drawn (FTEQW engine/client/renderer.c r_waterstyle): 2 or
+ * more is refraction, where see-through liquids (r_wateralpha below 1) show
+ * what is behind them bent by the waves, from a copy of the view made only
+ * while such a liquid is drawn. Anything less is the usual blend. FTEQW's 0
+ * (flat colour), 3 (with reflection), 4 and 5 are not made.
+ */
+export const r_waterstyle: CvarDesc = {
+  name: "r_waterstyle",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
+/**
  * Light entities from the map's BSPX light grid, when it has one.
  * @see Quakespasm-Spiked Quake/gl_model.c mod_lightgrid
  */

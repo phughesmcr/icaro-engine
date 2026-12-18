@@ -22,7 +22,8 @@ const { threeTables } = await import("../../src/render/scene_tables.ts");
 await import("../../src/render/water.ts");
 await import("../../src/render/scene_passes.ts");
 const { rEntAlphaApply } = await import("../../src/render/entity_alpha.ts");
-const { r_wateralpha } = await import("../../src/render/frontend/refdef.ts");
+const refdef = await import("../../src/render/frontend/refdef.ts");
+const { r_wateralpha } = refdef;
 const model_mod = await import("../../src/sim/model/load.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { cl } = await import("../../src/client/session.ts");
@@ -269,5 +270,45 @@ Deno.test("a brush entity's liquid takes its alpha, else the water alpha", () =>
     faded.alpha = ENTALPHA_DEFAULT;
     draw(faded);
     check(faded, 0.4, "alpha gone");
+  });
+});
+
+Deno.test("r_waterstyle 2 makes a see-through brush liquid refract, and only that one", () => {
+  const { r_waterstyle } = refdef;
+  withLiquidModel((mod) => {
+    fillMaterials();
+    r_wateralpha.value = 0.4;
+    const entity = makeEntity(mod);
+    const refracting = () =>
+      liquidMeshes(entity).map((m) => m.material.blending);
+    try {
+      draw(entity);
+      assertEqual(threeTables.view.refractWater, false, "off by default");
+      assertEqual(
+        refracting().every((b) => b === THREE.NormalBlending),
+        true,
+        "style 1 blends",
+      );
+
+      r_waterstyle.value = 2;
+      fillMaterials();
+      draw(entity);
+      assertEqual(threeTables.view.refractWater, true, "style 2 on");
+      assertEqual(
+        refracting().every((b) => b === THREE.NoBlending),
+        true,
+        "style 2 refracts",
+      );
+
+      r_wateralpha.value = 1;
+      draw(entity);
+      assertEqual(
+        refracting().every((b) => b === THREE.NoBlending),
+        false,
+        "opaque water has nothing to bend",
+      );
+    } finally {
+      r_waterstyle.value = 1;
+    }
   });
 });

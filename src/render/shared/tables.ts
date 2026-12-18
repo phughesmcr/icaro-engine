@@ -94,6 +94,7 @@ export function newViewRecord(): ViewRecord {
     up: new Float32Array(3),
     inLiquid: false,
     litWater: false,
+    refractWater: false,
     showWorld: true,
     refused: false,
     fullLight: 0,
