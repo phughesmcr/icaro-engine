@@ -279,8 +279,8 @@ from entity state alone.
   portal's axes comes out at (-f, -r, u) in the partner's.
   `camera_transform` does the same, or the view and the crossing disagree.
 - **Hole:** square, its side `.impulse`, which isn't sent, so the sprite's
-  frame width times `scale` is the side exactly (a 128-texel frame at scale 1
-  for a side of 128). `mins`/`maxs` are the box of the hole's square in the
+  frames, all one width (the sprite's `maxwidth`), times `scale` are the side
+  exactly (128 texels at scale 1 for a side of 128). `mins`/`maxs` are the box of the hole's square in the
   plane and 8 units behind the face, axis-aligned, which the client builds the
   same way from `origin` and `angles` for prediction.
 - **Paired:** `SOLID_PORTAL` only while the partner is open, `SOLID_NOT`
