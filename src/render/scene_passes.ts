@@ -54,7 +54,7 @@ import {
 import { d2dGetTexture } from "../ui/draw2d.ts";
 import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
-import type { FogScene, QuakeTexture } from "./definitions.ts";
+import type { FogScene, QuakeObject3D, QuakeTexture } from "./definitions.ts";
 import { rRenderDlights, rSetDynamicLights } from "./dynamic_light.ts";
 import {
   rDraw2DFlush,
@@ -119,7 +119,7 @@ import {
   type ViewRecord,
 } from "../platform/ports/scene_port.ts";
 import { rReadFrameClock } from "./surface_anim.ts";
-import { drawCache } from "./draw_cache.ts";
+import { type DrawCache, drawCache } from "./draw_cache.ts";
 import { rShowScriptParticles } from "./particles/script_draw.ts";
 import {
   gl_affinemodels,
@@ -140,6 +140,11 @@ import {
   r_speeds,
 } from "./definitions.ts";
 import { r_mirroralpha, r_pos } from "./shared/cvars.ts";
+import {
+  PORTAL_BOX_INDEX,
+  portalBoxCorners,
+  VIEW_NEAR,
+} from "./shared/portal_box.ts";
 import { rState } from "./render_state.ts";
 import { rTexture } from "./texture_handles.ts";
 import { viewCopyEndFrame } from "./view_copy.ts";
@@ -192,7 +197,7 @@ export function rSetupGL(): void {
     rState.camera = new THREE.PerspectiveCamera(
       fovY,
       screenaspect,
-      4, // zNear
+      VIEW_NEAR, // zNear
       gl_farclip.value, // zFar
     );
 
@@ -207,10 +212,10 @@ export function rSetupGL(): void {
     // In XR mode, scene is in meters (1/XR_SCALE). Three.js XR uses
     // camera.near/far for clipping, so convert to meters.
     if (isXRActive()) {
-      rState.camera.near = 4 / XR_SCALE;
+      rState.camera.near = VIEW_NEAR / XR_SCALE;
       rState.camera.far = gl_farclip.value / XR_SCALE;
     } else {
-      rState.camera.near = 4;
+      rState.camera.near = VIEW_NEAR;
       rState.camera.far = gl_farclip.value;
     }
 
@@ -814,6 +819,13 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
 
   posAttr.needsUpdate = true;
 
+  rShowEntityMesh(mesh);
+  if (portal !== null && t.portalDepth[row] > 0) {
+    rDrawPortalBox(cache, portal, t, row, l, r, u, d);
+  }
+}
+
+function rShowEntityMesh(mesh: QuakeObject3D<THREE.Mesh>): void {
   if (rState.scene) {
     if (!entityMeshesInScene.has(mesh)) {
       rState.scene.add(mesh);
@@ -822,6 +834,68 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
 
     entityMeshesThisFrame.add(mesh);
   }
+}
+
+const _portalQuad = {
+  origin: new Float32Array(3),
+  right: new Float32Array(3),
+  up: new Float32Array(3),
+  left: 0,
+  rightEdge: 0,
+  top: 0,
+  bottom: 0,
+};
+
+/**
+ * A portal surface the view's eye is in the hole of: also its box, reaching
+ * t.portalDepth[row] behind the plane (render/shared/portal_box.ts), with the
+ * portal's material. Its corners take their quad corner's texture place, so
+ * the back keeps the sprite's shape.
+ */
+function rDrawPortalBox(
+  cache: DrawCache,
+  material: THREE.Material,
+  t: InstanceTable,
+  row: number,
+  l: number,
+  r: number,
+  u: number,
+  d: number,
+): void {
+  let mesh = cache.portalBoxMesh;
+  if (mesh === null) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(new Float32Array(24), 3),
+    );
+    const quadUV = [0, 1, 1, 1, 1, 0, 0, 0];
+    geometry.setAttribute(
+      "uv",
+      new THREE.BufferAttribute(new Float32Array([...quadUV, ...quadUV]), 2),
+    );
+    geometry.setIndex([...PORTAL_BOX_INDEX]);
+    mesh = new THREE.Mesh(geometry, material);
+    mesh.frustumCulled = false; // rewritten every frame, as the quad's
+    cache.portalBoxMesh = mesh;
+  } else if (mesh.material !== material) {
+    mesh.material = material;
+  }
+  mesh._quakeLabel = t.label[row];
+  const q = _portalQuad;
+  for (let i = 0; i < 3; i++) {
+    q.origin[i] = t.origin[row * 3 + i];
+    q.right[i] = t.right[row * 3 + i];
+    q.up[i] = t.up[row * 3 + i];
+  }
+  q.left = l;
+  q.rightEdge = r;
+  q.top = u;
+  q.bottom = d;
+  const pos = mesh.geometry.attributes.position;
+  portalBoxCorners(pos.array as Float32Array, q, t.portalDepth[row]);
+  pos.needsUpdate = true;
+  rShowEntityMesh(mesh);
 }
 
 // rPolyBlend

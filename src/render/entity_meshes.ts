@@ -58,6 +58,11 @@ function _clearDrawCache(
 ): void {
   const spriteMesh = cache.spriteMesh;
   _detachEntityMesh(spriteMesh);
+  _detachEntityMesh(cache.portalBoxMesh);
+  _disposeEntityGeometry(
+    cache.portalBoxMesh !== null ? cache.portalBoxMesh.geometry : null,
+    geometries,
+  );
   _detachEntityMesh(cache.aliasMesh);
   _detachEntityMesh(cache.aliasShadowMesh);
 

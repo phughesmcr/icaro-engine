@@ -304,6 +304,13 @@ Portals:
   units in front of the partner, never at the camera, which is behind the
   partner's wall. `r_waterwarp 2`'s wobble is the view's, not the far side's,
   as the image is sampled where the view sees the hole.
+- While the view's eye is in a portal's hole, closer to its plane than the
+  near plane's corners (about 7 units at a 90° view), the surface is also drawn
+  as a box reaching that far behind the plane (`shared/portal_box.ts`): the
+  flat surface and the wall would both be clipped, and the clear colour shown,
+  as a player stepping through stands in the hole. The box's sides would let
+  the wall beside the hole be clipped within 4 units of an edge, which a
+  player's box keeps the eye out of.
 - `r_portalrecursion` 0 draws no views, 1 (the default) the portals the view
   sees, with the portals seen through them flat. 2 or more shows those the
   frame before's images, framed as the view saw them, each portal keeping two

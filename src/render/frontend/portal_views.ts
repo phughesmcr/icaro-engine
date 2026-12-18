@@ -20,7 +20,7 @@
 //   draws each portal every other frame.
 
 import { cvarRegisterVariable } from "../../console/cvar.ts";
-import type { Scene } from "../../platform/ports/scene_port.ts";
+import type { Scene, ViewRecord } from "../../platform/ports/scene_port.ts";
 import {
   INSTANCE_PORTAL,
   INSTANCE_SPRITE,
@@ -40,7 +40,7 @@ import {
   type MSprite,
   SPR_ORIENTED,
 } from "../../sim/model/types.ts";
-import { angleVectors, vectorCopy } from "../../sim/mathlib.ts";
+import { angleVectors, scaleFov, vectorCopy } from "../../sim/mathlib.ts";
 import {
   newPortalTransform,
   portalExitPoint,
@@ -64,6 +64,7 @@ import {
   spriteFrame,
 } from "./instances.ts";
 import { lightmapViewFill, rFillStains } from "./lightmap.ts";
+import { portalBoxDepth } from "../shared/portal_box.ts";
 import { r_drawentities, rOrigin, vpn, vright, vup } from "./refdef.ts";
 import { rCullBox, rSetFrustum } from "./view_frustum.ts";
 import { viewSetup, type ViewState } from "./view_setup.ts";
@@ -331,17 +332,54 @@ function portalSlotOf(e: Entity): number {
 /**
  * Points the portal surfaces in rows of t at their slots' newest images. In
  * a portal's own pass (`nested`) only with r_portalrecursion 2 or more: those
- * images are the frame before's. The rest show their sprite.
+ * images are the frame before's. The rest show their sprite. In the view's
+ * own pass, a surface whose hole the eye is in reaches behind its plane
+ * (portalBoxDepth), so the near plane can't cut the far side out.
  */
-export function portalRowsMark(t: InstanceTable, nested: boolean): void {
+export function portalRowsMark(
+  t: InstanceTable,
+  nested: boolean,
+  view: Pick<ViewRecord, "fovX" | "fovY" | "fovScaleX" | "fovScaleY">,
+): void {
   if (nested && r_portalrecursion.value < 2) return;
+  const tanX = Math.tan(scaleFov(view.fovX, view.fovScaleX) * Math.PI / 360);
+  const tanY = Math.tan(scaleFov(view.fovY, view.fovScaleY) * Math.PI / 360);
   for (let row = 0; row < t.count; row++) {
     if (t.kind[row] !== INSTANCE_SPRITE) continue;
     const slot = portalSlotOf(instanceEntity(row));
     if (slot < 0) continue;
     t.flags[row] |= INSTANCE_PORTAL;
     t.portal[row] = slot * PORTAL_BUFFERS + _slots[slot].front;
+    if (nested) continue;
+    portalQuadOf(t, row, _quad);
+    t.portalDepth[row] = portalBoxDepth(rOrigin, _quad, tanX, tanY);
   }
+}
+
+/** A row's quad (portalQuadOf) */
+const _quad = {
+  origin: new Float32Array(3),
+  right: new Float32Array(3),
+  up: new Float32Array(3),
+  left: 0,
+  rightEdge: 0,
+  top: 0,
+  bottom: 0,
+};
+
+/** Fills q with row's quad, as the backend draws it (scaled edges). */
+function portalQuadOf(t: InstanceTable, row: number, q: typeof _quad): void {
+  for (let i = 0; i < 3; i++) {
+    q.origin[i] = t.origin[row * 3 + i];
+    q.right[i] = t.right[row * 3 + i];
+    q.up[i] = t.up[row * 3 + i];
+  }
+  const scale = t.scale[row];
+  const x4 = row * 4;
+  q.left = t.extents[x4] * scale;
+  q.rightEdge = t.extents[x4 + 1] * scale;
+  q.top = t.extents[x4 + 2] * scale;
+  q.bottom = t.extents[x4 + 3] * scale;
 }
 
 /** Whether the view draws portal views at all. */
@@ -412,7 +450,7 @@ function drawPortalView(
     // the player's body: it trails the predicted camera by about one round
     // trip, as the mirror's does
     instancesAddMirrorBody(instances, frame, world.entities, 0);
-    portalRowsMark(instances, true);
+    portalRowsMark(instances, true, view);
     aliasLightFill(instances, frame, world);
     rFillStains(world.worldmodel);
     lightmapViewFill(view, world.worldmodel, state.rFrameCount);

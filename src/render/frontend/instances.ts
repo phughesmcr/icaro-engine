@@ -531,6 +531,7 @@ function beginRow(
   t.originZ[row] = 0;
   t.shadedots[row] = -1; // aliasLightFill lights it
   t.portal[row] = -1;
+  t.portalDepth[row] = 0;
   return row;
 }
 

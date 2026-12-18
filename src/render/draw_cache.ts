@@ -41,6 +41,8 @@ export class DrawCache {
   viewmodelMaterials: Map<AliasMaterial, AliasMaterial> | null = null;
   // scene_passes.ts rDrawSpriteModel
   spriteMesh: QuakeObject3D<THREE.Mesh> | null = null;
+  // and a portal surface's box while the eye is in its hole (portal_box.ts)
+  portalBoxMesh: QuakeObject3D<THREE.Mesh> | null = null;
   // brush_draw.ts rDrawBrushModel: the merged meshes and the frame they
   // were built for (-1 before the first draw), the children whose texture
   // animates, and the liquids (water.ts rBuildBrushLiquids)
