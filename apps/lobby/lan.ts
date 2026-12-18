@@ -1,12 +1,14 @@
 // Play on a local network, with or without the internet: one port serves the
-// built client, LibreQuake and the lobby to every device that can reach this
-// machine, and answers STUN over UDP. For a network you trust: it is plain http with no Turnstile.
+// built client, LibreQuake if the data folder has it, and the lobby to every
+// device that can reach this machine, and answers STUN over UDP. For a network
+// you trust: it is plain http with no Turnstile.
 //
 //   deno task lan [port]
 //
 // It serves two folders and nothing else: apps/web/dist/, which holds only
-// what the public site does, and LibreQuake's own files from the data folder,
-// by name. id's and other commercial data beside them is never served.
+// what the public site does (with a game's paks, after client-build-game), and
+// LibreQuake's own files from the data folder, by name. id's and other
+// commercial data beside them is never served.
 
 import { createSocket } from "node:dgram";
 import { join } from "node:path";
@@ -57,11 +59,31 @@ async function lqListing(data: string): Promise<Response> {
   });
 }
 
+// The <meta> a page built for a game directory names it in
+// (tools/client-build/join.js CLIENT_GAME_META)
+const GAME_PAGE = /<meta name="icaro-game"/;
+
+/**
+ * Where a bare visit goes: ?base=librequake when the data folder has
+ * LibreQuake and the page in dist was built without a game of its own, so
+ * every player starts on the content the rooms run; otherwise null, and the
+ * page plays its own game (client-build-game) or Icaro's base.
+ */
+export async function lanHome(
+  { dist, data }: { dist: string; data: string },
+): Promise<string | null> {
+  if (await lqFile(data, "pak0.pak") === null) return null;
+  const page = await Deno.readTextFile(join(dist, "index.html"));
+  return GAME_PAGE.test(page) ? null : "/?base=librequake";
+}
+
 /** Answers for the client in dist, LibreQuake in data, and a lobby */
 export function createLanHandler(
-  { dist, data, lobby }: {
+  { dist, data, home, lobby }: {
     dist: string;
     data: string;
+    /** where a bare visit is sent (lanHome), null to serve the page */
+    home: string | null;
     lobby: (request: Request, ip: string) => Response;
   },
 ): (request: Request, ip: string) => Promise<Response> {
@@ -71,9 +93,8 @@ export function createLanHandler(
     if (PRIVATE_IP.test(ip) === false) {
       return new Response("Forbidden\n", { status: 403 });
     }
-    if (url.pathname === "/" && url.search === "") {
-      // Rooms run LibreQuake: a player who starts Icaro's base can't join one
-      return Response.redirect(new URL("/?base=librequake", url), 302);
+    if (home !== null && url.pathname === "/" && url.search === "") {
+      return Response.redirect(new URL(home, url), 302);
     }
     if (path === "mp/lobby" && request.headers.has("upgrade")) {
       // Only this server's own page: not another site open in a browser here
@@ -136,11 +157,11 @@ export function stunAnswer(
 if (import.meta.main) {
   const port = Deno.args.length > 0 ? Number(Deno.args[0]) : PORT;
   const data = DataDir_Get();
-  if (await lqFile(data, "pak0.pak") === null) {
-    console.error(
-      "No LibreQuake in %s. Run deno task fetch-data first (needs the internet).",
-      join(data, LQ_DIR),
-    );
+  let home: string | null;
+  try {
+    home = await lanHome({ dist: DIST, data });
+  } catch {
+    console.error("No page in %s. Run deno task client-build first.", DIST);
     Deno.exit(1);
   }
 
@@ -166,6 +187,7 @@ if (import.meta.main) {
   const handler = createLanHandler({
     dist: DIST,
     data,
+    home,
     lobby: createLocalLobby(() => iceServers).accept,
   });
   Deno.serve({
@@ -177,8 +199,9 @@ if (import.meta.main) {
         console.log("  http://%s:%d", address, port);
       }
       console.log(
-        "Press Play LibreQuake, then Online. A room hosted with " +
-          "Listed: Public\nshows in everyone's Join Game list. Ctrl+C stops it.",
+        (home !== null ? "Press Play LibreQuake, then Online. " : "") +
+          "A room hosted with Listed: Public\nshows in everyone's " +
+          "Join Game list. Ctrl+C stops it.",
       );
     },
   }, (request, info) => handler(request, info.remoteAddr.hostname));

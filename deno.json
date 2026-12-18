@@ -150,7 +150,7 @@
       "command": "deno run --quiet --no-prompt --allow-net=127.0.0.1:4433 apps/lobby/local_lobby.ts"
     },
     "lan": {
-      "description": "Play on a local network, with or without the internet: builds the client, then serves it, LibreQuake and a lobby to the network on port 8137 (or deno task lan <port>). Needs deno task fetch-data once.",
+      "description": "Play on a local network, with or without the internet: builds the client, then serves it, LibreQuake (deno task fetch-data, once) and a lobby to the network on port 8137 (or deno task lan <port>).",
       "command": "deno run --quiet --no-prompt --allow-net --allow-read --allow-sys=networkInterfaces --allow-env=ICARO_DATA,HOME,USERPROFILE apps/lobby/lan.ts",
       "dependencies": ["client-build"]
     },
