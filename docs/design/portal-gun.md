@@ -246,7 +246,7 @@ Findings that change the later stages:
   would switch them all off (`pmBind`), so the client's movers' own physents
   are switched off in place instead of moved.
 - Deviation: the client turns by the contract's half turn about the portal's
-  up, not by the client program's `camera_transform` (FTE's `csqc_world`): no
+  up (`src/sim/portal_pair.ts`, as the renderer does), not by the client program's `camera_transform` (FTE's `csqc_world`): no
   client program has portals yet. A program's own `runplayerphysics` lists no
   portals.
 - A command's step that crosses turns the angles for its steps after it, on
@@ -277,8 +277,12 @@ Findings that change the later stages:
     the next input frame.
   - A view straight up or down has no yaw of its own, so a turn back from
     there (an undone crossing) may leave it rolled about its forward.
-- **Netplay scenario:** `tools/netplay/scenarios/portal.js` waits for stage 5's
-  pair to follow the contract (a model, the pair key in `skin`).
+- **Netplay scenario:** `tools/netplay/scenarios/portal.js`, a fall through
+  a floor portal and out of a wall, then a walk out of it, on the portal game
+  at a 60 Hz tick: at 0, 100 and 200 ms the player walks 318 to 321 units out
+  of the wall in the 1.2 s after the crossing, none across, with prediction
+  errors under 0.7 units. `content/portal/tests/portal_test.js` checks the
+  client's pair, box and turn against `portal.qc`'s.
 
 **4. Rendering. Built.** (`src/render/frontend/portal_views.ts`,
 `src/render/portal_pass.ts`, `src/sim/portal_pair.ts`; how it works is in
@@ -363,7 +367,8 @@ file.
   devices, and stage 4's budget has to hold.
 - **Prediction risk.** Prediction calls QuakeC inside pmove. If the client
   program's `camera_transform` differs from the server's, every crossing is
-  mispredicted. Test this in the netplay scenario.
+  mispredicted. Icaro's client turns by the contract's half turn instead, which
+  `portal.qc` follows (`content/portal/tests/portal_test.js`).
 - **Moving and closing portals.** A portal that moves or closes while a player
   straddles it must push the player out, not trap them in the wall. The portal
   is not a pusher, so the gameplay code has to handle it.

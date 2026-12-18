@@ -283,7 +283,7 @@ day, the certificate expires and the player gets back in.
 | A mod's own movement predicted | QSS, FTE | partial | with `SV_RunClientCommand`; see [server](server.md) |
 | Lag compensation for guns that hit at once (`sv_antilag`) | FTE | done | a client can't claim to be further behind than it draws |
 | A player with a high ping leaves a teleporter facing forward | MVDSV | done | |
-| A player goes through a portal pair predicted, the view turned once at any ping | FTE, Icaro | partial | the client predicts the pairs stage 4's contract draws; no game sends one yet ([portal-gun](../design/portal-gun.md)) |
+| A player goes through a portal pair predicted, the view turned once at any ping | FTE, Icaro | done | pairs sent as the [portal-gun](../design/portal-gun.md) contract has them, by its half turn, not a client program's `camera_transform`; `tools/netplay/scenarios/portal.js` |
 | `rate`, and limits on floods of moves, names and chat | QW, Icaro | done | |
 | `r_netgraph`, `showpackets`, `showdrop` | QW | done | packets received only |
 | Fake lag and loss, and the harness | Icaro | done | |

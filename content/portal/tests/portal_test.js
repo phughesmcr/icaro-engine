@@ -515,7 +515,12 @@ Deno.test("portal: the client's prediction finds a pair as sent, and goes throug
       const [org, f, r, u] = transform(p, at, ...dirs);
       const got = [at, ...dirs].map((v) => Float32Array.from(v));
       assert(
-        clPortalTransform(pe.info, got[0], new Float32Array(3), ...got.slice(1)),
+        clPortalTransform(
+          pe.info,
+          got[0],
+          new Float32Array(3),
+          ...got.slice(1),
+        ),
         "turned",
       );
       assertVec(got[0], org, "the origin", 0.05);
