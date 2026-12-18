@@ -728,9 +728,9 @@ Deno.test({
         rBuildLightClusters(list, view, proj[0], proj[5], 4, 1000);
         return list.clusters;
       };
-      const draw = async (mesh, clusters, scale = 2) => {
+      const draw = async (mesh, clusters, scale = 2, list = lit) => {
         glSetDynamicLights(
-          lit.data,
+          list.data,
           clusters,
           proj[0],
           proj[5],
@@ -781,6 +781,16 @@ Deno.test({
         assertEqual(masked.centre, 0, "the surface's mask has not its bit");
         const paired = await draw(wallWith(1 << 8), null);
         assertEqual(paired.centre, 0, "bit 8 is slot 8, not slot 0");
+        // slot 33: the second word of the cluster, the second light vec4s
+        const high = newDlightList();
+        high.count = 34;
+        high.data.set([0, 0, -90, 120, 1, 1, 1, 0], 33 * 8);
+        const slot33 = await draw(wallWith(2), grid(high), 2, high);
+        assertEqual(slot33.centre, noGrid.centre, "slot 33 through its word");
+        const bare = await draw(wallWith(2), null, 2, high);
+        assertEqual(bare.centre, noGrid.centre, "and with no grid");
+        const wrong = await draw(wallWith(1), grid(high), 2, high);
+        assertEqual(wrong.centre, 0, "slot 33 is not slot 0");
         assertEqual(errors.join("\n"), "", "console");
       } finally {
         glSetDynamicLightmaps(false);
