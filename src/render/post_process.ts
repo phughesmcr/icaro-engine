@@ -70,6 +70,14 @@ function _viewTarget(
   return target;
 }
 
+/** A target of the views' kind at that size, for another view (portal_pass.ts). */
+export function rPostprocessNewTarget(
+  width: number,
+  height: number,
+): RenderTarget {
+  return _createTarget(width, height, false);
+}
+
 // A 1x1 target made as the views' are, for warmup.ts
 let warmupTarget: RenderTarget | null = null;
 

@@ -530,6 +530,7 @@ function beginRow(
   t.bones[row] = null;
   t.originZ[row] = 0;
   t.shadedots[row] = -1; // aliasLightFill lights it
+  t.portal[row] = -1;
   return row;
 }
 
@@ -697,6 +698,7 @@ function writeSprite(t: InstanceTable, e: Entity, time: number): void {
  * in visedict order, then sprites (drawn separately because of alpha
  * blending). Call after the world walk, which adds the static entities, and
  * after the view's vectors and frustum are set. `world` is the map's model.
+ * `skip` is an entity left out: a portal view's own far portal.
  * Returns whether a brush entity turns a sky face to the viewer.
  * @see WinQuake/gl_rmain.c R_DrawEntitiesOnList
  */
@@ -705,6 +707,7 @@ export function instancesFillEntities(
   frame: RenderFrame | null,
   world: Model | null,
   state: BrushFillState,
+  skip: Entity | null = null,
 ): boolean {
   t.count = 0;
   if (r_drawentities.value === 0) return false;
@@ -744,7 +747,7 @@ export function instancesFillEntities(
   for (let i = 0; i < numvisedicts; i++) {
     const ent = visedicts[i];
     if (ent == null || ent.model == null) continue;
-    if (ent.alpha === ENTALPHA_ZERO) continue;
+    if (ent.alpha === ENTALPHA_ZERO || ent === skip) continue;
     if (ent.model.type === mod_sprite) writeSprite(t, ent, frame.time);
   }
   return sky;
@@ -799,12 +802,14 @@ export function instancesAddViewModels(
  * The player's own body, for the mirror's reflected view, unless this view
  * already drew it (the chase camera). gl_rmain.c R_Mirror adds
  * cl_entities[cl.viewentity] to the entity list. Returns its row, or -1.
+ * A portal view draws it as any entity (`flags` 0).
  * @see WinQuake/gl_rmain.c R_Mirror
  */
 export function instancesAddMirrorBody(
   t: InstanceTable,
   frame: RenderFrame | null,
   entities: readonly Entity[] | null,
+  flags = INSTANCE_MIRROR_ONLY,
 ): number {
   if (r_drawentities.value === 0 || frame === null || entities === null) {
     return -1;
@@ -818,5 +823,5 @@ export function instancesAddMirrorBody(
       if (t.key[row] === ent.renderKey) return -1;
     }
   }
-  return writeAlias(t, ent, frame, INSTANCE_MIRROR_ONLY);
+  return writeAlias(t, ent, frame, flags);
 }
