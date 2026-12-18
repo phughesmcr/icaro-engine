@@ -8,6 +8,7 @@ import {
   viewCopyCount,
   viewCopyEndFrame,
   viewCopyRelease,
+  viewCopyView,
   viewDepthCopy,
 } from "../../src/render/view_copy.ts";
 
@@ -54,19 +55,54 @@ Deno.test("view copies: one for each size and kind of target, and a frame's unus
   );
   assertEqual(viewCopyCount(), 5, "three of colour, two of depth");
 
-  // a frame later, with only the full-size view drawn: the rest go
+  // a frame later, with only the full-size view drawn: the rest are idle, but
+  // are kept while the view is of no known size
   viewCopyEndFrame();
   assertEqual(viewCopyCount(), 5, "all were used in the frame that ended");
   colour.getTextureForReference(view);
   depth.getTextureForReference(view);
   viewCopyEndFrame();
-  assertEqual(viewCopyCount(), 2, "one of colour and one of depth");
-  assertEqual(colour.getTextureForReference(view), a, "the same copy");
+  assertEqual(viewCopyCount(), 5, "kept for a while");
 
-  // and none when no refracting liquid is drawn
+  // the view is 640x360: what isn't of that size and isn't drawn is freed at once
+  viewCopyView(640, 360);
+  colour.getTextureForReference(view);
+  depth.getTextureForReference(view);
   viewCopyEndFrame();
+  assertEqual(viewCopyCount(), 4, "only the other size went");
+  viewCopyView(0, 0);
+  viewCopyRelease();
+  assertEqual(viewCopyCount(), 0, "released");
+});
+
+Deno.test("view copies: a copy outlives frames with no water in view, for a second", () => {
+  viewCopyRelease();
+  const view = target(640, 360);
+  viewCopyView(640, 360);
+  viewColourCopy().getTextureForReference(view);
+  viewDepthCopy().getTextureForReference(view);
+  viewCopyEndFrame(); // the frame that drew it
+  for (let frame = 0; frame < 59; frame++) viewCopyEndFrame();
+  assertEqual(viewCopyCount(), 2, "kept through 59 frames without water");
+
+  // water is back: the grace starts again
+  viewColourCopy().getTextureForReference(view);
+  viewDepthCopy().getTextureForReference(view);
   viewCopyEndFrame();
-  assertEqual(viewCopyCount(), 0, "none");
+  for (let frame = 0; frame < 60; frame++) viewCopyEndFrame();
+  assertEqual(viewCopyCount(), 2, "and again after it came back");
+  viewCopyEndFrame();
+  assertEqual(viewCopyCount(), 0, "freed after a second");
+
+  // a dynamic resolution step: the copy of the old size goes at once
+  viewColourCopy().getTextureForReference(view);
+  viewCopyEndFrame();
+  viewCopyView(320, 180);
+  viewColourCopy().getTextureForReference(target(320, 180));
+  viewCopyEndFrame();
+  assertEqual(viewCopyCount(), 1, "only the new size is kept");
+  viewCopyView(0, 0);
+  viewCopyRelease();
 });
 
 Deno.test("view copies: the colour copy is filtered, and so is what a node holds before its first draw", () => {

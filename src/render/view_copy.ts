@@ -29,7 +29,20 @@ interface Copy<T extends THREE.Texture> {
   height: number;
   /** Asked for since the last endFrame */
   used: boolean;
+  /** Frames since it was last asked for */
+  idle: number;
 }
+
+/**
+ * Frames an unused copy is kept: a second at 60 a second. Water that comes and
+ * goes at the edge of the PVS, or as the player turns, would otherwise free
+ * and make the textures again and again.
+ */
+const GRACE_FRAMES = 60;
+
+/** The size of the view's target, which a copy of another size isn't kept for */
+let viewWidth = 0;
+let viewHeight = 0;
 
 const colourCopies: Copy<THREE.FramebufferTexture>[] = [];
 const depthCopies: Copy<THREE.DepthTexture>[] = [];
@@ -89,6 +102,7 @@ function colourFor(reference: TargetLike | null): THREE.FramebufferTexture {
     width,
     height,
     used: true,
+    idle: 0,
   });
   return texture;
 }
@@ -121,26 +135,38 @@ function depthFor(reference: TargetLike | null): THREE.DepthTexture {
     width,
     height,
     used: true,
+    idle: 0,
   });
   return texture;
 }
 
 function dropUnused(copies: Copy<THREE.Texture>[]): void {
   for (let i = copies.length - 1; i >= 0; i--) {
-    if (copies[i].used) {
-      copies[i].used = false;
-    } else {
-      copies[i].texture.dispose();
+    const c = copies[i];
+    if (c.used) {
+      c.used = false;
+      c.idle = 0;
+    } else if (
+      ++c.idle > GRACE_FRAMES ||
+      (viewWidth > 0 && (c.width !== viewWidth || c.height !== viewHeight))
+    ) {
+      c.texture.dispose();
       copies.splice(i, 1);
     }
   }
 }
 
+/** The size of this frame's view target (rPostprocessBeginView) */
+export function viewCopyView(width: number, height: number): void {
+  viewWidth = width;
+  viewHeight = height;
+}
+
 /**
- * Once a frame, after the last render: frees the copies that no draw asked for
- * this frame, as rPostprocessEndFrame frees the view's targets. That is the
- * sizes a dynamic resolution has left, and all of them once no refracting
- * liquid is drawn (r_waterstyle 1, or none in view); the next one to be drawn
+ * Once a frame, after the last render: frees the copies that no draw has asked
+ * for in a second, as rPostprocessEndFrame frees the view's targets, and at
+ * once those no draw asked for this frame whose size isn't the view target's
+ * (a dynamic resolution step, a resize). The next refracting liquid to be drawn
  * makes them again.
  */
 export function viewCopyEndFrame(): void {
@@ -148,10 +174,12 @@ export function viewCopyEndFrame(): void {
   dropUnused(depthCopies);
 }
 
-/** Frees all the copies now (a map change) */
+/** Frees all the copies now (a map change, r_waterstyle 1) */
 export function viewCopyRelease(): void {
-  for (const c of colourCopies) c.texture.dispose();
-  for (const c of depthCopies) c.texture.dispose();
+  for (let i = 0; i < colourCopies.length; i++) {
+    colourCopies[i].texture.dispose();
+  }
+  for (let i = 0; i < depthCopies.length; i++) depthCopies[i].texture.dispose();
   colourCopies.length = 0;
   depthCopies.length = 0;
 }

@@ -475,6 +475,7 @@ function rWaterBatchMaterial(
 /**
  * Whether see-through water and slime refract this frame: r_waterstyle 2 or
  * more, and not in WebXR, whose eye buffers aren't what view_copy.ts copies.
+ * Otherwise the copies of the view are freed at once.
  *
  * Deliberate deviations from FTEQW (engine/client/renderer.c r_waterstyle,
  * gl_rsurf.c): FTEQW refracts a liquid of any opacity, and mixes the water's
@@ -485,7 +486,9 @@ function rWaterBatchMaterial(
  * @see FTEQW engine/client/renderer.c r_waterstyle
  */
 function rWaterRefracts(): boolean {
-  return threeTables.view.refractWater && !isXRActive();
+  if (threeTables.view.refractWater && !isXRActive()) return true;
+  viewCopyRelease(); // style 1: nothing is kept
+  return false;
 }
 
 /**
