@@ -45,6 +45,16 @@ letters, digits, `_`, `-` and `.`, because it goes into URLs and storage keys;
 QuakeSpasm refuses only paths. `id1`, `rerelease`, `librequake`, `icaro`,
 `maps`, `music`, `screenshots` and `splash` are reserved.
 
+## The portal game
+
+`content/portal/` is a game directory of Icaro's own over the base, `portal`,
+with a portal gun ([README](../../content/portal/README.md),
+[design](../design/portal-gun.md)): the base's QuakeC and `portal.qc`,
+compiled into its own `progs.dat`, so the base keeps no weapons. Its portals
+are FTEQW's `SOLID_PORTAL` entities with a `camera_transform`.
+`deno task portal-build` writes its pak to `<data>/icaro/portal/pak0.pak`, and
+`?base=icaro&game=portal` plays it.
+
 ## LibreQuake
 
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) is a free replacement
@@ -60,6 +70,7 @@ browser selects it with `?base=librequake`. How it is downloaded is on
 | Mission packs and Quoth | id, QS | done | |
 | 2021 rerelease and Dimension of the Machine | IW | partial | `?base=rerelease`; the gaps are below |
 | A game chosen by its content | Icaro | done | |
+| The portal game: two portals a player opens on walls, floors and ceilings (`content/portal/`) | FTEQW, Icaro | partial | placing, pairing and closing them, and their `camera_transform`, are done; players don't pass through until player movement does ([design](../design/portal-gun.md), stage 2), and nothing draws them ([design](../design/portal-gun.md), stages 4 and 5) |
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
 | A game's own title, description, address, share card, icons and contact, from `icaro.json` | Icaro | done | the engine's settings are checked but not read: the launcher and room menu stay Icaro's ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |

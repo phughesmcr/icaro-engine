@@ -1,6 +1,7 @@
 // Compiles the base's two QuakeC programs: content/base/qc/ into progs.dat, for
 // the server, and content/base/csqc/ into csprogs.dat, for each player's screen
-// (docs/wiki/base-content.md; web-only tooling). Each compiled file is committed
+// (docs/wiki/base-content.md; web-only tooling); and the portal game's
+// content/portal/qc/ with the base's QuakeC into its own progs.dat. Each compiled file is committed
 // beside its sources, with their hash. Only `deno task base-qc` (qc_main.js) runs
 // a compiler, after a QuakeC change: $FTEQCC, else <data folder>/fteqcc. The
 // pak build, the dev server and the tests take the committed files. Nothing
@@ -30,17 +31,44 @@ import { BASE_CSQC_PREFIX, BASE_QC_PREFIX } from "./build.js";
  */
 export const QC_COMPILER_ARGS = ["-Tid", "-O1"];
 
-/**
- * The programs: prefix is the folder under content/base/, output the compiled
- * file in it, and hash the file holding the hash of the sources it came from.
- */
-export const QC_PROGRAMS = [
-  { prefix: BASE_QC_PREFIX, output: "progs.dat", hash: "progs.sha256" },
-  { prefix: BASE_CSQC_PREFIX, output: "csprogs.dat", hash: "csprogs.sha256" },
-];
-
 /** content/base/ */
 export const QC_BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
+
+/** content/portal/, the portal game's folder (content/portal/README.md) */
+export const QC_PORTAL_DIR = fileURLToPath(
+  new URL("../../portal/", import.meta.url),
+);
+
+/**
+ * The programs: dir is the content folder, prefix the program's folder under
+ * it, output the compiled file in that, and hash the file holding the hash of
+ * the sources it came from. base, when not null, is a folder of content/base/
+ * whose .qc files compile with the program's own (its progs.src names them):
+ * the portal game's progs.dat is the base's QuakeC and portal.qc.
+ */
+export const QC_PROGRAMS = [
+  {
+    dir: QC_BASE_DIR,
+    prefix: BASE_QC_PREFIX,
+    output: "progs.dat",
+    hash: "progs.sha256",
+    base: null,
+  },
+  {
+    dir: QC_BASE_DIR,
+    prefix: BASE_CSQC_PREFIX,
+    output: "csprogs.dat",
+    hash: "csprogs.sha256",
+    base: null,
+  },
+  {
+    dir: QC_PORTAL_DIR,
+    prefix: "qc/",
+    output: "progs.dat",
+    hash: "progs.sha256",
+    base: BASE_QC_PREFIX,
+  },
+];
 
 // what the compiler reads
 const QC_SOURCE_FILE = /\.(qc|src)$/;
@@ -64,6 +92,20 @@ export function Qc_SourcesHash(sources, prefix) {
     hash.update(data);
   }
   return hash.digest("hex");
+}
+
+/**
+ * The hash program's .sha256 records: sources is the Map Base_ReadSources
+ * returns for program.dir, baseSources the one for content/base/. A program
+ * with a base folder hashes that folder's sources too, so that a change to
+ * the base's QuakeC also asks for the program to be compiled again.
+ */
+export function Qc_ProgramHash(program, sources, baseSources) {
+  const own = Qc_SourcesHash(sources, program.prefix);
+  if (program.base === null) return own;
+  return createHash("sha256")
+    .update(Qc_SourcesHash(baseSources, program.base) + "\n" + own + "\n")
+    .digest("hex");
 }
 
 /**
@@ -107,14 +149,23 @@ function Qc_Executable(compilerPath) {
   }
 }
 
-// Copies the sources in dir into src, a fresh folder, and returns the path to
-// run the compiler from
-function Qc_Prepare(compilerPath, dir, src) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isFile() === false) continue;
-    if (QC_SOURCE_FILE.test(entry.name) === false) continue;
-    copyFileSync(join(dir, entry.name), join(src, entry.name));
-  }
+// Copies the sources of program into src, a fresh folder, and returns the path
+// to run the compiler from: its base folder's .qc files first (not their
+// progs.src), then its own. Throws when two of them share a name.
+function Qc_Prepare(compilerPath, program, src) {
+  const copy = (dir, only) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isFile() === false) continue;
+      if (only.test(entry.name) === false) continue;
+      const to = join(src, entry.name);
+      if (existsSync(to)) {
+        throw new Error("Qc_Prepare: " + entry.name + " is in the base too");
+      }
+      copyFileSync(join(dir, entry.name), to);
+    }
+  };
+  if (program.base !== null) copy(join(QC_BASE_DIR, program.base), /\.qc$/);
+  copy(join(program.dir, program.prefix), QC_SOURCE_FILE);
   let exe = Qc_Executable(compilerPath);
   if (exe === null) {
     exe = join(src, "fteqcc");
@@ -128,17 +179,13 @@ function Qc_Prepare(compilerPath, dir, src) {
  * Compiles program (one of QC_PROGRAMS) with the compiler at compilerPath and
  * returns { bytes, log }: the compiled file, and the compiler's output. FTEQCC writes
  * progs.lno and other files beside the sources, so the sources go to a fresh
- * temporary folder (removed afterwards) and the compile runs there; content/base/ is
+ * temporary folder (removed afterwards) and the compile runs there; content/ is
  * not touched. Throws when the compiler fails.
  */
 export function Qc_Compile(compilerPath, program) {
   const src = Deno.makeTempDirSync({ prefix: "icaro-qc-" });
   try {
-    const exe = Qc_Prepare(
-      compilerPath,
-      join(QC_BASE_DIR, program.prefix),
-      src,
-    );
+    const exe = Qc_Prepare(compilerPath, program, src);
     // no environment: the compiler needs none, and reading all of it would
     // need --allow-env
     // Seen on macOS: a fresh copy of the compiler sometimes stalls for about
