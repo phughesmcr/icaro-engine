@@ -163,8 +163,8 @@ rerelease save goes to the game it names, over the running base.
 Portals (`SOLID_PORTAL`, `src/sim/portal.ts`, `src/sim/pmove/`):
 
 - Only players moved by `pmove` go through. Objects stop at a portal: FTE's
-  `WPhys_PortalTransform` in `SV_PushEntity` and `SV_FlyMove`
-  (`svPushEntity`, `svFlyMove`) isn't ported.
+  `WPhys_PortalTransform`, which its `WPhys_FlyMove` calls, isn't ported into
+  `svFlyMove` or `svPushEntity` (`src/server/physics.ts`).
 - A portal's box isn't rotated by its angles, as FTE's is: a portal with no
   brush model at an angle off the axes is clipped by its axis-aligned
   `mins`/`maxs`.

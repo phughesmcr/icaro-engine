@@ -136,7 +136,7 @@ empty cell means that it doesn't apply there.
 | `forceinfokey`, `findradius_list`, `isbackbuffered` | QSS, FTE | missing | missing |
 | `addprogs` and `extern*`, which join several programs | FTE | missing | missing |
 | `shaderforname`, `stuffcmdflags`, `pointcontentsmask`, a coloured `lightstyle` | FTE | missing | missing |
-| `SOLID_PORTAL` and `camera_transform` ([Portals](#portals)) | FTE | done | partial |
+| `SOLID_PORTAL` and `camera_transform` ([Portals](#portals)) | FTE | partial | partial |
 
 Also missing from the server:
 
