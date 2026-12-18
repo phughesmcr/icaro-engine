@@ -19,6 +19,7 @@ import {
   type DecodedImage,
   imageFindExternal,
   imageLoadExternal,
+  imageSizeExternal,
   texmgrAlphaEdgeFix,
 } from "../fs/image.ts";
 import {
@@ -30,6 +31,7 @@ import {
   glScaledTextureSize,
   glSetTextureFilter,
   glShrinkImage,
+  glShrunkSize,
   glUpdateTextureFiltering,
 } from "./definitions.ts";
 import type {
@@ -47,6 +49,7 @@ import {
 import { rCreateAliasMesh, rMeshDispose } from "./mesh_handles.ts";
 import { glSkelCreateMesh } from "./skeleton_draw.ts";
 import { rClearWorld, rLoadBrushModel, rLoadWorld } from "./world_load.ts";
+import { worldarraysArrive, worldarraysKept } from "./world_arrays.ts";
 import { rCreateCubeTexture, rSetSkyBox, rSetSkyLayers } from "./sky_chain.ts";
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
@@ -276,6 +279,116 @@ export function glCheckAnisotropy(maxAnisotropy = glMaxAnisotropy()): void {
 // The installs still running (glWaitExternalTextures)
 const pendingExternal = new Set<Promise<void>>();
 
+// The size reads still running (glExternalSizesReady)
+const pendingSizes = new Set<Promise<void>>();
+
+/** How long the size reads may take, in all: the ones not read by then are left out of the arrays */
+export const SIZE_WAIT_MS = 2000;
+
+// The reads that began when none were running are a round, with one deadline.
+// A read that ends after its round expired sets nothing.
+let sizeRound = 0;
+let sizeSettled: Promise<void> | null = null;
+let sizeSettle: (() => void) | null = null;
+let sizeTimer: ReturnType<typeof setTimeout> | undefined;
+
+function glStartSizeRound(): void {
+  sizeRound++;
+  sizeSettled = new Promise<void>((resolve) => sizeSettle = resolve);
+  sizeTimer = setTimeout(() => {
+    // the reads still running are let go, so that a stalled request holds
+    // up this map and no later one
+    sizeRound++;
+    pendingSizes.clear();
+    conPrintf("Replacement image sizes not all read in time\n");
+    glEndSizeRound();
+  }, SIZE_WAIT_MS);
+}
+
+function glEndSizeRound(): void {
+  clearTimeout(sizeTimer);
+  sizeSettled = null;
+  sizeSettle?.();
+  sizeSettle = null;
+}
+
+/**
+ * Not in C: the signon that wanted the sizes is gone (a disconnect, a newer
+ * level), so the reads and the wait end, and the next map's textures start a
+ * round of their own. The images of the textures asked for are not fetched.
+ */
+export function glCancelExternalSizes(): void {
+  if (sizeSettled === null) return;
+  sizeRound++;
+  pendingSizes.clear();
+  glEndSizeRound();
+}
+
+/**
+ * Not in C: null when no replacement's size is being read, else a promise that
+ * resolves once every one is, or after SIZE_WAIT_MS (the client waits for it
+ * before the world is built, since the world's texture arrays are sized by
+ * them; a texture whose size wasn't read keeps a batch of its own).
+ */
+export function glExternalSizesReady(): Promise<void> | null {
+  return sizeSettled;
+}
+
+// Reads the headers of a world texture's images and records the size they
+// will have when shrunk (QuakeTexture._extSize), as glInstallExternalTexture
+// will shrink them: the same cvars, read in the same turn.
+async function glReadExternalSize(
+  texture: QuakeTexture,
+  base: string,
+  glow: string | null,
+  round: number,
+  mip: number,
+  maxSize: number,
+): Promise<void> {
+  const cutout = texture._cutout === true;
+  texture._extSize = null;
+  try {
+    const [size, glowSize] = await Promise.all([
+      glShrunkExternalSize(base, cutout ? "cutout" : "opaque", mip, maxSize),
+      glow !== null ? glShrunkExternalSize(glow, "glow", mip, maxSize) : null,
+    ]);
+    if (size === null || round !== sizeRound) return;
+    if (glow !== null) {
+      // the glow is a layer of the base's array, so it must be as big
+      if (glowSize === null) return;
+      if (glowSize.width !== size.width || glowSize.height !== size.height) {
+        return;
+      }
+    }
+    texture._extSize = {
+      width: size.width,
+      height: size.height,
+      glow: glow !== null,
+    };
+  } catch {
+    // an unreadable header leaves the texture on a batch of its own
+  }
+}
+
+// The size an image file will have shrunk: from the image the cache kept of a
+// map before (whose file is let go, so a restart doesn't ask for it again),
+// else from the file's header
+async function glShrunkExternalSize(
+  filename: string,
+  use: ImageUse,
+  mip: number,
+  maxSize: number,
+): Promise<{ width: number; height: number } | null> {
+  // only a kept image that has loaded: one still on its way (a restart while
+  // the pictures download) would hold the wait for its whole body
+  const kept = _shrunkImages.get(_imageKey(filename, use, mip, maxSize));
+  if (kept !== undefined && kept.size !== null) return kept.size;
+  const head = await imageSizeExternal(filename);
+  return head === null ?
+    null :
+    glShrunkSize(head.width, head.height, mip, maxSize);
+}
+
 // The fullbright layer's pixel for "no fullbrights": black, with alpha 0 (an
 // alias skin's mask; a world texture's glow is never added to its base)
 const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
@@ -291,8 +404,12 @@ const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
  *   files, and the browser decodes png and jpg only asynchronously), so the
  *   8-bit texture shows until they arrive. They are then written into the same
  *   texture objects, so the materials already made with them need no change.
- *   The world's texture arrays copy their textures' pixels at map load, so
- *   they leave these out (_external, world_arrays.ts worldarraysAdd).
+ *   The world's texture arrays are sized by the images' headers, which the
+ *   client waits for before the map is built (glExternalSizesReady, a ranged
+ *   read each); the image is written into its layer when it arrives
+ *   (world_arrays.ts worldarraysArrive). A texture whose size can't be
+ *   read (a .jpg or .pcx, a glow image of another size) keeps a batch of
+ *   its own.
  * - A glow image on a texture with no fullbright pixels gets a blank
  *   fullbright layer now, for the same reason.
  *
@@ -329,7 +446,37 @@ export function glLoadExternalTexture(
     texture._fullbright = fullbright; // the handle frees it with the base
   }
 
-  const install = glInstallExternalTexture(handle, base, glow, mask);
+  // the cvars as they are now, whenever the images arrive
+  const mip = gl_picmip.value;
+  const maxSize = gl_max_size.value;
+  let install: Promise<void>;
+  if (mask === false) {
+    // the images are fetched once every size is read (or the wait is over),
+    // so that the reads aren't queued behind the pictures
+    if (pendingSizes.size === 0) glStartSizeRound();
+    const settled = sizeSettled!;
+    const round = sizeRound;
+    const sizes = glReadExternalSize(
+      texture,
+      base,
+      glow,
+      round,
+      mip,
+      maxSize,
+    );
+    pendingSizes.add(sizes);
+    sizes.finally(() => {
+      pendingSizes.delete(sizes);
+      if (pendingSizes.size === 0 && round === sizeRound) glEndSizeRound();
+    });
+    install = settled.then(() =>
+      rTexture(handle) === null ?
+        undefined :
+        glInstallExternalTexture(handle, base, glow, mask, mip, maxSize)
+    );
+  } else {
+    install = glInstallExternalTexture(handle, base, glow, mask, mip, maxSize);
+  }
   pendingExternal.add(install);
   install.finally(() => pendingExternal.delete(install));
 }
@@ -369,9 +516,9 @@ async function glInstallExternalTexture(
   base: string,
   glow: string | null,
   mask: boolean,
+  mip: number,
+  maxSize: number,
 ): Promise<void> {
-  const mip = gl_picmip.value;
-  const maxSize = gl_max_size.value;
   // QuakeSpasm's TEXPREF_ALPHA: fences, and every external skin (QSS)
   const cutout = mask === true || rTexture(handle)?._cutout === true;
   try {
@@ -399,12 +546,17 @@ async function glInstallExternalTexture(
     // QuakeSpasm: an external image's fullbright layer is its glow image or
     // none; the 8-bit pixels' fullbrights don't apply to it
     const fullbright = texture._fullbright;
-    if (fullbright === undefined || fullbright === null) {
-      return;
+    if (fullbright !== undefined && fullbright !== null) {
+      glSetTextureImage(
+        fullbright,
+        glowImage ?? { data: NO_GLOW, width: 1, height: 1 },
+      );
     }
-    glSetTextureImage(
-      fullbright,
-      glowImage ?? { data: NO_GLOW, width: 1, height: 1 },
+    // a world texture in a texture array takes its layers from the images
+    worldarraysArrive(
+      texture,
+      image,
+      glowImage,
     );
   } catch (e) {
     conPrintf("Couldn't load " + base + ": " + (e as Error).message + "\n");
@@ -417,6 +569,8 @@ type ImageUse = "opaque" | "cutout" | "glow" | "mask";
 interface ShrunkImage {
   /** a model has asked for it since the last loadWorld */
   asked: boolean;
+  /** its size, once it has loaded */
+  size: { width: number; height: number } | null;
   readonly load: Promise<DecodedImage | null>;
 }
 
@@ -426,6 +580,15 @@ interface ShrunkImage {
 // to. loadWorld drops the ones its map didn't ask for (_dropUnasked).
 const _shrunkImages = new Map<string, ShrunkImage>();
 
+function _imageKey(
+  filename: string,
+  use: ImageUse,
+  mip: number,
+  maxSize: number,
+): string {
+  return `${filename}|${use}|${mip}|${maxSize}`;
+}
+
 // The image file, shrunk and ready for its texture
 function _loadImage(
   filename: string,
@@ -433,7 +596,7 @@ function _loadImage(
   mip: number,
   maxSize: number,
 ): Promise<DecodedImage | null> {
-  const key = `${filename}|${use}|${mip}|${maxSize}`;
+  const key = _imageKey(filename, use, mip, maxSize);
   const known = _shrunkImages.get(key);
   if (known !== undefined) {
     known.asked = true;
@@ -446,8 +609,14 @@ function _loadImage(
   };
   const entry: ShrunkImage = {
     asked: true,
+    size: null,
     load: _readImage(filename, use, mip, maxSize, forget),
   };
+  entry.load.then((image) => {
+    if (image !== null) {
+      entry.size = { width: image.width, height: image.height };
+    }
+  }, () => {});
   _shrunkImages.set(key, entry);
   return entry.load;
 }
@@ -466,7 +635,10 @@ async function _readImage(
     const small = glShrinkImage(image, use === "cutout", mip, maxSize);
     shrunk = small !== image;
     // an uncompressed .tga kept in memory is as big as the pixels just saved
-    if (shrunk) comReleaseFile(filename);
+    if (shrunk) {
+      comReleaseFile(filename);
+      worldarraysKept.add(small);
+    }
     if (use === "glow") _worldGlow(small.data);
     if (use !== "mask") return small;
     return {
@@ -621,6 +793,8 @@ export const threeResources: SceneResources = {
       "splitFullbright" in desc ? palettedFrom(desc) : textureFrom(desc),
     ),
   loadExternalTexture: glLoadExternalTexture,
+  externalSizesReady: glExternalSizesReady,
+  cancelExternalSizes: glCancelExternalSizes,
   loadExternalSkin: glLoadExternalSkin,
   createCubeTexture: rCreateCubeTexture,
   disposeTexture: rTextureDispose,

@@ -279,6 +279,14 @@ export function comEnsureFile(filename: string): Promise<boolean> {
   return defaultPakFs.ensureFile(filename);
 }
 
+/** The first `n` bytes of `filename` without fetching the rest; see `PakFileSystem.readHead`. */
+export function comReadHead(
+  filename: string,
+  n: number,
+): Promise<Uint8Array | null> {
+  return defaultPakFs.readHead(filename, n);
+}
+
 /** Drops `filename`'s fetched bytes, if `comEnsureFile` can fetch them again. */
 export function comReleaseFile(filename: string): void {
   defaultPakFs.releaseFile(filename);

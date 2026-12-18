@@ -50,6 +50,8 @@ function fakeResources(): Fake {
     replaceTexture: (handle, desc) => replaced.push([handle, desc]),
     loadExternalTexture: () => {},
     loadExternalSkin: () => {},
+    externalSizesReady: () => null,
+    cancelExternalSizes: () => {},
     disposeTexture: (handle) => disposed.push(handle),
     createAliasMesh: () => -1,
     disposeMesh: () => {},
