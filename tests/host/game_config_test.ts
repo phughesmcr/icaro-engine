@@ -116,7 +116,7 @@ function clearStorage() {
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
     if (
-      /^(quake_config|quake_cvar_|icaro_file_|[a-z]+_config|[a-z]+_files_)/
+      /^(quake_config|quake_cvar_|icaro_file_|[a-z]+_config|[a-z]+_files_|[a-z]+_cvar_)/
         .test(key)
     ) stale.push(key);
   }
@@ -473,6 +473,31 @@ Deno.test("a saved cvar belongs to its game directory and the ones above", () =>
     );
     assertJson(localStorage.getItem("quake_cvar_test_dir_id1"), "2", "id1's");
   });
+
+  // another base: its own keys, never id's data's
+  try {
+    saveSetContent("static/librequake");
+    startup({
+      quake_cvar_test_base_id: "2",
+      quake_cvar_test_base_own: "2",
+      librequake_cvar_test_base_own: "3",
+      "librequake_cvar_hipnotic/test_base_dir": "4",
+    }, () => {
+      assertJson(register("test_base_id").string, "1", "not id's data's");
+      assertJson(register("test_base_own").string, "3", "its base's id1");
+      assertJson(register("test_base_dir").string, "4", "its directory's");
+
+      cvar.cvarSet("test_base_id", "6");
+      assertJson(
+        localStorage.getItem("librequake_cvar_quoth/test_base_id"),
+        "6",
+        "saved under its base",
+      );
+      assertJson(localStorage.getItem("quake_cvar_test_base_id"), "2", "id's");
+    });
+  } finally {
+    saveSetContent("static");
+  }
 });
 
 Deno.test("a game directory's own config.cfg beats a saved one below it", async () => {
