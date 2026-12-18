@@ -2,7 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
-import { assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -17,6 +17,7 @@ const {
   vidRecreateRenderer,
   vidSetTestCanvas,
   vidShutdown,
+  vidChooseWebGL,
 } = await import("../../../src/platform/browser/video.ts");
 const {
   vidSetPalette,
@@ -584,4 +585,32 @@ Deno.test("vidRecreateRenderer makes no renderer without an adapter", async () =
     assertEqual(gpu.requests, 2, "one retry, no more");
     assertEqual(made.length, 0, "three is not asked, so it can't fall back");
   });
+});
+
+Deno.test("automatic picks WebGL2 only where there is immersive VR", async () => {
+  const asked = [];
+  const xr = (answer) => ({
+    isSessionSupported(mode) {
+      asked.push(mode);
+      return answer;
+    },
+  });
+  const headset = xr(Promise.resolve(true));
+
+  // a choice stands, and nothing is asked
+  assertEquals(await vidChooseWebGL(null, "webgpu", headset), false);
+  assertEquals(await vidChooseWebGL(null, "webgl", headset), true);
+  assertEquals(await vidChooseWebGL("webgpu", "webgl", headset), false);
+  assertEquals(await vidChooseWebGL("webgl", "auto", headset), true);
+  assertEquals(asked, []);
+
+  assertEquals(await vidChooseWebGL(null, "auto", headset), true);
+  assertEquals(asked, ["immersive-vr"]);
+  const no = xr(Promise.resolve(false));
+  assertEquals(await vidChooseWebGL(null, "auto", no), false);
+  assertEquals(await vidChooseWebGL(null, "auto", undefined), false);
+  const refused = xr(Promise.reject(new Error("SecurityError")));
+  assertEquals(await vidChooseWebGL(null, "auto", refused), false);
+  const silent = xr(new Promise(() => {}));
+  assertEquals(await vidChooseWebGL(null, "auto", silent, 1), false);
 });

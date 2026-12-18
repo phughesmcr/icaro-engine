@@ -198,6 +198,17 @@ over 4 degrees from the edge of the enemy's box, and over about a tenth of a sec
 - Near an edge it needs a clear line to the enemy's centre, so one mostly behind a corner
   slows the drag only with the crosshair right on it.
 
+## VR
+
+Where the browser has immersive VR, an ENTER VR button starts a session
+(`webxr.ts`). VR draws with WebGL2 only: three's WebGPU backend presents to a
+session only with the `webgpu` session feature, which the engine doesn't ask for.
+So with the Renderer choice on automatic and no `?renderer=`, a page starts on
+WebGL2 wherever `isSessionSupported("immersive-vr")` answers yes within 2 seconds
+(`video.ts` `vidChooseWebGL`). That is the browser's answer, so it can also be
+true without a headset being worn, as with a PC's installed VR runtime. With
+WebGPU chosen there is no button, and the browser console says why.
+
 ## In flight and planned
 
 - Planned: better performance and multiplayer on phones.

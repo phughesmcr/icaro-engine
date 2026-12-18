@@ -42,6 +42,7 @@ const _eyeWorld = new Float32Array(16); // xrSetupFrusta: eye → world (meters)
 type XRRenderer = Pick<
   RendererLike,
   | "xr"
+  | "backend"
   | "render"
   | "initTexture"
   | "depth"
@@ -835,6 +836,13 @@ function _offerSession() {
     navigator.xr == null
   ) return;
 
+  // three can't present its WebGPU backend to a session without the "webgpu"
+  // feature, so there is no VR to offer on it (video.ts vidChooseWebGL)
+  if (R().backend?.isWebGPUBackend === true) {
+    _explainNoVR(navigator.xr);
+    return;
+  }
+
   _createEnterButton();
 
   if (navigator.xr.offerSession == null) return;
@@ -845,6 +853,17 @@ function _offerSession() {
       // Rejected when the user dismisses the offer or another session is active
       console.log("WebXR offerSession failed:", err && err.message);
     });
+}
+
+function _explainNoVR(xr: XRSystem) {
+  if (xr.isSessionSupported == null) return;
+  xr.isSessionSupported("immersive-vr").then(function (supported) {
+    if (!supported) return;
+    console.warn(
+      "VR needs the WebGL2 renderer: set Options > Video > Renderer to " +
+        "automatic or WebGL2, remove any ?renderer=webgpu, and reload.",
+    );
+  }).catch(function () {});
 }
 
 function _onEnterButtonClick() {
