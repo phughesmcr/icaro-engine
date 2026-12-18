@@ -99,10 +99,17 @@ errors are only noted for Copy details.
 
 URL parameters:
 
-- `?base=` is `icaro`, `librequake`, `id1` or `rerelease`. Each base has its
+- `?base=` is `icaro`, `librequake`, `id1` or `rerelease`. LibreQuake and the
+  rerelease are `static/<base>/id1/` and id's data is `static/`. Icaro's base is
+  `static/icaro/icaro/`, a game directory of its own, and its mods are
+  `static/icaro/<mod>/`. Each base has its
   own saved config (`quake_config` for id's data, `icaro_config`,
   `librequake_config`, `rerelease_config`), saved cvars, `writeconfig` files and
-  saves: one never reads another's.
+  saves: one never reads another's. A save is `quake_save_<slot>` for id's
+  data and `quake_save:<game>:<slot>` for a mod over it; over another base it
+  is `<base>_save_<slot>` (`icaro_save_s0`) and `<base>_save:<game>:<slot>`
+  (`icaro_save:npc:s0`). An exported save is named `<slot>@<base>+<game>.sav`
+  (`s0@icaro.sav`, `s0@icaro+npc.sav`) and imports back to the same key.
 - `?game=<dir>` adds a game directory; repeat it to stack several.
 - `?cfg.<cvar>=` sets a cvar that is flagged `URL_SAFE`.
 - `?room=` joins a room and `?server=` names another lobby. The page asks the

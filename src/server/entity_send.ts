@@ -506,7 +506,11 @@ export function svWritePlayersToClient(
     // model: otherwise it vanishes at once. It goes out as a dead player, so
     // the client neither moves it nor collides with it, from the edict's own
     // state, not the leaver's last move.
-    const gone = cl.active === false || cl.spawned === false;
+    // A held player (its connection lost, its place kept) is a silent client:
+    // alive and solid to prediction, with no live command
+    const held = cl.held === true && cl.heldInLevel === true;
+    const gone = held ? false : cl.active === false || cl.spawned === false;
+    const still = gone || held; // no moves: not aged, no stale command
     if (gone && (ent.free || svHasNoModel(ent))) {
       continue;
     }
@@ -625,7 +629,7 @@ export function svWritePlayersToClient(
 
     // Not in QW: other players at this tick's time, however many of their
     // moves it holds (player.ts svPlayerTickOrigin)
-    const origin = ent === clent || gone ?
+    const origin = ent === clent || still ?
       ent.v.origin :
       svPlayerTickOrigin(cl);
     for (let i = 0; i < 3; i++) {
@@ -636,7 +640,7 @@ export function svWritePlayersToClient(
 
     if (pflags & PF_MSEC) {
       // how old the state sent is: none once moved to the tick
-      let msec = cl.moveAge !== 0 || gone ?
+      let msec = cl.moveAge !== 0 || still ?
         0 :
         (1000 * (sv.time - (cl.localtime || 0))) | 0;
       if (msec > 255) {
@@ -652,7 +656,7 @@ export function svWritePlayersToClient(
       // Get the client's last command (reuse cached object)
       _playerCmd.msec = 0;
       // a gone client's last command is a stale one
-      const lastcmd = gone ? null : cl.lastcmd;
+      const lastcmd = still ? null : cl.lastcmd;
       _playerCmd.forwardmove = lastcmd != null ? lastcmd.forwardmove : 0;
       _playerCmd.sidemove = lastcmd != null ? lastcmd.sidemove : 0;
       _playerCmd.upmove = lastcmd != null ? lastcmd.upmove : 0;
@@ -661,14 +665,14 @@ export function svWritePlayersToClient(
       // clears FL_JUMPRELEASED when it jumps), or swimming. So the
       // client's extrapolation, which starts with the button released,
       // doesn't jump again for a held button.
-      const jumps = !gone && ent.v.button2 !== 0 && ent.v.health > 0 &&
+      const jumps = !still && ent.v.button2 !== 0 && ent.v.health > 0 &&
         ((ent.v.flags & FL_JUMPRELEASED) !== 0 || ent.v.waterlevel >= 2);
       _playerCmd.buttons = jumps ? 2 : 0;
       _playerCmd.impulse = 0;
       const cmd = _playerCmd;
 
       // Copy angles from edict if dead (don't show corpse looking around)
-      if (ent.v.health <= 0 || gone) {
+      if (ent.v.health <= 0 || still) {
         cmd.angles[0] = 0;
         cmd.angles[1] = ent.v.angles[1];
         cmd.angles[2] = 0;

@@ -14,8 +14,9 @@ warms up. So Icaro also measures load time, memory and the slowest frames.
 - `tools/bench/`: benchmarks of the engine's parts under Deno. Each prints a
   checksum, so a change that makes something faster by breaking it shows.
   `deno task bench-ab` runs one alternately on a commit and the working tree.
-- `tools/browser/perf.js`: frame time, memory and load in a browser or on a
-  phone (`deno task perf`).
+- `tools/browser/perf.js`: frame time, memory (the JavaScript heap, and GPU
+  memory as Three.js estimates it) and load in a browser or on a phone
+  (`deno task perf`).
 - `src/render/dynamic_resolution.ts` (its controller is `src/util/dynres.ts`),
   `gpu_time.ts`, `warmup.ts` and `world_batch.ts`; `src/platform/perf_marks.ts`.
 
@@ -121,7 +122,8 @@ Planned: a deeper pass on Three.js; see [renderer](renderer.md).
 - No low-end device has been measured, nor what the server Worker's second copy
   of the engine costs one in memory. (unchecked)
 - A phone's GPU and native memory and its battery drain are unmeasured.
-  (unchecked)
+  `deno task perf` records Three.js's estimate of the GPU memory, not what the
+  driver holds. (unchecked)
 - Found by reading the code on 12 December 2026:
   - QuakeC's entity block reserves 12 MB in the Worker on `lq_e1m1`, with room
     for 16,384 entities. The unused part took almost no real memory in Deno;

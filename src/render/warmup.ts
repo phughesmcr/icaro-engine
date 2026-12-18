@@ -9,7 +9,9 @@
 // screen-warp materials so first frames do not stall on pipeline compilation.
 //
 // The loading plaque is held (rWarmupWhenReady) until compileAsync settles or
-// R_WARMUP_MAX_WAIT_MS elapses. Without a renderer (Deno server, headless
+// R_WARMUP_MAX_WAIT_MS elapses. Frames drawn after the cap run between the
+// compile's yields. A renderer compiles one warm-up at a time: a new map's waits
+// for the last one's compileAsync to settle. Without a renderer (Deno server, headless
 // host, tests) nothing is started and rWarmupWhenReady calls back at once.
 
 import * as THREE from "three";
@@ -54,6 +56,11 @@ let _points: THREE.Sprite | null = null;
 let _extrasScene: FogScene | null = null;
 let _camera: THREE.PerspectiveCamera | null = null;
 let _test: WarmupTestHooks | null = null;
+
+// The newest run until it settles. Overlapping compileAsync calls throw in
+// three 0.187.0 (mrdoob/three.js#35315), so the next run on the same renderer
+// waits for `done`, which does not reject.
+let _inFlight: { renderer: RendererLike; done: Promise<void> } | null = null;
 
 let _generation = 0;
 let _pending = false;
@@ -191,8 +198,15 @@ async function rWarmupRun(
   view: THREE.PerspectiveCamera,
   extras: FogScene | null,
   generation: number,
+  previous: Promise<void> | null,
 ): Promise<void> {
-  if (generation !== _generation || glContextLost() === true) return;
+  // with nothing in flight the first compile starts inside rWarmupStart
+  if (previous !== null) await previous;
+  // XR may have started during that wait, and its frames are not compiled here
+  if (
+    generation !== _generation || glContextLost() === true ||
+    isXRActive() === true
+  ) return;
   // rWarmupStart checked that the renderer has compileAsync
   await rWarmupCompileView(r, s, view);
   if (generation !== _generation || glContextLost() === true) return;
@@ -260,7 +274,17 @@ export function rWarmupStart(
   perfMark("map-warmup-start");
   _timer = setTimeout(rWarmupCapped, R_WARMUP_MAX_WAIT_MS, generation);
 
-  rWarmupRun(r, s, view, extras, generation).then(() => {
+  const previous = _inFlight !== null && _inFlight.renderer === r ?
+    _inFlight.done :
+    null;
+  const done: Promise<void> = rWarmupRun(
+    r,
+    s,
+    view,
+    extras,
+    generation,
+    previous,
+  ).then(() => {
     if (generation !== _generation) return;
     conDPrintf(
       "R_WarmupStart: compiled pipelines in %d ms\n",
@@ -273,7 +297,10 @@ export function rWarmupStart(
       rWarmupErrorMessage(e),
     );
     rWarmupFinish(generation);
+  }).finally(() => {
+    if (_inFlight !== null && _inFlight.done === done) _inFlight = null;
   });
+  _inFlight = { renderer: r, done };
 }
 
 // Tests only: stand in for the renderer and scene (video.ts and scene_passes.ts

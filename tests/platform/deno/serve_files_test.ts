@@ -57,11 +57,11 @@ Deno.test("serve files: the listing's name is the engine's, and names its direct
     [
       Serve_ListingDir("static/" + LOOSE_LISTING_FILE),
       Serve_ListingDir("static/copper/" + LOOSE_LISTING_FILE),
-      Serve_ListingDir("static/icaro/id1/" + LOOSE_LISTING_FILE),
+      Serve_ListingDir("static/icaro/icaro/" + LOOSE_LISTING_FILE),
       Serve_ListingDir("static/copper/progs.dat"),
       Serve_ListingDir("index.html"),
     ],
-    ["", "copper/", "icaro/id1/", null, null],
+    ["", "copper/", "icaro/icaro/", null, null],
     "listing directories",
   );
 });

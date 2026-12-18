@@ -6,7 +6,8 @@
  * `nodes/accessors/Batch.js` calls each frame under `WebGPURenderer` (both its
  * WebGPU and WebGL2 backends; `onBeforeRender` calls it only for the classic
  * `WebGLRenderer`), and the fields it writes, which `WebGPUBackend.draw` and
- * `WebGLBackend._draw` read.
+ * `WebGLBackend._draw` read. r188 adds a fifth argument, the indirect texture
+ * of the render's call depth, which the replacement already takes.
  *
  * rClearBatchUpdateRanges and rDropBatchBounds let go of what a built batch
  * keeps for each of its geometries; the second writes `_geometryInfo`.
@@ -97,6 +98,7 @@ type BatchDrawUpdate = (
   geometry: THREE.BufferGeometry,
   material: THREE.Material & { wireframe?: boolean },
   drawFormat?: "multiDraw" | "merged",
+  indirectTexture?: BatchInternals["_indirectTexture"],
 ) => void;
 
 /** @types/three leaves BatchedMesh's private members out. */
@@ -114,16 +116,33 @@ const stockDrawUpdate: BatchDrawUpdate | undefined = (
  * that neither sorts nor tests its instances (rNameWorldBatch turns both off),
  * in the format the backend wants ("merged" on WebGPU, "multiDraw"
  * otherwise). A batch that sorts or culls, or draws as wireframe, takes
- * three.js's own. Call it once per kernel, at module load; the update it
+ * three.js's own, which gets the `indirectTexture` r188 passes: there a nested
+ * render of such a batch has a texture of its own. The kernel writes
+ * `this._indirectTexture` whatever is passed, since r188 passes that one for a
+ * batch that neither sorts nor culls, and `_visibilityChanged` and
+ * rShareBatchTextures' skipped upload each hold for one texture only. Call it once per kernel, at module load; the update it
  * returns allocates nothing.
  */
 export function rBatchDrawUpdate(kernel: DrawRangesKernel): BatchDrawUpdate {
-  return function (camera, geometry, material, drawFormat = "multiDraw") {
+  return function (
+    camera,
+    geometry,
+    material,
+    drawFormat = "multiDraw",
+    indirectTexture,
+  ) {
     if (
       this.sortObjects || this.perObjectFrustumCulled ||
       material.wireframe === true
     ) {
-      stockDrawUpdate!.call(this, camera, geometry, material, drawFormat);
+      stockDrawUpdate!.call(
+        this,
+        camera,
+        geometry,
+        material,
+        drawFormat,
+        indirectTexture,
+      );
       return;
     }
     if (!this._visibilityChanged) return;
