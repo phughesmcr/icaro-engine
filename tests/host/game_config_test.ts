@@ -29,6 +29,7 @@ const { quakeGame } = await import("../../src/games/quake/game.ts");
 const {
   hostAddPageListeners,
   hostQueueStartupConfigs,
+  hostShutdown,
   hostWriteConfiguration,
 } = await import("../../src/host/startup.ts");
 const { hostState } = await import("../../src/host/host_state.ts");
@@ -65,6 +66,9 @@ for (
 }
 
 // A pack of entries { name: text }: header, bodies, then the directory
+// clInit registers it in the engine
+cvar.cvarRegisterVariable(keys.cfg_unbindall);
+
 function makePak(entries) {
   const bodies = Object.entries(entries).map((
     [name, text],
@@ -208,6 +212,39 @@ Deno.test("each base has its own saved config and writeconfig files, and reads n
   startup(stored, () => assertJson(bind("w"), "impulse 1", "id's data's"));
 });
 
+Deno.test("a key the player unbinds stays unbound at the next start, unless cfg_unbindall is 0", () => {
+  // t is default.cfg's, w the web defaults'
+  const save = () => {
+    let saved = "";
+    startup({}, () => {
+      run("unbind t\nunbind w\n");
+      written(hostWriteConfiguration);
+      saved = localStorage.getItem(storagePort.configKey()) ?? "";
+    });
+    return saved;
+  };
+  const next = (saved) => {
+    let binds = [];
+    startup({ [storagePort.configKey()]: saved }, () => {
+      binds = [bind("t"), bind("w"), bind("a")];
+    });
+    return binds;
+  };
+
+  const saved = save();
+  assertJson(saved.startsWith("unbindall\n"), true, "unbindall first");
+  assertJson(next(saved), ["", "", "+moveleft"], "unbound keys stay so");
+
+  try {
+    cvar.cvarSet("cfg_unbindall", "0");
+    const old = save();
+    assertJson(old.split("\n").includes("unbindall"), false, "no unbindall");
+    assertJson(next(old), ["messagemode", "+forward", "+moveleft"], "rebound");
+  } finally {
+    cvar.cvarSet("cfg_unbindall", "1");
+  }
+});
+
 Deno.test("a first run in hipnotic keeps WASD over its default.cfg", async () => {
   await mount("hipnotic", { "default.cfg": STOCK_CFG });
 
@@ -300,7 +337,7 @@ Deno.test("a directory over a mission pack with no default.cfg of its own keeps 
   startup({}, () => assertJson(moveBinds(), WEB, "the pack's, then web"));
 });
 
-Deno.test("hiding or leaving the page saves the config, but not before the startup configs have run", () => {
+Deno.test("hiding or leaving the page, or quitting, saves the config, but not before the startup configs have run", () => {
   const stored = 'bind "w" "impulse 7"\n';
   const win = new EventTarget();
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
@@ -321,6 +358,8 @@ Deno.test("hiding or leaving the page saves the config, but not before the start
       hostQueueStartupConfigs();
       hide();
       leave();
+      hostShutdown(); // quit
+      hostState.hostInitialized = true;
       assertJson(saved(), stored, "left alone");
       run("");
 

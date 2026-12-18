@@ -590,7 +590,10 @@ export function hostShutdown() {
     return;
   }
 
-  hostWriteConfiguration();
+  // Web-only: not before the startup configs have run, as on hiding the page.
+  // The bindings aren't the player's yet, and with cfg_unbindall the saved
+  // config would leave every key unbound. C instead skips a dedicated server.
+  if (hostConfigsLoaded === true) hostWriteConfiguration();
 
   hostState.hostInitialized = false;
 
