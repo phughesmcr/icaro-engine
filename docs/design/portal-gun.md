@@ -1,6 +1,6 @@
 # Portal gun: design
 
-Accepted. Stage 4 (rendering) is built; the rest is not. This design covers two linked portals that a gun places on
+Accepted. Stages 1, 2 and 4 are built; the rest is not. This design covers two linked portals that a gun places on
 world walls, floors and ceilings. Players pass through them without a cut, and their momentum is turned by the pair's rotation. Each side
 shows a live view of the other. It must work in netplay at 200 ms and on
 low-end devices.
@@ -253,7 +253,7 @@ Findings that change the later stages:
 - **Netplay scenario:** `tools/netplay/scenarios/portal.js`, modelled on
   `teleport.js`, at 0, 100 and 200 ms.
 
-**4. Rendering. Built** (`src/render/frontend/portal_views.ts`,
+**4. Rendering. Built.** (`src/render/frontend/portal_views.ts`,
 `src/render/portal_pass.ts`, `src/sim/portal_pair.ts`; how it works is in
 [renderer](../wiki/renderer.md)). A `"portal"` `ScenePass` before the view's,
 into a target the view's size (`vidViewScale`) clipped by the mirror's oblique
