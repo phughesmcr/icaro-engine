@@ -23,6 +23,7 @@ const { netRegisterBrowserTransports } = await import(
 );
 netRegisterBrowserTransports();
 const net_framing = await import("../../../../src/net/framing.ts");
+const netDriver = await import("../../../../src/net/driver.ts");
 const { ICARO_REVISION } = await import(
   "../../../../src/net/protocol/protocol_defs.ts"
 );
@@ -202,9 +203,12 @@ async function rawJoiner(id, lobby) {
   return { pc, reliable, unreliable, received };
 }
 
-function helloBytes(version = ICARO_REVISION) {
-  const hello = net_framing.netBuildHello();
-  hello[hello.length - 1] = version;
+function helloBytes(
+  version = ICARO_REVISION,
+  secret = crypto.getRandomValues(new Uint8Array(16)),
+) {
+  const hello = net_framing.netBuildHello(secret);
+  hello[5] = version;
   return hello;
 }
 
@@ -683,6 +687,72 @@ Deno.test("RTC: the host keeps a slow joiner past the reply timeout", async () =
   }
 });
 
+Deno.test("RTC: two hellos with one secret in a frame, the second is refused", async () => {
+  const teardown = setup();
+  try {
+    const lobby = makeLobby({ relay: false });
+    rtc.rtcSetSignaller(lobby);
+    const secret = crypto.getRandomValues(new Uint8Array(16));
+
+    const first = await rawJoiner("first", lobby);
+    const second = await rawJoiner("second", lobby);
+    first.reliable.send(helloBytes(ICARO_REVISION, secret));
+    await waitFor(() => first.received.length === 1, 1000, "first reply");
+    second.reliable.send(helloBytes(ICARO_REVISION, secret));
+    await waitFor(() => second.received.length === 1, 1000, "second reply");
+    assertEqual(
+      net_framing.netParseHandshakeReply(first.received[0]).status,
+      net_framing.HANDSHAKE_ACCEPT,
+      "the first is accepted",
+    );
+    assert(
+      net_framing.netParseHandshakeReply(second.received[0]).status !==
+        net_framing.HANDSHAKE_ACCEPT,
+      "the second, with the secret already waiting, is not",
+    );
+    assertEqual(svCheckForNewClients().length, 1, "one joiner for the server");
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC: a refused secret is turned away until the room ends, another is not", async () => {
+  const teardown = setup();
+  try {
+    const lobby = makeLobby({ relay: false });
+    rtc.rtcSetSignaller(lobby);
+    const secret = crypto.getRandomValues(new Uint8Array(16));
+    netDriver.netRefuseSecret(secret);
+
+    const kicked = await rawJoiner("kicked", lobby);
+    kicked.reliable.send(helloBytes(ICARO_REVISION, secret));
+    await waitFor(() => kicked.received.length === 1, 1000, "reply");
+    const reply = net_framing.netParseHandshakeReply(kicked.received[0]);
+    assertEqual(reply.status, net_framing.HANDSHAKE_REJECT, "refused");
+    assertEqual(reply.reason, "The host removed you");
+
+    const other = await rawJoiner("other", lobby);
+    other.reliable.send(helloBytes());
+    await waitFor(() => other.received.length === 1, 1000, "reply");
+    assertEqual(
+      net_framing.netParseHandshakeReply(other.received[0]).status,
+      net_framing.HANDSHAKE_ACCEPT,
+    );
+
+    netDriver.netForgetRefused();
+    const again = await rawJoiner("again", lobby);
+    again.reliable.send(helloBytes(ICARO_REVISION, secret));
+    await waitFor(() => again.received.length === 1, 1000, "reply");
+    assertEqual(
+      net_framing.netParseHandshakeReply(again.received[0]).status,
+      net_framing.HANDSHAKE_ACCEPT,
+      "the next room starts with nobody refused",
+    );
+  } finally {
+    await teardown();
+  }
+});
+
 Deno.test("RTC: a hello the server never accepts is freed after the pending timeout", async () => {
   const teardown = setup();
   try {
@@ -1146,7 +1216,7 @@ Deno.test("RTC: a joiner close lets the host see the disconnect, and a reconnect
   }
 });
 
-Deno.test("RTC: page hide sends clc_disconnect and closes", async () => {
+Deno.test("RTC: page hide closes without a clc_disconnect, so the host holds the place", async () => {
   const teardown = setup();
   try {
     const { serverSock } = await connect();
@@ -1156,13 +1226,9 @@ Deno.test("RTC: page hide sends clc_disconnect and closes", async () => {
       1000,
       "host sees the close",
     );
+    // a reload is a lost transport, not a player who left on purpose
     const got = drain(serverSock);
-    assertEqual(
-      got[0].payload.join(),
-      String(clc_disconnect),
-      "disconnect delivered",
-    );
-    assertEqual(got[1], -1, "then the connection ends");
+    assertEqual(got[0], -1, "the connection ends, with no clc_disconnect");
   } finally {
     await teardown();
   }

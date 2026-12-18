@@ -30,6 +30,10 @@ export class NetSocket implements QSocket {
    * Fixed text only, as joinLog's reason is
    */
   lostReason = "";
+  /** the secret of the client's hello, or null (QSocket.resumeSecret) */
+  resumeSecret: Uint8Array | null = null;
+  /** web-only: a full room let it in for a returning guest (netResumeQueued) */
+  resumeAdmitted = false;
   canSend = true;
   /** its driver's index in netDrivers */
   driver = 0;

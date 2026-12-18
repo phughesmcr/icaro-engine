@@ -1,6 +1,7 @@
 // Origin: WinQuake/cl_main.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_main.c; Ironwail Quake/cl_main.c; Quakespasm-Spiked Quake/cl_main.c
 // client main loop
 
+import { netResumeForget, netResumeRoom } from "../net/resume_secret.ts";
 import {
   clLerpFrac,
   clLerpFromSequence,
@@ -428,6 +429,10 @@ export function clDisconnect(retry = false): void {
 
 /** @see WinQuake/cl_main.c CL_Disconnect_f */
 export function clDisconnectF(): void {
+  // web-only: leaving on purpose gives up the place the server held, so the
+  // next join of this room is a new player
+  const room = clrLastHost();
+  if (room !== null) netResumeForget(netResumeRoom(room));
   clDisconnect();
   clrCancel(); // web-only: also covers a retry waiting after a lost connection
   if (localServer().active) {

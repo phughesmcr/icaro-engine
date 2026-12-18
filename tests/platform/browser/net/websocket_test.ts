@@ -237,7 +237,8 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     // Wire format: the hello has no length
     assertEqual(
       pair.client.sent[0].length,
-      net_framing.netBuildHello().length,
+      net_framing.netBuildHello(crypto.getRandomValues(new Uint8Array(16)))
+        .length,
       "hello size",
     );
     assertEqual(
@@ -442,7 +443,9 @@ Deno.test("WS: clients that connect at once get no more sockets than there are f
       const sessions = [0, 1, 2].map(() => openServerSession());
       for (const { pair } of sessions) {
         pair.client.readyState = OPEN;
-        pair.client.send(net_framing.netBuildHello());
+        pair.client.send(
+          net_framing.netBuildHello(crypto.getRandomValues(new Uint8Array(16))),
+        );
       }
       await waitFor(
         () => sessions.every(({ pair }) => pair.server.sent.length === 1),
@@ -523,8 +526,10 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
       ) {
         const old = openServerSession();
         old.pair.client.readyState = OPEN;
-        const hello = net_framing.netBuildHello();
-        hello[hello.length - 1] = byte;
+        const hello = net_framing.netBuildHello(
+          crypto.getRandomValues(new Uint8Array(16)),
+        );
+        hello[5] = byte;
         old.pair.client.send(hello);
         await waitFor(
           () => old.pair.server.sent.length === 1,
@@ -899,7 +904,7 @@ Deno.test("WS: a connect keeps its driver when another driver loop runs meanwhil
   }
 });
 
-Deno.test("WS: page hide sends clc_disconnect and closes", async () => {
+Deno.test("WS: page hide closes without a clc_disconnect, so the server holds the place", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
     const { serverSock, pair } = await connectClient();
@@ -907,14 +912,13 @@ Deno.test("WS: page hide sends clc_disconnect and closes", async () => {
     pageHandlers.pagehide();
 
     await waitFor(
-      () => serverSock.driverdata.pendingMessages.length === 1,
+      () => serverSock.driverdata.dead === true,
       1000,
-      "clc_disconnect",
+      "the server sees the close",
     );
+    // a reload is a lost transport, not a player who left on purpose
     const results = drainServer(serverSock);
-    assertEqual(results[0].ret, 1, "reliable");
-    assertEqual(results[0].payload[0], clc_disconnect, "payload");
-    assertEqual(results[1], -1, "then closed");
+    assertEqual(results[0], -1, "closed, with no clc_disconnect");
     assertEqual(pair.client.readyState, CLOSED, "client socket closed");
   } finally {
     await teardown();
@@ -1392,7 +1396,9 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
       handshakeTimeoutMs: 10000,
     },
   });
-  const hello = net_framing.netBuildHello();
+  const hello = net_framing.netBuildHello(
+    crypto.getRandomValues(new Uint8Array(16)),
+  );
   // Opens a session from ip, sends it data (if any) and waits for it to close
   const refused = async (ip, data = null) => {
     const pair = createFakeWebSocketPair();
@@ -1423,7 +1429,7 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
       "Join refused: 10.2.0.2:1: the first message isn't a handshake",
     ]);
     const old = hello.slice();
-    old[old.length - 1] = 1;
+    old[5] = 1;
     await lines(() => refused("10.2.0.3", old), [
       "Join refused: 10.2.0.3:1: wrong revision (client 1, server " +
       ICARO_REVISION + ")",

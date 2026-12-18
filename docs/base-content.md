@@ -93,7 +93,7 @@ follows them.
   is `icaro/<mod>/` stacked on `icaro/icaro/`. `icaro/engine.pak` stays beside
   it, in no game directory. This replaces the 2026-12-03 layout (`icaro/id1/`).
   Each base has its own saved config. The base's own directory keeps the keys
-  that have no directory in them (`icaro_config`, `quake_save:icaro/id1:<slot>`).
+  that have no directory in them (`icaro_config`, `icaro_save_<slot>`).
 
 ## What the engine loads, and what happens when it's missing
 
