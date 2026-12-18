@@ -337,6 +337,7 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     const u = renders[1].uniforms;
     assertEqual(u.uDither.value, 0, "no dither");
     assertEqual(u.uBlendColor.value.w, 0.25, "blend alpha");
+    assertEqual(u.uPolyBlend.value.w, 0, "not blended twice");
     assertEqual(
       u.paletteLutTexNode.value,
       renders[0].target.texture,
