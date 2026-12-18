@@ -12,6 +12,7 @@ const frames = (...handles: number[]): MaterialFrames => ({
   texture: new Int32Array(handles),
   alternate: new Int32Array(handles.map((h) => h + 100)),
   alpha: new Float64Array(handles.map((h) => h / 100)),
+  refracts: new Uint8Array(handles.length),
 });
 
 Deno.test("a later model's materials follow the map's, whose rows stay as the table grows", () => {

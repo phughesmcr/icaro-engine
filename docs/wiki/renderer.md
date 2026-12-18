@@ -143,7 +143,7 @@ otherwise, where there is one.
 | `.traileffectnum` and `.emiteffectnum` on an entity with no model | FTE | missing | nor in Quakespasm-Spiked |
 | `svcfte_particle2`, `3` and `4` | FTE | missing | |
 | The software renderer | id | not planned | |
-| Refraction in see-through water | FTE | planned | off by default |
+| Refraction in see-through water (`r_waterstyle 2`) | FTE | done | off by default (`r_waterstyle 1`); water and slime only, with alpha below 1 (FTE refracts any opacity, mixes by fresnel; lava and teleporters stay as FTE's defaults); styles 0, 3, 4 and 5 are missing; not in WebXR |
 | Normal and gloss maps on walls (`_norm`, `_gloss`) | FTE | planned | after 1.0 |
 | Shadow maps | FTE | missing | parked: see Decisions |
 | Antialiasing (`vid_fsaa`) | QS, IW | not planned | Quake had none |
@@ -152,9 +152,6 @@ otherwise, where there is one.
 
 - Planned: a deeper pass on Three.js: instanced world and particles, and lighting
   on the graphics card.
-- Planned: refraction. Water bends what is behind it, from a copy of the screen made
-  only while such water is in view, with a depth check so that nearer things don't
-  smear into it. Off, it must cost nothing.
 - Planned after 1.0: normal and gloss maps, with the light's direction from a `.lux`
   file or BSPX `LIGHTINGDIR` (`light -bspxlux` writes it), ported from FTE's
   `defaultwall.glsl`. Walls without the images keep today's shader. Draw calls are the

@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
 import { type RendererLike } from "../platform/vid_state.ts";
+import { viewCopyView } from "./view_copy.ts";
 
 /** A view's target, and whether this frame has drawn into it. */
 interface ViewTarget {
@@ -101,6 +102,7 @@ export function rPostprocessBeginView(
     return;
   }
   source = _viewTarget(width, height, hard);
+  viewCopyView(source.width, source.height);
   r.setRenderTarget(source);
 }
 

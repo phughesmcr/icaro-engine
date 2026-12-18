@@ -22,7 +22,8 @@ const { threeTables } = await import("../../src/render/scene_tables.ts");
 await import("../../src/render/water.ts");
 await import("../../src/render/scene_passes.ts");
 const { rEntAlphaApply } = await import("../../src/render/entity_alpha.ts");
-const { r_wateralpha } = await import("../../src/render/frontend/refdef.ts");
+const refdef = await import("../../src/render/frontend/refdef.ts");
+const { r_wateralpha } = refdef;
 const model_mod = await import("../../src/sim/model/load.ts");
 const bspfile = await import("../../src/sim/model/bspfile.ts");
 const { cl } = await import("../../src/client/session.ts");
@@ -52,12 +53,12 @@ TR_BindClient();
 let mapSerial = 0;
 
 /** smallMap with a lit *water1 on face 0 and a tiled *slime0 on face 1 */
-function loadLiquidMap() {
+function loadLiquidMap(names) {
   const map = smallMap();
   map.texinfo = 2;
   map.textures = [
-    { name: "*water1", flags: 0 },
-    { name: "*slime0", flags: bspfile.TEX_SPECIAL },
+    { name: names[0], flags: 0 },
+    { name: names[1], flags: bspfile.TEX_SPECIAL },
   ];
   map.faces[0].texinfo = 0;
   map.faces[0].lightofs = 0;
@@ -74,13 +75,13 @@ function loadLiquidMap() {
 }
 
 /** Runs fn with the map loaded, as the world and as a brush entity's model. */
-function withLiquidModel(fn) {
+function withLiquidModel(fn, names = ["*water1", "*slime0"]) {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const oldScene = rState.scene;
   const oldWaterAlpha = r_wateralpha.value;
   const oldLitWater = r_litwater.value;
-  const mod = loadLiquidMap();
+  const mod = loadLiquidMap(names);
 
   try {
     cl.worldmodel = mod;
@@ -270,4 +271,78 @@ Deno.test("a brush entity's liquid takes its alpha, else the water alpha", () =>
     draw(faded);
     check(faded, 0.4, "alpha gone");
   });
+});
+
+Deno.test("r_waterstyle 2 makes a see-through brush liquid refract, and only that one", () => {
+  const { r_waterstyle } = refdef;
+  withLiquidModel((mod) => {
+    fillMaterials();
+    r_wateralpha.value = 0.4;
+    const entity = makeEntity(mod);
+    const refracting = () =>
+      liquidMeshes(entity).map((m) => m.material.blending);
+    try {
+      draw(entity);
+      assertEqual(threeTables.view.refractWater, false, "off by default");
+      assertEqual(
+        refracting().every((b) => b === THREE.NormalBlending),
+        true,
+        "style 1 blends",
+      );
+
+      r_waterstyle.value = 2;
+      fillMaterials();
+      draw(entity);
+      assertEqual(threeTables.view.refractWater, true, "style 2 on");
+      assertEqual(
+        refracting().every((b) => b === THREE.NoBlending),
+        true,
+        "style 2 refracts",
+      );
+
+      r_wateralpha.value = 1;
+      draw(entity);
+      assertEqual(
+        refracting().every((b) => b === THREE.NoBlending),
+        false,
+        "opaque water has nothing to bend",
+      );
+
+      // style 1 again
+      r_wateralpha.value = 0.4;
+      r_waterstyle.value = 1;
+      fillMaterials();
+      draw(entity);
+      assertEqual(
+        refracting().every((b) => b === THREE.NormalBlending),
+        true,
+        "style 1 blends again",
+      );
+    } finally {
+      r_waterstyle.value = 1;
+    }
+  });
+});
+
+Deno.test("r_waterstyle 2 leaves lava and teleporters as they were, as FTEQW's defaults do", () => {
+  const { r_waterstyle } = refdef;
+  withLiquidModel((mod) => {
+    fillMaterials();
+    r_wateralpha.value = 0.4;
+    const entity = makeEntity(mod);
+    try {
+      r_waterstyle.value = 2;
+      fillMaterials();
+      draw(entity);
+      const meshes = liquidMeshes(entity);
+      assertEqual(meshes.length, 2, "lava and teleporter faces");
+      assertEqual(
+        meshes.every((m) => m.material.blending === THREE.NormalBlending),
+        true,
+        "they still blend",
+      );
+    } finally {
+      r_waterstyle.value = 1;
+    }
+  }, ["*lava1", "*teleport"]);
 });

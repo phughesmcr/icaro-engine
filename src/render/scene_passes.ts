@@ -134,6 +134,7 @@ import {
 import { r_mirroralpha, r_pos } from "./shared/cvars.ts";
 import { rState } from "./render_state.ts";
 import { rTexture } from "./texture_handles.ts";
+import { viewCopyEndFrame } from "./view_copy.ts";
 
 // glquake.h constants
 
@@ -1003,6 +1004,7 @@ export function rEndFrame(): void {
   rTargetNextFrame();
   rPresentView();
   rPostprocessEndFrame();
+  viewCopyEndFrame();
   rGPUTimeEndFrame();
 }
 
