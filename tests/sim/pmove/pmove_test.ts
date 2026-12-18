@@ -35,7 +35,7 @@ import {
   pmUnroundOrigin,
   pmWireCoord,
 } from "../../../src/sim/pmove/pmove.ts";
-import { hullNode, makeHull } from "../../support/hull.ts";
+import { hullNode, makeHull, portalWorld } from "../../support/hull.ts";
 import { angleVectors } from "../../../src/sim/mathlib.ts";
 import { nqAccelerate, nqFriction } from "../../../src/sim/nq_move.ts";
 
@@ -1276,34 +1276,6 @@ Deno.test("a player in air pressed into a 135-degree corner falls at gravity's p
   const free = -vars.gravity * 0.02 * frames;
   assertNear(state.velocity[2], free, 1, "vz " + state.velocity[2]);
 });
-
-/**
- * A floor at z 0 and a wall from x 128 to 192, with a portal in the floor at
- * x -256 facing up and its partner on the wall's +x face, centred at z 64 so
- * that its hole reaches the floor (FTE's SOLID_PORTAL; portal-gun.md)
- */
-function portalWorld() {
-  const plane = (type, dist) => {
-    const normal = new Float32Array(3);
-    normal[type] = 1;
-    return { type, dist, normal };
-  };
-  const hull = (floor, wallMin, wallMax) =>
-    makeHull({
-      firstclipnode: 0,
-      lastclipnode: 2,
-      clipnodes: [
-        { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
-        { planenum: 1, children: new Int16Array([2, CONTENTS_EMPTY]) },
-        {
-          planenum: 2,
-          children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
-        },
-      ],
-      planes: [plane(2, floor), plane(0, wallMin), plane(0, wallMax)],
-    });
-  return { hulls: [hull(0, 128, 192), hull(24, 112, 208)] };
-}
 
 /** The pair, each its hole's size square: the floor's may be smaller */
 function portalPair(floorSize = 128) {

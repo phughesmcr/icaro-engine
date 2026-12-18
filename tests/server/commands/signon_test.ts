@@ -232,7 +232,7 @@ Deno.test("a player who is signing on again to the level it is in gets a ClientD
   assertEquals(client.edict!.v.solid, SOLID_NOT);
 });
 
-/** One clc_move of one move (revision 9), then a clc_delta for snapshot seq */
+/** One clc_move of one move (revision 19), then a clc_delta for snapshot seq */
 function moveWithDelta(sequence: number, seq: number): Uint8Array {
   const bytes = [clc_move, 0, 0, 0, 0, 1, sequence & 0xff, sequence >> 8];
   bytes.push(...new Uint8Array(new Float32Array([0]).buffer)); // msec
@@ -240,7 +240,7 @@ function moveWithDelta(sequence: number, seq: number): Uint8Array {
   bytes.push(...new Array(6).fill(0)); // movement
   bytes.push(0, 0); // buttons, impulse
   bytes.push(...new Uint8Array(new Float32Array([-1]).buffer)); // view time
-  bytes.push(0, clc_delta, seq & 0xff);
+  bytes.push(0, 0, clc_delta, seq & 0xff); // turns seen, crossings
   return Uint8Array.from(bytes);
 }
 

@@ -120,7 +120,13 @@ import {
   pm_bunnyspeedcap,
   sv_altnoclip,
 } from "../../../src/sim/server_cvars.ts";
-import { makeHull } from "../../support/hull.ts";
+import { makeHull, portalWorld } from "../../support/hull.ts";
+import {
+  clTeleportNote,
+} from "../../../src/client/predict/prediction.ts";
+import { clAddPortals } from "../../../src/client/predict/portals.ts";
+import { TURN_PORTAL, viewTurn } from "../../../src/sim/teleport_turn.ts";
+import { mod_sprite, SPR_ORIENTED } from "../../../src/sim/model/types.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
 
 await import("../../support/client_calls.ts");
@@ -2386,4 +2392,182 @@ Deno.test("the teleport time and punchangle run down per step, as on the server,
   } finally {
     clientMove.numphysent = oldNumPhysent;
   }
+});
+
+// Portal crossings (portal-gun.md stage 3): a pair as the server sends it, an
+// oriented sprite each with the same skin, in portalWorld's floor and wall
+
+// 10 degrees off straight down, so its yaw is the view's own (cl_maxpitch);
+// through the pair, 10 up out of the wall
+const LOOK_DOWN = [80, 180, 0];
+const LOOK_OUT = [-10, 0, 0];
+
+/** Runs fn( pak ) in portalWorld with the pair in the packet, falling into it */
+function withPortals(fn) {
+  init();
+  withClient(() => {
+    const oldWorld = cl.worldmodel;
+    const viewangles = Float32Array.from(cl.viewangles);
+    try {
+      cl.worldmodel = portalWorld();
+      cl.modelPrecache[1] = {
+        name: "progs/portal.spr",
+        type: mod_sprite,
+        cache: { data: { type: SPR_ORIENTED, maxwidth: 128 } },
+      };
+      clSetValidSequence(1);
+      const pak = clGetEntityFrame(1).packetEntities;
+      pak.numEntities = 2;
+      const place = [[[-256, 0, 0], [-90, 0, 0]], [[192, 0, 64], [0, 0, 0]]];
+      for (let i = 0; i < 2; i++) {
+        const s = new EntityState();
+        s.number = 10 + i;
+        s.modelindex = 1;
+        s.skin = 7;
+        s.origin.set(place[i][0]);
+        s.angles.set(place[i][1]);
+        pak.store(i, s);
+      }
+      cl.stats[0] = 100; // STAT_HEALTH
+      cl.viewangles.set(LOOK_DOWN);
+      clSetServerState(
+        new Float32Array([-256, 0, 80]),
+        new Float32Array([0, 0, -300]),
+        false,
+      );
+      fn(pak);
+    } finally {
+      cl.worldmodel = oldWorld;
+      cl.viewangles.set(viewangles);
+    }
+  });
+}
+
+let fallTime = 0;
+
+/** Stores a 20 ms command looking as the view does, and predicts */
+function fallCommand() {
+  const cmd = idleCmd();
+  cmd.msec = 20;
+  cmd.angles.set(cl.viewangles);
+  // sent long before now: every command is predicted
+  const sequence = clStoreCommand(cmd, -1000 + 0.02 * fallTime++);
+  clPredictMove();
+  return sequence;
+}
+
+/** Predicts until a command crosses; its sequence */
+function fallThrough() {
+  for (let n = 0; n < 40; n++) {
+    const sequence = fallCommand();
+    if (clGetFrame(sequence).playerstate.crossed) return sequence;
+  }
+  throw new Error(`never crossed: ${Array.from(clSimorg)}`);
+}
+
+/** angles a and b look the same way, the turn between them aside */
+function assertLooks(a, b, message) {
+  for (let i = 0; i < 2; i++) {
+    const d = ((a[i] - b[i]) % 360 + 540) % 360 - 180;
+    assertNear(d, 0, 0.05, `${message}: ${Array.from(a)} for ${b}`);
+  }
+}
+
+function crossingTurn() {
+  const q = new Float64Array(4);
+  // the pair's half turn: down, its top to -x, comes out along +x, top up
+  viewTurn(new Float32Array([90, 180, 0]), new Float32Array([0, 0, 0]), q);
+  return q;
+}
+
+Deno.test("a predicted crossing turns the view once, and the server's turn for it does not again", () => {
+  withPortals(() => {
+    const crossed = fallThrough();
+    assertLooks(cl.viewangles, LOOK_OUT, "turned out of the wall");
+    // replays of the crossing don't turn it again
+    for (let n = 0; n < 3; n++) fallCommand();
+    assertLooks(cl.viewangles, LOOK_OUT, "turned once");
+    const made = fallCommand();
+    assertEqual(clGetFrame(made).predicted, 1, "a move knows it predicted it");
+    assertEqual(clGetFrame(crossed).predicted, 0, "the crossing's own does not");
+
+    // the server's answer to the crossing, and its turn
+    const at = clGetFrame(crossed).playerstate;
+    clAcknowledgeCommand(crossed);
+    clSetServerState(at.origin, at.velocity, false);
+    assertEqual(clTeleportNote(1, 1, [TURN_PORTAL], crossingTurn()), -1, "no set");
+    clPredictMove();
+    assertLooks(cl.viewangles, LOOK_OUT, "not turned again");
+    // the moves made after it are run as sent, as the server runs them
+    const frame = clGetFrame(made);
+    assertJson([...frame.cmd.angles], [...frame.sentAngles], "not turned");
+    assertEqual(clGetFrame(fallCommand()).predicted, 0, "none left to stand for");
+  });
+});
+
+Deno.test("a crossing the prediction missed turns the view when the server's turn comes", () => {
+  withPortals((pak) => {
+    pak.numEntities = 0; // not in the packet yet
+    for (let n = 0; n < 5; n++) fallCommand();
+    assertLooks(cl.viewangles, LOOK_DOWN, "nothing crossed");
+    clTeleportNote(1, 1, [TURN_PORTAL], crossingTurn());
+    assertLooks(cl.viewangles, LOOK_OUT, "turned by the server's crossing");
+    // the unanswered moves are turned with it
+    const frame = clGetFrame(clGetOutgoingSequence() - 1);
+    assertLooks(frame.cmd.angles, LOOK_OUT, "moves turned");
+  });
+});
+
+Deno.test("a predicted crossing the server never made is turned back", () => {
+  withPortals((pak) => {
+    const crossed = fallThrough();
+    assertLooks(cl.viewangles, LOOK_OUT, "turned");
+    // the portal closed first: the server's player is still above the floor
+    pak.numEntities = 0;
+    fallCommand();
+    fallCommand();
+    clAcknowledgeCommand(crossed);
+    clSetServerState(new Float32Array([-256, 0, 60]), new Float32Array(3), false);
+    clPredictMove();
+    assertLooks(cl.viewangles, LOOK_OUT, "not yet: the turn may be on its way");
+    clAcknowledgeCommand(crossed + 2);
+    clPredictMove();
+    assertLooks(cl.viewangles, LOOK_DOWN, "turned back");
+    assertEqual(clGetFrame(fallCommand()).predicted, 0, "none left to stand for");
+  });
+});
+
+Deno.test("a crossing in a long command's first step turns the steps after it", () => {
+  withPortals((pak) => {
+    // one 200 ms command against two of 100 ms, the second turned
+    clPredictMove(); // the world's physents
+    const physents = clientMove.numphysent;
+    clAddPortals(clientMove, pak);
+    const start = new PlayerState();
+    start.origin.set([-256, 0, 40]);
+    start.velocity.set([0, 0, -500]);
+    const long = idleCmd();
+    long.msec = 200;
+    long.forwardmove = 200;
+    long.angles.set(LOOK_DOWN);
+    const once = new PlayerState();
+    clPredictUsercmd(start, once, long, false, false);
+    assert(once.crossed, "crossed");
+
+    const half = idleCmd();
+    half.msec = 100;
+    half.forwardmove = 200;
+    half.angles.set(LOOK_DOWN);
+    const mid = new PlayerState();
+    clPredictUsercmd(start, mid, half, false, false);
+    assert(mid.crossed, "crossed in the first half");
+    half.angles.set(clientMove.angles);
+    const twice = new PlayerState();
+    clPredictUsercmd(mid, twice, half, false, false);
+    assertJson([...once.origin], [...twice.origin], "origin");
+    assertJson([...once.velocity], [...twice.velocity], "velocity");
+    assert(!twice.crossed, "once");
+    assertJson([...once.crossTurn], [...mid.crossTurn], "the turn");
+    clientMove.numphysent = physents;
+  });
 });

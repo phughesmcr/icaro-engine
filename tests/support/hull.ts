@@ -1,7 +1,11 @@
 // Collision hulls for tests, written as the map file holds them.
 // Origin: Icaro
 
-import { PLANE_ANYZ } from "../../src/sim/model/bspfile.ts";
+import {
+  CONTENTS_EMPTY,
+  CONTENTS_SOLID,
+  PLANE_ANYZ,
+} from "../../src/sim/model/bspfile.ts";
 import { Hull, HullTree, PlaneTable } from "../../src/sim/model/types.ts";
 
 /** What a test says of a plane */
@@ -53,4 +57,33 @@ export function hullNode(
     },
     children: [tree.child0[num], tree.child1[num]],
   };
+}
+
+/**
+ * A floor at z 0 and a wall from x 128 to 192, hulls 0 and 1, for portal
+ * tests: a portal in the floor at x -256 facing up, and its partner on the
+ * wall's +x face centred at z 64, reaches the floor (FTE's SOLID_PORTAL;
+ * portal-gun.md)
+ */
+export function portalWorld(): { hulls: Hull[] } {
+  const plane = (type: number, dist: number) => {
+    const normal = new Float32Array(3);
+    normal[type] = 1;
+    return { type, dist, normal };
+  };
+  const hull = (floor: number, wallMin: number, wallMax: number) =>
+    makeHull({
+      firstclipnode: 0,
+      lastclipnode: 2,
+      clipnodes: [
+        { planenum: 0, children: new Int16Array([1, CONTENTS_SOLID]) },
+        { planenum: 1, children: new Int16Array([2, CONTENTS_EMPTY]) },
+        {
+          planenum: 2,
+          children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+        },
+      ],
+      planes: [plane(2, floor), plane(0, wallMin), plane(0, wallMax)],
+    });
+  return { hulls: [hull(0, 128, 192), hull(24, 112, 208)] };
 }
