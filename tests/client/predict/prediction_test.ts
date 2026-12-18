@@ -2621,6 +2621,46 @@ Deno.test("a crossing the server turns otherwise than the prediction takes the s
   });
 });
 
+Deno.test("turns lost to a long gap leave the crossings after them waiting", () => {
+  withPortals(() => {
+    // the newest of ten turns is the crossing predicted: still turned once
+    const crossed = fallThrough();
+    const at = clGetFrame(crossed).playerstate;
+    clTeleportNote(10, 1, [TURN_PORTAL], [crossed], crossingTurn(), null);
+    clAcknowledgeCommand(crossed);
+    clSetServerState(at.origin, at.velocity, false);
+    assertLooks(cl.viewangles, LOOK_OUT, "matched");
+    fallCommand();
+    assertLooks(cl.viewangles, LOOK_OUT, "turned once");
+  });
+  withPortals(() => {
+    // the newest is an older crossing, missed: the predicted one waits on
+    const crossed = fallThrough();
+    for (let n = 0; n < 2; n++) fallCommand();
+    clTeleportNote(10, 1, [TURN_PORTAL], [crossed - 30], [0, 0, 0, 1], null);
+    assertEqual(clGetFrame(fallCommand()).predicted, 1, "still waiting");
+    assertLooks(cl.viewangles, LOOK_OUT, "turned once");
+  });
+});
+
+Deno.test("a broken crossing from the server turns neither the view nor the moves", () => {
+  withPortals((pak) => {
+    pak.numEntities = 0;
+    for (let n = 0; n < 3; n++) fallCommand();
+    clTeleportNote(
+      1,
+      1,
+      [TURN_PORTAL],
+      [clGetOutgoingSequence() - 1],
+      [0, 0, 0, 0],
+      null,
+    );
+    assertLooks(cl.viewangles, LOOK_DOWN, "the view");
+    const frame = clGetFrame(clGetOutgoingSequence() - 2);
+    assertJson([...frame.cmd.angles], [...frame.sentAngles], "the moves");
+  });
+});
+
 Deno.test("a set turn forgets the crossings waiting, and comes in order with a crossing", () => {
   withPortals(() => {
     const crossed = fallThrough();

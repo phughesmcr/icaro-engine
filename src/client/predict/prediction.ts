@@ -2405,15 +2405,14 @@ export function clTeleportNote(
   const fresh = behind < count ? behind : count;
   // turns the client never got (more than a message carries): none
   const lost = behind - fresh;
-  // and the crossings waiting may have been among them: they are forgotten
-  // as they are, not turned back
-  if (lost > 0) _crossCount = 0;
   for (let n = lost < TELEPORT_RING ? lost : TELEPORT_RING; n > 0; n--) {
     const at = (newest - fresh - n + 1) & mask;
     _turnKind[at] = TURN_SET;
     _turnRotation.fill(0, at * 4, at * 4 + 3);
     _turnRotation[at * 4 + 3] = 1;
   }
+  let firstSeq = 0;
+  let first = false;
   for (let e = count - fresh; e < count; e++) {
     const at = (newest - (count - 1 - e)) & mask;
     const kind = kinds[e];
@@ -2434,7 +2433,12 @@ export function clTeleportNote(
     // the sequence's 16 bits, as the newest command near it
     const seq = outgoingSequence -
       ((outgoingSequence - sequences[e]) & 0xffff);
-    for (let i = 0; i < 4; i++) _crossBack[i] = rotations[e * 4 + i];
+    if (!first) {
+      first = true;
+      firstSeq = seq;
+    }
+    // as kept: a broken one is none, for the view as for the moves
+    for (let i = 0; i < 4; i++) _crossBack[i] = _turnRotation[at * 4 + i];
     const c = clNearestCrossing(seq);
     if (c >= 0) {
       // the crossing the prediction made: the view keeps its turn, and
@@ -2444,9 +2448,16 @@ export function clTeleportNote(
       if (Math.abs(_crossBack[3]) < TURN_SAME) clTurnView(_crossBack);
       clForgetCrossing(c);
     } else {
-      // one the prediction missed (normalised: a bad one is none)
+      // one the prediction missed
       quatThen(TURN_NONE, _crossBack, _crossBack);
       clTurnView(_crossBack);
+    }
+  }
+  // the crossings waiting whose turns were among those lost, made before
+  // the first one here: forgotten as they are, not turned back
+  if (lost > 0 && first) {
+    while (_crossCount > 0 && _crossSeq[0] < firstSeq - CROSS_SLACK) {
+      clForgetCrossing(0);
     }
   }
   _teleports = newest;
