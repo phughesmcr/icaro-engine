@@ -111,6 +111,7 @@ applies after a reload. Automatic and WebGPU start the same way today.
 | --- | --- | --- | --- |
 | Fence textures, lit water (`r_litwater`), entity `.scale` | QS, IW | done | |
 | Fog and skyboxes | QS, IW | done | |
+| Texture filtering (`gl_texturemode`) and anisotropy (`gl_texture_anisotropy`) | QS, IW | done | Options, Texture Filtering flips Ironwail's Classic (`GL_NEAREST_MIPMAP_LINEAR`) and Smooth (`GL_LINEAR_MIPMAP_LINEAR`); the default stays GLQuake's `GL_LINEAR_MIPMAP_NEAREST`. Three.js applies anisotropy only in Smooth |
 | Skyrooms | QSS, FTE | done | not in VR |
 | Sky worked out for each pixel, so it has no ripples at its seams | QS, IW | done | |
 | `r_softemu`, `r_scale`, `r_showtris`, `r_showbboxes` | IW | done | `r_softemu 2` looks like 3 |

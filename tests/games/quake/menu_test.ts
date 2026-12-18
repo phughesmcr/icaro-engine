@@ -1164,6 +1164,37 @@ Deno.test("the options sliders publish their cvars' values and ends", async () =
   }
 });
 
+Deno.test("Texture Filtering flips between Ironwail's Classic and Smooth modes", async () => {
+  const { drawTextureModeF } = await import("../../../src/ui/draw_init.ts");
+  const tf = await import("../../../src/render/shared/texture_filter.ts");
+  if (!cmd.cmdExists("gl_texturemode")) {
+    cmd.cmdAddCommand("gl_texturemode", drawTextureModeF);
+  }
+  const saved = { ...tf.glTexFilter };
+  TC_BindClient({ sLocalSound: () => {} });
+  const press = () => {
+    menu_dispatch.mKeydown(keyCodes.K_ENTER);
+    cmd.cbufExecute();
+    return tf.glTexFilter.glFilterMin;
+  };
+  try {
+    // GLQuake's default, which the toggle shows as on
+    tf.glTexFilter.glFilterMin = tf.GL_LINEAR_MIPMAP_NEAREST;
+    tf.glTexFilter.glFilterMax = tf.GL_LINEAR;
+    cmd.cmdExecuteString("menu_options");
+    cursorTo("options.texture_filtering");
+    assertEqual(press(), tf.GL_NEAREST_MIPMAP_LINEAR, "off: Classic");
+    assertEqual(press(), tf.GL_LINEAR_MIPMAP_LINEAR, "on: Smooth, trilinear");
+    assertEqual(tf.glTexFilter.glFilterMax, tf.GL_LINEAR, "linear magnify");
+    assertEqual(press(), tf.GL_NEAREST_MIPMAP_LINEAR, "off again");
+  } finally {
+    Object.assign(tf.glTexFilter, saved);
+    keyState.keyDest = keyCodes.key_game;
+    menuState.mState = menu_state_ns.m_none;
+    TC_BindClient();
+  }
+});
+
 // What each Advanced page row prints as its value, top to bottom: white text
 // that starts at ADV_VALUE_X (the page's title starts left of it)
 function drawnAdvValues() {

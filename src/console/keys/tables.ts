@@ -83,6 +83,22 @@ import {
   K_JOY2,
   K_JOY3,
   K_JOY4,
+  K_KP_5,
+  K_KP_DEL,
+  K_KP_DOWNARROW,
+  K_KP_END,
+  K_KP_ENTER,
+  K_KP_HOME,
+  K_KP_INS,
+  K_KP_LEFTARROW,
+  K_KP_MINUS,
+  K_KP_PGDN,
+  K_KP_PGUP,
+  K_KP_PLUS,
+  K_KP_RIGHTARROW,
+  K_KP_SLASH,
+  K_KP_STAR,
+  K_KP_UPARROW,
   K_LEFTARROW,
   K_LSHOULDER,
   K_LSHOULDER_ALT,
@@ -130,7 +146,10 @@ import {
   K_XBUTTON_ALT,
   K_YBUTTON,
   K_YBUTTON_ALT,
+  KEY_COUNT,
 } from "../../platform/key_codes.ts";
+
+export { KEY_COUNT };
 
 /** Maximum length (in bytes, including prompt and NUL terminator) of a console line. */
 export const MAXCMDLINE = 256;
@@ -140,9 +159,6 @@ export const MAXCMDLINE = 256;
  * @see QuakeSpasm Quake/keys.h CMDLINES
  */
 export const CMDLINES = 64;
-
-/** Number of key slots in keybinding and key-state lookup tables (`0..255`). */
-export const KEY_COUNT = 256;
 
 /**
  * Bind maps of the client program's own layer
@@ -196,7 +212,7 @@ const defaultKeyTables: KeyTables = createKeyTables();
  */
 export const keyLines: Uint8Array[] = defaultKeyTables.keyLines;
 
-/** Default 256-slot keybinding table (`WinQuake/keys.c`). */
+/** Default `KEY_COUNT`-slot keybinding table (`WinQuake/keys.c`). */
 export const keybindings: (string | null)[] = defaultKeyTables.keybindings;
 
 /** The default tables' client program binds (see `KeyTables.layers`). */
@@ -344,6 +360,25 @@ const keynames: readonly KeyNameEntry[] = [
   { name: "PADDLE3_ALT", keynum: K_PADDLE3_ALT },
   { name: "PADDLE4_ALT", keynum: K_PADDLE4_ALT },
   { name: "TOUCHPAD_ALT", keynum: K_TOUCHPAD_ALT },
+  // QuakeSpasm and Ironwail: the keypad. KP_NUMLOCK is Ironwail's other name
+  // for NUMLOCK; the binds are written as NUMLOCK.
+  { name: "KP_NUMLOCK", keynum: K_NUMLOCK },
+  { name: "KP_SLASH", keynum: K_KP_SLASH },
+  { name: "KP_STAR", keynum: K_KP_STAR },
+  { name: "KP_MINUS", keynum: K_KP_MINUS },
+  { name: "KP_HOME", keynum: K_KP_HOME },
+  { name: "KP_UPARROW", keynum: K_KP_UPARROW },
+  { name: "KP_PGUP", keynum: K_KP_PGUP },
+  { name: "KP_PLUS", keynum: K_KP_PLUS },
+  { name: "KP_LEFTARROW", keynum: K_KP_LEFTARROW },
+  { name: "KP_5", keynum: K_KP_5 },
+  { name: "KP_RIGHTARROW", keynum: K_KP_RIGHTARROW },
+  { name: "KP_END", keynum: K_KP_END },
+  { name: "KP_DOWNARROW", keynum: K_KP_DOWNARROW },
+  { name: "KP_PGDN", keynum: K_KP_PGDN },
+  { name: "KP_ENTER", keynum: K_KP_ENTER },
+  { name: "KP_INS", keynum: K_KP_INS },
+  { name: "KP_DEL", keynum: K_KP_DEL },
   // QuakeSpasm: a raw backquote or tilde may toggle the console
   { name: "BACKQUOTE", keynum: 96 },
   { name: "TILDE", keynum: 126 },
