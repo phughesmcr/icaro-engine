@@ -139,8 +139,19 @@ function _getBlackTexture(): THREE.DataTexture {
 }
 
 // What a world material samples while it has no diffuse or fullbright map
-let _noDiffuseTex: THREE.DataTexture | null = null;
-let _noFullbrightTex: THREE.DataTexture | null = null;
+const _noDiffuseTex: (THREE.DataTexture | null)[] = [null, null];
+const _noFullbrightTex: (THREE.DataTexture | null)[] = [null, null];
+
+/** Whether game textures are nearest both ways: gl_texturemode GL_NEAREST. */
+function _nearestMode(): boolean {
+  return glTexFilter.glFilterMin === GL_NEAREST &&
+    glTexFilter.glFilterMax === GL_NEAREST;
+}
+
+function _nearestBothWays(tex: THREE.Texture): boolean {
+  return tex.minFilter === THREE.NearestFilter &&
+    tex.magFilter === THREE.NearestFilter;
+}
 
 /**
  * One texel for a map a world material doesn't have yet, wrapped and filtered
@@ -151,7 +162,10 @@ let _noFullbrightTex: THREE.DataTexture | null = null;
  * after a clamped one the real map would show on its first repeat only. With
  * one level the mipmap filter changes nothing else.
  */
-function _worldPlaceholder(value: number): THREE.DataTexture {
+function _worldPlaceholder(
+  value: number,
+  unfilterable: boolean,
+): THREE.DataTexture {
   const tex = new THREE.DataTexture(
     new Uint8Array(4).fill(value),
     1,
@@ -160,41 +174,77 @@ function _worldPlaceholder(value: number): THREE.DataTexture {
   );
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.minFilter = THREE.NearestMipmapNearestFilter;
+  tex.minFilter = unfilterable ?
+    THREE.NearestFilter :
+    THREE.NearestMipmapNearestFilter;
+  tex.magFilter = unfilterable ? THREE.NearestFilter : THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
 }
 
 /**
- * A texture node of a shared shape, holding `tex` until a material binds its
- * own. three keys a build on the node's current texture's type and filters,
- * which is the last material's, not the one about to draw: with materials of
- * one shape binding textures between builds, the same shape would key
- * differently from one draw to the next. The key here holds what the shader
- * depends on: whether WebGPU reads the texture without a sampler
- * (WGSLNodeBuilder.isUnfilterable; nearest both ways), which for a game
- * texture is gl_texturemode being GL_NEAREST (glCreateRGBA, definitions.ts
- * glUpdateTextureFiltering, which rebuilds the shaders when it changes).
+ * The material whose state a draw takes its values from: the material itself,
+ * or the one a stand-in draws for (view_buffers.ts rStandInMaterial), which
+ * borrows its nodes but has no state of its own.
  */
-function _sharedTexNode(tex: THREE.Texture): TexNode {
-  const node: TexNode = texture(tex, uv());
+function _stateSource(material: THREE.Material | null): THREE.Material | null {
+  const source = material?.userData?.quakeSource as THREE.Material | undefined;
+  return source ?? material;
+}
+
+/**
+ * Makes `standin`, a material that draws with nodes borrowed from `source`, take
+ * its per-material values from `source` as well.
+ */
+export function glBorrowMaterialState(
+  standin: THREE.Material,
+  source: THREE.Material,
+): void {
+  standin.userData.quakeSource = source;
+}
+
+/**
+ * A texture node of a shared shape, holding a placeholder from `placeholder`
+ * until a material binds its own. three keys a build on the node's current
+ * texture's type and filters, which is the last material's, not the one about
+ * to draw, so the key here holds what the shader depends on instead: whether
+ * WebGPU reads the texture without a sampler (WGSLNodeBuilder.isUnfilterable;
+ * nearest both ways). For a game texture that is gl_texturemode being
+ * GL_NEAREST (glCreateRGBA, and definitions.ts glUpdateTextureFiltering, which
+ * rebuilds the shaders when it changes). A build is made with the texture the
+ * node holds, so the key swaps in a placeholder when the node holds a texture
+ * the key doesn't describe (the last material's, or the missing-texture
+ * checkerboard, which is nearest both ways in any mode).
+ */
+function _sharedTexNode(
+  placeholder: (unfilterable: boolean) => THREE.Texture,
+): TexNode {
+  const node: TexNode = texture(placeholder(_nearestMode()), uv());
   node.customCacheKey = function (this: TexNode): number {
-    const unfilterable = glTexFilter.glFilterMin === GL_NEAREST &&
-      glTexFilter.glFilterMax === GL_NEAREST;
+    const unfilterable = _nearestMode();
+    if (_nearestBothWays(this.value) !== unfilterable) {
+      this.value = placeholder(unfilterable);
+    }
     return this.id * 2 + (unfilterable ? 1 : 0);
   };
   return node;
 }
 
-function _getNoDiffuseTexture(): THREE.DataTexture {
-  if (_noDiffuseTex === null) _noDiffuseTex = _worldPlaceholder(255);
-  return _noDiffuseTex;
+// Filtered as the game's textures are now (_nearestMode), which is how a
+// shared node's build, made while it holds one, is keyed (_sharedTexNode)
+function _getNoDiffuseTexture(
+  unfilterable: boolean = _nearestMode(),
+): THREE.DataTexture {
+  const i = unfilterable ? 1 : 0;
+  return _noDiffuseTex[i] ??= _worldPlaceholder(255, unfilterable);
 }
 
-function _getNoFullbrightTexture(): THREE.DataTexture {
-  if (_noFullbrightTex === null) _noFullbrightTex = _worldPlaceholder(0);
-  return _noFullbrightTex;
+function _getNoFullbrightTexture(
+  unfilterable: boolean = _nearestMode(),
+): THREE.DataTexture {
+  const i = unfilterable ? 1 : 0;
+  return _noFullbrightTex[i] ??= _worldPlaceholder(0, unfilterable);
 }
 
 // Shared engine-wide TSL uniforms (allocated once, Golden Rule #4). Each is set
@@ -605,7 +655,7 @@ function _worldShape(
 
   // Each texture node starts with a texture of its own: nodes holding the
   // same texture are one uniform to the builder.
-  const diffuse: TexNode = _sharedTexNode(_getNoDiffuseTexture());
+  const diffuse: TexNode = _sharedTexNode(_getNoDiffuseTexture);
   const hasDiffuse: FloatUniform = uniform(0);
   const diffuseRgb = mix(vec3(1.0), diffuse.rgb, hasDiffuse);
   const diffuseAlpha = mix(float(1.0), diffuse.a, hasDiffuse);
@@ -621,7 +671,7 @@ function _worldShape(
       },
       null,
     );
-    const fullbright: TexNode = _sharedTexNode(_getNoFullbrightTexture());
+    const fullbright: TexNode = _sharedTexNode(_getNoFullbrightTexture);
     const hasFullbright: FloatUniform = uniform(0);
     lit = { fullbright, hasFullbright, planes, dlight };
 
@@ -653,8 +703,8 @@ function _worldShape(
   const made = shape;
   // one update binds the shape's nodes: any node of the graph would do
   diffuse.onObjectUpdate(({ material }) => {
-    const state = (material as Partial<WorldNodeMaterial>).userData
-      ?.quakeWorld;
+    const state = (_stateSource(material) as Partial<WorldNodeMaterial>)
+      .userData?.quakeWorld;
     if (state !== undefined) _bindWorldShape(made, state);
   });
   _worldShapes.set(key, shape);
@@ -1262,8 +1312,8 @@ function _aliasShape(skinned: boolean): AliasShape {
 
   // Each texture node starts with a texture of its own: nodes holding the
   // same texture are one uniform to the builder.
-  const diffuse: TexNode = _sharedTexNode(_getNoDiffuseTexture());
-  const fullbright: TexNode = _sharedTexNode(_getNoFullbrightTexture());
+  const diffuse: TexNode = _sharedTexNode(_getNoDiffuseTexture);
+  const fullbright: TexNode = _sharedTexNode(_getNoFullbrightTexture);
   const hasMap: FloatUniform = uniform(0);
   const hasFullbright: FloatUniform = uniform(0);
   const baseColor: ColorUniform = uniform(new THREE.Color());
@@ -1328,11 +1378,11 @@ function _aliasShape(skinned: boolean): AliasShape {
     pose1,
     pose2,
   };
-  // one update binds the shape's nodes: any node of the graph would do
-  diffuse.onObjectUpdate(({ material }) => {
-    if ((material as AliasMaterial | null)?.isAliasMaterial === true) {
-      _bindAliasShape(shape, (material as AliasMaterial)._state);
-    }
+  // one update binds the shape's nodes: any node of the graph would do, and a
+  // stand-in that borrows only the vertex nodes (view_buffers.ts) has `lerp`
+  lerp.onObjectUpdate(({ material }) => {
+    const source = _stateSource(material) as AliasMaterial | null;
+    if (source?.isAliasMaterial === true) _bindAliasShape(shape, source._state);
   });
   _aliasShapes[skinned ? 1 : 0] = shape;
   return shape;
@@ -1352,6 +1402,7 @@ const _aliasAccessors: PropertyDescriptorMap & ThisType<AliasMaterial> = {
       this._state.skin = skin;
     },
     configurable: true,
+    enumerable: false,
   },
   fullbrightMap: {
     get() {
@@ -1361,6 +1412,7 @@ const _aliasAccessors: PropertyDescriptorMap & ThisType<AliasMaterial> = {
       this._state.fullbright = tex;
     },
     configurable: true,
+    enumerable: false,
   },
   hasLighting: {
     get() {
@@ -1370,6 +1422,7 @@ const _aliasAccessors: PropertyDescriptorMap & ThisType<AliasMaterial> = {
       this._state.lit = enabled;
     },
     configurable: true,
+    enumerable: false,
   },
   lerpBlend: {
     get() {
@@ -1379,12 +1432,14 @@ const _aliasAccessors: PropertyDescriptorMap & ThisType<AliasMaterial> = {
       this._state.lerp = blend;
     },
     configurable: true,
+    enumerable: false,
   },
   boneTexture: {
     get() {
       return this._state.bones;
     },
     configurable: true,
+    enumerable: false,
   },
 };
 
@@ -1699,7 +1754,7 @@ const SCRIPT_BLEND_FACTORS = {
  * PointsNodeMaterial + pointUV avoids WebGPU's 1px point-primitive cap and
  * invalid WGSL gl_PointCoord emission while running identically on WebGPU
  * and WebGL2:
- * - Instanced per-particle world position & linear RGB color attributes
+ * - Instanced per-particle world position & RGBA8 sRGB color attributes
  * - Round/square sprite texture sampled via quad uv()
  * - Quake's R_DrawParticles depth-based size scaling (qscale) with WebXR
  *   _uParticleUnits support
@@ -1737,9 +1792,17 @@ export function glCreateParticleMaterial(
     float(1.0).add(qdepth.mul(0.004)),
   );
   material.scaleNode = uSize.mul(qscale);
+  // The attribute is the pool's RGBA8 bytes, normalized on fetch; the sRGB
+  // palette colour is decoded to linear here, once per vertex.
   material.colorNode = colorAttribute !== null ?
     texNode.rgb.mul(
-      instancedDynamicBufferAttribute(colorAttribute, "vec3") as Vec3Node,
+      varying(
+        _fromSRGB(
+          (instancedDynamicBufferAttribute(colorAttribute, "vec4") as Vec4Node)
+            .rgb,
+        ),
+        "vParticleColor",
+      ),
     ) :
     texNode.rgb;
   material.opacityNode = texNode.a;

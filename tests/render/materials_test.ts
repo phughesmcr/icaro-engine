@@ -8,6 +8,10 @@ import * as THREE from "three";
 import { RenderTarget, WebGPURenderer } from "three/webgpu";
 import { uniform, uniformArray } from "three/tsl";
 import {
+  GL_NEAREST,
+  glTexFilter,
+} from "../../src/render/shared/texture_filter.ts";
+import {
   glBindWorldMaterial,
   glCreateAliasMaterial,
   glCreateDlightCoronaMaterial,
@@ -503,15 +507,140 @@ Deno.test({
             },
           }),
         );
-      const lit = [worldMesh(red, green), worldMesh(blue, green)];
+      // a lightmap of 0.5 grey: the diffuse colour shows, and only it
+      const grey = colour(128, 128, 128);
+      const hues = (row) =>
+        [row.slice(0, 3), row.slice(4, 7), row.slice(8, 11)]
+          .map((c) => c.map((v) => v >> 6).join()).join(" ");
+      const lit = [worldMesh(red, grey), worldMesh(blue, grey)];
       builds.count = 0;
-      await drawRow(renderer, lit, builds);
+      const wall = await drawRow(renderer, lit, builds);
       assertEqual(builds.count, 1, "builds for two world materials");
+      assert(wall[0] > 0 && wall[1] === 0 && wall[2] === 0, "red wall " + wall);
+      assert(
+        wall[4] === 0 && wall[5] === 0 && wall[6] > 0,
+        "blue wall " + wall,
+      );
       builds.count = 0;
-      await drawRow(renderer, [worldMesh(green, blue)], builds);
+      const pair = await drawRow(renderer, [worldMesh(green, grey)], builds);
       assertEqual(builds.count, 0, "builds for a brush entity's new pair");
+      assert(pair[0] === 0 && pair[1] > 0 && pair[2] === 0, "green " + pair);
+
+      // a fullbright layer adds its colour to the surface's own
+      const dark = colour(0, 0, 0);
+      const glowing = worldMesh(red, dark);
+      glUpdateWorldMaterialTextures(glowing.material, red, blue);
+      builds.count = 0;
+      const glow = await drawRow(
+        renderer,
+        [glowing, worldMesh(red, dark)],
+        builds,
+      );
+      assertEqual(builds.count, 0, "builds for a material with a fullbright");
+      assertEqual(hues(glow), "3,0,3 3,0,0 ", "fullbright added, and none");
+
+      // an animation frame: the same material, another texture, no build
+      const animated = worldMesh(red, grey);
+      await drawRow(renderer, [animated], builds);
+      glUpdateWorldMaterialTextures(animated.material, blue, null);
+      builds.count = 0;
+      const frame = await drawRow(renderer, [animated], builds);
+      assertEqual(builds.count, 0, "builds for an animation frame");
+      assert(
+        frame[0] === 0 && frame[2] > 0,
+        "the next frame is drawn " + frame,
+      );
       assertEqual(errors.join("\n"), "", "console");
     }),
+});
+
+// A texture of two texels, red and blue. Drawn over one pixel, a texture read
+// with its filter is the mean of them, and one read at level 0 without a
+// sampler (three's isUnfilterable: nearest both ways) is one of them.
+function twoTexels(min, mag) {
+  const t = new THREE.DataTexture(
+    new Uint8Array([255, 0, 0, 255, 0, 0, 255, 255]),
+    2,
+    1,
+    THREE.RGBAFormat,
+  );
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.minFilter = min;
+  t.magFilter = mag;
+  t.needsUpdate = true;
+  return t;
+}
+
+const modelOf = (alias, map) => {
+  const material = glCreateAliasMaterial({ map, hasLighting: false });
+  material.side = THREE.DoubleSide;
+  return new THREE.Mesh(alias, material);
+};
+
+const aliasSquare = () =>
+  square({
+    position: [3, null],
+    normal: [3, 0],
+    uv: [2, null],
+    pose1: [3, null],
+    normal1: [3, 0],
+  });
+
+// one shape's build is the same whichever texture the node held when it was
+// made, and whichever texture the one drawn before it was
+Deno.test({
+  name:
+    "materials of one kind are filtered as their own texture is, after a nearest one",
+  ignore: adapter === null,
+  fn: async () => {
+    const alias = aliasSquare();
+    const nearest = twoTexels(THREE.NearestFilter, THREE.NearestFilter);
+    // the missing-texture checkerboard is nearest both ways, and is bound last
+    await withWebGPU(async (renderer) => {
+      await drawRow(renderer, [modelOf(alias, nearest)], { count: 0 });
+    });
+    await withWebGPU(async (renderer, errors) => {
+      const linear = twoTexels(
+        THREE.LinearMipmapLinearFilter,
+        THREE.LinearFilter,
+      );
+      linear.generateMipmaps = true;
+      const [r, g, b] = await drawRow(
+        renderer,
+        [modelOf(alias, linear)],
+        { count: 0 },
+      );
+      assert(r > 32 && b > 32 && g === 0, "a blend of the texels " + [r, g, b]);
+      assertEqual(errors.join("\n"), "", "console");
+    });
+  },
+});
+
+Deno.test({
+  name:
+    "materials of one kind are read at level 0 when gl_texturemode is GL_NEAREST",
+  ignore: adapter === null,
+  fn: async () => {
+    const { glFilterMin, glFilterMax } = glTexFilter;
+    glTexFilter.glFilterMin = GL_NEAREST;
+    glTexFilter.glFilterMax = GL_NEAREST;
+    try {
+      await withWebGPU(async (renderer, errors) => {
+        const alias = aliasSquare();
+        const nearest = twoTexels(THREE.NearestFilter, THREE.NearestFilter);
+        const [r, g, b] = await drawRow(
+          renderer,
+          [modelOf(alias, nearest)],
+          { count: 0 },
+        );
+        assert(g === 0 && (r === 0) !== (b === 0), "one texel " + [r, g, b]);
+        assertEqual(errors.join("\n"), "", "console");
+      });
+    } finally {
+      glTexFilter.glFilterMin = glFilterMin;
+      glTexFilter.glFilterMax = glFilterMax;
+    }
+  },
 });
 
 /** A geometry of one triangle with attributes of [array type, size, normalized]. */
@@ -607,7 +736,7 @@ function viewCases() {
     makeTex(),
     1,
     new THREE.InstancedBufferAttribute(new Float32Array(3), 3),
-    new THREE.InstancedBufferAttribute(new Float32Array(3), 3),
+    new THREE.InstancedBufferAttribute(new Uint8Array(4), 4, true),
   ));
   particle.count = 1;
   const script = (source, blend) =>

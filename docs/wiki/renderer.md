@@ -202,6 +202,9 @@ Movement:
 
 Particles:
 
+- id's particles upload the fx pool's RGBA8 colours as they are, 4 bytes each, and
+  the material decodes the sRGB to linear in the vertex stage; there is no
+  per-frame colour loop.
 - With a skyroom on screen, rain and snow fall from the surfaces that either view
   sees; in Quakespasm-Spiked the sky outside stops.
 - Scripted particles add nothing while the game is paused; Quakespasm-Spiked keeps

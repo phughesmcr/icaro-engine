@@ -225,9 +225,14 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     );
     assertEqual(
       big.userData.colorAttribute.array.length,
-      20000 * 3,
+      20000 * 4,
       "color buffer size",
     );
+    // The colours upload as the pool's own RGBA8 bytes, decoded in the shader
+    const colors = big.userData.colorAttribute;
+    assertEqual(colors.array instanceof Uint8Array, true, "RGBA8 colours");
+    assertEqual(colors.itemSize, 4, "four bytes a particle");
+    assertEqual(colors.normalized, true, "normalized to [0, 1]");
 
     // Re-initialising at the same size keeps the mesh and its buffers
     rInitParticles();

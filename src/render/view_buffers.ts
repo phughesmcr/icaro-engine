@@ -22,6 +22,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
+import { glBorrowMaterialState } from "./materials.ts";
 import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 import { rWarmupPending } from "./warmup.ts";
@@ -101,6 +102,7 @@ function rStandInMaterial(source: SourceMaterial): MeshBasicNodeMaterial {
     standin?.material.dispose();
     const material = rBuffersMaterial();
     material.positionNode = positionNode;
+    glBorrowMaterialState(material, source);
     if (cutout === true) {
       // the source's texel alpha, for its alpha test
       let alpha: Node<"float"> = float(1);
