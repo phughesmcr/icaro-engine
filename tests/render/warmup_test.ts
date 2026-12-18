@@ -146,11 +146,52 @@ Deno.test("a second R_WarmupStart supersedes the first", async () => {
     let second = 0;
     rWarmupWhenReady(() => second++);
 
+    await flush();
+    check(r.calls.length === 1, "overlapped the compile in flight");
+
+    r.resolveAll();
+    await flush();
+    check(r.calls.length === 2, "the new warm-up should then compile");
+    check(r.calls[1].output !== null, "for the view's target");
+    check(r.calls[1].depth === true, "which has depth");
+    check(r.output === null && r.depth === false, "frames go on as before");
+    check(first === 0 && second === 0, "no plaque callback yet");
+
     r.resolveAll();
     await flush();
     check(first === 0, "the superseded callback must not run");
     check(second === 1, "the new callback should run once, ran " + second);
   });
+});
+
+Deno.test("no R_WarmupStart overlaps the compile in flight", async () => {
+  const supersede = {
+    "two more starts": () => rWarmupStart(level),
+    "a cancel": () => rWarmupCancel(),
+    "a start with no map": () => rWarmupStart(null),
+  };
+  for (const [name, between] of Object.entries(supersede)) {
+    await withFake(async (r) => {
+      rWarmupStart(level);
+      between();
+      rWarmupStart(level);
+      await flush();
+      check(r.calls.length === 1, name + ": overlapped");
+
+      // a failed compile must not hold up the next
+      r.rejectNext(new Error("disposed during compile"));
+      await flush();
+      check(r.calls.length === 2, name + ": calls " + r.calls.length);
+      check(rWarmupPending() === true, name + ": the last is still compiling");
+      r.resolveAll();
+      await flush();
+      check(rWarmupPending() === false, name + ": still pending");
+
+      // nothing in flight: the next starts at once
+      rWarmupStart(level);
+      check(r.calls.length === 3, name + ": deferred with nothing in flight");
+    });
+  }
 });
 
 Deno.test("the wait is capped at R_WARMUP_MAX_WAIT_MS", async () => {

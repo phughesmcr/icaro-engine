@@ -33,6 +33,15 @@ export interface QSocket {
   lost: boolean;
   /** web-only: why it died, as fixed text for the server's log, or "" */
   lostReason: string;
+  /**
+   * Server side: the 16 bytes of the client's hello (HELLO_SECRET_BYTES), which
+   * name its place in the room, or null for a connection that sent none (the
+   * local client). Kept per socket and per client only: never logged, shown or
+   * saved.
+   */
+  resumeSecret: Uint8Array | null;
+  /** web-only: a full room let it in for a returning guest (netResumeQueued) */
+  resumeAdmitted: boolean;
   canSend: boolean;
   driver: number;
   /** the driver's own connection state (C: void *driverdata) */
@@ -112,7 +121,13 @@ export interface NetPort {
   szClear: (buf: SizeBufLike) => void;
   szWrite: (buf: SizeBufLike, data: ArrayLike<number>, length: number) => void;
   /** driver: the caller's index in netDrivers, which its init was given */
-  newQSocket: (driver: number, pending?: number) => QSocket | null;
+  newQSocket: (
+    driver: number,
+    pending?: number,
+    secret?: Uint8Array | null,
+  ) => QSocket | null;
+  /** whether a kick keeps this hello secret out (netRefuseSecret) */
+  secretRefused: (secret: Uint8Array | null) => boolean;
   freeQSocket: (sock: QSocket) => void;
   quietConnect: () => boolean;
   clcDisconnect: number;
@@ -151,7 +166,7 @@ export const netMessage: SizeBufLike = {
 // Game packets: [magic:u8][sequence:u32le][ack:u32le][quake payload]
 //
 // Connect handshake: the first reliable message in each direction.
-//   client -> server: "ICARO" [revision:u8]
+//   client -> server: "ICARO" [revision:u8] [secret:16 bytes], 22 bytes in all
 //   server -> client: "ICARO" [revision:u8] [status:u8] [reason: utf-8]
 //
 // The revision byte is ICARO_REVISION (protocol_defs.ts), the same number
@@ -174,7 +189,7 @@ export const NET_MAX_PACKET_BYTES = NET_MAXMESSAGE + NET_PACKET_HEADER_BYTES;
  * svc_serverinfo. It is declared here, in the platform layer, because the
  * handshake is; protocol_defs.ts re-exports it with the history of each bump.
  */
-export const ICARO_REVISION = 17;
+export const ICARO_REVISION = 18;
 
 export const HANDSHAKE_ACCEPT = 0;
 export const HANDSHAKE_REJECT = 1;
@@ -198,11 +213,32 @@ function _hasHandshakeMagic(
   return true;
 }
 
-/** Client hello: one message. */
-export function netBuildHello(): Uint8Array<ArrayBuffer> {
-  const payload = new Uint8Array(HANDSHAKE_MAGIC_BYTES + 1);
+/** QSocket.lostReason of a connection that went silent (net_messagetimeout) */
+export const NET_LOST_TIMEOUT =
+  "timed out, nothing came for net_messagetimeout";
+
+/** Bytes of the secret a hello carries, right after the revision. */
+export const HELLO_SECRET_BYTES = 16;
+
+/** A revision-18 hello is always this long: magic, revision, the secret. */
+export const HELLO_BYTES = HANDSHAKE_MAGIC_BYTES + 1 + HELLO_SECRET_BYTES;
+
+/**
+ * Client hello: one message, [magic][revision][secret:16]. The secret names
+ * the client's place in the room it joins, so the server can hold it while
+ * the connection is down (sv_holdtime). It is the client's own random bytes
+ * for that room, made once and kept (src/net/resume_secret.ts).
+ */
+export function netBuildHello(
+  secret: Uint8Array,
+): Uint8Array<ArrayBuffer> {
+  if (secret.length !== HELLO_SECRET_BYTES) {
+    throw new Error("a hello's secret is " + HELLO_SECRET_BYTES + " bytes");
+  }
+  const payload = new Uint8Array(HELLO_BYTES);
   payload.set(HANDSHAKE_MAGIC, 0);
   payload[HANDSHAKE_MAGIC_BYTES] = ICARO_REVISION;
+  payload.set(secret, HANDSHAKE_MAGIC_BYTES + 1);
   return payload;
 }
 
@@ -218,6 +254,17 @@ export function netParseHello(
   }
 
   return payload[HANDSHAKE_MAGIC_BYTES];
+}
+
+/**
+ * The secret of a hello that netParseHello took as this revision's: a copy,
+ * or null when its length isn't HELLO_BYTES exactly.
+ */
+export function netParseHelloSecret(
+  payload: Uint8Array,
+): Uint8Array | null {
+  if (payload.length !== HELLO_BYTES) return null;
+  return payload.slice(HANDSHAKE_MAGIC_BYTES + 1, HELLO_BYTES);
 }
 
 /**
@@ -301,7 +348,8 @@ export const netDefaults: Readonly<NetPort> = Object.freeze({
     }
     buf.cursize += n;
   },
-  newQSocket: (_driver: number, _pending = 0) => null,
+  newQSocket: () => null,
+  secretRefused: () => false,
   freeQSocket: (_sock: QSocket) => {},
   quietConnect: () => false,
   clcDisconnect: 2,

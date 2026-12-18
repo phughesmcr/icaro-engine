@@ -13,7 +13,11 @@ import {
   key_game,
   key_menu,
 } from "../../platform/key_codes.ts";
-import { comListGameDirs, comListMaps } from "../../fs/game_files.ts";
+import {
+  comBaseGameDirName,
+  comListGameDirs,
+  comListMaps,
+} from "../../fs/game_files.ts";
 import { hostClientMapName } from "../../host/commands/console_info.ts";
 import {
   hostGameName,
@@ -608,8 +612,9 @@ function mModsInit() {
 
   const current = hostGameName().toLowerCase();
   const names = comListGameDirs();
-  // id1 is the way back from a mod
-  if (!names.some((name) => name.toLowerCase() === "id1")) names.push("id1");
+  // the base's own directory (id1, or Icaro's icaro) is the way back from a mod
+  const base = comBaseGameDirName();
+  if (!names.some((name) => name.toLowerCase() === base)) names.push(base);
   names.sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1);
 
   let cursor = -1;
@@ -618,7 +623,7 @@ function mModsInit() {
     const lower = name.toLowerCase();
     const active = lower === current;
     if (active) cursor = modsmenu.items.length;
-    else others = true; // id1 too, which is the way back
+    else others = true; // the base's too, which is the way back
     mListMenuAdd(modsmenu, name, mapsGame.dirTitle(lower), active);
   }
 

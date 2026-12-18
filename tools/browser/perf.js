@@ -204,7 +204,15 @@ function census() {
     triangles: renderer.info.render.triangles,
     geometries: renderer.info.memory.geometries,
     textures: renderer.info.memory.textures,
+    renderTargets: renderer.info.memory.renderTargets,
   };
+  // three.js's estimates of what it holds on the GPU: total and texturesSize
+  // become gpuTotalBytes and gpuTexturesBytes, and so on
+  for (const [key, value] of Object.entries(renderer.info.memory)) {
+    if (key !== "total" && !key.endsWith("Size")) continue;
+    const name = key.replace(/Size$/, "");
+    c[`gpu${name[0].toUpperCase()}${name.slice(1)}Bytes`] = value;
+  }
   globalThis.scene.traverse((o) => {
     c.objects++;
     if (o.isBatchedMesh === true) c.batchedMeshes++;
@@ -467,6 +475,8 @@ function git(...args) {
   }
 }
 
+const megabytes = (bytes) => round(bytes / 1048576, 1);
+
 /** CDP Performance.getMetrics as { name: value }. */
 async function metrics(cdp) {
   const { metrics } = await cdp.send("Performance.getMetrics");
@@ -476,7 +486,7 @@ async function metrics(cdp) {
 /** JS heap in use after a forced full GC, MB. */
 async function heapAfterGc(cdp) {
   await cdp.send("HeapProfiler.collectGarbage");
-  return round((await metrics(cdp)).JSHeapUsedSize / 1048576, 1);
+  return megabytes((await metrics(cdp)).JSHeapUsedSize);
 }
 
 /**
@@ -827,13 +837,17 @@ async function runSustain(context, profile, renderer) {
       ...stats(run.stamps),
       engineFrameMs: uncapped ? round(elapsed / (await count() - f0), 3) : null,
       gpuMs: gpuStats({ ...run, passes: 1 })?.medianMs ?? null,
+      gpuTotalBytes: await page.evaluate(() =>
+        globalThis.renderer.info.memory.total
+      ),
       thermals: thermals(),
     };
     buckets.push(bucket);
     console.log(
       `${String(bucket.atSeconds).padStart(4)} s  median ${bucket.medianMs} ` +
         `ms  p95 ${bucket.p95Ms} ms  slow ${bucket.slowFrames}  engine ` +
-        `${bucket.engineFrameMs} ms  gpu ${bucket.gpuMs} ms  thermal ` +
+        `${bucket.engineFrameMs} ms  gpu ${bucket.gpuMs} ms  gpu mem ` +
+        `${megabytes(bucket.gpuTotalBytes)} MB  thermal ` +
         `${bucket.thermals?.status}  skin ${bucket.thermals?.celsius.SKIN}  ` +
         `battery ${bucket.thermals?.batteryC}`,
     );
@@ -902,6 +916,7 @@ async function runProfile(browser, name, deviceContext) {
           `worst ${result.worstMs} ms  task ${result.main.taskMs} ms  ` +
           `script ${result.main.scriptMs} ms  gc ${result.gc.minor}+` +
           `${result.gc.major}  heap ${result.heap.afterLoadGcMB} MB  ` +
+          `gpu mem ${megabytes(result.censusPeak.gpuTotalBytes)} MB  ` +
           `load ${result.load.ms} ms  ` +
           `(${result.drawingBuffer.join("x")}, ${result.drawCalls} draws, ` +
           `${result.census.visibleBatchedMeshes}/${result.census.batchedMeshes}` +
@@ -1039,7 +1054,9 @@ const report = {
       "(demo); censusMean and censusPeak over the census pass, every " +
       `${CENSUS_EVERY} frames. visible* counts objects whose ancestors are ` +
       "visible too. particles is the live count of r_part.ts's Sprite; " +
-      "dynamic lights are not exposed to the page",
+      "dynamic lights are not exposed to the page. gpu*Bytes are " +
+      "renderer.info.memory: three.js's estimates of what it holds on the " +
+      "GPU, not the driver's figures",
     lowEnd: "approximation only: CDP CPU throttle 4x on the page's main " +
       "thread, DPR 1, 915x412 mobile viewport with touch; the GPU is this " +
       "machine's and is not throttled",

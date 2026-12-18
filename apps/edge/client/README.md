@@ -57,7 +57,7 @@ play surface, for agents on the page) is copied as it is, and the build fails
 without it.
 
 Two paks are always deployed, both Icaro's own: its base, at
-`static/icaro/id1/pak0.pak`, and its engine pak, at `static/icaro/engine.pak`.
+`static/icaro/icaro/pak0.pak`, and its engine pak, at `static/icaro/engine.pak`.
 The build makes them from the tracked files in `content/base/` with
 `deno task
 base-build`'s code (no compiler: `progs.dat` is committed), and the

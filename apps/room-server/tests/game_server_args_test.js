@@ -20,9 +20,10 @@ common.comSetContent(quakeContent);
 const { Room_IsRogue } = await import(
   "../../../src/games/shared/room_config.ts"
 );
-const { GD_GameBaseDirectory } = await import(
-  "../../../src/platform/deno/game_data.ts"
-);
+const { GD_BaseGameDirectory, GD_GameBaseDirectory, GD_ICARO_DIR } =
+  await import(
+    "../../../src/platform/deno/game_data.ts"
+  );
 
 // The directories Host_Init_Server mounts for args, after id1
 function dirsFor(pakPath, args) {
@@ -426,12 +427,43 @@ Deno.test("-ticrate takes a server frame period from 1 to 100 ms", () => {
   assertEqual(ticrate("-ticrate", "fast"), null, "not a number");
 });
 
-Deno.test("the basedir is the pak's directory, or its parent when that is id1", () => {
+Deno.test("the basedir is the pak's directory, or its parent when that is id1 or Icaro's", () => {
   assertEqual(GD_GameBaseDirectory("data/pak0.pak"), "data", "plain");
   assertEqual(GD_GameBaseDirectory("q/ID1/pak0.pak"), "q", "id1, any case");
   assertEqual(GD_GameBaseDirectory("C:\\q\\id1\\pak0.pak"), "C:\\q", "Windows");
   assertEqual(GD_GameBaseDirectory("pak0.pak"), ".", "no directory");
   assertEqual(GD_GameBaseDirectory("id1/pak0.pak"), ".", "bare id1");
+  assertEqual(
+    GD_GameBaseDirectory("d/icaro/icaro/pak0.pak"),
+    "d/icaro",
+    "Icaro's",
+  );
+  assertEqual(
+    GD_GameBaseDirectory("d/quake/quake/pak0.pak"),
+    "d/quake/quake",
+    "a name twice",
+  );
+  assertEqual(
+    GD_GameBaseDirectory("icaro/pak0.pak"),
+    "icaro",
+    "a folder named icaro",
+  );
+  // and the base's own game directory in a basedir
+  assertEqual(
+    GD_BaseGameDirectory(GD_ICARO_DIR),
+    GD_ICARO_DIR + "icaro",
+    "Icaro's base",
+  );
+  assertEqual(
+    GD_BaseGameDirectory("d/icaro/"),
+    "d/icaro/id1",
+    "a data folder named icaro",
+  );
+  assertEqual(
+    GD_BaseGameDirectory("d/librequake"),
+    "d/librequake/id1",
+    "LibreQuake",
+  );
 });
 
 Deno.test("parseArgs: -condebug reaches the engine's argv only when given", () => {

@@ -242,10 +242,10 @@ Deno.test("sw: routes each kind of request", () => {
     [SCOPE + PAK_ENGINE_URL, undefined, "icaropak"],
     [SCOPE + "static/engine.pak", undefined, "passthrough"],
     [ORIGIN + "/static/icaro/engine.pak", undefined, "passthrough"],
-    [SCOPE + "static/icaro/id1/pak1.pak", undefined, "passthrough"],
+    [SCOPE + "static/icaro/icaro/pak1.pak", undefined, "passthrough"],
     [SCOPE + "static/icaro/pak0.pak", undefined, "passthrough"],
-    [SCOPE + "static/icaro/id1/PAK0.PAK", undefined, "passthrough"],
-    [ORIGIN + "/static/icaro/id1/pak0.pak", undefined, "passthrough"],
+    [SCOPE + "static/icaro/icaro/PAK0.PAK", undefined, "passthrough"],
+    [ORIGIN + "/static/icaro/icaro/pak0.pak", undefined, "passthrough"],
     // no other pak is cached, id1's pak0 included
     [SCOPE + "static/pak0.pak", range, "passthrough"],
     [SCOPE + "static/pak0.pak", undefined, "passthrough"],
@@ -472,10 +472,10 @@ Deno.test("sw: this origin's code revalidates the HTTP cache; other fetches keep
   expect(seen, SCOPE + "static/music/track02.ogg", "no-store");
 });
 
-const BASE_URL = SCOPE + "static/icaro/id1/pak0.pak";
+const BASE_URL = SCOPE + "static/icaro/icaro/pak0.pak";
 const BASE_FILES = {
   ...FILES,
-  "/game/static/icaro/id1/pak0.pak": "PACK-icaro-base",
+  "/game/static/icaro/icaro/pak0.pak": "PACK-icaro-base",
 };
 const baseProbe = () =>
   new Request(BASE_URL, { headers: { Range: "bytes=0-3" } });
@@ -514,7 +514,7 @@ Deno.test("sw: the base pak is network first, and offline without a copy is a 40
   const w = loadWorker(BASE_FILES);
   await (await w.fetch(new Request(BASE_URL))).text();
   await w.settle();
-  w.net.files["/game/static/icaro/id1/pak0.pak"] = "PACK-newer";
+  w.net.files["/game/static/icaro/icaro/pak0.pak"] = "PACK-newer";
   await expectResponse(
     await w.fetch(new Request(BASE_URL)),
     200,
@@ -636,7 +636,7 @@ Deno.test("sw: a server error falls back to the stored copy, if there is one", a
   await expectResponse(
     await w.fetch(new Request(BASE_URL)),
     200,
-    BASE_FILES["/game/static/icaro/id1/pak0.pak"],
+    BASE_FILES["/game/static/icaro/icaro/pak0.pak"],
   );
   await expectResponse(
     await w.fetch(new Request(SCOPE + "src/late.js")),

@@ -1,7 +1,12 @@
 // Origin: WinQuake/sv_main.c; Ironwail Quake/sv_main.c; QW/server/sv_user.c
 // A connecting client: serverinfo, movevars and new connections.
 
-import { sysError } from "../platform/sys.ts";
+import {
+  svDropClient,
+  svExpireHeldClients,
+  svHoldClient,
+  svSecretsEqual,
+} from "./client_drop.ts";
 import { svTeleportReset } from "./teleport.ts";
 import type { SizeBufLike } from "../net/framing.ts";
 import { createMovevars, type Movevars } from "../sim/pmove/pmove.ts";
@@ -43,7 +48,8 @@ import {
   svs,
 } from "./state.ts";
 import { coop, deathmatch } from "../sim/rules_cvars.ts";
-import { netCheckNewConnections } from "../net/driver.ts";
+import { netCheckNewConnections, netClose } from "../net/driver.ts";
+import { joinLog } from "../platform/join_log.ts";
 import { netState } from "../net/globals.ts";
 import { prEdictNum, prGetString } from "../vm/progs.ts";
 import { svCsqcReset } from "./csqc.ts";
@@ -328,7 +334,10 @@ export function svTakeSignonAnswer(client: Client): boolean {
  * once for a player each game, not once for each level change.
  * @see WinQuake/sv_main.c SV_ConnectClient
  */
-export function svConnectClient(clientnum: number): void {
+export function svConnectClient(
+  clientnum: number,
+  place: HeldPlace | null = null,
+): void {
   const client = svs.clients[clientnum];
 
   conDPrintf("Client " + client.netconnection!.address + " connected\n");
@@ -350,8 +359,14 @@ export function svConnectClient(clientnum: number): void {
   Object.assign(client, new Client());
   client.netconnection = netconnection;
 
-  client.name = "unconnected";
+  client.name = place !== null ? place.name : "unconnected";
+  client.colors = place !== null ? place.colors : client.colors;
+  // the hello's secret stays with the client, which holds its place by it
+  client.resumeSecret = netconnection !== null ?
+    netconnection.resumeSecret :
+    null;
   client.active = true;
+  client.enteredGame = place !== null && place.entered;
   client.spawned = false;
   client.knowntoqc = false;
   client.edict = prEdictNum(edictnum);
@@ -364,7 +379,10 @@ export function svConnectClient(clientnum: number): void {
 
   client.privileged = false;
 
-  if (sv.loadgame) {
+  if (place !== null) {
+    // the parms it left with (svSaveSpawnparms kept them across a level)
+    client.spawnParms.set(place.spawnParms);
+  } else if (sv.loadgame) {
     for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
       client.spawnParms[i] = savedSpawnParms[i];
     }
@@ -376,31 +394,95 @@ export function svConnectClient(clientnum: number): void {
     }
   }
 
-  svSendServerinfo(client);
+  // its player is still in this level: signing on again, not joining
+  if (place !== null && place.inLevel) svStartSignon(client, true);
+  else svSendServerinfo(client);
+}
+
+/** What a held slot keeps for the client that comes back to it. */
+interface HeldPlace {
+  name: string;
+  colors: number;
+  spawnParms: Float32Array;
+  inLevel: boolean;
+  entered: boolean;
+}
+
+/**
+ * The client whose place secret is: held, or still connected but silent, in
+ * which case its old connection is closed and handed over at once (a reload
+ * or a network change leaves it up until net_messagetimeout). Compares every
+ * client with no early exit. Null when it is nobody's.
+ */
+function svFindPlace(secret: Uint8Array | null): number {
+  let found = -1;
+  for (let i = 0; i < svs.maxclients; i++) {
+    if (svSecretsEqual(svs.clients[i].resumeSecret, secret)) found = i;
+  }
+  if (found === -1) return -1;
+
+  const old = svs.clients[found];
+  if (old.held) return found;
+  // still connected: mid-signon it never was in the game, so it only goes
+  if (svHoldClient(old, true)) return found;
+  svDropClient(old, true, "replaced by its new connection");
+  return -1;
 }
 
 /** @see WinQuake/sv_main.c SV_CheckForNewClients */
 export function svCheckForNewClients() {
+  svExpireHeldClients();
   while (true) {
     const ret = netCheckNewConnections();
     if (ret == null) {
       break;
     }
 
-    // init a new client structure
-    let i;
-    for (i = 0; i < svs.maxclients; i++) {
-      if (!svs.clients[i].active) {
-        break;
+    // a guest coming back to its held place takes it, as if it never left
+    let place: HeldPlace | null = null;
+    let i = svFindPlace(ret.resumeSecret);
+    if (i !== -1) {
+      const held = svs.clients[i];
+      place = {
+        name: held.name,
+        colors: held.colors,
+        spawnParms: held.spawnParms.slice(),
+        inLevel: held.heldInLevel,
+        entered: held.enteredGame,
+      };
+    } else {
+      // init a new client structure: a free slot, else the held place that
+      // has waited longest, whose hold ends with the normal drop
+      for (i = 0; i < svs.maxclients; i++) {
+        if (!svs.clients[i].active && !svs.clients[i].held) break;
+      }
+      if (i === svs.maxclients) {
+        let oldest = -1;
+        for (let j = 0; j < svs.maxclients; j++) {
+          const c = svs.clients[j];
+          if (
+            c.held &&
+            (oldest === -1 || c.heldSince < svs.clients[oldest].heldSince)
+          ) {
+            oldest = j;
+          }
+        }
+        if (oldest !== -1) {
+          svDropClient(svs.clients[oldest], true, "its place was needed");
+          i = oldest;
+        }
       }
     }
 
     if (i === svs.maxclients) {
-      sysError("Host_CheckForNewClients: no free clients");
+      // the room filled between the hello and now
+      joinLog("Join refused", ret.address, "server is full");
+      netClose(ret);
+      continue;
     }
 
     svs.clients[i].netconnection = ret;
-    svConnectClient(i);
+    svConnectClient(i, place);
 
     netState.netActiveConnections++;
   }

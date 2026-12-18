@@ -17,7 +17,7 @@ import {
   K_PAUSE,
   K_SPACE,
 } from "../../../src/platform/key_codes.ts";
-import { keyLines } from "../../../src/console/keys/tables.ts";
+import { keyLines, keyLineString } from "../../../src/console/keys/tables.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -120,7 +120,7 @@ function bind(key, binding) {
 }
 
 function unbindAll() {
-  for (let i = 0; i < 256; i++) keys.keySetBinding(i, "");
+  for (let i = 0; i < keyCodes.KEY_COUNT; i++) keys.keySetBinding(i, "");
 }
 
 Deno.test("punctuation binds go by the key's place, with or without Shift", () => {
@@ -241,10 +241,16 @@ Deno.test("numpad and non-ASCII keys map without aliasing special keys", () => {
     bind(K_PAUSE, "+tb");
     bind(";", "+tc");
 
-    // Numpad 8 is the up arrow (vid_win.c scantokey)
-    dom.document.fire("keydown", makeEvent({ code: "Numpad8", key: "8" }));
-    dom.document.fire("keyup", makeEvent({ code: "Numpad8", key: "8" }));
+    // Numpad 8 is KP_UPARROW; unbound, it is the up arrow (vid_win.c scantokey)
+    const numpad8 = () => {
+      dom.document.fire("keydown", makeEvent({ code: "Numpad8", key: "8" }));
+      dom.document.fire("keyup", makeEvent({ code: "Numpad8", key: "8" }));
+    };
+    numpad8();
     assertEqual(run().join(","), "+ta,-ta", "numpad 8");
+    bind(keyCodes.K_KP_UPARROW, "+tb");
+    numpad8();
+    assertEqual(run().join(","), "+tb,-tb", "numpad 8 bound as KP_UPARROW");
 
     // 'ÿ' is 255 = K_PAUSE; it must not press pause
     dom.document.fire("keydown", makeEvent({ code: "IntlRo", key: "ÿ" }));
@@ -1353,6 +1359,37 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
 
 // iOS and Android send a mousedown before a tap's click. Reaching the body, it
 // closed the menu, and Back's Escape then opened it again.
+Deno.test("outside the game the keypad is the arrows, Enter and editing keys", () => {
+  withFakeDom((dom) => {
+    unbindAll();
+    bind(keyCodes.K_KP_UPARROW, "+tb");
+    run();
+    keys.keyInit(); // console key table
+    keyState.keyDest = keyCodes.key_console;
+    const line = () => keyLineString(keyLines[keyState.editLine], 1);
+    const press = (code, key) => {
+      dom.document.fire("keydown", makeEvent({ code, key }));
+      dom.document.fire("keyup", makeEvent({ code, key }));
+    };
+    press("KeyX", "x");
+    press("KeyY", "y");
+    press("Numpad4", "4");
+    assertEqual(keyState.keyLinePos, 2, "keypad 4 moves the cursor left");
+    press("NumpadDecimal", ".");
+    assertEqual(line(), "x", "keypad . deletes");
+    press("Numpad7", "7");
+    assertEqual(keyState.keyLinePos, 1, "keypad 7 goes home");
+    const editLine = keyState.editLine;
+    press("NumpadEnter", "Enter");
+    assertEqual(keyState.editLine !== editLine, true, "keypad Enter submits");
+    press("Numpad8", "8");
+    assertEqual(line(), "x", "keypad 8 recalls the line");
+    assertEqual(run().includes("+tb"), false, "KP_UPARROW's bind is not run");
+    keyState.keyDest = keyCodes.key_game;
+    unbindAll();
+  });
+});
+
 Deno.test("touch: pressing a button of the page is not a mouse press in the game", () => {
   const oldDest = keyState.keyDest;
   try {

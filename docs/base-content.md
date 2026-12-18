@@ -57,6 +57,7 @@ follows them.
   is under `progs.dat` below).
 - **Name and layout: as proposed.** The basedir is `icaro`, the pak is
   `icaro/id1/pak0.pak`, and the browser parameter is `?base=icaro` (step 7).
+  (The layout was superseded on 2026-12-18: Decisions, below.)
 - **The intro page's default (question 3): the base.** A first visit starts in
   Icaro's base and offers LibreQuake, and the intro page is to be much improved,
   with nothing off the table. The design is
@@ -84,6 +85,15 @@ follows them.
   is now credited as id's palette rather than LibreQuake's copy of it. The pak
   no longer ships LibreQuake's licence text (`docs/librequake-copying`), which
   was there only for the palette.
+
+## Decisions, 2026-12-18
+
+- **The base is its own game directory, not `id1`.** The pak is
+  `icaro/icaro/pak0.pak`, so `com_gamedir` is `icaro` and a mod over the base
+  is `icaro/<mod>/` stacked on `icaro/icaro/`. `icaro/engine.pak` stays beside
+  it, in no game directory. This replaces the 2026-12-03 layout (`icaro/id1/`).
+  Each base has its own saved config. The base's own directory keeps the keys
+  that have no directory in them (`icaro_config`, `icaro_save_<slot>`).
 
 ## What the engine loads, and what happens when it's missing
 
@@ -333,13 +343,13 @@ manifest, or building the pak in the browser at start) are no longer needed.
 
 ### Name, layout and how it's found
 
-The name and layout were decided on 2026-12-03 (Decisions). The base is a
-basedir, like `librequake` and `rerelease`: `icaro/id1/pak0.pak`. Keeping `id1`
-inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
-`?game=<mod>` stack a mod on the base exactly as they do on LibreQuake.
+The name was decided on 2026-12-03 and the layout on 2026-12-18 (Decisions). The
+base is a basedir, like `librequake` and `rerelease`, but its own game directory
+is `icaro/` in place of `id1/`: `icaro/icaro/pak0.pak`. `-game <mod>` and
+`?game=<mod>` stack a mod on it as they do on LibreQuake's `id1`.
 
 - **Data folder (#436)**: `deno task base-build` writes
-  `<data>/icaro/id1/pak0.pak` (no network; it should take well under a second,
+  `<data>/icaro/icaro/pak0.pak` (no network; it should take well under a second,
   not measured). Servers, `headlessInit` (`opts.base`) and
   tools find it there, as they find `<data>/librequake/`.
 - **Tests**: build it in memory and mount it with `comOpenBlobPak`
@@ -347,9 +357,9 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
   no data folder and no task run first. `src/platform/deno/game_data.ts` gains the base's
   constants (`GD_BASE_PAK`, its map roles) beside LibreQuake's.
 - **Browser**: `?base=icaro` (a new `URLCFG_BASE_DIRS` entry, `static/icaro`).
-  In dev, the Vite plugin answers `/static/icaro/id1/pak0.pak` from an in-memory
+  In dev, the Vite plugin answers `/static/icaro/icaro/pak0.pak` from an in-memory
   build, rebuilt when `content/base/` changes, so it needs no task run either.
-  `client-build` writes the built pak into `dist/static/icaro/id1/`. `sw.js`
+  `client-build` writes the built pak into `dist/static/icaro/icaro/`. `sw.js`
   doesn't precache it: it stores it when the page loads it, in a cache of its
   own that survives new builds, and answers from that copy offline.
 - **Name**: `icaro` passes `comGameDirIsValid` today, so a mod could be called

@@ -91,8 +91,9 @@ async function build_base(dir: string): Promise<string> {
   const sources = Base_ReadSources(
     fileURLToPath(new URL("content/base", ROOT)),
   );
-  await Deno.mkdir(dir + "/id1");
-  const pak = dir + "/id1/pak0.pak";
+  // the base's own layout, icaro/icaro/ (game_data.ts GD_BASE_PAK)
+  await Deno.mkdir(dir + "/icaro/icaro", { recursive: true });
+  const pak = dir + "/icaro/icaro/pak0.pak";
   await Deno.writeFile(pak, Base_Build(sources, Base_Progs(sources)));
   return pak;
 }
@@ -147,14 +148,14 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
   }
   argv.push(...args as string[]);
 
-  // The base pak is the session's own build. With a game, the game
-  // directories are the data folder's icaro/<game>, as they are for -base
-  // icaro, and the base is mounted as a sequence (its folder holds only
-  // pak0.pak) so that its folder is the first game directory, id1's, as the
-  // maps listing expects. Without one, only the built pak is mounted.
+  // The base pak is the session's own build, mounted as a sequence (its
+  // folder holds only pak0.pak) so that its folder is the first game
+  // directory, the base's own icaro/, as the maps listing and `game` expect.
+  // With a game, the game directories are the data folder's icaro/<game>, as
+  // they are for -base icaro.
   if (chosen === "icaro") {
     const pak = await build_base(dir);
-    if (games.length === 0) return { pak, pakSequence: false, argv };
+    if (games.length === 0) return { pak, pakSequence: true, argv };
     const { GD_ICARO_DIR } = await import(
       "../../src/platform/deno/game_data.ts"
     );

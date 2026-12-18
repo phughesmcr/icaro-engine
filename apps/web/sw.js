@@ -20,7 +20,7 @@
 //   storage quota free; it still streams.
 //   A rip replaced under the same name stays cached until the site's data is
 //   cleared or MUSIC_CACHE_NAME is bumped.
-// - Icaro's own two paks: the base, static/icaro/id1/pak0.pak
+// - Icaro's own two paks: the base, static/icaro/icaro/pak0.pak
 //   (docs/base-content.md), and the engine pak, static/icaro/engine.pak,
 //   and the paks of a game directory a
 //   fork's build ships (GAME_PAKS, which tools/client-build/build.js fills in
@@ -88,7 +88,7 @@ const MUSIC_MAX_BYTES = 64 * 1024 * 1024;
 const MUSIC_RESERVE_BYTES = 50 * 1024 * 1024;
 const BASE_CACHE_NAME = "icaro-base-v1";
 // Icaro's base pak under the scope (content/base/gen/build.js BASE_PAK_PATH)
-const BASE_PAK = "static/icaro/id1/pak0.pak";
+const BASE_PAK = "static/icaro/icaro/pak0.pak";
 // and its engine pak (content/base/gen/engine_pak.js ENGINE_PAK_PATH), kept with it
 const ENGINE_PAK = "static/icaro/engine.pak";
 // A game directory's paks under the scope, as a build for one names them

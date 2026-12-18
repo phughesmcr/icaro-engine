@@ -381,6 +381,26 @@ export class Client {
   declare rejoining: boolean;
   /** Not in C: the cl.intermission it had when it did, 0 for none */
   declare rejoinIntermission: number;
+  /**
+   * Not in C: the secret of the hello this client came in with (copied from
+   * its socket), which names its place while its connection is down. Per
+   * client only: never logged, listed, saved or recorded. Cleared when the
+   * slot is freed for good.
+   */
+  declare resumeSecret: Uint8Array | null;
+  /**
+   * Not in C: the connection is lost and the place is held (svHoldClient):
+   * the slot is not active, but its player's edict stays in the level until
+   * heldUntil (hostTiming.realtime), when svDropClient frees it.
+   */
+  declare held: boolean;
+  /** has been spawned in some level of this game: its parms are worth keeping */
+  declare enteredGame: boolean;
+  declare heldUntil: number;
+  /** hostTiming.realtime when the hold began: the longest held goes first */
+  declare heldSince: number;
+  /** held, and the edict is still its player's in this level (not a new one) */
+  declare heldInLevel: boolean;
   declare signonidx: number;
   /** the next sv.particlePrecache entry to send while signing on */
   declare particleidx: number;
@@ -541,6 +561,12 @@ export class Client {
     this.serverinfoHeld = false;
     this.rejoining = false;
     this.rejoinIntermission = 0;
+    this.resumeSecret = null;
+    this.held = false;
+    this.enteredGame = false;
+    this.heldUntil = 0;
+    this.heldSince = 0;
+    this.heldInLevel = false;
     this.signonidx = 0; // next sv.signonBuffers entry to send
     this.particleidx = 1;
     this.csdownloadPos = CSDOWNLOAD_NONE;
@@ -650,3 +676,12 @@ export const svUser: { svPlayer: Edict | null } = { svPlayer: null };
 
 // The host timing is hostTiming's (sim/frame_clock.ts). C's host_client is the
 // client of the command context a handler is given (cmd_state.ts).
+
+/**
+ * Not in C: whether a client's player runs in the level: a connected client,
+ * or a held one, which behaves as a connected client that sends no moves
+ * (QuakeC, physics and what other clients are sent); only its socket is gone.
+ */
+export function svClientPlays(client: Client): boolean {
+  return client.active || (client.held === true && client.heldInLevel === true);
+}

@@ -5,7 +5,11 @@ import { comGameDirIsValid } from "../../platform/sys.ts";
 import { conPrintf } from "../../console/print.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { clientHostState } from "../client_port.ts";
-import { comBaseIsOwnData, comGameDirExists } from "../../fs/game_files.ts";
+import {
+  comBaseGameDirName,
+  comBaseIsOwnData,
+  comGameDirExists,
+} from "../../fs/game_files.ts";
 import { comGameDirArgs, comIsMissionPack } from "../../console/args.ts";
 import { comArgsState } from "../../console/args_state.ts";
 import {
@@ -34,10 +38,10 @@ export function hostGameSettled(): Promise<void> {
   return hostGameCheck;
 }
 
-/** The game directory loaded after id1, or "id1" */
+/** The game directory loaded after the base's, or the base's ("id1", or "icaro" for Icaro's) */
 export function hostGameName(): string {
   const dirs = comGameDirArgs(comArgsState.comArgv);
-  return dirs.length > 0 ? dirs[dirs.length - 1] : "id1";
+  return dirs.length > 0 ? dirs[dirs.length - 1] : comBaseGameDirName();
 }
 
 /**
@@ -99,7 +103,8 @@ export function hostGameF(ctx: CmdExecutionContext): void {
       return;
     }
     const lower = p.toLowerCase();
-    if (lower === "id1") continue; // always there
+    // always there: the base's own directory (id1 is the way back on any base)
+    if (lower === "id1" || lower === comBaseGameDirName()) continue;
     if (comIsMissionPack(lower)) p = lower;
     if (comGameDirIsValid(p) === false) {
       conPrintf('No such game directory "%s"\n', p);
@@ -141,7 +146,10 @@ export function hostGameF(ctx: CmdExecutionContext): void {
     if (clhost !== null) clhost.clDisconnect();
     hostCmdDeps.hostShutdownServer(true);
 
-    conPrintf('"game" changed to "%s"\n', dirs.join(";") || "id1");
+    conPrintf(
+      '"game" changed to "%s"\n',
+      dirs.join(";") || comBaseGameDirName(),
+    );
     gameswitch(dirs);
   });
 }

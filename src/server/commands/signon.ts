@@ -263,6 +263,7 @@ export function hostBeginF(ctx: CmdExecutionContext) {
   const client = hostCtxClient(ctx);
   if (svTakeSignonAnswer(client) === false) return;
   client.spawned = true;
+  client.enteredGame = true;
   // Not in C: moves of the level before may still arrive after serverinfo,
   // and their sequences would hold back this level's, which start again at 0
   client.moveSequence = -1;

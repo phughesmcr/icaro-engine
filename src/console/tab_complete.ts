@@ -11,6 +11,7 @@
 
 import {
   createKeyTables,
+  KEY_COUNT,
   keyKeynumToString,
   keyLineString,
   type KeyTables,
@@ -281,7 +282,7 @@ export class TabCompleter {
     }
 
     const bindings = this.#sources.keyBindings;
-    for (let i = 0; i < 256; i++) {
+    for (let i = 0; i < KEY_COUNT; i++) {
       const name = keyKeynumToString(i);
       if (name !== "<UNKNOWN KEYNUM>") {
         const binding = bindings[i];
@@ -303,7 +304,7 @@ export class TabCompleter {
     }
 
     const bindings = this.#sources.keyBindings;
-    for (let i = 0; i < 256; i++) {
+    for (let i = 0; i < KEY_COUNT; i++) {
       const binding = bindings[i];
       if (binding !== null && binding.length > 0) {
         const name = keyKeynumToString(i);

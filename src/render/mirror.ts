@@ -368,8 +368,12 @@ export function rMirrorPass(
 
   const prevTarget = renderer.getRenderTarget();
   renderer.setRenderTarget(target);
-  renderer.clear(true, true, true);
+  // cleared by the reflected pass's own load: on WebGPU a clear() on its own is
+  // a pass of its own, and the next one then loads the whole target back
+  const autoClear = renderer.autoClear;
+  renderer.autoClear = true;
   renderer.render(scene, vc);
+  renderer.autoClear = autoClear;
   renderer.setRenderTarget(prevTarget);
 
   for (let i = 0; i < numHidden; i++) {
