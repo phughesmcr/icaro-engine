@@ -60,6 +60,13 @@ export const WORLD_ARRAY_MAX_BYTES = 64 * 1024 * 1024;
 
 type RgbaImage = { data: Uint8Array; width: number; height: number };
 
+/**
+ * The images the image cache holds for the next map (model_upload.ts
+ * _shrunkImages). Their pixels stay their own: a view of an array would keep
+ * its buffer alive after the map.
+ */
+export const worldarraysKept = new WeakSet<object>();
+
 /** The textures of one size: one array of diffuse layers, one of fullbright. */
 interface WorldTextureClass {
   /** the order the arrays were made in */
@@ -272,7 +279,9 @@ export function worldarraysBuild(): void {
       if (px !== null) {
         if (px.width === cls.w && px.height === cls.h) {
           diffuse.set(px.data, at);
-          px.data = diffuse.subarray(at, at + layerBytes);
+          if (!worldarraysKept.has(px)) {
+            px.data = diffuse.subarray(at, at + layerBytes);
+          }
         } else {
           // an external image on its way: the 8-bit texture shows meanwhile
           worldarraysResample(px, diffuse, at, cls.w, cls.h);
@@ -293,7 +302,9 @@ export function worldarraysBuild(): void {
         if (fullbright === null) fullbright = new Uint8Array(layerBytes * n);
         if (fits) {
           fullbright.set(fb.data, at);
-          fb.data = fullbright.subarray(at, at + layerBytes);
+          if (!worldarraysKept.has(fb)) {
+            fb.data = fullbright.subarray(at, at + layerBytes);
+          }
         } else if (placeholder) {
           worldarraysResample(fb, fullbright, at, cls.w, cls.h);
         }
@@ -350,15 +361,11 @@ function worldarraysResample(
  * repoints their pixels at it. An image of another size than its header gave
  * leaves the layer as it was. Once the arrays have been uploaded the layer is
  * marked for upload (worldarraysFlush); before, the upload carries it.
- * `keep` is true for images the cache holds for the next map (model_upload.ts
- * _shrunkImages): their pixels stay their own, as a view of this array would
- * keep its buffer alive after the map.
  */
 export function worldarraysArrive(
   texture: QuakeTexture,
   image: DecodedImage,
   glow: DecodedImage | null,
-  keep: boolean,
 ): void {
   for (let c = 0; c < _classes.length; c++) {
     const cls = _classes[c];
@@ -378,7 +385,9 @@ export function worldarraysArrive(
     }
     const at = layer * layerBytes;
     cls.diffuseData.set(image.data, at);
-    if (!keep) image.data = cls.diffuseData.subarray(at, at + layerBytes);
+    if (!worldarraysKept.has(image)) {
+      image.data = cls.diffuseData.subarray(at, at + layerBytes);
+    }
     const fb = cls.fullbrightData;
     if (fb !== null) {
       if (
@@ -386,7 +395,9 @@ export function worldarraysArrive(
         glow.data.length === layerBytes
       ) {
         fb.set(glow.data, at);
-        if (!keep) glow.data = fb.subarray(at, at + layerBytes);
+        if (!worldarraysKept.has(glow)) {
+          glow.data = fb.subarray(at, at + layerBytes);
+        }
       } else {
         fb.fill(0, at, at + layerBytes);
       }

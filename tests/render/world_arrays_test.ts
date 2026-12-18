@@ -134,14 +134,14 @@ Deno.test("WorldArrays_Arrive writes the layer, and uploads it once the array ha
   arrays.worldarraysBuild();
   const arr = ra.cls.diffuseArray;
   const early = image(16, 16, 50);
-  arrays.worldarraysArrive(rTexture(a.glTexture), early, null, false);
+  arrays.worldarraysArrive(rTexture(a.glTexture), early, null);
   assertEqual(arr.image.data[0], 50, "the image is in the layer");
   assertEqual(early.data.buffer, arr.image.data.buffer, "which it views");
   assertEqual(arr.layerUpdates.size, 0, "the first upload takes it whole");
 
   arr.onUpdate(arr); // the first upload
   const later = image(16, 16, 60);
-  arrays.worldarraysArrive(rTexture(b.glTexture), later, null, false);
+  arrays.worldarraysArrive(rTexture(b.glTexture), later, null);
   assertEqual(arr.image.data[16 * 16 * 4], 60, "second layer");
   assertEqual([...arr.layerUpdates].join(), "1", "after it, a layer update");
   const version = arr.version;
@@ -153,7 +153,6 @@ Deno.test("WorldArrays_Arrive writes the layer, and uploads it once the array ha
     rTexture(a.glTexture),
     image(16, 16, 70),
     null,
-    false,
   );
   assertEqual(arr.layerUpdates.size, 0, "a new GPU texture is filled whole");
   arrays.worldarraysReset();
@@ -170,7 +169,6 @@ Deno.test("WorldArrays_Arrive leaves the layer alone for an image of another siz
     rTexture(a.glTexture),
     image(16, 16, 50),
     glow,
-    false,
   );
   assertEqual(ra.cls.fullbrightArray.image.data[0], 90, "the glow layer");
   assertEqual(
@@ -179,14 +177,13 @@ Deno.test("WorldArrays_Arrive leaves the layer alone for an image of another siz
     "viewed",
   );
   const other = image(32, 32, 60);
-  arrays.worldarraysArrive(rTexture(a.glTexture), other, null, false);
+  arrays.worldarraysArrive(rTexture(a.glTexture), other, null);
   assertEqual(ra.cls.diffuseArray.image.data[0], 50, "not 32x32");
   assertEqual(ra.cls.fullbrightArray.image.data[0], 90, "nor its glow");
   arrays.worldarraysArrive(
     rTexture(a.glTexture),
     image(16, 16, 40),
     null,
-    false,
   );
   assertEqual(ra.cls.fullbrightArray.image.data[0], 0, "no glow image: none");
   arrays.worldarraysReset();
@@ -205,13 +202,11 @@ Deno.test("WorldArrays_Flush uploads one array each interval, the next dirty one
     rTexture(a.glTexture),
     image(16, 16, 50),
     null,
-    false,
   );
   arrays.worldarraysArrive(
     rTexture(b.glTexture),
     image(32, 32, 60),
     null,
-    false,
   );
   const versions = () => [ra, rb].map((r) => r.cls.diffuseArray.version);
   const before = versions();
@@ -226,16 +221,26 @@ Deno.test("WorldArrays_Flush uploads one array each interval, the next dirty one
   arrays.worldarraysReset();
 });
 
-Deno.test("WorldArrays_Arrive leaves an image the cache keeps its own pixels", () => {
+Deno.test("WorldArrays: an image the cache keeps has its own pixels, built into the array or arriving", () => {
   arrays.worldarraysReset();
   const a = external("a", 8, 8, 7);
+  const b = external("b", 8, 8, 7);
+  const early = image(16, 16, 40);
+  const ownEarly = early.data;
+  rTexture(a.glTexture).image = early; // an image in place before the build
+  arrays.worldarraysKept.add(early);
   const ra = add(a, 1);
+  add(b, 2);
   arrays.worldarraysBuild();
+  assertEqual(ra.cls.diffuseArray.image.data[0], 40, "built into the layer");
+  assertEqual(early.data, ownEarly, "not a view of it");
+
   const kept = image(16, 16, 50);
   const own = kept.data;
-  arrays.worldarraysArrive(rTexture(a.glTexture), kept, null, true);
-  assertEqual(ra.cls.diffuseArray.image.data[0], 50, "in the layer");
-  assertEqual(kept.data, own, "not a view of it");
+  arrays.worldarraysKept.add(kept);
+  arrays.worldarraysArrive(rTexture(b.glTexture), kept, null);
+  assertEqual(ra.cls.diffuseArray.image.data[16 * 16 * 4], 50, "arrived");
+  assertEqual(kept.data, own, "not a view of it either");
   arrays.worldarraysReset();
 });
 

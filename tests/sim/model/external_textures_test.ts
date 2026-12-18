@@ -84,11 +84,13 @@ function addFiles(entries) {
 
 // Adds a pack whose entries are read one at a time, as a lazily opened pak
 // in the browser; returns the log of reads. A first-bytes read of a name in
-// `hang` never answers.
-function addLazyFiles(entries, hang = []) {
+// `hang` never answers, nor does a whole read of one in `hangBody`.
+function addLazyFiles(entries, hang = [], hangBody = []) {
   const reads = [];
   // the first bytes of an image, which the arrays are sized from
   reads.heads = [];
+  // lets the stalled reads go on
+  reads.release = [];
   const files = [];
   let pos = 0;
   for (const [name, body] of entries) {
@@ -104,8 +106,11 @@ function addLazyFiles(entries, hang = []) {
         const i = files.findIndex((f) => f.filepos === filepos);
         const body = entries[i][1];
         (length < body.length ? reads.heads : reads).push(files[i].name);
-        if (length < body.length && hang.includes(files[i].name)) {
-          return new Promise(() => {});
+        const stalled = length < body.length ? hang : hangBody;
+        if (stalled.includes(files[i].name)) {
+          return new Promise((resolve) =>
+            reads.release.push(() => resolve(body.subarray(0, length)))
+          );
         }
         return Promise.resolve(body.subarray(0, length));
       },
@@ -498,6 +503,91 @@ Deno.test("a restart reads no shrunk image again, and another map or size lets t
       assertEqual((await play("b")).read, 0, "its restart");
       assertEqual((await play("a")).read, 2, "nor was the first map's");
     });
+  });
+});
+
+Deno.test("a restart that waits for the sizes, as the client does, builds no array over a kept image", async () => {
+  await withWorlds(async () => {
+    const file = "textures/__kept.tga";
+    addLazyFiles([[file, tga(8, 8, BLUE)]]);
+    const { base, map } = wallMap(["__kept"]);
+    await withSizes(1, 0, async () => {
+      const play = async () => {
+        model_mod.modClearAll();
+        const mod = loadMap(base, map);
+        await upload.glExternalSizesReady();
+        await upload.glWaitExternalTextures();
+        buildWorld(mod);
+        return rTexture(textureNamed(mod, "__kept").glTexture);
+      };
+      await play();
+      const again = await play(); // the kept image is in place at the build
+      const array = _allGameTextures.find((t) => t.name === "world_4x4");
+      assertEqual(array.isDataArrayTexture, true, "in an array");
+      assertEqual(array.image.data[2], 255, "its blue in the layer");
+      assertEqual(
+        again.image.data.buffer === array.image.data.buffer,
+        false,
+        "the kept image's pixels are its own",
+      );
+    });
+  });
+});
+
+Deno.test("a restart while an image's body downloads reads its header, not waits for the body", async () => {
+  await withWorlds(async () => {
+    const file = "textures/__slow.tga";
+    const reads = addLazyFiles([[file, tga(8, 8, BLUE)]], [], [file]);
+    const { base, map } = wallMap(["__slow"]);
+    await withSizes(1, 0, async () => {
+      const play = async () => {
+        model_mod.modClearAll();
+        reads.heads.length = 0;
+        const mod = loadMap(base, map);
+        const t0 = performance.now();
+        await upload.glExternalSizesReady();
+        return [
+          performance.now() - t0,
+          rTexture(textureNamed(mod, "__slow").glTexture)._extSize,
+        ];
+      };
+      await play(); // the body never arrives
+      const [ms, size] = await play();
+      assertEqual(reads.heads.length, 1, "its header read");
+      assertEqual(ms < 1000, true, "without waiting for the body: " + ms);
+      assertEqual(size?.width, 4, "its size, shrunk");
+      for (const release of reads.release) release();
+      await upload.glWaitExternalTextures();
+    });
+  });
+});
+
+Deno.test("cancelling the size wait ends it, and the next map's textures start a round of their own", async () => {
+  await withWorlds(async () => {
+    const stalled = "textures/__cancel.tga";
+    addLazyFiles([[stalled, tga(4, 2, RED)]], [stalled]);
+    const first = wallMap(["__cancel"]);
+    loadMap(first.base, first.map);
+    // the file is looked up by name in textures/
+    const sizes = upload.glExternalSizesReady();
+    assertEqual(sizes !== null, true, "waiting");
+    upload.glCancelExternalSizes();
+    assertEqual(upload.glExternalSizesReady(), null, "ended");
+    await sizes; // resolved
+
+    const ok = "textures/__after.tga";
+    addLazyFiles([[ok, tga(4, 2, BLUE)]]);
+    const next = wallMap(["__after"]);
+    const mod = loadMap(next.base, next.map);
+    const t0 = performance.now();
+    await upload.glExternalSizesReady();
+    assertEqual(performance.now() - t0 < 1000, true, "a round of its own");
+    assertEqual(
+      rTexture(textureNamed(mod, "__after").glTexture)._extSize?.width,
+      4,
+      "its size read",
+    );
+    await upload.glWaitExternalTextures();
   });
 });
 

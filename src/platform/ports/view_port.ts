@@ -228,6 +228,8 @@ export interface RenderSession {
    * sizes the world's texture arrays by them (SceneResources.externalSizesReady).
    */
   externalSizesReady(): Promise<void> | null;
+  /** The signon that waited for them is gone (SceneResources.cancelExternalSizes). */
+  cancelExternalSizes(): void;
   /**
    * Compile the first frame's pipelines (rWarmupStart). `frame` holds the
    * state the first real frame will have, fog included (#346).

@@ -153,6 +153,7 @@ Deno.test("the level waits for the replacement images' sizes, with the rest of t
   clState.clRenderer = {
     session: {
       externalSizesReady: () => (calls.push("sizes"), sizes),
+      cancelExternalSizes: () => calls.push("cancel"),
       newMap: () => calls.push("newMap"),
       warmup: () => calls.push("warmup"),
     },
@@ -194,6 +195,7 @@ Deno.test("a signon held for the replacement images' sizes ends with a newer lev
   clState.clRenderer = {
     session: {
       externalSizesReady: () => (calls.push("sizes"), sizes),
+      cancelExternalSizes: () => calls.push("cancel"),
       newMap: () => calls.push("newMap"),
       warmup: () => calls.push("warmup"),
     },
@@ -210,7 +212,11 @@ Deno.test("a signon held for the replacement images' sizes ends with a newer lev
       release();
       await sleep();
       assertEqual(clMapWait(), false, "nothing to wait for");
-      assertEqual(calls.join(), "sizes", "no level from the old signon");
+      assertEqual(
+        calls.join(),
+        "sizes,cancel",
+        "no level from the old signon, and the renderer told",
+      );
     }, async (dir) => {
       await Deno.mkdir(dir + "/maps");
       await Deno.writeFile(dir + "/" + map, writeMap(false, smallMap()));

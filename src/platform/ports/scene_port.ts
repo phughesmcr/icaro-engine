@@ -665,6 +665,8 @@ export interface SceneResources {
    * (loadExternalTexture starts each read), so loadWorld is best called after.
    */
   externalSizesReady(): Promise<void> | null;
+  /** Ends the size reads and the wait for them: nobody waits for them now. */
+  cancelExternalSizes(): void;
   /**
    * A skybox's cube: six RGBA faces of `size` by `size`, top row first, in
    * the order +X, -X, +Y, -Y, +Z, -Z. A null face is black. It is always

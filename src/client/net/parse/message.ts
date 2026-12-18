@@ -274,6 +274,8 @@ export function clMapPending(): boolean {
 
 /** Forgets a signon waiting for its map (clDisconnect) */
 export function clCancelMapWait(): void {
+  // the replacement images' sizes it may be waiting for
+  if (clPendingMap !== null) clState.clRenderer?.session.cancelExternalSizes();
   clPendingMap = null;
 }
 

@@ -49,7 +49,7 @@ import {
 import { rCreateAliasMesh, rMeshDispose } from "./mesh_handles.ts";
 import { glSkelCreateMesh } from "./skeleton_draw.ts";
 import { rClearWorld, rLoadBrushModel, rLoadWorld } from "./world_load.ts";
-import { worldarraysArrive } from "./world_arrays.ts";
+import { worldarraysArrive, worldarraysKept } from "./world_arrays.ts";
 import { rCreateCubeTexture, rSetSkyBox, rSetSkyLayers } from "./sky_chain.ts";
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
@@ -313,6 +313,18 @@ function glEndSizeRound(): void {
 }
 
 /**
+ * Not in C: the signon that wanted the sizes is gone (a disconnect, a newer
+ * level), so the reads and the wait end, and the next map's textures start a
+ * round of their own. The images of the textures asked for are not fetched.
+ */
+export function glCancelExternalSizes(): void {
+  if (sizeSettled === null) return;
+  sizeRound++;
+  pendingSizes.clear();
+  glEndSizeRound();
+}
+
+/**
  * Not in C: null when no replacement's size is being read, else a promise that
  * resolves once every one is, or after SIZE_WAIT_MS (the client waits for it
  * before the world is built, since the world's texture arrays are sized by
@@ -367,11 +379,10 @@ async function glShrunkExternalSize(
   mip: number,
   maxSize: number,
 ): Promise<{ width: number; height: number } | null> {
+  // only a kept image that has loaded: one still on its way (a restart while
+  // the pictures download) would hold the wait for its whole body
   const kept = _shrunkImages.get(_imageKey(filename, use, mip, maxSize));
-  if (kept !== undefined) {
-    const image = await kept.load;
-    return image === null ? null : { width: image.width, height: image.height };
-  }
+  if (kept !== undefined && kept.size !== null) return kept.size;
   const head = await imageSizeExternal(filename);
   return head === null ?
     null :
@@ -459,7 +470,9 @@ export function glLoadExternalTexture(
       if (pendingSizes.size === 0 && round === sizeRound) glEndSizeRound();
     });
     install = settled.then(() =>
-      glInstallExternalTexture(handle, base, glow, mask, mip, maxSize)
+      rTexture(handle) === null ?
+        undefined :
+        glInstallExternalTexture(handle, base, glow, mask, mip, maxSize)
     );
   } else {
     install = glInstallExternalTexture(handle, base, glow, mask, mip, maxSize);
@@ -544,7 +557,6 @@ async function glInstallExternalTexture(
       texture,
       image,
       glowImage,
-      _kept.has(image) || (glowImage !== null && _kept.has(glowImage)),
     );
   } catch (e) {
     conPrintf("Couldn't load " + base + ": " + (e as Error).message + "\n");
@@ -557,6 +569,8 @@ type ImageUse = "opaque" | "cutout" | "glow" | "mask";
 interface ShrunkImage {
   /** a model has asked for it since the last loadWorld */
   asked: boolean;
+  /** its size, once it has loaded */
+  size: { width: number; height: number } | null;
   readonly load: Promise<DecodedImage | null>;
 }
 
@@ -565,9 +579,6 @@ interface ShrunkImage {
 // files' bytes are let go. The textures share the pixels, which nothing writes
 // to. loadWorld drops the ones its map didn't ask for (_dropUnasked).
 const _shrunkImages = new Map<string, ShrunkImage>();
-
-// The images in _shrunkImages, so that a texture array leaves their pixels alone
-const _kept = new WeakSet<DecodedImage>();
 
 function _imageKey(
   filename: string,
@@ -598,8 +609,14 @@ function _loadImage(
   };
   const entry: ShrunkImage = {
     asked: true,
+    size: null,
     load: _readImage(filename, use, mip, maxSize, forget),
   };
+  entry.load.then((image) => {
+    if (image !== null) {
+      entry.size = { width: image.width, height: image.height };
+    }
+  }, () => {});
   _shrunkImages.set(key, entry);
   return entry.load;
 }
@@ -620,7 +637,7 @@ async function _readImage(
     // an uncompressed .tga kept in memory is as big as the pixels just saved
     if (shrunk) {
       comReleaseFile(filename);
-      _kept.add(small);
+      worldarraysKept.add(small);
     }
     if (use === "glow") _worldGlow(small.data);
     if (use !== "mask") return small;
@@ -777,6 +794,7 @@ export const threeResources: SceneResources = {
     ),
   loadExternalTexture: glLoadExternalTexture,
   externalSizesReady: glExternalSizesReady,
+  cancelExternalSizes: glCancelExternalSizes,
   loadExternalSkin: glLoadExternalSkin,
   createCubeTexture: rCreateCubeTexture,
   disposeTexture: rTextureDispose,

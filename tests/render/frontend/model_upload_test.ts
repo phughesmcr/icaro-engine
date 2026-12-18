@@ -37,6 +37,7 @@ function fakeResources(): {
     loadExternalTexture: () => {},
     loadExternalSkin: () => {},
     externalSizesReady: () => null,
+    cancelExternalSizes: () => {},
     createCubeTexture: () => -1,
     disposeTexture: () => {},
     setSkyLayers: (...args) => void calls.push(["setSkyLayers", ...args]),
