@@ -77,9 +77,13 @@ export function cvarSetCompletion(
   defaultConsole.cvars.setCompletion(variable, func);
 }
 
-/** Web-only: puts back every cvar a remote server changed (`clDisconnect`). */
+/**
+ * Web-only: puts back every cvar a remote server changed, and forgets which of
+ * its blocked lines printed a notice (`clDisconnect`).
+ */
 export function cvarRestoreServerChanges(): void {
   defaultConsole.cvars.restoreServerChanges();
+  defaultConsole.cmds.forgetBlockedServerNames();
 }
 
 /**

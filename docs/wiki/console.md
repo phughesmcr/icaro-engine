@@ -37,8 +37,10 @@ their configs and their own local server may use everything.
 Text from a remote server, from a demo being played and from a remote server's
 client QuakeC (`localcmd`) runs only the flagged commands and sets only the
 flagged cvars. It never runs an alias. A cvar a server sets isn't saved, and goes
-back to the player's value on disconnect. A blocked line prints a message only
-when `developer` is on.
+back to the player's value on disconnect. A blocked line prints the command or
+cvar it named, never the rest of the line: once per name per connection, and
+for a demo once per name until the page reloads, so a demo loop doesn't repeat
+it. `developer` also prints each blocked line in full.
 
 A link's settings last for that page load and are never saved.
 
