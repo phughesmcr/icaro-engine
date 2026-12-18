@@ -122,12 +122,16 @@ export function viewLeafContents(
  * Sets up one pass from the camera in the view record and the leaf in state:
  * the light styles, r_waterwarp 2's field of view, the view's vectors, the
  * culling frustum (the headset's eyes in WebXR) and the material frames.
+ * `warpLeaf` is the leaf whose liquid wobbles the field of view: the pass's
+ * own, except in a portal's pass, whose image goes where the view sees the
+ * hole and so takes the view's.
  * @see WinQuake/gl_rmain.c R_SetupFrame
  */
 export function viewSetup(
   scene: Scene,
   state: ViewState,
   frame: RenderFrame,
+  warpLeaf: number = state.rViewLeaf,
 ): void {
   const view = scene.tables.view;
 
@@ -144,11 +148,12 @@ export function viewSetup(
   // own, not view.inLiquid: a skyroom wobbles by its camera's.
   view.fovScaleX = 1;
   view.fovScaleY = 1;
+  const leafs = state.rWorldEntity?.model?.leafs ?? null;
   if (
-    state.rViewLeaf >= 0 &&
+    warpLeaf >= 0 && leafs !== null &&
     waterWarpFovActive(
       r_waterwarp.value,
-      viewLeafContents(state),
+      leafs.contents[warpLeaf],
       view.forceunderwater,
     )
   ) {

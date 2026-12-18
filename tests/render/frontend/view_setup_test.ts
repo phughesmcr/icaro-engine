@@ -133,6 +133,15 @@ Deno.test("viewSetup wobbles the FOV with r_waterwarp 2 in a liquid and resets i
     viewSetup(scene, state, newFrame());
     assertEquals([view.fovScaleX, view.fovScaleY], [1, 1], "out of it");
 
+    // a portal's pass takes the view's leaf: its image goes where the view
+    // sees the hole
+    viewSetup(scene, state, newFrame(), WATER);
+    assertAlmostEquals(view.fovScaleX, 0.97 + swing, 1e-12, "view in water");
+    state.rViewLeaf = WATER;
+    viewSetup(scene, state, newFrame(), EMPTY);
+    assertEquals([view.fovScaleX, view.fovScaleY], [1, 1], "view in air");
+    state.rViewLeaf = EMPTY;
+
     view.forceunderwater = true;
     viewSetup(scene, state, newFrame());
     assertEquals(view.fovScaleX !== 1, true, "forced underwater in air");

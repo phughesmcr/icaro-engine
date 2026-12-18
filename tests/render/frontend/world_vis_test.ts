@@ -40,7 +40,9 @@ const { r_mirroralpha } = await import(
 const { angleVectors, boxOnPlaneSide, dotProduct } = await import(
   "../../../src/sim/mathlib.ts"
 );
-const { modForName } = await import("../../../src/sim/model/load.ts");
+const { modForName, modPointInLeaf } = await import(
+  "../../../src/sim/model/load.ts"
+);
 const { modLeafPVS } = await import("../../../src/sim/model/known.ts");
 const {
   SURF_DRAWSKY,
@@ -274,8 +276,11 @@ function observedMarked(world: Model): Set<Node> {
   return out;
 }
 
-/** Runs the fill for the view set up, as viewPassesDraw does. */
-function fill(world: Model): Walk {
+/**
+ * Runs the fill for the view set up, as viewPassesDraw does, or with
+ * `pvsOrigin` as a portal's pass does.
+ */
+function fill(world: Model, pvsOrigin?: Float32Array): Walk {
   // a surface the walk lights loses its mark: no light is on any
   const surfaces = world.surfaces!;
   surfaces.cachedDlight.fill(1);
@@ -288,6 +293,7 @@ function fill(world: Model): Walk {
     frontState,
     clFrame,
     { worldmodel: world } as unknown as RenderWorld,
+    pvsOrigin,
   );
   const { sky, mirror } = threeScene.tables.world;
   const list = (
@@ -522,7 +528,10 @@ Deno.test({
   compareSpecialCases(world);
 });
 
-Deno.test("visibility matches the old rule on a synthetic map", () => {
+/** smallMap, loaded once */
+let _synthetic: Model | null = null;
+function syntheticMap(): Model {
+  if (_synthetic !== null) return _synthetic;
   const bytes = writeMap(false, smallMap());
   const name = "maps/__world_vis.bsp";
   comAddPack({
@@ -536,6 +545,49 @@ Deno.test("visibility matches the old rule on a synthetic map", () => {
   const { texture } = world.texinfo!;
   for (let i = 0; i < texture.length; i++) texture[i] ??= wall;
   world.textures ??= [wall];
+  _synthetic = world;
+  return world;
+}
+
+Deno.test("visibility matches the old rule on a synthetic map", () => {
+  const world = syntheticMap();
   assert(compareOnMap(world) > 0, "views compared");
   compareSpecialCases(world);
+});
+
+Deno.test("a portal's pass marks a liquid leaf's fat PVS from its point", () => {
+  const world = syntheticMap();
+  cl.worldmodel = world;
+  TR_BuildLightmaps();
+  const leafs = world.leafs!;
+  let water = -1;
+  for (let i = 1; i <= world.numleafs; i++) {
+    if (leafs.contents[i] === -3) water = i; // CONTENTS_WATER
+  }
+  assert(water > 0, "the map has a water leaf");
+  // smallMap's planes: x = 0, then y = 8 between the water and solid
+  const inWater = new Float32Array([32, 32, 0]);
+  assertEquals(modPointInLeaf(inWater, world), water);
+  // the map has no textures to flag it: the leaf holds a liquid surface
+  const oldLiquid = leafs.liquid[water];
+  leafs.liquid[water] = 1;
+  try {
+    frontState.rViewLeaf = water;
+    frontState.rOldViewLeaf = -1;
+    rOrigin.set(inWater);
+    fill(world);
+    const want = observedMarked(world);
+    assert(want.size > 0, "the leaf's fat PVS marks leaves");
+
+    // the portal's camera, behind the far wall in solid; the leaf is the
+    // exit point's, in the water
+    const behind = new Float32Array([32, -32, 0]);
+    assertEquals(leafs.contents[modPointInLeaf(behind, world)], CONTENTS_SOLID);
+    rOrigin.set(behind);
+    frontState.rOldViewLeaf = -1;
+    fill(world, inWater);
+    sameSet(observedMarked(world), want, "marked from the exit point");
+  } finally {
+    leafs.liquid[water] = oldLiquid;
+  }
 });

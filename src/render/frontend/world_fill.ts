@@ -67,6 +67,9 @@ function mirrorPlaneFill(
  * updates the dynamic light of the surfaces it reaches, and adds the static
  * entities it reaches to frame's visedicts. A view that doesn't draw the world
  * (CSQC's VF_DRAWWORLD 0) gets empty lists and leaves the marks as they are.
+ * `pvsOrigin` is where the view leaf was found, for a leaf by a liquid's fat
+ * PVS: the camera, except in a portal's pass, whose camera is behind the far
+ * wall.
  * @see WinQuake/gl_rsurf.c R_DrawWorld
  */
 export function worldFill(
@@ -74,6 +77,7 @@ export function worldFill(
   state: WorldFillState,
   frame: RenderFrame,
   world: RenderWorld | null,
+  pvsOrigin: Float32Array = rOrigin,
 ): void {
   const view = scene.tables.view;
   const table = scene.tables.world;
@@ -87,7 +91,7 @@ export function worldFill(
     worldMarkLeaves(
       worldmodel,
       state,
-      rOrigin,
+      pvsOrigin,
       r_novis.value !== 0,
       table.surfaceVisible,
     )
