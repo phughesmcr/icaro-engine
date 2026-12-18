@@ -37,7 +37,7 @@ import { keyState } from "../../console/keys/key_state.ts";
 import { localServer } from "../../host/local_server.ts";
 import { key_console, key_game, key_menu } from "../../platform/key_codes.ts";
 import { netDiagChoke, netDiagLoss } from "../../net/diagnostics.ts";
-import { STAT_HEALTH } from "../../sim/limits.ts";
+import { ROLL, STAT_HEALTH } from "../../sim/limits.ts";
 import {
   PacketEntities,
   PF_DEAD,
@@ -49,7 +49,15 @@ import {
   PS_BSP,
   TELEPORT_RING,
 } from "../../net/protocol/protocol_defs.ts";
-import { teleportOffset } from "../../sim/teleport_turn.ts";
+import {
+  quatThen,
+  TURN_PORTAL,
+  TURN_SET,
+  turnMove,
+  turnView,
+  viewTurn,
+} from "../../sim/teleport_turn.ts";
+import { clAddPortals, clPortalTransform } from "./portals.ts";
 import { isXRActive, xrGetAimAngles } from "../../platform/vid_state.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { clState } from "../client_state.ts";
@@ -63,6 +71,9 @@ import { EntityState } from "../../sim/entity_types.ts";
 
 /** The client's player move state, which every prediction call passes */
 export const clientMove = createPlayerMove();
+// FTE's csqc_world camera_transform: the engine's half turn until the client
+// program has one (portals.ts)
+clientMove.portalTransform = clPortalTransform;
 /** The movevars the server sent (clMovevarsF) */
 export const clientMovevars = createMovevars();
 
@@ -208,6 +219,12 @@ export class PlayerState {
   declare punchangle: Float32Array;
   /** msec past the snapshot's server time, which places moving brushes */
   declare movertime: number;
+  /**
+   * The move into this state went through a portal, and crossTurn is how it
+   * turned the view (teleport_turn.ts: x y z w)
+   */
+  declare crossed: boolean;
+  declare crossTurn: Float64Array;
 
   constructor() {
     this.origin = new Float32Array(3);
@@ -227,6 +244,8 @@ export class PlayerState {
     this.teleporttime = 0; // seconds of ent->v.teleport_time left
     this.punchangle = new Float32Array(3);
     this.movertime = 0;
+    this.crossed = false;
+    this.crossTurn = new Float64Array(4);
   }
 
   copyFrom(other: PlayerState): void {
@@ -246,6 +265,8 @@ export class PlayerState {
     this.teleporttime = other.teleporttime;
     vectorCopy(other.punchangle, this.punchangle);
     this.movertime = other.movertime;
+    this.crossed = other.crossed;
+    this.crossTurn.set(other.crossTurn);
   }
 
   clear(): void {
@@ -265,6 +286,8 @@ export class PlayerState {
     this.teleporttime = 0;
     this.punchangle.fill(0);
     this.movertime = 0;
+    this.crossed = false;
+    this.crossTurn.fill(0);
   }
 }
 
@@ -288,9 +311,12 @@ export class Frame {
    * Revision 9: the angles clc_move sends, and the newest turn of the view
    * (svc_icaro_teleport) seen when the command was made. cmd.angles are
    * these turned by the turns since, as the server turns them (clTeleportNote).
+   * Revision 19: and the portal crossings the view had been turned by that
+   * no turn seen stands for, which clc_move sends too.
    */
   declare sentAngles: Float32Array;
   declare teleports: number;
+  declare predicted: number;
   declare playerstate: PlayerState;
 
   constructor() {
@@ -310,6 +336,7 @@ export class Frame {
     this.viewtime = -1;
     this.sentAngles = new Float32Array(3);
     this.teleports = 0;
+    this.predicted = 0;
     this.playerstate = new PlayerState();
   }
 }
@@ -412,10 +439,29 @@ const _predictedSequence = new Int32Array(UPDATE_BACKUP).fill(-1);
 const _ackorigin = new Float32Array(3);
 let _acksequence = -1; // -1 = no comparison pending
 
-// Revision 9 (teleport.ts): the newest turn of the view seen, and the
-// turns added up by number
+// Revision 9 (teleport.ts): the newest turn of the view seen, and each
+// turn's kind and rotation by number (revision 19)
 let _teleports = 0;
-const _teleportCum = new Float32Array(TELEPORT_RING * 3);
+const _turnKind = new Uint8Array(TELEPORT_RING);
+const _turnRotation = new Float32Array(TELEPORT_RING * 4);
+
+// Portal crossings (portal-gun.md, stage 3). The view is turned once by each
+// crossing the prediction makes: they wait, oldest first, for the turn the
+// server numbers for the same crossing. One the server hasn't made by the
+// time the move after next is acknowledged was undone (the portal moved or
+// closed), and its turn is taken back.
+const CROSS_MAX = 8;
+const CROSS_SLACK = 2;
+const _crossSeq = new Int32Array(CROSS_MAX);
+const _crossTurn = new Float64Array(CROSS_MAX * 4);
+let _crossFirst = 0;
+let _crossCount = 0;
+// the newest command whose crossing turned the view: a replay that crosses
+// in it or the next (a correction moved it a move) is that one again
+let _crossLast = -2;
+const _crossBack = new Float64Array(4);
+// the roll a crossing's turn gave the view, which eases back to level
+let _portalRoll = 0;
 
 // Sequence tracking
 let outgoingSequence = 0; // Next command to send
@@ -668,6 +714,7 @@ export function clStoreCommand(
   frame.viewtime = viewtime;
   vectorCopy(cmd.angles, frame.sentAngles);
   frame.teleports = _teleports;
+  frame.predicted = _crossCount;
 
   outgoingSequence++;
 
@@ -1086,13 +1133,12 @@ function clRunMovers(from: number, to: number) {
       _moverPoint[j] = clientMove.origin[j] +
         _brushVelocity[brush + j] * travel;
     }
-    const end = --clientMove.numphysent;
-    clientMove.physents[index] = clientMove.physents[end];
-    clientMove.physents[end] = pent;
+    // passed over as a volume of no contents, not swapped out of the list,
+    // so the portals stay last (pmBind)
+    const contents = pent.contents;
+    pent.contents = CONTENTS_EMPTY;
     const trace = pmPlayerMove(clientMove, clientMove.origin, _moverPoint);
-    clientMove.physents[end] = clientMove.physents[index];
-    clientMove.physents[index] = pent;
-    clientMove.numphysent++;
+    pent.contents = contents;
     if (!trace.allsolid) {
       vectorCopy(trace.endpos, clientMove.origin);
     }
@@ -1115,6 +1161,7 @@ function clSetPhysentsWorld() {
     clientMove.physents[0].origin.fill(0);
     clientMove.physents[0].info = 0;
     clientMove.physents[0].contents = 0;
+    clientMove.physents[0].isportal = false;
     clientMove.numphysent = 1;
   }
 
@@ -1191,6 +1238,7 @@ function clSetSolidEntities() {
     vectorCopy(state.origin, pent.origin);
     pent.info = state.number;
     pent.contents = skinContents(state.skin);
+    pent.isportal = false;
     clientMove.numphysent++;
   }
 
@@ -1211,6 +1259,7 @@ function clSetSolidEntities() {
     vectorCopy(state.maxs, pent.maxs);
     pent.info = state.number;
     pent.contents = skinContents(state.skin);
+    pent.isportal = false;
     clientMove.numphysent++;
   }
 }
@@ -1265,6 +1314,7 @@ function clSetSolidPlayers(playernum: number) {
     vectorCopy(playerMaxs, pent.maxs);
     pent.info = j; // Store player number
     pent.contents = 0;
+    pent.isportal = false;
 
     clientMove.numphysent++;
   }
@@ -1624,13 +1674,43 @@ export function clPredictUsercmd(
   const steps = moveSteps(whole);
   const msec = whole / steps;
 
+  // a step through a portal turns the view for the steps after it, as the
+  // server's svRunMoveSteps goes on with the turned v_angle
+  const step = _stepCmd;
+  step.msec = cmd.msec;
+  vectorCopy(cmd.angles, step.angles);
+  step.forwardmove = cmd.forwardmove;
+  step.sidemove = cmd.sidemove;
+  step.upmove = cmd.upmove;
+  step.buttons = cmd.buttons;
+  let crossed = false;
   let src = from;
   for (let i = 0; i < steps; i++) {
     const dst = (i === steps - 1) ? to : _splitTemp[i & 1];
-    clPredictUsercmdStep(src, dst, cmd, msec, spectator, dead, nq);
+    clPredictUsercmdStep(src, dst, step, msec, spectator, dead, nq);
+    if (clientMove.crossedPortal) {
+      viewTurn(step.angles, clientMove.angles, _stepTurn);
+      if (crossed) quatThen(_crossStep, _stepTurn, _crossStep);
+      else _crossStep.set(_stepTurn);
+      crossed = true;
+      vectorCopy(clientMove.angles, step.angles);
+    }
     src = dst;
   }
+  to.crossed = crossed;
+  if (crossed) to.crossTurn.set(_crossStep);
 }
+
+const _stepCmd: PmUsercmd = {
+  msec: 0,
+  angles: new Float32Array(3),
+  forwardmove: 0,
+  sidemove: 0,
+  upmove: 0,
+  buttons: 0,
+};
+const _stepTurn = new Float64Array(4);
+const _crossStep = new Float64Array(4);
 
 /**
  * Runs one move of player physics for a program's entity, the way prediction
@@ -1654,6 +1734,10 @@ export function clRunPlayerPhysics(
 ): void {
   const oldphysent = clientMove.numphysent;
   const oldmovetype = _clPredmovetype;
+  // Not FTE's csqc_world yet: a program's move lists no portals, so none
+  // from its own world (pmAddWorldPhysents) are taken for the packet's
+  const transform = clientMove.portalTransform;
+  clientMove.portalTransform = null;
   clSetPhysentsWorld();
   // after the packet's, so the movers' physents keep their places
   if (addPhysents !== null) addPhysents(clientMove);
@@ -1665,6 +1749,7 @@ export function clRunPlayerPhysics(
     _clPredmovetype = oldmovetype;
     _clProgramMove = false;
     clientMove.numphysent = oldphysent;
+    clientMove.portalTransform = transform;
   }
 }
 
@@ -2100,6 +2185,9 @@ export function clPredictMove(): void {
   }
   const oldphysent = clientMove.numphysent;
   clSetSolidPlayers(cl.playerentity - 1);
+  // last: a physent after them would switch them off (pmove.ts pmBind)
+  clAddPortalsOfPacket();
+  clUndoCrossings();
 
   // The server sends the view player's movetype with its playerinfo
   _clPredmovetype = _clServermovetype;
@@ -2117,6 +2205,7 @@ export function clPredictMove(): void {
     to = frames[(incomingSequence + i) & UPDATE_MASK];
     clPredictUsercmd(lastFrom.playerstate, to.playerstate, to.cmd, false);
     _predictedSequence[(incomingSequence + i) & UPDATE_MASK] = to.sequence;
+    if (to.playerstate.crossed) clPredictedCrossing(to);
 
     if (to.senttime >= clPredtime) {
       break;
@@ -2196,9 +2285,11 @@ export function clPredictMove(): void {
     if (f > 1) f = 1;
   }
 
-  // Check for teleport (large position change)
+  // Check for teleport (large position change), or a portal's crossing,
+  // which may be a short way through the wall
   for (let i = 0; i < 3; i++) {
     if (
+      to.playerstate.crossed ||
       Math.abs(lastFrom.playerstate.origin[i] - to.playerstate.origin[i]) > 128
     ) {
       // Teleported, so don't lerp
@@ -2273,30 +2364,151 @@ export function clTeleportCount(): number {
 }
 
 /**
- * A turn of the view (svc_icaro_teleport): its number, and the turns added up
- * (3 floats). The commands made before it are turned by the turns since they
- * were made, as the server turns them (teleport.ts svTeleportTurn), so
- * their replay goes the way the server runs them. False if it was seen.
+ * The turns of the view in an svc_icaro_teleport: the newest one's number,
+ * and the last `count` turns up to it, oldest first, each its kind (TURN_*)
+ * and rotation (4 floats). The new ones are kept by number. A portal crossing
+ * stands for the oldest crossing the prediction turned the view by, or else
+ * (the prediction missed it) turns the view now. Then the commands are turned
+ * by the turns since they were made, as the server turns them (teleport.ts
+ * svTeleportTurn), so their replay goes the way the server runs them.
+ * Returns the index of the newest new TURN_SET, whose angles the view takes if
+ * its svc_setangle was lost, or -1.
  */
-export function clTeleportNote(count: number, cum: ArrayLike<number>): boolean {
-  if (count === _teleports) return false;
-  _teleports = count;
-  const now = (count & (TELEPORT_RING - 1)) * 3;
-  for (let i = 0; i < 3; i++) _teleportCum[now + i] = cum[i];
+export function clTeleportNote(
+  newest: number,
+  count: number,
+  kinds: ArrayLike<number>,
+  rotations: ArrayLike<number>,
+): number {
+  const behind = (newest - _teleports) & 255;
+  if (behind === 0) return -1;
+  const mask = TELEPORT_RING - 1;
+  const fresh = behind < count ? behind : count;
+  // turns the client never got (more than a message carries): none
+  for (let n = behind - fresh; n > 0 && n < TELEPORT_RING; n--) {
+    const at = (newest - fresh - n + 1) & mask;
+    _turnKind[at] = TURN_SET;
+    _turnRotation.fill(0, at * 4, at * 4 + 3);
+    _turnRotation[at * 4 + 3] = 1;
+  }
+  let set = -1;
+  for (let e = count - fresh; e < count; e++) {
+    const at = (newest - (count - 1 - e)) & mask;
+    const kind = kinds[e];
+    _turnKind[at] = kind;
+    for (let i = 0; i < 4; i++) _turnRotation[at * 4 + i] = rotations[e * 4 + i];
+    if (kind !== TURN_PORTAL) {
+      set = e;
+    } else if (_crossCount > 0) {
+      // the crossing the prediction made, and turned the view by
+      _crossFirst = (_crossFirst + 1) % CROSS_MAX;
+      _crossCount--;
+    } else {
+      // one the prediction missed
+      for (let i = 0; i < 4; i++) _crossBack[i] = rotations[e * 4 + i];
+      clTurnView(_crossBack);
+    }
+  }
+  _teleports = newest;
   let first = outgoingSequence - UPDATE_BACKUP + 1;
   if (first < 0) first = 0;
   for (let s = first; s < outgoingSequence; s++) {
     const frame = frames[s & UPDATE_MASK];
-    const behind = (count - frame.teleports) & 255;
-    const then = (frame.teleports & (TELEPORT_RING - 1)) * 3;
-    for (let i = 0; i < 3; i++) {
-      frame.cmd.angles[i] = behind === 0 || behind >= TELEPORT_RING ?
-        frame.sentAngles[i] :
-        frame.sentAngles[i] +
-        teleportOffset(_teleportCum[now + i], _teleportCum[then + i]);
-    }
+    vectorCopy(frame.sentAngles, frame.cmd.angles);
+    turnMove(
+      frame.cmd.angles,
+      newest,
+      frame.teleports,
+      frame.predicted,
+      _turnKind,
+      _turnRotation,
+      mask,
+    );
   }
-  return true;
+  return set;
+}
+
+/**
+ * The view turned by the rotation q (teleport_turn.ts), as a crossing turns
+ * it: what it is looking at now, not where it looked when the move was made.
+ *
+ * Deviation from FTEQW, whose view keeps pmove's angles: the roll the turn
+ * gives (floor to wall) goes to the view alone, and eases back to level
+ * (clPortalRoll); the moves keep the view's own roll.
+ */
+function clTurnView(q: ArrayLike<number>): void {
+  const roll = cl.viewangles[ROLL];
+  turnView(cl.viewangles, q);
+  let add = cl.viewangles[ROLL] - roll;
+  add -= 360 * Math.round(add / 360);
+  _portalRoll += add;
+  _portalRoll -= 360 * Math.round(_portalRoll / 360);
+  cl.viewangles[ROLL] = roll;
+}
+
+// seconds the roll a crossing gave the view takes to fall to 1/e
+const PORTAL_ROLL_TIME = 0.12;
+
+/**
+ * The roll a portal crossing gave the view, for vCalcViewRoll to add, eased
+ * back to level by `frametime` seconds more
+ */
+export function clPortalRoll(frametime: number): number {
+  if (_portalRoll === 0) return 0;
+  _portalRoll *= Math.exp(-(frametime > 0 ? frametime : 0) / PORTAL_ROLL_TIME);
+  if (Math.abs(_portalRoll) < 0.05) _portalRoll = 0;
+  return _portalRoll;
+}
+
+/**
+ * A replay crossed a portal in frame's command: the first time (not the
+ * command nor the next of the newest crossing already turned), the view is
+ * turned by it, and so are the commands made after it, which the server
+ * turns by its turn (their predicted count leaves it out); the crossing then
+ * waits for the server's turn (clTeleportNote).
+ */
+function clPredictedCrossing(frame: Frame): void {
+  const seq = frame.sequence;
+  if (seq <= _crossLast + 1 || _crossCount === CROSS_MAX) return;
+  _crossLast = seq;
+  const turn = frame.playerstate.crossTurn;
+  clTurnView(turn);
+  for (let s = seq + 1; s < outgoingSequence; s++) {
+    turnView(frames[s & UPDATE_MASK].cmd.angles, turn);
+  }
+  const at = (_crossFirst + _crossCount) % CROSS_MAX;
+  _crossSeq[at] = seq;
+  for (let i = 0; i < 4; i++) _crossTurn[at * 4 + i] = turn[i];
+  _crossCount++;
+}
+
+/**
+ * The crossings the prediction made that the server hasn't, by the time the
+ * move CROSS_SLACK after each is acknowledged (with every turn the server
+ * numbered by then read): the portal moved or closed first. The view turns
+ * back. The moves made since keep their turn, as the server runs them.
+ */
+function clUndoCrossings(): void {
+  while (
+    _crossCount > 0 && _crossSeq[_crossFirst] + CROSS_SLACK <= incomingSequence
+  ) {
+    const at = _crossFirst * 4;
+    _crossBack[0] = -_crossTurn[at];
+    _crossBack[1] = -_crossTurn[at + 1];
+    _crossBack[2] = -_crossTurn[at + 2];
+    _crossBack[3] = _crossTurn[at + 3];
+    clTurnView(_crossBack);
+    _crossFirst = (_crossFirst + 1) % CROSS_MAX;
+    _crossCount--;
+  }
+}
+
+/** The packet's portals, after every other physent (portals.ts) */
+function clAddPortalsOfPacket(): void {
+  if (validsequence === 0) return;
+  const eframe = entityFrames[validsequence & UPDATE_MASK];
+  if (eframe.invalid) return;
+  clAddPortals(clientMove, eframe.packetEntities);
 }
 
 const _rotF = new Float32Array(3);
@@ -2372,7 +2584,12 @@ export function clResetPrediction(): void {
   clResetMovers();
   pmClearPhysents(clientMove);
   _teleports = 0;
-  _teleportCum.fill(0);
+  _turnKind.fill(TURN_SET);
+  _turnRotation.fill(0);
+  _crossFirst = 0;
+  _crossCount = 0;
+  _crossLast = -2;
+  _portalRoll = 0;
   outgoingSequence = 0;
   incomingSequence = 0;
   validsequence = 0;

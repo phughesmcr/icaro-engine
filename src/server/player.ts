@@ -698,6 +698,11 @@ interface SvMove {
   viewtime: number;
   /** Revision 9: the newest turn of the view its client had seen */
   teleports: number;
+  /**
+   * Revision 19: the portal crossings its client's view was turned by that
+   * no turn it had seen stands for (its prediction's)
+   */
+  predicted: number;
 }
 
 function svNewMove(): SvMove {
@@ -712,6 +717,7 @@ function svNewMove(): SvMove {
     impulse: 0,
     viewtime: ANTILAG_NONE,
     teleports: 0,
+    predicted: 0,
   };
 }
 
@@ -892,9 +898,19 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
       // chooses again.
       const pmove = svPmoveEligible(client.edict!);
       svClientThink(client, !pmove);
-      if (
-        svPhysicsClientStep(client.edict!, num, pmove ? step : 0, m.buttons)
-      ) {
+      const stepped = svPhysicsClientStep(
+        client.edict!,
+        num,
+        pmove ? step : 0,
+        m.buttons,
+      );
+      // a portal crossing turned the view: the move's next steps go on
+      // turned, as the client's prediction runs them (pmove_driver.ts)
+      if (client.portalStepTurned) {
+        client.portalStepTurned = false;
+        if (client.edict !== null) vectorCopy(client.edict.v.v_angle, m.angles);
+      }
+      if (stepped) {
         _postClient = client;
         _postFrametime = hostTiming.hostFrametime;
         _postViewtime = viewtime;
@@ -906,6 +922,7 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
     svAntilagEnd();
     hostTiming.hostFrametime = frametime;
     if (globals !== null) globals.frametime = qcframetime;
+    client.portalTurnMove = -1;
   }
   return msec;
 }
@@ -968,6 +985,7 @@ export function svReadClientMove(client: Client): void {
     m.impulse = msgReadByte();
     m.viewtime = msgReadFloat(); // revision 6; NaN rewinds nothing
     m.teleports = msgReadByte(); // revision 9
+    m.predicted = msgReadByte(); // revision 19
   }
   if (msgState.msgBadRead) {
     return;
@@ -994,7 +1012,7 @@ export function svReadClientMove(client: Client): void {
     const m = _moves[i];
     // made before a turn of the view the client hadn't seen: turned by it,
     // repeated ones too, as the newest gives lastcmd its angles
-    svTeleportTurn(client, m.teleports, m.angles);
+    svTeleportTurn(client, m.teleports, m.predicted, m.angles);
     if (!svMoveIsNew(m.sequence, client.moveSequence)) {
       continue;
     }
