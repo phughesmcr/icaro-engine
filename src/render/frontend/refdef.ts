@@ -258,10 +258,16 @@ export const r_litwater: CvarDesc = {
 
 /**
  * How liquids are drawn (FTEQW engine/client/renderer.c r_waterstyle): 2 or
- * more is refraction, where see-through liquids (r_wateralpha below 1) show
+ * more is refraction, where see-through water and slime (alpha below 1) show
  * what is behind them bent by the waves, from a copy of the view made only
  * while such a liquid is drawn. Anything less is the usual blend. FTEQW's 0
  * (flat colour), 3 (with reflection), 4 and 5 are not made.
+ *
+ * Deliberate deviations: lava and teleporters keep style 1, as FTEQW's
+ * r_lavastyle and r_telestyle (default 1) do, but there is no r_slimestyle,
+ * slime follows this. FTEQW refracts a liquid of any opacity and mixes the
+ * water's colour in by a fresnel term; here an opaque liquid doesn't refract,
+ * and the water's texture is mixed in by its opacity.
  */
 export const r_waterstyle: CvarDesc = {
   name: "r_waterstyle",

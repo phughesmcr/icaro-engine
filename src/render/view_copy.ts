@@ -16,9 +16,28 @@ import * as THREE from "three";
 import { ViewportTextureNode } from "three/webgpu";
 import { nodeObject, screenUV } from "three/tsl";
 
-/** The colour copies: one for each type, format and colour space of target */
-const colourCopies = new Map<string, THREE.FramebufferTexture>();
-let depthCopy: THREE.DepthTexture | null = null;
+/**
+ * A copy of one target's colour or depth. A copy is for one size of one kind of
+ * target: a second size would make the texture grow and shrink every frame.
+ */
+interface Copy<T extends THREE.Texture> {
+  texture: T;
+  type: number;
+  format: number;
+  space: string;
+  width: number;
+  height: number;
+  /** When it was last asked for, for dropping the oldest */
+  used: number;
+}
+
+/** More than this many sizes and kinds in use at once is a resize in progress */
+const MAX_COPIES = 6;
+
+const colourCopies: Copy<THREE.FramebufferTexture>[] = [];
+const depthCopies: Copy<THREE.DepthTexture>[] = [];
+let tick = 0;
+const _size = new THREE.Vector2();
 
 // What the once-a-render check goes by: all of one kind are a single node
 const COLOUR_KEY = { copy: "colour" };
@@ -26,35 +45,119 @@ const DEPTH_KEY = { copy: "depth" };
 
 interface TargetLike {
   texture?: THREE.Texture;
+  width?: number;
+  height?: number;
+  getDrawingBufferSize?(size: THREE.Vector2): THREE.Vector2;
 }
 
-function colourFor(target: TargetLike | null): THREE.FramebufferTexture {
-  const source = target?.texture;
+/** The size ViewportTextureNode.updateBefore gives the copy */
+function sizeOf(reference: TargetLike | null): void {
+  if (reference === null) _size.set(1, 1);
+  else if (reference.getDrawingBufferSize !== undefined) {
+    reference.getDrawingBufferSize(_size);
+  } else _size.set(reference.width ?? 1, reference.height ?? 1);
+}
+
+function dropOldest(copies: Copy<THREE.Texture>[]): void {
+  let oldest = 0;
+  for (let i = 1; i < copies.length; i++) {
+    if (copies[i].used < copies[oldest].used) oldest = i;
+  }
+  copies[oldest].texture.dispose();
+  copies.splice(oldest, 1);
+}
+
+// No allocation unless a new size or kind of target turns up
+function colourFor(reference: TargetLike | null): THREE.FramebufferTexture {
+  const source = reference?.texture;
   const type = source?.type ?? THREE.UnsignedByteType;
   const format = source?.format ?? THREE.RGBAFormat;
   const space = source?.colorSpace ?? THREE.NoColorSpace;
-  const key = type + ":" + format + ":" + space;
-  let copy = colourCopies.get(key);
-  if (copy === undefined) {
-    copy = new THREE.FramebufferTexture(1, 1);
-    copy.type = type;
-    copy.format = format;
-    copy.colorSpace = space;
-    copy.minFilter = THREE.LinearFilter;
-    copy.magFilter = THREE.LinearFilter;
-    copy.generateMipmaps = false;
-    colourCopies.set(key, copy);
+  sizeOf(reference);
+  const width = _size.x;
+  const height = _size.y;
+  for (let i = 0; i < colourCopies.length; i++) {
+    const c = colourCopies[i];
+    if (
+      c.type === type && c.format === format && c.space === space &&
+      c.width === width && c.height === height
+    ) {
+      c.used = ++tick;
+      return c.texture;
+    }
   }
-  return copy;
+  const texture = new THREE.FramebufferTexture(1, 1);
+  texture.type = type;
+  texture.format = format;
+  texture.colorSpace = space;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  if (colourCopies.length >= MAX_COPIES) dropOldest(colourCopies);
+  colourCopies.push({
+    texture,
+    type,
+    format,
+    space,
+    width,
+    height,
+    used: ++tick,
+  });
+  return texture;
 }
 
-function depthFor(): THREE.DepthTexture {
-  if (depthCopy === null) {
-    depthCopy = new THREE.DepthTexture(1, 1);
-    depthCopy.minFilter = THREE.NearestFilter;
-    depthCopy.magFilter = THREE.NearestFilter;
+function depthFor(reference: TargetLike | null): THREE.DepthTexture {
+  sizeOf(reference);
+  const width = _size.x;
+  const height = _size.y;
+  for (let i = 0; i < depthCopies.length; i++) {
+    const c = depthCopies[i];
+    if (c.width === width && c.height === height) {
+      c.used = ++tick;
+      return c.texture;
+    }
   }
-  return depthCopy;
+  const texture = new THREE.DepthTexture(1, 1);
+  texture.minFilter = THREE.NearestFilter;
+  texture.magFilter = THREE.NearestFilter;
+  if (depthCopies.length >= MAX_COPIES) dropOldest(depthCopies);
+  depthCopies.push({
+    texture,
+    type: 0,
+    format: 0,
+    space: "",
+    width,
+    height,
+    used: ++tick,
+  });
+  return texture;
+}
+
+/**
+ * Frees the copies, when no refracting liquid is in view (r_waterstyle 1, a
+ * map change). The next one to be drawn makes them again.
+ */
+export function viewCopyRelease(): void {
+  if (colourCopies.length === 0 && depthCopies.length === 0) return;
+  for (const c of colourCopies) c.texture.dispose();
+  for (const c of depthCopies) c.texture.dispose();
+  colourCopies.length = 0;
+  depthCopies.length = 0;
+}
+
+/** How many copies are held, for the tests */
+export function viewCopyCount(): number {
+  return colourCopies.length + depthCopies.length;
+}
+
+// What a node holds until it is first drawn, when updateReference gives it the
+// copy of the target
+let colourPlaceholder: THREE.FramebufferTexture | null = null;
+let depthPlaceholder: THREE.DepthTexture | null = null;
+
+function placeholder(depth: boolean): THREE.Texture {
+  if (depth) return depthPlaceholder ??= new THREE.DepthTexture(1, 1);
+  return colourPlaceholder ??= new THREE.FramebufferTexture(1, 1);
 }
 
 // ViewportTextureNode's types leave out what a subclass changes
@@ -70,17 +173,22 @@ class ViewCopyNode extends Base {
   readonly copiesDepth: boolean;
 
   constructor(uvNode: unknown, copiesDepth: boolean) {
-    super(
-      uvNode,
-      null,
-      copiesDepth ? depthFor() : colourFor(null),
-    );
+    super(uvNode, null, placeholder(copiesDepth));
     this.copiesDepth = copiesDepth;
   }
 
-  // One texture for each kind of target, not for each target
+  // One texture for each size and kind of target, not for each target
   getTextureForReference(reference: TargetLike | null = null) {
-    return this.copiesDepth ? depthFor() : colourFor(reference);
+    if (reference === null) return placeholder(this.copiesDepth);
+    return this.copiesDepth ? depthFor(reference) : colourFor(reference);
+  }
+
+  // The base class passes the node's texture as a third argument, which is
+  // not what the constructor takes
+  clone() {
+    const copy = new ViewCopyNode(this.uvNode, this.copiesDepth);
+    copy.generateMipmaps = this.generateMipmaps;
+    return copy;
   }
 
   updateReference(frame: unknown) {

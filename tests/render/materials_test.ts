@@ -43,6 +43,7 @@ import {
   urlCfgParse,
   urlCfgRenderer,
 } from "../../src/platform/browser/url_config.ts";
+import { viewCopyCount, viewCopyRelease } from "../../src/render/view_copy.ts";
 import { rPostprocessWarmupTarget } from "../../src/render/post_process.ts";
 import { vidParseRenderer } from "../../src/platform/browser/video.ts";
 
@@ -295,41 +296,58 @@ Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {
 // Chrome's Tint, reads the shaders.
 const adapter = await navigator.gpu?.requestAdapter() ?? null;
 
+/**
+ * Runs fn(renderer, errors) on a WebGPURenderer with the app's options, and
+ * frees it. `errors` collects what three logs.
+ */
+async function withRenderer(fn) {
+  const errors = [];
+  const consoleError = console.error;
+  const consoleWarn = console.warn;
+  console.error = console.warn = (...args) => errors.push(args.join(" "));
+  // three runs its animation loop from init to dispose, and compileAsync
+  // yields between materials through requestAnimationFrame
+  const raf = globalThis.requestAnimationFrame;
+  const caf = globalThis.cancelAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) =>
+    setTimeout(() => callback(performance.now()), 4);
+  globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+  let renderer = null;
+  try {
+    const canvas = {
+      width: 1,
+      height: 1,
+      style: {},
+      addEventListener() {},
+      removeEventListener() {},
+      getContext: () => null,
+      getRootNode: () => null,
+    };
+    // the app's options (platform/browser/video.ts)
+    renderer = new WebGPURenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      depth: false,
+      stencil: false,
+    });
+    await renderer.init();
+    await fn(renderer, errors);
+  } finally {
+    await renderer?.dispose();
+    renderer?.backend.device?.destroy();
+    console.error = consoleError;
+    console.warn = consoleWarn;
+    globalThis.requestAnimationFrame = raf;
+    globalThis.cancelAnimationFrame = caf;
+  }
+}
+
 Deno.test({
   name: "gl_materials: every material compiles on a WebGPU device",
   ignore: adapter === null,
-  fn: async () => {
-    const errors = [];
-    const consoleError = console.error;
-    const consoleWarn = console.warn;
-    console.error = console.warn = (...args) => errors.push(args.join(" "));
-    // three runs its animation loop from init to dispose, and compileAsync
-    // yields between materials through requestAnimationFrame
-    const raf = globalThis.requestAnimationFrame;
-    const caf = globalThis.cancelAnimationFrame;
-    globalThis.requestAnimationFrame = (callback) =>
-      setTimeout(() => callback(performance.now()), 4);
-    globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
-    let renderer = null;
-    try {
-      const canvas = {
-        width: 1,
-        height: 1,
-        style: {},
-        addEventListener() {},
-        removeEventListener() {},
-        getContext: () => null,
-        getRootNode: () => null,
-      };
-      // the app's options (platform/browser/video.ts)
-      renderer = new WebGPURenderer({
-        canvas,
-        antialias: false,
-        alpha: false,
-        depth: false,
-        stencil: false,
-      });
-      await renderer.init();
+  fn: () =>
+    withRenderer(async (renderer, errors) => {
       const device = renderer.backend.device;
       // three logs a failed pipeline and carries on, and draws nothing with it
       const pipelines = [];
@@ -372,15 +390,66 @@ Deno.test({
       }
       assertEqual(errors.join("\n"), "", "console");
       canvasTarget.dispose();
-    } finally {
-      await renderer?.dispose();
-      renderer?.backend.device?.destroy();
-      console.error = consoleError;
-      console.warn = consoleWarn;
-      globalThis.requestAnimationFrame = raf;
-      globalThis.cancelAnimationFrame = caf;
-    }
-  },
+    }),
+});
+
+Deno.test({
+  name:
+    "gl_materials: refracting water shows what is behind it, and a copy of a half-float view",
+  ignore: adapter === null,
+  fn: () =>
+    withRenderer(async (renderer, errors) => {
+      // as the view's target (post_process.ts): half-float, with depth
+      const target = new RenderTarget(4, 4, {
+        type: THREE.HalfFloatType,
+        depthBuffer: true,
+      });
+      const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+      camera.position.z = 5;
+      const quad = (material, z) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+        m.position.z = z;
+        m.frustumCulled = false;
+        return m;
+      };
+      const scene = new THREE.Scene();
+      scene.add(quad(new THREE.MeshBasicMaterial({ color: 0xff0000 }), 0));
+      // water that doesn't refract makes no copy of the view
+      viewCopyRelease();
+      const plain = quad(
+        glCreateTurbMaterial({ diffuseMap: makeTex(), opacity: 0.5 }),
+        1,
+      );
+      scene.add(plain);
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      assertEqual(viewCopyCount(), 0, "no copy without refraction");
+      scene.remove(plain);
+
+      // see-through: all of what is behind, none of the water
+      const water = glCreateTurbMaterial({
+        diffuseMap: makeTex(),
+        opacity: 0,
+        refract: true,
+      });
+      scene.add(quad(water, 1));
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0x000000, 1);
+      renderer.render(scene, camera);
+      const pixels = await renderer.readRenderTargetPixelsAsync(
+        target,
+        0,
+        0,
+        4,
+        4,
+      );
+      // half floats: red is 1.0 (0x3c00) at texel 0, and the rest is 0
+      assertEqual(viewCopyCount(), 2, "one copy of colour and one of depth");
+      assertEqual(pixels[0] > 0x3000, true, "the red behind the water");
+      assertEqual(pixels[1] < 0x1000, true, "and no green");
+      assertEqual(errors.join("\n"), "", "console");
+      target.dispose();
+    }),
 });
 
 /** A geometry of one triangle with attributes of [array type, size, normalized]. */
@@ -524,6 +593,15 @@ function viewCases() {
       layerMap: null,
     }),
     turb: mesh(glCreateTurbMaterial({ diffuseMap: makeTex() }), surface),
+    turbRefract: mesh(
+      glCreateTurbMaterial({
+        diffuseMap: makeTex(),
+        lightmap: rgb(3),
+        opacity: 0.5,
+        refract: true,
+      }),
+      surface,
+    ),
     turbFlat: mesh(
       glCreateTurbMaterial({ diffuseMap: null, opacity: 0.5 }),
       surface,

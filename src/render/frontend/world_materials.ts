@@ -14,7 +14,12 @@ import {
   WORLD_MATERIAL_CYCLE,
   WORLD_MATERIAL_MIRROR,
 } from "../../platform/ports/scene_port.ts";
-import { SURF_DRAWTURB, type Texture } from "../../sim/model/types.ts";
+import {
+  SURF_DRAWSLIME,
+  SURF_DRAWTURB,
+  SURF_DRAWWATER,
+  type Texture,
+} from "../../sim/model/types.ts";
 import { rLitWaterActive } from "./lightmap.ts";
 import { r_waterstyle } from "./refdef.ts";
 import { liquidAlpha, liquidAlphaUpdate, liquidWorld } from "./liquid_alpha.ts";
@@ -87,6 +92,7 @@ export function worldMaterialsAdd(
     texture: new Int32Array(numMaterials),
     alternate: new Int32Array(numMaterials),
     alpha: new Float64Array(numMaterials).fill(1),
+    refracts: new Uint8Array(numMaterials),
   };
   for (let i = 0; i < numMaterials; i++) {
     const t = _textures[firstMaterial + i];
@@ -103,6 +109,10 @@ export function worldMaterialsAdd(
     const liquid = _liquidFlags[firstMaterial + i];
     // a map's own are set by its first view, which parses its worldspawn
     if (liquid !== 0) materialFrames.alpha[i] = liquidAlpha(liquid);
+    // FTEQW's r_lavastyle and r_telestyle are 1 whatever r_waterstyle is
+    if ((liquid & (SURF_DRAWWATER | SURF_DRAWSLIME)) !== 0) {
+      materialFrames.refracts[i] = 1;
+    }
   }
 
   const animated: number[] = [];

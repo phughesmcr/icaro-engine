@@ -20,6 +20,9 @@ const brushCache = (e) => drawCache(instanceKey(e));
 const { r_litwater } = await import("../../src/render/frontend/refdef.ts");
 const { threeTables } = await import("../../src/render/scene_tables.ts");
 await import("../../src/render/water.ts");
+const { viewColourCopy, viewCopyCount } = await import(
+  "../../src/render/view_copy.ts"
+);
 await import("../../src/render/scene_passes.ts");
 const { rEntAlphaApply } = await import("../../src/render/entity_alpha.ts");
 const refdef = await import("../../src/render/frontend/refdef.ts");
@@ -306,6 +309,20 @@ Deno.test("r_waterstyle 2 makes a see-through brush liquid refract, and only tha
         refracting().every((b) => b === THREE.NoBlending),
         false,
         "opaque water has nothing to bend",
+      );
+
+      // style 1 again frees the copies of the view, and makes no new ones
+      r_wateralpha.value = 0.4;
+      viewColourCopy().getTextureForReference({ width: 8, height: 8 });
+      assertEqual(viewCopyCount() > 0, true, "a copy to free");
+      r_waterstyle.value = 1;
+      fillMaterials();
+      draw(entity);
+      assertEqual(viewCopyCount(), 0, "style 1 holds no copy");
+      assertEqual(
+        refracting().every((b) => b === THREE.NormalBlending),
+        true,
+        "style 1 blends again",
       );
     } finally {
       r_waterstyle.value = 1;

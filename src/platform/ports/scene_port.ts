@@ -195,6 +195,11 @@ export interface MaterialFrames {
    * another material. Float64: the backend buckets it by `alpha * 255`.
    */
   readonly alpha: Float64Array;
+  /**
+   * 1 for a liquid that r_waterstyle 2 refracts (water and slime, as in
+   * FTEQW's defaults), else 0.
+   */
+  readonly refracts: Uint8Array;
 }
 
 /**

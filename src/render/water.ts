@@ -17,6 +17,7 @@ import { rMergeBatchDraws } from "./world_batch.ts";
 import { glCreateTurbMaterial, glSetTurbTime } from "./materials.ts";
 import { ENTALPHA_DEFAULT, entAlphaDecode } from "../sim/limits.ts";
 import { rState } from "./render_state.ts";
+import { viewCopyRelease } from "./view_copy.ts";
 import { isXRActive } from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import type { BrushModelGroup } from "./brush_meshes.ts";
@@ -249,7 +250,7 @@ export function rUpdateBrushLiquids(
       frame !== 0 ? materials.alternate[m] : materials.texture[m],
       view.litWater ? liquid.lmNum : -1,
       opacity,
-      refracts && opacity < 1,
+      refracts && materials.refracts[m] === 1 && opacity < 1,
     );
     if (liquid.mesh.material !== material) liquid.mesh.material = material;
   }
@@ -472,12 +473,22 @@ function rWaterBatchMaterial(
 }
 
 /**
- * Whether see-through liquids refract this frame: r_waterstyle 2 or more, and
- * not in WebXR, whose eye buffers aren't what view_copy.ts copies.
+ * Whether see-through water and slime refract this frame: r_waterstyle 2 or
+ * more, and not in WebXR, whose eye buffers aren't what view_copy.ts copies.
+ * Otherwise the copies of the view are freed.
+ *
+ * Deliberate deviations from FTEQW (engine/client/renderer.c r_waterstyle,
+ * gl_rsurf.c): FTEQW refracts a liquid of any opacity, and mixes the water's
+ * own colour in by a fresnel term; here only a liquid with an alpha below 1
+ * refracts (an opaque one hides what is behind it), and the water's texture is
+ * mixed in by its opacity. Lava and teleporters stay as they were, as FTEQW's
+ * r_lavastyle and r_telestyle (default 1) do.
  * @see FTEQW engine/client/renderer.c r_waterstyle
  */
 function rWaterRefracts(): boolean {
-  return threeTables.view.refractWater && !isXRActive();
+  if (threeTables.view.refractWater && !isXRActive()) return true;
+  viewCopyRelease();
+  return false;
 }
 
 /**
@@ -503,7 +514,8 @@ export function rUpdateWaterBatches(): void {
       batch.texture,
       batch.lmNum,
       alpha,
-      refracts && alpha < 1,
+      refracts && threeTables.materials.refracts[batch.material] === 1 &&
+        alpha < 1,
     );
     if (batch.mesh.material !== material) batch.mesh.material = material;
     // A translucent batch draws its instances back to front, as the old
@@ -531,4 +543,5 @@ export function rDisposeWaterMaterials(): void {
   _litWaterMaterialCache.clear();
   for (const mat of _brushWaterMaterialCache.values()) mat.dispose();
   _brushWaterMaterialCache.clear();
+  viewCopyRelease();
 }

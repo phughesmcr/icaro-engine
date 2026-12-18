@@ -27,6 +27,7 @@ import {
   bitXor,
   cameraFar,
   cameraNear,
+  cameraProjectionMatrix,
   clamp,
   color,
   convertColorSpace,
@@ -835,6 +836,22 @@ export function glCreateTurbMaterial(
 const _REFRACT_SCALE = 0.012;
 
 /**
+ * The fragment's depth as the depth buffer holds it, from the camera's own
+ * projection: a mirror's has an oblique near plane, which the depth from
+ * cameraNear and cameraFar (viewZToPerspectiveDepth) doesn't know of. WebGL's
+ * clip space runs from -1 to 1, WebGPU's from 0 to 1.
+ */
+const _fragmentDepth = Fn(
+  (builder: { renderer: { coordinateSystem: number } }) => {
+    const clip = cameraProjectionMatrix.mul(vec4(positionView, 1.0));
+    const depth = clip.z.div(clip.w);
+    return builder.renderer.coordinateSystem === THREE.WebGPUCoordinateSystem ?
+      depth :
+      depth.mul(0.5).add(0.5);
+  },
+);
+
+/**
  * Makes `material` (a turbulent liquid) show the view behind it as the waves
  * bend it, in place of alpha blending: the colour behind, at a screen position
  * moved by the wave that moves the water's texture, mixed with the water's own
@@ -850,9 +867,7 @@ function _refractTurb(
 ): void {
   const ripple = varying(sin(turbIdx.mul(PI.div(128.0))), "vRipple");
   const moved = screenUV.add(ripple.mul(_REFRACT_SCALE));
-  const nearer = viewDepthCopy(moved).r.lessThan(
-    viewZToPerspectiveDepth(positionView.z, cameraNear, cameraFar),
-  );
+  const nearer = viewDepthCopy(moved).r.lessThan(_fragmentDepth());
   const behind = viewColourCopy(select(nearer, screenUV, moved)).rgb;
   // The fog is the water's alone: what is behind it has its own already
   const factor = densityFogFactor(_uSceneFogDensity);
