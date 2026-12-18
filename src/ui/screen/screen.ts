@@ -131,7 +131,6 @@ const blockDrawing = false;
 export function scrInit(): void {
   keySetExternals({
     scr_conscale,
-    drawGetVirtualHeight,
     drawSetCanvasScale,
   });
   conSetExternals({ drawGetVirtualWidth, drawGetVirtualHeight });

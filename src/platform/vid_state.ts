@@ -292,6 +292,8 @@ export const vid_viewlimit: CvarDesc = {
   flags: URL_SAFE,
 };
 
+// Deviation: QuakeSpasm and Ironwail default to 0; 1 here keeps frames on
+// requestAnimationFrame, as the browser always drew them (vsync.ts).
 export const vid_vsync: CvarDesc = {
   name: "vid_vsync",
   string: "1",
@@ -301,14 +303,17 @@ export const vid_vsync: CvarDesc = {
 
 /**
  * QuakeSpasm's anisotropic filtering. The model loader registers it (modInit,
- * with or without a renderer); the renderer clamps and applies it
- * (model_upload.ts glCheckAnisotropy).
- * @see QuakeSpasm Quake/gl_texmgr.c gl_texture_anisotropy
+ * with or without a renderer); the renderer clamps it to the device's maximum
+ * and applies it (model_upload.ts glCheckAnisotropy). Defaults to 8, as in
+ * Ironwail; QuakeSpasm has 1 (off). Three.js applies it only under
+ * gl_texturemode GL_LINEAR_MIPMAP_LINEAR, so the default mode,
+ * GL_LINEAR_MIPMAP_NEAREST, draws the same at any value.
+ * @see Ironwail Quake/gl_texmgr.c gl_texture_anisotropy
  */
 export const gl_texture_anisotropy: CvarDesc = {
   name: "gl_texture_anisotropy",
-  string: "1",
-  value: 1,
+  string: "8",
+  value: 8,
   archive: true,
   flags: URL_SAFE,
 };

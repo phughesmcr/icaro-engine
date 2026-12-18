@@ -62,7 +62,6 @@ page has its own (`vid_vsync` on [platform](platform.md), `host_maxfps` and
 `hudstyle` on [client](client.md), the `scr_*scale` cvars on
 [renderer](renderer.md), `net_messagetimeout` on [net](net.md)):
 
-- `gl_texture_anisotropy` is 1, as in QuakeSpasm; Ironwail has 8.
 - `r_particles` is 1 (round) and `scr_conspeed` 500, as in QuakeSpasm; Ironwail has 2
   (square) and 2000.
 - `scr_conalpha` is -1, which leaves the console's background as Quake draws it; both

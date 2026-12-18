@@ -20,6 +20,7 @@ import {
   type CmdAlias,
   type CmdExecutionContext,
   type CmdFunction,
+  cmdIsReservedName,
   type CmdSource,
   type CmdState,
   createCmdState,
@@ -162,6 +163,8 @@ interface CommandSystemOptions {
   state?: CmdState;
   /** Output sink for command output and diagnostics (defaults to a no-op). */
   printf?: (fmt: string, ...args: unknown[]) => void;
+  /** Output sink that never redraws the screen, for long lists (defaults to `printf`). */
+  safePrintf?: (fmt: string, ...args: unknown[]) => void;
   /** Developer output sink for rejected remote/client commands (defaults to a no-op). */
   dprintf?: (fmt: string, ...args: unknown[]) => void;
   /** Loads a script file for `exec` (defaults to returning `null`). */
@@ -210,6 +213,7 @@ export class CommandSystem {
   #execFilter: CmdExecFilter | null = null;
   #qcConsoleHook: ((text: string) => boolean) | null = null;
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
+  readonly #safePrintf: (fmt: string, ...args: unknown[]) => void;
   readonly #dprintf: (fmt: string, ...args: unknown[]) => void;
   readonly #loadFileAsString: (path: string) => string | null;
   readonly #getClientHost: () => CmdClientHost | null;
@@ -243,6 +247,7 @@ export class CommandSystem {
     this.#cvars = cvars;
     this.state = options.state ?? createCmdState();
     this.#printf = options.printf ?? NOOP_PRINTF;
+    this.#safePrintf = options.safePrintf ?? this.#printf;
     this.#dprintf = options.dprintf ?? NOOP_PRINTF;
     this.#loadFileAsString = options.loadFileAsString ?? (() => null);
     this.#getClientHost = options.getClientHost ?? (() => null);
@@ -560,7 +565,15 @@ export class CommandSystem {
 
       // check cvars
       if (this.#cvars.command(this.#execCtx) === false) {
-        this.#printf(`Unknown command "${this.line.argv(0)}"\n`);
+        // Ironwail: a line the player typed (or bound, or an alias of theirs
+        // ran) lists what contains the word. Ironwail tells a config's lines
+        // by a marker command after them; a line here carries the file exec
+        // read it from (textSource), which is "console" for everything else.
+        if (textSource !== "console" || fromServer === true) {
+          this.#printf(`Unknown command "${this.line.argv(0)}"\n`);
+        } else {
+          this.#listAllContaining(this.line.argv(0));
+        }
       }
     } finally {
       this.state.cmdServerText = prevServerText;
@@ -781,6 +794,7 @@ export class CommandSystem {
 
     const names: string[] = [];
     for (const name of this.state.cmdFunctions.keys()) {
+      if (cmdIsReservedName(name)) continue;
       if (partial === null || name.startsWith(partial)) {
         names.push(name);
       }
@@ -802,6 +816,7 @@ export class CommandSystem {
 
     const names: string[] = [];
     for (const name of this.state.cmdFunctions.keys()) {
+      if (cmdIsReservedName(name)) continue;
       if (name.toLowerCase().includes(needle)) {
         names.push(name);
       }
@@ -809,7 +824,7 @@ export class CommandSystem {
     names.sort();
     for (const name of names) {
       hits++;
-      this.#printf(`   ${name}\n`);
+      this.#safePrintf(`   ${name}\n`);
     }
 
     const vars = [];
@@ -821,14 +836,14 @@ export class CommandSystem {
     vars.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const cvar of vars) {
       hits++;
-      this.#printf(`   ${cvar.name} (current value: "${cvar.string}")\n`);
+      this.#safePrintf(`   ${cvar.name} (current value: "${cvar.string}")\n`);
     }
 
     const plural = hits === 1 ? "" : "s";
     if (hits === 0) {
-      this.#printf(`no cvars/commands contain '${substr}'\n`);
+      this.#safePrintf(`no cvars/commands contain '${substr}'\n`);
     } else {
-      this.#printf(
+      this.#safePrintf(
         `${hits} cvar${plural}/command${plural} containing '${substr}'\n`,
       );
     }
