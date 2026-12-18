@@ -16,6 +16,7 @@ import {
 // Load the renderer's module cycle in its safe order.
 await import("../../../../src/render/world_surfaces.ts");
 const {
+  clCancelMapWait,
   clMapPending,
   clMapWait,
   clParseServerMessage,
@@ -139,6 +140,90 @@ Deno.test("the signon goes on once the map has arrived", async () => {
     await Deno.mkdir(dir + "/maps");
     await Deno.writeFile(dir + "/" + map, writeMap(false, smallMap()));
   });
+});
+
+Deno.test("the level waits for the replacement images' sizes, with the rest of the signon", async () => {
+  const map = "maps/__sized.bsp";
+  const { clState } = await import("../../../../src/client/client_state.ts");
+  const sleep = () => new Promise((resolve) => setTimeout(resolve, 5));
+  let release;
+  const sizes = new Promise((resolve) => release = resolve);
+  const calls = [];
+  const saved = clState.clRenderer;
+  clState.clRenderer = {
+    session: {
+      externalSizesReady: () => (calls.push("sizes"), sizes),
+      cancelExternalSizes: () => calls.push("cancel"),
+      newMap: () => calls.push("newMap"),
+      warmup: () => calls.push("warmup"),
+    },
+  };
+  try {
+    await lazyMapCase(signonNaming(map), async () => {
+      for (let i = 0; i < 200 && calls.length === 0; i++) {
+        await sleep();
+        clMapWait();
+      }
+      assertEqual(calls.join(), "sizes", "asked once the models are in");
+      assertEqual(clMapPending(), true, "held");
+      await sleep();
+      assertEqual(clMapWait(), true, "no level to show yet");
+      assertEqual(calls.join(), "sizes", "newMap waits");
+      assertEqual(cls.signon, 0, "so does the rest of the signon");
+
+      release();
+      await untilMapWaitEnds();
+      assertEqual(calls.join(), "sizes,newMap,warmup", "then the level");
+      assertEqual(cls.signon, 1, "and the held svc_signonnum was read");
+    }, async (dir) => {
+      await Deno.mkdir(dir + "/maps");
+      await Deno.writeFile(dir + "/" + map, writeMap(false, smallMap()));
+    });
+  } finally {
+    clState.clRenderer = saved;
+  }
+});
+
+Deno.test("a signon held for the replacement images' sizes ends with a newer level, and the sizes arriving later load nothing", async () => {
+  const map = "maps/__sizedcancel.bsp";
+  const { clState } = await import("../../../../src/client/client_state.ts");
+  const sleep = () => new Promise((resolve) => setTimeout(resolve, 5));
+  let release;
+  const sizes = new Promise((resolve) => release = resolve);
+  const calls = [];
+  const saved = clState.clRenderer;
+  clState.clRenderer = {
+    session: {
+      externalSizesReady: () => (calls.push("sizes"), sizes),
+      cancelExternalSizes: () => calls.push("cancel"),
+      newMap: () => calls.push("newMap"),
+      warmup: () => calls.push("warmup"),
+    },
+  };
+  try {
+    await lazyMapCase(signonNaming(map), async () => {
+      for (let i = 0; i < 200 && calls.length === 0; i++) {
+        await sleep();
+        clMapWait();
+      }
+      assertEqual(clMapPending(), true, "held");
+      clCancelMapWait();
+      assertEqual(clMapPending(), false, "let go");
+      release();
+      await sleep();
+      assertEqual(clMapWait(), false, "nothing to wait for");
+      assertEqual(
+        calls.join(),
+        "sizes,cancel",
+        "no level from the old signon, and the renderer told",
+      );
+    }, async (dir) => {
+      await Deno.mkdir(dir + "/maps");
+      await Deno.writeFile(dir + "/" + map, writeMap(false, smallMap()));
+    });
+  } finally {
+    clState.clRenderer = saved;
+  }
 });
 
 Deno.test("a map of the server's name with more submodels than the server's is refused", async () => {

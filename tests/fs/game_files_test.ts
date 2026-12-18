@@ -16,6 +16,7 @@ import {
   comLoadFileAsString,
   comLoadPackFile,
   comPakEntryIsDeferred,
+  comReadHead,
   comReleaseFile,
   comReleaseOtherMaps,
   comSetDeferSounds,
@@ -408,6 +409,36 @@ Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load
     );
     comReleaseFile("maps/lazyhttp.bsp");
     assertEqual(comFindFile("maps/lazyhttp.bsp"), null, "map let go");
+  });
+});
+
+Deno.test("COM_ReadHead reads the first bytes of a lazy pak's entry with one range, and what is read already with none", async () => {
+  await withLazyPaks(async () => {
+    const log = [];
+    const entries = testEntries("headhttp");
+    entries[1][1][0] = 42;
+    globalThis.fetch = stubFetch(
+      new Map([["http://pak.test/h/pak0.pak", makePakLazy(entries)]]),
+      true,
+      log,
+    );
+    await comAddPakSequence("http://pak.test/h/pak0.pak");
+    const before = log.length;
+
+    const head = await comReadHead("maps/headhttp.bsp", 32);
+    assertEqual(head.length, 32, "the first 32 bytes");
+    assertEqual(head[0], 42, "of the entry");
+    assertEqual(log.length, before + 1, "one request: " + log.join(", "));
+    assertEqual(comFindFile("maps/headhttp.bsp"), null, "the rest not fetched");
+
+    const small = await comReadHead("headhttp/sound/a.wav", 32);
+    assertEqual(new TextDecoder().decode(small), "wav", "a short file whole");
+    assertEqual(await comReadHead("maps/__none.bsp", 32), null, "none");
+
+    await comEnsureFile("maps/headhttp.bsp");
+    const requests = log.length;
+    assertEqual((await comReadHead("maps/headhttp.bsp", 8)).length, 8, "bytes");
+    assertEqual(log.length, requests, "none for a file in memory");
   });
 });
 
@@ -1383,6 +1414,80 @@ function listedServer(files, log) {
 function listing(files) {
   return JSON.stringify({ files: Object.entries(files) });
 }
+
+Deno.test("PakFileSystem readHead reads a listed loose file's first bytes: a 206 reply keeps nothing, a 200 that ignored the range keeps the file", async () => {
+  const body = new Uint8Array(100).map((_, i) => i);
+  const files = new Map([
+    [
+      "http://h.test/id1/" + LOOSE_LISTING_FILE,
+      listing({
+        "textures/a.tga": 100,
+        "textures/b.tga": 100,
+        "textures/small.tga": 10,
+        [GAME_MODULE_FILE]: 6,
+      }),
+    ],
+    ["http://h.test/id1/textures/a.tga", body],
+    ["http://h.test/id1/textures/b.tga", body],
+    ["http://h.test/id1/textures/small.tga", body.subarray(0, 10)],
+    ["http://h.test/id1/" + GAME_MODULE_FILE, "icaro\n"],
+  ]);
+  const log = [];
+  const ranged = listedServer(files, log);
+  // a server that doesn't do ranges answers 200 with the whole file
+  const ignoring = (url, init) =>
+    ranged(url, url.endsWith("b.tga") ? undefined : init);
+  const fs = new PakFileSystem({ fetchFn: ignoring });
+  await fs.addPakSequence("http://h.test/id1/pak0.pak");
+  log.length = 0;
+
+  const a = await fs.readHead("textures/a.tga", 32);
+  assertEqual(a.length, 32, "32 bytes");
+  assertEqual(a[31], 31, "the first");
+  assertEqual(
+    log.join(),
+    "id1/textures/a.tga bytes=0-31",
+    "one ranged request",
+  );
+  assertEqual(fs.findFile("textures/a.tga"), null, "the rest not kept");
+
+  log.length = 0;
+  const b = await fs.readHead("textures/b.tga", 32);
+  assertEqual(b.length, 32, "a 200 gives the first 32 bytes");
+  assertEqual(b[31], 31, "of the file");
+  assertEqual(log.length, 1, "one request");
+  assertEqual(fs.findFile("textures/b.tga")?.data.length, 100, "and keeps it");
+  await fs.readHead("textures/b.tga", 32);
+  assertEqual(log.length, 1, "asked for once");
+
+  log.length = 0;
+  const small = await fs.readHead("textures/small.tga", 32);
+  assertEqual(small.length, 10, "a short file whole");
+  assertEqual(log.join(), "id1/textures/small.tga", "without a range");
+
+  assertEqual(await fs.readHead("textures/none.tga", 32), null, "none");
+});
+
+Deno.test("comReadHead reads a stored (blob) file's first bytes", async () => {
+  const stored = await gameDir("storedhead", { "c.txt": "stored" });
+  const bytes = new Uint8Array(100).map((_, i) => i);
+  comSetUserFiles(
+    new Map([[
+      (stored + "/textures/blob.tga").toLowerCase(),
+      new Blob([bytes]),
+    ]]),
+  );
+  try {
+    await comAddGameDirectory(stored);
+    const head = await comReadHead("textures/blob.tga", 32);
+    assertEqual(head.length, 32, "32 bytes");
+    assertEqual(head[31], 31, "the first");
+    assertEqual(await comReadHead("textures/none.tga", 32), null, "none");
+  } finally {
+    comSetUserFiles(new Map());
+    comArgsState.comModified = wasModified;
+  }
+});
 
 Deno.test("PakFileSystem over HTTP: a listed loose file beats its pak, fetched at mount unless deferred", async () => {
   const log = [];

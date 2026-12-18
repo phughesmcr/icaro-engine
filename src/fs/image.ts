@@ -11,7 +11,12 @@
  */
 
 import { conPrintf } from "../console/print.ts";
-import { comEnsureFile, comFileExists, comFindFile } from "./game_files.ts";
+import {
+  comEnsureFile,
+  comFileExists,
+  comFindFile,
+  comReadHead,
+} from "./game_files.ts";
 import { comErrorMessage, type ComFile } from "./pak_format.ts";
 
 /**
@@ -148,6 +153,64 @@ export async function imageLoadExternal(
     filename.endsWith(".png") ? "image/png" : "image/jpeg",
     filename,
   );
+}
+
+/** Bytes enough for a `.png`'s IHDR or a `.tga`'s header. */
+const IMAGE_HEAD_BYTES = 32;
+
+/**
+ * Not in the C: the size an image file's first bytes (`IMAGE_HEAD_BYTES`)
+ * give, for a `.png` or a `.tga` that `imageLoadTGA` would decode (`.jpg` and
+ * `.pcx` give null, as does anything it would refuse).
+ */
+export function imageHeaderSize(
+  head: Uint8Array,
+  filename: string,
+): { width: number; height: number } | null {
+  if (filename.endsWith(".png")) {
+    if (head.length < 24) return null;
+    const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    for (let i = 0; i < 8; i++) if (head[i] !== signature[i]) return null;
+    // the IHDR chunk comes first: length, "IHDR", width, height (big-endian)
+    if (
+      head[12] !== 0x49 || head[13] !== 0x48 || head[14] !== 0x44 ||
+      head[15] !== 0x52
+    ) return null;
+    const view = new DataView(head.buffer, head.byteOffset, head.length);
+    const width = view.getUint32(16);
+    const height = view.getUint32(20);
+    return width > 0 && height > 0 && width <= 0x7fffffff &&
+        height <= 0x7fffffff ?
+      { width, height } :
+      null;
+  }
+  if (filename.endsWith(".tga")) {
+    if (head.length < 18) return null;
+    const type = head[2];
+    const pixelSize = head[16];
+    const ok = type === 1 ?
+      head[1] === 1 && pixelSize === 8 && head[7] === 24 &&
+      (head[5] | (head[6] << 8)) <= 256 :
+      type === 2 || type === 10 ?
+      head[1] === 0 && (pixelSize === 32 || pixelSize === 24) :
+      type === 3 && head[1] === 0 && pixelSize === 8;
+    const width = head[12] | (head[13] << 8);
+    const height = head[14] | (head[15] << 8);
+    return ok && width > 0 && height > 0 ? { width, height } : null;
+  }
+  return null;
+}
+
+/**
+ * Not in the C: the size of `filename`, one `imageFindExternal` returned, from
+ * its header alone (`imageHeaderSize`): a ranged read where its bytes aren't
+ * in memory yet, so a replacement's size is known before its pixels are.
+ */
+export async function imageSizeExternal(
+  filename: string,
+): Promise<{ width: number; height: number } | null> {
+  const head = await comReadHead(filename, IMAGE_HEAD_BYTES);
+  return head === null ? null : imageHeaderSize(head, filename);
 }
 
 /**

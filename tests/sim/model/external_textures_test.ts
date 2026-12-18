@@ -19,6 +19,7 @@ const { glModelUploader } = await import(
 );
 const {
   imageFindExternal,
+  imageHeaderSize,
   imageLoadExternal,
   imageLoadPCX,
   imageLoadTGA,
@@ -82,9 +83,14 @@ function addFiles(entries) {
 }
 
 // Adds a pack whose entries are read one at a time, as a lazily opened pak
-// in the browser; returns the log of reads
-function addLazyFiles(entries) {
+// in the browser; returns the log of reads. A first-bytes read of a name in
+// `hang` never answers, nor does a whole read of one in `hangBody`.
+function addLazyFiles(entries, hang = [], hangBody = []) {
   const reads = [];
+  // the first bytes of an image, which the arrays are sized from
+  reads.heads = [];
+  // lets the stalled reads go on
+  reads.release = [];
   const files = [];
   let pos = 0;
   for (const [name, body] of entries) {
@@ -96,10 +102,17 @@ function addLazyFiles(entries) {
     files: files,
     data: null,
     reader: {
-      read: (filepos) => {
+      read: (filepos, length) => {
         const i = files.findIndex((f) => f.filepos === filepos);
-        reads.push(files[i].name);
-        return Promise.resolve(entries[i][1]);
+        const body = entries[i][1];
+        (length < body.length ? reads.heads : reads).push(files[i].name);
+        const stalled = length < body.length ? hang : hangBody;
+        if (stalled.includes(files[i].name)) {
+          return new Promise((resolve) =>
+            reads.release.push(() => resolve(body.subarray(0, length)))
+          );
+        }
+        return Promise.resolve(body.subarray(0, length));
       },
       readSync: null,
     },
@@ -139,6 +152,34 @@ const RED = [255, 0, 0, 255];
 const GREEN = [0, 255, 0, 255];
 const BLUE = [0, 0, 255, 255];
 const GLOW = [200, 100, 50, 255];
+
+Deno.test("imageHeaderSize reads a png's or a tga's size from its first bytes, and refuses what imageLoadTGA would", () => {
+  const png = new Uint8Array(33);
+  png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+  png.set([0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0, 0, 0, 0, 128], 12);
+  const size = (head, name) => JSON.stringify(imageHeaderSize(head, name));
+  assertEqual(size(png, "a.png"), '{"width":256,"height":128}', "png");
+  assertEqual(size(png.subarray(0, 20), "a.png"), "null", "a short one");
+  assertEqual(size(png, "a.jpg"), "null", "a jpg is not read");
+  png[1] = 0;
+  assertEqual(size(png, "a.png"), "null", "not a png");
+
+  assertEqual(
+    size(tga(64, 32, RED), "a.tga"),
+    '{"width":64,"height":32}',
+    "tga",
+  );
+  const rle = tga(2, 2, RED);
+  rle[2] = 10;
+  assertEqual(size(rle, "a.tga"), '{"width":2,"height":2}', "type 10");
+  rle[16] = 16;
+  assertEqual(size(rle, "a.tga"), "null", "16 bits");
+  const flat = tga(2, 2, RED);
+  flat[12] = 0;
+  assertEqual(size(flat, "a.tga"), "null", "zero width");
+  flat[2] = 9;
+  assertEqual(size(flat, "a.tga"), "null", "type 9");
+});
 
 Deno.test("Image_FindExternal takes png, tga, jpg, then pcx (Ironwail)", () => {
   addFiles([
@@ -420,6 +461,7 @@ Deno.test("a restart reads no shrunk image again, and another map or size lets t
     const maps = { a: wallMap(["__keep_a"]), b: wallMap(["__keep_b"]) };
     const play = async (name) => {
       reads.length = 0;
+      reads.heads.length = 0;
       model_mod.modClearAll();
       const mod = loadMap(maps[name].base, maps[name].map);
       buildWorld(mod);
@@ -430,6 +472,7 @@ Deno.test("a restart reads no shrunk image again, and another map or size lets t
       const texture = rTexture(textureNamed(mod, "__keep_" + name).glTexture);
       return {
         read: reads.length,
+        heads: reads.heads.length,
         size: sizeOf(texture),
         pixels: texture.image.data,
         glow: texture._fullbright?.image.data,
@@ -442,6 +485,7 @@ Deno.test("a restart reads no shrunk image again, and another map or size lets t
       for (let i = 0; i < 3; i++) {
         const again = await play("a");
         assertEqual(again.read, 0, "a restart");
+        assertEqual(again.heads, 0, "not even their headers");
         assertEqual(again.size, "4x4", "the shrunk image");
         assertEqual(again.pixels, first.pixels, "shared, not a copy");
         assertEqual(again.glow, first.glow, "the glow's too");
@@ -459,6 +503,91 @@ Deno.test("a restart reads no shrunk image again, and another map or size lets t
       assertEqual((await play("b")).read, 0, "its restart");
       assertEqual((await play("a")).read, 2, "nor was the first map's");
     });
+  });
+});
+
+Deno.test("a restart that waits for the sizes, as the client does, builds no array over a kept image", async () => {
+  await withWorlds(async () => {
+    const file = "textures/__kept.tga";
+    addLazyFiles([[file, tga(8, 8, BLUE)]]);
+    const { base, map } = wallMap(["__kept"]);
+    await withSizes(1, 0, async () => {
+      const play = async () => {
+        model_mod.modClearAll();
+        const mod = loadMap(base, map);
+        await upload.glExternalSizesReady();
+        await upload.glWaitExternalTextures();
+        buildWorld(mod);
+        return rTexture(textureNamed(mod, "__kept").glTexture);
+      };
+      await play();
+      const again = await play(); // the kept image is in place at the build
+      const array = _allGameTextures.find((t) => t.name === "world_4x4");
+      assertEqual(array.isDataArrayTexture, true, "in an array");
+      assertEqual(array.image.data[2], 255, "its blue in the layer");
+      assertEqual(
+        again.image.data.buffer === array.image.data.buffer,
+        false,
+        "the kept image's pixels are its own",
+      );
+    });
+  });
+});
+
+Deno.test("a restart while an image's body downloads reads its header, not waits for the body", async () => {
+  await withWorlds(async () => {
+    const file = "textures/__slow.tga";
+    const reads = addLazyFiles([[file, tga(8, 8, BLUE)]], [], [file]);
+    const { base, map } = wallMap(["__slow"]);
+    await withSizes(1, 0, async () => {
+      const play = async () => {
+        model_mod.modClearAll();
+        reads.heads.length = 0;
+        const mod = loadMap(base, map);
+        const t0 = performance.now();
+        await upload.glExternalSizesReady();
+        return [
+          performance.now() - t0,
+          rTexture(textureNamed(mod, "__slow").glTexture)._extSize,
+        ];
+      };
+      await play(); // the body never arrives
+      const [ms, size] = await play();
+      assertEqual(reads.heads.length, 1, "its header read");
+      assertEqual(ms < 1000, true, "without waiting for the body: " + ms);
+      assertEqual(size?.width, 4, "its size, shrunk");
+      for (const release of reads.release) release();
+      await upload.glWaitExternalTextures();
+    });
+  });
+});
+
+Deno.test("cancelling the size wait ends it, and the next map's textures start a round of their own", async () => {
+  await withWorlds(async () => {
+    const stalled = "textures/__cancel.tga";
+    addLazyFiles([[stalled, tga(4, 2, RED)]], [stalled]);
+    const first = wallMap(["__cancel"]);
+    loadMap(first.base, first.map);
+    // the file is looked up by name in textures/
+    const sizes = upload.glExternalSizesReady();
+    assertEqual(sizes !== null, true, "waiting");
+    upload.glCancelExternalSizes();
+    assertEqual(upload.glExternalSizesReady(), null, "ended");
+    await sizes; // resolved
+
+    const ok = "textures/__after.tga";
+    addLazyFiles([[ok, tga(4, 2, BLUE)]]);
+    const next = wallMap(["__after"]);
+    const mod = loadMap(next.base, next.map);
+    const t0 = performance.now();
+    await upload.glExternalSizesReady();
+    assertEqual(performance.now() - t0 < 1000, true, "a round of its own");
+    assertEqual(
+      rTexture(textureNamed(mod, "__after").glTexture)._extSize?.width,
+      4,
+      "its size read",
+    );
+    await upload.glWaitExternalTextures();
   });
 });
 
@@ -621,6 +750,139 @@ Deno.test("a wall draws its replacement image, whether it arrives before or afte
   });
 });
 
+Deno.test("a replacement whose size is read before the world is built shares an array, and its image arrives in it", async () => {
+  await withWorlds(async () => {
+    const { base, map } = wallMap(["__brick", "__rest"]);
+    addFiles([
+      ["textures/" + base + "/__brick.tga", tga(4, 2, RED)],
+      ["textures/" + base + "/__brick_glow.tga", tga(4, 2, GLOW)],
+    ]);
+    const mod = loadMap(base, map);
+    const brick = rTexture(textureNamed(mod, "__brick").glTexture);
+    const sizes = upload.glExternalSizesReady();
+    assertEqual(sizes !== null, true, "the client waits for the headers");
+    await sizes;
+    assertEqual(upload.glExternalSizesReady(), null, "and not twice");
+    assertEqual(
+      JSON.stringify(brick._extSize),
+      '{"width":4,"height":2,"glow":true}',
+      "the size, shrunk",
+    );
+
+    buildWorld(mod);
+    assertEqual(wallBatch("__brick"), undefined, "no batch of its own");
+    const array = _allGameTextures.find((t) => t.name === "world_4x2");
+    assertEqual(array.isDataArrayTexture, true, "an array of its size");
+
+    await upload.glWaitExternalTextures();
+    assertEqual(brick.image.data.buffer, array.image.data.buffer, "a layer");
+    assertEqual(
+      Array.from(brick.image.data.subarray(0, 4)).join(),
+      "255,0,0,255",
+    );
+    const glow = _allGameTextures.find((t) =>
+      t.name === "world_4x2_fullbright"
+    );
+    assertEqual(
+      Array.from(glow.image.data).includes(200),
+      true,
+      "glow arrived",
+    );
+  });
+});
+
+Deno.test("a size read that never answers holds the level for SIZE_WAIT_MS, then its texture keeps a batch of its own", async () => {
+  await withWorlds(async () => {
+    const { base, map } = wallMap(["__stall", "__ok"]);
+    const reads = addLazyFiles([
+      ["textures/" + base + "/__stall.tga", tga(4, 2, RED)],
+      ["textures/" + base + "/__ok.tga", tga(4, 2, BLUE)],
+    ], ["textures/" + base + "/__stall.tga"]);
+    const mod = loadMap(base, map);
+    const started = performance.now();
+    const sizes = upload.glExternalSizesReady();
+    assertEqual(sizes !== null, true, "the client waits");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assertEqual(reads.length, 0, "no image is fetched meanwhile");
+    await sizes;
+    const waited = performance.now() - started;
+    assertEqual(
+      waited >= upload.SIZE_WAIT_MS - 50 && waited < upload.SIZE_WAIT_MS + 1500,
+      true,
+      "the wait ends at its limit: " + waited,
+    );
+    assertEqual(upload.glExternalSizesReady(), null, "and not again");
+    assertEqual(textureNamed(mod, "__stall") !== undefined, true);
+    const stall = rTexture(textureNamed(mod, "__stall").glTexture);
+    const ok = rTexture(textureNamed(mod, "__ok").glTexture);
+    assertEqual(stall._extSize, null, "its size unknown");
+    assertEqual(ok._extSize?.width, 4, "the other's known");
+
+    buildWorld(mod);
+    assertEqual(wallBatch("__stall") !== undefined, true, "a batch of its own");
+    assertEqual(wallBatch("__ok"), undefined, "the other in an array");
+    await upload.glWaitExternalTextures();
+    assertEqual(reads.length, 2, "both images fetched after the wait");
+    assertEqual(stall.image.data[0], 255, "the stalled one's image arrived");
+
+    // the next map doesn't wait on what stalled
+    const next = wallMap(["__ok2"]);
+    addLazyFiles([["textures/" + next.base + "/__ok2.tga", tga(4, 2, BLUE)]]);
+    const mod2 = loadMap(next.base, next.map);
+    const t0 = performance.now();
+    await upload.glExternalSizesReady();
+    assertEqual(performance.now() - t0 < 1000, true, "the next map's wait");
+    assertEqual(
+      rTexture(textureNamed(mod2, "__ok2").glTexture)._extSize?.width,
+      4,
+      "its size read",
+    );
+    await upload.glWaitExternalTextures();
+  });
+});
+
+Deno.test("an image that can't be decoded leaves the 8-bit texture, fullbrights and all, in the array", async () => {
+  await withWorlds(async () => {
+    const { base, map } = wallMap(["__broken"]);
+    // the header says 32x32, the pixels are missing
+    addFiles([[
+      "textures/" + base + "/__broken.tga",
+      tga(32, 32, RED).subarray(0, 30),
+    ]]);
+    const oldFullbright = vid.fullbright;
+    let mod;
+    try {
+      vid.fullbright = 0; // every texel counts as fullbright
+      addFiles([["maps/" + base + ".bsp", writeMap(false, map)]]);
+      mod = model_mod.modForName("maps/" + base + ".bsp", true);
+    } finally {
+      vid.fullbright = oldFullbright;
+    }
+    await upload.glExternalSizesReady();
+    buildWorld(mod);
+    const fullbright = _allGameTextures.find((t) =>
+      t.name === "world_32x32_fullbright"
+    );
+    assertEqual(
+      fullbright !== undefined,
+      true,
+      "in the 32x32 arrays: " +
+        _allGameTextures.filter((t) => t.name.startsWith("world_")).map((t) =>
+          t.name
+        ).join(),
+    );
+    const lit = (data) => Array.from(data).some((v) => v !== 0);
+    assertEqual(lit(fullbright.image.data), true, "with the fullbrights");
+    await upload.glWaitExternalTextures();
+    assertEqual(
+      lit(fullbright.image.data),
+      true,
+      "which a failed decode keeps",
+    );
+    assertEqual(wallBatch("__broken"), undefined, "no batch of its own");
+  });
+});
+
 Deno.test("a fence's replacement image keeps the alpha test", async () => {
   await withWorlds(async () => {
     const { base, map } = wallMap(["{__bars"]);
@@ -660,8 +922,11 @@ Deno.test("gl_picmip keeps a fence image's see-through colour off its bars", asy
         "green only",
       );
       buildWorld(mod);
+      // its size is known by now, so it is in an array
+      assertEqual(wallBatch("{__rail"), undefined, "in an array");
+      const fence = mergedBatches().find((b) => b.material.alphaTest > 0);
       assertEqual(
-        wallBatch("{__rail").material.alphaTest,
+        fence.material.alphaTest,
         world_meshes.FENCE_ALPHATEST,
         "still alpha-tested",
       );
