@@ -12,7 +12,8 @@
   "imports": {
     "@std/assert": "jsr:@std/assert@1",
     "@std/http": "jsr:@std/http@1",
-    "three": "npm:three@0.187.0",
+    "three": "npm:three@0.187.0/webgpu",
+    "three/": "npm:/three@0.187.0/",
     "three/webgpu": "npm:three@0.187.0/webgpu",
     "three/tsl": "npm:three@0.187.0/tsl",
     "@modelcontextprotocol/server": "npm:@modelcontextprotocol/server@2.5.0",
