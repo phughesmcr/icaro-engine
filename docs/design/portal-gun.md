@@ -224,8 +224,9 @@ Findings that change the later stages:
   slide. The water step and the unstick push don't; the next move crosses.
   The categorize, ground and unstick probes take a portal for open air
   (FTE's categorize crosses). A move stops once it has crossed.
-- The exit portal is the nearest one, other than the entry, whose plane the
-  exit lies on; two portals in one floor share a plane.
+- The exit portal is the nearest one whose plane the exit lies on and whose
+  hole could have sent it there; two portals in one floor share a plane. The
+  entry is the exit only if no other portal is.
 - The exit offset is moved into the exit hole.
 - A crossing sets `PlayerMove.crossedPortal` and turns `angles`; the server
   writes them to `v_angle` unless `.fixangle` is set, as FTE does.

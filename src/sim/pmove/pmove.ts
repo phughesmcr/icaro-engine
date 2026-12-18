@@ -1203,9 +1203,9 @@ function roundEighth(v: Float32Array): void {
 /**
  * Moves an exit origin into the hole of the portal it came out on, so the
  * box fits: inside each edge by 24 units, as the hole is cut (portal.ts).
- * That portal is the nearest whose plane is within a unit and whose hole is
- * within the entry's half-size of the point (two portals on one floor share
- * a plane); entry itself only if no other is.
+ * That portal is the nearest whose plane is within a unit and whose centre
+ * is within half its size and the entry's of the point, across (two portals
+ * on one floor share a plane); entry itself only if no other is.
  *
  * Not in FTE, whose pmove holes are all 128 square: with each hole its own
  * size, a player who enters one near its edge would not fit the other at the
