@@ -106,6 +106,11 @@ Deno.test("vid_quality presets write the underlying cvars", () => {
     assertEqual(cvarFindVar("vid_viewlimit").value, 0, "high pixels");
     assertEqual(cvarFindVar("gl_dlightcap").value, 64, "high dlights");
     assertEqual(cvarFindVar("r_particlecap").value, 0, "high particles");
+    assertEqual(
+      cvarFindVar("gl_texture_anisotropy").value,
+      8,
+      "high anisotropy: the default, not below it",
+    );
 
     cvarSet("host_maxfps", "45");
     quality.qualityApply(3);

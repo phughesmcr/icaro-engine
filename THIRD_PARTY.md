@@ -59,7 +59,7 @@ that two branches adding entries rarely touch the same lines:
   own base pak by `deno task base-build`
   ([docs/base-content.md](docs/base-content.md)). Quake content (textures,
   skins, fullbright and colour ranges) assumes it. The built client ships
-  that pak (`static/icaro/id1/pak0.pak`, built by `deno task client-build`).
+  that pak (`static/icaro/icaro/pak0.pak`, built by `deno task client-build`).
   Licence: public domain, as John Carmack stated
   ([archived post](https://web.archive.org/web/20251111090805/https://nitter.tiekoetter.com/ID_AA_Carmack/status/1858891526996169135)).
 

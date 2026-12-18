@@ -25,6 +25,8 @@ import {
   K_F1,
   K_HOME,
   K_INS,
+  K_KP_DEL,
+  K_KP_SLASH,
   K_LEFTARROW,
   K_MWHEELDOWN,
   K_MWHEELUP,
@@ -39,6 +41,7 @@ import {
   key_game,
   key_menu,
   key_message,
+  keypadPlainKey,
 } from "../../platform/key_codes.ts";
 import { createKeyState, type KeyState } from "./key_state.ts";
 import {
@@ -206,7 +209,7 @@ export class KeySystem {
 
   readonly #consoleKeys: Uint8Array = new Uint8Array(KEY_COUNT);
   readonly #menuBound: Uint8Array = new Uint8Array(KEY_COUNT);
-  readonly #keyShift: Uint8Array = new Uint8Array(KEY_COUNT);
+  readonly #keyShift: Uint16Array = new Uint16Array(KEY_COUNT);
   readonly #keyDown: Uint8Array = new Uint8Array(KEY_COUNT);
 
   readonly #conState: KeyConsoleState;
@@ -485,6 +488,10 @@ export class KeySystem {
     this.#consoleKeys[K_SHIFT] = 1;
     this.#consoleKeys[K_MWHEELUP] = 1;
     this.#consoleKeys[K_MWHEELDOWN] = 1;
+    // QuakeSpasm: the keypad's keys are the console's too
+    for (let i = K_KP_SLASH; i <= K_KP_DEL; i++) {
+      this.#consoleKeys[i] = 1;
+    }
     this.#consoleKeys[96] = 0; // '`'
     this.#consoleKeys[126] = 0; // '~'
 
@@ -561,6 +568,9 @@ export class KeySystem {
       if (this.#modalCallback !== null) {
         // Only a fresh press moves or takes the choice: not key-up, not autorepeat.
         const press = down && !wasDown;
+        // A keypad key bound in game is still its arrow or Enter here
+        const plain = keypadPlainKey(key);
+        const placeKey = plain !== 0 ? plain : key;
 
         // The character typed answers; with none (a layout without Latin
         // letters, the on-screen keyboard) the key's place does.
@@ -573,11 +583,11 @@ export class KeySystem {
           down && (answer === 121 || answer === 110 || answer === K_ESCAPE)
         ) { // 'y', 'n'
           this.#endModal(answer === 121);
-        } else if (press && key === K_ENTER) {
+        } else if (press && placeKey === K_ENTER) {
           this.#endModal(this.#modalYes);
         } else if (
-          press && (key === K_LEFTARROW || key === K_RIGHTARROW ||
-            key === K_UPARROW || key === K_DOWNARROW)
+          press && (placeKey === K_LEFTARROW || placeKey === K_RIGHTARROW ||
+            placeKey === K_UPARROW || placeKey === K_DOWNARROW)
         ) {
           this.#modalYes = !this.#modalYes;
           this.state.keyCount = -1;
@@ -602,7 +612,7 @@ export class KeySystem {
         }
       }
 
-      if (key >= 200) {
+      if (key >= 200 && key < K_KP_SLASH) { // mouse, joystick and pad
         const binding = this.bindings.getBinding(key);
         if (binding === null || binding.length === 0) {
           this.#printf(
@@ -717,7 +727,12 @@ export class KeySystem {
       return;
     }
 
-    const translatedKey = this.#typedChar(key, text);
+    // QuakeSpasm Key_Console and Key_Message: KP_ENTER is Enter. Here every
+    // keypad key that reaches the console or chat is its plain key. The menus
+    // get the keypad key, so the Keys menu can bind it; the browser driver
+    // sends menus the plain key otherwise (web_input.ts inKeypadKey).
+    const plain = this.state.keyDest === key_menu ? 0 : keypadPlainKey(key);
+    const translatedKey = plain !== 0 ? plain : this.#typedChar(key, text);
     const dest = this.state.keyDest;
     switch (dest) {
       case key_message:

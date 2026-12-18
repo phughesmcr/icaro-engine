@@ -299,6 +299,14 @@ Deno.test("console: Enter adds the line to the command buffer", () => {
   cmd.cbufExecute();
   assertEqual(ran.join(), "ok", "ran");
   assertEqual(lineWithCursor(), "|", "new empty line");
+
+  // QuakeSpasm Key_Console: KP_ENTER is Enter, and the keypad's arrows are arrows
+  type("enter_probe kp");
+  press(keyCodes.K_KP_LEFTARROW);
+  assertEqual(lineWithCursor(), "enter_probe k|p", "keypad left");
+  press(keyCodes.K_KP_ENTER);
+  cmd.cbufExecute();
+  assertEqual(ran.join(), "ok,kp", "keypad Enter ran");
 });
 
 Deno.test("console: history is saved to storage and loaded back", () => {

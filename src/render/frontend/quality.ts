@@ -34,7 +34,7 @@ export const r_particlecap: CvarDesc = {
 const VID_QUALITY_PRESETS = [
   [400, 30, 4, 2048, 1], // 0: saver
   [600, 60, 8, 8192, 2], // 1: medium
-  [0, 250, 64, 0, 4], // 2: high (no limits, plus anisotropy)
+  [0, 250, 64, 0, 8], // 2: high (no limits; anisotropy at its default)
 ];
 
 let _appliedQuality = -1;
