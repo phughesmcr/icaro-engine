@@ -85,6 +85,20 @@ Deno.test("sprintf handles literals, flags, width, precision, and all specifiers
 });
 
 Deno.test("messagemode2 sets team_message, messagemode clears it", () => {
+  // QuakeSpasm: not while disconnected, nor during a demo
+  keyState.keyDest = keyCodes.key_game;
+  for (const cls of [{ state: 0 }, { state: 2, demoplayback: true }]) {
+    console_.conSetExternals({
+      cls: { signon: 0, demoplayback: false, ...cls },
+    });
+    console_.conMessageModeF();
+    console_.conMessageMode2F();
+    assertEqual(keyState.keyDest, keyCodes.key_game, "no chat");
+  }
+
+  console_.conSetExternals({
+    cls: { state: 2, signon: 0, demoplayback: false },
+  }); // ca_connected
   console_.conMessageMode2F();
   assertEqual(
     keyState.keyDest,
@@ -97,6 +111,9 @@ Deno.test("messagemode2 sets team_message, messagemode clears it", () => {
   assertEqual(keyState.teamMessage, false, "messagemode team_message");
 
   keyState.keyDest = keyCodes.key_game;
+  console_.conSetExternals({
+    cls: { state: 0, signon: 0, demoplayback: false },
+  });
 });
 
 Deno.test("Con_ToggleConsole_f resets key_linepos", () => {

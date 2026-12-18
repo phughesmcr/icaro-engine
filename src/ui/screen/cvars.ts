@@ -25,6 +25,7 @@ export const scr_zoomspeed = {
   value: 8,
   archive: true,
 };
+// QuakeSpasm's default (gl_screen.c); Ironwail has 2000 and id 300.
 export const scr_conspeed = {
   name: "scr_conspeed",
   string: "500",
@@ -85,6 +86,10 @@ export const scr_clock = {
   archive: true,
   flags: URL_SAFE,
 };
+// Ironwail's console canvas scale. Deviation: Ironwail defaults it to 1; 0
+// here keeps the automatic UI scale, which fits the console to the screen
+// (canvas.ts drawGetCanvasScale), where 1 draws it at one physical pixel per
+// pixel.
 export const scr_conscale = {
   name: "scr_conscale",
   string: "0",
@@ -101,13 +106,14 @@ export const scr_crosshairscale = {
   archive: true,
   flags: URL_SAFE,
 };
-// FitzQuake/Ironwail (console.c): 1 logs centerprints to the console, 2 also
-// in deathmatch. Deviation: QuakeSpasm and Ironwail default to 1; the default
-// here is 0, which keeps id's behaviour.
+// FitzQuake/Ironwail (console.c): 1 logs centerprints to the console between
+// bars, outside deathmatch; 2 also in deathmatch; 0 logs nothing, as id's.
+// Defaults to 1, as in QuakeSpasm and Ironwail (center_print.ts
+// conLogCenterPrint).
 export const con_logcenterprint = {
   name: "con_logcenterprint",
-  string: "0",
-  value: 0,
+  string: "1",
+  value: 1,
   flags: URL_SAFE,
 }; //johnfitz
 // 2021 re-release (Ironwail gl_screen.c); its quake.rc sets it to 1. In

@@ -327,7 +327,6 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
 
       keySetExternals({
         cls: cls,
-        drawGetVirtualHeight,
         drawSetCanvasScale,
         scr_conscale: scr_conscale,
       });
