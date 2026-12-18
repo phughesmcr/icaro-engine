@@ -126,6 +126,8 @@ export interface NetPort {
     pending?: number,
     secret?: Uint8Array | null,
   ) => QSocket | null;
+  /** whether a kick keeps this hello secret out (netRefuseSecret) */
+  secretRefused: (secret: Uint8Array | null) => boolean;
   freeQSocket: (sock: QSocket) => void;
   quietConnect: () => boolean;
   clcDisconnect: number;
@@ -347,6 +349,7 @@ export const netDefaults: Readonly<NetPort> = Object.freeze({
     buf.cursize += n;
   },
   newQSocket: () => null,
+  secretRefused: () => false,
   freeQSocket: (_sock: QSocket) => {},
   quietConnect: () => false,
   clcDisconnect: 2,

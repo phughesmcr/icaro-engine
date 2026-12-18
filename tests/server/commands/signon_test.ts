@@ -13,7 +13,10 @@ import { netNewQSocket } from "../../../src/net/socket_pool.ts";
 import { netFreeQSocket } from "../../../src/net/socket_pool.ts";
 import { svShutdownServer } from "../../../src/server/host.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
-import { netCheckNewConnections } from "../../../src/net/driver.ts";
+import {
+  netCheckNewConnections,
+  netForgetRefused,
+} from "../../../src/net/driver.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { OFS_PARM0 } from "../../../src/vm/opcodes.ts";
 import { netState } from "../../../src/net/globals.ts";
@@ -650,14 +653,18 @@ Deno.test("status marks a held player, and kick from the console ends the hold a
   assert(status.includes("held"), "marked as held: " + status);
 
   const edict = peer.client.edict!;
-  const secret = Array.from(peer.client.resumeSecret!).join();
-  peer.refusedSecrets.length = 0;
+  const kept = peer.client.resumeSecret!.slice();
+  netState.netRefusedSecrets.length = 0;
   consoleOutput("kick wanderer");
-  assertEquals(
-    peer.refusedSecrets.map((s: Uint8Array) => Array.from(s).join()),
-    [secret],
-    "its secret is kept out by the driver, as a kicked address is",
-  );
+  // for every transport: no socket is made for a hello that carries it
+  assertEquals(netNewQSocket(1, 0, kept), null, "its hello is refused");
+  const other = netNewQSocket(1, 0, SECRET_B);
+  assert(other !== null, "another's is not");
+  netFreeQSocket(other!);
+  netForgetRefused(); // the server ends
+  const again = netNewQSocket(1, 0, kept);
+  assert(again !== null, "forgotten when the server ends");
+  netFreeQSocket(again!);
   assert(!peer.client.held, "the hold ended");
   assertEquals(peer.client.resumeSecret, null, "its secret is forgotten");
   assertEquals(edict.v.solid, SOLID_NOT, "ClientDisconnect ran");

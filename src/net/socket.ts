@@ -114,11 +114,6 @@ export interface NetDriver {
    * driver can know it again
    */
   refuse?: (sock: NetSocket) => void;
-  /**
-   * Web addition: keeps out the browser that holds this secret (a kicked
-   * player whose connection was already gone) until forgetRefused
-   */
-  refuseSecret?: (secret: Uint8Array) => void;
   forgetRefused?: () => void;
   /** @see WinQuake/net.h net_driver_t.Shutdown */
   shutdown: () => void;

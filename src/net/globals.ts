@@ -45,6 +45,8 @@ interface NetState {
    * queues are empty (netCheckNewConnections)
    */
   netResumeQueued: number;
+  /** Web addition: secrets of kicked held players, kept out until the server ends */
+  netRefusedSecrets: Uint8Array[];
   /** entries of hostcache filled by the last slist */
   hostCacheCount: number;
   slistInProgress: boolean;
@@ -65,6 +67,7 @@ export const netState: NetState = {
   netTime: 0,
   netActiveConnections: 0,
   netResumeQueued: 0,
+  netRefusedSecrets: [],
   hostCacheCount: 0,
   slistInProgress: false,
   listening: false,

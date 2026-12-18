@@ -8,6 +8,7 @@ import { sysError } from "../platform/sys.ts";
 import { netState } from "./globals.ts";
 import { NetSocket } from "./socket.ts";
 import { netPort } from "./framing.ts";
+import { netSecretPending } from "./channel.ts";
 
 /**
  * Called by drivers when a new communications endpoint is required. Each
@@ -32,6 +33,7 @@ export function netNewQSocket(
     return null;
   }
 
+  if (netSecretRefused(secret)) return null;
   const svs = netPort.svs;
   let resumes = false;
   if (
@@ -52,6 +54,17 @@ export function netNewQSocket(
     netState.netResumeQueued++;
   }
   return sock;
+}
+
+/** Web-only: whether a kick keeps this hello secret out (netRefuseSecret). */
+export function netSecretRefused(secret: Uint8Array | null): boolean {
+  return secret !== null &&
+    netSecretPending(
+      netState.netRefusedSecrets.map((s) => ({
+        resumeSecret: s,
+      })),
+      secret,
+    );
 }
 
 /**

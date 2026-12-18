@@ -234,12 +234,12 @@ export function svHoldClient(
   client.dropasap = false;
   // it sends no moves now: what it was doing stops, as a client's does when
   // svRunClients finds it unspawned
-  if (client.cmd != null) {
+  if (client.cmd !== null && client.cmd !== undefined) {
     client.cmd.forwardmove = 0;
     client.cmd.sidemove = 0;
     client.cmd.upmove = 0;
   }
-  if (client.lastcmd != null) {
+  if (client.lastcmd !== null && client.lastcmd !== undefined) {
     client.lastcmd.forwardmove = 0;
     client.lastcmd.sidemove = 0;
     client.lastcmd.upmove = 0;

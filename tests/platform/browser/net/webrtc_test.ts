@@ -23,6 +23,7 @@ const { netRegisterBrowserTransports } = await import(
 );
 netRegisterBrowserTransports();
 const net_framing = await import("../../../../src/net/framing.ts");
+const netDriver = await import("../../../../src/net/driver.ts");
 const { ICARO_REVISION } = await import(
   "../../../../src/net/protocol/protocol_defs.ts"
 );
@@ -721,7 +722,7 @@ Deno.test("RTC: a refused secret is turned away until the room ends, another is 
     const lobby = makeLobby({ relay: false });
     rtc.rtcSetSignaller(lobby);
     const secret = crypto.getRandomValues(new Uint8Array(16));
-    rtc.rtcRefuseSecret(secret);
+    netDriver.netRefuseSecret(secret);
 
     const kicked = await rawJoiner("kicked", lobby);
     kicked.reliable.send(helloBytes(ICARO_REVISION, secret));
@@ -738,7 +739,7 @@ Deno.test("RTC: a refused secret is turned away until the room ends, another is 
       net_framing.HANDSHAKE_ACCEPT,
     );
 
-    rtc.rtcForgetRefused();
+    netDriver.netForgetRefused();
     const again = await rawJoiner("again", lobby);
     again.reliable.send(helloBytes(ICARO_REVISION, secret));
     await waitFor(() => again.received.length === 1, 1000, "reply");

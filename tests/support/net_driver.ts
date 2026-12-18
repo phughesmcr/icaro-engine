@@ -203,7 +203,6 @@ export async function serverPeer(
 
   const queue = [];
   const waiting = [];
-  const refusedSecrets = [];
   const reliable = [];
   const unreliable = [];
   const driver = net.MAX_NET_DRIVERS - 1;
@@ -228,7 +227,6 @@ export async function serverPeer(
     },
     qSendMessage: keep(reliable),
     sendUnreliableMessage: keep(unreliable),
-    refuseSecret: (secret) => refusedSecrets.push(secret),
     canSendMessage: () => canSend,
     canSendUnreliableMessage: () => true,
     // its one socket is opened by connect()
@@ -247,7 +245,6 @@ export async function serverPeer(
   return {
     queue,
     waiting,
-    refusedSecrets,
     /** whether the connection takes a reliable message now */
     setCanSend(can) {
       canSend = can;

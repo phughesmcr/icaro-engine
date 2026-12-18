@@ -16,7 +16,6 @@ import {
   rtcQGetMessage,
   rtcQSendMessage,
   rtcRefuse,
-  rtcRefuseSecret,
   rtcSendUnreliableMessage,
   rtcShutdown,
 } from "../../../src/platform/browser/net/webrtc.ts";
@@ -50,7 +49,6 @@ export function composeWorker(): void {
         canSendUnreliableMessage: rtcCanSendUnreliableMessage,
         close: rtcClose,
         refuse: rtcRefuse,
-        refuseSecret: rtcRefuseSecret,
         forgetRefused: rtcForgetRefused,
         shutdown: rtcShutdown,
       },

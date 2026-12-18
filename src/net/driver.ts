@@ -150,14 +150,12 @@ export function netRefuse(sock: NetSocket | null): void {
  * secret stays out as a kicked connection's address would.
  */
 export function netRefuseSecret(secret: Uint8Array | null): void {
-  if (secret === null) return;
-  for (let d = 0; d < netState.netNumDrivers; d++) {
-    netDrivers[d].refuseSecret?.(secret);
-  }
+  if (secret !== null) netState.netRefusedSecrets.push(secret.slice());
 }
 
 /** Web addition: the server shut down, and its room with it. */
 export function netForgetRefused(): void {
+  netState.netRefusedSecrets.length = 0;
   for (let d = 0; d < netState.netNumDrivers; d++) {
     netDrivers[d].forgetRefused?.();
   }
