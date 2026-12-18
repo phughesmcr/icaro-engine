@@ -30,6 +30,7 @@ import {
   PMF_JUMP_HELD,
   PMF_LADDER,
   pmGetOnLadder,
+  pmMoveRunning,
 } from "../sim/pmove/pmove.ts";
 import {
   MOVETYPE_BOUNCE,
@@ -269,8 +270,12 @@ export function pfRunstandardplayerphysics(): void {
   svRunStandardPlayerPhysics(prGlobalEdict(OFS_PARM0));
 }
 
-/** #347's move of ent */
+/**
+ * #347's move of ent. Nothing, called from QuakeC that a move runs (a
+ * portal's camera_transform): pmove's state is bound to the move under way.
+ */
 export function svRunStandardPlayerPhysics(ent: Edict): void {
+  if (pmMoveRunning()) return;
   const v = ent.v;
   const client = clientOf(ent);
   // a player with no health is dead, as on a pmove step; QSS reads no

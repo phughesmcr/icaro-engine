@@ -1,4 +1,4 @@
-// Origin: QW/server/sv_user.c; Quakespasm-Spiked Quake/world.c
+// Origin: QW/server/sv_user.c; Quakespasm-Spiked Quake/world.c; FTEQW engine/server/sv_user.c
 /**
  * The physents a pmove step moves against, from a world's solid edicts: one
  * build for the server's steps and #347, and for CSQC's #347 on the client's
@@ -13,10 +13,12 @@ import {
   MAX_EDICTS,
   SOLID_BBOX,
   SOLID_BSP,
+  SOLID_PORTAL,
   SOLID_SLIDEBOX,
 } from "../limits.ts";
 import { PS_BOX, PS_BSP } from "../../net/protocol/protocol_defs.ts";
 import type { Link } from "../link.ts";
+import { mod_brush } from "../model/types.ts";
 import type { Vec3Read } from "../mathlib.ts";
 
 /** An area link with its edict, as world.ts svLinkEdict sets it */
@@ -71,6 +73,7 @@ function skinContents(skin: number): number {
  * and a dead player (an edict numbered up to `maxclients`) is left out, as
  * the client leaves out PF_DEAD. Each physent's info is its edict number
  * times `infoSign`, so a caller can tell the edicts of two worlds apart.
+ * Then, for a state with a portalTransform, the world's portals (pmAddPortals).
  *
  * Deviation: Quakespasm-Spiked's World_AreaAddEntsToPmove adds the edicts as
  * the area nodes give them, points included, in a box grown by 256 units.
@@ -147,10 +150,64 @@ export function pmAddWorldPhysents(
       pe.origin.set(ent.v.origin);
       pe.info = infoSign * ent.index;
       pe.contents = skinContents(ent.v.skin);
+      pe.isportal = false;
       state.numphysent++;
     }
   }
   // a node or edict left here would keep the last map's whole entity block
   _nodes.fill(null);
   for (let i = 0; i < near; i++) _near[i] = null;
+  if (state.portalTransform !== null) {
+    pmAddPortals(state, world, player, infoSign);
+  }
+}
+
+/**
+ * Adds world's SOLID_PORTAL edicts to state's physents, after all the others
+ * (pmove cuts their holes only out of the world, and clips them last), up to
+ * MAX_PHYSENTS. Every portal is added, however far: the one a player comes
+ * out of is far from the one they went in. As the server's traces, a portal
+ * of no size, or one player owns or that owns player, is left out (world.ts
+ * svClipToPortals).
+ * @see FTEQW engine/server/sv_user.c AddPortalsToPmove
+ */
+function pmAddPortals(
+  state: PlayerMove,
+  world: World,
+  player: Edict,
+  infoSign: number,
+): void {
+  const list = world.portalEdicts;
+  const self = player.index;
+  for (
+    let l: AreaLink = list.next;
+    l !== list && state.numphysent < MAX_PHYSENTS;
+    l = l.next
+  ) {
+    const ent = l._owner;
+    if (ent === undefined || ent === player || ent.free) continue;
+    const v = ent.v;
+    if (v.solid !== SOLID_PORTAL || v.size[0] === 0) continue;
+    if (
+      v.owner === self || (player.v.owner !== 0 && player.v.owner === ent.index)
+    ) {
+      continue;
+    }
+    const pe = state.physents[state.numphysent];
+    const model = world.source.model(v.modelindex | 0) ?? null;
+    if (model !== null && model.type === mod_brush && model.hulls.length > 0) {
+      pe.model = model; // its point hull: clipped by the origin
+    } else {
+      pe.model = null;
+      pe.mins.set(v.mins);
+      pe.maxs.set(v.maxs);
+    }
+    pe.origin.set(v.origin);
+    pe.angles.set(v.angles);
+    pe.size = v.impulse;
+    pe.info = infoSign * ent.index;
+    pe.contents = 0;
+    pe.isportal = true;
+    state.numphysent++;
+  }
 }

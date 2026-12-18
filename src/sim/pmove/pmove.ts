@@ -1,4 +1,4 @@
-// Origin: QW/client/pmove.c; QW/client/pmovetst.c; WinQuake/sv_user.c; WinQuake/sv_phys.c; WinQuake/world.c; WinQuake/view.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c; Quakespasm-Spiked Quake/sv_user.c; Quakespasm-Spiked Quake/sv_phys.c; Quakespasm-Spiked Quake/world.c
+// Origin: QW/client/pmove.c; QW/client/pmovetst.c; WinQuake/sv_user.c; WinQuake/sv_phys.c; WinQuake/world.c; WinQuake/view.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c; Quakespasm-Spiked Quake/sv_user.c; Quakespasm-Spiked Quake/sv_phys.c; Quakespasm-Spiked Quake/world.c; FTEQW engine/common/pmove.c; FTEQW engine/common/pmovetst.c
 // Shared player movement physics for client-side prediction
 // This code runs identically on both client and server
 
@@ -8,6 +8,7 @@ import {
   dotProduct,
   vec3Origin,
   vectorAdd,
+  vectorAngles,
   vectorCopy,
   vectorLength,
   vectorMA,
@@ -42,6 +43,7 @@ import {
 } from "../model/bspfile.ts";
 import { brushBlocks, PITCH, ROLL, STEPSIZE, YAW } from "../limits.ts";
 import { clampVelocity } from "../check_velocity.ts";
+import { portalCSG } from "../portal.ts";
 
 // Movement constants
 export const BUTTON_JUMP = 2;
@@ -245,6 +247,16 @@ class PhysEnt {
   declare maxs: Float32Array;
   declare info: number; // for client or server to identify
   declare contents: number; // a negative skin's contents volume, else 0
+  /**
+   * FTE's SOLID_PORTAL: the physent cuts a hole in the world (physents[0])
+   * and is clipped by the player's origin only, so its model or box sits
+   * behind the hole. Portals come after every other physent.
+   */
+  declare isportal: boolean;
+  /** A portal's facing (FTE's physent angles) */
+  declare angles: Float32Array;
+  /** A portal's hole, units square: its .impulse, as the server's */
+  declare size: number;
 
   constructor() {
     this.origin = new Float32Array(3);
@@ -253,8 +265,31 @@ class PhysEnt {
     this.maxs = new Float32Array(3);
     this.info = 0;
     this.contents = 0;
+    this.isportal = false;
+    this.angles = new Float32Array(3);
+    this.size = 0;
   }
 }
+
+/**
+ * A side's camera_transform for its portals (FTE's QuakeC callback): moves
+ * `org` from the portal whose physent info is `info` to its partner, and
+ * turns `a`, `b` and `c` as directions, all in place; `angles` is the
+ * player's view, for the callback to read. False, with nothing changed,
+ * when the portal has none: the player is not moved through.
+ *
+ * It runs inside a move. It must not start another (pmMoveRunning), and it
+ * must not allocate: it runs only when a trace reaches a portal.
+ * @see FTEQW engine/common/pmove.c PM_PortalTransform
+ */
+export type PortalTransform = (
+  info: number,
+  org: Float32Array,
+  angles: Float32Array,
+  a: Float32Array,
+  b: Float32Array,
+  c: Float32Array,
+) => boolean;
 
 /** QW usercmd_t as pmove reads it */
 export interface PmUsercmd {
@@ -320,6 +355,16 @@ export interface PlayerMove {
   numtouch: number;
   touchindex: number[];
   work: PmWork;
+  /**
+   * The side's camera_transform, or null for a side that moves through no
+   * portals; pmAddWorldPhysents lists portals only for a state that has one
+   */
+  portalTransform: PortalTransform | null;
+  /**
+   * Out: the move went through a portal, and angles are the view turned by
+   * the crossing (FTE's pmove.angles), for the side to apply
+   */
+  crossedPortal: boolean;
 }
 
 // QW has 32 physents; NQ maps put far more solid entities (monsters) in
@@ -384,6 +429,9 @@ export function createPlayerMove(): PlayerMove {
       onladder: false,
       frametime: 0,
     },
+
+    portalTransform: null,
+    crossedPortal: false,
   };
   for (let i = 0; i < MAX_PHYSENTS; i++) {
     pm.physents.push(new PhysEnt());
@@ -398,7 +446,10 @@ export function createPlayerMove(): PlayerMove {
  */
 export function pmClearPhysents(pm: PlayerMove): void {
   pm.numphysent = 0;
-  for (let i = 0; i < pm.physents.length; i++) pm.physents[i].model = null;
+  for (let i = 0; i < pm.physents.length; i++) {
+    pm.physents[i].model = null;
+    pm.physents[i].isportal = false;
+  }
 }
 
 // The move in progress. Each exported function that reads or writes the
@@ -408,10 +459,12 @@ export function pmClearPhysents(pm: PlayerMove): void {
 // hold an idle state that no caller owns.
 //
 // Reentrancy: while bound, the code runs only this module and nq_phys.ts
-// (through PM_NQ_MOVER), never QuakeC, a callback or another exported
-// function of this module (the internal calls use the unexported
-// functions), so no second binding can start inside one. Binding back on
-// return would keep a nested call correct anyway.
+// (through PM_NQ_MOVER), and the state's portalTransform when a trace
+// reaches a portal. That runs QuakeC on the server (FTE's camera_transform),
+// so a callback could reach runstandardplayerphysics (#347): it tests
+// pmMoveRunning and moves nothing, and playerMove itself returns at once if
+// entered again. Nothing else in a move calls an exported function of this
+// module (the internal calls use the unexported functions).
 let pmove: PlayerMove = createPlayerMove();
 let movevars: Movevars = createMovevars();
 
@@ -423,6 +476,14 @@ let onladder = false;
 let frametime = 0;
 /** A walking jump that waits for the move's friction and acceleration */
 let jumpPending = false;
+/**
+ * The bound state's first portal physent, numphysent for none. pmBind sets
+ * it: only the portals after the last physent that isn't one count, so a
+ * side must list its portals last.
+ */
+let firstPortal = 0;
+/** Whether a playerMove is running (pmMoveRunning) */
+let moving = false;
 
 /** Stores the bound state's work, then binds state and vars and loads it */
 function pmBind(state: PlayerMove, vars: Movevars): void {
@@ -440,6 +501,9 @@ function pmBind(state: PlayerMove, vars: Movevars): void {
   watertype = next.watertype;
   onladder = next.onladder;
   frametime = next.frametime;
+  let first = state.numphysent;
+  while (first > 1 && state.physents[first - 1].isportal) first--;
+  firstPortal = first;
 }
 
 const forward = new Float32Array(3);
@@ -809,11 +873,22 @@ function insidePhysent(
     CONTENTS_SOLID;
 }
 
+/** Whether the last testPlayerPosition passed only through a portal's hole */
+let testInHole = false;
+
 /**
- * Returns false if the given player position is not valid (in solid)
+ * Returns false if the given player position is not valid (in solid). A
+ * position in a portal's hole is valid; one whose origin is inside a portal's
+ * model or box is not, unless `ignorePortals`. Sets testInHole.
+ *
+ * Deviation: FTE cuts the holes out of every brush physent; here only out of
+ * the world, as the server's traces do (world.ts svClipToPortals), so a door
+ * in a hole still blocks.
  * @see QW/client/pmovetst.c PM_TestPlayerPosition
+ * @see FTEQW engine/common/pmovetst.c PM_TestPlayerPosition
  */
-function testPlayerPosition(pos: Vec3Read): boolean {
+function testPlayerPosition(pos: Vec3Read, ignorePortals = false): boolean {
+  testInHole = false;
   for (let i = 0; i < pmove.numphysent; i++) {
     const pe = pmove.physents[i];
     if (!brushBlocks(pe.contents)) {
@@ -822,7 +897,10 @@ function testPlayerPosition(pos: Vec3Read): boolean {
 
     // get the clipping hull
     let hull;
-    if (pe.model != null) {
+    if (pe.isportal) {
+      if (ignorePortals) continue;
+      hull = portalHull(pe);
+    } else if (pe.model != null) {
       hull = pe.model.hulls[1]; // hull 1 is player-sized
     } else {
       vectorSubtract(pe.mins, playerMaxs, _pmTestposMins);
@@ -836,11 +914,110 @@ function testPlayerPosition(pos: Vec3Read): boolean {
       pmHullPointContents(hull, hull.firstclipnode, _pmTestposTest) ===
         CONTENTS_SOLID
     ) {
+      if (i === 0 && inPortalHole(pos)) {
+        testInHole = true;
+        continue;
+      }
       return false;
     }
   }
 
   return true;
+}
+
+/**
+ * The hull a portal physent is clipped by, with the player's origin only:
+ * its model's point hull, or its box.
+ *
+ * Deviation: FTE grows a portal with no model by the player's box, as any
+ * box, and so does the server here (world.ts svClipMoveToEntity). The
+ * player then stops before the portal's plane and can't pass; FTE's comment
+ * on SOLID_PORTAL says that traces against a portal are point-sized.
+ */
+function portalHull(pe: PhysEnt): Hull {
+  if (pe.model !== null && pe.model.hulls[0] !== undefined) {
+    return pe.model.hulls[0];
+  }
+  return pmHullForBox(pe.mins, pe.maxs);
+}
+
+const _pmHoleTrace = {
+  allsolid: true,
+  startsolid: true,
+  fraction: 1,
+  endpos: new Float32Array(3),
+  plane: { normal: new Float32Array(3), dist: 0 },
+};
+
+/**
+ * Whether a portal's hole takes the player's box at pos out of the world
+ * @see FTEQW engine/common/pmovetst.c PM_TestPlayerPosition
+ */
+function inPortalHole(pos: Vec3Read): boolean {
+  for (let j = firstPortal; j < pmove.numphysent; j++) {
+    const pe = pmove.physents[j];
+    const t = _pmHoleTrace;
+    t.allsolid = true;
+    t.startsolid = true;
+    t.fraction = 1;
+    vectorCopy(pos, t.endpos);
+    portalCSG(
+      pe.origin,
+      pe.angles,
+      pe.size,
+      playerMins,
+      playerMaxs,
+      pos,
+      pos,
+      t,
+      DIST_EPSILON,
+    );
+    if (!t.allsolid) return true;
+  }
+  return false;
+}
+
+/**
+ * Cuts the portals' holes out of the world's trace, physents[0]'s, of the box
+ * mins..maxs from start to end. Returns the physent of the portal the trace
+ * now ends at, or -1.
+ *
+ * Deviation: FTE cuts its trace so far at each portal's turn, after the
+ * other physents, so a door in a hole lets a trace through. Here the world's
+ * trace is cut before any is merged, as the server's are (world.ts
+ * svMoveInto).
+ * @see FTEQW engine/common/pmovetst.c PM_PlayerTrace
+ */
+function cutPortalHoles(
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  start: Vec3Read,
+  end: Vec3Read,
+  trace: PmTrace,
+  backoff: number,
+): number {
+  let hit = -1;
+  for (let j = firstPortal; j < pmove.numphysent; j++) {
+    const pe = pmove.physents[j];
+    if (
+      portalCSG(
+        pe.origin,
+        pe.angles,
+        pe.size,
+        mins,
+        maxs,
+        start,
+        end,
+        trace,
+        backoff,
+      )
+    ) {
+      hit = j;
+    } else if (trace.fraction === 1 && !trace.startsolid) {
+      hit = -1; // let through: it hits nothing (world.ts svClipToPortals)
+    }
+  }
+  return hit;
 }
 
 /**
@@ -869,7 +1046,9 @@ function tracePlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
 
     // get the clipping hull
     let hull;
-    if (pe.model != null) {
+    if (pe.isportal) {
+      hull = portalHull(pe);
+    } else if (pe.model != null) {
       hull = pe.model.hulls[1];
     } else {
       vectorSubtract(pe.mins, playerMaxs, _pmMoveMins);
@@ -910,8 +1089,27 @@ function tracePlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
       trace,
     );
 
+    // don't let the world stop the player inside a portal's hole
+    let hit = i;
+    if (i === 0 && firstPortal < pmove.numphysent) {
+      const portal = cutPortalHoles(
+        playerMins,
+        playerMaxs,
+        startL,
+        endL,
+        trace,
+        DIST_EPSILON,
+      );
+      if (portal !== -1) hit = portal;
+    }
+
     if (trace.allsolid) {
       trace.startsolid = true;
+    }
+    if (pe.isportal) {
+      // portals never block a trace that starts in them, which would loop
+      trace.startsolid = false;
+      trace.allsolid = false;
     }
     if (trace.startsolid) {
       trace.fraction = 0;
@@ -929,11 +1127,34 @@ function tracePlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
       vectorCopy(trace.endpos, total.endpos);
       vectorCopy(trace.plane.normal, total.plane.normal);
       total.plane.dist = trace.plane.dist;
-      total.ent = i;
+      total.ent = hit;
     }
   }
 
   return total;
+}
+
+/**
+ * tracePlayerMove for a test that moves nothing: the ground, an edge, room
+ * ahead. A portal it reaches is not hit: the player goes on into it (a
+ * player within a unit of a floor portal's plane isn't on the ground).
+ *
+ * Deviation: FTE's categorize trace is PM_PlayerTracePortals, which can turn
+ * the velocity and view of a player who doesn't move; here only a move that
+ * goes into the portal crosses it.
+ * @see FTEQW engine/common/pmove.c PM_CategorizePosition
+ */
+function tracePlayerProbe(start: Vec3Read, end: Vec3Read): PmTrace {
+  const trace = tracePlayerMove(start, end);
+  if (trace.ent < 0 || !pmove.physents[trace.ent].isportal) return trace;
+  trace.allsolid = false;
+  trace.startsolid = false;
+  trace.fraction = 1;
+  trace.ent = -1;
+  vectorCopy(end, trace.endpos);
+  trace.plane.normal.fill(0);
+  trace.plane.dist = 0;
+  return trace;
 }
 
 /** C's struct assignment ( a = b ) for pmtrace_t */
@@ -949,6 +1170,206 @@ function pmTraceCopy(src: PmTrace, dst: PmTrace): void {
   dst.ent = src.ent;
 }
 
+const _pmPortalFirst = new PmTrace();
+const _pmPortalFrom = new Float32Array(3);
+const _pmPortalRest = new Float32Array(3);
+const _pmPortalOrg = new Float32Array(3);
+const _pmPortalVel = new Float32Array(3);
+const _pmPortalMove = new Float32Array(3);
+const _pmPortalUp = new Float32Array(3);
+const _pmPortalF = new Float32Array(3);
+const _pmPortalR = new Float32Array(3);
+const _pmPortalU = new Float32Array(3);
+const _pmPortalAng = new Float32Array(3);
+const _pmPortalExitF = new Float32Array(3);
+const _pmPortalExitR = new Float32Array(3);
+const _pmPortalExitU = new Float32Array(3);
+/** pmove's gravity direction, which Quake's never changes: FTE's default */
+const PORTAL_GRAVITY = new Float32Array([0, 0, -1]);
+
+/**
+ * The fraction of the move the last tracePlayerPortals went before it went
+ * through a portal, or -1 if it didn't
+ */
+let tookPortal = -1;
+/** Crossings in the bound move: a step's caller tests it for a change */
+let crossings = 0;
+
+/** Rounds each axis to the 1/8 unit, as FTE does a portal's exit */
+function roundEighth(v: Float32Array): void {
+  for (let i = 0; i < 3; i++) v[i] = Math.floor(v[i] * 8 + 0.5) / 8;
+}
+
+/**
+ * Moves an exit origin into the hole of the portal it came out on, so the
+ * box fits: inside each edge by 24 units, as the hole is cut (portal.ts).
+ * That portal is the nearest whose plane is within a unit and whose centre
+ * is within half its size and the entry's of the point, across (two portals
+ * on one floor share a plane); entry itself only if no other is.
+ *
+ * Not in FTE, whose pmove holes are all 128 square: with each hole its own
+ * size, a player who enters one near its edge would not fit the other at the
+ * same place, and FTE refuses the crossing.
+ */
+function moveIntoExitHole(o: Float32Array, entry: PhysEnt): void {
+  let best = -1;
+  let bestDist = Infinity;
+  let self = -1;
+  for (let j = firstPortal; j < pmove.numphysent; j++) {
+    const pe = pmove.physents[j];
+    angleVectors(pe.angles, _pmPortalExitF, _pmPortalExitR, _pmPortalExitU);
+    const dx = o[0] - pe.origin[0];
+    const dy = o[1] - pe.origin[1];
+    const dz = o[2] - pe.origin[2];
+    const plane = dx * _pmPortalExitF[0] + dy * _pmPortalExitF[1] +
+      dz * _pmPortalExitF[2];
+    if (Math.abs(plane) > 1) continue;
+    // a point a hole could have sent here: not across the map
+    const reach = (pe.size + entry.size) / 2;
+    const right = dx * _pmPortalExitR[0] + dy * _pmPortalExitR[1] +
+      dz * _pmPortalExitR[2];
+    const up = dx * _pmPortalExitU[0] + dy * _pmPortalExitU[1] +
+      dz * _pmPortalExitU[2];
+    if (!(Math.abs(right) <= reach && Math.abs(up) <= reach)) continue;
+    if (pe === entry) {
+      self = j;
+      continue;
+    }
+    const d = dx * dx + dy * dy + dz * dz;
+    if (d < bestDist) {
+      best = j;
+      bestDist = d;
+    }
+  }
+  if (best === -1) best = self;
+  if (best === -1) return;
+  const pe = pmove.physents[best];
+  // a margin over the 1/8 unit the exit is rounded to
+  const limit = pe.size / 2 - 24 - 0.25;
+  if (!(limit > 0)) return; // no box fits
+  angleVectors(pe.angles, _pmPortalExitF, _pmPortalExitR, _pmPortalExitU);
+  for (let axis = 0; axis < 2; axis++) {
+    const dir = axis === 0 ? _pmPortalExitR : _pmPortalExitU;
+    const off = (o[0] - pe.origin[0]) * dir[0] +
+      (o[1] - pe.origin[1]) * dir[1] + (o[2] - pe.origin[2]) * dir[2];
+    const by = off > limit ? limit - off : off < -limit ? -limit - off : 0;
+    if (by !== 0) vectorMA(o, by, dir, o);
+  }
+}
+
+/**
+ * Moves org through the portal of physent pe with the rest of the move: org,
+ * move and pmove's velocity and angles go into _pmPortalOrg, _pmPortalMove,
+ * _pmPortalVel and _pmPortalAng. False if the portal has no transform or the
+ * player doesn't fit on the far side.
+ * @see FTEQW engine/common/pmove.c PM_PortalTransform
+ */
+function portalTransit(pe: PhysEnt, org: Vec3Read, move: Vec3Read): boolean {
+  const transform = pmove.portalTransform;
+  if (transform === null) return false;
+  const o = _pmPortalOrg;
+  vectorCopy(org, o);
+  vectorCopy(pmove.velocity, _pmPortalVel);
+  vectorCopy(move, _pmPortalMove);
+  vectorCopy(PORTAL_GRAVITY, _pmPortalUp);
+  if (
+    !transform(
+      pe.info,
+      o,
+      pmove.angles,
+      _pmPortalVel,
+      _pmPortalMove,
+      _pmPortalUp,
+    )
+  ) {
+    return false;
+  }
+  // a callback's NaN or infinity would put the player nowhere
+  for (let i = 0; i < 3; i++) {
+    if (
+      !Number.isFinite(o[i]) || !Number.isFinite(_pmPortalVel[i]) ||
+      !Number.isFinite(_pmPortalMove[i])
+    ) {
+      return false;
+    }
+  }
+  moveIntoExitHole(o, pe);
+  roundEighth(o);
+  // the far side may be blocked: back out
+  if (!testPlayerPosition(o, true)) return false;
+
+  // floor to wall: keep enough speed to leave the portal. FTE divides by a
+  // zero speed too.
+  if (dotProduct(_pmPortalUp, PORTAL_GRAVITY) < 0.7) {
+    const f = dotProduct(_pmPortalVel, _pmPortalVel);
+    if (f < 200 * 200 && f > 0) {
+      vectorScale(_pmPortalVel, 200 / Math.sqrt(f), _pmPortalVel);
+    }
+  }
+
+  // the view too, from where the player comes out
+  angleVectors(pmove.angles, _pmPortalF, _pmPortalR, _pmPortalU);
+  vectorCopy(o, _pmPortalFrom);
+  if (
+    !transform(
+      pe.info,
+      _pmPortalFrom,
+      pmove.angles,
+      _pmPortalF,
+      _pmPortalR,
+      _pmPortalU,
+    )
+  ) {
+    return false;
+  }
+  vectorAngles(_pmPortalF, _pmPortalU, _pmPortalAng);
+  for (let i = 0; i < 3; i++) {
+    if (!Number.isFinite(_pmPortalAng[i])) return false;
+  }
+  return true;
+}
+
+/**
+ * tracePlayerMove for a move the player makes: if it reaches a portal, the
+ * rest of the move goes on from the far side, and velocity and the view are
+ * turned. Sets tookPortal; pmove.crossedPortal and crossings count the
+ * crossing.
+ *
+ * Deviation: FTE takes a crossing at a fraction of 0 as none, and goes on
+ * with the clip planes it had.
+ * @see FTEQW engine/common/pmove.c PM_PlayerTracePortals
+ */
+function tracePlayerPortals(start: Vec3Read, end: Vec3Read): PmTrace {
+  tookPortal = -1;
+  const trace = tracePlayerMove(start, end);
+  if (trace.ent < 0 || !pmove.physents[trace.ent].isportal) return trace;
+
+  // the transform runs QuakeC, and the exit trace reuses tracePlayerMove's
+  const first = _pmPortalFirst;
+  pmTraceCopy(trace, first);
+  vectorSubtract(end, first.endpos, _pmPortalRest);
+  if (!portalTransit(pmove.physents[first.ent], first.endpos, _pmPortalRest)) {
+    return first;
+  }
+
+  // follow the portal: start again from the far side
+  vectorCopy(_pmPortalOrg, _pmPortalFrom);
+  vectorAdd(_pmPortalFrom, _pmPortalMove, _pmPortalMove);
+  const exit = tracePlayerMove(_pmPortalFrom, _pmPortalMove);
+  // Not in FTE, and defensive: the exit point fits, so the trace from it
+  // starts in solid only on a plane's edge; a crossing that can't move the
+  // player isn't one
+  if (exit.startsolid) return first;
+  roundEighth(exit.endpos);
+  if (!testPlayerPosition(exit.endpos)) return first;
+  tookPortal = first.fraction;
+  crossings++;
+  pmove.crossedPortal = true;
+  vectorCopy(_pmPortalAng, pmove.angles);
+  vectorCopy(_pmPortalVel, pmove.velocity);
+  return exit;
+}
+
 /**
  * SV_Move (WinQuake world.c) for the predicted player, over the physents:
  * physents[0] is the world, which svMove clips first, then
@@ -961,6 +1382,11 @@ function pmTraceCopy(src: PmTrace, dst: PmTrace): void {
  * result: svClipMoveToEntity doesn't zero its fraction, so a move out of
  * solid goes through and a probe from inside a brush that never leaves it
  * reports fraction 1; and the merge takes any trace that starts in solid.
+ *
+ * Portals are svMoveInto's: their holes, the trace's own box square, are cut
+ * out of the world's trace before any other physent, and they are clipped
+ * last (as they come), whatever nomonsters says. Nothing moves through
+ * them: the server moves objects through no portal yet (portal-gun.md).
  */
 function nqTraceMove(
   start: Vec3Read,
@@ -987,7 +1413,9 @@ function nqTraceMove(
 
     // svHullForEntity
     let hull;
-    if (pe.model != null) {
+    if (pe.isportal) {
+      hull = portalHull(pe);
+    } else if (pe.model != null) {
       hull = pe.model.hulls[nomonsters ? 0 : 1];
       if (hull == null) {
         continue;
@@ -1036,9 +1464,27 @@ function nqTraceMove(
       vectorAdd(trace.endpos, pe.origin, trace.endpos);
     }
 
+    if (pe.isportal) {
+      trace.startsolid = false; // as svClipMoveToEntity
+      trace.allsolid = false;
+    }
+
     // did we clip the move?
     if (trace.fraction < 1 || trace.startsolid) {
       trace.ent = i;
+    }
+
+    if (first && firstPortal < pmove.numphysent) {
+      const portal = cutPortalHoles(
+        nomonsters ? vec3Origin : playerMins,
+        nomonsters ? vec3Origin : playerMaxs,
+        start,
+        end,
+        trace,
+        0,
+      );
+      if (portal !== -1) trace.ent = portal;
+      else if (trace.fraction === 1 && !trace.startsolid) trace.ent = -1;
     }
 
     if (first) {
@@ -1118,7 +1564,16 @@ function pmFlyMove() {
       end[i] = pmove.origin[i] + timeLeft * pmove.velocity[i];
     }
 
-    const trace = tracePlayerMove(pmove.origin, end);
+    const trace = tracePlayerPortals(pmove.origin, end);
+    const crossed = tookPortal >= 0;
+    if (crossed) {
+      // made progress, but through a portal: the rest of the move is the
+      // exit trace's, with the turned velocity
+      timeLeft -= timeLeft * tookPortal;
+      vectorCopy(pmove.velocity, primalVelocity);
+      vectorCopy(pmove.velocity, originalVelocity);
+      numplanes = 0;
+    }
 
     if (trace.startsolid || trace.allsolid) {
       // entity is trapped in another solid
@@ -1126,7 +1581,7 @@ function pmFlyMove() {
       return 3;
     }
 
-    if (trace.fraction > 0) {
+    if (trace.fraction > 0 || crossed) {
       // actually covered some distance
       vectorCopy(trace.endpos, pmove.origin);
       numplanes = 0;
@@ -1489,7 +1944,7 @@ function pmTryUnstick(oldvel: Vec3Read): boolean {
     ahead[0] = dest[0] + oldvel[0] * 0.1;
     ahead[1] = dest[1] + oldvel[1] * 0.1;
     ahead[2] = dest[2];
-    const t = tracePlayerMove(dest, ahead);
+    const t = tracePlayerProbe(dest, ahead);
     if (
       t.startsolid || t.allsolid ||
       (t.endpos[0] - oldorg[0]) * dirx + (t.endpos[1] - oldorg[1]) * diry <=
@@ -1505,8 +1960,10 @@ function pmTryUnstick(oldvel: Vec3Read): boolean {
     pmove.velocity[1] = oldvel[1];
     pmove.velocity[2] = 0;
     frametime = 0.1;
+    const before = crossings;
     pmFlyMove();
     frametime = savedFrametime;
+    if (crossings !== before) return true; // through a portal
 
     if (
       (pmove.origin[0] - oldorg[0]) * dirx +
@@ -1549,8 +2006,8 @@ function pmGroundMove() {
   dest[2] = pmove.origin[2];
 
   // first try moving directly to the next spot
-  let trace = tracePlayerMove(pmove.origin, dest);
-  if (trace.fraction === 1) {
+  let trace = tracePlayerPortals(pmove.origin, dest);
+  if (trace.fraction === 1 || tookPortal >= 0) {
     vectorCopy(trace.endpos, pmove.origin);
     return;
   }
@@ -1562,8 +2019,12 @@ function pmGroundMove() {
   vectorCopy(pmove.origin, original);
   vectorCopy(pmove.velocity, originalvel);
 
-  // slide move
+  // slide move. Deviation: a move through a portal is taken as it is, here
+  // and at each step below; FTE goes on to compare it with the step up, and
+  // can keep the view and velocity of a crossing it then undoes.
+  const before = crossings;
   pmFlyMove();
+  if (crossings !== before) return;
 
   const down = _pmGroundmoveDown;
   const downvel = _pmGroundmoveDownvel;
@@ -1576,13 +2037,15 @@ function pmGroundMove() {
   // move up a stair height
   vectorCopy(pmove.origin, dest);
   dest[2] += STEPSIZE;
-  trace = tracePlayerMove(pmove.origin, dest);
+  trace = tracePlayerPortals(pmove.origin, dest);
   if (!trace.startsolid && !trace.allsolid) {
     vectorCopy(trace.endpos, pmove.origin);
   }
+  if (crossings !== before) return;
 
   // slide move
   const clip = pmFlyMove();
+  if (crossings !== before) return;
   let unstuck = false;
 
   // Deviation: QW's retry with nudges is a comment with no code; this is
@@ -1594,6 +2057,7 @@ function pmGroundMove() {
     Math.abs(original[1] - pmove.origin[1]) < DIST_EPSILON
   ) {
     unstuck = pmTryUnstick(originalvel);
+    if (crossings !== before) return;
   }
 
   // press down the stepheight. After an unstick, NetQuake's pushes down by
@@ -1605,7 +2069,11 @@ function pmGroundMove() {
   if (unstuck) {
     dest[2] -= movevars.entgravity * movevars.gravity * frametime;
   }
-  trace = tracePlayerMove(pmove.origin, dest);
+  trace = tracePlayerPortals(pmove.origin, dest);
+  if (crossings !== before) {
+    vectorCopy(trace.endpos, pmove.origin);
+    return;
+  }
   if (trace.plane.normal[2] < 0.7) {
     // use down move
     vectorCopy(down, pmove.origin);
@@ -1700,9 +2168,10 @@ function pmStepSlideMove() {
   vectorCopy(pmove.origin, original);
   vectorCopy(pmove.velocity, originalvel);
 
+  const before = crossings;
   const blocked = pmFlyMove();
-  if (blocked === 0) {
-    return; // moved the entire distance
+  if (blocked === 0 || crossings !== before) {
+    return; // moved the entire distance, or through a portal (pmGroundMove)
   }
 
   const down = _pmStepDown;
@@ -1716,17 +2185,23 @@ function pmStepSlideMove() {
   const dest = _pmStepDest;
   vectorCopy(pmove.origin, dest);
   dest[2] += STEPSIZE;
-  let trace = tracePlayerMove(pmove.origin, dest);
+  let trace = tracePlayerPortals(pmove.origin, dest);
   if (!trace.startsolid && !trace.allsolid) {
     vectorCopy(trace.endpos, pmove.origin);
   }
+  if (crossings !== before) return;
 
   pmFlyMove();
+  if (crossings !== before) return;
 
   // press down the stepheight
   vectorCopy(pmove.origin, dest);
   dest[2] -= STEPSIZE;
-  trace = tracePlayerMove(pmove.origin, dest);
+  trace = tracePlayerPortals(pmove.origin, dest);
+  if (crossings !== before) {
+    vectorCopy(trace.endpos, pmove.origin);
+    return;
+  }
   let useDown = trace.fraction !== 1 &&
     trace.plane.normal[2] < MIN_STEP_NORMAL;
   if (!useDown) {
@@ -1837,7 +2312,7 @@ function pmCatagorizePosition() {
   if (pmove.velocity[2] > 180) {
     onground = -1;
   } else {
-    const tr = tracePlayerMove(pmove.origin, point);
+    const tr = tracePlayerProbe(pmove.origin, point);
     if (tr.plane.normal[2] < 0.7) {
       onground = -1; // too steep
     } else {
@@ -2733,7 +3208,7 @@ function nqCheckGround(
   _nqPoint[1] = origin[1];
   _nqPoint[2] = origin[2] - 1;
 
-  const tr = tracePlayerMove(origin, _nqPoint);
+  const tr = tracePlayerProbe(origin, _nqPoint);
   if (tr.fraction === 1 || tr.plane.normal[2] < 0.7) {
     return false;
   }
@@ -2751,6 +3226,7 @@ function nqCheckGround(
 function runPlayerMove(): void {
   frametime = pmove.cmd.msec * 0.001;
   pmove.numtouch = 0;
+  pmove.crossedPortal = false;
 
   // a WALK player takes pmove's arm, as the server's pmove step runs it
   if (
@@ -2875,16 +3351,30 @@ export function pmoveInit(): void {
 // and binds back the previous one on return. Calls inside this module use
 // the unexported functions they wrap.
 
-/** Runs one move of state with vars (runPlayerMove) */
+/**
+ * Runs one move of state with vars (runPlayerMove). Entered again from inside
+ * a move (a portal's camera_transform), it moves nothing.
+ */
 export function playerMove(state: PlayerMove, vars: Movevars): void {
+  if (moving) return;
   const prevState = pmove;
   const prevVars = movevars;
   pmBind(state, vars);
+  moving = true;
   try {
     runPlayerMove();
   } finally {
+    moving = false;
     pmBind(prevState, prevVars);
   }
+}
+
+/**
+ * Whether a playerMove is running: a portal's camera_transform is QuakeC run
+ * from inside one, and must not start another (#347)
+ */
+export function pmMoveRunning(): boolean {
+  return moving;
 }
 
 /** Traces the player hull through state's physents (tracePlayerMove) */
@@ -2903,16 +3393,22 @@ export function pmPlayerMove(
   }
 }
 
-/** Whether the player hull fits at pos among state's physents */
+/**
+ * Whether the player hull fits at pos among state's physents. With
+ * `outsideHoles`, a box that fits only through a portal's hole doesn't: the
+ * wall is there once the portal closes (FTE's safeorigin).
+ * @see FTEQW engine/common/pmovetst.c PM_TestPlayerPosition
+ */
 export function pmTestPlayerPosition(
   state: PlayerMove,
   pos: Vec3Read,
+  outsideHoles = false,
 ): boolean {
   const prevState = pmove;
   const prevVars = movevars;
   pmBind(state, prevVars);
   try {
-    return testPlayerPosition(pos);
+    return testPlayerPosition(pos) && !(outsideHoles && testInHole);
   } finally {
     pmBind(prevState, prevVars);
   }

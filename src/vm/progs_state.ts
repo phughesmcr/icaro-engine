@@ -128,6 +128,8 @@ export interface ExtFields {
   predraw: number;
   customphysics: number;
   pmove_flags: number;
+  /** FTE's portal callback (pmove_driver.ts svPortalTransform) */
+  camera_transform: number;
   tag_entity: number;
   tag_index: number;
   // skeletons and the base frame (skeleton_object.ts)
@@ -180,6 +182,7 @@ function prNewExtfields(): ExtFields {
     predraw: -1,
     customphysics: -1,
     pmove_flags: -1,
+    camera_transform: -1,
     tag_entity: -1,
     tag_index: -1,
     skeletonindex: -1,
