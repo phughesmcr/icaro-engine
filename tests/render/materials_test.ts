@@ -570,6 +570,46 @@ Deno.test({
         frame[0] === 0 && frame[2] > 0,
         "the next frame is drawn " + frame,
       );
+
+      // sprites: a texture met mid-game builds nothing. A sprite is double
+      // sided and transparent, which three draws as two passes, each a build
+      // (a decal's polygon offset makes its own two)
+      const quad = square({ position: [3, null], uv: [2, null] });
+      const spriteMesh = (map, decal = false) =>
+        new THREE.Mesh(quad, glCreateSpriteMaterial(map, decal));
+      builds.count = 0;
+      const sprites = await drawRow(
+        renderer,
+        [spriteMesh(red), spriteMesh(green)],
+        builds,
+      );
+      assertEqual(builds.count, 2, "builds for two sprite materials");
+      assert(
+        sprites[0] > 0 && sprites[1] === 0 && sprites[2] === 0,
+        "red sprite " + sprites,
+      );
+      assert(
+        sprites[4] === 0 && sprites[5] > 0 && sprites[6] === 0,
+        "green sprite " + sprites,
+      );
+      builds.count = 0;
+      const next = await drawRow(renderer, [spriteMesh(blue)], builds);
+      assertEqual(builds.count, 0, "builds for a sprite's new texture");
+      assert(
+        next[0] === 0 && next[1] === 0 && next[2] > 0,
+        "blue sprite " + next,
+      );
+      builds.count = 0;
+      const decals = await drawRow(
+        renderer,
+        [spriteMesh(blue, true), spriteMesh(red, true)],
+        builds,
+      );
+      assertEqual(builds.count, 2, "builds for two decal materials");
+      assert(
+        decals[2] > 0 && decals[0] === 0 && decals[4] > 0 && decals[6] === 0,
+        "decals " + decals,
+      );
       assertEqual(errors.join("\n"), "", "console");
     }),
 });

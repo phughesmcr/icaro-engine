@@ -1739,12 +1739,40 @@ export function glCreateMD5Material(
 
 // 5. Sprites, Particles & Additive Dlight Coronas
 
+/** What a sprite material draws with: the texture its shared node samples. */
+interface SpriteState {
+  map: THREE.Texture | null;
+  toJSON: () => undefined;
+}
+
+let _spriteNode: TexNode | null = null;
+
+/**
+ * The node graph of every sprite material: one texture node, bound to the
+ * drawn material's texture before each draw (see WorldShape), so a sprite
+ * texture met mid-game builds no program. A decal differs by a polygon offset,
+ * which is not in the graph.
+ */
+function _getSpriteNode(): TexNode {
+  if (_spriteNode !== null) return _spriteNode;
+  const texNode: TexNode = _sharedTexNode(_getNoDiffuseTexture);
+  texNode.onObjectUpdate((frame) => {
+    const state = (_drawnMaterial(frame) as Partial<MeshBasicNodeMaterial>)
+      .userData?.quakeSprite as SpriteState | undefined;
+    if (state !== undefined) {
+      texNode.value = state.map ?? _getNoDiffuseTexture();
+    }
+  });
+  _spriteNode = texNode;
+  return texNode;
+}
+
 export function glCreateSpriteMaterial(
   map: THREE.Texture | null,
   decal = false,
 ): MeshBasicNodeMaterial {
+  // no `map` option: three would key the build by the texture's properties
   const material = new MeshBasicNodeMaterial({
-    map,
     transparent: true,
     alphaTest: 0.5,
     depthWrite: false,
@@ -1752,15 +1780,17 @@ export function glCreateSpriteMaterial(
     fog: true,
   });
   material.lights = false;
-  if (map !== null) {
-    material.colorNode = texture(map, uv());
-  }
+  material.colorNode = _getSpriteNode();
   if (decal) {
     material.polygonOffset = true;
     material.polygonOffsetFactor = -1;
     material.polygonOffsetUnits = -1;
   }
-  material.userData = { quakeKind: decal ? "sprite-decal" : "sprite" };
+  const state: SpriteState = { map, toJSON: () => undefined };
+  material.userData = {
+    quakeKind: decal ? "sprite-decal" : "sprite",
+    quakeSprite: state,
+  };
   return material;
 }
 
