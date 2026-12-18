@@ -39,7 +39,6 @@ float CONTENTS_SKY = -6;
 
 vector(vector v) normalize = #9;
 float(float a, float b) min = #94;
-float(float v) rint = #36;
 float(vector v) pointcontents = #41;
 vector(vector fwd, vector up) vectoangles = #51; // DP_QC_VECTOANGLES_WITH_ROLL
 
