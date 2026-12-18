@@ -2,14 +2,15 @@
 
 A game directory over Icaro's base, `portal`: the base's game with a portal
 gun. Each player opens two portals, one of each colour, on the world's walls,
-floors and ceilings, and what goes in through one comes out of the other
-([design](../../docs/design/portal-gun.md), stage 5). The base itself keeps no
-weapons. It uses FTEQW's `SOLID_PORTAL` and `camera_transform`, so the engine
-side is a port ([games](../../docs/wiki/games.md)).
+floors and ceilings, and a player who goes in through one comes out of the
+other. The base itself keeps no weapons. It uses FTEQW's `SOLID_PORTAL` and
+`camera_transform`, so the engine side is a port
+([games](../../docs/wiki/games.md#the-portal-game)).
 
-The server moves players through (stage 2), and the client predicts the
-crossing and turns its view (stage 3). Each portal is an oriented sprite, sent to
-clients like any entity; rendering (stage 4) draws the far side through it.
+The server moves players through, and the client predicts the crossing and
+turns its view. Each portal is an oriented sprite, sent to clients like any
+entity; the renderer draws the far side through it. What is still open is in
+[games](../../docs/wiki/games.md#open-issues).
 
 | File | What it holds |
 | --- | --- |
@@ -58,7 +59,7 @@ Both portals close when their player dies (a kill or a fall: the base's
 moves is pushed out of the wall.
 
 The portal entity's fields, for the engine and the client's program, are listed
-at the top of `qc/portal.qc`, and follow the contract in the design's stage 4:
+at the top of `qc/portal.qc`, and follow the engine's [portal contract](../../docs/wiki/quakec.md#portals):
 an oriented sprite, `progs/portal.spr`, whose frame is the hole (128 texels at
 scale 1, all opaque, its edge a rim in the portal's colour that the renderer
 keeps over the far side); the colour in `frame`; the pair's key, the opener's

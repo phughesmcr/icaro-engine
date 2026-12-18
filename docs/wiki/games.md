@@ -48,10 +48,13 @@ QuakeSpasm refuses only paths. `id1`, `rerelease`, `librequake`, `icaro`,
 ## The portal game
 
 `content/portal/` is a game directory of Icaro's own over the base, `portal`,
-with a portal gun ([README](../../content/portal/README.md),
-[design](../design/portal-gun.md)): the base's QuakeC and `portal.qc`,
-compiled into its own `progs.dat`, so the base keeps no weapons. Its portals
-are FTEQW's `SOLID_PORTAL` entities with a `camera_transform`.
+with a portal gun ([README](../../content/portal/README.md)): the base's QuakeC
+and `portal.qc`, compiled into its own `progs.dat`, so the base keeps no
+weapons. Its portals are FTEQW's `SOLID_PORTAL` entities with a
+`camera_transform`, following the engine's [portal contract](quakec.md#portals):
+the server moves players through ([server](server.md)), the client predicts the
+crossing and turns its view ([netplay](netplay.md)), and the renderer draws the
+far side through each ([renderer](renderer.md)).
 `deno task portal-build` writes its pak to `<data>/icaro/portal/pak0.pak`, and
 `?base=icaro&game=portal` plays it.
 
@@ -70,7 +73,7 @@ browser selects it with `?base=librequake`. How it is downloaded is on
 | Mission packs and Quoth | id, QS | done | |
 | 2021 rerelease and Dimension of the Machine | IW | partial | `?base=rerelease`; the gaps are below |
 | A game chosen by its content | Icaro | done | |
-| The portal game: two portals a player opens on walls, floors and ceilings (`content/portal/`) | FTEQW, Icaro | partial | placing, pairing and closing them, and players passing through on the server, are done; the client predicts a crossing and turns its view ([design](../design/portal-gun.md)) |
+| The portal game: two portals a player opens on walls, floors and ceilings (`content/portal/`) | FTEQW, Icaro | partial | placing, pairing and closing them, players passing through, predicted at any ping, and the far side drawn through each, are done; objects don't pass, and there are no sounds, no crosshair and no touch or gamepad input for the second portal; see Open issues |
 | A fork's game directory, built and deployed over the base | Icaro | done | [client README](../../apps/edge/client/README.md#a-forks-game-directory) |
 | A game's own title, description, address, share card, icons and contact, from `icaro.json` | Icaro | done | the engine's settings are checked but not read: the launcher and room menu stay Icaro's ([client README](../../apps/edge/client/README.md#the-games-own-page-icarojson)) |
 | Adding a game for Icaro's base in Options, Game data | Icaro | missing | the panel takes only mods of id's data |
@@ -140,6 +143,18 @@ Still Quake's, whichever module runs:
 - `maps` leaves out maps of 32 KB or less, as QuakeSpasm does, so a game's small
   maps are missed.
 - A fork must edit the launcher's wording and the LibreQuake installer.
+
+The portal game:
+
+- Players only go through; objects stop at a portal ([server](server.md)).
+- No sounds for firing or a failed shot, and no crosshair showing which portals
+  are open, which would need a client program of its own
+  ([QuakeC](quakec.md#portals)).
+- The second portal is `+button3` (`+use`), which `autoexec.cfg` binds to the
+  right mouse button and `q`. The touch overlay has no button for it and a
+  gamepad no default bind; a WebXR grip sends `+use`.
+- Not tested: refusing the sky, and the check for solid behind a world wall
+  thinner than 8 units; the test room has neither. (unchecked)
 
 Not tested:
 

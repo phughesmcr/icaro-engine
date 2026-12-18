@@ -2398,7 +2398,7 @@ Deno.test("the teleport time and punchangle run down per step, as on the server,
   }
 });
 
-// Portal crossings (portal-gun.md stage 3): a pair as the server sends it, an
+// Portal crossings (docs/wiki/netplay.md): a pair as the server sends it, an
 // oriented sprite each with the same skin, in portalWorld's floor and wall
 
 // 10 degrees off straight down, so its yaw is the view's own (cl_maxpitch);

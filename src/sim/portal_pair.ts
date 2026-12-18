@@ -15,7 +15,7 @@
  *   game's `camera_transform` must do the same, or the view and the crossing
  *   disagree.
  *
- * The contract is in docs/design/portal-gun.md, stage 4.
+ * The contract is in docs/wiki/quakec.md#portals.
  *
  * @module
  */

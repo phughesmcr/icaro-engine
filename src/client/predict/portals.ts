@@ -1,7 +1,7 @@
 // Origin: Icaro; FTEQW engine/client/cl_ents.c; FTEQW engine/server/sv_user.c; FTEQW engine/common/pmove.c
 /**
  * The portals the client's prediction moves the player through
- * (docs/design/portal-gun.md, stage 3). FTEQW predicts a crossing against
+ * (docs/wiki/netplay.md). FTEQW predicts a crossing against
  * its client program's world (cl_ents.c sets `pmove.world = &csqc_world`),
  * whose portals have the program's `camera_transform`. Icaro's client finds
  * them in the packet instead, by the entity contract of the design's stage

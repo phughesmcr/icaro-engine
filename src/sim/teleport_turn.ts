@@ -8,7 +8,7 @@
  * to the one it set, added to a late move's angles, as in revision 9: a
  * client that had seen it would have the set angles and then its own mouse
  * movement, so that is the exact turn. A portal crossing (TURN_PORTAL,
- * revision 19, portal-gun.md stage 3) turns the view about any axis and
+ * revision 19, docs/wiki/netplay.md) turns the view about any axis and
  * rolls it, which adding angles one axis at a time can't express: it is a
  * rotation, a unit quaternion (x, y, z, w), that turns the view's axes
  * (forward, left, up) in the world's frame. Each is kept as the float32

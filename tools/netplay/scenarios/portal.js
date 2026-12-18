@@ -1,5 +1,5 @@
 // Web-only developer tool, no Quake equivalent: walking and falling through
-// portal pairs at high ping (docs/design/portal-gun.md, stage 3). In a room of
+// portal pairs at high ping (docs/wiki/netplay.md). In a room of
 // Icaro's base with the portal game (content/portal/), one client opens a
 // pair, turning (+left, +right) between the shots, then
 // goes into the first holding +forward. Portal-style, it should come out of

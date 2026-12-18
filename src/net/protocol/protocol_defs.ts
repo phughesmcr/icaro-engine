@@ -94,8 +94,8 @@ export const PROTOCOL_ICARO = 1015;
 // Revision 18 adds 16 bytes to the transport hello after the revision, the
 // client's secret for the room, which names its place while a server holds it
 // (sv_holdtime); a hello is exactly 22 bytes. The game stream is unchanged.
-// Revision 19 turns the view by portal crossings (docs/design/portal-gun.md,
-// stage 3). svc_icaro_teleport numbers crossings as well as svc_setangle's
+// Revision 19 turns the view by portal crossings (docs/wiki/netplay.md).
+// svc_icaro_teleport numbers crossings as well as svc_setangle's
 // turns: a crossing as a rotation, a quaternion, with the move that crossed;
 // a set still as its Euler delta, which turns a late move exactly.
 // Each move in a clc_move ends with a second byte after the turn it had seen:
