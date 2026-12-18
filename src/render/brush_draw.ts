@@ -21,7 +21,11 @@ import {
   type QuakeTexture,
   type SkySurface,
 } from "./definitions.ts";
-import { glCreateWorldMaterial, type WorldNodeMaterial } from "./materials.ts";
+import {
+  glCreateWorldMaterial,
+  glWorldMaterialDiffuse,
+  type WorldNodeMaterial,
+} from "./materials.ts";
 import type { InstanceTable } from "../platform/ports/scene_port.ts";
 import { rState } from "./render_state.ts";
 import { rReadFrameClock } from "./surface_anim.ts";
@@ -59,9 +63,38 @@ function rBrushGroupFrame(
 
 const brushEntityGroups: THREE.Group[] = []; // per-frame brush entity groups to dispose next frame
 
-// Material cache for brush entities - keyed by "diffuseId_lightmapId"
-// Materials are reused across frames to avoid shader recompilation
-const _brushMaterialCache = new Map<string, WorldNodeMaterial>();
+// Material cache for brush entities, by diffuse texture, then lightmap texture.
+// Materials are reused across frames, and a new one costs a node graph's
+// worth of nothing: they share their shape's graph (materials.ts WorldShape).
+const _brushMaterialCache = new Map<
+  THREE.Texture | null,
+  Map<THREE.Texture | null, WorldNodeMaterial>
+>();
+
+/** The material that draws diffuse with the lightmap texture lmTex. */
+function rBrushMaterial(
+  diffuse: QuakeTexture | null,
+  lmTex: THREE.Texture | null,
+): WorldNodeMaterial {
+  let byLightmap = _brushMaterialCache.get(diffuse);
+  if (byLightmap === undefined) {
+    byLightmap = new Map();
+    _brushMaterialCache.set(diffuse, byLightmap);
+  }
+  let material = byLightmap.get(lmTex);
+  if (material === undefined) {
+    material = (diffuse !== null && lmTex !== null) ?
+      createQuakeLightmapMaterial(diffuse, lmTex) :
+      glRegisterCullMaterial(
+        glCreateWorldMaterial({
+          diffuseMap: diffuse,
+          alphaTest: rSurfaceAlphaTest(diffuse),
+        }),
+      );
+    byLightmap.set(lmTex, material);
+  }
+  return material;
+}
 
 // Every brush group built, for disposal at clearWorld
 const _allBrushEntityGroups = new Set<QuakeObject3D<THREE.Group>>();
@@ -128,23 +161,7 @@ export function rDrawBrushModel(
 
         const diffuse = rBrushGroupFrame(group.material, frame);
 
-        // Use cached material to avoid shader recompilation
-        const diffuseId = diffuse != null ? diffuse.id : 0;
-        const lmId = lmTex != null ? lmTex.id : 0;
-        const matKey = `${diffuseId}_${lmId}`;
-        let material = _brushMaterialCache.get(matKey);
-        if (material == null) {
-          material = (diffuse != null && lmTex != null) ?
-            createQuakeLightmapMaterial(diffuse, lmTex) :
-            glRegisterCullMaterial(
-              glCreateWorldMaterial({
-                diffuseMap: diffuse,
-                alphaTest: rSurfaceAlphaTest(diffuse),
-              }),
-            );
-          _brushMaterialCache.set(matKey, material);
-        }
-
+        const material = rBrushMaterial(diffuse ?? null, lmTex ?? null);
         const mesh = rSetStatic(new THREE.Mesh(geom, material));
         brushGroup.add(mesh);
 
@@ -184,25 +201,12 @@ export function rDrawBrushModel(
       if (child == null) continue;
 
       // Check if texture actually changed
-      const currentMap = child.material.map;
-      if (currentMap === diffuse) continue;
+      if (glWorldMaterialDiffuse(child.material) === (diffuse ?? null)) {
+        continue;
+      }
 
       // Swap to the correct material (reuse from cache)
-      const diffuseId = diffuse ? diffuse.id : 0;
-      const lmId = anim.lmTex ? anim.lmTex.id : 0;
-      const matKey = `${diffuseId}_${lmId}`;
-      let material = _brushMaterialCache.get(matKey);
-      if (!material) {
-        material = (diffuse && anim.lmTex) ?
-          createQuakeLightmapMaterial(diffuse, anim.lmTex) :
-          glRegisterCullMaterial(
-            glCreateWorldMaterial({
-              diffuseMap: diffuse,
-              alphaTest: rSurfaceAlphaTest(diffuse),
-            }),
-          );
-        _brushMaterialCache.set(matKey, material);
-      }
+      const material = rBrushMaterial(diffuse ?? null, anim.lmTex ?? null);
 
       child.material = material;
     }
@@ -421,7 +425,9 @@ export function rReleaseBrushCache(cache: DrawCache): void {
  */
 export function rDisposeBrushEntities(): void {
   // Clear brush entity material cache (dispose old materials first)
-  for (const mat of _brushMaterialCache.values()) mat.dispose();
+  for (const byLightmap of _brushMaterialCache.values()) {
+    for (const mat of byLightmap.values()) mat.dispose();
+  }
   _brushMaterialCache.clear();
 
   // the records still held, then any group whose record has gone

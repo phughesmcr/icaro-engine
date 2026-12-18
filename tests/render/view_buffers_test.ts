@@ -99,3 +99,62 @@ Deno.test("view buffers: each mesh has its instance's label, the weapon and shad
     assert(m.material === materials[i] && m.visible === true, "put back");
   });
 });
+
+Deno.test("view buffers: a model's stand-in draws with its own pose, not the last model's", async () => {
+  const { glCreateAliasMaterial } = await import(
+    "../../src/render/materials.ts"
+  );
+  const monster = (label, lerp) => {
+    const material = glCreateAliasMaterial({});
+    material.lerpBlend = lerp;
+    const m = new THREE.Mesh(new THREE.BufferGeometry(), material);
+    m._quakeLabel = label;
+    return m;
+  };
+  const a = monster(1, 0.25);
+  const b = monster(2, 0.75);
+  const scene = new THREE.Scene();
+  scene.add(a, b);
+
+  // what three does before each draw: update the nodes of the material's graph
+  // that are updated for each object (NodeUpdateType.OBJECT)
+  const lerpsDrawn = (mesh) => {
+    const material = mesh.material;
+    const values = [];
+    material.positionNode.traverse((node) => {
+      if (node.updateType === "object") {
+        node.update({ material, object: mesh });
+      }
+      if (node.isUniformNode === true && typeof node.value === "number") {
+        values.push(node.value);
+      }
+    });
+    return values;
+  };
+  const drawn = [];
+  const r = {
+    xr: { isPresenting: false },
+    backend: {},
+    getRenderTarget: () => null,
+    getClearAlpha: () => 1,
+    getClearColor: () => {},
+    setRenderTarget: () => {},
+    setClearColor: () => {},
+    clear: () => {},
+    render: () => drawn.push(lerpsDrawn(a), lerpsDrawn(b)),
+    readRenderTargetPixelsAsync: () => Promise.resolve(PIXELS),
+  };
+  const old = [vidState.renderer, rState.scene, rState.camera];
+  try {
+    vidState.renderer = r;
+    rState.scene = scene;
+    rState.camera = new THREE.PerspectiveCamera();
+    threeTables.view.signon = true;
+    await rReadViewBuffers(2, 2);
+  } finally {
+    threeTables.view.signon = false;
+    [vidState.renderer, rState.scene, rState.camera] = old;
+  }
+  assert(drawn[0].includes(0.25), "the first model's pose " + drawn[0]);
+  assert(drawn[1].includes(0.75), "the second model's pose " + drawn[1]);
+});
