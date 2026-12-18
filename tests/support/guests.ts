@@ -130,6 +130,7 @@ export function guestFrames(n: number): void {
         impulse: 0,
         viewtime: 0,
         teleports: 0,
+        predicted: 0,
       });
     }
     svPhysics();
