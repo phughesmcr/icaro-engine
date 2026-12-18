@@ -67,21 +67,13 @@ A browser can drop a page's graphics context at any time, and Three.js's
 WebGL2 backend doesn't listen for the context coming back, and once it has seen a
 loss on either backend it never draws again. So Icaro throws the renderer away and
 makes a new one; client QuakeC is asked to draw its pictures again
-(`CSQC_RendererRestarted`), and a VR session ends.
-
-`context_loss.ts` also watches the WebGPU device itself, because Three.js ignores
-a loss whose reason is `destroyed`. iOS Safari is reported to give that reason
-when it kills the graphics process
-([three.js #35903](https://github.com/mrdoob/three.js/issues/35903), closed as
-not planned).
-
- Most textures are uploaded again from the page's copies. The light maps'
-style planes have none: `lightmap.ts` releases them once the card has them, and
-they are filled again from the map's light data after a loss, or while
-`r_stains` is on. The device is lost for good if that fails, or if three in a row are each
-lost within 5 seconds of being made. In the first 10 seconds that reloads the
-page once by itself, because Safari on an iPhone can lose its graphics process
-while a page loads.
+(`CSQC_RendererRestarted`), and a VR session ends. Most textures are uploaded
+again from the page's copies. The light maps' style planes have none:
+`lightmap.ts` releases them once the card has them, and they are filled again
+from the map's light data after a loss, or while `r_stains` is on. The device is
+lost for good if that fails, or if three in a row are each lost within 5 seconds
+of being made. In the first 10 seconds that reloads the page once by itself,
+because Safari on an iPhone can lose its graphics process while a page loads.
 
 After that, a WebGPU device lost for good moves the page to WebGL2. It remembers
 the choice in this browser, reloads without `?renderer=`, and carries on
@@ -100,6 +92,12 @@ The browser may refuse WebGL2 for a while: Chromium does, for about two minutes,
 after its GPU process has crashed twice. The new page says so and waits up to 3
 minutes. A loss on WebGL2 that can't be repaired asks for a reload, so the page
 never goes round.
+
+`context_loss.ts` also watches the WebGPU device itself, because Three.js ignores
+a loss whose reason is `destroyed`. iOS Safari is reported to give that reason
+when it kills the graphics process
+([three.js #35903](https://github.com/mrdoob/three.js/issues/35903), closed as
+not planned).
 
 Options, Video has the **Renderer** choice: automatic, WebGPU or WebGL2
 (`icaro_renderer` in the browser's storage; `?renderer=` wins over it). A change

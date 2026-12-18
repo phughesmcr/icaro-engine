@@ -144,8 +144,8 @@ again against the release.
   both backends. On WebGPU it measures from the start of the first pass to the end
   of the last, gaps included; on WebGL2 it adds up the passes.
 - `BatchedMesh._updateDrawParameters`, which `batched_mesh.ts` replaces, gains a
-  fifth argument, `indirectTexture`.
-- Bump together: the three `three` entries in `deno.json`, the `@ts-types` pragmas
+  fifth argument, `indirectTexture`; `batched_mesh.ts` already forwards it.
+- Bump together: the `three` entries in `deno.json`, the `@ts-types` pragmas
   in `src/render/materials.ts` and `view_buffers.ts`, `deno.lock`,
   `THIRD_PARTY.md`, the version in the path in
   `apps/web/tests/client_build_test.js`, and the r187 text in `batched_mesh.ts`,
