@@ -55,6 +55,11 @@ const MAX_ALIAS_NAME = 32;
 export const CMD_MAX_ALIAS_EXPANSIONS = 0x4000;
 /** See CMD_MAX_ALIAS_EXPANSIONS: each self-exec reloads and prints its file. */
 export const CMD_MAX_EXECS = 256;
+// Web-only: how many names a blocked server line prints once each (per
+// connection, or per page load for demos) before the rest go unprinted
+const CMD_MAX_BLOCKED_NOTICES = 64;
+// The longest command or cvar name a blocked notice prints
+const BLOCKED_NAME_MAX = 32;
 
 // What a remote server may run is the SERVER_OK flag (platform/trust.ts),
 // declared where each command or cvar is defined with the stuffcmd that needs
@@ -212,6 +217,11 @@ export class CommandSystem {
   #gameDefaultCfg: string | null = null;
   #execFilter: CmdExecFilter | null = null;
   #qcConsoleHook: ((text: string) => boolean) | null = null;
+  // Web-only: lowercased names whose blocked server or demo line has printed
+  // its notice, so each prints once (forgetBlockedServerNames clears the
+  // server's on disconnect; a looping demo's stay until the page reloads)
+  readonly #blockedServerNames = new Set<string>();
+  readonly #blockedDemoNames = new Set<string>();
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
   readonly #safePrintf: (fmt: string, ...args: unknown[]) => void;
   readonly #dprintf: (fmt: string, ...args: unknown[]) => void;
@@ -506,6 +516,7 @@ export class CommandSystem {
         this.serverMayRun(this.line.argv(0)) === false &&
         (csqcUntrusted === false || lower !== "cmd")
       ) {
+        this.#noteBlockedServerLine(this.line.argv(0), lower);
         this.#dprintf("Server tried to %s\n", text);
         return;
       }
@@ -601,6 +612,37 @@ export class CommandSystem {
     this.#execFilter = filter;
   }
 
+  /**
+   * Web-only: forgets which blocked server names have printed (on disconnect,
+   * from `cvarRestoreServerChanges`), so the next server's print again. A
+   * demo's are kept: each demo in a loop starts with a disconnect.
+   */
+  forgetBlockedServerNames(): void {
+    this.#blockedServerNames.clear();
+  }
+
+  // Web-only: tells the player, once per name, that a server or demo line was
+  // blocked. Only the name is printed, and only if it looks like one, so a
+  // server's long text or control bytes never reach the console.
+  #noteBlockedServerLine(name: string, lower: string): void {
+    if (name.length > BLOCKED_NAME_MAX) return;
+    for (let i = 0; i < name.length; i++) {
+      const c = name.charCodeAt(i);
+      if (c <= 0x20 || c >= 0x7f) return;
+    }
+    const demo = this.#getClientHost()?.cls.demoplayback === true;
+    const seen = demo === true ?
+      this.#blockedDemoNames :
+      this.#blockedServerNames;
+    if (seen.has(lower) || seen.size >= CMD_MAX_BLOCKED_NOTICES) return;
+    seen.add(lower);
+    this.#printf(
+      '%s tried to run "%s", which Icaro doesn\'t allow from a server\n',
+      demo === true ? "A demo" : "The server",
+      name,
+    );
+  }
+
   /** Sends the entire command line over to the server (`cmdForwardToServer`). */
   forwardToServer(): void {
     // The client through the host's port (client_port.ts)
@@ -659,6 +701,8 @@ export class CommandSystem {
       this.#cmdIndex.clear();
       this.#aliasIndex.clear();
       this.#clientNames.length = 0;
+      this.#blockedServerNames.clear();
+      this.#blockedDemoNames.clear();
     }
   }
 
