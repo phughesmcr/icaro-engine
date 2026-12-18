@@ -575,7 +575,7 @@ Deno.test("a view's first render clears its target, whatever gl_clear says", asy
     clFrame.numvisedicts = 0;
     cl.worldmodel = {};
     frontState.rWorldEntity = { model: cl.worldmodel };
-    assertEqual(draw(1, true, 0.5), `${0x112233},1 kept`, "then the blend");
+    assertEqual(draw(1, true, 0.5), `${0x112233},1`, "the blend is no pass");
     assertEqual(colour, `${0x112233},1`, "the canvas's clear has it too");
     assertEqual(draw(0, true, 0), "0,1", "gl_clear 0: the canvas's black");
     // the world or 2D under a view with VF_DRAWWORLD 0 shows through it
@@ -701,7 +701,7 @@ Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
   }
 });
 
-Deno.test("rPolyBlendWarmupMesh shares the material and geometry rPolyBlend draws", async () => {
+Deno.test("rPolyBlend draws no quad off WebXR: the gamma pass blends", async () => {
   const { vidState } = await import("../../src/platform/vid_state.ts");
   const scenes = [];
   const fake = { render: (scene) => scenes.push(scene) };
@@ -712,17 +712,8 @@ Deno.test("rPolyBlendWarmupMesh shares the material and geometry rPolyBlend draw
     vidState.renderer = fake;
     glquake.gl_polyblend.value = 1;
     threeScene.tables.view.vBlend.set([0.5, 0.25, 0, 0.5]);
-
-    const warm = gl_rmain.rPolyBlendWarmupMesh();
-    assertEqual(warm, gl_rmain.rPolyBlendWarmupMesh(), "one warm-up mesh");
-    assertEqual(warm.frustumCulled, false, "never culled");
-
     gl_rmain.rPolyBlend();
-    assertEqual(scenes.length, 1, "the blend draws");
-    const drawn = scenes[0].children[0];
-    assertEqual(drawn !== warm, true, "the warm-up has its own mesh");
-    assertEqual(warm.material, drawn.material, "the same material");
-    assertEqual(warm.geometry, drawn.geometry, "the same geometry");
+    assertEqual(scenes.length, 0, "no pass for the blend");
   } finally {
     vidState.renderer = oldRenderer;
     glquake.gl_polyblend.value = oldBlend;

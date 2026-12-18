@@ -121,6 +121,7 @@ function gammaRenderer() {
         contrast: u.uContrastValue.value,
         time: u.uWarpTime.value,
         blend: u.uBlendColor.value.toArray(),
+        polyBlend: u.uPolyBlend.value.toArray(),
         kind: mesh.material.userData.kind,
         camera,
       });
@@ -326,11 +327,23 @@ Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
     clFrame.vBlend.set([1, 0, 0, 0.5]);
     TR_FillView();
 
-    // the quad has drawn it into the view (rPolyBlend)
+    // gl_polyblend 1: blended in linear light, the quad's way, not as display
+    // values; Quake's red 1 and 0.5 grey are 1 and 0.214 there
     gl_polyblend.value = 1;
     renderView(r, 64, 48);
     rGammaCorrect(0);
-    assertEqual(r.renders.pop().blend[3], 0, "gl_polyblend 1: not again");
+    const quad = r.renders.pop();
+    assertEqual(quad.blend[3], 0, "gl_polyblend 1: no display blend");
+    assertEqual(quad.polyBlend.join(), "1,0,0,0.5", "gl_polyblend 1: linear");
+    clFrame.vBlend.set([0.5, 0.5, 0.5, 0.25]);
+    TR_FillView();
+    renderView(r, 64, 48);
+    rGammaCorrect(0);
+    const grey = r.renders.pop().polyBlend;
+    assertEqual(Math.abs(grey[0] - 0.2140) < 1e-3, true, "sRGB to linear");
+    assertEqual(grey[3], 0.25, "its alpha");
+    clFrame.vBlend.set([1, 0, 0, 0.5]);
+    TR_FillView();
 
     gl_polyblend.value = 0;
     renderView(r, 64, 48);
@@ -339,6 +352,7 @@ Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
     rGammaCorrect(0);
     assertEqual(r.renders.length, 1, "drawn to the canvas");
     assertEqual(r.renders[0].blend.join(), "1,0,0,0.5", "the blend");
+    assertEqual(r.renders[0].polyBlend[3], 0, "not blended twice");
   } finally {
     vidSetTestRenderer(null, 1);
     rPostprocessContextRestored();

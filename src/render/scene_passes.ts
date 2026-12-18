@@ -21,17 +21,12 @@ import {
   xrSetCamera,
 } from "../platform/vid_state.ts";
 import {
-  glCreatePolyBlendMaterial,
   glCreateSpriteMaterial,
   glGetSceneFogNode,
   glSetSceneFog,
   glSetSkyFog,
 } from "./materials.ts";
-import {
-  rGammaBeginView,
-  rGammaCorrect,
-  rPostprocessOwnsBlend,
-} from "./gamma.ts";
+import { rGammaBeginView, rGammaCorrect } from "./gamma.ts";
 import {
   rPostprocessBeginView,
   rPostprocessEndFrame,
@@ -814,74 +809,32 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
 
 // rPolyBlend
 //
-// Draws a full-screen color blend for damage flashes, powerups, etc.
-// In Three.js, we use a screen-space overlay.
+// The full-screen colour blend for damage flashes, powerups and liquids. On
+// the screen the gamma pass applies it (gamma.ts), as one more term of the
+// shader that draws the view to the canvas: a quad of its own drawn into the
+// view target was a pass more on WebGPU, which stores the target and loads it
+// back.
 //
 // In WebXR a 2D overlay can't cover both eyes, so the blend goes to
 // xrPolyBlend, which draws it head-locked with GLQuake's quad (see there)
 // when rDrawViewPass calls xrRenderHUD.
 
-let polyBlendMesh:
-  | THREE.Mesh<THREE.PlaneGeometry, MeshBasicNodeMaterial>
-  | null = null;
-let polyBlendScene: THREE.Scene | null = null;
-let polyBlendCamera: THREE.OrthographicCamera | null = null;
-// The same material for warmup.ts to compile (a mesh has one parent)
-let polyBlendWarmupMesh: THREE.Mesh | null = null;
-
-/** Creates rPolyBlend's scene, camera and overlay mesh on first use. */
-function rPolyBlendCreate(): void {
-  if (polyBlendScene !== null) {
-    return;
-  }
-  polyBlendScene = new THREE.Scene();
-  polyBlendCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-
-  const geometry = new THREE.PlaneGeometry(2, 2);
-  // toneMapped: false draws R_PolyBlend's glColor4fv( vBlend ) as is, as
-  // GLQuake does. (The gamma cvar is gamma.ts's pass, which runs after.)
-  const material = glCreatePolyBlendMaterial();
-  polyBlendMesh = new THREE.Mesh(geometry, material);
-  polyBlendScene.add(polyBlendMesh);
-}
-
-/**
- * A mesh of rPolyBlend's material for warmup.ts to compile with the
- * level's pipelines, so the first tint (the first dive's liquid tint, the
- * first damage or pickup flash) doesn't.
- */
-export function rPolyBlendWarmupMesh(): THREE.Mesh {
-  rPolyBlendCreate();
-  if (polyBlendWarmupMesh === null) {
-    // polyBlendMesh is not null: rPolyBlendCreate made it
-    polyBlendWarmupMesh = new THREE.Mesh(
-      polyBlendMesh!.geometry,
-      polyBlendMesh!.material,
-    );
-    polyBlendWarmupMesh.frustumCulled = false;
-  }
-  return polyBlendWarmupMesh;
-}
-
 /**
  * @see WinQuake/gl_rmain.c R_PolyBlend
  *
- * Deviation (Quake Info Pool bug list #150): in GLQuake, QuakeSpasm and
- * Ironwail gl_polyblend 0 drops every v_cshift tint (damage, bonus, powerups,
- * liquids), where WinQuake's software renderer shifted the palette. Here
- * gl_polyblend 0 applies the blend as the palette shift did, to display
- * values in the gamma pass (gamma.ts), not as a quad. Tints are turned
- * off with gl_cshiftpercent and its per-kind cvars, as in QuakeSpasm. WebXR
- * has no such pass, so there gl_polyblend 0 still drops the tint.
+ * Only WebXR's: the screen's blend is gamma.ts's. Deviations from GLQuake
+ * there: the blend is made in linear light, as this quad's was before it moved
+ * into the gamma pass, where GLQuake and QuakeSpasm blend display values; and
+ * (Quake Info Pool bug list #150) in GLQuake, QuakeSpasm and Ironwail
+ * gl_polyblend 0 drops every v_cshift tint (damage, bonus, powerups, liquids),
+ * where WinQuake's software renderer shifted the palette. Here gl_polyblend 0
+ * applies the blend as the palette shift did, to display values in the gamma
+ * pass. Tints are turned off with gl_cshiftpercent and its per-kind cvars, as
+ * in QuakeSpasm. WebXR has no such pass, so there gl_polyblend 0 still drops
+ * the tint.
  */
 export function rPolyBlend(): void {
-  if (gl_polyblend.value === 0) {
-    return;
-  }
-
-  // r_softemu: gamma.ts blends the palette instead (Ironwail
-  // R_WarpScaleView's "&& !softemu")
-  if (rPostprocessOwnsBlend()) {
+  if (isXRActive() === false || gl_polyblend.value === 0) {
     return;
   }
 
@@ -890,28 +843,7 @@ export function rPolyBlend(): void {
     return;
   }
 
-  if (isXRActive()) {
-    xrPolyBlend(vBlend);
-    return;
-  }
-
-  if (vidState.renderer == null) {
-    return;
-  }
-
-  rPolyBlendCreate();
-
-  // update blend color (values are sRGB from Quake's palette, tell Three.js to convert)
-  // polyBlendMesh is not null: rPolyBlendCreate made it
-  polyBlendMesh!.material.color.setRGB(
-    vBlend[0],
-    vBlend[1],
-    vBlend[2],
-    THREE.SRGBColorSpace,
-  );
-  polyBlendMesh!.material.opacity = vBlend[3];
-
-  vidState.renderer.render(polyBlendScene, polyBlendCamera);
+  xrPolyBlend(vBlend);
 }
 
 // rSetupFog
