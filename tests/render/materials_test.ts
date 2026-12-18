@@ -1,17 +1,35 @@
 // materials.ts: the node materials' settings, uniforms and texture swaps;
-// with them, ?renderer= and the WebGPU device loss.
+// with them, ?renderer= and the WebGPU device loss, and their shaders compiled
+// on a GPU where there is one.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
 import * as THREE from "three";
+import { RenderTarget, WebGPURenderer } from "three/webgpu";
+import { uniform, uniformArray } from "three/tsl";
 import {
   glCreateAliasMaterial,
   glCreateDlightCoronaMaterial,
+  glCreateDraw2DMaterial,
+  glCreateGammaMaterial,
+  glCreateGammaUniforms,
   glCreateMD5Material,
+  glCreateMirrorMaterial,
+  glCreateParticleMaterial,
+  glCreatePolyBlendMaterial,
   glCreateScenePolyMaterial,
+  glCreateScriptParticleMaterial,
+  glCreateShadowMaterial,
+  glCreateShowTrisMaterial,
+  glCreateSkyBoxMaterial,
+  glCreateSkyMaterial,
+  glCreateSoftEmuLutMaterial,
+  glCreateSpriteMaterial,
   glCreateTurbMaterial,
+  glCreateWorldArrayMaterial,
   glCreateWorldMaterial,
   glGetLightstyle,
+  glGetSceneFogNode,
   glSetLightstyles,
   glUpdateWorldMaterialTextures,
 } from "../../src/render/materials.ts";
@@ -25,6 +43,7 @@ import {
   urlCfgParse,
   urlCfgRenderer,
 } from "../../src/platform/browser/url_config.ts";
+import { rPostprocessWarmupTarget } from "../../src/render/post_process.ts";
 import { vidParseRenderer } from "../../src/platform/browser/video.ts";
 
 function makeTex() {
@@ -250,3 +269,320 @@ Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {
     glContextLossReset();
   }
 });
+
+// The node materials compiled against the machine's own GPU through wgpu, so
+// broken WGSL fails here without a browser. Deno's adapter lacks
+// core-features-and-limits, so three runs in compatibility mode, and naga, not
+// Chrome's Tint, reads the shaders.
+const adapter = await navigator.gpu?.requestAdapter() ?? null;
+
+Deno.test({
+  name: "gl_materials: every material compiles on a WebGPU device",
+  ignore: adapter === null,
+  fn: async () => {
+    const errors = [];
+    const consoleError = console.error;
+    const consoleWarn = console.warn;
+    console.error = console.warn = (...args) => errors.push(args.join(" "));
+    // three runs its animation loop from init to dispose, and compileAsync
+    // yields between materials through requestAnimationFrame
+    const raf = globalThis.requestAnimationFrame;
+    const caf = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = (callback) =>
+      setTimeout(() => callback(performance.now()), 4);
+    globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+    let renderer = null;
+    try {
+      const canvas = {
+        width: 1,
+        height: 1,
+        style: {},
+        addEventListener() {},
+        removeEventListener() {},
+        getContext: () => null,
+        getRootNode: () => null,
+      };
+      // the app's options (platform/browser/video.ts)
+      renderer = new WebGPURenderer({
+        canvas,
+        antialias: false,
+        alpha: false,
+        depth: false,
+        stencil: false,
+      });
+      await renderer.init();
+      const device = renderer.backend.device;
+      // three logs a failed pipeline and carries on, and draws nothing with it
+      const pipelines = [];
+      const create = device.createRenderPipelineAsync.bind(device);
+      device.createRenderPipelineAsync = (descriptor) => {
+        pipelines.push(descriptor.label);
+        return create(descriptor);
+      };
+
+      const camera = new THREE.PerspectiveCamera();
+      const canvasTarget = new RenderTarget(1, 1, { depthBuffer: false });
+      for (
+        const [target, depth, cases] of [
+          [rPostprocessWarmupTarget(), true, viewCases()],
+          [canvasTarget, false, canvasCases()],
+        ]
+      ) {
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x808080, 0.001);
+        scene.fogNode = glGetSceneFogNode();
+        for (const [name, object] of Object.entries(cases)) {
+          object.material.name = name;
+          object.frustumCulled = false;
+          scene.add(object);
+        }
+        renderer.setRenderTarget(target);
+        renderer.depth = depth;
+        pipelines.length = 0;
+        // a shader module's error is raised outside three's own scopes
+        device.pushErrorScope("validation");
+        await renderer.compileAsync(scene, camera);
+        const error = await device.popErrorScope();
+        assertEqual(error?.message ?? errors.join("\n"), "", "WebGPU errors");
+        const uncompiled = Object.keys(cases).filter((name) =>
+          !pipelines.some((label) =>
+            label.startsWith(`renderPipeline_${name}_`)
+          )
+        );
+        assertEqual(uncompiled.join(), "", "materials with no pipeline");
+      }
+      assertEqual(errors.join("\n"), "", "console");
+      canvasTarget.dispose();
+    } finally {
+      await renderer?.dispose();
+      renderer?.backend.device?.destroy();
+      console.error = consoleError;
+      console.warn = consoleWarn;
+      globalThis.requestAnimationFrame = raf;
+      globalThis.cancelAnimationFrame = caf;
+    }
+  },
+});
+
+/** A geometry of one triangle with attributes of [array type, size, normalized]. */
+function geometry(attributes) {
+  const geo = new THREE.BufferGeometry();
+  for (const [name, [Type, size, normalized]] of Object.entries(attributes)) {
+    geo.setAttribute(
+      name,
+      new THREE.BufferAttribute(new Type(3 * size), size, normalized),
+    );
+  }
+  // as the app's 2D meshes: three can't compute one from a vec2 position
+  geo.boundingSphere = new THREE.Sphere();
+  return geo;
+}
+
+const mesh = (material, attributes) =>
+  new THREE.Mesh(geometry(attributes), material);
+
+function batched(material, attributes) {
+  const batch = new THREE.BatchedMesh(1, 3, 0, material);
+  batch.addInstance(batch.addGeometry(geometry(attributes)));
+  batch.perObjectFrustumCulled = false;
+  return batch;
+}
+
+function arrayTex() {
+  const t = new THREE.DataArrayTexture(new Uint8Array(8), 1, 1, 2);
+  t.needsUpdate = true;
+  return t;
+}
+
+/** The materials drawn into the view's target (post_process.ts). */
+function viewCases() {
+  const float2 = [Float32Array, 2];
+  const float3 = [Float32Array, 3];
+  const float4 = [Float32Array, 4];
+  const position = { position: float3 };
+  const textured = { position: float3, uv: float2 };
+  const colored = { ...textured, color: [Uint8Array, 4, true] };
+  // world_meshes.ts and water.ts
+  const surface = {
+    position: float3,
+    normal: [Int8Array, 4, true],
+    uv: float2,
+    uv1: [Uint16Array, 2, true],
+    lmStyles: [Uint8Array, 4, true],
+  };
+  const paged = { ...surface, layerPage: [Int16Array, 2, true] };
+  // mesh.ts
+  const alias = {
+    ...textured,
+    normal: float3,
+    pose1: float3,
+    normal1: float3,
+  };
+  const skinned = {
+    ...textured,
+    normal: float3,
+    boneIdx: float4,
+    boneWt: float4,
+  };
+
+  const mono = (dlight = null) => ({ mono: true, styles: [makeTex()], dlight });
+  const rgb = (planes, dlight = null) => ({
+    mono: false,
+    styles: Array.from({ length: planes }, makeTex),
+    dlight,
+  });
+  const monoArray = (dlight = null) => ({
+    mono: true,
+    styles: [arrayTex()],
+    dlight,
+  });
+  const rgbArray = (dlight = null) => ({
+    mono: false,
+    styles: [arrayTex(), arrayTex(), arrayTex()],
+    dlight,
+  });
+  const world = (options) => mesh(glCreateWorldMaterial(options), surface);
+  const worldArray = (options) =>
+    batched(glCreateWorldArrayMaterial(options), paged);
+
+  const cube = new THREE.CubeTexture(Array.from({ length: 6 }, makeTex));
+  cube.needsUpdate = true;
+
+  const viewmodel = glCreateAliasMaterial({ map: makeTex() });
+  viewmodel.setViewmodelDepth(true);
+  const seeThrough = glCreateAliasMaterial({ map: makeTex() }).clone();
+  seeThrough.transparent = true;
+
+  const particle = new THREE.Sprite(glCreateParticleMaterial(
+    makeTex(),
+    1,
+    new THREE.InstancedBufferAttribute(new Float32Array(3), 3),
+    new THREE.InstancedBufferAttribute(new Float32Array(3), 3),
+  ));
+  particle.count = 1;
+  const script = (source, blend) =>
+    mesh(glCreateScriptParticleMaterial(source, blend, true), {
+      ...textured,
+      tint: float4,
+    });
+
+  return {
+    worldMono: world({
+      diffuseMap: makeTex(),
+      lightmap: mono(),
+      fullbrightMap: makeTex(),
+    }),
+    worldUnderwaterDlight: world({
+      diffuseMap: null,
+      lightmap: mono(makeTex()),
+      underwater: true,
+    }),
+    worldRgb1: world({ diffuseMap: makeTex(), lightmap: rgb(1) }),
+    worldRgb2: world({ diffuseMap: makeTex(), lightmap: rgb(2, makeTex()) }),
+    worldFence: world({
+      diffuseMap: makeTex(),
+      lightmap: rgb(3, makeTex()),
+      alphaTest: 0.5,
+    }),
+    worldUnlit: world({ diffuseMap: makeTex() }),
+    arrayAnimated: worldArray({
+      diffuseArray: arrayTex(),
+      fullbrightArray: arrayTex(),
+      layerMap: uniformArray([0, 0], "float"),
+      lightmapArray: monoArray(),
+    }),
+    arrayRgbUnderwater: worldArray({
+      diffuseArray: arrayTex(),
+      fullbrightArray: null,
+      layerMap: null,
+      lightmapArray: rgbArray(arrayTex()),
+      underwater: true,
+      alphaTest: 0.5,
+    }),
+    arrayUnlit: worldArray({
+      diffuseArray: arrayTex(),
+      fullbrightArray: null,
+      layerMap: null,
+    }),
+    turb: mesh(glCreateTurbMaterial({ diffuseMap: makeTex() }), surface),
+    turbFlat: mesh(
+      glCreateTurbMaterial({ diffuseMap: null, opacity: 0.5 }),
+      surface,
+    ),
+    turbLit: mesh(
+      glCreateTurbMaterial({ diffuseMap: makeTex(), lightmap: rgb(3) }),
+      surface,
+    ),
+    skySolid: mesh(
+      glCreateSkyMaterial({ map: makeTex(), layer: "solid" }),
+      position,
+    ),
+    skyAlpha: mesh(
+      glCreateSkyMaterial({ map: makeTex(), layer: "alpha" }),
+      position,
+    ),
+    skyFlat: mesh(
+      glCreateSkyMaterial({ map: null, layer: "solid" }),
+      position,
+    ),
+    skyBox: mesh(glCreateSkyBoxMaterial(cube), position),
+    alias: mesh(
+      glCreateAliasMaterial({ map: makeTex(), fullbrightMap: makeTex() }),
+      alias,
+    ),
+    aliasCutout: mesh(glCreateAliasMaterial({ alphaTest: 0.5 }), alias),
+    aliasViewmodel: mesh(viewmodel, alias),
+    aliasTransparent: mesh(seeThrough, alias),
+    md5: mesh(glCreateMD5Material({ map: makeTex(), skinned: true }), skinned),
+    sprite: mesh(glCreateSpriteMaterial(makeTex()), textured),
+    spriteDecal: mesh(glCreateSpriteMaterial(null, true), textured),
+    particle,
+    scriptBall: script("ball", "blend"),
+    scriptBeam: script("beam", "adda"),
+    scriptPicture: script(makeTex(), "premul"),
+    corona: new THREE.Sprite(glCreateDlightCoronaMaterial()),
+    mirror: mesh(glCreateMirrorMaterial(new THREE.Matrix4()), textured),
+    showTris: mesh(glCreateShowTrisMaterial(true, 0), position),
+    // over the world's batches; three's batch node reads their normal
+    showTrisBatched: batched(glCreateShowTrisMaterial(false, 0), surface),
+    polyBlend: mesh(glCreatePolyBlendMaterial(), position),
+    shadow: mesh(glCreateShadowMaterial(), position),
+    scenePoly: mesh(glCreateScenePolyMaterial(makeTex(), 0, false), colored),
+    scenePolyFlat: mesh(glCreateScenePolyMaterial(null, 1, true), colored),
+    scenePolyModulate: mesh(
+      glCreateScenePolyMaterial(makeTex(), 2, true),
+      colored,
+    ),
+  };
+}
+
+/** The passes drawn to the canvas or a CSQC render target, without depth. */
+function canvasCases() {
+  const quad = { position: [Float32Array, 3], uv: [Float32Array, 2] };
+  const vertex2d = {
+    position: [Float32Array, 2],
+    uv: [Float32Array, 2],
+    color: [Uint8Array, 4, true],
+  };
+  const size = uniform(new THREE.Vector2(320, 200));
+  const cases = {
+    softEmuLut: mesh(glCreateSoftEmuLutMaterial(makeTex()), quad),
+    draw2d: mesh(glCreateDraw2DMaterial(makeTex(), size), vertex2d),
+    draw2dAdd: mesh(glCreateDraw2DMaterial(makeTex(), size, 1), vertex2d),
+    draw2dModulate: mesh(glCreateDraw2DMaterial(makeTex(), size, 2), vertex2d),
+    draw2dTarget: mesh(
+      glCreateDraw2DMaterial(makeTex(), size, 0, true),
+      vertex2d,
+    ),
+  };
+  const uniforms = glCreateGammaUniforms();
+  for (const kind of ["view", "warp", "over"]) {
+    for (const palettize of [0, 1, 2]) {
+      cases[`gamma-${kind}-${palettize}`] = mesh(
+        glCreateGammaMaterial(palettize, uniforms, kind),
+        quad,
+      );
+    }
+  }
+  return cases;
+}
