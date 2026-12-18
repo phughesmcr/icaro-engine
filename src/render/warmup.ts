@@ -4,7 +4,7 @@
 //
 // With TSL NodeMaterials and lightmap dynamic lights (no PointLight bucket
 // recompilation), each material compiles once per level. rWarmupStart compiles
-// the real scene (world BatchedMeshes exist once newMap has run) plus
+// the real scene (world batches exist once newMap has run) plus
 // throwaway stand-in meshes for lazily created water, sky, sprite, particle and
 // screen-warp materials so first frames do not stall on pipeline compilation.
 //

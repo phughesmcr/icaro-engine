@@ -32,8 +32,11 @@ Between them is `src/platform/ports/scene_port.ts`, the tables and what may be
 done with them; `src/render/shared/` has the cvars that both read. `deno task
 layers` enforces the split, so another backend could replace Three.js.
 
-- `src/render/world_batch.ts` and `lightmap.ts`: the world. Neighbouring surfaces
-  are drawn in one call, and the graphics card combines the light styles.
+- `src/render/world_batch.ts` and `lightmap.ts`: the world. A world batch is one
+  mesh whose index holds the surfaces the PVS shows, rewritten when the PVS
+  changes (QuakeSpasm's `R_BatchSurface`), so each is one draw on both backends.
+  The graphics card combines the light styles. Liquids are still `BatchedMesh`es,
+  whose neighbouring surfaces `world_batch.ts` merges into one call.
 - `src/fx/`: particles, with no Three.js. `particles.ts` is id's own,
   `particle_script.ts` the scripted ones.
 - `src/ui/draw2d.ts`: the HUD, menus, console and client QuakeC's 2D drawing, as
@@ -206,6 +209,9 @@ Movement:
 
 Particles:
 
+- id's particles upload the fx pool's RGBA8 colours as they are, 4 bytes each, and
+  the material decodes the sRGB to linear in the vertex stage; there is no
+  per-frame colour loop.
 - With a skyroom on screen, rain and snow fall from the surfaces that either view
   sees; in Quakespasm-Spiked the sky outside stops.
 - Scripted particles add nothing while the game is paused; Quakespasm-Spiked keeps

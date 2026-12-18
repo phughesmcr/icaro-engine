@@ -14,8 +14,8 @@ import {
   glSetParticleUnits,
 } from "../materials.ts";
 import type { ParticleNodeMaterial } from "../materials.ts";
-import { srgbToLinearValue } from "../../sim/mathlib.ts";
 import { partInitParticles, partState } from "../../fx/particles.ts";
+import { srgbToLinearValue } from "../../sim/mathlib.ts";
 import { rSceneSizeParticles, threeTables } from "../scene_tables.ts";
 import type { ParticlePools } from "../../platform/ports/scene_port.ts";
 
@@ -38,8 +38,8 @@ export function rAddLast(scene: THREE.Scene, object: THREE.Object3D): void {
   children[last] = object;
 }
 
-// Precomputed sRGB -> linear lookup table (256 entries)
-// Quake palette values are sRGB; Three.js expects vertex colors in linear space.
+// Precomputed sRGB -> linear lookup table (256 entries), for script_draw.ts's
+// vertex colours; id's particles decode in their material instead.
 export const srgbToLinear = new Float32Array(256);
 for (let i = 0; i < 256; i++) {
   srgbToLinear[i] = srgbToLinearValue(i / 255);
@@ -85,9 +85,6 @@ export const r_particles = {
  * Quake depth-scaled size in TSL (materials.ts).
  */
 const PARTICLE_SIZE = 1.5;
-
-// The live particles' colours, linear, uploaded beside the pools' positions
-let colorArray = new Float32Array(partState.numParticles * 3);
 
 /**
  * Matches gl_rmisc.c R_InitParticleTexture — 8x8 white dot with alpha diamond
@@ -165,9 +162,7 @@ function rInitParticleTexture(): void {
 export function rInitParticles(): void {
   partInitParticles();
   const resized = rSceneSizeParticles(partState.numParticles);
-  if (resized || colorArray.length !== partState.numParticles * 3) {
-    colorArray = new Float32Array(partState.numParticles * 3);
-
+  if (resized) {
     if (pointsMesh !== null) {
       if (pointsMesh.parent) pointsMesh.parent.remove(pointsMesh);
       pointsMaterial!.dispose(); // built with the mesh
@@ -209,7 +204,13 @@ function rEnsureParticleMesh(): void {
       threeTables.particles.position,
       3,
     );
-    colorAttribute = new THREE.InstancedBufferAttribute(colorArray, 3);
+    // The pool's RGBA8 bytes, sRGB; normalized to [0, 1] on fetch, and the
+    // material decodes them to linear. Wraps the pool, so no copy per frame.
+    colorAttribute = new THREE.InstancedBufferAttribute(
+      threeTables.particles.color,
+      4,
+      true,
+    );
     if (positionAttribute.setUsage !== undefined) {
       positionAttribute.setUsage(THREE.DynamicDrawUsage);
       colorAttribute.setUsage(THREE.DynamicDrawUsage);
@@ -237,9 +238,8 @@ export function rGetParticleMaterial(): ParticleNodeMaterial {
 }
 
 /**
- * Draws what fx's step wrote to `pools`: converts the live particles' sRGB
- * palette colours to linear (three.js expects linear vertex colours) and
- * uploads that range.
+ * Draws what fx's step wrote to `pools`: uploads the live range of positions
+ * and of RGBA8 colours. The material decodes the sRGB colours to linear.
  * @see WinQuake/r_part.c R_DrawParticles
  */
 export function rDrawParticles(pools: ParticlePools): void {
@@ -272,16 +272,6 @@ export function rDrawParticles(pools: ParticlePools): void {
   // metres. Only the depth for qscale needs turning back into Quake units.
   glSetParticleMaterialSize(material, PARTICLE_SIZE);
   glSetParticleUnits(isXRActive() ? XR_SCALE : 1);
-
-  // the palette is sRGB; three.js expects linear vertex colours
-  const color = pools.color;
-  for (let i = 0; i < count; i++) {
-    const c = i * 3;
-    const k = i * 4;
-    colorArray[c] = srgbToLinear[color[k]];
-    colorArray[c + 1] = srgbToLinear[color[k + 1]];
-    colorArray[c + 2] = srgbToLinear[color[k + 2]];
-  }
 
   rMarkParticleUpload(positionAttribute!, count);
   rMarkParticleUpload(colorAttribute!, count);
