@@ -228,16 +228,25 @@ Replacement images:
   name it doesn't know exists.
 - A wall with one joins the texture arrays by its size. Before the world is
   built, the client reads each `.png` or `.tga` header (32 bytes, one ranged
-  request per file on the web) and holds the level back until all are in
-  (`externalSizesReady`); a map with none waits for nothing. Walls of one
+  request per file on the web; none on a restart under `gl_picmip` or
+  `gl_max_size`, whose shrunk images are kept) and holds the level back until
+  all are in, or 2 s have passed (`externalSizesReady`); a map with none
+  waits for nothing. The images themselves are fetched after that. Walls of one
   size, after `gl_picmip` and `gl_max_size`, share an array. Each layer holds
   the 8-bit texture resampled to that size until the image arrives, then the
   image replaces it (`worldarraysArrive`). A wall whose header can't be read
-  (`.jpg`, `.pcx`, a glow of another size, demos) keeps its own draw, and an
-  image whose size differs from its header keeps the placeholder.
+  (`.jpg`, `.pcx`, a glow of another size, a read past the 2 s, demos) keeps its
+  own draw. An image that won't decode, or whose size differs from its header,
+  leaves the placeholder, with the 8-bit fullbrights. An array holds at most
+  64 MB (`WORLD_ARRAY_MAX_BYTES`), so big images fill several. Once the arrays
+  are on the GPU, arriving images upload one array every 250 ms, as an upload
+  regenerates the mipmaps of the whole array (4 to 16 ms for 7 to 24 MB on
+  WebGPU).
   With all of `lq_e1m1` replaced by 4x images the world is 239 batches, as with
   none, not 535, and takes the same draw calls (before: 1.5 times as many on
-  WebGPU, 1.7 on WebGL). Map start was no slower.
+  WebGPU, 1.7 on WebGL). Map start was no slower on a local server, and
+  80 ms slower on a simulated 170 ms, 9 Mbit/s link (the header reads: one
+  round trip).
 - `gl_picmip` and `gl_max_size` shrink those of walls, water and models when they
   load, and not those of skyboxes, particles or 2D pictures. In the other engines
   `gl_max_size` shrinks all of them.

@@ -134,14 +134,14 @@ Deno.test("WorldArrays_Arrive writes the layer, and uploads it once the array ha
   arrays.worldarraysBuild();
   const arr = ra.cls.diffuseArray;
   const early = image(16, 16, 50);
-  arrays.worldarraysArrive(rTexture(a.glTexture), early, null);
+  arrays.worldarraysArrive(rTexture(a.glTexture), early, null, false);
   assertEqual(arr.image.data[0], 50, "the image is in the layer");
   assertEqual(early.data.buffer, arr.image.data.buffer, "which it views");
   assertEqual(arr.layerUpdates.size, 0, "the first upload takes it whole");
 
   arr.onUpdate(arr); // the first upload
   const later = image(16, 16, 60);
-  arrays.worldarraysArrive(rTexture(b.glTexture), later, null);
+  arrays.worldarraysArrive(rTexture(b.glTexture), later, null, false);
   assertEqual(arr.image.data[16 * 16 * 4], 60, "second layer");
   assertEqual([...arr.layerUpdates].join(), "1", "after it, a layer update");
   const version = arr.version;
@@ -149,7 +149,12 @@ Deno.test("WorldArrays_Arrive writes the layer, and uploads it once the array ha
   assert(arr.version > version, "uploaded at the next flush");
 
   arr.dispatchEvent({ type: "dispose" });
-  arrays.worldarraysArrive(rTexture(a.glTexture), image(16, 16, 70), null);
+  arrays.worldarraysArrive(
+    rTexture(a.glTexture),
+    image(16, 16, 70),
+    null,
+    false,
+  );
   assertEqual(arr.layerUpdates.size, 0, "a new GPU texture is filled whole");
   arrays.worldarraysReset();
 });
@@ -161,7 +166,12 @@ Deno.test("WorldArrays_Arrive leaves the layer alone for an image of another siz
   arrays.worldarraysBuild();
   assert(ra.cls.fullbrightArray !== null, "a glow is on its way");
   const glow = image(16, 16, 90);
-  arrays.worldarraysArrive(rTexture(a.glTexture), image(16, 16, 50), glow);
+  arrays.worldarraysArrive(
+    rTexture(a.glTexture),
+    image(16, 16, 50),
+    glow,
+    false,
+  );
   assertEqual(ra.cls.fullbrightArray.image.data[0], 90, "the glow layer");
   assertEqual(
     glow.data.buffer,
@@ -169,11 +179,82 @@ Deno.test("WorldArrays_Arrive leaves the layer alone for an image of another siz
     "viewed",
   );
   const other = image(32, 32, 60);
-  arrays.worldarraysArrive(rTexture(a.glTexture), other, null);
+  arrays.worldarraysArrive(rTexture(a.glTexture), other, null, false);
   assertEqual(ra.cls.diffuseArray.image.data[0], 50, "not 32x32");
   assertEqual(ra.cls.fullbrightArray.image.data[0], 90, "nor its glow");
-  arrays.worldarraysArrive(rTexture(a.glTexture), image(16, 16, 40), null);
+  arrays.worldarraysArrive(
+    rTexture(a.glTexture),
+    image(16, 16, 40),
+    null,
+    false,
+  );
   assertEqual(ra.cls.fullbrightArray.image.data[0], 0, "no glow image: none");
+  arrays.worldarraysReset();
+});
+
+Deno.test("WorldArrays_Flush uploads one array each interval, the next dirty one", async () => {
+  arrays.worldarraysReset();
+  const a = external("a", 8, 8, 7);
+  const b = external("b", 16, 16, 8);
+  const ra = add(a, 1);
+  const rb = add(b, 2);
+  assertEqual(ra.cls !== rb.cls, true, "two arrays");
+  arrays.worldarraysBuild();
+  for (const r of [ra, rb]) r.cls.diffuseArray.onUpdate(r.cls.diffuseArray);
+  arrays.worldarraysArrive(
+    rTexture(a.glTexture),
+    image(16, 16, 50),
+    null,
+    false,
+  );
+  arrays.worldarraysArrive(
+    rTexture(b.glTexture),
+    image(32, 32, 60),
+    null,
+    false,
+  );
+  const versions = () => [ra, rb].map((r) => r.cls.diffuseArray.version);
+  const before = versions();
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  arrays.worldarraysFlush();
+  const once = versions().map((v, i) => v - before[i]);
+  assertEqual(once.reduce((x, y) => x + y), 1, "one array: " + once);
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  arrays.worldarraysFlush();
+  const twice = versions().map((v, i) => v - before[i]);
+  assertEqual(twice.join(), "1,1", "then the other: " + twice);
+  arrays.worldarraysReset();
+});
+
+Deno.test("WorldArrays_Arrive leaves an image the cache keeps its own pixels", () => {
+  arrays.worldarraysReset();
+  const a = external("a", 8, 8, 7);
+  const ra = add(a, 1);
+  arrays.worldarraysBuild();
+  const kept = image(16, 16, 50);
+  const own = kept.data;
+  arrays.worldarraysArrive(rTexture(a.glTexture), kept, null, true);
+  assertEqual(ra.cls.diffuseArray.image.data[0], 50, "in the layer");
+  assertEqual(kept.data, own, "not a view of it");
+  arrays.worldarraysReset();
+});
+
+Deno.test("WorldArrays: an array holds at most WORLD_ARRAY_MAX_BYTES, and a layer over it stays out", () => {
+  arrays.worldarraysReset();
+  const per = Math.floor(
+    arrays.WORLD_ARRAY_MAX_BYTES / (2048 * 2048 * 4),
+  );
+  const refs = [];
+  for (let i = 0; i < per + 1; i++) {
+    const t = external("big" + i, 1024, 1024, 1);
+    refs.push(add(t, i));
+  }
+  assertEqual(refs[0].cls, refs[per - 1].cls, "the first " + per + " share");
+  assertEqual(refs[per].cls !== refs[0].cls, true, "the next another array");
+  assertEqual(refs[per].cls.layers.length, 1, "of its own");
+
+  const huge = external("huge", 4096, 4096, 1); // 2x: 8192x8192, 256 MB a layer
+  assertEqual(add(huge, 99), null, "a layer over the cap has no array");
   arrays.worldarraysReset();
 });
 
