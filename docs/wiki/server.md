@@ -123,6 +123,7 @@ rerelease save goes to the game it names, over the running base.
 | Saves in browser storage | — | done | deflated after the first three lines (`src/platform/save_store.ts`): an Arcane Dimensions `ad_tears` save is 3.3 million characters as a file and under 200,000 stored; export and import use plain `.sav` text |
 | Saves from the 2021 rerelease (version 6) | IW | done | `load <name> kex` takes no other version; a save from another game says how to switch to it, where Ironwail switches |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, contents from a model's skin | QSS, FTE | done | |
+| `SOLID_PORTAL` (21): a portal's hole through the world | FTE | partial | Server traces (QuakeC `traceline`, objects' moves, stuck tests) go into the hole (`.impulse` units square, facing `.angles`) and stop at the portal. Players moved by `pmove` don't yet, and nothing is moved through to the other side; see [the design](../design/portal-gun.md) |
 | Fixes for old physics bugs | Icaro, QSS, DP | done | most always on; two cvars, off; see Decisions |
 | `sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes` | QSS | done | off by default |
 | `sv_gameplayfix_elevators`: a lift nudges a player it would catch on | IW | done | on by default (2), as in Ironwail |

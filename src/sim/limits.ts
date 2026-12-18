@@ -38,6 +38,14 @@ export const SOLID_BSP = 4; // bsp clip, touch on edge, block
 export const SOLID_CORPSE = 5;
 
 /**
+ * A portal: traces that reach it pass through the hole it cuts in the world
+ * (sim/portal.ts), and its own box or brushes are clipped as a point. Linked
+ * apart from the area nodes and clipped after every other entity.
+ * @see FTEQW engine/common/pr_common.h SOLID_PORTAL
+ */
+export const SOLID_PORTAL = 21;
+
+/**
  * A trigger touched only where its brushes are, not across its whole box.
  * @see Quakespasm-Spiked Quake/server.h SOLID_EXT_BSPTRIGGER
  */
