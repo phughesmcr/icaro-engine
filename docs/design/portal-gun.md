@@ -123,14 +123,71 @@ This design skips the prototype.
 Each stage is one PR to `dev`. "Reviewer" marks a stage that needs a separate
 reviewer under AGENTS.md (movement, prediction, wire).
 
-**0. Spike (throwaway branch, not merged).** Test the transit in the server's
-pmove only, from a headless test.
-- Build a box room with `content/base/gen/room.js`.
-- Add two `SOLID_PORTAL` entities with a hard-coded transform in TypeScript.
-- Walk into one, fall into a floor portal, and leave from a wall portal.
+**0. Spike: done, on branch `agent/portal-spike` (commit `7b11edf`, not to be
+merged).**
+- **What it built:** FTE's `PM_PortalCSG`, `PM_PlayerTracePortals` and
+  `PM_PortalTransform`, ported into `src/sim/pmove/` with the transform as a
+  TypeScript hook. They run in `pmFlyMove` and in `pmGroundMove`'s direct
+  move.
+- **Tests:** four, in `tests/sim/pmove/pmove_test.ts`, against a hand-built
+  hull (a floor and a wall, a floor portal and a wall portal):
+  - Falling into the floor portal leaves the wall portal, level and upright,
+    at the same speed.
+  - Walking into the wall portal comes up out of the floor portal, looking up,
+    at 200 units/s or more (FTE's floor-to-wall boost).
+  - The wall beside the hole still stops the player.
+  - A player standing half in the wall portal stays on the floor.
+  - After the run: with the wall portal moved so its hole lies on the wall,
+    standing, walking in, falling in and entering 30 to 40 units off centre
+    all work with FTE's code alone.
+- **Results:**
+  - `tests/sim`, `tests/client/predict` and `tests/server` pass.
+  - `deno task bench-ab server --ref dev`: checksums match and times are
+    within noise.
 
-This checks the hull-space cut-out, straddling the plane, and exit clearance for
-the 32×32×56 box. It decides the stage 2 API before anything is committed.
+- **Limit:** the tests use a hand-built hull, not a compiled map.
+
+Findings that change the later stages:
+- **The hole must lie wholly on the surface.**
+  - The cut-out removes all of the world in front of the hole, so a hole that
+    runs past the wall's edge cuts what is there too.
+  - The spike's first wall portal had FTE's 128-square hole centred 56 above
+    the floor. Its hole reached 8 units below the floor, and a player half in
+    it sank to z 16.03.
+  - With the hole wholly on the wall (centre at z 64), the player stays at
+    z 24 with FTE's code alone.
+  - So placement (stage 5) and the hole's size (stage 2) must keep the hole on
+    its surface. The spike's second world trace (`pmPortalFront`, in
+    `7b11edf`) isn't needed and stage 2 drops it.
+- **The hole's size is fixed in FTE.**
+  - FTE's hole is always 128 square, and the box's origin must stay within 40
+    units of its centre. A 64-wide oval portal would still cut 128 square.
+  - Stage 2 takes the hole from the portal's own box, less the player box's
+    extent on each side (a deviation).
+  - That makes the exit fit matter: the box is 32 wide and 56 tall. A player
+    who enters a floor portal near its edge may not fit the wall portal's
+    hole at the same offset, and FTE then refuses the crossing.
+  - Stage 2 moves the exit offset into the exit hole instead, and tests both
+    directions at the edges.
+- **The new view does not last.** The view turn comes out of pmove as new
+  `angles`, but the next move takes its angles from the command again. Stages
+  2 and 3 must turn the server's `v_angle` and the client's view, as the design
+  says.
+  - The turn itself is right: `pmViewAngles` gives back the same view vectors
+    as `angleVectors`, within 1e-7 over 2000 random angles with roll.
+- **QuakeC now runs inside pmove.** pmove's own comment says a bound move never
+  runs QuakeC. `camera_transform` breaks that: on the server it would run
+  QuakeC in the middle of a move. Stage 2 must stop that callback from
+  starting another move, such as `runstandardplayerphysics` (#347).
+- **Physent order.** Both cut-outs only see portals listed after the physent
+  they cut. Portals must come last in the server's and the client's physent
+  lists.
+- **Not yet through portals:**
+  - the step-up and step-down traces in `pmGroundMove`;
+  - the categorize trace;
+  - `nqTraceMove`, which flying and noclip moves use.
+
+  A ground check above a floor portal already falls through it, as it should.
 
 **1. Server collision. Reviewer.**
 - `SOLID_PORTAL` and the `camera_transform` field in `src/vm/edict.ts`
