@@ -192,6 +192,49 @@ Deno.test("a dynamic light writes the dlight plane and marks the page's rectangl
   });
 });
 
+Deno.test("r_dlightpixel: a surface's plane holds a mask of the lights listed, by their places, 32 and up on bits 0 to 31", () => {
+  withCvars(() => {
+    const changes = changesFor(1);
+    const m = build([face([0, 0, 0, 0]), face([0, 0, 0, 0])], changes);
+    const bits = m.surfaces!.dlightbits;
+    const was = lm.lightmapState.pixel;
+    const wasIndex = lm.lightmapState.dlightIndex;
+    try {
+      lm.lightmapState.pixel = true;
+      // slots 0, 31 and 33 are listed at 0, 5 and 33; slot 40 burnt out
+      lm.lightmapState.dlightIndex = new Int8Array(64).fill(-1);
+      lm.lightmapState.dlightIndex[0] = 0;
+      lm.lightmapState.dlightIndex[31] = 5;
+      lm.lightmapState.dlightIndex[33] = 33;
+      m.surfaces!.dlightframe[0] = 2;
+      bits[0] = 0x80000001; // lights 0 and 31
+      bits[1] = 0x00000102; // lights 33 and 40
+      lm.rUpdateSurfaceLightmap(m, 0, null, 2);
+      const mask = [0, 1, 2, 3].map((c) => texel(m, 0, 1, 1, LM_DLIGHT, c));
+      assertEquals(mask, [0x23, 0x00, 0x00, 0x00], "bits 0, 5 and 33 & 31");
+      assertEquals(changes.dirty[0], DLIGHT, "only the dlight plane");
+      lightmapChangeClear(changes, 0);
+      lm.rUpdateSurfaceLightmap(m, 0, null, 2);
+      assertEquals(changes.dirty[0], 0, "the same mask is not uploaded again");
+      assertEquals(texel(m, 1, 0, 0, LM_DLIGHT), 0, "not the face beside");
+
+      // gone the next frame: cleared once
+      lm.rUpdateSurfaceLightmap(m, 0, null, 3);
+      assertEquals(texel(m, 0, 1, 1, LM_DLIGHT, 3), 0, "cleared");
+      assertEquals(m.surfaces!.cachedDlight[0], 0);
+
+      lightmapChangeClear(changes, 0);
+      r_dynamic.value = 0;
+      light(m, 0, 4);
+      lm.rUpdateSurfaceLightmap(m, 0, null, 4);
+      assertEquals(changes.dirty[0], 0, "r_dynamic 0");
+    } finally {
+      lm.lightmapState.pixel = was;
+      lm.lightmapState.dlightIndex = wasIndex;
+    }
+  });
+});
+
 Deno.test("a dynamic light reaches only its radius, and r_dynamic 0 marks nothing", () => {
   withCvars(() => {
     const changes = changesFor(1);

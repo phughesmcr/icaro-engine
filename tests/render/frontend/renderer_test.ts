@@ -511,3 +511,46 @@ Deno.test("beginFrame paces the particle cap", () => {
   }
   assertEquals(frames, 1);
 });
+
+Deno.test("a changed r_dlightpixel builds the map again for the other way, and nothing else does", () => {
+  const { calls, view, scene, port } = recorder();
+  port.init();
+  port.bind(clFrame, clWorld);
+  const { worldmodel } = cl;
+  const old = cvarFindVar("r_dlightpixel")!.string;
+  try {
+    cl.worldmodel = tinyWorld();
+    cvarSet("r_dlightpixel", "0");
+    port.session.newMap(clWorld);
+    assertEquals(view.dlightPixel, false, "off by default: the old way");
+
+    scene.resources.clearWorld = () => void calls.push("clearWorld");
+    calls.length = 0;
+    port.beginFrame(72, false, 1);
+    assertEquals(calls.includes("clearWorld"), false, "unchanged: no rebuild");
+
+    cvarSet("r_dlightpixel", "1");
+    calls.length = 0;
+    frontState.rFrameCount = 77; // the live models' stamps are in it
+    port.beginFrame(72, false, 2);
+    assertEquals(frontState.rFrameCount, 77, "the frame count is kept");
+    assertEquals(calls.filter((c) => c === "clearWorld").length, 1, "rebuilt");
+    assertEquals(
+      calls.some((c) => c.startsWith("skybox")),
+      false,
+      "the sky is left as it is",
+    );
+    assertEquals(view.dlightPixel, true, "per pixel");
+    calls.length = 0;
+    port.beginFrame(72, false, 3);
+    assertEquals(calls.includes("clearWorld"), false, "once");
+
+    cvarSet("r_dlightpixel", "0");
+    port.beginFrame(72, false, 4);
+    assertEquals(view.dlightPixel, false, "and back");
+  } finally {
+    cvarSet("r_dlightpixel", old);
+    cl.worldmodel = worldmodel;
+    skyClearAll();
+  }
+});

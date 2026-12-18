@@ -1,7 +1,7 @@
 // Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c; Ironwail Quake/r_brush.c; QuakeSpasm Quake/r_world.c; Ironwail Quake/gl_shaders.h; FTEQW engine/client/r_surf.c
 // The lightmap blocks' textures: the three.js side of rBlendLightmaps. frontend/lightmap.ts places the
 // surfaces (allocBlock, glCreateSurfaceLightmap) and writes the planes' bytes
-// (rAddDynamicLights, R_BuildLightMap, the stains); this file makes the
+// (which dynamic lights reach each surface, the stains); this file makes the
 // DataTextures over them and uploads the changed rectangles.
 // gl_overbright: QuakeSpasm Quake/r_brush.c (R_BuildLightMap,
 // R_RebuildAllLightmaps) and r_world.c (the world shader's doubling), which
@@ -21,6 +21,7 @@ import * as THREE from "three";
 import { WORLD_ARRAY_MAX_LAYERS } from "./world_arrays.ts";
 import {
   glSetDynamicLightmaps,
+  glSetDynamicLightMode,
   glSetFullbrights,
   glSetFullLight,
   glSetLightmapOnly,
@@ -120,7 +121,14 @@ export function rUpdateLightmapUniforms(): void {
 
   const { view } = threeTables;
   glSetFullLight(view.fullLight);
-  glSetDynamicLightmaps(view.dynamicLightmaps);
+  // first: the materials a load makes are for this
+  glSetDynamicLightMode(view.dlightPixel);
+  // with r_dlightpixel the shader reads the lights the front-end listed
+  // (dlightsFill)
+  glSetDynamicLightmaps(
+    view.dynamicLightmaps &&
+      (view.dlightPixel === false || threeTables.dlights.count > 0),
+  );
 }
 
 // rUploadLightmapRect
@@ -458,12 +466,19 @@ const _lightmapArrays: (THREE.DataArrayTexture | undefined)[][] = [
 // 1 for a block something other than the array samples (rUploadLightmapRect)
 export const lightmapGpuUsed: number[] = [];
 
-/** The raw bytes, filtered: no mipmaps, no color space. */
-function rSetLightmapSampling(tex: THREE.Texture): void {
+/**
+ * The raw bytes, filtered: no mipmaps, no color space. With r_dlightpixel the
+ * dlight plane's bytes are a mask of lights, which the shader reads as they
+ * are, so a texel of it is never blended with its neighbours.
+ */
+function rSetLightmapSampling(tex: THREE.Texture, plane: number): void {
+  const filter = plane === LM_DLIGHT && threeTables.view.dlightPixel ?
+    THREE.NearestFilter :
+    THREE.LinearFilter;
   tex.format = THREE.RGBAFormat;
   tex.type = THREE.UnsignedByteType;
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = filter;
+  tex.magFilter = filter;
   tex.generateMipmaps = false;
   tex.flipY = false;
   tex.colorSpace = THREE.NoColorSpace;
@@ -521,7 +536,7 @@ export function rLightmapArray(
     layers,
   );
   arr.name = plane === LM_DLIGHT ? "world_dlightmaps" : "world_lightmaps";
-  rSetLightmapSampling(arr);
+  rSetLightmapSampling(arr, plane);
   _lightmapArrays[plane][n] = arr;
   return arr;
 }
@@ -575,7 +590,7 @@ export function rBuildLightmapPlanes(world: WorldDesc): void {
         BLOCK_WIDTH,
         BLOCK_HEIGHT,
       );
-      rSetLightmapSampling(texture);
+      rSetLightmapSampling(texture, p);
       _planeTextures[p][i] = texture;
     }
   }

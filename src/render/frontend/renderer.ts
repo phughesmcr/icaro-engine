@@ -18,9 +18,10 @@ import type {
 } from "../../platform/ports/view_port.ts";
 import type { Scene } from "../../platform/ports/scene_port.ts";
 import { dynresHeld } from "../../util/dynres.ts";
-import { rPushDlights } from "./dynamic_light.ts";
+import { r_dlightpixel, rPushDlights } from "./dynamic_light.ts";
+import { lightmapState } from "./lightmap.ts";
 import { glModelUploader, modelUploadBind } from "./model_upload.ts";
-import { newMap } from "./new_map.ts";
+import { newMap, rebuildLightmaps } from "./new_map.ts";
 import {
   playerSkinsBind,
   playerSkinsRefilter,
@@ -134,6 +135,12 @@ export function createRenderer(scene: Scene): Renderer {
     beginView: (vieworg) => viewBegin(frontState, vieworg, world),
     beginFrame(maxfps, timedemo, now) {
       qualityCheck();
+      // r_dlightpixel changed: the lightmaps and materials are built for the
+      // other way, so build them again, as at the map's load
+      if (
+        (r_dlightpixel.value !== 0) !== lightmapState.pixel &&
+        world !== null && world.worldmodel !== null
+      ) rebuildLightmaps(scene, frontState, world, bound);
       scene.beginFrame(maxfps, timedemo, now);
       benchFrame(scene);
       partCapFrame(

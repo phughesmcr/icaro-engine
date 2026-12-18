@@ -16,6 +16,7 @@ import {
   dLightStyleValue,
   INSTANCE_CAPACITY,
   newCoronaList,
+  newDlightList,
   newInstanceTable,
   newViewRecord,
   scenePolyList,
@@ -46,6 +47,7 @@ export const threeTables: Tables = {
   materials: newMaterialFrames(0),
   styles: dLightStyleValue,
   coronas: newCoronaList(),
+  dlights: newDlightList(),
   polys: scenePolyList,
   lines: newLineList(),
 };

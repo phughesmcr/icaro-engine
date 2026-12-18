@@ -3,7 +3,9 @@
 // allocBlock and glCreateSurfaceLightmap place each surface,
 // rFillLightmapPlanes writes the samples into the planes' bytes (Ironwail
 // GL_FillSurfaceLightmap), rUpdateSurfaceLightmap writes the dynamic lights
-// (R_AddDynamicLights, R_BuildLightMap) and marks the changed rectangle, and
+// (R_AddDynamicLights, R_BuildLightMap; with r_dlightpixel the mask of the
+// lights that may reach the surface, which the shader adds per pixel) and marks
+// the changed rectangle, and
 // the stains darken both (FTEQW Surf_StoreLightmap_RGB). The backend drops
 // the style planes' bytes once the card has them (rStylePlaneSource), and
 // rEnsureStylePlanes fills them again from the models' light data. gl_overbright:
@@ -57,9 +59,26 @@ const GL_RGBA = 0x1908;
  * The blocks in use and their format: gl_rsurf.c's lightmap_count and
  * gl_lightmap_format (were rState.lightmapCount and glLightmapFormat).
  */
-export const lightmapState: { count: number; format: number } = {
+export const lightmapState: {
+  count: number;
+  format: number;
+  /**
+   * Whether the map was built with r_dlightpixel on: the dlight plane holds a
+   * mask of lights (the shader adds them per pixel) and not their light, and
+   * the world's materials were made to read it so. Set by buildLightmaps; the
+   * cvar changing makes the front-end build the map again.
+   */
+  pixel: boolean;
+  /**
+   * With pixel: a light slot's place in the list the shader reads
+   * (dlightsFill packs the live lights), or -1 for a light not listed
+   */
+  dlightIndex: Int8Array;
+} = {
   count: 0,
   format: GL_LUMINANCE,
+  pixel: false,
+  dlightIndex: new Int8Array(0), // dlightsFill makes it
 };
 
 // 1 (GL_LUMINANCE), or 4 (GL_RGBA) when a model has .lit coloured lighting
@@ -171,6 +190,13 @@ export function rUpdateSurfaceLightmap(
     surfaces.cachedDlight[surf] === 0
   ) return;
   if (!r_dynamic.value) return;
+  if (lightmapState.pixel) {
+    // the plane is uploaded only when the mask changed
+    if (rBuildDynamicMask(model, surf, frameCount)) {
+      rMarkLightmapRows(surfaces, surf, 1 << LM_DLIGHT);
+    }
+    return;
+  }
   rMarkLightmapRows(surfaces, surf, 1 << LM_DLIGHT);
   rBuildDynamicLightmap(model, surf, frame, frameCount);
 }
@@ -277,6 +303,72 @@ export function rAddDynamicLights(
 //
 // The style half of id's is in the world shader (materials.ts) over the
 // samples rFillSurfaceLightmap lays out; the dynamic light half is here.
+
+/**
+ * r_dlightpixel: writes which dynamic lights may reach the surface into its
+ * part of the dlight plane (rMarkLights' bits, the PVS filter's too, as a
+ * 32-bit mask a luxel, by the lights' places in the shader's list: light n and
+ * n + 32 of that list share bit n, so with more than 32 lights one is kept out
+ * of a surface only when neither of the pair is), or clears it when no dynamic
+ * light is on it this frame. The light itself is the shader's, per pixel
+ * (materials.ts, from Ironwail's clustered lights). Returns whether the plane
+ * changed, which is when it needs uploading.
+ *
+ * Deviation: R_BuildLightMap stained the dynamic light on a stained surface;
+ * the light is not in the lightmap now, so only the style light is stained.
+ * @see WinQuake/gl_rsurf.c R_BuildLightMap
+ */
+export function rBuildDynamicMask(
+  model: Model,
+  surf: number,
+  frameCount: number,
+): boolean {
+  const surfaces = model.surfaces!;
+  const lit = surfaces.dlightframe[surf] === frameCount;
+  surfaces.cachedDlight[surf] = lit ? 1 : 0;
+  const dest = lightmapShared[LM_DLIGHT];
+  if (dest === null) return false;
+
+  const shift = surfaces.lmshift[surf];
+  const smax = (surfaces.extents[surf * 2] >> shift) + 1;
+  const tmax = (surfaces.extents[surf * 2 + 1] >> shift) + 1;
+  let mask = 0;
+  if (lit) {
+    dlightWriteFrame = frameCount;
+    const index = lightmapState.dlightIndex;
+    for (let w = 0; w < DLIGHT_WORDS; w++) {
+      let bits = surfaces.dlightbits[surf * DLIGHT_WORDS + w];
+      while (bits !== 0) {
+        const lowest = bits & -bits;
+        bits ^= lowest;
+        const slot = (w << 5) + 31 - Math.clz32(lowest);
+        const at = slot < index.length ? index[slot] : -1;
+        if (at >= 0) mask |= 1 << (at & 31);
+      }
+    }
+  }
+  const b0 = mask & 255,
+    b1 = (mask >>> 8) & 255,
+    b2 = (mask >>> 16) & 255,
+    b3 = mask >>> 24;
+
+  let di = surfaces.lightmaptexturenum[surf] * BLOCK_BYTES +
+    (surfaces.lightT[surf] * BLOCK_WIDTH + surfaces.lightS[surf]) * 4;
+  // every luxel of the surface holds the same four bytes: the first says
+  if (
+    dest[di] === b0 && dest[di + 1] === b1 && dest[di + 2] === b2 &&
+    dest[di + 3] === b3
+  ) return false;
+  for (let t = 0; t < tmax; t++, di += (BLOCK_WIDTH - smax) * 4) {
+    for (let s = 0; s < smax; s++, di += 4) {
+      dest[di] = b0;
+      dest[di + 1] = b1;
+      dest[di + 2] = b2;
+      dest[di + 3] = b3;
+    }
+  }
+  return true;
+}
 
 /**
  * Writes the surface's dynamic light into the dlight plane, scaled and bounded
@@ -681,4 +773,5 @@ export function lightmapViewFill(
     rLightmapByte(rFullLight(overbright), overbright) / 255 :
     0;
   view.dynamicLightmaps = dlightWriteFrame === frameCount;
+  view.dlightPixel = lightmapState.pixel;
 }

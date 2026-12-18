@@ -270,6 +270,11 @@ export interface ViewRecord {
   fullLight: number;
   /** This view's dynamic lights are in the lightmaps' dlight plane. */
   dynamicLightmaps: boolean;
+  /**
+   * r_dlightpixel: the map was built for dynamic lights per pixel, so the
+   * dlight plane holds a mask of lights and the world's shader adds them.
+   */
+  dlightPixel: boolean;
   /** Screen views already drawn this frame. 0 clears colour. */
   viewsdrawn: number;
   /** A 2D target page id (VF_RT_DESTCOLOUR0), or -1 for the screen. */
@@ -328,6 +333,27 @@ export interface CoronaList {
   readonly radius: Float32Array;
   readonly color: Float32Array; // sRGB, 3 per entry
   count: number;
+}
+
+/**
+ * The dynamic lights the world's shader lights per pixel, packed one after the
+ * other (a `data` entry per light, MAX_DLIGHTS at most), and the clusters of
+ * the view's frustum they reach (shared/dlight_clusters.ts).
+ */
+export interface DlightList {
+  /** The number of lights listed; 0 when none is lit (r_dynamic 0, flashblend). */
+  count: number;
+  /**
+   * 8 floats a light: origin, radius, then colour and minlight. The places
+   * from `count` on have radius 0.
+   */
+  readonly data: Float32Array;
+  /**
+   * 32 * 16 * 32 clusters (x fastest), two words each: bit n of word w is
+   * the light at place w * 32 + n of `data`. Empty until a view's clusters are first built
+   * (r_dlightpixel off never makes it).
+   */
+  clusters: Uint32Array;
 }
 
 /**
@@ -390,6 +416,8 @@ export interface SceneTables {
   readonly styles: Int32Array;
   /** gl_flashblend's, filled by the front-end (render/frontend/coronas.ts). */
   readonly coronas: CoronaList;
+  /** The lit dynamic lights (render/frontend/dynamic_light.ts dlightsFill). */
+  readonly dlights: DlightList;
   /** Core's one list (render/frontend/scene_poly.ts), which the CSQC builtins fill. */
   readonly polys: ScenePolyList;
   /** r_showbboxes' boxes (render/frontend/debug_view.ts); empty while it is off. */

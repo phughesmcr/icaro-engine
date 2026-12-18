@@ -23,6 +23,10 @@ const engine_defs = await import("../../src/sim/limits.ts");
 await import("../../src/client/frame.ts");
 const THREE = await import("three");
 const { cl, clDlights } = await import("../../src/client/session.ts");
+const { dlightsFill } = await import(
+  "../../src/render/frontend/dynamic_light.ts"
+);
+const { newDlightList } = await import("../../src/render/shared/tables.ts");
 const { rOrigin } = await import("../../src/render/frontend/refdef.ts");
 const { brushEntityFill } = await import(
   "../../src/render/frontend/brush_entity.ts"
@@ -1118,4 +1122,92 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
     cl.worldmodel = oldWorldmodel;
     restoreLights(oldLights);
   }
+});
+
+// Ironwail R_PushDlights: the lights the shader loops over (r_dlightpixel)
+Deno.test("dlightsFill packs the live lights, and none with r_dynamic 0 or gl_flashblend", () => {
+  const oldFlashblend = gl_flashblend.value;
+  const oldDynamic = r_dynamic.value;
+  const oldTime = cl.time;
+  const oldLights = saveLights();
+  try {
+    cl.time = 10;
+    gl_flashblend.value = 0;
+    r_dynamic.value = 1;
+    for (const light of clDlights) {
+      light.die = 0;
+      light.radius = 0;
+      light.minlight = 0;
+    }
+    clDlights[2].die = 11;
+    clDlights[2].radius = 100;
+    clDlights[2].minlight = 20;
+    clDlights[2].origin.set([1, 2, 3]);
+    clDlights[2].color.set([0.5, 0.25, 1]);
+    clDlights[5].die = 11;
+    clDlights[5].radius = 50;
+    clDlights[5].minlight = 50; // nothing left over the minimum
+    clDlights[7].die = 9; // burnt out
+    clDlights[7].radius = 50;
+    clDlights[63].die = 11; // a lone light in the last slot
+    clDlights[63].radius = 70;
+    clDlights[63].origin.set([4, 5, 6]);
+
+    const list = newDlightList();
+    dlightsFill(list, clFrame);
+    assertEqual(list.count, 2, "two lights, not 64 slots");
+    assertEqual(
+      list.data.subarray(0, 8).join(),
+      "1,2,3,100,0.5,0.25,1,20",
+      "slot 2 first: origin, radius, colour, minlight",
+    );
+    assertEqual(list.data.subarray(8, 12).join(), "4,5,6,70", "then slot 63");
+    assertEqual(list.data[2 * 8 + 3], 0, "the places after reach nothing");
+    const index = gl_lightmap_fe.lightmapState.dlightIndex;
+    assertEqual(
+      [index[2], index[63], index[5], index[7]].join(),
+      "0,1,-1,-1",
+      "the place of each slot's light, for the surface marks",
+    );
+
+    clDlights[2].die = 9;
+    clDlights[63].die = 9;
+    dlightsFill(list, clFrame);
+    assertEqual(list.count, 0, "none live");
+    assertEqual(list.data[3], 0, "the place is cleared");
+
+    clDlights[2].die = 11;
+    r_dynamic.value = 0;
+    dlightsFill(list, clFrame);
+    assertEqual(list.count, 0, "r_dynamic 0");
+    r_dynamic.value = 1;
+    gl_flashblend.value = 1;
+    dlightsFill(list, clFrame);
+    assertEqual(list.count, 0, "gl_flashblend draws coronas instead");
+  } finally {
+    gl_flashblend.value = oldFlashblend;
+    r_dynamic.value = oldDynamic;
+    cl.time = oldTime;
+    restoreLights(oldLights);
+  }
+});
+
+Deno.test("with no light listed (r_dlightpixel 0) the view's clusters are not built or sent", async () => {
+  const { rSetDynamicLights } = await import(
+    "../../src/render/dynamic_light.ts"
+  );
+  const { glDlightGrid } = await import("../../src/render/materials.ts");
+  const list = newDlightList();
+  const camera = new THREE.PerspectiveCamera(90, 1, 4, 4096);
+  camera.updateMatrixWorld();
+  rSetDynamicLights(list, camera, true);
+  assertEqual(list.clusters.length, 0, "no grid made");
+  assertEqual(glDlightGrid(), false, "none sent");
+
+  list.count = 1;
+  list.data[3] = 100;
+  rSetDynamicLights(list, camera, true);
+  assertEqual(list.clusters.length > 0, true, "a light: the grid is made");
+  assertEqual(glDlightGrid(), true, "and sent");
+  list.count = 0;
 });

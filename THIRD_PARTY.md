@@ -129,8 +129,9 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
 - **Ironwail, Andrei Drexler and its other authors.** Fixes, limits and whole
   features: the headers of `fog.ts`, `sky.ts`, `md5_mesh.ts`,
   `entity_alpha.ts`, `screen_warp.ts`, `gamma.ts`, `image.ts`,
-  `qc_sprintf.ts`, `default_cfg.ts`, `unicode_translit.js`, `output.ts` and
-  `waterfx_worklet.ts` cite it, as do comments elsewhere. Licence:
+  `qc_sprintf.ts`, `default_cfg.ts`, `unicode_translit.js`, `output.ts`,
+  `waterfx_worklet.ts` and `dlight_clusters.ts` (its clustered dynamic lights, at
+  commit d5979e2) cite it, as do comments elsewhere. Licence:
   [GPL version 2 or later](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/Quake/gl_fog.c#L1-L23)
   (file headers;
   [LICENSE.txt](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/LICENSE.txt)).

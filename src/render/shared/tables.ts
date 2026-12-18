@@ -6,6 +6,7 @@
 import {
   BLOCK_HEIGHT,
   type CoronaList,
+  type DlightList,
   type InstanceTable,
   type LightmapChanges,
   LM_DLIGHT,
@@ -70,6 +71,15 @@ export function newCoronaList(): CoronaList {
   };
 }
 
+/** A list with no light lit. */
+export function newDlightList(): DlightList {
+  return {
+    count: 0,
+    data: new Float32Array(MAX_DLIGHTS * 8),
+    clusters: new Uint32Array(0),
+  };
+}
+
 /**
  * A view record as the backend reads it before any view: an empty rectangle
  * at scale 1, the world drawn, no target, gamma and contrast 1, the clock at
@@ -99,6 +109,7 @@ export function newViewRecord(): ViewRecord {
     refused: false,
     fullLight: 0,
     dynamicLightmaps: false,
+    dlightPixel: false,
     drawworld: true,
     viewsdrawn: 0,
     viewtarget: -1,

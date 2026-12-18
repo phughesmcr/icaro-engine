@@ -23,6 +23,7 @@ import { MAX_DLIGHTS } from "../../sim/limits.ts";
 import { DLight } from "../../sim/entity_types.ts";
 import { gl_flashblend, mod_lightgrid, r_dynamic, r_novis } from "./refdef.ts";
 import { dLightStyleValue } from "../shared/tables.ts";
+import { lightmapState } from "./lightmap.ts";
 import {
   MAXLIGHTMAPS,
   PLANE_X,
@@ -30,6 +31,7 @@ import {
   PLANE_Z,
 } from "../../sim/model/bspfile.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { DlightList } from "../../platform/ports/scene_port.ts";
 import type {
   LightStyle,
   RenderFrame,
@@ -176,6 +178,26 @@ let _lightMaxDist = LIGHTPOINT_MAXDIST;
 // found, r, g and b on the scale of its return value. All three equal it
 // without a .lit.
 export const lightcolor = new Float32Array(3);
+
+/**
+ * r_dlightpixel: the world's dynamic lights are added per pixel in its shader,
+ * from Ironwail's clustered lights (shared/dlight_clusters.ts), not per
+ * lightmap luxel on the CPU as in WinQuake. 0, the default, is the old way
+ * exactly: no grid is built, and nothing of the per-pixel path is made or
+ * compiled, until it is first turned on; after that its grid, light uniforms
+ * and shader stay for the session (about 128 KB). Changing it builds the map's
+ * lightmaps and materials again (stains are lost, and the first frame after
+ * compiles the pipelines: a hitch). The per-pixel path caps the light at full
+ * (1 - the lightmap's), as GLQuake and Ironwail do; the old way can stack
+ * dynamic light over a bright wall. Icaro's: no reference engine has a switch,
+ * Ironwail clusters always. Registered in startup.ts.
+ */
+export const r_dlightpixel: CvarDesc = {
+  name: "r_dlightpixel",
+  string: "0",
+  value: 0,
+  archive: true,
+};
 
 /**
  * r_dlightpvs: a dynamic light only lights what its own leaf can see. Not in
@@ -547,6 +569,56 @@ export function rPushDlights(
       pvs !== null ? ++_pvsStamp : 0,
     );
   }
+}
+
+/**
+ * Puts the lit dynamic lights in `list` for the world's shader, which lights
+ * every pixel of the world and of the brush models with them
+ * (materials.ts glSetDynamicLights): none with r_dynamic 0 or gl_flashblend.
+ * The live lights are packed, one after the other, as Ironwail's R_PushDlights
+ * packs them (a lone light in slot 63 is one light for the shader, not 64
+ * slots to try); `lightmapState.dlightIndex` gives the place of each slot's
+ * light, for the surface marks (rMarkLights), which are by slot. Not culled by
+ * the view's frustum, as Ironwail's are: a mirror, or the skyroom, sees what
+ * the view does not.
+ *
+ * Deliberate deviation: GLQuake adds the lights to the lightmap's luxels on
+ * the CPU (R_AddDynamicLights); Ironwail adds them per pixel from a grid of
+ * clusters, and so does this (shared/dlight_clusters.ts).
+ * @see Ironwail Quake/gl_rlight.c R_PushDlights
+ */
+export function dlightsFill(list: DlightList, frame: RenderFrame): void {
+  list.count = 0;
+  if (lightmapState.dlightIndex.length !== MAX_DLIGHTS) {
+    lightmapState.dlightIndex = new Int8Array(MAX_DLIGHTS);
+  }
+  const index = lightmapState.dlightIndex;
+  index.fill(-1);
+  if (r_dynamic.value === 0 || gl_flashblend.value !== 0) return;
+  const clDlights = frame.dlights;
+  const time = frame.time; // a getter: one read, not one per light
+  const data = list.data;
+  let n = 0;
+  for (let i = 0; i < MAX_DLIGHTS; i++) {
+    const l = clDlights[i];
+    if (
+      l === undefined || l.die < time || !(l.radius > 0) ||
+      l.radius - l.minlight <= 0
+    ) continue;
+    const at = n * 8;
+    data[at] = l.origin[0];
+    data[at + 1] = l.origin[1];
+    data[at + 2] = l.origin[2];
+    data[at + 3] = l.radius;
+    data[at + 4] = l.color[0];
+    data[at + 5] = l.color[1];
+    data[at + 6] = l.color[2];
+    data[at + 7] = l.minlight;
+    index[i] = n++;
+  }
+  // the places left reach nothing, whatever a mask says
+  for (let i = n; i < MAX_DLIGHTS; i++) data[i * 8 + 3] = 0;
+  list.count = n;
 }
 
 // LIGHT SAMPLING
