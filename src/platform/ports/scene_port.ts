@@ -195,6 +195,11 @@ export interface MaterialFrames {
    * another material. Float64: the backend buckets it by `alpha * 255`.
    */
   readonly alpha: Float64Array;
+  /**
+   * 1 for a liquid that r_waterstyle 2 refracts (water and slime, as in
+   * FTEQW's defaults), else 0.
+   */
+  readonly refracts: Uint8Array;
 }
 
 /**
@@ -244,6 +249,8 @@ export interface ViewRecord {
   inLiquid: boolean;
   /** The map has lit liquids and r_litwater is on: they take their lightmaps. */
   litWater: boolean;
+  /** r_waterstyle is 2 or more: see-through liquids bend what is behind them. */
+  refractWater: boolean;
   /** VF_DRAWWORLD: false for a CSQC view that draws only its entities. */
   drawworld: boolean;
   /**

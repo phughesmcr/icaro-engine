@@ -17,6 +17,8 @@ import { rMergeBatchDraws } from "./world_batch.ts";
 import { glCreateTurbMaterial, glSetTurbTime } from "./materials.ts";
 import { ENTALPHA_DEFAULT, entAlphaDecode } from "../sim/limits.ts";
 import { rState } from "./render_state.ts";
+import { viewCopyRelease } from "./view_copy.ts";
+import { isXRActive } from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import type { BrushModelGroup } from "./brush_meshes.ts";
 import { threeTables } from "./scene_tables.ts";
@@ -97,12 +99,13 @@ export function _getWaterMaterial(
   texture: number,
   opacity: number,
   batched = false,
+  refract = false,
 ): MeshBasicNodeMaterial {
   // Use texture + opacity bucket as key
   const opKey = opacity < 1.0 ? 0 : 1;
   const key = rTexture(texture);
-  const cacheKey = ((key ? key.id * 2 + opKey : opKey) * 2) +
-    (batched ? 1 : 0);
+  const cacheKey = (((key ? key.id * 2 + opKey : opKey) * 2) +
+        (batched ? 1 : 0)) * 2 + (refract ? 1 : 0);
 
   let material = _waterMaterialCache.get(cacheKey);
   if (!material) {
@@ -111,6 +114,7 @@ export function _getWaterMaterial(
       transparent: opKey === 0,
       opacity,
       side: batched ? THREE.FrontSide : THREE.DoubleSide,
+      refract,
     });
     _waterMaterialCache.set(cacheKey, material);
   }
@@ -130,11 +134,13 @@ function _getLitWaterMaterial(
   lightmapnum: number,
   opacity: number,
   batched = false,
+  refract = false,
 ): MeshBasicNodeMaterial {
   const opKey = opacity < 1.0 ? 0 : 1;
   const tex = rTexture(texture);
-  const cacheKey = (((tex !== null ? tex.id + 1 : 0) * MAX_SANITY_LIGHTMAPS +
-            lightmapnum) * 2 + opKey) * 2 + (batched ? 1 : 0);
+  const cacheKey = ((((tex !== null ? tex.id + 1 : 0) * MAX_SANITY_LIGHTMAPS +
+                lightmapnum) * 2 + opKey) * 2 + (batched ? 1 : 0)) * 2 +
+    (refract ? 1 : 0);
 
   let material = _litWaterMaterialCache.get(cacheKey);
   if (material === undefined) {
@@ -146,6 +152,7 @@ function _getLitWaterMaterial(
       transparent: opKey === 0,
       opacity,
       side: batched ? THREE.FrontSide : THREE.DoubleSide,
+      refract,
     });
     _litWaterMaterialCache.set(cacheKey, material);
   }
@@ -165,11 +172,13 @@ function _getBrushWaterMaterial(
   texture: number,
   lmNum: number,
   alpha: number,
+  refract = false,
 ): MeshBasicNodeMaterial {
   const tex = rTexture(texture);
   const alphaKey = alpha < 1 ? Math.max(0, Math.floor(alpha * 255)) : 255;
-  const cacheKey = (((tex !== null ? tex.id + 1 : 0) *
-      (MAX_SANITY_LIGHTMAPS + 1) + lmNum + 1) * 256) + alphaKey;
+  const cacheKey = ((((tex !== null ? tex.id + 1 : 0) *
+          (MAX_SANITY_LIGHTMAPS + 1) + lmNum + 1) * 256) + alphaKey) * 2 +
+    (refract ? 1 : 0);
 
   let material = _brushWaterMaterialCache.get(cacheKey);
   if (material === undefined) {
@@ -179,6 +188,7 @@ function _getBrushWaterMaterial(
       lightmap: lmNum >= 0 ? rBlockLightmap(lmNum) : null,
       transparent: alpha < 1,
       opacity: alpha,
+      refract,
     }));
     material.depthWrite = alpha >= 1;
     _brushWaterMaterialCache.set(cacheKey, material);
@@ -229,13 +239,18 @@ export function rUpdateBrushLiquids(
 
   glSetTurbTime(rWaterWarpTime(rClock[0]));
   const { materials, view } = threeTables;
+  const refracts = rWaterRefracts();
   for (let i = 0; i < liquids.length; i++) {
     const liquid = liquids[i];
     const m = liquid.material;
+    const opacity = alpha === ENTALPHA_DEFAULT ?
+      materials.alpha[m] :
+      entAlphaDecode(alpha);
     const material = _getBrushWaterMaterial(
       frame !== 0 ? materials.alternate[m] : materials.texture[m],
       view.litWater ? liquid.lmNum : -1,
-      alpha === ENTALPHA_DEFAULT ? materials.alpha[m] : entAlphaDecode(alpha),
+      opacity,
+      refracts && materials.refracts[m] === 1 && opacity < 1,
     );
     if (liquid.mesh.material !== material) liquid.mesh.material = material;
   }
@@ -393,7 +408,7 @@ export function rBuildWaterBatches(desc: WorldDesc): void {
   for (const group of groups.values()) {
     const lit = group.lmNum >= 0;
     const texture = desc.materialTexture[group.material];
-    const material = rWaterBatchMaterial(texture, group.lmNum, 1);
+    const material = rWaterBatchMaterial(texture, group.lmNum, 1, false);
     const mesh = new THREE.BatchedMesh(
       group.totalGeoms,
       group.totalVerts,
@@ -449,11 +464,31 @@ function rWaterBatchMaterial(
   texture: number,
   lmNum: number,
   alpha: number,
+  refract: boolean,
 ): MeshBasicNodeMaterial {
   if (lmNum >= 0 && threeTables.view.litWater) {
-    return _getLitWaterMaterial(texture, lmNum, alpha, true);
+    return _getLitWaterMaterial(texture, lmNum, alpha, true, refract);
   }
-  return _getWaterMaterial(texture, alpha, true);
+  return _getWaterMaterial(texture, alpha, true, refract);
+}
+
+/**
+ * Whether see-through water and slime refract this frame: r_waterstyle 2 or
+ * more, and not in WebXR, whose eye buffers aren't what view_copy.ts copies.
+ * Otherwise the copies of the view are freed at once.
+ *
+ * Deliberate deviations from FTEQW (engine/client/renderer.c r_waterstyle,
+ * gl_rsurf.c): FTEQW refracts a liquid of any opacity, and mixes the water's
+ * own colour in by a fresnel term; here only a liquid with an alpha below 1
+ * refracts (an opaque one hides what is behind it), and the water's texture is
+ * mixed in by its opacity. Lava and teleporters stay as they were, as FTEQW's
+ * r_lavastyle and r_telestyle (default 1) do.
+ * @see FTEQW engine/client/renderer.c r_waterstyle
+ */
+function rWaterRefracts(): boolean {
+  if (threeTables.view.refractWater && !isXRActive()) return true;
+  viewCopyRelease(); // style 1: nothing is kept
+  return false;
 }
 
 /**
@@ -470,13 +505,17 @@ export function rUpdateWaterBatches(): void {
   }
 
   glSetTurbTime(rWaterWarpTime(rClock[0]));
+  const refracts = rWaterRefracts();
   for (let i = 0; i < _waterBatches.length; i++) {
     const batch = _waterBatches[i];
     if (!batch.mesh.visible) continue;
+    const alpha = threeTables.materials.alpha[batch.material];
     const material = rWaterBatchMaterial(
       batch.texture,
       batch.lmNum,
-      threeTables.materials.alpha[batch.material],
+      alpha,
+      refracts && threeTables.materials.refracts[batch.material] === 1 &&
+        alpha < 1,
     );
     if (batch.mesh.material !== material) batch.mesh.material = material;
     // A translucent batch draws its instances back to front, as the old
@@ -499,4 +538,5 @@ export function rDisposeWaterMaterials(): void {
   _litWaterMaterialCache.clear();
   for (const mat of _brushWaterMaterialCache.values()) mat.dispose();
   _brushWaterMaterialCache.clear();
+  viewCopyRelease();
 }

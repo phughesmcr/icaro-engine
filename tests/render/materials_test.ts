@@ -60,6 +60,7 @@ import {
   rClusterZScale,
 } from "../../src/render/shared/dlight_clusters.ts";
 import { newDlightList } from "../../src/render/shared/tables.ts";
+import { viewCopyCount, viewCopyRelease } from "../../src/render/view_copy.ts";
 import { rPostprocessWarmupTarget } from "../../src/render/post_process.ts";
 import { vidParseRenderer } from "../../src/platform/browser/video.ts";
 
@@ -204,6 +205,25 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
   // Fallback color when no diffuse texture
   const fallback = glCreateTurbMaterial({ diffuseMap: null });
   assert(fallback.colorNode?.isNode === true, "fallback colorNode");
+});
+
+Deno.test("gl_materials: a refractive turb material is opaque, takes no scene fog and draws what is behind it", () => {
+  const diffuse = makeTex();
+  const plain = glCreateTurbMaterial({ diffuseMap: diffuse, opacity: 0.5 });
+  const refracting = glCreateTurbMaterial({
+    diffuseMap: diffuse,
+    opacity: 0.5,
+    refract: true,
+  });
+  assertEqual(plain.blending, THREE.NormalBlending, "plain water blends");
+  assertEqual(
+    refracting.blending,
+    THREE.NoBlending,
+    "refracting water replaces",
+  );
+  assertEqual(refracting.fog, false, "its fog is mixed into the water alone");
+  assertEqual(plain.fog, true, "plain water keeps the scene fog");
+  assert(refracting.colorNode?.isNode === true, "colorNode");
 });
 
 Deno.test("gl_materials: a skinned alias material reads its bones from a texture, and its clone shares them", () => {
@@ -801,6 +821,113 @@ Deno.test({
     }),
 });
 
+Deno.test({
+  name:
+    "gl_materials: refracting water shows what is behind it, not what is nearer, and filters the copy",
+  ignore: adapter === null,
+  fn: () =>
+    withWebGPU(async (renderer, errors) => {
+      const W = 512;
+      const H = 64;
+      // as the view's target (post_process.ts): half-float, with depth
+      const target = new RenderTarget(W, H, {
+        type: THREE.HalfFloatType,
+        depthBuffer: true,
+      });
+      const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+      camera.position.z = 5;
+      const quad = (material, z, x0 = -1, x1 = 1, uvScale = 1) => {
+        const geo = new THREE.PlaneGeometry(x1 - x0, 2, 1, H);
+        geo.translate((x0 + x1) / 2, 0, 0);
+        // the waves are worked out at the vertices, a row of pixels apart, and
+        // go through a period every 50 or so of v
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) {
+          uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
+        }
+        const m = new THREE.Mesh(geo, material);
+        m.position.z = z;
+        m.frustumCulled = false;
+        return m;
+      };
+      const scene = new THREE.Scene();
+      // far to near: red, the water, then green over the left half
+      scene.add(quad(new THREE.MeshBasicMaterial({ color: 0xff0000 }), 0));
+      scene.add(
+        quad(new THREE.MeshBasicMaterial({ color: 0x00ff00 }), 2, -1, 0),
+      );
+      const draw = async () => {
+        renderer.setRenderTarget(target);
+        renderer.setClearColor(0x000000, 1);
+        // the app builds a material's shader before its first draw
+        // (rWarmup), when it still holds no copy
+        await renderer.compileAsync(scene, camera);
+        renderer.render(scene, camera);
+        return await renderer.readRenderTargetPixelsAsync(target, 0, 0, W, H);
+      };
+
+      // water that doesn't refract makes no copy of the view
+      viewCopyRelease();
+      const plain = quad(
+        glCreateTurbMaterial({ diffuseMap: makeTex(), opacity: 0.5 }),
+        1,
+        -1,
+        1,
+        512,
+      );
+      scene.add(plain);
+      await draw();
+      assertEqual(viewCopyCount(), 0, "no copy without refraction");
+      scene.remove(plain);
+
+      // see-through: all of what is behind, none of the water
+      const builders = [];
+      renderer.debug.onNodeBuilderCreated = (b) => builders.push(b);
+      const water = quad(
+        glCreateTurbMaterial({
+          diffuseMap: makeTex(),
+          opacity: 0,
+          refract: true,
+        }),
+        1,
+        -1,
+        1,
+        512,
+      );
+      scene.add(water);
+      const pixels = await draw();
+      renderer.debug.onNodeBuilderCreated = null;
+      assertEqual(viewCopyCount(), 2, "one copy of colour and one of depth");
+
+      // half floats: 0x3c00 is 1.0. Right of the middle is the water over the
+      // red, but a position bent up to 6 pixels may fall on the green, which
+      // is nearer than the water and must not show through. The filter lets a
+      // little of it into a pixel whose position is at its edge, never most.
+      const at = (x, y, channel) => pixels[(y * W + x) * 4 + channel];
+      let bent = 0;
+      for (let y = 0; y < H; y++) {
+        assertEqual(at(W / 4, y, 1) > 0x3000, true, "the green over the water");
+        for (let x = W / 2; x < W / 2 + 12; x++) {
+          assertEqual(at(x, y, 0) > 0x3000, true, "red behind the water");
+          assertEqual(at(x, y, 1) < 0x3a00, true, "no green smeared into it");
+          bent++;
+        }
+      }
+      assertEqual(bent, H * 12, "the pixels beside the green");
+
+      // the copy is read through a sampler, not texel by texel: the only
+      // texture here that is, as the water's own is nearest
+      const shaders = builders.map((b) => b.fragmentShader ?? "").join("\n");
+      assertEqual(
+        shaders.includes("textureSample("),
+        true,
+        "the colour copy is filtered",
+      );
+      assertEqual(errors.join("\n"), "", "console");
+      target.dispose();
+    }),
+});
+
 /** A geometry of one triangle with attributes of [array type, size, normalized]. */
 function geometry(attributes) {
   const geo = new THREE.BufferGeometry();
@@ -942,6 +1069,15 @@ function viewCases() {
       layerMap: null,
     }),
     turb: mesh(glCreateTurbMaterial({ diffuseMap: makeTex() }), surface),
+    turbRefract: mesh(
+      glCreateTurbMaterial({
+        diffuseMap: makeTex(),
+        lightmap: rgb(3),
+        opacity: 0.5,
+        refract: true,
+      }),
+      surface,
+    ),
     turbFlat: mesh(
       glCreateTurbMaterial({ diffuseMap: null, opacity: 0.5 }),
       surface,

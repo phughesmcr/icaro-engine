@@ -28,6 +28,7 @@ import {
   Break,
   cameraFar,
   cameraNear,
+  cameraProjectionMatrix,
   clamp,
   color,
   convertColorSpace,
@@ -51,6 +52,7 @@ import {
   length,
   log2,
   Loop,
+  materialOpacity,
   max,
   min,
   mix,
@@ -65,6 +67,7 @@ import {
   positionWorld,
   pow,
   renderGroup,
+  screenUV,
   select,
   shiftLeft,
   shiftRight,
@@ -97,6 +100,7 @@ import {
   DLIGHT_CLUSTERS,
 } from "./shared/dlight_clusters.ts";
 import { GL_NEAREST, glTexFilter } from "./shared/texture_filter.ts";
+import { viewColourCopy, viewDepthCopy } from "./view_copy.ts";
 
 type FloatUniform = UniformNode<"float", number>;
 type Vec3Uniform = UniformNode<"vec3", THREE.Vector3>;
@@ -1160,6 +1164,13 @@ interface TurbMaterialOptions {
    * viewer side) would blend twice otherwise.
    */
   side?: THREE.Side;
+  /**
+   * See-through water that bends what is behind it (r_waterstyle 2): the
+   * view's colour so far, shifted by the waves and mixed with the water's by
+   * its opacity, which replaces blending. Needs the view_copy.ts copy of the
+   * target it is drawn into, so its caller uses it only where that works.
+   */
+  refract?: boolean;
 }
 
 /**
@@ -1227,11 +1238,66 @@ export function glCreateTurbMaterial(
     material.colorNode = vec4(baseColorNode, 1.0);
   }
 
+  if (options.refract === true) {
+    _refractTurb(material, turbIdx, material.colorNode as Vec4Node);
+  }
+
   material.userData = {
     quakeKind: lightmapTex !== null ? "turb-lit" : "turb",
   };
 
   return material;
+}
+
+/** How far the waves move what is seen through the water, in screen widths */
+const _REFRACT_SCALE = 0.012;
+
+/**
+ * The fragment's depth as the depth buffer holds it, from the camera's own
+ * projection: a mirror's has an oblique near plane, which the depth from
+ * cameraNear and cameraFar (viewZToPerspectiveDepth) doesn't know of. WebGL's
+ * clip space runs from -1 to 1, WebGPU's from 0 to 1.
+ */
+const _fragmentDepth = Fn(
+  (builder: { renderer: { coordinateSystem: number } }) => {
+    const clip = cameraProjectionMatrix.mul(vec4(positionView, 1.0));
+    const depth = clip.z.div(clip.w);
+    return builder.renderer.coordinateSystem === THREE.WebGPUCoordinateSystem ?
+      depth :
+      depth.mul(0.5).add(0.5);
+  },
+);
+
+/**
+ * Makes `material` (a turbulent liquid) show the view behind it as the waves
+ * bend it, in place of alpha blending: the colour behind, at a screen position
+ * moved by the wave that moves the water's texture, mixed with the water's own
+ * by the opacity. Where what is behind that position is nearer than the water
+ * (something standing in front of it) the position isn't moved, so that it
+ * doesn't smear into the water.
+ * @see FTEQW engine/client/renderer.c r_waterstyle (2: refraction)
+ */
+function _refractTurb(
+  material: MeshBasicNodeMaterial,
+  turbIdx: Node<"vec2">,
+  water: Vec4Node,
+): void {
+  const ripple = varying(sin(turbIdx.mul(PI.div(128.0))), "vRipple");
+  const moved = screenUV.add(ripple.mul(_REFRACT_SCALE));
+  const nearer = viewDepthCopy(moved).r.lessThan(_fragmentDepth());
+  const behind = viewColourCopy(select(nearer, screenUV, moved)).rgb;
+  // The fog is the water's alone: what is behind it has its own already
+  const factor = densityFogFactor(_uSceneFogDensity);
+  const fogged = _fromSRGB(
+    mix(_toSRGB(water.rgb), _uSceneFogColor, factor),
+  );
+  const surface = select(_uSceneFogDensity.greaterThan(0), fogged, water.rgb);
+  material.colorNode = vec4(mix(behind, surface, materialOpacity), 1.0);
+  material.fog = false;
+  // the opacity is in the mix, and nothing is blended over what it mixed
+  material.opacityNode = float(1.0);
+  material.blending = THREE.NoBlending;
+  material.transparent = true;
 }
 
 // 3. Sky Surfaces (Dual-Layer Scrolling Sky & Cubemap Skybox)

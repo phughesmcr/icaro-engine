@@ -57,6 +57,7 @@ function newMaterialFrames(count: number): MaterialFrames {
     texture: new Int32Array(count),
     alternate: new Int32Array(count),
     alpha: new Float64Array(count),
+    refracts: new Uint8Array(count),
   };
 }
 
@@ -128,12 +129,14 @@ export function rSceneAddMaterials(
     grown.texture.set(old.texture);
     grown.alternate.set(old.alternate);
     grown.alpha.set(old.alpha);
+    grown.refracts.set(old.refracts);
     threeTables.materials = grown;
   }
-  const { texture, alternate, alpha } = threeTables.materials;
+  const { texture, alternate, alpha, refracts } = threeTables.materials;
   texture.set(frames.texture, first);
   alternate.set(frames.alternate, first);
   alpha.set(frames.alpha, first);
+  refracts.set(frames.refracts, first);
 }
 
 /**

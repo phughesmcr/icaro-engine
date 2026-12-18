@@ -59,6 +59,7 @@ import {
   r_novis,
   r_shadows,
   r_wateralpha,
+  r_waterstyle,
   rRefdef,
 } from "./refdef.ts";
 import { skyInit } from "./sky.ts";
@@ -140,6 +141,7 @@ export function frontInit(): void {
   cvarRegisterVariable(r_shadows);
   cvarRegisterVariable(r_mirroralpha);
   cvarRegisterVariable(r_wateralpha);
+  cvarRegisterVariable(r_waterstyle); // FTEQW renderer.c
   cvarRegisterVariable(r_litwater); // QuakeSpasm/Ironwail gl_rmisc.c
   cvarRegisterVariable(r_dynamic);
   cvarRegisterVariable(r_flatlightstyles); // Ironwail gl_rmisc.c R_Init
