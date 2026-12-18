@@ -1466,7 +1466,7 @@ const SCRIPT_BLEND_FACTORS = {
  * PointsNodeMaterial + pointUV avoids WebGPU's 1px point-primitive cap and
  * invalid WGSL gl_PointCoord emission while running identically on WebGPU
  * and WebGL2:
- * - Instanced per-particle world position & linear RGB color attributes
+ * - Instanced per-particle world position & RGBA8 sRGB color attributes
  * - Round/square sprite texture sampled via quad uv()
  * - Quake's R_DrawParticles depth-based size scaling (qscale) with WebXR
  *   _uParticleUnits support
@@ -1504,9 +1504,17 @@ export function glCreateParticleMaterial(
     float(1.0).add(qdepth.mul(0.004)),
   );
   material.scaleNode = uSize.mul(qscale);
+  // The attribute is the pool's RGBA8 bytes, normalized on fetch; the sRGB
+  // palette colour is decoded to linear here, once per vertex.
   material.colorNode = colorAttribute !== null ?
     texNode.rgb.mul(
-      instancedDynamicBufferAttribute(colorAttribute, "vec3") as Vec3Node,
+      varying(
+        _fromSRGB(
+          (instancedDynamicBufferAttribute(colorAttribute, "vec4") as Vec4Node)
+            .rgb,
+        ),
+        "vParticleColor",
+      ),
     ) :
     texNode.rgb;
   material.opacityNode = texNode.a;
