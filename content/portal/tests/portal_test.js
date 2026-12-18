@@ -1,9 +1,7 @@
 // The portal game's QuakeC (content/portal/qc/portal.qc), played in a room
 // built here, 1024 square and 256 high, with three walls standing out of its
 // sides: where a shot opens a portal, how two become a pair whose traces and
-// camera_transform go through, and when they close. Players can't pass
-// through a pair yet: that is player movement's (docs/design/portal-gun.md,
-// stage 2).
+// camera_transform go through, players with them, and when they close.
 
 import {
   assert,
@@ -374,4 +372,42 @@ Deno.test("portal: progs.src is the base's QuakeC, then portal.qc", () => {
     [...lines("../../base/qc/progs.src"), "portal.qc"].join(" "),
     "the base's files in its order",
   );
+});
+
+Deno.test("portal: a player walks into one portal of a pair and out of the other", () => {
+  load();
+  fire(0, 512, 512, 0, 0); // x 1024, facing -x
+  fire(0, 512, 512, 90, 0, true); // y 1024, facing -y
+  // 28 to the first's right is 28 to the second's left
+  for (const y of [512, 540]) {
+    guestPlace(0, 900, y, FLOOR);
+    Object.assign(guests[0], { yaw: 0, pitch: 0, forward: 320 });
+    let out = null;
+    for (let i = 0; i < 12 && out === null; i++) {
+      guestFrames(1);
+      const v = guestEdict(0).v;
+      if (v.origin[1] > 900) out = v;
+    }
+    guests[0].forward = 0;
+    assert(out !== null, "y " + y + ": came out of the second");
+    assertNear(out.origin[0], y, 0.2, "y " + y + ": as far across it");
+    assertNear(out.origin[2], FLOOR, 0.2, "y " + y + ": on the floor");
+    assertNear(out.v_angle[1], -90, 0.01, "y " + y + ": looking out of it");
+  }
+
+  // a fall into a floor's portal comes out of a wall's, as fast
+  load();
+  fire(0, 512, 512, 90, 90); // the floor
+  fire(0, 512, 512, 0, 0, true); // x 1024
+  guestPlace(0, 512, 512, 200);
+  Object.assign(guests[0], { yaw: 90, pitch: 0, forward: 0 });
+  let fall = 0, out = null;
+  for (let i = 0; i < 20 && out === null; i++) {
+    fall = -guestEdict(0).v.velocity[2];
+    guestFrames(1);
+    if (guestEdict(0).v.origin[0] > 900) out = guestEdict(0).v;
+  }
+  assert(out !== null, "came out of the wall");
+  assert(out.velocity[0] < -fall, "out of it, as fast as the fall");
+  assertNear(out.velocity[2], 0, 0.01, "level");
 });

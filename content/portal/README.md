@@ -7,9 +7,9 @@ floors and ceilings, and what goes in through one comes out of the other
 weapons. It uses FTEQW's `SOLID_PORTAL` and `camera_transform`, so the engine
 side is a port ([games](../../docs/wiki/games.md)).
 
-Players can't pass through yet: that waits for the engine's player movement
-(stage 2), and nothing draws a portal until rendering and the client's program
-(stage 4 and the rest of stage 5).
+The server moves players through (stage 2), but the client doesn't predict it
+or turn its view yet (stage 3), and nothing draws a portal until rendering and
+the client's program (stage 4 and the rest of stage 5).
 
 | File | What it holds |
 | --- | --- |
