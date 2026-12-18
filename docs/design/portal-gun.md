@@ -303,6 +303,10 @@ Findings that change the later stages:
     server's, and forgets the crossings it predicted before the first
     crossing's turn it got, without turning them back (their turns taken as
     the oldest lost ones).
+    With a set turn among those it got, a crossing predicted within two
+    moves before the first one's can be counted lost when a later crossing's
+    turn would have matched it; moves sent before are then turned one
+    crossing off until acknowledged.
   - The client's portals have byte angles, the server's exact vectors, so a
     pair at angles off multiples of 90 degrees predicts a turn up to about
     1.4 degrees off, which the server's turn then corrects.

@@ -2387,6 +2387,10 @@ export function clTeleportCount(): number {
  *   side (the older of two as near), and the view is turned by the
  *   difference between the two turns (none, unless the portal moved); else
  *   the prediction missed it and the view is turned by it.
+ * Turns older than those here, lost, are none; the waiting crossings made
+ * before the first crossing here were among them, and are forgotten as
+ * they are, that many lost turns counted crossings, as the moves that
+ * counted them skip them on the server.
  * Then the commands are turned for the turns since they were made, as the
  * server will turn them (clRebuildMoves), so their replay goes the way the
  * server runs them.
