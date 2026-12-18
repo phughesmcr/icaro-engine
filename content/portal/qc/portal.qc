@@ -39,6 +39,7 @@ float CONTENTS_SKY = -6;
 
 vector(vector v) normalize = #9;
 float(float a, float b) min = #94;
+float(float v) rint = #36;
 float(vector v) pointcontents = #41;
 vector(vector fwd, vector up) vectoangles = #51; // DP_QC_VECTOANGLES_WITH_ROLL
 
@@ -381,7 +382,9 @@ float() Portal_Place =
 		dir = '0 0 1';
 	else
 	{
-		makevectors('0 1 0' * self.v_angle_y);
+		// angles go to clients as bytes: a yaw a byte holds turns their
+		// view as camera_transform turns the crossing
+		makevectors('0 1 0' * rint(self.v_angle_y * 256 / 360) * 360 / 256);
 		dir = v_forward;
 	}
 	dir = dir - place_fwd * (dir * place_fwd);

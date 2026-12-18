@@ -217,9 +217,20 @@ Deno.test("portal: floor and ceiling portals face out, their up the way the play
     angleVectors(p.v.angles, f, r, u);
     assertVec(f, fwd, "pitch " + pitch + ": angles: forward");
     assertVec(u, [0, 1, 0], "pitch " + pitch + ": angles: up");
-    // the contract's pitch (docs/design/portal-gun.md, stage 4)
+    // the contract's pitch (docs/design/portal-gun.md, stage 4), and a yaw
+    // the wire's bytes hold
     assertNear(p.v.angles[0], -90 * fwd[2], 0.01, "pitch " + pitch + ": pitch");
   }
+  // looking at yaw 30, which a byte doesn't hold, the floor portal turns
+  // to the nearest that does
+  load();
+  const p = fire(0, 512, 512, 30, 90);
+  for (let k = 0; k < 3; k++) {
+    const step = p.v.angles[k] * 256 / 360;
+    assertNear(step, Math.round(step), 0.001, "a byte's angle [" + k + "]");
+  }
+  const yaw = 21 * 2 * Math.PI / 256;
+  assertVec(vec(p, "portal_up"), [Math.cos(yaw), Math.sin(yaw), 0], "up");
 });
 
 Deno.test("portal: a hole near a corner slides off it, and a surface too small or not the world's takes none", () => {
