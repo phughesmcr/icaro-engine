@@ -359,6 +359,17 @@ Deno.test("a crossing before the client's first move is a turn of its own", () =
   assert(client.teleportTurn[4 + 1] === 90, "the set's turn kept");
 });
 
+Deno.test("a crossing after its move's turn was sent is a turn of its own", () => {
+  // #347 on the player in two frames of the same move: the first's turn has
+  // gone out by the second
+  const client = new Client();
+  svTeleportReset(client);
+  svPortalTurnNote(client, 5, [0, 0, 0], [0, 90, 0]);
+  svTeleportWrite(client, writeBuf());
+  svPortalTurnNote(client, 5, [0, 90, 0], [0, 180, 0]);
+  assert(client.teleports === 2, `count ${client.teleports}`);
+});
+
 Deno.test("turnView of a quaternion matches the turn between two views", () => {
   const from = new Float32Array([20, 40, 0]);
   const to = new Float32Array([-35, 200, 10]);

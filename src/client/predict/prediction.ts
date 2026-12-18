@@ -2171,7 +2171,10 @@ export function clPredictMove(): void {
     clDropView();
     // no replay to match the crossings waiting for their turns with: those
     // the server has not turned the view for are undone all the same
-    if (clUndoStaleCrossings()) clRebuildMoves();
+    if (clUndoStaleCrossings()) {
+      clRebuildMoves();
+      vectorCopy(cl.viewangles, clSimangles);
+    }
     return;
   }
 
@@ -2402,6 +2405,9 @@ export function clTeleportNote(
   const fresh = behind < count ? behind : count;
   // turns the client never got (more than a message carries): none
   const lost = behind - fresh;
+  // and the crossings waiting may have been among them: they are forgotten
+  // as they are, not turned back
+  if (lost > 0) _crossCount = 0;
   for (let n = lost < TELEPORT_RING ? lost : TELEPORT_RING; n > 0; n--) {
     const at = (newest - fresh - n + 1) & mask;
     _turnKind[at] = TURN_SET;
@@ -2414,6 +2420,11 @@ export function clTeleportNote(
     _turnKind[at] = kind;
     for (let i = 0; i < 4; i++) {
       _turnRotation[at * 4 + i] = rotations[e * 4 + i];
+    }
+    if (kind === TURN_PORTAL && !clUnitTurn(_turnRotation, at * 4)) {
+      // a broken one: none, so no move is turned to NaN
+      _turnRotation.fill(0, at * 4, at * 4 + 3);
+      _turnRotation[at * 4 + 3] = 1;
     }
     if (kind !== TURN_PORTAL) {
       _crossCount = 0;
@@ -2544,10 +2555,18 @@ export function clPortalRoll(frametime: number): number {
   return _portalRoll;
 }
 
+/** Whether the 4 numbers of q at `at` are a finite rotation, not zero */
+function clUnitTurn(q: ArrayLike<number>, at: number): boolean {
+  const len = q[at] * q[at] + q[at + 1] * q[at + 1] + q[at + 2] * q[at + 2] +
+    q[at + 3] * q[at + 3];
+  return len > 0.5 && len < 2;
+}
+
 /**
  * The replay's crossings, in order, are the crossings waiting for the
- * server's turns, in order: none of them has been acknowledged, so the replay
- * from the acknowledged frame runs each again. clReplayCrossing matches the
+ * server's turns, in order: a crossing's turn comes with the acknowledgement
+ * of its move, so the replay from the acknowledged frame runs each again (a
+ * move or two later, if a correction moved it). clReplayCrossing matches the
  * next with frame's: one in another command (a correction moved it) or with
  * another turn (a portal moved) is updated, the view taking the difference;
  * one past those waiting is new, and turns the view. clReplayEnd turns back

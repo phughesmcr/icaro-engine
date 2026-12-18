@@ -2568,14 +2568,15 @@ Deno.test("a crossing the server makes a move later than predicted turns the vie
     const next = fallCommand();
     assertLooks(cl.viewangles, LOOK_OUT, "turned once");
     assertEqual(clGetFrame(next).predicted, 1, "one crossing waiting");
-    // the replay no longer crosses at all: turned back
-    clSetServerState(
-      new Float32Array([-256, 0, 2000]),
-      new Float32Array(3),
-      false,
-    );
-    clPredictMove();
-    assertLooks(cl.viewangles, LOOK_DOWN, "turned back");
+    // the server's turn for it, a move later, with that move's ack
+    const through = clGetFrame(crossed + 1).playerstate;
+    assert(through.crossed, "the replay crossed a move later");
+    clTeleportNote(1, 1, [TURN_PORTAL], [crossed + 1], crossingTurn(), null);
+    clAcknowledgeCommand(crossed + 1);
+    clSetServerState(through.origin, through.velocity, false);
+    fallCommand();
+    assertLooks(cl.viewangles, LOOK_OUT, "not turned again");
+    assertEqual(clGetFrame(fallCommand()).predicted, 0, "none waiting");
   });
 });
 

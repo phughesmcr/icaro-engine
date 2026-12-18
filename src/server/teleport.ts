@@ -134,6 +134,9 @@ export function svPortalTurnNote(
  */
 export function svTeleportWrite(client: Client, msg: SizeBufLike): void {
   let count = (client.teleports - client.teleportSeen) & 255;
+  // the newest turn is sent: a crossing after this is a turn of its own,
+  // even in the same move (a crossing outside a move's steps: #347)
+  client.portalTurnMove = -1;
   if (count === 0) return;
   if (count > TELEPORT_WRITE_MAX) count = TELEPORT_WRITE_MAX;
   msgWriteByte(msg, svc_icaro_teleport);
