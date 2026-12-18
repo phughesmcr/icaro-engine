@@ -202,7 +202,7 @@ ends, not before. A player who closes the tab stays in the scoreboard for
 `sv_holdtime_closed` seconds, as a lost one does; `status` marks a held place and
 `kick` ends it. A held player runs its QuakeC and physics as a connected client
 that sends no moves does (it falls, its progs think, a death goes on), is sent to
-the others as a live player, and is shown an intermission again on its return.
+the others as a live player; a guest who returns during an intermission isn't shown it again.
 When the room is full the one held longest goes first. FTE's `zombietime` (`cs_zombie`) only stops a slot being
 reused for 2 s and has the player already gone from the progs; no reference
 holds a player.

@@ -30,12 +30,6 @@ import {
   msgWriteString,
 } from "../../net/msg_write.ts";
 import { type SizeBuf, szWrite } from "../../net/sizebuf.ts";
-import {
-  svc_cdtrack,
-  svc_cutscene,
-  svc_finale,
-  svc_intermission,
-} from "../../net/protocol/protocol_defs.ts";
 import { locGetString } from "../../console/loc.ts";
 import {
   anglemod,
@@ -149,7 +143,6 @@ import {
 import {
   CustomStat,
   NUM_PING_TIMES,
-  svClientPlays,
   svCsqcEntityBuffer,
   svCustomstats,
   svMulticastBuffer,
@@ -1487,45 +1480,7 @@ function pfMulticast(): void {
 /** @see WinQuake/pr_cmds.c PF_WriteByte */
 function pfWriteByte(): void {
   const dest = writeDest();
-  if (dest) {
-    const value = prGlobalFloat(OFS_PARM1) | 0;
-    msgWriteByte(dest, value);
-    svNoteIntermission(prGlobalFloat(OFS_PARM0) | 0, value);
-  }
-}
-
-/**
- * Not in C. Remembers an intermission the progs sent (svc_intermission, or the
- * finale or cutscene), so that a guest whose place was held is shown it when
- * it comes back (svSendRejoinState). A byte straight after svc_cdtrack is its
- * track, not a message.
- */
-let _lastDest = -1;
-let _lastValue = -1;
-function svNoteIntermission(dest: number, value: number): void {
-  const afterTrack = _lastDest === dest && _lastValue === svc_cdtrack;
-  _lastDest = dest;
-  _lastValue = value;
-  if (afterTrack) return;
-  const kind = value === svc_intermission ?
-    1 :
-    value === svc_finale ?
-    2 :
-    value === svc_cutscene ?
-    3 :
-    0;
-  if (kind === 0) return;
-  if (dest === MSG_ALL) {
-    for (let i = 0; i < svs.maxclients; i++) {
-      const client = svs.clients[i];
-      if (svClientPlays(client)) client.rejoinIntermission = kind;
-    }
-  } else if (dest === MSG_ONE) {
-    const num = prNumForEdict(prBuiltinEdict(prGlobalStruct().msg_entity));
-    if (num >= 1 && num <= svs.maxclients) {
-      svs.clients[num - 1].rejoinIntermission = kind;
-    }
-  }
+  if (dest) msgWriteByte(dest, prGlobalFloat(OFS_PARM1) | 0);
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteChar */

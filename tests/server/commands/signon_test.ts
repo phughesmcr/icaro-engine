@@ -13,10 +13,9 @@ import { netNewQSocket } from "../../../src/net/socket_pool.ts";
 import { netFreeQSocket } from "../../../src/net/socket_pool.ts";
 import { svShutdownServer } from "../../../src/server/host.ts";
 import { prGetString } from "../../../src/vm/progs.ts";
+import { netCheckNewConnections } from "../../../src/net/driver.ts";
 import { qcvm } from "../../../src/vm/progs_state.ts";
 import { OFS_PARM0 } from "../../../src/vm/opcodes.ts";
-import { prEdictToProg } from "../../../src/vm/progs.ts";
-import { netCheckNewConnections } from "../../../src/net/driver.ts";
 import { netState } from "../../../src/net/globals.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
@@ -30,7 +29,6 @@ import {
   clc_move,
   clc_stringcmd,
   svc_disconnect,
-  svc_intermission,
   svc_print,
   svc_setpause,
   svc_signonnum,
@@ -717,45 +715,6 @@ function signOnSeen(): Uint8Array[] {
   return seen;
 }
 
-/** A spawn's message, which ends with the intermission it is told of */
-function endsIntermission(m: Uint8Array): boolean {
-  const n = m.length;
-  return n >= 3 && m[n - 3] === svc_intermission &&
-    m[n - 2] === svc_signonnum && m[n - 1] === 3;
-}
-
-/** The progs' WriteByte(dest, value), builtin 52 */
-function progsWriteByte(dest: number, value: number): void {
-  qcvm.prArgc = 2;
-  qcvm.prGlobalsFloat[OFS_PARM0] = dest;
-  qcvm.prGlobalsFloat[OFS_PARM0 + 3] = value;
-  qcvm.prBuiltins[52]();
-}
-
-Deno.test("a guest who returns during an intermission is shown it again", () => {
-  joinAs(SECRET_A);
-  const MSG_ONE = 1;
-  qcvm.prGlobalStruct!.msg_entity = prEdictToProg(peer.client.edict!);
-  progsWriteByte(MSG_ONE, svc_intermission); // the progs show the results
-  step(1);
-  lose();
-  comeBack(SECRET_A);
-  assert(
-    signOnSeen().some(endsIntermission),
-    "told it is the intermission",
-  );
-
-  // and not one that came back to no intermission
-  joinAs(SECRET_B);
-  lose();
-  comeBack(SECRET_B);
-  assert(
-    !signOnSeen().some(endsIntermission),
-    "no intermission to show",
-  );
-});
-
-// last: it ends the server
 Deno.test("a held client gets the normal drop, ClientDisconnect included, when the server shuts down", () => {
   joinAs(SECRET_A);
   const edict = peer.client.edict!;
