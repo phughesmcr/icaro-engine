@@ -7,12 +7,29 @@
 // ?base= content it is over, when that isn't id's data. Icaro's base,
 // LibreQuake and the rerelease have their own progs and maps, which another's
 // save doesn't fit.
+//
+// A save directory is "id1" or <game> for id's data, <base> or <base>/<game>
+// over another base (icaro, icaro/npc). Its key, named as the base's config
+// is (host/startup.ts hostStorePrefix):
+// - id1: quake_save_<slot>; <game>: quake_save:<game>:<slot>
+// - <base>: <base>_save_<slot>; <base>/<game>: <base>_save:<game>:<slot>
+// A slot name may hold ":" (and "/", autosave/<map>), a directory name never
+// does, so the character after "_save" says which form a key is: "_" is the
+// bottom directory's slot, ":" a game directory's. No base is named quake
+// and no base's name has an underscore, so no base's key is another's, and
+// none is a <base>_config, <base>_files_ or <base>_cvar_ key. Each base's
+// name is reserved (COM_RESERVED_GAMEDIRS), so no mod's key is a base's; a
+// new base must be added there too (tests/platform/save_names_test.ts).
 
-// id1's, as quake_config is; no other directory's key starts with it
-const ID1_PREFIX = "quake_save_";
-// another directory's: prefix + directory + ":" + slot. Neither a base nor a
-// game directory has a ":" in its name, so no slot name can be read as one
-const DIR_PREFIX = "quake_save:";
+import { COM_RESERVED_GAMEDIRS } from "./sys.ts";
+
+// id's data's: quake_save_ and quake_save:, as quake_config is id's
+const ID_BASE = "quake";
+// the bottom directory's slots, and a game directory's, after <base>_save
+const SLOT_MARK = "_";
+const DIR_MARK = ":";
+// <base>_save_ or <base>_save:, the base's name without an underscore
+const SAVE_KEY = /^([a-z0-9]+)_save([_:])/;
 
 let content = ""; // the base's, "" for id's data
 let gameDir = "id1";
@@ -37,9 +54,13 @@ export function saveBase(): string {
   return content;
 }
 
-/** The save directory of game over the base base, "" for id's data */
+/**
+ * The save directory of game over the base base ("" for id's data): game,
+ * or over another base the base, or base/game when game isn't id1
+ */
 export function saveDirOver(base: string, game: string): string {
-  return base === "" ? game : base + "/" + game;
+  if (base === "") return game;
+  return game === "id1" ? base : base + "/" + game;
 }
 
 /** The save directory of game over the running base */
@@ -52,27 +73,49 @@ export function saveDir(): string {
   return runningDir;
 }
 
-/** The settings key of the save slot in the directory dir */
-export function saveKey(slot: string, dir: string = runningDir): string {
-  return dir === "id1" ? ID1_PREFIX + slot : DIR_PREFIX + dir + ":" + slot;
+/**
+ * Whether a save directory with no "/" is a base's own (icaro), not one of
+ * id's data's: a base's name is reserved (COM_RESERVED_GAMEDIRS), so no game
+ * directory has it. Any other name is a game directory's, even one
+ * comGameDirIsValid refuses (a headless -game path's).
+ */
+function saveDirIsBase(dir: string): boolean {
+  return dir !== "id1" && COM_RESERVED_GAMEDIRS.includes(dir);
 }
 
-/** The directory and slot a settings key holds, or null if it isn't a save's */
+/** The settings key of the save slot in the directory dir */
+export function saveKey(slot: string, dir: string = runningDir): string {
+  const slash = dir.indexOf("/");
+  if (slash !== -1) {
+    return dir.slice(0, slash) + "_save" + DIR_MARK + dir.slice(slash + 1) +
+      DIR_MARK + slot;
+  }
+  if (dir === "id1") return ID_BASE + "_save" + SLOT_MARK + slot;
+  if (saveDirIsBase(dir)) return dir + "_save" + SLOT_MARK + slot;
+  return ID_BASE + "_save" + DIR_MARK + dir + DIR_MARK + slot;
+}
+
+/**
+ * The directory and slot a settings key holds, or null if it isn't a save's:
+ * only a key that saveKey gives for them (not quake_save:id1:<slot>)
+ */
 export function saveKeyParts(
   key: string,
 ): { dir: string; slot: string } | null {
-  if (key.startsWith(ID1_PREFIX)) {
-    return { dir: "id1", slot: key.slice(ID1_PREFIX.length) };
+  const m = SAVE_KEY.exec(key);
+  if (m === null) return null;
+  const base = m[1] === ID_BASE ? "" : m[1];
+  const rest = key.slice(m[0].length);
+  let parts: { dir: string; slot: string };
+  if (m[2] === SLOT_MARK) {
+    parts = { dir: base === "" ? "id1" : base, slot: rest };
+  } else {
+    const colon = rest.indexOf(DIR_MARK);
+    if (colon <= 0) return null;
+    const game = rest.slice(0, colon);
+    parts = { dir: saveDirOver(base, game), slot: rest.slice(colon + 1) };
   }
-  if (key.startsWith(DIR_PREFIX)) {
-    const colon = key.indexOf(":", DIR_PREFIX.length);
-    if (colon === -1) return null;
-    return {
-      dir: key.slice(DIR_PREFIX.length, colon),
-      slot: key.slice(colon + 1),
-    };
-  }
-  return null;
+  return saveKey(parts.slot, parts.dir) === key ? parts : null;
 }
 
 /** @see WinQuake/host_cmd.c SAVEGAME_VERSION */

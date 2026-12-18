@@ -191,13 +191,18 @@ function signOn(client) {
  * level change. restore() puts back the
  * driver and the slot's connection.
  */
-export async function serverPeer(address, slot = 0) {
+export async function serverPeer(
+  address: string,
+  slot = 0,
+  secret: Uint8Array | null = null,
+) {
   const { szClear, szWrite } = await import("../../src/net/sizebuf.ts");
   const { svConnectClient } = await import("../../src/server/signon.ts");
   const { clc_move } = await import("../../src/games/shared/protocol.ts");
   const { openSocket } = await import("./net_sockets.ts");
 
   const queue = [];
+  const waiting = [];
   const reliable = [];
   const unreliable = [];
   const driver = net.MAX_NET_DRIVERS - 1;
@@ -208,9 +213,12 @@ export async function serverPeer(address, slot = 0) {
     }
     return 1;
   };
+  let lost = false;
+  let canSend = true;
   net.netDrivers[driver] = {
     initialized: true,
     qGetMessage() {
+      if (lost) return -1;
       if (queue.length === 0) return 0;
       const bytes = queue.shift();
       szClear(netMessage);
@@ -219,7 +227,7 @@ export async function serverPeer(address, slot = 0) {
     },
     qSendMessage: keep(reliable),
     sendUnreliableMessage: keep(unreliable),
-    canSendMessage: () => true,
+    canSendMessage: () => canSend,
     canSendUnreliableMessage: () => true,
     // its one socket is opened by connect()
     checkNewConnections: () => null,
@@ -236,16 +244,56 @@ export async function serverPeer(address, slot = 0) {
   let signedOn = false;
   return {
     queue,
+    waiting,
+    /** whether the connection takes a reliable message now */
+    setCanSend(can) {
+      canSend = can;
+    },
     client,
+    /** the connection dies: the server's next read of it fails */
+    lose() {
+      lost = true;
+    },
     reliable,
     unreliable,
-    connect(signs = signedOn === false) {
+    /**
+     * A connection that has passed the hello and waits for
+     * svCheckForNewClients, as the room server's accept queue holds it:
+     * carrying its secret (null: none, as a local client's)
+     */
+    arrive(arrivingSecret = secret) {
+      lost = false;
+      // as a driver takes it in: a full room refuses a stranger, so one that
+      // is there was queued while a slot was free
+      const sock = netQsocket.netNewQSocket(driver, 0, arrivingSecret) ??
+        openSocket({ driver });
+      Object.assign(sock, {
+        driver,
+        address,
+        resumeSecret: arrivingSecret,
+        lastMessageTime: Infinity,
+      });
+      // netCheckNewConnections looks at the drivers below netNumDrivers, and
+      // at the others only while listening
+      for (let i = 0; i < net.MAX_NET_DRIVERS; i++) {
+        net.netDrivers[i] ??= { initialized: false };
+      }
+      netState.netNumDrivers = net.MAX_NET_DRIVERS;
+      netState.listening = true;
+      waiting.push(sock);
+      net.netDrivers[driver].checkNewConnections = () =>
+        waiting.shift() ?? null;
+      return sock;
+    },
+    connect(signs = signedOn === false, connSecret = secret) {
       // svDropClient closes it
       const sock = openSocket({
         driver,
         address,
+        resumeSecret: connSecret,
         lastMessageTime: Infinity, // never times out
       });
+      lost = false;
       netState.netActiveConnections++;
       client.netconnection = sock;
       svConnectClient(slot);

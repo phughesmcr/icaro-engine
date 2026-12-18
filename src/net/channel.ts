@@ -12,6 +12,7 @@ import {
   netBuildHello,
   netParseHandshakeReply,
   netParseHello,
+  netParseHelloSecret,
 } from "./framing.ts";
 
 /** Queued inbound packet awaiting delivery to qGetMessage. */
@@ -51,7 +52,7 @@ export function netChannelSetStaleHandler(handler: StalePacketHandler): void {
 
 /** Server-side validation result for a client ICARO hello payload. */
 type HelloValidation =
-  | { ok: true; version: number }
+  | { ok: true; version: number; secret: Uint8Array }
   | { ok: false; version: number; logReason: string; rejectReason: string };
 
 /** Client-side parsed result for a server ICARO handshake reply payload. */
@@ -116,9 +117,11 @@ export function netChannelInitSocketSequence(sock: SequencedSocket): void {
   sock.unreliableSkipped = 0;
 }
 
-/** Builds a client hello. */
-export function netChannelBuildHello(): Uint8Array<ArrayBuffer> {
-  return netBuildHello();
+/** Builds a client hello carrying secret (HELLO_SECRET_BYTES bytes). */
+export function netChannelBuildHello(
+  secret: Uint8Array,
+): Uint8Array<ArrayBuffer> {
+  return netBuildHello(secret);
 }
 
 /** Builds a server handshake reply. */
@@ -141,6 +144,37 @@ export function netRevisionMismatch(theirs: number, who: string): string {
     ICARO_REVISION + "). Reload the page to update this client.";
 }
 
+/**
+ * Whether one of the sockets waiting to be accepted came with secret: a second
+ * hello with it, in the same frame, is refused, so that one place has one
+ * claimant (svCheckForNewClients takes them in order); one whose transport
+ * has died doesn't count. Constant time in the
+ * secret, which is never logged.
+ */
+export function netSecretPending(
+  waiting: readonly {
+    resumeSecret: Uint8Array | null;
+    lost?: boolean;
+    disconnected?: boolean;
+    driverdata?: unknown;
+  }[],
+  secret: Uint8Array | null,
+): boolean {
+  if (secret === null) return false;
+  let found = false;
+  for (const sock of waiting) {
+    const kept = sock.resumeSecret;
+    // a socket whose transport has died claims nothing: a quick retry is let in
+    if (sock.lost === true || sock.disconnected === true) continue;
+    if ((sock.driverdata as { dead?: boolean } | null)?.dead === true) continue;
+    if (kept === null || kept.length !== secret.length) continue;
+    let diff = 0;
+    for (let i = 0; i < kept.length; i++) diff |= kept[i] ^ secret[i];
+    if (diff === 0) found = true;
+  }
+  return found;
+}
+
 /** Validates an incoming client hello (Uint8Array, ArrayBuffer, or invalid input). */
 export function netChannelValidateClientHello(raw: unknown): HelloValidation {
   let bytes: Uint8Array | null = null;
@@ -149,9 +183,11 @@ export function netChannelValidateClientHello(raw: unknown): HelloValidation {
   } else if (raw instanceof ArrayBuffer) {
     bytes = new Uint8Array(raw);
   }
-  const version = bytes !== null ? netParseHello(bytes) : -1;
-  if (version === ICARO_REVISION) {
-    return { ok: true, version };
+  let version = bytes !== null ? netParseHello(bytes) : -1;
+  if (version === ICARO_REVISION && bytes !== null) {
+    const secret = netParseHelloSecret(bytes);
+    if (secret !== null) return { ok: true, version, secret };
+    version = -1; // this revision's hello is exactly HELLO_BYTES long
   }
   return {
     ok: false,

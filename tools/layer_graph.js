@@ -106,6 +106,7 @@ export const LAYERS = {
   "src/net/connect.ts": "platform",
   "src/net/framing.ts": "platform",
   "src/net/message_port.ts": "platform",
+  "src/net/resume_secret.ts": "platform",
   // Only the browser transports import the lobby protocol; the engine stays off.
   "src/net/protocol/lobby.ts": "browser",
   // Lists the data packs by name, which only game and app code may.
