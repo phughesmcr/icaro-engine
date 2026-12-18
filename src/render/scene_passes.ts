@@ -98,6 +98,7 @@ import { threeScene } from "./three_scene.ts";
 import {
   rPortalClip,
   rPortalMaterial,
+  rPortalNoteView,
   rPortalRender,
   rPortalTarget,
 } from "./portal_pass.ts";
@@ -739,7 +740,11 @@ function rDrawSpriteModel(t: InstanceTable, row: number): void {
 
   // a portal's surface shows its view; until it has one, its sprite
   const portal = (t.flags[row] & INSTANCE_PORTAL) !== 0 ?
-    rPortalMaterial(texture, t.portal[row]) :
+    rPortalMaterial(
+      texture,
+      t.portal[row],
+      threeScene.tables.view.portalTarget >= 0,
+    ) :
     null;
   const material = portal ?? rSpriteMaterial(
     texture,
@@ -1165,6 +1170,7 @@ function rDrawViewPass(): void {
 
   // render normal view
   rRenderScene();
+  if (rState.camera !== null) rPortalNoteView(rState.camera);
   rSetSkyMask(false);
   rDrawViewModel();
 

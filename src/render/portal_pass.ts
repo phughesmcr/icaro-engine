@@ -11,7 +11,15 @@
 
 import * as THREE from "three";
 import { MeshBasicNodeMaterial, type RenderTarget } from "three/webgpu";
-import { texture, uv, vec4, viewportUV } from "three/tsl";
+import {
+  positionWorld,
+  texture,
+  uniform,
+  uv,
+  vec2,
+  vec4,
+  viewportUV,
+} from "three/tsl";
 import { rObliqueProjection, rPlaneToCameraSpace } from "./mirror.ts";
 import { rPostprocessNewTarget } from "./post_process.ts";
 import { glDlightGrid, glSetDlightGrid } from "./materials.ts";
@@ -108,33 +116,64 @@ type PortalMaterial = MeshBasicNodeMaterial & {
   userData: { portalTexNode: ReturnType<typeof texture> };
 };
 
-// a material for each sprite texture and target, few in a map
+// a material for each sprite texture and target, few in a map: the view's
+// in 0..PORTAL_TARGETS - 1, a portal view's after them
 const _materials = new Map<THREE.Texture, (PortalMaterial | null)[]>();
+
+// the view's camera, projection times view, as the last view pass had it
+const _viewProj = uniform(new THREE.Matrix4());
+
+/**
+ * Keeps the view camera's projection and view (rDrawViewPass, before the
+ * mirror's): a portal view's surfaces show images the frame before's view
+ * framed.
+ */
+export function rPortalNoteView(camera: THREE.Camera): void {
+  camera.updateMatrixWorld();
+  _viewProj.value.multiplyMatrices(
+    camera.projectionMatrix,
+    camera.matrixWorldInverse,
+  );
+}
 
 /**
  * The material of a portal surface drawn from target i: its sprite's opaque
  * texels show the target where they are on the screen, flush with the wall
  * as an oriented sprite (a decal) is. No fog: the far view has it already,
  * from the camera behind the far portal, as far as the eye is from this one.
- * Null while the target has no image.
+ * In a portal view (`nested`) the image is the frame before's, which that
+ * view's camera framed: a texel shows it where that camera saw the texel's
+ * place, not where it is on this view's screen. Null while the target has no
+ * image.
  */
 export function rPortalMaterial(
   map: THREE.Texture,
   i: number,
+  nested: boolean,
 ): MeshBasicNodeMaterial | null {
   const image = rPortalTexture(i);
   if (image === null) return null;
   let list = _materials.get(map);
   if (list === undefined) {
-    list = new Array(PORTAL_TARGETS).fill(null);
+    list = new Array(PORTAL_TARGETS * 2).fill(null);
     _materials.set(map, list);
   }
-  let material = list[i];
+  const k = nested ? PORTAL_TARGETS + i : i;
+  let material = list[k];
   if (material === null) {
-    const portalTexNode = texture(image, viewportUV);
+    let at = viewportUV;
+    if (nested) {
+      const clip = _viewProj.mul(vec4(positionWorld, 1));
+      const ndc = clip.xy.div(clip.w);
+      // viewportUV's y runs down the screen
+      at = vec2(ndc.x.mul(0.5).add(0.5), ndc.y.mul(-0.5).add(0.5));
+    }
+    const portalTexNode = texture(image, at);
     const shape = texture(map, uv());
     const m = new MeshBasicNodeMaterial({
       alphaTest: 0.5,
+      // the sprite's quad winds either way (glCreateSpriteMaterial)
+      side: THREE.DoubleSide,
       fog: false,
       toneMapped: false,
     }) as PortalMaterial;
@@ -144,7 +183,7 @@ export function rPortalMaterial(
     m.polygonOffsetFactor = -1;
     m.polygonOffsetUnits = -1;
     m.userData = { portalTexNode };
-    material = list[i] = m;
+    material = list[k] = m;
   }
   // a target made again at another size has the same texture
   material.userData.portalTexNode.value = image;
