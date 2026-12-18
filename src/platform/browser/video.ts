@@ -16,6 +16,7 @@ import {
   vid,
   VID_GRADES,
   type VidDriver,
+  type VidRenderer,
   vidRendererSetting,
   vidSetPalette,
   vidState,
@@ -204,6 +205,52 @@ export function vidParseRenderer(search: string): string | null {
   return urlCfgRenderer(new URLSearchParams(search));
 }
 
+// A browser that doesn't answer about VR in this long starts as it would
+// without a headset
+const XR_PROBE_MS = 2000;
+
+// An Android phone's browser. A headset's says "VR Safari", with or without
+// "Mobile" before it, and a tablet's plain "Safari".
+function vidIsAndroidPhone(userAgent: string): boolean {
+  return userAgent.includes("Android") && userAgent.includes("Mobile Safari/");
+}
+
+/**
+ * Web-only: whether to make the renderer on WebGL2. preferred is ?renderer=,
+ * setting is Options > Video's. Under 'auto' a device with immersive VR gets
+ * WebGL2: three's WebGPU backend can't present to a WebXR session without the
+ * "webgpu" session feature. It is asked before the renderer is made, since a
+ * canvas can't switch backends afterwards. Android phones are not asked: their
+ * Cardboard support would answer yes with no headset.
+ */
+export async function vidChooseWebGL(
+  preferred: string | null,
+  setting: VidRenderer,
+  xr: Pick<XRSystem, "isSessionSupported"> | null | undefined,
+  userAgent: string,
+  timeoutMs: number = XR_PROBE_MS,
+): Promise<boolean> {
+  const chosen = preferred ?? setting;
+  if (chosen !== "auto") return chosen === "webgl";
+  if (xr === null || xr === undefined || vidIsAndroidPhone(userAgent)) {
+    return false;
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      xr.isSessionSupported("immersive-vr"),
+      new Promise<boolean>((done) => {
+        timer = setTimeout(done, timeoutMs, false);
+      }),
+    ]);
+  } catch {
+    return false; // refused, as in a frame without "xr-spatial-tracking"
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // vidInit
 //
 // Called at startup to set up translation tables.
@@ -211,8 +258,10 @@ export function vidParseRenderer(search: string): string | null {
 // so it must be copied off if the video driver will need it again.
 //
 // For browser: creates a canvas and initializes Three.js WebGPURenderer
-// (automatically falling back to WebGL2 when WebGPU is unavailable, or when
-// ?renderer=webgl or else Options > Video asks for it).
+// (automatically falling back to WebGL2 when WebGPU is unavailable). WebGL2 is
+// also used when ?renderer=webgl or else Options > Video asks for it, and when
+// neither chooses and the device has immersive VR, Android phones aside
+// (vidChooseWebGL).
 
 /** @see WinQuake/gl_vidnt.c VID_Init */
 export async function vidInit(
@@ -272,10 +321,14 @@ export async function vidInit(
   const search = window.location !== undefined && window.location !== null ?
     window.location.search :
     "";
-  const preferredRenderer = vidParseRenderer(search);
   const useWebGL = forceWebGL !== null ?
     forceWebGL === true :
-    (preferredRenderer ?? vidRendererSetting()) === "webgl";
+    await vidChooseWebGL(
+      vidParseRenderer(search),
+      vidRendererSetting(),
+      navigator.xr,
+      navigator.userAgent,
+    );
 
   // Web-only: ?scale= renders the 3D view below screen resolution (see
   // vidParseRenderScale), into a smaller target (post_process.ts). The

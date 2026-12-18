@@ -92,7 +92,9 @@ never goes round.
 
 Options, Video has the **Renderer** choice: automatic, WebGPU or WebGL2
 (`icaro_renderer` in the browser's storage; `?renderer=` wins over it). A change
-applies after a reload. Automatic and WebGPU start the same way today.
+applies after a reload. Automatic takes WebGL2 where the browser reports
+immersive VR, Android phones excepted (see [mobile](mobile.md#vr)), and WebGPU
+otherwise, where there is one.
 
 ## Features
 

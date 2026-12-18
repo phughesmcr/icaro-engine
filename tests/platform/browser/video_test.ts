@@ -2,7 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
-import { assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -17,6 +17,7 @@ const {
   vidRecreateRenderer,
   vidSetTestCanvas,
   vidShutdown,
+  vidChooseWebGL,
 } = await import("../../../src/platform/browser/video.ts");
 const {
   vidSetPalette,
@@ -584,4 +585,42 @@ Deno.test("vidRecreateRenderer makes no renderer without an adapter", async () =
     assertEqual(gpu.requests, 2, "one retry, no more");
     assertEqual(made.length, 0, "three is not asked, so it can't fall back");
   });
+});
+
+Deno.test("automatic picks WebGL2 only where there is immersive VR", async () => {
+  const asked = [];
+  const xr = (answer) => ({
+    isSessionSupported(mode) {
+      asked.push(mode);
+      return answer;
+    },
+  });
+  const headset = xr(Promise.resolve(true));
+  const agent = (platform, end) =>
+    `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) ` +
+    `Chrome/138.0.0.0 ${end}/537.36`;
+  const quest = agent("X11; Linux x86_64; Quest 3", "VR Safari");
+  const questMobile = agent("Linux; Android 12; Quest 3", "Mobile VR Safari");
+  const phone = agent("Linux; Android 10; K", "Mobile Safari");
+
+  // a choice stands, and nothing is asked
+  assertEquals(await vidChooseWebGL(null, "webgpu", headset, quest), false);
+  assertEquals(await vidChooseWebGL(null, "webgl", headset, quest), true);
+  assertEquals(await vidChooseWebGL("webgpu", "webgl", headset, quest), false);
+  assertEquals(await vidChooseWebGL("webgl", "auto", headset, quest), true);
+  // an Android phone's yes is its Cardboard support, so it isn't asked
+  assertEquals(await vidChooseWebGL(null, "auto", headset, phone), false);
+  assertEquals(await vidChooseWebGL(null, "webgl", headset, phone), true);
+  assertEquals(asked, []);
+
+  assertEquals(await vidChooseWebGL(null, "auto", headset, quest), true);
+  assertEquals(asked, ["immersive-vr"]);
+  assertEquals(await vidChooseWebGL(null, "auto", headset, questMobile), true);
+  const no = xr(Promise.resolve(false));
+  assertEquals(await vidChooseWebGL(null, "auto", no, quest), false);
+  assertEquals(await vidChooseWebGL(null, "auto", undefined, quest), false);
+  const refused = xr(Promise.reject(new Error("SecurityError")));
+  assertEquals(await vidChooseWebGL(null, "auto", refused, quest), false);
+  const silent = xr(new Promise(() => {}));
+  assertEquals(await vidChooseWebGL(null, "auto", silent, quest, 1), false);
 });
