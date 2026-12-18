@@ -1305,13 +1305,19 @@ function portalWorld() {
   return { hulls: [hull(0, 128, 192), hull(24, 112, 208)] };
 }
 
-const FLOOR_PORTAL = 0;
-
 /** The pair, each its hole's size square: the floor's may be smaller */
 function portalPair(floorSize = 128) {
   return [
     { origin: [-256, 0, 0], angles: [-90, 0, 0], size: floorSize, partner: 1 },
     { origin: [192, 0, 64], angles: [0, 0, 0], size: 128, partner: 0 },
+  ];
+}
+
+/** Two portals in the floor, 444 apart: they share a plane */
+function floorPair() {
+  return [
+    { origin: [-256, 0, 0], angles: [-90, 0, 0], size: 128, partner: 1 },
+    { origin: [-700, 0, 0], angles: [-90, 0, 0], size: 128, partner: 0 },
   ];
 }
 
@@ -1348,14 +1354,34 @@ function portalPairTransform(portals) {
   };
 }
 
-/** A walker in portalWorld with the pair as physents, last, as the sides add them */
-function portalMoveState(origin, angles, forwardmove, portals = portalPair()) {
+/**
+ * A walker in portalWorld with the pair as physents, after boxes (each
+ * [origin, mins, maxs]): portals last, as the sides add them
+ */
+function portalMoveState(
+  origin,
+  angles,
+  forwardmove,
+  portals = portalPair(),
+  boxes = [],
+) {
   const state = worldMove(portalWorld(), origin, forwardmove, 0);
   state.portalTransform = portalPairTransform(portals);
-  state.numphysent = 1 + portals.length;
+  for (let i = 0; i < boxes.length; i++) {
+    const pe = state.physents[1 + i];
+    pe.model = null;
+    pe.isportal = false;
+    pe.info = 10 + i;
+    pe.contents = 0;
+    pe.origin.set(boxes[i][0]);
+    pe.mins.set(boxes[i][1]);
+    pe.maxs.set(boxes[i][2]);
+  }
+  const first = 1 + boxes.length;
+  state.numphysent = first + portals.length;
   for (let i = 0; i < portals.length; i++) {
     const p = portals[i];
-    const pe = state.physents[1 + i];
+    const pe = state.physents[first + i];
     const half = p.size / 2;
     pe.model = null;
     pe.isportal = true;
@@ -1365,7 +1391,7 @@ function portalMoveState(origin, angles, forwardmove, portals = portalPair()) {
     pe.origin.set(p.origin);
     pe.angles.set(p.angles);
     // a portal's box is thin along its normal and its hole's size across
-    if (i === FLOOR_PORTAL) {
+    if (p.angles[0] === -90) {
       pe.mins.set([-half, -half, -8]);
       pe.maxs.set([half, half, 0]);
     } else {
@@ -1481,19 +1507,33 @@ Deno.test("a player stopped at a portal with no transform goes no further", () =
 });
 
 Deno.test("a box over the far portal keeps a player from crossing", () => {
-  const state = portalMoveState([260, 0, 24], [0, 180, 0], 320);
-  // a door shut over the floor portal, after the portals as any physent
-  const door = state.physents[state.numphysent++];
-  door.model = null;
-  door.isportal = false;
-  door.info = 9;
-  door.contents = 0;
-  door.origin.set([-256, 0, 0]);
-  door.mins.set([-64, -64, 0]);
-  door.maxs.set([64, 64, 8]);
+  // a door shut over the floor portal
+  const door = [[-256, 0, 0], [-64, -64, 0], [64, 64, 8]];
+  const state = portalMoveState(
+    [260, 0, 24],
+    [0, 180, 0],
+    320,
+    portalPair(),
+    [door],
+  );
   runUntilStill(state);
-  assert(state.origin[0] > 190, `not through: ${state.origin}`);
+  // into the near hole, as far as the portal
+  assertNear(state.origin[0], 192, 0.1, `at the portal: ${state.origin}`);
   assert(!state.crossedPortal, "no crossing");
+});
+
+Deno.test("a player falls through either of two portals in one floor to the other", () => {
+  const portals = floorPair();
+  for (const [from, to] of [[0, 1], [1, 0]]) {
+    const [x, y] = portals[from].origin;
+    const state = portalMoveState([x, y, 80], [90, 0, 0], 0, portals);
+    state.velocity.set([0, 0, -300]);
+    let moves = 0;
+    runUntil(state, (s) => s.crossedPortal || ++moves > 50);
+    assert(state.crossedPortal, `crossed from ${from}`);
+    assertNear(state.origin[0], portals[to].origin[0], 1, `out of ${to}`);
+    assert(state.velocity[2] > 250, `moving up: ${state.velocity}`);
+  }
 });
 
 Deno.test("a player standing half in a wall portal stands on the floor beside the hole", () => {

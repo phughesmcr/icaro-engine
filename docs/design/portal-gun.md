@@ -221,11 +221,14 @@ Findings that change the later stages:
   clipped by the player's origin only, so a box portal can be crossed.
 - Every committed move follows a portal: the fly move, the ground move's
   direct move, steps and press-down, the step-slide move and the unstick
-  slide. The categorize, ground and unstick probes take a portal for open
-  air. A move stops once it has crossed.
+  slide. The water step and the unstick push don't; the next move crosses.
+  The categorize, ground and unstick probes take a portal for open air
+  (FTE's categorize crosses). A move stops once it has crossed.
+- The exit portal is the nearest one, other than the entry, whose plane the
+  exit lies on; two portals in one floor share a plane.
 - The exit offset is moved into the exit hole.
 - A crossing sets `PlayerMove.crossedPortal` and turns `angles`; the server
-  writes them to `v_angle`. `.oldorigin` is not set while the box is in a
+  writes them to `v_angle` unless `.fixangle` is set, as FTE does. `.oldorigin` is not set while the box is in a
   hole.
 - `playerMove` and #347 do nothing when called from a running move.
 - Tests: `tests/sim/pmove/pmove_test.ts` and

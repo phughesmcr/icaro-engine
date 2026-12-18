@@ -332,7 +332,7 @@ export function svPlayerGravity(ent: Edict): number {
  * ground physent's edict; left as it was in the air), the water level and
  * type, and .oldorigin where the box is clear (not just through a portal's
  * hole), for svCheckStuck. A move through a portal turns .v_angle as it
- * turned the view (FTE's pmove.angles).
+ * turned the view (FTE's pmove.angles), unless .fixangle is set.
  *
  * The client's view isn't turned with it: the next move's angles are the
  * client's own again. Stage 3 of docs/design/portal-gun.md sends the turn.
@@ -366,7 +366,8 @@ export function svPmoveWriteBack(client: Client | null, ent: Edict): void {
   ent.v.waterlevel = pmGetWaterLevel(s);
   ent.v.watertype = pmGetWaterType(s);
   if (pmTestPlayerPosition(s, s.origin, true)) ent.v.oldorigin.set(s.origin);
-  if (s.crossedPortal) ent.v.v_angle.set(s.angles);
+  // FTE: not over a turn QuakeC set (a teleport's) this frame
+  if (s.crossedPortal && ent.v.fixangle === 0) ent.v.v_angle.set(s.angles);
 }
 
 // The edicts each running move's solid touches go to, a frame per move

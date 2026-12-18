@@ -477,8 +477,9 @@ let frametime = 0;
 /** A walking jump that waits for the move's friction and acceleration */
 let jumpPending = false;
 /**
- * The bound state's first portal physent, numphysent for none (portals are
- * last). pmBind sets it.
+ * The bound state's first portal physent, numphysent for none. pmBind sets
+ * it: only the portals after the last physent that is none count, so a side
+ * must list its portals last.
  */
 let firstPortal = 0;
 /** Whether a playerMove is running (pmMoveRunning) */
@@ -1137,6 +1138,11 @@ function tracePlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
  * tracePlayerMove for a test that moves nothing: the ground, an edge, room
  * ahead. A portal it reaches is not hit: the player goes on into it (a
  * player within a unit of a floor portal's plane isn't on the ground).
+ *
+ * Deviation: FTE's categorize trace is PM_PlayerTracePortals, which can turn
+ * the velocity and view of a player who doesn't move; here only a move that
+ * goes into the portal crosses it.
+ * @see FTEQW engine/common/pmove.c PM_CategorizePosition
  */
 function tracePlayerProbe(start: Vec3Read, end: Vec3Read): PmTrace {
   const trace = tracePlayerMove(start, end);
@@ -1195,26 +1201,30 @@ function roundEighth(v: Float32Array): void {
 }
 
 /**
- * Moves an exit origin into the hole of the portal it came out on, the
- * portal physent whose plane is nearest within a unit, so the box fits:
- * inside each edge by 24 units, as the hole is cut (portal.ts).
+ * Moves an exit origin into the hole of the portal it came out on, so the
+ * box fits: inside each edge by 24 units, as the hole is cut (portal.ts).
+ * That portal is the nearest physent but entry whose plane is within a unit
+ * (two portals on one floor share a plane).
  *
  * Not in FTE, whose pmove holes are all 128 square: with each hole its own
  * size, a player who enters one near its edge would not fit the other at the
  * same place, and FTE refuses the crossing.
  */
-function moveIntoExitHole(o: Float32Array): void {
+function moveIntoExitHole(o: Float32Array, entry: PhysEnt): void {
   let best = -1;
-  let bestDist = 1;
+  let bestDist = Infinity;
   for (let j = firstPortal; j < pmove.numphysent; j++) {
     const pe = pmove.physents[j];
+    if (pe === entry) continue;
     angleVectors(pe.angles, _pmPortalExitF, _pmPortalExitR, _pmPortalExitU);
-    const d = Math.abs(
-      (o[0] - pe.origin[0]) * _pmPortalExitF[0] +
-        (o[1] - pe.origin[1]) * _pmPortalExitF[1] +
-        (o[2] - pe.origin[2]) * _pmPortalExitF[2],
-    );
-    if (d <= bestDist) {
+    const dx = o[0] - pe.origin[0];
+    const dy = o[1] - pe.origin[1];
+    const dz = o[2] - pe.origin[2];
+    const plane = dx * _pmPortalExitF[0] + dy * _pmPortalExitF[1] +
+      dz * _pmPortalExitF[2];
+    if (Math.abs(plane) > 1) continue;
+    const d = dx * dx + dy * dy + dz * dz;
+    if (d < bestDist) {
       best = j;
       bestDist = d;
     }
@@ -1270,7 +1280,7 @@ function portalTransit(pe: PhysEnt, org: Vec3Read, move: Vec3Read): boolean {
       return false;
     }
   }
-  moveIntoExitHole(o);
+  moveIntoExitHole(o, pe);
   roundEighth(o);
   // the far side may be blocked: back out
   if (!testPlayerPosition(o, true)) return false;
@@ -1333,6 +1343,8 @@ function tracePlayerPortals(start: Vec3Read, end: Vec3Read): PmTrace {
   vectorCopy(_pmPortalOrg, _pmPortalFrom);
   vectorAdd(_pmPortalFrom, _pmPortalMove, _pmPortalMove);
   const exit = tracePlayerMove(_pmPortalFrom, _pmPortalMove);
+  // a crossing that can't move the player isn't one
+  if (exit.startsolid || exit.allsolid) return first;
   roundEighth(exit.endpos);
   if (!testPlayerPosition(exit.endpos)) return first;
   tookPortal = first.fraction;

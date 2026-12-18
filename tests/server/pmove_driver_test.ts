@@ -609,6 +609,12 @@ Deno.test("a player walks through a portal by its camera_transform, turned with 
     assert(svPmove.velocity[1] > 0, `turned left: ${svPmove.velocity}`);
     assert(svPmove.origin[0] < spot[0] - 30, `out back: ${svPmove.origin}`);
     assertNear(ent.v.v_angle[1], 90, 1e-3, "v_angle turned");
+
+    // not over a turn QuakeC has set this frame
+    ent.v.v_angle.set([0, 45, 0]);
+    ent.v.fixangle = 1;
+    svPmoveWriteBack(client, ent);
+    assertJson([...ent.v.v_angle], [0, 45, 0], ".fixangle: v_angle kept");
   } finally {
     qcvm.prBuiltins[builtin] = saved;
     svInput.msec = 0;
@@ -617,6 +623,7 @@ Deno.test("a player walks through a portal by its camera_transform, turned with 
     ent.v.origin.set(start);
     ent.v.velocity.set([0, 0, 0]);
     ent.v.v_angle.set([0, 0, 0]);
+    ent.v.fixangle = 0;
     ent.v.flags = 0;
     client.cmd.forwardmove = 0;
   }
