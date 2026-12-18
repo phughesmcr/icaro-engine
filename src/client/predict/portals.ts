@@ -28,6 +28,14 @@ import type { PlayerMove } from "../../sim/pmove/pmove.ts";
 import { mod_sprite, SPR_ORIENTED } from "../../sim/model/types.ts";
 import type { MSprite } from "../../sim/model/types.ts";
 import { EntityState } from "../../sim/entity_types.ts";
+import {
+  newPortalTransform,
+  portalKey,
+  portalTransformDir,
+  portalTransformPoint,
+  portalTransformSet,
+} from "../../sim/portal_pair.ts";
+import type { PortalTransform } from "../../sim/portal_pair.ts";
 import type { PacketEntities } from "../../net/protocol/protocol_defs.ts";
 import { cl } from "../session.ts";
 
@@ -36,13 +44,17 @@ export const PORTAL_DEPTH = 8;
 /** The most portals one packet's are looked through for */
 const MAX_PORTALS = 32;
 
-const _number = new Int32Array(MAX_PORTALS);
 const _key = new Int32Array(MAX_PORTALS);
 const _size = new Float32Array(MAX_PORTALS);
-const _origin = new Float32Array(MAX_PORTALS * 3);
-const _angles = new Float32Array(MAX_PORTALS * 3);
-// forward, right, up of each
-const _axes = new Float32Array(MAX_PORTALS * 9);
+const _origin: Float32Array[] = [];
+const _angles: Float32Array[] = [];
+// through each portal to its partner
+const _transform: PortalTransform[] = [];
+for (let i = 0; i < MAX_PORTALS; i++) {
+  _origin.push(new Float32Array(3));
+  _angles.push(new Float32Array(3));
+  _transform.push(newPortalTransform());
+}
 const _partner = new Int32Array(MAX_PORTALS);
 let _count = 0;
 
@@ -53,10 +65,10 @@ const _u = new Float32Array(3);
 
 /**
  * The hole's side for a packet entity that is a portal, or 0: an oriented
- * sprite with a skin of 1 to 255
+ * sprite with a pair key in its skin (portal_pair.ts portalKey)
  */
 function portalSize(state: EntityState): number {
-  if (state.skin < 1 || state.skin > 255) return 0;
+  if (portalKey(state.skin) === 0) return 0;
   const model = cl.modelPrecache[state.modelindex];
   if (model == null || model.type !== mod_sprite) return 0;
   const sprite = model.cache.data as MSprite | null;
@@ -79,17 +91,10 @@ export function clAddPortals(state: PlayerMove, pak: PacketEntities): void {
     const size = portalSize(s);
     if (!(size > 0)) continue;
     const at = _count++;
-    _number[at] = s.number;
-    _key[at] = s.skin;
+    _key[at] = portalKey(s.skin);
     _size[at] = size;
-    for (let j = 0; j < 3; j++) {
-      _origin[at * 3 + j] = s.origin[j];
-      _angles[at * 3 + j] = s.angles[j];
-    }
-    angleVectors(s.angles, _f, _r, _u);
-    _axes.set(_f, at * 9);
-    _axes.set(_r, at * 9 + 3);
-    _axes.set(_u, at * 9 + 6);
+    _origin[at].set(s.origin);
+    _angles[at].set(s.angles);
   }
   for (let a = 0; a < _count; a++) {
     _partner[a] = -1;
@@ -101,26 +106,30 @@ export function clAddPortals(state: PlayerMove, pak: PacketEntities): void {
     }
   }
   for (let a = 0; a < _count && state.numphysent < MAX_PHYSENTS; a++) {
-    if (_partner[a] < 0) continue;
+    const to = _partner[a];
+    if (to < 0) continue;
+    portalTransformSet(
+      _transform[a],
+      _origin[a],
+      _angles[a],
+      _origin[to],
+      _angles[to],
+    );
     const pe = state.physents[state.numphysent++];
     pe.model = null;
-    for (let j = 0; j < 3; j++) {
-      pe.origin[j] = _origin[a * 3 + j];
-      pe.angles[j] = _angles[a * 3 + j];
-    }
+    pe.origin.set(_origin[a]);
+    pe.angles.set(_angles[a]);
     pe.size = _size[a];
     pe.info = a;
     pe.contents = 0;
     pe.isportal = true;
     // the box's corners, from the axes: an axis-aligned box that holds them
+    angleVectors(_angles[a], _f, _r, _u);
     const half = _size[a] / 2;
     for (let j = 0; j < 3; j++) {
-      const f = _axes[a * 9 + j];
-      const r = _axes[a * 9 + 3 + j];
-      const u = _axes[a * 9 + 6 + j];
-      const reach = Math.abs(r) * half + Math.abs(u) * half;
+      const reach = Math.abs(_r[j]) * half + Math.abs(_u[j]) * half;
       // forward runs 0 to -PORTAL_DEPTH
-      const back = -f * PORTAL_DEPTH;
+      const back = -_f[j] * PORTAL_DEPTH;
       pe.mins[j] = Math.min(0, back) - reach;
       pe.maxs[j] = Math.max(0, back) + reach;
     }
@@ -129,41 +138,24 @@ export function clAddPortals(state: PlayerMove, pak: PacketEntities): void {
 
 /**
  * pmove's portal transform on the client (pmove.ts PortalTransform): the
- * half turn about up from the portal whose info is `info` to its partner,
- * for the origin and the three directions, in place. False for a portal not
- * in the list or with no partner.
+ * half turn about up from the portal whose info is `info` to its partner
+ * (portal_pair.ts), for the origin and the three directions, in place. False
+ * for a portal not in the list or with no partner.
  * @see FTEQW engine/common/pmove.c PM_PortalTransform
  */
 export function clPortalTransform(
   info: number,
   org: Float32Array,
-  _angles: Float32Array,
+  _view: Float32Array,
   a: Float32Array,
   b: Float32Array,
   c: Float32Array,
 ): boolean {
-  if (info < 0 || info >= _count) return false;
-  const to = _partner[info];
-  if (to < 0) return false;
-  const from = info * 9;
-  const far = to * 9;
-  for (let i = 0; i < 3; i++) org[i] -= _origin[info * 3 + i];
-  turn(org, from, far);
-  for (let i = 0; i < 3; i++) org[i] += _origin[to * 3 + i];
-  turn(a, from, far);
-  turn(b, from, far);
-  turn(c, from, far);
+  if (info < 0 || info >= _count || _partner[info] < 0) return false;
+  const m = _transform[info];
+  portalTransformPoint(org, m, org);
+  portalTransformDir(a, m, a);
+  portalTransformDir(b, m, b);
+  portalTransformDir(c, m, c);
   return true;
-}
-
-/** v from the axes at `from` into the partner's at `far`: (f, r, u) to (-f, -r, u) */
-function turn(v: Float32Array, from: number, far: number): void {
-  const x = v[0], y = v[1], z = v[2];
-  const f = x * _axes[from] + y * _axes[from + 1] + z * _axes[from + 2];
-  const r = x * _axes[from + 3] + y * _axes[from + 4] + z * _axes[from + 5];
-  const u = x * _axes[from + 6] + y * _axes[from + 7] + z * _axes[from + 8];
-  for (let i = 0; i < 3; i++) {
-    v[i] = -f * _axes[far + i] - r * _axes[far + 3 + i] +
-      u * _axes[far + 6 + i];
-  }
 }
