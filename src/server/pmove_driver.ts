@@ -22,6 +22,9 @@ import {
   pmGetWaterType,
   pmTestPlayerPosition,
 } from "../sim/pmove/pmove.ts";
+import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../vm/opcodes.ts";
+import { prExecuteProgram } from "../vm/exec.ts";
+import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
@@ -30,7 +33,7 @@ import {
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } from "../sim/edict_constants.ts";
-import { prEdictNum, prEdictToProg } from "../vm/progs.ts";
+import { prEdictNum, prEdictToProg, prGlobalVector } from "../vm/progs.ts";
 import { prExtfields, prExtfuncs } from "../vm/edict.ts";
 import type { Client } from "./state.ts";
 import { sv, svs } from "./state.ts";
@@ -38,6 +41,7 @@ import { pmAddWorldPhysents } from "../sim/pmove/physents.ts";
 
 /** The server's pmove state, owned here and bound for each move */
 export const svPmove: PlayerMove = createPlayerMove();
+svPmove.portalTransform = svPortalTransform;
 /** The server's movevars, filled for each move (svFillMovevars) */
 export const svMovevars: Movevars = createMovevars();
 
@@ -58,6 +62,7 @@ export function svBuildPhysents(
   world.origin.fill(0);
   world.info = 0;
   world.contents = 0;
+  world.isportal = false;
   state.numphysent = 1;
 
   pmAddWorldPhysents(
@@ -71,6 +76,49 @@ export function svBuildPhysents(
     svs.maxclients,
     1,
   );
+}
+
+/**
+ * pmove's portal transform on the server: the portal's QuakeC
+ * camera_transform, with self the portal, parm0 the origin and parm1 the
+ * view angles, and v_forward, v_right and v_up the three directions. It
+ * returns the moved origin, and leaves the directions turned in the same
+ * globals. False, and nothing run, for a portal with no callback.
+ * @see FTEQW engine/common/pmove.c PM_PortalTransform
+ */
+function svPortalTransform(
+  info: number,
+  org: Float32Array,
+  angles: Float32Array,
+  a: Float32Array,
+  b: Float32Array,
+  c: Float32Array,
+): boolean {
+  const field = prExtfields.camera_transform;
+  if (field < 0 || info < 1 || info >= sv.numEdicts) return false;
+  const portal = prEdictNum(info);
+  if (portal.free) return false;
+  const fn = portal._fieldAccessor.getInt32(field);
+  // PR_ExecuteProgram stops the server for a bad function
+  if (fn <= 0 || fn >= qcvm.prFunctions.length) return false;
+  const g = prGlobalStruct();
+  const self = g.self;
+  try {
+    g.self = prEdictToProg(portal);
+    prGlobalVector(OFS_PARM0).set(org);
+    prGlobalVector(OFS_PARM1).set(angles);
+    g.v_forward = a;
+    g.v_right = b;
+    g.v_up = c;
+    prExecuteProgram(fn);
+    org.set(prGlobalVector(OFS_RETURN));
+    a.set(g.v_forward);
+    b.set(g.v_right);
+    c.set(g.v_up);
+  } finally {
+    g.self = self;
+  }
+  return true;
 }
 
 /**
@@ -282,7 +330,13 @@ export function svPlayerGravity(ent: Edict): number {
  * Writes svPmove's move back to ent and client, before any link or touch:
  * origin and velocity, the ground (FL_ONGROUND and groundentity from the
  * ground physent's edict; left as it was in the air), the water level and
- * type, and .oldorigin where the box is clear, for svCheckStuck. A client's
+ * type, and .oldorigin where the box is clear (not just through a portal's
+ * hole), for svCheckStuck. A move through a portal turns .v_angle as it
+ * turned the view (FTE's pmove.angles), unless .fixangle is set.
+ *
+ * The client's view isn't turned with it: the next move's angles are the
+ * client's own again. Stage 3 of docs/design/portal-gun.md sends the turn.
+ * A client's
  * water jump (FL_WATERJUMP while it runs), jump held and ladder are its own;
  * an edict with no client (a #347 bot) keeps its water jump in
  * teleport_time, as Quakespasm-Spiked does.
@@ -311,7 +365,9 @@ export function svPmoveWriteBack(client: Client | null, ent: Edict): void {
   ent.v.flags = flags;
   ent.v.waterlevel = pmGetWaterLevel(s);
   ent.v.watertype = pmGetWaterType(s);
-  if (pmTestPlayerPosition(s, s.origin)) ent.v.oldorigin.set(s.origin);
+  if (pmTestPlayerPosition(s, s.origin, true)) ent.v.oldorigin.set(s.origin);
+  // FTE: not over a turn QuakeC set (a teleport's) this frame
+  if (s.crossedPortal && ent.v.fixangle === 0) ent.v.v_angle.set(s.angles);
 }
 
 // The edicts each running move's solid touches go to, a frame per move
