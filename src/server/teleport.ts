@@ -109,7 +109,7 @@ export function svPortalTurnNote(
   from: Vec3Read,
   to: Vec3Read,
 ): void {
-  if (client.portalTurnMove === sequence) {
+  if (client.portalTurnMove >= 0 && client.portalTurnMove === sequence) {
     const at = client.teleports & RING_MASK;
     viewTurn(from, to, _turn);
     for (let i = 0; i < 4; i++) _first[i] = client.teleportTurn[at * 4 + i];

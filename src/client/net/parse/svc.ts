@@ -502,7 +502,8 @@ export function clParseSvcIcaroTeleport(_cmd: number) {
   const skip = count > TELEPORT_WRITE_MAX ? count - TELEPORT_WRITE_MAX : 0;
   for (let n = 0; n < count; n++) {
     const e = n < skip ? 0 : n - skip;
-    const kind = msgReadByte();
+    // a kind this client doesn't know is read as a set
+    const kind = msgReadByte() === TURN_PORTAL ? TURN_PORTAL : TURN_SET;
     _turnKinds[e] = kind;
     if (kind === TURN_PORTAL) {
       _turnSequences[e] = msgReadShort() & 0xffff;

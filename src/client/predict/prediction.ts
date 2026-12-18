@@ -455,7 +455,8 @@ for (let i = 3; i < TELEPORT_RING * 4; i += 4) _turnRotation[i] = 1;
 const CROSS_MAX = 8;
 const CROSS_SLACK = 2;
 const _crossSeq = new Int32Array(CROSS_MAX);
-const _crossTurn = new Float64Array(CROSS_MAX * 4);
+// float32, as the server keeps the same turn (teleport.ts)
+const _crossTurn = new Float32Array(CROSS_MAX * 4);
 let _crossCount = 0;
 // the waiting crossings the replay has matched, or run past, so far
 let _crossMatched = 0;
@@ -2170,7 +2171,7 @@ export function clPredictMove(): void {
     clDropView();
     // no replay to match the crossings waiting for their turns with: those
     // the server has not turned the view for are undone all the same
-    if (clReplayBegin()) clRebuildMoves();
+    if (clUndoStaleCrossings()) clRebuildMoves();
     return;
   }
 
@@ -2190,7 +2191,7 @@ export function clPredictMove(): void {
   clSetSolidPlayers(cl.playerentity - 1);
   // last: a physent after them would switch them off (pmove.ts pmBind)
   clAddPortalsOfPacket();
-  const undone = clReplayBegin();
+  clReplayBegin();
 
   // The server sends the view player's movetype with its playerinfo
   _clPredmovetype = _clServermovetype;
@@ -2219,7 +2220,10 @@ export function clPredictMove(): void {
 
   // Before the view below, which shares the scratch state
   const newest = to !== null ? to.sequence : incomingSequence;
-  clReplayEnd(newest, undone);
+  clReplayEnd(newest);
+  // the view's angles as the replay's crossings left them (the gun's, the
+  // view's roll)
+  vectorCopy(cl.viewangles, clSimangles);
   _viewOnLadder = (to ?? from).playerstate.onladder;
   if (i !== UPDATE_BACKUP - 1) {
     clCorrectView(newest);
@@ -2375,11 +2379,11 @@ export function clTeleportCount(): number {
  * - a TURN_SET (svc_setangle's) sets the view, by `takeSet` with its index,
  *   and the crossings waiting for their turns are forgotten: the view is set
  *   whatever they did;
- * - a crossing stands for the oldest waiting crossing the prediction turned
- *   the view by, if that one is no more than CROSS_SLACK moves after it, and
- *   the view is turned by the difference between the two turns (none, unless
- *   the portal moved); else the prediction missed it and the view is turned
- *   by it.
+ * - a crossing stands for the waiting crossing the prediction turned the
+ *   view by that is nearest its move, no more than CROSS_SLACK moves either
+ *   side (the older of two as near), and the view is turned by the
+ *   difference between the two turns (none, unless the portal moved); else
+ *   the prediction missed it and the view is turned by it.
  * Then the commands are turned for the turns since they were made, as the
  * server will turn them (clRebuildMoves), so their replay goes the way the
  * server runs them.
@@ -2429,7 +2433,8 @@ export function clTeleportNote(
       if (Math.abs(_crossBack[3]) < TURN_SAME) clTurnView(_crossBack);
       clForgetCrossing(c);
     } else {
-      // one the prediction missed
+      // one the prediction missed (normalised: a bad one is none)
+      quatThen(TURN_NONE, _crossBack, _crossBack);
       clTurnView(_crossBack);
     }
   }
@@ -2440,6 +2445,7 @@ export function clTeleportNote(
 // cos of half the angle under which two turns are taken for one (0.01 deg)
 const TURN_SAME = Math.cos(0.01 * Math.PI / 360);
 const _crossInverse = new Float64Array(4);
+const TURN_NONE = new Float64Array([0, 0, 0, 1]);
 
 /**
  * The waiting crossing nearest command seq, no more than CROSS_SLACK from
@@ -2579,13 +2585,23 @@ function clReplayCrossing(frame: Frame): void {
 }
 
 /**
- * Before a replay: the crossings the server has not turned the view for by
- * CROSS_SLACK moves after it ran theirs were undone, and are turned back.
- * Those it has run, which the replay doesn't, wait for their turns as they
- * are; the replay's crossings are matched with the rest. True if any was
- * turned back.
+ * Before a replay: the replay's crossings are matched with every waiting
+ * one, those of acknowledged moves too. The server's turn for a crossing
+ * comes with the acknowledgement of its move (datagram.ts), so one still
+ * waiting there is one the server hasn't made, or not yet: the replay from
+ * the acknowledged state finds it a move or two later, or not at all
+ * (clReplayEnd)
  */
-function clReplayBegin(): boolean {
+function clReplayBegin(): void {
+  _crossMatched = 0;
+}
+
+/**
+ * Without a replay (prediction off): the crossings the server has not turned
+ * the view for CROSS_SLACK moves after their own was acknowledged are turned
+ * back. True if any was.
+ */
+function clUndoStaleCrossings(): boolean {
   let changed = false;
   while (_crossCount > 0 && _crossSeq[0] + CROSS_SLACK <= incomingSequence) {
     clCrossingInverse(0, _crossBack);
@@ -2593,18 +2609,15 @@ function clReplayBegin(): boolean {
     clForgetCrossing(0);
     changed = true;
   }
-  _crossMatched = 0;
-  while (
-    _crossMatched < _crossCount && _crossSeq[_crossMatched] <= incomingSequence
-  ) _crossMatched++;
   return changed;
 }
 
 /**
- * After a replay up to command `last`, with clReplayBegin's result: the
- * waiting crossings up to it that the replay made no more are turned back
+ * After a replay up to command `last`: the waiting crossings up to it that
+ * the replay made no more are turned back
  */
-function clReplayEnd(last: number, changed: boolean): void {
+function clReplayEnd(last: number): void {
+  let changed = false;
   while (_crossMatched < _crossCount && _crossSeq[_crossMatched] <= last) {
     clCrossingInverse(_crossMatched, _crossBack);
     clTurnView(_crossBack);

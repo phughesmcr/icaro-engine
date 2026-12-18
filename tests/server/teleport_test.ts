@@ -10,6 +10,10 @@ import {
   svTeleportWrite,
 } from "../../src/server/teleport.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
+import { netMessage } from "../../src/net/framing.ts";
+import { msgState } from "../../src/net/msg_state.ts";
+import { msgBeginReading, msgReadByte } from "../../src/net/msg_read.ts";
+import { clParseSvcIcaroTeleport } from "../../src/client/net/parse/svc.ts";
 import {
   svc_icaro_teleport,
   TELEPORT_RING,
@@ -296,6 +300,63 @@ Deno.test("a move that says it saw a turn not numbered yet is not turned", () =>
   const look = new Float32Array([12, 34, 0]);
   svTeleportTurn(fresh, 200, 0, look);
   assert(look.every(Number.isFinite), `turned to ${look}`);
+});
+
+Deno.test("the turns svTeleportWrite sends are read back as written, and turn the moves as the server does", () => {
+  clResetPrediction();
+  const client = new Client();
+  svTeleportReset(client);
+  const saved = [netMessage.data, netMessage.maxsize, netMessage.cursize];
+  const savedCommon = msgState.netMessage;
+  try {
+    const cmd = {
+      msec: 13,
+      angles: new Float32Array([clQuantizeAngle(20), clQuantizeAngle(33), 0]),
+      forwardmove: 0,
+      sidemove: 0,
+      upmove: 0,
+      buttons: 0,
+    };
+    for (let i = 0; i < 3; i++) clStoreCommand(cmd, 0);
+    svTeleportNote(client, player([20, 33, 0], [0, 270, 0]));
+    svPortalTurnNote(client, 1, [0, 270, 0], [-40, 10, 0]);
+    const msg = writeBuf();
+    svTeleportWrite(client, msg);
+
+    msgState.netMessage = netMessage;
+    netMessage.data = msg.data.slice(0, msg.cursize);
+    netMessage.maxsize = msg.cursize;
+    netMessage.cursize = msg.cursize;
+    msgBeginReading();
+    assert(msgReadByte() === svc_icaro_teleport, "svc");
+    clParseSvcIcaroTeleport(svc_icaro_teleport);
+    assert(!msgState.msgBadRead, "read past the end");
+    assert(msgState.msgReadCount === msg.cursize, "all of it read");
+    assert(clTeleportCount() === 2, `count ${clTeleportCount()}`);
+    for (let s = 0; s < 3; s++) {
+      const frame = clGetFrame(s);
+      const server = Float32Array.from(frame.sentAngles);
+      svTeleportTurn(client, frame.teleports, frame.predicted, server);
+      assert(
+        frame.cmd.angles.every((a, i) => a === server[i]),
+        `move ${s}: client ${frame.cmd.angles}, server ${server}`,
+      );
+    }
+  } finally {
+    [netMessage.data, netMessage.maxsize, netMessage.cursize] = saved;
+    msgState.netMessage = savedCommon;
+    clResetPrediction();
+  }
+});
+
+Deno.test("a crossing before the client's first move is a turn of its own", () => {
+  const client = new Client();
+  svTeleportReset(client);
+  svTeleportNote(client, player([0, 0, 0], [0, 90, 0]));
+  // no move yet: its sequence and the crossing's are both -1
+  svPortalTurnNote(client, client.moveSequence, [0, 0, 0], [0, 90, 0]);
+  assert(client.teleports === 2, `count ${client.teleports}`);
+  assert(client.teleportTurn[4 + 1] === 90, "the set's turn kept");
 });
 
 Deno.test("turnView of a quaternion matches the turn between two views", () => {

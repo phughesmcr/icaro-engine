@@ -256,8 +256,9 @@ Findings that change the later stages:
   each replay's (`clReplayCrossing`), so a correction that moves one to
   another move, or turns it otherwise, turns the view only by the
   difference. One the replay no longer makes (the portal moved or closed) is
-  turned back at once. One the server has run is turned back if no turn has
-  come for it once the move two after it is acknowledged (`clReplayBegin`).
+  turned back at once. Acknowledged moves' crossings still waiting are
+  matched too: the server's turn comes with the acknowledgement of its move,
+  so one still waiting is one the server makes later, or never.
   The server's turn for a crossing, matched by its move to within two, turns
   the view only by any difference from the predicted turn. A crossing the
   prediction missed turns the view when the server's turn comes. A set turn
@@ -294,13 +295,25 @@ Findings that change the later stages:
     later runs turned on the server too.
   - Moves made after an undone crossing still count it as predicted, on both
     sides, so a later crossing in them is left out of their turn.
+  - Turns are matched by count, not by crossing: a move whose client missed
+    a crossing and predicted a later one is run with the later one's turn
+    in place of the first's, on both sides, until the client catches up.
+  - More than 8 turns unseen (`TELEPORT_WRITE_MAX`): the client takes the
+    ones it never got as no turn, so its late moves can differ from the
+    server's.
+  - The client's portals have byte angles, the server's exact vectors, so a
+    pair at angles off multiples of 90 degrees predicts a turn up to about
+    1.4 degrees off, which the server's turn then corrects.
+  - A crossing's turn is the same on both sides only if `Math.sin`, `cos`
+    and `atan2` round alike in the browser and in Deno; a set's is addition.
+  - In WebXR the crossing's roll doesn't ease (`vCalcViewRoll` skips it).
   - A turn that leaves the view past `cl_minpitch`/`cl_maxpitch` is clamped by
     the next input frame.
   - A view straight up or down has no yaw of its own, so a turn back from
     there (an undone crossing) may leave it rolled about its forward.
 - **Netplay scenario:** `tools/netplay/scenarios/portal.js`, a fall through
   a floor portal and out of a wall, then a walk out of it, on the portal game
-  at a 60 Hz tick: at 0, 100 and 200 ms the player walks 318 to 321 units out
+  at a 60 Hz tick: at 0, 100 and 200 ms the player walks 320 to 322 units out
   of the wall in the 1.2 s after the crossing, none across, with prediction
   errors under 0.7 units. `content/portal/tests/portal_test.js` checks the
   client's pair, box and turn against `portal.qc`'s.

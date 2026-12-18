@@ -2556,17 +2556,24 @@ Deno.test("a predicted crossing the server never made is turned back", () => {
   });
 });
 
-Deno.test("a crossing the server has run waits a while for its turn", () => {
+Deno.test("a crossing the server makes a move later than predicted turns the view once", () => {
   withPortals(() => {
     const crossed = fallThrough();
     for (let n = 0; n < 3; n++) fallCommand();
-    // the server ran it, and is through: the replay crosses no more
-    const at = clGetFrame(crossed).playerstate;
+    // the server ran the crossing's move and is not through yet (where the
+    // client was a move before): it crosses in the move after
+    const before = clGetFrame(crossed - 1).playerstate;
     clAcknowledgeCommand(crossed);
-    clSetServerState(at.origin, at.velocity, false);
-    clPredictMove();
-    assertLooks(cl.viewangles, LOOK_OUT, "not yet: the turn may be on its way");
-    clAcknowledgeCommand(crossed + 2);
+    clSetServerState(before.origin, before.velocity, false);
+    const next = fallCommand();
+    assertLooks(cl.viewangles, LOOK_OUT, "turned once");
+    assertEqual(clGetFrame(next).predicted, 1, "one crossing waiting");
+    // the replay no longer crosses at all: turned back
+    clSetServerState(
+      new Float32Array([-256, 0, 2000]),
+      new Float32Array(3),
+      false,
+    );
     clPredictMove();
     assertLooks(cl.viewangles, LOOK_DOWN, "turned back");
   });

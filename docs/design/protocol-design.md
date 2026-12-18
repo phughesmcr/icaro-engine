@@ -313,9 +313,11 @@ or clientdata bit or an escape id is a new revision, whatever its size.
   turn. The client turns its view when it predicts a crossing. The server's
   turn for it, matched by its move to within two, turns the view again only
   by any difference between the two turns. A crossing the client missed turns
-  the view when the turn comes. One the client's replay no longer makes is
-  turned back at once, and one the server has run but sent no turn for is
-  turned back two acknowledged moves after it. A set forgets the crossings
+  the view when the turn comes. The turn comes in the datagram that
+  acknowledges its move, so a crossing still waiting is matched with the
+  replay's from the acknowledged state, which may find it a move or two
+  later; one the replay no longer makes is turned back at once. A set
+  forgets the crossings
   still waiting (`src/server/teleport.ts`,
   `src/client/predict/prediction.ts`, `src/sim/teleport_turn.ts`).
   A deviation from FTEQW, which has no high-ping turn: its client corrects a
