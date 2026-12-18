@@ -264,7 +264,8 @@ the frame before's images, so the depth isn't bounded; the server finds the
 partner by key and doesn't run `camera_transform`.
 
 **The entity contract stage 5 follows.** No wire change and no CSQC: the
-client finds a portal and its partner from entity state alone.
+client's view (stage 4) and prediction (stage 3) find a portal and its partner
+from entity state alone.
 - **The surface is the `SOLID_PORTAL` edict**, drawn with an oriented sprite
   (`SPR_ORIENTED`, type 3). The sprite lies in the plane of the portal's
   `angles` and faces their forward, out of the surface, as `portalCSG` reads
@@ -277,8 +278,16 @@ client finds a portal and its partner from entity state alone.
 - **The transform is a half turn about the portal's up:** (f, r, u) in this
   portal's axes comes out at (-f, -r, u) in the partner's.
   `camera_transform` does the same, or the view and the crossing disagree.
+- **Hole:** square, its side `.impulse`, which isn't sent, so the sprite's
+  frame width times `scale` is the side exactly (a 128-texel frame at scale 1
+  for a side of 128). `mins`/`maxs` are the box of the hole's square in the
+  plane and 8 units behind the face, axis-aligned, which the client builds the
+  same way from `origin` and `angles` for prediction.
+- **Paired:** `SOLID_PORTAL` only while the partner is open, `SOLID_NOT`
+  alone. The client treats a portal as solid only while its partner is in the
+  same snapshot, which the server's PVS (below) sends.
 - **Texels:** opaque ones show the far side, transparent ones (palette 255)
-  the wall. The frame times `scale` should cover the hole. Where no view is
+  the wall. Where no view is
   drawn (no partner, past `r_portalrecursion`, WebXR, a CSQC view into a
   target), the sprite is the flat fill.
 - **Angles travel as bytes** (1.4°): faces at multiples of 90° are exact.
