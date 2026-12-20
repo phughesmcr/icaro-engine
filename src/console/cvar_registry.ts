@@ -358,6 +358,8 @@ export class CvarRegistry {
   /** Web-only: restores every cvar a remote server changed (`clDisconnect`). */
   restoreServerChanges(): void {
     for (const [name, string] of this.#serverSaved) {
+      // the player's value comes back over a temporary one, which ends with it
+      this.#temporary.delete(name);
       const cvar = this.findVar(name);
       if (cvar === null) continue;
       const changed = cvar.string !== string;
