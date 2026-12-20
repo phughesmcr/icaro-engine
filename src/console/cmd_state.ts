@@ -39,7 +39,7 @@ export type CmdSource = typeof srcClient | typeof srcCommand;
  */
 export type XCommand = (ctx: CmdExecutionContext) => void;
 
-/** Signature of `cmdAddCommand`, passed into `cvarInit` to avoid an import cycle. */
+/** Signature of `cmdAddCommand`, passed to `CvarRegistry.registerCommands` to avoid an import cycle. */
 export type CmdAddCommand = (
   cmdName: string,
   fn: XCommand | null,
@@ -113,16 +113,6 @@ export interface CmdState {
    * @see WinQuake/cmd.c cmd_functions
    */
   cmdFunctions: Map<string, CmdFunction>;
-  /**
-   * Web-only: true while a command from `cbufAddServerText` runs
-   * (`cmd_system.ts`); `cmdFromServer` reads it.
-   */
-  cmdServerText: boolean;
-  /**
-   * Web-only: origin of the running command's text (the `exec` file name or `"console"`).
-   * `cmdTextSource` reads it.
-   */
-  cmdTextSource: string;
 }
 
 /**
@@ -139,8 +129,6 @@ export function createCmdState(): CmdState {
   return {
     cmdAlias: new Map(),
     cmdFunctions: new Map(),
-    cmdServerText: false,
-    cmdTextSource: "console",
   };
 }
 
