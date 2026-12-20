@@ -1590,3 +1590,18 @@ Deno.test("WS: the room server's log says why each join was refused or dropped",
     await captureOutput(() => teardown());
   }
 });
+
+Deno.test("isDead: each WebSocket driver says when its own connection is gone", () => {
+  const sock = (driverdata) => ({ driverdata });
+  assertEqual(client.wsIsDead(sock(null)), true, "client: closed");
+  assertEqual(client.wsIsDead(sock({ connected: true, error: null })), false);
+  assertEqual(client.wsIsDead(sock({ connected: false, error: null })), true);
+  assertEqual(
+    client.wsIsDead(sock({ connected: true, error: new Error() })),
+    true,
+  );
+  assertEqual(server.WS_IsDead(sock(null)), true, "server: closed");
+  assertEqual(server.WS_IsDead(sock({ connected: true })), false);
+  assertEqual(server.WS_IsDead(sock({ connected: false })), true);
+  assertEqual(server.WS_IsDead(sock({ connected: true, dead: true })), true);
+});

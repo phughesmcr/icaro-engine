@@ -61,6 +61,9 @@ Deno.test("a dead connection flags the socket lost", () => {
     qGetMessage: () => alive ? 0 : -1,
     qSendMessage: () => alive ? 1 : -1,
     sendUnreliableMessage: () => alive ? 1 : -1,
+    // what the driver says of its own connection (NetDriver.isDead)
+    isDead: (s) =>
+      s.driverdata.connected === false || s.driverdata.error !== null,
   };
 
   const sock = new net.NetSocket();
@@ -109,6 +112,15 @@ Deno.test("a dead connection flags the socket lost", () => {
       "send fails",
     );
     assertEqual(sock.lost, true, "send after a driver error marks lost");
+
+    // A driver that can't say is dead once its driverdata is null
+    delete net.netDrivers[FAKE_DRIVER].isDead;
+    sock.lost = false;
+    netSendMessage(sock, net_framing.netMessage);
+    assertEqual(sock.lost, false, "no isDead: driverdata is still there");
+    sock.driverdata = null;
+    netSendMessage(sock, net_framing.netMessage);
+    assertEqual(sock.lost, true, "no isDead: driverdata null is dead");
   } finally {
     net.netDrivers[FAKE_DRIVER] = savedDriver;
   }

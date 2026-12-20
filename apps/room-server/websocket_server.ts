@@ -728,6 +728,11 @@ export function WS_CanSendUnreliableMessage(sock: QSocket): boolean {
   return !_unreliableBlocked(sock, conn);
 }
 
+/** Whether this driver has given up on sock's connection (NetDriver.isDead). */
+export function WS_IsDead(sock: QSocket): boolean {
+  return accept.isDead(sock);
+}
+
 /**
  * Close a connection. The socket is detached at once (netClose frees it
  * straight after); queued messages such as the svc_disconnect or kick reason

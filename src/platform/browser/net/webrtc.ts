@@ -1458,7 +1458,7 @@ function _rtcSendHandshakeReply(
 
 /** A pending socket whose transport has died claims no place (netSecretPending). */
 function _rtcPendingLive(sock: QSocket): boolean {
-  return (sock.driverdata as RTCConnection | null)?.dead !== true;
+  return _rtcConnection(sock)?.dead !== true;
 }
 
 /**
@@ -2107,6 +2107,17 @@ function _rtcCheckSendable(conn: RTCConnection): conn is RTCSendable {
   }
 
   return true;
+}
+
+/**
+ * Whether this driver has given up on sock's connection (NetDriver.isDead):
+ * closed, its transport dead, no longer connected, or failed. A message too
+ * large fails a send without it.
+ */
+export function rtcIsDead(sock: QSocket): boolean {
+  const conn = _rtcConnection(sock);
+  return conn === null || _rtcPendingLive(sock) === false ||
+    conn.connected !== true || conn.error !== null;
 }
 
 /** Send a reliable message. SCTP handles ordering and retransmission. */

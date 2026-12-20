@@ -36,6 +36,7 @@
 
 import {
   NET_MAXMESSAGE,
+  type NetDriver,
   netMessageSet,
   netPort,
   type NetReceived,
@@ -104,8 +105,8 @@ interface MsgPortConn {
   closed: boolean;
   /** the peer closed it */
   peerClosed: boolean;
-  /** received DATA envelopes, oldest at head */
-  queue: MsgPortEnvelope[];
+  /** received DATA envelopes, oldest at head; a slot once read is null */
+  queue: (MsgPortEnvelope | null)[];
   head: number;
   /** queuedBytes sent that the peer hasn't read */
   unread: number;
@@ -127,24 +128,12 @@ interface MsgPortDriverOptions {
   searchForHosts?: (xmit: boolean) => void;
 }
 
-/** A NetDriver (src/net/socket.ts) over a MessagePort, plus control. */
-export interface MsgPortDriver {
-  name: string;
+/** A NetDriver (src/net/framing.ts) over a MessagePort, plus control. */
+export interface MsgPortDriver extends NetDriver {
   /** "client" on the page, "server" in the Worker */
   readonly side: "client" | "server";
-  initialized: boolean;
-  init(level: number): boolean;
-  listen(state: boolean): void;
-  searchForHosts(xmit: boolean): void;
   connect(host: string | null): QSocket | null;
-  checkNewConnections(): QSocket | null;
-  qGetMessage(sock: QSocket): NetReceived;
-  qSendMessage(sock: QSocket, data: SizeBufLike): NetSent;
-  sendUnreliableMessage(sock: QSocket, data: SizeBufLike): NetSent;
-  canSendMessage(sock: QSocket): boolean;
-  canSendUnreliableMessage(sock: QSocket): boolean;
-  close(sock: QSocket): void;
-  shutdown(): void;
+  isDead(sock: QSocket): boolean;
   /**
    * Posts a control message, in order with the game's. An object whose `k`
    * is a MSGPORT_* kind would be taken for the driver's own.
@@ -246,8 +235,8 @@ export function createMsgPortDriver(
   /** Drops what a closed connection still holds. */
   function release(c: MsgPortConn): void {
     for (let i = c.head; i < c.queue.length; i++) {
-      const b = c.queue[i].b;
-      if (b !== null) keep(b);
+      const b = c.queue[i]?.b;
+      if (b !== null && b !== undefined) keep(b);
     }
     c.queue.length = 0;
     c.head = 0;
@@ -255,8 +244,13 @@ export function createMsgPortDriver(
     c.readBuffers.length = 0;
   }
 
+  /** The one place sock.driverdata is read as this driver's connection. */
+  function connOf(sock: QSocket): MsgPortConn | null {
+    return sock.driverdata as MsgPortConn | null;
+  }
+
   function connFor(sock: QSocket): MsgPortConn | null {
-    const c = sock.driverdata as MsgPortConn | null;
+    const c = connOf(sock);
     return c !== null && c === conn ? c : null;
   }
 
@@ -418,7 +412,8 @@ export function createMsgPortDriver(
       if (c.head === c.queue.length) return 0;
 
       const env = c.queue[c.head];
-      c.queue[c.head] = null as unknown as MsgPortEnvelope;
+      if (env === null) return 0; // not reached: slots from head are filled
+      c.queue[c.head] = null;
       c.head++;
       if (c.head === c.queue.length) {
         c.queue.length = 0;
@@ -460,8 +455,13 @@ export function createMsgPortDriver(
       return true;
     },
 
+    isDead(sock: QSocket): boolean {
+      const c = connFor(sock);
+      return c === null || c.closed === true || c.peerClosed === true;
+    },
+
     close(sock: QSocket): void {
-      const c = sock.driverdata as MsgPortConn | null;
+      const c = connOf(sock);
       sock.driverdata = null;
       sock.canSend = true;
       if (c === null || c.closed === true) return;

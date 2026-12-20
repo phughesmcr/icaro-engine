@@ -35,6 +35,7 @@ import {
   loopConnect,
   loopGetMessage,
   loopInit,
+  loopIsDead,
   loopListen,
   loopSearchForHosts,
   loopSendMessage,
@@ -436,6 +437,7 @@ export function netInit(): void {
     canSendMessage: loopCanSendMessage,
     canSendUnreliableMessage: loopCanSendUnreliableMessage,
     close: loopClose,
+    isDead: loopIsDead,
     shutdown: loopShutdown,
   };
 

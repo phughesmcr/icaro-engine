@@ -2,12 +2,9 @@
 // quake's interface to the networking layer
 
 import { Cvar } from "../console/cvar_registry.ts";
-import {
-  type NetReceived,
-  type NetSent,
-  type QSocket,
-  type SizeBufLike,
-} from "./framing.ts";
+import { type NetDriver, type QSocket } from "./framing.ts";
+
+export type { NetDriver };
 
 export const HOSTCACHESIZE = 8;
 
@@ -58,65 +55,6 @@ export class NetSocket implements QSocket {
    * client's datagram from it.
    */
   maxdatagram = 0;
-}
-
-/**
- * C: struct qsockaddr, the driver's own address
- * @see WinQuake/net.h qsockaddr
- */
-type QSockAddr = unknown;
-
-/**
- * net.h net_driver_t: a transport's functions, one entry of netDrivers
- * @see WinQuake/net.h net_driver_t
- */
-export interface NetDriver {
-  name: string;
-  /** Init succeeded; the driver loops skip the others */
-  initialized: boolean;
-  /**
-   * level is the driver's index in netDrivers, for the sockets it makes: C's
-   * net_driverlevel, which a connect that awaits can't read when it finishes.
-   * Returns whether the driver can run here (C: its control socket, or -1).
-   * @see WinQuake/net.h net_driver_t.Init
-   */
-  init: (level: number) => boolean;
-  /**
-   * a server driver's listen resolves to whether it could listen
-   * @see WinQuake/net.h net_driver_t.Listen
-   */
-  listen: (state: boolean) => void | Promise<boolean>;
-  /** @see WinQuake/net.h net_driver_t.SearchForHosts */
-  searchForHosts: (xmit: boolean) => void;
-  /**
-   * remote drivers connect asynchronously
-   * @see WinQuake/net.h net_driver_t.Connect
-   */
-  connect: (
-    host: string | null,
-  ) => NetSocket | null | Promise<NetSocket | null>;
-  /** @see WinQuake/net.h net_driver_t.CheckNewConnections */
-  checkNewConnections: () => NetSocket | null;
-  /** @see WinQuake/net.h net_driver_t.QGetMessage */
-  qGetMessage: (sock: NetSocket) => NetReceived;
-  /** @see WinQuake/net.h net_driver_t.QSendMessage */
-  qSendMessage: (sock: NetSocket, data: SizeBufLike) => NetSent;
-  /** @see WinQuake/net.h net_driver_t.SendUnreliableMessage */
-  sendUnreliableMessage: (sock: NetSocket, data: SizeBufLike) => NetSent;
-  /** @see WinQuake/net.h net_driver_t.CanSendMessage */
-  canSendMessage: (sock: NetSocket) => boolean;
-  /** @see WinQuake/net.h net_driver_t.CanSendUnreliableMessage */
-  canSendUnreliableMessage: (sock: NetSocket) => boolean;
-  /** @see WinQuake/net.h net_driver_t.Close */
-  close: (sock: NetSocket) => void;
-  /**
-   * Web addition: keeps this peer's browser out until forgetRefused, where the
-   * driver can know it again
-   */
-  refuse?: (sock: NetSocket) => void;
-  forgetRefused?: () => void;
-  /** @see WinQuake/net.h net_driver_t.Shutdown */
-  shutdown: () => void;
 }
 
 // HostCache - server browser cache entry

@@ -68,6 +68,66 @@ export type NetReceived = -1 | 0 | 1 | 2;
  */
 export type NetSent = -1 | 0 | 1;
 
+/**
+ * net.h net_driver_t: a transport's functions, one entry of netDrivers
+ * @see WinQuake/net.h net_driver_t
+ */
+export interface NetDriver {
+  name: string;
+  /** Init succeeded; the driver loops skip the others */
+  initialized: boolean;
+  /**
+   * level is the driver's index in netDrivers, for the sockets it makes: C's
+   * net_driverlevel, which a connect that awaits can't read when it finishes.
+   * Returns whether the driver can run here (C: its control socket, or -1).
+   * @see WinQuake/net.h net_driver_t.Init
+   */
+  init: (level: number) => boolean;
+  /**
+   * a server driver's listen resolves to whether it could listen
+   * @see WinQuake/net.h net_driver_t.Listen
+   */
+  listen: (state: boolean) => void | Promise<boolean>;
+  /** @see WinQuake/net.h net_driver_t.SearchForHosts */
+  searchForHosts: (xmit: boolean) => void;
+  /**
+   * remote drivers connect asynchronously
+   * @see WinQuake/net.h net_driver_t.Connect
+   */
+  connect: (
+    host: string | null,
+  ) => QSocket | null | Promise<QSocket | null>;
+  /** @see WinQuake/net.h net_driver_t.CheckNewConnections */
+  checkNewConnections: () => QSocket | null;
+  /** @see WinQuake/net.h net_driver_t.QGetMessage */
+  qGetMessage: (sock: QSocket) => NetReceived;
+  /** @see WinQuake/net.h net_driver_t.QSendMessage */
+  qSendMessage: (sock: QSocket, data: SizeBufLike) => NetSent;
+  /** @see WinQuake/net.h net_driver_t.SendUnreliableMessage */
+  sendUnreliableMessage: (sock: QSocket, data: SizeBufLike) => NetSent;
+  /** @see WinQuake/net.h net_driver_t.CanSendMessage */
+  canSendMessage: (sock: QSocket) => boolean;
+  /** @see WinQuake/net.h net_driver_t.CanSendUnreliableMessage */
+  canSendUnreliableMessage: (sock: QSocket) => boolean;
+  /** @see WinQuake/net.h net_driver_t.Close */
+  close: (sock: QSocket) => void;
+  /**
+   * Web addition: whether this driver has given up on sock's connection. A send
+   * that returns -1 flags the socket lost only if this says so (a message too
+   * large fails without it). A driver without it is dead once its driverdata
+   * is null (netConnectionDead).
+   */
+  isDead?: (sock: QSocket) => boolean;
+  /**
+   * Web addition: keeps this peer's browser out until forgetRefused, where the
+   * driver can know it again
+   */
+  refuse?: (sock: QSocket) => void;
+  forgetRefused?: () => void;
+  /** @see WinQuake/net.h net_driver_t.Shutdown */
+  shutdown: () => void;
+}
+
 interface HandshakeReply {
   /** the sender's ICARO_REVISION */
   version: number;

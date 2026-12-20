@@ -1350,6 +1350,7 @@ function withFakeServer(queue, fn, closed = false) {
     sendUnreliableMessage() {
       return closed ? -1 : 1;
     },
+    isDead: () => closed,
     close() {},
   };
 
@@ -1358,7 +1359,6 @@ function withFakeServer(queue, fn, closed = false) {
     performance.now = () => 1e9;
 
     const sock = openSocket({ driver: FAKE_DRIVER, lastMessageTime: 1e9 });
-    if (closed) sock.driverdata = { connected: false, error: null };
 
     cls.state = ca_connected;
     cls.netcon = sock;
