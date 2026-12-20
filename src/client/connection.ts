@@ -788,6 +788,64 @@ export function clColorEffectLights(
   }
 }
 
+const _elFv = new Float32Array(3);
+const _elRv = new Float32Array(3);
+const _elUv = new Float32Array(3);
+
+/**
+ * An entity's effect lights, in NetQuake's order: the muzzle flash, the
+ * bright light, the dim light, then the coloured glows. Each takes the
+ * entity's light slot, so the last one set wins: a dim light over a bright
+ * one, and either over the muzzle flash (whose no-lerp still applies).
+ *
+ * The packet and player loops use it too. Their entities come from a
+ * NetQuake server running NetQuake progs, which set `EF_MUZZLEFLASH`; QW's
+ * CL_LinkPacketEntities and CL_LinkPlayers have no such bit (QW sends
+ * svc_muzzleflash, QW/client/cl_parse.c CL_MuzzleFlash) and light only one
+ * of bright and dim, for 0.1s, so they give no order to keep.
+ * @see WinQuake/cl_main.c CL_RelinkEntities
+ * @see Ironwail Quake/cl_main.c CL_RelinkEntities
+ */
+function clEffectLights(
+  effects: number,
+  key: number,
+  origin: Float32Array,
+  angles: Float32Array,
+): void {
+  if ((effects & 0x0002) !== 0) { // EF_MUZZLEFLASH
+    const dl = clAllocDlight(key);
+    vectorCopy(origin, dl.origin);
+    dl.origin[2] += 16;
+    angleVectors(angles, _elFv, _elRv, _elUv);
+    vectorMA(dl.origin, 18, _elFv, dl.origin);
+    dl.radius = 200 + (Math.random() * 32 | 0);
+    dl.minlight = 32;
+    dl.die = cl.time + 0.1;
+
+    //johnfitz -- assume muzzle flash accompanied by muzzle flare, which looks bad when lerped
+    if (r_lerpmodels.value !== 2) {
+      clNoLerpMuzzleFlash(key);
+    }
+  }
+
+  if ((effects & 0x0004) !== 0) { // EF_BRIGHTLIGHT
+    const dl = clAllocDlight(key);
+    vectorCopy(origin, dl.origin);
+    dl.origin[2] += 16;
+    dl.radius = 400 + (Math.random() * 32 | 0);
+    dl.die = cl.time + 0.001;
+  }
+
+  if ((effects & 0x0008) !== 0) { // EF_DIMLIGHT
+    const dl = clAllocDlight(key);
+    vectorCopy(origin, dl.origin);
+    dl.radius = 200 + (Math.random() * 32 | 0);
+    dl.die = cl.time + 0.001;
+  }
+
+  clColorEffectLights(effects, key, origin);
+}
+
 /** @see WinQuake/cl_main.c CL_DecayLights */
 export function clDecayLights(): void {
   const time = cl.time - cl.oldtime;
@@ -1011,9 +1069,6 @@ function clEmitStatics(): void {
 
 const _peOldorg = new Float32Array(3);
 const _peDelta = new Float32Array(3);
-const _peFv = new Float32Array(3);
-const _peRv = new Float32Array(3);
-const _peUv = new Float32Array(3);
 
 /**
  * QuakeSpasm cl_parse.c CL_ParseUpdate's U_LERPFINISH branch, for the
@@ -1308,43 +1363,7 @@ function clLinkPacketEntities(frac: number): boolean {
       clParticles.entityParticles(ent);
     }
 
-    if (s1.effects & 0x0004) { // EF_BRIGHTLIGHT
-      const dl = clAllocDlight(s1.number);
-      dl.origin[0] = ent.origin[0];
-      dl.origin[1] = ent.origin[1];
-      dl.origin[2] = ent.origin[2] + 16;
-      dl.radius = 400 + (Math.random() * 32 | 0);
-      dl.die = cl.time + 0.001;
-    }
-
-    if (s1.effects & 0x0008) { // EF_DIMLIGHT
-      const dl = clAllocDlight(s1.number);
-      dl.origin[0] = ent.origin[0];
-      dl.origin[1] = ent.origin[1];
-      dl.origin[2] = ent.origin[2];
-      dl.radius = 200 + (Math.random() * 32 | 0);
-      dl.die = cl.time + 0.001;
-    }
-
-    if (s1.effects & 0x0002) { // EF_MUZZLEFLASH
-      const dl = clAllocDlight(s1.number);
-      dl.origin[0] = ent.origin[0];
-      dl.origin[1] = ent.origin[1];
-      dl.origin[2] = ent.origin[2] + 16;
-      angleVectors(s1.angles, _peFv, _peRv, _peUv);
-      vectorMA(dl.origin, 18, _peFv, dl.origin);
-      dl.radius = 200 + (Math.random() * 32 | 0);
-      dl.minlight = 32;
-      dl.die = cl.time + 0.1;
-
-      //johnfitz -- assume muzzle flash accompanied by muzzle flare, which looks bad when lerped
-      if (r_lerpmodels.value !== 2) {
-        clNoLerpMuzzleFlash(s1.number);
-      }
-    }
-
-    // after the muzzle flash, which would take the slot (Ironwail's order)
-    clColorEffectLights(s1.effects, s1.number, ent.origin);
+    clEffectLights(s1.effects, s1.number, ent.origin, s1.angles);
 
     // the program's deltalisten listener draws it instead (delta.ts)
     if (
@@ -1430,9 +1449,6 @@ function clLinkPacketEntities(frac: number): boolean {
 
 // Cached vectors for clLinkPlayers (avoid per-frame allocations)
 const _lpAngles = new Float32Array(3);
-const _lpFv = new Float32Array(3);
-const _lpRv = new Float32Array(3);
-const _lpUv = new Float32Array(3);
 /** Where each player was last frame, for its trail effect */
 const _lpTrailOrg = Array.from(
   { length: MAX_SCOREBOARD },
@@ -1551,41 +1567,7 @@ function clLinkPlayers(frac: number): void {
     // spawn light flashes, even ones coming from invisible objects
     // (WinQuake cl_main.c CL_RelinkEntities, which does this for every
     // entity including cl.viewentity)
-    if ((pplayer.effects & 0x0002) !== 0) { // EF_MUZZLEFLASH
-      const dl = clAllocDlight(j + 1);
-      vectorCopy(origin, dl.origin);
-      dl.origin[2] += 16;
-      angleVectors(_lpAngles, _lpFv, _lpRv, _lpUv);
-      vectorMA(dl.origin, 18, _lpFv, dl.origin);
-      dl.radius = 200 + (Math.random() * 32 | 0);
-      dl.minlight = 32;
-      dl.die = cl.time + 0.1;
-
-      //johnfitz -- assume muzzle flash accompanied by muzzle flare, which looks bad when lerped
-      if (r_lerpmodels.value !== 2) {
-        clNoLerpMuzzleFlash(j + 1);
-      }
-    }
-
-    if ((pplayer.effects & 0x0004) !== 0) { // EF_BRIGHTLIGHT
-      const dl = clAllocDlight(j + 1);
-      dl.origin[0] = origin[0];
-      dl.origin[1] = origin[1];
-      dl.origin[2] = origin[2] + 16;
-      dl.radius = 400 + (Math.random() * 32 | 0);
-      dl.die = cl.time + 0.001;
-    }
-
-    if ((pplayer.effects & 0x0008) !== 0) { // EF_DIMLIGHT
-      const dl = clAllocDlight(j + 1);
-      dl.origin[0] = origin[0];
-      dl.origin[1] = origin[1];
-      dl.origin[2] = origin[2];
-      dl.radius = 200 + (Math.random() * 32 | 0);
-      dl.die = cl.time + 0.001;
-    }
-
-    clColorEffectLights(pplayer.effects, j + 1, origin);
+    clEffectLights(pplayer.effects, j + 1, origin, _lpAngles);
 
     if (pplayer.modelindex <= 0) {
       if (isView) {
@@ -1670,9 +1652,6 @@ function clLinkPlayers(frac: number): void {
 // Cached vectors for clRelinkEntities (avoid per-frame allocations)
 const _relinkOldorg = new Float32Array(3);
 const _relinkDelta = new Float32Array(3);
-const _relinkFv = new Float32Array(3);
-const _relinkRv = new Float32Array(3);
-const _relinkUv = new Float32Array(3);
 
 /** @see WinQuake/cl_main.c CL_RelinkEntities */
 export function clRelinkEntities(): void {
@@ -1801,7 +1780,14 @@ export function clRelinkEntities(): void {
       ent.angles[1] = bobjrotate;
     }
 
-    // the program's deltalisten listener draws it instead (delta.ts)
+    if (ent.effects & 0x0001) { // EF_BRIGHTFIELD
+      clParticles.entityParticles(ent);
+    }
+
+    clEffectLights(ent.effects, i, ent.origin, ent.angles);
+
+    // the program's deltalisten listener draws it instead (delta.ts), after
+    // the lights as in clLinkPacketEntities
     if (
       clState.csqcDeltaUpdate !== null && i !== cl.viewentity &&
       clState.csqcDeltaUpdate(ent, i)
@@ -1809,44 +1795,6 @@ export function clRelinkEntities(): void {
       ent.forcelink = false;
       continue;
     }
-
-    if (ent.effects & 0x0001) { // EF_BRIGHTFIELD
-      clParticles.entityParticles(ent);
-    }
-
-    if (ent.effects & 0x0002) { // EF_MUZZLEFLASH
-      const dl = clAllocDlight(i);
-      vectorCopy(ent.origin, dl.origin);
-      dl.origin[2] += 16;
-      angleVectors(ent.angles, _relinkFv, _relinkRv, _relinkUv);
-
-      vectorMA(dl.origin, 18, _relinkFv, dl.origin);
-      dl.radius = 200 + (Math.random() * 32 | 0);
-      dl.minlight = 32;
-      dl.die = cl.time + 0.1;
-
-      //johnfitz -- assume muzzle flash accompanied by muzzle flare, which looks bad when lerped
-      if (r_lerpmodels.value !== 2) {
-        clNoLerpMuzzleFlash(i);
-      }
-    }
-
-    if (ent.effects & 0x0004) { // EF_BRIGHTLIGHT
-      const dl = clAllocDlight(i);
-      vectorCopy(ent.origin, dl.origin);
-      dl.origin[2] += 16;
-      dl.radius = 400 + (Math.random() * 32 | 0);
-      dl.die = cl.time + 0.001;
-    }
-
-    if (ent.effects & 0x0008) { // EF_DIMLIGHT
-      const dl = clAllocDlight(i);
-      vectorCopy(ent.origin, dl.origin);
-      dl.radius = 200 + (Math.random() * 32 | 0);
-      dl.die = cl.time + 0.001;
-    }
-
-    clColorEffectLights(ent.effects, i, ent.origin);
 
     // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
     // CL_RelinkEntities, LERP_RESETMOVE resets the trail): no trail from
@@ -1856,10 +1804,13 @@ export function clRelinkEntities(): void {
       vectorCopy(ent.origin, _relinkOldorg);
     }
 
-    // Particle trails based on model flags
-    // Ported from WinQuake/cl_main.c:587-606
+    // Particle trails: the entity's own (an FTE delta's traileffect, as in
+    // QSS), else its model's. Ported from WinQuake/cl_main.c:587-606
+    const trailEffect = clEntityTrailEffect(i);
     if (ent.model != null) {
-      if (modelTrail(ent.model.name, i, _relinkOldorg, ent.origin)) {
+      if (trailEffect !== 0) {
+        ownTrail(trailEffect, i, _relinkOldorg, ent.origin);
+      } else if (modelTrail(ent.model.name, i, _relinkOldorg, ent.origin)) {
         // r_trail's, drawn in place of id's
       } else if (ent.model.flags & 0x04) { // EF_GIB
         trail("tr_blood", 2, i, _relinkOldorg, ent.origin);
@@ -1884,7 +1835,11 @@ export function clRelinkEntities(): void {
 
     ent.forcelink = false;
 
-    if (ent.model != null && modelEmit(i, ent)) continue;
+    const emitEffect = clEntityEmitEffect(i);
+    if (ent.model != null) {
+      if (emitEffect !== 0) emit(emitEffect, i, ent);
+      else if (modelEmit(i, ent)) continue;
+    }
 
     if (i === cl.viewentity && cvarVariableValue("chase_active") === 0) {
       continue;

@@ -69,6 +69,10 @@ const cl_frame = await import("../../src/client/frame.ts");
 const { clKeepaliveMessage } = await import(
   "../../src/client/net/parse/signon.ts"
 );
+const { clientEffects } = await import("../../src/client/effect_calls.ts");
+const { clResetEntEffects, clSetEntityEffects } = await import(
+  "../../src/client/slots.ts"
+);
 
 Deno.test("remote client state changes invalidate map-owned models", () => {
   const brush = modFindName("__test_remote_clear_brush.bsp");
@@ -504,6 +508,148 @@ Deno.test("a packet entity's lights are where its model is drawn", () => {
       assertNear(clEntities[3].origin[0], 5, 1e-3, "lerped");
     }
   });
+});
+
+// Slot 3 on the NetQuake path (no valid sequence), at rest at the origin in
+// this message; slots 1 and 2 are empty
+function withNqEntity(fn, model) {
+  const saved = [1, 2, 3].map((i) => ({
+    model: clEntities[i].model,
+    msgtime: clEntities[i].msgtime,
+    effects: clEntities[i].effects,
+    forcelink: clEntities[i].forcelink,
+    flags: clEntities[i].lerpflags,
+  }));
+  const old = {
+    num: cl.numEntities,
+    view: cl.viewentity,
+    precache: cl.particlePrecache,
+    hook: clState.csqcDeltaUpdate,
+    effects: { ...clientEffects },
+    rocketTrail: cl_frame.clParticles.rocketTrail,
+  };
+  const ent = clEntities[3];
+  withClientState(() => {
+    try {
+      clResetPrediction();
+      clSetValidSequence(0);
+      clResetEntEffects();
+      cl.numEntities = 4;
+      cl.viewentity = 1;
+      cl.mtime[1] = 0.9;
+      cl.mtime[0] = 1;
+      cl.time = 1;
+      clEntities[1].model = null;
+      clEntities[2].model = null;
+      ent.model = model ?? { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
+      ent.msgtime = cl.mtime[0];
+      ent.forcelink = true;
+      ent.effects = 0;
+      for (const v of [...ent.msgOrigins, ...ent.msgAngles]) v.fill(0);
+      for (const dl of clientSession.clDlights) {
+        dl.die = 0;
+        dl.key = 0;
+      }
+      fn(ent);
+    } finally {
+      clResetPrediction();
+      clResetEntEffects();
+      cl.numEntities = old.num;
+      cl.viewentity = old.view;
+      cl.particlePrecache = old.precache;
+      clState.csqcDeltaUpdate = old.hook;
+      Object.assign(clientEffects, old.effects);
+      cl_frame.clParticles.rocketTrail = old.rocketTrail;
+      [1, 2, 3].forEach((i, k) => {
+        Object.assign(clEntities[i], {
+          model: saved[k].model,
+          msgtime: saved[k].msgtime,
+          effects: saved[k].effects,
+          forcelink: saved[k].forcelink,
+          lerpflags: saved[k].flags,
+        });
+      });
+    }
+  });
+}
+
+/** Slot 3's light this frame */
+function light3() {
+  return clientSession.clDlights.find((dl) =>
+    dl.key === 3 && dl.die >= cl.time
+  );
+}
+
+Deno.test("an entity keeps the same light on the NetQuake and packet paths", () => {
+  // WinQuake cl_main.c CL_RelinkEntities: muzzle, bright, dim, each taking
+  // the entity's slot, so the last one set stays
+  const cases = [
+    [0x0002 | 0x0004, (dl) => dl.radius >= 400 && dl.minlight === 0],
+    [0x0002 | 0x0008, (dl) => dl.radius < 400 && dl.minlight === 0],
+    [0x0004 | 0x0008, (dl) => dl.radius < 400 && dl.origin[2] === 0],
+    [0x0002, (dl) => dl.minlight === 32],
+  ];
+  for (const [effects, kept] of cases) {
+    withNqEntity((ent) => {
+      ent.effects = effects;
+      clRelinkEntities();
+      const dl = light3();
+      assert(dl !== undefined && kept(dl), "NetQuake path " + effects);
+    });
+    withPacketClient(() => {
+      for (const dl of clientSession.clDlights) dl.die = 0;
+      snapshot(1, 0);
+      clGetEntityFrame(1).packetEntities.effects[1] = effects;
+      clRelinkEntities();
+      const dl = light3();
+      assert(dl !== undefined && kept(dl), "packet path " + effects);
+    });
+  }
+});
+
+Deno.test("an FTE delta's trail and emit effects are drawn on the NetQuake path", () => {
+  // QSS cl_main.c CL_RelinkEntities: the entity's traileffectnum stands in
+  // for its model's trail and rocket light; emiteffectnum is drawn too
+  const rocket = { name: "progs/missile.mdl", flags: 1, synctype: 0 };
+  withNqEntity(() => {
+    const trails = [];
+    const emits = [];
+    let rockets = 0;
+    cl.particlePrecache = ["", "te_trail", "te_emit"];
+    clientEffects.pscriptTrail = (_w, name) => (trails.push(name), true);
+    clientEffects.pscriptEmit = (_w, name) => (emits.push(name), true);
+    cl_frame.clParticles.rocketTrail = () => rockets++;
+    clSetEntityEffects(3, 1, 2);
+    clRelinkEntities();
+    assertEqual(trails.join(), "te_trail", "trail effect");
+    assertEqual(emits.join(), "te_emit", "emit effect");
+    assertEqual(rockets, 0, "no rocket trail");
+    assert(light3() === undefined, "no rocket light");
+    assertEqual(clState.clNumvisedicts, 1, "still drawn");
+  }, rocket);
+});
+
+Deno.test("deltalisten takes a NetQuake entity after its lights, before its trail", () => {
+  const rocket = { name: "progs/missile.mdl", flags: 1, synctype: 0 };
+  withNqEntity((ent) => {
+    const offered = [];
+    let rockets = 0;
+    cl_frame.clParticles.rocketTrail = () => rockets++;
+    clState.csqcDeltaUpdate = (_e, num) => (offered.push(num), true);
+    ent.effects = 0x0008; // EF_DIMLIGHT
+    clRelinkEntities();
+    assertEqual(offered.join(), "3", "offered");
+    const dl = light3();
+    assert(dl !== undefined, "the dim light is spawned");
+    assertNear(
+      dl.die,
+      cl.time + 0.001,
+      1e-6,
+      "the dim light, not the rocket's",
+    );
+    assertEqual(rockets, 0, "no trail");
+    assertEqual(clState.clNumvisedicts, 0, "the program draws it");
+  }, rocket);
 });
 
 // A packet of the entities `list` ([number, x, modelindex] each)

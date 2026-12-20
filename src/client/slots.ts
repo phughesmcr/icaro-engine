@@ -103,8 +103,9 @@ export function clTranslatePlayerSkin(slot: number): void {
 
 // Particle effects: each entity number's trail and emit effect for the latest
 // datagram. entity_ext.ts fills it from PROTOCOL_ICARO (PE_TRAILEFFECT and
-// PE_EMITEFFECT, PF_TRAILEFFECT and PF_EMITEFFECT), fte.ts from FTE deltas,
-// and clLinkPacketEntities draws them (connection.ts).
+// PE_EMITEFFECT, PF_TRAILEFFECT and PF_EMITEFFECT), fte.ts from FTE deltas.
+// connection.ts draws them: clLinkPacketEntities and clPlayerEffects for
+// PROTOCOL_ICARO, clRelinkEntities for FTE (QSS's CL_RelinkEntities).
 const clTrailnum = new Uint16Array(MAX_EDICTS);
 const clEmitnum = new Uint16Array(MAX_EDICTS);
 /** @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.traileffectnum */
