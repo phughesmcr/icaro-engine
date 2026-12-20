@@ -2,15 +2,13 @@
 // to act, "More", and what asks first.
 // @ts-nocheck: its fake menus and driver are partial
 
+import { keyState } from "../../../src/console/keys/key_state.ts";
 import { assertEqual } from "../../support/assert.ts";
 import { TC_BindClient } from "../../support/client_bind.ts";
 import { cls } from "../../../src/client/session.ts";
 import * as cmd from "../../../src/console/cmd.ts";
 import * as keys from "../../../src/console/keys/keys.ts";
-import {
-  keybindings,
-  keyStringToKeynum,
-} from "../../../src/console/keys/tables.ts";
+import { keyStringToKeynum } from "../../../src/console/keys/tables.ts";
 import * as keyCodes from "../../../src/platform/key_codes.ts";
 import {
   inputDriverInstall,
@@ -334,7 +332,7 @@ bigTest(
   "a tap while a key is awaited cancels, and leaves the old binding",
   (touch) => {
     const ctrl = keyStringToKeynum("CTRL");
-    const bound = () => keybindings[ctrl];
+    const bound = () => keyState.keybindings[ctrl];
     keys.keySetBinding(ctrl, "+attack");
     mMenuKeysF();
     tapRow(0);

@@ -5,6 +5,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 // Bootstrap the client graph in its established safe import order.
+import { keyState } from "../../src/console/keys/key_state.ts";
 import { assertEqual } from "../support/assert.ts";
 await import("../../src/render/world_surfaces.ts");
 
@@ -16,7 +17,7 @@ const cvar_registry = await import(
 );
 const sprintf_ns = await import("../../src/console/sprintf.ts");
 const keys = await import("../../src/console/keys/keys.ts");
-const { keyStringToKeynum, keybindings } = await import(
+const { keyStringToKeynum } = await import(
   "../../src/console/keys/tables.ts"
 );
 const { clInitInput, inMlook } = await import(
@@ -66,14 +67,14 @@ function snapshot() {
   const values = ["gamma", "volume", "sensitivity", "viewsize"].map((
     name,
   ) => [name, cvar.cvarVariableString(name)]);
-  const bindings = keybindings.slice();
+  const bindings = keyState.keybindings.slice();
   const mlook = { state: inMlook.state, down: inMlook.down.slice() };
   return () => {
     for (const [name, value] of values) {
       cvar.cvarSet(name, value);
     }
     for (let i = 0; i < bindings.length; i++) {
-      keybindings[i] = bindings[i];
+      keyState.keybindings[i] = bindings[i];
     }
     inMlook.state = mlook.state;
     inMlook.down.set(mlook.down);
@@ -98,17 +99,17 @@ Deno.test("exec default.cfg with no default.cfg runs the embedded one without er
     assertEqual(cvar.cvarVariableString("gamma"), "0.95", "gamma");
     assertEqual(cvar.cvarVariableString("viewsize"), "110", "viewsize");
     assertEqual(
-      keybindings[keyStringToKeynum("1")],
+      keyState.keybindings[keyStringToKeynum("1")],
       "impulse 1",
       "weapon key",
     );
     assertEqual(
-      keybindings[keyStringToKeynum("F6")],
+      keyState.keybindings[keyStringToKeynum("F6")],
       "echo Quicksaving...; wait; save quick",
       "quicksave key",
     );
     assertEqual(
-      keybindings[keyStringToKeynum("\\")],
+      keyState.keybindings[keyStringToKeynum("\\")],
       "+mlook",
       "backslash key",
     );
@@ -181,7 +182,7 @@ function addPak(filename, files, pathId) {
 const QUAKE_RC = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\n" +
   "stuffcmds\n";
 
-const bind = (key) => keybindings[keyStringToKeynum(key)] || "";
+const bind = (key) => keyState.keybindings[keyStringToKeynum(key)] || "";
 
 // Runs the startup configs as hostInit does, from the engine's start state
 function startup(saved, check) {
@@ -269,7 +270,7 @@ Deno.test("startup: a cvar's source names the config that set it last", () => {
 Deno.test("startup: a game directory with no configs changes nothing", () => {
   const read = () =>
     JSON.stringify([
-      keybindings.slice(),
+      keyState.keybindings.slice(),
       cvar.cvarVariableString("cl_forwardspeed"),
       cvar.cvarVariableString("cl_backspeed"),
     ]);

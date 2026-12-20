@@ -1,9 +1,8 @@
 /**
- * Shared key tables and key-name conversion helpers (`keyLines`,
- * `keybindings`, `keyLineString`, `keyStringToKeynum`, `keyKeynumToString`).
- * Split out of `keys.ts` (which re-exports them) so console modules can read
- * the edit line and binding table without creating an import cycle with
- * `keys.ts`.
+ * Key table sizes and key-name conversion helpers (`keyLineString`,
+ * `keyStringToKeynum`, `keyKeynumToString`). Split out of `keys.ts` (which
+ * re-exports them) so console modules can read the edit line and binding table
+ * (in `keyState`) without creating an import cycle with `keys.ts`.
  *
  * Origin: WinQuake/keys.c; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
  *
@@ -165,61 +164,6 @@ export const CMDLINES = 64;
  * @see Quakespasm-Spiked Quake/keys.h MAX_BINDMAPS
  */
 export const KEY_BINDMAPS = 8;
-
-/** Isolated set of console edit lines and keybinding slots. */
-export interface KeyTables {
-  /** `CMDLINES` console edit/history rows, each a NUL-terminated `Uint8Array(MAXCMDLINE)`. */
-  readonly keyLines: Uint8Array[];
-  /** `KEY_COUNT` keybinding command strings (`null` or `""` when unbound). */
-  readonly keybindings: (string | null)[];
-  /**
-   * The client program's own binds, `KEY_BINDMAPS` tables of `KEY_COUNT`
-   * slots, looked up before `keybindings`; never saved.
-   */
-  readonly layers: (string | null)[][];
-  /**
-   * The two bind maps of `layers` looked up, in order
-   * @see Quakespasm-Spiked Quake/keys.c key_bindmap
-   */
-  readonly layerMaps: [number, number];
-}
-
-/** Creates a fresh, isolated `KeyTables` pair (`keyLines` and `keybindings`). */
-export function createKeyTables(): KeyTables {
-  const lines: Uint8Array[] = [];
-  for (let i = 0; i < CMDLINES; i++) {
-    lines.push(new Uint8Array(MAXCMDLINE));
-  }
-  const bindings: (string | null)[] = new Array<string | null>(KEY_COUNT).fill(
-    null,
-  );
-  return {
-    keyLines: lines,
-    keybindings: bindings,
-    layers: Array.from(
-      { length: KEY_BINDMAPS },
-      () => new Array<string | null>(KEY_COUNT).fill(null),
-    ),
-    layerMaps: [0, 1],
-  };
-}
-
-const defaultKeyTables: KeyTables = createKeyTables();
-
-/**
- * Default `CMDLINES × MAXCMDLINE` console edit/history ring (`WinQuake/keys.c`).
- * @see WinQuake/keys.c key_lines
- */
-export const keyLines: Uint8Array[] = defaultKeyTables.keyLines;
-
-/** Default `KEY_COUNT`-slot keybinding table (`WinQuake/keys.c`). */
-export const keybindings: (string | null)[] = defaultKeyTables.keybindings;
-
-/** The default tables' client program binds (see `KeyTables.layers`). */
-export const keyLayers: (string | null)[][] = defaultKeyTables.layers;
-
-/** The default tables' looked-up bind maps (see `KeyTables.layerMaps`). */
-export const keyLayerMaps: [number, number] = defaultKeyTables.layerMaps;
 
 interface KeyNameEntry {
   readonly name: string;

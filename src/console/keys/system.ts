@@ -1,6 +1,6 @@
 /**
  * Composable keyboard input subsystem (`KeySystem`) wiring key state,
- * `KeyBindings`, `KeyEditor`, modal prompt handling, console scrollback
+ * `KeyEditor`, modal prompt handling, console scrollback
  * scaling, and DOM-free structural paste/clipboard hooks. Contains zero ambient
  * singleton imports so isolated instances can be constructed in tests or tools.
  *
@@ -44,13 +44,14 @@ import {
   keypadPlainKey,
 } from "../../platform/key_codes.ts";
 import { createKeyState, type KeyState } from "./key_state.ts";
+import { KEY_COUNT, keyKeynumToString } from "./tables.ts";
 import {
-  createKeyTables,
-  KEY_COUNT,
-  keyKeynumToString,
-  type KeyTables,
-} from "./tables.ts";
-import { type KeyBindingCommandArgs, KeyBindings } from "./bindings.ts";
+  keyBindCommand,
+  keyBindListCommand,
+  keyGetBinding,
+  keyUnbindAllCommand,
+  keyUnbindCommand,
+} from "./bindings.ts";
 import { KeyEditor, type KeyHistoryStorage } from "./editor.ts";
 
 /** Subset of `ClientStatic` read by keyboard dispatch. */
@@ -147,16 +148,12 @@ export interface KeyClipboardHost {
 interface KeySystemOptions {
   /** Backing key and line-edit state (defaults to a fresh `createKeyState()`). */
   state?: KeyState;
-  /** Backing edit lines and binding array (defaults to a fresh `createKeyTables()`). */
-  tables?: KeyTables;
   /** Backing console layout/scrollback state (defaults to fresh zeroed state). */
   conState?: KeyConsoleState;
   /** Appends commands to the command buffer (`cbufAddText`). */
   cbufAddText?: (text: string) => void;
   /** Registers console commands during `init()` (`cmdAddCommand`). */
   addCommand?: (name: string, fn: () => void) => void;
-  /** Command argument source for `bind` / `unbind` console commands. */
-  cmdArgs?: KeyBindingCommandArgs;
   /** Console diagnostic output sink (`conPrintf`). */
   printf?: (fmt: string, ...args: unknown[]) => void;
   /** Relative console scroll handler (`conScroll`). */
@@ -191,17 +188,13 @@ const defaultFatalError = (message: string): never => {
 };
 
 /**
- * Self-contained keyboard input subsystem composing `KeyBindings`, `KeyEditor`,
+ * Self-contained keyboard input subsystem composing `KeyEditor`,
  * modal prompt handling, and key dispatch (`WinQuake/keys.c`,
  * `QuakeSpasm Quake/keys.c`, `Ironwail Quake/keys.c`).
  */
 export class KeySystem {
   /** Shared key destination, cursor, and chat state. */
   readonly state: KeyState;
-  /** Shared console edit lines (`keyLines`) and binding table (`keybindings`). */
-  readonly tables: KeyTables;
-  /** Keybinding table manager (`bind`, `unbind`, `unbindall`, `bindlist`). */
-  readonly bindings: KeyBindings;
   /** Interactive console editor, history ring, paste sanitizer, and chat prompt. */
   readonly editor: KeyEditor;
   /** Auto-repeat counters per key slot (`0..255`), incremented on held presses. */
@@ -241,10 +234,9 @@ export class KeySystem {
   #setCanvasScale: ((scale: number) => void) | null = null;
   #scrConscale: { value: number } = { value: 0 };
 
-  /** Creates a `KeySystem` backed by fresh or injected state tables and hooks. */
+  /** Creates a `KeySystem` backed by fresh or injected state and hooks. */
   constructor(options: KeySystemOptions = {}) {
     this.state = options.state ?? createKeyState();
-    this.tables = options.tables ?? createKeyTables();
     this.#conState = options.conState ?? {
       conForcedUp: false,
       conTotalLines: 0,
@@ -261,17 +253,8 @@ export class KeySystem {
     this.#fatalError = options.fatalError ?? defaultFatalError;
     this.#clipboardHost = options.clipboardHost ?? {};
 
-    this.bindings = new KeyBindings({
-      bindings: this.tables.keybindings,
-      layers: this.tables.layers,
-      layerMaps: this.tables.layerMaps,
-      printf: this.#printf,
-      cmdArgs: options.cmdArgs,
-    });
-
     this.editor = new KeyEditor({
       state: this.state,
-      lines: this.tables.keyLines,
       cbufAddText: this.#cbufAddText,
       printf: this.#printf,
       tabComplete: options.tabComplete,
@@ -569,10 +552,10 @@ export class KeySystem {
       this.#menuBound[K_F1 + i] = 1;
     }
 
-    this.#addCommand("bind", () => this.bindings.bindCommand());
-    this.#addCommand("unbind", () => this.bindings.unbindCommand());
-    this.#addCommand("unbindall", () => this.bindings.unbindAllCommand());
-    this.#addCommand("bindlist", () => this.bindings.bindListCommand());
+    this.#addCommand("bind", () => keyBindCommand());
+    this.#addCommand("unbind", () => keyUnbindCommand());
+    this.#addCommand("unbindall", () => keyUnbindAllCommand());
+    this.#addCommand("bindlist", () => keyBindListCommand());
   }
 
   /**
@@ -624,7 +607,7 @@ export class KeySystem {
       }
 
       if (key >= 200 && key < K_KP_SLASH) { // mouse, joystick and pad
-        const binding = this.bindings.getBinding(key);
+        const binding = keyGetBinding(key);
         if (binding === null || binding.length === 0) {
           this.#printf(
             keyKeynumToString(key) + " is unbound, hit F4 to set.\n",
@@ -690,14 +673,14 @@ export class KeySystem {
 
     // Key-up events only release button commands (leading '+'), even in console mode.
     if (!down) {
-      const kb = this.bindings.getBinding(key);
+      const kb = keyGetBinding(key);
       if (kb !== null && kb.length > 0 && kb.charAt(0) === "+") {
         this.#cbufAddText("-" + kb.substring(1) + " " + key + "\n");
       }
 
       const shifted = this.#keyShift[key];
       if (shifted !== key) {
-        const kb2 = this.bindings.getBinding(shifted);
+        const kb2 = keyGetBinding(shifted);
         if (kb2 !== null && kb2.length > 0 && kb2.charAt(0) === "+") {
           this.#cbufAddText("-" + kb2.substring(1) + " " + key + "\n");
         }
@@ -724,7 +707,7 @@ export class KeySystem {
       (this.state.keyDest === key_game &&
         (!this.#conState.conForcedUp || this.#consoleKeys[key] !== 1))
     ) {
-      const kb = this.bindings.getBinding(key);
+      const kb = keyGetBinding(key);
       if (kb !== null && kb.length > 0) {
         if (kb.charAt(0) === "+") {
           // Button commands add keynum as a parameter.
@@ -775,7 +758,7 @@ export class KeySystem {
 
   /** Whether key is bound to toggleconsole, in any case */
   #isConsoleToggleKey(key: number): boolean {
-    const kb = this.bindings.getBinding(key);
+    const kb = keyGetBinding(key);
     return kb !== null && kb.trimStart().toLowerCase().startsWith(
       "toggleconsole",
     );

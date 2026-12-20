@@ -8,9 +8,6 @@ const cmd = await import("../../src/console/cmd.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const keys = await import("../../src/console/keys/keys.ts");
 const keyCodes = await import("../../src/platform/key_codes.ts");
-const { keyLines, keybindings } = await import(
-  "../../src/console/keys/tables.ts"
-);
 const sound = await import("../../src/audio/channels.ts");
 const console_ = await import("../../src/console/console.ts");
 const sprintf_ns = await import("../../src/console/sprintf.ts");
@@ -119,14 +116,14 @@ Deno.test("messagemode2 sets team_message, messagemode clears it", () => {
 Deno.test("Con_ToggleConsole_f resets key_linepos", () => {
   console_.conSetExternals({ cls: { state: 2, signon: 0 } }); // ca_connected
   keyState.keyDest = keyCodes.key_console;
-  keyLines[keyState.editLine][1] = 104;
-  keyLines[keyState.editLine][2] = 105;
+  keyState.keyLines[keyState.editLine][1] = 104;
+  keyState.keyLines[keyState.editLine][2] = 105;
   keyState.keyLinePos = 3;
 
   console_.conToggleConsoleF();
 
   assertEqual(keyState.keyDest, keyCodes.key_game, "key_dest");
-  assertEqual(keyLines[keyState.editLine][1], 0, "line cleared");
+  assertEqual(keyState.keyLines[keyState.editLine][1], 0, "line cleared");
   assertEqual(keyState.keyLinePos, 1, "key_linepos");
 });
 
@@ -586,18 +583,18 @@ Deno.test("the Options menu has a CD Music Volume slider", () => {
 });
 
 Deno.test("the Keys menu refuses to bind backtick", () => {
-  const oldBindings = keybindings.slice();
+  const oldBindings = keyState.keybindings.slice();
 
   try {
     menu.mInit();
-    keybindings.fill(null);
+    keyState.keybindings.fill(null);
 
     cmd.cmdExecuteString("menu_keys");
     menu_dispatch.mKeydown(keyCodes.K_ENTER);
     menu_dispatch.mKeydown(96); // '`'
     cmd.cbufExecute();
-    assertEqual(keybindings[96], null, "backtick unbound");
+    assertEqual(keyState.keybindings[96], null, "backtick unbound");
   } finally {
-    keybindings.splice(0, keybindings.length, ...oldBindings);
+    keyState.keybindings.splice(0, keyState.keybindings.length, ...oldBindings);
   }
 });

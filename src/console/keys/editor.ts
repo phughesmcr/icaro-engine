@@ -57,8 +57,6 @@ export interface KeyHistoryStorage {
 interface KeyEditorOptions {
   /** Shared key and line-edit state mutated by the editor. */
   state: KeyState;
-  /** `CMDLINES × MAXCMDLINE` console line ring buffer. */
-  lines: Uint8Array[];
   /** Appends submitted commands or chat lines to the command buffer. */
   cbufAddText?: (text: string) => void;
   /** Echoes submitted console lines to the scrollback buffer. */
@@ -148,7 +146,7 @@ export class KeyEditor {
   /** Creates a `KeyEditor` wired to the provided state, line ring, and hooks. */
   constructor(options: KeyEditorOptions) {
     this.#state = options.state;
-    this.#lines = options.lines;
+    this.#lines = options.state.keyLines;
     this.#cbufAddText = options.cbufAddText ?? (() => {});
     this.#printf = options.printf ?? (() => {});
     this.#tabComplete = options.tabComplete ?? (() => {});

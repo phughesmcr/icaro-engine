@@ -21,7 +21,6 @@ import { comArgsState } from "./args_state.ts";
 import { clientHostState } from "../host/client_port.ts";
 import { gameClientState } from "../host/game_client.ts";
 import { type KeyState, keyState } from "./keys/key_state.ts";
-import { keybindings, keyLines } from "./keys/tables.ts";
 import { comListFiles, comLoadFileAsString } from "../fs/game_files.ts";
 import { type CmdState, cmdState, createCmdState } from "./cmd_state.ts";
 import { createCvarState, type CvarState, cvarState } from "./cvar_state.ts";
@@ -61,10 +60,6 @@ interface ConsoleSystemOptions {
   comArgs?: CmdComArgsState;
   /** Key/edit-line state shared with keyboard input and tab completion (defaults to a fresh isolated `KeyState`). */
   keyState?: KeyState;
-  /** Console edit-line ring buffer (defaults to fresh isolated `keyLines`). */
-  keyLines?: readonly Uint8Array[];
-  /** Keybinding table for `bind`/`unbind` tab completion (defaults to fresh isolated `keybindings`). */
-  keyBindings?: readonly (string | null)[];
   /** Returns the active game client for menu/screen callbacks (defaults to returning `null`). */
   getGameClient?: () => ConGameClient | null;
   /** Lists pak/loose files for `map`/`playdemo` tab completion (defaults to returning `[]`). */
@@ -136,8 +131,6 @@ export class ConsoleSystem {
       {
         state: options.conState ?? createConState(),
         keyState: options.keyState,
-        keyLines: options.keyLines,
-        keyBindings: options.keyBindings,
         getGameClient: options.getGameClient,
         listFiles: options.listFiles,
         setSetting: options.setSetting,
@@ -179,8 +172,7 @@ const defaultCvarStorage: CvarStorageAdapter = {
 /**
  * Single default `ConsoleSystem` instance backing the C-named facades
  * (`cmd.ts`, `cvar.ts`, `console.ts`), bound directly to engine singletons
- * (`cmdState`, `cvarState`, `conState`, `keyState`, `keyLines`,
- * `keybindings`, `storagePort`, `clientHostState`, `gameClientState`,
+ * (`cmdState`, `cvarState`, `conState`, `keyState`, `storagePort`, `clientHostState`, `gameClientState`,
  * `comArgsState`, and `game_files.ts`).
  */
 export const defaultConsole: ConsoleSystem = new ConsoleSystem({
@@ -199,8 +191,6 @@ export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   getClientHost: () => clientHostState.host,
   comArgs: comArgsState,
   keyState,
-  keyLines,
-  keyBindings: keybindings,
   getGameClient: () => gameClientState.client,
   listFiles: comListFiles,
   setSetting: storageSetSetting,

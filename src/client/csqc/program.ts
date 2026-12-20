@@ -39,12 +39,7 @@ import { ca_connected, SIGNONS } from "../../host/client_port.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { localServer } from "../../host/local_server.ts";
 import { keyState } from "../../console/keys/key_state.ts";
-import {
-  KEY_BINDMAPS,
-  KEY_COUNT,
-  keybindings,
-  keyLayers,
-} from "../../console/keys/tables.ts";
+import { KEY_BINDMAPS, KEY_COUNT } from "../../console/keys/tables.ts";
 import {
   keyKeynumToString,
   keyStringToKeynum,
@@ -701,8 +696,8 @@ function pfClGetkeybind(): void {
   if (!(bindmap >= 0 && bindmap < KEY_BINDMAPS)) bindmap = 0;
   let bound: string | null = null;
   if (keynum >= 0 && keynum < KEY_COUNT) {
-    bound = keyLayers[bindmap][keynum];
-    if (bound === null && bindmap === 0) bound = keybindings[keynum];
+    bound = keyState.keyLayers[bindmap][keynum];
+    if (bound === null && bindmap === 0) bound = keyState.keybindings[keynum];
   }
   prSetGlobalInt(OFS_RETURN, prSetTempString(bound ?? ""));
 }
@@ -713,7 +708,7 @@ function csqcKeysForCommand(command: string, max: number): number[] {
   const l = command.length;
   const hasSpace = command.includes(" ");
   for (let j = 0; j < KEY_COUNT && keys.length < max; j++) {
-    const b = keybindings[j];
+    const b = keyState.keybindings[j];
     if (b === null || b === undefined || b === "") continue;
     if (!b.startsWith(command)) continue;
     if (b.length === l || (!hasSpace && (b[l] === " " || b[l] === "\t"))) {

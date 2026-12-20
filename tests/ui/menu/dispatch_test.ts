@@ -2,12 +2,13 @@
 // go back to its menus, and list its keys, levels and teamplay names.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { keyState } from "../../../src/console/keys/key_state.ts";
 import { assert, assertEqual } from "../../support/assert.ts";
 import { TC_BindClient } from "../../support/client_bind.ts";
 
 const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
-const { keybindings, keyStringToKeynum } = await import(
+const { keyStringToKeynum } = await import(
   "../../../src/console/keys/tables.ts"
 );
 const cmd = await import("../../../src/console/cmd.ts");
@@ -201,7 +202,7 @@ Deno.test("binding a pad button takes _ALT with the modifier held, and the modif
   game.bindnames = [["+attack", "fire"], ["+altmodifier", "alt modifier"]];
   const key = keyStringToKeynum;
   const names = ["LSHOULDER", "ABUTTON", "ABUTTON_ALT", "q"];
-  const saved = names.map((name) => keybindings[key(name)]);
+  const saved = names.map((name) => keyState.keybindings[key(name)]);
   const grab = (...pressed) => {
     dispatch.mKeydown(keyCodes.K_ENTER);
     for (const name of pressed) keys.keyEvent(key(name), true);
@@ -209,7 +210,7 @@ Deno.test("binding a pad button takes _ALT with the modifier held, and the modif
     for (const name of pressed) keys.keyEvent(key(name), false);
     cmd.cbufExecute();
   };
-  const bound = (name) => keybindings[key(name)] ?? "";
+  const bound = (name) => keyState.keybindings[key(name)] ?? "";
   keys.keyInit(); // the "bind" command
   try {
     for (const name of names) keys.keySetBinding(key(name), "");
@@ -277,9 +278,9 @@ function withKeysMenu(bindlist, fn) {
   for (const name of COMMANDS) {
     if (!cmd.cmdExists(name)) cmd.cmdAddCommand(name, () => {});
   }
-  const saved = keybindings.slice();
+  const saved = keyState.keybindings.slice();
   try {
-    keybindings.fill(null);
+    keyState.keybindings.fill(null);
     game.bindnames = menuKeys.keysBindnames([["+attack", "fire"]]);
     defaultPakFs.loadFileAsString = (name) =>
       name === "bindlist.lst" ? bindlist : null;
@@ -287,7 +288,7 @@ function withKeysMenu(bindlist, fn) {
   } finally {
     defaultPakFs.loadFileAsString = loadFileAsString;
     game.bindnames = rows;
-    keybindings.splice(0, keybindings.length, ...saved);
+    keyState.keybindings.splice(0, keyState.keybindings.length, ...saved);
     tearDown();
   }
 }
@@ -323,7 +324,7 @@ Deno.test("the keys menu has quick save, quick load and the menus, found by the 
       dispatch.mKeydown(keyCodes.K_ENTER);
       dispatch.mKeydown(keyStringToKeynum("q"));
       assertEqual(
-        keybindings[keyStringToKeynum("q")],
+        keyState.keybindings[keyStringToKeynum("q")],
         "echo Quicksaving...; wait; save quick",
         game + " bound",
       );
@@ -426,7 +427,7 @@ Deno.test("bindlist.lst has a bounded number of rows, and a row's command can't 
     }
     dispatch.mKeydown(keyCodes.K_ENTER);
     dispatch.mKeydown(q);
-    assertEqual(keybindings[q], "say hi; quit", "bound as it is");
+    assertEqual(keyState.keybindings[q], "say hi; quit", "bound as it is");
     assert(
       keys.keyWriteBindings().includes('bind "q" "say hi; quit"\n'),
       "and saved inside its quotes",

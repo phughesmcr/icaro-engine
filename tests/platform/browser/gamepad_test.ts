@@ -24,7 +24,7 @@ const { noClientPorts, wireServerPorts } = await import(
   "../../../src/wire/server.ts"
 );
 wireServerPorts({ ...noClientPorts, audio: snd.audioOutputPorts });
-const { keybindings, keyStringToKeynum } = await import(
+const { keyStringToKeynum } = await import(
   "../../../src/console/keys/tables.ts"
 );
 const { wireInput } = await import("../../../src/wire/client.ts");
@@ -583,7 +583,7 @@ Deno.test("while +altmodifier is held a bound pad button sends its _ALT key (Iro
     (name) => keyStringToKeynum(name),
   );
   const [modifier, a, aAlt, b] = used;
-  const saved = used.map((key) => keybindings[key]);
+  const saved = used.map((key) => keyState.keybindings[key]);
   const log = [];
   for (const name of ["plain", "alt", "b"]) {
     cmd.cmdAddCommand("+t_" + name, () => log.push("+" + name));
@@ -598,10 +598,10 @@ Deno.test("while +altmodifier is held a bound pad button sends its _ALT key (Iro
   };
   try {
     withPad({}, () => {
-      keybindings[modifier] = "+altmodifier";
-      keybindings[a] = "+t_plain";
-      keybindings[aAlt] = "+t_alt";
-      keybindings[b] = "+t_b";
+      keyState.keybindings[modifier] = "+altmodifier";
+      keyState.keybindings[a] = "+t_plain";
+      keyState.keybindings[aAlt] = "+t_alt";
+      keyState.keybindings[b] = "+t_b";
 
       press(4, true); // the left shoulder: +altmodifier
       assertEqual(press(0, true), "+alt", "A sends ABUTTON_ALT");
@@ -617,7 +617,7 @@ Deno.test("while +altmodifier is held a bound pad button sends its _ALT key (Iro
     });
   } finally {
     input.inClearAllStates();
-    used.forEach((key, i) => keybindings[key] = saved[i]);
+    used.forEach((key, i) => keyState.keybindings[key] = saved[i]);
   }
 });
 
@@ -626,7 +626,7 @@ Deno.test("the button after the standard 17 sends TOUCHPAD on Sony pads, else MI
     (name) => keyStringToKeynum(name),
   );
   const [misc, touch, touchAlt, modifier] = used;
-  const saved = used.map((key) => keybindings[key]);
+  const saved = used.map((key) => keyState.keybindings[key]);
   const { id, mapping } = pad;
   const log = [];
   for (const name of ["misc", "touch", "touchalt"]) {
@@ -647,10 +647,10 @@ Deno.test("the button after the standard 17 sends TOUCHPAD on Sony pads, else MI
   };
   try {
     withPad({}, () => {
-      keybindings[misc] = "+t_misc";
-      keybindings[touch] = "+t_touch";
-      keybindings[touchAlt] = "+t_touchalt";
-      keybindings[modifier] = "+altmodifier";
+      keyState.keybindings[misc] = "+t_misc";
+      keyState.keybindings[touch] = "+t_touch";
+      keyState.keybindings[touchAlt] = "+t_touchalt";
+      keyState.keybindings[modifier] = "+altmodifier";
       pad.mapping = "standard";
       pad.id = "Xbox (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";
       assertEqual(tap(17), "misc", "Share");
@@ -666,7 +666,7 @@ Deno.test("the button after the standard 17 sends TOUCHPAD on Sony pads, else MI
     input.inClearAllStates();
     Object.assign(pad, { id, mapping });
     delete pad.buttons[17];
-    used.forEach((key, i) => keybindings[key] = saved[i]);
+    used.forEach((key, i) => keyState.keybindings[key] = saved[i]);
   }
 });
 
@@ -679,7 +679,7 @@ Deno.test("a bound d-pad direction sends DPAD_*, an unbound one its arrow key", 
     "ABUTTON",
   ].map((name) => keyStringToKeynum(name));
   const [dpadUp, dpadUpAlt, up, down, modifier] = used;
-  const saved = used.map((key) => keybindings[key]);
+  const saved = used.map((key) => keyState.keybindings[key]);
   const log = [];
   for (const name of ["dpad", "dpadalt", "up", "down"]) {
     cmd.cmdAddCommand("+d_" + name, () => log.push(name));
@@ -699,23 +699,23 @@ Deno.test("a bound d-pad direction sends DPAD_*, an unbound one its arrow key", 
   };
   try {
     withPad({}, () => {
-      keybindings[dpadUp] = "";
-      keybindings[dpadUpAlt] = "";
-      keybindings[up] = "+d_up";
-      keybindings[down] = "+d_down";
-      keybindings[modifier] = "+altmodifier";
+      keyState.keybindings[dpadUp] = "";
+      keyState.keybindings[dpadUpAlt] = "";
+      keyState.keybindings[up] = "+d_up";
+      keyState.keybindings[down] = "+d_down";
+      keyState.keybindings[modifier] = "+altmodifier";
       assertEqual(tap(12), "up", "unbound");
-      keybindings[dpadUp] = "+d_dpad";
+      keyState.keybindings[dpadUp] = "+d_dpad";
       assertEqual(tap(12), "dpad", "bound");
       assertEqual(tap(13), "down", "the others keep their arrows");
-      keybindings[dpadUpAlt] = "+d_dpadalt";
+      keyState.keybindings[dpadUpAlt] = "+d_dpadalt";
       press(0, true);
       assertEqual(tap(12), "dpadalt", "with +altmodifier");
       press(0, false);
     });
   } finally {
     input.inClearAllStates();
-    used.forEach((key, i) => keybindings[key] = saved[i]);
+    used.forEach((key, i) => keyState.keybindings[key] = saved[i]);
   }
 });
 
