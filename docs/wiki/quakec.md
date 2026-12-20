@@ -27,8 +27,11 @@ much less than those engines do.
   `builtins/core.ts` has the lists that `checkextension` answers from.
 - `src/server/builtins/` and `src/server/qc_overrides.ts`: the server's builtins and
   hooks.
-- `src/client/csqc/`: the client's. `program.ts` loads the program and calls it, and
-  each other file is one subject, such as `view.ts`, `entities.ts` or `font.ts`.
+- `src/client/csqc/`: the client's. `program.ts` loads the program and calls it. It
+  also has the builtins with no subject of their own (stats, keys, player and server
+  keys, `localcmd`) and the trust checks of the builtins it hands on, such as
+  `setproperty`'s. Each other file is one subject, such as `draw.ts` (2D drawing),
+  `view.ts`, `entities.ts` or `font.ts`.
 - `content/base/csqc/`: the HUD of Icaro's base, the program to copy.
 
 ## How it works

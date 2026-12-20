@@ -2,8 +2,11 @@
 /**
  * The view a client program draws with: its `VF_*` properties, the scene the
  * engine hands it (`clearscene`, `addentities`), `renderscene`, and `project`
- * and `unproject`. The builtins in program.ts are thin callers of this; it
- * holds no QuakeC state, so it is tested without a program.
+ * and `unproject`. The builtins in program.ts are thin callers of this, and
+ * keep the trust checks. It holds no QuakeC state: only a few `setproperty`
+ * properties (`VF_VIEWPORT`, `VF_SKYROOM_CAMERA`, `VF_RT_DESTCOLOUR0`,
+ * `VF_VRBASEORIENTATION`) read the call's arguments or their count from the
+ * program's globals, so the rest is tested without a program.
  * @module
  */
 import { conPrintf } from "../../console/print.ts";
@@ -19,7 +22,21 @@ import { EFLAGS_VIEWMODEL, MAX_VISEDICTS } from "../../sim/limits.ts";
 import { type Entity } from "../../sim/entity_types.ts";
 import { clFrame } from "../frame.ts";
 import { clState } from "../client_state.ts";
-import { type CsqcTarget, csqcTargetFind, csqcTargetSet } from "./target.ts";
+import {
+  type CsqcTarget,
+  csqcTargetFind,
+  csqcTargetSet,
+  VF_ENVMAP,
+  VF_RT_DESTCOLOUR0,
+  VF_RT_SOURCECOLOUR,
+} from "./target.ts";
+import { OFS_PARM1, OFS_PARM2, OFS_PARM3 } from "../../vm/opcodes.ts";
+import {
+  prGlobalFloat,
+  prGlobalString,
+  prGlobalVector,
+  qcvm,
+} from "../../vm/progs.ts";
 import { vCalcViewRefdef, vDrawViewModel, vRenderScene } from "../view/view.ts";
 import { csqcDraw } from "./draw_calls.ts";
 import { clientScreen } from "../screen_calls.ts";
@@ -212,6 +229,241 @@ export function csqcViewGetDarkplaces(
       return true;
     default:
       return false;
+  }
+}
+
+/**
+ * `setproperty` of an FTE or QSS `VF_*` number: a, the first argument, and
+ * the call's further arguments where the property takes them.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_setproperty
+ */
+export function csqcViewSet(prop: number, a: Float32Array): void {
+  const v = csqcView;
+  const f = a[0];
+
+  switch (prop) {
+    case VF_MIN:
+      v.minX = a[0];
+      v.minY = a[1];
+      break;
+    case VF_MIN_X:
+      v.minX = f;
+      break;
+    case VF_MIN_Y:
+      v.minY = f;
+      break;
+    case VF_SIZE:
+      v.sizeX = a[0];
+      v.sizeY = a[1];
+      break;
+    case VF_SIZE_X:
+      v.sizeX = f;
+      break;
+    case VF_SIZE_Y:
+      v.sizeY = f;
+      break;
+    case VF_VIEWPORT: {
+      const size = prGlobalVector(OFS_PARM2);
+      v.minX = a[0];
+      v.minY = a[1];
+      v.sizeX = size[0];
+      v.sizeY = size[1];
+      break;
+    }
+    case VF_FOV:
+      v.fovX = a[0];
+      v.fovY = a[1];
+      break;
+    case VF_FOV_X:
+      v.fovX = f;
+      break;
+    case VF_FOV_Y:
+      v.fovY = f;
+      break;
+    case VF_ORIGIN:
+      v.origin.set(a);
+      break;
+    case VF_ORIGIN_X:
+    case VF_ORIGIN_X + 1:
+    case VF_ORIGIN_Z:
+      v.origin[prop - VF_ORIGIN_X] = f;
+      break;
+    case VF_ANGLES:
+      v.angles.set(a);
+      break;
+    case VF_ANGLES_X:
+    case VF_ANGLES_X + 1:
+    case VF_ANGLES_Z:
+      v.angles[prop - VF_ANGLES_X] = f;
+      break;
+    case VF_DRAWWORLD:
+      clFrame.drawworld = f !== 0;
+      break;
+    case VF_DRAWENGINESBAR:
+      v.drawsbar = f !== 0;
+      break;
+    case VF_DRAWCROSSHAIR:
+      v.drawcrosshair = f !== 0;
+      break;
+    case VF_CL_VIEWANGLES:
+      cl.viewangles.set(a);
+      break;
+    case VF_CL_VIEWANGLES_X:
+    case VF_CL_VIEWANGLES_X + 1:
+    case VF_CL_VIEWANGLES_Z:
+      cl.viewangles[prop - VF_CL_VIEWANGLES_X] = f;
+      break;
+    case VF_ACTIVESEAT:
+      if (f !== 0) conPrintf("VF_ACTIVESEAT: splitscreen not supported\n");
+      break;
+    case VF_AFOV:
+      v.afov = f;
+      break;
+    case VF_SKYROOM_CAMERA:
+      // FTEQW: the skyroom is drawn from this place, whatever the map says,
+      // turned by an optional axis and angle
+      clFrame.skycamera.set(a);
+      if (qcvm.prArgc >= 4) {
+        clFrame.skyspin.set(prGlobalVector(OFS_PARM2));
+        clFrame.skyspin[3] = prGlobalFloat(OFS_PARM3);
+      } else {
+        clFrame.skyspin.fill(0);
+      }
+      clFrame.skycameraon = true;
+      break;
+    case VF_RT_DESTCOLOUR0:
+      csqcViewBindTarget(
+        prGlobalString(OFS_PARM1),
+        qcvm.prArgc >= 4,
+        qcvm.prArgc >= 3 ? prGlobalFloat(OFS_PARM2) : 1,
+        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[0] : 0,
+        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[1] : 0,
+      );
+      break;
+    case VF_VRBASEORIENTATION:
+      clFrame.vrbaseangles.set(a);
+      clFrame.vrbaseorigin.set(prGlobalVector(OFS_PARM2));
+      clFrame.vrbaseknown = true;
+      break;
+    default:
+      if (prop >= VF_RT_SOURCECOLOUR && prop <= VF_ENVMAP) {
+        // nothing here samples them, or draws into more than one target
+        if (v.targetsIgnored === false) {
+          v.targetsIgnored = true;
+          conPrintf(
+            "setviewprop: only VF_RT_DESTCOLOUR0 is drawn into or from\n",
+          );
+        }
+        break;
+      }
+      conPrintf("PF_m_setproperty: unsupported property %i\n", prop);
+      break;
+  }
+}
+
+/**
+ * `getproperty` of an FTE or QSS `VF_*` number, in ret, which the caller has
+ * zeroed: a property writes only what it answers.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_getproperty
+ */
+export function csqcViewGet(prop: number, ret: Float32Array): void {
+  const v = csqcView;
+
+  switch (prop) {
+    case VF_MIN:
+      ret[0] = v.minX;
+      ret[1] = v.minY;
+      break;
+    case VF_MIN_X:
+      ret[0] = v.minX;
+      break;
+    case VF_MIN_Y:
+      ret[0] = v.minY;
+      break;
+    case VF_SIZE:
+      ret[0] = v.sizeX;
+      ret[1] = v.sizeY;
+      break;
+    case VF_SIZE_X:
+      ret[0] = v.sizeX;
+      break;
+    case VF_SIZE_Y:
+      ret[0] = v.sizeY;
+      break;
+    case VF_FOV:
+      ret[0] = v.fovX;
+      ret[1] = v.fovY;
+      break;
+    case VF_FOV_X:
+      ret[0] = v.fovX;
+      break;
+    case VF_FOV_Y:
+      ret[0] = v.fovY;
+      break;
+    case VF_ORIGIN:
+      ret.set(v.origin);
+      break;
+    case VF_ORIGIN_X:
+    case VF_ORIGIN_X + 1:
+    case VF_ORIGIN_Z:
+      ret[0] = v.origin[prop - VF_ORIGIN_X];
+      break;
+    case VF_ANGLES:
+      ret.set(v.angles);
+      break;
+    case VF_ANGLES_X:
+    case VF_ANGLES_X + 1:
+    case VF_ANGLES_Z:
+      ret[0] = v.angles[prop - VF_ANGLES_X];
+      break;
+    case VF_DRAWWORLD:
+      ret[0] = clFrame.drawworld ? 1 : 0;
+      break;
+    case VF_DRAWENGINESBAR:
+      ret[0] = v.drawsbar ? 1 : 0;
+      break;
+    case VF_DRAWCROSSHAIR:
+      ret[0] = v.drawcrosshair ? 1 : 0;
+      break;
+    case VF_MINDIST:
+      ret[0] = 4; // NEARCLIP
+      break;
+    case VF_MAXDIST:
+      ret[0] = cvarVariableValue("gl_farclip");
+      break;
+    case VF_SKYROOM_CAMERA:
+      if (clFrame.skycameraon) ret.set(clFrame.skycamera);
+      break;
+    case VF_VRBASEORIENTATION:
+      if (clFrame.vrbaseknown) ret.set(clFrame.vrbaseangles);
+      break;
+    case VF_CL_VIEWANGLES:
+      ret.set(cl.viewangles);
+      break;
+    case VF_CL_VIEWANGLES_X:
+    case VF_CL_VIEWANGLES_X + 1:
+    case VF_CL_VIEWANGLES_Z:
+      ret[0] = cl.viewangles[prop - VF_CL_VIEWANGLES_X];
+      break;
+    case VF_ACTIVESEAT:
+      break;
+    case VF_AFOV:
+      ret[0] = v.afov;
+      break;
+    case VF_SCREENVSIZE:
+      ret[0] = csqcDraw.drawGetVirtualWidth();
+      ret[1] = csqcDraw.drawGetVirtualHeight();
+      break;
+    case VF_SCREENPSIZE: {
+      // the canvas is the program's while it draws
+      const s = csqcViewScale();
+      ret[0] = csqcDraw.drawGetVirtualWidth() * s;
+      ret[1] = csqcDraw.drawGetVirtualHeight() * s;
+      break;
+    }
+    default:
+      conPrintf("PF_getproperty(%i): unsupported property\n", prop);
+      break;
   }
 }
 

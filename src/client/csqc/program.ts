@@ -35,12 +35,6 @@ import {
   STAT_TOTALMONSTERS,
 } from "../../sim/limits.ts";
 import { STAT_TOTALSECRETS, VERSION } from "../../sim/limits.ts";
-import {
-  PICFLAG_AUTO,
-  PICFLAG_BLOCK,
-  PICFLAG_NOLOAD,
-} from "../../platform/ports/draw_flags.ts";
-import type { GLPic } from "../../platform/ports/draw2d_port.ts";
 import { ca_connected, SIGNONS } from "../../host/client_port.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { localServer } from "../../host/local_server.ts";
@@ -101,7 +95,6 @@ import {
   prEdictNum,
   prGetString,
   prGlobalFloat,
-  prGlobalInt,
   prGlobalString,
   prGlobalStruct,
   prGlobalVector,
@@ -157,7 +150,7 @@ import {
   csqcDeltaUpdate,
 } from "./delta.ts";
 import { csqcFxClear, csqcFxRows, csqcLightsUpdate } from "./effects.ts";
-import { csqcDrawFlagged, csqcPolyClear, csqcPolyRows } from "./polygon.ts";
+import { csqcPolyClear, csqcPolyRows } from "./polygon.ts";
 import {
   csqcInputClear,
   csqcInputFromGlobals,
@@ -169,64 +162,27 @@ import {
   type InputCmd,
 } from "./input.ts";
 import {
-  csqcView,
   csqcViewAddEntities,
   csqcViewBeginFrame,
-  csqcViewBindTarget,
   csqcViewClearScene,
   csqcViewEndFrame,
+  csqcViewGet,
   csqcViewGetDarkplaces,
   csqcViewProject,
   csqcViewRender,
   csqcViewResetDarkplaces,
-  csqcViewScale,
+  csqcViewSet,
   csqcViewSetDarkplaces,
   csqcViewUnproject,
-  VF_ACTIVESEAT,
-  VF_AFOV,
-  VF_ANGLES,
-  VF_ANGLES_X,
   VF_ANGLES_Z,
   VF_CL_VIEWANGLES,
-  VF_CL_VIEWANGLES_X,
   VF_CL_VIEWANGLES_Z,
-  VF_DRAWCROSSHAIR,
-  VF_DRAWENGINESBAR,
-  VF_DRAWWORLD,
-  VF_FOV,
-  VF_FOV_X,
-  VF_FOV_Y,
-  VF_MAXDIST,
-  VF_MIN,
-  VF_MIN_X,
-  VF_MIN_Y,
-  VF_MINDIST,
   VF_ORIGIN,
-  VF_ORIGIN_X,
-  VF_ORIGIN_Z,
-  VF_SCREENPSIZE,
-  VF_SCREENVSIZE,
-  VF_SIZE,
-  VF_SIZE_X,
-  VF_SIZE_Y,
-  VF_SKYROOM_CAMERA,
-  VF_VIEWPORT,
-  VF_VRBASEORIENTATION,
 } from "./view.ts";
 import { csqcBindClear, csqcBindRows } from "./bind.ts";
-import {
-  csqcTargetClear,
-  VF_ENVMAP,
-  VF_RT_DESTCOLOUR0,
-  VF_RT_SOURCECOLOUR,
-} from "./target.ts";
+import { csqcTargetClear } from "./target.ts";
 import { csqcSkinRows } from "./skin.ts";
-import {
-  csqcFontClear,
-  csqcFontDraw,
-  csqcFontRows,
-  csqcFontWidth,
-} from "./font.ts";
+import { csqcFontClear, csqcFontRows } from "./font.ts";
 import { csqcBlobLoad, csqcBlobRows } from "./blob.ts";
 import { csqcLocClear, csqcLocRows } from "./location.ts";
 import {
@@ -277,6 +233,12 @@ import { clState } from "../client_state.ts";
 import { MAX_BUILTINS } from "../../vm/builtins/core.ts";
 import { clientHostCalls } from "../host_calls.ts";
 import { csqcDraw } from "./draw_calls.ts";
+import {
+  csqcDrawfont,
+  csqcDrawLoad,
+  csqcDrawRows,
+  pfClDrawcolorcodedstring,
+} from "./draw.ts";
 import { clientScreen } from "../screen_calls.ts";
 
 /** host.c: blocks the loading of any csqc modules */
@@ -319,8 +281,6 @@ const csqc = {
   input_frame: 0,
   inputevent: 0,
   cltime: -1,
-  /** the float global `drawfont` (DarkPlaces): the font slot drawstring uses */
-  drawfont: -1,
   clframetime: -1,
   intermission: -1,
   intermission_time: -1,
@@ -493,286 +453,6 @@ function pfClRegistercommand(): void {
   // dispatcher says gamecode isn't running
   cmdAddCommand(name, null, 0, true);
   csqc.commands.push(name);
-}
-
-/**
- * drawcharacter #320 (pos, char, size, rgb, alpha)
- * @see Ironwail Quake/pr_cmds.c PF_cl_drawcharacter
- */
-function pfClDrawcharacter(): void {
-  const pos = prGlobalVector(OFS_PARM0);
-  const size = prGlobalVector(OFS_PARM2);
-  csqcDraw.drawCharacterEx(
-    pos[0],
-    pos[1],
-    size[0],
-    size[1],
-    prGlobalFloat(OFS_PARM1) & 0xff,
-    prGlobalVector(OFS_PARM3),
-    prGlobalFloat(OFS_PARM4),
-  );
-}
-
-/**
- * drawrawstring #321 (pos, text, size, rgb, alpha)
- * @see Ironwail Quake/pr_cmds.c PF_cl_drawrawstring
- */
-function pfClDrawrawstring(): void {
-  const text = prGlobalString(OFS_PARM1);
-  if (text === "") return;
-  const pos = prGlobalVector(OFS_PARM0);
-  const size = prGlobalVector(OFS_PARM2);
-  if (
-    csqcFontDraw(
-      csqcDrawfont(),
-      pos[0],
-      pos[1],
-      size[0],
-      size[1],
-      text,
-      prGlobalVector(OFS_PARM3),
-      prGlobalFloat(OFS_PARM4),
-      0,
-    )
-  ) return;
-  csqcDraw.drawRawStringEx(
-    pos[0],
-    pos[1],
-    size[0],
-    size[1],
-    text,
-    prGlobalVector(OFS_PARM3),
-    prGlobalFloat(OFS_PARM4),
-  );
-}
-
-/**
- * drawstring #326: drawrawstring with the \1 and \2 colour prefix
- * @see Ironwail Quake/pr_cmds.c PF_cl_drawstring
- */
-function pfClDrawstring(): void {
-  const text = prGlobalString(OFS_PARM1);
-  if (text === "") return;
-  const pos = prGlobalVector(OFS_PARM0);
-  const size = prGlobalVector(OFS_PARM2);
-  const first = text.charCodeAt(0);
-  if (
-    csqcFontDraw(
-      csqcDrawfont(),
-      pos[0],
-      pos[1],
-      size[0],
-      size[1],
-      text,
-      prGlobalVector(OFS_PARM3),
-      prGlobalFloat(OFS_PARM4),
-      first === 1 || first === 2 ? 1 : 0,
-    )
-  ) return;
-  csqcDraw.drawMarkupStringEx(
-    pos[0],
-    pos[1],
-    size[0],
-    size[1],
-    text,
-    prGlobalVector(OFS_PARM3),
-    prGlobalFloat(OFS_PARM4),
-  );
-}
-
-/**
- * drawcolorcodedstring #326 of a program built for FTE's or DarkPlaces'
- * header, which both give the number to it, where QSS gives it to
- * `drawstring`: (pos, text, size, [rgb,] alpha, flag), the colour being white
- * with five arguments. `^` codes change the colour. Deviation: the flag
- * (additive, modulate) is checked and not drawn with.
- * @see DarkPlaces clvm_cmds.c VM_drawcolorcodedstring
- * @see FTEQW engine/client/pr_csqc.c PF_CL_drawcolouredstring
- */
-function pfClDrawcolorcodedstring(): void {
-  const six = qcvm.prArgc >= 6;
-  const flag = prGlobalFloat(six ? OFS_PARM5 : OFS_PARM4) | 0;
-  if (flag < 0 || flag > 3) {
-    prSetGlobalFloat(OFS_RETURN, -2);
-    return;
-  }
-  const size = prGlobalVector(OFS_PARM2);
-  if (size[0] === 0 || size[1] === 0) {
-    prSetGlobalFloat(OFS_RETURN, -3);
-    return;
-  }
-  const text = prGlobalString(OFS_PARM1);
-  prSetGlobalFloat(OFS_RETURN, 1);
-  if (text === "") return;
-  const pos = prGlobalVector(OFS_PARM0);
-  csqcDraw.drawColorCodedStringEx(
-    pos[0],
-    pos[1],
-    size[0],
-    size[1],
-    text,
-    six ? prGlobalVector(OFS_PARM3) : WHITE,
-    prGlobalFloat(six ? OFS_PARM4 : OFS_PARM3),
-  );
-}
-
-const WHITE = new Float32Array([1, 1, 1]);
-
-/**
- * stringwidth #327 (text, usecolours, fontsize='8 8'). With FTE's or
- * DarkPlaces' header, usecolours leaves out the `^` codes.
- * @see Ironwail Quake/pr_cmds.c PF_cl_stringwidth
- */
-function pfClStringwidth(): void {
-  const charWidth = qcvm.prArgc > 2 ? prGlobalVector(OFS_PARM2)[0] : 8;
-  const charHeight = qcvm.prArgc > 2 ? prGlobalVector(OFS_PARM2)[1] : 8;
-  const text = prGlobalString(OFS_PARM0);
-  const colours = prGlobalFloat(OFS_PARM1) !== 0;
-  const first = text.charCodeAt(0);
-  const inFont = csqcFontWidth(
-    csqcDrawfont(),
-    charWidth,
-    charHeight,
-    text,
-    colours && (first === 1 || first === 2) ? 1 : 0,
-  );
-  if (inFont >= 0) {
-    prSetGlobalFloat(OFS_RETURN, inFont);
-    return;
-  }
-  prSetGlobalFloat(
-    OFS_RETURN,
-    colours && qcvm.prHeaderKind !== "profile" ?
-      charWidth * csqcDraw.drawColorCodedLength(text) :
-      csqcDraw.drawGetStringWidth(text, colours, charWidth),
-  );
-}
-
-/** The program's `drawfont`: the font slot drawstring uses (0, the default, if it has none) */
-function csqcDrawfont(): number {
-  return csqc.drawfont >= 0 ? qcvm.prGlobalsFloat[csqc.drawfont] : 0;
-}
-
-function csqcPic(parm: number): GLPic | null {
-  return csqcDraw.drawCachePicQC(prGlobalString(parm), PICFLAG_AUTO);
-}
-
-/**
- * drawpic #322 (pos, pic, size, rgb, alpha)
- * @see Ironwail Quake/pr_cmds.c PF_cl_drawpic
- */
-function pfClDrawpic(): void {
-  const pic = csqcPic(OFS_PARM1);
-  if (pic === null) return;
-  const pos = prGlobalVector(OFS_PARM0);
-  const size = prGlobalVector(OFS_PARM2);
-  csqcDraw.drawSubPicScaled(
-    pos[0],
-    pos[1],
-    size[0],
-    size[1],
-    pic,
-    0,
-    0,
-    1,
-    1,
-    prGlobalVector(OFS_PARM3),
-    prGlobalFloat(OFS_PARM4),
-  );
-}
-
-/**
- * drawsubpic #328 (pos, size, pic, srcpos, srcsize, rgb, alpha)
- * @see Ironwail Quake/pr_cmds.c PF_cl_drawsubpic
- */
-function pfClDrawsubpic(): void {
-  const pic = csqcPic(OFS_PARM2);
-  if (pic === null) return;
-  const pos = prGlobalVector(OFS_PARM0);
-  const size = prGlobalVector(OFS_PARM1);
-  const srcpos = prGlobalVector(OFS_PARM3);
-  const srcsize = prGlobalVector(OFS_PARM4);
-  csqcDraw.drawSubPicScaled(
-    pos[0],
-    pos[1],
-    size[0],
-    size[1],
-    pic,
-    srcpos[0],
-    srcpos[1],
-    srcsize[0],
-    srcsize[1],
-    prGlobalVector(OFS_PARM5),
-    prGlobalFloat(OFS_PARM6),
-  );
-}
-
-/**
- * drawfill #323 (pos, size, rgb, alpha)
- * @see Ironwail Quake/pr_cmds.c PF_cl_drawfill
- */
-function pfClDrawfill(): void {
-  const pos = prGlobalVector(OFS_PARM0);
-  const size = prGlobalVector(OFS_PARM1);
-  csqcDraw.drawFillEx(
-    pos[0],
-    pos[1],
-    size[0],
-    size[1],
-    prGlobalVector(OFS_PARM2),
-    prGlobalFloat(OFS_PARM3),
-  );
-}
-
-/**
- * drawsetcliparea #324 (x, y, width, height)
- * @see Ironwail Quake/pr_cmds.c PF_cl_drawsetclip
- */
-function pfClDrawsetcliparea(): void {
-  csqcDraw.drawSetClipRect(
-    prGlobalFloat(OFS_PARM0),
-    prGlobalFloat(OFS_PARM1),
-    prGlobalFloat(OFS_PARM2),
-    prGlobalFloat(OFS_PARM3),
-  );
-}
-
-/**
- * iscachedpic #316
- * @see Ironwail Quake/pr_cmds.c PF_cl_iscachedpic
- */
-function pfClIscachedpic(): void {
-  const pic = csqcDraw.drawCachePicQC(
-    prGlobalString(OFS_PARM0),
-    PICFLAG_NOLOAD,
-  );
-  prSetGlobalFloat(OFS_RETURN, pic !== null ? 1 : 0);
-}
-
-/**
- * precache_pic #317 (name, flags): the name, or null if it can't block
- * @see Ironwail Quake/pr_cmds.c PF_cl_precachepic
- */
-function pfClPrecachePic(): void {
-  const flags = qcvm.prArgc > 1 ? prGlobalFloat(OFS_PARM1) >>> 0 : 0;
-  const name = prGlobalInt(OFS_PARM0);
-  const pic = csqcDraw.drawCachePicQC(prGlobalString(OFS_PARM0), flags);
-  prSetGlobalInt(
-    OFS_RETURN,
-    pic === null && (flags & PICFLAG_BLOCK) !== 0 ? 0 : name,
-  );
-}
-
-/**
- * drawgetimagesize #318
- * @see Ironwail Quake/pr_cmds.c PF_cl_getimagesize
- */
-function pfClDrawgetimagesize(): void {
-  const pic = csqcPic(OFS_PARM0);
-  const ret = prGlobalVector(OFS_RETURN);
-  ret[0] = pic !== null ? pic.width : 0;
-  ret[1] = pic !== null ? pic.height : 0;
-  ret[2] = 0;
 }
 
 /** A stat number from a float parm, or -1 out of range */
@@ -1175,13 +855,6 @@ function pfClObjerror(): void {
   );
 }
 
-/**
- * freepic #319. Deviation: nothing is freed; the picture cache is cleared
- * with the program.
- * @see FTEQW engine/client/pr_csqc.c PF_cs_freepic
- */
-function pfClFreepic(): void {}
-
 // the view -- Quakespasm-Spiked pr_ext.c
 
 /** puts the program's canvas on the 2D layer, as CSQC_DrawHud's */
@@ -1225,9 +898,7 @@ function pfClAddentities(): void {
  */
 function pfClSetproperty(): void {
   const prop = prGlobalFloat(OFS_PARM0) | 0;
-  const v = csqcView;
   const a = prGlobalVector(OFS_PARM1);
-  const f = a[0];
 
   if (
     csqc.full === false && prop >= VF_CL_VIEWANGLES &&
@@ -1243,124 +914,7 @@ function pfClSetproperty(): void {
   // DarkPlaces' header numbers the fog where FTE's has other properties
   if (qcvm.prHeaderKind === "dp" && csqcViewSetDarkplaces(prop, a)) return;
 
-  switch (prop) {
-    case VF_MIN:
-      v.minX = a[0];
-      v.minY = a[1];
-      break;
-    case VF_MIN_X:
-      v.minX = f;
-      break;
-    case VF_MIN_Y:
-      v.minY = f;
-      break;
-    case VF_SIZE:
-      v.sizeX = a[0];
-      v.sizeY = a[1];
-      break;
-    case VF_SIZE_X:
-      v.sizeX = f;
-      break;
-    case VF_SIZE_Y:
-      v.sizeY = f;
-      break;
-    case VF_VIEWPORT: {
-      const size = prGlobalVector(OFS_PARM2);
-      v.minX = a[0];
-      v.minY = a[1];
-      v.sizeX = size[0];
-      v.sizeY = size[1];
-      break;
-    }
-    case VF_FOV:
-      v.fovX = a[0];
-      v.fovY = a[1];
-      break;
-    case VF_FOV_X:
-      v.fovX = f;
-      break;
-    case VF_FOV_Y:
-      v.fovY = f;
-      break;
-    case VF_ORIGIN:
-      v.origin.set(a);
-      break;
-    case VF_ORIGIN_X:
-    case VF_ORIGIN_X + 1:
-    case VF_ORIGIN_Z:
-      v.origin[prop - VF_ORIGIN_X] = f;
-      break;
-    case VF_ANGLES:
-      v.angles.set(a);
-      break;
-    case VF_ANGLES_X:
-    case VF_ANGLES_X + 1:
-    case VF_ANGLES_Z:
-      v.angles[prop - VF_ANGLES_X] = f;
-      break;
-    case VF_DRAWWORLD:
-      clFrame.drawworld = f !== 0;
-      break;
-    case VF_DRAWENGINESBAR:
-      v.drawsbar = f !== 0;
-      break;
-    case VF_DRAWCROSSHAIR:
-      v.drawcrosshair = f !== 0;
-      break;
-    case VF_CL_VIEWANGLES:
-      cl.viewangles.set(a);
-      break;
-    case VF_CL_VIEWANGLES_X:
-    case VF_CL_VIEWANGLES_X + 1:
-    case VF_CL_VIEWANGLES_Z:
-      cl.viewangles[prop - VF_CL_VIEWANGLES_X] = f;
-      break;
-    case VF_ACTIVESEAT:
-      if (f !== 0) conPrintf("VF_ACTIVESEAT: splitscreen not supported\n");
-      break;
-    case VF_AFOV:
-      v.afov = f;
-      break;
-    case VF_SKYROOM_CAMERA:
-      // FTEQW: the skyroom is drawn from this place, whatever the map says,
-      // turned by an optional axis and angle
-      clFrame.skycamera.set(a);
-      if (qcvm.prArgc >= 4) {
-        clFrame.skyspin.set(prGlobalVector(OFS_PARM2));
-        clFrame.skyspin[3] = prGlobalFloat(OFS_PARM3);
-      } else {
-        clFrame.skyspin.fill(0);
-      }
-      clFrame.skycameraon = true;
-      break;
-    case VF_RT_DESTCOLOUR0:
-      csqcViewBindTarget(
-        prGlobalString(OFS_PARM1),
-        qcvm.prArgc >= 4,
-        qcvm.prArgc >= 3 ? prGlobalFloat(OFS_PARM2) : 1,
-        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[0] : 0,
-        qcvm.prArgc >= 4 ? prGlobalVector(OFS_PARM3)[1] : 0,
-      );
-      break;
-    case VF_VRBASEORIENTATION:
-      clFrame.vrbaseangles.set(a);
-      clFrame.vrbaseorigin.set(prGlobalVector(OFS_PARM2));
-      clFrame.vrbaseknown = true;
-      break;
-    default:
-      if (prop >= VF_RT_SOURCECOLOUR && prop <= VF_ENVMAP) {
-        // nothing here samples them, or draws into more than one target
-        if (v.targetsIgnored === false) {
-          v.targetsIgnored = true;
-          conPrintf(
-            "setviewprop: only VF_RT_DESTCOLOUR0 is drawn into or from\n",
-          );
-        }
-        break;
-      }
-      conPrintf("PF_m_setproperty: unsupported property %i\n", prop);
-      break;
-  }
+  csqcViewSet(prop, a);
 }
 
 /**
@@ -1373,7 +927,6 @@ function pfClSetproperty(): void {
  */
 function pfClGetproperty(): void {
   const prop = prGlobalFloat(OFS_PARM0) | 0;
-  const v = csqcView;
   const ret = prGlobalVector(OFS_RETURN);
   ret[0] = ret[1] = ret[2] = 0;
 
@@ -1391,102 +944,7 @@ function pfClGetproperty(): void {
 
   if (qcvm.prHeaderKind === "dp" && csqcViewGetDarkplaces(prop, ret)) return;
 
-  switch (prop) {
-    case VF_MIN:
-      ret[0] = v.minX;
-      ret[1] = v.minY;
-      break;
-    case VF_MIN_X:
-      ret[0] = v.minX;
-      break;
-    case VF_MIN_Y:
-      ret[0] = v.minY;
-      break;
-    case VF_SIZE:
-      ret[0] = v.sizeX;
-      ret[1] = v.sizeY;
-      break;
-    case VF_SIZE_X:
-      ret[0] = v.sizeX;
-      break;
-    case VF_SIZE_Y:
-      ret[0] = v.sizeY;
-      break;
-    case VF_FOV:
-      ret[0] = v.fovX;
-      ret[1] = v.fovY;
-      break;
-    case VF_FOV_X:
-      ret[0] = v.fovX;
-      break;
-    case VF_FOV_Y:
-      ret[0] = v.fovY;
-      break;
-    case VF_ORIGIN:
-      ret.set(v.origin);
-      break;
-    case VF_ORIGIN_X:
-    case VF_ORIGIN_X + 1:
-    case VF_ORIGIN_Z:
-      ret[0] = v.origin[prop - VF_ORIGIN_X];
-      break;
-    case VF_ANGLES:
-      ret.set(v.angles);
-      break;
-    case VF_ANGLES_X:
-    case VF_ANGLES_X + 1:
-    case VF_ANGLES_Z:
-      ret[0] = v.angles[prop - VF_ANGLES_X];
-      break;
-    case VF_DRAWWORLD:
-      ret[0] = clFrame.drawworld ? 1 : 0;
-      break;
-    case VF_DRAWENGINESBAR:
-      ret[0] = v.drawsbar ? 1 : 0;
-      break;
-    case VF_DRAWCROSSHAIR:
-      ret[0] = v.drawcrosshair ? 1 : 0;
-      break;
-    case VF_MINDIST:
-      ret[0] = 4; // NEARCLIP
-      break;
-    case VF_MAXDIST:
-      ret[0] = cvarVariableValue("gl_farclip");
-      break;
-    case VF_SKYROOM_CAMERA:
-      if (clFrame.skycameraon) ret.set(clFrame.skycamera);
-      break;
-    case VF_VRBASEORIENTATION:
-      if (clFrame.vrbaseknown) ret.set(clFrame.vrbaseangles);
-      break;
-    case VF_CL_VIEWANGLES:
-      ret.set(cl.viewangles);
-      break;
-    case VF_CL_VIEWANGLES_X:
-    case VF_CL_VIEWANGLES_X + 1:
-    case VF_CL_VIEWANGLES_Z:
-      ret[0] = cl.viewangles[prop - VF_CL_VIEWANGLES_X];
-      break;
-    case VF_ACTIVESEAT:
-      break;
-    case VF_AFOV:
-      ret[0] = v.afov;
-      break;
-    case VF_SCREENVSIZE:
-      ret[0] = csqcDraw.drawGetVirtualWidth();
-      ret[1] = csqcDraw.drawGetVirtualHeight();
-      break;
-    case VF_SCREENPSIZE: {
-      // the canvas is the program's while it draws
-      const s = csqcViewScale();
-      ret[0] = csqcDraw.drawGetVirtualWidth() * s;
-      ret[1] = csqcDraw.drawGetVirtualHeight() * s;
-      break;
-    }
-    default:
-      conPrintf("PF_getproperty(%i): unsupported property\n", prop);
-      break;
-  }
+  csqcViewGet(prop, ret);
 }
 
 /**
@@ -1516,11 +974,6 @@ function pfClUnproject(): void {
   csqcViewUnproject(p[0], p[1], p[2], prGlobalVector(OFS_RETURN));
 }
 
-/**
- * The client's rows of Ironwail's builtin table: its PF_BOTH and PF_CSQC
- * ones. A number of 0 counts down from MAX_BUILTINS - 2, in this order, and
- * is reached by name ("= #0"). Every other number is pfFixme.
- */
 /**
  * float(string name) builtin_find = #100: the number the program's builtin
  * of that name has, or 0
@@ -1598,19 +1051,6 @@ const csqcRows: [string, Builtin, number][] = [
   ["checkcommand", pf.pfCheckcommand, 294],
   ["findkeysforcommand", pfClFindkeysforcommand, 521],
   ["findkeysforcommandex", pfClFindkeysforcommandex, 0],
-  ["iscachedpic", pfClIscachedpic, 316],
-  ["precache_pic", pfClPrecachePic, 317],
-  ["drawgetimagesize", pfClDrawgetimagesize, 318],
-  ["freepic", pfClFreepic, 319],
-  ["drawcharacter", csqcDrawFlagged(pfClDrawcharacter, 6, OFS_PARM5), 320],
-  ["drawrawstring", csqcDrawFlagged(pfClDrawrawstring, 6, OFS_PARM5), 321],
-  ["drawpic", csqcDrawFlagged(pfClDrawpic, 6, OFS_PARM5), 322],
-  ["drawfill", csqcDrawFlagged(pfClDrawfill, 5, OFS_PARM4), 323],
-  ["drawsetcliparea", pfClDrawsetcliparea, 324],
-  ["drawresetcliparea", () => csqcDraw.drawResetClipping(), 325],
-  ["drawstring", csqcDrawFlagged(pfClDrawstring, 6, OFS_PARM5), 326],
-  ["stringwidth", pfClStringwidth, 327],
-  ["drawsubpic", csqcDrawFlagged(pfClDrawsubpic, 8, OFS_PARM7), 328],
   ["getstati", pfClGetstati, 330],
   ["getstatf", pfClGetstatf, 331],
   ["getstats", pfClGetstats, 332],
@@ -1653,7 +1093,13 @@ const csqcRows: [string, Builtin, number][] = [
 let csqcBuiltinTable: Builtin[] | null = null;
 const csqcBuiltinNumbers = new Map<string, number>();
 
-// built at the first load, not at import: the modules it names are in cycles
+/**
+ * The client's rows of Ironwail's builtin table: its PF_BOTH and PF_CSQC
+ * ones. A number of 0 counts down from MAX_BUILTINS - 2, in this order, and
+ * is reached by name ("= #0"). Every other number is pfFixme. Built at the
+ * first load, so a client that loads no program builds none; none of the
+ * modules it names is in a runtime import cycle.
+ */
 function csqcBuiltins(): Builtin[] {
   if (csqcBuiltinTable !== null) return csqcBuiltinTable;
 
@@ -1662,6 +1108,7 @@ function csqcBuiltins(): Builtin[] {
   for (
     const rows of [
       csqcRows,
+      csqcDrawRows,
       csqcEntRows,
       csqcFxRows,
       csqcInputRows,
@@ -1890,7 +1337,7 @@ export function clLoadCSProgsFrom(
     // runs only for the server's own program: it could hide a server's text
     csqc.parse_stuffcmd = csqc.full ? csqcFunction("CSQC_Parse_StuffCmd") : 0;
     csqc.cltime = csqcFloatGlobal("cltime");
-    csqc.drawfont = csqcFloatGlobal("drawfont");
+    csqcDrawLoad(csqcFloatGlobal("drawfont"));
     csqc.clframetime = csqcFloatGlobal("clframetime");
     csqc.intermission = csqcFloatGlobal("intermission");
     csqc.intermission_time = csqcFloatGlobal("intermission_time");

@@ -7,18 +7,26 @@ import { assert, assertEqual } from "../../support/assert.ts";
 import {
   csqcView,
   csqcViewComputeRefdef,
+  csqcViewGet,
   csqcViewGetDarkplaces,
   csqcViewmodelsRestore,
   csqcViewmodelsToWorld,
   csqcViewProject,
   csqcViewResetDarkplaces,
   csqcViewScale,
+  csqcViewSet,
   csqcViewSetDarkplaces,
   csqcViewUnproject,
+  VF_CL_VIEWANGLES_Y,
+  VF_DRAWCROSSHAIR,
+  VF_MIN_Y,
+  VF_ORIGIN,
+  VF_ORIGIN_Z,
+  VF_SIZE,
 } from "../../../src/client/csqc/view.ts";
 import { fogGetState, fogUpdate } from "../../../src/render/frontend/fog.ts";
 import { rRefdef } from "../../../src/render/frontend/refdef.ts";
-import { clVisedicts } from "../../../src/client/session.ts";
+import { cl, clVisedicts } from "../../../src/client/session.ts";
 import { clState } from "../../../src/client/client_state.ts";
 import { EFLAGS_VIEWMODEL } from "../../../src/sim/limits.ts";
 import { Entity } from "../../../src/sim/entity_types.ts";
@@ -124,6 +132,34 @@ Deno.test("csqc view: unproject at depth 0 is on the near plane", () => {
     near(out[1], 4, 0.01, "y");
     near(out[2], 0, 0.01, "z");
   });
+});
+
+Deno.test("csqc view: VF_* properties set are read back", () => {
+  const savedAim = new Float32Array(cl.viewangles);
+  try {
+    withView({}, () => {
+      const ret = new Float32Array(3);
+      const get = (prop) => {
+        ret.fill(0);
+        csqcViewGet(prop, ret);
+        return [ret[0], ret[1], ret[2]].join();
+      };
+      csqcViewSet(VF_MIN_Y, new Float32Array([7, 0, 0]));
+      assertEqual(get(VF_MIN_Y), "7,0,0", "a float");
+      csqcViewSet(VF_SIZE, new Float32Array([320, 200, 0]));
+      assertEqual(get(VF_SIZE), "320,200,0", "a pair");
+      csqcViewSet(VF_ORIGIN, new Float32Array([1, 2, 3]));
+      csqcViewSet(VF_ORIGIN_Z, new Float32Array([9, 0, 0]));
+      assertEqual(get(VF_ORIGIN), "1,2,9", "a vector and one of its parts");
+      csqcViewSet(VF_DRAWCROSSHAIR, new Float32Array([1, 0, 0]));
+      assertEqual(get(VF_DRAWCROSSHAIR), "1,0,0", "a flag");
+      csqcViewSet(VF_CL_VIEWANGLES_Y, new Float32Array([45, 0, 0]));
+      assertEqual(cl.viewangles[1], 45, "the player's aim");
+      assertEqual(get(VF_CL_VIEWANGLES_Y), "45,0,0");
+    });
+  } finally {
+    cl.viewangles.set(savedAim);
+  }
 });
 
 Deno.test("DarkPlaces' VF_* 201 to 211 set the fog and are read back", () => {
