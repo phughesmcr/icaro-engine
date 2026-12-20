@@ -58,6 +58,7 @@ type PakValidationCode =
 /** Machine-readable error codes carried by `PakError`. */
 export type PakErrorCode =
   | PakValidationCode
+  | "unreadable"
   | "not_lazy"
   | "http_range"
   | "short_read"
@@ -374,6 +375,54 @@ export function loadPackDirectory(
 }
 
 /**
+ * The directory checks of `COM_LoadPackFile` that need only the header: a
+ * negative directory, one the pak can't hold, or more than `MAX_FILES_IN_PACK`
+ * entries are fatal (`Sys_Error`). A lazy open runs them before it reads the
+ * directory, so a corrupt header costs no allocation or download. `paksize`
+ * is `undefined` where the pak's length isn't known.
+ * @see QuakeSpasm Quake/common.c COM_LoadPackFile
+ */
+export function checkPackDirectory(
+  filename: string,
+  dirofs: number,
+  dirlen: number,
+  paksize: number | undefined,
+  options?: LoadPackOptions,
+): void {
+  if (dirofs < 0 || dirlen < 0) {
+    reportFatal(
+      "Invalid packfile " + filename + " (dirlen: " + dirlen + ", dirofs: " +
+        dirofs + ")",
+      "bad_directory",
+      options,
+    );
+  }
+  if (paksize !== undefined && dirofs + dirlen > paksize) {
+    reportFatal("Error reading " + filename, "bad_directory", options);
+  }
+  const numpackfiles = Math.floor(dirlen / 64);
+  if (numpackfiles > MAX_FILES_IN_PACK) {
+    reportFatal(
+      filename + " has too many files (" + numpackfiles + ")",
+      "too_many_files",
+      options,
+    );
+  }
+}
+
+/**
+ * Whether `e` is a `PakError` for a pak that is itself wrong (not a packfile,
+ * a bad directory, too many files), which `Sys_Error`s in C, and not a read
+ * that failed on the way (`short_read`, `http_range`, `unexpected_eof`).
+ */
+export function isPakFormatError(e: unknown): e is PakError {
+  return e instanceof PakError && (
+    e.code === "not_packfile" || e.code === "bad_directory" ||
+    e.code === "too_many_files" || e.code === "file_outside_pak"
+  );
+}
+
+/**
  * Parses an in-memory `.pak` `ArrayBufferLike` into a `Pack`
  * (`WinQuake/common.c` `COM_LoadPackFile`). Throws `PakError` (or invokes
  * `options.fatalError`) if the header magic is invalid, the directory lies
@@ -393,19 +442,7 @@ export function loadPackFile(
   const view = new DataView(buffer);
   const dirofs = view.getInt32(4, true);
   const dirlen = view.getInt32(8, true);
-  // QuakeSpasm Quake/common.c COM_LoadPackFile: a negative directory, or one
-  // that can't be read in full, is a sysError
-  if (dirofs < 0 || dirlen < 0) {
-    reportFatal(
-      "Invalid packfile " + filename + " (dirlen: " + dirlen + ", dirofs: " +
-        dirofs + ")",
-      "bad_directory",
-      options,
-    );
-  }
-  if (dirofs + dirlen > buffer.byteLength) {
-    reportFatal("Error reading " + filename, "bad_directory", options);
-  }
+  checkPackDirectory(filename, dirofs, dirlen, buffer.byteLength, options);
 
   const pack = loadPackDirectory(
     filename,
