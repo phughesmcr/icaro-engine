@@ -51,7 +51,7 @@ import {
   type KeyTables,
 } from "./tables.ts";
 import { type KeyBindingCommandArgs, KeyBindings } from "./bindings.ts";
-import { KeyEditor, type KeyHistoryDefaultStore } from "./editor.ts";
+import { KeyEditor, type KeyHistoryStorage } from "./editor.ts";
 
 /** Subset of `ClientStatic` read by keyboard dispatch. */
 interface KeyClientStatic {
@@ -173,8 +173,8 @@ interface KeySystemOptions {
   menuHooks?: KeyMenuHooks;
   /** Fatal error handler (`sysError`; defaults to throwing `Error`). */
   fatalError?: (message: string) => never;
-  /** Default history persistence adapter used when no custom store is set. */
-  defaultHistoryStore?: KeyHistoryDefaultStore;
+  /** Initial history persistence adapter (`null` or absent: none). */
+  historyStorage?: KeyHistoryStorage | null;
   /** Structural document/clipboard host for paste events and fallback reads. */
   clipboardHost?: KeyClipboardHost;
 }
@@ -288,7 +288,7 @@ export class KeySystem {
         }
       },
       requestClipboardPaste: () => this.pasteFromClipboard(),
-      defaultHistoryStore: options.defaultHistoryStore,
+      historyStorage: options.historyStorage,
     });
 
     this.#boundPasteHandler = (event: KeyPasteEvent): void => {
@@ -341,6 +341,44 @@ export class KeySystem {
     this.#modalCallback = null;
     if (callback !== null) {
       callback(yes);
+    }
+  }
+
+  /**
+   * Answers the modal message from a key event (`scrModalMessage`'s wait loop):
+   * y/n/Escape answer, Enter takes the highlighted choice, arrows move it.
+   */
+  #modalKeyEvent(
+    key: number,
+    down: boolean,
+    wasDown: boolean,
+    text: number | undefined,
+  ): void {
+    // Only a fresh press moves or takes the choice: not key-up, not autorepeat.
+    const press = down && !wasDown;
+    // A keypad key bound in game is still its arrow or Enter here
+    const plain = keypadPlainKey(key);
+    const placeKey = plain !== 0 ? plain : key;
+
+    // The character typed answers; with none (a layout without Latin
+    // letters, the on-screen keyboard) the key's place does.
+    let answer = this.state.keyLastPress;
+    if (text !== undefined && text !== 0) answer = text | 32;
+
+    // Only a press answers: the release has no character, and would
+    // answer by place after a press typed something else.
+    if (down && (answer === 121 || answer === 110 || answer === K_ESCAPE)) { // 'y', 'n'
+      this.#endModal(answer === 121);
+    } else if (press && placeKey === K_ENTER) {
+      this.#endModal(this.#modalYes);
+    } else if (
+      press && (placeKey === K_LEFTARROW || placeKey === K_RIGHTARROW ||
+        placeKey === K_UPARROW || placeKey === K_DOWNARROW)
+    ) {
+      this.#modalYes = !this.#modalYes;
+      this.state.keyCount = -1;
+    } else {
+      this.state.keyCount = -1;
     }
   }
 
@@ -566,34 +604,7 @@ export class KeySystem {
     if (this.state.keyCount <= 0) {
       // scrModalMessage's wait loop
       if (this.#modalCallback !== null) {
-        // Only a fresh press moves or takes the choice: not key-up, not autorepeat.
-        const press = down && !wasDown;
-        // A keypad key bound in game is still its arrow or Enter here
-        const plain = keypadPlainKey(key);
-        const placeKey = plain !== 0 ? plain : key;
-
-        // The character typed answers; with none (a layout without Latin
-        // letters, the on-screen keyboard) the key's place does.
-        let answer = this.state.keyLastPress;
-        if (text !== undefined && text !== 0) answer = text | 32;
-
-        // Only a press answers: the release has no character, and would
-        // answer by place after a press typed something else.
-        if (
-          down && (answer === 121 || answer === 110 || answer === K_ESCAPE)
-        ) { // 'y', 'n'
-          this.#endModal(answer === 121);
-        } else if (press && placeKey === K_ENTER) {
-          this.#endModal(this.#modalYes);
-        } else if (
-          press && (placeKey === K_LEFTARROW || placeKey === K_RIGHTARROW ||
-            placeKey === K_UPARROW || placeKey === K_DOWNARROW)
-        ) {
-          this.#modalYes = !this.#modalYes;
-          this.state.keyCount = -1;
-        } else {
-          this.state.keyCount = -1;
-        }
+        this.#modalKeyEvent(key, down, wasDown, text);
       }
 
       return; // just catching keys for conNotifyBox

@@ -1,11 +1,15 @@
 // The memalloc heap (src/vm/pointer.ts): addresses are reused, the top is
 // tracked, and many small blocks stay cheap.
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertThrows } from "@std/assert";
+import { serverState } from "../support/server_state.ts";
 import {
   HEAP_MAX,
   prHeapAlloc,
   prHeapClear,
   prHeapFree,
+  PRPointerError,
+  prPtrGetInt,
+  prPtrSetInt,
   PTR_HEAP,
 } from "../../src/vm/pointer.ts";
 import { qcvm } from "../../src/vm/progs.ts";
@@ -165,4 +169,23 @@ Deno.test("many small allocs and frees stay linear", () => {
     assertEquals(qcvm.prHeapBlocks.size, 0);
     assertEquals(prHeapAlloc(n * 4), PTR_HEAP);
   });
+});
+
+// Not in C, whose pointer is memory. With no map there are no edicts to point
+// at: the access is a bad pointer, as one past the edicts is, not a plain Error
+// that kills the room.
+Deno.test("an edict's address with no map loaded is a bad pointer", () => {
+  const saved = serverState.sv;
+  try {
+    serverState.sv = { edicts: null, numEdicts: 0, maxEdicts: 0 } as never;
+    const ptr = 0x80000000 | 0;
+    assertThrows(() => prPtrGetInt(ptr), PRPointerError, "bad pointer read");
+    assertThrows(
+      () => prPtrSetInt(ptr, 1),
+      PRPointerError,
+      "bad pointer write",
+    );
+  } finally {
+    serverState.sv = saved;
+  }
 });

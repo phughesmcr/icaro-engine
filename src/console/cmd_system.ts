@@ -281,7 +281,7 @@ export class CommandSystem {
 
   /** Web-only: whether the command running now came from a remote server. */
   fromServer(): boolean {
-    return this.state.cmdServerText;
+    return this.#execCtx.fromServer;
   }
 
   /**
@@ -290,14 +290,14 @@ export class CommandSystem {
    * else `"console"`.
    */
   textSource(): string {
-    return this.state.cmdServerText ? "stuffcmd" : this.state.cmdTextSource;
+    return this.#execCtx.fromServer ? "stuffcmd" : this.#execCtx.textSource;
   }
 
   /**
    * Inserts command text immediately after the current command, defaulting
    * `source` to the running command's text source (e.g. an alias expansion).
    */
-  insertText(text: string, source = this.state.cmdTextSource): void {
+  insertText(text: string, source = this.#execCtx.textSource): void {
     this.cbuf.insertText(text, source, this.#runningMark());
   }
 
@@ -353,22 +353,13 @@ export class CommandSystem {
       }
     }
 
-    const prevBufSource = this.#bufCtx.source;
-    const prevBufTextSource = this.#bufCtx.textSource;
-    const prevBufFromServer = this.#bufCtx.fromServer;
-    const prevBufCsqc = this.#bufCtx.csqcUntrusted;
+    // No save and restore: executeString copies these fields before anything
+    // nested runs, and the next line sets all of them again.
     this.#bufCtx.source = srcCommand;
     this.#bufCtx.textSource = source;
     this.#bufCtx.fromServer = fromServer;
     this.#bufCtx.csqcUntrusted = csqcUntrusted;
-    try {
-      this.executeString(line, srcCommand, this.#bufCtx);
-    } finally {
-      this.#bufCtx.source = prevBufSource;
-      this.#bufCtx.textSource = prevBufTextSource;
-      this.#bufCtx.fromServer = prevBufFromServer;
-      this.#bufCtx.csqcUntrusted = prevBufCsqc;
-    }
+    this.executeString(line, srcCommand, this.#bufCtx);
   }
 
   /** Executes queued commands from the command buffer (WinQuake `cmd.c` `Cbuf_Execute`). */
@@ -502,9 +493,6 @@ export class CommandSystem {
     src: CmdSource = srcCommand,
     ctx?: Partial<CmdExecutionContext>,
   ): void {
-    const prevServerText = this.state.cmdServerText;
-    const prevTextSource = this.state.cmdTextSource;
-
     const prevCtxSource = this.#execCtx.source;
     const prevCtxClient = this.#execCtx.client;
     const prevCtxTextSource = this.#execCtx.textSource;
@@ -512,8 +500,8 @@ export class CommandSystem {
     const prevCtxCsqc = this.#execCtx.csqcUntrusted;
 
     const resolvedSource = ctx?.source ?? src;
-    const fromServer = ctx?.fromServer ?? this.state.cmdServerText;
-    const textSource = ctx?.textSource ?? this.state.cmdTextSource;
+    const fromServer = ctx?.fromServer ?? this.#execCtx.fromServer;
+    const textSource = ctx?.textSource ?? this.#execCtx.textSource;
     const csqcUntrusted = ctx?.csqcUntrusted ?? false;
 
     this.#execCtx.source = resolvedSource;
@@ -521,9 +509,6 @@ export class CommandSystem {
     this.#execCtx.textSource = textSource;
     this.#execCtx.fromServer = fromServer;
     this.#execCtx.csqcUntrusted = csqcUntrusted;
-
-    this.state.cmdServerText = fromServer;
-    this.state.cmdTextSource = textSource;
 
     try {
       this.line.tokenize(text);
@@ -613,8 +598,6 @@ export class CommandSystem {
         }
       }
     } finally {
-      this.state.cmdServerText = prevServerText;
-      this.state.cmdTextSource = prevTextSource;
       this.#execCtx.source = prevCtxSource;
       this.#execCtx.client = prevCtxClient;
       this.#execCtx.textSource = prevCtxTextSource;
@@ -711,8 +694,6 @@ export class CommandSystem {
     this.line.tokenize("");
     this.#gameDefaultCfg = null;
     this.#execFilter = null;
-    this.state.cmdServerText = false;
-    this.state.cmdTextSource = "console";
     this.#bufCtx.source = srcCommand;
     this.#bufCtx.client = null;
     this.#bufCtx.textSource = "console";

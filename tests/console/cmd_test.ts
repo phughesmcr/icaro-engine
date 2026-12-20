@@ -682,3 +682,52 @@ Deno.test("a server line never runs a player's alias named like a SERVER_OK cvar
   sys.cmds.cbufExecute();
   assertEqual(ran.join(","), "probe", "the player's own line runs the alias");
 });
+
+Deno.test("a nested executeString inherits fromServer and textSource, resets client, and one record is restored", () => {
+  const sys = new ConsoleSystem({ printf: () => {}, dprintf: () => {} });
+  sys.cmds.init();
+  const seen = [];
+  const snap = (where, ctx) =>
+    seen.push({
+      where,
+      client: ctx.client,
+      textSource: ctx.textSource,
+      fromServer: ctx.fromServer,
+      csqc: ctx.csqcUntrusted,
+      api: `${sys.cmds.fromServer()} ${sys.cmds.textSource()}`,
+    });
+  sys.cmds.addCommand("zz_inner", (ctx) => snap("inner", ctx), SERVER_OK);
+  sys.cmds.addCommand("zz_buffered", (ctx) => snap("buffered", ctx), SERVER_OK);
+  sys.cmds.addCommand("zz_outer", (ctx) => {
+    snap("before", ctx);
+    sys.cmds.executeString("zz_inner");
+    sys.cmds.cbuf.addText("zz_buffered\n"); // a nested run of the buffer
+    sys.cmds.cbufExecute();
+    snap("after", ctx);
+  }, SERVER_OK);
+
+  const client = { name: "c" };
+  sys.cmds.executeString("zz_outer", cmd_state.srcCommand, {
+    client,
+    textSource: "x.cfg",
+    fromServer: true,
+    csqcUntrusted: true,
+  });
+
+  const by = Object.fromEntries(seen.map((s) => [s.where, s]));
+  assertEqual(by.before.client, client, "outer client");
+  assertEqual(by.inner.client, null, "client resets");
+  assertEqual(by.inner.fromServer, true, "fromServer inherited");
+  assertEqual(by.inner.textSource, "x.cfg", "textSource inherited");
+  assertEqual(by.inner.csqc, false, "csqcUntrusted does not inherit");
+  assertEqual(by.inner.api, "true stuffcmd", "fromServer()/textSource()");
+  // the buffered line ran as the player's: its own record, then gone
+  assertEqual(by.buffered.fromServer, false, "buffered line is the player's");
+  assertEqual(by.buffered.api, "false console", "buffered api");
+  assertEqual(by.after.client, client, "outer client restored");
+  assertEqual(by.after.fromServer, true, "outer fromServer restored");
+  assertEqual(by.after.textSource, "x.cfg", "outer textSource restored");
+  assertEqual(by.after.csqc, true, "outer csqcUntrusted restored");
+  assertEqual(sys.cmds.fromServer(), false, "top level is the player's");
+  assertEqual(sys.cmds.textSource(), "console", "top level textSource");
+});

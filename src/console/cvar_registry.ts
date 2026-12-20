@@ -221,6 +221,34 @@ function normalizeCvarDesc(desc: CvarDesc): Cvar {
 }
 
 /**
+ * Web-only: what a cvar's value overlays hold, while one is over the player's.
+ * A cvar has a record only while an overlay is active.
+ */
+interface CvarOverlay {
+  /** The player's value: what `writeVariables` emits, whatever is shown. */
+  player: string;
+  /** A URL parameter's value is shown (or under a server's). */
+  url: boolean;
+  /** A remote server's change is shown: the value to put back on disconnect. */
+  server: string | null;
+  /** `setTemporary`'s value is shown: the value to put back. */
+  temporary: string | null;
+}
+
+/**
+ * The kinds of cvar write. `player` and `server` are `Cvar_Set`; `url` and
+ * `temporary` lay a value over the player's; `endServer` and `endTemporary`
+ * put an overlay's value back.
+ */
+type CvarWrite =
+  | "player"
+  | "server"
+  | "url"
+  | "temporary"
+  | "endServer"
+  | "endTemporary";
+
+/**
  * Instantiable Quake console variable registry owning `CvarState`, remote
  * server and URL override maps, broadcast/autocvar callbacks, and storage
  * persistence (`WinQuake/cvar.c`).
@@ -228,14 +256,10 @@ function normalizeCvarDesc(desc: CvarDesc): Cvar {
 export class CvarRegistry {
   /** Backing `CvarState` table owned or wrapped by this registry. */
   readonly state: CvarState;
-  // Deviation (web-only, no C equivalent): cvars a remote server changed
-  // through svc_stufftext, each with the value it had before.
-  readonly #serverSaved = new Map<string, string>();
-  // Web-only: cvars a URL parameter set for this page load, each with the
-  // player's value from before.
-  readonly #urlSaved = new Map<string, string>();
-  /** setTemporary's: the value to put back, and the one to save meanwhile. */
-  readonly #temporary = new Map<string, { was: string; saved: string }>();
+  // Deviation (web-only, no C equivalent): a record for each cvar a remote
+  // server changed through svc_stufftext, a URL parameter set for this page
+  // load, or setTemporary changed.
+  readonly #overlays = new Map<string, CvarOverlay>();
   #serverBroadcast: ((msg: string) => void) | null = null;
   #autocvarChanged: ((variable: Cvar) => void) | null = null;
   #changeListener: ((variable: Cvar) => void) | null = null;
@@ -357,17 +381,15 @@ export class CvarRegistry {
 
   /** Web-only: restores every cvar a remote server changed (`clDisconnect`). */
   restoreServerChanges(): void {
-    for (const [name, string] of this.#serverSaved) {
+    for (const [name, overlay] of this.#overlays) {
+      if (overlay.server === null) continue;
       const cvar = this.findVar(name);
-      if (cvar === null) continue;
-      const changed = cvar.string !== string;
-      cvar.string = string;
-      cvar.value = qAtof(string);
-      cvar.source = cvar.sourceBeforeServer;
-      if (changed) this.#notifyChanged(cvar);
+      if (cvar === null) {
+        this.#overlays.delete(name);
+        continue;
+      }
+      this.#write(cvar, overlay.server, "endServer", cvar.sourceBeforeServer);
     }
-
-    this.#serverSaved.clear();
   }
 
   /**
@@ -399,41 +421,95 @@ export class CvarRegistry {
     }
     if (cvar.rom && !writeRom) return;
 
-    // any other write ends a temporary value: the player's comes back first
-    const temporary = this.#temporary.get(cvar.name);
-    let changed = cvar.string !== value;
-    if (temporary !== undefined) {
-      this.#temporary.delete(cvar.name);
-      changed ||= temporary.was !== value;
-      cvar.string = temporary.was;
-    }
-
     if (fromServer === true) {
-      if (this.#serverSaved.has(cvar.name) === false) {
-        this.#serverSaved.set(cvar.name, cvar.string);
-        cvar.sourceBeforeServer = cvar.source;
-      }
+      this.#write(cvar, value, "server", "stuffcmd");
     } else {
-      this.#serverSaved.delete(cvar.name);
-      this.#urlSaved.delete(cvar.name);
+      this.#write(cvar, value, "player", source);
+    }
+  }
+
+  /**
+   * Every write to a cvar's value: it updates the shown value and the cvar's
+   * overlay record, which keeps what `writeVariables` emits, and decides
+   * whether to broadcast, save and notify. `source` is null where the cvar's
+   * stays.
+   */
+  #write(
+    cvar: Cvar,
+    value: string,
+    kind: CvarWrite,
+    source: CvarSource | null,
+  ): void {
+    const name = cvar.name;
+    let overlay = this.#overlays.get(name);
+    let changed = cvar.string !== value;
+
+    if (kind === "player" || kind === "server") {
+      // any other write ends a temporary value: the player's comes back first
+      if (overlay !== undefined && overlay.temporary !== null) {
+        changed ||= overlay.temporary !== value;
+        cvar.string = overlay.temporary;
+        overlay.temporary = null;
+      }
+      if (kind === "player") {
+        // the player's own write ends every overlay
+        this.#overlays.delete(name);
+      } else {
+        overlay ??= this.#overlayOf(cvar);
+        if (overlay.server === null) {
+          overlay.server = cvar.string;
+          cvar.sourceBeforeServer = cvar.source;
+        }
+      }
+    } else if (kind === "url") {
+      // a remote server's change is not the player's value either
+      overlay ??= this.#overlayOf(cvar);
+      overlay.url = true;
+      overlay.server = null;
+    } else if (kind === "temporary") {
+      overlay ??= this.#overlayOf(cvar);
+      overlay.temporary ??= cvar.string;
+    } else if (overlay !== undefined) {
+      // endServer, endTemporary
+      if (kind === "endServer") overlay.server = null;
+      overlay.temporary = null;
+      if (overlay.url === false && overlay.server === null) {
+        this.#overlays.delete(name);
+      }
     }
 
     cvar.string = value;
     cvar.value = qAtof(cvar.string);
-    cvar.source = fromServer ? "stuffcmd" : source;
+    if (source !== null) cvar.source = source;
 
-    if (cvar.server === true && changed) {
-      if (this.#serverBroadcast !== null) {
-        this.#serverBroadcast(`"${cvar.name}" changed to "${cvar.string}"\n`);
+    if (kind === "player" || kind === "server") {
+      if (cvar.server === true && changed) {
+        if (this.#serverBroadcast !== null) {
+          this.#serverBroadcast(
+            `"${cvar.name}" changed to "${cvar.string}"\n`,
+          );
+        }
+      }
+
+      // Save to localStorage if this cvar should be archived
+      if (cvar.archive === true && changed && kind === "player") {
+        this.#saveToStorage(cvar);
       }
     }
 
-    // Save to localStorage if this cvar should be archived
-    if (cvar.archive === true && changed && fromServer === false) {
-      this.#saveToStorage(cvar);
-    }
-
     if (changed) this.#notifyChanged(cvar);
+  }
+
+  /** A new overlay record: the value shown now is the player's. */
+  #overlayOf(cvar: Cvar): CvarOverlay {
+    const overlay: CvarOverlay = {
+      player: cvar.string,
+      url: false,
+      server: null,
+      temporary: null,
+    };
+    this.#overlays.set(cvar.name, overlay);
+    return overlay;
   }
 
   /**
@@ -474,20 +550,7 @@ export class CvarRegistry {
       return;
     }
 
-    if (this.#urlSaved.has(cvar.name) === false) {
-      // a remote server's change is not the player's value either
-      const server = this.#serverSaved.get(cvar.name);
-      this.#urlSaved.set(
-        cvar.name,
-        server === undefined ? cvar.string : server,
-      );
-    }
-    this.#serverSaved.delete(cvar.name);
-    const changed = cvar.string !== value;
-    cvar.string = value;
-    cvar.value = qAtof(cvar.string);
-    cvar.source = "url";
-    if (changed) this.#notifyChanged(cvar);
+    this.#write(cvar, value, "url", "url");
   }
 
   /**
@@ -497,35 +560,20 @@ export class CvarRegistry {
   setTemporary(varName: string, value: string): void {
     const cvar = this.findVar(varName);
     if (cvar === null || cvar.rom) return;
-    if (!this.#temporary.has(cvar.name)) {
-      this.#temporary.set(cvar.name, {
-        was: cvar.string,
-        saved: this.#urlSaved.get(cvar.name) ??
-          this.#serverSaved.get(cvar.name) ?? cvar.string,
-      });
-    }
-    this.#assignTemporary(cvar, value);
+    this.#write(cvar, value, "temporary", null);
   }
 
   /** Web-only: puts back what setTemporary changed, if it still holds. */
   restoreTemporary(varName: string): void {
-    const temporary = this.#temporary.get(varName);
+    const was = this.#overlays.get(varName)?.temporary ?? null;
     const cvar = this.findVar(varName);
-    if (temporary === undefined || cvar === null) return;
-    this.#temporary.delete(varName);
-    this.#assignTemporary(cvar, temporary.was);
+    if (was === null || cvar === null) return;
+    this.#write(cvar, was, "endTemporary", null);
   }
 
   /** Whether setTemporary's value is still in the cvar. */
   holdsTemporary(varName: string): boolean {
-    return this.#temporary.has(varName);
-  }
-
-  #assignTemporary(cvar: Cvar, value: string): void {
-    if (cvar.string === value) return;
-    cvar.string = value;
-    cvar.value = qAtof(value);
-    this.#notifyChanged(cvar);
+    return (this.#overlays.get(varName)?.temporary ?? null) !== null;
   }
 
   #setValueInternal(
@@ -710,13 +758,9 @@ export class CvarRegistry {
         const prefix = cvar.userdefined === true || cvar.seta === true ?
           "seta " :
           "";
-        // neither a URL's value (cvarSetTransient) nor a remote server's
-        // (cvarRestoreServerChanges) is saved. The URL's map comes first: a
-        // server change after it recorded the URL's value as the old one.
-        const saved = this.#temporary.get(cvar.name)?.saved ??
-          this.#urlSaved.get(cvar.name) ??
-          this.#serverSaved.get(cvar.name);
-        const string = saved === undefined ? cvar.string : saved;
+        // neither a URL's value (cvarSetTransient), a remote server's
+        // (cvarRestoreServerChanges) nor a temporary one is saved
+        const string = this.#overlays.get(cvar.name)?.player ?? cvar.string;
         lines.push(`${prefix}${cvar.name} "${string}"\n`);
       }
     }
@@ -791,9 +835,7 @@ export class CvarRegistry {
 
   /** Clears server/URL overlays and callbacks, and optionally empties `state.cvarVars`. */
   reset(options?: CvarResetOptions): void {
-    this.#serverSaved.clear();
-    this.#urlSaved.clear();
-    this.#temporary.clear();
+    this.#overlays.clear();
     this.#serverBroadcast = null;
     this.#autocvarChanged = null;
     if (options?.clearVars === true) {

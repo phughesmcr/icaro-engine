@@ -31,11 +31,7 @@ import {
 import { gameClientState } from "../../host/game_client.ts";
 import { keyState } from "./key_state.ts";
 import { keybindings, keyLayerMaps, keyLayers, keyLines } from "./tables.ts";
-import {
-  HISTORY_STORAGE_KEY,
-  type KeyHistoryDefaultStore,
-  type KeyHistoryStorage,
-} from "./editor.ts";
+import type { KeyHistoryStorage } from "./editor.ts";
 import {
   type KeyClipboard,
   type KeyExternals,
@@ -68,20 +64,24 @@ function getGlobalClipboard(): KeyClipboard | null {
   return clipboard as KeyClipboard;
 }
 
-const defaultHistoryStore: KeyHistoryDefaultStore = {
-  read(): string | null {
+/**
+ * The default history storage: the settings store, which is off under Deno
+ * unless a custom `SettingsStore` is registered.
+ */
+export const defaultHistoryStorage: KeyHistoryStorage = {
+  getItem(key: string): string | null {
     // Deno has a built-in localStorage: servers and tests must not persist
     // history on disk unless a custom SettingsStore is registered.
     if (storageHasCustomSettings() === false && typeof Deno !== "undefined") {
       return null;
     }
-    return storageGetSetting(HISTORY_STORAGE_KEY);
+    return storageGetSetting(key);
   },
-  write(text: string): void {
+  setItem(key: string, value: string): void {
     if (storageHasCustomSettings() === false && typeof Deno !== "undefined") {
       return;
     }
-    storageSetSetting(HISTORY_STORAGE_KEY, text);
+    storageSetSetting(key, value);
   },
 };
 
@@ -123,7 +123,7 @@ export const defaultKeySystem: KeySystem = new KeySystem({
   resetTabComplete: conResetTabComplete,
   menuHooks: defaultMenuHooks,
   fatalError: (message: string) => sysError(message),
-  defaultHistoryStore,
+  historyStorage: defaultHistoryStorage,
   clipboardHost: {
     getDocument: getGlobalPasteDocument,
     getClipboard: getGlobalClipboard,
@@ -166,9 +166,9 @@ export function keySetExternals(externals: KeyExternals): void {
   defaultKeySystem.setExternals(externals);
 }
 
-/** Overrides the console history persistence store (`null` disables, `undefined` restores default). */
+/** Overrides the console history persistence store (`null` disables; `defaultHistoryStorage` restores the default). */
 export function keySetHistoryStorage(
-  storage: KeyHistoryStorage | null | undefined,
+  storage: KeyHistoryStorage | null,
 ): void {
   defaultKeySystem.editor.setHistoryStorage(storage);
 }

@@ -9,7 +9,7 @@
  * @module
  */
 
-import { keyLayerLookup, keyLayerSet } from "./layer.ts";
+import { keyLayerLookup } from "./layer.ts";
 import {
   KEY_BINDMAPS,
   KEY_COUNT,
@@ -97,19 +97,6 @@ export class KeyBindings {
       return null;
     }
     return keyLayerLookup(keynum, this.bindings, this.layers, this.layerMaps);
-  }
-
-  /** Returns the player's own binding for `keynum`, whatever a layer says. */
-  getPlayerBinding(keynum: number): string | null {
-    if (keynum < 0 || keynum >= this.bindings.length) {
-      return null;
-    }
-    return this.bindings[keynum];
-  }
-
-  /** Sets the client program's bind (`keyLayerSet`); false if refused. */
-  setLayerBinding(keynum: number, binding: string, map: number): boolean {
-    return keyLayerSet(keynum, binding, map, this.bindings, this.layers);
   }
 
   /** Drops every layer bind and the maps looked up, as when a program unloads. */
@@ -256,16 +243,5 @@ export class KeyBindings {
     }
 
     return result;
-  }
-
-  /** Returns all key numbers currently bound to `command`, in ascending keynum order. */
-  findKeysForCommand(command: string): number[] {
-    const keys: number[] = [];
-    for (let i = 0; i < this.bindings.length; i++) {
-      if (this.bindings[i] === command) {
-        keys.push(i);
-      }
-    }
-    return keys;
   }
 }

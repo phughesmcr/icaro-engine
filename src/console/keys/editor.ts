@@ -45,20 +45,12 @@ const CHAT_BUFFER_MAX = 255;
 /** Prompt character (`']'`) placed in column 0 of every console edit line. */
 const CONSOLE_PROMPT_CHAR = 93;
 
-/** Persistence store for command history (`localStorage` or a test fake). */
+/** Persistence adapter for command history (`localStorage`-shaped; a test fake or the default store). */
 export interface KeyHistoryStorage {
   /** Reads the serialized history string for `key`, or `null` when absent. */
   getItem(key: string): string | null;
   /** Persists the serialized history string under `key`. */
   setItem(key: string, value: string): void;
-}
-
-/** Default persistence adapter used when no override `KeyHistoryStorage` is set. */
-export interface KeyHistoryDefaultStore {
-  /** Reads persisted command history text, or `null` when unavailable. */
-  read(): string | null;
-  /** Writes persisted command history text. */
-  write(text: string): void;
 }
 
 /** Construction options for `KeyEditor`. */
@@ -85,8 +77,8 @@ interface KeyEditorOptions {
   onSubmit?: () => void;
   /** Requests an asynchronous clipboard read on `Ctrl+V` / `Shift+Ins`. */
   requestClipboardPaste?: () => void;
-  /** Default history store used when `setHistoryStorage(undefined)` is active. */
-  defaultHistoryStore?: KeyHistoryDefaultStore;
+  /** Initial history storage; `null` or absent keeps history in memory only. */
+  historyStorage?: KeyHistoryStorage | null;
 }
 
 /** Returns the NUL-terminated length of a `keyLines` row (`strlen` equivalent). */
@@ -144,15 +136,14 @@ export class KeyEditor {
   readonly #getConsoleVislines: () => number;
   readonly #onSubmit: () => void;
   readonly #requestClipboardPaste: () => void;
-  readonly #defaultHistoryStore: KeyHistoryDefaultStore | null;
 
   // QuakeSpasm's static "current" in Key_Console: the line being typed before
   // Up recalled history, restored by Down.
   readonly #currentLine: Uint8Array = new Uint8Array(MAXCMDLINE);
   // Pre-allocated scratch buffer for pasteToConsole (Golden Rule #4).
   readonly #pasteScratch: Uint8Array = new Uint8Array(MAXCMDLINE);
-  // undefined selects the default store; null disables persistence.
-  #historyStorage: KeyHistoryStorage | null | undefined = undefined;
+  // null disables persistence.
+  #historyStorage: KeyHistoryStorage | null;
 
   /** Creates a `KeyEditor` wired to the provided state, line ring, and hooks. */
   constructor(options: KeyEditorOptions) {
@@ -167,44 +158,33 @@ export class KeyEditor {
     this.#getConsoleVislines = options.getConsoleVislines ?? (() => 0);
     this.#onSubmit = options.onSubmit ?? (() => {});
     this.#requestClipboardPaste = options.requestClipboardPaste ?? (() => {});
-    this.#defaultHistoryStore = options.defaultHistoryStore ?? null;
+    this.#historyStorage = options.historyStorage ?? null;
   }
 
   /**
-   * Overrides the command history storage backend. Pass a fake store in tests,
-   * `null` to disable persistence, or `undefined` to restore the default store.
+   * Replaces the command history storage backend. Pass a fake store in tests,
+   * or `null` to disable persistence.
    */
-  setHistoryStorage(storage: KeyHistoryStorage | null | undefined): void {
+  setHistoryStorage(storage: KeyHistoryStorage | null): void {
     this.#historyStorage = storage;
   }
 
   #readHistoryText(): string | null {
-    if (this.#historyStorage !== undefined) {
-      if (this.#historyStorage === null) return null;
-      try {
-        return this.#historyStorage.getItem(HISTORY_STORAGE_KEY);
-      } catch {
-        return null;
-      }
+    if (this.#historyStorage === null) return null;
+    try {
+      return this.#historyStorage.getItem(HISTORY_STORAGE_KEY);
+    } catch {
+      return null;
     }
-
-    if (this.#defaultHistoryStore === null) return null;
-    return this.#defaultHistoryStore.read();
   }
 
   #writeHistoryText(text: string): void {
-    if (this.#historyStorage !== undefined) {
-      if (this.#historyStorage === null) return;
-      try {
-        this.#historyStorage.setItem(HISTORY_STORAGE_KEY, text);
-      } catch {
-        // storage full or blocked: the history just isn't kept
-      }
-      return;
+    if (this.#historyStorage === null) return;
+    try {
+      this.#historyStorage.setItem(HISTORY_STORAGE_KEY, text);
+    } catch {
+      // storage full or blocked: the history just isn't kept
     }
-
-    if (this.#defaultHistoryStore === null) return;
-    this.#defaultHistoryStore.write(text);
   }
 
   #findWordBoundary(dir: number): number {
