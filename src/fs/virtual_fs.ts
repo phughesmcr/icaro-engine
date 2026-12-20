@@ -218,6 +218,28 @@ const LOOSE_DEFERRED_EXTENSIONS: readonly string[] = [".dem"];
 // How many listed loose files are fetched at once when a directory mounts
 const LOOSE_FETCHES = 8;
 
+/**
+ * Whether a web server's answer to a request for a file nobody listed is its
+ * fallback page, not the file. A single-page host answers every missing path
+ * with 200 and its `index.html`, and a proxy may answer 200 with nothing: a
+ * missing file would then count as found. A reply typed `text/html`, an empty
+ * body, or a body that starts with `<` (as HTML does, when the host sends no
+ * type or a `text/*` one) is no game file: none of Quake's formats starts with
+ * `<` and a binary type, and a real 0-byte file is no `progs.dat`. Applied
+ * where Icaro asks for a name on a guess (probes), never to a file a listing,
+ * the disk or the player's storage names.
+ */
+function isFallbackPage(
+  contentType: string | null,
+  bytes: Uint8Array,
+): boolean {
+  const type = contentType === null ? "" : contentType.toLowerCase();
+  if (type.startsWith("text/html")) return true;
+  if (bytes.length === 0) return true;
+  return bytes[0] === 0x3c /* '<' */ &&
+    (type === "" || type.startsWith("text/"));
+}
+
 // A name that could leave its directory on disk
 const UNSAFE_LOOSE_NAME = /(^|[/\\])\.\.([/\\]|$)|^[/\\]|:/;
 
@@ -1215,8 +1237,8 @@ export class PakFileSystem {
     }
     if (await this.#fetchLooseListing(dir) !== null) return true;
     const progs = await this.#probeHead(dir + "progs.dat");
-    // A host returning an HTML fallback page (200 OK) has no such file
-    return progs !== null && progs.length > 0 && progs[0] !== 0x3c;
+    // A host returning a fallback page (200 OK) has no such file
+    return progs !== null && !isFallbackPage(null, progs);
   }
 
   /** The first bytes of `url` (a Range request), or `null` if it fails. */
@@ -1658,10 +1680,10 @@ export class PakFileSystem {
   async #probeLoose(basePath: string, name: string): Promise<boolean> {
     const gamedir = this.#gameDirAt(basePath);
     if (gamedir === null) {
-      return await this.preloadLooseFile(name, basePath + name);
+      return await this.preloadLooseFile(name, basePath + name, true);
     }
     const url = basePath + name;
-    const data = await this.#readLooseFile(url);
+    const data = await this.#readLooseFile(url, true);
     if (data === null) return false;
     gamedir.files.set(name.toLowerCase(), {
       url,
@@ -1740,15 +1762,31 @@ export class PakFileSystem {
     this.#virtualFiles.set(filename.toLowerCase(), data);
   }
 
-  /** Fetches a loose file from `url` and caches it under `filename` in virtual files. */
-  async preloadLooseFile(filename: string, url: string): Promise<boolean> {
-    const data = await this.#readLooseFile(url);
+  /**
+   * Fetches a loose file from `url` and caches it under `filename` in virtual
+   * files. `probe` says the name is a guess (no listing names it), so a web
+   * server's fallback page doesn't count (`isFallbackPage`).
+   */
+  async preloadLooseFile(
+    filename: string,
+    url: string,
+    probe = false,
+  ): Promise<boolean> {
+    const data = await this.#readLooseFile(url, probe);
     if (data === null) return false;
     this.#virtualFiles.set(filename.toLowerCase(), data);
     return true;
   }
 
-  async #readLooseFile(url: string): Promise<Uint8Array | null> {
+  /**
+   * Reads a loose file: the player's stored copy, the disk's, or the web
+   * server's. With `probe`, a web server's fallback page is no file
+   * (`isFallbackPage`); a stored or disk file is real whatever it holds.
+   */
+  async #readLooseFile(
+    url: string,
+    probe = false,
+  ): Promise<Uint8Array | null> {
     try {
       const user = this.#userFiles.get(url.toLowerCase());
       if (user !== undefined) {
@@ -1759,7 +1797,11 @@ export class PakFileSystem {
       }
       const response = await this.#fetch(url);
       if (!response.ok) return null;
-      return new Uint8Array(await response.arrayBuffer());
+      const data = new Uint8Array(await response.arrayBuffer());
+      if (probe && isFallbackPage(response.headers.get("content-type"), data)) {
+        return null;
+      }
+      return data;
     } catch {
       return null;
     }
@@ -1827,9 +1869,8 @@ export class PakFileSystem {
       await Promise.all(UNLISTED_PROBES.map(async (name) => {
         if (gamedir.files.has(name)) return;
         const url = dir + name;
-        const data = await this.#readLooseFile(url);
-        // A host returning an HTML fallback page (200 OK) has no loose file
-        if (data === null || data[0] === 0x3c /* '<' */) return;
+        const data = await this.#readLooseFile(url, true);
+        if (data === null) return;
         gamedir.files.set(name, { url, size: data.length, blob: null, data });
       }));
     }
@@ -1906,7 +1947,7 @@ export class PakFileSystem {
     for (const mapName of mapList) {
       const filename = "maps/" + mapName + ".bsp";
       const url = base + mapName + ".bsp";
-      if (await this.preloadLooseFile(filename, url)) {
+      if (await this.preloadLooseFile(filename, url, true)) {
         loaded++;
       }
     }
