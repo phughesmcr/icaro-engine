@@ -323,7 +323,7 @@ Deno.test("PM_RecursiveHullCheck matches SV_RecursiveHullCheck on random hulls",
         p1[k] = (rnd() - 0.5) * 600;
         p2[k] = (rnd() - 0.5) * 600;
       }
-      // chase.ts starts with allsolid false, svMove with allsolid true
+      // chase.ts starts with allsolid false, svMoveInto with allsolid true
       for (const start_allsolid of [false, true]) {
         reset(pm, start_allsolid, p2);
         reset(sv, start_allsolid, p2);

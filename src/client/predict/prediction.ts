@@ -1529,7 +1529,7 @@ export function clPredictUsercmd(
   }
 
   // the server's arms: pmove's own for a WALK player, NetQuake's for NOCLIP
-  // and FLY, which svPhysicsClientStep still runs (stage 5 PR 6). A
+  // and FLY, which svPhysicsClientStep still runs. A
   // program's #347 flies by pmove's own arm, PM_FLY, as the server's does
   const nq = spectator !== true &&
     (_clPredmovetype === PM_MOVETYPE_NOCLIP ||

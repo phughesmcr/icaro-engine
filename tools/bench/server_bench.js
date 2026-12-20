@@ -31,7 +31,8 @@ import { svClearDatagram } from "../../src/server/datagram.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
 import { svPhysics } from "../../src/server/physics.ts";
-import { svMove } from "../../src/sim/world.ts";
+import { svMoveInto } from "../../src/sim/world.ts";
+import { Trace } from "../../src/sim/trace.ts";
 import { sv } from "../../src/server/state.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
@@ -117,6 +118,7 @@ for (const map of MAPS) {
     const w = sv.worldmodel;
     const rand = mulberry32(1234);
     let hits = 0;
+    const tr = new Trace();
     t = performance.now();
     for (let i = 0; i < TRACES; i++) {
       for (let k = 0; k < 3; k++) {
@@ -125,7 +127,7 @@ for (const map of MAPS) {
         end[k] = lo + rand() * span;
       }
 
-      const tr = svMove(
+      svMoveInto(
         sv.world,
         start,
         (i & 1) !== 0 ? mins : zero,
@@ -133,6 +135,7 @@ for (const map of MAPS) {
         end,
         0,
         sv.edicts[0],
+        tr,
       );
       hits += tr.fraction < 1 ? 1 : 0;
     }

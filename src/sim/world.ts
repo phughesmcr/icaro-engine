@@ -60,7 +60,7 @@ import { MOVE_MISSILE, MOVE_NOMONSTERS, Trace } from "./trace.ts";
  * What the world queries call in the VM that owns the world, the server's or
  * CSQC's: touch functions, edict numbers and the extension cvar, and the
  * strings svCheckVelocity names an entity by. src/sim/ may not import
- * src/vm/, so src/wire/world.ts fills this record (stage 4 PR 12).
+ * src/vm/, so src/wire/world.ts fills this record.
  */
 export interface WorldDeps {
   prExecuteProgram: typeof prExecuteProgram;
@@ -113,7 +113,7 @@ const EV_SIZE = 39;
 const EV_TOUCH = 42;
 const EV_OWNER = 95;
 
-// MoveClip - internal structure for svMove
+// MoveClip - internal structure for svMoveInto
 
 /** MoveClip's vectors before svMoveInto first sets them */
 const moveclipUnset: Vec3Read = new Float32Array(3);
@@ -688,7 +688,7 @@ export function svHullPointContents(
 
 function svPointContentsImpl(world: World, p: Vec3Read): number {
   const worldmodel = world.source.worldmodel;
-  if (!worldmodel || !worldmodel.hulls) {
+  if (worldmodel === null) {
     return CONTENTS_EMPTY;
   }
 
@@ -951,7 +951,7 @@ function hullRecursiveCheck(
     let midf = p1f + (p2f - p1f) * frac;
     // Use pre-allocated scratch vector from pool (indexed by recursion depth)
     let mid = _hullMidPool[depth];
-    if (mid == null) {
+    if (mid === undefined) {
       mid = new Float32Array(3);
       _hullMidPool[depth] = mid;
     }
@@ -1247,7 +1247,7 @@ function svClipToPortals(world: World, clip: MoveClip, cut: boolean): void {
   }
 }
 
-// Scratch trace for svClipToLinks. svMove never runs QuakeC, so it is not
+// Scratch trace for svClipToLinks. svMoveInto never runs QuakeC, so it is not
 // re-entered while this is in use.
 const clipTouchTrace = new Trace();
 
@@ -1481,33 +1481,10 @@ function svMoveBounds(
   }
 }
 
-// svMove
+// svMoveInto
 
-// svMove never runs QuakeC, so one moveclip_t serves every call
+// svMoveInto never runs QuakeC, so one moveclip_t serves every call
 const svMoveClip = new MoveClip();
-
-export function svMove(
-  world: World,
-  start: Vec3Read,
-  mins: Vec3Read,
-  maxs: Vec3Read,
-  end: Vec3Read,
-  type: number,
-  passedict: Edict | null,
-): Trace {
-  // C returns the trace by value, and callers keep it across later SV_Move
-  // calls, so this one Trace is still new each call.
-  return svMoveIntoImpl(
-    world,
-    start,
-    mins,
-    maxs,
-    end,
-    type,
-    passedict,
-    new Trace(),
-  );
-}
 
 function svMoveIntoImpl(
   world: World,
@@ -1697,8 +1674,8 @@ export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
 }
 
 /**
- * svMove filling in a Trace the caller owns, for callers that finish with
- * the trace before their next svMove and before anything that can run QuakeC,
+ * SV_Move filling in a Trace the caller owns. The caller finishes with the
+ * trace before its next svMoveInto and before anything that can run QuakeC,
  * and so can reuse one scratch Trace instead of allocating one per move.
  * @see WinQuake/world.c SV_Move
  */

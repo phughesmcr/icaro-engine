@@ -23,12 +23,11 @@ export const sv_accelerate = new Cvar("sv_accelerate", "10");
  * for `PM_Friction`'s QuakeWorld arm in `pmove.ts`. Deviation: QW's default
  * is 4, which with its level factor is three times NetQuake's friction fully
  * under water; 1.333 matches NetQuake there.
- * The server's `SV_WaterMove` still uses `sv_friction` until
- * the server runs pmove. Kept apart from `sv_friction`, as in QW: from stage 5
- * PR 6, `sv_friction` and the Local game menu's Friction slider set ground
- * and ladder friction and this sets water friction, where NetQuake's `SV_WaterMove`
- * used `sv_friction` for both. Deriving one from the other would give QW's
- * name a meaning QW mods and configs don't expect.
+ * Kept apart from `sv_friction`, as in QW: `sv_friction` and the Local game
+ * menu's Friction slider set ground and ladder friction and this sets water
+ * friction, where NetQuake's `SV_WaterMove` used `sv_friction` for both.
+ * Deriving one from the other would give QW's name a meaning QW mods and
+ * configs don't expect.
  * @see QW/server/sv_phys.c sv_waterfriction
  */
 export const sv_waterfriction = new Cvar("sv_waterfriction", "1.333");
