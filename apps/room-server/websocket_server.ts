@@ -33,6 +33,7 @@ import {
   NET_MAXMESSAGE,
   NET_PACKET_HEADER_BYTES,
   NET_REMOVED_REASON,
+  netBuildHandshakeReply,
   netPort,
   type NetReceived,
   type NetSent,
@@ -45,12 +46,10 @@ import {
 import {
   MAX_PENDING_BYTES_SERVER,
   MAX_PENDING_MESSAGES_SERVER,
-  MAX_UNRELIABLE_RUN_SERVER,
-  netChannelBuildHandshakeReply,
-  netChannelEnsureSequencer,
   netChannelInitSocketSequence,
-  NetChannelSequencer,
+  type NetChannelSequencer,
   netChannelValidateClientHello,
+  netServerSequencer,
   type PendingPacket,
 } from "../../src/net/channel.ts";
 import {
@@ -289,10 +288,9 @@ function _acceptSocket(
 ): void {
   socket.binaryType = "arraybuffer";
 
-  const sequencer = new NetChannelSequencer({
+  const sequencer = netServerSequencer({
     maxPendingMessages: MAX_PENDING_MESSAGES,
     maxPendingBytes: MAX_PENDING_BYTES_SERVER,
-    maxUnreliableRun: MAX_UNRELIABLE_RUN_SERVER,
   });
   const conn: ClientConnection = {
     socket,
@@ -340,7 +338,7 @@ function _sendHandshakeReply(
   reason: string,
 ): void {
   try {
-    conn.socket.send(netChannelBuildHandshakeReply(status, reason));
+    conn.socket.send(netBuildHandshakeReply(status, reason));
   } catch { /* the close event reports a dead socket */ }
 }
 
@@ -630,7 +628,7 @@ function _sendPacket(
 ): void {
   const length = data.cursize;
   ws_sendbuf[0] = channel;
-  const sequence = netChannelEnsureSequencer(conn).writePacketInto(
+  const sequence = conn.sequencer.writePacketInto(
     sock,
     ws_sendbuf,
     ws_sendview,
@@ -681,7 +679,7 @@ export function WS_QSendMessage(
 // True while unreliable sends should be dropped (see WS_MAX_UNACKED_PACKETS)
 function _unreliableBlocked(sock: QSocket, conn: ClientConnection): boolean {
   if (_bufferedAmount(conn) >= WS_MAX_UNRELIABLE_BUFFERED) return true;
-  if (!netChannelEnsureSequencer(conn).peerSequenced) return false;
+  if (!conn.sequencer.peerSequenced) return false;
   return ((conn.lastWrittenSequence - (sock.ackSequence | 0)) | 0) >
     WS_MAX_UNACKED_PACKETS;
 }

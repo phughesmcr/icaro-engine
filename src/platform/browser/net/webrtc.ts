@@ -80,6 +80,8 @@ import {
   NET_MAXMESSAGE,
   NET_PACKET_HEADER_BYTES,
   NET_REMOVED_REASON,
+  netBuildHandshakeReply,
+  netBuildHello,
   netMessage,
   type NetPort,
   netPort,
@@ -92,16 +94,13 @@ import {
   MAX_PENDING_BYTES_SERVER,
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_PENDING_MESSAGES_SERVER,
-  MAX_QUEUED_UNRELIABLE_CLIENT,
-  MAX_UNRELIABLE_RUN_SERVER,
-  netChannelBuildHandshakeReply,
-  netChannelBuildHello,
-  netChannelEnsureSequencer,
   netChannelInitSocketSequence,
   netChannelParseHandshakeReply,
-  NetChannelSequencer,
+  type NetChannelSequencer,
   netChannelValidateClientHello,
+  netClientSequencer,
   netSecretPending,
+  netServerSequencer,
   type PendingPacket,
 } from "../../../net/channel.ts";
 import { netResumeRoom, netResumeSecret } from "../../../net/resume_secret.ts";
@@ -441,16 +440,17 @@ class RTCConnection {
     this.connected = false;
     this.error = null;
     this.sock = null;
-    this.sequencer = new NetChannelSequencer({
-      maxPendingMessages: role === "host" ?
-        RTC_MAX_PENDING_MESSAGES_HOST :
-        RTC_MAX_PENDING_MESSAGES_CLIENT,
-      // Only a host: a guest reads the server's 64 KB messages
-      maxPendingBytes: role === "host" ? MAX_PENDING_BYTES_SERVER : 0,
-      // A host keeps its guest's moves; a guest every update, with its events
-      maxUnreliableRun: role === "host" ? MAX_UNRELIABLE_RUN_SERVER : 0,
-      maxQueuedUnreliable: role === "host" ? 0 : MAX_QUEUED_UNRELIABLE_CLIENT,
-    });
+    // A host keeps its guest's moves, and caps the bytes a guest queues; a
+    // guest keeps every update, with its events, and reads the server's 64 KB
+    // messages
+    this.sequencer = role === "host" ?
+      netServerSequencer({
+        maxPendingMessages: RTC_MAX_PENDING_MESSAGES_HOST,
+        maxPendingBytes: MAX_PENDING_BYTES_SERVER,
+      }) :
+      netClientSequencer({
+        maxPendingMessages: RTC_MAX_PENDING_MESSAGES_CLIENT,
+      });
     this.pendingMessages = this.sequencer.pendingMessages;
 
     // Close
@@ -1452,7 +1452,7 @@ function _rtcSendHandshakeReply(
 ) {
   try {
     // The reliable channel delivered the hello this answers
-    conn.reliable!.send(netChannelBuildHandshakeReply(status, reason));
+    conn.reliable!.send(netBuildHandshakeReply(status, reason));
   } catch {
     // The channel's close event reports a dead connection
   }
@@ -1766,7 +1766,7 @@ async function _rtcConnectAttempt(
     conn.replyResolve = replyResolve;
     // Created above, and _rtcWaitOpen saw it open
     conn.reliable!.send(
-      netChannelBuildHello(netResumeSecret(netResumeRoom(host))),
+      netBuildHello(netResumeSecret(netResumeRoom(host))),
     );
     const payload = await attempt.wait(
       netWithTimeout(replyPromise, RTC_HANDSHAKE_TIMEOUT_MS, null),
@@ -2005,7 +2005,7 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
   const conn = _rtcConnection(sock);
   if (conn === null) return -1;
 
-  const seq = netChannelEnsureSequencer(conn);
+  const seq = conn.sequencer;
   if (conn.connected !== true && seq.pendingCount === 0) {
     return -1;
   }
@@ -2073,7 +2073,7 @@ function _rtcSendPacket(
   data: RTCMessage,
 ) {
   const length = data.cursize;
-  netChannelEnsureSequencer(conn).writePacketInto(
+  conn.sequencer.writePacketInto(
     sock,
     rtcSendbuf,
     rtcSendview,

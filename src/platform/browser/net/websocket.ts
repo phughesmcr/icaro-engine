@@ -34,6 +34,7 @@ import {
   NET_MAXMESSAGE,
   NET_PACKET_HEADER_BYTES,
   NET_REMOVED_REASON,
+  netBuildHello,
   netMessage,
   netPort,
   WS_CHANNEL_BYTES,
@@ -52,12 +53,10 @@ import type { PendingPacket } from "../../../net/channel.ts";
 import { netResumeRoom, netResumeSecret } from "../../../net/resume_secret.ts";
 import {
   MAX_PENDING_MESSAGES_CLIENT,
-  MAX_QUEUED_UNRELIABLE_CLIENT,
-  netChannelBuildHello,
-  netChannelEnsureSequencer,
   netChannelInitSocketSequence,
   netChannelParseHandshakeReply,
-  NetChannelSequencer,
+  type NetChannelSequencer,
+  netClientSequencer,
 } from "../../../net/channel.ts";
 import {
   LOBBY_ERROR,
@@ -171,10 +170,8 @@ class WebSocketConnection {
 
     // Every server update is kept for clReadFromServer, up to the newest
     // MAX_QUEUED_UNRELIABLE_CLIENT, so none of their events is skipped
-    this.sequencer = new NetChannelSequencer({
+    this.sequencer = netClientSequencer({
       maxPendingMessages: WS_MAX_PENDING_MESSAGES,
-      maxUnreliableRun: 0,
-      maxQueuedUnreliable: MAX_QUEUED_UNRELIABLE_CLIENT,
     });
     this.pendingMessages = this.sequencer.pendingMessages;
     this.connected = false;
@@ -546,7 +543,7 @@ async function _wsConnectDirect(
     const early: unknown[] = [];
     const replyPromise = _wsNextMessage(socket, early);
     socket.send(
-      netChannelBuildHello(netResumeSecret(netResumeRoom(originalHost))),
+      netBuildHello(netResumeSecret(netResumeRoom(originalHost))),
     );
     const payload = await attempt.wait(
       netWithTimeout(replyPromise, WS_HANDSHAKE_TIMEOUT_MS, undefined),
@@ -696,7 +693,7 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
   const conn = _wsConnection(sock);
   if (conn == null) return -1;
 
-  const seq = netChannelEnsureSequencer(conn);
+  const seq = conn.sequencer;
   if (conn.connected !== true && seq.pendingCount === 0) {
     return -1;
   }
@@ -754,7 +751,7 @@ function _wsSendPacket(
 ): void {
   const length = data.cursize;
   wsSendbuf[0] = channel;
-  netChannelEnsureSequencer(conn).writePacketInto(
+  conn.sequencer.writePacketInto(
     sock,
     wsSendbuf,
     wsSendview,
