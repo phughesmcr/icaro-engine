@@ -352,12 +352,7 @@ export class TabCompleter {
       const name = this.#parseLine.argv(0);
       const cvar = this.#sources.findVar(name);
       if (cvar !== null) {
-        // cvars can only have one argument
-        if (this.tabArgc === 2 && typeof cvar.completion === "function") {
-          cvar.completion(cvar, partial, (entry, p, type) => {
-            this.add(entry, p, type);
-          });
-        }
+        // cvars can only have one argument; Icaro completes no cvar values
         return;
       }
 

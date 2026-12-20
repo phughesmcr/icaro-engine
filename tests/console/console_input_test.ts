@@ -584,13 +584,6 @@ function setupCompletion() {
     cmd.cmdAddCommand(name, () => {});
   }
   cvar.cvarRegisterVariable({ name: "zzcmd_gamma", string: "1", value: 1 });
-  const mode = { name: "zzmode", string: "a", value: 0 };
-  cvar.cvarRegisterVariable(mode);
-  cvar.cvarSetCompletion(mode, (_var, partial) => {
-    for (const v of ["linear", "nearest", "next"]) {
-      con.conAddToTabList(v, partial, null);
-    }
-  });
   cmd.cbufAddText('alias zzcmd_delta "echo hi"\n');
   cmd.cbufExecute();
 
@@ -687,13 +680,6 @@ Deno.test("console: Tab completes map, demo and key names, and cvar values", () 
   type("bind uparr");
   press(K_TAB);
   assertEqual(lineWithCursor(), "bind UPARROW |", "key name");
-
-  reset();
-  type("zzmode ne");
-  press(K_TAB);
-  assertEqual(lineWithCursor(), "zzmode ne|", "cvar values: common prefix");
-  press(K_TAB);
-  assertEqual(lineWithCursor(), "zzmode nearest|", "cvar values: cycled");
 
   reset();
   type("zzcmd_gamma ");

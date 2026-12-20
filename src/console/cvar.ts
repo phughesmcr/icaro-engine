@@ -9,11 +9,7 @@
  */
 
 import type { CmdExecutionContext } from "./cmd_state.ts";
-import {
-  Cvar,
-  type CvarCompletion,
-  type CvarSetOptions,
-} from "./cvar_registry.ts";
+import { Cvar, type CvarSetOptions } from "./cvar_registry.ts";
 import { type CvarDesc } from "../platform/vid_state.ts";
 import { defaultConsole } from "./console_system.ts";
 
@@ -63,18 +59,6 @@ export function cvarVariableValue(varName: string): number {
  */
 export function cvarVariableString(varName: string): string {
   return defaultConsole.cvars.variableString(varName);
-}
-
-/**
- * Ironwail: sets the function that lists a cvar's values for console tab
- * completion.
- * @see Ironwail Quake/cvar.c Cvar_SetCompletion
- */
-export function cvarSetCompletion(
-  variable: Cvar,
-  func: CvarCompletion,
-): void {
-  defaultConsole.cvars.setCompletion(variable, func);
 }
 
 /**
