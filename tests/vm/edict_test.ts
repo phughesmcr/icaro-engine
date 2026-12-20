@@ -634,7 +634,7 @@ Deno.test("a savegame keeps effect numbers for progs without the fields", () => 
 
 // QSS's and FTEQW's PR_UglyValueString write ev_integer as "%i" and their
 // type_size counts one slot for it, so ED_Write keeps it
-Deno.test("an integer field survives write and parse, and one of an unknown type is kept", () => {
+Deno.test("an integer field survives write and parse, and one of an unknown type is left out", () => {
   withVM((printed) => {
     prSetStringsData(new TextEncoder().encode("\0score\0odd\0"));
     qcvm.prFielddefs = [
@@ -655,14 +655,22 @@ Deno.test("an integer field survives write and parse, and one of an unknown type
       assertEqual(edicts[2]._fieldAccessor.getInt32(6), value, "read back");
     }
 
-    // a field of a type no EType has is written as a bad type, not dropped
+    // a field of a type no EType has is left out of a save and of ED_Print,
+    // as Ironwail does
     edicts[1]._fieldAccessor.setInt32(6, 0);
     edicts[1]._fieldAccessor.setInt32(7, 1);
     const lines = [];
     edWrite(lines, edicts[1]);
-    assertEqual(lines.join(" "), '{ "odd" "bad type 9" }', "unknown type");
+    assertEqual(lines.join(" "), "{ }", "unknown type written");
+    printed.length = 0;
+    edPrint(edicts[1]);
+    assertEqual(
+      printed.some((l) => l.includes("odd")),
+      false,
+      "unknown printed",
+    );
 
-    // ED_Print shows it, too
+    // ED_Print shows the integer
     edicts[1]._fieldAccessor.setInt32(6, -5);
     printed.length = 0;
     edPrint(edicts[1]);

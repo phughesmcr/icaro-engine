@@ -29,8 +29,8 @@ import {
   type EdictFieldAccessor,
   prGetString,
   prNumForEdict,
-  prTypeSize,
   qcvm,
+  typeSize,
 } from "./progs.ts";
 
 // Reads the float32 value of a bit pattern (the sign and payload of a NaN
@@ -283,7 +283,12 @@ export function edPrint(ed: Edict): void {
     const type = d.type & ~DEF_SAVEGLOBAL;
     let allZero = true;
 
-    for (let j = 0; j < prTypeSize(type); j++) {
+    const size = typeSize[type];
+    if (size === undefined) {
+      continue; // a type no EType has
+    }
+
+    for (let j = 0; j < size; j++) {
       if (ed._fieldAccessor.getInt32(d.ofs + j) !== 0) {
         allZero = false;
         break;

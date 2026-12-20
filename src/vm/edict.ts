@@ -62,7 +62,6 @@ import {
   prProfile,
   prSetStringsData,
   prSwitchQCVM,
-  prTypeSize,
   prUnzoneString,
   prZoneString,
   qcvm,
@@ -72,6 +71,7 @@ import {
   svQcvm,
   svServer,
   svServerStatic,
+  typeSize,
   type WordBlock,
 } from "./progs.ts";
 import { prExecuteProgram } from "./exec.ts";
@@ -382,7 +382,12 @@ export function edWrite(lines: string[], ed: Edict): void {
     const type = d.type & ~DEF_SAVEGLOBAL;
     let allZero = true;
 
-    for (let j = 0; j < prTypeSize(type); j++) {
+    const size = typeSize[type];
+    if (size === undefined) {
+      continue; // a type no EType has
+    }
+
+    for (let j = 0; j < size; j++) {
       if (ed._fieldAccessor.getInt32(d.ofs + j) !== 0) {
         allZero = false;
         break;
