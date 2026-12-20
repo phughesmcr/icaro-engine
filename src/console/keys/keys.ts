@@ -31,7 +31,12 @@ import {
 import { gameClientState } from "../../host/game_client.ts";
 import { keySerializeBindings } from "./bindings.ts";
 import { keyState } from "./key_state.ts";
-import type { KeyHistoryStorage } from "./editor.ts";
+import {
+  historyInit,
+  type KeyHistoryStorage,
+  keySetHistoryStorage,
+  pasteToConsole,
+} from "./editor.ts";
 import {
   type KeyClipboard,
   type KeyExternals,
@@ -161,28 +166,7 @@ export function keySetExternals(externals: KeyExternals): void {
   defaultKeySystem.setExternals(externals);
 }
 
-/** Overrides the console history persistence store (`null` disables; `defaultHistoryStorage` restores the default). */
-export function keySetHistoryStorage(
-  storage: KeyHistoryStorage | null,
-): void {
-  defaultKeySystem.editor.setHistoryStorage(storage);
-}
-
-/**
- * Resets console edit lines and loads persisted history.
- * @see QuakeSpasm Quake/keys.c History_Init
- */
-export function historyInit(): void {
-  defaultKeySystem.editor.historyInit();
-}
-
-/**
- * Inserts sanitized clipboard text at the console cursor.
- * @see QuakeSpasm Quake/keys.c PasteToConsole
- */
-export function pasteToConsole(text: string): void {
-  defaultKeySystem.editor.pasteToConsole(text);
-}
+export { historyInit, keySetHistoryStorage, pasteToConsole };
 
 export { keySetBinding } from "./bindings.ts";
 
