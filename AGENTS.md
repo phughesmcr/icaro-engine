@@ -2,18 +2,12 @@
 
 Icaro is an engine for web games you share with a link and play together on most devices. Quake and its mods prove that it works: mods and maps must still load and play. It runs on Deno and must run well on low-end and high-end devices alike.
 
-## Layout
-
-The tree is `apps/` (`web`, `room-server`, `lobby`, `edge`, `headless`), `src/` with one folder per job (`sim`, `vm`, `game-api`, `server`, `client`, `host`, `fx`, `fs`, `console`, `ui`, `audio`, `net`, `render`, `platform`, `games`, `util`, `wire`), `vendor/`, `content/base/`, `tools/` and `tests/`. `tools/layer_graph.js` assigns each file its layer (by folder; `LAYERS` rows for the exceptions).
-
 ## Rules
 
-- **Fidelity**: ported code may deviate from its reference; note a deliberate deviation in a comment and the PR body. Keep what content and players see: cvar and console command names, QuakeC builtins and fields, saved keys, and file-format constants (`LUMP_*`).
-- **Names**: code is named by its job, in TypeScript (`camelCase`, `PascalCase`); names that players or content see keep the reference's spelling. A port cites its source with `@see` in its JSDoc and every `src/` file has an `Origin:` header; `deno task lint` checks both forms. Find a port with `rg "@see .*\bSV_Physics_Toss\b" src`.
-- **Layers**: `deno task layers` enforces the import direction, and its errors name the fix; the rows live in `tools/layer_graph.js`.
+- **Fidelity**: note a deliberate deviation from the reference in a comment and the PR body. Keep what content and players see: cvar and console command names, QuakeC builtins and fields, saved keys, and file-format constants (`LUMP_*`).
 - **Golden Rule #2**: explicit null checks (`x !== null`), not falsy checks. **#4**: no allocations in per-frame or per-call hot paths; pre-allocate module-level scratch buffers.
 - **Deno only**: npm packages come in through `npm:`. Prefer standard Web APIs, then established libraries (`jsr:@std/*` first), over our own code. One import map, in the root `deno.json`; `apps/room-server/deno.json` only sets compiler options and inherits that map.
-- **Tests**: `Deno.test` with `@std/assert` and `@std/testing`. Test behaviour, not how the code is built. A fix extends an existing test where one covers the area; add a new one only where none does. Merging or deleting duplicate tests is welcome in any PR that touches them. A test goes in the test file of the module it covers, not in a new file per fix; a new file, for a module that has none, is `tests/<folder>/<module>_test.ts` for `src/<folder>/<module>.ts`. One file: `deno test --no-check --preload=tests/support/preload.ts --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<folder>/<name>_test.ts`. Exceptions and support rules: [tests/README.md](tests/README.md). Tests cover logic only; rendering, audio and touch need `icaro-browser-check`. Say if you didn't run one.
+- **Tests**: `deno task test` checks where a test file goes; how to run one and the exceptions: [tests/README.md](tests/README.md). Tests cover logic only; rendering, audio and touch need `icaro-browser-check`. Say if you didn't run one.
 - **Dev tools**: `apps/headless/dev/` is engine-side only; nothing the game or the servers run imports it. Benchmark checksums in `tools/bench/` change only when behaviour does.
 - **Pre-release**: write no compatibility code for saves, settings or demos from older Icaro builds.
 - **Untrusted input**: URL parameters use an explicit allowlist; remote `stuffcmd` is filtered and never saved.
