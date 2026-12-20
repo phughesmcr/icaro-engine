@@ -2292,7 +2292,7 @@ Deno.test("a pak0 the server can't give says why, not that it is not a packfile"
   // the small pak's refetch is no different
   await assertRejects(
     () =>
-      fs((u, init) =>
+      fs((_u, init) =>
         init !== undefined ?
           Promise.resolve(
             new Response(makePakLazy([["a.txt", new Uint8Array(1)]]), {
