@@ -53,6 +53,7 @@ import {
   VF_ANGLES_X,
   VF_CL_VIEWANGLES,
   VF_CL_VIEWANGLES_Y,
+  VF_CL_VIEWANGLES_Z,
   VF_DRAWCROSSHAIR,
   VF_DRAWWORLD,
   VF_MIN,
@@ -2106,6 +2107,7 @@ Deno.test("csqc view: only the server's program may set the player's aim", async
     CSQC_DrawHud: [
       ["setproperty", { f: VF_CL_VIEWANGLES }, { v: [10, 20, 0] }],
       ["setproperty", { f: VF_CL_VIEWANGLES_Y }, { f: 30 }],
+      ["setproperty", { f: VF_CL_VIEWANGLES_Z }, { f: 40 }],
       ["setproperty", { f: VF_ANGLES_X }, { f: 5 }],
     ],
   });
@@ -2134,13 +2136,16 @@ Deno.test("csqc view: only the server's program may set the player's aim", async
     ) &&
       simple.out.includes(
         `PF_setproperty(${VF_CL_VIEWANGLES_Y}): not allowed to access game properties`,
+      ) &&
+      simple.out.includes(
+        `PF_setproperty(${VF_CL_VIEWANGLES_Z}): not allowed to access game properties`,
       ),
     simple.out,
   );
   assertEqual(simple.scene, 5, "but may turn its own scene");
 
   const full = drawn(server);
-  assertJson(full.aim, [10, 30, 0], "the server's program can");
+  assertJson(full.aim, [10, 30, 40], "the server's program can");
   assertEqual(full.scene, 5);
 });
 

@@ -1217,10 +1217,10 @@ function pfClAddentities(): void {
  * Deviation: a program that isn't the server's (`csqc.full === false`) may not
  * write VF_CL_VIEWANGLES, the player's aim, which getproperty already keeps
  * from it. Quakespasm-Spiked and FTEQW gate only the read, though both take
- * CSQC_Input_Frame from such a program so it can't write the input frame. The
- * write isn't the only way to turn (localcmd and cvar_set stay open), so this
- * is defence in depth. VF_ORIGIN and VF_ANGLES stay writable: they move only
- * the program's own scene, which a HUD may draw a model in.
+ * CSQC_Input_Frame from such a program so it can't write the input frame. On
+ * another's server its localcmd and cvar_set are a server's stuffed text,
+ * which can't turn the player either. VF_ORIGIN and VF_ANGLES stay writable:
+ * they move only the program's own scene, which a HUD may render.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_setproperty
  */
 function pfClSetproperty(): void {
