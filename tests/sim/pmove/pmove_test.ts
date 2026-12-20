@@ -1,7 +1,8 @@
 // PM_* player movement and hull traces (pmove.ts, from QW's pmove.c and
-// pmovetst.c). The random-hull tests check the flat clipnode walk against the
-// walk as the C has it, and against the server's svRecursiveHullCheck
-// (world.ts): chase.ts uses the PM walk where chase.c used the SV one. The
+// pmovetst.c). The random-hull tests check the flat clipnode walk (hull.ts)
+// against the walk as the C has it, through pmRecursiveHullCheck and the
+// server's svRecursiveHullCheck (world.ts), which are one walk with the two
+// hooks: chase.ts uses the PM hooks where chase.c used the SV walk. The
 // random hulls only have in-range nodes, so the one known difference (SV
 // Sys_Errors on a bad node, PM logs and goes on) is not exercised.
 // @ts-nocheck: converted from JavaScript, not typed yet

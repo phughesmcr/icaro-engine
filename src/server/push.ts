@@ -40,8 +40,8 @@ import {
   MOVETYPE_PUSH,
   MOVETYPE_WALK,
 } from "../sim/edict_constants.ts";
+import { DIST_EPSILON } from "../sim/hull.ts";
 import {
-  DIST_EPSILON,
   svClipMoveToEntity,
   svLinkEdict,
   svTestEntityPosition,
