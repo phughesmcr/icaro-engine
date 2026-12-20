@@ -159,6 +159,30 @@ otherwise, where there is one.
   risk, as for other replacement images below. FTE's `r_glsl_pbr` follows only if
   these fall short.
 
+### Upgrading Three.js to r188
+
+These come from reading three's dev branch before r188 was released, so check them
+again against the release.
+
+- r188 removes `trackTimestamp` and `resolveTimestampsAsync`, which
+  `src/render/gpu_time.ts` uses. `r_gputime` would get no more samples, with only a
+  one-time warning in the browser console. The replacement, `GPUTimer`, works on
+  both backends. On WebGPU it measures from the start of the first pass to the end
+  of the last, gaps included; on WebGL2 it adds up the passes.
+- `BatchedMesh._updateDrawParameters`, which `batched_mesh.ts` replaces, gains a
+  fifth argument, `indirectTexture`; `batched_mesh.ts` already forwards it.
+- Bump together: the `three` entries in `deno.json`, the `@ts-types` pragmas
+  in `src/render/materials.ts` and `view_buffers.ts`, `deno.lock`,
+  `THIRD_PARTY.md`, the version in the path in
+  `apps/web/tests/client_build_test.js`, and the r187 text in `batched_mesh.ts`,
+  `world_batch.ts`, `materials.ts` and `warmup.ts` (`rg 'r187|0\.187'` finds the
+  rest).
+- Check what makes `needsFrameBufferTarget` true ([From the 3D view to the canvas](#from-the-3d-view-to-the-canvas)); r188
+  adds dithering.
+- Check `Info.beginRender`, new in r188, which allocates on every `render()`.
+- Read the Migration Guide in three's GitHub wiki, compare its `warnOnce`
+  deprecation messages, and run `deno task smoke` on both backends.
+
 ## Open issues
 
 - `r_part_adaptive` doesn't limit id's own particles.

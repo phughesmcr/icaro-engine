@@ -64,7 +64,7 @@ import { prGlobalStruct, qcvm, serverSkill } from "../vm/progs_state.ts";
 import { svAddSignonBuffer, svReserveSignonSpace } from "./signon_buffer.ts";
 import { svModelIndex } from "./precache.ts";
 import { svAllocFatPVS, svParseSkyRoom } from "./pvs.ts";
-import { svResetPlayerModel } from "./entity_send.ts";
+import { svResetPlayerModel, svResetPusherMarks } from "./entity_send.ts";
 import { localmodels, svMainDeps, svPlayerModel } from "./server_init.ts";
 import { svSnapshotMovevars, svStartSignon } from "./signon.ts";
 import { svSendReconnect } from "./client_drop.ts";
@@ -156,6 +156,7 @@ export function svSpawnServer(server: string): void {
 
   // Reset cached player model index so it's re-looked-up for the new map
   svResetPlayerModel();
+  svResetPusherMarks(); // not in C: the last level's pushers
   svAntilagClear(); // not in C: the last level's players
 
   // tell all connected clients that we are going to a new level
