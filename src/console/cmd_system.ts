@@ -298,7 +298,32 @@ export class CommandSystem {
    * `source` to the running command's text source (e.g. an alias expansion).
    */
   insertText(text: string, source = this.#execCtx.textSource): void {
-    this.cbuf.insertText(text, source);
+    this.cbuf.insertText(text, source, this.#runningMark());
+  }
+
+  /**
+   * Adds command text at the end of the buffer. Called while a server's or
+   * CSQC's line runs, the text keeps that line's mark, so a `SERVER_OK`
+   * handler cannot queue text that runs as the player's.
+   */
+  addText(text: string, source = "console"): void {
+    this.cbuf.addText(text, source, this.#runningMark());
+  }
+
+  /** The trust mark of the line running now: what text it queues must carry. */
+  #runningMark(): CbufMark {
+    if (this.#execCtx.csqcUntrusted) return CMD_MARK_CSQC;
+    return this.#execCtx.fromServer ? CMD_MARK_SERVER : CMD_MARK_NONE;
+  }
+
+  /**
+   * Web-only: whether a line from an untrusted origin (a server's, or CSQC's
+   * with `csqcUntrusted`) may run `name`: a `SERVER_OK` command or cvar, or
+   * CSQC's `cmd`, which asks the server (not the player) to run something.
+   */
+  #untrustedMayRun(name: string, csqcUntrusted: boolean): boolean {
+    return this.serverMayRun(name) ||
+      (csqcUntrusted && name.toLowerCase() === "cmd");
   }
 
   /**
@@ -498,8 +523,7 @@ export class CommandSystem {
       // web-only: a remote server runs only the allowed commands, never an alias
       if (
         fromServer === true &&
-        this.serverMayRun(this.line.argv(0)) === false &&
-        (csqcUntrusted === false || lower !== "cmd")
+        this.#untrustedMayRun(this.line.argv(0), csqcUntrusted) === false
       ) {
         this.#noteBlockedServerLine(this.line.argv(0), lower);
         this.#dprintf("Server tried to %s\n", text);
@@ -535,7 +559,9 @@ export class CommandSystem {
         return;
       }
 
-      // check alias
+      // check alias. Not a repeat of the check above: serverMayRun lets
+      // through any name that is a SERVER_OK cvar, and an alias may be named
+      // like one (`alias r_skyfog ...`), so a server line must never get here.
       if (fromServer === false) {
         const alias = this.#aliasIndex.getByLower(lower);
         if (alias !== undefined) {
