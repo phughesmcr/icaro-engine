@@ -261,26 +261,32 @@ Deno.test("trailparticles draws along the line, in either argument order", () =>
   svSendParticlePrecaches(joiner);
   parse(joiner.message);
 
-  qcvm.edictTable = {
-    edicts: [{ index: 0 }],
-    numEdicts: 1,
-    maxEdicts: 1,
-  };
-  const f = qcvm.prGlobalsFloat;
-  for (const entityFirst of [false, true]) {
-    szClear(sv.datagram);
-    // the entity is world, whose number reads the same as an int or a float
-    f[entityFirst ? OFS_PARM0 : OFS_PARM1] = 0;
-    f[entityFirst ? OFS_PARM1 : OFS_PARM0] = thread;
-    f.set([0, 0, 0], OFS_PARM2);
-    f.set([100, 0, 0], OFS_PARM3);
-    pfTrailparticles();
-    assertEqual(sv.datagram.data[0], 60, "svcdp_trailparticles");
-    particles.count = 0;
-    cl.time += 1;
-    parse(sv.datagram);
-    assert(particles.count >= 10, "one every 10 units");
-    assertNear(particles.org[3 * (particles.count - 1)], 95, 15, "to the end");
+  const { edicts, numEdicts, maxEdicts } = sv;
+  Object.assign(sv, { edicts: [{ index: 0 }], numEdicts: 1, maxEdicts: 1 });
+  try {
+    const f = qcvm.prGlobalsFloat;
+    for (const entityFirst of [false, true]) {
+      szClear(sv.datagram);
+      // the entity is world, whose number reads the same as an int or a float
+      f[entityFirst ? OFS_PARM0 : OFS_PARM1] = 0;
+      f[entityFirst ? OFS_PARM1 : OFS_PARM0] = thread;
+      f.set([0, 0, 0], OFS_PARM2);
+      f.set([100, 0, 0], OFS_PARM3);
+      pfTrailparticles();
+      assertEqual(sv.datagram.data[0], 60, "svcdp_trailparticles");
+      particles.count = 0;
+      cl.time += 1;
+      parse(sv.datagram);
+      assert(particles.count >= 10, "one every 10 units");
+      assertNear(
+        particles.org[3 * (particles.count - 1)],
+        95,
+        15,
+        "to the end",
+      );
+    }
+  } finally {
+    Object.assign(sv, { edicts, numEdicts, maxEdicts });
   }
 });
 

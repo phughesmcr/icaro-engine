@@ -16,17 +16,12 @@ import {
   msgWriteShort,
 } from "../../net/msg_write.ts";
 import { prGlobalEdict, prGlobalEdictNum } from "../../vm/edict_mem.ts";
-import {
-  prGlobalFloat,
-  prGlobalVector,
-  prHostError,
-  svServer,
-} from "../../vm/progs.ts";
+import { prGlobalFloat, prGlobalVector, prHostError } from "../../vm/progs.ts";
 import { prGlobalString } from "../../vm/progs_strings.ts";
 import { svLocalSound, svStartSound } from "../messages.ts";
 import { svReserveSignonSpace } from "../signon_buffer.ts";
 import { svc_spawnstaticsound2 } from "../../net/protocol/protocol_defs.ts";
-import { svs } from "../state.ts";
+import { svs, svServer } from "../state.ts";
 import { pfSignon } from "./write.ts";
 
 /** @see WinQuake/pr_cmds.c PF_ambientsound */

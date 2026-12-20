@@ -40,13 +40,12 @@ import {
   prGlobalVector,
   prSetGlobalFloat,
   qcvm,
-  svServer,
 } from "../../vm/progs.ts";
 import { prGlobalString } from "../../vm/progs_strings.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { pr_checkextension } from "../../vm/progs_init.ts";
 import { prExtfields } from "../../vm/edict.ts";
-import { type Client, svs } from "../state.ts";
+import { type Client, svs, svServer } from "../state.ts";
 import { ss_loading } from "../../sim/edict_constants.ts";
 
 /** The names effectinfo gives engine events, precached ahead of the file's */

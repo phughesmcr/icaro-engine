@@ -843,6 +843,7 @@ Deno.test("the server's VM unloads the same way and keeps its builtin table", ()
     const builtins = qcvm.prBuiltins;
     const count = qcvm.prNumbuiltins;
     const extfields = qcvm.extfields;
+    const table = qcvm.edictTable;
     extfields.alpha = 12;
     const file = open("sv.txt", WRITE);
     puts(file, "server");
@@ -859,7 +860,7 @@ Deno.test("the server's VM unloads the same way and keeps its builtin table", ()
       "written back",
     );
     assertEqual(qcvm.progs, null);
-    assertEqual(qcvm.edictTable, null, "still the live server's edicts");
+    assertEqual(qcvm.edictTable, table, "still the live server's edicts");
     assertEqual(qcvm.prBuiltins, builtins, "the builtins stay bound");
     assertEqual(qcvm.prNumbuiltins, count);
     assertEqual(qcvm.extfields, extfields, "the object others hold");

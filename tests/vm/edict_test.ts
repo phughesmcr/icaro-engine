@@ -27,11 +27,17 @@ import {
   prUglyValueString,
   prValueString,
 } from "../../src/vm/value_print.ts";
-import { clQcvm, progsDeps, prSwitchQCVM, qcvm } from "../../src/vm/progs.ts";
+import {
+  clQcvm,
+  prNewEdictTable,
+  progsDeps,
+  prSwitchQCVM,
+  qcvm,
+} from "../../src/vm/progs.ts";
 import { prEdictNum, prNumForEdict } from "../../src/vm/edict_mem.ts";
 import { prGetString, prSetStringsData } from "../../src/vm/progs_strings.ts";
 import * as pr from "../../src/vm/progs_strings.ts";
-import { serverState } from "../support/server_state.ts";
+import { serverState, serverTable } from "../support/server_state.ts";
 // registers the effect keys' hook
 import "../../src/server/builtins/particles.ts";
 import {
@@ -54,14 +60,13 @@ await import("../support/server_calls.ts");
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   const oldSV = serverState.sv;
-  const oldSVS = serverState.svs;
-  const server = {
+  const server = serverTable({
     maxEdicts: 10,
     numEdicts: 6,
     time: 10,
+    reservedEdicts: 5, // the world and 4 clients
     edicts: prAllocEdicts(10, 105, 10),
-  };
-  const serverStatic = { maxclients: 4 };
+  });
 
   server.edicts[2].free = true;
   server.edicts[2].freetime = 0;
@@ -70,7 +75,6 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
 
   try {
     serverState.sv = server;
-    serverState.svs = serverStatic;
 
     const allocated = edAlloc();
     if (allocated.index !== 5) {
@@ -87,7 +91,6 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
     }
   } finally {
     serverState.sv = oldSV;
-    serverState.svs = oldSVS;
   }
 });
 
@@ -329,23 +332,23 @@ Deno.test('ED_ParseEdict turns "angle" into a yaw and leaves the next key alone'
 Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
   withVM(() => {
     const edicts = prAllocEdicts(8, 8, 8);
-    const fake = { edicts, numEdicts: 4, maxEdicts: 8, time: 10 };
+    const fake = serverTable({
+      edicts,
+      numEdicts: 4,
+      maxEdicts: 8,
+      time: 10,
+      reservedEdicts: 2,
+    });
     serverState.sv = fake;
-    const oldSvs = serverState.svs;
-    serverState.svs = { maxclients: 1 };
-    try {
-      edicts[2].free = true;
-      edicts[2].freetime = 9.8; // too recent
-      edicts[3].free = true;
-      edicts[3].freetime = 9;
-      assertEqual(edAlloc(), edicts[3], "reused");
-      assertEqual(edicts[3].free, false, "cleared");
-      assertEqual(fake.numEdicts, 4, "no growth");
-      assertEqual(edAlloc(), edicts[4], "appended");
-      assertEqual(fake.numEdicts, 5, "grown");
-    } finally {
-      serverState.svs = oldSvs;
-    }
+    edicts[2].free = true;
+    edicts[2].freetime = 9.8; // too recent
+    edicts[3].free = true;
+    edicts[3].freetime = 9;
+    assertEqual(edAlloc(), edicts[3], "reused");
+    assertEqual(edicts[3].free, false, "cleared");
+    assertEqual(fake.numEdicts, 4, "no growth");
+    assertEqual(edAlloc(), edicts[4], "appended");
+    assertEqual(fake.numEdicts, 5, "grown");
   });
 });
 
@@ -481,7 +484,12 @@ Deno.test("ED_Free unlinks the edict from the area node list", () => {
   clearLink(head);
 
   try {
-    serverState.sv = { time: 5, numEdicts: 4, maxEdicts: 4, edicts };
+    serverState.sv = serverTable({
+      time: 5,
+      numEdicts: 4,
+      maxEdicts: 4,
+      edicts,
+    });
     insertLinkBefore(edicts[2].area, head);
     assertEqual(head.next, edicts[2].area, "linked before free");
 
@@ -731,20 +739,17 @@ Deno.test("an integer global is saved and read back", () => {
  */
 function withSlots(capacity, fn) {
   const oldSV = serverState.sv;
-  const oldSVS = serverState.svs;
-  const table = {
+  const table = serverTable({
     edicts: prAllocEdicts(capacity, 105, capacity),
     numEdicts: 2,
     maxEdicts: capacity,
-    time: 0,
-  };
+    reservedEdicts: 2,
+  });
   serverState.sv = table;
-  serverState.svs = { maxclients: 1 };
   try {
     return fn(table, (time) => table.time = time);
   } finally {
     serverState.sv = oldSV;
-    serverState.svs = oldSVS;
   }
 }
 
@@ -843,12 +848,13 @@ Deno.test("ED_Alloc in CSQC times the reuse delay by the program's time", () => 
   const oldTable = clQcvm.edictTable;
   const oldGlobals = clQcvm.prGlobalStruct;
   const table = {
+    ...prNewEdictTable(),
     edicts: prAllocEdicts(1, 105, 8),
     numEdicts: 1,
     maxEdicts: 8,
   };
   const globals = { time: 10 };
-  serverState.sv = { time: 1e9 }; // a server clock far past the delay
+  serverState.sv = serverTable({ time: 1e9 }); // a server clock far past the delay
   clQcvm.edictTable = table;
   clQcvm.prGlobalStruct = globals;
   prSwitchQCVM(clQcvm);

@@ -15,7 +15,6 @@ import { type DDef, type DFunction, type DPrograms } from "./opcodes.ts";
 import type { ProgsProfile } from "../game-api/game_module.ts";
 import { type GlobalVars } from "./progdefs.ts";
 import { comHostError } from "../net/sizebuf.ts";
-import type { Server, ServerStatic } from "../server/state.ts";
 import { PROTOCOL_ICARO } from "../net/protocol/protocol_defs.ts";
 import type { PrThread } from "./thread.ts";
 import type { PrHeaderKind } from "./layout.ts";
@@ -74,11 +73,13 @@ interface PrStack {
 }
 
 /**
- * A VM's edicts: Ironwail's qcvm->edicts, num_edicts and max_edicts. The
- * server VM's stay in Server (server/state.ts), which has these fields.
+ * A VM's edicts: Ironwail's qcvm->edicts, num_edicts and max_edicts, with the
+ * settings edAlloc grows and reuses them by. The client VM's is made here
+ * (prNewEdictTable); the server VM's is the server's own state, Server
+ * (server/state.ts), which the wiring binds to svQcvm.
  */
 export interface EdictTable {
-  /** null in Server until a map loads; prEdicts (edict_mem.ts) checks */
+  /** null in the server's until a map loads; prEdicts (edict_mem.ts) checks */
   edicts: Edict[] | null;
   /** @see Ironwail Quake/progs.h qcvm_t.num_edicts */
   numEdicts: number;
@@ -86,6 +87,22 @@ export interface EdictTable {
   maxEdicts: number;
   /** Server's state; 0 elsewhere, so the world edict stays writable */
   state: number;
+  /**
+   * Not in C: how many edicts edAlloc leaves alone, from 0: the world and the
+   * server's clients (Quakespasm-Spiked qcvm_t.reserved_edicts), the world only
+   * for the client VM
+   */
+  reservedEdicts: number;
+  /**
+   * Not in C, where qcvm->edicts is all max_edicts at load: edAlloc grows the
+   * records in multiples of this, one past numEdicts (1: exactly that; the
+   * client VM's grow in chunks, for memory on low-end devices)
+   */
+  growChunk: number;
+  /** server started with nomonsters: ED_LoadFromFile skips monster_* (Ironwail) */
+  nomonsters: boolean;
+  /** the time edAlloc and edFree stamp and compare: the server's, the program's */
+  clock(): number;
 }
 
 /**
@@ -470,10 +487,10 @@ export interface Qcvm {
    */
   protocol: number;
   /**
-   * null for the server VM, whose edicts are progsDeps.sv's, read live
-   * (prEdictTable, edict_mem.ts)
+   * This VM's edicts (prEdictTable, edict_mem.ts). The server VM's is
+   * Server, which the wiring binds to svQcvm; until then an empty one.
    */
-  edictTable: EdictTable | null;
+  edictTable: EdictTable;
   /** @see Ironwail Quake/progs.h qcvm_t.extfields */
   extfields: ExtFields;
   /**
@@ -569,11 +586,31 @@ function prNewIndex(): PrIndex {
   return { map: new Map(), defs: null };
 }
 
-function prNewEdictTable(): EdictTable {
-  return { edicts: [], numEdicts: 0, maxEdicts: 0, state: 0 };
+/**
+ * How many edicts the client VM's table grows by (not in C, where
+ * qcvm->edicts is all max_edicts at load; design: memory on low-end devices)
+ */
+const CLIENT_EDICT_CHUNK = 64;
+
+/**
+ * An empty table with the client VM's settings: its edicts are the program's,
+ * timed by the program's `time` (the VM that is active when it runs) and
+ * grown in chunks of CLIENT_EDICT_CHUNK; only the world is reserved.
+ */
+export function prNewEdictTable(edicts: Edict[] | null = []): EdictTable {
+  return {
+    edicts,
+    numEdicts: 0,
+    maxEdicts: 0,
+    state: 0,
+    reservedEdicts: 1,
+    growChunk: CLIENT_EDICT_CHUNK,
+    nomonsters: false,
+    clock: () => prGlobalStruct().time,
+  };
 }
 
-function prNewQCVM(edictTable: EdictTable | null): Qcvm {
+function prNewQCVM(edictTable: EdictTable): Qcvm {
   // One frame past the limit: PR_EnterFunction saves the caller's frame before
   // it checks the depth, and PR_StackTrace stores the running function at
   // prStack[prDepth]. C writes pr_stack[MAX_STACK_DEPTH] out of bounds there
@@ -646,7 +683,7 @@ function prNewQCVM(edictTable: EdictTable | null): Qcvm {
 }
 
 /** The server's VM (Ironwail's sv.qcvm; WinQuake's progs.h globals). */
-export const svQcvm: Qcvm = prNewQCVM(null);
+export const svQcvm: Qcvm = prNewQCVM(prNewEdictTable(null));
 
 /** The client's VM (Ironwail's cl.qcvm), for CSQC. */
 export const clQcvm: Qcvm = prNewQCVM(prNewEdictTable());
@@ -715,7 +752,9 @@ export function prClearProgs(vm: Qcvm): void {
     for (const hook of unloadHooks) hook(vm);
   } finally {
     const server = vm === svQcvm;
-    const fresh = prNewQCVM(server ? null : prNewEdictTable());
+    // the server's table is the server's own state, which a program unload
+    // leaves as it is
+    const fresh = prNewQCVM(server ? vm.edictTable : prNewEdictTable());
     if (server) {
       fresh.prBuiltins = vm.prBuiltins;
       fresh.prNumbuiltins = vm.prNumbuiltins;
@@ -728,20 +767,11 @@ export function prClearProgs(vm: Qcvm): void {
 
 /** hostError lives in host/abort.ts, above the VM and the server modules. */
 export interface ProgsDeps {
-  /**
-   * The local server (server/state.ts), or null until the wiring gives it. The
-   * VM and the builtins read it through svServer.
-   */
-  sv: Server | null;
-  /** persistent server info, or null: read through svServerStatic */
-  svs: ServerStatic | null;
   /** host.c: shuts down the server and client and unwinds to Host_Frame */
   hostError(error: string, ...args: unknown[]): never;
 }
 
 export const progsDeps: ProgsDeps = {
-  sv: null,
-  svs: null,
   // comHostError calls the hook the wiring gives it, and otherwise throws a
   // HostError (unit tests)
   hostError(error: string, ...args: unknown[]): never {
@@ -754,22 +784,6 @@ export const progsDeps: ProgsDeps = {
 /** Fills progsDeps; the wiring calls it (src/wire/server.ts). */
 export function progsInstall(deps: ProgsDeps): void {
   Object.assign(progsDeps, deps);
-}
-
-/** progsDeps.sv, for code that runs only once the wiring has given it */
-export function svServer(): Server {
-  const sv = progsDeps.sv;
-  if (sv === null) throw new Error("SV_Server: progsDeps.sv is not wired");
-  return sv;
-}
-
-/** progsDeps.svs, for code that runs only once the wiring has given it */
-export function svServerStatic(): ServerStatic {
-  const svs = progsDeps.svs;
-  if (svs === null) {
-    throw new Error("SV_ServerStatic: progsDeps.svs is not wired");
-  }
-  return svs;
 }
 
 /**

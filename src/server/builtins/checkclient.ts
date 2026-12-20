@@ -10,8 +10,8 @@ import {
   prEdicts,
   prReturnEdict,
 } from "../../vm/edict_mem.ts";
-import { prGlobalStruct, svServer } from "../../vm/progs.ts";
-import { svs } from "../state.ts";
+import { prGlobalStruct } from "../../vm/progs.ts";
+import { svs, svServer } from "../state.ts";
 import { vectorAdd } from "../../sim/mathlib.ts";
 
 // pfCheckclient

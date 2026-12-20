@@ -1,7 +1,7 @@
 // Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c; Quakespasm-Spiked Quake/pr_ext.c; Quakespasm-Spiked Quake/cl_main.c; QW/server/pr_cmds.c
 // Builtins that reach one client: stuffcmd, clientcommand, setcolors and infokey.
 
-import { NUM_PING_TIMES, svs } from "../state.ts";
+import { NUM_PING_TIMES, svs, svServer } from "../state.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../vm/opcodes.ts";
 import { VERSION } from "../../sim/limits.ts";
 import { conPrintf } from "../../console/print.ts";
@@ -16,7 +16,6 @@ import {
   prGlobalFloat,
   prSetGlobalFloat,
   prSetGlobalInt,
-  svServer,
 } from "../../vm/progs.ts";
 import { prGlobalString, prSetTempString } from "../../vm/progs_strings.ts";
 import { prRunError } from "../../vm/exec.ts";
