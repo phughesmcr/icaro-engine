@@ -12,10 +12,8 @@ import {
   type QSocket,
 } from "../../src/net/framing.ts";
 import {
-  netChannelEnsureSequencer,
   type NetChannelSequencer,
   netSecretPending,
-  type PendingPacket,
 } from "../../src/net/channel.ts";
 import { createSessionSlots } from "../../src/platform/session_slots.ts";
 
@@ -27,8 +25,7 @@ export interface ServerConnection {
   /** Game-facing state: false once the connection is dead or closing. */
   connected: boolean;
   sock: QSocket | null;
-  sequencer?: NetChannelSequencer;
-  pendingMessages?: PendingPacket[];
+  sequencer: NetChannelSequencer;
   pendingAcceptTimer: ReturnType<typeof setTimeout> | null;
   oversizedInboundLogged: boolean;
 }
@@ -232,7 +229,7 @@ export class ServerAccept<C extends ServerConnection> {
     const conn = this.conn(sock);
     if (conn === null) return -1;
 
-    const seq = netChannelEnsureSequencer(conn);
+    const seq = conn.sequencer;
     if (!conn.connected && seq.pendingCount === 0) return -1;
 
     for (;;) {

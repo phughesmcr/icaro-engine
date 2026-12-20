@@ -8,8 +8,6 @@ import {
   ICARO_REVISION,
   NET_PACKET_HEADER_BYTES,
   NET_PACKET_MAGIC,
-  netBuildHandshakeReply,
-  netBuildHello,
   netParseHandshakeReply,
   netParseHello,
   netParseHelloSecret,
@@ -68,9 +66,8 @@ type HandshakeReplyCheck =
   | { ok: false; error: string };
 
 /**
- * Default inbound queue caps. A server's run of consecutive unreliables counts
- * for at most SequencerOptions.maxUnreliableRun of them, and a client queues at
- * most SequencerOptions.maxQueuedUnreliable.
+ * Default inbound queue caps. A server queues at most MAX_UNRELIABLE_RUN_SERVER
+ * consecutive unreliables, and a client at most MAX_QUEUED_UNRELIABLE_CLIENT.
  */
 export const MAX_PENDING_MESSAGES_CLIENT = 4096;
 export const MAX_PENDING_MESSAGES_SERVER = 1024;
@@ -116,21 +113,6 @@ export function netChannelInitSocketSequence(sock: SequencedSocket): void {
   sock.unreliableReceiveSequence = -1;
   sock.ackSequence = -1;
   sock.unreliableSkipped = 0;
-}
-
-/** Builds a client hello carrying secret (HELLO_SECRET_BYTES bytes). */
-export function netChannelBuildHello(
-  secret: Uint8Array,
-): Uint8Array<ArrayBuffer> {
-  return netBuildHello(secret);
-}
-
-/** Builds a server handshake reply. */
-export function netChannelBuildHandshakeReply(
-  status: number,
-  reason = "",
-): Uint8Array<ArrayBuffer> {
-  return netBuildHandshakeReply(status, reason);
 }
 
 /**
@@ -231,30 +213,42 @@ export function netChannelParseHandshakeReply(
   };
 }
 
-interface SequencerOptions {
-  /** Cap on queued messages (0 disables hard overflow rejection; streams pause instead). */
-  maxPendingMessages?: number;
+// push's answer from an unreliable rule
+const UNRELIABLE_QUEUED = 0; // not replaced: queue it as usual
+const UNRELIABLE_REPLACED = 1; // replaced a queued one; done
+const UNRELIABLE_REFUSED = 2; // a server's replacement would pass maxPendingBytes
+
+/** What both queue policies cap. */
+interface SequencerCaps {
+  /** Cap on queued messages: a push past it is refused (required, >0). */
+  maxPendingMessages: number;
+}
+
+/** netServerSequencer's options. */
+interface ServerSequencerOptions extends SequencerCaps {
   /**
-   * Cap on the total bytes of the queued messages, 0 (the default) for none.
-   * Like maxPendingMessages, a push past it is refused.
+   * Cap on the total bytes of the queued messages, headers included. Like
+   * maxPendingMessages, a push past it is refused.
    */
-  maxPendingBytes?: number;
+  maxPendingBytes: number;
   /**
-   * Consecutive unreliables to keep, 0 for no limit. 1 (the default) keeps
-   * only the newest. A server keeps more, so that every move, with its impulse
-   * and buttons, reaches svReadClientMessage. Past it the new one replaces
-   * the last.
+   * Consecutive unreliables to keep, MAX_UNRELIABLE_RUN_SERVER by default. A
+   * server keeps a run of moves, so that every move, with its impulse and
+   * buttons, reaches svReadClientMessage. Past it the new one replaces the
+   * last of the run.
    */
   maxUnreliableRun?: number;
+}
+
+/** netClientSequencer's options. */
+interface ClientSequencerOptions extends SequencerCaps {
   /**
-   * Unreliables queued at once, 0 (the default) for no limit. A client keeps
-   * every server update up to this many (MAX_QUEUED_UNRELIABLE_CLIENT), so the
-   * events in each reach clParseServerMessage. Past it the oldest queued one
-   * is dropped. Reliables are never dropped, and keep their order.
+   * Unreliables queued at once, MAX_QUEUED_UNRELIABLE_CLIENT by default. A
+   * client keeps every server update up to this many, so the events in each
+   * reach clParseServerMessage. Past it the oldest queued one is dropped.
+   * Reliables are never dropped, and keep their order.
    */
   maxQueuedUnreliable?: number;
-  /** Existing pending queue array to wrap (preserves external references in tests). */
-  queue?: PendingPacket[];
 }
 
 interface NextSequencedPacket {
@@ -264,14 +258,19 @@ interface NextSequencedPacket {
 
 /**
  * Shared sequencing, ack tracking, and bounded receive queue for a single
- * connection across reliable and unreliable lanes.
+ * connection across reliable and unreliable lanes. Build one with
+ * netServerSequencer or netClientSequencer: each owns one rule for the
+ * unreliables a stalled reader leaves in the queue.
  */
 export class NetChannelSequencer {
-  readonly pendingMessages: PendingPacket[];
+  readonly pendingMessages: PendingPacket[] = [];
   readonly maxPendingMessages: number;
+  /** 0 for none: a client has no byte cap */
   readonly maxPendingBytes: number;
-  readonly maxUnreliableRun: number;
-  readonly maxQueuedUnreliable: number;
+  /** Which unreliable rule applies: a client's oldest-dropped or a server's run */
+  readonly isClient: boolean;
+  /** A server's run of unreliables, or a client's count of them */
+  readonly maxUnreliable: number;
   /** Unreliables dropped or replaced before they were read */
   unreliableDropped = 0;
   /** Bytes of the queued messages: every path that changes the queue keeps it */
@@ -287,15 +286,17 @@ export class NetChannelSequencer {
     payload: new Uint8Array(0),
   };
 
-  constructor(options: SequencerOptions = {}) {
-    this.maxPendingMessages = options.maxPendingMessages ?? 0;
-    this.maxPendingBytes = options.maxPendingBytes ?? 0;
-    this.maxUnreliableRun = options.maxUnreliableRun ?? 1;
-    this.maxQueuedUnreliable = options.maxQueuedUnreliable ?? 0;
-    this.pendingMessages = options.queue ?? [];
-    for (let i = 0; i < this.pendingMessages.length; i++) {
-      this.pendingBytes += this.pendingMessages[i].data.length;
-    }
+  /** Use netServerSequencer or netClientSequencer. */
+  constructor(
+    isClient: boolean,
+    maxPendingMessages: number,
+    maxPendingBytes: number,
+    maxUnreliable: number,
+  ) {
+    this.isClient = isClient;
+    this.maxPendingMessages = maxPendingMessages;
+    this.maxPendingBytes = maxPendingBytes;
+    this.maxUnreliable = maxUnreliable;
   }
 
   get pendingCount(): number {
@@ -303,60 +304,21 @@ export class NetChannelSequencer {
   }
 
   /**
-   * Queues an inbound packet. Past maxQueuedUnreliable unreliables the oldest
-   * one is dropped, and past maxUnreliableRun consecutive ones the new one
-   * replaces the last, so a stalled reader never grows the queue without
-   * bound. Returns false if maxPendingMessages is positive and the queue is at
-   * capacity, or maxPendingBytes is positive and the queue would pass it.
+   * Queues an inbound packet. A client past maxUnreliable queued unreliables
+   * drops the oldest one; a server past maxUnreliable consecutive ones has the
+   * new one replace the last; so a stalled reader never grows the queue without
+   * bound. Returns false if the queue is at maxPendingMessages, or would pass
+   * maxPendingBytes.
    */
   push(reliable: boolean, data: Uint8Array): boolean {
     const queue = this.pendingMessages;
-    if (!reliable && this.maxQueuedUnreliable > 0) {
-      let count = 0;
-      let oldest = -1;
-      for (let i = 0; i < queue.length; i++) {
-        if (queue[i].reliable) continue;
-        if (oldest === -1) oldest = i;
-        count++;
-      }
-      if (count >= this.maxQueuedUnreliable) {
-        // Moves the rest up and reuses the dropped entry for the new one
-        const entry = queue[oldest];
-        const bytes = this.pendingBytes - entry.data.length + data.length;
-        if (this.maxPendingBytes > 0 && bytes > this.maxPendingBytes) {
-          return false;
-        }
-        this.pendingBytes = bytes;
-        for (let i = oldest; i < queue.length - 1; i++) {
-          queue[i] = queue[i + 1];
-        }
-        entry.data = data;
-        queue[queue.length - 1] = entry;
-        this.unreliableDropped++;
-        return true;
-      }
+    if (!reliable) {
+      const done = this.isClient ?
+        this.replaceOldest(data) :
+        this.replaceLast(data);
+      if (done !== UNRELIABLE_QUEUED) return done === UNRELIABLE_REPLACED;
     }
-    if (!reliable && this.maxUnreliableRun > 0) {
-      let run = 0;
-      for (let i = queue.length - 1; i >= 0 && !queue[i].reliable; i--) {
-        if (++run === this.maxUnreliableRun) {
-          const last = queue[queue.length - 1];
-          const bytes = this.pendingBytes - last.data.length + data.length;
-          if (this.maxPendingBytes > 0 && bytes > this.maxPendingBytes) {
-            return false;
-          }
-          this.pendingBytes = bytes;
-          last.data = data;
-          this.unreliableDropped++;
-          return true;
-        }
-      }
-    }
-    if (
-      this.maxPendingMessages > 0 && queue.length >= this.maxPendingMessages
-    ) {
-      return false;
-    }
+    if (queue.length >= this.maxPendingMessages) return false;
     if (
       this.maxPendingBytes > 0 &&
       this.pendingBytes + data.length > this.maxPendingBytes
@@ -368,23 +330,54 @@ export class NetChannelSequencer {
     return true;
   }
 
-  /**
-   * Dequeues the next packet. With maxUnreliableRun 1, an unreliable packet
-   * advances past any immediately following ones, to deliver only the newest
-   * before the next reliable packet.
-   */
-  shift(): PendingPacket | null {
+  /** A client's rule: the oldest unreliable goes once maxUnreliable are queued. */
+  private replaceOldest(data: Uint8Array): number {
     const queue = this.pendingMessages;
-    if (queue.length === 0) return null;
-    let msg = queue.shift()!;
-    this.pendingBytes -= msg.data.length;
-    if (!msg.reliable && this.maxUnreliableRun === 1) {
-      while (queue.length > 0 && !queue[0].reliable) {
-        msg = queue.shift()!;
-        this.pendingBytes -= msg.data.length;
+    let count = 0;
+    let oldest = -1;
+    for (let i = 0; i < queue.length; i++) {
+      if (queue[i].reliable) continue;
+      if (oldest === -1) oldest = i;
+      count++;
+    }
+    if (count < this.maxUnreliable) return UNRELIABLE_QUEUED;
+    // Moves the rest up and reuses the dropped entry for the new one
+    const entry = queue[oldest];
+    this.pendingBytes += data.length - entry.data.length;
+    for (let i = oldest; i < queue.length - 1; i++) {
+      queue[i] = queue[i + 1];
+    }
+    entry.data = data;
+    queue[queue.length - 1] = entry;
+    this.unreliableDropped++;
+    return UNRELIABLE_REPLACED;
+  }
+
+  /** A server's rule: the new unreliable replaces the last of a full run. */
+  private replaceLast(data: Uint8Array): number {
+    const queue = this.pendingMessages;
+    let run = 0;
+    for (let i = queue.length - 1; i >= 0 && !queue[i].reliable; i--) {
+      if (++run === this.maxUnreliable) {
+        const last = queue[queue.length - 1];
+        const bytes = this.pendingBytes - last.data.length + data.length;
+        if (this.maxPendingBytes > 0 && bytes > this.maxPendingBytes) {
+          return UNRELIABLE_REFUSED;
+        }
+        this.pendingBytes = bytes;
+        last.data = data;
         this.unreliableDropped++;
+        return UNRELIABLE_REPLACED;
       }
     }
+    return UNRELIABLE_QUEUED;
+  }
+
+  /** Dequeues the next packet. */
+  shift(): PendingPacket | null {
+    const msg = this.pendingMessages.shift();
+    if (msg === undefined) return null;
+    this.pendingBytes -= msg.data.length;
     return msg;
   }
 
@@ -418,13 +411,10 @@ export class NetChannelSequencer {
       return null;
     }
 
-    const view = new DataView(
-      packet.buffer,
-      packet.byteOffset,
-      packet.byteLength,
-    );
-    const sequence = view.getUint32(1, true) | 0;
-    const acknowledged = view.getUint32(5, true) | 0;
+    const sequence = (packet[1] | (packet[2] << 8) | (packet[3] << 16) |
+      (packet[4] << 24)) | 0;
+    const acknowledged = (packet[5] | (packet[6] << 8) | (packet[7] << 16) |
+      (packet[8] << 24)) | 0;
 
     if (
       !this.peerSequenced ||
@@ -529,21 +519,31 @@ export class NetChannelSequencer {
 }
 
 /**
- * Returns conn.sequencer, lazily creating one backed by conn.pendingMessages
- * for minimal synthetic test fixtures that construct plain driverdata objects.
+ * A server's receive queue for one client: it keeps a run of that client's
+ * moves, and refuses a client that passes either cap.
  */
-export function netChannelEnsureSequencer(
-  conn: {
-    sequencer?: NetChannelSequencer;
-    pendingMessages?: PendingPacket[];
-  },
-  maxPendingMessages = 0,
+export function netServerSequencer(
+  options: ServerSequencerOptions,
 ): NetChannelSequencer {
-  if (conn.sequencer === undefined) {
-    conn.sequencer = new NetChannelSequencer({
-      maxPendingMessages,
-      queue: conn.pendingMessages,
-    });
-  }
-  return conn.sequencer;
+  return new NetChannelSequencer(
+    false,
+    options.maxPendingMessages,
+    options.maxPendingBytes,
+    options.maxUnreliableRun ?? MAX_UNRELIABLE_RUN_SERVER,
+  );
+}
+
+/**
+ * A client's receive queue: it keeps the newest few server updates, with no
+ * cap on bytes (a server's messages run to 64 KB).
+ */
+export function netClientSequencer(
+  options: ClientSequencerOptions,
+): NetChannelSequencer {
+  return new NetChannelSequencer(
+    true,
+    options.maxPendingMessages,
+    0,
+    options.maxQueuedUnreliable ?? MAX_QUEUED_UNRELIABLE_CLIENT,
+  );
 }
