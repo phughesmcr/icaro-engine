@@ -11,7 +11,7 @@
  * @module
  */
 
-import { USER_FILE_PREFIX } from "../console/console_host.ts";
+import { USER_FILE_PREFIX } from "../console/console_state.ts";
 import { saveKeyParts } from "../platform/save_names.ts";
 import type { RTCRelayMessage } from "../platform/browser/net/rtc_relay.ts";
 

@@ -37,7 +37,7 @@
  */
 
 import { conPrintf, conWarning } from "../../console/print.ts";
-import { USER_FILE_PREFIX } from "../../console/console_host.ts";
+import { USER_FILE_PREFIX } from "../../console/console_state.ts";
 import { comFindFile, comModDirs } from "../../fs/game_files.ts";
 import {
   storageGetSetting,

@@ -1,15 +1,27 @@
 /**
  * Shared console layout and initialization state (`conState`), collecting the
- * globals `console.c` / `console.h` expose onto one plain object. Imports
- * nothing so `keys.ts`, `console.ts`, and game modules can share it without
- * joining an import cycle; every field is initialized in fixed order
- * without accessors because `conDrawConsole` and `conDrawNotify` read it each
- * frame.
+ * globals `console.c` / `console.h` expose onto one plain object. Imports only
+ * the scrollback buffer (which imports types) so `keys.ts`, `console.ts`, and
+ * game modules can share it without joining an import cycle; every field is
+ * initialized in fixed order without accessors because `conDrawConsole` and
+ * `conDrawNotify` read it each frame.
  *
  * Origin: WinQuake/console.c; WinQuake/console.h
  *
  * @module
  */
+
+import { ConsoleBuffer } from "./buffer.ts";
+
+/**
+ * Icaro only: the settings-store key prefix of the text files the player writes
+ * from the console, followed by the lowercased file name: condump.txt here and
+ * writeconfig's *.cfg (host.ts, which exec reads back, and which puts a game
+ * directory other than id1 before the name). They are kept where
+ * saves are: browser storage. The
+ * headless host's storage is in memory, so they last only for its run.
+ */
+export const USER_FILE_PREFIX = "icaro_file_";
 
 /** Console layout and initialization state (WinQuake `console.h` / `console.c`). */
 export interface ConState {
@@ -59,9 +71,17 @@ export interface ConState {
    * (`Con_SafePrintf`'s `inupdate` guard).
    */
   conSafePrint: boolean;
+  /** The scrollback text, notify times and the line being written. */
+  conBuffer: ConsoleBuffer;
+  /** Re-entrancy guard for `conPrintf` -> `updateScreen`. */
+  conInUpdate: boolean;
+  /** Web-only: callback notified on every `conPrint`, or null. */
+  conAgentHook: ((txt: string) => void) | null;
+  /** CSS pixels the notify lines keep below the window top (`conSetNotifyTop`). */
+  conNotifyTopCss: number;
 }
 
-/** Creates a fresh `ConState` instance for isolated console systems. */
+/** Creates a fresh `ConState` instance (the shared one is created below). */
 export function createConState(): ConState {
   return {
     conLineWidth: 0,
@@ -73,6 +93,10 @@ export function createConState(): ConState {
     conNotifyLines: 0,
     conHudTop: 0,
     conSafePrint: false,
+    conBuffer: new ConsoleBuffer(),
+    conInUpdate: false,
+    conAgentHook: null,
+    conNotifyTopCss: 0,
   };
 }
 

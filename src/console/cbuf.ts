@@ -63,7 +63,7 @@ interface CbufChunk {
  * chunks in a circular ring so `addText` (back), `insertText` (front), and
  * `execute` (front) are all amortized O(1) while preserving each chunk's exec
  * source and trust mark without in-band control bytes or a 256-source cap.
- * Instantiable for isolated testing; `CommandSystem` owns the live instance.
+ * Instantiable for isolated testing; `cmdState` holds the live instance.
  */
 export class CommandBuffer {
   #ring: (CbufChunk | undefined)[] = new Array(INITIAL_RING_CAPACITY);

@@ -62,7 +62,7 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs_strings.ts";
-import { USER_FILE_PREFIX } from "../../../src/console/console_host.ts";
+import { USER_FILE_PREFIX } from "../../../src/console/console_state.ts";
 import {
   prHeapAlloc,
   prHeapClear,
