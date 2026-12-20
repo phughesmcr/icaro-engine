@@ -35,13 +35,6 @@ Code cites these.
 - [shipping-a-game.md](design/shipping-a-game.md): how someone else builds and
   ships a game on Icaro. Accepted, not built.
 
-## Reviews and measurements
-
-- [multiplayer-security.md](audit/multiplayer-security.md): the threat model of
-  netcode, rooms and the lobby, and the URL parameter rules.
-- [netplay-baseline](netplay-baseline-2026-12.md): netplay measurements and the
-  thresholds later fixes were held to.
-
 ## Deleted documents
 
 Finished plans, audits, browser checks and measurement reports are deleted, not
@@ -58,6 +51,10 @@ The designs the 2026-12 restructuring followed (`docs/design/`:
 `structure-review-2026-12.md`, `structure-migration-plan.md`,
 `engine-interfaces.md`, `server-worker.md` and the three `stage-` files) are at
 9a5b32e. What they left open is on the wiki.
+
+The multiplayer and security audit (`docs/audit/multiplayer-security.md`, its
+findings S1 to S10 and the URL parameter rules) and the Phase 9 netplay baseline
+(`docs/netplay-baseline-2026-12.md`, gaps G1 to G11) are at 4a0d01a.
 
 The guide for game makers (`GAMEDEV.md`) and its starter game (`templates/game/`)
 are at 6892366; they were deleted until the engine settles.

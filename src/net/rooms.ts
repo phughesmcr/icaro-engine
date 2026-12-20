@@ -44,7 +44,7 @@ function _netCheckPageLobby(server: string): string | null {
  * The valid ?server= lobby the player has yet to say yes to, or null. A link
  * can name any lobby, so one that isn't the page's default (what it would use
  * with no ?server=) isn't connected to until netAcceptLobby
- * (multiplayer-security.md, S7).
+ * (a crafted link could point the player at an attacker's lobby).
  */
 export function netUnconfirmedLobby(): string | null {
   const server = _netPageParam("server");

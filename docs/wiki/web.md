@@ -111,7 +111,9 @@ URL parameters:
   (`icaro_save:npc:s0`). An exported save is named `<slot>@<base>+<game>.sav`
   (`s0@icaro.sav`, `s0@icaro+npc.sav`) and imports back to the same key.
 - `?game=<dir>` adds a game directory; repeat it to stack several.
-- `?cfg.<cvar>=` sets a cvar that is flagged `URL_SAFE`.
+- `?cfg.<cvar>=` sets a cvar that is flagged `URL_SAFE`: one that is client-local,
+  can't affect other players and has a bounded range. A link's value isn't saved.
+  There is no `?bind.<key>=` and no raw command text: a URL is untrusted input.
 - `?room=` joins a room and `?server=` names another lobby. The page asks the
   player before it contacts a lobby that isn't its own. A room link with no
   `?base=`, as the launcher's typed code gives, starts on Icaro's base, and the
@@ -144,6 +146,11 @@ after changing its sources.
 
 ## Open issues
 
+- A link sets the game's rules only through `?map=`, `?skill=` and `?listen=`.
+  Not built: server cvars (`deathmatch`, `coop`, `teamplay`, `fraglimit`,
+  `timelimit`, `sv_*`) from the player's own link, clamped to
+  `GAME_OPTION_RANGES` and never saved, and `host_timescale` and `host_framerate`
+  offline only, clamped to 0.5 to 2.
 - A module that fails to load (not to run) in the entry script's own imports
   leaves the loading screen: no script of the page runs to report it.
 - The deployed site's Content Security Policy refuses a lobby at a `ws://` address.
@@ -179,5 +186,4 @@ after changing its sources.
 
 [librequake-content](../librequake-content.md) (the launcher's rules, storage,
 hosting and policy); [`apps/edge/client`](../../apps/edge/client/README.md)
-(hosting and headers); [multiplayer-security](../audit/multiplayer-security.md)
-(which URL parameters are safe, and why).
+(hosting and headers).

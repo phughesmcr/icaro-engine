@@ -307,7 +307,7 @@ day, the certificate expires and the player gets back in.
 
 ## Open issues
 
-- The [netplay baseline](../netplay-baseline-2026-12.md) was run again on 16 December
+- The Phase 9 netplay baseline (#611, `tools/netplay/scenarios/baseline.js`) was run again on 16 December
   2026 at commit ef1fd14, all 505 runs. 95% of prediction errors are under 0.2 units
   (about 5 before), also on `lqdm2` and with `rate` at 2000, and every impulse and
   tapped jump arrives (29% and 25% before). A player uploads about 6 KB/s, up from 2,
@@ -434,6 +434,10 @@ Safety:
 
 - Of the files a server names and the client fetches, only maps, skies and alias
   models are known to have their names checked.
+- A link's lobby other than the page's own (`?server=`) is asked about once, with its
+  whole host. After the yes, nothing shown while joining names that lobby: the
+  console's `Auto-joining room` and `WebRTC connecting to room` lines give the code
+  only.
 - The limits of the packet readers for the lobby and WebRTC haven't been fuzzed.
 - A host notices a lost lobby when its browser closes the socket. A connection that
   dies silently is noticed late, and the room is gone from the lobby after 90 seconds
@@ -477,6 +481,5 @@ Not decided:
 
 [browser-hosted-rooms](../design/browser-hosted-rooms.md): finding each other and
 getting through routers. [protocol-design](../design/protocol-design.md): the
-handshake and versions. [netplay-baseline](../netplay-baseline-2026-12.md): how
-netplay is measured; the harness is in
-[its README](../../tools/netplay/README.md).
+handshake and versions. How netplay is measured: the harness's
+[README](../../tools/netplay/README.md).

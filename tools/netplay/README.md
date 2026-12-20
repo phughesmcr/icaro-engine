@@ -279,7 +279,7 @@ datagram transports'. The two are close, not equal: at 20 Hz, 4 clients and
 `lag: 100` or `200`, error p95 was 5.5 and 5.4 units with the cvars against
 5.0 and 4.8 with the socket, and ping about 16 to 20 ms higher, so use
 `"socket"` where that matters. The prediction and ping numbers taken with the cvars in
-`docs/netplay-baseline-2026-12.md` (finding 2) predate that recording and are
+the Phase 9 baseline (#611) predate that recording (#614) and are
 too high and too low respectively.
 
 Results also give `room` per run (`seconds`, `ticks`, `cpuMs`, `tickMeanMs`,
