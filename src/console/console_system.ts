@@ -187,7 +187,11 @@ export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   cvarState,
   conState,
   printf: conPrintf,
-  safePrintf: (fmt, ...args) => defaultConsole.con.safePrintf(fmt, ...args),
+  // Con_SafePrintf; before conInit, `conPrintf`'s own fallback (sysPrintf, or a test's sink)
+  safePrintf: (fmt, ...args) => {
+    if (conState.conInitialized) defaultConsole.con.safePrintf(fmt, ...args);
+    else conPrintf(fmt, ...args);
+  },
   dprintf: conDPrintf,
   cvarStorage: defaultCvarStorage,
   loadFileAsString: comLoadFileAsString,
