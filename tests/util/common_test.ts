@@ -745,15 +745,9 @@ Deno.test("MSG_ReadString handles 512-byte chunk boundaries and high-bit bytes a
   }
 });
 
-Deno.test("SizeBuf instances operate independently with isolated onHostError without mutating szHooks", () => {
-  const customErrors = [];
-  const bufA = new SizeBuf({
-    size: 256,
-    onHostError(msg) {
-      customErrors.push(msg);
-      throw new Error("isolated: " + msg);
-    },
-  });
+Deno.test("SizeBuf instances operate independently; overflow uses the comSetHostError hook", () => {
+  const customErrors: string[] = [];
+  const bufA = new SizeBuf({ size: 256 });
   const bufB = new SizeBuf({ size: 256, allowoverflow: true });
 
   // common re-exports SizeBuf, with identical zero-arg defaults
@@ -765,43 +759,39 @@ Deno.test("SizeBuf instances operate independently with isolated onHostError wit
   assertEqual(legacy.cursize, 0, "default cursize");
   assertEqual(legacy.data.byteLength, 0, "default data length");
 
-  bufA.write(new Uint8Array([1, 2, 3]));
-  bufA.write([4, 5], 2);
-  bufA.write("AB");
-  bufA.print("ok");
+  sizebuf.szWrite(bufA, new Uint8Array([1, 2, 3]), 3);
+  sizebuf.szWrite(bufA, [4, 5], 2);
+  sizebuf.szWrite(bufA, "AB", 2);
+  sizebuf.szPrint(bufA, "ok");
   assertEqual(bufA.cursize, 10, "bufA cursize");
 
-  bufB.print("hello");
-  bufB.clear();
-  bufB.write("XY");
+  sizebuf.szPrint(bufB, "hello");
+  sizebuf.szClear(bufB);
+  sizebuf.szWrite(bufB, "XY", 2);
   assertEqual(bufB.cursize, 2, "bufB cursize independent");
   assertEqual(bufA.cursize, 10, "bufA cursize untouched by bufB");
 
-  // Overflowing bufA invokes its isolated onHostError without calling global hostError
+  // Overflowing bufA (no allowoverflow) goes through the installed hook
   bufA.cursize = 255;
-  client.cl.intermission = 1;
-  assertThrows(
-    () => bufA.getSpace(2),
-    /^isolated: SZ_GetSpace: overflow/,
-    "bufA.getSpace uses custom onHostError",
-  );
-  assertThrows(
-    () => sizebuf.szGetSpace(bufA, 2),
-    /^isolated: SZ_GetSpace: overflow/,
-    "SZ_GetSpace(bufA) also uses custom onHostError",
-  );
-  assertEqual(customErrors.length, 2, "custom handler invoked twice");
-  assertEqual(
-    client.cl.intermission,
-    1,
-    "global Host_Error was not triggered",
-  );
-  client.cl.intermission = 0;
+  sizebuf.comSetHostError((msg) => {
+    customErrors.push(msg);
+    throw new Error("hook: " + msg);
+  });
+  try {
+    assertThrows(
+      () => sizebuf.szGetSpace(bufA, 2),
+      /^hook: SZ_GetSpace: overflow/,
+      "szGetSpace(bufA) uses the host error hook",
+    );
+  } finally {
+    sizebuf.comSetHostError(null);
+  }
+  assertEqual(customErrors.length, 1, "hook invoked once");
 
   // Overflowing bufB clears and marks overflowed without affecting bufA
   bufB.cursize = 255;
   assertEqual(
-    output(() => bufB.getSpace(2)),
+    output(() => sizebuf.szGetSpace(bufB, 2)),
     "SZ_GetSpace: overflow\n",
     "bufB overflow message",
   );
