@@ -1822,11 +1822,25 @@ export class PakFileSystem {
     base: boolean,
     listing: [string, number][] | null,
   ): Promise<void> {
-    const dir = gamedir.dir;
-    const prefix = dir.toLowerCase();
-    // Another game directory or base inside this one's URLs (static/ is
-    // id1's, static/<game>/ another game's) keeps its own files: one mounted,
-    // or one the player stored a pak, a progs.dat or a map in
+    await this.#collectLooseFiles(gamedir, base, listing);
+    await this.#fetchLooseEagerly(gamedir);
+    if (gamedir.files.size > 0) {
+      this.#sysPrintf(
+        "%d loose file(s) in %s\n",
+        gamedir.files.size,
+        gamedir.dir,
+      );
+    }
+  }
+
+  /**
+   * The first path segments under `gamedir`'s URL that belong to another game
+   * directory or base inside it (static/ is id1's, static/<game>/ another
+   * game's), which keeps its own files: one mounted, or one the player stored
+   * a pak, a progs.dat or a map in.
+   */
+  #innerLooseDirs(gamedir: GameDirEntry): Set<string> {
+    const prefix = gamedir.dir.toLowerCase();
     const inner = new Set<string>();
     for (const g of this.#gamedirs) {
       const other = g.dir.toLowerCase();
@@ -1841,6 +1855,21 @@ export class PakFileSystem {
       );
       if (match !== null) inner.add(match[1]);
     }
+    return inner;
+  }
+
+  /**
+   * Fills `gamedir.files` with the names of its loose files: the player's
+   * stored files, then the web server's listing or, without one, the probes.
+   */
+  async #collectLooseFiles(
+    gamedir: GameDirEntry,
+    base: boolean,
+    listing: [string, number][] | null,
+  ): Promise<void> {
+    const dir = gamedir.dir;
+    const prefix = dir.toLowerCase();
+    const inner = this.#innerLooseDirs(gamedir);
     const mine = (name: string) =>
       !inner.has(name.split("/")[0]) && name !== LOOSE_LISTING_FILE &&
       // mounted, or read, by addPakSequence
@@ -1874,7 +1903,13 @@ export class PakFileSystem {
         gamedir.files.set(name, { url, size: data.length, blob: null, data });
       }));
     }
+  }
 
+  /**
+   * Reads the files of `gamedir` that a synchronous lookup may want now, up
+   * to `LOOSE_FETCHES` at once; one that fails is dropped.
+   */
+  async #fetchLooseEagerly(gamedir: GameDirEntry): Promise<void> {
     const eager = [...gamedir.files]
       .filter(([name, entry]) =>
         entry.data === null && !isLooseDeferred(name, entry.size) &&
@@ -1893,9 +1928,6 @@ export class PakFileSystem {
     await Promise.all(
       Array.from({ length: Math.min(LOOSE_FETCHES, eager.length) }, worker),
     );
-    if (gamedir.files.size > 0) {
-      this.#sysPrintf("%d loose file(s) in %s\n", gamedir.files.size, dir);
-    }
   }
 
   /**
