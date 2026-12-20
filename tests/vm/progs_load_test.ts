@@ -8,6 +8,7 @@ import { prParseHeader, prParseProgs } from "../../src/vm/progs_load.ts";
 import {
   ev_entity,
   ev_float,
+  ev_pointer,
   ev_string,
   ev_vector,
   MAX_PARMS,
@@ -79,11 +80,26 @@ Deno.test("a field def past the entity's fields is refused when the file loads",
   }
 });
 
-Deno.test("a def of a type that is never read may name any offset", () => {
+// The engine looks a def up by name and reads at its offset, whatever its type
+Deno.test("a def of any type is checked, but qcc's null def may lie anywhere", () => {
+  for (const type of [0, ev_pointer, 99]) {
+    for (
+      const [what, kind] of [["global", "globaldefs"], ["field", "fielddefs"]]
+    ) {
+      const p = new ProgsWriter();
+      p[kind].push({ type, ofs: 0xffff, name: p.string("alpha") });
+      const result = parse(p);
+      assert(typeof result === "string", what + " type " + type + " refused");
+    }
+  }
+
+  // a csprogs with no fields: its null def is at offset 0 of 0 fields
   const p = new ProgsWriter();
-  p.globaldefs.push({ type: 0, ofs: 0xffff, name: p.string("void_thing") });
-  p.fielddefs.push({ type: 0, ofs: 0xffff, name: p.string("void_field") });
-  assert(typeof parse(p) !== "string", "accepted");
+  const data = p.build({ crc: CRC, entityfields: 0 });
+  assert(
+    typeof prParseProgs(data, prParseHeader(data)) !== "string",
+    "no fields",
+  );
 });
 
 Deno.test("a function whose locals or parms leave the globals is refused", () => {
@@ -96,6 +112,10 @@ Deno.test("a function whose locals or parms leave the globals is refused", () =>
     }],
     ["locals past the globals", (view, p) => {
       view.setInt32(functionAt(view, 1) + 8, p.numglobals, true);
+    }],
+    ["locals of a function that starts at statement 0", (view) => {
+      view.setInt32(functionAt(view, 1), 0, true);
+      view.setInt32(functionAt(view, 1) + 8, -1000, true);
     }],
     ["a huge parm count", (view) => {
       view.setInt32(functionAt(view, 1) + 24, 0x7fffffff, true);

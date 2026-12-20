@@ -14,9 +14,7 @@ import {
   DEF_SAVEGLOBAL,
   DFunction,
   DPrograms,
-  ev_pointer,
   ev_vector,
-  ev_void,
   MAX_PARMS,
   OP_ADDRESS,
   OP_BITOR,
@@ -389,16 +387,16 @@ function prParseDefs(
 
 /**
  * Not in C, which trusts the file: the message for the first def of defs whose
- * words (a vector's three) lie outside the limit words of what it indexes, or
- * null. A def of a type the engine never reads through (void, pointer, a
- * number that is none) may name any offset.
+ * words (a vector's three, else one) lie outside the limit words of what it
+ * indexes, or null. The type doesn't excuse a def: the engine finds a global
+ * or field by its name (edFindFieldOffset("alpha")) and reads and writes at
+ * the offset, whatever type it says.
  */
 function prDefsError(defs: DDef[], limit: number, what: string): string | null {
-  for (let i = 0; i < defs.length; i++) {
+  // def 0 is qcc's null def, at offset 0 even in a progs with no fields
+  for (let i = 1; i < defs.length; i++) {
     const def = defs[i];
-    const type = prDefType(def.type);
-    if (type === ev_void || type === ev_pointer || type === -1) continue;
-    const words = type === ev_vector ? 3 : 1;
+    const words = prDefType(def.type) === ev_vector ? 3 : 1;
     if (def.ofs + words > limit) {
       return "progs.dat " + what + " def " + i + " (" + def.ofs +
         ") is outside the " + limit + " " + what + "s";
@@ -408,12 +406,13 @@ function prDefsError(defs: DDef[], limit: number, what: string): string | null {
 }
 
 /**
- * Not in C, which trusts the file: the message for the first QuakeC function
- * whose locals or parms the engine can't copy, or null. Its locals are
- * globals, so they must lie in the globals (id's qcc makes them so), and
- * prEnterFunction loops over its numparms (a negative one, fteqcc's mark of a
- * function with a variable number of parms, copies none), so a huge number
- * would hang it. A builtin's record is not read.
+ * Not in C, which trusts the file: the message for the first function whose
+ * locals or parms the engine can't copy, or null. Its locals are globals, so
+ * they must lie in the globals (id's qcc makes them so), and prEnterFunction
+ * loops over its numparms (a negative one, fteqcc's mark of a function with a
+ * variable number of parms, copies none), so a huge number would hang it. A
+ * builtin's (negative first statement) record is not read; a function that
+ * starts at statement 0 is called like any other.
  */
 function prFunctionsError(
   functions: DFunction[],
@@ -421,7 +420,7 @@ function prFunctionsError(
 ): string | null {
   for (let i = 0; i < functions.length; i++) {
     const f = functions[i];
-    if (f.firstStatement <= 0) continue; // empty, or a builtin
+    if (f.firstStatement < 0) continue;
     if (
       f.locals < 0 || f.parmStart < 0 || f.parmStart + f.locals > numglobals
     ) {

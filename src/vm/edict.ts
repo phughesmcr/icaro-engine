@@ -1103,10 +1103,13 @@ function prSetAutocvar(def: DDef, value: string): void {
     prUnzoneString(globals.getInt32(def.ofs));
     globals.setInt32(def.ofs, prZoneString(value));
   } else if ((def.type & ~DEF_SAVEGLOBAL) === ev_entity) {
-    // Not edParseEpair, which looks the edict up: the server's progs loads
-    // before its edicts exist (svSpawnServer). C's EDICT_TO_PROG(EDICT_NUM(n))
-    // is pointer arithmetic that needs no table, and the number is checked
-    // where a program uses it, as for any entity global. atoi: junk is the world.
+    // Deliberate deviation from Ironwail and Quakespasm-Spiked, whose
+    // ED_ParseEpair runs EDICT_NUM(atoi(s)) here, and so Host_Errors: the
+    // server's progs loads before sv.max_edicts is set, and EDICT_NUM refuses
+    // every number then. The number is stored as it is, without edParseEpair's
+    // lookup, which has no table at that point (svSpawnServer sets sv.edicts
+    // after prLoadProgs); it is checked where a program uses it, as for any
+    // entity global. atoi: junk is the world.
     globals.setInt32(def.ofs, parseInt(value, 10) || 0);
   } else {
     edParseEpair(globals, def, value);
