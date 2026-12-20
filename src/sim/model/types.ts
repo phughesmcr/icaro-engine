@@ -12,7 +12,6 @@
  */
 
 import type { LightGrid } from "./bsp_lightgrid.ts";
-import { URL_SAFE } from "../../platform/trust.ts";
 import { MAX_DLIGHTS } from "../limits.ts";
 import { type Efrag } from "../entity_types.ts";
 import {
@@ -23,7 +22,6 @@ import {
   MIPLEVELS,
   NUM_AMBIENTS,
 } from "./bspfile.ts";
-import type { CvarDesc } from "../../platform/vid_state.ts";
 import type { SkelModel } from "./skeleton.ts";
 
 // modelgen.h constants
@@ -180,8 +178,9 @@ export const SURF_DRAWBACKGROUND: number = 0x40;
 export const SURF_UNDERWATER: number = 0x80;
 
 // Deliberate deviation, from QuakeSpasm (gl_model.h): which liquid a
-// SURF_DRAWTURB surface is, so water.ts can give lava, slime and
-// teleporters their own alpha (r_lavaalpha, r_slimealpha, r_telealpha)
+// SURF_DRAWTURB surface is, so the renderer can give lava, slime and
+// teleporters their own alpha (r_lavaalpha, r_slimealpha, r_telealpha;
+// render/frontend/refdef.ts)
 
 /** Liquid subtype flag for lava surfaces (QuakeSpasm `gl_model.h`). */
 export const SURF_DRAWLAVA: number = 0x400;
@@ -194,34 +193,6 @@ export const SURF_DRAWTELE: number = 0x1000;
 
 /** Liquid subtype flag for water surfaces (QuakeSpasm `gl_model.h`). */
 export const SURF_DRAWWATER: number = 0x2000;
-
-// Deliberate deviation, from QuakeSpasm (gl_rmain.c): per-liquid alpha.
-// 0 means "use r_wateralpha", so the defaults keep GLQuake's look. QS
-// registers them in R_Init (gl_rmisc.c); here Mod_Init does.
-
-/** Per-liquid lava alpha override cvar (`0` falls back to `r_wateralpha`). */
-export const r_lavaalpha: CvarDesc = {
-  name: "r_lavaalpha",
-  string: "0",
-  value: 0,
-  flags: URL_SAFE,
-};
-
-/** Per-liquid slime alpha override cvar (`0` falls back to `r_wateralpha`). */
-export const r_slimealpha: CvarDesc = {
-  name: "r_slimealpha",
-  string: "0",
-  value: 0,
-  flags: URL_SAFE,
-};
-
-/** Per-liquid teleporter alpha override cvar (`0` falls back to `r_wateralpha`). */
-export const r_telealpha: CvarDesc = {
-  name: "r_telealpha",
-  string: "0",
-  value: 0,
-  flags: URL_SAFE,
-};
 
 // Plane sides
 
@@ -1255,27 +1226,6 @@ export class Model {
       this.hulls[i] = new Hull();
     }
   }
-}
-
-/** Zero-cost type guard returning `true` when `mod` is a brush model (`mod_brush`). */
-export function isBrushModel(
-  mod: Model,
-): mod is Model & { type: typeof mod_brush } {
-  return mod.type === mod_brush;
-}
-
-/** Zero-cost type guard returning `true` when `mod` is an alias model (`mod_alias`). */
-export function isAliasModel(
-  mod: Model,
-): mod is Model & { type: typeof mod_alias } {
-  return mod.type === mod_alias;
-}
-
-/** Zero-cost type guard returning `true` when `mod` is a sprite model (`mod_sprite`). */
-export function isSpriteModel(
-  mod: Model,
-): mod is Model & { type: typeof mod_sprite } {
-  return mod.type === mod_sprite;
 }
 
 /**

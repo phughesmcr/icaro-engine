@@ -54,12 +54,15 @@ import {
   r_drawviewmodel,
   r_drawworld,
   r_dynamic,
+  r_lavaalpha,
   r_litwater,
   r_nolerp_list,
   r_norefresh,
   r_noshadow_list,
   r_novis,
   r_shadows,
+  r_slimealpha,
+  r_telealpha,
   r_wateralpha,
   r_waterstyle,
   rRefdef,
@@ -143,6 +146,9 @@ export function frontInit(): void {
   cvarRegisterVariable(r_shadows);
   cvarRegisterVariable(r_mirroralpha);
   cvarRegisterVariable(r_wateralpha);
+  cvarRegisterVariable(r_lavaalpha);
+  cvarRegisterVariable(r_slimealpha);
+  cvarRegisterVariable(r_telealpha);
   cvarRegisterVariable(r_waterstyle); // FTEQW renderer.c
   cvarRegisterVariable(r_litwater); // QuakeSpasm/Ironwail gl_rmisc.c
   cvarRegisterVariable(r_dynamic);

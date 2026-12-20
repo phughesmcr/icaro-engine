@@ -62,7 +62,9 @@ const VECS = [[1, 0, 0, 0], [0, 1, 0, 0]];
 const surfaceGeometry = (surf) =>
   gl_world_meshes.rWorldSurfaceGeometry(worldDescBuild(worldOf([surf])), 0);
 
-const { r_wateralpha } = await import("../../src/render/frontend/refdef.ts");
+const { r_lavaalpha, r_wateralpha } = await import(
+  "../../src/render/frontend/refdef.ts"
+);
 const { cl } = await import("../../src/client/session.ts");
 const gl_materials = await import("../../src/render/materials.ts");
 const gl_world_batch = await import("../../src/render/world_batch.ts");
@@ -1215,7 +1217,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const oldWaterAlpha = r_wateralpha.value;
-  const oldLavaAlpha = mod_types.r_lavaalpha.value;
+  const oldLavaAlpha = r_lavaalpha.value;
   const oldFrame = frontState.rFrameCount;
   const surfaces = waterSurfaces(
     4,
@@ -1239,7 +1241,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     assertEqual(water.sortObjects, false, "no sort");
 
     r_wateralpha.value = 0.5;
-    mod_types.r_lavaalpha.value = 0.25;
+    r_lavaalpha.value = 0.25;
     fillMaterials();
     gl_water.rUpdateWaterBatches();
     assertEqual(water.material.transparent, true, "r_wateralpha 0.5");
@@ -1267,7 +1269,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     r_wateralpha.value = oldWaterAlpha;
-    mod_types.r_lavaalpha.value = oldLavaAlpha;
+    r_lavaalpha.value = oldLavaAlpha;
     frontState.rFrameCount = oldFrame;
   }
 });

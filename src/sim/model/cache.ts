@@ -126,7 +126,7 @@ export function readString(
  * lookup index, grow-only PVS decompression buffers, client-asset flag, and
  * model lifecycle operations (`modInit`, `modFindName`, `modLoadModel`,
  * `modForName`, `modExtradata`, `modPointInLeaf`, `modClearAll`,
- * `modTouchModel`, `modPrint`, `rInitTextures`).
+ * `modPrint`, `rInitTextures`).
  */
 export class ModelCache {
   /** Shared model-loading state backing this cache (`loadmodel`, `modNumKnown`, `uploader`, etc.). */
@@ -614,18 +614,6 @@ export class ModelCache {
         empty.needload = true;
         this.known[i] = empty;
         this.#byName.set(empty.name, empty);
-      }
-    }
-  }
-
-  /** Ensures a slot exists for `name` and touches its cached alias data if loaded (`modTouchModel`). */
-  touchModel(name: string): void {
-    const mod = this.findName(name);
-
-    if (mod.needload === false) {
-      if (mod.type === mod_alias) {
-        // Cache_Check equivalent - just check if data exists
-        // (JS has GC, so we just check the reference)
       }
     }
   }

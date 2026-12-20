@@ -1221,7 +1221,9 @@ Deno.test("the Advanced pages' rows carry the values they print", async () => {
   const { a11yRowText } = await import(
     "../../../src/platform/browser/a11y_mirror.ts"
   );
-  const { r_lavaalpha } = await import("../../../src/sim/model/types.ts");
+  const { r_lavaalpha } = await import(
+    "../../../src/render/frontend/refdef.ts"
+  );
   if (cvar.cvarFindVar("r_lavaalpha") === null) {
     cvar.cvarRegisterVariable(r_lavaalpha);
   }
