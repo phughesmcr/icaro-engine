@@ -55,7 +55,8 @@ import {
   PROG_SECONDARYVERSION32,
   PROG_VERSION,
 } from "./opcodes.ts";
-import { ENTVARS_COUNT, GLOBALVARS_COUNT } from "./progdefs.ts";
+import { ENTVARS_COUNT } from "./entvars.ts";
+import { GLOBALVARS_COUNT } from "./progdefs.ts";
 
 /** sizeof(dprograms_t): 15 int32s */
 export const DPROGRAMS_SIZE = 15 * 4;

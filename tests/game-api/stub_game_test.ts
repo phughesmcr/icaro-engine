@@ -37,11 +37,8 @@ import { serverFrame } from "../../src/server/server_frame.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
-import {
-  ENTVARS_COUNT,
-  entVarsFields,
-  globalVarsFields,
-} from "../../src/vm/progdefs.ts";
+import { ENTVARS_COUNT, entVarsFields } from "../../src/vm/entvars.ts";
+import { globalVarsFields } from "../../src/vm/progdefs.ts";
 import {
   ev_entity,
   ev_float,

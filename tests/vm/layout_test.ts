@@ -43,7 +43,7 @@ import {
   prSwitchQCVM,
   qcvm,
 } from "../../src/vm/progs.ts";
-import { ENTVARS_COUNT } from "../../src/vm/progdefs.ts";
+import { ENTVARS_COUNT } from "../../src/vm/entvars.ts";
 import { ProgsWriter } from "../support/synthetic_progs.ts";
 
 const printed = [];

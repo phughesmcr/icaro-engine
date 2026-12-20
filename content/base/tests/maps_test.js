@@ -45,11 +45,8 @@ import {
   MOVETYPE_FLY,
   MOVETYPE_WALK,
 } from "../../../src/sim/edict_constants.ts";
-import {
-  ENTVARS_COUNT,
-  entVarsFields,
-  globalVarsFields,
-} from "../../../src/vm/progdefs.ts";
+import { ENTVARS_COUNT, entVarsFields } from "../../../src/vm/entvars.ts";
+import { globalVarsFields } from "../../../src/vm/progdefs.ts";
 import {
   ev_entity,
   ev_float,

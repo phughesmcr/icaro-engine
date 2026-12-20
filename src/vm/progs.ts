@@ -18,7 +18,8 @@ import {
   OFS_RETURN,
 } from "./opcodes.ts";
 import type { ProgsProfile } from "../game-api/game_module.ts";
-import { EntVars, type GlobalVars } from "./progdefs.ts";
+import { EntVars } from "./entvars.ts";
+import { type GlobalVars } from "./progdefs.ts";
 import { comHostError } from "../net/sizebuf.ts";
 import type { Server, ServerStatic } from "../server/state.ts";
 import { PROTOCOL_ICARO } from "../net/protocol/protocol_defs.ts";

@@ -34,12 +34,8 @@ import {
 } from "./opcodes.ts";
 import type { ProgsFile } from "./progs_load.ts";
 import { EdictFieldAccessor } from "./progs.ts";
-import {
-  ENTVARS_COUNT,
-  entVarsFields,
-  GLOBALVARS_COUNT,
-  globalVarsFields,
-} from "./progdefs.ts";
+import { ENTVARS_COUNT, entVarsFields } from "./entvars.ts";
+import { GLOBALVARS_COUNT, globalVarsFields } from "./progdefs.ts";
 
 /** The header CRC of FTE's full CSQC (`PROGHEADER_CRC_CSQC`) */
 export const PROGHEADER_CRC_FTE_CSQC = 22390;
