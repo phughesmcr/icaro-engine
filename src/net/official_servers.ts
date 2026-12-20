@@ -2,7 +2,12 @@
 // The game's official servers, which the page lists in Join Game. Their list is
 // apps/web/src/official_servers.ts.
 
-import { sysPageHasContent } from "../platform/sys.ts";
+import {
+  sysPageHasContent,
+  sysPageLink,
+  sysPageOpenURL,
+  sysPageReplaceURL,
+} from "../platform/sys.ts";
 
 /** A game server the page's owner runs */
 export interface OfficialServer {
@@ -34,7 +39,7 @@ function netOfficialServerURL(server: OfficialServer): string {
   params.set("base", server.base);
   for (const game of server.games) params.append("game", game);
   params.set("connect", server.address);
-  return location.origin + location.pathname + "?" + params.toString();
+  return sysPageLink(params.toString());
 }
 
 /**
@@ -45,9 +50,9 @@ function netOfficialServerURL(server: OfficialServer): string {
 export function netJoinOfficialServer(server: OfficialServer): string | null {
   const url = netOfficialServerURL(server);
   if (sysPageHasContent(server.base, server.games) === false) {
-    location.assign(url);
+    sysPageOpenURL(url);
     return null;
   }
-  history.replaceState(null, "", url);
+  sysPageReplaceURL(url);
   return server.address;
 }

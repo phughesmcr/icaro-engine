@@ -23,7 +23,7 @@ import {
   comSetUserFiles,
   comSetUserPaks,
 } from "../fs/game_files.ts";
-import { localServer } from "../host/local_server.ts";
+import { localServer, localServerForward } from "../host/local_server.ts";
 
 import { netDefaults, netInstall, type NetPort } from "../net/framing.ts";
 import { netQuietConnect } from "../net/dial.ts";
@@ -119,6 +119,8 @@ export function wireHostPorts(
   netState.sv = local.sv;
   netState.svs = local.svs;
   netState.holdsPlace = local.holdsPlace;
+  netState.forwardToLocalServer = localServerForward;
+  netState.localServerActive = () => localServer().active;
   netInstall({
     conPrintf,
     conDPrintf,

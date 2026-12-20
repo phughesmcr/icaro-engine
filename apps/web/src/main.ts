@@ -13,7 +13,9 @@ import {
   sysInit,
   sysIsFatalError,
   sysPrintf,
+  sysSetPage,
 } from "../../../src/platform/sys.ts";
+import { browserPageHooks } from "../../../src/platform/browser/page.ts";
 import {
   crashNote,
   crashPageStarted,
@@ -35,6 +37,7 @@ import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
 productsSet(quakeProducts);
+sysSetPage(browserPageHooks);
 
 // what the page was opened with, before defaultGameApply rewrites it
 const loadedURL = location.href;

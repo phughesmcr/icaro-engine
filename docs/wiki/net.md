@@ -24,6 +24,10 @@ so that old recordings still play.
   on the page or in a Worker), `framing.ts` and `channel.ts` (the numbers on each
   packet), `msg_read.ts` and `msg_write.ts`, `diagnostics.ts` (`showpackets`,
   `showdrop`, loss) and `fake_link.ts` (a bad connection, for testing).
+- The page's address (`?server=`, join links) is read and changed through
+  `sys.ts`'s page hooks, and `listen` and `maxplayers` reach a server in a Worker
+  through `netState.forwardToLocalServer` (`wire/host.ts` sets it), so `src/net`
+  imports neither the page nor `src/host/`.
 - `src/net/protocol/protocol_defs.ts`: every message number and flag.
 - `src/client/net/parse/`: reading the server's messages. `message.ts` is the
   loop and Icaro's own reader, `svc.ts` the handlers, `fte_dp.ts` FTE's and

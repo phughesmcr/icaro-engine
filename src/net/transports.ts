@@ -139,12 +139,6 @@ export function netSetRtcDriverLevel(level: number): void {
   netRtcDriverLevel = level;
 }
 
-export function _netPageParam(name: string): string | null {
-  const loc = globalThis.location;
-  if (loc == null || typeof loc.search !== "string") return null;
-  return new URLSearchParams(loc.search).get(name);
-}
-
 export function _netDriverReady(level: number): boolean {
   return level >= 0 && level < netState.netNumDrivers &&
     netDrivers[level].initialized === true;

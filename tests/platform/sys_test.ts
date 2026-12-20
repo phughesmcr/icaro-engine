@@ -36,3 +36,32 @@ Deno.test("quiet logs keep [Heartbeat] lines", () => {
     globalThis.__ICARO_QUIET_LOGS = previous;
   }
 });
+
+Deno.test("the page hooks find no page until one is registered, then reach it", async () => {
+  const sys = await import("../../src/platform/sys.ts");
+  const shown = [];
+  const opened = [];
+  assertJson(sys.sysPageParam("server"), null);
+  assertJson(sys.sysPageURL("AB12"), "?room=AB12");
+  sys.sysPageReplaceURL("x");
+  sys.sysPageOpenURL("y");
+  sys.sysSetPage({
+    base: () => "https://example.test/play/",
+    search: () => "?server=wss%3A%2F%2Fa.example%2Fmp&junk=1",
+    replaceURL: (url) => shown.push(url),
+    openURL: (url) => opened.push(url),
+  });
+  try {
+    assertJson(sys.sysPageParam("junk"), "1");
+    assertJson(
+      sys.sysPageURL("AB12"),
+      "https://example.test/play/?room=AB12&server=wss%3A%2F%2Fa.example%2Fmp",
+    );
+    sys.sysPageReplaceURL("x");
+    sys.sysPageOpenURL("y");
+    assertJson([shown, opened], [["x"], ["y"]]);
+  } finally {
+    sys.sysSetPage(null);
+  }
+  assertJson(sys.sysPageParam("server"), null);
+});

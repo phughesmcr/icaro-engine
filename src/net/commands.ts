@@ -8,11 +8,6 @@ import { cbufAddText, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { cvarSet } from "../console/cvar.ts";
 import { hostcache, netCounts, netDrivers } from "./socket.ts";
 import { netState } from "./globals.ts";
-import {
-  localServer,
-  localServerForward,
-  localServerLink,
-} from "../host/local_server.ts";
 
 let slistStartTime = 0;
 
@@ -43,7 +38,7 @@ export function netListenF() {
 
   // Web-only: a server in a Worker listens there too. Here, the page's
   // WebRTC driver answers a room's joiners and relays them to it.
-  if (localServerLink() !== null) localServerForward();
+  netState.forwardToLocalServer();
 
   const numdrivers = netState.netNumDrivers;
   for (let i = 0; i < numdrivers; i++) {
@@ -59,9 +54,8 @@ export function maxPlayersF() {
   // Web-only: a server in a Worker takes it, and listens there by the rule
   // below. The page listens by it too, for its WebRTC driver to answer the
   // room's joiners; the Worker's server, which checks the number, decides.
-  if (localServerLink() !== null) {
-    localServerForward();
-    if (cmdArgc() !== 2 || localServer().active === true) return;
+  if (netState.forwardToLocalServer()) {
+    if (cmdArgc() !== 2 || netState.localServerActive() === true) return;
     const n = qAtoi(cmdArgv(1));
     if (n <= 1 && netState.listening) cbufAddText("listen 0\n");
     if (n > 1 && !netState.listening) cbufAddText("listen 1\n");
