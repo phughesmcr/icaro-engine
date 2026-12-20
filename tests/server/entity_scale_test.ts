@@ -50,12 +50,9 @@ const { edClearEdict, edFree, prAllocEdicts, prExtfields } = await import(
 );
 const { prSetStringsData } = await import("../../src/vm/progs.ts");
 const { Client, sv, svs } = await import("../../src/server/state.ts");
-const {
-  svEntScale,
-  svNotePusherThink,
-  svWriteEntitiesToClient,
-  svWritePlayersToClient,
-} = await import("../../src/server/entity_send.ts");
+const { svEntScale, svWriteEntitiesToClient, svWritePlayersToClient } =
+  await import("../../src/server/entity_send.ts");
+const { svNotePusherThink } = await import("../../src/server/pusher_stop.ts");
 const { pfMakestatic } = await import(
   "../../src/server/builtins/server_builtins.ts"
 );

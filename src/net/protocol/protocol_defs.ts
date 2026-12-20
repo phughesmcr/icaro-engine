@@ -613,7 +613,7 @@ export const PE_EXTEND2_KNOWN = PE_SCALE | PE_LERPFINISH | PE_TRAILEFFECT |
   PE_EMITEFFECT | PE_PUSHSTOP;
 
 // PE_PUSHSTOP's values. It tells prediction where a lift or a door stops. The
-// server sends it for MOVETYPE_PUSH entities (svPushStopWire, entity_send.ts)
+// server sends it for MOVETYPE_PUSH entities (svPushStopWire, pusher_stop.ts)
 // and the client reads it as clPusherStopTime.
 /** An entity that isn't a pusher the server has seen move: extrapolate it */
 export const PUSHSTOP_NONE = 0;
