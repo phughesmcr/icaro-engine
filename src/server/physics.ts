@@ -98,7 +98,7 @@ import {
   Trace,
 } from "../sim/trace.ts";
 import { svStartSound } from "./messages.ts";
-import { svNotePusherThink } from "./entity_send.ts";
+import { svNotePusherThink } from "./pusher_stop.ts";
 import type { World } from "../sim/world_state.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { prGlobalStruct } from "../vm/progs_state.ts";

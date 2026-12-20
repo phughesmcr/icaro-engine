@@ -21,7 +21,7 @@ import { sv, svs } from "../../../src/server/state.ts";
 import {
   svNotePusherThink,
   svPusherMovesOn,
-} from "../../../src/server/entity_send.ts";
+} from "../../../src/server/pusher_stop.ts";
 import { loopbackPeer, serverPeer } from "../../support/net_driver.ts";
 import {
   svc_cutscene,
