@@ -29,7 +29,8 @@
 import { conPrintf } from "../console/print.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { vidState } from "../platform/vid_state.ts";
-import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
+import type { CvarDesc } from "../platform/cvar_desc.ts";
+import type { RendererContextLike } from "../platform/vid_state.ts";
 import { rState } from "./render_state.ts";
 
 /** 1 times the GPU frame (and the overlay shows it); 0 is off. */

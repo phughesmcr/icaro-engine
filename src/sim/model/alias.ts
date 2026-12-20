@@ -41,7 +41,7 @@ import {
   MTriangle,
   STVert,
 } from "./types.ts";
-import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { CvarDesc } from "../../platform/cvar_desc.ts";
 import {
   glLoadTexture,
   modGetFullbright,

@@ -3,7 +3,7 @@
 // (src/wire/client.ts) installs them; until then they are the defaults.
 
 import { sysPrintf } from "../sys.ts";
-import type { CvarDesc } from "../vid_state.ts";
+import type { CvarDesc } from "../cvar_desc.ts";
 import type { Model } from "../../sim/model/types.ts";
 import { key_game, type KeyDest } from "../key_codes.ts";
 
