@@ -44,7 +44,9 @@ import {
   cvarSetValue,
 } from "../../src/console/cvar.ts";
 import { Cvar } from "../../src/console/cvar_registry.ts";
-import { cmdState } from "../../src/console/cmd_state.ts";
+import { srcCommand } from "../../src/console/cmd_state.ts";
+import { cmdAddCommand, cmdExecuteString } from "../../src/console/cmd.ts";
+import { SERVER_OK } from "../../src/platform/trust.ts";
 import { pr_checkextension } from "../../src/vm/builtins/core.ts";
 import { msgState } from "../../src/net/msg_read.ts";
 import * as net from "../../src/net/socket.ts";
@@ -303,12 +305,12 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
     });
 
     // a server's temporary value, and its removal at disconnect
-    cmdState.cmdServerText = true;
-    try {
-      cvarSet(names.read, "8");
-    } finally {
-      cmdState.cmdServerText = false;
-    }
+    cmdAddCommand(
+      "zz_server_sets_read",
+      () => cvarSet(names.read, "8"),
+      SERVER_OK,
+    );
+    cmdExecuteString("zz_server_sets_read", srcCommand, { fromServer: true });
     assertEqual(float("read"), 8, "a server's value");
     cvarRestoreServerChanges();
     assertEqual(float("read"), 7, "restored");

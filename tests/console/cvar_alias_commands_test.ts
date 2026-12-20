@@ -382,7 +382,7 @@ Deno.test("Cvar_SetFromServer lasts until the server's changes are undone, and m
     cvar.cvarSetFromServer("test_cac_atomic", "2");
     assertEqual(v.string, "2", "the server's value");
     assertEqual(
-      cmdState.cmdServerText,
+      cmd.cmdFromServer(),
       false,
       "the next command is the player's",
     );
@@ -404,8 +404,8 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       where: "outer-before",
       source: ctx.source,
       client: ctx.client,
-      textSource: cmdState.cmdTextSource,
-      fromServer: cmdState.cmdServerText,
+      textSource: ctx.textSource,
+      fromServer: ctx.fromServer,
       cmdFromServer: cmd.cmdFromServer(),
       cmdTextSource: cmd.cmdTextSource(),
     });
@@ -418,8 +418,8 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       where: "outer-after",
       source: ctx.source,
       client: ctx.client,
-      textSource: cmdState.cmdTextSource,
-      fromServer: cmdState.cmdServerText,
+      textSource: ctx.textSource,
+      fromServer: ctx.fromServer,
       cmdFromServer: cmd.cmdFromServer(),
       cmdTextSource: cmd.cmdTextSource(),
     });
@@ -429,8 +429,8 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       where: "inner",
       source: ctx.source,
       client: ctx.client,
-      textSource: cmdState.cmdTextSource,
-      fromServer: cmdState.cmdServerText,
+      textSource: ctx.textSource,
+      fromServer: ctx.fromServer,
       cmdFromServer: cmd.cmdFromServer(),
       cmdTextSource: cmd.cmdTextSource(),
     });
@@ -506,11 +506,11 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
     );
 
     assertEqual(
-      cmdState.cmdTextSource,
+      cmd.cmdTextSource(),
       "console",
       "top textSource restored",
     );
-    assertEqual(cmdState.cmdServerText, false, "top fromServer restored");
+    assertEqual(cmd.cmdFromServer(), false, "top fromServer restored");
   } finally {
     cmd.cmdRemoveCommand("zz_outer_ctx");
   }
