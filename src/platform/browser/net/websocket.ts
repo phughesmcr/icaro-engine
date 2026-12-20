@@ -36,6 +36,7 @@ import {
   NET_REMOVED_REASON,
   netBuildHello,
   netMessage,
+  netMessageSet,
   netPort,
   WS_CHANNEL_BYTES,
   WS_CHANNEL_RELIABLE,
@@ -69,9 +70,6 @@ const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   netPort.conPrintf(...args);
 const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
   netPort.conDPrintf(...args);
-const szClear = (buf: SizeBufLike) => netPort.szClear(buf);
-const szWrite = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
-  netPort.szWrite(buf, data, len);
 const netNewQSocket = (
   driver: number,
   pending?: number,
@@ -702,8 +700,8 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
     const next = seq.nextPacket(sock);
     if (next === null) break;
 
-    // Never let a server-sized payload overflow netMessage (szWrite
-    // would call sysError and kill the tab).
+    // Never let a server-sized payload overflow netMessage (netMessageSet
+    // would refuse it and end the connection).
     if (next.payload.length > netMessage.maxsize) {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {
@@ -724,8 +722,10 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
       return -1;
     }
 
-    szClear(netMessage);
-    szWrite(netMessage, next.payload, next.payload.length);
+    if (netMessageSet(next.payload, next.payload.length) === false) {
+      _wsProtocolError(conn, "unreadable message from server");
+      return -1;
+    }
 
     return next.reliable === true ? 1 : 2;
   }

@@ -10,7 +10,6 @@ import {
   NET_LOST_TIMEOUT,
   NET_MAXMESSAGE,
   netMessage,
-  netPort,
   type NetReceived,
   type NetSent,
   type SizeBufLike,
@@ -45,7 +44,6 @@ import {
 import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { msgState } from "./msg_read.ts";
-import { ICARO_REVISION } from "./protocol/protocol_defs.ts";
 import {
   _browser,
   netConnectionDead,
@@ -117,7 +115,7 @@ export function netCheckNewConnections(): NetSocket | null {
 }
 
 function netHasFreeClientSlot(): boolean {
-  const svs = netPort.svs;
+  const svs = netState.svs;
   if (svs === null || svs.clients.length === 0) {
     return true;
   }
@@ -346,7 +344,7 @@ export function netCanSendUnreliableMessage(
  */
 export function netSendToAll(data: SizeBufLike): number {
   let failed = 0;
-  const svs = netPort.svs;
+  const svs = netState.svs;
   // clients is empty until the server allocates its client slots
   if (svs === null || svs.clients.length === 0) return 0;
   const clients = svs.clients;
@@ -388,8 +386,8 @@ export function netInit(): void {
 
   // Web-only: a page has no client slots of its own, but takes a socket for
   // each joiner it relays to its Worker, which refuses those over its limit
-  netState.netNumSockets = netPort.svs !== null ?
-    netPort.svs.maxclientslimit :
+  netState.netNumSockets = netState.svs !== null ?
+    netState.svs.maxclientslimit :
     MAX_SERVER_CLIENTS;
   // non-dedicated, add one more for client
   netState.netNumSockets++;
@@ -454,11 +452,7 @@ export function netInit(): void {
     netState.netNumDrivers = d + 1;
     netDrivers[d] = _browser.rtc.driver;
     netSetRtcDriverLevel(d);
-    _browser.rtc.initLobby(
-      netRtcLobbyURL,
-      () => netState.listening,
-      ICARO_REVISION,
-    );
+    _browser.rtc.initLobby(netRtcLobbyURL, () => netState.listening);
   }
 
   // initialize all the drivers

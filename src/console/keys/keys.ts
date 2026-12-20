@@ -63,7 +63,7 @@ export function keyWriteBindings(): string {
   return keySerializeBindings(cfg_unbindall.value !== 0);
 }
 
-/** netPort.setKeyDestMenu: a failed connect leaves the keys on the menu. */
+/** A failed connect (net/connect.ts, a join's game data) leaves the keys on the menu. */
 export function keyDestMenu(): void {
   keyState.keyDest = key_menu;
 }

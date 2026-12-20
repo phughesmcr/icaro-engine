@@ -6,7 +6,7 @@
 import type { GameModule } from "../../src/game-api/game_module.ts";
 import type { Server, ServerStatic } from "../../src/server/state.ts";
 import { localServerDeps } from "../../src/host/local_server.ts";
-import { netPort } from "../../src/net/framing.ts";
+import { netState } from "../../src/net/globals.ts";
 import { svGame } from "../../src/server/server_init.ts";
 import { bspExternalDeps } from "../../src/sim/model/bsp_external.ts";
 import { progsDeps } from "../../src/vm/progs.ts";
@@ -17,7 +17,7 @@ export const serverState = {
   },
   set sv(sv: Server | null) {
     progsDeps.sv =
-      netPort.sv =
+      netState.sv =
       localServerDeps.sv =
       bspExternalDeps.server =
         sv;
@@ -26,7 +26,7 @@ export const serverState = {
     return progsDeps.svs;
   },
   set svs(svs: ServerStatic | null) {
-    progsDeps.svs = netPort.svs = localServerDeps.svs = svs;
+    progsDeps.svs = netState.svs = localServerDeps.svs = svs;
   },
   get game(): GameModule | null {
     return svGame.module;
