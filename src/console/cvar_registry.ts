@@ -57,18 +57,6 @@ export function cvarStorageKey(
     `${prefix}${dir}/${name}`;
 }
 
-/**
- * Ironwail's cvarcallback-style tab completion: lists the cvar's values that
- * start with `partial` (`cvarSetCompletion`). The optional `add` callback
- * targets the active `TabCompleter` so isolated `ConsoleSystem` instances can
- * add matches without touching `defaultConsole`.
- */
-export type CvarCompletion = (
-  variable: Cvar,
-  partial: string,
-  add?: (name: string, partial: string, type: string | null) => void,
-) => void;
-
 /** Options for `cvarSet`, `cvarSetValue`, and `cvarReset`. */
 export interface CvarSetOptions {
   /** Override whether the change comes from a remote server. */
@@ -125,8 +113,6 @@ export class Cvar {
   declare source: CvarSource;
   /** Previous `source` saved before a remote server overrode the cvar. */
   declare sourceBeforeServer: CvarSource;
-  /** Optional value tab-completion callback (`Cvar_SetCompletion`, Ironwail). */
-  declare completion?: CvarCompletion;
 
   /** Constructs an unregistered `Cvar` with initial string, archive, server, and trust flags. */
   constructor(
@@ -369,14 +355,6 @@ export class CvarRegistry {
       return "";
     }
     return cvar.string;
-  }
-
-  /**
-   * Ironwail: sets the function that lists a cvar's values for console tab
-   * completion (`cvarSetCompletion`).
-   */
-  setCompletion(variable: Cvar, func: CvarCompletion): void {
-    variable.completion = func;
   }
 
   /** Web-only: restores every cvar a remote server changed (`clDisconnect`). */
