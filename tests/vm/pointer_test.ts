@@ -177,7 +177,7 @@ Deno.test("many small allocs and frees stay linear", () => {
 Deno.test("an edict's address with no map loaded is a bad pointer", () => {
   const saved = serverState.sv;
   try {
-    serverState.sv = { edicts: null, numEdicts: 0, maxEdicts: 0 };
+    serverState.sv = { edicts: null, numEdicts: 0, maxEdicts: 0 } as never;
     const ptr = 0x80000000 | 0;
     assertThrows(() => prPtrGetInt(ptr), PRPointerError, "bad pointer read");
     assertThrows(
