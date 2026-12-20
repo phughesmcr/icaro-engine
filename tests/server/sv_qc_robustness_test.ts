@@ -24,14 +24,12 @@ import {
   OP_STATE,
   OP_STOREP_F,
 } from "../../src/vm/opcodes.ts";
-import {
-  edParseEdict,
-  edParseEpair,
-  prAllocEdicts,
-} from "../../src/vm/edict.ts";
+import { edParseEdict, edParseEpair } from "../../src/vm/edict_text.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { edFieldAtOfs } from "../../src/vm/value_print.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
-import { progsDeps, prSetStringsData, qcvm } from "../../src/vm/progs.ts";
+import { progsDeps, qcvm } from "../../src/vm/progs.ts";
+import { prSetStringsData } from "../../src/vm/progs_strings.ts";
 import { SOLID_BBOX } from "../../src/sim/limits.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { ss_active } from "../../src/sim/edict_constants.ts";

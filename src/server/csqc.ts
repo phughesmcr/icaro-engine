@@ -46,10 +46,8 @@ import type { SizeBufLike } from "../net/framing.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../vm/opcodes.ts";
 import { prExtfields } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
+import { type Edict, prEdictNum, prEdictToProg } from "../vm/edict_mem.ts";
 import {
-  type Edict,
-  prEdictNum,
-  prEdictToProg,
   prGlobalStruct,
   prSetGlobalFloat,
   prSetGlobalInt,

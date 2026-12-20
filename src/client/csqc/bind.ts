@@ -33,11 +33,11 @@ import {
 } from "../../vm/opcodes.ts";
 import {
   prGlobalFloat,
-  prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
   qcvm,
 } from "../../vm/progs.ts";
+import { prGlobalString } from "../../vm/progs_strings.ts";
 
 type Builtin = () => void;
 

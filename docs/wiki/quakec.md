@@ -22,9 +22,11 @@ much less than those engines do.
 
 ## In the code
 
-- `src/vm/`: the interpreter (`exec.ts`), loading (`progs_load.ts`), entities and
-  their saved text (`edict.ts`), and `builtins/`, which both machines use.
-  `builtins/core.ts` has the lists that `checkextension` answers from.
+- `src/vm/`: the interpreter (`exec.ts`), reading a program (`progs_load.ts`)
+  and loading it into a VM (`progs_init.ts`), entities (`edict.ts`,
+  `edict_mem.ts`), their saved text (`edict_text.ts`), and `builtins/`, which
+  both machines use. `builtins/extensions.ts` has the lists that
+  `checkextension` answers from.
 - `src/server/builtins/` and `src/server/qc_overrides.ts`: the server's builtins and
   hooks.
 - `src/client/csqc/`: the client's. `program.ts` loads the program and calls it. It

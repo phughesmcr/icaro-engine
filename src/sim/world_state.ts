@@ -3,7 +3,7 @@
 // read of its owner
 
 import { Link } from "./link.ts";
-import type { Edict } from "../vm/progs.ts";
+import type { Edict } from "../vm/edict_mem.ts";
 import type { Model } from "./model/types.ts";
 
 /** @see WinQuake/world.c AREA_NODES */

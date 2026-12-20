@@ -27,10 +27,12 @@ import {
   prEdicts,
   prEdictToProg,
   prGlobalEdict,
+  prNumForEdict,
+} from "../../vm/edict_mem.ts";
+import {
   prGlobalFloat,
   prGlobalStruct,
   prGlobalVector,
-  prNumForEdict,
   prSetGlobalFloat,
   svServer,
 } from "../../vm/progs.ts";

@@ -15,7 +15,8 @@ import {
   netSecretRefused,
 } from "../../../src/net/socket_pool.ts";
 import { svShutdownServer } from "../../../src/server/host.ts";
-import { prGetString, qcvm } from "../../../src/vm/progs.ts";
+import { prGetString } from "../../../src/vm/progs_strings.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import {
   netCheckNewConnections,
   netForgetRefused,

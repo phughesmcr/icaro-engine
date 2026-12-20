@@ -184,7 +184,7 @@ export function cvarSetServerBroadcast(
   cvarState.serverBroadcast = fn;
 }
 
-/** Registers or clears the callback invoked when an `autocvar`-flagged cvar changes (`edict.ts`). */
+/** Registers or clears the callback invoked when an `autocvar`-flagged cvar changes (`progs_init.ts`). */
 export function cvarSetAutocvarCallback(
   fn: ((variable: Cvar) => void) | null,
 ): void {

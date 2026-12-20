@@ -3,7 +3,8 @@
 
 import { qAtof } from "../../util/tokenize.ts";
 import { conPrintf } from "../../console/print.ts";
-import { prEdictToProg, prGlobalStruct } from "../../vm/progs.ts";
+import { prEdictToProg } from "../../vm/edict_mem.ts";
+import { prGlobalStruct } from "../../vm/progs.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { sv, svUser } from "../state.ts";

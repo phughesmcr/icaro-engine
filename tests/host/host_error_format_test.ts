@@ -224,8 +224,10 @@ Deno.test("Sys_Error formats its arguments, and only then", () => {
 });
 
 Deno.test("Host_Error unloads the client's progs: its open files are saved and its handles freed", async () => {
-  const { clQcvm, prSwitchQCVM, prAppendString, prSetStringsData } =
-    await import("../../src/vm/progs.ts");
+  const { clQcvm, prSwitchQCVM } = await import("../../src/vm/progs.ts");
+  const { prAppendString, prSetStringsData } = await import(
+    "../../src/vm/progs_strings.ts"
+  );
   const { pfFopen, pfFputs } = await import(
     "../../src/vm/builtins/files.ts"
   );

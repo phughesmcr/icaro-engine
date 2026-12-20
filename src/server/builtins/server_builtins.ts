@@ -2,56 +2,66 @@
 // QuakeC built-in functions
 // The server VM's builtin table and its init. The builtins that need server
 // state are in this folder, one file per job; the ones Ironwail shares with its
-// client VM are in src/vm/builtins/core.ts.
+// client VM are in src/vm/builtins/ (core.ts and its neighbours).
 
-import { type Builtin, prGetString, qcvm } from "../../vm/progs.ts";
+import { type Builtin, qcvm } from "../../vm/progs.ts";
+import { prGetString } from "../../vm/progs_strings.ts";
 import {
   MAX_BUILTINS,
+  pfBreak,
+  pfCheckcommand,
+  pfDprint,
+  pfFixme,
+  pfLocalcmd,
+  pfPrint,
+  pfTraceoff,
+  pfTraceon,
+} from "../../vm/builtins/core.ts";
+import {
   pfAcos,
   pfAnglemod,
-  pfArgC,
-  pfArgV,
   pfAsin,
   pfAtan,
   pfAtan2,
   pfBound,
-  pfBreak,
   pfCeil,
-  pfCheckcommand,
-  pfCheckextension,
-  pfChr2str,
   pfCos,
   pfCrossproduct,
-  pfCvar,
-  pfCvarDefstring,
-  pfCvarSet,
-  pfCvarString,
-  pfCvarType,
-  pfDprint,
-  pfEtos,
   pfFabs,
-  pfFixme,
   pfFloor,
-  pfFtoi,
-  pfFtos,
-  pfHtos,
-  pfInfoadd,
-  pfInfoget,
-  pfItof,
-  pfItos,
-  pfLocalcmd,
   pfMax,
   pfMin,
   pfMod,
   pfNormalize,
   pfPow,
-  pfPrint,
   pfRandom,
   pfRandomvec,
   pfRint,
   pfSin,
-  pfSprintf,
   pfSqrt,
+  pfTan,
+  pfVectoangles,
+  pfVectorvectors,
+  pfVectoyaw,
+  pfVlen,
+} from "../../vm/builtins/math.ts";
+import {
+  pfArgC,
+  pfArgV,
+  pfTokenize,
+  pfTokenizebyseparator,
+  pfTokenizeConsole,
+} from "../../vm/builtins/tokenize.ts";
+import { pfCheckextension } from "../../vm/builtins/extensions.ts";
+import {
+  pfChr2str,
+  pfEtos,
+  pfFtoi,
+  pfFtos,
+  pfHtos,
+  pfItof,
+  pfItos,
+  pfSprintf,
   pfStof,
   pfStoh,
   pfStoi,
@@ -74,18 +84,17 @@ import {
   pfStrunzone,
   pfStrzone,
   pfSubstring,
-  pfTan,
-  pfTokenize,
-  pfTokenizebyseparator,
-  pfTokenizeConsole,
-  pfTraceoff,
-  pfTraceon,
-  pfVectoangles,
-  pfVectorvectors,
-  pfVectoyaw,
-  pfVlen,
   pfVtos,
-} from "../../vm/builtins/core.ts";
+} from "../../vm/builtins/strings.ts";
+import {
+  pfCvar,
+  pfCvarDefstring,
+  pfCvarSet,
+  pfCvarString,
+  pfCvarType,
+  pfInfoadd,
+  pfInfoget,
+} from "../../vm/builtins/cvars.ts";
 import { pfAbort, pfFork, pfSleep } from "../../vm/thread.ts";
 import { pfCoredump, pfEprint } from "../../vm/shared_builtins.ts";
 import {

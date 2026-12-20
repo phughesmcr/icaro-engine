@@ -20,7 +20,10 @@ const cvar = await import("../../../src/console/cvar.ts");
 const cvar_ns = await import("../../../src/console/cvar.ts");
 const { hostShutdownServer } = await import("../../../src/host/abort.ts");
 const pr_edict = await import("../../../src/vm/edict.ts");
-const progs = await import("../../../src/vm/progs.ts");
+const pr_init = await import("../../../src/vm/progs_init.ts");
+const pr_text = await import("../../../src/vm/edict_text.ts");
+const edict_mem = await import("../../../src/vm/edict_mem.ts");
+const pr_strings = await import("../../../src/vm/progs_strings.ts");
 const server_init = await import("../../../src/server/server_init.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const { saveSetGameDir } = await import(
@@ -100,7 +103,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.Client()];
     output(() => {
-      pr_edict.prInit(quakeGame.progs);
+      pr_init.prInit(quakeGame.progs);
       model_mod.modInit();
       server_init.svInit(null);
       cmd.cmdExecuteString("map start.bsp", cmd_state.srcCommand);
@@ -110,8 +113,8 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
 
     // a level name with a newline, and a } inside an edict's string
     client.cl.levelname = "two\nlines";
-    const player = progs.prEdictNum(1);
-    player.v.netname = pr_edict.edNewString("a } b");
+    const player = edict_mem.prEdictNum(1);
+    player.v.netname = pr_text.edNewString("a } b");
     player.v.v_angle[0] = 30;
     player.v.v_angle[1] = 90;
     player.v.angles[0] = -10;
@@ -153,7 +156,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     assertEqual(server.sv.loadgame, true, "loaded");
     assertEqual(server.sv.numEdicts, before, "every edict loaded");
     assertEqual(
-      progs.prGetString(progs.prEdictNum(1).v.netname),
+      pr_strings.prGetString(edict_mem.prEdictNum(1).v.netname),
       "a } b",
       "netname",
     );
@@ -179,7 +182,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     c.message.data = c.msgbuf;
     c.message.maxsize = c.msgbuf.length;
     c.message.allowoverflow = true;
-    c.edict = progs.prEdictNum(1);
+    c.edict = edict_mem.prEdictNum(1);
     c.netconnection = { connecttime: 0 };
     svUser.svPlayer = c.edict;
     c.signon.stage = 1; // prespawn taken
@@ -248,7 +251,7 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.Client()];
     output(() => {
-      pr_edict.prInit(quakeGame.progs);
+      pr_init.prInit(quakeGame.progs);
       model_mod.modInit();
       server_init.svInit(null);
     });
@@ -284,11 +287,15 @@ Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () 
         label + ": light style",
       );
       assertEqual(
-        progs.prGetString(progs.prEdictNum(1).v.netname),
+        pr_strings.prGetString(edict_mem.prEdictNum(1).v.netname),
         "kex } player",
         label + ": netname",
       );
-      assertEqual(progs.prEdictNum(1).v.v_angle[0], 10, label + ": v_angle");
+      assertEqual(
+        edict_mem.prEdictNum(1).v.v_angle[0],
+        10,
+        label + ": v_angle",
+      );
       assertEqual(
         server.svs.clients[0].spawnParms[2],
         4353,
@@ -438,7 +445,7 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.Client()];
     output(() => {
-      pr_edict.prInit(quakeGame.progs);
+      pr_init.prInit(quakeGame.progs);
       model_mod.modInit();
       server_init.svInit(null);
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
@@ -449,16 +456,16 @@ Deno.test("load clears the world, and clears and unlinks the map's edicts past t
     const leftovers = () => server.sv.edicts.slice(2, mapEdicts);
     assert(mapEdicts > 2, "start spawns more than the save's edicts");
     assert(leftovers().some(linked), "some are linked");
-    assertEqual(progs.prEdictNum(0).v.solid, 4, "world solid (SOLID_BSP)");
+    assertEqual(edict_mem.prEdictNum(0).v.solid, 4, "world solid (SOLID_BSP)");
 
     // a world that saved no solid, which only a cleared world keeps
     putSave("kex", KEX_SAVE.replace('"solid" "4"\n', ""));
     output(() => cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand));
     assertEqual(server.sv.loadgame, true, "loaded");
     assertEqual(server.sv.numEdicts, 2, "world and player");
-    assertEqual(progs.prEdictNum(0).v.solid, 0, "world cleared");
+    assertEqual(edict_mem.prEdictNum(0).v.solid, 0, "world cleared");
     assertEqual(
-      progs.prGetString(progs.prEdictNum(0).v.classname),
+      pr_strings.prGetString(edict_mem.prEdictNum(0).v.classname),
       "worldspawn",
       "world parsed",
     );
@@ -515,7 +522,7 @@ async function loadOverNext(count, check, { unspawnable = false } = {}) {
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.Client()];
     output(() => {
-      pr_edict.prInit(quakeGame.progs);
+      pr_init.prInit(quakeGame.progs);
       model_mod.modInit();
       server_init.svInit(null);
       cmd.cmdExecuteString("map next", cmd_state.srcCommand);

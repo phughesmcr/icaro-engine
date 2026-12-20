@@ -24,13 +24,9 @@ import {
   svc_updatestat,
 } from "../net/protocol/protocol_defs.ts";
 import { Client, svCustomstats } from "./state.ts";
-import {
-  prGetString,
-  prHostError,
-  prNumForEdict,
-  prProgToEdict,
-  qcvm,
-} from "../vm/progs.ts";
+import { prGetString } from "../vm/progs_strings.ts";
+import { prHostError, qcvm } from "../vm/progs.ts";
+import { prNumForEdict, prProgToEdict } from "../vm/edict_mem.ts";
 
 /**
  * The longest //sts string sent, so its line fits the client's 1023

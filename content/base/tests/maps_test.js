@@ -23,8 +23,9 @@ import { campaign, horde, sv_cheats } from "../../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 import { serverState } from "../../../tests/support/server_state.ts";
 import { memoryInit } from "../../../src/console/flush_command.ts";
-import { prInit } from "../../../src/vm/edict.ts";
-import { prGetString, qcvm } from "../../../src/vm/progs.ts";
+import { prInit } from "../../../src/vm/progs_init.ts";
+import { prGetString } from "../../../src/vm/progs_strings.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
@@ -45,11 +46,8 @@ import {
   MOVETYPE_FLY,
   MOVETYPE_WALK,
 } from "../../../src/sim/edict_constants.ts";
-import {
-  ENTVARS_COUNT,
-  entVarsFields,
-  globalVarsFields,
-} from "../../../src/vm/progdefs.ts";
+import { ENTVARS_COUNT, entVarsFields } from "../../../src/vm/entvars.ts";
+import { globalVarsFields } from "../../../src/vm/progdefs.ts";
 import {
   ev_entity,
   ev_float,

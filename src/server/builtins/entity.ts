@@ -19,14 +19,16 @@ import {
   prEdictToProg,
   prGlobalEdict,
   prGlobalEdictNum,
+  prReturnEdict,
+} from "../../vm/edict_mem.ts";
+import {
   prGlobalFloat,
   prGlobalInt,
-  prGlobalString,
   prGlobalVector,
-  prReturnEdict,
   prSetGlobalInt,
   svServer,
 } from "../../vm/progs.ts";
+import { prGlobalString } from "../../vm/progs_strings.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { ss_loading } from "../../sim/edict_constants.ts";
 import { svLinkEdict } from "../../sim/world.ts";

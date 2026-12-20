@@ -1,5 +1,5 @@
 // The server's SV_ParseClientCommand hook (client_messages.ts, after Ironwail) and the
-// autocvar_ globals of both VMs (edict.ts). The progs are built by
+// autocvar_ globals of both VMs (progs_init.ts). The progs are built by
 // synthetic_progs.ts.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
@@ -24,18 +24,17 @@ import {
   prEnableAutocvars,
   prLoadClientProgs,
   prLoadProgs,
-} from "../../src/vm/edict.ts";
+} from "../../src/vm/progs_init.ts";
 import {
   clQcvm,
   prClearProgs,
-  prEdictNum,
-  prEdictToProg,
-  prGetString,
   prProfile,
   prSwitchQCVM,
   qcvm,
   svQcvm,
 } from "../../src/vm/progs.ts";
+import { prEdictNum, prEdictToProg } from "../../src/vm/edict_mem.ts";
+import { prGetString } from "../../src/vm/progs_strings.ts";
 import { serverState } from "../support/server_state.ts";
 import {
   cvarFindVar,
@@ -48,7 +47,7 @@ import { Cvar } from "../../src/console/cvar_registry.ts";
 import { srcCommand } from "../../src/console/cmd_state.ts";
 import { cmdAddCommand, cmdExecuteString } from "../../src/console/cmd.ts";
 import { SERVER_OK } from "../../src/platform/trust.ts";
-import { pr_checkextension } from "../../src/vm/builtins/core.ts";
+import { pr_checkextension } from "../../src/vm/progs_init.ts";
 import { msgState } from "../../src/net/msg_read.ts";
 import * as net from "../../src/net/socket.ts";
 import * as net_framing from "../../src/net/framing.ts";

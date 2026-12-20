@@ -3,11 +3,10 @@ import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../src/vm/opcodes.ts";
 import {
   prAppendString,
   prSetStringsData,
-  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-  svQcvm,
-} from "../../src/vm/progs.ts";
+} from "../../src/vm/progs_strings.ts";
+import { qcvm, svQcvm } from "../../src/vm/progs.ts";
 import { pfFopen, pfFputs } from "../../src/vm/builtins/files.ts";
 import { prHeapAlloc } from "../../src/vm/pointer.ts";
 import { USER_FILE_PREFIX } from "../../src/console/console_host.ts";

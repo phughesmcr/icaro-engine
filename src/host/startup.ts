@@ -59,7 +59,7 @@ import {
   conPrintf as RealConPrintf,
 } from "../console/console.ts";
 import { USER_FILE_PREFIX } from "../console/console_host.ts";
-import { prInit } from "../vm/edict.ts";
+import { prInit } from "../vm/progs_init.ts";
 import { modClearAll, modInit, rInitTextures } from "../sim/model/load.ts";
 import { netInit, netShutdown } from "../net/driver.ts";
 import {

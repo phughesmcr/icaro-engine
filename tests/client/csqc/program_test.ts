@@ -161,11 +161,8 @@ import {
 } from "../../../src/server/client_messages.ts";
 import { serverState } from "../../support/server_state.ts";
 import { addStoredPak } from "../../support/stored_pak.ts";
-import {
-  prAllocEdicts,
-  prExtfields,
-  prLoadProgs,
-} from "../../../src/vm/edict.ts";
+import { prAllocEdicts, prLoadProgs } from "../../../src/vm/progs_init.ts";
+import { prExtfields } from "../../../src/vm/edict.ts";
 import { hostEnableCsqcF } from "../../../src/server/commands/cheats.ts";
 import { prInitBuiltins } from "../../../src/server/builtins/server_builtins.ts";
 import {
@@ -173,21 +170,21 @@ import {
   progsDeps,
   progsInstall,
   prProfile,
-  prSetStringsData,
   prSwitchQCVM,
   qcvm,
   svQcvm,
 } from "../../../src/vm/progs.ts";
+import { prSetStringsData } from "../../../src/vm/progs_strings.ts";
 import {
   comAddVirtualFile,
   comFindFile,
   comLoadFile,
 } from "../../../src/fs/game_files.ts";
+import { pr_checkextension } from "../../../src/vm/progs_init.ts";
 import {
-  pr_checkextension,
   prClientQcextensions,
   prQcextensions,
-} from "../../../src/vm/builtins/core.ts";
+} from "../../../src/vm/builtins/extensions.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { netMessage } from "../../../src/net/framing.ts";
 import { clParseServerMessage } from "../../../src/client/net/parse/message.ts";
@@ -4173,9 +4170,7 @@ Deno.test("csqc skins: an entity wears what setcustomskin and applycustomskin gi
 // the connected server and on the game connection
 
 async function withPacketConnection(fn) {
-  const { prAppendString } = await import(
-    "../../../src/vm/progs.ts"
-  );
+  const { prAppendString } = await import("../../../src/vm/progs_strings.ts");
   const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
   const saved = [cls.state, cls.signon, cls.demoplayback, cls.netcon];
   const realtime = hostTiming.realtime;

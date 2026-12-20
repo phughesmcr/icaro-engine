@@ -5,7 +5,7 @@
 
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import type { Server } from "../../src/server/state.ts";
-import { prAllocEdicts } from "../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import {
   edFindFlags,
   edFindFloat,
@@ -16,11 +16,9 @@ import {
   type Edict,
   prEdictNum,
   prEdicts,
-  prGetString,
-  progsDeps,
-  prSetStringsData,
-  qcvm,
-} from "../../src/vm/progs.ts";
+} from "../../src/vm/edict_mem.ts";
+import { prGetString, prSetStringsData } from "../../src/vm/progs_strings.ts";
+import { progsDeps, qcvm } from "../../src/vm/progs.ts";
 import { FZ_Rng } from "../support/fuzz.ts";
 
 // "mon" at 1 and 5, "monster" at 9, "ster" at 12 (its tail), "" at 0 and 4

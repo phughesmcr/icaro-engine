@@ -2,7 +2,7 @@
 // The result of a move through the world, which the server's and the CSQC
 // world queries fill, and the move types they take.
 
-import type { Edict } from "../vm/progs.ts";
+import type { Edict } from "../vm/edict_mem.ts";
 
 /** @see WinQuake/world.h plane_t */
 export class Plane {

@@ -9,6 +9,8 @@ import {
   prBuiltinEdict,
   prEdictToProg,
   prGlobalEdict,
+} from "../../vm/edict_mem.ts";
+import {
   prGlobalFloat,
   prGlobalStruct,
   prSetGlobalFloat,

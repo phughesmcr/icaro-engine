@@ -151,13 +151,10 @@ const {
   clResetPrediction,
 } = await import("../../../src/client/predict/prediction.ts");
 const { cl_shownet } = await import("../../../src/client/cvars.ts");
-const {
-  Edict,
-  prSetStringsData,
-} = await import("../../../src/vm/progs.ts");
-const { prAllocEdicts, edAlloc, edFree } = await import(
-  "../../../src/vm/edict.ts"
-);
+const { Edict } = await import("../../../src/vm/edict_mem.ts");
+const { prSetStringsData } = await import("../../../src/vm/progs_strings.ts");
+const { prAllocEdicts } = await import("../../../src/vm/progs_init.ts");
+const { edAlloc, edFree } = await import("../../../src/vm/edict.ts");
 const { sv, svs } = await import("../../../src/server/state.ts");
 const { FL_JUMPRELEASED } = await import("../../../src/sim/edict_constants.ts");
 const { svEmitPacketEntities } = await import(

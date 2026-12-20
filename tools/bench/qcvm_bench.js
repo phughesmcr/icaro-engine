@@ -38,8 +38,8 @@ import {
   OP_STOREP_V,
   OP_SUB_F,
 } from "../../src/vm/opcodes.ts";
-import { pfNormalize, pfVlen } from "../../src/vm/builtins/core.ts";
-import { prAllocEdicts, prInit, prLoadProgs } from "../../src/vm/edict.ts";
+import { pfNormalize, pfVlen } from "../../src/vm/builtins/math.ts";
+import { prAllocEdicts, prInit, prLoadProgs } from "../../src/vm/progs_init.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { progsDeps, qcvm } from "../../src/vm/progs.ts";
 import { sv } from "../../src/server/state.ts";

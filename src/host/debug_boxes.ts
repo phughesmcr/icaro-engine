@@ -9,7 +9,7 @@ import type {
   DebugServerView,
 } from "../platform/ports/view_port.ts";
 import type { Model } from "../sim/model/types.ts";
-import { MAX_ENT_LEAFS } from "../vm/progs.ts";
+import { MAX_ENT_LEAFS } from "../vm/edict_mem.ts";
 
 // words: numEdicts, the player's index or -1, the fat PVS's bytes
 const HEADER = 3;

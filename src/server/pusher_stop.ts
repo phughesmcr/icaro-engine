@@ -11,7 +11,7 @@ import {
 } from "../net/protocol/protocol_defs.ts";
 import { sv } from "./state.ts";
 import { MOVETYPE_PUSH } from "../sim/edict_constants.ts";
-import type { Edict } from "../vm/progs.ts";
+import type { Edict } from "../vm/edict_mem.ts";
 
 // Per edict: its last think left it moving as it was moving before, and the
 // freetime of the edict that did, so a reused slot starts unmarked

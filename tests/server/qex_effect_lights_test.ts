@@ -14,12 +14,12 @@ import {
   ev_float,
   ev_string,
 } from "../../src/vm/opcodes.ts";
-import { prAllocEdicts, prFindSupportedEffects } from "../../src/vm/edict.ts";
 import {
-  EdictFieldAccessor,
-  prSetStringsData,
-  qcvm,
-} from "../../src/vm/progs.ts";
+  prAllocEdicts,
+  prFindSupportedEffects,
+} from "../../src/vm/progs_init.ts";
+import { EdictFieldAccessor, qcvm } from "../../src/vm/progs.ts";
+import { prSetStringsData } from "../../src/vm/progs_strings.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import {
   EF_QEX_CANDLELIGHT,

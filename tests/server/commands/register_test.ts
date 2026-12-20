@@ -24,7 +24,7 @@ const { Client, sv, svs, svUser } = await import(
   "../../../src/server/state.ts"
 );
 const { qcvm } = await import("../../../src/vm/progs.ts");
-const { Edict } = await import("../../../src/vm/progs.ts");
+const { Edict } = await import("../../../src/vm/edict_mem.ts");
 const { FL_GODMODE } = await import("../../../src/sim/edict_constants.ts");
 
 const printed = [];

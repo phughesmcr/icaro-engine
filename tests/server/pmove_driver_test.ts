@@ -15,9 +15,8 @@ await serverRealm({ map: "start" });
 const { sv, svs } = await import("../../src/server/state.ts");
 const { svLinkEdict } = await import("../../src/sim/world.ts");
 const { edAlloc, edFree } = await import("../../src/vm/edict.ts");
-const { prEdictNum, prEdictToProg, prGetString } = await import(
-  "../../src/vm/progs.ts"
-);
+const { prEdictNum, prEdictToProg } = await import("../../src/vm/edict_mem.ts");
+const { prGetString } = await import("../../src/vm/progs_strings.ts");
 const { svBuildPhysents, svPmove } = await import(
   "../../src/server/pmove_driver.ts"
 );
@@ -170,9 +169,10 @@ const {
   svPmoveUndoJumps,
   svPmoveWriteBack,
 } = await import("../../src/server/pmove_driver.ts");
-const { edFindFieldOffset, prExtfields, prExtfuncs } = await import(
+const { edFindFieldOffset, prExtfields } = await import(
   "../../src/vm/edict.ts"
 );
+const { prExtfuncs } = await import("../../src/vm/progs_init.ts");
 const { qcvm } = await import("../../src/vm/progs.ts");
 const {
   FL_JUMPRELEASED,

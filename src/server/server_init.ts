@@ -16,7 +16,7 @@ import {
 } from "../net/protocol/protocol_defs.ts";
 import { sv, svUser } from "./state.ts";
 import { deathmatch } from "../sim/rules_cvars.ts";
-import { prSetDeathmatch } from "../vm/edict.ts";
+import { prSetDeathmatch } from "../vm/edict_text.ts";
 
 import type {
   DebugEdict,

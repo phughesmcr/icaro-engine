@@ -12,21 +12,21 @@ import {
 } from "../../../src/server/builtins/surfaces.ts";
 import { mod_brush, SURF_PLANEBACK } from "../../../src/sim/model/types.ts";
 import { serverState } from "../../support/server_state.ts";
-import { prAllocEdicts } from "../../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../../src/vm/progs_init.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
   OFS_PARM2,
   OFS_RETURN,
 } from "../../../src/vm/opcodes.ts";
+import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
 import {
-  prEdictToProg,
   prGetString,
   prSetStringsData,
-  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/vm/progs.ts";
+} from "../../../src/vm/progs_strings.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 
 // A model of two faces: a 64x64 floor at z = 0 facing up (surface 0), and the

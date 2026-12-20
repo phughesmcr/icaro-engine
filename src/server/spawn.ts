@@ -38,23 +38,12 @@ import {
 import { comBlockChecksum } from "../util/mdfour.ts";
 import { vectorCopy } from "../sim/mathlib.ts";
 import { modForName } from "../sim/model/load.ts";
-import {
-  edClearEdict,
-  edLoadFromFile,
-  edMaxEdicts,
-  edNewString,
-  nomonsters,
-  prAllocEdicts,
-  prLoadProgs,
-} from "../vm/edict.ts";
-import {
-  prEdictNum,
-  prGetString,
-  prGlobalStruct,
-  progsDeps,
-  qcvm,
-  serverSkill,
-} from "../vm/progs.ts";
+import { edClearEdict, edMaxEdicts, nomonsters } from "../vm/edict.ts";
+import { edLoadFromFile, edNewString } from "../vm/edict_text.ts";
+import { prAllocEdicts, prLoadProgs } from "../vm/progs_init.ts";
+import { prEdictNum } from "../vm/edict_mem.ts";
+import { prGetString } from "../vm/progs_strings.ts";
+import { prGlobalStruct, progsDeps, qcvm, serverSkill } from "../vm/progs.ts";
 import { svClearWorld } from "../sim/world.ts";
 import { svClearPhysicsScratch, svPhysics } from "./physics.ts";
 import { svPmoveNewLevel } from "./pmove_driver.ts";
@@ -79,7 +68,7 @@ import { svSendReconnect } from "./client_drop.ts";
 // Module-level state
 
 // The edicts svSpawnServer allocates up front; more are added on demand
-// (progs.ts edGrowEdicts). Not in C, which allocates sv.max_edicts.
+// (edict_mem.ts edGrowEdicts). Not in C, which allocates sv.max_edicts.
 const SV_INITIAL_EDICTS = 1024;
 
 // SERVER SPAWNING
@@ -217,7 +206,7 @@ export function svSpawnServer(server: string): void {
   // Allocate edicts array using entityfields from loaded progs. As in C the
   // field data is one block of sv.maxEdicts rows, but only the first
   // SV_INITIAL_EDICTS records: prEdictNum and edAlloc grow the array up to
-  // sv.maxEdicts (progs.ts edGrowEdicts).
+  // sv.maxEdicts (edict_mem.ts edGrowEdicts).
   const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
   sv.edicts = prAllocEdicts(
     Math.min(SV_INITIAL_EDICTS, sv.maxEdicts),

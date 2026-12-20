@@ -47,7 +47,7 @@ import {
 } from "../net/protocol/protocol_defs.ts";
 import { Client } from "./state.ts";
 import { MOVETYPE_STEP } from "../sim/edict_constants.ts";
-import { type Edict, prEdictNum } from "../vm/progs.ts";
+import { type Edict, prEdictNum } from "../vm/edict_mem.ts";
 import { physentSolid } from "../sim/pmove/physents.ts";
 
 /**

@@ -1,4 +1,4 @@
-// edict.ts: edicts, their lookup and indices, and edParseGlobals.
+// edict.ts, edict_text.ts and edict_mem.ts: edicts, their lookup and indices, and edParseGlobals.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../support/assert.ts";
@@ -9,6 +9,8 @@ import {
   edFindFunction,
   edFindGlobal,
   edFree,
+} from "../../src/vm/edict.ts";
+import {
   edNewString,
   edParseEdict,
   edParseEpair,
@@ -16,9 +18,8 @@ import {
   edPrintEdictF,
   edWrite,
   edWriteGlobals,
-  prAllocEdicts,
-  prLoadProgs,
-} from "../../src/vm/edict.ts";
+} from "../../src/vm/edict_text.ts";
+import { prAllocEdicts, prLoadProgs } from "../../src/vm/progs_init.ts";
 import {
   edPrint,
   prGlobalString,
@@ -26,17 +27,10 @@ import {
   prUglyValueString,
   prValueString,
 } from "../../src/vm/value_print.ts";
-import {
-  clQcvm,
-  prEdictNum,
-  prGetString,
-  prNumForEdict,
-  progsDeps,
-  prSetStringsData,
-  prSwitchQCVM,
-  qcvm,
-} from "../../src/vm/progs.ts";
-import * as pr from "../../src/vm/progs.ts";
+import { clQcvm, progsDeps, prSwitchQCVM, qcvm } from "../../src/vm/progs.ts";
+import { prEdictNum, prNumForEdict } from "../../src/vm/edict_mem.ts";
+import { prGetString, prSetStringsData } from "../../src/vm/progs_strings.ts";
+import * as pr from "../../src/vm/progs_strings.ts";
 import { serverState } from "../support/server_state.ts";
 // registers the effect keys' hook
 import "../../src/server/builtins/particles.ts";

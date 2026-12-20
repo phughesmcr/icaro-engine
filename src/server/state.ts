@@ -22,7 +22,7 @@ import {
 import { SizeBuf } from "../net/sizebuf.ts";
 import { ss_loading } from "../sim/edict_constants.ts";
 import { sysError } from "../platform/sys.ts";
-import type { Edict } from "../vm/progs.ts";
+import type { Edict } from "../vm/edict_mem.ts";
 import type { Model } from "../sim/model/types.ts";
 import { World } from "../sim/world_state.ts";
 import type { NetSocket } from "../net/socket.ts";

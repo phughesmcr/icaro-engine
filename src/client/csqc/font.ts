@@ -31,10 +31,10 @@ import {
 import {
   type Builtin,
   prGlobalFloat,
-  prGlobalString,
   prSetGlobalFloat,
   qcvm,
 } from "../../vm/progs.ts";
+import { prGlobalString } from "../../vm/progs_strings.ts";
 import { csqcDraw } from "./draw_calls.ts";
 
 export const CSQC_FONT_SLOTS = 32;

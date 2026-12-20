@@ -13,7 +13,8 @@
  */
 
 import { sysRandom } from "../platform/sys.ts";
-import { prBuiltinEdict, type Qcvm } from "./progs.ts";
+import { prBuiltinEdict } from "./edict_mem.ts";
+import { type Qcvm } from "./progs.ts";
 import {
   PRPointerError,
   prPtrCheckVector,

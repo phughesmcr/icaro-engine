@@ -9,7 +9,8 @@
  */
 
 import { conWarning } from "../console/print.ts";
-import { prGetString, qcvm } from "./progs.ts";
+import { prGetString } from "./progs_strings.ts";
+import { qcvm } from "./progs.ts";
 import { OFS_PARM0 } from "./opcodes.ts";
 import {
   EXP_EXACT_MAX,

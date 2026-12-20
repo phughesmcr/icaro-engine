@@ -43,11 +43,11 @@ import {
 import {
   type Builtin,
   prGlobalFloat,
-  prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
   qcvm,
 } from "../../vm/progs.ts";
+import { prGlobalString } from "../../vm/progs_strings.ts";
 import { csqcView } from "./view.ts";
 import { csqcDraw } from "./draw_calls.ts";
 

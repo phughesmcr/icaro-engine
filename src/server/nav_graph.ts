@@ -23,7 +23,7 @@ import {
   parseKexNav,
 } from "../fs/nav/kex_nav.ts";
 import { comFileExists, comFindFile } from "../fs/game_files.ts";
-import { prEdictNum } from "../vm/progs.ts";
+import { prEdictNum } from "../vm/edict_mem.ts";
 import { sv } from "./state.ts";
 
 /** How a graph edict found its entity: `NAV_MATCH_*`. */

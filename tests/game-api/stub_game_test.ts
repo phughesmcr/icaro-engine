@@ -28,7 +28,7 @@ import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { serverState } from "../support/server_state.ts";
 import { clientHostState } from "../../src/host/client_port.ts";
 import { memoryInit } from "../../src/console/flush_command.ts";
-import { prInit } from "../../src/vm/edict.ts";
+import { prInit } from "../../src/vm/progs_init.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
@@ -37,11 +37,8 @@ import { serverFrame } from "../../src/server/server_frame.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
-import {
-  ENTVARS_COUNT,
-  entVarsFields,
-  globalVarsFields,
-} from "../../src/vm/progdefs.ts";
+import { ENTVARS_COUNT, entVarsFields } from "../../src/vm/entvars.ts";
+import { globalVarsFields } from "../../src/vm/progdefs.ts";
 import {
   ev_entity,
   ev_float,

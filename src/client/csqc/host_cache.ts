@@ -38,11 +38,10 @@ import {
 import {
   type Builtin,
   prGlobalFloat,
-  prGlobalString,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
 } from "../../vm/progs.ts";
+import { prGlobalString, prSetTempString } from "../../vm/progs_strings.ts";
 
 /** The most rooms kept from a reply */
 const MAX_HOSTS = 256;

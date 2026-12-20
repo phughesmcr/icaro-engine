@@ -50,7 +50,9 @@ import { coop, deathmatch } from "../sim/rules_cvars.ts";
 import { netCheckNewConnections, netClose } from "../net/driver.ts";
 import { joinLog } from "../platform/join_log.ts";
 import { netState } from "../net/globals.ts";
-import { prEdictNum, prGetString, prGlobalStruct, qcvm } from "../vm/progs.ts";
+import { prEdictNum } from "../vm/edict_mem.ts";
+import { prGetString } from "../vm/progs_strings.ts";
+import { prGlobalStruct, qcvm } from "../vm/progs.ts";
 import { svCsqcReset } from "./csqc.ts";
 import {
   svFillMovevars,

@@ -189,8 +189,8 @@ Deno.test({
     );
     const { serverState } = await import("../support/server_state.ts");
     const { memoryInit } = await import("../../src/console/flush_command.ts");
-    const { prInit } = await import("../../src/vm/edict.ts");
-    const { prEdictNum } = await import("../../src/vm/progs.ts");
+    const { prInit } = await import("../../src/vm/progs_init.ts");
+    const { prEdictNum } = await import("../../src/vm/edict_mem.ts");
     const { svInit } = await import("../../src/server/server_init.ts");
     const { svSpawnServer } = await import("../../src/server/spawn.ts");
     const { Client, sv, svs } = await import("../../src/server/state.ts");

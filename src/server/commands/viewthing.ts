@@ -3,7 +3,8 @@
 // frames.
 
 import { conPrintf } from "../../console/print.ts";
-import { prEdictNum, prGetString } from "../../vm/progs.ts";
+import { prEdictNum } from "../../vm/edict_mem.ts";
+import { prGetString } from "../../vm/progs_strings.ts";
 import { sv } from "../state.ts";
 
 /**

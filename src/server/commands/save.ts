@@ -12,19 +12,15 @@ import {
 import { ComParser, qAtof } from "../../util/tokenize.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { MAX_LIGHTSTYLES, SAVEGAME_COMMENT_LENGTH } from "../../sim/limits.ts";
+import { prEdictNum } from "../../vm/edict_mem.ts";
+import { prGlobalStruct, progsDeps, serverSkill } from "../../vm/progs.ts";
+import { edClearEdict } from "../../vm/edict.ts";
 import {
-  prEdictNum,
-  prGlobalStruct,
-  progsDeps,
-  serverSkill,
-} from "../../vm/progs.ts";
-import {
-  edClearEdict,
   edParseEdictFromParser,
   edParseGlobalsFromParser,
   edWrite,
   edWriteGlobals,
-} from "../../vm/edict.ts";
+} from "../../vm/edict_text.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { svSpawnServer } from "../spawn.ts";
 import { localClientPort, NUM_SPAWN_PARMS, sv, svs } from "../state.ts";

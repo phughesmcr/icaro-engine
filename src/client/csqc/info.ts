@@ -52,14 +52,13 @@ import {
   type Builtin,
   clQcvm,
   prGlobalFloat,
-  prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   prSwitchQCVM,
   qcvm,
 } from "../../vm/progs.ts";
+import { prGlobalString, prSetTempString } from "../../vm/progs_strings.ts";
 import { clRotateMoves } from "../predict/prediction.ts";
 import { clState } from "../client_state.ts";
 import { cl, cls } from "../session.ts";
