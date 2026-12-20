@@ -368,7 +368,7 @@ Deno.test("console: history storage is off under Deno unless a store is set", ()
 
   try {
     reset();
-    keys.keySetHistoryStorage(undefined); // the default: localStorage, but not under Deno
+    keys.keySetHistoryStorage(keys.defaultHistoryStorage); // the default: localStorage, but not under Deno
     keys.historyInit();
     submit("echo not saved");
   } finally {
