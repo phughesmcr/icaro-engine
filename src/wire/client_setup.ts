@@ -150,6 +150,43 @@ export interface ClientPlatform {
   autosave?: ClientAutosave | null;
 }
 
+interface BrowserGlobals {
+  window?: { innerHeight?: number } | null;
+  document?: {
+    createElement?(tag: string): {
+      href: string;
+      download: string;
+      click(): void;
+    };
+  } | null;
+}
+
+/** Viewport height in CSS pixels for the console's notify offset; 0 outside a browser. */
+function browserViewportHeightCss(): number {
+  const win = (globalThis as unknown as BrowserGlobals).window;
+  return typeof win === "object" && win !== null &&
+      typeof win.innerHeight === "number" ?
+    win.innerHeight :
+    0;
+}
+
+/** `condump`'s download; does nothing outside a browser (the headless host runs this wiring too). */
+function browserDownloadTextFile(filename: string, text: string): void {
+  const doc = (globalThis as unknown as BrowserGlobals).document;
+  if (
+    typeof doc !== "object" || doc === null ||
+    typeof doc.createElement !== "function"
+  ) {
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  const a = doc.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 /**
  * Binds the client to the renderer, sound and the game's client half, and
  * returns the ClientHost (client_port.ts) the entry point passes to hostInit.
@@ -320,6 +357,8 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
         drawSetAlpha,
         drawGetVirtualWidth,
         drawGetVirtualHeight,
+        getViewportHeightCss: browserViewportHeightCss,
+        downloadTextFile: browserDownloadTextFile,
         sLocalSound,
         getRealtime: getRealtime,
         developer: developer,
