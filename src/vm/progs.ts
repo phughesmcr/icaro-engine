@@ -298,7 +298,7 @@ export class EdictFieldAccessor {
     // The view's own range, not the buffer's: once edicts share one block
     // (prAllocEdicts), a view past this accessor's end would be the next row's.
     if (ofs < 0 || ofs + 3 > this._length) {
-      throw new RangeError(
+      throw new PRVectorRangeError(
         `getVector: offset ${ofs} is outside ${this._length} words`,
       );
     }
@@ -651,8 +651,11 @@ export function prSwitchQCVM(nvm: Qcvm | null): void {
 }
 
 /**
- * Ironwail pr_edict.c: unloads a VM, builtins included. The server's is never
- * cleared: svSpawnServer loads over it (prLoadProgs).
+ * Ironwail pr_edict.c: unloads a VM, resetting everything in its Qcvm, builtin
+ * table included (the caller sets the builtins again). What the builtins keep
+ * outside the Qcvm (files, searches, buffers, JSON) is not touched: callers
+ * clear it themselves. The server's VM is never cleared: svSpawnServer loads
+ * over it (prLoadProgs).
  * @see Ironwail Quake/pr_edict.c PR_ClearProgs
  */
 export function prClearProgs(vm: Qcvm): void {
@@ -1355,6 +1358,19 @@ export function prEdictString(e: Edict, o: number): string {
 }
 
 // prGlobalEdict, prGlobalEdictNum (G_EDICT, G_EDICTNUM) - read edict from globals
+
+/**
+ * A vector read or written outside an accessor's words (EdictFieldAccessor.getVector).
+ * prExecuteProgram makes it a prRunError, which this module can't call. Not
+ * every RangeError is one: V8 raises it for a stack overflow or an array length
+ * as well, which are engine bugs and stay exceptions.
+ */
+export class PRVectorRangeError extends RangeError {
+  constructor(message: string) {
+    super(message);
+    this.name = "PRVectorRangeError";
+  }
+}
 
 /**
  * A builtin's edict argument or global that names no edict. prExecuteProgram makes it

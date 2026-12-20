@@ -65,7 +65,7 @@ common.conSetPrintFunctions(
 );
 
 cmd.cbufInit();
-cmd.cmdInit(); // registers set and seta (cvarInit)
+cmd.cmdInit(); // registers set and seta (the cvar commands)
 keys.keyInit();
 
 function exec(text) {

@@ -139,8 +139,9 @@ import {
   cbufIsEmpty,
   cmdExecuteString,
   cmdFindCommand,
+  cmdFromServer,
 } from "../../../src/console/cmd.ts";
-import { cmdState, srcCommand } from "../../../src/console/cmd_state.ts";
+import { srcCommand } from "../../../src/console/cmd_state.ts";
 import {
   cvarFindVar,
   cvarRestoreServerChanges,
@@ -1011,7 +1012,7 @@ Deno.test("csqc trust: cvar_set", () => {
     assertEqual(sensitivity.string, saved[0], "not SERVER_OK");
     assert(r.out.includes("Server tried to set sensitivity"), r.out);
     assertEqual(skyfog.string, "0.125", "SERVER_OK");
-    assert(cmdState.cmdServerText === false, "flag left set");
+    assert(cmdFromServer() === false, "flag left set");
     cvarRestoreServerChanges();
     assertEqual(skyfog.string, saved[1], "not put back");
 

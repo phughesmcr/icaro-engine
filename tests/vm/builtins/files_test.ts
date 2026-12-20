@@ -20,7 +20,9 @@ import {
   pfFsize64,
   pfFwrite,
   pfRmtree,
+  PR_FILE_NAME_MAX,
   PR_FILES_QUOTA,
+  PR_FOLDER_FILES_MAX,
   prCloseFiles,
   prFilesSetFolder,
   prFixFileName,
@@ -37,7 +39,11 @@ import {
   pfWhichpack,
 } from "../../../src/vm/builtins/search.ts";
 import { comAddVirtualFile } from "../../../src/fs/game_files.ts";
-import { pfBufCreate, pfBufGetsize } from "../../../src/vm/string_buffer.ts";
+import {
+  pfBufCreate,
+  pfBufGetsize,
+  pfBufstrAdd,
+} from "../../../src/vm/string_buffer.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../../src/vm/opcodes.ts";
 import {
   prAppendString,
@@ -585,7 +591,8 @@ Deno.test("a program's folder is capped at 4 MB, and a rename or copy can't get 
   prFilesSetFolder(qcvm, "csqc/quota");
 
   try {
-    const chunk = prAppendString("x".repeat(1024 * 1024 - 1));
+    // a little under 1 MiB: with the key counted, a fourth whole MiB is over
+    const chunk = prAppendString("x".repeat(1024 * 1024 - 1024));
     const out = open("big.bin", WRITE);
     let wrote = 0;
     for (let i = 0; i < 6; i++) {
@@ -772,7 +779,7 @@ Deno.test("files open together share a program's quota, however many there are",
     const handles = ["a.bin", "b.bin", "c.bin"].map((name) =>
       open(name, WRITE)
     );
-    const chunk = "x".repeat(1024 * 1024);
+    const chunk = "x".repeat(512 * 1024);
     for (let round = 0; round < 3; round++) {
       for (const handle of handles) puts(handle, chunk);
     }
@@ -874,6 +881,205 @@ Deno.test("fopen with every handle taken leaves a stored file as it was", () => 
     );
     for (const handle of handles) close(handle);
   } finally {
+    restore();
+  }
+});
+
+// The bytes a program's folder takes in the settings store: each key and value
+function folderCost(part) {
+  let cost = 0, count = 0;
+  for (const key of storedKeys()) {
+    if (key.includes(part)) {
+      cost += key.length + localStorage.getItem(key).length;
+      count++;
+    }
+  }
+  return { cost, count };
+}
+
+Deno.test("a program can't fill the store with empty files under long names", () => {
+  const restore = setup();
+  prFilesSetFolder(qcvm, "csqc/names");
+
+  try {
+    const pad = "n".repeat(PR_FILE_NAME_MAX - 8);
+    let refused = 0;
+    for (let i = 0; i < PR_FOLDER_FILES_MAX * 3; i++) {
+      const handle = open(pad + String(i).padStart(8, "0"), WRITE);
+      if (handle > 0) close(handle);
+      else refused++;
+    }
+    const { cost, count } = folderCost("data/csqc/names/");
+    assertEqual(count <= PR_FOLDER_FILES_MAX, true, "files kept: " + count);
+    assertEqual(refused > 0, true, "the rest were refused");
+    assertEqual(cost <= PR_FILES_QUOTA, true, "keys and values: " + cost);
+
+    // a file that is already there is still opened
+    assertEqual(open(pad + "00000000", APPEND) > 0, true, "an old file opens");
+    // and a refused fopen left nothing behind
+    assertEqual(open(pad + "99999999", WRITE), -1);
+    assertEqual(
+      localStorage.getItem(
+        USER_FILE_PREFIX + "data/csqc/names/" + pad + "99999999",
+      ),
+      null,
+    );
+  } finally {
+    prFilesSetFolder(qcvm, null);
+    restore();
+  }
+});
+
+Deno.test("key names count against a program's quota", () => {
+  const restore = setup();
+  prFilesSetFolder(qcvm, "csqc/keys");
+
+  try {
+    // the content is under the quota by less than the keys take
+    const pad = "k".repeat(PR_FILE_NAME_MAX - 4);
+    const body = "x".repeat(Math.floor(PR_FILES_QUOTA / 8) - 64);
+    let made = 0;
+    for (let i = 0; i < 16; i++) {
+      const handle = open(pad + String(i).padStart(4, "0"), WRITE);
+      if (handle < 0) break;
+      puts(handle, body);
+      close(handle);
+      if (
+        localStorage.getItem(
+          USER_FILE_PREFIX + "data/csqc/keys/" + pad +
+            String(i).padStart(4, "0"),
+        ) !== ""
+      ) made++;
+    }
+    const { cost } = folderCost("data/csqc/keys/");
+    assertEqual(cost <= PR_FILES_QUOTA, true, "within: " + cost);
+    assertEqual(made, 7, "an eighth does not fit once keys count");
+  } finally {
+    prFilesSetFolder(qcvm, null);
+    restore();
+  }
+});
+
+Deno.test("a file name over the cap is refused", () => {
+  const restore = setup();
+
+  try {
+    const name = "a".repeat(PR_FILE_NAME_MAX);
+    assertEqual(prFixFileName(name) !== null, true, "at the cap");
+    assertEqual(prFixFileName(name + "a"), null, "over it");
+    assertEqual(open(name, WRITE) > 0, true, "opens");
+    assertEqual(open(name + "a", WRITE), -1, "refused");
+    assertEqual(call(pfFexists, name + "a"), 0);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("buf_writefile reports a write the quota refused", () => {
+  const restore = setup();
+  prFilesSetFolder(qcvm, "csqc/bufw");
+
+  try {
+    const bufno = call(pfBufCreate);
+    const line = "y".repeat(99);
+    for (let i = 0; i < 20; i++) call(pfBufstrAdd, bufno, line, 1);
+
+    // room for a few lines, not the twenty
+    const fill = open("fill.bin", WRITE);
+    const chunk = "x".repeat(1024 * 1024);
+    for (let i = 0; i < 3; i++) puts(fill, chunk);
+    puts(fill, "x".repeat(1024 * 1024 - 1024));
+    close(fill);
+
+    const out = open("out.txt", WRITE);
+    assertEqual(call(pfBufWritefile, out, bufno), 0, "refused");
+    close(out);
+    const stored = localStorage.getItem(
+      USER_FILE_PREFIX + "data/csqc/bufw/out.txt",
+    );
+    assertEqual(stored.length < 20 * 100, true, "not all written");
+    assertEqual(folderCost("data/csqc/bufw/").cost <= PR_FILES_QUOTA, true);
+
+    // with room, it reports success
+    prFilesSetFolder(qcvm, "csqc/bufw2");
+    const ok = open("out.txt", WRITE);
+    assertEqual(call(pfBufWritefile, ok, bufno), 1, "written");
+    close(ok);
+  } finally {
+    prFilesSetFolder(qcvm, null);
+    restore();
+  }
+});
+
+Deno.test("removing, renaming and closing give a program's folder its room back", () => {
+  const restore = setup();
+  prFilesSetFolder(qcvm, "csqc/room");
+
+  try {
+    const fill = (name) => {
+      const handle = open(name, WRITE);
+      for (let i = 0; i < 5; i++) puts(handle, "x".repeat(1024 * 1024));
+      close(handle);
+      return folderCost("data/csqc/room/").cost;
+    };
+    const full = fill("a.bin");
+    assertEqual(full > PR_FILES_QUOTA - 1024 * 1024, true, "filled: " + full);
+    assertEqual(open("b.bin", WRITE) > 0, true, "an empty file still fits");
+    assertEqual(call(pfFrename, "a.bin", "c.bin"), 0, "renamed in place");
+    assertEqual(call(pfFexists, "a.bin"), 0, "moved");
+
+    assertEqual(call(pfFremove, "c.bin"), 0);
+    assertEqual(
+      fill("d.bin") > PR_FILES_QUOTA - 1024 * 1024,
+      true,
+      "room again",
+    );
+    assertEqual(call(pfRmtree, "d.bin"), 0);
+    assertEqual(
+      fill("e.bin") > PR_FILES_QUOTA - 1024 * 1024,
+      true,
+      "and again",
+    );
+
+    // a file cut shorter and closed gives back what it was
+    const cut = open("e.bin", APPEND);
+    callInt(pfFsize, cut, { i: 10 });
+    close(cut);
+    assertEqual(folderCost("data/csqc/room/").cost < 1024, true, "cut");
+    assertEqual(fill("f.bin") > PR_FILES_QUOTA - 1024 * 1024, true, "room");
+  } finally {
+    prFilesSetFolder(qcvm, null);
+    restore();
+  }
+});
+
+Deno.test("renaming a file that is still open doesn't get past the folder quota", () => {
+  const restore = setup();
+  prFilesSetFolder(qcvm, "csqc/rn");
+
+  try {
+    const first = open("a.bin", WRITE);
+    for (let i = 0; i < 3; i++) puts(first, "x".repeat(1024 * 1024));
+    close(first);
+
+    const again = open("a.bin", APPEND);
+    assertEqual(call(pfFrename, "a.bin", "b.bin"), -5, "no room for both");
+    close(again);
+    assertEqual(
+      folderCost("data/csqc/rn/").cost <= PR_FILES_QUOTA,
+      true,
+      "within the quota",
+    );
+
+    // closed, a rename frees what it moves
+    assertEqual(call(pfFrename, "a.bin", "b.bin"), 0, "renamed");
+    const more = open("c.bin", WRITE);
+    puts(more, "x".repeat(512 * 1024));
+    close(more);
+    assertEqual(folderCost("data/csqc/rn/").cost <= PR_FILES_QUOTA, true);
+    assertEqual(call(pfFrename, "c.bin", "d.bin"), 0, "moves within the room");
+  } finally {
+    prFilesSetFolder(qcvm, null);
     restore();
   }
 });

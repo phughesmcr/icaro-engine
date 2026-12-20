@@ -8,6 +8,7 @@ import * as print from "../../src/console/print.ts";
 import * as msgIo from "../../src/net/msg_write.ts";
 import * as sizebuf from "../../src/net/sizebuf.ts";
 import {
+  ev_entity,
   ev_field,
   ev_float,
   ev_function,
@@ -44,7 +45,9 @@ import {
   cvarSetValue,
 } from "../../src/console/cvar.ts";
 import { Cvar } from "../../src/console/cvar_registry.ts";
-import { cmdState } from "../../src/console/cmd_state.ts";
+import { srcCommand } from "../../src/console/cmd_state.ts";
+import { cmdAddCommand, cmdExecuteString } from "../../src/console/cmd.ts";
+import { SERVER_OK } from "../../src/platform/trust.ts";
 import { pr_checkextension } from "../../src/vm/builtins/core.ts";
 import { msgState } from "../../src/net/msg_read.ts";
 import * as net from "../../src/net/socket.ts";
@@ -303,12 +306,12 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
     });
 
     // a server's temporary value, and its removal at disconnect
-    cmdState.cmdServerText = true;
-    try {
-      cvarSet(names.read, "8");
-    } finally {
-      cmdState.cmdServerText = false;
-    }
+    cmdAddCommand(
+      "zz_server_sets_read",
+      () => cvarSet(names.read, "8"),
+      SERVER_OK,
+    );
+    cmdExecuteString("zz_server_sets_read", srcCommand, { fromServer: true });
     assertEqual(float("read"), 8, "a server's value");
     cvarRestoreServerChanges();
     assertEqual(float("read"), 7, "restored");
@@ -359,4 +362,34 @@ Deno.test("an autocvar_ function or field global with a bad value loads in both 
       prSwitchQCVM(null);
     }
   });
+});
+
+// C reads EDICT_NUM's pointer arithmetic without an edict table: Ironwail
+// loads the progs, and so sets its autocvars, before sv.edicts is allocated
+Deno.test("an autocvar_ entity global loads before the map's edicts exist", () => {
+  const p = new ProgsWriter();
+  const ent = p.global("autocvar_test_autocvar_ent", ev_entity);
+  p.globals.push({ ofs: ent, int: 3 });
+  const data = p.build({ crc: CRC, entityfields: ENTITYFIELDS });
+
+  const saved = serverState.sv;
+  try {
+    // svSpawnServer: prLoadProgs runs before sv.edicts is set
+    serverState.sv = { edicts: null, numEdicts: 0, maxEdicts: 0, state: 0 };
+    withServerProgs(data, () => {
+      assertEqual(
+        cvarFindVar("test_autocvar_ent").string,
+        "3",
+        "the cvar takes the global's value",
+      );
+      assertEqual(qcvm.prGlobalsInt[ent], 3, "the global keeps it");
+
+      cvarSet("test_autocvar_ent", "2");
+      assertEqual(qcvm.prGlobalsInt[ent], 2, "and follows the cvar");
+      cvarSet("test_autocvar_ent", "junk"); // atoi
+      assertEqual(qcvm.prGlobalsInt[ent], 0, "junk is the world");
+    });
+  } finally {
+    serverState.sv = saved;
+  }
 });

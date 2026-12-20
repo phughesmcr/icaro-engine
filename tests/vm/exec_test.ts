@@ -2,7 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert } from "../support/assert.ts";
-import { prExecuteProgram, prRunError } from "../../src/vm/exec.ts";
+import { prExecuteProgram, prOpName, prRunError } from "../../src/vm/exec.ts";
 import { serverState } from "../support/server_state.ts";
 import {
   prGlobalStruct,
@@ -1214,4 +1214,154 @@ Deno.test("a version 7 progs' opcode on an edict that doesn't exist is a PR_RunE
       }
     }
   }
+});
+
+/**
+ * A progs whose function "boom" calls a builtin that runs fn, as a builtin
+ * that fails would, with the VM's builtin table put back afterwards
+ */
+function withThrowingBuiltin(fn, body) {
+  const p = new ProgsWriter();
+  const boom = p.builtin("boom", 1);
+  const f = p.function("caller", {}, () => [[OP_CALL0, boom], [OP_DONE]]);
+  withProgs(p, (printed) => {
+    const saved = {
+      builtins: qcvm.prBuiltins,
+      numbuiltins: qcvm.prNumbuiltins,
+    };
+    qcvm.prBuiltins = [null, fn];
+    qcvm.prNumbuiltins = 2;
+    try {
+      body(f.number, printed);
+    } finally {
+      Object.assign(qcvm, {
+        prBuiltins: saved.builtins,
+        prNumbuiltins: saved.numbuiltins,
+      });
+    }
+  });
+}
+
+// getVector's range check is the engine's own; a def that reaches it with a bad
+// offset is refused when the progs loads (progs_load.ts), so what remains is a
+// program's builtin handed an offset it never checked
+Deno.test("a vector read outside its words is a PR_RunError", () => {
+  withThrowingBuiltin(() => {
+    qcvm.prGlobals.getVector(qcvm.prGlobalsInt.length);
+  }, (fnum, printed) => {
+    expectHostError(() => prExecuteProgram(fnum), "Program error");
+    assert(
+      /getVector: offset \d+ is outside \d+ words/.test(printed.join("\n")),
+      printed.join("\n"),
+    );
+  });
+});
+
+// V8's RangeError is also a JS stack overflow or a bad array length: an engine
+// bug, not a program's, which a Host_Error would hide as "Program error"
+Deno.test("a RangeError that is not a vector's still escapes the interpreter", () => {
+  withThrowingBuiltin(() => {
+    throw new RangeError("Maximum call stack size exceeded");
+  }, (fnum) => {
+    let caught = null;
+    try {
+      prExecuteProgram(fnum);
+    } catch (error) {
+      caught = error;
+    }
+    assert(caught instanceof RangeError, "rethrown: " + caught);
+    assert(caught.message === "Maximum call stack size exceeded", "as it was");
+  });
+});
+
+// The locals' stack underflow was reported at the statement the last call or
+// error left in prXstatement, not at the one that returned
+Deno.test("a locals stack underflow names the statement that returned", () => {
+  const p = new ProgsWriter();
+  const clobber = p.builtin("clobber", 1);
+  const f = p.function("leaks", { locals: 2 }, () => [
+    [OP_CALL0, clobber],
+    [OP_DONE],
+  ]);
+  withProgs(p, (printed) => {
+    const saved = {
+      builtins: qcvm.prBuiltins,
+      numbuiltins: qcvm.prNumbuiltins,
+    };
+    // as a builtin that ran QuakeC and left the VM's stack short would
+    qcvm.prBuiltins = [null, () => {
+      qcvm.localstackUsed = 0;
+    }];
+    qcvm.prNumbuiltins = 2;
+    try {
+      printed.length = 0;
+      expectHostError(() => prExecuteProgram(f.number), "Program error");
+      const out = printed.join("\n");
+      assert(out.includes("locals stack underflow"), out);
+      assert(out.includes("DONE"), "the returning statement: " + out);
+      assert(!out.includes("CALL0"), "not the call before it: " + out);
+    } finally {
+      Object.assign(qcvm, {
+        prBuiltins: saved.builtins,
+        prNumbuiltins: saved.numbuiltins,
+      });
+    }
+  });
+});
+
+Deno.test("every opcode the interpreter runs has a name in a trace", () => {
+  const unnamed = [];
+  for (const [name, value] of Object.entries(pr_comp)) {
+    if (typeof value !== "number" || !/^OPX?_[A-Z0-9_]+$/.test(name)) continue;
+    if (name === "OPX_COUNT" || value >= pr_comp.OPX_COUNT) continue;
+    if (prOpName(value) === undefined || prOpName(value) === "") {
+      unnamed.push(name + "=" + value);
+    }
+  }
+  assert(unnamed.length === 0, "unnamed: " + unnamed.join(" "));
+  // id's names stay as the C prints them, INDIRECT for each load
+  assert(prOpName(pr_comp.OP_LOAD_F) === "INDIRECT", "id's names");
+  assert(prOpName(pr_comp.OP_STOREP_V) === "STOREP_V", "STOREP_V");
+  assert(prOpName(pr_comp.OPX_ADDRESS) === "ADDRESS", "a v7 ADDRESS");
+  assert(prOpName(pr_comp.OPX_STOREP_V) === "STOREP_V", "a v7 STOREP_V");
+  assert(prOpName(pr_comp.OP_ADD_I) === "ADD_I", "FTE's ADD_I");
+  assert(prOpName(0x10000 | 70) === undefined, "a hidden v6 opcode");
+});
+
+Deno.test("a trace of a version 7 progs names each statement's opcode", () => {
+  const p = new ProgsWriter();
+  const a = p.int(5);
+  const b = p.int(2);
+  const sum = p.int(0);
+  const traceon = p.builtin("traceon", 1);
+  const f = p.function("traced", {}, () => [
+    [OP_CALL0, traceon],
+    [OP_ADD_I, a, b, sum],
+    [OP_MUL_I, a, b, sum],
+    [OP_DONE],
+  ]);
+  withProgs(p, (printed) => {
+    const saved = {
+      builtins: qcvm.prBuiltins,
+      numbuiltins: qcvm.prNumbuiltins,
+    };
+    qcvm.prBuiltins = [null, () => {
+      qcvm.prTrace = true;
+    }];
+    qcvm.prNumbuiltins = 2;
+    try {
+      printed.length = 0;
+      prExecuteProgram(f.number);
+      const out = printed.join("\n");
+      for (const name of ["ADD_I", "MUL_I", "DONE"]) {
+        assert(out.includes(name), name + " in the trace: " + out);
+      }
+    } finally {
+      qcvm.prTrace = false;
+      Object.assign(qcvm, {
+        prBuiltins: saved.builtins,
+        prNumbuiltins: saved.numbuiltins,
+      });
+    }
+  }, { bits: 16 });
 });

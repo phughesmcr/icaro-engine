@@ -144,7 +144,7 @@ export function edictInstall(deps: EdictDeps): void {
 
 // Module state
 
-// Cvar stubs (will be replaced when cvar system is connected)
+// Cvars of this module, registered in prInit
 
 export const nomonsters = new Cvar("nomonsters", "0");
 
@@ -175,7 +175,8 @@ const saved2 = new Cvar("saved2", "0", true);
 const saved3 = new Cvar("saved3", "0", true);
 const saved4 = new Cvar("saved4", "0", true);
 
-// deathmatch cvar reference (stub)
+// The deathmatch cvar, given by the server's init (prSetDeathmatch) because
+// this module can't import the server; 0 until then
 let deathmatch: { value: number } = { value: 0 };
 
 export function prSetDeathmatch(dm: { value: number }): void {
@@ -430,9 +431,11 @@ export function edPrintNum(ent: number): void {
  * For debugging, prints a single edict
  * @see WinQuake/pr_edict.c ED_PrintEdict_f
  */
-function edPrintEdictF(): void {
+export function edPrintEdictF(): void {
   const i = parseInt(cmdArgv(1)) || 0;
-  if (i >= svServer().numEdicts) {
+  // Ironwail and Quakespasm-Spiked also refuse a negative number (id's, which
+  // would read before the edicts, doesn't)
+  if (i < 0 || i >= svServer().numEdicts) {
     conPrintf("Bad edict number\n");
     return;
   }
@@ -802,7 +805,7 @@ export function edLoadFromFile(data: string | null): void {
   const currentSkill = serverSkill.current;
   prGlobalStruct().time = svServer().time;
 
-  if (data === null || data === undefined) {
+  if (data === null) {
     return;
   }
 
@@ -971,7 +974,9 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
 
   const file = prParseProgs(fileData, header);
   if (typeof file === "string") {
-    prHostError(file); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
+    // id: Sys_Error; Ironwail's Host_Error (deliberate deviation). Only an
+    // opcode error names no file; the other is C's own text.
+    prHostError(file.startsWith("statement ") ? "progs.dat " + file : file);
   }
   prInstallProgs(file);
 
@@ -1100,6 +1105,15 @@ function prSetAutocvar(def: DDef, value: string): void {
     // cvar that keeps changing doesn't grow the string table
     prUnzoneString(globals.getInt32(def.ofs));
     globals.setInt32(def.ofs, prZoneString(value));
+  } else if ((def.type & ~DEF_SAVEGLOBAL) === ev_entity) {
+    // Deliberate deviation from Ironwail and Quakespasm-Spiked, whose
+    // ED_ParseEpair runs EDICT_NUM(atoi(s)) here, and so Host_Errors: the
+    // server's progs loads before sv.max_edicts is set, and EDICT_NUM refuses
+    // every number then. The number is stored as it is, without edParseEpair's
+    // lookup, which has no table at that point (svSpawnServer sets sv.edicts
+    // after prLoadProgs); it is checked where a program uses it, as for any
+    // entity global. atoi: junk is the world.
+    globals.setInt32(def.ofs, parseInt(value, 10) || 0);
   } else {
     edParseEpair(globals, def, value);
   }
@@ -1165,13 +1179,13 @@ function prAutoCvarChanged(variable: Cvar): void {
   }
 }
 
-/** Ironwail PR_LoadProgs's messages for the header CRCs it knows */
+/**
+ * Ironwail PR_LoadProgs's messages for the header CRCs it knows. Not its
+ * 22390 (full csqc) and 52195 (obsolete csqc): those are csprogs headers,
+ * which prHeaderKind runs, so no program gets here with them.
+ */
 function prUnsupportedCRC(crc: number): string {
   switch (crc) {
-    case 22390:
-      return " - full csqc is not supported";
-    case 52195:
-      return " - obsolete csqc is not supported";
     case 54730:
       return " - quakeworld gamecode is not supported";
     case 26940:
@@ -1344,7 +1358,7 @@ function prProfileF(): void {
       }
     }
 
-    if (best != null) {
+    if (best !== null) {
       if (num < 10) {
         conPrintf("%7i %s\n", best.profile, prGetString(best.sName));
       }

@@ -23,6 +23,7 @@ con.conSetExternals({
     if (top < 0 || y < top) top = y;
   },
   drawGetVirtualHeight,
+  getViewportHeightCss: () => 891,
   getRealtime: () => realtime,
 });
 
