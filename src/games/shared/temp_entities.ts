@@ -233,9 +233,12 @@ function clExplosionLight(a: TempEntityArgs) {
 }
 
 // A te_lightning4 beam's model may be on no precache list, so a stored pak may
-// have yet to be read for it: this beam goes undrawn, and the next has it.
+// have yet to be read for it: this beam goes undrawn, and the next has it. The
+// model cache is asked first: once the model is loaded its file is let go, and
+// it is the cache that has it from then on.
 function clBeamModel(name: string): Model | null {
-  if (!comFileUnfetched(name)) return modForName(name, false);
+  const model = modForName(name, false);
+  if (model !== null || !comFileUnfetched(name)) return model;
   comEnsureFile(name).then((found) => {
     if (!found) return;
     modForName(name, false);

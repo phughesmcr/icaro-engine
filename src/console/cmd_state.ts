@@ -1,8 +1,10 @@
 /**
  * Shared command state (`cmdState`), command/alias tables, and core command
- * types defined by `cmd.c` / `cmd.h`, collected onto one object. Imports only
- * types so `cmd.ts`, `cmd_args.ts`, `cvar.ts`, `console.ts`, and game modules
- * can import it without altering module load order or creating import cycles.
+ * types defined by `cmd.c` / `cmd.h`, collected onto one object with the
+ * command line, the command buffer and the execution context. Imports only
+ * types and the leaf modules `cbuf.ts` and `cmd_args.ts`, so `cmd.ts`, `cvar.ts`,
+ * `console.ts`, and game modules can import it without altering module load
+ * order or creating import cycles.
  *
  * Origin: WinQuake/cmd.c; WinQuake/cmd.h; Quakespasm-Spiked Quake/cmd.h
  *
@@ -11,6 +13,8 @@
 
 import type { TrustFlags } from "../platform/trust.ts";
 import type { Client } from "../server/state.ts";
+import { CommandBuffer } from "./cbuf.ts";
+import { CommandLine } from "./cmd_args.ts";
 
 /**
  * Command came in over a net connection as a `clc_stringcmd` (WinQuake `cmd.h`).
@@ -101,6 +105,21 @@ export interface CmdExecutionContext {
   readonly csqcUntrusted: boolean;
 }
 
+/** Rewrites script text loaded by `exec`; `text` is the file's contents, or null when missing. */
+export type CmdExecFilter = (
+  name: string,
+  text: string | null,
+) => string | null;
+
+/** Mutable internal mirror of `CmdExecutionContext` reused as scratch state. */
+export interface MutableCmdExecutionContext {
+  source: CmdSource;
+  client: Client | null;
+  textSource: string;
+  fromServer: boolean;
+  csqcUntrusted: boolean;
+}
+
 /** Shared command and alias tables plus web-only execution state (WinQuake `cmd.h` / `cmd.c`). */
 export interface CmdState {
   /**
@@ -113,6 +132,58 @@ export interface CmdState {
    * @see WinQuake/cmd.c cmd_functions
    */
   cmdFunctions: Map<string, CmdFunction>;
+  /** Active tokenized command line (`cmdArgc`, `cmdArgv`, `cmdArgs`). */
+  readonly line: CommandLine;
+  /** Queued command buffer (`Cbuf_*`). */
+  readonly cbuf: CommandBuffer;
+  /**
+   * Scratch context for the buffered line being run (Golden Rule #4:
+   * pre-allocated; nested calls save and restore primitive fields on the JS
+   * call stack).
+   */
+  readonly bufCtx: MutableCmdExecutionContext;
+  /** The context of the command running now, handed to its handler. */
+  readonly execCtx: MutableCmdExecutionContext;
+  // Runaway alias and exec loops (CMD_MAX_ALIAS_EXPANSIONS): counted per
+  // outermost cbufExecute, so a command that runs the buffer itself
+  // (svLoadLastSave) doesn't reset the count
+  /** Nesting depth of `cbufExecute`. */
+  executeDepth: number;
+  /** Alias expansions in the outermost `cbufExecute`. */
+  aliasExpansions: number;
+  /** `exec` calls in the outermost `cbufExecute`. */
+  execs: number;
+  /**
+   * Web-only: names of `CLIENT_OK` commands in registration order, so
+   * `svClientCommandAllowed` doesn't walk every command for each stringcmd.
+   */
+  readonly clientNames: string[];
+  /** The game's fallback default.cfg (`GameManifest.defaultCfg`), from `cmdInit`. */
+  gameDefaultCfg: string | null;
+  /** Rewrites script text `exec` loads, or null. */
+  execFilter: CmdExecFilter | null;
+  /** The client program's CSQC_ConsoleCommand, or null. */
+  qcConsoleHook: ((text: string) => boolean) | null;
+  /**
+   * Web-only: lowercased names whose blocked server line has printed its
+   * notice, so each prints once (cleared on disconnect).
+   */
+  readonly blockedServerNames: Set<string>;
+  /**
+   * Web-only: lowercased names whose blocked demo line has printed its notice;
+   * a looping demo's stay until the page reloads.
+   */
+  readonly blockedDemoNames: Set<string>;
+}
+
+function createContext(): MutableCmdExecutionContext {
+  return {
+    source: srcCommand,
+    client: null,
+    textSource: "console",
+    fromServer: false,
+    csqcUntrusted: false,
+  };
 }
 
 /**
@@ -129,6 +200,19 @@ export function createCmdState(): CmdState {
   return {
     cmdAlias: new Map(),
     cmdFunctions: new Map(),
+    line: new CommandLine(),
+    cbuf: new CommandBuffer(),
+    bufCtx: createContext(),
+    execCtx: createContext(),
+    executeDepth: 0,
+    aliasExpansions: 0,
+    execs: 0,
+    clientNames: [],
+    gameDefaultCfg: null,
+    execFilter: null,
+    qcConsoleHook: null,
+    blockedServerNames: new Set(),
+    blockedDemoNames: new Set(),
   };
 }
 

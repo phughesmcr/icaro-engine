@@ -5,6 +5,7 @@
 
 import type { D2DImage } from "../platform/ports/draw2d_port.ts";
 import { wGetLumpName } from "../fs/wad.ts";
+import { comHostError } from "../net/sizebuf.ts";
 import { d8to24table as vidD8to24table } from "../platform/vid_state.ts";
 import {
   D2D_WHITE,
@@ -31,6 +32,17 @@ export function _loadCharset() {
   const pal = d8to24table ?? vidD8to24table;
 
   const lump = wGetLumpName("conchars");
+
+  // Draw_Init reads 128x128 bytes from the lump's position whatever its size
+  // (WinQuake gl_draw.c Draw_Init, QuakeSpasm gl_draw.c Draw_LoadPics), which
+  // runs past a short lump. Icaro raises a host error instead of drawing
+  // undefined palette indices.
+  if (
+    lump.offset < 0 || lump.size < 128 * 128 ||
+    lump.offset + lump.size > lump.data.byteLength
+  ) {
+    comHostError("Draw_Init: the conchars lump of gfx.wad is damaged");
+  }
 
   let data;
   if (lump.data instanceof Uint8Array) {
