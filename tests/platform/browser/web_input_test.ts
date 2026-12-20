@@ -322,9 +322,9 @@ Deno.test("pointer lock loss releases held keys", () => {
 
     dom.document.pointerLockElement = dom.body;
     dom.document.fire("pointerlockchange", {});
+    dom.document.fire("keydown", makeEvent({ code: "KeyW", key: "w" }));
     // pointer lock loss in game sends Escape (opens the menu); keep it out of the menu code
     keyState.keyDest = keyCodes.key_console;
-    dom.document.fire("keydown", makeEvent({ code: "KeyW", key: "w" }));
     dom.document.pointerLockElement = null;
     dom.document.fire("pointerlockchange", {});
     keyState.keyDest = keyCodes.key_game;

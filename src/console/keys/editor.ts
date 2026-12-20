@@ -25,10 +25,23 @@ import {
   K_RIGHTARROW,
   K_TAB,
   K_UPARROW,
+  key_console,
   key_game,
 } from "../../platform/key_codes.ts";
+import { gameClientState } from "../../host/game_client.ts";
+import {
+  storageGetSetting,
+  storageHasCustomSettings,
+  storageSetSetting,
+} from "../../platform/ports/storage_port.ts";
 import { cbufAddText } from "../cmd.ts";
-import { conPrintf, conResetTabComplete, conTabComplete } from "../console.ts";
+import {
+  conPrintf,
+  conResetTabComplete,
+  conScroll,
+  conScrollTop,
+  conTabComplete,
+} from "../console.ts";
 import { conState } from "../console_state.ts";
 import { keyState } from "./key_state.ts";
 import { CMDLINES, keyLineString, MAXCMDLINE } from "./tables.ts";
@@ -94,14 +107,24 @@ function keyIsWordSeparator(c: number): boolean {
 }
 
 /**
- * What the editor asks of the key system: the console's scroll under its own
- * canvas scale, the clipboard read behind Ctrl+V, and a screen update after
- * Enter. `KeySystem` sets them.
+ * The default history storage: the settings store, which is off under Deno
+ * unless a custom `SettingsStore` is registered.
  */
-export const editorHooks = {
-  scrollConsole: (_lines: number, _top: boolean): void => {},
-  requestClipboardPaste: (): void => {},
-  onSubmit: (): void => {},
+export const defaultHistoryStorage: KeyHistoryStorage = {
+  getItem(key: string): string | null {
+    // Deno has a built-in localStorage: servers and tests must not persist
+    // history on disk unless a custom SettingsStore is registered.
+    if (storageHasCustomSettings() === false && typeof Deno !== "undefined") {
+      return null;
+    }
+    return storageGetSetting(key);
+  },
+  setItem(key: string, value: string): void {
+    if (storageHasCustomSettings() === false && typeof Deno !== "undefined") {
+      return;
+    }
+    storageSetSetting(key, value);
+  },
 };
 
 // QuakeSpasm's static "current" in Key_Console: the line being typed before
@@ -110,7 +133,7 @@ const currentLine: Uint8Array = new Uint8Array(MAXCMDLINE);
 // Pre-allocated scratch buffer for pasteToConsole.
 const pasteScratch: Uint8Array = new Uint8Array(MAXCMDLINE);
 // null disables persistence.
-let historyStorage: KeyHistoryStorage | null = null;
+let historyStorage: KeyHistoryStorage | null = defaultHistoryStorage;
 
 /**
  * Replaces the command history storage backend. Pass a fake store in tests,
@@ -118,6 +141,140 @@ let historyStorage: KeyHistoryStorage | null = null;
  */
 export function keySetHistoryStorage(storage: KeyHistoryStorage | null): void {
   historyStorage = storage;
+}
+
+/** Returns true when console key editing is currently active. */
+export function keyIsConsoleActive(): boolean {
+  return keyState.keyDest === key_console ||
+    (keyState.keyDest === key_game && conState.conForcedUp);
+}
+
+/** Forces an update when disconnected, because the command may take time. */
+function onSubmit(): void {
+  if (keyState.cls.state === 0) {
+    const client = gameClientState.client;
+    if (client !== null) client.updateScreen();
+  }
+}
+
+/**
+ * Scrolls console backscroll (`top === true` for `Ctrl+Home`, else relative
+ * `conScroll(lines)`) under the console's own canvas scale (`scr_conscale`).
+ */
+function scrollConsole(lines: number, top: boolean): void {
+  const setScale = keyState.setCanvasScale;
+  if (setScale !== null) setScale(keyState.scrConscale.value);
+  try {
+    if (top) {
+      conScrollTop();
+    } else {
+      conScroll(lines);
+    }
+  } finally {
+    if (setScale !== null) setScale(0);
+  }
+}
+
+/** Structural subset of a paste event's target. */
+interface KeyPasteEvent {
+  readonly target?: {
+    readonly isContentEditable?: boolean;
+    readonly tagName?: string;
+  } | null;
+  readonly clipboardData?: { getData(format: string): string } | null;
+  preventDefault(): void;
+}
+
+/** Structural document surface for registering the paste listener. */
+interface KeyPasteDocument {
+  addEventListener(
+    type: "paste",
+    listener: (event: KeyPasteEvent) => void,
+  ): void;
+}
+
+/** Structural `globalThis` view for DOM-lib-free paste and clipboard lookup. */
+interface GlobalClipboardHost {
+  document?: unknown;
+  navigator?: unknown;
+}
+
+function getPasteDocument(): KeyPasteDocument | null {
+  const doc = (globalThis as GlobalClipboardHost).document;
+  if (typeof doc !== "object" || doc === null) return null;
+  const candidate = doc as { addEventListener?: unknown };
+  if (typeof candidate.addEventListener !== "function") return null;
+  return doc as KeyPasteDocument;
+}
+
+function getClipboard(): { readText(): Promise<string> } | null {
+  const nav = (globalThis as GlobalClipboardHost).navigator;
+  if (typeof nav !== "object" || nav === null) return null;
+  const clipboard = (nav as { clipboard?: unknown }).clipboard;
+  if (typeof clipboard !== "object" || clipboard === null) return null;
+  const candidate = clipboard as { readText?: unknown };
+  if (typeof candidate.readText !== "function") return null;
+  return clipboard as { readText(): Promise<string> };
+}
+
+/**
+ * Handles a paste event from the document when the console is active and focus
+ * is not inside an editable text field.
+ */
+function handlePasteEvent(event: KeyPasteEvent): void {
+  if (!keyIsConsoleActive()) return;
+
+  // Text fields (e.g. the touch keyboard's input) take their own pastes.
+  const target = event.target;
+  if (
+    target !== null && target !== undefined &&
+    (target.isContentEditable === true || target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA")
+  ) {
+    return;
+  }
+
+  const data = event.clipboardData;
+  if (data === null || data === undefined) return;
+
+  keyState.pasteEvents++;
+  event.preventDefault();
+  pasteToConsole(data.getData("text/plain"));
+}
+
+/** Registers the paste listener on the active document once per document instance. */
+export function keyInitPaste(): void {
+  const doc = getPasteDocument();
+  if (doc === null || keyState.pasteDocument === doc) return;
+
+  keyState.pasteDocument = doc;
+  doc.addEventListener("paste", handlePasteEvent);
+}
+
+/**
+ * Schedules a fallback asynchronous clipboard read after `Ctrl+V` or
+ * `Shift+Ins`, skipped if a browser paste event already delivered the text.
+ */
+function pasteFromClipboard(): void {
+  const events = keyState.pasteEvents;
+  setTimeout(() => {
+    if (keyState.pasteEvents !== events) return; // the paste event brought it
+
+    const clipboard = getClipboard();
+    if (clipboard === null) return;
+
+    let request: Promise<string>;
+    try {
+      request = clipboard.readText();
+    } catch {
+      return;
+    }
+
+    Promise.resolve(request).then((text) => {
+      if (keyState.pasteEvents !== events || !keyIsConsoleActive()) return;
+      pasteToConsole(text);
+    }, () => {}); // permission denied: paste nothing
+  }, 0);
 }
 
 function readHistoryText(): string | null {
@@ -321,7 +478,7 @@ export function keyConsoleKey(
       keyState.keyLinePos = 1;
       historyShutdown();
 
-      editorHooks.onSubmit();
+      onSubmit();
       return;
     }
 
@@ -358,7 +515,7 @@ export function keyConsoleKey(
 
     case K_HOME:
       if (ctrl) {
-        editorHooks.scrollConsole(0, true);
+        scrollConsole(0, true);
       } else {
         keyState.keyLinePos = 1;
       }
@@ -376,7 +533,7 @@ export function keyConsoleKey(
 
     case K_PGUP:
     case K_MWHEELUP:
-      editorHooks.scrollConsole(
+      scrollConsole(
         ctrl ? (conState.conVisLines >> 3) - 4 : 2,
         false,
       );
@@ -384,7 +541,7 @@ export function keyConsoleKey(
 
     case K_PGDN:
     case K_MWHEELDOWN:
-      editorHooks.scrollConsole(
+      scrollConsole(
         ctrl ? -((conState.conVisLines >> 3) - 4) : -2,
         false,
       );
@@ -480,7 +637,7 @@ export function keyConsoleKey(
 
     case K_INS:
       if (shift) { // Shift+Ins paste
-        editorHooks.requestClipboardPaste();
+        pasteFromClipboard();
       } else if (!ctrl) {
         keyState.keyInsert ^= 1;
       }
@@ -490,7 +647,7 @@ export function keyConsoleKey(
     case 118: // 'v'
     case 86: // 'V'
       if (ctrl) { // Ctrl+V paste
-        editorHooks.requestClipboardPaste();
+        pasteFromClipboard();
         return;
       }
       break;
