@@ -23,6 +23,7 @@ import {
   decodeLatin1,
   GAME_MODULE_FILE,
   isPack,
+  isPakFormatError,
   loadPackFile,
   type LoadPackOptions,
   LOOSE_LISTING_FILE,
@@ -36,7 +37,7 @@ import {
   validatePack,
 } from "./pak_format.ts";
 import { type PakFileRead } from "../platform/ports/audio_port.ts";
-import { COM_GAMEDIR_NAME } from "../platform/sys.ts";
+import { COM_GAMEDIR_NAME, sysIsFatalError } from "../platform/sys.ts";
 import {
   canReadBlobSync,
   COM_LAZY_PAK_SIZE,
@@ -203,6 +204,8 @@ interface FoundPackEntry {
 interface FetchPakResult {
   pack: Pack | null;
   missing: boolean;
+  /** Why a pak that is there could not be read, when it is not a pak. */
+  reason?: string;
 }
 
 // Loose files asked for when a web server gives a game directory no listing
@@ -262,6 +265,12 @@ function diskDirExists(path: string): boolean {
 /** Whether `url` names a file on this machine's disk (Deno, not a URL). */
 function isDiskPath(url: string): boolean {
   return typeof Deno !== "undefined" && !/^https?:/.test(url);
+}
+
+/** What a failed pak request says: its status, and its text when it has one. */
+function httpFailure(response: Response): string {
+  return "HTTP " + response.status +
+    (response.statusText !== "" ? " " + response.statusText : "");
 }
 
 // The map a file of maps/ goes with: maps/<name>@<crc>.ent too
@@ -2051,13 +2060,15 @@ export class PakFileSystem {
           missing: false,
         };
       } catch (e) {
+        // As Sys_Error in C: a pak that is itself wrong ends the load, here
+        // as there, whatever its number
+        if (sysIsFatalError(e) || isPakFormatError(e)) throw e;
         const isNotFound = e instanceof Deno.errors.NotFound;
+        const reason = String(comErrorMessage(e));
         if (!(optional && isNotFound)) {
-          this.#conPrintf(
-            "Failed to load " + url + ": " + comErrorMessage(e) + "\n",
-          );
+          this.#conPrintf("Failed to load " + url + ": " + reason + "\n");
         }
-        return { pack: null, missing: isNotFound };
+        return { pack: null, missing: isNotFound, reason };
       }
     }
 
@@ -2075,22 +2086,33 @@ export class PakFileSystem {
       }
     }
 
-    let response = await this.#fetch(
-      url,
-      this.#isBasePakUrl(url) ?
-        undefined :
-        { headers: { Range: "bytes=0-11" } },
-    );
+    let response: Response;
+    try {
+      response = await this.#fetch(
+        url,
+        this.#isBasePakUrl(url) ?
+          undefined :
+          { headers: { Range: "bytes=0-11" } },
+      );
+    } catch (e) {
+      // not a missing pak: the server wasn't reached. Not Sys_Error either
+      // (C has no network), so it still escapes, but names the pak.
+      throw new Error(
+        "Failed to fetch " + url + ": " + String(comErrorMessage(e)),
+        {
+          cause: e,
+        },
+      );
+    }
     if (!response.ok) {
       const missing = response.status === 404;
+      const reason = httpFailure(response);
       if (
         !(optional && (response.status === 404 || response.status === 416))
       ) {
-        this.#conPrintf(
-          "Failed to fetch " + url + ": " + response.statusText + "\n",
-        );
+        this.#conPrintf("Failed to fetch " + url + ": " + reason + "\n");
       }
-      return { pack: null, missing };
+      return { pack: null, missing, reason: missing ? undefined : reason };
     }
 
     if (response.status === 206) {
@@ -2127,19 +2149,18 @@ export class PakFileSystem {
           );
           return { pack, missing: false };
         } catch (e) {
-          this.#conPrintf(
-            "Failed to fetch " + url + ": " + comErrorMessage(e) + "\n",
-          );
-          return { pack: null, missing: false };
+          if (sysIsFatalError(e) || isPakFormatError(e)) throw e;
+          const reason = String(comErrorMessage(e));
+          this.#conPrintf("Failed to fetch " + url + ": " + reason + "\n");
+          return { pack: null, missing: false, reason };
         }
       }
 
       response = await this.#fetch(url);
       if (!response.ok) {
-        this.#conPrintf(
-          "Failed to fetch " + url + ": " + response.statusText + "\n",
-        );
-        return { pack: null, missing: false };
+        const reason = httpFailure(response);
+        this.#conPrintf("Failed to fetch " + url + ": " + reason + "\n");
+        return { pack: null, missing: false, reason };
       }
     }
 
@@ -2238,6 +2259,7 @@ export class PakFileSystem {
         await this.openBlobPak(user, name, onProgress) :
         null;
       let missing = false;
+      let reason: string | undefined;
       if (pak === null) {
         const res = await this.#fetchPakInternal(
           dir + name,
@@ -2247,6 +2269,7 @@ export class PakFileSystem {
         );
         pak = res.pack;
         missing = res.missing;
+        reason = res.reason;
       }
       // Upper case is how a Windows install of id's data may be named.
       // Icaro builds its own base pak, always lower case: a server that has
@@ -2260,6 +2283,17 @@ export class PakFileSystem {
         );
         pak = upperRes.pack;
       } else if (pak === null && !missing && i === 0) {
+        // Deviation: C's COM_LoadPackFile skips a pak it can't open, and
+        // Sys_Errors only for one that is not a pak. A server's 403 or 5xx or
+        // a read error is neither "missing" nor a pak, so it is fatal for
+        // pak0 as before (a transient error must not mount an empty game),
+        // but says what happened.
+        if (reason !== undefined) {
+          this.#fatalError(
+            "Couldn't load " + dir + name + ": " + reason,
+            "unreadable",
+          );
+        }
         this.#fatalError(dir + name + " is not a packfile", "not_packfile");
       }
       if (pak === null || pak.files.length === 0) break;
