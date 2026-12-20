@@ -28,11 +28,6 @@ Code cites these.
 - [shipping-a-game.md](design/shipping-a-game.md): how someone else builds and
   ships a game on Icaro. Accepted, not built.
 
-## Browser checks
-
-- [browser-check-2026-12-20.md](browser-check-2026-12-20.md): `dev` at aea1225, after
-  the `src/server` restructuring (#1531 to #1549): no regression found.
-
 ## Deleted documents
 
 Finished plans, audits, browser checks and measurement reports are deleted, not
