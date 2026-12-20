@@ -171,8 +171,8 @@ export class ParticleType {
   clipType: string | null = null;
   /**
    * The `stains` key: scales the stain a particle leaves where it hits; a
-   * negative one stains with the particle's own colour. @see FTEQW
-   * engine/client/p_script.c part_type_t.stainonimpact
+   * negative one stains with the particle's own colour.
+   * @see FTEQW engine/client/p_script.c part_type_t.stainonimpact
    */
   stainOnImpact = 0;
   /** `spawnstain`'s radius, and what it adds to the light's multiplier a unit */

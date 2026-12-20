@@ -88,7 +88,7 @@ export function svDropClient(
   // is DarkPlaces' clientconnectcalled. A rejoining one's body never left it.
   // Neither is true of one the new level hasn't spawned, or whose
   // ClientConnect never ran.
-  // @see darkplaces sv_main.c SV_DropClient
+  // @see DarkPlaces sv_main.c SV_DropClient
   if (
     client.edict != null &&
     (client.spawned || client.knowntoqc || client.rejoining)

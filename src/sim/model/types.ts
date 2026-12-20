@@ -328,7 +328,7 @@ export const MF_HOLEY: number = 1 << 14;
 /** Maximum number of skins per alias model. */
 export const MAX_SKINS: number = 32;
 
-// Deliberate deviation: Ironwail's limits (@see Ironwail Quake/gl_model.h).
+// Deliberate deviation: Ironwail's limits (@see Ironwail Quake/gl_model.h MAXALIASVERTS).
 // GLQuake had 1024 vertices, 256 frames and 2048 triangles.
 
 /** Maximum number of vertices in an alias model (Ironwail limit). */

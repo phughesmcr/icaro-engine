@@ -1,4 +1,6 @@
 /**
+ * Origin: Quakespasm-Spiked Quake/pr_ext.c; Quakespasm-Spiked Quake/keys.c
+ *
  * CSQC's key binds: `setkeybind`, `getbindmaps` and `setbindmaps`. They write
  * a bind layer that belongs to the program (`KeyTables.layers`), which a key's
  * lookup checks before the player's binds; the layer is dropped when the
@@ -14,8 +16,6 @@
  *   (`setkeybind` returns 0), so a program cannot trap the player.
  * - `setkeybind` returns 1 when it set the bind and 0 when it did not;
  *   Quakespasm-Spiked leaves the return value alone.
- *
- * Origin: Quakespasm-Spiked Quake/pr_ext.c; Quakespasm-Spiked Quake/keys.c
  *
  * @module
  */

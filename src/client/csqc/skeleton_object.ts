@@ -1,4 +1,6 @@
 /**
+ * Origin: FTEQW engine/client/pr_skelobj.c; FTEQW engine/client/pr_csqc.c
+ *
  * The skeleton objects of a CSQC program (FTE_CSQC_SKELETONOBJECTS): the bone
  * matrices a program builds from a model's animation, changes bone by bone,
  * and gives to an entity (`skeletonindex`), and the pose an entity with a
@@ -15,8 +17,6 @@
  *   entity already added, and a deleted object is free at once.
  * - `skel_build` on no skeleton gives the new one the model it was built
  *   from.
- *
- * Origin: FTEQW engine/client/pr_skelobj.c; FTEQW engine/client/pr_csqc.c
  *
  * @module
  */

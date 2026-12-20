@@ -1,4 +1,6 @@
 /**
+ * Origin: Quakespasm-Spiked Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_tent.c; Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/client/pr_clcmd.c; FTEQW engine/client/pr_csqc.c
+ *
  * CSQC's network side: the server's entities in the program (CSQC_Ent_Spawn,
  * CSQC_Ent_Update and CSQC_Ent_Remove, run from svcdp_csqcentities), the
  * builtins that read what the server's program wrote (`readbyte` to
@@ -23,8 +25,6 @@
  *   is held and sent after `begin`, as a `cmd` is (program.ts, PR 2).
  * - `ReadPicture` reads the picture's name and skips its data; nothing is
  *   downloaded or precached.
- *
- * Origin: Quakespasm-Spiked Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_tent.c; Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/client/pr_clcmd.c; FTEQW engine/client/pr_csqc.c
  *
  * @module
  */
