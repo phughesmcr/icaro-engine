@@ -1,42 +1,322 @@
 /**
- * Thin C-API facade for 2021 rerelease localization (`LOC_*`), owning
- * `defaultLocalization` (`src/console/loc_store.ts`) wired to `comLoadFile`,
- * `sysGetPreferredLanguages`, `cvarRegisterVariable`, and console printers.
+ * 2021 rerelease localization (`LOC_*`) as functions over `locState`, with the
+ * `utf8ToQuake` transliteration. Files come from `comLoadFile`, languages from
+ * `sysGetPreferredLanguages` and the `"language"` cvar from
+ * `cvarRegisterVariable`.
  *
  * Origin: Ironwail Quake/common.c
  *
  * @module
  */
 
-import { sysGetPreferredLanguages } from "../platform/sys.ts";
-import { conDPrintf, conPrintf } from "./print.ts";
-import { LocalizationStore } from "./loc_store.ts";
-import { cvarRegisterVariable } from "./cvar.ts";
 import { comLoadFile } from "../fs/game_files.ts";
+import { sysGetPreferredLanguages } from "../platform/sys.ts";
+import { qIsSpace } from "../util/tokenize.ts";
+import { cvarRegisterVariable } from "./cvar.ts";
+import { conDPrintf, conPrintf } from "./print.ts";
+import { locState } from "./loc_state.ts";
+import { unicodeTranslitSrc } from "./unicode_translit.ts";
+
+const QCHAR_BOX = 11;
+
+// Quake character set to Unicode (Ironwail common.c qchar_to_unicode)
+// A table kept in 16 rows of 16: deno fmt would give each entry its own line
+// deno-fmt-ignore
+const qcharToUnicode = new Uint32Array([
+  0x00B7, 0x0000, 0x0000, 0x0000, 0x0000, 0x00B7, 0x0000, 0x0000, 0x0000, 0x0000, 0x000A, 0x25A0, 0x0020, 0x25B6, 0x00B7, 0x00B7, // 0
+  0x301A, 0x301B, 0x0030, 0x0031, 0x0032, 0x0033, 0x0034, 0x0035, 0x0036, 0x0037, 0x0038, 0x0039, 0x00B7, 0x002D, 0x002D, 0x002D, // 1
+  0x0020, 0x0021, 0x0022, 0x0023, 0x0024, 0x0025, 0x0026, 0x0027, 0x0028, 0x0029, 0x002A, 0x002B, 0x002C, 0x002D, 0x002E, 0x002F, // 2
+  0x0030, 0x0031, 0x0032, 0x0033, 0x0034, 0x0035, 0x0036, 0x0037, 0x0038, 0x0039, 0x003A, 0x003B, 0x003C, 0x003D, 0x003E, 0x003F, // 3
+  0x0040, 0x0041, 0x0042, 0x0043, 0x0044, 0x0045, 0x0046, 0x0047, 0x0048, 0x0049, 0x004A, 0x004B, 0x004C, 0x004D, 0x004E, 0x004F, // 4
+  0x0050, 0x0051, 0x0052, 0x0053, 0x0054, 0x0055, 0x0056, 0x0057, 0x0058, 0x0059, 0x005A, 0x005B, 0x005C, 0x005D, 0x005E, 0x005F, // 5
+  0x0060, 0x0061, 0x0062, 0x0063, 0x0064, 0x0065, 0x0066, 0x0067, 0x0068, 0x0069, 0x006A, 0x006B, 0x006C, 0x006D, 0x006E, 0x006F, // 6
+  0x0070, 0x0071, 0x0072, 0x0073, 0x0074, 0x0075, 0x0076, 0x0077, 0x0078, 0x0079, 0x007A, 0x007B, 0x007C, 0x007D, 0x007E, 0x2190, // 7
+  0x002D, 0x002D, 0x002D, 0x002D, 0x0000, 0x2022, 0x0000, 0x0000, 0x0000, 0x0000, 0x000A, 0x25A0, 0x0020, 0x25B6, 0x2022, 0x2022, // 8
+  0x301A, 0x301B, 0x0030, 0x0031, 0x0032, 0x0033, 0x0034, 0x0035, 0x0036, 0x0037, 0x0038, 0x0039, 0x2022, 0x002D, 0x002D, 0x002D, // 9
+  0x0020, 0x0021, 0x0022, 0x0023, 0x0024, 0x0025, 0x0026, 0x0027, 0x0028, 0x0029, 0x002A, 0x002B, 0x002C, 0x002D, 0x002E, 0x002F, // 10
+  0x0030, 0x0031, 0x0032, 0x0033, 0x0034, 0x0035, 0x0036, 0x0037, 0x0038, 0x0039, 0x003A, 0x003B, 0x003C, 0x003D, 0x003E, 0x003F, // 11
+  0x0040, 0x0041, 0x0042, 0x0043, 0x0044, 0x0045, 0x0046, 0x0047, 0x0048, 0x0049, 0x004A, 0x004B, 0x004C, 0x004D, 0x004E, 0x004F, // 12
+  0x0050, 0x0051, 0x0052, 0x0053, 0x0054, 0x0055, 0x0056, 0x0057, 0x0058, 0x0059, 0x005A, 0x005B, 0x005C, 0x005D, 0x005E, 0x005F, // 13
+  0x0060, 0x0061, 0x0062, 0x0063, 0x0064, 0x0065, 0x0066, 0x0067, 0x0068, 0x0069, 0x006A, 0x006B, 0x006C, 0x006D, 0x006E, 0x006F, // 14
+  0x0070, 0x0071, 0x0072, 0x0073, 0x0074, 0x0075, 0x0076, 0x0077, 0x0078, 0x0079, 0x007A, 0x007B, 0x007C, 0x007D, 0x007E, 0x2190, // 15
+]);
+
+let unicodeTranslit: Uint8Array | null = null;
+
+function ensureUnicodeTranslit(): Uint8Array {
+  if (unicodeTranslit !== null) return unicodeTranslit;
+
+  const table = new Uint8Array(65536 * 2);
+
+  for (let i = 0; i < unicodeTranslitSrc.length; i++) {
+    const code = unicodeTranslitSrc[i][0];
+    const remap = unicodeTranslitSrc[i][1];
+    table[code * 2] = remap.charCodeAt(0);
+    table[code * 2 + 1] = remap.length > 1 ? remap.charCodeAt(1) : 0;
+  }
+
+  for (let i = qcharToUnicode.length - 1; i > 0; i--) {
+    const cp = qcharToUnicode[i];
+    if (cp >= 128 && cp < 65536) {
+      table[cp * 2] = i;
+      table[cp * 2 + 1] = 0;
+    }
+  }
+
+  for (let i = 0; i < 128; i++) {
+    table[i * 2] = i;
+    table[i * 2 + 1] = 0;
+  }
+
+  for (let i = 0; i < 65536; i++) {
+    if (table[i * 2] === 0) {
+      table[i * 2] = QCHAR_BOX;
+      table[i * 2 + 1] = 0;
+    }
+  }
+
+  unicodeTranslit = table;
+  return table;
+}
 
 /**
- * Single default `LocalizationStore` instance backing the C-named `LOC_*`
- * facade functions.
+ * Transliterates a UTF-8 string to Quake's 8-bit character encoding.
+ * @see Ironwail Quake/common.c UTF8_ToQuake
  */
-export const defaultLocalization: LocalizationStore = new LocalizationStore({
-  loadFile: comLoadFile,
-  preferredLanguages: sysGetPreferredLanguages,
-  registerCvar: cvarRegisterVariable,
-  conPrintf,
-  conDPrintf,
-});
+export function utf8ToQuake(src: string): string {
+  const len = src.length;
+  let i = 0;
+  while (i < len) {
+    const cu = src.charCodeAt(i);
+    if (cu === 0 || cu >= 128) break;
+    i++;
+  }
+  if (i === len) {
+    return src;
+  }
+
+  const table = ensureUnicodeTranslit();
+  let dst = i > 0 ? src.substring(0, i) : "";
+  while (i < len) {
+    const cp = src.codePointAt(i);
+    if (cp === undefined) break;
+    if (cp < 65536) {
+      dst += String.fromCharCode(table[cp * 2]);
+      const c1 = table[cp * 2 + 1];
+      if (c1 !== 0) dst += String.fromCharCode(c1);
+      i++;
+    } else {
+      dst += String.fromCharCode(QCHAR_BOX);
+      i += 2;
+    }
+  }
+
+  return dst;
+}
+
+const knownlangs: ReadonlyMap<string, string> = new Map([
+  ["en", "english"],
+  ["fr", "french"],
+  ["de", "german"],
+  ["it", "italian"],
+  ["es", "spanish"],
+]);
+
+const locDecoder = new TextDecoder("utf-8");
+
+interface ArgParseScratch {
+  arg: number;
+  end: number;
+}
+
+function isBlank(c: number): boolean {
+  return c === 0x20 || c === 0x09;
+}
+
+function parseArg(str: string, pos: number, out: ArgParseScratch): boolean {
+  if (str.charCodeAt(pos) !== 0x7B) {
+    out.arg = -1;
+    out.end = pos;
+    return false;
+  }
+  let p = pos + 1;
+
+  let arg = 0;
+  let c = str.charCodeAt(p);
+  while (c >= 0x30 && c <= 0x39) {
+    arg = arg * 10 + c - 0x30;
+    c = str.charCodeAt(++p);
+  }
+
+  if (c !== 0x7D) {
+    out.arg = -1;
+    out.end = pos;
+    return false;
+  }
+  out.arg = arg;
+  out.end = p + 1;
+  return true;
+}
+
+const argScratch: ArgParseScratch = { arg: 0, end: 0 };
 
 /**
  * Clears existing localization entries and loads strings from `file`.
  * @see QuakeSpasm Quake/common.c LOC_LoadFile
  */
 export function locLoadFile(file: string | null): boolean {
-  return defaultLocalization.loadFile(file);
+  locState.entries.clear();
+  return parseFile(file, locState.entries);
 }
 
 /** Merges mod localization overrides from `file` into the loaded table. */
 export function locLoadModFile(file: string | null): boolean {
-  return defaultLocalization.loadModFile(file);
+  const modEntries = new Map<string, string>();
+  if (!parseFile(file, modEntries)) {
+    return false;
+  }
+  for (const [key, value] of modEntries) {
+    locState.entries.set(key, value);
+  }
+  return true;
+}
+
+function parseFile(
+  file: string | null,
+  entries: Map<string, string>,
+): boolean {
+  if (file === null || file === "") {
+    return false;
+  }
+
+  const buf = comLoadFile(file);
+  if (buf === null) {
+    conDPrintf("Couldn't load '%s'\n", file);
+    return false;
+  }
+
+  const text = locDecoder.decode(buf);
+  const len = text.length;
+  let numentries = 0;
+  let lineno = 0;
+  let cursor = 0;
+
+  while (cursor < len) {
+    lineno++;
+
+    while (cursor < len && isBlank(text.charCodeAt(cursor))) {
+      cursor++;
+    }
+
+    const line = cursor;
+    let equals = -1;
+    while (cursor < len && text.charCodeAt(cursor) !== 0x0A) {
+      if (text.charCodeAt(cursor) === 0x3D && equals < 0) {
+        equals = cursor;
+      }
+      cursor++;
+    }
+
+    if (text.charCodeAt(line) === 0x2F) {
+      if (text.charCodeAt(line + 1) !== 0x2F) {
+        conDPrintf(
+          "LOC_LoadFile: malformed comment on line %d\n",
+          lineno,
+        );
+      }
+    } else if (equals >= 0) {
+      let keyEnd = equals;
+      while (keyEnd !== line && qIsSpace(text.charCodeAt(keyEnd - 1))) {
+        keyEnd--;
+      }
+      const key = text.substring(line, keyEnd);
+
+      let value = equals + 1;
+      while (value !== cursor && qIsSpace(text.charCodeAt(value))) {
+        value++;
+      }
+
+      const leadingQuote = value !== cursor &&
+        text.charCodeAt(value) === 0x22;
+      let trailingQuote = false;
+      if (leadingQuote) value++;
+
+      let out = "";
+      let src = value;
+      while (src !== cursor) {
+        const c = text[src];
+        if (c === "\\" && src + 1 !== cursor) {
+          const e = text[src + 1];
+          src += 2;
+          switch (e) {
+            case "n":
+              out += "\n";
+              break;
+            case "t":
+              out += "\t";
+              break;
+            case "v":
+              out += "\v";
+              break;
+            case "b":
+              out += "\b";
+              break;
+            case "f":
+              out += "\f";
+              break;
+
+            case '"':
+            case "'":
+              out += e;
+              break;
+
+            default:
+              conPrintf(
+                "LOC_LoadFile: unrecognized escape sequence \\%s on line %d\n",
+                e,
+                lineno,
+              );
+              out += e;
+              break;
+          }
+
+          continue;
+        }
+
+        if (c === '"') {
+          trailingQuote = true;
+          break;
+        }
+
+        out += c;
+        src++;
+      }
+
+      if (!trailingQuote) {
+        let end = out.length;
+        while (end > 0 && qIsSpace(out.charCodeAt(end - 1))) {
+          end--;
+        }
+        out = out.substring(0, end);
+      }
+
+      numentries++;
+      if (!entries.has(key)) {
+        entries.set(key, utf8ToQuake(out));
+      }
+    }
+
+    cursor++;
+  }
+
+  if (numentries === 0) {
+    conPrintf("No localized strings in file '%s'\n", file);
+    return false;
+  }
+
+  conPrintf("Loaded %d strings from '%s'\n", numentries, file);
+
+  return true;
 }
 
 /**
@@ -44,7 +324,15 @@ export function locLoadModFile(file: string | null): boolean {
  * @see Ironwail Quake/common.c LOC_Load
  */
 export function locLoad(): void {
-  defaultLocalization.load();
+  let lang = locState.userLang;
+  if (
+    !locLoadFile("localization/loc_" + lang + ".txt") && lang !== "english"
+  ) {
+    lang = "english";
+    locLoadFile("localization/loc_english.txt");
+  }
+
+  locLoadModFile("localization/loc_" + lang + "_mod.txt");
 }
 
 /**
@@ -52,7 +340,20 @@ export function locLoad(): void {
  * @see Ironwail Quake/common.c LOC_GetSystemLanguage
  */
 export function locGetSystemLanguage(): string {
-  return defaultLocalization.getSystemLanguage();
+  const langs = sysGetPreferredLanguages();
+  if (!Array.isArray(langs) || langs.length === 0) {
+    return "english";
+  }
+
+  for (const pref of langs) {
+    const code = String(pref).split("-")[0].toLowerCase();
+    const matched = knownlangs.get(code);
+    if (matched !== undefined) {
+      return matched;
+    }
+  }
+
+  return "english";
 }
 
 /**
@@ -60,7 +361,24 @@ export function locGetSystemLanguage(): string {
  * @see Ironwail Quake/common.c LOC_Language_f
  */
 export function locLanguageF(): void {
-  defaultLocalization.languageChanged();
+  const languageVar = locState.languageVar;
+  if (languageVar === null) return;
+  locState.cvarString = languageVar.string;
+  if (languageVar.string.toLowerCase() === "auto") {
+    locState.userLang = locGetSystemLanguage();
+  } else {
+    locState.userLang = languageVar.string;
+  }
+  locLoad();
+}
+
+function checkLanguage(): void {
+  if (
+    locState.initialized && locState.languageVar !== null &&
+    locState.languageVar.string !== locState.cvarString
+  ) {
+    locLanguageF();
+  }
 }
 
 /**
@@ -68,7 +386,27 @@ export function locLanguageF(): void {
  * @see QuakeSpasm Quake/common.c LOC_Init
  */
 export function locInit(): void {
-  defaultLocalization.init();
+  if (locState.languageVar === null) {
+    locState.languageVar = {
+      name: "language",
+      string: "auto",
+      archive: true,
+      server: false,
+      rom: false,
+      flags: 0,
+      value: 0,
+      defaultString: null,
+      userdefined: false,
+      seta: false,
+      autocvar: false,
+      source: "code",
+      sourceBeforeServer: "code",
+    };
+    cvarRegisterVariable(locState.languageVar);
+  }
+
+  locState.initialized = true;
+  locLanguageF();
 }
 
 /**
@@ -76,7 +414,9 @@ export function locInit(): void {
  * @see QuakeSpasm Quake/common.c LOC_Shutdown
  */
 export function locShutdown(): void {
-  defaultLocalization.shutdown();
+  locState.entries.clear();
+  locState.initialized = false;
+  locState.cvarString = null;
 }
 
 /**
@@ -84,7 +424,17 @@ export function locShutdown(): void {
  * @see QuakeSpasm Quake/common.c LOC_GetRawString
  */
 export function locGetRawString(key: string | null): string | null {
-  return defaultLocalization.getRawString(key);
+  checkLanguage();
+
+  if (
+    locState.entries.size === 0 || key === null || key.length === 0 ||
+    key.charCodeAt(0) !== 0x24
+  ) {
+    return null;
+  }
+
+  const value = locState.entries.get(key.substring(1));
+  return value !== undefined ? value : null;
 }
 
 /**
@@ -92,7 +442,8 @@ export function locGetRawString(key: string | null): string | null {
  * @see QuakeSpasm Quake/common.c LOC_GetString
  */
 export function locGetString(key: string): string {
-  return defaultLocalization.getString(key);
+  const value = locGetRawString(key);
+  return value !== null ? value : key;
 }
 
 /**
@@ -100,7 +451,18 @@ export function locGetString(key: string): string {
  * @see QuakeSpasm Quake/common.c LOC_HasPlaceholders
  */
 export function locHasPlaceholders(str: string): boolean {
-  return defaultLocalization.hasPlaceholders(str);
+  checkLanguage();
+
+  if (locState.entries.size === 0) {
+    return false;
+  }
+  for (let i = 0; i < str.length; i++) {
+    if (parseArg(str, i, argScratch)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -112,5 +474,22 @@ export function locFormat<T = unknown>(
   getArgFn: (argindex: number, userdata: T) => string,
   userdata: T,
 ): string {
-  return defaultLocalization.format(format, getArgFn, userdata);
+  let out = "";
+  let run = 0;
+  let i = 0;
+
+  while (i < format.length) {
+    if (!parseArg(format, i, argScratch)) {
+      i++;
+      continue;
+    }
+
+    const argIndex = argScratch.arg;
+    const argEnd = argScratch.end;
+    out += format.substring(run, i) + getArgFn(argIndex, userdata);
+    i = argEnd;
+    run = i;
+  }
+
+  return out + format.substring(run);
 }
