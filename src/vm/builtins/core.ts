@@ -3,8 +3,8 @@
  * VMs (PF_BOTH in pr_builtindefs), with what they need. None of them acts on
  * the world or on clients; what they keep (tokens, temp and zoned strings) and
  * the edicts etos numbers are the active VM's (progs.ts). The builtin
- * table and the server-only builtins are in src/server/builtins/server_builtins.ts, which
- * the client may not import.
+ * table is src/server/builtins/server_builtins.ts and the server-only builtins
+ * are in src/server/builtins/; the client may not import them.
  *
  * Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/pr_exec.c; Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/common/pr_bgcmd.c; FTEQW engine/common/common.c
  *

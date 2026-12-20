@@ -351,7 +351,7 @@ export function svStepDirection(ent: Edict, yaw: number, dist: number) {
   const oldorigin = _stepdirOldorigin;
 
   ent.v.ideal_yaw = yaw;
-  monsterMoveDeps.pfChangeyaw(); // server_builtins.ts
+  monsterMoveDeps.pfChangeyaw(); // builtins/move.ts
 
   const yawRad = yaw * M_PI * 2 / 360;
   move[0] = Math.cos(yawRad) * dist;

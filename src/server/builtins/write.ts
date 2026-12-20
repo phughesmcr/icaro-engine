@@ -185,27 +185,28 @@ export function pfMulticast(): void {
   let to = qFloatToInt(prGlobalFloat(OFS_PARM1));
   const sv = svServer();
   const buf = svMulticastBuffer();
-  const msg = buf.data.subarray(0, buf.cursize);
+  const msg = buf.data;
+  const len = buf.cursize;
   const clients = svs.clients;
   const n = svs.maxclients;
 
   if (to === MULTICAST_INIT && sv.state !== ss_loading) {
     // a message for the signon, and for the players already on
-    szWrite(pfSignon(), msg, msg.length);
+    szWrite(pfSignon(), msg, len);
     to = MULTICAST_ALL_R;
   }
 
   switch (to) {
     case MULTICAST_INIT:
-      szWrite(pfSignon(), msg, msg.length);
+      szWrite(pfSignon(), msg, len);
       break;
     case MULTICAST_ALL_U:
     case MULTICAST_PHS_U:
-      szWrite(sv.datagram, msg, msg.length);
+      szWrite(sv.datagram, msg, len);
       break;
     case MULTICAST_ALL_R:
     case MULTICAST_PHS_R:
-      szWrite(sv.reliableDatagram, msg, msg.length);
+      szWrite(sv.reliableDatagram, msg, len);
       break;
     case MULTICAST_PVS_R:
     case MULTICAST_PVS_U: {
@@ -229,7 +230,7 @@ export function pfMulticast(): void {
         szWrite(
           to === MULTICAST_PVS_R ? client.message : client.datagram,
           msg,
-          msg.length,
+          len,
         );
       }
       break;
@@ -242,7 +243,7 @@ export function pfMulticast(): void {
         szWrite(
           to === MULTICAST_ONE_R ? clients[i].message : clients[i].datagram,
           msg,
-          msg.length,
+          len,
         );
       }
       break;

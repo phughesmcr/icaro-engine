@@ -115,7 +115,7 @@ export interface CustomStat {
 }
 
 /**
- * Ironwail's sv.customstats: the stats clientstat (server_builtins.ts) registered,
+ * Ironwail's sv.customstats: the stats clientstat (builtins/stats.ts) registered,
  * which SV_WriteStats (stats.ts) sends. Cleared when progs load (Ironwail
  * clears sv per map).
  */
@@ -284,7 +284,7 @@ let svCsqcScratch: SizeBuf | null = null;
  */
 let svMulticastScratch: SizeBuf | null = null;
 
-/** The MSG_MULTICAST buffer, allocated on first use (server_builtins.ts) */
+/** The MSG_MULTICAST buffer, allocated on first use (builtins/write.ts) */
 export function svMulticastBuffer(): SizeBuf {
   if (svMulticastScratch === null) {
     svMulticastScratch = new SizeBuf({
@@ -508,7 +508,7 @@ export class Client {
   declare cmdTime: number;
   /**
    * Not in C: how far cmd_time runs ahead of the move clock, averaged over
-   * about SV_MOVE_LEAD_SMOOTH seconds (player.ts svRunClients)
+   * about SV_MOVE_LEAD_SMOOTH seconds (client_move.ts svUpdateMoveAge)
    */
   declare moveLead: number;
   /**
