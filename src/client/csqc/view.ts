@@ -3,9 +3,10 @@
  * The view a client program draws with: its `VF_*` properties, the scene the
  * engine hands it (`clearscene`, `addentities`), `renderscene`, and `project`
  * and `unproject`. The builtins in program.ts are thin callers of this, and
- * keep the trust checks. It holds no QuakeC state: only the `setproperty`
- * properties that take further arguments read them from the program's
- * globals, so the rest is tested without a program.
+ * keep the trust checks. It holds no QuakeC state: only a few `setproperty`
+ * properties (`VF_VIEWPORT`, `VF_SKYROOM_CAMERA`, `VF_RT_DESTCOLOUR0`,
+ * `VF_VRBASEORIENTATION`) read the call's arguments or their count from the
+ * program's globals, so the rest is tested without a program.
  * @module
  */
 import { conPrintf } from "../../console/print.ts";

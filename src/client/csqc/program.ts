@@ -1098,7 +1098,7 @@ const csqcBuiltinNumbers = new Map<string, number>();
  * ones. A number of 0 counts down from MAX_BUILTINS - 2, in this order, and
  * is reached by name ("= #0"). Every other number is pfFixme. Built at the
  * first load, so a client that loads no program builds none; none of the
- * modules it names is in an import cycle.
+ * modules it names is in a runtime import cycle.
  */
 function csqcBuiltins(): Builtin[] {
   if (csqcBuiltinTable !== null) return csqcBuiltinTable;
