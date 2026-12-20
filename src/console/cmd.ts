@@ -10,14 +10,15 @@
 
 import type { TrustFlags } from "../platform/trust.ts";
 import {
+  type CmdExecFilter,
   type CmdExecutionContext,
   type CmdFunction,
   type CmdSource,
+  cmdState,
   srcCommand,
   type XCommand,
 } from "./cmd_state.ts";
 import { type CbufRunLine, CMD_MARK_CSQC, CMD_MARK_SERVER } from "./cbuf.ts";
-import type { CmdExecFilter } from "./cmd_system.ts";
 import { defaultConsole } from "./console_system.ts";
 
 /**
@@ -25,7 +26,7 @@ import { defaultConsole } from "./console_system.ts";
  * @see WinQuake/cmd.c Cbuf_Init
  */
 export function cbufInit(): void {
-  defaultConsole.cmds.cbuf.init();
+  cmdState.cbuf.init();
 }
 
 /**
@@ -42,7 +43,7 @@ export function cbufAddText(text: string, source = "console"): void {
  * each marked so that only `SERVER_OK` commands and cvars run (`cmdServerMayRun`).
  */
 export function cbufAddServerText(text: string): void {
-  defaultConsole.cmds.cbuf.addMarkedText(text, CMD_MARK_SERVER);
+  cmdState.cbuf.addMarkedText(text, CMD_MARK_SERVER);
 }
 
 /**
@@ -50,7 +51,7 @@ export function cbufAddServerText(text: string): void {
  * server isn't the player's own: `"cmd"` runs too.
  */
 export function cbufAddUntrustedQCText(text: string): void {
-  defaultConsole.cmds.cbuf.addMarkedText(text, CMD_MARK_CSQC);
+  cmdState.cbuf.addMarkedText(text, CMD_MARK_CSQC);
 }
 
 /**
@@ -64,7 +65,7 @@ export function cbufInsertText(text: string, source?: string): void {
 
 /** Web-only: true when no command text is waiting (`host.ts`, startup configs). */
 export function cbufIsEmpty(): boolean {
-  return defaultConsole.cmds.cbuf.isEmpty();
+  return cmdState.cbuf.isEmpty();
 }
 
 /**
@@ -94,7 +95,7 @@ export function cmdTextSource(): string {
  * @see WinQuake/cmd.c Cmd_Argc
  */
 export function cmdArgc(): number {
-  return defaultConsole.cmds.line.argc;
+  return cmdState.line.argc;
 }
 
 /**
@@ -102,7 +103,7 @@ export function cmdArgc(): number {
  * @see WinQuake/cmd.c Cmd_Argv
  */
 export function cmdArgv(arg: number): string {
-  return defaultConsole.cmds.line.argv(arg);
+  return cmdState.line.argv(arg);
 }
 
 /**
@@ -110,7 +111,7 @@ export function cmdArgv(arg: number): string {
  * @see WinQuake/cmd.c Cmd_Args
  */
 export function cmdArgs(): string | null {
-  return defaultConsole.cmds.line.args;
+  return cmdState.line.args;
 }
 
 /**
@@ -118,7 +119,7 @@ export function cmdArgs(): string | null {
  * @see WinQuake/cmd.c Cmd_TokenizeString
  */
 export function cmdTokenizeString(text: string): void {
-  defaultConsole.cmds.line.tokenize(text);
+  cmdState.line.tokenize(text);
 }
 
 /**
