@@ -744,7 +744,7 @@ export class Edict {
   /**
    * Not in C: a MOVETYPE_PUSH entity that has been seen moving by its velocity
    * since it was spawned, which the client tells from one moved by setorigin
-   * (svPushStopWire, entity_send.ts)
+   * (svPushStopWire, pusher_stop.ts)
    */
   declare pushSeen: boolean;
   /** The pusher's stop moment last sent, in ms, 0 for none (svPushStopWire) */

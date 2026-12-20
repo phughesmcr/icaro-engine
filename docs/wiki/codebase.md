@@ -90,8 +90,12 @@ it), and only `apps/` give the engine a renderer.
   tests see.
 - Put a module's state in a typed object whose fields have TypeScript names and
   cite their C name with `@see`. Add a class only when the game needs more than
-  one, not for easier tests. Keep the `*_state.ts` files that import nothing: they
-  stop cycles.
+  one, not for easier tests. Keep the object in its module. It goes in a
+  `*_state.ts` of its own, importing nothing or close to it, only when helpers
+  the module imports also read it (`cmd_state.ts`, read by `cmd.ts` and by
+  `cmd_system.ts`, which `cmd.ts` reaches), when modules in several folders write
+  it (`host_state.ts`), or when other folders import it as a header of types and
+  constants (`world_state.ts`).
 - An `export let` is assigned only by its own module; others call a function.
 - Take a constant from the file that stands for its C header: `bspfile.ts`,
   `types.ts`, `protocol_defs.ts`, `src/server/state.ts`,
@@ -146,9 +150,6 @@ What to check when upgrading to r188 is in [renderer](renderer.md#upgrading-thre
   holds one world.
 - The browser, the headless host and the game server each build their own list of
   paks.
-- Five files in `src/server/` still import each other in a circle
-  (`client_data.ts`, `entity_send.ts`, `physics.ts`, `player.ts` and
-  `qc_overrides.ts`).
 - Finding the nearest node of a navigation graph is written twice, in
   `src/server/nav_graph.ts` and `apps/headless/agent/walk_grid.ts`. They answer
   differently, so sharing one would change behaviour.

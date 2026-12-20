@@ -1,4 +1,6 @@
 /**
+ * Origin: Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/client/pr_csqc.c
+ *
  * CSQC's view of the engine's own network entities: `deltalisten`, which lets
  * a program take over drawing the entities of a model, and `getentity`, which
  * reads one entity's lerped state.
@@ -32,8 +34,6 @@
  *   colours; any other entity has none (Icaro keeps no colormap byte for
  *   them). `GE_MINS` to `GE_LIGHT`, `GE_MODELINDEX2`, `GE_FATNESS` to
  *   `GE_RTRADIUS` and `GE_GRAVITYDIR` return zero, as in QSS.
- *
- * Origin: Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/client/pr_csqc.c
  *
  * @module
  */

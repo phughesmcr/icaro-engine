@@ -32,11 +32,17 @@ jobs:
           cache: true
 
       # Game data must never be committed: the repository tracks no pak at
-      # all (LibreQuake is fetched, see below).
-      - name: No pak tracked
+      # all (LibreQuake is fetched, see below), and nothing in the data
+      # folders .gitignore lists under apps/web/static/.
+      - name: No game data tracked
         run: |
           if git ls-files -z | tr '\0' '\n' | grep -i '\.pak$'; then
             echo "::error::No .pak may be committed"
+            exit 1
+          fi
+          data='^apps/web/static/(id1|hipnotic|rogue|quoth|ad|rerelease|mg1|mg3|dopa|ctf|music|librequake|icaro)/'
+          if git ls-files -z | tr '\0' '\n' | grep -E "$data"; then
+            echo "::error::No game data or music may be committed"
             exit 1
           fi
 

@@ -3,7 +3,7 @@
 
 import { sysError } from "../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../sim/model/bspfile.ts";
-import { conDPrintf, conPrintf, conWarning } from "../console/print.ts";
+import { conDPrintf, conWarning } from "../console/print.ts";
 import {
   NQFIX_MAXVELOCITY_LENGTH,
   sv_gameplayfix_maxvelocitylength,
@@ -100,7 +100,7 @@ import {
   Trace,
 } from "../sim/trace.ts";
 import { svStartSound } from "./messages.ts";
-import { svNotePusherThink } from "./entity_send.ts";
+import { svNotePusherThink } from "./pusher_stop.ts";
 import type { World } from "../sim/world_state.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import {
@@ -361,31 +361,6 @@ export function svPhysTestHooks(hooks: SvPhysHooks): SvPhysHooks {
     svTestentitypositionFn = hooks.svTestEntityPosition;
   }
   return prev;
-}
-
-/** @see WinQuake/sv_phys.c SV_CheckAllEnts */
-export function svCheckAllEnts(): void {
-  let check;
-
-  // see if any solid entities are inside the final position
-  check = prNextEdict(sv.edicts![0]);
-  for (let e = 1; e < sv.numEdicts; e++, check = prNextEdict(check)) {
-    if (check.free) {
-      continue;
-    }
-    if (
-      check.v.movetype === MOVETYPE_PUSH ||
-      check.v.movetype === MOVETYPE_NONE ||
-      check.v.movetype === MOVETYPE_FOLLOW ||
-      check.v.movetype === MOVETYPE_NOCLIP
-    ) {
-      continue;
-    }
-
-    if (svTestEntityPosition(sv.world, check)) {
-      conPrintf("entity in invalid position\n");
-    }
-  }
 }
 
 /**

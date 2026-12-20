@@ -158,7 +158,7 @@ function lessI64(
 
 /**
  * Runs the opcode op with the operands a, b and c on the VM's globals.
- * @see FTEQW engine/qclib/execloop.h
+ * @see FTEQW engine/qclib/execloop.h reeval (the opcode switch)
  */
 export function prExecExt(
   vm: Qcvm,

@@ -1,4 +1,6 @@
 /**
+ * Origin: Icaro; FTEQW engine/qclib/execloop.h; FTEQW engine/qclib/initlib.c; FTEQW engine/common/pr_bgcmd.c
+ *
  * QuakeC pointers for programs FTE's compiler wrote (progs version 7, or any
  * program with its opcodes): a pointer is a byte address in one 32-bit space
  * the active VM owns, and every access is checked against that VM's memory.
@@ -17,8 +19,6 @@
  * Arithmetic within a region is linear, as `OP_ADD_PIW` and `OP_GLOBALADDRESS`
  * need. Id's pointers (`OP_ADDRESS` in a version 6 program) are not these:
  * exec.ts keeps them as they were.
- *
- * Origin: Icaro; FTEQW engine/qclib/execloop.h; FTEQW engine/qclib/initlib.c; FTEQW engine/common/pr_bgcmd.c
  *
  * @module
  */

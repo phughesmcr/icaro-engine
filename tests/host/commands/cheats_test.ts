@@ -92,6 +92,11 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     assertEqual(has(FL_NOTARGET), false, "notarget toggles");
     run("notarget 0");
     assertEqual(has(FL_NOTARGET), false, "notarget 0 stays off");
+    assertEqual(
+      run("notarget 1 2"),
+      "notarget [value] : toggle notarget mode. values: 0 = off, 1 = on\n",
+      "notarget usage",
+    );
 
     // give a: armour type follows the amount, replacing the old armour bit
     const armor = q.IT_ARMOR1 | q.IT_ARMOR2 | q.IT_ARMOR3;

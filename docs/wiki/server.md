@@ -30,7 +30,8 @@ developer tools.
   - The world: `physics.ts`, `pmove_driver.ts` (walking players), `player.ts`,
     `monster_move.ts`, `qc_overrides.ts` (a mod's own player physics).
   - What clients are sent: `datagram.ts`, `entity_send.ts`, `entity_delta.ts`,
-    `pvs.ts`, `client_data.ts`.
+    `pvs.ts`, `client_data.ts`, `pusher_stop.ts` (where a pusher stops, for
+    prediction).
   - Its life: `server_init.ts`, `spawn.ts` (a new level), `signon.ts` (a client
     joining) and `client_drop.ts` (one leaving).
   - A room's fixed tick: `room_clock.ts`.

@@ -46,7 +46,10 @@
     ]
   },
   "lint": {
-    "plugins": ["./tools/lint/unhandled_async.js"],
+    "plugins": [
+      "./tools/lint/unhandled_async.js",
+      "./tools/lint/source_header.js"
+    ],
     "include": [
       "apps/web/sw.js",
       "tools/client-build/",

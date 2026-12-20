@@ -175,8 +175,17 @@ Deno.test("a guest can't pause; the loopback player can", async () => {
       true,
       "guest told",
     );
+    const rd = server.sv.reliableDatagram;
+    const setpause = (on) => [24, on].join(); // svc_setpause, the byte
+    const tail = () =>
+      Array.from(rd.data.subarray(Math.max(0, rd.cursize - 2), rd.cursize))
+        .join();
     runAs(hostClient, "pause");
-    assertEqual(server.sv.paused, 1, "host pauses");
+    assertEqual(server.sv.paused, true, "host pauses");
+    assertEqual(tail(), setpause(1), "tells everyone");
+    runAs(hostClient, "pause");
+    assertEqual(server.sv.paused, false, "host unpauses");
+    assertEqual(tail(), setpause(0), "tells everyone");
     server.sv.paused = false;
     cvar.cvarSet("pausable", "0");
     runAs(hostClient, "pause");
