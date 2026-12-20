@@ -269,6 +269,51 @@ export function prPtrFill(dst: number, v: number, n: number): void {
   for (let i = 0; i < n; i++) setByteAt(rOfs + i, v);
 }
 
+/** Checks the n bytes at p, so a builtin can refuse before it moves any */
+export function prPtrCheck(p: number, n: number, write: boolean): void {
+  resolve(p, n, write);
+}
+
+/**
+ * Writes the low bytes of text's n characters from index from at p (fread).
+ * The range is checked first, so it all goes or none.
+ */
+export function prPtrWriteChars(
+  p: number,
+  text: string,
+  from: number,
+  n: number,
+): void {
+  if (n === 0) return;
+  resolve(p, n, true);
+  for (let i = 0; i < n; i++) setByteAt(rOfs + i, text.charCodeAt(from + i));
+}
+
+// The characters prPtrReadChars builds a string from at a time
+const CHARS_CHUNK = 8192;
+const charsScratch = new Uint8Array(CHARS_CHUNK);
+
+/**
+ * The n bytes at p as a string of one character a byte (fwrite). The range
+ * is checked first.
+ */
+export function prPtrReadChars(p: number, n: number): string {
+  if (n === 0) return "";
+  resolve(p, n, false);
+  let text = "";
+  for (let done = 0; done < n; done += CHARS_CHUNK) {
+    const count = Math.min(CHARS_CHUNK, n - done);
+    for (let i = 0; i < count; i++) charsScratch[i] = byteAt(rOfs + done + i);
+    text += String.fromCharCode.apply(
+      null,
+      (count === CHARS_CHUNK ?
+        charsScratch :
+        charsScratch.subarray(0, count)) as unknown as number[],
+    );
+  }
+  return text;
+}
+
 // The heap. Blocks are 4-byte aligned and zeroed when handed out. A pointer
 // may reach any byte of the heap, not only its own block, as in FTE, whose
 // arena check is the whole of the memory it has handed out.
