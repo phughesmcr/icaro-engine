@@ -133,6 +133,24 @@ Deno.test("begin right after prespawn is ignored", () => {
   assert(peer.client.spawned, "begin after spawn");
 });
 
+Deno.test("a repeated prespawn or spawn is ignored and doesn't spawn the player again", () => {
+  connectUpTo(3);
+  send("prespawn");
+  send("spawn");
+  step(2);
+  assertEquals(signonnums(), [], "no second signon");
+  assertEquals(peer.client.signonStage, 2, "the stage wasn't rewound");
+  send("begin");
+  step(1);
+  assert(peer.client.spawned, "begin after the first spawn");
+
+  // the next level starts it over: the stage is 0 again
+  changeLevel(GD_BASE_MAPS.next);
+  peer.reliable.length = 0;
+  assertEquals(signOn(), [1, 2, 3], "the whole signon, once, in order");
+  assert(peer.client.spawned, "then the client is in the game");
+});
+
 Deno.test("the serverinfo waits for the answer over several level changes", () => {
   connectUpTo(3);
   changeLevel(GD_BASE_MAPS.next);

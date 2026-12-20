@@ -378,7 +378,8 @@ export class Client {
   declare signonOwed: boolean;
   /**
    * Not in C: how far it has signed on to this level: 0 sent the serverinfo,
-   * 1 prespawn taken, 2 spawn taken. spawn needs 1 and begin 2.
+   * 1 prespawn taken, 2 spawn taken, 3 begin taken. Each command needs the
+   * stage before it (prespawn 0, spawn 1, begin 2); a serverinfo sets 0.
    */
   declare signonStage: number;
   /** Not in C: its serverinfo waits for that answer (svStartSignon) */
