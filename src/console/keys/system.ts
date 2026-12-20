@@ -51,7 +51,7 @@ import {
   type KeyTables,
 } from "./tables.ts";
 import { type KeyBindingCommandArgs, KeyBindings } from "./bindings.ts";
-import { KeyEditor, type KeyHistoryDefaultStore } from "./editor.ts";
+import { KeyEditor, type KeyHistoryStorage } from "./editor.ts";
 
 /** Subset of `ClientStatic` read by keyboard dispatch. */
 interface KeyClientStatic {
@@ -173,8 +173,8 @@ interface KeySystemOptions {
   menuHooks?: KeyMenuHooks;
   /** Fatal error handler (`sysError`; defaults to throwing `Error`). */
   fatalError?: (message: string) => never;
-  /** Default history persistence adapter used when no custom store is set. */
-  defaultHistoryStore?: KeyHistoryDefaultStore;
+  /** Initial history persistence adapter (`null` or absent: none). */
+  historyStorage?: KeyHistoryStorage | null;
   /** Structural document/clipboard host for paste events and fallback reads. */
   clipboardHost?: KeyClipboardHost;
 }
@@ -288,7 +288,7 @@ export class KeySystem {
         }
       },
       requestClipboardPaste: () => this.pasteFromClipboard(),
-      defaultHistoryStore: options.defaultHistoryStore,
+      historyStorage: options.historyStorage,
     });
 
     this.#boundPasteHandler = (event: KeyPasteEvent): void => {
