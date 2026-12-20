@@ -1695,6 +1695,7 @@ export class PakFileSystem {
    * base path as a virtual file (`pathId: 0`).
    */
   async #probeLoose(basePath: string, name: string): Promise<boolean> {
+    if (UNSAFE_LOOSE_NAME.test(name)) return false;
     const gamedir = this.#gameDirAt(basePath);
     if (gamedir === null) {
       return await this.preloadLooseFile(name, basePath + name, true);
@@ -1717,6 +1718,9 @@ export class PakFileSystem {
    * base paths for it. The search path is walked once.
    */
   async #ensureOneFile(filename: string): Promise<boolean> {
+    // A name a map or QuakeC builds (`maps/<level>.bsp`) must not read beside
+    // the data directory: it is joined onto a base path to probe it
+    if (UNSAFE_LOOSE_NAME.test(filename)) return false;
     const search = filename.toLowerCase();
     const found = this.#locate(search, filename);
     if (found !== null && "gamedir" in found) {
