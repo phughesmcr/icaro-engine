@@ -66,7 +66,8 @@ import {
   MOVETYPE_PUSH,
 } from "../sim/edict_constants.ts";
 import { prExtfields } from "../vm/edict.ts";
-import { type Edict, MAX_ENT_LEAFS, prEdictToProg } from "../vm/progs.ts";
+import { type Edict, prEdictToProg } from "../vm/progs.ts";
+import { svNoDrawToClient, svTouchesPVS } from "./pvs.ts";
 import { svCsqcActive, svCsqcIsEntity } from "./csqc.ts";
 import { svPlayerTickOrigin } from "./player.ts";
 import { qcvm } from "../vm/progs_state.ts";
@@ -100,16 +101,9 @@ import { EntityState } from "../sim/entity_types.ts";
  * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
  */
 function svHiddenFromClient(ent: Edict, viewer: number): boolean {
+  if (svNoDrawToClient(ent, viewer)) return true;
   const fields = prExtfields;
   const accessor = ent._fieldAccessor;
-  if (
-    fields.nodrawtoclient >= 0 &&
-    accessor.getInt32(fields.nodrawtoclient) === viewer
-  ) return true;
-  if (fields.drawonlytoclient >= 0) {
-    const only = accessor.getInt32(fields.drawonlytoclient);
-    if (only !== 0 && only !== viewer) return true;
-  }
   if (
     fields.viewmodelforclient >= 0 &&
     accessor.getInt32(fields.viewmodelforclient) !== 0
@@ -185,21 +179,7 @@ export function svWriteEntitiesToClient(
     }
 
     // PVS check - ignore if not touching a PV leaf
-    let visible = false;
-    for (let i = 0; i < ent.numLeafs; i++) {
-      const leafnum = ent.leafnums[i];
-      if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) {
-        visible = true;
-        break;
-      }
-    }
-
-    // C skips the entity here even when it touches MAX_ENT_LEAFS leafs,
-    // where svFindTouchedLeafs stopped counting and the visible leaf may
-    // be one it never recorded. Like Ironwail (ericw), always send those.
-    if (!visible && ent.numLeafs < MAX_ENT_LEAFS) {
-      continue;
-    }
+    if (!svTouchesPVS(ent, pvs)) continue;
     if (svHiddenFromClient(ent, viewer)) continue;
 
     //johnfitz -- alpha (Ironwail sv_main.c SV_WriteEntitiesToClient)
@@ -532,18 +512,7 @@ export function svWritePlayersToClient(
       if (svHiddenFromClient(ent, prEdictToProg(clent))) continue;
 
       // Check PVS - skip if not visible
-      let i;
-      for (i = 0; i < ent.numLeafs; i++) {
-        const leafnum = ent.leafnums[i];
-        if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) {
-          break;
-        }
-      }
-
-      // Ironwail's MAX_ENT_LEAFS exception, as in SV_WriteEntitiesToClient
-      if (i === ent.numLeafs && ent.numLeafs < MAX_ENT_LEAFS) {
-        continue; // not visible
-      }
+      if (!svTouchesPVS(ent, pvs)) continue;
     }
 
     // leave room for this player and an empty packetentities after it;
