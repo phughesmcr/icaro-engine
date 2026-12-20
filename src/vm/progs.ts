@@ -298,7 +298,7 @@ export class EdictFieldAccessor {
     // The view's own range, not the buffer's: once edicts share one block
     // (prAllocEdicts), a view past this accessor's end would be the next row's.
     if (ofs < 0 || ofs + 3 > this._length) {
-      throw new RangeError(
+      throw new PRVectorRangeError(
         `getVector: offset ${ofs} is outside ${this._length} words`,
       );
     }
@@ -1345,6 +1345,19 @@ export function prEdictString(e: Edict, o: number): string {
 }
 
 // prGlobalEdict, prGlobalEdictNum (G_EDICT, G_EDICTNUM) - read edict from globals
+
+/**
+ * A vector read or written outside an accessor's words (EdictFieldAccessor.getVector).
+ * prExecuteProgram makes it a prRunError, which this module can't call. Not
+ * every RangeError is one: V8 raises it for a stack overflow or an array length
+ * as well, which are engine bugs and stay exceptions.
+ */
+export class PRVectorRangeError extends RangeError {
+  constructor(message: string) {
+    super(message);
+    this.name = "PRVectorRangeError";
+  }
+}
 
 /**
  * A builtin's edict argument or global that names no edict. prExecuteProgram makes it

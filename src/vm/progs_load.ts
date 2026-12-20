@@ -14,6 +14,9 @@ import {
   DEF_SAVEGLOBAL,
   DFunction,
   DPrograms,
+  ev_pointer,
+  ev_vector,
+  ev_void,
   MAX_PARMS,
   OP_ADDRESS,
   OP_BITOR,
@@ -48,6 +51,7 @@ import {
   OP_UNUSED,
   OPX_ADDRESS,
   OPX_STOREP_V,
+  prDefType,
   PROG_EXTENDEDVERSION,
   PROG_SECONDARYVERSION16,
   PROG_SECONDARYVERSION32,
@@ -384,6 +388,56 @@ function prParseDefs(
 }
 
 /**
+ * Not in C, which trusts the file: the message for the first def of defs whose
+ * words (a vector's three) lie outside the limit words of what it indexes, or
+ * null. A def of a type the engine never reads through (void, pointer, a
+ * number that is none) may name any offset.
+ */
+function prDefsError(defs: DDef[], limit: number, what: string): string | null {
+  for (let i = 0; i < defs.length; i++) {
+    const def = defs[i];
+    const type = prDefType(def.type);
+    if (type === ev_void || type === ev_pointer || type === -1) continue;
+    const words = type === ev_vector ? 3 : 1;
+    if (def.ofs + words > limit) {
+      return "progs.dat " + what + " def " + i + " (" + def.ofs +
+        ") is outside the " + limit + " " + what + "s";
+    }
+  }
+  return null;
+}
+
+/**
+ * Not in C, which trusts the file: the message for the first QuakeC function
+ * whose locals or parms the engine can't copy, or null. Its locals are
+ * globals, so they must lie in the globals (id's qcc makes them so), and
+ * prEnterFunction loops over its numparms (a negative one, fteqcc's mark of a
+ * function with a variable number of parms, copies none), so a huge number
+ * would hang it. A builtin's record is not read.
+ */
+function prFunctionsError(
+  functions: DFunction[],
+  numglobals: number,
+): string | null {
+  for (let i = 0; i < functions.length; i++) {
+    const f = functions[i];
+    if (f.firstStatement <= 0) continue; // empty, or a builtin
+    if (
+      f.locals < 0 || f.parmStart < 0 || f.parmStart + f.locals > numglobals
+    ) {
+      return "progs.dat function " + i + " has its " + f.locals +
+        " locals at " + f.parmStart + ", outside the " + numglobals +
+        " globals";
+    }
+    if (f.numparms > MAX_PARMS) {
+      return "progs.dat function " + i + " has " + f.numparms +
+        " parms, more than " + MAX_PARMS;
+    }
+  }
+  return null;
+}
+
+/**
  * The tables of a progs file whose header the caller has checked, or the
  * message of the error in them
  */
@@ -403,6 +457,26 @@ export function prParseProgs(
     return "PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL";
   }
 
+  const fieldError = prDefsError(fielddefs, header.entityfields, "field");
+  if (fieldError !== null) return fieldError;
+
+  const globaldefs = prParseDefs(
+    view,
+    header.ofsGlobaldefs,
+    header.numglobaldefs,
+    header.bits,
+  );
+  const globalError = prDefsError(globaldefs, header.numglobals, "global");
+  if (globalError !== null) return globalError;
+
+  const functions = prParseFunctions(
+    view,
+    header.ofsFunctions,
+    header.numfunctions,
+  );
+  const functionError = prFunctionsError(functions, header.numglobals);
+  if (functionError !== null) return functionError;
+
   const code = prParseStatements(
     view,
     header.ofsStatements,
@@ -421,17 +495,8 @@ export function prParseProgs(
     crc: prFileCRC(fileData),
     strings: new Uint8Array(fileData, header.ofsStrings, header.numstrings),
     code,
-    functions: prParseFunctions(
-      view,
-      header.ofsFunctions,
-      header.numfunctions,
-    ),
-    globaldefs: prParseDefs(
-      view,
-      header.ofsGlobaldefs,
-      header.numglobaldefs,
-      header.bits,
-    ),
+    functions,
+    globaldefs,
     fielddefs,
     globals: new Uint8Array(
       fileData,

@@ -26,7 +26,7 @@
 import { conPrintf } from "../console/print.ts";
 import { MAX_EDICTS } from "../sim/limits.ts";
 import {
-  prEdicts,
+  prEdictTable,
   qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
@@ -81,7 +81,9 @@ function resolve(p: number, len: number, write: boolean): void {
     const off = p & 0x7FFFFFFF;
     const index = off >>> shift;
     const byte = off & ((1 << shift) - 1);
-    const edicts = prEdicts();
+    // not prEdicts(), whose plain Error with no map loaded would kill the room
+    const edicts = prEdictTable().edicts;
+    if (edicts === null) fault(p, len, write);
     const ed = index < edicts.length ? edicts[index] : undefined;
     if (ed === undefined) fault(p, len, write);
     const words = ed._intView;
