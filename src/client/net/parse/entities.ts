@@ -101,10 +101,11 @@ import { clPublishEntityExt } from "./entity_ext.ts";
  * Deliberate deviation: QuakeSpasm and Ironwail don't check a baseline's
  * index (they index model_precache past its end), and QW's packet entities
  * read a byte. Here a larger one would leave `undefined` in ent.model, which
- * the renderer reads as a model.
+ * the renderer reads as a model. So would the -1 of a read past the end, which
+ * C lets through to the bad read after the command.
  */
 function clCheckModnum(modnum: number): void {
-  if (modnum >= MAX_MODELS) {
+  if (modnum < 0 || modnum >= MAX_MODELS) {
     clientHostCalls.hostError("CL_ParseModel: bad modnum");
   }
 }
@@ -488,8 +489,20 @@ const bitcounts = new Int32Array(16);
 /** Reset by svc_serverinfo (C: warn_about_nehahra_protocol) */
 export const clNehahra = { warn: true };
 
-/** @see WinQuake/cl_parse.c CL_ParseUpdate */
-export function clParseUpdate(bits: number): void {
+/**
+ * An entity update: a fast update's command byte, less its high bit, is
+ * `bits`. `fitz` is PROTOCOL_FITZQUAKE and PROTOCOL_RMQ's layout: the
+ * U_EXTEND1 and U_EXTEND2 bytes, and alpha, scale, a second frame and model
+ * byte and the lerp finish time after the angles. Otherwise it is NetQuake
+ * 15's, where bit 15 is Nehahra's U_TRANS.
+ *
+ * Deviation: Ironwail branches on cl.protocol. Here the reader's fast-update
+ * handler (svc.ts) passes the layout, since its handler table is what selects
+ * the protocol (cl clear zeroes cl.protocol and leaves the table). Not
+ * ported: ST_FRAMETIME (types.ts has no such synctype).
+ * @see Ironwail Quake/cl_parse.c CL_ParseUpdate
+ */
+export function clParseUpdate(bits: number, fitz: boolean): void {
   if (cls.signon === SIGNONS - 1) {
     // first update is the final signon stage
     cls.signon = SIGNONS;
@@ -497,9 +510,19 @@ export function clParseUpdate(bits: number): void {
   }
 
   if (bits & U_MOREBITS) {
-    const i = msgReadByte();
-    bits |= i << 8;
+    bits |= msgReadByte() << 8;
   }
+
+  //johnfitz -- PROTOCOL_FITZQUAKE
+  if (fitz) {
+    if (bits & U_EXTEND1) {
+      bits |= msgReadByte() << 16;
+    }
+    if (bits & U_EXTEND2) {
+      bits |= msgReadByte() << 24;
+    }
+  }
+  //johnfitz
 
   let num;
   if (bits & U_LONGENTITY) {
@@ -534,33 +557,8 @@ export function clParseUpdate(bits: number): void {
   let modnum;
   if (bits & U_MODEL) {
     modnum = msgReadByte();
-    if (modnum >= MAX_MODELS) {
-      clientHostCalls.hostError("CL_ParseModel: bad modnum");
-    }
   } else {
     modnum = ent.baseline.modelindex;
-  }
-
-  const model = cl.modelPrecache[modnum];
-  if (model !== ent.model) {
-    ent.model = model;
-    // automatic animation (torches, etc) can be either all together
-    // or randomized
-    if (model != null) {
-      if (model.synctype === 1) { // ST_RAND
-        ent.syncbase = (Math.random() * 0x7fff | 0) / 0x7fff;
-      } else {
-        ent.syncbase = 0.0;
-      }
-    } else {
-      forcelink = true; // hack to make null model players work
-    }
-
-    if (num > 0 && num <= cl.maxclients) {
-      clTranslatePlayerSkin(num - 1);
-    }
-
-    ent.lerpflags |= LERP_RESETANIM; //johnfitz -- don't lerp animation across model changes
   }
 
   if (bits & U_FRAME) {
@@ -610,10 +608,6 @@ export function clParseUpdate(bits: number): void {
     ent.effects = ent.baseline.effects;
   }
 
-  // NetQuake 15 has no U_ALPHA (Fitz/Ironwail): keep the baseline's
-  ent.alpha = ent.baseline.alpha;
-  ent.scale = ent.baseline.scale; // nor U_SCALE (QuakeSpasm cl_parse.c)
-
   // shift the known values for interpolation
   vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
   vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
@@ -651,184 +645,7 @@ export function clParseUpdate(bits: number): void {
     ent.msgAngles[0][2] = ent.baseline.angles[2];
   }
 
-  // U_NOLERP is QS's U_STEP: the server sends it for MOVETYPE_STEP
-  if (bits & U_NOLERP) {
-    ent.lerpflags |= LERP_MOVESTEP; //johnfitz -- lerping for movetype_step entities
-    ent.forcelink = true;
-  } else {
-    ent.lerpflags &= ~LERP_MOVESTEP;
-  }
-
-  // A protocol 15 stream that sets bit 15 is Nehahra's: floats for the
-  // transparency follow (QuakeSpasm and Ironwail CL_ParseUpdate)
-  if (cl.protocol === PROTOCOL_VERSION && (bits & U_TRANS) !== 0) {
-    if (clNehahra.warn) {
-      conWarning("nonstandard update bit, assuming Nehahra protocol\n");
-      clNehahra.warn = false;
-    }
-    const a = msgReadFloat();
-    const b = msgReadFloat(); // alpha
-    if (a === 2) msgReadFloat(); // fullbright, which QuakeSpasm drops too
-    ent.alpha = entAlphaEncode(b);
-  }
-
-  if (forcelink) {
-    // didn't have an update last message
-    vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
-    vectorCopy(ent.msgOrigins[0], ent.origin);
-    vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
-    vectorCopy(ent.msgAngles[0], ent.angles);
-    ent.forcelink = true;
-  }
-}
-
-/**
- * Ironwail's CL_ParseUpdate under PROTOCOL_FITZQUAKE and PROTOCOL_RMQ: the
- * U_EXTEND1 and U_EXTEND2 bytes, and alpha, scale, a second frame and model
- * byte and the lerp finish time after the angles. The model is looked up
- * after U_MODEL2, as in Ironwail. Not ported: ST_FRAMETIME (types.ts has
- * no such synctype).
- */
-export function clParseUpdateFitz(bits: number) {
-  if (cls.signon === SIGNONS - 1) {
-    // first update is the final signon stage
-    cls.signon = SIGNONS;
-    clState.clSignonReply();
-  }
-
-  if (bits & U_MOREBITS) {
-    bits |= msgReadByte() << 8;
-  }
-
-  //johnfitz -- PROTOCOL_FITZQUAKE
-  if (bits & U_EXTEND1) {
-    bits |= msgReadByte() << 16;
-  }
-  if (bits & U_EXTEND2) {
-    bits |= msgReadByte() << 24;
-  }
-  //johnfitz
-
-  let num;
-  if (bits & U_LONGENTITY) {
-    num = msgReadShort();
-  } else {
-    num = msgReadByte();
-  }
-
-  const ent = clEntityNum(num);
-
-  for (let i = 0; i < 16; i++) {
-    if (bits & (1 << i)) {
-      bitcounts[i]++;
-    }
-  }
-
-  let forcelink;
-  if (ent.msgtime !== cl.mtime[1]) {
-    forcelink = true; // no previous frame to lerp from
-  } else {
-    forcelink = false;
-  }
-
-  //johnfitz -- lerping
-  if (ent.msgtime + 0.2 < cl.mtime[0]) { //more than 0.2 seconds since the last message (most entities think every 0.1 sec)
-    ent.lerpflags |= LERP_RESETANIM; //if we missed a think, we'd be lerping from the wrong frame
-  }
-  //johnfitz
-
-  ent.msgtime = cl.mtime[0];
-
-  let modnum;
-  if (bits & U_MODEL) {
-    modnum = msgReadByte();
-  } else {
-    modnum = ent.baseline.modelindex;
-  }
-
-  if (bits & U_FRAME) {
-    ent.frame = msgReadByte();
-  } else {
-    ent.frame = ent.baseline.frame;
-  }
-
-  let i;
-  if (bits & U_COLORMAP) {
-    i = msgReadByte();
-  } else {
-    i = ent.baseline.colormap;
-  }
-  if (i === 0) {
-    ent.colormap = 0; // vid.colormap
-  } else {
-    // Deviation: Sys_Error in C (see CL_ParseUpdate)
-    if (i < 0 || i > cl.maxclients) {
-      clientHostCalls.hostError(
-        "CL_ParseUpdate: colormap " + i + " >= cl.maxclients (entity " + num +
-          ")",
-      );
-    }
-
-    ent.colormap = i;
-  }
-
-  let skin;
-  if (bits & U_SKIN) {
-    skin = msgReadByte();
-  } else {
-    skin = ent.baseline.skin;
-  }
-  if (skin !== ent.skinnum) {
-    ent.skinnum = skin;
-    if (num > 0 && num <= cl.maxclients) {
-      clTranslatePlayerSkin(num - 1);
-    }
-  }
-
-  if (bits & U_EFFECTS) {
-    ent.effects = msgReadByte();
-  } else {
-    ent.effects = ent.baseline.effects;
-  }
-
-  // shift the known values for interpolation
-  vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
-  vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
-
-  if (bits & U_ORIGIN1) {
-    ent.msgOrigins[0][0] = msgReadCoord();
-  } else {
-    ent.msgOrigins[0][0] = ent.baseline.origin[0];
-  }
-  if (bits & U_ANGLE1) {
-    ent.msgAngles[0][0] = msgReadAngle();
-  } else {
-    ent.msgAngles[0][0] = ent.baseline.angles[0];
-  }
-
-  if (bits & U_ORIGIN2) {
-    ent.msgOrigins[0][1] = msgReadCoord();
-  } else {
-    ent.msgOrigins[0][1] = ent.baseline.origin[1];
-  }
-  if (bits & U_ANGLE2) {
-    ent.msgAngles[0][1] = msgReadAngle();
-  } else {
-    ent.msgAngles[0][1] = ent.baseline.angles[1];
-  }
-
-  if (bits & U_ORIGIN3) {
-    ent.msgOrigins[0][2] = msgReadCoord();
-  } else {
-    ent.msgOrigins[0][2] = ent.baseline.origin[2];
-  }
-  if (bits & U_ANGLE3) {
-    ent.msgAngles[0][2] = msgReadAngle();
-  } else {
-    ent.msgAngles[0][2] = ent.baseline.angles[2];
-  }
-
-  //johnfitz -- lerping for movetype_step entities
+  //johnfitz -- lerping for movetype_step entities (U_NOLERP is QS's U_STEP)
   if (bits & U_NOLERP) {
     ent.lerpflags |= LERP_MOVESTEP;
     ent.forcelink = true;
@@ -836,36 +653,51 @@ export function clParseUpdateFitz(bits: number) {
     ent.lerpflags &= ~LERP_MOVESTEP;
   }
 
-  //johnfitz -- PROTOCOL_FITZQUAKE
-  if (bits & U_ALPHA) {
-    ent.alpha = msgReadByte();
+  //johnfitz -- PROTOCOL_FITZQUAKE and PROTOCOL_NEHAHRA
+  if (fitz) {
+    if (bits & U_ALPHA) {
+      ent.alpha = msgReadByte();
+    } else {
+      ent.alpha = ent.baseline.alpha;
+    }
+    if (bits & U_SCALE) {
+      ent.scale = msgReadByte();
+    } else {
+      ent.scale = ent.baseline.scale;
+    }
+    if (bits & U_FRAME2) {
+      ent.frame = (ent.frame & 0x00FF) | (msgReadByte() << 8);
+    }
+    if (bits & U_MODEL2) {
+      modnum = (modnum & 0x00FF) | (msgReadByte() << 8);
+    }
+    if (bits & U_LERPFINISH) {
+      ent.lerpfinish = ent.msgtime + msgReadByte() / 255;
+      ent.lerpflags |= LERP_FINISH;
+    } else {
+      ent.lerpflags &= ~LERP_FINISH;
+    }
   } else {
     ent.alpha = ent.baseline.alpha;
-  }
-  if (bits & U_SCALE) {
-    ent.scale = msgReadByte();
-  } else {
     ent.scale = ent.baseline.scale;
-  }
-  if (bits & U_FRAME2) {
-    ent.frame = (ent.frame & 0x00FF) | (msgReadByte() << 8);
-  }
-  if (bits & U_MODEL2) {
-    modnum = (modnum & 0x00FF) | (msgReadByte() << 8);
-  }
-  if (bits & U_LERPFINISH) {
-    ent.lerpfinish = ent.msgtime + msgReadByte() / 255;
-    ent.lerpflags |= LERP_FINISH;
-  } else {
-    ent.lerpflags &= ~LERP_FINISH;
+    // A protocol 15 stream that sets bit 15 is Nehahra's: floats for the
+    // transparency follow (QuakeSpasm and Ironwail CL_ParseUpdate)
+    if (cl.protocol === PROTOCOL_VERSION && (bits & U_TRANS) !== 0) {
+      if (clNehahra.warn) {
+        conWarning("nonstandard update bit, assuming Nehahra protocol\n");
+        clNehahra.warn = false;
+      }
+      const a = msgReadFloat();
+      const b = msgReadFloat(); // alpha
+      if (a === 2) msgReadFloat(); // fullbright, which QuakeSpasm drops too
+      ent.alpha = entAlphaEncode(b);
+    }
   }
   //johnfitz
 
   // Deviation: Ironwail checks only the U_MODEL byte; the check moves here
   // so it covers U_MODEL2 too
-  if (modnum >= MAX_MODELS) {
-    clientHostCalls.hostError("CL_ParseModel: bad modnum");
-  }
+  clCheckModnum(modnum);
 
   //johnfitz -- moved here from above
   const model = cl.modelPrecache[modnum];
@@ -873,7 +705,7 @@ export function clParseUpdateFitz(bits: number) {
     ent.model = model;
     // automatic animation (torches, etc) can be either all together
     // or randomized
-    if (model != null) {
+    if (model !== null) {
       if (model.synctype === 1) { // ST_RAND
         ent.syncbase = (Math.random() * 0x7fff | 0) / 0x7fff;
       } else {
