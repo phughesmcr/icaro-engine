@@ -35,7 +35,7 @@ export const NET_COLUMN_INVALID = 3;
 /** A snapshot the server held back (svc_chokecount) */
 export const NET_COLUMN_CHOKED = 4;
 /** Arrived, but our own queue dropped it unread: neither lost nor graphed */
-export const NET_COLUMN_SKIPPED = 5;
+const NET_COLUMN_SKIPPED = 5;
 
 /** A socket's counters, indexed by sequence & (NET_TIMINGS - 1) */
 class NetDiag {

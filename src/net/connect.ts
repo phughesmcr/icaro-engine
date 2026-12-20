@@ -102,7 +102,7 @@ export class NetConnectAttempt<Pipe extends { close(): void }> {
   }
 
   wait<T>(promise: Promise<T>): Promise<T> {
-    if (promise != null && typeof promise.catch === "function") {
+    if (typeof promise.catch === "function") {
       promise.catch(() => {});
     }
 
@@ -117,14 +117,20 @@ export class NetConnectAttempt<Pipe extends { close(): void }> {
   }
 }
 
-/** A caught value's message */
-export function netErrorMessage(e: unknown): unknown {
-  if (e === null || e === undefined) {
-    throw new TypeError(
-      "Cannot read properties of " + e + " (reading 'message')",
-    );
+/**
+ * A printable message for any caught value: an object's `message`, a thrown
+ * string as it is, else the value's string form (a bare `reject()` gives
+ * "undefined"). Never throws.
+ */
+export function netErrorMessage(e: unknown): string {
+  if (typeof e === "object" && e !== null && "message" in e) {
+    return String(e.message);
   }
-  return typeof e === "object" && "message" in e ? e.message : undefined;
+  try {
+    return String(e);
+  } catch {
+    return "unknown error";
+  }
 }
 
 /**
