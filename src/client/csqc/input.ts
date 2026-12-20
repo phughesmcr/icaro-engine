@@ -55,10 +55,10 @@ import {
   clGetIncomingSequence,
   clGetOutgoingSequence,
   clientMove,
-  clientMovevars,
   clRunPlayerPhysics,
   PlayerState,
 } from "../predict/prediction.ts";
+import { clientMovevars } from "../predict/movevars.ts";
 import {
   BUTTON_JUMP,
   type PlayerMove,
