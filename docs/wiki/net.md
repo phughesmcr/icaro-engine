@@ -79,5 +79,6 @@ Pausing a demo, and its speed and rewind, are on [client](client.md).
 
 ## Design notes
 
-[protocol-design](../design/protocol-design.md): the other engines' extensions,
-and why each protocol has its own reader.
+[protocol-design](../design/protocol-design.md): Icaro's two layers of messages,
+the hello, why each protocol has its own reader, and the game profiles still to
+build.

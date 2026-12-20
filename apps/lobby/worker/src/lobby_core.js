@@ -1,8 +1,8 @@
 // The lobby Durable Object's logic, without the Workers-only parts
 // (worker.js holds those), so Deno tests can drive it with a fake ctx.
 // The room table and the signal relay are apps/lobby/lobby_rtc.ts, and
-// ../../local_lobby.ts runs this class on a developer's machine. Design: docs/design/browser-hosted-rooms.md, "Signalling and
-// the lobby".
+// ../../local_lobby.ts runs this class on a developer's machine. How it works: docs/wiki/netplay.md, "How a
+// browser hosts".
 //
 // The object hibernates between messages and loses its memory, so each
 // socket's session state lives in its attachment ({ sid, record }) and the

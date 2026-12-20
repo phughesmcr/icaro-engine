@@ -1,4 +1,4 @@
-// The base's player model (docs/base-content.md, step 6): the generator is
+// The base's player model (docs/wiki/base-content.md): the generator is
 // deterministic, its frames are the QuakeC's, the mesh is wound the way
 // Quake's are, the skin has the player's colour ranges, and the engine's
 // alias model loader reads it (mesh and skin) as the client does.

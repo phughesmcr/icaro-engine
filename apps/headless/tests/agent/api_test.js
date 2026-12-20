@@ -5,7 +5,7 @@ import {
   assertThrows,
 } from "../../../../tests/support/assert.ts";
 import { menuState } from "../../../../src/ui/menu/menu_state.ts";
-import { keyState } from "../../../../src/console/keys/key_state.ts"; // Tests for apps/headless/agent/api.ts, the web-only agent API (docs/design/agent-interface.md):
+import { keyState } from "../../../../src/console/keys/key_state.ts"; // Tests for apps/headless/agent/api.ts, the web-only agent API (docs/wiki/agent.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
 

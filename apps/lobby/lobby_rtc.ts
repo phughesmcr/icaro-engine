@@ -1,7 +1,7 @@
 // Lobby for browser-hosted rooms: the state machine behind the Cloudflare
 // lobby Worker (apps/lobby/worker/) and the local lobby (local_lobby.ts).
-// The design is docs/design/browser-hosted-rooms.md,
-// "Signalling and the lobby". New module, with no C counterpart.
+// How it works is on docs/wiki/netplay.md,
+// "How a browser hosts". New module, with no C counterpart.
 //
 // A browser tab hosts a room by sending LOBBY_HOST on a lobby socket it keeps
 // open; the room lasts as long as that socket and its heartbeats. A host that

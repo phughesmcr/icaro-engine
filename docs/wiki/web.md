@@ -51,6 +51,16 @@ player's own data, and joining a room by its code. Someone who has played on the
 device before skips it when nothing needs downloading; `?launcher=1` shows it
 anyway.
 
+What a launch starts (`introWant`), first match wins: `?base=`; `?game=`, which
+means id's data; `?room=` alone, which means Icaro's base until the lobby says
+what the room runs; `?connect=` or `?map=`, which mean LibreQuake; the last pick
+on the launcher or in Game data (`icaro_content`); LibreQuake for someone who
+has played here (`icaro_played`, written only by a click); and Icaro's base on a
+first visit. A link that wants id's data when none is stored offers LibreQuake
+and takes the player's paks. On a local development host the page first asks the
+dev server, with a HEAD, for id1's paks in the data folder, and they count as
+stored.
+
 Icaro's base has no attract demos, so the page starts its `start` map as a
 single-player game (`?listen=` keeps the game's mode), once the startup configs
 have run. It does not when the link says what to play (`?map=`, `?room=`,
@@ -184,6 +194,6 @@ after changing its sources.
 
 ## Design notes
 
-[librequake-content](../librequake-content.md) (the launcher's rules, storage,
-hosting and policy); [`apps/edge/client`](../../apps/edge/client/README.md)
+[games](games.md#librequake) (LibreQuake's download, storage and hosting);
+[`apps/edge/client`](../../apps/edge/client/README.md)
 (hosting and headers).

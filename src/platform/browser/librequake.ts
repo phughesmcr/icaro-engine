@@ -9,7 +9,7 @@
 // a file), so a pinned release's zip is downloaded once, when a person asks
 // for it on the intro page, checked against its SHA-256, unpacked with
 // zip.js and kept in the browser's storage under the URLs ?base=librequake
-// would fetch. docs/librequake-content.md covers the choices: hosting, full
+// would fetch. docs/wiki/games.md#librequake covers the choices: hosting, full
 // or lite, resume, quota and the CSP.
 //
 // zip.js is loaded with import() when a download is unpacked, so a page

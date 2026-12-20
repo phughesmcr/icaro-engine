@@ -2,7 +2,7 @@
 // and the rest of the set that only icaro.wad carries (texture_wad.js), for
 // maps made in an editor: more surfaces, liquids, a sky and the tool textures.
 // Each has Quake's four mip levels, drawn in palette indices of Quake's palette
-// in the console's look (docs/base-content.md): the blue-grey ramp 32-47 and
+// in the console's look (docs/wiki/base-content.md): the blue-grey ramp 32-47 and
 // the brown-orange ramp 80-95 first, other ramps where a surface has to read
 // differently. Every mip level is drawn at its own size, not averaged down from
 // the first, so the grid's lines stay one pixel wide at 8x8. Plain JavaScript

@@ -15,7 +15,7 @@
 //   ?base=<name>         data layout (static/, rerelease, librequake, icaro)
 //   ?particles=<n>       -particles <n>
 //   ?listen[=<n>]        -listen [n]
-//   ?agent=<mode>        attach the agent API (docs/design/agent-interface.md)
+//   ?agent=<mode>        attach the agent API (docs/wiki/agent.md)
 //   ?map=<name>          start this map, with ?skill=<0-3>: single player,
 //                        or with ?listen a server for that many players
 //   ?launcher=1          show the launcher (intro.ts) where it would be
@@ -98,7 +98,7 @@ interface URLCfgDirs {
 
 /**
  * Engine-owned ?base= names and their directories. ?base=icaro is Icaro's own
- * base (docs/base-content.md), a game directory of its own and no id1:
+ * base (docs/wiki/base-content.md), a game directory of its own and no id1:
  * static/icaro/icaro/pak0.pak, with its mods beside it. Game-specific bases
  * (rerelease, librequake) come from productsGet().baseDirs. Without any of
  * them (?base=id1), id1's paks are static/pak*.pak and game directories are
@@ -125,7 +125,7 @@ export const URLCFG_PARTICLES_MAX = 262144;
 // with no value is -listen alone, 8 players.
 const LISTEN_ARG = /^[0-9]{1,3}$/;
 
-// ?agent=, ?map= and ?skill= (docs/design/agent-interface.md). The map name is
+// ?agent=, ?map= and ?skill= (docs/wiki/agent.md). The map name is
 // checked, so a shared link can't run other commands.
 const AGENT_MODES = ["lockstep", "realtime"];
 const AGENT_MAP_ARG = /^[A-Za-z0-9_]{1,32}$/;

@@ -1,5 +1,5 @@
-// Icaro's glyph source format (docs/base-content.md, "Where each item comes
-// from"; web-only tooling): 8x8 bitmaps as text, one '#'/'.' grid per glyph, so
+// Icaro's glyph source format (docs/wiki/base-content.md;
+// web-only tooling): 8x8 bitmaps as text, one '#'/'.' grid per glyph, so
 // a glyph is drawn, reviewed and diffed as text. Plain JavaScript with no Deno
 // or Node API.
 //

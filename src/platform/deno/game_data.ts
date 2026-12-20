@@ -11,7 +11,7 @@
 // Icaro's own base is named here too (GD_BASE_PAK); nothing runs on it unless
 // it asks.
 //
-// The data is LibreQuake (docs/librequake-content.md), the full release
+// The data is LibreQuake (docs/wiki/games.md#librequake), the full release
 // pinned in src/platform/librequake_release.ts: its id1 paks and loose
 // maps, unpacked into <data>/librequake/id1/ by `deno task fetch-data`,
 // where <data> is the game data folder outside the repository (data_dir.ts:
@@ -63,7 +63,7 @@ export const GD_ID1_DIR = GD_PAK_PATH.slice(
 export const GD_BASE_DIR = GD_DATA_DIR + "librequake/";
 
 /**
- * Icaro's own base (docs/base-content.md), built from content/base/ by
+ * Icaro's own base (docs/wiki/base-content.md), built from content/base/ by
  * `deno task base-build`: its basedir (not GD_BASE_DIR, which is LibreQuake's
  * basedir in common.c's sense). content/base/gen/build.js owns the layout
  * (BASE_PAK_PATH); it is not imported because nothing in src/ imports

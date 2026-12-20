@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // Origin: Icaro
 // Web addition: the client side of the lobby for rooms hosted in browsers
-// (docs/design/browser-hosted-rooms.md). The lobby is apps/lobby/lobby_rtc.ts, served by
+// (docs/wiki/netplay.md). The lobby is apps/lobby/lobby_rtc.ts, served by
 // apps/lobby/worker/, and by apps/lobby/local_lobby.ts for local development.
 //
 // It is the WebRTC driver's signaller (src/platform/browser/net/webrtc.ts):

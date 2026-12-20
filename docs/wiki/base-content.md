@@ -24,7 +24,12 @@ It comes as two paks, both built from sources in this repository:
 - `content/base/gen/`: the generators that turn them into Quake's formats.
   `tools/formats/` writes the files.
 - `src/games/icaro/`: the game module that the pak's `icaro-module.txt` names.
-- `content/base/tests/`.
+- `content/base/tests/`. They check the files the engine and Quake's game module
+  look for in three tiers: **tier 1** to boot and show the console (the palette,
+  colormap, `gfx.wad`, `conchars`, `conback`, `quake.rc` and three sounds), **tier 2** for the menus
+  and HUD, and **tier 3** to run a map (`progs.dat`, `progs/player.mdl`, the maps
+  and the temporary entities' sounds). A missing `gfx.wad` is fatal on a host with a client (the client port's
+  `loadWad`, `src/host/client_port.ts`, made in `src/wire/client_setup.ts`), as in Quake.
 
 ## How it's built
 
@@ -99,8 +104,17 @@ the new hashes in `content/base/tests/launcher_art_test.js`, which its failure p
 - Quake checks that `pak0.pak` is the original, and calls a game "modified" if it isn't.
   Icaro skips the check when the base folder's `pak0.pak` has an
   `icaro-module.txt`.
-
-## Design notes
-
-[base-content](../base-content.md): every file the engine looks for, and what happens
-without it.
+- The base is a game directory of its own, `icaro`, not `id1` (18 December 2026):
+  the pak is `icaro/icaro/pak0.pak`, so a mod over it is `icaro/<mod>/`, and
+  `icaro/engine.pak` sits beside it in no game directory. The saved keys with no
+  directory in their name (`icaro_config`, `icaro_save_<slot>`) are the base's.
+  `icaro` is a reserved game directory name (`COM_RESERVED_GAMEDIRS`).
+- The base pak may be at most 2 MiB uncompressed, and a test holds it to that.
+- The compiled `progs.dat` is committed rather than built, so CI, the dev server
+  and a deploy need no QuakeC compiler. No compiler version is pinned, so neither
+  is the pak's size or hash. The pak writer sorts its entries and writes no
+  timestamps, so the same sources give the same bytes.
+- Icaro's two paks may be deployed publicly, unlike id's or any commercial pak;
+  `tools/client-build/build.js` allows exactly their paths (and a fork's own game
+  directory's).
+- Art is generated for now, and no third-party font is used.

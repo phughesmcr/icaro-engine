@@ -1,8 +1,8 @@
 # Lobby Worker for rooms hosted in browsers
 
 A Cloudflare Worker and one Durable Object that list rooms hosted in players'
-browsers and relay their WebRTC signals. The design is
-[docs/design/browser-hosted-rooms.md](../../../docs/design/browser-hosted-rooms.md). The room
+browsers and relay their WebRTC signals. How it works is on
+[netplay](../../../docs/wiki/netplay.md#how-a-browser-hosts). The room
 table and relay are `apps/lobby/lobby_rtc.ts`, shared with
 `apps/lobby/local_lobby.ts` (`deno task lobby`), which serves them at
 `ws://127.0.0.1:4433/lobby` for local development: a page on `localhost` uses it,
@@ -66,8 +66,8 @@ present the ticket its join was given. They last 10 minutes
 here (`TURN_TTL_SECONDS` in `wrangler.jsonc`; unset or longer means 1 hour). Anyone
 holding them can relay through the account until they expire, and Cloudflare
 drops a relay soon after they do. So a joiner renews its own halfway through and
-restarts ICE onto them (`docs/design/browser-hosted-rooms.md`, "NAT
-traversal"). A host keeps its credentials for every joiner's connection, so once
+restarts ICE onto them (`docs/wiki/netplay.md`, "How a browser
+hosts"). A host keeps its credentials for every joiner's connection, so once
 a quarter of the TTL has passed its next heartbeat brings fresh ones
 (`LOBBY_ICE`, `apps/lobby/lobby_rtc.ts`), which it uses for new connections and ICE
 restarts; a failed refresh keeps the old ones and tries again a minute later.

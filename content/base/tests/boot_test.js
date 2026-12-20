@@ -1,9 +1,9 @@
-// Icaro's base pak alone (docs/base-content.md, steps 1-3): a headless client
+// Icaro's base pak alone (docs/wiki/base-content.md): a headless client
 // boots on it and reaches the console, with no LibreQuake or id data. Tier 1
 // (pop-less pak, palette, colormap, gfx.wad, conchars, conback, quake.rc), the
-// 2D lumps of step 2 (disc, backtile, net, turtle) and the pictures of step 3
-// (the HUD sbarInit loads) must load with nothing missing: any warning or
-// Sys_Error fails. The sounds of tiers 1 to 3 (step 4) are found through the
+// other 2D lumps (disc, backtile, net, turtle) and the pictures
+// the HUD's sbarInit loads must load with nothing missing: any warning or
+// Sys_Error fails. The sounds of tiers 1 to 3 are found through the
 // booted engine's own search path and read with its getWavInfo; headless has no
 // Web Audio, so none is played. The pak here is booted with Quake's module,
 // whose files are the most. tests/games/icaro/icaro_game_test.ts boots the base with
@@ -84,7 +84,7 @@ Deno.test("base boot: tiers 1 to 3 load with nothing missing", () => {
 
 // menus_test.js and gfx_test.js check each picture's size and
 // pixels; these check the booted engine finds and reads them
-Deno.test("base boot: the HUD and step 2 pictures load through the wad", () => {
+Deno.test("base boot: the HUD and console pictures load through the wad", () => {
   const before = lines.length;
   for (
     const name of [

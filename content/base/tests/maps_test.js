@@ -1,4 +1,4 @@
-// The base's maps (docs/base-content.md, step 5): `start` and `next` are in
+// The base's maps (docs/wiki/base-content.md): `start` and `next` are in
 // the pak, load as the engine's BSP29 loader reads them, and play: the player
 // spawns inside the room, stands on the floor under physics, can't leave it
 // through a wall with any of the three hulls, and `next` has no exit. The server is the stub game's (tests/game-api/stub_game_test.ts: a
@@ -317,8 +317,8 @@ function buildProgs() {
 
 /**
  * A one-triangle, one-frame alias model (modelgen.h), for the progs' precache:
- * the server needs progs/player.mdl for every client slot, and the base has no
- * model until step 6.
+ * the server needs progs/player.mdl for every client slot, and the pak these
+ * tests build has none.
  */
 function buildPlayerModel() {
   const verts = 3;
