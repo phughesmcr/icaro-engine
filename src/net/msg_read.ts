@@ -76,16 +76,16 @@ interface MsgState {
 }
 
 /** `msgNoteKind`: a coordinate, and an angle of one byte */
-export const MSG_NOTE_COORD = 0 as const;
+const MSG_NOTE_COORD = 0 as const;
 export const MSG_NOTE_ANGLE8 = 1 as const;
 /** The most values one message's `msgNotePos` holds */
-export const MSG_NOTE_MAX = 64;
+const MSG_NOTE_MAX = 64;
 
 /**
  * Creates a fresh `MsgState` initialised for reading from `netMessage`
  * (defaults to a fresh empty `SizeBufLike`).
  */
-export function createMsgState(
+function createMsgState(
   netMessage: SizeBufLike = {
     allowoverflow: false,
     overflowed: false,
@@ -119,10 +119,13 @@ const MSG_STRING_CHUNK = 512;
 const readStringCodes = new Uint16Array(MSG_STRING_CHUNK);
 
 function flushStringChunk(chunkLen: number): string {
+  // A full chunk passes the buffer itself; only a partial one needs a view
   return Reflect.apply(
     String.fromCharCode,
     null,
-    readStringCodes.subarray(0, chunkLen),
+    chunkLen === MSG_STRING_CHUNK ?
+      readStringCodes :
+      readStringCodes.subarray(0, chunkLen),
   );
 }
 
