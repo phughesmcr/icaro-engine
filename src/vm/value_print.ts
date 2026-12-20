@@ -161,7 +161,8 @@ export function prValueString(
 
     case ev_pointer:
       return "pointer";
-    case ev_ext_integer:
+    case ev_ext_integer: // "%i"
+      return "" + accessor.getInt32(ofs);
     case -1:
       return "bad type " + (type & ~DEF_SAVEGLOBAL);
     default: {
@@ -213,8 +214,10 @@ export function prUglyValueString(
         formatFloat32Fixed(accessor.getInt32(ofs + 1), 6) + " " +
         formatFloat32Fixed(accessor.getInt32(ofs + 2), 6);
 
+    case ev_ext_integer: // "%i"
+      return "" + accessor.getInt32(ofs);
+
     case ev_pointer:
-    case ev_ext_integer:
     case -1:
       return "bad type " + (type & ~DEF_SAVEGLOBAL);
     default: {
@@ -280,7 +283,12 @@ export function edPrint(ed: Edict): void {
     const type = d.type & ~DEF_SAVEGLOBAL;
     let allZero = true;
 
-    for (let j = 0; j < typeSize[type]; j++) {
+    const size = typeSize[type];
+    if (size === undefined) {
+      continue; // a type no EType has
+    }
+
+    for (let j = 0; j < size; j++) {
       if (ed._fieldAccessor.getInt32(d.ofs + j) !== 0) {
         allZero = false;
         break;

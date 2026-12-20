@@ -14,10 +14,12 @@ import {
   edParseEpair,
   edParseGlobals,
   edWrite,
+  edWriteGlobals,
   prAllocEdicts,
   prLoadProgs,
 } from "../../src/vm/edict.ts";
 import {
+  edPrint,
   prGlobalString,
   prGlobalStringNoContents,
   prUglyValueString,
@@ -41,6 +43,7 @@ import {
   DDef,
   DEF_SAVEGLOBAL,
   DFunction,
+  ev_ext_integer,
   ev_field,
   ev_float,
   ev_function,
@@ -229,7 +232,6 @@ Deno.test("values of a type the engine can't show print as a bad type", () => {
       prValueString(type, ed._fieldAccessor, 0) + "|" +
       prUglyValueString(type, ed._fieldAccessor, 0);
     assertEqual(show(ev_pointer), "pointer|bad type 7", "pointer");
-    assertEqual(show(8), "bad type 8|bad type 8", "integer");
     assertEqual(show(9 | DEF_SAVEGLOBAL), "bad type 9|bad type 9", "unknown");
   });
 });
@@ -627,6 +629,102 @@ Deno.test("a savegame keeps effect numbers for progs without the fields", () => 
     edParseEdict(lines.slice(1).join("\n"), edicts[2]);
     assertEqual(edicts[2].traileffectnum, 3, "read back");
     assertEqual(edicts[2].emiteffectnum, 4, "read back");
+  });
+});
+
+// QSS's and FTEQW's PR_UglyValueString write ev_integer as "%i" and their
+// type_size counts one slot for it, so ED_Write keeps it
+Deno.test("an integer field survives write and parse, and one of an unknown type is left out", () => {
+  withVM((printed) => {
+    prSetStringsData(new TextEncoder().encode("\0score\0odd\0"));
+    qcvm.prFielddefs = [
+      { type: 0, ofs: 0, sName: 0 },
+      { type: ev_ext_integer, ofs: 6, sName: 1 },
+      { type: 9, ofs: 7, sName: 7 },
+    ];
+    const edicts = prAllocEdicts(3, 8);
+    serverState.sv = { edicts };
+
+    // -5, and a pattern that is a NaN as a float
+    for (const value of [-5, 0x7fc00001, 7]) {
+      edicts[1]._fieldAccessor.setInt32(6, value);
+      const lines = [];
+      edWrite(lines, edicts[1]);
+      assertEqual(lines.join(" "), '{ "score" "' + value + '" }', "written");
+      edParseEdict(lines.slice(1).join("\n"), edicts[2]);
+      assertEqual(edicts[2]._fieldAccessor.getInt32(6), value, "read back");
+    }
+
+    // a field of a type no EType has is left out of a save and of ED_Print,
+    // as Ironwail does
+    edicts[1]._fieldAccessor.setInt32(6, 0);
+    edicts[1]._fieldAccessor.setInt32(7, 1);
+    const lines = [];
+    edWrite(lines, edicts[1]);
+    assertEqual(lines.join(" "), "{ }", "unknown type written");
+    printed.length = 0;
+    edPrint(edicts[1]);
+    assertEqual(
+      printed.some((l) => l.includes("odd")),
+      false,
+      "unknown printed",
+    );
+
+    // ED_Print shows the integer
+    edicts[1]._fieldAccessor.setInt32(6, -5);
+    printed.length = 0;
+    edPrint(edicts[1]);
+    assertEqual(
+      printed.some((l) => l.includes("score") && l.includes("-5")),
+      true,
+      "printed",
+    );
+  });
+});
+
+Deno.test("an integer is printed as %i and read as atoi", () => {
+  withVM(() => {
+    const accessor = prAllocEdicts(1, 8)[0]._fieldAccessor;
+    const def = Object.assign(new DDef(), { type: ev_ext_integer, ofs: 2 });
+    accessor.setInt32(2, -7);
+    assertEqual(prValueString(ev_ext_integer, accessor, 2), "-7", "value");
+    assertEqual(prUglyValueString(ev_ext_integer, accessor, 2), "-7", "ugly");
+    const cases = [
+      ["+5", 5],
+      [" 12", 12],
+      ["5.9", 5],
+      ["abc", 0],
+      ["", 0],
+      ["4294967295", -1],
+      ["2147483648", -2147483648],
+    ];
+    for (const [text, value] of cases) {
+      accessor.setInt32(2, 99);
+      edParseEpair(accessor, def, text);
+      assertEqual(accessor.getInt32(2), value, "read " + text);
+    }
+  });
+});
+
+// QSS's and FTEQW's ED_WriteGlobals save integer globals too
+Deno.test("an integer global is saved and read back", () => {
+  withVM(() => {
+    prSetStringsData(new TextEncoder().encode("\0count\0"));
+    const globals = prAllocEdicts(1, 8)[0]._fieldAccessor;
+    qcvm.prGlobals = globals;
+    qcvm.prGlobaldefs = [{
+      type: ev_ext_integer | DEF_SAVEGLOBAL,
+      ofs: 3,
+      sName: 1,
+    }];
+    globals.setInt32(3, -123456);
+    const lines = [];
+    edWriteGlobals(lines);
+    assertEqual(lines.join(" "), '{ "count" "-123456" }', "written");
+
+    globals.setInt32(3, 0);
+    edParseGlobals(lines.slice(1).join("\n"));
+    assertEqual(globals.getInt32(3), -123456, "read back");
   });
 });
 

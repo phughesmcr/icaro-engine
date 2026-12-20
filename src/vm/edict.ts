@@ -382,7 +382,12 @@ export function edWrite(lines: string[], ed: Edict): void {
     const type = d.type & ~DEF_SAVEGLOBAL;
     let allZero = true;
 
-    for (let j = 0; j < typeSize[type]; j++) {
+    const size = typeSize[type];
+    if (size === undefined) {
+      continue; // a type no EType has
+    }
+
+    for (let j = 0; j < size; j++) {
       if (ed._fieldAccessor.getInt32(d.ofs + j) !== 0) {
         allZero = false;
         break;
@@ -494,7 +499,11 @@ export function edWriteGlobals(lines: string[]): void {
     }
     type &= ~DEF_SAVEGLOBAL;
 
-    if (type !== ev_string && type !== ev_float && type !== ev_entity) {
+    // QSS and FTEQW save integer globals as well
+    if (
+      type !== ev_string && type !== ev_float && type !== ev_entity &&
+      type !== ev_ext_integer
+    ) {
       continue;
     }
 
@@ -649,9 +658,14 @@ export function edParseEpair(
       break;
     }
 
+    case ev_ext_integer:
+      // atoi, as QSS reads it; junk is 0. Deliberately not FTEQW's strtol
+      // base 0, which also reads "0x10" and "010": a save writes "%i"
+      accessor.setInt32(ofs, parseInt(s, 10) | 0);
+      break;
+
     case ev_void:
     case ev_pointer:
-    case ev_ext_integer:
     case -1:
       break;
     default: {
