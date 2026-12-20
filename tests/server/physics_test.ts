@@ -15,7 +15,7 @@ import {
   svPhysicsToss,
   svWalkMove,
 } from "../../src/server/physics.ts";
-import { svPhysTestHooks, svPushEntity } from "../../src/server/phys_world.ts";
+import { svPushEntity } from "../../src/server/phys_world.ts";
 import {
   svPhysicsPusher,
   svPushMove,
@@ -70,7 +70,7 @@ import {
   MOVETYPE_WALK,
   svMoveType,
 } from "../../src/sim/edict_constants.ts";
-import { SV_TestState } from "../support/sv_test_state.ts";
+import { SV_TestState, svLinkEdictDirect } from "../support/sv_test_state.ts";
 import { serverState } from "../support/server_state.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
@@ -83,7 +83,7 @@ import {
   CONTENTS_WATER,
 } from "../../src/sim/model/bspfile.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
-import { svClearWorld, svLinkEdict } from "../../src/sim/world.ts";
+import { svClearWorld, svWorldTestHooks } from "../../src/sim/world.ts";
 import {
   sv_edgefriction,
   sv_freezenonclients,
@@ -440,7 +440,7 @@ Deno.test("an entity's .customphysics runs instead of its movetype", () => {
 // As Quakespasm-Spiked and FTEQW; id's SV_Physics has no such case
 Deno.test("a MOVETYPE_WALK non-client thinks, falls and moves", () => {
   const ends = [];
-  const hooks = svPhysTestHooks({
+  const hooks = svWorldTestHooks({
     svMoveInto: (_world, _start, _mins, _maxs, end) => {
       ends.push(end[2]);
       return { fraction: 1, allsolid: false, endpos: end, ent: null };
@@ -453,7 +453,7 @@ Deno.test("a MOVETYPE_WALK non-client thinks, falls and moves", () => {
     assertEqual(normal.ran, "0 0 1 1 2", "it thinks");
     assert(ends.length > 0 && ends[0] < 0, "moved, downwards");
   } finally {
-    svPhysTestHooks(hooks);
+    svWorldTestHooks(hooks);
   }
 });
 
@@ -724,7 +724,7 @@ Deno.test("sv_gameplayfix_spawnbeforethinks holds PreThink until the spawn", () 
 
 Deno.test("a player with movetype 11 is tossed, as in Ironwail", () => {
   withServer(({ player, frame }) => {
-    const hooks = svPhysTestHooks({
+    const hooks = svWorldTestHooks({
       svMoveInto: (_world, _start, _mins, _maxs, end) => ({
         fraction: 1,
         endpos: end,
@@ -738,7 +738,7 @@ Deno.test("a player with movetype 11 is tossed, as in Ironwail", () => {
       assertNear(player.v.origin[0], 10, 0.001, "moved");
       assert(player.v.velocity[2] < 0, "gravity");
     } finally {
-      svPhysTestHooks(hooks);
+      svWorldTestHooks(hooks);
     }
   });
 });
@@ -850,7 +850,7 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
             pusher.v.avelocity[1] = 900; // 90 degrees of yaw
           }
           pusher.v.ltime = 0;
-          svLinkEdict(sv.world, pusher, false);
+          svLinkEdictDirect(sv.world, pusher, false);
 
           // off the rotation axis, so a rotation moves it too
           setBox(rider, [20, 0, 40], 8);
@@ -858,7 +858,7 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
           rider.v.movetype = MOVETYPE_WALK;
           rider.v.flags = FL_ONGROUND;
           rider.v.groundentity = pusher.index;
-          svLinkEdict(sv.world, rider, false);
+          svLinkEdictDirect(sv.world, rider, false);
 
           push(pusher, 0.1);
 
@@ -895,14 +895,14 @@ Deno.test("a rotating pusher with a velocity also travels, with its rider", () =
       pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
       pusher.v.velocity[0] = 100;
       pusher.v.avelocity[1] = 900; // 90 degrees of yaw
-      svLinkEdict(sv.world, pusher, false);
+      svLinkEdictDirect(sv.world, pusher, false);
 
       setBox(rider, [20, 0, 40], 8);
       rider.v.solid = SOLID_SLIDEBOX;
       rider.v.movetype = MOVETYPE_WALK;
       rider.v.flags = FL_ONGROUND;
       rider.v.groundentity = pusher.index;
-      svLinkEdict(sv.world, rider, false);
+      svLinkEdictDirect(sv.world, rider, false);
 
       svPushRotate(pusher, 0.1);
 
@@ -954,11 +954,11 @@ Deno.test("a rising pusher carries touching riders in any slot order, and a stuc
         pusher.v.movetype = MOVETYPE_PUSH;
         pusher.v.velocity.set([20, 0, 60]);
         pusher.v.blocked = 1;
-        svLinkEdict(sv.world, pusher, false);
+        svLinkEdictDirect(sv.world, pusher, false);
         const wall = edicts[7];
         setBox(wall, [stuck > 0 ? 112 : 1000, 0, 128], 64);
         wall.v.solid = SOLID_BBOX;
-        svLinkEdict(sv.world, wall, false);
+        svLinkEdictDirect(sv.world, wall, false);
         xs.forEach((x, i) => {
           const rider = edicts[i + 1];
           setBox(rider, [x, 0, 80], 16);
@@ -966,7 +966,7 @@ Deno.test("a rising pusher carries touching riders in any slot order, and a stuc
           rider.v.movetype = MOVETYPE_WALK;
           rider.v.flags = FL_ONGROUND;
           rider.v.groundentity = pusher.index;
-          svLinkEdict(sv.world, rider, false);
+          svLinkEdictDirect(sv.world, rider, false);
         });
         blockedBy.length = 0;
 
@@ -1004,14 +1004,14 @@ Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0",
         pusher.v.solid = SOLID_BBOX;
         pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
         pusher.v.velocity[0] = 100;
-        svLinkEdict(sv.world, pusher, false);
+        svLinkEdictDirect(sv.world, pusher, false);
 
         setBox(rider, [20, 0, 40], 8);
         rider.v.solid = SOLID_TRIGGER; // as an item
         rider.v.movetype = MOVETYPE_TOSS;
         rider.v.flags = FL_ONGROUND;
         rider.v.groundentity = pusher.index;
-        svLinkEdict(sv.world, rider, false);
+        svLinkEdictDirect(sv.world, rider, false);
 
         svPushMove(pusher, 0.1);
 
@@ -1035,7 +1035,7 @@ Deno.test("a corpse caught in a door still lands on the floor", () => {
         setBox(ent, origin, size);
         ent.v.solid = SOLID_BSP;
         ent.v.movetype = MOVETYPE_PUSH;
-        svLinkEdict(sv.world, ent, false);
+        svLinkEdictDirect(sv.world, ent, false);
       };
       const corpse = edicts[1];
       setBox(corpse, [0, 0, 20], 8);
@@ -1067,7 +1067,7 @@ Deno.test("an item on a lift with a player in it keeps its box", () => {
       pusher.v.solid = SOLID_BBOX;
       pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
       pusher.v.velocity[2] = 100;
-      svLinkEdict(sv.world, pusher, false);
+      svLinkEdictDirect(sv.world, pusher, false);
       const item = edicts[1];
       setBox(item, [0, 0, 40], 8);
       item.v.solid = SOLID_TRIGGER;
@@ -1079,7 +1079,7 @@ Deno.test("an item on a lift with a player in it keeps its box", () => {
       for (const rider of [item, player]) {
         rider.v.flags = FL_ONGROUND;
         rider.v.groundentity = pusher.index;
-        svLinkEdict(sv.world, rider, false);
+        svLinkEdictDirect(sv.world, rider, false);
       }
 
       svPushMove(pusher, 0.1);
@@ -1107,14 +1107,14 @@ Deno.test("a rider that a pusher leaves behind loses FL_ONGROUND, one it carries
         pusher.v.solid = SOLID_BBOX;
         pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
         pusher.v.blocked = 0;
-        svLinkEdict(sv.world, pusher, false);
+        svLinkEdictDirect(sv.world, pusher, false);
         const rider = edicts[2];
         setBox(rider, [20, 0, 40], 8);
         rider.v.solid = SOLID_SLIDEBOX;
         rider.v.movetype = MOVETYPE_TOSS;
         rider.v.flags = FL_ONGROUND;
         rider.v.groundentity = pusher.index;
-        svLinkEdict(sv.world, rider, false);
+        svLinkEdictDirect(sv.world, rider, false);
         setup(edicts);
         pusher.v.velocity[0] = 100;
         svPushMove(pusher, 0.1);
@@ -1124,7 +1124,7 @@ Deno.test("a rider that a pusher leaves behind loses FL_ONGROUND, one it carries
         const w = edicts[4];
         setBox(w, [x, y, z], 1);
         w.v.solid = SOLID_BBOX;
-        svLinkEdict(sv.world, w, false);
+        svLinkEdictDirect(sv.world, w, false);
       };
       const carried = rise(() => {});
       assertEqual(carried.v.flags & FL_ONGROUND, FL_ONGROUND, "carried");
@@ -1142,24 +1142,24 @@ Deno.test("a rider that a pusher leaves behind loses FL_ONGROUND, one it carries
       pusher.v.movetype = MOVETYPE_NONE;
       pusher.v.velocity[0] = 100;
       pusher.v.blocked = 0;
-      svLinkEdict(sv.world, pusher, false);
+      svLinkEdictDirect(sv.world, pusher, false);
       const rider = edicts[2];
       setBox(rider, [20, 0, 40], 8);
       rider.v.solid = SOLID_SLIDEBOX;
       rider.v.movetype = MOVETYPE_TOSS;
       rider.v.flags = FL_ONGROUND;
       rider.v.groundentity = pusher.index;
-      svLinkEdict(sv.world, rider, false);
+      svLinkEdictDirect(sv.world, rider, false);
       const stuck = edicts[3];
       setBox(stuck, [10, 0, 0], 8);
       stuck.v.solid = SOLID_SLIDEBOX;
       stuck.v.movetype = MOVETYPE_TOSS;
-      svLinkEdict(sv.world, stuck, false);
+      svLinkEdictDirect(sv.world, stuck, false);
       wall(edicts, 33, 0, 40);
       const behind = edicts[5];
       setBox(behind, [24, 0, 0], 4);
       behind.v.solid = SOLID_BBOX;
-      svLinkEdict(sv.world, behind, false);
+      svLinkEdictDirect(sv.world, behind, false);
 
       svPushMove(pusher, 0.1);
 
@@ -1193,7 +1193,7 @@ Deno.test("sv_gameplayfix_elevators nudges a rider that is blocked by its own pu
         pusher.v.solid = SOLID_BBOX;
         pusher.v.movetype = MOVETYPE_NONE;
         pusher.v.velocity[0] = 100;
-        svLinkEdict(sv.world, pusher, false);
+        svLinkEdictDirect(sv.world, pusher, false);
 
         // 0.001 into the pusher's top, less than DIST_EPSILON
         setBox(rider, [0, 0, 15.999], 8);
@@ -1201,7 +1201,7 @@ Deno.test("sv_gameplayfix_elevators nudges a rider that is blocked by its own pu
         rider.v.movetype = MOVETYPE_WALK;
         rider.v.flags = FL_ONGROUND;
         rider.v.groundentity = pusher.index;
-        svLinkEdict(sv.world, rider, false);
+        svLinkEdictDirect(sv.world, rider, false);
 
         svPushMove(pusher, 0.1);
 
@@ -1244,7 +1244,7 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
         pusher.v.avelocity.set([0, 900, 0]);
         pusher.v.ltime = 0;
         pusher.v.nextthink = 100;
-        svLinkEdict(sv.world, pusher, false);
+        svLinkEdictDirect(sv.world, pusher, false);
         svPhysicsPusher(pusher);
         return [pusher.v.angles[1], pusher.v.origin[0], pusher.v.ltime];
       };
@@ -1321,7 +1321,7 @@ Deno.test("a pusher's think marks it moving on only if it moved before and after
         pusher.v.nextthink = 0.05;
         pusher.v.think = think;
         next = after;
-        svLinkEdict(sv.world, pusher, false);
+        svLinkEdictDirect(sv.world, pusher, false);
         svPhysicsPusher(pusher);
         return svPusherMovesOn(pusher);
       };
@@ -1387,7 +1387,7 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
     const oldGlobals = qcvm.prGlobalStruct;
     qcvm.prGlobalStruct = { self: 0, other: 0, time: 0 }; // svImpact
     let contents = CONTENTS_EMPTY;
-    const prev = svPhysTestHooks({
+    const prev = svWorldTestHooks({
       svPointContents: () => contents,
       svLinkEdict: () => {},
       // a floor under the entity
@@ -1424,7 +1424,7 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
       assert((ent.v.flags & FL_ONGROUND) !== 0, "it still lands");
     } finally {
       qcvm.prGlobalStruct = oldGlobals;
-      svPhysTestHooks(prev);
+      svWorldTestHooks(prev);
     }
   });
 });
@@ -1452,7 +1452,7 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
     step.v.origin.set([65, 0, -19]);
     step.v.mins.set([-35, -64, -5]);
     step.v.maxs.set([35, 64, 5]);
-    svLinkEdict(sv.world, step, false);
+    svLinkEdictDirect(sv.world, step, false);
 
     const walk = (flags, player) => {
       walker.v.origin.set([0, 0, 0]);
@@ -1462,7 +1462,7 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
       walker.v.solid = SOLID_SLIDEBOX;
       walker.v.movetype = MOVETYPE_WALK;
       walker.v.flags = FL_ONGROUND | flags;
-      svLinkEdict(sv.world, walker, false);
+      svLinkEdictDirect(sv.world, walker, false);
       const restore = SV_TestState({
         globals: { self: 0, other: 0, time: 0 },
         player,
@@ -1513,7 +1513,7 @@ function brushVolume(ent, origin, mins, maxs, skin) {
   ent.v.solid = SOLID_BSP;
   ent.v.modelindex = 2;
   ent.v.skin = skin;
-  svLinkEdict(sv.world, ent, false);
+  svLinkEdictDirect(sv.world, ent, false);
 }
 
 Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead stops gravity", () => {
@@ -1525,7 +1525,7 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
       edicts[0].v.solid = SOLID_BSP; // or traces hit a box at the origin
       edicts[0].v.modelindex = 1;
       // the world has no brushes to look a point up in
-      const hooks = svPhysTestHooks({
+      const hooks = svWorldTestHooks({
         svPointContents: () => CONTENTS_EMPTY,
       });
       try {
@@ -1567,7 +1567,7 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
         wall.v.maxs.set([10, 64, 64]);
         wall.v.solid = SOLID_BSP;
         wall.v.modelindex = 3;
-        svLinkEdict(sv.world, wall, false);
+        svLinkEdictDirect(sv.world, wall, false);
         player.v.velocity.fill(0);
         svPhysicsClient(player, 1);
         assert(client.onladder, "a wall ahead");
@@ -1575,12 +1575,12 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
 
         edicts[2].v.skin = -3;
         edicts[2].v.solid = SOLID_NOT;
-        svLinkEdict(sv.world, edicts[2], false);
+        svLinkEdictDirect(sv.world, edicts[2], false);
         player.v.velocity.fill(0);
         svPhysicsClient(player, 1);
         assert(player.v.velocity[2] < 0, "falls without the ladder");
       } finally {
-        svPhysTestHooks(hooks);
+        svWorldTestHooks(hooks);
       }
     });
   });
@@ -1600,7 +1600,7 @@ Deno.test("a moving water brush carries the swimmer inside it", () => {
       setBox(swimmer, [0, 0, 0], 8);
       swimmer.v.solid = SOLID_SLIDEBOX;
       swimmer.v.movetype = MOVETYPE_WALK;
-      svLinkEdict(sv.world, swimmer, false);
+      svLinkEdictDirect(sv.world, swimmer, false);
 
       svPushMove(water, 0.1);
 
@@ -1803,7 +1803,7 @@ Deno.test("a grenade splashes when it crosses the waterline in flight", () => {
     const ent = setupWorld(2)[1];
     const oldFrametime = hostTiming.hostFrametime;
     let contents = CONTENTS_EMPTY;
-    const prev = svPhysTestHooks({
+    const prev = svWorldTestHooks({
       svPointContents: () => contents,
       svLinkEdict: () => {},
       // nothing in the way
@@ -1846,7 +1846,7 @@ Deno.test("a grenade splashes when it crosses the waterline in flight", () => {
       assertEqual(soundsOf(quakeGame, rocket), "2,2", "flight, then a rocket");
     } finally {
       hostTiming.hostFrametime = oldFrametime;
-      svPhysTestHooks(prev);
+      svWorldTestHooks(prev);
     }
   });
 });
@@ -1885,12 +1885,12 @@ Deno.test("a push inside another's touch leaves the outer push its own trace", (
     for (const [ent, x, y] of [[wall, 100, 0], [otherWall, 40, 500]]) {
       setBox(ent, [x, y, 0], 8);
       ent.v.solid = SOLID_BBOX;
-      svLinkEdict(sv.world, ent, false);
+      svLinkEdictDirect(sv.world, ent, false);
     }
     for (const [ent, y] of [[mover, 0], [other, 500]]) {
       setBox(ent, [0, y, 0], 8);
       ent.v.solid = SOLID_BBOX;
-      svLinkEdict(sv.world, ent, false);
+      svLinkEdictDirect(sv.world, ent, false);
     }
     let inner = null;
     const restore = SV_TestState({
@@ -1898,7 +1898,7 @@ Deno.test("a push inside another's touch leaves the outer push its own trace", (
       phys: {
         // where a trigger's touch function runs, and could push something
         svLinkEdict: (world, ent, touchTriggers) => {
-          svLinkEdict(world, ent, false);
+          svLinkEdictDirect(world, ent, false);
           if (ent === mover && touchTriggers) {
             inner = svPushEntity(other, new Float32Array([200, 0, 0]));
           }

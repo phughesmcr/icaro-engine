@@ -15,7 +15,7 @@ import {
 } from "../sim/nq_move.ts";
 import { M_PI, vec3Origin, vectorAdd, vectorCopy } from "../sim/mathlib.ts";
 import { ON_EPSILON, PITCH, ROLL, YAW } from "../sim/limits.ts";
-import { svMoveInto as svMoveSeamInto } from "./phys_world.ts";
+import { svMoveInto } from "../sim/world.ts";
 import { svRunPlayerPhysics } from "./qc_overrides.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { prExtfuncs } from "../vm/edict.ts";
@@ -124,7 +124,7 @@ export function svSetIdealPitch(ent: Edict): void {
     bottom[1] = top[1];
     bottom[2] = top[2] - 160;
 
-    const tr = svMoveSeamInto(
+    const tr = svMoveInto(
       sv.world,
       top,
       vec3Origin,
@@ -182,7 +182,7 @@ export function svUserFriction(ent: Edict): void {
     return;
   }
 
-  const trace = svMoveSeamInto(
+  const trace = svMoveInto(
     sv.world,
     start,
     vec3Origin,

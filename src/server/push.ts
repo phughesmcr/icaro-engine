@@ -40,16 +40,17 @@ import {
   MOVETYPE_PUSH,
   MOVETYPE_WALK,
 } from "../sim/edict_constants.ts";
-import { DIST_EPSILON, svClipMoveToEntity } from "../sim/world.ts";
+import {
+  DIST_EPSILON,
+  svClipMoveToEntity,
+  svLinkEdict,
+  svTestEntityPosition,
+} from "../sim/world.ts";
 import { Trace } from "../sim/trace.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { sv_gameplayfix_elevators } from "../sim/server_cvars.ts";
 import { svNotePusherThink } from "./pusher_stop.ts";
-import {
-  svLinkEdict,
-  svPushEntity,
-  svTestEntityPosition,
-} from "./phys_world.ts";
+import { svPushEntity } from "./phys_world.ts";
 
 // The edicts a push moved, and where each came from, shared by svPushMove and
 // svPushRotate (C's moved_edict and moved_from). moved_from grows on demand
