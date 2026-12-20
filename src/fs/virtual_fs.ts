@@ -38,6 +38,7 @@ import {
 } from "./pak_format.ts";
 import { type PakFileRead } from "../platform/ports/audio_port.ts";
 import { COM_GAMEDIR_NAME, sysIsFatalError } from "../platform/sys.ts";
+import { ByteSource, isDiskNotFound, isFallbackPage } from "./byte_source.ts";
 import {
   canReadBlobSync,
   COM_LAZY_PAK_SIZE,
@@ -235,28 +236,6 @@ const LOOSE_DEFERRED_EXTENSIONS: readonly string[] = [".dem"];
 // How many listed loose files are fetched at once when a directory mounts
 const LOOSE_FETCHES = 8;
 
-/**
- * Whether a web server's answer to a request for a file nobody listed is its
- * fallback page, not the file. A single-page host answers every missing path
- * with 200 and its `index.html`, and a proxy may answer 200 with nothing: a
- * missing file would then count as found. A reply typed `text/html`, an empty
- * body, or a body that starts with `<` (as HTML does, when the host sends no
- * type or a `text/*` one) is no game file: none of Quake's formats starts with
- * `<` and a binary type, and a real 0-byte file is no `progs.dat`. Applied
- * where Icaro asks for a name on a guess (probes), never to a file a listing,
- * the disk or the player's storage names.
- */
-function isFallbackPage(
-  contentType: string | null,
-  bytes: Uint8Array,
-): boolean {
-  const type = contentType === null ? "" : contentType.toLowerCase();
-  if (type.startsWith("text/html")) return true;
-  if (bytes.length === 0) return true;
-  return bytes[0] === 0x3c /* '<' */ &&
-    (type === "" || type.startsWith("text/"));
-}
-
 // A name that could leave its directory on disk
 const UNSAFE_LOOSE_NAME = /(^|[/\\])\.\.([/\\]|$)|^[/\\]|:/;
 
@@ -276,27 +255,6 @@ async function defaultReadBody(
   const buffer = await response.arrayBuffer();
   if (onProgress !== undefined) onProgress(1);
   return buffer;
-}
-
-function diskFileExists(path: string): boolean {
-  try {
-    return Deno.statSync(path).isFile;
-  } catch {
-    return false;
-  }
-}
-
-function diskDirExists(path: string): boolean {
-  try {
-    return Deno.statSync(path).isDirectory;
-  } catch {
-    return false;
-  }
-}
-
-/** Whether `url` names a file on this machine's disk (Deno, not a URL). */
-function isDiskPath(url: string): boolean {
-  return typeof Deno !== "undefined" && !/^https?:/.test(url);
 }
 
 /** What a failed pak request says: its status, and its text when it has one. */
@@ -430,6 +388,7 @@ export class PakFileSystem {
     | undefined;
   readonly #packOptions: LoadPackOptions;
   readonly #fetchFn: PakFetchFn | undefined;
+  readonly #bytes: ByteSource;
   readonly #takePrefetched: (
     url: string,
     onProgress?: ComProgress,
@@ -449,6 +408,10 @@ export class PakFileSystem {
     this.#sysPrintf = options.sysPrintf ?? noopPrint;
     this.#fatalErrorFn = options.fatalError;
     this.#fetchFn = options.fetchFn;
+    this.#bytes = new ByteSource(
+      (url, init) => this.#fetch(url, init),
+      (url) => this.#userFiles.get(url),
+    );
     this.#takePrefetched = options.takePrefetched ?? (() => null);
     this.#readBody = options.readBody ?? defaultReadBody;
     this.#isBasePakUrl = options.isBasePakUrl ?? (() => false);
@@ -574,7 +537,7 @@ export class PakFileSystem {
     }
     if (gamedir.disk === false || UNSAFE_LOOSE_NAME.test(name)) return false;
     const path = gamedir.dir + name;
-    if (diskFileExists(path) === false) return false;
+    if (this.#bytes.stat(path)?.isFile !== true) return false;
     this.#foundLoose.gamedir = gamedir;
     this.#foundLoose.entry = null;
     this.#foundLoose.path = path;
@@ -616,12 +579,8 @@ export class PakFileSystem {
     const entry = found.entry;
     if (entry === null) {
       // On disk: read now, as C opens it, so a file written since is current
-      try {
-        const data = Deno.readFileSync(found.path);
-        return { data, size: data.length, pathId };
-      } catch {
-        return null;
-      }
+      const data = this.#bytes.readDiskSync(found.path);
+      return data === null ? null : { data, size: data.length, pathId };
     }
     if (entry.data === null && entry.blob !== null && canReadBlobSync()) {
       try {
@@ -711,12 +670,8 @@ export class PakFileSystem {
       let bytes: Uint8Array;
       if (prefetched !== null) {
         bytes = new Uint8Array(prefetched);
-      } else if (isDiskPath(url)) {
-        bytes = await Deno.readFile(url);
       } else {
-        const response = await this.#fetch(url);
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        bytes = new Uint8Array(await response.arrayBuffer());
+        bytes = await this.#bytes.readWhole(url);
       }
 
       const problem = validatePack(bytes);
@@ -1141,13 +1096,8 @@ export class PakFileSystem {
       for (const url of this.#userFiles.keys()) {
         if (url.startsWith(prefix)) add(url.substring(prefix.length), false);
       }
-      if (typeof Deno === "undefined") continue;
-      try {
-        for (const entry of Deno.readDirSync(basePath + "maps")) {
-          if (entry.isFile) add("maps/" + entry.name, false);
-        }
-      } catch {
-        // no such directory
+      for (const name of this.#bytes.list(basePath + "maps", "file")) {
+        add("maps/" + name, false);
       }
     }
 
@@ -1203,15 +1153,7 @@ export class PakFileSystem {
 
     // QuakeSpasm host_cmd.c Modlist_Init: any directory, "don't bother
     // testing for pak files / progs.dat"
-    if (isDiskPath(basedir)) {
-      try {
-        for (const entry of Deno.readDirSync(basedir)) {
-          if (entry.isDirectory) add(entry.name);
-        }
-      } catch {
-        // no such directory
-      }
-    }
+    for (const name of this.#bytes.list(basedir, "dir")) add(name);
 
     const keys = [...dirs.keys()].sort();
     const out: string[] = [];
@@ -1255,7 +1197,9 @@ export class PakFileSystem {
       }
     }
 
-    if (isDiskPath(dir)) return diskDirExists(path);
+    if (this.#bytes.isDisk(dir)) {
+      return this.#bytes.stat(path)?.isDirectory === true;
+    }
 
     const mounted = this.#gameDirAt(dir);
     if (mounted !== null && mounted.listed) return true;
@@ -1674,7 +1618,9 @@ export class PakFileSystem {
       const gamedir = this.#gameDirAt(basePath);
       if (gamedir !== null && (gamedir.listed || gamedir.disk)) continue;
       const url = basePath + name;
-      if (!isDiskPath(url) && !this.#userFiles.has(url.toLowerCase())) {
+      if (
+        !this.#bytes.isDisk(url) && !this.#userFiles.has(url.toLowerCase())
+      ) {
         continue;
       }
       if (await this.#probeLoose(basePath, name)) return;
@@ -1834,28 +1780,8 @@ export class PakFileSystem {
    * server's. With `probe`, a web server's fallback page is no file
    * (`isFallbackPage`); a stored or disk file is real whatever it holds.
    */
-  async #readLooseFile(
-    url: string,
-    probe = false,
-  ): Promise<Uint8Array | null> {
-    try {
-      const user = this.#userFiles.get(url.toLowerCase());
-      if (user !== undefined) {
-        return new Uint8Array(await user.arrayBuffer());
-      }
-      if (isDiskPath(url)) {
-        return await Deno.readFile(url);
-      }
-      const response = await this.#fetch(url);
-      if (!response.ok) return null;
-      const data = new Uint8Array(await response.arrayBuffer());
-      if (probe && isFallbackPage(response.headers.get("content-type"), data)) {
-        return null;
-      }
-      return data;
-    } catch {
-      return null;
-    }
+  #readLooseFile(url: string, probe = false): Promise<Uint8Array | null> {
+    return this.#bytes.read(url, probe);
   }
 
   /**
@@ -1988,7 +1914,7 @@ export class PakFileSystem {
   async preloadLooseConfigs(): Promise<number> {
     let loaded = 0;
     for (const basePath of this.#looseFileBasePaths) {
-      for (const name of await this.#looseConfigNames(basePath)) {
+      for (const name of this.#looseConfigNames(basePath)) {
         if (this.#virtualFiles.has(name.toLowerCase())) continue;
         if (await this.preloadLooseFile(name, basePath + name)) loaded++;
       }
@@ -1996,7 +1922,7 @@ export class PakFileSystem {
     return loaded;
   }
 
-  async #looseConfigNames(basePath: string): Promise<string[]> {
+  #looseConfigNames(basePath: string): string[] {
     const names: string[] = [];
     const prefix = basePath.toLowerCase();
     for (const url of this.#userFiles.keys()) {
@@ -2005,16 +1931,8 @@ export class PakFileSystem {
       if (!name.includes("/")) names.push(name);
     }
 
-    if (typeof Deno !== "undefined") {
-      try {
-        for await (const entry of Deno.readDir(basePath)) {
-          if (entry.isFile && entry.name.toLowerCase().endsWith(".cfg")) {
-            names.push(entry.name);
-          }
-        }
-      } catch {
-        // no such directory
-      }
+    for (const name of this.#bytes.list(basePath, "file")) {
+      if (name.toLowerCase().endsWith(".cfg")) names.push(name);
     }
 
     return names;
@@ -2143,7 +2061,7 @@ export class PakFileSystem {
   ): Promise<FetchPakResult> {
     if (!optional) this.#sysPrintf("Fetching " + url + "...\n");
 
-    if (isDiskPath(url)) {
+    if (this.#bytes.isDisk(url)) {
       return await this.#fetchPakDisk(url, filename, onProgress, optional);
     }
 
@@ -2202,7 +2120,7 @@ export class PakFileSystem {
     optional: boolean,
   ): Promise<FetchPakResult> {
     try {
-      const size = Deno.statSync(url).size;
+      const size = this.#bytes.diskSize(url);
       if (size > this.#lazyPakSize) {
         const reader = createFileReader(url);
         const header = reader.readSync(0, 12);
@@ -2220,7 +2138,7 @@ export class PakFileSystem {
         return { pack, missing: false };
       }
 
-      const data = await Deno.readFile(url);
+      const data = await this.#bytes.readWhole(url);
       if (optional && !isPack(data)) return { pack: null, missing: false };
       if (onProgress !== undefined) onProgress(1);
       return {
@@ -2231,7 +2149,7 @@ export class PakFileSystem {
       // As Sys_Error in C: a pak that is itself wrong ends the load, here
       // as there, whatever its number
       if (sysIsFatalError(e) || isPakFormatError(e)) throw e;
-      const isNotFound = e instanceof Deno.errors.NotFound;
+      const isNotFound = isDiskNotFound(e);
       const reason = String(comErrorMessage(e));
       if (!(optional && isNotFound)) {
         this.#conPrintf("Failed to load " + url + ": " + reason + "\n");
@@ -2368,14 +2286,14 @@ export class PakFileSystem {
     const gamedir: GameDirEntry = {
       dir,
       pathId,
-      disk: isDiskPath(dir),
+      disk: this.#bytes.isDisk(dir),
       files: new Map(),
       listed: false,
     };
     this.#gamedirs.push(gamedir);
 
     const listing = gamedir.disk ? null : await this.#fetchLooseListing(dir);
-    const names = await this.#topLevelNames(dir, listing);
+    const names = this.#topLevelNames(dir, listing);
     const mounted = new Set<string>();
     let count = 0;
     const mount = (pak: Pack, name: string) => {
@@ -2477,19 +2395,13 @@ export class PakFileSystem {
   }
 
   /** The file names at the top of `dir` that can be listed. */
-  async #topLevelNames(
+  #topLevelNames(
     dir: string,
     listing: [string, number][] | null,
-  ): Promise<string[]> {
+  ): string[] {
     const names = new Set<string>();
-    if (isDiskPath(dir) && typeof Deno !== "undefined") {
-      try {
-        for await (const entry of Deno.readDir(dir === "" ? "." : dir)) {
-          if (!entry.isDirectory) names.add(entry.name);
-        }
-      } catch {
-        // no such directory
-      }
+    for (const name of this.#bytes.list(dir === "" ? "." : dir, "file")) {
+      names.add(name);
     }
     for (const [name] of listing ?? []) {
       if (!name.includes("/")) names.add(name);
@@ -2504,17 +2416,7 @@ export class PakFileSystem {
   }
 
   /** The text of a `pak.lst`, or `null` when it can't be read. */
-  async #readPakList(url: string): Promise<string | null> {
-    const stored = this.#userFiles.get(url.toLowerCase());
-    if (stored !== undefined) return await stored.text();
-    try {
-      if (isDiskPath(url) && typeof Deno !== "undefined") {
-        return await Deno.readTextFile(url);
-      }
-      const response = await this.#fetch(url);
-      return response.ok ? await response.text() : null;
-    } catch {
-      return null;
-    }
+  #readPakList(url: string): Promise<string | null> {
+    return this.#bytes.readText(url);
   }
 }
