@@ -18,6 +18,7 @@ import {
   prHostError,
   prProgToEdict,
   prStrcmpOfs,
+  prStringIsEmpty,
   type Qcvm,
   qcvm,
   svServer,
@@ -589,7 +590,7 @@ export function prRun(
             0;
           break;
         case 46: // OP_NOT_S
-          gf[stC] = (gi[stA] === 0 || vm.prStringsData[gi[stA]] === 0) ? 1 : 0;
+          gf[stC] = prStringIsEmpty(gi[stA]) ? 1 : 0;
           break;
         case 48: // OP_NOT_FNC
           gf[stC] = (gi[stA] === 0) ? 1 : 0;
