@@ -73,7 +73,6 @@ import {
   clParseBaseline,
   clParsePacketEntities,
   clParseUpdate,
-  clParseUpdateFitz,
   VERSION_FITZ,
   VERSION_ICARO,
   VERSION_NETQUAKE,
@@ -109,12 +108,12 @@ export function clParseIllegible(_cmd: number) {
 
 /** A command byte with the high bit set is a fast update (protocol 15) */
 export function clParseFastUpdate(cmd: number) {
-  clParseUpdate(cmd & 127);
+  clParseUpdate(cmd & 127, false);
 }
 
 /** A fast update under PROTOCOL_FITZQUAKE and PROTOCOL_RMQ */
 export function clParseFastUpdateFitz(cmd: number) {
-  clParseUpdateFitz(cmd & 127);
+  clParseUpdate(cmd & 127, true);
 }
 
 export function clParseSvcNop(_cmd: number) {
