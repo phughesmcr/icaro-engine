@@ -2009,6 +2009,10 @@ export function clReadFromServer(): number {
   return 0;
 }
 
+// CL_SendCmd's usercmd_t, a local in C: clBaseMove clears every field, and
+// clSendMove keeps it as cl.cmd until the next send
+const _sendCmd = new Usercmd();
+
 /** @see WinQuake/cl_main.c CL_SendCmd */
 export function clSendCmd(): void {
   if (cls.state !== ca_connected) {
@@ -2017,7 +2021,7 @@ export function clSendCmd(): void {
 
   if (cls.signon === SIGNONS) {
     // get basic movement from keyboard
-    const cmd = new Usercmd();
+    const cmd = _sendCmd;
     clBaseMove(cmd);
 
     // allow mice or other external controllers to add to the move

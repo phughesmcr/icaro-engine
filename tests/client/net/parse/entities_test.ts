@@ -160,3 +160,37 @@ Deno.test("deltas from valid frames run on past 64 and 256 sequences", () => {
     }
   });
 });
+
+Deno.test("a model index past MAX_MODELS is a host error, in a packet entity or a baseline", async () => {
+  const { expectHostError } = await import(
+    "../../../support/server_messages.ts"
+  );
+  const { MAX_MODELS } = await import("../../../../src/sim/limits.ts");
+  const { PE_MODEL, PE_MOREBITS, B_LARGEMODEL, svc_spawnbaseline2 } =
+    await import("../../../../src/net/protocol/protocol_defs.ts");
+  const bad = MAX_MODELS + 904;
+  withPacketClient(() => {
+    expectHostError(() => {
+      withServerBytes(PROTOCOL_ICARO, [], () => {
+        const m = net_framing.netMessage;
+        szClear(m);
+        msgWriteByte(m, svc_serversequence);
+        msgWriteLong(m, 1);
+        msgWriteByte(m, svc_packetentities);
+        msgWriteShort(m, 5);
+        msgWriteByte(m, PE_MOREBITS);
+        msgWriteByte(m, PE_MODEL >> 8);
+        msgWriteShort(m, bad);
+        msgWriteShort(m, 0);
+        clParseServerMessage();
+      });
+    }, "CL_ParseModel: bad modnum");
+  });
+  expectHostError(() => {
+    withServerBytes(
+      666,
+      [svc_spawnbaseline2, 5, 0, B_LARGEMODEL, bad & 255, bad >> 8],
+      () => clParseServerMessage(),
+    );
+  }, "CL_ParseModel: bad modnum");
+});

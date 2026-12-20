@@ -86,6 +86,7 @@ import {
   clGetIncomingSequence,
   clSetPlayerInfo,
   clSetServerState,
+  MAX_CLIENTS,
 } from "../../predict/prediction.ts";
 import { clState } from "../../client_state.ts";
 import { netDiagSetLatency } from "../../../net/diagnostics.ts";
@@ -435,7 +436,10 @@ export function clParsePlayerInfo() {
   const emitEffect = (flags & PF_EMITEFFECT) !== 0 ?
     msgReadShort() & 0xFFFF :
     0;
-  clSetPlayerExt(playernum + 1, scale, lerpFinish, trailEffect, emitEffect);
+  // a slot clSetPlayerInfo drops (or a bad read's -1) names no player entity
+  if (playernum >= 0 && playernum < MAX_CLIENTS) {
+    clSetPlayerExt(playernum + 1, scale, lerpFinish, trailEffect, emitEffect);
+  }
 
   // Store the player info for prediction and rendering
   clSetPlayerInfo(

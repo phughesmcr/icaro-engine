@@ -97,6 +97,19 @@ import { netDiagSetInvalid } from "../../../net/diagnostics.ts";
 import { clPublishEntityExt } from "./entity_ext.ts";
 
 /**
+ * A model index from the server, checked as CL_ParseUpdate checks U_MODEL's.
+ * Deliberate deviation: QuakeSpasm and Ironwail don't check a baseline's
+ * index (they index model_precache past its end), and QW's packet entities
+ * read a byte. Here a larger one would leave `undefined` in ent.model, which
+ * the renderer reads as a model.
+ */
+function clCheckModnum(modnum: number): void {
+  if (modnum >= MAX_MODELS) {
+    clientHostCalls.hostError("CL_ParseModel: bad modnum");
+  }
+}
+
+/**
  * Parse a QW-style delta-compressed entity state.
  * Can delta from either a baseline or a previous packet_entity.
  * Ported from: QW/client/cl_ents.c
@@ -140,6 +153,7 @@ function clParseDelta(
 
   if (bits & PE_MODEL) {
     to.modelindex = msgReadShort() & 0xFFFF;
+    clCheckModnum(to.modelindex);
   }
 
   if (bits & PE_FRAME) {
@@ -907,6 +921,7 @@ export const VERSION_FTE = 6;
 export function clParseBaseline(ent: Entity, version: number): void {
   if (version === VERSION_FTE) {
     const state = fteReadBaseline();
+    clCheckModnum(state.modelindex);
     ent.baseline.copyFrom(state);
     ent.emiteffectnum = state.emitEffect;
     return;
@@ -918,6 +933,7 @@ export function clParseBaseline(ent: Entity, version: number): void {
   ent.baseline.modelindex = (bits & B_LARGEMODEL) !== 0 ?
     (msgReadShort() & 0xFFFF) :
     msgReadByte();
+  clCheckModnum(ent.baseline.modelindex);
   ent.baseline.frame = (bits & B_LARGEFRAME) !== 0 ?
     (msgReadShort() & 0xFFFF) :
     msgReadByte();

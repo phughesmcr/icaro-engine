@@ -582,7 +582,8 @@ function stuffLineAllowed(line: string): boolean {
   for (let i = 0; i <= line.length; i++) {
     const c = i < line.length ? line.charCodeAt(i) : 59;
     if (c === 34) quotes++;
-    if (c !== 59 || (quotes & 1) !== 0) continue;
+    // the line's end ends its last statement even inside an open quote
+    if (i < line.length && (c !== 59 || (quotes & 1) !== 0)) continue;
     // the first word: the engines read characters up to a space as one
     let a = from;
     while (a < i && line.charCodeAt(a) <= 32) a++;

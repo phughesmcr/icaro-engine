@@ -1043,6 +1043,11 @@ Deno.test("stuffed text keeps only whole lines of allowed statements", () => {
     "r_skyfog 1",
     "disconnect",
     "bf;;",
+    'quit "',
+    'bind w "quit',
+    'bf;quit "x',
+    'bf "x;quit',
+    'fog 0 "a',
   ];
   const demo = withRecording(() => {
     const w = writer();
@@ -1060,6 +1065,8 @@ Deno.test("stuffed text keeps only whole lines of allowed statements", () => {
       '//sts 3 "a;b"',
       "r_skyfog 1",
       "bf;;",
+      'bf "x;quit',
+      'fog 0 "a',
     ].join("\n") + "\n",
   );
 });
