@@ -20,7 +20,7 @@ export const NUM_CON_TIMES = 4;
 
 /**
  * Scrollback ring buffer, cursor, and notify timestamps for the console.
- * Instantiable for isolated testing; `ConsoleHost` owns the live instance.
+ * Instantiable for isolated testing; `conState` owns the live instance.
  */
 export class ConsoleBuffer {
   /** Ring buffer of Quake glyph bytes (`0x20` = space, bit 7 set = colored text). */

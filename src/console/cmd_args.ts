@@ -14,7 +14,7 @@ const MAX_ARGS = 80;
 /**
  * Tokenized Quake command line (WinQuake cmd.c cmd_argc/cmd_argv/cmd_args).
  * Uses a zero-slice index scanner matching comParse's exact grammar.
- * Instantiable for isolated testing; `CommandSystem` owns the live instance.
+ * Instantiable for isolated testing; `cmdState` holds the live instance.
  */
 export class CommandLine {
   readonly #tokens: string[] = [];

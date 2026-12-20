@@ -232,7 +232,7 @@ Deno.test("Host_Error unloads the client's progs: its open files are saved and i
     "../../src/vm/builtins/files.ts"
   );
   const { USER_FILE_PREFIX } = await import(
-    "../../src/console/console_host.ts"
+    "../../src/console/console_state.ts"
   );
   localStorage.clear();
   prSwitchQCVM(clQcvm);
