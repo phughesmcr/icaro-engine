@@ -10,6 +10,7 @@ import { modLeafPVS } from "../sim/model/known.ts";
 import { CONTENTS_SOLID } from "../sim/model/bspfile.ts";
 import { MAX_EDICTS, SOLID_PORTAL } from "../sim/limits.ts";
 import { portalExitPoint, portalKey } from "../sim/portal_pair.ts";
+import { prExtfields } from "../vm/edict.ts";
 import { type Edict, MAX_ENT_LEAFS } from "../vm/progs.ts";
 import type { Link } from "../sim/link.ts";
 
@@ -127,13 +128,39 @@ interface AreaLink extends Link {
 const _portalsSeen: (Edict | null)[] = [];
 const _portalExit = new Float32Array(3);
 
-/** Whether ent touches a leaf of pvs (svWriteEntitiesToClient's test) */
-function svTouchesPVS(ent: Edict, pvs: Uint8Array): boolean {
+/**
+ * Whether ent touches a leaf of pvs (svWriteEntitiesToClient's test). C skips
+ * an entity that touches MAX_ENT_LEAFS leafs and none in the PVS, where
+ * svFindTouchedLeafs stopped counting and the visible leaf may be one it never
+ * recorded. Like Ironwail (ericw), those are always sent. numLeafs never
+ * exceeds MAX_ENT_LEAFS (sim/world.ts).
+ */
+export function svTouchesPVS(ent: Edict, pvs: Uint8Array): boolean {
   for (let i = 0; i < ent.numLeafs; i++) {
     const leafnum = ent.leafnums[i];
     if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) return true;
   }
   return ent.numLeafs === MAX_ENT_LEAFS;
+}
+
+/**
+ * Whether .nodrawtoclient or .drawonlytoclient keeps ent from the client
+ * `viewer` (an entity number), as both the packet entities and the CSQC
+ * entities honour them.
+ * @see Quakespasm-Spiked Quake/sv_main.c SV_WriteEntitiesToClient
+ */
+export function svNoDrawToClient(ent: Edict, viewer: number): boolean {
+  const fields = prExtfields;
+  const accessor = ent._fieldAccessor;
+  if (
+    fields.nodrawtoclient >= 0 &&
+    accessor.getInt32(fields.nodrawtoclient) === viewer
+  ) return true;
+  if (fields.drawonlytoclient >= 0) {
+    const only = accessor.getInt32(fields.drawonlytoclient);
+    if (only !== 0 && only !== viewer) return true;
+  }
+  return false;
 }
 
 /**

@@ -547,17 +547,17 @@ export class Client {
   declare csqcLastAck: number;
   declare frames: ClientFrame[];
   /**
-   * Web-only: the last move read, for svWritePlayersToClient. player.ts
-   * svReadClientMove adds it on the client's first clc_move.
+   * Web-only: the last move read, for svWritePlayersToClient. Zero until the
+   * client's first clc_move, and reset with the rest when a slot is reused.
    */
-  declare lastcmd?: {
+  declare lastcmd: {
     angles: Float32Array;
     forwardmove: number;
     sidemove: number;
     upmove: number;
     buttons: number;
     impulse: number;
-  } | null;
+  };
 
   constructor() {
     this.active = false; // false = client is free
@@ -592,6 +592,14 @@ export class Client {
     // svConnectClient's memset, so a client that spawns before its first
     // clc_move thinks with no movement rather than reading null.
     this.cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
+    this.lastcmd = {
+      angles: new Float32Array(3),
+      forwardmove: 0,
+      sidemove: 0,
+      upmove: 0,
+      buttons: 0,
+      impulse: 0,
+    };
     this.wishdir = new Float32Array(3); // intended motion calced from cmd
 
     this.message = new SizeBuf(); // can be added to at any time, copied and clear once per frame

@@ -61,7 +61,8 @@ import {
   MOVETYPE_NOCLIP,
 } from "../sim/edict_constants.ts";
 import { prExtfields } from "../vm/edict.ts";
-import { type Edict, MAX_ENT_LEAFS, prEdictToProg } from "../vm/progs.ts";
+import { type Edict, prEdictToProg } from "../vm/progs.ts";
+import { svNoDrawToClient, svTouchesPVS } from "./pvs.ts";
 import { svCsqcActive, svCsqcIsEntity } from "./csqc.ts";
 import { svPlayerTickOrigin } from "./player.ts";
 import { qcvm } from "../vm/progs_state.ts";
@@ -95,16 +96,9 @@ import { EntityState } from "../sim/entity_types.ts";
  * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
  */
 function svHiddenFromClient(ent: Edict, viewer: number): boolean {
+  if (svNoDrawToClient(ent, viewer)) return true;
   const fields = prExtfields;
   const accessor = ent._fieldAccessor;
-  if (
-    fields.nodrawtoclient >= 0 &&
-    accessor.getInt32(fields.nodrawtoclient) === viewer
-  ) return true;
-  if (fields.drawonlytoclient >= 0) {
-    const only = accessor.getInt32(fields.drawonlytoclient);
-    if (only !== 0 && only !== viewer) return true;
-  }
   if (
     fields.viewmodelforclient >= 0 &&
     accessor.getInt32(fields.viewmodelforclient) !== 0
@@ -180,21 +174,7 @@ export function svWriteEntitiesToClient(
     }
 
     // PVS check - ignore if not touching a PV leaf
-    let visible = false;
-    for (let i = 0; i < ent.numLeafs; i++) {
-      const leafnum = ent.leafnums[i];
-      if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) {
-        visible = true;
-        break;
-      }
-    }
-
-    // C skips the entity here even when it touches MAX_ENT_LEAFS leafs,
-    // where svFindTouchedLeafs stopped counting and the visible leaf may
-    // be one it never recorded. Like Ironwail (ericw), always send those.
-    if (!visible && ent.numLeafs < MAX_ENT_LEAFS) {
-      continue;
-    }
+    if (!svTouchesPVS(ent, pvs)) continue;
     if (svHiddenFromClient(ent, viewer)) continue;
 
     //johnfitz -- alpha (Ironwail sv_main.c SV_WriteEntitiesToClient)
@@ -281,19 +261,6 @@ interface UsercmdLike {
   buttons: number;
   impulse: number;
 }
-
-/**
- * Client plus lastcmd, which player.ts svReadClientMove adds the first
- * time it reads a move (Client does not declare it)
- */
-type ClientLastCmd = Client & {
-  lastcmd?: {
-    forwardmove: number;
-    sidemove: number;
-    upmove: number;
-    angles: ArrayLike<number>;
-  } | null;
-};
 
 /**
  * QuakeWorld-style delta compression for usercmd_t
@@ -410,7 +377,7 @@ export function svWritePlayersToClient(
   }
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const cl = svs.clients[j] as ClientLastCmd;
+    const cl = svs.clients[j];
     const ent = cl.edict;
     if (ent == null || ent.v == null) {
       continue;
@@ -438,18 +405,7 @@ export function svWritePlayersToClient(
       if (svHiddenFromClient(ent, prEdictToProg(clent))) continue;
 
       // Check PVS - skip if not visible
-      let i;
-      for (i = 0; i < ent.numLeafs; i++) {
-        const leafnum = ent.leafnums[i];
-        if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) {
-          break;
-        }
-      }
-
-      // Ironwail's MAX_ENT_LEAFS exception, as in SV_WriteEntitiesToClient
-      if (i === ent.numLeafs && ent.numLeafs < MAX_ENT_LEAFS) {
-        continue; // not visible
-      }
+      if (!svTouchesPVS(ent, pvs)) continue;
     }
 
     // leave room for this player and an empty packetentities after it;
@@ -572,9 +528,9 @@ export function svWritePlayersToClient(
       _playerCmd.msec = 0;
       // a gone client's last command is a stale one
       const lastcmd = still ? null : cl.lastcmd;
-      _playerCmd.forwardmove = lastcmd != null ? lastcmd.forwardmove : 0;
-      _playerCmd.sidemove = lastcmd != null ? lastcmd.sidemove : 0;
-      _playerCmd.upmove = lastcmd != null ? lastcmd.upmove : 0;
+      _playerCmd.forwardmove = lastcmd !== null ? lastcmd.forwardmove : 0;
+      _playerCmd.sidemove = lastcmd !== null ? lastcmd.sidemove : 0;
+      _playerCmd.upmove = lastcmd !== null ? lastcmd.upmove : 0;
       // Deviation: QW's server never sends buttons. The jump bit (2) is
       // set while a held jump button can still act: not yet used (QC
       // clears FL_JUMPRELEASED when it jumps), or swimming. So the
@@ -591,10 +547,10 @@ export function svWritePlayersToClient(
         cmd.angles[0] = 0;
         cmd.angles[1] = ent.v.angles[1];
         cmd.angles[2] = 0;
-      } else if (cl.lastcmd) {
-        cmd.angles[0] = cl.lastcmd.angles ? cl.lastcmd.angles[0] : 0;
-        cmd.angles[1] = cl.lastcmd.angles ? cl.lastcmd.angles[1] : 0;
-        cmd.angles[2] = cl.lastcmd.angles ? cl.lastcmd.angles[2] : 0;
+      } else {
+        cmd.angles[0] = cl.lastcmd.angles[0];
+        cmd.angles[1] = cl.lastcmd.angles[1];
+        cmd.angles[2] = cl.lastcmd.angles[2];
       }
 
       msgWriteDeltaUsercmd(msg, nullcmd, cmd);
