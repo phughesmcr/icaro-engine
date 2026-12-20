@@ -1,6 +1,6 @@
 // apps/headless/host.ts with game directories: opts.base, -game in
 // opts.argv and opts.gameDirs mount before Host_Init, in common.c's order,
-// over Icaro's base (docs/base-content.md). The fixture game directories are
+// over Icaro's base (docs/wiki/base-content.md). The fixture game directories are
 // built in a temp directory at run time: no pak may be tracked.
 
 import { assert, assertThrows } from "../../../tests/support/assert.ts";

@@ -2,8 +2,8 @@
 // Origin: Icaro
 // WebRTC network driver for browser-hosted rooms
 // New module: a player's tab hosts a listen server and
-// other players join it peer to peer over RTCDataChannels. The design is
-// docs/design/browser-hosted-rooms.md (added with the design PR, #195).
+// other players join it peer to peer over RTCDataChannels. How it works is
+// on docs/wiki/netplay.md (the design PR was #195).
 //
 // One driver serves both roles:
 //   - client: rtcConnect( 'rtc:<ROOMCODE>' ) offers a peer connection to the
@@ -2115,7 +2115,7 @@ export function rtcQSendMessage(sock: QSocket, data: RTCMessage): NetSent {
   // One message is one data-channel message of up to NET_MAX_PACKET_BYTES
   // (64009) bytes. That is under RFC 8841's 65536-byte default for a peer
   // that states no max-message-size, and under the 262144 that Chromium
-  // reports (docs/design/browser-hosted-rooms.md). A smaller limit makes send()
+  // reports (docs/wiki/netplay.md). A smaller limit makes send()
   // throw, and the catch below closes the connection.
   if (data.cursize > NET_MAXMESSAGE) {
     conPrintf(

@@ -46,7 +46,7 @@ that two branches adding entries rarely touch the same lines:
   (`tools/fetch_data.js`) puts in `librequake/` of the data folder outside the
   repository (`$ICARO_DATA`, else `~/.quake/`). Nothing of it is in this
   repository or the deployed client
-  ([docs/librequake-content.md](docs/librequake-content.md) covers hosting).
+  ([docs/wiki/games.md](docs/wiki/games.md#librequake) covers hosting).
   Licence: models, textures, sounds and maps under the BSD 3-clause licence
   (`docs/COPYING` in the zip); the QuakeC, `progs.dat` and `pop.lmp` under the
   GPL-2 (`docs/misc-docs/COPYING`), as the zip's
@@ -57,7 +57,7 @@ that two branches adding entries rarely touch the same lines:
   `6b20b5bc4ea965ef1852b05670d043ca16148a0ecad4e63028121c8aebc268fe`, the same
   bytes as `gfx/palette.lmp` in id's `id1/pak0.pak`) and written into Icaro's
   own base pak by `deno task base-build`
-  ([docs/base-content.md](docs/base-content.md)). Quake content (textures,
+  ([docs/wiki/base-content.md](docs/wiki/base-content.md)). Quake content (textures,
   skins, fullbright and colour ranges) assumes it. The built client ships
   that pak (`static/icaro/icaro/pak0.pak`, built by `deno task client-build`).
   Licence: public domain, as John Carmack stated
@@ -96,7 +96,7 @@ Software's art.
   Icaro's own 8x8 console font (printable ASCII, drawn as text bitmaps for this
   repository, not traced from or copied from id's, LibreQuake's or any other
   font) and the code that draws `conchars`' other glyphs, `conback`, `backtile`,
-  `disc`, `net` and `turtle` ([docs/base-content.md](docs/base-content.md)).
+  `disc`, `net` and `turtle` ([docs/wiki/base-content.md](docs/wiki/base-content.md)).
   Icaro's own, under the repository's licence ([LICENSE](LICENSE)).
 - **Fonts:** no third-party font is shipped or loaded. The page's own text uses
   the browser's fonts, and the game's lettering comes from the loaded game data

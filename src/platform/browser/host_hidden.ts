@@ -5,7 +5,7 @@
 // requestAnimationFrame (apps/web/src/main.ts), which stops in a hidden tab, so the
 // listen server stops and every joiner sees a frozen game. Measured in
 // desktop Chrome 158 with the tab behind another tab
-// (docs/design/browser-hosted-rooms.md, "Hidden host"): a hidden page's own
+// (docs/wiki/netplay.md, "How a browser hosts"): a hidden page's own
 // setInterval( 50 ) runs once a second, while a dedicated Worker's runs
 // every 50 ms and its messages reach the page at once. So while the host is
 // hidden a Worker (host_tick_worker.ts) ticks at 20 Hz, WinQuake's sys_ticrate

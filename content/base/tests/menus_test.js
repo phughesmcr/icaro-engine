@@ -1,5 +1,5 @@
-// The base's menu, HUD, screen and help pictures (docs/base-content.md, step
-// 3): every tier-2 picture name is present with the engine's size, the player
+// The base's menu, HUD, screen and help pictures (docs/wiki/base-content.md):
+// every menu and HUD picture name the engine loads is present with the engine's size, the player
 // picture translates through the colour ranges, the help text fits its page,
 // and the build is deterministic.
 
@@ -153,7 +153,7 @@ Deno.test("menus: gfx.wad holds every HUD picture, at the engine's size", () => 
       name + " is not one flat colour",
     );
   }
-  // step 2's lumps and conchars are still there, and nothing else is
+  // the console's 2D lumps and conchars are still there, and nothing else is
   const want = new Set([...HUD.keys(), "conchars", "backtile", "disc", "net"]);
   want.add("turtle");
   for (const name of lumps.keys()) {

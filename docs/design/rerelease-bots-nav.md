@@ -184,8 +184,8 @@ Loading for a map (PR 2, `src/server/nav_graph.ts`):
 - A grid of node indices over x and y (cells of 256 units) answers
   "nearest node within a distance, among those a test accepts" by rings of
   cells, without a scan or an allocation; it is built once per map.
-- `src/core/` can't name Quake content, so the path lives in the engine
-  layer as KEX's convention, not a game's; `deno task layers` must pass.
+- The core layer (`src/server/`, `src/fs/` and the rest; `tools/layer_graph.js`)
+  can't name Quake content, so the path lives in the engine layer as KEX's convention, not a game's; `deno task layers` must pass.
 
 The agent's generated walk graph (`apps/headless/agent/walk_grid.ts`) stays separate:
 it is built client-side for the agent's own `goto` and is never used for

@@ -15,23 +15,16 @@ other documents say why things are as they are.
   [base-content](wiki/base-content.md), [trenchbroom](wiki/trenchbroom.md),
   [perf](wiki/perf.md), [codebase](wiki/codebase.md).
 
-## Content
-
-- [base-content.md](base-content.md): Icaro's own base content (`?base=icaro`)
-  and engine pak.
-- [librequake-content.md](librequake-content.md): LibreQuake as the browser's
-  standard content: download, quota, hosting and CSP.
-
 ## Designs
 
 Code cites these.
 
 - [protocol-design.md](design/protocol-design.md): the versioned Icaro
-  protocol.
-- [browser-hosted-rooms.md](design/browser-hosted-rooms.md): rooms hosted in a
-  browser tab, joined over WebRTC through a lobby.
-- [agent-interface.md](design/agent-interface.md): the engine as played by LLM
-  agents.
+  protocol's wire rules, and the game profiles still to build.
+- [rerelease-bots-nav.md](design/rerelease-bots-nav.md): the rerelease's bots
+  and `.nav` monster pathing.
+- [demo-recording.md](design/demo-recording.md): recording demos that other
+  engines play. Step 1 is built.
 - [shipping-a-game.md](design/shipping-a-game.md): how someone else builds and
   ships a game on Icaro. Accepted, not built.
 
@@ -58,6 +51,13 @@ findings S1 to S10 and the URL parameter rules) and the Phase 9 netplay baseline
 
 The guide for game makers (`GAMEDEV.md`) and its starter game (`templates/game/`)
 are at 6892366; they were deleted until the engine settles.
+
+The finished designs for Icaro's base content (`docs/base-content.md`), LibreQuake
+as the standard content (`docs/librequake-content.md`), the agent interface and
+browser-hosted rooms (`docs/design/agent-interface.md`,
+`docs/design/browser-hosted-rooms.md`), and the built parts of
+`docs/design/protocol-design.md`, are at 309e0a6. What they left open is on the
+wiki.
 
 "step N" is from `docs/archive/architecture-plan-2026-11.md`, "step 2.M" to "8.M"
 from `docs/archive/architecture-phases-2026-12.md`, and "step 9.M" and "10.M"

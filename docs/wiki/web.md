@@ -184,6 +184,6 @@ after changing its sources.
 
 ## Design notes
 
-[librequake-content](../librequake-content.md) (the launcher's rules, storage,
-hosting and policy); [`apps/edge/client`](../../apps/edge/client/README.md)
+[games](games.md#librequake) (LibreQuake's download, storage and hosting);
+[`apps/edge/client`](../../apps/edge/client/README.md)
 (hosting and headers).

@@ -17,7 +17,7 @@
 // while a client file has uncommitted changes, so dist/ is what HEAD holds;
 // --allow-dirty overrides that.
 //
-// Two paks always go in, both Icaro's own: its base (docs/base-content.md) and
+// Two paks always go in, both Icaro's own: its base (docs/wiki/base-content.md) and
 // its engine pak, which the build makes
 // from the tracked files of content/base/ and writes to CLIENT_BASE_PAK and
 // CLIENT_ENGINE_PAK. Neither is ever copied from the repository or the data

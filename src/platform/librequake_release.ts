@@ -29,7 +29,7 @@ export type LQZip = typeof LQZipModule;
 
 /**
  * Where the release zips are served from: the one setting to change when the
- * hosting moves (docs/librequake-content.md, "Hosting"). GitHub's release
+ * hosting moves (docs/wiki/games.md#librequake, "Hosting"). GitHub's release
  * downloads can't be read cross-origin (their redirect has no CORS headers),
  * so they are served from this site's own origin, at a path the client
  * Worker's static assets don't hold, or from any https: host that sends CORS

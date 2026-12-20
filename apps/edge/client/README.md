@@ -225,7 +225,7 @@ data live in the player's browser storage.
 
 LibreQuake's release zips are too big for static assets (25 MiB a file) and
 aren't deployed here: `../librequake/` serves `/static/librequake/v0.09-beta/`
-from R2 on a route in front of this Worker (see `docs/librequake-content.md`,
+from R2 on a route in front of this Worker (see `docs/wiki/games.md#librequake`,
 Hosting). Until it is deployed the intro page's download button reports the
 download isn't available, and only a player's own Quake files (Options, Game
 data) can be played.
@@ -281,7 +281,7 @@ preview in `.claude/launch.json`), while the client still shipped id's shareware
 pak: E1M1 loaded and rendered, the service worker registered and cached, and the
 Turnstile widget rendered, with no policy violations. It hasn't been repeated
 with LibreQuake, whose download was checked separately
-(`docs/librequake-content.md`). `connect-src` refuses `ws://` lobbies, so this
+(`docs/wiki/games.md#librequake`). `connect-src` refuses `ws://` lobbies, so this
 page (deployed or under `wrangler dev`) can't reach a local lobby, neither the
 `ws://127.0.0.1:4433` that a `localhost` page uses nor one `?server=` names. Use
 `deno task serve` for local multiplayer work.

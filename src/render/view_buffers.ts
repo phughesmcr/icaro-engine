@@ -1,6 +1,6 @@
 // Origin: Icaro
 // Web-only: depth and entity-label buffers of the 3D view for
-// agents and programs (Phase 8 step 8.13, docs/design/agent-interface.md). The Renderer
+// agents and programs (Phase 8 step 8.13, docs/wiki/agent.md). The Renderer
 // port's readViewBuffers. Everything here runs, and is first made, only when
 // asked: a frame that nobody reads pays nothing.
 //

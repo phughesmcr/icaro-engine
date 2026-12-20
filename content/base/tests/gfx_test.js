@@ -1,4 +1,4 @@
-// The base's 2D art tooling (docs/base-content.md, step 2): the glyph source
+// The base's 2D art tooling (docs/wiki/base-content.md): the glyph source
 // format, conchars, the WAD2 writer (round-tripped through src/fs/wad.ts),
 // the generated pics, their determinism, and the PNG renderer.
 
@@ -445,7 +445,7 @@ function qpic(bytes) {
 
 Deno.test("gfx: gfx.wad holds conchars and the four pics, with the engine's sizes", () => {
   const gfx = Gfx_Build(GLYPH_TEXT, PALETTE);
-  // the HUD lumps of step 3 are in it too (menus_test.js)
+  // the HUD lumps are in it too (menus_test.js)
   const names = entryNames(gfx.wad);
   for (const name of ["backtile", "conchars", "disc", "net", "turtle"]) {
     assertEqual(names.includes(name), true, name + " is in gfx.wad");

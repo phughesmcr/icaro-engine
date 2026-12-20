@@ -21,7 +21,7 @@
 //   A rip replaced under the same name stays cached until the site's data is
 //   cleared or MUSIC_CACHE_NAME is bumped.
 // - Icaro's own two paks: the base, static/icaro/icaro/pak0.pak
-//   (docs/base-content.md), and the engine pak, static/icaro/engine.pak,
+//   (docs/wiki/base-content.md), and the engine pak, static/icaro/engine.pak,
 //   and the paks of a game directory a
 //   fork's build ships (GAME_PAKS, which tools/client-build/build.js fills in
 //   for client-build-game; empty otherwise): network first, as code is, in

@@ -7,7 +7,7 @@
 // fetched until a person presses a button here, so crawlers, link previews
 // and other bots that load the page don't download them (and sw.js fetches no
 // pak on install). Play starts
-// Icaro's own base (docs/base-content.md); beside it are LibreQuake,
+// Icaro's own base (docs/wiki/base-content.md); beside it are LibreQuake,
 // downloaded on first use (librequake.ts), and "Your Quake data": the player's
 // own paks and mods, added with a file picker or dropped on the page, and a
 // list of the games what is stored can start (userdata.ts). The Multiplayer
@@ -28,7 +28,7 @@
 // Tab, the arrow keys, or a gamepad's D-pad and left stick; A or Start presses
 // it and B pauses a download. The pad is polled only here, and the game's own
 // input (web_input.ts) takes it over once the page is gone.
-// docs/librequake-content.md has the rules.
+// docs/wiki/web.md and docs/wiki/games.md#librequake have the rules.
 
 /// <reference lib="dom" />
 

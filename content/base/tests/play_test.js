@@ -1,4 +1,4 @@
-// Icaro's base alone (docs/base-content.md, step 6): the whole engine under
+// Icaro's base alone (docs/wiki/base-content.md): the whole engine under
 // Deno on the base pak and nothing else, no LibreQuake and no id data. `map
 // start` runs the committed progs.dat (content/base/qc/): the player spawns at info_player_start,
 // stands on the floor, walks and jumps in `next`, and reaches `start` through its

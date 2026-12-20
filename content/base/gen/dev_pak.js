@@ -1,5 +1,5 @@
 // A pak the Vite dev server serves from content/base/: the base pak
-// (docs/base-content.md, step 7) or the engine pak; web-only tooling. Built from content/base/ in memory when first asked for, kept
+// (docs/wiki/base-content.md) or the engine pak; web-only tooling. Built from content/base/ in memory when first asked for, kept
 // until content/base/ changes. vite.config.ts does the HTTP and the watching.
 
 import { Base_Build, Base_Progs } from "./build.js";

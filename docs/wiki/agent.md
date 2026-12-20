@@ -38,15 +38,16 @@ without one, a lockstep step throws.
 | `use` macro | partial | not an MCP tool |
 | Reading the picture as pixels, and stepping without drawing | done | |
 | MCP server over stdio | done | the headless host only, so its `screenshot` always returns an error |
-| A fair-play profile for benchmarks | missing | `attack` aims for the agent |
+| A fair-play profile for benchmarks | missing | `attack` aims for the agent. Planned: a `benchmark` profile, where `attack` fires only straight ahead and server-only fields are hidden; scores compare only within one profile |
 | MCP App view | missing | |
+| Paths from the rerelease's `.nav` files | missing | [rerelease-bots-nav](../design/rerelease-bots-nav.md) |
 | Macros in realtime | missing | |
 | Dev sessions, headless or in a browser | done | `deno task dev-run`, `dev-tour`, `dev-compare`, `dev-mcp`, `bench-ab`; see [tools/dev](../../tools/dev/README.md) |
 
 ## In flight and planned
 
-- Planned: finish the agent API and the MCP server, including the design's `act`
-  tool.
+- Planned: finish the agent API and the MCP server, including an `act` tool
+  that takes any macro, `use` among them.
 - Planned: measure which observation an agent plays best with, in tokens and in
   success a level.
 
@@ -70,11 +71,20 @@ without one, a lockstep step throws.
 
 - The debugging globals on the page (`window.cl`, `localServer`, `scene` and the
   rest) stay in production builds. They aren't part of the dev tools.
-- Agents and bots don't join public rooms.
+- Agents and bots don't join public rooms. The MCP server registers no remote
+  transports and `deno task agent-mcp` allows no network.
+- On someone else's server, the map tier and `truth: true` would show what a
+  player can't see, so the MCP server refuses them without a local server
+  (`sv.active`).
+- Actions go through the client's own input (`+forward` and the rest, with a
+  reserved key number, and `cl.viewangles`), so the server sees an ordinary
+  move and Quake's physics are untouched. A macro stops early on damage or a new
+  enemy and returns it, so a model replans from one line of text.
 - Dev tools are never console commands, cvars, builtins or protocol messages.
   Their writes need this process to run the server, with only loopback clients.
 - No baseline images are committed.
 
 ## Design notes
 
-[agent-interface](../design/agent-interface.md).
+[rerelease-bots-nav](../design/rerelease-bots-nav.md): the rerelease's bots and
+its `.nav` paths.

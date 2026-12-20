@@ -51,7 +51,10 @@ play, so without the lobby a relayed player drops when theirs run out.
   code, so old links work. The lobby holds a lost room's code for 50 to 60 minutes;
   until the host is back, a joiner waits and joins again by itself. A room the host ends is
   forgotten at once. With Turnstile on, the host sees the check again, over its game.
-  See [the design](../design/browser-hosted-rooms.md#a-host-that-loses-the-lobby).
+  Taking the code back needs the ticket the lobby gave the host, which the page keeps
+  in memory, so a reload starts a new room (except the reload after a lost graphics
+  device). The ticket isn't tied to an address, and coming back has its own limit.
+  Someone who knows only the code can join, but can't take, end or free it.
 - A room holds up to 16 players: _Max players_ in Start Game, which starts at 4.
 - When a room starts, an invite screen shows its link as a QR code, and its code, and
   shares or copies the link. The Multiplayer menu opens it again, and so does a map
@@ -74,6 +77,39 @@ play, so without the lobby a relayed player drops when theirs run out.
   `sv_guestcheats 1`, and never sees another player's address in `status`.
 - The lobby limits how fast one address can open rooms, join or guess codes, and
   holds 500 rooms. The numbers are in `apps/lobby/lobby_rtc.ts`.
+
+### How a browser hosts
+
+- **The lobby.** Its logic is a plain module (`apps/lobby/lobby_rtc.ts`) that the
+  Durable Object and the local lobby share, so tests need no network. It relays
+  offers, answers and candidates by peer id without reading them: a joiner may
+  signal only its room's host, and a host only its joiners. The Durable Object
+  sleeps between messages, so each socket's session is in its attachment and the
+  per-address limits in its storage. A closed socket isn't always reported, so
+  stale rooms are pruned on each request and by an alarm set while sockets are open.
+  `Origin` only filters browsers; Turnstile and the per-address limits hold back a
+  script. What a host says about its room is not checked.
+- **Routers.** The lobby passes on the ICE servers as they are, with TURN over TCP
+  and TLS on 443 for networks that block UDP. A joiner renews its relay credentials
+  halfway through their life and restarts ICE onto them, and also restarts when its
+  connection has been disconnected for 3 s or has failed; either end closes a failed
+  one after 10 s. The restart's offer and answer cross the open reliable channel as
+  strings (game packets are binary), so nothing reconnects.
+- **The host's server** runs in the host's page, as a NetQuake listen server does.
+  Every page has 16 slots, whatever `-listen` says, because a page opens before its
+  player decides to host; `?listen=N` stands for `-listen N`. A host whose page
+  goes away tries `svc_disconnect` once, without waiting (`hostPageHide`), but a
+  closing page rarely gets it out, so joiners go by the channel closing.
+- **A hidden host.** A hidden tab gets no animation frames and runs its own timers
+  once a second, but a Worker's 20 Hz timer keeps going in desktop Chrome. So while
+  a room is hosted, a Worker ticks the frame loop when the tab is hidden, or when it
+  is shown but its frames have stalled (`src/platform/browser/host_hidden.ts`). The
+  host holds a wake lock, and joiners are told when the host goes quiet.
+  `deno task netplay-browser` checks it.
+- **Message sizes.** A reliable message is one data-channel message of at most
+  64,009 bytes, under the 65,536 that a peer stating no limit accepts. An
+  unreliable one is kept to 1,200 bytes, so it isn't split: losing one piece would
+  lose all of it.
 
 ### Official servers
 
@@ -166,8 +202,8 @@ instead. There are no capability lists: a revision fixes every layout.
 
 An entity's scale, think moment, particle effects and pusher stop are fields of
 its snapshot entry, and of `svc_playerinfo` and `svc_spawnstatic2`, so they cost
-nothing while they keep their value (see
-[protocol-design](../design/protocol-design.md)). A player's own are sent in every
+nothing while they keep their value (`PE_EXTEND2` and `PF_EXTEND`,
+`src/net/protocol/protocol_defs.ts`). A player's own are sent in every
 snapshot while they aren't the default, as `svc_playerinfo` isn't a delta. Its
 origin is three floats (4 bytes each, as the 1/8 coordinates were) and its velocity
 whole units in shorts. `svc_clientdata` is FitzQuake's layout: ammo and armour
@@ -180,7 +216,7 @@ the client when it can't predict. Prediction errors of up to 64 units fade out
 (128 beside a moving door or lift); larger ones, such as a teleport, snap. A
 turn of the view is numbered and sent until the client's moves have seen it,
 and the server turns a move made before it by it
-([protocol-design](../design/protocol-design.md), revisions 9 and 19): a
+(`svc_icaro_teleport`, `src/net/protocol/protocol_defs.ts`): a
 teleporter's by the angles it added, a portal's as a rotation. A portal
 crossing the client predicted turns its view once, then; one it missed turns
 it when the server's turn comes, and one the server never makes is turned
@@ -302,8 +338,11 @@ day, the certificate expires and the player gets back in.
 ## In flight and planned
 
 - Planned: sending `svc_playerinfo` and `svc_clientdata` as changes from the last one
-  the client acknowledged, as entities already are, and a profile for each game,
-  the next steps of [protocol-design](../design/protocol-design.md).
+  the client acknowledged, as entities already are.
+- Planned: a profile for each game, and baselines sent as changes from nothing, steps
+  4 to 6 of [protocol-design](../design/protocol-design.md#migration-plan).
+- Planned, optional: a desktop app that hosts rooms. The Electron app that stood in
+  for one is on the branch `archive/desktop-electron`.
 
 ## Open issues
 
@@ -317,6 +356,10 @@ day, the certificate expires and the player gets back in.
 
 Connecting:
 
+- An ICE restart can't repair a dead path, such as Wi-Fi to mobile: its offer
+  can't arrive, and the connection closes 10 s later than it would without one.
+- A shown host whose frames come more than 100 ms apart but leave the page idle for
+  under 40 ms isn't treated as stalled, so its room can run slow.
 - A host's mod isn't named to the joiner. The join stops if a model is missing or the map
   has another number of submodels, and says that the server may run a mod. A mod that
   replaces a map with one of the same number still loads the wrong map.
@@ -432,6 +475,8 @@ Portal crossings (`src/client/predict/portals.ts`, `clReplayCrossing` in
 
 Safety:
 
+- The host's own page runs the server, so a host has no ping and can cheat with a
+  modified client.
 - Of the files a server names and the client fetches, only maps, skies and alias
   models are known to have their names checked.
 - A link's lobby other than the page's own (`?server=`) is asked about once, with its
@@ -459,6 +504,12 @@ Not tried (unchecked):
 
 ## Decisions
 
+- A deathmatch room keeps its map: `noexit 1` (an exit kills) and `samelevel 2`
+  (an intermission reloads the map), unlike a C listen server. A co-op room plays
+  through. A browser room and a room server set the same rules
+  (`src/games/shared/room_rules.ts`).
+- The relay is Cloudflare Realtime TURN. The lobby Worker holds its token as a
+  secret.
 - How often a joiner is sent a snapshot isn't fixed; their `rate` decides.
 - A server's commands to a client are limited to a list, and nothing they set is
   saved ([console](console.md)).
@@ -479,7 +530,6 @@ Not decided:
 
 ## Design notes
 
-[browser-hosted-rooms](../design/browser-hosted-rooms.md): finding each other and
-getting through routers. [protocol-design](../design/protocol-design.md): the
-handshake and versions. How netplay is measured: the harness's
+[protocol-design](../design/protocol-design.md): the hello, the versioning rules
+and the game profiles still to build. How netplay is measured: the harness's
 [README](../../tools/netplay/README.md).

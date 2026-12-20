@@ -1,4 +1,4 @@
-// The base's QuakeC (docs/base-content.md): the committed content/base/qc/progs.dat was
+// The base's QuakeC (docs/wiki/base-content.md): the committed content/base/qc/progs.dat was
 // compiled from the sources beside it, loads through the engine's progs loader
 // with the CRC the engine expects and defines everything the engine calls; and
 // the pak built with it is within its budget. No compiler is run: after a
