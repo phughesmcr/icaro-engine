@@ -876,6 +876,8 @@ export const typeSize = [1, 1, 1, 3, 1, 1, 1, 1, 1];
  * Icaro: typeSize[type] for a def's type with DEF_SAVEGLOBAL cleared, or 1
  * for a number no EType has. C reads past type_size there; undefined would
  * end ED_Write's and ED_Print's zero test before it started, hiding the field.
+ * Ironwail skips such a field instead; this shows it as a bad type, which
+ * ED_ParseEpair ignores on load.
  */
 export function prTypeSize(type: number): number {
   return typeSize[type] ?? 1;

@@ -654,7 +654,8 @@ export function edParseEpair(
     }
 
     case ev_ext_integer:
-      // atoi, as QSS and FTEQW (strtol) read it; junk is 0
+      // atoi, as QSS reads it; junk is 0. Deliberately not FTEQW's strtol
+      // base 0, which also reads "0x10" and "010": a save writes "%i"
       accessor.setInt32(ofs, parseInt(s, 10) | 0);
       break;
 

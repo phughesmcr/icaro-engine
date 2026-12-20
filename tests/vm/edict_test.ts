@@ -632,8 +632,8 @@ Deno.test("a savegame keeps effect numbers for progs without the fields", () => 
   });
 });
 
-// FTE's ED_ParseEpair reads ev_integer with strtol and PR_UglyValueString
-// writes it as "%i"; its type_size counts one slot, so ED_Write keeps it
+// QSS's and FTEQW's PR_UglyValueString write ev_integer as "%i" and their
+// type_size counts one slot for it, so ED_Write keeps it
 Deno.test("an integer field survives write and parse, and one of an unknown type is kept", () => {
   withVM((printed) => {
     prSetStringsData(new TextEncoder().encode("\0score\0odd\0"));
@@ -671,6 +671,30 @@ Deno.test("an integer field survives write and parse, and one of an unknown type
       true,
       "printed",
     );
+  });
+});
+
+Deno.test("an integer is printed as %i and read as atoi", () => {
+  withVM(() => {
+    const accessor = prAllocEdicts(1, 8)[0]._fieldAccessor;
+    const def = Object.assign(new DDef(), { type: ev_ext_integer, ofs: 2 });
+    accessor.setInt32(2, -7);
+    assertEqual(prValueString(ev_ext_integer, accessor, 2), "-7", "value");
+    assertEqual(prUglyValueString(ev_ext_integer, accessor, 2), "-7", "ugly");
+    const cases = [
+      ["+5", 5],
+      [" 12", 12],
+      ["5.9", 5],
+      ["abc", 0],
+      ["", 0],
+      ["4294967295", -1],
+      ["2147483648", -2147483648],
+    ];
+    for (const [text, value] of cases) {
+      accessor.setInt32(2, 99);
+      edParseEpair(accessor, def, text);
+      assertEqual(accessor.getInt32(2), value, "read " + text);
+    }
   });
 });
 
