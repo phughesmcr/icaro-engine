@@ -621,6 +621,43 @@ Deno.test("a demo's and CSQC's blocked lines print once each, even across a demo
   assertEqual(play(cbuf.CMD_MARK_SERVER), "", "same name, same connection");
 });
 
+Deno.test("cmdlist, alias, apropos and the unknown-command list print through safePrintf (Con_SafePrintf)", () => {
+  const plain = [];
+  const safe = [];
+  const fmt = (sink) => (f, ...args) =>
+    sink.push(sprintf_ns.sprintf(f, ...args));
+  const sys = new ConsoleSystem({
+    printf: fmt(plain),
+    safePrintf: fmt(safe),
+    dprintf: () => {},
+  });
+  sys.cmds.init();
+  sys.cmds.addCommand("tick", () => {});
+  sys.cmds.executeString('alias tack "tick"');
+  plain.length = 0;
+  safe.length = 0;
+
+  for (
+    const line of ["cmdlist tic", "alias", "apropos tic", "find tic", "tic"]
+  ) {
+    sys.cmds.executeString(line);
+    assertEqual(plain.length, 0, `${line}: nothing on the redrawing sink`);
+    assertEqual(safe.length > 0, true, `${line}: printed on the safe sink`);
+    safe.length = 0;
+  }
+});
+
+Deno.test("a console given only printf sends its safe output there too", () => {
+  const lines = [];
+  const sys = new ConsoleSystem({
+    printf: (f, ...args) => lines.push(sprintf_ns.sprintf(f, ...args)),
+    dprintf: () => {},
+  });
+  sys.cmds.init();
+  sys.cmds.executeString("cmdlist exe");
+  assertEqual(lines.join(""), '   exec\n1 commands beginning with "exe"\n');
+});
+
 Deno.test("text a SERVER_OK handler queues keeps the running line's mark", () => {
   const sys = new ConsoleSystem({ printf: () => {}, dprintf: () => {} });
   sys.cmds.init();
