@@ -11,15 +11,17 @@ import {
   svPhysics,
   svPhysicsClient,
   svPhysicsFollow,
-  svPhysicsPusher,
   svPhysicsStep,
   svPhysicsToss,
   svPhysTestHooks,
   svPushEntity,
-  svPushMove,
-  svPushRotate,
   svWalkMove,
 } from "../../src/server/physics.ts";
+import {
+  svPhysicsPusher,
+  svPushMove,
+  svPushRotate,
+} from "../../src/server/push.ts";
 import { svCheckVelocity } from "../../src/sim/check_velocity.ts";
 import {
   sv_gameplayfix_maxvelocitylength,
