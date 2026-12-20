@@ -118,8 +118,8 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     maxclients,
     sockets,
   });
-  server.WS_SetSocketAllocator((pending) =>
-    net_qsocket.netNewQSocket(1, pending)
+  server.WS_SetSocketAllocator((pending, secret) =>
+    net_qsocket.netNewQSocket(1, pending, secret)
   );
   server.WS_SetSocketFreer(net_qsocket.netFreeQSocket);
   server.WS_SetConfig({

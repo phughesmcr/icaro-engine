@@ -31,6 +31,18 @@ Deno.test("netSecretRefused matches a kicked secret and nothing else", () => {
       "another",
     );
     assertEqual(net_qsocket.netSecretRefused(null), false, "no secret");
+    // the drivers turn it away, so each can say why: the pool only allocates
+    const restoreSockets = useSockets(2);
+    const maxclients = svs.maxclients;
+    svs.maxclients = 4;
+    try {
+      const sock = net_qsocket.netNewQSocket(1, 0, secret);
+      assertEqual(sock !== null, true, "netNewQSocket doesn't check it");
+      net_qsocket.netFreeQSocket(sock);
+    } finally {
+      svs.maxclients = maxclients;
+      restoreSockets();
+    }
   } finally {
     netForgetRefused();
   }
