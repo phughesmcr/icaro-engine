@@ -1,6 +1,9 @@
 // Origin: Icaro
-// What the client asks of the host that runs it. client/ may not import
-// host/ and server/, so src/wire/client_calls.ts fills this record.
+// What the client asks of the host that runs it: Host_Error and the other
+// calls that shut a game down, which src/wire/client_calls.ts fills from
+// host/abort.ts and host/startup.ts. client/ may import host/'s ports
+// (client_port.ts, game_client.ts and the like) but not server/
+// (tools/layer_graph.js).
 
 /** @see WinQuake/host.c Host_Error, Host_EndGame, Host_ClearMemory, Host_ShutdownServer */
 export interface ClientHostCalls {
