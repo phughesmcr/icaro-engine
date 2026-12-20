@@ -50,28 +50,26 @@ const SB_FULLPACKAGE = 2;
 /** `whichpack` flag: the pak's path includes the game directory */
 const WP_FULLPACKAGEPATH = 2;
 
-interface SearchEntry {
+export interface SearchEntry {
   readonly name: string;
   readonly size: number;
   readonly gamedir: string;
   readonly pack: string | null;
 }
 
-interface Search {
-  readonly owner: object;
+/** One open search: what `search_begin` found (Qcvm.builtinState.searches) */
+export interface Search {
   readonly flags: number;
   readonly entries: SearchEntry[];
 }
-
-const searches: (Search | null)[] = [];
 
 // the open search a handle parameter names, and the entry of a number
 function prSearchOf(parm: number): Search | null {
   const handle = Math.trunc(prGlobalFloat(parm));
   const search = handle >= 0 && handle < MAX_SEARCHES ?
-    searches[handle] ?? null :
+    qcvm.builtinState.searches[handle] ?? null :
     null;
-  return search !== null && search.owner === qcvm ? search : null;
+  return search;
 }
 
 function prEntryOf(): SearchEntry | null {
@@ -107,6 +105,7 @@ export function pfSearchBegin(): void {
     return;
   }
 
+  const searches = qcvm.builtinState.searches;
   let handle = searches.findIndex((s) => s === null || s === undefined);
   if (handle < 0) {
     if (searches.length >= MAX_SEARCHES) return;
@@ -129,7 +128,7 @@ export function pfSearchBegin(): void {
     }
   });
   if (entries.length === 0) return;
-  searches[handle] = { owner: qcvm, flags, entries };
+  searches[handle] = { flags, entries };
   prSetGlobalFloat(OFS_RETURN, handle);
 }
 
@@ -137,6 +136,7 @@ export function pfSearchBegin(): void {
 export function pfSearchEnd(): void {
   const search = prSearchOf(OFS_PARM0);
   if (search === null) return;
+  const searches = qcvm.builtinState.searches;
   searches[searches.indexOf(search)] = null;
 }
 
@@ -243,15 +243,5 @@ export function pfGetgamedirinfo(): void {
     prSetGlobalInt(OFS_RETURN, prSetTempString(dir));
   } else if (prop === GGDI_LOADCOMMAND) {
     prSetGlobalInt(OFS_RETURN, prSetTempString('gamedir "' + dir + '"\n'));
-  }
-}
-
-/** Closes a VM's searches: when its progs unload. With none, every VM's. */
-export function prSearchClear(owner?: object): void {
-  for (let i = 0; i < searches.length; i++) {
-    const search = searches[i];
-    if (search !== null && (owner === undefined || search.owner === owner)) {
-      searches[i] = null;
-    }
   }
 }

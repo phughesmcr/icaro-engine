@@ -30,7 +30,15 @@ import {
 } from "../nq_move.ts";
 import { nqFlyMove, type NqMover } from "../nq_phys.ts";
 import { NQFIX_MAXVELOCITY_LENGTH } from "../phys_cvars.ts";
-import { Hull, HullTree, type Model } from "../model/types.ts";
+import {
+  DIST_EPSILON,
+  hullForBox,
+  hullInitBox,
+  hullLogHooks,
+  hullPointContents,
+  hullRecursiveCheck,
+} from "../hull.ts";
+import { Hull, type Model } from "../model/types.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -57,7 +65,6 @@ export const PMF_JUMP_HELD = 1;
 export const PMF_LADDER = 2;
 const STOP_EPSILON = 0.1;
 const MAX_CLIP_PLANES = 5;
-const DIST_EPSILON = 0.03125; // 1/32 epsilon for floating point
 
 // Player bounds
 /** @see QW/client/pmove.c player_mins */
@@ -76,8 +83,6 @@ for (let i = 0; i < MAX_CLIP_PLANES; i++) {
   _pmFlymovePlanes[i] = new Float32Array(3);
 }
 
-// pmRecursiveHullCheck's `mid` is recursive: one scratch vector per depth
-const _pmHullmidPool: Float32Array[] = [];
 const _pmTestposMins = new Float32Array(3);
 const _pmTestposMaxs = new Float32Array(3);
 const _pmTestposTest = new Float32Array(3);
@@ -527,81 +532,17 @@ export function pmGetOnLadder(state: PlayerMove): boolean {
   return state.work.onladder;
 }
 
-// Box hull for non-BSP collision (other players)
-/** @see QW/client/pmovetst.c box_hull */
-const boxHull = new Hull();
-const boxTree = new HullTree(6);
-boxHull.tree = boxTree;
-boxHull.lastclipnode = 5;
-
+// Box hull for non-BSP collision (other players): hull.ts's
 /**
- * Set up the planes and clipnodes so that the six floats of a bounding box
- * can just be stored out and get a proper Hull structure.
  * @see QW/client/pmovetst.c PM_InitBoxHull
  */
 export function pmInitBoxHull(): void {
-  boxTree.setBox();
+  hullInitBox();
 }
 
-// Icaro: built at load as well as by pmoveInit (QW builds it only in
-// Pmove_Init). Unbuilt, every child is node 0, so a trace against a box loops
-// for ever: a test run alone, or a caller that hasn't run pmoveInit, hung.
-pmInitBoxHull();
-
-/**
- * To keep everything totally uniform, bounding boxes are turned into small
- * BSP trees instead of being compared directly.
- * @see QW/client/pmovetst.c PM_HullForBox
- */
+/** @see QW/client/pmovetst.c PM_HullForBox */
 export function pmHullForBox(mins: Vec3Read, maxs: Vec3Read): Hull {
-  boxTree.dist[0] = maxs[0];
-  boxTree.dist[1] = mins[0];
-  boxTree.dist[2] = maxs[1];
-  boxTree.dist[3] = mins[1];
-  boxTree.dist[4] = maxs[2];
-  boxTree.dist[5] = mins[2];
-
-  return boxHull;
-}
-
-// pmHullPointContents
-function pmTreePointContents(
-  tree: HullTree,
-  firstclipnode: number,
-  lastclipnode: number,
-  num: number,
-  p: Vec3Read,
-): number {
-  const p0 = p[0], p1 = p[1], p2 = p[2];
-  const type = tree.type, dist = tree.dist, normal = tree.normal;
-
-  while (num >= 0) {
-    if (num < firstclipnode || num > lastclipnode) {
-      console.error("PM_HullPointContents: bad node number");
-      return CONTENTS_SOLID;
-    }
-
-    const t = type[num];
-    let d;
-    if (t === 0) {
-      d = p0 - dist[num];
-    } else if (t === 1) {
-      d = p1 - dist[num];
-    } else if (t === 2) {
-      d = p2 - dist[num];
-    } else {
-      d = normal[num * 3] * p0 + normal[num * 3 + 1] * p1 +
-        normal[num * 3 + 2] * p2 - dist[num];
-    }
-
-    if (d < 0) {
-      num = tree.child1[num];
-    } else {
-      num = tree.child0[num];
-    }
-  }
-
-  return num;
+  return hullForBox(mins, maxs);
 }
 
 /** @see QW/client/pmovetst.c PM_HullPointContents */
@@ -610,13 +551,7 @@ export function pmHullPointContents(
   num: number,
   p: Vec3Read,
 ): number {
-  return pmTreePointContents(
-    hull.tree!,
-    hull.firstclipnode,
-    hull.lastclipnode,
-    num,
-    p,
-  );
+  return hullPointContents(hull, num, p, hullLogHooks);
 }
 
 /** @see QW/client/pmovetst.c PM_PointContents */
@@ -648,179 +583,6 @@ function pointContents(p: Vec3Read): number {
   return pmHullPointContents(hull, hull.firstclipnode, p);
 }
 
-// pmRecursiveHullCheck
-//
-// The C recurses for every branch; the cases that end in a tail call (both
-// points on one side, passing the node) loop here instead.
-function pmTreeHullCheck(
-  tree: HullTree,
-  firstclipnode: number,
-  lastclipnode: number,
-  num: number,
-  p1f: number,
-  p2f: number,
-  p1: Vec3Read,
-  p2: Vec3Read,
-  trace: PmTrace,
-  depth: number,
-): boolean {
-  const type = tree.type, dist = tree.dist, normal = tree.normal;
-
-  while (true) {
-    // check for empty
-    if (num < 0) {
-      if (num !== CONTENTS_SOLID) {
-        trace.allsolid = false;
-        if (num === CONTENTS_EMPTY) {
-          trace.inopen = true;
-        } else {
-          trace.inwater = true;
-        }
-      } else {
-        trace.startsolid = true;
-      }
-      return true; // empty
-    }
-
-    if (num < firstclipnode || num > lastclipnode) {
-      console.error("PM_RecursiveHullCheck: bad node number");
-      return true;
-    }
-
-    // find the point distances
-    const ty = type[num];
-    const pd = dist[num];
-    let t1, t2;
-    if (ty < 3) {
-      t1 = p1[ty] - pd;
-      t2 = p2[ty] - pd;
-    } else {
-      const n0 = normal[num * 3],
-        n1 = normal[num * 3 + 1],
-        n2 = normal[num * 3 + 2];
-      t1 = n0 * p1[0] + n1 * p1[1] + n2 * p1[2] - pd;
-      t2 = n0 * p2[0] + n1 * p2[1] + n2 * p2[2] - pd;
-    }
-
-    if (t1 >= 0 && t2 >= 0) {
-      num = tree.child0[num];
-      continue;
-    }
-    if (t1 < 0 && t2 < 0) {
-      num = tree.child1[num];
-      continue;
-    }
-
-    // put the crosspoint DIST_EPSILON pixels on the near side
-    let frac;
-    if (t1 < 0) {
-      frac = (t1 + DIST_EPSILON) / (t1 - t2);
-    } else {
-      frac = (t1 - DIST_EPSILON) / (t1 - t2);
-    }
-
-    if (frac < 0) frac = 0;
-    if (frac > 1) frac = 1;
-
-    let midf = p1f + (p2f - p1f) * frac;
-    // recursive: one scratch vector per depth
-    let mid = _pmHullmidPool[depth];
-    if (mid === undefined) {
-      mid = _pmHullmidPool[depth] = new Float32Array(3);
-    }
-    mid[0] = p1[0] + frac * (p2[0] - p1[0]);
-    mid[1] = p1[1] + frac * (p2[1] - p1[1]);
-    mid[2] = p1[2] + frac * (p2[2] - p1[2]);
-
-    const side = (t1 < 0) ? 1 : 0;
-    const near = side === 0 ? tree.child0[num] : tree.child1[num];
-    const far = side === 0 ? tree.child1[num] : tree.child0[num];
-
-    // move up to the node
-    if (
-      !pmTreeHullCheck(
-        tree,
-        firstclipnode,
-        lastclipnode,
-        near,
-        p1f,
-        midf,
-        p1,
-        mid,
-        trace,
-        depth + 1,
-      )
-    ) {
-      return false;
-    }
-
-    if (
-      pmTreePointContents(tree, firstclipnode, lastclipnode, far, mid) !==
-        CONTENTS_SOLID
-    ) {
-      // go past the node
-      num = far;
-      p1f = midf;
-      p1 = mid;
-      depth++;
-      continue;
-    }
-
-    if (trace.allsolid) {
-      return false; // never got out of the solid area
-    }
-
-    // the other side of the node is solid, this is the impact point
-    if (side === 0) {
-      trace.plane.normal[0] = normal[num * 3];
-      trace.plane.normal[1] = normal[num * 3 + 1];
-      trace.plane.normal[2] = normal[num * 3 + 2];
-      trace.plane.dist = pd;
-    } else {
-      // VectorSubtract( vec3_origin, plane.normal, trace.plane.normal )
-      trace.plane.normal[0] = 0 - normal[num * 3];
-      trace.plane.normal[1] = 0 - normal[num * 3 + 1];
-      trace.plane.normal[2] = 0 - normal[num * 3 + 2];
-      trace.plane.dist = -pd;
-    }
-
-    while (
-      pmTreePointContents(
-        tree,
-        firstclipnode,
-        lastclipnode,
-        firstclipnode,
-        mid,
-      ) === CONTENTS_SOLID
-    ) {
-      // shouldn't really happen, but does occasionally
-      frac -= 0.1;
-      if (!(frac >= 0)) {
-        if (frac < 0) {
-          trace.fraction = midf;
-          vectorCopy(mid, trace.endpos);
-          return false;
-        }
-        // Deviation (FTEQW's "nan in traceline"): a non-finite start or end
-        // makes frac NaN, which C's frac < 0 never catches, so the loop ran
-        // forever. Stop at the segment's start instead.
-        trace.fraction = 0;
-        vectorCopy(p1, trace.endpos);
-        return false;
-      }
-      midf = p1f + (p2f - p1f) * frac;
-      for (let i = 0; i < 3; i++) {
-        mid[i] = p1[i] + frac * (p2[i] - p1[i]);
-      }
-    }
-
-    trace.fraction = midf;
-    vectorCopy(mid, trace.endpos);
-
-    return false;
-  }
-}
-
 /** @see QW/client/pmovetst.c PM_RecursiveHullCheck */
 export function pmRecursiveHullCheck(
   hull: Hull,
@@ -831,18 +593,7 @@ export function pmRecursiveHullCheck(
   p2: Vec3Read,
   trace: PmTrace,
 ): boolean {
-  return pmTreeHullCheck(
-    hull.tree!,
-    hull.firstclipnode,
-    hull.lastclipnode,
-    num,
-    p1f,
-    p2f,
-    p1,
-    p2,
-    trace,
-    0,
-  );
+  return hullRecursiveCheck(hull, num, p1f, p2f, p1, p2, trace, hullLogHooks);
 }
 
 /** Whether a point, or the player's box at `pos`, is inside `pe` */

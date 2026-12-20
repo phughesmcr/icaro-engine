@@ -16,6 +16,7 @@ import {
   OFS_RETURN,
 } from "../../src/vm/opcodes.ts";
 import {
+  prClearProgs,
   prGetString,
   prSetStringsData,
   prZoneString,
@@ -39,7 +40,6 @@ import {
   pfUriEscape,
   pfUriUnescape,
   pfUtof,
-  prCommonClear,
 } from "../../src/vm/shared_builtins.ts";
 import {
   pfBufCopy,
@@ -78,6 +78,15 @@ import { pfTokenize } from "../../src/vm/builtins/core.ts";
 import { Cvar } from "../../src/console/cvar_registry.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 
+// Gives the active VM globals and a string table, as a loaded progs would
+function prepare() {
+  const buffer = new ArrayBuffer(128 * 4);
+  qcvm.prGlobalsFloat = new Float32Array(buffer);
+  qcvm.prGlobalsInt = new Int32Array(buffer);
+  prSetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
+  qcvm.prStringTempOfs = 1;
+}
+
 // Fresh globals, strings and tables for fn; the VM is put back after it
 function withVM(fn) {
   const saved = {
@@ -89,16 +98,12 @@ function withVM(fn) {
     argc: qcvm.prArgc,
     struct: qcvm.prGlobalStruct,
   };
-  const buffer = new ArrayBuffer(128 * 4);
-  qcvm.prGlobalsFloat = new Float32Array(buffer);
-  qcvm.prGlobalsInt = new Int32Array(buffer);
-  prSetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
-  qcvm.prStringTempOfs = 1;
-  prCommonClear();
+  prClearProgs(qcvm);
+  prepare();
   try {
     return fn();
   } finally {
-    prCommonClear();
+    prClearProgs(qcvm);
     qcvm.prGlobalsFloat = saved.float;
     qcvm.prGlobalsInt = saved.int;
     qcvm.prStringsData = saved.strings;
@@ -364,7 +369,8 @@ Deno.test("string buffers: a program holds only so many, and they go with it", (
     const buf = 1;
     call(pfBufstrSet, buf, 70000, "x");
     assertEqual(run(pfBufGetsize, buf), 0, "an index past the cap is dropped");
-    prCommonClear();
+    prClearProgs(qcvm);
+    prepare();
     assertEqual(run(pfBufGetsize, buf), 0, "freed with the VM");
     assertEqual(run(pfBufCreate), 1, "a clean table");
   }));

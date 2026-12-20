@@ -49,6 +49,7 @@ import { monsterMoveInstall } from "../server/monster_move.ts";
 import { playerInstall } from "../server/player.ts";
 import { svDropClient } from "../server/client_drop.ts";
 import { svMainInstall } from "../server/server_init.ts";
+import { svHoldsPlace } from "../server/signon.ts";
 import { svReserveSignonSpace } from "../server/signon_buffer.ts";
 import { svUnlinkEdict } from "../sim/world.ts";
 import { edictInstall } from "../vm/edict.ts";
@@ -167,5 +168,5 @@ export function wireServerCalls(): void {
  */
 export function wireServerPorts(client: ClientPorts): void {
   wireServerCalls();
-  wireHostPorts(client, { sv, svs });
+  wireHostPorts(client, { sv, svs, holdsPlace: svHoldsPlace });
 }

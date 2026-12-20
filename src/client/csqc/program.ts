@@ -198,11 +198,7 @@ import {
   csqcNetSignonBegun,
 } from "./net.ts";
 import { clCSQCCommonClear, csqcCommonRows } from "./shared.ts";
-import {
-  csqcFileRows,
-  csqcFilesClear,
-  csqcFilesSetDownloaded,
-} from "./files.ts";
+import { csqcFileRows, csqcFilesSetDownloaded } from "./files.ts";
 import { csqcHostcacheClear, csqcHostcacheRows } from "./host_cache.ts";
 import {
   csqcUriClear,
@@ -1472,7 +1468,6 @@ function clClearCSProgs(): void {
   csqcAudioClear();
   csqcInputClear();
   clCSQCCommonClear();
-  csqcFilesClear();
   csqcInfoClear();
   csqcConClear();
   csqcLocClear();

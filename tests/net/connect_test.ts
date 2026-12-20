@@ -2,6 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
+import { assertEquals } from "@std/assert";
 
 const { ConnectTimeoutError, NetConnectAttempt } = await import(
   "../../src/net/connect.ts"
@@ -52,4 +53,61 @@ Deno.test("a finished connect's deadline closes nothing", async () => {
 
   assert(attempt.aborted === false, "not aborted");
   assertEqual(pipe.closed, 0, "pipe left open");
+});
+
+const { netErrorMessage, netFailConnect, netFailConnectToMainMenu } =
+  await import(
+    "../../src/net/connect.ts"
+  );
+const { netPort } = await import("../../src/net/framing.ts");
+
+Deno.test("netErrorMessage gives a printable string for any caught value", () => {
+  assertEqual(netErrorMessage(new Error("boom")), "boom");
+  assertEqual(netErrorMessage({ message: "plain" }), "plain");
+  assertEqual(netErrorMessage("thrown string"), "thrown string");
+  assertEqual(netErrorMessage(undefined), "undefined");
+  assertEqual(netErrorMessage(null), "null");
+  assertEqual(netErrorMessage(42), "42");
+  assertEqual(netErrorMessage(Object.create(null)), "unknown error");
+});
+
+function withFakePort(fn) {
+  const saved = {
+    setKeyDestMenu: netPort.setKeyDestMenu,
+    connectionError: netPort.connectionError,
+    openMainMenu: netPort.openMainMenu,
+  };
+  const calls = [];
+  netPort.setKeyDestMenu = () => calls.push("keydest");
+  netPort.connectionError = (msg, failure) =>
+    calls.push(["error", msg, failure]);
+  netPort.openMainMenu = () => calls.push("mainmenu");
+  try {
+    fn(calls);
+  } finally {
+    Object.assign(netPort, saved);
+  }
+}
+
+Deno.test("netFailConnect reports to the Join Game menu unless quiet", () => {
+  withFakePort((calls) => {
+    const failure = { code: "x" };
+    assertEqual(netFailConnect("down", false, false, failure), null);
+    assertEquals(calls, ["keydest", ["error", "down", failure]]);
+  });
+  withFakePort((calls) => {
+    assertEqual(netFailConnect("down", true, true), null);
+    assertEquals(calls, []);
+  });
+});
+
+Deno.test("netFailConnectToMainMenu opens the main menu unless quiet", () => {
+  withFakePort((calls) => {
+    assertEqual(netFailConnectToMainMenu(false), null);
+    assertEquals(calls, ["mainmenu", "keydest"]);
+  });
+  withFakePort((calls) => {
+    assertEqual(netFailConnectToMainMenu(true), null);
+    assertEquals(calls, []);
+  });
 });

@@ -169,7 +169,13 @@ function printSlistTrailer() {
   }
 }
 
-/** @see WinQuake/net_main.c NET_Slist_f */
+/**
+ * Deviation: C's `slistSilent` (the menu's search sets it to print nothing) and
+ * `slistLocal` (false skips driver 0, the loopback driver, in Slist_Send and
+ * Slist_Poll) are dropped. Only the `slist` command starts a search here, so
+ * it always prints and asks every driver.
+ * @see WinQuake/net_main.c NET_Slist_f
+ */
 export function netSlistF(): void {
   if (netState.slistInProgress) {
     return;

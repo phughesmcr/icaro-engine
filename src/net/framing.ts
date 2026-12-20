@@ -128,6 +128,11 @@ export interface NetPort {
   ) => QSocket | null;
   /** whether a kick keeps this hello secret out (netRefuseSecret) */
   secretRefused: (secret: Uint8Array | null) => boolean;
+  /**
+   * whether the server holds, or still has connected, the place this hello
+   * secret names (svHoldsPlace); false without a server
+   */
+  holdsPlace: (secret: Uint8Array | null) => boolean;
   freeQSocket: (sock: QSocket) => void;
   quietConnect: () => boolean;
   clcDisconnect: number;
@@ -219,6 +224,27 @@ export const NET_LOST_TIMEOUT =
 
 /** Bytes of the secret a hello carries, right after the revision. */
 export const HELLO_SECRET_BYTES = 16;
+
+/**
+ * The refusal a joiner gets when `kick` removed it (netRefuseSecret on a
+ * WebSocket room server, the host's refused peers on WebRTC): the client
+ * stops retrying on it.
+ */
+export const NET_REMOVED_REASON = "The host removed you";
+
+/**
+ * True if a and b are the same bytes, in time that doesn't depend on where
+ * they differ. Hello secrets are compared only with this.
+ */
+export function netSecretsEqual(
+  a: Uint8Array | null,
+  b: Uint8Array | null,
+): boolean {
+  if (a === null || b === null || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
 
 /** A revision-18 hello is always this long: magic, revision, the secret. */
 export const HELLO_BYTES = HANDSHAKE_MAGIC_BYTES + 1 + HELLO_SECRET_BYTES;
@@ -350,6 +376,7 @@ export const netDefaults: Readonly<NetPort> = Object.freeze({
   },
   newQSocket: () => null,
   secretRefused: () => false,
+  holdsPlace: () => false,
   freeQSocket: (_sock: QSocket) => {},
   quietConnect: () => false,
   clcDisconnect: 2,

@@ -37,6 +37,13 @@ import {
   SOLID_TRIGGER,
 } from "./limits.ts";
 import { portalCSG } from "./portal.ts";
+import {
+  hullForBox,
+  type HullHooks,
+  hullInitBox,
+  hullPointContents,
+  hullRecursiveCheck,
+} from "./hull.ts";
 import type { prExecuteProgram } from "../vm/exec.ts";
 import type {
   Edict,
@@ -47,7 +54,6 @@ import type {
 } from "../vm/progs.ts";
 import {
   Hull,
-  HullTree,
   type LeafTable,
   type Model,
   type NodeTable,
@@ -93,11 +99,6 @@ export const worldDeps: WorldDeps = {
 export function worldInstall(deps: WorldDeps): void {
   Object.assign(worldDeps, deps);
 }
-
-// Pre-allocated scratch vectors for svRecursiveHullCheck (indexed by recursion depth).
-// Grow this pool on demand because valid BSP hulls can be deeper than the common case.
-const _hullMidPool: Float32Array[] = [];
-for (let i = 0; i < 32; i++) _hullMidPool[i] = new Float32Array(3);
 
 // EntVars slots read straight from an edict's typed arrays ( Edict
 // _floatView / _intView ) by the walks below. The layout is fixed by
@@ -154,40 +155,16 @@ class MoveClip {
 
 // HULL BOXES
 
-// boxHull and its tree for svHullForBox
-/** @see WinQuake/world.c box_hull */
-const boxHull = new Hull();
-const boxTree = new HullTree(6);
-
 /**
- * Set up the planes and clipnodes so that the six floats of a bounding box
- * can just be stored out and get a proper Hull structure.
  * @see WinQuake/world.c SV_InitBoxHull
  */
 export function svInitBoxHull(): void {
-  boxTree.setBox();
-  boxHull.tree = boxTree;
-  boxHull.firstclipnode = 0;
-  boxHull.lastclipnode = 5;
+  hullInitBox();
 }
 
-/**
- * To keep everything totally uniform, bounding boxes are turned into small
- * BSP trees instead of being compared directly.
- * @see WinQuake/world.c SV_HullForBox
- */
-export function svHullForBox(
-  mins: Vec3Read,
-  maxs: Vec3Read,
-): Hull {
-  boxTree.dist[0] = maxs[0];
-  boxTree.dist[1] = mins[0];
-  boxTree.dist[2] = maxs[1];
-  boxTree.dist[3] = mins[1];
-  boxTree.dist[4] = maxs[2];
-  boxTree.dist[5] = mins[2];
-
-  return boxHull;
+/** @see WinQuake/world.c SV_HullForBox */
+export function svHullForBox(mins: Vec3Read, maxs: Vec3Read): Hull {
+  return hullForBox(mins, maxs);
 }
 
 // svHullForEntity
@@ -633,43 +610,14 @@ function svLinkEdictImpl(
 
 // POINT TESTING IN HULLS
 
-// svHullPointContents
-function hullPointContents(
-  tree: HullTree,
-  firstclipnode: number,
-  lastclipnode: number,
-  num: number,
-  p: Vec3Read,
-): number {
-  const p0 = p[0], p1 = p[1], p2 = p[2];
-  const type = tree.type, dist = tree.dist, normal = tree.normal;
-
-  while (num >= 0) {
-    if (num < firstclipnode || num > lastclipnode) {
-      sysError("SV_HullPointContents: bad node number");
-    }
-
-    const t = type[num];
-    let d: number;
-    if (t === 0) {
-      d = p0 - dist[num];
-    } else if (t === 1) {
-      d = p1 - dist[num];
-    } else if (t === 2) {
-      d = p2 - dist[num];
-    } else {
-      d = normal[num * 3] * p0 + normal[num * 3 + 1] * p1 +
-        normal[num * 3 + 2] * p2 - dist[num];
-    }
-    if (d < 0) {
-      num = tree.child1[num];
-    } else {
-      num = tree.child0[num];
-    }
-  }
-
-  return num;
-}
+// The server stops on a bad node number and prints a trace that backs up to
+// nothing (pmove's walk logs the node and goes on, and prints nothing)
+const svHullHooks: HullHooks = {
+  badNode(where: string): void {
+    sysError("SV_%s: bad node number", where);
+  },
+  debug: conDPrintf,
+};
 
 /** @see WinQuake/world.c SV_HullPointContents */
 export function svHullPointContents(
@@ -677,13 +625,7 @@ export function svHullPointContents(
   num: number,
   p: Vec3Read,
 ): number {
-  return hullPointContents(
-    hull.tree!,
-    hull.firstclipnode,
-    hull.lastclipnode,
-    num,
-    p,
-  );
+  return hullPointContents(hull, num, p, svHullHooks);
 }
 
 function svPointContentsImpl(world: World, p: Vec3Read): number {
@@ -862,202 +804,6 @@ function svTestEntityPositionImpl(world: World, ent: Edict): Edict | null {
 
 // LINE TESTING IN HULLS
 
-// 1/32 epsilon to keep floating point happy
-export const DIST_EPSILON = 0.03125;
-
-// svRecursiveHullCheck
-//
-// The C recurses for every branch; the cases that end in a tail call (both
-// points on one side, passing the node) loop here instead.
-//
-// p1f and p2f come in hullFracs, two to a depth: as arguments of a call that
-// isn't inlined, V8 allocates a number on the heap for each.
-let hullFracs = new Float64Array(256);
-
-function hullRecursiveCheck(
-  tree: HullTree,
-  firstclipnode: number,
-  lastclipnode: number,
-  num: number,
-  p1: Vec3Read,
-  p2: Vec3Read,
-  trace: Trace,
-  depth: number,
-): boolean {
-  const type = tree.type, dist = tree.dist, normal = tree.normal;
-  let p1f = hullFracs[depth * 2];
-  const p2f = hullFracs[depth * 2 + 1];
-
-  while (true) {
-    // check for empty
-    if (num < 0) {
-      if (num !== CONTENTS_SOLID) {
-        trace.allsolid = false;
-        if (num === CONTENTS_EMPTY) {
-          trace.inopen = true;
-        } else {
-          trace.inwater = true;
-        }
-      } else {
-        trace.startsolid = true;
-      }
-
-      return true; // empty
-    }
-
-    if (num < firstclipnode || num > lastclipnode) {
-      sysError("SV_RecursiveHullCheck: bad node number");
-    }
-
-    // find the point distances
-    const ty = type[num];
-    const pd = dist[num];
-    let t1: number, t2: number;
-    if (ty < 3) {
-      t1 = p1[ty] - pd;
-      t2 = p2[ty] - pd;
-    } else {
-      const n0 = normal[num * 3],
-        n1 = normal[num * 3 + 1],
-        n2 = normal[num * 3 + 2];
-      t1 = n0 * p1[0] + n1 * p1[1] + n2 * p1[2] - pd;
-      t2 = n0 * p2[0] + n1 * p2[1] + n2 * p2[2] - pd;
-    }
-
-    if (t1 >= 0 && t2 >= 0) {
-      num = tree.child0[num];
-      continue;
-    }
-
-    if (t1 < 0 && t2 < 0) {
-      num = tree.child1[num];
-      continue;
-    }
-
-    // put the crosspoint DIST_EPSILON pixels on the near side
-    let frac: number;
-    if (t1 < 0) {
-      frac = (t1 + DIST_EPSILON) / (t1 - t2);
-    } else {
-      frac = (t1 - DIST_EPSILON) / (t1 - t2);
-    }
-    if (frac < 0) {
-      frac = 0;
-    }
-    if (frac > 1) {
-      frac = 1;
-    }
-
-    let midf = p1f + (p2f - p1f) * frac;
-    // Use pre-allocated scratch vector from pool (indexed by recursion depth)
-    let mid = _hullMidPool[depth];
-    if (mid === undefined) {
-      mid = new Float32Array(3);
-      _hullMidPool[depth] = mid;
-    }
-    mid[0] = p1[0] + frac * (p2[0] - p1[0]);
-    mid[1] = p1[1] + frac * (p2[1] - p1[1]);
-    mid[2] = p1[2] + frac * (p2[2] - p1[2]);
-
-    const side = (t1 < 0) ? 1 : 0;
-    const near = side === 0 ? tree.child0[num] : tree.child1[num];
-    const far = side === 0 ? tree.child1[num] : tree.child0[num];
-
-    // move up to the node
-    hullSetFracs(depth + 1, p1f, midf);
-    if (
-      !hullRecursiveCheck(
-        tree,
-        firstclipnode,
-        lastclipnode,
-        near,
-        p1,
-        mid,
-        trace,
-        depth + 1,
-      )
-    ) {
-      return false;
-    }
-
-    if (
-      hullPointContents(tree, firstclipnode, lastclipnode, far, mid) !==
-        CONTENTS_SOLID
-    ) {
-      // go past the node
-      num = far;
-      p1f = midf;
-      p1 = mid;
-      depth++;
-      continue;
-    }
-
-    if (trace.allsolid) {
-      return false; // never got out of the solid area
-    }
-
-    // the other side of the node is solid, this is the impact point
-    if (side === 0) {
-      trace.plane.normal[0] = normal[num * 3];
-      trace.plane.normal[1] = normal[num * 3 + 1];
-      trace.plane.normal[2] = normal[num * 3 + 2];
-      trace.plane.dist = pd;
-    } else {
-      // VectorSubtract( vec3_origin, plane.normal, trace.plane.normal )
-      trace.plane.normal[0] = 0 - normal[num * 3];
-      trace.plane.normal[1] = 0 - normal[num * 3 + 1];
-      trace.plane.normal[2] = 0 - normal[num * 3 + 2];
-      trace.plane.dist = -pd;
-    }
-
-    while (
-      hullPointContents(
-        tree,
-        firstclipnode,
-        lastclipnode,
-        firstclipnode,
-        mid,
-      ) === CONTENTS_SOLID
-    ) {
-      // shouldn't really happen, but does occasionally
-      frac -= 0.1;
-      if (!(frac >= 0)) {
-        if (frac < 0) {
-          trace.fraction = midf;
-          vectorCopy(mid, trace.endpos);
-          conDPrintf("backup past 0\n");
-          return false;
-        }
-        // Deviation (FTEQW's "nan in traceline"): a non-finite start or end
-        // makes frac NaN, which C's frac < 0 never catches, so the loop ran
-        // forever. Stop at the segment's start instead.
-        trace.fraction = 0;
-        vectorCopy(p1, trace.endpos);
-        conDPrintf("nan in traceline\n");
-        return false;
-      }
-
-      midf = p1f + (p2f - p1f) * frac;
-      for (let i = 0; i < 3; i++) {
-        mid[i] = p1[i] + frac * (p2[i] - p1[i]);
-      }
-    }
-
-    trace.fraction = midf;
-    vectorCopy(mid, trace.endpos);
-
-    return false;
-  }
-}
-
-// Growing drops the values: every caller up the stack has read its own
-function hullSetFracs(depth: number, p1f: number, p2f: number): void {
-  const i = depth * 2;
-  if (i >= hullFracs.length) hullFracs = new Float64Array(i * 2);
-  hullFracs[i] = p1f;
-  hullFracs[i + 1] = p2f;
-}
-
 /** @see WinQuake/world.c SV_RecursiveHullCheck */
 export function svRecursiveHullCheck(
   hull: Hull,
@@ -1067,19 +813,8 @@ export function svRecursiveHullCheck(
   p1: Vec3Read,
   p2: Vec3Read,
   trace: Trace,
-  depth = 0,
 ): boolean {
-  hullSetFracs(depth, p1f, p2f);
-  return hullRecursiveCheck(
-    hull.tree!,
-    hull.firstclipnode,
-    hull.lastclipnode,
-    num,
-    p1,
-    p2,
-    trace,
-    depth,
-  );
+  return hullRecursiveCheck(hull, num, p1f, p2f, p1, p2, trace, svHullHooks);
 }
 
 // svClipMoveToEntity

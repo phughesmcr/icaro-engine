@@ -10,7 +10,7 @@
 import { szGetSpace } from "./sizebuf.ts";
 import type { SizeBufLike } from "./framing.ts";
 
-// Cached scratch buffers to avoid per-call allocations (Golden Rule #4)
+// Module-level scratch buffers: writing must not allocate per call
 const floatWriteBuf = new ArrayBuffer(4);
 const floatWriteView = new DataView(floatWriteBuf);
 const floatWriteBytes = new Uint8Array(floatWriteBuf);
@@ -107,6 +107,10 @@ export function msgWriteFloat(sb: SizeBufLike, f: number): void {
 
 /**
  * Writes a NUL-terminated byte string to `sb` (`null`/`undefined` writes `"\0"`).
+ * Deviation: C copies the string's bytes (`SZ_Write` of `Q_strlen + 1`); a JS
+ * string holds UTF-16 code units, and a unit above 0xFF written as a byte would
+ * wrap (U+0100 to 0x00) and end the string early on the reader's side. Such
+ * units are written as `?`.
  * @see WinQuake/common.c MSG_WriteString
  */
 export function msgWriteString(
@@ -123,7 +127,8 @@ export function msgWriteString(
   const offset = szGetSpace(sb, len + 1);
   const data = sb.data;
   for (let i = 0; i < len; i++) {
-    data[offset + i] = s.charCodeAt(i);
+    const c = s.charCodeAt(i);
+    data[offset + i] = c > 255 ? 63 : c;
   }
   data[offset + len] = 0;
 }
@@ -148,7 +153,10 @@ export function msgWriteCoord16(sb: SizeBufLike, f: number): void {
 
 /**
  * Writes an 8-bit angle (256 steps per 360 degrees, `Q_rint` rounded).
+ * Deviation: WinQuake truncates (`(int)(f * 256 / 360) & 255`); this follows
+ * QuakeSpasm, which rounds with `Q_rint`.
  * @see WinQuake/common.c MSG_WriteAngle
+ * @see QuakeSpasm Quake/common.c MSG_WriteAngle
  */
 export function msgWriteAngle(sb: SizeBufLike, f: number): void {
   const x = f * 256 / 360;

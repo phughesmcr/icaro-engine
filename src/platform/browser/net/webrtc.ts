@@ -79,6 +79,7 @@ import {
   NET_MAX_PACKET_BYTES,
   NET_MAXMESSAGE,
   NET_PACKET_HEADER_BYTES,
+  NET_REMOVED_REASON,
   netMessage,
   type NetPort,
   netPort,
@@ -335,9 +336,6 @@ export interface RTCHostRelay {
 }
 
 let rtcRelay: RTCHostRelay | null = null;
-
-/** Why a joiner `kick` removed is refused, and the joiner stops retrying. */
-const RTC_REMOVED_REASON = "The host removed you";
 
 // Joiners this room's host kicked, by peerKey, until its server shuts down
 const rtcRefused = new Set<string>();
@@ -1460,6 +1458,11 @@ function _rtcSendHandshakeReply(
   }
 }
 
+/** A pending socket whose transport has died claims no place (netSecretPending). */
+function _rtcPendingLive(sock: QSocket): boolean {
+  return (sock.driverdata as RTCConnection | null)?.dead !== true;
+}
+
 /**
  * Host: reply with an accept and queue the socket for rtcCheckNewConnections,
  * or with a reject and close.
@@ -1485,13 +1488,13 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
     netPort.secretRefused(hello.secret)
   ) {
     conPrintf("Refusing %s: removed from this room\n", conn.address);
-    _rtcReject(conn, RTC_REMOVED_REASON);
+    _rtcReject(conn, NET_REMOVED_REASON);
     return;
   }
 
   // Count the sockets still waiting to be accepted, so offers in one frame
   // can't claim more sockets than there are free client slots
-  const sock = netSecretPending(rtcPending, hello.secret) ?
+  const sock = netSecretPending(rtcPending, hello.secret, _rtcPendingLive) ?
     null :
     netNewQSocket(rtcDriverlevel, rtcPending.length, hello.secret);
   if (sock === null) {
@@ -1789,7 +1792,7 @@ async function _rtcConnectAttempt(
     if (reply.accepted === false) {
       conPrintf("Host refused connection: " + reply.reason + "\n");
       _rtcFinishClose(conn);
-      if (attempt.quiet === true && reply.reason === RTC_REMOVED_REASON) {
+      if (attempt.quiet === true && reply.reason === NET_REMOVED_REASON) {
         clrGiveUp(reply.reason); // no retry will get in
       }
       return netFailConnect(reply.reason, attempt.quiet, false);
