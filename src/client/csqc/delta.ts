@@ -18,8 +18,11 @@
  *
  * Deviations from FTEQW:
  * - The hook is where the client adds an entity to the scene, after the
- *   engine's own lights (and, for a player, trails): they are spawned for an
- *   entity the program takes, as for one it does not. The relink has no
+ *   engine's own lights (and, for a player sent in `svc_playerinfo`, its
+ *   trail and emit effects): they are spawned for an entity the program
+ *   takes, as for one it does not. FTEQW offers it before any of them and
+ *   spawns none, but draws the model's trail unless `RSES_NOTRAILS`; Icaro
+ *   draws no other trail for a taken entity. The relink has no
  *   `RSES_NOLIGHTS` or `RSES_NOTRAILS` to honour, so those two flags are kept
  *   and ignored; `RSES_NOLERP` and `RSES_NOROTATE` are honoured.
  * - A mirror holds the entity's number, model, origin, angles, frame, skin,
