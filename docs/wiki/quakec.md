@@ -47,7 +47,9 @@ much less than those engines do.
   HUD-only program can't read the view's origin and angles or the player's aim with
   `getproperty`, as in Quakespasm-Spiked, nor set the aim with `setproperty`, which
   Quakespasm-Spiked allows. The engine doesn't write the aim into its `view_angles`
-  either, as in Quakespasm-Spiked and FTEQW. A HUD may also be in `progs.dat` itself.
+  either, as in Quakespasm-Spiked and FTEQW, and `getinputstate` fills none of its
+  `input_*` globals, as in FTEQW, though Quakespasm-Spiked does. A HUD may also be in
+  `progs.dat` itself.
 - **Where a client program comes from.** The player's own files, or the server. The
   server names the program it has by checksum and size, and a client that lacks it
   downloads it (8 MB at most) and checks both. The last 8 are kept.
