@@ -407,12 +407,16 @@ function prDefsError(defs: DDef[], limit: number, what: string): string | null {
 
 /**
  * Not in C, which trusts the file: the message for the first function whose
- * locals or parms the engine can't copy, or null. Its locals are globals, so
- * they must lie in the globals (id's qcc makes them so), and prEnterFunction
- * loops over its numparms (a negative one, fteqcc's mark of a function with a
- * variable number of parms, copies none), so a huge number would hang it. A
- * builtin's (negative first statement) record is not read; a function that
- * starts at statement 0 is called like any other.
+ * locals or parms the engine can't copy, or null. A negative locals or
+ * parmStart, and a parmStart past the globals, can't be a function's;
+ * prEnterFunction loops over its numparms (a negative one, fteqcc's mark of a
+ * function with a variable number of parms, copies none), so a huge number
+ * would hang it. A builtin's (negative first statement) record is not read; a
+ * function that starts at statement 0 is called like any other. The end of
+ * parmStart + locals is not checked against the globals: fteqcc counts an
+ * extra word in locals for each component of a local vector the code uses,
+ * so the last function's can run past them, and a read there is 0 and a write
+ * is dropped (an Int32Array's).
  */
 function prFunctionsError(
   functions: DFunction[],
@@ -421,10 +425,8 @@ function prFunctionsError(
   for (let i = 0; i < functions.length; i++) {
     const f = functions[i];
     if (f.firstStatement < 0) continue;
-    if (
-      f.locals < 0 || f.parmStart < 0 || f.parmStart + f.locals > numglobals
-    ) {
-      return "progs.dat function " + i + " has its " + f.locals +
+    if (f.locals < 0 || f.parmStart < 0 || f.parmStart > numglobals) {
+      return "progs.dat function " + i + " has " + f.locals +
         " locals at " + f.parmStart + ", outside the " + numglobals +
         " globals";
     }

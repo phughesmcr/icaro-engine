@@ -110,8 +110,8 @@ Deno.test("a function whose locals or parms leave the globals is refused", () =>
     ["negative parm start", (view) => {
       view.setInt32(functionAt(view, 1) + 4, -1, true);
     }],
-    ["locals past the globals", (view, p) => {
-      view.setInt32(functionAt(view, 1) + 8, p.numglobals, true);
+    ["a parm start past the globals", (view, p) => {
+      view.setInt32(functionAt(view, 1) + 4, p.numglobals + 1, true);
     }],
     ["locals of a function that starts at statement 0", (view) => {
       view.setInt32(functionAt(view, 1), 0, true);
@@ -143,6 +143,23 @@ Deno.test("a builtin's record, and a negative parm count, are not checked", () =
     view.setInt32(functionAt(view, 1) + 8, -9, true);
     // fteqcc's variadic functions have a negative count
     view.setInt32(functionAt(view, 2) + 24, -1, true);
+  });
+  assertEqual(typeof result, "object", "accepted");
+});
+
+// fteqcc counts a word more in `locals` for each _x/_y/_z a function uses of a
+// local vector, so the last function's locals can run past the globals:
+// `void(float a) last = { local vector q; q_x = a; };` has a at 41, q at
+// 42..44, 45 globals and locals 5
+Deno.test("a function whose locals run past the globals, as fteqcc's can, loads", () => {
+  const p = new ProgsWriter();
+  p.function("last", { parms: 1, locals: 4 }, () => [[OP_DONE]]);
+  const result = parse(p, (view, p) => {
+    view.setInt32(functionAt(view, 1) + 8, 6, true);
+    assertEqual(
+      view.getInt32(functionAt(view, 1) + 4, true) + 6 > p.numglobals,
+      true,
+    );
   });
   assertEqual(typeof result, "object", "accepted");
 });
