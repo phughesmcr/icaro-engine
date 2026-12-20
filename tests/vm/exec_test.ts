@@ -29,6 +29,7 @@ import {
   OP_GOTO,
   OP_IF,
   OP_IFNOT,
+  OP_LOAD_I64,
   OP_LOADP_C,
   OP_LOADP_F,
   OP_LOADP_I,
@@ -43,12 +44,16 @@ import {
   OP_POP,
   OP_STORE_F,
   OP_STORE_I,
+  OP_STOREF_F,
+  OP_STOREF_I64,
+  OP_STOREF_V,
   OP_STOREP_C,
   OP_STOREP_F,
   OP_STOREP_I,
   OP_STOREP_V,
   OP_SUB_I,
   OP_SWITCH_I,
+  OP_THINKTIME,
 } from "../../src/vm/opcodes.ts";
 import * as pr_comp from "../../src/vm/opcodes.ts";
 import { ss_active, ss_loading } from "../../src/sim/edict_constants.ts";
@@ -1101,5 +1106,44 @@ Deno.test("PR_ExecuteProgram runs a function bound to a builtin", () => {
   } finally {
     qcvm.prAbort = false;
     Object.assign(qcvm, saved);
+  }
+});
+
+// A bad edict number is a PR_RunError in a version 6 progs (prCheckBadEdict)
+// and in a version 7 one, whose edict opcodes are not id's
+Deno.test("a version 7 progs' opcode on an edict that doesn't exist is a PR_RunError", () => {
+  const kinds = [
+    ["ADDRESS", (ent, field, out) => [OP_ADDRESS, ent, field, out]],
+    ["THINKTIME", (ent, field) => [OP_THINKTIME, ent, field, 0]],
+    ["STOREF_F", (ent, field, out) => [OP_STOREF_F, ent, field, out]],
+    ["STOREF_V", (ent, field, out) => [OP_STOREF_V, ent, field, out]],
+    ["STOREF_I64", (ent, field, out) => [OP_STOREF_I64, ent, field, out]],
+    ["LOAD_I64", (ent, field, out) => [OP_LOAD_I64, ent, field, out]],
+  ];
+  for (const bits of [undefined, 16]) {
+    for (const [kind, build] of kinds) {
+      // an OP_ADDRESS is the only one of these in a version 6 progs
+      if (bits === undefined && kind !== "ADDRESS") continue;
+      for (const num of [5, -1]) {
+        const p = new ProgsWriter();
+        const ent = p.int(num);
+        const field = p.int(4);
+        const out = p.global("out", 0, 3);
+        const f = p.function("bad", {}, () => [
+          build(ent, field, out),
+          [OP_DONE],
+        ]);
+        withProgs(p, (printed) => {
+          printed.length = 0;
+          expectHostError(() => prExecuteProgram(f.number), "Program error");
+          const out = printed.join("\n");
+          assert(
+            out.includes("bad edict number " + num),
+            "v" + (bits === undefined ? 6 : 7) + " " + kind + " " + num + ": " +
+              out,
+          );
+        }, bits === undefined ? {} : { bits });
+      }
+    }
   }
 });

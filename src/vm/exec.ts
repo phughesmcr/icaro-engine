@@ -277,6 +277,7 @@ function prCheckBadEdict(): void {
   let n: number;
   switch (op) {
     case 30: // OP_ADDRESS
+    case 300: // OPX_ADDRESS (a version 7 progs' OP_ADDRESS)
     case 126: // OP_LOAD_I (FTE), which shares OP_LOAD_F's case
     case 153: // OP_LOAD_P (FTE)
     case 24: // OP_LOAD_F
@@ -372,13 +373,14 @@ function prCaseInRange(
  * The interpretation main loop: runs the active VM's function fnum.
  *
  * Port addition: in C a bad edict number in OP_LOAD_*, OP_STOREP_*,
- * OP_ADDRESS or OP_STATE reads or writes stray memory (Ironwail range-checks
+ * OP_ADDRESS (a version 7 progs' OPX_ADDRESS) or OP_STATE reads or writes stray memory (Ironwail range-checks
  * only under PARANOID). A number below sv.maxEdicts is not bad: as in C it
  * reads a zeroed edict (PROG_TO_EDICT grows sv.edicts). For a negative one,
  * or one at or past sv.maxEdicts, sv.edicts[ n ] is undefined and the opcode
  * throws a TypeError, which hostFrame rethrows and the room dies. Turn that
  * into a PR_RunError (a Host_Error, as Ironwail's PARANOID NUM_FOR_EDICT
- * check does). A builtin's edict argument does the same: prGlobalEdict throws a
+ * check does). A builtin's edict argument, and an edict opcode of FTE's
+ * (OP_THINKTIME, OP_STOREF_*, OP_LOAD_I64), do the same: prBuiltinEdict throws a
  * PRBadEdictError. The check runs only after a throw, so the interpreter
  * loop pays nothing for it. The loop keeps its statement counter in a local
  * and writes prXstatement only where something reads it (a call, an error,

@@ -1296,7 +1296,7 @@ export class PRBadEdictError extends Error {
 }
 
 /**
- * PROG_TO_EDICT for a builtin, which reads the number from a global (self,
+ * PROG_TO_EDICT for a builtin or an FTE opcode, which reads the number from a global (self,
  * msg_entity, an argument).
  */
 export function prBuiltinEdict(n: number): Edict {
