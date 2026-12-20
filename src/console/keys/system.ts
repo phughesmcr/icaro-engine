@@ -1,6 +1,6 @@
 /**
  * Composable keyboard input subsystem (`KeySystem`) wiring key state,
- * `KeyBindings`, `KeyEditor`, modal prompt handling, console scrollback
+ * `KeyEditor`, modal prompt handling, console scrollback
  * scaling, and DOM-free structural paste/clipboard hooks. Contains zero ambient
  * singleton imports so isolated instances can be constructed in tests or tools.
  *
@@ -188,7 +188,7 @@ const defaultFatalError = (message: string): never => {
 };
 
 /**
- * Self-contained keyboard input subsystem composing `KeyBindings`, `KeyEditor`,
+ * Self-contained keyboard input subsystem composing `KeyEditor`,
  * modal prompt handling, and key dispatch (`WinQuake/keys.c`,
  * `QuakeSpasm Quake/keys.c`, `Ironwail Quake/keys.c`).
  */
