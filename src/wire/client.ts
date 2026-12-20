@@ -52,7 +52,6 @@ import {
   keyEvent,
   keyModalActive,
 } from "../console/keys/keys.ts";
-import { keybindings } from "../console/keys/tables.ts";
 import type { ClientHost } from "../host/client_port.ts";
 import { hostState } from "../host/host_state.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
@@ -113,7 +112,7 @@ export function wireInput(menu: InWebMenuPort | null): void {
     keyClearStates,
     keyModalActive,
     getKeyDest: () => keyState.keyDest,
-    getKeybindings: () => keybindings,
+    getKeybindings: () => keyState.keybindings,
     checkParm: comCheckParm,
     cbufAddText,
     cmdAddCommand,

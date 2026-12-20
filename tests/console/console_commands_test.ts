@@ -5,6 +5,7 @@
 // Worker with the dev entry, whose eval reads and writes the server's state.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { keyState } from "../../src/console/keys/key_state.ts";
 import { assert, assertJson } from "../support/assert.ts";
 import {
   headlessInit,
@@ -32,7 +33,6 @@ import {
   MOVETYPE_WALK,
 } from "../../src/sim/edict_constants.ts";
 import { K_F11 } from "../../src/platform/key_codes.ts";
-import { keybindings } from "../../src/console/keys/tables.ts";
 import { comAddGameDirectory } from "../../src/fs/game_files.ts";
 import { rRefdef, vpn } from "../../src/render/frontend/refdef.ts";
 import { vectorCopy } from "../../src/sim/mathlib.ts";
@@ -295,7 +295,7 @@ Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", async
 });
 
 Deno.test("bindlist lists every binding and counts them (QS Key_Bindlist_f)", async () => {
-  const saved = keybindings.slice();
+  const saved = keyState.keybindings.slice();
   try {
     await run("unbindall");
     assertJson(await run("bindlist"), "0 bindings\n", "none");
@@ -308,7 +308,7 @@ Deno.test("bindlist lists every binding and counts them (QS Key_Bindlist_f)", as
       "three, the keypad's past 255",
     );
   } finally {
-    for (let i = 0; i < saved.length; i++) keybindings[i] = saved[i];
+    for (let i = 0; i < saved.length; i++) keyState.keybindings[i] = saved[i];
   }
 });
 
@@ -331,7 +331,7 @@ Deno.test("condump keeps the console text as condump.txt (QS Con_Dump_f)", async
 
 Deno.test("writeconfig saves the config, and exec runs what it wrote", async () => {
   const saved = localStorage.getItem(CONFIG_KEY);
-  const binding = keybindings[K_F11];
+  const binding = keyState.keybindings[K_F11];
   try {
     await run('bind F11 "echo first"');
     assertJson(await run("writeconfig"), "Wrote config.cfg.\n", "default name");
@@ -348,25 +348,33 @@ Deno.test("writeconfig saves the config, and exec runs what it wrote", async () 
 
     await run('bind F11 "echo second"');
     await run("exec mykeys.cfg");
-    assertJson(keybindings[K_F11], "echo first", "exec of the named file");
+    assertJson(
+      keyState.keybindings[K_F11],
+      "echo first",
+      "exec of the named file",
+    );
 
     await run('bind F11 "echo second"');
     await run("exec config.cfg");
-    assertJson(keybindings[K_F11], "echo first", "exec of the config");
+    assertJson(keyState.keybindings[K_F11], "echo first", "exec of the config");
 
     // names match in any case
     await run('bind F11 "echo upper"');
     await run("writeconfig CONFIG");
     await run('bind F11 "echo second"');
     await run("exec CONFIG.cfg");
-    assertJson(keybindings[K_F11], "echo upper", "exec of CONFIG.cfg");
+    assertJson(keyState.keybindings[K_F11], "echo upper", "exec of CONFIG.cfg");
 
     // a written file runs in place of the game's own (LibreQuake ships this)
     await run('bind F11 "echo mine"');
     await run("writeconfig default_fte");
     await run('bind F11 "echo second"');
     await run("exec default_fte.cfg");
-    assertJson(keybindings[K_F11], "echo mine", "over the game's file");
+    assertJson(
+      keyState.keybindings[K_F11],
+      "echo mine",
+      "over the game's file",
+    );
 
     // the game's default.cfg is never replaced
     assertJson(
@@ -384,7 +392,7 @@ Deno.test("writeconfig saves the config, and exec runs what it wrote", async () 
     localStorage.removeItem(FILE_PREFIX + "default_fte.cfg");
     if (saved === null) localStorage.removeItem(CONFIG_KEY);
     else localStorage.setItem(CONFIG_KEY, saved);
-    keybindings[K_F11] = binding;
+    keyState.keybindings[K_F11] = binding;
   }
 });
 

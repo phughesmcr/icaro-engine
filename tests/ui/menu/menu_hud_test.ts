@@ -2,11 +2,11 @@
 // formatting
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { keyState } from "../../../src/console/keys/key_state.ts";
 import { assertEqual } from "../../support/assert.ts";
 const cmd = await import("../../../src/console/cmd.ts");
 const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
-const { keybindings } = await import("../../../src/console/keys/tables.ts");
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
@@ -30,7 +30,7 @@ const { cl } = await import("../../../src/client/session.ts");
 function withMenu(fn) {
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
-  const oldBindings = keybindings.slice();
+  const oldBindings = keyState.keybindings.slice();
   const oldMouse = menu_dispatch.ui_mouse.value;
 
   try {
@@ -53,7 +53,7 @@ function withMenu(fn) {
   } finally {
     menu_dispatch.ui_mouse.value = oldMouse;
     menu_dispatch.ui_mouse.string = String(oldMouse);
-    keybindings.splice(0, keybindings.length, ...oldBindings);
+    keyState.keybindings.splice(0, keyState.keybindings.length, ...oldBindings);
     if (!hadWindow) delete globalThis.window;
   }
 }
@@ -327,30 +327,34 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
 
     // Row 3 is the axe. Binding it leaves impulse 10 and 12 keys alone:
     // id's prefix match took them for impulse 1 keys and unbound them.
-    keybindings.fill(null);
-    keybindings[50] = "impulse 10";
-    keybindings[51] = "impulse 12";
+    keyState.keybindings.fill(null);
+    keyState.keybindings[50] = "impulse 10";
+    keyState.keybindings[51] = "impulse 12";
     keysSelect(move, 3);
     menu_dispatch.mKeydown(keyCodes.K_ENTER);
     menu_dispatch.mKeydown(52);
     cmd.cbufExecute();
-    assertEqual(keybindings[52], "impulse 1", "axe bound");
-    assertEqual(keybindings[50], "impulse 10", "next weapon kept");
-    assertEqual(keybindings[51], "impulse 12", "prev weapon kept");
+    assertEqual(keyState.keybindings[52], "impulse 1", "axe bound");
+    assertEqual(keyState.keybindings[50], "impulse 10", "next weapon kept");
+    assertEqual(keyState.keybindings[51], "impulse 12", "prev weapon kept");
 
     // Row 2 is Ironwail's previous weapon
     keysSelect(move, 2);
     menu_dispatch.mKeydown(keyCodes.K_ENTER);
     menu_dispatch.mKeydown(53);
     cmd.cbufExecute();
-    assertEqual(keybindings[53], "impulse 12", "prev weapon bound");
+    assertEqual(keyState.keybindings[53], "impulse 12", "prev weapon bound");
 
     // Mouse buttons and the wheel can still be bound while grabbing
     keysSelect(move, 0);
     menu_dispatch.mKeydown(keyCodes.K_ENTER);
     menu_dispatch.mKeydown(keyCodes.K_MWHEELUP);
     cmd.cbufExecute();
-    assertEqual(keybindings[keyCodes.K_MWHEELUP], "+attack", "wheel bound");
+    assertEqual(
+      keyState.keybindings[keyCodes.K_MWHEELUP],
+      "+attack",
+      "wheel bound",
+    );
     keysSelect(move, 0); // leave the cursor on row 0 for other tests
   });
 });

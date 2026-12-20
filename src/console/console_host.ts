@@ -14,7 +14,6 @@ import { URL_SAFE } from "../platform/trust.ts";
 import { key_console, key_game, key_message } from "../platform/key_codes.ts";
 import { ca_connected, SIGNONS } from "../host/client_port.ts";
 import { createKeyState, type KeyState } from "./keys/key_state.ts";
-import { createKeyTables, type KeyTables } from "./keys/tables.ts";
 import { type ConState, createConState } from "./console_state.ts";
 import { sprintf } from "./sprintf.ts";
 import { ConsoleBuffer } from "./buffer.ts";
@@ -140,10 +139,6 @@ interface ConsoleHostOptions {
   state?: ConState;
   /** Key/edit-line state shared with keyboard input and tab completion (defaults to a fresh isolated `KeyState`). */
   keyState?: KeyState;
-  /** Console edit-line ring buffer (defaults to fresh isolated `keyLines`). */
-  keyLines?: readonly Uint8Array[];
-  /** Keybinding table for `bind`/`unbind` tab completion (defaults to fresh isolated `keybindings`). */
-  keyBindings?: readonly (string | null)[];
   /** Returns the active game client for menu/screen callbacks (defaults to returning `null`). */
   getGameClient?: () => ConGameClient | null;
   /** Lists pak/loose files for `map`/`playdemo` tab completion (defaults to returning `[]`). */
@@ -181,8 +176,6 @@ export class ConsoleHost {
   readonly maxcols = new Cvar("con_maxcols", "0", true);
   /** Key/edit-line state bound to this console host. */
   readonly keyState: KeyState;
-  /** Console edit-line ring buffer bound to this console host. */
-  readonly keyLines: readonly Uint8Array[];
   readonly #cmds: CommandSystem;
   readonly #cvars: CvarRegistry;
   readonly #getGameClient: () => ConGameClient | null;
@@ -193,14 +186,7 @@ export class ConsoleHost {
     this.#cmds = deps.cmds;
     this.#cvars = deps.cvars;
     this.state = options.state ?? createConState();
-    let defaultTables: KeyTables | null = null;
-    const getDefaultTables = (): KeyTables => {
-      if (defaultTables === null) defaultTables = createKeyTables();
-      return defaultTables;
-    };
     this.keyState = options.keyState ?? createKeyState();
-    this.keyLines = options.keyLines ?? getDefaultTables().keyLines;
-    const keyBindings = options.keyBindings ?? getDefaultTables().keybindings;
     this.#getGameClient = options.getGameClient ?? (() => null);
     this.#setSetting = options.setSetting ?? (() => false);
     this.buffer = new ConsoleBuffer();
@@ -242,8 +228,6 @@ export class ConsoleHost {
       safePrintf: (fmt: string, ...args: unknown[]) =>
         this.safePrintf(fmt, ...args),
       keyState: this.keyState,
-      keyLines: this.keyLines,
-      keyBindings,
       lineWidth: () => this.state.conLineWidth,
       maxCols: () => this.maxcols.value,
     });
@@ -301,7 +285,7 @@ export class ConsoleHost {
       if (this.ext.cls.state === ca_connected) {
         keyState.keyDest = key_game;
 
-        this.keyLines[keyState.editLine][1] = 0; // clear any typing
+        keyState.keyLines[keyState.editLine][1] = 0; // clear any typing
         keyState.keyLinePos = 1;
         keyState.historyLine = keyState.editLine; // johnfitz -- it should also return you to the bottom of the command history
         this.resetTabComplete();
@@ -530,7 +514,6 @@ export class ConsoleHost {
       lines,
       drawinput,
       this.keyState,
-      this.keyLines,
     );
   }
 

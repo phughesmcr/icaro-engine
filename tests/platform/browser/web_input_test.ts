@@ -17,7 +17,7 @@ import {
   K_PAUSE,
   K_SPACE,
 } from "../../../src/platform/key_codes.ts";
-import { keyLines, keyLineString } from "../../../src/console/keys/tables.ts";
+import { keyLineString } from "../../../src/console/keys/tables.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/world_surfaces.ts");
@@ -1326,7 +1326,7 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
     keyState.keyDest = keyCodes.key_console;
     const line = () =>
       String.fromCharCode(
-        ...keyLines[keyState.editLine].slice(1, keyState.keyLinePos),
+        ...keyState.keyLines[keyState.editLine].slice(1, keyState.keyLinePos),
       );
     const before = line();
 
@@ -1366,7 +1366,7 @@ Deno.test("outside the game the keypad is the arrows, Enter and editing keys", (
     run();
     keys.keyInit(); // console key table
     keyState.keyDest = keyCodes.key_console;
-    const line = () => keyLineString(keyLines[keyState.editLine], 1);
+    const line = () => keyLineString(keyState.keyLines[keyState.editLine], 1);
     const press = (code, key) => {
       dom.document.fire("keydown", makeEvent({ code, key }));
       dom.document.fire("keyup", makeEvent({ code, key }));

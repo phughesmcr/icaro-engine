@@ -10,11 +10,9 @@
  */
 
 import {
-  createKeyTables,
   KEY_COUNT,
   keyKeynumToString,
   keyLineString,
-  type KeyTables,
   MAXCMDLINE,
 } from "./keys/tables.ts";
 import { createKeyState, type KeyState } from "./keys/key_state.ts";
@@ -55,12 +53,8 @@ interface TabCompleterSources {
   lineWidth: () => number;
   /** The `con_maxcols` value. */
   maxCols: () => number;
-  /** Key/edit-line state read and updated during tab completion. */
+  /** Key/edit-line state read and updated during tab completion, with the edit lines and the keybinding table `bind`/`unbind` completion inspects. */
   keyState: KeyState;
-  /** Console edit-line ring buffer (`keyLines`). */
-  keyLines: readonly Uint8Array[];
-  /** Keybinding table (`keybindings`, length 256) inspected by `bind`/`unbind` completion. */
-  keyBindings: readonly (string | null)[];
 }
 
 const EMPTY_LIST: readonly never[] = [];
@@ -120,11 +114,6 @@ export class TabCompleter {
 
   /** Creates a tab completer using optional source overrides for isolated testing. */
   constructor(sources?: Partial<TabCompleterSources>) {
-    let defaultTables: KeyTables | null = null;
-    const getDefaultTables = (): KeyTables => {
-      if (defaultTables === null) defaultTables = createKeyTables();
-      return defaultTables;
-    };
     this.#sources = {
       findVar: sources?.findVar ?? (() => null),
       cvars: sources?.cvars ?? (() => EMPTY_LIST),
@@ -135,8 +124,6 @@ export class TabCompleter {
       lineWidth: sources?.lineWidth ?? (() => DEFAULT_LINE_WIDTH),
       maxCols: sources?.maxCols ?? (() => 0),
       keyState: sources?.keyState ?? createKeyState(),
-      keyLines: sources?.keyLines ?? getDefaultTables().keyLines,
-      keyBindings: sources?.keyBindings ?? getDefaultTables().keybindings,
     };
     this.#parseLine = new CommandLine();
   }
@@ -204,7 +191,7 @@ export class TabCompleter {
   parseCommand(): void {
     const keyState = this.#sources.keyState;
     const str = keyLineString(
-      this.#sources.keyLines[keyState.editLine],
+      keyState.keyLines[keyState.editLine],
       1,
     ).substring(
       0,
@@ -281,7 +268,7 @@ export class TabCompleter {
       return false;
     }
 
-    const bindings = this.#sources.keyBindings;
+    const bindings = this.#sources.keyState.keybindings;
     for (let i = 0; i < KEY_COUNT; i++) {
       const name = keyKeynumToString(i);
       if (name !== "<UNKNOWN KEYNUM>") {
@@ -303,7 +290,7 @@ export class TabCompleter {
       return true;
     }
 
-    const bindings = this.#sources.keyBindings;
+    const bindings = this.#sources.keyState.keybindings;
     for (let i = 0; i < KEY_COUNT; i++) {
       const binding = bindings[i];
       if (binding !== null && binding.length > 0) {
@@ -421,7 +408,7 @@ export class TabCompleter {
    */
   complete(): void {
     const keyState = this.#sources.keyState;
-    const line = this.#sources.keyLines[keyState.editLine];
+    const line = keyState.keyLines[keyState.editLine];
 
     // if editline is empty, return
     if (line[1] === 0) {

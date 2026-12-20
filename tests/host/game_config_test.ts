@@ -5,6 +5,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 // Bootstrap the client graph in its established safe import order.
+import { keyState } from "../../src/console/keys/key_state.ts";
 import { assertJson } from "../support/assert.ts";
 await import("../../src/render/world_surfaces.ts");
 
@@ -20,7 +21,7 @@ const cvar_registry = await import(
 );
 const keys = await import("../../src/console/keys/keys.ts");
 const keyCodes = await import("../../src/platform/key_codes.ts");
-const { keyStringToKeynum, keybindings } = await import(
+const { keyStringToKeynum } = await import(
   "../../src/console/keys/tables.ts"
 );
 const { clInitInput } = await import("../../src/client/input.ts");
@@ -107,7 +108,7 @@ async function mount(name, entries) {
 const STOCK_CFG = "unbindall\nbind a +lookup\nbind d +moveup\n" +
   "bind t messagemode\n";
 
-const bind = (key) => keybindings[keyStringToKeynum(key)] || "";
+const bind = (key) => keyState.keybindings[keyStringToKeynum(key)] || "";
 const moveBinds = () => ["w", "a", "d", "SPACE"].map(bind);
 const WEB = ["+forward", "+moveleft", "+moveright", "+jump"];
 
@@ -131,7 +132,7 @@ function run(text) {
 // A page load: the engine's start state, the stored configs, then quake.rc
 function startup(stored, check) {
   const speeds = ["cl_forwardspeed", "cl_backspeed"];
-  const oldBinds = keybindings.slice();
+  const oldBinds = keyState.keybindings.slice();
   try {
     clearStorage();
     for (const [key, text] of Object.entries(stored)) {
@@ -144,7 +145,7 @@ function startup(stored, check) {
     check();
   } finally {
     cmd.cmdSetExecFilter(null);
-    for (let i = 0; i < 256; i++) keybindings[i] = oldBinds[i];
+    for (let i = 0; i < 256; i++) keyState.keybindings[i] = oldBinds[i];
     for (const name of speeds) cvar.cvarSet(name, "200");
     clearStorage();
   }

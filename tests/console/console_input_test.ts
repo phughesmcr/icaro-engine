@@ -18,10 +18,6 @@ const { K_CTRL, K_INS, K_SHIFT, K_SPACE } = await import(
 const {
   CMDLINES,
   keyKeynumToString,
-  keybindings,
-  keyLayerMaps,
-  keyLayers,
-  keyLines,
   keyLineString,
   keyStringToKeynum,
   MAXCMDLINE,
@@ -126,7 +122,7 @@ function type(text) {
 
 // the edit line without the prompt
 function line() {
-  return keyLineString(keyLines[keyState.editLine], 1);
+  return keyLineString(keyState.keyLines[keyState.editLine], 1);
 }
 
 // the edit line with '|' at the cursor
@@ -696,13 +692,13 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
   type("abcdef");
   press(K_LEFTARROW);
   press(K_LEFTARROW);
-  const copy = keyLines[keyState.editLine].slice();
+  const copy = keyState.keyLines[keyState.editLine].slice();
   drawn.clear();
   con.conDrawConsole(8 * 10, true);
   const inputRow = drawn.get(8 * 10 - 16);
   assertEqual(String.fromCharCode(...inputRow.slice(0, 7)), "]abcdef", "drawn");
   for (let i = 0; i < copy.length; i++) {
-    if (keyLines[keyState.editLine][i] !== copy[i]) {
+    if (keyState.keyLines[keyState.editLine][i] !== copy[i]) {
       throw new Error("line changed at " + i);
     }
   }
@@ -1164,7 +1160,6 @@ Deno.test("Tab completion sorts cvars, commands and aliases together, lists a na
 Deno.test("Tab lists matches in Ironwail's columns, limited by con_maxcols", () => {
   let output = "";
   let maxCols = 0;
-  const keyLines = [new Uint8Array(256)];
   const state = createKeyState();
   const completer = new TabCompleter({
     commands: () =>
@@ -1175,10 +1170,9 @@ Deno.test("Tab lists matches in Ironwail's columns, limited by con_maxcols", () 
     lineWidth: () => 78,
     maxCols: () => maxCols,
     keyState: state,
-    keyLines,
   });
   const listing = () => {
-    keyLines[0].set([93, 97, 0]); // "]a"
+    state.keyLines[0].set([93, 97, 0]); // "]a"
     completer.reset();
     state.keyLinePos = 2;
     output = "";
@@ -1301,7 +1295,8 @@ Deno.test("history wraparound and chat prompt (K_BACKSPACE=127)", () => {
   const typeText = (s) => {
     for (let i = 0; i < s.length; i++) pressKey(s.charCodeAt(i));
   };
-  const currentLine = () => keyLineString(keyLines[keyState.editLine], 1);
+  const currentLine = () =>
+    keyLineString(keyState.keyLines[keyState.editLine], 1);
 
   try {
     // Wrap past CMDLINES (64) history slots
@@ -1406,7 +1401,7 @@ bindingsTest("bindings: set, unbind, unbindall and write", (printed) => {
     "unknown key rejected",
   );
   cmd.cmdExecuteString("unbind semicolon");
-  assertEqual(keybindings[59], "", "SEMICOLON unbound by name");
+  assertEqual(keyState.keybindings[59], "", "SEMICOLON unbound by name");
 
   cmd.cmdExecuteString("unbindall");
   assertEqual(writtenBindings(), "", "unbindall clears active bindings");
@@ -1416,9 +1411,8 @@ bindingsTest(
   "bindings: the program's layer comes first, is kept apart, and cannot cover the console, menu or Escape",
   (printed) => {
     const setLayer = (keynum, binding, map) =>
-      keyLayerSet(keynum, binding, map, keybindings, keyLayers);
-    const getBinding = (keynum) =>
-      keyLayerLookup(keynum, keybindings, keyLayers, keyLayerMaps);
+      keyLayerSet(keynum, binding, map);
+    const getBinding = (keynum) => keyLayerLookup(keynum);
     keys.keySetBinding(119, "+forward");
     keys.keySetBinding(59, "toggleconsole");
     keys.keySetBinding(keyCodes.K_F1, "  TogglEmenu");
@@ -1426,7 +1420,7 @@ bindingsTest(
 
     assertEqual(setLayer(119, "+back", 0), true);
     assertEqual(getBinding(119), "+back", "the layer wins");
-    assertEqual(keybindings[119], "+forward", "the player's stays");
+    assertEqual(keyState.keybindings[119], "+forward", "the player's stays");
     assertEqual(
       writtenBindings().includes("+back"),
       false,
@@ -1453,7 +1447,7 @@ bindingsTest(
     setLayer(119, "", 0);
     setLayer(119, "+left", 3);
     assertEqual(getBinding(119), "+forward", "map 3 is not looked up");
-    keyLayerMaps[1] = 3;
+    keyState.keyLayerMaps[1] = 3;
     assertEqual(getBinding(119), "+left");
     setLayer(119, "+right", 0);
     assertEqual(getBinding(119), "+right", "the first map wins");
@@ -1467,7 +1461,7 @@ bindingsTest(
 
     csqcBindClear();
     assertEqual(getBinding(119), "+forward", "cleared at unload");
-    assertEqual(keyLayerMaps.join(), "0,1");
+    assertEqual(keyState.keyLayerMaps.join(), "0,1");
   },
 );
 

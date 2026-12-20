@@ -2,7 +2,7 @@
  * Function facade for keyboard input, bindings, console line editing, and
  * chat prompts (`key*`, `historyInit`, `pasteToConsole`). Owns
  * `defaultKeySystem` (`src/console/keys/system.ts`) wired to `keyState`,
- * `keyLines`, `keybindings`, console/command ports, storage, and safe
+ * console/command ports, storage, and safe
  * structural paste/clipboard access without DOM library globals.
  *
  * Origin: Icaro; WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
@@ -17,7 +17,7 @@ import {
   storageSetSetting,
 } from "../../platform/ports/storage_port.ts";
 import { sysError } from "../../platform/sys.ts";
-import { cbufAddText, cmdAddCommand, cmdArgc, cmdArgv } from "../cmd.ts";
+import { cbufAddText, cmdAddCommand } from "../cmd.ts";
 import { conState } from "../console_state.ts";
 import { Cvar } from "../cvar_registry.ts";
 import {
@@ -29,8 +29,8 @@ import {
   conToggleConsoleF,
 } from "../console.ts";
 import { gameClientState } from "../../host/game_client.ts";
+import { keySerializeBindings } from "./bindings.ts";
 import { keyState } from "./key_state.ts";
-import { keybindings, keyLayerMaps, keyLayers, keyLines } from "./tables.ts";
 import type { KeyHistoryStorage } from "./editor.ts";
 import {
   type KeyClipboard,
@@ -107,14 +107,9 @@ const defaultMenuHooks: KeyMenuHooks = {
 /** Single default `KeySystem` instance backing the C-named `Key_*` facade. */
 export const defaultKeySystem: KeySystem = new KeySystem({
   state: keyState,
-  tables: { keyLines, keybindings, layers: keyLayers, layerMaps: keyLayerMaps },
   conState,
   cbufAddText,
   addCommand: cmdAddCommand,
-  cmdArgs: {
-    argc: cmdArgc,
-    argv: cmdArgv,
-  },
   printf: conPrintf,
   conScroll,
   conScrollTop,
@@ -189,13 +184,7 @@ export function pasteToConsole(text: string): void {
   defaultKeySystem.editor.pasteToConsole(text);
 }
 
-/**
- * Assigns `binding` to `keynum` in the default keybinding table.
- * @see WinQuake/keys.c Key_SetBinding
- */
-export function keySetBinding(keynum: number, binding: string): void {
-  defaultKeySystem.bindings.setBinding(keynum, binding);
-}
+export { keySetBinding } from "./bindings.ts";
 
 /**
  * cfg_unbindall: 1 starts the saved bindings with unbindall. Declared here, for
@@ -210,7 +199,7 @@ export const cfg_unbindall = new Cvar("cfg_unbindall", "1", true);
  * @see QuakeSpasm Quake/keys.c Key_WriteBindings
  */
 export function keyWriteBindings(): string {
-  return defaultKeySystem.bindings.writeBindings(cfg_unbindall.value !== 0);
+  return keySerializeBindings(cfg_unbindall.value !== 0);
 }
 
 /**

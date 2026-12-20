@@ -1,5 +1,6 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import { keyState } from "../../src/console/keys/key_state.ts";
 import { assertEqual } from "../support/assert.ts";
 import { conState } from "../../src/console/console_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
 // engines (LibreQuake's default.cfg and default_$generic.cfg): the
@@ -33,7 +34,7 @@ const {
   K_XBUTTON,
   K_YBUTTON,
 } = await import("../../src/platform/key_codes.ts");
-const { keyKeynumToString, keyStringToKeynum, keybindings } = await import(
+const { keyKeynumToString, keyStringToKeynum } = await import(
   "../../src/console/keys/tables.ts"
 );
 const cl_input = await import("../../src/client/input.ts");
@@ -111,7 +112,7 @@ const PAD_KEYS = [
 ];
 
 Deno.test("QuakeSpasm's mouse, controller and keypad key names, and Ironwail's PRINTSCREEN, bind", () => {
-  const saved = PAD_KEYS.map(([, k]) => keybindings[k]);
+  const saved = PAD_KEYS.map(([, k]) => keyState.keybindings[k]);
   const seen = new Set();
   try {
     for (const [name, k] of PAD_KEYS) {
@@ -131,7 +132,7 @@ Deno.test("QuakeSpasm's mouse, controller and keypad key names, and Ironwail's P
 
       const out = exec('bind "' + name + '" "+jump"\n');
       assertEqual(out, "", name + " is a valid key");
-      assertEqual(keybindings[k], "+jump", name + " bound");
+      assertEqual(keyState.keybindings[k], "+jump", name + " bound");
       const written = keys.keyWriteBindings();
       if (!written.includes('bind "' + name + '" "+jump"')) {
         throw new Error(name + " missing from keyWriteBindings");

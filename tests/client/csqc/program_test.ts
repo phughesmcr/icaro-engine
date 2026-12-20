@@ -205,10 +205,7 @@ import {
 } from "../../../src/platform/key_codes.ts";
 import {
   KEY_BINDMAPS,
-  keybindings,
   keyKeynumToString,
-  keyLayerMaps,
-  keyLayers,
 } from "../../../src/console/keys/tables.ts";
 import { keyEvent } from "../../../src/console/keys/keys.ts";
 import {
@@ -721,14 +718,14 @@ Deno.test("csqc: which file loads", () => {
 Deno.test("csqc trust: localcmd on the player's own server runs as typed", () => {
   try {
     runInit([["localcmd", 'bind F12 "impulse 9"\n']], false);
-    assertEqual(keybindings[K_F12], "impulse 9", "local bind");
+    assertEqual(keyState.keybindings[K_F12], "impulse 9", "local bind");
   } finally {
     cmdExecuteString("unbind F12", srcCommand);
   }
 });
 
 Deno.test("csqc trust: a remote server's localcmd is filtered, cmd allowed", () => {
-  const binding = keybindings[K_F11];
+  const binding = keyState.keybindings[K_F11];
   const refused = runInit([["localcmd", 'bind F11 "quit"\n']], true);
   assert(refused.out.includes("Server tried to bind"), refused.out);
 
@@ -744,7 +741,7 @@ Deno.test("csqc trust: a remote server's localcmd is filtered, cmd allowed", () 
     const r = runInit([["localcmd", text]], true);
     assert(r.forwarded.includes(sent), `${text}: forwarded ${r.forwarded}`);
     assertEqual(r.forwarded === "", sent === "", text + " forwarded");
-    assertEqual(keybindings[K_F11], binding, text + " rebound F11");
+    assertEqual(keyState.keybindings[K_F11], binding, text + " rebound F11");
   }
 
   // a server's stuffcmd still may not use cmd, whatever it begins with
@@ -805,7 +802,11 @@ Deno.test("csqc trust: a program's cmd lines wait for begin, the rest runs", () 
           "a cmd line went before begin, remote " + remote,
         );
         if (remote === false) {
-          assertEqual(keybindings[K_F10], "impulse 7", "a plain line was held");
+          assertEqual(
+            keyState.keybindings[K_F10],
+            "impulse 7",
+            "a plain line was held",
+          );
         }
 
         cls.signon = 3;
@@ -981,7 +982,7 @@ Deno.test("csqc identity: stuffed lines nothing answers go to CSQC_Parse_StuffCm
 });
 
 Deno.test("csqc trust: local at load and at the call, or untrusted", () => {
-  const binding = keybindings[K_F11];
+  const binding = keyState.keybindings[K_F11];
   const calls = [["localcmd", "bind F11 quit\n"]];
   for (const remoteAtLoad of [true, false]) {
     const at = (remote, fn) => remote ? asRemote(fn) : fn();
@@ -994,7 +995,11 @@ Deno.test("csqc trust: local at load and at the call, or untrusted", () => {
     } finally {
       clShutdownCSProgs();
     }
-    assertEqual(keybindings[K_F11], binding, "remote at load " + remoteAtLoad);
+    assertEqual(
+      keyState.keybindings[K_F11],
+      binding,
+      "remote at load " + remoteAtLoad,
+    );
   }
 });
 
@@ -1491,12 +1496,12 @@ Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never Escape or the 
     CSQC_InputEvent: { calls: [], returns: 1 },
   });
   const savedDest = keyState.keyDest;
-  const savedBinding = keybindings[113];
-  const savedTilde = keybindings[96];
+  const savedBinding = keyState.keybindings[113];
+  const savedTilde = keyState.keybindings[96];
   try {
     keyState.keyDest = key_game;
-    keybindings[113] = "echo csqctest_key";
-    keybindings[96] = "toggleconsole";
+    keyState.keybindings[113] = "echo csqctest_key";
+    keyState.keybindings[96] = "toggleconsole";
     while (!cbufIsEmpty()) cbufExecute();
 
     key(true, 113);
@@ -1521,8 +1526,8 @@ Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never Escape or the 
   } finally {
     clShutdownCSProgs();
     keyState.keyDest = savedDest;
-    keybindings[113] = savedBinding;
-    keybindings[96] = savedTilde;
+    keyState.keybindings[113] = savedBinding;
+    keyState.keybindings[96] = savedTilde;
     while (!cbufIsEmpty()) cbufExecute();
   }
   assert(keyState.csqcKeyHook === null, "hook left");
@@ -1534,14 +1539,14 @@ Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never Escape or the 
   });
   try {
     keyState.keyDest = key_game;
-    keybindings[113] = "echo csqctest_key";
+    keyState.keybindings[113] = "echo csqctest_key";
     key(true, 113);
     assertEqual(g2("n_input"), 1);
     assert(!cbufIsEmpty(), "the binding didn't run");
   } finally {
     clShutdownCSProgs();
     keyState.keyDest = savedDest;
-    keybindings[113] = savedBinding;
+    keyState.keybindings[113] = savedBinding;
     key(false, 113);
     while (!cbufIsEmpty()) cbufExecute();
   }
@@ -1580,8 +1585,8 @@ Deno.test("csqc hooks: a key press gives CSQC_InputEvent the character it types"
 });
 
 Deno.test("csqc builtins: key names, bindings and server keys", () => {
-  const saved = keybindings[113];
-  keybindings[113] = "+csqctest";
+  const saved = keyState.keybindings[113];
+  keyState.keybindings[113] = "+csqctest";
   const results = [];
   const show = (name, ...args) => [
     [name, ...args],
@@ -1617,7 +1622,7 @@ Deno.test("csqc builtins: key names, bindings and server keys", () => {
     results.push(...out.split("^")[1].split("|"));
   } finally {
     clShutdownCSProgs();
-    keybindings[113] = saved;
+    keyState.keybindings[113] = saved;
   }
   assertEqual(results[0], "q");
   assertEqual(results[1], keyKeynumToString(K_ALT));
@@ -1632,8 +1637,8 @@ Deno.test("csqc builtins: key names, bindings and server keys", () => {
 });
 
 Deno.test("csqc builtins: setkeybind writes the program's own layer, which unloads with it", () => {
-  const savedBind = keybindings[113];
-  keybindings[113] = "+csqcplayer";
+  const savedBind = keyState.keybindings[113];
+  keyState.keybindings[113] = "+csqcplayer";
   try {
     const show = (name, ...args) => [
       [name, ...args],
@@ -1660,22 +1665,38 @@ Deno.test("csqc builtins: setkeybind writes the program's own layer, which unloa
     assertEqual(g("r3"), 0, "a modifier is not supported");
     assertEqual(g("r4"), 1, "a map out of range is map 0");
     assertEqual(g("r5"), 0, "getbindmaps' first map");
-    assertEqual(keyLayers[0][113], "+csqcprogram");
-    assertEqual(keyLayers[2][100], "+csqcmap2");
-    assertEqual(keyLayers[0][102], "y");
-    assertEqual(keyLayers[0][27], null);
-    assertEqual(keyLayers[0][101], null);
-    assertEqual(keybindings[113], "+csqcplayer", "the player's bind is kept");
-    assertEqual(keyLayerMaps.join(), "2,0", "setbindmaps: 99 is map 0");
-    assertEqual(keyLayers.length, KEY_BINDMAPS);
+    assertEqual(keyState.keyLayers[0][113], "+csqcprogram");
+    assertEqual(keyState.keyLayers[2][100], "+csqcmap2");
+    assertEqual(keyState.keyLayers[0][102], "y");
+    assertEqual(keyState.keyLayers[0][27], null);
+    assertEqual(keyState.keyLayers[0][101], null);
+    assertEqual(
+      keyState.keybindings[113],
+      "+csqcplayer",
+      "the player's bind is kept",
+    );
+    assertEqual(
+      keyState.keyLayerMaps.join(),
+      "2,0",
+      "setbindmaps: 99 is map 0",
+    );
+    assertEqual(keyState.keyLayers.length, KEY_BINDMAPS);
   } finally {
     clShutdownCSProgs();
-    keybindings[113] = savedBind;
+    keyState.keybindings[113] = savedBind;
   }
-  assertEqual(keyLayers[0][113], null, "the layer unloads with the program");
-  assertEqual(keyLayers[2][100], null);
-  assertEqual(keyLayerMaps.join(), "0,1", "the bind maps are the default");
-  assertEqual(keybindings[113], savedBind);
+  assertEqual(
+    keyState.keyLayers[0][113],
+    null,
+    "the layer unloads with the program",
+  );
+  assertEqual(keyState.keyLayers[2][100], null);
+  assertEqual(
+    keyState.keyLayerMaps.join(),
+    "0,1",
+    "the bind maps are the default",
+  );
+  assertEqual(keyState.keybindings[113], savedBind);
 });
 
 Deno.test("csqc builtins: objerror prints and the program carries on, error is a program error", () => {

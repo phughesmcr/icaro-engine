@@ -9,7 +9,6 @@ import { keyState } from "../../../src/console/keys/key_state.ts"; // Tests for 
 const cmd = await import("../../../src/console/cmd.ts");
 const keys = await import("../../../src/console/keys/keys.ts");
 const keyCodes = await import("../../../src/platform/key_codes.ts");
-const { keybindings } = await import("../../../src/console/keys/tables.ts");
 import { menuState } from "../../../src/ui/menu/menu_state.ts";
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_state_ns = await import("../../../src/ui/menu/menu_state.ts");
@@ -62,7 +61,7 @@ function runBuffer() {
 // KEYS
 
 stateTest("keyEvent drops key-ups for keys that were never down", () => {
-  const oldBindings = keybindings.slice();
+  const oldBindings = keyState.keybindings.slice();
 
   try {
     keys.keyClearStates();
@@ -86,13 +85,13 @@ stateTest("keyEvent drops key-ups for keys that were never down", () => {
     keys.keyEvent(119, false);
     assertEqual(runBuffer(), "", "a second key-up is stray too");
   } finally {
-    keybindings.splice(0, keybindings.length, ...oldBindings);
+    keyState.keybindings.splice(0, keyState.keybindings.length, ...oldBindings);
     keys.keyClearStates();
   }
 });
 
 stateTest("in a demo most keys open the menu but Tab shows the scores", () => {
-  const oldBindings = keybindings.slice();
+  const oldBindings = keyState.keybindings.slice();
 
   try {
     keys.keyClearStates();
@@ -113,7 +112,7 @@ stateTest("in a demo most keys open the menu but Tab shows the scores", () => {
     keys.keyEvent(120, false);
     assertEqual(keyState.keyDest, keyCodes.key_menu, "another key opens it");
   } finally {
-    keybindings.splice(0, keybindings.length, ...oldBindings);
+    keyState.keybindings.splice(0, keyState.keybindings.length, ...oldBindings);
     keyState.keyDest = keyCodes.key_game;
     keys.keyClearStates();
   }
@@ -179,7 +178,7 @@ stateTest("menus let held arrow keys repeat but not Enter", () => {
 stateTest(
   "a held arrow just bound in the keys menu does not repeat into the list",
   () => {
-    const oldBindings = keybindings.slice();
+    const oldBindings = keyState.keybindings.slice();
     keys.keyClearStates();
     cmd.cmdExecuteString("menu_keys");
     assertEqual(menuState.mState, menu_state_ns.m_keys, "keys menu open");
@@ -196,7 +195,7 @@ stateTest(
       keys.keyEvent(K_UPARROW, false);
       cmd.cbufExecute();
       assertEqual(
-        keybindings[K_UPARROW],
+        keyState.keybindings[K_UPARROW],
         "+attack",
         "Up bound to the first action",
       );
@@ -208,7 +207,11 @@ stateTest(
       keys.keyEvent(K_UPARROW, false);
       assertEqual(localSounds, 2, "press and repeat both move the cursor");
     } finally {
-      keybindings.splice(0, keybindings.length, ...oldBindings);
+      keyState.keybindings.splice(
+        0,
+        keyState.keybindings.length,
+        ...oldBindings,
+      );
       keys.keyClearStates();
       keyState.keyDest = keyCodes.key_game;
     }

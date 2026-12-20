@@ -6,11 +6,8 @@ import { CommandLine } from "../../console/cmd_args.ts";
 import { conDPrintf, conWarning } from "../../console/print.ts";
 import { comLoadFileAsString } from "../../fs/game_files.ts";
 import { keyIsDown, keySetBinding } from "../../console/keys/keys.ts";
-import {
-  KEY_COUNT,
-  keybindings,
-  keyKeynumToString,
-} from "../../console/keys/tables.ts";
+import { keyState } from "../../console/keys/key_state.ts";
+import { KEY_COUNT, keyKeynumToString } from "../../console/keys/tables.ts";
 import {
   gamepadAltKey,
   K_BACKSPACE,
@@ -352,7 +349,7 @@ function mFindKeysForCommand(command: string) {
   let count = 0;
 
   for (let j = 0; j < KEY_COUNT; j++) {
-    const b = keybindings[j];
+    const b = keyState.keybindings[j];
     if (b == null) {
       continue;
     }
@@ -374,7 +371,7 @@ function mFindKeysForCommand(command: string) {
  */
 function mUnbindCommand(command: string) {
   for (let j = 0; j < KEY_COUNT; j++) {
-    const b = keybindings[j];
+    const b = keyState.keybindings[j];
     if (b == null) {
       continue;
     }
@@ -506,7 +503,9 @@ function mKeysDrawRow(i: number, y: number) {
 // A key is held that is bound to +altmodifier
 function mAltModifierHeld(): boolean {
   for (let key = 0; key < KEY_COUNT; key++) {
-    if (keybindings[key] === "+altmodifier" && keyIsDown(key)) return true;
+    if (keyState.keybindings[key] === "+altmodifier" && keyIsDown(key)) {
+      return true;
+    }
   }
   return false;
 }
@@ -521,7 +520,7 @@ function mAltModifierHeld(): boolean {
 function mKeysGrab(command: string, key: number): number {
   const altKey = gamepadAltKey(key);
   if (command === "+altmodifier") return altKey !== 0 ? key : 0;
-  if (keybindings[key] === "+altmodifier") return 0;
+  if (keyState.keybindings[key] === "+altmodifier") return 0;
   return altKey !== 0 && mAltModifierHeld() ? altKey : key;
 }
 

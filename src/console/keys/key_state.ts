@@ -1,8 +1,9 @@
 /**
  * Key and console line-edit state (`WinQuake/keys.c`, `WinQuake/keys.h`), plus
- * the QuakeSpasm/Ironwail line-edit cursor and insert toggle. Keeps zero
- * runtime imports so console, keys, and game modules can share it without
- * perturbing load order.
+ * the QuakeSpasm/Ironwail line-edit cursor and insert toggle, the console's
+ * edit lines and the key binding tables. Imports only the table sizes
+ * (`tables.ts`, which imports only key codes) so console, keys, and game
+ * modules can share it without perturbing load order.
  *
  * Origin: WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c; Quakespasm-Spiked Quake/keys.c
  *
@@ -10,9 +11,31 @@
  */
 
 import type { KeyDest } from "../../platform/key_codes.ts";
+import { CMDLINES, KEY_BINDMAPS, KEY_COUNT, MAXCMDLINE } from "./tables.ts";
 
 /** Key and line-edit state owned by `keys.ts` (`WinQuake/keys.h` globals). */
 export interface KeyState {
+  /**
+   * `CMDLINES` console edit/history rows, each a NUL-terminated `Uint8Array(MAXCMDLINE)`.
+   * @see WinQuake/keys.c key_lines
+   */
+  readonly keyLines: Uint8Array[];
+  /**
+   * `KEY_COUNT` keybinding command strings (`null` or `""` when unbound).
+   * @see WinQuake/keys.c keybindings
+   */
+  readonly keybindings: (string | null)[];
+  /**
+   * The client program's own binds, `KEY_BINDMAPS` tables of `KEY_COUNT`
+   * slots, looked up before `keybindings`; never saved and dropped when the
+   * program unloads.
+   */
+  readonly keyLayers: (string | null)[][];
+  /**
+   * The two bind maps of `keyLayers` looked up, in order.
+   * @see Quakespasm-Spiked Quake/keys.c key_bindmap
+   */
+  readonly keyLayerMaps: [number, number];
   /**
    * Cursor index in `keyLines[editLine]` (`1`: right after the `"]"` prompt).
    * @see WinQuake/keys.c key_linepos
@@ -77,7 +100,16 @@ export interface KeyState {
 
 /** Creates a fresh, isolated `KeyState` with fixed V8 field order. */
 export function createKeyState(): KeyState {
+  const keyLines: Uint8Array[] = [];
+  for (let i = 0; i < CMDLINES; i++) keyLines.push(new Uint8Array(MAXCMDLINE));
   return {
+    keyLines,
+    keybindings: new Array<string | null>(KEY_COUNT).fill(null),
+    keyLayers: Array.from(
+      { length: KEY_BINDMAPS },
+      () => new Array<string | null>(KEY_COUNT).fill(null),
+    ),
+    keyLayerMaps: [0, 1],
     keyLinePos: 1,
     shiftDown: false,
     keyLastPress: 0,
@@ -92,5 +124,5 @@ export function createKeyState(): KeyState {
   };
 }
 
-/** Default key and line-edit state backing the C-named `Key_*` facade. */
+/** The key and line-edit state backing the C-named `Key_*` facade. */
 export const keyState: KeyState = createKeyState();

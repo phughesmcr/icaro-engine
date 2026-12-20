@@ -2,7 +2,7 @@
  * Origin: Quakespasm-Spiked Quake/pr_ext.c; Quakespasm-Spiked Quake/keys.c
  *
  * CSQC's key binds: `setkeybind`, `getbindmaps` and `setbindmaps`. They write
- * a bind layer that belongs to the program (`KeyTables.layers`), which a key's
+ * a bind layer that belongs to the program (`keyState.keyLayers`), which a key's
  * lookup checks before the player's binds; the layer is dropped when the
  * program unloads, is never saved to `config.cfg`, and `bindlist` shows it
  * apart from the player's.
@@ -21,13 +21,9 @@
  */
 
 import { keyQCToNative } from "../../console/keys/qc.ts";
-import { keyLayerSet } from "../../console/keys/layer.ts";
-import {
-  KEY_BINDMAPS,
-  keybindings,
-  keyLayerMaps,
-  keyLayers,
-} from "../../console/keys/tables.ts";
+import { keyLayerClear, keyLayerSet } from "../../console/keys/layer.ts";
+import { keyState } from "../../console/keys/key_state.ts";
+import { KEY_BINDMAPS } from "../../console/keys/tables.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -58,7 +54,7 @@ function pfClSetkeybind(): void {
   prSetGlobalFloat(OFS_RETURN, 0);
   if (modifier !== 0) return; // we don't support modifiers
   if (!(bindmap >= 0 && bindmap < KEY_BINDMAPS)) bindmap = 0;
-  if (keyLayerSet(keynum, binding, bindmap, keybindings, keyLayers)) {
+  if (keyLayerSet(keynum, binding, bindmap)) {
     prSetGlobalFloat(OFS_RETURN, 1);
   }
 }
@@ -68,8 +64,8 @@ function pfClSetkeybind(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_getbindmaps
  */
 function pfClGetbindmaps(): void {
-  prSetGlobalFloat(OFS_RETURN, keyLayerMaps[0]);
-  prSetGlobalFloat(OFS_RETURN + 1, keyLayerMaps[1]);
+  prSetGlobalFloat(OFS_RETURN, keyState.keyLayerMaps[0]);
+  prSetGlobalFloat(OFS_RETURN + 1, keyState.keyLayerMaps[1]);
   prSetGlobalFloat(OFS_RETURN + 2, 0);
 }
 
@@ -81,7 +77,7 @@ function pfClSetbindmaps(): void {
   const bm = prGlobalVector(OFS_PARM0);
   for (let i = 0; i < 2; i++) {
     const map = Math.trunc(bm[i]);
-    keyLayerMaps[i] = map >= 0 && map < KEY_BINDMAPS ? map : 0;
+    keyState.keyLayerMaps[i] = map >= 0 && map < KEY_BINDMAPS ? map : 0;
   }
   prSetGlobalFloat(OFS_RETURN, 0);
 }
@@ -95,7 +91,5 @@ export const csqcBindRows: [string, Builtin, number][] = [
 
 /** Drops the program's binds and the bind maps it chose, at unload. */
 export function csqcBindClear(): void {
-  for (const layer of keyLayers) layer.fill(null);
-  keyLayerMaps[0] = 0;
-  keyLayerMaps[1] = 1;
+  keyLayerClear();
 }
