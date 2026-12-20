@@ -6,11 +6,11 @@
 import { assertEqual } from "../../support/assert.ts";
 import {
   floatToString,
-  pfCheckextension,
-  pfCvarSet,
   pfFtos,
   pfVtos,
-} from "../../../src/vm/builtins/core.ts";
+} from "../../../src/vm/builtins/strings.ts";
+import { pfCheckextension } from "../../../src/vm/builtins/extensions.ts";
+import { pfCvarSet } from "../../../src/vm/builtins/cvars.ts";
 import { pr_brokenfloatconvert } from "../../../src/vm/progs_init.ts";
 import {
   formatFloat32Fixed,

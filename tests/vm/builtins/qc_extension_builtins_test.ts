@@ -16,12 +16,12 @@ import {
   cvarSet,
 } from "../../../src/console/cvar.ts";
 import { Cvar } from "../../../src/console/cvar_registry.ts";
+import { pfFixme } from "../../../src/vm/builtins/core.ts";
 import {
-  pfFixme,
   prExtnames,
   prQcextensions,
-  prStrftime,
-} from "../../../src/vm/builtins/core.ts";
+} from "../../../src/vm/builtins/extensions.ts";
+import { prStrftime } from "../../../src/vm/builtins/strings.ts";
 import { pr_checkextension } from "../../../src/vm/progs_init.ts";
 import {
   PROTOCOL_FITZQUAKE,

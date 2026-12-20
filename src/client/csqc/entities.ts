@@ -65,7 +65,7 @@ import { edParseEpair } from "../../vm/edict_text.ts";
 import { edFindFlags, edFindFloat, edFindString } from "../../vm/edict_find.ts";
 import { prExecuteProgram, prRunError } from "../../vm/exec.ts";
 import { prUglyValueString } from "../../vm/value_print.ts";
-import * as pf from "../../vm/builtins/core.ts";
+import * as pfMath from "../../vm/builtins/math.ts";
 import {
   type Builtin,
   clQcvm,
@@ -1169,7 +1169,7 @@ export const csqcEntRows: [string, Builtin, number][] = [
   ["precache_model2", pfPrecacheModel, 75],
   ["tracebox", pfTracebox, 90],
   ["findfloat", pfFindfloat, 98],
-  ["anglemod", pf.pfAnglemod, 102],
+  ["anglemod", pfMath.pfAnglemod, 102],
   ["getmodelindex", pfGetmodelindex, 200],
   ["checkpvs", pfCheckpvs, 240],
   ["touchtriggers", pfTouchtriggers, 279],

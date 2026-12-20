@@ -184,7 +184,7 @@ import { pr_checkextension } from "../../../src/vm/progs_init.ts";
 import {
   prClientQcextensions,
   prQcextensions,
-} from "../../../src/vm/builtins/core.ts";
+} from "../../../src/vm/builtins/extensions.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { netMessage } from "../../../src/net/framing.ts";
 import { clParseServerMessage } from "../../../src/client/net/parse/message.ts";

@@ -29,13 +29,9 @@ import {
   OP_STOREP_F,
   OP_SUB_F,
 } from "../../src/vm/opcodes.ts";
-import {
-  pfEtos,
-  pfFixme,
-  pfFtos,
-  pfStrzone,
-  pfTokenize,
-} from "../../src/vm/builtins/core.ts";
+import { pfEtos, pfFtos, pfStrzone } from "../../src/vm/builtins/strings.ts";
+import { pfFixme } from "../../src/vm/builtins/core.ts";
+import { pfTokenize } from "../../src/vm/builtins/tokenize.ts";
 import { pr_no_playerphysics } from "../../src/vm/progs_init.ts";
 import {
   edAlloc,
