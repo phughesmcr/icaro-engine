@@ -41,6 +41,17 @@ much less than those engines do.
 - **Two machines.** One set of code runs both. Each machine has its own memory,
   entities, strings and view of the world, and `prSwitchQCVM` picks the active one.
   In a page they are in different realms: the server's is in the Worker.
+- **One unload.** What a machine holds is the `Qcvm`'s own: the program, its call
+  stack, `memalloc` heap and threads, and what its builtins keep in
+  `Qcvm.builtinState`, which is open files and the folder rule, searches, string
+  buffers and hash tables (table 0 too, so it lasts as long as the program is
+  loaded), and JSON trees. Handles and their caps (256 files, 16 searches) are per
+  machine. `prClearProgs` is the one unload, as Ironwail's and Quakespasm-Spiked's
+  `PR_ClearProgs` with `PR_ShutdownExtensions`: it saves open files as `fclose`
+  does and frees the rest. `prLoadProgs`, a client program's unload, `hostError` and
+  a server shutdown all call it, so a caller keeps no list of things to clear. The
+  server's `Qcvm` is not replaced, since its builtin table and `prExtfields` are
+  held once; it is reset in place.
 - **Entities.** All of a map's entities are in one flat block of memory
   ([perf](perf.md)).
 - **Full and HUD-only programs.** A client program that is the very file the server

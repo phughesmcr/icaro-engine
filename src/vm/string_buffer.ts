@@ -4,7 +4,7 @@
  * String buffers (`DP_QC_STRINGBUFFERS`: `buf_create` and the `bufstr_*`
  * family) and FTE's hash tables (`FTE_QC_HASHTABLES`), for any VM. Both are
  * the active VM's: a handle names a slot in the table of the VM that made it,
- * and `prStrbufClear` frees them when the program unloads. The VM is
+ * and unloading the VM (prClearProgs) frees them, hash table 0 with them. The VM is
  * untrusted, so the counts and sizes are capped where the references' are
  * not.
  * @module
@@ -71,7 +71,8 @@ interface HashTable {
   byKey: Map<string, HashEntry[]>;
 }
 
-interface StrbufState {
+/** A VM's string buffers and hash tables (Qcvm.builtinState.strbuf) */
+export interface StrbufState {
   buffers: (Array<string | null> | null)[];
   tables: (HashTable | null)[];
   /** the game-persistent table, #0, made on first use */
@@ -79,20 +80,8 @@ interface StrbufState {
   chars: number;
 }
 
-const states = new WeakMap<object, StrbufState>();
-
 function state(): StrbufState {
-  let s = states.get(qcvm);
-  if (s === undefined) {
-    s = { buffers: [], tables: [], table0: null, chars: 0 };
-    states.set(qcvm, s);
-  }
-  return s;
-}
-
-/** Frees a VM's buffers and hash tables (the program unloads) */
-export function prStrbufClear(vm: object = qcvm): void {
-  states.delete(vm);
+  return qcvm.builtinState.strbuf;
 }
 
 // buffers -- Quakespasm-Spiked pr_ext.c

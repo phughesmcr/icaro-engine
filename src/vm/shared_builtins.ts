@@ -37,15 +37,6 @@ import {
   prSetTempString,
   qcvm,
 } from "./progs.ts";
-import { prStrbufClear } from "./string_buffer.ts";
-import { prJsonClear } from "./json.ts";
-
-/** Frees what a VM's common builtins hold (the program unloads) */
-export function prCommonClear(vm: object = qcvm): void {
-  prStrbufClear(vm);
-  prJsonClear(vm);
-}
-
 /** @see WinQuake/pr_cmds.c PF_coredump */
 export function pfCoredump(): void {
   edPrintEdicts();

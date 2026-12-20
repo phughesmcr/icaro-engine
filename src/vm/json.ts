@@ -3,8 +3,8 @@
 /**
  * FTE's JSON builtins (`json_parse` and the `json_get_*` family), for any VM.
  * A node is an id into the active VM's table, not a pointer into QuakeC
- * memory, so a program can only hand an id back to a builtin. `prJsonClear` frees them
- * when the program unloads. The text is the program's, so the depth, size and
+ * memory, so a program can only hand an id back to a builtin. Unloading the VM
+ * (prClearProgs) frees them. The text is the program's, so the depth, size and
  * node count are capped.
  * @module
  */
@@ -45,25 +45,14 @@ interface JsonNode {
   children: JsonNode[];
 }
 
-interface JsonState {
+/** A VM's JSON trees (Qcvm.builtinState.json) */
+export interface JsonState {
   nodes: Map<number, JsonNode>;
   next: number;
 }
 
-const states = new WeakMap<object, JsonState>();
-
 function state(): JsonState {
-  let s = states.get(qcvm);
-  if (s === undefined) {
-    s = { nodes: new Map(), next: 1 };
-    states.set(qcvm, s);
-  }
-  return s;
-}
-
-/** Frees a VM's JSON nodes (the program unloads) */
-export function prJsonClear(vm: object = qcvm): void {
-  states.delete(vm);
+  return qcvm.builtinState.json;
 }
 
 class JsonError extends Error {}
