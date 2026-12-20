@@ -52,7 +52,7 @@ export function svMovefixMask(): number {
  * Fills vars with the server's movevars, as _movevars sends them and the
  * server's own pmove steps move by (pmove_driver.ts): one source for both
  * sides. entgravity is 1 here; a pmove step sets the player's own.
- * altnoclip is left 0 (player.ts's sv_altnoclip, for the NQ arms only):
+ * altnoclip is left 0 (client_think.ts's sv_altnoclip, for the NQ arms only):
  * svWriteMovevars sets it.
  */
 export function svFillMovevars(vars: Movevars): Movevars {

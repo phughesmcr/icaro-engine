@@ -34,7 +34,7 @@ import {
 } from "../../../src/games/shared/protocol.ts";
 import { localClient, setLocalClient } from "../../../src/host/local_player.ts";
 import { svConnectClient } from "../../../src/server/signon.ts";
-import { svExecuteUserCommand } from "../../../src/server/player.ts";
+import { svExecuteUserCommand } from "../../../src/server/client_messages.ts";
 import {
   svChangelevelF,
   svReconnect,

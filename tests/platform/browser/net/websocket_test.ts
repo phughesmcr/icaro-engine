@@ -30,7 +30,7 @@ netRegisterBrowserTransports();
 const net = await import("../../../../src/net/socket.ts");
 const net_framing = await import("../../../../src/net/framing.ts");
 const { svReadClientMessage } = await import(
-  "../../../../src/server/player.ts"
+  "../../../../src/server/client_messages.ts"
 );
 const { hostState } = await import("../../../../src/host/host_state.ts");
 const keyCodes = await import("../../../../src/platform/key_codes.ts");

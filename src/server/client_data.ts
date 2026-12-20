@@ -48,7 +48,7 @@ import {
   prProgToEdict,
   qcvm,
 } from "../vm/progs.ts";
-import { svSetIdealPitch } from "./player.ts";
+import { svSetIdealPitch } from "./client_think.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { svModelIndex } from "./precache.ts";
 

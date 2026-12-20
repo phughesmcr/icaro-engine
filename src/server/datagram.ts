@@ -66,7 +66,7 @@ import {
   svCsqcSnapshot,
   svCsqcWriteEntities,
 } from "./csqc.ts";
-import { svPlayerTickOrigin } from "./player.ts";
+import { svPlayerTickOrigin } from "./client_move.ts";
 import { svAntilagRecordPlayer, svAntilagRecordTick } from "./antilag.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { svAddPortalsToPVS, svAddSkyRoomToPVS, svFatPVS } from "./pvs.ts";

@@ -5,7 +5,7 @@ import { assert, assertEquals } from "@std/assert";
 import { changeLevel, serverRealm, step } from "../../support/server_realm.ts";
 import { serverPeer } from "../../support/net_driver.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
-import { svExecuteUserCommand } from "../../../src/server/player.ts";
+import { svExecuteUserCommand } from "../../../src/server/client_messages.ts";
 import { Client, sv, svs } from "../../../src/server/state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { NET_LOST_TIMEOUT } from "../../../src/net/framing.ts";

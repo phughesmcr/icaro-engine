@@ -18,7 +18,7 @@ interface DevCommand {
   name: string;
   /**
    * platform/trust.ts: "SERVER_OK", "CLIENT_OK" (which a client's command
-   * only has to start with; player.ts)
+   * only has to start with; client_messages.ts)
    */
   trust: string[];
 }

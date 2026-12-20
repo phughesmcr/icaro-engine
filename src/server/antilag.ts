@@ -2,7 +2,7 @@
 /**
  * Hitscan lag compensation. A PROTOCOL_ICARO revision 6 move carries the
  * time its frame drew other players at (lerp.ts `clLerpTime`, on the
- * server's clock). While the move runs (player.ts `svRunCmd`), a
+ * server's clock). While the move runs (client_move.ts `svRunCmd`), a
  * `traceline` or `aim` that ignores the player who sent it finds the other
  * players where that frame drew them, from a history of where the server
  * sent them each tick, so a shot that was on target on screen hits.

@@ -1,6 +1,6 @@
 // Origin: Icaro
 /**
- * The one rule for cutting a move into steps, which the server (player.ts
+ * The one rule for cutting a move into steps, which the server (client_move.ts
  * svRunMoveSteps) and the client's prediction (prediction.ts
  * clPredictUsercmd) both follow, so a move is predicted in the steps it is
  * run in.

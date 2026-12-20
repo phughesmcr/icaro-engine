@@ -479,7 +479,7 @@ export function svPmoveTouch(
 /**
  * Player character actions: one step and PlayerPostThink. Clients whose
  * moves run as they arrive run the step per move and PlayerPostThink once per
- * packet instead (player.ts svRunCmd and svRunPostThink).
+ * packet instead (client_move.ts svRunCmd and svRunPostThink).
  * @see WinQuake/sv_phys.c SV_Physics_Client
  */
 export function svPhysicsClient(ent: Edict, num: number): void {
@@ -619,7 +619,7 @@ export function svPhysicsClientStep(
 /**
  * SV_Physics_Client's end: PlayerPostThink, and Ironwail's forced underwater
  * view. QuakeWorld's SV_PostRunCmd runs it once after all of a packet's
- * commands (player.ts svRunPostThink).
+ * commands (client_move.ts svRunPostThink).
  * @see WinQuake/sv_phys.c SV_Physics_Client
  * @see QW/server/sv_user.c SV_PostRunCmd
  */
@@ -957,7 +957,7 @@ export function svPhysics(): void {
 
     if (i > 0 && i <= svs.maxclients) {
       // Revision 5 (not in C): a client whose moves run as they arrive moved
-      // in svRunClients (player.ts svRunCmd), as QW's SV_Physics skips
+      // in svRunClients (client_move.ts svRunCmd), as QW's SV_Physics skips
       // clients ("clients are run directly from packets")
       if (!svs.clients[i - 1].runsMoves) {
         svPhysicsClient(ent, i);

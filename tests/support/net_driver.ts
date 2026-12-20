@@ -163,7 +163,9 @@ export function svCheckForNewClients() {
 }
 
 const { svUser } = await import("../../src/server/state.ts");
-const { svExecuteUserCommand } = await import("../../src/server/player.ts");
+const { svExecuteUserCommand } = await import(
+  "../../src/server/client_messages.ts"
+);
 
 /** Signs a connected client on as its player would: prespawn, spawn, begin */
 function signOn(client) {

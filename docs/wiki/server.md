@@ -30,8 +30,13 @@ developer tools.
   - The world: `physics.ts`, `push.ts` (brush entities that push and rotate),
     `phys_world.ts` (what both call into the world with, and tests stub),
     `pmove_driver.ts` (walking players), `movevars.ts` (the movevars it and
-    clients move by), `player.ts`, `monster_move.ts`, `qc_overrides.ts` (a mod's
+    clients move by), `monster_move.ts`, `qc_overrides.ts` (a mod's
     own player physics).
+  - What clients send and do (`sv_user.c`): `player.ts` runs the clients each
+    frame (`svRunClients`); `client_messages.ts` reads a client's messages
+    (`clc_*`, commands, QC requests, packets); `client_move.ts` runs its moves
+    (the move clock, the flood limits, `svReadClientMove`); `client_think.ts` is
+    NetQuake's think (`svClientThink`, `svSetIdealPitch`).
   - What clients are sent: `datagram.ts`, `entity_send.ts`, `entity_delta.ts`,
     `pvs.ts`, `client_data.ts`, `pusher_stop.ts` (where a pusher stops, for
     prediction).

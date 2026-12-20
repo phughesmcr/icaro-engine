@@ -173,7 +173,7 @@ await import("../../../src/vm/edict.ts");
 const { svStartSound } = await import("../../../src/server/messages.ts");
 await import("../../../src/server/physics.ts");
 const { svReadClientMessage } = await import(
-  "../../../src/server/player.ts"
+  "../../../src/server/client_messages.ts"
 );
 const { SV_TestState } = await import("../../support/sv_test_state.ts");
 const sprintf_ns = await import("../../../src/console/sprintf.ts");

@@ -30,7 +30,7 @@ const _pushentityEnd = new Float32Array(3);
 // Call targets tests stub to run the physics over hand-built edicts and hulls
 // (SV_Phys_TestHooks). In C they are plain calls; production binds them once,
 // to world.ts, here. They are private, so only
-// svPhysTestHooks can rebind them; physics.ts, push.ts, monster_move.ts and player.ts call
+// svPhysTestHooks can rebind them; physics.ts, push.ts, monster_move.ts, client_think.ts and client_move.ts call
 // them through the functions below, which keep the C names and arity.
 let svMoveIntoFn: typeof _svMoveInto = _svMoveInto;
 let svLinkedictFn: typeof _svLinkEdict = _svLinkEdict;
