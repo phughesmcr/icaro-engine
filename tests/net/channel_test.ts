@@ -23,11 +23,13 @@ import {
   netBuildHello,
   netDefaults,
   netInstall,
+  netMessage,
+  netMessageSet,
   netPort,
   netSecretsEqual,
 } from "../../src/net/framing.ts";
 import { ICARO_REVISION } from "../../src/net/protocol/protocol_defs.ts";
-import { assert, assertEqual } from "../support/assert.ts";
+import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 
 function makeSocket(): SequencedSocket {
   const sock: SequencedSocket = {
@@ -501,17 +503,61 @@ Deno.test("a server queue is capped at MAX_PENDING_BYTES_SERVER, over what a fra
 
 Deno.test("netInstall puts every member on netPort", () => {
   const saved = { ...netPort };
-  // sv and svs default to null: keep the ones installed
-  const port = {
-    ...netDefaults,
-    sv: saved.sv,
-    svs: saved.svs,
-    openMainMenu: () => {},
-  };
+  const port = { ...netDefaults, openMainMenu: () => {} };
   netInstall(port);
   assertEqual(netPort.openMainMenu, port.openMainMenu, "a given member");
-  assertEqual(netPort.szWrite, netDefaults.szWrite, "a default member");
+  assertEqual(netPort.quietConnect, netDefaults.quietConnect, "a default one");
   netInstall(saved);
+});
+
+Deno.test("netMessageSet replaces netMessage, and a message that doesn't fit is an error", () => {
+  const saved = { ...netMessage };
+  try {
+    netMessage.data = new Uint8Array(8);
+    netMessage.maxsize = 8;
+    netMessage.cursize = 5;
+    netMessageSet(new Uint8Array([1, 2, 3]), 3);
+    assertEqual(netMessage.cursize, 3, "replaces what was there");
+    assertEqual(
+      Array.from(netMessage.data.subarray(0, 3)).join(),
+      "1,2,3",
+      "bytes",
+    );
+    netMessageSet(new Uint8Array([9, 8, 7, 6]), 2);
+    assertEqual(
+      Array.from(netMessage.data.subarray(0, 2)).join(),
+      "9,8",
+      "a prefix",
+    );
+    assertEqual(netMessage.cursize, 2, "of that length");
+    netMessageSet(new Uint8Array(8).fill(5), 8);
+    assertEqual(netMessage.cursize, 8, "exactly full");
+    netMessageSet(new Uint8Array(0), 0);
+    assertEqual(netMessage.cursize, 0, "empty");
+
+    netMessageSet(new Uint8Array([1, 2]), 2);
+    assertThrows(
+      () => netMessageSet(new Uint8Array(9), 9),
+      /overflow without allowoverflow/,
+      "one byte too many",
+    );
+    assertEqual(netMessage.cursize, 2, "netMessage is left as it was");
+    assertEqual(netMessage.overflowed, false, "no overflow flag");
+    assertThrows(
+      () => netMessageSet(new Uint8Array(2), 3),
+      /3 bytes of 2/,
+      "more than it was given",
+    );
+    // a maxsize under the storage still binds
+    netMessage.maxsize = 4;
+    assertThrows(
+      () => netMessageSet(new Uint8Array(5), 5),
+      /overflow/,
+      "maxsize",
+    );
+  } finally {
+    Object.assign(netMessage, saved);
+  }
 });
 
 Deno.test("NetChannel_Sequencer.nextPacket reuses its result object", () => {

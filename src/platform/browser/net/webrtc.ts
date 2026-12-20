@@ -83,6 +83,7 @@ import {
   netBuildHandshakeReply,
   netBuildHello,
   netMessage,
+  netMessageSet,
   type NetPort,
   netPort,
   type NetReceived,
@@ -165,9 +166,6 @@ const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   netPort.conPrintf(...args);
 const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
   netPort.conDPrintf(...args);
-const szClear = (buf: SizeBufLike) => netPort.szClear(buf);
-const szWrite = (buf: SizeBufLike, data: Uint8Array, len: number) =>
-  netPort.szWrite(buf, data, len);
 const clrGiveUp = (reason: string) => netPort.giveUpReconnect(reason);
 const netNewQSocket = (
   driver: number,
@@ -2014,7 +2012,7 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
     const next = seq.nextPacket(sock);
     if (next === null) break;
 
-    // Never let a peer-sized payload overflow netMessage (szWrite
+    // Never let a peer-sized payload overflow netMessage (netMessageSet
     // would call sysError and kill the tab)
     if (next.payload.length > netMessage.maxsize) {
       if (next.reliable === false) {
@@ -2036,8 +2034,7 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
       return -1;
     }
 
-    szClear(netMessage);
-    szWrite(netMessage, next.payload, next.payload.length);
+    netMessageSet(next.payload, next.payload.length);
 
     return next.reliable === true ? 1 : 2;
   }

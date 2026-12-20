@@ -36,7 +36,7 @@
 
 import {
   NET_MAXMESSAGE,
-  netMessage,
+  netMessageSet,
   netPort,
   type NetReceived,
   type NetSent,
@@ -426,8 +426,7 @@ export function createMsgPortDriver(
       }
 
       const buffer = env.b as ArrayBuffer;
-      netPort.szClear(netMessage);
-      netPort.szWrite(netMessage, new Uint8Array(buffer, 0, env.n), env.n);
+      netMessageSet(new Uint8Array(buffer, 0, env.n), env.n);
       c.readBuffers.push(buffer);
       c.readBytes += queuedBytes(env.n);
       if (env.r === 1) c.readReliable++;
