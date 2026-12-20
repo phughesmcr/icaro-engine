@@ -9,12 +9,12 @@ import { clResetEntEffects, clSetEntityEffects } from "../../slots.ts";
 import { ENTSCALE_DEFAULT, MAX_EDICTS } from "../../../sim/limits.ts";
 import {
   momentFromWire,
-  type PacketEntities,
   PROTOCOL_ICARO,
   PUSHSTOP_NONE,
   PUSHSTOP_STILL,
   PUSHSTOP_UNCAPPED,
 } from "../../../net/protocol/protocol_defs.ts";
+import type { PacketEntities } from "../../../net/protocol/packet_entities.ts";
 import { cl } from "../../session.ts";
 
 // Entity scale under PROTOCOL_ICARO: the ENTSCALE_* byte of each entity number

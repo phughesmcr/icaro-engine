@@ -30,7 +30,6 @@ import {
   B_LARGEMODEL,
   B_SCALE,
   MAX_PACKET_ENTITIES,
-  PacketEntities,
   PE_ALPHA,
   PE_ANGLE1,
   PE_ANGLE2,
@@ -82,6 +81,7 @@ import {
   U_SKIN,
   U_TRANS,
 } from "../../../net/protocol/protocol_defs.ts";
+import { PacketEntities } from "../../../net/protocol/packet_entities.ts";
 import { cl, clEnsureEntities, clEntities, cls } from "../../session.ts";
 import { SIGNONS } from "../../../host/client_port.ts";
 import { vectorCopy } from "../../../sim/mathlib.ts";

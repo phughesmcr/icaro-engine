@@ -33,7 +33,6 @@ import {
   B_LARGEMODEL,
   B_SCALE,
   DEFAULT_VIEWHEIGHT,
-  type PacketEntities,
   PRFL_INT32COORD,
   PRFL_SHORTANGLE,
   PROTOCOL_RMQ,
@@ -101,6 +100,7 @@ import {
   U_SIGNAL,
   U_SKIN,
 } from "../../net/protocol/protocol_defs.ts";
+import type { PacketEntities } from "../../net/protocol/packet_entities.ts";
 import { MSG_NOTE_ANGLE8, msgState } from "../../net/msg_read.ts";
 import { conPrintf } from "../../console/print.ts";
 import { qFormatFloat } from "../../vm/qc_sprintf.ts";

@@ -14,11 +14,11 @@ import {
 } from "../sim/limits.ts";
 import {
   ICARO_PACKET_BURST,
-  PacketEntities,
   PE_UPDATE_BACKUP,
   SV_RATE_DEFAULT,
   TELEPORT_RING,
 } from "../net/protocol/protocol_defs.ts";
+import { PacketEntities } from "../net/protocol/packet_entities.ts";
 import { SizeBuf } from "../net/sizebuf.ts";
 import { ss_loading } from "../sim/edict_constants.ts";
 import { sysError } from "../platform/sys.ts";

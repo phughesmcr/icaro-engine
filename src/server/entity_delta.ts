@@ -14,7 +14,6 @@ import { MAX_EDICTS } from "../sim/limits.ts";
 import { EntityState } from "../sim/entity_types.ts";
 import {
   MAX_PACKET_ENTITIES,
-  type PacketEntities,
   PE_ALPHA,
   PE_ANGLE1,
   PE_ANGLE2,
@@ -45,6 +44,7 @@ import {
   svc_deltapacketentities,
   svc_packetentities,
 } from "../net/protocol/protocol_defs.ts";
+import type { PacketEntities } from "../net/protocol/packet_entities.ts";
 import { Client } from "./state.ts";
 import { MOVETYPE_STEP } from "../sim/edict_constants.ts";
 import { type Edict, prEdictNum } from "../vm/edict_mem.ts";
