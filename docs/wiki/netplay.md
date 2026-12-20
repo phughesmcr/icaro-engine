@@ -22,8 +22,8 @@ leaves.
   your own machine and `lan.ts` on a local network.
 - `src/platform/browser/net/`: WebRTC, the lobby's connection and WebSocket.
 - `src/net/`: packets (`framing.ts`, `channel.ts`), rooms and `fake_link.ts`.
-- `src/client/predict/prediction.ts`, and `src/client/lerp.ts`, which draws other
-  players between two snapshots.
+- `src/client/predict/prediction.ts`, its metric rings in `metrics.ts`, and
+  `src/client/lerp.ts`, which draws other players between two snapshots.
 - `src/server/antilag.ts`: lag compensation.
 - `apps/room-server/`: one room without a browser.
 - `tools/netplay/`: the test harness, which plays several clients over a bad

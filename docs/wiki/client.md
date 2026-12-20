@@ -23,8 +23,10 @@ Ironwail's additions, including Ironwail's modern HUD and its menus.
   draws the beams (`clUpdateTEnts`). Prediction reads what linking has just put
   down, so it can't go first as in QuakeWorld.
 - `src/client/`: `session.ts` (Quake's `cl` and `cls`), `connection.ts`,
-  `input.ts`, `view/` (the view and the chase camera), `predict/prediction.ts`,
-  `lerp.ts` (drawing others between snapshots) and `demo/readers.ts` (old demos).
+  `input.ts`, `view/` (the view and the chase camera), `predict/` (prediction,
+  with `metrics.ts`, the netcode rings `netstats` sums up, and `movevars.ts`,
+  the server's `_movevars`), `lerp.ts` (drawing others between snapshots) and
+  `demo/readers.ts` (old demos).
 - `src/client/net/`: recording and playing demos, downloads, and `parse/`, which
   reads the server's messages.
 - `src/sim/pmove/pmove.ts`: QuakeWorld's movement, which the server runs too.

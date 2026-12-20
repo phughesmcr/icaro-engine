@@ -2212,7 +2212,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
 
 Deno.test("touch joystick run speed in IN_Move", async () => {
   const { clientMovevars } = await import(
-    "../../../src/client/predict/prediction.ts"
+    "../../../src/client/predict/movevars.ts"
   );
   const oldFwd = cl_shared.cl_forwardspeed.value;
 
