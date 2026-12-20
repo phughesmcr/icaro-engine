@@ -1,9 +1,8 @@
 /**
  * Instantiable Quake command system (`CommandSystem`) owning the command
- * buffer, tokenized command line, command/alias tables, built-in console
- * commands (`exec`, `echo`, `alias`, `cmdlist`, `stuffcmds`, `wait`, `cmd`),
- * and web-only trust enforcement for remote `svc_stufftext` and client
- * commands.
+ * buffer, tokenized command line, command/alias tables, the `cmd` command
+ * (the other built-ins are in `cmd_cmds.ts`), and web-only trust enforcement
+ * for remote `svc_stufftext` and client commands.
  *
  * Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c; Quakespasm-Spiked Quake/cmd.c
  *
@@ -20,7 +19,6 @@ import {
   type CmdAlias,
   type CmdExecutionContext,
   type CmdFunction,
-  cmdIsReservedName,
   type CmdSource,
   type CmdState,
   createCmdState,
@@ -38,9 +36,12 @@ import {
   CMD_MARK_SERVER,
   CommandBuffer,
 } from "./cbuf.ts";
+import {
+  type CmdCommandOps,
+  cmdListAllContaining,
+  cmdRegisterBuiltins,
+} from "./cmd_cmds.ts";
 import type { CvarRegistry } from "./cvar_registry.ts";
-
-const MAX_ALIAS_NAME = 32;
 
 /**
  * Not in id's C, QuakeSpasm, Ironwail or Quakespasm-Spiked, where `alias a a;
@@ -125,6 +126,10 @@ class CaseInsensitiveIndex<T extends { readonly name: string }> {
   clear(): void {
     this.#primary.clear();
     this.#byLower.clear();
+  }
+
+  values(): IterableIterator<T> {
+    return this.#primary.values();
   }
 }
 
@@ -216,6 +221,7 @@ export class CommandSystem {
   // The game's fallback default.cfg (GameManifest.defaultCfg), from init()
   #gameDefaultCfg: string | null = null;
   #execFilter: CmdExecFilter | null = null;
+  #builtins: CmdCommandOps | null = null;
   #qcConsoleHook: ((text: string) => boolean) | null = null;
   // Web-only: lowercased names whose blocked server or demo line has printed
   // its notice, so each prints once (forgetBlockedServerNames clears the
@@ -384,21 +390,11 @@ export class CommandSystem {
   init(defaultCfg: string | null = null): void {
     this.#gameDefaultCfg = defaultCfg;
 
-    // register our commands
-    this.addCommand("stuffcmds", () => this.#stuffCmds());
-    this.addCommand("exec", () => this.#exec());
-    this.addCommand("echo", () => this.#echo());
-    this.addCommand("alias", () => this.#alias());
+    cmdRegisterBuiltins(
+      (name, fn, flags) => this.addCommand(name, fn, flags),
+      this.#builtinOps(),
+    );
     this.addCommand("cmd", () => this.forwardToServer());
-    this.addCommand("wait", () => this.#wait());
-
-    // johnfitz / Ironwail
-    this.addCommand("cmdlist", () => this.#list());
-    this.addCommand("unalias", () => this.#unalias());
-    this.addCommand("unaliasall", () => this.#unaliasAll());
-    const apropos = (): void => this.#apropos();
-    this.addCommand("apropos", apropos);
-    this.addCommand("find", apropos);
 
     // Ironwail calls Cvar_Init from Host_Init, after Cmd_Init. The room
     // server (apps/room-server/game_server.ts) calls cmdInit but not hostInit, so the
@@ -594,7 +590,7 @@ export class CommandSystem {
         if (textSource !== "console" || fromServer === true) {
           this.#printf(`Unknown command "${this.line.argv(0)}"\n`);
         } else {
-          this.#listAllContaining(this.line.argv(0));
+          cmdListAllContaining(this.#builtinOps(), this.line.argv(0));
         }
       }
     } finally {
@@ -713,253 +709,50 @@ export class CommandSystem {
     }
   }
 
-  /** Causes execution of the remainder of the command buffer to wait a frame (`wait`). */
-  #wait(): void {
-    this.cbuf.wait();
-  }
-
-  /** Executes a script file from the game data (`exec`). */
-  #exec(): void {
-    if (this.line.argc !== 2) {
-      this.#printf("exec <filename> : execute a script file\n");
-      return;
-    }
-
-    const file = this.line.argv(1);
-    let fileText = this.#loadFileAsString(file);
-    // Ironwail: the 2021 re-release's id1/pak0.pak has no default.cfg, so run
-    // the embedded one instead (the game module's default_cfg.ts)
-    if (
-      fileText === null && file === "default.cfg" &&
-      this.#gameDefaultCfg !== null
-    ) {
-      fileText = this.#gameDefaultCfg;
-    }
-    if (this.#execFilter !== null) {
-      fileText = this.#execFilter(file, fileText);
-    }
-    if (fileText === null) {
-      this.#printf(`couldn't exec ${file}\n`);
-      return;
-    }
-
-    // Not in C: a runaway exec loop ends (CMD_MAX_ALIAS_EXPANSIONS)
-    if (this.#executeDepth > 0 && ++this.#execs > CMD_MAX_EXECS) {
-      if (this.#execs === CMD_MAX_EXECS + 1) {
-        this.#printf(
-          "More than %d execs run in one frame: skipping %s and the rest " +
-            "(exec loop?)\n",
-          CMD_MAX_EXECS,
-          file,
-        );
-      }
-      return;
-    }
-
-    this.#printf(`execing ${file}\n`);
-
-    this.cbuf.insertText(fileText, file.toLowerCase());
-  }
-
-  /** Prints the rest of the command line to the console (`echo`). */
-  #echo(): void {
-    for (let i = 1; i < this.line.argc; i++) {
-      this.#printf(`${this.line.argv(i)} `);
-    }
-    this.#printf("\n");
-  }
-
-  /** Creates, prints, or lists console aliases (`alias`). */
-  #alias(): void {
-    const argc = this.line.argc;
-    if (argc === 1) {
-      // Ironwail's listing, newest first
-      const aliases = Array.from(this.state.cmdAlias.values());
-      for (let i = aliases.length - 1; i >= 0; i--) {
-        this.#safePrintf("   %s: %s", aliases[i].name, aliases[i].value);
-      }
-      if (aliases.length > 0) {
-        this.#safePrintf("%i alias command(s)\n", aliases.length);
-      } else {
-        this.#safePrintf("no alias commands found\n");
-      }
-      return;
-    }
-
-    // johnfitz: "alias name" prints that alias, in Ironwail's format. id's
-    // C would set it to an empty string.
-    if (argc === 2) {
-      const alias = this.#aliasIndex.get(this.line.argv(1));
-      if (alias !== undefined) {
-        this.#safePrintf("   %s: %s", alias.name, alias.value);
-      }
-      return;
-    }
-
-    const aliasName = this.line.argv(1);
-    if (aliasName.length >= MAX_ALIAS_NAME) {
-      this.#printf("Alias name is too long\n");
-      return;
-    }
-
-    // copy the rest of the command line (keeping C's trailing space)
-    const parts: string[] = [];
-    for (let i = 2; i < argc; i++) {
-      parts.push(this.line.argv(i));
-    }
-    const cmd = `${parts.join(" ")} \n`;
-
-    // if the alias already exists, reuse it in place
-    const existing = this.#aliasIndex.get(aliasName);
-    if (existing !== undefined) {
-      existing.value = cmd;
-      return;
-    }
-
-    this.#aliasIndex.set({ name: aliasName, value: cmd });
-  }
-
-  /** Deletes a single console alias by name (`unalias`, QuakeSpasm `cmd.c`). */
-  #unalias(): void {
-    if (this.line.argc !== 2) {
-      this.#printf("unalias <name> : delete alias\n");
-      return;
-    }
-
-    const name = this.line.argv(1);
-    if (this.#aliasIndex.delete(name) === true) {
-      return;
-    }
-
-    this.#printf(`No alias named ${name}\n`);
-  }
-
-  /** Deletes all registered console aliases (`unaliasall`, QuakeSpasm `cmd.c`). */
-  #unaliasAll(): void {
-    this.#aliasIndex.clear();
-  }
-
-  /** Prints registered commands in alphabetical order, optionally filtered by prefix (`cmdlist`). */
-  #list(): void {
-    const partial = this.line.argc > 1 ? this.line.argv(1) : null;
-
-    const names: string[] = [];
-    for (const name of this.state.cmdFunctions.keys()) {
-      if (cmdIsReservedName(name)) continue;
-      if (partial === null || name.startsWith(partial)) {
-        names.push(name);
-      }
-    }
-    names.sort();
-
-    for (const name of names) {
-      this.#safePrintf(`   ${name}\n`);
-    }
-
-    const suffix = partial !== null ? ` beginning with "${partial}"` : "";
-    this.#safePrintf(`${names.length} commands${suffix}\n`);
-  }
-
-  /** Lists all commands and cvars containing `substr`, ignoring case (Ironwail `Cmd_ListAllContaining`). */
-  #listAllContaining(substr: string): void {
-    const needle = substr.toLowerCase();
-    let hits = 0;
-
-    const names: string[] = [];
-    for (const name of this.state.cmdFunctions.keys()) {
-      if (cmdIsReservedName(name)) continue;
-      if (name.toLowerCase().includes(needle)) {
-        names.push(name);
-      }
-    }
-    names.sort();
-    for (const name of names) {
-      hits++;
-      this.#safePrintf(`   ${name}\n`);
-    }
-
-    const vars = [];
-    for (const cvar of this.#cvars.state.cvarVars.values()) {
-      if (cvar.name.toLowerCase().includes(needle)) {
-        vars.push(cvar);
-      }
-    }
-    vars.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    for (const cvar of vars) {
-      hits++;
-      this.#safePrintf(`   ${cvar.name} (current value: "${cvar.string}")\n`);
-    }
-
-    const plural = hits === 1 ? "" : "s";
-    if (hits === 0) {
-      this.#safePrintf(`no cvars/commands contain '${substr}'\n`);
-    } else {
-      this.#safePrintf(
-        `${hits} cvar${plural}/command${plural} containing '${substr}'\n`,
-      );
-    }
-  }
-
-  /** Searches commands and cvars for a substring (`apropos` / `find`, Ironwail `cmd.c`). */
-  #apropos(): void {
-    const substr = this.line.argv(1);
-    if (substr === "") {
-      this.#printf(
-        `${
-          this.line.argv(0)
-        } <substring> : search through commands and cvars for the given substring\n`,
-      );
-      return;
-    }
-
-    this.#listAllContaining(substr);
-  }
-
-  /** Adds `+` command-line parameters as buffered script statements (`stuffcmds`). */
-  #stuffCmds(): void {
-    if (this.line.argc !== 1) {
-      this.#printf("stuffcmds : execute command line parameters\n");
-      return;
-    }
-
-    // build the combined string to parse from
-    const args: string[] = [];
-    for (let i = 1; i < this.#comArgs.comArgc; i++) {
-      const arg = this.#comArgs.comArgv[i];
-      if (arg === null || arg === undefined) {
-        continue; // NEXTSTEP nulls out -NXHost
-      }
-      args.push(arg);
-    }
-
-    if (args.length === 0) {
-      return;
-    }
-
-    const text = args.join(" ");
-
-    // pull out the commands
-    const cmds: string[] = [];
-    const len = text.length;
-    for (let i = 0; i < len - 1; i++) {
-      if (text.charCodeAt(i) === 43) { // '+'
-        i++;
-
-        let j = i;
-        while (j < len) {
-          const ch = text.charCodeAt(j);
-          if (ch === 43 || ch === 45) break; // '+' or '-'
-          j++;
+  /** Builds the operations the built-in commands in `cmd_cmds.ts` run on. */
+  #builtinOps(): CmdCommandOps {
+    this.#builtins ??= {
+      argc: () => this.line.argc,
+      argv: (arg) => this.line.argv(arg),
+      printf: (fmt, ...args) => this.#printf(fmt, ...args),
+      safePrintf: (fmt, ...args) => this.#safePrintf(fmt, ...args),
+      wait: () => this.cbuf.wait(),
+      insertText: (text, source) => this.cbuf.insertText(text, source),
+      readScript: (file) => {
+        let fileText = this.#loadFileAsString(file);
+        // Ironwail: the 2021 re-release's id1/pak0.pak has no default.cfg, so run
+        // the embedded one instead (the game module's default_cfg.ts)
+        if (
+          fileText === null && file === "default.cfg" &&
+          this.#gameDefaultCfg !== null
+        ) {
+          fileText = this.#gameDefaultCfg;
         }
-
-        cmds.push(text.slice(i, j), "\n");
-        i = j - 1;
-      }
-    }
-
-    if (cmds.length > 0) {
-      // the command line's, not quake.rc's, which runs stuffcmds
-      this.cbuf.insertText(cmds.join(""), "console");
-    }
+        if (this.#execFilter !== null) {
+          fileText = this.#execFilter(file, fileText);
+        }
+        return fileText;
+      },
+      countExec: (file) => {
+        // Not in C: a runaway exec loop ends (CMD_MAX_ALIAS_EXPANSIONS)
+        if (this.#executeDepth > 0 && ++this.#execs > CMD_MAX_EXECS) {
+          if (this.#execs === CMD_MAX_EXECS + 1) {
+            this.#printf(
+              "More than %d execs run in one frame: skipping %s and the rest " +
+                "(exec loop?)\n",
+              CMD_MAX_EXECS,
+              file,
+            );
+          }
+          return false;
+        }
+        return true;
+      },
+      aliases: this.#aliasIndex,
+      commandNames: () => this.state.cmdFunctions.keys(),
+      cvars: () => this.#cvars.state.cvarVars.values(),
+      comArgs: () => this.#comArgs,
+    };
+    return this.#builtins;
   }
 }
