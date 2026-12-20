@@ -152,7 +152,7 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
   (file header). Source:
   [sezero/quakespasm](https://github.com/sezero/quakespasm).
 - **Quakespasm-Spiked, Spike.** `alias.ts` and `brush.ts` cite it for two features (holey
-  alias skins and the water visibility check), `server_builtins.ts` for `infokey` and
+  alias skins and the water visibility check), `builtins/client.ts` for `infokey`, `server_builtins.ts` for
   the numbers of builtins #79 and #80, `physics.ts` and `builtins/core.ts` for
   rotating pushers only after `DP_SV_ROTATINGBMODEL` is asked for, and
   `server_init.ts` for the `sv_aim` default; `fte.ts` and `client/net/parse/` for

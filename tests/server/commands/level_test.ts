@@ -18,6 +18,10 @@ import { sprintf } from "../../../src/console/sprintf.ts";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
 import { msgWriteAngle, msgWriteByte } from "../../../src/net/msg_write.ts";
 import { sv, svs } from "../../../src/server/state.ts";
+import {
+  svNotePusherThink,
+  svPusherMovesOn,
+} from "../../../src/server/entity_send.ts";
 import { loopbackPeer, serverPeer } from "../../support/net_driver.ts";
 import {
   svc_cutscene,
@@ -280,4 +284,23 @@ Deno.test("a server with a map list plays the next map, whatever QuakeC asks for
   } finally {
     svs.mapRotation = [];
   }
+});
+
+// PE_PUSHSTOP: a pusher's think marks it moving on (svNotePusherThink), and a
+// never-freed edict has freetime 0 on every level, so the mark must not outlive
+// the level
+Deno.test("a new level starts with no pusher marked as moving on", () => {
+  const num = svs.maxclients + 1;
+  const mark = () => {
+    const ent = sv.edicts[num];
+    ent.freetime = 0;
+    ent.v.velocity.set([0, 0, 40]);
+    svNotePusherThink(ent, true);
+    return ent;
+  };
+  assertEqual(svPusherMovesOn(mark()), true, "marked");
+  changeLevel(sv.name);
+  const ent = sv.edicts[num];
+  ent.freetime = 0;
+  assertEqual(svPusherMovesOn(ent), false, "the same edict on the new level");
 });

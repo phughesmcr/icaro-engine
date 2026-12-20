@@ -1675,8 +1675,34 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
     self.alpha = 64;
     other.v.frame = 12;
     svs.clients = [
-      { active: true, spawned: true, edict: self, localtime: 0 },
-      { active: true, spawned: true, edict: other, localtime: 0 },
+      {
+        active: true,
+        spawned: true,
+        edict: self,
+        localtime: 0,
+        lastcmd: {
+          angles: new Float32Array(3),
+          forwardmove: 0,
+          sidemove: 0,
+          upmove: 0,
+          buttons: 0,
+          impulse: 0,
+        },
+      },
+      {
+        active: true,
+        spawned: true,
+        edict: other,
+        localtime: 0,
+        lastcmd: {
+          angles: new Float32Array(3),
+          forwardmove: 0,
+          sidemove: 0,
+          upmove: 0,
+          buttons: 0,
+          impulse: 0,
+        },
+      },
     ];
     other.numLeafs = 1;
     other.leafnums[0] = 0;

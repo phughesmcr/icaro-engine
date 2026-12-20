@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - Set `NO_COLOR=1` on `deno` commands whose output you parse.
 - Use unique names in `$TMPDIR` (other sessions share it).
-- `sed` on macOS is BSD sed, and several sessions have failed with `invalid command code`, `undefined label` or a rejected `-i`. To edit a file, use the `Edit` tool. For a bulk in-place rewrite use `gsed -i` (GNU; plain `sed -i` needs a backup-suffix argument, `sed -i ''`, and BSD sed also rejects `\n`, `\+`, `\|` and `--version`). To print a range use `sed -n '10,40p' file` or the `Read` tool with `offset`/`limit`. Use another delimiter (`s|a/b|c|`) when the pattern holds `/`. For anything multi-line, use `rg`, `jq` or `uv run python`; `awk` and `date` are BSD too (`gawk`, `gdate`).
+- `sed`, `awk` and `date` are BSD. Edit files with the `Edit` tool; for a bulk rewrite use `gsed -i`, and for anything multi-line `rg`, `jq` or `uv run python`.
 - Inside a worktree, run git only against that worktree: no `cd` or `git -C` to another checkout, which the worktree isolation check blocks.
 - If a permission classifier or site permissions deny a tool call, don't retry it; report the block once. If the classifier gave `no verdict`, retry once as the message says, then stop and report.
 - Use the `quake-c-reference` skill when a change to ported engine code needs its reference C source (id's Quake, QuakeSpasm or Ironwail).

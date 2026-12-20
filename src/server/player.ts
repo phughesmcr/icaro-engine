@@ -1044,16 +1044,6 @@ export function svReadClientMove(client: Client): void {
   // Save the newest command for svWritePlayersToClient (player angle
   // broadcasting)
   const newest = _moves[count - 1];
-  if (client.lastcmd == null) {
-    client.lastcmd = {
-      angles: new Float32Array(3),
-      forwardmove: 0,
-      sidemove: 0,
-      upmove: 0,
-      buttons: 0,
-      impulse: 0,
-    };
-  }
   vectorCopy(newest.angles, client.lastcmd.angles);
   client.lastcmd.forwardmove = newest.forwardmove;
   client.lastcmd.sidemove = newest.sidemove;

@@ -238,11 +238,9 @@ export function svHoldClient(
     client.cmd.sidemove = 0;
     client.cmd.upmove = 0;
   }
-  if (client.lastcmd !== null && client.lastcmd !== undefined) {
-    client.lastcmd.forwardmove = 0;
-    client.lastcmd.sidemove = 0;
-    client.lastcmd.upmove = 0;
-  }
+  client.lastcmd.forwardmove = 0;
+  client.lastcmd.sidemove = 0;
+  client.lastcmd.upmove = 0;
   client.edict.v.button0 = 0;
   client.edict.v.button2 = 0;
   client.edict.v.impulse = 0;
