@@ -1284,7 +1284,7 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
 // uncapped; one that stops, or starts from still, at its think keeps its stop
 Deno.test("a pusher's think marks it moving on only if it moved before and after", async () => {
   const { svPusherMovesOn } = await import(
-    "../../src/server/entity_send.ts"
+    "../../src/server/pusher_stop.ts"
   );
   await withSavedServer(() => {
     const edicts = setupWorld(4);
