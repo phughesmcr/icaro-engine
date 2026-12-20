@@ -170,20 +170,31 @@ interface GameDirEntry {
   listed: boolean;
 }
 
-/**
- * C: `searchpath_t`, a pak (`pack`) or a game directory's loose files
- * (`gamedir`; `pack` `null`).
- * @see Quakespasm-Spiked Quake/common.c searchpath_t
- */
-interface SearchPathEntry {
-  pack: Pack | null;
+/** A pak in the search path. */
+interface PakSearchPath {
+  kind: "pak";
+  pack: Pack;
   path: string | null;
   pathId: number;
-  gamedir: GameDirEntry | null;
 }
+
+/** A game directory's loose files in the search path. */
+interface GamedirSearchPath {
+  kind: "gamedir";
+  gamedir: GameDirEntry;
+  path: string | null;
+  pathId: number;
+}
+
+/**
+ * C: `searchpath_t`, a pak or a game directory's loose files.
+ * @see Quakespasm-Spiked Quake/common.c searchpath_t
+ */
+type SearchPathEntry = PakSearchPath | GamedirSearchPath;
 
 /** A game directory's loose file that wins a lookup. */
 interface FoundLooseEntry {
+  kind: "gamedir";
   gamedir: GameDirEntry;
   /** Its entry, or `null` for a file found on disk (read at `path`). */
   entry: LooseEntry | null;
@@ -196,7 +207,9 @@ interface PackIndexCache {
   index: Map<string, Packfile>;
 }
 
+/** A pak entry that wins a lookup. */
 interface FoundPackEntry {
+  kind: "pak";
   pack: Pack;
   file: Packfile;
   pathId: number;
@@ -381,7 +394,11 @@ export class PakFileSystem {
   readonly #warnedUnfetched = new Set<string>();
   readonly #pendingFetches = new Map<Packfile, Promise<Uint8Array>>();
   readonly #pendingLoose = new Map<LooseEntry, Promise<Uint8Array | null>>();
+  // The reused results of a lookup (`#locate`, `#findPackFile`): the next
+  // lookup overwrites them, so a caller copies the fields it needs before any
+  // `await`. They are not allocated per call.
   readonly #foundLoose: FoundLooseEntry = {
+    kind: "gamedir",
     gamedir: {
       dir: "",
       pathId: 0,
@@ -394,6 +411,7 @@ export class PakFileSystem {
   };
   readonly #packIndexes = new WeakMap<Pack, PackIndexCache>();
   readonly #foundScratch: FoundPackEntry = {
+    kind: "pak",
     pack: new Pack(),
     file: new Packfile(),
     pathId: 0,
@@ -530,7 +548,7 @@ export class PakFileSystem {
   #findPackFile(search: string, maxPathId = Infinity): FoundPackEntry | null {
     for (let i = 0; i < this.#searchpaths.length; i++) {
       const entry = this.#searchpaths[i];
-      if (entry.pack === null || entry.pathId > maxPathId) continue;
+      if (entry.kind !== "pak" || entry.pathId > maxPathId) continue;
       const file = this.#getPackIndex(entry.pack).get(search);
       if (file !== undefined) {
         this.#foundScratch.pack = entry.pack;
@@ -575,13 +593,12 @@ export class PakFileSystem {
   ): FoundPackEntry | FoundLooseEntry | null {
     for (let i = 0; i < this.#searchpaths.length; i++) {
       const entry = this.#searchpaths[i];
-      if (entry.gamedir !== null) {
+      if (entry.kind === "gamedir") {
         if (this.#findLoose(entry.gamedir, search, name)) {
           return this.#foundLoose;
         }
         continue;
       }
-      if (entry.pack === null) continue;
       const file = this.#getPackIndex(entry.pack).get(search);
       if (file !== undefined) {
         this.#foundScratch.pack = entry.pack;
@@ -713,7 +730,7 @@ export class PakFileSystem {
         // ArrayBuffer from the caller's buffer.
         const pack = this.loadPackFile("engine.pak", bytes.slice().buffer);
         // Last: below everything, whatever was added before
-        this.#searchpaths.push({ pack, path: url, pathId: 0, gamedir: null });
+        this.#searchpaths.push({ kind: "pak", pack, path: url, pathId: 0 });
       } finally {
         this.#setModified(modified);
       }
@@ -737,7 +754,7 @@ export class PakFileSystem {
     pathId: number = ++this.#lastPathId,
     path: string | null = null,
   ): void {
-    this.#searchpaths.unshift({ pack, path, pathId, gamedir: null });
+    this.#searchpaths.unshift({ kind: "pak", pack, path, pathId });
   }
 
   /**
@@ -752,7 +769,7 @@ export class PakFileSystem {
     const search = filename.toLowerCase();
 
     const found = this.#locate(search, filename);
-    if (found !== null && "gamedir" in found) {
+    if (found !== null && found.kind === "gamedir") {
       return this.#readFoundLoose(found, search);
     }
 
@@ -798,7 +815,7 @@ export class PakFileSystem {
     const search = filename.toLowerCase();
     const found = this.#locate(search, filename);
     if (found !== null) {
-      return "gamedir" in found ? found.gamedir.pathId : found.pathId;
+      return found.kind === "gamedir" ? found.gamedir.pathId : found.pathId;
     }
     return this.#virtualFiles.has(search) ? 0 : -1;
   }
@@ -842,9 +859,9 @@ export class PakFileSystem {
   baseIsOwnData(): boolean {
     // pak0 is the last of the base's: later paks are unshifted before it
     for (let i = this.#searchpaths.length - 1; i >= 0; i--) {
-      const { pack, pathId } = this.#searchpaths[i];
-      if (pathId !== BASE_PATH_ID || pack === null) continue;
-      return this.#getPackIndex(pack).has(GAME_MODULE_FILE);
+      const search = this.#searchpaths[i];
+      if (search.pathId !== BASE_PATH_ID || search.kind !== "pak") continue;
+      return this.#getPackIndex(search.pack).has(GAME_MODULE_FILE);
     }
     return false;
   }
@@ -858,8 +875,9 @@ export class PakFileSystem {
     const dir = gamedir + "/";
     const search = name.toLowerCase();
 
-    for (const { pack, pathId } of this.#searchpaths) {
-      if (pack === null) continue;
+    for (const row of this.#searchpaths) {
+      if (row.kind !== "pak") continue;
+      const { pack, pathId } = row;
       if (!this.#gamedirs.some((g) => g.pathId === pathId && g.dir === dir)) {
         continue;
       }
@@ -915,11 +933,12 @@ export class PakFileSystem {
     };
 
     for (let i = 0; i < this.#searchpaths.length; i++) {
-      const { pack, gamedir } = this.#searchpaths[i];
-      if (gamedir !== null) {
-        for (const [name, entry] of gamedir.files) add(name, entry.size);
+      const row = this.#searchpaths[i];
+      if (row.kind === "gamedir") {
+        for (const [name, entry] of row.gamedir.files) add(name, entry.size);
+        continue;
       }
-      if (pack === null) continue;
+      const pack = row.pack;
       for (let j = 0; j < pack.files.length; j++) {
         add(pack.files[j].name, pack.files[j].filelen);
       }
@@ -978,16 +997,16 @@ export class PakFileSystem {
       pack: string | null,
     ) => void,
   ): void {
-    for (const { pack, gamedir, pathId } of this.#searchpaths) {
-      const dirName = this.#gameDirNameOf(pathId);
-      if (gamedir !== null) {
-        for (const [name, entry] of gamedir.files) {
+    for (const row of this.#searchpaths) {
+      const dirName = this.#gameDirNameOf(row.pathId);
+      if (row.kind === "gamedir") {
+        for (const [name, entry] of row.gamedir.files) {
           visit(name, entry.size, dirName, null);
         }
+        continue;
       }
-      if (pack === null) continue;
-      const packName = comSkipPath(pack.filename);
-      for (const file of pack.files) {
+      const packName = comSkipPath(row.pack.filename);
+      for (const file of row.pack.files) {
         visit(file.name, file.filelen, dirName, packName);
       }
     }
@@ -1010,7 +1029,7 @@ export class PakFileSystem {
         { gamedir: "", pack: null } :
         null;
     }
-    if ("gamedir" in found) {
+    if (found.kind === "gamedir") {
       return { gamedir: this.#gameDirNameOf(found.gamedir.pathId), pack: null };
     }
     return {
@@ -1026,12 +1045,12 @@ export class PakFileSystem {
   searchPathLines(): string[] {
     const lines: string[] = [];
     for (const search of this.#searchpaths) {
-      const pack = search.pack;
-      if (pack === null) {
+      if (search.kind === "gamedir") {
         lines.push(search.path ?? "");
         continue;
       }
-      const label = search.path !== null ? search.path : (pack.filename);
+      const pack = search.pack;
+      const label = search.path !== null ? search.path : pack.filename;
       lines.push(label + " (" + pack.files.length + " files)");
     }
     for (const basePath of this.#looseFileBasePaths) {
@@ -1044,9 +1063,14 @@ export class PakFileSystem {
   mounts(): PakMountsSnapshot {
     const packs: PakMountInfo[] = [];
     const searchpath: PakSearchPathInfo[] = [];
-    for (const { pack, path, pathId } of this.#searchpaths) {
-      searchpath.push({ pack, path, pathId });
-      if (pack !== null) packs.push({ pack, path, pathId });
+    for (const row of this.#searchpaths) {
+      const { path, pathId } = row;
+      if (row.kind === "gamedir") {
+        searchpath.push({ pack: null, path, pathId });
+        continue;
+      }
+      searchpath.push({ pack: row.pack, path, pathId });
+      packs.push({ pack: row.pack, path, pathId });
     }
     return {
       packs,
@@ -1064,10 +1088,10 @@ export class PakFileSystem {
   fileSource(filename: string): string | null {
     const search = filename.toLowerCase();
     const found = this.#locate(search, filename);
-    if (found !== null && "gamedir" in found) return found.path;
+    if (found !== null && found.kind === "gamedir") return found.path;
     if (found !== null) {
       for (const entry of this.#searchpaths) {
-        if (entry.pack === found.pack) {
+        if (entry.kind === "pak" && entry.pack === found.pack) {
           return entry.path ?? found.pack.filename;
         }
       }
@@ -1099,10 +1123,10 @@ export class PakFileSystem {
 
     const baseId = this.#gamedirs.length > 0 ? this.#gamedirs[0].pathId : -1;
     for (const search of this.#searchpaths) {
-      if (search.gamedir !== null) {
+      if (search.kind === "gamedir") {
         for (const name of search.gamedir.files.keys()) add(name, false);
+        continue;
       }
-      if (search.pack === null) continue;
       for (const file of search.pack.files) {
         if (file.filelen > minSize) {
           add(file.name, search.pathId === baseId);
@@ -1322,7 +1346,7 @@ export class PakFileSystem {
   /** Whether `filename` is in a pak whose bytes `ensureFile` has yet to read. */
   isUnfetched(filename: string): boolean {
     const found = this.#locate(filename.toLowerCase(), filename);
-    if (found === null || "gamedir" in found) return false;
+    if (found === null || found.kind === "gamedir") return false;
     const { pack, file } = found;
     const reader = pack.reader;
     return reader !== null && reader.readSync === null && file.data === null;
@@ -1339,7 +1363,7 @@ export class PakFileSystem {
     const search = filename.toLowerCase();
     const found = this.#locate(search, filename);
     if (found === null) return null;
-    if (!("gamedir" in found)) {
+    if (found.kind === "pak") {
       // copied out: #locate's result is reused by the next lookup
       const pack = found.pack;
       const file = found.file;
@@ -1390,9 +1414,9 @@ export class PakFileSystem {
    * again, and the next load of its map needs it.
    */
   releaseDecoded(): void {
-    for (const { pack } of this.#searchpaths) {
-      if (pack === null) continue;
-      for (const file of pack.files) {
+    for (const row of this.#searchpaths) {
+      if (row.kind !== "pak") continue;
+      for (const file of row.pack.files) {
         if (file.data === null) continue;
         if (file.onDemand) {
           file.data = null;
@@ -1402,7 +1426,7 @@ export class PakFileSystem {
         const map = file.name.startsWith("maps/") ? mapOf(file.name) : null;
         if (map === null) continue;
         const found = this.#locate(map, map);
-        if (found !== null && !("gamedir" in found) && found.file.onDemand) {
+        if (found !== null && found.kind === "pak" && found.file.onDemand) {
           file.data = null;
         }
       }
@@ -1417,14 +1441,17 @@ export class PakFileSystem {
   keepModels(): Promise<void> | null {
     if (this.#keepingModels !== null) return this.#keepingModels;
     const wanted: [PakReader, Packfile[]][] = [];
-    for (const { pack } of this.#searchpaths) {
-      if (pack === null || pack.reader === null) continue;
+    for (const row of this.#searchpaths) {
+      if (row.kind !== "pak") continue;
+      const pack = row.pack;
+      const reader = pack.reader;
+      if (reader === null) continue;
       const models = pack.files.filter((f) => f.onDemand && isPakModel(f.name));
       if (models.length === 0) continue;
       // before the reads: a level's releaseDecoded leaves them alone, and a
       // pak that can't be read is not tried again
       for (const file of models) file.onDemand = false;
-      wanted.push([pack.reader, models]);
+      wanted.push([reader, models]);
     }
     if (wanted.length === 0) return null;
     this.#keepingModels = this.#readKeptModels(wanted);
@@ -1474,7 +1501,7 @@ export class PakFileSystem {
     const search = filename.toLowerCase();
     const found = this.#locate(search, filename);
     if (found === null) return null;
-    if ("gamedir" in found) {
+    if (found.kind === "gamedir") {
       const entry = found.entry;
       return entry !== null && isLooseDeferred(search, entry.size) ?
         entry :
@@ -1503,8 +1530,9 @@ export class PakFileSystem {
         this.releaseFile(name);
       }
     };
-    for (const { pack } of this.#searchpaths) {
-      if (pack === null) continue;
+    for (const row of this.#searchpaths) {
+      if (row.kind !== "pak") continue;
+      const pack = row.pack;
       const sync = readsSync(pack);
       for (const file of pack.files) {
         if (sync) file.data = null;
@@ -1569,7 +1597,7 @@ export class PakFileSystem {
       }
       return;
     }
-    if ("gamedir" in found) {
+    if (found.kind === "gamedir") {
       if (found.entry === null) return; // read from disk when asked for
     } else if (readsSync(found.pack)) {
       return;
@@ -1598,9 +1626,9 @@ export class PakFileSystem {
         names.add(name);
       }
     };
-    for (const { pack } of this.#searchpaths) {
-      if (pack === null) continue;
-      for (const { name } of pack.files) add(name);
+    for (const row of this.#searchpaths) {
+      if (row.kind !== "pak") continue;
+      for (const { name } of row.pack.files) add(name);
     }
     for (const gamedir of this.#gamedirs) {
       for (const name of gamedir.files.keys()) add(name);
@@ -1612,7 +1640,7 @@ export class PakFileSystem {
   /** Whether the winning copy of `search` is a pak entry. */
   #isInPak(search: string): boolean {
     const found = this.#locate(search, search);
-    return found !== null && !("gamedir" in found);
+    return found !== null && found.kind === "pak";
   }
 
   async #ensureLooseMapFiles(filename: string): Promise<void> {
@@ -1721,7 +1749,7 @@ export class PakFileSystem {
     if (UNSAFE_LOOSE_NAME.test(filename)) return false;
     const search = filename.toLowerCase();
     const found = this.#locate(search, filename);
-    if (found !== null && "gamedir" in found) {
+    if (found !== null && found.kind === "gamedir") {
       if (found.entry === null) return true;
       const entry = found.entry;
       const dir = found.gamedir.dir;
@@ -2053,7 +2081,7 @@ export class PakFileSystem {
   #droppable(filename: string, entry: Packfile | LooseEntry): boolean {
     const found = this.#locate(filename.toLowerCase(), filename);
     if (found === null) return false;
-    if ("gamedir" in found) {
+    if (found.kind === "gamedir") {
       return (entry as LooseEntry).blob !== null && canReadBlobSync();
     }
     return (entry as Packfile).onDemand === true || readsSync(found.pack);
@@ -2442,7 +2470,7 @@ export class PakFileSystem {
     }
 
     // "spike -- moved this last": the directory goes above its own paks
-    this.#searchpaths.unshift({ pack: null, path: dir, pathId, gamedir });
+    this.#searchpaths.unshift({ kind: "gamedir", gamedir, path: dir, pathId });
     await this.#loadLooseFiles(gamedir, base, listing);
 
     return count;
