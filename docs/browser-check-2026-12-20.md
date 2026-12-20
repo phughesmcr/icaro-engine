@@ -12,8 +12,8 @@ could compare. Single-player signon, movement, swimming, pushers (also right aft
 leave and rejoin into the held slot, `changelevel`, `name`, `color`, `say`) all worked,
 with no console errors beyond the two expected `pak2.pak` 404 probes.
 
-One oddity that is **not** from this series (same at `8f30661`): `setpos` followed by
-`noclip` in a realtime session leaves the player floating. See Candidate follow-ups.
+One thing to watch, not a regression: the first join of a fresh session failed once
+with "No direct connection to the host" (see Multiplayer).
 
 ## Setup
 
@@ -58,10 +58,10 @@ validation errors.
 - Swimming (`lq_e1m2`, player placed at 128 -391 -160):
   `waterlevel` 3, swam 210 units forward and rose 44 on `jump`; same at `8f30661`.
   See `webgpu-swim.png`.
-- Stairs and slopes: `icaro.goto` to each level's exit walked 588 tics through `lq_e1m1`'s
-  stairs and slopes before the walk graph reported a secret door; `lq_e0m1` and `lq_e1m3`
-  report "no path from here". All three results are the same at `8f30661`, so they are the
-  walk graph's limits, not the server's.
+- Stairs and slopes: `icaro.goto` to each level's exit walked 588 tics through `lq_e1m1`
+  before the walk graph reported a secret door; `lq_e0m1` and `lq_e1m3` report "no path
+  from here". All three results are the same at `8f30661`. I did not trace heights, so
+  stair and slope contact specifically is **not** isolated (see Not verified).
 
 ## Pushers
 
@@ -109,35 +109,49 @@ gave prediction error 0.00 and 0.01 p95 with walking after each.
 
 Host: Multiplayer > New Game > begin game (code shown, private). Joiner: the room link in a second tab.
 
-- Join: the first attempt showed the "No direct connection to the host" menu, and **Try again**
-  connected on the second attempt (the page behind the menu was already in the game). I did not
-  repeat it enough to say whether that is the pane's WebRTC or flakiness in the room code.
+- Join: the very first attempt of the session (host in `start`, joiner in a second tab) showed
+  the "No direct connection to the host" menu; **Try again** connected. The retry and seven more
+  joins, fresh tabs, `sessionStorage` cleared and rejoins, all succeeded in 0.2 to 0.5 s
+  (8 of 8 after the first). One failure in 9 attempts, not compared with `8f30661`; see Candidate follow-ups.
 - Both players in `start`, each listed the other (`status`: #1 HostA, #2 LQ Player); both moved
   (host 300 units, joiner 100); the joiner's `netstats` showed `pred error` 0.00, `remote step`
   mean 0.22, ping 12 ms, loss 0%.
-- `name JoinerB`, `color`, and `say hello from joiner` were shown to the host (the host's `status` listed
-  JoinerB; the chat line was echoed on the joiner, and I did not read it on the host).
-- Leave and rejoin: the joiner held `forward`, faced 90 degrees, and its tab was
-  reloaded (sessionStorage secret kept). The host saw the body stand still at the same spot,
-  `status` time restarted at `0:00:01`, and the body kept its
-  position and facing 90: **no stale angle**, and the body didn't keep moving: **no stale
-  buttons**. The joiner's own `held` buttons were empty and `netstats` showed pred error 0.03.
+- `name JoinerB`, `color`, and `say hello from joiner`: the host's `status` listed JoinerB;
+  the chat line was echoed on the joiner and I did not read it on the host.
+- Leave and rejoin into the held slot, watched from the host by a recorder polling every
+  250 ms from before the reload (`lqdm1`, open floor, joiner facing 20 and holding
+  `forward,attack`, confirmed moving: -397,-146 to -217,-116 in 0.6 s):
+  - The reload made `status` show `held, 20 s left`. The body slid on from -217 to -111
+    with decaying steps (-193, -144, -114, -111), stopped, and then did not move for the
+    8 s until the joiner moved: no stale `forward`.
+  - Rejoin took the slot back (`status` time restarted at `0:00:00`, same slot #2). The
+    joiner came back at the same spot facing 20, with `held` empty both at once and 2.5 s later.
+  - The joiner then turned to 100; the host's view of its facing went 20 to 100 within
+    0.3 s. No stale angle.
+  - An earlier run in `start` (joiner facing 90 held `forward`, into a wall) gave the same
+    held and resume picture but proves less, since the body could not move.
+- `disconnect` then a fresh join (secret removed, so a new player) into slot 2: it
+  spawned at the DM spawn (672,-512), facing 120 rather than the old 200, `held` empty, still
+  for 4 s on the host. That is the `lastcmd` slot-reuse reset, as seen from outside. (The old
+  body stayed listed in the host's entity list, at its last place, for about 6 s after the
+  `disconnect` before the new join; I did not check what the baseline does.)
 - `changelevel lqdm1` with two players: both signed on in `lqdm1`, spawned at DM spawns
   (host 432,368,184; joiner 672,-512,-8), walked, kept their names; joiner pred error 0.02
   mean over 1024 moves; the host saw the joiner at the position it walked to, facing 120.
-- Not run: leaving during an intermission, two joiners, the held slot reused by a stranger.
+- Not run: leaving during an intermission, the held slot taken by a stranger when the room is
+  full, joining while a level change is in progress.
 
 ## Candidate follow-ups
 
 None is a regression of #1531 to #1549.
 
-1. `setpos x y z` then `noclip` (OFF) in a realtime session (`?agent=realtime`) leaves the
-   player at the `setpos` height forever (`air`, velocity 0), and later `step`s and `forward`
-   do not move it. Not seen in lockstep or when placing with `edicts set`. Identical at
-   `8f30661`. To reproduce: `?map=lq_e1m1&agent=realtime`, `await icaro.cmd("setpos 968 1456 200 0 0 0")`,
-   `await icaro.cmd("noclip")`, watch `icaro.observe()` for 10 s. Likely
-   `src/server/commands/cheats.ts` (`svSetPosF`, noclip) or the client's prediction
-   after a `setpos` (`src/client/predict/prediction.ts`); not investigated.
+1. Join reliability: one "No direct connection to the host" on the first join of the session
+   (WebRTC between two tabs of the pane, host in a Worker with a hidden page), 7 of 7 after.
+   Repro: host from Multiplayer > New Game on the `static` and `lobby` servers, open the
+   `?room=` link in a second tab straight away. Not compared with `8f30661`, not repeated from a
+   cold start. The path is `src/platform/browser/net/rtc_lobby.ts` and the admission code in
+   `src/server/client_messages.ts` / `src/server/signon.ts`; the message says it is the
+   connection and not the server, so I would look at the lobby and ICE first.
 2. A rotating brush and a train-riding player were not tested for lack of content; a
    test map would let the pusher stop (`pusher_stop.ts`) on rotation be checked.
 
@@ -149,7 +163,9 @@ None is a regression of #1531 to #1549.
   how the picture looked during multiplayer were not judged; the pane screenshots were seen
   but can't be committed.
 - Prediction over a real network (loopback and a local lobby only; ping 12 ms).
-- Rotating pushers; the `Pause` key; doors opened by buttons; a level exit through the
+- Stairs and slopes as a separate case (no z trace); rotating pushers; the `Pause` key; doors opened by buttons; a level exit through the
   attract demo; `ICARO_EXT_PACKET` admission and ping clamping beyond a normal session.
+- `color` and `say` as received by the host; the pane profile's `name` and `color` were changed
+  by the multiplayer steps and reset to `LQ Player` and `0 0` (the original colour is unknown).
 - WebGPU for the multiplayer pane tabs: the pane used its default (WebGPU); the scripted
   checks covered both renderers.
