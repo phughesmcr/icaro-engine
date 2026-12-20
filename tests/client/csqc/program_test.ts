@@ -152,7 +152,7 @@ import {
 import {
   svExecuteUserCommand,
   svReadQcRequest,
-} from "../../../src/server/player.ts";
+} from "../../../src/server/client_messages.ts";
 import { serverState } from "../../support/server_state.ts";
 import { addStoredPak } from "../../support/stored_pak.ts";
 import {

@@ -499,11 +499,11 @@ export class Client {
   declare antilagInterval: number;
   /**
    * Revision 5 (not in C): the client's moves run one by one as they arrive
-   * (player.ts svRunCmd), so svPhysics leaves its player alone. False
+   * (client_move.ts svRunCmd), so svPhysics leaves its player alone. False
    * until its first move, and for a client that never sends any.
    */
   declare runsMoves: boolean;
-  /** The seconds its moves have run, on player.ts's move clock */
+  /** The seconds its moves have run, on client_move.ts's move clock */
   declare cmdTime: number;
   /**
    * Not in C: how far cmd_time runs ahead of the move clock, averaged over

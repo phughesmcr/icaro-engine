@@ -58,7 +58,7 @@ import {
 } from "./pmove_driver.ts";
 import { svFillMovevars, svPmoveTouch, svRunThink } from "./physics.ts";
 
-/** The longest #347 move, as a move's (player.ts SV_MOVE_MAX_MSEC) */
+/** The longest #347 move, as a move's (client_move.ts SV_MOVE_MAX_MSEC) */
 const MAX_MSEC = 1000;
 
 /**

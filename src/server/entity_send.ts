@@ -64,7 +64,7 @@ import { prExtfields } from "../vm/edict.ts";
 import { type Edict, prEdictToProg, qcvm } from "../vm/progs.ts";
 import { svNoDrawToClient, svTouchesPVS } from "./pvs.ts";
 import { svCsqcActive, svCsqcIsEntity } from "./csqc.ts";
-import { svPlayerTickOrigin } from "./player.ts";
+import { svPlayerTickOrigin } from "./client_move.ts";
 import { svModelIndex } from "./precache.ts";
 import {
   svBuildEntityCandidates,
@@ -498,7 +498,7 @@ export function svWritePlayersToClient(
     }
 
     // Not in QW: other players at this tick's time, however many of their
-    // moves it holds (player.ts svPlayerTickOrigin)
+    // moves it holds (client_move.ts svPlayerTickOrigin)
     const origin = ent === clent || still ?
       ent.v.origin :
       svPlayerTickOrigin(cl);

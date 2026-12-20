@@ -27,13 +27,12 @@ import {
 } from "../../src/sim/limits.ts";
 import { svPhysicsNoclip } from "../../src/server/physics.ts";
 import {
-  playerDeps,
   svClientCommandAllowed,
-  svClientThink,
   svExecuteUserCommand,
-  svMoveAllowed,
-  svRunClients,
-} from "../../src/server/player.ts";
+} from "../../src/server/client_messages.ts";
+import { svMoveAllowed } from "../../src/server/client_move.ts";
+import { svClientThink } from "../../src/server/client_think.ts";
+import { playerDeps, svRunClients } from "../../src/server/player.ts";
 import {
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
@@ -359,7 +358,7 @@ async function reader() {
   const net_framing = await import("../../src/net/framing.ts");
   const { szWrite } = await import("../../src/net/sizebuf.ts");
   const { svReadClientMessage } = await import(
-    "../../src/server/player.ts"
+    "../../src/server/client_messages.ts"
   );
   const queue = [];
   const driver = net.MAX_NET_DRIVERS - 1;
@@ -797,6 +796,7 @@ async function onStartMap(address, fn) {
   const map = await startMapClient(address);
   const server = await import("../../src/server/state.ts");
   const user = await import("../../src/server/player.ts");
+  const move = await import("../../src/server/client_move.ts");
   const phys = await import("../../src/server/physics.ts");
   const frametime = hostTiming.hostFrametime;
   try {
@@ -821,6 +821,7 @@ async function onStartMap(address, fn) {
       ...await import("../../src/sim/rules_cvars.ts"),
       ...await import("../../src/sim/edict_constants.ts"),
       ...user,
+      ...move,
       ...phys,
     });
   } finally {
@@ -1231,7 +1232,7 @@ Deno.test("a late move of the level before doesn't hold back the new level's", a
 
 Deno.test("svRequestCsprogs: only the program the server spawned with is sent, and once at a time", async () => {
   const { svRequestCsprogs } = await import(
-    "../../src/server/player.ts"
+    "../../src/server/client_messages.ts"
   );
   const { Client, CSDOWNLOAD_NONE, CSDOWNLOAD_REFUSE, sv } = await import(
     "../../src/server/state.ts"

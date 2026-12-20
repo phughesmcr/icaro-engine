@@ -303,7 +303,7 @@ export class CommandSystem {
 
   /**
    * Web-only: the names of the commands registered with `CLIENT_OK` (read-only;
-   * `player.ts` `svClientCommandAllowed` matches them as prefixes).
+   * `client_messages.ts` `svClientCommandAllowed` matches them as prefixes).
    */
   clientNames(): readonly string[] {
     return this.#clientNames;

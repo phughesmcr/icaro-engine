@@ -27,8 +27,13 @@ developer tools.
 ## In the code
 
 - `src/server/`: `server_frame.ts` is the tick, the same for every host.
-  - The world: `physics.ts`, `pmove_driver.ts` (walking players), `player.ts`,
+  - The world: `physics.ts`, `pmove_driver.ts` (walking players),
     `monster_move.ts`, `qc_overrides.ts` (a mod's own player physics).
+  - What clients send and do (`sv_user.c`): `player.ts` runs the clients each
+    frame (`svRunClients`); `client_messages.ts` reads a client's messages
+    (`clc_*`, commands, QC requests, packets); `client_move.ts` runs its moves
+    (the move clock, the flood limits, `svReadClientMove`); `client_think.ts` is
+    NetQuake's think (`svClientThink`, `svSetIdealPitch`).
   - What clients are sent: `datagram.ts`, `entity_send.ts`, `entity_delta.ts`,
     `pvs.ts`, `client_data.ts`, `pusher_stop.ts` (where a pusher stops, for
     prediction).

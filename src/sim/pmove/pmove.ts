@@ -2671,7 +2671,7 @@ function spectatorMove() {
 
 // NETQUAKE PHYSICS MODE
 //
-// The Icaro server simulates players with NetQuake physics (player.ts /
+// The Icaro server simulates players with NetQuake physics (client_think.ts /
 // physics.ts, ported from WinQuake sv_user.c / sv_phys.c) plus the id1
 // QuakeC PlayerPreThink, for a NOCLIP or FLY player; a WALK player moves by
 // pmove on both sides (the server's pmove step). When pmove.nqphysics is

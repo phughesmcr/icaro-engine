@@ -10,7 +10,7 @@ import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { Client, sv, svs, svUser } from "../../src/server/state.ts";
 import { svLinkEdict } from "../../src/sim/world.ts";
 import { svPhysics } from "../../src/server/physics.ts";
-import { svRunCmd } from "../../src/server/player.ts";
+import { svRunCmd } from "../../src/server/client_move.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { svc_sound } from "../../src/net/protocol/protocol_defs.ts";
 

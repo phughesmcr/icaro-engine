@@ -250,7 +250,7 @@ export function svMovefixMask(): number {
  * Fills vars with the server's movevars, as _movevars sends them and the
  * server's own pmove steps move by (pmove_driver.ts): one source for both
  * sides. entgravity is 1 here; a pmove step sets the player's own.
- * altnoclip is left 0 (player.ts's sv_altnoclip, for the NQ arms only):
+ * altnoclip is left 0 (client_think.ts's sv_altnoclip, for the NQ arms only):
  * svWriteMovevars sets it.
  */
 export function svFillMovevars(vars: Movevars): Movevars {
@@ -276,7 +276,7 @@ export function svFillMovevars(vars: Movevars): Movevars {
 // Call targets tests stub to run the physics over hand-built edicts and hulls
 // (SV_Phys_TestHooks). In C they are plain calls; production binds them once,
 // to world.ts, here. They are private, so only
-// svPhysTestHooks can rebind them; physics.ts, monster_move.ts and player.ts call
+// svPhysTestHooks can rebind them; physics.ts, monster_move.ts, client_think.ts and client_move.ts call
 // them through the functions below, which keep the C names and arity.
 let svMoveIntoFn: typeof _svMoveInto = _svMoveInto;
 let svLinkedictFn: typeof _svLinkEdict = _svLinkEdict;
@@ -1366,7 +1366,7 @@ export function svPmoveTouch(
 /**
  * Player character actions: one step and PlayerPostThink. Clients whose
  * moves run as they arrive run the step per move and PlayerPostThink once per
- * packet instead (player.ts svRunCmd and svRunPostThink).
+ * packet instead (client_move.ts svRunCmd and svRunPostThink).
  * @see WinQuake/sv_phys.c SV_Physics_Client
  */
 export function svPhysicsClient(ent: Edict, num: number): void {
@@ -1506,7 +1506,7 @@ export function svPhysicsClientStep(
 /**
  * SV_Physics_Client's end: PlayerPostThink, and Ironwail's forced underwater
  * view. QuakeWorld's SV_PostRunCmd runs it once after all of a packet's
- * commands (player.ts svRunPostThink).
+ * commands (client_move.ts svRunPostThink).
  * @see WinQuake/sv_phys.c SV_Physics_Client
  * @see QW/server/sv_user.c SV_PostRunCmd
  */
@@ -1844,7 +1844,7 @@ export function svPhysics(): void {
 
     if (i > 0 && i <= svs.maxclients) {
       // Revision 5 (not in C): a client whose moves run as they arrive moved
-      // in svRunClients (player.ts svRunCmd), as QW's SV_Physics skips
+      // in svRunClients (client_move.ts svRunCmd), as QW's SV_Physics skips
       // clients ("clients are run directly from packets")
       if (!svs.clients[i - 1].runsMoves) {
         svPhysicsClient(ent, i);
