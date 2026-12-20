@@ -24,7 +24,7 @@ const cvar_registry = await import("../../../src/console/cvar_registry.ts");
 const { hostClientIsGuest } = await import(
   "../../../src/server/commands/permissions.ts"
 );
-const sv_user = await import("../../../src/server/player.ts");
+const sv_user = await import("../../../src/server/client_messages.ts");
 const client = await import("../../../src/client/session.ts");
 const client_host = await import("../../../src/host/client_port.ts");
 

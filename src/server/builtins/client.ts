@@ -20,7 +20,7 @@ import {
 } from "../../vm/progs.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { qFloatToInt } from "../../vm/qc_sprintf.ts";
-import { svExecuteUserCommand } from "../player.ts";
+import { svExecuteUserCommand } from "../client_messages.ts";
 import {
   svc_stufftext,
   svc_updatecolors,

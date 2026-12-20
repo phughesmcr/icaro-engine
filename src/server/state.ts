@@ -378,7 +378,8 @@ export class Client {
   declare signonOwed: boolean;
   /**
    * Not in C: how far it has signed on to this level: 0 sent the serverinfo,
-   * 1 prespawn taken, 2 spawn taken. spawn needs 1 and begin 2.
+   * 1 prespawn taken, 2 spawn taken, 3 begin taken. Each command needs the
+   * stage before it (prespawn 0, spawn 1, begin 2); a serverinfo sets 0.
    */
   declare signonStage: number;
   /** Not in C: its serverinfo waits for that answer (svStartSignon) */
@@ -499,11 +500,11 @@ export class Client {
   declare antilagInterval: number;
   /**
    * Revision 5 (not in C): the client's moves run one by one as they arrive
-   * (player.ts svRunCmd), so svPhysics leaves its player alone. False
+   * (client_move.ts svRunCmd), so svPhysics leaves its player alone. False
    * until its first move, and for a client that never sends any.
    */
   declare runsMoves: boolean;
-  /** The seconds its moves have run, on player.ts's move clock */
+  /** The seconds its moves have run, on client_move.ts's move clock */
   declare cmdTime: number;
   /**
    * Not in C: how far cmd_time runs ahead of the move clock, averaged over

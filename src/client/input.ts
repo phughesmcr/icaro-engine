@@ -756,7 +756,7 @@ export function clSendMove(cmd: Usercmd): void {
   // PROTOCOL_ICARO (not in C): this move and the ones before it
   // that were sent, up to CLC_MOVE_BACKUP, oldest first, so a lost packet
   // loses no move (QW's CL_SendCmd sends three). The server runs the ones
-  // it hasn't (player.ts svReadClientMove).
+  // it hasn't (client_move.ts svReadClientMove).
   let first = cmdSequence - (CLC_MOVE_BACKUP - 1);
   if (first < _sendmoveFirstSent) first = _sendmoveFirstSent;
   if (first > cmdSequence) first = cmdSequence;

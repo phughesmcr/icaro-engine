@@ -87,7 +87,7 @@ import {
   svParsePacket,
   svReadClientMessage,
   svReadQcRequest,
-} from "../../src/server/player.ts";
+} from "../../src/server/client_messages.ts";
 import { QCREQUEST_UINT32 } from "../../src/net/protocol/protocol_defs.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
 import { makeBrushModel } from "../support/brush_model.ts";

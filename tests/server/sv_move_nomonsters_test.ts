@@ -20,7 +20,7 @@ import {
 } from "../../src/sim/edict_constants.ts";
 import { svClearWorld, svLinkEdict } from "../../src/sim/world.ts";
 import { svCheckBottom, svNewChaseDir } from "../../src/server/monster_move.ts";
-import { svClientThink } from "../../src/server/player.ts";
+import { svClientThink } from "../../src/server/client_think.ts";
 import { serverState } from "../support/server_state.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { monsterMoveDeps } from "../../src/server/monster_move.ts";

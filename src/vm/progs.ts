@@ -103,7 +103,7 @@ export interface ExtFields {
   emiteffectnum: number;
   gravity: number;
   items2: number;
-  // a client's extra buttons and move, for QuakeC (player.ts)
+  // a client's extra buttons and move, for QuakeC (client_move.ts)
   button3: number;
   button4: number;
   button5: number;

@@ -1,6 +1,6 @@
 // The trust flags (cvar.ts SERVER_OK, CLIENT_OK, URL_SAFE) replaced three
 // name lists: cmd.ts cmd_server_allowed (what a remote server's stuffcmd may
-// run), player.ts svClientCommandAllowed's own list (what a client may
+// run), client_messages.ts svClientCommandAllowed's own list (what a client may
 // send) and url_config.ts MENU_CVARS / OWN_CVARS (what a ?cfg. link may set).
 // The old lists are frozen here, as they were before the flags, and a corpus
 // runs through the old predicate and the new path: both must accept and
@@ -26,7 +26,7 @@ import {
 } from "../../src/console/cvar.ts";
 import { Cvar } from "../../src/console/cvar_registry.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../src/platform/trust.ts";
-import { svClientCommandAllowed } from "../../src/server/player.ts";
+import { svClientCommandAllowed } from "../../src/server/client_messages.ts";
 import {
   URLCFG_CVARS,
   urlCfgParse,
@@ -62,7 +62,7 @@ const OLD_SERVER_ALLOWED = Object.freeze([
   "-strafe",
 ]);
 
-// player.ts svClientCommandAllowed's list (id's), frozen
+// client_messages.ts svClientCommandAllowed's list (id's), frozen
 const OLD_CLIENT_PREFIXES = Object.freeze([
   "status",
   "god",

@@ -3,7 +3,7 @@
 
 import { assert, assertEqual } from "../support/assert.ts";
 import { Client, sv, svs, svUser } from "../../src/server/state.ts";
-import { svSetIdealPitch } from "../../src/server/player.ts";
+import { svSetIdealPitch } from "../../src/server/client_think.ts";
 import { edFindFieldOffset, prExtfields } from "../../src/vm/edict.ts";
 import { prGetString, qcvm } from "../../src/vm/progs.ts";
 import {

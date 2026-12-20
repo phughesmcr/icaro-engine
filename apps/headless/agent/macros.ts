@@ -1332,7 +1332,7 @@ function agentForwarding() {
 // queued messages only up to an unreliable one, as in C), so a local server
 // replies in the frame after the one that sends it; the client reads the
 // reply at the end of that frame. The server runs a move as it reads it
-// (player.ts svRunCmd), so the player's QuakeC (PlayerPostThink's weapon
+// (client_move.ts svRunCmd), so the player's QuakeC (PlayerPostThink's weapon
 // switch, say) sees the command with the next move: one more frame. A remote
 // server replies after its ack: allow two more frames, and that one. Lockstep
 // runs the frames; realtime waits for them.

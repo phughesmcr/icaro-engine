@@ -1,4 +1,4 @@
-// The server's SV_ParseClientCommand hook (player.ts, after Ironwail) and the
+// The server's SV_ParseClientCommand hook (client_messages.ts, after Ironwail) and the
 // autocvar_ globals of both VMs (edict.ts). The progs are built by
 // synthetic_progs.ts.
 // @ts-nocheck: converted from JavaScript, not typed yet
@@ -51,7 +51,7 @@ import * as net from "../../src/net/socket.ts";
 import * as net_framing from "../../src/net/framing.ts";
 import * as net_loop from "../../src/net/loopback.ts";
 import { clc_stringcmd } from "../../src/net/protocol/protocol_defs.ts";
-import { svReadClientMessage } from "../../src/server/player.ts";
+import { svReadClientMessage } from "../../src/server/client_messages.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 import { ProgsWriter } from "../support/synthetic_progs.ts";
 

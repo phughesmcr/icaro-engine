@@ -58,7 +58,7 @@ export const PROTOCOL_ICARO = 1015;
 // (antilag.ts), and (revision 9) the number of the last svc_icaro_teleport
 // its client had read (byte), by which the server turns a move made before a
 // turn of the view (teleport.ts); the server runs each new move on its own,
-// as QW's SV_RunCmd does (player.ts). The wide svc_spawnbaseline, svc_spawnstatic and
+// as QW's SV_RunCmd does (client_move.ts). The wide svc_spawnbaseline, svc_spawnstatic and
 // svc_spawnstaticsound fields go as FitzQuake's *2 messages (42 to 44,
 // ICARO_BASELINE_BITS), as QuakeSpasm does, and the particle effect messages
 // are svcdp_precache, svcdp_pointparticles, svcdp_pointparticles1 and

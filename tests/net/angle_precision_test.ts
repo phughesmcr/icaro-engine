@@ -23,7 +23,7 @@ import { clQuantizeAngle } from "../../src/client/predict/prediction.ts";
 import { cl, cls } from "../../src/client/session.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../src/net/socket.ts";
 import { clc_move } from "../../src/games/shared/protocol.ts";
-import { svReadClientMove } from "../../src/server/player.ts";
+import { svReadClientMove } from "../../src/server/client_move.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
 
 // Difference between two angles, wrapped into [-180, 180)

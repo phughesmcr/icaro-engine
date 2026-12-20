@@ -1,7 +1,7 @@
 // Origin: WinQuake/sv_user.c; QuakeSpasm Quake/sv_user.c; Quakespasm-Spiked Quake/sv_user.c
 /**
  * NetQuake's player movement from a command, the parts with no trace: one
- * copy run by the server (player.ts) and by the client's prediction of it
+ * copy run by the server (client_think.ts) and by the client's prediction of it
  * (pmove.ts pmNQ*), so the two give the same float32 velocities. Each takes
  * its vectors, the move and the cvars (or the movevars the client was sent)
  * as arguments; the callers do the edge-friction trace and choose the branch,

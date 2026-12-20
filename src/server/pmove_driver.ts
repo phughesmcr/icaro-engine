@@ -374,7 +374,7 @@ export function svPmoveWriteBack(client: Client | null, ent: Edict): void {
   if (pmTestPlayerPosition(s, s.origin, true)) ent.v.oldorigin.set(s.origin);
   // FTE: not over a turn QuakeC set (a teleport's) this frame. Not in FTE:
   // the turn is numbered for the client (teleport.ts), and the move's next
-  // steps go on with it (player.ts svRunMoveSteps)
+  // steps go on with it (client_move.ts svRunMoveSteps)
   if (s.crossedPortal && ent.v.fixangle === 0) {
     if (client !== null) {
       svPortalTurnNote(client, client.moveSequence, ent.v.v_angle, s.angles);

@@ -27,8 +27,16 @@ developer tools.
 ## In the code
 
 - `src/server/`: `server_frame.ts` is the tick, the same for every host.
-  - The world: `physics.ts`, `pmove_driver.ts` (walking players), `player.ts`,
-    `monster_move.ts`, `qc_overrides.ts` (a mod's own player physics).
+  - The world: `physics.ts`, `push.ts` (brush entities that push and rotate),
+    `phys_world.ts` (what both call into the world with, and tests stub),
+    `pmove_driver.ts` (walking players), `movevars.ts` (the movevars it and
+    clients move by), `monster_move.ts`, `qc_overrides.ts` (a mod's
+    own player physics).
+  - What clients send and do (`sv_user.c`): `player.ts` runs the clients each
+    frame (`svRunClients`); `client_messages.ts` reads a client's messages
+    (`clc_*`, commands, QC requests, packets); `client_move.ts` runs its moves
+    (the move clock, the flood limits, `svReadClientMove`); `client_think.ts` is
+    NetQuake's think (`svClientThink`, `svSetIdealPitch`).
   - What clients are sent: `datagram.ts`, `entity_send.ts`, `entity_delta.ts`,
     `pvs.ts`, `client_data.ts`, `pusher_stop.ts` (where a pusher stops, for
     prediction).
@@ -165,7 +173,7 @@ Portals (`SOLID_PORTAL`, `src/sim/portal.ts`, `src/sim/pmove/`):
 
 - Only players moved by `pmove` go through. Objects stop at a portal: FTE's
   `WPhys_PortalTransform`, which its `WPhys_FlyMove` calls, isn't ported into
-  `svFlyMove` or `svPushEntity` (`src/server/physics.ts`).
+  `svFlyMove` (`src/server/physics.ts`) or `svPushEntity` (`src/server/phys_world.ts`).
 - A portal's box isn't rotated by its angles, as FTE's is: a portal with no
   brush model at an angle off the axes is clipped by its axis-aligned
   `mins`/`maxs`.
