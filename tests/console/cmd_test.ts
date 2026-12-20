@@ -647,6 +647,28 @@ Deno.test("cmdlist, alias, apropos and the unknown-command list print through sa
   }
 });
 
+Deno.test("cvarlist prints through safePrintf (Con_SafePrintf)", () => {
+  const plain = [];
+  const safe = [];
+  const fmt = (sink) => (f, ...args) =>
+    sink.push(sprintf_ns.sprintf(f, ...args));
+  const sys = new ConsoleSystem({
+    printf: fmt(plain),
+    safePrintf: fmt(safe),
+    dprintf: () => {},
+  });
+  sys.cmds.init();
+  sys.cvars.registerVariable({ name: "zz_safe_a", string: "1", value: 1 });
+  plain.length = 0;
+  safe.length = 0;
+  sys.cmds.executeString("cvarlist zz_safe");
+  assertEqual(plain.length, 0, "nothing on the redrawing sink");
+  assertEqual(
+    safe.join(""),
+    '   zz_safe_a "1"\n1 cvars beginning with "zz_safe"\n',
+  );
+});
+
 Deno.test("a console given only printf sends its safe output there too", () => {
   const lines = [];
   const sys = new ConsoleSystem({
