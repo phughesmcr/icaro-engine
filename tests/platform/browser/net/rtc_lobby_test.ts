@@ -1,5 +1,6 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import "../../../support/page_hooks.ts";
 import { assert, assertEqual } from "../../../support/assert.ts";
 import { keyState } from "../../../../src/console/keys/key_state.ts"; // Lobby signaller tests (src/platform/browser/net/rtc_lobby.ts): this tab hosts a room and joins
 // it, through the real lobby (apps/lobby/lobby_rtc.ts) behind in-memory

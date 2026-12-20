@@ -248,6 +248,58 @@ export function sysSetPageContent(
 }
 
 /**
+ * What a page gives the engine to read and change its address (web only; a
+ * server and a headless run have none). src/platform/browser/page.ts fills it.
+ */
+export interface SysPage {
+  /** The page's origin and path, without a query: "https://host/play/" */
+  base(): string;
+  /** The page's query, with its "?", or "" without one */
+  search(): string;
+  /** Puts url in the address bar, without a navigation */
+  replaceURL(url: string): void;
+  /** Goes to url, leaving the page */
+  openURL(url: string): void;
+}
+
+const noPage: SysPage = {
+  base: () => "",
+  search: () => "",
+  replaceURL: () => {},
+  openURL: () => {},
+};
+
+let page: SysPage = noPage;
+
+/** Registers the page's hooks, or with null goes back to having none */
+export function sysSetPage(hooks: SysPage | null): void {
+  page = hooks ?? noPage;
+}
+
+/** One parameter of the page's query, or null without it (or a page) */
+export function sysPageParam(name: string): string | null {
+  return new URLSearchParams(page.search()).get(name);
+}
+
+/** Puts url in the address bar, to share. Does nothing outside a page */
+export function sysPageReplaceURL(url: string): void {
+  page.replaceURL(url);
+}
+
+/** Goes to url. Does nothing outside a page */
+export function sysPageOpenURL(url: string): void {
+  page.openURL(url);
+}
+
+/**
+ * The page's address with query as its query (no "?" in it), or what query
+ * alone makes outside a page
+ */
+export function sysPageLink(query: string): string {
+  return page.base() + (query.length > 0 ? "?" + query : "");
+}
+
+/**
  * The page URL to put in the address bar: room= and base= (a launcher choice
  * isn't in the current URL) when roomId is given, game= for what the page
  * mounted (a launch can leave out the current URL's) and the current URL's
@@ -262,13 +314,11 @@ export function sysPageURL(roomId?: string | null): string {
     if (pageBase !== null) params.set("base", pageBase);
   }
   for (const game of pageGames) params.append("game", game);
-  const server = new URLSearchParams(globalThis.location.search).get("server");
+  const server = sysPageParam("server");
   if (server !== null && sysParseLobbyURL(server) !== null) {
     params.set("server", server);
   }
-  const query = params.toString();
-  return globalThis.location.origin + globalThis.location.pathname +
-    (query.length > 0 ? "?" + query : "");
+  return sysPageLink(params.toString());
 }
 
 let keepGameURL = false;
@@ -290,12 +340,8 @@ export function sysKeepGameURL(keep: boolean): void {
 export function sysLeaveGameURL(): void {
   const keep = keepGameURL;
   keepGameURL = false;
-  if (
-    keep === false &&
-    typeof location !== "undefined" &&
-    /[?&](?:room|connect)=/.test(location.search)
-  ) {
-    history.replaceState(null, "", sysPageURL(null));
+  if (keep === false && /[?&](?:room|connect)=/.test(page.search())) {
+    page.replaceURL(sysPageURL(null));
   }
 }
 

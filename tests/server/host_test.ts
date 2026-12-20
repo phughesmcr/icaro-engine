@@ -9,7 +9,7 @@ import {
 import { qcvm, svQcvm } from "../../src/vm/progs.ts";
 import { pfFopen, pfFputs } from "../../src/vm/builtins/files.ts";
 import { prHeapAlloc } from "../../src/vm/pointer.ts";
-import { USER_FILE_PREFIX } from "../../src/console/console_host.ts";
+import { USER_FILE_PREFIX } from "../../src/console/console_state.ts";
 
 await import("../support/server_calls.ts");
 

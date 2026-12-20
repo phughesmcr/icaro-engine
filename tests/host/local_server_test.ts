@@ -127,3 +127,66 @@ Deno.test("a link forwards the command being run, each argument quoted", () => {
   }
   assertEqual(localServerLink(), null);
 });
+
+Deno.test("listen and maxplayers go to a server in a Worker, and the page listens by the player count", async () => {
+  const { netListenF, maxPlayersF } = await import("../../src/net/commands.ts");
+  const { netState } = await import("../../src/net/globals.ts");
+  const { cbufInit, cbufExecute } = await import("../../src/console/cmd.ts");
+  const sent = [];
+  const link = {
+    command: (text) => sent.push(text),
+    spawn() {},
+    shutdown() {},
+    autosave() {},
+    lastSave: null,
+  };
+  const queued = () => {
+    const lines = [];
+    cbufExecute((line) => lines.push(line.trim()));
+    return lines.join("|");
+  };
+  const view = (active) => ({
+    active,
+    name: "start",
+    maxClients: 4,
+    spawnCount: 1,
+    activeClients: 1,
+  });
+  const listening = netState.listening;
+  cbufInit();
+  setLocalServerLink(view(false), link);
+  try {
+    netState.listening = false;
+    cmdTokenizeString("maxplayers 4");
+    maxPlayersF();
+    assertEqual(sent.join("|"), '"maxplayers" "4"', "forwarded as typed");
+    assertEqual(queued(), "listen 1", "the page's WebRTC driver listens");
+
+    netState.listening = true;
+    cmdTokenizeString("maxplayers 1");
+    maxPlayersF();
+    assertEqual(queued(), "listen 0");
+
+    sent.length = 0;
+    cmdTokenizeString("maxplayers");
+    maxPlayersF();
+    assertEqual(sent.join("|"), '"maxplayers"', "a query is forwarded");
+    assertEqual(queued(), "", "and changes nothing here");
+
+    netState.listening = false;
+    setLocalServerLink(view(true), link);
+    cmdTokenizeString("maxplayers 4");
+    maxPlayersF();
+    assertEqual(queued(), "", "a running game keeps its listening");
+
+    sent.length = 0;
+    cmdTokenizeString("listen 1");
+    netListenF();
+    assertEqual(sent.join("|"), '"listen" "1"');
+    assertEqual(netState.listening, true);
+  } finally {
+    setLocalServerLink(null, null);
+    netState.listening = listening;
+    cbufInit();
+  }
+});

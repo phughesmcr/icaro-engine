@@ -259,7 +259,7 @@ export function cmdIsReservedName(name: string): boolean {
   return name.charCodeAt(0) === 95 && name.charCodeAt(1) === 95; // '_'
 }
 
-/** Creates a fresh, empty `CmdState` instance for isolated console systems. */
+/** Creates a fresh, empty `CmdState` instance (the shared one is created below). */
 export function createCmdState(): CmdState {
   const cmdAlias = new Map<string, CmdAlias>();
   const cmdFunctions = new Map<string, CmdFunction>();

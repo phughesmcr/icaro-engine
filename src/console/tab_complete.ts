@@ -86,7 +86,7 @@ function lowerBound(list: readonly Tab[], name: string): number {
 
 /**
  * QuakeSpasm/Ironwail console tab-completion state and cycling logic.
- * Instantiable for isolated testing; `ConsoleHost` owns the live instance.
+ * Instantiable for isolated testing; `console.ts` holds the live instance.
  */
 export class TabCompleter {
   /**

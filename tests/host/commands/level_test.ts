@@ -3,6 +3,7 @@
 // tests/server/commands/level_test.ts.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import "../../support/page_hooks.ts";
 import { assertEqual } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
 import "../../support/host_commands_client.ts";

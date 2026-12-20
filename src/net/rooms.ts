@@ -1,11 +1,10 @@
 // Origin: Icaro
 // Lobby servers and rooms: which transport, Turnstile, hosting and join links.
 
-import { sysParseLobbyURL } from "../platform/sys.ts";
+import { sysPageParam, sysParseLobbyURL } from "../platform/sys.ts";
 import {
   _browser,
   _netDriverReady,
-  _netPageParam,
   type NetRoomConfig,
   netRtcDriverLevel,
   netWsDriverLevel,
@@ -47,7 +46,7 @@ function _netCheckPageLobby(server: string): string | null {
  * (a crafted link could point the player at an attacker's lobby).
  */
 export function netUnconfirmedLobby(): string | null {
-  const server = _netPageParam("server");
+  const server = sysPageParam("server");
   if (server === null || server.length === 0) return null;
   const lobby = _netCheckPageLobby(server);
   if (lobby === null || lobby === netAcceptedLobby) return null;
@@ -65,7 +64,7 @@ export function netAcceptLobby(lobby: string): void {
  * back to a default).
  */
 export function netLobbyServer(): string | null {
-  const server = _netPageParam("server");
+  const server = sysPageParam("server");
   if (server !== null && server.length > 0) {
     if (netUnconfirmedLobby() !== null) return null;
     return _netCheckPageLobby(server);

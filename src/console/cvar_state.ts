@@ -47,7 +47,7 @@ export interface CvarState {
   changeListener: ((variable: Cvar) => void) | null;
 }
 
-/** Creates a fresh, empty `CvarState` instance for isolated console systems. */
+/** Creates a fresh, empty `CvarState` instance (the shared one is created below). */
 export function createCvarState(): CvarState {
   return {
     cvarVars: new Map(),
