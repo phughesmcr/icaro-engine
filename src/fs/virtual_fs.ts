@@ -1558,20 +1558,33 @@ export class PakFileSystem {
     await this.#ensureOneFile(navname);
   }
 
+  /**
+   * Fetches a map's `.ent` overrides (`<name>.ent` and every `<name>@<crc>.ent`:
+   * the CRC of the map's entity lump isn't known before the map is read) that
+   * a pak holds or a game directory's listing or stored files name, each one's
+   * winning copy in search order. `.ent` is deferred, so nothing else reads
+   * them, and `loadExternalEntities` takes the `@<crc>` copy over the plain one
+   * wherever each is. Not in C.
+   * @see Quakespasm-Spiked Quake/gl_model.c Mod_LoadEntities
+   */
   async #ensureEntFiles(filename: string): Promise<void> {
     const search = filename.toLowerCase();
     if (!search.startsWith("maps/") || !search.endsWith(".bsp")) return;
 
     const base = search.slice(0, -4);
     const names = new Set<string>();
+    const add = (name: string) => {
+      if (!name.endsWith(".ent")) return;
+      if (name === base + ".ent" || name.startsWith(base + "@")) {
+        names.add(name);
+      }
+    };
     for (const { pack } of this.#searchpaths) {
       if (pack === null) continue;
-      for (const { name } of pack.files) {
-        if (!name.endsWith(".ent")) continue;
-        if (name === base + ".ent" || name.startsWith(base + "@")) {
-          names.add(name);
-        }
-      }
+      for (const { name } of pack.files) add(name);
+    }
+    for (const gamedir of this.#gamedirs) {
+      for (const name of gamedir.files.keys()) add(name);
     }
 
     await Promise.all([...names].map((n) => this.#ensureOneFile(n)));
