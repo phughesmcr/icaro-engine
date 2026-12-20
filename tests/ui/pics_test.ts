@@ -3,7 +3,7 @@
 // conback's version stamp (port-inventory gap G7: Draw_CharToConback).
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assertEqual, assertJson } from "../support/assert.ts";
+import { assertEqual, assertJson, assertThrows } from "../support/assert.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import {
   addPic,
@@ -35,6 +35,7 @@ const { PICFLAG_NOLOAD, PICFLAG_WAD } = await import(
 );
 const { d2dList } = await import("../../src/ui/draw2d.ts");
 const pak = await import("../../src/fs/game_files.ts");
+const wad = await import("../../src/fs/wad.ts");
 const { COM_LAZY_PAK_SIZE } = await import("../../src/fs/readers.ts");
 
 Deno.test("Draw_SubPicScaled draws a fraction of the pic into a box with alpha", () => {
@@ -387,4 +388,53 @@ Deno.test("the version string lands in the conback's bottom-right corner", () =>
   const other = new Uint8Array(640 * 400);
   drawConbackVersion(other, 640, 400, solidChars());
   assertEqual(other.some((v) => v !== 0), false, "640x400 conback untouched");
+});
+
+// A WAD2 of 64 bytes of pic data (width 2, height 2) followed by a directory
+// whose lumps carry the given filepos and size
+function damagedWad(lumps) {
+  const infotableofs = 12 + 64;
+  const bytes = new Uint8Array(infotableofs + lumps.length * 32);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x57, 0x41, 0x44, 0x32], 0);
+  view.setInt32(4, lumps.length, true);
+  view.setInt32(8, infotableofs, true);
+  view.setInt32(12, 2, true);
+  view.setInt32(16, 2, true);
+  lumps.forEach(({ name, filepos, size, type }, i) => {
+    const dir = infotableofs + i * 32;
+    view.setInt32(dir, filepos, true);
+    view.setInt32(dir + 4, size, true);
+    view.setInt32(dir + 8, size, true);
+    bytes[dir + 12] = type ?? wad.TYP_QPIC;
+    for (let j = 0; j < name.length; j++) {
+      bytes[dir + 16 + j] = name.charCodeAt(j);
+    }
+  });
+  return bytes.buffer;
+}
+
+Deno.test("a damaged gfx.wad lump is no pic, and does not throw", async () => {
+  const original = pak.comFindFile("gfx.wad").data.slice().buffer;
+  const { _loadCharset } = await import("../../src/ui/text.ts");
+  try {
+    wad.wLoadWadFile(damagedWad([
+      { name: "good", filepos: 12, size: 12 },
+      { name: "negative", filepos: -8, size: 12 },
+      { name: "past", filepos: 1000, size: 12 },
+      { name: "long", filepos: 12, size: 1 << 20 },
+      { name: "short", filepos: 12, size: 7 },
+      { name: "pixels", filepos: 12, size: 11 },
+      { name: "conchars", filepos: 12, size: 12, type: 68 },
+    ]));
+    assertEqual(drawPicFromWad("good").width, 2, "a whole qpic");
+    for (const name of ["negative", "past", "long", "short", "pixels"]) {
+      assertEqual(drawPicFromWad(name), null, name);
+      assertEqual(drawCachePicQC(name, PICFLAG_WAD), null, "QC " + name);
+    }
+    assertThrows(() => _loadCharset(), /conchars/, "a short conchars");
+  } finally {
+    wad.wLoadWadFile(original);
+    drawClearCachePicQC();
+  }
 });
