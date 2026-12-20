@@ -57,6 +57,10 @@ Without a listing, a file is looked for by name, and a reply that is empty, type
 `text/html`, or starts with `<` is the host's fallback page, not the file. Files a
 listing, the disk or the player's storage names are not checked this way.
 
+`src/fs/byte_source.ts` is the one place that tells the player's storage, the disk and
+HTTP apart: reads, the top-level names of a disk folder, and stat. `virtual_fs.ts`
+keeps the rules (listing, probes, search order).
+
 ## Features
 
 | Feature | From | Status | Notes |
