@@ -159,6 +159,25 @@ export async function imageLoadExternal(
 const IMAGE_HEAD_BYTES = 32;
 
 /**
+ * Whether an 18-byte targa header names a type `imageLoadTGA` decodes: 8-bit
+ * paletted with a 24-bit palette of up to 256 entries (type 1), 24 or 32 bit
+ * true colour, raw or run-length coded (types 2 and 10), or 8-bit grayscale
+ * (type 3). The size is not checked.
+ */
+function tgaHeaderOk(head: Uint8Array): boolean {
+  const type = head[2];
+  const pixelSize = head[16];
+  if (type === 1) {
+    return head[1] === 1 && pixelSize === 8 && head[7] === 24 &&
+      (head[5] | (head[6] << 8)) <= 256;
+  }
+  if (type === 2 || type === 10) {
+    return head[1] === 0 && (pixelSize === 32 || pixelSize === 24);
+  }
+  return type === 3 && head[1] === 0 && pixelSize === 8;
+}
+
+/**
  * Not in the C: the size an image file's first bytes (`IMAGE_HEAD_BYTES`)
  * give, for a `.png` or a `.tga` that `imageLoadTGA` would decode (`.jpg` and
  * `.pcx` give null, as does anything it would refuse).
@@ -186,17 +205,11 @@ export function imageHeaderSize(
   }
   if (filename.endsWith(".tga")) {
     if (head.length < 18) return null;
-    const type = head[2];
-    const pixelSize = head[16];
-    const ok = type === 1 ?
-      head[1] === 1 && pixelSize === 8 && head[7] === 24 &&
-      (head[5] | (head[6] << 8)) <= 256 :
-      type === 2 || type === 10 ?
-      head[1] === 0 && (pixelSize === 32 || pixelSize === 24) :
-      type === 3 && head[1] === 0 && pixelSize === 8;
     const width = head[12] | (head[13] << 8);
     const height = head[14] | (head[15] << 8);
-    return ok && width > 0 && height > 0 ? { width, height } : null;
+    return tgaHeaderOk(head) && width > 0 && height > 0 ?
+      { width, height } :
+      null;
   }
   return null;
 }
@@ -365,7 +378,6 @@ export function imageLoadTGA(
   }
 
   const idLength = buf[0];
-  const colormapType = buf[1];
   const imageType = buf[2];
   // colormap_index (buf[ 3 ], buf[ 4 ]) is unused, as in QuakeSpasm
   const colormapLength = buf[5] | (buf[6] << 8);
@@ -381,42 +393,29 @@ export function imageLoadTGA(
     return null;
   }
 
-  let tgaType: TgaImageType;
-  if (imageType === 1) {
-    if (
-      colormapType !== 1 || pixelSize !== 8 || colormapSize !== 24 ||
-      colormapLength > 256
-    ) {
+  if (!tgaHeaderOk(buf)) {
+    if (imageType === 1) {
       conPrintf(
         "Image_LoadTGA: " + loadfilename + " has an " + colormapSize +
           "bit palette\n",
       );
-      return null;
-    }
-    tgaType = 1;
-  } else if (imageType === 2 || imageType === 10) {
-    if (colormapType !== 0 || (pixelSize !== 32 && pixelSize !== 24)) {
+    } else if (imageType === 2 || imageType === 10) {
       conPrintf(
         "Image_LoadTGA: " + loadfilename + " is not a 24bit or 32bit targa\n",
       );
-      return null;
-    }
-    tgaType = imageType;
-  } else if (imageType === 3) {
-    if (colormapType !== 0 || pixelSize !== 8) {
+    } else if (imageType === 3) {
       conPrintf(
         "Image_LoadTGA: " + loadfilename + " is not a 8bit grayscale targa\n",
       );
-      return null;
+    } else {
+      conPrintf(
+        "Image_LoadTGA: " + loadfilename +
+          " is not a type 2, 3, or 10 targa (" + imageType + ")\n",
+      );
     }
-    tgaType = 3;
-  } else {
-    conPrintf(
-      "Image_LoadTGA: " + loadfilename +
-        " is not a type 2, 3, or 10 targa (" + imageType + ")\n",
-    );
     return null;
   }
+  const tgaType = imageType as TgaImageType;
 
   const columns = width;
   const rows = height;

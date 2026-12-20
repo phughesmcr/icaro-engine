@@ -122,7 +122,7 @@ export class ConsoleSystem {
     });
     this.cvars.setHooks({
       cmdExists: (name) => this.cmds.exists(name),
-      getCmdLine: () => this.cmds.line,
+      getCmdLine: () => this.cmds.state.line,
       isFromServer: () => this.cmds.fromServer(),
       getTextSource: () => this.cmds.textSource(),
     });

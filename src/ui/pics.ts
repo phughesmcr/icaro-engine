@@ -372,7 +372,7 @@ const _qcpics = new Map<string, QCPic>();
 
 /** Whether the bytes hold a whole qpic: int32 width, height, then pixels */
 function _isQPic(data: Uint8Array, offset: number, size: number): boolean {
-  if (size < 8 || offset + size > data.byteLength) return false;
+  if (offset < 0 || size < 8 || offset + size > data.byteLength) return false;
 
   const view = new DataView(data.buffer, data.byteOffset + offset, 8);
   const width = view.getInt32(0, true);
@@ -727,10 +727,20 @@ export function drawPicFromWad(name: string): GLPic | null {
     return null;
   }
 
+  // W_GetLumpName and Draw_PicFromWad take a lump's filepos and size on trust
+  // (WinQuake wad.c, QuakeSpasm wad.c), so a damaged gfx.wad reads out of
+  // bounds there. Here a lump that doesn't hold a whole qpic is not found,
+  // like a missing one, as Draw_CachePic's qpic check does for CSQC.
+  if (!_isQPic(lump.data, lump.offset, lump.size)) {
+    conPrintf("Draw_PicFromWad: " + name + " is not a valid pic\n");
+    return null;
+  }
+
   // Parse GLPic header from WAD lump data
   const view = new DataView(
     lump.data.buffer,
     lump.data.byteOffset + lump.offset,
+    8,
   );
   const width = view.getInt32(0, true);
   const height = view.getInt32(4, true);
