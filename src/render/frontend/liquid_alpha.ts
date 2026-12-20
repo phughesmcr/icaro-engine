@@ -3,16 +3,18 @@
 
 import {
   type Model,
-  r_lavaalpha,
-  r_slimealpha,
-  r_telealpha,
   SURF_DRAWLAVA,
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
   SURF_DRAWWATER,
 } from "../../sim/model/types.ts";
 import { ComParser } from "../../util/tokenize.ts";
-import { r_wateralpha } from "./refdef.ts";
+import {
+  r_lavaalpha,
+  r_slimealpha,
+  r_telealpha,
+  r_wateralpha,
+} from "./refdef.ts";
 
 // Liquid alpha
 //

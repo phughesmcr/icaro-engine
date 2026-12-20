@@ -22,8 +22,8 @@ import { cvarSetValue } from "../../../src/console/cvar.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { SOLID_NOT, SOLID_PORTAL } from "../../../src/sim/limits.ts";
 import { angleVectors } from "../../../src/sim/mathlib.ts";
-import { MOVE_NOMONSTERS } from "../../../src/sim/trace.ts";
-import { svMove } from "../../../src/sim/world.ts";
+import { MOVE_NOMONSTERS, Trace } from "../../../src/sim/trace.ts";
+import { svMoveInto } from "../../../src/sim/world.ts";
 import { edFindField } from "../../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../../src/vm/opcodes.ts";
@@ -281,7 +281,7 @@ Deno.test("portal: a second colour pairs with the first, not over it, and traces
   for (const p of [a, b]) {
     const y = p.v.origin[1];
     const zero = new Float32Array(3);
-    const trace = svMove(
+    const trace = svMoveInto(
       sv.world,
       Float32Array.of(512, y, 64),
       zero,
@@ -289,6 +289,7 @@ Deno.test("portal: a second colour pairs with the first, not over it, and traces
       Float32Array.of(1100, y, 64),
       MOVE_NOMONSTERS,
       null,
+      new Trace(),
     );
     assert(trace.ent === p, "the trace hits the portal");
   }

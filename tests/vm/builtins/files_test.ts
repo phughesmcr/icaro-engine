@@ -54,6 +54,14 @@ import {
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs.ts";
 import { USER_FILE_PREFIX } from "../../../src/console/console_host.ts";
+import {
+  prHeapAlloc,
+  prHeapClear,
+  PRPointerError,
+  prPtrGetU8,
+  prPtrGlobal,
+  prPtrSetU8,
+} from "../../../src/vm/pointer.ts";
 
 const READ = 0, APPEND = 1, WRITE = 2;
 
@@ -73,6 +81,7 @@ function setup() {
   localStorage.clear();
   return () => {
     prCloseFiles();
+    prHeapClear();
     localStorage.clear();
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
@@ -190,6 +199,13 @@ Deno.test("a file left open is saved when the progs' files are closed", () => {
 });
 
 // Calls a builtin: a string is a string offset, a number a float, { i } an int
+// n bytes at a pointer, as text
+function heapText(p, n) {
+  let text = "";
+  for (let i = 0; i < n; i++) text += String.fromCharCode(prPtrGetU8(p + i));
+  return text;
+}
+
 function call(fn, ...args) {
   qcvm.prArgc = args.length;
   args.forEach((arg, i) => {
@@ -260,15 +276,16 @@ Deno.test("fseek, fsize, fread and fwrite move through a file's bytes", () => {
     );
 
     const input = open("bin.dat", READ);
-    const into = prAppendString("........");
+    const into = prHeapAlloc(8);
+    for (let i = 0; i < 8; i++) prPtrSetU8(into + i, 0x2e);
     assertEqual(callInt(pfFread, input, { i: into }, { i: 3 }), 3);
-    assertEqual(prGetString(into), "abX.....", "read into the string table");
+    assertEqual(heapText(into, 8), "abX.....", "read into the heap");
     assertEqual(callInt(pfFread, input, { i: into }, { i: 8 }), 3, "the rest");
     assertEqual(callInt(pfFseek, input, { i: 1 }), 6, "at the end");
     assertEqual(callInt(pfFread, input, { i: into }, { i: 2 }), 2);
     assertEqual(
-      prGetString(into),
-      "bX",
+      heapText(into, 3),
+      "bX\0",
       "an offset of 0 writes at the pointer",
     );
     assertEqual(
@@ -284,6 +301,133 @@ Deno.test("fseek, fsize, fread and fwrite move through a file's bytes", () => {
     assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 6);
     assertEqual(qcvm.prGlobalsInt[OFS_RETURN + 1], 0);
     close(again);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("fread and fwrite take a memalloc pointer, and a pointer into the globals", () => {
+  const restore = setup();
+
+  try {
+    const out = open("heap.dat", WRITE);
+    const p = prHeapAlloc(16);
+    for (let i = 0; i < 6; i++) prPtrSetU8(p + 4 + i, 0x41 + i);
+    assertEqual(callInt(pfFwrite, out, { i: p }, { i: 6 }, { i: 4 }), 6);
+    close(out);
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/heap.dat"),
+      "ABCDEF",
+    );
+
+    const input = open("heap.dat", READ);
+    const q = prHeapAlloc(16);
+    assertEqual(callInt(pfFread, input, { i: q }, { i: 4 }, { i: 2 }), 4);
+    assertEqual(heapText(q, 8), "\0\0ABCD\0\0", "dstoffset moves the start");
+    close(input);
+
+    // an &global: the bytes of the globals
+    qcvm.prGlobalsInt[40] = 0x44434241;
+    const again = open("heap.dat", WRITE);
+    assertEqual(
+      callInt(pfFwrite, again, { i: prPtrGlobal(40 * 4) }, { i: 4 }),
+      4,
+    );
+    close(again);
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/heap.dat"),
+      "ABCD",
+    );
+
+    const back = open("heap.dat", READ);
+    assertEqual(
+      callInt(pfFread, back, { i: prPtrGlobal(41 * 4) }, { i: 4 }),
+      4,
+    );
+    assertEqual(qcvm.prGlobalsInt[41], 0x44434241);
+    close(back);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("fread writes only into a temporary string, never the rest of the string table", () => {
+  const restore = setup();
+
+  try {
+    const w = open("src.dat", WRITE);
+    puts(w, "abcdefgh");
+    close(w);
+    const input = open("src.dat", READ);
+
+    // a string the program holds: refused, and the bytes are untouched
+    const held = prAppendString("........");
+    assertEqual(held >= 1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH, true);
+    let thrown = null;
+    try {
+      call(pfFread, input, { i: held }, { i: 3 });
+    } catch (e) {
+      thrown = e;
+    }
+    assertEqual(thrown instanceof PRPointerError, true, "refused");
+    assertEqual(prGetString(held), "........", "not written");
+
+    // the first byte of the string table too
+    thrown = null;
+    try {
+      call(pfFread, input, { i: 1 + 0 }, { i: 1 << 20 });
+    } catch (e) {
+      thrown = e;
+    }
+    assertEqual(thrown instanceof PRPointerError, true, "past the buffers");
+
+    // a temporary string's buffer is allowed
+    assertEqual(callInt(pfFread, input, { i: 1 }, { i: 3 }), 3);
+    assertEqual(heapText(1, 3), "abc", "written into a temp string");
+    close(input);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("fread and fwrite refuse a pointer that names no memory", () => {
+  const restore = setup();
+
+  try {
+    const w = open("src.dat", WRITE);
+    puts(w, "abcdefgh");
+    close(w);
+    const input = open("src.dat", READ);
+    const out = open("bad.dat", WRITE);
+    const heap = prHeapAlloc(8);
+    const bad = [
+      [0x20000000 + (1 << 24), 1], // past the heap
+      [heap, 1 << 24], // a block that runs off it
+      [0x30000000, 1], // a region with nothing in it
+      [0x10000000 + 64 * 4, 1], // past the globals
+      [heap, -1],
+    ];
+    for (const [ptr, n] of bad) {
+      for (const fn of [pfFread, pfFwrite]) {
+        const handle = fn === pfFread ? input : out;
+        let thrown = null;
+        try {
+          call(fn, handle, { i: ptr }, { i: n });
+        } catch (e) {
+          thrown = e;
+        }
+        assertEqual(
+          thrown !== null,
+          true,
+          "refused " + ptr.toString(16) + "," + n,
+        );
+      }
+    }
+    assertEqual(
+      callInt(pfFread, input, { i: heap }, { i: 8 }),
+      8,
+      "still reads",
+    );
   } finally {
     restore();
   }

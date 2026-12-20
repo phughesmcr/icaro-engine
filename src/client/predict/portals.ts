@@ -141,7 +141,7 @@ export function clAddPortals(state: PlayerMove, pak: PacketEntities): void {
 }
 
 /**
- * pmove's portal transform on the client (pmove.ts PortalTransform): the
+ * pmove's portal transform on the client (pmove.ts PortalTransformFn): the
  * half turn about up from the portal whose info is `info` to its partner
  * (portal_pair.ts), for the origin and the three directions, in place. False
  * for a portal not in the list or with no partner.

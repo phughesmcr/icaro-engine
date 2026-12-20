@@ -15,7 +15,7 @@ import {
   svHullPointContents,
   svInitBoxHull,
   svLinkEdict,
-  svMove,
+  svMoveInto,
   svRecursiveHullCheck,
   svTestEntityPosition,
   svUnlinkEdict,
@@ -649,7 +649,7 @@ Deno.test("SV_RecursiveHullCheck stops at the start for a NaN end instead of han
 // A point trace along +x from the origin
 function traceAlongX(passedict = null) {
   const zero = new Float32Array(3);
-  return svMove(
+  return svMoveInto(
     sv.world,
     zero,
     zero,
@@ -657,6 +657,7 @@ function traceAlongX(passedict = null) {
     new Float32Array([200, 0, 0]),
     0, // MOVE_NORMAL
     passedict,
+    new Trace(),
   );
 }
 
@@ -864,7 +865,7 @@ Deno.test("a trace that starts inside an entity keeps a nearer hit, whichever is
       const name = doorFirst ? "door linked first" : "floor linked first";
       const start = new Float32Array(3);
       const end = new Float32Array([200, 0, 0]);
-      const trace = svMove(
+      const trace = svMoveInto(
         sv.world,
         start,
         mover.v.mins,
@@ -872,6 +873,7 @@ Deno.test("a trace that starts inside an entity keeps a nearer hit, whichever is
         end,
         0,
         mover,
+        new Trace(),
       );
       assert(trace.ent === floor, `${name}: the floor`);
       assertNear(trace.fraction, 0.42, 0.002, `${name}: fraction`);
@@ -880,7 +882,7 @@ Deno.test("a trace that starts inside an entity keeps a nearer hit, whichever is
       assert(trace.startsolid, `${name}: still starts inside the door`);
 
       // and out of the door and away from the floor, nothing stops it
-      const away = svMove(
+      const away = svMoveInto(
         sv.world,
         start,
         mover.v.mins,
@@ -888,6 +890,7 @@ Deno.test("a trace that starts inside an entity keeps a nearer hit, whichever is
         new Float32Array([-50, 0, 0]),
         0,
         mover,
+        new Trace(),
       );
       assertEqual(away.fraction, 1, `${name}: free to leave`);
       assert(away.ent === door, `${name}: the door, as it starts inside it`);
@@ -915,7 +918,7 @@ Deno.test("a missile that starts inside a monster's box still touches it with a 
     setBox(wall, [40, 0, 0], 4);
     wall.v.solid = SOLID_BBOX;
     for (const e of [wall, monster]) svLinkEdict(sv.world, e, false);
-    const trace = svMove(
+    const trace = svMoveInto(
       sv.world,
       missile.v.origin,
       missile.v.mins,
@@ -923,6 +926,7 @@ Deno.test("a missile that starts inside a monster's box still touches it with a 
       new Float32Array([110, 0, 0]),
       MOVE_MISSILE,
       missile,
+      new Trace(),
     );
     assert(trace.startsolid, "starts inside the expanded box");
     assert(trace.ent === monster, "names the monster, as id's does");
@@ -975,9 +979,27 @@ Deno.test("two worlds link their own edicts: a trace in one never meets the othe
 
     const zero = new Float32Array(3);
     const end = new Float32Array([200, 0, 0]);
-    const here = svMove(sv.world, zero, zero, zero, end, 0, null);
+    const here = svMoveInto(
+      sv.world,
+      zero,
+      zero,
+      zero,
+      end,
+      0,
+      null,
+      new Trace(),
+    );
     assertEqual(here.ent, ent, "the server's world meets it");
-    const there = svMove(other, zero, zero, zero, end, 0, null);
+    const there = svMoveInto(
+      other,
+      zero,
+      zero,
+      zero,
+      end,
+      0,
+      null,
+      new Trace(),
+    );
     assertEqual(there.ent, null, "the other world doesn't");
     assertEqual(there.fraction, 1, "and the move runs its length");
     assertEqual(
@@ -1036,7 +1058,7 @@ function setupPortalWall(impulse = 128) {
 
 function traceAt(y, type, passedict = null) {
   const zero = new Float32Array(3);
-  return svMove(
+  return svMoveInto(
     sv.world,
     new Float32Array([0, y, 0]),
     zero,
@@ -1044,6 +1066,7 @@ function traceAt(y, type, passedict = null) {
     new Float32Array([200, y, 0]),
     type,
     passedict,
+    new Trace(),
   );
 }
 
@@ -1113,7 +1136,7 @@ Deno.test("a portal's brushes are clipped by a box trace's origin only", () => {
       ent.v.modelindex = 2;
       sv.models[2] = halfSpaceModel();
       svLinkEdict(sv.world, ent, false);
-      const trace = svMove(
+      const trace = svMoveInto(
         sv.world,
         new Float32Array([0, 0, 0]),
         new Float32Array([-16, -16, -16]),
@@ -1121,6 +1144,7 @@ Deno.test("a portal's brushes are clipped by a box trace's origin only", () => {
         new Float32Array([200, 0, 0]),
         MOVE_NORMAL,
         null,
+        new Trace(),
       );
       assert(trace.ent === ent, `solid ${solid}: hits it`);
       // the fixture's hulls aren't grown for a box, so a box clips 16 past
@@ -1146,7 +1170,7 @@ Deno.test("an entity in a portal's hole still blocks a trace", () => {
     for (const x of [111.9, 120]) {
       box.v.origin.set([x, 0, 0]);
       svLinkEdict(sv.world, box, false);
-      const trace = svMove(
+      const trace = svMoveInto(
         sv.world,
         box.v.origin,
         box.v.mins,
@@ -1154,6 +1178,7 @@ Deno.test("an entity in a portal's hole still blocks a trace", () => {
         new Float32Array([x, 40, 0]),
         MOVE_NORMAL,
         box,
+        new Trace(),
       );
       assert(trace.ent === block, `x ${x}: the block (${trace.ent?.index})`);
       assertNear(trace.endpos[1], 26, 0.1, `x ${x}: at the block`);
@@ -1173,7 +1198,7 @@ Deno.test("a point trace crosses a portal's plane, or ends in its hole", () => {
 
     // into the hole, short of the plane: nothing stops it
     const zero = new Float32Array(3);
-    const short = svMove(
+    const short = svMoveInto(
       sv.world,
       new Float32Array([0, 0, 0]),
       zero,
@@ -1181,6 +1206,7 @@ Deno.test("a point trace crosses a portal's plane, or ends in its hole", () => {
       new Float32Array([128.1, 0, 0]),
       MOVE_NORMAL,
       null,
+      new Trace(),
     );
     assertEqual(short.fraction, 1, "short: the whole way");
     assert(short.ent === null, `short: hits nothing (${short.ent?.index})`);
@@ -1190,7 +1216,7 @@ Deno.test("a point trace crosses a portal's plane, or ends in its hole", () => {
 Deno.test("a box in a portal's hole stops at its side", () => {
   withSavedServer(() => {
     const { world } = setupPortalWall();
-    const trace = svMove(
+    const trace = svMoveInto(
       sv.world,
       new Float32Array([120, 0, 0]),
       new Float32Array([-16, -16, -24]),
@@ -1198,6 +1224,7 @@ Deno.test("a box in a portal's hole stops at its side", () => {
       new Float32Array([120, 100, 0]),
       MOVE_NORMAL,
       null,
+      new Trace(),
     );
     // the hole's side, 24 in from its edge, is the box's 16 and 8 to spare
     assert(trace.ent === world, "the wall");
