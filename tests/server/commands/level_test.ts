@@ -134,11 +134,11 @@ Deno.test("a level change before a reconnect's spawn puts the player in the new 
 
 Deno.test("reconnect in a loaded game keeps its pause", () => {
   sv.loadgame = true;
-  sv.paused = 1;
+  sv.paused = true;
   try {
     svReconnect();
     local.signon();
-    assertEqual(sv.paused, 1, "the pause");
+    assertEqual(sv.paused, true, "the pause");
   } finally {
     sv.loadgame = false;
     sv.paused = false;
@@ -201,7 +201,7 @@ Deno.test("reconnect brings back a pause and an intermission", () => {
     client.edict.v.v_angle[0] = 0;
     const extra = (message) => message.slice(neither.length).join();
 
-    sv.paused = 1;
+    sv.paused = true;
     assertEqual(extra(rejoin()), [svc_setpause, 1].join(), "the pause");
     sv.paused = false;
 

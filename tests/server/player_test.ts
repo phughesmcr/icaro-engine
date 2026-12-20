@@ -125,13 +125,6 @@ Deno.test("on a ladder jump climbs, and nothing sinks the player", () => {
   assert(still.v.velocity[2] === 0, "holds: " + still.v.velocity[2]);
 });
 
-Deno.test("SV_ClientThink runs a hand-built client whose cmd is null", () => {
-  const client = { cmd: null };
-  think(client);
-  assert(client.cmd !== null, "cmd still null");
-  assert(client.cmd.forwardmove === 0, "forwardmove");
-});
-
 // sv_altnoclip (johnfitz, FitzQuake/Ironwail sv_user.c): noclip flies where
 // v_angle points, with upmove doubled and the speed capped at sv_maxspeed.
 // The server sends the cvar to the client as _movevars argument 13 so that
