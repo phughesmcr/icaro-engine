@@ -39,6 +39,7 @@
 import { conPrintf, conWarning } from "../../console/print.ts";
 import { USER_FILE_PREFIX } from "../../console/console_state.ts";
 import { comFindFile, comModDirs } from "../../fs/game_files.ts";
+import { decodeLatin1 } from "../../fs/pak_format.ts";
 import {
   storageGetSetting,
   storageListSettingKeys,
@@ -257,11 +258,7 @@ function prReadFile(path: string, written: boolean): string | null {
     }
   }
   if (found !== null) {
-    let text = "";
-    for (let i = 0; i < found.size; i++) {
-      text += String.fromCharCode(found.data[i]);
-    }
-    return text;
+    return decodeLatin1(found.data.subarray(0, found.size));
   }
   return written === true ? storageGetSetting(prFileKey(null, path)) : null;
 }

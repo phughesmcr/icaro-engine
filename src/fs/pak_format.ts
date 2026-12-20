@@ -208,13 +208,18 @@ const LATIN1_CHUNK = 8192;
 export function decodeLatin1(bytes: Uint8Array): string {
   const len = bytes.length;
   if (len === 0) return "";
+  // apply, not a spread: it takes the array's elements without an iterator,
+  // which is several times faster on a megabyte
   if (len <= LATIN1_CHUNK) {
-    return String.fromCharCode(...bytes);
+    return String.fromCharCode.apply(null, bytes as unknown as number[]);
   }
   let out = "";
   for (let i = 0; i < len; i += LATIN1_CHUNK) {
     const end = i + LATIN1_CHUNK < len ? i + LATIN1_CHUNK : len;
-    out += String.fromCharCode(...bytes.subarray(i, end));
+    out += String.fromCharCode.apply(
+      null,
+      bytes.subarray(i, end) as unknown as number[],
+    );
   }
   return out;
 }

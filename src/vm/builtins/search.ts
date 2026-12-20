@@ -27,6 +27,7 @@ import {
   comListGameDirs,
 } from "../../fs/game_files.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_PARM3, OFS_RETURN } from "../opcodes.ts";
+import { decodeLatin1 } from "../../fs/pak_format.ts";
 import { prWildcmp } from "../string_buffer.ts";
 import {
   prGlobalFloat,
@@ -198,11 +199,10 @@ export function pfSearchFopen(): void {
   if (entry === null) return;
   const found = comFindFile(entry.name);
   if (found === null) return;
-  let text = "";
-  for (let i = 0; i < found.size; i++) {
-    text += String.fromCharCode(found.data[i]);
-  }
-  prSetGlobalFloat(OFS_RETURN, prOpenText(text));
+  prSetGlobalFloat(
+    OFS_RETURN,
+    prOpenText(decodeLatin1(found.data.subarray(0, found.size))),
+  );
 }
 
 /**
