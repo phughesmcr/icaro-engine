@@ -263,17 +263,6 @@ export function svExpireHeldClients(): void {
   }
 }
 
-/** True if a and b are the same bytes, in time that doesn't depend on them. */
-export function svSecretsEqual(
-  a: Uint8Array | null,
-  b: Uint8Array | null,
-): boolean {
-  if (a === null || b === null || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-  return diff === 0;
-}
-
 /**
  * Tell all the clients that the server is changing levels
  * @see WinQuake/sv_main.c SV_SendReconnect

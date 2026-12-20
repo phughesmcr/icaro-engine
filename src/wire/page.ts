@@ -27,5 +27,9 @@ export function wirePagePorts(client: ClientPorts): void {
   });
   hostServerState.server = pageServer;
   hostServerCmdsInstall(pageServerCmds);
-  wireHostPorts(client, { sv: null, svs: null });
+  wireHostPorts(client, {
+    sv: null,
+    svs: null,
+    holdsPlace: () => false,
+  });
 }

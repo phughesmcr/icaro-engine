@@ -22,6 +22,8 @@ import { createSessionSlots } from "../../src/platform/session_slots.ts";
 /** The part of a driver's connection the accept path reads and writes. */
 export interface ServerConnection {
   address: string;
+  /** The transport is gone: a pending socket of it claims no place. */
+  dead?: boolean;
   /** Game-facing state: false once the connection is dead or closing. */
   connected: boolean;
   sock: QSocket | null;
@@ -76,6 +78,11 @@ export interface SessionReservation {
   endHandshake(): void;
   /** The session has closed: frees both slots. Later calls do nothing. */
   release(): void;
+}
+
+/** A pending socket whose transport has died claims no place. */
+function _pendingLive(sock: QSocket): boolean {
+  return (sock.driverdata as ServerConnection | null)?.dead !== true;
 }
 
 /**
@@ -147,7 +154,10 @@ export class ServerAccept<C extends ServerConnection> {
 
   /** A socket from the engine for a new session, or null when full. */
   newSocket(secret: Uint8Array | null = null): QSocket | null {
-    if (this.allocator === null || netSecretPending(this.pending, secret)) {
+    if (
+      this.allocator === null ||
+      netSecretPending(this.pending, secret, _pendingLive)
+    ) {
       return null; // or a second claim on a place already waiting
     }
     return this.allocator(this.pending.length, secret);

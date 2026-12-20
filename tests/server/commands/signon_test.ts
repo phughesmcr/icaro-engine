@@ -9,8 +9,11 @@ import { svExecuteUserCommand } from "../../../src/server/client_messages.ts";
 import { Client, DropHold, sv, svs } from "../../../src/server/state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import { NET_LOST_TIMEOUT } from "../../../src/net/framing.ts";
-import { netNewQSocket } from "../../../src/net/socket_pool.ts";
-import { netFreeQSocket } from "../../../src/net/socket_pool.ts";
+import {
+  netFreeQSocket,
+  netNewQSocket,
+  netSecretRefused,
+} from "../../../src/net/socket_pool.ts";
 import { svShutdownServer } from "../../../src/server/host.ts";
 import { prGetString, qcvm } from "../../../src/vm/progs.ts";
 import {
@@ -23,7 +26,7 @@ import { cmdExecuteString } from "../../../src/console/cmd.ts";
 import { conSetPrintFunctions } from "../../../src/console/print.ts";
 import { sprintf } from "../../../src/console/sprintf.ts";
 import { cvarSet } from "../../../src/console/cvar.ts";
-import { svStartSignon } from "../../../src/server/signon.ts";
+import { svHoldsPlace, svStartSignon } from "../../../src/server/signon.ts";
 import { svDropClient } from "../../../src/server/client_drop.ts";
 import { SOLID_NOT } from "../../../src/sim/limits.ts";
 import {
@@ -486,6 +489,15 @@ Deno.test("another client can't take a held place: not by name, with no secret o
   }
 });
 
+Deno.test("svHoldsPlace names a held or connected client's secret, and no other", () => {
+  joinAs(SECRET_A);
+  assert(svHoldsPlace(SECRET_A.slice()), "connected");
+  lose();
+  assert(svHoldsPlace(SECRET_A.slice()), "held");
+  assert(!svHoldsPlace(SECRET_B), "another secret");
+  assert(!svHoldsPlace(null), "no secret");
+});
+
 Deno.test("a client the server hasn't noticed is gone takes its place back at once", () => {
   joinAs(SECRET_A);
   const old = peer.client.netconnection;
@@ -706,15 +718,11 @@ Deno.test("status marks a held player, and kick from the console ends the hold a
   const kept = peer.client.hold.secret!.slice();
   netState.netRefusedSecrets.length = 0;
   consoleOutput("kick wanderer");
-  // for every transport: no socket is made for a hello that carries it
-  assertEquals(netNewQSocket(1, 0, kept), null, "its hello is refused");
-  const other = netNewQSocket(1, 0, SECRET_B);
-  assert(other !== null, "another's is not");
-  netFreeQSocket(other!);
+  // a driver turns away a hello that carries it, before it makes a socket
+  assert(netSecretRefused(kept), "its hello is refused");
+  assert(!netSecretRefused(SECRET_B), "another's is not");
   netForgetRefused(); // the server ends
-  const again = netNewQSocket(1, 0, kept);
-  assert(again !== null, "forgotten when the server ends");
-  netFreeQSocket(again!);
+  assert(!netSecretRefused(kept), "forgotten when the server ends");
   assert(!peer.client.hold.held, "the hold ended");
   assertEquals(peer.client.hold.secret, null, "its secret is forgotten");
   assertEquals(edict.v.solid, SOLID_NOT, "ClientDisconnect ran");

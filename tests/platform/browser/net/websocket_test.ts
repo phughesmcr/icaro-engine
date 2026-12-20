@@ -30,6 +30,9 @@ const { netRegisterBrowserTransports } = await import(
 netRegisterBrowserTransports();
 const net = await import("../../../../src/net/socket.ts");
 const net_framing = await import("../../../../src/net/framing.ts");
+const { netResumeRoom, netResumeSecret } = await import(
+  "../../../../src/net/resume_secret.ts"
+);
 const { svReadClientMessage } = await import(
   "../../../../src/server/client_messages.ts"
 );
@@ -447,6 +450,60 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
 
     client.wsClose(first.sock);
   } finally {
+    await teardown();
+  }
+});
+
+// What `kick` does to a held player (netRefuseSecret): it has no connection,
+// so its secret stays out, and its next hello gets the same reply as WebRTC's
+Deno.test("WS: a refused secret is told it was removed, and its client stops retrying", async () => {
+  const teardown = setupServer({ maxclients: 1, sockets: 10 });
+  const giveUp = net_framing.netPort.giveUpReconnect;
+  const gaveUp = [];
+  net_framing.netPort.giveUpReconnect = (reason) => gaveUp.push(reason) > 0;
+  try {
+    const first = await connectClient();
+    const free = freeSocketCount();
+    const secret = netResumeSecret(netResumeRoom("ws://127.0.0.1:4433"));
+    netMain.netRefuseSecret(secret);
+
+    // the room is full too: "removed" comes before "Server is full", which a
+    // joiner would retry
+    const session = openServerSession();
+    session.pair.client.readyState = OPEN;
+    session.pair.client.send(net_framing.netBuildHello(secret));
+    await waitFor(() => session.pair.server.sent.length === 1, 1000, "reply");
+    const reply = net_framing.netParseHandshakeReply(
+      session.pair.server.sent[0],
+    );
+    assertEqual(reply.status, net_framing.HANDSHAKE_REJECT, "refused");
+    assertEqual(reply.reason, net_framing.NET_REMOVED_REASON, "removed");
+    assertEqual(freeSocketCount(), free, "no socket taken");
+
+    // the client side: a quiet retry ends, a typed connect has none to end
+    for (const quiet of [false, true]) {
+      socketFactory = (url) => {
+        const { pair } = openServerSession(url);
+        pair.client.open();
+        return pair.client;
+      };
+      const watch = watchConnectFailure(quiet);
+      const { output } = await captureOutput(async () => {
+        try {
+          return await client.wsConnect("ws://127.0.0.1:4433");
+        } finally {
+          watch.restore();
+        }
+      });
+      assert(output.includes(net_framing.NET_REMOVED_REASON), output);
+      assertEqual(gaveUp.length, quiet ? 1 : 0, "quiet " + quiet);
+    }
+
+    netMain.netForgetRefused();
+    client.wsClose(first.sock);
+  } finally {
+    net_framing.netPort.giveUpReconnect = giveUp;
+    netMain.netForgetRefused();
     await teardown();
   }
 });

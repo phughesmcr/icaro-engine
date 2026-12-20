@@ -33,6 +33,7 @@ import {
 import {
   NET_MAXMESSAGE,
   NET_PACKET_HEADER_BYTES,
+  NET_REMOVED_REASON,
   netMessage,
   netPort,
   WS_CHANNEL_BYTES,
@@ -574,6 +575,9 @@ async function _wsConnectDirect(
       conPrintf("Server refused connection: " + reply.reason + "\n");
       _wsCloseSocket(socket, attempt);
       socket = null;
+      if (attempt.quiet === true && reply.reason === NET_REMOVED_REASON) {
+        netPort.giveUpReconnect(reply.reason); // no retry will get in
+      }
       return netFailConnect(reply.reason, attempt.quiet, true);
     }
 

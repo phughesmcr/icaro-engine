@@ -5,10 +5,9 @@ import {
   svDropClient,
   svExpireHeldClients,
   svHoldClient,
-  svSecretsEqual,
 } from "./client_drop.ts";
 import { svTeleportReset } from "./teleport.ts";
-import type { SizeBufLike } from "../net/framing.ts";
+import { netSecretsEqual, type SizeBufLike } from "../net/framing.ts";
 import { createMovevars, type Movevars } from "../sim/pmove/pmove.ts";
 import { svPlayerGravity } from "./pmove_driver.ts";
 import { conDPrintf } from "../console/print.ts";
@@ -409,16 +408,35 @@ interface HeldPlace {
 }
 
 /**
- * The client whose place secret is: held, or still connected but silent, in
- * which case its old connection is closed and handed over at once (a reload
- * or a network change leaves it up until net_messagetimeout). Compares every
- * client with no early exit. Null when it is nobody's.
+ * Index of the client whose place secret is, held or still connected, or -1.
+ * Compares every client with no early exit. The one matching rule: svFindPlace
+ * and svHoldsPlace both use it.
  */
-function svFindPlace(secret: Uint8Array | null): number {
+function svPlaceIndex(secret: Uint8Array | null): number {
   let found = -1;
   for (let i = 0; i < svs.maxclients; i++) {
-    if (svSecretsEqual(svs.clients[i].hold.secret, secret)) found = i;
+    if (netSecretsEqual(svs.clients[i].hold.secret, secret)) found = i;
   }
+  return found;
+}
+
+/**
+ * Web-only: whether secret names a place the server holds or still has
+ * connected. The net layer asks (NetPort.holdsPlace) so a full room lets its
+ * guest in to take that place back.
+ */
+export function svHoldsPlace(secret: Uint8Array | null): boolean {
+  return svPlaceIndex(secret) !== -1;
+}
+
+/**
+ * The client whose place secret is: held, or still connected but silent, in
+ * which case its old connection is closed and handed over at once (a reload
+ * or a network change leaves it up until net_messagetimeout). Null when it is
+ * nobody's.
+ */
+function svFindPlace(secret: Uint8Array | null): number {
+  const found = svPlaceIndex(secret);
   if (found === -1) return -1;
 
   const old = svs.clients[found];

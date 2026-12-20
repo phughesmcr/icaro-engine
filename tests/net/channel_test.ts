@@ -10,6 +10,7 @@ import {
   netChannelParseHandshakeReply,
   NetChannelSequencer,
   netChannelValidateClientHello,
+  netSecretPending,
   type SequencedSocket,
 } from "../../src/net/channel.ts";
 import {
@@ -20,6 +21,7 @@ import {
   netDefaults,
   netInstall,
   netPort,
+  netSecretsEqual,
 } from "../../src/net/framing.ts";
 import { ICARO_REVISION } from "../../src/net/protocol/protocol_defs.ts";
 import { assert, assertEqual } from "../support/assert.ts";
@@ -534,4 +536,44 @@ Deno.test("NetChannel_Sequencer.nextPacket reuses its result object", () => {
   const b = rx.nextPacket(sock);
   assert(b !== null && b.payload[0] === 2, "second payload");
   assert(a === b, "same result object");
+});
+
+Deno.test("netSecretsEqual compares bytes, and nothing is equal to null", () => {
+  const a = new Uint8Array(16).fill(3);
+  assert(netSecretsEqual(a, a.slice()), "same bytes");
+  const b = a.slice();
+  b[15] ^= 1;
+  assert(netSecretsEqual(a, b) === false, "last byte differs");
+  assert(netSecretsEqual(a, a.subarray(0, 8)) === false, "length differs");
+  assert(netSecretsEqual(a, null) === false, "null on the right");
+  assert(netSecretsEqual(null, a) === false, "null on the left");
+  assert(netSecretsEqual(null, null) === false, "null on both");
+});
+
+Deno.test("netSecretPending skips sockets that are lost, closed or not live", () => {
+  const secret = new Uint8Array(16).fill(9);
+  const waiting = { resumeSecret: secret.slice() };
+  assert(netSecretPending([waiting], secret), "a waiting socket claims it");
+  assert(
+    netSecretPending([waiting], new Uint8Array(16).fill(8)) === false,
+    "another secret",
+  );
+  assert(netSecretPending([waiting], null) === false, "no secret");
+  assert(
+    netSecretPending([{ resumeSecret: null }], secret) === false,
+    "a socket with no secret",
+  );
+  assert(
+    netSecretPending([{ ...waiting, lost: true }], secret) === false,
+    "lost",
+  );
+  assert(
+    netSecretPending([{ ...waiting, disconnected: true }], secret) === false,
+    "disconnected",
+  );
+  assert(
+    netSecretPending([waiting], secret, () => false) === false,
+    "the driver says its transport died",
+  );
+  assert(netSecretPending([waiting], secret, () => true), "and when live");
 });
