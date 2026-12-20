@@ -74,6 +74,7 @@ import {
   typeSize,
   type WordBlock,
 } from "./progs.ts";
+import { prStrbufRestoreTable0, prStrbufTable0 } from "./string_buffer.ts";
 import { prExecuteProgram } from "./exec.ts";
 import {
   MappedFieldAccessor,
@@ -985,9 +986,9 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   // Deviation: FTEQW's hash table 0 is "game-persistent", which the references
   // with no hash tables can't show, so a new map's progs keeps it; the
   // server's shutdown frees it with the rest.
-  const table0 = qcvm.builtinState.strbuf.table0;
+  const table0 = prStrbufTable0(qcvm);
   prClearProgs(qcvm);
-  qcvm.builtinState.strbuf.table0 = table0;
+  prStrbufRestoreTable0(qcvm, table0);
   prInstallProgs(file);
 
   // bind "= #0" builtins by name, and reset per-progs builtin state

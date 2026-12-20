@@ -784,7 +784,12 @@ Deno.test("the server's next progs saves the last one's files and frees its buil
   withTwoVMs(({ server }) => {
     localStorage.clear();
     const state = svQcvm.builtinState;
-    const table0 = { defaultType: 1, entries: [], byKey: new Map() };
+    const table0 = {
+      defaultType: 1,
+      entries: [{ key: "ab", type: 1, text: "cde", words: null, index: 0 }],
+      byKey: new Map(),
+    };
+    state.strbuf.chars = 12345;
     state.strbuf.table0 = table0;
     state.strbuf.buffers.push([]);
     state.strbuf.tables.push(table0);
@@ -808,6 +813,11 @@ Deno.test("the server's next progs saves the last one's files and frees its buil
     assertEqual(svQcvm.builtinState.strbuf.tables.length, 0, "tables");
     assertEqual(svQcvm.builtinState.json.nodes.size, 0, "JSON");
     assertEqual(svQcvm.builtinState.strbuf.table0 === table0, true, "table 0");
+    assertEqual(
+      svQcvm.builtinState.strbuf.chars,
+      2 + 3 + 16,
+      "table 0 still counts against the cap, and the buffers' count is gone",
+    );
 
     prClearProgs(svQcvm);
     assertEqual(svQcvm.builtinState.strbuf.table0, null, "gone at unload");

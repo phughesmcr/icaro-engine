@@ -374,6 +374,8 @@ function prGetFile(builtin: string): QcFile | null {
     conWarning(builtin + ": file not open\n");
     return null;
   }
+  // Quakespasm-Spiked's "file is from wrong instance" has no case here: the
+  // handles are the active VM's own, so another VM's number is just not open
   return file;
 }
 
