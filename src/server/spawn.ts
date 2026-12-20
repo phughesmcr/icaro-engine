@@ -382,13 +382,13 @@ export function svSpawnServer(server: string): void {
     const client = svs.clients[i];
     if (client.active) {
       svStartSignon(client);
-    } else if (client.held) {
+    } else if (client.hold.held) {
       // its player isn't in this level: it joins the slot, with its parms
       // (svSaveSpawnparms), when it comes back
-      client.heldInLevel = false;
+      client.hold.inLevel = false;
       client.spawned = false;
       client.knowntoqc = false;
-      client.rejoining = false;
+      client.hold.rejoining = false;
     }
   }
 

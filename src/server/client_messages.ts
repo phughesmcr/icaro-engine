@@ -260,16 +260,16 @@ function svPacketAdmit(client: Client, now: number): boolean {
   ) {
     return false;
   }
-  client.packetTokens = svBucketRefill(
-    client.packetTokens,
-    client.packetTime,
+  client.rate.packetTokens = svBucketRefill(
+    client.rate.packetTokens,
+    client.rate.packetTime,
     now,
     ICARO_PACKET_RATE,
     ICARO_PACKET_BURST,
   );
-  client.packetTime = now;
-  if (client.packetTokens < 1) return false;
-  client.packetTokens--;
+  client.rate.packetTime = now;
+  if (client.rate.packetTokens < 1) return false;
+  client.rate.packetTokens--;
   return true;
 }
 
@@ -299,12 +299,13 @@ export function svRequestCsprogs(
   hash: number,
   size: number,
 ): void {
-  if (client.csdownloadPos !== CSDOWNLOAD_NONE) return;
-  client.csdownloadPos = sv.csprogsData !== null && size === sv.csprogsSize &&
+  if (client.csqc.downloadPos !== CSDOWNLOAD_NONE) return;
+  client.csqc.downloadPos =
+    sv.csprogsData !== null && size === sv.csprogsSize &&
       (hash >>> 0) === (sv.csprogsHash >>> 0) ?
-    0 :
-    CSDOWNLOAD_REFUSE;
-  if (client.csdownloadPos === CSDOWNLOAD_REFUSE) {
+      0 :
+      CSDOWNLOAD_REFUSE;
+  if (client.csqc.downloadPos === CSDOWNLOAD_REFUSE) {
     joinLog(
       "Download refused",
       client.netconnection !== null ? client.netconnection.address : "",

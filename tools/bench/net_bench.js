@@ -214,7 +214,7 @@ function connectClients() {
       connecttime: 0,
     };
     client.cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
-    client.lastcmd = {
+    client.move.last = {
       angles: new Float32Array(3),
       forwardmove: 0,
       sidemove: 0,
@@ -238,7 +238,7 @@ function connectClients() {
 function driveClients(frame) {
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
-    const lc = client.lastcmd;
+    const lc = client.move.last;
     lc.angles[1] = (frame * 3 + i * 40) % 360;
     lc.forwardmove = 200;
     lc.sidemove = ((frame >> 4) & 1) === 0 ? 100 : -100;
@@ -457,7 +457,7 @@ for (const spec of MAPS) {
       sendCount = 0;
       // frames run back to back here: no client's rate budget holds one back
       for (const c of svs.clients) {
-        c.cleartime = 0;
+        c.rate.cleartime = 0;
       }
       const t = performance.now();
       svSendClientMessages();

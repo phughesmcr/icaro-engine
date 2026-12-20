@@ -206,7 +206,7 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
   // svLinkEdict is stubbed: there is no world to link into
   const restore = SV_TestState({
     sv: { edicts: prAllocEdicts(3, 105), numEdicts: 3, time: 1 },
-    svs: { maxclients: 1, clients: [{ active: true }] },
+    svs: { maxclients: 1, clients: [{ active: true, move: {}, pmove: {} }] },
     globals: gs,
     phys: { svLinkEdict: () => {} },
     frametime: 0.1,
@@ -1538,11 +1538,11 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
         assert(svCheckWater(player), "swimming");
         assertEqual(player.v.waterlevel, 3, "waterlevel");
         assertEqual(player.v.watertype, CONTENTS_WATER, "watertype");
-        assert(!client.onladder, "water is no ladder");
+        assert(!client.pmove.onladder, "water is no ladder");
 
         edicts[2].v.skin = -16; // CONTENTS_LADDER
         assert(!svCheckWater(player), "a ladder is not water");
-        assert(!client.onladder, "nothing ahead");
+        assert(!client.pmove.onladder, "nothing ahead");
 
         // a wall: a brush solid from x = 20 for a player's hull
         const wall = edicts[3];
@@ -1570,7 +1570,7 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
         svLinkEdictDirect(sv.world, wall, false);
         player.v.velocity.fill(0);
         svPhysicsClient(player, 1);
-        assert(client.onladder, "a wall ahead");
+        assert(client.pmove.onladder, "a wall ahead");
         assertEqual(player.v.velocity[2], 0, "no gravity");
 
         edicts[2].v.skin = -3;

@@ -124,8 +124,8 @@ export function svAntilagNoteAck(client: Client, sequence: number): void {
     (sequence - ANTILAG_INTERVAL_FRAMES) & PE_UPDATE_MASK
   ].senttime;
   const interval = (sent - before) / ANTILAG_INTERVAL_FRAMES;
-  client.antilagAckTime = sent;
-  client.antilagInterval = interval > 0 ? interval : 0;
+  client.antilag.ackTime = sent;
+  client.antilag.interval = interval > 0 ? interval : 0;
 }
 
 /**
@@ -143,9 +143,9 @@ export function svAntilagClampViewtime(
   client: Client,
   viewtime: number,
 ): number {
-  if (!(viewtime >= 0) || client.antilagAckTime < 0) return viewtime;
-  const earliest = client.antilagAckTime -
-    (CL_INTERP_RATIO_MAX + 1) * client.antilagInterval - ANTILAG_SLACK;
+  if (!(viewtime >= 0) || client.antilag.ackTime < 0) return viewtime;
+  const earliest = client.antilag.ackTime -
+    (CL_INTERP_RATIO_MAX + 1) * client.antilag.interval - ANTILAG_SLACK;
   return viewtime < earliest ? earliest : viewtime;
 }
 

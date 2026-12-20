@@ -154,7 +154,7 @@ Deno.test("svCheckEntGravity sends a client its player's .gravity as entgravity,
   message.maxsize = 512;
   const client = {
     message,
-    entgravitySent: 1,
+    pmove: { entgravitySent: 1 },
     edict: { _fieldAccessor: { getFloat: () => gravity } },
   };
   const sent = () => {

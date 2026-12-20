@@ -185,7 +185,7 @@ export function svSendClientMessages() {
           msgWriteByte(client.message, svc_signonnum);
           msgWriteByte(client.message, 2);
           client.sendsignon = PRESPAWN_FLUSH;
-          client.signonOwed = true;
+          client.signon.owed = true;
         }
       }
     }
@@ -365,7 +365,8 @@ const RATE_PACKET_OVERHEAD = 10;
  * another packet at `now`
  */
 export function svRateCanPacket(client: Client, now: number): boolean {
-  return client.cleartime < now + RATE_MAX_BACKUP / client.rate;
+  return client.rate.cleartime <
+    now + RATE_MAX_BACKUP / client.rate.bytesPerSec;
 }
 
 /**
@@ -381,11 +382,11 @@ export function svRateCharge(
   const sock = client.netconnection;
   if (sock === null || sock.driver === 0) return;
   if (sv.paused) {
-    client.cleartime = now;
+    client.rate.cleartime = now;
     return;
   }
-  const time = (length + RATE_PACKET_OVERHEAD) / client.rate;
-  client.cleartime = Math.max(client.cleartime, now) + time;
+  const time = (length + RATE_PACKET_OVERHEAD) / client.rate.bytesPerSec;
+  client.rate.cleartime = Math.max(client.rate.cleartime, now) + time;
 }
 
 /**
@@ -404,7 +405,7 @@ function svChokeClient(client: Client): boolean {
   ) {
     return false;
   }
-  client.chokecount++;
+  client.rate.chokecount++;
   return true;
 }
 
@@ -436,16 +437,16 @@ function svSendClientDatagram(client: Client): boolean {
   msgWriteLong(_scdMsg, client.outgoingSequence);
 
   // before svc_clientdata, whose reader takes the acknowledgement
-  if (client.moveSequence >= 0) {
+  if (client.move.sequence >= 0) {
     msgWriteByte(_scdMsg, svc_moveack);
-    msgWriteShort(_scdMsg, client.moveSequence);
+    msgWriteShort(_scdMsg, client.move.sequence);
   }
 
   // Not in a loopback stream: nothing there counts it
-  if (client.chokecount > 0) {
+  if (client.rate.chokecount > 0) {
     msgWriteByte(_scdMsg, svc_chokecount);
-    msgWriteByte(_scdMsg, Math.min(client.chokecount, 255));
-    client.chokecount = 0;
+    msgWriteByte(_scdMsg, Math.min(client.rate.chokecount, 255));
+    client.rate.chokecount = 0;
   }
 
   svWriteClientdataToMessage(

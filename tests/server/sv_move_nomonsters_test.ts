@@ -186,7 +186,7 @@ function frictionSpeedAt(originX, below) {
     svLinkEdict(sv.world, player, false);
 
     const cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
-    const client = { edict: player, cmd };
+    const client = { edict: player, cmd, pmove: {}, move: {} };
     const restore = SV_TestState({ player: player });
     try {
       svClientThink(client);

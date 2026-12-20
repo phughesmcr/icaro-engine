@@ -209,7 +209,7 @@ export function svReconnect(): void {
 
     // its svc_serverinfo ends the client's intermission, not the level's
     const intermission = localClientPort.localClient().intermission;
-    if (intermission !== 0) client.rejoinIntermission = intermission;
+    if (intermission !== 0) client.hold.rejoinIntermission = intermission;
     svStartSignon(client, true);
   }
 }

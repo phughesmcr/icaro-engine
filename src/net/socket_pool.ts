@@ -77,7 +77,7 @@ function netHoldsPlaceFor(secret: Uint8Array | null): boolean {
   if (secret === null || svs === null) return false;
   let found = false;
   for (let i = 0; i < svs.maxclients; i++) {
-    const kept = svs.clients[i]?.resumeSecret ?? null;
+    const kept = svs.clients[i]?.hold.secret ?? null;
     if (kept === null || kept.length !== secret.length) continue;
     let diff = 0;
     for (let j = 0; j < kept.length; j++) diff |= kept[j] ^ secret[j];

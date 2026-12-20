@@ -338,8 +338,12 @@ Deno.test("svPmoveWriteBack keeps .oldorigin where the box is clear", () => {
     svPmove.waterjumptime = 0.5;
     ent.v.oldorigin.set([1, 2, 3]);
     svPmoveWriteBack(client, ent);
-    assertEqual(client.jumpHeld, BUTTON_JUMP, "only the jump bit is held");
-    assertEqual(client.waterJumpTime, 0.5, "the water jump left");
+    assertEqual(
+      client.pmove.jumpHeld,
+      BUTTON_JUMP,
+      "only the jump bit is held",
+    );
+    assertEqual(client.pmove.waterJumpTime, 0.5, "the water jump left");
     assert((ent.v.flags & FL_WATERJUMP) !== 0, "FL_WATERJUMP while it runs");
     assertJson([...ent.v.oldorigin], spot, "a clear box: .oldorigin moves");
 
@@ -352,8 +356,8 @@ Deno.test("svPmoveWriteBack keeps .oldorigin where the box is clear", () => {
   } finally {
     ent.v.origin.set(start);
     ent.v.flags = 0;
-    client.jumpHeld = 0;
-    client.waterJumpTime = 0;
+    client.pmove.jumpHeld = 0;
+    client.pmove.waterJumpTime = 0;
   }
 });
 
@@ -440,7 +444,7 @@ Deno.test("svPmoveFill moves by the command and the player's own gravity", () =>
     ent.v.health = 100;
     ent.v.teleport_time = sv.time + 0.25;
     client.cmd.forwardmove = 200;
-    client.waterJumpTime = 0.3;
+    client.pmove.waterJumpTime = 0.3;
     svPmoveFill(client, ent, 30, BUTTON_JUMP, 0);
     assertEqual(svPmove.cmd.msec, 30, "the step's msec");
     assertEqual(svPmove.cmd.forwardmove, 200, "the command's move");
@@ -462,7 +466,7 @@ Deno.test("svPmoveFill moves by the command and the player's own gravity", () =>
     prExtfields.gravity = field;
     ent.v.teleport_time = 0;
     client.cmd.forwardmove = 0;
-    client.waterJumpTime = 0;
+    client.pmove.waterJumpTime = 0;
   }
 });
 
@@ -592,7 +596,7 @@ Deno.test("a player walks through a portal by its camera_transform, turned with 
     client.cmd.forwardmove = 320;
     g.self = prEdictToProg(ent);
     svTeleportReset(client);
-    client.moveSequence = 40;
+    client.move.sequence = 40;
     svPmoveFill(client, ent, 100, 0, 0);
     svBuildPhysents(svPmove, ent, 0.1, sv_maxvelocity.value);
     playerMove(svPmove, svMovevars);
@@ -616,10 +620,10 @@ Deno.test("a player walks through a portal by its camera_transform, turned with 
     assert(svPmove.origin[0] < spot[0] - 30, `out back: ${svPmove.origin}`);
     assertNear(ent.v.v_angle[1], 90, 1e-3, "v_angle turned");
     // numbered for the client, the moves after it turned by it
-    assertEqual(client.teleports, 1, "a turn");
-    assertEqual(client.teleportKind[1], TURN_PORTAL, "a crossing's");
-    assertEqual(client.portalTurnMove, 40, "of this move");
-    assert(client.portalStepTurned, "the next step's angles");
+    assertEqual(client.teleport.count, 1, "a turn");
+    assertEqual(client.teleport.kind[1], TURN_PORTAL, "a crossing's");
+    assertEqual(client.teleport.portalTurnMove, 40, "of this move");
+    assert(client.teleport.portalStepTurned, "the next step's angles");
     const later = new Float32Array([0, 10, 0]);
     svTeleportTurn(client, 0, 0, later);
     assertNear(later[1], 100, 1e-3, "a late move turned with it");
@@ -629,7 +633,7 @@ Deno.test("a player walks through a portal by its camera_transform, turned with 
     ent.v.fixangle = 1;
     svPmoveWriteBack(client, ent);
     assertJson([...ent.v.v_angle], [0, 45, 0], ".fixangle: v_angle kept");
-    assertEqual(client.teleports, 1, ".fixangle: no crossing's turn");
+    assertEqual(client.teleport.count, 1, ".fixangle: no crossing's turn");
   } finally {
     qcvm.prBuiltins[builtin] = saved;
     svTeleportReset(client);

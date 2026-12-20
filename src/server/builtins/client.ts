@@ -160,7 +160,7 @@ function infoKey(entnum: number, key: string): string | null {
     case "*spectator":
       return "";
     case "csqcactive": // it has sent enablecsqc (csqc.ts)
-      return client.csqcActive ? "1" : "0";
+      return client.csqc.active ? "1" : "0";
     default:
       return null;
   }

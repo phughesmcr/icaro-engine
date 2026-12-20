@@ -64,8 +64,8 @@ export function guestJoin(i: number): void {
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
   client.message.allowoverflow = true;
-  client.runsMoves = true;
-  client.cmdTime = -Infinity; // never ahead of the server's move clock
+  client.move.runs = true;
+  client.move.cmdTime = -Infinity; // never ahead of the server's move clock
   const ent = client.edict = sv.edicts![i + 1];
   ent.clearFields();
   ent.v.colormap = i + 1;

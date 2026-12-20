@@ -58,10 +58,10 @@ function writeBuf() {
 function turnsOf(client, count) {
   const kinds = [], sequences = [], rotations = [];
   for (let n = count - 1; n >= 0; n--) {
-    const at = (client.teleports - n) & (TELEPORT_RING - 1);
-    kinds.push(client.teleportKind[at]);
-    sequences.push(client.teleportMove[at]);
-    rotations.push(...client.teleportTurn.subarray(at * 4, at * 4 + 4));
+    const at = (client.teleport.count - n) & (TELEPORT_RING - 1);
+    kinds.push(client.teleport.kind[at]);
+    sequences.push(client.teleport.move[at]);
+    rotations.push(...client.teleport.turn.subarray(at * 4, at * 4 + 4));
   }
   return [kinds, sequences, rotations];
 }
@@ -74,19 +74,19 @@ Deno.test("a move made before a turn of the view is turned by it, one made after
   svTeleportReset(client);
   // facing yaw 30, the teleporter turns the view to yaw 120
   svTeleportNote(client, player([0, 30, 0], [0, 120, 0]));
-  assert(client.teleports === 1, `count ${client.teleports}`);
+  assert(client.teleport.count === 1, `count ${client.teleport.count}`);
 
   const before = new Float32Array([5, 32, 0]);
   svTeleportTurn(client, 0, 0, before);
   assertNear(before[0], 5, 1e-3, `pitch ${before}`);
   assertNear(before[1], 122, 1e-3, `turned ${before}`);
   assertNear(before[2], 0, 1e-3, `rolled ${before}`);
-  assert(client.teleportSeen === 0, "seen moved on");
+  assert(client.teleport.seen === 0, "seen moved on");
 
   const after = new Float32Array([5, 121, 0]);
   svTeleportTurn(client, 1, 0, after);
   assert(after[1] === 121, `turned again ${after}`);
-  assert(client.teleportSeen === 1, "seen not noted");
+  assert(client.teleport.seen === 1, "seen not noted");
 });
 
 Deno.test("turns compose in order, and a move further behind than the ring is left alone", () => {
@@ -128,7 +128,7 @@ Deno.test("a crossing is a rotation: a floor to wall crossing turns pitch, not j
   const client = new Client();
   svTeleportReset(client);
   svPortalTurnNote(client, 7, from, to);
-  assert(client.teleportKind[1] === TURN_PORTAL, "kind");
+  assert(client.teleport.kind[1] === TURN_PORTAL, "kind");
 
   // a move looking where the view did turns to where it does now
   const move = Float32Array.from(from);
@@ -147,7 +147,7 @@ Deno.test("crossings the client predicted are skipped, later ones are not", () =
   svTeleportReset(client);
   svPortalTurnNote(client, 3, [0, 0, 0], [0, 180, 0]);
   svPortalTurnNote(client, 9, [0, 0, 0], [0, 90, 0]);
-  assert(client.teleports === 2, `count ${client.teleports}`);
+  assert(client.teleport.count === 2, `count ${client.teleport.count}`);
 
   // made before either, having predicted the first: turned by the second
   const one = new Float32Array([0, 10, 0]);
@@ -169,13 +169,13 @@ Deno.test("two crossings in the steps of one move are one turn", () => {
   svTeleportReset(client);
   svPortalTurnNote(client, 4, [0, 0, 0], [0, 90, 0]);
   svPortalTurnNote(client, 4, [0, 90, 0], [0, 180, 0]);
-  assert(client.teleports === 1, `count ${client.teleports}`);
+  assert(client.teleport.count === 1, `count ${client.teleport.count}`);
   const angles = new Float32Array([0, 0, 0]);
   svTeleportTurn(client, 0, 0, angles);
   assertNear(Math.abs(angles[1]), 180, 1e-3, `composed ${angles}`);
   // the next move's crossing is a turn of its own
   svPortalTurnNote(client, 5, [0, 180, 0], [0, 0, 0]);
-  assert(client.teleports === 2, `next ${client.teleports}`);
+  assert(client.teleport.count === 2, `next ${client.teleport.count}`);
 });
 
 Deno.test("svc_icaro_teleport is written until the moves have seen the turn", () => {
@@ -244,7 +244,7 @@ Deno.test("prediction turns unacknowledged moves exactly as the server turns the
     const sets = [];
     const note = () =>
       clTeleportNote(
-        client.teleports,
+        client.teleport.count,
         2,
         kinds,
         sequences,
@@ -357,9 +357,9 @@ Deno.test("a crossing before the client's first move is a turn of its own", () =
   svTeleportReset(client);
   svTeleportNote(client, player([0, 0, 0], [0, 90, 0]));
   // no move yet: its sequence and the crossing's are both -1
-  svPortalTurnNote(client, client.moveSequence, [0, 0, 0], [0, 90, 0]);
-  assert(client.teleports === 2, `count ${client.teleports}`);
-  assert(client.teleportTurn[4 + 1] === 90, "the set's turn kept");
+  svPortalTurnNote(client, client.move.sequence, [0, 0, 0], [0, 90, 0]);
+  assert(client.teleport.count === 2, `count ${client.teleport.count}`);
+  assert(client.teleport.turn[4 + 1] === 90, "the set's turn kept");
 });
 
 Deno.test("a crossing after its move's turn was sent is a turn of its own", () => {
@@ -370,7 +370,7 @@ Deno.test("a crossing after its move's turn was sent is a turn of its own", () =
   svPortalTurnNote(client, 5, [0, 0, 0], [0, 90, 0]);
   svTeleportWrite(client, writeBuf());
   svPortalTurnNote(client, 5, [0, 90, 0], [0, 180, 0]);
-  assert(client.teleports === 2, `count ${client.teleports}`);
+  assert(client.teleport.count === 2, `count ${client.teleport.count}`);
 });
 
 Deno.test("turnView of a quaternion matches the turn between two views", () => {
@@ -380,7 +380,7 @@ Deno.test("turnView of a quaternion matches the turn between two views", () => {
   svTeleportReset(client);
   svPortalTurnNote(client, 1, from, to);
   const view = Float32Array.from(from);
-  turnView(view, client.teleportTurn.subarray(4, 8));
+  turnView(view, client.teleport.turn.subarray(4, 8));
   for (let i = 0; i < 3; i++) {
     const d = ((view[i] - to[i]) % 360 + 540) % 360 - 180;
     assertNear(d, 0, 1e-3, `angle ${i}: ${view[i]} for ${to[i]}`);

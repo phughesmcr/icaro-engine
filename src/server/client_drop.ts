@@ -93,7 +93,7 @@ export function svDropClient(
   // @see DarkPlaces sv_main.c SV_DropClient
   if (
     client.edict != null &&
-    (client.spawned || client.knowntoqc || client.rejoining)
+    (client.spawned || client.knowntoqc || client.hold.rejoining)
   ) {
     // call the prog function for removing a client
     // this will set the body to a dead frame, among other things
@@ -111,7 +111,7 @@ export function svDropClient(
   const sock = client.netconnection;
   if (client.spawned || sock === null) {
     sysPrintf(
-      client.held ?
+      client.hold.held ?
         "Client %s removed (its hold ran out)\n" :
         "Client %s removed\n",
       client.name,
@@ -141,14 +141,14 @@ export function svDropClient(
   client.oldFrags = -999999;
   client.spawned = false;
   client.knowntoqc = false;
-  client.rejoining = false;
+  client.hold.rejoining = false;
   // the secret goes with the slot: a kicked player can't come back with it
-  if (client.held === false) netState.netActiveConnections--;
-  client.resumeSecret = null;
-  client.held = false;
-  client.heldUntil = 0;
-  client.heldSince = 0;
-  client.heldInLevel = false;
+  if (client.hold.held === false) netState.netActiveConnections--;
+  client.hold.secret = null;
+  client.hold.held = false;
+  client.hold.until = 0;
+  client.hold.since = 0;
+  client.hold.inLevel = false;
 
   // send notification to all clients
   for (let i = 0; i < svs.maxclients; i++) {
@@ -194,9 +194,9 @@ export function svHoldClient(
   const sock = client.netconnection;
   if (
     client.active === false ||
-    (client.spawned === false && client.rejoining === false &&
-      client.knowntoqc === false && client.enteredGame === false) ||
-    client.resumeSecret === null || client.edict === null || sock === null ||
+    (client.spawned === false && client.hold.rejoining === false &&
+      client.knowntoqc === false && client.hold.enteredGame === false) ||
+    client.hold.secret === null || client.edict === null || sock === null ||
     sock.address === "LOCAL"
   ) {
     return false;
@@ -227,12 +227,13 @@ export function svHoldClient(
   client.netconnection = null;
   netState.netActiveConnections--;
   client.active = false;
-  client.held = true;
+  client.hold.held = true;
   // signing on to a level its player was spawned in the one before: it's
   // not in this one, and joins it with its parms
-  client.heldInLevel = client.spawned || client.rejoining || client.knowntoqc;
-  client.heldSince = hostTiming.realtime;
-  client.heldUntil = hostTiming.realtime + Math.max(time, 0);
+  client.hold.inLevel = client.spawned || client.hold.rejoining ||
+    client.knowntoqc;
+  client.hold.since = hostTiming.realtime;
+  client.hold.until = hostTiming.realtime + Math.max(time, 0);
   client.dropasap = false;
   // it sends no moves now: what it was doing stops, as a client's does when
   // svRunClients finds it unspawned
@@ -241,9 +242,9 @@ export function svHoldClient(
     client.cmd.sidemove = 0;
     client.cmd.upmove = 0;
   }
-  client.lastcmd.forwardmove = 0;
-  client.lastcmd.sidemove = 0;
-  client.lastcmd.upmove = 0;
+  client.move.last.forwardmove = 0;
+  client.move.last.sidemove = 0;
+  client.move.last.upmove = 0;
   client.edict.v.button0 = 0;
   client.edict.v.button2 = 0;
   client.edict.v.impulse = 0;
@@ -256,7 +257,7 @@ export function svHoldClient(
 export function svExpireHeldClients(): void {
   for (let i = 0; i < svs.clients.length; i++) {
     const client = svs.clients[i];
-    if (client.held && hostTiming.realtime >= client.heldUntil) {
+    if (client.hold.held && hostTiming.realtime >= client.hold.until) {
       svDropClient(client, true);
     }
   }
@@ -302,7 +303,7 @@ export function svSaveSpawnparms() {
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
     // a held player keeps its parms for the new level too
-    if (!client.active && !(client.held && client.heldInLevel)) {
+    if (!client.active && !(client.hold.held && client.hold.inLevel)) {
       continue;
     }
 

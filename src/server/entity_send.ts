@@ -389,7 +389,7 @@ export function svWritePlayersToClient(
     // state, not the leaver's last move.
     // A held player (its connection lost, its place kept) is a silent client:
     // alive and solid to prediction, with no live command
-    const held = cl.held === true && cl.heldInLevel === true;
+    const held = cl.hold.held === true && cl.hold.inLevel === true;
     const gone = held ? false : cl.active === false || cl.spawned === false;
     const still = gone || held; // no moves: not aged, no stale command
     if (gone && (ent.free || svHasNoModel(ent))) {
@@ -510,7 +510,7 @@ export function svWritePlayersToClient(
 
     if (pflags & PF_MSEC) {
       // how old the state sent is: none once moved to the tick
-      let msec = cl.moveAge !== 0 || still ?
+      let msec = cl.move.age !== 0 || still ?
         0 :
         (1000 * (sv.time - (cl.localtime || 0))) | 0;
       if (msec > 255) {
@@ -526,7 +526,7 @@ export function svWritePlayersToClient(
       // Get the client's last command (reuse cached object)
       _playerCmd.msec = 0;
       // a gone client's last command is a stale one
-      const lastcmd = still ? null : cl.lastcmd;
+      const lastcmd = still ? null : cl.move.last;
       _playerCmd.forwardmove = lastcmd !== null ? lastcmd.forwardmove : 0;
       _playerCmd.sidemove = lastcmd !== null ? lastcmd.sidemove : 0;
       _playerCmd.upmove = lastcmd !== null ? lastcmd.upmove : 0;
@@ -547,9 +547,9 @@ export function svWritePlayersToClient(
         cmd.angles[1] = ent.v.angles[1];
         cmd.angles[2] = 0;
       } else {
-        cmd.angles[0] = cl.lastcmd.angles[0];
-        cmd.angles[1] = cl.lastcmd.angles[1];
-        cmd.angles[2] = cl.lastcmd.angles[2];
+        cmd.angles[0] = cl.move.last.angles[0];
+        cmd.angles[1] = cl.move.last.angles[1];
+        cmd.angles[2] = cl.move.last.angles[2];
       }
 
       msgWriteDeltaUsercmd(msg, nullcmd, cmd);

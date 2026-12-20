@@ -105,9 +105,9 @@ export function hostChatFlooded(client: Client): boolean {
     return false;
   }
 
-  if (!sv.paused && netState.netTime < client.lockedtill) {
+  if (!sv.paused && netState.netTime < client.flood.lockedtill) {
     // host.ts svClientPrintf formats only %s
-    const left = (client.lockedtill - netState.netTime) | 0;
+    const left = (client.flood.lockedtill - netState.netTime) | 0;
     svClientPrintf(
       client,
       "You can't talk for %s more seconds\n",
@@ -116,13 +116,13 @@ export function hostChatFlooded(client: Client): boolean {
     return true;
   }
 
-  let tmp = client.whensaidhead - fpMessages + 1;
+  let tmp = client.flood.whensaidhead - fpMessages + 1;
   if (tmp < 0) tmp = 10 + tmp;
   if (
-    !sv.paused && client.whensaid[tmp] !== 0 &&
-    netState.netTime - client.whensaid[tmp] < fpPersecond
+    !sv.paused && client.flood.whensaid[tmp] !== 0 &&
+    netState.netTime - client.flood.whensaid[tmp] < fpPersecond
   ) {
-    client.lockedtill = netState.netTime + fpSecondsdead;
+    client.flood.lockedtill = netState.netTime + fpSecondsdead;
     if (fpMsg !== "") {
       svClientPrintf(client, "FloodProt: %s\n", fpMsg);
     } else {
@@ -135,9 +135,9 @@ export function hostChatFlooded(client: Client): boolean {
     return true;
   }
 
-  client.whensaidhead++;
-  if (client.whensaidhead > 9) client.whensaidhead = 0;
-  client.whensaid[client.whensaidhead] = netState.netTime;
+  client.flood.whensaidhead++;
+  if (client.flood.whensaidhead > 9) client.flood.whensaidhead = 0;
+  client.flood.whensaid[client.flood.whensaidhead] = netState.netTime;
   return false;
 }
 
@@ -150,16 +150,18 @@ export function hostChatFlooded(client: Client): boolean {
 function hostChangeFlooded(client: Client, color: boolean): boolean {
   if (sv.paused || hostClientIsGuest(client) === false) return false;
 
-  const time = color ? client.lastcolortime : client.lastnametime;
+  const time = color ? client.flood.lastcolortime : client.flood.lastnametime;
   if (time === 0 || netState.netTime - time > 5) {
     if (color) {
-      client.lastcolorcount = 0;
-      client.lastcolortime = netState.netTime;
+      client.flood.lastcolorcount = 0;
+      client.flood.lastcolortime = netState.netTime;
     } else {
-      client.lastnamecount = 0;
-      client.lastnametime = netState.netTime;
+      client.flood.lastnamecount = 0;
+      client.flood.lastnametime = netState.netTime;
     }
-  } else if (color ? client.lastcolorcount++ > 4 : client.lastnamecount++ > 4) {
+  } else if (
+    color ? client.flood.lastcolorcount++ > 4 : client.flood.lastnamecount++ > 4
+  ) {
     svClientPrintf(
       client,
       color ?

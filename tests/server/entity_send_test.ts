@@ -89,17 +89,23 @@ Deno.test("SV_WritePlayersToClient keeps sending the body of a client that left 
       sv.time = 1;
       svs.maxclients = 2;
       const clientOf = (i, active, spawned) => ({
+        csqc: {},
+        pmove: {},
+        teleport: {},
         active,
         spawned,
         edict: edicts[i],
         localtime: 0,
-        moveAge: 0,
+        hold: {},
         // stale: the last move the client made before it left
-        lastcmd: {
-          forwardmove: 400,
-          sidemove: 0,
-          upmove: 0,
-          angles: [9, 8, 7],
+        move: {
+          age: 0,
+          last: {
+            forwardmove: 400,
+            sidemove: 0,
+            upmove: 0,
+            angles: [9, 8, 7],
+          },
         },
       });
       const body = edicts[2];
@@ -171,16 +177,22 @@ Deno.test("SV_WritePlayersToClient sends a held player as a live, silent client,
       sv.time = 1;
       svs.maxclients = 2;
       const clientOf = (i, fields) => ({
+        csqc: {},
+        pmove: {},
+        teleport: {},
         active: false,
         spawned: false,
         edict: edicts[i],
         localtime: 0,
-        moveAge: 0,
-        lastcmd: {
-          forwardmove: 400,
-          sidemove: 0,
-          upmove: 0,
-          angles: [9, 8, 7],
+        hold: {},
+        move: {
+          age: 0,
+          last: {
+            forwardmove: 400,
+            sidemove: 0,
+            upmove: 0,
+            angles: [9, 8, 7],
+          },
         },
         ...fields,
       });
@@ -205,7 +217,7 @@ Deno.test("SV_WritePlayersToClient sends a held player as a live, silent client,
       // its connection is gone; its player is still in the level
       svs.clients = [
         clientOf(1, {}),
-        clientOf(2, { spawned: true, held: true, heldInLevel: true }),
+        clientOf(2, { spawned: true, hold: { held: true, inLevel: true } }),
       ];
       let info = readPlayerinfo(write());
       assertEqual(info.slot, 1, "sent");
@@ -223,8 +235,7 @@ Deno.test("SV_WritePlayersToClient sends a held player as a live, silent client,
       // held between its spawn and its begin: its body is solid too
       body.v.health = 100;
       svs.clients[1] = clientOf(2, {
-        held: true,
-        heldInLevel: true,
+        hold: { held: true, inLevel: true },
         spawned: false,
       });
       info = readPlayerinfo(write());
@@ -232,7 +243,7 @@ Deno.test("SV_WritePlayersToClient sends a held player as a live, silent client,
 
       // held for a level it isn't in yet (signing on): not its body
       body.v.health = 100;
-      svs.clients[1] = clientOf(2, { held: true, heldInLevel: false });
+      svs.clients[1] = clientOf(2, { hold: { held: true, inLevel: false } });
       info = readPlayerinfo(write());
       assert((info.flags & PF_DEAD) !== 0, "a body left from before");
     })
@@ -259,10 +270,10 @@ Deno.test("SV_WritePlayersToClient sends no command from a client that left, onc
         spawned: true,
         edict: body,
       });
-      slot.lastcmd.angles.set([9, 8, 7]);
-      slot.lastcmd.forwardmove = 400;
-      slot.lastcmd.buttons = 3;
-      slot.lastcmd.impulse = 5;
+      slot.move.last.angles.set([9, 8, 7]);
+      slot.move.last.forwardmove = 400;
+      slot.move.last.buttons = 3;
+      slot.move.last.impulse = 5;
 
       // svConnectClient clears the slot the way signon.ts does, and the new
       // client has not sent a move yet
@@ -270,9 +281,9 @@ Deno.test("SV_WritePlayersToClient sends no command from a client that left, onc
       slot.active = true;
       slot.spawned = true;
       slot.edict = body;
-      assertEqual(slot.lastcmd.angles.join(), "0,0,0", "angles cleared");
-      assertEqual(slot.lastcmd.buttons, 0, "buttons cleared");
-      assertEqual(slot.lastcmd.impulse, 0, "impulse cleared");
+      assertEqual(slot.move.last.angles.join(), "0,0,0", "angles cleared");
+      assertEqual(slot.move.last.buttons, 0, "buttons cleared");
+      assertEqual(slot.move.last.impulse, 0, "impulse cleared");
 
       svs.clients = [
         Object.assign(new Client(), { edict: edicts[1] }),
@@ -302,18 +313,34 @@ Deno.test("SV_WritePlayersToClient sends a player's origin as floats, not rounde
       sv.time = 1;
       svs.maxclients = 2;
       svs.clients = [
-        { active: false, spawned: false, edict: edicts[1], localtime: 0 },
         {
+          move: {},
+          csqc: {},
+          pmove: {},
+          teleport: {},
+          active: false,
+          spawned: false,
+          edict: edicts[1],
+          localtime: 0,
+          hold: {},
+        },
+        {
+          csqc: {},
+          pmove: {},
+          teleport: {},
           active: true,
           spawned: true,
           edict: edicts[2],
           localtime: 0,
-          moveAge: 0,
-          lastcmd: {
-            forwardmove: 0,
-            sidemove: 0,
-            upmove: 0,
-            angles: [0, 0, 0],
+          hold: {},
+          move: {
+            age: 0,
+            last: {
+              forwardmove: 0,
+              sidemove: 0,
+              upmove: 0,
+              angles: [0, 0, 0],
+            },
           },
         },
       ];
@@ -403,11 +430,17 @@ Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if
     for (let i = 0; i < 2; i++) {
       edicts[i + 1].v.modelindex = 1;
       svs.clients.push({
+        csqc: {},
+        pmove: {},
+        teleport: {},
         active: true,
         spawned: true,
         edict: edicts[i + 1],
         localtime: 0,
-        lastcmd: { forwardmove: 0, sidemove: 0, upmove: 0, angles: [0, 0, 0] },
+        hold: {},
+        move: {
+          last: { forwardmove: 0, sidemove: 0, upmove: 0, angles: [0, 0, 0] },
+        },
       });
     }
 
@@ -451,11 +484,17 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
     sv.modelPrecache = ["", "progs/player.mdl", "progs/a.mdl"];
     svs.maxclients = 2;
     const clientOf = (i) => ({
+      csqc: {},
+      pmove: {},
+      teleport: {},
       active: true,
       spawned: true,
       edict: edicts[i],
       localtime: 0,
-      lastcmd: { forwardmove: 0, sidemove: 0, upmove: 0, angles: [0, 0, 0] },
+      hold: {},
+      move: {
+        last: { forwardmove: 0, sidemove: 0, upmove: 0, angles: [0, 0, 0] },
+      },
     });
     svs.clients = [clientOf(1), clientOf(2)];
     const viewer = prEdictToProg(edicts[1]);

@@ -114,7 +114,7 @@ export function svCsqcHasFields(): boolean {
 
 /** Whether `client` is sent CSQC entities (it sent enablecsqc, and the progs has some) */
 export function svCsqcActive(client: Client): boolean {
-  return client.csqcActive && client.csqcBits !== null && svCsqcHasFields();
+  return client.csqc.active && client.csqc.bits !== null && svCsqcHasFields();
 }
 
 /**
@@ -132,7 +132,7 @@ export function svCsqcIsEntity(ent: Edict): boolean {
 function dropFrame(client: Client, frameIndex: number): void {
   const frame = client.frames[frameIndex & PE_UPDATE_MASK];
   if (frame.csqcSequence === -1) return;
-  const bits = client.csqcBits;
+  const bits = client.csqc.bits;
   if (bits !== null) {
     for (let i = 0; i < frame.csqcCount; i++) {
       const num = frame.csqcNums[i];
@@ -151,12 +151,12 @@ function dropFrame(client: Client, frameIndex: number): void {
  * @see Quakespasm-Spiked Quake/sv_main.c SVFTE_Ack
  */
 export function svCsqcAck(client: Client, sequence: number): void {
-  if (client.csqcBits === null) return;
+  if (client.csqc.bits === null) return;
   const age = ((client.outgoingSequence & 255) - (sequence & 255)) & 255;
   if (age === 0 || age >= PE_UPDATE_BACKUP - 1) return; // the frame being built, or too old
   const acked = client.outgoingSequence - age;
-  if (acked <= client.csqcLastAck) return; // stale or repeated
-  let first = client.csqcLastAck + 1;
+  if (acked <= client.csqc.lastAck) return; // stale or repeated
+  let first = client.csqc.lastAck + 1;
   if (acked - first >= PE_UPDATE_BACKUP) first = acked - PE_UPDATE_BACKUP + 1;
   for (let s = first; s < acked; s++) dropFrame(client, s);
   const frame = client.frames[acked & PE_UPDATE_MASK];
@@ -164,7 +164,7 @@ export function svCsqcAck(client: Client, sequence: number): void {
     frame.csqcSequence = -1;
     frame.csqcCount = 0;
   }
-  client.csqcLastAck = acked;
+  client.csqc.lastAck = acked;
 }
 
 /**
@@ -172,9 +172,9 @@ export function svCsqcAck(client: Client, sequence: number): void {
  * @see Quakespasm-Spiked Quake/sv_main.c SVFTE_SetupFrames
  */
 export function svCsqcReset(client: Client): void {
-  client.csqcActive = false;
-  client.csqcLastAck = -1;
-  if (client.csqcBits !== null) client.csqcBits.fill(0);
+  client.csqc.active = false;
+  client.csqc.lastAck = -1;
+  if (client.csqc.bits !== null) client.csqc.bits.fill(0);
   for (let i = 0; i < client.frames.length; i++) {
     client.frames[i].csqcSequence = -1;
     client.frames[i].csqcCount = 0;
@@ -191,13 +191,13 @@ export function svCsqcEnable(client: Client, enable: boolean): void {
     svCsqcReset(client);
     return;
   }
-  client.csqcActive = true;
-  if (client.csqcBits === null) {
-    client.csqcBits = new Uint32Array(MAX_EDICTS);
+  client.csqc.active = true;
+  if (client.csqc.bits === null) {
+    client.csqc.bits = new Uint32Array(MAX_EDICTS);
     return;
   }
   // re-flag the entities it has as needing a resend
-  const bits = client.csqcBits;
+  const bits = client.csqc.bits;
   for (let e = 1; e < bits.length; e++) {
     if ((bits[e] & SENDFLAG_PRESENT) !== 0) {
       bits[e] = (bits[e] | SENDFLAG_USABLE) >>> 0;
@@ -212,7 +212,7 @@ export function svCsqcEnable(client: Client, enable: boolean): void {
  * they come into its PVS.
  */
 export function svCsqcCarryFlags(client: Client): void {
-  const bits = client.csqcBits!;
+  const bits = client.csqc.bits!;
   for (let e = 1; e < sv.numEdicts; e++) {
     if ((bits[e] & SENDFLAG_PRESENT) === 0) continue;
     const ent = prEdictNum(e);
@@ -232,7 +232,7 @@ export function svCsqcSnapshot(
   clent: Edict,
   pvs: Uint8Array,
 ): void {
-  const bits = client.csqcBits!;
+  const bits = client.csqc.bits!;
   const viewer = prEdictToProg(clent);
   const clentnum = svs.clients.indexOf(client) + 1;
 
@@ -285,7 +285,7 @@ export function svCsqcWriteEntities(
   client: Client,
   msg: SizeBufLike,
 ): void {
-  const bits = client.csqcBits!;
+  const bits = client.csqc.bits!;
   const sequence = client.outgoingSequence;
   const frame = client.frames[sequence & PE_UPDATE_MASK];
   dropFrame(client, sequence); // flags a frame that is 64 behind never had acknowledged
