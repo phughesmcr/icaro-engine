@@ -536,8 +536,13 @@ function prNewEdictTable(): EdictTable {
 }
 
 function prNewQCVM(edictTable: EdictTable | null): Qcvm {
-  const prStack: PrStack[] = new Array(MAX_STACK_DEPTH);
-  for (let i = 0; i < MAX_STACK_DEPTH; i++) {
+  // One frame past the limit: PR_EnterFunction saves the caller's frame before
+  // it checks the depth, and PR_StackTrace stores the running function at
+  // prStack[prDepth]. C writes pr_stack[MAX_STACK_DEPTH] out of bounds there
+  // (deliberate deviation: an undefined entry is a TypeError, not a stack
+  // overflow).
+  const prStack: PrStack[] = new Array(MAX_STACK_DEPTH + 1);
+  for (let i = 0; i <= MAX_STACK_DEPTH; i++) {
     prStack[i] = { s: 0, f: null };
   }
 
