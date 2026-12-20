@@ -15,10 +15,10 @@ import {
   prGlobalStruct,
   prSetGlobalFloat,
   qcvm,
-  svServer,
 } from "../../vm/progs.ts";
 import { svCheckBottom, svMovestep } from "../monster_move.ts";
 import { svLinkEdict, svMoveInto } from "../../sim/world.ts";
+import { svServer } from "../state.ts";
 
 // Scratch vectors for builtins (Golden Rule #4). None of these builtins runs
 // QuakeC while its scratch is live,

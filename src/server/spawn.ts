@@ -230,6 +230,7 @@ export function svSpawnServer(server: string): void {
 
   // leave slots at start for clients only
   sv.numEdicts = svs.maxclients + 1;
+  sv.reservedEdicts = sv.numEdicts; // edAlloc leaves the world and the clients
   for (let i = 0; i < svs.maxclients; i++) {
     const ent = prEdictNum(i + 1);
     svs.clients[i].edict = ent;

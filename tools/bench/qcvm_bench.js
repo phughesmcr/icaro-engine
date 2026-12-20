@@ -41,7 +41,7 @@ import {
 import { pfNormalize, pfVlen } from "../../src/vm/builtins/math.ts";
 import { prAllocEdicts, prInit, prLoadProgs } from "../../src/vm/progs_init.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
-import { progsDeps, qcvm } from "../../src/vm/progs.ts";
+import { qcvm, svQcvm } from "../../src/vm/progs.ts";
 import { sv } from "../../src/server/state.ts";
 import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import "../../src/vm/progdefs.ts";
@@ -154,7 +154,7 @@ prInit({
   initProgsBuiltins() {},
   checkextensionCvar: null,
 });
-progsDeps.sv = sv;
+svQcvm.edictTable = sv;
 prLoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
 sv.edicts = prAllocEdicts(4, ENTITYFIELDS);
 sv.numEdicts = sv.maxEdicts = 4;

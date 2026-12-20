@@ -7,7 +7,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
-import { serverState } from "../support/server_state.ts";
+import { serverState, serverTable } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs.ts";
 import { msgState } from "../../src/net/msg_read.ts";
 
@@ -252,7 +252,7 @@ function withFields(fn) {
 // has acknowledged (`client.deltaSequence`, -1 for a full update)
 function makeWorld(scales, playerScale, setup) {
   const edicts = prAllocEdicts(8, 105);
-  serverState.sv = { maxEdicts: 8, numEdicts: 8, edicts };
+  serverState.sv = serverTable({ maxEdicts: 8, numEdicts: 8, edicts });
   sv.numEdicts = 8;
   sv.time = 1;
   sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl", "progs/player.mdl"];
@@ -583,7 +583,12 @@ Deno.test("a static carries its scale and emit effect after the alpha", () => {
   withServer(() => {
     const signon = makeMsg(1024);
     const edicts = prAllocEdicts(5, 105);
-    serverState.sv = { maxEdicts: 5, numEdicts: 5, edicts, signon };
+    serverState.sv = serverTable({
+      maxEdicts: 5,
+      numEdicts: 5,
+      edicts,
+      signon,
+    });
     sv.signon = signon;
     sv.signonBuffers = [signon];
     sv.numSignonBuffers = 1;

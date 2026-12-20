@@ -26,13 +26,12 @@ import {
   prGlobalInt,
   prGlobalVector,
   prSetGlobalInt,
-  svServer,
 } from "../../vm/progs.ts";
 import { prGlobalString } from "../../vm/progs_strings.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { ss_loading } from "../../sim/edict_constants.ts";
 import { svLinkEdict } from "../../sim/world.ts";
-import { svs } from "../state.ts";
+import { svs, svServer } from "../state.ts";
 import {
   vec3Origin,
   vectorCopy,

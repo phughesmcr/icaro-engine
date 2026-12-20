@@ -16,7 +16,6 @@ import {
   PRVectorRangeError,
   type Qcvm,
   qcvm,
-  svServer,
 } from "./progs.ts";
 import { PRBadEdictError, prEdictTable, prProgToEdict } from "./edict_mem.ts";
 import { prGetString, prStrcmpOfs, prStringIsEmpty } from "./progs_strings.ts";
@@ -510,8 +509,7 @@ export function prRun(
   const prBuiltins = vm.prBuiltins;
   const prNumbuiltins = vm.prNumbuiltins;
   const prNumfunctions = prFunctions.length;
-  // prEdictTable (edict_mem.ts), inline: Server for the server's VM
-  const sv = vm.edictTable !== null ? vm.edictTable : svServer();
+  const sv = vm.edictTable;
   const edicts = sv.edicts!; // grows in place (edGrowEdicts)
   let xf = vm.prXfunction!; // prXfunction, which only prEnterFunction and prLeaveFunction change
   // prTrace, which only the traceon and traceoff builtins change (and a

@@ -20,13 +20,10 @@ import {
 } from "./edict_mem.ts";
 import {
   type ExtFields,
-  prGlobalStruct,
   prHostError,
   type PrIndex,
   qcvm,
   svQcvm,
-  svServer,
-  svServerStatic,
 } from "./progs.ts";
 import { prGetString } from "./progs_strings.ts";
 
@@ -110,12 +107,6 @@ export function edClearEdict(e: Edict): void {
 export const prExtfields: ExtFields = svQcvm.extfields;
 
 /**
- * How many edicts the client VM's table grows by (not in C, where
- * qcvm->edicts is all max_edicts at load; design: memory on low-end devices)
- */
-export const CLIENT_EDICT_CHUNK = 64;
-
-/**
  * Either finds a free edict, or allocates a new one.
  * Try to avoid reusing an entity that was recently freed, because it
  * can cause the client to think the entity morphed into something else
@@ -124,15 +115,13 @@ export const CLIENT_EDICT_CHUNK = 64;
  * @see WinQuake/pr_edict.c ED_Alloc
  */
 export function edAlloc(): Edict {
-  // The client VM's edicts are its own table, grown in chunks (edGrowEdicts)
-  // and timed by the program's `time`; only the world is reserved there
-  // (Quakespasm-Spiked qcvm_t.reserved_edicts)
+  // The table's own settings (progs.ts EdictTable): its clock, the edicts it
+  // leaves alone and how it grows
   const table = prEdictTable();
   const edicts = prEdicts();
-  const client = qcvm.edictTable !== null;
-  const time = client ? prGlobalStruct().time : svServer().time;
+  const time = table.clock();
 
-  let i = client ? 1 : svServerStatic().maxclients + 1;
+  let i = table.reservedEdicts;
   for (; i < table.numEdicts; i++) {
     const e = edicts[i];
     // the first couple seconds of server time can involve a lot of
@@ -151,15 +140,10 @@ export function edAlloc(): Edict {
   }
 
   table.numEdicts = i + 1;
-  if (client) {
-    // chunks of CLIENT_EDICT_CHUNK, one past numEdicts as below
-    edGrowEdicts(
-      Math.ceil((table.numEdicts + 1) / CLIENT_EDICT_CHUNK) *
-        CLIENT_EDICT_CHUNK,
-    );
-  } else {
-    edGrowEdicts(table.numEdicts + 1); // keep prNextEdict of the last one valid
-  }
+  // one past numEdicts, so prNextEdict of the last one is valid
+  edGrowEdicts(
+    Math.ceil((table.numEdicts + 1) / table.growChunk) * table.growChunk,
+  );
   const e = prEdictNum(i);
   // Ironwail zeroes the whole edict here (id: ED_ClearEdict): past
   // sv.numEdicts there may be an edict a load left from the map
@@ -198,9 +182,7 @@ export function edFree(ed: Edict): void {
   ed.pushSeen = false; // a pusher's number reused isn't known as one
   ed.pushMoment = 0;
 
-  ed.freetime = qcvm.edictTable !== null ?
-    prGlobalStruct().time :
-    svServer().time;
+  ed.freetime = prEdictTable().clock();
 }
 
 /**

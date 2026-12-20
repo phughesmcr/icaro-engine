@@ -167,8 +167,6 @@ import { hostEnableCsqcF } from "../../../src/server/commands/cheats.ts";
 import { prInitBuiltins } from "../../../src/server/builtins/server_builtins.ts";
 import {
   clQcvm,
-  progsDeps,
-  progsInstall,
   prProfile,
   prSwitchQCVM,
   qcvm,
@@ -3769,8 +3767,8 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
   const registered = cmdFindCommand("enablecsqc")!;
   const pageHandler = registered.fn;
   registered.fn = hostEnableCsqcF;
-  const pageProgs = { ...progsDeps };
-  progsInstall({ ...pageProgs, sv, svs });
+  const pageTable = svQcvm.edictTable;
+  svQcvm.edictTable = sv;
   const saved = [cls.state, cls.signon, cls.demoplayback];
   cls.state = ca_connected;
   cls.demoplayback = false;
@@ -3857,7 +3855,7 @@ Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a send
     });
   } finally {
     registered.fn = pageHandler;
-    progsInstall(pageProgs);
+    svQcvm.edictTable = pageTable;
     [cls.state, cls.signon, cls.demoplayback] = saved;
   }
 });

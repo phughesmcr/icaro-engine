@@ -58,8 +58,6 @@ import {
   prSwitchQCVM,
   qcvm,
   svQcvm,
-  svServer,
-  svServerStatic,
 } from "../../src/vm/progs.ts";
 import { prEdictNum, prEdicts, prEdictTable } from "../../src/vm/edict_mem.ts";
 import {
@@ -650,10 +648,6 @@ Deno.test("state read before it is set throws an error that names it", () => {
     assertThrows(() => prGlobalStruct(), /no progs loaded/);
     serverState.sv = { edicts: null };
     assertThrows(() => prEdicts(), /no map loaded/);
-    serverState.sv = null;
-    serverState.svs = null;
-    assertThrows(() => svServer(), /SV_Server: /);
-    assertThrows(() => svServerStatic(), /SV_ServerStatic: /);
   } finally {
     qcvm.prGlobalStruct = saved.globals;
     serverState.sv = saved.sv;
