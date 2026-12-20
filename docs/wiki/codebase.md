@@ -90,10 +90,12 @@ it), and only `apps/` give the engine a renderer.
   tests see.
 - Put a module's state in a typed object whose fields have TypeScript names and
   cite their C name with `@see`. Add a class only when the game needs more than
-  one, not for easier tests. Keep the object in its module unless helpers the
-  module imports also read it; only then does it go in a `*_state.ts` that
-  imports nothing (`cmd_state.ts`, read by `cmd.ts` and by `cmd_system.ts`, which
-  `cmd.ts` reaches).
+  one, not for easier tests. Keep the object in its module. It goes in a
+  `*_state.ts` of its own, importing nothing or close to it, only when helpers
+  the module imports also read it (`cmd_state.ts`, read by `cmd.ts` and by
+  `cmd_system.ts`, which `cmd.ts` reaches), when modules in several folders write
+  it (`host_state.ts`), or when other folders import it as a header of types and
+  constants (`world_state.ts`).
 - An `export let` is assigned only by its own module; others call a function.
 - Take a constant from the file that stands for its C header: `bspfile.ts`,
   `types.ts`, `protocol_defs.ts`, `src/server/state.ts`,
