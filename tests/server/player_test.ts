@@ -481,6 +481,44 @@ Deno.test("a reliable message read after a move keeps the delta the move asked f
   assertEqual(client.deltaSequence, 9, "kept");
 });
 
+Deno.test("a client's ping is clamped to 0..4 seconds, and one that isn't a number is dropped", async () => {
+  const { sv } = await import("../../src/server/state.ts");
+  const savedTime = sv.time;
+  sv.time = 10;
+  try {
+    const { queue, client, read } = await reader();
+    const withPing = (ping, sequence) => {
+      const bytes = move({ sequence });
+      bytes.set(new Uint8Array(new Float32Array([ping]).buffer), 1);
+      return bytes;
+    };
+    // [the ping the client sent, the latency kept or null for no sample]
+    const cases = [
+      [9.9, Math.fround(10 - 9.9)],
+      [0, 4],
+      [-100, 4],
+      [11, 0],
+      [Infinity, null],
+      [-Infinity, null],
+      [NaN, null],
+    ];
+    let samples = 0;
+    let sequence = 1;
+    for (const [ping, kept] of cases) {
+      queue.push(withPing(ping, sequence++));
+      assert(read(), `ping ${ping}: client kept`);
+      if (kept !== null) {
+        assertNear(client.pingTimes[samples % 16], kept, 1e-6, `ping ${ping}`);
+        samples++;
+      }
+      assertEqual(client.numPings, samples, `ping ${ping}: samples`);
+    }
+    assertEqual(client.moveSequence, sequence - 1, "the moves still ran");
+  } finally {
+    sv.time = savedTime;
+  }
+});
+
 Deno.test("a move repeated in a later clc_move is taken once", async () => {
   const { queue, edict, client, read } = await reader();
 
@@ -765,6 +803,7 @@ async function onStartMap(address, fn) {
     map.connect();
     // the client's signon: PutClientInServer, then the client is spawned
     map.client.spawned = false;
+    map.client.signonStage = 1; // prespawn taken
     for (const cmd of ["spawn", "begin"]) {
       map.queue.push(
         Uint8Array.of(clc_stringcmd, ...new TextEncoder().encode(cmd), 0),
@@ -876,6 +915,7 @@ Deno.test("spawn starts pmove's held jump and water jump over", async () => {
     client.jumpHeld = 1;
     client.waterJumpTime = 2;
     client.spawned = false;
+    client.signonStage = 1; // prespawn taken
     queue.push(
       Uint8Array.of(clc_stringcmd, ...new TextEncoder().encode("spawn"), 0),
     );
@@ -1173,6 +1213,7 @@ Deno.test("a late move of the level before doesn't hold back the new level's", a
     // a level change: serverinfo restarts the sequences, then a move sent
     // before the client knew arrives
     client.spawned = false;
+    client.signonStage = 2; // spawn taken
     client.moveSequence = -1;
     queue.push(move({ sequence: 900 }));
     m.svRunClients();

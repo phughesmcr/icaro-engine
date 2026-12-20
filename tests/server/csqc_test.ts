@@ -14,7 +14,7 @@ import {
   msgWriteShort,
   msgWriteString,
 } from "../../src/net/msg_write.ts";
-import { SizeBuf, szClear } from "../../src/net/sizebuf.ts";
+import { SizeBuf, szClear, szWrite } from "../../src/net/sizebuf.ts";
 import {
   ev_entity,
   ev_ext_integer,
@@ -73,8 +73,21 @@ import {
   PE_UPDATE_BACKUP,
   svcdp_csqcentities,
 } from "../../src/net/protocol/protocol_defs.ts";
-import { svc_nop } from "../../src/games/shared/protocol.ts";
-import { svParsePacket, svReadQcRequest } from "../../src/server/player.ts";
+import {
+  clc_icaro_ext,
+  clc_nop,
+  svc_nop,
+} from "../../src/games/shared/protocol.ts";
+import { ICARO_EXT_PACKET } from "../../src/net/protocol/protocol_defs.ts";
+import { netState } from "../../src/net/globals.ts";
+import * as net from "../../src/net/socket.ts";
+import * as net_framing from "../../src/net/framing.ts";
+import { hostState } from "../../src/host/host_state.ts";
+import {
+  svParsePacket,
+  svReadClientMessage,
+  svReadQcRequest,
+} from "../../src/server/player.ts";
 import { QCREQUEST_UINT32 } from "../../src/net/protocol/protocol_defs.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
@@ -1028,6 +1041,7 @@ function withPacketHook(hook, body) {
       qcvm.prGlobalsFloat[OFS_RETURN] = 1;
     };
     prSetStringsData(new Uint8Array(8192));
+    qcvm.prStringTempindex = 0;
     const saved = prExtfuncs.SV_ParseConnectionlessPacket;
     prExtfuncs.SV_ParseConnectionlessPacket = hook ?
       edFindFunctionIndex("SV_ParseConnectionlessPacket") :
@@ -1078,5 +1092,87 @@ Deno.test("packets are limited to 10 a second with a burst of 10, per client", (
     other.spawned = true;
     svParsePacket(other, "x", 100.5);
     assertEqual(packets.length, 16, "another client has its own bucket");
+  });
+});
+
+/**
+ * Runs svReadClientMessage over one reliable message of `bytes` from `client`,
+ * as a transport delivers it
+ */
+function readMessage(client, bytes) {
+  const driver = net.MAX_NET_DRIVERS - 1;
+  const sock = new net.NetSocket();
+  sock.disconnected = false;
+  sock.driver = driver;
+  sock.lastMessageTime = Infinity;
+  sock.address = "10.0.0.7:4455";
+  client.netconnection = sock;
+  client.active = true;
+  const savedDriver = net.netDrivers[driver];
+  const savedData = net_framing.netMessage.data;
+  const savedMaxsize = net_framing.netMessage.maxsize;
+  const savedClient = hostState.hostClient;
+  const savedPlayer = svUser.svPlayer;
+  let given = false;
+  net.netDrivers[driver] = {
+    initialized: true,
+    qGetMessage() {
+      if (given) return 0;
+      given = true;
+      szClear(net_framing.netMessage);
+      szWrite(net_framing.netMessage, bytes, bytes.length);
+      return 1;
+    },
+  };
+  net_framing.netMessage.data = new Uint8Array(2048);
+  net_framing.netMessage.maxsize = 2048;
+  try {
+    return svReadClientMessage(client);
+  } finally {
+    hostState.hostClient = savedClient;
+    svUser.svPlayer = savedPlayer;
+    net_framing.netMessage.data = savedData;
+    net_framing.netMessage.maxsize = savedMaxsize;
+    net.netDrivers[driver] = savedDriver;
+  }
+}
+
+/** A clc_icaro_ext ICARO_EXT_PACKET of `body` (one byte a char), then clc_nop */
+function packetMessage(body) {
+  return Uint8Array.of(
+    clc_icaro_ext,
+    ICARO_EXT_PACKET & 0xff,
+    ICARO_EXT_PACKET >> 8,
+    body.length & 0xff,
+    body.length >> 8,
+    ...Array.from(body, (c) => c.charCodeAt(0)),
+    clc_nop,
+  );
+}
+
+Deno.test("a packet read from a message gives the progs each byte as its char, 0x80 to 0xff too", () => {
+  withPacketHook(true, ({ client }) => {
+    let all = "";
+    for (let i = 1; i < 256; i++) all += String.fromCharCode(i);
+    assert(readMessage(client, packetMessage(all)), "client kept");
+    assertEqual(packets.length, 1);
+    assertEqual(packets[0][2], all, "body");
+  });
+});
+
+Deno.test("a packet that will be refused is skipped without its body being built, and the message goes on", () => {
+  withPacketHook(true, ({ client }) => {
+    client.packetTokens = 0;
+    client.packetTime = netState.netTime;
+    const body = "x".repeat(1023);
+    assert(readMessage(client, packetMessage(body)), "no tokens: kept");
+    client.spawned = false;
+    client.packetTokens = 5;
+    assert(readMessage(client, packetMessage(body)), "unspawned: kept");
+    assertEqual(packets.length, 0, "the progs were never called");
+    assertEqual(client.packetTokens, 5, "a refused packet costs no token");
+  });
+  withPacketHook(false, ({ client }) => {
+    assert(readMessage(client, packetMessage("x")), "no hook: kept");
   });
 });
