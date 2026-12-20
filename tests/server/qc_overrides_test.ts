@@ -5,7 +5,7 @@
 
 import { assertJson } from "../support/assert.ts";
 import { ev_float, ev_string, ev_vector } from "../../src/vm/opcodes.ts";
-import { prLoadProgs } from "../../src/vm/edict.ts";
+import { prLoadProgs } from "../../src/vm/progs_init.ts";
 import {
   clQcvm,
   prClearProgs,

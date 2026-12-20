@@ -16,13 +16,13 @@ import {
   cvarSet,
 } from "../../../src/console/cvar.ts";
 import { Cvar } from "../../../src/console/cvar_registry.ts";
+import { pfFixme } from "../../../src/vm/builtins/core.ts";
 import {
-  pfFixme,
-  pr_checkextension,
   prExtnames,
   prQcextensions,
-  prStrftime,
-} from "../../../src/vm/builtins/core.ts";
+} from "../../../src/vm/builtins/extensions.ts";
+import { prStrftime } from "../../../src/vm/builtins/strings.ts";
+import { pr_checkextension } from "../../../src/vm/progs_init.ts";
 import {
   PROTOCOL_FITZQUAKE,
   PROTOCOL_ICARO,
@@ -52,12 +52,11 @@ import {
   prAppendString,
   prClearZoneStrings,
   prGetString,
-  progsDeps,
   prSetStringsData,
-  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/vm/progs.ts";
+} from "../../../src/vm/progs_strings.ts";
+import { progsDeps, qcvm } from "../../../src/vm/progs.ts";
 import { DDef } from "../../../src/vm/opcodes.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 import { statementCode } from "../../support/synthetic_progs.ts";

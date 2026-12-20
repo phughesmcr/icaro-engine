@@ -2,7 +2,9 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
-import { Edict, prSetStringsData, qcvm } from "../../src/vm/progs.ts";
+import { Edict } from "../../src/vm/edict_mem.ts";
+import { prSetStringsData } from "../../src/vm/progs_strings.ts";
+import { qcvm } from "../../src/vm/progs.ts";
 import {
   svAddGravity,
   svCheckWater,
@@ -39,7 +41,8 @@ import {
   cvarSet,
 } from "../../src/console/cvar.ts";
 import { OFS_RETURN, OP_CALL0, OP_DONE } from "../../src/vm/opcodes.ts";
-import { prAllocEdicts, prExtfields, prExtfuncs } from "../../src/vm/edict.ts";
+import { prAllocEdicts, prExtfuncs } from "../../src/vm/progs_init.ts";
+import { prExtfields } from "../../src/vm/edict.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
@@ -47,7 +50,7 @@ import {
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "../../src/sim/limits.ts";
-import { pr_checkextension } from "../../src/vm/builtins/core.ts";
+import { pr_checkextension } from "../../src/vm/progs_init.ts";
 import {
   Client,
   sv,
@@ -417,7 +420,7 @@ Deno.test("an entity's .customphysics runs instead of its movetype", () => {
   try {
     prSetStringsData(new TextEncoder().encode("\0customphysics\0"));
     qcvm.prFielddefs = [{ type: 6, ofs: 104, sName: 1 }];
-    // the progs loader's offset (edict.ts), which svPhysics reads
+    // the progs loader's offset (progs_init.ts), which svPhysics reads
     prExtfields.customphysics = 104;
     // a movetype that is otherwise skipped
     const [normal] = runFrames(13, (ent) => {

@@ -14,6 +14,7 @@ import {
   sysConPrintf,
   sysSetConPrintFunctions,
 } from "../platform/sys.ts";
+import { conState } from "./console_state.ts";
 
 /** Registers the real `conPrintf` and `conDPrintf` implementations (`console.ts`). */
 export function conSetPrintFunctions(
@@ -48,4 +49,18 @@ export function conWarning(fmt: string, ...args: unknown[]): void {
  */
 export function conDPrintf(fmt: string, ...args: unknown[]): void {
   sysConDPrintf(fmt, ...args);
+}
+
+/**
+ * `conPrintf` without redrawing the screen for the line, for long listings.
+ * @see WinQuake/console.c Con_SafePrintf
+ */
+export function conSafePrintf(fmt: string, ...args: unknown[]): void {
+  const prev = conState.conSafePrint;
+  conState.conSafePrint = true;
+  try {
+    conPrintf(fmt, ...args);
+  } finally {
+    conState.conSafePrint = prev;
+  }
 }

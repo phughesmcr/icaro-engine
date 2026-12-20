@@ -15,15 +15,14 @@ import {
   OFS_PARM2,
   OFS_RETURN,
 } from "../../src/vm/opcodes.ts";
+import { prClearProgs, qcvm } from "../../src/vm/progs.ts";
 import {
-  prClearProgs,
   prGetString,
   prSetStringsData,
   prZoneString,
-  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../src/vm/progs.ts";
+} from "../../src/vm/progs_strings.ts";
 import {
   pfArgescape,
   pfArgvEndIndex,
@@ -74,7 +73,7 @@ import {
   pfJsonGetValueType,
   pfJsonParse,
 } from "../../src/vm/json.ts";
-import { pfTokenize } from "../../src/vm/builtins/core.ts";
+import { pfTokenize } from "../../src/vm/builtins/tokenize.ts";
 import { Cvar } from "../../src/console/cvar_registry.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 

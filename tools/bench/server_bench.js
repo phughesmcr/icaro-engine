@@ -26,7 +26,7 @@ import {
   sv_cheats,
 } from "../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
-import { prInit } from "../../src/vm/edict.ts";
+import { prInit } from "../../src/vm/progs_init.ts";
 import { svClearDatagram } from "../../src/server/datagram.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";

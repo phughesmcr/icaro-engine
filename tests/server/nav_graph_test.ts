@@ -18,6 +18,7 @@ import {
   navNearestEdictNode,
   resolveNavEdicts,
 } from "../../src/server/nav_graph.ts";
+import { handPack } from "../support/hand_pack.ts";
 await import("../support/model_bind.ts");
 await import("../support/server_calls.ts");
 
@@ -189,8 +190,8 @@ Deno.test({
     );
     const { serverState } = await import("../support/server_state.ts");
     const { memoryInit } = await import("../../src/console/flush_command.ts");
-    const { prInit } = await import("../../src/vm/edict.ts");
-    const { prEdictNum } = await import("../../src/vm/progs.ts");
+    const { prInit } = await import("../../src/vm/progs_init.ts");
+    const { prEdictNum } = await import("../../src/vm/edict_mem.ts");
     const { svInit } = await import("../../src/server/server_init.ts");
     const { svSpawnServer } = await import("../../src/server/spawn.ts");
     const { Client, sv, svs } = await import("../../src/server/state.ts");
@@ -225,7 +226,7 @@ Deno.test({
         filepos += bytes.length;
         return { name, filepos: filepos - bytes.length, filelen: bytes.length };
       });
-      comAddPack({ files: entries, data: data.buffer }, pathId);
+      comAddPack(handPack({ files: entries, data: data.buffer }), pathId);
     };
     // a two-node graph whose link waits on edict `i`, where it is now
     const navWaitingOn = (i) => {

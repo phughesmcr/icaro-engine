@@ -31,13 +31,12 @@ import { comLoadFileAsString } from "../../fs/game_files.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../vm/opcodes.ts";
 import {
   type Builtin,
-  type Edict,
-  prGlobalEdict,
   prGlobalFloat,
-  prGlobalString,
   prSetGlobalFloat,
   qcvm,
 } from "../../vm/progs.ts";
+import { type Edict, prGlobalEdict } from "../../vm/edict_mem.ts";
+import { prGlobalString } from "../../vm/progs_strings.ts";
 
 export const CSQC_MAX_SKINS = 256;
 

@@ -23,13 +23,12 @@ import {
 import {
   type Edict,
   prEdictToProg,
-  prGetString,
-  prGlobalStruct,
   prNextEdict,
   prProgToEdict,
-  qcvm,
-} from "../vm/progs.ts";
-import { pr_checkextension } from "../vm/builtins/core.ts";
+} from "../vm/edict_mem.ts";
+import { prGetString } from "../vm/progs_strings.ts";
+import { prGlobalStruct, qcvm } from "../vm/progs.ts";
+import { pr_checkextension } from "../vm/progs_init.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { sv, svs } from "./state.ts";
 import {

@@ -5,6 +5,7 @@
 // LibreQuake's lq_e1m1 when it is fetched, and always on a synthetic map.
 // No map data is copied into the test: the reference runs on the loaded map.
 import { assert, assertEquals } from "@std/assert";
+import { handPack } from "../../support/hand_pack.ts";
 
 const { frontState } = await import("../../../src/render/frontend/state.ts");
 await import("../../../src/render/scene_passes.ts");
@@ -534,11 +535,11 @@ function syntheticMap(): Model {
   if (_synthetic !== null) return _synthetic;
   const bytes = writeMap(false, smallMap());
   const name = "maps/__world_vis.bsp";
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: new Uint8Array(bytes).buffer,
     // deno-lint-ignore no-explicit-any
-  } as any);
+  }) as any);
   const world = modForName(name, true)!;
   // the map has no textures; a face in a real one always has one
   const wall = { name: "wall", animTotal: 0 } as unknown as Texture;

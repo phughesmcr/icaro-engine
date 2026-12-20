@@ -4,7 +4,8 @@
 
 import { vectorAdd, vectorCopy } from "../sim/mathlib.ts";
 import { SOLID_BSPTRIGGER, SOLID_NOT, SOLID_TRIGGER } from "../sim/limits.ts";
-import { type Edict, prEdictToProg, prGlobalStruct } from "../vm/progs.ts";
+import { type Edict, prEdictToProg } from "../vm/edict_mem.ts";
+import { prGlobalStruct } from "../vm/progs.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { sv } from "./state.ts";
 import { MOVETYPE_FLYMISSILE } from "../sim/edict_constants.ts";

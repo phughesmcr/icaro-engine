@@ -19,12 +19,12 @@ import {
   type Builtin,
   prGlobalFloat,
   prGlobalInt,
-  prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
   qcvm,
 } from "../../vm/progs.ts";
+import { prGlobalString } from "../../vm/progs_strings.ts";
 import {
   PICFLAG_AUTO,
   PICFLAG_BLOCK,

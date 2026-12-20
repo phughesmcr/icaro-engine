@@ -5,7 +5,7 @@ import { assertEqual } from "../support/assert.ts";
 import { msgWriteByte } from "../../src/net/msg_write.ts";
 import { SizeBuf, szAlloc } from "../../src/net/sizebuf.ts";
 import * as common from "../../src/console/print.ts";
-import { Edict } from "../../src/vm/progs.ts";
+import { Edict } from "../../src/vm/edict_mem.ts";
 import {
   SND_LARGEENTITY,
   svc_particle,

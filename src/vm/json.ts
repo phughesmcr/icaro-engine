@@ -12,12 +12,11 @@
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "./opcodes.ts";
 import {
   prGlobalInt,
-  prGlobalString,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   qcvm,
 } from "./progs.ts";
+import { prGlobalString, prSetTempString } from "./progs_strings.ts";
 
 /** @see FTEQW engine/common/json.h json_type_e */
 export const JSON_TYPE_STRING = 0;

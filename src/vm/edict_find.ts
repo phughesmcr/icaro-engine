@@ -4,7 +4,7 @@
  * that is in use and matches, or -1.
  *
  * Not in C, which steps through the edicts: these step the index through the
- * table's word block (progs.ts EdictRows), and read an edict's record only for
+ * table's word block (edict_mem.ts EdictRows), and read an edict's record only for
  * a row that may match. Rows the block can't answer for go through the edicts,
  * one by one: see blockRows.
  *
@@ -16,12 +16,12 @@
 import {
   edBlock,
   type Edict,
-  type EdictTable,
   prEdictNum,
   prEdicts,
   prEdictTable,
-  prStrcmpOfs,
-} from "./progs.ts";
+} from "./edict_mem.ts";
+import { type EdictTable } from "./progs.ts";
+import { prStrcmpOfs } from "./progs_strings.ts";
 
 /**
  * How many rows, from 0, a search may read from the table's block: 0 for a

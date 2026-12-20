@@ -13,8 +13,8 @@ await import("../../src/fs/game_files.ts");
 const cmd = await import("../../src/console/cmd.ts");
 const cmd_state = await import("../../src/console/cmd_state.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
-const pr_edict = await import("../../src/vm/edict.ts");
-const progs = await import("../../src/vm/progs.ts");
+const pr_edict = await import("../../src/vm/progs_init.ts");
+const edict_mem = await import("../../src/vm/edict_mem.ts");
 const server_init = await import("../../src/server/server_init.ts");
 await import("../../src/server/physics.ts");
 const sv_user = await import("../../src/server/client_messages.ts");
@@ -92,7 +92,7 @@ async function setupOnce() {
     c.message.data = c.msgbuf;
     c.message.maxsize = c.msgbuf.length;
     c.message.allowoverflow = true;
-    c.edict = progs.prEdictNum(i + 1);
+    c.edict = edict_mem.prEdictNum(i + 1);
     c.name = names[i];
   }
 }

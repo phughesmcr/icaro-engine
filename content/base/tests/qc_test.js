@@ -10,15 +10,12 @@ import { fileURLToPath } from "node:url";
 import { comInitArgv } from "../../../src/console/args.ts";
 import { cbufInit, cmdInit } from "../../../src/console/cmd.ts";
 import { memoryInit } from "../../../src/console/flush_command.ts";
-import { prInit, prLoadProgs } from "../../../src/vm/edict.ts";
-import { prGetString, qcvm } from "../../../src/vm/progs.ts";
+import { prInit, prLoadProgs } from "../../../src/vm/progs_init.ts";
+import { prGetString } from "../../../src/vm/progs_strings.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
-import {
-  ENTVARS_COUNT,
-  entVarsFields,
-  globalVarsFields,
-  PROGHEADER_CRC,
-} from "../../../src/vm/progdefs.ts";
+import { ENTVARS_COUNT, entVarsFields } from "../../../src/vm/entvars.ts";
+import { globalVarsFields, PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { ev_entity, PROG_VERSION } from "../../../src/vm/opcodes.ts";
 import { Base_Build, BASE_PAK_BUDGET, Base_Progs } from "../gen/build.js";
 import { Qc_ProgramHash, QC_PROGRAMS, Qc_SourcesHash } from "../gen/qc.js";

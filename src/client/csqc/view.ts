@@ -31,12 +31,8 @@ import {
   VF_RT_SOURCECOLOUR,
 } from "./target.ts";
 import { OFS_PARM1, OFS_PARM2, OFS_PARM3 } from "../../vm/opcodes.ts";
-import {
-  prGlobalFloat,
-  prGlobalString,
-  prGlobalVector,
-  qcvm,
-} from "../../vm/progs.ts";
+import { prGlobalFloat, prGlobalVector, qcvm } from "../../vm/progs.ts";
+import { prGlobalString } from "../../vm/progs_strings.ts";
 import { vCalcViewRefdef, vDrawViewModel, vRenderScene } from "../view/view.ts";
 import { csqcDraw } from "./draw_calls.ts";
 import { clientScreen } from "../screen_calls.ts";

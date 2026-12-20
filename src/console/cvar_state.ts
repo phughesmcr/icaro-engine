@@ -41,7 +41,7 @@ export interface CvarState {
   overlays: Map<string, CvarOverlay>;
   /** Broadcasts `server`-flagged cvar changes to clients, or null. */
   serverBroadcast: ((msg: string) => void) | null;
-  /** Called when an `autocvar`-flagged cvar changes (`edict.ts`), or null. */
+  /** Called when an `autocvar`-flagged cvar changes (`progs_init.ts`), or null. */
   autocvarChanged: ((variable: Cvar) => void) | null;
   /** Web-only: called when any cvar's value changes (the server Worker's mirror), or null. */
   changeListener: ((variable: Cvar) => void) | null;

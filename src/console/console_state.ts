@@ -54,6 +54,11 @@ export interface ConState {
    * centre print start below.
    */
   conHudTop: number;
+  /**
+   * True while `conSafePrintf` prints: the screen isn't redrawn per line
+   * (`Con_SafePrintf`'s `inupdate` guard).
+   */
+  conSafePrint: boolean;
 }
 
 /** Creates a fresh `ConState` instance for isolated console systems. */
@@ -67,6 +72,7 @@ export function createConState(): ConState {
     conInitialized: false,
     conNotifyLines: 0,
     conHudTop: 0,
+    conSafePrint: false,
   };
 }
 

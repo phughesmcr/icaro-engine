@@ -120,6 +120,66 @@ export interface MutableCmdExecutionContext {
   csqcUntrusted: boolean;
 }
 
+/**
+ * Web-only: pairs an exact-keyed Map on `CmdState` with a lowercased lookup
+ * Map for O(1) case-insensitive matching. A later registration whose lowercased
+ * name matches replaces the earlier, and deleting it restores the newest
+ * remaining twin, matching WinQuake's prepended linked-list search.
+ */
+export class CaseInsensitiveIndex<T extends { readonly name: string }> {
+  readonly #primary: Map<string, T>;
+  readonly #byLower = new Map<string, T>();
+
+  constructor(primary: Map<string, T>) {
+    this.#primary = primary;
+    for (const entry of primary.values()) {
+      this.#byLower.set(entry.name.toLowerCase(), entry);
+    }
+  }
+
+  has(name: string): boolean {
+    return this.#primary.has(name);
+  }
+
+  get(name: string): T | undefined {
+    return this.#primary.get(name);
+  }
+
+  getByLower(lower: string): T | undefined {
+    return this.#byLower.get(lower);
+  }
+
+  hasIgnoreCase(name: string): boolean {
+    return this.#byLower.has(name.toLowerCase());
+  }
+
+  set(entry: T): void {
+    this.#primary.set(entry.name, entry);
+    this.#byLower.set(entry.name.toLowerCase(), entry);
+  }
+
+  delete(name: string): boolean {
+    if (this.#primary.delete(name) === false) return false;
+    const lower = name.toLowerCase();
+    let found: T | null = null;
+    for (const entry of this.#primary.values()) {
+      if (entry.name.toLowerCase() === lower) found = entry;
+    }
+    if (found !== null) this.#byLower.set(lower, found);
+    else this.#byLower.delete(lower);
+    return true;
+  }
+
+  clear(): void {
+    this.#primary.clear();
+    this.#byLower.clear();
+  }
+
+  values(): IterableIterator<T> {
+    return this.#primary.values();
+  }
+}
+
 /** Shared command and alias tables plus web-only execution state (WinQuake `cmd.h` / `cmd.c`). */
 export interface CmdState {
   /**
@@ -132,6 +192,10 @@ export interface CmdState {
    * @see WinQuake/cmd.c cmd_functions
    */
   cmdFunctions: Map<string, CmdFunction>;
+  /** Case-insensitive lookup over `cmdFunctions` (the table's writer). */
+  readonly cmdIndex: CaseInsensitiveIndex<CmdFunction>;
+  /** Case-insensitive lookup over `cmdAlias` (the table's writer). */
+  readonly aliasIndex: CaseInsensitiveIndex<CmdAlias>;
   /** Active tokenized command line (`cmdArgc`, `cmdArgv`, `cmdArgs`). */
   readonly line: CommandLine;
   /** Queued command buffer (`Cbuf_*`). */
@@ -197,9 +261,13 @@ export function cmdIsReservedName(name: string): boolean {
 
 /** Creates a fresh, empty `CmdState` instance for isolated console systems. */
 export function createCmdState(): CmdState {
+  const cmdAlias = new Map<string, CmdAlias>();
+  const cmdFunctions = new Map<string, CmdFunction>();
   return {
-    cmdAlias: new Map(),
-    cmdFunctions: new Map(),
+    cmdAlias,
+    cmdFunctions,
+    cmdIndex: new CaseInsensitiveIndex(cmdFunctions),
+    aliasIndex: new CaseInsensitiveIndex(cmdAlias),
     line: new CommandLine(),
     cbuf: new CommandBuffer(),
     bufCtx: createContext(),

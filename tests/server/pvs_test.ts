@@ -12,7 +12,7 @@ import {
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
 import { SOLID_PORTAL } from "../../src/sim/limits.ts";
 import { svClearWorld, svLinkEdict } from "../../src/sim/world.ts";
-import { prAllocEdicts } from "../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { serverState } from "../support/server_state.ts";
 import { withSavedServer } from "../support/sv_client_fixtures.ts";
 import { makeBrushModel } from "../support/brush_model.ts";

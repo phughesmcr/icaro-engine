@@ -10,13 +10,12 @@ import {
 } from "@std/assert";
 import { assert } from "../support/assert.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
+import { EdictFieldAccessor, qcvm } from "../../src/vm/progs.ts";
 import {
-  EdictFieldAccessor,
   prGetString,
   prSetStringsData,
   prStrcmpOfs,
-  qcvm,
-} from "../../src/vm/progs.ts";
+} from "../../src/vm/progs_strings.ts";
 import { OP_DONE, OP_EQ_S, OP_NE_S, OP_NOT_S } from "../../src/vm/opcodes.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
 import { PTR_HEAP } from "../../src/vm/pointer.ts";

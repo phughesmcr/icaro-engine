@@ -2,6 +2,7 @@
 // order.
 // @ts-nocheck: converted from JavaScript, not typed yet; only the hand-built pack mock is typed
 
+import { handPack } from "../support/hand_pack.ts";
 import {
   assert,
   assertEqual,
@@ -1040,14 +1041,16 @@ Deno.test("COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
     data[2 * i + 1] = popShorts[i] & 0xff;
   }
 
-  const pack = { files: [], data: data.buffer };
+  const pack = handPack({ files: [], data: data.buffer });
 
   try {
     comInit(); // shareware: no pop.lmp
     assertEqual(comArgsState.registered.value, 0, "shareware");
 
     comAddPack(pack);
-    pack.files = [{ name: "gfx/pop.lmp", filepos: 0, filelen: 256 }];
+    pack.files = handPack({
+      files: [{ name: "gfx/pop.lmp", filepos: 0, filelen: 256 }],
+    }).files;
     comInitArgv(["quake", "-game", "x"]);
     comInit();
     assertEqual(comArgsState.registered.value, 1, "registered");

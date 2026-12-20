@@ -63,12 +63,12 @@ import {
 } from "../../../src/vm/opcodes.ts";
 import {
   clQcvm,
-  prAppendString,
   prGlobalFloat,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSwitchQCVM,
 } from "../../../src/vm/progs.ts";
+import { prAppendString } from "../../../src/vm/progs_strings.ts";
 
 await TD_WithBasePak((pak) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })

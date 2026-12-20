@@ -10,7 +10,7 @@ import {
   msgReadShort,
   msgState,
 } from "../../src/net/msg_read.ts";
-import { MAX_ENT_LEAFS, prEdictToProg } from "../../src/vm/progs.ts";
+import { MAX_ENT_LEAFS, prEdictToProg } from "../../src/vm/edict_mem.ts";
 import {
   CM_ANGLE1,
   CM_ANGLE2,
@@ -30,7 +30,8 @@ import {
   svc_playerinfo,
 } from "../../src/games/shared/protocol.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
-import { prAllocEdicts, prExtfields } from "../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
+import { prExtfields } from "../../src/vm/edict.ts";
 import {
   svWriteEntitiesToClient,
   svWritePlayersToClient,

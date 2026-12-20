@@ -20,8 +20,8 @@ import {
   type Builtin,
   prGlobalVector,
   prSetGlobalInt,
-  prSetTempString,
 } from "../../vm/progs.ts";
+import { prSetTempString } from "../../vm/progs_strings.ts";
 import { cl } from "../session.ts";
 
 /** A place: its box, and what it is called */

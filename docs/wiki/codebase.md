@@ -93,7 +93,7 @@ it), and only `apps/` give the engine a renderer.
   one, not for easier tests. Keep the object in its module. It goes in a
   `*_state.ts` of its own, importing nothing or close to it, only when helpers
   the module imports also read it (`cmd_state.ts`, read by `cmd.ts` and by
-  `cmd_system.ts`, which `cmd.ts` reaches), when modules in several folders write
+  `cmd_system.ts`), when modules in several folders write
   it (`host_state.ts`), or when other folders import it as a header of types and
   constants (`world_state.ts`).
 - An `export let` is assigned only by its own module; others call a function.

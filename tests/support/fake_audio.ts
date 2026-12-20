@@ -5,6 +5,7 @@
 import * as snd_dma from "../../src/audio/output.ts";
 import { webAudioOutput } from "../../src/platform/browser/audio/web_audio_device.ts";
 import { comAddPack } from "../../src/fs/game_files.ts";
+import { handPack } from "./hand_pack.ts";
 
 class FakeParam {
   constructor(value) {
@@ -284,5 +285,7 @@ export function addFakePack(files) {
     pos += f.data.length;
   }
 
-  comAddPack({ filename: "test.pak", files: entries, data: data.buffer });
+  comAddPack(
+    handPack({ filename: "test.pak", files: entries, data: data.buffer }),
+  );
 }

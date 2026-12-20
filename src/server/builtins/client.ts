@@ -10,14 +10,15 @@ import { msgWriteByte, msgWriteString } from "../../net/msg_write.ts";
 import {
   prGlobalEdict,
   prGlobalEdictNum,
-  prGlobalFloat,
-  prGlobalString,
   prNumForEdict,
+} from "../../vm/edict_mem.ts";
+import {
+  prGlobalFloat,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   svServer,
 } from "../../vm/progs.ts";
+import { prGlobalString, prSetTempString } from "../../vm/progs_strings.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { qFloatToInt } from "../../vm/qc_sprintf.ts";
 import { svExecuteUserCommand } from "../client_messages.ts";

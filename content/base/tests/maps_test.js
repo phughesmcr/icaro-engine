@@ -23,8 +23,9 @@ import { campaign, horde, sv_cheats } from "../../../src/sim/rules_cvars.ts";
 import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 import { serverState } from "../../../tests/support/server_state.ts";
 import { memoryInit } from "../../../src/console/flush_command.ts";
-import { prInit } from "../../../src/vm/edict.ts";
-import { prGetString, qcvm } from "../../../src/vm/progs.ts";
+import { prInit } from "../../../src/vm/progs_init.ts";
+import { prGetString } from "../../../src/vm/progs_strings.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
@@ -45,11 +46,8 @@ import {
   MOVETYPE_FLY,
   MOVETYPE_WALK,
 } from "../../../src/sim/edict_constants.ts";
-import {
-  ENTVARS_COUNT,
-  entVarsFields,
-  globalVarsFields,
-} from "../../../src/vm/progdefs.ts";
+import { ENTVARS_COUNT, entVarsFields } from "../../../src/vm/entvars.ts";
+import { globalVarsFields } from "../../../src/vm/progdefs.ts";
 import {
   ev_entity,
   ev_float,
@@ -93,6 +91,7 @@ import {
 import { Room_Build, ROOM_HULLS, Room_Parse, ROOM_TILE } from "../gen/room.js";
 import { Base_ReadSources } from "../gen/sources.js";
 import { MAPTEX_FLOOR, MAPTEX_WALL } from "../gen/maptex.js";
+import { handPack } from "../../../tests/support/hand_pack.ts";
 await import("../../../tests/support/model_bind.ts");
 await import("../../../tests/support/server_calls.ts");
 
@@ -396,7 +395,7 @@ try {
   const both = new Uint8Array(progs.length + model.length);
   both.set(progs, 0);
   both.set(model, progs.length);
-  comAddPack({
+  comAddPack(handPack({
     files: [
       { name: "progs.dat", filepos: 0, filelen: progs.length },
       {
@@ -406,7 +405,7 @@ try {
       },
     ],
     data: both.buffer,
-  });
+  }));
   comAddPack(comLoadPackFile("base.pak", pakBytes.buffer.slice(0)));
   hostTiming.hostFrametime = 0.05;
 } finally {

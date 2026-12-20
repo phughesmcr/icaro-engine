@@ -28,7 +28,7 @@ import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { serverState } from "../support/server_state.ts";
 import { clientHostState } from "../../src/host/client_port.ts";
 import { memoryInit } from "../../src/console/flush_command.ts";
-import { prInit } from "../../src/vm/edict.ts";
+import { prInit } from "../../src/vm/progs_init.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
@@ -37,11 +37,8 @@ import { serverFrame } from "../../src/server/server_frame.ts";
 import { svInit } from "../../src/server/server_init.ts";
 import { svSpawnServer } from "../../src/server/spawn.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
-import {
-  ENTVARS_COUNT,
-  entVarsFields,
-  globalVarsFields,
-} from "../../src/vm/progdefs.ts";
+import { ENTVARS_COUNT, entVarsFields } from "../../src/vm/entvars.ts";
+import { globalVarsFields } from "../../src/vm/progdefs.ts";
 import {
   ev_entity,
   ev_float,
@@ -63,6 +60,7 @@ import { qcvm } from "../../src/vm/progs.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import { TD_MountBase } from "../support/test_data.ts";
+import { handPack } from "../support/hand_pack.ts";
 await import("../support/model_bind.ts");
 await import("../support/server_calls.ts");
 
@@ -294,10 +292,10 @@ Deno.test({
       locInit();
       // Mounted last, so its progs.dat is found before the base's
       const progs = buildStubProgs();
-      comAddPack({
+      comAddPack(handPack({
         files: [{ name: "progs.dat", filepos: 0, filelen: progs.bytes.length }],
         data: progs.bytes.buffer,
-      });
+      }));
 
       assert(clientHostState.host === null, "a ClientHost is installed");
       assert(

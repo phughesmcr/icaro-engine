@@ -51,8 +51,6 @@ import {
 } from "../../../src/vm/opcodes.ts";
 import {
   clQcvm,
-  prAppendString,
-  prGetString,
   prGlobalFloat,
   prGlobalInt,
   prGlobalVector,
@@ -60,6 +58,7 @@ import {
   prSetGlobalInt,
   prSwitchQCVM,
 } from "../../../src/vm/progs.ts";
+import { prAppendString, prGetString } from "../../../src/vm/progs_strings.ts";
 
 await TD_WithBasePak((pak) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })

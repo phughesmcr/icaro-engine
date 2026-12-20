@@ -52,13 +52,12 @@ import { pfSprintfInternal } from "../../vm/qc_sprintf.ts";
 import {
   type Builtin,
   prGlobalFloat,
-  prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   qcvm,
 } from "../../vm/progs.ts";
+import { prGlobalString, prSetTempString } from "../../vm/progs_strings.ts";
 import { csqcFontDraw, csqcFontWidth } from "./font.ts";
 import { csqcDraw } from "./draw_calls.ts";
 

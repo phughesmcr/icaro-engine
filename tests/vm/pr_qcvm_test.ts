@@ -29,46 +29,44 @@ import {
   OP_STOREP_F,
   OP_SUB_F,
 } from "../../src/vm/opcodes.ts";
-import {
-  pfEtos,
-  pfFixme,
-  pfFtos,
-  pfStrzone,
-  pfTokenize,
-  pr_no_playerphysics,
-} from "../../src/vm/builtins/core.ts";
+import { pfEtos, pfFtos, pfStrzone } from "../../src/vm/builtins/strings.ts";
+import { pfFixme } from "../../src/vm/builtins/core.ts";
+import { pfTokenize } from "../../src/vm/builtins/tokenize.ts";
+import { pr_no_playerphysics } from "../../src/vm/progs_init.ts";
 import {
   edAlloc,
   edFindFunction,
   max_edicts,
+  prExtfields,
+} from "../../src/vm/edict.ts";
+import {
   prAllocClientEdicts,
   prAllocEdicts,
-  prExtfields,
   prExtfuncs,
   prLoadClientProgs,
   prLoadProgs,
-} from "../../src/vm/edict.ts";
+} from "../../src/vm/progs_init.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { prHeapAlloc, prPtrGetInt, prPtrSetInt } from "../../src/vm/pointer.ts";
 import {
   clQcvm,
   prClearProgs,
-  prEdictNum,
-  prEdicts,
-  prEdictTable,
-  prGetString,
   prGlobalStruct,
   prGlobalVector,
   progsDeps,
   prProfile,
   prSwitchQCVM,
-  prUnzoneString,
-  prZoneString,
   qcvm,
   svQcvm,
   svServer,
   svServerStatic,
 } from "../../src/vm/progs.ts";
+import { prEdictNum, prEdicts, prEdictTable } from "../../src/vm/edict_mem.ts";
+import {
+  prGetString,
+  prUnzoneString,
+  prZoneString,
+} from "../../src/vm/progs_strings.ts";
 import { serverState } from "../support/server_state.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
 

@@ -10,7 +10,8 @@
 import { assertEqual } from "../support/assert.ts";
 import { changeLevel, serverRealm, step } from "../support/server_realm.ts";
 import { serverPeer } from "../support/net_driver.ts";
-import { prAppendString, prEdictToProg } from "../../src/vm/progs.ts";
+import { prAppendString } from "../../src/vm/progs_strings.ts";
+import { prEdictToProg } from "../../src/vm/edict_mem.ts";
 import { edFindField } from "../../src/vm/edict.ts";
 import {
   ev_entity,

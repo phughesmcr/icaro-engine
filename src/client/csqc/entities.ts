@@ -2,7 +2,7 @@
  * CSQC's edicts: the client program's world and models, id's entity builtins
  * run on its own edicts, the scene entities (`addentity`, `addentities`),
  * attachments, and the reflection of entity fields. A client edict is an
- * `Edict` of the client VM's table (edict.ts); the renderer draws the
+ * `Edict` of the client VM's table (edict_mem.ts); the renderer draws the
  * stable `Entity` each one has.
  *
  * Every builtin runs with the client's VM active (`prSwitchQCVM`).
@@ -60,33 +60,38 @@ import {
   OFS_PARM5,
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
-import { edAlloc, edFindField, edFree, edParseEpair } from "../../vm/edict.ts";
+import { edAlloc, edFindField, edFree } from "../../vm/edict.ts";
+import { edParseEpair } from "../../vm/edict_text.ts";
 import { edFindFlags, edFindFloat, edFindString } from "../../vm/edict_find.ts";
 import { prExecuteProgram, prRunError } from "../../vm/exec.ts";
 import { prUglyValueString } from "../../vm/value_print.ts";
-import * as pf from "../../vm/builtins/core.ts";
+import * as pfMath from "../../vm/builtins/math.ts";
 import {
   type Builtin,
   clQcvm,
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalStruct,
+  prGlobalVector,
+  prSetGlobalFloat,
+  prSetGlobalInt,
+  qcvm,
+} from "../../vm/progs.ts";
+import {
   type Edict,
-  prAppendString,
   prEdictNum,
   prEdicts,
   prEdictTable,
   prEdictToProg,
   prGlobalEdict,
-  prGlobalFloat,
-  prGlobalInt,
-  prGlobalString,
-  prGlobalStruct,
-  prGlobalVector,
   prProgToEdict,
   prReturnEdict,
-  prSetGlobalFloat,
-  prSetGlobalInt,
+} from "../../vm/edict_mem.ts";
+import {
+  prAppendString,
+  prGlobalString,
   prSetTempString,
-  qcvm,
-} from "../../vm/progs.ts";
+} from "../../vm/progs_strings.ts";
 import { MOVE_NORMAL, Trace } from "../../sim/trace.ts";
 import {
   AREA_NODES,
@@ -1164,7 +1169,7 @@ export const csqcEntRows: [string, Builtin, number][] = [
   ["precache_model2", pfPrecacheModel, 75],
   ["tracebox", pfTracebox, 90],
   ["findfloat", pfFindfloat, 98],
-  ["anglemod", pf.pfAnglemod, 102],
+  ["anglemod", pfMath.pfAnglemod, 102],
   ["getmodelindex", pfGetmodelindex, 200],
   ["checkpvs", pfCheckpvs, 240],
   ["touchtriggers", pfTouchtriggers, 279],

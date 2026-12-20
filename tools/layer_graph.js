@@ -568,14 +568,6 @@ export const DUPLICATE_GLOBALS = [
     ],
   },
   {
-    why: "each console registry's own silent default",
-    names: ["NOOP_PRINTF"],
-    files: [
-      "src/console/cmd_system.ts",
-      "src/console/tab_complete.ts",
-    ],
-  },
-  {
     why:
       "different values: the client's and server's end markers for entity merges",
     names: ["PE_NUM_END"],
@@ -599,7 +591,7 @@ export const DUPLICATE_GLOBALS = [
   {
     why: "pr_edict.ts reads whichever cvar prSetDeathmatch hands it",
     names: ["deathmatch"],
-    files: ["src/vm/edict.ts", "src/sim/rules_cvars.ts"],
+    files: ["src/vm/edict_text.ts", "src/sim/rules_cvars.ts"],
   },
   {
     why: "CSQC sorts its own scoreboard, apart from the Quake game's bar",

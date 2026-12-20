@@ -8,7 +8,7 @@
 
 import { assert } from "../support/assert.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../../src/sim/model/bspfile.ts";
-import { prAllocEdicts } from "../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
 import { SOLID_BSP, SOLID_SLIDEBOX } from "../../src/sim/limits.ts";
 import { sv } from "../../src/server/state.ts";
 import {

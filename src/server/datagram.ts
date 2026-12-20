@@ -60,7 +60,7 @@ import {
 } from "./messages.ts";
 import { vectorAdd } from "../sim/mathlib.ts";
 import { prExtfields } from "../vm/edict.ts";
-import { prNextEdict } from "../vm/progs.ts";
+import { prNextEdict } from "../vm/edict_mem.ts";
 import {
   svCsqcActive,
   svCsqcCarryFlags,

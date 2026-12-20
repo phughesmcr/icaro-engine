@@ -7,7 +7,7 @@ import type {
   DebugEdict,
   DebugServerView,
 } from "../../src/platform/ports/view_port.ts";
-import { MAX_ENT_LEAFS } from "../../src/vm/progs.ts";
+import { MAX_ENT_LEAFS } from "../../src/vm/edict_mem.ts";
 
 function edict(n: number): DebugEdict {
   const leafnums = new Int32Array(MAX_ENT_LEAFS);

@@ -31,20 +31,16 @@ import {
   OP_ADD_F,
   OP_DONE,
 } from "../../../src/vm/opcodes.ts";
+import { edLoadFromFile } from "../../../src/vm/edict_text.ts";
+import { prAllocEdicts, prLoadProgs } from "../../../src/vm/progs_init.ts";
+import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
 import {
-  edLoadFromFile,
-  prAllocEdicts,
-  prLoadProgs,
-} from "../../../src/vm/edict.ts";
-import {
-  prEdictToProg,
   prGetString,
-  progsDeps,
   prSetStringsData,
-  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/vm/progs.ts";
+} from "../../../src/vm/progs_strings.ts";
+import { progsDeps, qcvm } from "../../../src/vm/progs.ts";
 import { SOLID_BBOX, SOLID_BSP } from "../../../src/sim/limits.ts";
 import { sv, svs } from "../../../src/server/state.ts";
 import { teamplay } from "../../../src/sim/rules_cvars.ts";
@@ -86,6 +82,7 @@ const msgIo = await import("../../../src/net/msg_write.ts");
 const net_framing = await import("../../../src/net/framing.ts");
 const { OFS_PARM1 } = await import("../../../src/vm/opcodes.ts");
 const progs = await import("../../../src/vm/progs.ts");
+const pr_strings = await import("../../../src/vm/progs_strings.ts");
 const server = await import("../../../src/server/state.ts");
 const rules = await import("../../../src/sim/rules_cvars.ts");
 const { cl } = await import("../../../src/client/session.ts");
@@ -391,7 +388,7 @@ function localsound(entnum, sample, left = null) {
     const buffer = new ArrayBuffer(64 * 4);
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = new Int32Array(buffer);
-    progs.prSetStringsData(new TextEncoder().encode("\0" + sample + "\0"));
+    pr_strings.prSetStringsData(new TextEncoder().encode("\0" + sample + "\0"));
     prInitBuiltins();
 
     const edicts = [];
@@ -428,7 +425,7 @@ function localsound(entnum, sample, left = null) {
     qcvm.prNumbuiltins = saved.numbuiltins;
     qcvm.prGlobalsFloat = saved.float;
     qcvm.prGlobalsInt = saved.int;
-    progs.prSetStringsData(saved.strings);
+    pr_strings.prSetStringsData(saved.strings);
     serverState.sv = saved.progs_sv;
     serverState.svs = saved.progs_svs;
     svs.maxclients = saved.maxclients;
@@ -590,7 +587,7 @@ function precacheModel(name) {
     const globals = new ArrayBuffer(64 * 4);
     qcvm.prGlobalsFloat = new Float32Array(globals);
     qcvm.prGlobalsInt = new Int32Array(globals);
-    progs.prSetStringsData(new TextEncoder().encode("\0" + name + "\0"));
+    pr_strings.prSetStringsData(new TextEncoder().encode("\0" + name + "\0"));
     prInitBuiltins();
     serverState.sv = sv;
     sv.state = ss_loading;
@@ -604,7 +601,7 @@ function precacheModel(name) {
     qcvm.prNumbuiltins = old.numbuiltins;
     qcvm.prGlobalsFloat = old.globalsFloat;
     qcvm.prGlobalsInt = old.globalsInt;
-    progs.prSetStringsData(old.strings);
+    pr_strings.prSetStringsData(old.strings);
     serverState.sv = old.sv;
     sv.state = old.state;
     sv.modelPrecache = old.precache;
@@ -726,14 +723,14 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
 
     const left = sv.edicts.slice(2, sv.numEdicts).filter((e) => !e.free);
     const detail = left.filter((e) =>
-      progs.prGetString(e.v.classname) === "func_detail"
+      pr_strings.prGetString(e.v.classname) === "func_detail"
     );
     assertEqual(detail.length, 1, "func_detail stays");
     assertEqual(detail[0].v.solid, SOLID_BSP, "solid");
     assertEqual(detail[0].v.movetype, MOVETYPE_PUSH, "movetype");
     assertEqual(detail[0].v.modelindex, 1, "modelindex");
     assert(
-      !left.some((e) => progs.prGetString(e.v.classname) === "misc_model"),
+      !left.some((e) => pr_strings.prGetString(e.v.classname) === "misc_model"),
       "misc_models freed",
     );
   } finally {
@@ -1563,7 +1560,7 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     const buffer = new ArrayBuffer(64 * 4);
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = new Int32Array(buffer);
-    progs.prSetStringsData(
+    pr_strings.prSetStringsData(
       new TextEncoder().encode("\0misc/talk.wav\0misc/new.wav\0"),
     );
     prInitBuiltins();
@@ -1583,7 +1580,7 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     qcvm.prNumbuiltins = saved.numbuiltins;
     qcvm.prGlobalsFloat = saved.float;
     qcvm.prGlobalsInt = saved.int;
-    progs.prSetStringsData(saved.strings);
+    pr_strings.prSetStringsData(saved.strings);
     server.sv.state = saved.state;
     server.sv.soundPrecache = saved.precache;
   }

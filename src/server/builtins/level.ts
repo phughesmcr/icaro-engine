@@ -17,12 +17,13 @@ import {
 import {
   type Edict,
   prEdictToProg,
-  prGetString,
   prGlobalEdict,
-  prGlobalFloat,
-  prGlobalString,
-  prGlobalStruct,
   prNumForEdict,
+} from "../../vm/edict_mem.ts";
+import { prGetString, prGlobalString } from "../../vm/progs_strings.ts";
+import {
+  prGlobalFloat,
+  prGlobalStruct,
   prSetGlobalFloat,
   prSetGlobalInt,
   svServer,

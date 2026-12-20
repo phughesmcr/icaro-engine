@@ -10,18 +10,17 @@ import {
   type Edict,
   prEdictToProg,
   prGlobalEdict,
-  prGlobalStruct,
-  prGlobalVector,
   prNumForEdict,
-  qcvm,
-} from "../vm/progs.ts";
+} from "../vm/edict_mem.ts";
+import { prGlobalStruct, prGlobalVector, qcvm } from "../vm/progs.ts";
 import {
   DEF_SAVEGLOBAL,
   ev_float,
   ev_vector,
   OFS_PARM0,
 } from "../vm/opcodes.ts";
-import { edFindGlobal, prExtfields, prExtfuncs } from "../vm/edict.ts";
+import { edFindGlobal, prExtfields } from "../vm/edict.ts";
+import { prExtfuncs } from "../vm/progs_init.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import {
   BUTTON_JUMP,

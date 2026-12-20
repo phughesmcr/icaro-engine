@@ -4,7 +4,8 @@
 import { assert } from "../support/assert.ts";
 import { OP_DONE } from "../../src/vm/opcodes.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
-import { prAllocEdicts, prExtfields } from "../../src/vm/edict.ts";
+import { prAllocEdicts } from "../../src/vm/progs_init.ts";
+import { prExtfields } from "../../src/vm/edict.ts";
 import { svWriteEntitiesToClient } from "../../src/server/entity_send.ts";
 import { serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs.ts";

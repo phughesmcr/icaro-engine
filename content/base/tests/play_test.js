@@ -91,7 +91,7 @@ async function signedOn() {
 /** The server's state, read in its Worker (the dev entry's eval) */
 async function readServer(load) {
   const { sv, svs } = await load("src/server/state.ts");
-  const { prGetString } = await load("src/vm/progs.ts");
+  const { prGetString } = await load("src/vm/progs_strings.ts");
   if (sv.active !== true) return { active: false };
   const { v } = sv.edicts[1];
   return {

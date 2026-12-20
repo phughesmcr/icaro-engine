@@ -6,6 +6,7 @@ import { frontState } from "../../../src/render/frontend/state.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import * as THREE from "three";
 import { makeBrushModel } from "../../support/brush_model.ts";
+import { handPack } from "../../support/hand_pack.ts";
 
 const gl_lightmap = await import("../../../src/render/lightmap.ts");
 const { BLOCK_HEIGHT, BLOCK_WIDTH } = await import(
@@ -92,10 +93,10 @@ function makeLit(filelen, opts = {}) {
 }
 
 function addFile(name, bytes) {
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
 }
 
 let mapSerial = 0;
@@ -551,10 +552,13 @@ Deno.test("paks of one game directory share a search path; a .lit from a lower d
       "game pak",
     );
     // a base map with a game-directory .lit
-    comAddPack({
-      files: [{ name: "maps/__seq_c.bsp", filepos: 0, filelen: bsp.length }],
-      data: bsp.buffer,
-    }, 0);
+    comAddPack(
+      handPack({
+        files: [{ name: "maps/__seq_c.bsp", filepos: 0, filelen: bsp.length }],
+        data: bsp.buffer,
+      }),
+      0,
+    );
 
     for (
       const name of ["maps/__seq_a.bsp", "maps/__seq_b.bsp", "maps/__seq_c.bsp"]
@@ -771,10 +775,10 @@ function liquidMap(opts = {}) {
 function loadMapWater(map) {
   const name = "maps/__litwater_" + (mapSerial++) + ".bsp";
   const bytes = writeMap(false, map);
-  comAddPack({
+  comAddPack(handPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
-  });
+  }));
   return model_mod.modForName(name, true);
 }
 

@@ -7,7 +7,7 @@ import { qcvm } from "../../../src/vm/progs.ts";
 import { exec, output } from "../../support/host_commands.ts";
 
 const cmd = await import("../../../src/console/cmd.ts");
-const progs = await import("../../../src/vm/progs.ts");
+const pr_strings = await import("../../../src/vm/progs_strings.ts");
 const server = await import("../../../src/server/state.ts");
 const client = await import("../../../src/client/session.ts");
 await import("../../../src/client/view/view.ts");
@@ -50,7 +50,9 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
       "no viewthing",
     );
 
-    progs.prSetStringsData(new TextEncoder().encode("\0player\0viewthing\0"));
+    pr_strings.prSetStringsData(
+      new TextEncoder().encode("\0player\0viewthing\0"),
+    );
     const edicts = [{ v: { classname: 1 } }, {
       v: { classname: 8, modelindex: 3, frame: 0 },
     }];
@@ -136,7 +138,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     assertEqual(thing.v.frame, 1, "frame still steps");
   } finally {
     serverState.sv = oldProgsSV;
-    progs.prSetStringsData(oldStrings);
+    pr_strings.prSetStringsData(oldStrings);
     server.sv.numEdicts = oldNumEdicts;
     client.cl.modelPrecache[3] = oldPrecache;
     unbind();

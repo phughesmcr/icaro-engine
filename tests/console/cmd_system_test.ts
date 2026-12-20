@@ -14,9 +14,10 @@ const cmd_state = await import("../../src/console/cmd_state.ts");
 const cvar = await import("../../src/console/cvar.ts");
 const con = await import("../../src/console/console.ts");
 const { Cvar } = await import("../../src/console/cvar_registry.ts");
-const { CMD_MAX_ALIAS_EXPANSIONS, CMD_MAX_EXECS } = await import(
+const { CMD_MAX_ALIAS_EXPANSIONS } = await import(
   "../../src/console/cmd_system.ts"
 );
+const { CMD_MAX_EXECS } = await import("../../src/console/cmd_cmds.ts");
 const { conState } = await import("../../src/console/console_state.ts");
 const { clientHostState } = await import("../../src/host/client_port.ts");
 const { gameClientState } = await import("../../src/host/game_client.ts");
@@ -234,14 +235,19 @@ consoleTest(
   },
 );
 
-// Con_SafePrintf reaches the console without a redraw: a game client counts
-// the redraws, and the agent hook sees what the console took
+// Con_SafePrintf reaches the console without a redraw: the print forwarders go
+// to the console, a game client counts the redraws, and the agent hook sees
+// what the console took
 function safeConsoleTest(name, fn) {
-  consoleTest(name, (lines) => {
+  consoleTest(name, () => {
     const taken = [];
     const client = { redraws: 0, updateScreen: () => client.redraws++ };
     gameClientState.client = client;
     con.conInit();
+    print.conSetPrintFunctions(
+      (fmt, ...args) => con.conPrintf(fmt, ...args),
+      () => {},
+    );
     con.conSetAgentHook((text) => taken.push(text));
     taken.length = 0;
     // a print that is not safe redraws the screen, so the count can tell
@@ -249,14 +255,13 @@ function safeConsoleTest(name, fn) {
     assertEqual(client.redraws, 1, "an ordinary print redraws");
     client.redraws = 0;
     taken.length = 0;
-    lines.length = 0;
-    return fn({ lines, taken, client });
+    return fn({ taken, client });
   });
 }
 
 safeConsoleTest(
   "cmdlist, alias, apropos and the unknown-command list print through safePrintf (Con_SafePrintf)",
-  ({ lines, taken, client }) => {
+  ({ taken, client }) => {
     cmd.cmdAddCommand("tick", () => {});
     cmd.cmdExecuteString('alias tack "tick"');
     taken.length = 0;
@@ -265,7 +270,6 @@ safeConsoleTest(
       const line of ["cmdlist tic", "alias", "apropos tic", "find tic", "tic"]
     ) {
       cmd.cmdExecuteString(line);
-      assertEqual(lines.length, 0, `${line}: nothing on the redrawing sink`);
       assertEqual(taken.length > 0, true, `${line}: printed on the safe sink`);
       assertEqual(client.redraws, 0, `${line}: no redraw`);
       taken.length = 0;
@@ -275,11 +279,10 @@ safeConsoleTest(
 
 safeConsoleTest(
   "cvarlist prints through safePrintf (Con_SafePrintf)",
-  ({ lines, taken, client }) => {
+  ({ taken, client }) => {
     cvar.cvarRegisterVariable({ name: "zz_safe_a", string: "1", value: 1 });
     taken.length = 0;
     cmd.cmdExecuteString("cvarlist zz_safe");
-    assertEqual(lines.length, 0, "nothing on the redrawing sink");
     assertEqual(client.redraws, 0, "no redraw");
     assertEqual(
       taken.join(""),

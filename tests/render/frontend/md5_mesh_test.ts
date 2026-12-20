@@ -2,6 +2,7 @@
 
 import { assertEqual, assertNear, assertThrows } from "../../support/assert.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
+import { handPack } from "../../support/hand_pack.ts";
 // MD5 replacement models (Ironwail r_enhancedmodels): .md5mesh/.md5anim
 // parsing, skinning, the Quake frame to MD5 pose mapping, .lmp skins, and
 // when the .mdl is drawn instead. Every model here is synthetic: commercial
@@ -186,7 +187,7 @@ function addPack(entries) {
     pos += body.length;
   }
 
-  comAddPack({ files: files, data: data.buffer });
+  comAddPack(handPack({ files: files, data: data.buffer }));
 }
 
 let serial = 0;
@@ -550,7 +551,7 @@ Deno.test("a model name that could leave its folder loads no MD5", () =>
       const asked = [];
       const mdl = buildMdl();
       // a lazily opened pak: the .mdl is here, the MD5 files are not yet
-      comAddPack({
+      comAddPack(handPack({
         filename: "__lazy.pak",
         files: [
           { name: name + ".mdl", filepos: 0, filelen: mdl.length, data: mdl },
@@ -565,7 +566,7 @@ Deno.test("a model name that could leave its folder loads no MD5", () =>
           },
           readSync: null,
         },
-      });
+      }));
       const mod = model_mod.modForName(name + ".mdl", true);
       await new Promise((resolve) => setTimeout(resolve, 0));
       const fetched = name === "progs/__md5_plain" ? 2 : 0;

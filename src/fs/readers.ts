@@ -334,7 +334,7 @@ export async function openLazyPack(
 
   const onProgress = options !== undefined ? options.onProgress : undefined;
 
-  if (reader.readSync !== null && reader.readSync !== undefined) {
+  if (reader.readSync !== null) {
     if (onProgress !== undefined) onProgress(1);
     return pack;
   }

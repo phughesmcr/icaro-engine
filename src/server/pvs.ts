@@ -11,7 +11,7 @@ import { CONTENTS_SOLID } from "../sim/model/bspfile.ts";
 import { MAX_EDICTS, SOLID_PORTAL } from "../sim/limits.ts";
 import { portalExitPoint, portalKey } from "../sim/portal_pair.ts";
 import { prExtfields } from "../vm/edict.ts";
-import { type Edict, MAX_ENT_LEAFS } from "../vm/progs.ts";
+import { type Edict, MAX_ENT_LEAFS } from "../vm/edict_mem.ts";
 import type { Link } from "../sim/link.ts";
 
 // PVS culling state (from WinQuake/sv_main.c)

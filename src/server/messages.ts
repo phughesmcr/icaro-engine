@@ -14,8 +14,9 @@ import {
   msgWriteString,
 } from "../net/msg_write.ts";
 import { szWrite } from "../net/sizebuf.ts";
-import { prNumForEdict, progsDeps } from "../vm/progs.ts";
-import type { Edict } from "../vm/progs.ts";
+import { prNumForEdict } from "../vm/edict_mem.ts";
+import { progsDeps } from "../vm/progs.ts";
+import type { Edict } from "../vm/edict_mem.ts";
 import type { SizeBufLike } from "../net/framing.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "../sim/limits.ts";
 import {

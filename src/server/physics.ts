@@ -20,13 +20,13 @@ import {
   type Edict,
   prEdictNum,
   prEdictToProg,
-  prGlobalStruct,
   prNextEdict,
   prProgToEdict,
-  qcvm,
-} from "../vm/progs.ts";
+} from "../vm/edict_mem.ts";
+import { prGlobalStruct, qcvm } from "../vm/progs.ts";
 
-import { prExtfields, prExtfuncs } from "../vm/edict.ts";
+import { prExtfields } from "../vm/edict.ts";
+import { prExtfuncs } from "../vm/progs_init.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prThreadsRun } from "../vm/thread.ts";
 import { type Client, sv, svClientPlays, svs } from "./state.ts";

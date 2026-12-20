@@ -35,8 +35,8 @@ import type { Renderer } from "../platform/ports/view_port.ts";
 /**
  * The game's part of the QuakeC VM profile (prProfile in progs.ts, G3): the
  * header CRC, builtins and extensions. The rest is the engine's: the field
- * layout (entvars_t and globalvars_t in progdefs.ts, the QuakeC ABI every
- * Quake mod shares) and the server calls
+ * layout (globalvars_t in progdefs.ts and entvars_t in entvars.ts, the QuakeC
+ * ABI every Quake mod shares) and the server calls
  * edict.ts and monster_move.ts make through edictDeps and monsterMoveDeps.
  * Differs from the 2.7 sketch, as the Phase 4 decisions say.
  */
@@ -131,7 +131,7 @@ export interface GameManifest {
    * not its directory, so Quake's mods share Quake's.
    */
   readonly protocolId: string;
-  /** default.cfg text for a pak that has none (cmd_system.ts #exec) */
+  /** default.cfg text for a pak that has none (cmd_cmds.ts exec) */
   readonly defaultCfg: string | null;
   /**
    * The part of the QuakeC profile a realm with a client reads too: CSQC's
