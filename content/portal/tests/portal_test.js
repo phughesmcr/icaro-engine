@@ -37,10 +37,10 @@ import { Base_ReadSources } from "../../base/gen/sources.js";
 import { Portal_Build } from "../gen/build.js";
 import { PORTAL_SPRITE_NAME, PortalSprite_Build } from "../gen/sprite.js";
 import { modExtradata } from "../../../src/sim/model/load.ts";
-import { SPR_ORIENTED } from "../../../src/sim/model/types.ts";
+import { SPR_ORIENTED } from "../../../src/sim/model/types_sprite.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
 import { PacketEntities } from "../../../src/net/protocol/protocol_defs.ts";
-import { createPlayerMove } from "../../../src/sim/pmove/pmove.ts";
+import { createPlayerMove } from "../../../src/sim/pmove/pmove_state.ts";
 import { svEntScale } from "../../../src/server/entity_send.ts";
 import { cl } from "../../../src/client/session.ts";
 import {
