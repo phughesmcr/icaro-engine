@@ -9,8 +9,7 @@ The tree is `apps/` (`web`, `room-server`, `lobby`, `edge`, `headless`), `src/` 
 ## Rules
 
 - **Fidelity**: ported code may deviate from its reference; note a deliberate deviation in a comment and the PR body. Keep what content and players see: cvar and console command names, QuakeC builtins and fields, saved keys, and file-format constants (`LUMP_*`).
-- **Names**: code is named by its job, in TypeScript (`camelCase`, `PascalCase`); names that players or content see keep the reference's spelling. Cite the source a port traces to with `@see` in its JSDoc, engine path then C name: `@see WinQuake/sv_phys.c SV_Physics_Toss`. Find a port with `rg "@see .*\bSV_Physics_Toss\b" src`.
-- **Origin**: every `src/` file has a header line within its first 15 lines, `// Origin: Icaro` or `// Origin:` followed by the sources it ports, separated by `; `, each as engine and repository path (`WinQuake/sv_phys.c`); `rg --files-without-match 'Origin: ' src` lists files that lack one.
+- **Names**: code is named by its job, in TypeScript (`camelCase`, `PascalCase`); names that players or content see keep the reference's spelling. A port cites its source with `@see` in its JSDoc and every `src/` file has an `Origin:` header; `deno task lint` checks both forms. Find a port with `rg "@see .*\bSV_Physics_Toss\b" src`.
 - **Layers**: `deno task layers` enforces the import direction, and its errors name the fix; the rows live in `tools/layer_graph.js`.
 - **Golden Rule #2**: explicit null checks (`x !== null`), not falsy checks. **#4**: no allocations in per-frame or per-call hot paths; pre-allocate module-level scratch buffers.
 - **Deno only**: npm packages come in through `npm:`. Prefer standard Web APIs, then established libraries (`jsr:@std/*` first), over our own code. One import map, in the root `deno.json`; `apps/room-server/deno.json` only sets compiler options and inherits that map.
@@ -22,8 +21,7 @@ The tree is `apps/` (`web`, `room-server`, `lobby`, `edge`, `headless`), `src/` 
 
 ## Game data
 
-- Never commit a `.pak` (CI fails). Deploy only Icaro's two built paks, and in a fork its own game directory's.
-- Never commit or publicly deploy id or commercial data (`id1`, `hipnotic`, `rogue`, `rerelease`, `mg1`, `dopa`, `ctf`) or `apps/web/static/music/`. The exception is Quake's public-domain palette (`THIRD_PARTY.md`).
+- CI fails on a tracked `.pak` or anything in the game-data folders `.gitignore` lists. Never deploy id or commercial data or `apps/web/static/music/` publicly; deploy only Icaro's two built paks, and in a fork its own game directory's. The exception is Quake's public-domain palette (`THIRD_PARTY.md`).
 - Never commit `base-render` previews. After a QuakeC change, commit `progs.dat` and `progs.sha256` together.
 - Layout, search order, flags and `icaro-module.txt`: [platform](docs/wiki/platform.md), [games](docs/wiki/games.md), [web](docs/wiki/web.md).
 

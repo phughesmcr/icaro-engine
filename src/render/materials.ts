@@ -645,7 +645,7 @@ function _clusterWords(
  * The per-light term is R_AddDynamicLights' (radius cut by the plane
  * distance, the impact point on the plane, minlight), but per pixel and by
  * true distance, with Ironwail's 16-unit soft edge, which WinQuake has not.
- * @see Ironwail Quake/gl_shaders.h (world fragment shader, light clusters)
+ * @see Ironwail Quake/gl_shaders.h world_fragment_shader (light clusters)
  * @see WinQuake/gl_rsurf.c R_AddDynamicLights
  */
 function _dynamicLightNode(
