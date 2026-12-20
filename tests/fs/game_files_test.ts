@@ -1626,6 +1626,43 @@ Deno.test("PakFileSystem over HTTP: a game directory needs a pak0.pak, a listing
   assertEqual(fs.loadFileAsString("a.txt"), "spa pak", "its pak");
 });
 
+Deno.test("probes: a name that leaves its base path reads nothing", async () => {
+  const root = await Deno.makeTempDir({ prefix: "pak_traversal_" });
+  try {
+    await Deno.mkdir(root + "/data/maps", { recursive: true });
+    await Deno.writeFile(root + "/secret.bsp", new Uint8Array([1, 2, 3]));
+    await Deno.writeFile(root + "/data/maps/ok.bsp", new Uint8Array([4, 5]));
+    const requested = [];
+    const fs = new PakFileSystem({
+      fetchFn: (url) => {
+        requested.push(url);
+        return Promise.resolve(new Response("missing", { status: 404 }));
+      },
+      looseFileBasePaths: [root + "/data/", "http://h.test/x/"],
+    });
+    assertEqual(await fs.ensureFile("maps/ok.bsp"), true, "inside the base");
+    for (
+      const name of [
+        "../secret.bsp",
+        "maps/../../secret.bsp",
+        "maps/..\\..\\secret.bsp",
+        "/etc/hosts",
+      ]
+    ) {
+      assertEqual(await fs.ensureFile(name), false, name + " is refused");
+      assertEqual(fs.findFile(name), null, name + " is not stored");
+    }
+    assertEqual(fs.findFile("secret.bsp"), null, "the outside file isn't read");
+    assertEqual(
+      requested.some((u) => u.includes("..")),
+      false,
+      "and none is requested",
+    );
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
 Deno.test("PakFileSystem: baseIsOwnData only checks base pak0.pak (BASE_PATH_ID)", async () => {
   const fs = new PakFileSystem();
   assertEqual(fs.baseIsOwnData(), false, "empty fs");
