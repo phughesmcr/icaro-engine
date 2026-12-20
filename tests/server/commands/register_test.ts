@@ -10,12 +10,10 @@ await import("../../../src/render/world_surfaces.ts");
 const print = await import("../../../src/console/print.ts");
 const { sprintf } = await import("../../../src/console/sprintf.ts");
 const cmd = await import("../../../src/console/cmd.ts");
-const { srcClient, srcCommand } = await import(
+const { cmdState, srcClient, srcCommand } = await import(
   "../../../src/console/cmd_state.ts"
 );
-const { defaultConsole } = await import(
-  "../../../src/console/console_system.ts"
-);
+const { resetConsole } = await import("../../support/console.ts");
 const { CLIENT_OK } = await import("../../../src/platform/trust.ts");
 const { svInitClientCommands, svInitCommands } = await import(
   "../../../src/server/commands/register.ts"
@@ -40,7 +38,7 @@ const FORWARDED = "Cmd_ForwardToServer: client not initialized";
 
 /** Registers a realm's commands on a cleared command system. */
 function realm(register) {
-  defaultConsole.cmds.reset({ clearState: true });
+  resetConsole();
   cmd.cbufInit();
   cmd.cmdInit();
   register();
@@ -49,7 +47,7 @@ function realm(register) {
 /** The client commands registered, in order, with their flags. */
 function clientCommands() {
   const out = [];
-  for (const f of defaultConsole.cmds.state.cmdFunctions.values()) {
+  for (const f of cmdState.cmdFunctions.values()) {
     if ((f.flags & CLIENT_OK) !== 0) out.push(f.name + " " + f.flags);
   }
   return out;
@@ -223,9 +221,7 @@ Deno.test("a page's stand-in registers the commands the server's registrar does"
     "../../../src/host/server_port.ts"
   );
   const all = () =>
-    [...defaultConsole.cmds.state.cmdFunctions.values()].map((f) =>
-      f.name + " " + f.flags
-    );
+    [...cmdState.cmdFunctions.values()].map((f) => f.name + " " + f.flags);
   const saved = hostServerState.server;
   try {
     realm(() => hostInitCommands(quakeGame));

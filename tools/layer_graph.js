@@ -533,11 +533,6 @@ export const DUPLICATE_GLOBALS = [
   },
   {
     why: PER_C_FILE,
-    names: ["DIST_EPSILON"],
-    files: ["src/sim/pmove/pmove.ts", "src/sim/world.ts"],
-  },
-  {
-    why: PER_C_FILE,
     names: ["MAX_CLIP_PLANES", "STOP_EPSILON"],
     files: ["src/sim/pmove/pmove.ts", "src/sim/nq_phys.ts"],
   },
