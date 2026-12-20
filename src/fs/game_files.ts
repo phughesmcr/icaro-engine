@@ -55,13 +55,13 @@ export const defaultPakFs: PakFileSystem = new PakFileSystem({
 });
 
 /**
- * Parses an in-memory `.pak` buffer and returns a `Pack` (or throws via `sysError`).
+ * Parses an in-memory `.pak` buffer and returns a `Pack`. `loadPackFile` throws `PakError` on a bad pak, so it never returns null.
  * @see WinQuake/common.c COM_LoadPackFile
  */
 export function comLoadPackFile(
   filename: string,
   buffer: ArrayBufferLike,
-): Pack | null {
+): Pack {
   return defaultPakFs.loadPackFile(filename, buffer);
 }
 
