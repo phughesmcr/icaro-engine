@@ -4,7 +4,7 @@
 // game's HUD sets as it starts.
 
 import { sysPrintf } from "../sys.ts";
-import type { CvarDesc } from "../vid_state.ts";
+import type { CvarDesc } from "../cvar_desc.ts";
 import type { Cvar } from "../../console/cvar_registry.ts";
 import type {
   InputClientLike,

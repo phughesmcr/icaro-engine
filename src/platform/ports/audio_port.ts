@@ -10,7 +10,7 @@
  */
 
 import { sysPrintf } from "../sys.ts";
-import type { CvarDesc } from "../vid_state.ts";
+import type { CvarDesc } from "../cvar_desc.ts";
 
 /**
  * Web-only sound callbacks (output.ts sSetCallbacks): the CD/BGM driver

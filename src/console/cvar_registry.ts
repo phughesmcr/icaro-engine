@@ -8,7 +8,7 @@
  * @module
  */
 
-import type { CvarDesc } from "../platform/vid_state.ts";
+import type { CvarDesc } from "../platform/cvar_desc.ts";
 import { SERVER_OK, type TrustFlags, URL_SAFE } from "../platform/trust.ts";
 import { qAtof } from "../util/tokenize.ts";
 import { saveBase } from "../platform/save_names.ts";

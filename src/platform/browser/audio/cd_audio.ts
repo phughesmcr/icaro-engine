@@ -17,7 +17,7 @@ import {
   audioPort,
   type PakFileRead,
 } from "../../ports/audio_port.ts";
-import type { CvarDesc } from "../../vid_state.ts";
+import type { CvarDesc } from "../../cvar_desc.ts";
 import { bgmCreateTrackerPlayer, type MusicPlayer } from "./bgm_tracker.ts";
 import { webAudioNodes } from "./web_audio_device.ts";
 

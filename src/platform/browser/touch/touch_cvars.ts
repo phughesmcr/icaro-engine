@@ -2,7 +2,7 @@
 // Origin: Icaro
 // The touch_* cvars and the values the controls take from them
 
-import type { CvarDesc } from "../../vid_state.ts";
+import type { CvarDesc } from "../../cvar_desc.ts";
 import { touchPort } from "../../ports/touch_port.ts";
 
 /** Helper to create a plain cvar descriptor compatible with cvarRegisterVariable. */
