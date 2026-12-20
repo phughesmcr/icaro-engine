@@ -1113,13 +1113,6 @@ const MAXQCTOKENS = 64;
 
 // The tokens are qcvm.qctoken.
 
-/** Forgets the last tokenize's tokens (prInitProgsBuiltins, on a new progs). */
-export function prClearQCTokens(): void {
-  qcvm.qctoken.length = 0;
-  qcvm.qctokenStart.length = 0;
-  qcvm.qctokenEnd.length = 0;
-}
-
 /** @see Ironwail Quake/pr_cmds.c PF_ArgC */
 export function pfArgC(): void {
   prSetGlobalFloat(OFS_RETURN, qcvm.qctoken.length);

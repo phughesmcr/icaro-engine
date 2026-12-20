@@ -23,7 +23,6 @@ import {
   PR_FILE_NAME_MAX,
   PR_FILES_QUOTA,
   PR_FOLDER_FILES_MAX,
-  prCloseFiles,
   prFilesSetFolder,
   prFixFileName,
 } from "../../../src/vm/builtins/files.ts";
@@ -43,15 +42,23 @@ import {
   pfBufCreate,
   pfBufGetsize,
   pfBufstrAdd,
+  pfHashAdd,
+  pfHashCreatetab,
+  pfHashGet,
 } from "../../../src/vm/string_buffer.ts";
+import { pfJsonGetLength, pfJsonParse } from "../../../src/vm/json.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../../src/vm/opcodes.ts";
 import {
+  clQcvm,
   prAppendString,
+  prClearProgs,
   prGetString,
   prSetStringsData,
+  prSwitchQCVM,
   qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
+  svQcvm,
 } from "../../../src/vm/progs.ts";
 import { USER_FILE_PREFIX } from "../../../src/console/console_host.ts";
 import {
@@ -65,6 +72,15 @@ import {
 
 const READ = 0, APPEND = 1, WRITE = 2;
 
+// Gives the active VM globals and a string table, as a loaded progs would
+function prepare() {
+  const buffer = new ArrayBuffer(64 * 4);
+  qcvm.prGlobalsFloat = new Float32Array(buffer);
+  qcvm.prGlobalsInt = new Int32Array(buffer);
+  prSetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
+  qcvm.prStringTempOfs = 1;
+}
+
 function setup() {
   const saved = {
     prGlobalsFloat: qcvm.prGlobalsFloat,
@@ -73,14 +89,10 @@ function setup() {
     prStringTempOfs: qcvm.prStringTempOfs,
     prArgc: qcvm.prArgc,
   };
-  const buffer = new ArrayBuffer(64 * 4);
-  qcvm.prGlobalsFloat = new Float32Array(buffer);
-  qcvm.prGlobalsInt = new Int32Array(buffer);
-  prSetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
-  qcvm.prStringTempOfs = 1;
+  prepare();
   localStorage.clear();
   return () => {
-    prCloseFiles();
+    prClearProgs(qcvm);
     prHeapClear();
     localStorage.clear();
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
@@ -189,7 +201,8 @@ Deno.test("a file left open is saved when the progs' files are closed", () => {
     const second = open("b.txt", WRITE);
     assertEqual(second !== first, true, "two handles");
     puts(first, "kept");
-    prCloseFiles();
+    prClearProgs(qcvm);
+    prepare();
     assertEqual(lines("a.txt").join("|"), "kept", "saved");
     assertEqual(gets(second), null, "its handle is gone");
     assertEqual(open("x", 7), -1, "unsupported mode");
@@ -638,22 +651,172 @@ Deno.test("a program's folder is capped at 4 MB, and a rename or copy can't get 
   }
 });
 
-Deno.test("a VM's files are its own: another's handles are refused, and closing one VM leaves the other's", () => {
+Deno.test("a VM's files are its own: another's handles are refused, and unloading one VM leaves the other's", () => {
   const restore = setup();
 
   try {
     const handle = open("mine.txt", WRITE);
     puts(handle, "kept");
-    const other = {};
-    prCloseFiles(other); // another VM's files: not these
+
+    // the client's VM has handle 1 too, and unloading it leaves this one's
+    prSwitchQCVM(clQcvm);
+    const restoreClient = setup();
+    try {
+      assertEqual(open("theirs.txt", WRITE), handle, "the same number");
+      puts(handle, "other");
+      prClearProgs(clQcvm);
+      prepare();
+      assertEqual(
+        localStorage.getItem(USER_FILE_PREFIX + "data/theirs.txt"),
+        "other",
+        "written back",
+      );
+      assertEqual(open("again.txt", WRITE), handle, "its handle is free");
+    } finally {
+      restoreClient();
+      prSwitchQCVM(null);
+    }
+
     puts(handle, "!");
     close(handle);
     assertEqual(lines("mine.txt").join("|"), "kept!");
 
     const again = open("mine.txt", APPEND);
-    prCloseFiles(qcvm);
+    prClearProgs(qcvm);
+    prepare();
     assertEqual(gets(again), null, "this VM's files are closed");
     assertEqual(open("full.txt", WRITE) > 0, true, "and the handle is free");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("each VM has its own 256 files and 16 searches", () => {
+  const restore = setup();
+
+  try {
+    const enc = new TextEncoder();
+    comAddVirtualFile("capvm/a.txt", enc.encode("a"));
+    for (let i = 0; i < 256; i++) {
+      assertEqual(open("cap" + i, WRITE) > 0, true, "file " + i);
+    }
+    assertEqual(open("cap256", WRITE), -1, "the 257th");
+    const sv = [];
+    for (let i = 0; i < 16; i++) {
+      sv.push(call(pfSearchBegin, "capvm/*", 0, 1));
+    }
+    assertEqual(call(pfSearchBegin, "capvm/*", 0, 1), -1, "the 17th search");
+
+    prSwitchQCVM(clQcvm);
+    const restoreClient = setup();
+    try {
+      assertEqual(open("clcap", WRITE) > 0, true, "the client's first file");
+      assertEqual(
+        call(pfSearchBegin, "capvm/*", 0, 1) >= 0,
+        true,
+        "the client's first search",
+      );
+    } finally {
+      restoreClient();
+      prSwitchQCVM(null);
+    }
+    assertEqual(call(pfSearchGetsize, sv[0]), 1, "the server's are kept");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("prClearProgs saves written files, and ends searches, buffers, tables, JSON and the folder rule", () => {
+  const restore = setup();
+  prSwitchQCVM(clQcvm);
+  const restoreClient = setup();
+
+  try {
+    comAddVirtualFile("unload/a.txt", new TextEncoder().encode("a"));
+    prFilesSetFolder(clQcvm, "csqc/unload");
+    const file = open("out.txt", WRITE);
+    puts(file, "left open");
+    const search = call(pfSearchBegin, "unload/*", 0, 1);
+    assertEqual(search >= 0, true, "a search");
+    const buf = call(pfBufCreate);
+    call(pfBufstrAdd, buf, "text");
+    assertEqual(call(pfBufGetsize, buf), 1);
+    const table = call(pfHashCreatetab, 4);
+    call(pfHashAdd, table, "k", 1);
+    call(pfHashAdd, 0, "persistent", 1);
+    assertEqual(call(pfHashGet, table, "k", 5), 1);
+    const json = callInt(pfJsonParse, '{"a":1}');
+    assertEqual(json !== 0, true, "a JSON tree");
+    assertEqual(callInt(pfJsonGetLength, { i: json }), 1);
+
+    prClearProgs(clQcvm);
+    prepare();
+
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/csqc/unload/out.txt"),
+      "left open",
+      "the file is written as fclose would",
+    );
+    assertEqual(gets(file), null, "the handle is not open");
+    assertEqual(call(pfSearchGetsize, search), 0, "the search is gone");
+    assertEqual(call(pfBufGetsize, buf), 0, "the buffer is gone");
+    assertEqual(call(pfHashGet, table, "k", 5), 5, "the table is gone");
+    assertEqual(call(pfHashGet, 0, "persistent", 5), 5, "and table 0");
+    assertEqual(
+      callInt(pfJsonGetLength, { i: json }),
+      0,
+      "the JSON tree is gone",
+    );
+
+    // a fresh program starts from nothing: first handles, no folder
+    assertEqual(open("next.txt", WRITE), file, "the handle is free");
+    close(file);
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/next.txt"),
+      "",
+      "outside any folder",
+    );
+    assertEqual(call(pfBufCreate), buf, "the buffer handle is free");
+  } finally {
+    restoreClient();
+    prSwitchQCVM(null);
+    restore();
+  }
+});
+
+Deno.test("the server's VM unloads the same way and keeps its builtin table", () => {
+  const restore = setup();
+
+  try {
+    const builtins = qcvm.prBuiltins;
+    const count = qcvm.prNumbuiltins;
+    const extfields = qcvm.extfields;
+    extfields.alpha = 12;
+    const file = open("sv.txt", WRITE);
+    puts(file, "server");
+    qcvm.prThreads.push({});
+    prHeapAlloc(16);
+    qcvm.prDepth = 3;
+
+    prClearProgs(svQcvm);
+    prepare();
+
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/sv.txt"),
+      "server",
+      "written back",
+    );
+    assertEqual(qcvm.progs, null);
+    assertEqual(qcvm.edictTable, null, "still the live server's edicts");
+    assertEqual(qcvm.prBuiltins, builtins, "the builtins stay bound");
+    assertEqual(qcvm.prNumbuiltins, count);
+    assertEqual(qcvm.extfields, extfields, "the object others hold");
+    assertEqual(extfields.alpha, -1, "reset in place");
+    assertEqual(qcvm.prThreads.length, 0, "threads freed");
+    assertEqual(qcvm.prHeap.length, 0, "heap freed");
+    assertEqual(qcvm.prHeapBlocks.size, 0);
+    assertEqual(qcvm.prDepth, 0);
+    assertEqual(open("sv2.txt", WRITE), file, "its handle is free");
   } finally {
     restore();
   }

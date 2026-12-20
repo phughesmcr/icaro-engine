@@ -8,8 +8,9 @@
  * writeconfig's files do, one per game directory. A QuakeC path is always
  * under `data/` and can't leave it.
  *
- * A VM's files are its own: another VM's handles are refused, and
- * `prCloseFiles(vm)` saves and closes a VM's when its progs unload.
+ * A VM's files are its own (`Qcvm.builtinState.files`): handles, their cap and
+ * the folder are per VM, and unloading the VM (prClearProgs) saves and closes
+ * its files, as `fclose` would.
  *
  * A program that did not come from the player's own files (a downloaded one)
  * is given a folder with `prFilesSetFolder`: it writes only under
@@ -59,9 +60,11 @@ import {
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
+  prOnUnload,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  type Qcvm,
   qcvm,
   STRINGTEMP_LENGTH,
 } from "../progs.ts";
@@ -100,12 +103,10 @@ export const PR_FILE_NAME_MAX = 128;
 const MAX_FILES = 256;
 
 /** An open file: its text, one byte per character. */
-interface QcFile {
-  /** The VM whose progs opened it */
-  readonly owner: object;
+export interface QcFile {
   /** Settings key a written file is saved under; null when open for reading */
   readonly key: string | null;
-  /** The owner's folder, and so its quota; null when it has none */
+  /** The VM's folder when it was opened, and so its quota; null when it has none */
   readonly folder: Folder | null;
   /** FTEQW's `FRIK_FILE_READNL`: fgets keeps the end of the line */
   readonly keepEnd: boolean;
@@ -122,9 +123,11 @@ interface QcFile {
  * doesn't list and read the store again. The store is read once, when the
  * folder is set; what changes it elsewhere (another tab) isn't seen.
  */
-interface Folder {
+export interface Folder {
   /** The folder, as `csqc/<hash>` */
   readonly name: string;
+  /** The handles of the VM it belongs to, to find the files open in it */
+  readonly handles: (QcFile | null)[];
   /** Lower-case `data/<folder>/`, which a key of the folder contains */
   readonly part: string;
   /**
@@ -137,11 +140,20 @@ interface Folder {
   used: number;
 }
 
-// handles count from 1 (QC_FILE_BASE); a closed one is null and reused
-const files: (QcFile | null)[] = [];
+/**
+ * A VM's open files and its folder rule (Qcvm.builtinState.files).
+ */
+export interface QcFiles {
+  /** by handle, counting from 1 (QC_FILE_BASE); a closed one is null and reused */
+  handles: (QcFile | null)[];
+  /** where the VM's progs may write only, `csqc/<hash>`; null for anywhere */
+  folder: Folder | null;
+}
 
-// the folder of a VM whose progs may write only there: `csqc/<hash>`
-const folders = new WeakMap<object, Folder>();
+// the active VM's handles
+function prHandles(): (QcFile | null)[] {
+  return qcvm.builtinState.files.handles;
+}
 
 const FRIK_FILE_READ = 0;
 const FRIK_FILE_APPEND = 1;
@@ -152,13 +164,15 @@ const FRIK_FILE_READNL = 3;
  * Limits a VM's progs to writing under `data/<folder>/`, with the quota
  * (`null` lifts it). It is for a program the player did not install.
  */
-export function prFilesSetFolder(vm: object, folder: string | null): void {
+export function prFilesSetFolder(vm: Qcvm, folder: string | null): void {
+  const fs = vm.builtinState.files;
   if (folder === null) {
-    folders.delete(vm);
+    fs.folder = null;
     return;
   }
   const state: Folder = {
     name: folder,
+    handles: fs.handles,
     part: "data/" + folder.toLowerCase() + "/",
     charged: new Map(),
     used: 0,
@@ -168,7 +182,7 @@ export function prFilesSetFolder(vm: object, folder: string | null): void {
       prCharge(state, stored, storageGetSetting(stored)?.length ?? 0);
     }
   }
-  folders.set(vm, state);
+  fs.folder = state;
 }
 
 /**
@@ -217,14 +231,14 @@ function prFileKey(dir: string | null, path: string): string {
 
 // Where a VM's progs write `name`: the path under data/, in its folder if it
 // has one
-function prWritePath(vm: object, name: string): string {
-  const folder = folders.get(vm);
-  return "data/" + (folder === undefined ? "" : folder.name + "/") + name;
+function prWritePath(vm: Qcvm, name: string): string {
+  const folder = vm.builtinState.files.folder;
+  return "data/" + (folder === null ? "" : folder.name + "/") + name;
 }
 
 // The settings key `name` is written under, in the game directory first
 // searched
-function prWriteKey(vm: object, name: string): string {
+function prWriteKey(vm: Qcvm, name: string): string {
   return prFileKey(comModDirs()[0]?.name ?? null, prWritePath(vm, name));
 }
 
@@ -252,16 +266,14 @@ function prReadFile(path: string, written: boolean): string | null {
 
 // What a VM's progs read as `name`: its own folder's file, then data/<name>,
 // then the name as given. Null for a refused path or a file that is not there.
-function prLoad(vm: object, name: string, quiet = false): string | null {
+function prLoad(vm: Qcvm, name: string, quiet = false): string | null {
   const fixed = prFixFileName(name);
   if (fixed === null) {
     if (quiet === false) conPrintf("qcfopen: Access denied: " + name + "\n");
     return null;
   }
-  const folder = folders.get(vm);
-  const own = folder === undefined ?
-    null :
-    prReadFile(prWritePath(vm, name), true);
+  const folder = vm.builtinState.files.folder;
+  const own = folder === null ? null : prReadFile(prWritePath(vm, name), true);
   return own ?? prReadFile(fixed.path, true) ??
     (fixed.fallback === null ? null : prReadFile(fixed.fallback, false));
 }
@@ -286,7 +298,7 @@ function prCharge(folder: Folder, key: string, length: number): void {
 
 // Whether a file of the folder is open for writing under `key`
 function prIsOpen(folder: Folder, key: string): boolean {
-  for (const file of files) {
+  for (const file of folder.handles) {
     if (file !== null && file.folder === folder && file.key === key) {
       return true;
     }
@@ -330,7 +342,7 @@ function prFits(
 // is more.
 function prSettle(folder: Folder, key: string, stored: number | null): void {
   let length = stored ?? -1;
-  for (const file of files) {
+  for (const file of folder.handles) {
     if (file !== null && file.folder === folder && file.key === key) {
       length = Math.max(length, file.data.length);
     }
@@ -357,20 +369,19 @@ function prWriteFile(file: QcFile): void {
 
 // the open file of the handle in the first parameter, or null with a warning
 function prGetFile(builtin: string): QcFile | null {
-  const file = files[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] ?? null;
+  const file = prHandles()[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] ?? null;
   if (file === null) {
     conWarning(builtin + ": file not open\n");
     return null;
   }
-  if (file.owner !== qcvm) {
-    conWarning(builtin + ": file is from wrong instance\n");
-    return null;
-  }
+  // Quakespasm-Spiked's "file is from wrong instance" has no case here: the
+  // handles are the active VM's own, so another VM's number is just not open
   return file;
 }
 
 // Opens a file whose text is known: its handle (counting from 1), or -1
 function prNewFile(file: QcFile): number {
+  const files = prHandles();
   let handle = -1;
   for (let i = 0; i < files.length; i++) {
     if (files[i] === null) {
@@ -395,7 +406,6 @@ function prNewFile(file: QcFile): number {
  */
 export function prOpenText(data: string): number {
   return prNewFile({
-    owner: qcvm,
     key: null,
     folder: null,
     keepEnd: false,
@@ -468,7 +478,6 @@ export function pfFopen(): void {
     const data = prLoad(qcvm, name, true);
     if (data === null) return;
     file = {
-      owner: qcvm,
       key: null,
       folder: null,
       keepEnd: mode === FRIK_FILE_READNL,
@@ -480,9 +489,8 @@ export function pfFopen(): void {
     const key = prWriteKey(qcvm, name);
     const data = mode === FRIK_FILE_APPEND ? storageGetSetting(key) ?? "" : "";
     file = {
-      owner: qcvm,
       key,
-      folder: folders.get(qcvm) ?? null,
+      folder: qcvm.builtinState.files.folder,
       keepEnd: false,
       data,
       offset: data.length,
@@ -558,7 +566,7 @@ export function pfFclose(): void {
   const file = prGetFile("PF_fclose");
   if (file === null) return;
   prWriteFile(file);
-  files[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] = null;
+  prHandles()[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] = null;
 }
 
 // Sets a 64-bit return, as FTEQW's G_INT64: the low word, then the high
@@ -736,9 +744,9 @@ export function pfBufLoadfile(): void {
  */
 export function pfBufWritefile(): void {
   prSetGlobalFloat(OFS_RETURN, 0);
-  const file = files[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] ?? null;
+  const file = prHandles()[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] ?? null;
   const buf = prStrbufOf(prGlobalFloat(OFS_PARM1));
-  if (buf === null || file === null || file.owner !== qcvm) return;
+  if (buf === null || file === null) return;
   if (file.key === null) {
     conWarning("buf_writefile: file not open for writing\n");
     return;
@@ -800,8 +808,8 @@ export function pfFremove(): void {
     return;
   }
   storageRemoveSetting(key);
-  const folder = folders.get(qcvm);
-  if (folder !== undefined) prSettle(folder, key, null);
+  const folder = qcvm.builtinState.files.folder;
+  if (folder !== null) prSettle(folder, key, null);
   prSetGlobalFloat(OFS_RETURN, 0);
 }
 
@@ -824,8 +832,8 @@ export function pfFrename(): void {
     return;
   }
   if (from !== to) {
-    const folder = folders.get(qcvm);
-    if (folder !== undefined && !prFits(folder, to, text.length, from)) {
+    const folder = qcvm.builtinState.files.folder;
+    if (folder !== null && !prFits(folder, to, text.length, from)) {
       prSetGlobalFloat(OFS_RETURN, -5);
       return;
     }
@@ -834,7 +842,7 @@ export function pfFrename(): void {
       return;
     }
     storageRemoveSetting(from);
-    if (folder !== undefined) {
+    if (folder !== null) {
       prSettle(folder, from, null);
       prSettle(folder, to, text.length);
     }
@@ -856,15 +864,15 @@ export function pfFcopy(): void {
     return;
   }
   const to = prWriteKey(qcvm, pair[1]);
-  const folder = folders.get(qcvm);
+  const folder = qcvm.builtinState.files.folder;
   if (
-    (folder !== undefined && !prFits(folder, to, text.length)) ||
+    (folder !== null && !prFits(folder, to, text.length)) ||
     storageSetSetting(to, text) === false
   ) {
     prSetGlobalFloat(OFS_RETURN, -2);
     return;
   }
-  if (folder !== undefined) prSettle(folder, to, text.length);
+  if (folder !== null) prSettle(folder, to, text.length);
   prSetGlobalFloat(OFS_RETURN, 0);
 }
 
@@ -881,12 +889,12 @@ export function pfRmtree(): void {
     return;
   }
   const key = prWriteKey(qcvm, name);
-  const folder = folders.get(qcvm);
+  const folder = qcvm.builtinState.files.folder;
   let removed = false;
   for (const stored of storageListSettingKeys()) {
     if (stored === key || stored.startsWith(key + "/")) {
       storageRemoveSetting(stored);
-      if (folder !== undefined) prSettle(folder, stored, null);
+      if (folder !== null) prSettle(folder, stored, null);
       removed = true;
     }
   }
@@ -894,18 +902,19 @@ export function pfRmtree(): void {
 }
 
 /**
- * Closes what a VM's progs left open, saving written files: for a new progs
- * and a server shutting down. With no VM, every VM's.
+ * Closes what a VM's progs left open, saving written files: when the VM
+ * unloads (prClearProgs), for a new progs, a server shutting down or an error.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_frikfile_shutdown
  */
-export function prCloseFiles(owner?: object): void {
+function prCloseFiles(vm: Qcvm): void {
+  const files = vm.builtinState.files.handles;
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
-    if (file === null || (owner !== undefined && file.owner !== owner)) {
-      continue;
-    }
+    if (file === null) continue;
     prWriteFile(file);
     files[i] = null;
   }
-  while (files.length > 0 && files[files.length - 1] === null) files.pop();
+  files.length = 0;
 }
+
+prOnUnload(prCloseFiles);

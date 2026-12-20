@@ -4,7 +4,7 @@
  * String buffers (`DP_QC_STRINGBUFFERS`: `buf_create` and the `bufstr_*`
  * family) and FTE's hash tables (`FTE_QC_HASHTABLES`), for any VM. Both are
  * the active VM's: a handle names a slot in the table of the VM that made it,
- * and `prStrbufClear` frees them when the program unloads. The VM is
+ * and unloading the VM (prClearProgs) frees them, hash table 0 with them. The VM is
  * untrusted, so the counts and sizes are capped where the references' are
  * not.
  * @module
@@ -28,6 +28,7 @@ import {
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  type Qcvm,
   qcvm,
   STRINGTEMP_LENGTH,
 } from "./progs.ts";
@@ -65,34 +66,26 @@ interface HashEntry {
   index: number;
 }
 
-interface HashTable {
+export interface HashTable {
   defaultType: number;
   entries: HashEntry[];
   byKey: Map<string, HashEntry[]>;
 }
 
-interface StrbufState {
+/** A VM's string buffers and hash tables (Qcvm.builtinState.strbuf) */
+export interface StrbufState {
   buffers: (Array<string | null> | null)[];
   tables: (HashTable | null)[];
-  /** the game-persistent table, #0, made on first use */
+  /**
+   * the game-persistent table, #0, made on first use. It outlives the
+   * server's map change (prLoadProgs) and goes when the VM unloads.
+   */
   table0: HashTable | null;
   chars: number;
 }
 
-const states = new WeakMap<object, StrbufState>();
-
 function state(): StrbufState {
-  let s = states.get(qcvm);
-  if (s === undefined) {
-    s = { buffers: [], tables: [], table0: null, chars: 0 };
-    states.set(qcvm, s);
-  }
-  return s;
-}
-
-/** Frees a VM's buffers and hash tables (the program unloads) */
-export function prStrbufClear(vm: object = qcvm): void {
-  states.delete(vm);
+  return qcvm.builtinState.strbuf;
 }
 
 // buffers -- Quakespasm-Spiked pr_ext.c
@@ -411,6 +404,23 @@ function checkTable(parm: number): HashTable | null {
 
 function entryChars(e: HashEntry): number {
   return e.key.length + e.text.length + 16;
+}
+
+/** A VM's hash table 0, or null if the program never used it */
+export function prStrbufTable0(vm: Qcvm): HashTable | null {
+  return vm.builtinState.strbuf.table0;
+}
+
+/**
+ * Gives a VM that was just cleared (prClearProgs) the hash table 0 it had,
+ * with its text counted against the character cap again
+ */
+export function prStrbufRestoreTable0(vm: Qcvm, table: HashTable | null): void {
+  const s = vm.builtinState.strbuf;
+  s.table0 = table;
+  s.chars = 0;
+  if (table === null) return;
+  for (const e of table.entries) s.chars += entryChars(e);
 }
 
 // Takes the last entry into the freed place, so the cost is constant. FTEQW

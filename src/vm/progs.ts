@@ -24,6 +24,10 @@ import type { Server, ServerStatic } from "../server/state.ts";
 import { PROTOCOL_ICARO } from "../net/protocol/protocol_defs.ts";
 import type { PrThread } from "./thread.ts";
 import type { PrHeaderKind } from "./layout.ts";
+import type { QcFiles } from "./builtins/files.ts";
+import type { Search } from "./builtins/search.ts";
+import type { StrbufState } from "./string_buffer.ts";
+import type { JsonState } from "./json.ts";
 
 // The QuakeC VM's state: the globals WinQuake's progs.h extern's and pr_edict.c
 // and pr_exec.c define, in one object the VM owns. The object is Ironwail's
@@ -351,6 +355,23 @@ export class EdictFieldAccessor {
 }
 
 /**
+ * What a VM's builtins keep for it: its handles and their caps are its own, and
+ * unloading the VM (prClearProgs) frees all of it. The modules named at each
+ * field own its layout.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PR_ShutdownExtensions
+ */
+export interface QcvmBuiltins {
+  /** open files and the folder rule (builtins/files.ts) */
+  files: QcFiles;
+  /** `search_begin`'s searches, by handle (builtins/search.ts) */
+  searches: (Search | null)[];
+  /** string buffers and hash tables, table 0 included (string_buffer.ts) */
+  strbuf: StrbufState;
+  /** JSON trees (json.ts) */
+  json: JsonState;
+}
+
+/**
  * A VM. Its program's tables are empty until one loads.
  * @see Ironwail Quake/progs.h qcvm_t
  */
@@ -534,6 +555,17 @@ export interface Qcvm {
    */
   qctokenStart: number[];
   qctokenEnd: number[];
+  /** what the builtins keep for this VM (see QcvmBuiltins) */
+  builtinState: QcvmBuiltins;
+}
+
+function prNewBuiltinState(): QcvmBuiltins {
+  return {
+    files: { handles: [], folder: null },
+    searches: [],
+    strbuf: { buffers: [], tables: [], table0: null, chars: 0 },
+    json: { nodes: new Map(), next: 1 },
+  };
 }
 
 function prNewIndex(): PrIndex {
@@ -612,6 +644,7 @@ function prNewQCVM(edictTable: EdictTable | null): Qcvm {
     qctoken: [],
     qctokenStart: [],
     qctokenEnd: [],
+    builtinState: prNewBuiltinState(),
   };
 }
 
@@ -650,20 +683,50 @@ export function prSwitchQCVM(nvm: Qcvm | null): void {
   setQcvm(nvm !== null ? nvm : svQcvm);
 }
 
+const unloadHooks: ((vm: Qcvm) => void)[] = [];
+
 /**
- * Ironwail pr_edict.c: unloads a VM, resetting everything in its Qcvm, builtin
- * table included (the caller sets the builtins again). What the builtins keep
- * outside the Qcvm (files, searches, buffers, JSON) is not touched: callers
- * clear it themselves. The server's VM is never cleared: svSpawnServer loads
- * over it (prLoadProgs).
+ * Has `hook` run on a VM when it unloads (prClearProgs), before the VM is
+ * reset. For what a builtin module keeps that is more than memory, such as
+ * files that are written back; a module calls it when it loads, because the
+ * module that holds the code imports this one.
+ */
+export function prOnUnload(hook: (vm: Qcvm) => void): void {
+  unloadHooks.push(hook);
+}
+
+/**
+ * Ironwail pr_edict.c: the one unload of a VM, for any caller: the program
+ * (strings, code, globals, edicts), what its builtins keep (open files, saved
+ * as `fclose` would, searches, buffers, hash tables including table 0, JSON,
+ * the folder rule, tokens), its memalloc heap, threads and call stack all go,
+ * and the VM is the one it was before a progs loaded. Quakespasm-Spiked's
+ * PR_ShutdownExtensions is the builtins' part of it. A VM with no progs
+ * loaded is unloaded too (a builtin may have run with none).
+ *
+ * The client's builtin table goes too (the caller sets it again). The server's
+ * VM stays the object the engine holds, and keeps what is bound once in
+ * prInit: its builtin table and `extfields` object (edict.ts prExtfields); the
+ * next prLoadProgs loads into it.
+ *
+ * Deviation: the references clear a VM whose progs is loaded only.
  * @see Ironwail Quake/pr_edict.c PR_ClearProgs
+ * @see Quakespasm-Spiked Quake/pr_ext.c PR_ShutdownExtensions
  */
 export function prClearProgs(vm: Qcvm): void {
-  if (vm === svQcvm) {
-    sysError("PR_ClearProgs: the server's qcvm");
+  try {
+    for (const hook of unloadHooks) hook(vm);
+  } finally {
+    const server = vm === svQcvm;
+    const fresh = prNewQCVM(server ? null : prNewEdictTable());
+    if (server) {
+      fresh.prBuiltins = vm.prBuiltins;
+      fresh.prNumbuiltins = vm.prNumbuiltins;
+      fresh.extfields = vm.extfields;
+      Object.assign(vm.extfields, prNewExtfields());
+    }
+    Object.assign(vm, fresh);
   }
-
-  Object.assign(vm, prNewQCVM(prNewEdictTable()));
 }
 
 /** hostError lives in host/abort.ts, above the VM and the server modules. */
