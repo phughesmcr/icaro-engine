@@ -40,7 +40,7 @@ without one, a lockstep step throws.
 | MCP server over stdio | done | the headless host only, so its `screenshot` always returns an error |
 | A fair-play profile for benchmarks | missing | `attack` aims for the agent. Planned: a `benchmark` profile, where `attack` fires only straight ahead and server-only fields are hidden; scores compare only within one profile |
 | MCP App view | missing | |
-| Paths from the rerelease's `.nav` files | missing | [rerelease-bots-nav](../design/rerelease-bots-nav.md) |
+| `goto` along the rerelease's `.nav` paths | missing | the server loads them for monsters and bots (`src/server/nav_graph.ts`); the agent's walk graph is its own ([rerelease-bots-nav](../design/rerelease-bots-nav.md)) |
 | Macros in realtime | missing | |
 | Dev sessions, headless or in a browser | done | `deno task dev-run`, `dev-tour`, `dev-compare`, `dev-mcp`, `bench-ab`; see [tools/dev](../../tools/dev/README.md) |
 

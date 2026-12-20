@@ -56,7 +56,8 @@ The finished designs for Icaro's base content (`docs/base-content.md`), LibreQua
 as the standard content (`docs/librequake-content.md`), the agent interface and
 browser-hosted rooms (`docs/design/agent-interface.md`,
 `docs/design/browser-hosted-rooms.md`), and the built parts of
-`docs/design/protocol-design.md`, are at 309e0a6. What they left open is on the
+`docs/design/protocol-design.md`, are at 309e0a6, and their longer texts, with
+history, at fe7b366. What they left open is on the
 wiki.
 
 "step N" is from `docs/archive/architecture-plan-2026-11.md`, "step 2.M" to "8.M"

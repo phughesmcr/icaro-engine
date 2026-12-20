@@ -4,7 +4,8 @@ Steps 1 to 3 of the migration are built, and steps 4 to 6 are design only. This
 keeps the wire rules that code cites and what steps 4 to 6 need; status and open
 work are on [netplay](../wiki/netplay.md#the-protocol). The revision history is in
 `src/net/protocol/protocol_defs.ts`; the full text, with the built entity
-extensions, is at `git show 309e0a6:docs/design/protocol-design.md`.
+extensions, is at `git show 309e0a6:docs/design/protocol-design.md`, and with
+history at `fe7b366`.
 
 Reference sources were read at pinned commits. Their citations are
 `repo/path:line` at these commits:

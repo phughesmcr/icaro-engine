@@ -97,6 +97,8 @@ browser selects it with `?base=librequake`; the launcher that offers it is on
   is trusted and the hash check catches a bad one. `tools/client-build/build.js`
   denies `static/librequake/`.
 
+LibreQuake's `lq_e1m1` looks dark in Icaro too: its own lightmaps are dark.
+
 ## Features
 
 | Feature | From | Status | Notes |

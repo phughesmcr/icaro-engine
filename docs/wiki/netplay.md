@@ -99,7 +99,7 @@ play, so without the lobby a relayed player drops when theirs run out.
   Every page has 16 slots, whatever `-listen` says, because a page opens before its
   player decides to host; `?listen=N` stands for `-listen N`. A host whose page
   goes away tries `svc_disconnect` once, without waiting (`hostPageHide`), but a
-  closing page rarely gets it out, so joiners go by the channel closing.
+  closing page may not get it out, so joiners also go by the channel closing.
 - **A hidden host.** A hidden tab gets no animation frames and runs its own timers
   once a second, but a Worker's 20 Hz timer keeps going in desktop Chrome. So while
   a room is hosted, a Worker ticks the frame loop when the tab is hidden, or when it
