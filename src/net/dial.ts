@@ -60,76 +60,88 @@ export function netConnect(
   return netFakeAdoptConnect(_netConnect(host));
 }
 
-function _netConnect(
-  host: string | null,
-): NetSocket | null | Promise<NetSocket | null> {
-  setNetTime();
+/** Where an address goes: loopback, a WebRTC room, a WebSocket server, or every driver */
+type NetAddress =
+  | { kind: "local" | "none"; host: string | null }
+  | { kind: "rtc" | "ws"; host: string };
 
-  if (host) {
-    if (host.toLowerCase() === "local") {
-      // only use loopback driver
-      if (netDrivers[0].initialized === false) {
-        return null;
-      }
-      const ret = netDrivers[0].connect(host);
-      return ret;
-    }
+/** Reads host once: the hostcache name is replaced by its address here */
+function netParseAddress(host: string | null): NetAddress {
+  if (host === null || host.length === 0) return { kind: "none", host };
+  if (host.toLowerCase() === "local") return { kind: "local", host };
 
-    if (netState.hostCacheCount) {
-      const count = netState.hostCacheCount;
-      for (let n = 0; n < count; n++) {
-        if (host.toLowerCase() === hostcache[n].name.toLowerCase()) {
-          host = hostcache[n].cname;
-          break;
-        }
-      }
+  const count = netState.hostCacheCount;
+  for (let n = 0; n < count; n++) {
+    if (host.toLowerCase() === hostcache[n].name.toLowerCase()) {
+      host = hostcache[n].cname;
+      break;
     }
   }
 
   // rtc:<ROOMCODE> joins a browser-hosted room over WebRTC
   const isRtcRoom = _browser.rtc !== null ?
     _browser.rtc.isRoomAddress(host) === true :
-    (typeof host === "string" && /^rtc:/i.test(host) && host.length > 4);
-  if (isRtcRoom === true) {
-    if (_netDriverReady(netRtcDriverLevel) === false) {
-      conPrintf("NET_Connect: WebRTC not available for remote connection\n");
+    /^rtc:/i.test(host) && host.length > 4;
+  return { kind: isRtcRoom ? "rtc" : "ws", host };
+}
+
+function _netConnect(
+  host: string | null,
+): NetSocket | null | Promise<NetSocket | null> {
+  setNetTime();
+
+  const address = netParseAddress(host);
+  switch (address.kind) {
+    case "local":
+      // only use loopback driver
+      if (netDrivers[0].initialized === false) {
+        return null;
+      }
+      return netDrivers[0].connect(address.host);
+
+    case "rtc":
+      if (_netDriverReady(netRtcDriverLevel) === false) {
+        conPrintf("NET_Connect: WebRTC not available for remote connection\n");
+        return null;
+      }
+      return netDrivers[netRtcDriverLevel].connect(address.host);
+
+    case "ws": {
+      // For remote connections, ONLY use a remote driver - never fall back to
+      // loopback
+      if (_netDriverReady(netWsDriverLevel) === false) {
+        conPrintf("NET_Connect: no WebSocket for a remote connection\n");
+        return null;
+      }
+
+      // Remote Connect is async, return the promise. If it fails, the error
+      // propagates.
+      const ret = netDrivers[netWsDriverLevel].connect(
+        _browser.ws !== null ?
+          _browser.ws.toWebSocketURL(address.host) :
+          address.host,
+      );
+      if (ret !== null) return ret;
+
+      // The driver failed to start connection
+      conPrintf("NET_Connect: failed to connect to %s\n", address.host);
       return null;
     }
 
-    return netDrivers[netRtcDriverLevel].connect(host);
-  }
+    case "none": {
+      // No host: try every driver in turn, as WinQuake's NET_Connect does
+      const numdrivers = netState.netNumDrivers;
+      for (let i = 0; i < numdrivers; i++) {
+        if (netDrivers[i].initialized === false) {
+          continue;
+        }
+        const ret = netDrivers[i].connect(address.host);
+        if (ret !== null) {
+          return ret;
+        }
+      }
 
-  // Check if this looks like a remote address (not 'local')
-  // For remote connections, ONLY use a remote driver - never fallback to loopback
-  if (host && host !== "local") {
-    if (_netDriverReady(netWsDriverLevel) === false) {
-      conPrintf("NET_Connect: no WebSocket for a remote connection\n");
       return null;
     }
-
-    // Remote Connect is async, return the promise
-    // If it fails, the error will propagate - do NOT fallback to loopback
-    const ret = netDrivers[netWsDriverLevel].connect(
-      _browser.ws !== null ? _browser.ws.toWebSocketURL(host) : host,
-    );
-    if (ret) return ret;
-
-    // The driver failed to start connection
-    conPrintf("NET_Connect: failed to connect to %s\n", host);
-    return null;
   }
-
-  // Local connection - use loopback driver
-  const numdrivers = netState.netNumDrivers;
-  for (let i = 0; i < numdrivers; i++) {
-    if (netDrivers[i].initialized === false) {
-      continue;
-    }
-    const ret = netDrivers[i].connect(host);
-    if (ret) {
-      return ret;
-    }
-  }
-
-  return null;
 }
