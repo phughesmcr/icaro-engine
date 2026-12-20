@@ -355,10 +355,6 @@ export class EdictFieldAccessor {
 }
 
 /**
- * A VM. Its program's tables are empty until one loads.
- * @see Ironwail Quake/progs.h qcvm_t
- */
-/**
  * What a VM's builtins keep for it: its handles and their caps are its own, and
  * unloading the VM (prClearProgs) frees all of it. The modules named at each
  * field own its layout.
@@ -375,6 +371,10 @@ export interface QcvmBuiltins {
   json: JsonState;
 }
 
+/**
+ * A VM. Its program's tables are empty until one loads.
+ * @see Ironwail Quake/progs.h qcvm_t
+ */
 export interface Qcvm {
   /** the loaded progs.dat's header; null until one loads */
   progs: DPrograms | null;

@@ -261,3 +261,20 @@ Deno.test("Host_Error unloads the client's progs: its open files are saved and i
   assertEqual(clQcvm.builtinState.files.handles.length, 0, "freed");
   localStorage.clear();
 });
+
+Deno.test("Host_Error unloads the server's progs even with no server active, keeping its builtin table and extfields", async () => {
+  const { svQcvm } = await import("../../src/vm/progs.ts");
+  const table = svQcvm.prBuiltins;
+  const extfields = svQcvm.extfields;
+  svQcvm.builtinState.searches.push({ flags: 0, entries: [] });
+  svQcvm.builtinState.json.next = 9;
+  svQcvm.extfields.alpha = 5;
+
+  const result = capture(() => hostError("boom"));
+  assertHostError(result, "boom");
+  assertEqual(svQcvm.builtinState.searches.length, 0, "searches freed");
+  assertEqual(svQcvm.builtinState.json.next, 1, "JSON freed");
+  assertEqual(svQcvm.prBuiltins === table, true, "builtin table kept");
+  assertEqual(svQcvm.extfields === extfields, true, "extfields kept");
+  assertEqual(extfields.alpha === 5, false, "extfields reset in place");
+});
