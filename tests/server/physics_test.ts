@@ -48,7 +48,7 @@ import {
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "../../src/sim/limits.ts";
-import { pr_checkextension } from "../../src/vm/builtins/core.ts";
+import { pr_checkextension } from "../../src/vm/progs_init.ts";
 import {
   Client,
   sv,

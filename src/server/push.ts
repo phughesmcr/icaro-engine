@@ -29,7 +29,7 @@ import {
   prProgToEdict,
   qcvm,
 } from "../vm/progs.ts";
-import { pr_checkextension } from "../vm/builtins/core.ts";
+import { pr_checkextension } from "../vm/progs_init.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { sv, svs } from "./state.ts";
 import {

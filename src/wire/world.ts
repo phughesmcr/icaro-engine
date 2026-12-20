@@ -3,7 +3,7 @@
 // realms run the queries, the server on its world and CSQC on the client's,
 // so wireServerCalls and wireClientCalls each call this.
 
-import { pr_checkextension } from "../vm/builtins/core.ts";
+import { pr_checkextension } from "../vm/progs_init.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import {
   prEdictToProg,

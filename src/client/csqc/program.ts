@@ -51,6 +51,7 @@ import {
   comLoadFile,
 } from "../../fs/game_files.ts";
 import * as pf from "../../vm/builtins/core.ts";
+import { pr_checkextension } from "../../vm/progs_init.ts";
 import {
   DEF_SAVEGLOBAL,
   ev_float,
@@ -1210,7 +1211,7 @@ export function clLoadCSProgs(): void {
 
   // only try to use csqc if qc extensions are enabled
   if (
-    pf.pr_checkextension.value === 0 || cl_nocsqc.value !== 0 ||
+    pr_checkextension.value === 0 || cl_nocsqc.value !== 0 ||
     clState.clRenderer === null
   ) {
     return;

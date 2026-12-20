@@ -18,11 +18,11 @@ import {
 import { Cvar } from "../../../src/console/cvar_registry.ts";
 import {
   pfFixme,
-  pr_checkextension,
   prExtnames,
   prQcextensions,
   prStrftime,
 } from "../../../src/vm/builtins/core.ts";
+import { pr_checkextension } from "../../../src/vm/progs_init.ts";
 import {
   PROTOCOL_FITZQUAKE,
   PROTOCOL_ICARO,

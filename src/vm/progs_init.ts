@@ -59,11 +59,6 @@ import {
   prRelocateFields,
 } from "./layout.ts";
 import { prHeapClear } from "./pointer.ts";
-import {
-  pr_brokenfloatconvert,
-  pr_checkextension,
-  pr_no_playerphysics,
-} from "./builtins/core.ts";
 import { PROTOCOL_ICARO } from "../net/protocol/protocol_defs.ts";
 import {
   DPROGRAMS_SIZE,
@@ -92,6 +87,29 @@ import {
   edPrintEdictF,
   edPrintEdicts,
 } from "./edict_text.ts";
+
+/**
+ * 1 brings back id's "%5.1f" for ftos and vtos; 0 (the default) prints as
+ * FTEQW (`ftos`, `vtos`). Deviation from FTEQW, whose cvar changes only
+ * ftos: here it changes vtos too, as id's vtos is "%5.1f" as well.
+ * @see FTEQW engine/common/pr_bgcmd.c pr_brokenfloatconvert
+ */
+export const pr_brokenfloatconvert = new Cvar("pr_brokenfloatconvert", "0");
+
+/**
+ * spike - enables qc extensions. if 0 then they're ALL BLOCKED! Mods read it
+ * with cvar("pr_checkextension") before calling checkextension (Ironwail's
+ * pr_cmds.c; registered by PR_Init).
+ */
+export const pr_checkextension = new Cvar("pr_checkextension", "1");
+
+/**
+ * FTEQW's: at 1 a progs' SV_PlayerPhysics is not looked up, so its players
+ * get the pmove step and prediction. Read as the progs loads, each level, as
+ * FTEQW latches it; FTEQW's builds without legacy support default it to 1.
+ * @see FTEQW engine/server/pr_cmds.c pr_no_playerphysics
+ */
+export const pr_no_playerphysics = new Cvar("pr_no_playerphysics", "0");
 
 const gamecfg = new Cvar("gamecfg", "0");
 
@@ -628,7 +646,7 @@ export function prInit(progs: ProgsProfile): void {
   cvarRegisterVariable(saved2);
   cvarRegisterVariable(saved3);
   cvarRegisterVariable(saved4);
-  // Ironwail registers it in SV_Init; it lives in builtins/core.ts, shared by
+  // Ironwail registers it in SV_Init; it lives here, shared by
   // both VMs
   if (progs.checkextensionCvar !== null) {
     cvarRegisterVariable(progs.checkextensionCvar);

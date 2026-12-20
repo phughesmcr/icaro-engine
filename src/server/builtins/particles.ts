@@ -45,7 +45,7 @@ import {
   svServer,
 } from "../../vm/progs.ts";
 import { prRunError } from "../../vm/exec.ts";
-import { pr_checkextension } from "../../vm/builtins/core.ts";
+import { pr_checkextension } from "../../vm/progs_init.ts";
 import { prExtfields } from "../../vm/edict.ts";
 import { type Client, svs } from "../state.ts";
 import { ss_loading } from "../../sim/edict_constants.ts";

@@ -180,8 +180,8 @@ import {
   comFindFile,
   comLoadFile,
 } from "../../../src/fs/game_files.ts";
+import { pr_checkextension } from "../../../src/vm/progs_init.ts";
 import {
-  pr_checkextension,
   prClientQcextensions,
   prQcextensions,
 } from "../../../src/vm/builtins/core.ts";

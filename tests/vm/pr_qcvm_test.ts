@@ -35,8 +35,8 @@ import {
   pfFtos,
   pfStrzone,
   pfTokenize,
-  pr_no_playerphysics,
 } from "../../src/vm/builtins/core.ts";
+import { pr_no_playerphysics } from "../../src/vm/progs_init.ts";
 import {
   edAlloc,
   edFindFunction,

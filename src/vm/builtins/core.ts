@@ -62,7 +62,7 @@ import {
   cvarSet,
   cvarVariableValue,
 } from "../../console/cvar.ts";
-import { Cvar } from "../../console/cvar_registry.ts";
+import { pr_brokenfloatconvert, pr_checkextension } from "../progs_init.ts";
 import {
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,
@@ -309,14 +309,6 @@ export function pfDprint(): void {
 }
 
 /**
- * 1 brings back id's "%5.1f" for ftos and vtos; 0 (the default) prints as
- * FTEQW (`ftos`, `vtos`). Deviation from FTEQW, whose cvar changes only
- * ftos: here it changes vtos too, as id's vtos is "%5.1f" as well.
- * @see FTEQW engine/common/pr_bgcmd.c pr_brokenfloatconvert
- */
-export const pr_brokenfloatconvert = new Cvar("pr_brokenfloatconvert", "0");
-
-/**
  * Prints a float32 (given by its bits) with as many decimals as its exponent
  * can hold, trailing zeros trimmed: 0.25 gives "0.25", 0.1 gives
  * "0.100000001", 1e10 gives "10000000000", and infinity and nan "1.#INF" and
@@ -445,21 +437,6 @@ function pfAtof(s: string): number {
   const f = parseFloat(s);
   return Number.isNaN(f) ? 0 : f;
 }
-
-/**
- * spike - enables qc extensions. if 0 then they're ALL BLOCKED! Mods read it
- * with cvar("pr_checkextension") before calling checkextension (Ironwail's
- * pr_cmds.c; registered by PR_Init).
- */
-export const pr_checkextension = new Cvar("pr_checkextension", "1");
-
-/**
- * FTEQW's: at 1 a progs' SV_PlayerPhysics is not looked up, so its players
- * get the pmove step and prediction. Read as the progs loads, each level, as
- * FTEQW latches it; FTEQW's builds without legacy support default it to 1.
- * @see FTEQW engine/server/pr_cmds.c pr_no_playerphysics
- */
-export const pr_no_playerphysics = new Cvar("pr_no_playerphysics", "0");
 
 /**
  * The extension names Ironwail knows (progs.h QCEXTENSIONS_ALL, in its order;

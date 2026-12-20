@@ -10,8 +10,8 @@ import {
   pfCvarSet,
   pfFtos,
   pfVtos,
-  pr_brokenfloatconvert,
 } from "../../../src/vm/builtins/core.ts";
+import { pr_brokenfloatconvert } from "../../../src/vm/progs_init.ts";
 import {
   formatFloat32Fixed,
   pfFormat51f,

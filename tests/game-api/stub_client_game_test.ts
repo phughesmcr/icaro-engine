@@ -35,7 +35,7 @@ import { NO_AGENT_GAME } from "../../src/game-api/agent_game.ts";
 import { keyEvent } from "../../src/console/keys/keys.ts";
 import { K_ESCAPE, key_game, key_menu } from "../../src/platform/key_codes.ts";
 import { keyState } from "../../src/console/keys/key_state.ts";
-import { pr_checkextension } from "../../src/vm/builtins/core.ts";
+import { pr_checkextension } from "../../src/vm/progs_init.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
