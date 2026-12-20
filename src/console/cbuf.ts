@@ -173,8 +173,20 @@ export class CommandBuffer {
     this.#count--;
   }
 
-  /** Adds command text at the end of the buffer. */
-  addText(text: string, source = "console"): void {
+  /**
+   * Adds command text at the end of the buffer. A `mark` other than
+   * `CMD_MARK_NONE` is for text queued while an untrusted line runs: it goes
+   * through `addMarkedText`, so it keeps that line's trust.
+   */
+  addText(
+    text: string,
+    source = "console",
+    mark: CbufMark = CMD_MARK_NONE,
+  ): void {
+    if (mark !== CMD_MARK_NONE) {
+      this.addMarkedText(text, mark, source);
+      return;
+    }
     if (this.#size + text.length >= this.#maxsize) {
       this.#printf("Cbuf_AddText: overflow\n");
       return;
@@ -192,7 +204,7 @@ export class CommandBuffer {
    * not end with one so an unterminated local command cannot swallow server
    * text as arguments.
    */
-  addMarkedText(text: string, mark: CbufMark): void {
+  addMarkedText(text: string, mark: CbufMark, source = "console"): void {
     let needLeadingNl = false;
     if (this.#count > 0) {
       const last = this.#peekBack();
@@ -218,7 +230,7 @@ export class CommandBuffer {
     }
 
     if (text.length > 0) {
-      this.#pushBack({ text, offset: 0, source: "console", mark });
+      this.#pushBack({ text, offset: 0, source, mark });
       this.#size += text.length;
     }
   }
@@ -226,9 +238,14 @@ export class CommandBuffer {
   /**
    * Adds command text immediately after the current command and appends a `\n`
    * (QuakeSpasm) so a script without a trailing newline cannot merge into the
-   * next queued command.
+   * next queued command. `mark` is the trust of the running line when it is
+   * untrusted, so the inserted text keeps it.
    */
-  insertText(text: string, source = "console"): void {
+  insertText(
+    text: string,
+    source = "console",
+    mark: CbufMark = CMD_MARK_NONE,
+  ): void {
     const needed = text.length + 1;
     if (this.#size + needed >= this.#maxsize) {
       this.#printf("Cbuf_InsertText: overflow\n");
@@ -239,7 +256,7 @@ export class CommandBuffer {
       text: `${text}\n`,
       offset: 0,
       source,
-      mark: CMD_MARK_NONE,
+      mark,
     });
     this.#size += needed;
   }

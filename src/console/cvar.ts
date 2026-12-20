@@ -8,7 +8,7 @@
  * @module
  */
 
-import type { CmdAddCommand, CmdExecutionContext } from "./cmd_state.ts";
+import type { CmdExecutionContext } from "./cmd_state.ts";
 import {
   Cvar,
   type CvarCompletion,
@@ -196,15 +196,4 @@ export function cvarReset(name: string, options?: CvarSetOptions): void {
 /** Returns all registered cvars sorted lexicographically by name (matching Ironwail's list order). */
 export function cvarSortedList(): Cvar[] {
   return defaultConsole.cvars.sortedList();
-}
-
-/**
- * Registers the cvar console commands (`cvarlist`, `toggle`, `cycle`, `inc`,
- * `reset*`, `set`/`seta`, Ironwail `cvar.c`). Retained for Ironwail/QuakeSpasm
- * API parity: `cmdInit` (`CommandSystem.init`) already registers these
- * commands, so calling `cvarInit` again triggers duplicate-command warnings.
- * @see QuakeSpasm Quake/cvar.c Cvar_Init
- */
-export function cvarInit(addCommand: CmdAddCommand): void {
-  defaultConsole.cvars.registerCommands(addCommand);
 }

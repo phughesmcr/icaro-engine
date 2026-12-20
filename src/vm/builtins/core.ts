@@ -1624,7 +1624,7 @@ function prDecolorize(text: string): string {
   }
   const markup = pr_checkextension.value !== 0;
   const codepoint = (hex: string): number => {
-    const c = parseInt(hex || "0", 16);
+    const c = parseInt(hex === "" ? "0" : hex, 16);
     if (c >= 0xe000 && c <= 0xe0ff) return c & 0xff;
     return c >= 0x20 && c <= 0x7f ? c : 63; // "?"
   };

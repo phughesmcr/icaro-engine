@@ -281,7 +281,7 @@ export class CommandSystem {
 
   /** Web-only: whether the command running now came from a remote server. */
   fromServer(): boolean {
-    return this.state.cmdServerText;
+    return this.#execCtx.fromServer;
   }
 
   /**
@@ -290,15 +290,40 @@ export class CommandSystem {
    * else `"console"`.
    */
   textSource(): string {
-    return this.state.cmdServerText ? "stuffcmd" : this.state.cmdTextSource;
+    return this.#execCtx.fromServer ? "stuffcmd" : this.#execCtx.textSource;
   }
 
   /**
    * Inserts command text immediately after the current command, defaulting
    * `source` to the running command's text source (e.g. an alias expansion).
    */
-  insertText(text: string, source = this.state.cmdTextSource): void {
-    this.cbuf.insertText(text, source);
+  insertText(text: string, source = this.#execCtx.textSource): void {
+    this.cbuf.insertText(text, source, this.#runningMark());
+  }
+
+  /**
+   * Adds command text at the end of the buffer. Called while a server's or
+   * CSQC's line runs, the text keeps that line's mark, so a `SERVER_OK`
+   * handler cannot queue text that runs as the player's.
+   */
+  addText(text: string, source = "console"): void {
+    this.cbuf.addText(text, source, this.#runningMark());
+  }
+
+  /** The trust mark of the line running now: what text it queues must carry. */
+  #runningMark(): CbufMark {
+    if (this.#execCtx.csqcUntrusted) return CMD_MARK_CSQC;
+    return this.#execCtx.fromServer ? CMD_MARK_SERVER : CMD_MARK_NONE;
+  }
+
+  /**
+   * Web-only: whether a line from an untrusted origin (a server's, or CSQC's
+   * with `csqcUntrusted`) may run `name`: a `SERVER_OK` command or cvar, or
+   * CSQC's `cmd`, which asks the server (not the player) to run something.
+   */
+  #untrustedMayRun(name: string, csqcUntrusted: boolean): boolean {
+    return this.serverMayRun(name) ||
+      (csqcUntrusted && name.toLowerCase() === "cmd");
   }
 
   /**
@@ -328,22 +353,13 @@ export class CommandSystem {
       }
     }
 
-    const prevBufSource = this.#bufCtx.source;
-    const prevBufTextSource = this.#bufCtx.textSource;
-    const prevBufFromServer = this.#bufCtx.fromServer;
-    const prevBufCsqc = this.#bufCtx.csqcUntrusted;
+    // No save and restore: executeString copies these fields before anything
+    // nested runs, and the next line sets all of them again.
     this.#bufCtx.source = srcCommand;
     this.#bufCtx.textSource = source;
     this.#bufCtx.fromServer = fromServer;
     this.#bufCtx.csqcUntrusted = csqcUntrusted;
-    try {
-      this.executeString(line, srcCommand, this.#bufCtx);
-    } finally {
-      this.#bufCtx.source = prevBufSource;
-      this.#bufCtx.textSource = prevBufTextSource;
-      this.#bufCtx.fromServer = prevBufFromServer;
-      this.#bufCtx.csqcUntrusted = prevBufCsqc;
-    }
+    this.executeString(line, srcCommand, this.#bufCtx);
   }
 
   /** Executes queued commands from the command buffer (WinQuake `cmd.c` `Cbuf_Execute`). */
@@ -477,9 +493,6 @@ export class CommandSystem {
     src: CmdSource = srcCommand,
     ctx?: Partial<CmdExecutionContext>,
   ): void {
-    const prevServerText = this.state.cmdServerText;
-    const prevTextSource = this.state.cmdTextSource;
-
     const prevCtxSource = this.#execCtx.source;
     const prevCtxClient = this.#execCtx.client;
     const prevCtxTextSource = this.#execCtx.textSource;
@@ -487,8 +500,8 @@ export class CommandSystem {
     const prevCtxCsqc = this.#execCtx.csqcUntrusted;
 
     const resolvedSource = ctx?.source ?? src;
-    const fromServer = ctx?.fromServer ?? this.state.cmdServerText;
-    const textSource = ctx?.textSource ?? this.state.cmdTextSource;
+    const fromServer = ctx?.fromServer ?? this.#execCtx.fromServer;
+    const textSource = ctx?.textSource ?? this.#execCtx.textSource;
     const csqcUntrusted = ctx?.csqcUntrusted ?? false;
 
     this.#execCtx.source = resolvedSource;
@@ -496,9 +509,6 @@ export class CommandSystem {
     this.#execCtx.textSource = textSource;
     this.#execCtx.fromServer = fromServer;
     this.#execCtx.csqcUntrusted = csqcUntrusted;
-
-    this.state.cmdServerText = fromServer;
-    this.state.cmdTextSource = textSource;
 
     try {
       this.line.tokenize(text);
@@ -513,8 +523,7 @@ export class CommandSystem {
       // web-only: a remote server runs only the allowed commands, never an alias
       if (
         fromServer === true &&
-        this.serverMayRun(this.line.argv(0)) === false &&
-        (csqcUntrusted === false || lower !== "cmd")
+        this.#untrustedMayRun(this.line.argv(0), csqcUntrusted) === false
       ) {
         this.#noteBlockedServerLine(this.line.argv(0), lower);
         this.#dprintf("Server tried to %s\n", text);
@@ -550,7 +559,9 @@ export class CommandSystem {
         return;
       }
 
-      // check alias
+      // check alias. Not a repeat of the check above: serverMayRun lets
+      // through any name that is a SERVER_OK cvar, and an alias may be named
+      // like one (`alias r_skyfog ...`), so a server line must never get here.
       if (fromServer === false) {
         const alias = this.#aliasIndex.getByLower(lower);
         if (alias !== undefined) {
@@ -587,8 +598,6 @@ export class CommandSystem {
         }
       }
     } finally {
-      this.state.cmdServerText = prevServerText;
-      this.state.cmdTextSource = prevTextSource;
       this.#execCtx.source = prevCtxSource;
       this.#execCtx.client = prevCtxClient;
       this.#execCtx.textSource = prevCtxTextSource;
@@ -685,8 +694,6 @@ export class CommandSystem {
     this.line.tokenize("");
     this.#gameDefaultCfg = null;
     this.#execFilter = null;
-    this.state.cmdServerText = false;
-    this.state.cmdTextSource = "console";
     this.#bufCtx.source = srcCommand;
     this.#bufCtx.client = null;
     this.#bufCtx.textSource = "console";
@@ -769,12 +776,12 @@ export class CommandSystem {
       // Ironwail's listing, newest first
       const aliases = Array.from(this.state.cmdAlias.values());
       for (let i = aliases.length - 1; i >= 0; i--) {
-        this.#printf("   %s: %s", aliases[i].name, aliases[i].value);
+        this.#safePrintf("   %s: %s", aliases[i].name, aliases[i].value);
       }
       if (aliases.length > 0) {
-        this.#printf("%i alias command(s)\n", aliases.length);
+        this.#safePrintf("%i alias command(s)\n", aliases.length);
       } else {
-        this.#printf("no alias commands found\n");
+        this.#safePrintf("no alias commands found\n");
       }
       return;
     }
@@ -784,7 +791,7 @@ export class CommandSystem {
     if (argc === 2) {
       const alias = this.#aliasIndex.get(this.line.argv(1));
       if (alias !== undefined) {
-        this.#printf("   %s: %s", alias.name, alias.value);
+        this.#safePrintf("   %s: %s", alias.name, alias.value);
       }
       return;
     }
@@ -846,11 +853,11 @@ export class CommandSystem {
     names.sort();
 
     for (const name of names) {
-      this.#printf(`   ${name}\n`);
+      this.#safePrintf(`   ${name}\n`);
     }
 
     const suffix = partial !== null ? ` beginning with "${partial}"` : "";
-    this.#printf(`${names.length} commands${suffix}\n`);
+    this.#safePrintf(`${names.length} commands${suffix}\n`);
   }
 
   /** Lists all commands and cvars containing `substr`, ignoring case (Ironwail `Cmd_ListAllContaining`). */

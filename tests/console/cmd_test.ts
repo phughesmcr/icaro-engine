@@ -620,3 +620,151 @@ Deno.test("a demo's and CSQC's blocked lines print once each, even across a demo
   );
   assertEqual(play(cbuf.CMD_MARK_SERVER), "", "same name, same connection");
 });
+
+Deno.test("cmdlist, alias, apropos and the unknown-command list print through safePrintf (Con_SafePrintf)", () => {
+  const plain = [];
+  const safe = [];
+  const fmt = (sink) => (f, ...args) =>
+    sink.push(sprintf_ns.sprintf(f, ...args));
+  const sys = new ConsoleSystem({
+    printf: fmt(plain),
+    safePrintf: fmt(safe),
+    dprintf: () => {},
+  });
+  sys.cmds.init();
+  sys.cmds.addCommand("tick", () => {});
+  sys.cmds.executeString('alias tack "tick"');
+  plain.length = 0;
+  safe.length = 0;
+
+  for (
+    const line of ["cmdlist tic", "alias", "apropos tic", "find tic", "tic"]
+  ) {
+    sys.cmds.executeString(line);
+    assertEqual(plain.length, 0, `${line}: nothing on the redrawing sink`);
+    assertEqual(safe.length > 0, true, `${line}: printed on the safe sink`);
+    safe.length = 0;
+  }
+});
+
+Deno.test("a console given only printf sends its safe output there too", () => {
+  const lines = [];
+  const sys = new ConsoleSystem({
+    printf: (f, ...args) => lines.push(sprintf_ns.sprintf(f, ...args)),
+    dprintf: () => {},
+  });
+  sys.cmds.init();
+  sys.cmds.executeString("cmdlist exe");
+  assertEqual(lines.join(""), '   exec\n1 commands beginning with "exe"\n');
+});
+
+Deno.test("text a SERVER_OK handler queues keeps the running line's mark", () => {
+  const sys = new ConsoleSystem({ printf: () => {}, dprintf: () => {} });
+  sys.cmds.init();
+  const ran = [];
+  sys.cmds.addCommand("zz_probe", (ctx) => ran.push(`probe ${ctx.fromServer}`));
+  sys.cmds.addCommand(
+    "zz_probe_ok",
+    (ctx) => ran.push(`ok ${ctx.fromServer} ${ctx.csqcUntrusted}`),
+    SERVER_OK,
+  );
+  sys.cmds.addCommand("zz_queue", () => {
+    sys.cmds.insertText("zz_probe; zz_probe_ok");
+    sys.cmds.addText("zz_probe\nzz_probe_ok\n");
+  }, SERVER_OK);
+
+  for (
+    const [label, mark, okLine] of [
+      ["server", cbuf.CMD_MARK_SERVER, "ok true false"],
+      ["csqc", cbuf.CMD_MARK_CSQC, "ok true true"],
+    ]
+  ) {
+    ran.length = 0;
+    sys.cmds.cbuf.addMarkedText("zz_queue\n", mark);
+    sys.cmds.cbufExecute();
+    assertEqual(
+      ran.join(","),
+      `${okLine},${okLine}`,
+      `${label}: the queued player-only command is refused, the SERVER_OK one runs marked`,
+    );
+  }
+
+  ran.length = 0;
+  sys.cmds.cbuf.addText("zz_queue\n");
+  sys.cmds.cbufExecute();
+  assertEqual(
+    ran.join(","),
+    "probe false,ok false false,probe false,ok false false",
+    "the player's line queues the player's text",
+  );
+});
+
+Deno.test("a server line never runs a player's alias named like a SERVER_OK cvar", () => {
+  const sys = new ConsoleSystem({ printf: () => {}, dprintf: () => {} });
+  sys.cmds.init();
+  const ran = [];
+  sys.cmds.addCommand("zz_probe", () => ran.push("probe"));
+  sys.cvars.registerVariable(
+    new cvar_registry.Cvar("zz_srv_cvar", "0", false, false, SERVER_OK),
+  );
+  sys.cmds.executeString('alias zz_srv_cvar "zz_probe"');
+  assertEqual(sys.cmds.serverMayRun("zz_srv_cvar"), true, "passes the gate");
+
+  sys.cmds.cbuf.addMarkedText("zz_srv_cvar 1\n", cbuf.CMD_MARK_SERVER);
+  sys.cmds.cbufExecute();
+  assertEqual(ran.length, 0, "the alias did not run");
+  assertEqual(sys.cvars.findVar("zz_srv_cvar").string, "1", "the cvar was set");
+
+  sys.cmds.cbuf.addText("zz_srv_cvar\n");
+  sys.cmds.cbufExecute();
+  assertEqual(ran.join(","), "probe", "the player's own line runs the alias");
+});
+
+Deno.test("a nested executeString inherits fromServer and textSource, resets client, and one record is restored", () => {
+  const sys = new ConsoleSystem({ printf: () => {}, dprintf: () => {} });
+  sys.cmds.init();
+  const seen = [];
+  const snap = (where, ctx) =>
+    seen.push({
+      where,
+      client: ctx.client,
+      textSource: ctx.textSource,
+      fromServer: ctx.fromServer,
+      csqc: ctx.csqcUntrusted,
+      api: `${sys.cmds.fromServer()} ${sys.cmds.textSource()}`,
+    });
+  sys.cmds.addCommand("zz_inner", (ctx) => snap("inner", ctx), SERVER_OK);
+  sys.cmds.addCommand("zz_buffered", (ctx) => snap("buffered", ctx), SERVER_OK);
+  sys.cmds.addCommand("zz_outer", (ctx) => {
+    snap("before", ctx);
+    sys.cmds.executeString("zz_inner");
+    sys.cmds.cbuf.addText("zz_buffered\n"); // a nested run of the buffer
+    sys.cmds.cbufExecute();
+    snap("after", ctx);
+  }, SERVER_OK);
+
+  const client = { name: "c" };
+  sys.cmds.executeString("zz_outer", cmd_state.srcCommand, {
+    client,
+    textSource: "x.cfg",
+    fromServer: true,
+    csqcUntrusted: true,
+  });
+
+  const by = Object.fromEntries(seen.map((s) => [s.where, s]));
+  assertEqual(by.before.client, client, "outer client");
+  assertEqual(by.inner.client, null, "client resets");
+  assertEqual(by.inner.fromServer, true, "fromServer inherited");
+  assertEqual(by.inner.textSource, "x.cfg", "textSource inherited");
+  assertEqual(by.inner.csqc, false, "csqcUntrusted does not inherit");
+  assertEqual(by.inner.api, "true stuffcmd", "fromServer()/textSource()");
+  // the buffered line ran as the player's: its own record, then gone
+  assertEqual(by.buffered.fromServer, false, "buffered line is the player's");
+  assertEqual(by.buffered.api, "false console", "buffered api");
+  assertEqual(by.after.client, client, "outer client restored");
+  assertEqual(by.after.fromServer, true, "outer fromServer restored");
+  assertEqual(by.after.textSource, "x.cfg", "outer textSource restored");
+  assertEqual(by.after.csqc, true, "outer csqcUntrusted restored");
+  assertEqual(sys.cmds.fromServer(), false, "top level is the player's");
+  assertEqual(sys.cmds.textSource(), "console", "top level textSource");
+});

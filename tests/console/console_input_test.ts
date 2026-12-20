@@ -24,6 +24,7 @@ const {
   MAXCMDLINE,
 } = await import("../../src/console/keys/tables.ts");
 const { KeyBindings } = await import("../../src/console/keys/bindings.ts");
+const { keyLayerSet } = await import("../../src/console/keys/layer.ts");
 const { KeySystem } = await import("../../src/console/keys/system.ts");
 const con = await import("../../src/console/console.ts");
 const { ConsoleBuffer } = await import(
@@ -368,7 +369,7 @@ Deno.test("console: history storage is off under Deno unless a store is set", ()
 
   try {
     reset();
-    keys.keySetHistoryStorage(undefined); // the default: localStorage, but not under Deno
+    keys.keySetHistoryStorage(keys.defaultHistoryStorage); // the default: localStorage, but not under Deno
     keys.historyInit();
     submit("echo not saved");
   } finally {
@@ -1367,7 +1368,7 @@ Deno.test("KeySystem: history wraparound and chat prompt (K_BACKSPACE=127)", () 
   assertEqual(sys.state.chatBuffer, "", "Escape clears chat_buffer");
 });
 
-Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKeysForCommand", () => {
+Deno.test("KeyBindings: setBinding, unbind, unbindAll and writeBindings", () => {
   const printed = [];
   const bindings = new KeyBindings({
     printf: (fmt, ...args) => printed.push({ fmt, args }),
@@ -1378,11 +1379,6 @@ Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKe
   bindings.setBinding(keyCodes.K_UPARROW, "+forward");
   bindings.setBinding(59, "toggleconsole");
 
-  assertEqual(
-    bindings.findKeysForCommand("+forward").join(","),
-    `119,${keyCodes.K_UPARROW}`,
-    "findKeysForCommand finds all bound keys in order",
-  );
   assertEqual(
     bindings.writeBindings(),
     'bind ";" "toggleconsole"\nbind "w" "+forward"\nbind "UPARROW" "+forward"\n',
@@ -1402,43 +1398,45 @@ Deno.test("KeyBindings: the program's layer comes first, is kept apart, and cann
   const bindings = new KeyBindings({
     printf: (fmt) => printed.push(fmt),
   });
+  const setLayer = (keynum, binding, map) =>
+    keyLayerSet(keynum, binding, map, bindings.bindings, bindings.layers);
   bindings.setBinding(119, "+forward");
   bindings.setBinding(59, "toggleconsole");
   bindings.setBinding(keyCodes.K_F1, "  TogglEmenu");
   bindings.setBinding(keyCodes.K_ESCAPE, "togglemenu");
 
-  assertEqual(bindings.setLayerBinding(119, "+back", 0), true);
+  assertEqual(setLayer(119, "+back", 0), true);
   assertEqual(bindings.getBinding(119), "+back", "the layer wins");
-  assertEqual(bindings.getPlayerBinding(119), "+forward", "the player's stays");
+  assertEqual(bindings.bindings[119], "+forward", "the player's stays");
   assertEqual(
     bindings.writeBindings().includes("+back"),
     false,
     "the layer is never written to the config",
   );
 
-  assertEqual(bindings.setLayerBinding(59, "x", 0), false, "console key");
-  assertEqual(bindings.setLayerBinding(keyCodes.K_F1, "x", 0), false, "menu");
-  assertEqual(bindings.setLayerBinding(keyCodes.K_ESCAPE, "x", 0), false);
-  assertEqual(bindings.setLayerBinding(-1, "x", 0), false, "no key");
-  assertEqual(bindings.setLayerBinding(300, "x", 0), false, "no such key");
-  assertEqual(bindings.setLayerBinding(65, "x", 8), false, "no such map");
-  assertEqual(bindings.setLayerBinding(65, "x", -1), false, "no such map");
-  assertEqual(bindings.setLayerBinding(65, "x", 0.5), false, "no such map");
+  assertEqual(setLayer(59, "x", 0), false, "console key");
+  assertEqual(setLayer(keyCodes.K_F1, "x", 0), false, "menu");
+  assertEqual(setLayer(keyCodes.K_ESCAPE, "x", 0), false);
+  assertEqual(setLayer(-1, "x", 0), false, "no key");
+  assertEqual(setLayer(300, "x", 0), false, "no such key");
+  assertEqual(setLayer(65, "x", 8), false, "no such map");
+  assertEqual(setLayer(65, "x", -1), false, "no such map");
+  assertEqual(setLayer(65, "x", 0.5), false, "no such map");
   assertEqual(bindings.getBinding(59), "toggleconsole");
 
   // a player who binds the console on a key the program already has wins
-  bindings.setLayerBinding(65, "+attack", 0);
+  setLayer(65, "+attack", 0);
   bindings.setBinding(65, "toggleconsole");
   assertEqual(bindings.getBinding(65), "toggleconsole");
   bindings.setBinding(65, "");
 
   // the maps looked up, in order
-  bindings.setLayerBinding(119, "", 0);
-  bindings.setLayerBinding(119, "+left", 3);
+  setLayer(119, "", 0);
+  setLayer(119, "+left", 3);
   assertEqual(bindings.getBinding(119), "+forward", "map 3 is not looked up");
   bindings.layerMaps[1] = 3;
   assertEqual(bindings.getBinding(119), "+left");
-  bindings.setLayerBinding(119, "+right", 0);
+  setLayer(119, "+right", 0);
   assertEqual(bindings.getBinding(119), "+right", "the first map wins");
 
   printed.length = 0;

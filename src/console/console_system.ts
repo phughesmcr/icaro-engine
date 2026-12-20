@@ -46,6 +46,11 @@ interface ConsoleSystemOptions {
   printf?: (fmt: string, ...args: unknown[]) => void;
   /** Developer output sink for command and cvar diagnostics (defaults to this instance's `con.dprintf`). */
   dprintf?: (fmt: string, ...args: unknown[]) => void;
+  /**
+   * Output sink for listings that must not redraw the screen (`Con_SafePrintf`: `cmdlist`,
+   * `alias`, `apropos`). Defaults to `printf` when that is injected, else this instance's `con.safePrintf`.
+   */
+  safePrintf?: (fmt: string, ...args: unknown[]) => void;
   /** Persistent settings adapter for archived cvars (defaults to disabled storage). */
   cvarStorage?: CvarStorageAdapter | null;
   /** Loads a script file for `exec` (defaults to returning `null`). */
@@ -95,7 +100,7 @@ export class ConsoleSystem {
       ((fmt: string, ...args: unknown[]): void => {
         this.con.printf(fmt, ...args);
       });
-    const safePrintf = options.printf ??
+    const safePrintf = options.safePrintf ?? options.printf ??
       ((fmt: string, ...args: unknown[]): void => {
         this.con.safePrintf(fmt, ...args);
       });
@@ -182,6 +187,11 @@ export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   cvarState,
   conState,
   printf: conPrintf,
+  // Con_SafePrintf; before conInit, `conPrintf`'s own fallback (sysPrintf, or a test's sink)
+  safePrintf: (fmt, ...args) => {
+    if (conState.conInitialized) defaultConsole.con.safePrintf(fmt, ...args);
+    else conPrintf(fmt, ...args);
+  },
   dprintf: conDPrintf,
   cvarStorage: defaultCvarStorage,
   loadFileAsString: comLoadFileAsString,

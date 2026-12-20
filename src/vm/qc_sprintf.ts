@@ -11,6 +11,12 @@
 import { conWarning } from "../console/print.ts";
 import { prGetString, qcvm } from "./progs.ts";
 import { OFS_PARM0 } from "./opcodes.ts";
+import {
+  EXP_EXACT_MAX,
+  FIXED_EXACT_MAX,
+  formatDoubleExp,
+  formatDoubleFixed,
+} from "./value_print.ts";
 
 const PRINTF_ALTERNATE = 1;
 const PRINTF_ZEROPAD = 2;
@@ -18,11 +24,11 @@ const PRINTF_LEFT = 4;
 const PRINTF_SPACEPOSITIVE = 8;
 const PRINTF_SIGNPOSITIVE = 16;
 
-// Number.prototype.toFixed and toExponential accept at most 100 digits
-const MAX_JS_DIGITS = 100;
-
 // C's (int) and (unsigned int) casts of a float. Out-of-range values are
-// undefined in C; x86 gives INT_MIN for (int), so we do too.
+// undefined in C; x86 gives INT_MIN for (int), so we do too. This is not what
+// the interpreter does: OP_CONV_FTOI, OP_BITAND and OP_BITOR wrap with ToInt32
+// (see exec.ts), so QuakeC's `(float)` to int conversion and this one differ
+// for values outside the int range.
 export function qFloatToInt(f: number): number {
   if (!(f > -2147483649 && f < 2147483648)) {
     return -2147483648;
@@ -89,31 +95,22 @@ function signOf(negative: boolean, flags: number): string {
   return "";
 }
 
-// %f body for a non-negative finite value
+// %f body for a non-negative finite value. Beyond a double's 1074 decimals
+// the digits are all zeros, so only the zeros are repeated.
 function fixedDigits(v: number, prec: number): string {
-  if (v >= 1e21) { // toFixed switches to exponent form; doubles this big are integers
-    return BigInt(v).toString() + (prec > 0 ? "." + fill("0", prec) : "");
-  }
-  if (prec <= MAX_JS_DIGITS) {
-    return v.toFixed(prec);
-  }
-  return v.toFixed(MAX_JS_DIGITS) + fill("0", prec - MAX_JS_DIGITS);
+  const p = Math.min(prec, FIXED_EXACT_MAX);
+  return formatDoubleFixed(v, p) + fill("0", prec - p);
 }
 
 // %e body for a non-negative finite value: mantissa and a two-digit exponent
 function expDigits(v: number, prec: number, upper: boolean): string {
-  const p = Math.min(prec, MAX_JS_DIGITS);
-  let s = v.toExponential(p);
-  const e = s.indexOf("e");
-  let mant = s.slice(0, e);
+  const p = Math.min(prec, EXP_EXACT_MAX);
+  let s = formatDoubleExp(v, p);
   if (prec > p) {
-    mant += fill("0", prec - p);
+    const e = s.indexOf("e");
+    s = s.slice(0, e) + fill("0", prec - p) + s.slice(e);
   }
-  const exp = parseInt(s.slice(e + 1), 10);
-  const expAbs = Math.abs(exp);
-  s = mant + (upper ? "E" : "e") + (exp < 0 ? "-" : "+") +
-    (expAbs < 10 ? "0" : "") + expAbs;
-  return s;
+  return upper ? s.toUpperCase() : s;
 }
 
 function stripZeros(s: string): string {
@@ -132,9 +129,11 @@ function stripZeros(s: string): string {
 }
 
 /**
- * C printf %e %E %f %F %g %G of one double. JS rounds exact decimal ties away
- * from zero where glibc rounds them to even (printf( "%.0f", 2.5 ) gives "2"
- * in C and "3" here); other values match.
+ * C printf %e %E %f %F %g %G of one double. Rounds as glibc does, from the
+ * exact binary value with an exact tie to even (printf("%.0f", 2.5) is "2");
+ * JS's toFixed and toExponential round a tie away from zero, so
+ * formatDoubleFixed and formatDoubleExp (value_print.ts, which print %f of
+ * float32 for ftos) go around them for ties.
  */
 export function qFormatFloat(
   conv: string,
@@ -182,11 +181,9 @@ export function qFormatFloat(
 
     default: { // g, G
       const P = prec === 0 ? 1 : prec;
-      let X = 0;
-      if (a !== 0) {
-        const s = a.toExponential(Math.min(P - 1, MAX_JS_DIGITS));
-        X = parseInt(s.slice(s.indexOf("e") + 1), 10);
-      }
+      // X is the exponent %e gives at precision P - 1, after rounding
+      const es = formatDoubleExp(a, Math.min(P - 1, EXP_EXACT_MAX));
+      const X = parseInt(es.slice(es.indexOf("e") + 1), 10);
 
       if (P > X && X >= -4) {
         body = fixedDigits(a, P - 1 - X);
