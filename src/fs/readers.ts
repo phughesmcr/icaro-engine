@@ -34,6 +34,12 @@ export type PakFetchFn = (
  */
 export const COM_LAZY_PAK_SIZE = 64 * 1024 * 1024;
 
+/**
+ * A pak `.bsp` bigger than this is a map; one of this size or less is an item
+ * model (QuakeSpasm/Ironwail host_cmd.c ExtraMaps_Init).
+ */
+export const MIN_MAP_SIZE = 32 * 1024;
+
 // Coalesce eager entries closer together than this into one Range request.
 const RANGE_GAP = 256 * 1024;
 
@@ -83,7 +89,7 @@ export function isPakEntryDeferred(name: string, filelen: number): boolean {
     ) {
       return false;
     }
-    return filelen > 32 * 1024 && name.startsWith("maps/b_") === false;
+    return filelen > MIN_MAP_SIZE && name.startsWith("maps/b_") === false;
   }
   if (name.startsWith("gfx/") && name.endsWith(".wad")) {
     return true;
