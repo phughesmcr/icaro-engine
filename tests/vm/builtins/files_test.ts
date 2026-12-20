@@ -469,6 +469,56 @@ Deno.test("a pointer or size outside the program's memory is a program error", (
   }
 });
 
+Deno.test("fopen and search_fopen read a file's bytes as Latin-1, past one decoding chunk", () => {
+  const restore = setup();
+
+  try {
+    // Every byte but NUL, CR and LF in turn, 0x80-0x9F included, in lines of
+    // 99 and 20000 bytes in all (search_fopen drops the line ends): more than the 8192 one decoding chunk
+    const data = new Uint8Array(20000);
+    let b = 1;
+    for (let i = 0; i < data.length; i++) {
+      if (i % 100 === 99) {
+        data[i] = 10;
+        continue;
+      }
+      while (b === 10 || b === 13 || b === 0) b = (b + 1) & 0xff;
+      data[i] = b;
+      b = (b + 1) & 0xff;
+    }
+    let expected = [];
+    for (let at = 0; at < data.length; at += 100) {
+      expected.push(String.fromCharCode(...data.subarray(at, at + 99)) + "\n");
+    }
+    comAddVirtualFile("data/latin1test.txt", data);
+    comAddVirtualFile("srchlatin1/hi.txt", data);
+
+    const direct = open("latin1test.txt", 3);
+    assertEqual(direct >= 0, true, "fopen");
+    const got = [];
+    for (let line = gets(direct); line !== null; line = gets(direct)) {
+      got.push(line);
+    }
+    assertEqual(got.join("") === expected.join(""), true, "fopen's text");
+
+    const search = call(pfSearchBegin, "srchlatin1/*.txt", 0, 1);
+    const handle = call(pfSearchFopen, search, 0);
+    assertEqual(handle >= 0, true, "search_fopen");
+    const found = [];
+    for (let line = gets(handle); line !== null; line = gets(handle)) {
+      found.push(line);
+    }
+    assertEqual(
+      found.join("\n") + "\n" === expected.join(""),
+      true,
+      "search_fopen's text",
+    );
+    call(pfSearchEnd, search);
+  } finally {
+    restore();
+  }
+});
+
 Deno.test("fopen mode 3 keeps the line ends fgets gives", () => {
   const restore = setup();
 
