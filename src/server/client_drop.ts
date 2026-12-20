@@ -15,7 +15,7 @@ import {
   svc_updatefrags,
   svc_updatename,
 } from "../net/protocol/protocol_defs.ts";
-import { Client, NUM_SPAWN_PARMS, svs } from "./state.ts";
+import { Client, DropHold, NUM_SPAWN_PARMS, svs } from "./state.ts";
 import {
   netCanSendMessage,
   netClose,
@@ -65,10 +65,13 @@ export function svDropClient(
   client: Client,
   crash: boolean,
   reason = "",
-  hold: boolean | "silent" = false,
+  hold: DropHold = DropHold.None,
 ): void {
   // A lost connection holds the place instead (svHoldClient)
-  if (hold !== false && svHoldClient(client, false, hold === "silent")) return;
+  if (
+    hold !== DropHold.None &&
+    svHoldClient(client, false, hold === DropHold.Silent)
+  ) return;
 
   // Get the client index for notifications
   const clientnum = svs.clients.indexOf(client);

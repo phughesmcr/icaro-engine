@@ -1882,7 +1882,7 @@ Deno.test("a step offered to pmove takes NetQuake's path when the player is no l
       ent.v.velocity.set([0, 0, -400]);
       client.waterJumpTime = 0.5;
       hostTiming.hostFrametime = 0.05;
-      assert(m.svPhysicsClientStep(ent, 1, 50, 2), "the step ran");
+      assert(m.svPhysicsPmoveStep(client, ent, 2, 50), "the step ran");
       assertNear(ent.v.origin[2], z - 20, 1e-3, "noclip moved it 20 down");
       assertEqual(client.waterJumpTime, 0, "no pmove water jump after it");
       assertEqual(client.jumpHeld, 2, "the command's jump, held");

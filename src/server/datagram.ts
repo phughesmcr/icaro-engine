@@ -34,6 +34,7 @@ import {
 } from "../net/protocol/protocol_defs.ts";
 import {
   Client,
+  DropHold,
   NUM_PING_TIMES,
   PRESPAWN_DONE,
   PRESPAWN_FLUSH,
@@ -209,7 +210,7 @@ export function svSendClientMessages() {
         // low rate would stall the first snapshots behind it.
         const length = client.message.cursize;
         if (netSendMessage(client.netconnection, client.message) === -1) {
-          svDropClient(client, true, "", "silent"); // lost: hold the place
+          svDropClient(client, true, "", DropHold.Silent); // lost: hold the place
         } else if (client.spawned) {
           svRateCharge(client, length);
         }
@@ -506,7 +507,7 @@ function svSendClientDatagram(client: Client): boolean {
       "SV_SendClientDatagram: NET_SendUnreliableMessage returned -1, dropping client %s\n",
       client.name,
     );
-    svDropClient(client, true, "", "silent"); // lost: hold the place
+    svDropClient(client, true, "", DropHold.Silent); // lost: hold the place
     return false;
   }
   svRateCharge(client, _scdMsg.cursize);
@@ -526,7 +527,7 @@ function svSendNop(client: Client): void {
   msgWriteChar(_sendNopMsg, svc_nop);
 
   if (netSendUnreliableMessage(client.netconnection, _sendNopMsg) === -1) {
-    svDropClient(client, true, "", "silent"); // lost: hold the place
+    svDropClient(client, true, "", DropHold.Silent); // lost: hold the place
   }
   client.lastMessage = hostTiming.realtime;
 }

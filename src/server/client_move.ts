@@ -21,7 +21,11 @@ import {
   msgState,
 } from "../net/msg_read.ts";
 import { type Vec3Read, vectorCopy, vectorMA } from "../sim/mathlib.ts";
-import { svPhysicsClientStep, svPlayerPostThink } from "./physics.ts";
+import {
+  svPhysicsCommandStep,
+  svPhysicsPmoveStep,
+  svPlayerPostThink,
+} from "./physics.ts";
 import { moveSteps } from "../sim/pmove/move_steps.ts";
 import { svPmoveEligible } from "./pmove_driver.ts";
 import { svInputStep, svRunClientCommandStep } from "./qc_overrides.ts";
@@ -266,7 +270,6 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
   }
   client.cmdTime += msec / 1000;
 
-  const num = client.edict!.index; // its slot, as svs.clients holds it, plus one
   const steps = moveSteps(msec);
   const step = msec / steps;
 
@@ -307,12 +310,9 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
       // chooses again.
       const pmove = svPmoveEligible(client.edict!);
       svClientThink(client, !pmove);
-      const stepped = svPhysicsClientStep(
-        client.edict!,
-        num,
-        pmove ? step : 0,
-        m.buttons,
-      );
+      const stepped = pmove ?
+        svPhysicsPmoveStep(client, client.edict!, m.buttons, step) :
+        svPhysicsCommandStep(client, client.edict!, m.buttons);
       svPortalStepTurn(client, m);
       if (stepped) {
         _postClient = client;

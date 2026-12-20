@@ -736,6 +736,19 @@ export const svUser: { svPlayer: Edict | null } = { svPlayer: null };
 // client of the command context a handler is given (cmd_state.ts).
 
 /**
+ * What svDropClient does with a client whose connection is lost (not in C):
+ * None drops it; Hold keeps its place instead (svHoldClient) if it can, as a
+ * transport that closed; Silent is Hold for a transport that went silent (a
+ * send that failed), which is held for sv_holdtime.
+ */
+export const DropHold = {
+  None: 0,
+  Hold: 1,
+  Silent: 2,
+} as const;
+export type DropHold = typeof DropHold[keyof typeof DropHold];
+
+/**
  * Not in C: whether a client's player runs in the level: a connected client,
  * or a held one, which behaves as a connected client that sends no moves
  * (QuakeC, physics and what other clients are sent); only its socket is gone.
