@@ -89,10 +89,6 @@ const _accumulateCmd = {
   upmove: 0,
 };
 
-// Icaro servers parse QuakeWorld-style clc_delta requests (protocol.ts: 96,
-// where QW uses 5).
-const USE_QW_COMMAND_EXTENSIONS = true;
-
 // KEY BUTTONS
 //
 // Continuous button event tracking is complicated by the fact that two different
@@ -779,27 +775,26 @@ export function clSendMove(cmd: Usercmd): void {
     msgWriteByte(buf, frame.predicted < 255 ? frame.predicted : 255); // revision 19
   }
 
-  if (USE_QW_COMMAND_EXTENSIONS === true) {
-    // Request delta compression of entities (QW-style).
-    const validseq = clGetValidSequence();
-    const serverseq = clGetServerSequence();
-    let frameDiff = (serverseq & 255) - (validseq & 255);
-    if (frameDiff < 0) frameDiff += 256;
-    const read = clTakeAckedSequences();
-    if (validseq !== 0 && frameDiff < PE_UPDATE_BACKUP - 1) {
-      // Not in C: each snapshot read since the last move, oldest first, as
-      // the newest alone makes the server count the others lost (the last
-      // clc_delta is the one it deltas from)
-      for (let i = 0; i < read; i++) {
-        const seq = clAckedSequences[i];
-        const diff = ((serverseq & 255) - (seq & 255)) & 255;
-        if (seq === validseq || diff >= PE_UPDATE_BACKUP - 1) continue;
-        msgWriteByte(buf, clc_delta);
-        msgWriteByte(buf, seq & 255);
-      }
+  // Request delta compression of entities (QW-style): Icaro servers parse
+  // QuakeWorld's clc_delta (protocol.ts: 96, where QW uses 5).
+  const validseq = clGetValidSequence();
+  const serverseq = clGetServerSequence();
+  let frameDiff = (serverseq & 255) - (validseq & 255);
+  if (frameDiff < 0) frameDiff += 256;
+  const read = clTakeAckedSequences();
+  if (validseq !== 0 && frameDiff < PE_UPDATE_BACKUP - 1) {
+    // Not in C: each snapshot read since the last move, oldest first, as
+    // the newest alone makes the server count the others lost (the last
+    // clc_delta is the one it deltas from)
+    for (let i = 0; i < read; i++) {
+      const seq = clAckedSequences[i];
+      const diff = ((serverseq & 255) - (seq & 255)) & 255;
+      if (seq === validseq || diff >= PE_UPDATE_BACKUP - 1) continue;
       msgWriteByte(buf, clc_delta);
-      msgWriteByte(buf, validseq & 255);
+      msgWriteByte(buf, seq & 255);
     }
+    msgWriteByte(buf, clc_delta);
+    msgWriteByte(buf, validseq & 255);
   }
 
   // deliver the message
