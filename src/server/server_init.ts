@@ -110,10 +110,6 @@ export function svInit(game: GameModule | null) {
   pmoveInit();
   cmdAddCommand("sv_protocol", svProtocolF); //johnfitz (QuakeSpasm SV_Init)
   prSetDeathmatch(deathmatch);
-
-  for (let i = 0; i < MAX_MODELS; i++) {
-    localmodels[i] = "*" + i;
-  }
 }
 
 /**

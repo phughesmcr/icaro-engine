@@ -168,7 +168,7 @@ export function svPauseF(ctx: CmdExecutionContext) {
   if (cvarVariableValue("pausable") === 0) {
     svClientPrintf(hostClient, "Pause not allowed.\n");
   } else {
-    sv.paused = sv.paused ? 0 : 1; // C: sv.paused ^= 1
+    sv.paused = !sv.paused; // C: sv.paused ^= 1
 
     if (sv.paused) {
       svBroadcastPrintf(
@@ -184,7 +184,7 @@ export function svPauseF(ctx: CmdExecutionContext) {
 
     // send notification to all clients
     msgWriteByte(sv.reliableDatagram, svc_setpause);
-    msgWriteByte(sv.reliableDatagram, sv.paused);
+    msgWriteByte(sv.reliableDatagram, sv.paused ? 1 : 0);
   }
 }
 

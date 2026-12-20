@@ -224,14 +224,6 @@ export function svUserTestHooks(
   return prev;
 }
 
-function svEnsureClientCmd(client: Client): Client["cmd"] {
-  if (client.cmd == null) {
-    client.cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
-  }
-
-  return client.cmd;
-}
-
 /**
  * Whether s begins with the command word name, in any case: what follows must
  * end the word as comParse would
@@ -599,7 +591,7 @@ export function svClientThink(client: Client, accelerate = true): void {
 
   // angles
   // show 1/3 the pitch angle and all the roll angle
-  cmd = svEnsureClientCmd(client);
+  cmd = client.cmd;
   angles = ent.v.angles;
 
   vectorAdd(
@@ -658,13 +650,31 @@ export function svClientThink(client: Client, accelerate = true): void {
 }
 
 /**
+ * A token bucket's tokens at `now`: `tokens` at `last`, plus `rate` a second,
+ * up to `burst`. Not in C.
+ */
+function svBucketRefill(
+  tokens: number,
+  last: number,
+  now: number,
+  rate: number,
+  burst: number,
+): number {
+  return Math.min(tokens + Math.max(0, now - last) * rate, burst);
+}
+
+/**
  * The move flood limit (server/state.ts SV_MOVE_FLOOD_RATE): takes one move from the
  * client's bucket at `now`, or returns false if it is empty. Not in C.
  */
 export function svMoveAllowed(client: Client, now: number): boolean {
-  const filled = client.moveTokens +
-    Math.max(0, now - client.moveTime) * SV_MOVE_FLOOD_RATE;
-  client.moveTokens = Math.min(filled, SV_MOVE_FLOOD_BURST);
+  client.moveTokens = svBucketRefill(
+    client.moveTokens,
+    client.moveTime,
+    now,
+    SV_MOVE_FLOOD_RATE,
+    SV_MOVE_FLOOD_BURST,
+  );
   client.moveTime = now;
   if (client.moveTokens < 1) return false;
   client.moveTokens--;
@@ -675,10 +685,10 @@ export function svMoveAllowed(client: Client, now: number): boolean {
 // CLC_MOVE_BACKUP moves, oldest first, with their lengths, and the server runs
 // every new one on its own as it reads it, as QW's SV_ExecuteClientMessage and
 // SV_RunCmd do (QW/server/sv_user.c), instead of WinQuake's one SV_ClientThink
-// and svPhysicsClient a frame with the newest. The player's physics are
-// still NetQuake's: each move is one svClientThink and svPhysicsClientStep
-// with hostFrametime set to its length, which is what the client's
-// prediction (pmove.ts pmNQPlayerMove) runs for it. PlayerPostThink runs
+// and svPhysicsClient a frame with the newest. Each move is one svClientThink
+// and svPhysicsClientStep with hostFrametime set to its length, on pmove's
+// physics where svPmoveEligible says so and on NetQuake's otherwise, as the
+// client's prediction runs it. PlayerPostThink runs
 // once after a packet's moves, as QW's SV_PostRunCmd (svRunPostThink).
 
 /** One move of a clc_move */
@@ -820,7 +830,7 @@ function svApplyMove(client: Client, m: SvMove, impulse: number): void {
   if (impulse !== 0) {
     ent.v.impulse = impulse;
   }
-  const move = svEnsureClientCmd(client);
+  const move = client.cmd;
   move.forwardmove = m.forwardmove;
   move.sidemove = m.sidemove;
   move.upmove = m.upmove;
@@ -1069,7 +1079,7 @@ function svFillMoves(client: Client): void {
   const m = _fillmove;
   const ent = client.edict!;
   vectorCopy(ent.v.v_angle, m.angles);
-  const last = svEnsureClientCmd(client);
+  const last = client.cmd;
   m.forwardmove = last.forwardmove;
   m.sidemove = last.sidemove;
   m.upmove = last.upmove;
@@ -1111,9 +1121,13 @@ export function svParsePacket(
   if (fnum === 0 || client.spawned === false || client.edict === null) {
     return false;
   }
-  const filled = client.packetTokens +
-    Math.max(0, now - client.packetTime) * ICARO_PACKET_RATE;
-  client.packetTokens = Math.min(filled, ICARO_PACKET_BURST);
+  client.packetTokens = svBucketRefill(
+    client.packetTokens,
+    client.packetTime,
+    now,
+    ICARO_PACKET_RATE,
+    ICARO_PACKET_BURST,
+  );
   client.packetTime = now;
   if (client.packetTokens < 1) return false;
   client.packetTokens--;
@@ -1254,8 +1268,8 @@ export function svReadClientMessage(client: Client): boolean {
         }
 
         case clc_icaro_ext: {
-          // Not in C: an Icaro extension (protocol.ts). Revision 1 defines
-          // no ids, so each one is skipped by its length. A length past the
+          // Not in C: an Icaro extension (protocol.ts). Ids the server
+          // doesn't know are skipped by their length. A length past the
           // end of the message is a bad client.
           const id = msgReadShort() & 0xffff;
           const length = msgReadShort() & 0xffff;
@@ -1367,7 +1381,7 @@ export function svRunClients(): void {
 
     if (!client.spawned) {
       // clear client movement until a new packet is received
-      const clientCmd = svEnsureClientCmd(client);
+      const clientCmd = client.cmd;
       clientCmd.forwardmove = 0;
       clientCmd.sidemove = 0;
       clientCmd.upmove = 0;

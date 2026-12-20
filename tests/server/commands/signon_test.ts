@@ -164,7 +164,7 @@ function toldOfPause(): boolean {
 }
 
 Deno.test("a player who joins a paused room is told it is paused", () => {
-  sv.paused = 1;
+  sv.paused = true;
   try {
     connectUpTo(2);
     toldOfPause();

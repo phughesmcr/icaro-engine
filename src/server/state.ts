@@ -130,8 +130,8 @@ export const CSDOWNLOAD_REFUSE = -2;
 /** @see WinQuake/server.h server_t */
 export class Server {
   declare active: boolean;
-  /** false at spawn; Host_Pause_f toggles it with ^ 1, as C does its qboolean */
-  declare paused: boolean | number;
+  /** false at spawn; Host_Pause_f toggles it, as C does its qboolean with ^ 1 */
+  declare paused: boolean;
   declare loadgame: boolean;
   declare nomonsters: boolean;
   declare time: number;
@@ -414,7 +414,6 @@ export class Client {
   declare lastMessage: number;
   declare netconnection: NetSocket | null;
   declare cmd: { forwardmove: number; sidemove: number; upmove: number };
-  declare wishdir: Float32Array;
   declare message: SizeBuf;
   declare msgbuf: Uint8Array;
   /**
@@ -600,7 +599,6 @@ export class Client {
       buttons: 0,
       impulse: 0,
     };
-    this.wishdir = new Float32Array(3); // intended motion calced from cmd
 
     this.message = new SizeBuf(); // can be added to at any time, copied and clear once per frame
     this.msgbuf = new Uint8Array(MAX_MSGLEN);
