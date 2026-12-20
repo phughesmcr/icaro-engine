@@ -61,7 +61,7 @@ export const defaultPakFs: PakFileSystem = new PakFileSystem({
 export function comLoadPackFile(
   filename: string,
   buffer: ArrayBufferLike,
-): Pack | null {
+): Pack {
   return defaultPakFs.loadPackFile(filename, buffer);
 }
 
