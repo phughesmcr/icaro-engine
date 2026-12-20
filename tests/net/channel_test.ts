@@ -681,3 +681,27 @@ Deno.test("a server queue refuses past its bytes, a client queue has no byte cap
   assert(client.push(true, new Uint8Array(64000)), "and another");
   assertEqual(client.maxPendingBytes, 0, "no byte cap");
 });
+
+Deno.test("a sequencer's caps must be at least 1", () => {
+  for (
+    const build of [
+      () =>
+        netClientSequencer({ maxPendingMessages: 8, maxQueuedUnreliable: 0 }),
+      () => netClientSequencer({ maxPendingMessages: 0 }),
+      () =>
+        netServerSequencer({
+          maxPendingMessages: 8,
+          maxPendingBytes: 8,
+          maxUnreliableRun: 0,
+        }),
+    ]
+  ) {
+    let threw = false;
+    try {
+      build();
+    } catch (e) {
+      threw = e instanceof RangeError;
+    }
+    assert(threw, "a cap of 0 is refused");
+  }
+});

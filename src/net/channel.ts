@@ -518,6 +518,13 @@ export class NetChannelSequencer {
   }
 }
 
+// A cap of 0 isn't "no limit": it would refuse every push or index past the queue
+function checkCaps(maxPendingMessages: number, maxUnreliable: number): void {
+  if (!(maxPendingMessages >= 1) || !(maxUnreliable >= 1)) {
+    throw new RangeError("sequencer caps must be at least 1");
+  }
+}
+
 /**
  * A server's receive queue for one client: it keeps a run of that client's
  * moves, and refuses a client that passes either cap.
@@ -525,11 +532,13 @@ export class NetChannelSequencer {
 export function netServerSequencer(
   options: ServerSequencerOptions,
 ): NetChannelSequencer {
+  const run = options.maxUnreliableRun ?? MAX_UNRELIABLE_RUN_SERVER;
+  checkCaps(options.maxPendingMessages, run);
   return new NetChannelSequencer(
     false,
     options.maxPendingMessages,
     options.maxPendingBytes,
-    options.maxUnreliableRun ?? MAX_UNRELIABLE_RUN_SERVER,
+    run,
   );
 }
 
@@ -540,10 +549,12 @@ export function netServerSequencer(
 export function netClientSequencer(
   options: ClientSequencerOptions,
 ): NetChannelSequencer {
+  const queued = options.maxQueuedUnreliable ?? MAX_QUEUED_UNRELIABLE_CLIENT;
+  checkCaps(options.maxPendingMessages, queued);
   return new NetChannelSequencer(
     true,
     options.maxPendingMessages,
     0,
-    options.maxQueuedUnreliable ?? MAX_QUEUED_UNRELIABLE_CLIENT,
+    queued,
   );
 }
