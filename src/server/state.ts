@@ -21,6 +21,7 @@ import {
 } from "../net/protocol/protocol_defs.ts";
 import { SizeBuf } from "../net/sizebuf.ts";
 import { ss_loading } from "../sim/edict_constants.ts";
+import { sysError } from "../platform/sys.ts";
 import type { Edict } from "../vm/progs.ts";
 import type { Model } from "../sim/model/types.ts";
 import { World } from "../sim/world_state.ts";
@@ -679,6 +680,31 @@ export class Client {
 
 export const svs = new ServerStatic(); // persistant server info
 export const sv = new Server(); // local server
+
+/**
+ * What the server reads of the local player's client, wherever it runs. The
+ * host fills it: src/host/local_player.ts's LocalClient has the fields'
+ * meanings, which src/server/ can't import.
+ */
+export interface LocalClientView {
+  readonly present: boolean;
+  readonly inGame: boolean;
+  readonly signedOn: boolean;
+  readonly intermission: number;
+  readonly levelName: string;
+  readonly killedMonsters: number;
+  readonly totalMonsters: number;
+}
+
+/** The server's one call into the host: the local player's client. */
+export const localClientPort: { localClient(): LocalClientView } = {
+  localClient: () => sysError("LocalClient: not registered"),
+};
+
+/** Fills localClientPort; the wiring calls it (src/wire/server.ts). */
+export function localClientInstall(localClient: () => LocalClientView): void {
+  localClientPort.localClient = localClient;
+}
 
 /**
  * C's `memset(&sv, 0, sizeof(sv))`: resets the server to a fresh Server's

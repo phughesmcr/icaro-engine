@@ -12,14 +12,13 @@ import {
 import { svSaveSpawnparms } from "../client_drop.ts";
 import { svStartSignon } from "../signon.ts";
 import { svSpawnServer } from "../spawn.ts";
-import { sv, svs } from "../state.ts";
+import { localClientPort, sv, svs } from "../state.ts";
 import { comEnsureFile, comFindFile } from "../../fs/game_files.ts";
 import {
   type CmdExecutionContext,
   srcCommand,
 } from "../../console/cmd_state.ts";
 import type { AskLoadLastSave } from "../../sim/saved_game.ts";
-import { serverCmdDeps } from "./deps.ts";
 import { sv_autoload } from "../../sim/server_cvars.ts";
 
 /** `map` with no name on a dedicated server. */
@@ -88,7 +87,7 @@ function svLoadLastSave(): boolean {
 function svAutoLoad(command: string, ask: AskLoadLastSave): boolean {
   if (
     sv_autoload.value === 0 || sv.lastsave === "" || svs.maxclients !== 1 ||
-    serverCmdDeps.localClient().intermission !== 0
+    localClientPort.localClient().intermission !== 0
   ) return false;
 
   if (sv_autoload.value < 2) {
@@ -209,7 +208,7 @@ export function svReconnect(): void {
     if (client.netconnection?.address !== "LOCAL") continue;
 
     // its svc_serverinfo ends the client's intermission, not the level's
-    const intermission = serverCmdDeps.localClient().intermission;
+    const intermission = localClientPort.localClient().intermission;
     if (intermission !== 0) client.rejoinIntermission = intermission;
     svStartSignon(client, true);
   }
