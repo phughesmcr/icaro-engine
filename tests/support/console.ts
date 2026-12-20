@@ -1,6 +1,10 @@
 // The console put back to just-started for a test that needs a clean one. Run
 // the file's own `cmdInit()` (and `conInit()`) afterwards.
 
+import {
+  comArgsState,
+  createComArgsState,
+} from "../../src/console/args_state.ts";
 import { cmdState, srcCommand } from "../../src/console/cmd_state.ts";
 import { conState, createConState } from "../../src/console/console_state.ts";
 import { conResetTabComplete } from "../../src/console/console.ts";
@@ -35,4 +39,12 @@ export function resetConsole(): void {
   cvarState.serverBroadcast = null;
   cvarState.autocvarChanged = null;
   cvarState.cvarVars.clear();
+}
+
+/**
+ * Puts the command line, the content and the registration flags back to
+ * just-started: no arguments, no content, no mission pack.
+ */
+export function resetComArgs(): void {
+  Object.assign(comArgsState, createComArgsState());
 }
