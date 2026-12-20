@@ -1,8 +1,7 @@
 /**
  * Composable keyboard input subsystem (`KeySystem`) wiring key state,
- * `KeyEditor`, modal prompt handling, console scrollback
- * scaling, and DOM-free structural paste/clipboard hooks. Contains zero ambient
- * singleton imports so isolated instances can be constructed in tests or tools.
+ * modal prompt handling, console scrollback scaling, and DOM-free structural
+ * paste/clipboard hooks.
  *
  * Origin: Icaro; WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c; Quakespasm-Spiked Quake/keys.c
  *
@@ -52,7 +51,15 @@ import {
   keyUnbindAllCommand,
   keyUnbindCommand,
 } from "./bindings.ts";
-import { KeyEditor, type KeyHistoryStorage } from "./editor.ts";
+import {
+  editorHooks,
+  historyInit,
+  keyConsoleKey,
+  type KeyHistoryStorage,
+  keyMessageKey,
+  keySetHistoryStorage,
+  pasteToConsole,
+} from "./editor.ts";
 
 /** Subset of `ClientStatic` read by keyboard dispatch. */
 interface KeyClientStatic {
@@ -188,7 +195,7 @@ const defaultFatalError = (message: string): never => {
 };
 
 /**
- * Self-contained keyboard input subsystem composing `KeyEditor`,
+ * Self-contained keyboard input subsystem composing
  * modal prompt handling, and key dispatch (`WinQuake/keys.c`,
  * `QuakeSpasm Quake/keys.c`, `Ironwail Quake/keys.c`).
  */
@@ -196,7 +203,6 @@ export class KeySystem {
   /** Shared key destination, cursor, and chat state. */
   readonly state: KeyState;
   /** Interactive console editor, history ring, paste sanitizer, and chat prompt. */
-  readonly editor: KeyEditor;
   /** Auto-repeat counters per key slot (`0..255`), incremented on held presses. */
   readonly keyRepeats: Int32Array = new Int32Array(KEY_COUNT);
 
@@ -253,26 +259,15 @@ export class KeySystem {
     this.#fatalError = options.fatalError ?? defaultFatalError;
     this.#clipboardHost = options.clipboardHost ?? {};
 
-    this.editor = new KeyEditor({
-      state: this.state,
-      cbufAddText: this.#cbufAddText,
-      printf: this.#printf,
-      tabComplete: options.tabComplete,
-      resetTabComplete: options.resetTabComplete,
-      scrollConsole: (lines, top) => this.scrollConsole(lines, top),
-      resetBackscroll: () => {
-        this.#conState.conBackscroll = 0;
-      },
-      getConsoleVislines: () => this.#conState.conVisLines,
-      onSubmit: () => {
-        // Force an update when disconnected, because the command may take time.
-        if (this.#cls.state === 0) {
-          this.#menuHooks.updateScreen();
-        }
-      },
-      requestClipboardPaste: () => this.pasteFromClipboard(),
-      historyStorage: options.historyStorage,
-    });
+    keySetHistoryStorage(options.historyStorage ?? null);
+    editorHooks.scrollConsole = (lines, top) => this.scrollConsole(lines, top);
+    editorHooks.requestClipboardPaste = () => this.pasteFromClipboard();
+    editorHooks.onSubmit = () => {
+      // Force an update when disconnected, because the command may take time.
+      if (this.#cls.state === 0) {
+        this.#menuHooks.updateScreen();
+      }
+    };
 
     this.#boundPasteHandler = (event: KeyPasteEvent): void => {
       this.handlePasteEvent(event);
@@ -397,7 +392,7 @@ export class KeySystem {
 
     this.#pasteEvents++;
     event.preventDefault();
-    this.editor.pasteToConsole(data.getData("text/plain"));
+    pasteToConsole(data.getData("text/plain"));
   }
 
   /** Registers the paste listener on the host's active document once per document instance. */
@@ -442,7 +437,7 @@ export class KeySystem {
         if (this.#pasteEvents !== events || !this.isConsoleActive()) {
           return;
         }
-        this.editor.pasteToConsole(text);
+        pasteToConsole(text);
       }, () => {}); // permission denied: paste nothing
     };
 
@@ -479,7 +474,7 @@ export class KeySystem {
    * registers `bind`, `unbind`, `unbindall`, and `bindlist` (`WinQuake/keys.c` `Key_Init`).
    */
   init(): void {
-    this.editor.historyInit();
+    historyInit();
     this.initPaste();
 
     this.#consoleKeys.fill(0);
@@ -635,7 +630,7 @@ export class KeySystem {
       const dest = this.state.keyDest;
       switch (dest) {
         case key_message:
-          this.editor.handleMessageKey(key);
+          keyMessageKey(key);
           break;
         case key_menu:
           this.#menuHooks.keydown(key);
@@ -730,14 +725,14 @@ export class KeySystem {
     const dest = this.state.keyDest;
     switch (dest) {
       case key_message:
-        this.editor.handleMessageKey(translatedKey);
+        keyMessageKey(translatedKey);
         break;
       case key_menu:
         this.#menuHooks.keydown(translatedKey);
         break;
       case key_game:
       case key_console:
-        this.editor.handleConsoleKey(
+        keyConsoleKey(
           translatedKey,
           this.#keyDown[K_CTRL] === 1,
           this.#keyDown[K_SHIFT] === 1,
