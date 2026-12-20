@@ -282,7 +282,7 @@ class PhysEnt {
  * must not allocate: it runs only when a trace reaches a portal.
  * @see FTEQW engine/common/pmove.c PM_PortalTransform
  */
-export type PortalTransform = (
+export type PortalTransformFn = (
   info: number,
   org: Float32Array,
   angles: Float32Array,
@@ -359,7 +359,7 @@ export interface PlayerMove {
    * The side's camera_transform, or null for a side that moves through no
    * portals; pmAddWorldPhysents lists portals only for a state that has one
    */
-  portalTransform: PortalTransform | null;
+  portalTransform: PortalTransformFn | null;
   /**
    * Out: the move went through a portal, and angles are the view turned by
    * the crossing (FTE's pmove.angles), for the side to apply
@@ -373,7 +373,7 @@ export const MAX_PHYSENTS = 128;
 
 /**
  * A player move state, for one side to own: the client's prediction now,
- * the server's from stage 5's pmove driver
+ * the server's from its pmove driver (src/server/pmove_driver.ts)
  */
 export function createPlayerMove(): PlayerMove {
   const pm: PlayerMove = {
@@ -621,7 +621,7 @@ export function pmHullPointContents(
 
 /** @see QW/client/pmovetst.c PM_PointContents */
 function pointContents(p: Vec3Read): number {
-  if (pmove.numphysent === 0 || pmove.physents[0].model == null) {
+  if (pmove.numphysent === 0 || pmove.physents[0].model === null) {
     return CONTENTS_EMPTY;
   }
 
@@ -852,7 +852,7 @@ function insidePhysent(
   playerBox: boolean,
 ): boolean {
   let hull;
-  if (pe.model != null) {
+  if (pe.model !== null) {
     hull = pe.model.hulls[playerBox ? 1 : 0];
   } else {
     vectorSubtract(
@@ -900,7 +900,7 @@ function testPlayerPosition(pos: Vec3Read, ignorePortals = false): boolean {
     if (pe.isportal) {
       if (ignorePortals) continue;
       hull = portalHull(pe);
-    } else if (pe.model != null) {
+    } else if (pe.model !== null) {
       hull = pe.model.hulls[1]; // hull 1 is player-sized
     } else {
       vectorSubtract(pe.mins, playerMaxs, _pmTestposMins);
@@ -1048,7 +1048,7 @@ function tracePlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
     let hull;
     if (pe.isportal) {
       hull = portalHull(pe);
-    } else if (pe.model != null) {
+    } else if (pe.model !== null) {
       hull = pe.model.hulls[1];
     } else {
       vectorSubtract(pe.mins, playerMaxs, _pmMoveMins);
@@ -1372,7 +1372,7 @@ function tracePlayerPortals(start: Vec3Read, end: Vec3Read): PmTrace {
 
 /**
  * SV_Move (WinQuake world.c) for the predicted player, over the physents:
- * physents[0] is the world, which svMove clips first, then
+ * physents[0] is the world, which svMoveInto clips first, then
  * svClipToLinks's merge. With nomonsters it is MOVE_NOMONSTERS with a point
  * (hull 0 of the BSP physents: the edge-friction probe in svUserFriction,
  * and QuakeC traceline ( ..., TRUE, ... )); otherwise MOVE_NORMAL with the
@@ -1415,9 +1415,9 @@ function nqTraceMove(
     let hull;
     if (pe.isportal) {
       hull = portalHull(pe);
-    } else if (pe.model != null) {
+    } else if (pe.model !== null) {
       hull = pe.model.hulls[nomonsters ? 0 : 1];
-      if (hull == null) {
+      if (hull === undefined) {
         continue;
       }
     } else {
@@ -1488,7 +1488,7 @@ function nqTraceMove(
     }
 
     if (first) {
-      first = false; // the world's trace is svMove's starting clip.trace
+      first = false; // the world's trace is svMoveInto's starting clip.trace
       continue;
     }
 
@@ -2684,7 +2684,7 @@ function spectatorMove() {
 // 	PlayerPreThink    QC WaterMove damping, checkWaterJump, PlayerJump
 // 	svPhysicsClient svCheckVelocity, svCheckWater, then fly or noclip
 //
-// Traces go through nqTraceMove, which keeps svMove's results for a trace
+// Traces go through nqTraceMove, which keeps svMoveInto's results for a trace
 // that starts in solid. The QuakeC parts round each operation to float32,
 // as the QC VM does.
 //
@@ -3192,31 +3192,6 @@ function pmNQPlayerMove() {
 }
 
 /**
- * Best guess at FL_ONGROUND for a state the server did not report it for
- * (other players): standing on a BSP physent within one unit, and not
- * moving up fast (the pmCatagorizePosition test).
- */
-function nqCheckGround(
-  origin: Vec3Read,
-  velocity: Vec3Read,
-): boolean {
-  if (velocity[2] > 180) {
-    return false;
-  }
-
-  _nqPoint[0] = origin[0];
-  _nqPoint[1] = origin[1];
-  _nqPoint[2] = origin[2] - 1;
-
-  const tr = tracePlayerProbe(origin, _nqPoint);
-  if (tr.fraction === 1 || tr.plane.normal[2] < 0.7) {
-    return false;
-  }
-
-  return tr.ent >= 0 && pmove.physents[tr.ent].model != null;
-}
-
-/**
  * Returns with origin, angles, and velocity modified in place.
  *
  * Numtouch and touchindex[] will be set if any of the physents
@@ -3424,22 +3399,6 @@ export function pmUnroundOrigin(
   pmBind(state, prevVars);
   try {
     unroundOrigin(origin);
-  } finally {
-    pmBind(prevState, prevVars);
-  }
-}
-
-/** FL_ONGROUND's guess over state's physents (nqCheckGround) */
-export function pmNQCheckGround(
-  state: PlayerMove,
-  origin: Vec3Read,
-  velocity: Vec3Read,
-): boolean {
-  const prevState = pmove;
-  const prevVars = movevars;
-  pmBind(state, prevVars);
-  try {
-    return nqCheckGround(origin, velocity);
   } finally {
     pmBind(prevState, prevVars);
   }

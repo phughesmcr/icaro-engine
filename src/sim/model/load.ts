@@ -1,7 +1,7 @@
 /**
  * Thin C-API facade for the Quake model cache (`modInit`, `modClearAll`,
  * `modLoadModel`, `modForName`, `modExtradata`, `modPointInLeaf`,
- * `modTouchModel`, `modPrint`, `rInitTextures`, `modRegisterUploader`),
+ * `modPrint`, `rInitTextures`, `modRegisterUploader`),
  * delegating to `defaultModelCache` (`known.ts`) and wiring the brush,
  * alias, and sprite loaders.
  *
@@ -12,7 +12,6 @@
 
 import type { ModelLoaders } from "./cache.ts";
 import { gl_texture_anisotropy } from "../../platform/vid_state.ts";
-import { r_lavaalpha, r_slimealpha, r_telealpha } from "./types.ts";
 import type { Model, ModelCacheData, Texture } from "./types.ts";
 import { comLoadFile, comTakeFile } from "../../fs/game_files.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
@@ -61,9 +60,6 @@ export function rInitTextures(): Texture {
 export function modInit(): void {
   defaultModelCache.init();
   cvarRegisterVariable(gl_texture_anisotropy);
-  cvarRegisterVariable(r_lavaalpha);
-  cvarRegisterVariable(r_slimealpha);
-  cvarRegisterVariable(r_telealpha);
   cvarRegisterVariable(r_enhancedmodels);
   cvarRegisterVariable(external_vis);
   cvarRegisterVariable(external_ents);
@@ -102,14 +98,6 @@ export function modPointContents(p: ArrayLike<number>, model: Model): number {
  */
 export function modClearAll(): void {
   defaultModelCache.clearAll();
-}
-
-/**
- * Ensures a slot exists for `name` and touches its cached alias data if loaded.
- * @see WinQuake/gl_model.c Mod_TouchModel
- */
-export function modTouchModel(name: string): void {
-  defaultModelCache.touchModel(name);
 }
 
 /**

@@ -114,7 +114,7 @@ export function pfTraceline(): void {
     }
   }
 
-  // the trace is copied into the globals below, before any other svMove or
+  // the trace is copied into the globals below, before any other svMoveInto or
   // QuakeC, so one scratch trace_t serves every traceline
   if (tracelineTrace === null) {
     tracelineTrace = new Trace();

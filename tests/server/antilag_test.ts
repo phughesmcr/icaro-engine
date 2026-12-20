@@ -77,7 +77,7 @@ async function withPlayers(fn) {
 
     // the world leaves both places open to the shooter
     for (const end of [then, now]) {
-      const tr = s.svMove(
+      const tr = s.svMoveInto(
         sv.world,
         start,
         [0, 0, 0],
@@ -85,6 +85,7 @@ async function withPlayers(fn) {
         end,
         s.MOVE_NOMONSTERS,
         shooter,
+        new s.Trace(),
       );
       assertEqual(tr.fraction, 1, "the world is in the way of " + end);
     }

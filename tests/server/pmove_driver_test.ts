@@ -474,7 +474,8 @@ const { SOLID_PORTAL } = await import("../../src/sim/limits.ts");
 const { playerMove, pmTestPlayerPosition } = await import(
   "../../src/sim/pmove/pmove.ts"
 );
-const { svMove } = await import("../../src/sim/world.ts");
+const { svMoveInto } = await import("../../src/sim/world.ts");
+const { Trace } = await import("../../src/sim/trace.ts");
 const { svInput, svRunStandardPlayerPhysics } = await import(
   "../../src/server/qc_overrides.ts"
 );
@@ -655,7 +656,16 @@ Deno.test("svPmoveWriteBack keeps .oldorigin out of a portal's hole", () => {
   const start = [...ent.v.origin];
   const spot = spawnSpot();
   const down = [spot[0], spot[1], spot[2] - 256];
-  const floor = svMove(sv.world, spot, ent.v.mins, ent.v.maxs, down, 0, ent);
+  const floor = svMoveInto(
+    sv.world,
+    spot,
+    ent.v.mins,
+    ent.v.maxs,
+    down,
+    0,
+    ent,
+    new Trace(),
+  );
   assert(floor.fraction < 1, "a floor under the spawn");
   // a portal in the floor, facing up, its box's top on the floor
   const portal = portalEdict(
