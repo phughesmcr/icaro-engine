@@ -183,6 +183,24 @@ import {
 import { clientHostCalls } from "./host_calls.ts";
 import { clientEffects } from "./effect_calls.ts";
 import { clientScreen } from "./screen_calls.ts";
+import {
+  cl_alwaysrun,
+  cl_anglespeedkey,
+  cl_backspeed,
+  cl_movespeedkey,
+  cl_pitchspeed,
+  cl_sidespeed,
+  cl_upspeed,
+  cl_yawspeed,
+  clBaseMove,
+  clInitInput,
+  clSendMove,
+} from "./input.ts";
+import { inMove } from "../platform/ports/input_port.ts";
+import { key_menu } from "../platform/key_codes.ts";
+import { hostTiming } from "../sim/frame_clock.ts";
+import { keyState } from "../console/keys/key_state.ts";
+import { cfg_unbindall } from "../console/keys/keys.ts";
 
 // we need to declare some mouse variables here, because the menu system
 // references them even when on a unix system.
@@ -2190,12 +2208,6 @@ export function clInit(): void {
   cmdAddCommand("timedemo", clTimeDemoF);
 }
 
-// These are imported from input.ts -- declared as stubs for now
-// to avoid circular dependency issues. They will be replaced when input.ts is loaded.
-function clInitInput() {
-  clInitInputImpl();
-}
-
 // The game's temp entities (protocol.tempEntities; Quake: temp_entities.ts) and
 // menus (its GameClient; Quake: menu.ts). None before clHostRegister.
 
@@ -2230,23 +2242,3 @@ function mConnectionError(reason: string): void {
 }
 
 // clStopPlayback and clStopF: imported from demo.ts
-
-// Forward declarations for cvars and functions defined in input.ts
-import {
-  cl_alwaysrun,
-  cl_anglespeedkey,
-  cl_backspeed,
-  cl_movespeedkey,
-  cl_pitchspeed,
-  cl_sidespeed,
-  cl_upspeed,
-  cl_yawspeed,
-  clBaseMove,
-  clInitInput as clInitInputImpl,
-  clSendMove,
-} from "./input.ts";
-import { inMove } from "../platform/ports/input_port.ts";
-import { key_menu } from "../platform/key_codes.ts";
-import { hostTiming } from "../sim/frame_clock.ts";
-import { keyState } from "../console/keys/key_state.ts";
-import { cfg_unbindall } from "../console/keys/keys.ts";

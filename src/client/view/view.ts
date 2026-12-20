@@ -61,9 +61,7 @@ import { PF_NOCLIP } from "../../net/protocol/protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { clFrame, vBlend } from "../frame.ts";
 import { clState } from "../client_state.ts";
-
-// Lazy-loaded chaseUpdate (avoids circular dependency: web_input.ts → view.ts → chase.ts → client.ts)
-let _chaseUpdate: (() => void) | null = null;
+import { chaseUpdate } from "./chase.ts";
 
 // The view is allowed to move slightly from it's true position for bobbing,
 // but if it exceeds 8 pixels linear distance (spherical, not box), the list of
@@ -1040,8 +1038,8 @@ export function vCalcRefdef(): void {
     _oldz = playerorg[2];
   }
 
-  if (cvarVariableValue("chase_active") !== 0 && _chaseUpdate != null) {
-    _chaseUpdate();
+  if (cvarVariableValue("chase_active") !== 0) {
+    chaseUpdate();
   }
 }
 
@@ -1179,9 +1177,4 @@ export function vInit(): void {
   buildGammaTable(1.0); // no gamma yet
   cvarRegisterVariable(v_gamma);
   cvarRegisterVariable(v_contrast);
-
-  // Lazy-load chaseUpdate to avoid circular dependency
-  import("./chase.ts").then((mod) => {
-    _chaseUpdate = mod.chaseUpdate;
-  });
 }

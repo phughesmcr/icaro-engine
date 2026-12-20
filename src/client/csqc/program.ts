@@ -1652,7 +1652,6 @@ function csqcBuiltins(): Builtin[] {
       csqcAudioRows,
       csqcCommonRows,
       csqcFileRows,
-      csqcCommonRows,
       csqcPolyRows,
       csqcFontRows,
       csqcSkinRows,
