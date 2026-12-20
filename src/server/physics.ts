@@ -15,12 +15,7 @@ import {
   vectorMA,
   vectorScale,
 } from "../sim/mathlib.ts";
-import {
-  SOLID_BSP,
-  SOLID_BSPTRIGGER,
-  SOLID_NOT,
-  SOLID_TRIGGER,
-} from "../sim/limits.ts";
+import { SOLID_BSP } from "../sim/limits.ts";
 import {
   type Edict,
   prEdictNum,
@@ -79,16 +74,21 @@ import {
   svPointContents as _svPointContents,
   svTestEntityPosition as _svTestEntityPosition,
 } from "../sim/world.ts";
-import {
-  MOVE_MISSILE,
-  MOVE_NOMONSTERS,
-  MOVE_NORMAL,
-  Trace,
-} from "../sim/trace.ts";
+import { MOVE_NORMAL, Trace } from "../sim/trace.ts";
 import { svStartSound } from "./messages.ts";
 import { svClearPushScratch, svPhysicsPusher } from "./push.ts";
+import {
+  svClearWorldScratch,
+  svImpact,
+  svImpactNested,
+  svLinkEdict,
+  svMoveInto,
+  svMoverTrace,
+  svPointContents,
+  svPushEntity,
+  svTestEntityPosition,
+} from "./phys_world.ts";
 import { svFillMovevars } from "./movevars.ts";
-import type { World } from "../sim/world_state.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import {
   nqClipVelocity,
@@ -122,9 +122,6 @@ import {
 //
 // solid_edge items only clip against bsp models.
 
-// Cached buffer for svPushEntity (Golden Rule #4)
-const _pushentityEnd = new Float32Array(3);
-
 // Cached buffers for svCheckStuck (Golden Rule #4)
 const _checkstuckOrg = new Float32Array(3);
 
@@ -140,8 +137,7 @@ const _ladderTrace = new Trace();
  */
 export function svClearPhysicsScratch(): void {
   _ladderTrace.ent = null;
-  for (const trace of moverTraces) trace.ent = null;
-  for (const trace of pushTraces) trace.ent = null;
+  svClearWorldScratch();
   svClearPushScratch();
 }
 
@@ -152,96 +148,6 @@ const _followForward = new Float32Array(3);
 const _followRight = new Float32Array(3);
 const _followUp = new Float32Array(3);
 const _followLocal = new Float32Array(3);
-
-// Call targets tests stub to run the physics over hand-built edicts and hulls
-// (SV_Phys_TestHooks). In C they are plain calls; production binds them once,
-// to world.ts, here. They are private, so only
-// svPhysTestHooks can rebind them; physics.ts, monster_move.ts and player.ts call
-// them through the functions below, which keep the C names and arity.
-let svMoveIntoFn: typeof _svMoveInto = _svMoveInto;
-let svLinkedictFn: typeof _svLinkEdict = _svLinkEdict;
-let svPointcontentsFn: typeof _svPointContents = _svPointContents;
-let svTestentitypositionFn: typeof _svTestEntityPosition =
-  _svTestEntityPosition;
-
-/**
- * world.c SV_Move into a trace the caller owns, through the test seam
- * @see WinQuake/world.c SV_Move
- */
-export function svMoveInto(
-  world: World,
-  start: Vec3Read,
-  mins: Vec3Read,
-  maxs: Vec3Read,
-  end: Vec3Read,
-  type: number,
-  passedict: Edict | null,
-  trace: Trace,
-): Trace {
-  return svMoveIntoFn(world, start, mins, maxs, end, type, passedict, trace);
-}
-
-/**
- * world.c SV_LinkEdict, through the test seam
- * @see WinQuake/world.c SV_LinkEdict
- */
-export function svLinkEdict(
-  world: World,
-  ent: Edict,
-  touchTriggers: boolean,
-): void {
-  return svLinkedictFn(world, ent, touchTriggers);
-}
-
-/**
- * world.c SV_PointContents, through the test seam
- * @see WinQuake/world.c SV_PointContents
- */
-export function svPointContents(world: World, p: Vec3Read): number {
-  return svPointcontentsFn(world, p);
-}
-
-/**
- * world.c SV_TestEntityPosition, through the test seam
- * @see WinQuake/world.c SV_TestEntityPosition
- */
-export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
-  return svTestentitypositionFn(world, ent);
-}
-
-/** The call targets svPhysTestHooks can replace */
-interface SvPhysHooks {
-  svMoveInto?: typeof _svMoveInto;
-  svLinkEdict?: typeof _svLinkEdict;
-  svPointContents?: typeof _svPointContents;
-  svTestEntityPosition?: typeof _svTestEntityPosition;
-}
-
-/**
- * Test-only: replaces the named call targets above (the ones tests stub) and
- * returns the ones it replaced, for the test to pass back in its finally.
- * Production code never calls it.
- */
-export function svPhysTestHooks(hooks: SvPhysHooks): SvPhysHooks {
-  const prev: SvPhysHooks = {};
-  if (hooks.svMoveInto !== undefined) {
-    prev.svMoveInto = svMoveIntoFn;
-    svMoveIntoFn = hooks.svMoveInto;
-  }
-  if (hooks.svLinkEdict !== undefined) {
-    prev.svLinkEdict = svLinkedictFn;
-    svLinkedictFn = hooks.svLinkEdict;
-  }
-  if (hooks.svPointContents !== undefined) {
-    prev.svPointContents = svPointcontentsFn;
-    svPointcontentsFn = hooks.svPointContents;
-  }
-  if (hooks.svTestEntityPosition !== undefined) {
-    prev.svTestEntityPosition = svTestentitypositionFn;
-    svTestentitypositionFn = hooks.svTestEntityPosition;
-  }
-  return prev;
-}
 
 /**
  * Runs thinking code if time. There is some play in the exact time the think
@@ -299,39 +205,6 @@ function svRunCustomPhysics(ent: Edict, field: number): boolean {
 }
 
 /**
- * Two entities have touched, so run their touch functions
- * @see WinQuake/sv_phys.c SV_Impact
- */
-export function svImpact(e1: Edict, e2: Edict): void {
-  const globals = prGlobalStruct();
-  const oldSelf = globals.self;
-  const oldOther = globals.other;
-
-  globals.time = sv.time;
-  if (e1.v.touch !== 0 && e1.v.solid !== SOLID_NOT) {
-    globals.self = prEdictToProg(e1);
-    globals.other = prEdictToProg(e2);
-    prExecuteProgram(e1.v.touch);
-  }
-
-  if (e2.v.touch !== 0 && e2.v.solid !== SOLID_NOT) {
-    globals.self = prEdictToProg(e2);
-    globals.other = prEdictToProg(e1);
-    prExecuteProgram(e2.v.touch);
-  }
-
-  globals.self = oldSelf;
-  globals.other = oldOther;
-}
-
-// Traces for SV_FlyMove and SV_PushEntity (C returns a trace_t by value). Both
-// still read theirs after QuakeC has run, and a touch can move another edict,
-// so traceDepth counts those calls and a nested move takes the next trace.
-const moverTraces: Trace[] = [];
-const pushTraces: Trace[] = [];
-let traceDepth = 0;
-
-/**
  * What SV_FlyMove and SV_WalkMove (nq_phys.ts, shared with the client's
  * prediction) do with an edict: trace against the world's edicts, run touch
  * and impact functions, and keep FL_ONGROUND and groundentity
@@ -346,7 +219,7 @@ const SV_MOVER: NqMover<Edict, Trace> = {
       end,
       MOVE_NORMAL,
       ent,
-      moverTraces[traceDepth] ??= new Trace(),
+      svMoverTrace(),
     );
   },
   push(ent, push) {
@@ -372,12 +245,7 @@ const SV_MOVER: NqMover<Edict, Trace> = {
     }
   },
   impact(ent, trace) {
-    traceDepth++;
-    try {
-      svImpact(ent, trace.ent!);
-    } finally {
-      traceDepth--;
-    }
+    svImpactNested(ent, trace.ent!);
     return !ent.free;
   },
   onGround(ent) {
@@ -433,55 +301,6 @@ export function svAddGravity(ent: Edict): void {
 
   ent.v.velocity[2] -= entGravity * sv_gravity.value *
     hostTiming.hostFrametime;
-}
-
-// PUSHMOVE
-
-/**
- * Does not change the entities velocity at all. The trace returned is reused:
- * read it before the next SV_PushEntity.
- * @see WinQuake/sv_phys.c SV_PushEntity
- */
-export function svPushEntity(ent: Edict, push: Vec3Read): Trace {
-  // Use cached buffer instead of allocating per-call
-  const end = _pushentityEnd;
-
-  vectorAdd(ent.v.origin, push, end);
-
-  let type = MOVE_NORMAL;
-  if (ent.v.movetype === MOVETYPE_FLYMISSILE) {
-    type = MOVE_MISSILE;
-  } else if (
-    ent.v.solid === SOLID_TRIGGER || ent.v.solid === SOLID_BSPTRIGGER ||
-    ent.v.solid === SOLID_NOT
-  ) {
-    // only clip against bmodels
-    type = MOVE_NOMONSTERS;
-  }
-  const trace = svMoveInto(
-    sv.world,
-    ent.v.origin,
-    ent.v.mins,
-    ent.v.maxs,
-    end,
-    type,
-    ent,
-    pushTraces[traceDepth] ??= new Trace(),
-  );
-
-  vectorCopy(trace.endpos, ent.v.origin);
-  traceDepth++;
-  try {
-    svLinkEdict(sv.world, ent, true);
-
-    if (trace.ent) {
-      svImpact(ent, trace.ent);
-    }
-  } finally {
-    traceDepth--;
-  }
-
-  return trace;
 }
 
 // CLIENT MOVEMENT

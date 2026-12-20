@@ -70,11 +70,8 @@ import {
   vectorMA,
 } from "../sim/mathlib.ts";
 import { ON_EPSILON, PITCH, ROLL, YAW } from "../sim/limits.ts";
-import {
-  svMoveInto as svMoveSeamInto,
-  svPhysicsClientStep,
-  svPlayerPostThink,
-} from "./physics.ts";
+import { svPhysicsClientStep, svPlayerPostThink } from "./physics.ts";
+import { svMoveInto as svMoveSeamInto } from "./phys_world.ts";
 import { moveSteps } from "../sim/pmove/move_steps.ts";
 import { svPmoveEligible } from "./pmove_driver.ts";
 import {

@@ -13,10 +13,9 @@ import {
   svPhysicsFollow,
   svPhysicsStep,
   svPhysicsToss,
-  svPhysTestHooks,
-  svPushEntity,
   svWalkMove,
 } from "../../src/server/physics.ts";
+import { svPhysTestHooks, svPushEntity } from "../../src/server/phys_world.ts";
 import {
   svPhysicsPusher,
   svPushMove,

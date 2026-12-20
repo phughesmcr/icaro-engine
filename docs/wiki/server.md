@@ -28,6 +28,7 @@ developer tools.
 
 - `src/server/`: `server_frame.ts` is the tick, the same for every host.
   - The world: `physics.ts`, `push.ts` (brush entities that push and rotate),
+    `phys_world.ts` (what both call into the world with, and tests stub),
     `pmove_driver.ts` (walking players), `movevars.ts` (the movevars it and
     clients move by), `player.ts`, `monster_move.ts`, `qc_overrides.ts` (a mod's
     own player physics).

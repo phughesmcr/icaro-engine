@@ -783,6 +783,7 @@ async function onStartMap(address, fn) {
       ...await import("../../src/sim/edict_constants.ts"),
       ...user,
       ...phys,
+      ...await import("../../src/server/phys_world.ts"),
     });
   } finally {
     hostTiming.hostFrametime = frametime;
