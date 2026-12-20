@@ -380,7 +380,7 @@ export function loadPackDirectory(
  * entries are fatal (`Sys_Error`). A lazy open runs them before it reads the
  * directory, so a corrupt header costs no allocation or download. `paksize`
  * is `undefined` where the pak's length isn't known.
- * @see Quakespasm Quake/common.c COM_LoadPackFile
+ * @see QuakeSpasm Quake/common.c COM_LoadPackFile
  */
 export function checkPackDirectory(
   filename: string,
