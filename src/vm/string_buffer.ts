@@ -28,9 +28,9 @@ import {
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
   STRINGTEMP_LENGTH,
 } from "./progs.ts";
-import { qcvm } from "./progs_state.ts";
 
 /** Buffers a program may hold (QSS: `NUMSTRINGBUFS`) */
 export const MAX_STRBUFS = 64;

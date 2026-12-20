@@ -66,10 +66,9 @@ import {
   MOVETYPE_PUSH,
 } from "../sim/edict_constants.ts";
 import { prExtfields } from "../vm/edict.ts";
-import { type Edict, MAX_ENT_LEAFS, prEdictToProg } from "../vm/progs.ts";
+import { type Edict, MAX_ENT_LEAFS, prEdictToProg, qcvm } from "../vm/progs.ts";
 import { svCsqcActive, svCsqcIsEntity } from "./csqc.ts";
 import { svPlayerTickOrigin } from "./player.ts";
-import { qcvm } from "../vm/progs_state.ts";
 import { svModelIndex } from "./precache.ts";
 import {
   svBuildEntityCandidates,

@@ -4,7 +4,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertJson } from "../../support/assert.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import { printed } from "../../support/host_commands.ts";
 import {
   guestClient,

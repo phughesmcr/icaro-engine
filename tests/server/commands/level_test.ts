@@ -36,8 +36,7 @@ import {
   svReconnect,
 } from "../../../src/server/commands/level.ts";
 import { OFS_PARM0 } from "../../../src/vm/opcodes.ts";
-import { prSetGlobalInt } from "../../../src/vm/progs.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import { prSetGlobalInt, qcvm } from "../../../src/vm/progs.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 // two players, for what a reconnect leaves alone

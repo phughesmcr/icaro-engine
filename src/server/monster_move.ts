@@ -25,11 +25,11 @@ import {
   prBuiltinEdict,
   prEdictToProg,
   prGlobalFloat,
+  prGlobalStruct,
   prProgToEdict,
   prSetGlobalFloat,
 } from "../vm/progs.ts";
 import type { Edict } from "../vm/progs.ts";
-import { prGlobalStruct } from "../vm/progs_state.ts";
 
 /** What monster movement calls in the builtins, which import this module. */
 export interface MonsterMoveDeps {

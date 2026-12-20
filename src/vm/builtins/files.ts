@@ -59,9 +59,9 @@ import {
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
   STRINGTEMP_LENGTH,
 } from "../progs.ts";
-import { qcvm } from "../progs_state.ts";
 
 /**
  * Bytes a program with a folder may keep in it: FTEQW has no such cap, and a

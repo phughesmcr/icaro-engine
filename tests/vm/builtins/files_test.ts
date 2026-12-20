@@ -43,10 +43,10 @@ import {
   prAppendString,
   prGetString,
   prSetStringsData,
+  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
 import { USER_FILE_PREFIX } from "../../../src/console/console_host.ts";
 
 const READ = 0, APPEND = 1, WRITE = 2;

@@ -50,7 +50,7 @@ import {
   pfWhichpack,
   prSearchClear,
 } from "../../vm/builtins/search.ts";
-import { clQcvm } from "../../vm/progs_state.ts";
+import { clQcvm } from "../../vm/progs.ts";
 
 type Builtin = () => void;
 

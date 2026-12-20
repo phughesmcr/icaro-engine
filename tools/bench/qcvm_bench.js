@@ -41,13 +41,12 @@ import {
 import { pfNormalize, pfVlen } from "../../src/vm/builtins/core.ts";
 import { prAllocEdicts, prInit, prLoadProgs } from "../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
+import { progsDeps, qcvm } from "../../src/vm/progs.ts";
 import { sv } from "../../src/server/state.ts";
 import { noClientPorts, wireServerPorts } from "../../src/wire/server.ts";
 import "../../src/vm/progdefs.ts";
 import { parm, ProgsWriter } from "../../tests/support/synthetic_progs.ts";
 import { arg, median } from "./args.js";
-import { progsDeps } from "../../src/vm/progs.ts";
 
 wireServerPorts(noClientPorts);
 

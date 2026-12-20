@@ -29,6 +29,7 @@ import {
 } from "../../vm/opcodes.ts";
 import { prRunError } from "../../vm/exec.ts";
 import {
+  type Builtin,
   prEdictNum,
   prEdictToProg,
   prGlobalFloat,
@@ -39,8 +40,8 @@ import {
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
 } from "../../vm/progs.ts";
-import { type Builtin, qcvm } from "../../vm/progs_state.ts";
 import { sLoadSound } from "../../audio/sample_cache.ts";
 import {
   sPrecacheSound,

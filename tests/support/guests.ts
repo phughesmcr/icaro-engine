@@ -4,10 +4,9 @@
 // the rest of the frame, so no message is sent; what the game sends a
 // player for certain is kept as text in `heard`, and the sounds it plays in `guestDatagrams`.
 
-import { prEdictToProg } from "../../src/vm/progs.ts";
+import { prEdictToProg, qcvm } from "../../src/vm/progs.ts";
 import { edNewString } from "../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
 import { Client, sv, svs, svUser } from "../../src/server/state.ts";
 import { svLinkEdict } from "../../src/sim/world.ts";
 import { svPhysics } from "../../src/server/physics.ts";

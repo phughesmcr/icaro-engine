@@ -19,10 +19,10 @@ import {
   prGetString,
   prSetStringsData,
   prZoneString,
+  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../src/vm/progs.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
 import {
   pfArgescape,
   pfArgvEndIndex,

@@ -40,8 +40,8 @@ import {
   prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
+  qcvm,
 } from "../../vm/progs.ts";
-import { qcvm } from "../../vm/progs_state.ts";
 
 type Builtin = () => void;
 

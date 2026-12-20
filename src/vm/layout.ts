@@ -33,7 +33,7 @@ import {
   ev_vector,
 } from "./opcodes.ts";
 import type { ProgsFile } from "./progs_load.ts";
-import { EdictFieldAccessor } from "./progs_state.ts";
+import { EdictFieldAccessor } from "./progs.ts";
 import {
   ENTVARS_COUNT,
   entVarsFields,

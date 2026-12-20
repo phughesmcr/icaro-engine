@@ -18,7 +18,7 @@ import { touchArea } from "../../platform/ports/touch_port.ts";
 import { vid } from "../../platform/vid_state.ts";
 import { edFindGlobal } from "../../vm/edict.ts";
 import { DEF_SAVEGLOBAL, ev_float, ev_vector } from "../../vm/opcodes.ts";
-import { qcvm } from "../../vm/progs_state.ts";
+import { qcvm } from "../../vm/progs.ts";
 import { csqcDraw } from "./draw_calls.ts";
 
 /** The globals' offsets in the loaded program, -1 for one it doesn't have */

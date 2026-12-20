@@ -173,7 +173,7 @@ const {
 const { edFindFieldOffset, prExtfields, prExtfuncs } = await import(
   "../../src/vm/edict.ts"
 );
-const { qcvm } = await import("../../src/vm/progs_state.ts");
+const { qcvm } = await import("../../src/vm/progs.ts");
 const {
   FL_JUMPRELEASED,
   FL_ONGROUND,
@@ -474,7 +474,7 @@ const { svMove } = await import("../../src/sim/world.ts");
 const { svInput, svRunStandardPlayerPhysics } = await import(
   "../../src/server/qc_overrides.ts"
 );
-const { prGlobalStruct } = await import("../../src/vm/progs_state.ts");
+const { prGlobalStruct } = await import("../../src/vm/progs.ts");
 const { prGlobalVector } = await import("../../src/vm/progs.ts");
 const { OFS_PARM0, OFS_PARM1, OFS_RETURN } = await import(
   "../../src/vm/opcodes.ts"

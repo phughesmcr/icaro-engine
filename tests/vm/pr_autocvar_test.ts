@@ -25,18 +25,16 @@ import {
   prLoadProgs,
 } from "../../src/vm/edict.ts";
 import {
+  clQcvm,
+  prClearProgs,
   prEdictNum,
   prEdictToProg,
   prGetString,
   prProfile,
-} from "../../src/vm/progs.ts";
-import {
-  clQcvm,
-  prClearProgs,
   prSwitchQCVM,
   qcvm,
   svQcvm,
-} from "../../src/vm/progs_state.ts";
+} from "../../src/vm/progs.ts";
 import { serverState } from "../support/server_state.ts";
 import {
   cvarFindVar,

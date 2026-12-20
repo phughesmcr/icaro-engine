@@ -11,7 +11,7 @@ import {
 } from "../../src/net/msg_read.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import { SizeBuf, szAlloc } from "../../src/net/sizebuf.ts";
-import { Edict, progsDeps } from "../../src/vm/progs.ts";
+import { Edict, progsDeps, qcvm } from "../../src/vm/progs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
   SU_AMMO2,
@@ -30,7 +30,6 @@ import { sv, svUser } from "../../src/server/state.ts";
 import { prAllocEdicts, prExtfields } from "../../src/vm/edict.ts";
 import { svWriteClientdataToMessage } from "../../src/server/client_data.ts";
 import { serverState } from "../support/server_state.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
 await import("../support/server_calls.ts");
 
 function writeAndReadItems(ent) {

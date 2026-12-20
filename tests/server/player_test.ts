@@ -796,7 +796,7 @@ async function onStartMap(address, fn) {
  * function numbers to body, then takes them away
  */
 async function withProgsFunctions(fns, body) {
-  const { qcvm } = await import("../../src/vm/progs_state.ts");
+  const { qcvm } = await import("../../src/vm/progs.ts");
   const saved = {
     prFunctions: qcvm.prFunctions,
     prBuiltins: qcvm.prBuiltins,
@@ -930,7 +930,7 @@ Deno.test("a move is cut to the time the move clock allows", async () => {
  * frametime and whether antilag rewinds the player's traces
  */
 async function spyPostThink(ent, fn) {
-  const { prGlobalStruct, qcvm } = await import("../../src/vm/progs_state.ts");
+  const { prGlobalStruct, qcvm } = await import("../../src/vm/progs.ts");
   const { edFindFunctionIndex } = await import("../../src/vm/edict.ts");
   const antilag = await import("../../src/server/antilag.ts");
   const { sv } = await import("../../src/server/state.ts");
@@ -1010,7 +1010,7 @@ Deno.test("a client its PlayerPreThink drops runs no PlayerPostThink", async () 
   await onStartMap("postthink-drop", async (client, queue, m) => {
     await spyPostThink(client.edict, async (calls) => {
       const { prGlobalStruct, qcvm } = await import(
-        "../../src/vm/progs_state.ts"
+        "../../src/vm/progs.ts"
       );
       const globals = prGlobalStruct();
       const preThink = globals.PlayerPreThink;
@@ -1351,7 +1351,7 @@ Deno.test("a pmove step holds the jump it ran, and a NetQuake step the button it
 /** The engine's state a test of the override path changes, put back by restore */
 async function overrideState(client) {
   const { prExtfuncs } = await import("../../src/vm/edict.ts");
-  const { prGlobalStruct } = await import("../../src/vm/progs_state.ts");
+  const { prGlobalStruct } = await import("../../src/vm/progs.ts");
   const g = prGlobalStruct();
   const ent = client.edict;
   const saved = {
@@ -1866,7 +1866,7 @@ function makeBot(edAlloc, origin) {
 Deno.test("#347 runs the input_* globals as the mod left them, for a time it bounds", async () => {
   const qc = await import("../../src/server/qc_overrides.ts");
   const { edFindGlobal } = await import("../../src/vm/edict.ts");
-  const { qcvm } = await import("../../src/vm/progs_state.ts");
+  const { qcvm } = await import("../../src/vm/progs.ts");
   await onStartMap("pmove-inputs", async (client) => {
     const ent = client.edict;
     const state = await overrideState(client);
@@ -1914,7 +1914,7 @@ Deno.test("#347 writes back the ground entity and the water type", async () => {
     svRunStandardPlayerPhysics,
     svInputStep,
   } = await import("../../src/server/qc_overrides.ts");
-  const { qcvm } = await import("../../src/vm/progs_state.ts");
+  const { qcvm } = await import("../../src/vm/progs.ts");
   const { OFS_PARM0 } = await import("../../src/vm/opcodes.ts");
   const { edFindFieldOffset, prExtfields } = await import(
     "../../src/vm/edict.ts"

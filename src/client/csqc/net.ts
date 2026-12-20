@@ -79,12 +79,13 @@ import {
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
+  prGlobalStruct,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
 } from "../../vm/progs.ts";
-import { prGlobalStruct, qcvm } from "../../vm/progs_state.ts";
 import { cls } from "../session.ts";
 
 type Builtin = () => void;

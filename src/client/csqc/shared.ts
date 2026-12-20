@@ -28,12 +28,13 @@ import * as pc from "../../vm/shared_builtins.ts";
 import * as sb from "../../vm/string_buffer.ts";
 import * as pj from "../../vm/json.ts";
 import {
+  clQcvm,
   prGlobalFloat,
   prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
+  qcvm,
 } from "../../vm/progs.ts";
-import { clQcvm, qcvm } from "../../vm/progs_state.ts";
 import { cl } from "../session.ts";
 
 type Builtin = () => void;

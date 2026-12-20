@@ -16,8 +16,8 @@
 
 import { type DFunction, OFS_PARM0, OFS_RETURN } from "./opcodes.ts";
 import { prRun, prRunError } from "./exec.ts";
-import { LOCALSTACK_SIZE, MAX_STACK_DEPTH, qcvm } from "./progs_state.ts";
-import type { Qcvm } from "./progs_state.ts";
+import { LOCALSTACK_SIZE, MAX_STACK_DEPTH, qcvm } from "./progs.ts";
+import type { Qcvm } from "./progs.ts";
 
 /** Threads one VM may have waiting */
 export const MAX_THREADS = 4096;

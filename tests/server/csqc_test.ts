@@ -39,8 +39,13 @@ import {
   prLoadProgs,
 } from "../../src/vm/edict.ts";
 import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
-import { prProfile } from "../../src/vm/progs.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
+import {
+  prEdictToProg,
+  prGetString,
+  prProfile,
+  prSetStringsData,
+  qcvm,
+} from "../../src/vm/progs.ts";
 import { serverState } from "../support/server_state.ts";
 import {
   Client,
@@ -69,11 +74,6 @@ import {
   svcdp_csqcentities,
 } from "../../src/net/protocol/protocol_defs.ts";
 import { svc_nop } from "../../src/games/shared/protocol.ts";
-import {
-  prEdictToProg,
-  prGetString,
-  prSetStringsData,
-} from "../../src/vm/progs.ts";
 import { svParsePacket, svReadQcRequest } from "../../src/server/player.ts";
 import { QCREQUEST_UINT32 } from "../../src/net/protocol/protocol_defs.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";

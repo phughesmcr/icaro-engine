@@ -94,28 +94,26 @@ import {
   pfMemsetval,
 } from "../../vm/builtins/memalloc.ts";
 import {
+  type Builtin,
+  clQcvm,
   prAppendString,
+  prClearProgs,
   prEdictNum,
   prGetString,
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
+  prGlobalStruct,
   prGlobalVector,
   prHostError,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
-  STRINGTEMP_LENGTH,
-} from "../../vm/progs.ts";
-import {
-  type Builtin,
-  clQcvm,
-  prClearProgs,
-  prGlobalStruct,
   prSwitchQCVM,
   qcvm,
+  STRINGTEMP_LENGTH,
   svQcvm,
-} from "../../vm/progs_state.ts";
+} from "../../vm/progs.ts";
 import {
   GAME_COOP,
   GAME_DEATHMATCH,

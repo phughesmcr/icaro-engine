@@ -69,6 +69,7 @@ import {
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
 import {
+  type Builtin,
   type Edict,
   prBuiltinEdict,
   prEdictNum,
@@ -80,6 +81,7 @@ import {
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
+  prGlobalStruct,
   prGlobalVector,
   prHostError,
   prNumForEdict,
@@ -87,6 +89,9 @@ import {
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
+  svQcvm,
+  svServer,
 } from "../../vm/progs.ts";
 import { qFloatToInt } from "../../vm/qc_sprintf.ts";
 import {
@@ -175,12 +180,6 @@ import {
   TEDP_PARTICLERAIN,
   TEDP_PARTICLESNOW,
 } from "../../net/protocol/protocol_defs.ts";
-import {
-  type Builtin,
-  prGlobalStruct,
-  qcvm,
-  svQcvm,
-} from "../../vm/progs_state.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
 import {
   MAX_BUILTINS,
@@ -266,7 +265,6 @@ import {
   prClearQCTokens,
 } from "../../vm/builtins/core.ts";
 import { pfCoredump, pfEprint } from "../../vm/shared_builtins.ts";
-import { svServer } from "../../vm/progs.ts";
 import { sv_aim } from "../../sim/server_cvars.ts";
 
 // BUILT-IN FUNCTIONS

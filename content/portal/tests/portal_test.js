@@ -32,8 +32,8 @@ import {
   prGetString,
   prGlobalVector,
   prProgToEdict,
+  qcvm,
 } from "../../../src/vm/progs.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
 import { sv } from "../../../src/server/state.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
 import { Room_Build, Room_Parse } from "../../base/gen/room.js";

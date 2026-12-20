@@ -15,7 +15,11 @@ import {
   ev_string,
 } from "../../src/vm/opcodes.ts";
 import { prAllocEdicts, prFindSupportedEffects } from "../../src/vm/edict.ts";
-import { prSetStringsData } from "../../src/vm/progs.ts";
+import {
+  EdictFieldAccessor,
+  prSetStringsData,
+  qcvm,
+} from "../../src/vm/progs.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import {
   EF_QEX_CANDLELIGHT,
@@ -27,7 +31,6 @@ import {
   svWriteEntitiesToClient,
   svWritePlayersToClient,
 } from "../../src/server/entity_send.ts";
-import { EdictFieldAccessor, qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
 import { EntityState } from "../../src/sim/entity_types.ts";
 import "../support/client_calls.ts";

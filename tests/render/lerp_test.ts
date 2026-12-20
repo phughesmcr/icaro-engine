@@ -663,7 +663,7 @@ async function lerpFinishRoundTrip(
   );
   const { prAllocEdicts } = await import("../../src/vm/edict.ts");
   const { statementCode } = await import("../support/synthetic_progs.ts");
-  const { qcvm } = await import("../../src/vm/progs_state.ts");
+  const { qcvm } = await import("../../src/vm/progs.ts");
   const { serverState } = await import("../support/server_state.ts");
   const { svs } = await import("../../src/server/state.ts");
   const { svPhysics } = await import("../../src/server/physics.ts");

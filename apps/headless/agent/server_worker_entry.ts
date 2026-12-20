@@ -6,7 +6,7 @@ import "../../web/src/server_worker.ts";
 import { serverProbeRegister } from "../../../src/host/server_probes.ts";
 import { sysSetRandomSeed } from "../../../src/platform/sys.ts";
 import { sv } from "../../../src/server/state.ts";
-import { svQcvm } from "../../../src/vm/progs_state.ts";
+import { svQcvm } from "../../../src/vm/progs.ts";
 import { agentHashState } from "./state_hash.ts";
 import { agentServerEdicts, agentServerUseTrace } from "./server_truth.ts";
 

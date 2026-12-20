@@ -16,7 +16,7 @@
 import { assertEqual } from "../../support/assert.ts";
 import { TD_Mount } from "../../support/test_data.ts";
 import { serverState } from "../../support/server_state.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import { progsDeps, qcvm } from "../../../src/vm/progs.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -28,7 +28,6 @@ import {
   MSG_COORD_INT32_8,
   msgState,
 } from "../../../src/net/msg_read.ts";
-import { progsDeps } from "../../../src/vm/progs.ts";
 import { svUser } from "../../../src/server/state.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
 

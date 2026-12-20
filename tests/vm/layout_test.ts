@@ -35,13 +35,14 @@ import {
   PROGHEADER_CRC_DP_CSQC,
   PROGHEADER_CRC_FTE_CSQC,
 } from "../../src/vm/layout.ts";
-import { prEdictToProg, prProfile } from "../../src/vm/progs.ts";
 import {
   clQcvm,
   prClearProgs,
+  prEdictToProg,
+  prProfile,
   prSwitchQCVM,
   qcvm,
-} from "../../src/vm/progs_state.ts";
+} from "../../src/vm/progs.ts";
 import { ENTVARS_COUNT } from "../../src/vm/progdefs.ts";
 import { ProgsWriter } from "../support/synthetic_progs.ts";
 

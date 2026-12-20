@@ -56,13 +56,15 @@ import {
 } from "../../vm/opcodes.ts";
 import { edAlloc, edFree } from "../../vm/edict.ts";
 import {
+  type Builtin,
   prEdictNum,
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
+  prGlobalStruct,
   prSetGlobalFloat,
+  qcvm,
 } from "../../vm/progs.ts";
-import { type Builtin, prGlobalStruct, qcvm } from "../../vm/progs_state.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
 import { cl, clEntities } from "../session.ts";
 import { csqcNet } from "./net.ts";

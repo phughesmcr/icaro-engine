@@ -38,9 +38,13 @@ import {
 } from "./limits.ts";
 import { portalCSG } from "./portal.ts";
 import type { prExecuteProgram } from "../vm/exec.ts";
-import type { prEdictToProg, prGetString, prProgToEdict } from "../vm/progs.ts";
-import type { prGlobalStruct } from "../vm/progs_state.ts";
-import type { Edict } from "../vm/progs.ts";
+import type {
+  Edict,
+  prEdictToProg,
+  prGetString,
+  prGlobalStruct,
+  prProgToEdict,
+} from "../vm/progs.ts";
 import {
   Hull,
   HullTree,

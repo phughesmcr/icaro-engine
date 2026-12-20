@@ -11,7 +11,7 @@ import {
   svc_updatename,
 } from "../../net/protocol/protocol_defs.ts";
 import { VERSION } from "../../sim/limits.ts";
-import { prGetString } from "../../vm/progs.ts";
+import { prGetString, prGlobalStruct } from "../../vm/progs.ts";
 import { edNewString } from "../../vm/edict.ts";
 import { cvarVariableString, cvarVariableValue } from "../../console/cvar.ts";
 import { netState } from "../../net/globals.ts";
@@ -21,7 +21,6 @@ import { type Client, NUM_PING_TIMES, sv, svs, svUser } from "../state.ts";
 import { netIsLocalServerSocket } from "../../net/transports.ts";
 import { netRefuse, netRefuseSecret } from "../../net/driver.ts";
 import { svBroadcastPrintf, svClientPrintf } from "../messages.ts";
-import { prGlobalStruct } from "../../vm/progs_state.ts";
 import {
   type CmdExecutionContext,
   srcClient,

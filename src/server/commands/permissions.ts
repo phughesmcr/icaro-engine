@@ -4,7 +4,7 @@
 import type { Client } from "../../server/state.ts";
 import { netIsLocalServerSocket } from "../../net/transports.ts";
 import { svClientPrintf } from "../../server/messages.ts";
-import { prGlobalStruct } from "../../vm/progs_state.ts";
+import { prGlobalStruct } from "../../vm/progs.ts";
 import type { CmdExecutionContext } from "../../console/cmd_state.ts";
 import { sv_guestcheats } from "../../sim/server_cvars.ts";
 

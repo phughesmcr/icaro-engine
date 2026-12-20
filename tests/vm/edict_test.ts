@@ -24,10 +24,14 @@ import {
   prValueString,
 } from "../../src/vm/value_print.ts";
 import {
+  clQcvm,
   prEdictNum,
   prGetString,
   prNumForEdict,
+  progsDeps,
   prSetStringsData,
+  prSwitchQCVM,
+  qcvm,
 } from "../../src/vm/progs.ts";
 import * as pr from "../../src/vm/progs.ts";
 import { serverState } from "../support/server_state.ts";
@@ -43,12 +47,10 @@ import {
   ev_pointer,
   ev_vector,
 } from "../../src/vm/opcodes.ts";
-import { clQcvm, prSwitchQCVM, qcvm } from "../../src/vm/progs_state.ts";
 import { clearLink, insertLinkBefore, Link } from "../../src/sim/link.ts";
 import * as common from "../../src/console/print.ts";
 import "../../src/server/physics.ts";
 import "../../src/host/startup.ts";
-import { progsDeps } from "../../src/vm/progs.ts";
 await import("../support/server_calls.ts");
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {

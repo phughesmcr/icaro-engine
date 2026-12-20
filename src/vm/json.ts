@@ -17,8 +17,8 @@ import {
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
 } from "./progs.ts";
-import { qcvm } from "./progs_state.ts";
 
 /** @see FTEQW engine/common/json.h json_type_e */
 export const JSON_TYPE_STRING = 0;

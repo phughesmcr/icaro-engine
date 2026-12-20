@@ -7,9 +7,8 @@ import * as print from "../../src/console/print.ts";
 import * as sizebuf from "../../src/net/sizebuf.ts";
 import { ev_string, OFS_RETURN, OP_DONE } from "../../src/vm/opcodes.ts";
 import { edLoadFromFile, prAllocEdicts } from "../../src/vm/edict.ts";
-import { prSetStringsData } from "../../src/vm/progs.ts";
+import { prSetStringsData, qcvm } from "../../src/vm/progs.ts";
 import { sv, svs } from "../../src/server/state.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
 

@@ -21,7 +21,7 @@ import {
   prEdictTable,
   prStrcmpOfs,
 } from "./progs.ts";
-import type { EdictTable } from "./progs_state.ts";
+import type { EdictTable } from "./progs.ts";
 
 /**
  * How many rows, from 0, a search may read from the table's block: 0 for a

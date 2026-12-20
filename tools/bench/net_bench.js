@@ -28,7 +28,12 @@ import {
 import { cvarRegisterVariable } from "../../src/console/cvar.ts";
 import { prInit } from "../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
-import { prEdictNum, prEdictToProg, prGetString } from "../../src/vm/progs.ts";
+import {
+  prEdictNum,
+  prEdictToProg,
+  prGetString,
+  qcvm,
+} from "../../src/vm/progs.ts";
 import {
   svClearDatagram,
   svSendClientMessages,
@@ -48,7 +53,6 @@ import {
 } from "../../src/sim/model/load.ts";
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
 import { msgState } from "../../src/net/msg_read.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";

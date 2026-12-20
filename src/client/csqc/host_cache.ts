@@ -42,7 +42,7 @@ import {
   prSetGlobalInt,
   prSetTempString,
 } from "../../vm/progs.ts";
-import type { Builtin } from "../../vm/progs_state.ts";
+import type { Builtin } from "../../vm/progs.ts";
 
 /** The most rooms kept from a reply */
 const MAX_HOSTS = 256;

@@ -21,7 +21,7 @@ import {
   prSetGlobalInt,
   prSetTempString,
 } from "../../vm/progs.ts";
-import type { Builtin } from "../../vm/progs_state.ts";
+import type { Builtin } from "../../vm/progs.ts";
 import { cl } from "../session.ts";
 
 /** A place: its box, and what it is called */

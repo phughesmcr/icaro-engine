@@ -25,8 +25,12 @@
 
 import { conPrintf } from "../console/print.ts";
 import { MAX_EDICTS } from "../sim/limits.ts";
-import { prEdicts, STRINGTEMP_BUFFERS, STRINGTEMP_LENGTH } from "./progs.ts";
-import { qcvm } from "./progs_state.ts";
+import {
+  prEdicts,
+  qcvm,
+  STRINGTEMP_BUFFERS,
+  STRINGTEMP_LENGTH,
+} from "./progs.ts";
 
 /** A pointer that names no memory of the VM, or an access that leaves it */
 export class PRPointerError extends Error {

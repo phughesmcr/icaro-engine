@@ -5,7 +5,7 @@
  * server's table has not: `coredump` and `eprint` (id's, moved here from
  * `src/server/builtins/server_builtins.ts` so the client's table can have them), the string and
  * math extras, `callfunction`, `digest_hex`, the URI and tokenizer helpers.
- * They act on the active VM only (progs_state.ts) and not on the world.
+ * They act on the active VM only (progs.ts) and not on the world.
  * @module
  */
 
@@ -30,12 +30,13 @@ import {
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
+  prGlobalStruct,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
 } from "./progs.ts";
-import { prGlobalStruct, qcvm } from "./progs_state.ts";
 import { prStrbufClear } from "./string_buffer.ts";
 import { prJsonClear } from "./json.ts";
 

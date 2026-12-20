@@ -41,12 +41,13 @@ import {
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
 import {
+  type Builtin,
   prGlobalFloat,
   prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
+  qcvm,
 } from "../../vm/progs.ts";
-import { type Builtin, qcvm } from "../../vm/progs_state.ts";
 import { csqcView } from "./view.ts";
 import { csqcDraw } from "./draw_calls.ts";
 

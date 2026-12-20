@@ -34,15 +34,16 @@ import {
   prEdictNum,
   prEdictToProg,
   prGetString,
+  prGlobalStruct,
   prNextEdict,
   prProgToEdict,
+  qcvm,
 } from "../vm/progs.ts";
 
 import { pr_checkextension } from "../vm/builtins/core.ts";
 import { prExtfields, prExtfuncs } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prThreadsRun } from "../vm/thread.ts";
-import { qcvm } from "../vm/progs_state.ts";
 import { type Client, sv, svClientPlays, svs } from "./state.ts";
 import { BUTTON_JUMP, type Movevars, playerMove } from "../sim/pmove/pmove.ts";
 import {
@@ -101,7 +102,6 @@ import { svStartSound } from "./messages.ts";
 import { svNotePusherThink } from "./entity_send.ts";
 import type { World } from "../sim/world_state.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
-import { prGlobalStruct } from "../vm/progs_state.ts";
 import {
   nqClipVelocity,
   nqFlyMove,

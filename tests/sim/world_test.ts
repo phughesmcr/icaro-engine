@@ -46,7 +46,7 @@ import {
   MOVETYPE_PUSH,
 } from "../../src/sim/edict_constants.ts";
 import { serverState } from "../support/server_state.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
+import { qcvm } from "../../src/vm/progs.ts";
 import { hullNode, makeHull } from "../support/hull.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
 await import("../support/server_calls.ts");

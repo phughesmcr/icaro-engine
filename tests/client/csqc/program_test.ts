@@ -162,8 +162,16 @@ import {
 } from "../../../src/vm/edict.ts";
 import { hostEnableCsqcF } from "../../../src/server/commands/cheats.ts";
 import { prInitBuiltins } from "../../../src/server/builtins/server_builtins.ts";
-import { progsDeps, progsInstall } from "../../../src/vm/progs.ts";
-import { prProfile, prSetStringsData } from "../../../src/vm/progs.ts";
+import {
+  clQcvm,
+  progsDeps,
+  progsInstall,
+  prProfile,
+  prSetStringsData,
+  prSwitchQCVM,
+  qcvm,
+  svQcvm,
+} from "../../../src/vm/progs.ts";
 import {
   comAddVirtualFile,
   comFindFile,
@@ -174,12 +182,10 @@ import {
   prClientQcextensions,
   prQcextensions,
 } from "../../../src/vm/builtins/core.ts";
-import { clQcvm, qcvm, svQcvm } from "../../../src/vm/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { netMessage } from "../../../src/net/framing.ts";
 import { clParseServerMessage } from "../../../src/client/net/parse/message.ts";
 import { edFree } from "../../../src/vm/edict.ts";
-import { prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 import {
   K_ALT,
   K_ESCAPE,

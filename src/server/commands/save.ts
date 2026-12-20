@@ -12,7 +12,12 @@ import {
 import { ComParser, qAtof } from "../../util/tokenize.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { MAX_LIGHTSTYLES, SAVEGAME_COMMENT_LENGTH } from "../../sim/limits.ts";
-import { prEdictNum, progsDeps } from "../../vm/progs.ts";
+import {
+  prEdictNum,
+  prGlobalStruct,
+  progsDeps,
+  serverSkill,
+} from "../../vm/progs.ts";
 import {
   edClearEdict,
   edParseEdictFromParser,
@@ -24,7 +29,6 @@ import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { svSpawnServer } from "../spawn.ts";
 import { NUM_SPAWN_PARMS, sv, svs } from "../state.ts";
 import { svLinkEdict } from "../../sim/world.ts";
-import { prGlobalStruct, serverSkill } from "../../vm/progs_state.ts";
 import {
   AUTOSAVE_DIR,
   AUTOSAVE_SLOT,

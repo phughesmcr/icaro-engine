@@ -25,7 +25,7 @@ import {
   prPtrSetU8,
   PTR_GLOBALS,
 } from "./pointer.ts";
-import type { Qcvm } from "./progs_state.ts";
+import type { Qcvm } from "./progs.ts";
 
 // Scratch, so no instruction allocates: a float and an int over the same
 // bytes, a double and its two words, and the result of a 64-bit operation
