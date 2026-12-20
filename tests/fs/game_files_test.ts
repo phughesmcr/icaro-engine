@@ -1554,6 +1554,42 @@ Deno.test("PakFileSystem over HTTP: a listed loose file beats its pak, fetched a
   );
 });
 
+Deno.test("PakFileSystem over HTTP: a listed loose .ent beside a pak's map is fetched with it", async () => {
+  const log = [];
+  const files = new Map([
+    [
+      "http://h.test/id1/pak0.pak",
+      makePak({ "maps/e1m1.bsp": "pak map", [GAME_MODULE_FILE]: "quake\n" }),
+    ],
+    [
+      "http://h.test/id1/" + LOOSE_LISTING_FILE,
+      listing({
+        "maps/e1m1.ent": 5,
+        "maps/E1M1@abcd.ent": 6,
+        "maps/e1m2.ent": 5,
+        [GAME_MODULE_FILE]: 6,
+      }),
+    ],
+    ["http://h.test/id1/maps/e1m1.ent", "plain"],
+    ["http://h.test/id1/maps/E1M1@abcd.ent", "crc"],
+    ["http://h.test/id1/maps/e1m2.ent", "other"],
+    ["http://h.test/id1/" + GAME_MODULE_FILE, "icaro\n"],
+  ]);
+  const fs = new PakFileSystem({ fetchFn: listedServer(files, log) });
+  await fs.addPakSequence("http://h.test/id1/pak0.pak");
+  assertEqual(fs.findFile("maps/e1m1.ent"), null, "a .ent waits for its map");
+
+  assertEqual(await fs.ensureFile("maps/e1m1.bsp"), true, "map ensured");
+  assertEqual(fs.loadFileAsString("maps/e1m1.ent"), "plain", "plain .ent");
+  assertEqual(fs.loadFileAsString("maps/e1m1@abcd.ent"), "crc", "@crc .ent");
+  assertEqual(fs.findFile("maps/e1m2.ent"), null, "another map's stays");
+  assertEqual(
+    log.some((line) => line.includes("e1m2.ent")),
+    false,
+    "and isn't asked for: " + log.join(", "),
+  );
+});
+
 Deno.test("csprogs.dat: another game module's is passed over, a game directory's own isn't", async () => {
   const module = (name) => ({ [GAME_MODULE_FILE]: name + "\n" });
   const base = { "csprogs.dat": "base hud", ...module("icaro") };
