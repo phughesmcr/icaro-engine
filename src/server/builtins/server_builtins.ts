@@ -4,7 +4,7 @@
 // state are in this folder, one file per job; the ones Ironwail shares with its
 // client VM are in src/vm/builtins/core.ts.
 
-import { type Builtin, qcvm, svQcvm } from "../../vm/progs_state.ts";
+import { type Builtin, prGetString, qcvm, svQcvm } from "../../vm/progs.ts";
 import {
   MAX_BUILTINS,
   pfAcos,
@@ -122,7 +122,6 @@ import {
   pfTrailparticles,
 } from "./particles.ts";
 import { pfRunstandardplayerphysics } from "../qc_overrides.ts";
-import { prGetString } from "../../vm/progs.ts";
 import { svCustomstats } from "../state.ts";
 import { svMoveToGoal } from "../monster_move.ts";
 import {

@@ -3,7 +3,7 @@
 
 import { assertEqual } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import { FL_GODMODE, FL_NOTARGET } from "../../../src/sim/edict_constants.ts";
 import { svUser } from "../../../src/server/state.ts";
 import "../../support/host_commands_client.ts";

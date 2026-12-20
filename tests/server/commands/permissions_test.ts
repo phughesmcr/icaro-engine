@@ -4,7 +4,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../support/assert.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import { FL_GODMODE, MOVETYPE_WALK } from "../../../src/sim/edict_constants.ts";
 import {
   guestClient,

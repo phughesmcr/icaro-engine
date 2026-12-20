@@ -34,8 +34,8 @@ import {
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
 } from "../progs.ts";
-import { qcvm } from "../progs_state.ts";
 import { prOpenText } from "./files.ts";
 
 /** Searches open at once (Quakespasm-Spiked's `searches[16]`) */

@@ -5,8 +5,7 @@
 
 import { sv } from "../../../src/server/state.ts";
 import { svMoveInto } from "../../../src/sim/world.ts";
-import { prGetString } from "../../../src/vm/progs.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import { prGetString, qcvm } from "../../../src/vm/progs.ts";
 import { MOVE_NORMAL, Trace } from "../../../src/sim/trace.ts";
 import { vec3Origin } from "../../../src/sim/mathlib.ts";
 

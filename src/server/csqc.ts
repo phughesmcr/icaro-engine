@@ -50,10 +50,11 @@ import {
   type Edict,
   prEdictNum,
   prEdictToProg,
+  prGlobalStruct,
   prSetGlobalFloat,
   prSetGlobalInt,
+  qcvm,
 } from "../vm/progs.ts";
-import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import { type Client, sv, svCsqcEntityBuffer, svs } from "./state.ts";
 import { svCustomizeEntity, svCustomizer } from "./candidates.ts";
 import { svNoDrawToClient, svTouchesPVS } from "./pvs.ts";

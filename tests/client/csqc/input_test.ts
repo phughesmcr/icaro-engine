@@ -41,7 +41,17 @@ import {
 } from "../../../src/client/predict/prediction.ts";
 import { PS_BOX } from "../../../src/net/protocol/protocol_defs.ts";
 import { CONTENTS_LADDER } from "../../../src/sim/model/bspfile.ts";
-import { prGlobalStruct } from "../../../src/vm/progs_state.ts";
+import {
+  clQcvm,
+  prAppendString,
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalStruct,
+  prGlobalVector,
+  prSetGlobalFloat,
+  prSetGlobalInt,
+  prSwitchQCVM,
+} from "../../../src/vm/progs.ts";
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
@@ -66,15 +76,6 @@ import {
   OP_STORE_F,
   OP_STORE_V,
 } from "../../../src/vm/opcodes.ts";
-import {
-  prAppendString,
-  prGlobalFloat,
-  prGlobalInt,
-  prGlobalVector,
-  prSetGlobalFloat,
-  prSetGlobalInt,
-} from "../../../src/vm/progs.ts";
-import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
 
 await TD_WithBasePak((pak) =>

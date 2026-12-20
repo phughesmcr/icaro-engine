@@ -31,15 +31,13 @@ import {
 } from "../../src/vm/edict.ts";
 import { edFieldAtOfs } from "../../src/vm/value_print.ts";
 import { prExecuteProgram } from "../../src/vm/exec.ts";
-import { prSetStringsData } from "../../src/vm/progs.ts";
+import { progsDeps, prSetStringsData, qcvm } from "../../src/vm/progs.ts";
 import { SOLID_BBOX } from "../../src/sim/limits.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { ss_active } from "../../src/sim/edict_constants.ts";
 import { svClearWorld, svLinkEdict, svMove } from "../../src/sim/world.ts";
 import { MOVE_NORMAL } from "../../src/sim/trace.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
 import { svStartSound } from "../../src/server/messages.ts";
-import { progsDeps } from "../../src/vm/progs.ts";
 import { makeHull } from "../support/hull.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
 

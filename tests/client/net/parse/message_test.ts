@@ -3,7 +3,7 @@
 
 import { assert, assertEqual } from "../../../support/assert.ts";
 import { openSocket } from "../../../support/net_sockets.ts";
-import { msgState } from "../../../../src/net/msg_state.ts";
+import { msgState } from "../../../../src/net/msg_read.ts";
 import {
   expectHostError,
   expectServerinfoError,

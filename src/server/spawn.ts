@@ -47,7 +47,14 @@ import {
   prAllocEdicts,
   prLoadProgs,
 } from "../vm/edict.ts";
-import { prEdictNum, prGetString, progsDeps } from "../vm/progs.ts";
+import {
+  prEdictNum,
+  prGetString,
+  prGlobalStruct,
+  progsDeps,
+  qcvm,
+  serverSkill,
+} from "../vm/progs.ts";
 import { svClearWorld } from "../sim/world.ts";
 import { svClearPhysicsScratch, svPhysics } from "./physics.ts";
 import { svPmoveNewLevel } from "./pmove_driver.ts";
@@ -60,7 +67,6 @@ import { svAntilagClear } from "./antilag.ts";
 import { svLoadNav } from "./nav_graph.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
-import { prGlobalStruct, qcvm, serverSkill } from "../vm/progs_state.ts";
 import { svAddSignonBuffer, svReserveSignonSpace } from "./signon_buffer.ts";
 import { svModelIndex } from "./precache.ts";
 import { svAllocFatPVS, svParseSkyRoom } from "./pvs.ts";

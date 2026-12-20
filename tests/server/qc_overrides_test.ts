@@ -6,13 +6,13 @@
 import { assertJson } from "../support/assert.ts";
 import { ev_float, ev_string, ev_vector } from "../../src/vm/opcodes.ts";
 import { prLoadProgs } from "../../src/vm/edict.ts";
-import { prProfile } from "../../src/vm/progs.ts";
 import {
   clQcvm,
   prClearProgs,
+  prProfile,
   prSwitchQCVM,
   qcvm,
-} from "../../src/vm/progs_state.ts";
+} from "../../src/vm/progs.ts";
 import * as print from "../../src/console/print.ts";
 import {
   svInputGlobals,

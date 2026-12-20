@@ -5,8 +5,13 @@ import { conPrintf } from "../../console/print.ts";
 import { edFree } from "../../vm/edict.ts";
 import { edPrint } from "../../vm/value_print.ts";
 import { pfVarString } from "../../vm/builtins/core.ts";
-import { prBuiltinEdict, prGetString, prHostError } from "../../vm/progs.ts";
-import { prGlobalStruct, qcvm } from "../../vm/progs_state.ts";
+import {
+  prBuiltinEdict,
+  prGetString,
+  prGlobalStruct,
+  prHostError,
+  qcvm,
+} from "../../vm/progs.ts";
 
 // svs.clients and qcvm.prXfunction carry "!": a builtin runs only from loaded
 // progs on a running server, and C reads them unchecked.

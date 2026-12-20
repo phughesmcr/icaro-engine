@@ -4,8 +4,13 @@
 import { assert } from "../support/assert.ts";
 import { prExecuteProgram, prRunError } from "../../src/vm/exec.ts";
 import { serverState } from "../support/server_state.ts";
-import { prSetStringsData } from "../../src/vm/progs.ts";
-import { prGlobalStruct, qcvm } from "../../src/vm/progs_state.ts";
+import {
+  prGlobalStruct,
+  progsDeps,
+  prProfile,
+  prSetStringsData,
+  qcvm,
+} from "../../src/vm/progs.ts";
 import {
   ev_function,
   OP_ADD_F,
@@ -49,7 +54,6 @@ import * as pr_comp from "../../src/vm/opcodes.ts";
 import { ss_active, ss_loading } from "../../src/sim/edict_constants.ts";
 import * as common from "../../src/console/print.ts";
 import { prLoadProgs } from "../../src/vm/edict.ts";
-import { prProfile } from "../../src/vm/progs.ts";
 import { ProgsWriter, statementCode } from "../support/synthetic_progs.ts";
 import {
   pfMemalloc,
@@ -72,7 +76,6 @@ import {
 } from "../../src/vm/pointer.ts";
 import { prThreadsRun } from "../../src/vm/thread.ts";
 import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
-import { progsDeps } from "../../src/vm/progs.ts";
 
 await import("../support/server_calls.ts");
 

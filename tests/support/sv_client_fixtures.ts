@@ -3,10 +3,9 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { SizeBuf } from "../../src/net/sizebuf.ts";
-import { prSetStringsData } from "../../src/vm/progs.ts";
+import { prSetStringsData, qcvm } from "../../src/vm/progs.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { serverState } from "./server_state.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
 
 export function makeMsg(size) {
   const msg = new SizeBuf();

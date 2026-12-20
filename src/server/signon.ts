@@ -51,7 +51,7 @@ import { coop, deathmatch } from "../sim/rules_cvars.ts";
 import { netCheckNewConnections, netClose } from "../net/driver.ts";
 import { joinLog } from "../platform/join_log.ts";
 import { netState } from "../net/globals.ts";
-import { prEdictNum, prGetString } from "../vm/progs.ts";
+import { prEdictNum, prGetString, prGlobalStruct, qcvm } from "../vm/progs.ts";
 import { svCsqcReset } from "./csqc.ts";
 import {
   svFillMovevars,
@@ -62,7 +62,6 @@ import { sv_gravity, sv_maxvelocity } from "../sim/phys_cvars.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prParmKey } from "../vm/progdefs.ts";
 
-import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import { svGame } from "./server_init.ts";
 import {
   pm_bunnyspeedcap,

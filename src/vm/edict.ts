@@ -42,23 +42,35 @@ import {
 } from "./opcodes.ts";
 import type { ProgsProfile } from "../game-api/game_module.ts";
 import {
+  clQcvm,
   edGrowEdicts,
   Edict,
+  EdictFieldAccessor,
   type EdictRows,
+  type ExtFields,
   prAppendString,
+  prClearProgs,
   prClearZoneStrings,
   prEdictNum,
   prEdicts,
   prEdictTable,
   prEdictToProg,
   prGetString,
+  prGlobalStruct,
   prHostError,
+  type PrIndex,
   prProfile,
   prSetStringsData,
+  prSwitchQCVM,
   prUnzoneString,
   prZoneString,
+  qcvm,
+  serverSkill,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
+  svQcvm,
+  svServer,
+  svServerStatic,
   typeSize,
   type WordBlock,
 } from "./progs.ts";
@@ -71,18 +83,6 @@ import {
   prRelocateFields,
 } from "./layout.ts";
 import { prHeapClear } from "./pointer.ts";
-import {
-  clQcvm,
-  EdictFieldAccessor,
-  type ExtFields,
-  prClearProgs,
-  prGlobalStruct,
-  type PrIndex,
-  prSwitchQCVM,
-  qcvm,
-  serverSkill,
-  svQcvm,
-} from "./progs_state.ts";
 import {
   pr_brokenfloatconvert,
   pr_checkextension,
@@ -108,7 +108,6 @@ import {
   SPAWNFLAG_NOT_HARD,
   SPAWNFLAG_NOT_MEDIUM,
 } from "../sim/edict_constants.ts";
-import { svServer, svServerStatic } from "./progs.ts";
 
 /** What loading and freeing edicts calls up into the server. */
 export interface EdictDeps {
@@ -197,7 +196,7 @@ export function edClearEdict(e: Edict): void {
 }
 
 /**
- * The server VM's extfields (progs_state.ts ExtFields), found by
+ * The server VM's extfields (progs.ts ExtFields), found by
  * PR_LoadProgs (Ironwail's QCEXTFIELD); the client's are clQcvm.extfields.
  * Ironwail finds gravity and items2 by name on each read
  * (GetEdictFieldValueByName); the result is the same, as the fields can't

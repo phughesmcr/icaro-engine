@@ -49,19 +49,17 @@ import {
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
 import {
+  type Builtin,
+  clQcvm,
   prGlobalFloat,
   prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
-} from "../../vm/progs.ts";
-import {
-  type Builtin,
-  clQcvm,
   prSwitchQCVM,
   qcvm,
-} from "../../vm/progs_state.ts";
+} from "../../vm/progs.ts";
 import { clRotateMoves } from "../predict/prediction.ts";
 import { clState } from "../client_state.ts";
 import { cl, cls } from "../session.ts";

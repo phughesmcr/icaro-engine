@@ -3,7 +3,7 @@
 // the server's state and the client's stats.
 
 import { sv } from "../../../src/server/state.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 
 const fnv = (h: number, x: number) => Math.imul(h ^ x, 16777619) >>> 0;
 const hashTime = new Float64Array(1);

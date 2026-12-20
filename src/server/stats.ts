@@ -29,8 +29,8 @@ import {
   prHostError,
   prNumForEdict,
   prProgToEdict,
+  qcvm,
 } from "../vm/progs.ts";
-import { qcvm } from "../vm/progs_state.ts";
 
 /**
  * The longest //sts string sent, so its line fits the client's 1023

@@ -10,7 +10,7 @@ import { sv, svs, svUser } from "../../src/server/state.ts";
 import { svPhysTestHooks } from "../../src/server/physics.ts";
 import { svUserTestHooks } from "../../src/server/player.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
+import { qcvm } from "../../src/vm/progs.ts";
 
 function assignSaved(target, fields) {
   const saved = {};

@@ -34,21 +34,21 @@ import {
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
 import {
+  type Edict,
   prGlobalEdictNum,
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
+  qcvm,
+  svServer,
 } from "../../vm/progs.ts";
-import { qcvm } from "../../vm/progs_state.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { pr_checkextension } from "../../vm/builtins/core.ts";
 import { prExtfields } from "../../vm/edict.ts";
-import type { Edict } from "../../vm/progs.ts";
 import { type Client, svs } from "../state.ts";
 import { ss_loading } from "../../sim/edict_constants.ts";
-import { svServer } from "../../vm/progs.ts";
 
 /** The names effectinfo gives engine events, precached ahead of the file's */
 const EFFECTINFO_NAMES: readonly string[] = [

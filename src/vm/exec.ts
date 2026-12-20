@@ -9,12 +9,18 @@
 
 import { conPrintf } from "../console/print.ts";
 import {
+  LOCALSTACK_SIZE,
+  MAX_STACK_DEPTH,
   PRBadEdictError,
   prEdicts,
   prGetString,
+  prGlobalStruct,
   prHostError,
   prProgToEdict,
   prStrcmpOfs,
+  type Qcvm,
+  qcvm,
+  svServer,
 } from "./progs.ts";
 import {
   OFS_PARM0,
@@ -28,22 +34,14 @@ import {
   OPX_COUNT,
 } from "./opcodes.ts";
 import type { DFunction } from "./opcodes.ts";
-import type { Qcvm } from "./progs_state.ts";
 import { prExecExt } from "./exec_ext.ts";
 import { PRPointerError, prPtrEdict } from "./pointer.ts";
-import {
-  LOCALSTACK_SIZE,
-  MAX_STACK_DEPTH,
-  prGlobalStruct,
-  qcvm,
-} from "./progs_state.ts";
 import {
   edPrint,
   prGlobalString,
   prGlobalStringNoContents,
 } from "./value_print.ts";
 import { ss_active } from "../sim/edict_constants.ts";
-import { svServer } from "./progs.ts";
 
 /** @see WinQuake/pr_exec.c pr_opnames */
 const prOpnames = [
@@ -458,7 +456,7 @@ export function prRun(
   const exitOuter = vm.prExitDepth;
   vm.prExitDepth = exitdepth;
 
-  // The VM state the loop reads, in locals (qcvm's fields, progs_state.ts).
+  // The VM state the loop reads, in locals (qcvm's fields, progs.ts).
   // None of these change while a program runs: prLoadProgs and
   // svSpawnServer, which replace them, can't run from QuakeC. prTrace and
   // prXfunction can, so trace and xf are re-read where they may change.

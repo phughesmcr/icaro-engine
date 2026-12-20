@@ -38,7 +38,6 @@ import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { channels, SND_SPEED } from "../../../src/audio/channels.ts";
 import { sPrecacheSound } from "../../../src/audio/output.ts";
-import { msgState } from "../../../src/net/msg_state.ts";
 import * as sizebuf from "../../../src/net/sizebuf.ts";
 import * as msgIo from "../../../src/net/msg_write.ts";
 import * as msg from "../../../src/net/msg_read.ts";
@@ -51,6 +50,7 @@ import {
   OP_STORE_F,
 } from "../../../src/vm/opcodes.ts";
 import {
+  clQcvm,
   prAppendString,
   prGetString,
   prGlobalFloat,
@@ -58,8 +58,8 @@ import {
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
+  prSwitchQCVM,
 } from "../../../src/vm/progs.ts";
-import { clQcvm, prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 
 await TD_WithBasePak((pak) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })
@@ -494,12 +494,12 @@ Deno.test("CSQC_Event_Sound gets a server's sound with its volume 0 to 255, and 
   try {
     withSound(() => {
       const sfx = sPrecacheSound("fx/shot.wav");
-      const saved = [cl.soundPrecache[200], msgState.netMessage];
+      const saved = [cl.soundPrecache[200], msg.msgState.netMessage];
       cl.soundPrecache[200] = sfx;
       const sb = new sizebuf.SizeBuf();
       sizebuf.szAlloc(sb, 64);
       try {
-        msgState.netMessage = sb;
+        msg.msgState.netMessage = sb;
         msgIo.msgWriteByte(sb, 1); // SND_VOLUME
         msgIo.msgWriteByte(sb, 180);
         msgIo.msgWriteShort(sb, (5 << 3) | 2); // entity 5, channel 2
@@ -511,7 +511,7 @@ Deno.test("CSQC_Event_Sound gets a server's sound with its volume 0 to 255, and 
         assertEqual(program.gotVolume(), 180, "the wire's byte");
         assertEqual(channelOf(5), null, "the program swallowed it");
       } finally {
-        [cl.soundPrecache[200], msgState.netMessage] = saved;
+        [cl.soundPrecache[200], msg.msgState.netMessage] = saved;
       }
     });
   } finally {

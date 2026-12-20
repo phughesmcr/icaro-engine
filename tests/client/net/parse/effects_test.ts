@@ -2,7 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../../support/assert.ts";
-import { MSG_COORD_INT32_8, msgState } from "../../../../src/net/msg_state.ts";
+import { MSG_COORD_INT32_8, msgState } from "../../../../src/net/msg_read.ts";
 import { withSound } from "../../../support/fake_audio.ts";
 import { withServerBytes } from "../../../support/server_messages.ts";
 

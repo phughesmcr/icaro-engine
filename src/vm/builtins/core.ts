@@ -2,7 +2,7 @@
  * The QuakeC builtins Ironwail (3fa96fe) gives to both its server and client
  * VMs (PF_BOTH in pr_builtindefs), with what they need. None of them acts on
  * the world or on clients; what they keep (tokens, temp and zoned strings) and
- * the edicts etos numbers are the active VM's (progs_state.ts). The builtin
+ * the edicts etos numbers are the active VM's (progs.ts). The builtin
  * table and the server-only builtins are in src/server/builtins/server_builtins.ts, which
  * the client may not import.
  *
@@ -33,16 +33,19 @@ import {
   OFS_RETURN,
 } from "../opcodes.ts";
 import {
+  clQcvm,
   prGlobalEdictNum,
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
+  prGlobalStruct,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
   prUnzoneString,
   prZoneString,
+  qcvm,
   STRINGTEMP_LENGTH,
 } from "../progs.ts";
 import { pfSprintfInternal, qFloatToInt } from "../qc_sprintf.ts";
@@ -60,7 +63,6 @@ import {
   cvarVariableValue,
 } from "../../console/cvar.ts";
 import { Cvar } from "../../console/cvar_registry.ts";
-import { clQcvm, prGlobalStruct, qcvm } from "../progs_state.ts";
 import {
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,

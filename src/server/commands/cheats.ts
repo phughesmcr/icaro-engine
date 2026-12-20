@@ -3,7 +3,7 @@
 
 import { qAtof } from "../../util/tokenize.ts";
 import { conPrintf } from "../../console/print.ts";
-import { prEdictToProg } from "../../vm/progs.ts";
+import { prEdictToProg, prGlobalStruct } from "../../vm/progs.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { sv, svUser } from "../state.ts";
@@ -18,7 +18,6 @@ import { svLinkEdict } from "../../sim/world.ts";
 import { svCsqcEnable } from "../csqc.ts";
 import { svClientPrintf } from "../messages.ts";
 import { serverCmdDeps } from "./deps.ts";
-import { prGlobalStruct } from "../../vm/progs_state.ts";
 import {
   type CmdExecutionContext,
   srcClient,

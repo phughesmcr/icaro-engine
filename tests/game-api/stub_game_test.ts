@@ -59,7 +59,7 @@ import {
 } from "../../src/vm/opcodes.ts";
 import { modInit, rInitTextures } from "../../src/sim/model/load.ts";
 import { modSetLoadClientAssets } from "../../src/sim/model/known.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
+import { qcvm } from "../../src/vm/progs.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { GD_BASE_MAPS } from "../../src/platform/deno/game_data.ts";
 import { TD_MountBase } from "../support/test_data.ts";

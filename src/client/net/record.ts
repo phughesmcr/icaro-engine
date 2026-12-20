@@ -101,7 +101,7 @@ import {
   U_SIGNAL,
   U_SKIN,
 } from "../../net/protocol/protocol_defs.ts";
-import { MSG_NOTE_ANGLE8, msgState } from "../../net/msg_state.ts";
+import { MSG_NOTE_ANGLE8, msgState } from "../../net/msg_read.ts";
 import { conPrintf } from "../../console/print.ts";
 import { qFormatFloat } from "../../vm/qc_sprintf.ts";
 import { comArgsState } from "../../console/args_state.ts";

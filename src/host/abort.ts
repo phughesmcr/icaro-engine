@@ -7,12 +7,7 @@ import { HostEndGame, HostError } from "../util/host_error.ts";
 import { sprintf } from "../console/sprintf.ts";
 import { ca_connected, clientHostState } from "./client_port.ts";
 import { hostServerState } from "./server_port.ts";
-import {
-  clQcvm,
-  prClearProgs,
-  prSwitchQCVM,
-  svQcvm,
-} from "../vm/progs_state.ts";
+import { clQcvm, prClearProgs, prSwitchQCVM, svQcvm } from "../vm/progs.ts";
 import { localServer, localServerLink } from "./local_server.ts";
 import { netForgetRefused } from "../net/driver.ts";
 

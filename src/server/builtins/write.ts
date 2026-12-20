@@ -23,11 +23,11 @@ import {
   prGlobalEdictNum,
   prGlobalFloat,
   prGlobalString,
+  prGlobalStruct,
   prGlobalVector,
   prNumForEdict,
   svServer,
 } from "../../vm/progs.ts";
-import { prGlobalStruct } from "../../vm/progs_state.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { qFloatToInt } from "../../vm/qc_sprintf.ts";
 import { ss_loading } from "../../sim/edict_constants.ts";

@@ -10,10 +10,11 @@ import {
   prEdictToProg,
   prGlobalEdict,
   prGlobalFloat,
+  prGlobalStruct,
   prSetGlobalFloat,
+  qcvm,
   svServer,
 } from "../../vm/progs.ts";
-import { prGlobalStruct, qcvm } from "../../vm/progs_state.ts";
 import { svCheckBottom, svMovestep } from "../monster_move.ts";
 import { svLinkEdict, svMoveInto } from "../../sim/world.ts";
 

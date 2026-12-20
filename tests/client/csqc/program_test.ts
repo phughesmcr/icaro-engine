@@ -90,7 +90,11 @@ import {
   svcfte_cgamepacket,
 } from "../../../src/net/protocol/protocol_defs.ts";
 import { clFte } from "../../../src/client/net/fte.ts";
-import { msgBeginReading, msgReadByte } from "../../../src/net/msg_read.ts";
+import {
+  msgBeginReading,
+  msgReadByte,
+  msgState,
+} from "../../../src/net/msg_read.ts";
 import { SizeBuf } from "../../../src/net/sizebuf.ts";
 import { ca_connected } from "../../../src/host/client_port.ts";
 import { clState } from "../../../src/client/client_state.ts";
@@ -158,8 +162,16 @@ import {
 } from "../../../src/vm/edict.ts";
 import { hostEnableCsqcF } from "../../../src/server/commands/cheats.ts";
 import { prInitBuiltins } from "../../../src/server/builtins/server_builtins.ts";
-import { progsDeps, progsInstall } from "../../../src/vm/progs.ts";
-import { prProfile, prSetStringsData } from "../../../src/vm/progs.ts";
+import {
+  clQcvm,
+  progsDeps,
+  progsInstall,
+  prProfile,
+  prSetStringsData,
+  prSwitchQCVM,
+  qcvm,
+  svQcvm,
+} from "../../../src/vm/progs.ts";
 import {
   comAddVirtualFile,
   comFindFile,
@@ -170,13 +182,10 @@ import {
   prClientQcextensions,
   prQcextensions,
 } from "../../../src/vm/builtins/core.ts";
-import { clQcvm, qcvm, svQcvm } from "../../../src/vm/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { netMessage } from "../../../src/net/framing.ts";
-import { msgState } from "../../../src/net/msg_state.ts";
 import { clParseServerMessage } from "../../../src/client/net/parse/message.ts";
 import { edFree } from "../../../src/vm/edict.ts";
-import { prSwitchQCVM } from "../../../src/vm/progs_state.ts";
 import {
   K_ALT,
   K_ESCAPE,

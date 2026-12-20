@@ -9,9 +9,8 @@
  */
 
 import { conWarning } from "../console/print.ts";
-import { prGetString } from "./progs.ts";
+import { prGetString, qcvm } from "./progs.ts";
 import { OFS_PARM0 } from "./opcodes.ts";
-import { qcvm } from "./progs_state.ts";
 
 const PRINTF_ALTERNATE = 1;
 const PRINTF_ZEROPAD = 2;

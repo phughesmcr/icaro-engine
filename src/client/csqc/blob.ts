@@ -27,12 +27,13 @@ import {
 } from "../../vm/opcodes.ts";
 import { prPtrGetU8, prPtrSetU8 } from "../../vm/pointer.ts";
 import {
+  type Builtin,
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
   prSetGlobalInt,
+  qcvm,
 } from "../../vm/progs.ts";
-import { type Builtin, qcvm } from "../../vm/progs_state.ts";
 import { csqcLocalInfo, csqcSetLocalInfo } from "./info.ts";
 
 /** The most bytes `setlocaluserinfoblob` reads */

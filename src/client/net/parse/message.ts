@@ -4,18 +4,16 @@
 import { MAX_MODELS, MAX_SCOREBOARD, MAX_SOUNDS } from "../../../sim/limits.ts";
 import { conDPrintf, conPrintf } from "../../../console/print.ts";
 import {
+  MSG_ANGLE_8,
+  MSG_COORD_INT32_8,
   msgBeginReading,
   msgReadByte,
   msgReadLong,
   msgReadString,
+  msgState,
 } from "../../../net/msg_read.ts";
 import { msgWriteByte } from "../../../net/msg_write.ts";
 import { szClear } from "../../../net/sizebuf.ts";
-import {
-  MSG_ANGLE_8,
-  MSG_COORD_INT32_8,
-  msgState,
-} from "../../../net/msg_state.ts";
 import {
   comEnsureFile,
   comFileExists,
@@ -871,7 +869,7 @@ function clStreamProtocols(): string {
 }
 
 // The reader in use. Icaro's until a server says otherwise, as the server
-// writes it. Like the coordinate modes in msg_state.ts, it outlives
+// writes it. Like the coordinate modes in msg_read.ts, it outlives
 // clClearState (which zeroes cl.protocol) until the next svc_serverinfo or
 // svc_version.
 let clHandlers: SvcHandler[] = clReaderIcaro.handlers;

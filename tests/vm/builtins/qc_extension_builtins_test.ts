@@ -52,13 +52,13 @@ import {
   prAppendString,
   prClearZoneStrings,
   prGetString,
+  progsDeps,
   prSetStringsData,
+  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
 import { DDef } from "../../../src/vm/opcodes.ts";
-import { progsDeps } from "../../../src/vm/progs.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 import { statementCode } from "../../support/synthetic_progs.ts";
 

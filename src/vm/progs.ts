@@ -3,7 +3,7 @@
  * macros (G_FLOAT, E_STRING, PROG_TO_EDICT) as functions (prGlobalFloat,
  * prEdictString, prProgToEdict).
  *
- * Origin: WinQuake/progs.h; QuakeSpasm Quake/progs.h; Ironwail Quake/progs.h; Ironwail Quake/pr_cmds.c
+ * Origin: WinQuake/progs.h; QuakeSpasm Quake/progs.h; Ironwail Quake/progs.h; Ironwail Quake/pr_cmds.c; WinQuake/pr_edict.c; WinQuake/pr_exec.c; Ironwail Quake/pr_edict.c; Quakespasm-Spiked Quake/progs.h
  *
  * @module
  */
@@ -11,12 +11,639 @@
 import { Link } from "../sim/link.ts";
 import { sysError } from "../platform/sys.ts";
 import { EntityState } from "../sim/entity_types.ts";
-import { OFS_RETURN } from "./opcodes.ts";
+import {
+  type DDef,
+  type DFunction,
+  type DPrograms,
+  OFS_RETURN,
+} from "./opcodes.ts";
 import type { ProgsProfile } from "../game-api/game_module.ts";
-import { EntVars } from "./progdefs.ts";
+import { EntVars, type GlobalVars } from "./progdefs.ts";
 import { comHostError } from "../net/sizebuf.ts";
-import { EdictFieldAccessor, type EdictTable, qcvm } from "./progs_state.ts";
 import type { Server, ServerStatic } from "../server/state.ts";
+import { PROTOCOL_ICARO } from "../net/protocol/protocol_defs.ts";
+import type { PrThread } from "./thread.ts";
+import type { PrHeaderKind } from "./layout.ts";
+
+// The QuakeC VM's state: the globals WinQuake's progs.h extern's and pr_edict.c
+// and pr_exec.c define, in one object the VM owns. The object is Ironwail's
+// qcvm_t (progs.h), which gathers the same state for its two VMs; the fields
+// keep WinQuake's names, so the code still reads against id's C.
+//
+// As in Ironwail there are two VMs, the server's and the client's, and the
+// global qcvm names the active one, switched by PR_SwitchQCVM. Deliberate
+// deviation from Ironwail, which has no active VM outside a switch: the
+// server's is active by default.
+//
+// Plain data objects, both built by prNewQCVM with every field initialised in
+// a fixed order and none behind an accessor: the interpreter (exec.ts) and
+// the builtins read these fields on every call, so they must stay monomorphic
+// loads. Hot loops read a field into a local once, where the C reads the
+// global.
+//
+// prStringsData is written through prSetStringsData (below), which keeps
+// prStringsSize in step with it. Every other field is written directly.
+
+// Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
+// (progs.h), so deeply recursive mods don't hit "stack overflow"
+export const MAX_STACK_DEPTH = 1024;
+export const LOCALSTACK_SIZE = 16384;
+
+/**
+ * host.c: the skill the current level was spawned at, which can differ from
+ * the skill cvar the user changes meanwhile (svSpawnServer sets it,
+ * edLoadFromFile reads it). One value for the server, whichever VM is current.
+ * @see WinQuake/host_cmd.c current_skill
+ */
+export const serverSkill = { current: 0 };
+
+/**
+ * A QuakeC builtin: reads its parms from, and returns into, prGlobals.
+ * @see WinQuake/progs.h builtin_t
+ */
+export type Builtin = () => void;
+
+/**
+ * PrStack: a caller's statement and function, saved by prEnterFunction
+ * @see WinQuake/pr_exec.c prstack_t
+ */
+interface PrStack {
+  s: number;
+  f: DFunction | null;
+}
+
+/**
+ * A VM's edicts: Ironwail's qcvm->edicts, num_edicts and max_edicts. The
+ * server VM's stay in Server (server/state.ts), which has these fields.
+ */
+export interface EdictTable {
+  /** null in Server until a map loads; prEdicts (progs.ts) checks */
+  edicts: Edict[] | null;
+  /** @see Ironwail Quake/progs.h qcvm_t.num_edicts */
+  numEdicts: number;
+  /** @see Ironwail Quake/progs.h qcvm_t.max_edicts */
+  maxEdicts: number;
+  /** Server's state; 0 elsewhere, so the world edict stays writable */
+  state: number;
+}
+
+/**
+ * Ironwail's extfields (progs.h): the offsets of the optional fields a program
+ * may define, found once per program by name when it loads, -1 where it has
+ * none. A VM has its own, as Ironwail's qcvm->extfields. The server's are read
+ * through edict.ts prExtfields; the client's are filled by
+ * prLoadClientProgs.
+ * @see Ironwail Quake/progs.h qcvm_t.extfields
+ * @see Quakespasm-Spiked Quake/progs.h QCEXTFIELDS_ALL
+ */
+export interface ExtFields {
+  alpha: number;
+  scale: number;
+  traileffectnum: number;
+  emiteffectnum: number;
+  gravity: number;
+  items2: number;
+  // a client's extra buttons and move, for QuakeC (player.ts)
+  button3: number;
+  button4: number;
+  button5: number;
+  button6: number;
+  button7: number;
+  button8: number;
+  movement: number;
+  // which clients an entity is sent to (entity_send.ts)
+  nodrawtoclient: number;
+  drawonlytoclient: number;
+  viewmodelforclient: number;
+  exteriormodeltoclient: number;
+  customizeentityforclient: number;
+  // CSQC entities (csqc.ts): the function .SendEntity(entity to, float
+  // changedflags) and the floats .SendFlags and .pvsflags
+  SendEntity: number;
+  SendFlags: number;
+  pvsflags: number;
+  // what the client's program draws and is drawn with (entities.ts)
+  colormod: number;
+  frame2: number;
+  lerpfrac: number;
+  frame1time: number;
+  frame2time: number;
+  // DarkPlaces' and FTE's third and fourth frames of a blend (the header
+  // kinds' alias path, entities.ts csqcBlendFrames)
+  frame3: number;
+  frame4: number;
+  lerpfrac3: number;
+  lerpfrac4: number;
+  frame3time: number;
+  frame4time: number;
+  renderflags: number;
+  entnum: number;
+  drawmask: number;
+  predraw: number;
+  customphysics: number;
+  pmove_flags: number;
+  /** FTE's portal callback (pmove_driver.ts svPortalTransform) */
+  camera_transform: number;
+  tag_entity: number;
+  tag_index: number;
+  // skeletons and the base frame (skeleton_object.ts)
+  skeletonindex: number;
+  basebone: number;
+  baseframe: number;
+  baseframe2: number;
+  baseframe1time: number;
+  baseframe2time: number;
+  baselerpfrac: number;
+}
+
+function prNewExtfields(): ExtFields {
+  return {
+    alpha: -1,
+    scale: -1,
+    traileffectnum: -1,
+    emiteffectnum: -1,
+    gravity: -1,
+    items2: -1,
+    button3: -1,
+    button4: -1,
+    button5: -1,
+    button6: -1,
+    button7: -1,
+    button8: -1,
+    movement: -1,
+    nodrawtoclient: -1,
+    drawonlytoclient: -1,
+    viewmodelforclient: -1,
+    exteriormodeltoclient: -1,
+    customizeentityforclient: -1,
+    SendEntity: -1,
+    SendFlags: -1,
+    pvsflags: -1,
+    colormod: -1,
+    frame2: -1,
+    lerpfrac: -1,
+    frame1time: -1,
+    frame2time: -1,
+    frame3: -1,
+    frame4: -1,
+    lerpfrac3: -1,
+    lerpfrac4: -1,
+    frame3time: -1,
+    frame4time: -1,
+    renderflags: -1,
+    entnum: -1,
+    drawmask: -1,
+    predraw: -1,
+    customphysics: -1,
+    pmove_flags: -1,
+    camera_transform: -1,
+    tag_entity: -1,
+    tag_index: -1,
+    skeletonindex: -1,
+    basebone: -1,
+    baseframe: -1,
+    baseframe2: -1,
+    baseframe1time: -1,
+    baseframe2time: -1,
+    baselerpfrac: -1,
+  };
+}
+
+/**
+ * Not in C (pr_edict.c has hash tables, ht_fields and friends): one def
+ * table's names, indexed, and the table they were built from.
+ */
+export interface PrIndex {
+  map: Map<string, number>;
+  defs: readonly { sName: number }[] | null;
+}
+
+/**
+ * Not in C: the cache slot of each offset getVector has been asked for, so
+ * that an edict keeps an array of the few vectors in use, not one entry a
+ * field. Slots start at 1; 0 is none yet.
+ */
+interface VectorSlots {
+  readonly of: Int32Array;
+  count: number;
+}
+
+/**
+ * One table a word block. A program's edicts are rows of one block
+ * (prAllocEdicts), so they share a field layout and nothing else does.
+ */
+const vectorSlots = new WeakMap<ArrayBuffer, VectorSlots>();
+
+/**
+ * Typed access to 32-bit slots of an ArrayBuffer, where C has eval_t: an
+ * edict's fields, or prGlobals
+ */
+export class EdictFieldAccessor {
+  declare _buffer: ArrayBuffer;
+  /** starting byte offset in _buffer */
+  declare _byteOffset: number;
+  /** number of 32-bit slots */
+  declare _length: number;
+  declare _floatView: Float32Array;
+  declare _intView: Int32Array;
+  /** getVector's views, by VectorSlots' slot; entry 0 stays null */
+  declare _vectors: (Float32Array | null)[] | null;
+  /** null until the first getVector, as is _vectors */
+  declare _slots: VectorSlots | null;
+
+  constructor(buffer: ArrayBuffer, byteOffset: number, length: number) {
+    this._buffer = buffer;
+    this._byteOffset = byteOffset;
+    this._length = length;
+    this._floatView = new Float32Array(buffer, byteOffset, length);
+    this._intView = new Int32Array(buffer, byteOffset, length);
+    this._vectors = null;
+    this._slots = null;
+  }
+
+  getFloat(ofs: number): number {
+    return this._floatView[ofs];
+  }
+
+  setFloat(ofs: number, v: number): void {
+    this._floatView[ofs] = v;
+  }
+
+  getInt32(ofs: number): number {
+    return this._intView[ofs];
+  }
+
+  setInt32(ofs: number, v: number): void {
+    this._intView[ofs] = v;
+  }
+
+  getVector(ofs: number): Float32Array {
+    // The view aliases the same bytes every time, so build it once per offset
+    // instead of allocating a typed array on every field read.
+    const slots = this._slots;
+    const vectors = this._vectors;
+    if (slots !== null && vectors !== null) {
+      // undefined for an offset outside the table, which fails the test too
+      const slot = slots.of[ofs];
+      if (slot < vectors.length) {
+        const v = vectors[slot];
+        if (v !== null) return v;
+      }
+    }
+    return this._addVector(ofs);
+  }
+
+  /** getVector's first read of an offset from this accessor */
+  _addVector(ofs: number): Float32Array {
+    // The view's own range, not the buffer's: once edicts share one block
+    // (prAllocEdicts), a view past this accessor's end would be the next row's.
+    if (ofs < 0 || ofs + 3 > this._length) {
+      throw new RangeError(
+        `getVector: offset ${ofs} is outside ${this._length} words`,
+      );
+    }
+
+    let slots = this._slots;
+    if (slots === null) {
+      let shared = vectorSlots.get(this._buffer);
+      // the globals have two accessors on one buffer, of different lengths
+      if (shared === undefined || shared.of.length < this._length) {
+        shared = { of: new Int32Array(this._length), count: 0 };
+        vectorSlots.set(this._buffer, shared);
+      }
+      slots = this._slots = shared;
+    }
+    let slot = slots.of[ofs];
+    if (slot === 0) slot = slots.of[ofs] = ++slots.count;
+
+    let vectors = this._vectors;
+    if (vectors === null || slot >= vectors.length) {
+      // room for every offset seen so far, and no spare as push would leave
+      const grown = new Array<Float32Array | null>(slots.count + 1).fill(null);
+      if (vectors !== null) {
+        for (let i = 0; i < vectors.length; i++) grown[i] = vectors[i];
+      }
+      vectors = this._vectors = grown;
+    }
+
+    const v = new Float32Array(this._buffer, this._byteOffset + ofs * 4, 3);
+    vectors[slot] = v;
+    return v;
+  }
+
+  setVector(ofs: number, v: ArrayLike<number>): void {
+    this._floatView[ofs] = v[0];
+    this._floatView[ofs + 1] = v[1];
+    this._floatView[ofs + 2] = v[2];
+  }
+
+  // Clear a range of slots to zero
+  clear(startOfs: number, count: number): void {
+    for (let i = 0; i < count; i++) {
+      this._intView[startOfs + i] = 0;
+    }
+  }
+
+  // Clear all slots
+  clearAll(): void {
+    this._intView.fill(0);
+  }
+}
+
+/**
+ * A VM. Its program's tables are empty until one loads.
+ * @see Ironwail Quake/progs.h qcvm_t
+ */
+export interface Qcvm {
+  /** the loaded progs.dat's header; null until one loads */
+  progs: DPrograms | null;
+  /** @see WinQuake/pr_edict.c pr_functions */
+  prFunctions: DFunction[];
+  /** the string table's bytes (Latin-1, NUL-terminated strings) */
+  prStringsData: Uint8Array;
+  /**
+   * Bytes of prStringsData in use; prAppendString leaves zeroed spare
+   * capacity past it.
+   */
+  prStringsSize: number;
+  /** @see WinQuake/pr_edict.c pr_globaldefs */
+  prGlobaldefs: DDef[];
+  /** @see WinQuake/pr_edict.c pr_fielddefs */
+  prFielddefs: DDef[];
+  /**
+   * The statements, four int32 each (op, a, b, c), where C has an array of
+   * dstatement_t
+   * @see WinQuake/pr_edict.c pr_statements
+   */
+  prCode: Int32Array;
+  /**
+   * null until prLoadProgs. Code that runs only with a progs loaded reads it
+   * through prGlobalStruct.
+   * @see WinQuake/pr_edict.c pr_global_struct
+   */
+  prGlobalStruct: GlobalVars | null;
+  /**
+   * the same memory as prGlobalStruct
+   * @see WinQuake/pr_edict.c pr_globals
+   */
+  prGlobals: EdictFieldAccessor;
+  /** float view of prGlobals */
+  prGlobalsFloat: Float32Array;
+  /** int view of prGlobals */
+  prGlobalsInt: Int32Array;
+  /** @see WinQuake/pr_edict.c pr_crc */
+  prCrc: number;
+  /**
+   * Offset of the PR_SetTempString ring in pr_strings_data (Ironwail's
+   * pr_string_temp buffers; see progs.ts).
+   */
+  prStringTempOfs: number;
+  /** @see WinQuake/pr_cmds.c pr_builtins */
+  prBuiltins: Builtin[];
+  /** @see WinQuake/pr_cmds.c pr_numbuiltins */
+  prNumbuiltins: number;
+  /** @see WinQuake/pr_exec.c pr_argc */
+  prArgc: number;
+  /** @see WinQuake/pr_exec.c pr_trace */
+  prTrace: boolean;
+  /** @see WinQuake/pr_exec.c pr_xfunction */
+  prXfunction: DFunction | null;
+  /** @see WinQuake/pr_exec.c pr_xstatement */
+  prXstatement: number;
+  /**
+   * Ironwail's qcvm->effects_mask (set by PR_LoadProgs): the effects bits the
+   * server sends. The 2021 rerelease light bits are on only for a progs that
+   * defines them (prFindSupportedEffects).
+   * @see QuakeSpasm Quake/pr_edict.c pr_effects_mask
+   */
+  prEffectsMask: number;
+  /**
+   * The progs has asked checkextension for DP_SV_ROTATINGBMODEL, so a
+   * MOVETYPE_PUSH with avelocity rotates (svPhysicsPusher). Cleared when
+   * a progs loads.
+   * @see Quakespasm-Spiked Quake/progs.h qcvm_t.rotatingbmodel
+   */
+  rotatingBmodel: boolean;
+  /**
+   * The once-per-progs warning that a pusher's avelocity was ignored has
+   * been printed.
+   * @see Quakespasm-Spiked Quake/progs.h qcvm_t.warned_rotatingbmodel
+   */
+  warnedRotatingBmodel: boolean;
+  /**
+   * The progs is the 2021 rerelease's (it has `ex_centerprint` and no
+   * `centerprint`), whose builtin numbers clash with some extensions', so
+   * checkextension declines those. Set when a server progs loads.
+   * @see Quakespasm-Spiked Quake/progs.h qcvm_t.brokenbouncemissile
+   */
+  qexProgs: boolean;
+  /**
+   * The progs means the 2021 rerelease's lights by effect bits 16, 32 and 64,
+   * so the server sends its quad and pent as `EF_BLUE` and `EF_RED`. Cleared
+   * when the progs asks for `DP_EF_RED` or `DP_EF_BLUE`.
+   * @see Quakespasm-Spiked Quake/progs.h qcvm_t.brokeneffects
+   */
+  brokenEffects: boolean;
+  /**
+   * The protocol this VM's entities travel in, which decides whether
+   * checkextension offers `DP_ENT_ALPHA` and `DP_ENT_SCALE`: the server's is
+   * always `PROTOCOL_ICARO`; the client's is the connection's or demo's.
+   * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkextension
+   */
+  protocol: number;
+  /**
+   * null for the server VM, whose edicts are progsDeps.sv's, read live
+   * (prEdictTable, progs.ts)
+   */
+  edictTable: EdictTable | null;
+  /** @see Ironwail Quake/progs.h qcvm_t.extfields */
+  extfields: ExtFields;
+  /**
+   * pr_exec.c's call stack, in qcvm_t as in Ironwail
+   * @see WinQuake/pr_exec.c pr_stack
+   */
+  prStack: PrStack[];
+  /** @see WinQuake/pr_exec.c pr_depth */
+  prDepth: number;
+  localstack: Int32Array;
+  /** @see WinQuake/pr_exec.c localstack_used */
+  localstackUsed: number;
+  /**
+   * C: static byte pr_string_tempindex
+   * @see QuakeSpasm Quake/pr_cmds.c pr_string_tempindex
+   */
+  prStringTempindex: number;
+  /** strzone's blocks: offset -> size in bytes, with the NUL (progs.ts) */
+  prZoneLive: Map<number, number>;
+  /** the blocks strunzone freed (progs.ts) */
+  prZoneFree: { ofs: number; size: number }[];
+  /**
+   * FTE's memalloc heap, which a pointer into region 2 addresses (pointer.ts).
+   * Never cached across statements: memalloc may replace it.
+   */
+  prHeap: Uint8Array;
+  /** the live blocks of prHeap: offset -> size in bytes */
+  prHeapBlocks: Map<number, number>;
+  /** the freed blocks of prHeap, which memalloc reuses */
+  prHeapFree: { ofs: number; size: number }[];
+  /** log2 of the bytes between one edict's pointers and the next's (pointer.ts) */
+  prEdictShift: number;
+  /**
+   * The depth prExecuteProgram returns at: the frames above it belong to the
+   * running call, and a thread (thread.ts) captures those
+   */
+  prExitDepth: number;
+  /** a builtin (abort, sleep) has ended the running call; the loop unwinds */
+  prAbort: boolean;
+  /** QC threads (thread.ts): the forks and sleeps waiting to resume */
+  prThreads: PrThread[];
+  /**
+   * The header the program was built against: the profile's own (QSS's CSQC
+   * header for the client), or the CRC of FTE's full CSQC or DarkPlaces'
+   * (layout.ts). "profile" programs have the system globals and fields
+   * where the profile's progdefs put them.
+   */
+  prHeaderKind: PrHeaderKind;
+  /** prGlobalVector's views, by slot, and the prGlobalsFloat they are on */
+  gVectorViews: (Float32Array | null)[];
+  gVectorFloats: Float32Array | null;
+  /** @see Ironwail Quake/progs.h qcvm_t.ht_fields */
+  htFields: PrIndex;
+  /** @see Ironwail Quake/progs.h qcvm_t.ht_functions */
+  htFunctions: PrIndex;
+  /** @see Ironwail Quake/progs.h qcvm_t.ht_globals */
+  htGlobals: PrIndex;
+  /**
+   * The last tokenize's tokens (builtins/core.ts). Ironwail's are one static
+   * array; per VM here so one program never reads the other's.
+   */
+  qctoken: string[];
+  /**
+   * Where each of the last tokenize's tokens starts and ends in its string,
+   * for argv_start_index and argv_end_index (builtins/core.ts).
+   * @see Quakespasm-Spiked Quake/pr_ext.c qctoken
+   */
+  qctokenStart: number[];
+  qctokenEnd: number[];
+}
+
+function prNewIndex(): PrIndex {
+  return { map: new Map(), defs: null };
+}
+
+function prNewEdictTable(): EdictTable {
+  return { edicts: [], numEdicts: 0, maxEdicts: 0, state: 0 };
+}
+
+function prNewQCVM(edictTable: EdictTable | null): Qcvm {
+  const prStack: PrStack[] = new Array(MAX_STACK_DEPTH);
+  for (let i = 0; i < MAX_STACK_DEPTH; i++) {
+    prStack[i] = { s: 0, f: null };
+  }
+
+  const prGlobals = new EdictFieldAccessor(new ArrayBuffer(0), 0, 0);
+
+  return {
+    progs: null,
+    prFunctions: [],
+    prStringsData: new Uint8Array(0),
+    prStringsSize: 0,
+    prGlobaldefs: [],
+    prFielddefs: [],
+    prCode: new Int32Array(0),
+    prGlobalStruct: null,
+    prGlobals,
+    prGlobalsFloat: prGlobals._floatView,
+    prGlobalsInt: prGlobals._intView,
+    prCrc: 0,
+    prStringTempOfs: -1,
+    prBuiltins: [],
+    prNumbuiltins: 0,
+    prArgc: 0,
+    prTrace: false,
+    prXfunction: null,
+    prXstatement: 0,
+    prEffectsMask: -1,
+    rotatingBmodel: false,
+    warnedRotatingBmodel: false,
+    qexProgs: false,
+    brokenEffects: false,
+    protocol: PROTOCOL_ICARO,
+    edictTable,
+    extfields: prNewExtfields(),
+    prStack,
+    prDepth: 0,
+    localstack: new Int32Array(LOCALSTACK_SIZE),
+    localstackUsed: 0,
+    prStringTempindex: 0,
+    prZoneLive: new Map(),
+    prZoneFree: [],
+    prHeap: new Uint8Array(0),
+    prHeapBlocks: new Map(),
+    prHeapFree: [],
+    prEdictShift: 0,
+    prExitDepth: 0,
+    prAbort: false,
+    prThreads: [],
+    prHeaderKind: "profile",
+    gVectorViews: [],
+    gVectorFloats: null,
+    htFields: prNewIndex(),
+    htFunctions: prNewIndex(),
+    htGlobals: prNewIndex(),
+    qctoken: [],
+    qctokenStart: [],
+    qctokenEnd: [],
+  };
+}
+
+/** The server's VM (Ironwail's sv.qcvm; WinQuake's progs.h globals). */
+export const svQcvm: Qcvm = prNewQCVM(null);
+
+/** The client's VM (Ironwail's cl.qcvm), for CSQC. */
+export const clQcvm: Qcvm = prNewQCVM(prNewEdictTable());
+
+/** The active VM (Ironwail's global qcvm). */
+export let qcvm: Qcvm = svQcvm;
+
+function setQcvm(vm: Qcvm): void {
+  qcvm = vm;
+}
+
+/** The active VM's prGlobalStruct, for code that runs only with a progs */
+export function prGlobalStruct(): GlobalVars {
+  const globals = qcvm.prGlobalStruct;
+  if (globals === null) throw new Error("PR_GlobalStruct: no progs loaded");
+  return globals;
+}
+
+/**
+ * Ironwail pr_edict.c: makes nvm the active VM, or the server's again for
+ * null. Only from the server's VM may another be switched to. A program
+ * running in the VM switched away from is untouched, so a caller switches back
+ * (in a finally) before returning to it.
+ * @see Ironwail Quake/pr_edict.c PR_SwitchQCVM
+ */
+export function prSwitchQCVM(nvm: Qcvm | null): void {
+  if (nvm !== null && qcvm !== svQcvm) {
+    sysError("PR_SwitchQCVM: A qcvm was already active");
+  }
+
+  setQcvm(nvm !== null ? nvm : svQcvm);
+}
+
+/**
+ * Ironwail pr_edict.c: unloads a VM, builtins included. The server's is never
+ * cleared: svSpawnServer loads over it (prLoadProgs).
+ * @see Ironwail Quake/pr_edict.c PR_ClearProgs
+ */
+export function prClearProgs(vm: Qcvm): void {
+  if (vm === svQcvm) {
+    sysError("PR_ClearProgs: the server's qcvm");
+  }
+
+  Object.assign(vm, prNewQCVM(prNewEdictTable()));
+}
 
 /** hostError lives in host/abort.ts, above the VM and the server modules. */
 export interface ProgsDeps {
@@ -81,7 +708,7 @@ export const MAX_ENT_LEAFS = 16;
 // Edict - entity dictionary entry
 /** @see WinQuake/progs.h edict_t */
 export class Edict {
-  // The fields here and in EdictFieldAccessor (progs_state.ts) are `declare`d: emitted class
+  // The fields here and in EdictFieldAccessor (above) are `declare`d: emitted class
   // fields start as undefined, which widens V8's field representations, and
   // the server reads these on every frame.
   /** entity number (replaces pointer arithmetic) */

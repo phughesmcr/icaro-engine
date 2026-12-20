@@ -8,6 +8,7 @@ import {
   msgReadLong,
   msgReadShort,
   msgReadString,
+  msgState,
 } from "../../../net/msg_read.ts";
 import {
   CSQC_ENT_LONG,
@@ -28,7 +29,6 @@ import {
   fteReadAngle16,
   fteSetStat,
 } from "../fte.ts";
-import { msgState } from "../../../net/msg_state.ts";
 import { VERSION_FTE } from "./entities.ts";
 import { clParseStatic } from "./effects.ts";
 import { _setAngles, clParseSvcTime } from "./svc.ts";

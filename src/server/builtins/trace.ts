@@ -28,13 +28,13 @@ import {
   prEdictToProg,
   prGlobalEdict,
   prGlobalFloat,
+  prGlobalStruct,
   prGlobalVector,
   prNumForEdict,
   prSetGlobalFloat,
   svServer,
 } from "../../vm/progs.ts";
 import { prExtfields } from "../../vm/edict.ts";
-import { prGlobalStruct } from "../../vm/progs_state.ts";
 import { svAntilagMoveInto, svAntilagOrigin } from "../antilag.ts";
 import { svCheckVelocity } from "../../sim/check_velocity.ts";
 import { svMoveInto, svPointContents } from "../../sim/world.ts";

@@ -6,6 +6,7 @@ import {
   msgReadLong,
   msgReadShort,
   msgReadString,
+  msgState,
 } from "../../../net/msg_read.ts";
 import { msgWriteByte } from "../../../net/msg_write.ts";
 import { szClear } from "../../../net/sizebuf.ts";
@@ -21,7 +22,6 @@ import { localServer } from "../../../host/local_server.ts";
 import { netSendMessage } from "../../../net/driver.ts";
 import { clGetMessage } from "../demo.ts";
 import { gameClientState } from "../../../host/game_client.ts";
-import { msgState } from "../../../net/msg_state.ts";
 import { clIcaro } from "./state.ts";
 
 // clKeepaliveMessage

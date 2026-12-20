@@ -14,7 +14,7 @@ import {
   netSendToAll,
 } from "../net/driver.ts";
 import { prCloseFiles } from "../vm/builtins/files.ts";
-import { svQcvm } from "../vm/progs_state.ts";
+import { svQcvm } from "../vm/progs.ts";
 import type { GameModule } from "../game-api/game_module.ts";
 import { svDropClient } from "./client_drop.ts";
 import { svBroadcastPrintf } from "./messages.ts";

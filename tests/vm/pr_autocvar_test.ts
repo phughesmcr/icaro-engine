@@ -25,18 +25,16 @@ import {
   prLoadProgs,
 } from "../../src/vm/edict.ts";
 import {
+  clQcvm,
+  prClearProgs,
   prEdictNum,
   prEdictToProg,
   prGetString,
   prProfile,
-} from "../../src/vm/progs.ts";
-import {
-  clQcvm,
-  prClearProgs,
   prSwitchQCVM,
   qcvm,
   svQcvm,
-} from "../../src/vm/progs_state.ts";
+} from "../../src/vm/progs.ts";
 import { serverState } from "../support/server_state.ts";
 import {
   cvarFindVar,
@@ -48,7 +46,7 @@ import {
 import { Cvar } from "../../src/console/cvar_registry.ts";
 import { cmdState } from "../../src/console/cmd_state.ts";
 import { pr_checkextension } from "../../src/vm/builtins/core.ts";
-import { msgState } from "../../src/net/msg_state.ts";
+import { msgState } from "../../src/net/msg_read.ts";
 import * as net from "../../src/net/socket.ts";
 import * as net_framing from "../../src/net/framing.ts";
 import * as net_loop from "../../src/net/loopback.ts";

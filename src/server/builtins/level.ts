@@ -21,6 +21,7 @@ import {
   prGlobalEdict,
   prGlobalFloat,
   prGlobalString,
+  prGlobalStruct,
   prNumForEdict,
   prSetGlobalFloat,
   prSetGlobalInt,
@@ -41,7 +42,6 @@ import {
   msgWriteShort,
   msgWriteString,
 } from "../../net/msg_write.ts";
-import { prGlobalStruct } from "../../vm/progs_state.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { svEmitEffect } from "./particles.ts";

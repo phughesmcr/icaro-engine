@@ -17,11 +17,11 @@
 import { comLoadFileAsString } from "../../fs/game_files.ts";
 import { OFS_PARM0, OFS_RETURN } from "../../vm/opcodes.ts";
 import {
+  type Builtin,
   prGlobalVector,
   prSetGlobalInt,
   prSetTempString,
 } from "../../vm/progs.ts";
-import type { Builtin } from "../../vm/progs_state.ts";
 import { cl } from "../session.ts";
 
 /** A place: its box, and what it is called */

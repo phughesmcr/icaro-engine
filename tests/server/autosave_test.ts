@@ -29,7 +29,7 @@ import {
   svInvalidateSave,
 } from "../../src/server/commands/save.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
+import { qcvm } from "../../src/vm/progs.ts";
 import { setLocalClient } from "../../src/host/local_player.ts";
 import { gameClientState } from "../../src/host/game_client.ts";
 import { hostSetAskPage } from "../../src/host/ask_load.ts";

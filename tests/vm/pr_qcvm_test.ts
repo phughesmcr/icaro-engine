@@ -48,27 +48,26 @@ import {
 import { prExecuteProgram } from "../../src/vm/exec.ts";
 import { prHeapAlloc, prPtrGetInt, prPtrSetInt } from "../../src/vm/pointer.ts";
 import {
+  clQcvm,
+  prClearProgs,
   prEdictNum,
   prEdicts,
   prEdictTable,
   prGetString,
+  prGlobalStruct,
   prGlobalVector,
+  progsDeps,
   prProfile,
+  prSwitchQCVM,
   prUnzoneString,
   prZoneString,
-} from "../../src/vm/progs.ts";
-import {
-  clQcvm,
-  prClearProgs,
-  prGlobalStruct,
-  prSwitchQCVM,
   qcvm,
   svQcvm,
-} from "../../src/vm/progs_state.ts";
+  svServer,
+  svServerStatic,
+} from "../../src/vm/progs.ts";
 import { serverState } from "../support/server_state.ts";
-import { svServer, svServerStatic } from "../../src/vm/progs.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
-import { progsDeps } from "../../src/vm/progs.ts";
 
 const printed = [];
 common.conSetPrintFunctions(

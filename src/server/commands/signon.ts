@@ -33,7 +33,12 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
 } from "../../sim/limits.ts";
-import { prEdictNum, prEdictToProg, prNumForEdict } from "../../vm/progs.ts";
+import {
+  prEdictNum,
+  prEdictToProg,
+  prNumForEdict,
+  qcvm,
+} from "../../vm/progs.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
 import { edNewString } from "../../vm/edict.ts";
@@ -47,7 +52,6 @@ import {
   svs,
   svUser,
 } from "../../server/state.ts";
-import { qcvm } from "../../vm/progs_state.ts";
 import {
   type CmdExecutionContext,
   srcCommand,

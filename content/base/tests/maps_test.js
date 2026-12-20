@@ -24,7 +24,7 @@ import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 import { serverState } from "../../../tests/support/server_state.ts";
 import { memoryInit } from "../../../src/console/flush_command.ts";
 import { prInit } from "../../../src/vm/edict.ts";
-import { prGetString } from "../../../src/vm/progs.ts";
+import { prGetString, qcvm } from "../../../src/vm/progs.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,
@@ -80,7 +80,6 @@ import {
   rInitTextures,
 } from "../../../src/sim/model/load.ts";
 import { modSetLoadClientAssets } from "../../../src/sim/model/known.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
 import { hostTiming } from "../../../src/sim/frame_clock.ts";
 import * as bspfile from "../../../src/sim/model/bspfile.ts";
 import { SURF_PLANEBACK, surfaceVertex } from "../../../src/sim/model/types.ts";

@@ -2,7 +2,7 @@
 
 import { assertEqual } from "../../support/assert.ts";
 import { conState } from "../../../src/console/console_state.ts";
-import { msgState } from "../../../src/net/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
+import { msgState } from "../../../src/net/msg_read.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
 await import("../../../src/render/world_surfaces.ts");

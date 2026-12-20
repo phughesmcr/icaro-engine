@@ -59,6 +59,7 @@ import {
   msgReadLong,
   msgReadShort,
   msgReadString,
+  msgState,
 } from "../net/msg_read.ts";
 import {
   M_PI,
@@ -82,7 +83,6 @@ import {
   svRunPlayerPhysics,
 } from "./qc_overrides.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
-import { msgState } from "../net/msg_state.ts";
 import {
   ev_entity,
   ev_ext_integer,
@@ -105,11 +105,12 @@ import {
   prEdictNum,
   prEdictToProg,
   prGlobalFloat,
+  prGlobalStruct,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
 } from "../vm/progs.ts";
-import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import type { Client } from "./state.ts";
 import { svClientPrintf } from "./messages.ts";
 import {

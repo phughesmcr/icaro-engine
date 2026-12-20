@@ -27,14 +27,15 @@ import { Cvar } from "../../console/cvar_registry.ts";
 import { uriPort } from "../../platform/ports/uri_port.ts";
 import { OFS_PARM0, OFS_RETURN } from "../../vm/opcodes.ts";
 import {
+  type Builtin,
   prGlobalFloat,
   prGlobalString,
   prSetGlobalFloat,
   prSetGlobalInt,
   prUnzoneString,
   prZoneString,
+  qcvm,
 } from "../../vm/progs.ts";
-import { type Builtin, qcvm } from "../../vm/progs_state.ts";
 
 /**
  * Allows a client program's HTTP requests; FTE's cvar, which it shares with

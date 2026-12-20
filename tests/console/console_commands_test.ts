@@ -217,7 +217,7 @@ Deno.test("setpos follows the cheat commands' deathmatch rule", async () => {
   // in one eval: a frame's QuakeC would put deathmatch back
   const [refused, allowed] = await onServer(async (load) => {
     const { svs, svUser } = await load("src/server/state.ts");
-    const { svQcvm } = await load("src/vm/progs_state.ts");
+    const { svQcvm } = await load("src/vm/progs.ts");
     const { cmdExecuteString } = await load("src/console/cmd.ts");
     const { srcClient } = await load("src/console/cmd_state.ts");
     const old = svQcvm.prGlobalStruct.deathmatch;

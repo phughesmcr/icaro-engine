@@ -35,8 +35,7 @@ import {
   msgWriteLong,
   msgWriteShort,
 } from "../../net/msg_write.ts";
-import { msgReadLong } from "../../net/msg_read.ts";
-import { msgState } from "../../net/msg_state.ts";
+import { msgReadLong, msgState } from "../../net/msg_read.ts";
 import { csprogsCachePort } from "../../platform/ports/csprogs_cache_port.ts";
 import { cls } from "../session.ts";
 import { clIcaro } from "./parse/state.ts";

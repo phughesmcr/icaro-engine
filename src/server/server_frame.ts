@@ -12,7 +12,7 @@ import { svRunClients } from "./player.ts";
 import { svPhysics } from "./physics.ts";
 import { sv, svs } from "./state.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
-import { qcvm } from "../vm/progs_state.ts";
+import { qcvm } from "../vm/progs.ts";
 
 /** What a server tick calls that sim/ and server/ don't hold. */
 export interface ServerFrameDeps {

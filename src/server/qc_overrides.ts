@@ -6,12 +6,14 @@
  * the engine's pmove for any edict.
  */
 
-import type { Edict } from "../vm/progs.ts";
 import {
+  type Edict,
   prEdictToProg,
   prGlobalEdict,
+  prGlobalStruct,
   prGlobalVector,
   prNumForEdict,
+  qcvm,
 } from "../vm/progs.ts";
 import {
   DEF_SAVEGLOBAL,
@@ -20,7 +22,6 @@ import {
   OFS_PARM0,
 } from "../vm/opcodes.ts";
 import { edFindGlobal, prExtfields, prExtfuncs } from "../vm/edict.ts";
-import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import {
   BUTTON_JUMP,

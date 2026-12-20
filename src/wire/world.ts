@@ -5,8 +5,12 @@
 
 import { pr_checkextension } from "../vm/builtins/core.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
-import { prEdictToProg, prGetString, prProgToEdict } from "../vm/progs.ts";
-import { prGlobalStruct } from "../vm/progs_state.ts";
+import {
+  prEdictToProg,
+  prGetString,
+  prGlobalStruct,
+  prProgToEdict,
+} from "../vm/progs.ts";
 import { worldInstall } from "../sim/world.ts";
 
 /** Fills the world queries' VM record. */

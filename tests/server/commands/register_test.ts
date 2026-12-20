@@ -25,7 +25,7 @@ const { icaroGame } = await import("../../../src/games/icaro/game.ts");
 const { Client, sv, svs, svUser } = await import(
   "../../../src/server/state.ts"
 );
-const { qcvm } = await import("../../../src/vm/progs_state.ts");
+const { qcvm } = await import("../../../src/vm/progs.ts");
 const { Edict } = await import("../../../src/vm/progs.ts");
 const { FL_GODMODE } = await import("../../../src/sim/edict_constants.ts");
 

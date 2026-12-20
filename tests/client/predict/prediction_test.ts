@@ -109,13 +109,16 @@ import {
 } from "../../../src/client/lerp.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.ts";
 import { setLocalServer } from "../../../src/host/local_server.ts";
-import { msgBeginReading, msgReadAngle16 } from "../../../src/net/msg_read.ts";
+import {
+  msgBeginReading,
+  msgReadAngle16,
+  msgState,
+} from "../../../src/net/msg_read.ts";
 import { msgWriteAngle16 } from "../../../src/net/msg_write.ts";
 import {
   clPublishEntityExt,
   clResetEntityExt,
 } from "../../../src/client/net/parse/entity_ext.ts";
-import { msgState } from "../../../src/net/msg_state.ts";
 import {
   pm_bunnyspeedcap,
   sv_altnoclip,

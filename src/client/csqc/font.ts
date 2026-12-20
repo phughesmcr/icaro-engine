@@ -29,11 +29,12 @@ import {
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
 import {
+  type Builtin,
   prGlobalFloat,
   prGlobalString,
   prSetGlobalFloat,
+  qcvm,
 } from "../../vm/progs.ts";
-import { type Builtin, qcvm } from "../../vm/progs_state.ts";
 import { csqcDraw } from "./draw_calls.ts";
 
 export const CSQC_FONT_SLOTS = 32;
