@@ -2201,12 +2201,13 @@ Deno.test("csqc view: only the server's program is given the player's aim in vie
       }
     });
 
+  // the server's first, so the HUD-only load can't keep its aim
+  assertJson(seen(server), [12.5, 80, -3], "the server's program");
   assertJson(
     seen({ hash: server.hash ^ 1, size: server.size }),
     [0, 0, 0],
     "a HUD-only program",
   );
-  assertJson(seen(server), [12.5, 80, -3], "the server's program");
 });
 
 Deno.test("csqc view: an error in UpdateView unloads the program and the engine's list comes back", () => {
