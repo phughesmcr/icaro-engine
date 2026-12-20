@@ -27,7 +27,8 @@ import { localServer } from "../host/local_server.ts";
 
 import { netDefaults, netInstall, type NetPort } from "../net/framing.ts";
 import { netQuietConnect } from "../net/dial.ts";
-import { comSetHostError, szClear, szWrite } from "../net/sizebuf.ts";
+import { comSetHostError } from "../net/sizebuf.ts";
+import { netState } from "../net/globals.ts";
 import {
   netFreeQSocket,
   netNewQSocket,
@@ -113,21 +114,18 @@ export function wireHostCalls(): void {
  */
 export function wireHostPorts(
   client: ClientPorts,
-  local: Pick<NetPort, "sv" | "svs" | "holdsPlace">,
+  local: Pick<typeof netState, "sv" | "svs" | "holdsPlace">,
 ): void {
+  netState.sv = local.sv;
+  netState.svs = local.svs;
+  netState.holdsPlace = local.holdsPlace;
   netInstall({
-    sv: local.sv,
-    svs: local.svs,
     conPrintf,
     conDPrintf,
-    szClear,
-    szWrite,
     newQSocket: netNewQSocket,
     secretRefused: netSecretRefused,
-    holdsPlace: local.holdsPlace,
     freeQSocket: netFreeQSocket,
     quietConnect: netQuietConnect,
-    clcDisconnect: netDefaults.clcDisconnect,
     cvarSet,
     getServer: localServer,
     setKeyDestMenu: keyDestMenu,

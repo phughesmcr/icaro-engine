@@ -27,7 +27,7 @@
 // as in src/platform/browser/net/websocket.ts.
 
 import type { JoinStep } from "../../../net/framing.ts";
-import { type NetPort, netPort } from "../../../net/framing.ts";
+import { ICARO_REVISION, type NetPort, netPort } from "../../../net/framing.ts";
 import {
   rtcHandleSignal,
   type RTCLobbyError,
@@ -181,7 +181,6 @@ const _decoder = new TextDecoder();
 
 let rtcLobbyUrl: (() => string | null) | null = null; // () => the lobby's WebSocket URL, or null
 let rtcLobbyListening: (() => boolean) | null = null; // () => true while the server accepts players
-let rtcLobbyRevision = 0; // ICARO_REVISION, which net/ passes down
 let hostSession: RTCLobbySession | null = null; // the hosted room's lobby session
 let hostToken = 0; // bumped to cancel a HostRoom in progress
 let hostTimer: ReturnType<typeof setInterval> | null = null;
@@ -217,8 +216,8 @@ export function rtcLobbySetReloadOffer(
 // hello still checks it (src/client/net/parse/signon.ts)
 function _rtcLobbyCheckRevision(code: string): void {
   const theirs = joinSession?.room?.revision;
-  if (typeof theirs !== "number" || theirs === rtcLobbyRevision) return;
-  if (theirs < rtcLobbyRevision) {
+  if (typeof theirs !== "number" || theirs === ICARO_REVISION) return;
+  if (theirs < ICARO_REVISION) {
     // At most 26 letters, the room the menu has
     throw _rtcLobbyError("Host must reload the page");
   }
@@ -618,11 +617,9 @@ const rtcLobbySignaller: RTCSignaller = {
 export function rtcLobbyInit(
   lobbyUrl: () => string | null,
   listening: () => boolean,
-  revision: number,
 ): void {
   rtcLobbyUrl = lobbyUrl;
   rtcLobbyListening = listening;
-  rtcLobbyRevision = revision;
   rtcSetSignaller(rtcLobbySignaller);
 
   // A joiner's lobby socket goes with the page; a host's room ends through
@@ -726,7 +723,7 @@ export async function rtcLobbyHostRoom(
     hostName: config.hostName,
     public: config.public === true,
     base: sysPageBase(),
-    revision: rtcLobbyRevision,
+    revision: ICARO_REVISION,
     resume: true,
   };
   if (config.options !== undefined) request.options = config.options;

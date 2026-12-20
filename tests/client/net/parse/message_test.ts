@@ -26,7 +26,7 @@ const { clClearStuffText } = await import(
   "../../../../src/client/net/parse/stufftext.ts"
 );
 const { cl, cls } = await import("../../../../src/client/session.ts");
-const { netPort } = await import("../../../../src/net/framing.ts");
+const { gameClientState } = await import("../../../../src/host/game_client.ts");
 const { clrRemember } = await import(
   "../../../../src/client/net/reconnect.ts"
 );
@@ -226,6 +226,14 @@ Deno.test("a signon held for the replacement images' sizes ends with a newer lev
   }
 });
 
+// A game client that only records the join failures it is told of
+function failureClient(failures: unknown[]): typeof gameClientState.client {
+  return {
+    connectionError: (_reason: string, failure: unknown) =>
+      failures.push(failure),
+  } as unknown as typeof gameClientState.client;
+}
+
 Deno.test("a map of the server's name with more submodels than the server's is refused", async () => {
   const map = "maps/__other.bsp";
   const model = {
@@ -239,8 +247,8 @@ Deno.test("a map of the server's name with more submodels than the server's is r
   };
   await lazyMapCase(signonNaming(map), async () => {
     const failures = [];
-    const saved = netPort.connectionError;
-    netPort.connectionError = (_reason, failure) => failures.push(failure);
+    const saved = gameClientState.client;
+    gameClientState.client = failureClient(failures);
     clrRemember("rtc:ABCDEFGH");
     try {
       const error = await untilMapWaitEnds().then(() => null, (e) => e);
@@ -254,7 +262,7 @@ Deno.test("a map of the server's name with more submodels than the server's is r
       assertEqual(failures[0].step, "data", "at the game data");
       assertEqual(failures[0].host, "rtc:ABCDEFGH", "what to join again");
     } finally {
-      netPort.connectionError = saved;
+      gameClientState.client = saved;
       clrRemember("local");
     }
   }, async (dir) => {
@@ -327,12 +335,12 @@ Deno.test("a map that can't be fetched ends the connection", async () => {
       clrRemember("rtc:ABCDEFGH");
       clrRemember("local");
       const failures = [];
-      const saved = netPort.connectionError;
-      netPort.connectionError = (_reason, failure) => failures.push(failure);
+      const saved = gameClientState.client;
+      gameClientState.client = failureClient(failures);
       try {
         await untilMapWaitEnds();
       } finally {
-        netPort.connectionError = saved;
+        gameClientState.client = saved;
       }
       assertEqual(failures.length, 0, "no join to report");
 

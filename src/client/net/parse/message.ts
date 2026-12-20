@@ -22,7 +22,7 @@ import {
   comReleaseDecoded,
   comReleaseOtherMaps,
 } from "../../../fs/game_files.ts";
-import { netPort } from "../../../net/framing.ts";
+import { keyDestMenu } from "../../../console/keys/keys.ts";
 import { clrLastHost } from "../reconnect.ts";
 import {
   recBeginCmd,
@@ -553,8 +553,12 @@ function clDataFailed(why: string): void {
   const host = clrLastHost();
   // none after a local game's connect (clrRemember)
   if (host !== null && cls.demoplayback !== true) {
-    netPort.setKeyDestMenu();
-    netPort.connectionError(why, { host, kind: "failed", step: "data" });
+    keyDestMenu();
+    gameClientState.client?.connectionError(why, {
+      host,
+      kind: "failed",
+      step: "data",
+    });
   }
   clientHostCalls.hostError(why);
 }

@@ -186,7 +186,7 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
 
   const lobbyServer = makeLobbyServer(turnstile, iceServers);
   // net/driver.ts passes its "listening" and the build's revision
-  rtcLobbyInit(() => LOBBY_URL, () => true, ICARO_REVISION);
+  rtcLobbyInit(() => LOBBY_URL, () => true);
   cvarSet("noexit", "0");
   cvarSet("samelevel", "0");
 
@@ -775,7 +775,7 @@ Deno.test("RTC lobby: a reconnect the lobby turns away as full keeps retrying", 
 Deno.test("RTC lobby: without a WebSocket lobby, joining and hosting fail and the exit rules reset", async () => {
   const { lobbyServer, teardown } = setup();
   try {
-    rtcLobbyInit(() => null, () => true, ICARO_REVISION);
+    rtcLobbyInit(() => null, () => true);
     assertEqual(rtcLobbyCanHost(), false, "can't host");
 
     const { result, output } = await captureOutput(() =>
