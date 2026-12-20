@@ -2153,3 +2153,29 @@ Deno.test("a page's stored pak holds no sound, model or map between loads", asyn
   assertEqual(pakfs.findFile("progs/a.mdl") !== null, true, "model kept");
   assertEqual(pakfs.isUnfetched("maps/a.bsp"), true, "but no map");
 });
+
+Deno.test("a stored pak's map keeps its .vis between loads: nothing fetches it again", async () => {
+  const pakfs = new PakFileSystem();
+  pakfs.setOnDemandBlobs(true);
+  const map = new Uint8Array(MAP_SIZE).fill(1);
+  const pak = makePakLazy([
+    ["maps/a.bsp", map],
+    ["maps/a.lit", new Uint8Array([2])],
+    ["maps/a.ent", new Uint8Array([3])],
+    ["maps/a.vis", new Uint8Array([4])],
+  ]);
+  pakfs.addPack(await pakfs.openBlobPak(new Blob([pak]), "pak0.pak"));
+  assertEqual(pakfs.findFile("maps/a.vis").size, 1, ".vis read at mount");
+
+  for (let load = 0; load < 2; load++) {
+    assertEqual(await pakfs.ensureFile("maps/a.bsp"), true, "map fetched");
+    assertEqual(pakfs.findFile("maps/a.lit").size, 1, ".lit fetched with it");
+    assertEqual(pakfs.findFile("maps/a.ent").size, 1, ".ent fetched with it");
+    assertEqual(pakfs.findFile("maps/a.vis").size, 1, ".vis found: " + load);
+    pakfs.releaseDecoded();
+    assertEqual(pakfs.findFile("maps/a.bsp"), null, "map let go");
+    assertEqual(pakfs.findFile("maps/a.lit"), null, ".lit let go");
+    assertEqual(pakfs.findFile("maps/a.ent"), null, ".ent let go");
+  }
+  assertEqual(pakfs.findFile("maps/a.vis").size, 1, ".vis stays");
+});

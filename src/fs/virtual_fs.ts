@@ -1377,7 +1377,12 @@ export class PakFileSystem {
     }
   }
 
-  /** Drops the bytes of on-demand sounds, models and maps, and map sidecars. */
+  /**
+   * Drops the bytes of on-demand sounds, models and maps, and of the map
+   * sidecars `ensureFile` fetches again (`.lit`, `.ent`, `.nav`). A `.vis`
+   * isn't one of those: it is read when the pak is mounted, nothing fetches it
+   * again, and the next load of its map needs it.
+   */
   releaseDecoded(): void {
     for (const { pack } of this.#searchpaths) {
       if (pack === null) continue;
@@ -1387,6 +1392,7 @@ export class PakFileSystem {
           file.data = null;
           continue;
         }
+        if (!isPakEntryDeferred(file.name, file.filelen)) continue;
         const map = file.name.startsWith("maps/") ? mapOf(file.name) : null;
         if (map === null) continue;
         const found = this.#locate(map, map);

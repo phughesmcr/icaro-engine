@@ -414,3 +414,50 @@ Deno.test("a temp entity spawned by name takes its arguments, and an unknown nam
     cl.time = saved.time;
   }
 });
+
+Deno.test("a lightning beam's model from a stored pak is drawn from the next beam on, and again after its file is let go", async () => {
+  const { clSpawnTEnt } = await import(
+    "../../../src/games/shared/temp_entities.ts"
+  );
+  const { addStoredPak } = await import("../../support/stored_pak.ts");
+  const { comFindFile, comFileUnfetched } = await import(
+    "../../../src/fs/game_files.ts"
+  );
+  await TD_MountBase();
+  // player.mdl's bytes under a name nothing else has, in a pak that holds no model
+  const name = "progs/stored_beam.mdl";
+  await addStoredPak([[name, comFindFile("progs/player.mdl").data.slice()]]);
+  assertEqual(comFileUnfetched(name), true, "not read at mount");
+  const args = {
+    pos: new Float32Array([0, 0, 64]),
+    dir: new Float32Array(3),
+    end: new Float32Array([0, 0, 0]),
+    rgb: new Float32Array(3),
+    count: 1,
+    entity: -7,
+    colorStart: 0,
+    colorLength: 0,
+    radius: 0,
+    life: 0,
+    hasRgb: false,
+    model: name,
+  };
+  const drawn = () => {
+    for (const b of client.clBeams) b.model = null;
+    cl.time += 1;
+    clSpawnTEnt("te_lightning4", args);
+    return client.clBeams.some((b) => b.model !== null);
+  };
+  const saved = { time: cl.time };
+  try {
+    cl.time = 40;
+    assertEqual(drawn(), false, "the first beam waits for the read");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assertEqual(comFileUnfetched(name), true, "the file is let go again");
+    assertEqual(drawn(), true, "the next beam has it");
+    assertEqual(drawn(), true, "and so does every one after");
+  } finally {
+    for (const b of client.clBeams) b.model = null;
+    cl.time = saved.time;
+  }
+});
