@@ -2013,7 +2013,7 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
     if (next === null) break;
 
     // Never let a peer-sized payload overflow netMessage (netMessageSet
-    // would call sysError and kill the tab)
+    // would refuse it and end the connection)
     if (next.payload.length > netMessage.maxsize) {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {
@@ -2034,7 +2034,10 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
       return -1;
     }
 
-    netMessageSet(next.payload, next.payload.length);
+    if (netMessageSet(next.payload, next.payload.length) === false) {
+      _rtcProtocolError(conn, "unreadable message");
+      return -1;
+    }
 
     return next.reliable === true ? 1 : 2;
   }

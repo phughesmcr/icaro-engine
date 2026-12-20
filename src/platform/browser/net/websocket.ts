@@ -701,7 +701,7 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
     if (next === null) break;
 
     // Never let a server-sized payload overflow netMessage (netMessageSet
-    // would call sysError and kill the tab).
+    // would refuse it and end the connection).
     if (next.payload.length > netMessage.maxsize) {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {
@@ -722,7 +722,10 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
       return -1;
     }
 
-    netMessageSet(next.payload, next.payload.length);
+    if (netMessageSet(next.payload, next.payload.length) === false) {
+      _wsProtocolError(conn, "unreadable message from server");
+      return -1;
+    }
 
     return next.reliable === true ? 1 : 2;
   }

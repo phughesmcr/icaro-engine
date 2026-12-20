@@ -3,7 +3,7 @@
 // Shared by Deno server drivers (apps/room-server/*_server.ts), browser client
 // drivers (src/platform/browser/net/), and core networking (src/net/socket.ts).
 
-import { sysError, sysPrintf } from "../platform/sys.ts";
+import { sysPrintf } from "../platform/sys.ts";
 
 /** Structural shape of a Quake `sizebuf_t` buffer shared across platform and core. */
 export interface SizeBufLike {
@@ -160,22 +160,20 @@ export const netMessage: SizeBufLike = {
 /**
  * Replaces netMessage with the first `length` bytes of `bytes`: how a driver
  * hands up what it received. netMessage doesn't allow overflow, so a message
- * that doesn't fit is an error, as SZ_GetSpace's, never a truncated message.
+ * that doesn't fit, or a bad length, returns false and leaves netMessage as it
+ * was: never a truncated message, and never an error, since the bytes come from
+ * a peer. The caller ends that connection.
  * @see WinQuake/common.c SZ_Clear, SZ_Write
  */
-export function netMessageSet(bytes: Uint8Array, length: number): void {
+export function netMessageSet(bytes: Uint8Array, length: number): boolean {
   const data = netMessage.data;
   const limit = netMessage.maxsize < data.byteLength ?
     netMessage.maxsize :
     data.byteLength;
-  if (length < 0 || length > bytes.length) {
-    sysError("netMessageSet: " + length + " bytes of " + bytes.length);
-  }
-  if (length > limit) {
-    sysError("netMessageSet: overflow without allowoverflow set");
-  }
+  if (length < 0 || length > bytes.length || length > limit) return false;
   data.set(length === bytes.length ? bytes : bytes.subarray(0, length));
   netMessage.cursize = length;
+  return true;
 }
 
 // Wire protocol of the WebSocket and WebRTC transports
