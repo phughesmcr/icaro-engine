@@ -13,9 +13,8 @@
  * @module
  */
 
+import { mod_sprite, type Model } from "./types.ts";
 import {
-  mod_sprite,
-  type Model,
   MSprite,
   MSpriteFrame,
   MSpriteFrameDesc,
@@ -25,7 +24,7 @@ import {
   SPRITE32_VERSION,
   SPRITE_VERSION,
   type SpriteFrameType,
-} from "./types.ts";
+} from "./types_sprite.ts";
 import { glLoadSpriteRGBA, glLoadTexture } from "./known.ts";
 import { modelState } from "./model_state.ts";
 import { sysError } from "../../platform/sys.ts";

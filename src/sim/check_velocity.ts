@@ -9,7 +9,7 @@ import {
   sv_gameplayfix_maxvelocitylength,
   sv_maxvelocity,
 } from "./phys_cvars.ts";
-import { worldDeps } from "./world.ts";
+import { worldDeps } from "./world_deps.ts";
 import type { Edict } from "../vm/edict_mem.ts";
 
 /**

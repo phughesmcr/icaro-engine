@@ -51,11 +51,8 @@ import {
   ss_active,
 } from "../../../src/sim/edict_constants.ts";
 
-import {
-  svClearWorld,
-  svFindTouchedLeafs,
-  svLinkEdict,
-} from "../../../src/sim/world.ts";
+import { svClearWorld, svLinkEdict } from "../../../src/sim/world.ts";
+import { svFindTouchedLeafs } from "../../../src/sim/world_link.ts";
 import { serverState } from "../../support/server_state.ts";
 import { modForName, modPointInLeaf } from "../../../src/sim/model/load.ts";
 import {

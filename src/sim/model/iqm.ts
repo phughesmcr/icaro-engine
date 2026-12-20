@@ -26,14 +26,8 @@
 
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";
-import {
-  AliasHdr,
-  MAliasFrameDesc,
-  MD5_DONE,
-  mod_alias,
-  mod_ext_invalid,
-  type Model,
-} from "./types.ts";
+import { AliasHdr, MAliasFrameDesc } from "./types_alias.ts";
+import { MD5_DONE, mod_alias, mod_ext_invalid, type Model } from "./types.ts";
 import {
   modHasUploader,
   modLoadClientAssets,

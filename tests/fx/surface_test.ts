@@ -16,7 +16,8 @@ import {
 } from "../../src/fx/surface.ts";
 import { Entity } from "../../src/sim/entity_types.ts";
 import { CONTENTS_EMPTY } from "../../src/sim/model/bspfile.ts";
-import { mod_brush, SURF_PLANEBACK } from "../../src/sim/model/types.ts";
+import { mod_brush } from "../../src/sim/model/types.ts";
+import { SURF_PLANEBACK } from "../../src/sim/model/types_brush.ts";
 import { makeBrushModel } from "../support/brush_model.ts";
 
 const CONFIG = `

@@ -3,7 +3,7 @@
 // driver; the passes' order is in view_passes_test.ts.
 
 import { assertAlmostEquals, assertEquals } from "@std/assert";
-import type { Texture } from "../../../src/sim/model/types.ts";
+import type { Texture } from "../../../src/sim/model/types_brush.ts";
 import type { Scene } from "../../../src/platform/ports/scene_port.ts";
 import type {
   RenderFrame,

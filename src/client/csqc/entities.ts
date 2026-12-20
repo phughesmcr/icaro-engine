@@ -44,8 +44,8 @@ import {
   svLinkEdict,
   svMoveInto,
   svPointContents,
-  svTouchLinks,
 } from "../../sim/world.ts";
+import { svTouchLinks } from "../../sim/world_link.ts";
 import { modForName, modPointInLeaf } from "../../sim/model/load.ts";
 import { modLeafPVS } from "../../sim/model/known.ts";
 import { SkelFrameState } from "../../sim/model/skeleton.ts";

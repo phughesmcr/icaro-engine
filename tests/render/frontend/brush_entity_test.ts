@@ -15,13 +15,13 @@ import { r_dynamic, r_litwater } from "../../../src/render/frontend/refdef.ts";
 import { frustum } from "../../../src/render/frontend/view_frustum.ts";
 import { Entity } from "../../../src/sim/entity_types.ts";
 import { entScaleEncode } from "../../../src/sim/limits.ts";
+import { type Model } from "../../../src/sim/model/types.ts";
 import {
-  type Model,
   SURF_DRAWSKY,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
-} from "../../../src/sim/model/types.ts";
+} from "../../../src/sim/model/types_brush.ts";
 import {
   makeBrushModel,
   type SurfaceFixture,

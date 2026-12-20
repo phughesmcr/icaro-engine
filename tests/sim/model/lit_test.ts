@@ -19,7 +19,7 @@ const { r_litwater } = await import(
 const gl_water = await import("../../../src/render/water.ts");
 const { fillMaterials } = await import("../../support/brush_draw.ts");
 await import("../../../src/render/scene_passes.ts");
-const types_mod = await import("../../../src/sim/model/types.ts");
+const types_mod = await import("../../../src/sim/model/types_brush.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const gl_rlight_fe = await import(
   "../../../src/render/frontend/dynamic_light.ts"

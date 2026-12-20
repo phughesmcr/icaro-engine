@@ -47,7 +47,7 @@ await import("../../../src/render/scene_passes.ts");
 const { gl_texsort } = await import("../../../src/render/frontend/refdef.ts");
 const { cl } = await import("../../../src/client/session.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
-  "../../../src/sim/model/types.ts"
+  "../../../src/sim/model/types_brush.ts"
 );
 const { ENTSCALE_DEFAULT, entScaleEncode } = await import(
   "../../../src/sim/limits.ts"

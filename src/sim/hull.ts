@@ -6,7 +6,7 @@
 import { vectorCopy } from "./mathlib.ts";
 import type { Vec3Read } from "./mathlib.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "./model/bspfile.ts";
-import { Hull, HullTree } from "./model/types.ts";
+import { Hull, HullTree } from "./model/types_brush.ts";
 
 /** 1/32 epsilon to keep floating point happy */
 export const DIST_EPSILON = 0.03125;

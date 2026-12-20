@@ -22,15 +22,15 @@ import {
 import { sysError } from "../../platform/sys.ts";
 import { comHostError } from "../../net/sizebuf.ts";
 import { conPrintf } from "../../console/print.ts";
+import { DModel } from "./types.ts";
 import {
-  DModel,
   HullTree,
   LeafTable,
   NodeTable,
   PlaneTable,
   SURF_DRAWTURB,
   SURF_UNDERWATER,
-} from "./types.ts";
+} from "./types_brush.ts";
 import { modAllocVisBuffers, modHasUploader } from "./known.ts";
 import { readString } from "./cache.ts";
 import {

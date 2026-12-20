@@ -8,7 +8,8 @@ import type {
   SceneTables,
   WorldDesc,
 } from "../../../src/platform/ports/scene_port.ts";
-import { type Model, SURF_DRAWTURB } from "../../../src/sim/model/types.ts";
+import { type Model } from "../../../src/sim/model/types.ts";
+import { SURF_DRAWTURB } from "../../../src/sim/model/types_brush.ts";
 import { worldDescBuild } from "../../../src/render/frontend/world_desc.ts";
 import {
   brushModelFirstRow,

@@ -123,7 +123,8 @@ import {
   turnView,
   viewTurn,
 } from "../../../src/sim/teleport_turn.ts";
-import { mod_sprite, SPR_ORIENTED } from "../../../src/sim/model/types.ts";
+import { mod_sprite } from "../../../src/sim/model/types.ts";
+import { SPR_ORIENTED } from "../../../src/sim/model/types_sprite.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";
 
 await import("../../support/client_calls.ts");

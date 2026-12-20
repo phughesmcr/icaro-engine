@@ -19,7 +19,7 @@ import {
   vectorSubtract,
 } from "../../sim/mathlib.ts";
 import { PLANE_ANYZ } from "../../sim/model/bspfile.ts";
-import { MPlane } from "../../sim/model/types.ts";
+import { MPlane } from "../../sim/model/types_brush.ts";
 import { rOrigin, vpn, vright, vup } from "./refdef.ts";
 
 /** gl_rmain.c modelorg: the view origin in the current model's space. */

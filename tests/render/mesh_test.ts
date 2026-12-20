@@ -44,7 +44,11 @@ const { threeTables } = await import("../../src/render/scene_tables.ts");
 TR_BindClient();
 const { scrInit } = await import("../../src/ui/screen/screen.ts");
 const { cvarFindVar } = await import("../../src/console/cvar.ts");
-const types_mod = await import("../../src/sim/model/types.ts");
+const types_mod = {
+  ...await import("../../src/sim/model/types.ts"),
+  ...await import("../../src/sim/model/types_alias.ts"),
+  ...await import("../../src/sim/model/types_sprite.ts"),
+};
 const model_mod = await import("../../src/sim/model/load.ts");
 const { comAddPack } = await import("../../src/fs/game_files.ts");
 const { rTextureAdd } = await import(

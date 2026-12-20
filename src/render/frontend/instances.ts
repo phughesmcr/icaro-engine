@@ -36,8 +36,8 @@ import {
   LERP_RESETANIM2,
   LERP_RESETMOVE,
 } from "../../sim/limits.ts";
+import { type AliasHdr } from "../../sim/model/types_alias.ts";
 import {
-  type AliasHdr,
   MF_HOLEY,
   mod_alias,
   mod_brush,
@@ -45,6 +45,8 @@ import {
   MOD_NOSHADOW,
   mod_sprite,
   type Model,
+} from "../../sim/model/types.ts";
+import {
   type MSprite,
   type MSpriteFrame,
   type MSpriteGroup,
@@ -54,7 +56,7 @@ import {
   SPR_VP_PARALLEL,
   SPR_VP_PARALLEL_ORIENTED,
   SPR_VP_PARALLEL_UPRIGHT,
-} from "../../sim/model/types.ts";
+} from "../../sim/model/types_sprite.ts";
 import {
   modEnhancedAliasHeader,
   modSetExtraFlags,

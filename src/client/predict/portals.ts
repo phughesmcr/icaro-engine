@@ -25,8 +25,9 @@
 import { angleVectors } from "../../sim/mathlib.ts";
 import { MAX_PHYSENTS } from "../../sim/pmove/pmove.ts";
 import type { PlayerMove } from "../../sim/pmove/pmove.ts";
-import { mod_sprite, SPR_ORIENTED } from "../../sim/model/types.ts";
-import type { MSprite } from "../../sim/model/types.ts";
+import { mod_sprite } from "../../sim/model/types.ts";
+import { SPR_ORIENTED } from "../../sim/model/types_sprite.ts";
+import type { MSprite } from "../../sim/model/types_sprite.ts";
 import { EntityState } from "../../sim/entity_types.ts";
 import {
   newPortalTransform,

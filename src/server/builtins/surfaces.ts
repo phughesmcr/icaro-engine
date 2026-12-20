@@ -20,12 +20,8 @@ import {
   prSetGlobalInt,
 } from "../../vm/progs.ts";
 import { prSetTempString } from "../../vm/progs_strings.ts";
-import {
-  mod_brush,
-  type Model,
-  SURF_PLANEBACK,
-  surfaceVertex,
-} from "../../sim/model/types.ts";
+import { mod_brush, type Model, surfaceVertex } from "../../sim/model/types.ts";
+import { SURF_PLANEBACK } from "../../sim/model/types_brush.ts";
 import { progsDeps } from "../../vm/progs.ts";
 
 // the entity's model, when it is a brush model

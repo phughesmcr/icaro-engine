@@ -6,7 +6,9 @@
 // importing game code.
 
 import type { DLight, Entity } from "../../sim/entity_types.ts";
-import type { AliasHdr, Model, Texture } from "../../sim/model/types.ts";
+import type { AliasHdr } from "../../sim/model/types_alias.ts";
+import type { Model } from "../../sim/model/types.ts";
+import type { Texture } from "../../sim/model/types_brush.ts";
 import type { D2DTexture } from "./draw2d_port.ts";
 import type { ViewBuffers } from "./scene_port.ts";
 

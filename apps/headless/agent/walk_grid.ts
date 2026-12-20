@@ -45,10 +45,11 @@
 import {
   svHullPointContents,
   svRecursiveHullCheck,
-} from "../../../src/sim/world.ts";
+} from "../../../src/sim/world_hull.ts";
 import { Trace } from "../../../src/sim/trace.ts";
 import { STEPSIZE } from "../../../src/sim/limits.ts";
-import type { Hull, Model } from "../../../src/sim/model/types.ts";
+import type { Hull } from "../../../src/sim/model/types_brush.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
 import type { Vec3Read } from "../../../src/sim/mathlib.ts";
 import { playerMaxs, playerMins } from "../../../src/sim/pmove/pmove.ts";
 import {
@@ -67,8 +68,8 @@ import {
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
-  surfaceVertex,
-} from "../../../src/sim/model/types.ts";
+} from "../../../src/sim/model/types_brush.ts";
+import { surfaceVertex } from "../../../src/sim/model/types.ts";
 
 // Node flags
 export const NAV_NODE_WATER = 1; // origin is in liquid

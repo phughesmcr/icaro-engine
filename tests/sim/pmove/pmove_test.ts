@@ -43,7 +43,7 @@ import { nqAccelerate, nqFriction } from "../../../src/sim/nq_move.ts";
 // The move state these tests trace through, as one side would own it
 const pmove = createPlayerMove();
 
-const { svRecursiveHullCheck } = await import("../../../src/sim/world.ts");
+const { svRecursiveHullCheck } = await import("../../../src/sim/world_hull.ts");
 const { Trace } = await import("../../../src/sim/trace.ts");
 
 // first in the file: nothing has run pmInitBoxHull or pmoveInit yet

@@ -42,9 +42,7 @@ const {
   LERP_RESETANIM2,
   LERP_RESETMOVE,
 } = await import("../../src/sim/limits.ts");
-const { MOD_NOLERP, mod_alias } = await import(
-  "../../src/sim/model/types.ts"
-);
+const { MOD_NOLERP, mod_alias } = await import("../../src/sim/model/types.ts");
 const { modSetExtraFlags, nameInList } = await import(
   "../../src/sim/model/alias.ts"
 );

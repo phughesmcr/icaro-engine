@@ -37,7 +37,7 @@ import {
   SurfaceTable,
   TexinfoTable,
   Texture,
-} from "./types.ts";
+} from "./types_brush.ts";
 import {
   applyFaceLightmaps,
   FaceLight,

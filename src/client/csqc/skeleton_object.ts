@@ -28,7 +28,8 @@ import {
   type SkelFrameState,
   type SkelModel,
 } from "../../sim/model/skeleton.ts";
-import { type AliasHdr, mod_alias, type Model } from "../../sim/model/types.ts";
+import { type AliasHdr } from "../../sim/model/types_alias.ts";
+import { mod_alias, type Model } from "../../sim/model/types.ts";
 
 /** Skeleton objects at once */
 export const MAX_SKEL_OBJECTS = 1024;

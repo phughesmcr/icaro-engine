@@ -2,13 +2,14 @@
 // The material table's Quake side (src/render/frontend/world_materials.ts).
 
 import { assertEquals } from "@std/assert";
-import type { Model, Texture } from "../../../src/sim/model/types.ts";
+import type { Model } from "../../../src/sim/model/types.ts";
+import type { Texture } from "../../../src/sim/model/types_brush.ts";
 import {
   SURF_DRAWLAVA,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
   SURF_DRAWWATER,
-} from "../../../src/sim/model/types.ts";
+} from "../../../src/sim/model/types_brush.ts";
 import {
   WORLD_MATERIAL_ALTERNATE,
   WORLD_MATERIAL_CYCLE,

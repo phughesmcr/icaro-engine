@@ -8,7 +8,7 @@ import { prExecuteProgram } from "../vm/exec.ts";
 import { prEdictToProg, prProgToEdict } from "../vm/edict_mem.ts";
 import { prGetString } from "../vm/progs_strings.ts";
 import { prGlobalStruct } from "../vm/progs.ts";
-import { worldInstall } from "../sim/world.ts";
+import { worldInstall } from "../sim/world_deps.ts";
 
 /** Fills the world queries' VM record. */
 export function wireWorldCalls(): void {

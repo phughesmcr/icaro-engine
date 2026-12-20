@@ -66,9 +66,8 @@ import {
   MOVETYPE_WALK,
   svMoveType,
 } from "../sim/edict_constants.ts";
+import { inLadder, svEntityContents } from "../sim/world_contents.ts";
 import {
-  inLadder,
-  svEntityContents,
   svLinkEdict,
   svMoveInto,
   svPointContents,

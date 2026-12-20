@@ -35,7 +35,7 @@ const {
   entAlphaEncode,
   ENTSCALE_DEFAULT,
 } = await import("../../src/sim/limits.ts");
-const { SURF_DRAWTURB } = await import("../../src/sim/model/types.ts");
+const { SURF_DRAWTURB } = await import("../../src/sim/model/types_brush.ts");
 const { writeMap, smallMap } = await import(
   "../../tools/formats/synthetic_bsp.js"
 );

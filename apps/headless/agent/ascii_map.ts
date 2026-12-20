@@ -12,7 +12,7 @@ import { cl, clEntities } from "../../../src/client/session.ts";
 import { gameClientState } from "../../../src/host/game_client.ts";
 import { SOLID_BSP, STEPSIZE, YAW } from "../../../src/sim/limits.ts";
 import { FL_MONSTER } from "../../../src/sim/edict_constants.ts";
-import { svHullPointContents } from "../../../src/sim/world.ts";
+import { svHullPointContents } from "../../../src/sim/world_hull.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SKY,

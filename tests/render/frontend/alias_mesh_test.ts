@@ -15,10 +15,10 @@ import {
 } from "../../../src/render/frontend/alias_mesh.ts";
 import {
   AliasHdr,
-  Model,
   MTriangle,
   STVert,
-} from "../../../src/sim/model/types.ts";
+} from "../../../src/sim/model/types_alias.ts";
+import { Model } from "../../../src/sim/model/types.ts";
 
 function floatBits(f: number): number {
   const v = new DataView(new ArrayBuffer(4));

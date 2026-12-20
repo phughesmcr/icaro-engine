@@ -38,7 +38,8 @@ import {
   hullPointContents,
   hullRecursiveCheck,
 } from "../hull.ts";
-import { Hull, type Model } from "../model/types.ts";
+import { Hull } from "../model/types_brush.ts";
+import { type Model } from "../model/types.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,

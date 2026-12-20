@@ -7,7 +7,8 @@
 // (rFillWarpArrays), the light styles, the lightmap page and the leaf order.
 // No three.js.
 
-import type { Model, SurfaceTable } from "../../sim/model/types.ts";
+import type { Model } from "../../sim/model/types.ts";
+import type { SurfaceTable } from "../../sim/model/types_brush.ts";
 import {
   GLPoly,
   SURF_DRAWSKY,
@@ -15,9 +16,9 @@ import {
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
-  surfaceVertex,
   VERTEXSIZE,
-} from "../../sim/model/types.ts";
+} from "../../sim/model/types_brush.ts";
+import { surfaceVertex } from "../../sim/model/types.ts";
 import { CONTENTS_SOLID, MAXLIGHTMAPS } from "../../sim/model/bspfile.ts";
 import { vectorNormalize } from "../../sim/mathlib.ts";
 import {
