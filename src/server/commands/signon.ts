@@ -36,8 +36,8 @@ import {
 import {
   prEdictNum,
   prEdictToProg,
+  prGlobalStruct,
   prNumForEdict,
-  qcvm,
 } from "../../vm/progs.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
@@ -133,6 +133,8 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
   }
   hostClient.signonStage = 2;
 
+  const globals = prGlobalStruct();
+
   // run the entrance script
   hostClient.knowntoqc = true; // QSS Host_Spawn_f
   const rejoining = hostClient.rejoining;
@@ -158,26 +160,24 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
     ent.v.netname = edNewString(hostClient.name);
 
     // copy spawn parms out of the Client
-    if (qcvm.prGlobalStruct) {
-      for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-        qcvm.prGlobalStruct[prParmKey(i)] = hostClient.spawnParms[i];
-      }
-
-      // call the spawn function
-      qcvm.prGlobalStruct.time = sv.time;
-      qcvm.prGlobalStruct.self = prEdictToProg(svUser.svPlayer!);
-      prExecuteProgram(qcvm.prGlobalStruct.ClientConnect);
-
-      if (
-        (sysFloatTime() -
-          hostClient.netconnection!.connecttime) <=
-          sv.time
-      ) {
-        sysPrintf("%s entered the game\n", hostClient.name);
-      }
-
-      prExecuteProgram(qcvm.prGlobalStruct.PutClientInServer);
+    for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
+      globals[prParmKey(i)] = hostClient.spawnParms[i];
     }
+
+    // call the spawn function
+    globals.time = sv.time;
+    globals.self = prEdictToProg(svUser.svPlayer!);
+    prExecuteProgram(globals.ClientConnect);
+
+    if (
+      (sysFloatTime() -
+        hostClient.netconnection!.connecttime) <=
+        sv.time
+    ) {
+      sysPrintf("%s entered the game\n", hostClient.name);
+    }
+
+    prExecuteProgram(globals.PutClientInServer);
   }
   // pmove's held jump and water jump start over with the spawn
   hostClient.jumpHeld = 0;
@@ -215,28 +215,28 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
   msgWriteByte(hostClient.message, STAT_TOTALSECRETS);
   msgWriteLong(
     hostClient.message,
-    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.total_secrets : 0,
+    globals.total_secrets,
   );
 
   msgWriteByte(hostClient.message, svc_updatestat);
   msgWriteByte(hostClient.message, STAT_TOTALMONSTERS);
   msgWriteLong(
     hostClient.message,
-    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.total_monsters : 0,
+    globals.total_monsters,
   );
 
   msgWriteByte(hostClient.message, svc_updatestat);
   msgWriteByte(hostClient.message, STAT_SECRETS);
   msgWriteLong(
     hostClient.message,
-    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.found_secrets : 0,
+    globals.found_secrets,
   );
 
   msgWriteByte(hostClient.message, svc_updatestat);
   msgWriteByte(hostClient.message, STAT_MONSTERS);
   msgWriteLong(
     hostClient.message,
-    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.killed_monsters : 0,
+    globals.killed_monsters,
   );
 
   // send a fixangle

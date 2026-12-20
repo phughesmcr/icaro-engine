@@ -266,7 +266,7 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
   }
   client.cmdTime += msec / 1000;
 
-  const num = svs.clients.indexOf(client) + 1;
+  const num = client.edict!.index; // its slot, as svs.clients holds it, plus one
   const steps = moveSteps(msec);
   const step = msec / steps;
 
