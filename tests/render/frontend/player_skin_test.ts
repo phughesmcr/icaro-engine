@@ -26,7 +26,7 @@ import { d8to24table } from "../../../src/platform/vid_state.ts";
 import { AliasHdr } from "../../../src/sim/model/types_alias.ts";
 import { mod_alias, mod_sprite } from "../../../src/sim/model/types.ts";
 import type { Entity } from "../../../src/sim/entity_types.ts";
-import type { CvarDesc } from "../../../src/platform/vid_state.ts";
+import type { CvarDesc } from "../../../src/platform/cvar_desc.ts";
 
 interface Fake {
   resources: SceneResources;

@@ -30,7 +30,7 @@ import {
   PLANE_Y,
   PLANE_Z,
 } from "../../sim/model/bspfile.ts";
-import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { CvarDesc } from "../../platform/cvar_desc.ts";
 import type { DlightList } from "../../platform/ports/scene_port.ts";
 import type {
   LightStyle,

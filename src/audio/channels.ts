@@ -8,7 +8,7 @@
  */
 
 import { URL_SAFE } from "../platform/trust.ts";
-import type { CvarDesc } from "../platform/vid_state.ts";
+import type { CvarDesc } from "../platform/cvar_desc.ts";
 import type { AudioVoice, PcmClip } from "../platform/ports/audio_device.ts";
 
 /**

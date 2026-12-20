@@ -4,7 +4,7 @@
 
 import { cvarSetValue } from "../../console/cvar.ts";
 import { rSetParticleLimit } from "../../fx/particles.ts";
-import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { CvarDesc } from "../../platform/cvar_desc.ts";
 
 // Web-only, no C equivalent. vid_quality sets the cvars below as a group,
 // for battery and heat on phones. 3 (custom, the default) sets nothing, so

@@ -2,7 +2,8 @@
 // public interface to refresh functions
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import { type CvarDesc, VRect } from "../../platform/vid_state.ts";
+import { VRect } from "../../platform/vid_state.ts";
+import type { CvarDesc } from "../../platform/cvar_desc.ts";
 
 // Constants
 

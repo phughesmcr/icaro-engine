@@ -20,6 +20,7 @@ import {
   xrRenderHUD,
   xrSetCamera,
 } from "../platform/vid_state.ts";
+import type { CvarDesc } from "../platform/cvar_desc.ts";
 import {
   glCreateSpriteMaterial,
   glGetSceneFogNode,
@@ -52,7 +53,7 @@ import {
   rEntAlphaIsClone,
 } from "./entity_alpha.ts";
 import { d2dGetTexture } from "../ui/draw2d.ts";
-import type { CvarDesc, RendererContextLike } from "../platform/vid_state.ts";
+import type { RendererContextLike } from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import type { FogScene, QuakeObject3D, QuakeTexture } from "./definitions.ts";
 import { rRenderDlights, rSetDynamicLights } from "./dynamic_light.ts";

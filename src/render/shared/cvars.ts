@@ -4,7 +4,7 @@
 // one half reads belongs to that half.
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { CvarDesc } from "../../platform/cvar_desc.ts";
 
 // Ironwail registers it in SCR_Init, as SCR_Init does here.
 export const cl_gun_fovscale: CvarDesc = {

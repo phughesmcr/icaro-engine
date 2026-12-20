@@ -43,7 +43,7 @@ import {
   type Model,
 } from "./types.ts";
 import { MSprite } from "./types_sprite.ts";
-import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { CvarDesc } from "../../platform/cvar_desc.ts";
 import {
   glLoadTexture,
   modGetFullbright,
