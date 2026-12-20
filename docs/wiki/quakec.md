@@ -44,7 +44,9 @@ much less than those engines do.
   named runs in full: it can draw the whole view and gets every hook. During an old demo,
   which names no file, any program does. Otherwise it draws only the HUD, as in Ironwail,
   so a player can't bring a program that steers a game the server didn't agree to. A
-  HUD may also be in `progs.dat` itself.
+  HUD-only program can't read the view's origin and angles or the player's aim with
+  `getproperty`, as in Quakespasm-Spiked, nor set the aim with `setproperty`, which
+  Quakespasm-Spiked allows. A HUD may also be in `progs.dat` itself.
 - **Where a client program comes from.** The player's own files, or the server. The
   server names the program it has by checksum and size, and a client that lacks it
   downloads it (8 MB at most) and checks both. The last 8 are kept.
