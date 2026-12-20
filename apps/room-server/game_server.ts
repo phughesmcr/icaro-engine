@@ -72,6 +72,7 @@ import {
   WS_CheckNewConnections,
   WS_Close,
   WS_Init as WS_Server_Init,
+  WS_IsDead,
   WS_Listen,
   WS_QGetMessage,
   WS_QSendMessage,
@@ -421,6 +422,7 @@ async function Host_Init_Server() {
     canSendMessage: WS_CanSendMessage,
     canSendUnreliableMessage: WS_CanSendUnreliableMessage,
     close: WS_Close,
+    isDead: WS_IsDead,
   };
   netDrivers[1].initialized = netDrivers[1].init(1);
   // The driver takes its sockets from the shared pool

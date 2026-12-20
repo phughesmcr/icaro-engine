@@ -151,6 +151,14 @@ export function loopConnect(host: string | null): NetSocket | null {
   return loopClient;
 }
 
+/**
+ * C: (qsocket_t *)sock->driverdata, the other end of the pair, or null once
+ * either end has closed. The one place loopback reads driverdata.
+ */
+function loopPeer(sock: NetSocket): NetSocket | null {
+  return sock.driverdata as NetSocket | null;
+}
+
 /** @see WinQuake/net_loop.c Loop_CheckNewConnections */
 export function loopCheckNewConnections(): NetSocket | null {
   if (!localconnectpending) {
@@ -198,8 +206,8 @@ export function loopGetMessage(sock: NetSocket): NetReceived {
     );
   }
 
-  // C: ((qsocket_t *)sock->driverdata)->canSend, the other end of the pair
-  const peer = sock.driverdata as NetSocket | null;
+  // C: ((qsocket_t *)sock->driverdata)->canSend
+  const peer = loopPeer(sock);
   if (peer !== null && ret === 1) {
     peer.canSend = true;
   }
@@ -209,12 +217,11 @@ export function loopGetMessage(sock: NetSocket): NetReceived {
 
 /** @see WinQuake/net_loop.c Loop_SendMessage */
 export function loopSendMessage(sock: NetSocket, data: SizeBufLike): NetSent {
-  if (sock.driverdata === null) {
+  const peer = loopPeer(sock);
+  if (peer === null) {
     return -1;
   }
 
-  // C: (qsocket_t *)sock->driverdata, the other end of the pair
-  const peer = sock.driverdata as NetSocket;
   const bufferLength = peer.receiveMessageLength;
 
   if ((bufferLength + data.cursize + 4) > LOOP_QUEUE_BYTES) {
@@ -249,11 +256,11 @@ export function loopSendUnreliableMessage(
   sock: NetSocket,
   data: SizeBufLike,
 ): NetSent {
-  if (sock.driverdata === null) {
+  const peer = loopPeer(sock);
+  if (peer === null) {
     return -1;
   }
 
-  const peer = sock.driverdata as NetSocket;
   const bufferLength = peer.receiveMessageLength;
 
   if ((bufferLength + data.cursize + 4) > LOOP_UNRELIABLE_BYTES) {
@@ -283,7 +290,7 @@ export function loopSendUnreliableMessage(
 
 /** @see WinQuake/net_loop.c Loop_CanSendMessage */
 export function loopCanSendMessage(sock: NetSocket): boolean {
-  if (sock.driverdata === null) {
+  if (loopPeer(sock) === null) {
     return false;
   }
   return sock.canSend;
@@ -294,9 +301,14 @@ export function loopCanSendUnreliableMessage(_sock: NetSocket): boolean {
   return true;
 }
 
+/** Web-only: the pair is gone once either end has closed. */
+export function loopIsDead(sock: NetSocket): boolean {
+  return loopPeer(sock) === null;
+}
+
 /** @see WinQuake/net_loop.c Loop_Close */
 export function loopClose(sock: NetSocket): void {
-  const peer = sock.driverdata as NetSocket | null;
+  const peer = loopPeer(sock);
   if (peer !== null) {
     peer.driverdata = null;
   }

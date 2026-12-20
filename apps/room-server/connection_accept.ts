@@ -77,9 +77,14 @@ export interface SessionReservation {
   release(): void;
 }
 
+/** sock's connection (C: void *driverdata), null once it has closed */
+function _connOf<C extends ServerConnection>(sock: QSocket): C | null {
+  return sock.driverdata as C | null;
+}
+
 /** A pending socket whose transport has died claims no place. */
 function _pendingLive(sock: QSocket): boolean {
-  return (sock.driverdata as ServerConnection | null)?.dead !== true;
+  return _connOf(sock)?.dead !== true;
 }
 
 /**
@@ -111,7 +116,16 @@ export class ServerAccept<C extends ServerConnection> {
 
   /** The driver's connection behind sock, or null. */
   conn(sock: QSocket): C | null {
-    return sock.driverdata as C | null;
+    return _connOf<C>(sock);
+  }
+
+  /**
+   * Whether sock's connection is gone (NetDriver.isDead): closed, or its
+   * transport dead, or no longer connected.
+   */
+  isDead(sock: QSocket): boolean {
+    const conn = this.conn(sock);
+    return conn === null || conn.connected === false || conn.dead === true;
   }
 
   /**

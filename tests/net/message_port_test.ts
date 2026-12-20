@@ -6,6 +6,11 @@
 import { assert, assertEqual } from "../support/assert.ts";
 import { NET_MAXMESSAGE, netMessage, netPort } from "../../src/net/framing.ts";
 import {
+  netSendMessage,
+  netSendUnreliableMessage,
+} from "../../src/net/driver.ts";
+import * as net from "../../src/net/socket.ts";
+import {
   createMsgPortDriver,
   MSGPORT_UNREAD_MESSAGES,
   MSGPORT_UNRELIABLE_BYTES,
@@ -226,6 +231,34 @@ Deno.test("msgport: closing ends the peer's reads after what was queued", async 
     assertEqual(p.client.sendUnreliableMessage(c, buf([7])), -1);
     assertEqual(p.client.canSendMessage(c), false);
   } finally {
+    p.close();
+  }
+});
+
+Deno.test("msgport: a send that fails after the peer closed flags the socket lost", async () => {
+  const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
+  const savedDriver = net.netDrivers[FAKE_DRIVER];
+  const p = pair();
+  try {
+    const c = p.client.connect("local");
+    await p.toServer();
+    const s = p.server.checkNewConnections();
+    c.driver = FAKE_DRIVER;
+    net.netDrivers[FAKE_DRIVER] = p.client;
+    assertEqual(p.client.isDead(c), false, "open");
+    assertEqual(netSendMessage(c, buf([1])), 1, "sent");
+    assertEqual(c.lost, false, "not lost");
+
+    p.server.close(s);
+    await p.toClient();
+    assertEqual(p.client.isDead(c), true, "the peer went");
+    assertEqual(netSendMessage(c, buf([2])), -1, "reliable send fails");
+    assertEqual(c.lost, true, "reliable: lost");
+    c.lost = false;
+    assertEqual(netSendUnreliableMessage(c, buf([3])), -1, "unreliable fails");
+    assertEqual(c.lost, true, "unreliable: lost");
+  } finally {
+    net.netDrivers[FAKE_DRIVER] = savedDriver;
     p.close();
   }
 });

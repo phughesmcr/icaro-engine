@@ -924,6 +924,17 @@ export function wsClose(sock: QSocket): void {
   sock.driverdata = null;
 }
 
+/**
+ * Whether this driver has given up on sock's connection (NetDriver.isDead):
+ * closed, no longer connected, or failed. A message too large fails a send
+ * without it.
+ */
+export function wsIsDead(sock: QSocket): boolean {
+  const conn = _wsConnection(sock);
+  return conn === null || conn.connected !== true ||
+    (conn.error !== null && conn.error !== undefined);
+}
+
 /** The WebSocket entry both hosts pass to netSetBrowserTransports. */
 export function wsTransport() {
   return {
@@ -942,6 +953,7 @@ export function wsTransport() {
       canSendMessage: wsCanSendMessage,
       canSendUnreliableMessage: wsCanSendUnreliableMessage,
       close: wsClose,
+      isDead: wsIsDead,
       shutdown: wsShutdown,
     },
     queryRooms: wsQueryRooms,
