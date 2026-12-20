@@ -27,8 +27,10 @@ developer tools.
 ## In the code
 
 - `src/server/`: `server_frame.ts` is the tick, the same for every host.
-  - The world: `physics.ts`, `pmove_driver.ts` (walking players), `player.ts`,
-    `monster_move.ts`, `qc_overrides.ts` (a mod's own player physics).
+  - The world: `physics.ts`, `push.ts` (brush entities that push and rotate),
+    `pmove_driver.ts` (walking players), `movevars.ts` (the movevars it and
+    clients move by), `player.ts`, `monster_move.ts`, `qc_overrides.ts` (a mod's
+    own player physics).
   - What clients are sent: `datagram.ts`, `entity_send.ts`, `entity_delta.ts`,
     `pvs.ts`, `client_data.ts`, `pusher_stop.ts` (where a pusher stops, for
     prediction).

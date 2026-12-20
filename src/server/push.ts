@@ -598,7 +598,7 @@ function clearPushMove(numMoved: number): void {
   }
 }
 
-/** Whether a pusher goes by ent whatever happens (SV_PushMove's movetype test) */
+/** Whether a pusher goes by ent whatever happens (svPushMove and svPushRotate) */
 function neverPushed(ent: Edict): boolean {
   return ent.v.movetype === MOVETYPE_PUSH ||
     ent.v.movetype === MOVETYPE_NONE ||
