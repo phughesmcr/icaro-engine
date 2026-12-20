@@ -29,7 +29,7 @@ const { svHullPointContents, svFindTouchedLeafs } = await import(
 const { pmHullPointContents } = await import(
   "../../../src/sim/pmove/pmove.ts"
 );
-const { Edict } = await import("../../../src/vm/progs.ts");
+const { Edict } = await import("../../../src/vm/edict_mem.ts");
 const sky = await import("../../../src/render/sky_chain.ts");
 await import("../../support/model_bind.ts");
 

@@ -73,19 +73,17 @@ import {
 } from "../../vm/opcodes.ts";
 import { edAlloc, edFree } from "../../vm/edict.ts";
 import { prRunError } from "../../vm/exec.ts";
+import { prEdictNum, prGlobalEdict } from "../../vm/edict_mem.ts";
 import {
-  prEdictNum,
-  prGlobalEdict,
   prGlobalFloat,
   prGlobalInt,
-  prGlobalString,
   prGlobalStruct,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   qcvm,
 } from "../../vm/progs.ts";
+import { prGlobalString, prSetTempString } from "../../vm/progs_strings.ts";
 import { cls } from "../session.ts";
 
 type Builtin = () => void;

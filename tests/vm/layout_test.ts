@@ -40,11 +40,11 @@ import {
 import {
   clQcvm,
   prClearProgs,
-  prEdictToProg,
   prProfile,
   prSwitchQCVM,
   qcvm,
 } from "../../src/vm/progs.ts";
+import { prEdictToProg } from "../../src/vm/edict_mem.ts";
 import { ENTVARS_COUNT } from "../../src/vm/entvars.ts";
 import { ProgsWriter } from "../support/synthetic_progs.ts";
 

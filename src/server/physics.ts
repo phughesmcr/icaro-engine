@@ -20,11 +20,10 @@ import {
   type Edict,
   prEdictNum,
   prEdictToProg,
-  prGlobalStruct,
   prNextEdict,
   prProgToEdict,
-  qcvm,
-} from "../vm/progs.ts";
+} from "../vm/edict_mem.ts";
+import { prGlobalStruct, qcvm } from "../vm/progs.ts";
 
 import { prExtfields } from "../vm/edict.ts";
 import { prExtfuncs } from "../vm/progs_init.ts";

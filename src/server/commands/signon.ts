@@ -36,9 +36,9 @@ import {
 import {
   prEdictNum,
   prEdictToProg,
-  prGlobalStruct,
   prNumForEdict,
-} from "../../vm/progs.ts";
+} from "../../vm/edict_mem.ts";
+import { prGlobalStruct } from "../../vm/progs.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import { prParmKey } from "../../vm/progdefs.ts";
 import { edNewString } from "../../vm/edict_text.ts";

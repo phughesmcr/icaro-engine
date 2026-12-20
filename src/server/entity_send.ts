@@ -61,7 +61,8 @@ import {
   MOVETYPE_NOCLIP,
 } from "../sim/edict_constants.ts";
 import { prExtfields } from "../vm/edict.ts";
-import { type Edict, prEdictToProg, qcvm } from "../vm/progs.ts";
+import { type Edict, prEdictToProg } from "../vm/edict_mem.ts";
+import { qcvm } from "../vm/progs.ts";
 import { svNoDrawToClient, svTouchesPVS } from "./pvs.ts";
 import { svCsqcActive, svCsqcIsEntity } from "./csqc.ts";
 import { svPlayerTickOrigin } from "./client_move.ts";

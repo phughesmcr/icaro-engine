@@ -19,14 +19,14 @@ import {
   OFS_PARM2,
   OFS_RETURN,
 } from "../../../src/vm/opcodes.ts";
+import { prEdictToProg } from "../../../src/vm/edict_mem.ts";
 import {
-  prEdictToProg,
   prGetString,
   prSetStringsData,
-  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../../src/vm/progs.ts";
+} from "../../../src/vm/progs_strings.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 
 // A model of two faces: a 64x64 floor at z = 0 facing up (surface 0), and the

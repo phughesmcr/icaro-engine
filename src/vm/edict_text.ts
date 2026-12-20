@@ -32,19 +32,20 @@ import {
 } from "./opcodes.ts";
 import {
   Edict,
-  EdictFieldAccessor,
-  prAppendString,
   prEdictNum,
   prEdicts,
   prEdictToProg,
-  prGetString,
+  typeSize,
+} from "./edict_mem.ts";
+import {
+  EdictFieldAccessor,
   prGlobalStruct,
   prHostError,
   qcvm,
   serverSkill,
   svServer,
-  typeSize,
 } from "./progs.ts";
+import { prAppendString, prGetString } from "./progs_strings.ts";
 import { prExecuteProgram } from "./exec.ts";
 import { edPrint, prUglyValueString } from "./value_print.ts";
 import {

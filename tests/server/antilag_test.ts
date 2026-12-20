@@ -40,7 +40,7 @@ async function withPlayers(fn) {
   const s = await setup();
   const { sv, svs } = s;
   assert(svs.maxclients >= 2, "players " + svs.maxclients);
-  const { prGetString } = await import("../../src/vm/progs.ts");
+  const { prGetString } = await import("../../src/vm/progs_strings.ts");
   let start = null;
   for (let i = 1; i < sv.numEdicts; i++) {
     const e = sv.edicts[i];

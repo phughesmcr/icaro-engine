@@ -23,7 +23,7 @@ const {
 } = await import("../../../src/fx/particle_script.ts");
 const { comAddVirtualFile } = await import("../../../src/fs/game_files.ts");
 const { qcvm } = await import("../../../src/vm/progs.ts");
-const { prSetStringsData } = await import("../../../src/vm/progs.ts");
+const { prSetStringsData } = await import("../../../src/vm/progs_strings.ts");
 const { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3, OFS_RETURN } = await import(
   "../../../src/vm/opcodes.ts"
 );

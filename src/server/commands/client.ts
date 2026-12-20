@@ -11,7 +11,8 @@ import {
   svc_updatename,
 } from "../../net/protocol/protocol_defs.ts";
 import { VERSION } from "../../sim/limits.ts";
-import { prGetString, prGlobalStruct } from "../../vm/progs.ts";
+import { prGetString } from "../../vm/progs_strings.ts";
+import { prGlobalStruct } from "../../vm/progs.ts";
 import { edNewString } from "../../vm/edict_text.ts";
 import { cvarVariableString, cvarVariableValue } from "../../console/cvar.ts";
 import { netState } from "../../net/globals.ts";

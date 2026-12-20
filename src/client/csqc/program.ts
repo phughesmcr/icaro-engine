@@ -85,23 +85,25 @@ import {
 import {
   type Builtin,
   clQcvm,
-  prAppendString,
   prClearProgs,
-  prEdictNum,
-  prGetString,
   prGlobalFloat,
-  prGlobalString,
   prGlobalStruct,
   prGlobalVector,
   prHostError,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   prSwitchQCVM,
   qcvm,
-  STRINGTEMP_LENGTH,
   svQcvm,
 } from "../../vm/progs.ts";
+import {
+  prAppendString,
+  prGetString,
+  prGlobalString,
+  prSetTempString,
+  STRINGTEMP_LENGTH,
+} from "../../vm/progs_strings.ts";
+import { prEdictNum } from "../../vm/edict_mem.ts";
 import {
   GAME_COOP,
   GAME_DEATHMATCH,

@@ -23,15 +23,17 @@ import {
 import {
   prGlobalFloat,
   prGlobalInt,
-  prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   type Qcvm,
   qcvm,
-  STRINGTEMP_LENGTH,
 } from "./progs.ts";
+import {
+  prGlobalString,
+  prSetTempString,
+  STRINGTEMP_LENGTH,
+} from "./progs_strings.ts";
 
 /** Buffers a program may hold (QSS: `NUMSTRINGBUFS`) */
 export const MAX_STRBUFS = 64;

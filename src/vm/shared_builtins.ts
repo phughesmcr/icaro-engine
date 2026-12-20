@@ -26,18 +26,17 @@ import { pfFixme, pfVarString } from "./builtins/core.ts";
 import { edFindFunctionIndex } from "./edict.ts";
 import { edPrintEdicts, edPrintNum } from "./edict_text.ts";
 import { prExecuteProgram } from "./exec.ts";
+import { prGlobalEdictNum } from "./edict_mem.ts";
 import {
-  prGlobalEdictNum,
   prGlobalFloat,
   prGlobalInt,
-  prGlobalString,
   prGlobalStruct,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   qcvm,
 } from "./progs.ts";
+import { prGlobalString, prSetTempString } from "./progs_strings.ts";
 /** @see WinQuake/pr_cmds.c PF_coredump */
 export function pfCoredump(): void {
   edPrintEdicts();

@@ -69,25 +69,29 @@ import * as pf from "../../vm/builtins/core.ts";
 import {
   type Builtin,
   clQcvm,
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalStruct,
+  prGlobalVector,
+  prSetGlobalFloat,
+  prSetGlobalInt,
+  qcvm,
+} from "../../vm/progs.ts";
+import {
   type Edict,
-  prAppendString,
   prEdictNum,
   prEdicts,
   prEdictTable,
   prEdictToProg,
   prGlobalEdict,
-  prGlobalFloat,
-  prGlobalInt,
-  prGlobalString,
-  prGlobalStruct,
-  prGlobalVector,
   prProgToEdict,
   prReturnEdict,
-  prSetGlobalFloat,
-  prSetGlobalInt,
+} from "../../vm/edict_mem.ts";
+import {
+  prAppendString,
+  prGlobalString,
   prSetTempString,
-  qcvm,
-} from "../../vm/progs.ts";
+} from "../../vm/progs_strings.ts";
 import { MOVE_NORMAL, Trace } from "../../sim/trace.ts";
 import {
   AREA_NODES,

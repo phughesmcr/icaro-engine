@@ -43,7 +43,6 @@ import { PS_BOX } from "../../../src/net/protocol/protocol_defs.ts";
 import { CONTENTS_LADDER } from "../../../src/sim/model/bspfile.ts";
 import {
   clQcvm,
-  prAppendString,
   prGlobalFloat,
   prGlobalInt,
   prGlobalStruct,
@@ -52,6 +51,7 @@ import {
   prSetGlobalInt,
   prSwitchQCVM,
 } from "../../../src/vm/progs.ts";
+import { prAppendString } from "../../../src/vm/progs_strings.ts";
 import { cl, clEntities, cls } from "../../../src/client/session.ts";
 import { clIcaro } from "../../../src/client/net/parse/state.ts";
 import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";

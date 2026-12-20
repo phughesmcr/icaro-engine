@@ -18,11 +18,8 @@ import {
   prAllocEdicts,
   prFindSupportedEffects,
 } from "../../src/vm/progs_init.ts";
-import {
-  EdictFieldAccessor,
-  prSetStringsData,
-  qcvm,
-} from "../../src/vm/progs.ts";
+import { EdictFieldAccessor, qcvm } from "../../src/vm/progs.ts";
+import { prSetStringsData } from "../../src/vm/progs_strings.ts";
 import { Client, sv, svs } from "../../src/server/state.ts";
 import {
   EF_QEX_CANDLELIGHT,

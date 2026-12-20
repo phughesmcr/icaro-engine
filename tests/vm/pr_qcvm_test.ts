@@ -55,22 +55,22 @@ import { prHeapAlloc, prPtrGetInt, prPtrSetInt } from "../../src/vm/pointer.ts";
 import {
   clQcvm,
   prClearProgs,
-  prEdictNum,
-  prEdicts,
-  prEdictTable,
-  prGetString,
   prGlobalStruct,
   prGlobalVector,
   progsDeps,
   prProfile,
   prSwitchQCVM,
-  prUnzoneString,
-  prZoneString,
   qcvm,
   svQcvm,
   svServer,
   svServerStatic,
 } from "../../src/vm/progs.ts";
+import { prEdictNum, prEdicts, prEdictTable } from "../../src/vm/edict_mem.ts";
+import {
+  prGetString,
+  prUnzoneString,
+  prZoneString,
+} from "../../src/vm/progs_strings.ts";
 import { serverState } from "../support/server_state.ts";
 import { parm, ProgsWriter } from "../support/synthetic_progs.ts";
 

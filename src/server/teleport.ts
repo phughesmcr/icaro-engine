@@ -29,7 +29,7 @@
  * @module
  */
 
-import type { Edict } from "../vm/progs.ts";
+import type { Edict } from "../vm/edict_mem.ts";
 import {
   msgWriteAngle,
   msgWriteByte,

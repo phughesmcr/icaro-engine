@@ -17,10 +17,10 @@ import {
   prAppendString,
   prClearZoneStrings,
   prSetStringsData,
-  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../src/vm/progs.ts";
+} from "../../src/vm/progs_strings.ts";
+import { qcvm } from "../../src/vm/progs.ts";
 import { svs } from "../../src/server/state.ts";
 import { svc_centerprint, svc_print } from "../../src/games/shared/protocol.ts";
 import { serverState } from "../support/server_state.ts";

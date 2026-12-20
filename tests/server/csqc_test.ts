@@ -38,13 +38,9 @@ import {
   prLoadProgs,
 } from "../../src/vm/progs_init.ts";
 import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
-import {
-  prEdictToProg,
-  prGetString,
-  prProfile,
-  prSetStringsData,
-  qcvm,
-} from "../../src/vm/progs.ts";
+import { prEdictToProg } from "../../src/vm/edict_mem.ts";
+import { prGetString, prSetStringsData } from "../../src/vm/progs_strings.ts";
+import { prProfile, qcvm } from "../../src/vm/progs.ts";
 import { serverState } from "../support/server_state.ts";
 import {
   Client,

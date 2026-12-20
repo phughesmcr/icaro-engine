@@ -12,12 +12,8 @@ import {
 import { ComParser, qAtof } from "../../util/tokenize.ts";
 import { conDPrintf, conPrintf } from "../../console/print.ts";
 import { MAX_LIGHTSTYLES, SAVEGAME_COMMENT_LENGTH } from "../../sim/limits.ts";
-import {
-  prEdictNum,
-  prGlobalStruct,
-  progsDeps,
-  serverSkill,
-} from "../../vm/progs.ts";
+import { prEdictNum } from "../../vm/edict_mem.ts";
+import { prGlobalStruct, progsDeps, serverSkill } from "../../vm/progs.ts";
 import { edClearEdict } from "../../vm/edict.ts";
 import {
   edParseEdictFromParser,

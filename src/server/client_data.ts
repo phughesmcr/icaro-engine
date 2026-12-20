@@ -41,13 +41,9 @@ import {
 import { svs, svUser } from "./state.ts";
 import { FL_ONGROUND } from "../sim/edict_constants.ts";
 import { prExtfields } from "../vm/edict.ts";
-import {
-  type Edict,
-  prGetString,
-  prHostError,
-  prProgToEdict,
-  qcvm,
-} from "../vm/progs.ts";
+import { type Edict, prProgToEdict } from "../vm/edict_mem.ts";
+import { prGetString } from "../vm/progs_strings.ts";
+import { prHostError, qcvm } from "../vm/progs.ts";
 import { svSetIdealPitch } from "./client_think.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { svModelIndex } from "./precache.ts";

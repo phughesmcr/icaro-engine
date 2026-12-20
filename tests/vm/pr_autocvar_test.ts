@@ -28,14 +28,13 @@ import {
 import {
   clQcvm,
   prClearProgs,
-  prEdictNum,
-  prEdictToProg,
-  prGetString,
   prProfile,
   prSwitchQCVM,
   qcvm,
   svQcvm,
 } from "../../src/vm/progs.ts";
+import { prEdictNum, prEdictToProg } from "../../src/vm/edict_mem.ts";
+import { prGetString } from "../../src/vm/progs_strings.ts";
 import { serverState } from "../support/server_state.ts";
 import {
   cvarFindVar,

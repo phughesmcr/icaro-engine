@@ -10,11 +10,9 @@ import {
   type Edict,
   prEdictToProg,
   prGlobalEdict,
-  prGlobalStruct,
-  prGlobalVector,
   prNumForEdict,
-  qcvm,
-} from "../vm/progs.ts";
+} from "../vm/edict_mem.ts";
+import { prGlobalStruct, prGlobalVector, qcvm } from "../vm/progs.ts";
 import {
   DEF_SAVEGLOBAL,
   ev_float,

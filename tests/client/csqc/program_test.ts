@@ -170,11 +170,11 @@ import {
   progsDeps,
   progsInstall,
   prProfile,
-  prSetStringsData,
   prSwitchQCVM,
   qcvm,
   svQcvm,
 } from "../../../src/vm/progs.ts";
+import { prSetStringsData } from "../../../src/vm/progs_strings.ts";
 import {
   comAddVirtualFile,
   comFindFile,
@@ -4170,9 +4170,7 @@ Deno.test("csqc skins: an entity wears what setcustomskin and applycustomskin gi
 // the connected server and on the game connection
 
 async function withPacketConnection(fn) {
-  const { prAppendString } = await import(
-    "../../../src/vm/progs.ts"
-  );
+  const { prAppendString } = await import("../../../src/vm/progs_strings.ts");
   const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
   const saved = [cls.state, cls.signon, cls.demoplayback, cls.netcon];
   const realtime = hostTiming.realtime;

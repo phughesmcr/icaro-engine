@@ -33,17 +33,16 @@ import {
   OFS_PARM4,
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
+import { type Edict, prGlobalEdictNum } from "../../vm/edict_mem.ts";
 import {
-  type Edict,
-  prGlobalEdictNum,
   prGlobalFloat,
   prGlobalInt,
-  prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
   qcvm,
   svServer,
 } from "../../vm/progs.ts";
+import { prGlobalString } from "../../vm/progs_strings.ts";
 import { prRunError } from "../../vm/exec.ts";
 import { pr_checkextension } from "../../vm/progs_init.ts";
 import { prExtfields } from "../../vm/edict.ts";

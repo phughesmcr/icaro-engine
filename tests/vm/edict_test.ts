@@ -27,17 +27,10 @@ import {
   prUglyValueString,
   prValueString,
 } from "../../src/vm/value_print.ts";
-import {
-  clQcvm,
-  prEdictNum,
-  prGetString,
-  prNumForEdict,
-  progsDeps,
-  prSetStringsData,
-  prSwitchQCVM,
-  qcvm,
-} from "../../src/vm/progs.ts";
-import * as pr from "../../src/vm/progs.ts";
+import { clQcvm, progsDeps, prSwitchQCVM, qcvm } from "../../src/vm/progs.ts";
+import { prEdictNum, prNumForEdict } from "../../src/vm/edict_mem.ts";
+import { prGetString, prSetStringsData } from "../../src/vm/progs_strings.ts";
+import * as pr from "../../src/vm/progs_strings.ts";
 import { serverState } from "../support/server_state.ts";
 // registers the effect keys' hook
 import "../../src/server/builtins/particles.ts";

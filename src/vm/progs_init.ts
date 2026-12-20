@@ -29,27 +29,31 @@ import {
 import type { ProgsProfile } from "../game-api/game_module.ts";
 import {
   clQcvm,
-  Edict,
   EdictFieldAccessor,
-  type EdictRows,
-  prAppendString,
   prClearProgs,
-  prClearZoneStrings,
-  prEdicts,
-  prEdictTable,
-  prGetString,
   prHostError,
   prProfile,
-  prSetStringsData,
   prSwitchQCVM,
+  qcvm,
+  svQcvm,
+} from "./progs.ts";
+import {
+  Edict,
+  type EdictRows,
+  prEdicts,
+  prEdictTable,
+  type WordBlock,
+} from "./edict_mem.ts";
+import {
+  prAppendString,
+  prClearZoneStrings,
+  prGetString,
+  prSetStringsData,
   prUnzoneString,
   prZoneString,
-  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-  svQcvm,
-  type WordBlock,
-} from "./progs.ts";
+} from "./progs_strings.ts";
 import { prStrbufRestoreTable0, prStrbufTable0 } from "./string_buffer.ts";
 import {
   MappedFieldAccessor,

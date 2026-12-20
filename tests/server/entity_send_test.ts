@@ -10,7 +10,7 @@ import {
   msgReadShort,
   msgState,
 } from "../../src/net/msg_read.ts";
-import { MAX_ENT_LEAFS, prEdictToProg } from "../../src/vm/progs.ts";
+import { MAX_ENT_LEAFS, prEdictToProg } from "../../src/vm/edict_mem.ts";
 import {
   CM_ANGLE1,
   CM_ANGLE2,

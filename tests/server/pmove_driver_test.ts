@@ -15,9 +15,8 @@ await serverRealm({ map: "start" });
 const { sv, svs } = await import("../../src/server/state.ts");
 const { svLinkEdict } = await import("../../src/sim/world.ts");
 const { edAlloc, edFree } = await import("../../src/vm/edict.ts");
-const { prEdictNum, prEdictToProg, prGetString } = await import(
-  "../../src/vm/progs.ts"
-);
+const { prEdictNum, prEdictToProg } = await import("../../src/vm/edict_mem.ts");
+const { prGetString } = await import("../../src/vm/progs_strings.ts");
 const { svBuildPhysents, svPmove } = await import(
   "../../src/server/pmove_driver.ts"
 );

@@ -11,19 +11,15 @@ import { conPrintf } from "../console/print.ts";
 import {
   LOCALSTACK_SIZE,
   MAX_STACK_DEPTH,
-  PRBadEdictError,
-  prEdictTable,
-  prGetString,
   prGlobalStruct,
   prHostError,
-  prProgToEdict,
-  prStrcmpOfs,
-  prStringIsEmpty,
   PRVectorRangeError,
   type Qcvm,
   qcvm,
   svServer,
 } from "./progs.ts";
+import { PRBadEdictError, prEdictTable, prProgToEdict } from "./edict_mem.ts";
+import { prGetString, prStrcmpOfs, prStringIsEmpty } from "./progs_strings.ts";
 import {
   OFS_PARM0,
   OFS_RETURN,

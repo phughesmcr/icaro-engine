@@ -26,14 +26,13 @@ import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { OFS_PARM0, OFS_RETURN, OP_DONE } from "../../../src/vm/opcodes.ts";
 import {
   clQcvm,
-  prAppendString,
-  prGetString,
   prGlobalFloat,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSwitchQCVM,
 } from "../../../src/vm/progs.ts";
+import { prAppendString, prGetString } from "../../../src/vm/progs_strings.ts";
 import {
   D2D_B_BLEND,
   D2D_BATCH_INTS,

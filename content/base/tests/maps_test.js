@@ -24,7 +24,8 @@ import { cvarRegisterVariable } from "../../../src/console/cvar.ts";
 import { serverState } from "../../../tests/support/server_state.ts";
 import { memoryInit } from "../../../src/console/flush_command.ts";
 import { prInit } from "../../../src/vm/progs_init.ts";
-import { prGetString, qcvm } from "../../../src/vm/progs.ts";
+import { prGetString } from "../../../src/vm/progs_strings.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import {
   prInitBuiltins,
   prInitProgsBuiltins,

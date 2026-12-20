@@ -27,13 +27,9 @@ import { svMoveInto } from "../../../src/sim/world.ts";
 import { edFindField } from "../../../src/vm/edict.ts";
 import { prExecuteProgram } from "../../../src/vm/exec.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../../src/vm/opcodes.ts";
-import {
-  prEdictToProg,
-  prGetString,
-  prGlobalVector,
-  prProgToEdict,
-  qcvm,
-} from "../../../src/vm/progs.ts";
+import { prEdictToProg, prProgToEdict } from "../../../src/vm/edict_mem.ts";
+import { prGetString } from "../../../src/vm/progs_strings.ts";
+import { prGlobalVector, qcvm } from "../../../src/vm/progs.ts";
 import { sv } from "../../../src/server/state.ts";
 import { Pak_Write } from "../../../tools/formats/pak.js";
 import { Room_Build, Room_Parse } from "../../base/gen/room.js";

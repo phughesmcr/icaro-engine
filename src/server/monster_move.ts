@@ -24,9 +24,11 @@ import {
   type Edict,
   prBuiltinEdict,
   prEdictToProg,
+  prProgToEdict,
+} from "../vm/edict_mem.ts";
+import {
   prGlobalFloat,
   prGlobalStruct,
-  prProgToEdict,
   prSetGlobalFloat,
 } from "../vm/progs.ts";
 

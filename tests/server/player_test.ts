@@ -19,7 +19,7 @@ import {
   prEdictToProg,
   prNumForEdict,
   prProgToEdict,
-} from "../../src/vm/progs.ts";
+} from "../../src/vm/edict_mem.ts";
 import {
   SOLID_BBOX,
   SOLID_SLIDEBOX,

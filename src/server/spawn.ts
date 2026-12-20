@@ -41,14 +41,9 @@ import { modForName } from "../sim/model/load.ts";
 import { edClearEdict, edMaxEdicts, nomonsters } from "../vm/edict.ts";
 import { edLoadFromFile, edNewString } from "../vm/edict_text.ts";
 import { prAllocEdicts, prLoadProgs } from "../vm/progs_init.ts";
-import {
-  prEdictNum,
-  prGetString,
-  prGlobalStruct,
-  progsDeps,
-  qcvm,
-  serverSkill,
-} from "../vm/progs.ts";
+import { prEdictNum } from "../vm/edict_mem.ts";
+import { prGetString } from "../vm/progs_strings.ts";
+import { prGlobalStruct, progsDeps, qcvm, serverSkill } from "../vm/progs.ts";
 import { svClearWorld } from "../sim/world.ts";
 import { svClearPhysicsScratch, svPhysics } from "./physics.ts";
 import { svPmoveNewLevel } from "./pmove_driver.ts";

@@ -14,11 +14,12 @@ import { DDef, DFunction } from "./opcodes.ts";
 import {
   edGrowEdicts,
   Edict,
-  type ExtFields,
   prEdictNum,
   prEdicts,
   prEdictTable,
-  prGetString,
+} from "./edict_mem.ts";
+import {
+  type ExtFields,
   prGlobalStruct,
   prHostError,
   type PrIndex,
@@ -27,6 +28,7 @@ import {
   svServer,
   svServerStatic,
 } from "./progs.ts";
+import { prGetString } from "./progs_strings.ts";
 
 /** What loading and freeing edicts calls up into the server. */
 export interface EdictDeps {

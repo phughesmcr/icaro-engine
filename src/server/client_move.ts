@@ -32,7 +32,8 @@ import { svInputStep, svRunClientCommandStep } from "./qc_overrides.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { prExtfields } from "../vm/edict.ts";
 import { prExtfuncs } from "../vm/progs_init.ts";
-import { type Edict, qcvm } from "../vm/progs.ts";
+import { type Edict } from "../vm/edict_mem.ts";
+import { qcvm } from "../vm/progs.ts";
 import type { Client } from "./state.ts";
 import {
   localClientPort,

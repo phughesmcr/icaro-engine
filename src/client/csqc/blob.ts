@@ -30,10 +30,10 @@ import {
   type Builtin,
   prGlobalFloat,
   prGlobalInt,
-  prGlobalString,
   prSetGlobalInt,
   qcvm,
 } from "../../vm/progs.ts";
+import { prGlobalString } from "../../vm/progs_strings.ts";
 import { csqcLocalInfo, csqcSetLocalInfo } from "./info.ts";
 
 /** The most bytes `setlocaluserinfoblob` reads */

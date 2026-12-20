@@ -19,7 +19,7 @@ import { svMoveInto } from "../sim/world.ts";
 import { svRunPlayerPhysics } from "./qc_overrides.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { prExtfuncs } from "../vm/progs_init.ts";
-import { type Edict } from "../vm/progs.ts";
+import { type Edict } from "../vm/edict_mem.ts";
 import type { Client } from "./state.ts";
 import { sv } from "./state.ts";
 import {

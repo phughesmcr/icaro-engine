@@ -16,12 +16,12 @@
 import {
   edBlock,
   type Edict,
-  type EdictTable,
   prEdictNum,
   prEdicts,
   prEdictTable,
-  prStrcmpOfs,
-} from "./progs.ts";
+} from "./edict_mem.ts";
+import { type EdictTable } from "./progs.ts";
+import { prStrcmpOfs } from "./progs_strings.ts";
 
 /**
  * How many rows, from 0, a search may read from the table's block: 0 for a

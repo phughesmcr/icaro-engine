@@ -30,12 +30,11 @@ import { OFS_PARM0, OFS_PARM1, OFS_PARM3, OFS_RETURN } from "../opcodes.ts";
 import { prWildcmp } from "../string_buffer.ts";
 import {
   prGlobalFloat,
-  prGlobalString,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   qcvm,
 } from "../progs.ts";
+import { prGlobalString, prSetTempString } from "../progs_strings.ts";
 import { prOpenText } from "./files.ts";
 
 /** Searches open at once (Quakespasm-Spiked's `searches[16]`) */

@@ -4,14 +4,8 @@
  * its own move state, and the physents a pmove step moves against.
  */
 
-import {
-  type Edict,
-  prEdictNum,
-  prEdictToProg,
-  prGlobalStruct,
-  prGlobalVector,
-  qcvm,
-} from "../vm/progs.ts";
+import { type Edict, prEdictNum, prEdictToProg } from "../vm/edict_mem.ts";
+import { prGlobalStruct, prGlobalVector, qcvm } from "../vm/progs.ts";
 import {
   BUTTON_JUMP,
   createMovevars,

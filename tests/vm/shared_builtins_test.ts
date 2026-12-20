@@ -15,15 +15,14 @@ import {
   OFS_PARM2,
   OFS_RETURN,
 } from "../../src/vm/opcodes.ts";
+import { prClearProgs, qcvm } from "../../src/vm/progs.ts";
 import {
-  prClearProgs,
   prGetString,
   prSetStringsData,
   prZoneString,
-  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../../src/vm/progs.ts";
+} from "../../src/vm/progs_strings.ts";
 import {
   pfArgescape,
   pfArgvEndIndex,

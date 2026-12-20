@@ -4,7 +4,8 @@
 // state are in this folder, one file per job; the ones Ironwail shares with its
 // client VM are in src/vm/builtins/core.ts.
 
-import { type Builtin, prGetString, qcvm } from "../../vm/progs.ts";
+import { type Builtin, qcvm } from "../../vm/progs.ts";
+import { prGetString } from "../../vm/progs_strings.ts";
 import {
   MAX_BUILTINS,
   pfAcos,

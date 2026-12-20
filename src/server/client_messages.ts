@@ -53,16 +53,15 @@ import {
 import { CLIENT_COMMAND_SIZE, prExtfuncs } from "../vm/progs_init.ts";
 import { edFindFunctionIndex } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
+import { prEdictNum, prEdictToProg } from "../vm/edict_mem.ts";
 import {
-  prEdictNum,
-  prEdictToProg,
   prGlobalFloat,
   prGlobalStruct,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   qcvm,
 } from "../vm/progs.ts";
+import { prSetTempString } from "../vm/progs_strings.ts";
 import type { Client } from "./state.ts";
 import { svClientPrintf } from "./messages.ts";
 import { CSDOWNLOAD_NONE, CSDOWNLOAD_REFUSE, sv, svUser } from "./state.ts";

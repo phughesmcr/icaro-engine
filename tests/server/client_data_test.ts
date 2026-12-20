@@ -11,7 +11,8 @@ import {
 } from "../../src/net/msg_read.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import { SizeBuf, szAlloc } from "../../src/net/sizebuf.ts";
-import { Edict, progsDeps, qcvm } from "../../src/vm/progs.ts";
+import { Edict } from "../../src/vm/edict_mem.ts";
+import { progsDeps, qcvm } from "../../src/vm/progs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
   SU_AMMO2,

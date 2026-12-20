@@ -45,13 +45,9 @@ import {
   hullRecursiveCheck,
 } from "./hull.ts";
 import type { prExecuteProgram } from "../vm/exec.ts";
-import type {
-  Edict,
-  prEdictToProg,
-  prGetString,
-  prGlobalStruct,
-  prProgToEdict,
-} from "../vm/progs.ts";
+import type { Edict, prEdictToProg, prProgToEdict } from "../vm/edict_mem.ts";
+import type { prGetString } from "../vm/progs_strings.ts";
+import type { prGlobalStruct } from "../vm/progs.ts";
 import {
   Hull,
   type LeafTable,

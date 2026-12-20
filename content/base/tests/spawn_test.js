@@ -8,7 +8,8 @@ import { assert, assertEqual } from "../../../tests/support/assert.ts";
 import { serverRealm, spawnMap } from "../../../tests/support/server_realm.ts";
 import { fileURLToPath } from "node:url";
 import { cvarSetValue } from "../../../src/console/cvar.ts";
-import { prGetString, qcvm } from "../../../src/vm/progs.ts";
+import { prGetString } from "../../../src/vm/progs_strings.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import { svs } from "../../../src/server/state.ts";
 import {
   guestEdict as player,

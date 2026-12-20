@@ -8,10 +8,9 @@ import {
   prBuiltinEdict,
   prEdictNum,
   prEdicts,
-  prGlobalStruct,
   prReturnEdict,
-  svServer,
-} from "../../vm/progs.ts";
+} from "../../vm/edict_mem.ts";
+import { prGlobalStruct, svServer } from "../../vm/progs.ts";
 import { svs } from "../state.ts";
 import { vectorAdd } from "../../sim/mathlib.ts";
 

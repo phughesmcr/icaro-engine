@@ -59,15 +59,17 @@ import { prStrbufOf, prStrbufPush } from "../string_buffer.ts";
 import {
   prGlobalFloat,
   prGlobalInt,
-  prGlobalString,
   prOnUnload,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   type Qcvm,
   qcvm,
-  STRINGTEMP_LENGTH,
 } from "../progs.ts";
+import {
+  prGlobalString,
+  prSetTempString,
+  STRINGTEMP_LENGTH,
+} from "../progs_strings.ts";
 
 /**
  * Bytes a program with a folder may keep in it: FTEQW has no such cap, and a

@@ -12,14 +12,14 @@ import {
   OFS_PARM2,
   OFS_RETURN,
 } from "../../vm/opcodes.ts";
+import { prGlobalEdict } from "../../vm/edict_mem.ts";
 import {
-  prGlobalEdict,
   prGlobalFloat,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
 } from "../../vm/progs.ts";
+import { prSetTempString } from "../../vm/progs_strings.ts";
 import {
   mod_brush,
   type Model,

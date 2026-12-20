@@ -50,16 +50,18 @@ import { pfJsonGetLength, pfJsonParse } from "../../../src/vm/json.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../../../src/vm/opcodes.ts";
 import {
   clQcvm,
-  prAppendString,
   prClearProgs,
-  prGetString,
-  prSetStringsData,
   prSwitchQCVM,
   qcvm,
-  STRINGTEMP_BUFFERS,
-  STRINGTEMP_LENGTH,
   svQcvm,
 } from "../../../src/vm/progs.ts";
+import {
+  prAppendString,
+  prGetString,
+  prSetStringsData,
+  STRINGTEMP_BUFFERS,
+  STRINGTEMP_LENGTH,
+} from "../../../src/vm/progs_strings.ts";
 import { USER_FILE_PREFIX } from "../../../src/console/console_host.ts";
 import {
   prHeapAlloc,

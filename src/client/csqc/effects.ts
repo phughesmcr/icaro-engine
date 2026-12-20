@@ -30,18 +30,19 @@ import {
 import { prRunError } from "../../vm/exec.ts";
 import {
   type Builtin,
-  prEdictNum,
-  prEdictToProg,
   prGlobalFloat,
   prGlobalInt,
-  prGlobalString,
   prGlobalVector,
-  prProgToEdict,
   prSetGlobalFloat,
   prSetGlobalInt,
-  prSetTempString,
   qcvm,
 } from "../../vm/progs.ts";
+import {
+  prEdictNum,
+  prEdictToProg,
+  prProgToEdict,
+} from "../../vm/edict_mem.ts";
+import { prGlobalString, prSetTempString } from "../../vm/progs_strings.ts";
 import { sLoadSound } from "../../audio/sample_cache.ts";
 import {
   sPrecacheSound,

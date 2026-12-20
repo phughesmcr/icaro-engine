@@ -49,7 +49,7 @@ const { edClearEdict, edFree, prExtfields } = await import(
   "../../src/vm/edict.ts"
 );
 const { prAllocEdicts } = await import("../../src/vm/progs_init.ts");
-const { prSetStringsData } = await import("../../src/vm/progs.ts");
+const { prSetStringsData } = await import("../../src/vm/progs_strings.ts");
 const { Client, sv, svs } = await import("../../src/server/state.ts");
 const { svEntScale, svWriteEntitiesToClient, svWritePlayersToClient } =
   await import("../../src/server/entity_send.ts");

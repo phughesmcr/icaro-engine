@@ -8,9 +8,9 @@ import {
   prGlobalStruct,
   progsDeps,
   prProfile,
-  prSetStringsData,
   qcvm,
 } from "../../src/vm/progs.ts";
+import { prSetStringsData } from "../../src/vm/progs_strings.ts";
 import {
   ev_function,
   OP_ADD_F,

@@ -34,20 +34,22 @@ import {
 } from "../opcodes.ts";
 import {
   clQcvm,
-  prGlobalEdictNum,
   prGlobalFloat,
   prGlobalInt,
-  prGlobalString,
   prGlobalStruct,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
+  qcvm,
+} from "../progs.ts";
+import { prGlobalEdictNum } from "../edict_mem.ts";
+import {
+  prGlobalString,
   prSetTempString,
   prUnzoneString,
   prZoneString,
-  qcvm,
   STRINGTEMP_LENGTH,
-} from "../progs.ts";
+} from "../progs_strings.ts";
 import { pfSprintfInternal, qFloatToInt } from "../qc_sprintf.ts";
 import { prRunError } from "../exec.ts";
 import { formatFloat32Fixed, pfFormat51f } from "../value_print.ts";

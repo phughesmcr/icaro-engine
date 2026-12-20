@@ -14,7 +14,8 @@ import {
   OFS_PARM2,
 } from "../../vm/opcodes.ts";
 import { edFindGlobal } from "../../vm/edict.ts";
-import { prGlobalFloat, prGlobalInt, prGlobalString } from "../../vm/progs.ts";
+import { prGlobalFloat, prGlobalInt } from "../../vm/progs.ts";
+import { prGlobalString } from "../../vm/progs_strings.ts";
 import { qFloatToInt } from "../../vm/qc_sprintf.ts";
 
 /** @see Ironwail Quake/pr_cmds.c PR_CustomStat */

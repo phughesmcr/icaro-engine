@@ -46,7 +46,9 @@ import {
 import { edFindField, edFindFunction } from "../../../src/vm/edict.ts";
 import { edParseEpair } from "../../../src/vm/edict_text.ts";
 import { edFieldAtOfs } from "../../../src/vm/value_print.ts";
-import { type Edict, prGetString, qcvm } from "../../../src/vm/progs.ts";
+import { type Edict } from "../../../src/vm/edict_mem.ts";
+import { prGetString } from "../../../src/vm/progs_strings.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import { sv } from "../../../src/server/state.ts";
 import { svLinkEdict } from "../../../src/sim/world.ts";
 import { devMatches } from "./cvars.ts";

@@ -14,7 +14,7 @@ const cmd_state = await import("../../../src/console/cmd_state.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const { hostShutdownServer } = await import("../../../src/host/abort.ts");
 const pr_edict = await import("../../../src/vm/progs_init.ts");
-const progs = await import("../../../src/vm/progs.ts");
+const edict_mem = await import("../../../src/vm/edict_mem.ts");
 const server_init = await import("../../../src/server/server_init.ts");
 const model_mod = await import("../../../src/sim/model/load.ts");
 const server = await import("../../../src/server/state.ts");
@@ -42,7 +42,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     c.message.data = c.msgbuf;
     c.message.maxsize = c.msgbuf.length;
     c.message.allowoverflow = true;
-    c.edict = progs.prEdictNum(1);
+    c.edict = edict_mem.prEdictNum(1);
     // not a guest (hostClientIsGuest): guests get no cheats
     c.privileged = true;
     svUser.svPlayer = c.edict;

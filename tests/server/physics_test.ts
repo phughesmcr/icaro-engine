@@ -2,7 +2,9 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
-import { Edict, prSetStringsData, qcvm } from "../../src/vm/progs.ts";
+import { Edict } from "../../src/vm/edict_mem.ts";
+import { prSetStringsData } from "../../src/vm/progs_strings.ts";
+import { qcvm } from "../../src/vm/progs.ts";
 import {
   svAddGravity,
   svCheckWater,
