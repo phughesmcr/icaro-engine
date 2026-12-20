@@ -34,7 +34,7 @@ export function cbufInit(): void {
  * @see WinQuake/cmd.c Cbuf_AddText
  */
 export function cbufAddText(text: string, source = "console"): void {
-  defaultConsole.cmds.cbuf.addText(text, source);
+  defaultConsole.cmds.addText(text, source);
 }
 
 /**
