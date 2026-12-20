@@ -1333,7 +1333,7 @@ function inIsMac(): boolean {
  * takes it from SDL text input. A printable ASCII code; 0 when the press types
  * nothing (a character outside ASCII, a dead key); undefined when the browser
  * says nothing useful (a named key, or a Ctrl, Alt or Cmd chord), which leaves
- * KeySystem to build it from the key and Shift. AltGr (Ctrl+Alt on Windows)
+ * `keyEvent` to build it from the key and Shift. AltGr (Ctrl+Alt on Windows)
  * types, and so does Option on a Mac. While the Keys menu waits for a key, the place is bound, so the
  * character is the place.
  */
