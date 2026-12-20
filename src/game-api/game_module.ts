@@ -131,7 +131,7 @@ export interface GameManifest {
    * not its directory, so Quake's mods share Quake's.
    */
   readonly protocolId: string;
-  /** default.cfg text for a pak that has none (cmd_system.ts #exec) */
+  /** default.cfg text for a pak that has none (cmd_cmds.ts exec) */
   readonly defaultCfg: string | null;
   /**
    * The part of the QuakeC profile a realm with a client reads too: CSQC's

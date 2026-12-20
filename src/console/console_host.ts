@@ -28,7 +28,8 @@ import {
 } from "./console_draw.ts";
 import { Cvar, cvarFindVar, cvarRegisterVariable } from "./cvar_registry.ts";
 import { cvarState } from "./cvar_state.ts";
-import type { CommandSystem } from "./cmd_system.ts";
+import { cmdAddCommand } from "./cmd_system.ts";
+import { cmdState } from "./cmd_state.ts";
 
 /**
  * Icaro only: the settings-store key prefix of the text files the player writes
@@ -106,20 +107,12 @@ interface ConExternalsResolved extends ConDrawExternals {
 
 /** Mutable per-instance runtime flags and hooks owned by `ConsoleHost`. */
 interface ConRuntimeState {
-  /** Private redraw-suppression guard for `safePrintf` (separate from `scrDisabledForLoading`). */
-  safePrint: boolean;
   /** Re-entrancy guard for `printf` -> `updateScreen`. */
   inUpdate: boolean;
   /** Web-only: `apps/headless/agent/types.ts` hook notified on every `print` call. */
   agentHook: ((txt: string) => void) | null;
   /** CSS pixels at the window top covered by touch controls (`touch.ts`). */
   notifyTopCss: number;
-}
-
-/** Required sibling subsystems injected into `ConsoleHost`. */
-interface ConsoleHostDeps {
-  /** Command system used for console command registration and tab completion. */
-  cmds: CommandSystem;
 }
 
 /** Minimal game-client callbacks invoked by `ConsoleHost`. */
@@ -149,14 +142,14 @@ interface ConsoleHostOptions {
 /**
  * Instantiable Quake developer console host (`WinQuake/console.c`). Wires its
  * own `ConsoleBuffer`, `TabCompleter`, `con_notifytime` cvar, and externals
- * directly to the injected `CommandSystem` and the cvar functions.
+ * directly to the command and cvar functions.
  */
 export class ConsoleHost {
   /** Backing `ConState` layout and initialization state. */
   readonly state: ConState;
   /** Scrollback ring buffer and notify timestamps owned by this host. */
   readonly buffer: ConsoleBuffer;
-  /** Tab completer wired directly to this host's `cmds`, the cvar table, and `safePrintf`. */
+  /** Tab completer wired directly to the command and cvar tables, and `safePrintf`. */
   readonly tab: TabCompleter;
   /** Resolved external draw/sound/clock callbacks. */
   readonly ext: ConExternalsResolved;
@@ -175,13 +168,11 @@ export class ConsoleHost {
   readonly maxcols = new Cvar("con_maxcols", "0", true);
   /** Key/edit-line state bound to this console host. */
   readonly keyState: KeyState;
-  readonly #cmds: CommandSystem;
   readonly #getGameClient: () => ConGameClient | null;
   readonly #setSetting: (key: string, value: string) => boolean;
 
-  /** Creates a `ConsoleHost` bound to `deps.cmds`. */
-  constructor(deps: ConsoleHostDeps, options: ConsoleHostOptions = {}) {
-    this.#cmds = deps.cmds;
+  /** Creates a `ConsoleHost` over fresh or injected state. */
+  constructor(options: ConsoleHostOptions = {}) {
     this.state = options.state ?? createConState();
     this.keyState = options.keyState ?? createKeyState();
     this.#getGameClient = options.getGameClient ?? (() => null);
@@ -211,7 +202,6 @@ export class ConsoleHost {
     };
     this.ext = ext;
     this.runtime = {
-      safePrint: false,
       inUpdate: false,
       agentHook: null,
       notifyTopCss: 0,
@@ -219,8 +209,8 @@ export class ConsoleHost {
     this.tab = new TabCompleter({
       findVar: (name: string) => cvarFindVar(name),
       cvars: () => cvarState.cvarVars.values(),
-      commands: () => this.#cmds.state.cmdFunctions.values(),
-      aliases: () => this.#cmds.state.cmdAlias.values(),
+      commands: () => cmdState.cmdFunctions.values(),
+      aliases: () => cmdState.cmdAlias.values(),
       listFiles: options.listFiles ?? (() => []),
       safePrintf: (fmt: string, ...args: unknown[]) =>
         this.safePrintf(fmt, ...args),
@@ -375,11 +365,11 @@ export class ConsoleHost {
     cvarRegisterVariable(this.notifyfadetime);
     cvarRegisterVariable(this.maxcols);
 
-    this.#cmds.addCommand("toggleconsole", () => this.toggleConsole());
-    this.#cmds.addCommand("messagemode", () => this.messageMode());
-    this.#cmds.addCommand("messagemode2", () => this.messageMode2());
-    this.#cmds.addCommand("clear", () => this.clear());
-    this.#cmds.addCommand("condump", () => this.dump());
+    cmdAddCommand("toggleconsole", () => this.toggleConsole());
+    cmdAddCommand("messagemode", () => this.messageMode());
+    cmdAddCommand("messagemode2", () => this.messageMode2());
+    cmdAddCommand("clear", () => this.clear());
+    cmdAddCommand("condump", () => this.dump());
     this.state.conInitialized = true;
   }
 
@@ -423,7 +413,7 @@ export class ConsoleHost {
     this.print(msg);
 
     // update the screen if the console is displayed
-    if (this.ext.cls.signon !== SIGNONS && this.runtime.safePrint === false) {
+    if (this.ext.cls.signon !== SIGNONS && this.state.conSafePrint === false) {
       // protect against infinite loop if something in scrUpdateScreen calls conPrintf
       if (this.runtime.inUpdate === false) {
         this.runtime.inUpdate = true;
@@ -449,12 +439,12 @@ export class ConsoleHost {
 
   /** Prints without triggering a screen redraw (WinQuake `Con_SafePrintf`). */
   safePrintf(...args: [fmt: string, ...unknown[]]): void {
-    const prev = this.runtime.safePrint;
-    this.runtime.safePrint = true;
+    const prev = this.state.conSafePrint;
+    this.state.conSafePrint = true;
     try {
       this.printf(...args);
     } finally {
-      this.runtime.safePrint = prev;
+      this.state.conSafePrint = prev;
     }
   }
 
@@ -528,7 +518,7 @@ export class ConsoleHost {
     this.buffer.cr = false;
     this.tab.reset();
     this.tab.clearList();
-    this.runtime.safePrint = false;
+    this.state.conSafePrint = false;
     this.runtime.inUpdate = false;
     this.runtime.agentHook = null;
     this.runtime.notifyTopCss = 0;
