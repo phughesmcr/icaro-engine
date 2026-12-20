@@ -169,7 +169,7 @@ function prStackTrace(): void {
   for (let i = prDepth; i >= 0; i--) {
     const f = prStack[i].f;
 
-    if (!f) {
+    if (f === null) {
       conPrintf("<NO FUNCTION>\n");
     } else {
       conPrintf("%12s : %s\n", prGetString(f.sFile), prGetString(f.sName));

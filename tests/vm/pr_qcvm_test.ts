@@ -19,6 +19,7 @@ import {
   OP_IF,
   OP_IFNOT,
   OP_LOADP_I,
+  OP_POP,
   OP_RETURN,
   OP_STORE_ENT,
   OP_STORE_F,
@@ -477,6 +478,9 @@ function badProgs() {
   fewGlobals.numglobals = 91;
   // nor the EntVars fields of an edict
   const fewFields = new ProgsWriter();
+  // an opcode the VM has no meaning for, in a version 7 progs
+  const badOpcode = new ProgsWriter();
+  badOpcode.function("f", {}, () => [[OP_POP], [OP_DONE]]);
 
   return [
     ["version", set(0, 8), "ABI set not supported"],
@@ -488,6 +492,11 @@ function badProgs() {
     ["string offset", set(40, 1 << 30), "truncated or malformed"],
     ["entity fields", set(56, 1 << 24), "truncated or malformed"],
     ["field def", saveglobal.build({ crc: CRC }), "DEF_SAVEGLOBAL"],
+    [
+      "opcode",
+      badOpcode.build({ crc: CRC, bits: 32 }),
+      "csprogs.dat: statement 1: opcode " + OP_POP + " is not supported\n",
+    ],
     [
       "few globals",
       fewGlobals.build({ crc: CRC }),
@@ -550,6 +559,8 @@ Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", (
         "string offset": malformed,
         "entity fields": malformed,
         "field def": "PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL",
+        opcode: "progs.dat statement 1: opcode " + OP_POP +
+          " is not supported",
         "few globals":
           "progs.dat has 91 globals, fewer than the 92 system globals",
         "few fields":

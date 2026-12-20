@@ -144,7 +144,7 @@ export function edictInstall(deps: EdictDeps): void {
 
 // Module state
 
-// Cvar stubs (will be replaced when cvar system is connected)
+// Cvars of this module, registered in prInit
 
 export const nomonsters = new Cvar("nomonsters", "0");
 
@@ -175,7 +175,8 @@ const saved2 = new Cvar("saved2", "0", true);
 const saved3 = new Cvar("saved3", "0", true);
 const saved4 = new Cvar("saved4", "0", true);
 
-// deathmatch cvar reference (stub)
+// The deathmatch cvar, given by the server's init (prSetDeathmatch) because
+// this module can't import the server; 0 until then
 let deathmatch: { value: number } = { value: 0 };
 
 export function prSetDeathmatch(dm: { value: number }): void {
@@ -802,7 +803,7 @@ export function edLoadFromFile(data: string | null): void {
   const currentSkill = serverSkill.current;
   prGlobalStruct().time = svServer().time;
 
-  if (data === null || data === undefined) {
+  if (data === null) {
     return;
   }
 
@@ -971,7 +972,9 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
 
   const file = prParseProgs(fileData, header);
   if (typeof file === "string") {
-    prHostError(file); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
+    // id: Sys_Error; Ironwail's Host_Error (deliberate deviation). Only an
+    // opcode error names no file; the other is C's own text.
+    prHostError(file.startsWith("statement ") ? "progs.dat " + file : file);
   }
   prInstallProgs(file);
 
@@ -1165,13 +1168,13 @@ function prAutoCvarChanged(variable: Cvar): void {
   }
 }
 
-/** Ironwail PR_LoadProgs's messages for the header CRCs it knows */
+/**
+ * Ironwail PR_LoadProgs's messages for the header CRCs it knows. Not its
+ * 22390 (full csqc) and 52195 (obsolete csqc): those are csprogs headers,
+ * which prHeaderKind runs, so no program gets here with them.
+ */
 function prUnsupportedCRC(crc: number): string {
   switch (crc) {
-    case 22390:
-      return " - full csqc is not supported";
-    case 52195:
-      return " - obsolete csqc is not supported";
     case 54730:
       return " - quakeworld gamecode is not supported";
     case 26940:
@@ -1344,7 +1347,7 @@ function prProfileF(): void {
       }
     }
 
-    if (best != null) {
+    if (best !== null) {
       if (num < 10) {
         conPrintf("%7i %s\n", best.profile, prGetString(best.sName));
       }

@@ -641,8 +641,11 @@ export function prSwitchQCVM(nvm: Qcvm | null): void {
 }
 
 /**
- * Ironwail pr_edict.c: unloads a VM, builtins included. The server's is never
- * cleared: svSpawnServer loads over it (prLoadProgs).
+ * Ironwail pr_edict.c: unloads a VM, resetting everything in its Qcvm, builtin
+ * table included (the caller sets the builtins again). What the builtins keep
+ * outside the Qcvm (files, searches, buffers, JSON) is not touched: callers
+ * clear it themselves. The server's VM is never cleared: svSpawnServer loads
+ * over it (prLoadProgs).
  * @see Ironwail Quake/pr_edict.c PR_ClearProgs
  */
 export function prClearProgs(vm: Qcvm): void {

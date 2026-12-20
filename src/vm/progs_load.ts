@@ -411,7 +411,7 @@ export function prParseProgs(
   );
   if (header.version === PROG_EXTENDEDVERSION) {
     const error = prExtendStatements(code);
-    if (error !== null) return "progs.dat " + error;
+    if (error !== null) return error; // the caller names the file
   } else {
     prHideExtendedOps(code);
   }

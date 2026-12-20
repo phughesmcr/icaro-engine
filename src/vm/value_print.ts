@@ -38,23 +38,121 @@ import {
 const float32Scratch = new Float32Array(1);
 const float32Bits = new Int32Array(float32Scratch.buffer);
 
-// Number of binary digits after the point in a finite float32's exact
-// value: 0 for integers and zeros
-function fractionBits(bits: number): number {
-  const exp = (bits >>> 23) & 0xff;
-  const mant = bits & 0x7fffff;
-  if (exp === 0) { // zero or subnormal: mant * 2^-149
-    return mant === 0 ? 0 : 149 - (31 - Math.clz32(mant & -mant));
+// The bits of a double, for fractionBits and the exact paths. DataView reads
+// big-endian whatever the host.
+const float64View = new DataView(new ArrayBuffer(8));
+
+function ctz32(x: number): number {
+  return 31 - Math.clz32(x & -x);
+}
+
+// Number of binary digits after the point in a finite non-negative double's
+// exact value: 0 for integers and zeros. A tie at decimal digit k needs
+// exactly k of them: the exact value has k decimals and the last is a 5.
+function fractionBits(a: number): number {
+  float64View.setFloat64(0, a);
+  const hi = float64View.getUint32(0);
+  const lo = float64View.getUint32(4);
+  const exp = hi >>> 20; // sign is clear
+  const mantHi = hi & 0xfffff;
+  if (exp === 0) { // zero or subnormal: mant * 2^-1074
+    if (lo !== 0) return 1074 - ctz32(lo);
+    return mantHi === 0 ? 0 : 1074 - 32 - ctz32(mantHi);
   }
-  const sig = mant | 0x800000; // value is sig * 2^(exp - 150)
-  const k = 150 - exp - (31 - Math.clz32(sig & -sig));
+  // value is sig * 2^(exp - 1075), sig having its bit 52 set
+  const tz = lo !== 0 ? ctz32(lo) : 32 + ctz32(mantHi | 0x100000);
+  const k = 1075 - exp - tz;
   return k > 0 ? k : 0;
+}
+
+// round-half-even(m * 2^e * 10^k), exactly (k may be negative)
+function scaledRound(m: bigint, e: number, k: number): bigint {
+  let num = m;
+  let den = 1n;
+  if (e > 0) num <<= BigInt(e);
+  else den <<= BigInt(-e);
+  if (k > 0) num *= 10n ** BigInt(k);
+  else if (k < 0) den *= 10n ** BigInt(-k);
+  let q = num / den;
+  const twice = (num - q * den) * 2n;
+  if (twice > den || (twice === den && (q & 1n) === 1n)) q++;
+  return q;
+}
+
+// a = m * 2^e with integer m, for a finite non-negative double
+function decompose(a: number): { m: bigint; e: number } {
+  float64View.setFloat64(0, a);
+  const hi = float64View.getUint32(0);
+  const lo = float64View.getUint32(4);
+  const exp = hi >>> 20;
+  const mant = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo);
+  if (exp === 0) return { m: mant, e: -1074 };
+  return { m: mant | (1n << 52n), e: exp - 1075 };
+}
+
+/** Longest %f precision the exact path takes: a double has at most 1074 decimals */
+export const FIXED_EXACT_MAX = 1100;
+
+/** Most digits after the point of %e that the exact path takes: a double has at most 767 significant digits */
+export const EXP_EXACT_MAX = 800;
+
+/**
+ * C's `printf("%.*f", prec, a)` of a finite, non-negative double, for
+ * 0 <= prec <= FIXED_EXACT_MAX, as glibc prints it: rounded from the exact
+ * binary value, an exact tie to even, where toFixed rounds it away from zero.
+ * Plain toFixed serves when the value cannot be a tie.
+ */
+export function formatDoubleFixed(a: number, prec: number): string {
+  if (a < 1e21 && prec <= 100 && fractionBits(a) !== prec + 1) {
+    return a.toFixed(prec);
+  }
+  const { m, e } = decompose(a);
+  const digits = scaledRound(m, e, prec).toString().padStart(prec + 1, "0");
+  const cut = digits.length - prec;
+  return prec === 0 ? digits : digits.slice(0, cut) + "." + digits.slice(cut);
+}
+
+function expSuffix(x: number): string {
+  const ax = Math.abs(x);
+  return "e" + (x < 0 ? "-" : "+") + (ax < 10 ? "0" : "") + ax;
+}
+
+/**
+ * C's `printf("%.*e", prec, a)` of a finite, non-negative double, for
+ * 0 <= prec <= EXP_EXACT_MAX, as glibc prints it (an exponent of at least
+ * two digits), with an exact tie rounded to even.
+ */
+export function formatDoubleExp(a: number, prec: number): string {
+  if (prec < 100) {
+    const s = a.toExponential(prec);
+    // A tie has exactly prec + 2 significant digits, the last a 5
+    const t = a.toExponential(prec + 1);
+    if (t.charCodeAt(t.indexOf("e") - 1) !== 53) {
+      const e = s.indexOf("e");
+      return s.slice(0, e) + expSuffix(parseInt(s.slice(e + 1), 10));
+    }
+  }
+  if (a === 0) return (prec > 0 ? "0." + "0".repeat(prec) : "0") + "e+00";
+  const { m, e } = decompose(a);
+  let x = parseInt(a.toExponential(20).split("e")[1], 10);
+  let q: bigint;
+  const lo = 10n ** BigInt(prec);
+  for (;;) {
+    q = scaledRound(m, e, prec - x);
+    if (q >= lo * 10n) x++;
+    else if (q < lo) x--;
+    else break;
+  }
+  const digits = q.toString();
+  return (prec > 0 ? digits[0] + "." + digits.slice(1) : digits) +
+    expSuffix(x);
 }
 
 /**
  * C's `printf("%.*f", prec, f)` of a float32 given by its bits, for
- * 0 <= prec <= 99, as glibc prints it: "inf", "nan" (each with its sign),
- * and an exact tie rounded to even, where toFixed rounds it away from zero.
+ * 0 <= prec <= FIXED_EXACT_MAX, as glibc prints it: "inf", "nan" (each with
+ * its sign), and an exact tie rounded to even, where toFixed rounds it away
+ * from zero.
  */
 export function formatFloat32Fixed(bits: number, prec: number): string {
   const negative = bits < 0; // the sign bit, so -0 and -nan print "-"
@@ -63,23 +161,7 @@ export function formatFloat32Fixed(bits: number, prec: number): string {
     return negative ? "-" + name : name;
   }
   float32Bits[0] = bits & 0x7fffffff;
-  const a = float32Scratch[0];
-
-  let body: string;
-  if (a >= 1e21) {
-    // toFixed switches to exponent form; a float this big is an integer
-    body = BigInt(a).toString();
-    if (prec > 0) body += "." + "0".repeat(prec);
-  } else {
-    body = a.toFixed(prec);
-    // The exact value has fractionBits decimals, the last a 5: one more than
-    // prec is a tie. toFixed chose the larger; keep the smaller if it's even.
-    if (fractionBits(bits) === prec + 1) {
-      const exact = a.toFixed(prec + 1);
-      const down = exact.slice(0, prec === 0 ? -2 : -1);
-      if ((down.charCodeAt(down.length - 1) & 1) === 0) body = down;
-    }
-  }
+  const body = formatDoubleFixed(float32Scratch[0], prec);
   return negative ? "-" + body : body;
 }
 
