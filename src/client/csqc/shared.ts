@@ -2,7 +2,7 @@
  * The common builtins in the client program's table (PR 15): the string,
  * math, tokenizer, buffer, hash table, JSON, digest and info builtins the
  * server's table has or Quakespasm-Spiked and FTEQW give both VMs. They are
- * `src/vm/builtins/core.ts`, `shared_builtins.ts`, `string_buffer.ts` and `json.ts`'s,
+ * `src/vm/builtins/` (core, math, strings, tokenize, cvars), `shared_builtins.ts`, `string_buffer.ts` and `json.ts`'s,
  * shared with the server; the few here need the client (`registercvar`'s cap,
  * `gettime`'s client clock and `getresolution`).
  *

@@ -4,7 +4,7 @@
  * that is in use and matches, or -1.
  *
  * Not in C, which steps through the edicts: these step the index through the
- * table's word block (progs.ts EdictRows), and read an edict's record only for
+ * table's word block (edict_mem.ts EdictRows), and read an edict's record only for
  * a row that may match. Rows the block can't answer for go through the edicts,
  * one by one: see blockRows.
  *

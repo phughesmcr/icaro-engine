@@ -293,7 +293,7 @@ export class CvarRegistry {
     this.#serverBroadcast = fn;
   }
 
-  /** Registers or clears the callback invoked when an `autocvar`-flagged cvar changes (`edict.ts`). */
+  /** Registers or clears the callback invoked when an `autocvar`-flagged cvar changes (`progs_init.ts`). */
   setAutocvarCallback(fn: ((variable: Cvar) => void) | null): void {
     this.#autocvarChanged = fn;
   }

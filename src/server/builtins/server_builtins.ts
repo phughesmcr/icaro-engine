@@ -2,7 +2,7 @@
 // QuakeC built-in functions
 // The server VM's builtin table and its init. The builtins that need server
 // state are in this folder, one file per job; the ones Ironwail shares with its
-// client VM are in src/vm/builtins/core.ts.
+// client VM are in src/vm/builtins/ (core.ts and its neighbours).
 
 import { type Builtin, qcvm } from "../../vm/progs.ts";
 import { prGetString } from "../../vm/progs_strings.ts";

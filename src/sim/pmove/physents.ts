@@ -42,7 +42,7 @@ const _maxs = new Float32Array(3);
  */
 export function physentSolid(ent: Edict, clent: Edict): number {
   const s = ent.v.solid;
-  // an edict's prog value is its number (progs.ts prEdictToProg), which needs
+  // an edict's prog value is its number (edict_mem.ts prEdictToProg), which needs
   // no VM: the server's state tests send it with none wired
   const self = clent.index;
   if (

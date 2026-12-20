@@ -1,6 +1,6 @@
 /**
  * Reads a progs.dat or csprogs.dat into tables, without touching a VM. C casts
- * the loaded file to its structs (pr_edict.c PR_LoadProgs); edict.ts
+ * the loaded file to its structs (pr_edict.c PR_LoadProgs); progs_init.ts
  * installs the tables this returns in the active VM.
  *
  * Origin: WinQuake/pr_edict.c; Ironwail Quake/pr_edict.c

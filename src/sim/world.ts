@@ -70,7 +70,7 @@ export interface WorldDeps {
   prProgToEdict: typeof prProgToEdict;
   prGlobalStruct: typeof prGlobalStruct;
   prGetString: typeof prGetString;
-  /** vm/builtins/core.ts: 0 turns off the corpse pass-through */
+  /** vm/progs_init.ts: 0 turns off the corpse pass-through */
   pr_checkextension: { readonly value: number };
 }
 

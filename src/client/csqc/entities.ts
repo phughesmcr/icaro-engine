@@ -2,7 +2,7 @@
  * CSQC's edicts: the client program's world and models, id's entity builtins
  * run on its own edicts, the scene entities (`addentity`, `addentities`),
  * attachments, and the reflection of entity fields. A client edict is an
- * `Edict` of the client VM's table (edict.ts); the renderer draws the
+ * `Edict` of the client VM's table (edict_mem.ts); the renderer draws the
  * stable `Entity` each one has.
  *
  * Every builtin runs with the client's VM active (`prSwitchQCVM`).

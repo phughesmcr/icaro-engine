@@ -1,5 +1,5 @@
 // The server's SV_ParseClientCommand hook (client_messages.ts, after Ironwail) and the
-// autocvar_ globals of both VMs (edict.ts). The progs are built by
+// autocvar_ globals of both VMs (progs_init.ts). The progs are built by
 // synthetic_progs.ts.
 // @ts-nocheck: converted from JavaScript, not typed yet
 

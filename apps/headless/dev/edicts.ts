@@ -8,7 +8,7 @@
 //
 // All three need this process to run the server (a map loaded). set also
 // passes guard.ts's write check, then writes each value as a map's key would
-// be read (edict.ts edParseEpair, so a backslash in a string is an escape)
+// be read (edict_text.ts edParseEpair, so a backslash in a string is an escape)
 // and relinks the edict (svLinkEdict, without touching triggers). It runs no
 // QuakeC and has none of a builtin's side effects: writing model leaves
 // modelindex alone (setmodel sets both), and a player's view turns only with

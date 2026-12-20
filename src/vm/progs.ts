@@ -41,7 +41,7 @@ import type { Edict } from "./edict_mem.ts";
 // loads. Hot loops read a field into a local once, where the C reads the
 // global.
 //
-// prStringsData is written through prSetStringsData (below), which keeps
+// prStringsData is written through prSetStringsData (progs_strings.ts), which keeps
 // prStringsSize in step with it. Every other field is written directly.
 
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
@@ -78,7 +78,7 @@ interface PrStack {
  * server VM's stay in Server (server/state.ts), which has these fields.
  */
 export interface EdictTable {
-  /** null in Server until a map loads; prEdicts (progs.ts) checks */
+  /** null in Server until a map loads; prEdicts (edict_mem.ts) checks */
   edicts: Edict[] | null;
   /** @see Ironwail Quake/progs.h qcvm_t.num_edicts */
   numEdicts: number;
@@ -413,7 +413,7 @@ export interface Qcvm {
   prCrc: number;
   /**
    * Offset of the PR_SetTempString ring in pr_strings_data (Ironwail's
-   * pr_string_temp buffers; see progs.ts).
+   * pr_string_temp buffers; see progs_strings.ts).
    */
   prStringTempOfs: number;
   /** @see WinQuake/pr_cmds.c pr_builtins */
@@ -471,7 +471,7 @@ export interface Qcvm {
   protocol: number;
   /**
    * null for the server VM, whose edicts are progsDeps.sv's, read live
-   * (prEdictTable, progs.ts)
+   * (prEdictTable, edict_mem.ts)
    */
   edictTable: EdictTable | null;
   /** @see Ironwail Quake/progs.h qcvm_t.extfields */
@@ -491,9 +491,9 @@ export interface Qcvm {
    * @see QuakeSpasm Quake/pr_cmds.c pr_string_tempindex
    */
   prStringTempindex: number;
-  /** strzone's blocks: offset -> size in bytes, with the NUL (progs.ts) */
+  /** strzone's blocks: offset -> size in bytes, with the NUL (progs_strings.ts) */
   prZoneLive: Map<number, number>;
-  /** the blocks strunzone freed (progs.ts) */
+  /** the blocks strunzone freed (progs_strings.ts) */
   prZoneFree: { ofs: number; size: number }[];
   /**
    * FTE's memalloc heap, which a pointer into region 2 addresses (pointer.ts).
@@ -541,13 +541,13 @@ export interface Qcvm {
   /** @see Ironwail Quake/progs.h qcvm_t.ht_globals */
   htGlobals: PrIndex;
   /**
-   * The last tokenize's tokens (builtins/core.ts). Ironwail's are one static
+   * The last tokenize's tokens (builtins/tokenize.ts). Ironwail's are one static
    * array; per VM here so one program never reads the other's.
    */
   qctoken: string[];
   /**
    * Where each of the last tokenize's tokens starts and ends in its string,
-   * for argv_start_index and argv_end_index (builtins/core.ts).
+   * for argv_start_index and argv_end_index (builtins/tokenize.ts).
    * @see Quakespasm-Spiked Quake/pr_ext.c qctoken
    */
   qctokenStart: number[];
@@ -784,8 +784,8 @@ export const prProfile: {
   initProgsBuiltins: () => {},
 };
 
-// The VM raises hostError through progsDeps. Kept in progs.ts so prEdictNum
-// and prNumForEdict can use it.
+// The VM raises hostError through progsDeps. Kept in progs.ts so edict_mem.ts's
+// prEdictNum and prNumForEdict can use it.
 export function prHostError(error: string): never {
   progsDeps.hostError(error);
   sysError("PR_HostError: Host_Error returned");

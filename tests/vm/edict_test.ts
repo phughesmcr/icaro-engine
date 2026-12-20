@@ -1,4 +1,4 @@
-// edict.ts: edicts, their lookup and indices, and edParseGlobals.
+// edict.ts, edict_text.ts and edict_mem.ts: edicts, their lookup and indices, and edParseGlobals.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual, assertThrows } from "../support/assert.ts";

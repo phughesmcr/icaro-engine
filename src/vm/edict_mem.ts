@@ -27,7 +27,7 @@ export const MAX_ENT_LEAFS = 16;
 // Edict - entity dictionary entry
 /** @see WinQuake/progs.h edict_t */
 export class Edict {
-  // The fields here and in EdictFieldAccessor (above) are `declare`d: emitted class
+  // The fields here and in EdictFieldAccessor (progs.ts) are `declare`d: emitted class
   // fields start as undefined, which widens V8's field representations, and
   // the server reads these on every frame.
   /** entity number (replaces pointer arithmetic) */

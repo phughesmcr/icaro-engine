@@ -342,7 +342,7 @@ export const OP_CONV_DU64 = 279;
 export const OP_CONV_U64F = 280;
 export const OP_CONV_FU64 = 281;
 
-// Icaro's own opcodes, which a program's load (edict.ts) writes in place of
+// Icaro's own opcodes, which a program's load (progs_init.ts) writes in place of
 // two of id's, so the interpreter's v6 cases stay as they are. In a program
 // with FTE's opcodes OP_ADDRESS is a byte pointer (pointer.ts) and
 // OP_STOREP_V takes an index, as FTE's do (execloop.h); OP_STOREP_F, _S, _ENT,

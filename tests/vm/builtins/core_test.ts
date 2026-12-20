@@ -1,4 +1,4 @@
-// builtins/core.ts: ftos and vtos number formats (FTEQW's, or id's with
+// builtins/strings.ts: ftos and vtos number formats (FTEQW's, or id's with
 // pr_brokenfloatconvert), and checkextension's record of
 // DP_SV_ROTATINGBMODEL.
 // @ts-nocheck: converted from JavaScript, not typed yet

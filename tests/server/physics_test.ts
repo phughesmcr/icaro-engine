@@ -420,7 +420,7 @@ Deno.test("an entity's .customphysics runs instead of its movetype", () => {
   try {
     prSetStringsData(new TextEncoder().encode("\0customphysics\0"));
     qcvm.prFielddefs = [{ type: 6, ofs: 104, sName: 1 }];
-    // the progs loader's offset (edict.ts), which svPhysics reads
+    // the progs loader's offset (progs_init.ts), which svPhysics reads
     prExtfields.customphysics = 104;
     // a movetype that is otherwise skipped
     const [normal] = runFrames(13, (ent) => {
