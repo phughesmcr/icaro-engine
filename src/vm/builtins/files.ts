@@ -69,6 +69,16 @@ import {
  */
 export const PR_FILES_QUOTA = 4 * 1024 * 1024;
 
+/**
+ * The size a written file may reach, for every program (one with a folder is
+ * held to `PR_FILES_QUOTA` in all as well). Deviation: Quakespasm-Spiked and
+ * FTEQW leave it to the disk, and `fseek` past the end then a write, or
+ * `fsize` growth, makes a sparse file; here a file is a string in the settings
+ * store, so the program's size is refused (with a warning, the file kept as it
+ * was) rather than padded with NULs. A seek alone still goes anywhere.
+ */
+const PR_FILE_MAX = PR_FILES_QUOTA;
+
 /** Files a VM may hold open at once (FTEQW's `MAX_QC_FILES`) */
 const MAX_FILES = 256;
 
@@ -308,14 +318,15 @@ function prPut(file: QcFile, text: string, builtin: string): number {
   const end = file.offset + text.length;
   const length = Math.max(file.data.length, end);
   if (
+    length > PR_FILE_MAX ||
     file.capped &&
-    prFolderUsage(file.owner, file.key, length) > PR_FILES_QUOTA
+      prFolderUsage(file.owner, file.key, length) > PR_FILES_QUOTA
   ) {
     if (file.refused === false) {
       file.refused = true;
       conWarning(
-        builtin + ": the program's folder is full (" + PR_FILES_QUOTA +
-          " bytes)\n",
+        builtin + ": the file or the program's folder is full (" +
+          PR_FILES_QUOTA + " bytes)\n",
       );
     }
     return 0;
@@ -377,13 +388,16 @@ export function pfFopen(): void {
       conWarning("PF_fopen: the program's folder is full\n");
       return;
     }
-    prWriteFile(file); // the file exists from now, as fopen makes it
   } else {
     conWarning("PF_fopen: unsupported mode: " + mode + "\n");
     return;
   }
 
-  prSetGlobalFloat(OFS_RETURN, prNewFile(file));
+  // the handle first: with none left, a stored file is left as it is
+  const handle = prNewFile(file);
+  if (handle < 0) return;
+  prWriteFile(file); // a written file exists from now, as fopen makes it
+  prSetGlobalFloat(OFS_RETURN, handle);
 }
 
 /**
@@ -499,10 +513,10 @@ function prSize(file: QcFile, to: number | null): number {
     return was;
   }
   if (
-    file.capped && file.key !== null &&
-    prFolderUsage(file.owner, file.key, to) > PR_FILES_QUOTA
+    to > PR_FILE_MAX ||
+    file.capped && prFolderUsage(file.owner, file.key, to) > PR_FILES_QUOTA
   ) {
-    conWarning("PF_fsize: the program's folder is full\n");
+    conWarning("PF_fsize: the file or the program's folder is full\n");
     return was;
   }
   file.data = to <= was ?
