@@ -30,6 +30,7 @@ import type { ProgsProfile } from "../game-api/game_module.ts";
 import {
   clQcvm,
   EdictFieldAccessor,
+  type ExtFields,
   prClearProgs,
   prHostError,
   prProfile,
@@ -135,6 +136,31 @@ const saved3 = new Cvar("saved3", "0", true);
 
 const saved4 = new Cvar("saved4", "0", true);
 
+// The extfields each loader looks up, by name: a QuakeC field name, which is
+// also the ExtFields property (tests/vm/progs_init_test.ts checks that every
+// name is one). prNewExtfields declares them all up front, so one hidden class,
+// and the rest keep their -1. Names are read only at load, never per frame.
+// Server: the fields a pmove step reads (.customphysics keeps a player off it,
+// server/pmove_driver.ts svPmoveMovable; #347 keeps jump held and the ladder in
+// .pmove_flags, Quakespasm-Spiked PF_both_pmove) and .camera_transform, a
+// SOLID_PORTAL's transform, which pmove calls to move a player through.
+const SERVER_EXTFIELDS = `alpha scale traileffectnum emiteffectnum gravity
+  items2 button3 button4 button5 button6 button7 button8 movement
+  customphysics pmove_flags camera_transform nodrawtoclient drawonlytoclient
+  viewmodelforclient exteriormodeltoclient customizeentityforclient
+  SendEntity SendFlags pvsflags`.split(/\s+/) as (keyof ExtFields)[];
+
+const CLIENT_EXTFIELDS = `alpha scale gravity colormod frame2 lerpfrac
+  frame1time frame2time frame3 frame4 lerpfrac3 lerpfrac4 frame3time frame4time
+  renderflags entnum drawmask predraw customphysics pmove_flags tag_entity
+  tag_index skeletonindex basebone baseframe baseframe2 baseframe1time
+  baseframe2time baselerpfrac`.split(/\s+/) as (keyof ExtFields)[];
+
+/** Looks the named fields up in the active progs, -1 where it has none */
+function prFindExtfields(ext: ExtFields, names: (keyof ExtFields)[]): void {
+  for (const name of names) ext[name] = edFindFieldOffset(name);
+}
+
 /** Makes file the active VM's program, in place of any other */
 function prInstallProgs(
   file: ProgsFile,
@@ -234,38 +260,7 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   prProfile.initProgsBuiltins();
 
   // Ironwail PR_LoadProgs (QCEXTFIELD)
-  prExtfields.alpha = edFindFieldOffset("alpha");
-  prExtfields.scale = edFindFieldOffset("scale");
-  prExtfields.traileffectnum = edFindFieldOffset("traileffectnum");
-  prExtfields.emiteffectnum = edFindFieldOffset("emiteffectnum");
-  prExtfields.gravity = edFindFieldOffset("gravity");
-  prExtfields.items2 = edFindFieldOffset("items2");
-  prExtfields.button3 = edFindFieldOffset("button3");
-  prExtfields.button4 = edFindFieldOffset("button4");
-  prExtfields.button5 = edFindFieldOffset("button5");
-  prExtfields.button6 = edFindFieldOffset("button6");
-  prExtfields.button7 = edFindFieldOffset("button7");
-  prExtfields.button8 = edFindFieldOffset("button8");
-  prExtfields.movement = edFindFieldOffset("movement");
-  // the fields a pmove step reads: .customphysics keeps a player off it
-  // (server/pmove_driver.ts svPmoveMovable), and #347 keeps jump held and
-  // the ladder in .pmove_flags (Quakespasm-Spiked PF_both_pmove)
-  prExtfields.customphysics = edFindFieldOffset("customphysics");
-  prExtfields.pmove_flags = edFindFieldOffset("pmove_flags");
-  // a SOLID_PORTAL's transform, which pmove calls to move a player through
-  prExtfields.camera_transform = edFindFieldOffset("camera_transform");
-  prExtfields.nodrawtoclient = edFindFieldOffset("nodrawtoclient");
-  prExtfields.drawonlytoclient = edFindFieldOffset("drawonlytoclient");
-  prExtfields.viewmodelforclient = edFindFieldOffset("viewmodelforclient");
-  prExtfields.exteriormodeltoclient = edFindFieldOffset(
-    "exteriormodeltoclient",
-  );
-  prExtfields.customizeentityforclient = edFindFieldOffset(
-    "customizeentityforclient",
-  );
-  prExtfields.SendEntity = edFindFieldOffset("SendEntity");
-  prExtfields.SendFlags = edFindFieldOffset("SendFlags");
-  prExtfields.pvsflags = edFindFieldOffset("pvsflags");
+  prFindExtfields(prExtfields, SERVER_EXTFIELDS);
 
   // Quakespasm-Spiked PR_ClearProgs clears the whole qcvm_t: a new progs
   // rotates pushers only once it asks for DP_SV_ROTATINGBMODEL
@@ -532,36 +527,7 @@ export function prLoadClientProgs(
   table.numEdicts = 1;
   table.maxEdicts = edMaxEdicts();
 
-  const ext = qcvm.extfields;
-  ext.alpha = edFindFieldOffset("alpha");
-  ext.scale = edFindFieldOffset("scale");
-  ext.gravity = edFindFieldOffset("gravity");
-  ext.colormod = edFindFieldOffset("colormod");
-  ext.frame2 = edFindFieldOffset("frame2");
-  ext.lerpfrac = edFindFieldOffset("lerpfrac");
-  ext.frame1time = edFindFieldOffset("frame1time");
-  ext.frame2time = edFindFieldOffset("frame2time");
-  ext.frame3 = edFindFieldOffset("frame3");
-  ext.frame4 = edFindFieldOffset("frame4");
-  ext.lerpfrac3 = edFindFieldOffset("lerpfrac3");
-  ext.lerpfrac4 = edFindFieldOffset("lerpfrac4");
-  ext.frame3time = edFindFieldOffset("frame3time");
-  ext.frame4time = edFindFieldOffset("frame4time");
-  ext.renderflags = edFindFieldOffset("renderflags");
-  ext.entnum = edFindFieldOffset("entnum");
-  ext.drawmask = edFindFieldOffset("drawmask");
-  ext.predraw = edFindFieldOffset("predraw");
-  ext.customphysics = edFindFieldOffset("customphysics");
-  ext.pmove_flags = edFindFieldOffset("pmove_flags");
-  ext.tag_entity = edFindFieldOffset("tag_entity");
-  ext.tag_index = edFindFieldOffset("tag_index");
-  ext.skeletonindex = edFindFieldOffset("skeletonindex");
-  ext.basebone = edFindFieldOffset("basebone");
-  ext.baseframe = edFindFieldOffset("baseframe");
-  ext.baseframe2 = edFindFieldOffset("baseframe2");
-  ext.baseframe1time = edFindFieldOffset("baseframe1time");
-  ext.baseframe2time = edFindFieldOffset("baseframe2time");
-  ext.baselerpfrac = edFindFieldOffset("baselerpfrac");
+  prFindExtfields(qcvm.extfields, CLIENT_EXTFIELDS);
 
   return true;
 }
