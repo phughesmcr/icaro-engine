@@ -35,8 +35,8 @@ import { progsDeps, prSetStringsData, qcvm } from "../../src/vm/progs.ts";
 import { SOLID_BBOX } from "../../src/sim/limits.ts";
 import { sv, svs } from "../../src/server/state.ts";
 import { ss_active } from "../../src/sim/edict_constants.ts";
-import { svClearWorld, svLinkEdict, svMove } from "../../src/sim/world.ts";
-import { MOVE_NORMAL } from "../../src/sim/trace.ts";
+import { svClearWorld, svLinkEdict, svMoveInto } from "../../src/sim/world.ts";
+import { MOVE_NORMAL, Trace } from "../../src/sim/trace.ts";
 import { svStartSound } from "../../src/server/messages.ts";
 import { makeHull } from "../support/hull.ts";
 import { statementCode } from "../support/synthetic_progs.ts";
@@ -524,19 +524,37 @@ Deno.test("SV_Move returns its own trace, clipped to the nearest entity", () => 
     const zero = new Float32Array(3);
     const start = new Float32Array([0, 0, 0]);
     const end = new Float32Array([300, 0, 0]);
-    const first = svMove(sv.world, start, zero, zero, end, MOVE_NORMAL, null);
+    const first = svMoveInto(
+      sv.world,
+      start,
+      zero,
+      zero,
+      end,
+      MOVE_NORMAL,
+      null,
+      new Trace(),
+    );
     assertEqual(first.ent, near, "hit the near box");
     assertEqual(first.endpos[0] < 100, true, "stopped before the near box");
     assertEqual(first.plane.normal[0], -1, "plane normal");
 
     const back = new Float32Array([150, 0, 0]);
-    const second = svMove(sv.world, back, zero, zero, end, MOVE_NORMAL, null);
+    const second = svMoveInto(
+      sv.world,
+      back,
+      zero,
+      zero,
+      end,
+      MOVE_NORMAL,
+      null,
+      new Trace(),
+    );
     assertEqual(second.ent, far, "second trace hit the far box");
     assertEqual(second !== first, true, "new trace object");
     assertEqual(first.ent, near, "first trace unchanged");
     assertEqual(first.endpos[0] < 100, true, "first endpos unchanged");
 
-    const clear = svMove(
+    const clear = svMoveInto(
       sv.world,
       start,
       zero,
@@ -544,6 +562,7 @@ Deno.test("SV_Move returns its own trace, clipped to the nearest entity", () => 
       new Float32Array([0, 50, 0]),
       MOVE_NORMAL,
       null,
+      new Trace(),
     );
     assertEqual(clear.fraction, 1, "unobstructed");
     assertEqual(clear.ent, null, "no entity");

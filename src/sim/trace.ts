@@ -38,7 +38,7 @@ export class Trace {
   }
 }
 
-// Move types for svMove
+// Move types for svMoveInto
 export const MOVE_NORMAL = 0;
 export const MOVE_NOMONSTERS = 1;
 export const MOVE_MISSILE = 2;

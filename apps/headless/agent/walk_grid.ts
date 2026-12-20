@@ -274,7 +274,7 @@ function traceReset(t: Trace, end: Vec3Read): void {
 
 // Player-box trace from tStart to tEnd against the world and the clips
 // (movers too when movers is true). The result is in tr; traceHitClip
-// says what it stopped on. Like svMove with MOVE_NOMONSTERS, but on
+// says what it stopped on. Like svMoveInto with MOVE_NOMONSTERS, but on
 // submodel hulls straight from the world model, so no server is needed.
 function navTrace(movers: boolean): void {
   traceReset(tr, tEnd);
