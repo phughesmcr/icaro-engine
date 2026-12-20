@@ -1,6 +1,6 @@
 // game_files.ts: game dirs and loose files, lazy paks, .lit rejection and pak
 // order.
-// @ts-nocheck: converted from JavaScript, not typed yet
+// @ts-nocheck: converted from JavaScript, not typed yet; only the hand-built pack mock is typed
 
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 import {
@@ -31,6 +31,8 @@ import {
   GAME_MODULE_FILE,
   loadPackFile,
   LOOSE_LISTING_FILE,
+  Pack,
+  Packfile,
   PakError,
   pakValidationMessage,
   validatePack,
@@ -1178,7 +1180,7 @@ Deno.test({
   }
 });
 
-Deno.test("PakFileSystem: O(1) pack index keeps first-entry-wins duplicates and supports plain mock packs + post-mount mutation", () => {
+Deno.test("PakFileSystem: O(1) pack index keeps first-entry-wins duplicates and supports hand-built packs + post-mount mutation", () => {
   const fs = new PakFileSystem();
 
   // Duplicate entries inside one pak: first entry must win
@@ -1189,21 +1191,29 @@ Deno.test("PakFileSystem: O(1) pack index keeps first-entry-wins duplicates and 
   fs.addPack(fs.loadPackFile("dup.pak", dupBytes.buffer));
   assertEqual(fs.loadFileAsString("dup.txt"), "first", "first duplicate wins");
 
-  // Plain-object mock pack with undefined filename, reader, and file.data
-  const payload = new TextEncoder().encode("mock-one|mock-two");
-  const mockPack = {
-    files: [{ name: "mock1.txt", filepos: 0, filelen: 8 }],
-    data: payload.buffer,
+  // Hand-built pack with real Pack/Packfile fields: data in memory, no reader,
+  // entries without their own data.
+  const entry = (name: string, filepos: number, filelen: number): Packfile => {
+    const f = new Packfile();
+    f.name = name;
+    f.filepos = filepos;
+    f.filelen = filelen;
+    return f;
   };
+  const payload = new TextEncoder().encode("mock-one|mock-two");
+  const mockPack = new Pack();
+  mockPack.filename = "mock.pak";
+  mockPack.files = [entry("mock1.txt", 0, 8)];
+  mockPack.data = payload.buffer;
   fs.addPack(mockPack);
   assertEqual(
     fs.loadFileAsString("mock1.txt"),
     "mock-one",
-    "plain mock pack lookup",
+    "hand-built pack lookup",
   );
 
   // Mutating pack.files via push after mount invalidates cached index
-  mockPack.files.push({ name: "mock2.txt", filepos: 9, filelen: 8 });
+  mockPack.files.push(entry("mock2.txt", 9, 8));
   assertEqual(
     fs.loadFileAsString("mock2.txt"),
     "mock-two",
@@ -1211,7 +1221,7 @@ Deno.test("PakFileSystem: O(1) pack index keeps first-entry-wins duplicates and 
   );
 
   // Reassigning pack.files after mount invalidates cached index
-  mockPack.files = [{ name: "mock3.txt", filepos: 0, filelen: 4 }];
+  mockPack.files = [entry("mock3.txt", 0, 4)];
   assertEqual(
     fs.findFile("mock1.txt"),
     null,
