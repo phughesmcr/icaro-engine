@@ -6,6 +6,7 @@ import {
   ENTALPHA_DEFAULT,
   ENTSCALE_DEFAULT,
   LERP_RESETANIM,
+  MAX_MODELS,
   STAT_ACTIVEWEAPON,
   STAT_AMMO,
   STAT_ARMOR,
@@ -86,6 +87,7 @@ import {
   clGetIncomingSequence,
   clSetPlayerInfo,
   clSetServerState,
+  MAX_CLIENTS,
 } from "../../predict/prediction.ts";
 import { clState } from "../../client_state.ts";
 import { netDiagSetLatency } from "../../../net/diagnostics.ts";
@@ -274,7 +276,7 @@ export function clParseClientdata(
   }
 
   //johnfitz -- lerping
-  if (cl.viewent.model !== cl.modelPrecache[cl.stats[STAT_WEAPON]]) {
+  if (cl.viewent.model !== (cl.modelPrecache[cl.stats[STAT_WEAPON]] ?? null)) {
     cl.viewent.lerpflags |= LERP_RESETANIM; //don't lerp animation across model changes
   }
   //johnfitz
@@ -392,6 +394,9 @@ export function clParsePlayerInfo() {
   let modelindex = clState.clPlayerindex;
   if (flags & PF_MODEL) { // a short (MAX_MODELS 4096); only Icaro servers send playerinfo
     modelindex = msgReadShort() & 0xFFFF;
+    if (modelindex >= MAX_MODELS) {
+      clientHostCalls.hostError("CL_ParsePlayerInfo: bad modelindex");
+    }
   }
 
   // Read optional skin
@@ -435,7 +440,10 @@ export function clParsePlayerInfo() {
   const emitEffect = (flags & PF_EMITEFFECT) !== 0 ?
     msgReadShort() & 0xFFFF :
     0;
-  clSetPlayerExt(playernum + 1, scale, lerpFinish, trailEffect, emitEffect);
+  // a slot clSetPlayerInfo drops (or a bad read's -1) names no player entity
+  if (playernum >= 0 && playernum < MAX_CLIENTS) {
+    clSetPlayerExt(playernum + 1, scale, lerpFinish, trailEffect, emitEffect);
+  }
 
   // Store the player info for prediction and rendering
   clSetPlayerInfo(

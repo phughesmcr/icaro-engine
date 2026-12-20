@@ -188,7 +188,7 @@ class PredictedPlayer {
 }
 
 // Array of predicted players (indices 1-maxclients are players)
-const MAX_CLIENTS = 16;
+export const MAX_CLIENTS = 16;
 /** @see QW/client/cl_ents.c predicted_players */
 const predictedPlayers: PredictedPlayer[] = [];
 for (let i = 0; i < MAX_CLIENTS; i++) {

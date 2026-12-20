@@ -331,3 +331,49 @@ Deno.test("svc_clientdata reads ammo above 255 and a mission pack's no weapon", 
     msgState.netMessage = saved.commonMessage;
   }
 });
+
+Deno.test("svc_playerinfo for a slot past the players leaves other entities' PF_EXTEND fields alone", async () => {
+  const { withServerBytes } = await import(
+    "../../../support/server_messages.ts"
+  );
+  const { clParsePlayerInfo } = await import(
+    "../../../../src/client/net/parse/clientdata.ts"
+  );
+  const { clEntityScale } = await import(
+    "../../../../src/client/net/parse/entity_ext.ts"
+  );
+  const { PROTOCOL_ICARO, PF_EXTEND, PF_SCALE } = protocol_defs;
+  const { ENTSCALE_DEFAULT } = engine_defs;
+  // slot 200, PF_EXTEND with PF_SCALE, a zero origin and frame, then a scale
+  const bytes = [200, PF_EXTEND & 255, PF_EXTEND >> 8, PF_SCALE >> 16];
+  for (let i = 0; i < 14; i++) bytes.push(0);
+  bytes.push(ENTSCALE_DEFAULT + 32);
+  withServerBytes(PROTOCOL_ICARO, bytes, () => {
+    msg.msgBeginReading();
+    clParsePlayerInfo();
+    assertEqual(msgState.msgBadRead, false, "read to the end");
+    assertEqual(msgState.msgReadCount === bytes.length, true, "all of it");
+  });
+  assertEqual(clEntityScale(201), ENTSCALE_DEFAULT, "entity 201's scale");
+});
+
+Deno.test("svc_playerinfo with a model index past MAX_MODELS is a host error", async () => {
+  const { withServerBytes, expectHostError } = await import(
+    "../../../support/server_messages.ts"
+  );
+  const { clParsePlayerInfo } = await import(
+    "../../../../src/client/net/parse/clientdata.ts"
+  );
+  const { PROTOCOL_ICARO, PF_MODEL } = protocol_defs;
+  const bad = engine_defs.MAX_MODELS + 904;
+  // slot 1, PF_MODEL, a zero origin and frame, then the model
+  const bytes = [1, PF_MODEL & 255, PF_MODEL >> 8];
+  for (let i = 0; i < 14; i++) bytes.push(0);
+  bytes.push(bad & 255, bad >> 8);
+  expectHostError(() => {
+    withServerBytes(PROTOCOL_ICARO, bytes, () => {
+      msg.msgBeginReading();
+      clParsePlayerInfo();
+    });
+  }, "CL_ParsePlayerInfo: bad modelindex");
+});
