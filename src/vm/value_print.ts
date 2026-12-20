@@ -2,7 +2,8 @@
  * Describes QuakeC values, globals and edicts as text: for the trace, run-time
  * errors, savegames and the edict commands. In C these are in pr_edict.c; they
  * are apart here so that the interpreter (exec.ts) can use them without
- * importing edict.ts, which runs programs.
+ * importing the loader (progs_init.ts) or the edict text (edict_text.ts), which
+ * run programs.
  *
  * Origin: WinQuake/pr_edict.c; Ironwail Quake/pr_edict.c
  *

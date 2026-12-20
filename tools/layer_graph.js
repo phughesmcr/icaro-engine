@@ -573,7 +573,6 @@ export const DUPLICATE_GLOBALS = [
     files: [
       "src/console/cmd_system.ts",
       "src/console/tab_complete.ts",
-      "src/console/cvar_registry.ts",
     ],
   },
   {

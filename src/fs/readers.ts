@@ -9,6 +9,7 @@
  */
 
 import {
+  checkPackDirectory,
   comErrorMessage,
   type ComProgress,
   isPack,
@@ -314,6 +315,14 @@ export async function openLazyPack(
   const view = new DataView(header.buffer, header.byteOffset, 12);
   const dirofs = view.getInt32(4, true);
   const dirlen = view.getInt32(8, true);
+  // as COM_LoadPackFile: check the header before reading what it points at
+  checkPackDirectory(
+    filename,
+    dirofs,
+    dirlen,
+    options !== undefined ? options.paksize : undefined,
+    options,
+  );
 
   const pack = loadPackDirectory(
     filename,

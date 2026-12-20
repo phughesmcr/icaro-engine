@@ -2,7 +2,12 @@
 // order.
 // @ts-nocheck: converted from JavaScript, not typed yet; only the hand-built pack mock is typed
 
-import { assert, assertEqual, assertThrows } from "../support/assert.ts";
+import {
+  assert,
+  assertEqual,
+  assertRejects,
+  assertThrows,
+} from "../support/assert.ts";
 import {
   comAddGameDirectory,
   comAddPack,
@@ -43,9 +48,10 @@ import {
   createFileReader,
   createRangeReader,
   openBlobPak,
+  openLazyPack,
 } from "../../src/fs/readers.ts";
 import { PakFileSystem } from "../../src/fs/virtual_fs.ts";
-import { comGameDirIsValid } from "../../src/platform/sys.ts";
+import { comGameDirIsValid, SysError } from "../../src/platform/sys.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import { comInit } from "../../src/host/content_check.ts";
 import { comInitArgv, comSetContent } from "../../src/console/args.ts";
@@ -1672,6 +1678,43 @@ Deno.test("PakFileSystem over HTTP: a game directory needs a pak0.pak, a listing
   assertEqual(fs.loadFileAsString("a.txt"), "spa pak", "its pak");
 });
 
+Deno.test("probes: a name that leaves its base path reads nothing", async () => {
+  const root = await Deno.makeTempDir({ prefix: "pak_traversal_" });
+  try {
+    await Deno.mkdir(root + "/data/maps", { recursive: true });
+    await Deno.writeFile(root + "/secret.bsp", new Uint8Array([1, 2, 3]));
+    await Deno.writeFile(root + "/data/maps/ok.bsp", new Uint8Array([4, 5]));
+    const requested = [];
+    const fs = new PakFileSystem({
+      fetchFn: (url) => {
+        requested.push(url);
+        return Promise.resolve(new Response("missing", { status: 404 }));
+      },
+      looseFileBasePaths: [root + "/data/", "http://h.test/x/"],
+    });
+    assertEqual(await fs.ensureFile("maps/ok.bsp"), true, "inside the base");
+    for (
+      const name of [
+        "../secret.bsp",
+        "maps/../../secret.bsp",
+        "maps/..\\..\\secret.bsp",
+        "/etc/hosts",
+      ]
+    ) {
+      assertEqual(await fs.ensureFile(name), false, name + " is refused");
+      assertEqual(fs.findFile(name), null, name + " is not stored");
+    }
+    assertEqual(fs.findFile("secret.bsp"), null, "the outside file isn't read");
+    assertEqual(
+      requested.some((u) => u.includes("..")),
+      false,
+      "and none is requested",
+    );
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
 Deno.test("probes: a single-page host's fallback page or an empty body is no loose file", async () => {
   const log = [];
   const files = new Map([
@@ -2188,6 +2231,240 @@ Deno.test("a page's stored pak holds no sound, model or map between loads", asyn
   pakfs.releaseDecoded();
   assertEqual(pakfs.findFile("progs/a.mdl") !== null, true, "model kept");
   assertEqual(pakfs.isUnfetched("maps/a.bsp"), true, "but no map");
+});
+
+// A pak header whose directory is `dirofs`, `dirlen`, on `size` bytes
+function pakWithHeader(size, dirofs, dirlen) {
+  const bytes = new Uint8Array(size);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x50, 0x41, 0x43, 0x4B], 0);
+  view.setInt32(4, dirofs, true);
+  view.setInt32(8, dirlen, true);
+  return bytes;
+}
+
+// What sysError does in the browser: say so and throw
+const sysFatal = (message) => {
+  throw new SysError(message);
+};
+
+Deno.test("openLazyPack checks the directory before it reads it, as COM_LoadPackFile", async () => {
+  const reads = [];
+  const reader = {
+    read: (pos, len) => {
+      reads.push([pos, len]);
+      return Promise.reject(new Error("read"));
+    },
+    readSync: null,
+  };
+  const open = (bytes, paksize) =>
+    openLazyPack("bad.pak", "bad.pak", reader, bytes.subarray(0, 12), {
+      paksize,
+    });
+  const code = async (bytes, paksize) => {
+    try {
+      await open(bytes, paksize);
+    } catch (e) {
+      return e instanceof PakError ? e.code + ": " + e.message : String(e);
+    }
+    return "opened";
+  };
+  assertEqual(
+    await code(pakWithHeader(100, 12, 0x7fffffff), 100),
+    "bad_directory: Error reading bad.pak",
+    "past the end",
+  );
+  assertEqual(
+    await code(pakWithHeader(100, 12, 0x7fffffff), undefined),
+    "too_many_files: bad.pak has too many files (33554431)",
+    "too many, size unknown",
+  );
+  assertEqual(
+    await code(pakWithHeader(100, -1, 64), 100),
+    "bad_directory: Invalid packfile bad.pak (dirlen: 64, dirofs: -1)",
+    "negative offset",
+  );
+  assertEqual(
+    await code(pakWithHeader(100, 12, -64), 100),
+    "bad_directory: Invalid packfile bad.pak (dirlen: -64, dirofs: 12)",
+    "negative length",
+  );
+  assertEqual(reads.length, 0, "nothing was read");
+});
+
+Deno.test("a pak that is itself wrong is fatal on disk and over HTTP, whatever its number", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "pak_fatal_" });
+  const enc = new TextEncoder();
+  const good = makePakLazy([["a.txt", enc.encode("a")]]);
+  const notPak = enc.encode("<html>not a pak</html>");
+  // lazy: the directory runs past the end; whole: too many files
+  const farDir = pakWithHeader(5000, 12, 0x7fffffff);
+  const manyFiles = pakWithHeader(12 + 2049 * 64, 12, 2049 * 64);
+  const fs = (options) =>
+    new PakFileSystem({ ...options, fatalError: sysFatal, conPrintf() {} });
+
+  // a corrupt pak1 on disk was reported, then skipped
+  await Deno.writeFile(dir + "/pak0.pak", good);
+  await Deno.writeFile(dir + "/pak1.pak", farDir);
+  await assertRejects(
+    () => fs({ lazyPakSize: 0 }).addPakSequence(dir + "/pak0.pak"),
+    /^Error reading pak1\.pak$/,
+    "lazy corrupt pak1",
+  );
+  await assertRejects(
+    () => fs({}).addPakSequence(dir + "/pak0.pak"),
+    /^Error reading pak1\.pak$/,
+    "whole corrupt pak1",
+  );
+
+  // a corrupt pak0 gives its own error, not a second one
+  await Deno.writeFile(dir + "/pak0.pak", manyFiles);
+  await assertRejects(
+    () => fs({}).addPakSequence(dir + "/pak0.pak"),
+    /^pak0\.pak has too many files \(2049\)$/,
+    "whole corrupt pak0",
+  );
+  await Deno.writeFile(dir + "/pak0.pak", farDir);
+  await assertRejects(
+    () => fs({ lazyPakSize: 0 }).addPakSequence(dir + "/pak0.pak"),
+    /^Error reading pak0\.pak$/,
+    "lazy corrupt pak0",
+  );
+
+  // a pak alone, named otherwise
+  await Deno.writeFile(dir + "/x.pak", notPak);
+  await assertRejects(
+    () => fs({}).addPakSequence(dir + "/x.pak"),
+    /is not a packfile$/,
+    "x.pak",
+  );
+  await assertRejects(
+    () => fs({ lazyPakSize: 0 }).fetchPak(dir + "/x.pak", "x.pak"),
+    /is not a packfile$/,
+    "lazy x.pak",
+  );
+
+  // over HTTP, whole or lazy
+  const url = "https://pak.test/mod/";
+  const served = new Map([
+    [url + "pak0.pak", good],
+    [url + "pak1.pak", manyFiles],
+  ]);
+  await assertRejects(
+    () =>
+      fs({ fetchFn: stubFetch(served, true, []), lazyPakSize: 0 })
+        .addPakSequence(url + "pak0.pak"),
+    /^pak1\.pak has too many files \(2049\)$/,
+    "http lazy",
+  );
+  await assertRejects(
+    () =>
+      fs({ fetchFn: stubFetch(served, false, []) })
+        .addPakSequence(url + "pak0.pak"),
+    /^pak1\.pak has too many files \(2049\)$/,
+    "http whole",
+  );
+});
+
+Deno.test("a pak1 that can't be read through ends the pakN run, and is not fatal", async () => {
+  const enc = new TextEncoder();
+  const url = "https://pak.test/mod/";
+  const files = new Map([
+    [url + "pak0.pak", makePakLazy([["a.txt", enc.encode("a")]])],
+    [url + "pak1.pak", makePakLazy([["b.txt", enc.encode("b")]])],
+  ]);
+  const serve = stubFetch(files, true, []);
+  // the header comes by Range as it should, the directory comes whole
+  const fs = new PakFileSystem({
+    fatalError: sysFatal,
+    conPrintf() {},
+    lazyPakSize: 0,
+    fetchFn: (u, init) =>
+      u.endsWith("pak1.pak") && init !== undefined &&
+        init.headers.Range !== "bytes=0-11" ?
+        Promise.resolve(new Response("whole", { status: 200 })) :
+        serve(u, init),
+  });
+  assertEqual(await fs.addPakSequence(url + "pak0.pak"), 1, "pak0 alone");
+  assertEqual(fs.loadFileAsString("a.txt"), "a", "pak0 mounted");
+});
+
+Deno.test("a pak0 the server can't give says why, not that it is not a packfile", async () => {
+  const url = "https://pak.test/mod/pak0.pak";
+  const fs = (fetchFn) =>
+    new PakFileSystem({ fatalError: sysFatal, conPrintf() {}, fetchFn });
+
+  await assertRejects(
+    () =>
+      fs((u) =>
+        Promise.resolve(
+          u === url ?
+            new Response("no", { status: 403, statusText: "Forbidden" }) :
+            new Response("", { status: 404 }),
+        )
+      ).addPakSequence(url),
+    /^Couldn't load https:\/\/pak\.test\/mod\/pak0\.pak: HTTP 403 Forbidden$/,
+    "403",
+  );
+  await assertRejects(
+    () =>
+      fs((u) =>
+        Promise.resolve(
+          u === url ?
+            new Response("oops", { status: 503 }) :
+            new Response("", { status: 404 }),
+        )
+      ).addPakSequence(url),
+    /pak0\.pak: HTTP 503$/,
+    "503",
+  );
+  await assertRejects(
+    () =>
+      fs((u) =>
+        Promise.resolve(
+          u === url ?
+            new Response("<html></html>", { status: 200 }) :
+            new Response("", { status: 404 }),
+        )
+      ).addPakSequence(url),
+    /^https:\/\/pak\.test\/mod\/pak0\.pak is not a packfile$/,
+    "a web page",
+  );
+  await assertRejects(
+    () =>
+      fs((u) =>
+        u === url ?
+          Promise.reject(new TypeError("boom")) :
+          Promise.resolve(new Response("", { status: 404 }))
+      ).addPakSequence(url),
+    /^Failed to fetch https:\/\/pak\.test\/mod\/pak0\.pak: boom$/,
+    "network",
+  );
+
+  // the small pak's refetch is no different
+  await assertRejects(
+    () =>
+      fs((_u, init) =>
+        init !== undefined ?
+          Promise.resolve(
+            new Response(makePakLazy([["a.txt", new Uint8Array(1)]]), {
+              status: 206,
+              headers: { "content-range": "bytes 0-11/200" },
+            }),
+          ) :
+          Promise.reject(new TypeError("boom"))
+      ).addPakSequence("https://pak.test/mod/pak0.pak"),
+    /^Failed to fetch https:\/\/pak\.test\/mod\/pak0\.pak: boom$/,
+    "refetch",
+  );
+
+  // a missing pak0 is still no pak
+  assertEqual(
+    await fs(() => Promise.resolve(new Response("", { status: 404 })))
+      .addPakSequence(url),
+    0,
+    "404",
+  );
 });
 
 Deno.test("a stored pak's map keeps its .vis between loads: nothing fetches it again", async () => {

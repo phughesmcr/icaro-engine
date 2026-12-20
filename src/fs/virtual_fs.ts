@@ -23,6 +23,7 @@ import {
   decodeLatin1,
   GAME_MODULE_FILE,
   isPack,
+  isPakFormatError,
   loadPackFile,
   type LoadPackOptions,
   LOOSE_LISTING_FILE,
@@ -36,7 +37,7 @@ import {
   validatePack,
 } from "./pak_format.ts";
 import { type PakFileRead } from "../platform/ports/audio_port.ts";
-import { COM_GAMEDIR_NAME } from "../platform/sys.ts";
+import { COM_GAMEDIR_NAME, sysIsFatalError } from "../platform/sys.ts";
 import {
   canReadBlobSync,
   COM_LAZY_PAK_SIZE,
@@ -204,6 +205,8 @@ interface FoundPackEntry {
 interface FetchPakResult {
   pack: Pack | null;
   missing: boolean;
+  /** Why a pak that is there could not be read, when it is not a pak. */
+  reason?: string;
 }
 
 // Loose files asked for when a web server gives a game directory no listing
@@ -281,6 +284,12 @@ function diskDirExists(path: string): boolean {
 /** Whether `url` names a file on this machine's disk (Deno, not a URL). */
 function isDiskPath(url: string): boolean {
   return typeof Deno !== "undefined" && !/^https?:/.test(url);
+}
+
+/** What a failed pak request says: its status, and its text when it has one. */
+function httpFailure(response: Response): string {
+  return "HTTP " + response.status +
+    (response.statusText !== "" ? " " + response.statusText : "");
 }
 
 /** Whether `pack`'s entries are read synchronously (Deno, a Worker). */
@@ -478,6 +487,22 @@ export class PakFileSystem {
       this.#fatalErrorFn(message, code);
     }
     throw new PakError(code, message);
+  }
+
+  /**
+   * `#fetch` of a pak. A request that fails outright (offline, refused) is
+   * not a missing pak, and is not Sys_Error either (C has no network), so it
+   * still escapes, but with the pak's name.
+   */
+  async #fetchPak(url: string, init?: RequestInit): Promise<Response> {
+    try {
+      return await this.#fetch(url, init);
+    } catch (e) {
+      throw new Error(
+        "Failed to fetch " + url + ": " + String(comErrorMessage(e)),
+        { cause: e },
+      );
+    }
   }
 
   #fetch(url: string, init?: RequestInit): Promise<Response> {
@@ -691,7 +716,7 @@ export class PakFileSystem {
       let bytes: Uint8Array;
       if (prefetched !== null) {
         bytes = new Uint8Array(prefetched);
-      } else if (typeof Deno !== "undefined" && !/^https?:/.test(url)) {
+      } else if (isDiskPath(url)) {
         bytes = await Deno.readFile(url);
       } else {
         const response = await this.#fetch(url);
@@ -1695,6 +1720,7 @@ export class PakFileSystem {
    * base path as a virtual file (`pathId: 0`).
    */
   async #probeLoose(basePath: string, name: string): Promise<boolean> {
+    if (UNSAFE_LOOSE_NAME.test(name)) return false;
     const gamedir = this.#gameDirAt(basePath);
     if (gamedir === null) {
       return await this.preloadLooseFile(name, basePath + name, true);
@@ -1717,6 +1743,9 @@ export class PakFileSystem {
    * base paths for it. The search path is walked once.
    */
   async #ensureOneFile(filename: string): Promise<boolean> {
+    // A name a map or QuakeC builds (`maps/<level>.bsp`) must not read beside
+    // the data directory: it is joined onto a base path to probe it
+    if (UNSAFE_LOOSE_NAME.test(filename)) return false;
     const search = filename.toLowerCase();
     const found = this.#locate(search, filename);
     if (found !== null && "gamedir" in found) {
@@ -2115,61 +2144,20 @@ export class PakFileSystem {
   ): Promise<FetchPakResult> {
     if (!optional) this.#sysPrintf("Fetching " + url + "...\n");
 
+    if (isDiskPath(url)) {
+      return await this.#fetchPakDisk(url, filename, onProgress, optional);
+    }
+
     const displayName = filename.length > 0 ? filename : url;
 
-    if (typeof Deno !== "undefined" && !/^https?:/.test(url)) {
-      try {
-        const size = Deno.statSync(url).size;
-        if (size > this.#lazyPakSize) {
-          const reader = createFileReader(url);
-          const header = reader.readSync(0, 12);
-          if (!isPack(header)) {
-            if (optional) return { pack: null, missing: false };
-            this.#fatalError(url + " is not a packfile", "not_packfile");
-          }
+    const prefetched = await this.#fetchPakPrefetched(
+      url,
+      displayName,
+      onProgress,
+    );
+    if (prefetched !== null) return prefetched;
 
-          const pack = await openLazyPack(url, filename, reader, header, {
-            ...this.#packOptions,
-            onProgress,
-            sysPrintf: this.#sysPrintf,
-            paksize: size,
-          });
-          return { pack, missing: false };
-        }
-
-        const data = await Deno.readFile(url);
-        if (optional && !isPack(data)) return { pack: null, missing: false };
-        if (onProgress !== undefined) onProgress(1);
-        return {
-          pack: this.loadPackFile(filename, data.buffer),
-          missing: false,
-        };
-      } catch (e) {
-        const isNotFound = e instanceof Deno.errors.NotFound;
-        if (!(optional && isNotFound)) {
-          this.#conPrintf(
-            "Failed to load " + url + ": " + comErrorMessage(e) + "\n",
-          );
-        }
-        return { pack: null, missing: isNotFound };
-      }
-    }
-
-    const prefetched = this.#takePrefetched(url, onProgress);
-    if (prefetched !== null) {
-      const bytes = await prefetched;
-      if (bytes !== null) {
-        this.#sysPrintf(
-          "Loaded " + url + " (" + bytes.byteLength + " bytes)\n",
-        );
-        return {
-          pack: this.loadPackFile(displayName, bytes),
-          missing: false,
-        };
-      }
-    }
-
-    let response = await this.#fetch(
+    let response = await this.#fetchPak(
       url,
       this.#isBasePakUrl(url) ?
         undefined :
@@ -2177,66 +2165,164 @@ export class PakFileSystem {
     );
     if (!response.ok) {
       const missing = response.status === 404;
+      const reason = httpFailure(response);
       if (
         !(optional && (response.status === 404 || response.status === 416))
       ) {
-        this.#conPrintf(
-          "Failed to fetch " + url + ": " + response.statusText + "\n",
-        );
+        this.#conPrintf("Failed to fetch " + url + ": " + reason + "\n");
       }
-      return { pack: null, missing };
+      return { pack: null, missing, reason: missing ? undefined : reason };
     }
 
     if (response.status === 206) {
-      const header = new Uint8Array(await response.arrayBuffer());
-      if (!isPack(header)) {
-        if (optional) return { pack: null, missing: false };
-        this.#fatalError(url + " is not a packfile", "not_packfile");
-      }
-
-      const range = /\/(\d+)\s*$/.exec(
-        response.headers.get("content-range") ?? "",
+      const ranged = await this.#fetchPakRanged(
+        url,
+        displayName,
+        response,
+        onProgress,
+        optional,
       );
-      const size = range !== null ? parseInt(range[1], 10) : 0;
-      if (range === null) {
-        this.#conPrintf(
-          "No pak size in the Content-Range of %s (cross-origin servers must expose it); loading it whole\n",
-          url,
-        );
-      }
+      if (!(ranged instanceof Response)) return ranged;
+      response = ranged;
+    }
+
+    return await this.#fetchPakWhole(
+      url,
+      displayName,
+      response,
+      onProgress,
+      optional,
+    );
+  }
+
+  /** A pak on disk (Deno): lazily above `lazyPakSize`, else read whole. */
+  async #fetchPakDisk(
+    url: string,
+    filename: string,
+    onProgress: ComProgress | undefined,
+    optional: boolean,
+  ): Promise<FetchPakResult> {
+    try {
+      const size = Deno.statSync(url).size;
       if (size > this.#lazyPakSize) {
-        try {
-          const pack = await openLazyPack(
-            url,
-            displayName,
-            createRangeReader(url, this.#fetchFn),
-            header,
-            {
-              ...this.#packOptions,
-              deferSounds: this.#deferSounds,
-              onProgress,
-              sysPrintf: this.#sysPrintf,
-              paksize: size,
-            },
-          );
-          return { pack, missing: false };
-        } catch (e) {
-          this.#conPrintf(
-            "Failed to fetch " + url + ": " + comErrorMessage(e) + "\n",
-          );
-          return { pack: null, missing: false };
+        const reader = createFileReader(url);
+        const header = reader.readSync(0, 12);
+        if (!isPack(header)) {
+          if (optional) return { pack: null, missing: false };
+          this.#fatalError(url + " is not a packfile", "not_packfile");
         }
+
+        const pack = await openLazyPack(url, filename, reader, header, {
+          ...this.#packOptions,
+          onProgress,
+          sysPrintf: this.#sysPrintf,
+          paksize: size,
+        });
+        return { pack, missing: false };
       }
 
-      response = await this.#fetch(url);
-      if (!response.ok) {
-        this.#conPrintf(
-          "Failed to fetch " + url + ": " + response.statusText + "\n",
+      const data = await Deno.readFile(url);
+      if (optional && !isPack(data)) return { pack: null, missing: false };
+      if (onProgress !== undefined) onProgress(1);
+      return {
+        pack: this.loadPackFile(filename, data.buffer),
+        missing: false,
+      };
+    } catch (e) {
+      // As Sys_Error in C: a pak that is itself wrong ends the load, here
+      // as there, whatever its number
+      if (sysIsFatalError(e) || isPakFormatError(e)) throw e;
+      const isNotFound = e instanceof Deno.errors.NotFound;
+      const reason = String(comErrorMessage(e));
+      if (!(optional && isNotFound)) {
+        this.#conPrintf("Failed to load " + url + ": " + reason + "\n");
+      }
+      return { pack: null, missing: isNotFound, reason };
+    }
+  }
+
+  /** A pak the page fetched ahead of the load, or `null` if there is none. */
+  async #fetchPakPrefetched(
+    url: string,
+    displayName: string,
+    onProgress: ComProgress | undefined,
+  ): Promise<FetchPakResult | null> {
+    const prefetched = this.#takePrefetched(url, onProgress);
+    if (prefetched === null) return null;
+    const bytes = await prefetched;
+    if (bytes === null) return null;
+    this.#sysPrintf("Loaded " + url + " (" + bytes.byteLength + " bytes)\n");
+    return { pack: this.loadPackFile(displayName, bytes), missing: false };
+  }
+
+  /**
+   * A pak whose first 12 bytes came by HTTP Range (`response`, a 206): opened
+   * lazily above `lazyPakSize`, else the `Response` to read it whole from.
+   */
+  async #fetchPakRanged(
+    url: string,
+    displayName: string,
+    response: Response,
+    onProgress: ComProgress | undefined,
+    optional: boolean,
+  ): Promise<FetchPakResult | Response> {
+    const header = new Uint8Array(await response.arrayBuffer());
+    if (!isPack(header)) {
+      if (optional) return { pack: null, missing: false };
+      this.#fatalError(url + " is not a packfile", "not_packfile");
+    }
+
+    const range = /\/(\d+)\s*$/.exec(
+      response.headers.get("content-range") ?? "",
+    );
+    const size = range !== null ? parseInt(range[1], 10) : 0;
+    if (range === null) {
+      this.#conPrintf(
+        "No pak size in the Content-Range of %s (cross-origin servers must expose it); loading it whole\n",
+        url,
+      );
+    }
+    if (size > this.#lazyPakSize) {
+      try {
+        const pack = await openLazyPack(
+          url,
+          displayName,
+          createRangeReader(url, this.#fetchFn),
+          header,
+          {
+            ...this.#packOptions,
+            deferSounds: this.#deferSounds,
+            onProgress,
+            sysPrintf: this.#sysPrintf,
+            paksize: size,
+          },
         );
-        return { pack: null, missing: false };
+        return { pack, missing: false };
+      } catch (e) {
+        if (sysIsFatalError(e) || isPakFormatError(e)) throw e;
+        const reason = String(comErrorMessage(e));
+        this.#conPrintf("Failed to fetch " + url + ": " + reason + "\n");
+        return { pack: null, missing: false, reason };
       }
     }
 
+    const whole = await this.#fetchPak(url);
+    if (!whole.ok) {
+      const reason = httpFailure(whole);
+      this.#conPrintf("Failed to fetch " + url + ": " + reason + "\n");
+      return { pack: null, missing: false, reason };
+    }
+    return whole;
+  }
+
+  /** A pak read whole from the body of `response`. */
+  async #fetchPakWhole(
+    url: string,
+    displayName: string,
+    response: Response,
+    onProgress: ComProgress | undefined,
+    optional: boolean,
+  ): Promise<FetchPakResult> {
     const buffer = await this.#readBody(response, onProgress);
 
     if (optional && !isPack(new Uint8Array(buffer))) {
@@ -2332,6 +2418,7 @@ export class PakFileSystem {
         await this.openBlobPak(user, name, onProgress) :
         null;
       let missing = false;
+      let reason: string | undefined;
       if (pak === null) {
         const res = await this.#fetchPakInternal(
           dir + name,
@@ -2341,6 +2428,7 @@ export class PakFileSystem {
         );
         pak = res.pack;
         missing = res.missing;
+        reason = res.reason;
       }
       // Upper case is how a Windows install of id's data may be named.
       // Icaro builds its own base pak, always lower case: a server that has
@@ -2354,6 +2442,17 @@ export class PakFileSystem {
         );
         pak = upperRes.pack;
       } else if (pak === null && !missing && i === 0) {
+        // Deviation: C's COM_LoadPackFile skips a pak it can't open, and
+        // Sys_Errors only for one that is not a pak. A server's 403 or 5xx or
+        // a read error is neither "missing" nor a pak, so it is fatal for
+        // pak0 as before (a transient error must not mount an empty game),
+        // but says what happened.
+        if (reason !== undefined) {
+          this.#fatalError(
+            "Couldn't load " + dir + name + ": " + reason,
+            "unreadable",
+          );
+        }
         this.#fatalError(dir + name + " is not a packfile", "not_packfile");
       }
       if (pak === null || pak.files.length === 0) break;

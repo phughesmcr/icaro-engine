@@ -1,8 +1,6 @@
 /**
  * Console commands for inspecting and mutating cvars (`cvarlist`, `toggle`,
- * `cycle`, `cycleback`, `inc`, `reset`, `resetall`, `resetcfg`, `set`, `seta`),
- * decoupled from `CvarRegistry` via `CvarCommandOps` to stay cycle-free and
- * free of module globals.
+ * `cycle`, `cycleback`, `inc`, `reset`, `resetall`, `resetcfg`, `set`, `seta`).
  *
  * Origin: QuakeSpasm Quake/cvar.c; Ironwail Quake/cvar.c; Quakespasm-Spiked Quake/cvar.c
  *
@@ -10,36 +8,19 @@
  */
 
 import { qAtof } from "../util/tokenize.ts";
-import type { CmdAddCommand } from "./cmd_state.ts";
-import type { Cvar, CvarSource } from "./cvar_registry.ts";
-
-/** Operations provided by `CvarRegistry` so `cvar_cmds.ts` stays cycle-free and instance-scoped. */
-export interface CvarCommandOps {
-  /** Looks up a registered cvar by exact name, or returns null. */
-  findVar(name: string): Cvar | null;
-  /** Returns a cvar's numeric value, or 0 if unregistered. */
-  variableValue(name: string): number;
-  /** Sets a cvar's string value with an optional recorded source label. */
-  set(name: string, value: string, source?: CvarSource): void;
-  /** Formats and sets a cvar's numeric value with an optional recorded source label. */
-  setValue(name: string, value: number, source?: CvarSource): void;
-  /** Creates a user-defined cvar if missing, or returns null if `name` is a command. */
-  create(name: string, value: string): Cvar | null;
-  /** Resets a cvar to its registered default value with an optional recorded source label. */
-  reset(name: string, source?: CvarSource): void;
-  /** Returns all registered cvars sorted lexicographically by name. */
-  sortedList(): Cvar[];
-  /** Returns the number of tokens on the active command line. */
-  argc(): number;
-  /** Returns token `arg` from the active command line, or `""` when out of range. */
-  argv(arg: number): string;
-  /** Returns the origin label for the running command (`"stuffcmd"`, filename, or `"console"`). */
-  textSource(): string;
-  /** Prints console output for the owning console system. */
-  printf(fmt: string, ...args: unknown[]): void;
-  /** Prints without redrawing the screen (`Con_SafePrintf`), for long listings. */
-  safePrintf(fmt: string, ...args: unknown[]): void;
-}
+import { type CmdAddCommand, cmdState } from "./cmd_state.ts";
+import {
+  type Cvar,
+  cvarCreate,
+  cvarFindVar,
+  cvarReset,
+  cvarSet,
+  cvarSetValue,
+  cvarSortedList,
+  cvarTextSource,
+  cvarVariableValue,
+} from "./cvar_registry.ts";
+import { conPrintf } from "./print.ts";
 
 const CVAR_FLOAT_PREFIX = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/;
 
@@ -63,34 +44,34 @@ function cvarHasValue(variable: Cvar, value: string): boolean {
  * accepts name and value only (`setfl` flags are not ported).
  * @see Quakespasm-Spiked Quake/cvar.c Cvar_Set_f
  */
-function cvarSetF(ops: CvarCommandOps): void {
+function cvarSetF(): void {
   // q2: set name value flags
   // dp: set name value description
   // fte: set name some freeform value with spaces or whatever //description
   // to avoid politics, its easier to just stick with name+value only.
-  const cmdName = ops.argv(0);
-  const varname = ops.argv(1);
-  const varvalue = ops.argv(2);
-  if (ops.argc() < 3) {
-    ops.printf(`${cmdName} <cvar> <value>\n`);
+  const cmdName = cmdState.line.argv(0);
+  const varname = cmdState.line.argv(1);
+  const varvalue = cmdState.line.argv(2);
+  if (cmdState.line.argc < 3) {
+    conPrintf(`${cmdName} <cvar> <value>\n`);
     return;
   }
-  if (ops.argc() > 3) {
+  if (cmdState.line.argc > 3) {
     // dp conflicts with fte/q2. play safe
-    ops.printf(`Warning: ${cmdName} "${varname}" command with extra args\n`);
+    conPrintf(`Warning: ${cmdName} "${varname}" command with extra args\n`);
     return;
   }
 
-  const cvar = ops.create(varname, varvalue);
+  const cvar = cvarCreate(varname, varvalue);
   if (cvar === null) {
-    ops.printf(`${cmdName}: "${varname}" is a command\n`);
+    conPrintf(`${cmdName}: "${varname}" is a command\n`);
     return;
   }
   if (cmdName.toLowerCase() === "seta") {
     cvar.archive = true;
     cvar.seta = true;
   }
-  ops.set(cvar.name, varvalue, ops.textSource());
+  cvarSet(cvar.name, varvalue, { source: cvarTextSource() });
 }
 
 /**
@@ -99,42 +80,46 @@ function cvarSetF(ops: CvarCommandOps): void {
  * line while signing on (QuakeSpasm 13f16f2 and Ironwail d5979e2 agree).
  * @see QuakeSpasm Quake/cvar.c Cvar_List_f
  */
-function cvarListF(ops: CvarCommandOps): void {
-  const partial = ops.argc() > 1 ? ops.argv(1) : null;
+function cvarListF(
+  safePrintf: (fmt: string, ...args: unknown[]) => void,
+): void {
+  const partial = cmdState.line.argc > 1 ? cmdState.line.argv(1) : null;
 
   let count = 0;
-  for (const cvar of ops.sortedList()) {
+  for (const cvar of cvarSortedList()) {
     if (partial !== null && cvar.name.startsWith(partial) === false) {
       continue;
     }
     const arch = cvar.archive === true ? "*" : " ";
     const srv = cvar.server === true ? "s" : " ";
-    ops.safePrintf(`${arch}${srv} ${cvar.name} "${cvar.string}"\n`);
+    safePrintf(`${arch}${srv} ${cvar.name} "${cvar.string}"\n`);
     count++;
   }
 
   const suffix = partial !== null ? ` beginning with "${partial}"` : "";
-  ops.safePrintf(`${count} cvars${suffix}\n`);
+  safePrintf(`${count} cvars${suffix}\n`);
 }
 
 /**
  * Increments a cvar by 1 or a specified amount (`inc`, QuakeSpasm `cvar.c`).
  * @see QuakeSpasm Quake/cvar.c Cvar_Inc_f
  */
-function cvarIncF(ops: CvarCommandOps): void {
-  const argc = ops.argc();
+function cvarIncF(): void {
+  const argc = cmdState.line.argc;
   if (argc === 2) {
-    const name = ops.argv(1);
-    ops.setValue(name, ops.variableValue(name) + 1, ops.textSource());
+    const name = cmdState.line.argv(1);
+    cvarSetValue(name, cvarVariableValue(name) + 1, {
+      source: cvarTextSource(),
+    });
   } else if (argc === 3) {
-    const name = ops.argv(1);
-    ops.setValue(
+    const name = cmdState.line.argv(1);
+    cvarSetValue(
       name,
-      ops.variableValue(name) + qAtof(ops.argv(2)),
-      ops.textSource(),
+      cvarVariableValue(name) + qAtof(cmdState.line.argv(2)),
+      { source: cvarTextSource() },
     );
   } else {
-    ops.printf("inc <cvar> [amount] : increment cvar\n");
+    conPrintf("inc <cvar> [amount] : increment cvar\n");
   }
 }
 
@@ -142,34 +127,36 @@ function cvarIncF(ops: CvarCommandOps): void {
  * Toggles a boolean cvar between `"0"` and `"1"` (`toggle`, QuakeSpasm `cvar.c`).
  * @see QuakeSpasm Quake/cvar.c Cvar_Toggle_f
  */
-function cvarToggleF(ops: CvarCommandOps): void {
-  if (ops.argc() !== 2) {
-    ops.printf("toggle <cvar> : toggle cvar\n");
+function cvarToggleF(): void {
+  if (cmdState.line.argc !== 2) {
+    conPrintf("toggle <cvar> : toggle cvar\n");
     return;
   }
-  const name = ops.argv(1);
-  ops.set(name, ops.variableValue(name) !== 0 ? "0" : "1", ops.textSource());
+  const name = cmdState.line.argv(1);
+  cvarSet(name, cvarVariableValue(name) !== 0 ? "0" : "1", {
+    source: cvarTextSource(),
+  });
 }
 
 /**
  * Cycles a cvar forward (`cycle`) or backward (`cycleback`) through a list of values (QuakeSpasm / Ironwail `cvar.c`).
  * @see QuakeSpasm Quake/cvar.c Cvar_Cycle_f
  */
-function cvarCycleF(ops: CvarCommandOps): void {
-  const argc = ops.argc();
+function cvarCycleF(): void {
+  const argc = cmdState.line.argc;
   if (argc < 3) {
-    ops.printf(
+    conPrintf(
       `${
-        ops.argv(0)
+        cmdState.line.argv(0)
       } <cvar> <value list>: cycle cvar through a list of values\n`,
     );
     return;
   }
 
-  const name = ops.argv(1);
-  const cvar = ops.findVar(name);
+  const name = cmdState.line.argv(1);
+  const cvar = cvarFindVar(name);
   if (cvar === null) {
-    ops.printf(`Cvar "${name}" not found\n`);
+    conPrintf(`Cvar "${name}" not found\n`);
     return;
   }
 
@@ -177,9 +164,9 @@ function cvarCycleF(ops: CvarCommandOps): void {
   // yes, this will get stuck on a list that contains the same value twice.
   // it's not worth dealing with, and i'm not even sure it can be dealt with.
   let i: number;
-  if (ops.argv(0).toLowerCase() === "cycle") { // forward
+  if (cmdState.line.argv(0).toLowerCase() === "cycle") { // forward
     for (i = 2; i < argc; i++) {
-      if (cvarHasValue(cvar, ops.argv(i))) {
+      if (cvarHasValue(cvar, cmdState.line.argv(i))) {
         break;
       }
     }
@@ -188,7 +175,7 @@ function cvarCycleF(ops: CvarCommandOps): void {
     }
   } else { // backward
     for (i = argc - 1; i >= 2; i--) {
-      if (cvarHasValue(cvar, ops.argv(i))) {
+      if (cvarHasValue(cvar, cmdState.line.argv(i))) {
         break;
       }
     }
@@ -197,30 +184,30 @@ function cvarCycleF(ops: CvarCommandOps): void {
     }
   }
 
-  ops.set(cvar.name, ops.argv(i), ops.textSource());
+  cvarSet(cvar.name, cmdState.line.argv(i), { source: cvarTextSource() });
 }
 
 /**
  * Resets a single cvar to its default value (`reset`, QuakeSpasm `cvar.c`).
  * @see QuakeSpasm Quake/cvar.c Cvar_Reset_f
  */
-function cvarResetF(ops: CvarCommandOps): void {
-  if (ops.argc() !== 2) {
-    ops.printf("reset <cvar> : reset cvar to default\n");
+function cvarResetF(): void {
+  if (cmdState.line.argc !== 2) {
+    conPrintf("reset <cvar> : reset cvar to default\n");
     return;
   }
-  const name = ops.argv(1);
-  ops.reset(name, ops.textSource());
+  const name = cmdState.line.argv(1);
+  cvarReset(name, { source: cvarTextSource() });
 }
 
 /**
  * Resets every registered cvar to its default value (`resetall`, QuakeSpasm `cvar.c`).
  * @see QuakeSpasm Quake/cvar.c Cvar_ResetAll_f
  */
-function cvarResetAllF(ops: CvarCommandOps): void {
-  const source = ops.textSource();
-  for (const cvar of ops.sortedList()) {
-    ops.reset(cvar.name, source);
+function cvarResetAllF(): void {
+  const source = cvarTextSource();
+  for (const cvar of cvarSortedList()) {
+    cvarReset(cvar.name, { source });
   }
 }
 
@@ -228,11 +215,11 @@ function cvarResetAllF(ops: CvarCommandOps): void {
  * Resets all archived cvars saved by `config.cfg` (`resetcfg`, QuakeSpasm `cvar.c`).
  * @see QuakeSpasm Quake/cvar.c Cvar_ResetCfg_f
  */
-function cvarResetCfgF(ops: CvarCommandOps): void {
-  const source = ops.textSource();
-  for (const cvar of ops.sortedList()) {
+function cvarResetCfgF(): void {
+  const source = cvarTextSource();
+  for (const cvar of cvarSortedList()) {
     if (cvar.archive === true) {
-      ops.reset(cvar.name, source);
+      cvarReset(cvar.name, { source });
     }
   }
 }
@@ -243,18 +230,18 @@ function cvarResetCfgF(ops: CvarCommandOps): void {
  */
 export function cvarRegisterCommands(
   addCommand: CmdAddCommand,
-  ops: CvarCommandOps,
+  safePrintf: (fmt: string, ...args: unknown[]) => void,
 ): void {
-  const cycle = (): void => cvarCycleF(ops);
-  const set = (): void => cvarSetF(ops);
-  addCommand("cvarlist", () => cvarListF(ops));
-  addCommand("toggle", () => cvarToggleF(ops));
+  const cycle = (): void => cvarCycleF();
+  const set = (): void => cvarSetF();
+  addCommand("cvarlist", () => cvarListF(safePrintf));
+  addCommand("toggle", () => cvarToggleF());
   addCommand("cycle", cycle);
   addCommand("cycleback", cycle);
-  addCommand("inc", () => cvarIncF(ops));
-  addCommand("reset", () => cvarResetF(ops));
-  addCommand("resetall", () => cvarResetAllF(ops));
-  addCommand("resetcfg", () => cvarResetCfgF(ops));
+  addCommand("inc", () => cvarIncF());
+  addCommand("reset", () => cvarResetF());
+  addCommand("resetall", () => cvarResetAllF());
+  addCommand("resetcfg", () => cvarResetCfgF());
   addCommand("set", set); // Quakespasm-Spiked
   addCommand("seta", set); // Quakespasm-Spiked
 }

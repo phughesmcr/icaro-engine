@@ -39,7 +39,13 @@ import {
   cmdListAllContaining,
   cmdRegisterBuiltins,
 } from "./cmd_cmds.ts";
-import type { CvarRegistry } from "./cvar_registry.ts";
+import {
+  cvarCommand,
+  cvarFindVar,
+  cvarVariableString,
+} from "./cvar_registry.ts";
+import { cvarRegisterCommands } from "./cvar_cmds.ts";
+import { cvarState } from "./cvar_state.ts";
 
 /**
  * Not in id's C, QuakeSpasm, Ironwail or Quakespasm-Spiked, where `alias a a;
@@ -69,7 +75,7 @@ const BLOCKED_NAME_MAX = 32;
 // server stuffs. No bind, alias, exec, connect or file-writing command has
 // it, nor any that changes state a disconnect can't undo (Arcane
 // Dimensions' gl_texturemode toggle). Any cvar a server changes is neither
-// saved nor kept after disconnect (CvarRegistry.restoreServerChanges).
+// saved nor kept after disconnect (cvarRestoreServerChanges).
 
 /**
  * Web-only: pairs an exact-keyed Map on `CmdState` with a lowercased lookup
@@ -187,12 +193,11 @@ interface CommandSystemResetOptions {
  * Instantiable Quake command buffer, tokenizer, and command/alias execution
  * engine (`WinQuake/cmd.c`). Operates exclusively on its own `state` (which
  * holds the command line, buffer and execution context) and injected
- * `CvarRegistry` without reading module globals.
+ * printers without reading module globals.
  */
 export class CommandSystem {
   /** Backing `CmdState` owned or wrapped by this command system. */
   readonly state: CmdState;
-  readonly #cvars: CvarRegistry;
   readonly #cmdIndex: CaseInsensitiveIndex<CmdFunction>;
   readonly #aliasIndex: CaseInsensitiveIndex<CmdAlias>;
   #builtins: CmdCommandOps | null = null;
@@ -203,9 +208,8 @@ export class CommandSystem {
   readonly #getClientHost: () => CmdClientHost | null;
   readonly #comArgs: CmdComArgsState;
   readonly #runBufferedLineBound: CbufRunLine;
-  /** Creates a `CommandSystem` wired to `cvars` and a fresh or injected `CmdState`. */
-  constructor(cvars: CvarRegistry, options: CommandSystemOptions = {}) {
-    this.#cvars = cvars;
+  /** Creates a `CommandSystem` over a fresh or injected `CmdState`. */
+  constructor(options: CommandSystemOptions = {}) {
     this.state = options.state ?? createCmdState();
     this.#printf = options.printf ?? NOOP_PRINTF;
     this.#safePrintf = options.safePrintf ?? this.#printf;
@@ -344,8 +348,9 @@ export class CommandSystem {
     // Ironwail calls Cvar_Init from Host_Init, after Cmd_Init. The room
     // server (apps/room-server/game_server.ts) calls cmdInit but not hostInit, so the
     // cvar commands are registered here to reach both.
-    this.#cvars.registerCommands((name, fn, flags) =>
-      this.addCommand(name, fn, flags)
+    cvarRegisterCommands(
+      (name, fn, flags) => this.addCommand(name, fn, flags),
+      this.#safePrintf,
     );
   }
 
@@ -360,7 +365,7 @@ export class CommandSystem {
     qcInterceptable = false,
   ): void {
     // fail if the command is a variable name
-    if (this.#cvars.variableString(cmdName).length > 0) {
+    if (cvarVariableString(cmdName).length > 0) {
       this.#printf(`Cmd_AddCommand: ${cmdName} already defined as a var\n`);
       return;
     }
@@ -405,7 +410,7 @@ export class CommandSystem {
     const cmd = this.#cmdIndex.getByLower(lower);
     if (cmd !== undefined) return (cmd.flags & SERVER_OK) !== 0;
 
-    const cvar = this.#cvars.findVar(lower);
+    const cvar = cvarFindVar(lower);
     return cvar !== null && (cvar.flags & SERVER_OK) !== 0;
   }
 
@@ -527,7 +532,7 @@ export class CommandSystem {
       }
 
       // check cvars
-      if (this.#cvars.command(this.state.execCtx) === false) {
+      if (cvarCommand(this.state.execCtx) === false) {
         // Ironwail: a line the player typed (or bound, or an alias of theirs
         // ran) lists what contains the word. Ironwail tells a config's lines
         // by a marker command after them; a line here carries the file exec
@@ -695,7 +700,7 @@ export class CommandSystem {
       },
       aliases: this.#aliasIndex,
       commandNames: () => this.state.cmdFunctions.keys(),
-      cvars: () => this.#cvars.state.cvarVars.values(),
+      cvars: () => cvarState.cvarVars.values(),
       comArgs: () => this.#comArgs,
     };
     return this.#builtins;

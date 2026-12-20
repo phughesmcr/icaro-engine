@@ -100,6 +100,10 @@ listing, the disk or the player's storage names are not checked this way.
 - File names in paks ignore case; in id's and QuakeSpasm's they don't.
 - A pak entry that points outside its pak is skipped with a warning, and the rest
   still load.
+- A `pak0.pak` that the server answers with an error other than 404 (403, 5xx) is a
+  fatal error saying so; in C a pak that won't open is skipped. A pak that is
+  itself wrong (not a pak, a bad directory, too many files) is fatal as in C,
+  whatever its number and whether it is read whole or lazily.
 - `vid_vsync` is 1; QuakeSpasm and Ironwail use 0.
 - The number pad has QuakeSpasm's `KP_*` keys. While one is unbound, and always
   outside the game, it sends the key WinQuake gave it (the arrows, Enter, Ins,

@@ -510,7 +510,7 @@ export function prRun(
   const prBuiltins = vm.prBuiltins;
   const prNumbuiltins = vm.prNumbuiltins;
   const prNumfunctions = prFunctions.length;
-  // prEdictTable (progs.ts), inline: Server for the server's VM
+  // prEdictTable (edict_mem.ts), inline: Server for the server's VM
   const sv = vm.edictTable !== null ? vm.edictTable : svServer();
   const edicts = sv.edicts!; // grows in place (edGrowEdicts)
   let xf = vm.prXfunction!; // prXfunction, which only prEnterFunction and prLeaveFunction change
