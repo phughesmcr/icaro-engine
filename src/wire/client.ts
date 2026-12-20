@@ -68,10 +68,8 @@ import {
   hostAutoSave,
   hostAutosaveVisible,
 } from "../host/commands/save_page.ts";
-import {
-  clientMovevars,
-  clViewFliesOrClimbs,
-} from "../client/predict/prediction.ts";
+import { clViewFliesOrClimbs } from "../client/predict/prediction.ts";
+import { clientMovevars } from "../client/predict/movevars.ts";
 import { scrFovScale } from "../ui/screen/view_size.ts";
 
 // GameClient.downOnlyDives, asked once a map: it reads the search path

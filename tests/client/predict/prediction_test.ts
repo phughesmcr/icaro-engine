@@ -35,15 +35,7 @@ import {
   PUSHSTOP_NONE,
   PUSHSTOP_STILL,
   PUSHSTOP_UNCAPPED,
-  svc_stufftext,
 } from "../../../src/games/shared/protocol.ts";
-import { SizeBuf, szClear } from "../../../src/net/sizebuf.ts";
-import { svWriteMovevars } from "../../../src/server/signon.ts";
-
-import {
-  NQFIX_MAXVELOCITY_LENGTH,
-  sv_gameplayfix_maxvelocitylength,
-} from "../../../src/sim/phys_cvars.ts";
 
 import {
   cl_nopred,
@@ -59,11 +51,7 @@ import {
   clGetOutgoingSequence,
   clGetPredictedPlayer,
   clientMove,
-  clientMovevars,
   clInitPrediction,
-  clNetStats,
-  clPlayermoves,
-  clPrederrors,
   clPredictMove,
   clPredictUsercmd,
   clQuantizeAngle,
@@ -79,9 +67,15 @@ import {
   clSimsmooth,
   clStoreCommand,
   clTakeAckedSequences,
-  clViewcorrections,
   PlayerState,
 } from "../../../src/client/predict/prediction.ts";
+import { clientMovevars } from "../../../src/client/predict/movevars.ts";
+import {
+  clNetStats,
+  clPlayermoves,
+  clPrederrors,
+} from "../../../src/client/predict/metrics.ts";
+import { fillRings, ramp } from "../../support/metric_rings.ts";
 import { vUsePrediction } from "../../../src/client/view/view.ts";
 import { read as readNetplay } from "../../../apps/headless/dev/netplay.ts";
 import { _hostFilterTime, _hostNetFrame } from "../../../src/host/frame.ts";
@@ -119,10 +113,6 @@ import {
   clPublishEntityExt,
   clResetEntityExt,
 } from "../../../src/client/net/parse/entity_ext.ts";
-import {
-  pm_bunnyspeedcap,
-  sv_altnoclip,
-} from "../../../src/sim/server_cvars.ts";
 import { makeHull, portalWorld } from "../../support/hull.ts";
 import { clTeleportNote } from "../../../src/client/predict/prediction.ts";
 import { clAddPortals } from "../../../src/client/predict/portals.ts";
@@ -1167,58 +1157,6 @@ Deno.test("the metric rings keep the newest records in the same buffers", () => 
   });
 });
 
-/** Empties the three rings, then fills each from [time, value] pairs */
-function fillRings(errors, corrections, moves) {
-  const fill = (ring, records, write) => {
-    ring.total = 0;
-    for (const [time, value] of records) {
-      write(ring.data, ring.next(), time, value);
-    }
-  };
-  fill(clPrederrors, errors, (data, at, time, value) => {
-    // predicted (1, 2, 3), the server's value units away along x
-    data.set([0, time, 1, 2, 3, 1 + value, 2, 3], at);
-  });
-  fill(clViewcorrections, corrections, (data, at, time, value) => {
-    data.set([time, value, 1000], at); // the replay's figure isn't summed
-  });
-  fill(clPlayermoves, moves, (data, at, time, value) => {
-    data.set([1, 0, time, 1, value], at);
-  });
-}
-
-/** The pairs [i, i] for i from 1 to count, newest first */
-function ramp(count) {
-  return Array.from({ length: count }, (_, i) => [count - i, count - i]);
-}
-
-Deno.test("netstats gives count, mean, p95 and span of each ring", () => {
-  withClient(() => {
-    fillRings([], [], []);
-    const buffer = clNetStats();
-    assertJson([...buffer], new Array(12).fill(0));
-
-    // wrapped: the first 5 moves are overwritten
-    const capacity = clPlayermoves.capacity;
-    const moves = Array.from(
-      { length: capacity + 5 },
-      (_, i) => [i, i < 5 ? 1e6 : 2],
-    );
-    fillRings(ramp(20), [[10, 4]], moves);
-    const stats = clNetStats();
-    assert(stats === buffer, "no new buffer");
-    assertJson([...stats], [
-      ...[20, 10.5, 19, 19],
-      ...[1, 4, 4, 0],
-      ...[capacity, 2, 2, capacity - 1],
-    ]);
-
-    // fewer records than last time: nothing is left over from them
-    fillRings(ramp(2), [], []);
-    assertJson([...clNetStats().slice(0, 4)], [2, 1.5, 2, 1]);
-  });
-});
-
 /** What the netstats command prints */
 function runNetStats() {
   const printed = [];
@@ -1897,27 +1835,6 @@ Deno.test("a lift is drawn with the view against a 20 Hz server", () => {
   });
 });
 
-Deno.test("_movevars bounds a value too long to be finite", () => {
-  init();
-  const saved = { ...clientMovevars };
-  const huge = "9".repeat(400);
-  try {
-    cmdExecuteString(
-      `_movevars ${huge} 100 320 500 10 0.7 10 4 4 1 2 -${huge} 0`,
-      srcCommand,
-    );
-    assertEqual(clientMovevars.gravity, 1e9, "gravity is bounded");
-    assertEqual(clientMovevars.stopspeed, 100, "stopspeed");
-    assertEqual(clientMovevars.edgefriction, 2, "edgefriction");
-    assertEqual(clientMovevars.maxvelocity, -1e9, "maxvelocity is bounded");
-    for (const [key, value] of Object.entries(clientMovevars)) {
-      assert(Number.isFinite(value), `${key} is finite`);
-    }
-  } finally {
-    Object.assign(clientMovevars, saved);
-  }
-});
-
 Deno.test("a brush entity with a water skin is predicted as water, not a floor", () => {
   withBrush(brushModel(2, 24), pit, () => {
     // the brush's top is at its origin, 8 above the player's
@@ -2177,145 +2094,6 @@ Deno.test("clRotateMoves turns the commands the server has not answered, and is 
   assertNear(clGetFrame(c).cmd.angles[0], -20, 1e-2, "undone: pitch");
   assertNear(clGetFrame(c).cmd.angles[1], 200 - 360, 1e-2, "undone: yaw");
   clResetPrediction();
-});
-
-// The server's _movevars, read by the client (clMovevarsF)
-function stufftextOf(msg) {
-  assert(
-    msg.cursize > 0 && msg.data[0] === svc_stufftext,
-    "expected a stufftext",
-  );
-  return new TextDecoder().decode(msg.data.subarray(1, msg.cursize - 1));
-}
-
-Deno.test("the client takes sv_altnoclip from _movevars, and an older server's leaves it alone", () => {
-  init();
-  const oldCvar = sv_altnoclip.value;
-  const oldMovevar = clientMovevars.altnoclip;
-  try {
-    const msg = new SizeBuf();
-    msg.data = new Uint8Array(256);
-    msg.maxsize = 256;
-
-    // signon_test.ts checks the server writes it as argument 13
-    sv_altnoclip.value = 1;
-    clientMovevars.altnoclip = 0;
-    svWriteMovevars(msg);
-    const text = stufftextOf(msg);
-    const args = text.trim().split(" ");
-    cmdExecuteString(text, srcCommand);
-    assert(
-      clientMovevars.altnoclip === 1,
-      `client altnoclip ${clientMovevars.altnoclip}`,
-    );
-
-    // a 13-argument _movevars from an older server leaves it alone
-    cmdExecuteString(args.slice(0, 13).join(" "), srcCommand);
-    assert(clientMovevars.altnoclip === 1, "short _movevars changed altnoclip");
-
-    szClear(msg);
-    sv_altnoclip.value = 0;
-    svWriteMovevars(msg);
-    cmdExecuteString(stufftextOf(msg), srcCommand);
-    assert(
-      clientMovevars.altnoclip === 0,
-      `client altnoclip ${clientMovevars.altnoclip}`,
-    );
-  } finally {
-    sv_altnoclip.value = oldCvar;
-    clientMovevars.altnoclip = oldMovevar;
-  }
-});
-
-Deno.test("the client takes the sv_gameplayfix_* mask and pm_bunnyspeedcap from _movevars arguments 14 and 15, and a _movevars without it clears it", () => {
-  init();
-  const cvars = [
-    [sv_gameplayfix_maxvelocitylength, NQFIX_MAXVELOCITY_LENGTH],
-  ];
-  const oldCvars = cvars.map(([cvar]) => cvar.value);
-  const oldMask = clientMovevars.gameplayfix;
-  const oldCap = [pm_bunnyspeedcap.value, clientMovevars.bunnyspeedcap];
-  const send = () => {
-    const msg = new SizeBuf();
-    msg.data = new Uint8Array(256);
-    msg.maxsize = 256;
-    svWriteMovevars(msg);
-    const text = stufftextOf(msg);
-    cmdExecuteString(text, srcCommand);
-    return text.trim().split(" ");
-  };
-  try {
-    cvars.forEach(([cvar]) => cvar.value = 0);
-    clientMovevars.gameplayfix = 7;
-    clientMovevars.bunnyspeedcap = 3;
-    const none = send();
-    assert(none.length === 14, "all at default: the original 13 arguments");
-    assert(clientMovevars.gameplayfix === 0, "all at default");
-    assert(clientMovevars.bunnyspeedcap === 0, "all at default: no cap");
-
-    // a server that sends no mask leaves none
-    clientMovevars.gameplayfix = 7;
-    clientMovevars.bunnyspeedcap = 3;
-    cmdExecuteString(none.join(" ") + "\n", srcCommand);
-    assert(
-      clientMovevars.gameplayfix === 0,
-      "a _movevars without it clears it",
-    );
-    assert(clientMovevars.bunnyspeedcap === 0, "and the cap");
-
-    for (const [cvar, bit] of cvars) {
-      cvar.value = 1;
-      const args = send();
-      assert(args[14] === String(bit), cvar.name + " sent");
-      assert(clientMovevars.gameplayfix === bit, cvar.name + " read");
-      cvar.value = 0;
-    }
-
-    cvars.forEach(([cvar]) => cvar.value = 0);
-    pm_bunnyspeedcap.value = 1.5;
-    const args = send();
-    assert(args.length === 16, "pm_bunnyspeedcap alone sends both");
-    assert(
-      args[14] === "0" && args[15] === "1.5",
-      args.slice(14).join(),
-    );
-    assert(clientMovevars.bunnyspeedcap === 1.5, "client read");
-    pm_bunnyspeedcap.value = 0;
-    send();
-    assert(clientMovevars.bunnyspeedcap === 0, "cleared");
-  } finally {
-    cvars.forEach(([cvar], i) => cvar.value = oldCvars[i]);
-    clientMovevars.gameplayfix = oldMask;
-    [pm_bunnyspeedcap.value, clientMovevars.bunnyspeedcap] = oldCap;
-  }
-});
-
-Deno.test("the client takes the water drag to predict from _movevars argument 16, and a _movevars without it clears it", async () => {
-  init();
-  const { sv_predict_waterdrag } = await import(
-    "../../../src/sim/server_cvars.ts"
-  );
-  const old = [sv_predict_waterdrag.value, clientMovevars.waterdrag];
-  const send = () => {
-    const msg = new SizeBuf();
-    msg.data = new Uint8Array(256);
-    msg.maxsize = 256;
-    svWriteMovevars(msg);
-    cmdExecuteString(stufftextOf(msg), srcCommand);
-  };
-  try {
-    sv_predict_waterdrag.value = 1;
-    send();
-    assert(
-      clientMovevars.waterdrag === 0.8,
-      "read: " + clientMovevars.waterdrag,
-    );
-    sv_predict_waterdrag.value = 0;
-    send();
-    assert(clientMovevars.waterdrag === 0, "cleared");
-  } finally {
-    [sv_predict_waterdrag.value, clientMovevars.waterdrag] = old;
-  }
 });
 
 // From prediction_nq_test.ts, whose NetQuake walk differentials stage 5 PR 6

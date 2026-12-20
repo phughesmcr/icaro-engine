@@ -801,7 +801,7 @@ Deno.test("joy_invert flips the look stick's pitch", async () => {
 
 Deno.test("the left stick moves at one speed: +speed XOR cl_alwaysrun runs at the server's maxspeed", async () => {
   const { clientMovevars } = await import(
-    "../../../src/client/predict/prediction.ts"
+    "../../../src/client/predict/movevars.ts"
   );
   const { inSpeed, cl_alwaysrun } = await import(
     "../../../src/client/input.ts"

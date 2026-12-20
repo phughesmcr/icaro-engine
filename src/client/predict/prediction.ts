@@ -5,12 +5,10 @@ import { SERVER_OK } from "../../platform/trust.ts";
 import { angleVectors, vectorCopy, vectorSubtract } from "../../sim/mathlib.ts";
 import type { Vec3Read } from "../../sim/mathlib.ts";
 import { conPrintf } from "../../console/print.ts";
-import { qAtof } from "../../util/tokenize.ts";
 import { cvarRegisterVariable } from "../../console/cvar.ts";
 import { Cvar } from "../../console/cvar_registry.ts";
-import { cmdAddCommand, cmdArgc, cmdArgv } from "../../console/cmd.ts";
+import { cmdAddCommand } from "../../console/cmd.ts";
 import {
-  createMovevars,
   createPlayerMove,
   MAX_PHYSENTS,
   playerMaxs,
@@ -35,7 +33,7 @@ import { cl, clEntities, cls } from "../session.ts";
 import { ca_connected } from "../../host/client_port.ts";
 import { keyState } from "../../console/keys/key_state.ts";
 import { localServer } from "../../host/local_server.ts";
-import { key_console, key_game, key_menu } from "../../platform/key_codes.ts";
+import { key_game } from "../../platform/key_codes.ts";
 import { netDiagChoke, netDiagLoss } from "../../net/diagnostics.ts";
 import { ROLL, STAT_HEALTH } from "../../sim/limits.ts";
 import {
@@ -58,6 +56,17 @@ import {
   viewTurn,
 } from "../../sim/teleport_turn.ts";
 import { clAddPortals, clPortalTransform } from "./portals.ts";
+import {
+  _netstatsHeld,
+  clNetStats,
+  clPlayermoves,
+  clPrederrors,
+  clViewcorrections,
+  clWatchNetStats,
+  NETSTATS_NAMES,
+  NETSTATS_STRIDE,
+} from "./metrics.ts";
+import { clientMovevars, clMovevarsF } from "./movevars.ts";
 import { isXRActive, xrGetAimAngles } from "../../platform/vid_state.ts";
 import { hostTiming } from "../../sim/frame_clock.ts";
 import { clState } from "../client_state.ts";
@@ -74,8 +83,6 @@ export const clientMove = createPlayerMove();
 // FTE's csqc_world camera_transform: the engine's half turn until the client
 // program has one (portals.ts)
 clientMove.portalTransform = clPortalTransform;
-/** The movevars the server sent (clMovevarsF) */
-export const clientMovevars = createMovevars();
 
 // Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's
 // CL_SendMove. Prediction must use the same
@@ -369,55 +376,6 @@ const entityFrames: EntityFrame[] = [];
 for (let i = 0; i < UPDATE_BACKUP; i++) {
   entityFrames.push(new EntityFrame());
 }
-
-/**
- * A history of fixed-size records that never allocates. Record i (counting
- * from 0 since startup) starts at (i % capacity) * stride in data, and the
- * oldest still held is max(0, total - capacity).
- */
-export class NetMetricRing {
-  declare readonly capacity: number;
-  declare readonly stride: number;
-  declare readonly data: Float64Array;
-  declare total: number;
-
-  constructor(capacity: number, stride: number) {
-    this.capacity = capacity;
-    this.stride = stride;
-    this.data = new Float64Array(capacity * stride);
-    this.total = 0;
-  }
-
-  /** Counts a new record and returns the offset in data to write it at */
-  next(): number {
-    return (this.total++ % this.capacity) * this.stride;
-  }
-}
-
-// Netcode metrics (Icaro, no reference), read by apps/headless/dev/netplay.ts and
-// summed up by netstats. Only the view player's and the others' svc_playerinfo feed them, so protocols
-// without it record nothing. They are kept across clResetPrediction, so a
-// script can read them after a level change or a disconnect.
-
-/**
- * Per acknowledged move: [command sequence, realtime, predicted origin x y z,
- * server origin x y z]
- */
-export const clPrederrors = new NetMetricRing(1024, 8);
-
-/**
- * Per snapshot, for each other player also seen in an earlier one: [player
- * number, server sequence, realtime, server sequences since the earlier one,
- * distance between the server origins]
- */
-export const clPlayermoves = new NetMetricRing(4096, 5);
-
-/**
- * Per predicted frame: [realtime, how far corrections moved the drawn view,
- * beyond the player's own movement, and how far this frame's replay moved
- * what the last view showed, before smoothing]
- */
-export const clViewcorrections = new NetMetricRing(1024, 3);
 
 /**
  * What the view adds to clSimorg so that a correction decays instead of
@@ -1474,99 +1432,8 @@ export function clSetPlayerInfo(
   }
 }
 
-// netstats (Icaro, no reference): the rings' figures in a build without
-// apps/headless/dev/. The rings go on filling behind the console and the menu (the
-// view's holds 17 s at 60 fps), so the figures are also taken just before the
-// first record written there.
-
-/** Per metric in clNetStats: count, mean, p95, seconds the records span */
-const NETSTATS_STRIDE = 4;
-const NETSTATS_NAMES = ["pred error", "view corr", "remote step"] as const;
-const _netstatsSorted = new Float64Array(clPlayermoves.capacity);
-const _netstatsLive = new Float64Array(
-  NETSTATS_NAMES.length * NETSTATS_STRIDE,
-);
-const _netstatsHeld = new Float64Array(_netstatsLive.length);
-let _netstatsHasHeld = false;
-/** No record has been written with the console or the menu up */
-let _netstatsPlaying = false;
-
-function clNetStatsMenuUp(): boolean {
-  return keyState.keyDest === key_console ||
-    keyState.keyDest === key_menu;
-}
-
-/**
- * One ring's figures into out at at. valueAt is the record's field to sum up,
- * or -1 for the distance from the predicted origin to the server's.
- */
-function clNetStat(
-  out: Float64Array,
-  at: number,
-  ring: NetMetricRing,
-  timeAt: number,
-  valueAt: number,
-) {
-  const data = ring.data;
-  const count = Math.min(ring.total, ring.capacity);
-  let sum = 0;
-  let oldest = Infinity;
-  let newest = -Infinity;
-  for (let i = 0; i < count; i++) {
-    const r = i * ring.stride;
-    const value = valueAt >= 0 ? data[r + valueAt] : Math.hypot(
-      data[r + 5] - data[r + 2],
-      data[r + 6] - data[r + 3],
-      data[r + 7] - data[r + 4],
-    );
-    _netstatsSorted[i] = value;
-    sum += value;
-    oldest = Math.min(oldest, data[r + timeAt]);
-    newest = Math.max(newest, data[r + timeAt]);
-  }
-
-  // unused slots sort to the end
-  _netstatsSorted.fill(Infinity, count);
-  _netstatsSorted.sort();
-
-  out[at] = count;
-  out[at + 1] = count > 0 ? sum / count : 0;
-  // nearest rank, as tools/netplay's summaries
-  out[at + 2] = count > 0 ? _netstatsSorted[Math.ceil(0.95 * count) - 1] : 0;
-  out[at + 3] = count > 0 ? newest - oldest : 0;
-}
-
-function clSumNetStats(out: Float64Array) {
-  clNetStat(out, 0, clPrederrors, 1, -1);
-  clNetStat(out, NETSTATS_STRIDE, clViewcorrections, 0, 1);
-  clNetStat(out, 2 * NETSTATS_STRIDE, clPlayermoves, 2, 4);
-}
-
-/** Called before each record is written */
-function clWatchNetStats() {
-  if (!clNetStatsMenuUp()) {
-    _netstatsPlaying = true;
-  } else if (_netstatsPlaying) {
-    _netstatsPlaying = false;
-    _netstatsHasHeld = true;
-    clSumNetStats(_netstatsHeld);
-  }
-}
-
-/**
- * What netstats prints, for prediction error, drawn-view correction and
- * remote-player step in turn: count, mean, p95 and seconds spanned. With the
- * console or the menu up, as they were when it opened. The array is reused.
- */
-export function clNetStats(): Float64Array {
-  if (clNetStatsMenuUp() && !_netstatsPlaying && _netstatsHasHeld) {
-    return _netstatsHeld;
-  }
-
-  clSumNetStats(_netstatsLive);
-  return _netstatsLive;
-}
-
+// netstats prints metrics.ts's figures; it stays here for clCalcPing, which
+// reads frames
 function clNetStatsF() {
   const stats = clNetStats();
   conPrintf(
@@ -1836,72 +1703,6 @@ function clPredictUsercmdStep(
     vectorCopy(from.punchangle, to.punchangle);
     nqDropPunchAngle(to.punchangle, msec * 0.001);
   }
-}
-
-/** Bound on each _movevars value: far above any real cvar, yet finite. */
-const MOVEVARS_LIMIT = 1e9;
-const movevarsArgs = new Float64Array(16);
-
-/**
- * Console command handler for _movevars. The server sends this via svc_stufftext
- * during signon to sync physics parameters for client-side prediction.
- * Matches original QuakeWorld's movevars protocol (QW/server/sv_user.c:98-108).
- *
- * Optional extra arguments 11, 12 and 13 carry the NetQuake edgefriction,
- * sv_maxvelocity and sv_altnoclip cvars for the NetQuake-physics mode;
- * servers that don't send them leave the WinQuake defaults. Optional extra
- * arguments 14 and 15 are the mask of the server's sv_gameplayfix_*
- * movement options (phys_cvars.ts NQFIX_*) and its pm_bunnyspeedcap, sent
- * only when one is on, so a _movevars without them means none: they are
- * reset, not left as an earlier server set them.
- *
- * Deviation (FTEQW-style hardening): each value is bounded to
- * +-MOVEVARS_LIMIT, and a command with a NaN is ignored. qAtof returns
- * Infinity for a long number, and a non-finite gravity or speed hung the
- * hull trace in prediction. QW's C trusts the server here.
- */
-function clMovevarsF() {
-  const argc = cmdArgc();
-  if (argc < 11) {
-    return;
-  }
-
-  const v = movevarsArgs;
-  const count = argc < 17 ? argc - 1 : 16;
-  for (let i = 0; i < count; i++) {
-    let x = qAtof(cmdArgv(i + 1));
-    if (Number.isNaN(x)) {
-      conPrintf("_movevars: ignored a value that is not a number\n");
-      return;
-    }
-    if (x > MOVEVARS_LIMIT) x = MOVEVARS_LIMIT;
-    else if (x < -MOVEVARS_LIMIT) x = -MOVEVARS_LIMIT;
-    v[i] = x;
-  }
-
-  clientMovevars.gravity = v[0];
-  clientMovevars.stopspeed = v[1];
-  clientMovevars.maxspeed = v[2];
-  clientMovevars.spectatormaxspeed = v[3];
-  clientMovevars.accelerate = v[4];
-  clientMovevars.airaccelerate = v[5];
-  clientMovevars.wateraccelerate = v[6];
-  clientMovevars.friction = v[7];
-  clientMovevars.waterfriction = v[8];
-  clientMovevars.entgravity = v[9];
-  if (count >= 11) {
-    clientMovevars.edgefriction = v[10];
-  }
-  if (count >= 12) {
-    clientMovevars.maxvelocity = v[11];
-  }
-  if (count >= 13) {
-    clientMovevars.altnoclip = v[12];
-  }
-  clientMovevars.gameplayfix = count >= 14 ? v[13] | 0 : 0;
-  clientMovevars.bunnyspeedcap = count >= 15 ? v[14] : 0;
-  // the QuakeC water drag the server predicts (sv_predict_waterdrag)
-  clientMovevars.waterdrag = count >= 16 ? v[15] : 0;
 }
 
 // Renderer/network isolation: the partial command clPredictMove runs
