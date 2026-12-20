@@ -5,8 +5,7 @@ import { assert, assertEqual } from "../support/assert.ts";
 import { Client, sv, svs, svUser } from "../../src/server/state.ts";
 import { svSetIdealPitch } from "../../src/server/player.ts";
 import { edFindFieldOffset, prExtfields } from "../../src/vm/edict.ts";
-import { prGetString } from "../../src/vm/progs.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
+import { prGetString, qcvm } from "../../src/vm/progs.ts";
 import {
   OFS_PARM5,
   OFS_PARM6,

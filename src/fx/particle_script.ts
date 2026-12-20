@@ -20,8 +20,7 @@ import {
   comFileExists,
   comLoadFileAsString,
 } from "../fs/game_files.ts";
-import { comParse } from "../util/tokenize.ts";
-import { createParseState } from "../util/tokenize_state.ts";
+import { comParse, createParseState } from "../util/tokenize.ts";
 import { conDPrintf, conPrintf } from "../console/print.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";

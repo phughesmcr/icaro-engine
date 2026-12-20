@@ -18,7 +18,7 @@ import {
   prPtrGetInt,
   prPtrSetInt,
 } from "../pointer.ts";
-import { qcvm } from "../progs_state.ts";
+import { qcvm } from "../progs.ts";
 
 /**
  * pointer(int size) memalloc = #384: a zeroed block, or null and an error

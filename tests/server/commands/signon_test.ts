@@ -12,12 +12,11 @@ import { NET_LOST_TIMEOUT } from "../../../src/net/framing.ts";
 import { netNewQSocket } from "../../../src/net/socket_pool.ts";
 import { netFreeQSocket } from "../../../src/net/socket_pool.ts";
 import { svShutdownServer } from "../../../src/server/host.ts";
-import { prGetString } from "../../../src/vm/progs.ts";
+import { prGetString, qcvm } from "../../../src/vm/progs.ts";
 import {
   netCheckNewConnections,
   netForgetRefused,
 } from "../../../src/net/driver.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
 import { OFS_PARM0 } from "../../../src/vm/opcodes.ts";
 import { netState } from "../../../src/net/globals.ts";
 import { cmdExecuteString } from "../../../src/console/cmd.ts";
@@ -164,7 +163,7 @@ function toldOfPause(): boolean {
 }
 
 Deno.test("a player who joins a paused room is told it is paused", () => {
-  sv.paused = 1;
+  sv.paused = true;
   try {
     connectUpTo(2);
     toldOfPause();

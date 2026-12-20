@@ -18,6 +18,10 @@ import { sprintf } from "../../../src/console/sprintf.ts";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
 import { msgWriteAngle, msgWriteByte } from "../../../src/net/msg_write.ts";
 import { sv, svs } from "../../../src/server/state.ts";
+import {
+  svNotePusherThink,
+  svPusherMovesOn,
+} from "../../../src/server/pusher_stop.ts";
 import { loopbackPeer, serverPeer } from "../../support/net_driver.ts";
 import {
   svc_cutscene,
@@ -36,8 +40,7 @@ import {
   svReconnect,
 } from "../../../src/server/commands/level.ts";
 import { OFS_PARM0 } from "../../../src/vm/opcodes.ts";
-import { prSetGlobalInt } from "../../../src/vm/progs.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import { prSetGlobalInt, qcvm } from "../../../src/vm/progs.ts";
 import { GD_BASE_MAPS } from "../../../src/platform/deno/game_data.ts";
 
 // two players, for what a reconnect leaves alone
@@ -134,11 +137,11 @@ Deno.test("a level change before a reconnect's spawn puts the player in the new 
 
 Deno.test("reconnect in a loaded game keeps its pause", () => {
   sv.loadgame = true;
-  sv.paused = 1;
+  sv.paused = true;
   try {
     svReconnect();
     local.signon();
-    assertEqual(sv.paused, 1, "the pause");
+    assertEqual(sv.paused, true, "the pause");
   } finally {
     sv.loadgame = false;
     sv.paused = false;
@@ -201,7 +204,7 @@ Deno.test("reconnect brings back a pause and an intermission", () => {
     client.edict.v.v_angle[0] = 0;
     const extra = (message) => message.slice(neither.length).join();
 
-    sv.paused = 1;
+    sv.paused = true;
     assertEqual(extra(rejoin()), [svc_setpause, 1].join(), "the pause");
     sv.paused = false;
 
@@ -281,4 +284,23 @@ Deno.test("a server with a map list plays the next map, whatever QuakeC asks for
   } finally {
     svs.mapRotation = [];
   }
+});
+
+// PE_PUSHSTOP: a pusher's think marks it moving on (svNotePusherThink), and a
+// never-freed edict has freetime 0 on every level, so the mark must not outlive
+// the level
+Deno.test("a new level starts with no pusher marked as moving on", () => {
+  const num = svs.maxclients + 1;
+  const mark = () => {
+    const ent = sv.edicts[num];
+    ent.freetime = 0;
+    ent.v.velocity.set([0, 0, 40]);
+    svNotePusherThink(ent, true);
+    return ent;
+  };
+  assertEqual(svPusherMovesOn(mark()), true, "marked");
+  changeLevel(sv.name);
+  const ent = sv.edicts[num];
+  ent.freetime = 0;
+  assertEqual(svPusherMovesOn(ent), false, "the same edict on the new level");
 });

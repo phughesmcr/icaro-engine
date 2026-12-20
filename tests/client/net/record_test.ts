@@ -1248,7 +1248,7 @@ const { clSetProtocol } = await import(
   "../../../src/client/net/parse/message.ts"
 );
 const net_framing = await import("../../../src/net/framing.ts");
-const { msgState } = await import("../../../src/net/msg_state.ts");
+const { msgState } = await import("../../../src/net/msg_read.ts");
 const { szAlloc, szClear, szWrite } = await import(
   "../../../src/net/sizebuf.ts"
 );

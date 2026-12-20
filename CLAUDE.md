@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - Set `NO_COLOR=1` on `deno` commands whose output you parse.
 - Use unique names in `$TMPDIR` (other sessions share it).
+- `sed`, `awk` and `date` are BSD. Edit files with the `Edit` tool; for a bulk rewrite use `gsed -i`, and for anything multi-line `rg`, `jq` or `uv run python`.
 - Inside a worktree, run git only against that worktree: no `cd` or `git -C` to another checkout, which the worktree isolation check blocks.
 - If a permission classifier or site permissions deny a tool call, don't retry it; report the block once. If the classifier gave `no verdict`, retry once as the message says, then stop and report.
 

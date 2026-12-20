@@ -18,7 +18,7 @@ const { cl } = client;
 const msgIo = await import("../../../src/net/msg_write.ts");
 const sizebuf = await import("../../../src/net/sizebuf.ts");
 const msg = await import("../../../src/net/msg_read.ts");
-const { msgState } = await import("../../../src/net/msg_state.ts");
+const { msgState } = await import("../../../src/net/msg_read.ts");
 const te = await import("../../../src/games/shared/protocol.ts");
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../../../src/sim/model/bspfile.ts"

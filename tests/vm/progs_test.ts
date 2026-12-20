@@ -1,4 +1,4 @@
-// EdictFieldAccessor (src/vm/progs_state.ts): typed access to the words of
+// EdictFieldAccessor (src/vm/progs.ts): typed access to the words of
 // an edict or the globals.
 
 import {
@@ -7,7 +7,7 @@ import {
   assertStrictEquals,
   assertThrows,
 } from "@std/assert";
-import { EdictFieldAccessor } from "../../src/vm/progs_state.ts";
+import { EdictFieldAccessor } from "../../src/vm/progs.ts";
 
 Deno.test("getVector aliases the accessor's own words", () => {
   const buffer = new ArrayBuffer(16 * 4);

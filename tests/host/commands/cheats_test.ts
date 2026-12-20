@@ -3,7 +3,7 @@
 
 import { assertEqual } from "../../support/assert.ts";
 import { TD_MountBase } from "../../support/test_data.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import { FL_GODMODE, FL_NOTARGET } from "../../../src/sim/edict_constants.ts";
 import { svUser } from "../../../src/server/state.ts";
 import "../../support/host_commands_client.ts";
@@ -92,6 +92,11 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     assertEqual(has(FL_NOTARGET), false, "notarget toggles");
     run("notarget 0");
     assertEqual(has(FL_NOTARGET), false, "notarget 0 stays off");
+    assertEqual(
+      run("notarget 1 2"),
+      "notarget [value] : toggle notarget mode. values: 0 = off, 1 = on\n",
+      "notarget usage",
+    );
 
     // give a: armour type follows the amount, replacing the old armour bit
     const armor = q.IT_ARMOR1 | q.IT_ARMOR2 | q.IT_ARMOR3;

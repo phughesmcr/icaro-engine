@@ -21,7 +21,7 @@ import { comLoadFile } from "../../../src/fs/game_files.ts";
 import { cbufAddText } from "../../../src/console/cmd.ts";
 import { conSetAgentHook } from "../../../src/console/console.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
-import { clQcvm } from "../../../src/vm/progs_state.ts";
+import { clQcvm } from "../../../src/vm/progs.ts";
 import {
   ev_float,
   ev_function,

@@ -7,8 +7,7 @@
  */
 
 import { Cvar } from "../console/cvar_registry.ts";
-import { comParse } from "../util/tokenize.ts";
-import { createParseState } from "../util/tokenize_state.ts";
+import { comParse, createParseState } from "../util/tokenize.ts";
 import { conDPrintf } from "../console/print.ts";
 import type { Entity } from "../sim/entity_types.ts";
 import { angleVectors } from "../sim/mathlib.ts";

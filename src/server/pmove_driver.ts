@@ -4,7 +4,14 @@
  * its own move state, and the physents a pmove step moves against.
  */
 
-import type { Edict } from "../vm/progs.ts";
+import {
+  type Edict,
+  prEdictNum,
+  prEdictToProg,
+  prGlobalStruct,
+  prGlobalVector,
+  qcvm,
+} from "../vm/progs.ts";
 import {
   BUTTON_JUMP,
   createMovevars,
@@ -24,7 +31,6 @@ import {
 } from "../sim/pmove/pmove.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../vm/opcodes.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
-import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
@@ -33,7 +39,6 @@ import {
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } from "../sim/edict_constants.ts";
-import { prEdictNum, prEdictToProg, prGlobalVector } from "../vm/progs.ts";
 import { prExtfields, prExtfuncs } from "../vm/edict.ts";
 import type { Client } from "./state.ts";
 import { sv, svs } from "./state.ts";

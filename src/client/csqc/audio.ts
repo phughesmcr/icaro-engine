@@ -23,11 +23,12 @@ import {
 } from "../../vm/opcodes.ts";
 import { prRunError } from "../../vm/exec.ts";
 import {
+  type Builtin,
   prGlobalFloat,
   prGlobalInt,
   prSetGlobalFloat,
+  qcvm,
 } from "../../vm/progs.ts";
-import { type Builtin, qcvm } from "../../vm/progs_state.ts";
 import { sReverbClear, sReverbSetup } from "../../audio/reverb.ts";
 import {
   sStreamQueue,

@@ -46,9 +46,9 @@ import {
   prGetString,
   prHostError,
   prProgToEdict,
+  qcvm,
 } from "../vm/progs.ts";
 import { svSetIdealPitch } from "./player.ts";
-import { qcvm } from "../vm/progs_state.ts";
 import { comArgsState } from "../console/args_state.ts";
 import { svModelIndex } from "./precache.ts";
 

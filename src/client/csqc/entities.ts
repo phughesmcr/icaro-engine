@@ -66,6 +66,8 @@ import { prExecuteProgram, prRunError } from "../../vm/exec.ts";
 import { prUglyValueString } from "../../vm/value_print.ts";
 import * as pf from "../../vm/builtins/core.ts";
 import {
+  type Builtin,
+  clQcvm,
   type Edict,
   prAppendString,
   prEdictNum,
@@ -76,19 +78,15 @@ import {
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
+  prGlobalStruct,
   prGlobalVector,
   prProgToEdict,
   prReturnEdict,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
-} from "../../vm/progs.ts";
-import {
-  type Builtin,
-  clQcvm,
-  prGlobalStruct,
   qcvm,
-} from "../../vm/progs_state.ts";
+} from "../../vm/progs.ts";
 import { MOVE_NORMAL, Trace } from "../../sim/trace.ts";
 import {
   AREA_NODES,

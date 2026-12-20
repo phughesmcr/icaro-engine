@@ -9,7 +9,7 @@
  * The origin and velocity passed in are the mover's own vectors, read and
  * written in place as C's ent->v.origin and ent->v.velocity are. An edict's
  * vectors are views of its own field buffer, which lasts as long as the
- * edict (progs_state.ts getVector), so they stay the edict's across the
+ * edict (progs.ts getVector), so they stay the edict's across the
  * hooks, even when a touch function spawns edicts.
  *
  * @module

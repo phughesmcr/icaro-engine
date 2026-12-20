@@ -3,7 +3,7 @@
 
 import { qAtof } from "../../util/tokenize.ts";
 import { conPrintf } from "../../console/print.ts";
-import { prEdictToProg } from "../../vm/progs.ts";
+import { prEdictToProg, prGlobalStruct } from "../../vm/progs.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import { cmdArgc, cmdArgv } from "../../console/cmd.ts";
 import { sv, svUser } from "../state.ts";
@@ -18,7 +18,6 @@ import { svLinkEdict } from "../../sim/world.ts";
 import { svCsqcEnable } from "../csqc.ts";
 import { svClientPrintf } from "../messages.ts";
 import { serverCmdDeps } from "./deps.ts";
-import { prGlobalStruct } from "../../vm/progs_state.ts";
 import {
   type CmdExecutionContext,
   srcClient,
@@ -64,33 +63,15 @@ export function svGodF(ctx: CmdExecutionContext) {
   }
 
   // johnfitz: "god 0" and "god 1" set it explicitly
-  const hostClient = hostCtxClient(ctx);
-  switch (cmdArgc()) {
-    case 1:
-      svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) ^
-        FL_GODMODE;
-      if (!((svUser.svPlayer!.v.flags | 0) & FL_GODMODE)) {
-        svClientPrintf(hostClient, "godmode OFF\n");
-      } else {
-        svClientPrintf(hostClient, "godmode ON\n");
-      }
-      break;
-    case 2:
-      if (qAtof(cmdArgv(1)) !== 0) {
-        svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) |
-          FL_GODMODE;
-        svClientPrintf(hostClient, "godmode ON\n");
-      } else {
-        svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) &
-          ~FL_GODMODE;
-        svClientPrintf(hostClient, "godmode OFF\n");
-      }
-
-      break;
-    default:
-      conPrintf("god [value] : toggle god mode. values: 0 = off, 1 = on\n");
-      break;
-  }
+  const v = svUser.svPlayer!.v;
+  const flags = v.flags | 0;
+  const on = hostCheatArgument(
+    (flags & FL_GODMODE) === 0,
+    "god [value] : toggle god mode. values: 0 = off, 1 = on\n",
+  );
+  if (on === null) return;
+  v.flags = on ? flags | FL_GODMODE : flags & ~FL_GODMODE;
+  svClientPrintf(hostCtxClient(ctx), on ? "godmode ON\n" : "godmode OFF\n");
 }
 
 /** @see WinQuake/host_cmd.c Host_Notarget_f */
@@ -100,35 +81,18 @@ export function svNotargetF(ctx: CmdExecutionContext) {
   }
 
   // johnfitz: "notarget 0" and "notarget 1" set it explicitly
-  const hostClient = hostCtxClient(ctx);
-  switch (cmdArgc()) {
-    case 1:
-      svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) ^
-        FL_NOTARGET;
-      if (!((svUser.svPlayer!.v.flags | 0) & FL_NOTARGET)) {
-        svClientPrintf(hostClient, "notarget OFF\n");
-      } else {
-        svClientPrintf(hostClient, "notarget ON\n");
-      }
-      break;
-    case 2:
-      if (qAtof(cmdArgv(1)) !== 0) {
-        svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) |
-          FL_NOTARGET;
-        svClientPrintf(hostClient, "notarget ON\n");
-      } else {
-        svUser.svPlayer!.v.flags = (svUser.svPlayer!.v.flags | 0) &
-          ~FL_NOTARGET;
-        svClientPrintf(hostClient, "notarget OFF\n");
-      }
-
-      break;
-    default:
-      conPrintf(
-        "notarget [value] : toggle notarget mode. values: 0 = off, 1 = on\n",
-      );
-      break;
-  }
+  const v = svUser.svPlayer!.v;
+  const flags = v.flags | 0;
+  const on = hostCheatArgument(
+    (flags & FL_NOTARGET) === 0,
+    "notarget [value] : toggle notarget mode. values: 0 = off, 1 = on\n",
+  );
+  if (on === null) return;
+  v.flags = on ? flags | FL_NOTARGET : flags & ~FL_NOTARGET;
+  svClientPrintf(
+    hostCtxClient(ctx),
+    on ? "notarget ON\n" : "notarget OFF\n",
+  );
 }
 
 /** @see WinQuake/host_cmd.c Host_Fly_f */
@@ -168,7 +132,7 @@ export function svNoclipF(ctx: CmdExecutionContext) {
 }
 
 /**
- * What `fly` or `noclip` sets: `toggled` with no argument, else the argument
+ * What `god`, `notarget`, `fly` or `noclip` sets: `toggled` with no argument, else the argument
  * (0 off); null, after printing `usage`, with more.
  * @see QuakeSpasm Quake/host_cmd.c Host_Noclip_f
  */

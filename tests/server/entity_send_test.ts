@@ -8,9 +8,9 @@ import {
   msgReadByte,
   msgReadFloat,
   msgReadShort,
+  msgState,
 } from "../../src/net/msg_read.ts";
 import { MAX_ENT_LEAFS, prEdictToProg } from "../../src/vm/progs.ts";
-import { msgState } from "../../src/net/msg_state.ts";
 import {
   CM_ANGLE1,
   CM_ANGLE2,
@@ -235,6 +235,61 @@ Deno.test("SV_WritePlayersToClient sends a held player as a live, silent client,
       svs.clients[1] = clientOf(2, { held: true, heldInLevel: false });
       info = readPlayerinfo(write());
       assert((info.flags & PF_DEAD) !== 0, "a body left from before");
+    })
+  );
+});
+
+Deno.test("SV_WritePlayersToClient sends no command from a client that left, once its slot is reused", () => {
+  withSavedServer(() =>
+    withStrings(() => {
+      const edicts = prAllocEdicts(5, 105);
+      sv.modelPrecache = ["", "progs/player.mdl"];
+      sv.time = 1;
+      svs.maxclients = 2;
+      const body = edicts[2];
+      body.v.modelindex = 1;
+      body.v.model = 0;
+      body.v.health = 100;
+      body.numLeafs = 1;
+      body.leafnums[0] = 0;
+
+      // the slot's first client moved, then left
+      const slot = Object.assign(new Client(), {
+        active: true,
+        spawned: true,
+        edict: body,
+      });
+      slot.lastcmd.angles.set([9, 8, 7]);
+      slot.lastcmd.forwardmove = 400;
+      slot.lastcmd.buttons = 3;
+      slot.lastcmd.impulse = 5;
+
+      // svConnectClient clears the slot the way signon.ts does, and the new
+      // client has not sent a move yet
+      Object.assign(slot, new Client());
+      slot.active = true;
+      slot.spawned = true;
+      slot.edict = body;
+      assertEqual(slot.lastcmd.angles.join(), "0,0,0", "angles cleared");
+      assertEqual(slot.lastcmd.buttons, 0, "buttons cleared");
+      assertEqual(slot.lastcmd.impulse, 0, "impulse cleared");
+
+      svs.clients = [
+        Object.assign(new Client(), { edict: edicts[1] }),
+        slot,
+      ];
+      const msg = makeMsg(1024);
+      svWritePlayersToClient(
+        svs.clients[0],
+        edicts[3],
+        new Uint8Array([1]),
+        msg,
+      );
+      const info = readPlayerinfo(msg);
+      assertEqual(info.slot, 1, "sent");
+      assertEqual(info.cmd.forwardmove, 0, "no stale movement");
+      assertEqual(info.cmd.buttons, 0, "no stale buttons");
+      assertEqual(info.cmd.angles.join(), "0,0,0", "no stale angles");
     })
   );
 });

@@ -4,7 +4,11 @@
 
 import { assert, assertEqual, assertThrows } from "../support/assert.ts";
 import { FZ_BoundReads } from "../support/fuzz.ts";
-import { createParseState, parseState } from "../../src/util/tokenize_state.ts";
+import {
+  createParseState,
+  parseState,
+  scanComToken,
+} from "../../src/util/tokenize.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -15,9 +19,8 @@ import {
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
   msgState,
-} from "../../src/net/msg_state.ts";
+} from "../../src/net/msg_read.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
-import { scanComToken } from "../../src/util/tokenize.ts";
 import {
   comFileBase,
   comSkipPath,
@@ -806,7 +809,7 @@ Deno.test("SizeBuf instances operate independently with isolated onHostError wit
   assertEqual(bufA.overflowed, false, "bufA overflowed untouched");
 });
 
-Deno.test("FZ_BoundReads property traps on msg_state observe MSG_Read*", () => {
+Deno.test("FZ_BoundReads property traps on msgState observe MSG_Read*", () => {
   const savedNet = msgState.netMessage;
   const guard = FZ_BoundReads(msgState, 4);
   try {

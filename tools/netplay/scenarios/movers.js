@@ -1,5 +1,5 @@
 // Web-only developer tool, no Quake equivalent: Phase 9 step 9.17's lift and
-// door cells on LibreQuake (docs/netplay-baseline-2026-12.md, "G11, lifts"),
+// door cells on LibreQuake (the netplay baseline's G11, #611),
 // and train cells. One client rides a func_plat or a func_train, or walks
 // into a pair of sliding doors as they
 // open, and its prediction error is measured per acknowledged move, with the

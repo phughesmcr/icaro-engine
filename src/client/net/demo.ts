@@ -23,7 +23,7 @@ import {
   type CmdExecutionContext,
   srcCommand,
 } from "../../console/cmd_state.ts";
-import { msgState } from "../../net/msg_state.ts";
+import { msgState } from "../../net/msg_read.ts";
 import { clientHostCalls } from "../host_calls.ts";
 import {
   recBegin,

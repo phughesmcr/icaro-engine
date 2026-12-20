@@ -2,7 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../../../support/assert.ts";
-import { msgState } from "../../../../src/net/msg_state.ts";
+import { msgState } from "../../../../src/net/msg_read.ts";
 import { withServerMessage } from "../../../support/server_messages.ts";
 
 // Load the renderer's module cycle in its safe order.

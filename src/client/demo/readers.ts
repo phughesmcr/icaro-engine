@@ -17,7 +17,7 @@ import {
   type MsgAngleMode,
   type MsgCoordMode,
   msgState,
-} from "../../net/msg_state.ts";
+} from "../../net/msg_read.ts";
 import {
   PRFL_24BITCOORD,
   PRFL_FLOATANGLE,

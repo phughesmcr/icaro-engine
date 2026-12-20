@@ -2,7 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual, assertNear } from "../support/assert.ts";
-import { Edict, prSetStringsData } from "../../src/vm/progs.ts";
+import { Edict, prSetStringsData, qcvm } from "../../src/vm/progs.ts";
 import {
   svAddGravity,
   svCheckWater,
@@ -70,7 +70,6 @@ import {
   svMoveType,
 } from "../../src/sim/edict_constants.ts";
 import { SV_TestState } from "../support/sv_test_state.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
 import { serverState } from "../support/server_state.ts";
 import { conSetPrintFunctions } from "../../src/console/print.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
@@ -1284,7 +1283,7 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
 // uncapped; one that stops, or starts from still, at its think keeps its stop
 Deno.test("a pusher's think marks it moving on only if it moved before and after", async () => {
   const { svPusherMovesOn } = await import(
-    "../../src/server/entity_send.ts"
+    "../../src/server/pusher_stop.ts"
   );
   await withSavedServer(() => {
     const edicts = setupWorld(4);

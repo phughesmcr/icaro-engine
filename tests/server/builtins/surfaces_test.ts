@@ -23,11 +23,11 @@ import {
   prEdictToProg,
   prGetString,
   prSetStringsData,
+  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
 
 // A model of two faces: a 64x64 floor at z = 0 facing up (surface 0), and the
 // same square at z = 100 facing down, on a plane that faces up (surface 1).

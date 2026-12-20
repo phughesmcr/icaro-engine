@@ -3,7 +3,7 @@
 
 import { assertEqual } from "../../support/assert.ts";
 import { serverState } from "../../support/server_state.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
+import { qcvm } from "../../../src/vm/progs.ts";
 import { exec, output } from "../../support/host_commands.ts";
 
 const cmd = await import("../../../src/console/cmd.ts");

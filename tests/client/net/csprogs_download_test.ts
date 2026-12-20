@@ -20,7 +20,7 @@ const { ca_connected, ca_disconnected, SIGNONS } = await import(
   "../../../src/host/client_port.ts"
 );
 const { hostTiming } = await import("../../../src/sim/frame_clock.ts");
-const { msgState } = await import("../../../src/net/msg_state.ts");
+const { msgState } = await import("../../../src/net/msg_read.ts");
 const { comBlockChecksum } = await import(
   "../../../src/util/mdfour.ts"
 );

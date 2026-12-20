@@ -1,0 +1,306 @@
+// Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c
+// Entity setup builtins: moving, sizing and modelling an entity, spawning, removing and finding entities, and the precache builtins.
+
+import { MAX_MODELS, MAX_SOUNDS } from "../../sim/limits.ts";
+import {
+  OFS_PARM0,
+  OFS_PARM1,
+  OFS_PARM2,
+  OFS_RETURN,
+} from "../../vm/opcodes.ts";
+import { conDPrintf, conWarning } from "../../console/print.ts";
+import { edAlloc, edFree } from "../../vm/edict.ts";
+import { edFindString } from "../../vm/edict_find.ts";
+import { modForName } from "../../sim/model/load.ts";
+import { mod_brush } from "../../sim/model/types.ts";
+import {
+  prEdictNum,
+  prEdicts,
+  prEdictToProg,
+  prGlobalEdict,
+  prGlobalEdictNum,
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalString,
+  prGlobalVector,
+  prReturnEdict,
+  prSetGlobalInt,
+  svServer,
+} from "../../vm/progs.ts";
+import { prRunError } from "../../vm/exec.ts";
+import { ss_loading } from "../../sim/edict_constants.ts";
+import { svLinkEdict } from "../../sim/world.ts";
+import { svs } from "../state.ts";
+import {
+  vec3Origin,
+  vectorCopy,
+  vectorLength,
+  vectorSubtract,
+} from "../../sim/mathlib.ts";
+
+/**
+ * setorigin (entity, origin)
+ * @see WinQuake/pr_cmds.c PF_setorigin
+ */
+export function pfSetorigin(): void {
+  const e = prGlobalEdict(OFS_PARM0);
+  const org = prGlobalVector(OFS_PARM1);
+  vectorCopy(org, e.v.origin);
+  svLinkEdict(svServer().world, e, false);
+}
+
+/**
+ * the size box is rotated by the current angle
+ *
+ * setsize (entity, minvector, maxvector)
+ * @see WinQuake/pr_cmds.c PF_setsize
+ */
+export function pfSetsize(): void {
+  const e = prGlobalEdict(OFS_PARM0);
+  const min = prGlobalVector(OFS_PARM1);
+  const max = prGlobalVector(OFS_PARM2);
+
+  for (let i = 0; i < 3; i++) {
+    if (min[i] > max[i]) {
+      prRunError("backwards mins/maxs");
+    }
+  }
+
+  vectorCopy(min, e.v.mins);
+  vectorCopy(max, e.v.maxs);
+  vectorSubtract(max, min, e.v.size);
+
+  svLinkEdict(svServer().world, e, false);
+}
+
+/**
+ * setmodel(entity, model)
+ * @see WinQuake/pr_cmds.c PF_setmodel
+ */
+export function pfSetmodel(): void {
+  const e = prGlobalEdict(OFS_PARM0);
+  const m = prGlobalString(OFS_PARM1);
+
+  // check to see if model was properly precached
+  let i = 0;
+  if (svServer().modelPrecache) {
+    for (i = 0; i < svServer().modelPrecache.length; i++) {
+      if (svServer().modelPrecache[i] == null) break;
+      if (svServer().modelPrecache[i] === m) break;
+    }
+
+    if (
+      i >= svServer().modelPrecache.length ||
+      svServer().modelPrecache[i] == null
+    ) {
+      prRunError("no precache: " + m + "\n");
+    }
+  }
+
+  e.v.model = prGlobalInt(OFS_PARM1);
+  e.v.modelindex = i;
+
+  // Set mins/maxs from model if available. Deviation from id, which copies
+  // mod.mins/maxs for every type: "johnfitz -- correct physics cullboxes for
+  // bmodels", a brush model's clip box, and an alias model's box is its real
+  // bounds (Mod_LoadAliasModel), not id's +/-16.
+  // @see Ironwail Quake/pr_cmds.c PF_setmodel
+  const mod = svServer().models[i];
+  if (mod !== null) {
+    const mins = mod.type === mod_brush ? mod.clipmins : mod.mins;
+    const maxs = mod.type === mod_brush ? mod.clipmaxs : mod.maxs;
+    vectorCopy(mins, e.v.mins);
+    vectorCopy(maxs, e.v.maxs);
+    vectorSubtract(maxs, mins, e.v.size);
+  } else {
+    vectorCopy(vec3Origin, e.v.mins);
+    vectorCopy(vec3Origin, e.v.maxs);
+    vectorCopy(vec3Origin, e.v.size);
+  }
+
+  svLinkEdict(svServer().world, e, false);
+}
+
+/** @see WinQuake/pr_cmds.c PF_Spawn */
+export function pfSpawn(): void {
+  const ed = edAlloc();
+  prReturnEdict(ed);
+}
+
+/** @see WinQuake/pr_cmds.c PF_Remove */
+export function pfRemove(): void {
+  const ed = prGlobalEdict(OFS_PARM0);
+  // Not in C, which frees any edict: freeing the world clears its solid and
+  // model, so svHullForEntity drops the world hull and all world collision,
+  // and freeing a client's edict breaks that player. FTEQW's ED_CanFree
+  // (engine/server/pr_cmds.c) refuses both; it prints the player warning even
+  // without developer, here both are developer prints.
+  if (ed.index <= svs.maxclients) {
+    conDPrintf(
+      ed.index === 0 ?
+        "remove: cannot free the world entity\n" :
+        "remove: cannot free player entities\n",
+    );
+    return;
+  }
+  edFree(ed);
+}
+
+// entity (entity start, .string field, string match) find = #5;
+/** @see WinQuake/pr_cmds.c PF_Find */
+export function pfFind(): void {
+  const start = prGlobalEdictNum(OFS_PARM0);
+  const f = prGlobalInt(OFS_PARM1);
+
+  // The search string and each entity's field are compared in the string
+  // table, not as JS strings: the search visits every entity on each call. An
+  // empty string is a valid search that matches entities whose field is
+  // empty or unset ( C tests char pointers here, which are never NULL ).
+  const s = prGlobalInt(OFS_PARM2);
+
+  const e = edFindString(start + 1, f, s);
+  prReturnEdict(prEdicts()[e >= 0 ? e : 0]);
+}
+
+// Scratch vectors for builtins (Golden Rule #4). None of these builtins runs
+// QuakeC while its scratch is live.
+const findradiusEorg = new Float32Array(3);
+
+/**
+ * Returns a chain of entities that have origins within a spherical area
+ *
+ * findradius (origin, radius)
+ * @see WinQuake/pr_cmds.c PF_findradius
+ */
+export function pfFindradius(): void {
+  let chain = prEdicts()[0];
+
+  const org = prGlobalVector(OFS_PARM0);
+  const rad = prGlobalFloat(OFS_PARM1);
+
+  const eorg = findradiusEorg;
+
+  for (let i = 1; i < svServer().numEdicts; i++) {
+    const ent = prEdictNum(i);
+    if (ent.free) {
+      continue;
+    }
+    if (ent.v.solid === 0) { // SOLID_NOT
+      continue;
+    }
+    for (let j = 0; j < 3; j++) {
+      eorg[j] = org[j] -
+        (ent.v.origin[j] + (ent.v.mins[j] + ent.v.maxs[j]) * 0.5);
+    }
+    if (vectorLength(eorg) > rad) {
+      continue;
+    }
+
+    ent.v.chain = prEdictToProg(chain);
+    chain = ent;
+  }
+
+  prReturnEdict(chain);
+}
+
+/**
+ * entity nextent(entity)
+ * @see WinQuake/pr_cmds.c PF_nextent
+ */
+export function pfNextent(): void {
+  let i = prGlobalEdictNum(OFS_PARM0);
+
+  while (true) {
+    i++;
+    if (i === svServer().numEdicts) {
+      prReturnEdict(prEdicts()[0]);
+      return;
+    }
+
+    const ent = prEdictNum(i);
+    if (!ent.free) {
+      prReturnEdict(ent);
+      return;
+    }
+  }
+}
+
+// pfAim
+//
+// Pick a vector for the player to shoot along
+// vector aim(entity, missilespeed)
+
+/** @see WinQuake/pr_cmds.c PR_CheckEmptyString */
+function prCheckEmptyString(s: string | null): void {
+  if (s == null || s.length === 0 || s.charCodeAt(0) <= 32) {
+    prRunError("Bad string");
+  }
+}
+
+// After loading, only a name already precached is accepted: a client has no
+// way to learn a new one (Quakespasm-Spiked pr_cmds.c adds it and sends
+// svcdp_precache). id errors for both.
+function prCheckLatePrecache(names: (string | null)[], name: string): void {
+  if (svServer().state !== ss_loading && !names?.includes(name)) {
+    prRunError("PF_Precache_*: Precache can only be done in spawn functions");
+  }
+}
+
+/** @see WinQuake/pr_cmds.c PF_precache_file */
+export function pfPrecacheFile(): void {
+  // precache_file is only used to copy files with qcc, it does nothing
+  prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
+}
+
+/** @see WinQuake/pr_cmds.c PF_precache_sound */
+export function pfPrecacheSound(): void {
+  const s = prGlobalString(OFS_PARM0);
+  prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
+  prCheckEmptyString(s);
+
+  prCheckLatePrecache(svServer().soundPrecache, s);
+
+  if (svServer().soundPrecache) {
+    for (let i = 0; i < MAX_SOUNDS; i++) {
+      if (svServer().soundPrecache[i] == null) {
+        svServer().soundPrecache[i] = s;
+        return;
+      }
+
+      if (svServer().soundPrecache[i] === s) {
+        return;
+      }
+    }
+
+    prRunError("PF_precache_sound: overflow");
+  }
+}
+
+/** @see WinQuake/pr_cmds.c PF_precache_model */
+export function pfPrecacheModel(): void {
+  const s = prGlobalString(OFS_PARM0);
+  prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
+  prCheckEmptyString(s);
+
+  prCheckLatePrecache(svServer().modelPrecache, s);
+
+  if (svServer().modelPrecache) {
+    for (let i = 0; i < MAX_MODELS; i++) {
+      if (svServer().modelPrecache[i] == null) {
+        svServer().modelPrecache[i] = s;
+        // Quakespasm-Spiked: only the world (model 1) has to load
+        svServer().models[i] = modForName(s, i === 1);
+        if (svServer().models[i] === null) {
+          conWarning("Mod_LoadModel: " + s + " not found\n");
+        }
+        return;
+      }
+
+      if (svServer().modelPrecache[i] === s) {
+        return;
+      }
+    }
+
+    prRunError("PF_precache_model: overflow");
+  }
+}

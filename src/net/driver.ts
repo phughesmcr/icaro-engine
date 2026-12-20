@@ -45,7 +45,7 @@ import {
 } from "./loopback.ts";
 import { MAX_SERVER_CLIENTS } from "../sim/limits.ts";
 import { comArgsState } from "../console/args_state.ts";
-import { msgState } from "./msg_state.ts";
+import { msgState } from "./msg_read.ts";
 import { ICARO_REVISION } from "./protocol/protocol_defs.ts";
 import {
   _browser,

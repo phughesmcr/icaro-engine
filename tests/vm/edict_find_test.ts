@@ -19,8 +19,8 @@ import {
   prGetString,
   progsDeps,
   prSetStringsData,
+  qcvm,
 } from "../../src/vm/progs.ts";
-import { qcvm } from "../../src/vm/progs_state.ts";
 import { FZ_Rng } from "../support/fuzz.ts";
 
 // "mon" at 1 and 5, "monster" at 9, "ster" at 12 (its tail), "" at 0 and 4

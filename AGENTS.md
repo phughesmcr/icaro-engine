@@ -5,7 +5,8 @@ Icaro is an engine for web games you share with a link and play together on most
 ## Rules
 
 - **Fidelity**: note a deliberate deviation from the reference in a comment and the PR body. Keep what content and players see: cvar and console command names, QuakeC builtins and fields, saved keys, and file-format constants (`LUMP_*`).
-- **Golden Rule #2**: explicit null checks (`x !== null`), not falsy checks. **#4**: no allocations in per-frame or per-call hot paths; pre-allocate module-level scratch buffers.
+- **Null checks**: explicit (`x !== null`), not falsy checks.
+- **Hot paths**: no allocations in per-frame or per-call hot paths; pre-allocate module-level scratch buffers.
 - **Deno only**: npm packages come in through `npm:`. Prefer standard Web APIs, then established libraries (`jsr:@std/*` first), over our own code. One import map, in the root `deno.json`; `apps/room-server/deno.json` only sets compiler options and inherits that map.
 - **Tests**: `deno task test` checks where a test file goes; how to run one and the exceptions: [tests/README.md](tests/README.md). Tests cover logic only; rendering, audio and touch need `icaro-browser-check`. Say if you didn't run one.
 - **Dev tools**: `apps/headless/dev/` is engine-side only; nothing the game or the servers run imports it. Benchmark checksums in `tools/bench/` change only when behaviour does.

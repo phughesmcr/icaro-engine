@@ -38,9 +38,9 @@
 // on the map a server names before fetching it, and urlCfgAssetPathIsSafe
 // (sys.ts) the one on skybox and model names that are fetched.
 //
-// The design is docs/audit/multiplayer-security.md, "URL-param config
-// design". Deliberate departures from it: no ?bind.<key>= (AGENTS.md: URL
-// parameters never bind keys) and no ?cfg= shorthand (one form to check).
+// No ?bind.<key>= (AGENTS.md: URL parameters never bind keys), no ?cfg=
+// shorthand (one form to check) and no raw command text: a URL is untrusted
+// input.
 //
 // Pure: no cvar, DOM or engine state, so it can be tested on its own. Its
 // imports are pure tables and functions used only after import, so video.ts can
@@ -154,8 +154,7 @@ const URLCFG_MAX_GAMES = 8;
  * menu's Advanced pages (cvars.ts), so the two stay in step. A slider row
  * gives its min and max; a choice row the lowest and highest of its values
  * (whole numbers if every value is one); a toggle row 0 or 1. Each is
- * client-local, can't affect other players and is safe to set from a link
- * (multiplayer-security.md, "Classification", "Safe").
+ * client-local, can't affect other players and is safe to set from a link.
  */
 const MENU_CVARS = [
   // Display & HUD
@@ -746,7 +745,7 @@ export function urlCfgGameSwitchSearch(
 
 // ?server= and the map a server names: addresses and paths that come from
 // someone else (a crafted link, a remote host), checked before the engine
-// connects to them or fetches them (multiplayer-security.md, S7).
+// connects to them or fetches them.
 
 // A DNS label: letters, digits and hyphens, not at either end (RFC 1123)
 const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;

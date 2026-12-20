@@ -58,20 +58,18 @@ import {
   OP_RETURN,
 } from "../../../src/vm/opcodes.ts";
 import {
+  clQcvm,
   prAppendString,
   prGetString,
   prGlobalFloat,
   prGlobalInt,
+  prGlobalStruct,
   prGlobalVector,
   progsDeps,
   prSetGlobalFloat,
   prSetGlobalInt,
-} from "../../../src/vm/progs.ts";
-import {
-  clQcvm,
-  prGlobalStruct,
   prSwitchQCVM,
-} from "../../../src/vm/progs_state.ts";
+} from "../../../src/vm/progs.ts";
 
 await TD_WithBasePak((pak) =>
   headlessInit(contentGame, { pak, serverWorker: true, menuPorts: null })

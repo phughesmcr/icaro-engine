@@ -159,6 +159,12 @@ Deno.test("a guest's name changes are rate limited (QuakeWorld's name spam check
       "guest told",
     );
 
+    // QW doesn't limit a paused server
+    server.sv.paused = true;
+    runAs(guestClient, "name Paused");
+    assertEqual(guestClient.name, "Paused", "no limit while paused");
+    server.sv.paused = false;
+
     netState.netTime = 305.5;
     runAs(guestClient, "name Calm");
     assertEqual(guestClient.name, "Calm", "allowed after 5 seconds");

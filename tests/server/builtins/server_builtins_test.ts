@@ -36,10 +36,12 @@ import {
   prAllocEdicts,
   prLoadProgs,
 } from "../../../src/vm/edict.ts";
-import { prEdictToProg } from "../../../src/vm/progs.ts";
 import {
+  prEdictToProg,
   prGetString,
+  progsDeps,
   prSetStringsData,
+  qcvm,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/vm/progs.ts";
@@ -58,7 +60,6 @@ import {
   svFindTouchedLeafs,
   svLinkEdict,
 } from "../../../src/sim/world.ts";
-import { qcvm } from "../../../src/vm/progs_state.ts";
 import { serverState } from "../../support/server_state.ts";
 import { modForName, modPointInLeaf } from "../../../src/sim/model/load.ts";
 import {
@@ -67,14 +68,13 @@ import {
   svc_spawnstatic2,
 } from "../../../src/net/protocol/protocol_defs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
-import { msgState } from "../../../src/net/msg_state.ts";
+import { msgState } from "../../../src/net/msg_read.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";
 import { MAX_LIGHTSTYLES } from "../../../src/games/quake/constants.ts";
 import "../../../src/server/physics.ts";
 import "../../../src/host/startup.ts";
-import { progsDeps } from "../../../src/vm/progs.ts";
 import { sv_aim } from "../../../src/sim/server_cvars.ts";
 import { makeHull } from "../../support/hull.ts";
 

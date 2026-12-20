@@ -76,6 +76,7 @@ import {
 import { EntityState } from "../../sim/entity_types.ts";
 import { conDPrintf } from "../../console/print.ts";
 import {
+  MSG_ANGLE_FLOAT,
   msgReadAngle,
   msgReadAngle16,
   msgReadByte,
@@ -83,8 +84,8 @@ import {
   msgReadFloat,
   msgReadLong,
   msgReadShort,
+  msgState,
 } from "../../net/msg_read.ts";
-import { MSG_ANGLE_FLOAT, msgState } from "../../net/msg_state.ts";
 import { vectorCopy } from "../../sim/mathlib.ts";
 import { cl, clEntities, cls } from "../session.ts";
 import { SIGNONS } from "../../host/client_port.ts";

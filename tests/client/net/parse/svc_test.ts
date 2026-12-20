@@ -2,7 +2,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../../../support/assert.ts";
-import { msgState } from "../../../../src/net/msg_state.ts";
+import { msgState } from "../../../../src/net/msg_read.ts";
 import {
   expectHostError,
   withServerBytes,

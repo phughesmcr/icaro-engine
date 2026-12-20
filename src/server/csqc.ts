@@ -30,7 +30,7 @@
  * @module
  */
 
-import { conDPrintf } from "../console/console.ts";
+import { conDPrintf } from "../console/print.ts";
 import { MAX_EDICTS } from "../sim/limits.ts";
 import {
   CSQC_ENT_LONG,
@@ -48,15 +48,16 @@ import { prExtfields } from "../vm/edict.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import {
   type Edict,
-  MAX_ENT_LEAFS,
   prEdictNum,
   prEdictToProg,
+  prGlobalStruct,
   prSetGlobalFloat,
   prSetGlobalInt,
+  qcvm,
 } from "../vm/progs.ts";
-import { prGlobalStruct, qcvm } from "../vm/progs_state.ts";
 import { type Client, sv, svCsqcEntityBuffer, svs } from "./state.ts";
 import { svCustomizeEntity, svCustomizer } from "./candidates.ts";
+import { svNoDrawToClient, svTouchesPVS } from "./pvs.ts";
 
 /**
  * A client has been sent this entity (and removing it needs a remove).
@@ -220,31 +221,6 @@ export function svCsqcCarryFlags(client: Client): void {
   }
 }
 
-/** Whether the client's PVS (and the fields that name it) lets it have `ent` */
-function inPvs(ent: Edict, pvs: Uint8Array): boolean {
-  if (ent.numLeafs >= MAX_ENT_LEAFS) return true; // sv_main.c: the leafs it kept may miss the visible one
-  for (let i = 0; i < ent.numLeafs; i++) {
-    const leafnum = ent.leafnums[i];
-    if ((pvs[leafnum >> 3] & (1 << (leafnum & 7))) !== 0) return true;
-  }
-  return false;
-}
-
-/** nodrawtoclient and drawonlytoclient, as the packet entities honour them */
-function hiddenFrom(ent: Edict, viewer: number): boolean {
-  const fields = prExtfields;
-  const accessor = ent._fieldAccessor;
-  if (
-    fields.nodrawtoclient >= 0 &&
-    accessor.getInt32(fields.nodrawtoclient) === viewer
-  ) return true;
-  if (fields.drawonlytoclient >= 0) {
-    const only = accessor.getInt32(fields.drawonlytoclient);
-    if (only !== 0 && only !== viewer) return true;
-  }
-  return false;
-}
-
 /**
  * Sets each entity's pending bits for this datagram: all of them for one the
  * client has come to see, its SendFlags for one it has, and a remove for one
@@ -274,13 +250,13 @@ export function svCsqcSnapshot(
     const custom = svCustomizer(ent);
     if (custom !== 0 && !svCustomizeEntity(custom, ent, clent)) {
       visible = false;
-    } else if (hiddenFrom(ent, viewer)) {
+    } else if (svNoDrawToClient(ent, viewer)) {
       visible = false;
     } else if (e !== clentnum) { // the viewer's own is always sent
       const mode = pvsFlags(ent) & PVSF_MODE_MASK;
       // QSS has no PHS and sends those as widely as asked: all of the map
       if (mode !== PVSF_IGNOREPVS && mode !== PVSF_USEPHS) {
-        visible = inPvs(ent, pvs);
+        visible = svTouchesPVS(ent, pvs);
       }
     }
 

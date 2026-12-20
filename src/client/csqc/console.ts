@@ -50,14 +50,15 @@ import {
 } from "../../vm/opcodes.ts";
 import { pfSprintfInternal } from "../../vm/qc_sprintf.ts";
 import {
+  type Builtin,
   prGlobalFloat,
   prGlobalString,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
 } from "../../vm/progs.ts";
-import { type Builtin, qcvm } from "../../vm/progs_state.ts";
 import { csqcFontDraw, csqcFontWidth } from "./font.ts";
 import { csqcDraw } from "./draw_calls.ts";
 

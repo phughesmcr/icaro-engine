@@ -1,7 +1,8 @@
 // Web-only developer tool, no Quake equivalent: Phase 9 step 9.5's netplay
-// baseline (docs/netplay-baseline-2026-12.md) on LibreQuake. A matrix of cells,
-// each a harness run description run several times; every finished run is
-// appended to a JSON-lines file at once, and a rerun does what is missing.
+// baseline (#611; its report: docs/README.md, "Deleted documents") on
+// LibreQuake. A matrix of cells, each a harness run description run several
+// times; every finished run is appended to a JSON-lines file at once, and a
+// rerun does what is missing.
 //
 //   deno run --no-prompt --allow-net=127.0.0.1 --allow-read --allow-write \
 //     --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno \

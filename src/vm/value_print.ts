@@ -24,8 +24,14 @@ import {
   ev_void,
   prDefType,
 } from "./opcodes.ts";
-import { type Edict, prGetString, prNumForEdict, typeSize } from "./progs.ts";
-import { type EdictFieldAccessor, qcvm } from "./progs_state.ts";
+import {
+  type Edict,
+  type EdictFieldAccessor,
+  prGetString,
+  prNumForEdict,
+  qcvm,
+  typeSize,
+} from "./progs.ts";
 
 // Reads the float32 value of a bit pattern (the sign and payload of a NaN
 // come from the bits, which a JS number may not keep)

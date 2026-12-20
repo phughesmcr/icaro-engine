@@ -25,10 +25,9 @@ import {
 } from "../net/driver.ts";
 import { netState } from "../net/globals.ts";
 import { szClear } from "../net/sizebuf.ts";
-import { prEdictToProg } from "../vm/progs.ts";
+import { prEdictToProg, prGlobalStruct } from "../vm/progs.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prParmKey } from "../vm/progdefs.ts";
-import { prGlobalStruct } from "../vm/progs_state.ts";
 import { svSetEcValid } from "./candidates.ts";
 import { svMainDeps } from "./server_init.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
@@ -239,11 +238,9 @@ export function svHoldClient(
     client.cmd.sidemove = 0;
     client.cmd.upmove = 0;
   }
-  if (client.lastcmd !== null && client.lastcmd !== undefined) {
-    client.lastcmd.forwardmove = 0;
-    client.lastcmd.sidemove = 0;
-    client.lastcmd.upmove = 0;
-  }
+  client.lastcmd.forwardmove = 0;
+  client.lastcmd.sidemove = 0;
+  client.lastcmd.upmove = 0;
   client.edict.v.button0 = 0;
   client.edict.v.button2 = 0;
   client.edict.v.impulse = 0;

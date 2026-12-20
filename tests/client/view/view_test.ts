@@ -6,7 +6,7 @@
 import { assertEqual, assertNear } from "../../support/assert.ts";
 import { sbarState } from "../../../src/games/quake/status_bar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.ts";
-import { msgState } from "../../../src/net/msg_state.ts";
+import { msgState } from "../../../src/net/msg_read.ts";
 import { makeHull } from "../../support/hull.ts";
 import { makeBrushModel } from "../../support/brush_model.ts";
 

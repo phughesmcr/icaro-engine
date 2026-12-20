@@ -16,7 +16,6 @@ import {
   ENTALPHA_ZERO,
   ENTSCALE_DEFAULT,
   entScaleEncode,
-  MAX_EDICTS,
 } from "../sim/limits.ts";
 import {
   CM_ANGLE1,
@@ -49,27 +48,23 @@ import {
   PF_TRAILEFFECT,
   PF_VELOCITY1,
   PF_WEAPONFRAME,
-  PUSHSTOP_HORIZON_MS,
-  PUSHSTOP_NONE,
-  PUSHSTOP_STILL,
-  PUSHSTOP_UNCAPPED,
   svc_playerinfo,
 } from "../net/protocol/protocol_defs.ts";
 import { Client, sv, svs } from "./state.ts";
 import { svPmoveNoPredict } from "./pmove_driver.ts";
+import { svPushStopWire } from "./pusher_stop.ts";
 import {
   EF_QEX_PENTALIGHT,
   EF_QEX_QUADLIGHT,
   FL_JUMPRELEASED,
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
-  MOVETYPE_PUSH,
 } from "../sim/edict_constants.ts";
 import { prExtfields } from "../vm/edict.ts";
-import { type Edict, MAX_ENT_LEAFS, prEdictToProg } from "../vm/progs.ts";
+import { type Edict, prEdictToProg, qcvm } from "../vm/progs.ts";
+import { svNoDrawToClient, svTouchesPVS } from "./pvs.ts";
 import { svCsqcActive, svCsqcIsEntity } from "./csqc.ts";
 import { svPlayerTickOrigin } from "./player.ts";
-import { qcvm } from "../vm/progs_state.ts";
 import { svModelIndex } from "./precache.ts";
 import {
   svBuildEntityCandidates,
@@ -100,16 +95,9 @@ import { EntityState } from "../sim/entity_types.ts";
  * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
  */
 function svHiddenFromClient(ent: Edict, viewer: number): boolean {
+  if (svNoDrawToClient(ent, viewer)) return true;
   const fields = prExtfields;
   const accessor = ent._fieldAccessor;
-  if (
-    fields.nodrawtoclient >= 0 &&
-    accessor.getInt32(fields.nodrawtoclient) === viewer
-  ) return true;
-  if (fields.drawonlytoclient >= 0) {
-    const only = accessor.getInt32(fields.drawonlytoclient);
-    if (only !== 0 && only !== viewer) return true;
-  }
   if (
     fields.viewmodelforclient >= 0 &&
     accessor.getInt32(fields.viewmodelforclient) !== 0
@@ -185,21 +173,7 @@ export function svWriteEntitiesToClient(
     }
 
     // PVS check - ignore if not touching a PV leaf
-    let visible = false;
-    for (let i = 0; i < ent.numLeafs; i++) {
-      const leafnum = ent.leafnums[i];
-      if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) {
-        visible = true;
-        break;
-      }
-    }
-
-    // C skips the entity here even when it touches MAX_ENT_LEAFS leafs,
-    // where svFindTouchedLeafs stopped counting and the visible leaf may
-    // be one it never recorded. Like Ironwail (ericw), always send those.
-    if (!visible && ent.numLeafs < MAX_ENT_LEAFS) {
-      continue;
-    }
+    if (!svTouchesPVS(ent, pvs)) continue;
     if (svHiddenFromClient(ent, viewer)) continue;
 
     //johnfitz -- alpha (Ironwail sv_main.c SV_WriteEntitiesToClient)
@@ -249,86 +223,6 @@ export function svWriteEntitiesToClient(
   svEmitPacketEntities(client, pack, msg);
 }
 
-// Per edict: its last think left it moving as it was moving before, and the
-// freetime of the edict that did, so a reused slot starts unmarked
-const svPushThroughThink = new Uint8Array(MAX_EDICTS);
-const svPushThroughFreetime = new Float64Array(MAX_EDICTS);
-
-/**
- * Notes a pusher's think, which SV_Physics_Pusher runs where it stops moving
- * it (svPhysicsPusher). One that moved before it and moves after it (a
- * rerelease func_bob, a train that turns at a corner with no wait) keeps
- * moving through its thinks, so svPushStopWire sends it uncapped. One that
- * stops at its think (a lift, a door, id1's train at a corner), or starts
- * from still at one (id1's train_next), keeps the stop.
- */
-export function svNotePusherThink(ent: Edict, movedBefore: boolean): void {
-  const v = ent.v.velocity;
-  const moves = v[0] !== 0 || v[1] !== 0 || v[2] !== 0;
-  const num = ent.index;
-  if (num < 0 || num >= MAX_EDICTS) {
-    return;
-  }
-  svPushThroughThink[num] = movedBefore && moves ? 1 : 0;
-  svPushThroughFreetime[num] = ent.freetime;
-}
-
-/** Whether ent's last think left it moving on (svNotePusherThink) */
-export function svPusherMovesOn(ent: Edict): boolean {
-  const num = ent.index;
-  return num >= 0 && num < MAX_EDICTS && svPushThroughThink[num] !== 0 &&
-    svPushThroughFreetime[num] === ent.freetime;
-}
-
-/**
- * Not in C: PE_PUSHSTOP's value for an entity, which tells prediction where a
- * lift or a door stops (protocol_defs.ts, PUSHSTOP_*). A MOVETYPE_PUSH entity
- * with a velocity and a think ahead (nextthink > ltime) is moving, and
- * SV_Physics_Pusher moves it until that think (movetime stops at
- * nextthink - ltime), before the progs can stop or turn it: the value is the
- * moment it stops, sv.time + nextthink - ltime. A pusher that has kept moving
- * through its last think, or has more than PUSHSTOP_HORIZON_MS left, is
- * PUSHSTOP_UNCAPPED. One that isn't moving now but has been seen to move since
- * it was spawned (ent.pushSeen) is PUSHSTOP_STILL; one never seen to
- * (hipnotic's func_movewall, moved by setorigin with no velocity) and any
- * other entity is PUSHSTOP_NONE, which the client extrapolates as it does
- * any mover. An edict number reused by another entity starts from
- * PUSHSTOP_NONE, as Edict.reset clears pushSeen.
- *
- * The moment must not change from one snapshot to the next while it is the
- * same one: sv.time - ltime isn't constant, as ltime is a float32 that gains
- * the frame time in steps, so it wanders by microseconds and would cross a
- * millisecond now and then. ent.pushMoment, the last moment sent in
- * milliseconds, is kept while the new one is within PUSHSTOP_JITTER_MS of it;
- * a pusher blocked or stopped for a frame (its ltime doesn't advance) slides
- * by more than that and is sent again.
- * @see WinQuake/sv_phys.c SV_Physics_Pusher
- */
-export function svPushStopWire(ent: Edict): number {
-  if (ent.v.movetype !== MOVETYPE_PUSH) {
-    return PUSHSTOP_NONE;
-  }
-  const v = ent.v.velocity;
-  const left = ent.v.nextthink - ent.v.ltime;
-  if ((v[0] === 0 && v[1] === 0 && v[2] === 0) || !(left > 0)) {
-    ent.pushMoment = 0;
-    return ent.pushSeen ? PUSHSTOP_STILL : PUSHSTOP_NONE;
-  }
-  ent.pushSeen = true;
-  if (svPusherMovesOn(ent) || left * 1000 >= PUSHSTOP_HORIZON_MS) {
-    ent.pushMoment = 0;
-    return PUSHSTOP_UNCAPPED;
-  }
-  const moment = Math.round((sv.time + left) * 1000);
-  if (Math.abs(moment - ent.pushMoment) > PUSHSTOP_JITTER_MS) {
-    ent.pushMoment = moment;
-  }
-  return momentToWire(ent.pushMoment / 1000);
-}
-
-/** svPushStopWire keeps a moment this many ms off the one it is sent as */
-const PUSHSTOP_JITTER_MS = 2;
-
 /**
  * QuakeSpasm sv_main.c SV_WriteEntitiesToClient: U_LERPFINISH for an entity
  * svPhysics marked (svSetSendInterval), because its think interval isn't the
@@ -366,19 +260,6 @@ interface UsercmdLike {
   buttons: number;
   impulse: number;
 }
-
-/**
- * Client plus lastcmd, which player.ts svReadClientMove adds the first
- * time it reads a move (Client does not declare it)
- */
-type ClientLastCmd = Client & {
-  lastcmd?: {
-    forwardmove: number;
-    sidemove: number;
-    upmove: number;
-    angles: ArrayLike<number>;
-  } | null;
-};
 
 /**
  * QuakeWorld-style delta compression for usercmd_t
@@ -495,7 +376,7 @@ export function svWritePlayersToClient(
   }
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const cl = svs.clients[j] as ClientLastCmd;
+    const cl = svs.clients[j];
     const ent = cl.edict;
     if (ent == null || ent.v == null) {
       continue;
@@ -523,18 +404,7 @@ export function svWritePlayersToClient(
       if (svHiddenFromClient(ent, prEdictToProg(clent))) continue;
 
       // Check PVS - skip if not visible
-      let i;
-      for (i = 0; i < ent.numLeafs; i++) {
-        const leafnum = ent.leafnums[i];
-        if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) {
-          break;
-        }
-      }
-
-      // Ironwail's MAX_ENT_LEAFS exception, as in SV_WriteEntitiesToClient
-      if (i === ent.numLeafs && ent.numLeafs < MAX_ENT_LEAFS) {
-        continue; // not visible
-      }
+      if (!svTouchesPVS(ent, pvs)) continue;
     }
 
     // leave room for this player and an empty packetentities after it;
@@ -657,9 +527,9 @@ export function svWritePlayersToClient(
       _playerCmd.msec = 0;
       // a gone client's last command is a stale one
       const lastcmd = still ? null : cl.lastcmd;
-      _playerCmd.forwardmove = lastcmd != null ? lastcmd.forwardmove : 0;
-      _playerCmd.sidemove = lastcmd != null ? lastcmd.sidemove : 0;
-      _playerCmd.upmove = lastcmd != null ? lastcmd.upmove : 0;
+      _playerCmd.forwardmove = lastcmd !== null ? lastcmd.forwardmove : 0;
+      _playerCmd.sidemove = lastcmd !== null ? lastcmd.sidemove : 0;
+      _playerCmd.upmove = lastcmd !== null ? lastcmd.upmove : 0;
       // Deviation: QW's server never sends buttons. The jump bit (2) is
       // set while a held jump button can still act: not yet used (QC
       // clears FL_JUMPRELEASED when it jumps), or swimming. So the
@@ -676,10 +546,10 @@ export function svWritePlayersToClient(
         cmd.angles[0] = 0;
         cmd.angles[1] = ent.v.angles[1];
         cmd.angles[2] = 0;
-      } else if (cl.lastcmd) {
-        cmd.angles[0] = cl.lastcmd.angles ? cl.lastcmd.angles[0] : 0;
-        cmd.angles[1] = cl.lastcmd.angles ? cl.lastcmd.angles[1] : 0;
-        cmd.angles[2] = cl.lastcmd.angles ? cl.lastcmd.angles[2] : 0;
+      } else {
+        cmd.angles[0] = cl.lastcmd.angles[0];
+        cmd.angles[1] = cl.lastcmd.angles[1];
+        cmd.angles[2] = cl.lastcmd.angles[2];
       }
 
       msgWriteDeltaUsercmd(msg, nullcmd, cmd);

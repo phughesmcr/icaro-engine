@@ -13,7 +13,7 @@ import {
   MOVETYPE_NONE,
 } from "../sim/edict_constants.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
-import { prGlobalStruct } from "../vm/progs_state.ts";
+import { prGlobalStruct } from "../vm/progs.ts";
 
 /** What the autosave check calls that the server doesn't hold. */
 export interface AutosaveDeps {

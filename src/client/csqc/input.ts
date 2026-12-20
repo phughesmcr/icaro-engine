@@ -29,15 +29,17 @@ import {
 } from "../../vm/opcodes.ts";
 import { edFindGlobal } from "../../vm/edict.ts";
 import {
+  type Builtin,
   type Edict,
   prGlobalFloat,
   prGlobalInt,
+  prGlobalStruct,
   prGlobalVector,
   prProgToEdict,
   prSetGlobalFloat,
   prSetGlobalInt,
+  qcvm,
 } from "../../vm/progs.ts";
-import { type Builtin, prGlobalStruct, qcvm } from "../../vm/progs_state.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_BOUNCE,

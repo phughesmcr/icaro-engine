@@ -45,16 +45,18 @@ import {
 } from "../../vm/opcodes.ts";
 import { prExecuteProgram } from "../../vm/exec.ts";
 import {
+  type Builtin,
   prGlobalEdict,
   prGlobalFloat,
   prGlobalInt,
   prGlobalString,
+  prGlobalStruct,
   prGlobalVector,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  qcvm,
 } from "../../vm/progs.ts";
-import { type Builtin, prGlobalStruct, qcvm } from "../../vm/progs_state.ts";
 import { csqcModel, csqcReadFrameState } from "./entities.ts";
 import {
   SKEL_ABSOLUTE,
