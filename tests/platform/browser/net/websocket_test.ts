@@ -385,7 +385,14 @@ Deno.test("WS: a server reads every queued move, so an impulse survives", async 
       numPings: 0,
       spawned: false, // read, not run
       moveSequence: -1,
-      lastcmd: null,
+      lastcmd: {
+        angles: new Float32Array(3),
+        forwardmove: 0,
+        sidemove: 0,
+        upmove: 0,
+        buttons: 0,
+        impulse: 0,
+      },
     };
     // netGetMessage reads through the socket's driver
     net.netDrivers[serverSock.driver].qGetMessage = server.WS_QGetMessage;

@@ -357,19 +357,6 @@ interface UsercmdLike {
 }
 
 /**
- * Client plus lastcmd, which player.ts svReadClientMove adds the first
- * time it reads a move (Client does not declare it)
- */
-type ClientLastCmd = Client & {
-  lastcmd?: {
-    forwardmove: number;
-    sidemove: number;
-    upmove: number;
-    angles: ArrayLike<number>;
-  } | null;
-};
-
-/**
  * QuakeWorld-style delta compression for usercmd_t
  * @see QW/client/common.c MSG_WriteDeltaUsercmd
  */
@@ -484,7 +471,7 @@ export function svWritePlayersToClient(
   }
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const cl = svs.clients[j] as ClientLastCmd;
+    const cl = svs.clients[j];
     const ent = cl.edict;
     if (ent == null || ent.v == null) {
       continue;
@@ -635,9 +622,9 @@ export function svWritePlayersToClient(
       _playerCmd.msec = 0;
       // a gone client's last command is a stale one
       const lastcmd = still ? null : cl.lastcmd;
-      _playerCmd.forwardmove = lastcmd != null ? lastcmd.forwardmove : 0;
-      _playerCmd.sidemove = lastcmd != null ? lastcmd.sidemove : 0;
-      _playerCmd.upmove = lastcmd != null ? lastcmd.upmove : 0;
+      _playerCmd.forwardmove = lastcmd !== null ? lastcmd.forwardmove : 0;
+      _playerCmd.sidemove = lastcmd !== null ? lastcmd.sidemove : 0;
+      _playerCmd.upmove = lastcmd !== null ? lastcmd.upmove : 0;
       // Deviation: QW's server never sends buttons. The jump bit (2) is
       // set while a held jump button can still act: not yet used (QC
       // clears FL_JUMPRELEASED when it jumps), or swimming. So the
@@ -654,10 +641,10 @@ export function svWritePlayersToClient(
         cmd.angles[0] = 0;
         cmd.angles[1] = ent.v.angles[1];
         cmd.angles[2] = 0;
-      } else if (cl.lastcmd) {
-        cmd.angles[0] = cl.lastcmd.angles ? cl.lastcmd.angles[0] : 0;
-        cmd.angles[1] = cl.lastcmd.angles ? cl.lastcmd.angles[1] : 0;
-        cmd.angles[2] = cl.lastcmd.angles ? cl.lastcmd.angles[2] : 0;
+      } else {
+        cmd.angles[0] = cl.lastcmd.angles[0];
+        cmd.angles[1] = cl.lastcmd.angles[1];
+        cmd.angles[2] = cl.lastcmd.angles[2];
       }
 
       msgWriteDeltaUsercmd(msg, nullcmd, cmd);
