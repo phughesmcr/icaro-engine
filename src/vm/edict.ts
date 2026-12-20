@@ -74,6 +74,7 @@ import {
   typeSize,
   type WordBlock,
 } from "./progs.ts";
+import { prStrbufRestoreTable0, prStrbufTable0 } from "./string_buffer.ts";
 import { prExecuteProgram } from "./exec.ts";
 import {
   MappedFieldAccessor,
@@ -978,6 +979,16 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
     // opcode error names no file; the other is C's own text.
     prHostError(file.startsWith("statement ") ? "progs.dat " + file : file);
   }
+  // Ironwail PR_LoadProgs: the previous progs goes before the new one is
+  // installed (a bad file, refused above, leaves it), its files saved and what
+  // its builtins hold freed
+  // @see Ironwail Quake/pr_edict.c PR_LoadProgs
+  // Deviation: FTEQW's hash table 0 is "game-persistent", which the references
+  // with no hash tables can't show, so a new map's progs keeps it; the
+  // server's shutdown frees it with the rest.
+  const table0 = prStrbufTable0(qcvm);
+  prClearProgs(qcvm);
+  prStrbufRestoreTable0(qcvm, table0);
   prInstallProgs(file);
 
   // bind "= #0" builtins by name, and reset per-progs builtin state
@@ -1213,7 +1224,8 @@ export function prLoadClientProgs(
   fileData: ArrayBuffer | null,
   filename: string,
 ): boolean {
-  prClearProgs(qcvm); // throws for the server's VM
+  if (qcvm === svQcvm) sysError("PR_LoadClientProgs: the server's qcvm");
+  prClearProgs(qcvm);
 
   if (fileData === null) {
     return false;

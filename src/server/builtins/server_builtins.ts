@@ -4,7 +4,7 @@
 // state are in this folder, one file per job; the ones Ironwail shares with its
 // client VM are in src/vm/builtins/core.ts.
 
-import { type Builtin, prGetString, qcvm, svQcvm } from "../../vm/progs.ts";
+import { type Builtin, prGetString, qcvm } from "../../vm/progs.ts";
 import {
   MAX_BUILTINS,
   pfAcos,
@@ -85,7 +85,6 @@ import {
   pfVectoyaw,
   pfVlen,
   pfVtos,
-  prClearQCTokens,
 } from "../../vm/builtins/core.ts";
 import { pfAbort, pfFork, pfSleep } from "../../vm/thread.ts";
 import { pfCoredump, pfEprint } from "../../vm/shared_builtins.ts";
@@ -94,7 +93,6 @@ import {
   pfFgets,
   pfFopen,
   pfFputs,
-  prCloseFiles,
 } from "../../vm/builtins/files.ts";
 import {
   pfGetsurfaceclippedpoint,
@@ -568,8 +566,8 @@ const prBuiltinTable = (function () {
  * Called by prLoadProgs once the server's progs is parsed. Mirrors the second
  * half of Ironwail's PR_InitBuiltins: a function declared "= #0" (no
  * statements, parms or locals) is bound by name to the builtin with that name.
- * Also resets the state the extension builtins keep per progs: tokens and the
- * clientstat registrations.
+ * Also resets the clientstat registrations, which are the server's, not the
+ * VM's: what the VM's builtins keep goes when prLoadProgs clears the VM.
  */
 export function prInitProgsBuiltins(): void {
   for (let i = 0; i < qcvm.prFunctions.length; i++) {
@@ -586,9 +584,7 @@ export function prInitProgsBuiltins(): void {
     }
   }
 
-  prClearQCTokens();
   svCustomstats.length = 0;
-  prCloseFiles(svQcvm);
 }
 
 /**
