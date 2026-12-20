@@ -79,8 +79,11 @@ export function hullInitBox(): void {
 
 /**
  * To keep everything totally uniform, bounding boxes are turned into small
- * BSP trees instead of being compared directly. The hull is one shared by
- * every caller, good until the next call.
+ * BSP trees instead of being compared directly.
+ *
+ * Deliberate deviation: the C has a box hull for the server and another for
+ * pmove; here both use this one, good until the next call. Every caller
+ * traces against it right after asking for it, and the walk never calls out.
  * @see WinQuake/world.c SV_HullForBox
  * @see QW/client/pmovetst.c PM_HullForBox
  */
