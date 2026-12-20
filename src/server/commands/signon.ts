@@ -73,6 +73,15 @@ export function hostPreSpawnF(ctx: CmdExecutionContext) {
     return;
   }
   if (svTakeSignonAnswer(hostClient) === false) return;
+  // Deviation: a second prespawn would rewind the stage, and the guest could
+  // spawn again: ClientConnect and PutClientInServer rerun, "entered the
+  // game" is said twice and a rejoining player's kept state is reset. Every
+  // path that sends the serverinfo sets the stage to 0 first. Keep this after
+  // svTakeSignonAnswer, as for spawn and begin.
+  if (hostClient.signonStage !== 0) {
+    conDPrintf("Prespawn not valid -- already taken\n");
+    return;
+  }
   hostClient.signonStage = 1;
 
   // johnfitz/Ironwail: SV_SendClientMessages sends the signon buffers,
@@ -114,7 +123,10 @@ export function hostSpawnF(ctx: CmdExecutionContext) {
   }
   if (svTakeSignonAnswer(hostClient) === false) return;
   // Deviation: C, QuakeSpasm and Ironwail take spawn at any stage, so a
-  // guest can skip prespawn; the order is held here, as for begin
+  // guest can skip prespawn; it needs prespawn taken, as begin needs spawn.
+  // Keep this after svTakeSignonAnswer: it clears signonOwed first, and a
+  // guard before it would leave a held serverinfo (a late answer from the
+  // level before) unsent.
   if (hostClient.signonStage !== 1) {
     conDPrintf("Spawn not valid -- prespawn first\n");
     return;
@@ -276,7 +288,8 @@ export function hostBeginF(ctx: CmdExecutionContext) {
   if (svTakeSignonAnswer(client) === false) return;
   // Deviation: C, QuakeSpasm and Ironwail take begin at any stage, so a
   // guest could play in the slot's leftover edict, with no ClientConnect or
-  // PutClientInServer. It needs the spawn that runs them.
+  // PutClientInServer. It needs the spawn that runs them. Keep this after
+  // svTakeSignonAnswer, as for spawn.
   if (client.signonStage !== 2) {
     conDPrintf("Begin not valid -- spawn first\n");
     return;

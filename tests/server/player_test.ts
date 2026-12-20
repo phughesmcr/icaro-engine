@@ -823,6 +823,7 @@ async function onStartMap(address, fn) {
       ...user,
       ...move,
       ...phys,
+      ...await import("../../src/server/phys_world.ts"),
     });
   } finally {
     hostTiming.hostFrametime = frametime;

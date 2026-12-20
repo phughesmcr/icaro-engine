@@ -7,7 +7,7 @@
 
 import "../../src/vm/progs.ts";
 import { sv, svs, svUser } from "../../src/server/state.ts";
-import { svPhysTestHooks } from "../../src/server/physics.ts";
+import { svPhysTestHooks } from "../../src/server/phys_world.ts";
 import { svUserTestHooks } from "../../src/server/client_think.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { qcvm } from "../../src/vm/progs.ts";

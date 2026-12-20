@@ -57,7 +57,7 @@ import {
   svFillMovevars,
   svMovefixMask,
   svPredictedWaterdrag,
-} from "./physics.ts";
+} from "./movevars.ts";
 import { sv_gravity, sv_maxvelocity } from "../sim/phys_cvars.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { prParmKey } from "../vm/progdefs.ts";

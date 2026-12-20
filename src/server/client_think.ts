@@ -15,7 +15,7 @@ import {
 } from "../sim/nq_move.ts";
 import { M_PI, vec3Origin, vectorAdd, vectorCopy } from "../sim/mathlib.ts";
 import { ON_EPSILON, PITCH, ROLL, YAW } from "../sim/limits.ts";
-import { svMoveInto as svMoveSeamInto } from "./physics.ts";
+import { svMoveInto as svMoveSeamInto } from "./phys_world.ts";
 import { svRunPlayerPhysics } from "./qc_overrides.ts";
 import { hostTiming } from "../sim/frame_clock.ts";
 import { prExtfuncs } from "../vm/edict.ts";
