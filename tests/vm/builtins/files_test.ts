@@ -663,3 +663,73 @@ Deno.test("files open together share a program's quota, however many there are",
     restore();
   }
 });
+
+Deno.test("a program can't pad a file past the size cap, with or without a folder", () => {
+  const restore = setup();
+
+  try {
+    const out = open("big.dat", WRITE);
+    puts(out, "abc");
+    for (const size of [0x7fffffff, 0x20000000, PR_FILES_QUOTA + 1]) {
+      assertEqual(callInt(pfFsize, out, { i: size }), 3, "refused " + size);
+    }
+    // a high word above 0 is far past the cap
+    qcvm.prArgc = 2;
+    qcvm.prGlobalsFloat[OFS_PARM0] = out;
+    qcvm.prGlobalsInt[OFS_PARM1] = 5;
+    qcvm.prGlobalsInt[OFS_PARM1 + 1] = 1;
+    pfFsize64();
+    assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 3, "fsize64 refused");
+    assertEqual(callInt(pfFsize, out), 3, "unchanged");
+
+    // a write far past the end is refused, not padded
+    assertEqual(callInt(pfFseek, out, { i: 0x7fffffff }), 3);
+    puts(out, "x");
+    assertEqual(callInt(pfFsize, out), 3, "fputs past the cap wrote nothing");
+    callInt(pfFseek, out, { i: PR_FILES_QUOTA });
+    assertEqual(
+      callInt(pfFwrite, out, { i: prAppendString("y") }, { i: 1 }),
+      0,
+      "fwrite past the cap",
+    );
+    close(out);
+    assertEqual(localStorage.getItem(USER_FILE_PREFIX + "data/big.dat"), "abc");
+
+    // up to the cap is allowed
+    const ok = open("ok.dat", WRITE);
+    assertEqual(callInt(pfFsize, ok, { i: PR_FILES_QUOTA }), 0);
+    assertEqual(callInt(pfFsize, ok), PR_FILES_QUOTA);
+    close(ok);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("fopen with every handle taken leaves a stored file as it was", () => {
+  const restore = setup();
+
+  try {
+    written("keep.txt", "precious");
+    const handles = [];
+    for (let i = 0; i < 256; i++) {
+      const handle = open("h" + i + ".txt", WRITE);
+      assertEqual(handle > 0, true, "handle " + i);
+      handles.push(handle);
+    }
+    assertEqual(open("keep.txt", WRITE), -1, "no handle left");
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/keep.txt"),
+      "precious",
+      "not truncated",
+    );
+    assertEqual(open("keep2.txt", WRITE), -1);
+    assertEqual(
+      localStorage.getItem(USER_FILE_PREFIX + "data/keep2.txt"),
+      null,
+      "not created",
+    );
+    for (const handle of handles) close(handle);
+  } finally {
+    restore();
+  }
+});
