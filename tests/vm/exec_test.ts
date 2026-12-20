@@ -79,7 +79,7 @@ import {
   PTR_GLOBALS,
   PTR_HEAP,
 } from "../../src/vm/pointer.ts";
-import { prThreadsRun } from "../../src/vm/thread.ts";
+import { MAX_THREADS, prThreadsRun } from "../../src/vm/thread.ts";
 import { prInitBuiltins } from "../../src/server/builtins/server_builtins.ts";
 
 await import("../support/server_calls.ts");
@@ -862,6 +862,51 @@ Deno.test("fork, sleep and abort run a call later, and end it", () => {
     prExecuteProgram(outer.number);
     assert(gf[nested] === 0, "abort ends the parents' statements too");
     assert(qcvm.prDepth === 0, "and leaves no frame");
+  }, { bits: 16 });
+});
+
+// A thread that wakes, forks a long-delay copy and sleeps again must meet the
+// cap: prThreadsRun parks the waiting threads while it runs, and the cap has
+// to count them, not just the threads made during the run
+Deno.test("the thread cap counts the threads a running thread leaves waiting", () => {
+  const p = new ProgsWriter();
+  const zero = p.float(0);
+  const far = p.float(1000);
+  const parm0 = 4;
+  const fork = p.builtin("fork", 210);
+  const sleep = p.builtin("sleep", 212);
+  const waker = p.function("waker", {}, () => [
+    [OP_STORE_F, zero, parm0],
+    [OP_CALL1, sleep],
+    // each time it wakes: a long-delay copy, then back to sleep
+    [OP_STORE_F, far, parm0],
+    [OP_CALL1, fork],
+    [OP_STORE_F, zero, parm0],
+    [OP_CALL1, sleep],
+    [OP_DONE],
+  ]);
+
+  withProgs(p, (printed) => {
+    prInitBuiltins();
+    const globals = prGlobalStruct();
+    globals.time = 10;
+    prExecuteProgram(waker.number);
+    assert(qcvm.prThreads.length === 1, "the waker sleeps");
+
+    // the rest of the cap, waiting a long time
+    const parked = qcvm.prThreads[0];
+    for (let i = 1; i < MAX_THREADS; i++) {
+      qcvm.prThreads.push({ ...parked, resumeTime: 1e9 });
+    }
+    qcvm.prThreads[0] = { ...parked, resumeTime: 10 };
+
+    expectHostError(() => prThreadsRun(), "Program error");
+    assert(printed.join("\n").includes("too many threads"), printed.join("\n"));
+    assert(
+      qcvm.prThreads.length <= MAX_THREADS,
+      "the cap held: " + qcvm.prThreads.length,
+    );
+    qcvm.prThreads.length = 0;
   }, { bits: 16 });
 });
 

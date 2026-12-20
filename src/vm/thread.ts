@@ -49,7 +49,8 @@ export interface PrThread {
  * @see FTEQW engine/qclib/pr_exec.c PR_ForkStack
  */
 function prCapture(vm: Qcvm, resumeTime: number): void {
-  if (vm.prThreads.length >= MAX_THREADS) {
+  // prThreadsRun leaves the slots of the threads it has run in the array
+  if (vm.prThreads.length - vm.prThreadsStale >= MAX_THREADS) {
     prRunError("too many threads");
   }
 
@@ -191,32 +192,47 @@ export function prThreadsRun(): void {
   if (vm.prThreads.length === 0) return;
 
   const globals = vm.prGlobalStruct!;
-  const waiting = vm.prThreads;
-  vm.prThreads = [];
-  const keep: PrThread[] = [];
+  const threads = vm.prThreads;
+  const count = threads.length; // what a thread forks or sleeps goes after
   const self = globals.self;
   const other = globals.other;
-  for (const thread of waiting) {
-    if (thread.resumeTime > globals.time) {
-      keep.push(thread);
-      continue;
-    }
 
-    globals.self = thread.self;
-    globals.other = thread.other;
-    const exitdepth = vm.prDepth;
-    const exitlocals = vm.localstackUsed;
-    const exitfunction = vm.prXfunction;
-    try {
-      prRun(prThreadEnter(vm, thread), exitdepth, exitlocals, exitfunction);
-    } finally {
-      vm.prDepth = exitdepth;
-      vm.localstackUsed = exitlocals;
-      vm.prXfunction = exitfunction;
+  // The threads still waiting move down in place, so a frame allocates
+  // nothing. `kept` is how many there are so far, `done` how many of the
+  // first `count` have been looked at; the slots between are stale, and
+  // prCapture does not count them against MAX_THREADS.
+  let kept = 0;
+  let done = 0;
+  try {
+    while (done < count) {
+      const thread = threads[done++];
+      if (thread.resumeTime > globals.time) {
+        threads[kept++] = thread;
+        continue;
+      }
+
+      vm.prThreadsStale = done - kept;
+      globals.self = thread.self;
+      globals.other = thread.other;
+      const exitdepth = vm.prDepth;
+      const exitlocals = vm.localstackUsed;
+      const exitfunction = vm.prXfunction;
+      try {
+        prRun(prThreadEnter(vm, thread), exitdepth, exitlocals, exitfunction);
+      } finally {
+        vm.prDepth = exitdepth;
+        vm.localstackUsed = exitlocals;
+        vm.prXfunction = exitfunction;
+      }
     }
+  } finally {
+    // After an error the thread that raised it is gone and the ones after it
+    // still wait, in front of the new ones
+    vm.prThreadsStale = 0;
+    for (let i = done; i < threads.length; i++) threads[kept++] = threads[i];
+    threads.length = kept;
   }
 
-  vm.prThreads = keep.concat(vm.prThreads);
   globals.self = self;
   globals.other = other;
 }

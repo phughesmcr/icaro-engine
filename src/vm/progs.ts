@@ -497,6 +497,8 @@ export interface Qcvm {
   prAbort: boolean;
   /** QC threads (thread.ts): the forks and sleeps waiting to resume */
   prThreads: PrThread[];
+  /** slots of prThreads that hold no waiting thread while prThreadsRun works */
+  prThreadsStale: number;
   /**
    * The header the program was built against: the profile's own (QSS's CSQC
    * header for the client), or the CRC of FTE's full CSQC or DarkPlaces'
@@ -590,6 +592,7 @@ function prNewQCVM(edictTable: EdictTable | null): Qcvm {
     prExitDepth: 0,
     prAbort: false,
     prThreads: [],
+    prThreadsStale: 0,
     prHeaderKind: "profile",
     gVectorViews: [],
     gVectorFloats: null,
