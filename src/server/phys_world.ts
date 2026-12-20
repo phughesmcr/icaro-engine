@@ -1,7 +1,6 @@
 // Origin: WinQuake/sv_phys.c; WinQuake/world.c
-// What the server's physics calls into the world with: the test seam for
-// world.ts's calls, SV_Impact and SV_PushEntity. Imports neither physics.ts nor
-// push.ts, which both use it.
+// What the server's physics shares: SV_Impact and SV_PushEntity. Imports
+// neither physics.ts nor push.ts, which both use it.
 
 import { vectorAdd, vectorCopy } from "../sim/mathlib.ts";
 import { SOLID_BSPTRIGGER, SOLID_NOT, SOLID_TRIGGER } from "../sim/limits.ts";
@@ -9,113 +8,17 @@ import { type Edict, prEdictToProg, prGlobalStruct } from "../vm/progs.ts";
 import { prExecuteProgram } from "../vm/exec.ts";
 import { sv } from "./state.ts";
 import { MOVETYPE_FLYMISSILE } from "../sim/edict_constants.ts";
-import {
-  svLinkEdict as _svLinkEdict,
-  svMoveInto as _svMoveInto,
-  svPointContents as _svPointContents,
-  svTestEntityPosition as _svTestEntityPosition,
-} from "../sim/world.ts";
+import { svLinkEdict, svMoveInto } from "../sim/world.ts";
 import {
   MOVE_MISSILE,
   MOVE_NOMONSTERS,
   MOVE_NORMAL,
   Trace,
 } from "../sim/trace.ts";
-import type { World } from "../sim/world_state.ts";
 import type { Vec3Read } from "../sim/mathlib.ts";
 
 // Cached buffer for svPushEntity (Golden Rule #4)
 const _pushentityEnd = new Float32Array(3);
-
-// Call targets tests stub to run the physics over hand-built edicts and hulls
-// (SV_Phys_TestHooks). In C they are plain calls; production binds them once,
-// to world.ts, here. They are private, so only
-// svPhysTestHooks can rebind them; physics.ts, push.ts, monster_move.ts, client_think.ts and client_move.ts call
-// them through the functions below, which keep the C names and arity.
-let svMoveIntoFn: typeof _svMoveInto = _svMoveInto;
-let svLinkedictFn: typeof _svLinkEdict = _svLinkEdict;
-let svPointcontentsFn: typeof _svPointContents = _svPointContents;
-let svTestentitypositionFn: typeof _svTestEntityPosition =
-  _svTestEntityPosition;
-
-/**
- * world.c SV_Move into a trace the caller owns, through the test seam
- * @see WinQuake/world.c SV_Move
- */
-export function svMoveInto(
-  world: World,
-  start: Vec3Read,
-  mins: Vec3Read,
-  maxs: Vec3Read,
-  end: Vec3Read,
-  type: number,
-  passedict: Edict | null,
-  trace: Trace,
-): Trace {
-  return svMoveIntoFn(world, start, mins, maxs, end, type, passedict, trace);
-}
-
-/**
- * world.c SV_LinkEdict, through the test seam
- * @see WinQuake/world.c SV_LinkEdict
- */
-export function svLinkEdict(
-  world: World,
-  ent: Edict,
-  touchTriggers: boolean,
-): void {
-  return svLinkedictFn(world, ent, touchTriggers);
-}
-
-/**
- * world.c SV_PointContents, through the test seam
- * @see WinQuake/world.c SV_PointContents
- */
-export function svPointContents(world: World, p: Vec3Read): number {
-  return svPointcontentsFn(world, p);
-}
-
-/**
- * world.c SV_TestEntityPosition, through the test seam
- * @see WinQuake/world.c SV_TestEntityPosition
- */
-export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
-  return svTestentitypositionFn(world, ent);
-}
-
-/** The call targets svPhysTestHooks can replace */
-interface SvPhysHooks {
-  svMoveInto?: typeof _svMoveInto;
-  svLinkEdict?: typeof _svLinkEdict;
-  svPointContents?: typeof _svPointContents;
-  svTestEntityPosition?: typeof _svTestEntityPosition;
-}
-
-/**
- * Test-only: replaces the named call targets above (the ones tests stub) and
- * returns the ones it replaced, for the test to pass back in its finally.
- * Production code never calls it.
- */
-export function svPhysTestHooks(hooks: SvPhysHooks): SvPhysHooks {
-  const prev: SvPhysHooks = {};
-  if (hooks.svMoveInto !== undefined) {
-    prev.svMoveInto = svMoveIntoFn;
-    svMoveIntoFn = hooks.svMoveInto;
-  }
-  if (hooks.svLinkEdict !== undefined) {
-    prev.svLinkEdict = svLinkedictFn;
-    svLinkedictFn = hooks.svLinkEdict;
-  }
-  if (hooks.svPointContents !== undefined) {
-    prev.svPointContents = svPointcontentsFn;
-    svPointcontentsFn = hooks.svPointContents;
-  }
-  if (hooks.svTestEntityPosition !== undefined) {
-    prev.svTestEntityPosition = svTestentitypositionFn;
-    svTestentitypositionFn = hooks.svTestEntityPosition;
-  }
-  return prev;
-}
 
 /**
  * Two entities have touched, so run their touch functions

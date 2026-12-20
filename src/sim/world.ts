@@ -535,7 +535,7 @@ export function svFindTouchedLeafs(
   }
 }
 
-export function svLinkEdict(
+function svLinkEdictImpl(
   world: World,
   ent: Edict,
   touchTriggers: boolean,
@@ -686,7 +686,7 @@ export function svHullPointContents(
   );
 }
 
-export function svPointContents(world: World, p: Vec3Read): number {
+function svPointContentsImpl(world: World, p: Vec3Read): number {
   const worldmodel = world.source.worldmodel;
   if (!worldmodel || !worldmodel.hulls) {
     return CONTENTS_EMPTY;
@@ -838,8 +838,8 @@ const testPositionTrace = new Trace();
  * @see Ironwail Quake/world.c SV_TestEntityPosition
  * @see Quakespasm-Spiked Quake/world.c SV_TestEntityPosition
  */
-export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
-  const trace = svMoveInto(
+function svTestEntityPositionImpl(world: World, ent: Edict): Edict | null {
+  const trace = svMoveIntoImpl(
     world,
     ent.v.origin,
     ent.v.mins,
@@ -1497,7 +1497,7 @@ export function svMove(
 ): Trace {
   // C returns the trace by value, and callers keep it across later SV_Move
   // calls, so this one Trace is still new each call.
-  return svMoveInto(
+  return svMoveIntoImpl(
     world,
     start,
     mins,
@@ -1509,12 +1509,7 @@ export function svMove(
   );
 }
 
-/**
- * svMove filling in a Trace the caller owns, for callers that finish with
- * the trace before their next svMove and before anything that can run QuakeC,
- * and so can reuse one scratch Trace instead of allocating one per move.
- */
-export function svMoveInto(
+function svMoveIntoImpl(
   world: World,
   start: Vec3Read,
   mins: Vec3Read,
@@ -1587,7 +1582,7 @@ export function svMoveLaggedInto(
   const clip = svMoveClip;
   clip.skipclients = count;
   try {
-    svMoveInto(world, start, mins, maxs, end, type, passedict, trace);
+    svMoveIntoImpl(world, start, mins, maxs, end, type, passedict, trace);
   } finally {
     clip.skipclients = 0;
   }
@@ -1661,4 +1656,95 @@ function svClipToLagged(
 
     svClipToTouch(touch, clip, origin);
   }
+}
+
+// Test seam: the four calls other modules make into the world, through
+// variables svWorldTestHooks can rebind so a test can run the physics over
+// scripted traces, contacts and links. Production never rebinds them. Calls
+// inside this file use the functions above directly.
+let svLinkEdictFn = svLinkEdictImpl;
+let svPointContentsFn = svPointContentsImpl;
+let svTestEntityPositionFn = svTestEntityPositionImpl;
+let svMoveIntoFn = svMoveIntoImpl;
+
+/**
+ * Links an entity into the world's areas and leaves, and touches the triggers
+ * it now overlaps when `touchTriggers` is set
+ * @see WinQuake/world.c SV_LinkEdict
+ */
+export function svLinkEdict(
+  world: World,
+  ent: Edict,
+  touchTriggers: boolean,
+): void {
+  return svLinkEdictFn(world, ent, touchTriggers);
+}
+
+/**
+ * The contents of the world at a point
+ * @see WinQuake/world.c SV_PointContents
+ */
+export function svPointContents(world: World, p: Vec3Read): number {
+  return svPointContentsFn(world, p);
+}
+
+/**
+ * The entity that has `ent` stuck, or null
+ * @see WinQuake/world.c SV_TestEntityPosition
+ */
+export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
+  return svTestEntityPositionFn(world, ent);
+}
+
+/**
+ * svMove filling in a Trace the caller owns, for callers that finish with
+ * the trace before their next svMove and before anything that can run QuakeC,
+ * and so can reuse one scratch Trace instead of allocating one per move.
+ * @see WinQuake/world.c SV_Move
+ */
+export function svMoveInto(
+  world: World,
+  start: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  end: Vec3Read,
+  type: number,
+  passedict: Edict | null,
+  trace: Trace,
+): Trace {
+  return svMoveIntoFn(world, start, mins, maxs, end, type, passedict, trace);
+}
+
+/** The call targets svWorldTestHooks can replace */
+export interface SvWorldHooks {
+  svMoveInto?: typeof svMoveIntoImpl;
+  svLinkEdict?: typeof svLinkEdictImpl;
+  svPointContents?: typeof svPointContentsImpl;
+  svTestEntityPosition?: typeof svTestEntityPositionImpl;
+}
+
+/**
+ * Test-only: replaces the named call targets above and returns the ones it
+ * replaced, for the test to pass back in its finally. Production code never
+ * calls it.
+ */
+export function svWorldTestHooks(hooks: SvWorldHooks): SvWorldHooks {
+  const prev: SvWorldHooks = {};
+  if (hooks.svMoveInto !== undefined) {
+    prev.svMoveInto = svMoveIntoFn;
+    svMoveIntoFn = hooks.svMoveInto;
+  }
+  if (hooks.svLinkEdict !== undefined) {
+    prev.svLinkEdict = svLinkEdictFn;
+    svLinkEdictFn = hooks.svLinkEdict;
+  }
+  if (hooks.svPointContents !== undefined) {
+    prev.svPointContents = svPointContentsFn;
+    svPointContentsFn = hooks.svPointContents;
+  }
+  if (hooks.svTestEntityPosition !== undefined) {
+    prev.svTestEntityPosition = svTestEntityPositionFn;
+    svTestEntityPositionFn = hooks.svTestEntityPosition;
+  }
+  return prev;
 }

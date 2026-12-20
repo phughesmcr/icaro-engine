@@ -28,7 +28,7 @@ developer tools.
 
 - `src/server/`: `server_frame.ts` is the tick, the same for every host.
   - The world: `physics.ts`, `push.ts` (brush entities that push and rotate),
-    `phys_world.ts` (what both call into the world with, and tests stub),
+    `phys_world.ts` (SV_Impact and SV_PushEntity, which both use),
     `pmove_driver.ts` (walking players), `movevars.ts` (the movevars it and
     clients move by), `monster_move.ts`, `qc_overrides.ts` (a mod's
     own player physics).
@@ -43,7 +43,9 @@ developer tools.
   - Its life: `server_init.ts`, `spawn.ts` (a new level), `signon.ts` (a client
     joining) and `client_drop.ts` (one leaving).
   - A room's fixed tick: `room_clock.ts`.
-- `src/sim/world.ts`: collision. It and the movement code are in `src/sim/`
+- `src/sim/world.ts`: collision. Tests stub its four exported calls
+  (`svMoveInto`, `svLinkEdict`, `svPointContents`, `svTestEntityPosition`)
+  with `svWorldTestHooks`; calls inside the file go direct. It and the movement code are in `src/sim/`
   because the client and client QuakeC run them too.
 - `src/host/frame.ts`: the frame. `src/host/commands/` and `src/server/commands/`
   are the host's commands; one with a part on both sides is registered by the

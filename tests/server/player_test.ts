@@ -824,6 +824,7 @@ async function onStartMap(address, fn) {
       ...move,
       ...phys,
       ...await import("../../src/server/phys_world.ts"),
+      svLinkEdict: (await import("../../src/sim/world.ts")).svLinkEdict,
     });
   } finally {
     hostTiming.hostFrametime = frametime;
