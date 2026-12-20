@@ -214,9 +214,9 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
 
   const file = prParseProgs(fileData, header);
   if (typeof file === "string") {
-    // id: Sys_Error; Ironwail's Host_Error (deliberate deviation). Only an
-    // opcode error names no file; the other is C's own text.
-    prHostError(file.startsWith("statement ") ? "progs.dat " + file : file);
+    // id: Sys_Error; Ironwail's Host_Error (deliberate deviation). C's own
+    // text names no file and is kept as it is; the others get the file's name.
+    prHostError(file.startsWith("PR_LoadProgs:") ? file : "progs.dat " + file);
   }
   // Ironwail PR_LoadProgs: the previous progs goes before the new one is
   // installed (a bad file, refused above, leaves it), its files saved and what
