@@ -32,6 +32,8 @@ import {
   HANDSHAKE_REJECT,
   NET_MAXMESSAGE,
   NET_PACKET_HEADER_BYTES,
+  NET_REMOVED_REASON,
+  netPort,
   type NetReceived,
   type NetSent,
   type QSocket,
@@ -367,6 +369,14 @@ function _onHello(
   if (!hello.ok) {
     joinLogBadHello(conn.address, hello.version);
     _rejectConnection(conn, hello.rejectReason);
+    return;
+  }
+
+  // Before "Server is full", which a joiner retries: a kicked held player
+  // (netRefuseSecret) is told it was removed, and its client stops retrying
+  if (netPort.secretRefused(hello.secret)) {
+    joinLog("Join refused", conn.address, "removed from this room");
+    _rejectConnection(conn, NET_REMOVED_REASON);
     return;
   }
 

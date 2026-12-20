@@ -113,7 +113,7 @@ export function wireHostCalls(): void {
  */
 export function wireHostPorts(
   client: ClientPorts,
-  local: Pick<NetPort, "sv" | "svs">,
+  local: Pick<NetPort, "sv" | "svs" | "holdsPlace">,
 ): void {
   netInstall({
     sv: local.sv,
@@ -124,6 +124,7 @@ export function wireHostPorts(
     szWrite,
     newQSocket: netNewQSocket,
     secretRefused: netSecretRefused,
+    holdsPlace: local.holdsPlace,
     freeQSocket: netFreeQSocket,
     quietConnect: netQuietConnect,
     clcDisconnect: netDefaults.clcDisconnect,

@@ -7,14 +7,16 @@
 import { sysError } from "../platform/sys.ts";
 import { netState } from "./globals.ts";
 import { NetSocket } from "./socket.ts";
-import { netPort } from "./framing.ts";
-import { netSecretPending } from "./channel.ts";
+import { netPort, netSecretsEqual } from "./framing.ts";
 
 /**
  * Called by drivers when a new communications endpoint is required. Each
  * connection gets a new object, as QW's Netchan_Setup starts each netchan_t
  * afresh (C reuses a pool), so nothing that kept a closed connection's socket
  * can reach a later connection through it. Returns null if there is no room.
+ *
+ * A driver that takes a hello secret checks netSecretRefused first, so it can
+ * answer a removed player with NET_REMOVED_REASON, not "Server is full".
  *
  * driver: the caller's index in netDrivers (C reads net_driverlevel).
  * pendingConnections: sockets the calling driver has already handed out for
@@ -33,14 +35,13 @@ export function netNewQSocket(
     return null;
   }
 
-  if (netSecretRefused(secret)) return null;
   const svs = netPort.svs;
   let resumes = false;
   if (
     svs !== null &&
     netState.netActiveConnections + pendingConnections >= svs.maxclients
   ) {
-    if (netHoldsPlaceFor(secret) === false) return null;
+    if (netPort.holdsPlace(secret) === false) return null;
     resumes = true; // a full room, and its guest coming back
   }
 
@@ -56,32 +57,16 @@ export function netNewQSocket(
   return sock;
 }
 
-/** Web-only: whether a kick keeps this hello secret out (netRefuseSecret). */
-export function netSecretRefused(secret: Uint8Array | null): boolean {
-  return secret !== null &&
-    netSecretPending(
-      netState.netRefusedSecrets.map((s) => ({
-        resumeSecret: s,
-      })),
-      secret,
-    );
-}
-
 /**
- * Web-only: true if secret is the hello secret of a client the server holds
- * or still has connected (svs.clients), so a full room lets its guest in to
- * take that place back (svCheckForNewClients). Compared in constant time.
+ * Web-only: whether a kick keeps this hello secret out (netRefuseSecret).
+ * Compared in constant time, with no allocation.
  */
-function netHoldsPlaceFor(secret: Uint8Array | null): boolean {
-  const svs = netPort.svs;
-  if (secret === null || svs === null) return false;
+export function netSecretRefused(secret: Uint8Array | null): boolean {
+  if (secret === null) return false;
   let found = false;
-  for (let i = 0; i < svs.maxclients; i++) {
-    const kept = svs.clients[i]?.hold.secret ?? null;
-    if (kept === null || kept.length !== secret.length) continue;
-    let diff = 0;
-    for (let j = 0; j < kept.length; j++) diff |= kept[j] ^ secret[j];
-    if (diff === 0) found = true;
+  const refused = netState.netRefusedSecrets;
+  for (let i = 0; i < refused.length; i++) {
+    if (netSecretsEqual(refused[i], secret)) found = true;
   }
   return found;
 }
