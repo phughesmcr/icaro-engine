@@ -27,7 +27,7 @@ import {
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
   msgState,
-} from "../../../src/net/msg_state.ts";
+} from "../../../src/net/msg_read.ts";
 import { progsDeps } from "../../../src/vm/progs.ts";
 import { svUser } from "../../../src/server/state.ts";
 import { EntityState } from "../../../src/sim/entity_types.ts";

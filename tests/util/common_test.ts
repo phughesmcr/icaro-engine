@@ -19,7 +19,7 @@ import {
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
   msgState,
-} from "../../src/net/msg_state.ts";
+} from "../../src/net/msg_read.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import {
   comFileBase,
@@ -809,7 +809,7 @@ Deno.test("SizeBuf instances operate independently with isolated onHostError wit
   assertEqual(bufA.overflowed, false, "bufA overflowed untouched");
 });
 
-Deno.test("FZ_BoundReads property traps on msg_state observe MSG_Read*", () => {
+Deno.test("FZ_BoundReads property traps on msgState observe MSG_Read*", () => {
   const savedNet = msgState.netMessage;
   const guard = FZ_BoundReads(msgState, 4);
   try {

@@ -67,7 +67,7 @@ import {
   svc_spawnstatic2,
 } from "../../../src/net/protocol/protocol_defs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.ts";
-import { msgState } from "../../../src/net/msg_state.ts";
+import { msgState } from "../../../src/net/msg_read.ts";
 import { comArgsState } from "../../../src/console/args_state.ts";
 import { Room_Build, Room_Parse } from "../../../content/base/gen/room.js";
 import { SizeBuf, szAlloc } from "../../../src/net/sizebuf.ts";

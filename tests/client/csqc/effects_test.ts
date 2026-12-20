@@ -38,7 +38,7 @@ import { PROTOCOL_VERSION } from "../../../src/net/protocol/protocol_defs.ts";
 import { PROGHEADER_CRC } from "../../../src/vm/progdefs.ts";
 import { channels, SND_SPEED } from "../../../src/audio/channels.ts";
 import { sPrecacheSound } from "../../../src/audio/output.ts";
-import { msgState } from "../../../src/net/msg_state.ts";
+import { msgState } from "../../../src/net/msg_read.ts";
 import * as sizebuf from "../../../src/net/sizebuf.ts";
 import * as msgIo from "../../../src/net/msg_write.ts";
 import * as msg from "../../../src/net/msg_read.ts";

@@ -1,7 +1,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assertEqual } from "../support/assert.ts";
-import { msgState } from "../../src/net/msg_state.ts";
+import { msgState } from "../../src/net/msg_read.ts";
 // hostError, hostEndGame and sysError take printf-style arguments, as in
 // C. A lone message is left as it is, whatever % it holds.
 

@@ -49,7 +49,7 @@ import {
 import { GD_BENCH_MAPS } from "../../src/platform/deno/game_data.ts";
 import { hostTiming } from "../../src/sim/frame_clock.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
-import { msgState } from "../../src/net/msg_state.ts";
+import { msgState } from "../../src/net/msg_read.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";
 

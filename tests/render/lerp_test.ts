@@ -677,7 +677,7 @@ async function lerpFinishRoundTrip(
   const { clState } = await import("../../src/client/client_state.ts");
   const sizebuf = await import("../../src/net/sizebuf.ts");
   const msgIo = await import("../../src/net/msg_write.ts");
-  const { msgState } = await import("../../src/net/msg_state.ts");
+  const { msgState } = await import("../../src/net/msg_read.ts");
   const net_framing = await import("../../src/net/framing.ts");
   const protocol = await import("../../src/games/shared/protocol.ts");
   const { PacketEntities } = await import(

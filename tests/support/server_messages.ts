@@ -4,7 +4,7 @@
 
 import { assert, assertEqual } from "./assert.ts";
 import { openSocket, useSockets } from "./net_sockets.ts";
-import { msgState } from "../../src/net/msg_state.ts";
+import { msgState } from "../../src/net/msg_read.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/world_surfaces.ts");

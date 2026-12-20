@@ -18,7 +18,7 @@ const client_host = await import("../../../src/host/client_port.ts");
 const net_framing = await import("../../../src/net/framing.ts");
 const sizebuf = await import("../../../src/net/sizebuf.ts");
 const msgIo = await import("../../../src/net/msg_write.ts");
-const { msgState } = await import("../../../src/net/msg_state.ts");
+const { msgState } = await import("../../../src/net/msg_read.ts");
 const { TC_InitClMain } = await import("../../support/client_bind.ts");
 await TC_InitClMain();
 const defs = await import("../../../src/net/protocol/protocol_defs.ts");

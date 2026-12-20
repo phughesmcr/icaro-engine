@@ -564,7 +564,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const { cmdClientNames } = await import("../../src/console/cmd.ts");
   const { sv } = await import("../../src/server/state.ts");
   const { svRunClients } = await import("../../src/server/player.ts");
-  const { msgState } = await import("../../src/net/msg_state.ts");
+  const { msgState } = await import("../../src/net/msg_read.ts");
 
   const corpus = clientCorpus(fuzz, msgIo, protocol, cmdClientNames());
 

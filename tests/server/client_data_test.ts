@@ -7,8 +7,8 @@ import {
   msgReadByte,
   msgReadLong,
   msgReadShort,
+  msgState,
 } from "../../src/net/msg_read.ts";
-import { msgState } from "../../src/net/msg_state.ts";
 import { comArgsState } from "../../src/console/args_state.ts";
 import { SizeBuf, szAlloc } from "../../src/net/sizebuf.ts";
 import { Edict, progsDeps } from "../../src/vm/progs.ts";

@@ -9,7 +9,7 @@
 import { assert, assertEqual } from "../support/assert.ts";
 import { serverState } from "../support/server_state.ts";
 import { qcvm } from "../../src/vm/progs_state.ts";
-import { msgState } from "../../src/net/msg_state.ts";
+import { msgState } from "../../src/net/msg_read.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../src/render/world_surfaces.ts");

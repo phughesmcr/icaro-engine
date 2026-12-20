@@ -21,6 +21,7 @@ import {
   msgReadCoord,
   msgReadFloat,
   msgReadShort,
+  msgState,
 } from "../../../net/msg_read.ts";
 import {
   B_ALPHA,
@@ -93,7 +94,6 @@ import { clientHostCalls } from "../../host_calls.ts";
 import { clState } from "../../client_state.ts";
 import { fteReadBaseline } from "../fte.ts";
 import { netDiagSetInvalid } from "../../../net/diagnostics.ts";
-import { msgState } from "../../../net/msg_state.ts";
 import { clPublishEntityExt } from "./entity_ext.ts";
 
 /**

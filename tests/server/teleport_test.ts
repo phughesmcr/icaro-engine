@@ -11,8 +11,11 @@ import {
 } from "../../src/server/teleport.ts";
 import { SizeBuf } from "../../src/net/sizebuf.ts";
 import { netMessage } from "../../src/net/framing.ts";
-import { msgState } from "../../src/net/msg_state.ts";
-import { msgBeginReading, msgReadByte } from "../../src/net/msg_read.ts";
+import {
+  msgBeginReading,
+  msgReadByte,
+  msgState,
+} from "../../src/net/msg_read.ts";
 import { clParseSvcIcaroTeleport } from "../../src/client/net/parse/svc.ts";
 import {
   svc_icaro_teleport,

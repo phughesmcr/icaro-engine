@@ -8,9 +8,9 @@ import {
   msgReadByte,
   msgReadFloat,
   msgReadShort,
+  msgState,
 } from "../../src/net/msg_read.ts";
 import { MAX_ENT_LEAFS, prEdictToProg } from "../../src/vm/progs.ts";
-import { msgState } from "../../src/net/msg_state.ts";
 import {
   CM_ANGLE1,
   CM_ANGLE2,

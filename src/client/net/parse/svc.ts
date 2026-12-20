@@ -23,6 +23,7 @@ import {
   msgReadLong,
   msgReadShort,
   msgReadString,
+  msgState,
 } from "../../../net/msg_read.ts";
 import { cmdExecuteString } from "../../../console/cmd.ts";
 import { srcCommand } from "../../../console/cmd_state.ts";
@@ -67,7 +68,6 @@ import {
   cdAudioPlay,
   cdAudioResume,
 } from "../../../platform/ports/audio_port.ts";
-import { msgState } from "../../../net/msg_state.ts";
 import { clParseStuffText } from "./stufftext.ts";
 import {
   clParseBaseline,

@@ -104,7 +104,7 @@ Deno.test("straight up and down is safe: 16-bit angles and the move vectors", as
   const { msgReadAngle16, msgBeginReading } = await import(
     "../../src/net/msg_read.ts"
   );
-  const { msgState } = await import("../../src/net/msg_state.ts");
+  const { msgState } = await import("../../src/net/msg_read.ts");
   const { angleVectors, vectorNormalize } = await import(
     "../../src/sim/mathlib.ts"
   );

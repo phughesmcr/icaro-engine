@@ -39,6 +39,7 @@ import {
   msgReadLong,
   msgReadShort,
   msgReadString,
+  msgState,
 } from "../../net/msg_read.ts";
 import {
   msgWriteByte,
@@ -49,7 +50,6 @@ import {
 } from "../../net/msg_write.ts";
 import { SizeBuf, szWrite } from "../../net/sizebuf.ts";
 import { MAX_EDICTS } from "../../sim/limits.ts";
-import { msgState } from "../../net/msg_state.ts";
 import {
   clc_icaro_ext,
   clcfte_qcrequest,

@@ -6,7 +6,7 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
 import { assert, assertEqual } from "../support/assert.ts";
-import { msgBeginReading } from "../../src/net/msg_read.ts";
+import { msgBeginReading, msgState } from "../../src/net/msg_read.ts";
 import {
   msgWriteByte,
   msgWriteFloat,
@@ -15,7 +15,6 @@ import {
   msgWriteString,
 } from "../../src/net/msg_write.ts";
 import { SizeBuf, szClear } from "../../src/net/sizebuf.ts";
-import { msgState } from "../../src/net/msg_state.ts";
 import {
   ev_entity,
   ev_ext_integer,
