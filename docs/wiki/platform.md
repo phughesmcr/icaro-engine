@@ -53,6 +53,9 @@ In a browser, the same folders are at `/static/<game>/`. The development server
 reads them from the data folder and builds Icaro's paks in memory. A game
 directory must have a `pak0.pak`, a `progs.dat`, or an `icaro-files.json`, the list
 of its loose files that Icaro's servers and `deno task client-build` write.
+Without a listing, a file is looked for by name, and a reply that is empty, typed
+`text/html`, or starts with `<` is the host's fallback page, not the file. Files a
+listing, the disk or the player's storage names are not checked this way.
 
 ## Features
 

@@ -1636,6 +1636,75 @@ Deno.test("PakFileSystem over HTTP: a game directory needs a pak0.pak, a listing
   assertEqual(fs.loadFileAsString("a.txt"), "spa pak", "its pak");
 });
 
+Deno.test("probes: a single-page host's fallback page or an empty body is no loose file", async () => {
+  const log = [];
+  const files = new Map([
+    ["http://h.test/spa/pak0.pak", makePak({ "a.txt": "spa pak" })],
+    ["http://h.test/real/maps/real.bsp", new Uint8Array([29, 0, 0, 0, 1, 2])],
+    ["http://h.test/real/progs.dat", new Uint8Array([6, 0, 0, 0])],
+    // a real file may start with '<' (a 60-wide .lmp): fine when typed binary
+    ["http://h.test/real/gfx/a.lmp", new Uint8Array([0x3c, 0, 0, 0])],
+    ["http://h.test/empty/progs.dat", new Uint8Array(0)],
+    ["http://h.test/empty/pak0.pak", makePak({ "a.txt": "empty pak" })],
+  ]);
+  const server = listedServer(files, log);
+  const fetchFn = (url, init) =>
+    server(url, init).then((r) =>
+      url.endsWith("a.lmp") ?
+        new Response(r.body, {
+          status: 200,
+          headers: { "content-type": "application/octet-stream" },
+        }) :
+        r
+    );
+
+  // a mounted game directory with no listing
+  const fs = new PakFileSystem({ fetchFn });
+  assertEqual(await fs.addGameDirectory("http://h.test/spa"), 1, "spa pak");
+  for (const name of ["maps/typo.bsp", "progs/beam.mdl", "progs.dat"]) {
+    assertEqual(await fs.ensureFile(name), false, name + " is not ensured");
+    assertEqual(fs.findFile(name), null, name + " is not stored");
+  }
+
+  // a loose base path that is no game directory
+  const bare = new PakFileSystem({
+    fetchFn,
+    looseFileBasePaths: ["http://h.test/spa/"],
+  });
+  for (const name of ["maps/typo.bsp", "progs/beam.mdl", "progs.dat"]) {
+    assertEqual(await bare.ensureFile(name), false, name + " base path");
+    assertEqual(bare.findFile(name), null, name + " base path stored");
+  }
+  assertEqual(await bare.preloadMaps(["typo"], "http://h.test/spa/"), 0);
+
+  // the same, mounted as a game directory
+  const mounted = new PakFileSystem({
+    fetchFn,
+    looseFileBasePaths: ["http://h.test/spa/"],
+  });
+  assertEqual(await mounted.addGameDirectory("http://h.test/spa"), 1, "mount");
+  for (const name of ["maps/typo.bsp", "progs/beam.mdl", "progs.dat"]) {
+    assertEqual(await mounted.ensureFile(name), false, name + " mounted");
+    assertEqual(mounted.findFile(name), null, name + " mounted stored");
+  }
+
+  // an empty body doesn't override the pak's progs.dat
+  const empty = new PakFileSystem({ fetchFn });
+  assertEqual(await empty.addGameDirectory("http://h.test/empty"), 1, "pak");
+  assertEqual(empty.findFile("progs.dat"), null, "an empty progs.dat");
+  assertEqual(await empty.gameDirPathExists("http://h.test/empty"), true);
+
+  // real files are still found
+  const real = new PakFileSystem({
+    fetchFn,
+    looseFileBasePaths: ["http://h.test/real/"],
+  });
+  assertEqual(await real.ensureFile("maps/real.bsp"), true, "a real map");
+  assertEqual(await real.ensureFile("progs.dat"), true, "a real progs.dat");
+  assertEqual(await real.ensureFile("gfx/a.lmp"), true, "a '<' lmp");
+  assertEqual(real.findFile("gfx/a.lmp").size, 4, "its bytes");
+});
+
 Deno.test("PakFileSystem: baseIsOwnData only checks base pak0.pak (BASE_PATH_ID)", async () => {
   const fs = new PakFileSystem();
   assertEqual(fs.baseIsOwnData(), false, "empty fs");
