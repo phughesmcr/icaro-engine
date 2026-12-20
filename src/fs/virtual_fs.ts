@@ -283,6 +283,13 @@ function isDiskPath(url: string): boolean {
   return typeof Deno !== "undefined" && !/^https?:/.test(url);
 }
 
+/** Whether `pack`'s entries are read synchronously (Deno, a Worker). */
+function readsSync(pack: Pack): boolean {
+  const reader = pack.reader;
+  return reader !== null && reader !== undefined &&
+    reader.readSync !== null && reader.readSync !== undefined;
+}
+
 // The map a file of maps/ goes with: maps/<name>@<crc>.ent too
 // (comEntFileCRCName)
 function mapOf(name: string): string {
@@ -1543,19 +1550,33 @@ export class PakFileSystem {
   async #ensureNavFile(filename: string): Promise<void> {
     const navname = kexNavFileName(filename);
     if (navname === null) return;
-    const found = this.#locate(navname, navname);
-    if (found === null) return;
-    if ("gamedir" in found) {
-      if (found.entry === null) return;
-    } else if (
-      found.pack.reader !== null &&
-      found.pack.reader !== undefined &&
-      found.pack.reader.readSync !== null &&
-      found.pack.reader.readSync !== undefined
-    ) {
-      return; // Deno reads from disk when svLoadNav asks
+    await this.#ensureCompanion(navname, null);
+  }
+
+  /**
+   * Fetches a map's companion `name` (`.lit`, `.nav`): a loose winner on disk
+   * and a pak winner read synchronously are read when asked for, and anything
+   * else is fetched. With no copy known, `probeBesideMap` (the map's name)
+   * has `name` asked for over HTTP unless the map is in a pak; `null` asks for
+   * nothing.
+   */
+  async #ensureCompanion(
+    name: string,
+    probeBesideMap: string | null,
+  ): Promise<void> {
+    const found = this.#locate(name, name);
+    if (found === null) {
+      if (probeBesideMap !== null && !this.#isInPak(probeBesideMap)) {
+        await this.#ensureOneFile(name);
+      }
+      return;
     }
-    await this.#ensureOneFile(navname);
+    if ("gamedir" in found) {
+      if (found.entry === null) return; // read from disk when asked for
+    } else if (readsSync(found.pack)) {
+      return;
+    }
+    await this.#ensureOneFile(name);
   }
 
   /**
@@ -1646,27 +1667,7 @@ export class PakFileSystem {
       return;
     }
 
-    const litname = search.slice(0, -4) + ".lit";
-    const found = this.#locate(litname, litname);
-    if (found === null) {
-      if (this.#isInPak(search)) return;
-      await this.#ensureOneFile(litname);
-      return;
-    }
-
-    // Deno reads from disk when Mod_LoadLighting asks
-    if ("gamedir" in found) {
-      if (found.entry === null) return;
-    } else if (
-      found.pack.reader !== null &&
-      found.pack.reader !== undefined &&
-      found.pack.reader.readSync !== null &&
-      found.pack.reader.readSync !== undefined
-    ) {
-      return;
-    }
-
-    await this.#ensureOneFile(litname);
+    await this.#ensureCompanion(search.slice(0, -4) + ".lit", search);
   }
 
   /** Reads a game directory's listed or stored loose file, once. */
@@ -1710,26 +1711,28 @@ export class PakFileSystem {
     return true;
   }
 
+  /**
+   * Reads `filename`'s winning copy in search order: a loose file, a pak entry
+   * (fetched if its pak is read lazily), or a virtual file; else asks the loose
+   * base paths for it. The search path is walked once.
+   */
   async #ensureOneFile(filename: string): Promise<boolean> {
     const search = filename.toLowerCase();
-    const loose = this.#locate(search, filename);
-    if (loose !== null && "gamedir" in loose) {
-      if (loose.entry === null) return true;
-      const entry = loose.entry;
-      const dir = loose.gamedir.dir;
+    const found = this.#locate(search, filename);
+    if (found !== null && "gamedir" in found) {
+      if (found.entry === null) return true;
+      const entry = found.entry;
+      const dir = found.gamedir.dir;
       if (await this.#fetchLooseEntry(entry) !== null) return true;
       this.#conPrintf("Failed to fetch %s from %s\n", filename, dir);
       return false;
     }
 
-    if (this.findFile(filename) !== null) {
-      return true;
-    }
-
-    const found = this.#findPackFile(search);
     if (found !== null) {
+      // copied out: #locate's result is reused by the next lookup
       const pack = found.pack;
       const file = found.file;
+      if (this.#readPackEntry(pack, file) !== null) return true;
       try {
         let pending = this.#pendingFetches.get(file);
         if (pending === undefined) {
@@ -1758,6 +1761,8 @@ export class PakFileSystem {
         return false;
       }
     }
+
+    if (this.#virtualFiles.has(search)) return true;
 
     // In no pak and no listing: ask each loose base path whose files aren't
     // already known (a listed or on-disk game directory's are)
