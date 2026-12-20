@@ -145,7 +145,7 @@ let _postViewtime = ANTILAG_NONE;
 export const SV_MOVE_LEAD = 0.25;
 /**
  * How far they may fall behind it before the server moves the player itself,
- * with its last movement and no buttons (QW repeats move.last for lost
+ * with its last movement and no buttons (QW repeats lastcmd (move.last here) for lost
  * packets), so a stalled or hidden tab still falls and thinks
  */
 export const SV_MOVE_LAG = 0.25;
@@ -473,7 +473,7 @@ export function svReadClientMove(client: Client): void {
 /**
  * Moves a client whose moves run as they arrive but have fallen more than
  * SV_MOVE_LAG behind the move clock, up to that, with its last movement and
- * no buttons (QW's SV_ExecuteClientMessage repeats move.last with buttons
+ * no buttons (QW's SV_ExecuteClientMessage repeats lastcmd (move.last here) with buttons
  * cleared). Its prediction is wrong for this time, as QW's is for a lost
  * packet. A progs with SV_RunClientCommand gets no fill: the time passes.
  */
