@@ -7,7 +7,7 @@
 // connections are here. It sits beside framing.ts.
 
 import { type JoinFailure, netPort } from "./framing.ts";
-import { sysPageURL } from "../platform/sys.ts";
+import { sysPageReplaceURL, sysPageURL } from "../platform/sys.ts";
 
 /** Resolves to timeoutValue if promise has not settled within timeoutMs. */
 export function netWithTimeout<T, U>(
@@ -138,9 +138,7 @@ export function netErrorMessage(e: unknown): string {
  * game= and server=, so the menus still reach the same lobby afterwards.
  */
 function _netClearRoomFromUrl(): void {
-  if (typeof history !== "undefined" && typeof window !== "undefined") {
-    history.replaceState(null, "", sysPageURL(null));
-  }
+  sysPageReplaceURL(sysPageURL(null));
 }
 
 /**

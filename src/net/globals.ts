@@ -68,6 +68,14 @@ interface NetState {
    * (netNewQSocket).
    */
   holdsPlace: (secret: Uint8Array | null) => boolean;
+  /**
+   * Web-only: sends the command being run to the server in a Worker, as
+   * host/local_server.ts's localServerForward does (wireHostPorts sets it);
+   * false, sending nothing, when the server runs in this thread.
+   */
+  forwardToLocalServer: () => boolean;
+  /** Whether the server in a Worker has a game running (false without one) */
+  localServerActive: () => boolean;
 }
 
 /** The network layer (WinQuake net.h / net_main.c globals). */
@@ -87,4 +95,6 @@ export const netState: NetState = {
   sv: null,
   svs: null,
   holdsPlace: () => false,
+  forwardToLocalServer: () => false,
+  localServerActive: () => false,
 };

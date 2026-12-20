@@ -20,6 +20,11 @@ nothing.
 
 - `src/platform/`: `sys.ts`, `ports/`, `browser/` (`video.ts`, `web_input.ts` and
   touch) and `deno/`.
+- The page's address (`sysPageParam`, `sysPageURL`, `sysPageReplaceURL`,
+  `sysPageOpenURL`) goes through hooks in `sys.ts` that only a page fills
+  (`browser/page.ts`, installed by `apps/web/src/main.ts`); on a server or a
+  headless run they find no query and do nothing. `src/net` and the rest of core
+  use them and touch no `location` or `history`.
 - `src/fs/`: the search path, paks and game directories.
 - `src/console/loc.ts` (translated text) and `src/sim/mathlib.ts`.
 - `src/games/quake/default_cfg.ts`: the built-in `default.cfg`.

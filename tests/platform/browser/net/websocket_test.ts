@@ -1,5 +1,6 @@
 // @ts-nocheck: converted from JavaScript, not typed yet
 
+import "../../../support/page_hooks.ts";
 import { assert, assertEqual } from "../../../support/assert.ts";
 import { freeSocketCount } from "../../../support/net_sockets.ts";
 import { SV_MOVE_FLOOD_BURST } from "../../../../src/server/state.ts";

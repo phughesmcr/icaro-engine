@@ -1,3 +1,4 @@
+import "../support/page_hooks.ts";
 import { assert, assertEquals } from "@std/assert";
 import { OFFICIAL_SERVERS } from "../../apps/web/src/official_servers.ts";
 import {
