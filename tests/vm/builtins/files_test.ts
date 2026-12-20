@@ -908,3 +908,34 @@ Deno.test("removing, renaming and closing give a program's folder its room back"
     restore();
   }
 });
+
+Deno.test("renaming a file that is still open doesn't get past the folder quota", () => {
+  const restore = setup();
+  prFilesSetFolder(qcvm, "csqc/rn");
+
+  try {
+    const first = open("a.bin", WRITE);
+    for (let i = 0; i < 3; i++) puts(first, "x".repeat(1024 * 1024));
+    close(first);
+
+    const again = open("a.bin", APPEND);
+    assertEqual(call(pfFrename, "a.bin", "b.bin"), -5, "no room for both");
+    close(again);
+    assertEqual(
+      folderCost("data/csqc/rn/").cost <= PR_FILES_QUOTA,
+      true,
+      "within the quota",
+    );
+
+    // closed, a rename frees what it moves
+    assertEqual(call(pfFrename, "a.bin", "b.bin"), 0, "renamed");
+    const more = open("c.bin", WRITE);
+    puts(more, "x".repeat(512 * 1024));
+    close(more);
+    assertEqual(folderCost("data/csqc/rn/").cost <= PR_FILES_QUOTA, true);
+    assertEqual(call(pfFrename, "c.bin", "d.bin"), 0, "moves within the room");
+  } finally {
+    prFilesSetFolder(qcvm, null);
+    restore();
+  }
+});

@@ -282,6 +282,16 @@ function prCharge(folder: Folder, key: string, length: number): void {
   folder.charged.set(key, length);
 }
 
+// Whether a file of the folder is open for writing under `key`
+function prIsOpen(folder: Folder, key: string): boolean {
+  for (const file of files) {
+    if (file !== null && file.folder === folder && file.key === key) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Whether the folder could hold the file under `key` at `length`, and the one
 // under `without` gone. A file's key counts with its text, and so does a file
 // of no text: only so many files, and so many bytes, in all.
@@ -293,9 +303,12 @@ function prFits(
 ): boolean {
   let used = folder.used;
   let count = folder.charged.size;
-  const gone = without === null || without === key ?
-    undefined :
-    folder.charged.get(without);
+  // a file still open under `without` is stored again when it is closed, so
+  // moving the stored one frees nothing
+  const gone =
+    without === null || without === key || prIsOpen(folder, without) ?
+      undefined :
+      folder.charged.get(without);
   if (gone !== undefined) {
     used -= (without as string).length + gone;
     count--;
