@@ -769,12 +769,12 @@ export class CommandSystem {
       // Ironwail's listing, newest first
       const aliases = Array.from(this.state.cmdAlias.values());
       for (let i = aliases.length - 1; i >= 0; i--) {
-        this.#printf("   %s: %s", aliases[i].name, aliases[i].value);
+        this.#safePrintf("   %s: %s", aliases[i].name, aliases[i].value);
       }
       if (aliases.length > 0) {
-        this.#printf("%i alias command(s)\n", aliases.length);
+        this.#safePrintf("%i alias command(s)\n", aliases.length);
       } else {
-        this.#printf("no alias commands found\n");
+        this.#safePrintf("no alias commands found\n");
       }
       return;
     }
@@ -784,7 +784,7 @@ export class CommandSystem {
     if (argc === 2) {
       const alias = this.#aliasIndex.get(this.line.argv(1));
       if (alias !== undefined) {
-        this.#printf("   %s: %s", alias.name, alias.value);
+        this.#safePrintf("   %s: %s", alias.name, alias.value);
       }
       return;
     }
@@ -846,11 +846,11 @@ export class CommandSystem {
     names.sort();
 
     for (const name of names) {
-      this.#printf(`   ${name}\n`);
+      this.#safePrintf(`   ${name}\n`);
     }
 
     const suffix = partial !== null ? ` beginning with "${partial}"` : "";
-    this.#printf(`${names.length} commands${suffix}\n`);
+    this.#safePrintf(`${names.length} commands${suffix}\n`);
   }
 
   /** Lists all commands and cvars containing `substr`, ignoring case (Ironwail `Cmd_ListAllContaining`). */
