@@ -28,7 +28,6 @@ import * as pc from "../../vm/shared_builtins.ts";
 import * as sb from "../../vm/string_buffer.ts";
 import * as pj from "../../vm/json.ts";
 import {
-  clQcvm,
   prGlobalFloat,
   prGlobalString,
   prGlobalVector,
@@ -44,10 +43,12 @@ const MAX_CSQC_CVARS = 256;
 
 let registered = 0;
 
-/** Forgets what the program registered and frees what its builtins hold */
+/**
+ * Forgets what the program registered. What its builtins hold (buffers, hash
+ * tables, JSON) is the VM's, and goes with prClearProgs.
+ */
 export function clCSQCCommonClear(): void {
   registered = 0;
-  pc.prCommonClear(clQcvm);
 }
 
 /**

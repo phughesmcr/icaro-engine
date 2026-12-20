@@ -222,3 +222,59 @@ Deno.test("Sys_Error formats its arguments, and only then", () => {
   );
   assertEqual(sysIsFatalError(new Error("plain")), false, "plain Error");
 });
+
+Deno.test("Host_Error unloads the client's progs: its open files are saved and its handles freed", async () => {
+  const { clQcvm, prSwitchQCVM, prAppendString, prSetStringsData } =
+    await import("../../src/vm/progs.ts");
+  const { pfFopen, pfFputs } = await import(
+    "../../src/vm/builtins/files.ts"
+  );
+  const { USER_FILE_PREFIX } = await import(
+    "../../src/console/console_host.ts"
+  );
+  localStorage.clear();
+  prSwitchQCVM(clQcvm);
+  try {
+    const buffer = new ArrayBuffer(64 * 4);
+    clQcvm.prGlobalsFloat = new Float32Array(buffer);
+    clQcvm.prGlobalsInt = new Int32Array(buffer);
+    prSetStringsData(new Uint8Array(4096));
+    clQcvm.prStringTempOfs = 1;
+    clQcvm.prArgc = 2;
+    clQcvm.prGlobalsInt[4] = prAppendString("hosterror.txt"); // OFS_PARM0
+    clQcvm.prGlobalsFloat[7] = 2; // OFS_PARM1: FRIK_FILE_WRITE
+    pfFopen();
+    clQcvm.prGlobalsFloat[4] = clQcvm.prGlobalsFloat[1]; // OFS_RETURN
+    clQcvm.prGlobalsInt[7] = prAppendString("kept");
+    pfFputs();
+  } finally {
+    prSwitchQCVM(null);
+  }
+
+  const result = capture(() => hostError("boom"));
+  assertHostError(result, "boom");
+  assertEqual(
+    localStorage.getItem(USER_FILE_PREFIX + "data/hosterror.txt"),
+    "kept",
+    "saved",
+  );
+  assertEqual(clQcvm.builtinState.files.handles.length, 0, "freed");
+  localStorage.clear();
+});
+
+Deno.test("Host_Error unloads the server's progs even with no server active, keeping its builtin table and extfields", async () => {
+  const { svQcvm } = await import("../../src/vm/progs.ts");
+  const table = svQcvm.prBuiltins;
+  const extfields = svQcvm.extfields;
+  svQcvm.builtinState.searches.push({ flags: 0, entries: [] });
+  svQcvm.builtinState.json.next = 9;
+  svQcvm.extfields.alpha = 5;
+
+  const result = capture(() => hostError("boom"));
+  assertHostError(result, "boom");
+  assertEqual(svQcvm.builtinState.searches.length, 0, "searches freed");
+  assertEqual(svQcvm.builtinState.json.next, 1, "JSON freed");
+  assertEqual(svQcvm.prBuiltins === table, true, "builtin table kept");
+  assertEqual(svQcvm.extfields === extfields, true, "extfields kept");
+  assertEqual(extfields.alpha === 5, false, "extfields reset in place");
+});
