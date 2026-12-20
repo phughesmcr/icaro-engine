@@ -486,7 +486,7 @@ Deno.test("fopen and search_fopen read a file's bytes as Latin-1, past one decod
       data[i] = b;
       b = (b + 1) & 0xff;
     }
-    let expected = [];
+    const expected = [];
     for (let at = 0; at < data.length; at += 100) {
       expected.push(String.fromCharCode(...data.subarray(at, at + 99)) + "\n");
     }
