@@ -45,6 +45,7 @@ import {
   fetchPakEntries,
   isPakEntryDeferred,
   isPakModel,
+  MIN_MAP_SIZE,
   openBlobPak,
   openLazyPack,
   type PakFetchFn,
@@ -220,10 +221,6 @@ const LOOSE_FETCHES = 8;
 
 // A name that could leave its directory on disk
 const UNSAFE_LOOSE_NAME = /(^|[/\\])\.\.([/\\]|$)|^[/\\]|:/;
-
-// QuakeSpasm/Ironwail host_cmd.c ExtraMaps_Init: pak entries of 32 KiB or less
-// are item models, not maps.
-const MIN_MAP_SIZE = 32 * 1024;
 
 function noopPrint(_fmt: string, ..._args: unknown[]): void {}
 
