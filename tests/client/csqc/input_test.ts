@@ -6,7 +6,7 @@
 // runs headless.
 // @ts-nocheck: converted from JavaScript, not typed yet
 
-import { assert, assertEqual } from "../../support/assert.ts";
+import { assert, assertEqual, assertJson } from "../../support/assert.ts";
 import {
   headlessInit,
   headlessMap,
@@ -100,11 +100,12 @@ const N = {
 const PMOVE_FLAGS = 119; // the program's field, past the stock entvars
 
 /**
- * Loads a full program: CSQC_Input_Frame sets the move to forward 100, buttons
- * 5 and impulse 7 and takes note of what it was given; CSQC_InputEvent keeps
- * its arguments and answers 1.
+ * Loads a program, full unless full is false (then HUD-only: not the file the
+ * server named): CSQC_Input_Frame sets the move to forward 100, buttons 5 and
+ * impulse 7 and takes note of what it was given; CSQC_InputEvent keeps its
+ * arguments and answers 1.
  */
-function load() {
+function load({ full = true } = {}) {
   const w = new ProgsWriter();
   w.field("pmove_flags", ev_float, PMOVE_FLAGS);
   const vec = (a, b, c) => {
@@ -151,9 +152,13 @@ function load() {
   const data = w.build({ crc: PROGHEADER_CRC });
   const saved = [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback];
   const protocol = cl.protocol;
-  // a demo's program is full
-  cls.demoplayback = true;
+  // a demo's program is full; otherwise the server named another file
+  cls.demoplayback = full;
   cl.protocol = PROTOCOL_VERSION;
+  if (full === false) {
+    clIcaro.csprogsHash = 1;
+    clIcaro.csprogsSize = data.byteLength;
+  }
   try {
     assert(
       clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
@@ -172,6 +177,7 @@ function load() {
     eventPos: () => [g(eventPos), g(eventPos + 1)],
     buttons: () => g(buttons),
     movevalues: () => g(movevalues),
+    angles: () => inVM(() => Array.from(prGlobalVector(angles))),
     /** the move runstandardplayerphysics runs */
     setInput: (move, buttonBits, view, seconds) =>
       inVM(() => {
@@ -211,8 +217,8 @@ function bi(num, ...parms) {
   });
 }
 
-function withProgram(fn) {
-  const program = load();
+function withProgram(fn, options = {}) {
+  const program = load(options);
   try {
     return fn(program);
   } finally {
@@ -232,7 +238,7 @@ function withSendMove(fn) {
     cls.netcon = { driver: DRIVER, disconnected: false, sendSequence: 0 };
     cls.demoplayback = false;
     cl.movemessages = 10;
-    fn();
+    return fn();
   } finally {
     netDrivers[DRIVER] = oldDriver;
     cls.netcon = oldNetcon;
@@ -293,6 +299,41 @@ Deno.test("getinputstate gives a move that was sent, the one in the making, and 
       assertEqual(bi(N.getinputstate, seq - 70).f, 0, "one long gone");
     })
   ));
+
+Deno.test("getinputstate gives a HUD-only program no input_* globals: not the player's aim", () => {
+  const saved = Float32Array.from(cl.viewangles);
+  // the move sent, then the one in the making, after the view has turned
+  // (angles the wire's 16 bits carry exactly)
+  const read = (program) => {
+    const seq = clGetOutgoingSequence();
+    cl.viewangles.set([22.5, 90, 0]);
+    clSendMove({ forwardmove: 200, sidemove: 0, upmove: 0 });
+    cl.viewangles.set([-45, 135, 0]);
+    const seen = [];
+    for (const s of [seq, clGetOutgoingSequence()]) {
+      program.setInput([1, 2, 3], 9, [7, 7, 7], 0);
+      assertEqual(bi(N.getinputstate, s).f, 1, `move ${s} is there`);
+      seen.push([...program.angles(), program.movevalues(), program.buttons()]);
+    }
+    return seen.map((v) => v.join(" "));
+  };
+  try {
+    assertJson(
+      withProgram((program) => withSendMove(() => read(program))),
+      ["22.5 90 0 100 5", "-45 135 0 100 5"],
+      "a full program reads the move and the aim",
+    );
+    assertJson(
+      withProgram((program) => withSendMove(() => read(program)), {
+        full: false,
+      }),
+      ["7 7 7 1 9", "7 7 7 1 9"],
+      "a HUD-only program's globals stay as it left them",
+    );
+  } finally {
+    cl.viewangles.set(saved);
+  }
+});
 
 Deno.test("setsensitivityscaler and setcursormode reach the platform, and go with the program", () => {
   withProgram(() => {

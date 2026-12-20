@@ -1908,7 +1908,7 @@ export function clLoadCSProgsFrom(
     csqcFilesSetDownloaded(
       downloaded ? (programHash >>> 0).toString(16) : null,
     );
-    csqcInputInit();
+    csqcInputInit(csqc.full);
     csqcInfoLoad(csqcFunction, csqc.full, downloaded, csqcExecute, csqcCanHook);
     csqcBlobLoad(csqcPlayerKey, csqcServerKey);
     const consoleLink = csqcFunction("CSQC_ConsoleLink");
