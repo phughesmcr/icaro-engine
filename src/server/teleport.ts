@@ -58,27 +58,27 @@ const _first = new Float64Array(4);
 
 /** Forgets the turns: a new level, whose moves start from 0 */
 export function svTeleportReset(client: Client): void {
-  client.teleports = 0;
-  client.teleportSeen = 0;
-  client.teleportNumbered = 0;
-  client.teleportKind.fill(TURN_SET);
-  client.teleportTurn.fill(0);
+  client.teleport.count = 0;
+  client.teleport.seen = 0;
+  client.teleport.numbered = 0;
+  client.teleport.kind.fill(TURN_SET);
+  client.teleport.turn.fill(0);
   // the identity, where no turn has filled a slot
-  for (let i = 3; i < TELEPORT_RING * 4; i += 4) client.teleportTurn[i] = 1;
-  client.teleportMove.fill(0);
-  client.teleportAngles.fill(0);
-  client.portalTurnMove = -1;
-  client.portalStepTurned = false;
+  for (let i = 3; i < TELEPORT_RING * 4; i += 4) client.teleport.turn[i] = 1;
+  client.teleport.move.fill(0);
+  client.teleport.angles.fill(0);
+  client.teleport.portalTurnMove = -1;
+  client.teleport.portalStepTurned = false;
 }
 
 /** Numbers a new turn of kind, by _turn; returns its ring slot */
 function svNewTurn(client: Client, kind: number): number {
-  client.teleports = (client.teleports + 1) & 255;
-  if (client.teleportNumbered < 255) client.teleportNumbered++;
-  const at = client.teleports & RING_MASK;
-  client.teleportKind[at] = kind;
-  for (let i = 0; i < 4; i++) client.teleportTurn[at * 4 + i] = _turn[i];
-  client.portalTurnMove = -1;
+  client.teleport.count = (client.teleport.count + 1) & 255;
+  if (client.teleport.numbered < 255) client.teleport.numbered++;
+  const at = client.teleport.count & RING_MASK;
+  client.teleport.kind[at] = kind;
+  for (let i = 0; i < 4; i++) client.teleport.turn[at * 4 + i] = _turn[i];
+  client.teleport.portalTurnMove = -1;
   return at;
 }
 
@@ -94,7 +94,7 @@ export function svTeleportNote(client: Client, ent: Edict): void {
   _turn[3] = 0;
   const at = svNewTurn(client, TURN_SET);
   for (let i = 0; i < 3; i++) {
-    client.teleportAngles[at * 3 + i] = ent.v.angles[i];
+    client.teleport.angles[at * 3 + i] = ent.v.angles[i];
   }
 }
 
@@ -109,18 +109,21 @@ export function svPortalTurnNote(
   from: Vec3Read,
   to: Vec3Read,
 ): void {
-  if (client.portalTurnMove >= 0 && client.portalTurnMove === sequence) {
-    const at = client.teleports & RING_MASK;
+  if (
+    client.teleport.portalTurnMove >= 0 &&
+    client.teleport.portalTurnMove === sequence
+  ) {
+    const at = client.teleport.count & RING_MASK;
     viewTurn(from, to, _turn);
-    for (let i = 0; i < 4; i++) _first[i] = client.teleportTurn[at * 4 + i];
+    for (let i = 0; i < 4; i++) _first[i] = client.teleport.turn[at * 4 + i];
     quatThen(_first, _turn, _first);
-    for (let i = 0; i < 4; i++) client.teleportTurn[at * 4 + i] = _first[i];
+    for (let i = 0; i < 4; i++) client.teleport.turn[at * 4 + i] = _first[i];
     return;
   }
   viewTurn(from, to, _turn);
   const at = svNewTurn(client, TURN_PORTAL);
-  client.teleportMove[at] = sequence & 0xffff;
-  client.portalTurnMove = sequence;
+  client.teleport.move[at] = sequence & 0xffff;
+  client.teleport.portalTurnMove = sequence;
 }
 
 /**
@@ -133,30 +136,30 @@ export function svPortalTurnNote(
  * crossed and [float] x 4 its rotation
  */
 export function svTeleportWrite(client: Client, msg: SizeBufLike): void {
-  let count = (client.teleports - client.teleportSeen) & 255;
+  let count = (client.teleport.count - client.teleport.seen) & 255;
   // the newest turn is sent: a crossing after this is a turn of its own,
   // even in the same move (a crossing outside a move's steps: #347)
-  client.portalTurnMove = -1;
+  client.teleport.portalTurnMove = -1;
   if (count === 0) return;
   if (count > TELEPORT_WRITE_MAX) count = TELEPORT_WRITE_MAX;
   msgWriteByte(msg, svc_icaro_teleport);
-  msgWriteByte(msg, client.teleports);
+  msgWriteByte(msg, client.teleport.count);
   msgWriteByte(msg, count);
   for (let n = count - 1; n >= 0; n--) {
-    const at = (client.teleports - n) & RING_MASK;
-    const kind = client.teleportKind[at];
+    const at = (client.teleport.count - n) & RING_MASK;
+    const kind = client.teleport.kind[at];
     msgWriteByte(msg, kind);
     if (kind === TURN_PORTAL) {
-      msgWriteShort(msg, client.teleportMove[at]);
+      msgWriteShort(msg, client.teleport.move[at]);
       for (let i = 0; i < 4; i++) {
-        msgWriteFloat(msg, client.teleportTurn[at * 4 + i]);
+        msgWriteFloat(msg, client.teleport.turn[at * 4 + i]);
       }
     } else {
       for (let i = 0; i < 3; i++) {
-        msgWriteFloat(msg, client.teleportTurn[at * 4 + i]);
+        msgWriteFloat(msg, client.teleport.turn[at * 4 + i]);
       }
       for (let i = 0; i < 3; i++) {
-        msgWriteAngle(msg, client.teleportAngles[at * 3 + i]);
+        msgWriteAngle(msg, client.teleport.angles[at * 3 + i]);
       }
     }
   }
@@ -174,15 +177,15 @@ export function svTeleportTurn(
   angles: Float32Array,
 ): void {
   // a turn not numbered yet: a move from the level before, or a lie
-  if (((client.teleports - seen) & 255) > client.teleportNumbered) return;
-  client.teleportSeen = seen;
+  if (((client.teleport.count - seen) & 255) > client.teleport.numbered) return;
+  client.teleport.seen = seen;
   turnMove(
     angles,
-    client.teleports,
+    client.teleport.count,
     seen,
     predicted,
-    client.teleportKind,
-    client.teleportTurn,
+    client.teleport.kind,
+    client.teleport.turn,
     RING_MASK,
   );
 }

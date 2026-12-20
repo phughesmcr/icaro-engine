@@ -504,7 +504,14 @@ function serverRead(write) {
   };
   write(outgoing);
   net_loop.loopSendMessage({ driverdata: sock }, outgoing);
-  const client = { active: true, netconnection: sock, deltaSequence: 0 };
+  const client = {
+    active: true,
+    netconnection: sock,
+    deltaSequence: 0,
+    teleport: {},
+    move: {},
+    csqc: {},
+  };
   const restoreServer = SV_TestState({ client });
   try {
     // netInit sets this; these tests don't run it
@@ -1474,7 +1481,17 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
     ent.v.health = 100;
     ent.v.origin[0] = -7000.5;
     ent.v.origin[1] = 9000;
-    svs.clients = [{ active: true, spawned: true, edict: ent, localtime: 0 }];
+    svs.clients = [{
+      move: {},
+      csqc: {},
+      pmove: {},
+      teleport: {},
+      active: true,
+      spawned: true,
+      edict: ent,
+      localtime: 0,
+      hold: {},
+    }];
     const msg = makeMsg(200);
     svWritePlayersToClient(svs.clients[0], ent, new Uint8Array([1]), msg);
 
@@ -1594,17 +1611,33 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
       e.leafnums[0] = 0; // the one leaf in the PVS below
     }
     svs.clients = [
-      { active: true, spawned: true, edict: edicts[1], localtime: 1 },
       {
+        hold: {},
+        move: {},
+        csqc: {},
+        pmove: {},
+        teleport: {},
+        active: true,
+        spawned: true,
+        edict: edicts[1],
+        localtime: 1,
+      },
+      {
+        csqc: {},
+        pmove: {},
+        teleport: {},
         active: true,
         spawned: true,
         edict: edicts[2],
         localtime: 1,
-        lastcmd: {
-          angles: [0, 90, 0],
-          forwardmove: 200,
-          sidemove: 0,
-          upmove: 0,
+        hold: {},
+        move: {
+          last: {
+            angles: [0, 90, 0],
+            forwardmove: 200,
+            sidemove: 0,
+            upmove: 0,
+          },
         },
       },
     ];
@@ -1676,31 +1709,43 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
     other.v.frame = 12;
     svs.clients = [
       {
+        csqc: {},
+        pmove: {},
+        teleport: {},
         active: true,
         spawned: true,
         edict: self,
         localtime: 0,
-        lastcmd: {
-          angles: new Float32Array(3),
-          forwardmove: 0,
-          sidemove: 0,
-          upmove: 0,
-          buttons: 0,
-          impulse: 0,
+        hold: {},
+        move: {
+          last: {
+            angles: new Float32Array(3),
+            forwardmove: 0,
+            sidemove: 0,
+            upmove: 0,
+            buttons: 0,
+            impulse: 0,
+          },
         },
       },
       {
+        csqc: {},
+        pmove: {},
+        teleport: {},
         active: true,
         spawned: true,
         edict: other,
         localtime: 0,
-        lastcmd: {
-          angles: new Float32Array(3),
-          forwardmove: 0,
-          sidemove: 0,
-          upmove: 0,
-          buttons: 0,
-          impulse: 0,
+        hold: {},
+        move: {
+          last: {
+            angles: new Float32Array(3),
+            forwardmove: 0,
+            sidemove: 0,
+            upmove: 0,
+            buttons: 0,
+            impulse: 0,
+          },
         },
       },
     ];

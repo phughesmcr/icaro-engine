@@ -62,15 +62,15 @@ export function svStatusF(ctx: CmdExecutionContext) {
 
   for (let j = 0; j < svs.maxclients; j++) {
     const client = svs.clients[j];
-    if (!client.active && !client.held) {
+    if (!client.active && !client.hold.held) {
       continue;
     }
-    if (client.held) {
+    if (client.hold.held) {
       // not in C: a held player has no connection; its place is kept for
       // the seconds left (sv_holdtime)
       const left = Math.max(
         0,
-        Math.ceil(client.heldUntil - hostTiming.realtime),
+        Math.ceil(client.hold.until - hostTiming.realtime),
       );
       hostStatusPrint(
         "#" + String(j + 1).padEnd(2, " ") +
@@ -200,12 +200,12 @@ export function svRateF(ctx: CmdExecutionContext) {
   if (cmdArgc() !== 2) {
     svClientPrintf(
       hostClient,
-      "Current rate is " + hostClient.rate + "\n",
+      "Current rate is " + hostClient.rate.bytesPerSec + "\n",
     );
     return;
   }
 
-  hostClient.rate = rateArg();
+  hostClient.rate.bytesPerSec = rateArg();
 }
 
 /** @see WinQuake/host_cmd.c Host_Color_f */
@@ -255,7 +255,7 @@ export function svPingF(ctx: CmdExecutionContext) {
 
 /** A client `kick` reaches: connected, or held (not in C) */
 function svKickable(client: Client | null | undefined): boolean {
-  return client != null && (client.active || client.held);
+  return client != null && (client.active || client.hold.held);
 }
 
 /** @see WinQuake/host_cmd.c Host_Kick_f */
@@ -350,7 +350,7 @@ export function svKickF(
       message = args;
     }
 
-    if (target!.held) {
+    if (target!.hold.held) {
       // nothing to tell: its connection is gone
     } else if (message != null) {
       svClientPrintf(
@@ -365,7 +365,7 @@ export function svKickF(
     // Web addition: C's kick only drops
     netRefuse(target!.netconnection); // null for a held player: no one to tell
     // a held player has no connection to refuse: keep out its secret
-    if (target!.held) netRefuseSecret(target!.resumeSecret);
+    if (target!.hold.held) netRefuseSecret(target!.hold.secret);
     svDropClient(target!, false, "kicked");
   }
 }

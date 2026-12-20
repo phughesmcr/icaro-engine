@@ -266,22 +266,22 @@ Deno.test("enablecsqc allocates the masks, and disablecsqc and a new level reset
     makeCsqc(progs, edicts[2], 1);
     plan = () => [1];
     datagram(client);
-    assert((client.csqcBits[2] & SENDFLAG_PRESENT) !== 0, "present");
+    assert((client.csqc.bits[2] & SENDFLAG_PRESENT) !== 0, "present");
 
     // enabling again flags what it has to go out whole
     svCsqcEnable(client, true);
     assertEqual(
-      client.csqcBits[2] & SENDFLAG_USABLE,
+      client.csqc.bits[2] & SENDFLAG_USABLE,
       SENDFLAG_USABLE,
       "resend",
     );
 
     svCsqcEnable(client, false);
     assert(!svCsqcActive(client), "off");
-    assertEqual(client.csqcBits[2], 0, "mask cleared");
+    assertEqual(client.csqc.bits[2], 0, "mask cleared");
     svCsqcEnable(client, true);
     svCsqcReset(client);
-    assert(!client.csqcActive, "a new level starts without it");
+    assert(!client.csqc.active, "a new level starts without it");
   });
 });
 
@@ -488,12 +488,12 @@ Deno.test("an acknowledgement of a stale, repeated or future sequence changes no
     datagram(client);
     datagram(client);
     svCsqcAck(client, 1);
-    const before = client.csqcBits[2];
+    const before = client.csqc.bits[2];
     svCsqcAck(client, 1); // repeated
     svCsqcAck(client, 0); // stale
     svCsqcAck(client, client.outgoingSequence); // the frame being built
     svCsqcAck(client, client.outgoingSequence + 5); // from the future
-    assertEqual(client.csqcBits[2], before, "mask");
+    assertEqual(client.csqc.bits[2], before, "mask");
   });
 });
 
@@ -1162,15 +1162,15 @@ Deno.test("a packet read from a message gives the progs each byte as its char, 0
 
 Deno.test("a packet that will be refused is skipped without its body being built, and the message goes on", () => {
   withPacketHook(true, ({ client }) => {
-    client.packetTokens = 0;
-    client.packetTime = netState.netTime;
+    client.rate.packetTokens = 0;
+    client.rate.packetTime = netState.netTime;
     const body = "x".repeat(1023);
     assert(readMessage(client, packetMessage(body)), "no tokens: kept");
     client.spawned = false;
-    client.packetTokens = 5;
+    client.rate.packetTokens = 5;
     assert(readMessage(client, packetMessage(body)), "unspawned: kept");
     assertEqual(packets.length, 0, "the progs were never called");
-    assertEqual(client.packetTokens, 5, "a refused packet costs no token");
+    assertEqual(client.rate.packetTokens, 5, "a refused packet costs no token");
   });
   withPacketHook(false, ({ client }) => {
     assert(readMessage(client, packetMessage("x")), "no hook: kept");

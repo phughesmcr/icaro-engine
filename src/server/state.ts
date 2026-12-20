@@ -123,9 +123,9 @@ export const svCustomstats: CustomStat[] = [];
 
 // Server -- local server state
 
-/** client_t.csdownloadPos: no download wanted */
+/** Client.csqc.downloadPos: no download wanted */
 export const CSDOWNLOAD_NONE = -1;
-/** client_t.csdownloadPos: the request wasn't for the program, so refuse it */
+/** Client.csqc.downloadPos: the request wasn't for the program, so refuse it */
 export const CSDOWNLOAD_REFUSE = -2;
 
 /** @see WinQuake/server.h server_t */
@@ -346,16 +346,74 @@ class ClientFrame {
 export const NUM_PING_TIMES = 16;
 export { NUM_SPAWN_PARMS };
 
-/** @see WinQuake/server.h client_t */
-export class Client {
-  declare active: boolean;
-  declare spawned: boolean;
+/**
+ * Not in C: how a client's place is held while its connection is down
+ * (svHoldClient) and how it signs on again to the level it plays
+ * (svReconnect).
+ */
+export class ClientHold {
   /**
-   * PutClientInServer has been asked for since the last serverinfo.
-   * @see Quakespasm-Spiked Quake/server.h client_t.knowntoqc
+   * The connection is lost and the place is held (svHoldClient): the slot is
+   * not active, but its player's edict stays in the level until `until`
+   * (hostTiming.realtime), when svDropClient frees it.
    */
-  declare knowntoqc: boolean;
-  declare dropasap: boolean;
+  declare held: boolean;
+  /** has been spawned in some level of this game: its parms are worth keeping */
+  declare enteredGame: boolean;
+  declare until: number;
+  /** hostTiming.realtime when the hold began: the longest held goes first */
+  declare since: number;
+  /** held, and the edict is still its player's in this level (not a new one) */
+  declare inLevel: boolean;
+  /**
+   * The secret of the hello this client came in with (copied from its
+   * socket), which names its place while its connection is down. Per client
+   * only: never logged, listed, saved or recorded. Cleared when the slot is
+   * freed for good.
+   */
+  declare secret: Uint8Array | null;
+  /** it signs on again to the level it plays (svReconnect) */
+  declare rejoining: boolean;
+  /** the cl.intermission it had when it did, 0 for none */
+  declare rejoinIntermission: number;
+
+  constructor() {
+    this.held = false;
+    this.enteredGame = false;
+    this.until = 0;
+    this.since = 0;
+    this.inLevel = false;
+    this.secret = null;
+    this.rejoining = false;
+    this.rejoinIntermission = 0;
+  }
+}
+
+/** Not in C: how far a client has signed on to this level */
+export class ClientSignon {
+  /**
+   * It has been sent an svc_signonnum and hasn't answered it (prespawn, spawn
+   * or begin). Never more than one at a time.
+   */
+  declare owed: boolean;
+  /**
+   * How far it has signed on to this level: 0 sent the serverinfo, 1 prespawn
+   * taken, 2 spawn taken, 3 begin taken. Each command needs the stage before
+   * it (prespawn 0, spawn 1, begin 2); a serverinfo sets 0.
+   */
+  declare stage: number;
+  /** its serverinfo waits for that answer (svStartSignon) */
+  declare serverinfoHeld: boolean;
+
+  constructor() {
+    this.owed = false;
+    this.stage = 0;
+    this.serverinfoHeld = false;
+  }
+}
+
+/** Not in C: a pmove step's state, kept by the engine (pmove.ts) */
+export class ClientPmove {
   /** @see Quakespasm-Spiked Quake/progs.h edict_t.onladder */
   declare onladder: boolean;
   /**
@@ -369,54 +427,234 @@ export class Client {
   declare waterJumpTime: number;
   /** The entgravity its last _movevars carried (svCheckEntGravity) */
   declare entgravitySent: number;
+
+  constructor() {
+    this.onladder = false;
+    this.jumpHeld = 0;
+    this.waterJumpTime = 0;
+    this.entgravitySent = 1;
+  }
+}
+
+/** Not in C (teleport.ts): the turns of a client's view */
+export class ClientTeleport {
+  /**
+   * The number of the newest turn of the view, the newest one the client's
+   * moves say it has seen, and by number (TELEPORT_RING of each) each turn's
+   * kind (TURN_*), rotation (4 floats, the identity until a turn fills it),
+   * for a TURN_PORTAL the sequence of the move that crossed, and for a
+   * TURN_SET the angles it set (3)
+   */
+  declare count: number;
+  declare seen: number;
+  /** How many turns have been numbered since svTeleportReset, up to 255 */
+  declare numbered: number;
+  declare kind: Uint8Array;
+  declare turn: Float32Array;
+  declare move: Uint16Array;
+  declare angles: Float32Array;
+  /**
+   * The move whose portal crossing is the newest turn, while the move runs
+   * (a second crossing in its steps joins it), else -1; and whether the step
+   * just run crossed, so its move's next steps go on turned
+   */
+  declare portalTurnMove: number;
+  declare portalStepTurned: boolean;
+
+  constructor() {
+    this.count = 0;
+    this.seen = 0;
+    this.numbered = 0;
+    this.kind = new Uint8Array(TELEPORT_RING);
+    this.turn = new Float32Array(TELEPORT_RING * 4);
+    for (let i = 3; i < TELEPORT_RING * 4; i += 4) this.turn[i] = 1;
+    this.move = new Uint16Array(TELEPORT_RING);
+    this.angles = new Float32Array(TELEPORT_RING * 3);
+    this.portalTurnMove = -1;
+    this.portalStepTurned = false;
+  }
+}
+
+/** Not in C (antilag.ts svAntilagNoteAck): the snapshots a client acknowledged */
+export class ClientAntilag {
+  /** When the newest snapshot the client acknowledged was sent, or -1 before one */
+  declare ackTime: number;
+  /** The mean interval between the acknowledged snapshots before it */
+  declare interval: number;
+
+  constructor() {
+    this.ackTime = -1;
+    this.interval = 0;
+  }
+}
+
+/** Not in C: a client's moves as they run on the server (client_move.ts) */
+export class ClientMove {
+  /** The newest clc_move's sequence (16 bits), or -1 before one */
+  declare sequence: number;
+  /**
+   * Revision 5 (not in C): the client's moves run one by one as they arrive
+   * (client_move.ts svRunCmd), so svPhysics leaves its player alone. False
+   * until its first move, and for a client that never sends any.
+   */
+  declare runs: boolean;
+  /** The seconds its moves have run, on client_move.ts's move clock */
+  declare cmdTime: number;
+  /**
+   * How far cmdTime runs ahead of the move clock, averaged over about
+   * SV_MOVE_LEAD_SMOOTH seconds (client_move.ts svUpdateMoveAge)
+   */
+  declare lead: number;
+  /**
+   * Seconds its player's state is behind this tick, from where this tick's
+   * moves left cmdTime against lead: negative is ahead. 0 for a client whose
+   * moves don't run as they arrive.
+   */
+  declare age: number;
+  /** Where the other clients are sent its player this tick, and that tick */
+  declare tickOrigin: Float32Array;
+  declare tickOriginTime: number;
+  /** The flood limit's bucket: moves allowed now, and when it was filled */
+  declare tokens: number;
+  declare tokenTime: number;
+  /** Moves the flood limit has ignored */
+  declare limited: number;
+  /**
+   * Web-only: the last move read, for svWritePlayersToClient. Zero until the
+   * client's first clc_move, and reset with the rest when a slot is reused.
+   */
+  declare last: {
+    angles: Float32Array;
+    forwardmove: number;
+    sidemove: number;
+    upmove: number;
+    buttons: number;
+    impulse: number;
+  };
+
+  constructor() {
+    this.sequence = -1;
+    this.runs = false;
+    this.cmdTime = 0;
+    this.lead = 0;
+    this.age = 0;
+    this.tickOrigin = new Float32Array(3);
+    this.tickOriginTime = -1;
+    this.tokens = SV_MOVE_FLOOD_BURST;
+    this.tokenTime = 0;
+    this.limited = 0;
+    this.last = {
+      angles: new Float32Array(3),
+      forwardmove: 0,
+      sidemove: 0,
+      upmove: 0,
+      buttons: 0,
+      impulse: 0,
+    };
+  }
+}
+
+/** Not in C: a client's byte budget and packet limit (the `rate` command) */
+export class ClientRate {
+  /** The byte budget, bytes a second */
+  declare bytesPerSec: number;
+  /** QW netchan_t.cleartime: when the bytes sent have drained, netTime */
+  declare cleartime: number;
+  /** Snapshots held back since the last one sent (svc_chokecount) */
+  declare chokecount: number;
+  /** The sendpacket limit's bucket: packets allowed now, and when it was filled */
+  declare packetTokens: number;
+  declare packetTime: number;
+
+  constructor() {
+    this.bytesPerSec = SV_RATE_DEFAULT;
+    this.cleartime = 0;
+    this.chokecount = 0;
+    this.packetTokens = ICARO_PACKET_BURST;
+    this.packetTime = 0;
+  }
+}
+
+/** Not in C: a client's CSQC entity updates (csqc.ts) */
+export class ClientCsqc {
+  /**
+   * The client sent enablecsqc: its program takes CSQC entities, so it gets a
+   * SendEntity edict as an update and not as a packet entity.
+   * @see Quakespasm-Spiked Quake/server.h client_t.csqcactive
+   */
+  declare active: boolean;
+  /**
+   * The SendFlags each entity has pending for this client, with
+   * SV_CSQC_PRESENT and SV_CSQC_REMOVE; null until enablecsqc.
+   * @see Quakespasm-Spiked Quake/server.h client_t.pendingcsqcentities_bits
+   */
+  declare bits: Uint32Array | null;
+  /** The newest outgoing sequence the client has acknowledged */
+  declare lastAck: number;
+  /**
+   * Where the csprogs.dat download is (ICARO_EXT_CSDOWNLOAD): CSDOWNLOAD_NONE,
+   * CSDOWNLOAD_REFUSE for a refusal still to send, else the next byte offset
+   * to send
+   */
+  declare downloadPos: number;
+
+  constructor() {
+    this.active = false;
+    this.bits = null;
+    this.lastAck = -1;
+    this.downloadPos = CSDOWNLOAD_NONE;
+  }
+}
+
+/**
+ * Flood protection, from QW's client_t (QW/server/server.h) and its name spam
+ * check (QW/server/sv_main.c SV_ExtractFromUserinfo). server/commands/chat.ts
+ * hostChatFlooded, hostNameFlooded and hostColorFlooded use them.
+ */
+export class ClientFlood {
+  /** realtime of recent chat lines */
+  declare whensaid: Float64Array;
+  declare whensaidhead: number;
+  /** realtime the client may talk again */
+  declare lockedtill: number;
+  declare lastnametime: number;
+  declare lastnamecount: number;
+  /** Icaro: the same check for color */
+  declare lastcolortime: number;
+  declare lastcolorcount: number;
+
+  constructor() {
+    this.whensaid = new Float64Array(10);
+    this.whensaidhead = 0;
+    this.lockedtill = 0;
+    this.lastnametime = 0;
+    this.lastnamecount = 0;
+    this.lastcolortime = 0;
+    this.lastcolorcount = 0;
+  }
+}
+
+/**
+ * @see WinQuake/server.h client_t
+ *
+ * The fields from C keep their names; what Icaro adds is in the records
+ * (hold, signon, pmove, teleport, antilag, move, rate, csqc, flood), each
+ * made here so `Object.assign(client, new Client())` resets all of it.
+ */
+export class Client {
+  declare active: boolean;
+  declare spawned: boolean;
+  /**
+   * PutClientInServer has been asked for since the last serverinfo.
+   * @see Quakespasm-Spiked Quake/server.h client_t.knowntoqc
+   */
+  declare knowntoqc: boolean;
+  declare dropasap: boolean;
   declare privileged: boolean;
   declare sendsignon: number;
-  /**
-   * Not in C: it has been sent an svc_signonnum and hasn't answered it
-   * (prespawn, spawn or begin). Never more than one at a time.
-   */
-  declare signonOwed: boolean;
-  /**
-   * Not in C: how far it has signed on to this level: 0 sent the serverinfo,
-   * 1 prespawn taken, 2 spawn taken, 3 begin taken. Each command needs the
-   * stage before it (prespawn 0, spawn 1, begin 2); a serverinfo sets 0.
-   */
-  declare signonStage: number;
-  /** Not in C: its serverinfo waits for that answer (svStartSignon) */
-  declare serverinfoHeld: boolean;
-  /** Not in C: it signs on again to the level it plays (svReconnect) */
-  declare rejoining: boolean;
-  /** Not in C: the cl.intermission it had when it did, 0 for none */
-  declare rejoinIntermission: number;
-  /**
-   * Not in C: the secret of the hello this client came in with (copied from
-   * its socket), which names its place while its connection is down. Per
-   * client only: never logged, listed, saved or recorded. Cleared when the
-   * slot is freed for good.
-   */
-  declare resumeSecret: Uint8Array | null;
-  /**
-   * Not in C: the connection is lost and the place is held (svHoldClient):
-   * the slot is not active, but its player's edict stays in the level until
-   * heldUntil (hostTiming.realtime), when svDropClient frees it.
-   */
-  declare held: boolean;
-  /** has been spawned in some level of this game: its parms are worth keeping */
-  declare enteredGame: boolean;
-  declare heldUntil: number;
-  /** hostTiming.realtime when the hold began: the longest held goes first */
-  declare heldSince: number;
-  /** held, and the edict is still its player's in this level (not a new one) */
-  declare heldInLevel: boolean;
   declare signonidx: number;
   /** the next sv.particlePrecache entry to send while signing on */
   declare particleidx: number;
-  /**
-   * Not in C: where the csprogs.dat download is (ICARO_EXT_CSDOWNLOAD):
-   * CSDOWNLOAD_NONE, CSDOWNLOAD_REFUSE for a refusal still to send, else the
-   * next byte offset to send
-   */
-  declare csdownloadPos: number;
   /** @see WinQuake/server.h client_t.last_message */
   declare lastMessage: number;
   declare netconnection: NetSocket | null;
@@ -439,13 +677,6 @@ export class Client {
   /** @see WinQuake/server.h client_t.num_pings */
   declare numPings: number;
   declare localtime: number;
-  declare whensaid: Float64Array;
-  declare whensaidhead: number;
-  declare lockedtill: number;
-  declare lastnametime: number;
-  declare lastnamecount: number;
-  declare lastcolortime: number;
-  declare lastcolorcount: number;
   /** @see WinQuake/server.h client_t.spawn_parms */
   declare spawnParms: Float32Array;
   /** @see WinQuake/server.h client_t.old_frags */
@@ -467,129 +698,29 @@ export class Client {
    * for a snapshot before it is for the last level's, and is ignored
    */
   declare levelSequence: number;
-  /** The newest clc_move's sequence (16 bits), or -1 before one */
-  declare moveSequence: number;
-  /**
-   * Not in C (teleport.ts): the number of the newest turn of the view, the
-   * newest one the client's moves say it has seen, and by number
-   * (TELEPORT_RING of each) each turn's kind (TURN_*), rotation (4 floats,
-   * the identity until a turn fills it), for a TURN_PORTAL the sequence of
-   * the move that crossed, and for a TURN_SET the angles it set (3)
-   */
-  declare teleports: number;
-  declare teleportSeen: number;
-  /** How many turns have been numbered since svTeleportReset, up to 255 */
-  declare teleportNumbered: number;
-  declare teleportKind: Uint8Array;
-  declare teleportTurn: Float32Array;
-  declare teleportMove: Uint16Array;
-  declare teleportAngles: Float32Array;
-  /**
-   * The move whose portal crossing is the newest turn, while the move runs
-   * (a second crossing in its steps joins it), else -1; and whether the
-   * step just run crossed, so its move's next steps go on turned
-   */
-  declare portalTurnMove: number;
-  declare portalStepTurned: boolean;
-  /**
-   * Not in C: when the newest snapshot the client acknowledged was sent, or
-   * -1 before one, and the mean interval between those before it
-   * (antilag.ts svAntilagNoteAck)
-   */
-  declare antilagAckTime: number;
-  declare antilagInterval: number;
-  /**
-   * Revision 5 (not in C): the client's moves run one by one as they arrive
-   * (client_move.ts svRunCmd), so svPhysics leaves its player alone. False
-   * until its first move, and for a client that never sends any.
-   */
-  declare runsMoves: boolean;
-  /** The seconds its moves have run, on client_move.ts's move clock */
-  declare cmdTime: number;
-  /**
-   * Not in C: how far cmd_time runs ahead of the move clock, averaged over
-   * about SV_MOVE_LEAD_SMOOTH seconds (client_move.ts svUpdateMoveAge)
-   */
-  declare moveLead: number;
-  /**
-   * Seconds its player's state is behind this tick, from where this tick's
-   * moves left cmdTime against moveLead: negative is ahead. 0 for a client
-   * whose moves don't run as they arrive.
-   */
-  declare moveAge: number;
-  /** Where the other clients are sent its player this tick, and that tick */
-  declare tickOrigin: Float32Array;
-  declare tickOriginTime: number;
-  /** The byte budget, bytes a second (the `rate` command) */
-  declare rate: number;
-  /** QW netchan_t.cleartime: when the bytes sent have drained, netTime */
-  declare cleartime: number;
-  /** Snapshots held back since the last one sent (svc_chokecount) */
-  declare chokecount: number;
-  /** The flood limit's bucket: moves allowed now, and when it was filled */
-  declare moveTokens: number;
-  declare moveTime: number;
-  /** Moves the flood limit has ignored */
-  declare movesLimited: number;
-  /** The sendpacket limit's bucket: packets allowed now, and when it was filled */
-  declare packetTokens: number;
-  declare packetTime: number;
   /** @see QW/client/net.h netchan_t.outgoing_sequence */
   declare outgoingSequence: number;
   declare peCursor: number;
-  /**
-   * The client sent enablecsqc: its program takes CSQC entities, so it gets a
-   * SendEntity edict as an update and not as a packet entity (csqc.ts).
-   * @see Quakespasm-Spiked Quake/server.h client_t.csqcactive
-   */
-  declare csqcActive: boolean;
-  /**
-   * The SendFlags each entity has pending for this client, with
-   * SV_CSQC_PRESENT and SV_CSQC_REMOVE (csqc.ts); null until enablecsqc.
-   * @see Quakespasm-Spiked Quake/server.h client_t.pendingcsqcentities_bits
-   */
-  declare csqcBits: Uint32Array | null;
-  /** The newest outgoing sequence the client has acknowledged (csqc.ts) */
-  declare csqcLastAck: number;
   declare frames: ClientFrame[];
-  /**
-   * Web-only: the last move read, for svWritePlayersToClient. Zero until the
-   * client's first clc_move, and reset with the rest when a slot is reused.
-   */
-  declare lastcmd: {
-    angles: Float32Array;
-    forwardmove: number;
-    sidemove: number;
-    upmove: number;
-    buttons: number;
-    impulse: number;
-  };
+  declare hold: ClientHold;
+  declare signon: ClientSignon;
+  declare pmove: ClientPmove;
+  declare teleport: ClientTeleport;
+  declare antilag: ClientAntilag;
+  declare move: ClientMove;
+  declare rate: ClientRate;
+  declare csqc: ClientCsqc;
+  declare flood: ClientFlood;
 
   constructor() {
     this.active = false; // false = client is free
     this.spawned = false; // false = don't send datagrams
     this.knowntoqc = false;
     this.dropasap = false; // has been told to go to another level
-    this.onladder = false;
-    this.jumpHeld = 0;
-    this.waterJumpTime = 0;
-    this.entgravitySent = 1;
     this.privileged = false; // can execute any host command
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
-    this.signonOwed = false;
-    this.signonStage = 0;
-    this.serverinfoHeld = false;
-    this.rejoining = false;
-    this.rejoinIntermission = 0;
-    this.resumeSecret = null;
-    this.held = false;
-    this.enteredGame = false;
-    this.heldUntil = 0;
-    this.heldSince = 0;
-    this.heldInLevel = false;
     this.signonidx = 0; // next sv.signonBuffers entry to send
     this.particleidx = 1;
-    this.csdownloadPos = CSDOWNLOAD_NONE;
 
     this.lastMessage = 0; // reliable messages must be sent periodically
 
@@ -599,14 +730,6 @@ export class Client {
     // svConnectClient's memset, so a client that spawns before its first
     // clc_move thinks with no movement rather than reading null.
     this.cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
-    this.lastcmd = {
-      angles: new Float32Array(3),
-      forwardmove: 0,
-      sidemove: 0,
-      upmove: 0,
-      buttons: 0,
-      impulse: 0,
-    };
 
     this.message = new SizeBuf(); // can be added to at any time, copied and clear once per frame
     this.msgbuf = new Uint8Array(MAX_MSGLEN);
@@ -619,17 +742,6 @@ export class Client {
     this.pingTimes = new Float32Array(NUM_PING_TIMES);
     this.numPings = 0; // pingTimes[numPings%NUM_PING_TIMES]
     this.localtime = 0; // server time of last message (for PF_MSEC)
-
-    // Flood protection, from QW's client_t (QW/server/server.h) and its name
-    // spam check (QW/server/sv_main.c SV_ExtractFromUserinfo). server/commands/chat.ts
-    // hostChatFlooded, hostNameFlooded and hostColorFlooded use them.
-    this.whensaid = new Float64Array(10); // realtime of recent chat lines
-    this.whensaidhead = 0;
-    this.lockedtill = 0; // realtime the client may talk again
-    this.lastnametime = 0;
-    this.lastnamecount = 0;
-    this.lastcolortime = 0; // Icaro: the same check for color
-    this.lastcolorcount = 0;
 
     // spawn parms are carried from level to level
     this.spawnParms = new Float32Array(NUM_SPAWN_PARMS);
@@ -644,42 +756,22 @@ export class Client {
     // QW-style delta compression
     this.deltaSequence = -1; // -1 = no compression
     this.levelSequence = 0;
-    this.moveSequence = -1;
-    this.teleports = 0;
-    this.teleportSeen = 0;
-    this.teleportNumbered = 0;
-    this.teleportKind = new Uint8Array(TELEPORT_RING);
-    this.teleportTurn = new Float32Array(TELEPORT_RING * 4);
-    for (let i = 3; i < TELEPORT_RING * 4; i += 4) this.teleportTurn[i] = 1;
-    this.teleportMove = new Uint16Array(TELEPORT_RING);
-    this.teleportAngles = new Float32Array(TELEPORT_RING * 3);
-    this.portalTurnMove = -1;
-    this.portalStepTurned = false;
-    this.antilagAckTime = -1;
-    this.antilagInterval = 0;
-    this.runsMoves = false;
-    this.cmdTime = 0;
-    this.moveLead = 0;
-    this.moveAge = 0;
-    this.tickOrigin = new Float32Array(3);
-    this.tickOriginTime = -1;
-    this.rate = SV_RATE_DEFAULT;
-    this.cleartime = 0;
-    this.chokecount = 0;
-    this.moveTokens = SV_MOVE_FLOOD_BURST;
-    this.moveTime = 0;
-    this.movesLimited = 0;
-    this.packetTokens = ICARO_PACKET_BURST;
-    this.packetTime = 0;
     this.outgoingSequence = 0; // incremented each frame we send to this client
     this.peCursor = 0; // entity number the next packetentities starts at after an overflow
-    this.csqcActive = false;
-    this.csqcBits = null;
-    this.csqcLastAck = -1;
     this.frames = [];
     for (let i = 0; i < PE_UPDATE_BACKUP; i++) {
       this.frames.push(new ClientFrame());
     }
+
+    this.hold = new ClientHold();
+    this.signon = new ClientSignon();
+    this.pmove = new ClientPmove();
+    this.teleport = new ClientTeleport();
+    this.antilag = new ClientAntilag();
+    this.move = new ClientMove();
+    this.rate = new ClientRate();
+    this.csqc = new ClientCsqc();
+    this.flood = new ClientFlood();
   }
 }
 
@@ -754,5 +846,6 @@ export type DropHold = typeof DropHold[keyof typeof DropHold];
  * (QuakeC, physics and what other clients are sent); only its socket is gone.
  */
 export function svClientPlays(client: Client): boolean {
-  return client.active || (client.held === true && client.heldInLevel === true);
+  return client.active ||
+    (client.hold.held === true && client.hold.inLevel === true);
 }

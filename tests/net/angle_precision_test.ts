@@ -117,10 +117,10 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
     pingTimes: new Float32Array(16),
     numPings: 0,
     edict: edict,
-    lastcmd: null,
+    move: { last: null, sequence: -1 },
+    teleport: {},
     cmd: move,
     spawned: false,
-    moveSequence: -1,
   };
   const restoreServer = SV_TestState({ sv: { time: 0 }, client });
 

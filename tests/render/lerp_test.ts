@@ -728,16 +728,22 @@ async function lerpFinishRoundTrip(
     svs: {
       maxclients: 1,
       clients: [{
+        csqc: {},
+        teleport: {},
         active: true,
         spawned: true,
         edict: edicts[1],
         localtime: 0,
-        lastcmd: {
-          forwardmove: 0,
-          sidemove: 0,
-          upmove: 0,
-          buttons: 0,
-          impulse: 0,
+        hold: {},
+        pmove: {},
+        move: {
+          last: {
+            forwardmove: 0,
+            sidemove: 0,
+            upmove: 0,
+            buttons: 0,
+            impulse: 0,
+          },
         },
       }],
     },
@@ -810,6 +816,9 @@ async function lerpFinishRoundTrip(
       outgoingSequence: 1,
       deltaSequence: -1,
       peCursor: 0,
+      csqc: {},
+      hold: {},
+      move: {},
     };
     const pvs = new Uint8Array([1]);
     svWritePlayersToClient(client, edicts[1], pvs, msg);

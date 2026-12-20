@@ -80,7 +80,7 @@ Deno.test("reconnect signs the local client on again, its player as it was", () 
   const length = client.message.cursize;
   svReconnect();
   assertEqual(client.message.cursize, length, "sent twice");
-  assert(client.serverinfoHeld === false, "held for a second signon");
+  assert(client.signon.serverinfoHeld === false, "held for a second signon");
 
   local.signon();
   assertEqual(v.health, 55, "the health");
@@ -116,8 +116,8 @@ Deno.test("a client that connects again after a reconnect isn't rejoining", () =
     svReconnect(); // and the game ends before its spawn
     page.intermission = 0;
     svConnectClient(0);
-    assert(client.rejoining === false, "rejoining");
-    assertEqual(client.rejoinIntermission, 0, "in an intermission");
+    assert(client.hold.rejoining === false, "rejoining");
+    assertEqual(client.hold.rejoinIntermission, 0, "in an intermission");
     local.signon();
     assert(client.edict.v.health > 0, "not put in the level");
   } finally {
@@ -219,7 +219,7 @@ Deno.test("reconnect brings back a pause and an intermission", () => {
 
     // the next level has none
     spawnMap(GD_BASE_MAPS.hub);
-    assertEqual(client.rejoinIntermission, 0, "on the next level");
+    assertEqual(client.hold.rejoinIntermission, 0, "on the next level");
   } finally {
     setLocalClient(null);
     sv.paused = false;

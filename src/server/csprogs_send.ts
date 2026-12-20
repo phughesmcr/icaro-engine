@@ -23,7 +23,7 @@ const CSPROGS_LOOPBACK_CHUNKS = 8;
  * debt, so the snapshots keep theirs.
  */
 export function svSendCsprogs(client: Client): void {
-  const pos = client.csdownloadPos;
+  const pos = client.csqc.downloadPos;
   if (pos === CSDOWNLOAD_NONE) return;
   const msg = client.message;
   if (msg.cursize !== 0 || netCanSendMessage(client.netconnection) === false) {
@@ -34,16 +34,16 @@ export function svSendCsprogs(client: Client): void {
     msgWriteShort(msg, ICARO_EXT_CSPROGS);
     msgWriteShort(msg, 4);
     msgWriteLong(msg, CSPROGS_REFUSED);
-    client.csdownloadPos = CSDOWNLOAD_NONE;
+    client.csqc.downloadPos = CSDOWNLOAD_NONE;
     return;
   }
   const data = sv.csprogsData;
   if (data === null) {
-    client.csdownloadPos = CSDOWNLOAD_NONE;
+    client.csqc.downloadPos = CSDOWNLOAD_NONE;
     return;
   }
   const loopback = client.netconnection!.driver === 0;
-  if (loopback === false && client.cleartime > netState.netTime) return;
+  if (loopback === false && client.rate.cleartime > netState.netTime) return;
   let offset = pos;
   const chunks = loopback ? CSPROGS_LOOPBACK_CHUNKS : 1;
   for (let i = 0; i < chunks && offset < data.length; i++) {
@@ -55,5 +55,5 @@ export function svSendCsprogs(client: Client): void {
     szWrite(msg, data, n, offset);
     offset += n;
   }
-  client.csdownloadPos = offset < data.length ? offset : CSDOWNLOAD_NONE;
+  client.csqc.downloadPos = offset < data.length ? offset : CSDOWNLOAD_NONE;
 }

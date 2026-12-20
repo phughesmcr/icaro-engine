@@ -11,7 +11,7 @@ export const netFraming = await import(
 );
 export const netQsocket = await import("../../src/net/socket_pool.ts");
 export const { netState } = await import("../../src/net/globals.ts");
-export const { svs } = await import("../../src/server/state.ts");
+export const { Client, svs } = await import("../../src/server/state.ts");
 const { useSockets } = await import("./net_sockets.ts");
 
 export const { netMessage } = await import(
@@ -104,7 +104,7 @@ export function setupNetServer(
   svs.maxclients = maxclients;
   svs.clients = [];
   for (let i = 0; i < maxclients; i++) {
-    svs.clients.push({ active: false, netconnection: null });
+    svs.clients.push(Object.assign(new Client(), { active: false }));
   }
 
   netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);

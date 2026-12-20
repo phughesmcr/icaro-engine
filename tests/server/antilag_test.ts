@@ -233,8 +233,8 @@ Deno.test("a view time older than the acknowledged snapshot allows is held to th
   );
   const client = new Client();
   assertEqual(svAntilagClampViewtime(client, 3), 3, "no acknowledgement yet");
-  client.antilagAckTime = 10;
-  client.antilagInterval = 0.05;
+  client.antilag.ackTime = 10;
+  client.antilag.interval = 0.05;
   const earliest = 10 - (CL_INTERP_RATIO_MAX + 1) * 0.05 - 0.1;
   assertNear(svAntilagClampViewtime(client, 9.5), earliest, 1e-9, "held");
   assertEqual(svAntilagClampViewtime(client, 9.9), 9.9, "within the window");
@@ -259,9 +259,9 @@ Deno.test("an acknowledgement records its snapshot's send time and the interval 
   }
   client.outgoingSequence = 300;
   svAntilagNoteAck(client, 297 & 255);
-  assertNear(client.antilagAckTime, 297 / 60, 1e-9, "its send time");
-  assertNear(client.antilagInterval, 1 / 60, 1e-9, "the interval");
+  assertNear(client.antilag.ackTime, 297 / 60, 1e-9, "its send time");
+  assertNear(client.antilag.interval, 1 / 60, 1e-9, "the interval");
   svAntilagNoteAck(client, 300 & 255); // the frame being built
   svAntilagNoteAck(client, (300 - 60) & 255); // overwritten in the frames
-  assertNear(client.antilagAckTime, 297 / 60, 1e-9, "kept");
+  assertNear(client.antilag.ackTime, 297 / 60, 1e-9, "kept");
 });

@@ -137,7 +137,7 @@ function hostSaveRefusal() {
 
   if (
     localClientPort.localClient().intermission !== 0 ||
-    svs.clients[0].rejoinIntermission !== 0 // not at the client yet
+    svs.clients[0].hold.rejoinIntermission !== 0 // not at the client yet
   ) {
     return "Can't save in intermission.\n";
   }

@@ -177,7 +177,7 @@ Deno.test("a client's command runs its server half", () => {
     run("god", srcClient, client);
     assert((client.edict.v.flags & FL_GODMODE) !== 0, "god");
     run("rate 2500", srcClient, client);
-    assertEqual(client.rate, 2500, "rate");
+    assertEqual(client.rate.bytesPerSec, 2500, "rate");
   } finally {
     qcvm.prGlobalStruct = saved;
     svUser.svPlayer = null;

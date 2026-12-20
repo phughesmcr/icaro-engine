@@ -367,10 +367,10 @@ export function svClientThink(client: Client, accelerate = true): void {
   }
 
   if (
-    (ent.v.waterlevel >= 2 || client.onladder === true) &&
+    (ent.v.waterlevel >= 2 || client.pmove.onladder === true) &&
     (ent.v.movetype !== MOVETYPE_NOCLIP)
   ) {
-    svWaterMove(ent, client.onladder === true);
+    svWaterMove(ent, client.pmove.onladder === true);
     return;
   }
 

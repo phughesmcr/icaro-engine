@@ -338,11 +338,11 @@ export function svRunStandardPlayerPhysics(ent: Edict): void {
     v.teleport_time === _stepPreThinkLock;
   const lock = (preThinkLock ? _stepLock : v.teleport_time) - sv.time;
   if (client !== null) {
-    s.waterjumptime = client.waterJumpTime;
+    s.waterjumptime = client.pmove.waterJumpTime;
     s.teleporttime = lock > 0 ? lock : 0;
     s.oldbuttons = flagsField >= 0 ?
       ((pmoveFlags & PMF_JUMP_HELD) !== 0 ? BUTTON_JUMP : 0) :
-      client.jumpHeld;
+      client.pmove.jumpHeld;
   } else {
     s.waterjumptime = lock > 0 ? lock : 0;
     s.teleporttime = 0;

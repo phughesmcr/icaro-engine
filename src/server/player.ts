@@ -69,14 +69,14 @@ export function svRunClients(): void {
       clientCmd.forwardmove = 0;
       clientCmd.sidemove = 0;
       clientCmd.upmove = 0;
-      client.cmdTime = svMoveClock();
+      client.move.cmdTime = svMoveClock();
       continue;
     }
 
     // always pause in single player if in console or menus
     if (!svMovesRun(client)) {
-      client.cmdTime = svMoveClock();
-    } else if (client.runsMoves) {
+      client.move.cmdTime = svMoveClock();
+    } else if (client.move.runs) {
       // revision 5: its moves ran as they were read
       svFillMoves(client);
       svUpdateMoveAge(client);
@@ -92,11 +92,11 @@ export function svRunClients(): void {
         0,
       );
       svClientThink(client);
-      client.cmdTime = svMoveClock();
+      client.move.cmdTime = svMoveClock();
     }
-    client.moveLead = 0;
-    client.moveAge = 0;
-    client.tickOriginTime = -1; // sv.time starts again each level
+    client.move.lead = 0;
+    client.move.age = 0;
+    client.move.tickOriginTime = -1; // sv.time starts again each level
   }
 }
 

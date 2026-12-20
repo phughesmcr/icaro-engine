@@ -37,12 +37,12 @@ Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
   const client = new server.Client();
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
-  assertEqual(client.rate, SV_RATE_DEFAULT, "default");
+  assertEqual(client.rate.bytesPerSec, SV_RATE_DEFAULT, "default");
   for (
     const [text, rate] of [["2500", 2500], ["1", 500], ["9999999", 100000]]
   ) {
     cmd.cmdExecuteString("rate " + text, cmd_state.srcClient, { client });
-    assertEqual(client.rate, rate, "rate " + text);
+    assertEqual(client.rate.bytesPerSec, rate, "rate " + text);
   }
   assertEqual(client.message.cursize, 0, "setting it says nothing");
   cmd.cmdExecuteString("rate", cmd_state.srcClient, { client });

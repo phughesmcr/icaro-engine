@@ -605,7 +605,17 @@ Deno.test("SV_WritePlayersToClient leaves out the model number of the game's pla
     svs.maxclients = 1;
     ent.v.health = 100;
     ent.v.mins[2] = -24;
-    svs.clients = [{ active: true, spawned: true, edict: ent, localtime: 0 }];
+    svs.clients = [{
+      csqc: {},
+      pmove: {},
+      teleport: {},
+      active: true,
+      spawned: true,
+      edict: ent,
+      localtime: 0,
+      hold: {},
+      move: {},
+    }];
     const sendsModel = (modelindex) => {
       ent.v.modelindex = modelindex;
       const msg = makeMsg(200);
@@ -638,7 +648,17 @@ Deno.test("SV_WritePlayersToClient sends the view player teleport_time left (PF_
     ent.v.modelindex = 1;
     ent.v.health = 100;
     ent.v.mins[2] = -24;
-    svs.clients = [{ active: true, spawned: true, edict: ent, localtime: 0 }];
+    svs.clients = [{
+      csqc: {},
+      pmove: {},
+      teleport: {},
+      active: true,
+      spawned: true,
+      edict: ent,
+      localtime: 0,
+      hold: {},
+      move: {},
+    }];
 
     const write = () => {
       const msg = makeMsg(200);
@@ -701,16 +721,22 @@ Deno.test("SV_WritePlayersToClient leaves room for packet entities", () => {
       ent.v.health = 100;
       ent.v.mins[2] = -24;
       svs.clients.push({
+        hold: {},
+        csqc: {},
+        pmove: {},
+        teleport: {},
         active: true,
         spawned: true,
         edict: ent,
         localtime: 0,
-        moveAge: 0, // moves not run as they arrive: sent where it is
-        lastcmd: {
-          forwardmove: 400,
-          sidemove: 350,
-          upmove: 200,
-          angles: [10, 20, 30],
+        move: {
+          age: 0,
+          last: {
+            forwardmove: 400,
+            sidemove: 350,
+            upmove: 200,
+            angles: [10, 20, 30],
+          },
         },
       });
     }
@@ -930,9 +956,13 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
     ent.v.mins.set([-16, -16, -24]);
     ent.v.maxs.set([16, 16, 32]);
     const client = {
+      csqc: {},
+      pmove: {},
+      teleport: {},
       active: true,
       spawned: true,
-      runsMoves: true,
+      move: { runs: true },
+      hold: {},
       edict: ent,
       localtime: 0,
     };
@@ -967,9 +997,9 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
     assert(noPredict(), "a dead player's toss");
     ent.v.movetype = MOVETYPE_WALK;
 
-    client.runsMoves = false;
+    client.move.runs = false;
     assert(noPredict(), "moves that run with the frame");
-    client.runsMoves = true;
+    client.move.runs = true;
 
     ent.v.mins[2] = -18;
     assert(noPredict(), "a hull pmove doesn't trace");
@@ -993,9 +1023,9 @@ Deno.test("SV_WritePlayersToClient sets PF_NOPREDICT on a player the client can'
       assert(noPredict(), "SV_RunClientCommand's movetype " + movetype);
     }
     ent.v.movetype = MOVETYPE_WALK;
-    client.runsMoves = false;
+    client.move.runs = false;
     assert(noPredict(), "SV_RunClientCommand, moves with the frame");
-    client.runsMoves = true;
+    client.move.runs = true;
   } finally {
     prExtfuncs.SV_PlayerPhysics = oldPhysics;
     prExtfuncs.SV_RunClientCommand = oldCommand;

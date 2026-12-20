@@ -106,13 +106,13 @@ export function reset() {
     c.privileged = false;
     c.edict.v.flags = 0;
     c.edict.v.movetype = MOVETYPE_WALK;
-    c.lockedtill = 0;
-    c.whensaid.fill(0);
-    c.whensaidhead = 0;
-    c.lastnametime = 0;
-    c.lastnamecount = 0;
-    c.lastcolortime = 0;
-    c.lastcolorcount = 0;
+    c.flood.lockedtill = 0;
+    c.flood.whensaid.fill(0);
+    c.flood.whensaidhead = 0;
+    c.flood.lastnametime = 0;
+    c.flood.lastnamecount = 0;
+    c.flood.lastcolortime = 0;
+    c.flood.lastcolorcount = 0;
     sizebuf.szClear(c.message);
   }
   server.sv.paused = false;

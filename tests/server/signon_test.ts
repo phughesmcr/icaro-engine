@@ -4,7 +4,8 @@
 import { assert, assertEqual } from "../support/assert.ts";
 import { SizeBuf, szClear } from "../../src/net/sizebuf.ts";
 import { svc_stufftext } from "../../src/games/shared/protocol.ts";
-import { sv } from "../../src/server/state.ts";
+import { Client, sv } from "../../src/server/state.ts";
+import { assertEquals, assertNotEquals } from "@std/assert";
 
 import {
   sv_gameplayfix_maxvelocitylength,
@@ -154,7 +155,7 @@ Deno.test("svCheckEntGravity sends a client its player's .gravity as entgravity,
   message.maxsize = 512;
   const client = {
     message,
-    entgravitySent: 1,
+    pmove: { entgravitySent: 1 },
     edict: { _fieldAccessor: { getFloat: () => gravity } },
   };
   const sent = () => {
@@ -184,4 +185,40 @@ Deno.test("svCheckEntGravity sends a client its player's .gravity as entgravity,
   } finally {
     prExtfields.gravity = field;
   }
+});
+
+/** Changes every field of a record, to a value its constructor doesn't give */
+function dirty(record) {
+  for (const key of Object.keys(record)) {
+    const value = record[key];
+    if (typeof value === "number") record[key] = value + 7;
+    else if (typeof value === "boolean") record[key] = !value;
+    else if (value === null) record[key] = new Uint32Array(2).fill(5);
+    else if (ArrayBuffer.isView(value)) value.fill(3);
+    else if (typeof value === "object") dirty(value);
+  }
+}
+
+Deno.test("svConnectClient's Object.assign(client, new Client()) resets every record of the slot", () => {
+  const records = [
+    "hold",
+    "signon",
+    "pmove",
+    "teleport",
+    "antilag",
+    "move",
+    "rate",
+    "csqc",
+    "flood",
+  ];
+
+  const client = new Client();
+  for (const key of records) dirty(client[key]);
+  for (const key of records) assertNotEquals(client[key], new Client()[key]);
+
+  Object.assign(client, new Client());
+  const fresh = new Client();
+  for (const key of records) assertEquals(client[key], fresh[key], key);
+  // each client has records of its own
+  for (const key of records) assert(client[key] !== fresh[key], key);
 });

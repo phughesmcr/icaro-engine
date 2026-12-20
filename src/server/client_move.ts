@@ -64,16 +64,16 @@ export function svBucketRefill(
  * client's bucket at `now`, or returns false if it is empty. Not in C.
  */
 export function svMoveAllowed(client: Client, now: number): boolean {
-  client.moveTokens = svBucketRefill(
-    client.moveTokens,
-    client.moveTime,
+  client.move.tokens = svBucketRefill(
+    client.move.tokens,
+    client.move.tokenTime,
     now,
     SV_MOVE_FLOOD_RATE,
     SV_MOVE_FLOOD_BURST,
   );
-  client.moveTime = now;
-  if (client.moveTokens < 1) return false;
-  client.moveTokens--;
+  client.move.tokenTime = now;
+  if (client.move.tokens < 1) return false;
+  client.move.tokens--;
   return true;
 }
 
@@ -145,7 +145,7 @@ let _postViewtime = ANTILAG_NONE;
 export const SV_MOVE_LEAD = 0.25;
 /**
  * How far they may fall behind it before the server moves the player itself,
- * with its last movement and no buttons (QW repeats lastcmd for lost
+ * with its last movement and no buttons (QW repeats move.last for lost
  * packets), so a stalled or hidden tab still falls and thinks
  */
 export const SV_MOVE_LAG = 0.25;
@@ -164,7 +164,7 @@ let svMoveclock = 0;
  * gets one move in most ticks and two in about one tick of ten. Other clients
  * are sent its player at the tick's time instead (svPlayerTickOrigin): moved
  * on by its velocity for as long as its state is behind the tick (back, if
- * ahead), by moveLead, the average of how far cmdTime runs ahead of the move
+ * ahead), by move.lead, the average of how far move.cmdTime runs ahead of the move
  * clock over this many seconds. Quake III's g_smoothClients does the same.
  */
 export const SV_MOVE_LEAD_SMOOTH = 0.5;
@@ -260,7 +260,7 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
   let msec = m.msec;
   if (!(msec > 0)) msec = 0; // NaN too
   if (msec > SV_MOVE_MAX_MSEC) msec = SV_MOVE_MAX_MSEC;
-  const room = (svMoveclock + SV_MOVE_LEAD - client.cmdTime) * 1000;
+  const room = (svMoveclock + SV_MOVE_LEAD - client.move.cmdTime) * 1000;
   if (msec > room) msec = room > 0 ? room : 0;
 
   if (msec === 0) {
@@ -268,7 +268,7 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
     svApplyMove(client, m, m.impulse);
     return 0;
   }
-  client.cmdTime += msec / 1000;
+  client.move.cmdTime += msec / 1000;
 
   const steps = moveSteps(msec);
   const step = msec / steps;
@@ -326,8 +326,8 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
     svAntilagEnd();
     hostTiming.hostFrametime = frametime;
     if (globals !== null) globals.frametime = qcframetime;
-    client.portalTurnMove = -1;
-    client.portalStepTurned = false;
+    client.teleport.portalTurnMove = -1;
+    client.teleport.portalStepTurned = false;
   }
   return msec;
 }
@@ -338,8 +338,8 @@ function svRunMoveSteps(client: Client, m: SvMove): number {
  * (pmove_driver.ts svPmoveWriteBack)
  */
 function svPortalStepTurn(client: Client, m: SvMove): void {
-  if (client.portalStepTurned === false) return;
-  client.portalStepTurned = false;
+  if (client.teleport.portalStepTurned === false) return;
+  client.teleport.portalStepTurned = false;
   if (client.edict !== null) vectorCopy(client.edict.v.v_angle, m.angles);
 }
 
@@ -417,7 +417,7 @@ export function svReadClientMove(client: Client): void {
     sock !== null && sock !== undefined && sock.driver !== 0 &&
     !svMoveAllowed(client, netState.netTime)
   ) {
-    if (client.movesLimited++ === 0) {
+    if (client.move.limited++ === 0) {
       sysPrintf("%s is flooding moves; ignoring the excess\n", client.name);
     }
     return;
@@ -440,14 +440,14 @@ export function svReadClientMove(client: Client): void {
   for (let i = 0; i < count; i++) {
     const m = _moves[i];
     // made before a turn of the view the client hadn't seen: turned by it,
-    // repeated ones too, as the newest gives lastcmd its angles
+    // repeated ones too, as the newest gives move.last its angles
     svTeleportTurn(client, m.teleports, m.predicted, m.angles);
-    if (!svMoveIsNew(m.sequence, client.moveSequence)) {
+    if (!svMoveIsNew(m.sequence, client.move.sequence)) {
       continue;
     }
-    client.moveSequence = m.sequence;
+    client.move.sequence = m.sequence;
     if (runs) {
-      client.runsMoves = true;
+      client.move.runs = true;
       svRunMoveSteps(client, m);
       if (!client.active) {
         _postClient = null;
@@ -463,27 +463,27 @@ export function svReadClientMove(client: Client): void {
   // Save the newest command for svWritePlayersToClient (player angle
   // broadcasting)
   const newest = _moves[count - 1];
-  vectorCopy(newest.angles, client.lastcmd.angles);
-  client.lastcmd.forwardmove = newest.forwardmove;
-  client.lastcmd.sidemove = newest.sidemove;
-  client.lastcmd.upmove = newest.upmove;
-  client.lastcmd.buttons = newest.buttons;
+  vectorCopy(newest.angles, client.move.last.angles);
+  client.move.last.forwardmove = newest.forwardmove;
+  client.move.last.sidemove = newest.sidemove;
+  client.move.last.upmove = newest.upmove;
+  client.move.last.buttons = newest.buttons;
 }
 
 /**
  * Moves a client whose moves run as they arrive but have fallen more than
  * SV_MOVE_LAG behind the move clock, up to that, with its last movement and
- * no buttons (QW's SV_ExecuteClientMessage repeats lastcmd with buttons
+ * no buttons (QW's SV_ExecuteClientMessage repeats move.last with buttons
  * cleared). Its prediction is wrong for this time, as QW's is for a lost
  * packet. A progs with SV_RunClientCommand gets no fill: the time passes.
  */
 export function svFillMoves(client: Client): void {
-  const behind = svMoveclock - SV_MOVE_LAG - client.cmdTime;
+  const behind = svMoveclock - SV_MOVE_LAG - client.move.cmdTime;
   if (!(behind > 0)) return;
   if (prExtfuncs.SV_RunClientCommand !== 0) {
     // the progs moves its players only by their commands, as
     // Quakespasm-Spiked's SV_RunClientCommand does: the time passes
-    client.cmdTime += behind;
+    client.move.cmdTime += behind;
     return;
   }
   const m = _fillmove;
@@ -505,13 +505,13 @@ export function svFillMoves(client: Client): void {
  * and sets how far behind this tick that leaves its player (SV_MOVE_LEAD_SMOOTH)
  */
 export function svUpdateMoveAge(client: Client): void {
-  const lead = client.cmdTime - svMoveclock;
+  const lead = client.move.cmdTime - svMoveclock;
   const k = hostTiming.hostFrametime / SV_MOVE_LEAD_SMOOTH;
-  client.moveLead += (lead - client.moveLead) * (k < 1 ? k : 1);
-  let age = client.moveLead - lead;
+  client.move.lead += (lead - client.move.lead) * (k < 1 ? k : 1);
+  let age = client.move.lead - lead;
   if (age > SV_MOVE_AGE_MAX) age = SV_MOVE_AGE_MAX;
   else if (age < -SV_MOVE_AGE_MAX) age = -SV_MOVE_AGE_MAX;
-  client.moveAge = age;
+  client.move.age = age;
 }
 
 const _tickEnd = new Float32Array(3);
@@ -519,21 +519,21 @@ const _tickTrace = new Trace();
 
 /**
  * Not in C: where other clients are sent the client's player this tick, its
- * origin moved on by its velocity for moveAge seconds and stopped by the
+ * origin moved on by its velocity for move.age seconds and stopped by the
  * world, so that every snapshot holds a tick's worth of its movement
  * (SV_MOVE_LEAD_SMOOTH). Worked out once a tick. Its own client is sent the
  * origin itself, which its prediction replays from.
  */
 export function svPlayerTickOrigin(client: Client): Vec3Read {
   const ent = client.edict!;
-  const age = client.moveAge;
+  const age = client.move.age;
   const v = ent.v.velocity;
   if (age === 0 || (v[0] === 0 && v[1] === 0 && v[2] === 0)) {
     return ent.v.origin;
   }
-  const out = client.tickOrigin;
-  if (client.tickOriginTime === sv.time) return out;
-  client.tickOriginTime = sv.time;
+  const out = client.move.tickOrigin;
+  if (client.move.tickOriginTime === sv.time) return out;
+  client.move.tickOriginTime = sv.time;
   vectorMA(ent.v.origin, age, v, _tickEnd);
   if (ent.v.movetype === MOVETYPE_NOCLIP) {
     vectorCopy(_tickEnd, out);

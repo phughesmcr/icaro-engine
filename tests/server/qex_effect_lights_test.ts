@@ -251,15 +251,21 @@ Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or ma
       edicts[i + 1].numLeafs = 1;
       edicts[i + 1].leafnums[0] = 0;
       svs.clients.push({
+        csqc: {},
+        pmove: {},
+        teleport: {},
         active: true,
         spawned: true,
         edict: edicts[i + 1],
         localtime: 0,
-        lastcmd: {
-          forwardmove: 0,
-          sidemove: 0,
-          upmove: 0,
-          angles: [0, 0, 0],
+        hold: {},
+        move: {
+          last: {
+            forwardmove: 0,
+            sidemove: 0,
+            upmove: 0,
+            angles: [0, 0, 0],
+          },
         },
       });
     }

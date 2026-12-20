@@ -142,11 +142,11 @@ export function svPmoveEligible(ent: Edict): boolean {
  * Whether the client can't predict ent as the server moves it: PF_NOPREDICT.
  * A WALK player moves by pmove; NOCLIP and FLY by NetQuake's arms, on both
  * sides; anything else, or a guard svPmoveEligible tests, is the server's.
- * So is any player whose moves don't run as they arrive (client.runsMoves),
+ * So is any player whose moves don't run as they arrive (client.move.runs),
  * which SV_Physics moves by NetQuake's walk with the frame.
  */
 export function svPmoveNoPredict(client: Client, ent: Edict): boolean {
-  if (!client.runsMoves) return true;
+  if (!client.move.runs) return true;
   const movetype = ent.v.movetype;
   // SV_RunClientCommand: the client predicts the walk with playerMove, as
   // FTEQW and Quakespasm-Spiked do, in the hull it traces. Deviation: they
@@ -256,7 +256,7 @@ export function svPmoveDetectDrag(ent: Edict, frametime: number): void {
 /**
  * Undoes id1's two jump writes in PlayerPreThink, so playerMove does the
  * jump, and puts teleport_time and FL_WATERJUMP back. Returns the step's
- * oldbuttons: client.jumpHeld, with the jump bit set when a mod jumped
+ * oldbuttons: client.pmove.jumpHeld, with the jump bit set when a mod jumped
  * faster than 180 on its own, so a held button does not jump again.
  * @see FTEQW engine/server/sv_user.c SV_RunCmd
  */
@@ -315,7 +315,7 @@ export function svPmoveFill(
   s.cmd.upmove = cmd.upmove;
   s.cmd.buttons = buttons; // the command's, never .button2
   s.oldbuttons = oldbuttons;
-  s.waterjumptime = client.waterJumpTime;
+  s.waterjumptime = client.pmove.waterJumpTime;
   const lock = ent.v.teleport_time - sv.time;
   s.teleporttime = lock > 0 ? lock : 0;
   s.dead = ent.v.health <= 0;
@@ -361,10 +361,10 @@ export function svPmoveWriteBack(client: Client | null, ent: Edict): void {
     flags &= ~FL_ONGROUND;
   }
   if (client !== null) {
-    client.waterJumpTime = s.waterjumptime;
+    client.pmove.waterJumpTime = s.waterjumptime;
     flags = s.waterjumptime > 0 ? flags | FL_WATERJUMP : flags & ~FL_WATERJUMP;
-    client.jumpHeld = s.oldbuttons & BUTTON_JUMP;
-    client.onladder = pmGetOnLadder(s);
+    client.pmove.jumpHeld = s.oldbuttons & BUTTON_JUMP;
+    client.pmove.onladder = pmGetOnLadder(s);
   } else {
     ent.v.teleport_time = s.waterjumptime > 0 ? sv.time + s.waterjumptime : 0;
   }
@@ -377,8 +377,8 @@ export function svPmoveWriteBack(client: Client | null, ent: Edict): void {
   // steps go on with it (client_move.ts svRunMoveSteps)
   if (s.crossedPortal && ent.v.fixangle === 0) {
     if (client !== null) {
-      svPortalTurnNote(client, client.moveSequence, ent.v.v_angle, s.angles);
-      client.portalStepTurned = true;
+      svPortalTurnNote(client, client.move.sequence, ent.v.v_angle, s.angles);
+      client.teleport.portalStepTurned = true;
     }
     ent.v.v_angle.set(s.angles);
   }

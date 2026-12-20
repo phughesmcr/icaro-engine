@@ -2,6 +2,7 @@
 
 import { assert, assertEqual } from "../../../support/assert.ts";
 import { freeSocketCount } from "../../../support/net_sockets.ts";
+import { SV_MOVE_FLOOD_BURST } from "../../../../src/server/state.ts";
 import { keyState } from "../../../../src/console/keys/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net/websocket.ts) and
 // the server driver (apps/room-server/websocket_server.ts), connected through
 // in-memory WebSocket pairs (tests/support/fake_websocket.ts).
@@ -384,15 +385,21 @@ Deno.test("WS: a server reads every queued move, so an impulse survives", async 
       pingTimes: new Float32Array(16),
       numPings: 0,
       spawned: false, // read, not run
-      moveSequence: -1,
-      lastcmd: {
-        angles: new Float32Array(3),
-        forwardmove: 0,
-        sidemove: 0,
-        upmove: 0,
-        buttons: 0,
-        impulse: 0,
+      move: {
+        sequence: -1,
+        last: {
+          angles: new Float32Array(3),
+          forwardmove: 0,
+          sidemove: 0,
+          upmove: 0,
+          buttons: 0,
+          impulse: 0,
+        },
+        tokens: SV_MOVE_FLOOD_BURST,
+        tokenTime: 0,
       },
+      teleport: {},
+      csqc: {},
     };
     // netGetMessage reads through the socket's driver
     net.netDrivers[serverSock.driver].qGetMessage = server.WS_QGetMessage;
@@ -407,7 +414,7 @@ Deno.test("WS: a server reads every queued move, so an impulse survives", async 
     assert(svReadClientMessage(hostState.hostClient), "client kept");
 
     assertEqual(edict.v.impulse, 7, "impulse");
-    assertEqual(hostState.hostClient.moveSequence, 2, "newest move");
+    assertEqual(hostState.hostClient.move.sequence, 2, "newest move");
     assertEqual(serverSock.driverdata.pendingMessages.length, 0, "all read");
 
     client.wsClose(sock);

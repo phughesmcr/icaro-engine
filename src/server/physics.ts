@@ -386,7 +386,7 @@ export function svCheckWater(ent: Edict): boolean {
     svs.clients[ent.index - 1] :
     undefined;
   if (client !== undefined) {
-    client.onladder = ladderAhead(ent);
+    client.pmove.onladder = ladderAhead(ent);
   }
 
   ent.v.waterlevel = 0;
@@ -439,7 +439,7 @@ function svPmoveStep(
   buttons: number,
 ): boolean {
   const frametime = hostTiming.hostFrametime;
-  const oldbuttons = svPmoveUndoJumps(ent, client.jumpHeld, frametime);
+  const oldbuttons = svPmoveUndoJumps(ent, client.pmove.jumpHeld, frametime);
   svCheckVelocity(ent);
   if (!svRunThink(ent)) {
     return false;
@@ -567,8 +567,8 @@ function svClientStep(
     return svPmoveStep(client, ent, pmoveMsec, buttons);
   }
   // a step that runs no playerMove: a held button doesn't jump after it
-  client.jumpHeld = jump;
-  client.waterJumpTime = 0;
+  client.pmove.jumpHeld = jump;
+  client.pmove.waterJumpTime = 0;
 
   // do a move
   svCheckVelocity(ent);
@@ -593,7 +593,7 @@ function svClientStep(
       }
       if (
         !svCheckWater(ent) && !((ent.v.flags | 0) & FL_WATERJUMP) &&
-        client.onladder !== true
+        client.pmove.onladder !== true
       ) {
         svAddGravity(ent);
       }
@@ -993,7 +993,7 @@ export function svPhysics(): void {
       // Revision 5 (not in C): a client whose moves run as they arrive moved
       // in svRunClients (client_move.ts svRunCmd), as QW's SV_Physics skips
       // clients ("clients are run directly from packets")
-      if (!svs.clients[i - 1].runsMoves) {
+      if (!svs.clients[i - 1].move.runs) {
         svPhysicsClient(ent, i);
       }
     } else if (svRunCustomPhysics(ent, customphysics)) {
