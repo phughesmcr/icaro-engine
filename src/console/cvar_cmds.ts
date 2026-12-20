@@ -37,6 +37,8 @@ export interface CvarCommandOps {
   textSource(): string;
   /** Prints console output for the owning console system. */
   printf(fmt: string, ...args: unknown[]): void;
+  /** Prints without redrawing the screen (`Con_SafePrintf`), for long listings. */
+  safePrintf(fmt: string, ...args: unknown[]): void;
 }
 
 const CVAR_FLOAT_PREFIX = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/;
@@ -93,6 +95,8 @@ function cvarSetF(ops: CvarCommandOps): void {
 
 /**
  * Lists registered cvars and their values, optionally filtered by prefix (`cvarlist`, QuakeSpasm `cvar.c`).
+ * Prints through `Con_SafePrintf`, so the listing doesn't redraw the screen per
+ * line while signing on (QuakeSpasm 13f16f2 and Ironwail d5979e2 agree).
  * @see QuakeSpasm Quake/cvar.c Cvar_List_f
  */
 function cvarListF(ops: CvarCommandOps): void {
@@ -105,12 +109,12 @@ function cvarListF(ops: CvarCommandOps): void {
     }
     const arch = cvar.archive === true ? "*" : " ";
     const srv = cvar.server === true ? "s" : " ";
-    ops.printf(`${arch}${srv} ${cvar.name} "${cvar.string}"\n`);
+    ops.safePrintf(`${arch}${srv} ${cvar.name} "${cvar.string}"\n`);
     count++;
   }
 
   const suffix = partial !== null ? ` beginning with "${partial}"` : "";
-  ops.printf(`${count} cvars${suffix}\n`);
+  ops.safePrintf(`${count} cvars${suffix}\n`);
 }
 
 /**

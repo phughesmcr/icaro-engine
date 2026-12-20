@@ -186,6 +186,11 @@ interface CvarRegistryOptions {
   hooks?: CvarRegistryHooks;
   /** Output sink for cvar diagnostics and command output (defaults to a no-op). */
   printf?: (fmt: string, ...args: unknown[]) => void;
+  /**
+   * Output sink for listings that must not redraw the screen (`Con_SafePrintf`:
+   * `cvarlist`). Defaults to `printf`.
+   */
+  safePrintf?: (fmt: string, ...args: unknown[]) => void;
   /** Developer output sink for rejected server mutations (defaults to a no-op). */
   dprintf?: (fmt: string, ...args: unknown[]) => void;
   /** Persistent settings adapter for archived cvars (defaults to disabled storage). */
@@ -268,6 +273,7 @@ export class CvarRegistry {
   #isFromServer: () => boolean;
   #getTextSource: () => string;
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
+  readonly #safePrintf: (fmt: string, ...args: unknown[]) => void;
   readonly #dprintf: (fmt: string, ...args: unknown[]) => void;
   readonly #storage: CvarStorageAdapter | null;
 
@@ -279,6 +285,7 @@ export class CvarRegistry {
     this.#isFromServer = options.hooks?.isFromServer ?? (() => false);
     this.#getTextSource = options.hooks?.getTextSource ?? (() => "console");
     this.#printf = options.printf ?? NOOP_PRINTF;
+    this.#safePrintf = options.safePrintf ?? this.#printf;
     this.#dprintf = options.dprintf ?? NOOP_PRINTF;
     this.#storage = options.storage ?? null;
   }
@@ -829,6 +836,7 @@ export class CvarRegistry {
       argv: (arg) => this.#getCmdLine()?.argv(arg) ?? "",
       textSource: () => this.#getTextSource(),
       printf: (fmt, ...args) => this.#printf(fmt, ...args),
+      safePrintf: (fmt, ...args) => this.#safePrintf(fmt, ...args),
     };
     cvarRegisterCommands(addCommand, ops);
   }

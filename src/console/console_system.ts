@@ -48,7 +48,7 @@ interface ConsoleSystemOptions {
   dprintf?: (fmt: string, ...args: unknown[]) => void;
   /**
    * Output sink for listings that must not redraw the screen (`Con_SafePrintf`: `cmdlist`,
-   * `alias`, `apropos`). Defaults to `printf` when that is injected, else this instance's `con.safePrintf`.
+   * `alias`, `apropos`, `cvarlist`). Defaults to `printf` when that is injected, else this instance's `con.safePrintf`.
    */
   safePrintf?: (fmt: string, ...args: unknown[]) => void;
   /** Persistent settings adapter for archived cvars (defaults to disabled storage). */
@@ -112,6 +112,7 @@ export class ConsoleSystem {
     this.cvars = new CvarRegistry({
       state: options.cvarState ?? createCvarState(),
       printf,
+      safePrintf,
       dprintf,
       storage: options.cvarStorage ?? null,
     });
