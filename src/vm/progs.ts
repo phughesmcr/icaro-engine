@@ -1046,6 +1046,12 @@ const STRING_SLOT_LENGTH = 64; // the longest kept
 const recentStrings = new Array<string>(STRING_SLOTS).fill("");
 
 /**
+ * pointer.ts PTR_HEAP: where a memalloc'd string starts. Not imported, since
+ * pointer.ts imports this module.
+ */
+const HEAP_STRING_BASE = 0x20000000;
+
+/**
  * A QuakeC string as a JS one. One read before comes from recentStrings and
  * allocates nothing. That is found by its bytes, never by its offset, so a
  * temp string or a reused block can't read as what it held before.
@@ -1060,7 +1066,7 @@ export function prGetString(ofs: number): string {
     // Not in C: a pointer from memalloc is a string too, as in FTE
     // (pointer.ts PTR_HEAP)
     const heap = qcvm.prHeap;
-    const at = ofs - 0x20000000;
+    const at = ofs - HEAP_STRING_BASE;
     if (at < 0 || at >= heap.length) return "";
     let h = "";
     for (let i = at; i < heap.length && heap[i] !== 0; i++) {
@@ -1092,10 +1098,11 @@ export function prGetString(ofs: number): string {
 }
 
 /**
- * strcmp( prGetString( a ), prGetString( b ) ) for OP_EQ_S, OP_NE_S and pfFind,
- * comparing the bytes in prStringsData without building JS strings. An offset
- * outside the table reads as "", and so does a string with no NUL before the end
- * of the table, as in prGetString.
+ * strcmp( prGetString( a ), prGetString( b ) ) for OP_EQ_S, OP_NE_S, OP_CASE and
+ * pfFind, comparing the bytes in place without building JS strings. An offset
+ * is read as prGetString reads it: a byte of the string table, a byte of the
+ * memalloc heap (pointer.ts PTR_HEAP), or, if it is neither, "". A string runs
+ * to its NUL or to the end of its memory.
  */
 export function prStrcmpOfs(a: number, b: number): number {
   if (a === b) {
@@ -1104,12 +1111,36 @@ export function prStrcmpOfs(a: number, b: number): number {
 
   const data = qcvm.prStringsData;
   const size = qcvm.prStringsSize;
-  if (!(a >= 0 && a < size)) a = size;
-  if (!(b >= 0 && b < size)) b = size;
+  let da = data;
+  let db = data;
+  let ea = size;
+  let eb = size;
+  if (!(a >= 0 && a < size)) {
+    const heap = qcvm.prHeap;
+    const at = a - HEAP_STRING_BASE;
+    if (at >= 0 && at < heap.length) {
+      da = heap;
+      ea = heap.length;
+      a = at;
+    } else {
+      a = size; // "": the first byte read is past the end
+    }
+  }
+  if (!(b >= 0 && b < size)) {
+    const heap = qcvm.prHeap;
+    const at = b - HEAP_STRING_BASE;
+    if (at >= 0 && at < heap.length) {
+      db = heap;
+      eb = heap.length;
+      b = at;
+    } else {
+      b = size;
+    }
+  }
 
   for (;; a++, b++) {
-    const ca = a < size ? data[a] : 0;
-    const cb = b < size ? data[b] : 0;
+    const ca = a < ea ? da[a] : 0;
+    const cb = b < eb ? db[b] : 0;
     if (ca !== cb) {
       return ca < cb ? -1 : 1;
     }
@@ -1117,6 +1148,21 @@ export function prStrcmpOfs(a: number, b: number): number {
       return 0;
     }
   }
+}
+
+/**
+ * Whether prGetString( ofs ) is "", for OP_NOT_S, without building the string.
+ * The null offset, an offset that names no string, and a string that starts with
+ * a NUL are all empty.
+ * @see QW/server/pr_exec.c OP_NOT_S (!a->string || !*PR_GetString(a->string))
+ */
+export function prStringIsEmpty(ofs: number): boolean {
+  if (ofs >= 0 && ofs < qcvm.prStringsSize) {
+    return qcvm.prStringsData[ofs] === 0;
+  }
+  const heap = qcvm.prHeap;
+  const at = ofs - HEAP_STRING_BASE;
+  return !(at >= 0 && at < heap.length) || heap[at] === 0;
 }
 
 // Edict number <-> pointer helpers
